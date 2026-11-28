@@ -10,7 +10,7 @@ import { go, href } from './router'
 /**
  * 설정 › 기능 (2026-11-27 사용자 결정 "실험 기능을 플러그인으로, 컴퓨터마다", 11/28 "켜기 · 끄기" · "카드를 누르면 자세히, 설명은 그 화면에"):
  * 목록과 상세 두 화면이다. 목록의 줄에는 이름 · 단계 · 작은 글씨 한 줄(나타나는 곳, 언제 켜고 껐는지) · 스위치만 있고,
- * 줄을 누르면 그 기능의 상세(#/settings/features/<id>)가 열린다. 상세는 이름표만으로 그린다: 설명, 상태, 나타나는 곳, 설정, 에이전트 도구, 읽고 쓰는 것, 다시 볼 날, 버전.
+ * 줄을 누르면 그 기능의 상세(#/settings/features/<id>)가 열린다. 설정 사이드바의 「기능」 아래에도 기능마다 줄이 있어 거기서도 연다. 상세는 이름표만으로 그린다: 설명, 상태, 나타나는 곳, 설정, 에이전트 도구, 읽고 쓰는 것, 다시 볼 날, 버전.
  * 켜짐 상태는 이 컴퓨터의 config.yaml `plugins:`에만 적고, 끄기는 등록을 건너뛸 뿐 연구 파일을 지우지 않는다.
  * 되돌릴 수 있으므로 확인 창 없이 바꾸고, 알림의 「되돌리기」로 돌린다. 다시 볼 날이 지나면 막지 않고 줄에 알림 띠만 보인다.
  */
@@ -47,9 +47,9 @@ export function FeatureSettings({ item }: { item?: string }) {
   const open = item ? f.rows.find((p) => p.id === item) : undefined
   const sw = (p: PluginRow) => <Switch p={p} locked={f.lockedBy(p).length > 0} busy={f.change.isPending} onChange={(installed) => f.change.mutate({ id: p.id, installed })} />
   if (item && f.q.data) {
+    // 목록으로 돌아가는 길은 사이드바의 「기능」 줄과 상단바의 뒤로 (11/28 사용자 결정: 본문에 돌아가기 링크를 두지 않는다)
     return (
       <>
-        <a className="a feat-back" href={href({ page: 'settings', part: 'features' })} data-ui="기능 목록으로">{Icon.back}{t('기능 목록', 'All features')}</a>
         {open
           ? <FeatureDetail p={open} review={f.review(open)} lockedBy={f.lockedBy(open)} toggle={sw(open)} />
           : <p className="set-desc">{t('없는 기능입니다.', 'No such feature.')}</p>}

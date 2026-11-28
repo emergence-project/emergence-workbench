@@ -23,8 +23,6 @@
 .feat-dot.caution { background: var(--s-caution-dot); margin-right: 0; }
 .feat-dot.on { background: var(--s-solved); }
 
-.feat-back { display: inline-flex; align-items: center; gap: var(--sp-1); margin-bottom: var(--sp-3); color: var(--text-3); font-size: var(--fs-xs); }
-.feat-back svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .feat-head { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-2); }
 .feat-head .sp { flex: 1; }
 .feat-title { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); }

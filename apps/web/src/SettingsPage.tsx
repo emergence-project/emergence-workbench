@@ -13,7 +13,10 @@ import { LibrarySettings, LIBRARY_SECTIONS } from './LibrarySettings'
 import { go } from './router'
 import { LatexSetupPage } from './LatexSetupPage'
 import { PaintDots } from './RecordMenus'
-import { t } from './i18n'
+import { lang, t } from './i18n'
+import { useQuery } from '@tanstack/react-query'
+import { pluginsCalls } from './api'
+import { qk } from './queries'
 
 /**
  * 설정: 화면 모양을 바꾼다. 바꾸면 바로 입혀지고 앱 설정 파일(config.yaml의 ui:)에 저장된다.
@@ -61,13 +64,13 @@ const partOf = (part?: string) => {
 }
 export const scrollToSection = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
 
-export function SettingsSide({ part }: { part?: string }) {
+export function SettingsSide({ part, item }: { part?: string; item?: string }) {
   const cur = partOf(part)
   return (
     <div className="set-side" data-ui="설정 목록">
       {SETTINGS_PARTS.map((p) => (
         <div key={p.key} className="set-group">
-          <button className={`nav${cur === p.key ? ' on' : ''}`} data-ui="설정 줄" data-ui-item={p.label} onClick={() => go({ page: 'settings', part: p.key })}>
+          <button className={`nav${cur === p.key && !(p.key === 'features' && item) ? ' on' : ''}`} data-ui="설정 줄" data-ui-item={p.label} onClick={() => go({ page: 'settings', part: p.key })}>
             <span className="label">{p.label}</span>
           </button>
           {'subs' in p && cur === p.key && p.subs.map((s) => (
@@ -76,10 +79,24 @@ export function SettingsSide({ part }: { part?: string }) {
             </button>
           ))}
           {p.key === 'rules' && cur === p.key && <RuleSubs label={p.label} />}
+          {p.key === 'features' && cur === p.key && <FeatureSubs label={p.label} item={item} />}
         </div>
       ))}
     </div>
   )
+}
+
+/** 설정 › 기능의 아래 줄: 기능마다 한 줄, 누르면 그 기능의 상세 (11/28 사용자 결정 "기능 소개는 사이드바에 목차로"). 「기능」 줄이 목록으로 돌아가는 길이다 */
+function FeatureSubs({ label, item }: { label: string; item?: string }) {
+  const { data } = useQuery({ queryKey: qk.plugins, queryFn: pluginsCalls.plugins, staleTime: Infinity })
+  return <>{data?.plugins.map((p) => {
+    const name = lang === 'ko' ? p.name.ko : p.name.en
+    return (
+      <button key={p.id} className={`nav set-sub${item === p.id ? ' on' : ''}${p.installed ? '' : ' muted'}`} data-ui="설정 줄" data-ui-item={`${label} ${name}`} onClick={() => go({ page: 'settings', part: 'features', item: p.id })}>
+        <span className="label">{name}</span>
+      </button>
+    )
+  })}</>
 }
 
 /** 설정 › 공통 규칙의 아래 줄: 규칙 파일의 절 (시작할 때 · 내용 · 고칠 때 …) */
