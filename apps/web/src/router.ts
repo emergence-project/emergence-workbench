@@ -16,7 +16,7 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/r/<연구>/f/<경로>    저장소 파일 읽기 (기록 글 속 경로를 눌러 연다. 옮긴 · 지운 파일도, 10/19)
  *   #/r/<연구>/w/<파일>    원고의 장·부록 (research.yaml sources.manuscript)
  *   #/about[/<쪽>]        이 앱 소개 (쪽마다 한 주제: 한눈에, 홈, 프로젝트, 노트 …)
- *   #/settings[/<부분>[/<PR>]] 설정 (update/<PR>: 업데이트 이력의 그 줄) (왼쪽 사이드바로 부분을 고른다. latex = LaTeX 서식, 예전 #/latex도 여기로)
+ *   #/settings[/<부분>[/<PR>]] 설정 (update/<PR>: 업데이트 이력의 그 줄, features/<id>: 그 기능의 상세) (왼쪽 사이드바로 부분을 고른다. latex = LaTeX 서식, 예전 #/latex도 여기로)
  *   #/network             네트워킹 (저자와 소속, 더한 사람)
  *   #/network/<사람>       사람 한 명의 페이지 (노트 참고 문헌에 있는 그 사람의 논문)
  *   #/feedback            피드백 모아 보기
@@ -45,7 +45,7 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
 export type Route =
   | { page: 'home' }
   | { page: 'about'; part?: string; anchor?: string }
-  | { page: 'settings'; part?: string; /** 업데이트 이력에서 보일 PR (소개 절의 "업데이트 #n") */ pr?: number }
+  | { page: 'settings'; part?: string; /** 업데이트 이력에서 보일 PR (소개 절의 "업데이트 #n") */ pr?: number; /** 설정 › 기능에서 연 기능의 id (상세 화면) */ item?: string }
   | { page: 'network'; person?: string }
   | { page: 'feedback'; key?: string }
   | { page: 'account' }
@@ -139,7 +139,7 @@ export function parseRoute(hash: string): Route {
   // 기기 관리는 설정 안의 한 부분 (11/20 사용자 "설정에서 관리", "기기 관리로 하자"). 옛 이름 서버의 주소도 여기로
   if (parts[0] === 'server' || (parts[0] === 'settings' && parts[1] === 'server')) return { page: 'settings', part: 'devices' }
   if (parts[0] === 'account' || (parts[0] === 'settings' && parts[1] === 'google')) return { page: 'account' }
-  if (parts[0] === 'settings') return parts[1] ? { page: 'settings', part: parts[1], ...(Number(parts[2]) > 0 && { pr: Number(parts[2]) }) } : { page: 'settings' }
+  if (parts[0] === 'settings') return parts[1] ? { page: 'settings', part: parts[1], ...(Number(parts[2]) > 0 && { pr: Number(parts[2]) }), ...(parts[1] === 'features' && parts[2] && { item: parts[2] }) } : { page: 'settings' }
   if (parts[0] === 'latex') return { page: 'settings', part: 'latex' }
   if (parts[0] === 'network') return parts[1] ? { page: 'network', person: parts[1] } : { page: 'network' }
   if (parts[0] === 'feedback') return parts[1] ? { page: 'feedback', key: parts.slice(1).join('/') } : { page: 'feedback' }
@@ -195,7 +195,7 @@ export function href(r: Route): string {
   switch (r.page) {
     case 'home': return '#/'
     case 'about': return `#/about${r.part ? `/${e(r.part)}${r.anchor ? `/${e(r.anchor)}` : ''}` : ''}`
-    case 'settings': return `#/settings${r.part ? `/${e(r.part)}${r.pr ? `/${r.pr}` : ''}` : ''}`
+    case 'settings': return `#/settings${r.part ? `/${e(r.part)}${r.pr ? `/${r.pr}` : r.item ? `/${e(r.item)}` : ''}` : ''}`
     case 'network': return `#/network${r.person ? `/${e(r.person)}` : ''}`
     case 'feedback': return `#/feedback${r.key ? '/' + e(r.key) : ''}`
     case 'account': return '#/account'

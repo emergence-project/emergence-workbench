@@ -147,7 +147,7 @@ export const GLOBAL_PAGES: {
   { page: 'account', label: '계정', name: t('계정', 'Account'), aria: t('계정', 'Account'), tip: t('계정 — GitHub · Claude · 구글 연결', 'Account: GitHub, Claude and Google'), icon: <AccountRailIcon />, rail: 'bottom',
     render: (p) => <AccountPage onUi={p.onUi} onSaved={p.onSaved} /> },
   { page: 'settings', label: '설정', name: t('설정', 'Settings'), aria: t('설정', 'Settings'), tip: t('설정', 'Settings'), icon: Icon.settings, rail: 'bottom', side: (p) => <SettingsSide part={p.route.page === 'settings' ? p.route.part : undefined} />,
-    render: (p) => <SettingsPage ui={p.ui} onChange={p.onUi} part={p.route.page === 'settings' ? p.route.part : undefined} pr={p.route.page === 'settings' ? p.route.pr : undefined} onSaved={p.onSaved} /> },
+    render: (p) => <SettingsPage ui={p.ui} onChange={p.onUi} part={p.route.page === 'settings' ? p.route.part : undefined} pr={p.route.page === 'settings' ? p.route.pr : undefined} item={p.route.page === 'settings' ? p.route.item : undefined} onSaved={p.onSaved} /> },
 ]
 
 export const globalPageOf = (page: Route['page']) => GLOBAL_PAGES.find((g) => g.page === page)

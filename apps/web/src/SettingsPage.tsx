@@ -92,7 +92,7 @@ function RuleSubs({ label }: { label: string }) {
   ))}</>
 }
 
-export function SettingsPage({ ui, onChange, part, pr, onSaved }: { ui: UiSettings; onChange(patch: Partial<UiSettings>): void; part?: string; pr?: number; onSaved(message: string): void }) {
+export function SettingsPage({ ui, onChange, part, pr, item, onSaved }: { ui: UiSettings; onChange(patch: Partial<UiSettings>): void; part?: string; pr?: number; item?: string; onSaved(message: string): void }) {
   const cur = partOf(part)
   const bundledApp = useBundledApp()
   const show = (key: string) => cur === key
@@ -172,7 +172,7 @@ export function SettingsPage({ ui, onChange, part, pr, onSaved }: { ui: UiSettin
 
             {show('features') && <section data-ui="기능 묶음">
               <div className="sec-head"><h2>{t('기능', 'Features')}</h2></div>
-              <FeatureSettings />
+              <FeatureSettings item={item} />
             </section>}
 
             {show('phone') && <section data-ui="폰에서 보기 묶음">

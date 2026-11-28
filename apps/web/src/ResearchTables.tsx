@@ -53,6 +53,11 @@ export function reviewLine(e: Pick<RuleEntry, 'verdict' | 'review'>): string {
   return `${verdict} · ${t('다시 볼 날', 'review')} ${day(e.review)}${e.review <= today() ? ` ${t('지남', 'due')}` : ''}`
 }
 
+/** 다시 볼 날이 지났는지 (보류 · 없앤 것은 날이 없다). 설정 › 기능의 알림 띠 */
+export const reviewDue = (e: Pick<RuleEntry, 'verdict' | 'review'>): boolean => e.verdict !== 'hold' && !GONE.has(e.verdict) && e.review <= today()
+/** 다시 볼 날을 월/일로 */
+export const reviewDay = (e: Pick<RuleEntry, 'review'>): string => day(e.review)
+
 function Review({ e }: { e: RuleEntry }) {
   if (e.verdict === 'hold') return <span className="muted">{WHEN_REVISITED}</span>
   if (GONE.has(e.verdict)) return <span className="muted">—</span>

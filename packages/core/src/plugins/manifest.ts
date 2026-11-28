@@ -5,6 +5,9 @@
  * 이름표는 서버와 화면이 함께 읽도록 여기(core)에 두고, 기능마다 `plugins/<id>/`에 모은다.
  * 등록부는 서버 `apps/server/src/plugins/index.ts`와 화면 `apps/web/src/plugins/index.ts` 둘이고, 본체는 그 둘만 부른다.
  * 설치 상태는 이 컴퓨터의 앱 설정(config.yaml)의 `plugins:`에 `{ <id>: { installed, at } }`로 적는다.
+ *
+ * 화면의 말은 「켜기 · 끄기」다(2026-11-28 사용자 결정: 플러그인이 모두 앱에 들어 있어 실제로 하는 일이 끄기). 코드와 설정 파일의 이름 `installed`는 그대로 둔다.
+ * 이름표는 코드를 돌리지 않고 읽는 자료다: 설정 › 기능의 상세 화면을 이름표만으로 그린다(널리 쓰는 플러그인 규약을 따름, 같은 날 결정).
  */
 
 export const PLUGIN_STAGES = ['experiment', 'stable'] as const
@@ -12,12 +15,34 @@ export type PluginStage = (typeof PLUGIN_STAGES)[number]
 
 export interface PluginText { ko: string; en: string }
 
+/** 플러그인이 나타나는 자리 (docs/design-system.md 6절 「확장의 자리」) */
+export const PLUGIN_PLACES = ['sidebar-row', 'info-section', 'toolbar-action', 'turns'] as const
+export type PluginPlaceKind = (typeof PLUGIN_PLACES)[number]
+export interface PluginPlace {
+  where: PluginPlaceKind
+  /** 사용자가 화면에서 찾는 이름 (예: 프로젝트 사이드바 › 흐름) */
+  label: PluginText
+}
+
+/** 플러그인이 선언하는 설정 칸. 본체가 설정 › 기능의 상세에 그린다(그리기와 저장은 다음 단계). 비밀값 종류는 없다 */
+export const PLUGIN_SETTING_KINDS = ['path', 'text', 'choice', 'switch'] as const
+export interface PluginSettingField {
+  /** config.yaml에서 `<id>.<key>`로 적는다 */
+  key: string
+  label: PluginText
+  kind: (typeof PLUGIN_SETTING_KINDS)[number]
+}
+
 export interface PluginManifest {
-  /** 설치 상태의 키. 소문자 · 숫자 · - */
+  /** 설치 상태의 키. 소문자 · 숫자 · -. 설정 키와 파일 이름에 쓰이므로 바꾸지 않는다 */
   id: string
   name: PluginText
-  /** 설정 › 기능의 한 줄 설명 */
+  /** 설정 › 기능의 상세 화면에 보이는 설명 (더 긴 설명은 소개의 그 기능 절) */
   summary: PluginText
+  /** 이 플러그인의 판 (semver) */
+  version: string
+  /** 필요한 앱 버전 (없으면 아무 버전) */
+  minApp?: string
   stage: PluginStage
   /** docs/rules/registry.json의 그 줄 id (다시 볼 날과 판단은 거기서 읽는다) */
   rule?: string
@@ -27,6 +52,14 @@ export interface PluginManifest {
   requires?: string[]
   /** 제거해도 남는 파일 (연구 저장소 안의 경로 무늬, 설정 › 기능에 보인다) */
   keeps?: string[]
+  /** 읽는 것 (화면에 보일 뿐 강제하지 않는다) */
+  reads?: PluginText[]
+  /** 쓰는 것. 없으면 화면에 「쓰지 않음」 */
+  writes?: PluginText[]
+  /** 소개에서 이 기능을 설명하는 절 (쪽/절, 상세 화면의 「소개에서 자세히 보기」) */
+  about?: { part: string; anchor?: string }
+  /** 선언으로 적는 기여: 나타나는 곳과 설정 칸. 에이전트 도구는 적지 않는다(서버가 등록에서 읽는다) */
+  contributes?: { places?: PluginPlace[]; settings?: PluginSettingField[] }
 }
 
 export interface PluginState {

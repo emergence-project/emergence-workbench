@@ -5,12 +5,13 @@
  * 꽂는 자리는 흐름이 실제로 쓰는 것만: 프로젝트 페이지 · 사이드바 줄 · 내 차례.
  */
 import type { ComponentType, ReactNode } from 'react'
-import { useQuery, type QueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { pluginInstalled, type PluginManifest, type PluginStates } from '@rw/core'
 import { pluginsCalls } from '../api/plugins'
 import type { ProjectKind } from '../api'
 import { qk } from '../queries'
-import { go, type Route } from '../router'
+import { href, type Route } from '../router'
+import { flash } from '../flash'
 import { t } from '../i18n'
 import { flowWeb } from './flow/index'
 
@@ -74,20 +75,31 @@ export function PluginSidebarRows({ rid, route, kind, turns }: { rid: string; ro
   return <>{turns.map(({ plugin, count }) => plugin.SidebarRow && <plugin.SidebarRow key={plugin.manifest.id} rid={rid} route={route} kind={kind} count={count} />)}</>
 }
 
-/** 프로젝트 페이지 name을 그리는 플러그인. 없으면 null. 제거돼 있으면 설정 › 기능으로 가는 안내 */
+/** 프로젝트 페이지 name을 그리는 플러그인. 없으면 null. 꺼져 있으면 화면 가운데에 안내와 「켜기」 (11/28 사용자 결정 "안내는 중앙에서") */
 export function PluginPage({ name, ...props }: PluginPageProps & { name: Route['page'] }) {
   const on = usePluginOn()
+  const client = useQueryClient()
   const plugin = WEB_PLUGINS.find((p) => p.page?.name === name)
+  const turnOn = useMutation({
+    mutationFn: (id: string) => pluginsCalls.setPlugin(id, true),
+    // 켜기는 되돌릴 수 있어 확인 창이 없다. 이 화면이 그대로 그 기능의 화면으로 바뀐다
+    onSuccess: (view) => { client.setQueryData(qk.plugins, view); invalidatePluginChange(client) },
+    onError: (e) => flash(e instanceof Error ? e.message : String(e), undefined, { error: true }),
+  })
   if (!plugin?.page) return null
-  if (!on(plugin.manifest.id)) {
+  const { id, name: label } = plugin.manifest
+  if (!on(id)) {
     return (
       <div className="ws-doc">
         <section className="pane" data-ui="본문">
-          <div className="scroll">
-            <div className="page-body"><div className="empty" data-ui="제거된 기능">
-              <p>{t(`${plugin.manifest.name.ko} 기능이 제거되어 있습니다. 연구 파일은 그대로 있습니다.`, `${plugin.manifest.name.en} is removed. Its research files are kept.`)}</p>
-              <button className="btn" onClick={() => go({ page: 'settings', part: 'features' })}>{t('설정 › 기능 열기', 'Open Settings › Features')}</button>
-            </div></div>
+          <div className="scroll plugin-off">
+            <div className="empty center" data-ui="제거된 기능">
+              <p>{t(`${label.ko} 기능이 꺼져 있습니다. 연구 파일은 그대로 있습니다.`, `${label.en} is turned off. Its research files are kept.`)}</p>
+              <div className="plugin-off-acts">
+                <button className="btn" data-ui="기능 켜기 버튼" disabled={turnOn.isPending} onClick={() => turnOn.mutate(id)}>{t('켜기', 'Turn on')}</button>
+                <a className="a" href={href({ page: 'settings', part: 'features', item: id })}>{t('설정 › 기능에서 보기', 'See in Settings › Features')}</a>
+              </div>
+            </div>
           </div>
         </section>
       </div>

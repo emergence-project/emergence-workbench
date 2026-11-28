@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { changePlugin, normalizePluginStates, pluginInstalled, requiredBy, type PluginManifest } from './manifest.js'
 
 const text = { ko: '가', en: 'a' }
-const m = (id: string, more: Partial<PluginManifest> = {}): PluginManifest => ({ id, name: text, summary: text, stage: 'experiment', installedByDefault: true, ...more })
+const m = (id: string, more: Partial<PluginManifest> = {}): PluginManifest => ({ id, name: text, summary: text, version: '0.1.0', stage: 'experiment', installedByDefault: true, ...more })
 const room = m('group-room')
 const debate = m('debate', { requires: ['group-room'] })
 const flow = m('flow', { installedByDefault: false })

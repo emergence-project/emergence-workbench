@@ -1,8 +1,51 @@
-/* 설정 › 기능 (FeatureSettings.tsx): 내장 플러그인 한 줄씩 */
+/* 설정 › 기능 (FeatureSettings.tsx): 목록의 줄과 기능 하나의 상세 */
 .feat-lead { max-width: none; margin: 0 0 var(--sp-3); }
+.feat-foot { max-width: none; margin-top: var(--sp-3); }
+.feat-row { cursor: pointer; align-items: center; }
+.feat-row:hover { background: var(--bg-hover); }
+.feat-main { flex: 1; min-width: 0; }
 .feat-row .set-name { display: flex; align-items: center; gap: var(--sp-2); }
-.feat-row .feat-stage { margin-right: 0; }
-.feat-off { color: var(--text-3); font-size: var(--fs-xs); font-weight: var(--fw-normal); }
-.feat-meta { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); max-width: none; }
+.feat-name { color: inherit; text-decoration: none; }
+.feat-name:focus-visible { outline: 2px solid var(--focus-line); outline-offset: 2px; border-radius: var(--r-sm); }
+.feat-row.off .feat-name { color: var(--text-3); }
+.feat-stage { margin-right: 0; }
+.feat-meta { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin-top: 3px; color: var(--text-3); font-size: var(--fs-2xs); }
+.feat-meta { gap: var(--sp-1) var(--sp-2); }
+.feat-meta > span + span::before { content: '·'; margin-right: var(--sp-2); }
 .feat-meta code { font-size: var(--fs-2xs); }
-.feat-row > .btn { flex: none; }
+.feat-acts { display: flex; align-items: center; gap: var(--sp-3); flex: none; }
+.feat-chev { display: flex; color: var(--text-3); }
+.feat-chev svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.feat-strip { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3); background: var(--bg-sunken); border-radius: var(--r-sm); font-size: var(--fs-xs); cursor: default; }
+.feat-strip-text { flex: 1; min-width: 0; color: var(--text-2); }
+.feat-strip a.btn { text-decoration: none; }
+.feat-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); margin-right: var(--sp-2); }
+.feat-dot.caution { background: var(--s-caution-dot); margin-right: 0; }
+.feat-dot.on { background: var(--s-solved); }
+
+.feat-back { display: inline-flex; align-items: center; gap: var(--sp-1); margin-bottom: var(--sp-3); color: var(--text-3); font-size: var(--fs-xs); }
+.feat-back svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.feat-head { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-2); }
+.feat-head .sp { flex: 1; }
+.feat-title { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); }
+.feat-onoff { color: var(--text-3); font-size: var(--fs-xs); }
+.feat-desc { margin: 0 0 var(--sp-2); max-width: 680px; color: var(--text-2); font-size: var(--fs-sm); line-height: 1.65; }
+.feat-more { margin: 0 0 var(--sp-2); color: var(--text-3); font-size: var(--fs-xs); }
+.feat-facts { margin: var(--sp-4) 0 0; }
+.feat-fact { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--sp-2) var(--sp-3); padding: var(--sp-3) 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+.feat-fact dt { color: var(--text-3); }
+.feat-fact dd { margin: 0; color: var(--text-2); min-width: 0; overflow-wrap: anywhere; }
+.feat-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); }
+.feat-tools { flex-direction: row; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); }
+.feat-tools li { display: inline-flex; align-items: baseline; gap: var(--sp-1); }
+.feat-tools .muted { font-size: var(--fs-2xs); }
+
+/* 꺼진 기능의 화면 (plugins/index.tsx): 안내와 「켜기」를 화면 가운데에 */
+.plugin-off { display: flex; }
+.plugin-off .empty.center { max-width: 480px; }
+.plugin-off-acts { display: flex; align-items: center; justify-content: center; gap: var(--sp-3); margin-top: var(--sp-3); }
+
+@media (max-width: 720px) {
+  .feat-fact { grid-template-columns: 1fr; gap: var(--sp-1); }
+  .feat-strip { flex-wrap: wrap; }
+}
