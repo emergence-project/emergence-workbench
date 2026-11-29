@@ -21,7 +21,10 @@ const base = `http://127.0.0.1:${port}/`
 
 const options = parseShotOptions(process.argv.slice(2))
 if (options.help) { console.log(SHOTS_HELP); process.exit(0) }
-const SCREENS = selectScreens(options.sample)
+// SHOTS_ONLY=이름,이름: 그 화면만 찍는다 (고친 화면만 빨리 다시 볼 때. 앞 화면이 남긴 상태에 기대는 화면은 전체를 찍어야 같다)
+const only = new Set((process.env.SHOTS_ONLY ?? '').split(',').map((x) => x.trim()).filter(Boolean))
+const SCREENS = selectScreens(options.sample).filter(([name]) => !only.size || only.has(name))
+const PHONES = PHONE_SCREENS.filter(([name]) => !only.size || only.has(name))
 console.log(`화면 검사: ${options.viewport.width}×${options.viewport.height}${options.scale === 1 ? ' · 1x' : ''} · ${options.theme} · ${options.sample} · ${SCREENS.length}개`)
 
 function run(cmd, args, env = {}) {
@@ -377,7 +380,7 @@ try {
     await phone.addInitScript((language) => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language })) } catch { /* ignore */ } }, options.lang)
     phone.on('pageerror', (e) => problems.push(`${current}: ${e.message}`))
     phone.on('console', (m) => { if (m.type() === 'error' && !expected(m)) problems.push(`${current}: console ${m.text()} ${m.location().url ?? ''}`) })
-    for (const [name, hash, ui, click] of PHONE_SCREENS) {
+    for (const [name, hash, ui, click] of PHONES) {
       current = name
       await phone.goto(base + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))
       await phone.waitForLoadState('networkidle')
@@ -394,7 +397,7 @@ try {
 }
 // 바이트까지 같은 그림은 찍으려던 상태가 안 찍힌 것일 수 있다 (11/29 점검: 앞 화면의 시트 · 칸이 남아 세 쌍이 같았다). 실패가 아니라 알림
 const sameShots = new Map()
-for (const [name] of [...SCREENS, ...(options.sample === 'subjects' ? [] : PHONE_SCREENS)]) {
+for (const [name] of [...SCREENS, ...(options.sample === 'subjects' ? [] : PHONES)]) {
   const file = path.join(out, `${name}.png`)
   if (!fs.existsSync(file)) continue
   const key = createHash('sha1').update(fs.readFileSync(file)).digest('hex')
@@ -407,4 +410,4 @@ if (problems.length) {
   console.error(`\n화면 오류 ${problems.length}건:\n${problems.map((p) => `  - ${p}`).join('\n')}`)
   process.exit(1)
 }
-console.log(`\n화면 ${SCREENS.length + (options.sample === 'subjects' ? 0 : PHONE_SCREENS.length)}개를 찍었습니다: ${path.relative(root, out)}/`)
+console.log(`\n화면 ${SCREENS.length + (options.sample === 'subjects' ? 0 : PHONES.length)}개를 찍었습니다: ${path.relative(root, out)}/`)
