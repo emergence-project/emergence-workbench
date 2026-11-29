@@ -6,10 +6,13 @@ type Ask = Extract<ChatItem, { kind: 'ask' }>
 type Since = NonNullable<Ask['since']>
 
 /** 바뀐 것이 없는지 (셀 수 없었으면 「바뀐 것」으로 본다) */
-export const unchanged = (s: Since | undefined): boolean => !!s && !s.error && !s.files.length && !s.commits && !s.main && !s.ci
+export const unchanged = (s: Since | undefined): boolean => !!s && !s.error && !s.many && !s.more && !s.files.length && !s.commits && !s.main && !s.ci
 
 /** 바뀐 것의 수 (태그의 n) */
-export const changeCount = (s: Since): number => s.files.length + (s.commits ? 1 : 0) + (s.main ? 1 : 0) + (s.ci ? 1 : 0)
+export const changeCount = (s: Since): number => s.files.length + (s.more ?? 0) + (s.commits ? 1 : 0) + (s.main ? 1 : 0) + (s.ci ? 1 : 0)
+
+/** 상자에 보이는 파일 수 (많이 바뀐 순, 나머지는 「외 n개」) */
+const SHOWN = 10
 
 const hm = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
 
@@ -33,14 +36,16 @@ export function RestoredLine({ it }: { it: Ask }) {
           : ok ? <span className="ac-since-tag ok" data-ui="이상 없음 태그">{t('✓ 이상 없음', '✓ No changes')}</span>
             : (
               <button type="button" className={`ac-since-tag warn${open ? ' open' : ''}`} data-ui="바뀐 것 태그" aria-expanded={open} onClick={() => setOpen(!open)}>
-                {s.error ? t('⚠ 변경사항 모름', '⚠ Changes unknown') : t(`⚠ 변경사항 ${changeCount(s)}`, `⚠ ${changeCount(s)} changed`)} <span aria-hidden>{open ? '▴' : '▾'}</span>
+                {s.error ? t('⚠ 변경사항 모름', '⚠ Changes unknown') : s.many ? t('⚠ 변경사항 많음', '⚠ Many changes') : t(`⚠ 변경사항 ${changeCount(s)}`, `⚠ ${changeCount(s)} changed`)} <span aria-hidden>{open ? '▴' : '▾'}</span>
               </button>
             )}
       </div>
       {s && !ok && open && (
         <ul className="ac-since-box" data-ui="바뀐 것 상자">
           {s.error && <li>{s.error}</li>}
-          {s.files.map((f) => <li key={f.file}><span className="mono">{f.file}</span> <span className="ac-add">+{f.added}</span> <span className="ac-del">−{f.removed}</span></li>)}
+          {s.many && <li>{t(`커밋하지 않은 파일 ${s.more ?? 0}개가 바뀜 (너무 많아 하나씩 세지 않음)`, `${s.more ?? 0} uncommitted files changed (too many to list)`)}</li>}
+          {s.files.slice(0, SHOWN).map((f) => <li key={f.file}><span className="mono">{f.file}</span> <span className="ac-add">+{f.added}</span> <span className="ac-del">−{f.removed}</span></li>)}
+          {!s.many && s.files.length + (s.more ?? 0) > SHOWN && <li className="muted">{t(`외 파일 ${s.files.length + (s.more ?? 0) - SHOWN}개`, `${s.files.length + (s.more ?? 0) - SHOWN} more files`)}</li>}
           {s.commits > 0 && <li>{t(`이 브랜치가 커밋 ${s.commits}개만큼 움직임`, `This branch moved by ${s.commits} commit(s)`)}</li>}
           {s.main > 0 && <li>{t(`main에 새 커밋 ${s.main}개`, `${s.main} new commit(s) on main`)}</li>}
           {s.ci && <li>{t(`CI: ${ciName(s.ci.from)} → ${ciName(s.ci.to)}`, `CI: ${ciName(s.ci.from)} → ${ciName(s.ci.to)}`)}</li>}

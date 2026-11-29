@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { matchOf, nothingChanged, sinceOf, askBase } from './agentAskRestore.js'
+import { matchOf, nothingChanged, sinceOf, sinceText, askBase } from './agentAskRestore.js'
 import { AgentChats, type RunEvent, type RunInput } from './agentChats.js'
 
 /** 커밋 하나가 있는 작은 git 저장소 */
@@ -81,7 +81,30 @@ describe('앱이 다시 켜져도 남는 허락 카드 (11/28)', () => {
     const base2 = await askBase(r)
     fs.writeFileSync(path.join(r, 'a.txt'), 'one\ntwo\n')
     fs.writeFileSync(path.join(r, 'new.txt'), 'x\ny\n')
-    expect((await sinceOf(r, base2)).files).toEqual([{ file: 'a.txt', added: 0, removed: 0 }, { file: 'new.txt', added: 2, removed: 0 }])
+    expect((await sinceOf(r, base2)).files).toEqual([{ file: 'new.txt', added: 2, removed: 0 }, { file: 'a.txt', added: 0, removed: 0 }]) // 많이 바뀐 순
+    fs.rmSync(r, { recursive: true, force: true })
+  })
+
+  it('변경사항이 아주 많으면: 카드에는 50개까지, 에이전트에게는 30줄까지, 2,000개가 넘으면 세지 않고 「많음」', async () => {
+    const r = repo()
+    const base = await askBase(r)
+    for (let i = 0; i < 60; i++) fs.writeFileSync(path.join(r, `f${String(i).padStart(2, '0')}.txt`), 'x\n'.repeat(i + 1))
+    const s = await sinceOf(r, base)
+    expect(s.files).toHaveLength(50)
+    expect(s.more).toBe(10)
+    expect(s.files[0]).toEqual({ file: 'f59.txt', added: 60, removed: 0 }) // 많이 바뀐 순
+    expect(nothingChanged(s)).toBe(false)
+    // 에이전트에게는 목록을 잘라 보내지 않고 수와 git으로 보라는 말만
+    expect(sinceText(s)).toContain('60 uncommitted file(s) changed since you asked. Run git status and git diff')
+    expect(sinceText(s)).not.toContain('f59.txt')
+    const d = path.join(r, 'many'); fs.mkdirSync(d)
+    for (let i = 0; i < 2001; i++) fs.writeFileSync(path.join(d, `${i}.txt`), '')
+    const lots = await sinceOf(r, base)
+    expect(lots).toMatchObject({ files: [], many: true, more: 2061 })
+    expect(sinceText(lots)).toContain('2061 uncommitted file(s)')
+    const big = await askBase(r)
+    expect(big).toMatchObject({ files: {}, many: 2061 })
+    expect((await sinceOf(r, big)).many).toBe(true) // 물을 때 이미 많았으면 「많음」 그대로
     fs.rmSync(r, { recursive: true, force: true })
   })
 
@@ -122,7 +145,7 @@ describe('앱이 다시 켜져도 남는 허락 카드 (11/28)', () => {
     const before = runs.length
     chats.answer(id, ask.id, 'always')
     await vi.waitFor(() => expect(chats.get(id).state).toBe('waiting'))
-    expect(runs.slice(before)[0]!.prompt).toContain('file a.txt now differs')
+    expect(runs.slice(before)[0]!.prompt).toContain('1 uncommitted file(s) changed since you asked')
     const c = chats.get(id)
     expect(c.items.find((i) => i.kind === 'ask' && i.id === ask.id)).toMatchObject({ answer: 'allow' })
     expect(c.items.filter((i) => i.kind === 'ask')).toHaveLength(2) // 다른 명령은 다시 묻는다

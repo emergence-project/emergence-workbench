@@ -14,7 +14,12 @@ import { git, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
 
 /** 물을 때의 작업 폴더: HEAD, 받아 둔 main, 커밋하지 않은 고침(파일 → 내용 해시, 추적하지 않는 새 파일 포함), PR 검사 */
-export interface AskBase { head?: string; main?: string; files: Record<string, string>; ci?: string }
+export interface AskBase { head?: string; main?: string; files: Record<string, string>; ci?: string; many?: number }
+
+/** 이보다 많이 바뀌면 세지 않는다 (켤 때 느려지지 않게) · 이보다 큰 파일은 내용 대신 크기와 수정 시각 · 카드에 적는 파일 수 */
+const MAX_FILES = 2000
+const BIG = 1024 * 1024
+const LISTED = 50
 
 /** 카드를 다시 띄우고 답을 이어 가는 데 필요한 것 (서버에만, 화면에는 보내지 않는다) */
 export interface AskMeta {
@@ -48,7 +53,7 @@ async function mainRef(repo: string): Promise<string | undefined> {
 }
 
 /** 커밋하지 않은 고침: 파일 → 내용 해시 (지운 파일은 'gone'). 줄 수가 아니라 내용으로 견주어 +1 −1 같은 고침도 놓치지 않는다 */
-async function dirty(repo: string): Promise<Record<string, string>> {
+async function dirty(repo: string): Promise<{ files: Record<string, string>; many?: number }> {
   const out = await quiet(git(repo, ['status', '--porcelain', '-uall', '-z'], opts))
   const names: string[] = []
   const parts = (out ?? '').split('\0')
@@ -58,12 +63,13 @@ async function dirty(repo: string): Promise<Record<string, string>> {
     names.push(p.slice(3))
     if (p[0] === 'R' || p[0] === 'C') i++ // 옮긴 파일은 옛 이름이 뒤따른다
   }
+  if (names.length > MAX_FILES) return { files: {}, many: names.length }
   const m: Record<string, string> = {}
   for (const f of names) {
-    const full = path.join(repo, f)
-    m[f] = fs.existsSync(full) && fs.statSync(full).isFile() ? crypto.createHash('sha1').update(fs.readFileSync(full)).digest('hex') : 'gone'
+    const st = fs.statSync(path.join(repo, f), { throwIfNoEntry: false })
+    m[f] = !st?.isFile() ? 'gone' : st.size > BIG ? `${st.size}:${st.mtimeMs}` : crypto.createHash('sha1').update(fs.readFileSync(path.join(repo, f))).digest('hex')
   }
-  return m
+  return { files: m }
 }
 
 /** 화면에 보일 +n −n (HEAD와 견줌, 새 파일은 줄 수) */
@@ -79,15 +85,16 @@ async function counts(repo: string, files: string[]): Promise<Record<string, [nu
     if (m[f]) continue
     if (tracked.has(f)) { m[f] = [0, 0]; continue } // HEAD와 같아짐 (고쳤다가 되돌림)
     const full = path.join(repo, f)
-    m[f] = [fs.existsSync(full) && fs.statSync(full).isFile() ? fs.readFileSync(full, 'utf8').split('\n').filter(Boolean).length : 0, 0]
+    const st = fs.statSync(full, { throwIfNoEntry: false })
+    m[f] = [st?.isFile() && st.size <= BIG ? fs.readFileSync(full, 'utf8').split('\n').filter(Boolean).length : 0, 0]
   }
   return m
 }
 
 /** 물을 때의 상태. git 저장소가 아니면 비어 있는 것을 돌려준다 (바뀐 것을 셀 수 없음) */
 export async function askBase(repo: string, ci?: string): Promise<AskBase> {
-  const [head, main, files] = await Promise.all([quiet(git(repo, ['rev-parse', 'HEAD'], opts)), mainRef(repo), dirty(repo)])
-  return { ...(head && { head }), ...(main && { main }), files, ...(ci && { ci }) }
+  const [head, main, d] = await Promise.all([quiet(git(repo, ['rev-parse', 'HEAD'], opts)), mainRef(repo), dirty(repo)])
+  return { ...(head && { head }), ...(main && { main }), files: d.files, ...(d.many && { many: d.many }), ...(ci && { ci }) }
 }
 
 const count = async (repo: string, from: string, to: string): Promise<number> =>
@@ -110,26 +117,37 @@ export async function sinceOf(repo: string, base: AskBase | undefined, ci?: stri
   if (!base?.head || !fs.existsSync(repo)) return { files: [], commits: 0, main: 0, error: t('물을 때의 상태가 없어 바뀐 것을 셀 수 없습니다', 'No record of the state when it asked, so changes cannot be counted') }
   await fetchOnce(repo)
   const [head, main, now] = await Promise.all([quiet(git(repo, ['rev-parse', 'HEAD'], opts)), mainRef(repo), dirty(repo)])
+  // 너무 많으면 파일을 세지 않고 「많음」으로 (그때는 바뀐 것이 있다고 본다)
+  const many = base.many ?? now.many
   const was = base.files ?? {}
-  const moved = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((f) => was[f] !== now[f])
+  const moved = many ? [] : [...new Set([...Object.keys(was), ...Object.keys(now.files)])].filter((f) => was[f] !== now.files[f])
   const n = moved.length ? await counts(repo, moved) : {}
-  const files: AskSince['files'] = moved.map((f) => ({ file: f, added: n[f]?.[0] ?? 0, removed: n[f]?.[1] ?? 0 }))
+  const all: AskSince['files'] = moved.map((f) => ({ file: f, added: n[f]?.[0] ?? 0, removed: n[f]?.[1] ?? 0 }))
+    .sort((a, b) => b.added + b.removed - (a.added + a.removed) || a.file.localeCompare(b.file))
+  const files = all.slice(0, LISTED)
+  const more = many ?? all.length - files.length
   // 브랜치가 움직였으면(새 커밋 · 되돌림) 그 사이 커밋 수, 되돌렸으면 최소 1
   const commits = head && head !== base.head ? Math.max(1, await count(repo, base.head, head)) : 0
   const mainNew = base.main && main && main !== base.main ? await count(repo, base.main, main) : 0
-  return { files, commits, main: mainNew, ...(ci !== base.ci && (ci || base.ci) && { ci: { ...(base.ci && { from: base.ci }), ...(ci && { to: ci }) } }) }
+  return { files, ...(more > 0 && { more }), ...(many && { many: true }), commits, main: mainNew, ...(ci !== base.ci && (ci || base.ci) && { ci: { ...(base.ci && { from: base.ci }), ...(ci && { to: ci }) } }) }
 }
 
-export const nothingChanged = (s: AskSince): boolean => !s.error && !s.files.length && !s.commits && !s.main && !s.ci
+export const nothingChanged = (s: AskSince): boolean => !s.error && !s.many && !s.more && !s.files.length && !s.commits && !s.main && !s.ci
 
-/** 에이전트에게 보낼 바뀐 것 (영어, 에이전트가 읽는다) */
+/** 바뀐 파일 수 (적지 않은 것 포함) */
+export const fileCount = (s: AskSince): number => s.files.length + (s.more ?? 0)
+
+/**
+ * 에이전트에게 보낼 바뀐 것 (영어). 파일 목록은 잘라 보내지 않고, 수만 알린 뒤 git으로 직접 보게 한다
+ * (11/29 사용자 결정 "AI에게는 다 보내거나 git으로 직접 확인하라고": 목록이 길어지거나 잘려 빠지는 일이 없게)
+ */
 export function sinceText(s: AskSince | undefined): string {
-  if (!s) return 'The app could not tell what changed in the meantime.'
-  if (s.error) return 'The app could not tell what changed in the meantime.'
+  if (!s || s.error) return 'The app could not tell what changed in the meantime. Run git status and git log to check before you continue.'
   if (nothingChanged(s)) return 'Nothing changed in the work folder in the meantime.'
+  const n = fileCount(s)
   const lines = [
-    ...s.files.map((f) => `- file ${f.file} now differs (+${f.added} -${f.removed} against HEAD)`),
-    ...(s.commits ? [`- the branch moved by ${s.commits} commit(s)`] : []),
+    ...(n ? [`- ${n} uncommitted file(s) changed since you asked. Run git status and git diff to see exactly what changed.`] : []),
+    ...(s.commits ? [`- the branch moved by ${s.commits} commit(s); run git log to see them`] : []),
     ...(s.main ? [`- main has ${s.main} new commit(s)`] : []),
     ...(s.ci ? [`- PR checks changed: ${s.ci.from ?? 'none'} -> ${s.ci.to ?? 'none'}`] : []),
   ]

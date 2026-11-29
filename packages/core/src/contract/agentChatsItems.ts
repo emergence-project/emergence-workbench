@@ -94,6 +94,8 @@ export const AskSince = z.object({
   files: z.array(z.object({ file: z.string(), added: z.number(), removed: z.number() }).strict()),
   commits: z.number(), main: z.number(),
   ci: z.object({ from: z.string().optional(), to: z.string().optional() }).strict().optional(),
+  /** 목록에 적지 않은 파일 수 (많이 바뀐 순으로 50개까지만 적는다) · many = 너무 많아(2,000개 넘음) 세지 않음 */
+  more: z.number().optional(), many: z.boolean().optional(),
   error: z.string().optional(),
 }).strict()
 export type AskSince = z.infer<typeof AskSince>
