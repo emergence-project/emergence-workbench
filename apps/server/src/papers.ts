@@ -34,7 +34,9 @@ function paperRecords(lib: string, key: string): Pick<CommentEntry, 'kind' | 'st
   const file = commentsFile(path.join(lib, 'workbench'), paperRecordTarget(key))
   try { return cachedPaperRecords(file) } catch { return [] }
 }
-const cachedPaperRecords = fileCache((text, file) => parseComments(path.basename(file, '.md'), text).comments.map(({ kind, state, by }) => ({ kind, state, by })))
+// 옮기기가 남긴 앱 알림 메모(<id>-unread · <id>-changed, paperNotesMigrate.ts)는 그 논문의 기록 수에 넣지 않는다
+const cachedPaperRecords = fileCache((text, file) => parseComments(path.basename(file, '.md'), text).comments
+  .filter((c) => !(c.src === 'app' && /-(unread|changed)$/.test(c.id))).map(({ kind, state, by }) => ({ kind, state, by })))
 
 /** 옛 논문 정리(comments/<키>/)가 있으면 기록으로 옮긴다 (paperNotesMigrate.ts). 옛 폴더가 그대로면 바로 돌아온다 */
 export function migrateLibraryPaperNotes(lib: string | null | undefined): void {

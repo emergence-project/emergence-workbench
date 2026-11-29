@@ -147,23 +147,46 @@ describe('옛 논문 정리 옮기기', () => {
     expect(migratePaperNotes(path.join(tmp, 'no-such-lib'))).toEqual({ moved: [], skipped: [], failed: [] })
   })
 
-  it('읽지 못하는 옛 파일은 그 자리에 두고 알린다 (나머지는 옮긴다)', () => {
+  it('머리말을 읽지 못하는 옛 파일은 그 자리에 두고 알리고, 쪽 높이가 없는 자리는 자리 없이 옮긴다', () => {
     const key = 'brokenKey2021'
     const broken = '---\nkind: 질문\nquote: {exact: a: b}\n---\n부호는?\n'
     const noHeight = '---\nkind: 하이라이트\npage: 0\nrects: [[1, 2, 3, 4]]\n---\n'
     const lib = makeLib('broken', { [key]: { 'c-20261005-120000.md': broken, 'c-20261005-120100.md': noHeight, 'c-20261005-120200.md': '---\nkind: 메모\n---\n괜찮은 메모\n', 'notes.txt': 'x' } })
     const report = migratePaperNotes(lib)
-    expect(report.skipped.map((s) => s.file).sort()).toEqual([`comments/${key}/c-20261005-120000.md`, `comments/${key}/c-20261005-120100.md`])
-    expect(report.skipped.find((s) => s.file.endsWith('120100.md'))!.why).toMatch(/pageHeight/)
+    expect(report.skipped.map((s) => s.file)).toEqual([`comments/${key}/c-20261005-120000.md`])
+    expect(report.failed).toEqual([])
     expect(fs.readFileSync(path.join(lib, 'comments', key, 'c-20261005-120000.md'), 'utf8')).toBe(broken)
     expect(fs.existsSync(path.join(lib, 'comments', key, 'notes.txt'))).toBe(true)
     const f = readComments(root(lib), `paper-${key}`)
-    expect(f.comments.map((c) => c.id)).toEqual(['c-20261005-120200', 'c-20261005-120000-unread', 'c-20261005-120100-unread'])
+    expect(f.comments.map((c) => c.id)).toEqual(['c-20261005-120200', 'c-20261005-120000-unread'])
     expect(f.comments[1]).toMatchObject({ kind: '메모', src: 'app' })
     expect(f.comments[1]!.body).toContain(`comments/${key}/c-20261005-120000.md`)
+    // 쪽 높이가 없던 하이라이트: 자리 없이 옮기고 옛 자리는 oldRects로 남긴다 (옛 화면도 자리 없이 보였다)
+    expect(f.highlights).toEqual([expect.objectContaining({ id: 'c-20261005-120100', page: 1, rects: [] })])
+    expect(fs.readFileSync(recordFile(lib, key), 'utf8')).toContain('"oldRects":[[1,2,3,4]]')
     // 다시 돌아도 알림은 한 장
     migratePaperNotes(lib)
-    expect(readComments(root(lib), `paper-${key}`).comments).toHaveLength(3)
+    expect(readComments(root(lib), `paper-${key}`).comments).toHaveLength(2)
+  })
+
+  it('읽기 오류(권한 등)는 메모를 쓰지 않고 실패로 남겨 다시 돌며, 경로를 어디에도 남기지 않는다', () => {
+    const key = 'lockedKey2021'
+    const lib = makeLib('locked', { [key]: { 'c-20261005-120000.md': '---\nkind: 메모\n---\n잠긴 메모\n', 'c-20261005-120100.md': '---\nkind: 메모\n---\n열린 메모\n' } })
+    const locked = path.join(lib, 'comments', key, 'c-20261005-120000.md')
+    fs.chmodSync(locked, 0o000)
+    try {
+      const report = migratePaperNotes(lib)
+      expect(report.failed).toEqual([{ key, why: 'c-20261005-120000.md: EACCES' }])
+      expect(report.skipped).toEqual([])
+      const text = fs.readFileSync(recordFile(lib, key), 'utf8')
+      expect(text).not.toContain('-unread')
+      expect(text).not.toContain(tmp)
+      expect(ids(lib, key)).toEqual(['c-20261005-120100'])
+      // 도장이 같아도 실패한 것은 다시 돈다 (1분 뒤): 여기서는 바로 다시 불러 본다
+      fs.chmodSync(locked, 0o644)
+      expect(migratePaperNotes(lib).moved[0]).toMatchObject({ key, written: ['c-20261005-120000'] })
+      expect(fs.existsSync(path.join(lib, 'comments', key))).toBe(false)
+    } finally { if (fs.existsSync(locked)) fs.chmodSync(locked, 0o644) }
   })
 
   it('bib 키를 대상 이름으로 바꾼 것이 다른 논문의 기록 파일과 겹치면 쓰지 않는다', () => {
@@ -173,6 +196,27 @@ describe('옛 논문 정리 옮기기', () => {
     const report = migratePaperNotes(lib)
     expect(report.skipped).toHaveLength(1)
     expect(fs.existsSync(path.join(lib, 'comments', 'a:b2020', 'c-20261005-120000.md'))).toBe(true)
+  })
+
+  it('원본(rw-source)이 없는 기록 파일(에이전트가 먼저 만든 것)은 키와 대상 이름이 같을 때만 쓰고, 그때 원본 줄을 더한다', () => {
+    const lib = makeLib('no-source', { 'a:b2020': { 'c-20261005-120000.md': '---\nkind: 메모\n---\n하나\n' }, plain2020: { 'c-20261005-120000.md': '---\nkind: 메모\n---\n둘\n' } })
+    fs.mkdirSync(path.join(lib, 'workbench', 'comments'), { recursive: true })
+    const mcp = '# 코멘트 · 논문 x\n\n## c-20261101-0900 · 메모 · 전체\n<!-- rw: {"by":"claude"} -->\n\n에이전트 메모\n'
+    fs.writeFileSync(recordFile(lib, 'a_b2020'), mcp)
+    fs.writeFileSync(recordFile(lib, 'plain2020'), mcp)
+    const report = migratePaperNotes(lib)
+    expect(report.skipped).toEqual([{ file: 'comments/a:b2020/c-20261005-120000.md', why: expect.stringContaining('rw-source') }])
+    expect(fs.readFileSync(recordFile(lib, 'a_b2020'), 'utf8')).toBe(mcp)
+    const plain = fs.readFileSync(recordFile(lib, 'plain2020'), 'utf8')
+    expect(plain.split('\n').slice(0, 3)).toEqual(['# 코멘트 · 논문 x', '<!-- rw-source: plain2020.pdf -->', '<!-- rw-migrated: c-20261005-120000 -->'])
+    expect(ids(lib, 'plain2020')).toEqual(['c-20261005-120000', 'c-20261101-0900'])
+  })
+
+  it('BOM으로 시작하는 옛 파일도 읽고, 보관 폴더는 git이 보지 않게 한다', () => {
+    const lib = makeLib('bom', { bomKey2020: { 'c-20261005-120000.md': '\uFEFF---\nkind: 질문\n---\n왜?\n' } })
+    migratePaperNotes(lib)
+    expect(readComments(root(lib), 'paper-bomKey2020').comments[0]).toMatchObject({ kind: '질문', body: '왜?' })
+    expect(fs.readFileSync(path.join(lib, 'comments', '.migrated', '.gitignore'), 'utf8')).toBe('*\n')
   })
 
   it('옮긴 기록을 지우거나 보관으로 옮긴 뒤 옛 폴더가 다시 보여도(커밋되지 않은 옛 파일 · 새 clone) 되살리지 않는다', () => {
@@ -208,6 +252,23 @@ describe('옛 논문 정리 옮기기', () => {
     expect(migratePaperNotes(lib).skipped).toEqual([])
   })
 
+  it('답 수가 같아도 답이나 본문이 바뀌어 다시 오면 알린다 (보관이 없는 다른 컴퓨터에서도)', () => {
+    const key = 'doeStructurePlanar2004'
+    const lib = makeLib('changed')
+    migratePaperNotes(lib)
+    fs.rmSync(path.join(lib, 'comments', '.migrated'), { recursive: true })
+    fs.mkdirSync(path.join(lib, 'comments', key), { recursive: true })
+    const q = OLD[key]!['c-20261005-093000.md']!
+    fs.writeFileSync(path.join(lib, 'comments', key, 'c-20261005-093000.md'), q.replace('고마워요', '아직 모르겠어요'))
+    fs.writeFileSync(path.join(lib, 'comments', key, 'c-20261004-101200.md'), OLD[key]!['c-20261004-101200.md']!.replace('비교해 볼 것', '비교하기'))
+    // 그대로인 것은 알리지 않는다
+    fs.writeFileSync(path.join(lib, 'comments', key, 'c-20261005-093100.md'), OLD[key]!['c-20261005-093100.md']!)
+    const report = migratePaperNotes(lib)
+    expect(report.skipped.map((s) => s.file).sort()).toEqual([`comments/${key}/c-20261004-101200.md`, `comments/${key}/c-20261005-093000.md`])
+    expect(ids(lib, key)).toEqual(expect.arrayContaining(['c-20261004-101200-changed', 'c-20261005-093000-changed']))
+    expect(ids(lib, key)).not.toContain('c-20261005-093100-changed')
+  })
+
   it('CRLF로 저장된 옛 파일도 답의 쓴 이와 시각을 지킨다', () => {
     const lib = makeLib('crlf', { crlfKey2020: { 'c-20261005-120000.md': '---\r\nkind: 질문\r\npage: 0\r\n---\r\n왜?\r\n\r\n### 답 · claude · 2026-10-05 12:10\r\n때문\r\n' } })
     migratePaperNotes(lib)
@@ -218,7 +279,8 @@ describe('옛 논문 정리 옮기기', () => {
     const lib = makeLib('one-fails', { aaa2020: {}, bbb2020: { 'c-20261005-120000.md': '---\nkind: 메모\n---\n하나\n' } })
     fs.mkdirSync(path.join(lib, 'comments', 'aaa2020', 'c-20261005-120000.md'))
     const report = migratePaperNotes(lib)
-    expect(report.skipped.map((s) => s.file)).toEqual(['comments/aaa2020/c-20261005-120000.md'])
+    expect(report.failed).toEqual([{ key: 'aaa2020', why: 'c-20261005-120000.md: EISDIR' }])
+    expect(report.skipped).toEqual([])
     expect(report.moved.map((m) => m.key)).toEqual(['bbb2020'])
   })
 
@@ -247,6 +309,8 @@ describe('앱에서 옮긴 논문 기록', () => {
     app.registry.setPdfFolders([pdfs])
     const U = `/api/researches/${LIBRARY_RID}/comments/paper-doeStructurePlanar2004`
     // 논문 목록이 옛 정리를 옮긴 뒤 센다: 하이라이트는 세지 않는다
+    // 읽지 못하는 옛 파일이 하나 있어도(앱 알림 메모) 기록 수에는 넣지 않는다
+    fs.writeFileSync(path.join(lib, 'comments', 'doeStructurePlanar2004', 'c-20261009-090000.md'), '깨진 파일\n')
     const list = (await app.inject({ method: 'GET', url: '/api/papers' })).json()
     expect(list.papers.find((p: { key: string }) => p.key === 'doeStructurePlanar2004')).toMatchObject({ comments: 3, waiting: 1, answered: 1 })
     expect(fs.readFileSync(recordFile(lib, 'doeStructurePlanar2004'), 'utf8')).toContain('# 코멘트 · 논문 doeStructurePlanar2004')

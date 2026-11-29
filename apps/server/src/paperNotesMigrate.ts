@@ -4,6 +4,7 @@ import YAML from 'yaml'
 import { frontMatter, paperRecordTarget } from '@rw/core'
 import { ANSWER_RE, HIGHLIGHT_COLORS, isCommentState, type CommentState, type HighlightColor } from './commentFormat.js'
 import { commentsFile, parseComments } from './commentsRead.js'
+import type { CommentEntry, NoteHighlight } from '@rw/core/contract/comments'
 import { guardBody, RECORDS_GUIDE } from './comments.js'
 import { writeAtomic } from './fsutil.js'
 
@@ -39,6 +40,8 @@ export interface OldPaperNote {
   rects: number[][]
   /** 자리가 있을 때 쪽 높이 (Zotero 좌표로 되돌릴 때 쓴다) */
   pageHeight?: number
+  /** 바꿀 수 없던 옛 자리 (쪽 높이가 없거나 모양이 틀림): 왼쪽 아래 원점 그대로 */
+  oldRects?: unknown
   quote?: string
   created?: string
   body: string
@@ -54,7 +57,7 @@ export const screenToZotero = (r: number[], h: number) => [round(r[0]!), round(h
 /** 옛 파일 하나를 읽는다. 머리말이 없거나 깨졌거나 자리를 바꿀 수 없으면 까닭을 돌려준다 */
 export function readOldPaperNote(name: string, text: string): OldPaperNote | { error: string } {
   const id = name.replace(/\.md$/, '')
-  const f = frontMatter(text.replace(/\r\n?/g, '\n'))
+  const f = frontMatter(text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'))
   if (!f) return { error: '머리말(---)이 없음' }
   let front: Record<string, unknown>
   try {
@@ -70,12 +73,15 @@ export function readOldPaperNote(name: string, text: string): OldPaperNote | { e
   }
   let rects: number[][] = []
   let pageHeight: number | undefined
+  let oldRects: unknown
   if (Array.isArray(front.rects) && front.rects.length) {
     const h = front.pageHeight
-    if (typeof h !== 'number' || !(h > 0)) return { error: '쪽 높이(pageHeight)가 없어 자리를 바꿀 수 없음' }
-    if (!front.rects.every((r) => Array.isArray(r) && r.length === 4 && r.every((n) => typeof n === 'number' && Number.isFinite(n)))) return { error: '자리(rects)가 숫자 넷의 목록이 아님' }
-    rects = (front.rects as number[][]).map((r) => zoteroToScreen(r, h))
-    pageHeight = round(h)
+    const valid = front.rects.every((r) => Array.isArray(r) && r.length === 4 && r.every((n) => typeof n === 'number' && Number.isFinite(n)))
+    // 쪽 높이가 없거나 자리 모양이 틀리면 자리 없이 옮긴다(옛 화면도 자리 없이 보였다). 원래 값은 oldRects로 그대로 남긴다
+    if (typeof h === 'number' && h > 0 && valid) {
+      rects = (front.rects as number[][]).map((r) => zoteroToScreen(r, h))
+      pageHeight = round(h)
+    } else oldRects = front.rects
   }
   const quote = typeof front.quote === 'string' ? front.quote : front.quote && typeof front.quote === 'object' && typeof (front.quote as { exact?: unknown }).exact === 'string' ? (front.quote as { exact: string }).exact : undefined
   const color = HIGHLIGHT_COLORS.find((c) => c === front.color) ?? (kind === '하이라이트' ? 'yellow' : undefined)
@@ -90,7 +96,7 @@ export function readOldPaperNote(name: string, text: string): OldPaperNote | { e
     ? (isCommentState(front.state) ? front.state : answers.length ? '답함' : '대기')
     : kind === '메모' && front.state === '끝냄' ? '끝냄' : undefined
   return {
-    id, kind, rects, body: main.trim(), answers, ...(pageHeight && { pageHeight }),
+    id, kind, rects, body: main.trim(), answers, ...(pageHeight && { pageHeight }), ...(oldRects !== undefined && { oldRects }),
     ...(state && { state }), ...(color && { color }), ...(page && { page }),
     ...(typeof front.project === 'string' && PROJECT_RE.test(front.project) && { project: front.project }),
     ...(quote?.trim() && { quote }),
@@ -101,7 +107,7 @@ export function readOldPaperNote(name: string, text: string): OldPaperNote | { e
 /** 새 형식(§6)의 기록 한 덩어리. 앞뒤에 빈 줄 하나씩 */
 export function paperRecordChunk(n: OldPaperNote): string {
   const meta: Record<string, unknown> = {
-    ...(n.rects.length && { rects: n.rects }), ...(n.rects.length && n.pageHeight && { pageHeight: n.pageHeight }), ...(n.color && { color: n.color }),
+    ...(n.rects.length && { rects: n.rects }), ...(n.rects.length && n.pageHeight && { pageHeight: n.pageHeight }), ...(n.oldRects !== undefined && { oldRects: n.oldRects }), ...(n.color && { color: n.color }),
     ...(n.quote?.includes('\n') && { quoteMultiline: true }),
     src: 'user', ...(n.project && { project: n.project }), ...(n.created && { created: n.created }),
   }
@@ -120,7 +126,7 @@ const appMemo = (id: string, text: string) => ['', `## ${id} · 메모 · 전체
 const unreadChunk = (key: string, id: string, why: string) => appMemo(`${id}-unread`,
   `옛 논문 정리 파일 comments/${key}/${id}.md를 읽지 못해 옮기지 않았습니다(${why}). 파일은 그 자리에 그대로 있습니다. 고치면 앱이 다음에 옮깁니다.`)
 const changedChunk = (key: string, id: string) => appMemo(`${id}-changed`,
-  `옮긴 옛 논문 정리 ${id}가 다른 컴퓨터(옛 앱)에서 답이 더해진 채 다시 왔습니다. 그 글은 보관 폴더 comments/.migrated/${key}/의 ${id}로 시작하는 파일에 있습니다. 이 기록에는 더하지 않았으니 필요하면 옮겨 적어 주세요.`)
+  `옮긴 옛 논문 정리 ${id}가 다른 컴퓨터(옛 앱)에서 글이나 답이 바뀐 채 다시 왔습니다. 그 글은 보관 폴더 comments/.migrated/${key}/의 ${id}로 시작하는 파일에 있습니다. 이 기록에는 더하지 않았으니 필요하면 옮겨 적어 주세요.`)
 
 /**
  * 옮긴 옛 정리의 id 목록: 기록 파일 머리(첫 기록 앞)의 한 줄 `<!-- rw-migrated: <id> <id> … -->`.
@@ -150,6 +156,52 @@ function withMigratedIds(text: string, ids: Set<string>): string {
   return lines.join('\n')
 }
 
+const errorCode = (e: unknown): string => (e && typeof e === 'object' && 'code' in e && typeof e.code === 'string' ? e.code : '읽기 오류')
+
+/** 머리에 rw-source가 없으면(에이전트가 먼저 만든 파일) 제목 줄 다음에 넣는다 */
+function withSource(text: string, key: string): string {
+  const lines = text.split('\n')
+  const first = lines.findIndex((l) => l.startsWith('## '))
+  const headEnd = first < 0 ? lines.length : first
+  if (lines.slice(0, headEnd).some((l) => /^<!-- rw-source: /.test(l))) return text
+  const title = lines.findIndex((l, i) => i < headEnd && l.startsWith('# '))
+  lines.splice(title + 1, 0, `<!-- rw-source: ${key}.pdf -->`)
+  return lines.join('\n')
+}
+
+/** 비교할 모양: 본문과 답(쓴 이 · 시각 · 글). 같은 쓰기 규칙을 거친 것끼리 비교한다 */
+function shapeOf(n: OldPaperNote, target: string): { body: string; answers: string[] } | undefined {
+  const parsed = parseComments(target, paperRecordChunk(n))
+  const c = [...parsed.comments, ...parsed.highlights][0]
+  return c && { body: c.body ?? '', answers: c.answers.map((a) => JSON.stringify([a.by, a.at, a.body])) }
+}
+
+/**
+ * 다시 온 옛 정리가 옮길 때와 달라졌는가. 보관에 옮긴 때의 옛 파일이 있으면 그것과, 없으면(다른 컴퓨터 · 새 clone) 기록 파일의 그 기록과 견준다:
+ * 본문이 다르거나 기록에 없는 답(쓴 이 · 시각 · 글)이 있으면 바뀐 것. 기록을 지웠으면 견줄 것이 없어 바뀌지 않은 것으로 본다
+ */
+function changedSince(g: { name: string; text: string; note: OldPaperNote }, rec: CommentEntry | NoteHighlight | undefined, archived: string, target: string): boolean {
+  const now = shapeOf(g.note, target)
+  if (!now) return false
+  if (fs.existsSync(archived)) {
+    const was = fs.readFileSync(archived, 'utf8')
+    if (was === g.text) return false
+    const old = readOldPaperNote(g.name, was)
+    const then = 'error' in old ? undefined : shapeOf(old, target)
+    return !then || then.body !== now.body || then.answers.join('\n') !== now.answers.join('\n')
+  }
+  if (!rec) return false
+  const have = new Set(rec.answers.map((a) => JSON.stringify([a.by, a.at, a.body])))
+  return (rec.body ?? '') !== now.body || now.answers.some((a) => !have.has(a))
+}
+
+/** 보관 폴더. 그 안에 `*` 한 줄의 .gitignore를 두어 git이 보지 않게 한다(라이브러리의 .gitignore는 고치지 않는다) */
+function ensureArchive(lib: string, archive: string): void {
+  fs.mkdirSync(archive, { recursive: true })
+  const ignore = path.join(lib, OLD_PAPER_NOTES_DIR, MIGRATED_DIR, '.gitignore')
+  if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, '*\n')
+}
+
 export interface PaperNotesReport {
   /** 키마다 새 파일에 있는 것을 확인하고 보관으로 옮긴 옛 파일의 id */
   moved: { key: string; ids: string[]; written: string[] }[]
@@ -169,7 +221,7 @@ export function migratePaperNotes(lib: string): PaperNotesReport {
   let keys: string[]
   try { keys = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.') && KEY_RE.test(d.name) && !d.name.includes('..')).map((d) => d.name).sort() } catch { return report }
   for (const key of keys) {
-    try { migrateKey(lib, key, report) } catch (e) { report.failed.push({ key, why: e instanceof Error ? e.message : String(e) }) }
+    try { migrateKey(lib, key, report) } catch (e) { report.failed.push({ key, why: errorCode(e) }) }
   }
   return report
 }
@@ -181,9 +233,10 @@ function migrateKey(lib: string, key: string, report: PaperNotesReport): void {
   const good: { name: string; text: string; note: OldPaperNote }[] = []
   const bad: { id: string; why: string }[] = []
   for (const name of names) {
-    let r: OldPaperNote | { error: string }
-    let text = ''
-    try { text = fs.readFileSync(path.join(from, name), 'utf8'); r = readOldPaperNote(name, text) } catch (e) { r = { error: `읽을 수 없음: ${e instanceof Error ? e.message : String(e)}` } }
+    let text: string
+    // 읽기 오류(권한 · iCloud에서 아직 받지 않음 · 디스크)는 고치면 풀리는 것이라 메모를 쓰지 않고 실패로 남겨 다시 돈다. 까닭은 오류 이름만 (경로를 남기지 않는다)
+    try { text = fs.readFileSync(path.join(from, name), 'utf8') } catch (e) { report.failed.push({ key, why: `${name}: ${errorCode(e)}` }); continue }
+    const r = readOldPaperNote(name, text)
     if ('error' in r) { bad.push({ id: name.slice(0, -3), why: r.error }); report.skipped.push({ file: rel(name), why: r.error }) } else good.push({ name, text, note: r })
   }
   const target = paperRecordTarget(key)
@@ -192,8 +245,9 @@ function migrateKey(lib: string, key: string, report: PaperNotesReport): void {
   const before = read()
   const parsed = parseComments(target, before)
   // bib 키를 대상 이름으로 바꾸면 겹칠 수 있다(a:b와 a_b): 다른 논문의 기록 파일이면 쓰지 않는다
-  if (before && parsed.source && parsed.source !== `${key}.pdf`) {
-    for (const g of good) report.skipped.push({ file: rel(g.name), why: `기록 파일 ${target}.md가 다른 논문(${parsed.source})의 것` })
+  // rw-source가 없는 파일(에이전트가 add_record로 먼저 만든 것)은 키와 대상 이름이 같을 때만 이 논문의 것으로 본다
+  if (before && (parsed.source ? parsed.source !== `${key}.pdf` : target !== `paper-${key}`)) {
+    for (const g of good) report.skipped.push({ file: rel(g.name), why: parsed.source ? `기록 파일 ${target}.md가 다른 논문(${parsed.source})의 것` : `기록 파일 ${target}.md에 원본(rw-source)이 없어 어느 논문의 것인지 알 수 없음` })
     return
   }
   const records = new Map([...parsed.comments, ...parsed.highlights].map((c) => [c.id, c]))
@@ -201,14 +255,15 @@ function migrateKey(lib: string, key: string, report: PaperNotesReport): void {
   const moved = migratedIds(before)
   const has = (id: string) => records.has(id) || moved.has(id)
   const todo = good.filter((g) => !has(g.note.id))
-  // 옮긴 뒤 옛 앱에서 답이 더해져 다시 온 정리: 기록을 고치지 않고 메모로 알린다
-  const grown = good.filter((g) => { const rec = records.get(g.note.id); return rec && g.note.answers.length > rec.answers.length && !records.has(`${g.note.id}-changed`) })
-  for (const g of grown) report.skipped.push({ file: rel(g.name), why: '옮긴 뒤 답이 더해져 다시 옴 (보관 폴더에 따로 두고 메모로 알림)' })
+  // 옮긴 뒤 옛 앱에서 글이나 답이 바뀌어 다시 온 정리: 기록을 고치지 않고 메모로 알린다
+  const archive = path.join(lib, OLD_PAPER_NOTES_DIR, MIGRATED_DIR, key)
+  const grown = good.filter((g) => has(g.note.id) && !records.has(`${g.note.id}-changed`) && changedSince(g, records.get(g.note.id), path.join(archive, g.name), target))
+  for (const g of grown) report.skipped.push({ file: rel(g.name), why: '옮긴 뒤 글이나 답이 바뀌어 다시 옴 (보관 폴더에 따로 두고 메모로 알림)' })
   const chunks = [...todo.map((g) => paperRecordChunk(g.note)), ...grown.map((g) => changedChunk(key, g.note.id)),
     ...bad.filter((b) => !records.has(`${b.id}-unread`)).map((b) => unreadChunk(key, b.id, b.why))]
   const ledger = new Set([...moved, ...good.map((g) => g.note.id)])
   if (chunks.length || ledger.size !== moved.size) {
-    const head = before || [`# 코멘트 · 논문 ${key}`, `<!-- rw-source: ${key}.pdf -->`, '', RECORDS_GUIDE].join('\n')
+    const head = before ? withSource(before, key) : [`# 코멘트 · 논문 ${key}`, `<!-- rw-source: ${key}.pdf -->`, '', RECORDS_GUIDE].join('\n')
     // 덩어리마다 앞에 빈 줄이 있어 기록 사이가 한 줄 띈다 (앱이 덧붙일 때와 같은 모양). 파일 전체를 임시 파일로 써서 바꾼다(중간에 멈춰도 반쯤 쓴 파일이 없다)
     fs.mkdirSync(path.dirname(file), { recursive: true })
     writeAtomic(file, withMigratedIds(head + (head.endsWith('\n') ? '' : '\n') + chunks.join(''), ledger))
@@ -220,9 +275,8 @@ function migrateKey(lib: string, key: string, report: PaperNotesReport): void {
   const ledgerNow = migratedIds(afterText)
   const done = good.filter((g) => ledgerNow.has(g.note.id) && (now.has(g.note.id) || moved.has(g.note.id)))
   for (const g of good.filter((x) => !done.includes(x))) report.skipped.push({ file: rel(g.name), why: '옮긴 뒤 기록 파일에서 찾지 못함' })
-  const archive = path.join(lib, OLD_PAPER_NOTES_DIR, MIGRATED_DIR, key)
   for (const g of done) {
-    fs.mkdirSync(archive, { recursive: true })
+    ensureArchive(lib, archive)
     const src = path.join(from, g.name)
     let dest = path.join(archive, g.name)
     if (fs.existsSync(dest)) {
