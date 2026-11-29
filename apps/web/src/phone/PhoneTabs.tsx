@@ -24,7 +24,7 @@ function Tabs({ route }: { route: Route }) {
   const tabs: { key: TabKey; label: string; icon: ReactNode; to: Route; n?: number }[] = [
     { key: 'turns', label: t('차례', 'Turn'), icon: Icon.flag, to: { page: 'turns' }, n: items.filter((x) => !isConfirm(x)).length },
     { key: 'projects', label: t('프로젝트', 'Projects'), icon: Icon.research, to: { page: 'projects' } },
-    { key: 'agent', label: t('대화', 'Chats'), icon: Icon.spark, to: { page: 'agent' } },
+    { key: 'agent', label: t('대화', 'Chats'), icon: Icon.sparkList, to: { page: 'agent' } },
     { key: 'settings', label: t('설정', 'Settings'), icon: Icon.settings, to: { page: 'settings' } },
   ]
   return (
@@ -32,7 +32,7 @@ function Tabs({ route }: { route: Route }) {
       {tabs.map((x) => (
         <button key={x.key} className={`ph-tab${on === x.key ? ' on' : ''}`} aria-current={on === x.key ? 'page' : undefined} data-ui="폰 탭" data-ui-item={x.key}
           onClick={() => go(x.to)}>
-          <span className="ph-tab-icon">{x.icon}{!!x.n && <span className="ph-n" aria-label={t(`내 차례 ${x.n}`, `${x.n} for you`)}>{x.n}</span>}</span>
+          <span className="ph-tab-icon">{x.icon}{!!x.n && <span className="rail-count ph-n" aria-label={t(`내 차례 ${x.n}`, `${x.n} for you`)}>{x.n}</span>}</span>
           {x.label}
         </button>
       ))}

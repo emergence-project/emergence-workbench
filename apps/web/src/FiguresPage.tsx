@@ -11,6 +11,7 @@ import { figureListFilter, rememberFigureList, showFigure } from './figureView'
 import { store } from './store'
 import { lang, plural, revealLabel, t } from './i18n'
 import { LibraryLink } from './LibraryLink'
+import { SideTabs } from './SectionToc'
 
 /**
  * 그림 라이브러리 (10/4 19:10 피드백 "반복해서 쓰는 그림을 공용 자산으로").
@@ -76,6 +77,7 @@ export function FiguresSide({ filter, list }: { filter?: string; list: boolean }
     </button>
   )
   return (
+    <SideTabs label={t('그림', 'Figures')} show={false} views={false}>
     <div className="set-side fg-side" data-ui="그림 목록 거르기">
       <div className="side-quick" data-ui="빠른 이동">
         <button className={`nav side-row${!list ? ' on' : ''}`} aria-current={!list ? 'page' : undefined} data-ui="그림 라이브러리 줄" title={t('최근 더한 그림 · 점검 · 통계', 'Recently added figures · Checks · Stats')} onClick={() => go({ page: 'figures' })}>
@@ -87,9 +89,10 @@ export function FiguresSide({ filter, list }: { filter?: string; list: boolean }
         onChange={(e) => { setQuery(e.target.value); if (!list) go({ page: 'figures', list: true }) }} />
       {FILTERS.filter((f) => f.side).map((f) => nav(f.id, f.label, figs.filter(f.test).length, undefined, f.ko))}
       <LibrarySubjectSide kind="figures" filter={filter} />
-      {data && data.projects.length > 0 && <div className="fg-side-head">{t('프로젝트 전용', 'Project only')}</div>}
+      {data && data.projects.length > 0 && <div className="side-label">{t('프로젝트 전용', 'Project only')}</div>}
       {data?.projects.map((p) => nav(`project:${p.id}`, p.title, figs.filter((f) => f.scope === p.id).length, p.id))}
     </div>
+    </SideTabs>
   )
 }
 

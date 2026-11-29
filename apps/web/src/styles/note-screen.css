@@ -93,7 +93,7 @@ button.note-status-control:hover { background: var(--bg-hover); }
 /* ---------- 왼쪽 사이드바 S2: 바로 가기 · 주제 나무 · 자료 ---------- */
 .side-quick .nav.side-row { gap: var(--sp-2); padding: 6px var(--sp-2); }
 .side-quick .nav.side-row .n { font-size: var(--fs-xs); color: var(--text-3); font-weight: var(--fw-normal); font-variant-numeric: tabular-nums; }
-.side-label { padding: var(--sp-3) var(--sp-2) var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); }
+.side-label { padding: var(--sp-3) var(--sp-2) var(--sp-1); }
 .side-tree { display: flex; flex-direction: column; gap: 1px; }
 .tree-head { display: flex; align-items: center; gap: 2px; border-radius: var(--r-sm); min-width: 0; }
 .tree-head:hover { background: var(--bg-hover); }

@@ -4,7 +4,6 @@
 .cn-row { font-size: var(--fs-sm); }
 .cn-row.cn-study { color: var(--text-2); }
 .cn-marks { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); }
-.cn-mark { font-size: var(--fs-2xs); color: var(--text-3); border: 1px dashed var(--line-strong); border-radius: var(--r-pill); padding: 0 6px; white-space: nowrap; font-weight: var(--fw-normal); }
 .cn-ok { font-size: var(--fs-xs); color: var(--text); font-weight: var(--fw-strong); }
 .cn-more { align-self: flex-start; font-size: var(--fs-xs); padding: var(--sp-1) var(--sp-2); }
 
@@ -41,7 +40,6 @@
 
 /* 사이드바: 찾기 먼저, 접힌 분류 나무 (2026-10-04, 노트가 수만 개여도) */
 .cn-loading { padding: var(--sp-1) var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
-.cn-tree-head { padding: var(--sp-2) var(--sp-2) 0; font-size: var(--fs-xs); color: var(--text-3); }
 .cn-subj-in { border-top: 0; margin-left: var(--sp-3); }
 .cn-results { display: flex; flex-direction: column; }
 
@@ -147,15 +145,16 @@
 /* 문서 정보 (10/4 18:09): 상태·미완성 까닭·분류·파일을 오른쪽 칸 맨 위에 */
 .cn-info { display: flex; flex-direction: column; gap: var(--sp-2); }
 .cn-info ul.cn-why { margin: 0; padding-left: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-1); }
-.cn-info-list { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); margin: 0; font-size: var(--fs-xs); }
-.cn-info-list dt { color: var(--text-3); }
-.cn-info-list dd { margin: 0; color: var(--text-2); }
+/* 값은 노트 정보 칸의 .rs-value와 같은 크기 (11/29: 한 단계 작았다) */
+.cn-info-list { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); margin: 0; font-size: var(--fs-sm); }
+.cn-info-list dt { color: var(--text-2); font-weight: var(--fw-medium); }
+.cn-info-list dd { margin: 0; color: var(--text); }
 .cn-info-list .cn-info-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cn-info.compact { gap: var(--sp-1); }
 .cn-info.compact .cn-info-list { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
 .cn-info.compact .cn-info-list dt { display: none; }
 .cn-review { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-xs); }
-.cn-review-value { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--text-2); }
+.cn-review-value { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--text); }
 /* 프로젝트 탭의 개념노트: 절 목차가 제목 위치를 이 스크롤 칸 기준으로 잰다 (10/7 15:54) */
 .cn-toc-scroll { position: relative; }
 

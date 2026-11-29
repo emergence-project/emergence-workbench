@@ -7,7 +7,6 @@
 /* 왼쪽 사이드바 */
 .fg-side .cn-search { margin-bottom: var(--sp-2); }
 .fg-side .nav .meta { font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
-.fg-side-head { margin: var(--sp-3) var(--sp-2) var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); font-weight: var(--fw-strong); }
 
 /* 카드 */
 .fg-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-3); padding: var(--sp-4); align-items: stretch; }

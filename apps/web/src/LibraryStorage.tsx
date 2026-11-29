@@ -28,7 +28,7 @@ export function LibraryStorage({ info, git, gitMore, icloud, drive, section }: {
   return (
     <div className="kh-info">
       <h2 className="kh-side-h">{t('라이브러리 정보', 'Library info')}</h2>
-      <div className="kh-side-label">{t('저장 위치', 'Storage')}</div>
+      <div className="rs-label">{t('저장 위치', 'Storage')}</div>
       <div className="kh-store" data-ui="저장 위치 Git">
         <span className="kh-store-ico" aria-hidden>{Icon.branch}</span>
         <div className="kh-store-body">

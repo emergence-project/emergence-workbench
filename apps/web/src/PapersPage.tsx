@@ -104,7 +104,7 @@ export function PapersSide({ filter, list, open = false }: { filter?: PaperFilte
   const all = list && (!filter || isShow(filter))
   const inProject = !!filter?.startsWith('project:')
   return (
-    <SideTabs label={t('라이브러리', 'Library')} show={open}>
+    <SideTabs label={t('논문', 'Papers')} show={open}>
       <div className="set-side pl-side" data-ui="논문 목록 거르기">
         <div className="side-quick" data-ui="빠른 이동">
           <button className={`nav side-row${!list ? ' on' : ''}`} aria-current={!list ? 'page' : undefined} data-ui="논문 라이브러리 줄" title={t('최근 더한 논문 · 점검 · 통계', 'Recently added papers · checks · stats')} onClick={() => go({ page: 'shelf' })}>

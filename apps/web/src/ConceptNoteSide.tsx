@@ -31,7 +31,7 @@ export function ConceptDocInfo({ id, doc, compact }: { id: string; doc: DocState
   ].filter(Boolean)
   return (
     <section className={`cn-info${compact ? ' compact' : ''}`} data-ui="문서 정보">
-      {!compact && <h2 className="cn-links-h">{t('문서 정보', 'Document info')}</h2>}
+      {!compact && <h2 className="rs-label">{t('문서 정보', 'Document info')}</h2>}
       {/* 평소에는 값만 보이고 머리줄의 연필이 고르기 · 체크를 연다 (11/28 틀: 정보 칸은 하나의 모양) */}
       {editing ? <>
         <div className="cn-review" data-ui="사용자 확인">
@@ -130,6 +130,8 @@ export function ConceptSidePanel({ id, info, rid, project, doc, slot, onChanged,
     conceptsApi.links(id).then((l) => { if (live) setLinks(l) }).catch(() => { if (live) setLinks(null) })
     return () => { live = false }
   }, [id, info])
+  // 평소에는 빈 절을 숨기고, 머리줄의 연필을 켰을 때만 보인다 (11/28 틀: 정보 칸은 값만)
+  const editing = useInfoEditing()
   const chips = (rows: ConceptRow[]) => rows.length === 0
     ? <p className="muted">{t('아직 없음', 'None yet')}</p>
     : <div className="cn-facts">{rows.map((r) => <button key={r.id} className="dep-chip" onClick={(ev) => { ev.stopPropagation(); go(rid ? { page: 'concept', rid, id: r.id } : { page: 'library', topic: r.id }) }}>{r.title}</button>)}</div>
@@ -138,19 +140,19 @@ export function ConceptSidePanel({ id, info, rid, project, doc, slot, onChanged,
       {doc && <ConceptDocInfo id={id} doc={doc} />}
       {slot && <div ref={setRightSlot} className="rs-slot" />}
       <ConceptUses id={id} info={info} rid={rid} project={project} onChanged={onChanged} onSaved={onSaved} />
-      <section>
-        <h2 className="cn-links-h">{t('이 개념을 쓰는 개념', 'Concepts that use this')}</h2>
+      {(editing || (links?.back.length ?? 0) > 0) && <section>
+        <h2 className="rs-label">{t('이 개념을 쓰는 개념', 'Concepts that use this')}</h2>
         {chips(links?.back ?? [])}
-      </section>
-      <section>
-        <h2 className="cn-links-h">{t('이 노트가 가리키는 개념', 'Concepts this note links to')}</h2>
+      </section>}
+      {(editing || (links?.out.length ?? 0) > 0 || (links?.missing.length ?? 0) > 0) && <section>
+        <h2 className="rs-label">{t('이 노트가 가리키는 개념', 'Concepts this note links to')}</h2>
         {chips(links?.out ?? [])}
         {(links?.missing.length ?? 0) > 0 && <p className="muted" title={t('이 이름의 개념노트가 아직 없습니다', 'No concept note with this name yet')}>{t('노트 없는 링크', 'Links without a note')}: {links!.missing.join(', ')}</p>}
-      </section>
+      </section>}
       {/* 확장이 낸 절은 본체 절 아래에 (자리 info-section, docs/design-system.md 6절 「확장의 자리」) */}
       <PluginInfoSections at={{ scope: 'concept', id, ...(rid && { rid }) }} frame={(f) => (
         <section data-ui="확장 정보 절" data-ui-item={f.key}>
-          <div className="cn-links-head"><h2 className="cn-links-h">{f.title}</h2>{f.more}</div>
+          <div className="cn-links-head"><h2 className="rs-label">{f.title}</h2>{f.more}</div>
           {f.body}
         </section>
       )} />
@@ -182,9 +184,12 @@ function ConceptUses({ id, info, rid, project, onChanged, onSaved }: {
   const num = (key: string) => (srcs?.sources.findIndex((s) => s.key === key) ?? -1) + 1
   const label = (key: string) => { const e = srcs?.sources.find((s) => s.key === key); return e && !e.missing ? citeLabel(e) : key }
   const linkedHere = !!rid && !!uses?.some((u) => u.rid === rid && u.linked)
+  const editing = useInfoEditing()
+  // 쓰는 프로젝트가 없으면 절을 숨긴다. 연필을 켜면 「연결」 단추와 함께 보인다
+  if (!editing && !usesError && !uses?.length) return null
   return (
     <section data-ui="쓰는 곳">
-      <h2 className="cn-links-h">{t('사용처와 인용', 'Used in and citations')}</h2>
+      <h2 className="rs-label">{t('사용처와 인용', 'Used in and citations')}</h2>
       {usesError && <p className="error-text">{t(`사용처를 읽지 못했습니다: ${usesError}`, `Could not read where this is used: ${usesError}`)}</p>}
       {uses?.length === 0 && <p className="muted">{t('아직 쓰는 프로젝트가 없습니다', 'No project uses this yet')}</p>}
       {uses?.map((u) => {
@@ -207,7 +212,7 @@ function ConceptUses({ id, info, rid, project, onChanged, onSaved }: {
           </div>
         )
       })}
-      {rid && uses && !linkedHere && <button className="a cn-use-add" data-ui="개념 연결" title={t('프로젝트 전체가 이 개념에 기댄다고 적습니다 (workbench/research.yaml의 concepts:)', 'Records that the whole project relies on this concept (concepts: in workbench/research.yaml)')} onClick={() => link(rid, project ?? t('이 프로젝트', 'this project'), true)}>＋ {t(`${project ?? '이 프로젝트'}에 연결`, `Link to ${project ?? 'this project'}`)}</button>}
+      {editing && rid && uses && !linkedHere && <button className="a cn-use-add" data-ui="개념 연결" title={t('프로젝트 전체가 이 개념에 기댄다고 적습니다 (workbench/research.yaml의 concepts:)', 'Records that the whole project relies on this concept (concepts: in workbench/research.yaml)')} onClick={() => link(rid, project ?? t('이 프로젝트', 'this project'), true)}>＋ {t(`${project ?? '이 프로젝트'}에 연결`, `Link to ${project ?? 'this project'}`)}</button>}
     </section>
   )
 }
