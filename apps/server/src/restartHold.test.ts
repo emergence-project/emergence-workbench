@@ -44,7 +44,7 @@ describe('다시 시작 기다림', () => {
     expect(h.view()?.since).toBe(new Date(T0).toISOString())
   })
 
-  it('준비가 잠깐 풀렸다가(새 커밋) 상한 안에 다시 준비되면 처음 시각을 이어 센다. 멈춘 동안에는 줄을 세우지 않는다', () => {
+  it('준비가 잠깐 풀렸다가(새 커밋) 상한 안에 다시 준비되면 기다린 시간을 이어 센다. 멈춘 동안에는 줄을 세우지도 세지도 않는다', () => {
     const h = new RestartHold()
     h.begin(T0)
     h.pause(T0 + 12 * MIN)
@@ -52,8 +52,20 @@ describe('다시 시작 기다림', () => {
     expect(h.queues(T0 + 12 * MIN)).toBe(false)
     expect(h.view()).toBeUndefined()
     h.begin(T0 + 15 * MIN)
-    expect(h.view()?.since).toBe(new Date(T0).toISOString())
-    expect(h.due(T0 + 20 * MIN)).toBe(true)
+    // 12분 기다렸으니 8분 남음: 멈춘 3분은 세지 않는다
+    expect(h.view()?.since).toBe(new Date(T0 + 3 * MIN).toISOString())
+    expect(h.due(T0 + 22 * MIN)).toBe(false)
+    expect(h.due(T0 + 23 * MIN)).toBe(true)
+  })
+
+  it('멈춘 사이 시작한 차례는 다시 준비돼도 바로 끊기지 않는다 (#818 검토: 10분 기다림 → 멈춤 → 29분에 다시 준비)', () => {
+    const h = new RestartHold()
+    h.begin(T0)
+    h.pause(T0 + 10 * MIN)
+    h.begin(T0 + 29 * MIN)
+    expect(h.due(T0 + 29 * MIN)).toBe(false)
+    expect(h.queues(T0 + 29 * MIN)).toBe(true)
+    expect(h.due(T0 + 39 * MIN)).toBe(true)
   })
 
   it('멈춘 뒤 상한보다 오래 지나 다시 준비되면 새로 센다. end는 기억한 시각도 지운다', () => {
