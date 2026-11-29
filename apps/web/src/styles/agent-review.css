@@ -23,6 +23,7 @@
 .ap-autos { display: flex; gap: var(--sp-3); flex: none; }
 .ap-hint { font-size: var(--fs-sm); flex: none; }
 /* 사이드바 「검토」 칸 (AgentReview.tsx의 ReviewPane) */
-.ac-review-pane-h { justify-content: space-between; }
+.ac-review-pick { align-items: center; }
+.ac-review-go { margin-left: auto; }
 .ac-review-past summary { cursor: pointer; font-size: var(--fs-xs); }
 .ac-review-past .ac-review-list { margin-top: var(--sp-1); font-size: var(--fs-xs); }

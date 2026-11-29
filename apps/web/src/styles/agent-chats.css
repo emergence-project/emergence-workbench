@@ -209,15 +209,10 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-diff-part .ac-diff-old, .ac-diff-part .ac-diff-new { border-radius: 0; }
 .ac-diff-note { padding: var(--sp-1) var(--sp-2); border-top: 1px solid var(--line); background: var(--bg-side); font-family: inherit; font-size: var(--fs-xs); color: var(--text); }
 .ac-diff-input { box-sizing: border-box; width: 100%; padding: var(--sp-1) var(--sp-2); border: 0; border-top: 1px solid var(--line); font: inherit; font-family: system-ui, sans-serif; font-size: var(--fs-xs); color: var(--text); background: var(--bg-side); resize: vertical; outline: none; }
-/* 사이드바 맨 위 아이콘 줄 (WorkAside.tsx의 SideTabs, 11/23 안 B): 이 대화 · 변경사항 · 검토 · 터미널. 칸 위쪽 끝에 붙어 스크롤해도 남는다 */
-.ac-side-tabs { position: sticky; top: calc(-1 * var(--sp-3)); z-index: 1; flex: none; display: flex; align-items: center; gap: 2px; margin: calc(-1 * var(--sp-3)) calc(-1 * var(--sp-3)) 0; padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--line); background: var(--bg); }
+/* 오른쪽 사이드바 머리줄 (WorkAside.tsx의 SideTabs, 11/29 안 A): 높이 · 이름 · 보기 단추는 소개 오른쪽 칸과 같은 .rs-head.rs-name · .side-head-views (frame.css).
+   여기서는 칸 위쪽 끝에 붙어 스크롤해도 남게 하고, 칸의 안쪽 여백을 넘어 경계선이 끝까지 가게만 한다 */
+.ac-side-tabs { position: sticky; top: calc(-1 * var(--sp-3)); z-index: 1; margin: calc(-1 * var(--sp-3)) calc(-1 * var(--sp-3)) 0; background: var(--bg); }
 .ac-term-col .ac-side-tabs { position: static; margin: 0; }
-.ac-side-tab { min-width: 28px; height: 28px; padding: 0 var(--sp-2); border-radius: var(--r-sm); display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1); color: var(--text-2); font-size: var(--fs-xs); }
-.ac-side-tab.end { margin-left: auto; }
-.ac-side-tab.end ~ .ac-side-tab.end { margin-left: 0; }
-.ac-side-tab:hover { background: var(--bg-hover); color: var(--text); }
-.ac-side-tab.on { background: var(--bg-hover); color: var(--text); }
-.ac-side-tab svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
 /* 검토 칸의 검토자 고르기 */
 .ac-review-pick { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: var(--sp-1) 0; }
@@ -241,15 +236,13 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-line-top { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ac-line .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-line-meta { font-size: var(--fs-2xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-.ac-target-line { display: flex; align-items: center; gap: var(--sp-1); margin: var(--sp-1) 0; }
-.ac-target-box { position: relative; flex: 1; min-width: 0; }
-.ac-target { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-width: 0; padding: var(--sp-1) var(--sp-2); border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font-size: var(--fs-sm); cursor: pointer; text-align: left; }
-.ac-target:hover, .ac-target[aria-expanded='true'] { background: var(--bg-hover); }
-.ac-target .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ac-target-ic { display: inline-flex; color: var(--text-3); }
-.ac-target-ic svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.ac-target .n { color: var(--text-3); font-size: var(--fs-xs); }
-.ac-target-menu { left: 0; right: 0; top: calc(100% + 2px); max-height: 60vh; overflow-y: auto; }
+.ac-target-box { flex: 0 1 auto; min-width: 0; display: flex; }
+/* 머리줄의 필터 (11/29 안 A, 예전 「☰ 전체 n」 줄): 깔때기 하나. 대상을 고르면 불이 들어오고 옆에 대상 이름(넘치면 …, 전체는 툴팁).
+   메뉴는 상자가 아니라 머리줄(사이드바에서는 sticky, 폰은 phone.css에서 relative)에 붙어 머리줄 폭으로 그 아래에 열린다 */
+.ac-target.named { width: auto; max-width: 8em; min-width: 0; display: inline-flex; align-items: center; gap: var(--sp-1); padding: 0 var(--sp-1); }
+.ac-target.named svg { flex: none; }
+.ac-target.named .label { min-width: 0; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-target-menu { left: var(--sp-1); right: var(--sp-1); top: calc(100% + 2px); max-height: 60vh; overflow-y: auto; }
 .ac-target-menu .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-target-menu .n { color: var(--text-3); font-size: var(--fs-xs); }
 .ac-target-sep { border: 0; border-top: 1px solid var(--line); margin: var(--sp-1) 0; }
@@ -331,7 +324,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-group-name .tree-chev { width: auto; height: auto; }
 .ac-group-h.open .tree-chev span { transform: rotate(90deg); }
 .ac-group-h .icon-btn { color: var(--text-3); }
-.ac-group-empty { font-size: var(--fs-xs); padding: 0 var(--sp-2) var(--sp-2); }
 /* 프로젝트 묶음은 굵은 이름과 묶음 사이 여백만으로 가른다 (10/31 시안 2절: 띠 · 선 · 색 없이) */
 .ac-group + .ac-group { margin-top: var(--sp-2); }
 

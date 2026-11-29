@@ -11,7 +11,7 @@ export function SideSection({ title, aside, fold, ui, children }: { title: strin
   )
   return (
     <section className="side-sec" data-ui={ui}>
-      <div className="side-sec-h"><h3>{title}</h3>{aside}</div>
+      <div className="side-sec-h">{title && <h3>{title}</h3>}{aside}</div>
       {children}
     </section>
   )

@@ -125,7 +125,8 @@ function SeatRow({ seat, role, onPick, onRemove, disabled }: { seat: DebateSeat;
 }
 
 /** 오른쪽 칸의 토론 설정. 고른 값은 다음 토론의 기본이 된다 */
-export function DebatePanel({ chat }: { chat: Chat }) {
+/** titled=false: 오른쪽 사이드바 머리줄이 이미 「토론」이라 절 제목을 빼고 덧붙임만 (11/29) */
+export function DebatePanel({ chat, titled = true }: { chat: Chat; titled?: boolean }) {
   const [fail, setFail] = useState<string | null>(null)
   const change = useDebateChange(chat.id, setFail)
   const d = chat.debate
@@ -134,7 +135,7 @@ export function DebatePanel({ chat }: { chat: Chat }) {
   const seats = (s: DebateSeat[]) => void change(() => agentChatsApi.debateSettings(chat.id, { seats: s }))
   const free = AGENT_KINDS.filter((a) => !d.seats.some((s) => s.agent === a))
   return (
-    <SideSection title={t('토론', 'Debate')} ui="토론 설정" aside={<span className="cb-counts">{t('고른 값은 다음 토론에도', 'Kept for the next debate')}</span>}>
+    <SideSection title={titled ? t('토론', 'Debate') : ''} ui="토론 설정" aside={<span className="cb-counts">{t('고른 값은 다음 토론에도', 'Kept for the next debate')}</span>}>
       <div className="room-rule"><span>{t('서로 비판 회수', 'Critique rounds')}</span><Seg value={d.rounds} name={t('서로 비판 회수', 'Critique rounds')} ui="토론 회수" onPick={(n) => void change(() => agentChatsApi.debateSettings(chat.id, { rounds: n }))} options={[0, 1, 2].map((n) => ({ v: n, label: String(n) }))} /></div>
       <label className="room-rule"><span>{t('모두 같은 판정이면 비판 건너뛰기', 'Skip critique when all agree')}</span><input type="checkbox" data-ui="토론 건너뛰기" checked={d.skip} onChange={(e) => void change(() => agentChatsApi.debateSettings(chat.id, { skip: e.target.checked }))} /></label>
       <div className="debate-seats">
