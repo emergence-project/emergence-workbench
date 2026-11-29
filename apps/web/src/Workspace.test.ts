@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import { AutosaveGroup } from './autosave'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Workspace, closeWorkspaceTab, applyWorkspaceOpenRequest, hasVisibleManuscriptEditor, manuscriptPdfTab, openRoute, pairRoutePdf, restoreLayout, retargetNoteTabs, routePdf, showBeside, tabKey, toggleSplit, workspaceVisibility, type Layout, type Tab } from './Workspace'
+import { Workspace, closeWorkspaceTab, homeShown, leaveHome, moveTab, applyWorkspaceOpenRequest, hasVisibleManuscriptEditor, manuscriptPdfTab, openRoute, pairRoutePdf, restoreLayout, retargetNoteTabs, routePdf, showBeside, tabKey, toggleSplit, workspaceVisibility, type Layout, type Tab } from './Workspace'
 import type { ManuscriptInfo } from './api'
 
 const layout = (): Layout => ({
@@ -263,10 +263,13 @@ describe('visible manuscript compile action', () => {
   })
 
   it('does not poll or pair tabs obscured by a section screen, including during drag', () => {
+    // 갈래 화면으로 가면 지금 패널의 선택이 풀린다 (Workspace의 주소 효과)
     const state = layout()
+    state.panes[0].active = null
     expect(workspaceVisibility(state, 'overview').visibleTabs).toEqual([])
     expect(workspaceVisibility(state, 'overview', true).visibleTabs).toEqual([{ k: 'mspdf' }])
     state.focus = 1
+    state.panes = [{ ...state.panes[0], active: 'part:a.tex' }, { ...state.panes[1], active: null }]
     expect(workspaceVisibility(state, 'overview', true).visibleTabs).toEqual([{ k: 'part', file: 'a.tex' }])
   })
 })
@@ -349,6 +352,7 @@ describe('split button follows rendered panes', () => {
 
   it('keeps automatic hiding unless two panes were explicitly opened', () => {
     const state = layout()
+    state.panes[0].active = null // 갈래 화면으로 가면 지금 패널의 선택이 풀린다
     expect(workspaceVisibility(state, 'overview').shown).toEqual([0])
     expect(workspaceVisibility(state, 'overview', true).shown).toEqual([0, 1])
     expect(workspaceVisibility({ ...state, split: false }, 'part', true).shown).toEqual([0])
@@ -508,5 +512,64 @@ describe('주제를 바꿔 옮겨 간 노트의 탭 (10/13 주제 폴더)', () =
     expect(retargetNoteTabs(l, moved)).toBe(l)
     const twice: Layout = { ...l, panes: [{ tabs: [{ k: 'part', file: NEW }, { k: 'part', file: 'workbench/notes/proof/note.md' }], active: `part:${NEW}` }, l.panes[1]] }
     expect(retargetNoteTabs(twice, moved).panes[0]).toEqual({ tabs: [{ k: 'part', file: NEW }], active: `part:${NEW}` })
+  })
+})
+
+describe('leaving a section screen from its tab (11/30)', () => {
+  const rid = 'r'
+  /** 왼쪽 노트, 오른쪽 원고 PDF 탭. 오른쪽 패널에서 기록을 연 모습 (선택이 풀림) */
+  const atRecords = (): Layout => ({ ...layout(), panes: [{ tabs: [{ k: 'part', file: 'a.tex' }], active: 'part:a.tex' }, { tabs: [{ k: 'mspdf' }], active: null }], focus: 1, showBothPanes: true })
+
+  it('hides the section only after a tab without an address was picked on it', () => {
+    const state = atRecords()
+    expect(homeShown(state, 'records')).toBe(true)
+    expect(homeShown(state, 'part')).toBe(false)
+    // 주소가 없는 탭(PDF)을 누르면 갈래 화면에서 나온다 (Workspace의 activate가 homeOff를 켠다)
+    const picked: Layout = { ...state, panes: [state.panes[0], { ...state.panes[1], active: 'mspdf' }], homeOff: true }
+    expect(homeShown(picked, 'records')).toBe(false)
+    expect(workspaceVisibility(picked, 'records').visibleTabs).toEqual([{ k: 'part', file: 'a.tex' }, { k: 'mspdf' }])
+  })
+
+  it('keeps the section shown when splitting, merging, moving or opening beside changes the selection', () => {
+    // 한 패널에 노트와 원고 PDF, 기록을 연 모습 (선택이 풀림)
+    const one: Layout = { ...layout(), split: false, showBothPanes: false, panes: [{ tabs: [{ k: 'part', file: 'a.tex' }, { k: 'mspdf' }], active: null }, { tabs: [], active: null }], focus: 0 }
+    const split = toggleSplit(one, 'records')
+    expect(split.panes[0].active).toBe('part:a.tex')
+    expect(homeShown(split, 'records')).toBe(true)
+    expect(workspaceVisibility(split, 'records').visibleTabs).toEqual([{ k: 'mspdf' }])
+    const merged = toggleSplit(split, 'records')
+    expect(merged.panes[0].active).not.toBeNull()
+    expect(homeShown(merged, 'records')).toBe(true)
+    expect(workspaceVisibility(merged, 'records').visibleTabs).toEqual([])
+    const moved = moveTab(atRecords(), 'part:a.tex', 1)
+    expect(moved.panes[1].active).toBe('part:a.tex')
+    expect(homeShown(moved, 'records')).toBe(true)
+    const beside = showBeside(atRecords(), { k: 'chat', chat: 'c' }, 'part:a.tex')
+    expect(beside.panes[1].active).toBe('chat:c')
+    expect(homeShown(beside, 'records')).toBe(true)
+  })
+
+  it('× selects a PDF tab that has no address instead of doing nothing', () => {
+    const next = leaveHome(atRecords(), 1, rid, null)
+    expect(next.route).toBeNull()
+    expect(next.layout.panes[1].active).toBe('mspdf')
+    expect(next.layout.focus).toBe(1)
+    expect(homeShown(next.layout, 'records')).toBe(false)
+  })
+
+  it('× returns to the tab selected before the section opened, else the last tab with an address', () => {
+    const state: Layout = { ...layout(), panes: [{ tabs: [{ k: 'part', file: 'a.tex' }, { k: 'topic', tid: 't' }, { k: 'chat', chat: 'c' }], active: null }, { tabs: [], active: null }], focus: 0 }
+    expect(leaveHome(state, 0, rid, 'part:a.tex')).toEqual({ layout: { ...state, panes: [{ ...state.panes[0], active: 'part:a.tex' }, state.panes[1]], homeOff: false }, route: { page: 'part', rid, file: 'a.tex' } })
+    expect(leaveHome(state, 0, rid, 'part:gone.tex').route).toEqual({ page: 'topic', rid, tid: 't' })
+    expect(leaveHome(state, 0, rid, null).layout.panes[0].active).toBe('topic:t')
+  })
+
+  it('× on an empty pane goes to the other pane, then to the start page', () => {
+    const state: Layout = { ...layout(), panes: [{ tabs: [{ k: 'part', file: 'a.tex' }], active: 'part:a.tex' }, { tabs: [], active: null }], focus: 1, showBothPanes: true }
+    const next = leaveHome(state, 1, rid, null)
+    expect(next.route).toEqual({ page: 'part', rid, file: 'a.tex' })
+    expect(next.layout.focus).toBe(0)
+    const empty: Layout = { ...state, panes: [{ tabs: [{ k: 'mspdf' }], active: 'mspdf' }, { tabs: [], active: null }] }
+    expect(leaveHome(empty, 1, rid, null).route).toEqual({ page: 'overview', rid })
   })
 })

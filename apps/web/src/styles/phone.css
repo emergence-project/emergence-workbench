@@ -19,9 +19,9 @@
   .ws-pane { flex: 1; }
   .ws-pane:has(~ .ws-pane.focused), .ws-pane.focused ~ .ws-pane { display: none; }
   .ws-divider { display: none; }
-  /* 패널이 하나뿐이라 두 패널 단추를 두지 않고, 탭이 없는 탭 바도 숨긴다 (11/29) */
+  /* 패널이 하나뿐이라 두 패널 단추를 두지 않고, 열어 둔 탭이 없는 탭 바도 숨긴다 (11/29: 지금 화면의 갈래 탭 하나뿐이면 상단바와 같은 이름이라 숨긴다) */
   .ws-split { display: none; }
-  .ws-tabs-wrap:not(:has(.ws-tab)) { display: none; }
+  .ws-tabs-wrap:not(:has(.ws-tab:not(.home-tab))) { display: none; }
   .ws-ctx { position: absolute; inset: 0; z-index: var(--z-overlay); }
 
   /* 상단바: 위치 표시가 버튼을 밀어내지 않게 */

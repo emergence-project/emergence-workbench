@@ -5,7 +5,7 @@
 /* 머리는 세 구역(.bar3): 왼쪽 무엇 · 가운데 보기(차트 | 목록) · 오른쪽 행동 */
 .pb-head.bar3 { display: grid; }
 .pb-head-acts { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); min-width: 0; }
-.pb-h { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-title); }
+.pb-count { font-size: var(--fs-sm); white-space: nowrap; }
 .pb-back { font-size: var(--fs-sm); color: var(--text-2); }
 .pb-title { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-title); line-height: 1.35; overflow-wrap: anywhere; }
 .pb-meta { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-sm); color: var(--text-3); }

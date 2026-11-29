@@ -43,10 +43,11 @@ export function InfoShell({ ui, children }: { ui: string; children: ReactNode })
   )
 }
 
+/** 프로젝트 정보의 하위 쪽(현황 · 변경사항 · 규칙) 머리: 쪽 이름은 상단바와 탭에 있어 큰 제목 없이 설명 한 줄 (2026-11-29 사용자 결정) */
 export function SubHead({ title, desc }: { title: string; desc: string }) {
   return (
-    <header className="info-head">
-      <h1 className="h-title">{title}</h1>
+    <header className="info-head sub">
+      <h1 className="sr-only">{title}</h1>
       <p className="info-desc muted">{desc}</p>
     </header>
   )

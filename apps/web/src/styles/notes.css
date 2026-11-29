@@ -1,6 +1,7 @@
 /* 노트 화면 (NotesPage, 2026-10-03 17:59 코멘트) */
 .page-body.notes-page { max-width: 860px; gap: var(--sp-5); }
-.notes-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
+.notes-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); min-height: var(--input-h); }
+.notes-count { font-size: var(--fs-sm); white-space: nowrap; }
 .notes-sec { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
 .notes-sec h2 { font-size: var(--fs-lg); font-weight: var(--fw-title); margin: 0; }
 .notes-sec h2 .muted { font-size: var(--fs-sm); font-weight: var(--fw-normal); margin-left: var(--sp-1); }
