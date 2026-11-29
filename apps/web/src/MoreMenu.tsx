@@ -7,6 +7,11 @@ export interface MoreItem {
   label: string
   /** 체크 항목(필터 메뉴): 켜짐 · 꺼짐을 앞에 보이고, 눌러도 메뉴가 닫히지 않는다 */
   checked?: boolean
+  /**
+   * 하나만 고르는 묶음(정렬 · 기간)의 항목: checked로 고른 것을 보이고, 고르면 메뉴를 닫는다.
+   * 잇달아 놓인 같은 묶음은 이름(group)을 가진 한 무리로 읽힌다(보이는 모양은 그대로). ui = 그 무리의 부위 이름 (11/30, #802 검토)
+   */
+  radio?: { group: string; ui?: string }
   /** 항목 오른쪽의 옅은 글 (수 등) */
   note?: string
   /** 이 항목 위에 구분선 */
@@ -33,6 +38,28 @@ function SelectRow({ it }: { it: MoreItem & { select: NonNullable<MoreItem['sele
       {groups.map((g, i) => g.group ? <optgroup key={`${g.group}-${i}`} label={g.group}>{g.options.map(option)}</optgroup> : g.options.map(option))}
     </select>
   </label>
+}
+
+/** 메뉴의 한 줄 */
+function row(it: MoreItem, close: () => void): ReactNode {
+  if (it.select) return <SelectRow key={it.label} it={{ ...it, select: it.select }} />
+  const role = it.radio ? 'menuitemradio' : it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'
+  return <button key={it.label} type="button" role={role} aria-checked={it.checked} data-ui={it.ui} disabled={it.disabled}
+    className={`${it.divider ? 'divided' : ''}${it.danger ? ' danger' : ''}`} onClick={() => { if (it.checked === undefined || it.radio) close(); it.onClick() }}>
+    {it.checked !== undefined && <span className="more-menu-check" aria-hidden>{it.checked ? Icon.check : null}</span>}
+    <span className="more-menu-label">{it.label}</span>{it.note && <span className="more-menu-note">{it.note}</span>}
+  </button>
+}
+
+/** 잇달아 놓인 같은 하나 고르기 묶음을 한 무리로 */
+export function runs(items: readonly MoreItem[]): { radio?: MoreItem['radio']; items: MoreItem[] }[] {
+  const out: { radio?: MoreItem['radio']; items: MoreItem[] }[] = []
+  for (const it of items) {
+    const last = out.at(-1)
+    if (last && it.radio && last.radio?.group === it.radio.group) last.items.push(it)
+    else out.push({ radio: it.radio, items: [it] })
+  }
+  return out
 }
 
 /**
@@ -71,11 +98,9 @@ export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'
   return <span className="more-menu" ref={box}>
     <button type="button" className={`icon-btn${small ? ' sm' : ''}${at || on ? ' on' : ''} tip-end`} data-ui={ui} data-tip={tip} aria-label={tip} aria-haspopup="menu" aria-expanded={at !== null} disabled={disabled} onClick={toggle}>{icon}</button>
     {at && <div className="menu more-menu-pop" role="menu" data-ui="더 보기 항목" style={at}>
-      {items.map((it) => it.select ? <SelectRow key={it.label} it={{ ...it, select: it.select }} /> : <button key={it.label} type="button" role={it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={it.checked} data-ui={it.ui} disabled={it.disabled}
-        className={`${it.divider ? 'divided' : ''}${it.danger ? ' danger' : ''}`} onClick={() => { if (it.checked === undefined) close(); it.onClick() }}>
-        {it.checked !== undefined && <span className="more-menu-check" aria-hidden>{it.checked ? Icon.check : null}</span>}
-        <span className="more-menu-label">{it.label}</span>{it.note && <span className="more-menu-note">{it.note}</span>}
-      </button>)}
+      {runs(items).map((run) => run.radio
+        ? <div key={`group:${run.radio.group}`} role="group" aria-label={run.radio.group} data-ui={run.radio.ui}>{run.items.map((it) => row(it, close))}</div>
+        : run.items.map((it) => row(it, close)))}
     </div>}
   </span>
 }

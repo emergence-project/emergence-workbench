@@ -14,6 +14,7 @@ import { store } from './store'
 import { asksMe, inBackground, isUnseen, myTurn, shownState, useSeen } from './agentSeen'
 import { flash } from './flash'
 import { AgentChip, isClaude } from './AgentPick'
+import { UPDATE_HOLD_REASON, useUpdateHolding } from './AppUpdate'
 
 /** 잡은 오류의 글 (단언 없이) */
 export const errorOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -90,8 +91,10 @@ export const rank = (c: ChatRow) => (myTurn(c) ? 0 : isLive(c.state) || inBackgr
 export function ChatLine({ c, on, onOpen, actions = false, pick, where }: { c: ChatRow; on: boolean; onOpen(): void; actions?: boolean; pick?: { on: boolean; disabled?: string; toggle(): void }; where?: string }) {
   const [editing, setEditing] = useState(false)
   const { rename } = useChatActions(c.id)
+  // 업데이트 기다림이 붙든 줄 선 대화는 까닭을 툴팁에 (11/30)
+  const held = useUpdateHolding() && c.state === 'queued'
   const line = (
-    <button className={`nav ac-line${on && !pick ? ' on' : ''}${pick?.on ? ' picked' : ''}`} data-ui="대화 줄" data-ui-item={c.title} title={pick?.disabled ?? c.title}
+    <button className={`nav ac-line${on && !pick ? ' on' : ''}${pick?.on ? ' picked' : ''}`} data-ui="대화 줄" data-ui-item={c.title} title={pick?.disabled ?? (held ? `${c.title}\n${UPDATE_HOLD_REASON()}` : c.title)}
       disabled={!!pick?.disabled} aria-pressed={pick ? pick.on : undefined} onClick={pick ? pick.toggle : onOpen}>
       <span className="ac-line-top">{pick && <span className={`ac-pick${pick.on ? ' on' : ''}`} aria-hidden />}<span className="ac-line-dot">{asksMe(c) ? <span className="turn-dot" role="img" aria-label={t('답 기다림', 'Waits for your answer')} title={t('에이전트가 묻고 답을 기다리는 대화', 'The agent asked and waits for your answer')} /> : isUnseen(c) ? <span className="turn-dot" role="img" aria-label={t('확인하지 않음', 'Not checked')} title={t('끝났는데 아직 열어 보지 않은 대화', 'Finished and not opened yet')} /> : <ChatStateMark state={shownState(c)} name={stateName(c)} />}</span>
         <span className={`label${editing ? ' hide' : ''}`}>{c.title}</span></span>

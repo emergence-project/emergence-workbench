@@ -163,7 +163,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       const r = await run
       swapped(r)
       // 다시 시작할 것이 준비됐을 때만 기다린다 (빌드가 준비되지 않았는데 기다리면 끝나지 않는다)
-      if (!busy || r.status.head === r.status.running || !r.status.prepared) return r
+      if (!busy || r.status.head === r.status.running || !r.status.prepared || !repo.steps.canRestart()) return r
       restartAfterAgents()
       return { ...r, message: t(`새 버전을 받아 두었습니다. 일하는 에이전트 대화(뒤에서 도는 계산 포함) ${busy}개가 끝나면 다시 시작합니다`, `The new version is ready. It restarts once the ${busy} agent conversation(s) that are working (including background runs) finish`) }
     } catch (e) {
@@ -241,14 +241,16 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
    */
   let waiting: NodeJS.Timeout | null = null
   function restartAfterAgents(everyMs = 10_000): void {
-    if (waiting || !opts.appRepo) return
+    // 스스로 다시 시작할 수 없는 앱(서비스로 돌지 않음: pnpm start · 개발 모드)은 기다리지 않는다: 기다려도 다시 시작하지 못하고 새 차례만 줄을 선다 (11/30, #800 검토)
+    if (waiting || !opts.appRepo?.steps.canRestart()) return
     const repo = opts.appRepo
     hold.begin()
     let quiet = 0
     waiting = setInterval(async () => {
       const s = await appStatus(repo.root, repo.running).catch(() => null)
       if (!waiting) return
-      if (!s?.prepared) { stopWaiting(); ctx.broadcast({ type: 'app', research: null }); return }
+      // 새 커밋이 더 와서 풀렸으면 다시 준비됐을 때 같은 20분을 이어 센다 (restartHold.ts pause)
+      if (!s?.prepared) { stopWaiting(true); ctx.broadcast({ type: 'app', research: null }); return }
       const late = hold.due()
       const busy = agentsWorking()
       quiet = busy || updating || (!late && inflight > 0) ? 0 : quiet + 1
@@ -261,12 +263,12 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     waiting.unref()
     ctx.broadcast({ type: 'app', research: null })
   }
-  /** 기다림을 끝내고(다시 시작하지 않는다) 그동안 줄 세운 차례를 시작한다 */
-  function stopWaiting(): void {
+  /** 기다림을 끝내고(다시 시작하지 않는다) 그동안 줄 세운 차례를 시작한다. paused면 처음 시각을 기억해 둔다 (준비가 잠깐 풀린 때) */
+  function stopWaiting(paused = false): void {
     if (waiting) clearInterval(waiting)
     waiting = null
     const held = hold.active
-    hold.end()
+    if (paused) hold.pause(); else hold.end()
     if (held) ctx.agentChats?.drain()
   }
   /**
@@ -286,13 +288,15 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   app.post('/api/app/restart', replies(A.AppRestarted), async (req): Promise<A.AppRestarted> => {
     const { force } = parseBody(A.AppRestartBody, req.body)
     // 「지금 다시 시작」: 대화를 기다리지 않는다. 돌던 차례는 다시 켜진 뒤 같은 세션으로 이어 간다 (agentChats.ts resumeRestarted)
-    if (!force && agentsWorking()) {
+    // 스스로 다시 시작할 수 없는 앱은 기다리지 않고 바로 해 본다 (restart가 false를 돌려 「다시 시작하지 못했습니다」)
+    const canRestart = !!opts.appRepo?.steps.canRestart()
+    if (!force && canRestart && agentsWorking()) {
       // 준비된 새 버전이 없으면 기다림을 시작하지 않는다 (시작하면 끝낼 것이 없다)
       const st = opts.appRepo ? await appStatus(opts.appRepo.root, opts.appRepo.running).catch(() => null) : null
       if (!st?.prepared) throw new WorkbenchError(409, st ? notReady(st) : t('다시 시작할 새 버전이 없습니다', 'No new version to restart into'))
       restartAfterAgents(); throw new WorkbenchError(409, t(`일하는 에이전트 대화(뒤에서 도는 계산 포함) ${agentsWorking()}개가 끝나면 저절로 다시 시작합니다`, `Restarts by itself once the ${agentsWorking()} agent conversation(s) that are working (including background runs) finish`))
     }
-    const r = await restartIfReady(force)
+    const r = await restartIfReady(force || !canRestart)
     if (!r.restarting) throw new WorkbenchError(409, r.reason ?? t('다시 시작하지 못했습니다', 'Could not restart'))
     return { restarting: true }
   })

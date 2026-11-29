@@ -119,7 +119,8 @@ function NowPanel({ groups, fitKey, onAll, error }: { groups: NowGroupSpec[]; fi
             사용자 차례의 수는 상자 옆 주황 알약 하나로 (11/29 사용자 결정 「넷 이상 버튼 묶음」) */}
         {groups.length + 1 >= 4 ? (
           <div className="now-filters now-pick">
-            <select className="mini-select" aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터" value={active?.key ?? 'all'} onChange={(e) => setPick(e.target.value)}>
+            {/* 고른 묶음의 부위 이름을 피드백 부위에 덧붙인다 (세그먼트였을 때는 묶음 버튼마다 이름이 있었다, 11/30 #802 검토) */}
+            <select className="mini-select" aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터" data-ui-item={active?.title} value={active?.key ?? 'all'} onChange={(e) => setPick(e.target.value)}>
               <option value="all">{t(`전체 ${total}`, `All ${total}`)}</option>
               {groups.map((g) => <option key={g.key} value={g.key}>{`${g.short ?? g.title} ${g.count}`}</option>)}
             </select>
@@ -368,8 +369,9 @@ function SortMenu<T extends string>({ ui, tip, list, value, onPick, period }: {
   period?: { list: { id: NotePeriod; label: string }[]; value: NotePeriod; initial: NotePeriod; counts: Record<NotePeriod, number>; onPick(v: NotePeriod): void }
 }) {
   return <MoreMenu small icon={Icon.sort} tip={tip} ui={ui} on={value !== list[0]!.id || (!!period && period.value !== period.initial)} items={[
-    ...(period ? period.list.map((p) => ({ label: p.label, note: String(period.counts[p.id]), checked: period.value === p.id, onClick: () => period.onPick(p.id) })) : []),
-    ...list.map((x, i) => ({ label: x.label, checked: value === x.id, divider: !!period && i === 0, onClick: () => onPick(x.id) })),
+    // 고르면 메뉴가 닫히고(하나만 고르는 값), 기간과 정렬은 이름을 가진 두 무리다 (11/30, #802 검토)
+    ...(period ? period.list.map((p) => ({ label: p.label, note: String(period.counts[p.id]), checked: period.value === p.id, radio: { group: t('기간', 'Period'), ui: '노트 기간' }, onClick: () => period.onPick(p.id) })) : []),
+    ...list.map((x, i) => ({ label: x.label, checked: value === x.id, divider: !!period && i === 0, radio: { group: t('정렬', 'Sort') }, onClick: () => onPick(x.id) })),
   ]} />
 }
 

@@ -549,6 +549,23 @@ describe('leaving a section screen from its tab (11/30)', () => {
     expect(homeShown(beside, 'records')).toBe(true)
   })
 
+  it('does not bring back the hidden-section mark from storage (11/30, #811 review)', () => {
+    const picked: Layout = { ...atRecords(), panes: [atRecords().panes[0], { ...atRecords().panes[1], active: 'mspdf' }], homeOff: true }
+    expect(restoreLayout(picked).homeOff).toBeUndefined()
+  })
+
+  it('opening the picked chat beside while the section is hidden shows the section, not an empty pane (11/30, #811 review)', () => {
+    // 갈래 화면에서 대화 탭을 골라(가림) 그 대화를 「나란히」로 옆 패널에 옮긴다: 왼쪽 패널에 고른 탭이 없어진다
+    const state: Layout = { ...layout(), panes: [{ tabs: [{ k: 'chat', chat: 'c' }], active: 'chat:c' }, { tabs: [], active: null }], focus: 0, homeOff: true }
+    const beside = showBeside(state, { k: 'chat', chat: 'c' }, 'chat:c')
+    expect(beside.panes[0].active).toBeNull()
+    expect(beside.panes[1].active).toBe('chat:c')
+    expect(homeShown(beside, 'records')).toBe(true)
+    // 왼쪽에 고른 탭이 남으면 가림은 그대로다
+    const other = showBeside({ ...state, panes: [{ tabs: [{ k: 'chat', chat: 'c' }, { k: 'mspdf' }], active: 'mspdf' }, state.panes[1]] }, { k: 'chat', chat: 'd' }, 'mspdf')
+    expect(other.homeOff).toBe(true)
+  })
+
   it('× selects a PDF tab that has no address instead of doing nothing', () => {
     const next = leaveHome(atRecords(), 1, rid, null)
     expect(next.route).toBeNull()

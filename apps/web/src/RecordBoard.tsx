@@ -179,10 +179,11 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
         ...placeItem,
         { label: t('완료한 것도 보기', 'Show done too'), checked: doneOpen, note: String(doneCount), divider: true, onClick: () => setDoneOpen((v) => !v) },
       ]} />
+      {/* 정렬은 하나만 고르는 값이라 고르면 메뉴가 닫힌다 (11/30) */}
       <MoreMenu small icon={Icon.sort} tip={t('정렬', 'Sort')} ui="기록 정렬" on={order !== 'new'} items={[
-        { label: t('최근 것 먼저', 'Newest first'), checked: order === 'new', onClick: () => setOrder('new') },
-        { label: t('오래된 것 먼저', 'Oldest first'), checked: order === 'old', onClick: () => setOrder('old') },
-        { label: t('마감 순', 'By deadline'), checked: order === 'due', onClick: () => setOrder('due') },
+        { label: t('최근 것 먼저', 'Newest first'), checked: order === 'new', radio: { group: t('정렬', 'Sort') }, onClick: () => setOrder('new') },
+        { label: t('오래된 것 먼저', 'Oldest first'), checked: order === 'old', radio: { group: t('정렬', 'Sort') }, onClick: () => setOrder('old') },
+        { label: t('마감 순', 'By deadline'), checked: order === 'due', radio: { group: t('정렬', 'Sort') }, onClick: () => setOrder('due') },
       ]} />
       <button className="icon-btn sm tip-end" data-ui="기록 선택 켜기" data-tip={t('선택: 여럿을 골라 한꺼번에', 'Select several at once')} aria-label={t('선택', 'Select')} disabled={!flat.open.length && !flat.done.length} onClick={() => setPicked(new Set())}>{Icon.pick}</button>
       {action}

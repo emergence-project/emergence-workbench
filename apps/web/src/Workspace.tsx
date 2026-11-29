@@ -43,7 +43,9 @@ export function restoreLayout(v: Layout): Layout {
     tabs: ts,
     active: ts.some((t) => tabKey(t) === v.panes[i]!.active && !isNoteTab(t) && !isPdfTab(t)) ? v.panes[i]!.active : null,
   })) as Layout['panes']
-  return (v.v ?? 1) < 2 ? { ...DEFAULT, ...v, panes, focus: 0, ctx: false, v: 2 } : { ...DEFAULT, ...v, panes, focus: 0 }
+  // 갈래 화면을 가린 표시(homeOff)는 그 창의 그때 주소에 딸린 것이라 되살리지 않는다 (11/30, #811 검토: 저장돼 다음에 연 갈래 화면이 가려질 수 있었다)
+  const { homeOff: _homeOff, ...rest } = v
+  return (rest.v ?? 1) < 2 ? { ...DEFAULT, ...rest, panes, focus: 0, ctx: false, v: 2 } : { ...DEFAULT, ...rest, panes, focus: 0 }
 }
 
 function load(rid: string): Layout {
@@ -133,7 +135,9 @@ export function showBeside(l: Layout, t: Tab, from: string): Layout {
   if (note && at === 1) next = withPane(next, 1, removeTab(next.panes[1], from))
   if (note) next = withPane(next, 0, addTab(next.panes[0], note))
   if (paneOf(next, key) === 0) next = withPane(next, 0, removeTab(next.panes[0], key))
-  return { ...withPane(next, 1, addTab(next.panes[1], t)), split: true, focus: 0 }
+  const out: Layout = { ...withPane(next, 1, addTab(next.panes[1], t)), split: true, focus: 0 }
+  // 갈래 화면을 가린 채(homeOff) 왼쪽 패널에 고른 탭이 없으면 빈 안내만 보인다 (고른 대화를 그대로 옆으로 옮긴 때): 갈래 화면을 다시 보인다 (11/30, #811 검토)
+  return out.homeOff && !out.panes[0].active ? { ...out, homeOff: false } : out
 }
 
 /** 탭을 다른 칸으로 옮긴다 (끌어다 놓기). 갈래 화면을 가린 표시(homeOff)는 바꾸지 않는다 */
@@ -509,7 +513,9 @@ function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kin
       {divider}
       <section className={`ws-pane${focused ? ' focused' : ''}`} data-ui={paneName(i, two)} style={{ display: visible ? undefined : 'none' }}
         // 두 패널 단추를 누르는 것은 패널 고르기가 아니다: 고른 탭이 없는 패널로 초점을 옮기며 첫 화면으로 가지 않게 (11/30)
-        onMouseDownCapture={(e) => { if (!(e.target instanceof Element && e.target.closest('.ws-split'))) onFocus() }}>
+        // 탭을 누르는 것도 여기서 패널을 고르지 않고 activate(누른 탭의 패널로 초점)에 맡긴다: 갈래 화면에서 옆 패널의 PDF 탭을 처음 누르면
+        // 초점이 먼저 옮아 갈래 화면이 그 패널로 따라가 PDF 탭이 밀렸고 한 번 더 눌러야 했다 (11/30, #811 검토)
+        onMouseDownCapture={(e) => { if (!(e.target instanceof Element && e.target.closest('.ws-split, .ws-tab'))) onFocus() }}>
         <div className={`ws-tabs-wrap${overflow.left ? ' overflow-left' : ''}${overflow.right ? ' overflow-right' : ''}`}>
         <div ref={tabsRef} className={`ws-tabs${over ? ' drop' : ''}`} role="tablist" data-ui="탭" draggable={canSwap}
           title={canSwap ? t('탭 바 — 옆 패널로 끌어 두 패널을 맞바꿉니다', 'Tab bar: drag to the other pane to swap the two panes') : undefined}

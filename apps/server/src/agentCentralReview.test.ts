@@ -84,6 +84,9 @@ describe('깊은 검토와 보류', () => {
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     const kid = await chats.openKid({ role: 'app', title: '고침', task: '고쳐' })
     await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
+    // 하위 대화가 끝난 것을 알리는 깨우기(wakeMs 뒤)가 중앙에 닿고 그 차례가 끝날 때까지 기다린다.
+    // 전에는 중앙이 그 깨우기 전에 잠깐 쉬는 것을 보고 넘어가, 시험 도중에 깨우기가 닿아 「중앙을 깨우지 않는다」가 가끔 깨졌다 (11/30)
+    await vi.waitFor(() => expect(seen.filter((s) => s.central)).toHaveLength(2))
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     return { chats, c, kid }
   }
