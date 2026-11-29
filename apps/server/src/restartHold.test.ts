@@ -61,4 +61,22 @@ describe('다시 시작 기다림', () => {
     h.begin(T0 + 30 * MIN)
     expect(h.view()).toEqual({ chats: 0, since: new Date(T0 + 30 * MIN).toISOString() })
   })
+
+  it('줄 세우기는 길어야 상한만큼이다: 상한이 지나 계산만 기다리는 동안에는 줄 세우지 않고, 다시 시작을 건 뒤에는 끝날 때까지 줄을 쥔다', () => {
+    const h = new RestartHold()
+    expect(h.queues(T0)).toBe(false)
+    h.begin(T0)
+    expect(h.queues(T0 + 19 * MIN)).toBe(true)
+    expect(h.queues(T0 + 20 * MIN)).toBe(false)
+    expect(h.active).toBe(true)
+    h.closing()
+    expect(h.queues(T0 + 21 * MIN)).toBe(true)
+    h.end()
+    expect(h.queues(T0 + 21 * MIN)).toBe(false)
+    expect(h.active).toBe(false)
+    // 기다림 없이 바로 다시 시작해도(「지금 다시 시작」) 프로세스가 끝날 때까지 줄을 쥔다
+    h.closing()
+    expect(h.queues(T0)).toBe(true)
+    expect(h.view()).toBeUndefined()
+  })
 })

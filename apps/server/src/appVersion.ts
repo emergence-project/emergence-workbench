@@ -77,7 +77,10 @@ export function versionLine(v: Omit<AppVersion, 'line'>): string {
 
 /** 지시 글에서 버전 줄을 뺀다: 에이전트가 읽지 못하고 되돌아온 지시는 줄 없이 저장하고, 다음에 넘길 때 그때의 줄을 새로 붙인다 */
 export function withoutVersionLine(prompt: string): string {
-  return prompt.split('\n').filter((l) => !l.startsWith(VERSION_MARK)).join('\n').replace(/^\n+/, '')
+  // 앱이 붙인 맨 앞 한 줄만 뺀다: 사용자가 쓴 글 안의 같은 말로 시작하는 줄은 그대로 둔다
+  if (!prompt.startsWith(VERSION_MARK)) return prompt
+  const end = prompt.indexOf('\n')
+  return end < 0 ? '' : prompt.slice(end + 1).replace(/^\n+/, '')
 }
 
 /** 지시 글 앞에 버전 한 줄을 붙인다 (남아 있던 옛 줄은 지워 같은 줄이 두 번 붙지 않게) */
@@ -89,5 +92,5 @@ export function withVersionLine(prompt: string, line: string): string {
 export function mergedNote(m: { number: number; sha: string; inApp?: boolean | undefined; running?: string | undefined }): string {
   const head = `Merged PR #${m.number} by squash (${short(m.sha)}).`
   if (m.inApp) return `${head} The running app already includes it.`
-  return `${head} Merged, but NOT in the running app yet: the screens and the server API still run the old version until the app restarts (it picks up the new version by itself and restarts once the working conversations finish, 20 minutes after it is ready at the latest; turns that start meanwhile queue until then). Do not check the change against the running app before that.${m.running ? ` ${m.running}` : ''} Ask app_version to see when the running app has it.`
+  return `${head} Merged, but NOT in the running app yet: the screens and the server API still run the old version until the app restarts (it picks up the new version by itself and restarts once the working conversations finish; it waits for them at most 20 minutes from when it starts waiting, and turns that would start during that wait queue until the restart). Do not check the change against the running app before that.${m.running ? ` ${m.running}` : ''} Ask app_version to see when the running app has it.`
 }

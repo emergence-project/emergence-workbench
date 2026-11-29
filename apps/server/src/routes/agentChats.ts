@@ -121,7 +121,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     ...(runner ? runner.review && { review: runner.review } : { review: (o: OneShot) => codexAsk(registry.configDir, o.cwd, o.prompt, undefined, o) }),
     ...(inApp && { inApp }),
     // 다시 시작을 기다리는 동안 새 차례는 줄을 선다 (routes/settings.ts가 기다림을 시작 · 끝낸다)
-    holding: () => !!ctx.restartHold?.active,
+    holding: () => !!ctx.restartHold?.queues(),
     recordAnswer: (rid, rec, text, edits) => {
       const changed = edits.length ? [t('고친 곳 (아래 「고친 곳 검토」에서 승인. 내가 쓴 문단은 제안으로 남아, 받아야 노트에 씁니다):', 'Changed (approve under "Review changes" below; paragraphs you wrote stay as suggestions until you take them):'), ...edits.map((e) => `- ${e.file} +${e.added} −${e.removed}`)].join('\n') : ''
       agentAnswer(ctx.recordsRoot(rid), rec.target, rec.id, 'claude', [text, changed].filter(Boolean).join('\n\n'))

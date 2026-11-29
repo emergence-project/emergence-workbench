@@ -13,10 +13,12 @@ import { readServerConfig, writeServerConfig } from './deviceServer.js'
 import { RESTART_HOLD_MS } from './restartHold.js'
 
 let tmp = ''
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
+// 임시 폴더는 여기서 지우지 않는다: 앱을 닫으면 돌던 차례가 끊기며 대화 파일을 한 번 더 쓰는데(늦게 끝나는 차례도 있다) 그 전에 지우면 쓰기가 실패한다.
+// 테스트 실행의 전용 임시 폴더가 끝날 때 통째로 지워진다 (scripts/ci/test-tmp.mjs)
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
 /** 새 버전(서버 코드가 바뀜)을 받아 빌드까지 해 둔 앱 저장소: 다시 시작만 남았다 */
-function preparedRepo(): { root: string; running: string } {
+function preparedRepo(): { root: string; running: string; more: () => void } {
   tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-restart-cap-'))
   const origin = path.join(tmp, 'origin.git'), root = path.join(tmp, 'app')
   execFileSync('git', ['init', '--quiet', '--bare', '-b', 'main', origin])
@@ -32,7 +34,15 @@ function preparedRepo(): { root: string; running: string } {
   g('add', '-A'); g('commit', '--quiet', '-m', '둘째 (#2)'); g('push', '--quiet', 'origin', 'main')
   fs.mkdirSync(path.join(root, 'apps/web/dist-next'), { recursive: true })
   fs.writeFileSync(path.join(root, 'apps/web/dist-next/.commit'), `${g('rev-parse', 'HEAD')}\n`)
-  return { root, running }
+  // origin에 커밋이 하나 더 오고 받아 보기만 했다 (fetch): 빌드해 둔 것은 이제 최신이 아니라 「준비됨」이 풀린다
+  const more = () => {
+    const other = path.join(tmp, 'other')
+    execFileSync('git', ['clone', '--quiet', origin, other], { stdio: 'ignore' })
+    execFileSync('git', ['-C', other, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '--quiet', '--allow-empty', '-m', '셋째 (#3)'])
+    execFileSync('git', ['-C', other, 'push', '--quiet', 'origin', 'main'])
+    g('fetch', '--quiet', 'origin')
+  }
+  return { root, running, more }
 }
 const stepsOf = (calls: string[], restarts = true) => ({ install: async () => {}, build: async () => {}, restart: () => { calls.push('restart'); return restarts }, canRestart: () => true })
 
@@ -43,14 +53,19 @@ function runnerOf(seen: string[], gate: Promise<void>): AgentRunner {
   return async function* (input: RunInput): AsyncGenerator<RunEvent> {
     seen.push(input.prompt)
     yield { type: 'session', id: `s-${seen.length}` }
+    // 「계산」이 든 지시는 뒤에서 명령을 돌려 둔다
+    if (input.prompt.includes('계산')) yield { type: 'tasks', count: 1 }
+    // 「허락」이 든 지시는 명령을 돌려도 되는지 묻는다
+    if (input.prompt.includes('허락')) await input.canUseTool('Bash', { command: 'python x.py' })
     if (input.prompt.includes('오래')) await gate
+    if (input.prompt.includes('계산')) yield { type: 'tasks', count: 0 }
     yield { type: 'result', ok: true }
     if (input.inbox) for await (const t of input.inbox) { seen.push(t.prompt); yield { type: 'result', ok: true } }
   }
 }
 type App = ReturnType<typeof buildApp>
 const chatOf = async (a: App, id: string) => (await a.inject({ method: 'GET', url: `/api/agent-chats/${id}` })).json().chat
-const newChat = async (a: App, text: string) => { const r = await a.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: '_app', text } }); expect(r.statusCode, r.body).toBe(200); return r.json().chat.id as string }
+const newChat = async (a: App, text: string, more: Record<string, unknown> = {}) => { const r = await a.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: '_app', text, ...more } }); expect(r.statusCode, r.body).toBe(200); return r.json().chat.id as string }
 
 describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
   it('기다리는 동안 새 대화와 쉬던 대화에 보낸 지시는 줄을 서고, 20분이 지나면 도는 차례를 더 기다리지 않고 다시 시작한다. 다시 켜진 뒤 줄 선 지시가 그대로 시작한다', async () => {
@@ -148,5 +163,151 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
       expect((await beat()).statusCode).toBe(200)
       await vi.waitFor(() => expect(calls).toContain('restart'), { timeout: 10_000, interval: 100 })
     } finally { clearInterval(timer); ws.terminate(); await app.close() }
+  }, 20_000)
+
+  // 11/29 검토: 기다리는 중에 「준비됨」이 풀리면(새 커밋이 더 옴 등) 기다림이 끝나지 않아 모든 새 차례가 영영 줄을 섰다
+  it('기다리는 중에 다시 시작할 수 없게 되면(새 커밋이 더 와서 빌드가 최신이 아님) 기다림을 끝내고 줄을 푼다. 준비된 새 버전이 없으면 기다림을 시작하지도 않는다', async () => {
+    const repo = preparedRepo()
+    const calls: string[] = [], seen: string[] = []
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, agentApp: sampleAppWork(path.join(tmp, 'wt')), agentRunner: runnerOf(seen, gate) })
+    try {
+      const long = await newChat(app, '오래 걸리는 일')
+      await vi.waitFor(async () => expect((await chatOf(app, long)).state).toBe('running'))
+      vi.useFakeTimers({ toFake: ['setInterval'] })
+      expect((await app.inject({ method: 'POST', url: '/api/app/restart' })).statusCode).toBe(409)
+      const queued = await newChat(app, '기다리는 중에 연 대화')
+      expect((await chatOf(app, queued)).state).toBe('queued')
+      repo.more()
+      await vi.advanceTimersByTimeAsync(10_000)
+      // 기다림이 끝났다: 창의 대기 표시가 사라지고, 줄 선 대화가 시작하고, 새 대화도 바로 시작한다
+      await vi.waitFor(async () => expect((await app.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingAgents).toBeUndefined())
+      await vi.waitFor(() => expect(seen.some((p) => p.includes('기다리는 중에 연 대화'))).toBe(true))
+      const after = await newChat(app, '풀린 뒤에 연 대화')
+      await vi.waitFor(() => expect(seen.some((p) => p.includes('풀린 뒤에 연 대화'))).toBe(true))
+      expect((await chatOf(app, after)).state).not.toBe('queued')
+      // 준비되지 않은 채로는 「다시 시작」을 눌러도 기다림을 시작하지 않는다
+      const again = await app.inject({ method: 'POST', url: '/api/app/restart' })
+      expect(again.statusCode).toBe(409)
+      expect(again.json().error).toMatch(/아직 받지 않았습니다|not been pulled/)
+      expect((await app.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingAgents).toBeUndefined()
+      expect((await chatOf(app, await newChat(app, '한 번 더'))).state).not.toBe('queued')
+      // 시계가 몇 시간 지나도 다시 시작하지 않는다 (준비된 것이 없다)
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 3 * 60 * 60_000)
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(calls).toEqual([])
+      release()
+    } finally { vi.restoreAllMocks(); vi.useRealTimers(); await app.close() }
+  }, 30_000)
+
+  // 11/29 검토: 다시 시작을 건 뒤 프로세스가 끝나기 전의 틈에 줄 선 차례가 옛 프로세스에서 시작해 끊긴 채 남았다
+  it('다시 시작을 건 뒤에는 프로세스가 끝날 때까지 줄을 쥔다: 그 틈에 연 대화도 줄을 선다. 다시 시작이 되지 않은 것이 확인되면 푼다', async () => {
+    const repo = preparedRepo()
+    const calls: string[] = [], seen: string[] = []
+    const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, agentApp: sampleAppWork(path.join(tmp, 'wt')), agentRunner: runnerOf(seen, Promise.resolve()), restartGraceMs: 400 })
+    try {
+      // 「지금 다시 시작」: 서비스가 이 프로세스를 끝내기까지 1초쯤 걸린다 (시험의 대역은 끝내지 않는다)
+      expect((await app.inject({ method: 'POST', url: '/api/app/restart', payload: { force: true } })).json()).toEqual({ restarting: true })
+      expect(calls).toEqual(['restart'])
+      const gap = await newChat(app, '그 틈에 연 대화')
+      expect((await chatOf(app, gap)).state).toBe('queued')
+      expect(seen).toEqual([])
+      // 한참 뒤에도 살아 있다: 다시 시작이 되지 않은 것이라 줄을 푼다
+      await vi.waitFor(() => expect(seen.some((p) => p.includes('그 틈에 연 대화'))).toBe(true), { timeout: 5_000 })
+      await vi.waitFor(async () => expect((await chatOf(app, gap)).state).toBe('idle'))
+    } finally { await app.close() }
+  }, 20_000)
+
+  // 11/29 검토: 차례가 도는 중이면서 뒤에서 계산도 도는 대화가 차례로만 세어져 상한 뒤 끊겼다
+  it('뒤에서 계산이 도는 대화는 차례가 돌든 아니든 상한 뒤에도 기다린다. 상한이 지나 계산만 기다리는 동안에는 새 차례를 줄 세우지 않는다', async () => {
+    const repo = preparedRepo()
+    const calls: string[] = [], seen: string[] = []
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, agentApp: sampleAppWork(path.join(tmp, 'wt')), agentRunner: runnerOf(seen, gate) })
+    try {
+      const calc = await newChat(app, '오래 걸리는 계산')
+      await vi.waitFor(async () => expect((await chatOf(app, calc)).tasks).toBe(1))
+      expect((await chatOf(app, calc)).state).toBe('running')
+      vi.useFakeTimers({ toFake: ['setInterval'] })
+      expect((await app.inject({ method: 'POST', url: '/api/app/restart' })).statusCode).toBe(409)
+      const waited = await newChat(app, '상한 전에 연 대화')
+      expect((await chatOf(app, waited)).state).toBe('queued')
+      const now = Date.now()
+      vi.spyOn(Date, 'now').mockReturnValue(now + RESTART_HOLD_MS + 1000)
+      await vi.advanceTimersByTimeAsync(30_000)
+      // 계산을 끊지 않는다
+      expect(calls).toEqual([])
+      expect((await app.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingAgents).toBe(1)
+      // 줄 섰던 대화가 시작하고, 새 대화도 줄을 서지 않는다
+      await vi.waitFor(() => expect(seen.some((p) => p.includes('상한 전에 연 대화'))).toBe(true))
+      const late = await newChat(app, '상한 뒤에 연 대화')
+      expect((await chatOf(app, late)).state).not.toBe('queued')
+      // 계산이 끝나면 다시 시작한다
+      release()
+      await vi.waitFor(async () => expect((await chatOf(app, calc)).state).toBe('idle'))
+      await vi.advanceTimersByTimeAsync(10_000)
+      await vi.waitFor(() => expect(calls).toEqual(['restart']))
+    } finally { vi.restoreAllMocks(); vi.useRealTimers(); await app.close() }
+  }, 30_000)
+
+  it('기다리는 동안: 줄 선 대화를 멈추면 줄에서 빠지고, 다시 켜진 뒤 남은 허락 카드에 답하면 그 대화도 줄을 선다 (답은 남는다)', async () => {
+    const repo = preparedRepo()
+    const calls: string[] = [], seen: string[] = []
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    const configDir = path.join(tmp, 'config')
+    const opts = () => ({ configDir, appRepo: { ...repo, steps: stepsOf(calls, false) }, agentApp: sampleAppWork(path.join(tmp, 'wt')) })
+    // 허락 카드를 띄운 채 앱이 닫혔다가 다시 켜진다: 카드가 남는다 (#791)
+    const first = buildApp({ ...opts(), agentRunner: runnerOf([], gate) })
+    const asking = await newChat(first, '허락이 필요한 일', { mode: 'ask' })
+    await vi.waitFor(async () => expect((await chatOf(first, asking)).state).toBe('waiting'))
+    await first.close()
+    const app = buildApp({ ...opts(), agentRunner: runnerOf(seen, gate) })
+    try {
+      const card = (await chatOf(app, asking)).items.find((it: { kind: string; answer?: string }) => it.kind === 'ask' && !it.answer)
+      expect(card, '남은 카드').toBeTruthy()
+      const long = await newChat(app, '오래 걸리는 일')
+      await vi.waitFor(async () => expect((await chatOf(app, long)).state).toBe('running'))
+      vi.useFakeTimers({ toFake: ['setInterval'] })
+      expect((await app.inject({ method: 'POST', url: '/api/app/restart' })).statusCode).toBe(409)
+      // 줄 선 대화를 멈춘다
+      const dropped = await newChat(app, '멈출 대화')
+      expect((await chatOf(app, dropped)).state).toBe('queued')
+      expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${dropped}/stop`, payload: {} })).json().chat.state).toBe('stopped')
+      // 남은 카드에 답한다: 이어 가는 차례는 줄을 서고, 답은 카드에 남는다
+      const answered = await app.inject({ method: 'POST', url: `/api/agent-chats/${asking}/answer`, payload: { ask: card.id, answer: 'allow' } })
+      expect(answered.statusCode, answered.body).toBe(200)
+      expect((await chatOf(app, asking)).state).toBe('queued')
+      expect((await chatOf(app, asking)).items.find((it: { id?: string }) => it.id === card.id).answer).toBe('allow')
+      const before = seen.length
+      // 기다림이 풀리면(여기서는 다시 시작하지 못함) 답한 대화는 이어 가고, 멈춘 대화는 시작하지 않는다
+      release()
+      await vi.waitFor(async () => expect((await chatOf(app, long)).state).toBe('idle'))
+      await vi.advanceTimersByTimeAsync(10_000)
+      await vi.advanceTimersByTimeAsync(10_000)
+      await vi.waitFor(() => expect(seen.length).toBeGreaterThan(before))
+      await vi.waitFor(async () => expect((await chatOf(app, asking)).state).not.toBe('queued'))
+      expect(seen.some((p) => p.includes('멈출 대화'))).toBe(false)
+      expect((await chatOf(app, dropped)).state).toBe('stopped')
+    } finally { vi.useRealTimers(); await app.close() }
+  }, 40_000)
+
+  it('쓰기가 이어지는 서버는 쉬는 것으로 보지 않아 저절로 다시 시작하지 않는다 (지금 동작: 기다림은 「쓰기 없이 idleMs」 뒤에야 시작한다)', async () => {
+    const repo = preparedRepo()
+    const calls: string[] = []
+    const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, appAutoUpdate: { everyMs: 300, idleMs: 500 } })
+    await app.ready()
+    const write = () => app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { minutes: 30 } })
+    const timer = setInterval(() => void write(), 100)
+    try {
+      expect((await write()).statusCode).toBe(200)
+      await new Promise((r) => setTimeout(r, 2_000))
+      expect(calls).toEqual([])
+      // 쓰기가 멈추면 다시 시작한다
+      clearInterval(timer)
+      await vi.waitFor(() => expect(calls).toContain('restart'), { timeout: 10_000, interval: 100 })
+    } finally { clearInterval(timer); await app.close() }
   }, 20_000)
 })

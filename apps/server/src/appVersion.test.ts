@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { VERSION_MARK, mergedNote, versionFacts, versionLine, withVersionLine } from './appVersion.js'
+import { VERSION_MARK, mergedNote, versionFacts, versionLine, withVersionLine, withoutVersionLine } from './appVersion.js'
 
 let tmp = ''
 afterEach(() => { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
@@ -75,6 +75,10 @@ describe('도는 앱의 버전', () => {
     const one = withVersionLine('고쳐 줘', `${VERSION_MARK} Running app = aaa.`)
     expect(one).toBe(`${VERSION_MARK} Running app = aaa.\n\n고쳐 줘`)
     expect(withVersionLine(`${one}\n\n하나 더`, `${VERSION_MARK} Running app = bbb.`)).toBe(`${VERSION_MARK} Running app = bbb.\n\n고쳐 줘\n\n하나 더`)
+    // 앱이 붙인 맨 앞 한 줄만 지운다: 사용자가 쓴 글 안의 같은 말로 시작하는 줄은 그대로다
+    const quoted = `이 줄이 뭐야?\n${VERSION_MARK} Running app = aaa.`
+    expect(withoutVersionLine(quoted)).toBe(quoted)
+    expect(withoutVersionLine(withVersionLine(quoted, `${VERSION_MARK} Running app = bbb.`))).toBe(quoted)
   })
 
   it('app_merge의 답: 도는 앱에 아직 없으면 분명히 말하고, 들어 있으면 그렇게 말한다', () => {

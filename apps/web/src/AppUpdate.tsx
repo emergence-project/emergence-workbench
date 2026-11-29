@@ -256,10 +256,12 @@ export function AppUpdateRail() {
   )
 }
 /** 다시 시작이 일하는 에이전트 대화를 기다리는 동안 (11/19): 모두 쉬면 저절로 다시 시작한다 */
-/** until = 기다림의 상한이 되는 때 (11/29: 기다리기 시작하고 20분. 지나면 도는 차례를 더 기다리지 않는다) */
-export const waitingLine = (n: number, until?: string) => {
+/** until = 기다림의 상한이 되는 때 (11/29: 기다리기 시작하고 20분). 지나면 도는 차례는 더 기다리지 않고, 남은 것은 뒤에서 도는 계산이다 */
+export const waitingLine = (n: number, until?: string, now = Date.now()) => {
   const at = until ? new Date(until) : null
-  const by = at && !Number.isNaN(at.getTime()) ? `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : null
+  const ok = !!at && !Number.isNaN(at.getTime())
+  if (n > 0 && ok && at.getTime() <= now) return t(`업데이트 대기 중 (뒤에서 도는 계산 ${n}개가 끝나면 다시 시작)`, `Update waiting (restarts once ${plural(n, 'background run')} finish)`)
+  const by = ok ? `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : null
   return n > 0
     ? t(`업데이트 대기 중 (일하는 대화 ${n}개 끝나면 다시 시작${by ? `, 늦어도 ${by}` : ''})`, `Update waiting (restarts once ${plural(n, 'working conversation')} finish${by ? `, by ${by} at the latest` : ''})`)
     : t('업데이트 대기 중 (곧 다시 시작)', 'Update waiting (restarting shortly)')

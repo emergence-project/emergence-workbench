@@ -149,7 +149,7 @@ function DeviceRow({ d, differs, onUpdate, onLogout, onCancel, busy }: { d: Devi
           <span>{state}</span>
           {d.version && <span data-ui="기기 앱 버전" data-tip={d.build ? t(`마지막 업데이트 번호와 시각 (설정 › 업데이트 이력의 번호) · 커밋 ${d.version}`, `Last update number and time (as in Settings › Update history) · commit ${d.version}`) : undefined}>{t(`앱 ${versionName(d)}`, `App ${versionName(d)}`)}</span>}
           {differs && <span className="dev-differs" data-ui="기기 버전 다름" data-tip={d.build?.ahead && !d.build.behind ? t('이 기기보다 새 버전입니다. 이 기기의 앱을 다시 시작해 새 버전으로 맞추세요', 'It is newer than this device. Restart the app here to bring this device up to date') : t('이 기기와 앱 버전이 다릅니다. 그 컴퓨터에서 앱을 다시 시작해 새 버전으로 맞추세요', 'Its app version differs from this device. Restart the app there to bring it up to date')}>{versionGap(d)}</span>}
-          {d.waiting && <span data-ui="기기 대화 기다림" data-tip={t('새 버전을 받아 두었고, 일하는 대화가 끝나면(늦어도 20분 뒤) 다시 시작합니다', 'A new version is ready; it restarts once working conversations finish (after 20 minutes at the latest)')}>{waitingText(d.waiting)}</span>}
+          {d.waiting && <span data-ui="기기 대화 기다림" data-tip={t('새 버전을 받아 두었고, 일하는 대화가 끝나면 다시 시작합니다. 기다리기 시작한 때부터 20분까지만 기다립니다 (뒤에서 도는 계산은 끝날 때까지)', 'A new version is ready; it restarts once working conversations finish, waiting at most 20 minutes from when the wait began (background runs are waited for until they end)')}>{waitingText(d.waiting)}</span>}
           {d.update && <span data-ui="기기 업데이트 대기">{d.update === 'sent' ? t('업데이트를 전했습니다', 'Update sent') : t('업데이트 대기: 다음 알림 때 전합니다', 'Update pending: sent on its next report')}</span>}
           {d.os && <span>{d.os}</span>}
           {d.logout && <span>{t('로그아웃 대기: 다음 알림 때 합니다', 'Sign-out pending: on its next report')}</span>}

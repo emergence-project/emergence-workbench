@@ -55,8 +55,9 @@ export class AgentChats extends AgentChatsRun {
   restartHolds(): { running: number; background: number } {
     let running = 0, background = 0
     for (const c of this.chats.values()) {
-      if (c.state === 'running') running++
-      else if (c.live && (c.tasks ?? 0) > 0) background++
+      // 뒤에서 명령이 도는 대화는 차례가 돌든 아니든 계산 쪽으로 센다 (11/29 검토): 차례로만 세면 상한 뒤 다시 시작해 그 계산이 끊긴다
+      if (c.live && (c.tasks ?? 0) > 0) background++
+      else if (c.state === 'running') running++
     }
     return { running, background }
   }

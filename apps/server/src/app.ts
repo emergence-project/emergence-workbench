@@ -118,6 +118,8 @@ export interface AppOptions {
   aboutRepo?: { root: string; running: string }
   /** 앱 자동 업데이트 (실사용 서비스만): 이만큼마다 받고 빌드해 두고, 열린 화면이 없고 쓰기 요청이 idleMs 동안 없으면 다시 시작한다 */
   appAutoUpdate?: { everyMs: number; idleMs: number }
+  /** 다시 시작을 건 뒤 이만큼 지나도 프로세스가 살아 있으면 실패로 보고 줄 세운 차례를 푼다 (기본 60초. 시험에서 줄인다) */
+  restartGraceMs?: number
   /** 연구 저장소의 기록(workbench/comments/)을 쓴 뒤 이만큼(ms) 조용하면 저절로 GitHub에 올린다 (실사용만, routes/feedback.ts). 없으면 버튼으로만 올린다 */
   recordsAutoPublishMs?: number
   /** 연구 저장소 저절로 받기 (실사용만): 이만큼마다 GitHub를 확인해, 맥에만 있는 커밋이 없고 겹치는 파일이 없을 때만 빨리 감기로 받는다 (routes/sync.ts) */

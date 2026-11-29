@@ -21,14 +21,23 @@ export type BackgroundPolicy = 'wait' | 'cut'
 export class RestartHold {
   private since: number | null = null
   private seen = 0
+  private restarting = false
   constructor(private readonly capMs = RESTART_HOLD_MS, private readonly background: BackgroundPolicy = 'wait') {}
 
   /** 새 버전이 준비돼 기다리기 시작한다. 이미 기다리는 중이면 처음 시각을 지킨다 (상한은 처음부터 센다) */
   begin(now = Date.now()): void { this.since ??= now }
   /** 다시 시작했거나 새 버전이 없어졌다 */
-  end(): void { this.since = null; this.seen = 0 }
-  /** 기다리는 중인가. 이 동안 새 차례는 시작하지 않고 줄을 세운다 (다시 켜진 뒤 줄 선 차례가 시작한다) */
-  get active(): boolean { return this.since !== null }
+  end(): void { this.since = null; this.seen = 0; this.restarting = false }
+  /** 기다리는 중인가 (다시 시작을 걸어 프로세스가 끝나기를 기다리는 동안도) */
+  get active(): boolean { return this.since !== null || this.restarting }
+  /** 다시 시작을 걸었다: 프로세스가 끝날 때까지 새 차례를 줄 세운다 (그 틈에 시작한 차례는 끊긴 채 남는다). end가 푼다 */
+  closing(): void { this.restarting = true }
+  /**
+   * 새 차례를 시작하지 않고 줄을 세울 때인가: 기다리기 시작해 상한이 될 때까지와, 다시 시작을 건 뒤.
+   * 상한이 지나 뒤에서 도는 계산만 기다리는 동안에는 줄 세우지 않는다 (긴 계산 하나 때문에 다른 대화가 몇 시간 멈추지 않게.
+   * 그때 시작한 차례는 다시 시작할 때 끊기고 같은 세션으로 이어 간다). 그래서 줄 세우기는 길어야 상한만큼이다
+   */
+  queues(now = Date.now()): boolean { return this.restarting || (this.since !== null && !this.due(now)) }
   /** 상한이 지났나 */
   due(now = Date.now()): boolean { return this.since !== null && now - this.since >= this.capMs }
   /**
