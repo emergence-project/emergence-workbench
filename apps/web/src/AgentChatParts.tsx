@@ -13,6 +13,7 @@ import { StatusDot } from './StatusDot'
 import { store } from './store'
 import { asksMe, inBackground, isUnseen, myTurn, shownState, useSeen } from './agentSeen'
 import { flash } from './flash'
+import { appInView } from './bannerQueue'
 import { AgentChip, isClaude } from './AgentPick'
 import { UPDATE_HOLD_REASON, useUpdateHolding } from './AppUpdate'
 
@@ -191,7 +192,7 @@ export function useAgentNotify(): void {
     if (!list) return
     const before = last.current
     last.current = new Map(list.map((c) => [c.id, c.state]))
-    if (!before || !notifyOn() || notifyPermission() !== 'granted' || (document.hasFocus() && !document.hidden)) return
+    if (!before || !notifyOn() || notifyPermission() !== 'granted' || appInView()) return
     for (const c of list) {
       const why = notifyWhy(before.get(c.id), c)
       if (!why) continue
