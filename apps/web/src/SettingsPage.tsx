@@ -109,9 +109,16 @@ export function SettingsPage({ ui, onChange, part, pr, item, onSaved }: { ui: Ui
   const bundledApp = useBundledApp()
   const show = (key: string) => cur === key
   function choice<K extends keyof UiSettings>(key: K, render?: (v: UiSettings[K]) => ReactNode) {
+    const options = UI_OPTIONS[key] as unknown as readonly UiSettings[K][]
+    // 선택지가 넷 이상이면 고르기 상자 (docs/design-system.md 3절 「고르기 상자」: 버튼 묶음은 셋까지)
+    if (options.length >= 4) return (
+      <select className="rs-select set-pick" data-ui="고르기" value={String(ui[key])} onChange={(e) => { const v = options.find((x) => String(x) === e.target.value); if (v !== undefined) onChange({ [key]: v } as Partial<UiSettings>) }}>
+        {options.map((v) => <option key={String(v)} value={String(v)}>{render ? render(v) : LABEL[key]?.[String(v)] ?? String(v)}</option>)}
+      </select>
+    )
     return (
       <div className="segmented small" role="radiogroup" data-ui="고르기">
-        {(UI_OPTIONS[key] as unknown as readonly UiSettings[K][]).map((v) => (
+        {options.map((v) => (
           <button key={String(v)} role="radio" aria-checked={ui[key] === v} className={ui[key] === v ? 'on' : ''} onClick={() => onChange({ [key]: v } as Partial<UiSettings>)}>
             {render ? render(v) : LABEL[key]?.[String(v)] ?? String(v)}
           </button>
