@@ -14,6 +14,7 @@ summary:
   - **기능** (설정 › 기능) — 끌 수 있는 기능(지금은 흐름)을 이 컴퓨터에서 켜고 끕니다. 줄을 누르면 그 기능의 설명과 상태를 봅니다. 꺼도 연구 파일은 남습니다.
   - **백업 · 동기화** (설정 › 백업, 설정 › 동기화) — 연구 저장소와 개인 저장소를 받고 올리는 간격.
   - **업데이트** (설정 › 앱 기본정보) — 새 버전 받기와 업데이트 이력.
+- **모양** (11/29) — 설정의 절은 모두 줄 카드 하나이고, 줄마다 「이름 + 한 줄 설명 + 오른쪽 값」입니다. 누르면 바로 적용되는 켬 · 끔은 모두 스위치이고, 「저장」을 눌러야 적용되는 창 안의 켬 · 끔만 체크 상자입니다. 명령 줄 · 동작 설명 같은 긴 글은 설정 화면이 아니라 [설정](#/about/settings) 쪽에 있습니다.
 - **저장 위치** — 이 컴퓨터의 앱 설정 폴더 `~/.config/research-workspace/`의 `config.yaml`(켠 기능 `plugins:` 포함). 사본은 개인 저장소 `_settings/<컴퓨터>/`. 형식은 `docs/repo-format.md` §11.
 - **자세히** — [설정](#/about/settings)
 
@@ -25,5 +26,6 @@ summary:
   - **Features** (Settings › Features): turn features that can be turned off (now Flow) on or off on this computer. Open a row for its description and status. Turning one off leaves research files in place.
   - **Backup · sync** (Settings › Backup, Sync): how often research and personal repositories are pulled and pushed.
   - **Updates** (Settings › About the app): getting new versions, and the update history.
+- **Shape** (11/29): every Settings section is one row card, and each row is a name, a one-line description and its value on the right. Every on/off that applies when you press it is a switch; only on/offs inside a dialog you confirm with Save are check boxes. Long text such as command lines and how things work is not on the Settings screen but in [Settings](#/about/settings) here in About.
 - **Where it is stored**: this computer's app settings folder `~/.config/research-workspace/`, in `config.yaml` (including which features are on, `plugins:`). A copy goes to `_settings/<computer>/` in the personal repository. Format: `docs/repo-format.md` §11.
 - **In detail**: [Settings](#/about/settings)

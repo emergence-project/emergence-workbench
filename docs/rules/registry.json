@@ -532,6 +532,105 @@
       "verdict": "watch",
       "note": "지금 확장은 흐름 하나라 자료가 없다. 둘째 확장(단체방 · 토론)을 뗄 때 확장을 모두 제거한 그림과 견주는 검사로 옮기고(toCode), 그 뒤 확장 PR이 본체 화면을 바꾼 횟수를 센다",
       "toCode": "확장을 모두 제거하고 찍은 그림과 본체 화면을 견주는 검사"
+    },
+    {
+      "id": "one-list-order",
+      "rule": "목록은 묶음 없이 하나로 두고, 차례는 오른쪽 기록 칸과 같다(내가 답할 것 → 고정 → 나머지 → 접힌 완료). 에이전트 대화 목록의 상태 묶음만 예외",
+      "where": "CLAUDE.md 화면 기준, docs/design-system.md 기록 칸 둘째 줄 · 기록 화면, apps/web/src/RecordBoard.tsx",
+      "kind": "quality",
+      "audience": "fixes",
+      "enforce": "prompt",
+      "since": "2026-11-29",
+      "why": "넓은 기록 화면만 차례 고르기 · 종류 줄 · 곳 목록 세 층으로 오른쪽 칸과 달라서 (11/29 사용자 결정 「기록 화면도 목록 하나로」 안 B)",
+      "measure": {
+        "touch": [
+          "apps/web/src/RecordBoard.tsx",
+          "apps/web/src/recordsPanelHelpers.ts"
+        ]
+      },
+      "gauge": "목록 화면을 고친 PR 가운데 묶음 머리나 차례 고르기 줄을 새로 둔 것(리뷰 · 피드백에서 되돌린 수)",
+      "review": "2026-12-29",
+      "verdict": "watch",
+      "note": "새로 생겨 자료 없음. 오른쪽 기록 칸 · 기록 화면은 RecordBoard.tsx 하나를 써서 코드가 지킨다. 에이전트 대화 목록은 11/29 결정 3(안 A)으로 상태 묶음을 두고 빈 묶음만 숨긴다",
+      "toCode": "check-design.mjs가 목록 화면 파일에서 .segmented 차례 고르기와 묶음 머리 클래스를 잡기"
+    },
+    {
+      "id": "kind-filter-menu",
+      "rule": "종류로 거르기는 버튼 줄이 아니라 필터 메뉴(깔때기) 안의 체크 항목으로 둔다",
+      "where": "CLAUDE.md 화면 기준, docs/design-system.md 고르기 상자 · 기록 칸 둘째 줄, 소개 › 화면 기준 › 화면 규칙",
+      "kind": "quality",
+      "audience": "fixes",
+      "enforce": "prompt",
+      "since": "2026-11-29",
+      "why": "10/31 「기록 종류는 버튼 줄」이 넓은 기록 화면에만 남아 오른쪽 칸과 모양이 갈려서 (11/29 사용자 결정 안 B)",
+      "measure": null,
+      "gauge": "새 목록 화면에 종류 버튼 줄을 둔 PR 수",
+      "review": "2026-12-29",
+      "verdict": "watch",
+      "note": "새로 생겨 자료 없음. 피드백 답의 종류 · 논문 찾는 곳은 쓸 때마다 고르는 값이라 세그먼트 예외로 남는다(11/29)"
+    },
+    {
+      "id": "turn-orange-one-shape",
+      "rule": "사용자 차례는 주황 수(.rail-count) · 점(.turn-dot) 한 모양이고, 처리 상태 태그는 무채색이다(내 차례면 태그 앞에 주황 점)",
+      "where": "CLAUDE.md 화면 기준, docs/design-system.md 2절 사용자 차례, styles/parts/turn.css",
+      "kind": "quality",
+      "audience": "fixes",
+      "enforce": "prompt",
+      "since": "2026-11-29",
+      "why": "소개의 「확인 n」 · 피드백 상태 태그에 옅은 주황 바탕 알약이 따로 생겨 주황의 모양이 셋이 되어서 (11/29 사용자 결정 안 B)",
+      "measure": {
+        "touch": [
+          "styles/parts/turn.css",
+          "styles/rail-count.css"
+        ]
+      },
+      "gauge": "화면 파일에 주황 바탕 알약 · 점을 새로 선언한 PR 수",
+      "review": "2026-12-29",
+      "verdict": "watch",
+      "note": "새로 생겨 자료 없음. 화면 파일에 주황 바탕을 새로 선언하지 않는다는 것은 10/17부터 문서에 있었지만 검사가 없어, 소개 · 피드백 화면 CSS에 color-mix로 섞은 옅은 주황 바탕이 다시 생겼다",
+      "toCode": "check-design.mjs가 styles/parts 밖의 화면 CSS에서 --s-blocked를 섞은 바탕(background: color-mix(… var(--s-blocked) …))을 잡기"
+    },
+    {
+      "id": "head-names-pane",
+      "rule": "사이드바 · 패널 맨 위 머리줄은 지금 칸의 이름을 적고, 다른 칸은 오른쪽 보기 단추로 연다",
+      "where": "CLAUDE.md 화면 기준, docs/design-system.md 사이드바 머리줄 · 에이전트 대화",
+      "kind": "quality",
+      "audience": "fixes",
+      "enforce": "prompt",
+      "since": "2026-11-29",
+      "why": "에이전트 화면의 두 사이드바만 머리줄이 없거나 이름 없는 아이콘 줄이라 지금 어느 칸인지 글자로 보이지 않아서 (11/29 사용자 결정 3 · 8 안 A, 11/28 틀 원칙)",
+      "measure": {
+        "touch": [
+          "styles/frame.css",
+          "apps/web/src/SideSection.tsx"
+        ]
+      },
+      "gauge": "머리줄 없이 칸 고르기 줄이나 이름 없는 아이콘 줄을 둔 새 사이드바 · 패널 수",
+      "review": "2026-12-29",
+      "verdict": "watch",
+      "note": "새로 생겨 자료 없음. 11/28 · 11/29에 소개 · 라이브러리 · 네트워킹 · 에이전트 화면의 사이드바에 머리줄을 둔 뒤의 규칙이다",
+      "toCode": "pnpm shots 화면마다 사이드바 맨 위에 .side-head · .rs-head가 있는지 보기"
+    },
+    {
+      "id": "settings-row-card",
+      "rule": "누르면 바로 적용되는 켬 · 끔은 스위치, 설정의 절은 「이름 + 한 줄 설명 + 값」 줄 카드이고, 긴 설명은 소개 › 설정에 둔다",
+      "where": "CLAUDE.md 화면 기준, docs/design-system.md 스위치 · 설정 절의 기준 모양, apps/web/src/SetRow.tsx",
+      "kind": "quality",
+      "audience": "fixes",
+      "enforce": "prompt",
+      "since": "2026-11-29",
+      "why": "설정에 절 모양 셋 · 켬 · 끔 부품 셋(스위치 · 체크 상자 · 버튼)이 섞여 있어서 (11/29 사용자 결정 「설정의 절 모양과 켬 · 끔 부품을 하나로」 안 A)",
+      "measure": {
+        "touch": [
+          "Settings.tsx",
+          "apps/web/src/SetRow.tsx"
+        ]
+      },
+      "gauge": "설정 화면을 고친 PR 가운데 SetRow · Switch 밖의 켬 · 끔이나 여러 줄 설명을 새로 둔 수",
+      "review": "2026-12-29",
+      "verdict": "watch",
+      "note": "새로 생겨 자료 없음. 「저장」을 눌러야 적용되는 창 안의 켬 · 끔(잠그기 등)만 체크 상자로 남는다",
+      "toCode": "check-design.mjs가 설정 화면 파일의 input type=checkbox · 「켜기 · 끄기」 버튼을 잡기"
     }
   ]
 }
