@@ -236,6 +236,15 @@ try {
       }, { rid, done })
       await page.goto('about:blank')
     }
+    if (name === 'agent-panel-review') {
+      // 검토 메뉴는 Codex가 깔리고 로그인한 맥에서만 보인다: CI 맥에는 Codex가 없어 에이전트 목록의 Codex만 깔린 것으로 바꾼다
+      await page.route(/\/api\/agent-chats\/agents$/, async (route) => {
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        if (!body?.agents) return route.fulfill({ response: res })
+        return route.fulfill({ response: res, json: { agents: body.agents.map((a) => (a.id === 'codex' ? { ...a, installed: true, login: true } : a)) } })
+      })
+    }
     if (name === 'agent-background' && done) {
       // 끝난 대화에 백그라운드 명령 2개가 도는 것처럼: 목록과 대화 응답의 tasks만 바꾼다
       const withTasks = (c) => (c.id === done ? { ...c, tasks: 2 } : c)
@@ -374,7 +383,7 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'review' || name === 'review-talk' || name === 'feedback-mode-pane') await clearAgentEdits(base)
-    if (name === 'agent-background') await page.unrouteAll({ behavior: 'ignoreErrors' })
+    if (name === 'agent-background' || name === 'agent-panel-review') await page.unrouteAll({ behavior: 'ignoreErrors' })
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }
     if (name === 'agent-archive') { if (done) await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: false }) }); await page.evaluate(() => localStorage.removeItem('rw-agent-filter')); await page.goto('about:blank') }
     if (name === 'knowledge-agent') await page.goto('about:blank')
