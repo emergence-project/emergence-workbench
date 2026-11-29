@@ -1,4 +1,5 @@
 import type { CommentEntry, RecordFile } from './api'
+import { agentName } from './taskView'
 import { monthDay, recordDay } from './format'
 import { t } from './i18n'
 import { kindLabel } from './recordLabels'
@@ -28,7 +29,7 @@ export function TurnRecordRow({ rid, item, open, turn, onToggle, onGo }: {
       <button className="tk-row" aria-expanded={open} onClick={onToggle}>
         {turn ? <StatusDot s="blocked" name={t('내 차례', 'Your turn')} /> : <span className="g none" role="img" aria-label={t('기다림', 'Waiting')} />}
         <span className="tk-title"><span className="tk-kind">{kindLabel(kind)}</span>{recordLine(entry) || t('(빈 기록)', '(empty)')}</span>
-        <span className="tk-meta"><span>{entry.by ?? where}</span>{day && <span>{monthDay(day)}</span>}</span>
+        <span className="tk-meta"><span>{entry.by ? agentName(entry.by) : where}</span>{day && <span>{monthDay(day)}</span>}</span>
         <span className="tk-chev" aria-hidden />
       </button>
       {open && <div className="tk-open tk-rec-open">

@@ -111,7 +111,8 @@ export function SettingsPage({ ui, onChange, part, pr, item, onSaved }: { ui: Ui
   function choice<K extends keyof UiSettings>(key: K, render?: (v: UiSettings[K]) => ReactNode) {
     const options = UI_OPTIONS[key] as unknown as readonly UiSettings[K][]
     // 선택지가 넷 이상이면 고르기 상자 (docs/design-system.md 3절 「고르기 상자」: 버튼 묶음은 셋까지)
-    if (options.length >= 4) return (
+    // 글자로 된 이름일 때만: <option> 안에는 그림(색 견본 등)을 넣을 수 없다
+    if (options.length >= 4 && options.every((v) => typeof (render ? render(v) : '') === 'string')) return (
       <select className="rs-select set-pick" data-ui="고르기" value={String(ui[key])} onChange={(e) => { const v = options.find((x) => String(x) === e.target.value); if (v !== undefined) onChange({ [key]: v } as Partial<UiSettings>) }}>
         {options.map((v) => <option key={String(v)} value={String(v)}>{render ? render(v) : LABEL[key]?.[String(v)] ?? String(v)}</option>)}
       </select>

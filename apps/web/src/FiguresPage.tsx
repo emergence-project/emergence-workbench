@@ -12,6 +12,7 @@ import { store } from './store'
 import { lang, plural, revealLabel, t } from './i18n'
 import { LibraryLink } from './LibraryLink'
 import { SideTabs } from './SectionToc'
+import { draftMap } from './unsent'
 import { InfoOrAgent } from './AgentSide'
 import { openRight } from './noteScreen'
 
@@ -299,12 +300,17 @@ export function AddFigure({ look, scope, scopeLabel, onSaved, onAdded, compact =
 
 /** 그림 보기의 오른쪽 사이드바 정보 칸: 고른 그림의 정보 (그림은 본문에 크게 있으니 여기서는 뺀다).
  *  머리줄은 「정보」와 수정 연필 하나(11/28 틀: 읽기가 기본, 연필이 이름 · 설명 고치기를 켠다). 에이전트 대화와는 오른쪽 레일로 오간다 */
+/** 그림마다 고치던 이름 · 설명 (보내지 않은 글로 센다: 저절로 하는 새로 고침이 기다린다, unsent.ts) */
+const figDrafts = draftMap<{ name: string; desc: string }>()
+
 function FigureSide({ fig, data, onSaved }: { fig: FigureRow | undefined; data: FigureList | null; onSaved(m: string): void }) {
-  const [editing, setEditing] = useState(false)
-  const [name, setName] = useState(fig?.name ?? '')
-  const [desc, setDesc] = useState(fig?.description ?? '')
+  // 고치던 이름 · 설명은 사이드바를 닫았다 열어도 남는다 (figDrafts: 이 칸은 닫으면 화면에서 내려간다. 11/29 검토: 닫으면 초안이 말없이 사라졌다)
+  const kept = fig ? figDrafts.get(fig.id) : undefined
+  const [editing, setEditing] = useState(!!kept)
+  const [name, setName] = useState(kept?.name ?? fig?.name ?? '')
+  const [desc, setDesc] = useState(kept?.desc ?? fig?.description ?? '')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { setEditing(false); setName(fig?.name ?? ''); setDesc(fig?.description ?? '') }, [fig?.id, fig?.name, fig?.description])
+  useEffect(() => { const d = fig ? figDrafts.get(fig.id) : undefined; setEditing(!!d); setName(d?.name ?? fig?.name ?? ''); setDesc(d?.desc ?? fig?.description ?? '') }, [fig?.id, fig?.name, fig?.description])
   const save = async () => {
     if (!fig) return
     setBusy(true)
@@ -313,6 +319,8 @@ function FigureSide({ fig, data, onSaved }: { fig: FigureRow | undefined; data: 
   // 연필을 끄면 고친 것을 저장한다(그대로면 닫기만). 이름이 비면 고치는 채로 둔다
   const changed = !!fig && (name !== fig.name || desc !== (fig.description ?? ''))
   const toggle = () => { if (!editing) setEditing(true); else if (!changed) setEditing(false); else if (name.trim()) void save() }
+  const figId = fig?.id
+  useEffect(() => { if (!figId) return; if (editing && changed) figDrafts.set(figId, { name, desc }); else figDrafts.delete(figId) }, [figId, editing, changed, name, desc])
   return (
     <InfoOrAgent ui="그림 정보" infoClass="fg-rs" onSaved={onSaved}>
       <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span>

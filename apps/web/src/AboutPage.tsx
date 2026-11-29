@@ -151,9 +151,12 @@ export function AboutSidebar({ part, anchor }: { part?: string; anchor?: string 
   const checks = useAboutChecks()
   const grouped = new Set(NAV_GROUPS.flatMap((g) => g.parts))
   const groups = [...NAV_GROUPS, { title: '', parts: ABOUT_PARTS.filter((p) => !grouped.has(p.id)).map((p) => p.id) }]
+  // 고른 쪽 · 절이 목록 아래로 밀려 있으면 보이게 내린다
+  const nav = useRef<HTMLElement>(null)
+  useEffect(() => { const id = requestAnimationFrame(() => nav.current?.querySelector('.nav.on')?.scrollIntoView({ block: 'nearest' })); return () => cancelAnimationFrame(id) }, [part, anchor, checks])
   return (
     <SideTabs label={t('소개', 'About')} show={false} views={false}>
-    <nav className="set-side about-nav" data-ui="소개 목록" aria-label={t('소개 쪽', 'About pages')}>
+    <nav ref={nav} className="set-side about-nav" data-ui="소개 목록" aria-label={t('소개 쪽', 'About pages')}>
       {groups.map((g) => {
         const parts = g.parts.map((id) => ABOUT_PARTS.find((p) => p.id === id)).filter((p): p is AboutPart => !!p)
         if (parts.length === 0) return null

@@ -96,7 +96,7 @@ export function SetupAccounts({ onSaved, onUiRestored }: { onSaved(message: stri
         <Row ok={!!(me?.name && me.affiliations.length)} name={t('내 이름·소속', 'Your name and affiliation')} ui="내 이름 소속"
           action={people && <Edit label={t('수정', 'Edit')} onClick={() => setEditing('me')} />}>
           {me?.name ? <><b>{me.name}</b>{me.affiliations.length ? ` · ${me.affiliations[0]}` : t(' · 소속 없음', ' · no affiliation')}. </> : t('비어 있음. ', 'Empty. ')}
-          {t('원고 저자, 코멘트 작성자, ', 'Used as manuscript author, comment author, and on ')}<button className="a" onClick={() => go({ page: 'network' })}>{t('네트워킹', 'Networking')}</button>{t(' 내 페이지가 함께 씁니다.', ' (your page).')}
+          {t('원고 저자, 코멘트 작성자, ', 'Used as manuscript author, comment author, and on ')}<button className="a in-text" onClick={() => go({ page: 'network' })}>{t('네트워킹', 'Networking')}</button>{t(' 내 페이지가 함께 씁니다.', ' (your page).')}
         </Row>
         <Row ok={(s?.projects ?? 0) > 0} name={t('첫 프로젝트', 'First project')} ui="첫 프로젝트">
           {s && s.projects > 0 ? t(`${s.projects}개 등록됨. `, `${plural(s.projects, 'project', 'projects')} registered. `) : t('아직 없음. ', 'None yet. ')}
@@ -130,7 +130,7 @@ export function SetupAccounts({ onSaved, onUiRestored }: { onSaved(message: stri
         {/* 줄마다 자세한 것은 설정 › 에이전트 (10/21 사용자 "설정에서 에이전트 탭으로 빼자"). 여기는 몇 개 연결됐는지만 */}
         <Row ok={connected > 0} optional name={t('에이전트 연결', 'Agent connection')} sub={`${connected} / ${AGENT_ROWS}`} ui="에이전트 연결">
           {connected ? t(`${s!.agents.filter((a) => a.registered || a.at).map((a) => a.name).join(' · ')} 연결됨. `, `${s!.agents.filter((a) => a.registered || a.at).map((a) => a.name).join(', ')} connected. `) : t('아직 연결 안 됨. ', 'Not connected yet. ')}
-          {t('에이전트마다 등록 명령과 부른 때는 ', 'Each agent\'s registration command and last call are in ')}<button className="a" onClick={() => go({ page: 'settings', part: 'agents' })}>{t('에이전트 탭', 'the Agents tab')}</button>{t('에 있습니다.', '.')}
+          {t('에이전트마다 등록 명령과 부른 때는 ', 'Each agent\'s registration command and last call are in ')}<button className="a in-text" onClick={() => go({ page: 'settings', part: 'agents' })}>{t('에이전트 탭', 'the Agents tab')}</button>{t('에 있습니다.', '.')}
         </Row>
         <Row ok={!!s?.tex} optional name="TeX" sub={t('PDF 컴파일', 'PDF compile')} ui="TeX"
           action={<button className="btn" disabled={setup.isFetching} onClick={() => void setup.refetch()}>{t('다시 확인', 'Check again')}</button>}>

@@ -16,7 +16,7 @@ import { NoteScreen } from './NoteScreenFrame'
 import { RightSidebar } from './RightSidebar'
 import { AgentPanel } from './AgentChats'
 import { LIBRARY_RID } from '@rw/core'
-import { useRightSlotsOwner, type RightMode } from './noteScreen'
+import { useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { showKnowledgeList } from './knowledgeListState'
 import { subjectTree, type SubjNode } from './knowledgeSubjects'
 import { isListRoute } from './router'
@@ -385,10 +385,22 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
           <ConceptRecords note={note} shown={shownBody}><ObsidianMarkdown text={shownBody} options={options} /></ConceptRecords>
           <ConceptSourcesList srcs={srcs} />
         </div>}
-        {side === 'inline' && rightOpen && <aside className="cn-side-col"><RightSidebar ownSlots={false} info={<div className="rs-pad"><ConceptSidePanel id={id} info={info} rid={rid} project={project} doc={doc} onChanged={onChanged} onSaved={onSaved} /></div>}
+        {side === 'inline' && rightOpen && <aside className="cn-side-col"><RevealSide /><RightSidebar ownSlots={false} info={<div className="rs-pad"><ConceptSidePanel id={id} info={info} rid={rid} project={project} doc={doc} onChanged={onChanged} onSaved={onSaved} /></div>}
           records={<ConceptRecordsPanel id={id} title={m.title} />} agent={<AgentPanel rid={LIBRARY_RID} onSaved={onSaved} />} /></aside>}
         </div>
       </div>
     </NoteScreen>
   )
+}
+
+/** 오른쪽 레일 · 상단바 단추를 방금 눌렀는가 (화면을 처음 열 때는 내리지 않으려고) */
+let railPressed = 0
+if (typeof window !== 'undefined') window.addEventListener('pointerdown', (e) => { if (e.target instanceof Element && e.target.closest('[data-ui="오른쪽 레일"], [data-ui="맥락 칸 켜고 끄기"]')) railPressed = Date.now() }, true)
+
+/** 좁은 폭에서는 오른쪽 사이드바가 본문 아래로 내려간다: 레일로 칸을 열거나 바꾸면 그 칸이 보이게 내린다 (11/29 검토: 눌러도 화면에 변화가 없었다) */
+function RevealSide() {
+  const mode = useRightMode()
+  const mark = useRef<HTMLSpanElement>(null)
+  useEffect(() => { if (Date.now() - railPressed < 1500) mark.current?.parentElement?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [mode])
+  return <span ref={mark} hidden />
 }

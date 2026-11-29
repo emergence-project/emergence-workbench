@@ -26,6 +26,8 @@ kbd { font: var(--fs-2xs) "SF Mono", Menlo, monospace; border: 1px solid var(--l
 /* 글자 버튼: 파랑은 "진행 중" 상태 색과 겹치므로 무채색으로 두고, 가리키면 진해지며 밑줄이 생긴다 */
 .a { color: var(--text-2); font-weight: var(--fw-medium); cursor: pointer; text-decoration: none; text-underline-offset: 3px; }
 .a:hover { color: var(--text); text-decoration: underline; }
+/* 문장 안에 섞인 링크는 늘 밑줄: 색이 둘레 글과 같아 밑줄이 없으면 링크로 보이지 않는다. 목록 · 버튼처럼 따로 놓인 링크만 가리킬 때 밑줄 (11/29) */
+:is(p, li, dd, .muted, .set-desc) > a.a, .a.in-text { text-decoration: underline; }
 button.a { text-align: inherit; }
 .fatal { padding: var(--sp-6); color: var(--danger); }
 

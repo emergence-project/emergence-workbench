@@ -19,7 +19,8 @@
 .td-n { font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .td-n.over { color: var(--danger); }
 .td-in { box-sizing: border-box; width: 100%; height: var(--input-h-lg); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); padding: 0 11px; font: inherit; font-size: var(--fs-md); line-height: 1.5; }
-.td-pv-in:focus-within { border-color: var(--link); }
+/* 수정 창의 입력란은 초점을 한 단계 진하게 (키보드로 칸을 옮겨 다니는 창이라 1px 테두리만으로는 약하다): 진한 테두리 + 옅은 고리 */
+input.td-in:focus, textarea.td-in:focus, select.td-in:focus, .td-pv-in:focus-within { border-color: var(--text); box-shadow: 0 0 0 3px var(--bg-hover); }
 .td-ta { height: auto; min-height: 92px; padding-block: 7px; resize: vertical; font-size: var(--fs-md); }
 .td-help { font-size: var(--fs-xs); color: var(--text-3); }
 /* 같은 높이 세 줄: 이름 왼쪽 · 입력 오른쪽 */
@@ -28,7 +29,7 @@
 .td-pv-in { display: flex; align-items: center; gap: var(--sp-2); height: var(--input-h-lg); padding: 0 10px; }
 .td-pv-in input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); font-family: var(--editor-font); font-size: var(--fs-sm); }
 .td-pick { display: inline-flex; align-items: center; gap: 6px; height: var(--input-h-lg); box-sizing: border-box; padding: 0 11px; border: 1px dashed var(--line); border-radius: var(--r-sm); background: var(--card-bg); color: var(--text-2); font-size: var(--fs-sm); font-weight: var(--fw-strong); white-space: nowrap; min-width: 0; }
-.td-pick:focus-visible { outline: none; border-color: var(--link); }
+.td-pick:focus-visible { outline: none; border-color: var(--text); box-shadow: 0 0 0 3px var(--bg-hover); }
 .td-pick.on { border-style: solid; background: var(--bg); font-weight: var(--fw-normal); max-width: 170px; }
 .td-pick img { width: 36px; height: 24px; object-fit: cover; border-radius: 3px; flex: none; }
 .td-pick-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); }
