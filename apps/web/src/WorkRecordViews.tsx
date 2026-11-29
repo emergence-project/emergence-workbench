@@ -77,8 +77,7 @@ export function WorkComposer({ filter, onSave }: { filter: RecordFilter; onSave(
     <div className="memo-bar">
       <span className="memo-chip" data-ui="붙는 곳">↳ {t('이 프로젝트', 'This project')}</span>
       <span className="sp" />
-      <span className="memo-hint">⌘↵ {t('저장', 'Save')}</span>
-      <button className="btn primary sm" data-ui="저장 버튼" disabled={busy || !text.trim()} onClick={() => void save()}>{busy ? t('저장 중…', 'Saving…') : t('저장', 'Save')}</button>
+      <button className="btn primary sm" data-ui="저장 버튼" data-tip="⌘↵" disabled={busy || !text.trim()} onClick={() => void save()}>{busy ? t('저장 중…', 'Saving…') : t('저장', 'Save')}</button>
     </div>
     {errors[filter] && <div className="banner danger" role="alert">{errors[filter]}</div>}
   </div>

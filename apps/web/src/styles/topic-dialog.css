@@ -19,7 +19,8 @@
 .td-n { font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .td-n.over { color: var(--danger); }
 .td-in { box-sizing: border-box; width: 100%; height: var(--input-h-lg); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); padding: 0 11px; font: inherit; font-size: var(--fs-md); line-height: 1.5; }
-.td-in:focus, .td-pv-in:focus-within { outline: none; border-color: var(--text); box-shadow: 0 0 0 3px var(--bg-hover); }
+/* 수정 창의 입력란은 초점을 한 단계 진하게 (키보드로 칸을 옮겨 다니는 창이라 1px 테두리만으로는 약하다): 진한 테두리 + 옅은 고리 */
+input.td-in:focus, textarea.td-in:focus, select.td-in:focus, .td-pv-in:focus-within { border-color: var(--text); box-shadow: 0 0 0 3px var(--bg-hover); }
 .td-ta { height: auto; min-height: 92px; padding-block: 7px; resize: vertical; font-size: var(--fs-md); }
 .td-help { font-size: var(--fs-xs); color: var(--text-3); }
 /* 같은 높이 세 줄: 이름 왼쪽 · 입력 오른쪽 */

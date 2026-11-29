@@ -39,9 +39,6 @@
 .kn-page { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .kn-bar { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); }
 .kn-bar .muted { font-size: var(--fs-xs); }
-.kn-st { white-space: nowrap; flex: none; font-size: var(--fs-2xs); font-weight: var(--fw-strong); border-radius: var(--r-pill); padding: 0 7px; background: var(--bg-sunken); color: var(--text-3); }
-.kn-st.study { background: none; border: 1px dashed var(--line-strong); }
-.kn-st.draft { color: var(--text-2); }
 .kn-st.reviewed { color: var(--text); }
 .kn-src { color: var(--text-3); }
 .kn-read { flex: 1; }

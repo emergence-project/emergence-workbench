@@ -43,7 +43,7 @@ export function RecordArchive({ rid, target, onChanged }: { rid: string; target?
       {open && <>
         {data.ready > 0 && <div className="record-archive-tidy">
           <span className="muted">{t(`쓴 지 ${data.days}일 지난 완료 기록 ${data.ready}개 (이 프로젝트 전체). 지우지 않고 보관으로 옮깁니다.`, `${data.ready} done record(s) written more than ${data.days} days ago (whole project). They are moved to the archive, not deleted.`)}</span>
-          <button className="btn small" disabled={busy} onClick={() => void tidy()}>{t('보관으로 옮기기', 'Move to archive')}</button>
+          <button className="btn sm" disabled={busy} onClick={() => void tidy()}>{t('보관으로 옮기기', 'Move to archive')}</button>
         </div>}
         {files.map((f) => f.comments.map((c) => (
           <article key={`${f.target}:${c.id}`} className="record-row done record-archive-row" data-ui="보관한 기록 줄">

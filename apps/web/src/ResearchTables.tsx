@@ -37,7 +37,7 @@ function Verdict({ row }: { row: RuleRow }) {
   const you = needsUser(row)
   return (
     <span className={`rt-verdict${you ? ' you' : ''}`}>
-      {you && <span className="rt-dot" aria-hidden />}
+      {you && <span className="turn-dot" aria-hidden />}
       {VERDICT[row.entry.verdict]}
       {row.entry.kind === 'safety' && <span className="tag">{t('안전', 'Safety')}</span>}
     </span>

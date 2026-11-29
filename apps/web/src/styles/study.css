@@ -20,7 +20,7 @@
 .st-notes { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .st-tag { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
 .st-tag.plan, .tag.st-chip.plan { border: 1px dashed var(--line-strong); background: transparent; color: var(--text-3); font-weight: var(--fw-normal); }
-.st-ok svg { width: 11px; height: 11px; stroke: var(--s-solved); fill: none; stroke-width: 2.2; }
+.st-ok svg { width: 11px; height: 11px; stroke: var(--text-2); fill: none; stroke-width: 2.2; }
 .st-state { white-space: nowrap; color: var(--text-2); }
 /* 장(회차) 하나: 제목 줄, 학습 목표, 체크리스트 셋 (11/11 시안 N7ik 5절) */
 .st-sessions { display: flex; flex-direction: column; border-top: 1px solid var(--line-strong); }
@@ -54,7 +54,6 @@
 .st-edit-row .st-no { margin: 0; }
 .st-edit-title { min-width: 0; height: var(--input-h); padding: 0 var(--sp-1); font-weight: var(--fw-medium); border: 0; border-bottom: 1px solid transparent; border-radius: 0; background: transparent; font: inherit; font-size: var(--fs-sm); color: var(--text); }
 .st-edit-title:hover { border-bottom-color: var(--line); }
-.st-edit-title:focus { outline: none; border-bottom-color: var(--line-strong); }
 .st-fold svg { transform: rotate(90deg); transition: transform .12s; }
 .st-edit-row.open .st-fold svg { transform: rotate(180deg); }
 .st-edit-sum { grid-column: 3 / -1; justify-self: start; padding: 0 var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); text-align: left; }
@@ -70,8 +69,7 @@
 .st-line .icon-btn { opacity: 0; }
 .st-line:hover .icon-btn, .st-line:focus-within .icon-btn { opacity: 1; }
 input.st-plain { min-width: 0; height: 26px; padding: 0 var(--sp-1); border: 0; border-bottom: 1px solid transparent; border-radius: 0; background: transparent; font: inherit; font-size: var(--fs-sm); color: var(--text); }
-input.st-plain:hover { border-bottom-color: var(--line); }
-input.st-plain:focus { outline: none; border-bottom-color: var(--line-strong); }
+input.st-plain:hover:not(:focus) { border-bottom-color: var(--line); }
 input.st-plain::placeholder { color: var(--text-3); }
 .st-read-name { min-width: 0; padding: 0 var(--sp-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 input.st-at-in { color: var(--text-2); }
@@ -85,7 +83,7 @@ input.st-new-note { width: 160px; font-size: var(--fs-xs); }
 .tag.st-chip .x { width: 16px; height: 16px; line-height: 1; border-radius: var(--r-xs); color: var(--text-3); }
 .tag.st-chip .x:hover { background: var(--bg-hover); color: var(--text); }
 .rs-select.st-pick { display: inline-block; width: auto; max-width: 200px; height: 24px; padding: 0 var(--sp-1); border-color: transparent; color: var(--text-2); font-size: var(--fs-xs); }
-.rs-select.st-pick:hover { border-color: var(--line); }
+.rs-select.st-pick:hover:not(:focus) { border-color: var(--line); }
 
 .st-err { flex: 1; color: var(--danger); font-size: var(--fs-sm); }
 

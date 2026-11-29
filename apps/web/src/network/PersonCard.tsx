@@ -24,7 +24,7 @@ export function PersonCard({ p, people, isMe, sub, badge, onRemove }: { p: Perso
           {/* 10/4 19:07 "주 분야를 먼저 띄우고, 나머지 분야는 +2": 첫 이름표만, 나머지는 수로 (가리키면 이름이 뜬다) */}
           {p.tags.length > 0 && (
             <span className="net-card-tags">
-              <span className="tag">{p.tags[0]}</span>
+              <span className="pc-field">{p.tags[0]}</span>
               {p.tags.length > 1 && <span className="net-more" title={p.tags.slice(1).join(' · ')} aria-label={t(`다른 분야 ${p.tags.slice(1).join(', ')}`, `Other fields: ${p.tags.slice(1).join(', ')}`)}>+{p.tags.length - 1}</span>}
             </span>
           )}

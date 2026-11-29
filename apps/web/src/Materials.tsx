@@ -69,7 +69,7 @@ export function MaterialsNav({ rid, rapi, route, onSaved, library, onLibraryChan
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true) } }}
       onDragLeave={() => setOver(false)} onDrop={(e) => void drop(e)}>
       {/* 두 묶음: 논문(라이브러리 · 가진 논문 PDF)과 원자료(바깥에서 받은 파일), 10/29 시안 2절 */}
-      {(papers?.library || owned.length > 0) && others.length > 0 && <div className="mat-grp">{t('논문', 'Papers')}</div>}
+      {(papers?.library || owned.length > 0) && others.length > 0 && <div className="side-label">{t('논문', 'Papers')}</div>}
       {papers?.library && (
         <button className="nav mat" data-ui="논문 라이브러리로" title={t('논문 라이브러리에서 이 프로젝트에 표시된 논문', 'Papers marked for this project in the paper library')} onClick={() => go({ page: 'shelf', filter: `project:${rid}` })}>
           <span className="mat-ico ico" aria-hidden>{Icon.papers}</span>
@@ -93,7 +93,7 @@ export function MaterialsNav({ rid, rapi, route, onSaved, library, onLibraryChan
           )}
         </div>
       ))}
-      {others.length > 0 && (papers?.library || owned.length > 0) && <div className="mat-grp">{t('원자료', 'Source files')}</div>}
+      {others.length > 0 && (papers?.library || owned.length > 0) && <div className="side-label">{t('원자료', 'Source files')}</div>}
       {others.map((f) => (
         <button key={f.name} className={`nav mat${on(f.name) ? ' on' : ''}`} data-ui="자료 파일" data-ui-item={f.name} title={`${f.name} · ${(f.size / 1024 / 1024).toFixed(1)}MB${f.kind === 'slides' ? `\n${t('누르면 맥 앱(Keynote·PowerPoint)으로 엽니다', 'Click to open in the Mac app (Keynote, PowerPoint)')}` : ''}`}
           onClick={() => openFile(f)}>

@@ -4,6 +4,7 @@
 //   브라우저: CHROMIUM_PATH, 없으면 playwright-core가 아는 chromium (CI는 실행기에 깔린 Chrome).
 //   SHOTS_BROWSER=webkit이면 WebKit(Safari 엔진)으로 찍는다: 데스크톱 앱 엔진 확인용 (npx playwright install webkit 먼저).
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,7 +21,10 @@ const base = `http://127.0.0.1:${port}/`
 
 const options = parseShotOptions(process.argv.slice(2))
 if (options.help) { console.log(SHOTS_HELP); process.exit(0) }
-const SCREENS = selectScreens(options.sample)
+// SHOTS_ONLY=이름,이름: 그 화면만 찍는다 (고친 화면만 빨리 다시 볼 때. 앞 화면이 남긴 상태에 기대는 화면은 전체를 찍어야 같다)
+const only = new Set((process.env.SHOTS_ONLY ?? '').split(',').map((x) => x.trim()).filter(Boolean))
+const SCREENS = selectScreens(options.sample).filter(([name]) => !only.size || only.has(name))
+const PHONES = PHONE_SCREENS.filter(([name]) => !only.size || only.has(name))
 console.log(`화면 검사: ${options.viewport.width}×${options.viewport.height}${options.scale === 1 ? ' · 1x' : ''} · ${options.theme} · ${options.sample} · ${SCREENS.length}개`)
 
 function run(cmd, args, env = {}) {
@@ -281,7 +285,8 @@ try {
     // 대화는 줄 아래에 열려 첫 화면 밖이라, 그 바뀐 곳부터 보이게 내린다
     if (name === 'review-talk') await page.locator('[data-ui="바뀐 곳"]').filter({ has: page.locator('[data-ui="고친 이유"]') }).first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 대화까지 내리지 못함`))
     // 이식 안내서 (11/19) · 계정 › AI API 키 (11/20): 화면 아래쪽에 있어 그 부위가 화면 가운데 오게 내린다
-    if (name === 'project-records-done' || name === 'about-ports' || name === 'about-port-link' || name === 'settings-ai-keys') await page.locator(String(uiSel)).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: ${uiSel}까지 내리지 못함`))
+    // 검토 카드 (agent-review) · 질문에 답할 AI (settings-ai-pick): 앞 화면과 주소가 같아, 그 부위가 가운데 오게 내려야 제 상태가 찍힌다
+    if (name === 'project-records-done' || name === 'about-ports' || name === 'about-port-link' || name === 'settings-ai-keys' || name === 'agent-review' || name === 'settings-ai-pick') await page.locator(String(uiSel)).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: ${uiSel}까지 내리지 못함`))
     if (name === 'project') {
       await page.locator('[data-ui="최근 손댄 노트"] [data-ui="노트 카드"]').filter({ visible: true }).first().waitFor({ timeout: 10_000 })
         .catch(() => problems.push(`${name}: 노트 자료가 아직 없음`))
@@ -375,7 +380,7 @@ try {
     await phone.addInitScript((language) => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language })) } catch { /* ignore */ } }, options.lang)
     phone.on('pageerror', (e) => problems.push(`${current}: ${e.message}`))
     phone.on('console', (m) => { if (m.type() === 'error' && !expected(m)) problems.push(`${current}: console ${m.text()} ${m.location().url ?? ''}`) })
-    for (const [name, hash, ui, click] of PHONE_SCREENS) {
+    for (const [name, hash, ui, click] of PHONES) {
       current = name
       await phone.goto(base + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))
       await phone.waitForLoadState('networkidle')
@@ -390,9 +395,19 @@ try {
 } finally {
   server.kill()
 }
+// 바이트까지 같은 그림은 찍으려던 상태가 안 찍힌 것일 수 있다 (11/29 점검: 앞 화면의 시트 · 칸이 남아 세 쌍이 같았다). 실패가 아니라 알림
+const sameShots = new Map()
+for (const [name] of [...SCREENS, ...(options.sample === 'subjects' ? [] : PHONES)]) {
+  const file = path.join(out, `${name}.png`)
+  if (!fs.existsSync(file)) continue
+  const key = createHash('sha1').update(fs.readFileSync(file)).digest('hex')
+  sameShots.set(key, [...(sameShots.get(key) ?? []), name])
+}
+const twins = [...sameShots.values()].filter((names) => names.length > 1)
+if (twins.length) console.log(`\n같은 그림 ${twins.length}쌍 (찍으려던 상태인지 확인):\n${twins.map((names) => `  - ${names.join(' = ')}`).join('\n')}`)
 if (hangul.length) console.log(`\nKorean left on English screens (${hangul.length} screens):\n${hangul.join('\n')}`)
 if (problems.length) {
   console.error(`\n화면 오류 ${problems.length}건:\n${problems.map((p) => `  - ${p}`).join('\n')}`)
   process.exit(1)
 }
-console.log(`\n화면 ${SCREENS.length + (options.sample === 'subjects' ? 0 : PHONE_SCREENS.length)}개를 찍었습니다: ${path.relative(root, out)}/`)
+console.log(`\n화면 ${SCREENS.length + (options.sample === 'subjects' ? 0 : PHONES.length)}개를 찍었습니다: ${path.relative(root, out)}/`)

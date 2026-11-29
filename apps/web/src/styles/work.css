@@ -41,7 +41,6 @@
 .rp-main { flex: 1; min-width: 0; }
 .rp-list { position: sticky; top: 0; flex: none; width: 220px; max-height: calc(100vh - 220px); overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding-right: var(--sp-2); border-right: 1px solid var(--line); }
 .rp-find { flex: none; height: var(--input-h); margin-bottom: var(--sp-2); padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font-size: var(--fs-sm); min-width: 0; }
-.rp-find:focus { outline: none; border-color: var(--text); }
 .rp-kind { display: flex; flex-direction: column; gap: 1px; margin-top: var(--sp-2); }
 .rp-kind-h { padding: 0 var(--sp-2) 2px; font-size: var(--fs-xs); color: var(--text-3); }
 .rp-row { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 28px; padding: 0 var(--sp-2); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }

@@ -1,5 +1,7 @@
 /* 그림 라이브러리 (FiguresPage.tsx) */
 .stage.fg.with-side { grid-template-columns: minmax(0, 1fr) 320px; }
+/* 오른쪽 사이드바가 에이전트 대화일 때는 다른 화면의 에이전트 칸과 같은 폭 */
+.stage.fg.with-side:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) 340px; }
 .fg-scroll { overflow: auto; }
 .fg-empty { padding: var(--sp-4); }
 .fg-scroll > .banner { margin: var(--sp-3) var(--sp-4) 0; }
@@ -7,7 +9,6 @@
 /* 왼쪽 사이드바 */
 .fg-side .cn-search { margin-bottom: var(--sp-2); }
 .fg-side .nav .meta { font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
-.fg-side-head { margin: var(--sp-3) var(--sp-2) var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); font-weight: var(--fw-strong); }
 
 /* 카드 */
 .fg-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-3); padding: var(--sp-4); align-items: stretch; }
@@ -46,13 +47,12 @@
 
 /* 오른쪽 사이드바: 고른 그림 */
 .fg-rs { background: var(--bg-side); }
-.fg-rs .rs-head .sp { flex: 1; }
+/* 정보 칸(InfoOrAgent): 머리줄이 칸 맨 위 가장자리까지, 그 아래만 스크롤 */
+.kh-side.fg-rs { padding: 0; gap: 0; overflow: hidden; }
 .fg-rs-body { display: flex; flex-direction: column; gap: var(--sp-3); }
 .fg-rs-body p { margin: 0; }
-.fg-rs-about { position: relative; display: flex; flex-direction: column; gap: var(--sp-1); }
-.fg-rs-about .hover-actions { position: absolute; top: 0; right: 0; }
-.fg-rs-about:is(:hover, :focus-within) .hover-actions { opacity: 1; }
-.fg-rs-title { margin: 0; padding-right: var(--sp-6); font-size: var(--fs-md); font-weight: var(--fw-strong); line-height: 1.4; }
+.fg-rs-about { display: flex; flex-direction: column; gap: var(--sp-1); }
+.fg-rs-title { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-strong); line-height: 1.4; }
 .fg-rs-sub { display: flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--text-2); }
 .fg-rs-desc { font-size: var(--fs-sm); color: var(--text); white-space: pre-wrap; }
 .fg-rs-edit { display: flex; flex-direction: column; gap: var(--sp-1); }

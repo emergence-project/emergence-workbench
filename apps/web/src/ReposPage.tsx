@@ -23,7 +23,7 @@ export function ReposPage() {
         <div className="scroll">
           <div className="page-body repos-page">
             <div className="info-head">
-              <h1>{t('저장소', 'Repositories')}</h1>
+              <h1 className="h-title">{t('저장소', 'Repositories')}</h1>
               <p className="muted">{t('프로젝트마다 GitHub와 같은지 봅니다. 동기화하기는 새 커밋을 받고 이 컴퓨터에만 있는 커밋을 올립니다. 양쪽에 다 새 커밋이 있으면 합치기가 뜹니다.', 'Whether each project matches GitHub. Sync pulls new commits and pushes commits that exist only on this computer. When both sides have new commits, Merge appears.')}</p>
             </div>
             {!projects ? <p className="muted">{t('읽는 중…', 'Loading…')}</p>

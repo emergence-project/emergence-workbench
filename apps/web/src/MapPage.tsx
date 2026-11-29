@@ -171,7 +171,7 @@ function ListView({ ctx, notes, rid, onFocus, focus }: { ctx: ProofCtx; notes: N
     <div className="map-list" data-ui="지도 목록">
       {ctx.statements.length > 0 && (
         <table>
-          <thead><tr><th style={{ width: 170 }}>{t('진술', 'Statement')}</th><th>{t('제목', 'Title')}</th><th style={{ width: 150 }}>{t('어디까지', 'Progress')}</th><th>{t('기대는 것', 'Relies on')}</th></tr></thead>
+          <thead><tr><th className="map-col-name">{t('진술', 'Statement')}</th><th>{t('제목', 'Title')}</th><th className="map-col-state">{t('어디까지', 'Progress')}</th><th>{t('기대는 것', 'Relies on')}</th></tr></thead>
           <tbody>
             {paperOrder(ctx.statements).flatMap((s) => {
               const g = statementGroup(s)
@@ -192,7 +192,7 @@ function ListView({ ctx, notes, rid, onFocus, focus }: { ctx: ProofCtx; notes: N
         </table>
       )}
       <table>
-        <thead><tr><th style={{ width: 170 }}>{t('노트', 'Note')}</th><th>{t('설명', 'Description')}</th><th style={{ width: 150 }}>{t('상태', 'Status')}</th><th>{t('증명 대상', 'Proves')}</th></tr></thead>
+        <thead><tr><th className="map-col-name">{t('노트', 'Note')}</th><th>{t('설명', 'Description')}</th><th className="map-col-state">{t('상태', 'Status')}</th><th>{t('증명 대상', 'Proves')}</th></tr></thead>
         <tbody>
           {notes.map((b) => {
             const s = statusOf(b.status)

@@ -72,7 +72,7 @@ function ProjectList({ projects, empty }: { projects: ResearchListItem[]; empty:
       <article key={r.id} className="ph-card" data-ui="폰 프로젝트 카드">
         <button className="ph-card-main" onClick={() => go({ page: 'projects', project: r.id })}>
           <span className="ph-pc-head"><Swatch r={r} /><span className="ph-title">{r.title}</span>
-            {turn > 0 && <span className="ph-turn-n" aria-label={t(`내 차례 ${turn}`, `${turn} for you`)}><span className="turn-dot" aria-hidden />{turn}</span>}</span>
+            {turn > 0 && <span className="rail-count" aria-label={t(`내 차례 ${turn}`, `${turn} for you`)}>{turn}</span>}</span>
           {ns.length > 0 && <span className="ph-meta">{t(`노트 ${ns.length}`, `${ns.length} notes`)}<StatusCounts notes={ns} /></span>}
         </button>
       </article>

@@ -1,8 +1,9 @@
 import { personId, type Author } from '@rw/core'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AffiliationFields } from '../AffiliationFields'
 import { latexApi, networkApi, type PersonView, type S2Author } from '../api'
 import { CardEditDialog } from '../CardEditDialog'
+import { FieldTags } from '../FieldTags'
 import { plural, t } from '../i18n'
 import { forgetKept, useKept } from '../keptEdit'
 import { qk, queryClient } from '../queries'
@@ -10,7 +11,8 @@ import { addedOf, announce, Avatar, useLatexSetup, withChange } from './people'
 
 /**
  * 사람 고치기 창 (10/5 22:36 "주제 카드 고치기처럼", 10/18 시안 5절): 주제 · 프로젝트 고치기와 같은 창(CardEditDialog).
- * 왼쪽 위 이름 · 소속(줄마다 한 칸, 다른 사람 · 원고 저자의 소속을 제안), 아래 이메일 · 홈페이지 · 다른 이름 · 메모. 오른쪽은 사람 카드 미리보기와 교신 저자(노트 저자만).
+ * 왼쪽 위 이름 · 소속(줄마다 한 칸, 다른 사람 · 원고 저자의 소속을 제안), 아래 이메일 · 홈페이지 · 주 연구 분야 · 다른 이름 · 메모. 오른쪽은 사람 카드 미리보기와 교신 저자(노트 저자만).
+ * 주 연구 분야는 사람 페이지에서 바로 고치던 것을 이 창으로 옮겼다(11/29: 읽는 화면은 값만). 다른 칸처럼 「저장」을 눌러야 저장된다.
  * 노트 저자면 이름·이메일·소속·교신 저자는 저자와 소속(내보내기의 \author 줄)에, 홈페이지·메모·다른 이름은 네트워킹에 저장한다.
  */
 export function PersonEditDialog({ person, people, onDone, onSaved, location }: { person: PersonView; people: PersonView[]; onDone(nextId?: string): void; onSaved(m: string): void; /** 머리의 위치 (기본: 네트워킹 › 이름) */ location?: string }) {
@@ -18,7 +20,7 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
   const scope = `person:${person.id}`
   const [d, setD] = useKept(scope, 'form', {
     name: person.name, email: [person.email, ...person.emails].filter(Boolean).join('\n'), affiliations: person.affiliations.length ? person.affiliations : [''], homepage: person.homepage ?? '',
-    note: person.note ?? '', aliases: person.aliases.join(', '), s2: person.s2 ?? '', dropPhoto: false,
+    note: person.note ?? '', aliases: person.aliases.join(', '), s2: person.s2 ?? '', dropPhoto: false, tags: person.tags,
   })
   const [corresponding, setCorresponding] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -39,6 +41,12 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
   const set = (patch: Partial<typeof d>) => setD((cur) => ({ ...cur, ...patch }))
   // 제안할 소속: 다른 사람과 원고 저자에게 적은 것
   const known = [...people.filter((p) => p.id !== person.id).flatMap((p) => p.affiliations), ...(authors ?? []).filter((a) => personId(a.name) !== person.id).flatMap((a) => a.affiliations ?? [])]
+  // 제안할 분야: 다른 사람에게 자주 붙인 것부터
+  const usedTags = useMemo(() => {
+    const used = new Map<string, number>()
+    for (const p of people) for (const tag of p.tags) used.set(tag.toLowerCase(), (used.get(tag.toLowerCase()) ?? 0) + 1)
+    return used
+  }, [people])
   const name = d.name.replace(/\s+/g, ' ').trim()
   const affiliations = d.affiliations.map((s) => s.trim()).filter(Boolean)
 
@@ -58,11 +66,11 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
       }
       const change: Partial<PersonView> = {
         name, homepage: homepage || undefined, note: d.note.trim() || undefined,
-        aliases: d.aliases.split(',').map((s) => s.trim()).filter(Boolean), s2: d.s2 || undefined,
+        aliases: d.aliases.split(',').map((s) => s.trim()).filter(Boolean), s2: d.s2 || undefined, tags: d.tags,
         ...(!person.author && { affiliations, email: email || undefined, emails }),
       }
       // 저자이면서 네트워킹에 따로 적을 것이 없으면 사람 목록은 그대로 둔다
-      const needsEntry = person.added || !!change.homepage || !!change.note || !!change.aliases?.length || !!change.s2
+      const needsEntry = person.added || !!change.homepage || !!change.note || !!change.aliases?.length || !!change.s2 || !!d.tags.length
       if (needsEntry) await networkApi.savePeople(addedOf(withChange(people, person, change)))
       if (d.dropPhoto && person.photo) await networkApi.removePhoto(person.id)
       announce()
@@ -82,7 +90,7 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
           <span className="net-card-body">
             <span className="net-card-name"><span className="net-card-n">{name || t('이름 없음', 'No name')}</span></span>
             {sub && <span className="muted net-card-sub">{sub}</span>}
-            {person.tags.length > 0 && <span className="net-card-tags"><span className="tag">{person.tags[0]}</span></span>}
+            {d.tags.length > 0 && <span className="net-card-tags"><span className="pc-field">{d.tags[0]}</span></span>}
           </span>
         </span>
       }
@@ -100,6 +108,8 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
             {person.author && <span className="td-help">{t('첫 줄이 노트 내보내기의 \\email로 들어갑니다', 'The first line becomes \\email in note exports')}</span>}
           </label>
           <label className="td-f"><span className="td-lab"><span>{t('홈페이지', 'Homepage')}</span></span><input className="td-in" value={d.homepage} placeholder="https://" onChange={(e) => set({ homepage: e.target.value })} /></label>
+          <div className="td-f"><span className="td-lab"><span>{t('주 연구 분야', 'Main research field')}</span><span className="td-n">{t('첫째가 카드에 보임', 'The first shows on the card')}</span></span>
+            <FieldTags tags={d.tags} used={usedTags} tagClassName="pc-field" onChange={(tags) => set({ tags })} /></div>
           <label className="td-f">
             <span className="td-lab"><span>{t('참고 문헌에 다르게 적힌 이름', 'Other spellings in references')}</span><span className="td-n">{t('쉼표로 나눔', 'Comma separated')}</span></span>
             <input className="td-in" value={d.aliases} placeholder={t('예: A. E. Example, Ada Example', 'e.g. A. E. Example, Ada Example')} onChange={(e) => set({ aliases: e.target.value })} />

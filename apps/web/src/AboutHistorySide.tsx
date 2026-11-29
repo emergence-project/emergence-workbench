@@ -39,16 +39,17 @@ const shortDate = (d: string) => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(d); r
 export type SideTab = 'history' | 'fix'
 export interface Picked { n: number; sec: number }
 
-/** 앱 오른쪽 사이드바의 정보 갈래에 들어가는 몸 (AboutPage가 InfoOrAgent 안에 둔다. 여닫기는 상단바 · 툴바 시계) */
+/** 앱 오른쪽 사이드바의 정보 갈래에 들어가는 몸 (AboutPage가 InfoOrAgent 안에 둔다. 여닫기는 상단바 단추와 오른쪽 레일의 정보 단추) */
 export function AboutSide({ part, tab, onTab, picked, onPick, fix }: {
   part: AboutPart; tab: SideTab; onTab(v: SideTab): void; picked: Picked | null; onPick(v: Picked | null): void; fix: ReactNode
 }) {
   return (
     <>
-      <div className="rs-head side-tabbar">
-        <div className="segmented small full" role="tablist" aria-label={t('소개 사이드바 갈래', 'About sidebar view')} data-ui="소개 사이드바 갈래">
-          <button role="tab" aria-selected={tab === 'history'} className={tab === 'history' ? 'on' : ''} onClick={() => onTab('history')}>{t('이력', 'History')}</button>
-          <button role="tab" aria-selected={tab === 'fix'} className={tab === 'fix' ? 'on' : ''} onClick={() => onTab('fix')}>{t('수정', 'Edit')}</button>
+      {/* 머리줄 (11/28 틀): 왼쪽에 칸 이름 「정보」, 오른쪽에 보기 단추 둘(이력 시계 · 수정 연필, 고른 것에 불). 그 전에는 폭 가득 고르기 줄이었다 */}
+      <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span>
+        <div className="side-head-views" role="tablist" aria-label={t('소개 사이드바 갈래', 'About sidebar view')} data-ui="소개 사이드바 갈래">
+          <button role="tab" aria-selected={tab === 'history'} className={`icon-btn${tab === 'history' ? ' on' : ''}`} data-tip={t('이력', 'History')} aria-label={t('이력', 'History')} onClick={() => onTab('history')}>{Icon.history}</button>
+          <button role="tab" aria-selected={tab === 'fix'} className={`icon-btn${tab === 'fix' ? ' on' : ''}`} data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} onClick={() => onTab('fix')}>{Icon.pencil}</button>
         </div>
       </div>
       <div className="rs-scroll rs-pad">

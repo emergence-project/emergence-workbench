@@ -1,5 +1,7 @@
 /* 논문 라이브러리 (PapersPage.tsx) */
 .stage.pl.with-side { grid-template-columns: minmax(0, 1fr) 300px; }
+/* 오른쪽 사이드바가 에이전트 대화일 때는 다른 화면의 에이전트 칸과 같은 폭 */
+.stage.pl.with-side:not(.pl-open):has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) 340px; }
 /* 정보 창을 열어 본문이 좁아지면 머리줄을 두 줄로: 위 왼쪽 무엇 · 오른쪽 보기, 아래 정렬 (정렬이 보기 버튼을 덮지 않게) */
 .stage.pl > .pane { container: pl-pane / inline-size; }
 @container pl-pane (max-width: 760px) {
@@ -93,7 +95,8 @@
 
 /* 오른쪽 사이드바: 고른 논문 */
 .pl-rs { background: var(--bg-side); }
-.pl-rs .rs-head .sp { flex: 1; }
+/* 목록의 정보 칸(InfoOrAgent): 머리줄이 칸 맨 위 가장자리까지, 그 아래만 스크롤 */
+.stage.pl:not(.pl-open) > .kh-side.pl-rs { padding: 0; gap: 0; overflow: hidden; }
 .pl-rs-body { display: flex; flex-direction: column; gap: var(--sp-3); }
 .pl-rs-body > .btn { align-self: flex-start; }
 .pl-rs-title { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-strong); line-height: 1.4; }
@@ -124,7 +127,6 @@
 .pl-folder .sp { flex: 1; }
 .pl-folder-add { display: flex; gap: var(--sp-2); }
 .pl-folder-add input { flex: 1; min-width: 0; height: var(--input-h); padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); font: inherit; color: var(--text); }
-.pl-folder-add input:focus { outline: none; border-color: var(--line-strong); }
 .pl-folder-add .btn { flex: none; height: var(--input-h); }
 
 /* 논문 하나 열기: 가운데 PDF, 오른쪽 정보 | 코멘트 */

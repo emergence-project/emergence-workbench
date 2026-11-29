@@ -90,15 +90,15 @@ export const GLOBAL_PAGES: {
   },
   // 공부: 책 · 강의 (11/10 사용자 결정 "공부는 지식 라이브러리에", 안 A). 지식 사이드바의 「공부」 묶음에서 연다
   {
-    page: 'study', label: '공부', name: t('공부', 'Study'), aria: t('공부', 'Study'), tip: t('공부 — 책 · 강의의 장과 개념노트', 'Study: chapters of books and lectures, and their concept notes'), icon: Icon.library, rail: 'none', under: 'library',
+    page: 'study', label: '공부', name: t('공부', 'Study'), aria: t('공부', 'Study'), tip: t('공부 — 책 · 강의의 장과 개념노트', 'Study: chapters of books and lectures, and their concept notes'), icon: Icon.layers, rail: 'none', under: 'library',
     side: (p) => <ConceptSide info={p.library} route={p.route} />,
     render: (p) => <StudyPage book={p.route.page === 'study' ? p.route.book : undefined} onSaved={p.onSaved} />,
   },
   // 논문 라이브러리 (10/5). 10/6 L2: 첫 화면(PapersHome)과 목록(PapersPage)
   { page: 'shelf', label: '논문', name: t('논문', 'Papers'), aria: t('논문', 'Papers'), tip: t('논문 — 라이브러리의 논문과 책, PDF', 'Papers: papers, books and PDFs in the library'), icon: Icon.papers, rail: 'top',
     side: (p) => <PapersSide filter={p.route.page === 'shelf' ? p.route.filter : undefined} list={isListRoute(p.route) || (p.route.page === 'shelf' && (!!p.route.open || !!p.route.read))} open={p.route.page === 'shelf' && (!!p.route.open || !!p.route.read)} />,
-    // 연 논문 · 넣기 전 논문의 정보 칸도 오른쪽 사이드바 (11/24: 상단바 단추로 여닫고 맨 위 아이콘 줄로 정보 · 에이전트)
-    right: (r) => r.page === 'shelf' && (!!r.open || !!r.read || !isListRoute(r)),
+    // 연 논문 · 넣기 전 논문의 정보 칸도 오른쪽 사이드바 (11/24: 상단바 단추로 여닫고 맨 위 아이콘 줄로 정보 · 에이전트). 목록에서 고른 논문의 정보도 (11/29)
+    right: (r) => r.page === 'shelf',
     render: (p) => (p.route.page === 'shelf' && p.route.read
       ? <PaperRead id={p.route.read} rightOpen={p.rightOpen} onSaved={p.onSaved} />
       : p.route.page === 'shelf' && !p.route.open && !isListRoute(p.route)
@@ -107,10 +107,11 @@ export const GLOBAL_PAGES: {
   // 그림 라이브러리 (10/5, 10/4 19:10 피드백 "반복해서 쓰는 그림을 공용 자산으로"). 10/6 L2: 첫 화면(FiguresHome)과 목록(FiguresPage)
   { page: 'figures', label: '그림', name: t('그림', 'Figures'), aria: t('그림', 'Figures'), tip: t('그림 — 노트에서 함께 쓰는 tikz · svg 그림', 'Figures: tikz and svg figures shared across notes'), icon: Icon.figures, rail: 'top',
     side: (p) => <FiguresSide filter={p.route.page === 'figures' ? (p.route.open ? figureListFilter() : p.route.filter) : undefined} list={isListRoute(p.route) || (p.route.page === 'figures' && !!p.route.open)} />,
-    right: (r) => r.page === 'figures' && !r.open && !isListRoute(r),
+    // 첫 화면의 라이브러리 정보, 그림 보기의 그림 정보 (11/29). 목록에는 고른 것이 없어 정보 칸이 없다
+    right: (r) => r.page === 'figures' && (!!r.open || !isListRoute(r)),
     render: (p) => (p.route.page === 'figures' && !p.route.open && !isListRoute(p.route)
       ? <FiguresHome info={p.library} rightOpen={p.rightOpen} onSaved={p.onSaved} />
-      : <FiguresPage filter={p.route.page === 'figures' ? p.route.filter : undefined} open={p.route.page === 'figures' ? p.route.open : undefined} onSaved={p.onSaved} />),
+      : <FiguresPage filter={p.route.page === 'figures' ? p.route.filter : undefined} open={p.route.page === 'figures' ? p.route.open : undefined} rightOpen={p.rightOpen} onSaved={p.onSaved} />),
     badge: () => <FiguresRailCount /> },
   // 저자와 소속을 설정에서 옮겨 왔다 (10/4 피드백). 사이드바에 사람, 사람마다 노트 참고 문헌의 논문
   { page: 'network', label: '네트워킹', name: t('네트워킹', 'Networking'), aria: t('네트워킹', 'Networking'), tip: t('네트워킹 — 저자와 소속, 공동 연구자들', 'Networking: authors, affiliations and collaborators'), icon: Icon.network, rail: 'top',
@@ -119,7 +120,7 @@ export const GLOBAL_PAGES: {
     badge: () => <NetworkRailCount /> },
   // 에이전트 대화 (10/21 사용자 결정 "프로젝트 관리 먼저"): 모든 프로젝트의 대화. 프로젝트 안에서는 오른쪽 사이드바의 에이전트 탭이 지금 프로젝트의 대화 (10/22 안 A).
   // 띠에서는 홈 바로 아래 (10/21 피드백 "중요한 거니까 위로" · 사용자 "홈 아래는 어때?")
-  { page: 'agent', label: '에이전트', name: t('에이전트', 'Agents'), aria: t('에이전트 대화', 'Agent conversations'), tip: t('에이전트 — 프로젝트마다 맡긴 대화', 'Agents: conversations you handed work to, per project'), icon: Icon.spark, rail: 'home',
+  { page: 'agent', label: '에이전트', name: t('에이전트', 'Agents'), aria: t('에이전트 대화', 'Agent conversations'), tip: t('에이전트 — 프로젝트마다 맡긴 대화', 'Agents: conversations you handed work to, per project'), icon: Icon.sparkList, rail: 'home',
     side: (p) => <AgentSide id={p.route.page === 'agent' ? p.route.id : undefined} />,
     render: (p) => <AgentScreen id={p.route.page === 'agent' ? p.route.id : undefined} onSaved={p.onSaved} side={{ open: p.sideOpen, onOpen: p.onSide }} />,
     badge: () => <AgentRailCount /> },

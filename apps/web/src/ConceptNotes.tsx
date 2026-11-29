@@ -16,7 +16,7 @@ import { NoteScreen } from './NoteScreenFrame'
 import { RightSidebar } from './RightSidebar'
 import { AgentPanel } from './AgentChats'
 import { LIBRARY_RID } from '@rw/core'
-import { useRightSlotsOwner, type RightMode } from './noteScreen'
+import { useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { showKnowledgeList } from './knowledgeListState'
 import { subjectTree, type SubjNode } from './knowledgeSubjects'
 import { isListRoute } from './router'
@@ -181,7 +181,7 @@ export function ConceptSide({ info, route }: { info: LibraryInfo | null; route: 
       {error && <div className="empty space-empty">{t('목록을 읽지 못했습니다', 'Could not read the list')}: {error}</div>}
       {!subjects && !error && <div className="cn-loading">{t('목록을 모으는 중…', 'Gathering the list…')}</div>}
       {subjects && total === 0 && <div className="empty space-empty">{noteCount ? t('빈 노트를 뺀 분류가 없습니다.', 'No subjects apart from empty notes.') : t('개념노트가 아직 없습니다. 첫 화면의 "개념노트 만들기"로 더합니다.', 'No concept notes yet. Add one with "New concept note" on the first screen.')}</div>}
-      {subjects && total > 0 && <div className="cn-tree-head">{t('분류', 'Subjects')} · {t(`${total}개`, String(total))}</div>}
+      {subjects && total > 0 && <div className="side-label">{t('분류', 'Subjects')}<span className="side-label-n">{total}</span></div>}
       <SubjectGroups nodes={tree} reveal={(idModel ? current?.subjects?.[0] : current?.subject) ?? (route.page === 'library' && route.list ? route.subjectPrefix : undefined)} />
       {legacy.length > 0 && (
         <details className="side-grp" open={!!sel && legacy.some((t) => t.key === sel)}>
@@ -362,7 +362,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   const status = <>{confirmation}{m.locked && <span className="tag" title={t('잠긴 노트는 앱과 에이전트가 고치지 않습니다. 연필을 누르면 고치는 동안만 풀립니다', 'The app and agents do not edit locked notes. The pencil unlocks it while you edit')}>{t('잠김', 'Locked')}</span>}</>
   const shownBody = dropTitle(note.body, m.title)
   return (
-    <NoteScreen ui="개념노트" className="cn-doc" notice={notice} onCloseNotice={() => setNotice(null)}
+    <NoteScreen ui="개념노트" className={`cn-doc${side === 'inline' && rightOpen ? ' cn-with-side' : ''}`} notice={notice} onCloseNotice={() => setNotice(null)}
       // 프로젝트 탭: 문서 정보는 앱 오른쪽 사이드바 "정보" 맨 위에 (ConceptSidePanel의 slot)
       tocOwner={side === 'external' ? tocOwner : null} side={side === 'external' && <ConceptDocInfo id={id} doc={doc} />}
       toolbar={{
@@ -385,10 +385,22 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
           <ConceptRecords note={note} shown={shownBody}><ObsidianMarkdown text={shownBody} options={options} /></ConceptRecords>
           <ConceptSourcesList srcs={srcs} />
         </div>}
-        {side === 'inline' && rightOpen && <aside className="cn-side-col"><RightSidebar ownSlots={false} info={<div className="rs-pad"><ConceptSidePanel id={id} info={info} rid={rid} project={project} doc={doc} onChanged={onChanged} onSaved={onSaved} /></div>}
+        {side === 'inline' && rightOpen && <aside className="cn-side-col"><RevealSide /><RightSidebar ownSlots={false} info={<div className="rs-pad"><ConceptSidePanel id={id} info={info} rid={rid} project={project} doc={doc} onChanged={onChanged} onSaved={onSaved} /></div>}
           records={<ConceptRecordsPanel id={id} title={m.title} />} agent={<AgentPanel rid={LIBRARY_RID} onSaved={onSaved} />} /></aside>}
         </div>
       </div>
     </NoteScreen>
   )
+}
+
+/** 오른쪽 레일 · 상단바 단추를 방금 눌렀는가 (화면을 처음 열 때는 내리지 않으려고) */
+let railPressed = 0
+if (typeof window !== 'undefined') window.addEventListener('pointerdown', (e) => { if (e.target instanceof Element && e.target.closest('[data-ui="오른쪽 레일"], [data-ui="맥락 칸 켜고 끄기"]')) railPressed = Date.now() }, true)
+
+/** 좁은 폭에서는 오른쪽 사이드바가 본문 아래로 내려간다: 레일로 칸을 열거나 바꾸면 그 칸이 보이게 내린다 (11/29 검토: 눌러도 화면에 변화가 없었다) */
+function RevealSide() {
+  const mode = useRightMode()
+  const mark = useRef<HTMLSpanElement>(null)
+  useEffect(() => { if (Date.now() - railPressed < 1500) mark.current?.parentElement?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [mode])
+  return <span ref={mark} hidden />
 }

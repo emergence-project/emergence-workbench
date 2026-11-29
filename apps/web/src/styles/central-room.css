@@ -30,7 +30,7 @@
 /* 2단계 판정 (11/20, 시안 R88teWLKuf7DgokaYQA61n): 판정 칩 · 입장 바꿈 · 판정 기록 */
 .verdict-chip { margin-left: auto; flex: none; display: inline-flex; align-items: center; padding: 0 var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-2); white-space: nowrap; }
 .verdict-chip.split { border-color: var(--s-caution); color: var(--s-caution); }
-.verdict-stance { margin-left: auto; font-size: var(--fs-xs); color: var(--s-blocked); white-space: nowrap; }
+.verdict-stance { margin-left: auto; font-size: var(--fs-xs); color: var(--s-caution); white-space: nowrap; }
 .verdict-stance + .verdict-chip { margin-left: 0; }
 .verdict-log { display: flex; flex-direction: column; }
 .verdict-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--sp-2); align-items: center; padding: var(--sp-1) 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }

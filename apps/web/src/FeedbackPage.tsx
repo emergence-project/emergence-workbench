@@ -157,6 +157,7 @@ const keyOf = (e: FeedbackItem) => `${e.source ?? ''} ${e.date} ${e.time} ${e.ta
  * · 앱 버전(남길 때의 커밋) · 반영 커밋. 머리의 시각을 누르면 순서가 바뀐다. 줄을 누르면 그 아래에 자세히.
  */
 function FeedbackTable({ list, act }: { list: FeedbackItem[]; act?: FeedbackRowAct }) {
+  const actCol = !!act
   const [newest, setNewest] = useState(true)
   const [open, setOpen] = useState<string | null>(null)
   useFocusOpen(list, setOpen, keyOf)
@@ -166,7 +167,7 @@ function FeedbackTable({ list, act }: { list: FeedbackItem[]; act?: FeedbackRowA
       <thead>
         <tr>
           <th><button className="fb-link" title={t('순서 바꾸기', 'Reverse order')} onClick={() => setNewest((v) => !v)}>{t('시각', 'Time')} {newest ? '↓' : '↑'}</button></th>
-          <th>{t('요소', 'Element')}</th><th>{t('유형', 'Type')}</th><AnswerHeads /><th>{t('확인', 'Review')}</th><th>{t('피드백', 'Feedback')}</th><th>{t('화면', 'Screen')}</th><th>{t('부위', 'Part')}</th><th>{t('남긴 버전', 'Left in')}</th><th>{t('반영 버전', 'Fixed in')}</th>{act && <th />}
+          <th>{t('요소', 'Element')}</th><th>{t('유형', 'Type')}</th><AnswerHeads /><th>{t('확인', 'Review')}</th><th>{t('피드백', 'Feedback')}</th><th>{t('화면', 'Screen')}</th><th>{t('부위', 'Part')}</th><th>{t('남긴 버전', 'Left in')}</th><th>{t('반영 버전', 'Fixed in')}</th>{actCol && <th />}
         </tr>
       </thead>
       <tbody>
@@ -185,9 +186,9 @@ function FeedbackTable({ list, act }: { list: FeedbackItem[]; act?: FeedbackRowA
               <td className="fbp-cell" title={uiShown(e.target)}>{uiShown(e.target).split(' › ').pop()}</td>
               <td className="mono fbp-cell">{e.version ?? '—'}</td>
               <td className="mono fbp-cell">{e.status?.version ?? e.status?.commit ?? ''}<InApp e={e} /></td>
-              {act && <td className="fbp-cell">{act(e, () => setOpen(k))}</td>}
+              {actCol && <td className="fbp-cell">{act?.(e, () => setOpen(k))}</td>}
             </tr>,
-            open === k && <tr key={`${k}-open`} className="fbp-row-open"><td colSpan={act ? 13 : 12}><Entry e={e} showDate onFold={() => setOpen(null)} /></td></tr>,
+            open === k && <tr key={`${k}-open`} className="fbp-row-open"><td colSpan={actCol ? 13 : 12}><Entry e={e} showDate onFold={() => setOpen(null)} /></td></tr>,
           ]
         })}
       </tbody>

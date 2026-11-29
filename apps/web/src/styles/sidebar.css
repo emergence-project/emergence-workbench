@@ -1,11 +1,8 @@
 /* 사이드바 목차·자료·원고·메인 노트 (Workspace) */
 /* 사이드바: 지금 프로젝트의 목차 */
-.group-label button.a { color: var(--text-3); font-size: var(--fs-md); line-height: 1; padding: 0 var(--sp-1); border-radius: var(--r-xs); }
-.group-label button.a:hover { color: var(--text); background: var(--bg-hover); }
 
 /* 사이드바 자료 */
 .materials { border-radius: var(--r-md); }
-.mat-grp { padding: var(--sp-2) var(--sp-2) 2px; color: var(--text-3); font-size: var(--fs-xs); }
 .materials.drop { outline: 2px dashed var(--primary); outline-offset: 2px; background: var(--bg-hover); }
 .nav.mat { cursor: pointer; }
 .mat-row { display: flex; align-items: center; min-width: 0; }
@@ -54,7 +51,6 @@
 .side-grp-body { padding-bottom: var(--sp-2); }
 .side-grp-body .nav { padding-left: 20px; }
 .side-grp-body .nav.more { color: var(--text-3); font-size: var(--fs-sm); }
-.side-grp-body .materials > .group-label { display: none; }
 @media (prefers-reduced-motion: reduce) { .side-grp > summary .chev { transition: none; } }
 /* 사이드바 다시 짜기 (10/2): 쓰기 · 재료 · 지식, 메인 노트 여럿, 보조 노트는 장 아래 */
 .main-notes { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }

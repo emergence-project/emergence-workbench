@@ -38,6 +38,8 @@
 .map-list table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .map-list th { font-size: var(--fs-xs); color: var(--text-3); text-align: left; font-weight: var(--fw-strong); padding: 6px 10px; background: var(--bg-sunken); }
 .map-list td { padding: 6px 10px; border-top: 1px solid var(--line); vertical-align: top; }
+.map-list th.map-col-name { width: 170px; }
+.map-list th.map-col-state { width: 150px; }
 .map-list tr.grp td { background: var(--bg-side); font-size: var(--fs-xs); font-weight: var(--fw-title); color: var(--text-2); }
 .map-list tr.sel td { background: color-mix(in srgb, var(--primary) 6%, var(--bg)); }
 .map-list .link-like { text-align: left; }

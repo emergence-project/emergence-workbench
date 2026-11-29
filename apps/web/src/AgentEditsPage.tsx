@@ -57,11 +57,6 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
   return (
     <Frame inProject={!!rid}>
       <section className="pane">
-        <div className="pane-head" data-ui="툴바">
-          <span className="crumb"><b>{rid ? t('수정 검토', 'Edit review') : t('개념노트 수정 검토', 'Review concept note edits')}</b></span>
-          <span className="sp" />
-          <span className="muted">{t('변경사항마다 승인 · 되돌리기 · 수정', 'For each change: approve, revert or edit')}</span>
-        </div>
         <div className="scroll ae-page">
           {error && <div className="banner danger">{error}</div>}
           {list && list.attempts.length > 0 && (

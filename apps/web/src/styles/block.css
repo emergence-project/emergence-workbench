@@ -3,11 +3,11 @@
 .doc-head { padding: var(--sp-4) var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-3); border-bottom: 1px solid var(--line); flex: none; }
 .doc-title { display: flex; align-items: center; gap: var(--sp-3); }
 .doc-title input { font-size: var(--fs-xl); font-weight: var(--fw-title); letter-spacing: -.01em; border: 1px solid transparent; border-radius: var(--r-sm); background: transparent; padding: 0 var(--sp-1); margin-left: -5px; min-width: 0; flex: 1; }
-.doc-title input:hover { border-color: var(--line); }
-.doc-title input:focus { border-color: var(--line-strong); outline: none; background: var(--bg); }
+.doc-title input:hover:not(:focus) { border-color: var(--line); }
+.doc-title input:focus { background: var(--bg); }
 .inline-input { border: 1px solid transparent; border-radius: var(--r-sm); background: transparent; padding: 1px var(--sp-1); margin-left: -5px; flex: 1; min-width: 0; font-size: var(--fs-sm); }
 .inline-input:hover { border-color: var(--line-strong); }
-.inline-input:focus { border-color: var(--line-strong); outline: none; background: var(--bg); }
+.inline-input:focus { background: var(--bg); }
 .inline-input::placeholder { color: var(--text-3); }
 .chip { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-sm); border: 1px solid var(--line-strong); border-radius: var(--r-pill); padding: 0 var(--sp-2); background: var(--bg); }
 .chip .x { color: var(--text-3); margin-left: 2px; }

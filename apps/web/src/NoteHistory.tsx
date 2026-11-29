@@ -17,7 +17,7 @@ import { Icon } from './icons'
  * 에이전트가 고친 곳은 진행 색을 옅게, 내가 고친 곳은 회색. 재료는 git 기록뿐이다(#419부터 에이전트 저장은 에이전트 이름으로 커밋).
  */
 
-/** 이력 보기 단추: 시계 (정보 머리줄과 소개 툴바가 같이 쓴다, 11/11 안 C′) */
+/** 이력 보기 단추: 시계 (정보 머리줄, 11/11 안 C′) */
 export function HistoryButton({ on, onChange }: { on: boolean; onChange(v: boolean): void }) {
   return (
     <button className={`icon-btn${on ? ' on' : ''}`} data-ui="이력 보기" data-tip={on ? t('이력 끄기', 'Hide history') : t('이력 보기', 'Show history')} aria-pressed={on}

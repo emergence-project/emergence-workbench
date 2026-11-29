@@ -1,7 +1,8 @@
 /* 소개 (AboutPage · aboutContent) — 앱 사이드바의 쪽 목록 + 본문 */
 .about-nav-row { text-decoration: none; }
 .about-nav-group + .about-nav-group { margin-top: var(--sp-2); }
-.about-nav-head { padding: var(--sp-2) var(--sp-2) var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); font-weight: var(--fw-strong); }
+/* 소개 본문의 링크는 가리킬 때만 밑줄 (전부터 그랬다) */
+.about a.a:not(:hover) { text-decoration: none; }
 /* 연 쪽의 절: 쪽 이름 아래 들여 쓴 하위 항목 (설정의 .set-sub와 같은 모양) */
 .about-nav-sub { text-decoration: none; padding-left: calc(var(--sp-4) + var(--sp-5)); color: var(--text-2); font-size: var(--fs-sm); }
 .about-nav-row .n { min-width: var(--sp-4); flex: none; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-3); font-size: var(--fs-xs); font-weight: var(--fw-normal); }
@@ -65,7 +66,6 @@
 .about-step.next { text-align: right; }
 .about-step .k { color: var(--text-3); font-size: var(--fs-xs); }
 .about-step b { font-size: var(--fs-md); font-weight: var(--fw-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.about a.a { text-decoration: none; } .about a.a:hover { text-decoration: underline; }
 .about-nav-flag { margin-left: auto; flex: none; white-space: nowrap; font-size: var(--fs-xs); font-weight: var(--fw-strong); border-radius: var(--r-pill); padding: 0 var(--sp-2); background: color-mix(in srgb, var(--s-blocked) 14%, transparent); color: var(--s-blocked); }
 /* 쪽 맨 위 "확인해 주실 것" 알림 (막힘 색 = 사용자 차례, 피드백의 주황 수와 같은 뜻) */
 
@@ -121,14 +121,22 @@
 .sl-top .sl-ico:last-child { justify-content: flex-end; }
 .sl-ico { display: flex; gap: var(--sp-2); color: var(--text-3); }
 .sl-where .muted { font-size: var(--fs-xs); }
-.sl-body { display: grid; grid-template-columns: 36px minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 1.1fr) minmax(0, 1.2fr); min-height: 150px; }
+.sl-body { display: grid; grid-template-columns: 36px minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 1.1fr) minmax(0, 1.2fr) 30px; min-height: 150px; }
 .sl-body > * + * { border-left: 1px solid var(--line); }
 .sl-rail { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); padding: var(--sp-2) 0; background: var(--bg-side); color: var(--text-3); }
 .sl-rail i { display: inline-flex; font-style: normal; }
 .sl-pj { width: 22px; height: 22px; border-radius: var(--r-sm); background: var(--bg-sunken); color: var(--text-2); font-size: var(--fs-2xs); display: grid; place-items: center; }
 .sl-more { font-size: var(--fs-2xs); }
 .sl-gap { flex: 1; }
-.sl-area { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2); min-width: 0; }
+/* 레일 · 상단바의 구분선 */
+.sl-hr { width: 16px; border-top: 1px solid var(--line); }
+.sl-vr { align-self: stretch; border-left: 1px solid var(--line); }
+.sl-area { display: flex; flex-direction: column; gap: var(--sp-1); padding: 0 var(--sp-2) var(--sp-2); min-width: 0; }
+/* 사이드바 머리줄 · 탭 바: 칸마다 맨 위 한 줄, 같은 높이 */
+.sl-head { display: flex; align-items: center; gap: var(--sp-1); height: 24px; margin: 0 calc(-1 * var(--sp-2)) var(--sp-1); padding: 0 var(--sp-2); border-bottom: 1px solid var(--line); color: var(--text-3); }
+.sl-head i { display: inline-flex; font-style: normal; }
+.sl-head-name { font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text); }
+.sl-head .sl-tabs { align-self: center; }
 .sl-area:nth-child(2), .sl-area:nth-child(5) { background: var(--bg-side); }
 .sl-area > .muted { font-size: var(--fs-xs); line-height: 1.5; }
 .sl-tabs { align-self: flex-start; font-size: var(--fs-2xs); color: var(--text-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 0 var(--sp-1); }
@@ -184,9 +192,10 @@
   .about-flow { grid-auto-flow: row; gap: var(--sp-3); }
   .about-flow li + li::before { content: '↓'; left: 50%; top: calc(-1 * var(--sp-3)); width: auto; transform: translate(-50%, -2px); }
   .dm-row, .dm-row.dm-three, .dm-row.dm-four, .about-turns { grid-template-columns: 1fr; }
-  .sl-body { grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr); }
-  .sl-rail { grid-row: span 3; }
-  .sl-area:nth-child(4), .sl-area:nth-child(5) { grid-column: 2 / -1; border-left: 1px solid var(--line); border-top: 1px solid var(--line); }
+  .sl-body { grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) 30px; }
+  .sl-rail { grid-row: 1 / span 3; grid-column: 1; }
+  .sl-rail.sl-rail-r { grid-column: 4; }
+  .sl-area:nth-child(4), .sl-area:nth-child(5) { grid-column: 2 / 4; border-left: 1px solid var(--line); border-top: 1px solid var(--line); }
   .about-tree li { grid-template-columns: 1fr; gap: 0; }
 }
 /* 대화 태그 표 (10/14): 태그 이름은 한 줄로 */
@@ -197,7 +206,7 @@
 /* 기호 표 안의 묶음 머리 줄 */
 .about-sym-table .about-sym-group td { color: var(--text-2); font-size: var(--fs-sm); padding-top: var(--sp-3); }
 
-/* 절 확인 (11/11 안 C′): 툴바 오른쪽 시계로 이력 보기. 절 머리 오른쪽에 확인 전(주황) · 반영 대기(회색) · 이력 보기에서만 확인함 */
+/* 절 확인 (11/11 안 C′): 오른쪽 사이드바 정보 칸의 이력 보기. 절 머리 오른쪽에 확인 전(주황) · 반영 대기(회색) · 이력 보기에서만 확인함 */
 .about-tools .crumb b { font-weight: var(--fw-medium); }
 .about .sec-head .about-unsure { margin: 0 var(--sp-2) 0 0; }
 /* 누르면 이력이 열린다 (11/20 08:54): 단추로 그리되 모양은 표시 그대로, 올리면 진하게 */
@@ -213,7 +222,6 @@ button.about-unsure:hover, .about-nav-flag[role=button]:hover { background: colo
 .stage.about-with-side:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) 340px; }
 .about-rs { background: var(--bg); border-left: 1px solid var(--line); }
 .kh-side.about-rs { padding: 0; gap: 0; overflow: hidden; }
-.about-rs .rs-head { gap: var(--sp-2); }
 .about-rs .rs-pad { padding: var(--sp-4); }
 .about-hist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
 .about-hist-row { display: grid; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer; }

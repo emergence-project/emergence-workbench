@@ -286,6 +286,10 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-pop-menu.down { bottom: auto; top: calc(100% + var(--sp-1)); left: auto; right: 0; }
 .ac-tab { flex: 1; min-height: 0; min-width: 0; width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
 .ac-tab > .ac-chat { min-width: 0; }
+/* 좁은 옆 패널: 제목과 덧붙임 줄이 먼저 자리를 갖고 버튼 묶음은 아래 줄로 내려간다. 덧붙임 글은 조각째 넘기고 한 글자씩 끊지 않는다 (11/29, 전에는 제목이 한 글자 폭으로 줄어 헤더가 패널 높이를 다 썼다) */
+.ac-tab .ac-head { flex-wrap: wrap; }
+.ac-tab .ac-head-what { flex-basis: 220px; }
+.ac-tab .ac-meta > * { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-tab .ac-items > *, .ac-tab .ac-compose > * { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
 .ac-tab .ac-items > .ac-me { width: auto; margin-right: max(0px, calc((100% - 760px) / 2)); }
 
@@ -370,7 +374,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-line.picked { background: var(--bg-hover); }
 .ac-pickbar .btn.danger { color: var(--danger); }
 /* 대화 묶음 (10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ 2절): 기록의 질문 · 지시 | 직접 연 대화. 기록 대화가 없으면 머리를 두지 않는다 */
-.ac-sub-h { font-size: var(--fs-xs); color: var(--text-3); padding: var(--sp-2) var(--sp-2) var(--sp-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 절 이름은 항목과 같은 크기, 굵게 (두 사이드바의 글꼴 단계, 11/28) */
+.ac-sub-h { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text); padding: var(--sp-2) var(--sp-2) var(--sp-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-sub-h .n { margin-left: var(--sp-1); }
 .ac-panel-list .ac-sub-h { padding-left: 0; }
 .ac-panel-title { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

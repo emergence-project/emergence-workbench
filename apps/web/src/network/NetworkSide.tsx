@@ -4,6 +4,7 @@ import { go } from '../router'
 import { eulReul, plural, t } from '../i18n'
 import { StarIcon } from '../marks'
 import { addedOf, announce, Avatar, byStarThenName, subOf, useMe, usePeople } from './people'
+import { SideTabs } from '../SectionToc'
 
 async function addPerson(people: PersonView[], onSaved: (m: string) => void) {
   const name = (await askText({ title: t('사람 추가', 'Add person'), label: t('이름', 'Name'), placeholder: t('예: Bea Sample', 'e.g. Bea Sample'), hint: t('참고 문헌에서 이 성과 이름 첫 글자로 논문을 찾습니다.', 'Papers in your references are found by this last name and first initial.'), ok: t('추가', 'Add') }))?.replace(/\s+/g, ' ').trim()
@@ -22,6 +23,7 @@ export function NetworkSide({ person, onSaved }: { person?: string; onSaved(m: s
   const { data: people } = usePeople()
   const me = useMe(people)
   return (
+    <SideTabs label={t('네트워킹', 'Networking')} show={false} views={false}>
     <div className="set-side" data-ui="사람 목록">
       {me && (
         <button className={`nav net-me${person === me.id ? ' on' : ''}`} data-ui="나" title={t('내 페이지 (프로필·노트 저자)', 'My page (profile and note authors)')} onClick={() => go({ page: 'network', person: me.id })}>
@@ -31,7 +33,7 @@ export function NetworkSide({ person, onSaved }: { person?: string; onSaved(m: s
       <button className={`nav${!person ? ' on' : ''}`} data-ui="사람 줄" data-ui-item="저자와 소속" onClick={() => go({ page: 'network' })}>
         <span className="label">{t('모든 사람', 'All people')}</span>
       </button>
-      <div className="net-side-h">{t('사람', 'People')}</div>
+      <div className="side-label">{t('사람', 'People')}</div>
       {(people ?? []).filter((p) => p.id !== me?.id).sort(byStarThenName).map((p) => (
         <button key={p.id} className={`nav${person === p.id ? ' on' : ''}`} data-ui="사람 줄" data-ui-item={p.name} title={subOf(p)} onClick={() => go({ page: 'network', person: p.id })}>
           <span className="label">{p.name}</span>{p.star && <span className="meta" aria-label={t('즐겨찾기', 'Favorite')}><StarIcon on /></span>}
@@ -40,5 +42,6 @@ export function NetworkSide({ person, onSaved }: { person?: string; onSaved(m: s
       ))}
       {people && <button className="nav net-add" data-ui="사람 더하기" onClick={() => void addPerson(people, onSaved)}><span className="label">{t('＋ 사람 추가', '＋ Add person')}</span></button>}
     </div>
+    </SideTabs>
   )
 }

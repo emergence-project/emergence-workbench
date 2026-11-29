@@ -105,12 +105,12 @@ const INFO_AGENT: RightMode[] = ['info', 'agent']
 /** 자기 오른쪽 사이드바가 있는 화면(지식 · 논문 · 그림 첫 화면, 소개의 이력 · 수정)의 사이드바: 오른쪽 레일(정보 · 에이전트 대화, 11/28 RightRail.tsx)로 그 화면 정보와 에이전트를 오간다.
  *  터미널은 갈래 아이콘에 없다(11/23: 에이전트 대화 창 안). 코드 블록 「터미널에서 실행」만 이 칸을 터미널로 연다.
  *  고른 갈래는 노트 화면의 오른쪽 사이드바 갈래와 같은 기억(noteScreen) */
-export function InfoOrAgent({ ui, onSaved, infoClass, children }: { ui: string; onSaved(m: string): void; infoClass?: string; children: ReactNode }) {
+export function InfoOrAgent({ ui, onSaved, infoClass, ownSlots = true, children }: { ui: string; onSaved(m: string): void; infoClass?: string; /** false면 칸 목록을 바깥 화면이 알린다 (정보가 있을 때와 없을 때가 갈리는 논문 목록) */ ownSlots?: boolean; children: ReactNode }) {
   const chosen = useRightMode()
   const term = useSideTerminal(chosen)
   const mode: RightMode = chosen === 'agent' || term.on ? chosen : 'info'
   const side = mode !== 'info'
-  useRightSlotsOwner(INFO_AGENT)
+  useRightSlotsOwner(ownSlots ? INFO_AGENT : null)
   return (
     <aside className={`kh-side kh-side-tabs${side ? ' kh-side-agent' : infoClass ? ` ${infoClass}` : ''}`} data-ui={mode === 'agent' ? '에이전트 사이드바' : mode === 'terminal' ? '터미널 사이드바' : ui}>
       {/* 정보 칸의 머리줄은 어느 화면에서나 「정보」 하나 (11/28 틀). 자기 머리줄을 가진 칸(infoClass)은 그대로 */}

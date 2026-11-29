@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AboutFixTab } from './AboutFix'
 import { AboutSide, markChanges, useAboutChanges, type Picked, type SideTab } from './AboutHistorySide'
-import { HistoryButton } from './NoteHistory'
 import { InfoOrAgent } from './AgentSide'
-import { closeRight, openRight, rightModeNow, useRightMode } from './noteScreen'
+import { SideTabs } from './SectionToc'
+import { openRight, rightModeNow, useRightMode } from './noteScreen'
 import { ABOUT_PARTS, type AboutPart, type AboutSection, partOf, sectionAnchor } from './aboutContent'
 import { checkKey, checkState, lastPr, prsSince, useAboutChecks, type AboutCheckState } from './aboutChecks'
 import type { AboutCheck, AboutChecks, RulesView } from './api'
@@ -17,9 +17,9 @@ import { Intro, SymbolTable, Reference, Next, PartTitle, type SectionCheckView, 
 /**
  * 이 앱 소개: 앱의 왼쪽 사이드바에서 한 쪽을 고른다 (#/about/<쪽>).
  * 쪽마다 지금 앱이 어떤지를 화면의 짜임대로 절로 나눠 보여 준다 (내용은 aboutContent.tsx).
- * 툴바 오른쪽 시계나 상단바의 정보 아이콘으로 앱의 오른쪽 사이드바를 연다 (11/20 시안 2 · 3절, AboutHistorySide.tsx. 11/24부터 따로 띄운 칸이 아니라
+ * 오른쪽 레일의 정보 단추나 상단바의 사이드바 단추로 앱의 오른쪽 사이드바를 연다 (11/20 시안 2 · 3절, AboutHistorySide.tsx. 11/24부터 따로 띄운 칸이 아니라
  * 앱 사이드바 한 칸이라 에이전트 사이드바와 둘이 함께 열리지 않는다): 탭 「이력」은 이 쪽을 고친 (절, 업데이트) 표로
- * 줄마다 확인을 받고, 줄을 누르면 그 절로 가서 그 업데이트가 바꾼 문장에 하이라이트를 붙인다. 탭 「수정」은 본문의 한 곳을 눌러 고친 글을 담아 보낸다(AboutFix.tsx).
+ * 줄마다 확인을 받고, 줄을 누르면 그 절로 가서 그 업데이트가 바꾼 문장에 하이라이트를 붙인다. 머리줄의 보기 단추(이력 시계 · 수정 연필)로 오간다(11/29, 가운데 툴바의 시계는 뺌: 오른쪽 칸은 레일이 연다). 탭 「수정」은 본문의 한 곳을 눌러 고친 글을 담아 보낸다(AboutFix.tsx).
  * 확인 전인 절은 절 제목 옆 「확인 전」과 왼쪽 목록의 「확인 n」으로 보인다(본문 위 확인 항목 상자는 11/20에 없앰).
  * 둘 다 누르면 이력 탭을 열고 그 절의 가장 최근 확인 전 줄을 고른다 (11/20 피드백 08:54 「클릭하면 오른쪽 사이드바가 뜨거나 알려 줘야」).
  */
@@ -67,7 +67,6 @@ export function AboutPage({ part, anchor, rightOpen, onSaved }: { part?: string;
     return () => window.removeEventListener(REVIEW_EVENT, on)
   }, [checks, p.id, at])
   const sec = at >= 0 ? p.sections![at] : undefined
-  const showSide = (v: boolean) => { if (v) openSide(); else closeRight() }
   useEffect(() => { if (!side) setPicked(null) }, [side])
   const showTab = (v: SideTab) => { setTab(v); keepTab(v); if (v === 'fix') setPicked(null) }
   // 줄을 고르면 그 절로 간다
@@ -94,8 +93,7 @@ export function AboutPage({ part, anchor, rightOpen, onSaved }: { part?: string;
     <main className={`stage full${rightOpen ? ' about-with-side' : ''}`} data-ui="소개">
       <section className="pane">
         <div className="pane-head about-tools" data-ui="머리줄">
-          <span className="crumb"><b>{sec ? sec.title : p.title}</b></span><span className="sp" />
-          <HistoryButton on={side} onChange={showSide} />
+          <span className="crumb"><b>{sec ? sec.title : p.title}</b></span>
         </div>
         <div className="scroll" ref={scroll}>
           <PartTitle.Provider value={p.ui ?? p.title}>
@@ -153,14 +151,18 @@ export function AboutSidebar({ part, anchor }: { part?: string; anchor?: string 
   const checks = useAboutChecks()
   const grouped = new Set(NAV_GROUPS.flatMap((g) => g.parts))
   const groups = [...NAV_GROUPS, { title: '', parts: ABOUT_PARTS.filter((p) => !grouped.has(p.id)).map((p) => p.id) }]
+  // 고른 쪽 · 절이 목록 아래로 밀려 있으면 보이게 내린다
+  const nav = useRef<HTMLElement>(null)
+  useEffect(() => { const id = requestAnimationFrame(() => nav.current?.querySelector('.nav.on')?.scrollIntoView({ block: 'nearest' })); return () => cancelAnimationFrame(id) }, [part, anchor, checks])
   return (
-    <nav className="set-side about-nav" data-ui="소개 목록" aria-label={t('소개 쪽', 'About pages')}>
+    <SideTabs label={t('소개', 'About')} show={false} views={false}>
+    <nav ref={nav} className="set-side about-nav" data-ui="소개 목록" aria-label={t('소개 쪽', 'About pages')}>
       {groups.map((g) => {
         const parts = g.parts.map((id) => ABOUT_PARTS.find((p) => p.id === id)).filter((p): p is AboutPart => !!p)
         if (parts.length === 0) return null
         return (
           <div key={g.title || 'rest'} className="about-nav-group">
-            {g.title && <div className="about-nav-head">{g.title}</div>}
+            {g.title && <div className="side-label">{g.title}</div>}
             {parts.map((p) => {
               const count = uncheckedCount(p, checks)
               const on = p === current
@@ -188,6 +190,7 @@ export function AboutSidebar({ part, anchor }: { part?: string; anchor?: string 
         )
       })}
     </nav>
+    </SideTabs>
   )
 }
 

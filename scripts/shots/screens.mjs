@@ -96,8 +96,9 @@ export const DEFAULT_SCREENS = [
   ['feedback-mockup-decide', '#/feedback', '시안 논의', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '[data-ui="시안 논의"]']],
   // 사이드바 아이콘 줄의 「>_」로 오른쪽 칸을 터미널로 바꾼 모습 (11/19 B1, 11/23부터 사이드바 안)
   ['agent-terminal', '#/agent/{done}', '터미널 칸', '터미널 버튼'],
-  // Codex 검토 카드 (11/9): 끝난 대화에 붙은 검토 (shots.mjs가 검토를 부른다)
-  ['agent-review', '#/agent/{done}', '검토 카드'],
+  // Codex 검토 카드 (11/9): 끝난 대화에 붙은 검토 (shots.mjs가 검토를 부른다).
+  // 앞 화면(agent-terminal)과 주소가 같아 터미널 칸이 남으므로 「이 대화」 칸으로 돌아오고, 카드가 보이게 내린다 (shots.mjs)
+  ['agent-review', '#/agent/{done}', '검토 카드', '이 대화 칸 버튼'],
   // 확인하지 않은 대화 (11/16 피드백): 본 기록을 비우고 계획 대화를 열어, 끝난 두 대화의 줄 앞 주황 점 · 「내 차례 3」 · 레일 배지 (shots.mjs가 비운다)
   ['agent-unseen', '#/agent/{chat}', '대화 목록'],
   // 보관함을 연 사이드바 (11/19 피드백 09:23): 맨 아래 상자 아이콘이 눌린 모양, 위는 「보관함 n」 제목만 (shots.mjs가 끝난 대화 하나를 보관했다가 되돌린다)
@@ -152,12 +153,12 @@ export const DEFAULT_SCREENS = [
   // 소개 › 연구 (11/27 "추천대로"): 연구 중인 기능과 실험 표 · 에이전트 규칙 표(대상 × 방식, 결정 필요 줄만 주황으로 펼침)
   ['about-research', '#/about/research', '실험과 판정'],
   ['about-rules', '#/about/rules', '규칙 목록'],
-  // 소개 오른쪽 사이드바 (11/20 시안 2 · 3절, 11/24부터 앱 오른쪽 사이드바의 정보 갈래): 상단바 정보 아이콘으로 열고 이력 표의 첫 줄을 누르면 그 절로 가서 바꾼 문장에 하이라이트, 줄 아래 요약.
+  // 소개 오른쪽 사이드바 (11/20 시안 2 · 3절, 11/24부터 앱 오른쪽 사이드바의 정보 갈래, 11/29부터 머리줄 「정보」와 보기 단추 이력 · 수정): 상단바 단추로 열고 이력 표의 첫 줄을 누르면 그 절로 가서 바꾼 문장에 하이라이트, 줄 아래 요약.
   // 그다음 「수정」 탭에서 개요 절의 첫 문단을 고른 모습. 사이드바와 탭이 기억되므로 소개 화면 맨 끝
   // 11/20: 카드의 「고칠 점」을 눌러 카드 바로 아래에 고칠 점 칸을 펼친 모습 (요약 줄의 💬는 커밋 본문이 있어야 보여, 얕게 받는 CI에는 없다).
   // 카드는 날짜 글자를 누른다: CI에는 제목이 없어 카드 가운데가 「맞아요」라 절 전체가 확인함이 되었다
   ['about-check-history', '#/about/principles', '이력 표', ['+맥락 칸 켜고 끄기', '[data-ui="이력 표"] [data-ui="고친 업데이트"] .about-hist-top .muted','[data-ui="이력 표"] [data-ui="고칠 점"]']],
-  ['about-fix', '#/about', '소개 고치기', ['[data-ui="소개 사이드바 갈래"] button:text-matches("^(수정|Edit)")', '[data-ui="정의"] .about-lead']],
+  ['about-fix', '#/about', '소개 고치기', ['[data-ui="소개 사이드바 갈래"] button:is([aria-label="수정"], [aria-label="Edit"])', '[data-ui="정의"] .about-lead']],
   ['settings', '#/settings', '설정'],
   // 설정 › 계정 (10/21): 시작 준비 (꼭 할 것 · 선택)
   ['settings-accounts', '#/account', '시작 준비 요약'],
@@ -171,6 +172,7 @@ export const DEFAULT_SCREENS = [
   // Claude 계정 (11/16): 기본 · 더한 Pro 계정과 쓰임, 대화 종류마다 계정은 설정 › 에이전트 (11/20) (예제는 server.ts가 Pro 계정 하나를 넣는다)
   ['settings-claude-accounts', '#/account', 'Claude 계정'],
   ['settings-ai-keys', '#/account', 'AI API 키'],
+  // 「질문에 답할 AI」 줄: settings-agents와 주소가 같아 그 줄이 화면 가운데 오게 내린다 (shots.mjs)
   ['settings-ai-pick', '#/settings/agents', '질문에 답할 AI'],
   ['settings-agent-account-roles', '#/settings/agents', '계정 고르기'],
   // 중앙 메모 (11/16): 사용자가 정한 오래 갈 사실, 중앙이 새 대화를 열 때 읽는다 (예제는 설정 폴더의 메모)
@@ -263,10 +265,11 @@ export const PHONE_SCREENS = [
   ['phone-tasks', '#/projects/{rid}/tasks', '폰 프로젝트 보기'],
   ['phone-chats', '#/agent', '폰 대화 목록'],
   ['phone-chat', '#/agent/{done}', '지시 보내기'],
-  ['phone-memo', '#/projects/{rid}', '폰 메모 시트', '[data-ui="폰 메모 버튼"]'],
   ['phone-project', '#/r/{rid}', '작업 화면'],
-  ['phone-note', '#/r/{rid}/j/four-colors', '작업 화면'],
+  ['phone-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 본문'],
   ['phone-feedback', '#/feedback', '피드백 표'],
+  // 메모 시트는 주소만 바꿔서는 닫히지 않아 뒤 화면을 덮는다: 맨 끝에 둔다
+  ['phone-memo', '#/projects/{rid}', '폰 메모 시트', '[data-ui="폰 메모 버튼"]'],
 ]
 
 // --sample subjects: a separate .sandbox-shots/subjects-library fixture, preserving the default L2b shots.

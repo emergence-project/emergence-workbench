@@ -99,7 +99,7 @@ export function LibrarySubjectSide({ kind, filter }: { kind: 'figures' | 'papers
   const open = (id: string) => go({ page: kind === 'papers' ? 'shelf' : 'figures', filter: `subject:${id}` })
   const nodes = (parent: string | null) => tree.items.filter((s) => s.parent === parent)
   const branch = (parent: string | null) => <SubjectBranches parent={parent} tree={tree} kind={kind} filter={filter} onOpen={open} />
-  return <div data-ui="라이브러리 분류"><div className="fg-side-head">{t('분류', 'Subjects')}</div>{nodes(null).length > 0 && branch(null)}
+  return <div data-ui="라이브러리 분류"><div className="side-label">{t('분류', 'Subjects')}</div>{nodes(null).length > 0 && branch(null)}
     <button className={`nav${filter === 'unclassified' ? ' on' : ''}`} onClick={() => go({ page: kind === 'papers' ? 'shelf' : 'figures', filter: 'unclassified' })}><span className="label">{t('분류 없음', 'No subject')}</span><span className="meta">{tree.unclassified?.[kind] ?? 0}</span></button>
   </div>
 }

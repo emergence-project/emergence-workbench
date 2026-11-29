@@ -8,6 +8,7 @@ Defaults: --viewport 1200x735 --theme mixed --sample default --lang ko --scale 2
   scale 1: half-size pictures (agent conversations set SHOTS_SCALE=1: a picture an agent reads costs about a third of the tokens).
 
 SHOTS_DIR, SHOTS_PORT, SHOTS_SKIP_BUILD and CHROMIUM_PATH remain execution settings.
+SHOTS_ONLY=name,name captures only those screens (a quick second look; screens that lean on state left by earlier ones need the full run).
 Legacy SHOTS_VIEWPORT/SHOTS_SCHEME/SHOTS_SUBJECTS are accepted; explicit CLI options win.
 `
 

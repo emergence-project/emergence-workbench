@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Icon } from './icons'
 import { t } from './i18n'
-import { useRightMode, useRightSlots, type RightMode } from './noteScreen'
+import { useRightHidden, useRightMode, useRightSlots, type RightMode } from './noteScreen'
 
 const SLOT: Record<Exclude<RightMode, 'terminal'>, [ReactNode, string, string]> = {
   agent: [Icon.spark, '에이전트 대화', 'Agent chat'],
@@ -26,7 +26,8 @@ export function shownSlot(slots: RightMode[], chosen: RightMode): RightMode | nu
 export function RightRail({ fallback, open, onPick }: { fallback: RightMode[]; open: boolean; onPick(m: RightMode, on: boolean): void }) {
   const chosen = useRightMode()
   const slots = useRightSlots() ?? fallback
-  const shown = open ? shownSlot(slots, chosen) : null
+  const hidden = useRightHidden()
+  const shown = open && !hidden ? shownSlot(slots, chosen) : null
   const list = ORDER.filter((m) => slots.includes(m))
   if (!list.length) return null
   return (

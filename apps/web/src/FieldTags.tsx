@@ -52,7 +52,8 @@ export function FieldTags({ tags, used, tagClassName = 'tag', onChange }: { tags
                 className="net-pick-input" autoFocus value={q} placeholder={t('분야 이름으로 찾기', 'Search fields by name')} aria-label={t('분야 찾기', 'Search fields')}
                 onChange={(e) => { setQ(e.target.value); setAt(0) }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Escape') setOpen(false)
+                  // Esc는 이 찾기 칸에서 끝난다: 글이 있으면 비우고, 없으면 메뉴만 닫는다. 창까지 번지면 고치던 창이 통째로 닫힌다 (11/29 검토)
+                  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (q) { setQ(''); setAt(0) } else { setOpen(false); trigger.current?.focus() } }
                   else if (e.key === 'ArrowDown') { e.preventDefault(); setAt(Math.min(at + 1, matches.length - 1)) }
                   else if (e.key === 'ArrowUp') { e.preventDefault(); setAt(Math.max(at - 1, 0)) }
                   else if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && matches[at]) { e.preventDefault(); choose(matches[at]!) }
