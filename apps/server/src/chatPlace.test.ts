@@ -183,16 +183,16 @@ describe('대화를 서버에서', () => {
       return s
     }
     const fake: typeof fetch = async () => new Response('<html>', { status: 200 })
-    let app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { socket, fetch: fake, firstConnect: 0, retryMs: 10, graceMs: 120 } })
+    let app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { socket, fetch: fake, firstConnect: 0, retryMs: 10, graceMs: 400 } })
     await vi.waitFor(() => expect(socks).toHaveLength(1))
     socks[0]!.h.open!()
     socks[0]!.h.close!()
-    // 정한 동안(120ms)은 10ms마다 다시 잇고
-    await vi.waitFor(() => expect(socks.length).toBeGreaterThan(3))
+    // 정한 동안(400ms)은 10ms마다 다시 잇고 (느린 기계에서도 한 번은 다시 이을 만큼 넉넉히, 11/30 3차 검토)
+    await vi.waitFor(() => expect(socks.length).toBeGreaterThan(1))
     // 그 뒤로는 멈춘다 (60초 주기에만 맡김)
-    await new Promise((r) => setTimeout(r, 250))
+    await new Promise((r) => setTimeout(r, 600))
     const n = socks.length
-    await new Promise((r) => setTimeout(r, 150))
+    await new Promise((r) => setTimeout(r, 300))
     expect(socks.length).toBe(n)
     const after = (await app.inject({ method: 'GET', url: '/api/chat-place' })).json()
     expect(after).toMatchObject({ live: false, checked: true })

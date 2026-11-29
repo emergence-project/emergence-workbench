@@ -15,7 +15,7 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 #[cfg(target_os = "macos")]
 use tauri::menu::AboutMetadata;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -181,15 +181,31 @@ fn is_server_page(url: &Url, server: Option<&str>) -> bool {
 
 /// 창 안 이동을 받는가: 여는 중 쪽 · 이 컴퓨터 앱 서버, 또는 서버 화면
 fn may_navigate(url: &Url) -> bool {
-    stays_inside(url, server_port())
-        || allows_server_page(url, server_page(), || {
-            let s = SERVER.get()?;
-            let fresh = read_server_page(s.port, s.key.as_deref());
-            if let Ok(mut v) = SERVER_PAGE.lock() {
-                v.clone_from(&fresh);
-            }
-            fresh
-        })
+    stays_inside(url, server_port()) || allows_server_page(url, server_page(), fresh_server_page)
+}
+
+/// 마지막으로 이동 판단에서 앱 서버에 다시 물은 때 (11/30 3차 검토: 바깥 https 링크마다 묻지 않게 간격을 둔다)
+static LAST_FRESH: Mutex<Option<Instant>> = Mutex::new(None);
+/// 이동 판단에서 다시 묻는 최소 간격
+const FRESH_EVERY: Duration = Duration::from_secs(2);
+
+/// 이동 판단에서 앱 서버에 한 번 다시 묻는다. 간격 안이면 묻지 않고, 읽기에 실패하면 읽어 둔 값을 지우지 않는다
+fn fresh_server_page() -> Option<String> {
+    {
+        let mut last = LAST_FRESH.lock().ok()?;
+        if last.is_some_and(|t| t.elapsed() < FRESH_EVERY) {
+            return None;
+        }
+        *last = Some(Instant::now());
+    }
+    let s = SERVER.get()?;
+    let fresh = read_server_page(s.port, s.key.as_deref());
+    if fresh.is_some() {
+        if let Ok(mut v) = SERVER_PAGE.lock() {
+            v.clone_from(&fresh);
+        }
+    }
+    fresh
 }
 
 /// 서버 화면으로의 이동인가. 읽어 둔 값과 맞으면 바로 예. https인데 맞지 않으면(읽어 둔 값이 아직 없거나 낡음) 앱 서버에 한 번 다시 물어 본다
