@@ -10,6 +10,7 @@ import { useRecordActions, type RecordWrites } from './useRecordActions'
 import { flatRecords, isDoneRecord, isUserTurnRecord, recordRuns, recordWhen, SIDE_KINDS, sideKindOf, type RecordAt, type SideKind, type SideOrder } from './recordsPanelHelpers'
 import { kindLabel } from './recordLabels'
 import { PLACE_KIND_LABEL, placesOf } from './workRecords'
+import { ApproveConfirmAll } from './TurnGroup'
 
 /** 넓은 기록 화면의 필터에만 더하는 종류 (11/29 결정: 기록 화면도 오른쪽 기록 칸과 같은 목록 하나) */
 export const TASK_KIND = '맡긴 일'
@@ -39,8 +40,8 @@ export interface BoardExtra {
   count: number
   /** 내가 답할 것 (기록의 내 차례 앞) */
   turns: BoardRow[]
-  /** 확인만 (기록의 내 차례 뒤, 옅게): 줄 묶음 하나와 그 수 */
-  confirm: { node: ReactNode; count: number } | null
+  /** 확인만 (기록의 내 차례 뒤, 옅게, 머리 없이): 줄들과 그 수, 둘째 줄 「확인만 모두 승인」이 부르는 것 */
+  confirm: { node: ReactNode; count: number; approveAll(): Promise<unknown> } | null
   rest: BoardRow[]
   done: BoardRow[]
 }
@@ -186,6 +187,8 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
         { label: t('마감 순', 'By deadline'), checked: order === 'due', radio: { group: t('정렬', 'Sort') }, onClick: () => setOrder('due') },
       ]} />
       <button className="icon-btn sm tip-end" data-ui="기록 선택 켜기" data-tip={t('선택: 여럿을 골라 한꺼번에', 'Select several at once')} aria-label={t('선택', 'Select')} disabled={!flat.open.length && !flat.done.length} onClick={() => setPicked(new Set())}>{Icon.pick}</button>
+      {/* 확인만은 묶음 머리 없이 내 차례 아래에 옅게 이어지고, 한꺼번에 승인은 이 줄의 행동이다 (11/30 사용자 결정 「내 차례는 한 목록」) */}
+      {more?.confirm && <ApproveConfirmAll className="records-approve" count={more.confirm.count} onApprove={more.confirm.approveAll} />}
       {action}
     </div>}
     {between}

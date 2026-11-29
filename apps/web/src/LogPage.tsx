@@ -11,7 +11,7 @@ import { isRecordPlace, RecordBoard, stampOf, TASK_KIND, useBoardState, type Boa
 import { RecordComposer } from './RecordsPanel'
 import { go } from './router'
 import { agentName, splitJudge, TASK_DOT, TASK_STATE_LABEL, taskLine } from './taskView'
-import { ConfirmTaskList } from './TurnConfirmTasks'
+import { approveTasks, ConfirmTaskList } from './TurnConfirmTasks'
 import { clearRecordPlace, clearTodoFocus, filterKinds, peekRecordPlace, peekTodoFocus, RECORD_PLACE_EVENT, TODO_FOCUS_EVENT, WORK_FILTER_EVENT, WORK_FILTER_KEY } from './workRecords'
 import { useJournal, useProjectInfo, useRecords } from './projectQueries'
 import { TaskCard, TaskDiagnostics, TaskDialog, TaskWeek, useTasks, type TaskDraft } from './WorkTasks'
@@ -82,7 +82,7 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
   }, [archivedWant, rid, setKinds])
   const { tasks, diagnostics, loaded: tasksLoaded, error: tasksError, reload: reloadTasks } = useTasks(rid)
   const [dialog, setDialog] = useState<TaskDraft | null>(null)
-  // 결정 필요 · 확인만 (11/23 시안 turn-split): 종결 조건을 통과한 결과는 승인만 남아 따로 옅게 묶는다
+  // 결정 필요 · 확인만 (11/23 시안 turn-split): 종결 조건을 통과한 결과는 승인만 남아 옅은 줄로 내가 답할 것 맨 아래에 (11/30 묶음 머리 없이 한 목록)
   const judge = splitJudge(tasks)
   const recordsQuery = useRecords(rid)
   const files = recordsQuery.data?.files ?? NO_FILES
@@ -121,7 +121,8 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
   const extra: BoardExtra = {
     count: tasks.filter((x) => x.state !== 'done' && x.state !== 'stopped').length,
     turns: judge.decide.map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: <TaskCard rid={rid} task={x} open={openTask === x.id} onToggle={() => toggleTask(x.id)} onSaved={onSaved} reload={reloadTasks} onEditProposal={(p) => editProposal(p, proposalText(p))} /> })),
-    confirm: judge.confirm.length ? { count: judge.confirm.length, node: <ConfirmTaskList rid={rid} tasks={judge.confirm} openId={openTask} onToggle={toggleTask} onSaved={onSaved} reload={reloadTasks} onEditProposal={(p) => editProposal(p)} /> } : null,
+    confirm: judge.confirm.length ? { count: judge.confirm.length, node: <ConfirmTaskList rid={rid} tasks={judge.confirm} openId={openTask} onToggle={toggleTask} onSaved={onSaved} reload={reloadTasks} onEditProposal={(p) => editProposal(p)} />,
+      approveAll: () => approveTasks(rid, judge.confirm, onSaved, reloadTasks) } : null,
     rest: tasks.filter((x) => x.state === 'working' || x.state === 'paused').map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: <TaskRow rid={rid} task={x} /> })),
     done: tasks.filter((x) => x.state === 'done' || x.state === 'stopped').map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: <TaskLine rid={rid} task={x} /> })),
   }

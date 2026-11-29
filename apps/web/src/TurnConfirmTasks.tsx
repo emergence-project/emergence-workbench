@@ -3,7 +3,7 @@ import type { Task } from './api'
 import type { FlashAction } from './flash'
 import { t } from './i18n'
 import { taskLine } from './taskView'
-import { approveEach, TurnGroupHead } from './TurnGroup'
+import { approveEach } from './TurnGroup'
 import { SendBackRow, sendJudgment, TaskCard } from './WorkTasks'
 
 type Saved = (message: string, action?: FlashAction) => void
@@ -18,18 +18,16 @@ export async function approveTasks(rid: string, list: readonly Task[], onSaved: 
 }
 
 /**
- * 확인만 묶음의 맡긴 일 (11/23 시안 turn-split ②): 종결 조건을 통과해 승인 한 번이면 끝나는 결과.
- * 옅은 한 줄에 수정 요청 · 승인을 바로 두고, 줄을 누르면 판단 카드를 펼쳐 보고서를 읽는다
+ * 확인만인 맡긴 일 (11/23 시안 turn-split ②): 종결 조건을 통과해 승인 한 번이면 끝나는 결과.
+ * 옅은 한 줄에 수정 요청 · 승인을 바로 두고, 줄을 누르면 판단 카드를 펼쳐 보고서를 읽는다.
+ * 11/30부터 묶음 머리 없이 내가 답할 것 아래에 이어지고, 한꺼번에 승인은 둘째 줄의 「확인만 모두 승인」(approveTasks)이다
  */
-export function ConfirmTaskList({ rid, tasks, openId, onToggle, onSaved, reload, onEditProposal, head = true }: {
+export function ConfirmTaskList({ rid, tasks, openId, onToggle, onSaved, reload, onEditProposal }: {
   rid: string; tasks: Task[]; openId: string | null; onToggle(id: string): void
   onSaved: Saved; reload(): unknown; onEditProposal(t: Task): void
-  /** 묶음 머리(확인만 n · 모두 승인)를 붙일지 */
-  head?: boolean
 }) {
   if (!tasks.length) return null
   return <>
-    {head && <TurnGroupHead pale count={tasks.length} note={t('끝난 일 · 승인하면 닫힘', 'Finished · approve to close')} onApproveAll={() => approveTasks(rid, tasks, onSaved, reload)} />}
     {tasks.map((tk) => openId === tk.id
       ? <TaskCard key={tk.id} rid={rid} task={tk} open onToggle={() => onToggle(tk.id)} onSaved={onSaved} reload={reload} onEditProposal={onEditProposal} />
       : <ConfirmTaskRow key={tk.id} rid={rid} task={tk} onToggle={() => onToggle(tk.id)} onSaved={onSaved} reload={reload} />)}

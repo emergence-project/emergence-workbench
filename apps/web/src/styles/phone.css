@@ -78,7 +78,7 @@
 /* 탭 아이콘 위 내 차례 수: 모양은 .rail-count, 여기에는 자리만 */
 .ph-n { position: absolute; top: calc(-1 * var(--sp-1)); left: 15px; }
 
-/* 내 차례 (phone/PhoneTurns.tsx): 종류마다 묶은 카드, 카드를 누르면 아래에서 올라오는 시트 */
+/* 내 차례 (phone/PhoneTurns.tsx): 한 목록(결정 필요 카드가 종류 차례로, 그 아래 옅은 확인만 줄, 11/30), 카드를 누르면 아래에서 올라오는 시트 */
 /* 아래 여백: 목록 끝까지 내리면 마지막 카드가 ＋ 메모 버튼(탭 바 위 sp-4에 떠 있음) 위로 올라오게. 버튼이 없는 대화 목록은 그대로 */
 .ph-turns { overflow-y: auto; padding: var(--sp-3) var(--sp-3) calc(var(--input-h-lg) + var(--sp-4) + var(--sp-3)); display: flex; flex-direction: column; gap: var(--sp-3); }
 .ph-turns.ph-chats { padding-bottom: var(--sp-5); }

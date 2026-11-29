@@ -2,26 +2,16 @@ import { useState } from 'react'
 import { t } from './i18n'
 
 /**
- * 「내 차례」의 두 묶음 머리 (11/23 시안 turn-split): 결정 필요는 진한 주황 점 · 수, 확인만은 옅은 고리 · 옅은 수와
- * 오른쪽 끝 「모두 승인」. 모두 승인은 되돌릴 수 있는 일이라 확인 창 없이 바로 한다(디자인 기준: 확인은 지우기만).
- * 기록 화면(확인만), 피드백 › 확인 필요, 프로젝트 정보 › 내 차례, 폰 › 내 차례가 같이 쓴다.
+ * 「확인만 모두 승인」 (11/30 사용자 결정 「내 차례는 한 목록」): 내 차례를 결정 필요 · 확인만 두 묶음 머리로 나누지 않고
+ * 한 목록에 결정 필요 먼저, 확인만은 그 아래 옅게 둔다. 한꺼번에 승인은 묶음 머리 대신 목록 둘째 줄(수 · 필터 · 정렬 · 선택 줄)의 행동이다.
+ * 되돌릴 수 있는 일이라 확인 창 없이 바로 한다(디자인 기준: 확인은 지우기만). 하나씩 차례로 승인한다.
+ * 피드백 › 확인 필요의 툴바, 기록 화면의 둘째 줄, 폰 › 내 차례의 수 줄이 같이 쓴다.
  */
-export function TurnGroupHead({ pale, count, note, onApproveAll }: {
-  pale?: boolean; count: number; note?: string
-  /** 확인만 묶음의 「모두 승인」. 하나씩 차례로 승인한다 */
-  onApproveAll?(): Promise<unknown>
-}) {
+export function ApproveConfirmAll({ count, onApprove, className = '' }: { count: number; onApprove(): Promise<unknown>; className?: string }) {
   const [busy, setBusy] = useState(false)
-  const all = onApproveAll && (async () => { setBusy(true); try { await onApproveAll() } finally { setBusy(false) } })
-  return (
-    <div className={`turn-group${pale ? ' pale' : ''}`} data-ui={pale ? '확인만 머리' : '결정 필요 머리'}>
-      <span className={`turn-dot${pale ? ' pale' : ''}`} aria-hidden />
-      {pale ? t('확인만', 'Confirm only') : t('결정 필요', 'Needs a decision')}
-      <span className={`rail-count${pale ? ' pale' : ''}`}>{count}</span>
-      {note && <span className="turn-group-note">{note}</span>}
-      {all && <button className="btn sm turn-group-end" data-ui="모두 승인" disabled={busy} onClick={() => void all()}>{t('모두 승인', 'Approve all')}</button>}
-    </div>
-  )
+  if (!count) return null
+  const run = async () => { setBusy(true); try { await onApprove() } finally { setBusy(false) } }
+  return <button className={`btn sm ${className}`.trim()} data-ui="확인만 모두 승인" disabled={busy} title={t(`승인 한 번이면 끝나는 ${count}개를 모두 승인합니다`, `Approve all ${count} that only need an approval`)} onClick={() => void run()}>{t('확인만 모두 승인', 'Approve all confirm-only')}</button>
 }
 
 /** 나란히 놓는 두 수: 결정 수는 진하게, 확인만 수는 옅게 (0이면 그 수를 빼고, 둘 다 0이면 아무것도) */

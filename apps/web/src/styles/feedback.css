@@ -110,6 +110,8 @@ body.feedback-on .toast { bottom: 76px; }
 .fbp-cell, .fbp-cell-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fbp-cell { font-size: var(--fs-xs); color: var(--text-2); }
 .fbp-cell-text { color: var(--text); }
+/* 확인 필요 한 목록의 확인만 줄 (11/30): 피드백 글도 한 단계 흐리게 (.turn-pale-row, styles/parts/turn.css) */
+.fbp-row.turn-pale-row .fbp-cell-text { color: var(--text-2); }
 .fbp-cell-state, .fbp-row .fbp-state { white-space: nowrap; }
 /* Longer English labels ("Applied · Request changes") stay inside their column */
 .fbp-cell-state { overflow: hidden; text-overflow: ellipsis; }

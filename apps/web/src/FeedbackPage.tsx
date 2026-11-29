@@ -21,7 +21,8 @@ import { qk } from './queries'
 import { AgentLine } from './FeedbackAgentLine'
 import { FeedbackChat } from './FeedbackChat'
 import { flash } from './flash'
-import { FeedbackTurnSplit, type FeedbackRowAct } from './FeedbackTurnSplit'
+import { isConfirmOnly, useFeedbackConfirm, type FeedbackRowAct } from './FeedbackTurnSplit'
+import { ApproveConfirmAll } from './TurnGroup'
 import { verdictName, Account, InApp, Summary, Conversation } from './FeedbackConversation'
 const FEEDBACK_STATE = [...qk.feedback, 'state'] as const, FEEDBACK_UNPUBLISHED = [...qk.feedback, 'unpublished'] as const
 
@@ -110,6 +111,9 @@ export function FeedbackPage({ focus }: { focus?: string } = {}) {
 
   const shown = useMemo(() => (entries ?? []).filter((e) => matches(filter, e) && matchesKind(kind, e)), [entries, filter, kind])
   const groups = useMemo(() => (group === '시각' ? [] : groupFeedback(shown, group)), [shown, group])
+  // 확인 필요는 한 목록 (11/30 사용자 결정): 결정 필요 먼저, 확인만은 그 아래 옅게. 한꺼번에 승인은 툴바 오른쪽 행동
+  const turnList = filter === '확인 필요'
+  const confirm = useFeedbackConfirm(turnList ? shown : [])
 
   return (
     <Account.Provider value={user}><FeedbackFocus.Provider value={focus}>
@@ -128,6 +132,7 @@ export function FeedbackPage({ focus }: { focus?: string } = {}) {
             </select>
           </label>
           <div className="fbp-tools">
+            <ApproveConfirmAll count={confirm.count} onApprove={confirm.approveAll} />
             <InstantToggle /><IssueButton list={shown} />
             <FeedbackFileButtons />
             <PublishButton />
@@ -140,7 +145,7 @@ export function FeedbackPage({ focus }: { focus?: string } = {}) {
             {statusError && <div className="banner danger" data-ui="처리 기록 오류">{t('feedback/status.yaml을 읽지 못해 처리 기록 없이 보여 줍니다 (모두 대기로 보임)', 'Could not read feedback/status.yaml, so items are shown without handling records (all appear as waiting)')}: {statusError}</div>}
             {!entries && !error && <p className="muted">{t('불러오는 중…', 'Loading…')}</p>}
             {entries && shown.length === 0 && <p className="muted">{filter === '대기' ? t('처리를 기다리는 피드백이 없습니다.', 'No feedback is waiting.') : t('없습니다.', 'None.')}</p>}
-            {group === '시각' && shown.length > 0 && (filter === '확인 필요' ? <FeedbackTurnSplit list={shown} table={(l, act) => <FeedbackTable list={l} act={act} />} /> : <FeedbackTable list={shown} />)}
+            {group === '시각' && shown.length > 0 && <FeedbackTable list={shown} turnFirst={turnList} act={confirm.act} />}
             {groups.map(([name, list]) => <Group key={name} name={name} list={list} showDate />)}
           </div>
         </div>
@@ -155,13 +160,15 @@ const keyOf = (e: FeedbackItem) => `${e.source ?? ''} ${e.date} ${e.time} ${e.ta
 /**
  * 시각 보기: 모든 피드백을 한 표에 (10/4 피드백). 열: 시각 · 상태 · 피드백(교정문) · 화면(지적한 곳) · 부위(디자인 요소)
  * · 앱 버전(남길 때의 커밋) · 반영 커밋. 머리의 시각을 누르면 순서가 바뀐다. 줄을 누르면 그 아래에 자세히.
+ * turnFirst(확인 필요): 결정 필요 줄이 먼저, 확인만 줄은 그 아래 옅게(.turn-pale-row). 시각 순서는 각 차례 안에서 바뀐다.
  */
-function FeedbackTable({ list, act }: { list: FeedbackItem[]; act?: FeedbackRowAct }) {
+function FeedbackTable({ list, act, turnFirst = false }: { list: FeedbackItem[]; act?: FeedbackRowAct; turnFirst?: boolean }) {
   const actCol = !!act
   const [newest, setNewest] = useState(true)
   const [open, setOpen] = useState<string | null>(null)
   useFocusOpen(list, setOpen, keyOf)
-  const rows = [...list].sort((a, b) => { const d = `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`) || a.n - b.n; return newest ? -d : d })
+  const pale = (e: FeedbackItem) => turnFirst && isConfirmOnly(e)
+  const rows = [...list].sort((a, b) => { const d = `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`) || a.n - b.n; return Number(pale(a)) - Number(pale(b)) || (newest ? -d : d) })
   return (
     <div className="fbp-table-box"><table className={`fbp-table${actCol ? ' act' : ''}`} data-ui="피드백 표">
       <thead>
@@ -175,11 +182,11 @@ function FeedbackTable({ list, act }: { list: FeedbackItem[]; act?: FeedbackRowA
           const k = keyOf(e)
           const text = feedbackSummary(e.status?.clean ?? e.text)
           return [
-            <tr key={k} className={`fbp-row${open === k ? ' on' : ''}`} data-ui="피드백 줄" data-ui-item={`${e.date} ${e.time} ${e.target}`} data-fb-key={e.key} onClick={() => setOpen(open === k ? null : k)}>
+            <tr key={k} className={`fbp-row${open === k ? ' on' : ''}${pale(e) ? ' turn-pale-row' : ''}`} data-ui="피드백 줄" data-ui-item={`${e.date} ${e.time} ${e.target}`} data-fb-key={e.key} onClick={() => setOpen(open === k ? null : k)}>
               <td className="mono fbp-when"><button type="button" className="fbp-open" aria-expanded={open === k} aria-label={`${open === k ? t('접기', 'Collapse') : t('펼치기', 'Expand')}: ${e.date} ${e.time} ${text.slice(0, 40)}`}>{feedbackWhen(e.date, e.time)}</button></td>
               <td className="fbp-cell">{ELEMENTS.includes(kindOf(e)) ? kindName(kindOf(e)) : ''}</td>
               <td className="fbp-cell">{TYPES.includes(kindOf(e)) ? kindName(kindOf(e)) : ''}</td>
-              <AnswerCells e={e} />
+              <AnswerCells e={e} confirm={pale(e)} />
               <td className="fbp-cell" title={e.review?.note}>{e.review ? verdictName(e.review.verdict) : ''}</td>
               <td className="fbp-cell-text" title={e.status?.understood ?? text}>{text}{e.merged && <span className="muted"> +{e.merged.length}</span>}</td>
               <td className="fbp-cell" title={e.route}>{e.status?.area ?? <span className="muted">{uiShown(e.target).split(' › ')[0] || (e.source ? shown(e.sender ?? e.source) : '—')}</span>}</td>
