@@ -34,7 +34,7 @@ export function ChatInfo({ chat }: { chat: Chat }) {
   const when = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
   return (
     <section className="ac-info" data-ui="이 대화 정보">
-      {/* 「이 대화」 이름은 오른쪽 칸 머리줄이 적는다 (11/29 안 A) */}
+      {/* 「이 대화」 이름은 오른쪽 사이드바 머리줄이 적는다 (11/29 안 A) */}
       <div className="ac-work-row"><span>{t('컨텍스트', 'Context')}</span>
         <span className="muted" title={context?.compactAt ? t(`${tokensName(context.compactAt)}쯤 되면 앞 내용을 요약합니다 (모델 컨텍스트 창 ${tokensName(context.window)})`, `Summarized around ${tokensName(context.compactAt)} (model context window ${tokensName(context.window)})`) : undefined}>{context ? `${tokensName(context.used)} / ${tokensName(limit)} · ${Math.round(share * 100)}%` : t('첫 차례가 끝나면 보입니다', 'Shown after the first turn')}</span></div>
       {context && <div className="ac-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-label={t('컨텍스트', 'Context')}><i style={{ width: `${share * 100}%` }} /></div>}
@@ -51,7 +51,7 @@ export function ChatInfo({ chat }: { chat: Chat }) {
   )
 }
 
-/** 오른쪽 칸 머리줄의 보기 단추 (11/23 시안 chat-head-icons 안 B, chat-resolve-circle 2, side-icons-review-changes 안 가, 11/29 머리줄 안 A): 이 대화 · 검토(돋보기 안 체크, 검토자가 있는 Claude 대화) ·
+/** 오른쪽 사이드바 머리줄의 보기 단추 (11/23 시안 chat-head-icons 안 B, chat-resolve-circle 2, side-icons-review-changes 안 가, 11/29 머리줄 안 A): 이 대화 · 검토(돋보기 안 체크, 검토자가 있는 Claude 대화) ·
  *  변경사항(둥근 네모 안 ±, 고친 곳이 있으면 초록 점, +n −n은 툴팁) · 터미널. 토론 · 중앙은 세부 패널이 한 칸뿐이라 그 칸과 터미널만 */
 export function ChatSideTabs({ id, col }: { id: string; col: ReturnType<typeof useSideColumn> }) {
   const chat = useChat(id).data

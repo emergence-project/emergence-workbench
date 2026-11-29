@@ -42,7 +42,7 @@ export function WorkAside({ children, ui = '작업 상태', className, hidden, w
   )
 }
 
-/** 에이전트 화면에서 오른쪽 칸 머리줄의 「>_」로 작업 상태 칸 자리를 바꾸는 터미널 (11/19 사용자 결정 B1, 11/23 단추를 머리에서 사이드바로).
+/** 에이전트 화면에서 오른쪽 사이드바 머리줄의 「>_」로 작업 상태 칸 자리를 바꾸는 터미널 (11/19 사용자 결정 B1, 11/23 단추를 머리에서 사이드바로).
  *  맨 위 머리줄(이름 「터미널」은 머리줄이 적는다, 11/29) · 폴더 · 크게 · 닫기. 한 번 열면 작업 상태로 돌아가거나 다른 대화로 가도 셸을 숨겨 둔다(hidden) */
 export function TerminalColumn({ rid, hidden, onClose, tabs }: { rid: string; hidden: boolean; onClose(): void; tabs?: ReactNode }) {
   const [wide, setWide] = useState(false)
@@ -58,10 +58,10 @@ export function TerminalColumn({ rid, hidden, onClose, tabs }: { rid: string; hi
   )
 }
 
-/** 오른쪽 칸 머리줄의 보기 단추 하나 (label이 그 칸이 켜졌을 때 머리줄 이름) */
+/** 오른쪽 사이드바 머리줄의 보기 단추 하나 (label이 그 칸이 켜졌을 때 머리줄 이름) */
 export type SideTab = { key: string; ui: string; icon: ReactNode; tip: string; label: string; on: boolean; onClick(): void }
-/** 에이전트 화면 오른쪽 칸의 머리줄 (11/29 사용자 결정 안 A, 소개 오른쪽 칸의 「정보」 머리줄과 같은 부품 .rs-head.rs-name):
- *  왼쪽에 지금 칸의 이름(이 대화 · 검토 · 변경사항 · 터미널), 오른쪽에 칸을 바꾸는 보기 단추(켜진 칸에 불).
+/** 에이전트 화면 오른쪽 사이드바의 머리줄 (11/29 사용자 결정 안 A, 소개 오른쪽 사이드바의 「정보」 머리줄과 같은 부품 .rs-head.rs-name):
+ *  왼쪽에 지금 보는 칸의 이름(이 대화 · 검토 · 변경사항 · 터미널), 오른쪽에 칸을 바꾸는 보기 단추(켜진 칸에 불).
  *  11/23–11/29에는 이름 없는 아이콘 줄(11/23 시안 chat-head-icons 안 B)이었다. data-ui는 피드백 기록과 맞게 예전 이름 그대로 */
 export function SideTabs({ tabs }: { tabs: SideTab[] }) {
   const on = tabs.find((x) => x.on)
@@ -107,7 +107,7 @@ export function useSideColumn(chatPage: boolean, rid?: string) {
   const togglePane = () => { if (showTerm) { setTerm(false); setPane(false) } else setPane(!pane) }
   /** 세부 패널을 열고 그 칸으로 (터미널이 열려 있으면 세부 패널로 돌아온다) */
   const show = (v: PaneTab) => { setTerm(false); setPane(true); setTabState(v); store.set(TAB_KEY, v) }
-  // 대화 머리에는 사이드바 여닫기만 둔다. 터미널은 오른쪽 칸 머리줄에 (11/23 사용자 결정, 11/29 머리줄)
+  // 대화 머리에는 사이드바 여닫기만 둔다. 터미널은 오른쪽 사이드바 머리줄에 (11/23 사용자 결정, 11/29 머리줄)
   const tools = <button className={`icon-btn sm${work || showTerm ? ' on' : ''}`} data-ui="세부 패널 버튼" aria-pressed={work || showTerm} data-tip={t('사이드바 (이 대화 · 변경사항 · 검토 · 터미널)', 'Sidebar (this conversation, changes, review, terminal)')} aria-label={t('사이드바', 'Sidebar')} onClick={togglePane}>{Icon.panelRight}</button>
   /** 머리줄 끝의 터미널 칸 (이 컴퓨터에서 터미널을 쓸 수 있을 때) */
   const termTab: SideTab | null = canTerm ? { key: 'terminal', ui: '터미널 버튼', icon: Icon.terminal, tip: t('터미널 (이 대화의 프로젝트 폴더)', 'Terminal (this conversation\'s project folder)'), label: t('터미널', 'Terminal'), on: showTerm, onClick: openTerm } : null

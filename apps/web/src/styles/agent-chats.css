@@ -209,7 +209,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-diff-part .ac-diff-old, .ac-diff-part .ac-diff-new { border-radius: 0; }
 .ac-diff-note { padding: var(--sp-1) var(--sp-2); border-top: 1px solid var(--line); background: var(--bg-side); font-family: inherit; font-size: var(--fs-xs); color: var(--text); }
 .ac-diff-input { box-sizing: border-box; width: 100%; padding: var(--sp-1) var(--sp-2); border: 0; border-top: 1px solid var(--line); font: inherit; font-family: system-ui, sans-serif; font-size: var(--fs-xs); color: var(--text); background: var(--bg-side); resize: vertical; outline: none; }
-/* 오른쪽 칸 머리줄 (WorkAside.tsx의 SideTabs, 11/29 안 A): 높이 · 이름 · 보기 단추는 소개 오른쪽 칸과 같은 .rs-head.rs-name · .side-head-views (frame.css).
+/* 오른쪽 사이드바 머리줄 (WorkAside.tsx의 SideTabs, 11/29 안 A): 높이 · 이름 · 보기 단추는 소개 오른쪽 칸과 같은 .rs-head.rs-name · .side-head-views (frame.css).
    여기서는 칸 위쪽 끝에 붙어 스크롤해도 남게 하고, 칸의 안쪽 여백을 넘어 경계선이 끝까지 가게만 한다 */
 .ac-side-tabs { position: sticky; top: calc(-1 * var(--sp-3)); z-index: 1; margin: calc(-1 * var(--sp-3)) calc(-1 * var(--sp-3)) 0; background: var(--bg); }
 .ac-term-col .ac-side-tabs { position: static; margin: 0; }
