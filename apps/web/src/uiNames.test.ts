@@ -18,6 +18,8 @@ describe('English names for screen parts (data-ui)', () => {
       // 고정 문자열 data-ui="…"과, 조건식 안의 문자열 리터럴 data-ui={a ? '…' : '…'} 둘 다 본다
       const names = [...src.matchAll(/data-ui="([^"{]+)"/g)]
       for (const m of src.matchAll(/data-ui=\{([^}\n]*)\}/g)) for (const lit of m[1]!.matchAll(/'([가-힣][^']*)'/g)) names.push(lit)
+      // 설정 줄 · 스위치 부품은 data-ui를 ui 속성으로 받는다 (SetRow.tsx의 SetRow · Switch, SetupChecklist.tsx의 Row): <SetRow ui="…"> 같은 것도 본다
+      for (const m of src.matchAll(/<(?:SetRow|Row|Switch)\b[^>]*?\sui="([^"{]+)"/g)) names.push(m)
       for (const m of names) {
         if (/[가-힣]/.test(m[1]!) && !(m[1]! in en)) missing.add(`${path.basename(f)}: ${m[1]}`)
       }

@@ -51,6 +51,11 @@
   /* 설정 줄: 버튼 묶음이 넓으면 이름 · 설명이 한 글자씩 세로로 끊겼다(설정 › 편집기의 글꼴). 이름 칸이 좁아지면 버튼 묶음을 아래 줄로 (11/27) */
   .set-row { flex-wrap: wrap; }
   .set-row > div:first-child { flex: 1 1 160px; min-width: 0; }
+  /* 점이 붙은 줄(연결)의 오른쪽 값이 버튼 묶음이면 이름이 한 글자씩 세로로 끊겼다(질문에 답할 AI, 11/29). 그 줄은 값을 이름 아래로 */
+  .setup-row:has(> .setup-act .segmented) { grid-template-columns: 12px minmax(0, 1fr); }
+  .setup-row:has(> .setup-act .segmented) > .setup-act { grid-column: 2; }
+  /* 동기화: 자동 스위치와 간격이 아래 줄로 내려가면 왼쪽에 맞춘다 */
+  .sync-pick { align-items: flex-start; }
   /* 절 머리: 제목 옆 거르기 버튼이 넓으면 제목이 한 글자씩 세로로 끊겼다(설정 › 서식). 제목은 줄이지 않고, 넘치면 버튼을 아래 줄로 (11/27) */
   .sec-head { flex-wrap: wrap; row-gap: var(--sp-2); }
   .sec-head > h2, .sec-head > .count { flex: none; }

@@ -12,7 +12,7 @@ import { store } from './store'
 import { lang, plural, revealLabel, t } from './i18n'
 import { LibraryLink } from './LibraryLink'
 import { SideTabs } from './SectionToc'
-import { draftMap } from './unsent'
+import { draftMap, markTyped } from './unsent'
 import { InfoOrAgent } from './AgentSide'
 import { openRight } from './noteScreen'
 
@@ -20,7 +20,8 @@ import { openRight } from './noteScreen'
  * 그림 라이브러리 (10/4 19:10 피드백 "반복해서 쓰는 그림을 공용 자산으로").
  * - 공용 shared-library/figures/, 프로젝트 전용 workbench/figures/. 이름과 설명은 그 폴더의 figures.yaml.
  * - 10/6 L2: 첫 화면은 LibraryHome.tsx, 이 파일은 "목록". 표 | 카드(기본), 보기 단추는 머리줄 가운데, 정렬(이름 · 최근 더한 순)은 오른쪽.
- * - 왼쪽 사이드바: 맨 위 "그림 라이브러리"(첫 화면) · "목록 n", 찾기, 공용 · 쓰는 노트 없음, 프로젝트별.
+ * - 찾기는 본문 맨 위 가운데(첫 화면 · 목록, 11/29 결정: 사이드바의 늘 열린 찾기 입력란을 옮김, 지식 · 논문과 같은 .pf-box). 첫 화면에서 적으면 목록으로 가서 거른다.
+ * - 왼쪽 사이드바: 맨 위 "그림 라이브러리"(첫 화면) · "목록 n", 공용 · 쓰는 노트 없음, 분류, 프로젝트별.
  *   첫 화면 점검 · 통계에서 오는 거르기(원본 종류 · 그림으로 못 바꾼 tikz)는 사이드바에 줄을 두지 않고 머리줄에 이름을 보인다.
  * - 카드·줄을 누르면 그림 보기(#/figures/open/<그림>, 10/15 피드백 "크게 보는 화면" B′): 본문에 크게, 아래에 보던 목록 한 줄, 오른쪽 사이드바에
  *   설명 · 노트에 넣는 글 ![[이름]] · 쓰는 노트 · 원본 고치기 · 파일 경로. ← →로 앞뒤 그림, Esc로 목록.
@@ -72,7 +73,6 @@ const usesLabel = (n: number) => (n ? t(`노트 ${n}개`, plural(n, 'note')) : t
 
 export function FiguresSide({ filter, list }: { filter?: string; list: boolean }) {
   const data = useFigureList()
-  const q = useQuery()
   const figs = data?.figures ?? []
   const nav = (id: string, label: string, n: number, title?: string, ui = label) => (
     <button key={id} className={`nav${filter === id ? ' on' : ''}`} data-ui="그림 거르기" data-ui-item={ui} title={title}
@@ -89,14 +89,78 @@ export function FiguresSide({ filter, list }: { filter?: string; list: boolean }
         <button className={`nav side-row${list && !filter ? ' on' : ''}`} aria-current={list && !filter ? 'page' : undefined} data-ui="목록 줄" title={t('모든 그림 (카드 · 표)', 'All figures (cards · table)')} onClick={() => go({ page: 'figures', list: true })}>
           <span className="q-ico" aria-hidden>{Icon.list}</span><span className="label">{t('목록', 'List')}</span>{data && <span className="meta">{figs.length}</span>}</button>
       </div>
-      <input className="cn-search" value={q} placeholder={t('찾기 — 이름·설명', 'Search name, description')} aria-label={t('그림 찾기', 'Search figures')}
-        onChange={(e) => { setQuery(e.target.value); if (!list) go({ page: 'figures', list: true }) }} />
       {FILTERS.filter((f) => f.side).map((f) => nav(f.id, f.label, figs.filter(f.test).length, undefined, f.ko))}
       <LibrarySubjectSide kind="figures" filter={filter} />
       {data && data.projects.length > 0 && <div className="side-label">{t('프로젝트 전용', 'Project only')}</div>}
       {data?.projects.map((p) => nav(`project:${p.id}`, p.title, figs.filter((f) => f.scope === p.id).length, p.id))}
     </div>
     </SideTabs>
+  )
+}
+
+/** 첫 화면의 찾기 칸에서 적어 목록으로 왔으면 목록의 찾기 칸이 이어서 받는다 (옮기지 못했으면 바로 내린다) */
+let focusOnList = false
+const LIST_HASH = '#/figures/list'
+/** 첫 화면에서 적고 목록으로 옮기기까지 (ms): 앞 글자 확정 뒤 다음 글자 조합이 따로 와도 그 안에 들게 */
+const MOVE_AFTER = 80
+
+/**
+ * 그림 찾기 칸 (11/29 결정 「세 라이브러리 사이드바를 같은 차례로」): 첫 화면 · 목록 맨 위 가운데, 지식 · 논문 찾기 칸과 같은 모양(.pf-box · 돋보기 · 「/」).
+ * 찾는 것(matchFigure: 이름 · 설명 · 파일 이름)과 기억하는 글(query, 목록을 다시 열어도 남음)은 사이드바에 있을 때와 같다.
+ * 첫 화면에서 글을 적으면 목록으로 가서 거른다(지식 · 논문 첫 화면은 칸 아래에 결과를 띄우고 옮기지 않아, 같은 방식이 없다).
+ *  - 한글을 조합하는 중에는 옮기지 않는다. 조합이 끝나면 한 박자 뒤에, 그사이 다음 글자 조합이 시작되지 않았을 때만 옮긴다(「고린」처럼 한 키에 앞 글자가 끝나고 뒤 글자가 시작될 때 칸이 바뀌며 글자가 갈라지지 않게). 마지막 글자가 조합 중이면 Enter로 옮긴다.
+ *  - 빈 글(× · 지우기)로는 옮기지 않는다. Esc는 글을 비우지 않고 칸에서 나가기만 한다(사이드바에 있을 때와 같게).
+ */
+export function FigureFind({ list }: { list: boolean }) {
+  const q = useQuery()
+  const input = useRef<HTMLInputElement>(null)
+  const composing = useRef(false)
+  useEffect(() => {
+    const el = input.current
+    if (!list || !focusOnList || !el) return
+    focusOnList = false
+    if (!el.value) return
+    el.focus()
+    el.setSelectionRange(el.value.length, el.value.length)
+    markTyped(el) // 첫 화면에서 적어 온 글도 보내지 않은 글로 센다 (unsent.ts)
+  }, [list])
+  // 바로 가는 키 「/」: 지식 · 논문 찾기 칸과 같게, 이 칸이 보이는 동안 앱 전체 검색 대신 이 칸으로
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
+      const el = document.activeElement
+      if (el instanceof HTMLElement && (/^(TEXTAREA|INPUT|SELECT)$/.test(el.tagName) || el.isContentEditable)) return
+      if (document.querySelector('[role="dialog"]') || !input.current?.offsetParent) return
+      e.preventDefault(); e.stopPropagation()
+      input.current.focus()
+    }
+    window.addEventListener('keydown', on, true)
+    return () => window.removeEventListener('keydown', on, true)
+  }, [])
+  // 옮기기는 잠깐(MOVE_AFTER) 뒤에: 조합이 끝나는 차례가 브라우저마다 달라(Safari는 끝난 뒤 input이 온다) 앞 글자 확정과 다음 글자 조합 시작이 따로 올 수 있어,
+  // 그사이 다음 글자 조합이 시작됐는지 본 뒤에 옮긴다. 칸에서 나갔거나(카드 · 레일을 눌러 조합이 확정됨) 칸이 내려갔으면 옮기지 않는다
+  const toList = () => setTimeout(() => {
+    const el = input.current
+    if (list || composing.current || !query.trim() || location.hash === LIST_HASH || !el?.isConnected || document.activeElement !== el) return
+    focusOnList = true
+    go({ page: 'figures', list: true })
+    if (location.hash !== LIST_HASH) focusOnList = false
+  }, MOVE_AFTER)
+  return (
+    <div className="pf" data-ui="그림 찾기">
+      <label className="pf-box">
+        <span className="pf-icon" aria-hidden>{Icon.search}</span>
+        <input ref={input} type="search" value={q} placeholder={t('그림 이름 · 설명', 'Figure name · description')} aria-label={t('그림 찾기', 'Search figures')}
+          onChange={(e) => { setQuery(e.target.value); if (!(e.nativeEvent instanceof InputEvent && e.nativeEvent.isComposing)) toList() }}
+          onCompositionStart={() => { composing.current = true }}
+          onCompositionEnd={() => { composing.current = false; toList() }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') { e.preventDefault(); input.current?.blur() }
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) toList()
+          }} />
+        {!q && <kbd className="kbd pf-kbd" title={t('「/」를 누르면 이 칸으로 옵니다', 'Press / to jump here')}>/</kbd>}
+      </label>
+    </div>
   )
 }
 
@@ -139,6 +203,8 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
   return (
     <main className="stage full fg" data-ui="그림">
       <section className="pane">
+        {/* 찾기는 본문 맨 위 가운데 (논문 목록과 같게, 11/29 사이드바의 찾기를 옮김) */}
+        <div className="fg-find"><FigureFind list /></div>
         {/* 세 구역: 왼쪽 무엇(거르기 · 수) · 가운데 보기 · 오른쪽 정렬 (디자인 시스템 6절) */}
         <div className="pane-head bar3 lib-head" data-ui="머리줄">
           <span className="crumb lib-head-left">{filterLabel ?? t('모든 그림', 'All figures')} · {t(`${rows.length}개`, String(rows.length))}{q ? t(` (찾기 "${q}")`, ` (search "${q}")`) : ''}</span>

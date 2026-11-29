@@ -1,8 +1,12 @@
-/* 토글 (10/28, 에이전트 대화의 「자동 허용」): 켬 · 끔 둘뿐인 설정. button[role=switch][aria-checked].
-   켜면 강조 색(선택 표시), 끄면 --line-strong. 바뀌는 즉시 적용되고 저장 버튼이 없다 */
+/* 토글 (10/28, 에이전트 대화의 「자동 허용」): 켬 · 끔 둘뿐인 설정. button[role=switch][aria-checked] (SetRow.tsx의 Switch).
+   켜면 강조 색(선택 표시), 끄면 --line-strong. 바뀌는 즉시 적용되고 저장 버튼이 없다.
+   11/29 결정 안 A: 누르면 바로 적용되는 켬 · 끔은 모두 이것. 「저장」을 눌러야 적용되는 창 안의 켬 · 끔만 체크 상자 */
 .switch { flex: none; position: relative; width: 28px; height: 16px; padding: 0; border: none; border-radius: var(--r-pill); background: var(--line-strong); cursor: pointer; transition: background 0.12s; }
 .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); transition: left 0.12s; }
 .switch[aria-checked='true'] { background: var(--primary); }
 .switch[aria-checked='true']::after { left: 14px; background: var(--on-primary); }
 .switch:disabled { opacity: 0.45; cursor: default; }
 .switch:focus-visible { outline: 2px solid var(--focus-line); outline-offset: 2px; }
+/* 이름을 붙인 스위치 (설정 › 에이전트 자세히의 자동 허용 읽기 · 실행 · 웹 보기): 이름을 눌러도 바뀐다 */
+.switch-field { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); cursor: pointer; white-space: nowrap; }
+.switch-field.off { cursor: default; color: var(--text-3); }

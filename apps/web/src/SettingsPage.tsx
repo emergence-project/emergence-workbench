@@ -15,6 +15,7 @@ import { publishToc } from './noteScreen'
 import { SideTabs } from './SectionToc'
 import { LatexSetupPage } from './LatexSetupPage'
 import { PaintDots } from './RecordMenus'
+import { SetRow } from './SetRow'
 import { lang, t } from './i18n'
 import { useQuery } from '@tanstack/react-query'
 import { pluginsCalls } from './api'
@@ -210,11 +211,11 @@ export function SettingsPage({ ui, onChange, part, pr, item, onSaved }: { ui: Ui
                 <button className="btn" data-ui="기본값 버튼" disabled={!screenChanged} onClick={() => onChange(Object.fromEntries(screenKeys.map((k) => [k, DEFAULT_UI[k]])) as Partial<UiSettings>)}>{t('기본값으로 되돌리기', 'Reset to defaults')}</button>
               </div>
               <div className="set-rows">
-                <Row name="언어" label={t('언어', 'Language')} desc={t('화면의 말. 시스템 따름은 브라우저 언어를 따릅니다. 바꾸면 화면을 다시 엽니다.', 'Screen language. System follows the browser. Changing it reloads the screen.')}>{choice('language')}</Row>
-                <Row name="테마" label={t('테마', 'Theme')} desc={t('시스템 따름은 macOS의 라이트·다크 설정을 따릅니다. 테마는 여기에서만 바꿉니다.', 'System follows the light or dark setting of your computer. The theme is changed only here.')}>{choice('theme')}</Row>
+                <Row name="언어" label={t('언어', 'Language')} desc={t('시스템 따름은 브라우저 언어. 바꾸면 다시 엽니다.', 'System follows the browser. Changing it reloads.')}>{choice('language')}</Row>
+                <Row name="테마" label={t('테마', 'Theme')} desc={t('시스템 따름은 컴퓨터의 라이트 · 다크를 따릅니다.', 'System follows your computer\'s light or dark setting.')}>{choice('theme')}</Row>
                 <Row name="글자 크기" label={t('글자 크기', 'Font size')} desc={t('메뉴·본문·표의 글자. 편집기 글자는 따로 정합니다.', 'Text in menus, notes and tables. The editor has its own size.')}>{choice('fontSize')}</Row>
                 <Row name="화면 밀도" label={t('화면 밀도', 'Density')} desc={t('여백의 크기. 촘촘하게 하면 한 화면에 더 많이 보입니다.', 'Amount of spacing. Compact fits more on one screen.')}>{choice('density')}</Row>
-                <Row name="강조 색" label={t('강조 색', 'Accent color')} desc={t('주 버튼과 선택 표시의 색. 상태 색(진행 파랑 · 멈춤 주황 · 폐기 회색 · 해결 청록)과 겹치지 않는 색만 고를 수 있습니다.', 'Color of primary buttons and selection. Only colors that differ from the status colors (blue in progress, orange blocked, gray dropped, teal solved) are offered.')}>
+                <Row name="강조 색" label={t('강조 색', 'Accent color')} desc={t('주 버튼과 선택 표시의 색. 상태 색과 겹치지 않는 것만.', 'Primary buttons and selection. Only colors unlike status colors.')}>
                   {choice('accent', (v) => <><span className="swatch" style={{ background: SWATCH[v] }} />{LABEL.accent![v]}</>)}
                 </Row>
                 <Row name="하이라이트 처음 색" label={t('하이라이트 처음 색', 'Default highlight color')} desc={t('고른 글 메뉴에서 처음 고르는 색입니다.', 'The color first picked in the selection menu.')}>
@@ -230,15 +231,7 @@ export function SettingsPage({ ui, onChange, part, pr, item, onSaved }: { ui: Ui
   )
 }
 
-/** `name` is the feedback part name (data-ui, kept Korean); `label` is what the screen shows. */
+/** `name` is the feedback part name (data-ui, kept Korean); `label` is what the screen shows. 모양은 설정 절의 기준 줄 (SetRow.tsx) */
 function Row({ name, label = name, desc, children }: { name: string; label?: string; desc: string; children: ReactNode }) {
-  return (
-    <div className="set-row" data-ui={name}>
-      <div>
-        <div className="set-name">{label}</div>
-        {desc && <div className="set-desc">{desc}</div>}
-      </div>
-      {children}
-    </div>
-  )
+  return <SetRow ui={name} name={label} desc={desc || undefined}>{children}</SetRow>
 }
