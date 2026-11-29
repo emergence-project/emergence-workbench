@@ -38,6 +38,10 @@ export const rightModeNow = () => mode.get()
 const slots = tiny<string>('')
 export function publishRightSlots(next: RightMode[] | null) { slots.set(next ? next.join(',') : '') }
 export const useRightSlots = (): RightMode[] | null => { const s = useSyncExternalStore(slots.subscribe, slots.get); return s ? s.split(',').filter((x): x is RightMode => x === 'info' || x === 'records' || x === 'agent') : null }
+/** 사이드바는 열려 있지만 보일 것이 없다 (논문 목록에서 아무것도 고르지 않았을 때): 오른쪽 레일이 어느 칸에도 불을 켜지 않는다 */
+const hidden = tiny<boolean>(false)
+export const useRightHidden = () => useSyncExternalStore(hidden.subscribe, hidden.get)
+export function useRightHiddenOwner(v: boolean) { useEffect(() => { hidden.set(v); return () => hidden.set(false) }, [v]) }
 /** 열려 있는 동안 자기 칸을 알린다. null이면 알리지 않는다(바깥 화면이 대신 알릴 때) */
 export function useRightSlotsOwner(list: RightMode[] | null) {
   const key = list ? list.join(',') : null

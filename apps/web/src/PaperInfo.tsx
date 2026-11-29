@@ -8,6 +8,7 @@ import { papersApi, type ArxivCandidate, type PaperRow } from './api'
 import { Icon } from './icons'
 import { openPdf, type Ctx } from './PaperTable'
 import { t } from './i18n'
+import { useRightHiddenOwner, useRightSlotsOwner, type RightMode } from './noteScreen'
 
 /** 목록이 바뀌면 사이드바와 본문이 함께 다시 읽는다 */
 export const PAPERS_CHANGED = 'rw-papers-changed'
@@ -16,13 +17,20 @@ export const announce = () => window.dispatchEvent(new Event(CHANGED))
 /** 논문 목록의 오른쪽 사이드바 정보 칸: 고른 논문 (11/29 틀: 머리줄은 「정보」, 여닫기는 오른쪽 레일 · 상단바 단추. 에이전트 대화와는 오른쪽 레일로 오간다) */
 export function PaperSide({ paper, projects, ctx, onSaved }: { paper: PaperRow | undefined; projects: { id: string; title: string }[]; ctx: Ctx; onSaved(m: string): void }) {
   return (
-    <InfoOrAgent ui="논문 정보" infoClass="pl-rs" onSaved={onSaved}>
+    <InfoOrAgent ui="논문 정보" infoClass="pl-rs" ownSlots={false} onSaved={onSaved}>
       <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span></div>
-      {paper
-        ? <PaperInfo paper={paper} projects={projects} ctx={ctx} onSaved={onSaved} />
-        : <div className="rs-scroll rs-pad"><p className="empty rs-empty">{t('목록에서 하나를 고르면 정보가 보입니다', 'Pick one in the list to see its info')}</p></div>}
+      {paper && <PaperInfo paper={paper} projects={projects} ctx={ctx} onSaved={onSaved} />}
     </InfoOrAgent>
   )
+}
+
+const AGENT_ONLY: RightMode[] = ['agent'], INFO_AND_AGENT: RightMode[] = ['info', 'agent']
+/** 논문 목록의 오른쪽 칸 목록: 고른 논문이 있을 때만 정보 칸이 있다 (11/28 틀 「내용이 없는 칸은 버튼을 보이지 않는다, 빈 칸을 열어 두지 않는다」).
+ *  사이드바가 열려 있어도 보일 것이 없으면(hidden) 오른쪽 레일은 어느 칸에도 불을 켜지 않는다 */
+export function PaperListSlots({ picked, hidden }: { picked: boolean; hidden: boolean }) {
+  useRightSlotsOwner(picked ? INFO_AND_AGENT : AGENT_ONLY)
+  useRightHiddenOwner(hidden)
+  return null
 }
 
 /** PDF가 없고 arXiv 번호가 있으면 받는다: 첫 논문 PDF 폴더에 <키>.pdf로 (10/7 19:12 "논문 추가 요청") */

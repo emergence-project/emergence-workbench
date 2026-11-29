@@ -17,8 +17,8 @@ import { LibraryLink } from './LibraryLink'
 import { SideTabs } from './SectionToc'
 import { loadPdfjs } from './pdfjs'
 export { PAPERS_CHANGED } from './PaperInfo'
-import { CHANGED, announce, PaperSide, PaperInfo } from './PaperInfo'
-import { openRight } from './noteScreen'
+import { CHANGED, announce, PaperListSlots, PaperSide, PaperInfo } from './PaperInfo'
+import { openRight, useRightMode } from './noteScreen'
 
 /**
  * 논문 라이브러리 (10/6 L2: 첫 화면은 LibraryHome.tsx, 이 파일은 "목록").
@@ -151,6 +151,7 @@ export function showRecentPapers() {
 // ---------- 화면 ----------
 
 export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSaved }: { filter?: PaperFilter; open?: string; rightOpen?: boolean; onSaved(m: string): void }) {
+  const chosen = useRightMode()
   const { tree } = useSubjects()
   const [data, error] = usePapers()
   const q = useQuery()
@@ -214,12 +215,15 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 정보 창이 열렸는지만 본다
   }, [picked, !!paper])
   if (open && opened) return <PaperOpen paper={opened} data={data!} ctx={ctx} rightOpen={rightOpen} onSaved={onSaved} />
+  // 오른쪽 칸: 고른 논문의 정보, 또는 에이전트 대화를 골랐을 때 그 칸. 고른 것이 없으면 칸을 두지 않는다 (빈 정보 칸을 열어 두지 않는다)
+  const side = rightOpen && (!!paper || chosen === 'agent' || chosen === 'terminal')
   const filterLabel = filter?.startsWith('subject:') ? ctx.subjectName(filter.slice(8)) : filter?.startsWith('project:') ? ctx.projectTitle(filter.slice(8)) : FILTERS.find((f) => f.id === filter)?.label
   // 표에 없는 열로 정렬하면(첫 화면 "최근 더한 논문") 무엇으로 정렬했는지 머리줄에 적는다
   const sortNote = view === 'list' && !order.includes(sort.col) ? colOf(sort.col)?.label : undefined
 
   return (
-    <main className={`stage full pl${rightOpen ? ' with-side' : ''}`} data-ui="논문">
+    <main className={`stage full pl${side ? ' with-side' : ''}`} data-ui="논문">
+      <PaperListSlots picked={!!paper} hidden={rightOpen && !side} />
       <section className="pane">
         {/* 찾기는 본문 맨 위 가운데 (10/31 시안 1절, 사이드바의 찾기를 옮김) */}
         <div className="pl-find"><PaperFind value={q} onChange={setQuery} projects={data?.projects ?? []} onSaved={onSaved} /></div>
@@ -258,7 +262,7 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
             : <PaperCards rows={rows} ctx={ctx} picked={picked} onPick={pick} onSaved={onSaved} />)}
         </div>
       </section>
-      {rightOpen && <PaperSide paper={paper} projects={data?.projects ?? []} ctx={ctx} onSaved={onSaved} />}
+      {side && <PaperSide paper={paper} projects={data?.projects ?? []} ctx={ctx} onSaved={onSaved} />}
     </main>
   )
 }
