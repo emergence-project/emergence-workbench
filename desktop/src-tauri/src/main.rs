@@ -179,9 +179,27 @@ fn is_server_page(url: &Url, server: Option<&str>) -> bool {
     url.scheme() == "https" && s.scheme() == "https" && url.origin() == s.origin()
 }
 
-/// 창 안 이동을 받는가: 여는 중 쪽 · 이 컴퓨터 앱 서버, 또는 미리 읽어 둔 서버 화면
+/// 창 안 이동을 받는가: 여는 중 쪽 · 이 컴퓨터 앱 서버, 또는 서버 화면
 fn may_navigate(url: &Url) -> bool {
-    stays_inside(url, server_port()) || (url.scheme() == "https" && is_server_page(url, server_page().as_deref()))
+    stays_inside(url, server_port())
+        || allows_server_page(url, server_page(), || {
+            let s = SERVER.get()?;
+            let fresh = read_server_page(s.port, s.key.as_deref());
+            if let Ok(mut v) = SERVER_PAGE.lock() {
+                v.clone_from(&fresh);
+            }
+            fresh
+        })
+}
+
+/// 서버 화면으로의 이동인가. 읽어 둔 값과 맞으면 바로 예. https인데 맞지 않으면(읽어 둔 값이 아직 없거나 낡음) 앱 서버에 한 번 다시 물어 본다
+/// (11/30 재검토: 화면은 2.5초마다 묻고 뒤 스레드는 3초마다 읽어, 주소가 막 생긴 때 누르면 서버 화면이 기본 브라우저로 갔다).
+/// 다시 묻는 것은 이 컴퓨터 안(127.0.0.1)이고 한도가 있다(잇기 300ms, 읽기 1.5초). http 등 다른 주소는 묻지 않는다
+fn allows_server_page(url: &Url, cached: Option<String>, fresh: impl FnOnce() -> Option<String>) -> bool {
+    if url.scheme() != "https" {
+        return false;
+    }
+    is_server_page(url, cached.as_deref()) || is_server_page(url, fresh().as_deref())
 }
 
 fn remember_page(window: &WebviewWindow) {
@@ -627,6 +645,26 @@ mod tests {
         }
         assert!(!ok("https://mini.example-tailnet.ts.net/", None));
         assert!(!ok("http://mini.example-tailnet.ts.net/", Some("http://mini.example-tailnet.ts.net")));
+    }
+
+    #[test]
+    fn server_page_before_the_first_read() {
+        let server = "https://mini.example-tailnet.ts.net";
+        let to = Url::parse("https://mini.example-tailnet.ts.net/").unwrap();
+        // 읽어 둔 값이 아직 없을 때 서버 출처로의 이동: 앱 서버에 한 번 다시 물어 받는다
+        let asked = std::cell::Cell::new(0);
+        assert!(allows_server_page(&to, None, || { asked.set(asked.get() + 1); Some(server.into()) }));
+        assert_eq!(asked.get(), 1);
+        // 실제 가짜 앱 서버로: 읽어 둔 값 없음 → 다시 읽어 받음
+        let port = fake_server("HTTP/1.1 200 OK\r\n\r\n{\"remote\":true,\"live\":true,\"checked\":true,\"url\":\"https://mini.example-tailnet.ts.net\",\"open\":false}");
+        assert!(allows_server_page(&to, None, || read_server_page(port, None)));
+        // 읽어 둔 값과 맞으면 묻지 않는다
+        assert!(allows_server_page(&to, Some(server.into()), || panic!("asked again")));
+        // 다시 물어도 서버가 아니면(바깥 https 링크) 아니다
+        assert!(!allows_server_page(&Url::parse("https://arxiv.org/abs/1").unwrap(), Some(server.into()), || Some(server.into())));
+        assert!(!allows_server_page(&to, None, || None));
+        // https가 아니면 묻지도 않는다
+        assert!(!allows_server_page(&Url::parse("http://mini.example-tailnet.ts.net/").unwrap(), None, || panic!("asked for http")));
     }
 
     #[test]

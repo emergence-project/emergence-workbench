@@ -63,8 +63,10 @@ export interface ChatPlaceDeps {
   /** 다른 컴퓨터에 닿는 방법 (시험에서 바꾼다) */
   fetch?: typeof fetch
   socket?: (url: string, headers: Record<string, string>) => { on(ev: string, fn: (...a: unknown[]) => void): void; close(): void }
-  /** 앱 서버가 켜진 뒤 첫 연결까지 (시험에서 줄인다) */
+  /** 앱 서버가 켜진 뒤 첫 연결까지, 끊긴 뒤 다시 잇기까지, 「다시 잇는 중」으로 보는 동안 (시험에서 줄인다) */
   firstConnect?: number
+  retryMs?: number
+  graceMs?: number
 }
 
 /** 이어졌던 서버 알림이 끊긴 뒤 다시 잇기까지 */
@@ -91,7 +93,10 @@ export async function serverPageOpens(url: string, doFetch: typeof fetch = fetch
 export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 'opts' | 'broadcast' | 'serverContract' | 'registry'>, deps: ChatPlaceDeps = {}): void {
   const { opts, broadcast } = ctx
   const doFetch = deps.fetch ?? fetch
-  const openSocket = deps.socket ?? ((url: string, headers: Record<string, string>) => new WebSocket(url, { headers }))
+  // 잇기 한도 10초 (11/30 재검토): 서버 맥이 잠들어 패킷이 버려지면 OS 한도(~75초)까지 「모름」으로 남았다
+  const openSocket = deps.socket ?? ((url: string, headers: Record<string, string>) => new WebSocket(url, { headers, handshakeTimeout: 10_000 }))
+  const retryMs = deps.retryMs ?? RETRY_MS
+  const graceMs = deps.graceMs ?? RECONNECT_GRACE_MS
   const dirs = () => [opts.backup?.dir, opts.personalDir]
   let live = false
   let error: string | undefined
@@ -173,7 +178,13 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     close()
     if (!cfg || !key) return
     sockFor = key
-    const s = openSocket(`${cfg.url.replace(/^http/, 'ws')}/api/events`, { [DEVICE_KEY_HEADER]: cfg.secret })
+    let s: ReturnType<typeof openSocket>
+    try { s = openSocket(`${cfg.url.replace(/^http/, 'ws')}/api/events`, { [DEVICE_KEY_HEADER]: cfg.secret }) } catch (e) {
+      // 잇기를 시작하지도 못함(주소가 잘못됨 등): 닿지 않는 것으로 알고 다음 차례에 다시 (11/30 재검토: 그러지 않으면 영원히 「모름」)
+      sockFor = null; live = false; checkedFor = key
+      error = e instanceof Error ? e.message : String(e)
+      return
+    }
     sock = s
     s.on('open', () => {
       if (sock !== s) return
@@ -191,8 +202,8 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
       if (sock !== s) return
       sock = null; live = false; sockFor = null; checkedFor = key
       if (everLive && downAt === null) downAt = Date.now()
-      // 이어져 있다가 끊겼으면 1분을 기다리지 않고 곧 다시 잇는다 (서버가 다시 시작할 때)
-      if (everLive) setTimeout(connect, RETRY_MS).unref()
+      // 이어져 있다가 끊겼으면 1분을 기다리지 않고 곧 다시 잇는다 (서버가 다시 시작할 때). 끊긴 지 graceMs가 지나면 60초 주기(repeat)에만 맡긴다
+      if (downAt !== null && Date.now() - downAt < graceMs) setTimeout(connect, retryMs).unref()
     })
   }
   if (!opts.sandbox) repeat(app, { first: deps.firstConnect ?? 3_000, every: 60_000, run: async () => { connect(); const r = remote(); if (r && live) checkPage(r.url) } })
@@ -214,7 +225,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
       ...(g && { readOnly: g }),
       // 첫 연결 시도가 끝났고, 닿았으면 서버 화면이 열리는지도 알 때
       checked: !r || (checkedFor === key && (!isLive || ok !== undefined)),
-      ...(r && !isLive && downAt !== null && Date.now() - downAt < RECONNECT_GRACE_MS && { reconnecting: true }),
+      ...(r && !isLive && downAt !== null && Date.now() - downAt < graceMs && { reconnecting: true }),
       // 1단계 「서버에서 열기」 (11/30): 상단바 버튼과 데스크톱 창(main.rs home_server_url)이 이 주소를 연다. 열쇠 없이 열리는 서버일 때만
       ...(r && ok === true && { url: r.url }),
       open: ctx.registry.openServer,

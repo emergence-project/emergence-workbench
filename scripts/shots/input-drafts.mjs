@@ -820,6 +820,28 @@ try {
     await open.click()
     await eventually(() => left.length > 0, 'Did not open the server screen once the draft was empty')
   })
+  // 다른 컴퓨터의 창 안에서 서버 화면을 보다가 「이 컴퓨터로」 (11/30 재검토): 서버 화면에 적은 초안도 잃지 않는다.
+  // 창(desktop/)이 넣는 이 컴퓨터 주소(window.__rwServer)를 지금 출처와 다르게 흉내 낸다
+  await caseOf('back-to-this-computer-keeps-unsent-draft', async (page) => {
+    await catchWrites(page)
+    const home = 'http://127.0.0.1:9/'
+    const left = []
+    await page.route(`${home}**`, (route) => { left.push(route.request().url()); return route.fulfill({ status: 200, contentType: 'text/html', body: '<p>this computer</p>' }) })
+    await page.addInitScript((h) => { Reflect.set(window, '__rwServer', h) }, home)
+    await page.goto(`${base.href}#/r/${encodeURIComponent(rid)}/log`)
+    const box = page.locator('[data-ui="기록 화면"] [data-ui="적기 칸"] textarea')
+    await box.click()
+    await page.keyboard.type('서버 화면에 적은 글')
+    const back = page.locator('[data-ui="이 컴퓨터로"]')
+    await back.click()
+    await page.locator('.toast.show').filter({ hasText: '돌아가지 않았습니다' }).waitFor()
+    await delay(300)
+    assert.equal(left.length, 0, 'Went back to this computer while a draft was unsent')
+    assert.equal(await box.inputValue(), '서버 화면에 적은 글', 'The draft was lost')
+    await box.fill('')
+    await back.click()
+    await eventually(() => left.length > 0, 'Did not go back once the draft was empty')
+  })
 } finally { await browser.close(); await api.dispose() }
 await fs.writeFile(`${out}/results.json`, JSON.stringify({ base: base.href, checks }, null, 2))
 assert(checks.length, 'No selected test case')

@@ -169,6 +169,41 @@ describe('대화를 서버에서', () => {
     await s.app.close()
   })
 
+  it('연결 표시 (재검토): 끊긴 뒤 빨리 다시 잇는 것은 정한 동안만, 잇기를 시작하지 못해도 「알았음」', async () => {
+    const dir = mk()
+    const backup = path.join(dir, 'backup')
+    writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' })
+    type Fake = { h: Record<string, (...a: unknown[]) => void>; on(ev: string, fn: (...a: unknown[]) => void): void; close(): void }
+    const socks: Fake[] = []
+    // 첫 소켓 뒤의 것(다시 잇기)은 곧바로 실패해 닫힌다
+    const socket = () => {
+      const s: Fake = { h: {}, on(ev, fn) { s.h[ev] = fn }, close() {} }
+      if (socks.length > 0) setTimeout(() => s.h.close?.(), 1)
+      socks.push(s)
+      return s
+    }
+    const fake: typeof fetch = async () => new Response('<html>', { status: 200 })
+    let app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { socket, fetch: fake, firstConnect: 0, retryMs: 10, graceMs: 120 } })
+    await vi.waitFor(() => expect(socks).toHaveLength(1))
+    socks[0]!.h.open!()
+    socks[0]!.h.close!()
+    // 정한 동안(120ms)은 10ms마다 다시 잇고
+    await vi.waitFor(() => expect(socks.length).toBeGreaterThan(3))
+    // 그 뒤로는 멈춘다 (60초 주기에만 맡김)
+    await new Promise((r) => setTimeout(r, 250))
+    const n = socks.length
+    await new Promise((r) => setTimeout(r, 150))
+    expect(socks.length).toBe(n)
+    const after = (await app.inject({ method: 'GET', url: '/api/chat-place' })).json()
+    expect(after).toMatchObject({ live: false, checked: true })
+    expect(after.reconnecting).toBeUndefined()
+    await app.close()
+    // 소켓을 만들다 던짐: 영원히 「모름」이 아니라 닿지 않음으로 안다
+    app = buildApp({ configDir: path.join(dir, 'config-throw'), backup: { dir: backup, remote: null }, chatPlace: { socket: () => { throw new Error('잘못된 주소') }, fetch: fake, firstConnect: 0 } })
+    await vi.waitFor(async () => expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json()).toMatchObject({ live: false, checked: true, error: '잘못된 주소' }))
+    await app.close()
+  })
+
   it('서버에 닿지 않으면 503과 까닭', async () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')

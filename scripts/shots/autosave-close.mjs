@@ -464,6 +464,40 @@ try {
       gate.resolve()
     }
   })
+
+  // 저장 중인 고침이 있을 때 상단바 「서버 화면 열기」 (11/30 저장 · 서버 1단계 재검토, 9b 추천안): 다른 출처로 넘어가지 않고 알린다 (anyPending).
+  // 예제 모드는 이 컴퓨터가 서버라 버튼이 없으므로, 다른 컴퓨터가 서버이고 닿는다고 답을 바꾼다
+  const serverLeft = []
+  await caseOf('server-link-waits-for-pending-save', async (ui) => {
+    const marker = `${token}_SERVER_LINK`
+    const gate = deferred()
+    const started = deferred()
+    await ui.page.route(routeURL, async (route) => {
+      const req = route.request()
+      if (req.method() !== 'PUT' || req.postDataJSON().file !== file) return route.continue()
+      started.resolve()
+      await gate.promise
+      return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Held save for the server-link case' }) })
+    })
+    try {
+      await replaceBody(ui, `${original.content}\n${marker}\n`)
+      await within(10000, started.promise, 'The note save did not start')
+      await ui.page.locator('[data-ui="서버 화면 열기"]').click()
+      await ui.page.locator('.toast.show').filter({ hasText: '넘어가지 않았습니다' }).waitFor()
+      await new Promise((r) => setTimeout(r, 300))
+      assert.equal(serverLeft.length, 0, 'Opened the server screen while a save was pending')
+      assert(ui.page.url().startsWith(base.origin), 'Left this computer\'s screen while a save was pending')
+      await retained(ui, marker)
+    } finally {
+      gate.resolve()
+    }
+  }, async (context) => {
+    await context.route(`${base.origin}/api/chat-place`, (route) => route.request().method() === 'GET'
+      ? route.fulfill({ json: { server: { machine: 'mini', label: 'Mac mini', this: false }, remote: true, live: true, checked: true, url: 'https://mini.example.ts.net', open: false } })
+      : route.fallback())
+    await context.route('https://mini.example.ts.net/**', (route) => { serverLeft.push(route.request().url()); return route.fulfill({ status: 200, contentType: 'text/html', body: '<p>server</p>' }) })
+    return openNote(context)
+  })
 } finally {
   await browser.close()
   const current = await read()
