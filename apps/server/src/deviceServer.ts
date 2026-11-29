@@ -47,6 +47,14 @@ interface Helper { slots: number; busy: number; keys: string[]; queued: string[]
 
 /** 걸어 둔 로그아웃 하나. sent = 그 컴퓨터의 알림에 답으로 한 번은 보냈다 */
 interface HeldLogout { at: string; sent?: boolean }
+/**
+ * 걸어 둔 「지금 업데이트」 하나 (11/29 0½단계). 그 컴퓨터의 다음 알림의 답으로 **한 번만** 전한다 (sent = 전한 때):
+ * 되풀이해 전하면 빌드가 실패하는 기기가 알림마다 다시 빌드하고, 받을 것이 없던 기기가 나중에 들어온 새 버전으로 묻지 않고 다시 시작한다 (11/29 검토).
+ * 답이 가는 길에 사라졌으면 사용자가 다시 누른다. 메모리에만 둔다: 서버가 다시 켜지면 사라진다.
+ * 그 컴퓨터가 알리지 않으면 UPDATE_HOLD_MS 뒤 거둔다 (꺼져 있던 기기가 몇 시간 뒤 켜지며 갑자기 다시 시작하지 않게)
+ */
+interface HeldUpdate { at: number; sent?: number }
+export const UPDATE_HOLD_MS = 10 * 60_000
 /** 걸어 둔 로그아웃을 두는 파일 (이 컴퓨터의 설정 폴더) */
 export const LOGOUTS_FILE = 'device-logouts.json'
 function readLogouts(file: string | undefined): Map<string, HeldLogout> {
@@ -71,6 +79,7 @@ const signedOut = (accounts: DeviceBeat['accounts']): boolean => accounts.every(
 export class DeviceHub {
   private beats = new Map<string, { rec: Device; at: number }>()
   private logouts: Map<string, HeldLogout>
+  private updates = new Map<string, HeldUpdate>()
   private helpers = new Map<string, Helper>()
   /** 서버가 맡음을 푼 항목: 그 맥이 다시 알리면 멈추라고 보낸다 */
   private drops = new Map<string, Set<string>>()
@@ -83,7 +92,7 @@ export class DeviceHub {
     if (!this.file) return
     try { writeAtomic(this.file, `${JSON.stringify(Object.fromEntries(this.logouts), null, 2)}\n`) } catch { /* 쓰지 못해도 켜져 있는 동안은 메모리의 것으로 전한다 */ }
   }
-  beat(beat: DeviceBeat, now = Date.now()): { logout: boolean; feedback: string[]; drop: string[] } {
+  beat(beat: DeviceBeat, now = Date.now()): { logout: boolean; feedback: string[]; drop: string[]; update: boolean } {
     const { helper, ...rec } = beat
     const was = this.helpers.get(rec.name)
     let feedback: string[] = []
@@ -109,7 +118,24 @@ export class DeviceHub {
     const logout = !!held && !done
     const drop = [...(this.drops.get(rec.name) ?? [])]
     this.drops.delete(rec.name)
-    return { logout, feedback, drop }
+    return { logout, feedback, drop, update: this.updateFor(rec.name, now) }
+  }
+  /** 이 알림의 답에 「지금 업데이트」를 실을까: 걸어 둔 것을 한 번만 싣고, 전한 뒤의 다음 알림에서 표시를 지운다 */
+  private updateFor(name: string, now: number): boolean {
+    const u = this.updates.get(name)
+    if (!u) return false
+    if (u.sent !== undefined || now - u.at >= UPDATE_HOLD_MS) { this.updates.delete(name); return false }
+    u.sent = now
+    return true
+  }
+  /** 「지금 업데이트」를 걸어 둔다: 그 컴퓨터가 다음에 알릴 때 답으로 받는다 */
+  requestUpdate(name: string, now = Date.now()): void { this.updates.set(name, { at: now }) }
+  /** 걸어 둔 「지금 업데이트」의 상태 (기기 줄의 표시). 오래된 것은 거둔다: 전한 뒤 그 컴퓨터가 더 알리지 않으면 LIVE_MS 뒤 */
+  updating(name: string, now = Date.now()): 'pending' | 'sent' | undefined {
+    const u = this.updates.get(name)
+    if (!u) return undefined
+    if (u.sent !== undefined ? now - u.sent >= LIVE_MS : now - u.at >= UPDATE_HOLD_MS) { this.updates.delete(name); return undefined }
+    return u.sent !== undefined ? 'sent' : 'pending'
   }
   requestLogout(name: string, now = Date.now()): void { this.logouts.set(name, { at: new Date(now).toISOString() }); this.saveLogouts() }
   pending(name: string): boolean { return this.logouts.has(name) }
@@ -121,7 +147,7 @@ export class DeviceHub {
   }
   /** 서버가 본 기기들 (켜짐: 3분 안에 알림) */
   live(now = Date.now()): Device[] {
-    return [...this.beats.values()].map(({ rec, at }) => ({ ...rec, this: false, online: now - at < LIVE_MS, live: true, ...(this.logouts.has(rec.name) && { logout: true }) }))
+    return [...this.beats.values()].map(({ rec, at }) => ({ ...rec, this: false, online: now - at < LIVE_MS, live: true, ...(this.logouts.has(rec.name) && { logout: true }), ...((u) => u && { update: u })(this.updating(rec.name, now)) }))
   }
   /** 자리가 남은 돕는 맥 (켜져 있고 가장 많이 남은 것). 없으면 undefined */
   free(now = Date.now()): string | undefined {
@@ -194,6 +220,11 @@ export function markLogout(devices: Device[], name: string, on: boolean): Device
     const { logout: _was, ...rest } = d
     return on ? { ...rest, logout: true } : rest
   })
+}
+
+/** 서버가 아닌 컴퓨터에서 「지금 업데이트」를 건 뒤: 서버에서 받아 둔 목록에 바로 적는다 (markLogout과 같은 까닭). 서버 자신이 대상이면 서버가 바로 하므로 sent */
+export function markUpdate(devices: Device[], name: string, state: 'pending' | 'sent' = 'pending'): Device[] {
+  return devices.map((d) => (d.name === name ? { ...d, update: state } : d))
 }
 
 export const DEVICE_KEY_HEADER = 'x-rw-device-key'

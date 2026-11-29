@@ -6,10 +6,12 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import WebSocket from 'ws'
 import { ChatList as ChatListShape, type ChatList, type ChatRow } from '@rw/core/contract/agentChats'
 import * as C from '@rw/core/contract/devices'
+import { SHARED_CONTRACT, contractGap } from '@rw/core/contract/sharedVersion'
 import { replies } from '../contract.js'
 import { machineName } from '../backup.js'
 import { DEVICE_KEY_HEADER, readServerConfig, type ServerConfig } from '../deviceServer.js'
 import { remoteServer } from '../serverRelay.js'
+import { contractHeader, readOnlyNote } from '../sharedContract.js'
 import { t } from '../i18n.js'
 import { repeat } from '../scheduler.js'
 import type { WorkbenchEvent } from '../watcher.js'
@@ -67,7 +69,7 @@ export interface ChatPlaceDeps {
  * app.ts에서 라우트보다 먼저 건다 (preHandler가 모든 라우트에 걸리게).
  * 서버 쪽에서는 따로 할 일이 없다: 넘어온 요청은 기기 열쇠로 들어와(appKey.ts) 평소 라우트가 받는다
  */
-export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 'opts' | 'broadcast'>, deps: ChatPlaceDeps = {}): void {
+export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 'opts' | 'broadcast' | 'serverContract'>, deps: ChatPlaceDeps = {}): void {
   const { opts, broadcast } = ctx
   const doFetch = deps.fetch ?? fetch
   const openSocket = deps.socket ?? ((url: string, headers: Record<string, string>) => new WebSocket(url, { headers }))
@@ -77,6 +79,8 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
 
   /** 지금 넘길 서버 (없으면 이 컴퓨터에서) */
   const remote = (): ServerConfig | null => remoteServer(opts)
+  /** 서버와 계약 번호가 다른가 (11/29 결정 14): 서버의 번호는 기기 알림의 답에서 안다. 아직 모르면(알리기 전) 같다고 본다: 서버 쪽 문지기가 한 번 더 본다 */
+  const gap = () => (ctx.serverContract === undefined ? null : contractGap(SHARED_CONTRACT, ctx.serverContract))
 
   app.addHook('preHandler', async (req: FastifyRequest, reply: FastifyReply) => {
     if (!isChatPath(req.url)) return
@@ -97,7 +101,10 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     }
     // 새 대화에서 「이 맥」을 고른 것
     if (req.method === 'POST' && pathOnly === '/api/agent-chats' && req.body && typeof req.body === 'object' && 'here' in req.body && req.body.here === true) return
-    const headers: Record<string, string> = { [DEVICE_KEY_HEADER]: cfg.secret }
+    // 버전이 달라 읽기만: 고치는 요청은 서버에 보내지 않고 어느 쪽을 업데이트할지 알린다
+    const g = req.method === 'GET' || req.method === 'HEAD' ? null : gap()
+    if (g) return reply.status(409).send({ error: readOnlyNote(g, 'here', cfg.label ?? cfg.machine) })
+    const headers: Record<string, string> = { [DEVICE_KEY_HEADER]: cfg.secret, ...contractHeader() }
     for (const h of PASS_HEADERS) { const v = req.headers[h]; if (typeof v === 'string') headers[h] = v }
     const body = req.method === 'GET' || req.method === 'HEAD' || req.body === undefined ? undefined
       : Buffer.isBuffer(req.body) ? new Uint8Array(req.body) : typeof req.body === 'string' ? req.body : JSON.stringify(req.body)
@@ -154,10 +161,12 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     if (opts.sandbox) return { server: { machine: 'studio', label: 'Mac Studio', this: true }, remote: false, live: false }
     const cfg = readServerConfig(dirs())
     const r = remote()
+    const g = r ? gap() : null
     return {
       server: cfg ? { machine: cfg.machine, ...(cfg.label && { label: cfg.label }), this: cfg.machine === machineName() } : null,
       remote: !!r, live: !!r && live,
       ...(r && error && { error }),
+      ...(g && { readOnly: g }),
     }
   }
   app.get('/api/chat-place', replies(C.ChatPlace), async (): Promise<C.ChatPlace> => view())
