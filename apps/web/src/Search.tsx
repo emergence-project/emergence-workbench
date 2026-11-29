@@ -96,10 +96,14 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
   const [withArchive, setWithArchive] = useState(false)
   // 처음 6개, 「n개 더 보기」를 누르면 30개까지 (찾는 말을 바꾸면 다시 6개)
   const [recordLimit, setRecordLimit] = useState(RECORDS_FIRST)
-  const recordKey = q.trim() ? `${withArchive ? 'a' : '-'}${recordLimit}:${q.trim()}` : ''
-  const [recordSearch, setRecordSearch] = useState<QueryResults<RecordHit> & { archived: number; total: number }>({ query: '', status: 'idle', items: [], archived: 0, total: 0 })
-  const records = resultsForQuery(recordSearch, recordKey, true)
-  const fresh = recordSearch.query === recordKey
+  // base: 같은 말 · 같은 보관 선택 (보일 수만 다른 답은 같은 base)
+  const recordBase = q.trim() ? `${withArchive ? 'a' : '-'}:${q.trim()}` : ''
+  const recordKey = recordBase ? `${recordLimit}${recordBase}` : ''
+  const [recordSearch, setRecordSearch] = useState<QueryResults<RecordHit> & { base: string; archived: number; total: number }>({ query: '', base: '', status: 'idle', items: [], archived: 0, total: 0 })
+  // 「더 보기」를 기다리는 동안에는 같은 base의 앞 결과를 그대로 둔다 (묶음이 사라지거나 고른 줄이 움직이지 않게)
+  const loadingMore = recordSearch.base === recordBase && recordSearch.status === 'ready' && recordSearch.query !== recordKey
+  const records = loadingMore ? { ...recordSearch, status: 'pending' as const } : resultsForQuery(recordSearch, recordKey, true)
+  const fresh = recordSearch.query === recordKey || loadingMore
   const archivedMatches = fresh ? recordSearch.archived : 0
   const moreRecords = fresh ? recordSearch.total - recordSearch.items.length : 0
   const [active, setActive] = useState(0)
@@ -123,12 +127,12 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
 
   useEffect(() => {
     const term = q.trim()
-    if (!term) { setRecordSearch({ query: '', status: 'idle', items: [], archived: 0, total: 0 }); return }
-    const key = `${withArchive ? 'a' : '-'}${recordLimit}:${term}`
+    if (!term) { setRecordSearch({ query: '', base: '', status: 'idle', items: [], archived: 0, total: 0 }); return }
+    const base = `${withArchive ? 'a' : '-'}:${term}`, key = `${recordLimit}${base}`
     let alive = true
     const timer = window.setTimeout(() => {
-      searchApi.records(term, withArchive, recordLimit).then((r) => { if (alive) setRecordSearch({ query: key, status: 'ready', items: r.items, archived: r.archived, total: r.total }) })
-        .catch(() => { if (alive) setRecordSearch({ query: key, status: 'error', items: [], archived: 0, total: 0 }) })
+      searchApi.records(term, withArchive, recordLimit).then((r) => { if (alive) setRecordSearch({ query: key, base, status: 'ready', items: r.items, archived: r.archived, total: r.total }) })
+        .catch(() => { if (alive) setRecordSearch({ query: key, base, status: 'error', items: [], archived: 0, total: 0 }) })
     }, 120)
     return () => { alive = false; window.clearTimeout(timer) }
   }, [q, withArchive, recordLimit])
@@ -219,7 +223,7 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
                   {/* 기록은 보일 수만 받는다: 더 맞은 것이 있으면 수와 「더 보기」(한 번, 30개까지). 그 뒤로는 찾는 말을 더 적는다 */}
                   {g.group === '기록' && moreRecords > 0 && (recordLimit === RECORDS_FIRST
                     ? <button type="button" className="a sr-more" data-ui="기록 더 보기" onClick={() => { setRecordLimit(RECORDS_MORE); inputRef.current?.focus() }}>{t(`${moreRecords}개 더 보기`, `Show ${moreRecords} more`)}</button>
-                    : <span className="sr-more" title={t('찾을 말을 더 적으면 좁혀집니다', 'Type more words to narrow it down')}>{t(`${moreRecords}개 더`, `${moreRecords} more`)}</span>)}
+                    : <span className="sr-more" data-tip={t('찾을 말을 더 적으면 좁혀집니다', 'Type more words to narrow it down')}>{t(`${moreRecords}개 더`, `${moreRecords} more`)}</span>)}
                 </div>
                 {g.hits.map((h) => {
                   const i = ++n

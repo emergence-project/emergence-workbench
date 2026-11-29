@@ -9,6 +9,7 @@ import { buildApp } from './app.js'
 import { archiveRecords } from './recordArchive.js'
 import { searchRecords } from './recordSearch.js'
 import { ARCHIVE_CACHE_MAX, forgetRecordsOutside, recordCacheSize } from './commentsRead.js'
+import { fileCache } from './readCache.js'
 import { app, R, repo, useSampleApp } from './testkit.js'
 
 const find = async (a: { inject: typeof app.inject }, q: string, archived = false): Promise<RecordSearch> => {
@@ -106,21 +107,47 @@ describe('보관 몫 · 기억의 크기', () => {
     } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
   })
 
-  it('보관 파일은 최근 것만 기억하고, 등록하지 않은 곳의 기억은 버린다', () => {
+  it('보관 파일이 많아도 같은 검색을 다시 하면 파일을 다시 읽지 않고, 등록하지 않은 곳의 기억은 버린다', () => {
     const { tmp, root, comments } = make()
     const realNow = Date.now
     vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 60_000)
     try {
-      for (let i = 0; i < ARCHIVE_CACHE_MAX + 20; i++) fs.writeFileSync(path.join(comments, 'archive', `note-n${i}.md`), `# 코멘트 · 노트 ${i}\n\n${rec('c-20260101-0900', `보관 ${i}`)}`)
+      forgetRecordsOutside([])
+      for (let i = 0; i < 600; i++) fs.writeFileSync(path.join(comments, 'archive', `note-n${i}.md`), `# 코멘트 · 노트 ${i}\n\n${rec('c-20260101-0900', `보관 ${i}`)}`)
       fs.writeFileSync(path.join(comments, 'project.md'), `# 코멘트 · 프로젝트\n\n${rec('c-20261110-0900', '살아 있음')}`)
-      const r = searchRecords([{ rid: 'x', root }], '보관', { archived: true, limit: 50 })
-      expect(r.total).toBe(ARCHIVE_CACHE_MAX + 20)
-      expect(recordCacheSize().archive).toBeLessThanOrEqual(ARCHIVE_CACHE_MAX)
-      expect(recordCacheSize().files).toBeGreaterThan(0)
+      const places = [{ rid: 'x', root }]
+      // 「보관 포함」을 끈 채로도 보관에서 맞은 수를 세느라 보관 파일을 모두 읽는다
+      expect(searchRecords(places, '보관').archived).toBe(600)
+      const read = vi.spyOn(fs, 'readFileSync')
+      expect(searchRecords(places, '보관').archived).toBe(600)
+      expect(searchRecords(places, '보관', { archived: true, limit: 50 }).total).toBe(600)
+      expect(read).not.toHaveBeenCalled()
+      expect(recordCacheSize()).toMatchObject({ archive: 600, files: 1 })
+      expect(ARCHIVE_CACHE_MAX).toBeGreaterThanOrEqual(600)
       forgetRecordsOutside([])
       expect(recordCacheSize()).toEqual({ files: 0, archive: 0, anchors: 0 })
     } finally { vi.restoreAllMocks(); fs.rmSync(tmp, { recursive: true, force: true }) }
   })
+
+  it('기억의 상한을 넘으면 가장 오래 안 쓴 파일부터 잊는다', () => {
+    const { tmp, comments } = make()
+    const realNow = Date.now
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 60_000)
+    try {
+      const files = ['a', 'b', 'c'].map((n) => { const f = path.join(comments, `${n}.md`); fs.writeFileSync(f, n); return f })
+      const parse = vi.fn((text: string) => text)
+      const cache = fileCache(parse, { settle: true, max: 2 })
+      cache(files[0]!); cache(files[1]!); cache(files[0]!) // a를 다시 써서 b가 가장 오래 안 쓴 것
+      cache(files[2]!) // b를 잊는다
+      expect(cache.size()).toBe(2)
+      parse.mockClear()
+      cache(files[0]!); cache(files[2]!)
+      expect(parse).not.toHaveBeenCalled()
+      cache(files[1]!)
+      expect(parse).toHaveBeenCalledTimes(1)
+    } finally { vi.restoreAllMocks(); fs.rmSync(tmp, { recursive: true, force: true }) }
+  })
+
 })
 
 describe('지식 라이브러리 기록 찾기', () => {

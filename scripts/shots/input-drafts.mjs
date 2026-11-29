@@ -314,6 +314,31 @@ try {
       assert.equal(await page.getByRole('option', { name: /Archived record/ }).count(), 1)
     } finally { gate.resolve() }
   })
+  // 「n개 더 보기」를 누르고 답을 기다리는 동안 기록 묶음이 사라지거나 고른 줄이 움직이지 않는다 (11/29)
+  await caseOf('search-records-more-keeps-current-hits', async (page) => {
+    const gate = deferred()
+    try {
+      const hit = (i) => ({ rid, target: 'project', place: '예제', id: `c-2026111${i}-0900`, kind: '메모', state: null, text: `More record ${i}`, field: 'body' })
+      await page.route(`${base.origin}/api/search/records?*`, async (route) => {
+        const limit = Number(new URL(route.request().url()).searchParams.get('limit'))
+        if (limit > 6) await gate.promise
+        const n = Math.min(limit, 9)
+        return route.fulfill({ json: { items: Array.from({ length: n }, (_, i) => hit(i)), total: 9, archived: 0 } })
+      })
+      const input = await searchPage(page, (route) => route.fulfill({ json: { items: [] } }))
+      await input.fill('more-query')
+      await page.getByRole('option', { name: /More record 5/ }).waitFor()
+      await input.press('ArrowDown')
+      const selected = await page.locator('.sr-row.on').innerText()
+      await page.locator('[data-ui="기록 더 보기"]').click()
+      await delay(300)
+      assert.equal(await page.getByRole('option', { name: /More record \d/ }).count(), 6, 'Records vanished while more were loading')
+      assert.equal(await page.locator('.sr-row.on').innerText(), selected, 'The selected row moved while more were loading')
+      gate.resolve()
+      await page.getByRole('option', { name: /More record 8/ }).waitFor()
+      assert.equal(await page.locator('[data-ui="기록 더 보기"]').count(), 0)
+    } finally { gate.resolve() }
+  })
   // 변경사항 칸의 코멘트 초안은 그 대화에만 남는다. 이 사례만 예제에 대화 둘을 만든다(화면이 아니라 여기서 API로)
   await caseOf('changes-draft-stays-in-its-chat', async (page) => {
     const edited = async (text) => {

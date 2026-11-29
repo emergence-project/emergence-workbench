@@ -198,9 +198,12 @@ function reanchorWith(file: CommentFile, source: string): CommentFile {
  * 돌려준 값은 캐시 그 자체다: 고치지 않는다(밖으로 내보내는 함수는 복사본을 준다).
  */
 const parseRecords = (text: string, file: string, stat: fs.Stats): CachedRecords => ({ stamp: settling(stat) ? null : statStamp(stat), file: parseComments(path.basename(file, '.md'), text) })
-/** 기억의 크기: 쓰는 기록 파일은 등록한 곳의 것만(forgetRecordsOutside), 보관 파일(검색의 「보관 포함」만 읽는다)은 가장 최근 것 ARCHIVE_CACHE_MAX개까지 */
+/**
+ * 기억의 크기: 등록한 곳의 것만(forgetRecordsOutside), 쓰는 기록 파일 · 보관 파일 각각 가장 최근 것 5,000개까지.
+ * 검색은 「보관 포함」을 끈 채로도 보관에서 맞은 수를 세려고 보관 파일을 모두 읽는다: 상한이 파일 수보다 작으면 찾을 때마다 처음부터 다시 읽게 되므로 쓰는 쪽과 같은 크기로 둔다
+ */
 export const RECORD_CACHE_MAX = 5000
-export const ARCHIVE_CACHE_MAX = 500
+export const ARCHIVE_CACHE_MAX = 5000
 const parsedFile = fileCache(parseRecords, { settle: true, max: RECORD_CACHE_MAX })
 const parsedArchive = fileCache(parseRecords, { settle: true, max: ARCHIVE_CACHE_MAX })
 const inArchive = (file: string) => path.basename(path.dirname(file)) === 'archive' && path.basename(path.dirname(path.dirname(file))) === COMMENTS_DIR
@@ -234,8 +237,10 @@ function anchored(root: string, at: string, cached: CachedRecords): CommentFile 
   if (cached.stamp === null || sourceStamp === null) { anchors.delete(at); return reanchorWith(structuredClone(cached.file), source) }
   const key = `${cached.stamp}|${source}|${sourceStamp}`
   const hit = anchors.get(at)
-  if (hit?.key !== key) {
-    anchors.delete(at)
+  // 쓴 차례를 뒤로 (가장 오래 안 쓴 것부터 잊는다)
+  anchors.delete(at)
+  if (hit?.key === key) anchors.set(at, hit)
+  else {
     anchors.set(at, { key, file: reanchorWith(structuredClone(cached.file), source) })
     for (const old of anchors.keys()) { if (anchors.size <= RECORD_CACHE_MAX) break; anchors.delete(old) }
   }
