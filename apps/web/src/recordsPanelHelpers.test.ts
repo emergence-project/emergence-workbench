@@ -39,6 +39,23 @@ describe('sidebar records', () => {
     expect(flatRecords([a], new Set(['질문'] as const)).open.map((r) => r.c.id)).toEqual(['c-20261004-0900'])
     expect(recordRuns(flat.open).map((run) => [run.file.target, run.items.length])).toEqual([['note-b', 1], ['note-a', 1], ['note-b', 1], ['note-a', 2]])
   })
+  it('할 일에 딸린 질문이라도 에이전트가 물어 내 차례면 맨 위 카드로 둔다 (사이드바 "기록" 수와 같게, 11/29)', () => {
+    const file = { target: 'project', title: 'p', hash: 'h', comments: [entry('할 일', { id: 'c-20261002-0900', state: '대기' }),
+      entry('질문', { id: 'c-20261004-0900', state: '대기', by: 'claude', todo: 'c-20261002-0900' })] }
+    expect(flatRecords([file], new Set(['메모', '할 일', '질문'])).open.map((r) => r.c.id)).toEqual(['c-20261004-0900', 'c-20261002-0900'])
+  })
+  it('마감 순 (11/29): 할 일은 마감이 이른 것부터, 마감이 없으면 먼저 적은 것부터, 그다음 할 일이 아닌 기록은 최근 것부터. 내 차례 · 고정은 위에', () => {
+    const file = { target: 'project', title: 'p', hash: 'h', comments: [
+      entry('할 일', { id: 'c-20261009-0900', body: '마감 없는 나중 것', state: '대기' }),
+      entry('할 일', { id: 'c-20261008-0900', body: '마감 없는 먼저 것', state: '대기' }),
+      entry('할 일', { id: 'c-20261009-1000', body: '10/12까지 — 늦은 마감', state: '대기' }),
+      entry('할 일', { id: 'c-20261009-1100', body: '10/10 — 이른 마감', state: '대기' }),
+      entry('메모', { id: 'c-20261001-0900' }), entry('메모', { id: 'c-20261011-0900' }),
+      entry('메모', { id: 'c-20260901-0900', pinned: true }),
+    ] }
+    expect(flatRecords([file], new Set(['메모', '할 일', '질문']), 'due').open.map((r) => r.c.kind === '할 일' ? r.c.body : r.c.id)).toEqual([
+      'c-20260901-0900', '10/10 — 이른 마감', '10/12까지 — 늦은 마감', '마감 없는 먼저 것', '마감 없는 나중 것', 'c-20261011-0900', 'c-20261001-0900'])
+  })
   it('splits records into in progress and done, memos stay in progress (10/18)', () => {
     const memo = entry('메모', { id: 'm' }), open = entry('할 일', { id: 'o', state: '대기' }), done = entry('할 일', { id: 'd', state: '끝냄' }), answered = entry('질문', { id: 'a', state: '답함' })
     expect(filterByStatus([memo, open, done, answered], '진행 중')).toEqual([memo, open, answered])

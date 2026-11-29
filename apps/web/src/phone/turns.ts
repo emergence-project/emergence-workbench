@@ -9,7 +9,7 @@ import { userTurnRecords, type FlatRecord } from '../workRecords'
 /**
  * 폰의 내 차례 (10/31 사용자 결정 "안 A · 내 차례 먼저", 시안 https://claude.ai/artifact/M7D5NatDAN9agDCJTmPpop):
  * 모든 프로젝트에서 나를 기다리는 것을 한 목록으로. 계산은 맥 화면과 같다 —
- * 피드백은 피드백 화면의 "확인 필요"(userTurn), 기록은 기록 › 내 차례(userTurnRecords), 맡긴 일은 판단 카드(judgeOrder),
+ * 피드백은 피드백 화면의 "확인 필요"(userTurn), 기록은 기록 화면 맨 위의 내가 답할 것(userTurnRecords), 맡긴 일은 판단 카드(judgeOrder),
  * 수정 검토는 홈 카드의 수(research-issues edits), 흐름은 결정을 기다리는 방향 보고의 수(research-issues problems, 레일 · 사이드바 기록 줄이 세는 것).
  */
 export type TurnItem =

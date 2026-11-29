@@ -50,8 +50,13 @@ export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'
   useDismiss(at !== null, box, close)
   useEffect(() => {
     if (!at) return
-    // 목록이 굴러가면 버튼과 메뉴가 어긋나니 닫는다
-    const scroll = (e: Event) => { if (!(e.target instanceof Node && box.current?.contains(e.target))) close() }
+    // 목록이 굴러 버튼이 움직이면 버튼과 메뉴가 어긋나니 닫는다. 버튼이 그대로면(고른 값으로 아래 목록만 줄어든 때 등) 열어 둔다
+    const start = box.current?.getBoundingClientRect()
+    const scroll = (e: Event) => {
+      if (e.target instanceof Node && box.current?.contains(e.target)) return
+      const now = box.current?.getBoundingClientRect()
+      if (!start || !now || Math.abs(now.top - start.top) > 1 || Math.abs(now.left - start.left) > 1) close()
+    }
     document.addEventListener('scroll', scroll, true)
     window.addEventListener('resize', close)
     return () => { document.removeEventListener('scroll', scroll, true); window.removeEventListener('resize', close) }

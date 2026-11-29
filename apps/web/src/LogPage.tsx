@@ -7,7 +7,7 @@ import { MemoList } from './memo'
 import { reviewStatusLabel } from './reviewStatus'
 import { revealComment } from './Comments'
 import { recordRoute, SIDE_KINDS } from './recordsPanelHelpers'
-import { RecordBoard, stampOf, TASK_KIND, useBoardState, type BoardExtra, type BoardKind } from './RecordBoard'
+import { isRecordPlace, RecordBoard, stampOf, TASK_KIND, useBoardState, type BoardExtra, type BoardKind } from './RecordBoard'
 import { RecordComposer } from './RecordsPanel'
 import { go } from './router'
 import { agentName, splitJudge, TASK_DOT, TASK_STATE_LABEL, taskLine } from './taskView'
@@ -121,7 +121,7 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
     done: tasks.filter((x) => x.state === 'done' || x.state === 'stopped').map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: <TaskLine rid={rid} task={x} /> })),
   }
   // 남길 곳: 필터에서 고른 곳, 아니면 이 프로젝트
-  const placeFile = board.place ? files.find((f) => f.target === board.place) : undefined
+  const placeFile = isRecordPlace(files, board.place) ? files.find((f) => f.target === board.place) : undefined
   const target = placeFile ? { target: placeFile.target, title: placeFile.title, source: placeFile.source } : { target: 'project', title: summary.research.title }
   const logRef = useRef<HTMLDetailsElement>(null)
   const scrolled = useRef(false)
@@ -136,8 +136,9 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
   return (
     <div className="ws-doc" data-ui="기록 화면">
       <section className="pane records-panel records-page">
-        <PendingRecords rid={rid} />
+        {/* 안 올린 기록 줄은 위 한 줄 아래에: 저장할 때마다 30초쯤 보였다 사라져도 수 · 필터 줄은 그 자리에 있다 */}
         <RecordBoard rid={rid} state={board} files={files} allKinds={WIDE_KINDS} showSource wide places onOpen={openRecord} listUi="작업 기록 목록"
+          between={<PendingRecords rid={rid} />}
           extra={extra} top={reviews.length ? { count: reviews.length, node: <Reviews list={reviews} /> } : null}
           ready={recordsLoaded && !recordsError && tasksLoaded}
           emptyText={t('아직 기록이 없습니다. 노트에서 글을 골라 적거나 아래에 적어 보세요.', 'No records yet. Select text in a note to write one, or write below.')}

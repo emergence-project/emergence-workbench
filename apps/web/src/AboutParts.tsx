@@ -177,7 +177,7 @@ export function Next() {
           {lang === 'ko' ? rows([
             ['본문 검색', '상단바 검색은 이름과 개념노트 본문까지만 찾습니다. 메모·일지 글, 원고·노트 본문, 논문·그림 라이브러리, 맡긴 일은 아직 찾지 않습니다'],
             ['구글 캘린더에 마감 쓰기', '지금은 일정을 읽어 보여 주기만 합니다'],
-            ['이력', '에이전트가 파일을 고친 것을 하나씩 비교하고 되돌리기 (맡긴 일의 결과를 승인하거나 수정으로 돌려보내는 것은 기록 › 내 차례에 있습니다)'],
+            ['이력', '에이전트가 파일을 고친 것을 하나씩 비교하고 되돌리기 (맡긴 일의 결과를 승인하거나 수정으로 돌려보내는 것은 기록 화면 맨 위에 있습니다)'],
             ['노트 쓰기 도움', <><code>\ref</code> 자동완성, 그림 끌어다 넣기 (<code>[@</code> 인용 찾기는 있습니다)</>],
             ['재현 맡기기', '맡긴 일의 결과를 다른 세션이 다시 돌려 확인하게 맡기기'],
             ['개념노트 그림과 내보내기', 'tikz·양자 회로 그림, 손그림 붙이기, LaTeX로 내보내기'],
@@ -193,7 +193,7 @@ export function Next() {
           ]) : rowsEn([
             ['Full-text search', 'The top bar search finds names and concept note bodies only. Memo and journal text, manuscript and note bodies, the paper and figure libraries, and delegated tasks are not searched yet'],
             ['Writing deadlines to Google Calendar', 'For now it only reads events and shows them'],
-            ['History', 'Compare and undo each change an agent made to files, one by one (approving or requesting changes on delegated task results is in the Work tab)'],
+            ['History', 'Compare and undo each change an agent made to files, one by one (approving or requesting changes on delegated task results is at the top of Records)'],
             ['Help writing notes', <><code>\ref</code> autocomplete, dragging in figures (searching citations with <code>[@</code> is there)</>],
             ['Delegating reproduction', 'Have another session rerun a delegated task\'s result to check it'],
             ['Figures and export for concept notes', 'tikz and quantum circuit figures, attaching hand drawings, export to LaTeX'],

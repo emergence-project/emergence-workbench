@@ -71,7 +71,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   // 고침 검토 (10/14): 이 프로젝트에서 검토할 노트 수 + 확인된 노트 고치기 요청 수
   const edits = useAgentEdits(rid).data
   const editCount = edits ? edits.reviews.length + edits.attempts.length : 0
-  // 결정할 흐름 (11/11): 방향 보고가 결정을 기다리는 흐름. 기록 › 내 차례 맨 위와 같은 수
+  // 결정할 흐름 (11/11): 방향 보고가 결정을 기다리는 흐름. 흐름 화면의 결정 대기와 같은 수
   const pluginTurns = usePluginTurns(rid)
   const judgeCount = pluginTurns.reduce((n, x) => n + x.count, 0)
   // 한 가지는 한 줄에서만 센다 (11/26): 기록 줄은 흐름 결정을 더하지 않는다. 줄의 합이 탭 머리의 수와 같다
@@ -134,7 +134,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
             <button className={`nav tree-note${route.page === 'agents' ? ' on' : ''}`} aria-current={route.page === 'agents' ? 'page' : undefined} data-ui="AGENTS.md 블록" title={t('에이전트가 이 저장소에서 먼저 읽는 규칙과 그 근거가 된 결정', 'Rules agents read first in this repository, and the decisions behind them')} onClick={() => go({ page: 'agents', rid })}>
               <span className="label">{t('규칙', 'Rules')}</span></button>
           </div>
-          <button className={`nav side-row${recordsOn ? ' on' : ''}`} aria-current={recordsOn ? 'page' : undefined} data-ui="기록 블록" title={t('내 차례 · 에이전트 차례 · 모든 기록과 맡긴 일', 'Your turn, agents\' turn, all records and delegated tasks')} onClick={() => go({ page: 'records', rid })}>
+          <button className={`nav side-row${recordsOn ? ' on' : ''}`} aria-current={recordsOn ? 'page' : undefined} data-ui="기록 블록" title={t('모든 기록과 맡긴 일: 내가 답할 것이 맨 위', 'All records and delegated tasks, with what you need to answer on top')} onClick={() => go({ page: 'records', rid })}>
             <span className="q-ico" aria-hidden>{Icon.comment}</span><span className="label">{t('기록', 'Records')}</span>
               {turns.records > 0 ? <span className="rail-count" data-ui="물은 기록 수" title={t(`에이전트가 물은 기록 ${askCount}개 · 판단할 맡긴 일 ${taskCount}개${confirmCount ? ` · 확인만 ${confirmCount}개` : ''} (결정할 흐름은 흐름 줄에서 셉니다)`, `${askCount} agent question(s), ${taskCount} task result(s)${confirmCount ? `, ${confirmCount} to confirm` : ''} (flow decisions are counted on the Flow line)`)}>{turns.records}</span>
                 : confirmCount > 0 && <span className="rail-count pale" data-ui="확인만 수" title={t(`확인만: 종결 조건을 통과한 맡긴 일 ${confirmCount}개`, `Confirm only: ${confirmCount} task(s) passed the end condition`)}>{confirmCount}</span>}</button>

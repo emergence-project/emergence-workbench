@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { CommentEntry, CommentFile, RecordFile } from './api'
 import { Icon } from './icons'
 import { flash } from './flash'
@@ -47,9 +47,9 @@ export interface BoardExtra {
 export const stampOf = (s: string) => s.replace(/\D/g, '').slice(0, 14).padEnd(14, '0')
 const recordStamp = (id: string) => { const m = /^c-(\d{8})-(\d{4})(\d{2})?/.exec(id); return m ? `${m[1]}${m[2]}${m[3] ?? '00'}` : '' }
 export type Item = { r: RecordAt } | { x: BoardRow }
-/** 시간 순으로 잇기: 기록 줄은 이미 그 순서다 */
+/** 시간 순으로 잇기: 기록 줄은 이미 그 순서다 (마감 순이면 최근 것부터) */
 export function merge(rows: RecordAt[], extra: BoardRow[], order: SideOrder): Item[] {
-  const later = (a: string, b: string) => order === 'new' ? a >= b : a <= b
+  const later = (a: string, b: string) => order === 'old' ? a <= b : a >= b
   const xs = [...extra].sort((a, b) => a.stamp === b.stamp ? 0 : later(a.stamp, b.stamp) ? -1 : 1)
   const out: Item[] = []
   let i = 0, j = 0
@@ -65,6 +65,13 @@ export function merge(rows: RecordAt[], extra: BoardRow[], order: SideOrder): It
  * 오른쪽 사이드바 기록 칸과 넓은 기록 화면(11/29 결정)이 함께 쓴다. 넓은 화면은 wide로 둘째 줄을 머리 높이로 두고,
  * 필터에 맡긴 일(extra)과 곳(places)을, 줄 끝에 action(＋ 맡기기)을 더한다
  */
+/**
+ * 필터의 「곳」으로 쓸 수 있는 곳인가: 메모 · 할 일 · 질문 기록이 있는 곳 (하이라이트만 있는 노트는 아님).
+ * 목록과 입력란(남길 곳)이 같은 판정을 쓴다
+ */
+export const isRecordPlace = (files: RecordFile[], place: string | null): place is string =>
+  !!place && files.some((f) => f.target === place && f.comments.some((c) => sideKindOf(c) !== null))
+
 export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, onOpen, wide = false, places = false, extra, top, action, between, head, footer, ready, listUi, emptyText }: {
   rid: string; state: BoardState; files: RecordFile[]; allKinds: readonly BoardKind[]; showSource: boolean
   placeOf?: RecordPlaceOf; onOpen(file: RecordFile, c?: CommentEntry): void
@@ -79,7 +86,10 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
 }) {
   const { kinds, setKinds, order, setOrder, doneOpen, setDoneOpen, unfolded, setUnfolded, picked, setPicked } = state
   const placeList = useMemo(() => places ? placesOf(flatRecords(files, new Set(SIDE_KINDS))) : [], [places, files])
-  const place = places && state.place && placeList.some((p) => p.target === state.place) ? state.place : null
+  const place = places && isRecordPlace(files, state.place) ? state.place : null
+  // 쓸 수 없는 곳(하이라이트만 있는 노트 등)은 받은 뒤 지운다: 입력란도 같은 판정이라 남길 곳이 어긋나지 않는다
+  const { setPlace } = state
+  useEffect(() => { if (places && ready && state.place && !isRecordPlace(files, state.place)) setPlace(null) }, [places, ready, state.place, files, setPlace])
   const shown = useMemo(() => place ? files.filter((f) => f.target === place) : files, [files, place])
   const flat = useMemo(() => flatRecords(shown, kinds, order), [shown, kinds, order])
   const everything = useMemo(() => flatRecords(shown, new Set(SIDE_KINDS)), [shown])
@@ -90,7 +100,8 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   // 고정한 것은 맡긴 일과 섞지 않고 내 차례 바로 다음에 (flatRecords가 이미 내 차례 · 고정 · 나머지 차례로 둔다)
   const pinnedRows = flat.open.filter((r) => !isUserTurnRecord(r.c) && r.c.pinned)
   const restRows = flat.open.filter((r) => !isUserTurnRecord(r.c) && !r.c.pinned)
-  const turns = turnRows.length + (more?.turns.length ?? 0) + (above?.count ?? 0)
+  // 「내 차례 n」은 왼쪽 사이드바 "기록"의 주황 수와 같게: 에이전트가 물은 기록 + 판단할 맡긴 일 (검토 문서는 맨 위에 보이기만)
+  const turns = turnRows.length + (more?.turns.length ?? 0)
   const openCount = flat.open.length + (more ? more.turns.length + (more.confirm?.count ?? 0) + more.rest.length : 0) + (above?.count ?? 0)
   // 답하기 주 버튼은 목록 맨 위 내 차례 카드 하나만 (11/29 사용자 결정)
   const lead = turnRows[0]
@@ -142,7 +153,8 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
     if (!await askConfirm({ title: t(`기록 ${deletable.length}개를 지울까요?`, `Delete ${deletable.length} ${deletable.length === 1 ? 'record' : 'records'}?`), hint: t('되돌릴 수 없습니다. 원문과 다른 기록은 남습니다. 답이 달린 기록은 지우지 않고 남깁니다.', 'This cannot be undone. The source text and other records stay. Records with answers are kept.'), ok: t('삭제', 'Delete') })) return
     await runBulk((w, r, hash) => r.c.answers.length ? null : w.remove(r.file.target, r.c.id, hash), (n) => t(`${n}개를 지웠습니다`, `Deleted ${n}`))
   }
-  const count = (kind: BoardKind) => kind === TASK_KIND ? extra?.count ?? 0 : everything.open.filter((r) => sideKindOf(r.c) === kind).length
+  // 메뉴의 수는 지금 곳에서 보일 것 (곳을 고르면 맡긴 일은 0, 고를 수 없다)
+  const count = (kind: BoardKind) => kind === TASK_KIND ? (place ? 0 : extra?.count ?? 0) : everything.open.filter((r) => sideKindOf(r.c) === kind).length
   const doneExtra = more?.done ?? []
   const doneCount = flat.done.length + doneExtra.length
   const placeItem: MoreItem[] = places ? [{ label: t('곳', 'Place'), ui: '기록 곳', divider: true, onClick: () => undefined, select: {
@@ -162,13 +174,14 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
       <span className="records-count" data-ui="기록 수">{t(`${openCount}개`, `${openCount}`)}{turns > 0 && <> · <b className="turn">{t(`내 차례 ${turns}`, `Your turn ${turns}`)}</b></>}</span>
       <span className="sp" />
       <MoreMenu small icon={Icon.filter} tip={t('필터', 'Filter')} ui="기록 필터" on={filtered || place !== null} items={[
-        ...allKinds.map((kind) => ({ label: kindLabel(kind), checked: kinds.has(kind), note: String(count(kind)), onClick: () => setKinds((current) => { const next = new Set(current); if (!next.delete(kind)) next.add(kind); return next }) })),
+        ...allKinds.map((kind) => ({ label: kindLabel(kind), checked: kinds.has(kind), note: String(count(kind)), disabled: kind === TASK_KIND && place !== null, onClick: () => setKinds((current) => { const next = new Set(current); if (!next.delete(kind)) next.add(kind); return next }) })),
         ...placeItem,
-        { label: t('완료한 것도 보기', 'Show done too'), checked: doneOpen, note: String(everything.done.length + (extra?.done.length ?? 0)), divider: true, onClick: () => setDoneOpen((v) => !v) },
+        { label: t('완료한 것도 보기', 'Show done too'), checked: doneOpen, note: String(doneCount), divider: true, onClick: () => setDoneOpen((v) => !v) },
       ]} />
-      <MoreMenu small icon={Icon.sort} tip={t('정렬', 'Sort')} ui="기록 정렬" on={order === 'old'} items={[
+      <MoreMenu small icon={Icon.sort} tip={t('정렬', 'Sort')} ui="기록 정렬" on={order !== 'new'} items={[
         { label: t('최근 것 먼저', 'Newest first'), checked: order === 'new', onClick: () => setOrder('new') },
         { label: t('오래된 것 먼저', 'Oldest first'), checked: order === 'old', onClick: () => setOrder('old') },
+        { label: t('마감 순', 'By deadline'), checked: order === 'due', onClick: () => setOrder('due') },
       ]} />
       <button className="icon-btn sm tip-end" data-ui="기록 선택 켜기" data-tip={t('선택: 여럿을 골라 한꺼번에', 'Select several at once')} aria-label={t('선택', 'Select')} disabled={!flat.open.length && !flat.done.length} onClick={() => setPicked(new Set())}>{Icon.pick}</button>
       {action}
@@ -176,14 +189,17 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
     {between}
     <div className={`records-list${second}`} data-ui={listUi}>
       {head}
-      {openCount > 0 && (more || above ? <div className="record-flat">
+      {/* 내 차례 · 고정 · 나머지를 따로 이어 붙인다: 할 일에 딸린 내 차례 질문이 그 할 일과 한 덩어리가 되면 할 일 아래로 숨는다 */}
+      {openCount > 0 && <div className="record-flat">
         {above?.node}
         {more?.turns.map((x) => <div key={x.key} className="record-extra">{x.node}</div>)}
         {runs(turnRows)}
         {more?.confirm && more.confirm.count > 0 && <div className="record-extra">{more.confirm.node}</div>}
         {runs(pinnedRows)}
-        {items(merge(restRows, more?.rest ?? [], order))}
-      </div> : list(flat.open))}
+        {/* 마감 순이면 할 일이 먼저 마감대로, 맡긴 일은 할 일이 아닌 기록 사이에 최근 것부터 */}
+        {order === 'due' ? <>{runs(restRows.filter((r) => r.c.kind === '할 일'))}{items(merge(restRows.filter((r) => r.c.kind !== '할 일'), more?.rest ?? [], order))}</>
+          : items(merge(restRows, more?.rest ?? [], order))}
+      </div>}
       {ready && !openCount && <p className="empty records-empty">{filtered ? t('고른 종류의 기록이 없습니다.', 'No records of the chosen kinds.') : doneCount ? t('남은 기록이 없습니다.', 'No open records.') : emptyText}</p>}
       {/* 완료한 것은 맨 아래에 접어 둔다 (11/21 시안 코멘트) */}
       {doneCount > 0 && <details className="record-done-fold" data-ui="완료한 기록" open={doneOpen} onToggle={(e) => setDoneOpen(e.currentTarget.open)}>

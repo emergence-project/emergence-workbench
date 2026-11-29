@@ -21,15 +21,13 @@ export function chooseRecordFilter(f: RecordFilter | '전체') {
   window.dispatchEvent(new CustomEvent(WORK_FILTER_EVENT, { detail: f }))
 }
 
-/** 오른쪽 사이드바의 「기록 탭에서 보기」(10/28 22:25 수정 요청): 기록 › 모두를 그 노트가 골라진 채로 연다. null = 전체 */
+/** 오른쪽 사이드바 기록 칸의 넓게 보기(10/28 22:25 수정 요청): 기록 화면을 필터의 곳에 그 노트가 골라진 채로 연다. null = 전체 */
 export const RECORD_PLACE_EVENT = 'rw-records-place'
 let pendingPlace: string | null | undefined
 export function chooseRecordPlace(target: string | null) {
   pendingPlace = target
   window.dispatchEvent(new CustomEvent(RECORD_PLACE_EVENT, { detail: target }))
 }
-/** 고른 곳이 기다리는가 (기록 탭을 모두로 열지 정할 때) */
-export const hasRecordPlace = () => pendingPlace !== undefined
 /** 기다리는 곳 (없으면 null = 전체). 렌더 중에 읽기만 하고, 보인 뒤 clearRecordPlace로 지운다 */
 export const peekRecordPlace = (): string | null => pendingPlace ?? null
 export function clearRecordPlace() { pendingPlace = undefined }

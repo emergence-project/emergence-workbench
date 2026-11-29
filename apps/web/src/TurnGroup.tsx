@@ -4,7 +4,7 @@ import { t } from './i18n'
 /**
  * 「내 차례」의 두 묶음 머리 (11/23 시안 turn-split): 결정 필요는 진한 주황 점 · 수, 확인만은 옅은 고리 · 옅은 수와
  * 오른쪽 끝 「모두 승인」. 모두 승인은 되돌릴 수 있는 일이라 확인 창 없이 바로 한다(디자인 기준: 확인은 지우기만).
- * 기록 › 내 차례, 피드백 › 확인 필요, 프로젝트 정보 › 내 차례, 폰 › 내 차례가 같이 쓴다.
+ * 기록 화면(확인만), 피드백 › 확인 필요, 프로젝트 정보 › 내 차례, 폰 › 내 차례가 같이 쓴다.
  */
 export function TurnGroupHead({ pale, count, note, onApproveAll }: {
   pale?: boolean; count: number; note?: string
