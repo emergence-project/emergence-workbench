@@ -152,6 +152,8 @@
 /* 폰 대화 목록의 머리줄: 이름은 위 「대화」 제목이 있어 빼고 필터 · 고르기만. 필터 메뉴가 이 줄에 붙게 (agent-chats.css .ac-target-menu) */
 .ph-chats > .side-head { position: relative; margin: 0; border-bottom: 0; }
 .ph-chats > .side-head .side-head-name { display: none; }
+/* 폰의 대화 탭은 사이드바가 아니라 한 화면이라 목록 · 목차 보기 단추를 두지 않는다 (11/30) */
+.ph-chats > .side-head .side-head-views { display: none; }
 .ph-chats .ac-line { padding: var(--sp-2) var(--sp-1); }
 @media (max-width: 600px) {
   /* 폰에는 자판 줄임키가 없다 */

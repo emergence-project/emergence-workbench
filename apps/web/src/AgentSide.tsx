@@ -15,6 +15,7 @@ import { useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { qk } from './queries'
 import { go } from './router'
 import { store } from './store'
+import { SideResize } from './sideWidth'
 import { SideTerminalClose, TerminalPane, useTerminalAvailable } from './TerminalPane'
 export { useTerminalAvailable } from './TerminalPane'
 
@@ -40,10 +41,9 @@ export function GlobalAgentPanel({ onSaved }: { onSaved(m: string): void }) {
   const recent = (list ?? []).filter((c) => !c.archived && c.rid !== CENTRAL_RID).sort((a, b) => rank(a) - rank(b) || b.updated.localeCompare(a.updated)).slice(0, RECENT)
   return (
     <div className="rs ac-panel" data-ui="에이전트 패널">
-      <div className="rs-head ac-panel-head">
-        <span className="ac-panel-name" aria-hidden>{Icon.spark}</span>
-        <span className="ac-panel-title">{t('에이전트', 'Agents')}</span>
-        <span className="sp" />
+      {/* 머리줄은 다른 사이드바와 같은 부품(.rs-head.rs-name, 높이 36px로 왼쪽 사이드바 머리줄 · 탭 바와 같은 선, 11/30) */}
+      <div className="rs-head rs-name ac-panel-head" data-ui="오른쪽 사이드바 머리줄">
+        <span className="rs-name-t">{t('에이전트', 'Agents')}</span>
         {wide(central?.id ?? CENTRAL_PAGE)}
       </div>
       <div className="rs-scroll ac-panel-list">
@@ -117,11 +117,12 @@ export function InfoOrAgent({ ui, onSaved, infoClass, ownSlots = true, records, 
     <aside className={`kh-side kh-side-tabs${side ? ' kh-side-agent' : infoClass ? ` ${infoClass}` : ''}`} data-ui={mode === 'agent' ? '에이전트 사이드바' : mode === 'terminal' ? '터미널 사이드바' : ui}>
       {/* 정보 칸의 머리줄은 어느 화면에서나 「정보」 하나 (11/28 틀). 자기 머리줄을 가진 칸(infoClass)은 그대로 */}
       {mode === 'info' && !infoClass && <div className="rs-head rs-name kh-info-head" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span></div>}
-      {mode === 'records' && <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('기록', 'Records')}</span></div>}
+      {mode === 'records' && <div className="rs-head rs-name kh-info-head" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('기록', 'Records')}</span></div>}
       {mode === 'agent' ? <GlobalAgentPanel onSaved={onSaved} /> : mode === 'info' && children}
       {/* 기록 칸은 다른 칸으로 가도 내려 두지 않는다 (RightSidebar.tsx와 같게: 고른 기록 · 펼친 것이 남는다) */}
       {records && <div className="rs-col" hidden={mode !== 'records'}>{records}</div>}
       {term.pane}
+      <SideResize edge="right" />
     </aside>
   )
 }

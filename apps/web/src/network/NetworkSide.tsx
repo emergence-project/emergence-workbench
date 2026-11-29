@@ -23,7 +23,7 @@ export function NetworkSide({ person, onSaved }: { person?: string; onSaved(m: s
   const { data: people } = usePeople()
   const me = useMe(people)
   return (
-    <SideTabs label={t('네트워킹', 'Networking')} show={false} views={false}>
+    <SideTabs label={t('네트워킹', 'Networking')}>
     <div className="set-side" data-ui="사람 목록">
       <button className={`nav${!person ? ' on' : ''}`} data-ui="사람 줄" data-ui-item="저자와 소속" onClick={() => go({ page: 'network' })}>
         <span className="label">{t('모든 사람', 'All people')}</span>

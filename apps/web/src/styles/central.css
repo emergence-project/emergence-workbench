@@ -56,18 +56,18 @@ button.cb-row:hover { background: var(--bg-hover); }
 .ac-auto-text { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 어느 화면에서나 오른쪽 사이드바로 에이전트 (11/16, AgentSide.tsx): 프로젝트 밖 화면의 오른쪽 열 */
-.body.with-agent { --col-main: minmax(0, 1fr); --col-agent: 340px; }
-.agent-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); border-left: 1px solid var(--line); }
+.body.with-agent { --col-main: minmax(0, 1fr); --col-agent: var(--right-w, 340px); }
+.agent-side { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); border-left: 1px solid var(--line); }
 .ac-side-talk { display: flex; flex-direction: column; gap: var(--sp-2); }
 @media (max-width: 600px) {
   .agent-side { position: absolute; inset: 0; z-index: var(--z-overlay); border-left: 0; }
 }
 /* 지식 · 논문 · 그림 첫 화면: 자기 사이드바 맨 위 「정보 | 에이전트」. 에이전트일 때 칸을 넓히고 안쪽 여백 없이 */
 .kh-side-tabs { display: flex; flex-direction: column; gap: var(--sp-3); }
-.kh-side-agent { padding: var(--sp-3) 0 0; overflow: hidden; }
+.kh-side-agent { padding: 0; overflow: hidden; }
 .kh-side-agent > .segmented { margin: 0 var(--sp-4); width: auto; }
 .kh-side-agent > .ac-panel { flex: 1; min-height: 0; }
-.kh-layout:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) 340px; }
+.kh-layout:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) var(--right-w, 340px); }
 /* 설정 › 에이전트 › Claude 계정 (11/16) */
 .setup-acts { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .ac-acct-code { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }

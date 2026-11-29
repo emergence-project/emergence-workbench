@@ -120,7 +120,7 @@ export function AgentSide({ id }: { id?: string }) {
   const states = STATES.filter((s) => byState(s).length)
 
   return (
-    <SideTabs label={t('에이전트', 'Agents')} show={false} views={false} actions={actions}>
+    <SideTabs label={t('에이전트', 'Agents')} actions={actions}>
       <div className="set-side ac-list" data-ui="대화 목록">
         {(listed?.app || listed?.chats.some((c) => c.rid === CENTRAL_RID)) && <CentralLine row={listed?.chats.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)} on={id === CENTRAL_PAGE || listed?.chats.some((c) => c.id === id && c.rid === CENTRAL_RID) === true} />}
         {archive && <div className="ac-archive-h" data-ui="보관함 머리">{t('보관함', 'Archive')} {archived}</div>}

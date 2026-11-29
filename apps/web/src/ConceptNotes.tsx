@@ -22,6 +22,7 @@ import { subjectTree, type SubjNode } from './knowledgeSubjects'
 import { isListRoute } from './router'
 import { useNoteSections } from './MarkdownNote'
 import { SideTabs } from './SectionToc'
+import { SideResize } from './sideWidth'
 import { t } from './i18n'
 export { sourceUrl, citeLabel, ConceptSidePanel } from './ConceptNoteSide'
 import { type ReviewChoice, type DocState, ConceptDocInfo, citeLabel, ConceptSourcesList, ConceptSidePanel } from './ConceptNoteSide'
@@ -161,7 +162,7 @@ export function ConceptSide({ info, route }: { info: LibraryInfo | null; route: 
 
   return (
     <div className="cn-side" data-ui="개념노트 목록">
-      <SideTabs label={t('지식', 'Knowledge')} show={route.page === 'library' && !!sel}>
+      <SideTabs label={t('지식', 'Knowledge')}>
       <div className="side-quick" data-ui="빠른 이동">
         <button className={`nav side-row${route.page === 'library' && !sel && !isListRoute(route) ? ' on' : ''}`} aria-current={route.page === 'library' && !sel && !isListRoute(route) ? 'page' : undefined} data-ui="지식 라이브러리 줄" title={t('최근 노트 · 점검 · 통계', 'Recent notes · Checks · Stats')} onClick={() => go({ page: 'library' })}>
           <span className="q-ico" aria-hidden>{Icon.library}</span><span className="label">{t('지식 라이브러리', 'Knowledge library')}</span></button>
@@ -386,7 +387,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
           <ConceptSourcesList srcs={srcs} />
         </div>}
         {side === 'inline' && rightOpen && <aside className="cn-side-col"><RevealSide /><RightSidebar ownSlots={false} info={<div className="rs-pad"><ConceptSidePanel id={id} info={info} rid={rid} project={project} doc={doc} onChanged={onChanged} onSaved={onSaved} /></div>}
-          records={<ConceptRecordsPanel id={id} title={m.title} />} agent={<AgentPanel rid={LIBRARY_RID} onSaved={onSaved} />} /></aside>}
+          records={<ConceptRecordsPanel id={id} title={m.title} />} agent={<AgentPanel rid={LIBRARY_RID} onSaved={onSaved} />} /><SideResize edge="right" /></aside>}
         </div>
       </div>
     </NoteScreen>

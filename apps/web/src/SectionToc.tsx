@@ -10,24 +10,23 @@ type SideTab = 'nav' | 'files' | 'toc'
 const TAB_KEY = 'rw-side-tab'
 
 /**
- * 왼쪽 사이드바 머리줄 (11/28 사용자 결정 「두 사이드바의 윗부분은 머리줄 하나」: 고르기 줄 대신 왼쪽에 아이콘이나 이름, 오른쪽에 보기 단추): 이동 목록(프로젝트 · 지식), 저장소의 파일 나무(프로젝트에서만, files), 지금 연 노트의 절 목차.
- * 탭은 어느 화면에서나 같은 자리에 있고, 목차가 없는 화면(절이 하나 이하)에서는 "목차"를 흐리게 둔다.
+ * 왼쪽 사이드바 머리줄 (11/28 사용자 결정 「두 사이드바의 윗부분은 머리줄 하나」: 고르기 줄 대신 왼쪽에 아이콘이나 이름, 오른쪽에 보기 단추): 이동 목록, 저장소의 파일 나무(프로젝트에서만, files), 목차.
+ * 모든 왼쪽 사이드바가 목록 · 목차 두 단추를 늘 둔다(11/30 사용자 결정, 11/29 「늘 흐린 단추를 두지 않는다」 · views={false}를 바꿈).
+ * 목차는 가운데 화면의 제목들: 노트 · 문서는 절(publishToc), 목록 · 설정 화면은 구역의 제목(pageToc.tsx). 그 화면에 목차가 없으면(제목이 tocMin보다 적으면) 목차 단추가 흐리다.
  * 고른 탭은 기억해 다른 노트를 열어도 그대로이고, 목차가 없는 화면에서 목차를 골라 두었으면 이동 목록을 보인다.
  * 저장소 쪽을 열면 「파일」 탭을 보인다(그 쪽에 있는 동안 고른 탭은 기억하지 않는다).
  * 다른 탭을 보는 동안 가려진 내 차례 수는 이동 탭 이름 옆 주황 알약으로 (turn).
  */
-export function SideTabs({ label, turn = 0, turnTip, show, files, home, tocMin = 2, views = true, actions, children }: {
+export function SideTabs({ label, turn = 0, turnTip, show = true, files, home, tocMin = 2, actions, children }: {
   label: string; turn?: number; turnTip?: string
   /** 머리줄 왼쪽의 아이콘 단추: 이 장소의 홈으로 (이름이 상단바에 이미 있을 때, 11/28). 없으면 label을 이름으로 적는다 */
   home?: { icon: ReactNode; tip: string; onClick(): void }
-  /** 이 화면이 목차를 보일 수 있는지 (노트 · 보고서 · 개념노트를 열었을 때) */
-  show: boolean
-  /** 목차를 보일 최소 줄 수 (노트는 절이 둘부터, 설정은 한 줄이어도 보인다) */
+  /** false면 알린 목차를 쓰지 않는다 (프로젝트: 노트 · 보고서 · 개념노트를 열었을 때만) */
+  show?: boolean
+  /** 목차를 보일 최소 줄 수 (절이 둘부터) */
   tocMin?: number
   /** 「파일」 탭의 나무 (프로젝트 사이드바만) */
   files?: ReactNode
-  /** false면 보기 단추 없이 이름만 (목차도 파일도 없는 사이드바: 소개 · 그림 · 네트워킹. 늘 흐린 단추를 두지 않는다) */
-  views?: boolean
   /** 머리줄 오른쪽의 행동 단추 (보기 단추 앞, 에이전트 사이드바의 필터 · 고르기 · 새 대화) */
   actions?: ReactNode
   children: ReactNode
@@ -41,7 +40,7 @@ export function SideTabs({ label, turn = 0, turnTip, show, files, home, tocMin =
   const [repoPick, setRepoPick] = useState<SideTab | null>(null)
   useEffect(() => { if (repo) setRepoPick(null) }, [repo])
   const wanted = repo ? repoPick ?? 'files' : want
-  const tab: SideTab = !views ? 'nav' : wanted === 'files' && !files ? 'nav' : wanted === 'toc' && !hasToc ? 'nav' : wanted
+  const tab: SideTab = wanted === 'files' && !files ? 'nav' : wanted === 'toc' && !hasToc ? 'nav' : wanted
   const pick = (to: SideTab) => (repo ? setRepoPick(to) : setWant(to))
   useEffect(() => {
     const on = () => (repo ? setRepoPick('toc') : setWant('toc'))
@@ -56,14 +55,14 @@ export function SideTabs({ label, turn = 0, turnTip, show, files, home, tocMin =
         <span className="sp" />
         {actions}
         {/* 가려진 내 차례 수는 보기 단추 앞에 따로 둔다: 아이콘 위에 겹치면 두 자리 수가 아이콘을 덮는다 (11/29) */}
-        {views && tab !== 'nav' && turn > 0 && <span className="rail-count side-head-n" title={turnTip}>{turn}</span>}
-        {views && <div className="side-head-views" role="tablist" aria-label={t('왼쪽 사이드바 갈래', 'Left sidebar view')}>
+        {tab !== 'nav' && turn > 0 && <span className="rail-count side-head-n" title={turnTip}>{turn}</span>}
+        <div className="side-head-views" role="tablist" aria-label={t('왼쪽 사이드바 갈래', 'Left sidebar view')}>
           <button role="tab" aria-selected={tab === 'nav'} className={`icon-btn sm${tab === 'nav' ? ' on' : ''}`} data-tip={label} aria-label={label} onClick={() => pick('nav')}>{Icon.list}</button>
           {files && <button role="tab" aria-selected={tab === 'files'} className={`icon-btn sm${tab === 'files' ? ' on' : ''}`}
             data-tip={t('파일', 'Files')} aria-label={t('파일', 'Files')} onClick={() => pick('files')}>{Icon.repo}</button>}
           <button role="tab" aria-selected={tab === 'toc'} className={`icon-btn sm${tab === 'toc' ? ' on' : ''}`} disabled={!hasToc}
             data-tip={hasToc ? t('목차', 'Contents') : t('이 화면에는 목차가 없습니다', 'This screen has no contents')} aria-label={t('목차', 'Contents')} onClick={() => pick('toc')}>{Icon.menu}</button>
-        </div>}
+        </div>
       </div>
       {tab === 'files' ? <div className="side-toc-full side-files">{files}</div>
         : tab === 'toc' && toc ? <TocList sections={toc.sections} current={toc.current} jump={toc.jump} /> : children}

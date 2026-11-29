@@ -4,6 +4,7 @@ import { Icon } from './icons'
 import { api, type ResearchApi } from './api'
 import { AutosaveContext, AutosaveGroup, hasClosingTabs } from './autosave'
 import { t } from './i18n'
+import { dragSideWidth, resetSideWidth, useSideWidth } from './sideWidth'
 import { paneName } from './uiNames'
 export { type Tab, tabKey, type SectionPage, isSection, tabOfRoute, closeWorkspaceTab, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, hasVisibleManuscriptEditor } from './workspaceTabs'
 import { type Tab, tabKey, isSection, tabOfRoute, routeOfTab, closeWorkspaceTab, type PaneState, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, paneOf, withPane, addTab, removeTab } from './workspaceTabs'
@@ -412,24 +413,18 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
     if (r) go(r)
   }
 
-  // 경계선 끌기
+  // 경계선 끌기. 오른쪽 사이드바(맥락 칸) 폭은 모든 화면의 오른쪽 사이드바와 같은 하나(sideWidth.tsx, 11/30): 저장한 폭이 없으면 이 레이아웃의 옛 폭
+  const ctxW = useSideWidth('right') || layout.ctxWidth
   const box = useRef<HTMLDivElement>(null)
-  const drag = (what: 'split' | 'ctx') => (e: React.PointerEvent) => {
+  const dragSplit = (e: React.PointerEvent) => {
     e.preventDefault()
     const el = box.current
     if (!el) return
     const rect = el.getBoundingClientRect()
-    const startX = e.clientX
-    const startCtx = layout.ctxWidth
     const onMove = (ev: PointerEvent) => {
-      if (what === 'ctx') {
-        const w = Math.min(560, Math.max(220, startCtx - (ev.clientX - startX)))
-        setLayout((l) => ({ ...l, ctxWidth: w }))
-      } else {
-        const work = rect.width - (layout.ctx ? layout.ctxWidth : 0)
-        const frac = Math.min(0.8, Math.max(0.2, (ev.clientX - rect.left) / work))
-        setLayout((l) => ({ ...l, frac }))
-      }
+      const work = rect.width - (layout.ctx ? ctxW : 0)
+      const frac = Math.min(0.8, Math.max(0.2, (ev.clientX - rect.left) / work))
+      setLayout((l) => ({ ...l, frac }))
     }
     const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); document.body.classList.remove('resizing') }
     document.body.classList.add('resizing')
@@ -453,7 +448,7 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
   const two = shown.length === 2
   const cols = [
     two ? `minmax(0, ${layout.frac}fr) 5px minmax(0, ${1 - layout.frac}fr)` : 'minmax(0, 1fr)',
-    layout.ctx ? `5px ${layout.ctxWidth}px` : '',
+    layout.ctx ? `5px ${ctxW}px` : '',
   ].join(' ')
 
   return (
@@ -463,10 +458,10 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
           home={atHome && i === focused ? home : null} homeTab={atHome && i === focused ? homeTab : null} onCloseHome={() => closeHome(i)} canSwap={layout.split}
           onSplit={i === shown[shown.length - 1] ? () => setLayout((l) => toggleSplit(l, route.page)) : undefined}
           onFocus={() => focusPane(i)} onActivate={(t) => activate(i, t)} onClose={(t) => void close(t)} onDropTab={(key) => move(key, i)} onSwap={swapPanes}
-          divider={two && i === 1 ? <div className="ws-divider" onPointerDown={drag('split')} role="separator" aria-label={t('두 패널 경계 — 끌어서 크기 조절', 'Border between panes: drag to resize')} /> : null} />
+          divider={two && i === 1 ? <div className="ws-divider" onPointerDown={dragSplit} role="separator" aria-label={t('두 패널 경계 — 끌어서 크기 조절', 'Border between panes: drag to resize')} /> : null} />
       ))}
       {layout.ctx && <>
-        <div className="ws-divider" onPointerDown={drag('ctx')} role="separator" aria-label={t('오른쪽 사이드바 경계 — 끌어서 크기 조절', 'Right sidebar border: drag to resize')} />
+        <div className="ws-divider" onPointerDown={(e) => dragSideWidth('right', e, e.currentTarget.nextElementSibling)} onDoubleClick={() => resetSideWidth('right')} role="separator" aria-label={t('오른쪽 사이드바 경계 — 끌어서 크기 조절', 'Right sidebar border: drag to resize')} />
         <aside className="ws-ctx" data-ui="맥락 칸">{context}</aside>
       </>}
     </main>
