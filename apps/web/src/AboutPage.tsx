@@ -156,7 +156,7 @@ export function AboutSidebar({ part, anchor }: { part?: string; anchor?: string 
   const nav = useRef<HTMLElement>(null)
   useEffect(() => { const id = requestAnimationFrame(() => nav.current?.querySelector('.nav.on')?.scrollIntoView({ block: 'nearest' })); return () => cancelAnimationFrame(id) }, [part, anchor, checks])
   return (
-    <SideTabs label={t('소개', 'About')} show={false} views={false} end={<AboutHeadCount checks={checks} />}>
+    <SideTabs label={t('소개', 'About')} show={false} views={false} actions={<AboutHeadCount checks={checks} />}>
     <nav ref={nav} className="set-side about-nav" data-ui="소개 목록" aria-label={t('소개 쪽', 'About pages')}>
       {groups.map((g) => {
         const parts = g.parts.map((id) => ABOUT_PARTS.find((p) => p.id === id)).filter((p): p is AboutPart => !!p)
