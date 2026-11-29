@@ -9,8 +9,8 @@ import { enc, json, req, send } from './http'
 export type { CommentKind, CommentState, CommentEntry, RecordFile, PendingQuestion } from '@rw/core/contract/comments'
 export type { RecordsPublished, RecordsPublishState } from '@rw/core/contract/feedback'
 /**
- * 논문 하이라이트(PaperHighlight)도 받는 공통 모양: 노트 기록의 하이라이트는 종류 · 위치 · 본문 · 상태까지 함께 온다.
- * 화면(Comments.tsx)이 노트 기록 파일과 논문 코멘트 파일을 같은 CommentFile로 다루므로 계약보다 넓게 둔다.
+ * 하이라이트의 공통 모양: 노트 기록의 하이라이트는 종류 · 위치 · 본문 · 상태까지 함께 오지만,
+ * 되살리기(되돌리기)처럼 화면이 만든 하이라이트는 id · 자리 · 색만 있을 수 있어 계약보다 넓게 둔다.
  */
 export type NoteHighlight = Pick<NoteHighlightReply, 'id' | 'rects' | 'color'> & Partial<Omit<NoteHighlightReply, 'id' | 'rects' | 'color'>>
 export type CommentFile = Omit<CommentFileReply, 'highlights'> & { highlights: NoteHighlight[] }

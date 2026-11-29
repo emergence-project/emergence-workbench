@@ -12,6 +12,7 @@ import { parseBody, replies } from '../contract.js'
 import { forgetRecordsOutside } from '../commentsRead.js'
 import { addComment, classifyComments, isAgentKind, isUserTurnRecord, commentSourceFile, deleteComment, listComments, listRecords, pendingQuestions, readComments, updateComment } from '../comments.js'
 import { materialPath } from '../materials.js'
+import { paperPdfFile } from '../papers.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
@@ -89,6 +90,11 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
     if (typeof baseHash !== 'string') throw new WorkbenchError(400, t('baseHash가 필요함', 'baseHash is required'))
     return deleteComment(recordsRoot(req.params.rid), req.params.target, req.params.id, baseHash)
   })
+  /** 라이브러리 논문의 기록(paper-<키>)이면 그 PDF (설정의 PDF 폴더에 있다, 11/29). 키는 기록 파일의 rw-source(<키>.pdf)에서 읽는다 */
+  const libraryPdf = (rid: string, f: C.CommentFile): string | undefined => {
+    if (rid !== LIBRARY_RID || !f.target.startsWith('paper-')) return undefined
+    try { return paperPdfFile(registry, f.source?.replace(/\.pdf$/i, '') ?? f.target.slice('paper-'.length)) } catch { return undefined }
+  }
   /** 질문 · 지시를 맥의 Claude에게 넘기고, 답이 오면 그 아래에 덧붙인다. 답이 올 때까지(몇 분) 기다렸다가 고친 파일을 돌려준다 */
   async function answerWithClaude(rid: string, target: string, id: string): Promise<C.CommentFile> {
     const root = recordsRoot(rid)
@@ -104,13 +110,14 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
     if (chats && !opts.ask && (rid !== LIBRARY_RID || ctx.registry.libraryPath) && !readAiKey(ctx.registry.configDir)) {
       const repo = repoPath(rid)
       const source = commentSourceFile(root, f)
+      const pdf = libraryPdf(rid, f)
       const last = q.answers.at(-1)
       const called = calledAgent(q.body ?? '')
       chats.forRecord(rid, { target, id }, {
         kind: q.kind as '질문' | '지시',
         title: (q.body || q.quote || f.title).split('\n')[0]!.slice(0, 60),
         shown: q.body || q.quote || f.title,
-        first: recordChatPrompt(f, id, source ? path.relative(repo, source) : undefined),
+        first: recordChatPrompt(f, id, pdf ?? (source ? path.relative(repo, source) : undefined)),
         ...(last?.by === C.USER_ANSWER_BY && { reply: { shown: last.body, prompt: t(`연구자가 기록에 이어 썼습니다:\n${last.body}`, `The researcher wrote more in the record:\n${last.body}`) } }),
         count: q.answers.length,
         // 글에서 이름으로 부른 에이전트가 답한다. 이름이 없으면 기본 에이전트
@@ -123,6 +130,13 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
     asking.add(key)
     try {
       const repo = repoPath(rid)
+      // 라이브러리 논문은 PDF가 있는 폴더에서 묻는다 (11/29 전 논문 정리와 같게)
+      const pdf = libraryPdf(rid, f)
+      if (pdf) {
+        const cwd = path.dirname(pdf), name = path.basename(pdf)
+        const answer = await (opts.ask ?? questionRunner(ctx.registry.configDir))({ cwd, file: pdf, prompt: askPrompt(f, id, { repo: cwd, file: name, rules: projectRules(repo) }) })
+        return appendAnswer(root, target, id, opts.ask ? 'claude' : answeredBy(ctx.registry.configDir), answer)
+      }
       let file: string | undefined
       if (target.startsWith('paper-') && f.source && rid !== LIBRARY_RID) {
         const wb = wbOf(rid)

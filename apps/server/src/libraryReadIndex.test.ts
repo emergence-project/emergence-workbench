@@ -100,7 +100,7 @@ describe('library L4 incremental reads', () => {
 
   it('refreshes bib, comments, project bib, PDF placeholders and absolute PDF paths in both paper APIs', async () => {
     const bib = write('references.bib', '@article{paper,title={Before},eprint={1234.56789}}\n')
-    const comment = write('comments/paper/q.md', '---\nkind: 질문\nstate: 대기\n---\nWhy?\n')
+    const comment = write('workbench/comments/paper-paper.md', '# 코멘트 · 논문 Before\n\n## c-20261005-1200 · 질문 · 전체\n- 상태: 대기\n\nWhy?\n')
     const pdf = path.join(tmp, 'outside.pdf')
     write('papers.yaml', `paper: {pdf: ${pdf}}\n`)
     expect((await get('/api/papers/brief')).stats).toMatchObject({ noPdf: 1, unlinked: 1 })
@@ -108,7 +108,7 @@ describe('library L4 incremental reads', () => {
     refresh(); await get('/api/papers/brief')
     expect(read.mock.calls.filter(([f]) => [bib, comment].includes(String(f)))).toHaveLength(0)
     write('references.bib', '@article{paper,title={After},eprint={1234.56789}}\n@book{book,title={Book}}\n')
-    write('comments/paper/q.md', '---\nkind: 질문\nstate: 답함\n---\nAnswer\n')
+    write('workbench/comments/paper-paper.md', '# 코멘트 · 논문 Before\n\n## c-20261005-1200 · 질문 · 전체\n- 상태: 답함\n\nWhy?\n\n### 답 · claude · 2026-10-05 12:10\nAnswer\n')
     fs.writeFileSync(path.join(repo, 'refs.bib'), '@article{paper,title={Project entry}}\n')
     fs.writeFileSync(path.join(tmp, '.outside.pdf.icloud'), '')
     refresh()

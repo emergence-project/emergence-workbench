@@ -7,12 +7,10 @@ import * as C from '@rw/core/contract/papers'
 import { parseBody, replies } from '../contract.js'
 import fs from 'node:fs'
 import path from 'node:path'
-import { answeredBy, askPrompt, questionRunner } from '../ask.js'
-import { addPaperNote, appendPaperAnswer, deletePaperNote, readPaperComments, updatePaperNote } from '../paperComments.js'
 import { addPaper, addPaperFile, addPaperPdf, findArxiv, setEprint } from '../paperAdd.js'
 import { searchPapers } from '../paperSearch.js'
 import { peekPaper, peekPdf } from '../paperPeek.js'
-import { cloudOf, libraryBibEntries, markOpened, paperPdfFile, readyPaperPdf, setPaperProjects, detex } from '../papers.js'
+import { cloudOf, libraryBibEntries, markOpened, readyPaperPdf, setPaperProjects } from '../papers.js'
 import { WorkbenchError } from '../workbench.js'
 import { otherPdfFolders } from '../meSync.js'
 import type { RouteContext } from './context.js'
@@ -21,9 +19,6 @@ import { t } from '../i18n.js'
 export function registerPapers(app: FastifyInstance, ctx: RouteContext): void {
   const { registry, opts } = ctx
   const libOf = () => { const lib = registry.libraryPath; if (!lib) throw new WorkbenchError(400, t('공유 라이브러리가 설정되지 않았습니다', 'No shared library is set')); return lib }
-  const titleOf = (lib: string, key: string) => { const e = libraryBibEntries(lib).find((x) => x.key === key); if (!e) throw new WorkbenchError(404, t(`references.bib에 없는 키: ${key}`, `Key not in references.bib: ${key}`)); return t(`논문 ${detex(e.title ?? key)}`, `Paper ${detex(e.title ?? key)}`) }
-  const read = (key: string) => { const lib = libOf(); return readPaperComments(lib, key, titleOf(lib, key)) }
-  const asking = new Set<string>()
   /** 라이브러리 bib의 논문 목록: 관련 프로젝트, PDF 위치(이 맥 · 클라우드 · 없음), 코멘트 수 */
   app.get<{ Querystring: { subjectPrefix?: string } }>('/api/papers', replies(C.PaperList), async (req): Promise<C.PaperList> => {
     const list = ctx.libraryReads.papers()
@@ -87,34 +82,5 @@ export function registerPapers(app: FastifyInstance, ctx: RouteContext): void {
     registry.setPdfFolders(parseBody(C.SetPdfFoldersBody, req.body).folders)
     return folders()
   })
-
-  /** 논문의 코멘트 · 질문 · 하이라이트 (shared-library/comments/<키>/<id>.md) */
-  app.get<{ Params: { key: string } }>('/api/papers/:key/comments', replies(C.PaperCommentFile), async (req): Promise<C.PaperCommentFile> => read(req.params.key))
-  app.post<{ Params: { key: string } }>('/api/papers/:key/comments', replies(C.PaperNoteAdded), async (req): Promise<C.PaperNoteAdded> => {
-    const lib = libOf()
-    titleOf(lib, req.params.key)
-    const { id } = addPaperNote(lib, req.params.key, parseBody(C.NewPaperNoteBody, req.body))
-    return { id, file: read(req.params.key) }
-  })
-  app.patch<{ Params: { key: string; id: string } }>('/api/papers/:key/comments/:id', replies(C.PaperCommentFile), async (req): Promise<C.PaperCommentFile> => {
-    const { baseHash, ...change } = parseBody(C.PaperNoteChangeBody, req.body)
-    updatePaperNote(libOf(), req.params.key, req.params.id, change, baseHash); return read(req.params.key)
-  })
-  app.delete<{ Params: { key: string; id: string }; Querystring: { baseHash?: string } }>('/api/papers/:key/comments/:id', replies(C.PaperCommentFile), async (req): Promise<C.PaperCommentFile> => {
-    deletePaperNote(libOf(), req.params.key, req.params.id, req.query.baseHash); return read(req.params.key)
-  })
-  /** 질문을 맥의 Claude에게 넘기고, 답이 오면 그 파일 끝에 덧붙인다 (PDF가 클라우드에만 있으면 읽는 동안 받아 온다) */
-  app.post<{ Params: { key: string; id: string } }>('/api/papers/:key/comments/:id/answer', replies(C.PaperCommentFile), async (req): Promise<C.PaperCommentFile> => {
-    const { key, id } = req.params
-    const f = read(key)
-    if (!f.comments.some((c) => c.id === id && c.kind === '질문')) throw new WorkbenchError(404, t(`질문이 없음: ${id}`, `No such question: ${id}`))
-    if (asking.has(`${key}/${id}`)) throw new WorkbenchError(409, t('Claude가 이미 이 질문에 답을 쓰고 있습니다', 'Claude is already writing an answer to this question'))
-    asking.add(`${key}/${id}`)
-    try {
-      const pdf = paperPdfFile(registry, key)
-      const answer = await (opts.ask ?? questionRunner(registry.configDir))({ cwd: path.dirname(pdf), file: pdf, prompt: askPrompt(f, id, { repo: path.dirname(pdf), file: path.basename(pdf) }) })
-      appendPaperAnswer(libOf(), key, id, opts.ask ? 'claude' : answeredBy(registry.configDir), answer)
-      return read(key)
-    } finally { asking.delete(`${key}/${id}`) }
-  })
+  // 논문의 기록(메모 · 질문 · 하이라이트)은 라이브러리 기록 API(/api/researches/_library/comments/paper-<키>)로 읽고 쓴다 (11/29, routes/comments.ts)
 }

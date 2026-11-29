@@ -219,8 +219,8 @@ export function App() {
     invalidation.add(invalidationKeys(e)); slowInvalidation.add(slowInvalidationKeys(e))
     // 공용 라이브러리(개념노트·그림·논문)는 어느 프로젝트의 것도 아니다: 지금 화면을 잠깐 모았다가 다시 읽는다
     if (e.type === 'library') {
-      // 개념노트 기록 파일(workbench/comments/concept-<id>.md)이 바뀌면 열린 기록 패널 · 본문 칠도 다시 읽는다
-      const record = e.part === 'records' && /^workbench\/comments\/(concept-[^/]+)\.md$/.exec(e.file)
+      // 개념노트 · 논문 기록 파일(workbench/comments/concept-<id>.md · paper-<키>.md)이 바뀌면 열린 기록 패널 · 본문 · PDF 칠도 다시 읽는다
+      const record = e.part === 'records' && /^workbench\/comments\/((?:concept|paper)-[^/]+)\.md$/.exec(e.file)
       if (record) commentsChanged(LIBRARY_RID, record[1]!)
       bumpHome(); return
     }

@@ -136,7 +136,7 @@ export function PaperInfo({ paper, projects, ctx, opened, onSaved }: { paper: Pa
           </div>
         </div>
         <div className="rs-field">
-          <div className="rs-label">{t('코멘트', 'Comments')}</div>
+          <div className="rs-label">{t('기록', 'Records')}</div>
           <p className="muted">{paper.comments ? t(`${paper.comments}개${paper.waiting ? ` · 답 기다리는 질문 ${paper.waiting}` : ''}`, `${paper.comments}${paper.waiting ? ` · questions awaiting answers ${paper.waiting}` : ''}`) : t('아직 없음', 'None yet')}</p>
         </div>
         <div className="rs-field pl-rs-path">

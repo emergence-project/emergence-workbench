@@ -129,14 +129,13 @@
 .pl-folder-add input { flex: 1; min-width: 0; height: var(--input-h); padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); font: inherit; color: var(--text); }
 .pl-folder-add .btn { flex: none; height: var(--input-h); }
 
-/* 논문 하나 열기: 가운데 PDF, 오른쪽 정보 | 코멘트 */
+/* 논문 하나 열기: 가운데 PDF, 오른쪽 사이드바 정보 · 기록 (오른쪽 레일로 고른다) */
 .stage.pl.pl-open { grid-template-columns: minmax(0, 1fr) 380px; }
 .pl-open .pane-head .muted { white-space: nowrap; flex: none; }
 .pl-open .pl-rs { display: flex; flex-direction: column; min-height: 0; }
 .pl-open .pl-rs .rs-col { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.pl-open .pl-rs .ctx-comments { flex: 1; max-height: none; border-bottom: 0; }
-.pl-open .cmt-head { flex-wrap: wrap; }
-.pl-open .cmt-head .cmt-kind, .pl-open .cmt-head .cmt-state { white-space: nowrap; }
+/* 숨긴 기록 칸 (정보를 보는 동안에도 내려 두지 않는다, AgentSide.tsx InfoOrAgent) */
+.pl-open .pl-rs .rs-col[hidden] { display: none; }
 /* 카드 정렬: 넷이라 고르기 상자 (10/30 규칙 "넷 이상은 고르기 상자") */
 .pl-pick { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .pl-pick .mini-select { max-width: none; }

@@ -17,10 +17,10 @@ const BIB = `@article{old2001, title = {Old}, author = {A, B}, year = {2001}, ep
 describe('논문 첫 화면 (GET /api/papers/brief)', () => {
   it('세는 조건이 목록의 거르기와 같고, 최근 더한 것은 bib 끝부터', async () => {
     const lib = path.join(tmp, 'brief-papers')
-    fs.mkdirSync(path.join(lib, 'comments', 'new2024'), { recursive: true })
+    fs.mkdirSync(path.join(lib, 'workbench', 'comments'), { recursive: true })
     fs.writeFileSync(path.join(lib, 'references.bib'), BIB)
-    fs.writeFileSync(path.join(lib, 'comments', 'new2024', 'q-1.md'), '---\nid: q-1\nkind: 질문\nstate: 답함\n---\nwhy?\n\n> claude: because\n')
-    fs.writeFileSync(path.join(lib, 'comments', 'new2024', 'q-2.md'), '---\nid: q-2\nkind: 질문\nstate: 끝냄\n---\nok\n')
+    // 논문 기록 (11/29~ workbench/comments/paper-<키>.md)
+    fs.writeFileSync(path.join(lib, 'workbench', 'comments', 'paper-new2024.md'), '# 코멘트 · 논문 new2024\n\n## c-20261005-1200 · 질문 · 전체\n- 상태: 답함\n\nwhy?\n\n### 답 · claude · 2026-10-05 12:10\nbecause\n\n## c-20261005-1201 · 질문 · 전체\n- 상태: 끝냄\n\nok\n')
     app.registry.setLibrary(lib)
     // 예제 연구 bib에 있는 키는 그 프로젝트에 묶인다
     fs.writeFileSync(path.join(repo, 'refs.bib'), '@article{book2010, title={B}, year={2010}}\n')

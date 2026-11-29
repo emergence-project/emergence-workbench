@@ -1,10 +1,9 @@
 /**
- * 논문 라이브러리 API의 계약 (shared-library/references.bib · papers.yaml · comments/<키>/, 서버 routes/papers.ts · 화면 api/papers.ts).
+ * 논문 라이브러리 API의 계약 (shared-library/references.bib · papers.yaml, 서버 routes/papers.ts · 화면 api/papers.ts).
  * 논문 분류(/papers/:key/subjects)는 subjects.ts에 있다.
  * 파일 형식은 docs/repo-format.md, 여기는 앱 서버와 화면 사이의 모양이다.
  */
 import { z } from 'zod'
-import { CommentFile, CommentState, HighlightColor } from './comments.js'
 import { BibEntry } from './research.js'
 
 export const PDF_WHERE = ['local', 'cloud', 'none'] as const
@@ -75,15 +74,8 @@ export const EprintSet = z.object({ key: z.string(), eprint: z.string() }).stric
 /** PUT /papers/:key/projects */
 export const PaperProjects = z.object({ projects: z.array(z.string()) }).strict()
 
-/** 논문 하이라이트. 쪽은 1부터, 사각형은 화면 좌표(왼쪽 위 원점 [x, y, w, h]) */
-export const PaperHighlight = z.object({ id: z.string(), page: z.number(), rects: z.array(z.array(z.number())), pageHeight: z.number(), color: HighlightColor, quote: z.string().optional() }).strict()
-/** 논문의 코멘트 파일: 연구노트 PDF와 같은 모양 + 하이라이트, 코멘트마다 남긴 프로젝트 */
-export const PaperCommentFile = CommentFile.extend({ highlights: z.array(PaperHighlight), projects: z.record(z.string(), z.string()) }).strict()
-/** POST /papers/:key/comments */
-export const PaperNoteAdded = z.object({ id: z.string(), file: PaperCommentFile }).strict()
-
 // ---------- 요청 ----------
-// 있는 프로젝트인지, 폴더가 있는지, 번호 모양, 종류(메모 · 코멘트 · 질문 · 하이라이트)와 하이라이트의 쪽·자리는 서버가 본다.
+// 있는 프로젝트인지, 폴더가 있는지, 번호 모양은 서버가 본다.
 
 export const SetPaperProjectsBody = z.object({ projects: z.array(z.string()) })
 /** id: arXiv 번호나 DOI */
@@ -111,18 +103,6 @@ export const PaperOpened = z.object({ ok: z.literal(true) }).strict()
 /** GET /papers/search?q=. offline = 인터넷 찾기가 모두 실패 */
 export const PaperSearch = z.object({ drive: z.array(PaperDriveHit), web: z.array(PaperWebHit), offline: z.boolean() }).strict()
 export const SetPdfFoldersBody = z.object({ folders: z.array(z.string()) })
-/** 종류가 없으면 코멘트. 화면은 노트 기록과 같은 종류 이름을 보내므로 종류는 글로 받고 서버가 거른다 */
-export const NewPaperNoteBody = z.object({
-  kind: z.string().optional(),
-  text: z.string().optional(),
-  page: z.number().optional(),
-  rects: z.array(z.array(z.number())).optional(),
-  pageHeight: z.number().optional(),
-  quote: z.string().optional(),
-  color: HighlightColor.optional(),
-  project: z.string().optional(),
-})
-export const PaperNoteChangeBody = z.object({ state: CommentState.optional(), color: HighlightColor.optional(), baseHash: z.string() })
 
 export type PdfWhere = (typeof PDF_WHERE)[number]
 export type CloudKind = (typeof CLOUD_KINDS)[number]
@@ -143,9 +123,6 @@ export type PaperProjects = z.infer<typeof PaperProjects>
 export type ArxivCandidate = z.infer<typeof ArxivCandidate>
 export type ArxivCandidates = z.infer<typeof ArxivCandidates>
 export type EprintSet = z.infer<typeof EprintSet>
-export type PaperHighlight = z.infer<typeof PaperHighlight>
-export type PaperCommentFile = z.infer<typeof PaperCommentFile>
-export type PaperNoteAdded = z.infer<typeof PaperNoteAdded>
 export type SetPaperProjectsBody = z.input<typeof SetPaperProjectsBody>
 export type SetPaperInterestsBody = z.input<typeof SetPaperInterestsBody>
 export type AddPaperBody = z.input<typeof AddPaperBody>
@@ -153,5 +130,3 @@ export type PaperDriveHit = z.infer<typeof PaperDriveHit>
 export type PaperWebHit = z.infer<typeof PaperWebHit>
 export type PaperSearch = z.infer<typeof PaperSearch>
 export type SetPdfFoldersBody = z.input<typeof SetPdfFoldersBody>
-export type NewPaperNoteBody = z.input<typeof NewPaperNoteBody>
-export type PaperNoteChangeBody = z.input<typeof PaperNoteChangeBody>

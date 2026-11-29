@@ -1,16 +1,11 @@
-/** PDF · 노트 기록 화면 (코멘트 달 수 있는 PDF, 쓰기 창, 목록, 맥락 칸). 대상 이름과 읽어 둔 기록은 commentStore.ts */
-import { Author } from './Author'
+/** PDF · 노트 기록 화면 (코멘트 달 수 있는 PDF, 본문 고른 글 메뉴). 목록과 입력란은 오른쪽 사이드바 기록 칸(RecordsPanel.tsx), 대상 이름과 읽어 둔 기록은 commentStore.ts */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { commentsApi, ConflictError, papersApi, type CommentEntry, type CommentFile, type CommentKind, type PaintColor, type NoteHighlight, type PdfBox } from './api'
+import { LIBRARY_RID } from '@rw/core'
+import { commentsApi, ConflictError, type CommentFile, type PaintColor, type NoteHighlight, type PdfBox } from './api'
 import { PdfView, type PdfMark, type PdfPaint, type PdfSelection } from './PdfView'
-import { MemoText } from './memo'
-import { onListKey } from './listInput'
-import { SendBox } from './SendArea'
 import { Icon } from './icons'
-import { AskButton } from './AskButton'
 import type { LearnFrom } from './api'
-import { askConfirm } from './askText'
-import { RecordContext, openRecordComposer, setRecordSelectionDraft, clearRecordComposerRequest, useRecordComposerRequest, type RecordDraft, type RecordSelection } from './RecordContext'
+import { RecordContext, openRecordComposer, setRecordSelectionDraft, type RecordDraft, type RecordSelection } from './RecordContext'
 import { PaintDots, RecordMenu } from './RecordMenus'
 import { useHighlightColor } from './ui'
 import { useRecordSelection } from './recordSelection'
@@ -19,17 +14,9 @@ import { quotedRecordHighlights } from './recordHelpers'
 import { useRightMode } from './noteScreen'
 import { shown, t } from './i18n'
 import { kindLabel, stateLabel } from './recordLabels'
-import { qk } from './queries'
-import { useQueryClient } from '@tanstack/react-query'
-import { useUnpublished } from './RecordsPublish'
-import { readingGroups, readingMarkdown } from './reading'
-import { ReadingCard } from './ReadingCard'
 import { recordWrites, useRecordActions, type RecordWrites } from './useRecordActions'
-export { type CommentTarget, paperTarget, topicTarget, taskTarget, manuscriptTarget, noteTarget, targetOfTab, LIBRARY, libraryPaperTarget, backend, keyOf, patch, load, commentsChanged, bumpPending, revealComment, useSlot, usePendingTick, OPEN_CONTEXT, asking, askErrors, askKey, useAskTick, askClaude } from './commentStore'
-import { type CommentTarget, LIBRARY, keyOfPaper, backend, keyOf, patch, load, bumpPending, revealComment, useSlot, OPEN_CONTEXT, openRecordsSidebar, asking, askErrors, askKey, useAskTick, askClaude } from './commentStore'
-/** PDF · 노트 기록의 화면: 코멘트 달 수 있는 PDF, 쓰기 창, 목록, 맥락 칸. 대상과 읽어 둔 기록은 commentStore.ts */
-
-interface Draft { kind: CommentKind; page?: number; sel: PdfSelection | null; quote?: string; color?: PaintColor; line?: number; prefix?: string; suffix?: string }
+export { type CommentTarget, paperTarget, topicTarget, taskTarget, manuscriptTarget, noteTarget, targetOfTab, libraryPaperTarget, backend, keyOf, patch, load, commentsChanged, bumpPending, revealComment, useSlot, usePendingTick, OPEN_CONTEXT, asking, askErrors, askKey, useAskTick, askClaude } from './commentStore'
+import { type CommentTarget, backend, keyOf, patch, load, useSlot, openRecordsSidebar } from './commentStore'
 
 /** 코멘트를 달 수 있는 PDF. PdfTab·원고 PDF·자료 보기가 PdfView 대신 쓴다 */
 export function CommentablePdf({ rid, target, url, highlight, onPick, remember, sideToc }: {
@@ -48,10 +35,10 @@ export function CommentablePdf({ rid, target, url, highlight, onPick, remember, 
   }))
   const revealed = slot.reveal && (byId.get(slot.reveal.id) ?? slot.file?.highlights.find((h) => h.id === slot.reveal!.id))
   const reveal = revealed?.page ? { page: revealed.page, y: revealed.rects[0]?.[1] ?? 0, nonce: slot.reveal!.nonce } : null
-  const library = rid === LIBRARY
+  // 라이브러리 논문: 글을 고르지 않고 남긴 기록은 쪽이 아니라 논문 전체에 대한 것
+  const library = rid === LIBRARY_RID
   const show = (draft: RecordDraft = {}, question = false) => {
     openRecordComposer(rid, target, draft, question ? { text: '', kind: '질문' } : undefined)
-    if (library) window.dispatchEvent(new Event(OPEN_CONTEXT))
   }
   const open = (page: number, sel: PdfSelection | null, question = false) => show({
     page: sel?.page ?? (library ? undefined : page),
@@ -63,7 +50,7 @@ export function CommentablePdf({ rid, target, url, highlight, onPick, remember, 
   const pending = comments.filter((c) => c.kind === '질문' && c.state === '대기').length
   return (
     <PdfView rootRef={owner} url={url} highlight={highlight} onPick={onPick} marks={marks} reveal={reveal} remember={remember} sideToc={sideToc}
-      onMark={(id) => { patch(key, { active: id }); openRecordsSidebar(rid) }}
+      onMark={(id) => { patch(key, { active: id }); openRecordsSidebar() }}
       paints={paint.paints} paintMenu={paint.menu}
       onSelectionDefault={(sel, clear) => { void paint.add(sel, color); clear() }}
       tools={({ page, sel, clearSel }) => <>
@@ -74,7 +61,7 @@ export function CommentablePdf({ rid, target, url, highlight, onPick, remember, 
         <button className="pdf-tool labeled" data-ui="코멘트 단추" title={sel ? t('고른 글에 코멘트', 'Comment on the selected text') : library ? t('논문 전체에 코멘트 — 글을 끌어 고르면 그 부분에', 'Comment on the whole paper. Select text to comment on that part') : t(`${page}쪽에 코멘트 — 글을 끌어 고르면 그 부분에`, `Comment on page ${page}. Select text to comment on that part`)}
           onClick={() => { open(page, sel); clearSel() }}><span className="ico">{Icon.comment}</span> <span className="pdf-tool-label">{t('코멘트', 'Comment')}</span></button>
         <button className={`pdf-tool count${mode === 'records' ? ' on' : ''}`} data-ui="코멘트 목록 단추" title={t('이 PDF의 기록 목록', 'Records for this PDF')} aria-pressed={mode === 'records'}
-          onClick={() => openRecordsSidebar(rid)}>
+          onClick={() => openRecordsSidebar()}>
           {comments.length}{pending > 0 && <span className="pdf-pending" title={t(`답을 기다리는 질문 ${pending}`, `Questions awaiting an answer: ${pending}`)}>{pending}</span>}
         </button>
       </>}
@@ -147,14 +134,12 @@ function usePaint(rid: string, target: CommentTarget, owner: { current: HTMLElem
     const h = highlights.find((x) => x.id === p.id)
     if (!h) {
       const comment = file?.comments.find((entry) => entry.id === p.id)
-      return comment ? <button onClick={() => { close(); patch(key, { active: comment.id }); openRecordsSidebar(rid) }}><span className="ico">{Icon.comment}</span> {t('코멘트 보기', 'View comment')}</button> : null
+      return comment ? <button onClick={() => { close(); patch(key, { active: comment.id }); openRecordsSidebar() }}><span className="ico">{Icon.comment}</span> {t('코멘트 보기', 'View comment')}</button> : null
     }
     return <>
       <PaintDots color={h.color} action="바꾸기" disabled={busy} onChange={(color) => {
         close()
-        if (color !== h.color && file) void mutate(() => rid === LIBRARY
-          ? papersApi.updateComment(keyOfPaper(target.target), h.id, { color }, file.hash)
-          : commentsApi(rid).update(target.target, h.id, { color, baseHash: file.hash }))
+        if (color !== h.color && file) void mutate(() => commentsApi(rid).update(target.target, h.id, { color, baseHash: file.hash }))
       }} />
       <span className="record-separator" />
       <button onClick={() => { close(); onComment(h) }}><span className="ico">{Icon.comment}</span> {t('코멘트 달기', 'Add comment')}</button>
@@ -168,192 +153,6 @@ function usePaint(rid: string, target: CommentTarget, owner: { current: HTMLElem
     </>
   }
   return { paints, add, menu, busy }
-}
-
-const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n)}…` : t)
-
-export function Composer({ rid, target, draft, onClose, onSaved }: { rid: string; target: CommentTarget; draft: Draft; onClose(): void; onSaved(id: string): void }) {
-  const [text, setText] = useState('')
-  /** 고른 글이 있으면 메모와 질문을 한 칸에서 함께 쓴다 (10/30 "고른 곳에 질문과 메모를 같이"). 둘은 같은 자리를 가리키는 기록 둘로 저장한다 */
-  const [ask, setAsk] = useState('')
-  const [kind, setKind] = useState<CommentKind>(draft.kind)
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
-  const area = useRef<HTMLTextAreaElement>(null)
-  const askArea = useRef<HTMLTextAreaElement>(null)
-  const quote = draft.sel?.text ?? draft.quote
-  useEffect(() => { (quote && draft.kind === '질문' ? askArea : area).current?.focus() }, [draft, quote])
-  useEffect(() => { setKind(draft.kind) }, [draft])
-  const empty = !text.trim() && !ask.trim() && !quote
-  const save = async () => {
-    if (busy || empty) return
-    setBusy(true)
-    try {
-      const at = {
-        title: target.title, source: target.source, page: draft.page,
-        rects: draft.sel?.rects, pageHeight: draft.sel?.pageHeight, quote,
-        color: draft.color, line: draft.line, prefix: draft.prefix, suffix: draft.suffix,
-      }
-      const parts: [CommentKind, string][] = []
-      if (!quote) parts.push([kind, text])
-      else { if (text.trim() || !ask.trim()) parts.push(['메모', text]); if (ask.trim()) parts.push(['질문', ask]) }
-      let last = ''
-      for (const [k, body] of parts) last = await backend(rid).add(target.target, { kind: k, ...at, text: body })
-      await load(rid, target.target)
-      bumpPending()
-      onSaved(last)
-      onClose()
-      // 질문은 답이 붙는 맥락 칸을 연다. 맥의 Claude가 언제 답할지는 설정 › 에이전트 › 질문 · 지시 처리를 따른다 (서버가 받음, 10/28 피드백 22:19)
-      if (parts.some(([k]) => k === '질문')) window.dispatchEvent(new Event(OPEN_CONTEXT))
-    } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
-  }
-  const keys = (set: (v: string) => void) => (e: React.KeyboardEvent<HTMLTextAreaElement>) => { onListKey(e, set) }
-  // ⌘↵ · Esc는 칸 전체에서: 종류 단추로 옮겨 간 뒤에도 (11/19 피드백 09:04)
-  const formKeys = (e: React.KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-  return (
-    <SendBox className={`pdf-pop composer ${kind === '질문' && !quote ? 'question' : 'comment'}`} data-ui="코멘트 쓰기" onSend={() => void save()} onKeyDown={formKeys}>
-      <div className="pdf-pop-head">{quote ? <b>{t('메모 · 질문', 'Note · question')}</b> : <div className="segmented small" role="group" aria-label={t('기록 종류', 'Record kind')}>
-        {(['메모', '질문'] as const).map((k) => <button key={k} type="button" className={kind === k || (kind === '코멘트' && k === '메모') ? 'on' : ''} aria-pressed={kind === k || (kind === '코멘트' && k === '메모')} onClick={() => setKind(k)}>{kindLabel(k)}</button>)}
-      </div>} <span className="muted">{draft.page ? t(`· ${draft.page}쪽`, `· p. ${draft.page}`) : rid === LIBRARY ? t('· 논문 전체', '· Whole paper') : `· ${target.title}`}</span></div>
-      {quote && <blockquote className="cmt-quote" style={draft.color ? { borderColor: `var(--paint-${draft.color})` } : undefined}>{clip(quote, 400)}</blockquote>}
-      {quote && <span className="cmt-field-label">{kindLabel('메모')}</span>}
-      <textarea ref={area} rows={quote ? 2 : 3} value={text} aria-label={quote ? kindLabel('메모') : undefined}
-        placeholder={quote ? t('읽으며 남길 메모', 'A note on this passage') : kind === '질문' ? t('무엇이 궁금한가요? 검산·정리·반례 찾기 같은 부탁도 됩니다 (⌘↵ 저장)', 'What do you want to know? You can also ask for checks, summaries, or counterexamples (⌘↵ to save)') : t('코멘트 (⌘↵ 저장)', 'Comment (⌘↵ to save)')}
-        onChange={(e) => setText(e.target.value)} onKeyDown={keys(setText)} />
-      {quote && <>
-        <span className="cmt-field-label">{kindLabel('질문')}</span>
-        <textarea ref={askArea} rows={2} value={ask} aria-label={kindLabel('질문')} placeholder={t('에이전트에게 물을 것 (검산·정리·반례 찾기도 됩니다)', 'What to ask the agent (checks, summaries, counterexamples too)')}
-          onChange={(e) => setAsk(e.target.value)} onKeyDown={keys(setAsk)} />
-      </>}
-      {err && <div className="banner danger">{err}</div>}
-      <div className="cmt-actions">
-        <span className="muted mono">{quote ? t('하나만 써도 됩니다 · ⌘↵', 'Either one is enough · ⌘↵') : backend(rid).where(target.target)}</span>
-        <span className="sp" />
-        <button className="btn ghost" onClick={onClose}>{t('취소', 'Cancel')}</button>
-        <button className="btn primary" disabled={busy || empty} onClick={() => void save()}>{busy ? t('저장 중…', 'Saving…') : t('저장', 'Save')}</button>
-      </div>
-    </SendBox>
-  )
-}
-
-// ---------- 목록 (맥락 칸·PDF 위 목록) ----------
-
-/** 기록 목록. 고른 곳마다 하이라이트 · 메모 · 질문을 한 묶음으로, 쪽 순서 (reading.ts). onAdd: 묶음에 메모 · 질문 더하기 */
-export function CommentList({ rid, target, onAdd }: { rid: string; target: string; onAdd?(draft: Draft): void }) {
-  const key = keyOf(rid, target)
-  const slot = useSlot(rid, target)
-  const [err, setErr] = useState<string | null>(null)
-  const items = slot.file?.comments ?? []
-  const activeEl = useRef<HTMLDivElement>(null)
-  useEffect(() => { activeEl.current?.scrollIntoView({ block: 'nearest' }) }, [slot.active])
-  useAskTick()
-  const askErr = items.map((c) => askErrors.get(askKey(rid, target, c.id))).find(Boolean)
-
-  const act = async (f: (hash: string) => Promise<CommentFile>) => {
-    setErr(null)
-    try { patch(key, { file: await f(slot.file?.hash ?? '') }); bumpPending() } catch (e) {
-      if (e instanceof ConflictError) { await load(rid, target); setErr(t('그사이 파일이 바뀌어(에이전트의 답 등) 다시 읽었습니다. 한 번 더 눌러 주세요.', "The file changed in the meantime (for example, an agent's answer) and was reloaded. Please click once more.")) } else setErr((e as Error).message)
-    }
-  }
-  const api = backend(rid)
-  if (!slot.file) return <p className="empty cmt-empty">{slot.error ?? t('불러오는 중…', 'Loading…')}</p>
-  const item = (c: CommentEntry, inGroup: boolean) => (
-    <CommentItem key={c.id} c={c} on={slot.active === c.id} ref_={slot.active === c.id ? activeEl : undefined} noQuote={inGroup}
-      asking={asking.has(askKey(rid, target, c.id))} onAsk={() => void askClaude(rid, target, c.id)}
-      onGo={() => revealComment(rid, target, c.id)}
-      onState={(s) => void act((h) => api.setState(target, c.id, s, h))}
-      onDelete={() => void askConfirm({ title: t('이 코멘트를 지울까요?', 'Delete this comment?'), hint: t('달린 답도 함께 지워집니다.', 'Its answers are deleted too.'), ok: t('삭제', 'Delete') }).then((y) => { if (y) void act((h) => api.remove(target, c.id, h)) })} />
-  )
-  const groups = readingGroups(slot.file)
-  if (!groups.length) return <p className="empty cmt-empty" title={t('글을 끌어 고르거나 PDF 툴바의 코멘트로 기록을 남깁니다.', 'Select text or use Comment in the PDF toolbar to add a record.')}>{t('없음', 'None')}</p>
-  return (
-    <div className="cmt-list">
-      {(err ?? askErr) && <div className="banner">{err ?? askErr}</div>}
-      {groups.map((g) => !g.quote ? g.items.map((c) => item(c, false)) : (
-        <ReadingCard key={g.key} g={g} on={g.items.some((c) => c.id === slot.active)} onGo={() => revealComment(rid, target, g.items[0]?.id ?? g.highlightId!)}
-          onAdd={onAdd && (() => onAdd({ kind: '메모', page: g.page, sel: { page: g.page!, rects: g.rects ?? [], text: g.quote! }, color: g.color }))}>{g.items.map((c) => item(c, true))}</ReadingCard>
-      ))}
-    </div>
-  )
-}
-
-function CommentItem({ c, on, ref_, noQuote, asking, onAsk, onGo, onState, onDelete }: {
-  c: CommentEntry; on: boolean; ref_?: React.Ref<HTMLDivElement>; noQuote?: boolean; asking: boolean; onAsk(): void; onGo(): void; onState(s: '대기' | '끝냄'): void; onDelete(): void
-}) {
-  return (
-    <div className={`cmt ${c.kind === '질문' ? 'question' : 'comment'}${on ? ' on' : ''}${c.state === '끝냄' ? ' done' : ''}`} ref={ref_} data-ui="코멘트" data-ui-item={c.id}>
-      <div className="cmt-head">
-        <div className="cmt-meta">
-          <span className="cmt-kind">{c.kind === '질문' ? '?' : <span className="ico">{Icon.comment}</span>} {kindLabel(c.kind)}</span>
-          <button className="cmt-where" title={c.page ? t(`${c.where} · PDF의 그 자리로`, `${c.where} · Go to that spot in the PDF`) : t('노트 전체', 'Whole note')} disabled={!c.page} onClick={onGo}>{shown(c.where)}</button>
-          {c.state && <span className={`cmt-state s-${c.state}`}>{c.state === '대기' ? t('에이전트 대기', 'Waiting for agent') : stateLabel(c.state)}</span>}
-        </div>
-        <div className="cmt-head-actions">
-          {c.kind === '질문' && c.state === '대기' && (
-            <AskButton asking={asking} onAsk={onAsk} />
-          )}
-          {c.kind === '질문' && c.state !== '끝냄' && <button className="btn ghost sm" title={t('이 질문을 끝냄으로', 'Mark this question done')} onClick={() => onState('끝냄')}>{t('끝냄', 'Done')}</button>}
-          {c.kind === '질문' && c.state === '끝냄' && <button className="btn ghost sm" title={t('다시 에이전트 대기로', 'Set back to waiting for agent')} onClick={() => onState('대기')}>{t('다시 열기', 'Reopen')}</button>}
-          {c.answers.length === 0 && <button className="icon-btn hover-actions" title={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} onClick={onDelete}>{Icon.trash}</button>}
-        </div>
-      </div>
-      {c.quote && !noQuote && <blockquote className="cmt-quote" onClick={onGo}>{c.quote}</blockquote>}
-      {c.body && <div className="cmt-body">{c.body}</div>}
-      {c.answers.map((a, i) => (
-        <div key={i} className="cmt-answer">
-          <div className="cmt-answer-head"><span>{t('답', 'Answer')}</span><span className="cmt-answer-by" title={a.by}>· <Author by={a.by} /></span><span className="muted cmt-time">· {a.at}</span></div>
-          {/* 답은 에이전트가 쓴 마크다운(목록·굵게·$수식$)이라 메모처럼 그린다 */}
-          <div className="cmt-body"><MemoText text={a.body} /></div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/** 맥락 칸: 지금 대상의 코멘트. 맥에서 남긴 코멘트를 클라우드의 Claude도 읽게 GitHub에 올릴 수 있다 */
-export function CommentsPanel({ rid, target }: { rid: string; target: CommentTarget }) {
-  const client = useQueryClient()
-  // 기록 탭 맨 위 줄(RecordsPublish)과 같은 자료 (qk.recordsUnpublished: 기록 파일 알림에 다시 받는다)
-  const unpublished = useUnpublished(rid, rid !== LIBRARY).data ?? null
-  const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState<string | null>(null)
-  const [draft, setDraft] = useState<Draft | null>(null)
-  const slot = useSlot(rid, target.target)
-  const request = useRecordComposerRequest()
-  useEffect(() => {
-    if (!request || request.rid !== rid || request.target.target !== target.target) return
-    const a = request.draft
-    setDraft({ kind: request.fill?.kind === '질문' ? '질문' : '메모', ...a, sel: a.page && a.rects ? { page: a.page, rects: a.rects, text: a.quote ?? '', pageHeight: a.pageHeight } : null })
-    clearRecordComposerRequest(request.nonce)
-  }, [request, rid, target.target])
-  const publish = async () => {
-    setBusy(true); setMsg(null)
-    try {
-      const r = await commentsApi(rid).publish()
-      setMsg(r.message)
-      await client.invalidateQueries({ queryKey: qk.recordsUnpublished(rid) })
-    } catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
-  }
-  return (
-    <section className="ctx-comments" data-ui="맥락 칸 코멘트">
-      <div className="pane-head" data-ui="머리줄">
-        <span className="crumb"><b>{rid === LIBRARY ? t('정리', 'Notes') : t('코멘트·질문', 'Comments and questions')}</b>{rid !== LIBRARY && <> · {target.title}</>}</span>
-        <span className="sp" />
-        <button className="icon-btn sm" data-ui="정리 복사" aria-label={t('정리를 Markdown으로 복사', 'Copy notes as Markdown')} data-tip={t('Markdown으로 복사', 'Copy as Markdown')} disabled={!slot.file}
-          onClick={() => { if (slot.file) void navigator.clipboard.writeText(readingMarkdown(target.title, readingGroups(slot.file))).then(() => flash(t('정리를 복사했습니다', 'Copied the notes')), (e: Error) => flash(e.message)) }}>{Icon.copy}</button>
-        <button className={`btn sm${draft ? ' on' : ''}`} data-ui="질문 쓰기 단추" title={t('이 노트·PDF 전체에 대해 Claude에게 질문하거나 부탁합니다 (검산, 정리, 반례 찾기 …)', 'Ask Claude a question or a favor about this whole note or PDF (checks, summaries, counterexamples …)')} aria-pressed={!!draft}
-          onClick={() => setDraft(draft ? null : { kind: '질문', sel: null })}>? {t('질문', 'Question')}</button>
-        {!!unpublished?.length && (
-          <button className="btn sm" data-ui="코멘트 GitHub에 올리기" disabled={busy} title={`${t('이 프로젝트의 코멘트 파일만 커밋해 GitHub에 올려 등록합니다 (클라우드의 Claude가 읽도록)', "Commit only this project's comment files and push them to GitHub (so Claude in the cloud can read them)")}\n${unpublished.join('\n')}`}
-            onClick={() => void publish()}>{busy ? t('등록 중…', 'Pushing…') : t(`코멘트 등록 ${unpublished.length}`, `Push comments ${unpublished.length}`)}</button>
-        )}
-      </div>
-      {msg && <div className="banner">{msg}<span className="sp" /><button className="btn ghost sm" onClick={() => setMsg(null)}>{t('닫기', 'Close')}</button></div>}
-      {draft && <div className="cmt-inline"><Composer rid={rid} target={target} draft={draft} onClose={() => setDraft(null)}
-        onSaved={(id) => patch(keyOf(rid, target.target), { active: id })} /></div>}
-      <CommentList rid={rid} target={target.target} onAdd={setDraft} />
-    </section>
-  )
 }
 
 /** 기록은 본문 바깥에 저장하며 읽기·편집기에서 같은 메뉴를 쓴다. */
@@ -411,7 +210,7 @@ function NoteRecords({ rid, target, source, contentOffset, children }: { rid: st
       onSelect: (selection) => { setSel(selection); if (selection) setActive(null) },
       onHighlight: (id, point) => {
         done()
-        if (slot.file?.comments.some((record) => record.id === id)) { patch(key, { active: id }); openRecordsSidebar(rid) }
+        if (slot.file?.comments.some((record) => record.id === id)) { patch(key, { active: id }); openRecordsSidebar() }
         else setActive({ id, ...point })
       },
     }}><div ref={box} className="note-ask">

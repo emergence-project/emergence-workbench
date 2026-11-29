@@ -158,7 +158,7 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
   const ro = { readOnlyHint: true, openWorldHint: false } as const
   const project = z.string().describe('Project id (from list_projects)')
   /** 기록 도구는 지식 라이브러리(개념노트 기록)도 받는다 (10/18) */
-  const recordsProject = z.string().describe(`Project id (from list_projects), or ${LIBRARY_RID} for concept-note records in the knowledge library (targets concept-<concept id>)`)
+  const recordsProject = z.string().describe(`Project id (from list_projects), or ${LIBRARY_RID} for records in the knowledge library: concept notes (targets concept-<concept id>) and papers (targets paper-<bib key>, page numbers from 1)`)
 
   server.registerTool('rules', {
     title: 'Rules',
@@ -350,7 +350,7 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     inputSchema: {
       project: recordsProject,
       file: z.string().optional().describe('Note file from list_notes (workbench/notes/<name>/note.md, workbench/topics/<topic>/<name>/note.md)'),
-      target: z.string().optional().describe(`Instead of file: project | topic-<id>; with project ${LIBRARY_RID}: concept-<concept id>`),
+      target: z.string().optional().describe(`Instead of file: project | topic-<id>; with project ${LIBRARY_RID}: concept-<concept id> | paper-<bib key>`),
       kind: z.enum(['질문', '메모']).describe('질문 (question for the user) | 메모 (memo)'),
       text: z.string().trim().min(1).describe('What you ask or note (Markdown)'),
       quote: z.string().optional().describe('Text copied exactly from the note to anchor the record'),
@@ -377,7 +377,9 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
       title = `개념노트 ${id}`
       source = `concepts/${id}.md`
     }
-    if (!to) return fail('Pass file (a note from list_notes) or target (project, topic-<id>, or concept-<id> with project _library).')
+    // 논문 기록 (11/29): 파일을 처음 만들면 머리 이름만 적는다. 원래 PDF 이름(rw-source)은 앱이 논문 화면에서 적는다
+    if (rid === LIBRARY_RID && to?.startsWith('paper-')) title = `논문 ${to.slice('paper-'.length)}`
+    if (!to) return fail('Pass file (a note from list_notes) or target (project, topic-<id>, or concept-<id> / paper-<bib key> with project _library).')
     if (!file && /^(note|calc)-/.test(to)) return fail('For a note, pass file (from list_notes) instead of target.')
     const r = await post(base, f, `/api/researches/${enc(rid)}/comments/${enc(to)}`, { kind, title, ...(source && { source }), text: body, ...(quote && { quote }), ...(line && { line }), by: recordAuthor(server.server.getClientVersion()?.name) })
     if (!r.ok) return r.error
