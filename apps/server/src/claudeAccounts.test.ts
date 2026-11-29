@@ -48,6 +48,47 @@ describe('Claude 계정', () => {
     ])
   })
 
+  // 11/30 피드백 「계정」: 한도 가까이 가지 않은 계정은 rate_limit_event에 비율이 없어 목록의 한도가 늘 비었다
+  it('목록을 읽을 때 비었거나 오래된 계정만 뒤에서 채우고, 채우면 알리며, 못 받은 계정은 점점 오래 쉰다', async () => {
+    const a = make()
+    setLimitsFile(path.join(tmp, 'agent-limits.json'))
+    const login = (id: string) => fs.writeFileSync(path.join(a.dirOf(id)!, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: `${id}@example.com` } }))
+    const ok = a.add('Pro').accounts[1]!.id
+    const bad = a.add('Max').accounts[2]!.id
+    login(ok); login(bad)
+    let clock = Date.now()
+    const now = () => clock
+    const asked: string[] = []
+    const read = async (env: Record<string, string>) => {
+      const dir = env.CLAUDE_CONFIG_DIR!
+      asked.push(dir)
+      return dir === a.dirOf(ok) ? { five: { used: 12 }, at: new Date(clock).toISOString() } : undefined
+    }
+    let filled = 0
+    const settle = () => new Promise((r) => setTimeout(r, 10))
+    expect(a.refreshLimits(undefined)).toBe(false)
+    expect(a.refreshLimits(read, () => filled++, 30 * 60_000, now)).toBe(true)
+    expect(a.refreshLimits(read, () => filled++, 30 * 60_000, now)).toBe(false) // 묻는 중에는 다시 묻지 않는다
+    await settle()
+    expect(asked.sort()).toEqual([a.dirOf(ok), a.dirOf(bad)].sort())
+    expect(filled).toBe(1)
+    expect(a.state().accounts.find((x) => x.id === ok)!.limits).toMatchObject({ five: { used: 12 } })
+    // 곧바로 다시 읽으면: 채운 계정은 새것, 못 받은 계정은 쉬는 중 → 묻지 않는다
+    asked.length = 0
+    expect(a.refreshLimits(read, () => filled++, 30 * 60_000, now)).toBe(false)
+    // 31분 뒤: 둘 다 다시 묻는다 (못 받은 계정은 30분 쉼). 못 받은 계정만 이번엔 60분 쉰다
+    clock += 31 * 60_000
+    expect(a.refreshLimits(read, () => filled++, 30 * 60_000, now)).toBe(true)
+    await settle()
+    expect(asked.sort()).toEqual([a.dirOf(ok), a.dirOf(bad)].sort())
+    asked.length = 0
+    clock += 31 * 60_000
+    expect(a.refreshLimits(read, () => filled++, 30 * 60_000, now)).toBe(true)
+    await settle()
+    expect(asked).toEqual([a.dirOf(ok)])
+    setLimitsFile(undefined)
+  })
+
   it('대화 종류마다 계정: 고른 것, 없으면 종류의 계정, Claude가 아니면 없음', () => {
     const a = make()
     const id = a.add('Pro').accounts[1]!.id

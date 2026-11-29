@@ -201,6 +201,32 @@ export class ClaudeAccounts {
     return s.accounts.map((a) => ({ name: a.name, ...(a.plan && { plan: a.plan }), roles: ACCOUNT_ROLES.filter((r) => s.roles[r] === a.id), ...(a.id === here && { here: true }), ...(a.limits && { limits: a.limits }) }))
   }
 
+  private refreshing?: Promise<unknown>
+  /** 계정마다 다음에 물어도 되는 때와 그때의 기다림 (못 받으면 기다림을 두 배로, 6시간까지) */
+  private nextTry = new Map<string, { at: number; wait: number }>()
+  /**
+   * 한도가 비었거나 every보다 오래된 로그인한 Claude 계정만 뒤에서 /usage 자료로 채운다 (11/30 피드백 「계정」: 계정 목록이 비어 있었다).
+   * 대화 중의 rate_limit_event는 값이 바뀔 때 한 창씩, 비율(utilization)은 한도 가까이에서만 실어 와서, 한도에서 먼 계정은 /usage를 치기 전까지 늘 비었다.
+   * 기다리지 않는다 (계정마다 Claude Code를 잠깐 띄움, 토큰은 쓰지 않음). 못 받은 계정은 every부터 두 배씩 6시간까지 쉬었다 다시 묻는다.
+   * 하나라도 채우면 filled를 부른다 (화면에 알림). true = 물음을 시작함
+   */
+  refreshLimits(read: ((env: Record<string, string>) => Promise<Limits | undefined>) | undefined, filled?: () => void, every = 30 * 60_000, now = () => Date.now()): boolean {
+    if (!read || this.kind !== 'claude' || this.refreshing) return false
+    const t0 = now()
+    const due = this.state().accounts.filter((a) => a.login && (!a.limits || t0 - Date.parse(a.limits.at) > every) && (this.nextTry.get(a.id)?.at ?? -Infinity) <= t0)
+    if (!due.length) return false
+    this.refreshing = Promise.all(due.map(async (a) => {
+      const dir = this.dirOf(a.id) ?? this.spec.defaultDir(this.opts.home)
+      const got = await read({ [this.spec.envVar]: dir }).catch(() => undefined)
+      const prev = this.nextTry.get(a.id)
+      if (got) { saveClaudeLimits(dir, got); this.nextTry.set(a.id, { at: now() + every, wait: every }); return true }
+      const wait = prev ? Math.min(prev.wait * 2, 6 * 60 * 60_000) : every
+      this.nextTry.set(a.id, { at: now() + wait, wait })
+      return false
+    })).then((r) => { if (r.some(Boolean)) filled?.() }).catch(() => undefined).finally(() => { this.refreshing = undefined })
+    return true
+  }
+
   /** 계정을 더하고 로그인을 시작한다. 처음 더한 계정은 중앙 · 피드백 답변에 쓴다 (11/16 사용자 선택) */
   add(name: string): State {
     if (!this.cli()) throw new WorkbenchError(409, t(`이 컴퓨터에 ${this.spec.name}가 없어 계정을 더하지 못합니다`, `${this.spec.name} is not on this computer, so an account cannot be added`))

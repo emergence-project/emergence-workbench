@@ -2,12 +2,14 @@
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/claudeAccounts'
 import type { ClaudeAccounts } from '../claudeAccounts.js'
+import type { AgentRunner } from '../agentRun.js'
 import { parseBody, replies } from '../contract.js'
 import { setDeviceAccounts, setDeviceLogout } from '../devices.js'
 
 /** sample: 예제 모드 · 시험이면 이 컴퓨터의 실제 계정을 보이지 않는다 (그림 · CI 산출물에 남지 않게) */
 /** Codex 계정 (11/20 시안 4절)은 같은 모양으로 /api/codex-accounts에 */
-export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAccounts, sample: boolean): void {
+/** usage = 계정마다 Claude Code 사용량 묻기 (agentRunner.ts의 usageOf): 목록을 읽을 때 비었거나 오래된 한도를 뒤에서 채우고, 채우면 화면에 알린다 (refreshLimits) */
+export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAccounts, sample: boolean, usage?: AgentRunner['usage'], changed?: () => void): void {
   // 예제 한도: 첫 계정은 반쯤, 둘째는 80%를 넘겨 주황, 셋째부터 아직 모름 (그림에 막대가 보이게)
   const LIMITS: (C.ClaudeAccountRow['limits'])[] = [
     { five: { used: 34, resetsAt: '2026-10-21T14:00:00.000Z' }, week: { used: 62, resetsAt: '2026-10-24T00:00:00.000Z' }, at: '2026-10-21T10:00:00.000Z' },
@@ -21,7 +23,10 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
   // 기기 로그아웃: 더한 계정을 뺀다 (기본 계정은 이 컴퓨터의 Claude Code · Codex 로그인이라 둔다)
   if (!sample) setDeviceLogout(accounts.kind, () => { for (const a of accounts.state().accounts) if (a.id !== C.DEFAULT_ACCOUNT) accounts.remove(a.id) })
   const base = accounts.kind === 'codex' ? '/api/codex-accounts' : '/api/claude-accounts'
-  app.get(base, replies(C.ClaudeAccounts), async (): Promise<C.ClaudeAccounts> => shown(accounts.state()))
+  app.get(base, replies(C.ClaudeAccounts), async (): Promise<C.ClaudeAccounts> => {
+    if (!sample) accounts.refreshLimits(usage, changed)
+    return shown(accounts.state())
+  })
   /** 계정을 더하고 로그인을 시작한다 (브라우저가 열린다) */
   app.post(base, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => shown(accounts.add(parseBody(C.AddAccountBody, req.body).name)))
   app.post<{ Params: { id: string } }>(`${base}/:id/login`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => shown(accounts.login(req.params.id)))

@@ -36,6 +36,8 @@ export type WorkbenchEvent =
   | { type: 'feedback'; research: null }
   /** 앱 안의 GitHub 로그인이 끝나거나 풀림 (11/8) */
   | { type: 'account'; research: null }
+  /** Claude · Codex 계정 목록이 바뀜: 뒤에서 한도를 채움 (11/30) */
+  | { type: 'agent-accounts'; research: null }
   /** 앱 업데이트 상태가 바뀜: 화면을 바꿔 끼움 · 다시 시작 대기 (11/19). AppUpdate.tsx가 다시 확인한다 */
   | { type: 'app'; research: null }
   | { type: 'plugins'; research: null }
