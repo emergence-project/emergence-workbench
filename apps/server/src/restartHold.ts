@@ -1,0 +1,59 @@
+// 서버 다시 시작의 기다림 (2026-11-29 결정 12 「새 차례를 줄 세우고 돌던 차례를 20분까지 기다린 뒤 다시 시작, 돌던 대화는 이어 가기」).
+// 전에는 일하는 대화가 모두 끝날 때까지 미뤄서, 대화가 늘 도는 서버 컴퓨터만 옛 버전에 남았다.
+// 이 파일은 기다림의 상태와 판단만 가진다 (언제부터 · 몇 개를 · 상한이 지났나 · 새 차례를 줄 세우나).
+// 상태를 바꾸는 곳은 routes/settings.ts 하나다 (restartAfterAgents가 begin, stopWaiting이 end). 나머지는 읽기만 한다:
+// 에이전트 대화의 줄 세우기(active), 기기 관리의 「기다리는 중」과 버전 알림(view), 창의 「늦어도 hh:mm」(deadline).
+
+/** 돌던 차례를 기다리는 상한 */
+export const RESTART_HOLD_MS = 20 * 60_000
+
+export interface HoldCounts {
+  /** 차례가 도는 대화 */
+  running: number
+  /** 차례는 끝났지만 뒤에서 명령(수치 계산 등)이 도는 대화 */
+  background: number
+  /** 허락 · 계획 카드를 띄우고 기다리는 대화. 세지 않는다: 다시 켜도 카드가 남고 답하면 이어 간다 (agentAskRestore.ts). 자리만 둔다 (정책이 바뀌면 여기서 센다) */
+  asking?: number
+}
+/** 상한이 지난 뒤 뒤에서 도는 명령을 어떻게 할까: wait = 끝날 때까지 더 기다린다, cut = 차례처럼 끊고 다시 시작한다 */
+export type BackgroundPolicy = 'wait' | 'cut'
+
+export class RestartHold {
+  private since: number | null = null
+  private seen = 0
+  private restarting = false
+  constructor(private readonly capMs = RESTART_HOLD_MS, private readonly background: BackgroundPolicy = 'wait') {}
+
+  /** 새 버전이 준비돼 기다리기 시작한다. 이미 기다리는 중이면 처음 시각을 지킨다 (상한은 처음부터 센다) */
+  begin(now = Date.now()): void { this.since ??= now }
+  /** 다시 시작했거나 새 버전이 없어졌다 */
+  end(): void { this.since = null; this.seen = 0; this.restarting = false }
+  /** 기다리는 중인가 (다시 시작을 걸어 프로세스가 끝나기를 기다리는 동안도) */
+  get active(): boolean { return this.since !== null || this.restarting }
+  /** 다시 시작을 걸었다: 프로세스가 끝날 때까지 새 차례를 줄 세운다 (그 틈에 시작한 차례는 끊긴 채 남는다). end가 푼다 */
+  closing(): void { this.restarting = true }
+  /**
+   * 새 차례를 시작하지 않고 줄을 세울 때인가: 기다리기 시작해 상한이 될 때까지와, 다시 시작을 건 뒤.
+   * 상한이 지나 뒤에서 도는 계산만 기다리는 동안에는 줄 세우지 않는다 (긴 계산 하나 때문에 다른 대화가 몇 시간 멈추지 않게.
+   * 그때 시작한 차례는 다시 시작할 때 끊기고 같은 세션으로 이어 간다). 그래서 줄 세우기는 길어야 상한만큼이다
+   */
+  queues(now = Date.now()): boolean { return this.restarting || (this.since !== null && !this.due(now)) }
+  /** 상한이 지났나 */
+  due(now = Date.now()): boolean { return this.since !== null && now - this.since >= this.capMs }
+  /**
+   * 다시 시작이 아직 기다릴 대화 수. 0이면 다시 시작해도 된다.
+   * 상한 전에는 차례가 도는 대화와 뒤에서 명령이 도는 대화를 모두 기다리고, 상한이 지나면 차례는 더 기다리지 않는다
+   * (「지금 다시 시작」과 같은 길: 돌던 차례는 다시 켜진 뒤 같은 세션으로 이어 간다)
+   */
+  holds(c: HoldCounts, now = Date.now()): number {
+    const n = !this.due(now) ? c.running + c.background : this.background === 'wait' ? c.background : 0
+    if (this.since !== null) this.seen = n
+    return n
+  }
+  /** 상한이 되는 때 (창의 「늦어도 hh:mm」). 기다리지 않으면 없다 */
+  deadline(): string | undefined { return this.since === null ? undefined : new Date(this.since + this.capMs).toISOString() }
+  /** 기기 관리의 줄 「대화 M개를 기다리는 중 · 언제부터」 */
+  view(): { chats: number; since: string } | undefined {
+    return this.since === null ? undefined : { chats: this.seen, since: new Date(this.since).toISOString() }
+  }
+}

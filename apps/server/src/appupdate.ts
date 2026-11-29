@@ -37,6 +37,8 @@ export interface AppStatus {
   started?: string
   /** 다시 시작이 일하는 에이전트 대화를 기다리는 중이면 그 대화 수 (routes/settings.ts가 채운다) */
   waitingAgents?: number
+  /** 그 기다림의 상한이 되는 때 (routes/settings.ts가 채운다) */
+  waitingUntil?: string
 }
 
 export interface ResolvedFeedback {

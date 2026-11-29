@@ -6,6 +6,7 @@ import type { ConceptIndex } from '../conceptIndex.js'
 import type { DeviceHub } from '../deviceServer.js'
 import type { DeviceHelper } from '@rw/core/contract/devices'
 import type { GithubAccount } from '../githubAccount.js'
+import type { RestartHold } from '../restartHold.js'
 import type { Registry } from '../registry.js'
 import type { WorkbenchEvent } from '../watcher.js'
 import type { Workbench } from '../workbench.js'
@@ -37,8 +38,14 @@ export interface RouteContext {
   account: GithubAccount
   /** 에이전트 대화 (registerAgentChats가 채운다). 기록의 질문 · 지시가 그 기록의 대화로 간다 */
   agentChats?: AgentChats
+  /** 이 앱을 고치는 앱 고치기 대화의 작업 사본 폴더 (registerAgentChats가 채운다. 버전 알림 routes/appVersion.ts가 읽는다) */
+  appWorkDir?: (chat: string) => string | undefined
   /** 서버 쪽 기기 알림 (deviceServer.ts). 기기 관리(routes/devices.ts)와 피드백 돕기의 맡기기(routes/agentChats.ts)가 함께 쓴다: hubOf로 */
   deviceHub?: DeviceHub
+  /** 다시 시작이 에이전트 대화를 기다리는 상태 (restartHold.ts, 11/29 0½단계). 기기 관리의 「기다리는 중」과 버전 알림이 읽는다 */
+  restartHold?: RestartHold
+  /** 서버 컴퓨터의 계약 번호 (기기 알림의 답에서, routes/devices.ts). 이 컴퓨터와 다르면 서버의 상태를 읽기만 한다 */
+  serverContract?: number
   /**
    * 피드백 돕기의 돕는 맥 쪽 (11/23 안 A, routes/agentChats.ts가 채운다). info = 서버에 알릴 자리 (끔이면 undefined),
    * start = 서버가 맡긴 항목을 이 맥에서 시작, drop = 서버가 맡음을 푼 항목의 대화를 멈춘다

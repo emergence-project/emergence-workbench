@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi } from './api/agentChats'
-import { api, devicesApi, type Device, type DeviceAccount, type Devices, type DeviceServer } from './api'
+import { api, devicesApi, type ChatPlace, type Device, type DeviceAccount, type Devices, type DeviceServer } from './api'
 import { askConfirm } from './askText'
 import { relativeTime } from './format'
 import { t } from './i18n'
@@ -26,17 +26,19 @@ export function DeviceList() {
     ok: t('로그아웃', 'Sign out'),
   }).then((y) => { if (y) run.mutate(() => devicesApi.logout(x.name)) })
   const me = d?.devices.find((x) => x.this)
+  // 서버와 계약 번호가 달라 읽기만인가 (11/29): 에이전트 패널 맨 위와 같은 값
+  const place = useQuery({ queryKey: qk.chatPlace, queryFn: devicesApi.chatPlace, refetchInterval: 60_000 }).data
   return (<>
     <h3 className="set-h3">{t('이 앱을 쓰는 컴퓨터', 'Computers using this app')}</h3>
     <p className="set-desc">{d?.server
       ? t('서버로 정한 컴퓨터에 다른 컴퓨터가 1분마다 알립니다. 로그인 열쇠 · 이메일은 보내지 않고 이름 · 시각 · 앱 버전 · 계정 이름만 보냅니다.', 'Every computer reports to the server once a minute. Only names, times, the app version and account names are sent, never sign-in keys or emails.')
       : t('다른 컴퓨터는 개인 저장소에 올린 마지막 값이라 1시간쯤 늦을 수 있습니다. 로그인 열쇠 · 이메일은 올리지 않고 이름 · 시각 · 앱 버전 · 계정 이름만 올립니다.', 'Other computers show what they last uploaded to your personal repository, so it can be up to an hour old. Only names, times, the app version and account names are uploaded, never sign-in keys or emails.')}</p>
-    {d && <ServerRow server={d.server} me={me} busy={run.isPending} onMake={() => run.mutate(devicesApi.makeServer)} />}
+    {d && <ServerRow server={d.server} me={me} busy={run.isPending} onMake={() => run.mutate(devicesApi.makeServer)} readOnly={readOnlyText(place, true)} />}
     {run.error && <p className="set-desc error-text">{withLink(run.error.message)}</p>}
     <div className="setup set-rows dev-list" data-ui="기기 목록">
       {/* 칸 셋짜리 줄(setup-row)에 두면 글이 첫 칸(점 자리, 12px)에 들어가 한 글자씩 세로로 끊겼다 (11/27) */}
       {!d ? <p className={`setup-msg ${q.error ? 'error-text' : 'muted'}`}>{q.error ? t(`기기 목록을 읽지 못했습니다: ${q.error.message}`, `Could not read the device list: ${q.error.message}`) : t('읽는 중…', 'Reading…')}</p>
-        : d.devices.map((x) => <DeviceRow key={x.name} d={x} differs={versionDiffers(x, me)} onLogout={d.server && !x.this && !x.logout ? () => logout(x) : undefined} onCancel={d.server && !x.this && x.logout ? () => run.mutate(() => devicesApi.cancelLogout(x.name)) : undefined} busy={run.isPending} />)}
+        : d.devices.map((x) => <DeviceRow key={x.name} d={x} differs={versionDiffers(x, me)} onUpdate={d.server && canUpdateNow(x, me) ? () => run.mutate(() => devicesApi.update(x.name)) : undefined} onLogout={d.server && !x.this && !x.logout ? () => logout(x) : undefined} onCancel={d.server && !x.this && x.logout ? () => run.mutate(() => devicesApi.cancelLogout(x.name)) : undefined} busy={run.isPending} />)}
     </div>
     {d && !d.shared && <p className="muted set-desc">{t('개인 저장소와 맞추지 않아 이 컴퓨터만 보입니다. 계정에서 GitHub에 로그인하고 개인 저장소를 정하면 다른 컴퓨터도 보입니다.', 'Only this computer is shown because it does not sync with a personal repository. Sign in to GitHub and choose a personal repository under Account to see your other computers.')}</p>}
   </>)
@@ -54,7 +56,7 @@ const KIND: Record<DeviceAccount['kind'], string> = { github: 'GitHub', claude: 
 const accountName = (a: DeviceAccount) => [KIND[a.kind], a.name, a.plan].filter(Boolean).join(' · ')
 
 /** 서버 줄: 어느 컴퓨터가 서버인가, 이 컴퓨터가 서버에 닿았는가, 이 컴퓨터를 서버로 */
-function ServerRow({ server, me, busy, onMake }: { server: DeviceServer | null; me: Device | undefined; busy: boolean; onMake(): void }) {
+function ServerRow({ server, me, busy, onMake, readOnly }: { server: DeviceServer | null; me: Device | undefined; busy: boolean; onMake(): void; readOnly?: string | null }) {
   const name = server ? server.label ?? server.machine : null
   const reach = !server || server.this ? null
     : server.error ? <span className="error-text">{t(`닿지 못함: ${server.error}`, `Not reached: ${server.error}`)}</span>
@@ -69,6 +71,7 @@ function ServerRow({ server, me, busy, onMake }: { server: DeviceServer | null; 
           <div className="setup-desc dev-meta">
             {server ? <span>{name}{server.this && t(' (이 기기)', ' (this device)')}</span> : <span>{t('정하지 않음. 늘 켜 두는 컴퓨터를 서버로 정하면 기기 목록이 실시간이 되고 기기마다 로그아웃할 수 있습니다. Tailscale이 켜져 있어야 합니다.', 'Not set. Make an always-on computer the server to see devices live and sign out per device. Tailscale must be on.')}</span>}
             {reach}
+            {readOnly && <span className="dev-differs" data-ui="서버 읽기만">{readOnly}</span>}
           </div>
         </div>
         {!server?.this && me && <button className="btn" disabled={busy} onClick={onMake}>{busy ? t('켜는 중…', 'Turning on…') : t('이 기기를 서버로', 'Make this device the server')}</button>}
@@ -95,13 +98,46 @@ export function versionGap(d: Pick<Device, 'build'>): string {
   if (b && b.ahead > 0 && b.behind === 0) return t(`업데이트 ${b.ahead}개 앞섬`, `${b.ahead} update(s) ahead`)
   return t('버전 다름', 'Different version')
 }
+/**
+ * 「지금 업데이트」를 보낼 수 있는 기기인가 (11/29 0½단계): 켜져 있고(다음 알림에 받는다), 그 말을 알아듣는 버전이고(알림에 계약 번호가 있다),
+ * 새 버전을 받아 두고 대화를 기다리는 중이거나 이 기기보다 옛 버전이다. 이미 걸어 두었으면 다시 누르지 않는다
+ */
+export function canUpdateNow(d: Pick<Device, 'this' | 'online' | 'contract' | 'update' | 'waiting' | 'version' | 'build'>, me: Pick<Device, 'version'> | undefined): boolean {
+  if (d.this || !d.online || d.contract === undefined || d.update) return false
+  const newer = !!d.build && d.build.ahead > 0 && d.build.behind === 0
+  return !!d.waiting || (versionDiffers(d, me) && !newer)
+}
+/** 기기 줄의 「대화 n개를 기다리는 중 · 언제부터」. 기다리는 대화가 0이면(막 끝남) 곧 다시 시작한다 (AppUpdate.tsx의 대기 줄과 같은 꼴) */
+export function waitingText(w: NonNullable<Device['waiting']>): string {
+  return w.chats > 0
+    ? t(`대화 ${w.chats}개를 기다리는 중 · ${relativeTime(Date.parse(w.since))}부터`, `Waiting for ${w.chats} conversation(s) · since ${relativeTime(Date.parse(w.since))}`)
+    : t('곧 다시 시작', 'Restarting shortly')
+}
+/** 「지금 업데이트」가 무엇을 끊는지 (AppUpdate.tsx 「지금 다시 시작」과 같은 말). server = 대상이 서버 컴퓨터 (알림을 기다리지 않고 바로 한다) */
+export function updateNowTitle(server: boolean): string {
+  const when = server ? t('서버가 바로', 'The server at once') : t('그 컴퓨터가 다음에 서버에 알릴 때(1분 안)', 'On its next report to the server (within a minute) that computer')
+  return t(
+    `${when} 새 버전을 받아, 일하는 대화와 처리 중인 일을 기다리지 않고 다시 시작합니다. 돌던 차례는 다시 켜진 뒤 이어 가고, 허락 카드는 남아 답하면 이어 갑니다. 뒤에서 돌던 계산은 끊깁니다. 새 버전이 없으면 아무 일도 없습니다`,
+    `${when} pulls the new version and restarts without waiting for working conversations or work in progress. Running turns resume after the restart, permission cards stay and continue once answered, and background runs stop. Nothing happens if there is no new version`,
+  )
+}
+/** 서버와 계약 번호가 달라 이 기기가 서버의 상태를 읽기만 할 때의 한 줄 (서버 sharedContract.ts와 같은 뜻). 아니면 null */
+export function readOnlyText(p: Pick<ChatPlace, 'readOnly' | 'server'> | undefined, onDevices = false): string | null {
+  if (!p?.readOnly) return null
+  const name = p.server?.label ?? p.server?.machine ?? t('서버', 'the server')
+  // 기기 관리 화면에서는 그 줄이 바로 아래에 있다
+  if (onDevices && p.readOnly.older === 'server') return t(`${name}의 앱이 이 기기보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 아래 ${name} 줄에서 「지금 업데이트」를 보내세요`, `The app on ${name} is older than this device's, so chats and settings on the server are read-only here. Send "Update now" from the ${name} row below`)
+  return p.readOnly.older === 'here'
+    ? t(`이 기기의 앱이 ${name}보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 설정 › 앱 기본정보에서 이 기기를 업데이트하세요`, `This device's app is older than ${name}, so chats and settings on the server are read-only here. Update this device under Settings › App`)
+    : t(`${name}의 앱이 이 기기보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 설정 › 기기 관리의 ${name} 줄에서 「지금 업데이트」를 보내세요`, `The app on ${name} is older than this device's, so chats and settings on the server are read-only here. Send "Update now" from the ${name} row in Settings › Devices`)
+}
 /** 서버 컴퓨터의 앱 버전이 이 기기와 다르면 그 둘 */
 export function serverSkew(devices: Device[] | undefined): { name: string; server: string; here: string; gap: string } | null {
   const me = devices?.find((x) => x.this), sv = devices?.find((x) => x.server)
   return me?.version && sv?.version && versionDiffers(sv, me) ? { name: sv.label ?? sv.name, server: versionName(sv), here: versionName(me), gap: versionGap(sv) } : null
 }
 
-function DeviceRow({ d, differs, onLogout, onCancel, busy }: { d: Device; differs?: boolean; onLogout?: () => void; onCancel?: () => void; busy?: boolean }) {
+function DeviceRow({ d, differs, onUpdate, onLogout, onCancel, busy }: { d: Device; differs?: boolean; onUpdate?: (() => void) | undefined; onLogout?: (() => void) | undefined; onCancel?: (() => void) | undefined; busy?: boolean }) {
   const state = d.this ? t('켜짐 · 지금', 'On · now') : d.online ? t(`켜짐 · ${relativeTime(Date.parse(d.seen))}`, `On · ${relativeTime(Date.parse(d.seen))}`) : t(`꺼짐 · ${relativeTime(Date.parse(d.seen))}`, `Off · ${relativeTime(Date.parse(d.seen))}`)
   const name = d.online ? t('켜짐', 'On') : t('꺼짐', 'Off')
   return (
@@ -113,6 +149,8 @@ function DeviceRow({ d, differs, onLogout, onCancel, busy }: { d: Device; differ
           <span>{state}</span>
           {d.version && <span data-ui="기기 앱 버전" data-tip={d.build ? t(`마지막 업데이트 번호와 시각 (설정 › 업데이트 이력의 번호) · 커밋 ${d.version}`, `Last update number and time (as in Settings › Update history) · commit ${d.version}`) : undefined}>{t(`앱 ${versionName(d)}`, `App ${versionName(d)}`)}</span>}
           {differs && <span className="dev-differs" data-ui="기기 버전 다름" data-tip={d.build?.ahead && !d.build.behind ? t('이 기기보다 새 버전입니다. 이 기기의 앱을 다시 시작해 새 버전으로 맞추세요', 'It is newer than this device. Restart the app here to bring this device up to date') : t('이 기기와 앱 버전이 다릅니다. 그 컴퓨터에서 앱을 다시 시작해 새 버전으로 맞추세요', 'Its app version differs from this device. Restart the app there to bring it up to date')}>{versionGap(d)}</span>}
+          {d.waiting && <span data-ui="기기 대화 기다림" data-tip={t('새 버전을 받아 두었고, 일하는 대화가 끝나면 다시 시작합니다. 기다리기 시작한 때부터 20분까지만 기다립니다 (뒤에서 도는 계산은 끝날 때까지)', 'A new version is ready; it restarts once working conversations finish, waiting at most 20 minutes from when the wait began (background runs are waited for until they end)')}>{waitingText(d.waiting)}</span>}
+          {d.update && <span data-ui="기기 업데이트 대기">{d.update === 'sent' ? t('업데이트를 전했습니다', 'Update sent') : t('업데이트 대기: 다음 알림 때 전합니다', 'Update pending: sent on its next report')}</span>}
           {d.os && <span>{d.os}</span>}
           {d.logout && <span>{t('로그아웃 대기: 다음 알림 때 합니다', 'Sign-out pending: on its next report')}</span>}
           {d.helper && !d.this && <span data-ui="기기 피드백 돕기" data-tip={t('서버의 자리가 차면 넘치는 피드백을 이 컴퓨터가 맡습니다 (지금 도는 수 / 한 번에 맡는 수)', 'When the server is full, this computer takes the overflow feedback (running now / at most at once)')}>{t(`피드백 돕기 · ${d.helper.busy}/${d.helper.slots}`, `Helps with feedback · ${d.helper.busy}/${d.helper.slots}`)}</span>}
@@ -120,9 +158,13 @@ function DeviceRow({ d, differs, onLogout, onCancel, busy }: { d: Device; differ
         {d.this && !d.server && <HelperPick />}
         {d.accounts.length > 0 && <div className="dev-accts" data-ui="기기 계정">{d.accounts.map((a, i) => <span key={i} className="tag">{accountName(a)}</span>)}</div>}
       </div>
-      {onLogout && <button className="btn" data-ui="기기 로그아웃" onClick={onLogout}>{t('로그아웃', 'Sign out')}</button>}
-      {/* 걸어 둔 로그아웃은 서버를 다시 켜도 남으므로 잘못 건 것을 거둘 수 있게 (11/26). 로그아웃 버튼과 같은 자리 */}
-      {onCancel && <button className="btn" data-ui="기기 로그아웃 취소" disabled={busy} onClick={onCancel} data-tip={t('그 컴퓨터가 아직 받지 않았으면 로그아웃하지 않습니다', 'If that computer has not received it yet, it will not sign out')}>{t('로그아웃 취소', 'Cancel sign-out')}</button>}
+      {(onUpdate || onLogout || onCancel) && <div className="dev-acts">
+        {/* 다른 기기에 보내는 「지금 업데이트」 (11/29): 그 기기의 「지금 다시 시작」과 같은 길이라 묻지 않고, 무엇이 끊기는지는 title에 (updateNowTitle. 긴 글이라 한 줄 툴팁은 화면 밖으로 잘린다) */}
+        {onUpdate && <button className="btn" data-ui="기기 지금 업데이트" disabled={busy} onClick={onUpdate} title={updateNowTitle(!!d.server)}>{t('지금 업데이트', 'Update now')}</button>}
+        {onLogout && <button className="btn" data-ui="기기 로그아웃" onClick={onLogout}>{t('로그아웃', 'Sign out')}</button>}
+        {/* 걸어 둔 로그아웃은 서버를 다시 켜도 남으므로 잘못 건 것을 거둘 수 있게 (11/26). 로그아웃 버튼과 같은 자리 */}
+        {onCancel && <button className="btn" data-ui="기기 로그아웃 취소" disabled={busy} onClick={onCancel} data-tip={t('그 컴퓨터가 아직 받지 않았으면 로그아웃하지 않습니다', 'If that computer has not received it yet, it will not sign out')}>{t('로그아웃 취소', 'Cancel sign-out')}</button>}
+      </div>}
     </div>
   )
 }
