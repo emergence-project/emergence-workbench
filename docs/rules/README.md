@@ -38,7 +38,7 @@
 
 ## 실험 기능의 울타리
 
-화면 · 서버 곳곳에 걸린 실험(지금은 흐름)은 목록의 `code:`에 그 기능이 가진 파일(`owns`, `*`는 `/` 밖의 아무 글자)과 그 파일을 불러도 되는 바깥 파일(`seams`, 이음매)을 적는다 (2026-11-27 사용자 결정 "실험 기능은 단계별로 켜고 끄고, 별로면 깨끗이 떼어 낸다"). `pnpm test`의 `scripts/ci/check-experiments.mjs`가 본다.
+화면 · 서버 곳곳에 걸린 실험(지금은 흐름)은 목록의 `code:`에 그 기능이 가진 파일(`owns`, `*`는 `/` 밖의 아무 글자)과 그 파일을 불러도 되는 바깥 파일(`seams`, 이음매)을 적는다 (2026-11-27 사용자 결정 "실험 기능은 단계별로 켜고 끄고, 별로면 깨끗이 떼어 낸다"). `pnpm test`의 `scripts/ci/check-experiments.mjs`가 본다. 실험이 아니어도 끌 수 있게 가르는 기본 확장(지금은 피드백, 규칙 줄 `feedback-fence`)은 같은 칸을 적고 같은 검사를 받는다(2026-11-30 결정 9 A, `docs/specs/2026-11-28-plugin-frame.md` 9.5). 그런 규칙 줄은 `enforce`를 `code`로 적는다.
 
 - 이음매가 아닌 파일이 실험 파일을 import하면 실패한다(`tsImport('…')`, 이음매가 `export *`로 다시 내보낸 이름을 가져오는 것 포함). 그 자리가 꼭 필요하면 `seams`에 더하고, 아니면 이미 있는 이음매를 거친다. 끄거나 지울 때 고칠 코드 연결이 이 목록이다.
 - 이음매가 더는 실험 파일을 부르지 않거나, `owns`의 무늬에 맞는 파일이 없으면 실패한다(목록이 낡지 않게).
@@ -52,6 +52,14 @@
 - 서버: `watcher.ts`(흐름 파일 알림), `changes.ts`(변경 기록의 흐름 항목), `routes/recordsPublish.ts`(자동 올리기의 `problems`), 에이전트 도구 이름 목록 `agentPolicy.ts`(고위험 영역) · `agentAcp.ts` · `agentRunner.ts`, 안내문 `mcp.ts` · `agentStatus.ts`, 연구 목록 계약 `packages/core/src/contract/research.ts`의 흐름 수.
 - 화면: 주소 `router.ts`, 화면 캐시 키 `queries.ts`, 탭 `workspaceTabs.ts` · `App.tsx` · `appCrumbs.ts`, 파일 나무 `FileTree.tsx`, 변경 화면 `ChangesPage.tsx`, 홈 카드 `HomePage.tsx`, 알림 종 `NoticeBell.tsx`, 프로젝트 정보 `ProjectInfoPage.tsx`, 폰 차례 `phone/PhoneTurns.tsx`, 연구 알림 타입 `api/research.ts`.
 - 그 밖: 화면 그림 목록 `scripts/shots/screens.mjs` · `scripts/shots/changes.mjs`, `package.json`의 `agent:problem`, 예제 `fixtures/**/workbench/problems/`.
+
+### 피드백: 이음매와 검사가 세지 않는 연결 (2026-11-30)
+
+화면 요소를 지목하는 것(`elementPicker.tsx`, `uiNames.*`)은 본체이고, 피드백(쌓기 · 모아 보기 · 처리)은 끌 수 있는 기본 확장으로 가르기로 했다(11/28). 코드는 아직 옮기지 않았고, 처음 이음매 26곳은 지금 코드가 피드백 파일을 부르는 곳을 그대로 적은 것이다. 실제로 끌 수 있게 만들 때 줄일 곳이다.
+
+- 이음매 26곳(무리별): 서버 등록과 시작(`app.ts` · `server.ts`), 에이전트 대화 · 중앙(`agentCentral.ts` · `agentCentralReview.ts` · `agentChatsBase.ts` · `agentPrompts.ts` · `routes/agentChats.ts` · `mcpChats.ts`), 두 컴퓨터 합치기(`personalRepo.ts`가 `feedbackMerge.ts`를 부름, 고위험 영역), 피드백 계약에 들어 있는 기록 올리기 타입(`routes/recordsPublish.ts` · `routes/sync.ts` · 화면 `api/comments.ts` · `api/research.ts`), core 계약과 묶음(`contract/agentChats.ts` · `index.ts`), 화면(`App.tsx` · `globalPages.tsx` · `main.tsx`의 CSS · `api.ts` · `AgentSettings.tsx` · `AppLinkText.tsx` · `NoticeBell.tsx` · `aboutFigures.tsx` · `phone/PhoneTurns.tsx` · `phone/turns.ts`), 지목 쪽 본체가 피드백을 부르는 곳 하나(`uiNames.ts`가 `feedbackJump.ts`의 `parseUiPath`를 부름).
+- 검사가 못 보는 import: `api.ts`의 `api` 묶음에 펼친 피드백 호출(`api.addFeedback` 등: `AboutFix.tsx` · `AboutHistorySide.tsx`, `api.personalRepo`: `ReposPage.tsx`)과 `export type { … } from`으로 다시 내보낸 타입(`FeedbackItem`)은 이름으로 세지 않는다. core 묶음(`@rw/core`)에서 피드백 이름을 가져오는 화면은 `feedbackBuckets.ts`를 거친다.
+- 글자 연결: 서버 `appupdate.ts` · `watcher.ts` · `routes/settings.ts` · 기기 중계(`deviceServer.ts` · `serverRelay.ts` · `routes/devices.ts`), 도구 이름 `agentPolicy.ts`(고위험 영역) · `mcpToolKinds.ts`, 설정 계약 `packages/core/src/agent-settings.ts` · `contract/settings.ts`. 화면 주소 `router.ts`, 화면 캐시 키 `queries.ts`, 중앙 `centralBoard.ts` · `CentralChat.tsx`, `appLinks.ts`, `SetupChecklist.tsx`, `TopBar.tsx`, 소개의 피드백 쪽(`apps/web/src/about/feedback/`). 그 밖: 그림 목록 `scripts/shots/`, `package.json`의 `agent:feedback`, 규약 `docs/feedback/`.
 
 ## 첫 점검 (2026-11-27)
 
