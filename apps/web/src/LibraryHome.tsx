@@ -3,7 +3,7 @@ import { PaperTitle } from './PaperTitle'
 import { InfoOrAgent } from './AgentSide'
 import { figuresApi, LIBRARY_SCOPE, papersApi, type FigureBrief, type LibraryInfo, type PaperBrief, type PaperPick, type PaperRecommend, type PaperRow } from './api'
 import { FIGURES_CHANGED } from './figureEmbed'
-import { AddFigure, FigureCard, scopeTitle, showFigure, showRecentFigures } from './FiguresPage'
+import { AddFigure, FigureCard, FigureFind, scopeTitle, showFigure, showRecentFigures } from './FiguresPage'
 import { LibraryStorage, StoreLine } from './LibraryStorage'
 import { PaperFind, shortAuthors } from './PaperFind'
 import { PAPERS_CHANGED, showPaper } from './PapersPage'
@@ -15,7 +15,7 @@ import { LibraryLink } from './LibraryLink'
 
 /**
  * 그림 첫 화면 (라이브러리 L2, 설계 결정 2026-10-06 "라이브러리 첫 화면"). 논문 첫 화면은 10/31 시안대로 따로(PapersHome).
- * 지식 첫 화면(KnowledgeHome.tsx)과 같은 틀(.kh-*): 머리줄 없이 ① 최근 더한 것(카드 한 줄, 맨 앞은 점선 더하기 카드)
+ * 지식 첫 화면(KnowledgeHome.tsx)과 같은 틀(.kh-*): 머리줄 없이 맨 위 찾기 칸(11/29, 사이드바에서 옮김), ① 최근 더한 것(카드 한 줄, 맨 앞은 점선 더하기 카드)
  * ② 왼쪽 점검(사용자 차례, 주황 수, 0인 줄은 숨김) · 오른쪽 통계(0이면 흐리게). 점검 · 통계 줄은 목록을 그 거르기로 연다.
  * 오른쪽 사이드바는 라이브러리 정보(LibraryStorage). 숫자는 서버가 한 번에 센다(GET /api/papers/brief · /api/figures/brief).
  */
@@ -45,8 +45,11 @@ function useOneRow(): [React.RefObject<HTMLDivElement | null>, number] {
 /** 점검 · 통계 한 줄 */
 interface StatRow { key: string; label: string; text: string; tip: string; count: number; to: Route }
 
-function Home({ ui, kind, recentTitle, recentText, recentTip, onRecent, cards, check, stats, statsNote, error, rightOpen, side, onSaved }: {
-  ui: string; kind: 'pl' | 'fg'; recentTitle: string; recentText: string; recentTip: string; onRecent(): void
+function Home({ ui, kind, find, recentTitle, recentText, recentTip, onRecent, cards, check, stats, statsNote, error, rightOpen, side, onSaved }: {
+  ui: string; kind: 'pl' | 'fg'
+  /** 본문 맨 위 찾기 칸 (지식 첫 화면의 .kh-find와 같은 자리) */
+  find?: ReactNode
+  recentTitle: string; recentText: string; recentTip: string; onRecent(): void
   cards(cols: number): ReactNode
   check: StatRow[] | null; stats: StatRow[] | null; statsNote?: string
   error: string | null; rightOpen: boolean; side: ReactNode; onSaved(m: string): void
@@ -58,6 +61,7 @@ function Home({ ui, kind, recentTitle, recentText, recentTip, onRecent, cards, c
       <div className={`kh-layout${rightOpen ? '' : ' no-right'}`}>
         <div className="scroll kh-main">
           {error && <div className="banner danger">{t('첫 화면 숫자를 읽지 못했습니다', 'Could not read the counts for this page')}: {error}</div>}
+          {find && <div className="kh-find">{find}</div>}
           <section className="kh-sec lh-wide" data-ui={recentTitle}>
             <h2 className="kh-h"><button className="a lh-h-link" title={recentTip} onClick={onRecent}>{recentText}</button></h2>
             <div ref={row} className={`lh-cards ${kind}`}>{cards(cols)}</div>
@@ -226,7 +230,7 @@ export function FiguresHome({ info, rightOpen, onSaved }: { info: LibraryInfo | 
   ]
   const idle = <StoreLine idle>{t('사진 · 스캔 폴더 연결 안 함', 'No photo or scan folder connected')} <button className="a" onClick={() => go({ page: 'settings', part: 'library-figures' })}>{t('연결하기', 'Connect')}</button></StoreLine>
   return (
-    <Home ui="그림 첫 화면" kind="fg" recentTitle="최근 더한 그림" recentText={t('최근 더한 그림', 'Recently added figures')} recentTip={t('목록에서 최근 더한 순으로 보기', 'View the list newest first')} onRecent={showRecentFigures}
+    <Home ui="그림 첫 화면" kind="fg" find={<FigureFind list={false} />} recentTitle="최근 더한 그림" recentText={t('최근 더한 그림', 'Recently added figures')} recentTip={t('목록에서 최근 더한 순으로 보기', 'View the list newest first')} onRecent={showRecentFigures}
       error={error} check={check} stats={stats} statsNote={b ? t(`${b.total}개`, `${b.total}`) : undefined} rightOpen={rightOpen} onSaved={onSaved}
       cards={(cols) => <>
         <AddFigure look="card" compact scope={LIBRARY_SCOPE} scopeLabel={t('공용', 'Shared')} onSaved={onSaved} onAdded={() => undefined} />

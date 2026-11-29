@@ -18,21 +18,21 @@ async function addPerson(people: PersonView[], onSaved: (m: string) => void) {
   } catch (e) { onSaved((e as Error).message) }
 }
 
-/** 네트워킹 사이드바: 나, 모든 사람, 사람 줄(즐겨찾기 → 가나다순), 사람 더하기 */
+/** 네트워킹 사이드바: 모든 사람(맨 위 전체 보기 줄, 라이브러리 사이드바와 같은 차례, 11/29), 나, 사람 줄(즐겨찾기 → 가나다순), 사람 더하기 */
 export function NetworkSide({ person, onSaved }: { person?: string; onSaved(m: string): void }) {
   const { data: people } = usePeople()
   const me = useMe(people)
   return (
     <SideTabs label={t('네트워킹', 'Networking')} show={false} views={false}>
     <div className="set-side" data-ui="사람 목록">
+      <button className={`nav${!person ? ' on' : ''}`} data-ui="사람 줄" data-ui-item="저자와 소속" onClick={() => go({ page: 'network' })}>
+        <span className="label">{t('모든 사람', 'All people')}</span>
+      </button>
       {me && (
         <button className={`nav net-me${person === me.id ? ' on' : ''}`} data-ui="나" title={t('내 페이지 (프로필·노트 저자)', 'My page (profile and note authors)')} onClick={() => go({ page: 'network', person: me.id })}>
           <Avatar name={me.name} person={me} /><span className="label">{me.name}</span><span className="meta">{t('나', 'Me')}</span>
         </button>
       )}
-      <button className={`nav${!person ? ' on' : ''}`} data-ui="사람 줄" data-ui-item="저자와 소속" onClick={() => go({ page: 'network' })}>
-        <span className="label">{t('모든 사람', 'All people')}</span>
-      </button>
       <div className="side-label">{t('사람', 'People')}</div>
       {(people ?? []).filter((p) => p.id !== me?.id).sort(byStarThenName).map((p) => (
         <button key={p.id} className={`nav${person === p.id ? ' on' : ''}`} data-ui="사람 줄" data-ui-item={p.name} title={subOf(p)} onClick={() => go({ page: 'network', person: p.id })}>

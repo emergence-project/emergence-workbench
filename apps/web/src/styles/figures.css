@@ -3,11 +3,12 @@
 /* 오른쪽 사이드바가 에이전트 대화일 때는 다른 화면의 에이전트 칸과 같은 폭 */
 .stage.fg.with-side:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) 340px; }
 .fg-scroll { overflow: auto; }
+/* 목록 맨 위 찾기 칸 (11/29, 논문 목록의 .pl-find와 같은 자리) */
+.fg-find { display: flex; justify-content: center; padding: var(--sp-3) var(--sp-4) var(--sp-1); }
 .fg-empty { padding: var(--sp-4); }
 .fg-scroll > .banner { margin: var(--sp-3) var(--sp-4) 0; }
 
 /* 왼쪽 사이드바 */
-.fg-side .cn-search { margin-bottom: var(--sp-2); }
 .fg-side .nav .meta { font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 
 /* 카드 */
