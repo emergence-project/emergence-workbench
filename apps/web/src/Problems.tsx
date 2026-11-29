@@ -130,7 +130,7 @@ function ProblemList({ rid, kind, view, views }: { rid: string; kind?: ProjectKi
     <h1 className="sr-only">{flowName(kind)}</h1>
     <header className="pb-head bar3">
       {/* 화면 이름은 상단바 · 탭에 있어 큰 제목 없이 수만 (2026-11-29 사용자 결정). 긴 이름(연구 흐름 · 업무 흐름)은 툴팁 */}
-      <span className="pb-count muted tip-start" data-tip={flowName(kind)}>{q.data ? t(`흐름 ${rows.length}`, `Flows ${rows.length}`) : ''}</span>
+      <span className="pb-count muted tip-start" tabIndex={0} data-tip={flowName(kind)}>{q.data ? t(`흐름 ${rows.length}`, `Flows ${rows.length}`) : ''}</span>
       {views}
       <span className="pb-head-acts"><button className="btn" data-ui="흐름 추가" onClick={() => setAdding(true)}>＋ {t('흐름', 'Flow')}</button></span>
     </header>

@@ -92,6 +92,8 @@ export interface Layout {
   split: boolean
   /** Explicitly opening two panes keeps the empty pane visible, including on section pages. */
   showBothPanes?: boolean
+  /** 갈래 화면에서 주소가 없는 탭(PDF · 대화)을 골라 갈래 화면을 가린 동안만 true. 주소가 바뀌거나 같은 화면을 다시 고르면 풀린다 (11/30) */
+  homeOff?: boolean
   ctx: boolean
   /** 왼쪽 칸이 두 칸 중 차지하는 비율 */
   frac: number
@@ -107,10 +109,10 @@ export interface TabRenderContext {
 }
 
 /**
- * 갈래 화면이 지금 패널에 보이는지: 주소가 갈래 화면이고 지금 패널에 고른 탭이 없을 때.
- * 갈래 화면으로 가면 지금 패널의 선택이 풀리고(Workspace), 그 뒤 주소가 없는 탭(PDF · 대화)을 고르면 갈래 화면에서 나온다 (11/30)
+ * 갈래 화면이 지금 패널에 보이는지: 주소가 갈래 화면이고, 그 화면에서 주소가 없는 탭(PDF · 대화)을 골라 나오지 않았을 때 (homeOff, 11/30).
+ * 탭의 선택(active)으로 정하지 않는다: 패널 나누기 · 끌어 옮기기 · 나란히가 선택을 바꿔도 주소와 본문이 어긋나지 않게
  */
-export const homeShown = (layout: Layout, page: string): boolean => isSection(page) && layout.panes[layout.split ? layout.focus : 0].active === null
+export const homeShown = (layout: Layout, page: string): boolean => isSection(page) && !layout.homeOff
 
 /**
  * 갈래 탭의 ×: 갈래 화면을 열기 전에 고른 탭(prefer) → 그 패널의 주소 있는 마지막 탭 → 그 패널의 마지막 탭(PDF · 대화) 순으로 고른다.
@@ -119,7 +121,10 @@ export const homeShown = (layout: Layout, page: string): boolean => isSection(pa
 export function leaveHome(layout: Layout, i: 0 | 1, rid: string, prefer: string | null): { layout: Layout; route: Route | null } {
   const p = layout.panes[i]
   const pick = p.tabs.find((x) => tabKey(x) === prefer) ?? [...p.tabs].reverse().find((x) => routeOfTab(rid, x)) ?? p.tabs[p.tabs.length - 1]
-  if (pick) return { layout: { ...withPane(layout, i, { ...p, active: tabKey(pick) }), focus: i }, route: routeOfTab(rid, pick) }
+  if (pick) {
+    const route = routeOfTab(rid, pick)
+    return { layout: { ...withPane(layout, i, { ...p, active: tabKey(pick) }), focus: i, homeOff: !route }, route }
+  }
   const other = (1 - i) as 0 | 1
   const o = layout.panes[other]
   const shown = layout.split ? o.tabs.find((x) => tabKey(x) === o.active) : undefined

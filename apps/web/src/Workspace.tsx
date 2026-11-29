@@ -136,6 +136,19 @@ export function showBeside(l: Layout, t: Tab, from: string): Layout {
   return { ...withPane(next, 1, addTab(next.panes[1], t)), split: true, focus: 0 }
 }
 
+/** 탭을 다른 칸으로 옮긴다 (끌어다 놓기). 갈래 화면을 가린 표시(homeOff)는 바꾸지 않는다 */
+export function moveTab(l: Layout, key: string, to: 0 | 1): Layout {
+  if (hasClosingTabs()) return l
+  const from = paneOf(l, key)
+  if (from === -1 || from === to) return l
+  const t = l.panes[from].tabs.find((x) => tabKey(x) === key)!
+  const src = l.panes[from]
+  const rest = src.tabs.filter((x) => tabKey(x) !== key)
+  let next = withPane(l, from, { tabs: rest, active: src.active === key ? (rest[0] ? tabKey(rest[0]) : null) : src.active })
+  next = withPane(next, to, addTab(next.panes[to], t))
+  return { ...next, focus: to, split: true }
+}
+
 export function useLayout(rid: string | null) {
   const [state, setLayoutState] = useState(() => ({ rid, layout: rid ? load(rid) : DEFAULT }))
   // 자식의 주소 열기 effect 뒤에 배치를 다시 읽어 선택을 덮어쓰지 않는다.
@@ -309,8 +322,11 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
     return () => document.removeEventListener('click', note, true)
   }, [])
 
-  // 주소가 바뀌면 그 대상을 탭으로 연다
+  // 주소가 바뀌면 갈래 화면을 가린 표시(homeOff)를 그리기 전에 푼다: 새 갈래 화면이 한 그림도 늦지 않게
   const routeHref = href(route)
+  useLayoutEffect(() => { setLayout((l) => (l.homeOff ? { ...l, homeOff: false } : l)) }, [routeHref, rid]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 주소가 바뀌면 그 대상을 탭으로 연다
   useEffect(() => {
     let cancelled = false
     const t = tabOfRoute(route)
@@ -334,7 +350,7 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
   // 갈래 화면을 보다가 주소가 없는 탭(PDF · 대화)을 고르면 주소는 갈래 화면 그대로다: 사이드바에서 그 화면을 다시 고르면 선택을 풀어 다시 보인다 (11/30)
   useEffect(() => {
     if (!isSection(route.page)) return
-    const again = () => { if (!hasClosingTabs()) setLayout((l) => { const f = l.split ? l.focus : 0; return l.panes[f].active ? withPane(l, f, { ...l.panes[f], active: null }) : l }) }
+    const again = () => { if (!hasClosingTabs()) setLayout((l) => { const f = l.split ? l.focus : 0; return l.panes[f].active || l.homeOff ? { ...withPane(l, f, { ...l.panes[f], active: null }), homeOff: false } : l }) }
     window.addEventListener(ROUTE_AGAIN, again)
     return () => window.removeEventListener(ROUTE_AGAIN, again)
   }, [routeHref, rid]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -348,8 +364,9 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
 
   const activate = (i: 0 | 1, t: Tab) => {
     if (hasClosingTabs()) return
-    setLayout((l) => ({ ...withPane(l, i, { ...l.panes[i], active: tabKey(t) }), focus: i }))
     const r = routeOfTab(rid, t)
+    // 갈래 화면에서 주소가 없는 탭(PDF · 대화)을 고르면 주소는 그대로 두고 갈래 화면만 가린다 (11/30)
+    setLayout((l) => ({ ...withPane(l, i, { ...l.panes[i], active: tabKey(t) }), focus: i, ...(!r && isSection(route.page) && { homeOff: true }) }))
     if (r) go(r)
   }
 
@@ -376,17 +393,7 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
   }
 
   /** 탭을 다른 칸으로 옮긴다 (끌어다 놓기) */
-  const move = (key: string, to: 0 | 1) => setLayout((l) => {
-    if (hasClosingTabs()) return l
-    const from = paneOf(l, key)
-    if (from === -1 || from === to) return l
-    const t = l.panes[from].tabs.find((x) => tabKey(x) === key)!
-    const src = l.panes[from]
-    const rest = src.tabs.filter((x) => tabKey(x) !== key)
-    let next = withPane(l, from, { tabs: rest, active: src.active === key ? (rest[0] ? tabKey(rest[0]) : null) : src.active })
-    next = withPane(next, to, addTab(next.panes[to], t))
-    return { ...next, focus: to, split: true }
-  })
+  const move = (key: string, to: 0 | 1) => setLayout((l) => moveTab(l, key, to))
 
   /** 두 칸 맞바꾸기 (칸 머리를 다른 칸으로 끌어 놓기) */
   const swapPanes = () => setLayout((l) => hasClosingTabs() ? l : ({ ...l, panes: [l.panes[1], l.panes[0]], focus: (1 - l.focus) as 0 | 1 }))
@@ -500,7 +507,9 @@ function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kin
   return (
     <>
       {divider}
-      <section className={`ws-pane${focused ? ' focused' : ''}`} data-ui={paneName(i, two)} style={{ display: visible ? undefined : 'none' }} onMouseDownCapture={onFocus}>
+      <section className={`ws-pane${focused ? ' focused' : ''}`} data-ui={paneName(i, two)} style={{ display: visible ? undefined : 'none' }}
+        // 두 패널 단추를 누르는 것은 패널 고르기가 아니다: 고른 탭이 없는 패널로 초점을 옮기며 첫 화면으로 가지 않게 (11/30)
+        onMouseDownCapture={(e) => { if (!(e.target instanceof Element && e.target.closest('.ws-split'))) onFocus() }}>
         <div className={`ws-tabs-wrap${overflow.left ? ' overflow-left' : ''}${overflow.right ? ' overflow-right' : ''}`}>
         <div ref={tabsRef} className={`ws-tabs${over ? ' drop' : ''}`} role="tablist" data-ui="탭" draggable={canSwap}
           title={canSwap ? t('탭 바 — 옆 패널로 끌어 두 패널을 맞바꿉니다', 'Tab bar: drag to the other pane to swap the two panes') : undefined}
