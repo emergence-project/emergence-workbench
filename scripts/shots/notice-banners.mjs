@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { chromium, request } from 'playwright-core'
+
+// 앱 안 새 알림 배너 (11/30 화면 결정 3 D, NoticeBanners.tsx): 새 답할 것이 생기면 알림 종 아래에 배너가 뜨고, 약 5초 뒤 사라지고(가리키면 멈춤),
+// 사라져도 종 목록에 남고, 누르면 그곳으로 간다. 다른 앱일 때 뜨지 않는 것은 단위 시험(bannerQueue.test.ts)이 본다.
+// 새 답할 것은 화면이 받는 「답을 기다리는 에이전트 기록」(/api/record-turns)에 끼워 넣고 서버 알림(tasks)을 흉내 내어 만든다. 쓰기 요청은 모두 막는다.
+// pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/notice-banners.mjs <url> [그림 폴더]
+assert(process.argv[2], 'Usage: node scripts/shots/notice-banners.mjs <loopback-sandbox-url> [output-directory]')
+const base = new URL(process.argv[2])
+assert(['http:', 'https:'].includes(base.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname))
+assert.equal(base.pathname, '/')
+const out = path.resolve(process.argv[3] ?? 'shots/notice-banners')
+await fs.mkdir(out, { recursive: true })
+const api = await request.newContext({ baseURL: base.href })
+const registry = await (await api.get('/api/researches')).json()
+assert.equal(registry.sandbox, true, 'Requires a sandbox server')
+const rid = registry.researches[0].id
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const delay = (ms) => new Promise((r) => setTimeout(r, ms))
+/** 앱을 연 뒤 이만큼은 늦게 온 자료로 보고 띄우지 않는다 (bannerQueue.ts BANNER_WARMUP + 여유) */
+const WARMUP_MS = 11_000
+let failed = false
+
+async function caseOf(name, run) {
+  if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
+  // 움직임을 줄인 모양: 나타나고 사라질 때 기다릴 움직임이 없다
+  const context = await browser.newContext({ viewport: { width: 1200, height: 760 }, reducedMotion: 'reduce' })
+  const page = await context.newPage()
+  page.setDefaultTimeout(10000)
+  await page.addInitScript(() => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route(`${base.origin}/api/**`, (route) => ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
+    ? route.fallback() : route.fulfill({ status: 405, json: { error: 'Unexpected mutation blocked by read-only browser test' } }))
+  try { await run(page); assert.deepEqual(errors, [], 'Application threw during the browser regression'); console.log(`PASS ${name}`) }
+  catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
+  finally { await context.close().catch(() => {}) }
+}
+
+/** 화면이 받는 답할 기록에 끼워 넣을 것과, 서버 알림을 흉내 내는 함수 */
+async function turnsPage(page) {
+  const extra = []
+  await page.route(`${base.origin}/api/record-turns`, async (route) => {
+    const res = await route.fetch()
+    const body = await res.json()
+    await route.fulfill({ response: res, json: { ...body, turns: [...body.turns, ...extra] } })
+  })
+  await page.addInitScript(() => {
+    const Native = window.WebSocket
+    window.WebSocket = class extends Native {
+      constructor(...args) { super(.../** @type {[string]} */ (args)); /** @type {any} */ (window).__events = this }
+    }
+  })
+  await page.goto(`${base.href}#/`)
+  await page.locator('[data-ui="알림 종"]').waitFor()
+  await delay(WARMUP_MS)
+  return {
+    /** 에이전트가 새로 물었다: 맡긴 일 알림이 오면 화면이 답할 기록을 다시 받는다 */
+    ask: async (id, body) => {
+      extra.push({ rid, target: 'project', title: 'P', id, kind: '질문', by: 'claude', body })
+      await page.evaluate((research) => /** @type {any} */ (window).__events.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: 'tasks', research }) })), rid)
+    },
+  }
+}
+
+await caseOf('banner-shows-hides-stays', async (page) => {
+  const { ask } = await turnsPage(page)
+  assert.equal(await page.locator('[data-ui="알림 배너"]').count(), 0, 'A banner appeared for notices that were there when the app opened')
+  await ask('c-20261130-0900-banner1', '배너 시험 질문 하나')
+  const banner = page.locator('[data-ui="알림 배너"]', { hasText: '배너 시험 질문 하나' })
+  await banner.waitFor()
+  // 저절로 사라진다 (약 5초)
+  await banner.waitFor({ state: 'detached', timeout: 9000 })
+  // 종 목록에는 남는다
+  await page.locator('[data-ui="알림 종"]').click()
+  await page.locator('[data-ui="알림 목록"]').getByText('배너 시험 질문 하나').waitFor()
+  await page.keyboard.press('Escape')
+})
+
+await caseOf('banner-stack-hover-close-open', async (page) => {
+  const { ask } = await turnsPage(page)
+  await ask('c-20261130-0901-banner2', '첫째 배너')
+  await page.locator('[data-ui="알림 배너"]', { hasText: '첫째 배너' }).waitFor()
+  await ask('c-20261130-0902-banner3', '둘째 배너')
+  await page.locator('[data-ui="알림 배너"]', { hasText: '둘째 배너' }).waitFor()
+  // 새것이 맨 위
+  assert.deepEqual(await page.locator('[data-ui="알림 배너"] .tb-bell-text').allInnerTexts(), ['둘째 배너', '첫째 배너'])
+  // 가리키는 동안은 사라지지 않는다
+  await page.locator('[data-ui="알림 배너"]', { hasText: '첫째 배너' }).hover()
+  await delay(7000)
+  assert.equal(await page.locator('[data-ui="알림 배너"]').count(), 2, 'Banners disappeared while hovered')
+  // ×로 닫는다
+  await page.locator('[data-ui="알림 배너"]', { hasText: '첫째 배너' }).getByRole('button', { name: '알림 닫기' }).click()
+  await page.locator('[data-ui="알림 배너"]', { hasText: '첫째 배너' }).waitFor({ state: 'detached' })
+  // 누르면 종 목록의 줄을 누른 것과 같은 곳(그 프로젝트의 기록)으로
+  await page.locator('[data-ui="알림 배너"]', { hasText: '둘째 배너' }).getByText('둘째 배너').click()
+  await page.waitForURL((u) => u.hash.startsWith(`#/r/${encodeURIComponent(rid)}/records`))
+  assert.equal(await page.locator('[data-ui="알림 배너"]').count(), 0, 'The opened banner stayed')
+})
+
+await browser.close()
+process.exit(failed ? 1 : 0)

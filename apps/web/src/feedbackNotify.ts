@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { userTurn } from '@rw/core'
 import { api, type FeedbackItem } from './api'
 import { notifyPermission } from './AgentChats'
+import { appInView } from './bannerQueue'
 import { feedbackLabel } from './feedbackTags'
 import { t } from './i18n'
 import { qk } from './queries'
@@ -41,7 +42,7 @@ export function useFeedbackNotify(): void {
     if (!entries) return
     const fresh = newTurns(last.current, entries)
     last.current = new Set(entries.filter((e) => userTurn(e) === 'answer').map(turnKey))
-    if (!fresh.length || !feedbackNotifyOn() || notifyPermission() !== 'granted' || (document.hasFocus() && !document.hidden)) return
+    if (!fresh.length || !feedbackNotifyOn() || notifyPermission() !== 'granted' || appInView()) return
     for (const e of fresh) {
       const n = new Notification(t('피드백 확인 필요', 'Feedback needs review'), { body: turnBody(e), tag: `feedback-${e.key}` })
       n.onclick = () => { window.focus(); go({ page: 'feedback' }); n.close() }

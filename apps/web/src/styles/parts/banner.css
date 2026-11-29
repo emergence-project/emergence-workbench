@@ -1,0 +1,21 @@
+/* 알림 배너 (11/30 화면 결정 3 D 「애플이랑 방식 통일하자」, NoticeBanners.tsx): 알림 종 바로 아래, 종 목록 메뉴와 같은 자리 · 폭.
+   새것이 맨 위, 앞 것은 아래로 밀린다. 줄 안의 곳 · 종류 · 시각 · 글은 종 목록의 줄(notice-bell.css의 tb-bell-*)을 그대로 쓴다.
+   빈 곳은 아래 화면을 막지 않는다(묶음은 누르기를 통과시키고 카드만 받는다) */
+.notice-banners { position: absolute; top: calc(100% + 4px); right: calc(-1 * var(--sp-2)); z-index: var(--z-toast); width: calc(340px + 2 * var(--sp-2)); max-width: calc(100vw - var(--sp-3)); max-height: calc(100vh - 3 * var(--sp-6)); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2) var(--sp-4); pointer-events: none; }
+.notice-banner { position: relative; flex: none; display: flex; align-items: flex-start; pointer-events: auto; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow); touch-action: pan-y; user-select: none; animation: notice-banner-in .18s ease-out; }
+.notice-banner-open { flex: 1; min-width: 0; display: grid; grid-template-columns: 8px minmax(0, 1fr); align-items: baseline; gap: 2px var(--sp-2); padding: var(--sp-2) 0 var(--sp-2) var(--sp-3); background: none; border: 0; border-radius: var(--r-md); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.notice-banner-open .tb-bell-text { color: var(--text); }
+.notice-banner-more { grid-column: 2; color: var(--text-3); font-size: var(--fs-xs); }
+.notice-banner-x { flex: none; margin: var(--sp-1); }
+/* 같은 대화 · 항목에서 더 온 것: 뒤에 한 장이 비친다 (맥 알림의 겹침) */
+.notice-banner.stacked { margin-bottom: 5px; }
+.notice-banner.stacked::after { content: ''; position: absolute; left: var(--sp-2); right: var(--sp-2); bottom: -6px; height: 6px; background: var(--bg); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--r-md) var(--r-md); }
+.notice-banner.gone { animation: notice-banner-out .18s ease-in forwards; }
+.notice-banner.swiped { animation: notice-banner-swipe .18s ease-in forwards; }
+@keyframes notice-banner-in { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes notice-banner-out { to { opacity: 0; transform: translateY(-4px); } }
+@keyframes notice-banner-swipe { to { opacity: 0; transform: translateX(110%); } }
+/* 움직임을 줄이면 움직이지 않고 나타나고 사라진다 (NoticeBanners.tsx도 사라지는 시간을 0으로) */
+@media (prefers-reduced-motion: reduce) { .notice-banner, .notice-banner.gone, .notice-banner.swiped { animation: none; } }
+/* 폰: 종 목록 메뉴처럼 상단바 폭에 맞춰 편다 (notice-bell.css가 .tb-bell을 static으로 둔다) */
+@media (max-width: 600px) { .notice-banners { left: 0; right: 0; width: auto; max-width: none; padding-left: var(--sp-3); padding-right: var(--sp-3); } }

@@ -16,6 +16,7 @@ import { Icon } from './icons'
 import { qk } from './queries'
 import { go } from './router'
 import { NOTICE_ERRORS as ERRORS } from './flash'
+import { NoticeBanners } from './NoticeBanners'
 import { FIGURES, NETWORK, PAPERS, useNoticeCounts } from './noticeCounts'
 import { store } from './store'
 import { useDismiss } from './useDismiss'
@@ -32,6 +33,8 @@ export interface Notice {
   place?: string
   /** 한 줄이 여럿을 뜻하면 그 수 (종의 수에 더한다) */
   n?: number
+  /** 같은 대화 · 같은 피드백 항목: 잇달아 온 배너를 한 장으로 겹친다 (bannerQueue.ts) */
+  group?: string
   open?(): void
   /** 읽은 것으로 할 때 함께 할 일: 그 화면이 따로 기억하는 「본 것」에도 적는다 (네트워킹의 본 추천) */
   read?(): void
@@ -93,7 +96,7 @@ export function noticesOf({ chats = [], feedback = [], errors = [], records = []
     const place = c.rid === CENTRAL_RID ? undefined : c.rid
     if (c.shipped && c.pr) news.push({ key: `shipped:${c.id}`, kind: 'update', need: false, at: c.updated, place: APP_RID, text: `#${c.pr.number} ${c.title}`, open: () => go({ page: 'feedback', ...(c.feedback && { key: c.feedback }) }) })
     else if (c.archived) continue
-    else if (c.state === 'waiting' || c.wait || asksMe(c)) need.push({ key: `agent:${c.id}:${c.updated}`, kind: 'chat', need: true, at: c.updated, place, text: `「${c.title}」 ${stateName(c)}`, open: () => go({ page: 'agent', id: c.id }) })
+    else if (c.state === 'waiting' || c.wait || asksMe(c)) need.push({ key: `agent:${c.id}:${c.updated}`, kind: 'chat', need: true, at: c.updated, place, group: `agent:${c.id}`, text: `「${c.title}」 ${stateName(c)}`, open: () => go({ page: 'agent', id: c.id }) })
     else if (c.state === 'error' || unseen(c)) news.push({ key: `agent:${c.id}:${c.updated}`, kind: 'chat', need: false, at: c.updated, place, text: `「${c.title}」 ${c.state === 'idle' ? t('종료 · 아직 열어 보지 않음', 'Done · not opened yet') : stateName(c)}`, open: () => go({ page: 'agent', id: c.id }) })
   }
   for (const e of feedback) {
@@ -101,7 +104,7 @@ export function noticesOf({ chats = [], feedback = [], errors = [], records = []
     const turn = userTurn(e, now)
     if (!turn) continue
     const at = e.status?.handled_at ?? `${e.date}T${e.time}`
-    ;(turn === 'answer' ? need : news).push({ key: `feedback:${e.key}:${at}`, kind: 'feedback', need: turn === 'answer', at, place: APP_RID, text: feedbackSummary(e.status?.clean ?? e.text), open: () => go({ page: 'feedback', key: e.key }) })
+    ;(turn === 'answer' ? need : news).push({ key: `feedback:${e.key}:${at}`, kind: 'feedback', need: turn === 'answer', at, place: APP_RID, group: `feedback:${e.key}`, text: feedbackSummary(e.status?.clean ?? e.text), open: () => go({ page: 'feedback', key: e.key }) })
   }
   for (const e of errors) news.push({ key: `error:${e.at}`, kind: 'error', need: false, at: e.at, text: e.text })
   const newest = (a: Notice, b: Notice) => ms(b.at) - ms(a.at)
@@ -140,12 +143,18 @@ const clock = (iso: string) => {
 }
 
 export function NoticeBell() {
-  const chats = useChatList().data?.chats
-  const fb = useQuery({ queryKey: qk.feedbackAll, queryFn: () => api.feedbackAll() }).data?.entries
-  const recordTurns = useQuery({ queryKey: qk.recordTurns, queryFn: () => api.recordTurns() }).data
+  const chatQ = useChatList()
+  const chats = chatQ.data?.chats
+  const fbQ = useQuery({ queryKey: qk.feedbackAll, queryFn: () => api.feedbackAll() })
+  const fb = fbQ.data?.entries
+  const turnsQ = useQuery({ queryKey: qk.recordTurns, queryFn: () => api.recordTurns() })
+  const recordTurns = turnsQ.data
   const records = recordTurns?.turns
   const tidy = recordTurns?.tidy
-  const issues = useQuery({ queryKey: qk.researchIssues, queryFn: () => api.researchIssues() }).data
+  const issuesQ = useQuery({ queryKey: qk.researchIssues, queryFn: () => api.researchIssues() })
+  const issues = issuesQ.data
+  // 배너: 큰 자료를 다 받은 뒤에 생기는 답할 것만 (실패해도 받은 것으로 본다)
+  const ready = [chatQ, fbQ, turnsQ, issuesQ].every((q) => q.status !== 'pending')
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
   const counts = useNoticeCounts()
   const [errorsTick, setErrorsTick] = useState(0)
@@ -178,16 +187,20 @@ export function NoticeBell() {
   const mark = (items: Notice[]) => { for (const n of items) n.read?.(); const next = [...new Set([...seen, ...items.map((n) => n.key)])].slice(-1000); store.set(SEEN, next); setSeen(next) }
   const page = sectionsOf(list, more)
   const label = count ? t(`알림 · 답할 것 ${count}`, `Notifications, ${count} to answer`) : unreadNews.length ? t(`알림 · 새 소식 ${unreadNews.length}`, `Notifications, ${unreadNews.length} new`) : t('알림', 'Notifications')
+  /** 곳 · 종류 · 시각, 그 아래 글: 목록의 줄과 배너가 같이 쓴다 */
+  const line = (n: Notice) => <>
+    <span className="tb-bell-kind">
+      {n.place && <span className="tb-bell-where">{placeIcon(n.place)}<span>{placeName(n.place)}</span></span>}
+      <span className={`tag${n.kind === 'error' ? ' error-text' : ''}`}>{KIND_NAME[n.kind]}</span>
+      {n.at && <span className="tb-bell-at">{clock(n.at)}</span>}
+    </span>
+    <span className="tb-bell-text" title={n.text}>{n.text}</span>
+  </>
   const row = (n: Notice) => (
     <button key={n.key} role="menuitem" className={`tb-bell-item${n.need ? ' need' : ' unread'}`}
       onClick={() => { if (!n.need) mark([n]); if (n.open) { setOpen(false); n.open() } }}>
       {n.need ? <span className="turn-dot" role="img" aria-label={t('답할 것', 'To answer')} /> : <span className="tb-bell-dot" role="img" aria-label={t('새 소식', 'New')} />}
-      <span className="tb-bell-kind">
-        {n.place && <span className="tb-bell-where">{placeIcon(n.place)}<span>{placeName(n.place)}</span></span>}
-        <span className={`tag${n.kind === 'error' ? ' error-text' : ''}`}>{KIND_NAME[n.kind]}</span>
-        {n.at && <span className="tb-bell-at">{clock(n.at)}</span>}
-      </span>
-      <span className="tb-bell-text" title={n.text}>{n.text}</span>
+      {line(n)}
     </button>
   )
   return (
@@ -196,6 +209,7 @@ export function NoticeBell() {
         aria-haspopup="menu" aria-expanded={open} onClick={() => { setOpen(!open); setMore({ need: false, news: false }) }}>
         {Icon.bell}{count > 0 ? <span className="rail-count tb-bell-n" aria-hidden>{count > 99 ? '99+' : count}</span> : unreadNews.length > 0 && <span className="tb-bell-new" aria-hidden />}
       </button>
+      <NoticeBanners notices={every} ready={ready} hidden={open} line={line} />
       {open && (
         <div className="menu tb-bell-menu" role="menu" data-ui="알림 목록">
           <div className="tb-bell-head">
