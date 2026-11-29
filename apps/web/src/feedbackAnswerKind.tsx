@@ -63,7 +63,10 @@ export function AnswerCells({ e }: { e: FeedbackItem }) {
   const turn = a.kind === '계획' && needsAnswer(e)
   return <>
     <td className="fbp-cell">{a.kind === '진행 상황' ? <span className="muted">—</span> : answerKindName(a.kind)}</td>
-    <td className="fbp-cell-state" title={a.tip}>{turn && <span className="turn-dot fbp-turn-dot" role="img" aria-label={t('내 차례', 'Your turn')} />}<span className="fbp-state">{answerKindName(a.state)}</span></td>
+    <td className="fbp-cell-state" title={a.tip}>{turn
+      // 점과 태그를 한 묶음으로: 칸이 좁으면 태그 이름만 「…」로 줄고 점은 남는다 (영어 이름이 길다)
+      ? <span className="fbp-turn-state"><span className="turn-dot fbp-turn-dot" role="img" aria-label={t('내 차례', 'Your turn')} /><span className="fbp-state">{answerKindName(a.state)}</span></span>
+      : <span className="fbp-state">{answerKindName(a.state)}</span>}</td>
     <td className="fbp-cell">{a.result || <span className="muted">—</span>}</td>
   </>
 }

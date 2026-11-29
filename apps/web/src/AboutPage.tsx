@@ -156,7 +156,7 @@ export function AboutSidebar({ part, anchor }: { part?: string; anchor?: string 
   const nav = useRef<HTMLElement>(null)
   useEffect(() => { const id = requestAnimationFrame(() => nav.current?.querySelector('.nav.on')?.scrollIntoView({ block: 'nearest' })); return () => cancelAnimationFrame(id) }, [part, anchor, checks])
   return (
-    <SideTabs label={t('소개', 'About')} show={false} views={false} actions={<AboutHeadCount checks={checks} />}>
+    <SideTabs label={t('소개', 'About')} show={false} views={false} actions={<AboutHeadCount checks={checks} current={current} />}>
     <nav ref={nav} className="set-side about-nav" data-ui="소개 목록" aria-label={t('소개 쪽', 'About pages')}>
       {groups.map((g) => {
         const parts = g.parts.map((id) => ABOUT_PARTS.find((p) => p.id === id)).filter((p): p is AboutPart => !!p)
@@ -201,12 +201,14 @@ function ReviewFlag({ className, part, tip, ui, children }: { className: string;
     onClick={open} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') open(e) }}>{children}</span>
 }
 
-/** 머리줄 「소개」 옆의 수: 모든 쪽의 확인 전 절 합. 확인만 남은 것이라 옅은 알약(.rail-count.pale). 누르면 첫 확인 전 쪽의 이력 */
-function AboutHeadCount({ checks }: { checks: AboutChecks }) {
-  const first = ABOUT_PARTS.find((x) => uncheckedCount(x, checks) > 0)
-  if (!first) return null
+/** 머리줄 「소개」 옆의 수: 모든 쪽의 확인 전 절 합. 확인만 남은 것이라 옅은 알약(.rail-count.pale).
+ *  누르면 지금 쪽에 확인 전 절이 있으면 그 쪽, 없으면 첫 확인 전 쪽의 이력 (줄 밖이라 진짜 단추) */
+function AboutHeadCount({ checks, current }: { checks: AboutChecks; current: AboutPart }) {
   const n = ABOUT_PARTS.reduce((sum, x) => sum + uncheckedCount(x, checks), 0)
-  return <ReviewFlag className="rail-count pale about-head-n" ui="확인 전 절 수" part={first.id} tip={t(`확인 전인 절 ${n}: 눌러 이력에서 보기`, `Sections not reviewed: ${n}. Click to see them in History`)}>{n}</ReviewFlag>
+  const to = uncheckedCount(current, checks) > 0 ? current : ABOUT_PARTS.find((x) => uncheckedCount(x, checks) > 0)
+  if (!n || !to) return null
+  const tip = t(`확인 전인 절 ${n}: 눌러 이력에서 보기`, `Sections not reviewed: ${n}. Click to see them in History`)
+  return <button type="button" className="rail-count pale about-head-n" data-ui="확인 전 절 수" data-tip={tip} aria-label={tip} onClick={() => openReview(to.id)}>{n}</button>
 }
 
 /** 이 쪽 각 절의 확인 상태 */

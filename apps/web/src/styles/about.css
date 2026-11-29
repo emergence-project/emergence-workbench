@@ -213,9 +213,11 @@
 .about-tools .crumb b { font-weight: var(--fw-medium); }
 .about .sec-head .about-unsure { margin: 0 var(--sp-2) 0 0; }
 /* 누르면 이력이 열린다 (11/20 08:54): 단추로 그리되 모양은 표시 그대로, 올리면 진하게 */
-button.about-unsure, .about-nav-flag[role=button], .about-head-n[role=button] { cursor: pointer; border: 0; font-family: inherit; }
+button.about-unsure, .about-nav-flag[role=button], button.about-head-n { cursor: pointer; border: 0; font-family: inherit; }
 button.about-unsure:hover { background: var(--bg-hover); color: var(--text); }
-.about-nav-flag[role=button]:hover { background: var(--bg-sunken); }
+/* 누르는 표시의 가리킴: 줄의 가리킴(--bg-hover) 위에서도 보이게 선 색으로, 머리줄의 옅은 수는 주황 테두리로 */
+.about-nav-flag[role=button]:hover { background: var(--line-strong); }
+button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
 .about-pending { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-strong); border-radius: var(--r-pill); padding: 0 7px; background: var(--bg-sunken); color: var(--text-2); white-space: nowrap; }
 .about .sec-head .about-pending { margin-right: var(--sp-2); }
 .about-checked { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--s-solved); white-space: nowrap; margin-right: var(--sp-2); }
