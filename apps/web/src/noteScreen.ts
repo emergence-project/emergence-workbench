@@ -110,7 +110,20 @@ export function publishToc(next: NoteToc | null, owner: string) {
     && now.sections.length === next.sections.length && now.sections.every((s, i) => s.title === next.sections[i]!.title && s.level === next.sections[i]!.level)) return
   toc.set(next)
 }
-export const useNoteToc = () => useSyncExternalStore(toc.subscribe, toc.get)
+/**
+ * 가운데 화면의 제목 목차 (11/30 결정 「모든 왼쪽 사이드바에 목록 · 목차, 목차 = 가운데 화면의 제목들」): 프로젝트 밖 화면의 본문 제목을
+ * PageHeadingToc(pageToc.tsx)가 읽어 알린다. 노트 · 논문 · 소개처럼 자기 목차를 알리는 화면(publishToc)이 있으면 그것이 앞선다
+ */
+const pageToc = tiny<NoteToc | null>(null)
+export function publishPageToc(next: NoteToc | null) {
+  const now = pageToc.get()
+  if (now && next && now.current === next.current && now.jump === next.jump && now.sections.length === next.sections.length
+    && now.sections.every((s, i) => s.title === next.sections[i]!.title && s.level === next.sections[i]!.level)) return
+  pageToc.set(next)
+}
+const tocNow = () => toc.get() ?? pageToc.get()
+const onToc = (f: () => void) => { const a = toc.subscribe(f), b = pageToc.subscribe(f); return () => { a(); b() } }
+export const useNoteToc = () => useSyncExternalStore(onToc, tocNow)
 /** 왼쪽 사이드바를 「목차」 탭으로 (논문 PDF 툴바의 목차 단추, 11/9 22:50 시안 11절). SideTabs가 듣는다 */
 export const SHOW_SIDE_TOC = 'rw:show-side-toc'
 export const showSideToc = () => window.dispatchEvent(new Event(SHOW_SIDE_TOC))

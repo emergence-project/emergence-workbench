@@ -36,7 +36,7 @@ export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number
       {update}
       {info && info.history.length > 0 && (
         <>
-          <h3 className="app-info-h">{t('업데이트 이력', 'Update history')}</h3>
+          <h3 className="app-info-h" data-toc="3">{t('업데이트 이력', 'Update history')}</h3>
           {/* 줄마다 한 줄 높이, 넘치면 "…". 줄을 누르면 그 아래에 전문 (11/9 09:15 진행) */}
           <table className="app-history" data-ui="버전 이력">
             <colgroup><col className="app-history-pr" /><col className="app-history-ver" /><col /><col className="app-history-about" /><col className="app-history-time" /></colgroup>

@@ -93,8 +93,8 @@ export function matchPaper(p: PaperRow, q: string): boolean {
   return words.every((w) => hay.includes(w))
 }
 
-/** 논문을 열면(open) 맨 위 「라이브러리 | 목차」 탭: PDF 목차는 노트처럼 왼쪽 사이드바에 (11/9 22:50 진행) */
-export function PapersSide({ filter, list, open = false }: { filter?: PaperFilter; list: boolean; open?: boolean }) {
+/** 논문 사이드바. 목차 보기는 연 논문이면 PDF 목차(11/9 22:50 진행), 첫 화면이면 구역 제목(11/30) */
+export function PapersSide({ filter, list }: { filter?: PaperFilter; list: boolean }) {
   const [data] = usePapers()
   const papers = data?.papers ?? []
   const nav = (id: PaperFilter, label: ReactNode, n: number, title?: string, ui?: string, cls = '') => (
@@ -106,7 +106,7 @@ export function PapersSide({ filter, list, open = false }: { filter?: PaperFilte
   const all = list && (!filter || isShow(filter))
   const inProject = !!filter?.startsWith('project:')
   return (
-    <SideTabs label={t('논문', 'Papers')} show={open}>
+    <SideTabs label={t('논문', 'Papers')}>
       <div className="set-side pl-side" data-ui="논문 목록 거르기">
         <div className="side-quick" data-ui="빠른 이동">
           <button className={`nav side-row${!list ? ' on' : ''}`} aria-current={!list ? 'page' : undefined} data-ui="논문 라이브러리 줄" title={t('최근 더한 논문 · 점검 · 통계', 'Recently added papers · checks · stats')} onClick={() => go({ page: 'shelf' })}>
@@ -423,7 +423,7 @@ function PaperOpen({ paper, data, ctx, rightOpen, onSaved }: { paper: PaperRow; 
       {/* 오른쪽 사이드바 (11/24, 11/29): 상단바 단추로 여닫고, 오른쪽 레일로 정보 · 기록 · 에이전트를 오간다 */}
       {rightOpen && <InfoOrAgent ui="논문 열기 오른쪽" infoClass="pl-rs" onSaved={onSaved}
         records={<RecordsPanel rid={LIBRARY_RID} target={target} firstPartOf={noPart} onOpenPdf={noPdf} />}>
-        <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span></div>
+        <div className="rs-head rs-name kh-info-head" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span></div>
         <PaperInfo paper={paper} projects={data.projects} ctx={ctx} opened onSaved={onSaved} />
       </InfoOrAgent>}
     </main>

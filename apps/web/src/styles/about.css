@@ -4,7 +4,6 @@
 /* 소개 본문의 링크는 가리킬 때만 밑줄 (전부터 그랬다) */
 .about a.a:not(:hover) { text-decoration: none; }
 /* 연 쪽의 절: 쪽 이름 아래 들여 쓴 하위 항목 (설정의 .set-sub와 같은 모양) */
-.about-nav-sub { text-decoration: none; padding-left: calc(var(--sp-4) + var(--sp-5)); color: var(--text-2); font-size: var(--fs-sm); }
 .about-nav-row .n { min-width: var(--sp-4); flex: none; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-3); font-size: var(--fs-xs); font-weight: var(--fw-normal); }
 .about .sec-head { align-items: center; }
 .about .sec-head .icon-btn { flex: none; }
@@ -223,9 +222,9 @@ button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
 .about-checked { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--s-solved); white-space: nowrap; margin-right: var(--sp-2); }
 
 /* 이력 · 수정 칸 (11/20 시안 3절 안 C, AboutHistorySide.tsx): 두 칸으로 나눠 오른쪽 칸에. 업데이트마다 카드, 확인 전 카드는 옅은 주황 */
-.stage.about-with-side { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.stage.about-with-side { grid-template-columns: minmax(0, 1fr) var(--right-w, minmax(0, 1fr)); }
 /* 앱 오른쪽 사이드바(InfoOrAgent)의 정보 갈래: 이력은 넓게 반 칸, 에이전트 갈래는 다른 화면처럼 340px */
-.stage.about-with-side:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) 340px; }
+.stage.about-with-side:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) var(--right-w, 340px); }
 .about-rs { background: var(--bg); border-left: 1px solid var(--line); }
 .kh-side.about-rs { padding: 0; gap: 0; overflow: hidden; }
 .about-rs .rs-pad { padding: var(--sp-4); }

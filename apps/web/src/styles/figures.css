@@ -1,7 +1,7 @@
 /* 그림 라이브러리 (FiguresPage.tsx) */
-.stage.fg.with-side { grid-template-columns: minmax(0, 1fr) 320px; }
+.stage.fg.with-side { grid-template-columns: minmax(0, 1fr) var(--right-w, 320px); }
 /* 오른쪽 사이드바가 에이전트 대화일 때는 다른 화면의 에이전트 칸과 같은 폭 */
-.stage.fg.with-side:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) 340px; }
+.stage.fg.with-side:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) var(--right-w, 340px); }
 .fg-scroll { overflow: auto; }
 /* 목록 맨 위 찾기 칸 (11/29, 논문 목록의 .pl-find와 같은 자리) */
 .fg-find { display: flex; justify-content: center; padding: var(--sp-3) var(--sp-4) var(--sp-1); }
@@ -72,7 +72,7 @@
 .ob-md .ob-fig { display: block; margin: var(--sp-3) auto; max-width: 100%; background: var(--paper); }
 
 /* 그림 보기 (#/figures/open/<그림>, 10/15 B′): 본문에 크게 · 아래에 보던 목록 한 줄 · 오른쪽 정보 */
-.stage.fg.fg-open { grid-template-columns: minmax(0, 1fr) 320px; }
+.stage.fg.fg-open { grid-template-columns: minmax(0, 1fr) var(--right-w, 320px); }
 .fg-open .pane-head .fg-count { flex: none; font-variant-numeric: tabular-nums; }
 .fg-view-stage { flex: 1; min-height: 0; display: flex; padding: var(--sp-4); background: var(--bg-sunken); }
 .fg-view-stage > .fg-empty { margin: auto; }

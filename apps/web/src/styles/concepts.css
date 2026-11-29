@@ -106,7 +106,7 @@
 
 /* 오른쪽 사이드바: 메모·할 일, 쓰는 개념, 가리키는 개념 (2026-10-04 15:18) */
 .cn-layout { container-type: inline-size; }
-.cn-layout.with-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); min-height: 100%; align-items: stretch; }
+.cn-layout.with-side { display: grid; grid-template-columns: minmax(0, 1fr) var(--right-w, minmax(220px, 300px)); min-height: 100%; align-items: stretch; }
 .cn-layout > .cn-body { width: 100%; min-width: 0; }
 .cn-layout > .cn-edit { min-width: 0; }
 .cn-layout > .cn-edit-live .cm-content { padding-top: var(--sp-6); }

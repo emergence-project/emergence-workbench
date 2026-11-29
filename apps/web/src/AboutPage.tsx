@@ -3,7 +3,7 @@ import { AboutFixTab } from './AboutFix'
 import { AboutSide, markChanges, useAboutChanges, type Picked, type SideTab } from './AboutHistorySide'
 import { InfoOrAgent } from './AgentSide'
 import { SideTabs } from './SectionToc'
-import { openRight, rightModeNow, useRightMode } from './noteScreen'
+import { openRight, publishToc, rightModeNow, useRightMode } from './noteScreen'
 import { ABOUT_PARTS, type AboutPart, type AboutSection, partOf, sectionAnchor } from './aboutContent'
 import { checkKey, checkState, lastPr, prsSince, useAboutChecks, type AboutCheckState } from './aboutChecks'
 import type { AboutCheck, AboutChecks, RulesView } from './api'
@@ -25,6 +25,8 @@ import { Intro, SymbolTable, Reference, Next, PartTitle, type SectionCheckView, 
  * 모두 누르면 이력 탭을 열고 그 절의 가장 최근 확인 전 줄을 고른다 (11/20 피드백 08:54 「클릭하면 오른쪽 사이드바가 뜨거나 알려 줘야」).
  */
 const REVIEW_EVENT = 'rw-about-review'
+/** 사이드바 목차를 내는 주인 이름 (noteScreen의 publishToc) */
+const ABOUT_TOC = 'about-sections'
 /** 「확인 전」 · 목록의 점 · 머리줄의 수를 눌렀을 때: 그 쪽의 그 절(없으면 첫 확인 전 절)을 이력에서 연다 */
 export function openReview(part: string, sec?: number) { window.dispatchEvent(new CustomEvent(REVIEW_EVENT, { detail: { part, sec } })) }
 
@@ -34,6 +36,13 @@ export function AboutPage({ part, anchor, rightOpen, onSaved }: { part?: string;
   const at = sectionIndex(p, anchor)
   const scroll = useRef<HTMLDivElement>(null)
   useEffect(() => { scroll.current?.scrollTo({ top: 0 }) }, [p.id, at])
+  // 이 쪽의 절은 왼쪽 사이드바의 목차 보기에 (11/30 사용자 결정: 쪽 목록 안에 절을 펼치지 않고 목차로). 절이 없는 쪽은 본문 제목(pageToc.tsx)
+  useEffect(() => {
+    const secs = p.sections ?? []
+    publishToc(secs.length ? { owner: ABOUT_TOC, sections: secs.map((x) => ({ title: x.title, level: 2 })), current: at,
+      jump: (j) => go({ page: 'about', part: p.id, ...(j > 0 && { anchor: sectionAnchor(secs[j]!, j) }) }) } : null, ABOUT_TOC)
+  }, [p, at])
+  useEffect(() => () => publishToc(null, ABOUT_TOC), [])
   const pages = aboutPages()
   const i = pages.findIndex((x) => x.part === p && x.at === at)
   const prev = pages[i - 1]
@@ -147,6 +156,7 @@ const NAV_GROUPS: { title: string; parts: string[] }[] = [
   { title: t('기준과 참고', 'Standards and reference'), parts: ['design', 'symbols', 'reference', 'next'] },
 ]
 
+/** 소개 쪽 목록. 지금 쪽의 절은 목록 안에 펼치지 않고 머리줄의 목차 보기에 보인다 (11/30 사용자 결정) */
 export function AboutSidebar({ part, anchor }: { part?: string; anchor?: string }) {
   const current = partOf(part)
   const checks = useAboutChecks()
@@ -156,7 +166,7 @@ export function AboutSidebar({ part, anchor }: { part?: string; anchor?: string 
   const nav = useRef<HTMLElement>(null)
   useEffect(() => { const id = requestAnimationFrame(() => nav.current?.querySelector('.nav.on')?.scrollIntoView({ block: 'nearest' })); return () => cancelAnimationFrame(id) }, [part, anchor, checks])
   return (
-    <SideTabs label={t('소개', 'About')} show={false} views={false} actions={<AboutHeadCount checks={checks} current={current} />}>
+    <SideTabs label={t('소개', 'About')} actions={<AboutHeadCount checks={checks} current={current} />}>
     <nav ref={nav} className="set-side about-nav" data-ui="소개 목록" aria-label={t('소개 쪽', 'About pages')}>
       {groups.map((g) => {
         const parts = g.parts.map((id) => ABOUT_PARTS.find((p) => p.id === id)).filter((p): p is AboutPart => !!p)
@@ -167,22 +177,13 @@ export function AboutSidebar({ part, anchor }: { part?: string; anchor?: string 
             {parts.map((p) => {
               const count = uncheckedCount(p, checks)
               const on = p === current
-              const at = on ? sectionIndex(p, anchor) : -1
               return (
                 <div key={p.id}>
-                  <a href={href({ page: 'about', part: p.id })} className={`nav about-nav-row${on && at < 0 ? ' on' : ''}`} aria-current={on && at < 0 ? 'page' : undefined} title={p.title}>
+                  <a href={href({ page: 'about', part: p.id })} className={`nav about-nav-row${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} title={p.title}>
                     <span className="n">{ABOUT_PARTS.indexOf(p) + 1}</span><span className="label">{p.title}</span>
                     {/* 줄마다는 수 없이 옅은 점 하나, 수는 머리줄에 합만 (11/29 사용자 결정 안 B). 점은 확인만 남은 것의 모양(.turn-dot.pale) */}
                     {count > 0 && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={p.id} tip={t(`확인 전인 절 ${count}: 눌러 이력에서 보기`, `Sections not reviewed: ${count}. Click to see them in History`)}><span className="turn-dot pale" aria-hidden /></ReviewFlag>}
                   </a>
-                  {on && (p.sections ?? []).map((sec, i) => {
-                    const a = sectionAnchor(sec, i)
-                    return (
-                      <a key={a} href={href({ page: 'about', part: p.id, anchor: a })} className={`nav about-nav-sub${at === i ? ' on' : ''}`} aria-current={at === i ? 'page' : undefined} title={sec.title}>
-                        <span className="label">{sec.title}</span>
-                      </a>
-                    )
-                  })}
                 </div>
               )
             })}

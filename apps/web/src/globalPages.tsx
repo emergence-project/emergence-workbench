@@ -96,7 +96,7 @@ export const GLOBAL_PAGES: {
   },
   // 논문 라이브러리 (10/5). 10/6 L2: 첫 화면(PapersHome)과 목록(PapersPage)
   { page: 'shelf', label: '논문', name: t('논문', 'Papers'), aria: t('논문', 'Papers'), tip: t('논문 — 라이브러리의 논문과 책, PDF', 'Papers: papers, books and PDFs in the library'), icon: Icon.papers, rail: 'top',
-    side: (p) => <PapersSide filter={p.route.page === 'shelf' ? p.route.filter : undefined} list={isListRoute(p.route) || (p.route.page === 'shelf' && (!!p.route.open || !!p.route.read))} open={p.route.page === 'shelf' && (!!p.route.open || !!p.route.read)} />,
+    side: (p) => <PapersSide filter={p.route.page === 'shelf' ? p.route.filter : undefined} list={isListRoute(p.route) || (p.route.page === 'shelf' && (!!p.route.open || !!p.route.read))} />,
     // 연 논문 · 넣기 전 논문의 정보 칸도 오른쪽 사이드바 (11/24: 상단바 단추로 여닫고 맨 위 아이콘 줄로 정보 · 에이전트). 목록에서 고른 논문의 정보도 (11/29)
     right: (r) => r.page === 'shelf',
     render: (p) => (p.route.page === 'shelf' && p.route.read

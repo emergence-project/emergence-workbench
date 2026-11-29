@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { EditView } from './NoteToolbar'
 import { publishToc } from './noteScreen'
+import { headingTitle } from './pageToc'
 import { conceptsApi, type BibEntry, type ResearchApi } from './api'
 import { ConceptEditor } from './ConceptEditor'
 import { COMMON_COMMANDS, type Command } from './conceptCommands'
@@ -149,16 +150,6 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
       </div>
     </div>
   )
-}
-
-/**
- * 목차에 쓸 제목 글자. KaTeX는 수식을 MathML(TeX 원문 포함)과 HTML 두 벌로 그려 textContent가 "nnn", "ctotc_\text{tot}ctot"처럼 겹친다:
- * 화면에 보이는 HTML 쪽만 쓰고, KaTeX가 넣는 폭 없는 빈칸은 뺀다
- */
-function headingTitle(h: Element): string {
-  const c = h.cloneNode(true) as Element
-  c.querySelectorAll('.katex-mathml').forEach((m) => m.remove())
-  return (c.textContent ?? '').replace(/[\u200b-\u200d\ufeff]/g, '').replace(/\s+/g, ' ').trim()
 }
 
 /**

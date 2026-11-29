@@ -81,7 +81,7 @@ export function FiguresSide({ filter, list }: { filter?: string; list: boolean }
     </button>
   )
   return (
-    <SideTabs label={t('그림', 'Figures')} show={false} views={false}>
+    <SideTabs label={t('그림', 'Figures')}>
     <div className="set-side fg-side" data-ui="그림 목록 거르기">
       <div className="side-quick" data-ui="빠른 이동">
         <button className={`nav side-row${!list ? ' on' : ''}`} aria-current={!list ? 'page' : undefined} data-ui="그림 라이브러리 줄" title={t('최근 더한 그림 · 점검 · 통계', 'Recently added figures · Checks · Stats')} onClick={() => go({ page: 'figures' })}>

@@ -80,6 +80,8 @@ button.a { text-align: inherit; }
 .side { position: relative; background: var(--bg-side); border-right: 1px solid var(--line); display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; }
 .side-resize { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; z-index: 2; }
 .side-resize:hover, body.resizing .side-resize { background: var(--line-strong); }
+/* 오른쪽 사이드바의 손잡이: 칸의 왼쪽 경계, 칸이 스크롤해도 따라가지 않게 body에 고정 위치로 (sideWidth.tsx) */
+.side-resize.at-left { position: fixed; right: auto; bottom: auto; }
 .side-top { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-3) var(--sp-2); font-weight: var(--fw-title); }
 .side-scroll { overflow: auto; min-height: 0; padding: 0 var(--sp-2) var(--sp-3); flex: 1; }
 .nav { display: flex; align-items: center; gap: var(--sp-2); width: 100%; text-align: left; padding: 5px var(--sp-2); border-radius: var(--r-sm); color: var(--text); min-width: 0; }

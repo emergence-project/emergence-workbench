@@ -100,7 +100,7 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
             {cur && (
               <section className="tpl-detail" ref={detail} data-ui="서식 설정">
                 <div className="tpl-detail-head">
-                  <h2>{stored(cur.name)}</h2>
+                  <h2 data-toc-off>{stored(cur.name)}</h2>
                   <span className="sp" />
                   <button className="btn" onClick={() => void copy(cur)}>{t('복사해 새 서식 만들기', 'Copy as new template')}</button>
                   <button className="btn" disabled={cur.id === defaultTemplate} title={t('노트를 내보낼 때 처음에 골라 둘 서식', 'The template picked first when exporting notes')} onClick={() => void run(latexApi.setDefault(cur.id), t(`내보낼 때 ${cur.name}을 씁니다`, `Export now uses ${cur.name}`))}>{t('내보내기 기본으로', 'Set as default for export')}</button>

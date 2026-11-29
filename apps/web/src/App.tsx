@@ -38,7 +38,9 @@ import { recordPdfTab, recordRoute } from './recordsPanelHelpers'
 import { NoteInfo, RightSidebar } from './RightSidebar'
 import { TopBar } from './TopBar'
 import { crumbsOf, msKeyOfPdfTab, tabTitle } from './appCrumbs'
-import { useAppKeys, useSideWidth } from './appHooks'
+import { useAppKeys } from './appHooks'
+import { SideResize, useSideWidth } from './sideWidth'
+import { PageHeadingToc } from './pageToc'
 import { OverviewPage, partNumber } from './OverviewPage'
 import { AgentsPage, ProjectInfoPage, StatusPage } from './ProjectInfoPage'
 import { ChangesPage } from './ChangesPage'
@@ -260,7 +262,7 @@ export function App() {
     setRightMode(m)
     if (!rightOpenNow) toggleRight()
   }
-  const { sideW, dragSide, resetSideW } = useSideWidth()
+  const sideW = useSideWidth('left'), rightW = useSideWidth('right')
 
   // 상단바 단추와 ⌥⌘\가 같은 일: 열려 있어도 보일 칸이 없으면(논문 목록에서 고른 것이 없을 때) 에이전트 칸을 연다
   const pressRight = () => { if (rightOpenNow && rightHiddenNow()) setRightMode('agent'); else toggleRight() }
@@ -419,7 +421,7 @@ export function App() {
         rightOpen={rightOpenNow} onRight={pressRight} search={search} onSearch={() => setSearch(true)}
         feedback={feedback} onFeedback={() => setFeedback((v) => !v)} />
 
-      <div className={`body${showSide ? '' : ' no-side'}${agentSideShown ? ' with-agent' : ''}${rightAble ? ' with-rrail' : ''}`} style={{ '--side-w': `${sideW}px` } as React.CSSProperties}>
+      <div className={`body${showSide ? '' : ' no-side'}${agentSideShown ? ' with-agent' : ''}${rightAble ? ' with-rrail' : ''}`} style={{ '--side-w': `${sideW}px`, ...(rightW > 0 && { '--right-w': `${rightW}px` }) } as React.CSSProperties}>
         <nav className="rail" aria-label={t('공간', 'Spaces')} data-ui="왼쪽 띠">
           {GLOBAL_PAGES.filter((g) => g.rail === 'home').map(railPage)}<span className="rail-hr" />
           {researches && <RailProjects box={railBox} ids={railIds} order={railShown} researches={researches} rid={rid} issues={issues} dragging={railDrag.over ? railDrag.from : null}
@@ -433,8 +435,7 @@ export function App() {
         <PhoneTabs route={route} />
 
         {showSide && <aside className="side" data-ui="사이드바">
-          <div className="side-resize" data-ui="사이드바 폭 조절" role="separator" aria-orientation="vertical" title={t('끌어 폭 바꾸기 · 두 번 누르면 처음 폭', 'Drag to resize · double-click to reset')}
-            onPointerDown={dragSide} onDoubleClick={resetSideW} />
+          <SideResize edge="left" />
           {globalSide ? (
             <div className="side-scroll">{globalSide({ route, version, library, onLibraryChanged: libraryChanged, ui, onUi: changeUi, onSaved: flash, rightOpen: globalRightAble && globalRight, sideOpen: showSide, onSide: () => setSideOpen(true) })}</div>
           ) : current && <>
@@ -446,9 +447,11 @@ export function App() {
           </>}
         </aside>}
 
-        <CrashScreen inside resetKey={location.hash}>{globalPageOf(route.page) ? (
-          globalPageOf(route.page)!.render({ route, version, library, onLibraryChanged: libraryChanged, ui, onUi: changeUi, onSaved: flash, rightOpen: globalRightAble && globalRight, sideOpen: showSide, onSide: () => setSideOpen(true) })
-        ) : route.page === 'home' ? (
+        <CrashScreen inside resetKey={location.hash}>{globalPageOf(route.page) ? (<>
+          {globalPageOf(route.page)!.render({ route, version, library, onLibraryChanged: libraryChanged, ui, onUi: changeUi, onSaved: flash, rightOpen: globalRightAble && globalRight, sideOpen: showSide, onSide: () => setSideOpen(true) })}
+          {/* 그 화면 본문의 제목을 왼쪽 사이드바 목차로 (pageToc.tsx, 11/30) */}
+          <PageHeadingToc />
+        </>) : route.page === 'home' ? (
           researches ? <HomePage researches={researches} issues={issues.counts} judgeTasks={issues.tasks} agentEdits={issues.edits} askRecords={issues.records} flowTurns={issues.problems} onReordered={(list) => setResearches(list)} onRegister={() => setDialog('register')} onSaved={flash} /> : <main className="stage full"><section className="pane"><div className="page-body"><p className="muted">{error ?? t('불러오는 중…', 'Loading…')}</p></div></section></main>
         ) : !rid || !summary || !rapi ? (
           <main className="stage full">
@@ -495,7 +498,7 @@ export function App() {
             })()} />
           </div>
         )}</CrashScreen>
-        {agentSideShown && <aside className="agent-side" data-ui="에이전트 사이드바"><AgentSideBody onSaved={flash} terminalOnly={route.page === 'agent'} chatId={route.page === 'agent' ? route.id : undefined} /></aside>}
+        {agentSideShown && <aside className="agent-side" data-ui="에이전트 사이드바"><AgentSideBody onSaved={flash} terminalOnly={route.page === 'agent'} chatId={route.page === 'agent' ? route.id : undefined} /><SideResize edge="right" /></aside>}
         {rightAble && <RightRail fallback={rightFallback} open={rightOpenNow} onPick={pickRight} />}
       </div>
 

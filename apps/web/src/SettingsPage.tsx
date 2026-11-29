@@ -8,7 +8,7 @@ import { FeatureSettings } from './FeatureSettings'
 import { SyncSettings } from './SyncSettings'
 import { BackupSettings } from './BackupSettings'
 import { PhoneSettings } from './PhoneSettings'
-import { CommonRulesSettings, ruleSectionId, useCommonRules } from './CommonRulesSettings'
+import { CommonRulesSettings } from './CommonRulesSettings'
 import { LibrarySettings, LIBRARY_SECTIONS } from './LibrarySettings'
 import { go } from './router'
 import { publishToc } from './noteScreen'
@@ -40,7 +40,7 @@ const SWATCH: Record<UiSettings['accent'], string> = { mono: 'var(--text)', indi
 
 /**
  * 설정의 부분 (왼쪽 사이드바, 10/4 피드백 "설정 페이지에 사이드바를 넣자").
- * LaTeX는 편집기와 서식을 한 화면의 두 절로 둔다 (10/4 19:29 "Latex 탭 두개 합치고, 서브섹션으로 만들어"). 사이드바의 아래 줄은 그 절로 옮겨 간다.
+ * LaTeX는 편집기와 서식을 한 화면의 두 절로 둔다 (10/4 19:29 "Latex 탭 두개 합치고, 서브섹션으로 만들어"). 그 절은 사이드바 목차 보기에 보인다.
  */
 export const SETTINGS_PARTS = [
   { key: 'update', label: t('앱 기본정보', 'About this app') },
@@ -54,9 +54,9 @@ export const SETTINGS_PARTS = [
   { key: 'phone', label: t('폰에서 보기', 'On your phone') },
   // 아래 줄은 규칙 파일의 절 제목 (RuleSubs)
   { key: 'rules', label: t('공통 규칙', 'Common rules') },
-  { key: 'library', label: t('라이브러리 관리', 'Library'), subs: LIBRARY_SECTIONS },
+  { key: 'library', label: t('라이브러리 관리', 'Library') },
   { key: 'screen', label: t('화면', 'Display') },
-  { key: 'latex', label: 'LaTeX', subs: [{ id: 'latex-editor', label: t('편집기', 'Editor') }, { id: 'latex-templates', label: t('서식', 'Templates') }, { id: 'latex-macros', label: t('명령어', 'Macros') }] },
+  { key: 'latex', label: 'LaTeX' },
 ] as const
 
 /** 옛 편집기 · PDF 폴더 주소와 라이브러리 하위 절도 해당 설정 묶음으로 연다. */
@@ -65,7 +65,6 @@ const partOf = (part?: string) => {
   if (part === 'papers' || LIBRARY_SECTIONS.some((s) => s.id === part)) return 'library'
   return SETTINGS_PARTS.some((p) => p.key === part) ? part! : SETTINGS_PARTS[0].key
 }
-export const scrollToSection = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
 
 /** 사이드바 목차를 내는 주인 이름 (noteScreen의 publishToc) */
 const SET_TOC = 'settings-side'
@@ -73,27 +72,20 @@ const SET_TOC = 'settings-side'
 /**
  * 설정의 왼쪽 사이드바 (11/29 사용자 결정 "머리줄을 두자, 탭 목차와 문서 목차를 나눌 거면 단추를 두자"):
  * 머리줄은 프로젝트 · 지식 사이드바와 같은 부품(SideTabs)이고, 보기 단추 둘이 설정 목록과 지금 연 쪽의 목차를 가른다.
- * 목차는 그 쪽의 절(라이브러리 관리 · LaTeX · 공통 규칙)이나 기능 이름(기능)이고, 절이 없는 쪽에서는 목차 단추가 흐리다.
+ * 목차는 가운데 쪽의 절 제목(앱 기본정보 · 업데이트 · 업데이트 이력처럼, 다른 화면과 같은 pageToc.tsx가 읽는다, 11/30)이고, 기능 쪽만 기능 이름(누르면 그 기능)이다.
  */
 export function SettingsSide({ part, item }: { part?: string; item?: string }) {
   const cur = partOf(part)
-  const rules = useCommonRules()
   const plugins = useQuery({ queryKey: qk.plugins, queryFn: pluginsCalls.plugins, staleTime: Infinity, enabled: cur === 'features' })
-  const here = SETTINGS_PARTS.find((p) => p.key === cur)
-  const ruleSections = rules.data?.exists ? rules.data.sections : undefined
   const features = plugins.data?.plugins
-  const rows = useMemo<{ title: string; open(): void; on?: boolean }[]>(() => {
-    if (cur === 'features') return (features ?? []).map((p) => ({ title: lang === 'ko' ? p.name.ko : p.name.en, on: p.id === item, open: () => go({ page: 'settings', part: 'features', item: p.id }) }))
-    if (cur === 'rules') return (ruleSections ?? []).map((s, i) => ({ title: s, open: () => scrollToSection(ruleSectionId(i)) }))
-    if (here && 'subs' in here) return here.subs.map((s) => ({ title: s.label, open: () => scrollToSection(s.id) }))
-    return []
-  }, [cur, item, here, ruleSections, features])
+  const rows = useMemo<{ title: string; open(): void; on?: boolean }[]>(() => cur !== 'features' ? []
+    : (features ?? []).map((p) => ({ title: lang === 'ko' ? p.name.ko : p.name.en, on: p.id === item, open: () => go({ page: 'settings', part: 'features', item: p.id }) })), [cur, item, features])
   useEffect(() => {
     publishToc(rows.length ? { owner: SET_TOC, sections: rows.map((r) => ({ title: r.title, level: 2 })), current: rows.findIndex((r) => r.on), jump: (i) => rows[i]?.open() } : null, SET_TOC)
   }, [rows])
   useEffect(() => () => publishToc(null, SET_TOC), [])
   return (
-    <SideTabs label={t('설정', 'Settings')} show tocMin={1}>
+    <SideTabs label={t('설정', 'Settings')}>
       <div className="set-side" data-ui="설정 목록">
         {SETTINGS_PARTS.map((p) => (
           <button key={p.key} className={`nav${cur === p.key ? ' on' : ''}`} data-ui="설정 줄" data-ui-item={p.label} onClick={() => go({ page: 'settings', part: p.key })}>

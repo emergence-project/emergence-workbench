@@ -1,43 +1,22 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { store } from './store'
+import { dragSideWidth, resetSideWidth } from './sideWidth'
 import { OPEN_RIGHT, rightModeNow } from './noteScreen'
 import { TerminalPane, useTerminalAvailable } from './TerminalPane'
 
-const WORK_W_KEY = 'rw-agent-work-width'
-const WORK_MIN = 280
 const PANE_KEY = 'rw-agent-pane'
 
-/** 에이전트 화면 오른쪽 작업 상태 칸. 왼쪽 경계를 끌면 폭이 280px에서 화면 절반까지 바뀌고, 두 번 누르면 처음 폭(0 = CSS 기본)으로 (11/19 제안).
+/** 에이전트 화면 오른쪽 작업 상태 칸. 폭은 다른 오른쪽 사이드바와 같은 하나(sideWidth.tsx, 11/30): 왼쪽 경계를 끌어 200–480px, 두 번 누르면 처음 폭(CSS 360px).
  *  터미널 칸(TerminalColumn)도 같은 자리 · 같은 폭을 쓴다. wide면 화면 절반 */
 export function WorkAside({ children, ui = '작업 상태', className, hidden, wide }: { children: ReactNode; ui?: string; className?: string; hidden?: boolean; wide?: boolean }) {
-  const [width, setWidth] = useState(() => store.get<number>(WORK_W_KEY, 0))
-  const save = (w: number) => { setWidth(w); store.set(WORK_W_KEY, w) }
-  const start = (e: PointerEvent<HTMLDivElement>) => {
-    const x0 = e.clientX
-    const w0 = e.currentTarget.nextElementSibling?.getBoundingClientRect().width ?? 360
-    let w = w0
-    const move = (ev: globalThis.PointerEvent) => {
-      w = Math.round(Math.min(window.innerWidth / 2, Math.max(WORK_MIN, w0 - (ev.clientX - x0))))
-      setWidth(w)
-    }
-    const up = () => {
-      document.body.classList.remove('resizing')
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      save(w)
-    }
-    document.body.classList.add('resizing')
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-  }
   return (
     <>
       <div className="ac-work-resize" data-ui="작업 상태 폭 조절" role="separator" aria-orientation="vertical" hidden={hidden}
         title={t('끌어 폭 바꾸기 · 두 번 누르면 처음 폭', 'Drag to resize · double-click to reset')}
-        onPointerDown={start} onDoubleClick={() => save(0)} />
-      <aside className={`ac-work${className ? ` ${className}` : ''}`} data-ui={ui} hidden={hidden} style={wide ? { width: '50vw' } : width ? { width } : undefined}>{children}</aside>
+        onPointerDown={(e) => dragSideWidth('right', e, e.currentTarget.nextElementSibling)} onDoubleClick={() => resetSideWidth('right')} />
+      <aside className={`ac-work${className ? ` ${className}` : ''}`} data-ui={ui} hidden={hidden} style={wide ? { width: '50vw' } : undefined}>{children}</aside>
     </>
   )
 }
