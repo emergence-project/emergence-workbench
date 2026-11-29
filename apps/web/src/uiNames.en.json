@@ -1244,5 +1244,7 @@
   "다시 켠 뒤 카드 시각": "Restarted card time",
   "이상 없음 태그": "No-changes tag",
   "바뀐 것 태그": "Changes tag",
-  "바뀐 것 상자": "Changes box"
+  "바뀐 것 상자": "Changes box",
+  "바뀐 파일 목록": "Changed files list",
+  "바뀐 파일 더 보기": "More changed files"
 }
