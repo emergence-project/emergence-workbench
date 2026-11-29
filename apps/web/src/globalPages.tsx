@@ -85,7 +85,8 @@ export const GLOBAL_PAGES: {
   {
     page: 'kmap', label: '지도', name: t('지도', 'Map'), aria: t('지식 지도', 'Knowledge map'), tip: t('지도 — 개념노트 사이의 링크', 'Map: links between concept notes'), icon: Icon.tree, rail: 'none', under: 'library',
     side: (p) => <ConceptSide info={p.library} route={p.route} />,
-    render: (p) => <KnowledgeMapPage info={p.library} topic={p.route.page === 'kmap' ? p.route.topic : undefined} />,
+    right: (r) => r.page === 'kmap',
+    render: (p) => <KnowledgeMapPage info={p.library} topic={p.route.page === 'kmap' ? p.route.topic : undefined} rightOpen={p.rightOpen} onSaved={p.onSaved} />,
   },
   // 공부: 책 · 강의 (11/10 사용자 결정 "공부는 지식 라이브러리에", 안 A). 지식 사이드바의 「공부」 묶음에서 연다
   {
@@ -145,8 +146,8 @@ export const GLOBAL_PAGES: {
   // 계정 (11/19 사용자 "설정 톱니 위에 두고, 계정 페이지는 유일한 페이지로"): GitHub · 동기화 · 구글 · Claude 계정을 한 페이지에서
   { page: 'account', label: '계정', name: t('계정', 'Account'), aria: t('계정', 'Account'), tip: t('계정 — GitHub · Claude · 구글 연결', 'Account: GitHub, Claude and Google'), icon: <AccountRailIcon />, rail: 'bottom',
     render: (p) => <AccountPage onUi={p.onUi} onSaved={p.onSaved} /> },
-  { page: 'settings', label: '설정', name: t('설정', 'Settings'), aria: t('설정', 'Settings'), tip: t('설정', 'Settings'), icon: Icon.settings, rail: 'bottom', side: (p) => <SettingsSide part={p.route.page === 'settings' ? p.route.part : undefined} />,
-    render: (p) => <SettingsPage ui={p.ui} onChange={p.onUi} part={p.route.page === 'settings' ? p.route.part : undefined} pr={p.route.page === 'settings' ? p.route.pr : undefined} onSaved={p.onSaved} /> },
+  { page: 'settings', label: '설정', name: t('설정', 'Settings'), aria: t('설정', 'Settings'), tip: t('설정', 'Settings'), icon: Icon.settings, rail: 'bottom', side: (p) => <SettingsSide part={p.route.page === 'settings' ? p.route.part : undefined} item={p.route.page === 'settings' ? p.route.item : undefined} />,
+    render: (p) => <SettingsPage ui={p.ui} onChange={p.onUi} part={p.route.page === 'settings' ? p.route.part : undefined} pr={p.route.page === 'settings' ? p.route.pr : undefined} item={p.route.page === 'settings' ? p.route.item : undefined} onSaved={p.onSaved} /> },
 ]
 
 export const globalPageOf = (page: Route['page']) => GLOBAL_PAGES.find((g) => g.page === page)

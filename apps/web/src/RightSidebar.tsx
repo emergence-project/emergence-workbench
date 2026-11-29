@@ -7,6 +7,7 @@ import { Icon } from './icons'
 import { shortLabel } from './notes'
 import { LOOSE_NOTES_LABEL, NO_KIND_LABEL, NOTE_KIND_LABEL, noteKindChoices } from './noteKinds'
 import { HistoryButton, NoteHistorySide, setNoteHistory, useNoteHistory } from './NoteHistory'
+import { PluginInfoSections } from './plugins'
 import { headWriterOf, setInfoEditing, setInfoLeave, toggleInfoEditing, useInfoEditing, useInfoTools, useInfoToolsOwner, useRecordsWide, useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { go, type Route } from './router'
 import { StatusDot } from './StatusDot'
@@ -69,22 +70,25 @@ const foldedNow = () => new Set(store.get<string[]>(FOLD_KEY, []))
 
 /**
  * 칸 하나: 이름 옆 개수(또는 짧은 도움말), 칸마다 접을 수 있다 (10/5 시안 "오른쪽 사이드바").
- * 고치기는 머리줄의 연필 하나로 켠다(11/28). 평소에는 값만 보이고 빈 칸은 보이지 않는다
+ * 고치기는 머리줄의 연필 하나로 켠다(11/28). 평소에는 값만 보이고 빈 칸은 보이지 않는다.
+ * 확장이 낸 절(item = 플러그인/절)은 이름 오른쪽에 ⋯(act)이 온다
  */
-function Section({ label, count, hint, className, children, ui }: {
-  label: string; count?: number; hint?: string; className?: string; children: ReactNode; ui: string
+function Section({ label, count, hint, className, children, ui, item, act }: {
+  label: string; count?: number; hint?: string; className?: string; children: ReactNode; ui: string; item?: string; act?: ReactNode
 }) {
-  const [open, setOpen] = useState(() => !foldedNow().has(ui))
+  const fold = item ? `${ui}:${item}` : ui
+  const [open, setOpen] = useState(() => !foldedNow().has(fold))
   const toggle = (next: boolean) => {
     setOpen(next)
     const f = foldedNow()
-    if (next) f.delete(ui); else f.add(ui)
+    if (next) f.delete(fold); else f.add(fold)
     store.set(FOLD_KEY, [...f])
   }
   return (
-    <details className={`rs-sec${className ? ` ${className}` : ''}`} open={open} data-ui={ui} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; if (o !== open) toggle(o) }}>
+    <details className={`rs-sec${className ? ` ${className}` : ''}`} open={open} data-ui={ui} data-ui-item={item} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; if (o !== open) toggle(o) }}>
       <summary className="rs-label" title={hint}>
         {label}{count !== undefined && <span className="rs-n">· {count}</span>}
+        {act && <span className="rs-sec-act">{act}</span>}
         <span className="chev" aria-hidden>›</span>
       </summary>
       <div className="rs-sec-body">{children}</div>
@@ -220,6 +224,8 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
         <MoreList items={proves} empty={t('없음', 'None')}
           render={(s) => <button type="button" className="a" onClick={() => go({ page: 'statement', rid, sid: s.id })}>{shortLabel(s)}</button>} />
       </Section>}
+      {/* 확장이 낸 절은 본체 절 아래에 (자리 info-section, docs/design-system.md 6절 「확장의 자리」) */}
+      <PluginInfoSections at={{ scope: 'project', rid, file: row.file }} frame={(f) => <Section label={f.title} ui="확장 정보 절" item={f.key} act={f.more}>{f.body}</Section>} />
       <div className="rs-path mono" data-ui="파일 경로" title={row.file}>{row.file.split('/').filter(Boolean).pop() ?? row.file}</div>
     </div>
   )

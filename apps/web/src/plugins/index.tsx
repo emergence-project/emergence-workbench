@@ -2,21 +2,38 @@
  * 화면의 플러그인 등록부 (내장 플러그인, @rw/core plugins/manifest.ts, 2026-11-27 사용자 결정 "실험 기능을 플러그인으로 설치 · 제거").
  * 본체 화면은 플러그인 폴더를 직접 부르지 않고 이 파일만 부른다. 플러그인은 `plugins/<id>/`에 두고 아래 목록에 늘어놓는다.
  * 설치돼 있는지는 서버(GET /api/plugins)가 정한다. 받기 전에는 이름표의 기본값을 써서 깜박이지 않게 한다.
- * 꽂는 자리는 흐름이 실제로 쓰는 것만: 프로젝트 페이지 · 사이드바 줄 · 내 차례.
+ * 꽂는 자리: 흐름이 쓰는 프로젝트 페이지 · 사이드바 줄 · 내 차례, 그리고 오른쪽 사이드바 「정보」의 절(info-section, 2026-11-29. 아직 쓰는 플러그인이 없다).
  */
-import type { ComponentType, ReactNode } from 'react'
-import { useQuery, type QueryClient } from '@tanstack/react-query'
-import { pluginInstalled, type PluginManifest, type PluginStates } from '@rw/core'
+import { Component, type ComponentType, type ErrorInfo, type ReactNode } from 'react'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { pluginInstalled, type PluginManifest, type PluginScope, type PluginStates, type PluginText } from '@rw/core'
 import { pluginsCalls } from '../api/plugins'
 import type { ProjectKind } from '../api'
 import { qk } from '../queries'
-import { go, type Route } from '../router'
+import { href, type Route } from '../router'
+import { flash } from '../flash'
+import { Icon } from '../icons'
 import { t } from '../i18n'
 import { flowWeb } from './flow/index'
 
 /** 내 차례에 오르는 것 하나 (흐름: 방향 보고가 결정을 기다리는 흐름) */
 export interface PluginTurn { id: string; title: string }
 export interface PluginPageProps { rid: string; route: Route; kind?: ProjectKind; onSaved: (msg: string) => void }
+
+/** 정보의 절이 받는 것: 프로젝트에서 연 노트 */
+export interface ProjectInfoContext { rid: string; file: string }
+/** 정보의 절이 받는 것: 개념노트 (지식 화면에서 열었으면 rid가 없다) */
+export interface ConceptInfoContext { id: string; rid?: string }
+/**
+ * 오른쪽 사이드바 「정보」의 절 하나 (자리 info-section, docs/design-system.md 6절 「확장의 자리」).
+ * 열린 것에 대한 사실만 보인다. 절의 틀(이름 · ⋯ · 오류 줄)은 본체가 그리고 확장은 내용만 낸다: 머리줄에 단추를 더하지 않는다.
+ * render가 null을 돌려주면 그 절은 그리지 않는다.
+ */
+export type PluginInfoSection =
+  | { scope: 'project'; id: string; title: PluginText; render: (ctx: ProjectInfoContext) => ReactNode }
+  | { scope: 'concept'; id: string; title: PluginText; render: (ctx: ConceptInfoContext) => ReactNode }
+/** 지금 정보 칸이 보이는 것 */
+export type PluginInfoTarget = ({ scope: 'project' } & ProjectInfoContext) | ({ scope: 'concept' } & ConceptInfoContext)
 
 export interface WebPlugin {
   manifest: PluginManifest
@@ -28,17 +45,19 @@ export interface WebPlugin {
   useTurns?: (rid: string, enabled: boolean) => { count: number; waiting: PluginTurn[] }
   /** 화면 캐시에서 이 플러그인의 프로젝트 자료 키 셋째 칸 (['project', rid, 이것, …]) */
   projectQuery?: string
+  /** 오른쪽 사이드바 「정보」의 절. 이름표 contributes.places의 info-section과 범위가 맞아야 한다 */
+  infoSections?: readonly PluginInfoSection[]
 }
 
 /** 앱에 함께 들어 있는 플러그인 */
 export const WEB_PLUGINS: readonly WebPlugin[] = [flowWeb]
 
 /** 이 컴퓨터의 설치 상태. 받기 전 · 받지 못하면 이름표의 기본값 */
-export function usePluginOn(): (id: string) => boolean {
+export function usePluginOn(plugins: readonly WebPlugin[] = WEB_PLUGINS): (id: string) => boolean {
   const q = useQuery({ queryKey: qk.plugins, queryFn: pluginsCalls.plugins, staleTime: Infinity })
   const states: PluginStates = Object.fromEntries((q.data?.plugins ?? []).map((p) => [p.id, { installed: p.installed, at: p.at ?? '' }]))
   return (id) => {
-    const m = WEB_PLUGINS.find((p) => p.manifest.id === id)?.manifest
+    const m = plugins.find((p) => p.manifest.id === id)?.manifest
     if (!m) return false
     return id in states ? states[id]!.installed : pluginInstalled(m, {})
   }
@@ -74,24 +93,100 @@ export function PluginSidebarRows({ rid, route, kind, turns }: { rid: string; ro
   return <>{turns.map(({ plugin, count }) => plugin.SidebarRow && <plugin.SidebarRow key={plugin.manifest.id} rid={rid} route={route} kind={kind} count={count} />)}</>
 }
 
-/** 프로젝트 페이지 name을 그리는 플러그인. 없으면 null. 제거돼 있으면 설정 › 기능으로 가는 안내 */
+/** 프로젝트 페이지 name을 그리는 플러그인. 없으면 null. 꺼져 있으면 화면 가운데에 안내와 「켜기」 (11/28 사용자 결정 "안내는 중앙에서") */
 export function PluginPage({ name, ...props }: PluginPageProps & { name: Route['page'] }) {
   const on = usePluginOn()
+  const client = useQueryClient()
   const plugin = WEB_PLUGINS.find((p) => p.page?.name === name)
+  const turnOn = useMutation({
+    mutationFn: (id: string) => pluginsCalls.setPlugin(id, true),
+    // 켜기는 되돌릴 수 있어 확인 창이 없다. 이 화면이 그대로 그 기능의 화면으로 바뀐다
+    onSuccess: (view) => { client.setQueryData(qk.plugins, view); invalidatePluginChange(client) },
+    onError: (e) => flash(e instanceof Error ? e.message : String(e), undefined, { error: true }),
+  })
   if (!plugin?.page) return null
-  if (!on(plugin.manifest.id)) {
+  const { id, name: label } = plugin.manifest
+  if (!on(id)) {
     return (
       <div className="ws-doc">
         <section className="pane" data-ui="본문">
-          <div className="scroll">
-            <div className="page-body"><div className="empty" data-ui="제거된 기능">
-              <p>{t(`${plugin.manifest.name.ko} 기능이 제거되어 있습니다. 연구 파일은 그대로 있습니다.`, `${plugin.manifest.name.en} is removed. Its research files are kept.`)}</p>
-              <button className="btn" onClick={() => go({ page: 'settings', part: 'features' })}>{t('설정 › 기능 열기', 'Open Settings › Features')}</button>
-            </div></div>
+          <div className="scroll plugin-off">
+            <div className="empty center" data-ui="제거된 기능">
+              <p>{t(`${label.ko} 기능이 꺼져 있습니다. 연구 파일은 그대로 있습니다.`, `${label.en} is turned off. Its research files are kept.`)}</p>
+              <div className="plugin-off-acts">
+                <button className="btn" data-ui="기능 켜기 버튼" disabled={turnOn.isPending} onClick={() => turnOn.mutate(id)}>{t('켜기', 'Turn on')}</button>
+                <a className="a" href={href({ page: 'settings', part: 'features', item: id })}>{t('설정 › 기능에서 보기', 'See in Settings › Features')}</a>
+              </div>
+            </div>
           </div>
         </section>
       </div>
     )
   }
   return <>{plugin.page.render(props)}</>
+}
+
+// ---------- 오른쪽 사이드바 「정보」의 절 (info-section) ----------
+
+export interface PluginInfoEntry { key: string; plugin: PluginManifest; section: PluginInfoSection }
+
+/** 켜진 플러그인이 이 범위에 낸 정보의 절 (등록부의 차례, 플러그인 안에서는 적은 차례) */
+export function infoSectionsOf(plugins: readonly WebPlugin[], scope: PluginScope, on: (id: string) => boolean): PluginInfoEntry[] {
+  return plugins.flatMap((p) => (on(p.manifest.id)
+    ? (p.infoSections ?? []).filter((s) => s.scope === scope).map((section) => ({ key: `${p.manifest.id}/${section.id}`, plugin: p.manifest, section }))
+    : []))
+}
+
+/** 본체가 절의 틀을 그릴 때 받는 것: 절 이름, 이름 옆 ⋯(설정 › 기능의 그 기능으로), 내용 */
+export interface PluginInfoFrame { key: string; title: string; more: ReactNode; body: ReactNode }
+
+/** 확장의 자리 하나를 가둔다: 확장이 그리다 오류를 내도 그 자리만 fallback으로 바뀌고 본체의 칸은 남는다 */
+export class PluginSlotBoundary extends Component<{ name: string; fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError(): { failed: boolean } { return { failed: true } }
+  componentDidCatch(error: Error, info: ErrorInfo) { console.error(`plugin slot crashed: ${this.props.name}`, error, info.componentStack) }
+  render() { return this.state.failed ? this.props.fallback : this.props.children }
+}
+
+const renderInfo = (s: PluginInfoSection, at: PluginInfoTarget): ReactNode =>
+  s.scope === 'project' ? (at.scope === 'project' ? s.render(at) : null) : (at.scope === 'concept' ? s.render(at) : null)
+
+function InfoSectionBody({ section, at, show }: { section: PluginInfoSection; at: PluginInfoTarget; show: (body: ReactNode) => ReactNode }) {
+  const body = renderInfo(section, at)
+  return body === null || body === undefined || body === false ? null : <>{show(body)}</>
+}
+
+/** 절들을 본체의 틀(frame)에 담아 차례로 그린다. 절마다 오류 경계가 있고, 다른 것을 열면(at) 다시 그려 본다 */
+export function PluginInfoSectionList({ entries, at, frame }: { entries: readonly PluginInfoEntry[]; at: PluginInfoTarget; frame: (f: PluginInfoFrame) => ReactNode }) {
+  const where = at.scope === 'project' ? `${at.rid}|${at.file}` : at.id
+  return (
+    <>
+      {entries.map(({ key, plugin, section }) => {
+        const name = t(plugin.name.ko, plugin.name.en)
+        const head = {
+          key, title: t(section.title.ko, section.title.en),
+          more: <a className="icon-btn sm" href={href({ page: 'settings', part: 'features', item: plugin.id })} data-ui="확장 기능 보기" data-tip={t('설정 › 기능에서 보기', 'See in Settings › Features')} aria-label={t(`${name}: 설정 › 기능에서 보기`, `${name}: see in Settings › Features`)}>{Icon.more}</a>,
+        }
+        return (
+          <PluginSlotBoundary key={`${key}|${where}`} name={key} fallback={frame({ ...head, body: <span className="muted">{t('이 절을 그리지 못했습니다.', 'Could not draw this section.')}</span> })}>
+            <InfoSectionBody section={section} at={at} show={(body) => frame({ ...head, body })} />
+          </PluginSlotBoundary>
+        )
+      })}
+    </>
+  )
+}
+
+function PluginInfoSectionsOn({ at, frame, plugins }: { at: PluginInfoTarget; frame: (f: PluginInfoFrame) => ReactNode; plugins: readonly WebPlugin[] }) {
+  const on = usePluginOn(plugins)
+  return <PluginInfoSectionList entries={infoSectionsOf(plugins, at.scope, on)} at={at} frame={frame} />
+}
+
+/**
+ * 정보 칸이 본체 절 아래에 부르는 자리. 본체는 절의 틀만 넘긴다(frame).
+ * 이 범위에 절을 낸 플러그인이 없으면 아무것도 하지 않는다(켜짐 상태도 묻지 않는다): 확장이 없을 때 본체 화면은 그대로다.
+ */
+export function PluginInfoSections({ at, frame, plugins = WEB_PLUGINS }: { at: PluginInfoTarget; frame: (f: PluginInfoFrame) => ReactNode; plugins?: readonly WebPlugin[] }) {
+  if (!plugins.some((p) => p.infoSections?.some((s) => s.scope === at.scope))) return null
+  return <PluginInfoSectionsOn at={at} frame={frame} plugins={plugins} />
 }

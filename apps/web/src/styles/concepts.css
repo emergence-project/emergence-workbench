@@ -25,6 +25,9 @@
 .cn-links section { display: flex; flex-direction: column; gap: var(--sp-2); }
 .cn-links .muted { margin: 0; font-size: var(--fs-xs); }
 .cn-links-h { margin: 0; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-2); }
+/* 확장이 낸 정보의 절: 절 이름 오른쪽 끝에 ⋯(설정 › 기능의 그 기능으로) */
+.cn-links-head { display: flex; align-items: center; gap: var(--sp-1); }
+.cn-links-head .icon-btn { margin-left: auto; }
 .cn-src { margin: 0; padding: 0; list-style: none; counter-reset: cn-src; display: flex; flex-direction: column; gap: var(--sp-1); }
 .cn-src > li { counter-increment: cn-src; position: relative; padding-left: var(--sp-6); }
 .cn-src > li::before { content: "[" counter(cn-src) "]"; position: absolute; left: 0; color: var(--text-3); }

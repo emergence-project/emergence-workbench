@@ -145,7 +145,8 @@ button.note-status-control:hover { background: var(--bg-hover); }
 .tag.rs-topic:first-child { font-weight: var(--fw-strong); }
 /* 이름 줄 오른쪽 버튼(설명 고치기 연필): 접기 화살표 앞에 */
 .rs-sec-act { margin-left: auto; display: inline-flex; }
-.rs-sec-act + .chev { margin-left: 0; }
+/* 꺾쇠의 margin-left: auto(.rs-sec > summary .chev)보다 앞서야 버튼이 오른쪽 끝, 꺾쇠 바로 앞에 붙는다 */
+.rs-sec > summary .rs-sec-act + .chev { margin-left: 0; }
 .rs-desc:hover .hover-actions, .rs-desc:focus-within .hover-actions { opacity: 1; }
 .rs-desc-text { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 .rs-desc-text .b { padding-left: var(--sp-3); text-indent: calc(-1 * var(--sp-3)); }
