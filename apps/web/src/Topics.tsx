@@ -165,6 +165,7 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
 
   return body(<>
     {/* 노트들은 주제가 아니라 묶음이라 이름이 상단바 · 탭과 같다: 큰 제목 없이 수 · 정렬 줄부터 (2026-11-29 사용자 결정). 주제는 자기 이름이 문서 제목이라 둔다 */}
+    {loose && <h1 className="sr-only">{LOOSE_NOTES_LABEL}</h1>}
     {t && <header className="ts-head" data-ui="주제 머리">
       <div className="ts-title">
         <h1 className="h-title">{t.title}</h1>

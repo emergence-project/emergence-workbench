@@ -63,7 +63,7 @@ import { applyUi, cachedUi } from './ui'
 import { FLASH_EVENT, noteError, type FlashAction, type FlashMessage } from './flash'
 import { useProjectRemove } from './projectRemove'
 import { usePublishFailureFlash } from './RecordsPublish'
-import { hasVisibleManuscriptEditor, isSection, manuscriptPdfTab, retargetNoteTabs, showBeside, tabKey, toggleSplit, useLayout, useWorkspaceDragging, workspaceVisibility, Workspace, type Tab, type TabRenderContext, type WorkspaceOpenRequest } from './Workspace'
+import { hasVisibleManuscriptEditor, homeShown, isSection, manuscriptPdfTab, retargetNoteTabs, showBeside, tabKey, toggleSplit, useLayout, useWorkspaceDragging, workspaceVisibility, Workspace, type Tab, type TabRenderContext, type WorkspaceOpenRequest } from './Workspace'
 import { t } from './i18n'
 import { CrashScreen } from './CrashScreen'
 
@@ -252,7 +252,7 @@ export function App() {
   // 오른쪽 레일 (11/28): 버튼 하나가 오른쪽 사이드바의 칸 하나. 사이드바가 닫혀 있을 때 보일 칸은 화면 종류로 정한다(열려 있으면 사이드바가 알린다, noteScreen.ts의 useRightSlotsOwner)
   const rightAble = (!!rid && !globalPage) || globalRightAble || agentSideAble
   // 열린 것에 정보가 없으면(주제 · 프로젝트 첫 화면 · PDF 등) 정보 칸 버튼을 보이지 않는다 (11/28 틀 「빈 칸을 열어 두지 않는다」)
-  const focusPane = layout.panes[layout.split ? layout.focus : 0], focusTab = isSection(route.page) ? undefined : focusPane?.tabs.find((x) => tabKey(x) === focusPane.active)
+  const focusPane = layout.panes[layout.split ? layout.focus : 0], focusTab = homeShown(layout, route.page) ? undefined : focusPane?.tabs.find((x) => tabKey(x) === focusPane.active)
   const infoHere = focusTab?.k === 'part' ? notes.some((n) => n.file === focusTab.file) : focusTab?.k === 'concept' && library?.notes.find((n) => n.kind === 'concept' && n.id === focusTab.id)?.format === 'md'
   const rightFallback: RightMode[] = agentSideAble ? ['agent'] : globalPage ? ['info', 'agent'] : infoHere ? ['agent', 'info', 'records'] : ['agent', 'records']
   const pickRight = (m: RightMode, on: boolean) => {
@@ -395,7 +395,7 @@ export function App() {
   /** 지금 칸에서 보는 노트 (에이전트 입력란에 저절로 붙는다) */
   const noteOfPane = (i: number) => {
     const p = layout.panes[i]
-    const t = isSection(route.page) && i === (layout.split ? layout.focus : 0) ? undefined : p?.tabs.find((x) => tabKey(x) === p.active)
+    const t = homeShown(layout, route.page) && i === (layout.split ? layout.focus : 0) ? undefined : p?.tabs.find((x) => tabKey(x) === p.active)
     const row = t?.k === 'part' ? notes.find((n) => n.file === t.file) : undefined
     return row ? { file: row.file, title: row.title } : t?.k === 'part' ? { file: t.file, title: tabTitle(t, summary, manuscripts, library, topics) } : undefined
   }
@@ -475,7 +475,7 @@ export function App() {
             context={(() => {
               // 오른쪽 사이드바 (10/5 시안): 지금 칸에서 보고 있는 노트(편집이든 결과 PDF든)에 대해 정보 | 적기
               const p = layout.panes[layout.split ? layout.focus : 0]
-              const t = isSection(route.page) ? undefined : p.tabs.find((x) => tabKey(x) === p.active)
+              const t = homeShown(layout, route.page) ? undefined : p.tabs.find((x) => tabKey(x) === p.active)
               const tabName = (x: Tab) => tabTitle(x, summary, manuscripts, library, topics)
               // LaTeX 노트·원고의 코멘트는 그 원고 PDF에 남긴 것
               const ct = targetOfTab(t, tabName) ?? (t?.k === 'part' && msOfFile(t.file) ? manuscriptTarget(msOfFile(t.file)!.name, msOfFile(t.file)!.key || undefined) : null)

@@ -106,10 +106,31 @@ export interface TabRenderContext {
   focused: boolean
 }
 
+/**
+ * 갈래 화면이 지금 패널에 보이는지: 주소가 갈래 화면이고 지금 패널에 고른 탭이 없을 때.
+ * 갈래 화면으로 가면 지금 패널의 선택이 풀리고(Workspace), 그 뒤 주소가 없는 탭(PDF · 대화)을 고르면 갈래 화면에서 나온다 (11/30)
+ */
+export const homeShown = (layout: Layout, page: string): boolean => isSection(page) && layout.panes[layout.split ? layout.focus : 0].active === null
+
+/**
+ * 갈래 탭의 ×: 갈래 화면을 열기 전에 고른 탭(prefer) → 그 패널의 주소 있는 마지막 탭 → 그 패널의 마지막 탭(PDF · 대화) 순으로 고른다.
+ * 패널이 비었으면 옆 패널에 고른 탭의 주소, 그것도 없으면 첫 화면 (11/30)
+ */
+export function leaveHome(layout: Layout, i: 0 | 1, rid: string, prefer: string | null): { layout: Layout; route: Route | null } {
+  const p = layout.panes[i]
+  const pick = p.tabs.find((x) => tabKey(x) === prefer) ?? [...p.tabs].reverse().find((x) => routeOfTab(rid, x)) ?? p.tabs[p.tabs.length - 1]
+  if (pick) return { layout: { ...withPane(layout, i, { ...p, active: tabKey(pick) }), focus: i }, route: routeOfTab(rid, pick) }
+  const other = (1 - i) as 0 | 1
+  const o = layout.panes[other]
+  const shown = layout.split ? o.tabs.find((x) => tabKey(x) === o.active) : undefined
+  const route = shown ? routeOfTab(rid, shown) : null
+  return route ? { layout: { ...layout, focus: other }, route } : { layout, route: { page: 'overview', rid } }
+}
+
 // Keep button ownership and polling consistent with the panes actually rendered below.
 export function workspaceVisibility(layout: Layout, page: string, dragging = false): { shown: (0 | 1)[]; visibleTabs: Tab[] } {
   const focused = layout.split ? layout.focus : 0
-  const atHome = isSection(page)
+  const atHome = homeShown(layout, page)
   const shown: (0 | 1)[] = layout.split && layout.showBothPanes ? [0, 1]
     : atHome && !dragging ? [focused]
     : !layout.split ? [0]

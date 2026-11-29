@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { go, href, registerRouteGuard, type Route } from './router'
+import { go, href, registerRouteGuard, ROUTE_AGAIN, type Route } from './router'
 import { Icon } from './icons'
 import { api, type ResearchApi } from './api'
 import { AutosaveContext, AutosaveGroup, hasClosingTabs } from './autosave'
 import { t } from './i18n'
 import { paneName } from './uiNames'
-export { type Tab, tabKey, type SectionPage, isSection, tabOfRoute, closeWorkspaceTab, type Layout, type TabRenderContext, workspaceVisibility, hasVisibleManuscriptEditor } from './workspaceTabs'
-import { type Tab, tabKey, isSection, tabOfRoute, routeOfTab, closeWorkspaceTab, type PaneState, type Layout, type TabRenderContext, workspaceVisibility, paneOf, withPane, addTab, removeTab } from './workspaceTabs'
+export { type Tab, tabKey, type SectionPage, isSection, tabOfRoute, closeWorkspaceTab, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, hasVisibleManuscriptEditor } from './workspaceTabs'
+import { type Tab, tabKey, isSection, tabOfRoute, routeOfTab, closeWorkspaceTab, type PaneState, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, paneOf, withPane, addTab, removeTab } from './workspaceTabs'
 
 /**
  * 작업 화면: 두 칸 + 칸마다 탭 + 오른쪽 사이드바 (예전 이름 "맥락 칸", data-ui는 그대로).
@@ -292,6 +292,9 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
   current.current = { rid, layout }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 프로젝트가 바뀌면 새로 만든다
   const session = useMemo(() => ({ alive: true }), [rid])
+  /** 갈래 화면을 열기 전에 그 패널에서 고른 탭 (갈래 탭의 ×가 돌아갈 곳) */
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 프로젝트가 바뀌면 새로 만든다
+  const homeFrom = useMemo((): { pane: 0 | 1; key: string | null } => ({ pane: 0, key: null }), [rid])
   useEffect(() => { session.alive = true; return () => { session.alive = false } }, [session])
   useEffect(() => registerRouteGuard(() => {
     if (!hasClosingTabs()) return true
@@ -318,9 +321,22 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
         if (!cancelled && pdf) setLayout((l) => pairRoutePdf(l, t, pdf))
       }).catch(() => undefined)
     }
-    // 갈래 화면으로 가면 지금 칸의 탭 선택을 풀어 그 칸에 갈래 화면을 보인다 (탭은 그대로 남는다)
-    else if (isSection(route.page)) setLayout((l) => { const f = l.split ? l.focus : 0; return withPane(l, f, { ...l.panes[f], active: null }) })
+    // 갈래 화면으로 가면 지금 칸의 탭 선택을 풀어 그 칸에 갈래 화면을 보인다 (탭은 그대로 남는다).
+    // 풀기 전에 고른 탭은 기억해 두었다가 갈래 탭의 ×가 그리로 돌아간다 (11/30)
+    else if (isSection(route.page)) setLayout((l) => {
+      const f = l.split ? l.focus : 0
+      if (l.panes[f].active) { homeFrom.pane = f; homeFrom.key = l.panes[f].active }
+      return withPane(l, f, { ...l.panes[f], active: null })
+    })
     return () => { cancelled = true }
+  }, [routeHref, rid]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 갈래 화면을 보다가 주소가 없는 탭(PDF · 대화)을 고르면 주소는 갈래 화면 그대로다: 사이드바에서 그 화면을 다시 고르면 선택을 풀어 다시 보인다 (11/30)
+  useEffect(() => {
+    if (!isSection(route.page)) return
+    const again = () => { if (!hasClosingTabs()) setLayout((l) => { const f = l.split ? l.focus : 0; return l.panes[f].active ? withPane(l, f, { ...l.panes[f], active: null }) : l }) }
+    window.addEventListener(ROUTE_AGAIN, again)
+    return () => window.removeEventListener(ROUTE_AGAIN, again)
   }, [routeHref, rid]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 일반 주소 열기 효과 뒤에 실행해야 원문 탭이 PDF의 초점을 다시 가져가지 않는다.
@@ -411,16 +427,16 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
   }
 
   const focused = layout.split ? layout.focus : 0
-  const atHome = isSection(route.page)
+  const atHome = homeShown(layout, route.page)
   /** 갈래 화면도 탭 바에 고른 탭 하나로 보인다 (2026-11-29 사용자 결정). 열어 둔 탭이 아니라 그 화면을 보는 동안만 */
   const homeTab: Tab | null = isSection(route.page) ? { k: route.page } : null
-  /** 갈래 탭의 ×: 그 패널의 마지막 탭으로, 탭이 없으면 첫 화면으로 */
+  /** 갈래 탭의 ×: 갈래 화면을 열기 전에 고른 탭으로 돌아간다 (없으면 leaveHome의 차례) */
   const closeHome = (i: 0 | 1) => {
     if (hasClosingTabs()) return
-    const p = layout.panes[i]
-    const last = p.tabs[p.tabs.length - 1]
-    if (last) activate(i, last)
-    else go({ page: 'overview', rid })
+    const prefer = homeFrom.pane === i ? homeFrom.key : null
+    const next = leaveHome(layout, i, rid, prefer)
+    setLayout(() => next.layout)
+    if (next.route) go(next.route)
   }
   const { shown, visibleTabs } = workspaceVisibility(layout, route.page, dragging)
   const two = shown.length === 2
@@ -499,6 +515,8 @@ function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kin
           }}>
           {homeTab && (
             <div role="tab" aria-selected className="ws-tab on home-tab" data-ui="탭 하나" data-ui-item={uiTitleOf(homeTab)} title={titleOf(homeTab)}
+              // 열어 둔 탭이 아니라 끌지 않는다: 끌기가 탭 바로 올라가 두 패널을 맞바꾸지 않게 여기서 막는다
+              draggable onDragStart={(e) => { e.preventDefault(); e.stopPropagation() }}
               onAuxClick={(e) => { if (e.button === 1 && homeTab.k !== 'overview') onCloseHome() }}>
               <i aria-hidden>{ICON[homeTab.k]}</i><span>{titleOf(homeTab)}</span>
               {homeTab.k !== 'overview' && <button className="x" aria-label={t(`탭 닫기: ${titleOf(homeTab)}`, `Close tab: ${titleOf(homeTab)}`)} onClick={(e) => { e.stopPropagation(); onCloseHome() }}>×</button>}
