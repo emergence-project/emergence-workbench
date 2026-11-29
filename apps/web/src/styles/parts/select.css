@@ -1,6 +1,6 @@
 /*
  * 고르기 상자 (10/30 "Safari 엔진 화면"). 엔진 기본 모양(맥 WebKit은 위아래 화살표 ⌃⌄)을 끄고 두 엔진에서 같은 꺾쇠 하나를 그린다.
- * 화면 파일의 `background:` 줄임말이 꺾쇠를 지우지 않도록 선택자를 한 단계 세게 둔다. 바탕색 · 테두리 · 높이는 화면 파일이 정한다.
+ * 화면 파일의 `background:` 줄임말이 꺾쇠를 지우지 않도록 선택자를 한 단계 세게 둔다.
  */
 html select:not([multiple]) {
   appearance: none;
@@ -14,3 +14,13 @@ html select:not([multiple]) {
   padding-right: 20px;
 }
 html select:not([multiple]):disabled { opacity: 0.5; }
+
+/*
+ * 한 모양 (11/29 사용자 결정 「고르기 상자를 한 모양으로」): 실선 네모. 높이만 자리에 따라 —
+ * 툴바 · 작은 줄 `.mini-select` `--input-h-sm`(22px), 정보 칸 · 설정 · 그 밖 `--input-h`(28px), 고치기 창은 그 창의 입력란 높이.
+ * 선택자를 `select` 하나로 두어(base.css의 `font: inherit`보다 뒤에 읽혀 이긴다) 화면 파일의 클래스가 자리 값을 덮을 수 있다.
+ * 점선은 만들기 · 놓는 곳(`.add-card`)에만 쓴다.
+ */
+select { box-sizing: border-box; height: var(--input-h); padding-left: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background-color: var(--bg); color: var(--text); font-size: var(--fs-sm); cursor: pointer; }
+select:hover:not(:disabled, :focus) { border-color: var(--line-strong); }
+.mini-select { height: var(--input-h-sm); padding-left: var(--sp-1); width: auto; max-width: 104px; color: var(--text-2); }

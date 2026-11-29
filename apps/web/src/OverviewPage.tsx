@@ -75,7 +75,7 @@ function NowPanel({ groups, fitKey, onAll, error }: { groups: NowGroupSpec[]; fi
   const [size, setSize] = useState(0)
   const [pick, setPick] = useState('all')
   const active = groups.find((g) => g.key === pick && g.count > 0) ?? null
-  const items = active ? active.rows.map((row) => row()) : groups.flatMap((g) => g.rows.map((row) => row(g.short ?? g.title)))
+  const items = active ? active.rows.map((row) => row()) : groups.flatMap((g) => g.rows.map((row) => row(g.key === 'blocked' ? undefined : g.short ?? g.title)))
   const [fit, setFit] = useState({ key: '', n: items.length })
   // 내용·고른 태그·칸 크기가 바뀌면 모두 펼친 뒤 다시 맞춘다 (그리는 중에 바로 되돌린다)
   const key = `${fitKey}|${active?.key ?? 'all'}|${size}`
@@ -101,6 +101,7 @@ function NowPanel({ groups, fitKey, onAll, error }: { groups: NowGroupSpec[]; fi
   const onMore = active?.onMore ?? onAll
   const empty = groups.length === 1 && groups[0]!.count === 0 ? groups[0]!.empty : undefined
   // 수는 사용자 차례인 칸에만 주황 알약, 나머지 수는 툴팁 (10/18 시안 3절)
+  const turnTotal = groups.reduce((n, g) => n + (g.turn ? g.count : 0), 0)
   const count = (g: NowGroupSpec) => g.turn ? <span className="rail-count" title={g.turn}>{g.count}</span> : null
   // 줄 앞 칸은 상태 점이 있는 멈춤 줄이나 완료 칸이 있는 할 일 줄이 보일 때만 (10/18 시안 3절)
   // 할 일 줄은 그 칸에 완료 칸 (10/19 사용자 댓글 "클릭해서 완료표시")
@@ -113,13 +114,24 @@ function NowPanel({ groups, fitKey, onAll, error }: { groups: NowGroupSpec[]; fi
         <button className="a now-all" data-ui="작업 모두 보기" onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</button>
       </div>
       {empty ? <p className="empty">{empty}</p> : <>
-        {/* 하나만 고르는 한 줄 선택 칸, 이름은 줄 태그와 같은 짧은 이름 (10/18 시안 3절. 기록의 종류 고르기와 같은 모양) */}
-        <div className="segmented small full now-filters" role="group" aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터">
-          <button className={active ? '' : 'on'} aria-pressed={!active} title={t(`전체 ${total}`, `All ${total}`)} onClick={() => setPick('all')}>{t('전체', 'All')}</button>
-          {groups.map((g) => (
-            <button key={g.key} className={active === g ? 'on' : ''} data-ui={g.ui} aria-pressed={active === g} title={`${g.title} ${g.count}`} onClick={() => setPick(g.key)}>{g.short ?? g.title}{count(g)}</button>
-          ))}
-        </div>
+        {/* 하나만 고르는 한 줄 선택 칸, 이름은 줄 태그와 같은 짧은 이름 (10/18 시안 3절). 넷 이상(전체 + 묶음 셋 이상)이면 고르기 상자,
+            사용자 차례의 수는 상자 옆 주황 알약 하나로 (11/29 사용자 결정 「넷 이상 버튼 묶음」) */}
+        {groups.length + 1 >= 4 ? (
+          <div className="now-filters now-pick">
+            <select className="mini-select" aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터" value={active?.key ?? 'all'} onChange={(e) => setPick(e.target.value)}>
+              <option value="all">{t(`전체 ${total}`, `All ${total}`)}</option>
+              {groups.map((g) => <option key={g.key} value={g.key}>{`${g.short ?? g.title} ${g.count}`}</option>)}
+            </select>
+            {turnTotal > 0 && <span className="rail-count" title={groups.filter((g) => g.turn).map((g) => `${g.title} ${g.count}`).join(' · ')}>{turnTotal}</span>}
+          </div>
+        ) : (
+          <div className="segmented small full now-filters" role="group" aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터">
+            <button className={active ? '' : 'on'} aria-pressed={!active} title={t(`전체 ${total}`, `All ${total}`)} onClick={() => setPick('all')}>{t('전체', 'All')}</button>
+            {groups.map((g) => (
+              <button key={g.key} className={active === g ? 'on' : ''} data-ui={g.ui} aria-pressed={active === g} title={`${g.title} ${g.count}`} onClick={() => setPick(g.key)}>{g.short ?? g.title}{count(g)}</button>
+            ))}
+          </div>
+        )}
         {/* "+n"은 마지막 줄 바로 아래, 줄 끝 태그와 같은 열 (10/18 시안 3절 안 1). 목록에 붙여 띄워서 줄을 밀어내지 않는다 */}
         <div className="now-list-wrap">
           <ul className={`now-list${marked ? ' marked' : ''}`}>{items.slice(0, n)}</ul>

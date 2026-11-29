@@ -169,7 +169,7 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
         <div className="statusline">
           <span className="mono">shared-library/{kind === 'concept' ? 'concepts' : 'papers'}/{id}.tex</span>
           <span className="sp" />
-          <select className="tex-pick" data-ui="PDF 서식" title={t('PDF를 만들 LaTeX 서식 (설정 › LaTeX 서식)', 'LaTeX template for the PDF (Settings › LaTeX templates)')} value={template}
+          <select className="mini-select tex-pick" data-ui="PDF 서식" title={t('PDF를 만들 LaTeX 서식 (설정 › LaTeX 서식)', 'LaTeX template for the PDF (Settings › LaTeX templates)')} value={template}
             onChange={(e) => { setTemplate(e.target.value); writePick(kind, id, e.target.value); void compile(e.target.value) }}>
             <option value="">{t('기본 (라이브러리 서식만)', 'Default (library template only)')}</option>
             {templates.map((x) => <option key={x.id} value={x.id}>{shown(x.name)}</option>)}
