@@ -261,6 +261,8 @@ try {
     if (name === 'notice-bell') {
       // 반영 대기 새 버전 (11/30 결정 4 A): 예제 모드는 앱 업데이트를 쓰지 않아, 받아 빌드해 두고 대화 하나를 기다리는 상태를 가로채 보인다
       const status = { running: 'a'.repeat(40), head: 'b'.repeat(40), branch: 'main', upstream: 'origin/main', behind: 0, blocked: null, incoming: ['Missing concept note screen (#821)', 'Info panel menu (#815)'], resolved: [], prepared: true, started: 'a'.repeat(40), waitingAgents: 1, waitingUntil: new Date(Date.now() + 18 * 60_000).toISOString() }
+      // 앱 상태는 화면을 처음 읽을 때만 받으므로 새 문서로 연다
+      await page.goto('about:blank')
       await page.route(`${base}api/app/status*`, (route) => route.fulfill({ json: { enabled: true, status } }))
     }
     if (name === 'agent-unseen') { await page.goto(base); await page.evaluate(() => localStorage.removeItem('rw-agent-seen')); await page.goto('about:blank') }
