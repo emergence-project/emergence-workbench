@@ -27,7 +27,7 @@
 .about-more[open] summary { margin-bottom: var(--sp-2); }
 .about-port { margin: var(--sp-3) 0 0; font-size: var(--fs-sm); color: var(--text-2); }
 /* 10/4 17:56 "볼드 글씨가 붕 뜬다": 이름표가 글 기준선에 얹혀 떠 보였다. 줄 가운데에 맞춘다 */
-.about-unsure { display: inline-block; vertical-align: middle; line-height: 1.5; position: relative; top: -1px; font-size: var(--fs-xs); font-weight: var(--fw-strong); border-radius: var(--r-pill); padding: 0 7px; margin: 0 6px 0 0; background: color-mix(in srgb, var(--s-blocked) 14%, transparent); color: var(--s-blocked); }
+.about-unsure { display: inline-block; vertical-align: middle; line-height: 1.5; position: relative; top: -1px; font-size: var(--fs-xs); font-weight: var(--fw-strong); border-radius: var(--r-pill); padding: 0 7px; margin: 0 6px 0 0; background: var(--bg-sunken); color: var(--text-2); }
 
 /* 읽는 법 */
 
@@ -66,7 +66,10 @@
 .about-step.next { text-align: right; }
 .about-step .k { color: var(--text-3); font-size: var(--fs-xs); }
 .about-step b { font-size: var(--fs-md); font-weight: var(--fw-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.about-nav-flag { margin-left: auto; flex: none; white-space: nowrap; font-size: var(--fs-xs); font-weight: var(--fw-strong); border-radius: var(--r-pill); padding: 0 var(--sp-2); background: color-mix(in srgb, var(--s-blocked) 14%, transparent); color: var(--s-blocked); }
+/* 왼쪽 목록 줄 끝의 확인 전 점 (11/29 안 B: 줄마다 수 없이 점, 합은 머리줄). 점 둘레를 누르는 자리로 넓히되, 음의 여백으로 줄 높이는 점이 없는 줄과 같게 둔다 */
+.about-nav-flag { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--sp-5); height: var(--sp-5); margin: calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) auto; border-radius: 50%; }
+/* 머리줄 「소개」 오른쪽의 합 (모양은 .rail-count.pale, 여기에는 자리만) */
+.about-head-n { margin-right: var(--sp-2); }
 /* 쪽 맨 위 "확인해 주실 것" 알림 (막힘 색 = 사용자 차례, 피드백의 주황 수와 같은 뜻) */
 
 /* 확인할 것: 질문마다 맞아요·답하기 (10/4 17:55) */
@@ -206,12 +209,15 @@
 /* 기호 표 안의 묶음 머리 줄 */
 .about-sym-table .about-sym-group td { color: var(--text-2); font-size: var(--fs-sm); padding-top: var(--sp-3); }
 
-/* 절 확인 (11/11 안 C′): 오른쪽 사이드바 정보 칸의 이력 보기. 절 머리 오른쪽에 확인 전(주황) · 반영 대기(회색) · 이력 보기에서만 확인함 */
+/* 절 확인 (11/11 안 C′): 오른쪽 사이드바 정보 칸의 이력 보기. 절 머리 오른쪽에 확인 전 · 반영 대기(둘 다 무채색 처리 상태 태그, 11/29) · 이력 보기에서만 확인함 */
 .about-tools .crumb b { font-weight: var(--fw-medium); }
 .about .sec-head .about-unsure { margin: 0 var(--sp-2) 0 0; }
 /* 누르면 이력이 열린다 (11/20 08:54): 단추로 그리되 모양은 표시 그대로, 올리면 진하게 */
-button.about-unsure, .about-nav-flag[role=button] { cursor: pointer; border: 0; font-family: inherit; }
-button.about-unsure:hover, .about-nav-flag[role=button]:hover { background: color-mix(in srgb, var(--s-blocked) 24%, transparent); }
+button.about-unsure, .about-nav-flag[role=button], button.about-head-n { cursor: pointer; border: 0; font-family: inherit; }
+button.about-unsure:hover { background: var(--bg-hover); color: var(--text); }
+/* 누르는 표시의 가리킴: 줄의 가리킴(--bg-hover) 위에서도 보이게 선 색으로, 머리줄의 옅은 수는 주황 테두리로 */
+.about-nav-flag[role=button]:hover { background: var(--line-strong); }
+button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
 .about-pending { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-strong); border-radius: var(--r-pill); padding: 0 7px; background: var(--bg-sunken); color: var(--text-2); white-space: nowrap; }
 .about .sec-head .about-pending { margin-right: var(--sp-2); }
 .about-checked { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--s-solved); white-space: nowrap; margin-right: var(--sp-2); }

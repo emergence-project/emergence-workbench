@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AboutFixTab } from './AboutFix'
 import { AboutSide, markChanges, useAboutChanges, type Picked, type SideTab } from './AboutHistorySide'
 import { InfoOrAgent } from './AgentSide'
@@ -20,11 +20,12 @@ import { Intro, SymbolTable, Reference, Next, PartTitle, type SectionCheckView, 
  * 오른쪽 레일의 정보 단추나 상단바의 사이드바 단추로 앱의 오른쪽 사이드바를 연다 (11/20 시안 2 · 3절, AboutHistorySide.tsx. 11/24부터 따로 띄운 칸이 아니라
  * 앱 사이드바 한 칸이라 에이전트 사이드바와 둘이 함께 열리지 않는다): 탭 「이력」은 이 쪽을 고친 (절, 업데이트) 표로
  * 줄마다 확인을 받고, 줄을 누르면 그 절로 가서 그 업데이트가 바꾼 문장에 하이라이트를 붙인다. 머리줄의 보기 단추(이력 시계 · 수정 연필)로 오간다(11/29, 가운데 툴바의 시계는 뺌: 오른쪽 칸은 레일이 연다). 탭 「수정」은 본문의 한 곳을 눌러 고친 글을 담아 보낸다(AboutFix.tsx).
- * 확인 전인 절은 절 제목 옆 「확인 전」과 왼쪽 목록의 「확인 n」으로 보인다(본문 위 확인 항목 상자는 11/20에 없앰).
- * 둘 다 누르면 이력 탭을 열고 그 절의 가장 최근 확인 전 줄을 고른다 (11/20 피드백 08:54 「클릭하면 오른쪽 사이드바가 뜨거나 알려 줘야」).
+ * 확인 전인 절은 절 제목 옆 무채색 「확인 전 ›」, 왼쪽 목록 줄 끝의 옅은 주황 점, 머리줄 「소개」 옆 옅은 수(모든 쪽의 합)로 보인다
+ * (본문 위 확인 항목 상자는 11/20에 없앰. 줄마다의 「확인 n」 알약은 11/29 사용자 결정 「머리줄에 합만, 줄에는 점」으로 바꿈).
+ * 모두 누르면 이력 탭을 열고 그 절의 가장 최근 확인 전 줄을 고른다 (11/20 피드백 08:54 「클릭하면 오른쪽 사이드바가 뜨거나 알려 줘야」).
  */
 const REVIEW_EVENT = 'rw-about-review'
-/** 「확인 전」 · 「확인 n」을 눌렀을 때: 그 쪽의 그 절(없으면 첫 확인 전 절)을 이력에서 연다 */
+/** 「확인 전」 · 목록의 점 · 머리줄의 수를 눌렀을 때: 그 쪽의 그 절(없으면 첫 확인 전 절)을 이력에서 연다 */
 export function openReview(part: string, sec?: number) { window.dispatchEvent(new CustomEvent(REVIEW_EVENT, { detail: { part, sec } })) }
 
 export function AboutPage({ part, anchor, rightOpen, onSaved }: { part?: string; anchor?: string; rightOpen: boolean; onSaved(m: string): void }) {
@@ -44,7 +45,7 @@ export function AboutPage({ part, anchor, rightOpen, onSaved }: { part?: string;
   const openSide = () => openRight(rightModeNow() === 'agent' || rightModeNow() === 'terminal' ? 'info' : rightModeNow())
   const [tab, setTab] = useState<SideTab>(tabOn)
   const [picked, setPicked] = useState<Picked | null>(null)
-  // 다른 쪽의 「확인 n」을 누르면 쪽을 옮긴 뒤 고를 줄
+  // 다른 쪽의 점을 누르면 쪽을 옮긴 뒤 고를 줄
   const pending = useRef<Picked | null>(null)
   useEffect(() => { setPicked(pending.current); pending.current = null }, [p.id])
   const checks = useAboutChecks()
@@ -155,7 +156,7 @@ export function AboutSidebar({ part, anchor }: { part?: string; anchor?: string 
   const nav = useRef<HTMLElement>(null)
   useEffect(() => { const id = requestAnimationFrame(() => nav.current?.querySelector('.nav.on')?.scrollIntoView({ block: 'nearest' })); return () => cancelAnimationFrame(id) }, [part, anchor, checks])
   return (
-    <SideTabs label={t('소개', 'About')} show={false} views={false}>
+    <SideTabs label={t('소개', 'About')} show={false} views={false} actions={<AboutHeadCount checks={checks} current={current} />}>
     <nav ref={nav} className="set-side about-nav" data-ui="소개 목록" aria-label={t('소개 쪽', 'About pages')}>
       {groups.map((g) => {
         const parts = g.parts.map((id) => ABOUT_PARTS.find((p) => p.id === id)).filter((p): p is AboutPart => !!p)
@@ -171,9 +172,8 @@ export function AboutSidebar({ part, anchor }: { part?: string; anchor?: string 
                 <div key={p.id}>
                   <a href={href({ page: 'about', part: p.id })} className={`nav about-nav-row${on && at < 0 ? ' on' : ''}`} aria-current={on && at < 0 ? 'page' : undefined} title={p.title}>
                     <span className="n">{ABOUT_PARTS.indexOf(p) + 1}</span><span className="label">{p.title}</span>
-                    {count > 0 && <span role="button" tabIndex={0} className="about-nav-flag" title={t(`확인 전인 절 ${count}: 눌러 이력에서 보기`, `Sections not reviewed: ${count}. Click to see them in History`)} data-ui="확인 필요 표시"
-                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); openReview(p.id) }}
-                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); openReview(p.id) } }}>{t(`확인 ${count}`, `Review ${count}`)}</span>}
+                    {/* 줄마다는 수 없이 옅은 점 하나, 수는 머리줄에 합만 (11/29 사용자 결정 안 B). 점은 확인만 남은 것의 모양(.turn-dot.pale) */}
+                    {count > 0 && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={p.id} tip={t(`확인 전인 절 ${count}: 눌러 이력에서 보기`, `Sections not reviewed: ${count}. Click to see them in History`)}><span className="turn-dot pale" aria-hidden /></ReviewFlag>}
                   </a>
                   {on && (p.sections ?? []).map((sec, i) => {
                     const a = sectionAnchor(sec, i)
@@ -194,6 +194,23 @@ export function AboutSidebar({ part, anchor }: { part?: string; anchor?: string 
   )
 }
 
+/** 누르면 그 쪽의 확인 전 절을 이력에서 여는 표시 (줄 안의 링크라 단추 대신 role=button, 누름이 줄의 이동으로 넘어가지 않게) */
+function ReviewFlag({ className, part, tip, ui, children }: { className: string; part: string; tip: string; ui: string; children: ReactNode }) {
+  const open = (e: { preventDefault(): void; stopPropagation(): void }) => { e.preventDefault(); e.stopPropagation(); openReview(part) }
+  return <span role="button" tabIndex={0} className={className} title={tip} aria-label={tip} data-ui={ui}
+    onClick={open} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') open(e) }}>{children}</span>
+}
+
+/** 머리줄 「소개」 옆의 수: 모든 쪽의 확인 전 절 합. 확인만 남은 것이라 옅은 알약(.rail-count.pale).
+ *  누르면 지금 쪽에 확인 전 절이 있으면 그 쪽, 없으면 첫 확인 전 쪽의 이력 (줄 밖이라 진짜 단추) */
+function AboutHeadCount({ checks, current }: { checks: AboutChecks; current: AboutPart }) {
+  const n = ABOUT_PARTS.reduce((sum, x) => sum + uncheckedCount(x, checks), 0)
+  const to = uncheckedCount(current, checks) > 0 ? current : ABOUT_PARTS.find((x) => uncheckedCount(x, checks) > 0)
+  if (!n || !to) return null
+  const tip = t(`확인 전인 절 ${n}: 눌러 이력에서 보기`, `Sections not reviewed: ${n}. Click to see them in History`)
+  return <button type="button" className="rail-count pale about-head-n" data-ui="확인 전 절 수" data-tip={tip} aria-label={tip} onClick={() => openReview(to.id)}>{n}</button>
+}
+
 /** 이 쪽 각 절의 확인 상태 */
 interface SectionCheck { sec: AboutSection; i: number; key: string; state: AboutCheckState; rec?: AboutCheck }
 const sectionChecks = (x: AboutPart, c: AboutChecks): SectionCheck[] => c.enabled ? (x.sections ?? []).map((sec, i) => {
@@ -202,7 +219,7 @@ const sectionChecks = (x: AboutPart, c: AboutChecks): SectionCheck[] => c.enable
   return { sec, i, key, rec, state: checkState(sec, rec, c.exists) }
 }) : []
 
-/** 쪽에서 확인 전인 절 수 (왼쪽 목록의 "확인 n", 레일 소개 버튼의 수) */
+/** 쪽에서 확인 전인 절 수 (왼쪽 목록의 점과 머리줄의 합, 레일 소개 버튼의 수) */
 const uncheckedCount = (x: AboutPart, c: AboutChecks) => sectionChecks(x, c).filter((s) => s.state === 'unchecked').length
 
 /** 레일의 소개 버튼에 붙는 수: 확인 전인 절 (10/4 15:37 피드백 "피드백과 마찬가지로 알림을") */
