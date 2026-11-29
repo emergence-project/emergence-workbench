@@ -3,8 +3,8 @@ import test from 'node:test'
 import { checkExperiments, globRe, resolve, specifiers } from './check-experiments.mjs'
 
 const exp = (code, extra = {}) => ({ id: 'demo', kind: 'experiment', review: '2030-01-01', verdict: 'watch', code, ...extra })
-const run = (rules, sources, today = '2026-11-27') => checkExperiments({
-  registry: { rules }, files: Object.keys(sources), read: (p) => sources[p], today,
+const run = (rules, sources) => checkExperiments({
+  registry: { rules }, files: Object.keys(sources), read: (p) => sources[p],
 })
 
 test('무늬: *는 / 밖의 글자만', () => {
@@ -43,12 +43,14 @@ test('낡은 지도: 부르지 않는 이음매 · 파일 없는 무늬', () => 
   assert.ok(fails.some((f) => f.includes('seams의 src/seam.ts')))
 })
 
-test('다시 볼 날이 지나면 실패, 되돌린 실험은 통과', () => {
-  const sources = { 'src/feat.ts': '' }
-  const code = { owns: ['src/feat.ts'], seams: [] }
-  assert.match(run([exp(code, { review: '2026-11-01' })], sources)[0], /다시 볼 날 2026-11-01이 지났습니다/)
-  assert.deepEqual(run([exp(code, { review: '2026-11-01', verdict: 'reverted' })], sources), [])
-  assert.deepEqual(run([exp(code, { review: '2026-11-27' })], sources), [])
+test('날짜는 보지 않는다: 다시 볼 날이 지났거나 없어도 통과하고, 울타리는 그대로 본다', () => {
+  const sources = { 'src/feat.ts': '', 'src/other.ts': "import './feat'" }
+  const code = { owns: ['src/feat.ts'], seams: ['src/other.ts'] }
+  assert.deepEqual(run([exp(code, { review: '2020-01-01' })], sources), [])
+  assert.deepEqual(run([exp(code, { review: undefined })], sources), [])
+  const fails = run([exp({ owns: ['src/feat.ts'], seams: [] }, { review: '2020-01-01' })], sources)
+  assert.equal(fails.length, 1)
+  assert.match(fails[0], /src\/other\.ts가 src\/feat\.ts을 부릅니다/)
 })
 
 test('울타리가 없는 실험 · 규칙은 보지 않는다', () => {
@@ -71,11 +73,4 @@ test('이음매가 다시 내보낸(export *) 이름을 가져오면 실패, 다
   const fails = run([exp({ owns: ['src/feat.ts'], seams: ['src/index.ts'] })], sources)
   assert.equal(fails.length, 1)
   assert.match(fails[0], /src\/use\.ts가 src\/index\.ts을 거쳐 실험의 FlowRow/)
-})
-
-test('다시 볼 날 7일 안이면 알림만', () => {
-  const warnings = []
-  const fails = checkExperiments({ registry: { rules: [exp({ owns: ['src/feat.ts'], seams: [] }, { review: '2026-12-01' })] }, files: ['src/feat.ts'], read: () => '', today: '2026-11-27', warnings })
-  assert.deepEqual(fails, [])
-  assert.match(warnings[0], /7일 안/)
 })
