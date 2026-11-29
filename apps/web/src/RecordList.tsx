@@ -13,7 +13,7 @@ import { Icon } from './icons'
 import { askConfirm } from './askText'
 import { onListKey } from './listInput'
 import { go } from './router'
-import { filterByStatus, filterRecords, isTalkKind, isUserTurnRecord, recordKind, recordWhen, rebaseRecordEdit, sortRecords, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
+import { filterByStatus, filterRecords, isTalkKind, isUserTurnRecord, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
 import { kindLabel, stateLabel } from './recordLabels'
 import { SayCard } from './Conversation'
 import { t } from './i18n'
@@ -31,7 +31,7 @@ import { MoreMenu, type MoreItem } from './MoreMenu'
 /** 붙은 곳의 이름과 툴팁 (주면 줄 번호 대신). 없으면 줄 · 쪽 번호 */
 export type RecordPlaceOf = (c: CommentEntry) => { label: string; tip: string } | undefined
 
-export function RecordList({ rid, file, filter, status, onGo, items: suppliedItems, work = false, showSource = work, placeOf, pick, lead }: {
+export function RecordList({ rid, file, filter, status, onGo, items: suppliedItems, work = false, showSource = work, placeOf, pick, lead, liftTurns = false }: {
   rid: string; file: RecordFile; filter: PanelFilter
   /** 오른쪽 사이드바의 상태 고르기 (10/18): 진행 중 | 완료. 주면 그 상태만, 내 차례 먼저 · 최근 것 먼저로 */
   status?: StatusFilter
@@ -44,6 +44,8 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
   pick?: { has(c: CommentEntry): boolean; toggle(c: CommentEntry): void }
   /** 답하기를 주 버튼으로 둘 기록 (11/29 사용자 결정: 화면 맨 위 내 차례 카드 하나만). 여러 목록을 잇는 화면이 정해 넘긴다. null이면 없음, 주지 않으면 이 목록의 첫 내 차례 */
   lead?: string | null
+  /** 할 일에 딸린 내 차례 질문을 할 일 아래 대화에서 빼고 「에이전트 질문 n · 위에서 답하기」로만 (목록 맨 위에 카드로 따로 두는 RecordBoard, 11/29) */
+  liftTurns?: boolean
 }) {
   const active = useSlot(rid, file.target, false).active
   // 409면 다시 읽고 띄운다. 적던 글은 남는다 (기록 줄의 고치기 칸)
@@ -53,14 +55,10 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
   const kindItems = filterRecords(file.comments, filter)
   const listed = suppliedItems ?? (status ? sortRecords(filterByStatus(kindItems, status)) : kindItems)
   // 할 일에 대해 물은 질문 · 지시 (10/19 결정 "할 일에 에이전트에게"): 그 할 일 아래 대화로 보이고, 할 일이 목록에 있으면 따로 줄을 두지 않는다
-  const linked = useMemo(() => {
-    const todos = new Set(file.comments.filter((x) => x.kind === '할 일').map((x) => x.id))
-    const map = new Map<string, CommentEntry[]>()
-    for (const x of file.comments) if (x.todo && todos.has(x.todo)) map.set(x.todo, [...(map.get(x.todo) ?? []), x])
-    return map
-  }, [file.comments])
+  const talks = useMemo(() => todoTalks(file.comments, liftTurns), [file.comments, liftTurns])
+  const linked = useMemo(() => new Map([...talks].map(([id, x]) => [id, x.records])), [talks])
   const shownTodos = new Set(listed.filter((x) => x.kind === '할 일').map((x) => x.id))
-  const items = listed.filter((x) => !(x.todo && shownTodos.has(x.todo) && linked.has(x.todo)))
+  const items = listed.filter((x) => !(x.todo && shownTodos.has(x.todo) && linked.get(x.todo)?.includes(x)))
   /** 할 일 아래 입력란에서 보내기: 같은 종류의 열린 대화가 있으면 이어 쓰고, 없으면 새 질문 · 지시를 그 할 일에 잇는다 */
   const askTodo = async (todo: CommentEntry, kind: '질문' | '지시', text: string): Promise<boolean> => {
     const last = linked.get(todo.id)?.at(-1)
@@ -97,7 +95,7 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
         }
       }} rid={rid} file={file} work={work} showSource={showSource} place={placeOf?.(c)}
       talk={c.kind === '할 일' && rid !== LIBRARY_RID ? {
-        records: linked.get(c.id) ?? [], send: (kind, text) => askTodo(c, kind, text),
+        records: linked.get(c.id) ?? [], lifted: talks.get(c.id)?.lifted ?? 0, send: (kind, text) => askTodo(c, kind, text),
         // 대화 속 질문 · 지시도 기록 줄처럼 끝내고 지우고 다시 묻는다 (10/20 검토: 묻기가 실패하면 기다림에서 멈췄다)
         asking: (r) => asking.has(askKey(rid, file.target, r.id)),
         onAsk: (r) => void askClaude(rid, file.target, r.id),
@@ -133,7 +131,9 @@ export interface RecordRowProps {
   /** 붙은 곳을 줄 번호 대신 이 이름으로 (개념노트의 절 이름, 10/18) */
   place?: { label: string; tip: string }
   /** 할 일에 대해 에이전트에게 (10/19): 이 할 일에 이은 질문 · 지시와 보내기 */
-  talk?: TodoTalkActions & { records: CommentEntry[]; send(kind: '질문' | '지시', text: string): Promise<boolean> }
+  talk?: TodoTalkActions & { records: CommentEntry[]; send(kind: '질문' | '지시', text: string): Promise<boolean>
+    /** 대화에서 빼어 목록 맨 위 카드로 둔 에이전트 질문 수 */
+    lifted?: number }
   /** 이 질문 · 지시가 묻는 할 일 글 (할 일과 따로 보일 때, 10/19) */
   todoText?: string
   /** 이 기록의 에이전트 대화 (있으면 「대화 보기」, 일하는 중이면 맨 아래 한 줄과 ■) */
@@ -242,6 +242,7 @@ export function RecordRow({ c, active, lead = false, hash, busy, asking: asking_
           {c.lost && <span>{t('자리를 잃음', 'Position lost')}</span>}
           {journal && <span>{t('일지', 'Journal')}</span>}{c.unsorted && <span className="tag">{t('분류 전', 'Unsorted')}</span>}{c.split && <span className="tag">{t('나눔', 'Split')}</span>}
           {kind === '할 일' && !work && rid !== LIBRARY_RID && <button className="a" onClick={() => { chooseRecordFilter('할 일'); go({ page: 'records', rid }) }}>{t('할 일 목록', 'To-do list')} ›</button>}
+          {!!todoTalk?.lifted && <span data-ui="위로 올린 질문">{t(`에이전트 질문 ${todoTalk.lifted} · 위에서 답하기`, `${todoTalk.lifted} agent question(s) · answer above`)}</span>}
           {todoTalk && (todoTalk.records.length > 0 ? <span>{talkSummary(todoTalk.records)}</span>
             : <button className="a" data-ui="에이전트에게" aria-expanded={talkOpen} onClick={() => setTalkOpen((v) => !v)}>{t('에이전트에게', 'Ask the agent')}</button>)}
           {/* 딸린 것: 답이 있을 때만. 둘 이상이면 누르면 앞 답을 펼친다 */}

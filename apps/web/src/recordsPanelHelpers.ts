@@ -72,6 +72,23 @@ export const compareRecords = (a: Sortable, b: Sortable, order: SideOrder = 'new
   || Number(b.pinned ?? false) - Number(a.pinned ?? false) || (order === 'due' ? byDue(a, b) : byTime(a, b, order === 'new'))
 export const sortRecords = <T extends Sortable>(items: T[], order: SideOrder = 'new') => [...items].sort((a, b) => compareRecords(a, b, order))
 
+/**
+ * 할 일마다 그 할 일에 이은 질문 · 지시 (10/19 결정 "할 일에 에이전트에게"). lift면 에이전트가 물어 내 차례인 것은 대화에서 빼고 수만 센다:
+ * 그것은 목록 맨 위 카드로 따로 보이고 거기서 답한다 (11/29, 할 일 아래 입력란은 내 질문에만 이어 쓴다)
+ */
+export function todoTalks(comments: CommentEntry[], lift = false): Map<string, { records: CommentEntry[]; lifted: number }> {
+  const todos = new Set(comments.filter((x) => x.kind === '할 일').map((x) => x.id))
+  const map = new Map<string, { records: CommentEntry[]; lifted: number }>()
+  for (const x of comments) {
+    if (!x.todo || !todos.has(x.todo)) continue
+    const talk = map.get(x.todo) ?? { records: [], lifted: 0 }
+    if (lift && isUserTurnRecord(x)) talk.lifted++
+    else talk.records.push(x)
+    map.set(x.todo, talk)
+  }
+  return map
+}
+
 /** 기록 한 줄과 그 파일 (여러 대상의 기록을 한 목록에 놓을 때) */
 export interface RecordAt { file: RecordFile; c: CommentEntry }
 /**

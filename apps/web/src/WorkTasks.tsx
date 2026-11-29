@@ -176,6 +176,16 @@ export function TaskCard({ rid, task: tk, open, onToggle, onSaved, reload, onEdi
   )
 }
 
+/** 작업 파일 오류 띠: 읽지 못한 맡긴 일 파일의 경로 · 줄 · 이유. 맡긴 일 · 기록이 하나도 없어도 보여 빈 목록으로 오해하지 않게 한다 */
+export function TaskDiagnostics({ diagnostics }: { diagnostics: readonly TaskDiagnostic[] }) {
+  if (!diagnostics.length) return null
+  return <div className="banner danger" role="alert" data-ui="작업 파일 오류">
+    <div><strong>{t('작업 파일 오류', 'Task file errors')} {diagnostics.length}</strong>
+      {diagnostics.map((d, i) => <div key={`${d.file}:${d.line}:${i}`}><code>{d.file}:{d.line}{d.column ? `:${d.column}` : ''}</code> · {d.message}</div>)}
+    </div>
+  </div>
+}
+
 /** 하루 칸에 보일 항목 수. 나머지는 "외 N개" (홈 달력과 같은 규칙) */
 const SHOWN = 3
 // 맡김 · 판단한 결과는 글("맡김 · …", "결과 · …")이 이미 말하므로 기호를 두지 않는다 (10/15 15:04 피드백)

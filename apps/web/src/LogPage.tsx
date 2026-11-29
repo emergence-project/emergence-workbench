@@ -14,7 +14,7 @@ import { agentName, splitJudge, TASK_DOT, TASK_STATE_LABEL, taskLine } from './t
 import { ConfirmTaskList } from './TurnConfirmTasks'
 import { clearRecordPlace, clearTodoFocus, filterKinds, peekRecordPlace, peekTodoFocus, RECORD_PLACE_EVENT, TODO_FOCUS_EVENT, WORK_FILTER_EVENT, WORK_FILTER_KEY } from './workRecords'
 import { useJournal, useProjectInfo, useRecords } from './projectQueries'
-import { TaskCard, TaskDialog, TaskWeek, useTasks, type TaskDraft } from './WorkTasks'
+import { TaskCard, TaskDiagnostics, TaskDialog, TaskWeek, useTasks, type TaskDraft } from './WorkTasks'
 import { kindLabel } from './recordLabels'
 import { StatusDot } from './StatusDot'
 import { Icon } from './icons'
@@ -154,11 +154,7 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
             {journalError && <div className="banner danger" role="alert">{t(`일지를 읽지 못해 일지의 기록이 빠져 있습니다: ${journalError}`, `The journal could not be read, so its entries are missing: ${journalError}`)}</div>}
             {/* 맡긴 일을 받지 못하면 없는 것으로 보였다 (11/27) */}
             {tasksError && <div className="banner danger" role="alert">{t(`맡긴 일을 읽지 못해 맡긴 일이 빠져 있습니다: ${tasksError}`, `Delegated tasks could not be read, so they are missing: ${tasksError}`)}</div>}
-            {diagnostics.length > 0 && <div className="banner danger" role="alert" data-ui="작업 파일 오류">
-              <div><strong>{t('작업 파일 오류', 'Task file errors')} {diagnostics.length}</strong>
-                {diagnostics.map((d, i) => <div key={`${d.file}:${d.line}:${i}`}><code>{d.file}:{d.line}{d.column ? `:${d.column}` : ''}</code> · {d.message}</div>)}
-              </div>
-            </div>}
+            <TaskDiagnostics diagnostics={diagnostics} />
           </>}
           footer={(filtered, place) => <>
             {!filtered && <RecordArchive rid={rid} target={place ?? undefined} onChanged={() => undefined} />}

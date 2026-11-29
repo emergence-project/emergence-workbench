@@ -116,7 +116,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   } : null
   const runs = (rows: RecordAt[]) => recordRuns(rows).map((run) =>
     <RecordList key={`${run.file.target}|${run.items[0]!.id}`} rid={rid} file={run.file} filter="전체" items={run.items} work={wide} showSource={showSource} placeOf={placeOf} onGo={(c) => onOpen(run.file, c)} lead={lead && lead.file.target === run.file.target ? lead.c.id : null}
-      pick={pick ? { has: pick.has(run.file), toggle: pick.toggle(run.file) } : undefined} />)
+      pick={pick ? { has: pick.has(run.file), toggle: pick.toggle(run.file) } : undefined} liftTurns />)
   const list = (rows: RecordAt[]) => <div className="record-flat">{runs(rows)}</div>
   /** 이어진 기록은 한 덩어리로, 기록이 아닌 줄은 그 자리에 */
   const items = (list: Item[]) => {
