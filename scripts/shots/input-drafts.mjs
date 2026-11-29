@@ -650,6 +650,25 @@ try {
     await info.waitFor()
     assert.equal(await page.locator('#fg-desc').count(), 0, 'A cancelled draft came back')
   })
+  // 노트 정보의 요약 (11/30부터 기본정보의 한 칸): 머리줄 연필을 끌 때 저장하고, 저장하지 못하면 고치는 채로 적던 글이 남는다
+  await caseOf('note-info-summary-kept-when-saving-fails', async (page) => {
+    const sent = await catchWrites(page)
+    await page.goto(new URL(`#/r/${encodeURIComponent(rid)}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md`, base).href)
+    const info = page.locator('[data-ui="노트 정보"]')
+    const railInfo = page.locator('[data-ui="오른쪽 레일"] button[data-mode="info"]')
+    await railInfo.waitFor()
+    if ((await railInfo.getAttribute('aria-pressed')) !== 'true') await railInfo.click()
+    await info.waitFor()
+    const pencil = page.locator('[data-ui="오른쪽 사이드바 머리줄"] [data-ui="정보 고치기"]')
+    await pencil.click()
+    const box = info.locator('[data-ui="요약"] textarea')
+    await box.fill('저장하지 못해도 남아야 하는 요약')
+    await pencil.click()
+    await eventually(() => sent.length > 0, 'Turning the pencil off did not try to save the summary')
+    await delay(300)
+    assert.equal(await pencil.getAttribute('aria-pressed'), 'true', 'Editing ended although the summary was not saved')
+    assert.equal(await box.inputValue(), '저장하지 못해도 남아야 하는 요약', 'The typed summary was lost when saving failed')
+  })
   // 바깥에서 지운 그림의 초안은 버린다 (11/29: 남으면 저절로 하는 새로 고침이 끝없이 미뤄졌다).
   // 목록에서 그 그림이 빠진 것을 알게 된 뒤 다시 돌아와도 초안이 살아나지 않아야 한다
   await caseOf('figure-draft-dropped-when-the-figure-is-gone', async (page) => {

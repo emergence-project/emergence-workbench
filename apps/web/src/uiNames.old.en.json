@@ -86,5 +86,7 @@
   "모두 승인": "Approve all",
   "확인만 묶음": "Confirm-only group",
   "거르기": "Filter",
-  "갈래 거르기": "Kind filter"
+  "갈래 거르기": "Kind filter",
+  "설명": "Description",
+  "파일 경로": "File path"
 }

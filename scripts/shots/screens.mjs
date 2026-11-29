@@ -53,6 +53,7 @@ export const DEFAULT_SCREENS = [
   ['figure-zoom', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '그림 크게 보기', '[data-ui="노트 본문"] :is(figure.md-fig[data-fig-id] img, img.ob-fig[data-fig-id])'],
   ['aux-note', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 본문'],
   // 노트 화면 (10/5 시안): 오른쪽 사이드바 정보를 연 모습
+  // 11/30 문서 정보 칸 한 양식: 기본정보(종류 · 상태 · 요약 · 파일)와 노트만의 절. 고친 때는 예제가 git이 된 뒤(note-info-changed)
   ['note-info', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '맥락 칸 켜고 끄기'],
   // 오른쪽 사이드바 정보에서 설명을 고치는 모습 (10/5 피드백 "문서 정보 수정의 디자인")
   ['note-info-edit', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '[data-ui="정보 고치기"]'],
@@ -243,6 +244,8 @@ export const DEFAULT_SCREENS = [
   // 홈 카드의 "변경사항 N"(내가 변경사항 쪽을 열기 전)과 그 쪽. 카드 보기는 home-cards가 기억해 두었다
   ['home-changes', '#/', '변경사항 수'],
   ['info-changes', '#/r/{rid}/changes', '변경사항 표'],
+  // 노트 정보의 「고친 때」 (11/30 8e): 앞 화면에서 예제가 git이 되어 마지막 커밋의 날짜 · 고친 이가 보인다
+  ['note-info-changed', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="노트 정보"] [data-ui="고친 때"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
   // 흐름: 질문 › 주장 › 시도 (11/11, 점의 뜻은 11/13): 목록(진행 · 쓰는 중 · 접힌 제안), 흐름 하나(흐름 열기 · 폐기 사유 · 주장과 그 아래 시도, 성립한 시도와 판정 대기 시도를 펼친 모습), 방향 보고와 결정, 흐름 수정 창. 흐름 파일은 fixtures/sandbox-extra/workbench/problems
   // 차트 보기 (11/12, 11/13 "점 = 주장, 시도는 근거". 고르지 않았을 때의 보기): 줄마다 흐름 하나, 질문 ◇에서 주장 ○가 왼쪽에서 오른쪽으로 갈라지고 점 위 작은 점이 시도다. 흐름 하나에서는 점 2를 눌러 그 주장과 근거를 차트 아래에 편 모습
   ['problems-chart', '#/r/{rid}/problems', '흐름 차트'],
@@ -288,6 +291,8 @@ export const PHONE_SCREENS = [
   ['phone-about', '#/about/project/edits', '소개 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
   // 맡긴 일 보고서 (11/30 8c): 본문 맨 위 상자는 판단에 쓰는 세 줄(맡긴 일 · 종결 조건 · 검증)만. 폰에는 오른쪽 레일이 없다
   ['phone-task-report', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '다음 지시'],
+  // 노트의 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보와 노트만의 절이 폰 폭에서도 한 줄씩
+  ['phone-note-info', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
   // 메모 시트는 주소만 바꿔서는 닫히지 않아 뒤 화면을 덮는다: 맨 끝에 둔다
   ['phone-memo', '#/projects/{rid}', '폰 메모 시트', '[data-ui="폰 메모 버튼"]'],
 ]

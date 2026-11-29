@@ -287,7 +287,6 @@
   "서식 설정": "Template settings",
   "서식 줄": "Template row",
   "서식 카드": "Template card",
-  "설명": "Description",
   "설명 칸": "Description field",
   "설명·미리보기": "Description and preview",
   "설정": "Settings",
@@ -503,7 +502,6 @@
   "통계": "Stats",
   "통계 줄": "Stats row",
   "툴바": "Toolbar",
-  "파일 경로": "File path",
   "파일 다시 읽기": "Reload file",
   "파일이 있는 곳": "Where files are",
   "판단 카드": "Decision card",
@@ -1283,5 +1281,6 @@
   "프로젝트": "Project",
   "맡긴 날": "Delegated on",
   "결과": "Result",
-  "이어받은 일": "Follows from"
+  "이어받은 일": "Follows from",
+  "노트 절": "Note section"
 }

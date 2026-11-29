@@ -3,7 +3,7 @@
 // 재료는 git 기록뿐이다: 작성자 파일을 따로 두지 않는다. 에이전트 저장은 #419부터 에이전트 이름으로 커밋된다(agentCommit.ts).
 import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
 import { locate } from './pathsync.js'
-import type { FileCommit, FileHistory, FileVersions } from '@rw/core/contract/history'
+import type { FileCommit, FileHistory, FileLastChange, FileVersions } from '@rw/core/contract/history'
 
 const MAX = 200
 /** 에이전트로 보는 이름 · 메일 (agentCommit.ts의 NAMES와 메일 끝) */
@@ -16,6 +16,28 @@ export function coAuthors(body: string): { name: string; email: string }[] {
 }
 
 const SEP = '\u001e'
+
+/** 사람 목록에서 같은 이름은 한 번만, 에이전트인지 붙여 */
+const authorsOf = (people: { name: string; email: string }[]) => {
+  const seen = new Set<string>()
+  return people.filter((p) => p.name && !seen.has(p.name) && seen.add(p.name)).map((p) => ({ name: p.name, agent: isAgent(p.name, p.email) }))
+}
+
+/**
+ * 문서 정보 칸 「고친 때」 (11/30 「화면 결정 모음」 8e): 이 파일의 마지막 커밋(쓴 날짜 %aI · 작성자와 Co-Authored-By)과
+ * 커밋하지 않은 고침이 있는지. 짧은 읽기 둘(log -1 · status)을 함께 돌리고, 실패하면 그 값만 비운다(화면이 숨긴다)
+ */
+export async function lastChange(root: string, rel: string): Promise<FileLastChange> {
+  const [log, status] = await Promise.all([
+    git(root, ['log', '-1', `--format=%aI%x09%an%x09%ae%x09%b`, '--', rel], { timeout: GIT_TIMEOUT.read }).catch(() => ''),
+    git(root, ['status', '--porcelain', '--untracked-files=all', '--', rel], { timeout: GIT_TIMEOUT.read }).catch(() => ''),
+  ])
+  const [at = '', name = '', email = '', ...body] = log.trim() ? log.split('\t') : []
+  return {
+    commit: at.trim() ? { at: at.trim(), authors: authorsOf([{ name, email }, ...coAuthors(body.join('\t'))]) } : null,
+    uncommitted: status.trim().length > 0,
+  }
+}
 
 /** 이 파일(저장소 안 상대 경로)을 고친 커밋, 최근이 위. 이름을 바꾼 것도 따라간다. git이 아니면 빈 목록 */
 export async function fileHistory(root: string, rel: string): Promise<FileHistory> {
@@ -30,9 +52,7 @@ export async function fileHistory(root: string, rel: string): Promise<FileHistor
     if (!hash || !at) continue
     const file = names.split('\n').map((s) => s.trim()).find(Boolean) ?? ''
     const path = file.startsWith(prefix) ? file.slice(prefix.length) : file
-    const people = [{ name: name ?? '', email: email ?? '' }, ...coAuthors(body.join('\t'))]
-    const seen = new Set<string>()
-    const authors = people.filter((p) => p.name && !seen.has(p.name) && seen.add(p.name)).map((p) => ({ name: p.name, agent: isAgent(p.name, p.email) }))
+    const authors = authorsOf([{ name: name ?? '', email: email ?? '' }, ...coAuthors(body.join('\t'))])
     commits.push({ hash, short: short ?? hash.slice(0, 7), at, subject: subject ?? '', authors, path: path || rel })
   }
   return { commits }
