@@ -53,5 +53,7 @@ test('the read-only line tells which side to update', () => {
   expect(readOnlyText(undefined)).toBeNull()
   expect(readOnlyText({ server })).toBeNull()
   expect(readOnlyText({ server, readOnly: { here: 1, server: 2, older: 'here' } })).toContain('이 기기를 업데이트하세요')
-  expect(readOnlyText({ server, readOnly: { here: 2, server: 1, older: 'server' } })).toContain('Mac Studio 줄에서 「지금 업데이트」')
+  expect(readOnlyText({ server, readOnly: { here: 2, server: 1, older: 'server' } })).toContain('설정 › 기기 관리의 Mac Studio 줄에서 「지금 업데이트」')
+  // on the Devices screen the row is right below
+  expect(readOnlyText({ server, readOnly: { here: 2, server: 1, older: 'server' } }, true)).toContain('아래 Mac Studio 줄에서 「지금 업데이트」')
 })

@@ -9,7 +9,7 @@
 .dev-server { margin-bottom: var(--sp-3); }
 /* 기기 줄 오른쪽 행동 (지금 업데이트 · 로그아웃): 줄 틀이 칸 셋이라 한 묶음으로, 위아래로 쌓아 본문 폭을 덜 먹는다 (11/29) */
 .dev-acts { display: flex; flex-direction: column; gap: var(--sp-2); align-items: stretch; }
-.dev-acts .btn { white-space: nowrap; }
+.dev-acts .btn { justify-content: center; }
 /* 대화가 서버에서 돌면 에이전트 패널 맨 위 한 줄 (AgentSide.tsx, 3단계) */
 .ac-place { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-3); }
 /* 닿지 못함 · 받지 못함은 오류 색으로 (11/26: 위 줄의 색이 .error-text를 덮어 회색으로 보였다) */
