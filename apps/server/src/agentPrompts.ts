@@ -17,8 +17,21 @@ import { t } from './i18n.js'
  */
 export const REPORT_BRIEF = 'End every turn with a report for the central conversation: a last section headed exactly "## 보고", in Korean, with these lines: "- 바꾼 것:" what changed, on the screen or in behavior (or what you found); "- 위치:" pull request number, main files, feedback record; "- 판단:" the decision or answer in one line (없음 if none); "- 남은 일:" what is left and what the user must do (없음 if nothing). Keep it under 1500 characters; the app hands it to the central conversation as it is.'
 
+/**
+ * 하위 대화가 도는 자리 (11/30 피드백 「하위 대화」: 서버 주소 · 작업 폴더 · 계정을 몰라 찾느라 차례를 썼다).
+ * server = 이 대화를 돌리는 앱 서버 (sample = 예제 모드, locked = API에 열쇠가 필요한 설치판), shotsPort = 앱 고치기 대화의 그림 검사 포트
+ */
+export interface ChatPlace { cwd: string; server?: { url: string; sample: boolean; locked: boolean }; account?: string; shotsPort?: string }
+
+export function placeBrief(p: ChatPlace): string {
+  const server = p.server && `the app server running this conversation is ${p.server.url} (${p.server.sample ? 'example mode with sample data' : 'the user\'s real app'}; ${p.server.locked ? 'its API needs the app key, so reach it through the workbench MCP tools' : 'read from it with GET only (GET /api lists the routes); change anything through the workbench MCP tools, never by calling its API'})`
+  const parts = [`work folder ${p.cwd}`, server, p.account && `agent account "${p.account}" (Settings › Agents)`].filter(Boolean)
+  const shots = p.shotsPort ? ` For screen checks, pnpm shots runs its own example mode on SHOTS_PORT=${p.shotsPort} (already set for this conversation); do not start pnpm dev.` : ''
+  return `Where you run: ${parts.join('; ')}.${shots}`
+}
+
 /** 앱 고치기 대화의 안내 */
-export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMode; rules?: string; feedback?: boolean; agent?: string; parent?: boolean; other?: { name: string; brief?: string[] } }): string {
+export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMode; rules?: string; feedback?: boolean; agent?: string; parent?: boolean; other?: { name: string; brief?: string[] }; place?: ChatPlace }): string {
   const claude = !o.agent || o.agent === 'claude-code'
   if (o.other) return otherAppBrief(o, o.other, claude)
   const lines = [
@@ -49,7 +62,7 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
     `Do not edit the feedback files. Record the handling with ${FEEDBACK_ANSWER}: state, a note whose first line is one of the fixed answer phrases, understood, cause, and clean (the corrected sentence); ask when the user must decide; miss and lesson when redoing a revision request; replies for unanswered comments. For a fix, call it after ${APP_CHECKS} shows CI green, with after = the screen picture name from scripts/shots/screens.mjs that shows the change, so the app saves the 전/후 pictures. When you made mockups for the user to choose from, pass their names as mockups (on the handling, or replies[].mockups on a reply) instead of only writing the path: the feedback screen shows them as pictures the user can page through and decide on. When the user asks to take off mockups that will not be used, pass their names as dropMockups (it never touches pictures, the user\'s text, verdicts or comments).`,
   )
   // 중앙이 연 하위 대화 (11/18): 중앙이 끝남 · CI · 합쳐짐에 저절로 깨어 이어 받으므로, 「나중에 하겠다」로 끝내지 않는다
-  if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF)
+  if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. Write to the user in Korean, briefly: result first.`)
   return lines.join('\n')
@@ -59,7 +72,7 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
  * 다른 앱을 고치는 대화의 안내 (11/20, 퀀텀캐드): 올리기 · CI · 합치기 도구와 막는 명령은 같고,
  * 그 앱의 규칙 파일 · 검사 명령을 따른다. 이 앱의 소개 · 디자인 문서 · 공개 저장소 규칙은 쓰지 않는다
  */
-function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; parent?: boolean }, app: { name: string; brief?: string[] }, claude: boolean): string {
+function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; parent?: boolean; place?: ChatPlace }, app: { name: string; brief?: string[] }, claude: boolean): string {
   const lines = [
     `You are fixing the ${app.name} app, from inside the Emergence Workbench app. The current folder is a separate git worktree of the ${app.name} repository on branch ${o.branch}, made from origin/main. The running app and the user's own checkout are elsewhere.`,
     ...(app.brief ?? []),
@@ -72,13 +85,13 @@ function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; p
     `When every check is green, call ${APP_MERGE} to squash-merge your own pull request, unless the user asked to look at it before merging. The app refuses while CI is not green or the branch conflicts with main.`,
     'Research projects are read-only here: do not change notes, records, tasks or problems of other repositories.',
   ]
-  if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF)
+  if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. Write to the user in Korean, briefly: result first.`)
   return lines.join('\n')
 }
 
-export function briefFor(o: { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean }): string {
+export function briefFor(o: { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace }): string {
   const claude = !o.agent || o.agent === 'claude-code'
   const also = o.scope.kind === 'project' ? o.scope.also ?? [] : []
   const scope = o.scope.kind === 'project' ? (also.length ? `the whole project, and also the projects ${also.join(', ')} (pass project to the workbench tools)` : 'the whole project') : o.scope.kind === 'all' ? 'every registered project and the knowledge library (this conversation belongs to this project)' : `${o.scope.kind} ${o.scope.target} (folder ${scopeDir(o.scope)})`
@@ -95,7 +108,7 @@ export function briefFor(o: { rid: string; title: string; scope: ChatScope; writ
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps: the user sees the list live. `)
   if (claude) lines.push(`To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`)
-  if (o.parent) lines.push('The central conversation opened this one and is woken by the app when your turn ends. Finish the work in this turn.', REPORT_BRIEF)
+  if (o.parent) lines.push('The central conversation opened this one and is woken by the app when your turn ends. Finish the work in this turn.', REPORT_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
   const busy = o.others.filter((c) => c.claims.length)
   if (busy.length) lines.push(`Other conversations are changing these files now; do not change them: ${busy.map((c) => `${c.title}: ${c.claims.join(', ')}`).join('; ')}.`)
   lines.push('Write to the user in Korean, briefly: result first. Write math as $…$ inside a sentence and $$…$$ on its own lines; the conversation renders them.')

@@ -288,6 +288,11 @@ const bookFor = (book: AccountBook | undefined, agent: string) => (agent === 'cl
 /** 대화의 에이전트 프로세스에 더할 환경 (계정 폴더) */
 export const accountEnv = (book: AccountBook | undefined, c: { agent: string; account?: string }): Record<string, string> => bookFor(book, c.agent)?.env(c.account) ?? {}
 
+/** 대화가 쓰는 계정의 이름 (설정 › 에이전트의 이름, 고르지 않았으면 「이 컴퓨터」). Claude · Codex 대화가 아니면 undefined */
+export function accountNameOf(book: AccountBook | undefined, c: { agent: string; account?: string }): string | undefined {
+  return bookFor(book, c.agent)?.state().accounts.find((a) => a.id === (c.account ?? DEFAULT_ACCOUNT))?.name
+}
+
 /** 새 대화의 계정: 고른 것, 아니면 대화 종류의 계정 (Claude · Codex 대화만, 기본이면 undefined) */
 export function accountForNew(book: AccountBook | undefined, o: { rid: string; agent: string; feedback?: string; account?: string; app: boolean; central: boolean }): string | undefined {
   const accounts = bookFor(book, o.agent)

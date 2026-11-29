@@ -785,3 +785,29 @@ describe('앱이 다시 켜지면', () => {
   })
 })
 
+describe('하위 대화가 도는 자리 (11/30)', () => {
+  it('중앙이 연 하위 대화의 안내에만 서버 주소 · 작업 폴더 · 계정 · 그림 검사 포트', async () => {
+    const { appBriefFor } = await import('./agentPrompts.js')
+    const place = { cwd: '/w/app-1', server: { url: 'http://127.0.0.1:8131', sample: false, locked: false }, account: 'Pro', shotsPort: '8300' }
+    const base = { rid: 'proj', title: 'P', scope: { kind: 'project' } as const, write: 'notes' as const, others: [] }
+    const kid = briefFor({ ...base, parent: true, place })
+    for (const s of ['http://127.0.0.1:8131', "the user's real app", '/w/app-1', '"Pro"', 'SHOTS_PORT=8300', 'with GET only', 'never by calling its API']) expect(kid).toContain(s)
+    expect(briefFor({ ...base, place })).not.toContain('Where you run')
+    const app = appBriefFor({ branch: 'claude/app-x', write: 'notes', parent: true, place: { ...place, server: { url: 'http://127.0.0.1:8130', sample: true, locked: true } } })
+    expect(app).toContain('example mode with sample data')
+    expect(app).toContain('workbench MCP tools')
+  })
+})
+
+describe('새 대화 id의 날짜 (11/30)', () => {
+  it('UTC가 아니라 이 컴퓨터 시간대의 날짜, 시간대를 주면 그 시간대의 날짜', async () => {
+    const { chatId } = await import('./agentChatsBase.js')
+    const d = new Date('2026-11-29T17:19:00Z') // 서울 11/30 02:19
+    expect(chatId(d, 'Asia/Seoul')).toMatch(/^2026-11-30-[0-9a-f]{8}$/)
+    expect(chatId(d, 'UTC')).toMatch(/^2026-11-29-[0-9a-f]{8}$/)
+    const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    expect(chatId(d).slice(0, 10)).toBe(local)
+    expect(chatId(d, 'Not/AZone').slice(0, 10)).toBe(local)
+  })
+})
+

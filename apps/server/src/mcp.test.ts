@@ -5,7 +5,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { describe, expect, it } from 'vitest'
 import { agentOf, claudeAccount, createMcpServer, INSTRUCTIONS, recordAuthor } from './mcp.js'
-import { app, R, repo, useSampleApp } from './testkit.js'
+import { app, R, repo, tmp, useSampleApp } from './testkit.js'
+import { buildApp } from './app.js'
 
 useSampleApp()
 
@@ -458,5 +459,29 @@ describe('MCP 입구 (읽기)', () => {
     const post = await (await connect(down)).callTool({ name: 'edit_note', arguments: { project: 'p', file: 'workbench/notes/a/note.md', baseHash: 'h', edits: [{ old: 'a', new: 'b', reason: '오타' }] } })
     expect(post.isError).toBe(true)
     expect(textOf(post)).toBe(textOf(r))
+  })
+})
+
+describe('중앙 대화의 피드백 도구 (11/30)', () => {
+  it('feedback_read는 한 항목을 잘림 없이 읽고, 새 피드백의 옛 유형은 서버가 400으로 막는다', async () => {
+    const fb = buildApp({ configDir: path.join(tmp, 'config-mcp-fb'), feedbackDir: path.join(tmp, 'feedback-mcp') })
+    const f = (async (input: string | URL, init?: RequestInit) => {
+      const u = new URL(String(input))
+      const res = await fb.inject({ method: init?.method === 'POST' ? 'POST' : 'GET', url: u.pathname + u.search, ...(init?.body !== undefined && { payload: String(init.body), headers: { 'content-type': 'application/json' } }) })
+      return new Response(res.body, { status: res.statusCode, headers: { 'content-type': 'application/json' } })
+    }) as typeof fetch
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: f, central: true }).connect(a)
+    const c = new Client({ name: 'test', version: '0' })
+    await c.connect(b)
+    const long = `${'긴 글 '.repeat(120)}끝`
+    const added = (await fb.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '수정', target: '에이전트 › 대화 입력란', text: long } })).json().entry
+    const key = `${added.date} ${added.time} ${added.target}`
+    // 옛 유형은 새로 남기지 못한다 (11/30, 중앙이 API를 직접 불러 버그 · 기능으로 남겼다)
+    expect((await fb.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '기능', target: 'x', text: 'y' } })).statusCode).toBe(400)
+    const read = JSON.parse(textOf(await c.callTool({ name: 'feedback_read', arguments: { key: key! } })))
+    expect(read).toMatchObject({ key, kind: '수정', target: '에이전트 › 대화 입력란', text: long })
+    expect((await c.callTool({ name: 'feedback_read', arguments: { key: '2000-01-01 00:00 없음' } })).isError).toBe(true)
+    await fb.close()
   })
 })

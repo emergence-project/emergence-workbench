@@ -9,7 +9,6 @@
  * - 「토론 끝내기」: 토론 기록에 한 줄, 중앙 줄에 결론, 대화는 보관함(지우지 않음). 더 물으면 1단계부터 다시 돈다(보관함에 있으면 꺼낸다).
  * 참가자 · 정리의 모델 · 생각 수준은 토론마다 고르고, 고른 값은 다음 토론의 기본이 된다(방 상태의 debate).
  */
-import crypto from 'node:crypto'
 import { CENTRAL_RID, DEBATE_RID, type AgentKind, type Chat, type ChatItem, type ChatMessageBody, type Debate, type DebateSeat, type DebateSettingsBody, type RoomVerdict } from '@rw/core/contract/agentChats'
 import { mentionsOf, ROOM_NAME, tallyOf, verdictOf } from '@rw/core'
 import { clip, type Stored } from './agentChats.js'
@@ -115,7 +114,7 @@ export class DebateChats extends RoomChats {
     if (who.length > LABELS.length) throw new WorkbenchError(400, t(`토론에는 ${LABELS.length}명까지 둡니다`, `A debate holds at most ${LABELS.length}`))
     const at = now(), d = this.saved.debate, central = this.central()
     const c: DStored = {
-      id: `${at.slice(0, 10)}-${crypto.randomBytes(4).toString('hex')}`, rid: DEBATE_RID,
+      id: this.newChatId(new Date(at)), rid: DEBATE_RID,
       title: clip(q.split('\n')[0]!.trim(), 60), agent: d.judge.agent, scope: { kind: 'all' }, write: 'read', state: 'running', mode: 'edit',
       model: d.judge.model ?? 'default', effort: d.judge.effort ?? 'medium', claims: [], changed: [], todos: [], created: at, updated: at,
       items: [{ kind: 'user', at, text: q, ...(attach?.length && { attach: attach.map((a) => ({ ...a, ...(a.text && { text: clip(a.text, 600) }) })) }) }],

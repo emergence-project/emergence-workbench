@@ -159,6 +159,15 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     const user = opts.sandbox ? 'example-user' : opts.feedbackDir ? await (account ??= feedbackAccount(opts.feedbackDir)) : null
     return { enabled: !!opts.feedbackDir, entries, user, statusError: opts.feedbackDir ? feedbackStatusError(opts.feedbackDir) : null }
   })
+  /** 한 항목 전문 (11/30, MCP feedback_read): feedback_turns는 글을 줄여 보이므로 처리 · 판단 전에 원문 · 처리 기록 · 답 · 코멘트를 잘림 없이 읽는다 */
+  app.get<{ Querystring: { key?: string } }>('/api/feedback/item', replies(C.FeedbackOne), async (req): Promise<C.FeedbackOne> => {
+    if (!opts.feedbackDir) throw new WorkbenchError(404, t('피드백 폴더가 설정되지 않았음', 'No feedback folder is set'))
+    const key = req.query.key?.trim()
+    if (!key) throw new WorkbenchError(400, t('key가 필요함', 'key is required'))
+    const entry = listAllFeedback(opts.feedbackDir).find((e) => e.key === key)
+    if (!entry) throw new WorkbenchError(404, t(`그 피드백이 없습니다: ${key}`, `No such feedback: ${key}`))
+    return { entry }
+  })
   /** 맡음 풀기 (11/9): 맡은 에이전트가 끝내지 못하고 사라졌을 때 기다리지 않고 다른 곳이 맡게 */
   app.delete('/api/feedback/claim', replies(C.FeedbackOk), async (req): Promise<C.FeedbackOk> => {
     if (!opts.feedbackDir) throw new WorkbenchError(404, t('피드백 폴더가 설정되지 않았음', 'No feedback folder is set'))
