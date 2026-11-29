@@ -224,7 +224,7 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
   }, 30_000)
 
   // 11/30 #800 검토: 새 커밋이 오면 20분 시계가 처음부터 다시 돌아, 커밋이 잇달아 오는 동안 다시 시작이 끝없이 밀렸다
-  it('기다리는 중에 새 커밋이 와서 풀렸다가 다시 준비되면 20분을 처음 기다리기 시작한 때부터 이어 센다', async () => {
+  it('기다리는 중에 새 커밋이 와서 풀렸다가 다시 준비되면 20분을 새로 세지 않고 기다린 시간을 이어 센다 (멈춘 동안만큼만 늦어짐, restartHold.test.ts)', async () => {
     const repo = preparedRepo()
     const calls: string[] = [], seen: string[] = []
     let release!: () => void
@@ -245,7 +245,9 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
       execFileSync('git', ['-C', repo.root, 'merge', '--quiet', '--ff-only', 'origin/main'])
       fs.writeFileSync(path.join(repo.root, 'apps/web/dist-next/.commit'), `${head}\n`)
       expect((await app.inject({ method: 'POST', url: '/api/app/restart' })).statusCode).toBe(409)
-      expect((await app.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingUntil).toBe(first)
+      const again = Date.parse((await app.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingUntil as string)
+      // 상한은 앞당겨지지 않는다(멈춘 동안만큼 늦어짐). 기다린 시간을 이어 세는 계산은 restartHold.test.ts가 시계를 정해 확인한다
+      expect(again).toBeGreaterThanOrEqual(Date.parse(first))
       release()
     } finally { vi.restoreAllMocks(); vi.useRealTimers(); await app.close() }
   }, 30_000)
