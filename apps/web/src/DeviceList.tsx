@@ -30,9 +30,10 @@ export function DeviceList() {
   const place = useQuery({ queryKey: qk.chatPlace, queryFn: devicesApi.chatPlace, refetchInterval: 60_000 }).data
   return (<>
     <h3 className="set-h3">{t('이 앱을 쓰는 컴퓨터', 'Computers using this app')}</h3>
+    {/* 무엇을 보내고 언제 맞추는지는 소개 › 설정 › 기기 관리에 (11/29 결정 안 A: 설명은 한 줄) */}
     <p className="set-desc">{d?.server
-      ? t('서버로 정한 컴퓨터에 다른 컴퓨터가 1분마다 알립니다. 로그인 열쇠 · 이메일은 보내지 않고 이름 · 시각 · 앱 버전 · 계정 이름만 보냅니다.', 'Every computer reports to the server once a minute. Only names, times, the app version and account names are sent, never sign-in keys or emails.')
-      : t('다른 컴퓨터는 개인 저장소에 올린 마지막 값이라 1시간쯤 늦을 수 있습니다. 로그인 열쇠 · 이메일은 올리지 않고 이름 · 시각 · 앱 버전 · 계정 이름만 올립니다.', 'Other computers show what they last uploaded to your personal repository, so it can be up to an hour old. Only names, times, the app version and account names are uploaded, never sign-in keys or emails.')}</p>
+      ? t('다른 컴퓨터가 1분마다 서버에 알립니다. 열쇠는 보내지 않습니다.', 'Other computers report to the server every minute, never keys.')
+      : t('다른 컴퓨터는 1시간쯤 늦을 수 있습니다. 열쇠는 올리지 않습니다.', 'Other computers can be an hour old. Keys are never uploaded.')}</p>
     {d && <ServerRow server={d.server} me={me} busy={run.isPending} onMake={() => run.mutate(devicesApi.makeServer)} readOnly={readOnlyText(place, true)} />}
     {run.error && <p className="set-desc error-text">{withLink(run.error.message)}</p>}
     <div className="setup set-rows dev-list" data-ui="기기 목록">
@@ -40,7 +41,7 @@ export function DeviceList() {
       {!d ? <p className={`setup-msg ${q.error ? 'error-text' : 'muted'}`}>{q.error ? t(`기기 목록을 읽지 못했습니다: ${q.error.message}`, `Could not read the device list: ${q.error.message}`) : t('읽는 중…', 'Reading…')}</p>
         : d.devices.map((x) => <DeviceRow key={x.name} d={x} differs={versionDiffers(x, me)} onUpdate={d.server && canUpdateNow(x, me) ? () => run.mutate(() => devicesApi.update(x.name)) : undefined} onLogout={d.server && !x.this && !x.logout ? () => logout(x) : undefined} onCancel={d.server && !x.this && x.logout ? () => run.mutate(() => devicesApi.cancelLogout(x.name)) : undefined} busy={run.isPending} />)}
     </div>
-    {d && !d.shared && <p className="muted set-desc">{t('개인 저장소와 맞추지 않아 이 컴퓨터만 보입니다. 계정에서 GitHub에 로그인하고 개인 저장소를 정하면 다른 컴퓨터도 보입니다.', 'Only this computer is shown because it does not sync with a personal repository. Sign in to GitHub and choose a personal repository under Account to see your other computers.')}</p>}
+    {d && !d.shared && <p className="muted set-desc">{t('개인 저장소와 맞추지 않아 이 컴퓨터만 보입니다.', 'Only this computer: no personal repository is synced.')}</p>}
   </>)
 }
 
@@ -69,7 +70,7 @@ function ServerRow({ server, me, busy, onMake, readOnly }: { server: DeviceServe
         <div className="setup-main">
           <div className="set-name">{t('서버', 'Server')}</div>
           <div className="setup-desc dev-meta">
-            {server ? <span>{name}{server.this && t(' (이 기기)', ' (this device)')}</span> : <span>{t('정하지 않음. 늘 켜 두는 컴퓨터를 서버로 정하면 기기 목록이 실시간이 되고 기기마다 로그아웃할 수 있습니다. Tailscale이 켜져 있어야 합니다.', 'Not set. Make an always-on computer the server to see devices live and sign out per device. Tailscale must be on.')}</span>}
+            {server ? <span>{name}{server.this && t(' (이 기기)', ' (this device)')}</span> : <span>{t('정하지 않음. 늘 켜 두는 컴퓨터를 서버로 정하세요.', 'Not set. Make an always-on computer the server.')}</span>}
             {reach}
             {readOnly && <span className="dev-differs" data-ui="서버 읽기만">{readOnly}</span>}
           </div>

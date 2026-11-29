@@ -265,8 +265,9 @@ function mostCommon(xs: string[]): string {
   return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
 }
 
-export function CopyButton({ text, onSaved }: { text: string; onSaved(m: string): void }) {
-  return <button className="btn" onClick={() => navigator.clipboard.writeText(text).then(
+/** `tip`: 가리키면 복사할 명령을 보인다 (설정 › 에이전트의 연결 줄은 명령을 화면에 늘어놓지 않는다, 11/29) */
+export function CopyButton({ text, onSaved, tip }: { text: string; onSaved(m: string): void; tip?: boolean }) {
+  return <button className={tip ? 'btn tip-wrap tip-end' : 'btn'} data-tip={tip ? text : undefined} onClick={() => navigator.clipboard.writeText(text).then(
     () => onSaved(t('복사했습니다. 터미널에 붙여 넣으세요', 'Copied. Paste it in the terminal')),
     () => onSaved(t(`복사하지 못했습니다: ${text}`, `Could not copy: ${text}`)))}>{t('명령 복사', 'Copy command')}</button>
 }

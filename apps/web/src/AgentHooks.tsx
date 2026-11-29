@@ -6,6 +6,7 @@ import { t } from './i18n'
 import { qk } from './queries'
 import { when } from './SetupChecklist'
 import { StatusDot } from './StatusDot'
+import { Switch } from './SetRow'
 
 /** 상태 점: 일하는 중 파랑 · 사용자를 기다림 주황(사용자 차례) · 차례 끝남 청록 */
 const DOT: Record<HookSession['state'], BlockStatus> = { working: 'in-progress', waiting: 'blocked', done: 'solved' }
@@ -42,21 +43,19 @@ export function AgentHooks({ onSaved }: { onSaved(message: string): void }) {
           <div>
             <div className="set-name">{AGENT[a]}</div>
             <div className="set-desc">{a === 'codex'
-              ? t('터미널의 Codex가 차례를 마칠 때마다 앱에 알립니다(~/.codex/config.toml의 notify 한 줄). 원래 notify가 있으면 그것도 그대로 부르고, 끄면 되돌립니다.', 'Codex in a terminal tells the app whenever it finishes a turn (one notify line in ~/.codex/config.toml). An existing notify is still called, and restored when you turn this off.')
-              : t('터미널의 Claude Code가 지시를 받을 때 · 허락이나 입력을 기다릴 때 · 차례를 마칠 때 앱에 알립니다(~/.claude/settings.json의 훅). 앱 MCP를 부르지 않는 세션도 보입니다.', 'Claude Code in a terminal tells the app when it gets an instruction, waits for permission or input, and finishes a turn (hooks in ~/.claude/settings.json). Sessions that never call the app MCP show too.')}</div>
+              ? t('터미널의 Codex가 차례를 마칠 때 앱에 알립니다.', 'Codex in a terminal tells the app when it finishes a turn.')
+              : t('터미널의 Claude Code가 기다리거나 차례를 마칠 때 앱에 알립니다.', 'Claude Code in a terminal tells the app when it waits or finishes a turn.')}</div>
             {busy && <div className="muted">{t('notify 줄을 읽지 못해 넣지 않았습니다. 한 줄의 ["…"] 모양이면 원래 notify와 함께 넣습니다.', 'Could not read the notify line, so nothing was added. A one-line ["…"] notify is kept and called along with this.')}</div>}
           </div>
-          <div className="segmented small" role="radiogroup" data-ui="고르기">
-            <button role="radio" aria-checked={on} className={on ? 'on' : ''} disabled={!v || busy} onClick={() => void set(a, true)}>{t('켬', 'On')}</button>
-            <button role="radio" aria-checked={!on} className={!on ? 'on' : ''} disabled={!v || busy} onClick={() => void set(a, false)}>{t('끔', 'Off')}</button>
-          </div>
+          {/* 켬 · 끔이라 스위치 (11/29 결정 안 A) */}
+          <Switch on={on} label={t(`${AGENT[a]} 상태 알리기`, `${AGENT[a]} status reports`)} disabled={!v || busy} onChange={(x) => void set(a, x)} />
         </div>
       })}
       {err && <p className="error-text">{err}</p>}
       <div className="set-row" data-ui="밖에서 도는 에이전트">
         <div>
           <div className="set-name">{t('터미널 세션', 'Terminal sessions')}</div>
-          <div className="set-desc">{t('터미널에서 띄운 Claude Code · Codex 가운데 최근 12시간에 알린 것입니다. 세션을 닫으면 빠집니다.', 'Claude Code and Codex started in a terminal that reported in the last 12 hours. A session leaves the list when it closes.')}</div>
+          <div className="set-desc">{t('최근 12시간에 알린 터미널 세션입니다.', 'Terminal sessions that reported in the last 12 hours.')}</div>
           {v && !v.sessions.length && <div className="muted">{t('아직 알린 세션이 없습니다.', 'No session has reported yet.')}</div>}
           {v?.sessions.map((s) => (
             <div key={`${s.agent}-${s.session}`} className="hook-row" data-ui="밖 세션" data-ui-item={s.session}>

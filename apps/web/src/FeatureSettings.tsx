@@ -56,7 +56,7 @@ export function FeatureSettings({ item }: { item?: string }) {
   }
   return (
     <>
-      <p className="set-desc feat-lead">{t('이 컴퓨터에서 쓸 기능을 켜고 끕니다. 꺼도 연구 파일은 남고, 다시 켜면 그대로 돌아옵니다. 줄을 누르면 그 기능의 설명과 상태를 봅니다.', 'Turn features on or off for this computer. Turning one off keeps its research files; turning it on brings them back. Open a row for its description and status.')}</p>
+      <p className="set-desc feat-lead">{t('이 컴퓨터에서 쓸 기능을 켜고 끕니다. 꺼도 연구 파일은 남습니다.', 'Turn features on or off for this computer. Research files stay.')}</p>
       <div className="set-rows">
         {f.rows.map((p) => <FeatureRow key={p.id} p={p} lockedBy={f.lockedBy(p)} toggle={sw(p)} />)}
       </div>

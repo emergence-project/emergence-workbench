@@ -14,6 +14,7 @@ import { Icon } from './icons'
 import { qk } from './queries'
 import { href } from './router'
 import { CopyButton } from './SetupChecklist'
+import { SetRow, Switch } from './SetRow'
 
 type Kind = NonNullable<ReturnType<typeof useAgentKinds>>[number]
 const ROLE_NAME: Record<AgentRole, () => string> = { write: () => t('쓰기', 'Write'), review: () => t('검토', 'Review'), both: () => t('둘 다', 'Both') }
@@ -61,20 +62,10 @@ export function AgentPrefs({ onSaved }: { onSaved(message: string): void }) {
             </button>
           )
         })}
-        {/* 자동 검토 (처음 값 끔): 켜면 Claude가 파일을 고친 차례가 끝날 때 검토 카드가 붙는다. 넘기기는 늘 사용자가 */}
-        <div className="set-row" data-ui="자동 검토">
-          <div>
-            <div className="set-name">{t('자동 검토', 'Automatic review')}</div>
-            <div className="set-desc">{t('Claude가 파일을 고친 차례가 끝날 때마다 Codex가 읽기만 하며 검토 카드를 붙입니다. Claude에게 넘기는 것은 늘 직접 누릅니다.', 'Each time a Claude turn that edited files ends, Codex reads it without editing and adds a review card. You always pass it to Claude yourself.')}</div>
-          </div>
-          <div className="segmented small" role="radiogroup" data-ui="고르기">
-            {(['off', 'edits'] as const).map((m) => (
-              <button key={m} role="radio" aria-checked={prefs.review === m} className={prefs.review === m ? 'on' : ''} onClick={() => save({ review: m })}>
-                {m === 'off' ? t('끔', 'Off') : t('고친 차례마다', 'After edits')}
-              </button>
-            ))}
-          </div>
-        </div>
+        {/* 자동 검토 (처음 값 끔): 켜면 Claude가 파일을 고친 차례가 끝날 때 검토 카드가 붙는다. 넘기기는 늘 사용자가. 켬 · 끔이라 스위치 (11/29 결정 안 A) */}
+        <SetRow ui="자동 검토" name={t('자동 검토', 'Automatic review')} desc={t('Claude가 파일을 고친 차례마다 Codex가 검토합니다.', 'Codex reviews each Claude turn that edited files.')}>
+          <Switch on={prefs.review === 'edits'} label={t('자동 검토', 'Automatic review')} onChange={(on) => save({ review: on ? 'edits' : 'off' })} />
+        </SetRow>
       </div>}
   </>)
 }
@@ -113,22 +104,17 @@ function AgentDetail({ k, pref, onBack, save, onSaved }: { k: Kind; pref: AgentP
           {trustsOf(k.id).map((v) => <option key={v} value={v}>{TRUST_NAME[v]}</option>)}
         </select>
       </div>
-      <div className="set-row" data-ui="자동 허용">
-        <div>
-          <div className="set-name">{t('자동 허용', 'Allow without asking')}</div>
-          <div className="set-desc">{t('켠 것은 묻지 않고 합니다. 처음 값은 시작 권한을 따릅니다.', 'What is on runs without asking. The first values follow the starting permission.')}</div>
-        </div>
+      {/* 읽기 · 실행 · 웹 보기는 누르면 바로 적용되는 켬 · 끔이라 스위치 (11/29 결정 안 A. 그 전에는 체크 상자) */}
+      <SetRow ui="자동 허용" name={t('자동 허용', 'Allow without asking')} desc={t('켠 것은 묻지 않고 합니다.', 'What is on runs without asking.')}>
         <div className="ap-autos">
-          {AUTO_KEYS.map((x) => (
-            <label key={x} className="check"><input type="checkbox" checked={auto[x]} onChange={(e) => save({ auto: { ...auto, [x]: e.target.checked } })} />{AUTO_NAME[x]()}</label>
-          ))}
+          {AUTO_KEYS.map((x) => <Switch key={x} on={auto[x]} text={AUTO_NAME[x]()} onChange={(on) => save({ auto: { ...auto, [x]: on } })} />)}
         </div>
-      </div>
+      </SetRow>
       <div className="set-row" data-ui="하는 일">
         <div>
           <div className="set-name">{t('하는 일', 'Role')}</div>
           <div className="set-desc">{k.id !== 'claude-code'
-            ? t('쓰기는 새 대화를 맡고, 검토는 Claude 대화의 검토 칸에서 고를 때 검토만 합니다. 검토할 때는 늘 읽기 전용입니다.', 'Write takes new chats; Review only reviews Claude chats when picked in the Review pane. Reviews are always read only.')
+            ? t('쓰기는 새 대화를, 검토는 Claude 대화의 검토를 맡습니다.', 'Write takes new chats; Review reviews Claude chats.')
             : t('새 대화를 맡습니다. 검토는 Codex · Gemini가 합니다.', 'Takes new chats. Codex and Gemini review.')}</div>
         </div>
         {k.id !== 'claude-code'
