@@ -81,12 +81,12 @@ export function ReviewPane({ chat, onError }: { chat: Chat; onError(m: string): 
   const pending = pendingOf(chat)
   return (
     <section data-ui="검토 칸">
-      <div className="ac-work-row ac-review-pane-h"><h3>{t('검토', 'Review')}</h3>
-        {avail.length > 0 && <button className="btn sm" data-ui="검토하기" disabled={going || pick.every((a) => pending.has(a))} onClick={() => void run(pick)}>{t('검토하기', 'Review')}</button>}</div>
+      {/* 「검토」 이름은 오른쪽 칸 머리줄이 적는다 (11/29). 검토하기는 검토자 고르기 줄 끝에 */}
       {avail.length > 0 && <div className="ac-review-pick" data-ui="검토자 고르기" role="group" aria-label={t('검토자', 'Reviewers')}>
         {avail.map((a) => (
           <label key={a} className="ac-review-who"><input type="checkbox" checked={pick.includes(a)} disabled={pick.length === 1 && pick.includes(a)} onChange={() => toggle(a)} /><AgentChip agent={a} />{pending.has(a) && <span className="muted">{t('읽는 중…', 'reading…')}</span>}</label>
         ))}
+        <button className="btn sm ac-review-go" data-ui="검토하기" disabled={going || pick.every((a) => pending.has(a))} onClick={() => void run(pick)}>{t('검토하기', 'Review')}</button>
       </div>}
       <span className="muted ac-hint">{t('고른 에이전트 각각이 읽기만 하면서 고친 곳 · 요청 · 마지막 답을 따로 읽습니다. 서로의 검토는 보지 않고, 결과 카드는 대화에도 하나씩 붙습니다', 'Each chosen agent reads the changes, the request and the latest answer on its own, without editing or seeing the others. Each result card also goes into the conversation')}</span>
       {!reviews.length && <span className="muted ac-hint">{t('아직 검토가 없습니다', 'No reviews yet')}</span>}
