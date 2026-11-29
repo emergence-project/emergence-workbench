@@ -1,6 +1,6 @@
 // 완료 기록 보관 (11/23 사용자 결정 "보관으로 옮기고"): 기록 목록의 「완료 n」 아래 접힌 줄 「보관 n」.
 // 90일 지난 완료 기록을 보관으로 옮기고(지우지 않는다), 보관한 것을 읽고, 하나씩 꺼낸다. 옮긴 뒤에는 알림의 「되돌리기」
-import { useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ArchiveMove } from '@rw/core/contract/comments'
 import { commentsApi } from './api'
@@ -12,6 +12,23 @@ import { recordDate } from './recordsPanelHelpers'
 
 const archiveKey = (rid: string) => [...qk.records(rid), 'archive'] as const
 
+// 보관한 기록 하나를 보여 달라 (전역 검색에서 「보관」 기록을 고를 때, 11/29): 그 곳의 「보관」을 펼치고 그 줄로 내려가 잠깐 표시한다.
+// 몇 초 안에 보이지 못하면(그 곳을 열지 못함 등) 버린다: 나중에 다른 곳을 열 때 갑자기 펼쳐지지 않게
+const REVEAL_MS = 5000
+let pending: { rid: string; target: string; id: string } | null = null
+let expire: number | undefined
+const listeners = new Set<() => void>()
+const notify = () => listeners.forEach((f) => f())
+export function revealArchived(rid: string, target: string, id: string) {
+  pending = { rid, target, id }
+  window.clearTimeout(expire)
+  expire = window.setTimeout(() => { pending = null; notify() }, REVEAL_MS)
+  notify()
+}
+/** 지금 보여 달라는 보관 기록 (기록 칸이 종류 필터를 풀 때도 읽는다) */
+export const useArchivedReveal = () => useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f) } }, () => pending)
+const usePending = useArchivedReveal
+
 /** target을 주면 그 대상의 보관한 기록만 보인다 (정리는 늘 프로젝트 전체) */
 export function RecordArchive({ rid, target, onChanged }: { rid: string; target?: string; onChanged(): void }) {
   const client = useQueryClient()
@@ -19,6 +36,20 @@ export function RecordArchive({ rid, target, onChanged }: { rid: string; target?
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const data = q.data
+  const want = usePending()
+  const box = useRef<HTMLDetailsElement>(null)
+  const wanted = want && want.rid === rid && (!target || want.target === target) && data?.files.some((f) => f.target === want.target && f.comments.some((c) => c.id === want.id)) ? want : null
+  useEffect(() => { if (wanted) setOpen(true) }, [wanted])
+  useEffect(() => {
+    if (!wanted || !open) return
+    const row = box.current?.querySelector<HTMLElement>(`[data-record-key="${CSS.escape(`${wanted.target}:${wanted.id}`)}"]`)
+    if (!row) return
+    pending = null
+    row.scrollIntoView({ block: 'center' })
+    row.classList.add('flash')
+    const timer = setTimeout(() => row.classList.remove('flash'), 1600)
+    return () => clearTimeout(timer)
+  }, [wanted, open])
   if (!data) return null
   const files = data.files.filter((f) => !target || f.target === target)
   const count = files.reduce((n, f) => n + f.comments.length, 0)
@@ -38,7 +69,7 @@ export function RecordArchive({ rid, target, onChanged }: { rid: string; target?
     flash(t(`완료 기록 ${n}개를 보관으로 옮겼습니다`, `Moved ${n} done record(s) to the archive`), n ? { label: t('되돌리기', 'Undo'), run: () => void restore(moved) } : undefined)
   })
   return (
-    <details className="record-done-fold record-archive" data-ui="보관한 기록" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details ref={box} className="record-done-fold record-archive" data-ui="보관한 기록" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>{t('보관', 'Archive')} <span className="n">{count}</span>{data.ready > 0 && <span className="record-archive-ready"> · {t(`옮길 수 있는 기록 ${data.ready}`, `${data.ready} ready to move`)}</span>}</summary>
       {open && <>
         {data.ready > 0 && <div className="record-archive-tidy">
@@ -46,7 +77,7 @@ export function RecordArchive({ rid, target, onChanged }: { rid: string; target?
           <button className="btn sm" disabled={busy} onClick={() => void tidy()}>{t('보관으로 옮기기', 'Move to archive')}</button>
         </div>}
         {files.map((f) => f.comments.map((c) => (
-          <article key={`${f.target}:${c.id}`} className="record-row done record-archive-row" data-ui="보관한 기록 줄">
+          <article key={`${f.target}:${c.id}`} className="record-row done record-archive-row" data-ui="보관한 기록 줄" data-record-key={`${f.target}:${c.id}`}>
             <div className="record-archive-head"><span className="muted">{kindLabel(c.kind === '코멘트' || c.kind === '하이라이트' ? '메모' : c.kind)} · {recordDate(c.id)}{!target && ` · ${f.title}`}</span>
               <button className="a" disabled={busy} onClick={() => void restore([{ target: f.target, ids: [c.id] }])}>{t('꺼내기', 'Take out')}</button></div>
             <div className="record-archive-body">{c.body}</div>

@@ -9,6 +9,7 @@ import { archivePlan, tidyHint } from '../recordArchive.js'
 import * as C from '@rw/core/contract/comments'
 import { calledAgent, LIBRARY_RID } from '@rw/core'
 import { parseBody, replies } from '../contract.js'
+import { forgetRecordsOutside } from '../commentsRead.js'
 import { addComment, classifyComments, isAgentKind, isUserTurnRecord, commentSourceFile, deleteComment, listComments, listRecords, pendingQuestions, readComments, updateComment } from '../comments.js'
 import { materialPath } from '../materials.js'
 import { WorkbenchError } from '../workbench.js'
@@ -33,14 +34,19 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
   app.get('/api/record-turns', replies(C.RecordTurns), async (): Promise<C.RecordTurns> => {
     const turns: C.RecordTurn[] = []
     const tidy: C.RecordTidy[] = []
+    const roots: string[] = []
     for (const rid of [...registry.ids(), ...(registry.libraryPath ? [LIBRARY_RID] : [])]) {
       try {
-        const root = recordsRoot(rid), files = listComments(root)
+        const root = recordsRoot(rid)
+        roots.push(root)
+        const files = listComments(root)
         const hint = tidyHint(files, Date.now(), () => archivePlan(root).reduce((n, m) => n + m.ids.length, 0))
         if (hint) tidy.push({ rid, ...hint })
         for (const f of files) for (const c of f.comments) if (isUserTurnRecord(c)) turns.push({ rid, target: f.target, title: f.title, id: c.id, kind: c.kind, by: c.by!, body: c.body })
       } catch { /* 저장소가 없거나 읽지 못하면 그 곳은 건너뛴다 */ }
     }
+    // 알림 종은 자주 묻는다: 등록을 푼 곳의 기록 기억을 여기서 버린다 (commentsRead.ts)
+    forgetRecordsOutside(roots)
     return { turns, tidy }
   })
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/records', replies(C.RecordList), async (req): Promise<C.RecordList> => {

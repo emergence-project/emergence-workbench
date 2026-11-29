@@ -79,7 +79,8 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   /** 내가 답할 것 맨 위의 묶음 (검토 대기 문서): 종류 · 곳을 거르지 않을 때만 */
   top?: { node: ReactNode; count: number } | null
   action?: ReactNode; between?: ReactNode; head?: ReactNode
-  footer?(filtered: boolean): ReactNode
+  /** filtered: 종류를 거름, place: 넓은 화면에서 고른 곳(없으면 null) */
+  footer?(filtered: boolean, place: string | null): ReactNode
   /** 목록을 받았고 오류가 없다: 비었다는 글을 보인다 */
   ready: boolean
   listUi: string; emptyText: string
@@ -218,7 +219,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
           </button>
         })}
       </details>}
-      {footer?.(filtered || place !== null)}
+      {footer?.(filtered, place)}
     </div>
   </>
 }

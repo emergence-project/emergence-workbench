@@ -21,7 +21,7 @@ import { Icon } from './icons'
 import { monthDay } from './format'
 import { t } from './i18n'
 import { PendingRecords } from './RecordsPublish'
-import { RecordArchive } from './RecordArchive'
+import { RecordArchive, useArchivedReveal } from './RecordArchive'
 
 /** 메모·할 일 고치기·지우기 (10/4 피드백) */
 function useJournalEdit(rapi: ResearchApi, reload: () => Promise<unknown>, onSaved: (m: string) => void) {
@@ -75,6 +75,11 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
     window.addEventListener(RECORD_PLACE_EVENT, place)
     return () => { window.removeEventListener(WORK_FILTER_EVENT, kinds); window.removeEventListener(RECORD_PLACE_EVENT, place) }
   }, [setKinds, setPlace])
+  // 검색에서 고른 보관 기록 (11/29): 「보관」은 종류를 거르지 않을 때만 보이므로 필터를 푼다
+  const archivedWant = useArchivedReveal()
+  useEffect(() => {
+    if (archivedWant && archivedWant.rid === rid) setKinds((current) => current.size === WIDE_KINDS.length ? current : new Set(WIDE_KINDS))
+  }, [archivedWant, rid, setKinds])
   const { tasks, diagnostics, loaded: tasksLoaded, error: tasksError, reload: reloadTasks } = useTasks(rid)
   const [dialog, setDialog] = useState<TaskDraft | null>(null)
   // 결정 필요 · 확인만 (11/23 시안 turn-split): 종결 조건을 통과한 결과는 승인만 남아 따로 옅게 묶는다
@@ -155,8 +160,8 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
               </div>
             </div>}
           </>}
-          footer={(filtered) => <>
-            {!filtered && <RecordArchive rid={rid} onChanged={() => undefined} />}
+          footer={(filtered, place) => <>
+            {!filtered && <RecordArchive rid={rid} target={place ?? undefined} onChanged={() => undefined} />}
             {(!recordsLoaded || !tasksLoaded) && !files.length && <p className="empty records-empty">{t('불러오는 중…', 'Loading…')}</p>}
             {project?.tasks && project.tasks.rows.length > 0 && <details className="work-log" data-ui="프로젝트 작업 목록 접기">
               <summary className="work-h">{t('프로젝트 작업 목록', 'Project task list')} <span className="muted">{project.tasks.file} {t('— 정본, 읽기만', '(source of truth, read only)')}</span></summary>

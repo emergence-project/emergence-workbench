@@ -280,6 +280,65 @@ try {
     await eventually(async () => (await page.locator('.sr-list').innerText()).includes('개념노트를 찾지 못했습니다'), 'Search failure was presented as no hits')
     assert.equal(await page.getByText('"failed-query"와 맞는 것이 없습니다', { exact: true }).count(), 0)
   })
+  // 기록 찾기 (11/29): 「보관 포함」을 켠 뒤 늦게 온 보관 뺀 답이 결과를 바꾸지 않고, 칩을 눌러도 찾는 칸에 그대로 적는다
+  await caseOf('search-records-late-answer-after-archive-toggle', async (page) => {
+    const gate = deferred()
+    const started = deferred()
+    const returned = deferred()
+    try {
+      const hit = (id, text, extra = {}) => ({ rid, target: 'project', place: '예제', id, kind: '메모', state: null, text, field: 'body', ...extra })
+      await page.route(`${base.origin}/api/search/records?*`, async (route) => {
+        if (new URL(route.request().url()).searchParams.get('archived') !== '1') {
+          started.resolve()
+          await gate.promise
+          await route.fulfill({ json: { items: [hit('c-open', 'Open record only')], total: 1, archived: 1 } })
+          returned.resolve()
+          return
+        }
+        return route.fulfill({ json: { items: [hit('c-archived', 'Archived record', { archived: true })], total: 1, archived: 0 } })
+      })
+      const input = await searchPage(page, (route) => route.fulfill({ json: { items: [] } }))
+      await input.fill('record-query')
+      await started.promise
+      await page.locator('[data-ui="보관 포함"]').click()
+      await page.getByRole('option', { name: /Archived record/ }).waitFor()
+      assert.equal(await page.locator('[data-ui="보관 포함"]').getAttribute('aria-pressed'), 'true')
+      assert((await page.getByRole('option', { name: /Archived record/ }).innerText()).includes('보관'), 'Archived hit does not say it is archived')
+      await page.keyboard.type('!')
+      assert.equal(await input.inputValue(), 'record-query!', 'The chip took the focus away from the search field')
+      await input.fill('record-query')
+      gate.resolve()
+      await returned.promise
+      await delay(100)
+      assert.equal(await page.getByRole('option', { name: /Open record only/ }).count(), 0, 'A late answer without archived records replaced the current hits')
+      assert.equal(await page.getByRole('option', { name: /Archived record/ }).count(), 1)
+    } finally { gate.resolve() }
+  })
+  // 「n개 더 보기」를 누르고 답을 기다리는 동안 기록 묶음이 사라지거나 고른 줄이 움직이지 않는다 (11/29)
+  await caseOf('search-records-more-keeps-current-hits', async (page) => {
+    const gate = deferred()
+    try {
+      const hit = (i) => ({ rid, target: 'project', place: '예제', id: `c-2026111${i}-0900`, kind: '메모', state: null, text: `More record ${i}`, field: 'body' })
+      await page.route(`${base.origin}/api/search/records?*`, async (route) => {
+        const limit = Number(new URL(route.request().url()).searchParams.get('limit'))
+        if (limit > 6) await gate.promise
+        const n = Math.min(limit, 9)
+        return route.fulfill({ json: { items: Array.from({ length: n }, (_, i) => hit(i)), total: 9, archived: 0 } })
+      })
+      const input = await searchPage(page, (route) => route.fulfill({ json: { items: [] } }))
+      await input.fill('more-query')
+      await page.getByRole('option', { name: /More record 5/ }).waitFor()
+      await input.press('ArrowDown')
+      const selected = await page.locator('.sr-row.on').innerText()
+      await page.locator('[data-ui="기록 더 보기"]').click()
+      await delay(300)
+      assert.equal(await page.getByRole('option', { name: /More record \d/ }).count(), 6, 'Records vanished while more were loading')
+      assert.equal(await page.locator('.sr-row.on').innerText(), selected, 'The selected row moved while more were loading')
+      gate.resolve()
+      await page.getByRole('option', { name: /More record 8/ }).waitFor()
+      assert.equal(await page.locator('[data-ui="기록 더 보기"]').count(), 0)
+    } finally { gate.resolve() }
+  })
   // 변경사항 칸의 코멘트 초안은 그 대화에만 남는다. 이 사례만 예제에 대화 둘을 만든다(화면이 아니라 여기서 API로)
   await caseOf('changes-draft-stays-in-its-chat', async (page) => {
     const edited = async (text) => {

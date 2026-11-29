@@ -21,7 +21,7 @@ import { t } from './i18n'
 import { uiShown } from './uiNames'
 import { RecordPointer, type PointedPart } from './RecordPointer'
 import { useRecords } from './projectQueries'
-import { RecordArchive } from './RecordArchive'
+import { RecordArchive, useArchivedReveal } from './RecordArchive'
 
 /** 넓게 보기로 넘어갈 때의 종류 필터: 하나만 골랐으면 그 종류, 아니면 전체 */
 const tabFilter = (kinds: ReadonlySet<BoardKind>): PanelFilter => { const [only] = kinds; return kinds.size === 1 && only !== TASK_KIND ? only! : '전체' }
@@ -69,6 +69,11 @@ export function RecordsPanel({ rid, target, firstPartOf, onOpenPdf, placeOf }: {
     setKinds((current) => inSideKinds(entry, current) ? current : new Set(SIDE_KINDS))
     if (isDoneRecord(entry)) setDoneOpen(true)
   }, [slot.active, slot.file, files, project, target.target, setKinds, setDoneOpen])
+  // 검색에서 고른 보관 기록 (11/29): 「보관」은 종류를 거르지 않을 때만 보이므로 필터를 푼다
+  const archivedWant = useArchivedReveal()
+  useEffect(() => {
+    if (archivedWant && archivedWant.rid === rid && (project || archivedWant.target === target.target)) setKinds((current) => current.size === SIDE_KINDS.length ? current : new Set(SIDE_KINDS))
+  }, [archivedWant, rid, project, target.target, setKinds])
   const open = (file: RecordFile, c?: CommentEntry) => {
     if (many && !(c?.page && onOpenPdf(file))) {
       const route = recordRoute(rid, file, firstPartOf)
