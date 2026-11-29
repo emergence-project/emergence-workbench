@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CommentEntry } from './api/comments'
-import { inSideKinds, flatRecords, recordRuns, classifiedRecordCount, filterRecords, recordDate, recordPdfTab, recordRoute, rebaseRecordEdit, isUserTurnRecord, filterByStatus, sortRecords, recordWhen } from './recordsPanelHelpers'
+import { inSideKinds, flatRecords, todoTalks, recordRuns, classifiedRecordCount, filterRecords, recordDate, recordPdfTab, recordRoute, rebaseRecordEdit, isUserTurnRecord, filterByStatus, sortRecords, recordWhen } from './recordsPanelHelpers'
 import { normalizeRightMode } from './noteScreen'
 const entry = (kind: CommentEntry['kind'], rest: Partial<CommentEntry> = {}): CommentEntry => ({ id: 'c-20261006-1200', kind, body: 'text', where: '전체', rects: [], state: null, answers: [], ...rest })
 
@@ -38,6 +38,33 @@ describe('sidebar records', () => {
     // 할 일을 거르면 그 할 일에 이은 질문은 제 줄로 나온다
     expect(flatRecords([a], new Set(['질문'] as const)).open.map((r) => r.c.id)).toEqual(['c-20261004-0900'])
     expect(recordRuns(flat.open).map((run) => [run.file.target, run.items.length])).toEqual([['note-b', 1], ['note-a', 1], ['note-b', 1], ['note-a', 2]])
+  })
+  it('할 일에 딸린 질문이라도 에이전트가 물어 내 차례면 맨 위 카드로 둔다 (사이드바 "기록" 수와 같게, 11/29)', () => {
+    const file = { target: 'project', title: 'p', hash: 'h', comments: [entry('할 일', { id: 'c-20261002-0900', state: '대기' }),
+      entry('질문', { id: 'c-20261004-0900', state: '대기', by: 'claude', todo: 'c-20261002-0900' })] }
+    expect(flatRecords([file], new Set(['메모', '할 일', '질문'])).open.map((r) => r.c.id)).toEqual(['c-20261004-0900', 'c-20261002-0900'])
+  })
+  it('할 일 대화 (11/29): 맨 위 카드로 올린 에이전트 질문은 할 일 아래 대화에서 빼고 수만 센다. 내가 쓴 질문은 그대로 대화에', () => {
+    const comments = [entry('할 일', { id: 't', state: '대기' }),
+      entry('질문', { id: 'mine', state: '대기', todo: 't' }),
+      entry('질문', { id: 'agent', state: '대기', by: 'claude', todo: 't' }),
+      entry('질문', { id: 'answered', state: '답함', by: 'claude', todo: 't' })]
+    expect(todoTalks(comments).get('t')).toEqual({ records: [comments[1], comments[2], comments[3]], lifted: 0 })
+    expect(todoTalks(comments, true).get('t')).toEqual({ records: [comments[1], comments[3]], lifted: 1 })
+    // 할 일 아래 입력란이 보는 마지막 글은 에이전트의 대기 질문이 아니다: 그 질문은 위 카드에서 답한다
+    expect(todoTalks(comments, true).get('t')!.records.at(-1)!.id).toBe('answered')
+  })
+  it('마감 순 (11/29): 할 일은 마감이 이른 것부터, 마감이 없으면 먼저 적은 것부터, 그다음 할 일이 아닌 기록은 최근 것부터. 내 차례 · 고정은 위에', () => {
+    const file = { target: 'project', title: 'p', hash: 'h', comments: [
+      entry('할 일', { id: 'c-20261009-0900', body: '마감 없는 나중 것', state: '대기' }),
+      entry('할 일', { id: 'c-20261008-0900', body: '마감 없는 먼저 것', state: '대기' }),
+      entry('할 일', { id: 'c-20261009-1000', body: '10/12까지 — 늦은 마감', state: '대기' }),
+      entry('할 일', { id: 'c-20261009-1100', body: '10/10 — 이른 마감', state: '대기' }),
+      entry('메모', { id: 'c-20261001-0900' }), entry('메모', { id: 'c-20261011-0900' }),
+      entry('메모', { id: 'c-20260901-0900', pinned: true }),
+    ] }
+    expect(flatRecords([file], new Set(['메모', '할 일', '질문']), 'due').open.map((r) => r.c.kind === '할 일' ? r.c.body : r.c.id)).toEqual([
+      'c-20260901-0900', '10/10 — 이른 마감', '10/12까지 — 늦은 마감', '마감 없는 먼저 것', '마감 없는 나중 것', 'c-20261011-0900', 'c-20261001-0900'])
   })
   it('splits records into in progress and done, memos stay in progress (10/18)', () => {
     const memo = entry('메모', { id: 'm' }), open = entry('할 일', { id: 'o', state: '대기' }), done = entry('할 일', { id: 'd', state: '끝냄' }), answered = entry('질문', { id: 'a', state: '답함' })

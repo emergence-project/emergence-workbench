@@ -12,4 +12,7 @@
 .more-menu-check { flex: none; width: 14px; height: 14px; display: inline-grid; place-items: center; }
 .more-menu-check svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .more-menu-label { flex: 1; min-width: 0; white-space: nowrap; }
+.more-menu-select { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); color: var(--text); }
+.more-menu-select.divided { margin-top: var(--sp-1); border-top: 1px solid var(--line); padding-top: var(--sp-2); }
+.more-menu-select .mini-select { max-width: 200px; }
 .more-menu-note { flex: none; color: var(--text-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }

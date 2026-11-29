@@ -50,7 +50,7 @@
 흐름의 import 이음매는 셋(서버 등록부 `apps/server/src/plugins/index.ts`, 화면 등록부 `apps/web/src/plugins/index.tsx`, CSS 차례 때문에 남긴 `apps/web/src/main.tsx`)이다. 흐름 파일은 이름표 · 근거 세기를 `@rw/core/plugins/flow`에서, 화면 호출은 `./api/problems`에서 직접 가져온다(본체 `api.ts` · core `index.ts`는 다시 내보내지 않는다). 흐름을 떼어 낼 때는 아래 글자 연결도 고친다.
 
 - 서버: `watcher.ts`(흐름 파일 알림), `changes.ts`(변경 기록의 흐름 항목), `routes/recordsPublish.ts`(자동 올리기의 `problems`), 에이전트 도구 이름 목록 `agentPolicy.ts`(고위험 영역) · `agentAcp.ts` · `agentRunner.ts`, 안내문 `mcp.ts` · `agentStatus.ts`, 연구 목록 계약 `packages/core/src/contract/research.ts`의 흐름 수.
-- 화면: 주소 `router.ts`, 화면 캐시 키 `queries.ts`, 탭 `workspaceTabs.ts` · `App.tsx` · `appCrumbs.ts`, 파일 나무 `FileTree.tsx`, 변경 화면 `ChangesPage.tsx`, 홈 카드 `HomePage.tsx`, 알림 종 `NoticeBell.tsx`, 프로젝트 정보 `ProjectInfoPage.tsx`, 내 차례 `RecordTurns.tsx`, 폰 차례 `phone/PhoneTurns.tsx`, 연구 알림 타입 `api/research.ts`.
+- 화면: 주소 `router.ts`, 화면 캐시 키 `queries.ts`, 탭 `workspaceTabs.ts` · `App.tsx` · `appCrumbs.ts`, 파일 나무 `FileTree.tsx`, 변경 화면 `ChangesPage.tsx`, 홈 카드 `HomePage.tsx`, 알림 종 `NoticeBell.tsx`, 프로젝트 정보 `ProjectInfoPage.tsx`, 폰 차례 `phone/PhoneTurns.tsx`, 연구 알림 타입 `api/research.ts`.
 - 그 밖: 화면 그림 목록 `scripts/shots/screens.mjs` · `scripts/shots/changes.mjs`, `package.json`의 `agent:problem`, 예제 `fixtures/**/workbench/problems/`.
 
 ## 첫 점검 (2026-11-27)

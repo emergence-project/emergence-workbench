@@ -14,7 +14,25 @@ export interface MoreItem {
   danger?: boolean
   disabled?: boolean
   ui?: string
+  /** 고르기 상자 줄 (넓은 기록 화면 필터의 「곳」): 이름 옆에 고르기 상자. 고르면 메뉴는 열린 채로 둔다 */
+  select?: { value: string; options: { value: string; label: string; group?: string }[]; onChange(value: string): void }
   onClick(): void
+}
+
+function SelectRow({ it }: { it: MoreItem & { select: NonNullable<MoreItem['select']> } }) {
+  const groups: { group?: string; options: { value: string; label: string }[] }[] = []
+  for (const o of it.select.options) {
+    const last = groups.at(-1)
+    if (last && last.group === o.group) last.options.push(o)
+    else groups.push({ group: o.group, options: [o] })
+  }
+  const option = (o: { value: string; label: string }) => <option key={o.value} value={o.value}>{o.label}</option>
+  return <label className={`more-menu-select${it.divider ? ' divided' : ''}`} data-ui={it.ui}>
+    <span className="more-menu-label">{it.label}</span>
+    <select className="mini-select" value={it.select.value} aria-label={it.label} onChange={(e) => it.select.onChange(e.target.value)}>
+      {groups.map((g, i) => g.group ? <optgroup key={`${g.group}-${i}`} label={g.group}>{g.options.map(option)}</optgroup> : g.options.map(option))}
+    </select>
+  </label>
 }
 
 /**
@@ -32,8 +50,13 @@ export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'
   useDismiss(at !== null, box, close)
   useEffect(() => {
     if (!at) return
-    // 목록이 굴러가면 버튼과 메뉴가 어긋나니 닫는다
-    const scroll = (e: Event) => { if (!(e.target instanceof Node && box.current?.contains(e.target))) close() }
+    // 목록이 굴러 버튼이 움직이면 버튼과 메뉴가 어긋나니 닫는다. 버튼이 그대로면(고른 값으로 아래 목록만 줄어든 때 등) 열어 둔다
+    const start = box.current?.getBoundingClientRect()
+    const scroll = (e: Event) => {
+      if (e.target instanceof Node && box.current?.contains(e.target)) return
+      const now = box.current?.getBoundingClientRect()
+      if (!start || !now || Math.abs(now.top - start.top) > 1 || Math.abs(now.left - start.left) > 1) close()
+    }
     document.addEventListener('scroll', scroll, true)
     window.addEventListener('resize', close)
     return () => { document.removeEventListener('scroll', scroll, true); window.removeEventListener('resize', close) }
@@ -48,7 +71,7 @@ export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'
   return <span className="more-menu" ref={box}>
     <button type="button" className={`icon-btn${small ? ' sm' : ''}${at || on ? ' on' : ''} tip-end`} data-ui={ui} data-tip={tip} aria-label={tip} aria-haspopup="menu" aria-expanded={at !== null} disabled={disabled} onClick={toggle}>{icon}</button>
     {at && <div className="menu more-menu-pop" role="menu" data-ui="더 보기 항목" style={at}>
-      {items.map((it) => <button key={it.label} type="button" role={it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={it.checked} data-ui={it.ui} disabled={it.disabled}
+      {items.map((it) => it.select ? <SelectRow key={it.label} it={{ ...it, select: it.select }} /> : <button key={it.label} type="button" role={it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={it.checked} data-ui={it.ui} disabled={it.disabled}
         className={`${it.divider ? 'divided' : ''}${it.danger ? ' danger' : ''}`} onClick={() => { if (it.checked === undefined) close(); it.onClick() }}>
         {it.checked !== undefined && <span className="more-menu-check" aria-hidden>{it.checked ? Icon.check : null}</span>}
         <span className="more-menu-label">{it.label}</span>{it.note && <span className="more-menu-note">{it.note}</span>}

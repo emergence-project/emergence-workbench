@@ -2,7 +2,7 @@ import type { CommentEntry, RecordFile } from './api/comments'
 import type { Route } from './router'
 import type { Tab } from './Workspace'
 import type { RecordFilter } from './recordLabels'
-import { localDate } from '@rw/core'
+import { localDate, todoDue } from '@rw/core'
 import { monthDay, recordDay } from './format'
 
 /** 오른쪽 기록 패널의 필터: 전체와 기록 종류 */
@@ -43,32 +43,65 @@ export const sideKindOf = (c: Pick<CommentEntry, 'kind'>): SideKind | null => {
   const kind = recordKind(c)
   return kind === '지시' ? '질문' : kind === '메모' || kind === '할 일' || kind === '질문' ? kind : null
 }
-export const inSideKinds = (c: Pick<CommentEntry, 'kind'>, kinds: ReadonlySet<SideKind>) => { const kind = sideKindOf(c); return kind !== null && kinds.has(kind) }
-/** 정렬 (11/28): 최근 것 먼저 | 오래된 것 먼저. 내 차례와 고정은 어느 쪽이든 위에 남는다 */
-export type SideOrder = 'new' | 'old'
+export const inSideKinds = (c: Pick<CommentEntry, 'kind'>, kinds: ReadonlySet<string>) => { const kind = sideKindOf(c); return kind !== null && kinds.has(kind) }
+/** 정렬 (11/28): 최근 것 먼저 | 오래된 것 먼저 | 마감 순(11/29: 할 일은 마감이 이른 것부터, 마감이 없으면 먼저 적은 것부터. 서버 openTodos · STATUS와 같은 차례. 할 일이 아닌 기록은 그 뒤에 최근 것부터).
+ * 내 차례와 고정은 어느 쪽이든 위에 남는다 */
+export type SideOrder = 'new' | 'old' | 'due'
+/** 할 일의 마감 (서버 todos.ts와 같은 글 · 같은 날로 읽는다). 할 일이 아니거나 마감이 없으면 null */
+export const recordDue = (c: Pick<CommentEntry, 'id' | 'kind' | 'body' | 'quote'>) => {
+  if (c.kind !== '할 일') return null
+  const day = recordDay(c.id)
+  return day ? todoDue((c.body.trim() || c.quote?.trim() || '').replace(/\r\n/g, '\n').replace(/\s*\n\s*/g, ' '), day) : null
+}
 /** 상태 고르기 (10/18 결정): 진행 중(끝내지 않은 기록, 메모 포함) | 완료(끝냄) */
 export type StatusFilter = '진행 중' | '완료'
 /** 완료: 끝냄, 그리고 에이전트가 물은 것에 사용자가 답한 것(답함) — 답했으면 내 일은 끝났으니 「완료 n」으로 접는다 (11/23 시안 코멘트) */
 export const isDoneRecord = (c: Pick<CommentEntry, 'state' | 'kind' | 'by'>) => c.state === '끝냄' || (isTalkKind(c.kind) && Boolean(c.by) && c.state === '답함')
 export const filterByStatus = (items: CommentEntry[], status: StatusFilter) => items.filter((c) => isDoneRecord(c) === (status === '완료'))
 /** 순서 (10/18, 11/28): 내 차례가 맨 위, 다음은 위에 고정한 것, 나머지는 최근 것이 위 (기록 id가 c-날짜-시각이라 글자 순이 시간 순) */
-type Sortable = Pick<CommentEntry, 'id' | 'kind' | 'by' | 'state' | 'pinned'>
+type Sortable = Pick<CommentEntry, 'id' | 'kind' | 'by' | 'state' | 'pinned'> & Partial<Pick<CommentEntry, 'body' | 'quote'>>
+const byTime = (a: Sortable, b: Sortable, newest: boolean) => a.id === b.id ? 0 : (a.id < b.id) === newest ? 1 : -1
+const byDue = (a: Sortable, b: Sortable) => {
+  const todo = (c: Sortable) => c.kind === '할 일'
+  if (todo(a) !== todo(b)) return todo(a) ? -1 : 1
+  if (!todo(a)) return byTime(a, b, true)
+  const due = (c: Sortable) => recordDue({ id: c.id, kind: c.kind, body: c.body ?? '', quote: c.quote }) ?? '9999'
+  return due(a).localeCompare(due(b)) || byTime(a, b, false)
+}
 export const compareRecords = (a: Sortable, b: Sortable, order: SideOrder = 'new') => Number(isUserTurnRecord(b)) - Number(isUserTurnRecord(a))
-  || Number(b.pinned ?? false) - Number(a.pinned ?? false) || (a.id === b.id ? 0 : (a.id < b.id) === (order === 'new') ? 1 : -1)
+  || Number(b.pinned ?? false) - Number(a.pinned ?? false) || (order === 'due' ? byDue(a, b) : byTime(a, b, order === 'new'))
 export const sortRecords = <T extends Sortable>(items: T[], order: SideOrder = 'new') => [...items].sort((a, b) => compareRecords(a, b, order))
+
+/**
+ * 할 일마다 그 할 일에 이은 질문 · 지시 (10/19 결정 "할 일에 에이전트에게"). lift면 에이전트가 물어 내 차례인 것은 대화에서 빼고 수만 센다:
+ * 그것은 목록 맨 위 카드로 따로 보이고 거기서 답한다 (11/29, 할 일 아래 입력란은 내 질문에만 이어 쓴다)
+ */
+export function todoTalks(comments: CommentEntry[], lift = false): Map<string, { records: CommentEntry[]; lifted: number }> {
+  const todos = new Set(comments.filter((x) => x.kind === '할 일').map((x) => x.id))
+  const map = new Map<string, { records: CommentEntry[]; lifted: number }>()
+  for (const x of comments) {
+    if (!x.todo || !todos.has(x.todo)) continue
+    const talk = map.get(x.todo) ?? { records: [], lifted: 0 }
+    if (lift && isUserTurnRecord(x)) talk.lifted++
+    else talk.records.push(x)
+    map.set(x.todo, talk)
+  }
+  return map
+}
 
 /** 기록 한 줄과 그 파일 (여러 대상의 기록을 한 목록에 놓을 때) */
 export interface RecordAt { file: RecordFile; c: CommentEntry }
 /**
  * 묶음 없이 한 목록으로 (11/28 결정 「목록 하나」): 진행 중(내 차례 · 고정 · 나머지)과 완료로만 나눈다.
- * 할 일에 대해 물은 질문은 그 할 일이 목록에 있으면 할 일 아래 대화로만 보인다(따로 줄을 두지 않는다, 10/19)
+ * 할 일에 대해 물은 질문은 그 할 일이 목록에 있으면 할 일 아래 대화로만 보인다(따로 줄을 두지 않는다, 10/19). 에이전트가 물어 내 차례인 것은 맨 위에도 카드로 둔다
  */
-export function flatRecords(files: RecordFile[], kinds: ReadonlySet<SideKind>, order: SideOrder = 'new'): { open: RecordAt[]; done: RecordAt[] } {
+export function flatRecords(files: RecordFile[], kinds: ReadonlySet<string>, order: SideOrder = 'new'): { open: RecordAt[]; done: RecordAt[] } {
   const rows: RecordAt[] = []
   for (const file of files) {
     const listed = file.comments.filter((c) => inSideKinds(c, kinds))
     const todos = new Set(listed.filter((c) => c.kind === '할 일').map((c) => c.id))
-    for (const c of listed) if (!(c.todo && todos.has(c.todo))) rows.push({ file, c })
+    // 내 차례(에이전트가 물은 것)는 할 일에 딸려도 맨 위 카드로 둔다: 사이드바 "기록"의 수와 같게 (11/29)
+    for (const c of listed) if (!(c.todo && todos.has(c.todo)) || isUserTurnRecord(c)) rows.push({ file, c })
   }
   rows.sort((a, b) => compareRecords(a.c, b.c, order) || (a.file.target < b.file.target ? -1 : a.file.target > b.file.target ? 1 : 0))
   return { open: rows.filter((r) => !isDoneRecord(r.c)), done: rows.filter((r) => isDoneRecord(r.c)) }
