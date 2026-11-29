@@ -91,7 +91,8 @@ export function ServerLink() {
   }, [p, home])
   if (s.kind === 'none') return null
   if (s.kind === 'open') return (
-    <button className="icon-btn" data-ui="서버 화면 열기" data-tip={t(`서버 화면 열기 (${s.name})`, `Open the server screen (${s.name})`)} aria-label={t(`서버 화면 열기 — ${s.name}`, `Open the server screen: ${s.name}`)} onClick={() => leaveTo(s.url, true, s.name)}>{Icon.server}</button>
+    // 초록 점 = 서버에 연결됨 (11/30 사용자 결정 9e C, 뜻이 있는 색 일곱째 --s-connected). 이 버튼은 닿아 있을 때만 보이므로 점도 그때만
+    <button className="icon-btn tb-server" data-ui="서버 화면 열기" data-tip={t(`서버에 연결됨 · 서버 화면 열기 (${s.name})`, `Connected to the server · Open the server screen (${s.name})`)} aria-label={t(`서버에 연결됨 — 서버 화면 열기: ${s.name}`, `Connected to the server: open the server screen of ${s.name}`)} onClick={() => leaveTo(s.url, true, s.name)}>{Icon.server}<span className="tb-server-dot" aria-hidden /></button>
   )
   if (s.kind === 'offline') return (
     <span className="tag tb-offline" tabIndex={0} data-ui="오프라인 사본" data-tip={t(`서버(${s.name})에 닿지 않아 이 컴퓨터의 사본으로 일합니다`, `The server (${s.name}) is out of reach, so you are working on this computer's copy`)}>{t('오프라인 사본', 'Offline copy')}</span>
