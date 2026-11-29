@@ -59,7 +59,7 @@ export function PaperRead({ id, rightOpen, onSaved }: { id: string; rightOpen: b
       </section>
       {/* 정보 칸은 오른쪽 사이드바의 정보 갈래 (11/24): 상단바 단추로 여닫고, 맨 위 아이콘 줄로 에이전트와 오간다 */}
       {rightOpen && <InfoOrAgent ui="넣기 전 논문 정보" infoClass="pl-rs" onSaved={onSaved}>
-        <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span></div>
+        <div className="rs-head rs-name kh-info-head" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span></div>
         <div className="scroll pr-info">
           <h2 className="pr-title">{title}</h2>
           {authors.length > 0 && <p className="muted">{authors.join(', ')}</p>}

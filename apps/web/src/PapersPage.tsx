@@ -18,6 +18,7 @@ import { SideTabs } from './SectionToc'
 import { loadPdfjs } from './pdfjs'
 export { PAPERS_CHANGED } from './PaperInfo'
 import { CHANGED, announce, PaperSide, PaperInfo } from './PaperInfo'
+import { openRight } from './noteScreen'
 
 /**
  * 논문 라이브러리 (10/6 L2: 첫 화면은 LibraryHome.tsx, 이 파일은 "목록").
@@ -26,7 +27,7 @@ import { CHANGED, announce, PaperSide, PaperInfo } from './PaperInfo'
  * - 찾기는 본문 맨 위 가운데. 머리줄 왼쪽 「보기」 상자: 모두 · 프로젝트에 안 묶임 · 코멘트 있음 · 답 기다리는 질문 (사이드바에서 고른 것 안에서 거름).
  * - 왼쪽 사이드바: 맨 위 "논문 라이브러리"(첫 화면) · "전체 문헌 n"과 그 아래 들인 논문 · 책, 분류, 접어 둔 프로젝트.
  *   첫 화면 통계 · 점검에서 오는 거르기(PDF 없음 · arXiv로 받을 수 있음 · 답이 온 질문)는 사이드바에 줄을 두지 않고 머리줄에 이름을 보인다.
- * - 오른쪽 사이드바: 고른 논문의 정보. 닫힌 채로 시작하고 논문을 고르면 열린다.
+ * - 오른쪽 사이드바: 고른 논문의 정보. 앱 오른쪽 사이드바의 「정보」 칸이다(11/29 틀: 오른쪽 레일 · 상단바 단추로 여닫고, 닫기 ×는 뺌). 논문을 고르면 열린다.
  * - 더하기: 표 맨 위 점선 줄(카드 보기는 맨 앞 점선 카드, 새로 더한 것이 가장 최근이라는 뜻)에 arXiv 번호 · DOI를 적거나 PDF를 끌어다 놓는다.
  */
 
@@ -165,6 +166,11 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
   useEffect(() => { if (isShow(routeFilter)) setShowState(routeFilter) }, [routeFilter])
   const setShow = (v: Show) => { setShowState(v); if (isShow(routeFilter)) go({ page: 'shelf', list: true }) }
   const [picked, setPicked] = useState<string | null>(() => { const k = pendingPick; pendingPick = null; return k })
+  // 고르면 정보 칸을 연다 (닫혀 있으면 고른 것이 보이지 않는다). 고른 것을 다시 눌러 풀 때는 그대로 둔다
+  const pick = (k: string | null) => { setPicked(k); if (k) openRight('info') }
+  // 첫 화면에서 골라 온 논문(showPaper)도: 화면을 옮길 때 폰이 사이드바를 닫는 것(App.tsx의 usePhoneCloses) 뒤에 열리게 한 박자 늦춘다
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번
+  useEffect(() => { if (picked) setTimeout(() => openRight('info')) }, [])
   // 정보 칸으로 본 논문도 최근 확인한 논문에 (11/5 질문 「진행」): 줄을 훑어 지나갈 때는 세지 않게 2초 머문 것만
   useEffect(() => {
     if (!picked) return
@@ -213,7 +219,7 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
   const sortNote = view === 'list' && !order.includes(sort.col) ? colOf(sort.col)?.label : undefined
 
   return (
-    <main className={`stage full pl${paper ? ' with-side' : ''}`} data-ui="논문">
+    <main className={`stage full pl${rightOpen ? ' with-side' : ''}`} data-ui="논문">
       <section className="pane">
         {/* 찾기는 본문 맨 위 가운데 (10/31 시안 1절, 사이드바의 찾기를 옮김) */}
         <div className="pl-find"><PaperFind value={q} onChange={setQuery} projects={data?.projects ?? []} onSaved={onSaved} /></div>
@@ -247,12 +253,12 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
           )}
           {!data && !error && <p className="empty pl-empty">{t('불러오는 중…', 'Loading…')}</p>}
           {data?.library && (view === 'list'
-            ? <PaperTable rows={rows} cols={order.filter((c) => !hidden.includes(c)).map((c) => colOf(c)!)} widths={widths} onWidths={setWidths} sort={sort} onSort={setSort} leads={leads} ctx={ctx} picked={picked} onPick={setPicked}
-              add={<AddPaper look="row" onSaved={onSaved} onAdded={setPicked} />} />
-            : <PaperCards rows={rows} ctx={ctx} picked={picked} onPick={setPicked} onSaved={onSaved} />)}
+            ? <PaperTable rows={rows} cols={order.filter((c) => !hidden.includes(c)).map((c) => colOf(c)!)} widths={widths} onWidths={setWidths} sort={sort} onSort={setSort} leads={leads} ctx={ctx} picked={picked} onPick={pick}
+              add={<AddPaper look="row" onSaved={onSaved} onAdded={pick} />} />
+            : <PaperCards rows={rows} ctx={ctx} picked={picked} onPick={pick} onSaved={onSaved} />)}
         </div>
       </section>
-      {paper && data && <PaperSide paper={paper} projects={data.projects} ctx={ctx} onClose={() => setPicked(null)} onSaved={onSaved} />}
+      {rightOpen && <PaperSide paper={paper} projects={data?.projects ?? []} ctx={ctx} onSaved={onSaved} />}
     </main>
   )
 }

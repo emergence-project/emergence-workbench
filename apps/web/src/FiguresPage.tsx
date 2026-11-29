@@ -7,11 +7,13 @@ import { FigurePreview } from './FigurePreview'
 import { Icon } from './icons'
 import { routeOfNote } from './RightSidebar'
 import { go } from './router'
-import { figureListFilter, rememberFigureList, showFigure } from './figureView'
+import { figureListFilter, rememberFigureList, showFigure, takeFigureInfo } from './figureView'
 import { store } from './store'
 import { lang, plural, revealLabel, t } from './i18n'
 import { LibraryLink } from './LibraryLink'
 import { SideTabs } from './SectionToc'
+import { InfoOrAgent } from './AgentSide'
+import { openRight } from './noteScreen'
 
 /**
  * 그림 라이브러리 (10/4 19:10 피드백 "반복해서 쓰는 그림을 공용 자산으로").
@@ -21,6 +23,7 @@ import { SideTabs } from './SectionToc'
  *   첫 화면 점검 · 통계에서 오는 거르기(원본 종류 · 그림으로 못 바꾼 tikz)는 사이드바에 줄을 두지 않고 머리줄에 이름을 보인다.
  * - 카드·줄을 누르면 그림 보기(#/figures/open/<그림>, 10/15 피드백 "크게 보는 화면" B′): 본문에 크게, 아래에 보던 목록 한 줄, 오른쪽 사이드바에
  *   설명 · 노트에 넣는 글 ![[이름]] · 쓰는 노트 · 원본 고치기 · 파일 경로. ← →로 앞뒤 그림, Esc로 목록.
+ *   11/29 틀: 그 칸은 앱 오른쪽 사이드바의 「정보」 칸(오른쪽 레일 · 상단바 단추로 여닫음, 닫기 ×는 뺌). 카드 · 줄을 고르면 정보 칸이 열린다.
  * - 더하기: 맨 앞 점선 카드(표는 맨 위 줄)에 tikz · svg · png · pdf 파일을 끌어다 놓는다.
  */
 
@@ -105,7 +108,7 @@ export { figureListFilter, showFigure }
 /** 첫 화면 "최근 더한 그림" 제목: 목록을 최근 더한 순으로 */
 export function showRecentFigures() { store.set(ORDER_KEY, 'recent'); go({ page: 'figures', list: true }) }
 
-export function FiguresPage({ filter: routeFilter, open, onSaved }: { filter?: string; open?: string; onSaved(m: string): void }) {
+export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSaved }: { filter?: string; open?: string; rightOpen?: boolean; onSaved(m: string): void }) {
   const { tree } = useSubjects()
   const { data, error } = useFigureListState()
   const q = useQuery()
@@ -128,7 +131,7 @@ export function FiguresPage({ filter: routeFilter, open, onSaved }: { filter?: s
   if (open) {
     // 보던 목록에 없는 그림(찾기를 바꾼 뒤 등)이면 모든 그림을 줄에 둔다
     const strip = rows.some((f) => f.id === open) ? rows : data?.figures ?? []
-    return <FigureView open={open} data={data} error={error} strip={strip} listLabel={filterLabel ?? t('모든 그림', 'All figures')} onSaved={onSaved} />
+    return <FigureView open={open} data={data} error={error} strip={strip} listLabel={filterLabel ?? t('모든 그림', 'All figures')} rightOpen={rightOpen} onSaved={onSaved} />
   }
 
   return (
@@ -179,15 +182,15 @@ export function FiguresPage({ filter: routeFilter, open, onSaved }: { filter?: s
 }
 
 /**
- * 그림 보기 (10/15 B′): 머리줄(보던 목록 › 이름 · 몇째 · 앞뒤), 본문에 크게, 아래에 보던 목록 한 줄, 오른쪽에 그림 정보.
+ * 그림 보기 (10/15 B′): 머리줄(보던 목록 › 이름 · 몇째 · 앞뒤), 본문에 크게, 아래에 보던 목록 한 줄, 오른쪽 사이드바 정보 칸에 그림 정보.
  * ← → 앞뒤 그림, Esc 목록으로 (입력란에 쓰는 중이면 그대로 둔다).
  */
-function FigureView({ open, data, error, strip, listLabel, onSaved }: { open: string; data: FigureList | null; error: string | null; strip: FigureRow[]; listLabel: string; onSaved(m: string): void }) {
+function FigureView({ open, data, error, strip, listLabel, rightOpen, onSaved }: { open: string; data: FigureList | null; error: string | null; strip: FigureRow[]; listLabel: string; rightOpen: boolean; onSaved(m: string): void }) {
   const fig = data?.figures.find((f) => f.id === open)
   const at = strip.findIndex((f) => f.id === open)
   const n = strip.length
   const back = () => { const filter = figureListFilter(); go(filter ? { page: 'figures', filter } : { page: 'figures', list: true }) }
-  const step = (d: number) => { if (at >= 0 && n > 1) showFigure(strip[(at + d + n) % n]!.id, true) }
+  const step = (d: number) => { if (at >= 0 && n > 1) showFigure(strip[(at + d + n) % n]!.id, true, false) }
   const keys = useRef({ step, back })
   keys.current = { step, back }
   useEffect(() => {
@@ -203,11 +206,13 @@ function FigureView({ open, data, error, strip, listLabel, onSaved }: { open: st
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
   }, [])
+  // 카드 · 줄을 골라 왔으면 정보 칸을 연다. 화면을 옮길 때 폰이 사이드바를 닫는 것(App.tsx의 usePhoneCloses) 뒤에 열리게 한 박자 늦춘다
+  useEffect(() => { if (takeFigureInfo()) setTimeout(() => openRight('info')) }, [open])
   // 지금 그림을 목록 줄 안에 보이게
   const stripRef = useRef<HTMLDivElement>(null)
   useEffect(() => { stripRef.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [open, n])
   return (
-    <main className="stage full fg with-side fg-open" data-ui="그림 보기">
+    <main className={`stage full fg fg-open${rightOpen ? ' with-side' : ''}`} data-ui="그림 보기">
       <section className="pane fg-view">
         <div className="pane-head" data-ui="머리줄">
           <span className="crumb"><button className="a" onClick={back}>{listLabel}</button> › <b title={fig?.name}>{fig?.name ?? ''}</b></span>
@@ -226,14 +231,14 @@ function FigureView({ open, data, error, strip, listLabel, onSaved }: { open: st
           <div ref={stripRef} className="fg-strip" data-ui="그림 보기 목록" role="list" aria-label={listLabel}>
             {strip.map((f) => (
               <button key={f.id} role="listitem" className={`fg-thumb${f.id === open ? ' on' : ''}`} aria-current={f.id === open ? 'true' : undefined} title={f.name} aria-label={f.name}
-                data-ui="그림 카드" data-ui-item={f.name} onClick={() => showFigure(f.id, true)}>
+                data-ui="그림 카드" data-ui-item={f.name} onClick={() => showFigure(f.id, true, false)}>
                 <FigurePreview fig={f} />
               </button>
             ))}
           </div>
         )}
       </section>
-      {fig && data && <FigureSide fig={fig} data={data} onClose={back} onSaved={onSaved} />}
+      {rightOpen && <FigureSide fig={fig} data={data} onSaved={onSaved} />}
     </main>
   )
 }
@@ -292,30 +297,49 @@ export function AddFigure({ look, scope, scopeLabel, onSaved, onAdded, compact =
   )
 }
 
-/** 그림 보기의 오른쪽 사이드바: 고른 그림의 정보 (그림은 본문에 크게 있으니 여기서는 뺀다) */
-function FigureSide({ fig, data, onClose, onSaved }: { fig: FigureRow; data: FigureList; onClose(): void; onSaved(m: string): void }) {
-  const { tree } = useSubjects()
+/** 그림 보기의 오른쪽 사이드바 정보 칸: 고른 그림의 정보 (그림은 본문에 크게 있으니 여기서는 뺀다).
+ *  머리줄은 「정보」와 수정 연필 하나(11/28 틀: 읽기가 기본, 연필이 이름 · 설명 고치기를 켠다). 에이전트 대화와는 오른쪽 레일로 오간다 */
+function FigureSide({ fig, data, onSaved }: { fig: FigureRow | undefined; data: FigureList | null; onSaved(m: string): void }) {
   const [editing, setEditing] = useState(false)
-  const [name, setName] = useState(fig.name)
-  const [desc, setDesc] = useState(fig.description ?? '')
+  const [name, setName] = useState(fig?.name ?? '')
+  const [desc, setDesc] = useState(fig?.description ?? '')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { setEditing(false); setName(fig.name); setDesc(fig.description ?? '') }, [fig.id, fig.name, fig.description])
-  const embed = `![[${fig.name}]]`
+  useEffect(() => { setEditing(false); setName(fig?.name ?? ''); setDesc(fig?.description ?? '') }, [fig?.id, fig?.name, fig?.description])
   const save = async () => {
+    if (!fig) return
     setBusy(true)
     try { await figuresApi.setMeta(fig.id, { name, description: desc }); forgetFigures(); setEditing(false) } catch (e) { onSaved(`${t('고치지 못했습니다', 'Could not save')}: ${(e as Error).message}`) } finally { setBusy(false) }
   }
+  // 연필을 끄면 고친 것을 저장한다(그대로면 닫기만). 이름이 비면 고치는 채로 둔다
+  const changed = !!fig && (name !== fig.name || desc !== (fig.description ?? ''))
+  const toggle = () => { if (!editing) setEditing(true); else if (!changed) setEditing(false); else if (name.trim()) void save() }
+  return (
+    <InfoOrAgent ui="그림 정보" infoClass="fg-rs" onSaved={onSaved}>
+      <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span>
+        {fig && data && <button className={`icon-btn${editing ? ' on' : ''}`} data-ui="정보 고치기" aria-pressed={editing} disabled={busy}
+          data-tip={editing ? t('편집 완료', 'Done editing') : t('수정 — 이름과 설명', 'Edit name and description')} aria-label={t('수정 — 이름과 설명', 'Edit name and description')} onClick={toggle}>{Icon.pencil}</button>}
+      </div>
+      {fig && data
+        ? <FigureInfo fig={fig} data={data} editing={editing} busy={busy} name={name} desc={desc} onName={setName} onDesc={setDesc} onSave={() => void save()} onCancel={() => { setEditing(false); setName(fig.name); setDesc(fig.description ?? '') }} onSaved={onSaved} />
+        : <div className="rs-scroll rs-pad">{data && <p className="empty rs-empty">{t('보일 그림이 없습니다', 'No figure to show')}</p>}</div>}
+    </InfoOrAgent>
+  )
+}
+
+function FigureInfo({ fig, data, editing, busy, name, desc, onName, onDesc, onSave, onCancel, onSaved }: {
+  fig: FigureRow; data: FigureList; editing: boolean; busy: boolean; name: string; desc: string
+  onName(v: string): void; onDesc(v: string): void; onSave(): void; onCancel(): void; onSaved(m: string): void
+}) {
+  const { tree } = useSubjects()
+  const embed = `![[${fig.name}]]`
   const run = (f: () => Promise<unknown>) => { void f().catch((e: Error) => onSaved(e.message)) }
   const usageRow = (u: FigureRow['uses'][number]): ReactNode => (u.rid && u.type !== 'concept'
     ? <button className="a fg-use" onClick={() => go(routeOfNote(u.rid!, { ...u, type: u.type as 'note' | 'calc' }))}>{u.title}<span className="muted"> · {scopeTitle(data, u.rid)}</span></button>
     : <span className="fg-use">{u.title}<span className="muted"> · {t('개념노트', 'Concept note')}</span></span>)
   return (
-    <aside className="pane fg-rs" data-ui="그림 정보" aria-label={t('고른 그림', 'Selected figure')}>
-      <div className="rs-head"><span className="rs-label">{t('그림', 'Figure')}</span><span className="sp" /><button className="icon-btn" aria-label={t('닫기', 'Close')} data-tip={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</button></div>
       <div className="rs-scroll rs-pad fg-rs-body">
         {!editing ? (
           <div className="fg-rs-about">
-            <div className="hover-actions"><button className="icon-btn" aria-label={t('이름과 설명 수정', 'Edit name and description')} data-tip={t('수정', 'Edit')} onClick={() => setEditing(true)}>{Icon.pencil}</button></div>
             <h3 className="fg-rs-title">{fig.name}</h3>
             <p className="fg-rs-sub"><span className="fg-kind mono">{fig.kind}</span>{scopeTitle(data, fig.scope)}</p>
             {fig.description ? <p className="fg-rs-desc">{fig.description}</p> : <p className="muted">{t('설명 없음', 'No description')}</p>}
@@ -323,13 +347,13 @@ function FigureSide({ fig, data, onClose, onSaved }: { fig: FigureRow; data: Fig
         ) : (
           <div className="fg-rs-edit">
             <label className="rs-label" htmlFor="fg-name">{t('이름', 'Name')}</label>
-            <input id="fg-name" value={name} disabled={busy} onChange={(e) => setName(e.target.value)} />
+            <input id="fg-name" value={name} disabled={busy} onChange={(e) => onName(e.target.value)} />
             <label className="rs-label" htmlFor="fg-desc">{t('설명', 'Description')}</label>
-            <textarea id="fg-desc" rows={3} value={desc} disabled={busy} onChange={(e) => setDesc(e.target.value)} />
+            <textarea id="fg-desc" rows={3} value={desc} disabled={busy} onChange={(e) => onDesc(e.target.value)} />
             <p className="muted">{t('이름을 바꾸면 노트의 ![[예전 이름]]은 파일 이름으로만 이어집니다.', 'After a rename, ![[old name]] in notes still links only by file name.')}</p>
             <div className="fg-rs-row">
-              <button className="btn sm primary" disabled={busy || !name.trim()} onClick={() => void save()}>{t('저장', 'Save')}</button>
-              <button className="btn sm ghost" disabled={busy} onClick={() => setEditing(false)}>{t('취소', 'Cancel')}</button>
+              <button className="btn sm primary" disabled={busy || !name.trim()} onClick={onSave}>{t('저장', 'Save')}</button>
+              <button className="btn sm ghost" disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</button>
             </div>
           </div>
         )}
@@ -353,6 +377,5 @@ function FigureSide({ fig, data, onClose, onSaved }: { fig: FigureRow; data: Fig
         </div>
         <div className="rs-field fg-rs-path"><div className="muted mono" title={fig.path}>{fig.path.split('/').filter(Boolean).pop() || fig.path}</div></div>
       </div>
-    </aside>
   )
 }

@@ -1,3 +1,4 @@
+import { InfoOrAgent } from './AgentSide'
 import { PaperTitle } from './PaperTitle'
 import { PdfElsewhere } from './PdfElsewhere'
 import { SubjectPicker, useSubjects } from './SubjectPicker'
@@ -12,13 +13,15 @@ import { t } from './i18n'
 export const PAPERS_CHANGED = 'rw-papers-changed'
 export const CHANGED = PAPERS_CHANGED
 export const announce = () => window.dispatchEvent(new Event(CHANGED))
-/** 오른쪽 사이드바: 고른 논문 */
-export function PaperSide({ paper, projects, ctx, onClose, onSaved }: { paper: PaperRow; projects: { id: string; title: string }[]; ctx: Ctx; onClose(): void; onSaved(m: string): void }) {
+/** 논문 목록의 오른쪽 사이드바 정보 칸: 고른 논문 (11/29 틀: 머리줄은 「정보」, 여닫기는 오른쪽 레일 · 상단바 단추. 에이전트 대화와는 오른쪽 레일로 오간다) */
+export function PaperSide({ paper, projects, ctx, onSaved }: { paper: PaperRow | undefined; projects: { id: string; title: string }[]; ctx: Ctx; onSaved(m: string): void }) {
   return (
-    <aside className="pane pl-rs" data-ui="논문 정보" aria-label={t('고른 논문', 'Selected paper')}>
-      <div className="rs-head"><span className="rs-label">{paper.kind === 'book' ? t('책', 'Book') : t('논문', 'Paper')}</span><span className="sp" /><button className="icon-btn" aria-label={t('닫기', 'Close')} data-tip={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</button></div>
-      <PaperInfo paper={paper} projects={projects} ctx={ctx} onSaved={onSaved} />
-    </aside>
+    <InfoOrAgent ui="논문 정보" infoClass="pl-rs" onSaved={onSaved}>
+      <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span></div>
+      {paper
+        ? <PaperInfo paper={paper} projects={projects} ctx={ctx} onSaved={onSaved} />
+        : <div className="rs-scroll rs-pad"><p className="empty rs-empty">{t('목록에서 하나를 고르면 정보가 보입니다', 'Pick one in the list to see its info')}</p></div>}
+    </InfoOrAgent>
   )
 }
 
