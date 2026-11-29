@@ -50,6 +50,16 @@ const HEADING = new RegExp(`^## (\\d{2}:\\d{2}) · (${FEEDBACK_KINDS.join('|')})
 /** 항목 머리 아래 정보 줄 (appendFeedback이 쓰는 순서: 화면 · 노트 · 가리킨 글자 · 창 · 앱 버전 · 그림). 읽기와 고치기가 같은 표를 본다 */
 const META_LINE = /^- (화면|노트|가리킨 글자|창|앱 버전|그림): (.*)$/
 const oneLine = (s: string, max: number) => s.replace(/\s+/g, ' ').trim().slice(0, max)
+/**
+ * 글 안의 줄이 항목 머리(`## HH:MM · `)나 정보 줄(`- 화면: ` 등)로 시작하면 파일에 적을 때 그 줄 앞에 `\`를 하나 붙이고, 읽을 때 하나 뗀다
+ * (11/30 검토: 글 속 그런 줄이 새 항목이나 정보 칸으로 읽혀, 남긴 적 없는 항목 · 유형이 생길 수 있었다. docs/feedback/README.md 3절).
+ * 이미 `\`로 시작하는 같은 꼴의 줄에도 하나 더 붙여 읽으면 그대로 돌아온다
+ */
+const LOOKS_LIKE_FILE = '(## \\d{2}:\\d{2} · |- (?:화면|노트|가리킨 글자|창|앱 버전|그림): )'
+const TO_ESCAPE = new RegExp(`^(\\\\*${LOOKS_LIKE_FILE})`)
+const TO_UNESCAPE = new RegExp(`^\\\\(\\\\*${LOOKS_LIKE_FILE})`)
+export const escapeFeedbackText = (text: string) => text.split('\n').map((l) => l.replace(TO_ESCAPE, '\\$1')).join('\n')
+export const unescapeFeedbackText = (text: string) => text.split('\n').map((l) => l.replace(TO_UNESCAPE, '$1')).join('\n')
 
 export function appendFeedback(dir: string, input: FeedbackInput, now = new Date()): FeedbackEntry & { n: number } {
   const entry: FeedbackEntry = {
@@ -89,7 +99,7 @@ export function appendFeedback(dir: string, input: FeedbackInput, now = new Date
     entry.version && `- 앱 버전: ${entry.version}`,
     entry.picture && `- 그림: ${entry.picture}`,
   ].filter(Boolean)
-  const block = [`## ${entry.time} · ${entry.kind} · ${entry.target}`, ...meta, '', entry.text, ''].join('\n')
+  const block = [`## ${entry.time} · ${entry.kind} · ${entry.target}`, ...meta, '', escapeFeedbackText(entry.text), ''].join('\n')
   writeAtomic(file, `${before.endsWith('\n') ? before : `${before}\n`}\n${block}`)
   return { ...entry, n }
 }
@@ -105,7 +115,7 @@ export function parseFeedback(md: string, date: string): FeedbackEntry[] {
   const out: FeedbackEntry[] = []
   let cur: FeedbackEntry | null = null
   const body: string[] = []
-  const flush = () => { if (cur) { cur.text = body.join('\n').trim(); out.push(cur) } body.length = 0 }
+  const flush = () => { if (cur) { cur.text = unescapeFeedbackText(body.join('\n')).trim(); out.push(cur) } body.length = 0 }
   for (const line of md.split('\n')) {
     const h = HEADING.exec(line)
     if (h) { flush(); cur = { date, time: h[1]!, kind: h[2] as FeedbackKind, target: h[3]! , text: '' }; continue }
@@ -473,7 +483,7 @@ export function editFeedback(dir: string, at: { date: string; time: string; targ
     while (body < end && META_LINE.test(lines[body]!)) body++
     const clean = text.replace(/\r\n/g, '\n').trim().slice(0, 4000)
     if (!clean) return false
-    lines.splice(body, end - body, '', ...clean.split('\n'), '')
+    lines.splice(body, end - body, '', ...escapeFeedbackText(clean).split('\n'), '')
     if (kind) lines[start] = `## ${at.time} · ${kind} · ${at.target}`
   }
   writeAtomic(file, lines.join('\n'))
