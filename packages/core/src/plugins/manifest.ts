@@ -10,7 +10,8 @@
  * 이름표는 코드를 돌리지 않고 읽는 자료다: 설정 › 기능의 상세 화면을 이름표만으로 그린다(널리 쓰는 플러그인 규약을 따름, 같은 날 결정).
  */
 
-export const PLUGIN_STAGES = ['experiment', 'stable'] as const
+/** 단계: 실험 · 베타 · 안정. 화면에는 태그로만 보인다(안정은 태그 없음). 날짜를 두지 않고, 사용자가 말로 판단하면 여기 `stage`를 고친다 (2026-11-29 사용자 결정) */
+export const PLUGIN_STAGES = ['experiment', 'beta', 'stable'] as const
 export type PluginStage = (typeof PLUGIN_STAGES)[number]
 
 export interface PluginText { ko: string; en: string }
@@ -44,7 +45,7 @@ export interface PluginManifest {
   /** 필요한 앱 버전 (없으면 아무 버전) */
   minApp?: string
   stage: PluginStage
-  /** docs/rules/registry.json의 그 줄 id (다시 볼 날과 판단은 거기서 읽는다) */
+  /** docs/rules/registry.json의 그 줄 id (소개 › 연구의 그 줄. 설정 › 기능은 읽지 않는다) */
   rule?: string
   /** 설치 상태를 적은 적이 없을 때 설치돼 있는지 */
   installedByDefault: boolean

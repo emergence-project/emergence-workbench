@@ -45,18 +45,6 @@ function Verdict({ row }: { row: RuleRow }) {
 }
 
 const WHEN_REVISITED = t('다시 정할 때', 'When revisited')
-/** 설정 › 기능의 실험 줄: 이 표와 같은 판정 이름과 다시 볼 날 (보류는 날짜 대신 「다시 정할 때」) */
-export function reviewLine(e: Pick<RuleEntry, 'verdict' | 'review'>): string {
-  const verdict = VERDICT[e.verdict] ?? e.verdict
-  if (e.verdict === 'hold') return `${verdict} · ${WHEN_REVISITED}`
-  if (GONE.has(e.verdict)) return verdict
-  return `${verdict} · ${t('다시 볼 날', 'review')} ${day(e.review)}${e.review <= today() ? ` ${t('지남', 'due')}` : ''}`
-}
-
-/** 다시 볼 날이 지났는지 (보류 · 없앤 것은 날이 없다). 설정 › 기능의 알림 띠 */
-export const reviewDue = (e: Pick<RuleEntry, 'verdict' | 'review'>): boolean => e.verdict !== 'hold' && !GONE.has(e.verdict) && e.review <= today()
-/** 다시 볼 날을 월/일로 */
-export const reviewDay = (e: Pick<RuleEntry, 'review'>): string => day(e.review)
 
 function Review({ e }: { e: RuleEntry }) {
   if (e.verdict === 'hold') return <span className="muted">{WHEN_REVISITED}</span>
