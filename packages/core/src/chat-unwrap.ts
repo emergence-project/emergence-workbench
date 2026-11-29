@@ -1,6 +1,6 @@
 // 명령 글 전체를 정규식으로 보는 판정(서버의 크리티컬 목록 critical.ts)이 쓰는 도우미 (2026-11-30 피드백 「허락 판정」).
 // 그 판정은 따옴표 안 글을 빼고 본다(grep "restart" 가 걸리지 않게). 그러면 sh -c "…" · eval "…" 안의 명령까지 빠지므로 안의 글을 꺼내 같은 판정을 다시 돌린다
-import { leading, wrapped } from './chat-auto.js'
+import { heredocBodiesRemoved, leading, wrapped } from './chat-auto.js'
 import { redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
 
 /**
@@ -15,9 +15,12 @@ const asText = (w: string[]) => [w[0]!, ...w.slice(1).map((x) => `'${x.replace(/
  */
 export function wrappedTexts(cmd: string): string[] {
   const sub = substitutions(cmd, { proc: true })
-  const out = [...sub.inner]
-  for (const seg of segments(sub.flat)) {
-    const all = words(redirects(seg).rest)
+  const segs = segments(sub.flat).map((seg) => words(redirects(seg).rest))
+  // git · gh 만 있는 줄의 $( … ) 안에서 cat 이 받는 히어독 본문은 커밋 · PR 글이다 (git commit -m "$(cat <<'EOF' … EOF)"): 빼고 본다.
+  // 바깥에 eval · sh -c · | sh 처럼 그 글을 다시 돌리는 프로그램이 있으면 빼지 않는다
+  const message = segs.every((w) => /^(git|gh)$/.test(leading(w).rest.map(unmask)[0]?.split('/').pop() ?? ''))
+  const out = sub.inner.map((t) => (message ? heredocBodiesRemoved(t) : t))
+  for (const all of segs) {
     for (const group of [all, ...splitGroups(all)]) {
       const w = leading(group).rest.map(unmask)
       if (!w.length) continue

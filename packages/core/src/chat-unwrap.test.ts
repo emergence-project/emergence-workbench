@@ -15,6 +15,11 @@ describe('감싼 명령의 글', () => {
   it('xargs · find -exec 의 인자는 따옴표로 되돌린다: 찾는 글이 명령으로 읽히지 않게', () => {
     expect(wrappedTexts("git ls-files | xargs grep -n 'service:restart'")).toEqual(["grep '-n' 'service:restart'"])
   })
+  it('git · gh 만 있는 줄의 $( … ) 안 cat 히어독 본문은 뺀다', () => {
+    const msg = "$(cat <<'EOF'\npnpm service:restart\nEOF\n)"
+    expect(wrappedTexts(`git commit -m "${msg}"`)).toEqual(['cat </dev/null'])
+    expect(wrappedTexts(`eval "${msg}"`)).toContain("cat <<'EOF'\npnpm service:restart\nEOF\n")
+  })
   it('감싼 것이 없으면 비어 있다', () => {
     for (const c of ['grep -rn "restart" src', 'pnpm test', "echo 'sh -c x'"]) expect(wrappedTexts(c), c).toEqual([])
   })

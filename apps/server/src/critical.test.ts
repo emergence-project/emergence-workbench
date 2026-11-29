@@ -47,6 +47,24 @@ describe('크리티컬: 감싼 명령의 안도 본다 (11/30)', () => {
     for (const c of [`sh -c 'grep -rn "restart" src'`, "git ls-files | xargs grep -n 'service:restart'", "bash -c 'pnpm test'", 'find . -name "*.md" -exec wc -l {} +'])
       expect(commandCritical(c), c).toBeUndefined()
   })
+  it('git · gh 만 있는 줄의 $( cat <<EOF … ) 본문(커밋 · PR 글)은 보지 않고, 그 글을 다시 돌리는 줄은 본다', () => {
+    const msg = "$(cat <<'EOF'\nfix: pnpm service:restart 안내, gh auth token 설명\nEOF\n)"
+    expect(commandCritical(`git commit -m "${msg}"`)).toBeUndefined()
+    expect(commandCritical(`gh pr create --title t --body "${msg}"`)).toBeUndefined()
+    expect(commandCritical(`eval "${msg}"`)?.key).toBe('restart')
+    expect(commandCritical(`echo "${msg}" | sh`)?.key).toBe('restart')
+  })
+  it('git 전역 옵션이 많아도 바로 끝난다 (옵션 하나에 되짚기가 곱절로 늘던 꼴, 11/30 재검토)', () => {
+    for (const opt of ['--a', '-C', '-a', '--a=b', '-c']) {
+      const t = Date.now()
+      expect(commandCritical(`sh -c 'git ${Array(40).fill(opt).join(' ')} x'`)).toBeUndefined()
+      expect(commandCritical(`git ${Array(40).fill(opt).join(' ')} x`)).toBeUndefined()
+      expect(APP_OWNED.test(`git ${Array(40).fill(opt).join(' ')} x`)).toBe(false)
+      expect(Date.now() - t, opt).toBeLessThan(500)
+    }
+    // 옵션 뒤의 올리기는 그대로 잡는다
+    expect(commandCritical("sh -c 'git -C . --no-pager -c a.b=c --git-dir=x push origin main'")?.key).toBe('merge')
+  })
   it('너무 깊이 감싸면 외부로 내보내기로 본다', () => {
     const wrap = (c: string, n: number): string => (n ? wrap(`sh -c '${c.replace(/'/g, `'\\''`)}'`, n - 1) : c)
     expect(commandCritical(wrap('ls', 4))).toBeUndefined()
