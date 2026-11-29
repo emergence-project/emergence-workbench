@@ -59,7 +59,7 @@ export function FlowDecisionRow({ rid, id, question }: { rid: string; id: string
       <button className="tk-row" onClick={() => go({ page: 'problems', rid, id })}>
         <StatusDot s="blocked" name={t('내 차례', 'Your turn')} />
         <span className="tk-title"><span className="tk-kind">{t('흐름 결정', 'Flow decision')}</span>{question}</span>
-        <span className="tk-meta"><span>{t('흐름에서 정하기 ›', 'Decide in the flow ›')}</span></span>
+        <span className="tk-meta" />
         <span />
       </button>
     </article>

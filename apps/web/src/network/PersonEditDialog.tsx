@@ -82,7 +82,7 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
           <span className="net-card-body">
             <span className="net-card-name"><span className="net-card-n">{name || t('이름 없음', 'No name')}</span></span>
             {sub && <span className="muted net-card-sub">{sub}</span>}
-            {person.tags.length > 0 && <span className="net-card-tags"><span className="tag">{person.tags[0]}</span></span>}
+            {person.tags.length > 0 && <span className="net-card-tags"><span className="pc-field">{person.tags[0]}</span></span>}
           </span>
         </span>
       }

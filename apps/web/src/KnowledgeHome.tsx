@@ -179,8 +179,8 @@ export function MakeConcept({ onChanged, onSaved, onDrafted }: { onChanged(): vo
         <div ref={pop} className={`menu kh-pop${open === 'agent' ? ' form' : ''}`} role={open === 'menu' ? 'menu' : 'dialog'} data-ui="개념노트 만들기 메뉴"
           style={at ? { top: at.top, left: at.left } : { visibility: 'hidden' }}>
           {open === 'menu' ? <>
-            <button role="menuitem" data-ui="직접 쓰기" onClick={() => void write()}>{Icon.pencil}<span>{t('직접 쓰기', 'Write it yourself')}</span></button>
-            <button role="menuitem" data-ui="에이전트에게 초안 맡기기" onClick={() => setOpen('agent')}>{Icon.concept}<span>{t('에이전트에게 초안 맡기기', 'Delegate a draft to an agent')}<span className="kh-hint">{t(' · 모르는 말 적기', ' · enter an unfamiliar term')}</span></span></button>
+            <button role="menuitem" data-ui="직접 쓰기" onClick={() => void write()}>{Icon.plus}<span>{t('직접 쓰기', 'Write it yourself')}</span></button>
+            <button role="menuitem" data-ui="에이전트에게 초안 맡기기" onClick={() => setOpen('agent')}>{Icon.spark}<span>{t('에이전트에게 초안 맡기기', 'Delegate a draft to an agent')}<span className="kh-hint">{t(' · 모르는 말 적기', ' · enter an unfamiliar term')}</span></span></button>
           </> : <>
             <b className="kh-pop-title">{t('에이전트에게 초안 맡기기', 'Delegate a draft to an agent')}</b>
             <input autoFocus className="kh-input" value={term} placeholder={t('모르는 말 (예: Euler characteristic)', 'Unfamiliar term (e.g. Euler characteristic)')} aria-label={t('모르는 말', 'Unfamiliar term')}

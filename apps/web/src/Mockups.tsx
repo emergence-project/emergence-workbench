@@ -89,7 +89,7 @@ function MockupSay({ chat, name }: { chat: string; name: string }) {
         onSend={send} />
       <div className="fbp-mockup-decide-row">
         {error && <span className="error-text">{error}</span>}
-        <button type="button" className="btn primary" data-ui="시안 지시 보내기" disabled={busy || !text.trim()} onClick={send}>{t('보내기 (⌘↵)', 'Send (⌘↵)')}</button>
+        <button type="button" className="btn primary" data-ui="시안 지시 보내기" disabled={busy || !text.trim()} data-tip="⌘↵" onClick={send}>{t('보내기', 'Send')}</button>
       </div>
     </div>
   )

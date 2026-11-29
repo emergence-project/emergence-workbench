@@ -115,7 +115,7 @@ const theme = EditorView.theme({
   '.cm-sync-line': { backgroundColor: 'var(--focus)', boxShadow: 'inset 3px 0 0 var(--focus-line)' },
   '.cm-error-line': { backgroundColor: 'var(--danger-bg)', boxShadow: 'inset 3px 0 0 var(--danger)' },
   '.cm-cursor': { borderLeftColor: 'var(--text)' },
-  '.cm-header-fold': { color: 'var(--text-3)', fontStyle: 'italic', cursor: 'pointer', fontFamily: '-apple-system, sans-serif', fontSize: '12px' },
+  '.cm-header-fold': { color: 'var(--text-3)', fontStyle: 'italic', cursor: 'pointer', fontFamily: '-apple-system, sans-serif', fontSize: 'var(--fs-sm)' },
   '.cm-header-fold:hover': { color: 'var(--text)' },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: 'color-mix(in srgb, var(--link) 22%, transparent) !important' },
 })
