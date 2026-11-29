@@ -99,8 +99,9 @@ export function CardEditDialog({ title, location, pc, ui, className = '', childr
             {look && <div className="td-look">{look}</div>}
             {foot && <div className="td-foot">{foot}</div>}
             <div className="td-acts">
-              <button type="button" className="btn" onClick={onClose}>{t('취소', 'Cancel')} <span className="td-key">Esc</span></button>
-              <button type="button" className="btn primary" disabled={!canSave} onClick={onSave}>{t('저장', 'Save')} <span className="td-key">⌘↵</span></button>
+              {/* 단축키는 버튼 글자가 아니라 툴팁에 (11/29 사용자 결정, 디자인 문서 4절) */}
+              <button type="button" className="btn" data-tip={t('취소 (Esc)', 'Cancel (Esc)')} onClick={onClose}>{t('취소', 'Cancel')}</button>
+              <button type="button" className="btn primary" data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} disabled={!canSave} onClick={onSave}>{t('저장', 'Save')}</button>
             </div>
           </div>
         </div>

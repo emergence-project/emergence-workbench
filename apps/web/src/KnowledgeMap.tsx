@@ -58,8 +58,8 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
   const [depth, setDepthState] = useState<1 | 2>(() => (store.get<number>(DEPTH_KEY, 2) === 1 ? 1 : 2))
   const setDepth = (d: 1 | 2) => { setDepthState(d); store.set(DEPTH_KEY, d) }
   const [zoom, setZoom] = useState<ZoomState>({ pct: 100, atMin: false, atMax: false })
-  // 폰 폭에서는 처음에 접어 둔다 (지도가 가려지지 않게)
-  const [folded, setFoldedState] = useState(() => store.get<boolean>(LEGEND_KEY, window.innerWidth < 760))
+  // 범례는 처음에 접어 두고 툴바의 ?로 편다 (11/29 사용자 결정: 약 140px 띠와 「읽는 법」이 늘 지도를 가렸다)
+  const [folded, setFoldedState] = useState(() => store.get<boolean>(LEGEND_KEY, true))
   const setFolded = (v: boolean) => { setFoldedState(v); store.set(LEGEND_KEY, v) }
   const [colorsOpen, setColorsOpen] = useState(false)
   const graph = useRef<GraphHandle>(null)
@@ -128,6 +128,8 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
               <button className="kg-tool kg-zoom" data-ui="맞추기 비율" title={tl('화면에 맞추기 (100%)', 'Fit to screen (100%)')} onClick={() => graph.current?.fit()}>{zoom.pct}%</button>
               <button className="kg-tool" data-ui="확대" aria-label={tl('확대', 'Zoom in')} title={tl('확대', 'Zoom in')} disabled={zoom.atMax} onClick={() => graph.current?.zoomIn()}><span className="ico">{Icon.plus}</span></button>
               <button className="kg-tool" data-ui="화면에 맞추기" aria-label={tl('화면에 맞추기', 'Fit to screen')} title={tl('화면에 맞추기', 'Fit to screen')} onClick={() => graph.current?.fit()}><span className="ico">{Icon.maximize}</span></button>
+              <span className="kg-sep" />
+              <button className={`kg-tool${folded ? '' : ' on'}`} data-ui="범례 보기" aria-pressed={!folded} aria-label={tl('범례', 'Legend')} title={folded ? tl('범례 펴기', 'Show legend') : tl('범례 접기', 'Hide legend')} onClick={() => setFolded(!folded)}><span className="ico">{Icon.help}</span></button>
               {colorable && <>
                 <span className="kg-sep" />
                 <button className={`kg-tool labeled${colorsOpen ? ' on' : ''}`} data-ui="분야 색" aria-expanded={colorsOpen} title={tl('분야 색 바꾸기', 'Change field colors')} onClick={() => setColorsOpen(!colorsOpen)}>
@@ -145,7 +147,7 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
         <Legend fields={fields} hex={hex} states={stateCount} isolated={isolated} folded={folded} onFold={setFolded} />
       </div>
       {rightOpen && <InfoOrAgent ui="지식 지도 미리 보기" onSaved={onSaved}>
-        <Preview t={picked ? byKey.get(picked) : undefined} nb={nb} byKey={byKey} color={picked && byKey.get(picked) ? hex.get(fieldOf(byKey.get(picked)!)) : undefined}
+        <Preview t={picked ? byKey.get(picked) : undefined} nb={nb} byKey={byKey}
           focused={!!f && picked === f.key} onPick={pick} onFocus={toFocus} />
       </InfoOrAgent>}
     </div>
@@ -216,19 +218,11 @@ function ColorPanel({ fields, colors, hasChosen, onPick, onReset, onClose }: {
   )
 }
 
-/** 범례 (지도 아래 한 띠): 분야 · 점 색 | 상태 · 점 모양 | 읽는 법. 오른쪽 위 ⌄로 접으면 한 줄 */
+/** 범례 (지도 아래 한 띠): 분야 · 점 색 | 상태 · 점 모양 | 읽는 법. 툴바의 ? · 오른쪽 위 ⌄로 접으면 없어진다 (11/29) */
 function Legend({ fields, hex, states, isolated, folded, onFold }: {
   fields: { field: string; count: number }[]; hex: ReadonlyMap<string, string>; states: ReadonlyMap<NoteState, number>; isolated: number; folded: boolean; onFold(v: boolean): void
 }) {
-  if (folded) return (
-    <button className="kg-legend kg-legend-mini" data-ui="지도 범례" title={tl('범례 펴기', 'Show legend')} onClick={() => onFold(false)}>
-      <b>{tl('범례', 'Legend')}</b>
-      <span className="kg-mini-dots">{fields.map((x) => <i key={x.field} style={{ background: hex.get(x.field) }} />)}</span>
-      <span className="kg-mini-dots">{NOTE_STATES.map((s) => <ShapeMark key={s} state={s} />)}</span>
-      <span className="muted">{tl('흐린 점 = 연결 없음', 'Faded dot = unlinked')}</span>
-      <span className="ico kg-chev">{Icon.fold}</span>
-    </button>
-  )
+  if (folded) return null
   return (
     <div className="kg-legend" data-ui="지도 범례">
       <button className="kg-fold" aria-label={tl('범례 접기', 'Fold legend')} title={tl('범례 접기', 'Fold legend')} onClick={() => onFold(true)}><span className="ico kg-down">{Icon.fold}</span></button>
@@ -252,15 +246,16 @@ function Legend({ fields, hex, states, isolated, folded, onFold }: {
 }
 
 /** 오른쪽 사이드바: 고른 개념의 미리 보기 */
-function Preview({ t, nb, byKey, color, focused, onPick, onFocus }: {
-  t?: KnowledgeTopic; nb: ReadonlyMap<string, ReadonlySet<string>>; byKey: ReadonlyMap<string, KnowledgeTopic>; color?: string; focused: boolean; onPick(k: string): void; onFocus(k: string): void
+function Preview({ t, nb, byKey, focused, onPick, onFocus }: {
+  t?: KnowledgeTopic; nb: ReadonlyMap<string, ReadonlySet<string>>; byKey: ReadonlyMap<string, KnowledgeTopic>; focused: boolean; onPick(k: string): void; onFocus(k: string): void
 }) {
   if (!t) return <div className="rs-pad"><p className="muted kg-pv-empty">{tl('지도에서 점을 누르면 여기에 미리 봅니다.', 'Click a dot on the map to preview it here.')}</p></div>
   const st = noteState(t)
   const near = [...(nb.get(t.key) ?? [])].map((k) => byKey.get(k)).filter((x): x is KnowledgeTopic => !!x).sort((a, b) => a.title.localeCompare(b.title))
   return (
     <div className="rs-pad kg-pv" data-ui="지식 지도 미리 보기 내용">
-      <p className="kg-pv-st"><ShapeMark state={st} color={color} /> {NOTE_STATE_NAME[st]} · {sourceWords(t)}</p>
+      {/* 상태 모양은 무채색: 분야 색은 지도의 점에만 (11/29 사용자 결정) */}
+      <p className="kg-pv-st"><ShapeMark state={st} /> {NOTE_STATE_NAME[st]} · {sourceWords(t)}</p>
       <div className="kg-pv-head">
         <h3 className="kg-pv-title">{t.title}</h3>
         <button className="icon-btn" data-ui="개념노트 열기" aria-label={tl('열기', 'Open')} data-tip={tl('열기', 'Open')} onClick={() => go({ page: 'library', topic: t.key })}>{Icon.openNote}</button>

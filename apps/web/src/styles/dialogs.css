@@ -8,6 +8,8 @@
 .field { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); }
 .field > span { color: var(--text-2); }
 .field input, .field textarea, .field select { border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); padding: 6px var(--sp-2); font-size: var(--fs-md); }
+/* 창의 고르기 상자는 옆 입력란과 같은 높이(공용 `select`의 28px을 쓰지 않음) */
+.field select { height: auto; }
 .field textarea { resize: vertical; min-height: 60px; }
 /* 세그먼트는 칸 크기만큼만 (폭 가득 회색 띠에 칸이 왼쪽에 몰리지 않게. 가득 채울 때는 .full) */
 .field > .segmented:not(.full), .g-fields > .segmented:not(.full) { align-self: flex-start; }

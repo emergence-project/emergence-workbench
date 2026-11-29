@@ -1,7 +1,7 @@
 /* 상단바 알림 종 (11/20 시안 4절 안 B): 읽지 않은 수는 사용자 차례 주황 알약(.rail-count)을 종 오른쪽 위에 */
 /* 수는 종 오른쪽 위에서 바깥으로 늘어난다: 두세 자리 수가 옆 단추(피드백)를 덮지 않게 자리를 둔다 (11/29).
    z-index를 주지 않는다: 주면 쌓임 맥락이 생겨 그 안의 알림 메뉴가 논문 표 머리줄 같은 아래 화면에 덮인다 */
-.tb-bell { position: relative; display: inline-flex; margin-right: var(--sp-2); }
+.tb-bell { position: relative; display: inline-flex; }
 .tb-bell > .icon-btn { position: relative; }
 .tb-bell-n { position: absolute; top: 0; left: 15px; min-width: 14px; height: 14px; line-height: 14px; padding: 0 3px; pointer-events: none; }
 /* 높이: 창 아래까지 (예전 70vh는 1200×735에서 「새 소식」 머리만 보이고 소식 줄은 메뉴 안을 내려야 보였다, 11/27) */

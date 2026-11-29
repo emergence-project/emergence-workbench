@@ -35,7 +35,7 @@
 .tex-tpl code { font-size: var(--fs-xs); }
 .tex-tpl .sp, .tex-actions .sp { flex: 1; }
 .tex-actions { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
-.tex-pick { font-size: var(--fs-sm); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); padding: 2px var(--sp-1); }
+.tex-pick { max-width: none; }
 .tex-form .field .segmented { align-self: flex-start; }
 
 /* 서식 카드 모음 (10/4 19:30 "라이브러리 카드, 미리보기, documentclass별, 이름표, 설정은 누를 때만") */

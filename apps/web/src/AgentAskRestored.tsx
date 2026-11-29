@@ -21,7 +21,7 @@ const ciName = (s?: string) => (s ? CI_NAME[s] ?? s : t('없음', 'none'))
 
 /**
  * 앱이 다시 켜진 뒤에도 남은 허락 · 계획 카드의 시각 줄 (11/28 사용자 결정 "다시 켠 뒤 허락 카드"):
- * 왼쪽 「09:10 물음 · 09:14 다시 켜짐」, 오른쪽 태그 「이상 없음」(청록) 또는 「바뀐 것 n」(노랑). 노란 태그를 누르면 그 태그에서 이어진 상자가 펼쳐진다
+ * 왼쪽 「09:10 물음 · 09:14 다시 켜짐」, 오른쪽 태그 「이상 없음」(청록 점 + 무채색 글자, 11/29) 또는 「바뀐 것 n」(노랑). 노란 태그를 누르면 그 태그에서 이어진 상자가 펼쳐진다
  */
 export function RestoredLine({ it }: { it: Ask }) {
   const [open, setOpen] = useState(false)
@@ -34,7 +34,7 @@ export function RestoredLine({ it }: { it: Ask }) {
       <div className={`ac-restored${open ? ' open' : ''}`} data-ui="다시 켠 뒤 카드 시각">
         <span className="muted">{t(`${hm(it.at)} 물음 · ${hm(it.restored.at)} 다시 켜짐`, `Asked ${hm(it.at)} · restarted ${hm(it.restored.at)}`)}</span>
         {!s ? <span className="ac-since-tag wait">{t('변경사항 세는 중…', 'Checking changes…')}</span>
-          : ok ? <span className="ac-since-tag ok" data-ui="이상 없음 태그">{t('✓ 이상 없음', '✓ No changes')}</span>
+          : ok ? <span className="ac-since-tag ok" data-ui="이상 없음 태그"><span className="g solved" aria-hidden />{t('이상 없음', 'No changes')}</span>
             : (
               <button type="button" className={`ac-since-tag warn${open ? ' open' : ''}`} data-ui="바뀐 것 태그" aria-expanded={open} onClick={() => setOpen(!open)}>
                 {s.error ? t('⚠ 변경사항 모름', '⚠ Changes unknown') : s.many ? t('⚠ 변경사항 많음', '⚠ Many changes') : t(`⚠ 변경사항 ${changeCount(s)}`, `⚠ ${changeCount(s)} changed`)} <span aria-hidden>{open ? '▴' : '▾'}</span>

@@ -101,8 +101,9 @@ export function PaperFind({ value, onChange, papers, projects, onSaved }: {
           onChange={(e) => { onChange(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)} onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); input.current?.blur() } }} />
         {!value && <kbd className="kbd pf-kbd" title={t('「/」를 누르면 이 칸으로 옵니다', 'Press / to jump here')}>/</kbd>}
       </label>
-      <div className="pf-scopes" role="radiogroup" aria-label={t('찾는 곳', 'Where to search')} data-ui="찾는 곳">
-        {SCOPES.map(([k, name]) => <button key={k} type="button" role="radio" aria-checked={scope === k} className={`memo-chip${scope === k ? ' on' : ''}`} onClick={() => { setScope(k); if (ready) setOpen(true); input.current?.focus() }}>{name}</button>)}
+      {/* 쓸 때마다 고르는 값이라 넷이어도 펼친 버튼 묶음, 모양은 다른 묶음과 같은 세그먼트 (11/29 사용자 결정) */}
+      <div className="segmented small pf-scopes" role="radiogroup" aria-label={t('찾는 곳', 'Where to search')} data-ui="찾는 곳">
+        {SCOPES.map(([k, name]) => <button key={k} type="button" role="radio" aria-checked={scope === k} className={scope === k ? 'on' : ''} onClick={() => { setScope(k); if (ready) setOpen(true); input.current?.focus() }}>{name}</button>)}
       </div>
       {open && ready && (
         <div className="pf-pop" data-ui="찾기 결과">

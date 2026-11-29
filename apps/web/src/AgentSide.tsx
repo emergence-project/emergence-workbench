@@ -154,13 +154,14 @@ function TalkToCentral({ onOpened }: { onOpened(id: string): void }) {
   }
   const sendKey = useCmdEnter(() => void submit())
   return (
-    <div className="ac-side-talk" data-ui="중앙에게 말하기">
-      <textarea className="ac-central-input" rows={3} value={text} placeholder={t('중앙에게 말하기 · ⌘↩ 보내기', 'Talk to Central · ⌘↩ to send')} aria-label={t('중앙에게 말하기', 'Talk to Central')}
+    // 큰 입력란과 같은 모양: 둥근 상자 안 글칸, 오른쪽 아래 둥근 ↑ 보내기 (11/29 사용자 결정)
+    <div className="ac-side-talk ac-composer ac-composer-sm" data-ui="중앙에게 말하기">
+      <div className="ac-input"><textarea rows={3} value={text} placeholder={t('중앙에게 말하기', 'Talk to Central')} aria-label={t('중앙에게 말하기', 'Talk to Central')}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd} />
+        onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd} /></div>
       <div className="ac-central-send">
         {fail && <span className="error-text">{fail}</span>}
-        <button className="btn primary" disabled={!text.trim() || busy} onClick={() => void submit()}>{t('보내기', 'Send')}</button>
+        <button className="ac-send" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={!text.trim() || busy} onClick={() => void submit()}>{Icon.up}</button>
       </div>
     </div>
   )

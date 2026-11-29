@@ -66,7 +66,6 @@ input.td-in:focus, textarea.td-in:focus, select.td-in:focus, .td-pv-in:focus-wit
 .td-foot { grid-column: 1; display: flex; align-items: center; min-width: 0; }
 .td-acts { grid-column: -2 / -1; display: flex; gap: 6px; padding-inline: var(--td-card-pad); }
 .td-acts .btn { flex: 1; justify-content: center; height: var(--input-h-lg); box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; }
-.td-key { font-size: var(--fs-2xs); font-weight: var(--fw-normal); opacity: .6; }
 
 /* 프로젝트 창도 같은 부품을 쓴다. 분야 메뉴는 창 밖으로 펼치고, 긴 창은 배경 영역에서 스크롤한다. */
 .overlay:has(> .project-dialog) { overflow: auto; padding-bottom: var(--sp-5); }

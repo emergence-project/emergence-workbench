@@ -102,7 +102,7 @@ export function AiPickRow({ onSaved }: { onSaved(message: string): void }) {
   const choices: Provider[] = [...chatgpt, ...KEY_ORDER.filter((p) => v?.saved[p])]
   const options: (Provider | null)[] = [null, ...choices]
   const now = v?.key?.provider ?? null
-  const link = <a className="a nowrap" data-ui="계정에서 연결" href={href({ page: 'account' })}>{t('계정에서 연결 ›', 'Connect on Account ›')}</a>
+  const link = <a className="a solo nowrap" data-ui="계정에서 연결" href={href({ page: 'account' })}>{t('계정에서 연결 ›', 'Connect on Account ›')}</a>
   return (
     <Row ok={!!now} optional name={t('질문에 답할 AI', 'AI for questions')} ui="질문에 답할 AI"
       sub={now ? <span className="ag-name"><AgentLogo agent={AI_LOGO[now]} />{now === 'chatgpt' ? t('Codex · ChatGPT 계정', 'Codex · ChatGPT account') : `${AI_NAME[now]} · ${v?.key?.model}`}</span> : t('이 컴퓨터의 Claude', 'Claude on this computer')}>

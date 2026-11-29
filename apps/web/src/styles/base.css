@@ -26,8 +26,8 @@ kbd { font: var(--fs-2xs) "SF Mono", Menlo, monospace; border: 1px solid var(--l
 /* 글자 버튼: 파랑은 "진행 중" 상태 색과 겹치므로 무채색으로 두고, 가리키면 진해지며 밑줄이 생긴다 */
 .a { color: var(--text-2); font-weight: var(--fw-medium); cursor: pointer; text-decoration: none; text-underline-offset: 3px; }
 .a:hover { color: var(--text); text-decoration: underline; }
-/* 문장 안에 섞인 링크는 늘 밑줄: 색이 둘레 글과 같아 밑줄이 없으면 링크로 보이지 않는다. 목록 · 버튼처럼 따로 놓인 링크만 가리킬 때 밑줄 (11/29) */
-:is(p, li, dd, .muted, .set-desc) > a.a, .a.in-text { text-decoration: underline; }
+/* 문장 안에 섞인 링크는 늘 밑줄: 색이 둘레 글과 같아 밑줄이 없으면 링크로 보이지 않는다. 목록 · 버튼처럼 따로 놓인 링크만 가리킬 때 밑줄 (11/29). 그런 줄 · 칸에 홀로 놓인 링크는 `.solo`를 달아 가리킬 때만 밑줄 */
+:is(p, li, dd, .muted, .set-desc) > a.a:not(.solo), .a.in-text { text-decoration: underline; }
 button.a { text-align: inherit; }
 .fatal { padding: var(--sp-6); color: var(--danger); }
 
@@ -40,7 +40,8 @@ button.a { text-align: inherit; }
 .tb-left { display: flex; align-items: center; gap: 2px; padding-left: var(--sp-3); min-width: 0; flex: 1; }
 .tb-where { margin-left: var(--sp-2); font-size: var(--fs-sm); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; display: flex; align-items: center; padding-block: var(--sp-2); }
 .tb-where b { color: var(--text); font-weight: var(--fw-strong); font-size: var(--fs-md); }
-.tb-right { display: flex; align-items: center; justify-content: flex-end; gap: 2px; padding-right: var(--sp-3); }
+/* 오른쪽 아이콘 사이는 고르게 한 간격: 종 배지(두 자리 수)가 옆 단추 자리를 넘지 않는 폭 (11/29: 종에만 오른쪽 여백을 줘 찾기–종 · 종–핀 간격이 달랐다) */
+.tb-right { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); padding-right: var(--sp-3); }
 /* 열: 왼쪽 레일 · 왼쪽 사이드바 · 가운데 · (프로젝트 밖 화면의 에이전트 사이드바) · (오른쪽 레일). 없는 열은 변수를 비운다 */
 .body { --col-side: var(--side-w, 244px); --col-main: 1fr; --col-agent: ; --col-rrail: ; flex: 1; min-height: 0; display: grid; grid-template-columns: 52px var(--col-side) var(--col-main) var(--col-agent) var(--col-rrail); grid-template-rows: minmax(0, 1fr); }
 .body.no-side { --col-side: ; }

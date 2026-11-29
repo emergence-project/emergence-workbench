@@ -87,6 +87,9 @@ button.t:hover { text-decoration: underline; }
 .now-filters { margin: var(--sp-1) 0; padding: 1px; }
 .now-filters > button { padding: 0 var(--sp-1); gap: var(--sp-1); }
 .now-filters > button .rail-count { min-width: 14px; height: 14px; line-height: 14px; }
+/* 묶음이 넷 이상이면 고르기 상자 + 사용자 차례 수 하나 (11/29) */
+.now-pick { display: flex; align-items: center; gap: var(--sp-2); padding: 0; }
+.now-pick .mini-select { max-width: none; }
 /* 줄 앞 칸은 멈춤 줄(상태 점)이 있을 때만 */
 .now-list:not(.marked) .now-row { grid-template-columns: minmax(0, 1fr) auto; }
 .now-list:not(.marked) .now-mark { display: none; }
@@ -130,7 +133,8 @@ button.t:hover { text-decoration: underline; }
 .ov-head .land-h { margin: 0; }
 .ov-head .sp { flex: 1; }
 .ov-head .segmented button { white-space: nowrap; }
-.ov-sort { display: inline-flex; align-items: center; gap: var(--sp-2); }
+/* 노트의 고른 기간: 제목 옆 옅은 글 (기간 · 정렬은 ⇅ 메뉴, 11/29) */
+.ov-period { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .ov-star-note { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .ov-loose { font-size: var(--fs-xs); color: var(--text-2); border: 1px solid var(--line-strong); border-radius: var(--r-pill); padding: 1px 10px; white-space: nowrap; }
 .ov-loose:hover { color: var(--text); background: var(--bg-hover); }

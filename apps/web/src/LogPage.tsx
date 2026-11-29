@@ -8,7 +8,7 @@ import { reviewStatusLabel } from './reviewStatus'
 import { revealComment } from './Comments'
 import { recordWrites } from './useRecordActions'
 import { RecordList } from './RecordList'
-import { recordRoute } from './recordsPanelHelpers'
+import { isUserTurnRecord, recordRoute } from './recordsPanelHelpers'
 import { go } from './router'
 import { usePluginTurns } from './plugins'
 import { openTaskId, splitJudge, taskRowKey } from './taskView'
@@ -116,6 +116,8 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
   }, [])
   const picked = place && places.some((p) => p.target === place) ? place : null
   const shownGroups = picked ? groups.filter((g) => g.target === picked) : groups
+  // 답하기 주 버튼은 목록 맨 위 내 차례 카드 하나만 (11/29 사용자 결정)
+  const leadTurn = shownGroups.flatMap((g) => g.items).find((item) => item.kind === 'record' && isUserTurnRecord(item.entry))
   const openRecord = (file: RecordFile, entry: CommentEntry) => {
     if (!(entry.page && onOpenPdf(file))) {
       const route = recordRoute(rid, file, firstPartOf)
@@ -220,7 +222,7 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
                   {!count && <p className="empty records-empty">{!recordsLoaded || !journalLoaded ? t('불러오는 중…', 'Loading…') : recordsError ? t('기록을 불러오지 못했습니다.', 'Could not load records.') : filter === '할 일' ? t('남은 할 일이 없습니다.', 'No open to-dos.') : filter === '전체' ? t('아직 기록이 없습니다. 노트에서 글을 골라 적거나 오른쪽 사이드바 기록에 적어 보세요.', 'No records yet. Select text in a note, or write in the right sidebar Records.') : t(`아직 ${filter === '질문' ? '질문이' : filter === '지시' ? '지시가' : '메모가'} 없습니다. 노트에서 글을 골라 적거나 아래에 적어 보세요.`, `No ${filter === '질문' ? 'questions' : filter === '지시' ? 'instructions' : 'memos'} yet. Select text in a note to write one, or write below.`)}</p>}
                   {shownGroups.map((group) => <div className="record-group" key={group.target}>
                     {group.items.map((item) => item.kind === 'record'
-                      ? <div key={`${item.file.target}/${item.entry.id}`} data-todo-key={todoKey({ target: item.file.target, id: item.entry.id })}><RecordList rid={rid} file={item.file} filter={filter as RecordFilter | '전체'} items={[item.entry]} work onGo={(c) => openRecord(item.file, c)} /></div>
+                      ? <div key={`${item.file.target}/${item.entry.id}`} data-todo-key={todoKey({ target: item.file.target, id: item.entry.id })}><RecordList rid={rid} file={item.file} filter={filter as RecordFilter | '전체'} items={[item.entry]} work onGo={(c) => openRecord(item.file, c)} lead={item === leadTurn ? item.entry.id : null} /></div>
                       : <JournalRecordRow key={`journal/${item.entry.date}/${item.entry.index}`} entry={item.entry} rid={rid} noteOf={noteOf} rapi={rapi} reload={reload} onSaved={onSaved} />)}
                   </div>)}
                 </div>

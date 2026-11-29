@@ -61,7 +61,7 @@ a.btn[download] { text-decoration: none; }
 .ex-opts { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-2) var(--sp-3); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-md); }
 .ex-label { font-size: var(--fs-xs); color: var(--text-3); }
 .ex-opts .segmented { justify-self: start; }
-.ex-select { justify-self: start; max-width: 100%; font-size: var(--fs-sm); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); color: var(--text); }
+.ex-select { justify-self: start; max-width: 100%; }
 .ex-date-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .ex-date { font-size: var(--fs-sm); padding: 2px var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); color: var(--text); }
 

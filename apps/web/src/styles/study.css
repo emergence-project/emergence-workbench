@@ -8,7 +8,8 @@
 .st-hint { margin: 0; font-size: var(--fs-sm); color: var(--text-3); }
 .st-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-sm); color: var(--text-3); }
 .st-bar { display: inline-block; width: 72px; height: 5px; border-radius: var(--r-pill); background: var(--bg-hover); overflow: hidden; flex: none; }
-.st-bar i { display: block; height: 100%; background: var(--s-progress); }
+/* 진도는 상태가 아니라 무채색 (11/29 사용자 결정 「색 경계」: 파랑은 진행 상태 점에만) */
+.st-bar i { display: block; height: 100%; background: var(--text-3); }
 
 .st-rows { display: flex; flex-direction: column; }
 .st-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--sp-3); width: 100%; min-height: 30px; padding: var(--sp-2); border-bottom: 1px solid var(--line); border-radius: 0; text-align: left; font-size: var(--fs-sm); color: var(--text); }

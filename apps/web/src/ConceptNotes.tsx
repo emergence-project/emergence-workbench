@@ -393,9 +393,10 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   )
 }
 
-/** 오른쪽 레일 · 상단바 단추를 방금 눌렀는가 (화면을 처음 열 때는 내리지 않으려고) */
+/** 오른쪽 레일 · 상단바 단추를 방금 눌렀는가 (화면을 처음 열 때는 내리지 않으려고). 키보드로 누른 단추(Enter · Space)도 click으로 온다 */
 let railPressed = 0
-if (typeof window !== 'undefined') window.addEventListener('pointerdown', (e) => { if (e.target instanceof Element && e.target.closest('[data-ui="오른쪽 레일"], [data-ui="맥락 칸 켜고 끄기"]')) railPressed = Date.now() }, true)
+const markRail = (e: Event) => { if (e.target instanceof Element && e.target.closest('[data-ui="오른쪽 레일"], [data-ui="맥락 칸 켜고 끄기"]')) railPressed = Date.now() }
+if (typeof window !== 'undefined') for (const type of ['pointerdown', 'click']) window.addEventListener(type, markRail, true)
 
 /** 좁은 폭에서는 오른쪽 사이드바가 본문 아래로 내려간다: 레일로 칸을 열거나 바꾸면 그 칸이 보이게 내린다 (11/29 검토: 눌러도 화면에 변화가 없었다) */
 function RevealSide() {

@@ -65,17 +65,17 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
           <dt>{t('이메일', 'Email')}</dt>
           <dd className="net-inline">
             {emails.length
-              ? emails.map((m, i) => <a key={m} className="a" href={`mailto:${m}`} title={i === 0 && person.author ? t('노트를 내보낼 때 쓰는 이메일', 'Email used when exporting notes') : undefined}>{m}</a>)
+              ? emails.map((m, i) => <a key={m} className="a solo" href={`mailto:${m}`} title={i === 0 && person.author ? t('노트를 내보낼 때 쓰는 이메일', 'Email used when exporting notes') : undefined}>{m}</a>)
               : <span className="muted">{t('없음', 'None')}</span>}
           </dd>
-          {person.homepage && <><dt>{t('홈페이지', 'Homepage')}</dt><dd><a className="a" href={person.homepage} target="_blank" rel="noreferrer">{person.homepage.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></dd></>}
+          {person.homepage && <><dt>{t('홈페이지', 'Homepage')}</dt><dd><a className="a solo" href={person.homepage} target="_blank" rel="noreferrer">{person.homepage.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></dd></>}
           <dt>{t('주 연구 분야', 'Main research field')}</dt><dd className="net-tags">{person.tags.length ? person.tags.map((tag) => <span key={tag} className="pc-field">{tag}</span>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
           {person.note && <><dt>{t('메모', 'Memo')}</dt><dd>{person.note}</dd></>}
           {person.aliases.length > 0 && <><dt>{t('다른 이름', 'Other names')}</dt><dd>{person.aliases.join(', ')}</dd></>}
           <dt>{t('찾아보기', 'Look up')}</dt>
           <dd className="net-inline">
-            <a className="a" href={arxivSearch(person.name)} target="_blank" rel="noreferrer">arXiv</a>
-            <a className="a" href={scholarSearch(person.name)} target="_blank" rel="noreferrer">Google Scholar</a>
+            <a className="a solo" href={arxivSearch(person.name)} target="_blank" rel="noreferrer">arXiv</a>
+            <a className="a solo" href={scholarSearch(person.name)} target="_blank" rel="noreferrer">Google Scholar</a>
           </dd>
         </dl>
         {isMe && <NoteAuthors person={person} people={people} onSaved={onSaved} />}
@@ -93,7 +93,7 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
                 const url = e.eprint ? `https://arxiv.org/abs/${e.eprint}` : e.doi ? `https://doi.org/${e.doi}` : undefined
                 return (
                   <li key={e.key} data-ui="논문 줄" data-ui-item={e.key}>
-                    {url ? <a className="a net-title" href={url} target="_blank" rel="noreferrer" title={t('논문 페이지 열기', 'Open paper page')}>{e.title ?? e.key}</a> : <span className="net-title">{e.title ?? e.key}</span>}
+                    {url ? <a className="a solo net-title" href={url} target="_blank" rel="noreferrer" title={t('논문 페이지 열기', 'Open paper page')}>{e.title ?? e.key}</a> : <span className="net-title">{e.title ?? e.key}</span>}
                     <div className="muted net-meta">
                       {[e.author?.replace(/\s+and\s+/g, ', '), [e.journal, e.year].filter(Boolean).join(' '), e.eprint && `arXiv:${e.eprint}`].filter(Boolean).join(' · ')}
                     </div>

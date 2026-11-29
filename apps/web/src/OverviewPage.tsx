@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { agentEditsApi, ConflictError, notesApi, LIMITS, type ManuscriptInfo, type NoteRow, type OpenTodo, type ProjectInfo, type ResearchApi, type ResearchListItem, type ResearchSummary, type Topic, type TopicStats } from './api'
 import { monthDay, statusOf } from './format'
 import { Icon } from './icons'
+import { MoreMenu } from './MoreMenu'
 import { lastWorkMs, PROJECT_KIND_LABEL } from './projectProfile'
 import { ProjectStateDot, type ProfilePatch } from './ProjectProfileFields'
 import { StatusDot } from './StatusDot'
@@ -75,7 +76,7 @@ function NowPanel({ groups, fitKey, onAll, error }: { groups: NowGroupSpec[]; fi
   const [size, setSize] = useState(0)
   const [pick, setPick] = useState('all')
   const active = groups.find((g) => g.key === pick && g.count > 0) ?? null
-  const items = active ? active.rows.map((row) => row()) : groups.flatMap((g) => g.rows.map((row) => row(g.short ?? g.title)))
+  const items = active ? active.rows.map((row) => row()) : groups.flatMap((g) => g.rows.map((row) => row(g.key === 'blocked' ? undefined : g.short ?? g.title)))
   const [fit, setFit] = useState({ key: '', n: items.length })
   // 내용·고른 태그·칸 크기가 바뀌면 모두 펼친 뒤 다시 맞춘다 (그리는 중에 바로 되돌린다)
   const key = `${fitKey}|${active?.key ?? 'all'}|${size}`
@@ -101,6 +102,7 @@ function NowPanel({ groups, fitKey, onAll, error }: { groups: NowGroupSpec[]; fi
   const onMore = active?.onMore ?? onAll
   const empty = groups.length === 1 && groups[0]!.count === 0 ? groups[0]!.empty : undefined
   // 수는 사용자 차례인 칸에만 주황 알약, 나머지 수는 툴팁 (10/18 시안 3절)
+  const turnTotal = groups.reduce((n, g) => n + (g.turn ? g.count : 0), 0)
   const count = (g: NowGroupSpec) => g.turn ? <span className="rail-count" title={g.turn}>{g.count}</span> : null
   // 줄 앞 칸은 상태 점이 있는 멈춤 줄이나 완료 칸이 있는 할 일 줄이 보일 때만 (10/18 시안 3절)
   // 할 일 줄은 그 칸에 완료 칸 (10/19 사용자 댓글 "클릭해서 완료표시")
@@ -113,13 +115,24 @@ function NowPanel({ groups, fitKey, onAll, error }: { groups: NowGroupSpec[]; fi
         <button className="a now-all" data-ui="작업 모두 보기" onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</button>
       </div>
       {empty ? <p className="empty">{empty}</p> : <>
-        {/* 하나만 고르는 한 줄 선택 칸, 이름은 줄 태그와 같은 짧은 이름 (10/18 시안 3절. 기록의 종류 고르기와 같은 모양) */}
-        <div className="segmented small full now-filters" role="group" aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터">
-          <button className={active ? '' : 'on'} aria-pressed={!active} title={t(`전체 ${total}`, `All ${total}`)} onClick={() => setPick('all')}>{t('전체', 'All')}</button>
-          {groups.map((g) => (
-            <button key={g.key} className={active === g ? 'on' : ''} data-ui={g.ui} aria-pressed={active === g} title={`${g.title} ${g.count}`} onClick={() => setPick(g.key)}>{g.short ?? g.title}{count(g)}</button>
-          ))}
-        </div>
+        {/* 하나만 고르는 한 줄 선택 칸, 이름은 줄 태그와 같은 짧은 이름 (10/18 시안 3절). 넷 이상(전체 + 묶음 셋 이상)이면 고르기 상자,
+            사용자 차례의 수는 상자 옆 주황 알약 하나로 (11/29 사용자 결정 「넷 이상 버튼 묶음」) */}
+        {groups.length + 1 >= 4 ? (
+          <div className="now-filters now-pick">
+            <select className="mini-select" aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터" value={active?.key ?? 'all'} onChange={(e) => setPick(e.target.value)}>
+              <option value="all">{t(`전체 ${total}`, `All ${total}`)}</option>
+              {groups.map((g) => <option key={g.key} value={g.key}>{`${g.short ?? g.title} ${g.count}`}</option>)}
+            </select>
+            {turnTotal > 0 && <span className="rail-count" title={groups.filter((g) => g.turn).map((g) => `${g.title} ${g.count}`).join(' · ')}>{turnTotal}</span>}
+          </div>
+        ) : (
+          <div className="segmented small full now-filters" role="group" aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터">
+            <button className={active ? '' : 'on'} aria-pressed={!active} title={t(`전체 ${total}`, `All ${total}`)} onClick={() => setPick('all')}>{t('전체', 'All')}</button>
+            {groups.map((g) => (
+              <button key={g.key} className={active === g ? 'on' : ''} data-ui={g.ui} aria-pressed={active === g} title={`${g.title} ${g.count}`} onClick={() => setPick(g.key)}>{g.short ?? g.title}{count(g)}</button>
+            ))}
+          </div>
+        )}
         {/* "+n"은 마지막 줄 바로 아래, 줄 끝 태그와 같은 열 (10/18 시안 3절 안 1). 목록에 붙여 띄워서 줄을 밀어내지 않는다 */}
         <div className="now-list-wrap">
           <ul className={`now-list${marked ? ' marked' : ''}`}>{items.slice(0, n)}</ul>
@@ -348,16 +361,16 @@ function useStored<T extends string>(key: string, initial: T): [T, (v: T) => voi
   return [v, (next: T) => { setV(next); store.set(key, next) }]
 }
 
-/** 고르기 한 줄: "정렬" + 고르기 */
-function SortBar<T extends string>({ ui, label, list, value, onPick }: { ui: string; label: string; list: { id: T; label: string }[]; value: T; onPick(v: T): void }) {
-  return (
-    <span className="ov-sort">
-      <span className="ts-sort-l">{t('정렬', 'Sort')}</span>
-      <div className="segmented small" role="radiogroup" aria-label={label} title={t('즐겨찾기는 늘 앞에', 'Favorites always come first')} data-ui={ui}>
-        {list.map((s) => <button key={s.id} role="radio" aria-checked={value === s.id} className={value === s.id ? 'on' : ''} onClick={() => onPick(s.id)}>{s.label}</button>)}
-      </div>
-    </span>
-  )
+/** 정렬 · 기간 메뉴 (11/29 사용자 결정): 세그먼트 줄 대신 기록 칸 둘째 줄과 같은 ⇅ 아이콘 메뉴 하나. 처음 값이 아니면 불이 들어온다. 즐겨찾기는 늘 앞에 */
+function SortMenu<T extends string>({ ui, tip, list, value, onPick, period }: {
+  ui: string; tip: string; list: { id: T; label: string }[]; value: T; onPick(v: T): void
+  /** 노트: 기간(오늘 · 이번 주 · 전체)을 같은 메뉴 위쪽에 */
+  period?: { list: { id: NotePeriod; label: string }[]; value: NotePeriod; initial: NotePeriod; counts: Record<NotePeriod, number>; onPick(v: NotePeriod): void }
+}) {
+  return <MoreMenu small icon={Icon.sort} tip={tip} ui={ui} on={value !== list[0]!.id || (!!period && period.value !== period.initial)} items={[
+    ...(period ? period.list.map((p) => ({ label: p.label, note: String(period.counts[p.id]), checked: period.value === p.id, onClick: () => period.onPick(p.id) })) : []),
+    ...list.map((x, i) => ({ label: x.label, checked: value === x.id, divider: !!period && i === 0, onClick: () => onPick(x.id) })),
+  ]} />
 }
 
 /** 카드 격자 한 줄에 들어가는 카드 수 (폭이 바뀌면 다시 잰다) */
@@ -443,7 +456,7 @@ function ProjectCards({ rid, rapi, notes, project, pc, onChanged, onSaved }: {
               {LOOSE_NOTES_LABEL} {data!.loose.notes}</button>
           )}
           <span className="sp" />
-          <SortBar ui="주제 정렬" label={t('주제 정렬', 'Sort topics')} list={SORTS} value={topicSort} onPick={setTopicSort} />
+          <SortMenu ui="주제 정렬" tip={t('주제 정렬 · 즐겨찾기는 늘 앞에', 'Sort topics · favorites first')} list={SORTS} value={topicSort} onPick={setTopicSort} />
         </div>
         {/* 주제를 받지 못했으면 빈 목록(주제 만들기만)으로 보이지 않게 이유를 적는다 (11/21) */}
         {overview.error && !data ? <p className="muted">{t(`주제를 읽지 못했습니다: ${overview.error.message}`, `Could not read the topics: ${overview.error.message}`)}</p> : (
@@ -461,11 +474,11 @@ function ProjectCards({ rid, rapi, notes, project, pc, onChanged, onSaved }: {
       <section className="ov-sec" data-ui="노트 섹션">
         <div className="ov-head">
           <h2 className="land-h">{t('노트', 'Notes')}</h2>
-          <div className="segmented small" role="radiogroup" aria-label={t('노트 기간', 'Note period')} data-ui="노트 기간">
-            {PERIODS.map((p) => <button key={p.id} role="radio" aria-checked={period === p.id} className={period === p.id ? 'on' : ''} onClick={() => { setPeriod(p.id); setExpanded(false) }}>{p.label} {counts[p.id]}</button>)}
-          </div>
+          {/* 고른 기간은 제목 옆 옅은 글로 (메뉴 안에 숨지 않게) */}
+          <span className="ov-period">{PERIODS.find((p) => p.id === period)?.label} {counts[period]}</span>
           <span className="sp" />
-          <SortBar ui="노트 정렬" label={t('노트 정렬', 'Sort notes')} list={RECENT_SORTS} value={noteSort} onPick={setNoteSort} />
+          <SortMenu ui="노트 정렬" tip={t('노트 기간 · 정렬', 'Note period · sort')} list={RECENT_SORTS} value={noteSort} onPick={setNoteSort}
+            period={{ list: PERIODS, value: period, initial: 'week', counts, onPick: (p) => { setPeriod(p); setExpanded(false) } }} />
         </div>
         <div className="kc-grid" ref={gridRef} data-ui="최근 손댄 노트">
           <NewCard shape="note" label={t('노트 만들기', 'New note')} ui="새 노트" onClick={() => void createNoteAsk(rapi, rid, null, onChanged, onSaved, fail)} />

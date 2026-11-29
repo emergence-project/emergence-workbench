@@ -56,7 +56,7 @@ export function ConceptDocInfo({ id, doc, compact }: { id: string; doc: DocState
         {error && <><dt>{t('분류', 'Subject')}</dt><dd className="error">{error}</dd></>}
         {m.aliases.length > 0 && <><dt>{t('다른 이름', 'Aliases')}</dt><dd>{m.aliases.join(', ')}</dd></>}
         <dt>{t('파일', 'File')}</dt><dd className="mono cn-info-path" title={`shared-library/concepts/${id}.md`}>{id.split('/').pop()}.md</dd>
-        {m.study && <><dt>Study</dt><dd title={m.study}>{t('Study에서 옮김', 'Moved from Study')}</dd></>}
+        {m.study && <><dt>{t('공부', 'Study')}</dt><dd title={m.study}>{t('Study에서 옮김', 'Moved from Study')}</dd></>}
       </dl>
     </section>
   )

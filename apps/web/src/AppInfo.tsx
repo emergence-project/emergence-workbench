@@ -21,7 +21,7 @@ export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number
     req(`/api/app/info${focus ? `?pr=${focus}` : ''}`).then((r) => r.json()).then((b) => { setInfo(b.enabled ? b.info : null); setBundled(b.bundled ?? null) }).catch(() => setInfo(null))
   }, [focus])
   useEffect(() => { if (info && focus) row.current?.scrollIntoView({ block: 'center' }) }, [info, focus])
-  const pr = (n: number) => (info?.remote ? <a className="a" href={`${info.remote}/pull/${n}`} target="_blank" rel="noreferrer">#{n}</a> : `#${n}`)
+  const pr = (n: number) => (info?.remote ? <a className="a solo" href={`${info.remote}/pull/${n}`} target="_blank" rel="noreferrer">#{n}</a> : `#${n}`)
   return (
     <div className="app-info" data-ui="앱 기본정보">
       <dl className="props">

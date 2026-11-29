@@ -128,7 +128,7 @@ export function CentralBoard({ onPick }: { onPick?(): void }) {
       {r.at && <span className={`cb-time${r.stalled !== undefined ? ' stalled' : ''}`}>{relativeTime(Date.parse(r.at))}</span>}
       <span className="cb-sub">
         {r.feedback && <span className="tag">{t('피드백', 'Feedback')}</span>}
-        <span className={r.mark === 'user' && r.group === 'turn' ? 'cb-stage turn' : 'cb-stage'}>{r.stage}</span>
+        <span className={r.mark === 'user' && r.group === 'turn' ? 'cb-stage turn' : r.mark === 'error' ? 'cb-stage error' : 'cb-stage'}>{r.stage}</span>
         {r.extras.map((x) => <span key={x}>· {x}</span>)}
         {r.stalled !== undefined && <span className="cb-stall">{t(`정체 · ${r.stalled}분 그대로`, `Stalled · ${r.stalled} min unchanged`)}</span>}
       </span>

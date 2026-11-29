@@ -29,7 +29,7 @@ export function PhoneTurns({ onSaved }: { onSaved(m: string): void }) {
   // 카드에서 바로 보낸 답: 끝날 때까지 그 카드의 단추를 꺼서 두 번 보내지 않게 (맥 피드백 화면의 busy와 같다)
   const [busy, setBusy] = useState<string | null>(null)
   const sheet = open ? items.find((x) => x.key === open) : undefined
-  // 결정 필요는 지금처럼 종류마다 카드, 확인만은 아래에 한 줄씩 (11/23 시안 turn-split ④)
+  // 결정 필요는 카드, 확인만은 아래에 한 줄씩 (11/23 시안 turn-split ④)
   const decide = items.filter((x) => !isConfirm(x))
   const confirm = items.filter(isConfirm)
   const client = useQueryClient()
@@ -44,15 +44,11 @@ export function PhoneTurns({ onSaved }: { onSaved(m: string): void }) {
       <div className="ph-head"><h1>{t('내 차례', 'Your turn')}</h1>{items.length > 0 && <span className="muted">{confirm.length ? t(`결정 ${decide.length} · 확인 ${confirm.length}`, `Decide ${decide.length} · Confirm ${confirm.length}`) : t(`${items.length}개`, `${items.length}`)}</span>}</div>
       {error && <div className="banner danger" role="alert">{error}</div>}
       {failed.length > 0 && <div className="banner danger" role="alert">{t(`${failed.join(' · ')}${eulReul(failed[failed.length - 1]!)} 읽지 못해 그 차례가 빠져 있습니다. 잠시 뒤 다시 열어 보세요.`, `Could not read ${failed.join(', ')}, so those turns are missing. Open this again in a moment.`)}</div>}
-      {TURN_GROUPS.map((g) => {
-        const list = decide.filter((x) => x.kind === g)
-        return list.length > 0 && (
-          <section key={g} className="ph-group" data-ui="내 차례 묶음" data-ui-item={g}>
-            <h2><span className="turn-dot" aria-hidden />{GROUP_NAME[g]()} · {list.length}</h2>
-            {list.map((x) => <TurnCard key={x.key} x={x} onOpen={() => setOpen(x.key)} busy={busy === x.key} act={(send) => act(x.key, send)} />)}
-          </section>
-        )
-      })}
+      {/* 묶음 머리는 맥과 같은 둘: 결정 필요 · 확인만 (11/29 사용자 결정 「내 차례 두 묶음은 지금대로」, 그 전에는 종류마다 머리 셋). 카드는 종류 차례로 */}
+      {decide.length > 0 && <section className="ph-group" data-ui="내 차례 묶음">
+        <TurnGroupHead count={decide.length} />
+        {TURN_GROUPS.flatMap((g) => decide.filter((x) => x.kind === g)).map((x) => <TurnCard key={x.key} x={x} onOpen={() => setOpen(x.key)} busy={busy === x.key} act={(send) => act(x.key, send)} />)}
+      </section>}
       {confirm.length > 0 && <section className="ph-group" data-ui="확인만 묶음">
         <TurnGroupHead pale count={confirm.length} onApproveAll={async () => { await approveEach(confirm, approve); onSaved(t('모두 승인했습니다', 'Approved all')) }} />
         {confirm.map((x) => <ConfirmLine key={x.key} x={x} onOpen={() => setOpen(x.key)} busy={busy === x.key} onApprove={() => act(x.key, () => approve(x))} />)}
@@ -61,15 +57,6 @@ export function PhoneTurns({ onSaved }: { onSaved(m: string): void }) {
       {sheet && <TurnSheet x={sheet} onClose={() => setOpen(null)} onSaved={onSaved} />}
     </main>
   )
-}
-
-const GROUP_NAME: Record<TurnItem['kind'], () => string> = {
-  feedback: () => t('피드백 답', 'Feedback answers'),
-  record: () => t('에이전트 질문', 'Agent questions'),
-  task: () => t('맡긴 일 결과', 'Delegated task results'),
-  flow: () => t('흐름 결정', 'Flow decisions'),
-  edits: () => t('수정 검토', 'Edit review'),
-  library: () => t('지식 라이브러리', 'Knowledge library'),
 }
 
 /** 지식 라이브러리 기록이 가리키는 곳: 개념노트면 그 노트, 아니면 지식 첫 화면 (알림 종과 같다) */

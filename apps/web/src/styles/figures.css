@@ -58,8 +58,7 @@
 .fg-rs-edit { display: flex; flex-direction: column; gap: var(--sp-1); }
 .fg-rs-edit input, .fg-rs-edit textarea { padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); font: inherit; font-size: var(--fs-sm); color: var(--text); resize: vertical; }
 .fg-rs-edit .muted { font-size: var(--fs-xs); }
-.fg-rs-row { display: flex; align-items: center; gap: var(--sp-3); }
-.fg-rs-row .a { font-size: var(--fs-sm); }
+.fg-rs-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .fg-embed { display: flex; align-items: stretch; gap: var(--sp-2); }
 .fg-embed code { flex: 1; min-width: 0; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fg-embed .btn { height: auto; }

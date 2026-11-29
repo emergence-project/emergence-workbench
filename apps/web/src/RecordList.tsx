@@ -31,7 +31,7 @@ import { MoreMenu, type MoreItem } from './MoreMenu'
 /** 붙은 곳의 이름과 툴팁 (주면 줄 번호 대신). 없으면 줄 · 쪽 번호 */
 export type RecordPlaceOf = (c: CommentEntry) => { label: string; tip: string } | undefined
 
-export function RecordList({ rid, file, filter, status, onGo, items: suppliedItems, work = false, showSource = work, placeOf, pick }: {
+export function RecordList({ rid, file, filter, status, onGo, items: suppliedItems, work = false, showSource = work, placeOf, pick, lead }: {
   rid: string; file: RecordFile; filter: PanelFilter
   /** 오른쪽 사이드바의 상태 고르기 (10/18): 진행 중 | 완료. 주면 그 상태만, 내 차례 먼저 · 최근 것 먼저로 */
   status?: StatusFilter
@@ -42,6 +42,8 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
   placeOf?: RecordPlaceOf
   /** 여럿 선택 중 (11/28): 줄마다 체크 상자를 보이고 행동은 숨긴다 */
   pick?: { has(c: CommentEntry): boolean; toggle(c: CommentEntry): void }
+  /** 답하기를 주 버튼으로 둘 기록 (11/29 사용자 결정: 화면 맨 위 내 차례 카드 하나만). 여러 목록을 잇는 화면이 정해 넘긴다. null이면 없음, 주지 않으면 이 목록의 첫 내 차례 */
+  lead?: string | null
 }) {
   const active = useSlot(rid, file.target, false).active
   // 409면 다시 읽고 띄운다. 적던 글은 남는다 (기록 줄의 고치기 칸)
@@ -74,11 +76,12 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
   const chats = useQuery({ queryKey: qk.agentChatList(rid), queryFn: () => agentChatsApi.list(rid) }).data?.chats
   const chatOf = (id: string) => chats?.find((x) => x.record?.target === file.target && x.record.id === id)
   const askError = (suppliedItems ?? file.comments).map((c) => askErrors.get(askKey(rid, file.target, c.id))).find(Boolean)
+  const leadId = lead === undefined ? items.find(isUserTurnRecord)?.id : lead
   return <>
     {(error ?? askError) && <div className="banner danger" role="alert">{error ?? askError}</div>}
     {!items.length && suppliedItems === undefined && <p className="empty records-empty">{kindItems.length && status ? (status === '완료' ? t('완료한 기록이 없습니다.', 'No done records.') : t('진행 중인 기록이 없습니다.', 'No records in progress.'))
       : filter === '전체' ? t('아직 기록이 없습니다. 아래에서 적어 보세요.', 'No records yet. Write one below.') : t(`${filter} 기록이 없습니다.`, `No ${kindLabel(filter).toLowerCase()} records.`)}</p>}
-    {items.map((c) => <RecordRow key={c.id} active={active === c.id} c={c} hash={file.hash} busy={busy} onGo={() => onGo(c)} chat={chatOf(c.id)}
+    {items.map((c) => <RecordRow key={c.id} active={active === c.id} c={c} hash={file.hash} busy={busy} onGo={() => onGo(c)} chat={chatOf(c.id)} lead={c.id === leadId}
       asking={asking.has(askKey(rid, file.target, c.id))} onAsk={() => void askClaude(rid, file.target, c.id)}
       onState={(state) => act((w) => w.setState(file.target, c.id, state, file.hash))}
       onPin={(pinned) => act((w) => w.update(file.target, c.id, { pinned, baseHash: file.hash }))}
@@ -116,6 +119,8 @@ const editKinds = (kind: string): readonly CommentKind[] => kind === '지시' ? 
 
 export interface RecordRowProps {
   c: CommentEntry; active: boolean; hash: string; busy: boolean; asking: boolean; onAsk(): void; onGo(): void
+  /** 이 화면 맨 위 내 차례 카드: 답하기가 주 버튼 (11/29) */
+  lead?: boolean
   onState(state: '대기' | '끝냄'): Promise<boolean>
   /** 위에 고정 · 풀기 (없으면 메뉴에 두지 않는다: 일지 줄) */
   onPin?(pinned: boolean): Promise<boolean>
@@ -135,7 +140,7 @@ export interface RecordRowProps {
   chat?: ChatRow
 }
 
-export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo, onState, onPin, picked, onPick, onEdit, onDelete, onReply, rid, file, work = false, showSource = work, dateLabel, journal = false, place, talk: todoTalk, todoText, chat }: RecordRowProps) {
+export function RecordRow({ c, active, lead = false, hash, busy, asking: asking_, onAsk, onGo, onState, onPin, picked, onPick, onEdit, onDelete, onReply, rid, file, work = false, showSource = work, dateLabel, journal = false, place, talk: todoTalk, todoText, chat }: RecordRowProps) {
   const [talkOpen, setTalkOpen] = useState(false)
   const row = useRef<HTMLElement>(null)
   useEffect(() => { if (active) row.current?.scrollIntoView({ block: 'nearest' }) }, [active])
@@ -188,7 +193,8 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
         왼쪽 아래 참고할 것(쓴 이 · 시각 · 딸린 것), 오른쪽 아래 답하는 행동. 넓은 곳(work)은 아이콘 옆에 이름을 함께 적는다 */}
     <div className="record-row-head">
       {onPick && <input type="checkbox" className="record-pick" data-ui="기록 선택" aria-label={t('선택', 'Select')} checked={picked ?? false} onChange={onPick} />}
-      {turn && <span className="record-turn" data-tip={work ? undefined : t('내 차례', 'Your turn')}><span className="turn-dot" aria-hidden /><span className="record-wide">{t('내 차례', 'Your turn')}</span></span>}
+      {/* 내 차례는 주황 점과 주황 테두리만, 이름은 툴팁 (11/29 사용자 결정: 「내 차례」 주황 글자를 뺌) */}
+      {turn && <span className="record-turn" data-tip={t('내 차례', 'Your turn')}><span className="turn-dot" role="img" aria-label={t('내 차례', 'Your turn')} /></span>}
       {kind === '할 일' ? <input type="checkbox" className="record-marker" aria-label={c.state === '끝냄' ? t('완료 풀기', 'Mark not done') : t('완료', 'Mark done')} checked={c.state === '끝냄'} disabled={busy} onChange={() => void onState(c.state === '끝냄' ? '대기' : '끝냄')} />
         : c.unsorted ? <span className="record-marker unsorted" aria-label={t('분류 전', 'Unsorted')} />
           : <span className="record-marker" aria-hidden>{kind === '질문' ? Icon.ask : kind === '지시' ? Icon.send : Icon.memo}</span>}
@@ -250,8 +256,8 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
         <span className="record-meta-right">
           {/* 고치게 하기 (11/21): 부른 에이전트는 읽기만 한다. 고치는 일이라고 답했으면 여기서 눌러야 같은 대화가 노트를 고치고, 고친 것은 수정 검토로 간다 */}
           {chat?.needsEdit && !live && c.state !== '끝냄' && <button className="btn sm" data-ui="고치게 하기" disabled={busy} data-tip={t('이 대화가 노트를 고칩니다. 고친 것은 수정 검토에서 승인합니다', 'This conversation changes the note. You approve the changes in change review')} onClick={() => void commentsApi(rid).fix(file.target, c.id).catch((e: Error) => flash(e.message))}>{t('고치게 하기', 'Have it changed')}</button>}
-          {/* 답하기: 아이콘 하나로 오른쪽 아래에 고정 (11/28). 내 차례면 주 버튼. 내가 쓰고 아직 답이 없으면 두지 않는다(고치기는 ⋯ 안, 10/19 10:36) */}
-          {!onPick && onReply && talk && c.state !== '끝냄' && !live && !unanswered && !replying && <button className={`btn sm record-reply-btn${turn ? ' primary' : ''}`} data-ui="답하기" data-tip={work ? undefined : t('답하기', 'Reply')} aria-label={t('답하기', 'Reply')} disabled={busy} onClick={() => setReplying(true)}>{Icon.reply}<span className="record-wide">{t('답하기', 'Reply')}</span></button>}
+          {/* 답하기: 아이콘 하나로 오른쪽 아래에 고정 (11/28). 화면 맨 위 내 차례 카드만 주 버튼(11/29). 내가 쓰고 아직 답이 없으면 두지 않는다(고치기는 ⋯ 안, 10/19 10:36) */}
+          {!onPick && onReply && talk && c.state !== '끝냄' && !live && !unanswered && !replying && <button className={`btn sm record-reply-btn${turn && lead ? ' primary' : ''}`} data-ui="답하기" data-tip={work ? undefined : t('답하기', 'Reply')} aria-label={t('답하기', 'Reply')} disabled={busy} onClick={() => setReplying(true)}>{Icon.reply}<span className="record-wide">{t('답하기', 'Reply')}</span></button>}
         </span>
       </div>
       {editsOpen && chat && <InlineEdits rid={rid} files={chat.changed} />}
