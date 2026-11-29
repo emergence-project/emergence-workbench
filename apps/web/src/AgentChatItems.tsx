@@ -28,7 +28,7 @@ import { ATTACH_NAME, TRUST_NAME, type Fill } from './ChatComposer'
 import { useChatAccount } from './ClaudeAccountsSettings'
 import { contextName, tokensName } from './agentTokens'
 import { UsageCard } from './AgentUsageCard'
-import { errorOf, isLive, STATE_NAME, stateName, ChatStateMark, Delta, costName, CopyButton, useProjects, projectName, chatGroupName, TitleInput, useChatActions } from './AgentChatParts'
+import { errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, useProjects, projectName, chatGroupName, TitleInput, useChatActions } from './AgentChatParts'
 
 // ---------- 대화 줄들 ----------
 // 생각 · 도구 묶음은 대화에 「과정 n」 한 줄로 접어 두고, 누르면 그 자리에서 펼친다 (WorkLog.tsx, 11/20)
@@ -306,12 +306,13 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
   const results = chat.items.filter((i): i is Extract<ChatItem, { kind: 'result' }> => i.kind === 'result')
   const context = [...results].reverse().find((r) => r.context)?.context
   const cost = results.reduce((s, r) => s + (r.cost ?? 0), 0)
-  // 무엇을 기다리는지는 서버가 준 wait로 (예전에는 늘 허락 · 계획 중 하나를 넘겨, 끝난 대화도 「허락 기다림」으로 보였다)
+  // 사용자 차례는 서버가 준 wait · asks로 (예전에는 늘 wait를 넘겨, 끝난 대화도 기다리는 이름으로 보였다). 이름은 「사용자 대기」 하나, 툴팁에 기다리는 것
   const sname = stateName(chat)
+  const tip = [sname, waitLine(chat.waiting)].filter(Boolean).join(' · ')
   // 상태는 제목 앞 점 하나 (11/30 화면 결정 2a A: 대화 목록 줄과 같은 자리, 이름은 가리키면). 차례가 끝난 대화는 점이 없고 옆의 해결 아이콘이 그 뜻
   const shown = shownState(chat)
-  const mark = asksMe(chat) ? <span className="turn-dot" role="img" aria-label={sname} title={sname} />
-    : shown === 'running' || shown === 'waiting' || shown === 'error' ? <ChatStateMark state={shown} name={!compact && inBackground(chat) ? STATE_NAME.running : sname} /> : null
+  const mark = asksMe(chat) ? <span className="turn-dot" role="img" aria-label={tip} title={tip} />
+    : shown === 'running' || shown === 'waiting' || shown === 'error' ? <ChatStateMark state={shown} name={!compact && inBackground(chat) ? STATE_NAME.running : tip} /> : null
   // 쓰는 계정은 둘째 줄 끝 (11/30 화면 결정 2c A). 모르면 숨김
   const account = useChatAccount(chat)
   const accountTag = account && <><span>·</span><span className="ac-meta-account" data-ui="대화 계정" title={[account.email, account.plan].filter(Boolean).join(' · ') || undefined}>{account.name}</span></>
