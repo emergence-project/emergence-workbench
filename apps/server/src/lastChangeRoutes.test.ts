@@ -31,4 +31,20 @@ describe('정보 칸 고친 때 API (11/30 8e)', () => {
     expect(r.json()).toEqual({ commit: null, uncommitted: false })
     expect((await app.inject({ method: 'GET', url: `${R}/tasks/2026-01-01-none/last` })).statusCode).toBe(404)
   })
+
+  it('그림: 그림 파일과 figures.yaml의 그 그림 항목, 다른 그림의 항목만 고치면 올리기 전이 아니다, 없는 그림은 404', async () => {
+    const lib = path.join(tmp, 'last-commit-fig-lib')
+    fs.mkdirSync(path.join(lib, 'figures'), { recursive: true })
+    fs.writeFileSync(path.join(lib, 'figures', 'a.svg'), '<svg/>')
+    fs.writeFileSync(path.join(lib, 'figures', 'b.svg'), '<svg/>')
+    git(lib, 'init', '-q', '-b', 'main'); git(lib, 'add', '-A'); git(lib, 'commit', '-qm', '처음')
+    app.registry.setLibrary(lib)
+    const url = '/api/figures/last?id=library/a.svg'
+    expect((await app.inject({ method: 'GET', url })).json()).toMatchObject({ commit: { authors: [{ name: 'Claude', agent: true }] }, uncommitted: false })
+    fs.writeFileSync(path.join(lib, 'figures', 'figures.yaml'), 'b.svg:\n  description: 둘\n')
+    expect((await app.inject({ method: 'GET', url })).json().uncommitted).toBe(false)
+    fs.writeFileSync(path.join(lib, 'figures', 'figures.yaml'), 'a.svg:\n  description: 하나\nb.svg:\n  description: 둘\n')
+    expect((await app.inject({ method: 'GET', url })).json().uncommitted).toBe(true)
+    expect((await app.inject({ method: 'GET', url: '/api/figures/last?id=library/none.svg' })).statusCode).toBe(404)
+  })
 })

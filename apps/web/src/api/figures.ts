@@ -1,5 +1,6 @@
 // ---------- 그림 라이브러리 (서버 routes/figures.ts) ----------
 import type { FigureAdded, FigureBrief, FigureList, FigureOk } from '@rw/core/contract/figures'
+import type { FileLastChange } from '@rw/core/contract/history'
 import { enc, json, req, send } from './http'
 
 export type { FigureKind, FigureUse, FigureRow, FigureBrief, FigureList } from '@rw/core/contract/figures'
@@ -8,6 +9,8 @@ export const LIBRARY_SCOPE = 'library'
 
 export const figuresApi = {
   list: () => req('/api/figures').then((r) => json<FigureList>(r)),
+  /** 정보 칸 「기본정보」의 고친 때: 그림 파일과 figures.yaml의 그 그림 항목을 마지막으로 고친 커밋과 커밋 전 고침 (11/30 8e) */
+  lastChange: (id: string) => req(`/api/figures/last?id=${enc(id)}`).then((r) => json<FileLastChange>(r)),
   brief: (recent = 8) => req(`/api/figures/brief?recent=${recent}`).then((r) => json<FigureBrief>(r)),
   /** 그림 파일 (tikz는 SVG로 바꾼 것). v: 고친 때 (캐시 깨기) */
   fileUrl: (id: string, v?: number) => `/api/figures/file?id=${enc(id)}${v ? `&v=${Math.round(v)}` : ''}`,

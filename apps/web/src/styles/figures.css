@@ -50,23 +50,16 @@
 .fg-rs { background: var(--bg-side); }
 /* 정보 칸(InfoOrAgent): 머리줄이 칸 맨 위 가장자리까지, 그 아래만 스크롤 */
 .kh-side.fg-rs { padding: 0; gap: 0; overflow: hidden; }
-.fg-rs-body { display: flex; flex-direction: column; gap: var(--sp-3); }
+/* 그림 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보 · 그림 절은 parts/doc-info.css, 여기는 그림만의 자리 */
 .fg-rs-body p { margin: 0; }
-.fg-rs-about { display: flex; flex-direction: column; gap: var(--sp-1); }
-.fg-rs-title { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-strong); line-height: 1.4; }
-.fg-rs-sub { display: flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--text-2); }
-.fg-rs-desc { font-size: var(--fs-sm); color: var(--text); white-space: pre-wrap; }
+.fg-rs-desc { white-space: pre-wrap; }
 .fg-rs-edit { display: flex; flex-direction: column; gap: var(--sp-1); }
-.fg-rs-edit input, .fg-rs-edit textarea { padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); font: inherit; font-size: var(--fs-sm); color: var(--text); resize: vertical; }
+/* 연필을 켠 이름 · 설명 입력란: 기본정보 · 그림 절의 값 자리에 */
+.fg-rs-input { box-sizing: border-box; width: 100%; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); font: inherit; font-size: var(--fs-sm); color: var(--text); resize: vertical; }
 .fg-rs-edit .muted { font-size: var(--fs-xs); }
 .fg-rs-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
-.fg-embed { display: flex; align-items: stretch; gap: var(--sp-2); }
-.fg-embed code { flex: 1; min-width: 0; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fg-embed .btn { height: auto; }
 .fg-uses { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); }
 .fg-use { text-align: left; }
-.fg-rs-path { min-width: 0; font-size: var(--fs-xs); }
-.fg-rs-path .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 노트 안의 그림 라이브러리 그림 (![[이름]]) */
 .ob-md .ob-fig { display: block; margin: var(--sp-3) auto; max-width: 100%; background: var(--paper); }

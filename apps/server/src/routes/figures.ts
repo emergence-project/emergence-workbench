@@ -5,7 +5,10 @@ import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/figures'
 import { parseBody, replies } from '../contract.js'
 import fs from 'node:fs'
-import { addFigure, figureFile, listFigureSources, resolveFigure, setFigureMeta, tikzSvg } from '../figures.js'
+import path from 'node:path'
+import * as H from '@rw/core/contract/history'
+import { lastChangeOf, yamlEntryLines } from '../fileHistory.js'
+import { addFigure, FIGURES_META, figureFile, listFigureSources, resolveFigure, setFigureMeta, tikzSvg } from '../figures.js'
 import { openWithSystem, revealInFinder } from '../materials.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
@@ -55,6 +58,12 @@ export function registerFigures(app: FastifyInstance, ctx: RouteContext): void {
     const b = parseBody(C.FigureMetaBody, req.body)
     setFigureMeta(registry, b.id, b)
     return { ok: true }
+  })
+  /** 정보 칸 「기본정보」의 고친 때 (11/30 8e): 그림 파일과 figures.yaml의 그 그림 항목(이름 · 설명 · 분류)을 마지막으로 고친 커밋, 커밋 전 고침 */
+  app.get<{ Querystring: { id?: string } }>('/api/figures/last', replies(H.FileLastChange), async (req): Promise<H.FileLastChange> => {
+    const { abs, folder, file } = figureFile(registry, req.query.id)
+    const rel = (p: string) => path.relative(folder.repo, p).split(path.sep).join('/')
+    return lastChangeOf(folder.repo, [{ rel: rel(abs) }, { rel: rel(path.join(folder.dir, FIGURES_META)), block: yamlEntryLines(file) }])
   })
   /** 원본 고치기: 맥의 기본 앱으로 연다 · Finder에서 보기 */
   app.post('/api/figures/open', replies(C.FigureOk), async (req): Promise<C.FigureOk> => {

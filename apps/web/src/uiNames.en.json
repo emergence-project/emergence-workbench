@@ -1291,5 +1291,8 @@
   "가리키는 개념": "Linked concepts",
   "노트 없는 링크 절": "Links without a note section",
   "이 개념을 쓰는 개념": "Concepts that use this",
-  "개념노트 절": "Concept note section"
+  "개념노트 절": "Concept note section",
+  "그림 절": "Figure section",
+  "저장 위치": "Stored in",
+  "쓰는 노트": "Used in"
 }
