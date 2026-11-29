@@ -186,7 +186,9 @@ export function Next() {
             ['원고 보호 훅', '에이전트가 원고나 맡긴 폴더 밖을 고치려 하면 실제로 막기'],
             ['다른 기기에서 쓰기', '늘 켜진 서버에서 앱을 돌리고, 나중에 구글 로그인으로 들어가기'],
             ['지식 연결 그래프', '개념노트와 노트가 어떻게 이어지는지 그림으로 보기'],
-            ['컴파일한 PDF에 하이라이트·메모', '논문 PDF처럼 내 원고 PDF에도 남기기'],
+            ['컴파일한 PDF에 하이라이트·메모', '논문 PDF처럼 내 원고 PDF에도 남기기. 하이라이트는 PDF 형광펜, 메모·질문·할 일은 그 자리의 쪽지로. 노트 파일은 고치지 않고 컴파일할 때만 넣으며, 컴파일 창의 「기록 넣기」(기본 끔)로 켭니다. 만들기 전에 설계를 보입니다'],
+            ['흐름의 남은 칸', '시도 보고의 실행·검사 칸, 판정 뒤의 변경사항 적기. 고른 흐름 하나를 2주 써 본 뒤 공통 규칙 15번·칸 이름·대기열·지도를 다시 봅니다'],
+            ['저장 값 영어로', '연구 파일에 쓰는 값(일지 머리·상태 이름 등)을 영어로 바꾸기, 파일 형식 명세와 함께'],
             ['레일에서 프로젝트 숨기기'],
             ['사람 정보 고치는 창', '네트워킹의 사람 정보를 한 창에서 수정'],
             ['Zotero 연결', '나중에'],
@@ -202,7 +204,9 @@ export function Next() {
             ['Manuscript protection hook', 'Actually block an agent that tries to edit a manuscript or anything outside its delegated folder'],
             ['Using it from other devices', 'Run the app on an always-on server, and later sign in with Google'],
             ['Knowledge link graph', 'See as a picture how concept notes and notes connect'],
-            ['Highlights and memos on compiled PDFs', 'Leave them on your own manuscript PDFs, as with paper PDFs'],
+            ['Highlights and memos on compiled PDFs', 'Leave them on your own manuscript PDFs, as with paper PDFs. Highlights become PDF highlighter marks, and memos, questions and to-dos become notes at that spot. Note files are not changed; the marks are added only when compiling, turned on with "Include records" in the compile dialog (off by default). The design is shown before it is built'],
+            ['The rest of flows', 'Run and check fields in attempt reports, and recording what changed after a verdict. After using one chosen flow for two weeks, revisit common rule 15, field names, the queue and the map'],
+            ['Stored values in English', 'Change the values written into research files (journal headings, status names and so on) to English, together with the file format spec'],
             ['Hiding projects from the rail'],
             ['Dialog for editing people', 'Edit a person\'s Networking details in one dialog'],
             ['Zotero integration', 'Later'],
@@ -231,6 +235,8 @@ export function Next() {
           <li>{t('구글 연결용 클라이언트를 설정에 넣기', 'Enter the client for the Google connection in Settings')}</li>
           <li>{t('작업 탭 첫 시험 (맥에서 읽기만 하는 일 하나를 맡겨 보기)', 'First trial of the Work tab (delegate one read-only task on the Mac)')}</li>
           <li>{t('늘 켜진 서버(Oracle) 만들기', 'Set up an always-on server (Oracle)')}</li>
+          <li>{t('맥 앱에서 확인만: ⋯ 메뉴의 「Finder에서 보기」, Safari에서 오른쪽 사이드바 고르기 상자 모양', 'Check in the Mac app only: "Show in Finder" in the ⋯ menu, and how the right sidebar select box looks in Safari')}</li>
+          <li>{t('맥미니에서 한 번에 설치 돌리기', 'Run the one-step install on the Mac mini')}</li>
         </ul>
       </Section>
     </>
