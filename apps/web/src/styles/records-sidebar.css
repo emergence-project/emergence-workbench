@@ -10,7 +10,7 @@
 .records-second.picking { background: var(--bg-hover); }
 .records-second.picking .records-count { color: var(--text); font-weight: var(--fw-strong); }
 /* 넓은 기록 화면 (11/29 결정 「기록 화면도 오른쪽 기록 칸과 같은 목록 하나로」): 같은 둘째 줄을 머리 높이로 두고 끝에 ＋ 맡기기 */
-.records-second.wide { height: 44px; padding: 0 var(--sp-4); border-bottom: 1px solid var(--line); }
+.records-second.wide { height: var(--head-h); padding: 0 var(--sp-4); border-bottom: 1px solid var(--line); }
 .records-second.wide .records-count { font-size: var(--fs-sm); }
 .records-second .records-delegate { margin-left: var(--sp-2); }
 .records-list.wide { padding: var(--sp-3) var(--sp-4); }

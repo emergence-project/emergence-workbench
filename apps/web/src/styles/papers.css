@@ -5,7 +5,7 @@
 /* 정보 창을 열어 본문이 좁아지면 머리줄을 두 줄로: 위 왼쪽 무엇 · 오른쪽 보기, 아래 정렬 (정렬이 보기 버튼을 덮지 않게) */
 .stage.pl > .pane { container: pl-pane / inline-size; }
 @container pl-pane (max-width: 760px) {
-  .pl .pane-head.lib-head { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--sp-2); height: auto; min-height: 44px; padding-block: var(--sp-2); }
+  .pl .pane-head.lib-head { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--sp-2); height: auto; min-height: var(--head-h); padding-block: var(--sp-1); }
   .pl .lib-head-mid { justify-self: end; }
   .pl .lib-head-right { grid-column: 1 / -1; justify-content: flex-start; }
   .pl .lib-head-right:empty { display: none; }
