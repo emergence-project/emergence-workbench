@@ -46,7 +46,7 @@ test('the default CI scope has unique screen names, no other sample, and exactly
   assert.ok(screens.length > 0)
   assert.equal(new Set(screens.map(([name]) => name)).size, screens.length)
   assert.ok(screens.every(([name]) => !name.startsWith('subjects-')))
-  assert.deepEqual(screens.filter(([name]) => screenScheme(defaults.theme, name) === 'dark').map(([name]) => name), ['dark-about-info', 'dark-task-report-info', 'dark-topic', 'dark-note-info'])
+  assert.deepEqual(screens.filter(([name]) => screenScheme(defaults.theme, name) === 'dark').map(([name]) => name), ['dark-knowledge-note', 'dark-about-info', 'dark-task-report-info', 'dark-topic', 'dark-note-info'])
   assert.ok(selectScreens('subjects').length > 0)
   assert.ok(selectScreens('subjects').every(([name]) => name.startsWith('subjects-')))
   assert.ok(screens.every(([name]) => screenScheme('light', name) === 'light'))
@@ -72,7 +72,7 @@ test('the actual CI capture command selects the same bounded default scope', () 
   const options = parseShotOptions(command.split(/\s+/).slice(2), {})
   assert.deepEqual(options, { viewport: { width: 1200, height: 735 }, theme: 'mixed', sample: 'default', lang: 'ko', scale: 2, help: false })
   assert.deepEqual(selectScreens(options.sample), selectScreens(parseShotOptions([], {}).sample))
-  assert.equal(selectScreens(options.sample).filter(([name]) => screenScheme(options.theme, name) === 'dark').length, 4)
+  assert.equal(selectScreens(options.sample).filter(([name]) => screenScheme(options.theme, name) === 'dark').length, 5)
 })
 
 test('--lang en captures the English sample', () => {

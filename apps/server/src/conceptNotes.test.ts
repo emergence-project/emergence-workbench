@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
 import { createConceptMd, inlineCites, listConceptMd, parseMacros, readConceptMemo, readConceptMd, setConceptChecked, setConceptLocked, splitFrontmatter, unfinishedReasons } from './conceptNotes.js'
@@ -152,6 +153,20 @@ describe('개념노트 API', () => {
     const s = (await app.inject({ url: '/api/concepts/planar-graph/sources' })).json()
     expect(s.cited).toEqual(['ipsumListColoringPlanar2015'])
     expect(s.sources.map((e: { key: string; year?: string }) => [e.key, e.year])).toEqual([['ipsumListColoringPlanar2015', '2015'], ['doeStructurePlanar2004', '2004']])
+  })
+
+  it('고친 때 (11/30 8e): 라이브러리가 git이면 마지막 커밋과 커밋하지 않은 고침, 아니면 비움', async () => {
+    expect((await app.inject({ url: '/api/concepts/planar-graph/last' })).json()).toEqual({ commit: null, uncommitted: false })
+    expect((await app.inject({ url: '/api/concepts/..%2Fsecret/last' })).statusCode).toBe(400)
+    const lib = path.join(tmp, 'library')
+    const g = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Claude', '-c', 'user.email=claude@agents.emergence-workbench', '-c', 'commit.gpgsign=false', ...args], { cwd: lib })
+    g('init', '-q', '-b', 'main'); g('add', '-A'); g('commit', '-qm', '처음')
+    const last = (await app.inject({ url: '/api/concepts/planar-graph/last' })).json()
+    expect(last.commit.authors).toEqual([{ name: 'Claude', agent: true }])
+    expect(last.uncommitted).toBe(false)
+    fs.appendFileSync(path.join(lib, 'concepts', 'planar-graph.md'), '\nMore.\n')
+    expect((await app.inject({ url: '/api/concepts/planar-graph/last' })).json().uncommitted).toBe(true)
+    fs.rmSync(path.join(lib, '.git'), { recursive: true, force: true })
   })
 
   it('본문 고치기: 머리말 글자는 그대로, 잠긴 노트·바깥에서 바뀐 파일은 고치지 않는다', async () => {
