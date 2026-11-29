@@ -234,7 +234,7 @@ export function Next() {
           <li>{t('피드백 화면의 "확인 필요"', '"Needs review" on the Feedback screen')}</li>
           <li>{t('구글 연결용 클라이언트를 설정에 넣기', 'Enter the client for the Google connection in Settings')}</li>
           <li>{t('작업 탭 첫 시험 (맥에서 읽기만 하는 일 하나를 맡겨 보기)', 'First trial of the Work tab (delegate one read-only task on the Mac)')}</li>
-          <li>{t('늘 켜진 서버(Oracle) 만들기', 'Set up an always-on server (Oracle)')}</li>
+          <li>{t('서버 맥(맥미니)에 앱을 서비스로 두기', 'Keep the app running as a service on the server Mac (Mac mini)')}</li>
           <li>{t('맥 앱에서 확인만: ⋯ 메뉴의 「Finder에서 보기」, Safari에서 오른쪽 사이드바 고르기 상자 모양', 'Check in the Mac app only: "Show in Finder" in the ⋯ menu, and how the right sidebar select box looks in Safari')}</li>
           <li>{t('맥미니에서 한 번에 설치 돌리기', 'Run the one-step install on the Mac mini')}</li>
         </ul>
