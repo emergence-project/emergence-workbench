@@ -23,6 +23,7 @@ export function SetRow({ ui, item, name, desc, note, children, className }: { ui
  * 「저장」을 눌러야 적용되는 창 안의 켬 · 끔은 체크 상자 그대로. `text`를 주면 스위치 오른쪽에 이름을 붙이고, 이름을 눌러도 바뀐다.
  */
 export function Switch({ on, onChange, label, text, disabled, ui }: { on: boolean; onChange(on: boolean): void; label?: string; text?: ReactNode; disabled?: boolean; ui?: string }) {
+  // `label`은 `text`가 있어도 그 스위치의 이름이 된다 (같은 글자 「자동」이 여럿인 줄에서 어느 줄의 것인지 알리게)
   const button = <button type="button" role="switch" className="switch" aria-checked={on} aria-label={label} disabled={disabled} data-ui={ui} onClick={() => onChange(!on)} />
   return text ? <label className={`switch-field${disabled ? ' off' : ''}`}>{button}{text}</label> : button
 }

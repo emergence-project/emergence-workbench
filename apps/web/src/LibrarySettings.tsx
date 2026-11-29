@@ -52,7 +52,7 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
           <SetRow ui="라이브러리 경로" name={t('경로', 'Path')}
             desc={info?.path ? <ReadOnlyPath label={t('라이브러리 경로', 'Library path')} path={info.path} />
               : !loaded ? t('라이브러리를 읽는 중…', 'Reading the library…') : info ? t('라이브러리 폴더가 연결되지 않았습니다.', 'No library folder is linked.') : t('라이브러리 경로를 확인할 수 없습니다.', 'Couldn\'t find the library path.')}>
-            <span className="nowrap" title={t('앱 설정 파일 config.yaml의 library:', 'library: in the app settings file config.yaml')}><LibraryLink /></span>
+            <span className="nowrap tip-end" data-tip={t('앱 설정 파일 config.yaml의 library:', 'library: in the app settings file config.yaml')}><LibraryLink /></span>
           </SetRow>
           {info?.path && <SetRow ui="라이브러리 Git 상태" name="Git" desc={!loaded ? t('Git 상태를 확인하는 중…', 'Checking Git status…') : <GitState repo={repo} />} />}
         </div>
@@ -62,7 +62,8 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
         <div className="sec-head"><h2>{t('지식', 'Knowledge')}</h2></div>
         <p className="set-desc">{t('개념노트는 라이브러리의 ', 'Concept notes are kept in Git in the library\'s ')}<code>concepts/</code>{t('에 Git으로 보관합니다.', '.')}</p>
         <div className="set-rows">
-          <SetRow ui="개념노트 수" name={t('개념노트', 'Concept notes')}>{conceptTotal !== undefined && <span className="muted">{t(`${conceptTotal}개`, plural(conceptTotal, 'note'))}</span>}</SetRow>
+          {/* 수를 읽은 뒤에만 줄을 그린다 (그 전에 빈 값의 줄을 두지 않는다) */}
+          {conceptTotal !== undefined && <SetRow ui="개념노트 수" name={t('개념노트', 'Concept notes')}><span className="muted">{t(`${conceptTotal}개`, plural(conceptTotal, 'note'))}</span></SetRow>}
           {info && <SetRow ui="Obsidian Study" name="Obsidian Study" desc={info.study ? <ReadOnlyPath label={t('Obsidian Study 경로', 'Obsidian Study path')} path={info.study} /> : t('연결되지 않았습니다.', 'Not linked.')}>
             {info.study && <span className="muted nowrap">{t('읽기 전용 원본', 'Read-only source')}</span>}
           </SetRow>}
@@ -79,7 +80,7 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
         <div className="sec-head"><h2>{t('그림', 'Figures')}</h2></div>
         <p className="set-desc">{t('tikz · svg 원본과 작은 그림(한 장 1MB 아래)은 Git으로 보관합니다.', 'tikz and svg sources and small figures (under 1 MB each) are kept in Git.')}</p>
         <div className="set-rows">
-          <SetRow ui="그림 수" name={t('보관한 그림', 'Stored figures')}>{figures && <span className="muted">{t(`공용 ${figures.store.library}개 · 프로젝트 ${figures.store.projects}곳에 ${figures.store.inProjects}개`, `${figures.store.library} shared · ${figures.store.inProjects} in ${plural(figures.store.projects, 'project')}`)}</span>}</SetRow>
+          {figures && <SetRow ui="그림 수" name={t('보관한 그림', 'Stored figures')}><span className="muted">{t(`공용 ${figures.store.library}개 · 프로젝트 ${figures.store.projects}곳에 ${figures.store.inProjects}개`, `${figures.store.library} shared · ${figures.store.inProjects} in ${plural(figures.store.projects, 'project')}`)}</span></SetRow>}
           {['iCloud', 'Google Drive'].map((cloud) => (
             <SetRow key={cloud} ui="그림 폴더 연결" item={cloud} className="library-cloud-row" name={cloud} desc={t('연결 안 함', 'Not linked')}>
               <span className="tip-end" data-tip={t('사진 · 스캔 폴더 연결은 나중에 지원합니다', 'Linking photo and scan folders is coming later')}>

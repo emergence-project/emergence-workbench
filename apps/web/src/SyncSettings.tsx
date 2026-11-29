@@ -69,14 +69,14 @@ export function SyncSettings() {
             {!on && <div className="set-desc muted">{t('이 앱에서는 하지 않습니다(개발용 예제 모드이거나 앱 사본이 아님).', 'This app does not do this (sample mode, or not an app checkout).')}</div>}
             {warn && <div className="sync-warn">{warn}</div>}
           </div>
-          <SyncPick kind={row.kind} c={c} disabled={!on} onSave={(p) => save(row.kind, p)} />
+          <SyncPick kind={row.kind} name={row.name(admin)} c={c} disabled={!on} onSave={(p) => save(row.kind, p)} />
         </div>
       })}
     </div>
   )
 }
 
-function SyncPick({ kind, c, disabled, onSave }: { kind: SyncKind; c: SyncChoice; disabled: boolean; onSave(p: Partial<SyncChoice>): void }) {
+function SyncPick({ kind, name, c, disabled, onSave }: { kind: SyncKind; name: string; c: SyncChoice; disabled: boolean; onSave(p: Partial<SyncChoice>): void }) {
   const presets = SYNC_PRESETS[kind]
   const custom = !presets.includes(c.every)
   const [own, setOwn] = useState(custom)
@@ -96,7 +96,7 @@ function SyncPick({ kind, c, disabled, onSave }: { kind: SyncKind; c: SyncChoice
   const after = kind === 'publish' ? t(' 뒤', '') : ''
   return <div className="sync-pick">
     {/* 수동 | 자동은 누르면 바로 적용되는 켬 · 끔이라 스위치 「자동」 (11/29 결정 안 A). 끄면 수동 */}
-    <Switch on={auto} text={t('자동', 'Auto')} disabled={disabled} ui="수동 자동" onChange={(on) => onSave({ mode: on ? 'auto' : 'manual' })} />
+    <Switch on={auto} text={t('자동', 'Auto')} label={t(`${name} 자동`, `${name}: auto`)} disabled={disabled} ui="수동 자동" onChange={(on) => onSave({ mode: on ? 'auto' : 'manual' })} />
     <div className={`segmented small${auto ? '' : ' off'}`} role="radiogroup" aria-label={t('간격', 'Interval')} data-ui="간격">
       {presets.map((p) => <button key={p} role="radio" aria-checked={auto && !own && c.every === p} className={!own && c.every === p ? 'on' : ''} disabled={disabled || !auto}
         onClick={() => { setOwn(false); onSave({ every: p }) }}>{syncEveryLabel(p, ko)}{after}</button>)}

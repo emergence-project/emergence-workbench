@@ -221,7 +221,7 @@ function McpRow({ a, onSaved }: { a: SetupView['agents'][number]; onSaved(messag
   return (
     <Row ok={a.registered || !!a.at} optional name={a.name} sub="MCP" ui={MCP_UI[a.key]}
       action={(copy || (!a.registered && a.installed)) && <>
-        {copy && <CopyButton text={copy} tip onSaved={onSaved} />}
+        {copy && <CopyButton text={copy} tip label={t(`${a.name} 명령 복사`, `Copy the ${a.name} command`)} onSaved={onSaved} />}
         {!a.registered && a.installed && <button className="btn" disabled={connect.isPending} onClick={() => connect.mutate()}>{connect.isPending ? t('연결하는 중…', 'Connecting…') : t('연결', 'Connect')}</button>}
       </>}>
       {connect.error && <span className="error-text">{connect.error.message} </span>}

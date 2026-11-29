@@ -44,7 +44,7 @@ export function PhoneSettings() {
       {/* 켜기 · 끄기 버튼 대신 스위치 (11/29 결정 안 A): 이름은 폰에서 보기, 켜짐이면 켠 스위치. 긴 설명은 소개 › 설정 › 폰에서 보기 */}
       <div className="set-row">
         <div>
-          <div className="set-name">{t('폰에서 보기', 'On your phone')}</div>
+          <div className="set-name">{t('이 맥을 폰에서 열기', 'Open this Mac on your phone')}</div>
           <div className="set-desc">
             {busy && !st.on ? t('켜는 중…', 'Turning on…') : t(`Tailscale로 이어진 내 기기(${st.login ?? '같은 계정'})에서만 열립니다.`, `Opens only on your devices linked by Tailscale (${st.login ?? 'same account'}).`)}
           </div>
