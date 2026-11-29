@@ -347,6 +347,8 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
       const k = topicKey(target)
       const hit = data?.topics.find((t) => t.names.includes(k))
       if (hit) go({ page: 'library', topic: hit.key })
+      // 아직 없는 노트: 그 이름의 화면으로 (11/30 결정 2 B)
+      else go(rid ? { page: 'concept', rid, id: target } : { page: 'library', topic: target })
     }).catch(() => {})
   }
 

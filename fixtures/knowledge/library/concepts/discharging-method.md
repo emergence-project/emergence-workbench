@@ -9,7 +9,7 @@ Give each vertex of a triangulation the charge $\deg v - 6$ and move charge alon
 $$
 \sum_{v} (\deg v - 6) = -12 .
 $$
-The total charge is negative.
+The total charge is negative, which drives the [[Planar map coloring]] proofs.
 
 ## 성질
 

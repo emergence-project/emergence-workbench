@@ -85,7 +85,8 @@ export function followLink(rid: string, e: React.MouseEvent): void {
     return
   }
   if (!target) return
-  void conceptsApi.resolve(target).then((r) => { if (r) go({ page: 'concept', rid, id: r.id }) }).catch(() => {})
+  // 없는 이름이면 그 이름으로 개념노트 탭을 연다: 탭이 「아직 없는 노트」 화면을 보인다 (11/30 결정 2 B)
+  void conceptsApi.resolve(target).then((r) => go({ page: 'concept', rid, id: r?.id ?? target })).catch(() => {})
 }
 
 /**

@@ -1,0 +1,122 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { beforeAll, describe, expect, it } from 'vitest'
+import YAML from 'yaml'
+import type { ConceptMissing, ConceptRelinked, ConceptRelinkUndone } from '@rw/core/contract/concepts'
+import { firstSentence } from './knowledge.js'
+import { bodyHash } from './conceptNotes.js'
+import { relinkBody, relinkRaw } from './conceptRelink.js'
+import { topicKey } from './knowledge.js'
+import { app, repo, tmp, useSampleApp } from './testkit.js'
+
+useSampleApp()
+const LONG = 'A sentence with enough actual prose to pass the forty character empty note threshold.'
+let lib: string
+const file = (id: string) => path.join(lib, 'concepts', `${id}.md`)
+const note = (id: string, extra: Record<string, unknown>, body: string) => fs.writeFileSync(file(id), `---\n${YAML.stringify({ title: id, ...extra })}---\n${body}`)
+const missing = async (name: string) => {
+  const r = await app.inject({ url: `/api/concepts/missing?name=${encodeURIComponent(name)}` })
+  expect(r.statusCode).toBe(200)
+  return r.json<ConceptMissing>()
+}
+const hashes = (m: ConceptMissing) => Object.fromEntries(m.concepts.map((c) => [c.id, c.hash]))
+
+beforeAll(() => {
+  lib = path.join(tmp, 'relink-library')
+  fs.mkdirSync(path.join(lib, 'concepts'), { recursive: true })
+  note('kempe-chain-md', { title: 'Kempe chain', aliases: ['Kempe chains'] }, `## Definition\n\nA Kempe chain is a maximal connected two-colored subgraph. It is used in $1.5$ proofs.\n`)
+  note('planar', { title: 'Planar', checked: { at: '2026-10-01', hash: bodyHash(`${LONG} A [[Kempe recoloring]] step and [[Kempe recoloring|that move]] and [[Kempe recoloring#Proof]].`) } },
+    `${LONG} A [[Kempe recoloring]] step and [[Kempe recoloring|that move]] and [[Kempe recoloring#Proof]].`)
+  note('coloring', { title: 'Coloring', related: ['Kempe recoloring', 'Planar'] }, `${LONG} Only the front matter links here.`)
+  note('frozen', { title: 'Frozen', locked: true }, `${LONG} [[Kempe recoloring]]`)
+  note('elsewhere', { title: 'Elsewhere' }, `${LONG} [[Other ghost]]`)
+  fs.mkdirSync(path.join(repo, 'workbench/notes/relink-uses'), { recursive: true })
+  fs.writeFileSync(path.join(repo, 'workbench/notes/relink-uses/note.yaml'), 'name: Relink uses\n')
+  fs.writeFileSync(path.join(repo, 'workbench/notes/relink-uses/note.md'), 'We recolor along a [[Kempe recoloring]] path.\n')
+  app.registry.setLibrary(lib)
+})
+
+describe('링크 바꾸기 (글)', () => {
+  const key = topicKey('Kempe recoloring')
+  it('보이는 글은 그대로, 절은 버리지 않고, 코드 · 그림은 건드리지 않는다', () => {
+    expect(relinkBody('[[Kempe recoloring]] [[kempe  Recoloring|alias]] [[Kempe recoloring#Sec]] [[Kempe recoloring#Sec|al]]', key, 'Kempe chain').text)
+      .toBe('[[Kempe chain|Kempe recoloring]] [[Kempe chain|alias]] [[Kempe chain#Sec|Kempe recoloring]] [[Kempe chain#Sec|al]]')
+    // 경로 꼴은 이름만 보이는 글로
+    expect(relinkBody('[[Concepts/Kempe recoloring.md]]', key, 'Kempe chain').text).toBe('[[Kempe chain|Kempe recoloring]]')
+    expect(relinkBody('![[Kempe recoloring]] `[[Kempe recoloring]]`\n```\n[[Kempe recoloring]]\n```\n[[Other]]', key, 'K').count).toBe(0)
+  })
+  it('머리말 related의 이름도 새 제목으로, 다른 칸과 본문 바이트는 그대로', () => {
+    const raw = '---\ntitle: X\nrelated:\n  - "[[Kempe recoloring]]"\n  - Planar\naliases: [Y]\n---\nBody [[Kempe recoloring]]\n'
+    const next = relinkRaw(raw, 'x', key, 'Kempe chain')
+    expect(YAML.parse(next.split('---\n')[1]!)).toEqual({ title: 'X', related: ['[[Kempe chain]]', 'Planar'], aliases: ['Y'] })
+    expect(next.endsWith('---\nBody [[Kempe chain|Kempe recoloring]]\n')).toBe(true)
+  })
+  it('한 줄 요약은 첫 문장 (수식 안의 마침표는 끝이 아니다)', () => {
+    expect(firstSentence('Graphs with $x.y$ dots. Second one.')).toBe('Graphs with $x.y$ dots.')
+    expect(firstSentence('A graph $G_1$ is **planar** when *drawn* with `code`. Next.')).toBe('A graph $G_1$ is planar when drawn with code.')
+    expect(firstSentence(undefined)).toBe('')
+  })
+})
+
+describe('없는 개념노트 API', () => {
+  it('가리키는 곳은 개념노트와 프로젝트 노트로 세고, 비슷한 노트는 이름 trigram으로', async () => {
+    const m = await missing('Kempe recoloring')
+    expect(m.note).toBeNull()
+    expect(m.concepts.map((c) => c.id)).toEqual(['coloring', 'frozen', 'planar'])
+    expect(m.concepts.find((c) => c.id === 'frozen')!.locked).toBe(true)
+    expect(m.projectNotes).toBe(1)
+    expect(m.similar[0]).toMatchObject({ id: 'kempe-chain-md', title: 'Kempe chain', format: 'md', summary: 'A Kempe chain is a maximal connected two-colored subgraph.' })
+    // 있는 이름(다른 이름)은 그 노트를 돌려준다
+    expect((await missing('Kempe chains')).note?.id).toBe('kempe-chain-md')
+  })
+
+  it('하나라도 그 사이 바뀌었으면 409로 아무것도 쓰지 않는다', async () => {
+    const m = await missing('Kempe recoloring')
+    // 맨 끝에 대 보는 노트(planar)가 바뀌어도 앞 노트(coloring)는 쓰지 않는다: 쓰기 전에 모두 대 본다
+    const before = fs.readFileSync(file('coloring'), 'utf8')
+    const planar = fs.readFileSync(file('planar'), 'utf8')
+    fs.appendFileSync(file('planar'), '\nedited elsewhere\n')
+    const r = await app.inject({ method: 'POST', url: '/api/concepts/relink', payload: { from: 'Kempe recoloring', to: 'kempe-chain-md', notes: hashes(m) } })
+    expect(r.statusCode).toBe(409)
+    expect(fs.readFileSync(file('coloring'), 'utf8')).toBe(before)
+    fs.writeFileSync(file('planar'), planar)
+  })
+
+  it('잠긴 노트는 건너뛰고, 확인함은 다시 적지 않고, 되돌리기는 그 사이 바뀐 노트를 건너뛴다', async () => {
+    const m = await missing('Kempe recoloring')
+    const original = { planar: fs.readFileSync(file('planar'), 'utf8'), coloring: fs.readFileSync(file('coloring'), 'utf8'), frozen: fs.readFileSync(file('frozen'), 'utf8') }
+    const r = await app.inject({ method: 'POST', url: '/api/concepts/relink', payload: { from: 'Kempe recoloring', to: 'kempe-chain-md', notes: hashes(m) } })
+    expect(r.statusCode).toBe(200)
+    const out = r.json<ConceptRelinked>()
+    expect(out).toMatchObject({ title: 'Kempe chain', changed: ['coloring', 'planar'], locked: ['frozen'], unchanged: [], failed: [] })
+    expect(fs.readFileSync(file('frozen'), 'utf8')).toBe(original.frozen)
+    const planar = fs.readFileSync(file('planar'), 'utf8')
+    expect(planar).toContain('[[Kempe chain|Kempe recoloring]] step and [[Kempe chain|that move]] and [[Kempe chain#Proof|Kempe recoloring]].')
+    expect(YAML.parse(planar.split('---\n')[1]!).checked.hash).toBe(YAML.parse(original.planar.split('---\n')[1]!).checked.hash)
+    expect((await app.inject({ url: '/api/concepts/planar' })).json().checked).toBe('changed')
+    expect(fs.readFileSync(file('coloring'), 'utf8')).toContain('- Kempe chain\n')
+    // 프로젝트 노트는 그대로라 아직 가리킨다
+    expect((await missing('Kempe recoloring')).projectNotes).toBe(1)
+    expect((await missing('Kempe recoloring')).concepts.map((c) => c.id)).toEqual(['frozen'])
+
+    // 되돌리기: coloring은 그 사이 또 바뀌어 건너뛴다
+    fs.appendFileSync(file('coloring'), '\nanother edit\n')
+    const u = await app.inject({ method: 'POST', url: '/api/concepts/relink/undo', payload: { undo: out.undo } })
+    expect(u.statusCode).toBe(200)
+    expect(u.json<ConceptRelinkUndone>()).toEqual({ restored: ['planar'], skipped: ['coloring'], failed: [] })
+    expect(fs.readFileSync(file('planar'), 'utf8')).toBe(original.planar)
+    // 한 번 되돌린 표는 다시 쓰지 못한다
+    expect((await app.inject({ method: 'POST', url: '/api/concepts/relink/undo', payload: { undo: out.undo } })).statusCode).toBe(404)
+  })
+
+  it('없는 노트로는 바꾸지 않고, 그 사이 그 이름의 노트가 생겼으면 409', async () => {
+    const m = await missing('Other ghost')
+    // 링크로 쓸 수 없는 제목 · 메모 파일은 받지 않는다
+    note('odd', { title: 'A|B' }, LONG)
+    expect((await app.inject({ method: 'POST', url: '/api/concepts/relink', payload: { from: 'Other ghost', to: 'odd', notes: hashes(m) } })).statusCode).toBe(400)
+    expect((await app.inject({ method: 'POST', url: '/api/concepts/relink', payload: { from: 'Other ghost', to: 'planar', notes: { 'planar.memo': 'x' } } })).statusCode).toBe(400)
+    expect((await app.inject({ method: 'POST', url: '/api/concepts/relink', payload: { from: 'Other ghost', to: 'no-such', notes: hashes(m) } })).statusCode).toBe(404)
+    note('ghost', { title: 'Other ghost' }, LONG)
+    expect((await app.inject({ method: 'POST', url: '/api/concepts/relink', payload: { from: 'Other ghost', to: 'planar', notes: hashes(m) } })).statusCode).toBe(409)
+  })
+})

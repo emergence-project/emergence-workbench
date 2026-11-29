@@ -1259,5 +1259,12 @@
   "프로젝트 작업 목록 접기": "Project task list fold",
   "한 줄 맡긴 일": "One-line delegated task",
   "기록 곳": "Record place",
-  "위로 올린 질문": "Question lifted to the top"
+  "위로 올린 질문": "Question lifted to the top",
+  "없는 개념노트": "Missing concept note",
+  "가리키는 곳": "Linked from",
+  "이 이름으로 만들기": "Create with this name",
+  "비슷한 노트": "Similar notes",
+  "비슷한 노트 줄": "Similar note row",
+  "링크를 이 노트로": "Link to this note",
+  "노트 없는 링크": "Link without a note"
 }

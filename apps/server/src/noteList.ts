@@ -289,3 +289,12 @@ export function projectConceptRefs(wb: Workbench): { names: string[]; ids: strin
   const ids = uniq([...wb.readResearch().concepts, ...all.flatMap((s) => s.concepts)])
   return { names, ids }
 }
+
+/** 이 이름을 [[링크]]한 프로젝트 노트 수 (없는 개념노트 화면의 「가리키는 곳」, 11/30). 이름이 프로젝트 노트 자신이면 세지 않는다 */
+export function notesLinkingName(wb: Workbench, key: (s: string) => string, name: string): number {
+  const want = key(name)
+  if (!want) return 0
+  const all = cachedNoteSources(wb)
+  if (all.some((s) => key(s.row.title) === want || key(s.row.id) === want)) return 0
+  return all.filter((s) => wikiTargets(s.body).some((n) => key(n) === want)).length
+}

@@ -68,6 +68,8 @@ export const DEFAULT_SCREENS = [
   ['knowledge-make', '#/library', '개념노트 만들기 메뉴', '개념노트 만들기'],
   ['knowledge-note', '#/library/t/planargraph', '개념노트'],
   ['knowledge-edit', '#/library/t/planargraph', '개념노트 편집기', '고치기'],
+  // 아직 없는 개념노트 (11/30 결정 2 B): 예제 Discharging method가 링크한 [[Planar map coloring]]. 제목 · 「아직 없는 노트」 · 가리키는 곳 · 만들기 · 비슷한 노트 (다크는 --theme dark로)
+  ['knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 공부 (11/10, 안 A): 지식 사이드바의 「공부」 아래 책 · 강의 하나, 그 고치기 창
   ['study', '#/library/study/graph-theory', '장 표'],
   ['study-edit', '#/library/study/graph-theory', '책 · 강의 창', '책 · 강의 고치기'],
@@ -251,6 +253,8 @@ export const DEFAULT_SCREENS = [
   // 종료 창 (11/11): 답을 고르면 그 답이 기대는 성립한 주장이 줄마다 나오고, 줄마다 승인 · 수정 · 기각. 결정을 기다리는 흐름이라 방향 보고의 「종료」로 연다
   ['problem-close', '#/r/{rid}/problems/greedy-five-colors?view=list', '근거 주장', ['종료', '[data-ui="흐름의 답 고르기"] button:text-matches("^(아니오|No)$")']],
   ['problem-edit', '#/r/{rid}/problems/torus-seven-colors?view=list', '흐름 창', '흐름 수정'],
+  // 프로젝트의 개념노트 탭으로 연 없는 이름 (11/30 결정 2 B): 탭이 늘어 앞 화면의 기억을 바꾸지 않게 맨 끝
+  ['concept-tab-missing', '#/r/{rid}/c/Planar%20map%20coloring', '비슷한 노트 줄'],
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패
@@ -268,6 +272,7 @@ export const PHONE_SCREENS = [
   ['phone-project', '#/r/{rid}', '작업 화면'],
   ['phone-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 본문'],
   ['phone-feedback', '#/feedback', '피드백 표'],
+  ['phone-knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 메모 시트는 주소만 바꿔서는 닫히지 않아 뒤 화면을 덮는다: 맨 끝에 둔다
   ['phone-memo', '#/projects/{rid}', '폰 메모 시트', '[data-ui="폰 메모 버튼"]'],
 ]

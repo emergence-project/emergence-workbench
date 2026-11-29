@@ -1,9 +1,9 @@
 // ---------- 개념노트 (Markdown, shared-library/concepts/*.md, 서버 conceptNotes.ts) ----------
-import type { ConceptBib, ConceptBrief, ConceptSearch, ConceptLinks, ConceptList, ConceptMacros, ConceptMd, ConceptMemo, ConceptMemoBody, ConceptResolved, ConceptRows, ConceptSources, ConceptSubjects, ConceptUsage, ConceptBodyBody, ConceptFlagBody, ConceptReviewBody, ConceptCheck, ConceptIssue, ConceptSort } from '@rw/core/contract/concepts'
+import type { ConceptBib, ConceptBrief, ConceptSearch, ConceptLinks, ConceptList, ConceptMacros, ConceptMd, ConceptMemo, ConceptMemoBody, ConceptResolved, ConceptRows, ConceptSources, ConceptSubjects, ConceptUsage, ConceptBodyBody, ConceptFlagBody, ConceptReviewBody, ConceptCheck, ConceptIssue, ConceptSort, ConceptMissing, ConceptRelinkBody, ConceptRelinked, ConceptRelinkUndoBody, ConceptRelinkUndone } from '@rw/core/contract/concepts'
 import { enc, json, req, send } from './http'
 import type { RepoInfo } from './research'
 
-export type { CheckState, ConceptMd, ConceptSource, ConceptSources, ConceptRow, ConceptIssue, ConceptCheck, ConceptSort, ConceptTableRow, ConceptMemo, ConceptUse, IdCount, ConceptBrief } from '@rw/core/contract/concepts'
+export type { CheckState, ConceptMd, ConceptSource, ConceptSources, ConceptRow, ConceptIssue, ConceptCheck, ConceptSort, ConceptTableRow, ConceptMemo, ConceptUse, IdCount, ConceptBrief, ConceptMissing, ConceptSimilar, ConceptLinker } from '@rw/core/contract/concepts'
 
 export const conceptsApi = {
   read: (id: string) => req(`/api/concepts/${enc(id)}`).then((r) => json<ConceptMd>(r)),
@@ -35,6 +35,11 @@ export const conceptsApi = {
   /** 본문에서 찾기 (지식 첫 화면 찾기 칸): 낱말이 모두 든 노트와 그 줄 */
   search: (q: string, limit = 5) => req(`/api/concepts/search?q=${enc(q)}&limit=${limit}`).then((r) => json<ConceptSearch>(r)).then((r) => r.items),
   links: (id: string) => req(`/api/concepts/${enc(id)}/links`).then((r) => json<ConceptLinks>(r)),
+  /** 없는 개념노트 화면: 가리키는 개념노트(hash) · 프로젝트 노트 수 · 비슷한 노트 (11/30) */
+  missing: (name: string) => req(`/api/concepts/missing?name=${enc(name)}`).then((r) => json<ConceptMissing>(r)),
+  /** 「링크를 이 노트로」: notes는 읽을 때 받은 {id: hash} 전부 (하나라도 바뀌었으면 409) */
+  relink: (body: ConceptRelinkBody) => req('/api/concepts/relink', send('POST', body)).then((r) => json<ConceptRelinked>(r)),
+  undoRelink: (undo: string) => req('/api/concepts/relink/undo', send('POST', { undo } satisfies ConceptRelinkUndoBody)).then((r) => json<ConceptRelinkUndone>(r)),
 }
 
 export interface ConceptListQuery { subjectPrefix?: string; issue?: ConceptIssue; check?: ConceptCheck; ids?: string[]; sort?: ConceptSort; dir?: 'asc' | 'desc'; q?: string; subject?: string; filter?: 'all' | 'unfinished' | 'checked'; showEmpty?: boolean; offset?: number; limit?: number }

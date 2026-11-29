@@ -9,6 +9,7 @@ import { ISSUE_SQL, type ConceptFilter, type ListQuery } from '../conceptIndex.j
 import { conceptBrief, conceptChecks, directConceptProjects } from '../conceptBrief.js'
 import { conceptSources } from '../conceptSources.js'
 import { conceptUsage } from '../conceptUsage.js'
+import { missingConcept, relinkConcepts, undoRelink } from '../conceptRelink.js'
 import { conceptAsset, inlineCites, writeConceptBody, readConceptMd, readConceptMemo, readMacros, setConceptChecked, setConceptLocked, setConceptReview, writeConceptMemo } from '../conceptNotes.js'
 import { contentTypeOf } from '../materials.js'
 import { libraryBibEntries } from '../papers.js'
@@ -54,6 +55,15 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
   app.get<{ Querystring: ListQs }>('/api/concepts/subjects', replies(C.ConceptSubjects), async (req): Promise<C.ConceptSubjects> => ({ subjects: ctx.conceptIndex() ? index().subjects(listQuery(req.query)) : [] }))
   /** [[이름]]이 가리키는 노트 (없으면 null) */
   app.get<{ Querystring: { name?: string } }>('/api/concepts/resolve', replies(C.ConceptResolved), async (req): Promise<C.ConceptResolved> => ({ note: index().resolve(String(req.query.name ?? '')) }))
+  /** 없는 개념노트 화면 (11/30 결정 2 B): 가리키는 개념노트(hash와 함께) · 프로젝트 노트 수 · 비슷한 노트 */
+  app.get<{ Querystring: { name?: string } }>('/api/concepts/missing', replies(C.ConceptMissing), async (req): Promise<C.ConceptMissing> => missingConcept(registry, index(), registry.libraryPath, String(req.query.name ?? '')))
+  /** 「링크를 이 노트로」: 가리키는 개념노트의 [[from]]을 to 노트로. 받은 hash를 모두 대 보고 하나라도 다르면 409로 아무것도 쓰지 않는다 */
+  app.post('/api/concepts/relink', replies(C.ConceptRelinked), async (req): Promise<C.ConceptRelinked> => {
+    const body = parseBody(C.ConceptRelinkBody, req.body)
+    return relinkConcepts(registry.libraryPath, ctx.conceptIndex(), body)
+  })
+  /** 알림의 「되돌리기」: 바꾼 노트를 원래 글로 (그 사이 또 바뀐 노트는 건너뜀) */
+  app.post('/api/concepts/relink/undo', replies(C.ConceptRelinkUndone), async (req): Promise<C.ConceptRelinkUndone> => undoRelink(registry.libraryPath, ctx.conceptIndex(), parseBody(C.ConceptRelinkUndoBody, req.body).undo))
   /** 개념노트 규칙: 공유 라이브러리 README의 개념노트 절 (MCP rules 도구가 모아 준다). 라이브러리가 없으면 null */
   app.get('/api/concepts/rules', replies(C.ConceptRules), async (): Promise<C.ConceptRules> => ({ rules: conceptRules(registry.libraryPath) }))
   /** 본문 찾기 (에이전트 입구 search_library): 모든 낱말이 든 노트와, 낱말이 있는 줄·그 줄의 절 제목 */

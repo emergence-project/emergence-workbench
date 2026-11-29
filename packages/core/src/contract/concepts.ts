@@ -63,6 +63,8 @@ export const ConceptRow = z.object({
   unfinished: z.array(z.string()),
   checked: CheckState,
   locked: z.boolean(),
+  /** 한 줄 요약: 본문 첫 문단의 첫 문장 (없으면 칸이 없다, 11/30 없는 개념노트 화면의 「비슷한 노트」) */
+  summary: z.string().optional(),
 }).strict()
 export const ConceptTableRow = ConceptRow.extend({
   sources: z.number(),
@@ -83,6 +85,39 @@ export const ConceptResolved = z.object({ note: ConceptRow.nullable() }).strict(
 export const ConceptRows = z.object({ items: z.array(ConceptRow) }).strict()
 /** GET /concepts/:id/links: 나가는 링크 · 들어오는 링크 · 노트가 없는 링크 이름 */
 export const ConceptLinks = z.object({ out: z.array(ConceptRow), back: z.array(ConceptRow), missing: z.array(z.string()) }).strict()
+// ---------- 없는 개념노트 (서버 conceptRelink.ts, 11/30 결정 2 B) ----------
+
+/** 그 이름을 [[링크]]한 라이브러리 개념노트 하나. hash는 화면이 「링크를 이 노트로」에 그대로 돌려보낸다 */
+export const ConceptLinker = z.object({ id: z.string(), title: z.string(), locked: z.boolean(), checked: CheckState, hash: z.string() }).strict()
+/** 이름 · 다른 이름이 비슷한 노트 (색인 trigram 5개, 옛 형식 .tex는 제목만 견준다) */
+export const ConceptSimilar = z.object({ id: z.string(), title: z.string(), subject: z.string(), summary: z.string().optional(), format: z.enum(['md', 'tex']) }).strict()
+/** GET /concepts/missing?name=: 없는 이름의 화면. note가 있으면 그 이름은 이미 노트가 있다 (그 노트를 연다) */
+export const ConceptMissing = z.object({
+  name: z.string(),
+  note: ConceptRow.nullable(),
+  /** 가리키는 라이브러리 개념노트 (본문 [[링크]] · 머리말 related) */
+  concepts: z.array(ConceptLinker),
+  /** 가리키는 프로젝트 노트 수 (등록한 연구 모두. 바꾸지 않고 세기만) */
+  projectNotes: z.number(),
+  similar: z.array(ConceptSimilar),
+}).strict()
+/** POST /concepts/relink: from 이름의 링크를 to 노트로. notes는 화면이 읽을 때 받은 {id: hash} 전부 */
+export const ConceptRelinkBody = z.object({ from: z.string().min(1), to: z.string().min(1), notes: z.record(z.string(), z.string()) }).strict()
+export const ConceptRelinked = z.object({
+  /** 링크에 쓴 새 제목 */
+  title: z.string(),
+  changed: z.array(z.string()),
+  /** 잠겨서 그대로 둔 노트 */
+  locked: z.array(z.string()),
+  /** 바꿀 링크가 없던 노트 (코드 안의 [[…]]만 있는 등) */
+  unchanged: z.array(z.string()),
+  failed: z.array(z.object({ id: z.string(), error: z.string() }).strict()),
+  /** 되돌리기 표 (바꾼 노트가 있을 때만, 서버 메모리에 둔다) */
+  undo: z.string().optional(),
+}).strict()
+export const ConceptRelinkUndoBody = z.object({ undo: z.string().min(1) }).strict()
+/** 되돌리기: 그 사이 또 바뀐 노트는 건너뛴다 */
+export const ConceptRelinkUndone = z.object({ restored: z.array(z.string()), skipped: z.array(z.string()), failed: z.array(z.object({ id: z.string(), error: z.string() }).strict()) }).strict()
 /** GET /concepts/search (에이전트 입구 search_library): 낱말이 든 노트와 그 줄 */
 export const ConceptSearch = z.object({
   items: z.array(z.object({ id: z.string(), title: z.string(), hits: z.array(z.object({ line: z.number(), heading: z.string(), text: z.string() }).strict()) }).strict()),
@@ -177,6 +212,13 @@ export type ConceptResolved = z.infer<typeof ConceptResolved>
 export type ConceptRows = z.infer<typeof ConceptRows>
 export type ConceptLinks = z.infer<typeof ConceptLinks>
 export type ConceptSearch = z.infer<typeof ConceptSearch>
+export type ConceptLinker = z.infer<typeof ConceptLinker>
+export type ConceptSimilar = z.infer<typeof ConceptSimilar>
+export type ConceptMissing = z.infer<typeof ConceptMissing>
+export type ConceptRelinkBody = z.input<typeof ConceptRelinkBody>
+export type ConceptRelinked = z.infer<typeof ConceptRelinked>
+export type ConceptRelinkUndoBody = z.input<typeof ConceptRelinkUndoBody>
+export type ConceptRelinkUndone = z.infer<typeof ConceptRelinkUndone>
 export type RuleFile = z.infer<typeof RuleFile>
 export type ConceptRules = z.infer<typeof ConceptRules>
 export type CommonRules = z.infer<typeof CommonRules>
