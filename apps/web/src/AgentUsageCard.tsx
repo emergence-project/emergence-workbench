@@ -1,0 +1,40 @@
+// /usage 카드 (11/30 사용자 승인 시안): 앱이 직접 받아 Claude 계정마다 5시간 · 주간 사용량, 다시 차는 때, 맡은 대화 종류를 보인다.
+// 읽은 때의 값을 그대로 남긴다. 막대 · 시각 모양은 설정 › 계정과 같다(ClaudeAccountsSettings의 LimitBar · when)
+import type { ChatItem } from './api'
+import { LimitBar, ROLE, when } from './ClaudeAccountsSettings'
+import { t } from './i18n'
+import { href } from './router'
+
+type UsageItem = Extract<ChatItem, { kind: 'usage' }>
+
+export function UsageCard({ it, title }: { it: UsageItem; title?: string }) {
+  return (
+    <li className="ac-usage" data-ui="사용량" title={title}>
+      <div className="ac-usage-head"><b>{t('계정별 사용량', 'Usage per account')}</b><span className="muted">{t('에이전트에게 보내지 않음', 'Not sent to the agent')}</span></div>
+      {it.rows ? it.rows.map((r, i) => (
+        <div key={i} className="ac-usage-row">
+          <div className="ac-usage-name">
+            <span>{r.plan ? `${r.name} · ${r.plan}` : r.name}{r.here && <span className="tag">{t('이 대화', 'This chat')}</span>}</span>
+            {r.roles.length > 0 && <span className="muted">{r.roles.map((x) => ROLE[x]()[0]).join(' · ')}</span>}
+          </div>
+          {r.limits && (r.limits.five || r.limits.week) ? (
+            <div className="ac-usage-limits">
+              {r.limits.five && <Line name={t('5시간', '5 hours')} w={r.limits.five} />}
+              {r.limits.week && <Line name={t('이번 주', 'This week')} w={r.limits.week} />}
+            </div>
+          ) : <div className="muted">{t('아직 모름 — 로그인하지 않았거나 Claude Code가 답하지 않았습니다', 'Not known yet — not logged in, or Claude Code did not answer')}</div>}
+        </div>
+      )) : it.error ? <span className="error-text">! {it.error}</span> : <span className="muted">{t('읽는 중…', 'Reading…')}</span>}
+      {it.rows && <a className="a ac-usage-more" href={href({ page: 'settings', part: 'agents' })}>{t('대화 종류마다 계정 고르기는 설정 › 에이전트', 'Pick the account for each kind of chat in Settings › Agents')}</a>}
+    </li>
+  )
+}
+
+function Line({ name, w }: { name: string; w: { used: number; resetsAt?: string } }) {
+  return (
+    <div className="ac-usage-line">
+      <LimitBar name={name} w={w} />
+      {w.resetsAt && <span className="muted">{t(`${when(w.resetsAt)}에 다시 참`, `Resets ${when(w.resetsAt)}`)}</span>}
+    </div>
+  )
+}

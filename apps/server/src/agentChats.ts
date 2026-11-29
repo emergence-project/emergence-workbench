@@ -19,6 +19,7 @@ import type { AppChecks, AppSubmitBody, AppSubmitted, AskAnswer, Attach, Chat, C
 import { newPrRound, notStarted, type AppWork } from './appWorktree.js'
 export { appEnv } from './appWorktree.js'
 import { autoCustom, autoOf } from '@rw/core'
+import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { nothingChanged, sinceText } from './agentAskRestore.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -34,6 +35,9 @@ import { packFile } from './agentTidy.js'
 export { handedAt, IDLE_MS, INTERRUPT_MS, LIVE, lastTouched, TASKS_MS, rowOf, type AgentChatsDeps, type Stored } from './agentChatsBase.js'
 import { CHECK_EVERY_MS, INTERRUPT_MS, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, rowOf, userItem, wireOf } from './agentChatsBase.js'
 import { AgentChatsRun } from './agentChatsRun.js'
+
+/** 앱이 직접 받는 명령: 뒤에 아무 말도 없는 /usage */
+const USAGE_COMMAND = /^\/usage$/
 
 export class AgentChats extends AgentChatsRun {
   list(rid?: string): ChatRow[] {
@@ -109,6 +113,8 @@ export class AgentChats extends AgentChatsRun {
    */
   /** prompt = 에이전트에게 넘길 글이 보일 글과 다를 때 (기록 대화: 보이는 것은 기록 글, 넘기는 것은 지침까지) */
   send(id: string, m: ChatMessageBody, prompt?: string): Chat {
+    // /usage는 앱이 직접 받는다 (11/30): Claude Code가 낸 결과는 대화에 보이지 않아(local_command_output) 에이전트에게 보내지 않는다
+    if (prompt === undefined && USAGE_COMMAND.test(m.text.trim()) && this.deps.accounts?.claude) return this.usage(id)
     const c = this.must(id), s = this.sessions.get(id)
     const p = { prompt: promptFor(c, m, prompt), ...(m.images?.length && { images: m.images }) }
     // 다시 시작을 기다리는 중 (11/29 결정 12): 쉬던 에이전트에 넘기면 새 차례가 시작되어 기다림이 늘어난다.
@@ -448,6 +454,23 @@ export class AgentChats extends AgentChatsRun {
     this.push(c, it)
     void ask({ prompt: sidePrompt(c, q), cwd: this.cwdOf(c) })
       .then((a) => { it.answer = clip(a.trim() || t('(답이 비었습니다)', '(empty answer)'), MAX_TEXT) })
+      .catch((e: Error) => { it.error = clip(e.message, 500) })
+      .finally(() => this.touch(c))
+    return wireOf(c)
+  }
+
+  /**
+   * /usage (11/30 사용자 승인 시안): Claude 계정마다 5시간 · 주간 사용량을 읽어 이 대화에 카드로 남긴다.
+   * 에이전트에게 보내지 않아 일하는 중에도 바로 보이고 차례 · 토큰을 쓰지 않는다
+   */
+  usage(id: string): Chat {
+    const c = this.must(id)
+    const book = this.deps.accounts?.claude
+    if (!book) throw new WorkbenchError(404, t(`${HERE.ko}에서는 계정 사용량을 볼 수 없습니다`, `Account usage is not available on ${HERE.en}`))
+    const it: Extract<ChatItem, { kind: 'usage' }> = { kind: 'usage', at: now() }
+    this.push(c, it)
+    void book.usage(this.deps.runner.usage, c.agent === 'claude-code' ? c.account ?? DEFAULT_ACCOUNT : '')
+      .then((rows) => { it.rows = rows })
       .catch((e: Error) => { it.error = clip(e.message, 500) })
       .finally(() => this.touch(c))
     return wireOf(c)

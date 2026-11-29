@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { afterEach, describe, expect, it } from 'vitest'
-import { claudeLimits, codexLimits, fresh, lastRateLimits, noteClaudeLimit, setLimitsFile } from './agentLimits.js'
+import { claudeLimits, codexLimits, fresh, lastRateLimits, noteClaudeLimit, saveClaudeLimits, setLimitsFile, usageLimits } from './agentLimits.js'
 
 let tmp = ''
 afterEach(() => { setLimitsFile(undefined); if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
@@ -46,6 +46,21 @@ describe('계정 한도', () => {
     fs.writeFileSync(path.join(day, 'rollout-2026-11-10T08-40-01-a.jsonl.zst'), zlib.zstdCompressSync(Buffer.from(`{"type":"session_meta"}\n${line}\n`)))
     expect(codexLimits(tmp)).toMatchObject({ week: { used: 29, resetsAt: new Date(later * 1000).toISOString() } })
     expect(codexLimits(tmp)?.five).toBeUndefined()
+  })
+
+  // /usage (11/30): SDK get_usage 답의 rate_limits (utilization은 0–100, resets_at은 ISO). 계획 한도가 없으면 rate_limits가 null
+  it('Claude /usage 답: 5시간 · 주간을 읽고, 새로 읽은 값으로 바꿔 적는다', () => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-lim-'))
+    setLimitsFile(path.join(tmp, 'agent-limits.json'))
+    const now = new Date('2026-11-30T01:00:00.000Z')
+    const later = new Date(Date.now() + 3600_000).toISOString()
+    const got = usageLimits({ session: {}, rate_limits_available: true, rate_limits: { five_hour: { utilization: 12.34, resets_at: later }, seven_day: { utilization: 41, resets_at: null }, seven_day_opus: null } }, now)
+    expect(got).toEqual({ five: { used: 12.3, resetsAt: later }, week: { used: 41 }, at: now.toISOString() })
+    expect(usageLimits({ rate_limits_available: false, rate_limits: null })).toBeUndefined()
+    expect(usageLimits(undefined)).toBeUndefined()
+    noteClaudeLimit('/acct/c', { status: 'allowed', rateLimitType: 'seven_day', utilization: 0.9 })
+    saveClaudeLimits('/acct/c', got!)
+    expect(claudeLimits('/acct/c')).toMatchObject({ five: { used: 12.3 }, week: { used: 41 } })
   })
 
   it('다시 찬 창은 0으로', () => {

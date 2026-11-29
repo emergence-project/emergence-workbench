@@ -1,5 +1,16 @@
 /** 에이전트 대화 계약의 바탕: 대화 · 항목 · 범위 · 모델 · 목록 줄의 모양 (agentChats.ts에서 나눔, agentChats.ts가 모두 다시 내보낸다) */
 import { z } from 'zod'
+import { ACCOUNT_ROLES, ClaudeAccountRow } from './claudeAccounts.js'
+
+/** /usage 카드의 계정 한 줄: 이름 · 요금제 · 맡은 대화 종류 · 이 대화의 계정인가 · 한도 (못 읽었으면 없음) */
+export const UsageRow = z.object({
+  name: z.string(),
+  plan: z.string().optional(),
+  roles: z.array(z.enum(ACCOUNT_ROLES)),
+  here: z.boolean().optional(),
+  limits: ClaudeAccountRow.shape.limits,
+}).strict()
+export type UsageRow = z.infer<typeof UsageRow>
 
 /** 대화가 고칠 수 있는 단계. read = 읽기만(계산은 허락받고 돌림), notes = 노트 · 기록을 앱 MCP로 고침 */
 export const CHAT_WRITE = ['read', 'notes'] as const
@@ -141,6 +152,11 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * answer가 없고 error도 없으면 답을 기다리는 중
    */
   z.object({ kind: z.literal('side'), at: z.string(), q: z.string(), answer: z.string().optional(), error: z.string().optional() }).strict(),
+  /**
+   * /usage (11/30 사용자 승인 시안): 앱이 직접 받아 Claude 계정마다 5시간 · 주간 사용량을 읽어 보인다. 에이전트에게 보내지 않는다(차례 · 토큰을 쓰지 않음).
+   * rows가 없고 error도 없으면 읽는 중. 읽은 때의 값을 그대로 남긴다
+   */
+  z.object({ kind: z.literal('usage'), at: z.string(), rows: z.array(UsageRow).optional(), error: z.string().optional() }).strict(),
   /**
    * 다른 에이전트의 검토 (11/9 "Claude가 쓰고 Codex가 검토"): 읽기만 하는 Codex가 고친 곳 · 요청 · 마지막 답을 읽고 남긴 글.
    * edits = 본 고친 곳 수, text가 없고 error도 없으면 검토하는 중. auto = 저절로 검토. 넘기기 전에는 대화 에이전트의 맥락에 들지 않는다

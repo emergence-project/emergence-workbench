@@ -1,6 +1,7 @@
 // 에이전트 실행기의 입출력 (실제는 agentRunner.ts의 Claude Agent SDK, 테스트는 가짜). agentChats.ts에서 옮김 (11/20, 구조 래칫)
 import type { ChatEffort, ChatMode, ChatModel, ChatWrite, ImageIn, ModelChoice } from '@rw/core/contract/agentChats'
 import type { Inbox } from './agentInbox.js'
+import type { Limits } from './agentLimits.js'
 
 export type ToolDecision = { allow: true } | { allow: false; message: string }
 
@@ -60,7 +61,8 @@ export type Turn = { prompt: string; images?: ImageIn[] }
 
 /**
  * 실행기. models = 고를 수 있는 모델 (맥의 Claude Code에게 묻는다, 모르면 없음),
- * side = 곁 질문 하나에 작은 모델이 도구 없이 답한다 (prompt에 대화 요약과 질문이 다 들어 있다)
+ * side = 곁 질문 하나에 작은 모델이 도구 없이 답한다 (prompt에 대화 요약과 질문이 다 들어 있다),
+ * usage = 계정 하나(env의 계정 폴더)의 5시간 · 주간 한도를 Claude Code에게 묻는다 (/usage, 토큰을 쓰지 않음)
  */
-export type AgentRunner = ((input: RunInput) => AsyncIterable<RunEvent>) & { models?: () => Promise<ModelChoice[]>; side?: (o: OneShot) => Promise<string>; review?: (o: OneShot) => Promise<string> }
+export type AgentRunner = ((input: RunInput) => AsyncIterable<RunEvent>) & { models?: () => Promise<ModelChoice[]>; side?: (o: OneShot) => Promise<string>; review?: (o: OneShot) => Promise<string>; usage?: (env: Record<string, string>) => Promise<Limits | undefined> }
 /** 한 번 묻기: model · effort = 토론 자리의 모델 · 생각 수준 (없으면 실행기의 기본) */ export type OneShot = { prompt: string; cwd: string; model?: string; effort?: ChatEffort }

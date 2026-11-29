@@ -63,5 +63,5 @@ export function withVersionHead(runner: AgentRunner, lineFor: (input: RunInput) 
       }
     } finally { clearInterval(timer) }
   }
-  return Object.assign(run, { ...(runner.models && { models: runner.models }), ...(runner.side && { side: runner.side }), ...(runner.review && { review: runner.review }) })
+  return Object.assign(run, { ...(runner.models && { models: runner.models }), ...(runner.side && { side: runner.side }), ...(runner.review && { review: runner.review }), ...(runner.usage && { usage: runner.usage }) })
 }

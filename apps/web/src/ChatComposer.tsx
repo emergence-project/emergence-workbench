@@ -90,6 +90,8 @@ const COMMANDS: { cmd: string; label: string; text: string; send?: boolean }[] =
   { cmd: t('/곁', '/btw'), label: t('하던 일을 멈추지 않고 짧게 묻기 (작은 모델이 대화 요약만 보고 답함)', 'Ask a quick side question without interrupting (a small model answers from a summary)'), text: t('/곁 ', '/btw ') },
   { cmd: '/compact', label: t('앞 내용을 요약해 컨텍스트 줄이기', 'Summarize earlier messages to shrink the context'), text: '/compact', send: true },
   { cmd: '/context', label: t('컨텍스트가 무엇에 얼마나 쓰였는지 보기', 'Show what fills the context'), text: '/context', send: true },
+  // 앱이 직접 처리 (11/30, 서버의 agentChats.send): 에이전트에게 보내지 않고 계정마다 사용량 카드를 대화에 붙인다
+  { cmd: '/usage', label: t('계정별 5시간 · 주간 사용량 보기', 'Show 5-hour and weekly usage per account'), text: '/usage', send: true },
 ]
 
 /** 곁 질문이면 묻는 글 (/곁 · /btw 뒤), 아니면 없음 */

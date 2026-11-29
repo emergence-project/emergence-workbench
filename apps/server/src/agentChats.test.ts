@@ -6,6 +6,7 @@ import type { ChatScope } from '@rw/core/contract/agentChats'
 import { AgentChats, briefFor, describeStep, editOf, inScope, judge, promptFor, promptOf, scopeDir, sidePrompt, todosOf, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput, type Turn } from './agentChats.js'
 import { choicesOf, eventsOf, withoutDefault } from './agentRunner.js'
 import { buildApp } from './app.js'
+import { ClaudeAccounts } from './claudeAccounts.js'
 import { fixture } from './testkit.js'
 
 const repo = '/r/proj'
@@ -661,6 +662,21 @@ describe('쓰는 중인 글 · 생각 · 곁 질문', () => {
     const done = chats.get(c.id)
     expect(done.draft).toBeUndefined()
     expect(done.items.filter((i) => i.kind === 'think' || i.kind === 'text').map((i) => (i as { text: string }).text)).toEqual(['17 × 23', '아니요, 소수가 아닙니다.'])
+    chats.stopAll()
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+  // /usage (11/30): 앱이 받아 에이전트에게 보내지 않고, 계정마다 사용량 카드를 대화에 붙인다
+  it('/usage는 에이전트 차례 없이 계정 사용량 카드가 된다', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-chat-usage-'))
+    const claude = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => undefined, home: path.join(dir, 'home') })
+    const chats = new AgentChats({ dir, runner: fake, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, accounts: { claude } })
+    const c = chats.create({ rid: 'p', text: 'hi' })
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    const runs = seen.length
+    chats.send(c.id, { text: ' /usage ' })
+    await vi.waitFor(() => expect(chats.get(c.id).items.find((i) => i.kind === 'usage')).toMatchObject({ rows: [{ roles: ['central', 'feedback', 'app', 'project'], here: true }] }))
+    expect(seen.length).toBe(runs)
+    expect(chats.get(c.id).items.some((i) => i.kind === 'user' && i.text.includes('/usage'))).toBe(false)
     chats.stopAll()
     fs.rmSync(dir, { recursive: true, force: true })
   })
