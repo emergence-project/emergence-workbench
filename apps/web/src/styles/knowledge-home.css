@@ -34,6 +34,7 @@
 .kh-dot { margin-right: var(--sp-2); } /* .turn-dot의 자리. 사용자 차례 수는 .rail-count */
 .kh-h .kh-dot { align-self: center; margin-right: 0; }
 .kh-dot.idle { background: var(--line-strong); }
+.kh-dot.caution { background: var(--s-caution-dot); }
 .kh-hint { font-size: var(--fs-xs); color: var(--text-3); }
 
 /* "개념노트 만들기" 팝업 (맨 위 층) */

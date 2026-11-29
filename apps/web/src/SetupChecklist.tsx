@@ -74,7 +74,7 @@ export function SetupAccounts({ onSaved, onUiRestored }: { onSaved(message: stri
   return (
     <div className="setup" data-ui="시작 준비">
       <div className="setup-ready" data-ui="시작 준비 요약">
-        <span className="set-name">{t('시작 준비', 'Getting started')} <b className={left.length ? 'setup-left' : 'setup-all'}>{done} / {must.length}</b></span>
+        <span className="set-name">{t('시작 준비', 'Getting started')} {left.length ? <b className="setup-left">{done} / {must.length}</b> : <b className="setup-all"><span className="g solved" role="img" aria-label={t('됨', 'Done')} />{done} / {must.length}</b>}</span>
         <span className="setup-desc">{left.length
           ? t(`꼭 할 것 ${['하나', '둘', '셋'][must.length - 1]} 중 ${['하나가', '둘이', '셋이'][left.length - 1]} 남았습니다. 선택 항목은 쓰고 싶을 때만.`, `${left.length} of ${must.length} required steps left. Optional items only if you want them.`)
           : t('꼭 할 것을 모두 마쳤습니다. 선택 항목은 쓰고 싶을 때만.', 'All required steps are done. Optional items only if you want them.')}</span>

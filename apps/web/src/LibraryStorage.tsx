@@ -55,7 +55,7 @@ export function LibraryStorage({ info, git, gitMore, icloud, drive, section }: {
   )
 }
 
-/** 저장 위치 줄의 작은 글 한 줄. idle이면 쓰지 않는 것(회색 점), turn이면 사용자 차례(주황 점) */
-export function StoreLine({ children, idle, turn, title }: { children: ReactNode; idle?: boolean; turn?: boolean; title?: string }) {
-  return <div className="kh-store-sub" title={title}>{(idle || turn) && <span className={`turn-dot kh-dot${idle ? ' idle' : ''}`} aria-hidden />}{children}</div>
+/** 저장 위치 줄의 작은 글 한 줄. idle이면 쓰지 않는 것(회색 점), caution이면 알아 둘 것(노란 점, 11/29: 옮기지 않은 노트는 지금 답할 일이 아니라 주의) */
+export function StoreLine({ children, idle, caution, title }: { children: ReactNode; idle?: boolean; caution?: boolean; title?: string }) {
+  return <div className="kh-store-sub" title={title}>{(idle || caution) && <span className={`turn-dot kh-dot${idle ? ' idle' : ' caution'}`} aria-hidden />}{children}</div>
 }

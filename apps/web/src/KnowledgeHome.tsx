@@ -229,7 +229,7 @@ export function KnowledgeStorage({ info, total }: { info: LibraryInfo; total?: n
   return (
     <LibraryStorage info={info} section="knowledge" git={total !== undefined ? t(`개념노트 ${total}`, `Concept notes ${total}`) : undefined}
       icloud={data?.study
-        ? <><StoreLine>{t('Obsidian Study · 옮기기 전 노트', 'Obsidian Study · notes not yet moved')}</StoreLine>{studyOnly !== undefined && <StoreLine turn={studyOnly > 0}>{t(`옮기지 않은 노트 ${studyOnly}`, `Notes not moved ${studyOnly}`)}</StoreLine>}</>
+        ? <><StoreLine>{t('Obsidian Study · 옮기기 전 노트', 'Obsidian Study · notes not yet moved')}</StoreLine>{studyOnly !== undefined && <StoreLine caution={studyOnly > 0}>{t(`옮기지 않은 노트 ${studyOnly}`, `Notes not moved ${studyOnly}`)}</StoreLine>}</>
         : <StoreLine idle>{t('쓰지 않음', 'Not used')}</StoreLine>}
       drive={<StoreLine idle>{t('쓰지 않음', 'Not used')}</StoreLine>} />
   )

@@ -38,7 +38,10 @@ button.cb-row:hover { background: var(--bg-hover); }
 .cb-mark.ci { border: 2px solid var(--s-progress); }
 .cb-mark.ready { border: 2px solid var(--s-solved); }
 .cb-mark.merged { background: var(--s-solved); }
-.cb-mark.user, .cb-mark.error { background: var(--s-blocked); }
+.cb-mark.user { background: var(--s-blocked); }
+/* 오류 줄: 점은 주의 노랑, 오류 글만 위험 색 (11/29 사용자 결정 「색 경계」. 주황은 내 차례 · 멈춤에만) */
+.cb-mark.error { background: var(--s-caution-dot); }
+.cb-stage.error { color: var(--danger); }
 .cb-mark.held { border: 2px solid var(--s-stopped); }
 .cb-mark.idle { background: var(--s-stopped); }
 .cb-more { align-self: flex-start; margin: 2px 0 0 calc(10px + var(--sp-2) + var(--sp-1)); font-size: var(--fs-xs); }

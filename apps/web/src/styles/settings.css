@@ -28,7 +28,8 @@
 .setup { display: flex; flex-direction: column; }
 .setup-ready { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg-sunken); }
 .setup-left { color: var(--s-blocked); }
-.setup-all { color: var(--s-solved); }
+/* 다 됐으면 청록 점 + 무채색 글자 (11/29 사용자 결정 「색 경계」: 상태 색은 점에만) */
+.setup-all { display: inline-flex; align-items: center; gap: 2px; color: var(--text); }
 .setup-row { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: var(--sp-3); align-items: start; padding: var(--sp-3) var(--sp-4); }
 .setup-row + .setup-row { border-top: 1px solid var(--line); }
 /* 줄 대신 한 줄 알림 (읽는 중 · 읽지 못함) */
