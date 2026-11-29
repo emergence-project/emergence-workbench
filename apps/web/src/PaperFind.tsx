@@ -129,7 +129,7 @@ export function PaperFind({ value, onChange, papers, projects, onSaved }: {
               {drive.map((d) => (
                 <div key={d.file} className="pf-row pf-out">
                   <span className="pf-title">{d.name}</span><span className="pf-meta">{d.folder}{d.id ? ` · ${d.id}` : ''}</span>
-                  <button className="btn small" disabled={!d.id || busy !== null} data-tip={d.id ? undefined : t('PDF에서 arXiv 번호나 DOI를 찾지 못했습니다. 목록의 「＋ 논문 추가」에 끌어다 놓아 주세요', 'No arXiv number or DOI found in the PDF. Drop it on "＋ Add paper" in the list')}
+                  <button className="btn sm" disabled={!d.id || busy !== null} data-tip={d.id ? undefined : t('PDF에서 arXiv 번호나 DOI를 찾지 못했습니다. 목록의 「＋ 논문 추가」에 끌어다 놓아 주세요', 'No arXiv number or DOI found in the PDF. Drop it on "＋ Add paper" in the list')}
                     onClick={() => void add(d.file, () => papersApi.addFile(d.file))}>{busy === d.file ? t('더하는 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</button>
                 </div>
               ))}
@@ -140,7 +140,7 @@ export function PaperFind({ value, onChange, papers, projects, onSaved }: {
               {web.map((w) => (
                 <div key={`${w.source}:${w.id}`} className="pf-row pf-out">
                   <button className="pf-open" title={t('넣기 전에 열어 읽기', 'Open to read before adding')} onClick={() => pick(() => readPaper(w))}><span className="pf-title"><PaperTitle title={w.title} /></span><span className="pf-meta">{shortAuthors(w.authors)}{w.year ? ` · ${w.year}` : ''} · {SOURCE[w.source]}</span></button>
-                  <button className="btn small" disabled={busy !== null} onClick={() => void add(w.id, () => papersApi.add(w.id))}>{busy === w.id ? t('더하는 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</button>
+                  <button className="btn sm" disabled={busy !== null} onClick={() => void add(w.id, () => papersApi.add(w.id))}>{busy === w.id ? t('더하는 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</button>
                 </div>
               ))}
             </Group>

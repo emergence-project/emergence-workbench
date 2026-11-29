@@ -4,7 +4,7 @@
 .memo { flex: none; margin: var(--sp-2) var(--sp-4) var(--sp-4); padding: 10px var(--sp-3) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--bg); box-shadow: var(--shadow); }
 .work-page .memo { margin-inline: 0; }
 .memo.compact { box-shadow: none; }
-.memo:focus-within { border-color: var(--text-3); }
+.memo:focus-within { border-color: var(--link); }
 .memo textarea { display: block; width: 100%; border: 0; outline: 0; resize: none; background: transparent; color: var(--text); font: var(--fs-md)/1.5 -apple-system, "Apple SD Gothic Neo", sans-serif; height: 66px; }
 .memo.compact textarea { height: 22px; transition: height .15s; }
 .memo.compact:focus-within textarea, .memo.compact.has-text textarea { height: 66px; }

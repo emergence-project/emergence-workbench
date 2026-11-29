@@ -14,12 +14,17 @@ details[open] > summary:not(:has(.chev))::before { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { details > summary:not(:has(.chev))::before { transition: none; } }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 input, textarea, select { font: inherit; color: var(--text); }
+/* 체크 상자 · 라디오의 고른 표시는 강조 색 (브라우저 기본 파랑은 "진행" 색과 겹친다). 화면 파일에서 따로 정하지 않는다 */
+body { accent-color: var(--primary); }
+/* 입력란 초점은 한 모양: 바깥선 없이 테두리만 --link. 테두리를 감싼 상자가 가진 입력란은 그 상자가 :focus-within으로 같은 색을 쓴다.
+   체크 상자 · 라디오 · 슬라이더는 브라우저의 초점 고리를 둔다 */
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select):focus { outline: none; border-color: var(--link); }
 kbd { font: var(--fs-2xs) "SF Mono", Menlo, monospace; border: 1px solid var(--line-strong); border-radius: var(--r-xs); padding: 0 var(--sp-1); }
 .hidden { display: none !important; }
 .mono { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: var(--fs-sm); }
 .muted { color: var(--text-3); }
 /* 글자 버튼: 파랑은 "진행 중" 상태 색과 겹치므로 무채색으로 두고, 가리키면 진해지며 밑줄이 생긴다 */
-.a { color: var(--text-2); font-weight: var(--fw-medium); cursor: pointer; text-underline-offset: 3px; }
+.a { color: var(--text-2); font-weight: var(--fw-medium); cursor: pointer; text-decoration: none; text-underline-offset: 3px; }
 .a:hover { color: var(--text); text-decoration: underline; }
 button.a { text-align: inherit; }
 .fatal { padding: var(--sp-6); color: var(--danger); }

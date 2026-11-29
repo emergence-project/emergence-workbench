@@ -1,7 +1,6 @@
 /* 개념노트 (2026-10-04 재설계): 왼쪽 사이드바 목록과 읽기 화면 (ConceptNotes.tsx) */
 .cn-side { display: flex; flex-direction: column; gap: var(--sp-1); padding-top: var(--sp-2); }
 .cn-search { width: 100%; height: var(--input-h); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 0 var(--sp-2); font: inherit; font-size: var(--fs-sm); background: var(--bg); color: var(--text); }
-.cn-search:focus { outline: none; border-color: var(--line-strong); }
 .cn-row { font-size: var(--fs-sm); }
 .cn-row.cn-study { color: var(--text-2); }
 .cn-marks { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); }

@@ -51,7 +51,7 @@ export function PaperRead({ id, rightOpen, onSaved }: { id: string; rightOpen: b
           <span className="crumb"><button className="a" onClick={() => go({ page: 'shelf' })}>{t('논문', 'Papers')}</button> › <b title={title}>{title}</b></span>
           <span className="sp" />
           <span className="muted">{t('라이브러리에 없음', 'Not in the library')}</span>
-          <button className="btn primary small" disabled={busy} onClick={() => void add()}>{busy ? t('추가 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</button>
+          <button className="btn primary sm" disabled={busy} onClick={() => void add()}>{busy ? t('추가 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</button>
         </div>
         {arxiv
           ? <PdfView url={papersApi.peekPdfUrl(arxiv)} highlight={NO_BOXES} onPick={() => undefined} sideToc={`read:${arxiv}`} />

@@ -73,7 +73,6 @@
 .pane > .note-head .note-title-input, .md-note-editing .note-title-input { font-size: var(--fs-lg); }
 @supports not (field-sizing: content) { .note-title-input { flex: 1 1 auto; } }
 .note-title-input:hover { border-bottom-color: var(--text-3); }
-.note-title-input:focus { outline: none; border-bottom-color: var(--link); }
 .note-toolbar .note-title-input { flex: 0 1 auto; width: auto; min-width: 0; max-width: 40cqw; font-size: var(--fs-sm); text-overflow: ellipsis; }
 .note-status { position: relative; display: inline-flex; flex: none; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
 .note-status-control { display: inline-flex; align-items: center; gap: var(--sp-1); height: var(--input-h); padding: 0 var(--sp-1); font-size: var(--fs-sm); color: var(--text-2); border-radius: var(--r-sm); white-space: nowrap; }
@@ -155,10 +154,8 @@ button.note-status-control:hover { background: var(--bg-hover); }
 .rs-select { display: block; width: 100%; box-sizing: border-box; height: var(--input-h); margin: 0; padding: 0 var(--sp-2); font: inherit; font-size: var(--fs-sm); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); cursor: pointer; }
 .rs-select.rs-add { color: var(--text-2); }
 .rs-select:hover, .rs-desc-input:hover { border-color: var(--line-strong); }
-.rs-select:focus, .rs-select:focus-visible { outline: none; border-color: var(--link); }
 .rs-chips .rs-add { flex: 1 1 100%; }
 .rs-desc-input { display: block; width: 100%; box-sizing: border-box; margin: 0; font: inherit; font-size: var(--fs-sm); line-height: 1.5; padding: 6px var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); resize: vertical; }
-.rs-desc-input:focus { outline: none; border-color: var(--link); }
 .rs-desc-bar { display: flex; align-items: center; gap: var(--sp-1); margin-top: 2px; }
 .rs-desc-bar .sp { flex: 1; }
 .rs-count { font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }

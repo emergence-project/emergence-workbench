@@ -18,7 +18,7 @@ body.element-picking [data-picker-ui], body.element-picking [data-picker-ui] * {
 .fb-target { font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text); }
 .fb-snippet { font-size: var(--fs-xs); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fb-pop textarea { min-height: 84px; resize: vertical; font: inherit; font-size: var(--fs-md); color: var(--text); background: var(--bg-sunken); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--sp-2) 10px; }
-.fb-pop textarea:focus { outline: none; border-color: var(--line-strong); background: var(--bg); }
+.fb-pop textarea:focus { background: var(--bg); }
 .fb-pop > * { flex-shrink: 0; }
 .fb-preview { min-height: 0; max-height: calc(var(--sp-6) * 3); overflow: auto; font-size: var(--fs-sm); color: var(--text-2); }
 /* 유형 고르기와 의견 등록만 한 줄에 (10/22 10:04: GitHub에 보내기가 있는 컴퓨터에서 의견 등록이 다음 줄로 밀렸다. 공개 이슈는 하나씩 보내지 않아 창에서 뺐다) */
@@ -204,7 +204,7 @@ body:has(.overlay, .quick) .fb-toggle:not(.on, :hover) { background: var(--bg); 
 .fbp-mockup-thread ol { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
 /* 메신저처럼 (11/23 진행 "카카오톡처럼 좌우 비대칭"): 관리자 말은 왼쪽, 사용자 말(원문 포함)은 오른쪽. 말한 쪽 아래 모서리만 덜 둥글다 */
 .fbp-mockup-thread li { align-self: flex-start; max-width: 85%; padding: 6px var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-md); border-bottom-left-radius: var(--r-xs); background: var(--bg-hover); font-size: var(--fs-xs); color: var(--text-2); }
-.fbp-mockup-thread li.me { align-self: flex-end; border-radius: var(--r-md); border-bottom-right-radius: var(--r-xs); background: var(--select-bg); border-color: var(--line-strong); }
+.fbp-mockup-thread li.me { align-self: flex-end; border-radius: var(--r-md); border-bottom-right-radius: var(--r-xs); background: var(--bg-sunken); border-color: var(--line-strong); }
 .fbp-mockup-thread li.me .fbp-mockup-thread-head { justify-content: flex-end; }
 .fbp-mockup-thread-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1); }
 .fbp-mockup-thread-head b { color: var(--text); font-weight: var(--fw-strong); }

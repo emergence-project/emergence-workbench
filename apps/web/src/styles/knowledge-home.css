@@ -43,7 +43,6 @@
 .kh-pop.form button { width: auto; }
 .kh-pop-title { font-size: var(--fs-sm); font-weight: var(--fw-strong); }
 .kh-input { width: 100%; height: var(--input-h); padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); }
-.kh-input:focus { outline: none; border-color: var(--line-strong); }
 .kh-pop-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); }
 
 /* 오른쪽 칸: 라이브러리 정보 */

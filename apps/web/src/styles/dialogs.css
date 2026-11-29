@@ -9,7 +9,6 @@
 .field > span { color: var(--text-2); }
 .field input, .field textarea, .field select { border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); padding: 6px var(--sp-2); font-size: var(--fs-md); }
 .field textarea { resize: vertical; min-height: 60px; }
-.field input:focus, .field textarea:focus, .field select:focus { outline: 2px solid color-mix(in srgb, var(--link) 35%, transparent); outline-offset: -1px; }
 .radio-row { display: flex; gap: var(--sp-3); flex-wrap: wrap; font-size: var(--fs-sm); }
 .radio-row label { display: inline-flex; gap: 5px; align-items: center; }
 .notes { font-size: var(--fs-sm); border-radius: var(--r-sm); padding: var(--sp-2) 10px; }

@@ -65,7 +65,6 @@
 .about-step.next { text-align: right; }
 .about-step .k { color: var(--text-3); font-size: var(--fs-xs); }
 .about-step b { font-size: var(--fs-md); font-weight: var(--fw-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.about a.a { text-decoration: none; } .about a.a:hover { text-decoration: underline; }
 .about-nav-flag { margin-left: auto; flex: none; white-space: nowrap; font-size: var(--fs-xs); font-weight: var(--fw-strong); border-radius: var(--r-pill); padding: 0 var(--sp-2); background: color-mix(in srgb, var(--s-blocked) 14%, transparent); color: var(--s-blocked); }
 /* 쪽 맨 위 "확인해 주실 것" 알림 (막힘 색 = 사용자 차례, 피드백의 주황 수와 같은 뜻) */
 

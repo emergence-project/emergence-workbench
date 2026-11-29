@@ -114,7 +114,6 @@
 .pdf-toc-row .meta { flex: none; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .pdf-find { position: absolute; top: 52px; right: var(--sp-3); z-index: 7; display: flex; align-items: center; gap: 2px; padding: 3px 3px 3px var(--sp-2); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow); }
 .pdf-find input { width: 160px; height: 26px; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 0 var(--sp-2); background: var(--bg); color: var(--text); font-size: var(--fs-sm); }
-.pdf-find input:focus { outline: none; border-color: var(--line-strong); }
 .pdf-find-count { min-width: 48px; text-align: center; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .pdf-find-hit { position: absolute; z-index: 1; background: var(--hl-bg); border-radius: 2px; pointer-events: none; }
 .pdf-find-hit.on { outline: 2px solid var(--focus-line); }

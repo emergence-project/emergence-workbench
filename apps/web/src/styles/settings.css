@@ -57,7 +57,7 @@
 .setup-pick-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--sp-2) var(--sp-3); border: 0; background: none; text-align: left; cursor: pointer; font: inherit; color: inherit; }
 .setup-pick-row + .setup-pick-row { border-top: 1px solid var(--line); }
 .setup-pick-row:hover { background: var(--bg-hover); }
-.setup-pick-row.on { background: var(--select-bg); }
+.setup-pick-row.on { background: var(--bg-hover); }
 .setup-pick-desc { font-size: var(--fs-xs); }
 .setup-create { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-3); }
 .setup-create input { flex: 1; min-width: 0; }
