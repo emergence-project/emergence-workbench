@@ -88,6 +88,38 @@ export const AppRestartBody = z.object({ force: z.boolean().optional() }).strict
 /** POST /app/restart: 미리 빌드한 새 버전으로 다시 시작한다. 할 수 없으면 409 */
 export const AppRestarted = z.object({ restarting: z.literal(true) }).strict()
 
+// ---------- 도는 앱의 버전 (routes/appVersion.ts, 11/29 0½단계) ----------
+/** 커밋 하나: 짧은 해시와, 커밋 제목 끝의 업데이트 번호(#PR) */
+export const AppCommit = z.object({ commit: z.string(), pr: z.number().int().optional() }).strict()
+/**
+ * 에이전트에게 알리는 버전 (GET /app/version, MCP app_version, 앱 고치기 · 중앙 대화의 차례 머리 한 줄).
+ * 앱 고치기 대화는 작업 사본(main 기준 새 코드)을 읽는데 도는 앱은 옛 버전일 수 있어 둘을 헷갈리지 않게 한다
+ */
+export const AppVersion = z.object({
+  /** 지금 도는 앱의 커밋 (화면 · 서버 API가 이 버전이다) */
+  running: AppCommit,
+  /** 이 컴퓨터가 마지막으로 받은 main */
+  main: AppCommit.optional(),
+  /** 도는 앱이 그 main보다 몇 개 뒤인가 */
+  behind: z.number().int().optional(),
+  /** 새 버전을 받아 빌드까지 해 두었고 다시 시작만 남았나 */
+  prepared: z.boolean().optional(),
+  /** 다시 시작이 에이전트 대화를 기다리는 중이면 그 대화 수와 언제부터 */
+  waiting: z.object({ chats: z.number().int(), since: z.string() }).strict().optional(),
+  /** 물은 대화의 작업 사본: 커밋 · 브랜치와 main보다 몇 개 뒤 · 앞 */
+  work: z.object({ commit: z.string(), branch: z.string().optional(), behind: z.number().int().optional(), ahead: z.number().int().optional() }).strict().optional(),
+  /** 차례 머리에 붙는 한 줄 (영어: 에이전트가 읽는다) */
+  line: z.string(),
+}).strict()
+/** 앱 저장소 없이 깐 설치판 · 예제 모드는 enabled: false (도는 앱이 곧 묶인 판이다) */
+export const AppVersionReply = z.union([
+  z.object({ enabled: z.literal(false), bundled: BundledBuild.optional() }).strict(),
+  z.object({ enabled: z.literal(true), version: AppVersion }).strict(),
+])
+
+export type AppCommit = z.infer<typeof AppCommit>
+export type AppVersion = z.infer<typeof AppVersion>
+export type AppVersionReply = z.infer<typeof AppVersionReply>
 export type ApiIndex = z.infer<typeof ApiIndex>
 export type ResolvedFeedback = z.infer<typeof ResolvedFeedback>
 export type AppStatus = z.infer<typeof AppStatus>

@@ -26,8 +26,15 @@ export const DeviceRecord = z.object({
  * slots = 한 번에 맡는 수, busy = 지금 그 맥에서 도는 피드백 대화 수
  */
 export const DeviceHelper = z.object({ slots: z.number().int().min(1).max(3), busy: z.number().int().min(0).max(50) }).strict()
+/** 새 버전을 받아 두고 다시 시작을 미루는 중 (11/29 0½단계): 기다리는 에이전트 대화 수와 언제부터 */
+export const DeviceWaiting = z.object({ chats: z.number().int().min(0).max(999), since: z.string().max(40) }).strict()
 /** 서버에 1분마다 보내는 알림: 기기 정보 + 피드백 돕기 (keys = 그 맥에서 도는 피드백 대화가 맡은 항목: 그 맥이 꺼지면 서버가 맡음을 푼다) */
-export const DeviceBeat = DeviceRecord.extend({ helper: DeviceHelper.extend({ keys: z.array(z.string().max(300)).max(50) }).strict().optional() }).strict()
+export const DeviceBeat = DeviceRecord.extend({
+  helper: DeviceHelper.extend({ keys: z.array(z.string().max(300)).max(50) }).strict().optional(),
+  /** 함께 쓰는 상태의 계약 번호 (contract/sharedVersion.ts, 11/29). 이 칸이 없는 알림은 그 전 버전의 앱이다 */
+  contract: z.number().int().min(1).max(9999).optional(),
+  waiting: DeviceWaiting.optional(),
+}).strict()
 /** 앱 버전을 읽는 말로 (서버 deviceBuild.ts): 마지막 업데이트 번호 · 시각, 이 컴퓨터보다 몇 개 뒤 · 앞 */
 export const DeviceBuild = z.object({ pr: z.number().int().optional(), at: z.string().max(40), behind: z.number().int(), ahead: z.number().int() }).strict()
 export const Device = DeviceRecord.extend({
@@ -45,6 +52,12 @@ export const Device = DeviceRecord.extend({
   logout: z.boolean().optional(),
   /** 피드백 돕기를 켠 맥 (서버가 본 값) */
   helper: DeviceHelper.optional(),
+  /** 그 컴퓨터가 알린 계약 번호. 있으면 「지금 업데이트」를 알아듣는 버전이다 (11/29) */
+  contract: z.number().int().optional(),
+  /** 새 버전을 받아 두고 에이전트 대화를 기다리는 중 */
+  waiting: DeviceWaiting.optional(),
+  /** 「지금 업데이트」를 걸어 두었고 그 컴퓨터의 버전이 바뀐 것을 서버가 아직 보지 못했다 (10분 뒤 저절로 거둔다) */
+  update: z.boolean().optional(),
 }).strict()
 /** 서버 (11/20 2단계): 개인 저장소의 _settings/server.yaml에 적힌 컴퓨터. 다른 컴퓨터는 Tailscale 주소로 1분마다 알린다 */
 export const DeviceServer = z.object({
@@ -67,7 +80,13 @@ export const Devices = z.object({
  * 서버가 받은 알림의 답: 서버가 본 기기 목록과, 이 컴퓨터를 로그아웃할지.
  * feedback = 서버가 이 맥에 맡긴 피드백 (한 대화에 묶어 시작), drop = 이 맥이 늦어 서버가 맡음을 푼 항목 (그 대화를 멈춘다)
  */
-export const DeviceBeatReply = z.object({ devices: z.array(Device), logout: z.boolean(), feedback: z.array(z.string()).optional(), drop: z.array(z.string()).optional() }).strict()
+export const DeviceBeatReply = z.object({
+  devices: z.array(Device), logout: z.boolean(), feedback: z.array(z.string()).optional(), drop: z.array(z.string()).optional(),
+  /** 「지금 업데이트」(11/29): 받은 컴퓨터는 새 버전을 받아 대화를 기다리지 않고 다시 시작한다. 이 칸을 모르는 옛 버전은 버린다 */
+  update: z.boolean().optional(),
+  /** 서버의 계약 번호: 이 컴퓨터와 다르면 이 컴퓨터는 서버의 상태를 읽기만 한다 */
+  contract: z.number().int().optional(),
+}).strict()
 export const DeviceLogoutBody = z.object({ name: z.string().min(1).max(100) }).strict()
 export const DeviceOk = z.object({ ok: z.literal(true) }).strict()
 
@@ -78,6 +97,7 @@ export type Devices = z.infer<typeof Devices>
 export type DeviceRecord = z.infer<typeof DeviceRecord>
 export type DeviceBeat = z.infer<typeof DeviceBeat>
 export type DeviceHelper = z.infer<typeof DeviceHelper>
+export type DeviceWaiting = z.infer<typeof DeviceWaiting>
 export type DeviceServer = z.infer<typeof DeviceServer>
 export type DeviceBeatReply = z.infer<typeof DeviceBeatReply>
 export type DeviceOk = z.infer<typeof DeviceOk>
@@ -93,5 +113,7 @@ export const ChatPlace = z.object({
   live: z.boolean(),
   /** 서버에 닿지 못한 까닭 */
   error: z.string().optional(),
+  /** 서버와 계약 번호가 달라 이 컴퓨터는 서버의 상태를 읽기만 한다 (11/29 결정 14). older = 업데이트할 쪽 */
+  readOnly: z.object({ here: z.number().int(), server: z.number().int(), older: z.enum(['here', 'server']) }).strict().optional(),
 }).strict()
 export type ChatPlace = z.infer<typeof ChatPlace>

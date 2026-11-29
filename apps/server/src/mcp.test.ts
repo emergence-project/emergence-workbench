@@ -50,7 +50,7 @@ describe('MCP 입구 (읽기)', () => {
 
   it('쓰기 도구는 edit_note · new_note · edit_concept · answer_record · add_record, 맡긴 일 add_task · report_task · checkpoint_task, 일지 add_journal, 흐름의 problem_propose · problem_prepare · claim_add · attempt_* · direction_report · problem_exception, 변경사항 기준을 옮기는 changes_since뿐이다', async () => {
     const { tools } = await (await connect()).listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'add_journal', 'add_record', 'add_task', 'answer_record', 'attempt_add', 'attempt_record', 'attempt_report', 'attempt_start', 'attempt_verdict', 'changes_since', 'checkpoint_task', 'claim_add', 'direction_report', 'edit_concept', 'edit_note', 'list_edit_reviews', 'list_notes', 'list_projects', 'list_records', 'list_tasks', 'new_note', 'overview', 'problem_brief', 'problem_exception', 'problem_exceptions', 'problem_prepare', 'problem_propose', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_records', 'read_task', 'report_task', 'rules', 'search_library'])
+    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'add_journal', 'add_record', 'add_task', 'answer_record', 'app_version', 'attempt_add', 'attempt_record', 'attempt_report', 'attempt_start', 'attempt_verdict', 'changes_since', 'checkpoint_task', 'claim_add', 'direction_report', 'edit_concept', 'edit_note', 'list_edit_reviews', 'list_notes', 'list_projects', 'list_records', 'list_tasks', 'new_note', 'overview', 'problem_brief', 'problem_exception', 'problem_exceptions', 'problem_prepare', 'problem_propose', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_records', 'read_task', 'report_task', 'rules', 'search_library'])
     for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(!['edit_note', 'new_note', 'edit_concept', 'answer_record', 'add_record', 'add_task', 'report_task', 'checkpoint_task', 'add_journal', 'changes_since', 'problem_propose', 'problem_prepare', 'claim_add', 'attempt_add', 'attempt_record', 'attempt_start', 'attempt_report', 'attempt_verdict', 'direction_report', 'problem_exception'].includes(t.name))
   })
 
@@ -101,6 +101,43 @@ describe('MCP 입구 (읽기)', () => {
     expect(names).toContain('feedback_answer')
     await c.callTool({ name: 'feedback_answer', arguments: { state: '답변', note: '답변: 있음' } })
     expect(urls).toEqual(['POST /api/agent-chats/c-1/app/submit', 'GET /api/agent-chats/c-1/app/checks', 'POST /api/agent-chats/c-1/app/merge', 'POST /api/agent-chats/c-1/feedback/answer'])
+  })
+
+  it('app_version은 도는 앱의 버전 한 줄을 답하고, 앱 고치기 대화는 자기 작업 사본을 함께 묻는다 (11/29)', async () => {
+    const urls: string[] = []
+    const line = '[App version] Running app = 1a2b3c4 (#7), 2 commits behind main (5d6e7f8, #9).'
+    const f = (async (input: string | URL) => {
+      const u = new URL(String(input))
+      urls.push(u.pathname + u.search)
+      return new Response(JSON.stringify({ enabled: true, version: { running: { commit: '1a2b3c4', pr: 7 }, main: { commit: '5d6e7f8', pr: 9 }, behind: 2, line } }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }) as typeof fetch
+    expect(textOf(await (await connect(f)).callTool({ name: 'app_version', arguments: {} }))).toBe(line)
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: f, appChat: 'c-1' }).connect(a)
+    const c = new Client({ name: 'test', version: '0' })
+    await c.connect(b)
+    await c.callTool({ name: 'app_version', arguments: {} })
+    expect(urls).toEqual(['/api/app/version', '/api/app/version?chat=c-1'])
+    // 앱 저장소가 없는 모드(테스트 앱)에서는 견줄 버전이 없다고 답한다
+    expect(textOf(await (await connect()).callTool({ name: 'app_version', arguments: {} }))).toContain('without an app repository')
+  })
+
+  it('app_merge의 답은 합친 커밋이 아직 도는 앱에 없다는 것을 알린다 (11/29)', async () => {
+    const reply = (body: unknown) => (async () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch
+    const merge = async (body: unknown) => {
+      const [a, b] = InMemoryTransport.createLinkedPair()
+      await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: reply(body), appChat: 'c-1' }).connect(a)
+      const c = new Client({ name: 'test', version: '0' })
+      await c.connect(b)
+      return textOf(await c.callTool({ name: 'app_merge', arguments: {} }))
+    }
+    const notYet = await merge({ number: 5, sha: 'abcdef0123', inApp: false, running: '[App version] Running app = 1a2b3c4 (#4).' })
+    expect(notYet).toContain('Merged PR #5 by squash (abcdef0)')
+    expect(notYet).toContain('NOT in the running app yet')
+    expect(notYet).toContain('Running app = 1a2b3c4 (#4)')
+    expect(await merge({ number: 5, sha: 'abcdef0123', inApp: true })).toContain('already includes it')
+    // 다른 앱을 고친 대화는 도는 앱과 상관없다
+    expect(await merge({ number: 5, sha: 'abcdef0123' })).toBe('Merged PR #5 by squash (abcdef0).')
   })
 
   it('app_submit은 검사가 막지 않고 알린 것(살펴볼 소개 절)을 에이전트에게 돌려준다 (11/27)', async () => {

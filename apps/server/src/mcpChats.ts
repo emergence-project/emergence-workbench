@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { FEEDBACK_MISSES } from '@rw/core'
 import { FEEDBACK_VERDICTS } from '@rw/core/contract/feedback'
 import type { Text } from './mcp.js'
+import { mergedNote } from './appVersion.js'
 import { registerArchiveTool, registerRoomTools } from './mcpRoom.js'
 import { registerReviewTools } from './mcpReview.js'
 
@@ -37,14 +38,15 @@ export function registerChatTools(server: McpServer, o: {
     })
     server.registerTool('app_merge', {
       title: 'Merge own PR',
-      description: 'Squash-merge this conversation\'s own pull request into main. The app merges only when every check on the last commit passed and the branch does not conflict with main; otherwise it says what to do (wait with app_checks, fix and app_submit again, or merge origin/main). Feedback conversations do not call this: the app merges their pull requests by the merge setting. After merging, the app picks up the new version and restarts when idle.',
+      description: 'Squash-merge this conversation\'s own pull request into main. The app merges only when every check on the last commit passed and the branch does not conflict with main; otherwise it says what to do (wait with app_checks, fix and app_submit again, or merge origin/main). Feedback conversations do not call this: the app merges their pull requests by the merge setting. Merged is not running: the reply says whether the running app already has the commit (usually not yet; the app picks up the new version and restarts later, see app_version).',
       inputSchema: {},
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     }, async () => {
       const r = await post(`/api/agent-chats/${chat}/app/merge`, {})
       if (!r.ok) return r.error
-      const b = z.object({ number: z.number(), sha: z.string() }).parse(r.body)
-      return text(`Merged PR #${b.number} by squash (${b.sha.slice(0, 7)}). The app restarts with it when idle.`)
+      const b = z.object({ number: z.number(), sha: z.string(), inApp: z.boolean().optional(), running: z.string().optional() }).parse(r.body)
+      // inApp이 없으면 다른 앱을 고친 대화다 (도는 앱과 상관없다)
+      return text(b.inApp === undefined ? `Merged PR #${b.number} by squash (${b.sha.slice(0, 7)}).` : mergedNote(b))
     })
     server.registerTool('app_checks', {
       title: 'PR checks',

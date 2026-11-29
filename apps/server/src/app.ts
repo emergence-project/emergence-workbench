@@ -21,6 +21,7 @@ import { checkReplies } from './contract.js'
 import { registerApiIndex } from './routes/apiIndex.js'
 import { registerResearches } from './routes/researches.js'
 import { registerSettings } from './routes/settings.js'
+import { registerAppVersion } from './routes/appVersion.js'
 import { registerSetup } from './routes/setup.js'
 import { noteAgentCall } from './agentSeen.js'
 import { registerFeedback } from './routes/feedback.js'
@@ -75,6 +76,8 @@ import type { RepoIO } from './githubRepos.js'
 import { registerKeyGate } from './appKey.js'
 import { machineName } from './backup.js'
 import { deviceKeyOk } from './deviceServer.js'
+import { EventSockets, fromOtherServer } from './eventSockets.js'
+import { registerContractGuard } from './sharedContract.js'
 import { registerChatPlace, type ChatPlaceDeps } from './routes/chatPlace.js'
 import { GithubAccount, sampleGithubFetch } from './githubAccount.js'
 import { memorySecretStore, secretStore } from './secretStore.js'
@@ -146,6 +149,8 @@ export interface AppOptions {
   phone?: Phone
   /** 대화를 서버로 넘길 때 쓰는 연결 (시험에서 바꾼다, routes/chatPlace.ts) */
   chatPlace?: ChatPlaceDeps
+  /** 서버가 보낸 「지금 업데이트」를 받았을 때 하는 일 (시험에서 바꾼다. 기본은 routes/devices.ts: 새 버전을 받아 바로 다시 시작) */
+  deviceUpdateNow?: () => Promise<void>
   /** 이 서버가 받는 포트 (시작할 때 폰에서 보기 상태를 읽는 데 쓴다) */
   port?: number
   /** 설치 파일로 깐 앱의 서버 열쇠 (appKey.ts). 있으면 열쇠를 가진 요청만 받는다 */
@@ -173,6 +178,8 @@ export const READ_ONLY_REQUESTS = new Set([
   'POST /api/feedback/publish',
   'POST /api/app/update',
   'POST /api/app/restart',
+  'POST /api/devices/:name/update',
+  'POST /api/devices/remote-update',
   // 컴파일은 결과를 .build/·설정 폴더에만 쓴다(원본·캐시 stamp에 안 걸림). GitHub 주소 읽기는 아무것도 쓰지 않는다
   'POST /api/researches/:rid/manuscript/compile',
   'POST /api/library/notes/:kind/:id/compile',
@@ -193,6 +200,8 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   app.addHook('onRequest', (req, _reply, done) => withLang(asLang(req.headers['x-rw-lang']), done))
   // 설치 파일로 깐 앱: 창이 넘긴 열쇠가 없는 요청은 받지 않는다 (appKey.ts). 창은 /__open으로 한 번 들어와 쿠키를 받는다
   if (opts.key) registerKeyGate(app, opts.key, opts.port ?? 0, (h) => deviceKeyOk(h, [opts.backup?.dir, opts.personalDir], machineName()))
+  // 다른 컴퓨터가 보낸 고치는 요청: 계약 번호가 다르면 읽기만 (sharedContract.ts, 11/29 결정 14)
+  registerContractGuard(app)
 
   // 에이전트 연결 확인 (계정 › 시작 준비): MCP 입구가 붙이는 머리
   app.addHook('onRequest', (req, _reply, done) => { const a = req.headers['x-rw-agent']; if (typeof a === 'string' && a) noteAgentCall(opts.configDir, a); done() })
@@ -222,14 +231,13 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   checkReplies(app)
 
   // ---------- 실시간 알림 ----------
-  const sockets = new Set<{ send(data: string): void; readyState: number }>()
+  const sockets = new EventSockets()
   let libraryReads: LibraryReadIndex | undefined
   const broadcast = (e: WorkbenchEvent) => {
     // 라이브러리 알림은 바뀐 갈래의 캐시만 비운다 (아래 watchLibraryNow). 프로젝트 알림은 그 프로젝트와 프로젝트를 읽는 목록만 (10/15)
     // 에이전트 대화 알림은 파일이 바뀐 것이 아니라 캐시를 그대로 둔다
     if (e.type === 'agent-chat' || e.type === 'agent-draft' || e.type === 'agent-hooks' || e.type === 'feedback' || e.type === 'account' || e.type === 'app') { /* 캐시 그대로 */ } else if (e.type !== 'library') { if (e.research) libraryReads?.invalidateProject(e.research); else libraryReads?.invalidate() }
-    const data = JSON.stringify(e)
-    for (const s of sockets) if (s.readyState === 1) s.send(data)
+    sockets.send(JSON.stringify(e))
   }
   const watchers = new Map<string, FSWatcher>()
   const ensureWatch = (rid: string) => {
@@ -289,8 +297,9 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
 
   void app.register(websocket)
   void app.register(async (scope) => {
-    scope.get('/api/events', { websocket: true }, (socket) => {
-      sockets.add(socket)
+    scope.get('/api/events', { websocket: true }, (socket, req) => {
+      // 다른 컴퓨터의 앱 서버가 붙인 연결은 알림은 받되 「열린 창」으로 세지 않는다 (eventSockets.ts)
+      sockets.add(socket, fromOtherServer(req.headers))
       socket.on('close', () => sockets.delete(socket))
     })
   })
@@ -365,7 +374,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     if (['/api/concepts/list', '/api/concepts/subjects', '/api/concepts/resolve', '/api/concepts/search', '/api/concepts/rows', '/api/concepts/brief',
       '/api/concepts/:id/links', '/api/researches/:rid/notes/links'].includes(req.routeOptions.url ?? '')) await conceptIndex()?.ready()
   })
-  const clients = () => [...sockets].filter((s) => s.readyState === 1).length
+  const clients = () => sockets.windows()
   // 앱 안의 GitHub 로그인 (githubAccount.ts): 저장한 계정이 있으면 켤 때 git에 건다
   const account = opts.account ?? new GithubAccount(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir), opts.sandbox ? sampleGithubFetch() : fetch, () => broadcast({ type: 'account', research: null }))
   if (!opts.account && !opts.sandbox) void account.load().catch((e: unknown) => console.warn(`GitHub 로그인을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`))
@@ -375,6 +384,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerApiIndex(app, ctx) // 맨 앞: 뒤에 등록되는 경로를 모아 GET /api로 보여 준다
   registerResearches(app, ctx)
   registerSettings(app, ctx)
+  registerAppVersion(app, ctx)
   registerSetup(app, ctx)
   registerCommonRules(app, ctx)
   registerFeedback(app, ctx)
@@ -427,7 +437,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerAgentHooks(app, ctx)
   registerTerminal(app, ctx)
   registerGoogle(app, ctx, opts.google ?? new Google(opts.configDir))
-  registerDevices(app, ctx, { phone, seePhone, runBackup })
+  registerDevices(app, ctx, { phone, seePhone, runBackup, ...(opts.deviceUpdateNow && { updateNow: opts.deviceUpdateNow }) })
 
   return app
 }

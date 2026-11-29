@@ -4,6 +4,7 @@ import { machineName } from './backup.js'
 import type { AgentSettings } from '@rw/core'
 import { DEVICE_KEY_HEADER, readServerConfig, type ServerConfig } from './deviceServer.js'
 import { t } from './i18n.js'
+import { contractHeader } from './sharedContract.js'
 
 export interface RelayOptions { sandbox?: boolean; personalDir?: string; backup?: { dir: string } }
 
@@ -19,7 +20,8 @@ export const serverName = (cfg: ServerConfig): string => cfg.label ?? cfg.machin
 
 /** 서버에 JSON으로 묻는다 (기기 열쇠를 붙여서). 닿지 않거나 서버가 오류로 답하면 던진다 */
 export async function askServer(cfg: ServerConfig, path: string, init: { method?: string; body?: unknown; lang?: string } = {}, doFetch: typeof fetch = fetch): Promise<unknown> {
-  const headers: Record<string, string> = { [DEVICE_KEY_HEADER]: cfg.secret }
+  // 계약 번호를 함께 보낸다: 서버와 다르면 서버가 고치는 요청을 받지 않는다 (sharedContract.ts)
+  const headers: Record<string, string> = { [DEVICE_KEY_HEADER]: cfg.secret, ...contractHeader() }
   if (init.body !== undefined) headers['content-type'] = 'application/json'
   if (init.lang) headers['x-rw-lang'] = init.lang
   const r = await doFetch(`${cfg.url}${path}`, { method: init.method ?? 'GET', headers, body: init.body === undefined ? undefined : JSON.stringify(init.body), signal: AbortSignal.timeout(8_000) })

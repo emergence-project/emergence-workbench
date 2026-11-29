@@ -1,17 +1,21 @@
 // 설정 › 서버 (11/20 사용자 "클로드 기기관리처럼"): 이 앱을 쓰는 컴퓨터 목록.
 // 1단계: 다른 컴퓨터는 개인 저장소에 올린 마지막 값. 2단계 ("맥스튜디오를 서버로"): 서버로 정한 컴퓨터에 다른 컴퓨터가 1분마다 알리고(실시간), 서버가 기기마다 로그아웃을 건다
 import type { FastifyInstance, FastifyRequest } from 'fastify'
+import * as A from '@rw/core/contract/app'
 import * as C from '@rw/core/contract/devices'
+import { SHARED_CONTRACT, contractOf } from '@rw/core/contract/sharedVersion'
 import { knownOnly, parseBody, replies } from '../contract.js'
 import { machineName } from '../backup.js'
 import { logoutDevice, otherDevices, setDeviceAccounts, setDeviceLogout, thisDevice } from '../devices.js'
-import { BEAT_MS, DEVICE_KEY_HEADER, beatFromOther, deviceKeyOk, hubOf, markLogout, mergeDevices, readServerConfig, replyFromServer, writeServerConfig, type ServerConfig } from '../deviceServer.js'
+import { BEAT_MS, DEVICE_KEY_HEADER, beatFromOther, deviceKeyOk, hubOf, markLogout, markUpdate, mergeDevices, readServerConfig, replyFromServer, writeServerConfig, type ServerConfig } from '../deviceServer.js'
 import { deviceBuild } from '../deviceBuild.js'
 import { t } from '../i18n.js'
 import type { PhoneStatus } from '@rw/core/contract/phone'
 import type { Phone } from '../phone.js'
 import { errorLog, repeat } from '../scheduler.js'
+import { contractHeader } from '../sharedContract.js'
 import { WorkbenchError } from '../workbench.js'
+import { innerCall, waitingNow as restartWaiting } from './appVersion.js'
 import type { RouteContext } from './context.js'
 
 
@@ -19,6 +23,8 @@ export interface DeviceDeps {
   phone: Phone
   seePhone: (s: PhoneStatus) => void
   runBackup: (() => Promise<unknown>) | null
+  /** 「지금 업데이트」를 받았을 때 하는 일 (시험에서 바꾼다. 기본: 새 버전을 받아 대화를 기다리지 않고 다시 시작) */
+  updateNow?: () => Promise<void>
 }
 
 /** 예제 모드: 실제 컴퓨터 · 계정 대신 지어낸 기기 셋 (그림 · CI 산출물에 남지 않게) */
@@ -26,8 +32,9 @@ function sampleDevices(now: Date): C.Device[] {
   const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString()
   const gh = { kind: 'github' as const, name: 'researcher' }
   return [
-    { name: 'studio', label: 'Mac Studio', this: true, online: true, seen: ago(0), version: '1a19a27', build: { pr: 622, at: '2026-11-21T07:58:00+09:00', behind: 0, ahead: 0 }, os: 'macOS 26.1', accounts: [gh, { kind: 'claude', plan: 'Max' }, { kind: 'claude', name: '답변용', plan: 'Pro' }, { kind: 'codex', plan: 'Plus' }, { kind: 'google' }] },
-    { name: 'laptop', label: 'MacBook Pro', this: false, online: true, live: true, seen: ago(1), version: '1a19a27', build: { pr: 622, at: '2026-11-21T07:58:00+09:00', behind: 0, ahead: 0 }, os: 'macOS 26.1', accounts: [gh, { kind: 'claude', plan: 'Pro' }], helper: { slots: 1, busy: 1 } },
+    { name: 'studio', label: 'Mac Studio', this: true, online: true, seen: ago(0), version: '1a19a27', contract: SHARED_CONTRACT, build: { pr: 622, at: '2026-11-21T07:58:00+09:00', behind: 0, ahead: 0 }, os: 'macOS 26.1', accounts: [gh, { kind: 'claude', plan: 'Max' }, { kind: 'claude', name: '답변용', plan: 'Pro' }, { kind: 'codex', plan: 'Plus' }, { kind: 'google' }] },
+    // 새 버전을 받아 두고 일하는 대화 둘을 기다리는 맥북: 「대화 2개를 기다리는 중」과 「지금 업데이트」가 보인다 (11/29)
+    { name: 'laptop', label: 'MacBook Pro', this: false, online: true, live: true, seen: ago(1), version: 'b7e04c2', contract: SHARED_CONTRACT, waiting: { chats: 2, since: ago(12) }, build: { pr: 619, at: '2026-11-21T07:20:00+09:00', behind: 3, ahead: 0 }, os: 'macOS 26.1', accounts: [gh, { kind: 'claude', plan: 'Pro' }], helper: { slots: 1, busy: 1 } },
     { name: 'mini', label: 'Mac mini', this: false, online: false, seen: ago(60 * 19), version: 'dc65a0e', build: { pr: 610, at: '2026-11-21T06:45:00+09:00', behind: 12, ahead: 0 }, os: 'macOS 15.6', accounts: [gh, { kind: 'claude', plan: 'Max' }, { kind: 'codex', plan: 'Plus' }] },
   ]
 }
@@ -43,6 +50,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   // 예제 모드: 맥 스튜디오가 서버인 모습. 로그아웃은 눌러 볼 수 있게 메모리에서만
   let sampleServer: string | null = 'studio'
   const samplePending = new Set<string>()
+  const sampleUpdating = new Set<string>()
 
   const dirs = () => [opts.backup?.dir, opts.personalDir]
   const config = (): ServerConfig | null => readServerConfig(dirs())
@@ -52,7 +60,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   const view = async (): Promise<C.Devices> => {
     const now = new Date()
     if (opts.sandbox) {
-      const devices = sampleDevices(now).map((d) => ({ ...d, ...(d.name === sampleServer && { server: true }), ...(samplePending.has(d.name) && { logout: true }) }))
+      const devices = sampleDevices(now).map((d) => ({ ...d, ...(d.name === sampleServer && { server: true }), ...(samplePending.has(d.name) && { logout: true }), ...(sampleUpdating.has(d.name) && { update: true }) }))
       const label = devices.find((d) => d.name === sampleServer)?.label
       return { shared: true, devices, server: sampleServer ? { machine: sampleServer, ...(label && { label }), this: sampleServer === 'studio' } : null }
     }
@@ -62,7 +70,8 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     const cfg = config()
     const amServer = cfg?.machine === me
     const seen = amServer ? hub.live(now.getTime()) : (reach?.devices ?? [])
-    const devices = mergeDevices({ ...deviceForBackup(ctx), this: true, online: true }, seen, repo, cfg?.machine ?? null, (n) => amServer && hub.pending(n))
+    const waiting = await waitingNow()
+    const devices = mergeDevices({ ...deviceForBackup(ctx), this: true, online: true, contract: SHARED_CONTRACT, ...(waiting && { waiting }) }, seen, repo, cfg?.machine ?? null, (n) => amServer && hub.pending(n))
     const server: C.DeviceServer | null = cfg
       ? { machine: cfg.machine, ...(cfg.label && { label: cfg.label }), this: amServer, ...(!amServer && reach && (reach.error ? { error: reach.error } : { reached: reach.at })) }
       : null
@@ -76,6 +85,41 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   }
 
   app.get('/api/devices', replies(C.Devices), async (): Promise<C.Devices> => view())
+
+  // ── 버전 맞추기 (11/29 0½단계): 기다리는 중 알리기와 「지금 업데이트」 ──
+  const inner = (method: 'GET' | 'POST', url: string, payload?: Record<string, unknown>) => innerCall(app, ctx, method, url, payload)
+  /** 이 컴퓨터가 새 버전을 받아 두고 에이전트 대화를 기다리는 중이면 그 대화 수와 언제부터 (기기 줄 「대화 M개를 기다리는 중」) */
+  const waitingNow = () => restartWaiting(app, ctx)
+  /**
+   * 「지금 업데이트」를 받았다: 새 버전을 받아 빌드하고, 일하는 대화를 기다리지 않고 다시 시작한다
+   * (설정 › 앱 기본정보의 「업데이트하고 다시 시작」 다음 「지금 다시 시작」과 같은 길. 돌던 차례는 다시 켜진 뒤 같은 세션으로 이어 간다).
+   * 새 버전이 없으면 아무 일도 없다
+   */
+  const updateNow = deps.updateNow ?? (async () => {
+    if (!opts.appRepo) return
+    const up = await inner('POST', '/api/app/update')
+    const r = up.statusCode === 200 ? A.AppUpdateResult.safeParse(up.json()) : null
+    if (r?.success && r.data.restarting) return
+    await inner('POST', '/api/app/restart', { force: true })
+  })
+  const updateLog = errorLog('지금 업데이트')
+  const runUpdate = () => void updateNow().then(() => updateLog.ok(), (e) => updateLog.fail(e))
+
+  /** 다른 기기에 「지금 업데이트」: 서버에 걸어 두고 그 컴퓨터가 다음에 알릴 때(켜져 있으면 1분 안) 받는다. 서버 컴퓨터가 대상이면 서버가 바로 한다 */
+  app.post<{ Params: { name: string } }>('/api/devices/:name/update', replies(C.Devices), async (req): Promise<C.Devices> => {
+    const name = req.params.name
+    if (opts.sandbox) { if (name !== 'studio') sampleUpdating.add(name); return view() }
+    const me = machineName()
+    if (name === me) throw new WorkbenchError(400, t('이 컴퓨터는 설정 › 앱 기본정보에서 업데이트합니다', 'Update this computer under Settings › App'))
+    const cfg = config()
+    if (!cfg) throw new WorkbenchError(409, t('서버로 정한 컴퓨터가 없습니다. 먼저 한 컴퓨터를 서버로 정해 주세요', 'No computer is set as the server yet'))
+    if (cfg.machine === me) hub.requestUpdate(name)
+    else {
+      await callServer(cfg, '/api/devices/remote-update', { name }, t('서버 컴퓨터의 앱이 옛 버전이라 「지금 업데이트」를 전하지 못했습니다. 서버 컴퓨터에서 직접 업데이트해 주세요', 'The app on the server computer is too old to pass on "Update now". Update it on the server computer itself'))
+      if (reach) reach = { ...reach, devices: markUpdate(reach.devices, name) }
+    }
+    return view()
+  })
 
   /** 이 컴퓨터를 서버로: Tailscale 주소를 켜고, 주소와 새 열쇠를 개인 저장소에 적어 올린다 */
   app.post('/api/devices/server', replies(C.Devices), async (req): Promise<C.Devices> => {
@@ -129,10 +173,19 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   app.post('/api/devices/beat', replies(C.DeviceBeatReply), async (req): Promise<C.DeviceBeatReply> => {
     checkKey(req)
     const rec = parseBody(C.DeviceBeat, beatFromOther(req.body))
-    const { logout, feedback, drop } = hub.beat(rec)
-    const me = { ...deviceForBackup(ctx), this: false, online: true, live: true, server: true }
+    const { logout, feedback, drop, update } = hub.beat(rec)
+    const waiting = await waitingNow()
+    const me = { ...deviceForBackup(ctx), this: false, online: true, live: true, server: true, contract: SHARED_CONTRACT, ...(waiting && { waiting }) }
     // 서버 자신은 맨 앞의 지금 값 하나만: 「이 기기를 서버로」 때 한 번 넣은 낡은 줄이 뒤에 또 실리면 받는 쪽이 그것으로 덮어 서버가 꺼진 것으로 보인다
-    return { devices: [me, ...hub.live().filter((d) => d.name !== rec.name && d.name !== me.name)], logout, ...(feedback.length && { feedback }), ...(drop.length && { drop }) }
+    return { devices: [me, ...hub.live().filter((d) => d.name !== rec.name && d.name !== me.name)], logout, ...(feedback.length && { feedback }), ...(drop.length && { drop }), ...(update && { update }), contract: SHARED_CONTRACT }
+  })
+  // 「지금 업데이트」도 따로 둔다 (로그아웃 취소와 같은 까닭). 서버 자신이 대상이면 답을 보낸 뒤 바로 한다
+  app.post('/api/devices/remote-update', replies(C.DeviceOk), async (req): Promise<C.DeviceOk> => {
+    checkKey(req)
+    const { name } = parseBody(C.DeviceLogoutBody, knownOnly(C.DeviceLogoutBody, req.body))
+    if (name === machineName()) setTimeout(runUpdate, 500).unref()
+    else hub.requestUpdate(name)
+    return { ok: true }
   })
   app.post('/api/devices/remote-logout', replies(C.DeviceOk), async (req): Promise<C.DeviceOk> => {
     checkKey(req)
@@ -152,7 +205,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   // ── 다른 컴퓨터 쪽: 1분마다 서버에 알린다 ──
   /** old = 서버의 앱이 옛 버전이라 그 주소가 없을 때(404) 보일 말 */
   async function callServer(cfg: ServerConfig, p: string, body: unknown, old?: string): Promise<unknown> {
-    const r = await fetch(`${cfg.url}${p}`, { method: 'POST', headers: { 'content-type': 'application/json', [DEVICE_KEY_HEADER]: cfg.secret }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) })
+    const r = await fetch(`${cfg.url}${p}`, { method: 'POST', headers: { 'content-type': 'application/json', [DEVICE_KEY_HEADER]: cfg.secret, ...contractHeader() }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) })
     const j: unknown = await r.json().catch(() => null)
     if (!r.ok) {
       if (r.status === 404 && old) throw new WorkbenchError(502, old)
@@ -172,12 +225,17 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
         try {
           // 피드백 돕기 (11/23 안 A): 켜 두었으면 자리 · 도는 수를 함께 알리고, 서버가 맡긴 피드백을 답으로 받아 이 맥에서 시작한다
           const helper = ctx.feedbackHelp?.info()
-          const res = replyFromServer(await callServer(cfg, '/api/devices/beat', { ...deviceForBackup(ctx), ...(helper && { helper }) }))
+          const waiting = await waitingNow()
+          const res = replyFromServer(await callServer(cfg, '/api/devices/beat', { ...deviceForBackup(ctx), ...(helper && { helper }), contract: SHARED_CONTRACT, ...(waiting && { waiting }) }))
           reach = { at: new Date().toISOString(), devices: res.devices }
+          // 서버의 계약 번호 (없으면 번호가 생기기 전의 앱 = 1): 다르면 이 컴퓨터는 서버의 상태를 읽기만 한다 (routes/chatPlace.ts)
+          ctx.serverContract = contractOf(res.contract)
           log.ok()
           if (res.drop?.length) ctx.feedbackHelp?.drop(res.drop)
           if (res.feedback?.length) void ctx.feedbackHelp?.start(res.feedback).catch((e) => log.fail(e))
           if (res.logout) await logoutDevice()
+          // 서버에서 누른 「지금 업데이트」: 이 알림을 다 처리한 뒤에 (다시 시작하면 여기서 끊긴다)
+          if (res.update) runUpdate()
         } catch (e) {
           reach = { at: new Date().toISOString(), devices: [], error: e instanceof Error ? e.message : String(e) }
           log.fail(e)

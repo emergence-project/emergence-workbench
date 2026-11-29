@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useCmdEnter } from './cmdEnter'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, CENTRAL_RID, devicesApi } from './api'
-import { serverSkew } from './DeviceList'
+import { readOnlyText, serverSkew } from './DeviceList'
 import { ChatLine, PanelChat, rank, useChatList } from './AgentChats'
 import { CENTRAL_PAGE, CentralLine, ChatListError } from './CentralChat'
 import { t } from './i18n'
@@ -69,6 +69,8 @@ function ChatPlaceNote() {
   return <>
     <p className={`ac-place${p.error ? ' error-text' : ''}`} data-ui="대화 서버">{p.error ? t(`서버(${name})에 닿지 않습니다`, `Cannot reach the server (${name})`) : t(`대화는 ${name}에서 돕니다`, `Chats run on ${name}`)}</p>
     {!p.error && <ServerSkewNote />}
+    {/* 계약 번호가 달라 읽기만 (11/29 결정 14): 보내면 거절되니 어느 쪽을 업데이트할지 먼저 알린다 */}
+    {p.readOnly && <p className="ac-place ac-skew" data-ui="서버 읽기만">{readOnlyText(p)}</p>}
   </>
 }
 

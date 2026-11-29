@@ -47,6 +47,12 @@ interface Helper { slots: number; busy: number; keys: string[]; queued: string[]
 
 /** 걸어 둔 로그아웃 하나. sent = 그 컴퓨터의 알림에 답으로 한 번은 보냈다 */
 interface HeldLogout { at: string; sent?: boolean }
+/**
+ * 걸어 둔 「지금 업데이트」 하나 (11/29 0½단계). from = 처음 답으로 보낼 때 그 컴퓨터가 알린 버전: 그 뒤 알림의 버전이 달라지면 전해진 것이다.
+ * 메모리에만 둔다: 서버가 다시 켜지면 사라지고(다시 누르면 된다), UPDATE_HOLD_MS가 지나면 거둔다 (받는 컴퓨터가 새 버전이 없어 그대로일 수 있다)
+ */
+interface HeldUpdate { at: number; sent?: boolean; from?: string }
+export const UPDATE_HOLD_MS = 10 * 60_000
 /** 걸어 둔 로그아웃을 두는 파일 (이 컴퓨터의 설정 폴더) */
 export const LOGOUTS_FILE = 'device-logouts.json'
 function readLogouts(file: string | undefined): Map<string, HeldLogout> {
@@ -71,6 +77,7 @@ const signedOut = (accounts: DeviceBeat['accounts']): boolean => accounts.every(
 export class DeviceHub {
   private beats = new Map<string, { rec: Device; at: number }>()
   private logouts: Map<string, HeldLogout>
+  private updates = new Map<string, HeldUpdate>()
   private helpers = new Map<string, Helper>()
   /** 서버가 맡음을 푼 항목: 그 맥이 다시 알리면 멈추라고 보낸다 */
   private drops = new Map<string, Set<string>>()
@@ -83,7 +90,7 @@ export class DeviceHub {
     if (!this.file) return
     try { writeAtomic(this.file, `${JSON.stringify(Object.fromEntries(this.logouts), null, 2)}\n`) } catch { /* 쓰지 못해도 켜져 있는 동안은 메모리의 것으로 전한다 */ }
   }
-  beat(beat: DeviceBeat, now = Date.now()): { logout: boolean; feedback: string[]; drop: string[] } {
+  beat(beat: DeviceBeat, now = Date.now()): { logout: boolean; feedback: string[]; drop: string[]; update: boolean } {
     const { helper, ...rec } = beat
     const was = this.helpers.get(rec.name)
     let feedback: string[] = []
@@ -109,7 +116,22 @@ export class DeviceHub {
     const logout = !!held && !done
     const drop = [...(this.drops.get(rec.name) ?? [])]
     this.drops.delete(rec.name)
-    return { logout, feedback, drop }
+    return { logout, feedback, drop, update: this.updateFor(rec.name, rec.version, now) }
+  }
+  /** 이 알림의 답에 「지금 업데이트」를 실을까. 버전이 바뀐 것을 보았거나 오래 걸어 두었으면 거둔다 (업데이트는 여러 번 받아도 같다) */
+  private updateFor(name: string, version: string | undefined, now: number): boolean {
+    const u = this.updates.get(name)
+    if (!u) return false
+    if (now - u.at >= UPDATE_HOLD_MS || (u.sent && version !== u.from)) { this.updates.delete(name); return false }
+    if (!u.sent) { u.sent = true; if (version) u.from = version }
+    return true
+  }
+  /** 「지금 업데이트」를 걸어 둔다: 그 컴퓨터가 다음에 알릴 때 답으로 받는다 */
+  requestUpdate(name: string, now = Date.now()): void { this.updates.set(name, { at: now }) }
+  updating(name: string, now = Date.now()): boolean {
+    const u = this.updates.get(name)
+    if (u && now - u.at >= UPDATE_HOLD_MS) { this.updates.delete(name); return false }
+    return !!u
   }
   requestLogout(name: string, now = Date.now()): void { this.logouts.set(name, { at: new Date(now).toISOString() }); this.saveLogouts() }
   pending(name: string): boolean { return this.logouts.has(name) }
@@ -121,7 +143,7 @@ export class DeviceHub {
   }
   /** 서버가 본 기기들 (켜짐: 3분 안에 알림) */
   live(now = Date.now()): Device[] {
-    return [...this.beats.values()].map(({ rec, at }) => ({ ...rec, this: false, online: now - at < LIVE_MS, live: true, ...(this.logouts.has(rec.name) && { logout: true }) }))
+    return [...this.beats.values()].map(({ rec, at }) => ({ ...rec, this: false, online: now - at < LIVE_MS, live: true, ...(this.logouts.has(rec.name) && { logout: true }), ...(this.updating(rec.name, now) && { update: true }) }))
   }
   /** 자리가 남은 돕는 맥 (켜져 있고 가장 많이 남은 것). 없으면 undefined */
   free(now = Date.now()): string | undefined {
@@ -194,6 +216,11 @@ export function markLogout(devices: Device[], name: string, on: boolean): Device
     const { logout: _was, ...rest } = d
     return on ? { ...rest, logout: true } : rest
   })
+}
+
+/** 서버가 아닌 컴퓨터에서 「지금 업데이트」를 건 뒤: 서버에서 받아 둔 목록에 바로 적는다 (markLogout과 같은 까닭) */
+export function markUpdate(devices: Device[], name: string): Device[] {
+  return devices.map((d) => (d.name === name ? { ...d, update: true } : d))
 }
 
 export const DEVICE_KEY_HEADER = 'x-rw-device-key'

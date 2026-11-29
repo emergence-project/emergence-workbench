@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { serverSkew, versionDiffers, versionGap, versionName } from './DeviceList'
+import { canUpdateNow, readOnlyText, serverSkew, versionDiffers, versionGap, versionName } from './DeviceList'
 import type { Device } from './api'
 
 const dev = (name: string, version: string | undefined, more: Partial<Device> = {}): Device => ({ name, seen: '2026-11-21T00:00:00.000Z', accounts: [], this: false, online: true, ...(version && { version }), ...more })
@@ -28,4 +28,30 @@ test('a version reads as its last update number and time, and the gap as updates
   expect(versionGap(dev('mini', 'x', { build: { at, behind: 0, ahead: 3 } }))).toBe('업데이트 3개 앞섬')
   expect(versionGap(dev('mini', 'x', { build: { at, behind: 2, ahead: 3 } }))).toBe('버전 다름')
   expect(versionGap(dev('mini', 'x'))).toBe('버전 다름')
+})
+
+test('"Update now" is offered to a device that is on, understands it, and is older or waiting to restart', () => {
+  const me = dev('studio', 'bbb2222', { this: true })
+  const at = '2026-11-21T00:00:00.000Z'
+  const behind = { build: { at, behind: 3, ahead: 0 } }
+  expect(canUpdateNow(dev('laptop', 'aaa1111', { contract: 1, ...behind }), me)).toBe(true)
+  // waiting to restart counts even when this device runs the same old version
+  expect(canUpdateNow(dev('laptop', 'bbb2222', { contract: 1, waiting: { chats: 2, since: at } }), me)).toBe(true)
+  // same version and not waiting: nothing to update
+  expect(canUpdateNow(dev('laptop', 'bbb2222', { contract: 1 }), me)).toBe(false)
+  // an older app does not know the field, an off device gets no reply, a newer device needs nothing
+  expect(canUpdateNow(dev('laptop', 'aaa1111', behind), me)).toBe(false)
+  expect(canUpdateNow(dev('laptop', 'aaa1111', { contract: 1, online: false, ...behind }), me)).toBe(false)
+  expect(canUpdateNow(dev('laptop', 'ccc3333', { contract: 1, build: { at, behind: 0, ahead: 2 } }), me)).toBe(false)
+  // already asked, or this device itself
+  expect(canUpdateNow(dev('laptop', 'aaa1111', { contract: 1, update: true, ...behind }), me)).toBe(false)
+  expect(canUpdateNow({ ...me, contract: 1, waiting: { chats: 1, since: at } }, me)).toBe(false)
+})
+
+test('the read-only line tells which side to update', () => {
+  const server = { machine: 'studio', label: 'Mac Studio', this: false }
+  expect(readOnlyText(undefined)).toBeNull()
+  expect(readOnlyText({ server })).toBeNull()
+  expect(readOnlyText({ server, readOnly: { here: 1, server: 2, older: 'here' } })).toContain('이 기기를 업데이트하세요')
+  expect(readOnlyText({ server, readOnly: { here: 2, server: 1, older: 'server' } })).toContain('Mac Studio 줄에서 「지금 업데이트」')
 })

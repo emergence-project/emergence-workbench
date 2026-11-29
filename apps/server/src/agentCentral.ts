@@ -486,9 +486,17 @@ export class CentralChats extends ReviewChats {
     }
     const m = await w.merge(c.worktree, c.branch)
     c.merged = m.sha || 'merged'
-    c.items.push({ kind: 'text', at: new Date().toISOString(), text: t(`PR을 합쳤습니다(#${m.number}). 앱이 새 버전을 받아 쓰지 않는 틈에 다시 시작합니다.`, `Merged PR #${m.number}. The app picks up the new version and restarts when idle.`) })
+    // 합쳤어도 도는 앱은 다시 시작한 뒤에야 바뀐다 (11/29): 다른 앱을 고친 대화에는 그 말을 붙이지 않는다
+    c.items.push({ kind: 'text', at: new Date().toISOString(), text: c.scope.app ? t(`PR을 합쳤습니다(#${m.number}).`, `Merged PR #${m.number}.`)
+      : t(`PR을 합쳤습니다(#${m.number}). 아직 도는 앱에는 없습니다: 앱이 새 버전을 받아 쓰지 않는 틈에 다시 시작합니다.`, `Merged PR #${m.number}. It is not in the running app yet: the app picks up the new version and restarts when idle.`) })
     this.touch(c)
     return m
+  }
+
+  /** 이 앱을 고치는 앱 고치기 대화의 작업 사본 폴더 (버전 알림 routes/appVersion.ts). 다른 앱을 고치거나 아직 폴더가 없으면 undefined */
+  appWorkDir(id: string): string | undefined {
+    const c = this.chats.get(id)
+    return c && this.workOf(c) && !c.scope.app ? c.worktree : undefined
   }
 
   private kidOfCentral(id: string): Stored {

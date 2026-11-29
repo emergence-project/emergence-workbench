@@ -72,7 +72,8 @@ export const AppChecks = z.object({
   log: z.string().optional(),
 }).strict()
 /** 자기 PR을 squash로 합친 결과 (app_merge): sha = main에 생긴 커밋 */
-export const AppMerged = z.object({ number: z.number(), sha: z.string() }).strict()
+/** inApp = 합친 커밋이 지금 도는 앱에 들어 있나 (11/29: 대개 false. 도는 앱은 다시 시작한 뒤에야 바뀐다), running = 도는 앱의 한 줄 (appVersion.ts) */
+export const AppMerged = z.object({ number: z.number(), sha: z.string(), inApp: z.boolean().optional(), running: z.string().optional() }).strict()
 
 // ---------- 피드백 맡기기: 피드백 하나를 앱 고치기 대화에 넘기고, 그 대화가 처리 기록을 앱을 거쳐 적는다 ----------
 

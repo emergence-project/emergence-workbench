@@ -1,0 +1,58 @@
+// 서버 다시 시작의 기다림: 20분 상한과 줄 세우기 판단 (11/29 결정 12)
+import { describe, expect, it } from 'vitest'
+import { RESTART_HOLD_MS, RestartHold } from './restartHold.js'
+
+const T0 = Date.parse('2026-11-29T10:00:00Z')
+const MIN = 60_000
+
+describe('다시 시작 기다림', () => {
+  it('상한은 20분이다', () => expect(RESTART_HOLD_MS).toBe(20 * MIN))
+
+  it('기다리기 전에는 줄을 세우지 않고, 기다리는 동안에는 새 차례를 줄 세운다', () => {
+    const h = new RestartHold()
+    expect(h.active).toBe(false)
+    expect(h.view()).toBeUndefined()
+    h.begin(T0)
+    expect(h.active).toBe(true)
+    h.end()
+    expect(h.active).toBe(false)
+  })
+
+  it('상한 전에는 도는 차례와 뒤에서 도는 명령을 모두 기다리고, 20분이 지나면 차례는 더 기다리지 않는다', () => {
+    const h = new RestartHold()
+    h.begin(T0)
+    expect(h.holds({ running: 2, background: 1 }, T0 + 19 * MIN)).toBe(3)
+    expect(h.due(T0 + 19 * MIN)).toBe(false)
+    expect(h.due(T0 + 20 * MIN)).toBe(true)
+    // 뒤에서 도는 명령은 기본으로 더 기다린다 (다시 켜면 결과를 잃는다)
+    expect(h.holds({ running: 2, background: 1 }, T0 + 20 * MIN)).toBe(1)
+    expect(h.holds({ running: 2, background: 0 }, T0 + 20 * MIN)).toBe(0)
+  })
+
+  it('뒤에서 도는 명령도 끊기로 하면 상한 뒤에는 아무것도 기다리지 않는다', () => {
+    const h = new RestartHold(RESTART_HOLD_MS, 'cut')
+    h.begin(T0)
+    expect(h.holds({ running: 1, background: 2 }, T0 + MIN)).toBe(3)
+    expect(h.holds({ running: 1, background: 2 }, T0 + 21 * MIN)).toBe(0)
+  })
+
+  it('다시 기다리기 시작해도 상한은 처음부터 센다 (대화가 번갈아 돌아도 미뤄지지 않게)', () => {
+    const h = new RestartHold()
+    h.begin(T0)
+    h.begin(T0 + 15 * MIN)
+    expect(h.due(T0 + 20 * MIN)).toBe(true)
+    expect(h.view()?.since).toBe(new Date(T0).toISOString())
+  })
+
+  it('기기 관리의 줄: 본 대화 수와 처음 본 때. 기다림이 끝나면 없다', () => {
+    const h = new RestartHold()
+    h.observe(3, T0)
+    h.observe(2, T0 + 5 * MIN)
+    expect(h.view()).toEqual({ chats: 2, since: new Date(T0).toISOString() })
+    h.observe(undefined, T0 + 6 * MIN)
+    expect(h.view()).toBeUndefined()
+    // 다음 기다림은 새로 센다
+    h.observe(1, T0 + 30 * MIN)
+    expect(h.view()).toEqual({ chats: 1, since: new Date(T0 + 30 * MIN).toISOString() })
+  })
+})
