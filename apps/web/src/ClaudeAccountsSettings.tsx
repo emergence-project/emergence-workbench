@@ -7,7 +7,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api as settingsApi, claudeAccountsApi, codexAccountsApi, type AccountKind, type AccountRole, type ClaudeAccountRow, type ClaudeAccounts, type LimitWindow } from './api'
-import { useAgentKinds } from './AgentPick'
+import { isClaude, useAgentKinds } from './AgentPick'
 import { askConfirm } from './askText'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -33,8 +33,18 @@ export const accountLabel = (a: ClaudeAccountRow) => a.plan ? `${a.name} · ${a.
 const API = { claude: claudeAccountsApi, codex: codexAccountsApi }
 const KEY = { claude: qk.claudeAccounts, codex: qk.codexAccounts }
 
-export function useAgentAccounts(kind: AccountKind) {
-  return useQuery({ queryKey: KEY[kind], queryFn: API[kind].get, refetchInterval: (q) => q.state.data?.accounts.some((a) => a.signing && !a.signing.error) ? 2000 : false })
+export function useAgentAccounts(kind: AccountKind, enabled = true) {
+  return useQuery({ queryKey: KEY[kind], queryFn: API[kind].get, enabled, refetchInterval: (q) => q.state.data?.accounts.some((a) => a.signing && !a.signing.error) ? 2000 : false })
+}
+/**
+ * 대화가 쓰는 계정 (대화 머리 둘째 줄 끝, 11/30 화면 결정 2c A). 대화에 계정이 없으면 이 컴퓨터 계정.
+ * 계정이 없는 에이전트(Gemini) · 다른 컴퓨터에서 돈 대화 · 계정 목록을 못 읽음 · 지운 계정이면 없음(머리에서 숨김)
+ */
+export function useChatAccount(c: { agent: string; account?: string; machine?: string }): ClaudeAccountRow | undefined {
+  const kind: AccountKind | undefined = isClaude(c.agent) ? 'claude' : c.agent === 'codex' ? 'codex' : undefined
+  const on = !!kind && !c.machine
+  const q = useAgentAccounts(kind ?? 'claude', on)
+  return on ? q.data?.accounts.find((a) => a.id === (c.account ?? DEFAULT_ACCOUNT)) : undefined
 }
 export const useClaudeAccounts = () => useAgentAccounts('claude')
 

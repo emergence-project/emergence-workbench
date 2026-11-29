@@ -10,6 +10,12 @@
 .ac-head { flex: none; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); }
 .ac-head-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ac-title { font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 상태 점은 제목 앞 (11/30 화면 결정 2a A, 대화 목록 줄의 .ac-line-dot과 같은 자리 · 모양). 제목이 말줄임돼도 점은 줄지 않는다 */
+.ac-title-row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.ac-title-row > .ac-title { flex: 0 1 auto; min-width: 0; }
+.ac-title-row > .ac-title-input { flex: 1; }
+.ac-meta-account { white-space: nowrap; }
+.ac-review-menu { display: inline-flex; flex: none; }
 .ac-meta { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; font-size: var(--fs-xs); color: var(--text-2); }
 .ac-meta .tag { white-space: nowrap; }
 .ac-state { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; font-size: var(--fs-xs); white-space: nowrap; }
@@ -255,6 +261,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-line-meta { padding-left: calc(10px + var(--sp-2)); }
 /* 보관한 대화의 결과 요약 첫 줄 (11/16 정리 · 압축) */
 .ac-line-sum { font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(10px + var(--sp-2)); }
+/* 사용자 차례인 대화가 기다리는 카드의 첫 줄 (11/30 화면 결정 5 C): 상태 이름은 위 줄, 무엇을 해야 하는지는 이 옅은 한 줄 */
+.ac-line-wait { font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(10px + var(--sp-2)); }
 /* 보관함: 사이드바 맨 아래에 붙은 상자 아이콘 하나로 열고 닫는다. 목록이 짧으면 바닥에, 길면 스크롤해도 아래에 붙음 */
 .side-scroll:has(> .ac-list) { display: flex; flex-direction: column; }
 .side-scroll > .ac-list { flex: 1 0 auto; }

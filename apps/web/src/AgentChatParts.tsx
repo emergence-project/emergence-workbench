@@ -104,6 +104,8 @@ export function ChatLine({ c, on, onOpen, actions = false, pick, where }: { c: C
         {(c.added > 0 || c.removed > 0) && <> · <Delta added={c.added} removed={c.removed} /></>}
         {` · ${relativeTime(Date.parse(c.updated))}`}
       </span>{c.archived && c.summary && <span className="ac-line-sum" data-ui="결과 요약">{c.summary.split('\n')[0]}</span>}
+      {/* 사용자 차례면 기다리는 카드의 첫 줄 (11/30 화면 결정 5 C): 상태 이름은 위 줄 그대로, 무엇을 해야 하는지만 */}
+      {c.waiting && !c.archived && <span className="ac-line-wait" data-ui="기다리는 것">{c.waiting.text}</span>}
     </button>
   )
   if (!actions || pick) return line

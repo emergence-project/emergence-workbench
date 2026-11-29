@@ -12,6 +12,8 @@ export interface MoreItem {
    * 잇달아 놓인 같은 묶음은 이름(group)을 가진 한 무리로 읽힌다(보이는 모양은 그대로). ui = 그 무리의 부위 이름 (11/30, #802 검토)
    */
   radio?: { group: string; ui?: string }
+  /** 이름 앞 작은 그림 (검토자 메뉴의 에이전트 로고 등, 11/30) */
+  lead?: ReactNode
   /** 항목 오른쪽의 옅은 글 (수 등) */
   note?: string
   /** 이 항목 위에 구분선 */
@@ -47,7 +49,7 @@ function row(it: MoreItem, close: () => void): ReactNode {
   return <button key={it.label} type="button" role={role} aria-checked={it.checked} data-ui={it.ui} disabled={it.disabled}
     className={`${it.divider ? 'divided' : ''}${it.danger ? ' danger' : ''}`} onClick={() => { if (it.checked === undefined || it.radio) close(); it.onClick() }}>
     {it.checked !== undefined && <span className="more-menu-check" aria-hidden>{it.checked ? Icon.check : null}</span>}
-    <span className="more-menu-label">{it.label}</span>{it.note && <span className="more-menu-note">{it.note}</span>}
+    {it.lead && <span className="more-menu-lead" aria-hidden>{it.lead}</span>}<span className="more-menu-label">{it.label}</span>{it.note && <span className="more-menu-note">{it.note}</span>}
   </button>
 }
 

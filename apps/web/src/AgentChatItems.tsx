@@ -13,7 +13,7 @@ import { qk } from './queries'
 import { go, href } from './router'
 import { StatusDot } from './StatusDot'
 import { secondsName } from './WorkLog'
-import { inBackground, shownState } from './agentSeen'
+import { asksMe, inBackground, shownState } from './agentSeen'
 import { useDismiss } from './useDismiss'
 import { Changes, openChangeFile } from './AgentChanges'
 import { InlineEdits } from './InlineEdits'
@@ -25,6 +25,7 @@ import { CentralBoardButton } from './CentralChat'
 import { HostWho, hostWhoAt, MemberItem, RoomItem } from './CentralRoom'
 import { DebateEnd, DebateLine, DebateMember } from './Debate'
 import { ATTACH_NAME, TRUST_NAME, type Fill } from './ChatComposer'
+import { useChatAccount } from './ClaudeAccountsSettings'
 import { contextName, tokensName } from './agentTokens'
 import { UsageCard } from './AgentUsageCard'
 import { errorOf, isLive, STATE_NAME, stateName, ChatStateMark, Delta, costName, CopyButton, useProjects, projectName, chatGroupName, TitleInput, useChatActions } from './AgentChatParts'
@@ -268,7 +269,7 @@ export function ItemView({ chat, it, who, onError, onChanges, onRewind, onPass }
 
 // ---------- 대화 하나 ----------
 
-/** 대화의 머리: 이름 · 프로젝트 · 범위, 오른쪽 상태 · +n −n 바뀐 곳 · 작업 · ⋯(보관 · 지우기) */
+/** 대화의 머리: 상태 점 · 이름, 아래 줄 프로젝트 · 범위(좁으면 묶음 · 상태 · 시각) · 쓰는 계정, 오른쪽 +n −n 바뀐 곳 · 검토 · ⋯(보관 · 지우기) */
 export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onError, compact = false, tools, onRecord }: {
   chat: Chat
   onBack?(): void
@@ -305,16 +306,27 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
   const results = chat.items.filter((i): i is Extract<ChatItem, { kind: 'result' }> => i.kind === 'result')
   const context = [...results].reverse().find((r) => r.context)?.context
   const cost = results.reduce((s, r) => s + (r.cost ?? 0), 0)
-  const sname = stateName({ state: chat.state, tasks: chat.tasks, asks: chat.asks, archived: chat.archived, wait: chat.items.some((i) => i.kind === 'ask' && !i.answer && i.plan !== undefined) ? 'plan' : 'ask' })
+  // 무엇을 기다리는지는 서버가 준 wait로 (예전에는 늘 허락 · 계획 중 하나를 넘겨, 끝난 대화도 「허락 기다림」으로 보였다)
+  const sname = stateName(chat)
+  // 상태는 제목 앞 점 하나 (11/30 화면 결정 2a A: 대화 목록 줄과 같은 자리, 이름은 가리키면). 차례가 끝난 대화는 점이 없고 옆의 해결 아이콘이 그 뜻
+  const shown = shownState(chat)
+  const mark = asksMe(chat) ? <span className="turn-dot" role="img" aria-label={sname} title={sname} />
+    : shown === 'running' || shown === 'waiting' || shown === 'error' ? <ChatStateMark state={shown} name={!compact && inBackground(chat) ? STATE_NAME.running : sname} /> : null
+  // 쓰는 계정은 둘째 줄 끝 (11/30 화면 결정 2c A). 모르면 숨김
+  const account = useChatAccount(chat)
+  const accountTag = account && <><span>·</span><span className="ac-meta-account" data-ui="대화 계정" title={[account.email, account.plan].filter(Boolean).join(' · ') || undefined}>{account.name}</span></>
   return (
     <div className="ac-head" data-ui="대화 헤더">
       {onBack && <button className="icon-btn sm" data-ui="대화 목록으로" data-tip={t('대화 목록', 'Conversations')} aria-label={t('대화 목록으로', 'Back to conversations')} onClick={onBack}>{Icon.back}</button>}
       <div className="ac-head-what">
-        {renaming ? <TitleInput value={chat.title} onDone={(v) => { setRenaming(false); if (v !== null) void actions.rename(v) }} />
-          : <div className="ac-title" title={chat.title}>{chat.title}</div>}
+        <div className="ac-title-row">
+          {mark && <span className="ac-line-dot" data-ui="대화 상태 점">{mark}</span>}
+          {renaming ? <TitleInput value={chat.title} onDone={(v) => { setRenaming(false); if (v !== null) void actions.rename(v) }} />
+            : <div className="ac-title" title={chat.title}>{chat.title}</div>}
+        </div>
         {compact ? <div className="ac-meta compact" data-ui="대화 묶음 줄">
           <span className="ac-meta-who">{chat.rid === APP_RID ? project : chatGroupName(chat)}</span><span className="sp" />
-          <span>{sname} · {relativeTime(Date.parse(chat.updated))}</span>
+          <span>{sname} · {relativeTime(Date.parse(chat.updated))}</span>{accountTag}
           {chat.archived && <span className="tag">{chat.machine ?? t('보관함', 'Archived')}</span>}
         </div> : <div className="ac-meta">
           {chat.parent && <><button className="a" data-ui="중앙 작업 현황으로" data-tip={t('중앙의 작업 현황에서 다른 맡긴 일과 함께 보기', 'See it with the other handed-off work in Central')} onClick={() => go({ page: 'agent', id: chat.parent })}>{t('‹ 중앙 · 작업 현황', '‹ Central · work status')}</button><span>·</span></>}
@@ -322,12 +334,10 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
           {chat.rid === CENTRAL_RID ? null : chat.rid === APP_RID || chat.rid === LIBRARY_RID ? <span>{project}</span> : <button className="a" data-ui="대화 프로젝트" onClick={() => go({ page: 'overview', rid: chat.rid })}>{project}</button>}
           {chat.rid !== CENTRAL_RID && <span>·</span>}<span>{scopeName(chat.scope, topics)}</span>
           {chat.pr && <><span>·</span><a className="a" data-ui="대화 PR" href={chat.pr.url} target="_blank" rel="noreferrer">PR #{chat.pr.number}</a></>}
-          {context && <><span>·</span><span data-ui="대화 맥락" title={[isClaude(chat.agent) ? t(`지금 에이전트가 들고 있는 앞 내용의 크기. ${tokensName(context.compactAt ?? context.window)}쯤 되면 앞 내용을 요약해 줄입니다`, `How much earlier conversation the agent holds. Around ${tokensName(context.compactAt ?? context.window)} it is summarized`) : t('지금 에이전트가 들고 있는 앞 내용의 크기 (에이전트가 알려 준 값)', 'How much earlier conversation the agent holds (as the agent reports it)'), cost > 0 ? costName(cost) : ''].filter(Boolean).join('\n')}>{t('컨텍스트', 'Context')} {contextName(context)}</span></>}{inBackground(chat) && <><span>·</span><span data-ui="대화 백그라운드 명령">{t(`백그라운드 명령 ${chat.tasks}개`, `${chat.tasks} background command${chat.tasks! > 1 ? 's' : ''}`)}</span></>}
+          {context && <><span>·</span><span data-ui="대화 맥락" title={[isClaude(chat.agent) ? t(`지금 에이전트가 들고 있는 앞 내용의 크기. ${tokensName(context.compactAt ?? context.window)}쯤 되면 앞 내용을 요약해 줄입니다`, `How much earlier conversation the agent holds. Around ${tokensName(context.compactAt ?? context.window)} it is summarized`) : t('지금 에이전트가 들고 있는 앞 내용의 크기 (에이전트가 알려 준 값)', 'How much earlier conversation the agent holds (as the agent reports it)'), cost > 0 ? costName(cost) : ''].filter(Boolean).join('\n')}>{t('컨텍스트', 'Context')} {contextName(context)}</span></>}{inBackground(chat) && <><span>·</span><span data-ui="대화 백그라운드 명령">{t(`백그라운드 명령 ${chat.tasks}개`, `${chat.tasks} background command${chat.tasks! > 1 ? 's' : ''}`)}</span></>}{accountTag}
           {chat.archived && <span className="tag">{chat.machine ?? t('보관함', 'Archived')}</span>}
         </div>}
       </div>
-      {/* 상태는 색 아이콘만 (11/23 사용자 결정: 목록 줄과 같이, 이름은 가리키면). 차례가 끝난 대화는 아무것도 없고 옆의 해결 아이콘이 그 뜻 */}
-      <ChatStateMark state={shownState(chat)} name={!compact && inBackground(chat) ? STATE_NAME.running : sname} />
       {/* 차례가 끝난 것은 해결이 아니다: 사용자가 해결로 보면 동그라미 체크로 보관함에 넣는다 (11/23 피드백 시안 chat-resolve-circle 1, 토론의 「토론 끝내기」와 같은 자리) */}
       {chat.state === 'idle' && !chat.tasks && !chat.archived && !chat.machine && !chat.debate && chat.rid !== CENTRAL_RID && (
         <button className="icon-btn sm ac-resolve" data-ui="해결 보관 버튼" data-tip={t('해결 (보관함으로)', 'Resolve (to the archive)')} aria-label={t('해결 (보관함으로)', 'Resolve (to the archive)')} onClick={() => void archive(true)}>{Icon.approve}</button>

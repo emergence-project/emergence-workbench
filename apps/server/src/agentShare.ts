@@ -92,7 +92,7 @@ function readForeign(file: string, machine: string): ForeignChat | null {
   if (!row.success) return null
   const items = Array.isArray(raw.items) ? raw.items.flatMap((x) => { const r = ChatItem.safeParse(x); return r.success ? [r.data] : [] }) : []
   // 이 컴퓨터에서는 돌지 않는다: 보관함에서 읽기만 (상태는 끝남으로, 잡은 파일 · 차례 표시 · 수정 검토로 가는 고친 파일 목록은 뺀다)
-  const { live: _l, tasks: _t, compacting: _c, draft: _d, queue: _q, since: _s, wait: _w, ...rest } = row.data
+  const { live: _l, tasks: _t, compacting: _c, draft: _d, queue: _q, since: _s, wait: _w, waiting: _wt, ...rest } = row.data
   return { machine, row: { ...rest, state: 'idle', claims: [], changed: [], archived: true, machine }, items, archived: row.data.archived }
 }
 
