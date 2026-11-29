@@ -80,5 +80,11 @@
   "코멘트 쓰기": "Write comment",
   "정리 묶음": "Notes group",
   "묶음에 추가": "Add to group",
-  "정리 복사": "Copy notes"
+  "정리 복사": "Copy notes",
+  "결정 필요 머리": "Needs decision header",
+  "확인만 머리": "Confirm only header",
+  "모두 승인": "Approve all",
+  "확인만 묶음": "Confirm-only group",
+  "거르기": "Filter",
+  "갈래 거르기": "Kind filter"
 }

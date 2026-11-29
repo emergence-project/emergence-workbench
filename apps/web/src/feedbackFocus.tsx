@@ -1,6 +1,5 @@
-import { createContext, useContext, useEffect, useRef, type MutableRefObject } from 'react'
+import { createContext, useContext, useEffect, useRef } from 'react'
 import type { FeedbackItem } from './api'
-import { feedbackBucket, type FeedbackBucket } from './feedbackBuckets'
 import { t } from './i18n'
 
 /**
@@ -12,13 +11,12 @@ export const FeedbackFocus = createContext<string | undefined>(undefined)
 /** 이 항목이 주소가 가리키는 항목인가 */
 export const useIsFocus = (e: Pick<FeedbackItem, 'key'>) => useContext(FeedbackFocus) === e.key
 
-/** 거르기를 그 항목의 갈래로 바꾸고 그 자리로 내린다. 못 찾으면 true */
-export function useFeedbackFocus(focus: string | undefined, entries: FeedbackItem[] | null, setFilter: (f: FeedbackBucket) => void, setKind: (k: '전체') => void, picked: MutableRefObject<boolean>): boolean {
+/** 그 항목이 보이게 하고(reveal: 거르기를 풀고 접힌 끝남을 편다) 그 자리로 내린다. 못 찾으면 true */
+export function useFeedbackFocus(focus: string | undefined, entries: FeedbackItem[] | null, reveal: (item: FeedbackItem) => void): boolean {
   const item = focus && entries ? entries.find((e) => e.key === focus) : undefined
   useEffect(() => {
     if (!item) return
-    picked.current = true
-    setFilter(feedbackBucket(item)); setKind('전체')
+    reveal(item)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 주소가 바뀌거나 처음 읽었을 때만
   }, [focus, !!item])
   const scrolled = useRef<string | undefined>(undefined)

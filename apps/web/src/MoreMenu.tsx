@@ -68,12 +68,14 @@ export function runs(items: readonly MoreItem[]): { radio?: MoreItem['radio']; i
  * 버튼 하나와 그 아래 메뉴 (11/28 「카드의 그 밖의 행동은 ⋯ 안」, 둘째 줄의 필터 · 정렬).
  * 메뉴는 창 기준 자리에 띄워 좁은 사이드바 · 스크롤 칸에 잘리지 않고, 아래에 자리가 없으면 위로 연다.
  */
-export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'), ui = '더 보기 메뉴', small = false, on = false, disabled = false }: {
+export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'), ui = '더 보기 메뉴', small = false, on = false, disabled = false, align = 'end' }: {
   items: MoreItem[]; icon?: ReactNode; tip?: string; ui?: string; small?: boolean
   /** 메뉴가 닫혀 있어도 불을 켠다 (필터가 걸려 있을 때) */
   on?: boolean; disabled?: boolean
+  /** 메뉴를 버튼의 어느 끝에 맞출지: end(오른쪽 끝, 처음 값) · start(왼쪽 끝: 툴바 왼쪽 구역의 버튼이 레일 쪽으로 넘치지 않게, 11/30) */
+  align?: 'start' | 'end'
 }) {
-  const [at, setAt] = useState<{ right: number; top?: number; bottom?: number } | null>(null)
+  const [at, setAt] = useState<{ right?: number; left?: number; top?: number; bottom?: number } | null>(null)
   const box = useRef<HTMLSpanElement>(null)
   const close = () => setAt(null)
   useDismiss(at !== null, box, close)
@@ -94,8 +96,8 @@ export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'
     if (at) return close()
     const r = box.current!.getBoundingClientRect()
     const height = items.length * 32 + 12
-    const right = Math.max(4, window.innerWidth - r.right)
-    setAt(r.bottom + height + 8 > window.innerHeight && r.top > height ? { right, bottom: window.innerHeight - r.top + 4 } : { right, top: r.bottom + 4 })
+    const side = align === 'start' ? { left: Math.max(4, r.left) } : { right: Math.max(4, window.innerWidth - r.right) }
+    setAt(r.bottom + height + 8 > window.innerHeight && r.top > height ? { ...side, bottom: window.innerHeight - r.top + 4 } : { ...side, top: r.bottom + 4 })
   }
   return <span className="more-menu" ref={box}>
     <button type="button" className={`icon-btn${small ? ' sm' : ''}${at || on ? ' on' : ''} tip-end`} data-ui={ui} data-tip={tip} aria-label={tip} aria-haspopup="menu" aria-expanded={at !== null} disabled={disabled} onClick={toggle}>{icon}</button>

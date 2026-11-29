@@ -11,8 +11,6 @@ import { t } from './i18n'
  */
 export type AnswerKind = '구현' | '사실' | '계획' | '진행 상황'
 export const ANSWER_KINDS: AnswerKind[] = ['구현', '사실', '계획', '진행 상황']
-export type KindFilter = AnswerKind | '전체'
-export const KIND_FILTERS: KindFilter[] = ['전체', ...ANSWER_KINDS]
 
 const KIND_OF: Partial<Record<FeedbackState, AnswerKind>> = { 반영: '구현', 답변: '사실', 동의: '계획', '확인 필요': '계획', 보류: '계획', 나중에: '계획', 거절: '계획' }
 
@@ -49,8 +47,6 @@ export function answerParts(e: FeedbackItem): AnswerParts {
   return { kind, state, result: resultOf(st, e.status?.note, e.status?.commit) }
 }
 
-export const matchesKind = (f: KindFilter, e: FeedbackItem) => f === '전체' || answerParts(e).kind === f
-
 const KIND_NAME: Record<string, string> = { 구현: t('구현', 'Built'), 사실: t('사실', 'Fact'), 계획: t('계획', 'Plan'), '진행 상황': t('진행 상황', 'In progress'), 끝남: t('끝남', 'Done') }
 export const answerKindName = (k: AnswerKind | FeedbackState | '대기' | '끝남') => k === '구현' || k === '사실' || k === '계획' || k === '진행 상황' || k === '끝남' ? KIND_NAME[k]! : stateName(k)
 
@@ -58,14 +54,15 @@ export const answerKindName = (k: AnswerKind | FeedbackState | '대기' | '끝�
 export const AnswerHeads = () => <><th>{t('갈래', 'Kind')}</th><th>{t('상태', 'Status')}</th><th>{t('결론', 'Result')}</th></>
 
 /** 표 줄의 세 칸. 상태는 늘 무채색 태그이고, 계획 중 내가 고를 것(동의 · 확인 필요)에만 태그 앞에 주황 점(내 차례) (11/29 사용자 결정: 옅은 주황 바탕 알약을 없앰) */
-export function AnswerCells({ e }: { e: FeedbackItem }) {
+/** confirm: 확인 필요 한 목록의 확인만 줄 (11/30): 상태 앞에 옅은 고리 점 */
+export function AnswerCells({ e, confirm = false }: { e: FeedbackItem; confirm?: boolean }) {
   const a = answerParts(e)
   const turn = a.kind === '계획' && needsAnswer(e)
   return <>
     <td className="fbp-cell">{a.kind === '진행 상황' ? <span className="muted">—</span> : answerKindName(a.kind)}</td>
-    <td className="fbp-cell-state" title={a.tip}>{turn
+    <td className="fbp-cell-state" title={a.tip}>{turn || confirm
       // 점과 태그를 한 묶음으로: 칸이 좁으면 태그 이름만 「…」로 줄고 점은 남는다 (영어 이름이 길다)
-      ? <span className="fbp-turn-state"><span className="turn-dot fbp-turn-dot" role="img" aria-label={t('내 차례', 'Your turn')} /><span className="fbp-state">{answerKindName(a.state)}</span></span>
+      ? <span className="fbp-turn-state"><span className={`turn-dot fbp-turn-dot${turn ? '' : ' pale'}`} role="img" aria-label={turn ? t('내 차례', 'Your turn') : t('확인만', 'Confirm only')} /><span className="fbp-state">{answerKindName(a.state)}</span></span>
       : <span className="fbp-state">{answerKindName(a.state)}</span>}</td>
     <td className="fbp-cell">{a.result || <span className="muted">—</span>}</td>
   </>

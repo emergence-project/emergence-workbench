@@ -44,6 +44,10 @@ body.feedback-on .toast { bottom: 76px; }
 .fbp-auto { margin-right: var(--sp-2); }
 .fbp-picks { display: flex; align-items: center; gap: var(--sp-4); }
 .fbp-filters { justify-self: start; justify-content: flex-start; flex-wrap: nowrap; }
+/* 툴바 왼쪽 수 (11/30 한 목록): 「피드백 n · 내 차례 n」, 내 차례만 주황. 바로 옆이 필터 깔때기 */
+.fbp-filters { gap: var(--sp-2); }
+.fbp-count { font-size: var(--fs-sm); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.fbp-count .turn { color: var(--s-blocked); font-weight: var(--fw-strong); }
 @media (max-width: 1100px) {
   .fbp-toolbar { display: flex; flex-wrap: wrap; column-gap: var(--sp-4); row-gap: var(--sp-2); padding-block: var(--sp-1); }
   .fbp-tools { margin-left: auto; }
@@ -91,8 +95,8 @@ body.feedback-on .toast { bottom: 76px; }
 @container (max-width: 900px) { .fbp-table.act :is(th, td):nth-child(9) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
 @container (max-width: 800px) { .fbp-table.act :is(th, td):is(:nth-child(2), :nth-child(7)) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
 @container (max-width: 680px) { .fbp-table.act :is(th, td):is(:nth-child(6), :nth-child(10), :nth-child(12)) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
-@container (max-width: 540px) { .fbp-table.act :is(th, td):nth-child(3) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
-@container (max-width: 320px) { .fbp-table.act :is(th, td):nth-child(4) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
+@container (max-width: 540px) { .fbp-table.act :is(th, td):is(:nth-child(3), :nth-child(4)) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
+/* 갈래 칸은 540px 아래에서 접는다 (11/30 한 목록: 결정 필요 줄도 행동 칸과 한 표라 피드백 칸이 좁아져 단어가 끊겼다) */
 .fbp-result { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-2); white-space: nowrap; }
 /* 내 차례인 상태: 태그는 무채색 그대로, 앞에 주황 점 (.turn-dot, 여기에는 자리만. 11/29).
    점과 태그는 한 줄 묶음이고, 칸이 좁으면 태그 이름만 줄인다. 상태 열(5)은 점이 있는 표에서만 점과 틈(8px + --sp-1 = --sp-3)만큼 넓다 */
@@ -104,12 +108,21 @@ body.feedback-on .toast { bottom: 76px; }
 .fbp-table td { padding: 6px var(--sp-2); border-bottom: 1px solid var(--line); vertical-align: baseline; }
 .fbp-row { cursor: pointer; }
 .fbp-row:hover, .fbp-row.on { background: var(--bg-hover); }
+/* 맨 아래 접힌 「끝남 n」 한 줄 (11/30, 기록 칸의 접힌 완료와 같은 자리): 누르면 끝난 줄이 그 아래에 펼쳐진다 */
+.fbp-table .fbp-done-row > td { padding: 0; }
+.fbp-done-fold { display: flex; align-items: center; gap: var(--sp-1); width: 100%; padding: var(--sp-2); border: 0; background: none; font: inherit; font-size: var(--fs-sm); color: var(--text-2); text-align: left; cursor: pointer; }
+.fbp-done-fold:hover { color: var(--text); }
+.fbp-done-fold .n { color: var(--text-3); }
+.fbp-done-chev { display: inline-block; width: var(--sp-4); text-align: center; color: var(--text-3); }
+.fbp-done-chev.open { transform: rotate(90deg); }
 .fbp-when { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 /* 줄을 펼치는 단추 (키보드·에이전트용). 모양은 글자 그대로, 누르면 줄의 onClick이 받는다 */
 .fbp-open { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: inherit; }
 .fbp-cell, .fbp-cell-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fbp-cell { font-size: var(--fs-xs); color: var(--text-2); }
 .fbp-cell-text { color: var(--text); }
+/* 확인 필요 한 목록의 확인만 줄 (11/30): 피드백 글도 한 단계 흐리게 (.turn-pale-row, styles/parts/turn.css) */
+.fbp-row.turn-pale-row .fbp-cell-text { color: var(--text-2); }
 .fbp-cell-state, .fbp-row .fbp-state { white-space: nowrap; }
 /* Longer English labels ("Applied · Request changes") stay inside their column */
 .fbp-cell-state { overflow: hidden; text-overflow: ellipsis; }
