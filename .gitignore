@@ -5,6 +5,8 @@ dist-old/
 .build/
 *.log
 .DS_Store
+# iCloud가 내려받지 않은 파일 자리에 만드는 빈 자리표시 파일
+*.icloud
 .sandbox/
 .sandbox-en/
 .sandbox-shots/
