@@ -258,6 +258,13 @@ try {
         return route.fulfill({ response: res, json: body })
       })
     }
+    if (name === 'notice-bell') {
+      // 반영 대기 새 버전 (11/30 결정 4 A): 예제 모드는 앱 업데이트를 쓰지 않아, 받아 빌드해 두고 대화 하나를 기다리는 상태를 가로채 보인다
+      const status = { running: 'a'.repeat(40), head: 'b'.repeat(40), branch: 'main', upstream: 'origin/main', behind: 0, blocked: null, incoming: ['Missing concept note screen (#821)', 'Info panel menu (#815)'], resolved: [], prepared: true, started: 'a'.repeat(40), waitingAgents: 1, waitingUntil: new Date(Date.now() + 18 * 60_000).toISOString() }
+      // 앱 상태는 화면을 처음 읽을 때만 받으므로 새 문서로 연다
+      await page.goto('about:blank')
+      await page.route(`${base}api/app/status*`, (route) => route.fulfill({ json: { enabled: true, status } }))
+    }
     if (name === 'agent-unseen') { await page.goto(base); await page.evaluate(() => localStorage.removeItem('rw-agent-seen')); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-side-agent', 'false')); await page.goto('about:blank') }
     if (name === 'agent-archive' && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
@@ -384,6 +391,8 @@ try {
     }
     if (name === 'review' || name === 'review-talk' || name === 'feedback-mode-pane') await clearAgentEdits(base)
     if (name === 'agent-background' || name === 'agent-panel-review') await page.unrouteAll({ behavior: 'ignoreErrors' })
+    // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
+    if (name === 'notice-bell') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }
     if (name === 'agent-archive') { if (done) await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: false }) }); await page.evaluate(() => localStorage.removeItem('rw-agent-filter')); await page.goto('about:blank') }
     if (name === 'knowledge-agent') await page.goto('about:blank')

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { holdsNewTurns, waitingLine } from './AppUpdate'
+import type { AppStatus } from './api'
+import { holdsNewTurns, pendingRestart, pendingText, waitingLine } from './AppUpdate'
 
 test('the waiting line says how many conversations and by when at the latest', () => {
   const until = new Date(2026, 10, 29, 9, 5).toISOString()
@@ -20,4 +21,31 @@ test('new turns are held only while the server waits and before the deadline', (
   expect(holdsNewTurns({ waitingAgents: 0 }, before)).toBe(true)
   expect(holdsNewTurns({}, before)).toBe(false)
   expect(holdsNewTurns(null, before)).toBe(false)
+})
+
+const status = (o: Partial<AppStatus> = {}): AppStatus => ({ running: 'aaa', head: 'bbb', branch: 'main', upstream: 'origin/main', behind: 0, blocked: null, incoming: [], resolved: [], prepared: true, ...o })
+
+test('a pulled and built version waiting to restart is pending; screen-only swaps and unpulled ones are not (11/30 decision 4 A)', () => {
+  const incoming = ['새로 답할 것이 생기면 배너 (#825)', 'chore: 커밋', '가운데 화면 툴바 (#824)', '가운데 화면 툴바 (#824)']
+  expect(pendingRestart(status({ incoming }))).toEqual({ head: 'bbb', prs: [825, 824], busy: false })
+  // 화면만 바꿔 끼우면 running이 head로 옮겨 간다
+  expect(pendingRestart(status({ running: 'bbb' }))).toBeNull()
+  // 아직 받지 않았거나 빌드하지 않았으면 준비된 것이 아니다
+  expect(pendingRestart(status({ behind: 2 }))).toBeNull()
+  expect(pendingRestart(status({ prepared: false }))).toBeNull()
+  expect(pendingRestart(null)).toBeNull()
+  expect(pendingRestart(status(), 'restarting')?.busy).toBe(true)
+})
+
+test('the pending line says which PRs and, while waiting, why and by when', () => {
+  expect(pendingText([821, 815])).toBe('새 버전이 준비됐습니다 · #821 외 1개')
+  expect(pendingText([821])).toBe('새 버전이 준비됐습니다 · #821')
+  expect(pendingText([])).toBe('새 버전이 준비됐습니다')
+  const until = new Date(2026, 10, 29, 9, 5).toISOString()
+  const before = new Date(2026, 10, 29, 9, 0).getTime()
+  expect(pendingRestart(status({ waitingAgents: 1, waitingUntil: until }), 'idle', before)).toMatchObject({ waiting: '일하는 대화 1개가 끝나면 다시 켭니다', until: '늦어도 09:05' })
+  expect(pendingRestart(status({ waitingAgents: 2, waitingUntil: until }), 'idle', before + 10 * 60_000)).toMatchObject({ waiting: '뒤에서 도는 계산 2개가 끝나면 다시 켭니다' })
+  expect(pendingRestart(status({ waitingAgents: 0 }), 'idle', before)?.waiting).toBe('곧 다시 켭니다')
+  // 기다리지 않을 때(쉬는 동안 저절로 다시 켬)는 아랫줄이 없다
+  expect(pendingRestart(status(), 'idle', before)?.waiting).toBeUndefined()
 })

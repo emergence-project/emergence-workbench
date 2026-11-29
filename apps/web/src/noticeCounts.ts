@@ -17,6 +17,8 @@ import { go } from './router'
 export const PAPERS = '_papers'
 export const FIGURES = '_figures'
 export const NETWORK = '_network'
+/** 이 앱 자체 (반영을 기다리는 새 버전, 11/30): 앱 개발(피드백 · 앱 고치기 대화)과 다른 곳 */
+export const APP_SELF = '_app-self'
 
 /** 첫 화면의 숫자와 같은 요청. 라이브러리 폴더가 없으면 실패하고 그 줄은 없다 */
 const SLOW = { staleTime: 60_000, refetchInterval: 5 * 60_000, retry: false } as const

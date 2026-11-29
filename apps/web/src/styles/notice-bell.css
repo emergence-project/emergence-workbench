@@ -18,6 +18,16 @@
 .tb-bell-at { flex: none; margin-left: auto; }
 .tb-bell-text { grid-column: 2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; color: var(--text-2); }
 .tb-bell-item.unread .tb-bell-text { color: var(--text); font-weight: var(--fw-strong); }
+/* 글 아래 옅은 한 줄 (반영 대기의 「일하는 대화 n개가 끝나면 다시 켭니다」, 11/30) */
+.tb-bell-sub { grid-column: 2; color: var(--text-3); font-size: var(--fs-xs); }
+/* 줄 끝 아이콘 버튼이 있는 줄 (반영 대기의 「지금 다시 켜기」, 11/30): 버튼 안에 버튼을 넣지 않고 줄 위 오른쪽에 올린다 */
+.tb-bell-row { position: relative; }
+.menu .tb-bell-item + .tb-bell-row, .menu .tb-bell-row + .tb-bell-item, .menu .tb-bell-row + .tb-bell-row { border-top: 1px solid var(--line); }
+.menu .tb-bell-row + .tb-bell-item, .menu .tb-bell-row + .tb-bell-row > .tb-bell-item { border-top-left-radius: 0; border-top-right-radius: 0; }
+/* 윗줄(곳 · 종류 · 시각)은 다른 줄과 같은 폭, 글과 아랫줄만 아이콘 자리를 비운다. 아이콘은 글 줄 높이에 (아랫줄이 있으면 세 줄의 가운데) */
+.tb-bell-item.has-act .tb-bell-text, .tb-bell-item.has-act .tb-bell-sub { padding-right: calc(var(--input-h-sm) + var(--sp-1)); }
+.menu .tb-bell-act { position: absolute; right: 6px; bottom: 6px; padding: 0; justify-content: center; color: var(--text-2); }
+.menu .tb-bell-row.has-sub .tb-bell-act { bottom: auto; top: 50%; transform: translateY(-50%); }
 /* 구역 머리 (11/26): 답할 것 · 새 소식. 소식 머리의 오른쪽에 「모두 읽음」. 구역마다 처음 몇 줄 뒤에 「n개 더 보기」 */
 .tb-bell-sec { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-1) 10px; background: var(--bg-side); color: var(--text-2); font-size: var(--fs-xs); font-weight: var(--fw-strong); }
 .tb-bell-sec > span { display: inline-flex; align-items: center; gap: var(--sp-1); }

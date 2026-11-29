@@ -140,3 +140,19 @@ describe('새 추천: 알림 종에서 읽으면 레일의 점도 꺼진다 (11/
     expect(newSuggestions(all, ['나'], newSuggestions(all, ['나'], []))).toEqual([])
   })
 })
+
+describe('반영 대기 새 버전 (11/30 결정 4 A)', () => {
+  const update = { head: 'bbb', prs: [821, 815], busy: false, waiting: '일하는 대화 1개가 끝나면 다시 켭니다', until: '늦어도 09:05', at: '2026-11-01T00:00:00Z' }
+  it('새 소식의 한 줄: 곳은 앱, 종류는 업데이트, 아랫줄과 툴팁, 줄 끝 아이콘 버튼. 종의 수에는 세지 않는다', () => {
+    const list = noticesOf({ update }, now)
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({ kind: 'update', need: false, place: '_app-self', text: '새 버전이 준비됐습니다 · #821 외 1개', sub: update.waiting, subTip: update.until })
+    expect(list[0]!.act?.tip).toBe('지금 다시 켜기 — 일하는 대화는 다시 켜진 뒤 이어 감')
+    expect(needCount(list)).toBe(0)
+  })
+  it('읽어도, 7일이 지나도 다시 켜질 때까지 남는다', () => {
+    const list = noticesOf({ update }, now)
+    expect(unread(list, [list[0]!.key])).toHaveLength(1)
+    expect(noticesOf({}, now)).toHaveLength(0)
+  })
+})
