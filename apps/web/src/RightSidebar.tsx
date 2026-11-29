@@ -1,7 +1,8 @@
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { SendArea, SendBox } from './SendArea'
-import { ConflictError, notesApi, type NoteCategory, type NoteHeadPatch, type NoteLinks, type NoteRow, type ProjectKind, type Statement, type Topic, LIMITS } from './api'
+import { ConflictError, fileLastChange, notesApi, type NoteCategory, type NoteHeadPatch, type NoteLinks, type NoteRow, type ProjectKind, type Statement, type Topic, LIMITS } from './api'
 import { descriptionLines, MathText } from './cardParts'
+import { BasicInfo, InfoFacts, lastChangeText, useLastChange } from './DocInfo'
 import { useConceptMacros } from './conceptMacros'
 import { Icon } from './icons'
 import { shortLabel } from './notes'
@@ -70,6 +71,7 @@ const foldedNow = () => new Set(store.get<string[]>(FOLD_KEY, []))
 
 /**
  * 칸 하나: 이름 옆 개수(또는 짧은 도움말), 칸마다 접을 수 있다 (10/5 시안 "오른쪽 사이드바").
+ * 목록이 있는 절만 이것으로 접는다(11/30 「화면 결정 모음」 8d). 한 줄 값뿐인 절은 DocInfo.tsx의 InfoFacts.
  * 고치기는 머리줄의 연필 하나로 켠다(11/28). 평소에는 값만 보이고 빈 칸은 보이지 않는다.
  * 확장이 낸 절(item = 플러그인/절)은 이름 오른쪽에 ⋯(act)이 온다
  */
@@ -132,7 +134,11 @@ export function NoteInfo(props: Parameters<typeof NoteInfoBody>[0]) {
   return history.on && md ? <NoteHistorySide key={props.row.file} rid={props.rid} file={props.row.file} /> : <NoteInfoBody {...props} />
 }
 
-/** 상태와 다시 열 조건 · 성격 · 주제 · 설명 · 개념노트(본문에 쓴 것) · 이 노트를 인용한 노트 · 맨 아래 파일 경로 */
+/**
+ * 노트 정보 (11/30 「화면 결정 모음」 8f, 문서 정보 칸 한 양식): 맨 위 공통 절 「기본정보」(DocInfo.tsx) — 종류 · 상태와 다시 열 조건 · 요약(설명) · 파일 · 고친 때.
+ * 이름은 본문 맨 위에 큰 제목이 있어 숨긴다. 그 아래 노트만의 절: 「노트」(성격 · 주제, 한 줄 값이라 접지 않는 InfoFacts), 본문에 쓴 개념노트 · 이 노트를 인용한 노트 · 증명하는 진술(목록이라 접음).
+ * 평소에는 값만, 머리줄 연필을 켜면 고칠 수 있는 칸(요약 · 성격 · 주제)이 비어 있어도 보인다. 계산되는 절은 비면 계속 숨는다
+ */
 function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onChanged, onSaved }: {
   rid: string; row: NoteRow; topics: Topic[]
   /** 이 노트를 증명으로 단 진술 (진술의 proofs) */
@@ -144,6 +150,8 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
 }) {
   const [links, setLinks] = useState<NoteLinks | null>(null)
   useEffect(() => { notesApi(rid).links(row.file).then(setLinks).catch(() => setLinks(null)) }, [rid, row.file, version])
+  // 고친 때: 파일이 바뀌거나(hash) 알림이 올 때(version) 다시 읽는다
+  const last = useLastChange(`${rid}|${row.file}|${row.hash}|${version}`, () => fileLastChange(rid, row.file))
   const editing = useInfoEditing()
   /** 적어 둔 설명 (저절로 뽑은 것은 빈 글로 고치기 시작한다) */
   const written = row.descriptionAuto ? '' : row.description ?? ''
@@ -157,7 +165,7 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
       .catch((e: Error) => { onSaved(e instanceof ConflictError ? t('다른 곳에서 노트 정보가 바뀌어 고치지 않았습니다. 다시 해 주세요.', 'The note info changed elsewhere, so nothing was changed. Try again.') : e.message); return false })
   }
   const descOk = desc === null || lengthOf(desc) <= LIMITS.description
-  const saveDesc = (v: string) => patch({ description: v }, t('설명을 적었습니다', 'Saved the description'))
+  const saveDesc = (v: string) => patch({ description: v }, t('요약을 적었습니다', 'Saved the summary'))
   // 연필을 끌 때: 적던 설명이 달라졌으면 저장하고, 저장하지 못하면 고치는 채로 둔다 (적던 글이 남는다)
   useEffect(() => {
     setInfoLeave(async () => (desc === null || desc === written ? true : descOk ? saveDesc(desc) : false))
@@ -169,52 +177,59 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
   const rest = topics.filter((t) => !row.topics.includes(t.id))
   const moveUp = (i: number) => { const next = [...row.topics]; [next[i - 1], next[i]] = [next[i]!, next[i - 1]!]; void patch({ topics: next }, i === 1 ? t(`주 주제를 "${titleOfTopic(next[0]!)}"${josa(titleOfTopic(next[0]!), '로')} 바꿨습니다`, `Main topic is now "${titleOfTopic(next[0]!)}"`) : t('주제 순서를 바꿨습니다', 'Changed the topic order')) }
   const kindName = row.kind ? NOTE_KIND_LABEL[row.kind] : NO_KIND_LABEL
+  const summary = desc === null
+    ? row.description && <div className={row.descriptionAuto ? 'muted' : ''} title={row.descriptionAuto ? t('적은 요약이 없어 본문 첫 문단에서 뽑았습니다', 'No summary written, so the first paragraph is used') : undefined}><DescriptionText text={row.description} /></div>
+    : <div>
+      <SendArea className="rs-desc-input" rows={4} value={desc} aria-label={t('요약', 'Summary')} placeholder={t('여러 줄로 적고 "- "로 목록을 만듭니다. 비우면 본문 첫 문단을 씁니다.', 'Write several lines. Start a line with "- " for a list. Leave empty to use the first paragraph.')}
+        onChange={(e) => setDesc(e.target.value)} onSend={sendDesc} onKeyDown={descKeys} />
+      <SendBox className="rs-desc-bar" onSend={sendDesc} onKeyDown={descKeys}>
+        <span className={`rs-count${descOk ? '' : ' over'}`}>{lengthOf(desc)}/{LIMITS.description}</span>
+        <span className="sp" />
+        <button className="btn sm" disabled={desc === written} onClick={() => setDesc(written)}>{t('취소', 'Cancel')}</button>
+        <button className="btn primary sm" disabled={!descOk || desc === written} onClick={sendDesc}>{t('저장', 'Save')}</button>
+      </SendBox>
+    </div>
+  const kindTip = row.kindAuto ? t('적지 않아 폴더(calc/)에서 정한 성격입니다', 'Not set, so the kind comes from the folder (calc/)') : undefined
+  const kindField = editing
+    ? <select id="rs-kind" aria-label={t('성격', 'Kind')} className="rs-select" value={row.kind ?? ''} title={kindTip}
+      onChange={(e) => { const k = (e.target.value || null) as NoteCategory | null; void patch({ kind: k }, t(`성격: ${k ? NOTE_KIND_LABEL[k] : NO_KIND_LABEL}`, `Kind: ${k ? NOTE_KIND_LABEL[k] : NO_KIND_LABEL}`)) }}>
+      <option value="">{NO_KIND_LABEL}</option>
+      {[...new Set([...noteKindChoices(projectKind), ...(row.kind ? [row.kind] : [])])].map((k) => <option key={k} value={k}>{NOTE_KIND_LABEL[k]}</option>)}
+    </select>
+    : <span title={kindTip}>{kindName}</span>
+  const topicsField = (
+    <div className="rs-chips" title={t('첫 번째 주제가 주 주제입니다', 'The first topic is the main topic')}>
+      {row.topics.map((id, i) => (
+        <span key={id} className="tag rs-topic" data-ui="주제 이름표" data-ui-item={titleOfTopic(id)}>
+          <button type="button" className="a" title={t('주제 화면으로', 'Go to topic')} onClick={() => go({ page: 'topic', rid, tid: id })}>{titleOfTopic(id)}</button>
+          {editing && i > 0 && <button className="x" title={t('위로 — 앞에 두면 주 주제', 'Move up. The first one is the main topic')} aria-label={t(`위로: ${titleOfTopic(id)}`, `Move up: ${titleOfTopic(id)}`)} onClick={() => moveUp(i)}>↑</button>}
+          {editing && <button className="x" title={t('제거', 'Remove')} aria-label={t(`제거: ${titleOfTopic(id)}`, `Remove: ${titleOfTopic(id)}`)} onClick={() => void patch({ topics: row.topics.filter((x) => x !== id) }, t(`주제에서 뺐습니다: ${titleOfTopic(id)}`, `Removed from topic: ${titleOfTopic(id)}`))}>×</button>}
+        </span>
+      ))}
+      {row.topics.length === 0 && <span className="muted" title={t(`주제에 넣지 않은 노트는 ${LOOSE_NOTES_LABEL}에 모입니다`, `Notes without a topic are gathered in ${LOOSE_NOTES_LABEL}`)}>{t('없음', 'None')}</span>}
+      {editing && rest.length > 0 && (
+        <select className="rs-select rs-add" value="" aria-label={t('주제 추가', 'Add topic')} onChange={(e) => e.target.value && void patch({ topics: [...row.topics, e.target.value] }, t(`주제에 넣었습니다: ${titleOfTopic(e.target.value)}`, `Added to topic: ${titleOfTopic(e.target.value)}`))}>
+          <option value="">{t('＋ 추가…', '＋ Add…')}</option>
+          {rest.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+        </select>
+      )}
+    </div>
+  )
   return (
     <div className={`note-info${editing ? ' editing' : ''}`} data-ui="노트 정보">
-      <Section label={t('상태', 'Status')} ui="상태">
-        <div><StatusDot s={row.status} label />{row.resume && <span className="rs-resume">{t(' · 다시 열 조건: ', ' · Reopen when: ')}{row.resume}</span>}</div>
-      </Section>
-      {(editing || row.kind) && <Section label={t('성격', 'Kind')} ui="성격">
-        {editing
-          ? <select id="rs-kind" aria-label={t('성격', 'Kind')} className="rs-select" value={row.kind ?? ''} title={row.kindAuto ? t('적지 않아 폴더(calc/)에서 정한 성격입니다', 'Not set, so the kind comes from the folder (calc/)') : undefined}
-            onChange={(e) => { const k = (e.target.value || null) as NoteCategory | null; void patch({ kind: k }, t(`성격: ${k ? NOTE_KIND_LABEL[k] : NO_KIND_LABEL}`, `Kind: ${k ? NOTE_KIND_LABEL[k] : NO_KIND_LABEL}`)) }}>
-            <option value="">{NO_KIND_LABEL}</option>
-            {[...new Set([...noteKindChoices(projectKind), ...(row.kind ? [row.kind] : [])])].map((k) => <option key={k} value={k}>{NOTE_KIND_LABEL[k]}</option>)}
-          </select>
-          : <div className="rs-value" title={row.kindAuto ? t('적지 않아 폴더(calc/)에서 정한 성격입니다', 'Not set, so the kind comes from the folder (calc/)') : undefined}>{kindName}</div>}
-      </Section>}
-      {(editing || row.topics.length > 0) && <Section label={t('주제', 'Topics')} hint={t('첫 번째 주제가 주 주제입니다', 'The first topic is the main topic')} ui="주제">
-        <div className="rs-chips">
-          {row.topics.map((id, i) => (
-            <span key={id} className="tag rs-topic" data-ui="주제 이름표" data-ui-item={titleOfTopic(id)}>
-              <button type="button" className="a" title={t('주제 화면으로', 'Go to topic')} onClick={() => go({ page: 'topic', rid, tid: id })}>{titleOfTopic(id)}</button>
-              {editing && i > 0 && <button className="x" title={t('위로 — 앞에 두면 주 주제', 'Move up. The first one is the main topic')} aria-label={t(`위로: ${titleOfTopic(id)}`, `Move up: ${titleOfTopic(id)}`)} onClick={() => moveUp(i)}>↑</button>}
-              {editing && <button className="x" title={t('제거', 'Remove')} aria-label={t(`제거: ${titleOfTopic(id)}`, `Remove: ${titleOfTopic(id)}`)} onClick={() => void patch({ topics: row.topics.filter((x) => x !== id) }, t(`주제에서 뺐습니다: ${titleOfTopic(id)}`, `Removed from topic: ${titleOfTopic(id)}`))}>×</button>}
-            </span>
-          ))}
-          {row.topics.length === 0 && <span className="muted" title={t(`주제에 넣지 않은 노트는 ${LOOSE_NOTES_LABEL}에 모입니다`, `Notes without a topic are gathered in ${LOOSE_NOTES_LABEL}`)}>{t('없음', 'None')}</span>}
-          {editing && rest.length > 0 && (
-            <select className="rs-select rs-add" value="" aria-label={t('주제 추가', 'Add topic')} onChange={(e) => e.target.value && void patch({ topics: [...row.topics, e.target.value] }, t(`주제에 넣었습니다: ${titleOfTopic(e.target.value)}`, `Added to topic: ${titleOfTopic(e.target.value)}`))}>
-              <option value="">{t('＋ 추가…', '＋ Add…')}</option>
-              {rest.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-            </select>
-          )}
-        </div>
-      </Section>}
-      {(desc !== null || row.description) && <Section label={t('설명', 'Description')} ui="설명" className="rs-desc">
-        {desc === null
-          ? <div className={row.descriptionAuto ? 'muted' : ''} title={row.descriptionAuto ? t('적은 설명이 없어 본문 첫 문단에서 뽑았습니다', 'No description written, so the first paragraph is used') : undefined}><DescriptionText text={row.description ?? ''} /></div>
-          : <>
-            <SendArea className="rs-desc-input" rows={4} value={desc} aria-label={t('설명', 'Description')} placeholder={t('여러 줄로 적고 "- "로 목록을 만듭니다. 비우면 본문 첫 문단을 씁니다.', 'Write several lines. Start a line with "- " for a list. Leave empty to use the first paragraph.')}
-              onChange={(e) => setDesc(e.target.value)} onSend={sendDesc} onKeyDown={descKeys} />
-            <SendBox className="rs-desc-bar" onSend={sendDesc} onKeyDown={descKeys}>
-              <span className={`rs-count${descOk ? '' : ' over'}`}>{lengthOf(desc)}/{LIMITS.description}</span>
-              <span className="sp" />
-              <button className="btn sm" disabled={desc === written} onClick={() => setDesc(written)}>{t('취소', 'Cancel')}</button>
-              <button className="btn primary sm" disabled={!descOk || desc === written} onClick={sendDesc}>{t('저장', 'Save')}</button>
-            </SendBox>
-          </>}
-      </Section>}
+      <BasicInfo
+        kind={`${t('노트', 'Note')} · ${row.format === 'tex' ? 'LaTeX' : 'Markdown'}`}
+        state={<><StatusDot s={row.status} label />{row.resume && <span className="rs-resume">{t(' · 다시 열 조건: ', ' · Reopen when: ')}{row.resume}</span>}</>}
+        summary={summary}
+        wide={desc === null ? [] : ['summary']}
+        file={<code title={row.file}>{row.file.split('/').filter(Boolean).pop() ?? row.file}</code>}
+        changed={lastChangeText(last)}
+      />
+      {/* 노트만의 한 줄 값 (접지 않음, 8d). 연필을 켜면 비어 있어도 고르기가 보인다 (8f ②) */}
+      <InfoFacts label={t('노트', 'Note')} ui="노트 절" wide={editing ? ['성격', '주제'] : []} rows={[
+        ['성격', t('성격', 'Kind'), (editing || row.kind) && kindField],
+        ['주제', t('주제', 'Topics'), (editing || row.topics.length > 0) && topicsField],
+      ]} />
       {!!links?.bodyConcepts.length && <Section label={t('본문에 쓴 개념노트', 'Concept notes used')} count={links.bodyConcepts.length} hint={t('본문에 [[링크]]로 쓴 개념노트', 'Concept notes linked with [[links]] in the text')} ui="쓰는 개념노트">
         <MoreList items={links.bodyConcepts} empty={t('없음', 'None')}
           render={(c) => <button type="button" className="a" onClick={() => go({ page: 'concept', rid, id: c.id })}>{c.title}</button>} />
@@ -229,7 +244,6 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
       </Section>}
       {/* 확장이 낸 절은 본체 절 아래에 (자리 info-section, docs/design-system.md 6절 「확장의 자리」) */}
       <PluginInfoSections at={{ scope: 'project', rid, file: row.file }} frame={(f) => <Section label={f.title} ui="확장 정보 절" item={f.key} act={f.more}>{f.body}</Section>} />
-      <div className="rs-path mono" data-ui="파일 경로" title={row.file}>{row.file.split('/').filter(Boolean).pop() ?? row.file}</div>
     </div>
   )
 }

@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { coAuthors, fileHistory, fileVersions, isAgent } from './fileHistory.js'
+import { coAuthors, fileHistory, fileVersions, isAgent, lastChange } from './fileHistory.js'
 
 let dir: string
 const g = (name: string, email: string, ...args: string[]) => execFileSync('git', ['-c', `user.name=${name}`, '-c', `user.email=${email}`, '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8' })
@@ -51,5 +51,23 @@ describe('노트 이력 (11/16 시안 N7ik 2절 ③′)', () => {
   it('git이 아니면 빈 목록', async () => {
     fs.rmSync(path.join(dir, '.git'), { recursive: true })
     expect(await fileHistory(dir, 'x.md')).toEqual({ commits: [] })
+    expect(await lastChange(dir, 'x.md')).toEqual({ commit: null, uncommitted: false })
+  })
+})
+
+describe('문서 정보 칸 「고친 때」 (11/30 8e)', () => {
+  it('마지막 커밋의 쓴 날짜 · 고친 이, 커밋하지 않은 고침', async () => {
+    save('workbench/notes/a/note.md', '하나\n', '처음 씀')
+    save('workbench/notes/a/note.md', '하나 둘\n', '고침', ['Claude', 'claude@agents.emergence-workbench'], 'Co-Authored-By: 홍길동 <me@example.com>')
+    save('workbench/other.md', '딴 파일\n', '다른 파일')
+    const last = await lastChange(dir, 'workbench/notes/a/note.md')
+    expect(last.uncommitted).toBe(false)
+    expect(last.commit?.authors).toEqual([{ name: 'Claude', agent: true }, { name: '홍길동', agent: false }])
+    expect(last.commit?.at).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+    fs.writeFileSync(path.join(dir, 'workbench/notes/a/note.md'), '하나 둘 셋\n')
+    expect((await lastChange(dir, 'workbench/notes/a/note.md')).uncommitted).toBe(true)
+    // 새 파일: 커밋은 없고 커밋하지 않은 고침만
+    fs.writeFileSync(path.join(dir, 'workbench/new.md'), '새 글\n')
+    expect(await lastChange(dir, 'workbench/new.md')).toEqual({ commit: null, uncommitted: true })
   })
 })

@@ -2,7 +2,7 @@
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/history'
 import { replies } from '../contract.js'
-import { fileHistory, fileVersions } from '../fileHistory.js'
+import { fileHistory, fileVersions, lastChange } from '../fileHistory.js'
 import { repoRelative } from '../repoFiles.js'
 import type { RouteContext } from './context.js'
 
@@ -10,6 +10,11 @@ export function registerHistory(app: FastifyInstance, ctx: RouteContext): void {
   app.get<{ Params: { rid: string }; Querystring: { path?: string } }>('/api/researches/:rid/history', replies(C.FileHistory), async (req): Promise<C.FileHistory> => {
     const root = ctx.repoPath(req.params.rid)
     return fileHistory(root, repoRelative(root, req.query.path ?? ''))
+  })
+  // 문서 정보 칸 「고친 때」 (11/30 8e): 마지막 커밋과 커밋하지 않은 고침
+  app.get<{ Params: { rid: string }; Querystring: { path?: string } }>('/api/researches/:rid/history/last', replies(C.FileLastChange), async (req): Promise<C.FileLastChange> => {
+    const root = ctx.repoPath(req.params.rid)
+    return lastChange(root, repoRelative(root, req.query.path ?? ''))
   })
   app.get<{ Params: { rid: string }; Querystring: { path?: string; to?: string; from?: string } }>('/api/researches/:rid/history/versions', replies(C.FileVersions), async (req): Promise<C.FileVersions> => {
     const root = ctx.repoPath(req.params.rid)

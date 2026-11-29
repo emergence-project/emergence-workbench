@@ -147,7 +147,6 @@ button.note-status-control:hover { background: var(--bg-hover); }
 .rs-sec-act { margin-left: auto; display: inline-flex; }
 /* 꺾쇠의 margin-left: auto(.rs-sec > summary .chev)보다 앞서야 버튼이 오른쪽 끝, 꺾쇠 바로 앞에 붙는다 */
 .rs-sec > summary .rs-sec-act + .chev { margin-left: 0; }
-.rs-desc:hover .hover-actions, .rs-desc:focus-within .hover-actions { opacity: 1; }
 .rs-desc-text { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 .rs-desc-text .b { padding-left: var(--sp-3); text-indent: calc(-1 * var(--sp-3)); }
 .rs-desc-text .b::before { content: "• "; }
@@ -178,7 +177,6 @@ button.note-status-control:hover { background: var(--bg-hover); }
 .rs-slot .props.side-props dt:not(.rs-label) { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-2); }
 .rs-slot .props.side-props dt:first-child { margin-top: 0; }
 .rs-slot .props.side-props dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); justify-content: flex-start; text-align: left; }
-.rs-path { margin-top: auto; padding: var(--sp-3) 0; border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .rs-sec > summary .chev { transition: none; } }
 
 /* 왼쪽 사이드바 줄의 선 그림 */

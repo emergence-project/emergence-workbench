@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import type { FileLastChange } from './api'
 import { t } from './i18n'
 
 /**
@@ -19,9 +20,15 @@ export interface BasicInfoFields {
   changed?: ReactNode
 }
 
-export function BasicInfo(f: BasicInfoFields) {
+/** 기본정보 칸의 data-ui 이름 (BasicInfo의 wide에 쓴다) */
+const BASIC_UI: Record<keyof BasicInfoFields, string> = { name: '이름', kind: '종류', state: '상태', summary: '요약', file: '파일', changed: '고친 때' }
+
+export function BasicInfo({ wide = [], ...f }: BasicInfoFields & {
+  /** 값이 이름 아래 온 폭을 쓰는 칸 (연필을 켠 입력란 · 고르기 등) */
+  wide?: (keyof BasicInfoFields)[]
+}) {
   return (
-    <InfoFacts label={t('기본정보', 'Basic info')} ui="기본정보" rows={[
+    <InfoFacts label={t('기본정보', 'Basic info')} ui="기본정보" wide={wide.map((k) => BASIC_UI[k])} rows={[
       ['이름', t('이름', 'Name'), f.name],
       ['종류', t('종류', 'Kind'), f.kind],
       ['상태', t('상태', 'Status'), f.state],
@@ -39,15 +46,58 @@ export type InfoFact = [ui: string, label: string, value: ReactNode]
  * 한 줄 값만 담은 절 (기본정보와 같은 모양, 접지 않음): 문서만의 절 가운데 목록이 없는 것(맡긴 일 보고서의 「보고서」 등, 8d).
  * 값이 없는 칸은 숨기고, 칸이 하나도 없으면 절을 그리지 않는다(8f)
  */
-export function InfoFacts({ label, ui, rows }: { label: string; ui: string; rows: InfoFact[] }) {
+export function InfoFacts({ label, ui, rows, wide = [] }: {
+  label: string; ui: string; rows: InfoFact[]
+  /** 값이 이름 아래 온 폭을 쓰는 칸의 data-ui 이름 (연필을 켠 입력란 · 고르기 등) */
+  wide?: string[]
+}) {
   const shown = rows.filter(([, , v]) => v !== undefined && v !== null && v !== false && v !== '')
   if (!shown.length) return null
   return (
     <section className="doc-basic" data-ui={ui}>
       <h3 className="rs-label">{label}</h3>
       <dl className="doc-basic-list">
-        {shown.map(([key, name, v]) => <div key={key} className="doc-basic-row" data-ui={key}><dt>{name}</dt><dd>{v}</dd></div>)}
+        {shown.map(([key, name, v]) => <div key={key} className={`doc-basic-row${wide.includes(key) ? ' wide' : ''}`} data-ui={key}><dt>{name}</dt><dd>{v}</dd></div>)}
       </dl>
     </section>
   )
+}
+
+/**
+ * 「고친 때」의 값 (11/30 「화면 결정 모음」 8e): 그 파일의 마지막 커밋(쓴 날짜 · 누가)과, 커밋하지 않은 고침이 있으면 「올리기 전 고침 있음」.
+ * 에이전트는 이름(Claude · Codex …), 사람은 「나」(이력 보기와 같게). 읽지 못했거나 git이 아니면 undefined라 칸이 숨는다
+ */
+export function lastChangeText(last: FileLastChange | null | undefined): ReactNode {
+  if (!last || (!last.commit && !last.uncommitted)) return undefined
+  const who = last.commit ? [...new Set(last.commit.authors.map((a) => (a.agent ? a.name : t('나', 'Me'))))].join(', ') : ''
+  const pending = last.uncommitted && <span className="muted" title={t('커밋하지 않은 고침이 있습니다. 앞의 날짜에는 들지 않습니다', 'There are uncommitted changes. The date before does not include them')}>{t('올리기 전 고침 있음', 'Changes not yet committed')}</span>
+  if (!last.commit) return pending
+  return <>
+    <span title={fullDate(last.commit.at)}>{monthDay(last.commit.at)}</span>{who && ` · ${who}`}
+    {pending && <> · {pending}</>}
+  </>
+}
+
+/**
+ * 「고친 때」를 읽는다. key(문서 · 파일과 다시 읽을 때를 담은 글)가 바뀔 때마다 다시 읽고, 실패하면 null(칸을 숨김).
+ * key가 null이면 읽지 않는다
+ */
+export function useLastChange(key: string | null, load: () => Promise<FileLastChange>): FileLastChange | null {
+  const [last, setLast] = useState<FileLastChange | null>(null)
+  useEffect(() => {
+    if (key === null) { setLast(null); return }
+    let live = true
+    load().then((l) => { if (live) setLast(l) }).catch(() => { if (live) setLast(null) })
+    return () => { live = false }
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  return last
+}
+
+/** 11/29 */
+const monthDay = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : `${d.getMonth() + 1}/${d.getDate()}` }
+/** 2026-11-29 14:02 */
+const fullDate = (iso: string) => {
+  const d = new Date(iso)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return Number.isNaN(d.getTime()) ? iso : `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
