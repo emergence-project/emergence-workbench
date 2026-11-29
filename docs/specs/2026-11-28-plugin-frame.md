@@ -172,7 +172,7 @@ interface PluginManifest {
 
 - **먼저:** 오른쪽 사이드바 「정보」의 틀(11/28 틀 원칙, #784 · #786)은 이미 들어갔다.
 - **무엇:** 확장이 「정보」에 절 하나를 더하는 자리 `info-section`. 범위는 `project`와 `concept`(개념노트) 둘. 확장은 사실만 보이고 단추를 머리줄에 더하지 않는다.
-- **고칠 곳:** 화면 등록부 `apps/web/src/plugins/index.tsx`에 `infoSections?: { scope: 'project' | 'concept'; id: string; title: Text; render(ctx): ReactNode }[]`. 본체는 정보 칸을 그리는 두 곳(프로젝트 화면의 정보, `ConceptNoteSide.tsx`)에서 켜진 플러그인의 절을 본체 절 **아래에** 차례로 그린다. 절마다 오류 경계를 두어 확장의 오류가 정보 칸을 비우지 않게 한다. 이름표 `contributes.places`의 `where: 'info-section'`과 등록이 맞는지 테스트 하나.
+- **고칠 곳:** 화면 등록부 `apps/web/src/plugins/index.tsx`에 `infoSections?: { scope: 'project' | 'concept'; id: string; title: Text; render(ctx): ReactNode }[]`. 본체는 정보 칸을 그리는 두 곳(프로젝트 화면의 정보, `ConceptNoteSide.tsx`)에서 켜진 플러그인의 절을 본체 절 **아래에** 차례로 그린다. 절마다 오류 경계를 두어 확장의 오류가 정보 칸을 비우지 않게 한다. 절 이름 옆 ⋯은 메뉴(`MoreMenu`)다: 확장이 `actions?(ctx): { id; label: Text; danger?; disabled?; run() }[]`로 낸 행동이 위에, 구분선 아래 맨 끝에 본체의 「설정에서 보기」(행동이 없으면 그것 하나, 오류 때도 그것 하나). 행동이 실패하면 본체가 오류 알림을 띄운다(11/30 사용자 결정 「⋯은 메뉴로」, 그 전에는 ⋯이 설정 › 기능으로 가는 링크였다). 이름표 `contributes.places`의 `where: 'info-section'`과 등록이 맞는지 테스트 하나.
 - **문서:** `docs/design-system.md` 6절 「확장의 자리」 표, 소개 › 만드는 방식 › 본체와 확장.
 - **다 됐다는 기준:** 플러그인이 없을 때 그림이 바이트 단위로 같다(`cmp`). 시험용 플러그인 하나로 절이 켜면 보이고 끄면 사라진다.
 

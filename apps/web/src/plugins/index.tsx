@@ -10,10 +10,11 @@ import { pluginInstalled, type PluginManifest, type PluginScope, type PluginStat
 import { pluginsCalls } from '../api/plugins'
 import type { ProjectKind } from '../api'
 import { qk } from '../queries'
-import { href, type Route } from '../router'
+import { go, href, type Route } from '../router'
 import { flash } from '../flash'
 import { Icon } from '../icons'
 import { t } from '../i18n'
+import { MoreMenu, type MoreItem } from '../MoreMenu'
 import { flowWeb } from './flow/index'
 
 /** 내 차례에 오르는 것 하나 (흐름: 방향 보고가 결정을 기다리는 흐름) */
@@ -25,13 +26,18 @@ export interface ProjectInfoContext { rid: string; file: string }
 /** 정보의 절이 받는 것: 개념노트 (지식 화면에서 열었으면 rid가 없다) */
 export interface ConceptInfoContext { id: string; rid?: string }
 /**
+ * 정보의 절 이름 옆 ⋯ 메뉴에 확장이 더하는 행동 하나 (2026-11-30 사용자 결정 「⋯은 메뉴로」).
+ * 메뉴는 본체가 그리고(`MoreMenu`), 「설정에서 보기」는 본체가 늘 맨 아래에 둔다. 실패하면(throw · 거절된 Promise) 본체가 오류 알림을 띄운다.
+ */
+export interface PluginInfoAction { id: string; label: PluginText; danger?: boolean; disabled?: boolean; run: () => void | Promise<unknown> }
+/**
  * 오른쪽 사이드바 「정보」의 절 하나 (자리 info-section, docs/design-system.md 6절 「확장의 자리」).
- * 열린 것에 대한 사실만 보인다. 절의 틀(이름 · ⋯ · 오류 줄)은 본체가 그리고 확장은 내용만 낸다: 머리줄에 단추를 더하지 않는다.
- * render가 null을 돌려주면 그 절은 그리지 않는다.
+ * 열린 것에 대한 사실만 보인다. 절의 틀(이름 · ⋯ 메뉴 · 오류 줄)은 본체가 그리고 확장은 내용과 메뉴의 행동만 낸다: 머리줄에 단추를 더하지 않는다.
+ * render가 null을 돌려주면 그 절은 그리지 않는다. actions가 없거나 빈 목록이면 ⋯ 메뉴에는 「설정에서 보기」만 있다.
  */
 export type PluginInfoSection =
-  | { scope: 'project'; id: string; title: PluginText; render: (ctx: ProjectInfoContext) => ReactNode }
-  | { scope: 'concept'; id: string; title: PluginText; render: (ctx: ConceptInfoContext) => ReactNode }
+  | { scope: 'project'; id: string; title: PluginText; render: (ctx: ProjectInfoContext) => ReactNode; actions?: (ctx: ProjectInfoContext) => readonly PluginInfoAction[] }
+  | { scope: 'concept'; id: string; title: PluginText; render: (ctx: ConceptInfoContext) => ReactNode; actions?: (ctx: ConceptInfoContext) => readonly PluginInfoAction[] }
 /** 지금 정보 칸이 보이는 것 */
 export type PluginInfoTarget = ({ scope: 'project' } & ProjectInfoContext) | ({ scope: 'concept' } & ConceptInfoContext)
 
@@ -137,7 +143,7 @@ export function infoSectionsOf(plugins: readonly WebPlugin[], scope: PluginScope
     : []))
 }
 
-/** 본체가 절의 틀을 그릴 때 받는 것: 절 이름, 이름 옆 ⋯(설정 › 기능의 그 기능으로), 내용 */
+/** 본체가 절의 틀을 그릴 때 받는 것: 절 이름, 이름 옆 ⋯ 메뉴(확장의 행동 · 설정 › 기능에서 보기), 내용 */
 export interface PluginInfoFrame { key: string; title: string; more: ReactNode; body: ReactNode }
 
 /** 확장의 자리 하나를 가둔다: 확장이 그리다 오류를 내도 그 자리만 fallback으로 바뀌고 본체의 칸은 남는다 */
@@ -151,6 +157,30 @@ export class PluginSlotBoundary extends Component<{ name: string; fallback: Reac
 const renderInfo = (s: PluginInfoSection, at: PluginInfoTarget): ReactNode =>
   s.scope === 'project' ? (at.scope === 'project' ? s.render(at) : null) : (at.scope === 'concept' ? s.render(at) : null)
 
+const actionsOf = (s: PluginInfoSection, at: PluginInfoTarget): readonly PluginInfoAction[] =>
+  (s.scope === 'project' ? (at.scope === 'project' ? s.actions?.(at) : undefined) : (at.scope === 'concept' ? s.actions?.(at) : undefined)) ?? []
+
+/** 확장의 행동을 부른다. 실패는 오류 알림으로 (메뉴는 이미 닫혔다) */
+function runAction(a: PluginInfoAction): void {
+  const fail = (e: unknown) => flash(e instanceof Error ? e.message : String(e), undefined, { error: true })
+  try { void Promise.resolve(a.run()).catch(fail) } catch (e) { fail(e) }
+}
+
+/** 절 이름 옆 ⋯ 메뉴의 항목: 확장의 행동이 먼저, 구분선 아래 맨 끝에 「설정에서 보기」(설정 › 기능의 그 기능) */
+export function infoMenuItems(plugin: PluginManifest, actions: readonly PluginInfoAction[], open: (r: Route) => void = go): MoreItem[] {
+  return [
+    ...actions.map((a): MoreItem => ({ label: t(a.label.ko, a.label.en), danger: a.danger, disabled: a.disabled, onClick: () => runAction(a) })),
+    { label: t('설정에서 보기', 'See in Settings'), divider: actions.length > 0, onClick: () => open({ page: 'settings', part: 'features', item: plugin.id }) },
+  ]
+}
+
+/** 절 이름 옆 ⋯. 확장의 actions는 그리는 동안 부르므로, 거기서 난 오류도 그 절의 오류 경계가 받는다 */
+function InfoSectionMore({ plugin, section, at }: { plugin: PluginManifest; section: PluginInfoSection | null; at: PluginInfoTarget }) {
+  const name = t(plugin.name.ko, plugin.name.en)
+  const items = infoMenuItems(plugin, section ? actionsOf(section, at) : [])
+  return <MoreMenu small items={items} ui="확장 기능 보기" tip={t(`${name}: 더 보기`, `${name}: more`)} />
+}
+
 function InfoSectionBody({ section, at, show }: { section: PluginInfoSection; at: PluginInfoTarget; show: (body: ReactNode) => ReactNode }) {
   const body = renderInfo(section, at)
   return body === null || body === undefined || body === false ? null : <>{show(body)}</>
@@ -162,14 +192,12 @@ export function PluginInfoSectionList({ entries, at, frame }: { entries: readonl
   return (
     <>
       {entries.map(({ key, plugin, section }) => {
-        const name = t(plugin.name.ko, plugin.name.en)
-        const head = {
-          key, title: t(section.title.ko, section.title.en),
-          more: <a className="icon-btn sm" href={href({ page: 'settings', part: 'features', item: plugin.id })} data-ui="확장 기능 보기" data-tip={t('설정 › 기능에서 보기', 'See in Settings › Features')} aria-label={t(`${name}: 설정 › 기능에서 보기`, `${name}: see in Settings › Features`)}>{Icon.more}</a>,
-        }
+        const title = t(section.title.ko, section.title.en)
+        // 오류 때의 틀에는 확장의 행동을 빼고 「설정에서 보기」만 둔다 (행동을 부르다 난 오류일 수 있다)
+        const failed = frame({ key, title, more: <InfoSectionMore plugin={plugin} section={null} at={at} />, body: <span className="muted">{t('이 절을 그리지 못했습니다.', 'Could not draw this section.')}</span> })
         return (
-          <PluginSlotBoundary key={`${key}|${where}`} name={key} fallback={frame({ ...head, body: <span className="muted">{t('이 절을 그리지 못했습니다.', 'Could not draw this section.')}</span> })}>
-            <InfoSectionBody section={section} at={at} show={(body) => frame({ ...head, body })} />
+          <PluginSlotBoundary key={`${key}|${where}`} name={key} fallback={failed}>
+            <InfoSectionBody section={section} at={at} show={(body) => frame({ key, title, more: <InfoSectionMore plugin={plugin} section={section} at={at} />, body })} />
           </PluginSlotBoundary>
         )
       })}
