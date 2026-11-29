@@ -11,7 +11,6 @@
  *   대화마다 자기 브랜치 · PR이라 다른 PR이 열려 있어도 올린다. 연구 프로젝트는 읽기만 한다.
  * 대화 기록은 앱 설정 폴더 agent-chats/<id>.json. 계약은 @rw/core/contract/agentChats.
  */
-import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { APP_RID, CENTRAL_RID, startModel } from '@rw/core/contract/agentChats'
@@ -81,7 +80,7 @@ export class AgentChats extends AgentChatsRun {
     if (scope.target && (scope.target.includes('..') || path.isAbsolute(scope.target))) throw new WorkbenchError(400, t('범위 대상이 맞지 않음', 'Invalid scope target'))
     const at = now()
     const c: Stored = {
-      id: `${at.slice(0, 10)}-${crypto.randomBytes(4).toString('hex')}`,
+      id: this.newChatId(new Date(at)),
       rid: b.rid,
       title: (b.title || b.text.split('\n')[0]!).trim().slice(0, 60),
       agent: b.agent ?? 'claude-code',

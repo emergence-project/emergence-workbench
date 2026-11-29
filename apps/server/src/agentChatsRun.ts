@@ -8,7 +8,7 @@ import { autoOf } from '@rw/core'
 import { fillReview, reviewerName, reviewerOf } from './agentReviewers.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
-import { accountEnv } from './claudeAccounts.js'
+import { accountEnv, accountNameOf } from './claudeAccounts.js'
 import type { RunInput, ToolDecision, Turn } from './agentRun.js'
 import { Inbox } from './agentInbox.js'
 import { askBase, matchOf } from './agentAskRestore.js'
@@ -163,6 +163,9 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         if (a === 'deny' && v.plan !== undefined) return { allow: false, message: `The user did not approve this plan.${said || ' Ask what to change.'} Revise the plan and call ExitPlanMode again. Change nothing yet.` }
         return a === 'deny' ? { allow: false, message: got.note ? `The user declined this and said what to do instead: ${got.note}` : 'The user declined this. Do not try it again in another way; continue without it or ask the user.' } : { allow: true }
       }
+      const env = { ...(app && appEnv(c.id)), ...accountEnv(this.deps.accounts, c) }
+      // 중앙이 연 하위 대화는 시작할 때 서버 주소 · 작업 폴더 · 계정을 안다 (11/30 피드백 「하위 대화」)
+      const place = c.parent ? { cwd: p.repo, server: this.deps.server?.(), account: accountNameOf(this.deps.accounts, c), shotsPort: env.SHOTS_PORT } : undefined
       const input: RunInput = {
         prompt,
         ...(images?.length && { images }),
@@ -173,10 +176,10 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         cwd: p.repo,
         extraDirs: app ? [] : this.deps.extraDirs(),
         brief: app
-          ? appBriefFor({ branch: c.branch ?? '', write: c.write, mode, rules: app.rules, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent })
-          : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent }),
+          ? appBriefFor({ branch: c.branch ?? '', write: c.write, mode, rules: app.rules, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent, place })
+          : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place }),
         write: c.write,
-        ...(app ? { appChat: c.id } : c.rid === CENTRAL_RID && { central: true }), ...(c.rid !== CENTRAL_RID && { chat: c.id }), env: { ...(app && appEnv(c.id)), ...accountEnv(this.deps.accounts, c) },
+        ...(app ? { appChat: c.id } : c.rid === CENTRAL_RID && { central: true }), ...(c.rid !== CENTRAL_RID && { chat: c.id }), env,
         canUseTool,
         signal: abort.signal,
         inbox,

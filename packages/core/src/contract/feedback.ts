@@ -154,6 +154,8 @@ export const FeedbackBundleBody = z.object({ format: z.string(), version: z.numb
 export const FeedbackImported = z.object({ from: z.string(), count: z.number(), days: z.number(), pictures: z.number() }).strict()
 /** GET /feedback/all. user: 피드백을 남기는 GitHub 계정 (모르면 null), statusError: status.yaml을 읽지 못한 이유 */
 export const FeedbackAll = z.object({ enabled: z.boolean(), entries: z.array(FeedbackItem), user: z.string().nullable(), statusError: z.string().nullable() }).strict()
+/** GET /feedback/item?key=: 한 항목 전문 (원문 · 처리 기록 · 사용자 답 · 코멘트, 잘리지 않음. MCP feedback_read, 11/30) */
+export const FeedbackOne = z.object({ entry: FeedbackItem }).strict()
 /** POST /feedback */
 export const FeedbackAdded = z.object({ entry: FeedbackEntry.extend({ n: z.number() }).strict() }).strict()
 /** PUT /feedback/review (verdict: null이고 남은 것이 없으면 null) */
@@ -179,9 +181,14 @@ export const RecordsPublishState = z.object({
 // ---------- 요청 ----------
 // 빈 글, 길이, 있는 항목인지, 승인·진행을 쓸 수 있는 답인지는 서버 feedback.ts가 본다.
 
-/** 피드백 하나 남기기. image = 화면 그림 (data:image/jpeg|png;base64,…) */
+/** 사용자가 등록할 때 고르는 유형 (10/9). 고치기에서 kind를 보내면 머리줄의 유형이 바뀐다 (10/11) */
+export const FEEDBACK_PICKABLE_KINDS = ['수정', '질문', '제안'] as const
+/**
+ * 피드백 하나 남기기. image = 화면 그림 (data:image/jpeg|png;base64,…).
+ * 새 항목의 유형은 등록할 때 고르는 수정 · 질문 · 제안과 소개에서 보내는 미분류뿐이다 (11/30 피드백 「중앙 대화 › 도구」: 중앙이 옛 유형 버그 · 기능으로 등록했다). 옛 유형은 이전 기록에만
+ */
 export const NewFeedbackBody = z.object({
-  kind,
+  kind: z.enum([...FEEDBACK_PICKABLE_KINDS, '미분류'], { message: '새 피드백의 유형은 수정 · 질문 · 제안 (소개에서는 미분류)' }),
   target: z.string(),
   text: z.string(),
   route: z.string().optional(),
@@ -192,8 +199,6 @@ export const NewFeedbackBody = z.object({
   image: z.string().optional(),
 })
 /** 남긴 피드백 고치기(text) · 지우기(text: null) */
-/** 사용자가 등록할 때 고르는 유형 (10/9). 고치기에서 kind를 보내면 머리줄의 유형이 바뀐다 (10/11) */
-export const FEEDBACK_PICKABLE_KINDS = ['수정', '질문', '제안'] as const
 export const EditFeedbackBody = z.object({ date: z.string(), time: z.string(), target: z.string(), n: z.number().optional(), text: z.string().nullable(), kind: z.enum(FEEDBACK_PICKABLE_KINDS).optional() })
 /** 승인·반려·진행·중단·논의 (verdict: null이면 마지막 것을 취소) */
 export const FeedbackReviewBody = z.object({ key: z.string(), verdict: z.enum(FEEDBACK_VERDICTS).nullable(), note: z.string().optional() })
@@ -225,6 +230,7 @@ export type FeedbackClaimBody = z.infer<typeof FeedbackClaimBody>
 export type FeedbackToday = z.infer<typeof FeedbackToday>
 export type FeedbackAll = z.infer<typeof FeedbackAll>
 export type FeedbackAdded = z.infer<typeof FeedbackAdded>
+export type FeedbackOne = z.infer<typeof FeedbackOne>
 export type FeedbackReviewed = z.infer<typeof FeedbackReviewed>
 export type FeedbackCommented = z.infer<typeof FeedbackCommented>
 export type FeedbackOk = z.infer<typeof FeedbackOk>

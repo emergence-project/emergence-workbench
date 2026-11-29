@@ -17,6 +17,7 @@ import { clip } from './agentPolicy.js'
 import { promptFor } from './agentPrompts.js'
 import { unpack } from './agentTidy.js'
 import { lastTouched } from './feedbackClaims.js'
+import { feedbackCloudTimezone } from './feedbackCloud.js'
 import { waitingOf } from './chatWaiting.js'
 
 export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived'> & {
@@ -104,6 +105,15 @@ export type Answer = { answer: AskAnswer; note?: string; mode?: ChatMode }
 export const MAX_ITEMS = 400
 export const MAX_TEXT = 8000
 export const now = () => new Date().toISOString()
+/**
+ * 새 대화 id (11/30 피드백 「계정」): 날짜는 UTC가 아니라 이 컴퓨터 시간대의 날짜다 (피드백 키 · 처리 기록과 같게, docs/feedback/agent.md 0-4).
+ * tz를 주면 그 시간대의 날짜 (UTC로 도는 곳이 cloud.yaml의 timezone으로 맞출 때). 지난 대화의 id는 그대로 둔다
+ */
+export function chatId(d = new Date(), tz?: string): string {
+  let day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  if (tz) try { day = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d) } catch { /* 모르는 시간대면 이 컴퓨터 날짜 */ }
+  return `${day}-${crypto.randomBytes(4).toString('hex')}`
+}
 export const LIVE = new Set(['running', 'waiting', 'queued'])
 /** 앱이 다시 켜질 때 같은 대화를 저절로 이어 가는 횟수 (차례가 잘 끝나기 전까지) */
 export const RESTART_RESUMES = 2
@@ -150,6 +160,8 @@ export interface AgentChatsDeps {
   /** 다른 에이전트의 검토 (11/9): 읽기만 하는 Codex에게 묻는다 (codexCli.ts의 codexAsk). 없으면 검토를 쓸 수 없다 */
   review?: (o: OneShot) => Promise<string>
   /** Claude · Codex 계정 여럿 (claudeAccounts.ts): 대화 종류마다 · 대화마다 계정 폴더 */ accounts?: AccountBook
+  /** 이 대화들을 돌리는 앱 서버 (하위 대화의 첫 안내에 싣는다, agentPrompts.ts placeBrief). 아직 듣기 전이면 undefined */
+  server?: () => { url: string; sample: boolean; locked: boolean } | undefined
 }
 
 /** 대화 상태와 줄 · 차례 돌리기 (agentChats.ts에서 나눔). 차례 하나를 돌리는 run은 AgentChatsRun에 있다. */
@@ -166,6 +178,13 @@ export abstract class AgentChatsBase {
   protected readonly restarted: string[] = []
   /** 앱이 닫히는 중 (stopAll): 기다리던 카드를 거절로 닫지 않고 남긴다 (다시 켜진 뒤 그대로 띄움, 11/28) */
   protected closing = false
+
+  /** 새 대화 id: 이 컴퓨터 시간대의 날짜. 시간대가 UTC이고 TZ도 없으면 (클라우드) 앱이 cloud.yaml에 적은 시간대를 쓴다 */
+  protected newChatId(d = new Date()): string {
+    const fb = this.deps.feedback?.dir
+    const tz = fb && !process.env.TZ && d.getTimezoneOffset() === 0 ? feedbackCloudTimezone(fb) : undefined
+    return chatId(d, tz)
+  }
 
   constructor(protected readonly deps: AgentChatsDeps) {
     fs.mkdirSync(deps.dir, { recursive: true })

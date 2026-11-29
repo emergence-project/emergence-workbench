@@ -13,7 +13,6 @@
  *   요청 뒤에 다시 쓰지 않았으면 보관한다(applyArchiveAsks). 요청은 대상이 보관됐거나 · 요청 뒤에 다시 쓰였거나 · 없어지면 다음 올리기에서 빠진다.
  *   끝난 대화 복구(chat_unarchive, 11/20 사용자 "종료된 대화를 복구하는 것도")는 같은 길로 undo 요청을 보낸다. 지우기는 중앙에게 없다(사용자만).
  */
-import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
@@ -248,7 +247,7 @@ export class SharedChats extends AgentChats {
     }
     const at = new Date().toISOString()
     const c: Stored & { from: { machine: string; id: string }; carry: string } = {
-      id: `${at.slice(0, 10)}-${crypto.randomBytes(4).toString('hex')}`,
+      id: this.newChatId(new Date(at)),
       rid: r.rid, title: r.title, agent: r.agent, scope: r.scope, write: r.write, state: 'idle', mode: r.mode, model: r.model, effort: r.effort,
       claims: [], changed: [], todos: [], created: at, updated: at,
       items: [...f.items, { kind: 'user', at, auto: true, text: t(`${f.machine}에서 이어 왔습니다 · 다음 지시에 앞 대화를 붙여 넘깁니다`, `Continued from ${f.machine} · the earlier conversation goes with your next message`) }],

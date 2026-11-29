@@ -116,6 +116,13 @@ export function registerChatTools(server: McpServer, o: {
       inputSchema: {},
       annotations: ro,
     }, async () => call('/api/agent-central/feedback', (b: { items: unknown[] }) => b.items))
+    // 11/30 피드백 「중앙 대화 › 도구」: feedback_turns는 글을 줄여 보인다
+    server.registerTool('feedback_read', {
+      title: 'Read one feedback item',
+      description: 'One app feedback item in full, by its key (feedback_turns and wake-ups shorten the text): the user\'s text, kind, screen part, picture path, the handling record (state, note, ask, revised), the user\'s verdict and comments, and items merged into it. Read it before you decide or tell the user about an item.',
+      inputSchema: { key: z.string().describe('Feedback key as feedback_turns shows it (date time target, e.g. "2026-11-30 02:19 계정")') },
+      annotations: ro,
+    }, async ({ key }) => call(`/api/feedback/item?key=${encodeURIComponent(key)}`, (b: { entry: unknown }) => b.entry))
     server.registerTool('chat_open', {
       title: 'Open sub-conversation',
       description: 'Hand work to a new sub-conversation. role app = fix or build in the app repository (own work folder and pull request; pass app = an id from chat_list apps, e.g. qcad, to fix that other app instead of this one; opened while memory is free, otherwise held and opened by the app when memory frees; urgent: true opens one at once for an app bug or a stuck app). role project = write or edit in one research project (pass project; edits go to the user\'s edit review). role feedback = handle app feedback (pass feedbacks = the keys of one group from feedback_turns, or feedback = one key; refused if another computer or the cloud routine claimed one). task = the user\'s words verbatim plus the context needed. It starts working right away.',

@@ -22,6 +22,14 @@ export function readFeedbackCloud(dir: string): FeedbackCloud {
   } catch { return { enabled: false, at: null } }
 }
 
+/** cloud.yaml에 적은 이 컴퓨터의 시간대 (없거나 못 읽으면 undefined). UTC로 도는 곳이 날짜 · 시각을 앱의 시간대로 맞출 때 쓴다 */
+export function feedbackCloudTimezone(dir: string): string | undefined {
+  try {
+    const doc: unknown = YAML.parse(fs.readFileSync(file(dir), 'utf8'))
+    return doc && typeof doc === 'object' && 'timezone' in doc && typeof doc.timezone === 'string' && doc.timezone ? doc.timezone : undefined
+  } catch { return undefined }
+}
+
 export function writeFeedbackCloud(dir: string, enabled: boolean, now = new Date(), timezone = Intl.DateTimeFormat().resolvedOptions().timeZone): FeedbackCloud {
   const at = now.toISOString().slice(0, 16)
   fs.mkdirSync(dir, { recursive: true })

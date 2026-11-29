@@ -15,18 +15,20 @@ describe('앱 피드백', () => {
     const dir = path.join(tmp, 'feedback')
     const fb = buildApp({ configDir: path.join(tmp, 'config-fb'), feedbackDir: dir, appVersion: '1f48fb4' })
     const post = (body: object) => fb.inject({ method: 'POST', url: '/api/feedback', payload: body })
-    expect((await post({ kind: '디자인', target: '블록 › 속성 표 › 다른 시도', text: '칩이 너무 작다\n둘째 줄', route: '#/r/x/b/y', note: 'Beta › Paper overview (workbench/notes/introduction/note.md)', snippet: '강한 부가법칙', viewport: '1440×900', theme: '라이트' })).statusCode).toBe(200)
-    expect((await post({ kind: '버그', target: '사이드바', text: '- 목록도\n- 된다' })).statusCode).toBe(200)
+    expect((await post({ kind: '제안', target: '블록 › 속성 표 › 다른 시도', text: '칩이 너무 작다\n둘째 줄', route: '#/r/x/b/y', note: 'Beta › Paper overview (workbench/notes/introduction/note.md)', snippet: '강한 부가법칙', viewport: '1440×900', theme: '라이트' })).statusCode).toBe(200)
+    expect((await post({ kind: '수정', target: '사이드바', text: '- 목록도\n- 된다' })).statusCode).toBe(200)
     expect((await post({ kind: '엉뚱함', target: 'x', text: 'y' })).statusCode).toBe(400)
+    // 옛 유형은 이전 기록에만: 새로 남기면 400 (11/30, 중앙이 버그 · 기능으로 등록했다)
+    for (const kind of ['버그', '기능', '디자인']) expect((await post({ kind, target: 'x', text: 'y' })).statusCode).toBe(400)
     expect((await post({ kind: '질문', target: 'x', text: '   ' })).statusCode).toBe(400)
 
     const file = fs.readdirSync(dir)[0]!
     const md = fs.readFileSync(path.join(dir, file), 'utf8')
-    expect(md).toMatch(/## \d{2}:\d{2} · 디자인 · 블록 › 속성 표 › 다른 시도\n- 화면: #\/r\/x\/b\/y\n- 노트: Beta › Paper overview \(workbench\/notes\/introduction\/note\.md\)\n- 가리킨 글자: 강한 부가법칙\n- 창: 1440×900 · 라이트\n- 앱 버전: 1f48fb4\n\n칩이 너무 작다\n둘째 줄\n/)
+    expect(md).toMatch(/## \d{2}:\d{2} · 제안 · 블록 › 속성 표 › 다른 시도\n- 화면: #\/r\/x\/b\/y\n- 노트: Beta › Paper overview \(workbench\/notes\/introduction\/note\.md\)\n- 가리킨 글자: 강한 부가법칙\n- 창: 1440×900 · 라이트\n- 앱 버전: 1f48fb4\n\n칩이 너무 작다\n둘째 줄\n/)
 
     const list = (await fb.inject({ method: 'GET', url: '/api/feedback' })).json()
     expect(list.enabled).toBe(true)
-    expect(list.entries.map((e: { kind: string }) => e.kind)).toEqual(['버그', '디자인'])
+    expect(list.entries.map((e: { kind: string }) => e.kind)).toEqual(['수정', '제안'])
     expect(list.entries[0].text).toBe('- 목록도\n- 된다')
     expect(list.entries[1]).toMatchObject({ target: '블록 › 속성 표 › 다른 시도', note: 'Beta › Paper overview (workbench/notes/introduction/note.md)', snippet: '강한 부가법칙', text: '칩이 너무 작다\n둘째 줄' })
     await fb.close()
@@ -60,7 +62,7 @@ describe('앱 피드백', () => {
     const dir = path.join(tmp, 'feedback-pic')
     const fb = buildApp({ configDir: path.join(tmp, 'config-fb-pic'), feedbackDir: dir })
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9])
-    const post = (image: string) => fb.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '디자인', target: '사이드바', text: '이상하다', image } })
+    const post = (image: string) => fb.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '수정', target: '사이드바', text: '이상하다', image } })
     expect((await post(`data:image/jpeg;base64,${jpeg.toString('base64')}`)).statusCode).toBe(200)
     expect((await post('data:text/html;base64,PGI+')).statusCode).toBe(200)
 
@@ -177,7 +179,7 @@ describe('피드백 올리기', () => {
     const publish = () => fb.inject({ method: 'POST', url: '/api/feedback/publish' })
     expect((await fb.inject({ method: 'GET', url: '/api/feedback' })).json().publishable).toBe(true)
 
-    await fb.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '버그', target: '홈', text: '안 열림' } })
+    await fb.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '수정', target: '홈', text: '안 열림' } })
     fs.writeFileSync(path.join(local, 'code.ts'), 'b\n') // 작업 중인 코드 변경
     fs.writeFileSync(path.join(local, 'staged.ts'), 's\n'); g(local, 'add', 'staged.ts') // 스테이징만 된 변경
     const first = await publish()
@@ -258,8 +260,8 @@ describe('피드백 올리기', () => {
 
     const fb = buildApp({ configDir: path.join(tmp, 'config-auto'), feedbackDir: path.join(local, 'feedback'), feedbackPublish: true, feedbackAutoPublishMs: 300 })
     expect((await fb.inject({ method: 'GET', url: '/api/feedback' })).json().autoPublish).toBe(true)
-    await fb.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '버그', target: '홈', text: '하나' } })
-    await fb.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '버그', target: '홈', text: '둘' } })
+    await fb.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '수정', target: '홈', text: '하나' } })
+    await fb.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '수정', target: '홈', text: '둘' } })
     expect(g(remote, 'log', '--format=%s', 'main')).toBe('init') // 아직 기다리는 중
     await vi.waitFor(() => expect(g(remote, 'log', '--format=%s', 'main')).not.toBe('init'), { timeout: 10_000, interval: 100 })
     expect(g(remote, 'log', '--format=%s', 'main').split('\n')).toEqual([expect.stringMatching(/^Add app feedback/), 'init'])
@@ -457,9 +459,9 @@ describe('영어 화면에서도 피드백 파일은 한국어 형식 그대로'
     const dir = path.join(tmp, 'feedback-en')
     const fb = buildApp({ configDir: path.join(tmp, 'config-fb-en'), feedbackDir: dir })
     try {
-      expect((await fb.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '버그', target: '홈', text: 'broken' } })).statusCode).toBe(200)
+      expect((await fb.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '수정', target: '홈', text: 'broken' } })).statusCode).toBe(200)
       const md = fs.readFileSync(path.join(dir, fs.readdirSync(dir).find((f) => f.endsWith('.md'))!), 'utf8')
-      expect(md).toMatch(/## \d{2}:\d{2} · 버그 · 홈\n/)
+      expect(md).toMatch(/## \d{2}:\d{2} · 수정 · 홈\n/)
       const missing = await fb.inject({ method: 'POST', url: '/api/feedback/comment', payload: { key: 'ghost', note: 'x' } })
       expect(missing.statusCode).toBe(404)
       expect(missing.json().error).toBe('That feedback was not found')
