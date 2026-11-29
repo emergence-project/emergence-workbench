@@ -16,11 +16,7 @@
 .feat-acts { display: flex; align-items: center; gap: var(--sp-3); flex: none; }
 .feat-chev { display: flex; color: var(--text-3); }
 .feat-chev svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; }
-.feat-strip { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3); background: var(--bg-sunken); border-radius: var(--r-sm); font-size: var(--fs-xs); cursor: default; }
-.feat-strip-text { flex: 1; min-width: 0; color: var(--text-2); }
-.feat-strip a.btn { text-decoration: none; }
 .feat-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); margin-right: var(--sp-2); }
-.feat-dot.caution { background: var(--s-caution-dot); margin-right: 0; }
 .feat-dot.on { background: var(--s-solved); }
 
 .feat-head { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-2); }
@@ -45,5 +41,4 @@
 
 @media (max-width: 720px) {
   .feat-fact { grid-template-columns: 1fr; gap: var(--sp-1); }
-  .feat-strip { flex-wrap: wrap; }
 }
