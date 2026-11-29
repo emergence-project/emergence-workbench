@@ -4,7 +4,7 @@
 //   → 그 자리가 꼭 필요하면 seams에 더하고, 아니면 이미 있는 이음매를 거친다. 끌 때 · 지울 때 고칠 코드 연결이 이 목록이다
 //   (import가 아닌 연결 — 주소 · 페이지 이름 같은 문자열 — 은 세지 않는다)
 // - 지도가 맞음: seams에 적힌 파일이 실제로 owns를 부르고, owns의 무늬마다 파일이 하나 이상 있다(옮기거나 지운 뒤 목록이 낡지 않게)
-// - 다시 볼 날: 7일 안이면 알리고(실패 아님), review가 지났는데 판단(verdict)이 되돌림 · 없앰이 아니면 실패한다 → 유지 · 되돌림을 정해 verdict · note · review를 고친다
+// 날짜는 보지 않는다 (2026-11-29 사용자 결정 "실험 단계인 기능은 내가 판단한다, 태그로 적어 두기만"): 다시 볼 날(review)이 지나도 실패하지 않고 미리 알리지도 않는다
 // 테스트 파일(*.test.*)은 부르는 쪽으로 세지 않는다(기능을 지우면 함께 지워진다). 자세한 차례: docs/rules/README.md「실험 기능의 울타리」
 import fs from 'node:fs'
 import path from 'node:path'
@@ -16,7 +16,6 @@ const SOURCE = /\.(ts|tsx|mjs|js|css)$/
 const TEST = /\.test\.(ts|tsx|mjs|js)$/
 /** 패키지 이름 → 소스 폴더 (package.json exports와 같은 대응) */
 const PACKAGES = { '@rw/core': 'packages/core/src' }
-const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10)
 
 /** 무늬(`*`는 / 밖의 아무 글자)를 정규식으로 */
 const escapeRe = (text) => text.replace(/[.+?^$()|[\]\\{}]/g, '\\$&')
@@ -63,10 +62,9 @@ export function namedFrom(source, matches) {
 
 /**
  * 검사 결과: 문제 문장 목록 (비면 통과)
- * warnings를 주면 다시 볼 날이 7일 안인 실험을 거기에 더한다(실패는 아님)
- * @param {{ registry: { rules: any[] }, files: string[], read: (p: string) => string, today: string, warnings?: string[] }} input
+ * @param {{ registry: { rules: any[] }, files: string[], read: (p: string) => string }} input
  */
-export function checkExperiments({ registry, files, read, today, warnings }) {
+export function checkExperiments({ registry, files, read }) {
   const problems = []
   const set = new Set(files)
   const has = (p) => set.has(p)
@@ -112,12 +110,6 @@ export function checkExperiments({ registry, files, read, today, warnings }) {
     for (const s of seams) {
       if (!used.has(s)) problems.push(`${r.id}: seams의 ${s}는 이제 실험 파일을 부르지 않습니다. ${REGISTRY}의 목록에서 빼세요.`)
     }
-    if (warnings && r.review >= today && r.review <= addDays(today, 7) && !['reverted', 'removed'].includes(r.verdict)) {
-      warnings.push(`${r.id}(실험): 다시 볼 날 ${r.review}이 7일 안입니다. 그날이 지나면 이 검사가 모든 PR에서 실패하니 미리 사용자와 유지 · 되돌림을 정하세요.`)
-    }
-    if (r.review < today && !['reverted', 'removed'].includes(r.verdict)) {
-      problems.push(`${r.id}(실험): 다시 볼 날 ${r.review}이 지났습니다. 유지할지 되돌릴지 사용자와 정해 ${REGISTRY}의 verdict · note · review를 고치세요 (docs/rules/README.md 차례 3).`)
-    }
   }
   return problems
 }
@@ -128,10 +120,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const registry = JSON.parse(fs.readFileSync(REGISTRY, 'utf8'))
   const files = execFileSync('git', ['ls-files', '-z', '-co', '--exclude-standard', 'apps', 'packages', 'scripts'], { encoding: 'utf8' })
     .split('\0').filter((f) => f && fs.existsSync(f))
-  const today = new Date().toISOString().slice(0, 10)
-  const warnings = []
-  const problems = checkExperiments({ registry, files, read: (p) => fs.readFileSync(p, 'utf8'), today, warnings })
-  if (warnings.length) console.warn(warnings.map((w) => `! ${w}`).join('\n'))
+  const problems = checkExperiments({ registry, files, read: (p) => fs.readFileSync(p, 'utf8') })
   if (problems.length) { console.error(problems.map((p) => `✗ ${p}`).join('\n')); process.exit(1) }
   const fenced = registry.rules.filter((r) => r.kind === 'experiment' && r.code)
   console.log(`실험 울타리 검사 통과 (${fenced.map((r) => `${r.id}: 이음매 ${r.code.seams.length}곳`).join(', ') || '울타리를 둔 실험 없음'})`)
