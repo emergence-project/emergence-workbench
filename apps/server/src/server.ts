@@ -136,7 +136,7 @@ if (process.env.RW_SANDBOX === '1') {
   // 공부할 것 예제: 기다림 · 읽을 초안 · 앎 (Learn.tsx)
   if (!fs.existsSync(path.join(library, 'to-learn.yaml'))) cpSample(path.join(knowledge, 'to-learn.yaml'), path.join(library, 'to-learn.yaml'))
   if (!fs.existsSync(path.join(library, 'references.bib')))cpSample(path.join(knowledge, 'library', 'references.bib'), path.join(library, 'references.bib'))
-  // 논문 화면 예제: PDF 폴더(이 맥에 있는 PDF 둘, 클라우드에만 있는 것 하나), 논문·책 몇 편, 코멘트 (fixtures/sandbox-papers)
+  // 논문 화면 예제: PDF 폴더(이 맥에 있는 PDF 둘, 클라우드에만 있는 것 하나), 논문·책 몇 편, 옛 형식의 논문 정리 (fixtures/sandbox-papers/comments: 앱이 켤 때 기록 workbench/comments/paper-<키>.md로 옮긴다, 11/29)
   const paperPdfs = path.join(sandboxRoot, 'papers-pdf')
   if (!fs.existsSync(paperPdfs)) {
     const extra = path.join(repoRoot, 'fixtures/sandbox-papers')

@@ -5,8 +5,9 @@ import { useSubjects, LibrarySubjectSide } from './SubjectPicker'
 import { matchesSubject } from './api/subjects'
 import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react'
 import { papersApi, type PaperList, type PaperRow } from './api'
-import { useRecordComposerRequest } from './RecordContext'
-import { CommentablePdf, CommentsPanel, LIBRARY, libraryPaperTarget, OPEN_CONTEXT } from './Comments'
+import { CommentablePdf, libraryPaperTarget } from './Comments'
+import { RecordsPanel } from './RecordsPanel'
+import { LIBRARY_RID } from '@rw/core'
 import { Icon } from './icons'
 import { go } from './router'
 import { store } from './store'
@@ -66,7 +67,7 @@ export const PAPER_FILTERS: { id: PaperFilter; label: string; ko: string; side: 
   { id: 'unclassified', label: t('분류 없음', 'No subject'), ko: '분류 없음', side: false, test: (p) => !p.subjects?.length },
   { id: 'paper', label: t('논문', 'Papers'), ko: '논문', side: true, test: (p) => p.kind === 'paper' },
   { id: 'book', label: t('책', 'Books'), ko: '책', side: true, test: (p) => p.kind === 'book' },
-  { id: 'comments', label: t('코멘트 있음', 'With comments'), ko: '코멘트 있는 논문', side: false, test: (p) => p.comments > 0 },
+  { id: 'comments', label: t('기록 있음', 'With records'), ko: '기록 있는 논문', side: false, test: (p) => p.comments > 0 },
   { id: 'waiting', label: t('답 기다리는 질문', 'Questions awaiting answers'), ko: '답 기다리는 질문', side: false, test: (p) => p.waiting > 0 },
   { id: 'none', label: t('프로젝트에 안 묶임', 'Not in a project'), ko: '프로젝트에 안 묶임', side: false, test: (p) => p.projects.length === 0 },
   { id: 'nopdf', label: t('PDF 없음', 'No PDF'), ko: 'PDF 없음', side: false, test: (p) => p.pdf.where === 'none' },
@@ -403,20 +404,12 @@ export function AddPaper({ look, onSaved, onAdded, compact = false }: { look: 'r
 }
 
 /**
- * 논문 하나 열기 (10/5 저녁 고침): 가운데 PDF, 오른쪽에 정보 | 코멘트.
- * PDF와 코멘트는 연구노트 PDF와 같은 부품(Comments.tsx). 형광펜 네 색, 글을 고르지 않고 남긴 코멘트·질문은 논문 전체에 대한 것.
+ * 논문 하나 열기 (10/5 저녁 고침): 가운데 PDF, 오른쪽 사이드바는 정보 · 기록(오른쪽 레일로 고른다, 11/29 「논문 정리를 기록으로」).
+ * PDF와 기록은 연구노트 PDF와 같은 부품(Comments.tsx · RecordsPanel.tsx)이고, 기록은 지식 라이브러리의 workbench/comments/paper-<키>.md에 쌓인다.
+ * 형광펜 네 색, 글을 고르지 않고 남긴 기록은 논문 전체에 대한 것.
  */
 function PaperOpen({ paper, data, ctx, rightOpen, onSaved }: { paper: PaperRow; data: PaperList; ctx: Ctx; rightOpen: boolean; onSaved(m: string): void }) {
-  const [side, setSideState] = useState<'info' | 'comments'>(() => (store.get<string>(SIDE_KEY, 'comments') === 'info' ? 'info' : 'comments'))
-  const setSide = (v: 'info' | 'comments') => { setSideState(v); store.set(SIDE_KEY, v) }
   const target = libraryPaperTarget(paper.key, `논문 ${paper.title}`)
-  const request = useRecordComposerRequest()
-  useEffect(() => { if (request?.rid === LIBRARY && request.target.target === target.target) setSide('comments') }, [request, target.target])
-  useEffect(() => {
-    const open = () => setSide('comments')
-    window.addEventListener(OPEN_CONTEXT, open)
-    return () => window.removeEventListener(OPEN_CONTEXT, open)
-  }, [])
   return (
     <main className={`stage full pl pl-open${rightOpen ? ' with-side' : ''}`} data-ui="논문 열기">
       <section className="pane">
@@ -425,21 +418,18 @@ function PaperOpen({ paper, data, ctx, rightOpen, onSaved }: { paper: PaperRow; 
           <span className="sp" />
           <span className="muted">{paper.pdf.where === 'cloud' ? t('클라우드 (여는 동안 받아 옵니다)', 'Cloud (downloads while opening)') : t(`${HERE.ko}에 있음`, `On ${HERE.en}`)}</span>
         </div>
-        <CommentablePdf rid={LIBRARY} target={target} url={paper.pdf.where === 'none' ? null : papersApi.pdfUrl(paper.key)} highlight={NO_BOXES} onPick={() => undefined} remember={paper.key} sideToc={`paper:${paper.key}`} />
+        <CommentablePdf rid={LIBRARY_RID} target={target} url={paper.pdf.where === 'none' ? null : papersApi.pdfUrl(paper.key)} highlight={NO_BOXES} onPick={() => undefined} remember={paper.key} sideToc={`paper:${paper.key}`} />
       </section>
-      {/* 오른쪽 사이드바의 정보 갈래 (11/24): 상단바 단추로 여닫고, 맨 위 아이콘 줄로 에이전트와 오간다. 안의 정보 · 정리는 이 논문의 두 쪽 */}
-      {rightOpen && <InfoOrAgent ui="논문 열기 오른쪽" infoClass="pl-rs" onSaved={onSaved}>
-        <div className="rs-head">
-          <div className="segmented small" role="radiogroup" aria-label={t('오른쪽 사이드바', 'Right sidebar')}>
-            <button className={side === 'info' ? 'on' : ''} role="radio" aria-checked={side === 'info'} onClick={() => setSide('info')}>{t('정보', 'Info')}</button>
-            <button className={side === 'comments' ? 'on' : ''} role="radio" aria-checked={side === 'comments'} onClick={() => setSide('comments')}>{t('정리', 'Notes')} {paper.comments || ''}</button>
-          </div>
-        </div>
-        {side === 'info' ? <PaperInfo paper={paper} projects={data.projects} ctx={ctx} opened onSaved={onSaved} /> : <div className="rs-col"><CommentsPanel rid={LIBRARY} target={target} /></div>}
+      {/* 오른쪽 사이드바 (11/24, 11/29): 상단바 단추로 여닫고, 오른쪽 레일로 정보 · 기록 · 에이전트를 오간다 */}
+      {rightOpen && <InfoOrAgent ui="논문 열기 오른쪽" infoClass="pl-rs" onSaved={onSaved}
+        records={<RecordsPanel rid={LIBRARY_RID} target={target} firstPartOf={noPart} onOpenPdf={noPdf} />}>
+        <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span></div>
+        <PaperInfo paper={paper} projects={data.projects} ctx={ctx} opened onSaved={onSaved} />
       </InfoOrAgent>}
     </main>
   )
 }
+const noPart = () => undefined
+const noPdf = () => false
 const NO_BOXES: never[] = []
 const SEEN_AFTER = 2000
-const SIDE_KEY = 'rw-paper-side'

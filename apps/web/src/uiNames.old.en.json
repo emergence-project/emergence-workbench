@@ -74,5 +74,12 @@
   "에이전트 차례 목록": "Agents'-turn list",
   "기록이 달린 곳": "Record places",
   "판단 목록": "Decision list",
-  "맡긴 일 결과 머리": "Delegated task results heading"
+  "맡긴 일 결과 머리": "Delegated task results heading",
+  "맥락 칸 코멘트": "Context column comments",
+  "질문 쓰기 단추": "Write question button",
+  "코멘트 GitHub에 올리기": "Upload comments to GitHub",
+  "코멘트 쓰기": "Write comment",
+  "정리 묶음": "Notes group",
+  "묶음에 추가": "Add to group",
+  "정리 복사": "Copy notes"
 }

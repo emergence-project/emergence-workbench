@@ -1,6 +1,6 @@
-import { canonicalNoteFile, commentTargetSlug as slug } from '@rw/core'
+import { canonicalNoteFile, commentTargetSlug as slug, paperRecordTarget } from '@rw/core'
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
-import { commentsApi, papersApi, type CommentFile, type CommentKind, type CommentState, type NewComment } from './api'
+import { commentsApi, type CommentFile, type CommentKind, type CommentState, type NewComment } from './api'
 import type { Tab } from './Workspace'
 import { openRight } from './noteScreen'
 import { t } from './i18n'
@@ -49,37 +49,20 @@ export function targetOfTab(t: Tab | undefined, titleOf: (t: Tab) => string): Co
 // ---------- 코멘트를 읽고 쓰는 곳 ----------
 
 /**
- * 라이브러리 논문의 코멘트는 프로젝트가 아니라 shared-library/comments/<키>/에 있다 (논문 라이브러리 3단계).
- * 그 논문들은 rid 자리에 이 값을 쓰고, 대상은 `paper-<bib 키>`다. 화면 부품(PDF·쓰는 칸·목록)은 연구노트 PDF와 같다.
+ * 라이브러리 논문의 기록은 지식 라이브러리의 기록 파일 workbench/comments/paper-<bib 키>.md에 있다 (11/29 「논문 정리를 기록으로」).
+ * rid 자리는 개념노트 기록과 같은 LIBRARY_RID이고, 화면 부품(PDF · 오른쪽 기록 칸)은 연구노트 PDF와 같다.
  */
-export const LIBRARY = '@library'
-export const libraryPaperTarget = (key: string, title: string): CommentTarget => ({ target: `paper-${key}`, title, source: `${key}.pdf` })
+export const libraryPaperTarget = (key: string, title: string): CommentTarget => ({ target: paperRecordTarget(key), title, source: `${key}.pdf` })
 interface Backend {
   read(target: string): Promise<CommentFile>
   add(target: string, c: NewComment & { kind: CommentKind; pageHeight?: number }): Promise<string>
   setState(target: string, id: string, state: CommentState, baseHash: string): Promise<CommentFile>
   answer(target: string, id: string): Promise<CommentFile>
   remove(target: string, id: string, baseHash: string): Promise<CommentFile>
-  /** 쓰는 칸 아래에 보일 저장 위치 */
-  where(target: string): string
 }
-export const keyOfPaper = (target: string) => target.replace(/^paper-/, '')
 export function backend(rid: string): Backend {
-  if (rid === LIBRARY) {
-    return {
-      read: (t) => papersApi.comments(keyOfPaper(t)),
-      add: (t, c) => papersApi.addComment(keyOfPaper(t), { kind: c.kind, text: c.text, page: c.page, rects: c.rects, pageHeight: c.pageHeight, quote: c.quote, color: c.color }).then((r) => r.id),
-      setState: (t, id, state, h) => papersApi.updateComment(keyOfPaper(t), id, { state }, h),
-      answer: (t, id) => papersApi.answer(keyOfPaper(t), id),
-      remove: (t, id, h) => papersApi.removeComment(keyOfPaper(t), id, h),
-      where: (t) => `shared-library/comments/${keyOfPaper(t)}/`,
-    }
-  }
   const api = commentsApi(rid)
-  return {
-    read: api.read, add: (t, c) => api.add(t, c).then((r) => r.entry.id), setState: api.setState, answer: api.answer, remove: api.remove,
-    where: (t) => `workbench/comments/${t}.md`,
-  }
+  return { read: api.read, add: (t, c) => api.add(t, c).then((r) => r.entry.id), setState: api.setState, answer: api.answer, remove: api.remove }
 }
 
 // ---------- 같은 대상을 보는 화면들(PDF 탭·맥락 칸)이 함께 쓰는 상태 ----------
@@ -141,9 +124,8 @@ export const usePendingTick = () => useSyncExternalStore((f) => { pendingListene
 export const OPEN_CONTEXT = 'rw:open-context'
 
 /** Viewing an existing record must leave the unfinished composer and its quote intact. */
-export function openRecordsSidebar(rid: string) {
+export function openRecordsSidebar() {
   openRight('records')
-  if (rid === LIBRARY) window.dispatchEvent(new Event(OPEN_CONTEXT))
 }
 
 // ---------- Claude에게 넘긴 질문 (화면을 옮겨도 "답을 쓰는 중"과 오류가 남게) ----------

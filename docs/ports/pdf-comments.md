@@ -71,7 +71,7 @@ PDF(와 노트)에서 글을 끌어 고르면 메뉴가 뜨고, 그 자리에 �
 
 ## 이 앱에만 있는 것
 
-- 공용 논문 라이브러리의 기록(`paperComments.ts`, Zotero 좌표: 왼쪽 아래 원점)
+- 공용 논문 라이브러리의 기록: 11/29부터 연구 기록과 같은 형식(`<라이브러리>/workbench/comments/paper-<bib 키>.md`, 왼쪽 위 원점). 옛 정리(Zotero 좌표: 왼쪽 아래 원점) 옮기기는 `paperNotesMigrate.ts`
 - 기록을 LaTeX 주석으로 내보내기(`pdfRecords.ts`)와 GitHub로 올리기
 - 끝낸 할 일을 일지에 적기(`commentJournal.ts`)
 

@@ -10,7 +10,10 @@ import { isSafeKey, listMaterials, parseBib, type BibEntry } from './materials.j
 import type { Registry } from './registry.js'
 import { WorkbenchError } from './workbench.js'
 import { t } from './i18n.js'
-import { frontMatter } from '@rw/core'
+import { paperRecordTarget } from '@rw/core'
+import { commentsFile, parseComments } from './commentsRead.js'
+import type { CommentEntry } from '@rw/core/contract/comments'
+import { ensurePaperNotesMigrated } from './paperNotesMigrate.js'
 import { inlineCites, listConceptMd } from './conceptNotes.js'
 
 /**
@@ -23,24 +26,23 @@ import { inlineCites, listConceptMd } from './conceptNotes.js'
 
 export const PAPERS_FILE = 'papers.yaml'
 export const LIBRARY_BIB = 'references.bib'
-export const PAPER_COMMENTS_DIR = 'comments'
-
 /**
- * 논문 코멘트: 코멘트 하나가 파일 하나, shared-library/comments/<키>/<id>.md (Markdown + YAML 머리말, 제안 §3의 10/5 사용자 결정).
- * 여기서는 수를 세는 데 필요한 머리말(kind, state)만 읽는다.
+ * 논문의 기록: 라이브러리 기록 파일 workbench/comments/paper-<키>.md (§6 형식, 11/29 「논문 정리를 기록으로」).
+ * 목록의 수에 필요한 것만 읽는다(읽은 파일은 commentsRead.ts가 기억해 두고 바뀐 파일만 다시 읽는다).
  */
-function paperComments(lib: string, key: string): { kind?: string; state?: string }[] {
-  const dir = path.join(lib, PAPER_COMMENTS_DIR, key)
-  if (!isSafeKey(key) || !fs.existsSync(dir)) return []
-  return fs.readdirSync(dir).filter((f) => f.endsWith('.md') && !f.startsWith('.')).map((f) => {
-    return cachedComment(path.join(dir, f))
-  })
+function paperRecords(lib: string, key: string): Pick<CommentEntry, 'kind' | 'state' | 'by'>[] {
+  const file = commentsFile(path.join(lib, 'workbench'), paperRecordTarget(key))
+  try { return cachedPaperRecords(file) } catch { return [] }
 }
+// 옮기기가 남긴 앱 알림 메모(<id>-unread · <id>-changed, paperNotesMigrate.ts)는 그 논문의 기록 수에 넣지 않는다
+const cachedPaperRecords = fileCache((text, file) => parseComments(path.basename(file, '.md'), text).comments
+  .filter((c) => !(c.src === 'app' && /-(unread|changed)$/.test(c.id))).map(({ kind, state, by }) => ({ kind, state, by })))
 
-const cachedComment = fileCache((text): { kind?: string; state?: string } => {
-  const f = frontMatter(text)
-  try { const y = f ? YAML.parse(f.yaml) as Record<string, unknown> : {}; return { kind: String(y?.kind ?? ''), state: String(y?.state ?? '') } } catch { return {} }
-})
+/** 옛 논문 정리(comments/<키>/)가 있으면 기록으로 옮긴다 (paperNotesMigrate.ts). 옛 폴더가 그대로면 바로 돌아온다 */
+export function migrateLibraryPaperNotes(lib: string | null | undefined): void {
+  if (!lib) return
+  ensurePaperNotesMigrated(lib)
+}
 
 // 응답 모양은 API 계약(@rw/core/contract/papers)에 있다
 export type { PaperRow, PaperProject, PaperList, PaperBrief, PdfWhere, CloudKind } from '@rw/core/contract/papers'
@@ -190,6 +192,8 @@ export function listPapers(registry: Registry): PaperList {
   const tree = readSubjects(lib)
   const subjectsHash = readYamlHash(path.join(lib, PAPERS_FILE))
   const meta = readPapersYaml(lib)
+  // 받기로 옛 논문 정리가 왔으면 수를 세기 전에 옮긴다
+  migrateLibraryPaperNotes(lib)
   const opened = readOpened(registry.configDir)
   const notesDir = path.join(lib, 'papers')
   const notes = new Set(fs.existsSync(notesDir) ? fs.readdirSync(notesDir) : [])
@@ -201,7 +205,7 @@ export function listPapers(registry: Registry): PaperList {
     const autoProjects = projects.filter((p) => p.keys.has(e.key)).map((p) => p.id)
     const manual = (m?.projects ?? []).filter((p) => known.has(p))
     const file = findPdf(e.key, m, folders, projects.map((p) => p.materials), listing)
-    const cf = paperComments(lib, e.key)
+    const cf = paperRecords(lib, e.key)
     const note = notes.has(`${e.key}.tex`) || notes.has(`${e.key}.md`)
     const venue = e.journal ?? e.booktitle ?? e.publisher
     return {
@@ -211,7 +215,7 @@ export function listPapers(registry: Registry): PaperList {
       ...(e.year && { year: e.year }), ...(venue && { venue: detex(venue) }), ...(e.eprint && { eprint: e.eprint }), ...(e.doi && { doi: e.doi }),
       projects: [...new Set([...manual, ...autoProjects])], autoProjects,
       pdf: file ? { where: pdfWhere(file), file } : { where: 'none' },
-      comments: cf.filter((c) => c.kind !== '하이라이트').length, waiting: cf.filter((c) => c.kind === '질문' && c.state === '대기').length,
+      comments: cf.length, waiting: cf.filter((c) => c.kind === '질문' && c.state === '대기' && !c.by).length,
       answered: cf.filter((c) => c.kind === '질문' && c.state === '답함').length, added,
       ...(opened[e.key] && { opened: opened[e.key] }),
       ...(note && { note: e.key }),

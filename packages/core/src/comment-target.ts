@@ -7,6 +7,9 @@ export const LIBRARY_RID = '_library'
 /** 개념노트의 기록 대상 이름 (라이브러리 workbench/comments/concept-<id>.md) */
 export const conceptRecordTarget = (id: string): string => `concept-${commentTargetSlug(id)}`
 
+/** 라이브러리 논문의 기록 대상 이름 (라이브러리 workbench/comments/paper-<bib 키>.md, 11/29 「논문 정리를 기록으로」). 원래 키는 그 파일의 rw-source(<키>.pdf)에 남는다 */
+export const paperRecordTarget = (key: string): string => `paper-${commentTargetSlug(key)}`
+
 /** 기록 대상 이름: 화면과 에이전트 요약이 같은 폴더 이름을 같은 대상으로 읽는다. */
 export const commentTargetSlug = (s: string): string => s.replace(/[^A-Za-z0-9._-]/g, '_').replace(/\.{2,}/g, '_').slice(0, 160) || '_'
 

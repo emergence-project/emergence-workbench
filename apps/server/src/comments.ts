@@ -2,9 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { stamp as coreStamp } from '@rw/core'
-import { ANSWER_RE, COMMENT_STATES, type CommentState } from './commentFormat.js'
+import { ANSWER_RE, COMMENT_STATES, HIGHLIGHT_COLORS, type CommentState, type HighlightColor } from './commentFormat.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
-import { HIGHLIGHT_COLORS, type HighlightColor } from './paperComments.js'
 import { doneJournalChange } from './commentJournal.js'
 import { writeLinkedTodoFiles, type LinkedTodoFileChange } from './linkedTodoWrite.js'
 import type { AskRunner } from './ask.js'
@@ -68,6 +67,8 @@ export type NewComment = z.output<typeof NewCommentBody>
 type AppComment = NewComment & { src?: 'app' }
 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
+/** 기록 파일 머리의 안내문 (읽지 않음) */
+export const RECORDS_GUIDE = '> 연구 작업대 앱의 기록. 질문에 답할 때는 그 질문 아래에 `### 답 · <이름> · YYYY-MM-DD HH:MM`과 답을 적고, 끝에 `- 상태: 답함`을 덧붙인다. 다른 기록은 고치지 않는다.'
 /** 사용자가 쓴 글 안의 줄이 코멘트 머리·답 머리·상태 줄로 읽히지 않게 */
 export const guardBody = (s: string) => s.replace(/\r\n?/g, '\n').trim().split('\n')
   .map((l) => (guarded(l) ? `\\${l}` : l)).join('\n')
@@ -130,7 +131,7 @@ function prepareComment(target: string, input: AppComment, now: Date, before: st
   if (!before) {
     out.push(`# 코멘트 · ${oneLine(input.title || target)}`)
     if (input.source) out.push(`<!-- rw-source: ${oneLine(input.source)} -->`)
-    out.push('', '> 연구 작업대 앱의 기록. 질문에 답할 때는 그 질문 아래에 `### 답 · <이름> · YYYY-MM-DD HH:MM`과 답을 적고, 끝에 `- 상태: 답함`을 덧붙인다. 다른 기록은 고치지 않는다.')
+    out.push('', RECORDS_GUIDE)
   }
   out.push('', `## ${id} · ${kind} · ${page ? `p.${page}` : line ? `L${line}` : '전체'}`)
   if (Object.keys(meta).length) out.push(`<!-- rw: ${JSON.stringify(meta)} -->`)

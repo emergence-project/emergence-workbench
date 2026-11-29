@@ -265,7 +265,7 @@ export function FileTreeFigure() {
           {r('concepts/macros.tex', t('개념노트 기호 (설정 › LaTeX › 명령어)', 'Concept note symbols (Settings › LaTeX › Macros)'))}
           {r('papers/', t('문헌노트', 'Literature notes'))}
           {r('references.bib · papers.yaml', t('인용 하나 · 논문 분류와 관련 프로젝트', 'One citation file · paper subjects and related projects'))}
-          {r(t('comments/<키>/<id>.md', 'comments/<key>/<id>.md'), t('논문 코멘트 · 질문', 'Paper comments · questions'))}
+          {r(t('workbench/comments/', 'workbench/comments/'), t('개념노트 · 논문 기록 (concept-<id>.md · paper-<키>.md)', 'Concept-note and paper records (concept-<id>.md · paper-<key>.md)'))}
           {r('figures/', t('함께 쓰는 그림 + figures.yaml', 'Shared figures + figures.yaml'))}
           {r('subjects.yaml', t('분류 나무', 'Subject tree'))}
           {r('preamble/', t('LaTeX 서식', 'LaTeX templates'))}

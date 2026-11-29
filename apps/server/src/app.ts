@@ -15,6 +15,7 @@ import { watchWorkbench, type WorkbenchEvent } from './watcher.js'
 import { watchLibrary } from './libraryWatch.js'
 import { Workbench, ConflictError, WorkbenchError } from './workbench.js'
 import { LibraryReadIndex } from './libraryReadIndex.js'
+import { migrateLibraryPaperNotes } from './papers.js'
 import { conceptIndexOpener } from './conceptIndex.js'
 import type { RouteContext } from './routes/context.js'
 import { checkReplies } from './contract.js'
@@ -337,7 +338,15 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     return lib
   }
   /** 기록 파일(comments/)이 든 workbench 폴더: 연구는 그 연구의 workbench, 라이브러리는 <라이브러리>/workbench (10/18) */
-  const recordsRoot = (rid: string) => (rid === LIBRARY_RID ? path.join(libraryRepo(), 'workbench') : wbOf(rid).root)
+  /** 라이브러리 기록을 읽거나 쓰기 전에 옛 논문 정리(comments/<키>/)가 있으면 기록으로 옮긴다 (11/29, paperNotesMigrate.ts. 옛 폴더가 그대로면 바로 돌아온다) */
+  const recordsRoot = (rid: string) => {
+    if (rid !== LIBRARY_RID) return wbOf(rid).root
+    const lib = libraryRepo()
+    migrateLibraryPaperNotes(lib)
+    return path.join(lib, 'workbench')
+  }
+  // 앱을 켤 때 한 번 (논문 목록 · 라이브러리 기록을 열기 전에도 에이전트 도구가 옮긴 것을 보게)
+  migrateLibraryPaperNotes(registry.libraryPath)
   // 화면마다 자기 파일(routes/)에 API를 둔다. 새 화면은 파일을 만들고 여기에 한 줄 더한다
   // 개념노트 색인 (설정 폴더 안 SQLite): 라이브러리 경로마다 하나
   const conceptIndexes = conceptIndexOpener(registry.configDir)
@@ -355,7 +364,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     if (!lib) return
     const w = watchLibrary(lib, (part, file) => {
       if (part === 'figures') libraryReads?.invalidateFigures()
-      else if (part === 'papers') libraryReads?.invalidatePapers()
+      else if (part === 'papers' || (part === 'records' && file.startsWith('workbench/comments/paper-'))) libraryReads?.invalidatePapers()
       else if (part === 'concepts') libraryReads?.invalidate()
       broadcast({ type: 'library', research: null, part, file })
     })
