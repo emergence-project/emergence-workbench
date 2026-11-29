@@ -31,8 +31,7 @@
 .note-toolbar .nt-pdf { color: var(--s-caution); word-break: keep-all; }
 .note-toolbar .nt-pdf.bad { color: var(--danger); }
 .note-toolbar .nt-pdf::before { content: '· '; color: var(--text-3); }
-.note-toolbar .icon-btn { width: calc(var(--input-h) + var(--sp-1)); height: calc(var(--input-h) + var(--sp-1)); border: 1px solid var(--line); background: var(--bg); }
-.note-toolbar .icon-btn:hover:not(:disabled), .note-toolbar .icon-btn.on { background: var(--bg-hover); }
+/* 툴바 아이콘은 다른 머리줄 · 툴바와 같은 테두리 없는 .icon-btn (11/30 결정 「노트 툴바 아이콘 테두리 없이」) */
 .note-toolbar .nt-play { width: calc(var(--input-h) + var(--sp-1)); height: calc(var(--input-h) + var(--sp-1)); padding: 0; }
 .note-toolbar .nt-more { position: relative; display: inline-flex; }
 .note-toolbar .nt-menu { top: calc(100% + 4px); right: 0; min-width: 190px; }
