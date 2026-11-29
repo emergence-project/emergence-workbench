@@ -18,7 +18,13 @@ export function remoteServer(opts: RelayOptions): ServerConfig | null {
 /** 화면에 보이는 서버 이름 */
 export const serverName = (cfg: ServerConfig): string => cfg.label ?? cfg.machine
 
-/** 서버에 JSON으로 묻는다 (기기 열쇠를 붙여서). 닿지 않거나 서버가 오류로 답하면 던진다 */
+/**
+ * 서버가 받았지만 거절한 답 (닿지 못한 것과 가른다). 계약 번호가 달라 읽기만일 때의 409가 이것이다 (sharedContract.ts):
+ * 「서버에 닿지 않아 …」로 감싸지 않고 서버의 말(어느 쪽을 업데이트할지)을 그대로 보인다
+ */
+export class ServerRefused extends Error {}
+
+/** 서버에 JSON으로 묻는다 (기기 열쇠를 붙여서). 닿지 않거나 서버가 오류로 답하면 던진다 (409는 ServerRefused) */
 export async function askServer(cfg: ServerConfig, path: string, init: { method?: string; body?: unknown; lang?: string } = {}, doFetch: typeof fetch = fetch): Promise<unknown> {
   // 계약 번호를 함께 보낸다: 서버와 다르면 서버가 고치는 요청을 받지 않는다 (sharedContract.ts)
   const headers: Record<string, string> = { [DEVICE_KEY_HEADER]: cfg.secret, ...contractHeader() }
@@ -29,7 +35,7 @@ export async function askServer(cfg: ServerConfig, path: string, init: { method?
   const json: unknown = text ? JSON.parse(text) : null
   if (!r.ok) {
     const msg = json && typeof json === 'object' && 'error' in json && typeof json.error === 'string' ? json.error : `HTTP ${r.status}`
-    throw new Error(msg)
+    throw r.status === 409 ? new ServerRefused(msg) : new Error(msg)
   }
   return json
 }
@@ -46,5 +52,5 @@ export function splitFeedback<T extends object>(body: T): { shared: Record<strin
   return { shared, rest }
 }
 
-export const unreachable = (server: string, e: unknown): string =>
+export const unreachable = (server: string, e: unknown): string => e instanceof ServerRefused ? e.message :
   t(`서버(${server})에 닿지 않아 피드백 자동 처리 설정을 읽거나 바꾸지 못했습니다: ${e instanceof Error ? e.message : String(e)}`, `Could not reach the server (${server}) to read or change feedback handling: ${e instanceof Error ? e.message : String(e)}`)

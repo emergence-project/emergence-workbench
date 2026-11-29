@@ -21,7 +21,7 @@ async function commitOf(root: string, sha: string): Promise<AppCommit> {
   return { commit: short(sha), ...(pr && { pr }) }
 }
 
-export type VersionFacts = Pick<AppVersion, 'running' | 'main' | 'behind' | 'work'>
+export type VersionFacts = Pick<AppVersion, 'running' | 'main' | 'upstream' | 'behind' | 'work'>
 
 /**
  * root = 앱 저장소(도는 앱의 폴더), running = 도는 커밋, work = 물은 대화의 작업 폴더(앱 고치기 대화의 작업 사본, 중앙은 앱 저장소 자신).
@@ -33,6 +33,7 @@ export async function versionFacts(root: string, running: string, work?: string)
   try {
     const upstream = await read(root, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}']).catch(() => 'origin/main')
     main = await read(root, ['rev-parse', '--verify', '--quiet', `${upstream}^{commit}`])
+    out.upstream = upstream
   } catch { /* 받는 곳이 없는 저장소 */ }
   if (main) {
     out.main = await commitOf(root, main)
@@ -51,29 +52,37 @@ export async function versionFacts(root: string, running: string, work?: string)
 
 const named = (c: AppCommit): string => `${c.commit}${c.pr ? ` (#${c.pr})` : ''}`
 const commits = (n: number): string => `${n} commit${n === 1 ? '' : 's'}`
+/** 받는 브랜치의 이름 (origin/main → main). 앱 폴더가 main이 아닌 브랜치에 있으면 그 브랜치 이름으로 적는다 */
+const baseName = (upstream: string | undefined): string => upstream?.split('/').slice(1).join('/') || 'main'
 
 /** 차례 머리 한 줄: 「도는 앱 = 커밋(#PR), main보다 N개 뒤, 네 작업 사본 = 커밋」 */
 export function versionLine(v: Omit<AppVersion, 'line'>): string {
+  const base = baseName(v.upstream)
   const parts = [`${VERSION_MARK} Running app = ${named(v.running)}`]
-  if (v.main && v.behind !== undefined) parts.push(v.behind > 0 ? `${commits(v.behind)} behind main (${v.main.commit}${v.main.pr ? `, #${v.main.pr}` : ''})` : 'same as main')
+  if (v.main && v.behind !== undefined) parts.push(v.behind > 0 ? `${commits(v.behind)} behind ${base} (${v.main.commit}${v.main.pr ? `, #${v.main.pr}` : ''})` : `same as ${base}`)
   let line = parts.join(', ')
   if (v.work) {
     const w = v.work
-    const gap = w.behind === undefined || w.ahead === undefined ? '' : w.behind || w.ahead ? ` (${[w.behind ? `${w.behind} behind main` : '', w.ahead ? `${w.ahead} ahead` : ''].filter(Boolean).join(', ')})` : ' (same as main)'
+    const gap = w.behind === undefined || w.ahead === undefined ? '' : w.behind || w.ahead ? ` (${[w.behind ? `${w.behind} behind ${base}` : '', w.ahead ? `${w.ahead} ahead` : ''].filter(Boolean).join(', ')})` : ` (same as ${base})`
     line += `; your work copy = ${w.commit}${w.branch ? ` on ${w.branch}` : ''}${gap}`
   }
   line += '.'
   const stale = (v.behind ?? 0) > 0 || (!!v.work && v.work.commit !== v.running.commit)
   if (stale) line += ' The screens and the server API you can reach are the running app, not your work copy.'
-  if (v.waiting) line += ` A newer build is ready; the restart has waited for ${v.waiting.chats} working conversation(s) since ${v.waiting.since}.`
-  else if (v.prepared) line += ' A newer build is ready and the app restarts into it shortly.'
+  // 기다리는 대화가 0이면(막 끝남) 곧 다시 시작한다
+  if (v.waiting && v.waiting.chats > 0) line += ` A newer build is ready; the restart has waited for ${v.waiting.chats} working conversation(s) since ${v.waiting.since}.`
+  else if (v.prepared || v.waiting) line += ' A newer build is ready and the app restarts into it shortly.'
   return line
 }
 
-/** 지시 글 앞에 버전 한 줄을 붙인다. 읽히지 않고 되돌아온 지시에 남은 옛 줄은 지운다 (같은 줄이 두 번 붙지 않게) */
+/** 지시 글에서 버전 줄을 뺀다: 에이전트가 읽지 못하고 되돌아온 지시는 줄 없이 저장하고, 다음에 넘길 때 그때의 줄을 새로 붙인다 */
+export function withoutVersionLine(prompt: string): string {
+  return prompt.split('\n').filter((l) => !l.startsWith(VERSION_MARK)).join('\n').replace(/^\n+/, '')
+}
+
+/** 지시 글 앞에 버전 한 줄을 붙인다 (남아 있던 옛 줄은 지워 같은 줄이 두 번 붙지 않게) */
 export function withVersionLine(prompt: string, line: string): string {
-  const rest = prompt.split('\n').filter((l) => !l.startsWith(VERSION_MARK)).join('\n').replace(/^\n+/, '')
-  return `${line}\n\n${rest}`
+  return `${line}\n\n${withoutVersionLine(prompt)}`
 }
 
 /** app_merge의 답 (에이전트가 읽는다): 합쳤지만 도는 앱에는 아직 없다는 것을 분명히 */

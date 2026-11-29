@@ -34,6 +34,7 @@ describe('도는 앱의 버전', () => {
     expect(f.running).toEqual({ commit: a.slice(0, 7), pr: 1 })
     expect(f.main).toEqual({ commit: c.slice(0, 7), pr: 3 })
     expect(f.behind).toBe(2)
+    expect(f.upstream).toBe('origin/main')
     expect(f.work).toEqual({ commit: head.slice(0, 7), branch: 'claude/app-test', behind: 1, ahead: 1 })
     const line = versionLine(f)
     expect(line.startsWith(`${VERSION_MARK} Running app = ${a.slice(0, 7)} (#1), 2 commits behind main (${c.slice(0, 7)}, #3); your work copy = ${head.slice(0, 7)} on claude/app-test (1 behind main, 1 ahead).`)).toBe(true)
@@ -41,7 +42,7 @@ describe('도는 앱의 버전', () => {
 
     // 새 버전으로 다시 시작한 뒤: 뒤처지지 않았고, 작업 폴더를 묻지 않으면 그 칸이 없다
     const now = await versionFacts(root, c)
-    expect(now).toEqual({ running: { commit: c.slice(0, 7), pr: 3 }, main: { commit: c.slice(0, 7), pr: 3 }, behind: 0 })
+    expect(now).toEqual({ running: { commit: c.slice(0, 7), pr: 3 }, main: { commit: c.slice(0, 7), pr: 3 }, upstream: 'origin/main', behind: 0 })
     expect(versionLine(now)).toBe(`${VERSION_MARK} Running app = ${c.slice(0, 7)} (#3), same as main.`)
     // 없는 작업 폴더는 그 칸만 뺀다
     expect((await versionFacts(root, c, path.join(tmp, 'none'))).work).toBeUndefined()
@@ -61,6 +62,11 @@ describe('도는 앱의 버전', () => {
     expect(versionLine(base)).toBe(`${VERSION_MARK} Running app = 1a2b3c4 (#7), 1 commit behind main (5d6e7f8). The screens and the server API you can reach are the running app, not your work copy.`)
     expect(versionLine({ ...base, prepared: true })).toContain('A newer build is ready and the app restarts into it shortly.')
     expect(versionLine({ ...base, prepared: true, waiting: { chats: 2, since: '2026-11-29T01:00:00.000Z' } })).toContain('the restart has waited for 2 working conversation(s) since 2026-11-29T01:00:00.000Z')
+    // 기다리던 대화가 막 끝나 0개면 「0개를 기다림」이 아니라 곧 다시 시작한다고 적는다
+    expect(versionLine({ ...base, prepared: true, waiting: { chats: 0, since: '2026-11-29T01:00:00.000Z' } })).toContain('restarts into it shortly')
+    expect(versionLine({ ...base, waiting: { chats: 0, since: '2026-11-29T01:00:00.000Z' } })).not.toContain('waited for 0')
+    // 앱 폴더가 main이 아닌 브랜치에 있으면 그 브랜치의 받는 곳 이름으로 적는다
+    expect(versionLine({ ...base, upstream: 'origin/release/next', work: { commit: '9a8b7c6', behind: 2, ahead: 0 } })).toBe(`${VERSION_MARK} Running app = 1a2b3c4 (#7), 1 commit behind release/next (5d6e7f8); your work copy = 9a8b7c6 (2 behind release/next). The screens and the server API you can reach are the running app, not your work copy.`)
     // 작업 사본이 도는 앱과 같은 커밋이면 헷갈릴 것이 없다
     expect(versionLine({ running: { commit: '1a2b3c4' }, main: { commit: '1a2b3c4' }, behind: 0, work: { commit: '1a2b3c4', branch: 'main', behind: 0, ahead: 0 } })).toBe(`${VERSION_MARK} Running app = 1a2b3c4, same as main; your work copy = 1a2b3c4 on main (same as main).`)
   })

@@ -60,7 +60,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   const view = async (): Promise<C.Devices> => {
     const now = new Date()
     if (opts.sandbox) {
-      const devices = sampleDevices(now).map((d) => ({ ...d, ...(d.name === sampleServer && { server: true }), ...(samplePending.has(d.name) && { logout: true }), ...(sampleUpdating.has(d.name) && { update: true }) }))
+      const devices = sampleDevices(now).map((d) => ({ ...d, ...(d.name === sampleServer && { server: true }), ...(samplePending.has(d.name) && { logout: true }), ...(sampleUpdating.has(d.name) && { update: 'pending' as const }) }))
       const label = devices.find((d) => d.name === sampleServer)?.label
       return { shared: true, devices, server: sampleServer ? { machine: sampleServer, ...(label && { label }), this: sampleServer === 'studio' } : null }
     }
@@ -91,21 +91,23 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   /** 이 컴퓨터가 새 버전을 받아 두고 에이전트 대화를 기다리는 중이면 그 대화 수와 언제부터 (기기 줄 「대화 M개를 기다리는 중」) */
   const waitingNow = () => restartWaiting(app, ctx)
   /**
-   * 「지금 업데이트」를 받았다: 새 버전을 받아 빌드하고, 일하는 대화를 기다리지 않고 다시 시작한다
-   * (설정 › 앱 기본정보의 「업데이트하고 다시 시작」 다음 「지금 다시 시작」과 같은 길. 돌던 차례는 다시 켜진 뒤 같은 세션으로 이어 간다).
-   * 새 버전이 없으면 아무 일도 없다
+   * 「지금 업데이트」를 받았다: 새 버전을 받아 빌드하고(POST /api/app/update), 다시 시작이 남았으면 기다리지 않고 다시 시작한다
+   * (POST /api/app/restart { force: true }: 설정 › 앱 기본정보의 「지금 다시 시작」과 같은 길).
+   * 일하는 대화도 처리 중인 요청도 기다리지 않는다: 돌던 차례는 다시 켜진 뒤 같은 세션으로 이어 가고,
+   * 허락을 기다리던 카드는 거절 · 만료되어 그 대화는 멈춘다 (카드가 남게 되면 이 줄을 고친다). 뒤에서 돌던 계산은 끊긴다.
+   * 새 버전이 없으면 아무 일도 없다 (화면만 바뀐 버전은 다시 시작 없이 바꿔 끼운다)
    */
   const updateNow = deps.updateNow ?? (async () => {
     if (!opts.appRepo) return
     const up = await inner('POST', '/api/app/update')
     const r = up.statusCode === 200 ? A.AppUpdateResult.safeParse(up.json()) : null
-    if (r?.success && r.data.restarting) return
+    if (r?.success && (r.data.restarting || r.data.swapped)) return
     await inner('POST', '/api/app/restart', { force: true })
   })
   const updateLog = errorLog('지금 업데이트')
   const runUpdate = () => void updateNow().then(() => updateLog.ok(), (e) => updateLog.fail(e))
 
-  /** 다른 기기에 「지금 업데이트」: 서버에 걸어 두고 그 컴퓨터가 다음에 알릴 때(켜져 있으면 1분 안) 받는다. 서버 컴퓨터가 대상이면 서버가 바로 한다 */
+  /** 다른 기기에 「지금 업데이트」: 서버에 걸어 두고 그 컴퓨터가 다음에 알릴 때(켜져 있으면 1분 안) 한 번 받는다. 서버 컴퓨터가 대상이면 서버가 바로 한다 */
   app.post<{ Params: { name: string } }>('/api/devices/:name/update', replies(C.Devices), async (req): Promise<C.Devices> => {
     const name = req.params.name
     if (opts.sandbox) { if (name !== 'studio') sampleUpdating.add(name); return view() }
@@ -116,7 +118,8 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     if (cfg.machine === me) hub.requestUpdate(name)
     else {
       await callServer(cfg, '/api/devices/remote-update', { name }, t('서버 컴퓨터의 앱이 옛 버전이라 「지금 업데이트」를 전하지 못했습니다. 서버 컴퓨터에서 직접 업데이트해 주세요', 'The app on the server computer is too old to pass on "Update now". Update it on the server computer itself'))
-      if (reach) reach = { ...reach, devices: markUpdate(reach.devices, name) }
+      // 서버 자신이 대상이면 서버가 바로 한다 (알림을 기다리지 않는다)
+      if (reach) reach = { ...reach, devices: markUpdate(reach.devices, name, name === cfg.machine ? 'sent' : 'pending') }
     }
     return view()
   })

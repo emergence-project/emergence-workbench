@@ -98,8 +98,10 @@ export const AppCommit = z.object({ commit: z.string(), pr: z.number().int().opt
 export const AppVersion = z.object({
   /** 지금 도는 앱의 커밋 (화면 · 서버 API가 이 버전이다) */
   running: AppCommit,
-  /** 이 컴퓨터가 마지막으로 받은 main */
+  /** 이 컴퓨터가 마지막으로 받은 main (앱 폴더가 다른 브랜치에 있으면 그 브랜치가 받는 곳) */
   main: AppCommit.optional(),
+  /** 그 받는 곳의 이름 (origin/main) */
+  upstream: z.string().optional(),
   /** 도는 앱이 그 main보다 몇 개 뒤인가 */
   behind: z.number().int().optional(),
   /** 새 버전을 받아 빌드까지 해 두었고 다시 시작만 남았나 */

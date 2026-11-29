@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { canUpdateNow, readOnlyText, serverSkew, versionDiffers, versionGap, versionName } from './DeviceList'
+import { canUpdateNow, readOnlyText, serverSkew, updateNowTitle, versionDiffers, versionGap, versionName, waitingText } from './DeviceList'
 import type { Device } from './api'
 
 const dev = (name: string, version: string | undefined, more: Partial<Device> = {}): Device => ({ name, seen: '2026-11-21T00:00:00.000Z', accounts: [], this: false, online: true, ...(version && { version }), ...more })
@@ -44,7 +44,8 @@ test('"Update now" is offered to a device that is on, understands it, and is old
   expect(canUpdateNow(dev('laptop', 'aaa1111', { contract: 1, online: false, ...behind }), me)).toBe(false)
   expect(canUpdateNow(dev('laptop', 'ccc3333', { contract: 1, build: { at, behind: 0, ahead: 2 } }), me)).toBe(false)
   // already asked, or this device itself
-  expect(canUpdateNow(dev('laptop', 'aaa1111', { contract: 1, update: true, ...behind }), me)).toBe(false)
+  expect(canUpdateNow(dev('laptop', 'aaa1111', { contract: 1, update: 'pending', ...behind }), me)).toBe(false)
+  expect(canUpdateNow(dev('laptop', 'aaa1111', { contract: 1, update: 'sent', ...behind }), me)).toBe(false)
   expect(canUpdateNow({ ...me, contract: 1, waiting: { chats: 1, since: at } }, me)).toBe(false)
 })
 
@@ -56,4 +57,17 @@ test('the read-only line tells which side to update', () => {
   expect(readOnlyText({ server, readOnly: { here: 2, server: 1, older: 'server' } })).toContain('설정 › 기기 관리의 Mac Studio 줄에서 「지금 업데이트」')
   // on the Devices screen the row is right below
   expect(readOnlyText({ server, readOnly: { here: 2, server: 1, older: 'server' } }, true)).toContain('아래 Mac Studio 줄에서 「지금 업데이트」')
+})
+
+test('the waiting line counts conversations, and reads "restarting shortly" when none is left', () => {
+  const since = new Date(Date.now() - 12 * 60_000).toISOString()
+  expect(waitingText({ chats: 2, since })).toBe('대화 2개를 기다리는 중 · 12분 전부터')
+  expect(waitingText({ chats: 0, since })).toBe('곧 다시 시작')
+})
+
+test('the "Update now" title says what stops, and that the server acts at once', () => {
+  expect(updateNowTitle(false)).toContain('다음에 서버에 알릴 때')
+  expect(updateNowTitle(false)).toContain('허락을 기다리던 대화는 멈춥니다')
+  expect(updateNowTitle(false)).toContain('처리 중인 일을 기다리지 않고')
+  expect(updateNowTitle(true)).toContain('서버가 바로')
 })

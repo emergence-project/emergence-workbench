@@ -56,8 +56,11 @@ export const Device = DeviceRecord.extend({
   contract: z.number().int().optional(),
   /** 새 버전을 받아 두고 에이전트 대화를 기다리는 중 */
   waiting: DeviceWaiting.optional(),
-  /** 「지금 업데이트」를 걸어 두었고 그 컴퓨터의 버전이 바뀐 것을 서버가 아직 보지 못했다 (10분 뒤 저절로 거둔다) */
-  update: z.boolean().optional(),
+  /**
+   * 「지금 업데이트」의 상태 (11/29): pending = 걸어 두었고 그 컴퓨터의 다음 알림을 기다린다 (알리지 않으면 10분 뒤 거둔다),
+   * sent = 알림의 답으로 한 번 전했다 (다시 전하지 않는다. 그 컴퓨터의 다음 알림 때 이 표시도 사라진다)
+   */
+  update: z.enum(['pending', 'sent']).optional(),
 }).strict()
 /** 서버 (11/20 2단계): 개인 저장소의 _settings/server.yaml에 적힌 컴퓨터. 다른 컴퓨터는 Tailscale 주소로 1분마다 알린다 */
 export const DeviceServer = z.object({
@@ -82,7 +85,7 @@ export const Devices = z.object({
  */
 export const DeviceBeatReply = z.object({
   devices: z.array(Device), logout: z.boolean(), feedback: z.array(z.string()).optional(), drop: z.array(z.string()).optional(),
-  /** 「지금 업데이트」(11/29): 받은 컴퓨터는 새 버전을 받아 대화를 기다리지 않고 다시 시작한다. 이 칸을 모르는 옛 버전은 버린다 */
+  /** 「지금 업데이트」(11/29): 받은 컴퓨터는 새 버전을 받아 대화를 기다리지 않고 다시 시작한다. 한 번만 실어 보낸다. 이 칸을 모르는 옛 버전은 버린다 */
   update: z.boolean().optional(),
   /** 서버의 계약 번호: 이 컴퓨터와 다르면 이 컴퓨터는 서버의 상태를 읽기만 한다 */
   contract: z.number().int().optional(),

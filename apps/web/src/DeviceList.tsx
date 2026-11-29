@@ -107,6 +107,23 @@ export function canUpdateNow(d: Pick<Device, 'this' | 'online' | 'contract' | 'u
   const newer = !!d.build && d.build.ahead > 0 && d.build.behind === 0
   return !!d.waiting || (versionDiffers(d, me) && !newer)
 }
+/** 기기 줄의 「대화 n개를 기다리는 중 · 언제부터」. 기다리는 대화가 0이면(막 끝남) 곧 다시 시작한다 (AppUpdate.tsx의 대기 줄과 같은 꼴) */
+export function waitingText(w: NonNullable<Device['waiting']>): string {
+  return w.chats > 0
+    ? t(`대화 ${w.chats}개를 기다리는 중 · ${relativeTime(Date.parse(w.since))}부터`, `Waiting for ${w.chats} conversation(s) · since ${relativeTime(Date.parse(w.since))}`)
+    : t('곧 다시 시작', 'Restarting shortly')
+}
+/**
+ * 「지금 업데이트」가 무엇을 끊는지 (그 기기의 「지금 다시 시작」과 같은 말투). server = 대상이 서버 컴퓨터 (알림을 기다리지 않고 바로 한다).
+ * 허락을 기다리던 대화가 멈추는 것은 다시 켠 뒤에도 카드가 남게 되면 뺀다
+ */
+export function updateNowTitle(server: boolean): string {
+  const when = server ? t('서버가 바로', 'The server at once') : t('그 컴퓨터가 다음에 서버에 알릴 때(1분 안)', 'On its next report to the server (within a minute) that computer')
+  return t(
+    `${when} 새 버전을 받아, 일하는 대화와 처리 중인 일을 기다리지 않고 다시 시작합니다. 돌던 차례는 다시 켜진 뒤 이어 가고, 허락을 기다리던 대화는 멈춥니다. 뒤에서 돌던 계산은 끊깁니다. 새 버전이 없으면 아무 일도 없습니다`,
+    `${when} pulls the new version and restarts without waiting for working conversations or work in progress. Running turns resume after the restart, conversations waiting for permission stop, and background runs stop. Nothing happens if there is no new version`,
+  )
+}
 /** 서버와 계약 번호가 달라 이 기기가 서버의 상태를 읽기만 할 때의 한 줄 (서버 sharedContract.ts와 같은 뜻). 아니면 null */
 export function readOnlyText(p: Pick<ChatPlace, 'readOnly' | 'server'> | undefined, onDevices = false): string | null {
   if (!p?.readOnly) return null
@@ -135,8 +152,8 @@ function DeviceRow({ d, differs, onUpdate, onLogout, onCancel, busy }: { d: Devi
           <span>{state}</span>
           {d.version && <span data-ui="기기 앱 버전" data-tip={d.build ? t(`마지막 업데이트 번호와 시각 (설정 › 업데이트 이력의 번호) · 커밋 ${d.version}`, `Last update number and time (as in Settings › Update history) · commit ${d.version}`) : undefined}>{t(`앱 ${versionName(d)}`, `App ${versionName(d)}`)}</span>}
           {differs && <span className="dev-differs" data-ui="기기 버전 다름" data-tip={d.build?.ahead && !d.build.behind ? t('이 기기보다 새 버전입니다. 이 기기의 앱을 다시 시작해 새 버전으로 맞추세요', 'It is newer than this device. Restart the app here to bring this device up to date') : t('이 기기와 앱 버전이 다릅니다. 그 컴퓨터에서 앱을 다시 시작해 새 버전으로 맞추세요', 'Its app version differs from this device. Restart the app there to bring it up to date')}>{versionGap(d)}</span>}
-          {d.waiting && <span data-ui="기기 업데이트 대기" data-tip={t('새 버전을 받아 두었고, 일하는 에이전트 대화가 끝나면 다시 시작합니다', 'A new version is ready; it restarts once the working agent conversations finish')}>{t(`대화 ${d.waiting.chats}개를 기다리는 중 · ${relativeTime(Date.parse(d.waiting.since))}부터`, `Waiting for ${d.waiting.chats} conversation(s) · since ${relativeTime(Date.parse(d.waiting.since))}`)}</span>}
-          {d.update && <span>{t('업데이트 대기: 다음 알림 때 합니다', 'Update pending: on its next report')}</span>}
+          {d.waiting && <span data-ui="기기 대화 기다림" data-tip={t('새 버전을 받아 두었고, 일하는 에이전트 대화가 끝나면 다시 시작합니다', 'A new version is ready; it restarts once the working agent conversations finish')}>{waitingText(d.waiting)}</span>}
+          {d.update && <span data-ui="기기 업데이트 대기">{d.update === 'sent' ? t('업데이트를 전했습니다', 'Update sent') : t('업데이트 대기: 다음 알림 때 전합니다', 'Update pending: sent on its next report')}</span>}
           {d.os && <span>{d.os}</span>}
           {d.logout && <span>{t('로그아웃 대기: 다음 알림 때 합니다', 'Sign-out pending: on its next report')}</span>}
           {d.helper && !d.this && <span data-ui="기기 피드백 돕기" data-tip={t('서버의 자리가 차면 넘치는 피드백을 이 컴퓨터가 맡습니다 (지금 도는 수 / 한 번에 맡는 수)', 'When the server is full, this computer takes the overflow feedback (running now / at most at once)')}>{t(`피드백 돕기 · ${d.helper.busy}/${d.helper.slots}`, `Helps with feedback · ${d.helper.busy}/${d.helper.slots}`)}</span>}
@@ -145,8 +162,8 @@ function DeviceRow({ d, differs, onUpdate, onLogout, onCancel, busy }: { d: Devi
         {d.accounts.length > 0 && <div className="dev-accts" data-ui="기기 계정">{d.accounts.map((a, i) => <span key={i} className="tag">{accountName(a)}</span>)}</div>}
       </div>
       {(onUpdate || onLogout || onCancel) && <div className="dev-acts">
-        {/* 다른 기기에 보내는 「지금 업데이트」 (11/29): 그 기기의 「지금 다시 시작」과 같은 길이라 묻지 않고, 무엇이 끊기는지는 title에 (긴 글이라 한 줄 툴팁은 화면 밖으로 잘린다) */}
-        {onUpdate && <button className="btn" data-ui="기기 지금 업데이트" disabled={busy} onClick={onUpdate} title={t('그 컴퓨터가 다음에 서버에 알릴 때(1분 안) 새 버전을 받아, 일하는 대화를 기다리지 않고 다시 시작합니다. 돌던 차례는 다시 켜진 뒤 이어 가고, 뒤에서 돌던 계산은 끊깁니다', 'On its next report to the server (within a minute) that computer pulls the new version and restarts without waiting for working conversations. Running turns resume after the restart, and background runs stop')}>{t('지금 업데이트', 'Update now')}</button>}
+        {/* 다른 기기에 보내는 「지금 업데이트」 (11/29): 그 기기의 「지금 다시 시작」과 같은 길이라 묻지 않고, 무엇이 끊기는지는 title에 (updateNowTitle. 긴 글이라 한 줄 툴팁은 화면 밖으로 잘린다) */}
+        {onUpdate && <button className="btn" data-ui="기기 지금 업데이트" disabled={busy} onClick={onUpdate} title={updateNowTitle(!!d.server)}>{t('지금 업데이트', 'Update now')}</button>}
         {onLogout && <button className="btn" data-ui="기기 로그아웃" onClick={onLogout}>{t('로그아웃', 'Sign out')}</button>}
         {/* 걸어 둔 로그아웃은 서버를 다시 켜도 남으므로 잘못 건 것을 거둘 수 있게 (11/26). 로그아웃 버튼과 같은 자리 */}
         {onCancel && <button className="btn" data-ui="기기 로그아웃 취소" disabled={busy} onClick={onCancel} data-tip={t('그 컴퓨터가 아직 받지 않았으면 로그아웃하지 않습니다', 'If that computer has not received it yet, it will not sign out')}>{t('로그아웃 취소', 'Cancel sign-out')}</button>}

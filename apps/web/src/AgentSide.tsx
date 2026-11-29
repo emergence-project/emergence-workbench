@@ -68,7 +68,8 @@ function ChatPlaceNote() {
   const name = p.server?.label ?? p.server?.machine ?? ''
   return <>
     <p className={`ac-place${p.error ? ' error-text' : ''}`} data-ui="대화 서버">{p.error ? t(`서버(${name})에 닿지 않습니다`, `Cannot reach the server (${name})`) : t(`대화는 ${name}에서 돕니다`, `Chats run on ${name}`)}</p>
-    {!p.error && <ServerSkewNote />}
+    {/* 읽기만이면 그 줄이 버전이 다르다는 것과 할 일을 함께 말하므로 버전 줄은 숨긴다 */}
+    {!p.error && !p.readOnly && <ServerSkewNote />}
     {/* 계약 번호가 달라 읽기만 (11/29 결정 14): 보내면 거절되니 어느 쪽을 업데이트할지 먼저 알린다 */}
     {p.readOnly && <p className="ac-place ac-skew" data-ui="서버 읽기만">{readOnlyText(p)}</p>}
   </>
