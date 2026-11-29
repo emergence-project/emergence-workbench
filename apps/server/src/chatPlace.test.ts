@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
 import { machineName } from './backup.js'
 import { readServerConfig, writeServerConfig } from './deviceServer.js'
@@ -92,21 +92,26 @@ describe('대화를 서버에서', () => {
     const config = path.join(dir, 'config')
     // 서버를 정하지 않음: 주소 없음, 끔
     let app = buildApp({ configDir: config, backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
-    expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json()).toEqual({ server: null, remote: false, live: false, open: false })
+    expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json()).toEqual({ server: null, remote: false, live: false, checked: true, open: false })
     await app.close()
     // 이 컴퓨터가 서버: 넘어갈 곳이 없다
     writeServerConfig(backup, { machine: machineName(), url: 'https://here.example.ts.net' })
     app = buildApp({ configDir: config, backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
+    expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json()).toMatchObject({ remote: false, checked: true })
     expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json().url).toBeUndefined()
     await app.close()
-    // 다른 컴퓨터가 서버: 그 주소. 닿지 않았어도 알린다(화면은 live로 버튼 · 「오프라인 사본」을 가른다)
+    // 다른 컴퓨터가 서버: 첫 연결 시도 전에는 「아직 모름」, 주소도 아직 없다
     writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' }, new Date(Date.now() + 1000))
     app = buildApp({ configDir: config, backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
-    expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json()).toMatchObject({ remote: true, live: false, url: 'https://studio.example.ts.net', open: false })
+    const before = (await app.inject({ method: 'GET', url: '/api/chat-place' })).json()
+    expect(before).toMatchObject({ remote: true, live: false, checked: false, open: false })
+    expect(before.url).toBeUndefined()
     const on = await app.inject({ method: 'PUT', url: '/api/chat-place/open', payload: { on: true } })
-    expect(on.json()).toMatchObject({ open: true, url: 'https://studio.example.ts.net' })
+    expect(on.json()).toMatchObject({ open: true })
     expect(fs.readFileSync(path.join(config, 'config.yaml'), 'utf8')).toMatch(/^openServer: true$/m)
     expect((await app.inject({ method: 'PUT', url: '/api/chat-place/open', payload: { on: 'yes' } })).statusCode).toBe(400)
+    // 모르는 칸도 400 (계약이 strict)
+    expect((await app.inject({ method: 'PUT', url: '/api/chat-place/open', payload: { on: true, url: 'https://evil.example' } })).statusCode).toBe(400)
     await app.close()
     // 다시 켜도 남아 있고, 끄면 키를 지운다
     app = buildApp({ configDir: config, backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
@@ -114,6 +119,54 @@ describe('대화를 서버에서', () => {
     expect((await app.inject({ method: 'PUT', url: '/api/chat-place/open', payload: { on: false } })).json().open).toBe(false)
     expect(fs.readFileSync(path.join(config, 'config.yaml'), 'utf8')).not.toMatch(/openServer/)
     await app.close()
+  })
+
+  it('연결 표시 (1단계 검토): 첫 시도 전은 모름, 닿고 열쇠 없이 열리는 서버만 주소, 끊기면 1분은 다시 잇는 중', async () => {
+    const dir = mk()
+    const backup = path.join(dir, 'backup')
+    writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' })
+    type Fake = { h: Record<string, (...a: unknown[]) => void>; on(ev: string, fn: (...a: unknown[]) => void): void; close(): void }
+    const start = (status: number) => {
+      const socks: Fake[] = []
+      const socket = () => { const s: Fake = { h: {}, on(ev, fn) { s.h[ev] = fn }, close() {} }; socks.push(s); return s }
+      const pages: string[] = []
+      const fake: typeof fetch = async (input) => { pages.push(String(input)); return new Response('<html>', { status }) }
+      const app = buildApp({ configDir: path.join(dir, `config-${status}`), backup: { dir: backup, remote: null }, chatPlace: { socket, fetch: fake, firstConnect: 0 } })
+      const get = async () => (await app.inject({ method: 'GET', url: '/api/chat-place' })).json()
+      return { app, socks, pages, get }
+    }
+    // 서버 화면이 열리는 서버 (맥 서비스)
+    let s = start(200)
+    await vi.waitFor(() => expect(s.socks).toHaveLength(1))
+    expect(await s.get()).toMatchObject({ remote: true, live: false, checked: false })
+    s.socks[0]!.h.open!()
+    await vi.waitFor(async () => expect((await s.get()).checked).toBe(true))
+    expect(await s.get()).toMatchObject({ live: true, url: 'https://studio.example.ts.net' })
+    // 서버 화면은 열쇠 없이 첫 화면을 물어 본다
+    expect(s.pages).toContain('https://studio.example.ts.net/')
+    // 이어졌다가 끊김: 1분 동안은 다시 잇는 중 (화면은 「오프라인 사본」을 아직 보이지 않는다)
+    s.socks[0]!.h.close!()
+    const down = await s.get()
+    expect(down).toMatchObject({ live: false, checked: true, reconnecting: true })
+    await s.app.close()
+    // 설치판 서버(열쇠 문): 닿아도 서버 화면은 401이라 주소를 주지 않는다 → 상단바에 버튼 없음
+    s = start(401)
+    await vi.waitFor(() => expect(s.socks).toHaveLength(1))
+    s.socks[0]!.h.open!()
+    await vi.waitFor(async () => expect((await s.get()).checked).toBe(true))
+    const keyed = await s.get()
+    expect(keyed.live).toBe(true)
+    expect(keyed.url).toBeUndefined()
+    await s.app.close()
+    // 처음부터 닿지 않음: 바로 「알았음」이고 다시 잇는 중이 아니다
+    s = start(200)
+    await vi.waitFor(() => expect(s.socks).toHaveLength(1))
+    s.socks[0]!.h.error!(new Error('연결 거부'))
+    s.socks[0]!.h.close!()
+    const off = await s.get()
+    expect(off).toMatchObject({ live: false, checked: true, error: '연결 거부' })
+    expect(off.reconnecting).toBeUndefined()
+    await s.app.close()
   })
 
   it('서버에 닿지 않으면 503과 까닭', async () => {

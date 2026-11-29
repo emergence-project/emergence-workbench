@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "앱 창은 서버(127.0.0.1)의 화면만 띄우고, 창 안 화면에 Tauri 명령을 열지 않는다",
+  "description": "앱 창은 이 컴퓨터 앱 서버(127.0.0.1)의 화면과, 설정 › 기기 관리에서 서버로 정한 다른 컴퓨터의 화면(앱 서버가 알려 준 https 주소)만 띄운다. 어느 화면에도 Tauri 명령을 열지 않는다",
   "windows": ["main"],
   "permissions": []
 }

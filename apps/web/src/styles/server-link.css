@@ -1,3 +1,3 @@
-/* 상단바의 연결 표시 (ServerLink.tsx, 11/30 저장 · 서버 1단계): 「오프라인 사본」 태그와 집 서버 화면의 「이 컴퓨터로」 */
+/* 상단바의 연결 표시 (ServerLink.tsx, 11/30 저장 · 서버 1단계): 「오프라인 사본」 태그와 서버 화면의 「이 컴퓨터로」 */
 .topbar .tb-offline { margin-right: 0; cursor: default; white-space: nowrap; }
 .topbar .tb-home { white-space: nowrap; }

@@ -795,6 +795,31 @@ try {
     assert.equal(await dialog.count(), 1, 'The second Escape closed the dialog instead of the menu')
     assert.equal(await find.count(), 0, 'The second Escape did not close the menu')
   })
+  // 상단바 「서버 화면 열기」 (11/30 저장 · 서버 1단계, 9b 추천안): 보내지 않은 글이 있으면 다른 출처(서버)로 넘어가지 않고 알린다.
+  // 예제 모드는 이 컴퓨터가 서버라 버튼이 없으므로, 다른 컴퓨터가 서버이고 닿는다고 답을 바꾼다
+  await caseOf('server-link-keeps-unsent-draft', async (page) => {
+    await catchWrites(page)
+    const left = []
+    await page.route('https://mini.example.ts.net/**', (route) => { left.push(route.request().url()); return route.fulfill({ status: 200, contentType: 'text/html', body: '<p>server</p>' }) })
+    await page.route(`${base.origin}/api/chat-place`, (route) => route.request().method() === 'GET'
+      ? route.fulfill({ json: { server: { machine: 'mini', label: 'Mac mini', this: false }, remote: true, live: true, checked: true, url: 'https://mini.example.ts.net', open: false } })
+      : route.fallback())
+    await page.goto(`${base.href}#/r/${encodeURIComponent(rid)}/log`)
+    const box = page.locator('[data-ui="기록 화면"] [data-ui="적기 칸"] textarea')
+    await box.click()
+    await page.keyboard.type('아직 보내지 않은 글')
+    const open = page.locator('[data-ui="서버 화면 열기"]')
+    await open.click()
+    await page.locator('.toast.show').filter({ hasText: '넘어가지 않았습니다' }).waitFor()
+    await delay(300)
+    assert.equal(left.length, 0, 'Opened the server screen while a draft was unsent')
+    assert(page.url().startsWith(base.origin), 'Left this computer\'s screen with an unsent draft')
+    assert.equal(await box.inputValue(), '아직 보내지 않은 글', 'The draft was lost')
+    // 글을 비우면 넘어간다
+    await box.fill('')
+    await open.click()
+    await eventually(() => left.length > 0, 'Did not open the server screen once the draft was empty')
+  })
 } finally { await browser.close(); await api.dispose() }
 await fs.writeFile(`${out}/results.json`, JSON.stringify({ base: base.href, checks }, null, 2))
 assert(checks.length, 'No selected test case')

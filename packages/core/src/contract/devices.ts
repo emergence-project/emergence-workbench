@@ -118,8 +118,12 @@ export const ChatPlace = z.object({
   error: z.string().optional(),
   /** 서버와 계약 번호가 달라 이 컴퓨터는 서버의 상태를 읽기만 한다 (11/29 결정 14). older = 업데이트할 쪽 */
   readOnly: z.object({ here: z.number().int(), server: z.number().int(), older: z.enum(['here', 'server']) }).strict().optional(),
-  /** 서버 화면의 주소 (서버가 다른 컴퓨터일 때만, Tailscale https 주소). 상단바 「서버 화면 열기」와 데스크톱 창이 창 안에서 열어도 되는 주소 (1단계, 11/30) */
+  /** 서버 화면의 주소 (서버가 다른 컴퓨터이고, 그 화면이 열쇠 없이 열릴 때만. Tailscale https 주소). 상단바 「서버 화면 열기」와 데스크톱 창이 창 안에서 열어도 되는 주소 (1단계, 11/30) */
   url: z.string().optional(),
+  /** 서버에 닿는지 안다: 앱 서버가 켜진 뒤 첫 연결 시도가 끝났고, 닿았으면 서버 화면이 열리는지도 따져 봤다. 모르는 동안 화면은 연결 표시를 보이지 않는다 */
+  checked: z.boolean(),
+  /** 이어졌던 서버 알림이 끊겨 1분 안에서 다시 잇는 중 (그동안 「오프라인 사본」을 보이지 않는다) */
+  reconnecting: z.literal(true).optional(),
   /** 이 컴퓨터 설정 「닿으면 서버 화면으로 열기」: 창을 연 뒤 서버에 닿아 있으면 한 번 서버 화면으로 넘어간다 (config.yaml openServer) */
   open: z.boolean(),
 }).strict()
