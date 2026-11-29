@@ -43,6 +43,32 @@ describe('앱 피드백', () => {
     await fb.close()
   })
 
+  // 11/30 검토: 글 속 항목 머리 · 정보 줄 꼴의 줄이 새 항목(옛 유형 포함)이나 정보 칸으로 읽혔다
+  it('글 안의 항목 머리 · 정보 줄 꼴은 적을 때 \\를 붙여 새 항목 · 칸이 되지 않고, 읽으면 그대로 돌아온다', async () => {
+    const dir = path.join(tmp, 'feedback-guard')
+    const fb = buildApp({ configDir: path.join(tmp, 'config-fb-guard'), feedbackDir: dir })
+    const text = '- 화면: #/가짜\n첫 줄\n\n## 12:00 · 버그 · 가짜 항목\n- 그림: pictures/x.png\n\\## 12:01 · 수정 · 이미 빗금\n## 그냥 제목'
+    expect((await fb.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '수정', target: '홈', text } })).statusCode).toBe(200)
+    const file = path.join(dir, fs.readdirSync(dir).find((f) => f.endsWith('.md'))!)
+    const md = fs.readFileSync(file, 'utf8')
+    expect(md).toContain('\n\\- 화면: #/가짜\n')
+    expect(md).toContain('\n\\## 12:00 · 버그 · 가짜 항목\n\\- 그림: pictures/x.png\n\\\\## 12:01 · 수정 · 이미 빗금\n## 그냥 제목\n')
+    const read = async () => (await fb.inject({ method: 'GET', url: '/api/feedback' })).json().entries
+    const [one, ...rest] = await read()
+    expect(rest).toEqual([])
+    expect(one).toMatchObject({ kind: '수정', target: '홈', text })
+    expect(one.route).toBeUndefined()
+    expect(one.picture).toBeUndefined()
+    // 고치기도 같은 규칙으로 적는다
+    const edited = '고친 글\n## 13:00 · 질문 · 또 가짜'
+    expect((await fb.inject({ method: 'PATCH', url: '/api/feedback', payload: { date: one.date, time: one.time, target: '홈', text: edited } })).statusCode).toBe(200)
+    expect(fs.readFileSync(file, 'utf8')).toContain('\n\\## 13:00 · 질문 · 또 가짜\n')
+    const after = await read()
+    expect(after).toHaveLength(1)
+    expect(after[0].text).toBe(edited)
+    await fb.close()
+  })
+
   it('클라우드 처리 스위치는 cloud.yaml에 적고, 없으면 꺼짐으로 읽는다 (11/4)', async () => {
     const dir = path.join(tmp, 'feedback-cloud')
     const fb = buildApp({ configDir: path.join(tmp, 'config-fb-cloud'), feedbackDir: dir })
