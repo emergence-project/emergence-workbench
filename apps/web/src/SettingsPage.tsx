@@ -1,6 +1,6 @@
 import { UI_OPTIONS, DEFAULT_UI, type UiSettings } from '@rw/core'
 import { DeviceList } from './DeviceList'
-import type { ReactNode } from 'react'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import { AppInfo } from './AppInfo'
 import { AppUpdate, useBundledApp } from './AppUpdate'
 import { AgentSettings } from './AgentSettings'
@@ -11,6 +11,8 @@ import { PhoneSettings } from './PhoneSettings'
 import { CommonRulesSettings, ruleSectionId, useCommonRules } from './CommonRulesSettings'
 import { LibrarySettings, LIBRARY_SECTIONS } from './LibrarySettings'
 import { go } from './router'
+import { publishToc } from './noteScreen'
+import { SideTabs } from './SectionToc'
 import { LatexSetupPage } from './LatexSetupPage'
 import { PaintDots } from './RecordMenus'
 import { lang, t } from './i18n'
@@ -64,49 +66,42 @@ const partOf = (part?: string) => {
 }
 export const scrollToSection = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
 
+/** 사이드바 목차를 내는 주인 이름 (noteScreen의 publishToc) */
+const SET_TOC = 'settings-side'
+
+/**
+ * 설정의 왼쪽 사이드바 (11/29 사용자 결정 "머리줄을 두자, 탭 목차와 문서 목차를 나눌 거면 단추를 두자"):
+ * 머리줄은 프로젝트 · 지식 사이드바와 같은 부품(SideTabs)이고, 보기 단추 둘이 설정 목록과 지금 연 쪽의 목차를 가른다.
+ * 목차는 그 쪽의 절(라이브러리 관리 · LaTeX · 공통 규칙)이나 기능 이름(기능)이고, 절이 없는 쪽에서는 목차 단추가 흐리다.
+ */
 export function SettingsSide({ part, item }: { part?: string; item?: string }) {
   const cur = partOf(part)
+  const rules = useCommonRules()
+  const plugins = useQuery({ queryKey: qk.plugins, queryFn: pluginsCalls.plugins, staleTime: Infinity, enabled: cur === 'features' })
+  const here = SETTINGS_PARTS.find((p) => p.key === cur)
+  const ruleSections = rules.data?.exists ? rules.data.sections : undefined
+  const features = plugins.data?.plugins
+  const rows = useMemo<{ title: string; open(): void; on?: boolean }[]>(() => {
+    if (cur === 'features') return (features ?? []).map((p) => ({ title: lang === 'ko' ? p.name.ko : p.name.en, on: p.id === item, open: () => go({ page: 'settings', part: 'features', item: p.id }) }))
+    if (cur === 'rules') return (ruleSections ?? []).map((s, i) => ({ title: s, open: () => scrollToSection(ruleSectionId(i)) }))
+    if (here && 'subs' in here) return here.subs.map((s) => ({ title: s.label, open: () => scrollToSection(s.id) }))
+    return []
+  }, [cur, item, here, ruleSections, features])
+  useEffect(() => {
+    publishToc(rows.length ? { owner: SET_TOC, sections: rows.map((r) => ({ title: r.title, level: 2 })), current: rows.findIndex((r) => r.on), jump: (i) => rows[i]?.open() } : null, SET_TOC)
+  }, [rows])
+  useEffect(() => () => publishToc(null, SET_TOC), [])
   return (
-    <div className="set-side" data-ui="설정 목록">
-      {SETTINGS_PARTS.map((p) => (
-        <div key={p.key} className="set-group">
-          <button className={`nav${cur === p.key && !(p.key === 'features' && item) ? ' on' : ''}`} data-ui="설정 줄" data-ui-item={p.label} onClick={() => go({ page: 'settings', part: p.key })}>
+    <SideTabs label={t('설정', 'Settings')} show tocMin={1}>
+      <div className="set-side" data-ui="설정 목록">
+        {SETTINGS_PARTS.map((p) => (
+          <button key={p.key} className={`nav${cur === p.key ? ' on' : ''}`} data-ui="설정 줄" data-ui-item={p.label} onClick={() => go({ page: 'settings', part: p.key })}>
             <span className="label">{p.label}</span>
           </button>
-          {'subs' in p && cur === p.key && p.subs.map((s) => (
-            <button key={s.id} className="nav set-sub" data-ui="설정 줄" data-ui-item={`${p.label} ${s.label}`} onClick={() => scrollToSection(s.id)}>
-              <span className="label">{s.label}</span>
-            </button>
-          ))}
-          {p.key === 'rules' && cur === p.key && <RuleSubs label={p.label} />}
-          {p.key === 'features' && cur === p.key && <FeatureSubs label={p.label} item={item} />}
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+    </SideTabs>
   )
-}
-
-/** 설정 › 기능의 아래 줄: 기능마다 한 줄, 누르면 그 기능의 상세 (11/28 사용자 결정 "기능 소개는 사이드바에 목차로"). 「기능」 줄이 목록으로 돌아가는 길이다 */
-function FeatureSubs({ label, item }: { label: string; item?: string }) {
-  const { data } = useQuery({ queryKey: qk.plugins, queryFn: pluginsCalls.plugins, staleTime: Infinity })
-  return <>{data?.plugins.map((p) => {
-    const name = lang === 'ko' ? p.name.ko : p.name.en
-    return (
-      <button key={p.id} className={`nav set-sub${item === p.id ? ' on' : ''}${p.installed ? '' : ' muted'}`} data-ui="설정 줄" data-ui-item={`${label} ${name}`} onClick={() => go({ page: 'settings', part: 'features', item: p.id })}>
-        <span className="label">{name}</span>
-      </button>
-    )
-  })}</>
-}
-
-/** 설정 › 공통 규칙의 아래 줄: 규칙 파일의 절 (시작할 때 · 내용 · 고칠 때 …) */
-function RuleSubs({ label }: { label: string }) {
-  const { data } = useCommonRules()
-  return <>{data?.exists && data.sections.map((s, i) => (
-    <button key={i} className="nav set-sub" data-ui="설정 줄" data-ui-item={`${label} ${s}`} onClick={() => scrollToSection(ruleSectionId(i))}>
-      <span className="label">{s}</span>
-    </button>
-  ))}</>
 }
 
 export function SettingsPage({ ui, onChange, part, pr, item, onSaved }: { ui: UiSettings; onChange(patch: Partial<UiSettings>): void; part?: string; pr?: number; item?: string; onSaved(message: string): void }) {
