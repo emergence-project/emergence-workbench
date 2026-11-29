@@ -201,6 +201,55 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
     } finally { vi.restoreAllMocks(); vi.useRealTimers(); await app.close() }
   }, 30_000)
 
+  // 11/30 #800 검토: 서비스로 돌지 않는 앱(pnpm start · 개발 모드)도 기다림을 시작해, 다시 시작하지 못하면서 새 차례만 줄을 세웠다
+  it('스스로 다시 시작할 수 없는 앱은 기다림을 시작하지 않는다: 새 차례는 줄을 서지 않고 「다시 시작」은 바로 못 한다고 알린다', async () => {
+    const repo = preparedRepo()
+    const calls: string[] = [], seen: string[] = []
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    const steps = { ...stepsOf(calls, false), canRestart: () => false }
+    const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps }, agentApp: sampleAppWork(path.join(tmp, 'wt')), agentRunner: runnerOf(seen, gate) })
+    try {
+      const long = await newChat(app, '오래 걸리는 일')
+      await vi.waitFor(async () => expect((await chatOf(app, long)).state).toBe('running'))
+      const asked = await app.inject({ method: 'POST', url: '/api/app/restart' })
+      expect(asked.statusCode).toBe(409)
+      expect(asked.json().error).toMatch(/다시 시작하지 못했습니다|Could not restart/)
+      expect((await app.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingAgents).toBeUndefined()
+      const fresh = await newChat(app, '그 뒤에 연 대화')
+      await vi.waitFor(() => expect(seen.some((p) => p.includes('그 뒤에 연 대화'))).toBe(true))
+      expect((await chatOf(app, fresh)).state).not.toBe('queued')
+      release()
+    } finally { await app.close() }
+  }, 30_000)
+
+  // 11/30 #800 검토: 새 커밋이 오면 20분 시계가 처음부터 다시 돌아, 커밋이 잇달아 오는 동안 다시 시작이 끝없이 밀렸다
+  it('기다리는 중에 새 커밋이 와서 풀렸다가 다시 준비되면 20분을 처음 기다리기 시작한 때부터 이어 센다', async () => {
+    const repo = preparedRepo()
+    const calls: string[] = [], seen: string[] = []
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, agentApp: sampleAppWork(path.join(tmp, 'wt')), agentRunner: runnerOf(seen, gate) })
+    try {
+      const long = await newChat(app, '오래 걸리는 일')
+      await vi.waitFor(async () => expect((await chatOf(app, long)).state).toBe('running'))
+      vi.useFakeTimers({ toFake: ['setInterval'] })
+      expect((await app.inject({ method: 'POST', url: '/api/app/restart' })).statusCode).toBe(409)
+      const first = (await app.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingUntil as string
+      expect(first).toBeTruthy()
+      repo.more()
+      await vi.advanceTimersByTimeAsync(10_000)
+      await vi.waitFor(async () => expect((await app.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingAgents).toBeUndefined())
+      // 새 커밋까지 받아 다시 빌드해 둔 것처럼: 빌드 표시를 지금 커밋으로 옮긴다
+      const head = execFileSync('git', ['-C', repo.root, 'rev-parse', 'origin/main'], { encoding: 'utf8' }).trim()
+      execFileSync('git', ['-C', repo.root, 'merge', '--quiet', '--ff-only', 'origin/main'])
+      fs.writeFileSync(path.join(repo.root, 'apps/web/dist-next/.commit'), `${head}\n`)
+      expect((await app.inject({ method: 'POST', url: '/api/app/restart' })).statusCode).toBe(409)
+      expect((await app.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingUntil).toBe(first)
+      release()
+    } finally { vi.restoreAllMocks(); vi.useRealTimers(); await app.close() }
+  }, 30_000)
+
   // 11/29 검토: 다시 시작을 건 뒤 프로세스가 끝나기 전의 틈에 줄 선 차례가 옛 프로세스에서 시작해 끊긴 채 남았다
   it('다시 시작을 건 뒤에는 프로세스가 끝날 때까지 줄을 쥔다: 그 틈에 연 대화도 줄을 선다. 다시 시작이 되지 않은 것이 확인되면 푼다', async () => {
     const repo = preparedRepo()

@@ -158,6 +158,19 @@ export async function runAppUpdate(): Promise<void> {
 /** 설치 파일로 깐 앱인지 (스스로 업데이트하지 않음) */
 export function useBundledApp(): boolean { return useAppUpdateState().bundled }
 
+/**
+ * 서버가 업데이트로 다시 시작하려고 새 차례를 줄 세우는 중인가: 기다림이 있고 상한(「늦어도」) 전이다 (서버 restartHold.ts queues).
+ * 줄 선 대화의 까닭으로 보인다 (11/30, #800 검토: 「대기」만 보여 왜 기다리는지 몰랐다)
+ */
+export const holdsNewTurns = (s: Pick<AppStatus, 'waitingAgents' | 'waitingUntil'> | null, now = Date.now()) => {
+  if (s?.waitingAgents === undefined) return false
+  const until = s.waitingUntil ? Date.parse(s.waitingUntil) : NaN
+  return Number.isNaN(until) || until > now
+}
+export const UPDATE_HOLD_REASON = () => t('업데이트로 다시 시작하려고 새 차례를 잠시 줄 세우는 중입니다', 'New turns are held for a moment while the app waits to restart for an update')
+/** 줄 선 대화의 까닭: 업데이트 기다림이 새 차례를 붙들고 있는지 */
+export function useUpdateHolding(): boolean { return holdsNewTurns(useAppUpdateState().status) }
+
 function useAppUpdateState(): State {
   return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l) } }, () => state)
 }

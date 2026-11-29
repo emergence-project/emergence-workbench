@@ -170,8 +170,12 @@ describe('library L4 incremental reads', () => {
     expect((await get('/api/concepts/brief')).check.unchecked.ids).toEqual(['alpha'])
     await watching()
     const invalidated = vi.spyOn(LibraryReadIndex.prototype, 'invalidateProject')
-    fs.writeFileSync(file, '[[Beta]]\n')
-    await vi.waitFor(() => expect(invalidated).toHaveBeenCalled(), { timeout: 5000 })
+    // 감시가 준비됐다고 알린 직후의 쓰기는 macOS 파일 알림(FSEvents)이 늦거나 흘릴 수 있다(부하 중에 가끔 실패, 11/30).
+    // 알림이 올 때까지 같은 글을 다시 쓴다: 간격은 쓰기가 끝났다고 보는 시간(awaitWriteFinish 150ms)보다 길게
+    await vi.waitFor(() => {
+      if (!invalidated.mock.calls.length) fs.writeFileSync(file, '[[Beta]]\n')
+      expect(invalidated).toHaveBeenCalled()
+    }, { timeout: 15_000, interval: 500 })
     expect((await get('/api/concepts/brief')).check.unchecked.ids).toEqual(['beta'])
   })
 

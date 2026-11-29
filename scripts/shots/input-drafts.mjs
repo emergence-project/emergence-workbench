@@ -392,6 +392,26 @@ try {
     await eventually(() => sent.length > 0, 'The round send button did not send to Central')
     assert.equal(sent[0].body.text, '둥근 단추로 보냄')
   })
+  // 시안 지시 입력란의 초안은 크게 보기를 닫거나 다른 화면에 다녀와도 남는다 (11/30, #802 검토: 부품 안에만 있어 사라졌다)
+  await caseOf('mockup-instruction-draft-survives-leaving', async (page) => {
+    await catchWrites(page)
+    const id = (await (await api.post('/api/agent-chats', { data: { rid: '_app', text: '노트 툴바의 내보내기 메뉴가 화면 오른쪽에서 잘린다', mode: 'edit' } })).json()).chat.id
+    await eventually(async () => (await (await api.get(`/api/agent-chats/${id}`)).json()).chat.state === 'idle', 'The sandbox app conversation did not finish')
+    const open = async () => {
+      await page.locator('[data-ui="시안"] .ac-mockup-pic').first().click()
+      return page.locator('[data-ui="시안 지시"] textarea')
+    }
+    await page.goto(new URL(`#/agent/${id}`, base).href)
+    await (await open()).fill('버튼을 왼쪽으로')
+    await page.keyboard.press('Escape')
+    await eventually(async () => !(await page.locator('[data-ui="그림 크게 보기"]').count()), 'The gallery did not close')
+    assert.equal(await (await open()).inputValue(), '버튼을 왼쪽으로', 'The mockup instruction draft was lost when the gallery closed')
+    await page.keyboard.press('Escape')
+    await page.goto(new URL('#/settings', base).href)
+    await delay(500)
+    await page.goto(new URL(`#/agent/${id}`, base).href)
+    assert.equal(await (await open()).inputValue(), '버튼을 왼쪽으로', 'The mockup instruction draft was lost after visiting another screen')
+  })
   await caseOf('ask-say-box-sends-after-korean-composition', async (page) => {
     const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '켐페 확인 계산을 차수 7까지 돌려 줘', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
     await eventually(async () => (await (await api.get(`/api/agent-chats/${id}`)).json()).chat.items.some((x) => x.kind === 'ask' && !x.answer), 'The sandbox conversation did not ask')

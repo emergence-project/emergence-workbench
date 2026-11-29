@@ -1,10 +1,14 @@
+import { DEFAULT_SCREENS, PHONE_SCREENS, SUBJECT_SCREENS } from './screens.mjs'
+
+// 화면 수는 목록에서 센다 (11/30: 손으로 적은 수가 66 + 2 · 10으로 남아 실제와 달랐다)
+const dark = DEFAULT_SCREENS.filter(([name]) => name.startsWith('dark-')).length
 export const SHOTS_HELP = `Usage: pnpm shots [--viewport WIDTHxHEIGHT] [--theme mixed|light|dark] [--sample default|subjects] [--lang ko|en] [--scale 2|1]
 
 Defaults: --viewport 1200x735 --theme mixed --sample default --lang ko --scale 2
   en: English screens on the English sample (.sandbox-en, fixtures/en overlay).
-  mixed: default sample keeps its existing 66 light + 2 dark captures.
+  mixed: default sample keeps its existing ${DEFAULT_SCREENS.length - dark} light + ${dark} dark captures, plus ${PHONE_SCREENS.length} at phone width.
   light/dark: every screen uses the selected theme.
-  subjects: separate taxonomy fixture, 10 screens.
+  subjects: separate taxonomy fixture, ${SUBJECT_SCREENS.length} screens.
   scale 1: half-size pictures (agent conversations set SHOTS_SCALE=1: a picture an agent reads costs about a third of the tokens).
 
 SHOTS_DIR, SHOTS_PORT, SHOTS_SKIP_BUILD and CHROMIUM_PATH remain execution settings.

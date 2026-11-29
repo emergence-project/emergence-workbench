@@ -63,6 +63,8 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
   const setFolded = (v: boolean) => { setFoldedState(v); store.set(LEGEND_KEY, v) }
   const [colorsOpen, setColorsOpen] = useState(false)
   const graph = useRef<GraphHandle>(null)
+  // 범례 안의 ⌄로 접으면 그 단추가 없어져 초점이 문서 처음으로 갔다: 툴바의 ?로 돌려준다 (11/30, #802 검토)
+  const legendBtn = useRef<HTMLButtonElement>(null)
   // 지나온 길 (초점을 옮길 때마다 쌓고, 앞의 것을 누르면 거기까지 되돌린다)
   const [trail, setTrail] = useState<string[]>([])
 
@@ -129,7 +131,7 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
               <button className="kg-tool" data-ui="확대" aria-label={tl('확대', 'Zoom in')} title={tl('확대', 'Zoom in')} disabled={zoom.atMax} onClick={() => graph.current?.zoomIn()}><span className="ico">{Icon.plus}</span></button>
               <button className="kg-tool" data-ui="화면에 맞추기" aria-label={tl('화면에 맞추기', 'Fit to screen')} title={tl('화면에 맞추기', 'Fit to screen')} onClick={() => graph.current?.fit()}><span className="ico">{Icon.maximize}</span></button>
               <span className="kg-sep" />
-              <button className={`kg-tool${folded ? '' : ' on'}`} data-ui="범례 보기" aria-pressed={!folded} aria-label={tl('범례', 'Legend')} title={folded ? tl('범례 펴기', 'Show legend') : tl('범례 접기', 'Hide legend')} onClick={() => setFolded(!folded)}><span className="ico">{Icon.help}</span></button>
+              <button ref={legendBtn} className={`kg-tool${folded ? '' : ' on'}`} data-ui="범례 보기" aria-pressed={!folded} aria-label={tl('범례', 'Legend')} title={folded ? tl('범례 펴기', 'Show legend') : tl('범례 접기', 'Hide legend')} onClick={() => setFolded(!folded)}><span className="ico">{Icon.help}</span></button>
               {colorable && <>
                 <span className="kg-sep" />
                 <button className={`kg-tool labeled${colorsOpen ? ' on' : ''}`} data-ui="분야 색" aria-expanded={colorsOpen} title={tl('분야 색 바꾸기', 'Change field colors')} onClick={() => setColorsOpen(!colorsOpen)}>
@@ -144,7 +146,7 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
               onClose={() => setColorsOpen(false)} />}
           </div>
         </div>
-        <Legend fields={fields} hex={hex} states={stateCount} isolated={isolated} folded={folded} onFold={setFolded} />
+        <Legend fields={fields} hex={hex} states={stateCount} isolated={isolated} folded={folded} onFold={(v) => { setFolded(v); if (v) legendBtn.current?.focus() }} />
       </div>
       {rightOpen && <InfoOrAgent ui="지식 지도 미리 보기" onSaved={onSaved}>
         <Preview t={picked ? byKey.get(picked) : undefined} nb={nb} byKey={byKey}

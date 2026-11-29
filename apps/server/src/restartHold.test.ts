@@ -44,6 +44,30 @@ describe('다시 시작 기다림', () => {
     expect(h.view()?.since).toBe(new Date(T0).toISOString())
   })
 
+  it('준비가 잠깐 풀렸다가(새 커밋) 상한 안에 다시 준비되면 처음 시각을 이어 센다. 멈춘 동안에는 줄을 세우지 않는다', () => {
+    const h = new RestartHold()
+    h.begin(T0)
+    h.pause(T0 + 12 * MIN)
+    expect(h.active).toBe(false)
+    expect(h.queues(T0 + 12 * MIN)).toBe(false)
+    expect(h.view()).toBeUndefined()
+    h.begin(T0 + 15 * MIN)
+    expect(h.view()?.since).toBe(new Date(T0).toISOString())
+    expect(h.due(T0 + 20 * MIN)).toBe(true)
+  })
+
+  it('멈춘 뒤 상한보다 오래 지나 다시 준비되면 새로 센다. end는 기억한 시각도 지운다', () => {
+    const h = new RestartHold()
+    h.begin(T0)
+    h.pause(T0 + 5 * MIN)
+    h.begin(T0 + 26 * MIN)
+    expect(h.view()?.since).toBe(new Date(T0 + 26 * MIN).toISOString())
+    h.pause(T0 + 27 * MIN)
+    h.end()
+    h.begin(T0 + 28 * MIN)
+    expect(h.view()?.since).toBe(new Date(T0 + 28 * MIN).toISOString())
+  })
+
   it('기기 관리의 줄과 창의 「늦어도」: 마지막으로 센 대화 수, 기다리기 시작한 때, 상한이 되는 때. 기다림이 끝나면 없다', () => {
     const h = new RestartHold()
     // 기다리기 전에 세는 것은 적지 않는다

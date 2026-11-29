@@ -6,6 +6,7 @@ import { PictureGallery, type GalleryPicture } from './PictureGallery'
 import { qk } from './queries'
 import { t } from './i18n'
 import { Icon } from './icons'
+import { draftMap } from './unsent'
 
 /** 글에 나온 시안 하나: 작업 폴더(대화 id)와 확장자 뺀 이름 */
 export interface MockupRef { dir: string; stem: string }
@@ -70,9 +71,14 @@ export const mockupSay = (name: string, text: string) => `${t('시안', 'Mockup'
  * 크게 본 시안 아래의 지시 한 칸 (11/21 피드백 "아티팩트처럼 바로 에이전트에게 지시해서 수정하라고"):
  * 보내면 이 대화에 「시안 이름: 한 말」로 간다. 일하는 중이면 그 차례에 섞어 읽고, 쉬는 중이면 새 차례를 연다(서버 send)
  */
+/** 보내지 않은 시안 지시 (대화 · 시안마다): 크게 보기를 닫거나 다른 화면에 다녀와도 남는다 (11/30, #802 검토) */
+const sayDrafts = draftMap<string>()
+
 function MockupSay({ chat, name }: { chat: string; name: string }) {
   const client = useQueryClient()
-  const [text, setText] = useState('')
+  const key = `${chat}|${name}`
+  const [text, setTextState] = useState(() => sayDrafts.get(key) ?? '')
+  const setText = (v: string) => { setTextState(v); if (v.trim()) sayDrafts.set(key, v); else sayDrafts.delete(key) }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
@@ -80,7 +86,7 @@ function MockupSay({ chat, name }: { chat: string; name: string }) {
     if (!text.trim() || busy) return
     setBusy(true)
     agentChatsApi.send(chat, { text: mockupSay(name, text) })
-      .then((r) => { client.setQueryData(qk.agentChat(chat), r); setSent(true); setError(null) }, (err: Error) => setError(err.message))
+      .then((r) => { client.setQueryData(qk.agentChat(chat), r); sayDrafts.delete(key); setSent(true); setError(null) }, (err: Error) => setError(err.message))
       .finally(() => setBusy(false))
   }
   if (sent) return <div className="fbp-mockup-decide muted" role="status">{t(`시안 ${name}에 지시를 보냈습니다`, `Sent the instruction on mockup ${name}`)}</div>

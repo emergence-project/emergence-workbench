@@ -22,12 +22,28 @@ export class RestartHold {
   private since: number | null = null
   private seen = 0
   private restarting = false
+  /** 준비가 잠깐 풀려 멈춘 기다림의 처음 시각과 멈춘 때 (pause) */
+  private paused: { since: number; at: number } | null = null
   constructor(private readonly capMs = RESTART_HOLD_MS, private readonly background: BackgroundPolicy = 'wait') {}
 
-  /** 새 버전이 준비돼 기다리기 시작한다. 이미 기다리는 중이면 처음 시각을 지킨다 (상한은 처음부터 센다) */
-  begin(now = Date.now()): void { this.since ??= now }
+  /**
+   * 새 버전이 준비돼 기다리기 시작한다. 이미 기다리는 중이면 처음 시각을 지킨다 (상한은 처음부터 센다).
+   * 준비가 풀려 멈췄다가(pause) 상한 안에 다시 준비됐으면 그 처음 시각을 이어 쓴다: 새 커밋이 올 때마다 20분이 처음부터 다시 돌면
+   * 커밋이 잇달아 오는 동안 돌던 차례가 끝없이 다시 시작을 미룬다 (11/30, #800 검토)
+   */
+  begin(now = Date.now()): void {
+    if (this.since === null && this.paused && now - this.paused.at < this.capMs) this.since = this.paused.since
+    this.paused = null
+    this.since ??= now
+  }
   /** 다시 시작했거나 새 버전이 없어졌다 */
-  end(): void { this.since = null; this.seen = 0; this.restarting = false }
+  end(): void { this.since = null; this.seen = 0; this.restarting = false; this.paused = null }
+  /** 준비가 풀려(새 커밋이 더 옴 · 빌드 실패 등) 기다림을 멈춘다: 줄은 풀고, 처음 시각은 곧 다시 준비되면 이어 쓰도록 기억한다 */
+  pause(now = Date.now()): void {
+    const since = this.since
+    this.end()
+    if (since !== null) this.paused = { since, at: now }
+  }
   /** 기다리는 중인가 (다시 시작을 걸어 프로세스가 끝나기를 기다리는 동안도) */
   get active(): boolean { return this.since !== null || this.restarting }
   /** 다시 시작을 걸었다: 프로세스가 끝날 때까지 새 차례를 줄 세운다 (그 틈에 시작한 차례는 끊긴 채 남는다). end가 푼다 */
