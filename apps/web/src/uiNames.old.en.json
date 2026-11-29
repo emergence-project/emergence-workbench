@@ -84,5 +84,7 @@
   "결정 필요 머리": "Needs decision header",
   "확인만 머리": "Confirm only header",
   "모두 승인": "Approve all",
-  "확인만 묶음": "Confirm-only group"
+  "확인만 묶음": "Confirm-only group",
+  "거르기": "Filter",
+  "갈래 거르기": "Kind filter"
 }

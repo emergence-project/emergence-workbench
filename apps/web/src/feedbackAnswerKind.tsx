@@ -11,8 +11,6 @@ import { t } from './i18n'
  */
 export type AnswerKind = '구현' | '사실' | '계획' | '진행 상황'
 export const ANSWER_KINDS: AnswerKind[] = ['구현', '사실', '계획', '진행 상황']
-export type KindFilter = AnswerKind | '전체'
-export const KIND_FILTERS: KindFilter[] = ['전체', ...ANSWER_KINDS]
 
 const KIND_OF: Partial<Record<FeedbackState, AnswerKind>> = { 반영: '구현', 답변: '사실', 동의: '계획', '확인 필요': '계획', 보류: '계획', 나중에: '계획', 거절: '계획' }
 
@@ -48,8 +46,6 @@ export function answerParts(e: FeedbackItem): AnswerParts {
   const state = st === '보류' ? '확인 필요' : st
   return { kind, state, result: resultOf(st, e.status?.note, e.status?.commit) }
 }
-
-export const matchesKind = (f: KindFilter, e: FeedbackItem) => f === '전체' || answerParts(e).kind === f
 
 const KIND_NAME: Record<string, string> = { 구현: t('구현', 'Built'), 사실: t('사실', 'Fact'), 계획: t('계획', 'Plan'), '진행 상황': t('진행 상황', 'In progress'), 끝남: t('끝남', 'Done') }
 export const answerKindName = (k: AnswerKind | FeedbackState | '대기' | '끝남') => k === '구현' || k === '사실' || k === '계획' || k === '진행 상황' || k === '끝남' ? KIND_NAME[k]! : stateName(k)
