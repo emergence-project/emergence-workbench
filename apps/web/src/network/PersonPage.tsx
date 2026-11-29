@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { networkApi, type Coauthor, type PersonAppearance, type PersonView } from '../api'
 import { askConfirm } from '../askText'
-import { FieldTags as FieldPicker } from '../FieldTags'
 import { Icon } from '../icons'
 import { go } from '../router'
 import { eulReul, HERE, plural, t } from '../i18n'
@@ -11,7 +10,7 @@ import { NewPapersSection } from './NewPapers'
 import { NoteAuthors } from './NoteAuthors'
 import { PersonCard } from './PersonCard'
 import { PersonEditDialog } from './PersonEditDialog'
-import { addedOf, announce, Avatar, FRESH, useMe, usePeople, withChange } from './people'
+import { addedOf, announce, Avatar, FRESH, useMe, usePeople } from './people'
 
 /** 이름으로 찾는 바깥 주소 (프로필의 "찾아보기") */
 const arxivSearch = (name: string) => `https://arxiv.org/search/?searchtype=author&query=${encodeURIComponent(name)}`
@@ -22,7 +21,7 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
   const { data: people, error: peopleError } = usePeople()
   const me = useMe(people)
   const { data, error } = useQuery({ queryKey: qk.person(id), queryFn: () => networkApi.person(id), ...FRESH })
-  /** 프로필은 읽기로 보이고, 오른쪽 위 연필을 눌렀을 때만 고치는 칸이 열린다 (10/4 18:55·18:56) */
+  /** 프로필은 읽기로 보이고, 오른쪽 위 연필을 눌렀을 때만 고치는 칸이 열린다 (10/4 18:55·18:56). 주 연구 분야도 수정 창에서 고친다 (11/29: 읽는 화면에 ×와 「＋ 분야 추가」가 늘 열려 있었다) */
   const [editing, setEditing] = useState(false)
   if (error ?? peopleError) return <p className="muted">{(error ?? peopleError)!.message}</p>
   if (!data || !people) return <p className="muted">{t('불러오는 중…', 'Loading…')}</p>
@@ -32,7 +31,6 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
   const save = async (next: PersonView[], message: string) => {
     try { await networkApi.savePeople(addedOf(next)); announce(); onSaved(message); return true } catch (e) { onSaved((e as Error).message); return false }
   }
-  const setTags = (tags: string[], message: string) => void save(withChange(people, person, { tags }), message)
   const remove = async () => {
     if (!await askConfirm({ title: t(`"${person.name}"${eulReul(person.name)} 네트워킹에서 뺄까요?`, `Remove "${person.name}" from Networking?`), hint: t('적어 둔 소속·분야·메모가 사라지고, 참고 문헌은 그대로입니다.', 'The affiliation, fields and memo you wrote are lost. References stay.'), ok: t('제거', 'Remove') })) return
     void save(people.filter((p) => p.id !== person.id), t(`"${person.name}"${eulReul(person.name)} 뺐습니다`, `Removed "${person.name}"`)).then(() => go({ page: 'network' }))
@@ -44,7 +42,8 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
     <div data-ui="사람 페이지">
       {/* 10/4 18:55 "사람 프로필 다시": 큰 머리글자, 주소속·보조 소속, 이메일, 그 밖에 홈페이지·찾아보기·함께 쓴 사람 */}
       <section className="net-profile" data-ui="프로필">
-        <div className="hover-actions net-profile-actions">
+        {/* 프로필 하나뿐인 화면이라 연필 · 제거는 가리키지 않아도 늘 보인다 (11/29: 빈 소속이 「연필을 눌러 적습니다」라고 하는데 연필이 숨어 있었다) */}
+        <div className="net-profile-actions">
           <button className="icon-btn" data-ui="저자 정보 고치기" title={t('수정 — 이름·소속·이메일·홈페이지·메모', 'Edit name, affiliation, email, homepage and memo')} aria-label={t('프로필 수정', 'Edit profile')} onClick={() => setEditing(true)}>{Icon.pencil}</button>
           {person.added && !person.author && <button className="icon-btn" data-ui="사람 빼기" title={t('제거 — 네트워킹에서 뺍니다', 'Remove from Networking')} aria-label={t('네트워킹에서 제거', 'Remove from Networking')} onClick={() => void remove()}>{Icon.x}</button>}
         </div>
@@ -70,7 +69,7 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
               : <span className="muted">{t('없음', 'None')}</span>}
           </dd>
           {person.homepage && <><dt>{t('홈페이지', 'Homepage')}</dt><dd><a className="a" href={person.homepage} target="_blank" rel="noreferrer">{person.homepage.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></dd></>}
-          <dt>{t('주 연구 분야', 'Main research field')}</dt><dd><FieldTags tags={person.tags} people={people} onChange={setTags} /></dd>
+          <dt>{t('주 연구 분야', 'Main research field')}</dt><dd className="net-tags">{person.tags.length ? person.tags.map((tag) => <span key={tag} className="pc-field">{tag}</span>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
           {person.note && <><dt>{t('메모', 'Memo')}</dt><dd>{person.note}</dd></>}
           {person.aliases.length > 0 && <><dt>{t('다른 이름', 'Other names')}</dt><dd>{person.aliases.join(', ')}</dd></>}
           <dt>{t('찾아보기', 'Look up')}</dt>
@@ -172,11 +171,4 @@ function Relations({ people, coauthors }: { people: PersonView[]; coauthors: Coa
       )}
     </section>
   )
-}
-
-/** 사람의 주 연구 분야: 다른 사람에게 자주 붙인 분야를 먼저 제안한다 */
-function FieldTags({ tags, people, onChange }: { tags: string[]; people: PersonView[]; onChange(tags: string[], message: string): void }) {
-  const used = new Map<string, number>()
-  for (const p of people) for (const t of p.tags) used.set(t.toLowerCase(), (used.get(t.toLowerCase()) ?? 0) + 1)
-  return <FieldPicker tags={tags} used={used} onChange={onChange} />
 }
