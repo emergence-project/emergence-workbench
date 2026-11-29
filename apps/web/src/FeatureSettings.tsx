@@ -114,7 +114,7 @@ function FeatureDetail({ p, lockedBy, toggle }: { p: PluginRow; lockedBy: string
         {toggle}
       </div>
       <p className="feat-desc">{pick(p.summary)}</p>
-      {p.about && <p className="feat-more"><a className="a" href={href({ page: 'about', part: p.about.part, ...(p.about.anchor && { anchor: p.about.anchor }) })}>{t('소개에서 자세히 보기', 'Read more in About')}</a></p>}
+      {p.about && <p className="feat-more"><a className="a solo" href={href({ page: 'about', part: p.about.part, ...(p.about.anchor && { anchor: p.about.anchor }) })}>{t('소개에서 자세히 보기', 'Read more in About')}</a></p>}
       {lockedBy.length > 0 && <p className="feat-more">{locked(lockedBy)}</p>}
       <dl className="feat-facts">
         <Fact name={t('상태', 'Status')}>

@@ -2,7 +2,7 @@ import { SubjectPicker, useSubjects, LibrarySubjectSide } from './SubjectPicker'
 import { subjectsApi, matchesSubject } from './api/subjects'
 import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react'
 import { figuresApi, LIBRARY_SCOPE, type FigureList, type FigureRow } from './api'
-import { forgetFigures, useFigureList, useFigureListState } from './figureEmbed'
+import { FIGURES_CHANGED, forgetFigures, useFigureList, useFigureListState } from './figureEmbed'
 import { FigurePreview } from './FigurePreview'
 import { Icon } from './icons'
 import { routeOfNote } from './RightSidebar'
@@ -112,6 +112,7 @@ export function showRecentFigures() { store.set(ORDER_KEY, 'recent'); go({ page:
 export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSaved }: { filter?: string; open?: string; rightOpen?: boolean; onSaved(m: string): void }) {
   const { tree } = useSubjects()
   const { data, error } = useFigureListState()
+  useEffect(() => { if (data) pruneFigDrafts(data) }, [data])
   const q = useQuery()
   const [view, setViewState] = useState<View>(() => (store.get<string>(VIEW_KEY, 'cards') === 'list' ? 'list' : 'cards'))
   const setView = (v: View) => { setViewState(v); store.set(VIEW_KEY, v) }
@@ -302,6 +303,14 @@ export function AddFigure({ look, scope, scopeLabel, onSaved, onAdded, compact =
  *  머리줄은 「정보」와 수정 연필 하나(11/28 틀: 읽기가 기본, 연필이 이름 · 설명 고치기를 켠다). 에이전트 대화와는 오른쪽 레일로 오간다 */
 /** 그림마다 고치던 이름 · 설명 (보내지 않은 글로 센다: 저절로 하는 새로 고침이 기다린다, unsent.ts) */
 const figDrafts = draftMap<{ name: string; desc: string }>()
+/** 바깥(Finder · 에이전트)에서 지운 그림의 초안은 버린다 (11/29: 남으면 저절로 하는 새로 고침이 끝없이 미뤄졌다) */
+function pruneFigDrafts(list: FigureList) {
+  if (!figDrafts.size) return
+  const ids = new Set(list.figures.map((f) => f.id))
+  for (const id of [...figDrafts.keys()]) if (!ids.has(id)) figDrafts.delete(id)
+}
+// 그림 화면을 떠나 있어도 목록이 바뀌었다는 알림(figureEmbed.ts)이 오면 초안이 있을 때만 다시 읽어 본다
+if (typeof window !== 'undefined') window.addEventListener(FIGURES_CHANGED, () => { if (figDrafts.size) void figuresApi.list().then(pruneFigDrafts, () => undefined) })
 
 function FigureSide({ fig, data, onSaved }: { fig: FigureRow | undefined; data: FigureList | null; onSaved(m: string): void }) {
   // 고치던 이름 · 설명은 사이드바를 닫았다 열어도 남는다 (figDrafts: 이 칸은 닫으면 화면에서 내려간다. 11/29 검토: 닫으면 초안이 말없이 사라졌다)

@@ -31,7 +31,7 @@ import { commentsChanged, manuscriptTarget, OPEN_CONTEXT, targetOfTab } from './
 import { figuresMaybeChanged } from './figureEmbed'
 import { LibraryNote } from './Library'
 import { QuickMemo } from './memo'
-import { CLOSE_RIGHT, OPEN_RIGHT, setRightMode, useRightMode, type RightMode } from './noteScreen'
+import { CLOSE_RIGHT, OPEN_RIGHT, rightHiddenNow, setRightMode, useRightMode, type RightMode } from './noteScreen'
 import { RightRail } from './RightRail'
 import { RecordsPanel } from './RecordsPanel'
 import { recordPdfTab, recordRoute } from './recordsPanelHelpers'
@@ -127,8 +127,6 @@ export function App() {
   }, [setLayout, setGlobalRight, setAgentSide])
   const [sideOpen, setSideOpen, closeSides] = useLeftSide(route.page === 'agent')
   usePhoneCloses(usePhone(), JSON.stringify(route), () => { closeSides(); closeGlobalRight(); setAgentSide(false); setLayout((l) => (l.ctx ? { ...l, ctx: false } : l)) })
-  const onGlobalPage = useRef(false)
-  onGlobalPage.current = route.page === 'home' || !!globalPageOf(route.page)
   const [quickMemo, setQuickMemo] = useState(false); const [feedback, setFeedback] = useState(false)
   const closeFeedback = useCallback(() => setFeedback(false), [])
   const [toast, setToast] = useState<FlashMessage | null>(null); const toastTimer = useRef<number | undefined>(undefined)
@@ -264,7 +262,11 @@ export function App() {
   }
   const { sideW, dragSide, resetSideW } = useSideWidth()
 
-  useAppKeys({ dialog, quickMemo, feedback, search, rid, setLayout, setSideOpen, setGlobalRight, setAgentSide, setSearch, setQuickMemo, agentSideHere, onGlobalPage })
+  // 상단바 단추와 ⌥⌘\가 같은 일: 열려 있어도 보일 칸이 없으면(논문 목록에서 고른 것이 없을 때) 에이전트 칸을 연다
+  const pressRight = () => { if (rightOpenNow && rightHiddenNow()) setRightMode('agent'); else toggleRight() }
+  const rightKey = useRef(pressRight)
+  rightKey.current = pressRight
+  useAppKeys({ dialog, quickMemo, feedback, search, rid, setSideOpen, setSearch, setQuickMemo, rightKey })
 
   // 레일의 프로젝트 버튼도 끌어서 순서를 바꾼다 (10/7 18:07). 홈 목록·카드와 같은 순서(설정)에 저장한다
   const [railDrag, setRailDrag] = useState<{ from: string | null; over: string | null }>({ from: null, over: null })
@@ -414,7 +416,7 @@ export function App() {
       )}
       <TopBar crumbs={crumbs} heading={!pageH1} home={route.page === 'home'} leftToggle={(!!rid && !globalPage) || !!globalSide} sideOpen={sideOpen} onSide={() => setSideOpen((v) => !v)}
         rightToggle={rightAble}
-        rightOpen={rightOpenNow} onRight={toggleRight} search={search} onSearch={() => setSearch(true)}
+        rightOpen={rightOpenNow} onRight={pressRight} search={search} onSearch={() => setSearch(true)}
         feedback={feedback} onFeedback={() => setFeedback((v) => !v)} />
 
       <div className={`body${showSide ? '' : ' no-side'}${agentSideShown ? ' with-agent' : ''}${rightAble ? ' with-rrail' : ''}`} style={{ '--side-w': `${sideW}px` } as React.CSSProperties}>

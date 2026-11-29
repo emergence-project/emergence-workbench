@@ -77,13 +77,20 @@ body.feedback-on .toast { bottom: 76px; }
    display: none 대신 폭 0으로 접는다: 펼친 줄(colspan 12)이 빈 열에 폭을 나눠 주지 않게 */
 .fbp-table-box { container-type: inline-size; }
 .fbp-table th { white-space: nowrap; }
-/* 행동 열(반려 · 승인)은 넓을 때만 폭을 정한다: 정하지 않으면 피드백 열과 남은 폭을 반씩 나눠 글이 일찍 잘린다. 좁을 때는 전처럼 반씩(피드백 열이 그보다 좁아지지 않게) (11/29) */
-@container (min-width: 1000px) { .fbp-table th:nth-child(13) { width: 100px; } }
+/* 확인만 표(.act)의 행동 열(반려 · 승인)은 늘 내용 폭이다: 정하지 않으면 피드백 열과 남은 폭을 반씩 나눠, 좁을 때 단추가 잘렸다 (11/29).
+   그 폭만큼 다른 열을 한 단계 먼저 접어 피드백 열이 행동 열이 없을 때보다 좁아지지 않게 한다 (폰 폭은 단추를 세로로 쌓아 phone.css에서 좁힌다) */
+.fbp-table.act th:nth-child(13) { width: calc(var(--fs-sm) * 4 + var(--sp-3) + var(--sp-4) + 2px); }
 @container (max-width: 900px) { .fbp-table :is(th, td):nth-child(11) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
 @container (max-width: 800px) { .fbp-table :is(th, td):nth-child(9) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
 @container (max-width: 680px) { .fbp-table :is(th, td):is(:nth-child(2), :nth-child(7)) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
 @container (max-width: 540px) { .fbp-table :is(th, td):is(:nth-child(6), :nth-child(10), :nth-child(12)) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
 @container (max-width: 380px) { .fbp-table :is(th, td):nth-child(3) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
+@container (max-width: 1000px) { .fbp-table.act :is(th, td):nth-child(11) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
+@container (max-width: 900px) { .fbp-table.act :is(th, td):nth-child(9) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
+@container (max-width: 800px) { .fbp-table.act :is(th, td):is(:nth-child(2), :nth-child(7)) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
+@container (max-width: 680px) { .fbp-table.act :is(th, td):is(:nth-child(6), :nth-child(10), :nth-child(12)) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
+@container (max-width: 540px) { .fbp-table.act :is(th, td):nth-child(3) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
+@container (max-width: 320px) { .fbp-table.act :is(th, td):nth-child(4) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
 .fbp-result { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-2); white-space: nowrap; }
 .fbp-state.turn { background: color-mix(in srgb, var(--s-blocked) 14%, transparent); color: var(--s-blocked); }
 .fbp-table td { padding: 6px var(--sp-2); border-bottom: 1px solid var(--line); vertical-align: baseline; }

@@ -1,7 +1,6 @@
 /** App.tsx의 훅 둘 (App.tsx에서 나눔): 왼쪽 사이드바 폭, 앱 전체 단축키 */
 import { useEffect, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
-import type { useLayout } from './Workspace'
-import type { useGlobalRight, useLeftSide, useStoredFlag } from './phoneLayout'
+import type { useLeftSide } from './phoneLayout'
 
 const SIDE_W = 244, SIDE_MIN = 200, SIDE_MAX = 480
 
@@ -23,23 +22,20 @@ export function useSideWidth() {
 }
 
 // 빠른 메모: 글을 쓰는 중이 아닐 때 M 키 (브라우저에서 ⌘M은 창 최소화라 쓰지 않는다)
-export function useAppKeys({ dialog, quickMemo, feedback, search, rid, setLayout, setSideOpen, setGlobalRight, setAgentSide, setSearch, setQuickMemo, agentSideHere, onGlobalPage }: {
+export function useAppKeys({ dialog, quickMemo, feedback, search, rid, setSideOpen, setSearch, setQuickMemo, rightKey }: {
   dialog: unknown; quickMemo: boolean; feedback: boolean; search: boolean; rid: string | null | undefined
-  setLayout: ReturnType<typeof useLayout>[1]
   setSideOpen: ReturnType<typeof useLeftSide>[1]
-  setGlobalRight: ReturnType<typeof useGlobalRight>[1]
-  setAgentSide: ReturnType<typeof useStoredFlag>[1]
   setSearch: Dispatch<SetStateAction<boolean>>
   setQuickMemo: Dispatch<SetStateAction<boolean>>
-  agentSideHere: MutableRefObject<boolean>
-  onGlobalPage: MutableRefObject<boolean>
+  /** 상단바의 오른쪽 사이드바 단추와 같은 일 (11/29: 보일 칸이 없으면 단추는 에이전트 칸을 여는데 키는 보이지 않는 상태만 뒤집었다) */
+  rightKey: MutableRefObject<() => void>
 }): void {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const el = document.activeElement instanceof HTMLElement ? document.activeElement : null
       const typing = !!el && (/^(TEXTAREA|INPUT|SELECT)$/.test(el.tagName) || el.isContentEditable)
       // ⌘\ 왼쪽 사이드바, ⌥⌘\ 오른쪽 사이드바 (⌥를 누르면 e.key가 바뀌어 e.code로 본다)
-      if ((e.metaKey || e.ctrlKey) && e.code === 'Backslash' && e.altKey) { e.preventDefault(); if (agentSideHere.current) setAgentSide((v) => !v); else if (onGlobalPage.current) setGlobalRight((v) => !v); else setLayout((l) => ({ ...l, ctx: !l.ctx })); return }
+      if ((e.metaKey || e.ctrlKey) && e.code === 'Backslash' && e.altKey) { e.preventDefault(); rightKey.current(); return }
       if ((e.metaKey || e.ctrlKey) && e.key === '\\') { e.preventDefault(); setSideOpen((v) => !v); return }
       if (typing || e.metaKey || e.ctrlKey || e.altKey || dialog || quickMemo || feedback || search) return
       // 전역 검색: "/" (⌘K는 개념노트 편집기의 명령 메뉴라 쓰지 않는다)
@@ -49,5 +45,5 @@ export function useAppKeys({ dialog, quickMemo, feedback, search, rid, setLayout
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
-  }, [dialog, quickMemo, feedback, search, rid, setLayout, setSideOpen, setGlobalRight, setAgentSide, setSearch, setQuickMemo, agentSideHere, onGlobalPage])
+  }, [dialog, quickMemo, feedback, search, rid, setSideOpen, setSearch, setQuickMemo, rightKey])
 }

@@ -571,6 +571,42 @@ try {
     await info.waitFor()
     assert.equal(await page.locator('#fg-desc').count(), 0, 'A cancelled draft came back')
   })
+  // 바깥에서 지운 그림의 초안은 버린다 (11/29: 남으면 저절로 하는 새로 고침이 끝없이 미뤄졌다).
+  // 목록에서 그 그림이 빠진 것을 알게 된 뒤 다시 돌아와도 초안이 살아나지 않아야 한다
+  await caseOf('figure-draft-dropped-when-the-figure-is-gone', async (page) => {
+    await catchWrites(page)
+    await page.goto(new URL('#/figures/list', base).href)
+    await page.locator('[data-ui="그림 카드"]').first().click()
+    await eventually(() => page.url().includes('#/figures/open/'), 'The figure did not open')
+    const id = decodeURIComponent(page.url().split('#/figures/open/')[1])
+    const info = page.locator('[data-ui="그림 정보"]')
+    await info.waitFor()
+    await info.locator('[data-ui="정보 고치기"]').click()
+    await page.locator('#fg-desc').fill('지운 그림에 남은 설명')
+    const rail = page.locator('[data-ui="오른쪽 레일"] button[data-mode="info"]')
+    await rail.click()
+    await eventually(async () => !(await info.count()), 'The info column did not close')
+    // 그 그림이 빠진 목록을 한 번 보인다 (Finder에서 지운 것처럼)
+    let served = 0
+    const listPath = `${base.origin}/api/figures`
+    await page.route(listPath, async (route) => {
+      const res = await route.fetch()
+      const list = await res.json()
+      served++
+      await route.fulfill({ json: { ...list, figures: list.figures.filter((f) => f.id !== id) } })
+    })
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await eventually(() => served > 0, 'The figure list was not read again')
+    await delay(300)
+    await page.unroute(listPath)
+    // 그림이 돌아와도(같은 이름으로 다시 둔 것) 지운 그림의 초안은 없다
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await delay(2000)
+    await page.goto(new URL(`#/figures/open/${encodeURIComponent(id)}`, base).href)
+    await rail.click()
+    await info.waitFor()
+    assert.equal(await page.locator('#fg-desc').count(), 0, 'The draft of a removed figure came back')
+  })
   // 사람 수정 창의 분야 찾기 칸에서 Esc: 찾던 글만 비우고 창은 그대로 (11/29: 창 전체가 닫혔다)
   await caseOf('person-dialog-field-search-escape-keeps-the-dialog', async (page) => {
     await catchWrites(page)
