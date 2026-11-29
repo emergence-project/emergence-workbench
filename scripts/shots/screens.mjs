@@ -222,6 +222,8 @@ export const DEFAULT_SCREENS = [
   ['figures-cards', '#/figures/list', '그림 카드'],
   // 카드를 누르면 그림 보기 (10/15 B′): 본문에 크게, 아래에 목록 한 줄, 오른쪽에 정보
   ['figures-picked', '#/figures/list', '그림 정보', '[data-ui="그림 카드"][data-ui-item="세 나라 지도"], [data-ui="그림 카드"][data-ui-item="Three-country map"]'],
+  // 정보 칸 한 양식 (11/30 결정 8d–8f): 기본정보(파일 칸 안에 복사 · 원본 수정) · 그림 절 · 쓰는 노트. 연필을 켜면 이름 · 설명 입력란과 분류 고르기 (다크는 --theme dark로)
+  ['figure-info-edit', '#/figures/list', '그림 정보', ['[data-ui="그림 카드"][data-ui-item="Wheel partition"]', '[data-ui="그림 정보"] [data-ui="정보 고치기"]']],
   ['figures-list', '#/figures/list', '그림 줄', '[data-ui="보기 전환"] button:text-matches("^(표|Table)")'],
   // 프로젝트 사이드바 참고 자료 (5단계): 맨 위 "논문 N편"이 논문 라이브러리로, 라이브러리에 없는 PDF와 파일만 남는다
   ['materials', '#/r/{rid}/notes', '논문 라이브러리로', '재료'],
@@ -276,6 +278,8 @@ export const DEFAULT_SCREENS = [
   ['concept-tab-missing', '#/r/{rid}/c/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 보고서 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 작업 파일의 마지막 커밋(codex)이 보인다
   ['task-report-changed', '#/r/{rid}/k/2026-10-07-five-color-check', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
+  // 그림 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 프로젝트 그림의 마지막 커밋(쓴 날짜 · 누가)이 보인다
+  ['figure-info-changed', '#/figures/open/{rid}%2Fwheel.svg', '그림 정보'],
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패
@@ -294,6 +298,8 @@ export const PHONE_SCREENS = [
   ['phone-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 본문'],
   ['phone-feedback', '#/feedback', '피드백 표'],
   ['phone-knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
+  // 그림을 고른 정보 칸 (11/30 정보 칸 한 양식): 폰은 오른쪽 칸이 본문 아래
+  ['phone-figures-picked', '#/figures/list', '그림 정보', '[data-ui="그림 카드"][data-ui-item="세 나라 지도"], [data-ui="그림 카드"][data-ui-item="Three-country map"]'],
   // 논문을 고른 정보 칸 (11/30 정보 칸 한 양식): 폰은 오른쪽 칸이 본문 아래에 온다
   ['phone-papers-picked', '#/papers/list', '논문 정보', '[data-ui="논문 카드"][data-ui-item="readerGraph2010"], [data-ui="논문 줄"][data-ui-item="readerGraph2010"]'],
   // 소개 절과 상단바 단추로 연 정보 칸의 기본정보 (11/30): 폰은 오른쪽 칸이 본문 아래에 온다
@@ -317,7 +323,7 @@ export const SUBJECT_SCREENS = [
   ['subjects-picker', '#/library/t/subject-example', '분류 고르기 메뉴', ['+정보 고치기', '분류 더하기']],
   ['subjects-figures', '#/figures', '통계 줄'],
   ['subjects-figures-filtered', '#/figures/subject%3Amath', '그림 카드'],
-  ['subjects-figure-picker', '#/figures/list', '분류 고르기 메뉴', ['[data-ui="그림 카드"][data-ui-item="세 나라 지도"], [data-ui="그림 카드"][data-ui-item="Three-country map"]', '분류 더하기']],
+  ['subjects-figure-picker', '#/figures/list', '분류 고르기 메뉴', ['[data-ui="그림 카드"][data-ui-item="세 나라 지도"], [data-ui="그림 카드"][data-ui-item="Three-country map"]', '[data-ui="그림 정보"] [data-ui="정보 고치기"]', '분류 더하기']],
   // 지식 지도의 분야 색 창 (11/28): 분야를 누르면 그 분야만 색 12개
   ['subjects-knowledge-map-colors', '#/library/map', '분야 색 창', ['분야 색', '[data-ui="분야 색 창"] .kg-crow']],
   ['subjects-papers-filtered', '#/papers/subject%3Amath', '논문 줄'],

@@ -1,11 +1,12 @@
-import { SubjectPicker, useSubjects, LibrarySubjectSide } from './SubjectPicker'
+import { SubjectNames, SubjectPicker, useSubjects, LibrarySubjectSide } from './SubjectPicker'
 import { subjectsApi, matchesSubject } from './api/subjects'
 import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react'
 import { figuresApi, LIBRARY_SCOPE, type FigureList, type FigureRow } from './api'
 import { FIGURES_CHANGED, forgetFigures, useFigureList, useFigureListState } from './figureEmbed'
 import { FigurePreview } from './FigurePreview'
 import { Icon } from './icons'
-import { routeOfNote } from './RightSidebar'
+import { InfoSection, routeOfNote } from './RightSidebar'
+import { BasicInfo, InfoActs, InfoFacts, lastChangeText, useLastChange } from './DocInfo'
 import { go } from './router'
 import { figureListFilter, rememberFigureList, showFigure, takeFigureInfo } from './figureView'
 import { store } from './store'
@@ -392,7 +393,7 @@ function FigureSide({ fig, data, onSaved }: { fig: FigureRow | undefined; data: 
     setBusy(true)
     try { await figuresApi.setMeta(fig.id, { name, description: desc }); forgetFigures(); setEditing(false) } catch (e) { onSaved(`${t('고치지 못했습니다', 'Could not save')}: ${(e as Error).message}`) } finally { setBusy(false) }
   }
-  // 연필을 끄면 고친 것을 저장한다(그대로면 닫기만). 이름이 비면 고치는 채로 둔다
+  // 연필을 끄면 고친 이름 · 설명을 저장한다(그대로면 닫기만). 이름이 비면 고치는 채로 둔다. 분류는 고르는 즉시 저장되어 여기서 다루지 않는다
   const changed = !!fig && (name !== fig.name || desc !== (fig.description ?? ''))
   const toggle = () => { if (!editing) setEditing(true); else if (!changed) setEditing(false); else if (name.trim()) void save() }
   useEffect(() => { if (!figId) return; if (editing && changed) figDrafts.set(figId, { name, desc }); else figDrafts.delete(figId) }, [figId, editing, changed, name, desc])
@@ -400,7 +401,7 @@ function FigureSide({ fig, data, onSaved }: { fig: FigureRow | undefined; data: 
     <InfoOrAgent ui="그림 정보" infoClass="fg-rs" onSaved={onSaved}>
       <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span>
         {fig && data && <button className={`icon-btn${editing ? ' on' : ''}`} data-ui="정보 고치기" aria-pressed={editing} disabled={busy}
-          data-tip={editing ? t('편집 완료', 'Done editing') : t('수정 — 이름과 설명', 'Edit name and description')} aria-label={t('수정 — 이름과 설명', 'Edit name and description')} onClick={toggle}>{Icon.pencil}</button>}
+          data-tip={editing ? t('편집 완료', 'Done editing') : t('수정 — 이름 · 설명 · 분류', 'Edit name, description and subjects')} aria-label={t('수정 — 이름 · 설명 · 분류', 'Edit name, description and subjects')} onClick={toggle}>{Icon.pencil}</button>}
       </div>
       {fig && data
         ? <FigureInfo fig={fig} data={data} editing={editing} busy={busy} name={name} desc={desc} onName={setName} onDesc={setDesc} onSave={() => void save()} onCancel={() => { setEditing(false); setName(fig.name); setDesc(fig.description ?? '') }} onSaved={onSaved} />
@@ -409,6 +410,13 @@ function FigureSide({ fig, data, onSaved }: { fig: FigureRow | undefined; data: 
   )
 }
 
+/**
+ * 그림 정보 (11/30 문서 정보 칸 한 양식, 사용자 결정 「화면 결정 모음」 8d–8f):
+ * 맨 위 공통 절 「기본정보」(이름 · 종류 = 원본 종류 · 상태 = 그림으로 못 바꾼 tikz일 때만 · 파일 · 고친 때. 그림은 본문에 큰 제목이 없어 이름을 보인다),
+ * 그 아래 그림만의 절 「그림」(설명 · 저장 위치 · 분류, 한 줄 값이라 접지 않음)과 목록인 「쓰는 노트」(접는 절).
+ * 복사(노트에 넣는 글 ![[이름]]) · 원본 수정 · Finder에서 보기는 파일 칸 안. 빈 칸은 숨기고, 연필을 켜면 이름 · 설명 입력란과 분류 고르기가 열린다.
+ * 이름 · 설명은 저장 · 연필 끄기로 저장하는 초안(figDrafts)이고, 분류는 고르는 즉시 저장한다 — 둘이 섞이지 않게 고치는 동안 그 차이를 한 줄로 알린다.
+ */
 function FigureInfo({ fig, data, editing, busy, name, desc, onName, onDesc, onSave, onCancel, onSaved }: {
   fig: FigureRow; data: FigureList; editing: boolean; busy: boolean; name: string; desc: string
   onName(v: string): void; onDesc(v: string): void; onSave(): void; onCancel(): void; onSaved(m: string): void
@@ -416,49 +424,51 @@ function FigureInfo({ fig, data, editing, busy, name, desc, onName, onDesc, onSa
   const { tree } = useSubjects()
   const embed = `![[${fig.name}]]`
   const run = (f: () => Promise<unknown>) => { void f().catch((e: Error) => onSaved(e.message)) }
+  // 고친 때: 그림 파일(mtime)이나 figures.yaml(hash)이 바뀌면 다시 받는다
+  const last = useLastChange(`${fig.id}|${fig.mtime}|${fig.subjectsHash}`, () => figuresApi.lastChange(fig.id))
   const usageRow = (u: FigureRow['uses'][number]): ReactNode => (u.rid && u.type !== 'concept'
     ? <button className="a fg-use" onClick={() => go(routeOfNote(u.rid!, { ...u, type: u.type as 'note' | 'calc' }))}>{u.title}<span className="muted"> · {scopeTitle(data, u.rid)}</span></button>
     : <span className="fg-use">{u.title}<span className="muted"> · {t('개념노트', 'Concept note')}</span></span>)
+  const subjectIds = tree?.enabled ? (fig.subjects ?? []).filter((id) => tree.items.some((s) => s.id === id)) : []
+  const subjects = !tree?.enabled ? undefined
+    : editing ? <SubjectPicker key={fig.id} tree={tree} value={fig.subjects ?? []} onChange={async (ids) => {
+      try { await subjectsApi.figure(fig.id, ids, fig.subjectsHash!); onSaved(t('분류를 고쳤습니다', 'Subjects updated')) } finally { forgetFigures() }
+    }} />
+    : subjectIds.length > 0 ? <SubjectNames tree={tree} value={subjectIds} /> : undefined
   return (
-      <div className="rs-scroll rs-pad fg-rs-body">
-        {!editing ? (
-          <div className="fg-rs-about">
-            <h3 className="fg-rs-title">{fig.name}</h3>
-            <p className="fg-rs-sub"><span className="fg-kind mono">{fig.kind}</span>{scopeTitle(data, fig.scope)}</p>
-            {fig.description ? <p className="fg-rs-desc">{fig.description}</p> : <p className="muted">{t('설명 없음', 'No description')}</p>}
-          </div>
-        ) : (
-          <div className="fg-rs-edit">
-            <label className="rs-label" htmlFor="fg-name">{t('이름', 'Name')}</label>
-            <input id="fg-name" value={name} disabled={busy} onChange={(e) => onName(e.target.value)} />
-            <label className="rs-label" htmlFor="fg-desc">{t('설명', 'Description')}</label>
-            <textarea id="fg-desc" rows={3} value={desc} disabled={busy} onChange={(e) => onDesc(e.target.value)} />
-            <p className="muted">{t('이름을 바꾸면 노트의 ![[예전 이름]]은 파일 이름으로만 이어집니다.', 'After a rename, ![[old name]] in notes still links only by file name.')}</p>
-            <div className="fg-rs-row">
-              <button className="btn sm primary" disabled={busy || !name.trim()} onClick={onSave}>{t('저장', 'Save')}</button>
-              <button className="btn sm ghost" disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</button>
-            </div>
-          </div>
-        )}
-        {tree?.enabled && <div className="rs-field"><div className="rs-label">{t('분류', 'Subject')}</div><SubjectPicker key={fig.id} tree={tree} value={fig.subjects ?? []} onChange={async (ids) => {
-          try { await subjectsApi.figure(fig.id, ids, fig.subjectsHash!); onSaved(t('분류를 고쳤습니다', 'Subjects updated')) } finally { forgetFigures() }
-        }} /></div>}
-        <div className="rs-field">
-          <div className="rs-label">{t('노트에 넣는 글', 'Embed in a note')}</div>
-          <div className="fg-embed">
-            <code className="mono">{embed}</code>
-            <button className="btn sm" onClick={() => run(() => navigator.clipboard.writeText(embed).then(() => onSaved(`${t('복사했습니다', 'Copied')}: ${embed}`)))}>{t('복사', 'Copy')}</button>
+    <div className={`rs-scroll note-info fg-rs-body${editing ? ' editing' : ''}`}>
+      <BasicInfo
+        name={editing ? <input id="fg-name" className="fg-rs-input" aria-label={t('이름', 'Name')} value={name} disabled={busy} onChange={(e) => onName(e.target.value)} /> : fig.name}
+        kind={<span className="fg-kind mono">{fig.kind}</span>}
+        state={fig.broken && t('그림으로 못 바꾼 tikz', 'tikz that failed to render')}
+        file={<>
+          <span className="mono" title={fig.path}>{fig.file}</span>
+          <InfoActs>
+            <button className="btn sm" data-tip={`${t('노트에 넣는 글 복사', 'Copy the embed for a note')} — ${embed}`} onClick={() => run(() => navigator.clipboard.writeText(embed).then(() => onSaved(`${t('복사했습니다', 'Copied')}: ${embed}`)))}>{t('복사', 'Copy')}</button>
+            <button className="btn sm" onClick={() => run(() => figuresApi.open(fig.id))}>{t('원본 수정', 'Edit source')}</button>
+            <button className="btn sm" onClick={() => run(() => figuresApi.open(fig.id, true))}>{revealLabel()}</button>
+          </InfoActs>
+        </>}
+        changed={lastChangeText(last)}
+      />
+      <InfoFacts label={t('그림', 'Figure')} ui="그림 절" rows={[
+        ['설명', t('설명', 'Description'), editing ? <textarea id="fg-desc" className="fg-rs-input" rows={3} aria-label={t('설명', 'Description')} value={desc} disabled={busy} onChange={(e) => onDesc(e.target.value)} /> : fig.description && <span className="fg-rs-desc">{fig.description}</span>],
+        ['저장 위치', t('저장 위치', 'Stored in'), scopeTitle(data, fig.scope)],
+        ['분류', t('분류', 'Subject'), subjects],
+      ]} />
+      {editing && (
+        <div className="fg-rs-edit">
+          <p className="muted">{t('이름을 바꾸면 노트의 ![[예전 이름]]은 파일 이름으로만 이어집니다.', 'After a rename, ![[old name]] in notes still links only by file name.')}</p>
+          {tree?.enabled && <p className="muted">{t('분류는 고르면 바로 저장됩니다. 이름 · 설명은 저장을 누르거나 연필을 끌 때 저장됩니다.', 'Subjects are saved as soon as you choose. The name and description are saved when you press Save or turn the pencil off.')}</p>}
+          <div className="fg-rs-row">
+            <button className="btn sm primary" disabled={busy || !name.trim()} onClick={onSave}>{t('저장', 'Save')}</button>
+            <button className="btn sm ghost" disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</button>
           </div>
         </div>
-        <div className="rs-field">
-          <div className="rs-label">{t('쓰는 노트', 'Used in')} · {fig.uses.length}</div>
-          {fig.uses.length ? <ul className="fg-uses">{fig.uses.map((u) => <li key={`${u.rid ?? ''}/${u.file}`}>{usageRow(u)}</li>)}</ul> : <p className="muted">{lang === 'ko' ? <>아직 어느 노트도 ![[{fig.name}]]로 쓰지 않습니다.</> : <>No note uses ![[{fig.name}]] yet.</>}</p>}
-        </div>
-        <div className="fg-rs-row">
-          <button className="btn sm" onClick={() => run(() => figuresApi.open(fig.id))}>{t('원본 수정', 'Edit source')}</button>
-          <button className="btn sm" onClick={() => run(() => figuresApi.open(fig.id, true))}>{revealLabel()}</button>
-        </div>
-        <div className="rs-field fg-rs-path"><div className="muted mono" title={fig.path}>{fig.path.split('/').filter(Boolean).pop() || fig.path}</div></div>
-      </div>
+      )}
+      {fig.uses.length > 0 && <InfoSection label={t('쓰는 노트', 'Used in')} count={fig.uses.length} ui="쓰는 노트">
+        <ul className="fg-uses">{fig.uses.map((u) => <li key={`${u.rid ?? ''}/${u.file}`}>{usageRow(u)}</li>)}</ul>
+      </InfoSection>}
+    </div>
   )
 }
