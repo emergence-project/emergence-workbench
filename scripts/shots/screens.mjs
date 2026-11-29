@@ -71,6 +71,9 @@ export const DEFAULT_SCREENS = [
   ['knowledge-edit', '#/library/t/planargraph', '개념노트 편집기', '고치기'],
   // 아직 없는 개념노트 (11/30 결정 2 B): 예제 Discharging method가 링크한 [[Planar map coloring]]. 제목 · 「아직 없는 노트」 · 가리키는 곳 · 만들기 · 비슷한 노트 (다크는 --theme dark로)
   ['knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
+  // 개념노트 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보와 개념노트만의 절(다크), 연필을 켜 확인 고르기 · 잠그기가 열린 모습. 앞 화면(knowledge-edit)의 편집기가 남지 않게 다른 주소 뒤에
+  ['dark-knowledge-note', '#/library/t/planargraph', '문서 정보'],
+  ['knowledge-info-edit', '#/library/t/planargraph', '고치기 잠금', '+정보 고치기'],
   // 공부 (11/10, 안 A): 지식 사이드바의 「공부」 아래 책 · 강의 하나, 그 고치기 창
   ['study', '#/library/study/graph-theory', '장 표'],
   ['study-edit', '#/library/study/graph-theory', '책 · 강의 창', '책 · 강의 고치기'],
@@ -309,8 +312,9 @@ export const SUBJECT_SCREENS = [
   ['subjects-knowledge-list', '#/library/list', '지식 목록 줄'],
   ['subjects-knowledge-filtered', '#/library/list?subject=math', '분류의 논문과 그림'],
   ['subjects-knowledge-unclassified', '#/library/list?subject=', '지식 목록 줄'],
-  ['subjects-note', '#/library/t/subject-example', '분류 고르기'],
-  ['subjects-picker', '#/library/t/subject-example', '분류 고르기 메뉴', '분류 더하기'],
+  // 분류 고르기는 정보 칸 머리줄 연필 뒤 (11/30, 요구 19 「값만 보이고 연필로 고치기」)
+  ['subjects-note', '#/library/t/subject-example', '분류 고르기', '+정보 고치기'],
+  ['subjects-picker', '#/library/t/subject-example', '분류 고르기 메뉴', ['+정보 고치기', '분류 더하기']],
   ['subjects-figures', '#/figures', '통계 줄'],
   ['subjects-figures-filtered', '#/figures/subject%3Amath', '그림 카드'],
   ['subjects-figure-picker', '#/figures/list', '분류 고르기 메뉴', ['[data-ui="그림 카드"][data-ui-item="세 나라 지도"], [data-ui="그림 카드"][data-ui-item="Three-country map"]', '분류 더하기']],

@@ -2,6 +2,7 @@
 import { conceptRules } from '../agentRules.js'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/concepts'
+import * as H from '@rw/core/contract/history'
 import { parseBody, replies } from '../contract.js'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -10,7 +11,8 @@ import { conceptBrief, conceptChecks, directConceptProjects } from '../conceptBr
 import { conceptSources } from '../conceptSources.js'
 import { conceptUsage } from '../conceptUsage.js'
 import { missingConcept, relinkConcepts, undoRelink } from '../conceptRelink.js'
-import { conceptAsset, inlineCites, writeConceptBody, readConceptMd, readConceptMemo, readMacros, setConceptChecked, setConceptLocked, setConceptReview, writeConceptMemo } from '../conceptNotes.js'
+import { lastChange } from '../fileHistory.js'
+import { conceptAsset, inlineCites, noteFile, writeConceptBody, readConceptMd, readConceptMemo, readMacros, setConceptChecked, setConceptLocked, setConceptReview, writeConceptMemo } from '../conceptNotes.js'
 import { contentTypeOf } from '../materials.js'
 import { libraryBibEntries } from '../papers.js'
 import { WorkbenchError } from '../workbench.js'
@@ -96,6 +98,12 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
   app.put<{ Params: { id: string } }>('/api/concepts/:id', replies(C.ConceptMd), async (req): Promise<C.ConceptMd> => {
     const { body, baseHash } = parseBody(C.ConceptBodyBody, req.body)
     return writeConceptBody(registry.libraryPath, req.params.id, body, baseHash)
+  })
+  /** 문서 정보 칸 「고친 때」 (11/30 8e): 라이브러리 저장소에서 이 노트 파일의 마지막 커밋과 커밋하지 않은 고침 */
+  app.get<{ Params: { id: string } }>('/api/concepts/:id/last', replies(H.FileLastChange), async (req): Promise<H.FileLastChange> => {
+    const lib = registry.libraryPath
+    const file = noteFile(lib, req.params.id)
+    return lastChange(lib!, path.relative(lib!, file).split(path.sep).join('/'))
   })
   /** 나가는 링크·들어오는 링크(이 개념을 쓰는 개념)·노트가 없는 링크 이름: 색인에서 바로 */
   app.get<{ Params: { id: string } }>('/api/concepts/:id/links', replies(C.ConceptLinks), async (req): Promise<C.ConceptLinks> => index().links(req.params.id))

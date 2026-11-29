@@ -1,6 +1,7 @@
 // ---------- 개념노트 (Markdown, shared-library/concepts/*.md, 서버 conceptNotes.ts) ----------
 import type { ConceptBib, ConceptBrief, ConceptSearch, ConceptLinks, ConceptList, ConceptMacros, ConceptMd, ConceptMemo, ConceptMemoBody, ConceptResolved, ConceptRows, ConceptSources, ConceptSubjects, ConceptUsage, ConceptBodyBody, ConceptFlagBody, ConceptReviewBody, ConceptCheck, ConceptIssue, ConceptSort, ConceptMissing, ConceptRelinkBody, ConceptRelinked, ConceptRelinkUndoBody, ConceptRelinkUndone } from '@rw/core/contract/concepts'
 import { enc, json, req, send } from './http'
+import type { FileLastChange } from '@rw/core/contract/history'
 import type { RepoInfo } from './research'
 
 export type { CheckState, ConceptMd, ConceptSource, ConceptSources, ConceptRow, ConceptIssue, ConceptCheck, ConceptSort, ConceptTableRow, ConceptMemo, ConceptUse, IdCount, ConceptBrief, ConceptMissing, ConceptSimilar, ConceptLinker } from '@rw/core/contract/concepts'
@@ -35,6 +36,8 @@ export const conceptsApi = {
   /** 본문에서 찾기 (지식 첫 화면 찾기 칸): 낱말이 모두 든 노트와 그 줄 */
   search: (q: string, limit = 5) => req(`/api/concepts/search?q=${enc(q)}&limit=${limit}`).then((r) => json<ConceptSearch>(r)).then((r) => r.items),
   links: (id: string) => req(`/api/concepts/${enc(id)}/links`).then((r) => json<ConceptLinks>(r)),
+  /** 문서 정보 칸 「고친 때」: 라이브러리 저장소에서 이 노트 파일의 마지막 커밋과 커밋하지 않은 고침 (11/30 8e) */
+  lastChange: (id: string) => req(`/api/concepts/${enc(id)}/last`).then((r) => json<FileLastChange>(r)),
   /** 없는 개념노트 화면: 가리키는 개념노트(hash) · 프로젝트 노트 수 · 비슷한 노트 (11/30) */
   missing: (name: string) => req(`/api/concepts/missing?name=${enc(name)}`).then((r) => json<ConceptMissing>(r)),
   /** 「링크를 이 노트로」: notes는 읽을 때 받은 {id: hash} 전부 (하나라도 바뀌었으면 409) */
