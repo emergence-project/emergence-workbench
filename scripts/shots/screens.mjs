@@ -219,6 +219,10 @@ export const DEFAULT_SCREENS = [
   ['figures-list', '#/figures/list', '그림 줄', '[data-ui="보기 전환"] button:text-matches("^(표|Table)")'],
   // 프로젝트 사이드바 참고 자료 (5단계): 맨 위 "논문 N편"이 논문 라이브러리로, 라이브러리에 없는 PDF와 파일만 남는다
   ['materials', '#/r/{rid}/notes', '논문 라이브러리로', '재료'],
+  // 맡긴 일 보고서의 정보 칸 (11/30 「화면 결정 모음」 8c): 오른쪽 레일의 정보 버튼으로 연 기본정보(종류 · 파일 · 고친 때)와 보고서 절(프로젝트 · 주제 · 맡긴 날 · 결과), 다크.
+  // 오른쪽 칸을 연 채로 남으므로 배치를 비우는 dark-topic 바로 앞에 둔다
+  ['task-report-info', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
+  ['dark-task-report-info', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
   // 다크 모드 (10/5 시안 "밝은 다크"): 카드가 모인 주제 화면과 오른쪽 사이드바를 연 노트 화면
   // dark-topic은 배치를 비우고, dark-note-info에서 오른쪽 사이드바를 다시 연다.
   ['dark-topic', '#/r/{rid}/t/coloring', '노트 카드 목록'],
@@ -282,6 +286,8 @@ export const PHONE_SCREENS = [
   ['phone-knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 소개 절과 상단바 단추로 연 정보 칸의 기본정보 (11/30): 폰은 오른쪽 칸이 본문 아래에 온다
   ['phone-about', '#/about/project/edits', '소개 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
+  // 맡긴 일 보고서 (11/30 8c): 본문 맨 위 상자는 판단에 쓰는 세 줄(맡긴 일 · 종결 조건 · 검증)만. 폰에는 오른쪽 레일이 없다
+  ['phone-task-report', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '다음 지시'],
   // 메모 시트는 주소만 바꿔서는 닫히지 않아 뒤 화면을 덮는다: 맨 끝에 둔다
   ['phone-memo', '#/projects/{rid}', '폰 메모 시트', '[data-ui="폰 메모 버튼"]'],
 ]

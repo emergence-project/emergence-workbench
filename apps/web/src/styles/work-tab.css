@@ -190,3 +190,5 @@
 .tk-confirm-line .tk-title { font-weight: var(--fw-normal); }
 .tk-confirm-act { display: flex; align-items: center; gap: var(--sp-3); flex: none; padding-right: var(--sp-4); }
 .tk-confirm .tk-sendback { padding: 0 var(--sp-4) var(--sp-3); }
+/* 맡긴 일 보고서의 정보 칸 (11/30 8c, TaskInfo.tsx): 기본정보 · 보고서 절은 공통 모양(parts/doc-info.css), 파일 경로만 작게 */
+.task-info code { font-size: var(--fs-xs); overflow-wrap: anywhere; }

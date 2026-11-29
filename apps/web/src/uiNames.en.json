@@ -1277,5 +1277,11 @@
   "기본정보": "Basic info",
   "파일": "File",
   "이력 열기": "Open history",
-  "고친 때": "Last changed"
+  "고친 때": "Last changed",
+  "보고서 정보": "Report info",
+  "보고서 절": "Report section",
+  "프로젝트": "Project",
+  "맡긴 날": "Delegated on",
+  "결과": "Result",
+  "이어받은 일": "Follows from"
 }
