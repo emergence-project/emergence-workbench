@@ -133,7 +133,8 @@ button.t:hover { text-decoration: underline; }
 .ov-head .land-h { margin: 0; }
 .ov-head .sp { flex: 1; }
 .ov-head .segmented button { white-space: nowrap; }
-.ov-sort { display: inline-flex; align-items: center; gap: var(--sp-2); }
+/* 노트의 고른 기간: 제목 옆 옅은 글 (기간 · 정렬은 ⇅ 메뉴, 11/29) */
+.ov-period { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .ov-star-note { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .ov-loose { font-size: var(--fs-xs); color: var(--text-2); border: 1px solid var(--line-strong); border-radius: var(--r-pill); padding: 1px 10px; white-space: nowrap; }
 .ov-loose:hover { color: var(--text); background: var(--bg-hover); }

@@ -80,6 +80,8 @@ export function RecordsPanel({ rid, target, firstPartOf, onOpenPdf, placeOf }: {
   const flat = useMemo(() => flatRecords(shown, kinds, order), [shown, kinds, order])
   const everything = useMemo(() => flatRecords(shown, new Set(SIDE_KINDS)), [shown])
   const turns = flat.open.filter((r) => isUserTurnRecord(r.c)).length
+  // 답하기 주 버튼은 목록 맨 위 내 차례 카드 하나만 (11/29 사용자 결정)
+  const lead = flat.open.find((r) => isUserTurnRecord(r.c))
   const pick = picked ? {
     has: (file: RecordFile) => (c: CommentEntry) => picked.has(pickKey(file.target, c.id)),
     toggle: (file: RecordFile) => (c: CommentEntry) => setPicked((current) => {
@@ -89,7 +91,7 @@ export function RecordsPanel({ rid, target, firstPartOf, onOpenPdf, placeOf }: {
     }),
   } : null
   const list = (rows: RecordAt[]) => <div className="record-flat">{recordRuns(rows).map((run) =>
-    <RecordList key={`${run.file.target}|${run.items[0]!.id}`} rid={rid} file={run.file} filter="전체" items={run.items} showSource={project} placeOf={placeOf} onGo={(c) => open(run.file, c)}
+    <RecordList key={`${run.file.target}|${run.items[0]!.id}`} rid={rid} file={run.file} filter="전체" items={run.items} showSource={project} placeOf={placeOf} onGo={(c) => open(run.file, c)} lead={lead && lead.file.target === run.file.target ? lead.c.id : null}
       pick={pick ? { has: pick.has(run.file), toggle: pick.toggle(run.file) } : undefined} />)}</div>
   const open = (file: RecordFile, c?: CommentEntry) => {
     if (many && !(c?.page && onOpenPdf(file))) {

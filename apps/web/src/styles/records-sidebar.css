@@ -107,7 +107,7 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 /* 쓴 이 Claude: 이름 앞 무채색 표시 (10/19 "무채색 로고"). 기록 줄 · 기록 대화 이름이 같이 쓴다 */
 .agent-mark { color: var(--text-3); margin-inline-end: calc(var(--sp-1) / 2); }
 .record-row.turn { border-color: var(--s-blocked); }
-.record-row-head .record-turn { display: inline-flex; flex: none; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--s-blocked); font-weight: var(--fw-strong); white-space: nowrap; }
+.record-row-head .record-turn { display: inline-flex; flex: none; align-items: center; }
 /* 오른쪽 사이드바의 대화 (10/21 "이어 씀"을 말 대신 모양으로): 내 글은 오른쪽으로 들이고 바탕 없이 테두리만, 에이전트 답은 왼쪽에 붙고 바탕. 말하는 이가 바뀔 때 사이를 띄운다 */
 .cmt-answer.mine { background: transparent; border: 1px solid var(--line); margin-left: var(--sp-5); }
 .record-row .cmt-answer:not(.mine) { margin-right: var(--sp-5); }

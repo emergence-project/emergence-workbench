@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { agentEditsApi, ConflictError, notesApi, LIMITS, type ManuscriptInfo, type NoteRow, type OpenTodo, type ProjectInfo, type ResearchApi, type ResearchListItem, type ResearchSummary, type Topic, type TopicStats } from './api'
 import { monthDay, statusOf } from './format'
 import { Icon } from './icons'
+import { MoreMenu } from './MoreMenu'
 import { lastWorkMs, PROJECT_KIND_LABEL } from './projectProfile'
 import { ProjectStateDot, type ProfilePatch } from './ProjectProfileFields'
 import { StatusDot } from './StatusDot'
@@ -360,16 +361,16 @@ function useStored<T extends string>(key: string, initial: T): [T, (v: T) => voi
   return [v, (next: T) => { setV(next); store.set(key, next) }]
 }
 
-/** 고르기 한 줄: "정렬" + 고르기 */
-function SortBar<T extends string>({ ui, label, list, value, onPick }: { ui: string; label: string; list: { id: T; label: string }[]; value: T; onPick(v: T): void }) {
-  return (
-    <span className="ov-sort">
-      <span className="ts-sort-l">{t('정렬', 'Sort')}</span>
-      <div className="segmented small" role="radiogroup" aria-label={label} title={t('즐겨찾기는 늘 앞에', 'Favorites always come first')} data-ui={ui}>
-        {list.map((s) => <button key={s.id} role="radio" aria-checked={value === s.id} className={value === s.id ? 'on' : ''} onClick={() => onPick(s.id)}>{s.label}</button>)}
-      </div>
-    </span>
-  )
+/** 정렬 · 기간 메뉴 (11/29 사용자 결정): 세그먼트 줄 대신 기록 칸 둘째 줄과 같은 ⇅ 아이콘 메뉴 하나. 처음 값이 아니면 불이 들어온다. 즐겨찾기는 늘 앞에 */
+function SortMenu<T extends string>({ ui, tip, list, value, onPick, period }: {
+  ui: string; tip: string; list: { id: T; label: string }[]; value: T; onPick(v: T): void
+  /** 노트: 기간(오늘 · 이번 주 · 전체)을 같은 메뉴 위쪽에 */
+  period?: { list: { id: NotePeriod; label: string }[]; value: NotePeriod; initial: NotePeriod; counts: Record<NotePeriod, number>; onPick(v: NotePeriod): void }
+}) {
+  return <MoreMenu small icon={Icon.sort} tip={tip} ui={ui} on={value !== list[0]!.id || (!!period && period.value !== period.initial)} items={[
+    ...(period ? period.list.map((p) => ({ label: p.label, note: String(period.counts[p.id]), checked: period.value === p.id, onClick: () => period.onPick(p.id) })) : []),
+    ...list.map((x, i) => ({ label: x.label, checked: value === x.id, divider: !!period && i === 0, onClick: () => onPick(x.id) })),
+  ]} />
 }
 
 /** 카드 격자 한 줄에 들어가는 카드 수 (폭이 바뀌면 다시 잰다) */
@@ -455,7 +456,7 @@ function ProjectCards({ rid, rapi, notes, project, pc, onChanged, onSaved }: {
               {LOOSE_NOTES_LABEL} {data!.loose.notes}</button>
           )}
           <span className="sp" />
-          <SortBar ui="주제 정렬" label={t('주제 정렬', 'Sort topics')} list={SORTS} value={topicSort} onPick={setTopicSort} />
+          <SortMenu ui="주제 정렬" tip={t('주제 정렬 · 즐겨찾기는 늘 앞에', 'Sort topics · favorites first')} list={SORTS} value={topicSort} onPick={setTopicSort} />
         </div>
         {/* 주제를 받지 못했으면 빈 목록(주제 만들기만)으로 보이지 않게 이유를 적는다 (11/21) */}
         {overview.error && !data ? <p className="muted">{t(`주제를 읽지 못했습니다: ${overview.error.message}`, `Could not read the topics: ${overview.error.message}`)}</p> : (
@@ -473,11 +474,11 @@ function ProjectCards({ rid, rapi, notes, project, pc, onChanged, onSaved }: {
       <section className="ov-sec" data-ui="노트 섹션">
         <div className="ov-head">
           <h2 className="land-h">{t('노트', 'Notes')}</h2>
-          <div className="segmented small" role="radiogroup" aria-label={t('노트 기간', 'Note period')} data-ui="노트 기간">
-            {PERIODS.map((p) => <button key={p.id} role="radio" aria-checked={period === p.id} className={period === p.id ? 'on' : ''} onClick={() => { setPeriod(p.id); setExpanded(false) }}>{p.label} {counts[p.id]}</button>)}
-          </div>
+          {/* 고른 기간은 제목 옆 옅은 글로 (메뉴 안에 숨지 않게) */}
+          <span className="ov-period">{PERIODS.find((p) => p.id === period)?.label} {counts[period]}</span>
           <span className="sp" />
-          <SortBar ui="노트 정렬" label={t('노트 정렬', 'Sort notes')} list={RECENT_SORTS} value={noteSort} onPick={setNoteSort} />
+          <SortMenu ui="노트 정렬" tip={t('노트 기간 · 정렬', 'Note period · sort')} list={RECENT_SORTS} value={noteSort} onPick={setNoteSort}
+            period={{ list: PERIODS, value: period, initial: 'week', counts, onPick: (p) => { setPeriod(p); setExpanded(false) } }} />
         </div>
         <div className="kc-grid" ref={gridRef} data-ui="최근 손댄 노트">
           <NewCard shape="note" label={t('노트 만들기', 'New note')} ui="새 노트" onClick={() => void createNoteAsk(rapi, rid, null, onChanged, onSaved, fail)} />

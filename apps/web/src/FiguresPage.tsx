@@ -380,8 +380,8 @@ function FigureInfo({ fig, data, editing, busy, name, desc, onName, onDesc, onSa
           {fig.uses.length ? <ul className="fg-uses">{fig.uses.map((u) => <li key={`${u.rid ?? ''}/${u.file}`}>{usageRow(u)}</li>)}</ul> : <p className="muted">{lang === 'ko' ? <>아직 어느 노트도 ![[{fig.name}]]로 쓰지 않습니다.</> : <>No note uses ![[{fig.name}]] yet.</>}</p>}
         </div>
         <div className="fg-rs-row">
-          <button className="btn" onClick={() => run(() => figuresApi.open(fig.id))}>{t('원본 수정', 'Edit source')}</button>
-          <button className="a" onClick={() => run(() => figuresApi.open(fig.id, true))}>{revealLabel()}</button>
+          <button className="btn sm" onClick={() => run(() => figuresApi.open(fig.id))}>{t('원본 수정', 'Edit source')}</button>
+          <button className="btn sm" onClick={() => run(() => figuresApi.open(fig.id, true))}>{revealLabel()}</button>
         </div>
         <div className="rs-field fg-rs-path"><div className="muted mono" title={fig.path}>{fig.path.split('/').filter(Boolean).pop() || fig.path}</div></div>
       </div>

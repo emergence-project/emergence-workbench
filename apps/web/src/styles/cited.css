@@ -26,7 +26,7 @@
 .cited-detail { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); min-width: 0; min-height: 0; word-break: keep-all; overflow-wrap: anywhere; }
 .cited-docked .cited-detail { overflow: auto; }
 .cited-detail .cd-title { font-weight: var(--fw-strong); color: var(--text); }
-.cd-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-xs); }
+.cd-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-xs); }
 .cd-actions > * { flex: none; white-space: nowrap; }
 @container cited (max-width: 36em) {
   .cited-split { display: flex; flex-direction: column; overflow: auto; }

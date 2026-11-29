@@ -5,6 +5,7 @@ import { agentChatsApi, mockupUrl } from './api'
 import { PictureGallery, type GalleryPicture } from './PictureGallery'
 import { qk } from './queries'
 import { t } from './i18n'
+import { Icon } from './icons'
 
 /** 글에 나온 시안 하나: 작업 폴더(대화 id)와 확장자 뺀 이름 */
 export interface MockupRef { dir: string; stem: string }
@@ -84,12 +85,13 @@ function MockupSay({ chat, name }: { chat: string; name: string }) {
   }
   if (sent) return <div className="fbp-mockup-decide muted" role="status">{t(`시안 ${name}에 지시를 보냈습니다`, `Sent the instruction on mockup ${name}`)}</div>
   return (
-    <div className="fbp-mockup-decide" data-ui="시안 지시">
-      <SendArea className="fbp-input" rows={2} value={text} placeholder={t('이 시안에서 고칠 것을 에이전트에게 말하세요', 'Tell the agent what to change in this mockup')} onChange={(ev) => setText(ev.target.value)}
-        onSend={send} />
+    // 에이전트에게 보내는 입력란은 크든 작든 한 모양: 둥근 상자 안 글칸과 오른쪽 아래 둥근 ↑ 보내기 (11/29 사용자 결정)
+    <div className="ac-composer ac-composer-sm fbp-mockup-decide" data-ui="시안 지시">
+      <div className="ac-input"><SendArea rows={2} value={text} placeholder={t('이 시안에서 고칠 것을 에이전트에게 말하세요', 'Tell the agent what to change in this mockup')} onChange={(ev) => setText(ev.target.value)}
+        onSend={send} /></div>
       <div className="fbp-mockup-decide-row">
         {error && <span className="error-text">{error}</span>}
-        <button type="button" className="btn primary" data-ui="시안 지시 보내기" disabled={busy || !text.trim()} data-tip="⌘↵" onClick={send}>{t('보내기', 'Send')}</button>
+        <button type="button" className="ac-send" data-ui="시안 지시 보내기" disabled={busy || !text.trim()} data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} onClick={send}>{Icon.up}</button>
       </div>
     </div>
   )

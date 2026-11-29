@@ -320,6 +320,19 @@ try {
     await eventually(() => sent.length > 0, '⌘↵ right after Korean composition did not send to Central')
     assert.equal(sent[0].body.text, '중앙에게 말')
   })
+  // 작은 입력란도 큰 입력란과 같은 둥근 ↑ 보내기 (11/29): 비었으면 눌리지 않고, 적으면 그 글을 보낸다
+  await caseOf('central-talk-round-send-button', async (page) => {
+    const sent = await catchWrites(page)
+    await page.goto(`${base.href}#/settings`)
+    await page.locator('[data-ui="맥락 칸 켜고 끄기"]').click()
+    const talk = page.locator('[data-ui="중앙에게 말하기"]')
+    const send = talk.getByRole('button', { name: '보내기', exact: true })
+    assert.equal(await send.isDisabled(), true, 'The round send button worked with an empty box')
+    await talk.locator('textarea').fill('둥근 단추로 보냄')
+    await send.click()
+    await eventually(() => sent.length > 0, 'The round send button did not send to Central')
+    assert.equal(sent[0].body.text, '둥근 단추로 보냄')
+  })
   await caseOf('ask-say-box-sends-after-korean-composition', async (page) => {
     const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '켐페 확인 계산을 차수 7까지 돌려 줘', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
     await eventually(async () => (await (await api.get(`/api/agent-chats/${id}`)).json()).chat.items.some((x) => x.kind === 'ask' && !x.answer), 'The sandbox conversation did not ask')

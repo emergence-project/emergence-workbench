@@ -126,6 +126,9 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-chip-x:hover { background: var(--bg-hover); color: var(--text); }
 .ac-chip-x svg { width: 11px; height: 11px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
 .ac-input { position: relative; }
+/* 작은 입력란 (곁 대화 · 시안 지시, 11/29): 큰 입력란과 같은 상자, 글칸은 낮게 · 그림자 없이 */
+.ac-composer-sm { box-shadow: none; }
+.ac-composer-sm .ac-input textarea { min-height: 0; }
 .ac-input textarea { width: 100%; box-sizing: border-box; border: 0; padding: 2px; resize: vertical; min-height: 54px; font: inherit; font-size: var(--fs-sm); line-height: 1.5; color: var(--text); background: transparent; outline: none; }
 .ac-menu { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: var(--sp-1); z-index: var(--z-menu); display: flex; flex-direction: column; padding: var(--sp-1); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow); max-height: 280px; overflow: auto; }
 /* 입력란 위에 메뉴가 들어갈 자리가 없으면(새 대화가 화면 위쪽일 때) 아래로 연다 */
@@ -317,7 +320,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-think summary { cursor: pointer; }
 .ac-think .memo-text { color: var(--text-2); padding-left: var(--sp-4); border-left: 2px solid var(--line); margin-top: var(--sp-1); }
 .ac-draft .memo-text { color: var(--text-2); }
-.ac-sideq { font-size: var(--fs-sm); padding: var(--sp-2) var(--sp-3); border: 1px dashed var(--line); border-radius: var(--r-sm); display: flex; flex-direction: column; gap: var(--sp-1); }
+/* 곁 질문: 점선 없이 옅은 바탕 칸 (11/29 사용자 결정: 점선은 만들기 · 놓는 곳에만) */
+.ac-sideq { font-size: var(--fs-sm); padding: var(--sp-2) var(--sp-3); background: var(--bg-sunken); border-radius: var(--r-md); display: flex; flex-direction: column; gap: var(--sp-1); }
 
 /* 대화 목록의 묶음 (10/22): 워크벤치 전체 · 프로젝트마다. 이름을 누르면 접고, ＋는 그 묶음에서 새 대화 */
 .ac-group-h { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
