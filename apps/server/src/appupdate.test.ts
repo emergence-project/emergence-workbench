@@ -256,9 +256,14 @@ describe('앱 업데이트', () => {
     expect(waiting.swapped).toBeUndefined()
     expect(calls).toEqual(['build'])
     expect((await ub.inject({ method: 'GET', url: '/api/app/status' })).json().status).toMatchObject({ prepared: true, waitingAgents: 1 })
-    // 차례가 도는 대화는 2시간까지만 기다린다 (11/28): 넘으면 세지 않는다 (다시 켠 뒤 같은 세션으로 이어 감)
+    // 차례가 도는 대화는 기다리기 시작한 때부터 20분까지만 기다린다 (11/29 결정 12, 11/28의 2시간을 바꿈): 넘으면 세지 않는다 (다시 켠 뒤 같은 세션으로 이어 감)
     const realNow = Date.now()
-    const later = vi.spyOn(Date, 'now').mockReturnValue(realNow + 2 * 60 * 60_000 + 1000)
+    const until = Date.parse((await ub.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingUntil)
+    expect(until - realNow).toBeGreaterThan(19 * 60_000)
+    expect(until - realNow).toBeLessThanOrEqual(20 * 60_000)
+    const soon = vi.spyOn(Date, 'now').mockReturnValue(realNow + 19 * 60_000)
+    try { expect((await ub.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingAgents).toBe(1) } finally { soon.mockRestore() }
+    const later = vi.spyOn(Date, 'now').mockReturnValue(realNow + 20 * 60_000 + 1000)
     try { expect((await ub.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingAgents).toBe(0) } finally { later.mockRestore() }
     calls.length = 0
     expect((await ub.inject({ method: 'POST', url: '/api/app/restart', payload: { force: true } })).json()).toEqual({ restarting: true })

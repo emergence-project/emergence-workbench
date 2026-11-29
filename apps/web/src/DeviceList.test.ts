@@ -67,7 +67,7 @@ test('the waiting line counts conversations, and reads "restarting shortly" when
 
 test('the "Update now" title says what stops, and that the server acts at once', () => {
   expect(updateNowTitle(false)).toContain('다음에 서버에 알릴 때')
-  expect(updateNowTitle(false)).toContain('허락을 기다리던 대화는 멈춥니다')
+  expect(updateNowTitle(false)).toContain('허락 카드는 남아 답하면 이어 갑니다')
   expect(updateNowTitle(false)).toContain('처리 중인 일을 기다리지 않고')
   expect(updateNowTitle(true)).toContain('서버가 바로')
 })

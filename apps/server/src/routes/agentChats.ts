@@ -120,6 +120,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     // Codex 검토 (11/9): 묻기와 같은 codex exec, 읽기 전용. 예제 · 시험은 실행기의 것
     ...(runner ? runner.review && { review: runner.review } : { review: (o: OneShot) => codexAsk(registry.configDir, o.cwd, o.prompt, undefined, o) }),
     ...(inApp && { inApp }),
+    // 다시 시작을 기다리는 동안 새 차례는 줄을 선다 (routes/settings.ts가 기다림을 시작 · 끝낸다)
+    holding: () => !!ctx.restartHold?.active,
     recordAnswer: (rid, rec, text, edits) => {
       const changed = edits.length ? [t('고친 곳 (아래 「고친 곳 검토」에서 승인. 내가 쓴 문단은 제안으로 남아, 받아야 노트에 씁니다):', 'Changed (approve under "Review changes" below; paragraphs you wrote stay as suggestions until you take them):'), ...edits.map((e) => `- ${e.file} +${e.added} −${e.removed}`)].join('\n') : ''
       agentAnswer(ctx.recordsRoot(rid), rec.target, rec.id, 'claude', [text, changed].filter(Boolean).join('\n\n'))

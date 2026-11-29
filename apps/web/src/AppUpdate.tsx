@@ -256,9 +256,14 @@ export function AppUpdateRail() {
   )
 }
 /** 다시 시작이 일하는 에이전트 대화를 기다리는 동안 (11/19): 모두 쉬면 저절로 다시 시작한다 */
-const waitingLine = (n: number) => n > 0
-  ? t(`업데이트 대기 중 (일하는 대화 ${n}개 끝나면 다시 시작)`, `Update waiting (restarts once ${plural(n, 'working conversation')} finish)`)
-  : t('업데이트 대기 중 (곧 다시 시작)', 'Update waiting (restarting shortly)')
+/** until = 기다림의 상한이 되는 때 (11/29: 기다리기 시작하고 20분. 지나면 도는 차례를 더 기다리지 않는다) */
+export const waitingLine = (n: number, until?: string) => {
+  const at = until ? new Date(until) : null
+  const by = at && !Number.isNaN(at.getTime()) ? `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : null
+  return n > 0
+    ? t(`업데이트 대기 중 (일하는 대화 ${n}개 끝나면 다시 시작${by ? `, 늦어도 ${by}` : ''})`, `Update waiting (restarts once ${plural(n, 'working conversation')} finish${by ? `, by ${by} at the latest` : ''})`)
+    : t('업데이트 대기 중 (곧 다시 시작)', 'Update waiting (restarting shortly)')
+}
 
 export function AppUpdate() {
   const { enabled, status, phase, message, error, failed, bundled, release } = useAppUpdateState()
@@ -276,7 +281,7 @@ export function AppUpdate() {
   else if (phase === 'restarting') line = t('앱을 다시 시작하는 중… 켜지면 화면을 새로 읽습니다', 'Restarting the app… The page reloads when it is back')
   else if (!status) line = t('상태를 알 수 없습니다', 'Status unknown')
   else if (status.fetchError) line = t(`GitHub를 확인하지 못했습니다: ${status.fetchError}`, `Could not check GitHub: ${status.fetchError}`)
-  else if (status.waitingAgents !== undefined) line = waitingLine(status.waitingAgents)
+  else if (status.waitingAgents !== undefined) line = waitingLine(status.waitingAgents, status.waitingUntil)
   else if (newScreen(status) && !pending && status.behind === 0) line = restartedSince(status) ? t('새 버전으로 다시 켜졌습니다. 새로 고치면 새 화면이 보입니다', 'Restarted into the new version. Reload to see the new screens')
     : t('화면만 바뀐 새 버전으로 바꿨습니다. 새로 고치면 보입니다 (서버와 에이전트 대화는 그대로)', 'Swapped in a version that only changes the screens. Reload to see it (the server and agent conversations kept running)')
   else if (status.behind > 0) line = t(`새 버전이 있습니다 (커밋 ${status.behind}개)`, `A new version is available (${plural(status.behind, 'commit')})`)

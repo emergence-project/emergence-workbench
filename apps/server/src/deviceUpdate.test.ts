@@ -178,7 +178,7 @@ describe('API: 지금 업데이트', () => {
       // 함께 쓰는 설정을 서버 문지기가 거절하면(409): 「서버에 닿지 않아 …」로 감싸지 않고 서버의 안내를 그대로 보인다
       refuse = '요청을 보낸 컴퓨터의 앱이 서버보다 옛 버전이라 읽기만 합니다'
       const saved = await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { minutes: 30 } })
-      expect(saved.statusCode).toBe(503)
+      expect(saved.statusCode).toBe(409)
       expect(saved.json().error).toBe(refuse)
     } finally { await app.close() }
   })

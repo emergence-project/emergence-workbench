@@ -139,6 +139,11 @@ export interface AgentChatsDeps {
   settings?: () => AgentSettings
   /** 합친 커밋이 지금 도는 앱에 들어 있는가 (모르면 undefined) */
   inApp?: (sha: string) => Promise<boolean | undefined>
+  /**
+   * 새 버전이 준비돼 다시 시작을 기다리는 중인가 (restartHold.ts, 11/29 결정 12). 이 동안 새 차례는 시작하지 않고 줄을 세운다
+   * (중앙 · 급한 대화도): 도는 차례가 늘지 않아야 기다림이 끝난다. 줄 선 차례는 파일에 남아 다시 켜진 뒤 시작한다
+   */
+  holding?: () => boolean
   /** 기록 대화의 차례가 잘 끝나면 마지막 답 글과 이번 차례에 고친 곳을 그 기록에 적는다 (routes/comments.ts) */
   recordAnswer?: (rid: string, record: { target: string; id: string }, text: string, edits: { file: string; added: number; removed: number }[]) => void
   /** 다른 에이전트의 검토 (11/9): 읽기만 하는 Codex에게 묻는다 (codexCli.ts의 codexAsk). 없으면 검토를 쓸 수 없다 */
@@ -346,6 +351,7 @@ export abstract class AgentChatsBase {
 
   /** 하나 더 시작해도 되는가: 상한(limit) 안에서 남은 메모리(room) */
   protected canStart(): boolean {
+    if (this.deps.holding?.()) return false
     const live = this.counted()
     return live.length < this.deps.limit && (!this.deps.room || this.deps.room(live.length, live.filter((c) => Date.now() - (this.startedAt.get(c.id) ?? 0) < FRESH_MS).length))
   }
@@ -353,6 +359,12 @@ export abstract class AgentChatsBase {
   /** 줄 선 대화를 자리가 나는 만큼 시작한다 (메모리가 풀리면 routes/agentChats.ts가 몇 초마다 부른다). 시작한 수 */
   drain(): number {
     let n = 0
+    // 다시 시작을 기다리느라 줄 선 중앙 · 급한 대화는 자리와 상관없이 시작한다 (평소에는 줄을 서지 않는 대화다)
+    if (!this.deps.holding?.()) for (const q of this.queue.filter((x) => { const c = this.chats.get(x.id); return !!c && this.unlimited(c) })) {
+      this.queue.splice(this.queue.indexOf(q), 1)
+      const c = this.chats.get(q.id)
+      if (c) { delete c.turn; void this.run(c, q.prompt, q.images); n++ }
+    }
     for (; this.queue.length && this.canStart(); n++) this.next()
     return n
   }
@@ -366,7 +378,7 @@ export abstract class AgentChatsBase {
   }
 
   protected begin(c: Stored, prompt: string, images?: ImageIn[]): void {
-    if (!this.unlimited(c) && (this.queue.length || !this.canStart())) {
+    if (this.deps.holding?.() || (!this.unlimited(c) && (this.queue.length || !this.canStart()))) {
       c.state = 'queued'
       c.turn = { prompt, ...(images?.length && { images }) }
       this.queue.push({ id: c.id, ...c.turn })

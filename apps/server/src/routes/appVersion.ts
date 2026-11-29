@@ -7,7 +7,6 @@ import { KEY_HEADER } from '../appKey.js'
 import { appStatus } from '../appupdate.js'
 import { versionFacts, versionLine } from '../appVersion.js'
 import { replies } from '../contract.js'
-import { RestartHold } from '../restartHold.js'
 import type { RouteContext } from './context.js'
 
 type Ctx = Pick<RouteContext, 'opts' | 'restartHold'>
@@ -16,29 +15,18 @@ type Ctx = Pick<RouteContext, 'opts' | 'restartHold'>
 export const innerCall = (app: FastifyInstance, ctx: Pick<RouteContext, 'opts'>, method: 'GET' | 'POST', url: string, payload?: Record<string, unknown>) =>
   app.inject({ method, url, headers: { ...(ctx.opts.key && { [KEY_HEADER]: ctx.opts.key }) }, ...(payload && { payload }) })
 
-/**
- * 이 컴퓨터가 새 버전을 받아 두고 에이전트 대화를 기다리는 중이면 그 대화 수와 언제부터.
- * 기다림은 routes/settings.ts가 쥐고 있어 그 답(GET /api/app/status의 waitingAgents)을 보고 적는다: 「언제부터」는 처음 본 때다
- */
-export async function waitingNow(app: FastifyInstance, ctx: Ctx): Promise<DeviceWaiting | undefined> {
-  if (!ctx.opts.appRepo) return undefined
-  const hold = (ctx.restartHold ??= new RestartHold())
-  try {
-    const r = A.AppStatusReply.safeParse((await innerCall(app, ctx, 'GET', '/api/app/status')).json())
-    hold.observe(r.success && r.data.enabled ? r.data.status.waitingAgents : undefined)
-  } catch { hold.end() }
-  return hold.view()
-}
+/** 이 컴퓨터가 새 버전을 받아 두고 에이전트 대화를 기다리는 중이면 그 대화 수와 언제부터 (routes/settings.ts가 적은 것을 읽기만 한다) */
+export const waitingNow = (ctx: Ctx): DeviceWaiting | undefined => ctx.restartHold?.view()
 
 /** 도는 앱의 버전. work = 물은 대화의 작업 폴더. 앱 저장소가 없으면(설치판 · 예제) null */
 export async function appVersionOf(app: FastifyInstance, ctx: Ctx, work?: string): Promise<A.AppVersion | null> {
   const repo = ctx.opts.appRepo
   if (!repo) return null
-  const [facts, status, waiting] = await Promise.all([
+  const [facts, status] = await Promise.all([
     versionFacts(repo.root, repo.running, work),
     appStatus(repo.root, repo.running).catch(() => null),
-    waitingNow(app, ctx),
   ])
+  const waiting = waitingNow(ctx)
   const v = { ...facts, ...(status?.prepared && { prepared: true }), ...(waiting && { waiting }) }
   return { ...v, line: versionLine(v) }
 }

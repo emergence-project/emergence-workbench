@@ -113,15 +113,12 @@ export function waitingText(w: NonNullable<Device['waiting']>): string {
     ? t(`대화 ${w.chats}개를 기다리는 중 · ${relativeTime(Date.parse(w.since))}부터`, `Waiting for ${w.chats} conversation(s) · since ${relativeTime(Date.parse(w.since))}`)
     : t('곧 다시 시작', 'Restarting shortly')
 }
-/**
- * 「지금 업데이트」가 무엇을 끊는지 (그 기기의 「지금 다시 시작」과 같은 말투). server = 대상이 서버 컴퓨터 (알림을 기다리지 않고 바로 한다).
- * 허락을 기다리던 대화가 멈추는 것은 다시 켠 뒤에도 카드가 남게 되면 뺀다
- */
+/** 「지금 업데이트」가 무엇을 끊는지 (AppUpdate.tsx 「지금 다시 시작」과 같은 말). server = 대상이 서버 컴퓨터 (알림을 기다리지 않고 바로 한다) */
 export function updateNowTitle(server: boolean): string {
   const when = server ? t('서버가 바로', 'The server at once') : t('그 컴퓨터가 다음에 서버에 알릴 때(1분 안)', 'On its next report to the server (within a minute) that computer')
   return t(
-    `${when} 새 버전을 받아, 일하는 대화와 처리 중인 일을 기다리지 않고 다시 시작합니다. 돌던 차례는 다시 켜진 뒤 이어 가고, 허락을 기다리던 대화는 멈춥니다. 뒤에서 돌던 계산은 끊깁니다. 새 버전이 없으면 아무 일도 없습니다`,
-    `${when} pulls the new version and restarts without waiting for working conversations or work in progress. Running turns resume after the restart, conversations waiting for permission stop, and background runs stop. Nothing happens if there is no new version`,
+    `${when} 새 버전을 받아, 일하는 대화와 처리 중인 일을 기다리지 않고 다시 시작합니다. 돌던 차례는 다시 켜진 뒤 이어 가고, 허락 카드는 남아 답하면 이어 갑니다. 뒤에서 돌던 계산은 끊깁니다. 새 버전이 없으면 아무 일도 없습니다`,
+    `${when} pulls the new version and restarts without waiting for working conversations or work in progress. Running turns resume after the restart, permission cards stay and continue once answered, and background runs stop. Nothing happens if there is no new version`,
   )
 }
 /** 서버와 계약 번호가 달라 이 기기가 서버의 상태를 읽기만 할 때의 한 줄 (서버 sharedContract.ts와 같은 뜻). 아니면 null */
@@ -152,7 +149,7 @@ function DeviceRow({ d, differs, onUpdate, onLogout, onCancel, busy }: { d: Devi
           <span>{state}</span>
           {d.version && <span data-ui="기기 앱 버전" data-tip={d.build ? t(`마지막 업데이트 번호와 시각 (설정 › 업데이트 이력의 번호) · 커밋 ${d.version}`, `Last update number and time (as in Settings › Update history) · commit ${d.version}`) : undefined}>{t(`앱 ${versionName(d)}`, `App ${versionName(d)}`)}</span>}
           {differs && <span className="dev-differs" data-ui="기기 버전 다름" data-tip={d.build?.ahead && !d.build.behind ? t('이 기기보다 새 버전입니다. 이 기기의 앱을 다시 시작해 새 버전으로 맞추세요', 'It is newer than this device. Restart the app here to bring this device up to date') : t('이 기기와 앱 버전이 다릅니다. 그 컴퓨터에서 앱을 다시 시작해 새 버전으로 맞추세요', 'Its app version differs from this device. Restart the app there to bring it up to date')}>{versionGap(d)}</span>}
-          {d.waiting && <span data-ui="기기 대화 기다림" data-tip={t('새 버전을 받아 두었고, 일하는 에이전트 대화가 끝나면 다시 시작합니다', 'A new version is ready; it restarts once the working agent conversations finish')}>{waitingText(d.waiting)}</span>}
+          {d.waiting && <span data-ui="기기 대화 기다림" data-tip={t('새 버전을 받아 두었고, 일하는 대화가 끝나면(늦어도 20분 뒤) 다시 시작합니다', 'A new version is ready; it restarts once working conversations finish (after 20 minutes at the latest)')}>{waitingText(d.waiting)}</span>}
           {d.update && <span data-ui="기기 업데이트 대기">{d.update === 'sent' ? t('업데이트를 전했습니다', 'Update sent') : t('업데이트 대기: 다음 알림 때 전합니다', 'Update pending: sent on its next report')}</span>}
           {d.os && <span>{d.os}</span>}
           {d.logout && <span>{t('로그아웃 대기: 다음 알림 때 합니다', 'Sign-out pending: on its next report')}</span>}

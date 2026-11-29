@@ -70,7 +70,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     const cfg = config()
     const amServer = cfg?.machine === me
     const seen = amServer ? hub.live(now.getTime()) : (reach?.devices ?? [])
-    const waiting = await waitingNow()
+    const waiting = waitingNow()
     const devices = mergeDevices({ ...deviceForBackup(ctx), this: true, online: true, contract: SHARED_CONTRACT, ...(waiting && { waiting }) }, seen, repo, cfg?.machine ?? null, (n) => amServer && hub.pending(n))
     const server: C.DeviceServer | null = cfg
       ? { machine: cfg.machine, ...(cfg.label && { label: cfg.label }), this: amServer, ...(!amServer && reach && (reach.error ? { error: reach.error } : { reached: reach.at })) }
@@ -89,12 +89,12 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   // ── 버전 맞추기 (11/29 0½단계): 기다리는 중 알리기와 「지금 업데이트」 ──
   const inner = (method: 'GET' | 'POST', url: string, payload?: Record<string, unknown>) => innerCall(app, ctx, method, url, payload)
   /** 이 컴퓨터가 새 버전을 받아 두고 에이전트 대화를 기다리는 중이면 그 대화 수와 언제부터 (기기 줄 「대화 M개를 기다리는 중」) */
-  const waitingNow = () => restartWaiting(app, ctx)
+  const waitingNow = () => restartWaiting(ctx)
   /**
    * 「지금 업데이트」를 받았다: 새 버전을 받아 빌드하고(POST /api/app/update), 다시 시작이 남았으면 기다리지 않고 다시 시작한다
    * (POST /api/app/restart { force: true }: 설정 › 앱 기본정보의 「지금 다시 시작」과 같은 길).
    * 일하는 대화도 처리 중인 요청도 기다리지 않는다: 돌던 차례는 다시 켜진 뒤 같은 세션으로 이어 가고,
-   * 허락을 기다리던 카드는 거절 · 만료되어 그 대화는 멈춘다 (카드가 남게 되면 이 줄을 고친다). 뒤에서 돌던 계산은 끊긴다.
+   * 허락 · 계획 카드는 남아 답하면 이어 간다 (agentAskRestore.ts). 뒤에서 돌던 계산은 끊긴다.
    * 새 버전이 없으면 아무 일도 없다 (화면만 바뀐 버전은 다시 시작 없이 바꿔 끼운다)
    */
   const updateNow = deps.updateNow ?? (async () => {
@@ -177,7 +177,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     checkKey(req)
     const rec = parseBody(C.DeviceBeat, beatFromOther(req.body))
     const { logout, feedback, drop, update } = hub.beat(rec)
-    const waiting = await waitingNow()
+    const waiting = waitingNow()
     const me = { ...deviceForBackup(ctx), this: false, online: true, live: true, server: true, contract: SHARED_CONTRACT, ...(waiting && { waiting }) }
     // 서버 자신은 맨 앞의 지금 값 하나만: 「이 기기를 서버로」 때 한 번 넣은 낡은 줄이 뒤에 또 실리면 받는 쪽이 그것으로 덮어 서버가 꺼진 것으로 보인다
     return { devices: [me, ...hub.live().filter((d) => d.name !== rec.name && d.name !== me.name)], logout, ...(feedback.length && { feedback }), ...(drop.length && { drop }), ...(update && { update }), contract: SHARED_CONTRACT }
@@ -228,7 +228,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
         try {
           // 피드백 돕기 (11/23 안 A): 켜 두었으면 자리 · 도는 수를 함께 알리고, 서버가 맡긴 피드백을 답으로 받아 이 맥에서 시작한다
           const helper = ctx.feedbackHelp?.info()
-          const waiting = await waitingNow()
+          const waiting = waitingNow()
           const res = replyFromServer(await callServer(cfg, '/api/devices/beat', { ...deviceForBackup(ctx), ...(helper && { helper }), contract: SHARED_CONTRACT, ...(waiting && { waiting }) }))
           reach = { at: new Date().toISOString(), devices: res.devices }
           // 서버의 계약 번호 (없으면 번호가 생기기 전의 앱 = 1): 다르면 이 컴퓨터는 서버의 상태를 읽기만 한다 (routes/chatPlace.ts)

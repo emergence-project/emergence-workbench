@@ -110,7 +110,11 @@ export class AgentChats extends AgentChatsRun {
   send(id: string, m: ChatMessageBody, prompt?: string): Chat {
     const c = this.must(id), s = this.sessions.get(id)
     const p = { prompt: promptFor(c, m, prompt), ...(m.images?.length && { images: m.images }) }
-    if (s && s.key === keyOf(c) && !(c.pending ?? []).length && s.inbox.push(p)) {
+    // 다시 시작을 기다리는 중 (11/29 결정 12): 쉬던 에이전트에 넘기면 새 차례가 시작되어 기다림이 늘어난다.
+    // 에이전트를 닫아 이 지시를 줄 선 차례로 저장한다 (아래 「닫히면 이 지시로 다시 연다」 길 → begin이 줄을 세움 → 다시 켜진 뒤 시작).
+    // 뒤에서 명령이 도는 대화는 닫으면 그 계산이 끊기므로 평소처럼 넘긴다 (그 대화는 어차피 기다리는 중이다)
+    const held = !!s && !LIVE.has(c.state) && !!this.deps.holding?.() && !(c.live && (c.tasks ?? 0) > 0)
+    if (s && !held && s.key === keyOf(c) && !(c.pending ?? []).length && s.inbox.push(p)) {
       if (s.idle) { clearTimeout(s.idle); s.idle = undefined }
       s.last = Date.now()
       // 쉬던 에이전트에 보낸 지시는 새 차례를 연다: 되돌릴 자리 (일하는 중에 섞여 읽힌 지시는 아니다)

@@ -1,8 +1,8 @@
 // 실시간 알림(/api/events)에 붙은 연결들 (app.ts에서 나눔, 2026-11-29 0½단계).
 // 연결은 두 가지다: 브라우저 창이 연 것과, 다른 컴퓨터의 앱 서버가 대화 알림을 받으려고 늘 붙여 두는 것(routes/chatPlace.ts).
 // 알림은 둘 다 받지만 「열린 창」으로는 앞의 것만 센다: 뒤의 것까지 세면 서버 컴퓨터에서는 「창 0개」가 되는 때가 없다.
-// 이것만으로 서버가 저절로 다시 시작하지는 않는다: 1분마다 오는 기기 알림(/api/devices/beat)이 routes/settings.ts의
-// 「쓰기 없이 5분」 판정을 새로 고친다. 그 판정에서 기기 알림을 빼는 일은 다시 시작 상한과 함께 한다 (0½단계 2부).
+// 1분마다 오는 기기 알림(/api/devices/beat)도 routes/settings.ts의 「쓰기 없이 5분」 판정에서 뺐다 (counted).
+// 둘이 함께여야 다른 기기가 켜져 있는 서버가 쉴 때 저절로 다시 시작한다.
 import { DEVICE_KEY_HEADER } from './deviceServer.js'
 
 export interface EventSocket { send(data: string): void; readyState: number }

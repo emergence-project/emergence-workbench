@@ -40,6 +40,8 @@ export const AppStatus = z.object({
   started: z.string().optional(),
   /** 다시 시작이 일하는 에이전트 대화를 기다리는 중이면 그 대화 수 (모두 쉬면 저절로 다시 시작) */
   waitingAgents: z.number().optional(),
+  /** 그 기다림의 상한이 되는 때 (11/29: 기다리기 시작하고 20분). 지나면 도는 차례를 더 기다리지 않고 다시 시작한다 */
+  waitingUntil: z.string().optional(),
 }).strict()
 
 /** GET /app/status. 앱 저장소가 없는 모드(예제·개발)면 enabled: false */

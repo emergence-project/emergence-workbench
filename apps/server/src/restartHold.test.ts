@@ -44,15 +44,21 @@ describe('다시 시작 기다림', () => {
     expect(h.view()?.since).toBe(new Date(T0).toISOString())
   })
 
-  it('기기 관리의 줄: 본 대화 수와 처음 본 때. 기다림이 끝나면 없다', () => {
+  it('기기 관리의 줄과 창의 「늦어도」: 마지막으로 센 대화 수, 기다리기 시작한 때, 상한이 되는 때. 기다림이 끝나면 없다', () => {
     const h = new RestartHold()
-    h.observe(3, T0)
-    h.observe(2, T0 + 5 * MIN)
+    // 기다리기 전에 세는 것은 적지 않는다
+    expect(h.holds({ running: 3, background: 0 }, T0)).toBe(3)
+    expect(h.view()).toBeUndefined()
+    expect(h.deadline()).toBeUndefined()
+    h.begin(T0)
+    h.holds({ running: 3, background: 0 }, T0)
+    h.holds({ running: 2, background: 0, asking: 4 }, T0 + 5 * MIN)
     expect(h.view()).toEqual({ chats: 2, since: new Date(T0).toISOString() })
-    h.observe(undefined, T0 + 6 * MIN)
+    expect(h.deadline()).toBe(new Date(T0 + 20 * MIN).toISOString())
+    h.end()
     expect(h.view()).toBeUndefined()
     // 다음 기다림은 새로 센다
-    h.observe(1, T0 + 30 * MIN)
-    expect(h.view()).toEqual({ chats: 1, since: new Date(T0 + 30 * MIN).toISOString() })
+    h.begin(T0 + 30 * MIN)
+    expect(h.view()).toEqual({ chats: 0, since: new Date(T0 + 30 * MIN).toISOString() })
   })
 })

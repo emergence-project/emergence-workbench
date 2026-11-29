@@ -89,5 +89,5 @@ export function withVersionLine(prompt: string, line: string): string {
 export function mergedNote(m: { number: number; sha: string; inApp?: boolean | undefined; running?: string | undefined }): string {
   const head = `Merged PR #${m.number} by squash (${short(m.sha)}).`
   if (m.inApp) return `${head} The running app already includes it.`
-  return `${head} Merged, but NOT in the running app yet: the screens and the server API still run the old version until the app restarts (it picks up the new version by itself and restarts once the working conversations finish). Do not check the change against the running app before that.${m.running ? ` ${m.running}` : ''} Ask app_version to see when the running app has it.`
+  return `${head} Merged, but NOT in the running app yet: the screens and the server API still run the old version until the app restarts (it picks up the new version by itself and restarts once the working conversations finish, 20 minutes after it is ready at the latest; turns that start meanwhile queue until then). Do not check the change against the running app before that.${m.running ? ` ${m.running}` : ''} Ask app_version to see when the running app has it.`
 }
