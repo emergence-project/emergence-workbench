@@ -19,23 +19,38 @@ export function settledStamp(file: string): string | null {
   return settling(stat) ? null : statStamp(stat)
 }
 
+/** fileCache가 돌려주는 읽기. forget: keep이 아니라고 한 파일을 잊는다 · size: 지금 기억한 파일 수 */
+export type FileCache<T> = ((file: string) => T) & { forget(keep: (file: string) => boolean): void; size(): number }
+
 /**
  * 읽기 전용 파생 자료. 삭제·재생성도 감지하며 원본을 절대 쓰지 않는다. 도장을 먼저 보고 읽으므로, 읽는 사이에 바뀌면 다음에 다시 읽는다.
  * settle: 막 바뀐 파일(settling)은 캐시에 넣지 않는다 (쓰고 바로 읽는 기록처럼 틀리면 안 되는 것)
+ * max: 기억할 파일 수의 상한. 넘으면 가장 오래 안 쓴 것부터 잊는다
  */
-export function fileCache<T>(parse: (text: string, file: string, stat: fs.Stats) => T, opts: { settle?: boolean } = {}): (file: string) => T {
+export function fileCache<T>(parse: (text: string, file: string, stat: fs.Stats) => T, opts: { settle?: boolean; max?: number } = {}): FileCache<T> {
   const cache = new Map<string, { stamp: string; value: T }>()
-  return (file) => {
+  const read = (file: string): T => {
     let stat: fs.Stats
     try { stat = fs.statSync(file) } catch (e) { cache.delete(file); throw e }
     const stamp = statStamp(stat)
     const hit = cache.get(file)
-    if (hit?.stamp === stamp) return hit.value
+    if (hit?.stamp === stamp) {
+      // 쓴 차례를 뒤로 (Map은 넣은 차례를 지킨다)
+      if (opts.max) { cache.delete(file); cache.set(file, hit) }
+      return hit.value
+    }
     const value = parse(fs.readFileSync(file, 'utf8'), file, stat)
-    if (opts.settle && settling(stat)) cache.delete(file)
-    else cache.set(file, { stamp, value })
+    cache.delete(file)
+    if (!(opts.settle && settling(stat))) {
+      cache.set(file, { stamp, value })
+      if (opts.max) for (const old of cache.keys()) { if (cache.size <= opts.max) break; cache.delete(old) }
+    }
     return value
   }
+  return Object.assign(read, {
+    forget: (keep: (file: string) => boolean) => { for (const file of [...cache.keys()]) if (!keep(file)) cache.delete(file) },
+    size: () => cache.size,
+  })
 }
 
 /**

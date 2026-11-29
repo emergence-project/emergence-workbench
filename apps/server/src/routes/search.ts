@@ -5,6 +5,7 @@ import * as C from '@rw/core/contract/search'
 import { replies } from '../contract.js'
 import { searchCatalog } from '../search.js'
 import { searchRecords, type RecordPlace } from '../recordSearch.js'
+import { forgetRecordsOutside } from '../commentsRead.js'
 import type { RouteContext } from './context.js'
 
 export function registerSearch(app: FastifyInstance, ctx: RouteContext): void {
@@ -15,15 +16,18 @@ export function registerSearch(app: FastifyInstance, ctx: RouteContext): void {
    * 기록 찾기 (11/29 「기록이 많아져도」): 모든 프로젝트와 지식 라이브러리의 기록 글 · 인용 · 답. archived=1이면 보관한 기록도.
    * 기록은 수천 개가 될 수 있어 목록(catalog)에 넣지 않고 찾을 때마다 여기서 찾는다(바뀐 파일만 다시 읽는 캐시 위에서)
    */
-  app.get<{ Querystring: { q?: string; archived?: string; limit?: string } }>('/api/search/records', replies(C.RecordSearch), async (req): Promise<C.RecordSearch> => {
-    const q = (req.query.q ?? '').slice(0, 200)
-    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 8))
+  app.get<{ Querystring: { q?: unknown; archived?: unknown; limit?: unknown } }>('/api/search/records', replies(C.RecordSearch), async (req): Promise<C.RecordSearch> => {
+    // 같은 이름을 두 번 보내면(?q=a&q=b) 배열이 온다: 글 하나만 받는다
+    const one = (v: unknown) => (typeof v === 'string' ? v : '')
+    const q = one(req.query.q).slice(0, 200)
+    const limit = Math.min(50, Math.max(1, Number(one(req.query.limit)) || 8))
     const places: RecordPlace[] = []
     for (const r of registry.list()) {
       if (!r.available) continue
       try { places.push({ rid: r.id, project: r.title, root: recordsRoot(r.id) }) } catch { /* 읽지 못한 프로젝트는 건너뛴다 */ }
     }
     if (registry.libraryPath) places.push({ rid: LIBRARY_RID, root: recordsRoot(LIBRARY_RID) })
-    return searchRecords(places, q, { archived: req.query.archived === '1', limit })
+    forgetRecordsOutside(places.map((p) => p.root))
+    return searchRecords(places, q, { archived: one(req.query.archived) === '1', limit })
   })
 }

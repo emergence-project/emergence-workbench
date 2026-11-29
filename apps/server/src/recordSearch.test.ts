@@ -2,12 +2,13 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { LIBRARY_RID } from '@rw/core'
 import type { RecordSearch } from '@rw/core/contract/search'
 import { buildApp } from './app.js'
 import { archiveRecords } from './recordArchive.js'
 import { searchRecords } from './recordSearch.js'
+import { ARCHIVE_CACHE_MAX, forgetRecordsOutside, recordCacheSize } from './commentsRead.js'
 import { app, R, repo, useSampleApp } from './testkit.js'
 
 const find = async (a: { inject: typeof app.inject }, q: string, archived = false): Promise<RecordSearch> => {
@@ -38,6 +39,10 @@ describe('프로젝트 기록 찾기', () => {
     // 아무것도 맞지 않으면 빈 목록, 빈 말은 찾지 않는다
     expect((await find(app, 'zzzz-없는-말')).items).toEqual([])
     expect((await find(app, '  ')).total).toBe(0)
+    // 같은 이름을 두 번 보내도 500이 아니다 (배열은 받지 않는다)
+    const twice = await app.inject({ method: 'GET', url: '/api/search/records?q=a&q=b&limit=1&limit=2' })
+    expect(twice.statusCode).toBe(200)
+    expect(twice.json().total).toBe(0)
   })
 
   it('보관한 기록은 처음에는 세기만 하고, 「보관 포함」이면 보관이라고 적어 낸다', async () => {
@@ -68,6 +73,53 @@ describe('프로젝트 기록 찾기', () => {
       expect(r.items.map((h) => h.id)).toEqual(['c-20261102-0900', 'c-20261101-0900', 'c-20261103-0900', 'c-20261201-0900'])
       expect(searchRecords([{ rid: 'x', root: path.join(tmp, 'workbench') }], '사슬', { limit: 2 })).toMatchObject({ total: 3, archived: 1 })
     } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
+  })
+})
+
+describe('보관 몫 · 기억의 크기', () => {
+  const rec = (id: string, body: string) => `## ${id} · 메모 · 전체\n\n${body}\n\n`
+  const make = () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-record-search-room-'))
+    const comments = path.join(tmp, 'workbench', 'comments')
+    fs.mkdirSync(path.join(comments, 'archive'), { recursive: true })
+    return { tmp, root: path.join(tmp, 'workbench'), comments }
+  }
+
+  it('살아 있는 기록이 10개여도 「보관 포함」이면 보관한 기록이 보이고, 전체 수를 낸다', () => {
+    const { tmp, root, comments } = make()
+    try {
+      fs.writeFileSync(path.join(comments, 'project.md'), `# 코멘트 · 프로젝트\n\n${Array.from({ length: 10 }, (_, i) => rec(`c-20261110-09${String(i).padStart(2, '0')}`, `사슬 메모 ${i}`)).join('')}`)
+      fs.writeFileSync(path.join(comments, 'archive', 'project.md'), `# 코멘트 · 프로젝트\n\n${rec('c-20260101-0900', '사슬 보관 메모')}`)
+      const places = [{ rid: 'x', root }]
+      const off = searchRecords(places, '사슬', { limit: 6 })
+      expect(off).toMatchObject({ total: 10, archived: 1 })
+      expect(off.items).toHaveLength(6)
+      expect(off.items.some((h) => h.archived)).toBe(false)
+      const on = searchRecords(places, '사슬', { limit: 6, archived: true })
+      expect(on.total).toBe(11)
+      expect(on.items).toHaveLength(6)
+      expect(on.items.filter((h) => h.archived).map((h) => h.id)).toEqual(['c-20260101-0900'])
+      // 살아 있는 것이 먼저, 보관이 뒤
+      expect(on.items.at(-1)!.archived).toBe(true)
+      // 보관에서만 맞으면 자리를 모두 쓴다
+      expect(searchRecords(places, '보관', { limit: 6, archived: true }).items.map((h) => h.id)).toEqual(['c-20260101-0900'])
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
+  })
+
+  it('보관 파일은 최근 것만 기억하고, 등록하지 않은 곳의 기억은 버린다', () => {
+    const { tmp, root, comments } = make()
+    const realNow = Date.now
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 60_000)
+    try {
+      for (let i = 0; i < ARCHIVE_CACHE_MAX + 20; i++) fs.writeFileSync(path.join(comments, 'archive', `note-n${i}.md`), `# 코멘트 · 노트 ${i}\n\n${rec('c-20260101-0900', `보관 ${i}`)}`)
+      fs.writeFileSync(path.join(comments, 'project.md'), `# 코멘트 · 프로젝트\n\n${rec('c-20261110-0900', '살아 있음')}`)
+      const r = searchRecords([{ rid: 'x', root }], '보관', { archived: true, limit: 50 })
+      expect(r.total).toBe(ARCHIVE_CACHE_MAX + 20)
+      expect(recordCacheSize().archive).toBeLessThanOrEqual(ARCHIVE_CACHE_MAX)
+      expect(recordCacheSize().files).toBeGreaterThan(0)
+      forgetRecordsOutside([])
+      expect(recordCacheSize()).toEqual({ files: 0, archive: 0, anchors: 0 })
+    } finally { vi.restoreAllMocks(); fs.rmSync(tmp, { recursive: true, force: true }) }
   })
 })
 

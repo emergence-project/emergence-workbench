@@ -197,12 +197,28 @@ function reanchorWith(file: CommentFile, source: string): CommentFile {
  * 쓰기와 baseHash 검사(comments.ts rewrite)는 이것을 거치지 않고 파일을 바로 읽는다.
  * 돌려준 값은 캐시 그 자체다: 고치지 않는다(밖으로 내보내는 함수는 복사본을 준다).
  */
-const parsedFile = fileCache((text, file, stat) => ({ stamp: settling(stat) ? null : statStamp(stat), file: parseComments(path.basename(file, '.md'), text) }), { settle: true })
+const parseRecords = (text: string, file: string, stat: fs.Stats): CachedRecords => ({ stamp: settling(stat) ? null : statStamp(stat), file: parseComments(path.basename(file, '.md'), text) })
+/** 기억의 크기: 쓰는 기록 파일은 등록한 곳의 것만(forgetRecordsOutside), 보관 파일(검색의 「보관 포함」만 읽는다)은 가장 최근 것 ARCHIVE_CACHE_MAX개까지 */
+export const RECORD_CACHE_MAX = 5000
+export const ARCHIVE_CACHE_MAX = 500
+const parsedFile = fileCache(parseRecords, { settle: true, max: RECORD_CACHE_MAX })
+const parsedArchive = fileCache(parseRecords, { settle: true, max: ARCHIVE_CACHE_MAX })
+const inArchive = (file: string) => path.basename(path.dirname(file)) === 'archive' && path.basename(path.dirname(path.dirname(file))) === COMMENTS_DIR
+/** 등록한 곳(roots: 기록이 든 workbench 폴더들) 밖의 기억을 잊는다: 등록을 푼 프로젝트, 바꾼 라이브러리 */
+export function forgetRecordsOutside(roots: string[]): void {
+  const dirs = roots.map((r) => path.join(r, COMMENTS_DIR) + path.sep)
+  const keep = (file: string) => dirs.some((d) => file.startsWith(d))
+  parsedFile.forget(keep)
+  parsedArchive.forget(keep)
+  for (const file of [...anchors.keys()]) if (!keep(file)) anchors.delete(file)
+}
+/** 지금 기억한 수 (테스트) */
+export const recordCacheSize = () => ({ files: parsedFile.size(), archive: parsedArchive.size(), anchors: anchors.size })
 /** stamp: 파일의 도장 (막 바뀐 파일이면 null: 그 위에 만드는 것도 캐시하지 않는다) */
 export interface CachedRecords { stamp: string | null; file: CommentFile }
 /** 기록 파일 하나 (읽기 전용 캐시 값). 없으면 null (읽지 못한 것은 그대로 오류로) */
 export function cachedRecordFile(file: string): CachedRecords | null {
-  try { return parsedFile(file) } catch (e) {
+  try { return (inArchive(file) ? parsedArchive : parsedFile)(file) } catch (e) {
     if (!(e instanceof Error && 'code' in e && e.code === 'ENOENT')) throw e
     anchors.delete(file)
     return null
@@ -218,7 +234,11 @@ function anchored(root: string, at: string, cached: CachedRecords): CommentFile 
   if (cached.stamp === null || sourceStamp === null) { anchors.delete(at); return reanchorWith(structuredClone(cached.file), source) }
   const key = `${cached.stamp}|${source}|${sourceStamp}`
   const hit = anchors.get(at)
-  if (hit?.key !== key) anchors.set(at, { key, file: reanchorWith(structuredClone(cached.file), source) })
+  if (hit?.key !== key) {
+    anchors.delete(at)
+    anchors.set(at, { key, file: reanchorWith(structuredClone(cached.file), source) })
+    for (const old of anchors.keys()) { if (anchors.size <= RECORD_CACHE_MAX) break; anchors.delete(old) }
+  }
   return structuredClone(anchors.get(at)!.file)
 }
 

@@ -23,7 +23,7 @@ import { uiShown } from './uiNames'
 import { RecordPointer, type PointedPart } from './RecordPointer'
 import { kindLabel } from './recordLabels'
 import { useRecords } from './projectQueries'
-import { RecordArchive } from './RecordArchive'
+import { RecordArchive, useArchivedReveal } from './RecordArchive'
 
 /** 넓게 보기로 넘어갈 때의 종류 필터: 하나만 골랐으면 그 종류, 아니면 전체 */
 const tabFilter = (kinds: ReadonlySet<SideKind>): PanelFilter => kinds.size === 1 ? [...kinds][0]! : '전체'
@@ -76,6 +76,11 @@ export function RecordsPanel({ rid, target, firstPartOf, onOpenPdf, placeOf }: {
     setKinds((current) => inSideKinds(entry, current) ? current : new Set(SIDE_KINDS))
     if (isDoneRecord(entry)) setDoneOpen(true)
   }, [slot.active, slot.file, files, project, target.target])
+  // 검색에서 고른 보관 기록 (11/29): 「보관」은 종류를 거르지 않을 때만 보이므로 필터를 푼다
+  const archivedWant = useArchivedReveal()
+  useEffect(() => {
+    if (archivedWant && archivedWant.rid === rid && (project || archivedWant.target === target.target)) setKinds((current) => current.size === SIDE_KINDS.length ? current : new Set(SIDE_KINDS))
+  }, [archivedWant, rid, project, target.target])
   // 묶음 없이 한 목록 (11/28): 내 차례, 고정한 것, 나머지, 그리고 맨 아래 접힌 완료
   const flat = useMemo(() => flatRecords(shown, kinds, order), [shown, kinds, order])
   const everything = useMemo(() => flatRecords(shown, new Set(SIDE_KINDS)), [shown])

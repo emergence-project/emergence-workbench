@@ -39,6 +39,7 @@ const GROUP_KIND: Record<Group, string> = {
 const GROUP_OF: Record<SearchItem['kind'], Group> = {
   project: '프로젝트', card: '주제', note: '노트', part: '노트', statement: '노트', concept: '개념노트', paper: '문헌노트', person: '사람',
 }
+const RECORDS_FIRST = 6, RECORDS_MORE = 30
 /** 기록 종류의 기호 (기록 카드와 같다) */
 const RECORD_ICON: Record<string, ReactNode> = { 메모: Icon.memo, 코멘트: Icon.memo, '할 일': Icon.todo, 질문: Icon.ask, 지시: Icon.send }
 
@@ -93,10 +94,14 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
   const concepts = resultsForQuery(conceptSearch, q.trim(), library)
   // 기록은 서버에서 찾는다 (목록에 넣으면 수천 개일 때 커진다). 보관한 기록은 「보관 포함」을 켰을 때만 (11/29)
   const [withArchive, setWithArchive] = useState(false)
-  const recordKey = q.trim() ? `${withArchive ? 'a' : '-'}${q.trim()}` : ''
-  const [recordSearch, setRecordSearch] = useState<QueryResults<RecordHit> & { archived: number }>({ query: '', status: 'idle', items: [], archived: 0 })
+  // 처음 6개, 「n개 더 보기」를 누르면 30개까지 (찾는 말을 바꾸면 다시 6개)
+  const [recordLimit, setRecordLimit] = useState(RECORDS_FIRST)
+  const recordKey = q.trim() ? `${withArchive ? 'a' : '-'}${recordLimit}:${q.trim()}` : ''
+  const [recordSearch, setRecordSearch] = useState<QueryResults<RecordHit> & { archived: number; total: number }>({ query: '', status: 'idle', items: [], archived: 0, total: 0 })
   const records = resultsForQuery(recordSearch, recordKey, true)
-  const archivedMatches = recordSearch.query === recordKey ? recordSearch.archived : 0
+  const fresh = recordSearch.query === recordKey
+  const archivedMatches = fresh ? recordSearch.archived : 0
+  const moreRecords = fresh ? recordSearch.total - recordSearch.items.length : 0
   const [active, setActive] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -118,15 +123,15 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
 
   useEffect(() => {
     const term = q.trim()
-    if (!term) { setRecordSearch({ query: '', status: 'idle', items: [], archived: 0 }); return }
-    const key = `${withArchive ? 'a' : '-'}${term}`
+    if (!term) { setRecordSearch({ query: '', status: 'idle', items: [], archived: 0, total: 0 }); return }
+    const key = `${withArchive ? 'a' : '-'}${recordLimit}:${term}`
     let alive = true
     const timer = window.setTimeout(() => {
-      searchApi.records(term, withArchive).then((r) => { if (alive) setRecordSearch({ query: key, status: 'ready', items: r.items, archived: r.archived }) })
-        .catch(() => { if (alive) setRecordSearch({ query: key, status: 'error', items: [], archived: 0 }) })
+      searchApi.records(term, withArchive, recordLimit).then((r) => { if (alive) setRecordSearch({ query: key, status: 'ready', items: r.items, archived: r.archived, total: r.total }) })
+        .catch(() => { if (alive) setRecordSearch({ query: key, status: 'error', items: [], archived: 0, total: 0 }) })
     }, 120)
     return () => { alive = false; window.clearTimeout(timer) }
-  }, [q, withArchive])
+  }, [q, withArchive, recordLimit])
 
   const libRid = rid ?? catalog?.find((x) => x.kind === 'project')?.rid ?? null
   const groups = useMemo(() => {
@@ -198,7 +203,7 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
             {Icon.search}
             <input ref={inputRef} autoFocus value={q} placeholder={t('모든 프로젝트의 주제·노트·기록·개념노트·문헌노트·사람·화면과 소개 찾기', 'Search topics, notes, records, concept notes, literature notes, people, screens and About in all projects')} aria-label={t('찾을 말', 'Search term')}
               role="combobox" aria-expanded aria-controls="sr-list" aria-activedescendant={flat[sel] ? `sr-${sel}` : undefined}
-              onChange={(e) => { setQ(e.target.value); setActive(0) }} onKeyDown={key} />
+              onChange={(e) => { setQ(e.target.value); setActive(0); setRecordLimit(RECORDS_FIRST) }} onKeyDown={key} />
           </label>
           {/* 필터 칩 (.memo-chip · 켜면 .on): 보관으로 옮긴 기록도 찾는다. 끈 채로 보관에서 맞은 것이 있으면 툴팁이 수를 알린다 */}
           <button type="button" className={`memo-chip sr-archive tip-end${withArchive ? ' on' : ''}`} aria-pressed={withArchive} data-ui="보관 포함"
@@ -210,7 +215,12 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
             : !flat.length && concepts.status !== 'pending' && concepts.status !== 'error' && records.status !== 'pending' ? <p className="empty sr-empty">{q.trim() ? t(`"${q.trim()}"${josa(q, '과')} 맞는 것이 없습니다`, `Nothing matches "${q.trim()}"`) : t('찾을 말을 적으세요', 'Type something to search')}</p>
             : groups.map((g) => (
               <div key={g.group} className="sr-group">
-                <div className="sr-head">{GROUP_NAME[g.group]}</div>
+                <div className="sr-head">{GROUP_NAME[g.group]}
+                  {/* 기록은 보일 수만 받는다: 더 맞은 것이 있으면 수와 「더 보기」(한 번, 30개까지). 그 뒤로는 찾는 말을 더 적는다 */}
+                  {g.group === '기록' && moreRecords > 0 && (recordLimit === RECORDS_FIRST
+                    ? <button type="button" className="a sr-more" data-ui="기록 더 보기" onClick={() => { setRecordLimit(RECORDS_MORE); inputRef.current?.focus() }}>{t(`${moreRecords}개 더 보기`, `Show ${moreRecords} more`)}</button>
+                    : <span className="sr-more" title={t('찾을 말을 더 적으면 좁혀집니다', 'Type more words to narrow it down')}>{t(`${moreRecords}개 더`, `${moreRecords} more`)}</span>)}
+                </div>
                 {g.hits.map((h) => {
                   const i = ++n
                   return (
@@ -226,6 +236,7 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
               </div>
             ))}
           {records.status === 'error' && <p className="empty sr-empty">{t('기록을 찾지 못했습니다. 찾을 말을 다시 적어 주세요', 'Couldn\'t search records. Try typing again')}</p>}
+          {records.status === 'pending' && concepts.status !== 'pending' && !flat.length && <p className="empty sr-empty">{t('기록 찾는 중…', 'Searching records…')}</p>}
           {concepts.status === 'pending' && <p className="empty sr-empty">{t('개념노트 찾는 중…', 'Searching concept notes…')}</p>}
           {concepts.status === 'error' && <p className="empty sr-empty">{t('개념노트를 찾지 못했습니다. 찾을 말을 다시 적어 주세요', 'Couldn\'t search concept notes. Try typing again')}</p>}
           {failed && <p className="empty sr-empty">{t('프로젝트 노트 목록을 읽지 못했습니다. 개념노트와 화면만 찾습니다', 'Couldn\'t read project notes. Searching only concept notes and screens')}</p>}

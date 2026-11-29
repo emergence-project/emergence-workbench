@@ -80,5 +80,16 @@ export function searchRecords(places: RecordPlace[], q: string, opts: { archived
     }
   }
   found.sort((a, b) => a.score - b.score || b.hit.id.localeCompare(a.hit.id))
-  return { items: found.slice(0, limit).map((f) => f.hit), total: found.length, archived: archivedCount }
+  return { items: pick(found.map((f) => f.hit), limit), total: found.length, archived: archivedCount }
+}
+
+/**
+ * 보일 것 고르기: 보관한 기록은 늘 뒤에 서므로, 「보관 포함」을 켜고도 보관에서 맞은 것이 하나도 안 보이지 않게
+ * 보관 몫(보일 수의 1/3, 적어도 하나)을 남긴다. 한쪽이 모자라면 남은 자리는 다른 쪽이 쓴다. 순서는 보관 안 한 것, 보관한 것
+ */
+export function pick(hits: RecordHit[], limit: number): RecordHit[] {
+  const live = hits.filter((h) => !h.archived), old = hits.filter((h) => h.archived)
+  const oldRoom = Math.min(old.length, Math.max(1, Math.floor(limit / 3)), limit)
+  const liveShown = live.slice(0, limit - oldRoom)
+  return [...liveShown, ...old.slice(0, limit - liveShown.length)]
 }

@@ -12,14 +12,22 @@ import { recordDate } from './recordsPanelHelpers'
 
 const archiveKey = (rid: string) => [...qk.records(rid), 'archive'] as const
 
-// 보관한 기록 하나를 보여 달라 (전역 검색에서 「보관」 기록을 고를 때, 11/29): 그 곳의 「보관」을 펼치고 그 줄로 내려가 잠깐 표시한다
+// 보관한 기록 하나를 보여 달라 (전역 검색에서 「보관」 기록을 고를 때, 11/29): 그 곳의 「보관」을 펼치고 그 줄로 내려가 잠깐 표시한다.
+// 몇 초 안에 보이지 못하면(그 곳을 열지 못함 등) 버린다: 나중에 다른 곳을 열 때 갑자기 펼쳐지지 않게
+const REVEAL_MS = 5000
 let pending: { rid: string; target: string; id: string } | null = null
+let expire: number | undefined
 const listeners = new Set<() => void>()
+const notify = () => listeners.forEach((f) => f())
 export function revealArchived(rid: string, target: string, id: string) {
   pending = { rid, target, id }
-  listeners.forEach((f) => f())
+  window.clearTimeout(expire)
+  expire = window.setTimeout(() => { pending = null; notify() }, REVEAL_MS)
+  notify()
 }
-const usePending = () => useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f) } }, () => pending)
+/** 지금 보여 달라는 보관 기록 (기록 칸이 종류 필터를 풀 때도 읽는다) */
+export const useArchivedReveal = () => useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f) } }, () => pending)
+const usePending = useArchivedReveal
 
 /** target을 주면 그 대상의 보관한 기록만 보인다 (정리는 늘 프로젝트 전체) */
 export function RecordArchive({ rid, target, onChanged }: { rid: string; target?: string; onChanged(): void }) {
