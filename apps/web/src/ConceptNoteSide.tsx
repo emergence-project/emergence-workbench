@@ -147,7 +147,8 @@ export function ConceptSidePanel({ id, info, rid, project, doc, slot, onChanged,
       {(editing || (links?.out.length ?? 0) > 0 || (links?.missing.length ?? 0) > 0) && <section>
         <h2 className="rs-label">{t('이 노트가 가리키는 개념', 'Concepts this note links to')}</h2>
         {chips(links?.out ?? [])}
-        {(links?.missing.length ?? 0) > 0 && <p className="muted" title={t('이 이름의 개념노트가 아직 없습니다', 'No concept note with this name yet')}>{t('노트 없는 링크', 'Links without a note')}: {links!.missing.join(', ')}</p>}
+        {/* 이름을 누르면 「아직 없는 노트」 화면 (11/30 결정 2 B) */}
+        {(links?.missing.length ?? 0) > 0 && <p className="muted">{t('노트 없는 링크', 'Links without a note')}: {links!.missing.map((n, i) => <span key={n}>{i > 0 && ', '}<button className="a" data-ui="노트 없는 링크" data-tip={t('이 이름의 개념노트가 아직 없습니다', 'No concept note with this name yet')} onClick={(ev) => { ev.stopPropagation(); go(rid ? { page: 'concept', rid, id: n } : { page: 'library', topic: n }) }}>{n}</button></span>)}</p>}
       </section>}
       {/* 확장이 낸 절은 본체 절 아래에 (자리 info-section, docs/design-system.md 6절 「확장의 자리」) */}
       <PluginInfoSections at={{ scope: 'concept', id, ...(rid && { rid }) }} frame={(f) => (

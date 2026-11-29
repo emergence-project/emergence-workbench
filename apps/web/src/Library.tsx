@@ -4,6 +4,7 @@ import { api, type CompileResult, knowledgeApi, latexApi, topicKey, type Knowled
 import { useQuery } from '@tanstack/react-query'
 import { qk } from './queries'
 import { ConceptNoteView, useKnowledge } from './ConceptNotes'
+import { MissingConcept } from './MissingConcept'
 import { KnowledgeHome } from './KnowledgeHome'
 import { Editor, type EditorHandle } from './Editor'
 import { KnowledgeMap, STATUS_NAME } from './KnowledgeMap'
@@ -195,7 +196,8 @@ export function LibraryPage({ info, topic, rightOpen = true, onChanged, onSaved 
   const { data, error } = useKnowledge(info)
   const topics = data?.topics ?? []
   // 주소의 topic은 주제 key, 또는 개념노트 id (사이드바는 색인에서 id로 연다)
-  const sel = topic ? topics.find((t) => t.key === topic) ?? topics.find((t) => t.concept?.id === topic) : undefined
+  // 없는 이름의 링크는 그 이름 그대로 온다: 다른 이름으로 맞는 주제가 있으면 그것을, 없으면 「아직 없는 노트」 화면 (11/30)
+  const sel = topic ? topics.find((t) => t.key === topic) ?? topics.find((t) => t.concept?.id === topic) ?? topics.find((t) => t.names.includes(topicKey(topic))) : undefined
 
   if (!info?.path) return <NoLibrary loading={!info} />
   if (!topic) return <KnowledgeHome info={info} rightOpen={rightOpen} onChanged={onChanged} onSaved={onSaved} />
@@ -203,7 +205,9 @@ export function LibraryPage({ info, topic, rightOpen = true, onChanged, onSaved 
     <main className="kn-page" data-ui="지식">
       {error && <div className="banner danger">{t('개념노트 목록을 읽지 못했습니다', 'Could not read the concept note list')}: {error}</div>}
       <section className="lib-view" data-ui="지식 보기">
-        {!sel ? <div className="empty center">{data ? t('이 개념노트를 찾지 못했습니다. 왼쪽 목록에서 고르세요.', 'Concept note not found. Pick one from the list on the left.') : error ? t('목록을 읽지 못해 이 개념노트를 열 수 없습니다.', 'The list could not be read, so this concept note cannot be opened.') : t('읽는 중…', 'Loading…')}</div>
+        {!sel ? data ? <MissingConcept key={topic} name={topic} info={info} onChanged={onChanged}
+            renderNote={(id) => <ConceptNoteView key={id} id={id} info={info} rightOpen={rightOpen} tocOwner={`knowledge/${id}`} onChanged={onChanged} onSaved={onSaved} />} />
+          : <div className="empty center">{error ? t('목록을 읽지 못해 이 개념노트를 열 수 없습니다.', 'The list could not be read, so this concept note cannot be opened.') : t('읽는 중…', 'Loading…')}</div>
           : sel.concept?.format === 'md' ? <ConceptNoteView key={sel.concept.id} id={sel.concept.id} info={info} rightOpen={rightOpen} tocOwner={`knowledge/${sel.concept.id}`} onChanged={onChanged} onSaved={onSaved} />
           : sel.concept ? <LibraryNoteEditor key={sel.concept.id} kind="concept" id={sel.concept.id} info={info} onChanged={onChanged} onSaved={onSaved} />
           : sel.study ? <ReadOnlyMd key={sel.key} load={() => api.studyNote(sel.study!.path)} path={t(`Study: ${sel.study.path} · 아직 옮기지 않음 (읽기만)`, `Study: ${sel.study.path} · Not moved yet (read only)`)} onClick={(e) => followLink(e, topics)} />
@@ -240,7 +244,7 @@ function followLink(e: React.MouseEvent, topics: KnowledgeTopic[]) {
   if (!target) return
   const k = topicKey(target)
   const hit = topics.find((x) => x.names.includes(k))
-  if (hit) go({ page: 'library', topic: hit.key })
+  go({ page: 'library', topic: hit ? hit.key : target })
 }
 
 /** Study·Topic Review 원문 (읽기만, Obsidian처럼 그린다) */

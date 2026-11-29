@@ -52,6 +52,20 @@ export function firstParagraph(text: string): string | undefined {
   return undefined
 }
 
+/** 첫 문단의 첫 문장 (수식 $…$ 안의 마침표는 끝이 아니다). 수식 밖의 굵게 · 기울임 · 코드 표시는 뺀다. 길면 자른다. 없으면 빈 글 */
+export function firstSentence(paragraph: string | undefined): string {
+  if (!paragraph) return ''
+  let math = false
+  let end = paragraph.length
+  for (let i = 0; i < paragraph.length; i++) {
+    const c = paragraph[i]!
+    if (c === '$') math = !math
+    else if (!math && '.!?。'.includes(c) && (i + 1 === paragraph.length || /\s/.test(paragraph[i + 1]!))) { end = i + 1; break }
+  }
+  const s = paragraph.slice(0, end).split('$').map((part, i) => (i % 2 ? part : part.replace(/\*\*|__|`/g, '').replace(/(^|\W)[*_](\S(?:.*?\S)?)[*_](?=\W|$)/g, '$1$2'))).join('$').trim()
+  return s.length > 160 ? `${s.slice(0, 157).trimEnd()}…` : s
+}
+
 function frontmatter(raw: string): Record<string, unknown> {
   const f = frontMatter(raw)
   if (!f) return {}

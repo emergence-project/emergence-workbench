@@ -9,7 +9,7 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { CONCEPTS_DIR, MEMO_SUFFIX, checkStateOf, EMPTY_NOTE, hasSource, inlineCites, metaOf, splitFrontmatter, unfinishedReasons } from './conceptNotes.js'
 import { parseBib } from './materials.js'
-import { parseKnowledgeMarkdown, topicKey, wikiTargets, type Parsed } from './knowledge.js'
+import { firstSentence, parseKnowledgeMarkdown, topicKey, wikiTargets, type Parsed } from './knowledge.js'
 
 /**
  * 개념노트 색인 (2026-10-04, 노트가 수만 개가 되어도).
@@ -63,7 +63,8 @@ export interface ListQuery {
 // 8: 라이브러리 목록과 지식 메타자료(note_details)를 같은 파일 읽기로 보관 (L4). 목록용 notes 표는 작게 유지한다.
 // 9: ordered note–subject IDs and subjects.yaml-driven classification (L5).
 // 10: 인용 키(cites) — bib에 없는 키 점검 (2026-10-08)
-const SCHEMA = 10
+// 11: 한 줄 요약(summary) — 없는 개념노트 화면의 「비슷한 노트」 (2026-11-30)
+const SCHEMA = 11
 
 export class ConceptIndex {
   private db: DatabaseSync
@@ -84,7 +85,7 @@ export class ConceptIndex {
       this.db.exec(`
         CREATE TABLE notes (id TEXT PRIMARY KEY, key TEXT NOT NULL, title TEXT NOT NULL, subject TEXT NOT NULL, aliases TEXT NOT NULL,
           unfinished TEXT NOT NULL, is_unfinished INTEGER NOT NULL, is_empty INTEGER NOT NULL, checked TEXT NOT NULL,
-          locked INTEGER NOT NULL, mtime REAL NOT NULL, size INTEGER NOT NULL, has_source INTEGER NOT NULL, sources INTEGER NOT NULL, subjects TEXT NOT NULL);
+          locked INTEGER NOT NULL, mtime REAL NOT NULL, size INTEGER NOT NULL, has_source INTEGER NOT NULL, sources INTEGER NOT NULL, subjects TEXT NOT NULL, summary TEXT NOT NULL);
         CREATE TABLE index_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE note_subjects (note TEXT NOT NULL, subject TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY(note, subject));
         CREATE INDEX note_subjects_path ON note_subjects(subject, note);
@@ -176,7 +177,7 @@ export class ConceptIndex {
       'DELETE FROM fts WHERE rowid = (SELECT rowid FROM notes WHERE id = ?)',
       'DELETE FROM note_subjects WHERE note = ?', 'DELETE FROM notes WHERE id = ?', 'DELETE FROM note_details WHERE id = ?', 'DELETE FROM names WHERE id = ?', 'DELETE FROM links WHERE src = ?', 'DELETE FROM cites WHERE src = ?',
     ].map((s) => this.db.prepare(s))
-    const insNote = this.db.prepare('INSERT INTO notes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    const insNote = this.db.prepare('INSERT INTO notes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     const insSubject = this.db.prepare('INSERT INTO note_subjects VALUES (?,?,?)')
     const insDetails = this.db.prepare('INSERT INTO note_details VALUES (?,?,?)')
     const insName = this.db.prepare('INSERT INTO names VALUES (?,?,?)')
@@ -215,7 +216,7 @@ export class ConceptIndex {
           empty: unf.includes(EMPTY_NOTE), study: meta.study, mtime: c.mtime, hash: hashOf(raw), format: 'md', unfinished: unf, checked, locked: meta.locked }
         const knowledge = parseKnowledgeMarkdown(raw, c.mtime, c.size, fm)
         const { lastInsertRowid } = insNote.run(c.id, key, meta.title, subject, JSON.stringify(meta.aliases), JSON.stringify(unf), unf.length ? 1 : 0,
-          unf.includes(EMPTY_NOTE) ? 1 : 0, checked, meta.locked ? 1 : 0, c.mtime, c.size, hasSource(meta, body) ? 1 : 0, cites.size, JSON.stringify(ids))
+          unf.includes(EMPTY_NOTE) ? 1 : 0, checked, meta.locked ? 1 : 0, c.mtime, c.size, hasSource(meta, body) ? 1 : 0, cites.size, JSON.stringify(ids), firstSentence(knowledge.summary))
         for (const k of cites) insCite.run(c.id, k)
         ids.forEach((id, position) => insSubject.run(c.id, id, position))
         insDetails.run(c.id, JSON.stringify(library), JSON.stringify(knowledge))
@@ -431,6 +432,41 @@ export class ConceptIndex {
     return r ? rowOf(r) : null
   }
 
+  /** 이 이름을 본문 [[링크]] · 머리말 related로 가리키는 노트 (없는 개념노트 화면의 「가리키는 곳」) */
+  linkers(name: string): ConceptRow[] {
+    const key = topicKey(name)
+    if (!key) return []
+    this.refresh()
+    const rows = this.db.prepare('SELECT n.* FROM notes n WHERE n.id IN (SELECT src FROM links WHERE key = ?) ORDER BY n.title COLLATE NOCASE, n.id').all(key) as Record<string, unknown>[]
+    return rows.map(rowOf)
+  }
+
+  /**
+   * 이름 · 다른 이름이 비슷한 노트 (없는 개념노트 화면의 「비슷한 노트」): 세 글자 이상인 낱말은 trigram 전문 검색(제목 · 다른 이름 칸만, 잘 맞는 순),
+   * 두 글자 낱말(한글 두 글자 등)은 이름 key에 든 것(한 글자는 보지 않는다). 빈 노트도 넣는다(이름을 고르려는 것이라).
+   */
+  similar(name: string, limit = 5): ConceptRow[] {
+    const words = [...new Set(name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean))]
+    if (!words.length) return []
+    this.refresh()
+    const max = Math.max(1, Math.min(limit, 20))
+    const found = new Map<string, Record<string, unknown>>()
+    const long = words.filter((w) => [...w].length >= 3)
+    if (long.length) {
+      const match = `{title aliases} : (${long.map((w) => `"${w.replace(/"/g, '""')}"`).join(' OR ')})`
+      const rows = this.db.prepare('SELECT n.* FROM fts JOIN notes n ON n.rowid = fts.rowid WHERE fts MATCH ? ORDER BY bm25(fts), n.title COLLATE NOCASE LIMIT ?').all(match, max) as Record<string, unknown>[]
+      for (const r of rows) found.set(r.id as string, r)
+    }
+    for (const w of words.filter((x) => [...x].length === 2)) {
+      if (found.size >= max) break
+      const k = topicKey(w)
+      if (!k) continue
+      const rows = this.db.prepare('SELECT DISTINCT n.* FROM names m JOIN notes n ON n.id = m.id WHERE m.key LIKE ? ORDER BY n.title COLLATE NOCASE LIMIT ?').all(`%${k}%`, max) as Record<string, unknown>[]
+      for (const r of rows) if (found.size < max) found.set(r.id as string, r)
+    }
+    return [...found.values()].map(rowOf)
+  }
+
   /** 노트 수 */
   count(): number {
     this.refresh()
@@ -502,6 +538,7 @@ function rowOf(r: Record<string, unknown>): ConceptRow {
     unfinished: JSON.parse(r.unfinished as string) as string[],
     checked: r.checked as ConceptRow['checked'],
     locked: r.locked === 1,
+    ...(typeof r.summary === 'string' && r.summary && { summary: r.summary }),
   }
 }
 
