@@ -217,7 +217,7 @@ export function AppUpdateRail() {
       <a className="rail-btn rail-update tip-right ready" data-ui="새 버전 버튼" href={s.release.download ?? s.release.url} target="_blank" rel="noreferrer" aria-label={label}
         data-tip={t(`${label}: 눌러서 설치 파일을 받고 실행하면 바뀝니다 (설정과 프로젝트는 그대로)`, `${label}: click to download the installer and run it (settings and projects stay)`)}>
         {Icon.update}
-        <span className="rail-update-dot" aria-hidden />
+        <span className="turn-dot rail-update-dot" aria-hidden />
       </a>
     )
   }
@@ -230,7 +230,7 @@ export function AppUpdateRail() {
     return (
       <button className="rail-btn rail-update tip-right ready" data-ui="새 버전 버튼" data-tip={t(`${label}: ${why}. 눌러서 새 화면 읽기 (적던 글이 있으면 자동으로 새로 고치지 않습니다)`, `${label}: ${why}. Click to load the new screens (it does not reload by itself while you have unsent text)`)} aria-label={label} onClick={() => location.reload()}>
         {Icon.update}
-        <span className="rail-update-dot" aria-hidden />
+        <span className="turn-dot rail-update-dot" aria-hidden />
       </button>
     )
   }
@@ -251,7 +251,7 @@ export function AppUpdateRail() {
     <button className={`rail-btn rail-update tip-right${ok && !s.error && !s.failed ? ' ready' : ''}${busy ? ' busy' : ''}`} data-ui="새 버전 버튼" data-tip={tip} aria-label={label} disabled={busy}
       onClick={() => { if (ok && !s.error && !s.failed && st?.waitingAgents === undefined) void runAppUpdate(); else go({ page: 'settings' }) }}>
       {Icon.update}
-      {!busy && <span className="rail-update-dot" aria-hidden />}
+      {!busy && <span className="turn-dot rail-update-dot" aria-hidden />}
     </button>
   )
 }
@@ -318,7 +318,7 @@ export function AppUpdate() {
         <div className="set-row" data-ui="새 버전 피드백">
           <div style={{ minWidth: 0 }}>
             <div className="set-name">{t(`처리된 피드백 ${status.resolved.length}건`, `Handled feedback: ${status.resolved.length}`)}</div>
-            <ul className="set-desc" style={{ margin: 0, paddingLeft: 18, maxWidth: 'none' }}>
+            <ul className="set-desc update-list">
               {status.resolved.map((r) => <li key={r.key}><b>{stateText(r.state)}</b> · {r.text}{r.note && <div className="muted">{r.note}</div>}</li>)}
             </ul>
           </div>
@@ -326,7 +326,7 @@ export function AppUpdate() {
       )}
       {status && status.incoming.length > 0 && (
         <div className="set-row" data-ui="새 버전 내용">
-          <ul className="set-desc" style={{ margin: 0, paddingLeft: 18, maxWidth: 'none' }}>
+          <ul className="set-desc update-list">
             {status.incoming.map((c, i) => <li key={i}>{c}</li>)}
             {status.behind > status.incoming.length && <li>{t(`외 ${status.behind - status.incoming.length}개`, `+${status.behind - status.incoming.length} more`)}</li>}
           </ul>
