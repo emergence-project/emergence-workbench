@@ -148,16 +148,20 @@ export const DEFAULT_SCREENS = [
   ['about-answers', '#/about/feedback/answers', '유형과 답'],
   // 소개 › 단축키와 파일 위치의 「다른 앱에 옮기기」 (11/19): 이식 안내서 docs/ports 목록과 소개 동기화
   ['about-ports', '#/about/reference/ports', '다른 앱에 옮기기'],
-  // 기능 소개 절 맨 아래의 이식 안내서 줄 (11/19): 에이전트 대화 절 → docs/ports/agent-chat.md
-  ['about-port-link', '#/about/agents/conversations', '이식 안내서'],
   // 소개 › 연구 (11/27 "추천대로"): 연구 중인 기능과 실험 표 · 에이전트 규칙 표(대상 × 방식, 결정 필요 줄만 주황으로 펼침)
   ['about-research', '#/about/research', '실험과 판정'],
   ['about-rules', '#/about/rules', '규칙 목록'],
+  // 기능 소개 절의 이식 안내서 줄 (11/19, 11/30부터 정보 칸의 「구현」 절. 오른쪽 칸을 열므로 칸 없이 찍는 소개 그림들 뒤에): 에이전트 대화 절 → docs/ports/agent-chat.md
+  ['about-port-link', '#/about/agents/conversations', '이식 안내서', '+맥락 칸 켜고 끄기'],
+  // 11/30 정보 칸의 기본정보(「화면 결정 모음」 8a): 기능 절(구현 파일 · MCP)과 참조 절(종류 · 확인만), 다크. 이력은 머리줄 시계를 켜야 보인다
+  ['about-info', '#/about/project/edits', '소개 정보', '+맥락 칸 켜고 끄기'],
+  ['about-info-ref', '#/about/layout/structure', '소개 정보', '+맥락 칸 켜고 끄기'],
+  ['dark-about-info', '#/about/project/edits', '소개 정보', '+맥락 칸 켜고 끄기'],
   // 소개 오른쪽 사이드바 (11/20 시안 2 · 3절, 11/24부터 앱 오른쪽 사이드바의 정보 갈래, 11/29부터 머리줄 「정보」와 보기 단추 이력 · 수정): 상단바 단추로 열고 이력 표의 첫 줄을 누르면 그 절로 가서 바꾼 문장에 하이라이트, 줄 아래 요약.
   // 그다음 「수정」 탭에서 개요 절의 첫 문단을 고른 모습. 사이드바와 탭이 기억되므로 소개 화면 맨 끝
   // 11/20: 카드의 「고칠 점」을 눌러 카드 바로 아래에 고칠 점 칸을 펼친 모습 (요약 줄의 💬는 커밋 본문이 있어야 보여, 얕게 받는 CI에는 없다).
   // 카드는 날짜 글자를 누른다: CI에는 제목이 없어 카드 가운데가 「맞아요」라 절 전체가 확인함이 되었다
-  ['about-check-history', '#/about/principles', '이력 표', ['+맥락 칸 켜고 끄기', '[data-ui="이력 표"] [data-ui="고친 업데이트"] .about-hist-top .muted','[data-ui="이력 표"] [data-ui="고칠 점"]']],
+  ['about-check-history', '#/about/principles', '이력 표', ['+맥락 칸 켜고 끄기', '+이력 보기', '[data-ui="이력 표"] [data-ui="고친 업데이트"] .about-hist-top .muted','[data-ui="이력 표"] [data-ui="고칠 점"]']],
   ['about-fix', '#/about', '소개 고치기', ['[data-ui="소개 사이드바 갈래"] button:is([aria-label="수정"], [aria-label="Edit"])', '[data-ui="정의"] .about-lead']],
   ['settings', '#/settings', '설정'],
   // 설정 › 계정 (10/21): 시작 준비 (꼭 할 것 · 선택)
@@ -273,6 +277,8 @@ export const PHONE_SCREENS = [
   ['phone-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 본문'],
   ['phone-feedback', '#/feedback', '피드백 표'],
   ['phone-knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
+  // 소개 절과 상단바 단추로 연 정보 칸의 기본정보 (11/30): 폰은 오른쪽 칸이 본문 아래에 온다
+  ['phone-about', '#/about/project/edits', '소개 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
   // 메모 시트는 주소만 바꿔서는 닫히지 않아 뒤 화면을 덮는다: 맨 끝에 둔다
   ['phone-memo', '#/projects/{rid}', '폰 메모 시트', '[data-ui="폰 메모 버튼"]'],
 ]

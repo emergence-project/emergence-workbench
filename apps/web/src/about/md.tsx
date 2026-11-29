@@ -58,6 +58,7 @@ export function mdSection(key: string): { ko: AboutSection; en: AboutSection } {
     ...(m[lang].decisions.length && { decisions: items(m[lang].decisions) }),
     ...(m.code.length && { code: m.code }),
     ...(m.mcp.length && { mcp: m.mcp }),
+    kind: m.kind,
   })
   return { ko: one('ko'), en: one('en') }
 }

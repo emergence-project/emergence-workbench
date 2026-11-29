@@ -1267,5 +1267,10 @@
   "비슷한 노트": "Similar notes",
   "비슷한 노트 줄": "Similar note row",
   "링크를 이 노트로": "Link to this note",
-  "노트 없는 링크": "Link without a note"
+  "노트 없는 링크": "Link without a note",
+  "소개 정보": "About info",
+  "기본정보": "Basic info",
+  "파일": "File",
+  "이력 열기": "Open history",
+  "고친 때": "Last changed"
 }
