@@ -3,8 +3,8 @@ import test from 'node:test'
 import { checkExperiments, globRe, resolve, specifiers } from './check-experiments.mjs'
 
 const exp = (code, extra = {}) => ({ id: 'demo', kind: 'experiment', review: '2030-01-01', verdict: 'watch', code, ...extra })
-const run = (rules, sources) => checkExperiments({
-  registry: { rules }, files: Object.keys(sources), read: (p) => sources[p],
+const run = (rules, sources, extra = {}) => checkExperiments({
+  registry: { rules }, files: Object.keys(sources), read: (p) => sources[p], ...extra,
 })
 
 test('무늬: *는 / 밖의 글자만', () => {
@@ -46,11 +46,16 @@ test('낡은 지도: 부르지 않는 이음매 · 파일 없는 무늬', () => 
 test('날짜는 보지 않는다: 다시 볼 날이 지났거나 없어도 통과하고, 울타리는 그대로 본다', () => {
   const sources = { 'src/feat.ts': '', 'src/other.ts': "import './feat'" }
   const code = { owns: ['src/feat.ts'], seams: ['src/other.ts'] }
-  assert.deepEqual(run([exp(code, { review: '2020-01-01' })], sources), [])
-  assert.deepEqual(run([exp(code, { review: undefined })], sources), [])
-  const fails = run([exp({ owns: ['src/feat.ts'], seams: [] }, { review: '2020-01-01' })], sources)
+  // 예전 구현이 받던 today · warnings를 넘겨도 날짜를 보지 않는다 (넘기지 않으면 예전 구현도 통과해서 되살아난 날짜 판정을 잡지 못한다)
+  const warnings = []
+  const dated = { today: '2026-11-29', warnings }
+  assert.deepEqual(run([exp(code, { review: '2020-01-01' })], sources, dated), [])
+  assert.deepEqual(run([exp(code, { review: '2026-12-01' })], sources, dated), [])
+  assert.deepEqual(run([exp(code, { review: undefined })], sources, dated), [])
+  const fails = run([exp({ owns: ['src/feat.ts'], seams: [] }, { review: '2020-01-01' })], sources, dated)
   assert.equal(fails.length, 1)
   assert.match(fails[0], /src\/other\.ts가 src\/feat\.ts을 부릅니다/)
+  assert.deepEqual(warnings, [])
 })
 
 test('울타리가 없는 실험 · 규칙은 보지 않는다', () => {
