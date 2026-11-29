@@ -19,6 +19,9 @@
   .ws-pane { flex: 1; }
   .ws-pane:has(~ .ws-pane.focused), .ws-pane.focused ~ .ws-pane { display: none; }
   .ws-divider { display: none; }
+  /* 패널이 하나뿐이라 두 패널 단추를 두지 않고, 탭이 없는 탭 바도 숨긴다 (11/29) */
+  .ws-split { display: none; }
+  .ws-tabs-wrap:not(:has(.ws-tab)) { display: none; }
   .ws-ctx { position: absolute; inset: 0; z-index: var(--z-overlay); }
 
   /* 상단바: 위치 표시가 버튼을 밀어내지 않게 */
@@ -69,8 +72,8 @@
 .ph-tab.on { color: var(--text); font-weight: var(--fw-strong); }
 .ph-tab-icon { position: relative; display: grid; place-items: center; width: 24px; height: 24px; }
 .ph-tab-icon svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.ph-n { position: absolute; top: calc(-1 * var(--sp-1)); left: 15px; min-width: 16px; height: 16px; padding: 0 var(--sp-1); border-radius: var(--r-pill); background: var(--s-blocked); color: var(--on-color);
-  font-size: var(--fs-2xs); font-weight: var(--fw-strong); line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+/* 탭 아이콘 위 내 차례 수: 모양은 .rail-count, 여기에는 자리만 */
+.ph-n { position: absolute; top: calc(-1 * var(--sp-1)); left: 15px; }
 
 /* 내 차례 (phone/PhoneTurns.tsx): 종류마다 묶은 카드, 카드를 누르면 아래에서 올라오는 시트 */
 /* 아래 여백: 목록 끝까지 내리면 마지막 카드가 ＋ 메모 버튼(탭 바 위 sp-4에 떠 있음) 위로 올라오게. 버튼이 없는 대화 목록은 그대로 */
@@ -115,7 +118,6 @@
 .ph-pc-head { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ph-pc-head .ph-title { flex: 1; min-width: 0; }
 .ph-swatch { flex: none; width: 10px; height: 10px; border-radius: var(--r-xs); }
-.ph-turn-n { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--s-blocked); font-size: var(--fs-sm); font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; }
 .ph-counts { display: inline-flex; gap: var(--sp-2); font-variant-numeric: tabular-nums; }
 .ph-counts > span { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .ph-nav { display: grid; gap: var(--sp-1); }

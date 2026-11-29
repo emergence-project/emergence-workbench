@@ -77,7 +77,6 @@ button.a { text-align: inherit; }
 .side-resize:hover, body.resizing .side-resize { background: var(--line-strong); }
 .side-top { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-3) var(--sp-2); font-weight: var(--fw-title); }
 .side-scroll { overflow: auto; min-height: 0; padding: 0 var(--sp-2) var(--sp-3); flex: 1; }
-.group-label { font-size: var(--fs-xs); color: var(--text-3); padding: var(--sp-3) var(--sp-2) var(--sp-1); display: flex; justify-content: space-between; align-items: center; }
 .nav { display: flex; align-items: center; gap: var(--sp-2); width: 100%; text-align: left; padding: 5px var(--sp-2); border-radius: var(--r-sm); color: var(--text); min-width: 0; }
 .nav:hover { background: var(--bg-hover); }
 .nav.on { background: var(--bg-hover); font-weight: var(--fw-strong); }
@@ -200,6 +199,10 @@ button.a { text-align: inherit; }
 /* 10/8 12:42: 제목 칸이 남은 폭을 채워 닫기 ×가 늘 탭 오른쪽 끝에 있다 */
 .ws-tab > span:not(.nk-tag) { flex: 1; }
 .ws-tab .nk-tag { flex: none; }
+/* 종류 태그가 이름의 자리를 먹지 않게 태그가 있는 탭은 그만큼 더 넓어질 수 있고, 패널이 좁으면 태그부터 숨긴다 (11/29) */
+.ws-tab:has(> .nk-tag) { max-width: 240px; }
+.ws-tabs-wrap { container-type: inline-size; }
+@container (max-width: 480px) { .ws-tab .nk-tag { display: none; } .ws-tab:has(> .nk-tag) { max-width: 200px; } }
 .ws-tab i { font-style: normal; color: var(--text-3); flex: none; }
 .ws-tab:hover { color: var(--text-2); }
 .ws-tab.on { background: var(--bg); color: var(--text); font-weight: var(--fw-strong); border-color: var(--line); margin-bottom: -1px; padding-bottom: 7px; }

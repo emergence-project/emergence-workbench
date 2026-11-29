@@ -140,7 +140,7 @@ export function FeedbackPage({ focus }: { focus?: string } = {}) {
             {statusError && <div className="banner danger" data-ui="처리 기록 오류">{t('feedback/status.yaml을 읽지 못해 처리 기록 없이 보여 줍니다 (모두 대기로 보임)', 'Could not read feedback/status.yaml, so items are shown without handling records (all appear as waiting)')}: {statusError}</div>}
             {!entries && !error && <p className="muted">{t('불러오는 중…', 'Loading…')}</p>}
             {entries && shown.length === 0 && <p className="muted">{filter === '대기' ? t('처리를 기다리는 피드백이 없습니다.', 'No feedback is waiting.') : t('없습니다.', 'None.')}</p>}
-            {group === '시각' && shown.length > 0 && (filter === '확인 필요' ? <FeedbackTurnSplit list={shown} table={(l, act) => <FeedbackTable list={l} act={act} />} /> : <FeedbackTable list={shown} />)}
+            {group === '시각' && shown.length > 0 && (filter === '확인 필요' ? <FeedbackTurnSplit list={shown} table={(l, act) => <FeedbackTable list={l} act={act} actCol />} /> : <FeedbackTable list={shown} />)}
             {groups.map(([name, list]) => <Group key={name} name={name} list={list} showDate />)}
           </div>
         </div>
@@ -156,7 +156,7 @@ const keyOf = (e: FeedbackItem) => `${e.source ?? ''} ${e.date} ${e.time} ${e.ta
  * 시각 보기: 모든 피드백을 한 표에 (10/4 피드백). 열: 시각 · 상태 · 피드백(교정문) · 화면(지적한 곳) · 부위(디자인 요소)
  * · 앱 버전(남길 때의 커밋) · 반영 커밋. 머리의 시각을 누르면 순서가 바뀐다. 줄을 누르면 그 아래에 자세히.
  */
-function FeedbackTable({ list, act }: { list: FeedbackItem[]; act?: FeedbackRowAct }) {
+function FeedbackTable({ list, act, actCol = !!act }: { list: FeedbackItem[]; act?: FeedbackRowAct; /** 행동 열의 자리: 「결정 필요」 표처럼 행동이 없어도 두면 아래 「확인만」 표와 열이 맞는다 */ actCol?: boolean }) {
   const [newest, setNewest] = useState(true)
   const [open, setOpen] = useState<string | null>(null)
   useFocusOpen(list, setOpen, keyOf)
@@ -166,7 +166,7 @@ function FeedbackTable({ list, act }: { list: FeedbackItem[]; act?: FeedbackRowA
       <thead>
         <tr>
           <th><button className="fb-link" title={t('순서 바꾸기', 'Reverse order')} onClick={() => setNewest((v) => !v)}>{t('시각', 'Time')} {newest ? '↓' : '↑'}</button></th>
-          <th>{t('요소', 'Element')}</th><th>{t('유형', 'Type')}</th><AnswerHeads /><th>{t('확인', 'Review')}</th><th>{t('피드백', 'Feedback')}</th><th>{t('화면', 'Screen')}</th><th>{t('부위', 'Part')}</th><th>{t('남긴 버전', 'Left in')}</th><th>{t('반영 버전', 'Fixed in')}</th>{act && <th />}
+          <th>{t('요소', 'Element')}</th><th>{t('유형', 'Type')}</th><AnswerHeads /><th>{t('확인', 'Review')}</th><th>{t('피드백', 'Feedback')}</th><th>{t('화면', 'Screen')}</th><th>{t('부위', 'Part')}</th><th>{t('남긴 버전', 'Left in')}</th><th>{t('반영 버전', 'Fixed in')}</th>{actCol && <th />}
         </tr>
       </thead>
       <tbody>
@@ -185,9 +185,9 @@ function FeedbackTable({ list, act }: { list: FeedbackItem[]; act?: FeedbackRowA
               <td className="fbp-cell" title={uiShown(e.target)}>{uiShown(e.target).split(' › ').pop()}</td>
               <td className="mono fbp-cell">{e.version ?? '—'}</td>
               <td className="mono fbp-cell">{e.status?.version ?? e.status?.commit ?? ''}<InApp e={e} /></td>
-              {act && <td className="fbp-cell">{act(e, () => setOpen(k))}</td>}
+              {actCol && <td className="fbp-cell">{act?.(e, () => setOpen(k))}</td>}
             </tr>,
-            open === k && <tr key={`${k}-open`} className="fbp-row-open"><td colSpan={act ? 13 : 12}><Entry e={e} showDate onFold={() => setOpen(null)} /></td></tr>,
+            open === k && <tr key={`${k}-open`} className="fbp-row-open"><td colSpan={actCol ? 13 : 12}><Entry e={e} showDate onFold={() => setOpen(null)} /></td></tr>,
           ]
         })}
       </tbody>

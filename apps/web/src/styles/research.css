@@ -15,7 +15,6 @@
 .rt-cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rt-verdict { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--text-2); flex-wrap: wrap; }
 .rt-verdict.you { color: var(--s-blocked); font-weight: var(--fw-strong); }
-.rt-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--s-blocked); flex: none; }
 .rt-due { color: var(--text); }
 .rt-more { grid-column: 1 / -1; display: grid; gap: 2px; color: var(--text-2); font-size: var(--fs-sm); padding-bottom: var(--sp-1); min-width: 0; overflow-wrap: anywhere; }
 .rt-more b { color: var(--text); font-weight: var(--fw-strong); margin-right: var(--sp-1); }
