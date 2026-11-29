@@ -63,8 +63,10 @@ function ResearchNotes({ rid, rapi, summary, notes, manuscripts, onChanged, onSa
   const papers = manuscripts.filter((m) => m.kind === 'paper')
   return (
     <>
+      {/* 화면 이름은 상단바 · 탭에 있어 큰 제목 없이 수 · 행동 줄 (2026-11-29 사용자 결정) */}
+      <h1 className="sr-only">{t('원고', 'Manuscript')}</h1>
       <header className="notes-head">
-        <h1 className="h-title">{t('원고', 'Manuscript')}</h1>
+        <span className="notes-count muted">{t(`원고 ${papers.length} · 진술 ${statements.length}`, `Manuscripts ${papers.length} · Statements ${statements.length}`)}</span>
         <div className="topic-tools">
           <button className="btn" data-ui="노트 관계도 버튼" onClick={() => go({ page: 'map', rid })}>{t('지도 보기', 'View map')}</button>
           {manuscripts.length > 0 && <button className={`btn${exporting ? ' on' : ''}`} data-ui="노트 골라 내보내기 버튼" onClick={() => setExporting((v) => !v)}>{t('내보내기', 'Export')}</button>}
@@ -89,7 +91,7 @@ function ResearchNotes({ rid, rapi, summary, notes, manuscripts, onChanged, onSa
 
       {statements.length > 0 && (
         <section className="notes-sec" data-ui="진술 목록">
-          <h2>{t('진술', 'Statements')} <span className="muted">{statements.length}</span></h2>
+          <h2>{t('진술', 'Statements')}</h2>
           <ul className="notes-list">{paperOrder(statements).map((x) => (
             <li key={x.id}><button className="notes-row" data-ui="진술 항목" onClick={() => go({ page: 'statement', rid, sid: x.id })}>
               <span className="notes-proof"><ProofMark p={proofState({ statements, notes }, x)} /></span>
@@ -114,8 +116,9 @@ function LibraryNotes({ kind, rid, library, onLibraryChanged, onSaved }: {
     api.linkConcept(rid, id, true).then(() => { onLibraryChanged(); onSaved(t(`개념노트 "${name}"${eulReul(name)} 이 프로젝트에 연결했습니다`, `Linked concept note "${name}" to this project`)) }).catch((e: Error) => onSaved(e.message))
   return (
     <>
+      <h1 className="sr-only">{title}</h1>
       <header className="notes-head">
-        <h1 className="h-title">{title}</h1>
+        <span className="notes-count muted">{library ? `${title} ${list.length}` : ''}</span>
         {kind === 'concept' && library?.path && (
           <select className="mini-select" value="" aria-label={t('개념노트 연결', 'Link concept note')} data-ui="개념노트 연결" onChange={(e) => {
             const id = e.target.value

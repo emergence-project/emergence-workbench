@@ -41,7 +41,8 @@ export function PhoneTurns({ onSaved }: { onSaved(m: string): void }) {
   }
   return (
     <main className="stage full ph-turns" data-ui="내 차례">
-      <div className="ph-head"><h1>{t('내 차례', 'Your turn')}</h1>{items.length > 0 && <span className="muted">{confirm.length ? t(`결정 ${decide.length} · 확인 ${confirm.length}`, `Decide ${decide.length} · Confirm ${confirm.length}`) : t(`${items.length}개`, `${items.length}`)}</span>}</div>
+      <h1 className="sr-only">{t('내 차례', 'Your turn')}</h1>
+      {items.length > 0 && <div className="ph-head"><span className="muted">{confirm.length ? t(`결정 ${decide.length} · 확인 ${confirm.length}`, `Decide ${decide.length} · Confirm ${confirm.length}`) : t(`${items.length}개`, `${items.length}`)}</span></div>}
       {error && <div className="banner danger" role="alert">{error}</div>}
       {failed.length > 0 && <div className="banner danger" role="alert">{t(`${failed.join(' · ')}${eulReul(failed[failed.length - 1]!)} 읽지 못해 그 차례가 빠져 있습니다. 잠시 뒤 다시 열어 보세요.`, `Could not read ${failed.join(', ')}, so those turns are missing. Open this again in a moment.`)}</div>}
       {/* 묶음 머리는 맥과 같은 둘: 결정 필요 · 확인만 (11/29 사용자 결정 「내 차례 두 묶음은 지금대로」, 그 전에는 종류마다 머리 셋). 카드는 종류 차례로 */}

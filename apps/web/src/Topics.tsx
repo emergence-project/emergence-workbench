@@ -164,28 +164,28 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
   const desc = loose ? [] : descriptionLines(t!.description)
 
   return body(<>
-    <header className="ts-head" data-ui="주제 머리">
+    {/* 노트들은 주제가 아니라 묶음이라 이름이 상단바 · 탭과 같다: 큰 제목 없이 수 · 정렬 줄부터 (2026-11-29 사용자 결정). 주제는 자기 이름이 문서 제목이라 둔다 */}
+    {loose && <h1 className="sr-only">{LOOSE_NOTES_LABEL}</h1>}
+    {t && <header className="ts-head" data-ui="주제 머리">
       <div className="ts-title">
-        <h1 className="h-title" title={loose ? tr('주제가 없는 노트 · 오른쪽 사이드바에서 주제를 고릅니다', 'Notes without a topic · Pick a topic in the right sidebar') : undefined}>{loose ? LOOSE_NOTES_LABEL : t!.title}</h1>
-        {t && <>
-          <button className={`icon-btn ts-star${t.star ? ' starred' : ''}`} data-ui="중요 표시" aria-pressed={t.star} title={t.star ? tr('즐겨찾기 제거', 'Remove from favorites') : tr('즐겨찾기 (주제 목록 앞에 둡니다)', 'Favorite (puts it first in the topic list)')} aria-label={t.star ? tr('즐겨찾기 제거', 'Remove from favorites') : tr('즐겨찾기', 'Favorite')} onClick={() => void starTopic()}><StarIcon on={t.star} /></button>
-          <span className="ts-actions" data-ui="주제 머리 행동">
-            <button className="icon-btn" data-ui="주제 고치기" title={tr('수정 — 이름 · 설명 · 카드 미리보기', 'Edit name, description, card preview')} aria-label={tr('주제 수정', 'Edit topic')} onClick={() => setEditing(true)}>{Icon.pencil}</button>
-            <button className="icon-btn" data-ui="카드 지우기" title={tr('주제 삭제 — 노트와 파일은 그대로', 'Delete topic. Notes and files stay')} aria-label={tr('주제 삭제', 'Delete topic')} onClick={() => void removeTopic()}>{Icon.trash}</button>
-          </span>
-        </>}
+        <h1 className="h-title">{t.title}</h1>
+        <button className={`icon-btn ts-star${t.star ? ' starred' : ''}`} data-ui="중요 표시" aria-pressed={t.star} title={t.star ? tr('즐겨찾기 제거', 'Remove from favorites') : tr('즐겨찾기 (주제 목록 앞에 둡니다)', 'Favorite (puts it first in the topic list)')} aria-label={t.star ? tr('즐겨찾기 제거', 'Remove from favorites') : tr('즐겨찾기', 'Favorite')} onClick={() => void starTopic()}><StarIcon on={t.star} /></button>
+        <span className="ts-actions" data-ui="주제 머리 행동">
+          <button className="icon-btn" data-ui="주제 고치기" title={tr('수정 — 이름 · 설명 · 카드 미리보기', 'Edit name, description, card preview')} aria-label={tr('주제 수정', 'Edit topic')} onClick={() => setEditing(true)}>{Icon.pencil}</button>
+          <button className="icon-btn" data-ui="카드 지우기" title={tr('주제 삭제 — 노트와 파일은 그대로', 'Delete topic. Notes and files stay')} aria-label={tr('주제 삭제', 'Delete topic')} onClick={() => void removeTopic()}>{Icon.trash}</button>
+        </span>
       </div>
       {desc.length > 0 ? (
-        <div className={`ts-desc${loose ? ' muted' : ''}`} data-ui="주제 설명">
+        <div className="ts-desc" data-ui="주제 설명">
           {desc.filter((l) => !l.bullet).map((l, i) => <p key={`p${i}`}><MathText text={l.text} macros={macros} /></p>)}
           {desc.some((l) => l.bullet) && <ul>{desc.filter((l) => l.bullet).map((l, i) => <li key={i}><MathText text={l.text} macros={macros} /></li>)}</ul>}
         </div>
-      ) : t && <p className="ts-desc muted">{tr('설명이 없습니다. 연필을 눌러 적습니다.', 'No description. Click the pencil to write one.')}</p>}
-    </header>
+      ) : <p className="ts-desc muted">{tr('설명이 없습니다. 연필을 눌러 적습니다.', 'No description. Click the pencil to write one.')}</p>}
+    </header>}
 
 
     <div className="ts-bar">
-      <span className="ts-sum">{notesError && !notes.length ? <span className="error-text">{tr(`노트 목록을 읽지 못했습니다: ${notesError.message}`, `Could not read the notes: ${notesError.message}`)}</span> : <span>{tr('노트', 'Notes')} {mine.length}</span>}{statusCounts(STATUS_ORDER)}</span>
+      <span className="ts-sum" title={loose ? tr('주제가 없는 노트 · 오른쪽 사이드바에서 주제를 고릅니다', 'Notes without a topic · Pick a topic in the right sidebar') : undefined}>{notesError && !notes.length ? <span className="error-text">{tr(`노트 목록을 읽지 못했습니다: ${notesError.message}`, `Could not read the notes: ${notesError.message}`)}</span> : <span>{tr('노트', 'Notes')} {mine.length}</span>}{statusCounts(STATUS_ORDER)}</span>
       <span className="sp" />
       <div className="ts-sort">
         <span className="ts-sort-l">{tr('정렬', 'Sort')}</span>

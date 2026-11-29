@@ -23,7 +23,7 @@ export function AccountPage({ onUi, onSaved }: { onUi(patch: Partial<UiSettings>
         <div className="scroll">
           <div className="page-body">
             <section data-ui="구글 계정 묶음">
-              <div className="sec-head"><h2>{t('계정', 'Accounts')}</h2></div>
+              <h1 className="sr-only">{t('계정', 'Account')}</h1>
               <SetupAccounts onSaved={onSaved} onUiRestored={onUi} />
               <ClaudeAccountsSettings onSaved={onSaved} />
               <ClaudeAccountsSettings kind="codex" onSaved={onSaved} />

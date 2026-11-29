@@ -9,7 +9,6 @@ export const Icon = {
   /** 연구(프로젝트): 플라스크 (10/16 아이콘 검토). Git 갈래 `branch`와 따로 둔다 */
   research: <svg viewBox="0 0 24 24"><path d="M14 3v5.5l5.6 9.8A1.8 1.8 0 0 1 18 21H6a1.8 1.8 0 0 1-1.6-2.7L10 8.5V3" /><path d="M6.8 15h10.4M8.5 3h7" /></svg>,
   library: <svg viewBox="0 0 24 24"><path d="M5 4.5h4v15H5zM10 4.5h4v15h-4z" /><path d="M15.5 5.2l3.6-1 3.4 14.5-3.6 1z" transform="translate(-2 0.5)" /></svg>,
-  log: <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 9.5h16M8.5 3v4M15.5 3v4M8 13.5h3M8 16.5h6" /></svg>,
   search: <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></svg>,
   /** 돋보기 안 체크: 다른 에이전트의 검토 (11/23 시안 side-icons-review-changes 안 가) */
   inspect: <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M20 20l-4.8-4.8M7.8 10.7l1.9 1.9 3.6-3.7" /></svg>,

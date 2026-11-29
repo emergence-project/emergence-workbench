@@ -153,8 +153,11 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
         <div className="side-quick">
           <button className={`nav side-row${manuscriptSelected ? ' on' : ''}`} data-ui="원고 묶음" aria-current={manuscriptSelected ? 'page' : undefined} aria-expanded={isOpen('papers')} title={papers.length ? t('원고 화면 — 원고와 그 장', 'Manuscript screen: manuscripts and their chapters') : t('원고 화면 — 원고가 없습니다. 거기서 원고를 정합니다', 'Manuscript screen: no manuscript yet. Set one up there')}
             onClick={() => {
-              // 원고 화면을 열고 원고 목록을 펼친다. 이미 원고 화면이면 목록만 여닫는다 (10/5 4단계: 첫 화면의 원고 칸을 여기로)
-              if (route.page !== 'notes') { go({ page: 'notes', rid }); if (papers.length && !isOpen('papers')) toggle('papers') } else if (papers.length) toggle('papers')
+              // 원고 화면을 열고 원고 목록을 펼친다. 이미 원고 화면이면 목록만 여닫는다 (10/5 4단계: 첫 화면의 원고 칸을 여기로).
+              // 같은 주소여도 go를 불러, PDF 탭에 가려진 원고 화면을 다시 보인다 (11/30)
+              const here = route.page === 'notes'
+              go({ page: 'notes', rid })
+              if (papers.length && (here || !isOpen('papers'))) toggle('papers')
             }}>
             <span className="q-ico" aria-hidden>{Icon.manuscript}</span><span className="label">{t('원고', 'Manuscript')}</span>{papers.length > 1 && <span className="n">{papers.length}</span>}</button>
           {isOpen('papers') && papers.length > 0 && <div className="tree-notes side-papers">

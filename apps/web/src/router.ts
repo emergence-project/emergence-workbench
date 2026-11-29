@@ -263,10 +263,14 @@ export function registerRouteGuard(guard: (route: Route) => boolean): () => void
 }
 const canNavigate = (r: Route) => [...routeGuards].every((guard) => guard(r))
 
+/** 지금 주소를 다시 고른 것: 주소는 그대로라 hashchange가 없다. 작업 화면이 가려 둔 갈래 화면을 다시 보인다 (Workspace, 11/30) */
+export const ROUTE_AGAIN = 'rw-route-again'
+
 export function go(r: Route): void {
   if (!canNavigate(r)) return
   const h = href(r)
   if (location.hash !== h) location.hash = h
+  else window.dispatchEvent(new CustomEvent(ROUTE_AGAIN))
 }
 
 /** Native history and direct hash links follow the same guard as app navigation. */
