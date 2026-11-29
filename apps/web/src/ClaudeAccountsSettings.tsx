@@ -68,7 +68,7 @@ const usesOf = (s: ClaudeAccounts, id: string) => [
 ]
 
 /** 한도 막대 하나: 쓴 % · 80%를 넘으면 주의 색 */
-function LimitBar({ name, w }: { name: string; w: LimitWindow }) {
+export function LimitBar({ name, w }: { name: string; w: LimitWindow }) {
   return (
     <span className="acct-limit" data-ui="한도 막대">
       <span className="acct-limit-name">{name}</span>
@@ -79,7 +79,7 @@ function LimitBar({ name, w }: { name: string; w: LimitWindow }) {
 }
 
 /** 다시 차는 시각: 11/24 09:00 (24시간, 브라우저 언어와 상관없이) */
-const when = (iso: string) => { const d = new Date(iso); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}` }
+export const when = (iso: string) => { const d = new Date(iso); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}` }
 
 /** 5시간 · 이번 주 한도 (그 계정으로 마지막에 돈 때의 값). 못 읽으면 「아직 모름」 */
 function Limits({ l }: { l: ClaudeAccountRow['limits'] }) {

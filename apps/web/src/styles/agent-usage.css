@@ -1,0 +1,12 @@
+/* /usage 카드 (11/30 시안, AgentUsageCard.tsx): 계정마다 이름 · 맡은 대화 종류 한 줄, 그 밑에 5시간 · 이번 주 막대와 다시 차는 때.
+   막대는 설정 › 계정과 같은 부품(.acct-limit · .acct-meter, central.css) */
+.ac-usage { font-size: var(--fs-sm); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); display: flex; flex-direction: column; gap: var(--sp-2); }
+.ac-usage-head, .ac-usage-name { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-2); flex-wrap: wrap; }
+.ac-usage-head .muted, .ac-usage-name .muted { font-size: var(--fs-xs); }
+.ac-usage-name .tag { margin-left: var(--sp-1); }
+.ac-usage-row { display: flex; flex-direction: column; gap: var(--sp-1); padding-top: var(--sp-2); border-top: 1px solid var(--line); }
+.ac-usage-limits { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-xs); }
+.ac-usage-line { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.ac-usage-line .acct-limit-name { min-width: 3.5em; }
+.ac-usage-line .acct-meter { width: 160px; }
+.ac-usage-more { font-size: var(--fs-xs); align-self: flex-start; }

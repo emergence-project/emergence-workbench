@@ -64,6 +64,30 @@ export function noteClaudeLimit(dir: string | undefined, info: unknown): void {
 
 export const claudeLimits = (dir: string | undefined): Limits | undefined => fresh(load()[keyOf(dir)])
 
+/**
+ * Claude Code의 /usage 자료(SDK의 get_usage 답, 11/30)에서 5시간 · 주간 한도. 계획 한도가 없는 계정(API 키 등)이면 없음.
+ * rate_limit_event는 값이 바뀔 때 한 창씩만 와서 오래 쓴 계정도 빈 채로 남았다(11/30 맥: 중앙 · 피드백을 맡은 계정이 비어 있었음)
+ */
+export function usageLimits(answer: unknown, now = new Date()): Limits | undefined {
+  const rl = obj(obj(answer).rate_limits)
+  const win = (w: unknown): LimitWindow | undefined => {
+    const y = obj(w); const u = num(y.utilization)
+    if (u === undefined) return undefined
+    const at = typeof y.resets_at === 'string' && !Number.isNaN(Date.parse(y.resets_at)) ? new Date(y.resets_at).toISOString() : undefined
+    return { used: pct(u), ...(at && { resetsAt: at }) }
+  }
+  const five = win(rl.five_hour), week = win(rl.seven_day)
+  return five || week ? { ...(five && { five }), ...(week && { week }), at: now.toISOString() } : undefined
+}
+
+/** 새로 읽은 한도를 그 계정 폴더(dir, 없으면 이 컴퓨터)의 값으로 바꿔 적는다 */
+export function saveClaudeLimits(dir: string | undefined, l: Limits): void {
+  const store = load()
+  store[keyOf(dir)] = l
+  if (!file) return
+  try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${JSON.stringify(store, null, 2)}\n`) } catch { /* 다음에 다시 적는다 */ }
+}
+
 /** 가장 최근 rollout 파일 몇 개의 끝에서 rate_limits를 찾는다 */
 export function codexLimits(dir: string): Limits | undefined {
   const root = path.join(dir, 'sessions')

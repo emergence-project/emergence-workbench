@@ -25,7 +25,7 @@ import { aboutNotifier } from './aboutGuide.js'
 import { gitIdentityEnv } from './git.js'
 import crypto from 'node:crypto'
 import { Unread } from './agentInbox.js'
-import { noteClaudeLimit } from './agentLimits.js'
+import { noteClaudeLimit, usageLimits, type Limits } from './agentLimits.js'
 
 /** 묶은 앱이면 이 컴퓨터의 claude를 쓴다 (ask.ts의 claudeExecutable) */
 const executable = (): { pathToClaudeCodeExecutable?: string } => { const p = claudeExecutable(); return p ? { pathToClaudeCodeExecutable: p } : {} }
@@ -147,6 +147,27 @@ async function sideAnswer(o: OneShot): Promise<string> {
   return answer
 }
 
+/**
+ * /usage (11/30): 지시 없이 Claude Code를 그 계정 폴더(env)로 띄워 /usage가 쓰는 자료를 묻고 닫는다(토큰을 쓰지 않음).
+ * SDK는 이 물음을 실험판이라 적어 두었다: 이름이 바뀌거나 없으면 undefined(앱은 적어 둔 값을 보인다). 20초 안에 답이 없으면 그만둔다
+ */
+async function usageOf(env: Record<string, string>): Promise<Limits | undefined> {
+  const { query } = await import('@anthropic-ai/claude-agent-sdk')
+  let done!: () => void
+  const finished = new Promise<void>((r) => { done = r })
+  async function* prompt() { await finished }
+  const q = query({ prompt: prompt(), options: { settingSources: [], env: { ...claudeEnv(), ...env }, ...executable() } })
+  let timer: NodeJS.Timeout | undefined
+  try {
+    if (typeof q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET !== 'function') return undefined
+    const answer: unknown = await Promise.race([
+      q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }),
+      new Promise((_, no) => { timer = setTimeout(() => no(new Error('timeout')), 20_000) }),
+    ])
+    return usageLimits(answer)
+  } finally { clearTimeout(timer); done(); q.close() }
+}
+
 /** 탐색을 맡는 하위 에이전트의 모델 (작고 빠른 것) */
 export const EXPLORE_MODEL = 'haiku'
 /** 읽기만 하는 앱 MCP 도구 (하위 에이전트도 같은 허락 규칙을 거친다) */
@@ -247,7 +268,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
       done()
       q.close()
     }
-  }, { models: modelLister(), side: sideAnswer })
+  }, { models: modelLister(), side: sideAnswer, usage: usageOf })
 }
 
 /** 소개 훅: 파일 경로를 받는 도구 뒤에 관련 절을 덧붙인다. 소개를 못 읽어도 대화는 그대로 */

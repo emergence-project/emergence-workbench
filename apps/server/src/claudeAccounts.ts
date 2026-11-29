@@ -21,7 +21,8 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 import { ACCOUNT_ROLES, DEFAULT_ACCOUNT, type AccountRole, type ClaudeAccountRow, type ClaudeAccounts as State } from '@rw/core/contract/claudeAccounts'
 import { claudeAccount, codexAccount, type Account } from './agentAccounts.js'
-import { claudeLimits, codexLimits, type Limits } from './agentLimits.js'
+import type { UsageRow } from '@rw/core/contract/agentChats'
+import { claudeLimits, codexLimits, saveClaudeLimits, type Limits } from './agentLimits.js'
 import { claudeEnv, claudeExecutable, setClaudeBaseDir } from './ask.js'
 import { codexBin } from './codexCli.js'
 import { t } from './i18n.js'
@@ -182,6 +183,22 @@ export class ClaudeAccounts {
       roles: Object.fromEntries(ACCOUNT_ROLES.map((r) => [r, this.forRole(r) ?? DEFAULT_ACCOUNT])),
       cli: !!this.cli(),
     }
+  }
+
+  /**
+   * /usage (11/30): 로그인한 계정마다 Claude Code에 사용량을 물어(read, 계정 폴더를 CLAUDE_CONFIG_DIR로 못 박은 환경) 적어 두고, 계정 줄을 돌려준다.
+   * read가 없거나 못 읽은 계정은 적어 둔 값 그대로. here = 이 대화의 계정 id
+   */
+  async usage(read: ((env: Record<string, string>) => Promise<Limits | undefined>) | undefined, here: string): Promise<UsageRow[]> {
+    if (read && this.kind === 'claude') {
+      await Promise.all(this.state().accounts.filter((a) => a.login).map(async (a) => {
+        const dir = this.dirOf(a.id) ?? this.spec.defaultDir(this.opts.home)
+        const got = await read({ [this.spec.envVar]: dir }).catch(() => undefined)
+        if (got) saveClaudeLimits(dir, got)
+      }))
+    }
+    const s = this.state()
+    return s.accounts.map((a) => ({ name: a.name, ...(a.plan && { plan: a.plan }), roles: ACCOUNT_ROLES.filter((r) => s.roles[r] === a.id), ...(a.id === here && { here: true }), ...(a.limits && { limits: a.limits }) }))
   }
 
   /** 계정을 더하고 로그인을 시작한다. 처음 더한 계정은 중앙 · 피드백 답변에 쓴다 (11/16 사용자 선택) */

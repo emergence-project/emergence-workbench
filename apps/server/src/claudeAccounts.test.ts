@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { setLimitsFile } from './agentLimits.js'
 import { accountEnv, accountForNew, ClaudeAccounts, loginUrl, moveCodexSession, moveSession, switchAccount } from './claudeAccounts.js'
 
 let tmp = ''
@@ -29,6 +30,22 @@ describe('Claude 계정', () => {
     const dir = a.dirOf(id)!
     fs.writeFileSync(path.join(dir, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'p@example.com' } }))
     expect(a.state().accounts[1]).toMatchObject({ name: 'Pro', email: 'p@example.com', login: true })
+  })
+
+  // /usage (11/30): 로그인한 계정만 그 계정 폴더로 사용량을 묻고, 읽은 한도를 남겨 설정 › 계정 막대도 채운다
+  it('사용량: 로그인한 계정 폴더마다 묻고, 맡은 대화 종류 · 이 대화 계정을 붙인다', async () => {
+    const a = make()
+    setLimitsFile(path.join(tmp, 'agent-limits.json'))
+    const id = a.add('Pro').accounts[1]!.id
+    fs.writeFileSync(path.join(a.dirOf(id)!, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'p@example.com' } }))
+    const asked: string[] = []
+    const rows = await a.usage(async (env) => { asked.push(env.CLAUDE_CONFIG_DIR!); return { five: { used: 30 }, week: { used: 60 }, at: new Date().toISOString() } }, id)
+    setLimitsFile(undefined)
+    expect(asked).toEqual([a.dirOf(id)])
+    expect(rows).toEqual([
+      { name: expect.any(String), roles: ['app', 'project'] },
+      { name: 'Pro', roles: ['central', 'feedback'], here: true, limits: expect.objectContaining({ five: { used: 30 }, week: { used: 60 } }) },
+    ])
   })
 
   it('대화 종류마다 계정: 고른 것, 없으면 종류의 계정, Claude가 아니면 없음', () => {

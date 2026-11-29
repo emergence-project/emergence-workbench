@@ -145,6 +145,13 @@ try {
           if (c.items.some((x) => x.kind === 'side' && (x.answer || x.error))) break
           await new Promise((r) => setTimeout(r, 100))
         }
+        // /usage 카드 하나 (11/30): 앱이 받아 계정마다 사용량을 붙인다. 예제 계정은 로그인하지 않아 「아직 모름」
+        await fetch(`${base}api/agent-chats/${done}/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: '/usage' }) })
+        for (let i = 0; i < 40; i++) {
+          const c = (await (await fetch(`${base}api/agent-chats/${done}`)).json()).chat
+          if (!c.items.some((x) => x.kind === 'usage') || c.items.some((x) => x.kind === 'usage' && (x.rows || x.error))) break
+          await new Promise((r) => setTimeout(r, 100))
+        }
         // Codex 검토 카드 하나 (11/9 "Claude가 쓰고 Codex가 검토"): 예제 실행기의 정해진 검토
         await fetch(`${base}api/agent-chats/${done}/review`, { method: 'POST' })
         for (let i = 0; i < 40; i++) {

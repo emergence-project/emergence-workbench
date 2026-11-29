@@ -26,6 +26,7 @@ import { HostWho, hostWhoAt, MemberItem, RoomItem } from './CentralRoom'
 import { DebateEnd, DebateLine, DebateMember } from './Debate'
 import { ATTACH_NAME, TRUST_NAME, type Fill } from './ChatComposer'
 import { contextName, tokensName } from './agentTokens'
+import { UsageCard } from './AgentUsageCard'
 import { errorOf, isLive, STATE_NAME, stateName, ChatStateMark, Delta, costName, CopyButton, useProjects, projectName, chatGroupName, TitleInput, useChatActions } from './AgentChatParts'
 
 // ---------- 대화 줄들 ----------
@@ -253,6 +254,7 @@ export function ItemView({ chat, it, who, onError, onChanges, onRewind, onPass }
         {it.answer ? <MemoText text={it.answer} /> : it.error ? <span className="error-text">! {it.error}</span> : <span className="muted">{t('답하는 중…', 'Answering…')}</span>}
       </li>
     )
+    case 'usage': return <UsageCard it={it} title={when} />
     case 'review': return <ReviewCard chat={chat} it={it} onPass={onPass} onError={onError} />
     case 'member': return it.stage ? <DebateMember it={it} /> : <MemberItem it={it} />; case 'room': return <RoomItem it={it} />; case 'debate': return <DebateLine it={it} />
     case 'compact': return (
