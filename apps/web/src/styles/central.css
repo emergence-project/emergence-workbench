@@ -47,7 +47,6 @@ button.cb-row:hover { background: var(--bg-hover); }
 .cb-rule { margin-top: var(--sp-1); }
 .ac-info-fold summary .muted { font-size: var(--fs-2xs); }
 .ac-info-fold .ac-info { margin-top: var(--sp-2); }
-.ac-info-fold .ac-info h3 { display: none; }
 /* 대화 머리의 「작업 현황」 팝오버: 오른쪽 칸이 열려 있으면 칸이 숨는 좁은 화면에서만 */
 .cb-pop-wrap { position: relative; flex: none; }
 .cb-pop { position: absolute; right: 0; top: calc(100% + var(--sp-1)); z-index: var(--z-menu); width: min(360px, 90vw); max-height: 70vh; overflow: auto; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow); display: flex; flex-direction: column; font-size: var(--fs-sm); }

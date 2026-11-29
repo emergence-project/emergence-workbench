@@ -22,6 +22,9 @@ if (typeof window !== 'undefined') {
   }, true)
 }
 
+/** 앱이 이어 받아 넣은 글(다른 화면에서 적어 온 찾기 글 등)도 사용자가 적은 것으로 센다 */
+export function markTyped(el: HTMLInputElement | HTMLTextAreaElement): void { typed.add(el) }
+
 /** 보내지 않은 글이 있는지 */
 export function anyUnsent(): boolean {
   for (const el of typed) {

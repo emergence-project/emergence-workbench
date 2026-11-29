@@ -16,7 +16,7 @@ const TAB_KEY = 'rw-side-tab'
  * 저장소 쪽을 열면 「파일」 탭을 보인다(그 쪽에 있는 동안 고른 탭은 기억하지 않는다).
  * 다른 탭을 보는 동안 가려진 내 차례 수는 이동 탭 이름 옆 주황 알약으로 (turn).
  */
-export function SideTabs({ label, turn = 0, turnTip, show, files, home, tocMin = 2, views = true, children }: {
+export function SideTabs({ label, turn = 0, turnTip, show, files, home, tocMin = 2, views = true, actions, children }: {
   label: string; turn?: number; turnTip?: string
   /** 머리줄 왼쪽의 아이콘 단추: 이 장소의 홈으로 (이름이 상단바에 이미 있을 때, 11/28). 없으면 label을 이름으로 적는다 */
   home?: { icon: ReactNode; tip: string; onClick(): void }
@@ -28,6 +28,8 @@ export function SideTabs({ label, turn = 0, turnTip, show, files, home, tocMin =
   files?: ReactNode
   /** false면 보기 단추 없이 이름만 (목차도 파일도 없는 사이드바: 소개 · 그림 · 네트워킹. 늘 흐린 단추를 두지 않는다) */
   views?: boolean
+  /** 머리줄 오른쪽의 행동 단추 (보기 단추 앞, 에이전트 사이드바의 필터 · 고르기 · 새 대화) */
+  actions?: ReactNode
   children: ReactNode
 }) {
   const toc = useNoteToc()
@@ -52,6 +54,7 @@ export function SideTabs({ label, turn = 0, turnTip, show, files, home, tocMin =
         {home && <button className="icon-btn sm" data-ui="사이드바 홈" data-tip={home.tip} aria-label={home.tip} onClick={home.onClick}>{home.icon}</button>}
         {!home && <span className="side-head-name">{label}</span>}
         <span className="sp" />
+        {actions}
         {/* 가려진 내 차례 수는 보기 단추 앞에 따로 둔다: 아이콘 위에 겹치면 두 자리 수가 아이콘을 덮는다 (11/29) */}
         {views && tab !== 'nav' && turn > 0 && <span className="rail-count side-head-n" title={turnTip}>{turn}</span>}
         {views && <div className="side-head-views" role="tablist" aria-label={t('왼쪽 사이드바 갈래', 'Left sidebar view')}>

@@ -5,7 +5,7 @@ import type { AboutSection } from '../types'
 export const ko: AboutSection = {
   title: '사람들', prs: [242, 470],
   items: [
-    { text: <>왼쪽 사이드바 맨 위에 "나"(구글 계정과 같은 저자)가 따로 있고, 누르면 내 연구 프로필 페이지(소속·이메일, 노트 저자 고르기)로 갑니다. 계정에서 구글에 연결하면 구글 계정의 이름 · 이메일 · 사진으로 나를 저자에 더해 여기에 연구자로 들어옵니다(이미 있는 저자면 빈 칸만 채우고, 소속은 내 페이지에서 적습니다). 그 아래 사람 목록이 있고, 즐겨찾기한 사람에는 ★가 붙습니다.</> },
+    { text: <>왼쪽 사이드바 맨 위는 라이브러리 사이드바처럼 전체 보기 줄 「모든 사람」이고(11/29), 그 바로 아래에 "나"(구글 계정과 같은 저자)가 따로 있어 누르면 내 연구 프로필 페이지(소속·이메일, 노트 저자 고르기)로 갑니다. 계정에서 구글에 연결하면 구글 계정의 이름 · 이메일 · 사진으로 나를 저자에 더해 여기에 연구자로 들어옵니다(이미 있는 저자면 빈 칸만 채우고, 소속은 내 페이지에서 적습니다). 그 아래 사람 목록이 있고, 즐겨찾기한 사람에는 ★가 붙습니다.</> },
     { text: <>첫 화면은 사람 카드를 기관별·분야별로 묶어 보여 줍니다. 카드에는 이름 머리글자 동그라미, 이름, "기관 · 주 연구 분야"가 보입니다. 성별을 짐작하는 아이콘은 쓰지 않습니다.</> },
     { text: <>더한 사람 목록은 모든 컴퓨터가 함께 씁니다(11/20): 개인 저장소로 맞출 때마다 더 늦게 고친 컴퓨터의 목록을 따르므로, 한 맥에서 더하거나 지운 사람이 다른 맥에도 그대로 보입니다. 이 기능 전에 맥마다 따로 더해 둔 사람은 처음 맞출 때 합쳐집니다.</> },
     { text: <>사람 목록은 즐겨찾기(★)를 먼저, 그다음 가나다 순으로 놓습니다 (10/4 정함). 카드에는 주 분야 태그 하나와 나머지 수("+2", 가리키면 이름)만 보입니다.</> },
@@ -16,7 +16,7 @@ export const ko: AboutSection = {
 export const en: AboutSection = {
   title: 'People',
   items: [
-    { text: <>At the top of the left sidebar is "Me" (the author matching your Google account) on its own; click it to go to your research profile page (affiliation, email, choosing note authors). When you connect Google on the Account page, your Google name, email and photo add you as an author, so you appear here as a researcher (if you are already an author, only empty fields are filled; add your affiliation on your page). Below it is the list of people, with ★ on favorites.</> },
+    { text: <>As in the library sidebars, the top row of the left sidebar is "All people", the view of everyone (11/29); right below it is "Me" (the author matching your Google account) on its own; click it to go to your research profile page (affiliation, email, choosing note authors). When you connect Google on the Account page, your Google name, email and photo add you as an author, so you appear here as a researcher (if you are already an author, only empty fields are filled; add your affiliation on your page). Below it is the list of people, with ★ on favorites.</> },
     { text: <>The home screen shows people cards grouped by institution and by field. A card shows a circle with initials, the name, and "institution · main field". No icons that guess gender are used.</> },
     { text: <>The people you add are shared by all your computers (11/20): each sync through the personal repository follows the computer that changed the list last, so people added or removed on one Mac show the same on the others. People added separately on each Mac before this are merged at the first sync.</> },
     { text: <>The list of people puts favorites (★) first, then alphabetical order (decided 10/4). A card shows only one main field tag and the count of the rest ("+2"; hover for names).</> },
