@@ -221,8 +221,10 @@ button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
 .about-checked { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--s-solved); white-space: nowrap; margin-right: var(--sp-2); }
 
 /* 이력 · 수정 칸 (11/20 시안 3절 안 C, AboutHistorySide.tsx): 두 칸으로 나눠 오른쪽 칸에. 업데이트마다 카드, 확인 전 카드는 옅은 주황 */
-.stage.about-with-side { grid-template-columns: minmax(0, 1fr) var(--right-w, minmax(0, 1fr)); }
-/* 앱 오른쪽 사이드바(InfoOrAgent)의 정보 갈래: 이력은 넓게 반 칸, 에이전트 갈래는 다른 화면처럼 340px */
+/* 정보 칸은 노트 정보 칸(맥락 칸, Workspace.tsx의 ctxWidth)과 같은 처음 폭 300px (11/30 사용자 「폭이 말도 안 되게 넓어」: 전에는 본문과 반반).
+   경계를 끌어 바꾼 폭(--right-w, sideWidth.tsx)이 있으면 그 폭 */
+.stage.about-with-side { grid-template-columns: minmax(0, 1fr) var(--right-w, 300px); }
+/* 에이전트 갈래는 다른 화면처럼 340px */
 .stage.about-with-side:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) var(--right-w, 340px); }
 .about-rs { background: var(--bg); border-left: 1px solid var(--line); }
 .kh-side.about-rs { padding: 0; gap: 0; overflow: hidden; }
