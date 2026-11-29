@@ -101,6 +101,8 @@ export function FiguresSide({ filter, list }: { filter?: string; list: boolean }
 /** 첫 화면의 찾기 칸에서 적어 목록으로 왔으면 목록의 찾기 칸이 이어서 받는다 (옮기지 못했으면 바로 내린다) */
 let focusOnList = false
 const LIST_HASH = '#/figures/list'
+/** 첫 화면에서 적고 목록으로 옮기기까지 (ms): 앞 글자 확정 뒤 다음 글자 조합이 따로 와도 그 안에 들게 */
+const MOVE_AFTER = 80
 
 /**
  * 그림 찾기 칸 (11/29 결정 「세 라이브러리 사이드바를 같은 차례로」): 첫 화면 · 목록 맨 위 가운데, 지식 · 논문 찾기 칸과 같은 모양(.pf-box · 돋보기 · 「/」).
@@ -135,13 +137,15 @@ export function FigureFind({ list }: { list: boolean }) {
     window.addEventListener('keydown', on, true)
     return () => window.removeEventListener('keydown', on, true)
   }, [])
-  // 옮기기는 늘 한 박자 뒤에: 조합이 끝나는 차례가 브라우저마다 달라(Safari는 끝난 뒤 input이 온다) 그사이 다음 글자 조합이 시작됐는지 본 뒤에 옮긴다
+  // 옮기기는 잠깐(MOVE_AFTER) 뒤에: 조합이 끝나는 차례가 브라우저마다 달라(Safari는 끝난 뒤 input이 온다) 앞 글자 확정과 다음 글자 조합 시작이 따로 올 수 있어,
+  // 그사이 다음 글자 조합이 시작됐는지 본 뒤에 옮긴다. 칸에서 나갔거나(카드 · 레일을 눌러 조합이 확정됨) 칸이 내려갔으면 옮기지 않는다
   const toList = () => setTimeout(() => {
-    if (list || composing.current || !query.trim() || location.hash === LIST_HASH) return
+    const el = input.current
+    if (list || composing.current || !query.trim() || location.hash === LIST_HASH || !el?.isConnected || document.activeElement !== el) return
     focusOnList = true
     go({ page: 'figures', list: true })
     if (location.hash !== LIST_HASH) focusOnList = false
-  })
+  }, MOVE_AFTER)
   return (
     <div className="pf" data-ui="그림 찾기">
       <label className="pf-box">
