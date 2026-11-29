@@ -1,4 +1,5 @@
 /** 크리티컬한 허락 목록: 중앙의 chat_answer 거르기(agentKid criticalOf)와 자동 모드의 명령 판정(agentPolicy)이 함께 쓴다 (centralBrief.ts에서 나눔) */
+import { wrappedTexts } from '@rw/core'
 
 /**
  * 크리티컬한 허락 (11/18 사용자 "허락이 크리티컬한 것이 아니면 자동이면 좋을 것 같아").
@@ -7,7 +8,8 @@
  */
 export const CRITICAL = [
   // squash 합치기는 중앙 · 하위 대화가 CI 통과 뒤 직접 한다 (11/19 "중앙은 깃 편집 권한"): squash가 아닌 합치기와 main에 바로 푸시만 남긴다
-  { key: 'merge', ko: 'squash가 아닌 PR 합치기 · main에 바로 푸시', en: 'merging a pull request other than by squash, or pushing straight to main', re: /\bgh\s+pr\s+merge\b(?!.*(--squash\b|\s-s\b))|\bgit(?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+push\b.*\b(main|master)\b/i },
+  // git 전역 옵션은 한 낱말을 한 가지로만 읽는다 (-C · -c 뒤는 값): 옵션 30개에 25초 넘게 되짚던 꼴을 고침 (11/30 검토)
+  { key: 'merge', ko: 'squash가 아닌 PR 합치기 · main에 바로 푸시', en: 'merging a pull request other than by squash, or pushing straight to main', re: /\bgh\s+pr\s+merge\b(?!.*(--squash\b|\s-s\b))|\bgit(?:\s+(?:-[Cc]\s+\S+|-(?![Cc](?:\s|$))-?[A-Za-z0-9][\w-]*(?:=\S+)?))*\s+push\b.*\b(main|master)\b/i },
   { key: 'restart', ko: '앱 다시 시작', en: 'restarting the app', re: /service:restart|launchctl|\brestart\b|다시 시작|재시작/i },
   { key: 'delete', ko: '지우기 · 덮어쓰기', en: 'deleting or overwriting', re: /\brm\s|\brmdir\b|\bgit\s+(reset\s+--hard|clean|checkout\s+--|restore)\b|--force\b|\bpush\s+-f\b|overwrite|덮어|지우/i },
   { key: 'outside', ko: '외부로 내보내기', en: 'sending something outside', re: /\b(curl|wget|scp|rsync|ssh)\b|\bnpm\s+publish\b|\bgh\s+(issue|release|gist|api|pr\s+(comment|review|close|edit))\b/i },
@@ -21,7 +23,8 @@ const of = (key: Critical['key']) => CRITICAL.find((c) => c.key === key)!
 
 /**
  * 자동 모드에서 한 번 묻는 명령 (11/23 "클로드 자동 모드처럼"): 위 목록의 합치기 · 다시 시작 · 외부로 내보내기 · 돈 · 계정을 명령 줄에서 본다.
- * 지우기는 commandKind가 본다. 따옴표 안 글은 빼고 본다 (grep "restart" 같은 찾기가 걸리지 않게)
+ * 지우기는 commandKind가 본다. 따옴표 안 글은 빼고 본다 (grep "restart" 같은 찾기가 걸리지 않게).
+ * 그래서 빠지는 감싼 명령(sh -c "…" · eval "…" · xargs · find -exec · $( … ))은 안의 글을 꺼내 같은 판정을 다시 돌린다 (11/30 피드백 「허락 판정」)
  */
 const COMMAND_CRITICAL: { key: Critical['key']; re: RegExp }[] = [
   { key: 'merge', re: of('merge').re },
@@ -29,8 +32,14 @@ const COMMAND_CRITICAL: { key: Critical['key']; re: RegExp }[] = [
   { key: 'outside', re: of('outside').re },
   { key: 'money', re: /\bsecurity\s+[a-z-]*(password|keychain|certificate|identity)|\bgh\s+auth\b|\b(npm|pnpm|yarn)\s+(login|logout|adduser|token)\b|\bclaude\s+(login|logout|setup-token)\b|\b(gcloud|az)\s+(auth|login)\b|\baws\s+configure\b/i },
 ]
-export function commandCritical(cmd: string): Critical | undefined {
+/** 감싼 명령을 따라 들어가는 깊이의 한도: 넘으면 무엇을 돌리는지 모르니 외부로 내보내기로 본다 */
+const UNWRAP_MAX = 4
+export function commandCritical(cmd: string, depth = 0): Critical | undefined {
   const bare = cmd.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, ' ')
   const hit = COMMAND_CRITICAL.find((c) => c.re.test(bare))
-  return hit && of(hit.key)
+  if (hit) return of(hit.key)
+  const inner = wrappedTexts(cmd)
+  if (inner.length && depth >= UNWRAP_MAX) return of('outside')
+  for (const text of inner) { const c = commandCritical(text, depth + 1); if (c) return c }
+  return undefined
 }
