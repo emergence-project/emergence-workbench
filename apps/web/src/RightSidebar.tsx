@@ -96,6 +96,9 @@ function Section({ label, count, hint, className, children, ui, item, act }: {
   )
 }
 
+/** 소개 정보 칸(AboutInfo.tsx)도 같은 접는 칸을 쓴다 (11/30 문서 정보 칸 한 양식) */
+export { Section as InfoSection }
+
 /**
  * 설명 글: 카드와 똑같이 그린다 (`$…$` 안은 KaTeX, "- " 줄은 글머리표).
  * 공유 기호 파일의 정의를 쓰고, 그래도 그리지 못하는 수식 조각은 뺀다 — 메모용 그리개는 기호 정의를 읽지 않아 `\Kempe` 같은 명령이 빨간 글로 남았다.

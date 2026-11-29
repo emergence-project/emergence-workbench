@@ -34,6 +34,8 @@ export interface AboutSection {
   code?: string[]
   /** 이 기능을 쓰는 MCP 도구 */
   mcp?: string[]
+  /** 절 종류 (.md 머리말 kind): feature 기능 · norm 규범 · reference 참조. 정보 칸에 보인다 (11/30) */
+  kind?: 'feature' | 'norm' | 'reference'
   /** 이 기능을 다른 앱에 옮기는 이식 안내서 docs/ports/<port>.md (11/19 "이식 안내서와 소개를 동기화"). 안내서 머리 about:에 이 절 파일이 있어야 한다 (scripts/ci/check-ports.mjs) */
   port?: string
 }

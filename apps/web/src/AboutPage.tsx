@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AboutFixTab } from './AboutFix'
+import { AboutInfo } from './AboutInfo'
 import { AboutSide, markChanges, useAboutChanges, type Picked, type SideTab } from './AboutHistorySide'
 import { InfoOrAgent } from './AgentSide'
 import { SideTabs } from './SectionToc'
@@ -11,18 +12,18 @@ import { askPart, needsUser, useRuleAsks } from './ResearchTables'
 import { queryClient, qk } from './queries'
 import { t } from './i18n'
 import { go, href, type Route } from './router'
-import { portUrl } from './about/code'
 import { Intro, SymbolTable, Reference, Next, PartTitle, type SectionCheckView, Section } from './AboutParts'
 
 /**
  * 이 앱 소개: 앱의 왼쪽 사이드바에서 한 쪽을 고른다 (#/about/<쪽>).
  * 쪽마다 지금 앱이 어떤지를 화면의 짜임대로 절로 나눠 보여 준다 (내용은 aboutContent.tsx).
  * 오른쪽 레일의 정보 단추나 상단바의 사이드바 단추로 앱의 오른쪽 사이드바를 연다 (11/20 시안 2 · 3절, AboutHistorySide.tsx. 11/24부터 따로 띄운 칸이 아니라
- * 앱 사이드바 한 칸이라 에이전트 사이드바와 둘이 함께 열리지 않는다): 탭 「이력」은 이 쪽을 고친 (절, 업데이트) 표로
- * 줄마다 확인을 받고, 줄을 누르면 그 절로 가서 그 업데이트가 바꾼 문장에 하이라이트를 붙인다. 머리줄의 보기 단추(이력 시계 · 수정 연필)로 오간다(11/29, 가운데 툴바의 시계는 뺌: 오른쪽 칸은 레일이 연다). 탭 「수정」은 본문의 한 곳을 눌러 고친 글을 담아 보낸다(AboutFix.tsx).
+ * 앱 사이드바 한 칸이라 에이전트 사이드바와 둘이 함께 열리지 않는다): 기본은 지금 절의 기본정보(AboutInfo.tsx, 11/30 「화면 결정 모음」 8a).
+ * 머리줄 시계를 켜면 「이력」: 이 쪽을 고친 (절, 업데이트) 표로 줄마다 확인을 받고, 줄을 누르면 그 절로 가서 그 업데이트가 바꾼 문장에 하이라이트를 붙인다.
+ * 머리줄 연필을 켜면 「수정」: 본문의 한 곳을 눌러 고친 글을 담아 보낸다(AboutFix.tsx). 둘 다 켜고 끄는 단추라 다시 누르면 기본정보로 돌아온다.
  * 확인 전인 절은 절 제목 옆 무채색 「확인 전 ›」, 왼쪽 목록 줄 끝의 옅은 주황 점, 머리줄 「소개」 옆 옅은 수(모든 쪽의 합)로 보인다
  * (본문 위 확인 항목 상자는 11/20에 없앰. 줄마다의 「확인 n」 알약은 11/29 사용자 결정 「머리줄에 합만, 줄에는 점」으로 바꿈).
- * 모두 누르면 이력 탭을 열고 그 절의 가장 최근 확인 전 줄을 고른다 (11/20 피드백 08:54 「클릭하면 오른쪽 사이드바가 뜨거나 알려 줘야」).
+ * 모두 누르면 이력 보기를 켜고 그 절의 가장 최근 확인 전 줄을 고른다 (11/20 피드백 08:54 「클릭하면 오른쪽 사이드바가 뜨거나 알려 줘야」). 기본정보의 「이력 ›」도 같은 길.
  */
 const REVIEW_EVENT = 'rw-about-review'
 /** 사이드바 목차를 내는 주인 이름 (noteScreen의 publishToc) */
@@ -68,7 +69,7 @@ export function AboutPage({ part, anchor, rightOpen, onSaved }: { part?: string;
       const ns = i >= 0 ? todo(i) : []
       if (!ns.length) return
       const v = { n: Math.max(...ns), sec: i }
-      openSide(); setTab('history'); keepTab('history')
+      openSide(); setTab('history')
       if (x.id !== p.id) pending.current = v
       else setPicked(v)
       if (x.id !== p.id || i !== at) go({ page: 'about', part: x.id, ...(i > 0 && { anchor: sectionAnchor(x.sections[i]!, i) }) })
@@ -78,7 +79,12 @@ export function AboutPage({ part, anchor, rightOpen, onSaved }: { part?: string;
   }, [checks, p.id, at])
   const sec = at >= 0 ? p.sections![at] : undefined
   useEffect(() => { if (!side) setPicked(null) }, [side])
-  const showTab = (v: SideTab) => { setTab(v); keepTab(v); if (v === 'fix') setPicked(null) }
+  const showTab = (v: SideTab) => { setTab(v); keepTab(v); if (v !== 'history') setPicked(null) }
+  // 기본정보의 「이력 ›」: 확인 전인 절이면 「확인 전 ›」처럼 그 절의 최근 확인 전 줄을 고르고, 아니면 이력 보기만 켠다
+  const historyHere = () => {
+    if (sec && prsSince(sec, checks.sections[checkKey(p, sectionAnchor(sec, at))]).length) openReview(p.id, at)
+    else showTab('history')
+  }
   // 줄을 고르면 그 절로 간다
   const pick = (v: Picked | null) => {
     setPicked(v)
@@ -113,7 +119,7 @@ export function AboutPage({ part, anchor, rightOpen, onSaved }: { part?: string;
                 {at <= 0 && <p className="h-sub" data-ui="부제">{p.sub}</p>}
                 {at <= 0 && p.open && <p className="about-open">{p.open.map((o) => <button key={o.label} className="a" onClick={() => go(o.to)}>{o.label} ›</button>)}</p>}
               </header>
-              {p.id === 'intro' ? <Intro /> : p.id === 'reference' ? <Reference /> : p.id === 'next' ? <Next /> : <Sections part={p} at={at} history={side} />}
+              {p.id === 'intro' ? <Intro /> : p.id === 'reference' ? <Reference /> : p.id === 'next' ? <Next /> : <Sections part={p} at={at} history={side && tab === 'history'} />}
               <footer className="about-pager" data-ui="소개 앞뒤">
                 {/* 앞뒤 넘기기: 본문과 띄운 두 칸 (10/15 15:03 제안) */}
                 {prev ? <a className="about-step" href={pageHref(prev)}><span className="k">‹ {t('이전', 'Previous')}</span><b>{pageLabel(prev, p)}</b></a> : <span />}
@@ -125,6 +131,7 @@ export function AboutPage({ part, anchor, rightOpen, onSaved }: { part?: string;
       </section>
       {rightOpen && <InfoOrAgent ui="소개 이력" infoClass="about-rs" onSaved={onSaved}>
         <AboutSide part={p} tab={tab} onTab={showTab} picked={picked} onPick={pick}
+          info={<AboutInfo part={p} at={at} onHistory={historyHere} />}
           fix={<AboutFixTab key={`${p.id}-${at}`} root={article} partName={p.ui ?? p.title} sectionKey={sectionKey} />} />
       </InfoOrAgent>}
     </main>
@@ -249,27 +256,20 @@ export function AboutRailCount() {
   return <span className="rail-count" data-ui="확인할 곳 수" title={title}>{n}</span>
 }
 
-/** 이력 · 수정 가운데 고른 탭. 사이드바를 여닫는 것은 앱의 오른쪽 사이드바가 기억한다 */
+/** 기본정보 · 이력 · 수정 가운데 고른 보기 (기본은 기본정보, 11/30). 「확인 전 ›」 등이 켠 이력은 적지 않는다: 다음에 열면 고른 보기로.
+ *  사이드바를 여닫는 것은 앱의 오른쪽 사이드바가 기억한다 */
 const TAB_KEY = 'rw.aboutSideTab'
-function tabOn(): SideTab { try { return localStorage.getItem(TAB_KEY) === 'fix' ? 'fix' : 'history' } catch { return 'history' } }
+function tabOn(): SideTab { try { const v = localStorage.getItem(TAB_KEY); return v === 'fix' || v === 'history' ? v : 'info' } catch { return 'info' } }
 function keepTab(v: SideTab) { try { localStorage.setItem(TAB_KEY, v) } catch { /* 위와 같다 */ } }
 
 /** 다시 정리한 설명: 절마다 항목 목록, 그리고 남은 것 */
-/** .md 절의 지킬 것 · 결정 · 구현 (11/27 "소개를 에이전트가 읽는 정본으로"): 지킬 것은 펼쳐 두고, 결정 · 구현은 접는다 */
+/** .md 절의 지킬 것 · 결정 (11/27 "소개를 에이전트가 읽는 정본으로"): 지킬 것은 펼쳐 두고, 결정은 접는다.
+ *  구현 파일 · MCP · 이식 안내서는 11/30부터 정보 칸의 「구현」 절에 (AboutInfo.tsx, 본문과 겹치지 않게 여기서 뺌) */
 function SectionMore({ sec }: { sec: AboutSection }) {
   return (
     <>
       {sec.keep && <div className="about-keep" data-ui="지킬 것"><h3>{t('지킬 것', 'Keep')}</h3><ul className="about-list">{sec.keep.map((it, n) => <li key={n}>{it.text}</li>)}</ul></div>}
       {sec.decisions && <details className="about-more" data-ui="결정"><summary>{t('결정', 'Decisions')}</summary><ul className="about-list">{sec.decisions.map((it, n) => <li key={n}>{it.text}</li>)}</ul></details>}
-      {(sec.code || sec.mcp) && (
-        <details className="about-more" data-ui="구현">
-          <summary>{t('구현', 'Implementation')}</summary>
-          <ul className="about-list">
-            {sec.code?.map((f) => <li key={f}><code>{f}</code></li>)}
-            {sec.mcp && <li>MCP {sec.mcp.map((m, n) => <span key={m}>{n > 0 && ' · '}<code>{m}</code></span>)}</li>}
-          </ul>
-        </details>
-      )}
     </>
   )
 }
@@ -290,8 +290,7 @@ function Sections({ part, at, history }: { part: AboutPart; at: number; history:
           {part.id !== 'symbols' && sec.figure && <div className="about-figs">{sec.figure}</div>}
           <ul className="about-list">{sec.items.map((it, n) => <li key={n}>{it.text}</li>)}</ul>
           <SectionMore sec={sec} />
-          {/* 이 기능을 다른 앱에 옮기는 이식 안내서 (11/19) */}
-          {sec.port && <p className="about-port" data-ui="이식 안내서">{t('다른 앱에 옮기기: ', 'Port to another app: ')}<a className="a" href={portUrl(sec.port)} target="_blank" rel="noreferrer">{`docs/ports/${sec.port}.md`}</a>{t(' — 관련 코드와 옮기는 순서', ' — the code and the steps to port it')}</p>}
+          {/* 이식 안내서 줄은 11/30부터 정보 칸의 「구현」 절에 (AboutInfo.tsx) */}
           {/* 기호와 의미 쪽은 설명 한 줄 다음에 표 */}
           {part.id === 'symbols' && sec.figure && <div className="about-figs">{sec.figure}</div>}
           {part.id === 'symbols' && sec.id && <SymbolTable id={sec.id} />}

@@ -1,0 +1,7 @@
+/* 문서 정보 칸의 공통 절 「기본정보」 (11/30, DocInfo.tsx의 BasicInfo): 모든 문서가 같은 이름 · 같은 차례로 쓴다.
+   한 줄 값만 담아 접지 않고, 칸 이름은 옅은 작은 글자로 왼쪽에, 값은 그 오른쪽에. 문서만의 절은 그 아래 접는 칸(.rs-sec) */
+.doc-basic { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.doc-basic-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); margin: 0; }
+.doc-basic-row { display: contents; }
+.doc-basic-row dt { color: var(--text-3); font-size: var(--fs-xs); line-height: 20px; }
+.doc-basic-row dd { margin: 0; min-width: 0; line-height: 20px; overflow-wrap: anywhere; }

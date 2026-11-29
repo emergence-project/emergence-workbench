@@ -17,14 +17,13 @@
 .about-note { color: var(--text-3); font-size: var(--fs-xs); margin: var(--sp-2) 0 0; }
 .about-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); line-height: 1.6; }
 .about-sublist { margin: var(--sp-1) 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: var(--sp-1); list-style: circle; }
-/* .md 절 (11/27): 요약 한 줄 · 지킬 것 · 접힌 결정 · 구현 */
+/* .md 절 (11/27): 요약 한 줄 · 지킬 것 · 접힌 결정 (구현 파일은 11/30부터 정보 칸) */
 .about-summary { margin: 0 0 var(--sp-3); font-size: var(--fs-md); color: var(--text); line-height: 1.6; }
 .about-keep { margin-top: var(--sp-4); }
 .about-keep h3 { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); }
 .about-more { margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); }
 .about-more summary { cursor: pointer; }
 .about-more[open] summary { margin-bottom: var(--sp-2); }
-.about-port { margin: var(--sp-3) 0 0; font-size: var(--fs-sm); color: var(--text-2); }
 /* 10/4 17:56 "볼드 글씨가 붕 뜬다": 이름표가 글 기준선에 얹혀 떠 보였다. 줄 가운데에 맞춘다 */
 .about-unsure { display: inline-block; vertical-align: middle; line-height: 1.5; position: relative; top: -1px; font-size: var(--fs-xs); font-weight: var(--fw-strong); border-radius: var(--r-pill); padding: 0 7px; margin: 0 6px 0 0; background: var(--bg-sunken); color: var(--text-2); }
 
@@ -222,12 +221,19 @@ button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
 .about-checked { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--s-solved); white-space: nowrap; margin-right: var(--sp-2); }
 
 /* 이력 · 수정 칸 (11/20 시안 3절 안 C, AboutHistorySide.tsx): 두 칸으로 나눠 오른쪽 칸에. 업데이트마다 카드, 확인 전 카드는 옅은 주황 */
-.stage.about-with-side { grid-template-columns: minmax(0, 1fr) var(--right-w, minmax(0, 1fr)); }
-/* 앱 오른쪽 사이드바(InfoOrAgent)의 정보 갈래: 이력은 넓게 반 칸, 에이전트 갈래는 다른 화면처럼 340px */
+/* 정보 칸은 노트 정보 칸(맥락 칸, Workspace.tsx의 ctxWidth)과 같은 처음 폭 300px (11/30 사용자 「폭이 말도 안 되게 넓어」: 전에는 본문과 반반).
+   경계를 끌어 바꾼 폭(--right-w, sideWidth.tsx)이 있으면 그 폭 */
+.stage.about-with-side { grid-template-columns: minmax(0, 1fr) var(--right-w, 300px); }
+/* 에이전트 갈래는 다른 화면처럼 340px */
 .stage.about-with-side:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) var(--right-w, 340px); }
 .about-rs { background: var(--bg); border-left: 1px solid var(--line); }
 .kh-side.about-rs { padding: 0; gap: 0; overflow: hidden; }
 .about-rs .rs-pad { padding: var(--sp-4); }
+/* 소개 정보 칸 (11/30, AboutInfo.tsx): 기본정보는 공용 부품(parts/doc-info.css), 여기는 확인 줄과 「구현」 절의 줄만 */
+.about-info-review { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.about-info code { font-size: var(--fs-xs); }
+.about-info .rs-list code { overflow-wrap: anywhere; }
+.about-info-line { margin: var(--sp-2) 0 0; color: var(--text-2); overflow-wrap: anywhere; }
 .about-hist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
 .about-hist-row { display: grid; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer; }
 .about-hist-row:hover { background: var(--bg-hover); }

@@ -8,9 +8,10 @@ import { aboutChanges, api, setAboutCheck, type AboutChecks } from './api'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { href } from './router'
+import { HistoryButton } from './NoteHistory'
 
 /**
- * 소개 오른쪽 사이드바 (11/20 시안 2 · 3절, 「시안대로 구현하자」): 탭 「이력 · 수정」. 11/24부터 앱 오른쪽 사이드바의 정보 갈래 (에이전트 갈래와 한 칸).
+ * 소개 오른쪽 사이드바 (11/20 시안 2 · 3절, 「시안대로 구현하자」): 기본정보(AboutInfo.tsx, 11/30)와 보기 「이력 · 수정」. 11/24부터 앱 오른쪽 사이드바의 정보 갈래 (에이전트 갈래와 한 칸).
  * 이력은 (절, 업데이트)마다 카드 하나: 첫 줄 #번호 · 날짜 · 절과 오른쪽 맞아요 · 고칠 점(11/20, 예전 「답하기」), 다음 줄 제목 전문 (11/20 시안 3절 안 C: 표가 좁아
  * 이력을 두 칸의 오른쪽 칸에 띄운다). 카드를 누르면 본문이 그 절로 가고 그 업데이트가 바꾼 문장에 하이라이트가 붙으며, 카드 아래에 바꾼 것 요약이 펼쳐진다.
  * 예전(11/16–11/19)에는 본문 위 「이 쪽의 확인 항목」 상자와 업데이트마다 한 줄인 목록이 같은 업데이트를 두 번 보였다.
@@ -36,24 +37,28 @@ export function historyRows(part: AboutPart, checks: Pick<AboutChecks, 'enabled'
 
 const shortDate = (d: string) => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(d); return m ? `${Number(m[1])}/${Number(m[2])}` : '' }
 
-export type SideTab = 'history' | 'fix'
+/** 정보 칸의 보기: 기본정보(기본) · 이력(머리줄 시계) · 수정(머리줄 연필) */
+export type SideTab = 'info' | 'history' | 'fix'
 export interface Picked { n: number; sec: number }
 
 /** 앱 오른쪽 사이드바의 정보 갈래에 들어가는 몸 (AboutPage가 InfoOrAgent 안에 둔다. 여닫기는 상단바 단추와 오른쪽 레일의 정보 단추) */
-export function AboutSide({ part, tab, onTab, picked, onPick, fix }: {
-  part: AboutPart; tab: SideTab; onTab(v: SideTab): void; picked: Picked | null; onPick(v: Picked | null): void; fix: ReactNode
+export function AboutSide({ part, tab, onTab, picked, onPick, info, fix }: {
+  part: AboutPart; tab: SideTab; onTab(v: SideTab): void; picked: Picked | null; onPick(v: Picked | null): void; info: ReactNode; fix: ReactNode
 }) {
   return (
     <>
-      {/* 머리줄 (11/28 틀): 왼쪽에 칸 이름 「정보」, 오른쪽에 보기 단추 둘(이력 시계 · 수정 연필, 고른 것에 불). 그 전에는 폭 가득 고르기 줄이었다 */}
+      {/* 머리줄 (11/28 틀): 왼쪽에 칸 이름 「정보」, 오른쪽에 켜고 끄는 보기 단추 둘(이력 시계 · 수정 연필). 둘 다 끄면 지금 절의 기본정보 (11/30, 노트 정보 칸과 같은 단추).
+          그 전(11/29)에는 이력 · 수정 두 탭이었다 */}
       <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span>
-        <div className="side-head-views" role="tablist" aria-label={t('소개 사이드바 갈래', 'About sidebar view')} data-ui="소개 사이드바 갈래">
-          <button role="tab" aria-selected={tab === 'history'} className={`icon-btn${tab === 'history' ? ' on' : ''}`} data-tip={t('이력', 'History')} aria-label={t('이력', 'History')} onClick={() => onTab('history')}>{Icon.history}</button>
-          <button role="tab" aria-selected={tab === 'fix'} className={`icon-btn${tab === 'fix' ? ' on' : ''}`} data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} onClick={() => onTab('fix')}>{Icon.pencil}</button>
+        <div className="side-head-views" role="group" aria-label={t('소개 사이드바 갈래', 'About sidebar view')} data-ui="소개 사이드바 갈래">
+          <HistoryButton on={tab === 'history'} onChange={(on) => onTab(on ? 'history' : 'info')} />
+          {/* 소개 절은 그 자리에서 고치지 않고 고친 글을 보낸다: 연필 그대로, 툴팁만 그 뜻으로 (11/30 결정 8b) */}
+          <button className={`icon-btn${tab === 'fix' ? ' on' : ''}`} aria-pressed={tab === 'fix'} data-tip={t('수정 — 고친 글을 보냄', 'Edit — send your edited text')}
+            aria-label={t('수정', 'Edit')} onClick={() => onTab(tab === 'fix' ? 'info' : 'fix')}>{Icon.pencil}</button>
         </div>
       </div>
-      <div className="rs-scroll rs-pad">
-        {tab === 'history' ? <HistoryTable part={part} picked={picked} onPick={onPick} /> : fix}
+      <div className={`rs-scroll${tab === 'info' ? '' : ' rs-pad'}`}>
+        {tab === 'history' ? <HistoryTable part={part} picked={picked} onPick={onPick} /> : tab === 'fix' ? fix : info}
       </div>
     </>
   )

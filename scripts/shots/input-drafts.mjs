@@ -563,13 +563,18 @@ try {
     assert.equal(await box.inputValue(), '쉬는 동안에도 남아야 하는 글')
   })
 
+  // 소개 정보 칸의 머리줄 연필(11/30부터 켜고 끄는 단추): 이미 켜져 있으면 누르지 않는다(다시 누르면 기본정보로 돌아간다)
+  const openAboutFix = async (tabs) => {
+    const pencil = tabs.getByRole('button', { name: /^수정/ })
+    if (await pencil.getAttribute('aria-pressed') !== 'true') await pencil.click()
+  }
   // 소개 › 수정 탭: 담은 곳 · 바라는 점은 절 · 쪽 · 탭을 바꿔도 남는다 (전에는 절을 넘기면 탭이 새로 만들어져 사라졌다)
   await caseOf('about-fix-basket-survives-section-change', async (page) => {
     await catchWrites(page)
     await page.goto(new URL('#/about', base).href)
     const tabs = page.locator('[data-ui="소개 사이드바 갈래"]')
     if (!await tabs.isVisible().catch(() => false)) await page.locator('[data-ui="오른쪽 레일"] button[data-mode="info"]').click()
-    await tabs.getByRole('tab', { name: /^수정/ }).click()
+    await openAboutFix(tabs)
     await page.locator('[data-ui="정의"] .about-lead').click()
     await page.locator('[data-ui="고친 글"]').fill('고쳐 쓴 첫 문장')
     await page.locator('[data-ui="담기"]').click()
@@ -581,9 +586,9 @@ try {
     await eventually(async () => new URL(page.url()).hash !== '#/about', 'The next page did not open')
     assert.equal(await basket.locator('b').first().innerText(), '담은 곳 1', 'The collected spot was lost when the page changed')
     assert.equal(await page.locator('[data-ui="바라는 점"]').inputValue(), '표에 줄 하나 추가', 'The wish was lost when the page changed')
-    // 다른 탭에 다녀와도
-    await tabs.getByRole('tab').first().click()
-    await tabs.getByRole('tab', { name: /^수정/ }).click()
+    // 다른 보기(이력)에 다녀와도
+    await tabs.getByRole('button', { name: /^이력/ }).click()
+    await openAboutFix(tabs)
     assert.equal(await basket.locator('b').first().innerText(), '담은 곳 1', 'The collected spot was lost when the tab changed')
     assert.equal(await basket.locator('li').count(), 1)
   })
@@ -594,7 +599,7 @@ try {
     await page.goto(new URL('#/about', base).href)
     const tabs = page.locator('[data-ui="소개 사이드바 갈래"]')
     if (!await tabs.isVisible().catch(() => false)) await page.locator('[data-ui="오른쪽 레일"] button[data-mode="info"]').click()
-    await tabs.getByRole('tab', { name: /^수정/ }).click()
+    await openAboutFix(tabs)
     await page.locator('[data-ui="정의"] .about-lead').click()
     await page.locator('[data-ui="고친 글"]').fill('담기 전에 적던 글')
     await page.locator('[data-ui="소개 앞뒤"] .about-step.next').click()

@@ -387,6 +387,8 @@ try {
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }
     if (name === 'agent-archive') { if (done) await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: false }) }); await page.evaluate(() => localStorage.removeItem('rw-agent-filter')); await page.goto('about:blank') }
     if (name === 'knowledge-agent') await page.goto('about:blank')
+    // 소개 정보 칸의 보기(기본정보 · 이력 · 수정)는 기억된다: 수정을 켠 그림 뒤에는 기본정보로 되돌려 폰 그림이 기본정보를 찍게 (11/30)
+    if (name === 'about-fix') await page.evaluate(() => localStorage.removeItem('rw.aboutSideTab'))
     if (name === 'agent-side') { await page.evaluate(() => { localStorage.removeItem('rw-agent-side'); localStorage.removeItem('rw-agent-panel-all') }); await page.goto('about:blank') }
     console.log(`찍음 ${name}`)
   }
