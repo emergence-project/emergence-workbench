@@ -1,0 +1,28 @@
+// 명령 글 전체를 정규식으로 보는 판정(서버의 크리티컬 목록 critical.ts)이 쓰는 도우미 (2026-11-30 피드백 「허락 판정」).
+// 그 판정은 따옴표 안 글을 빼고 본다(grep "restart" 가 걸리지 않게). 그러면 sh -c "…" · eval "…" 안의 명령까지 빠지므로 안의 글을 꺼내 같은 판정을 다시 돌린다
+import { leading, wrapped } from './chat-auto.js'
+import { redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
+
+/**
+ * 낱말들을 셸 글로 되돌린다: 프로그램 뒤의 낱말은 모두 작은따옴표로 싼다. 원래 따옴표였는지 알 수 없어서, 따옴표 안을 빼고 보는 판정이
+ * 인자를 명령으로 읽지 않게 한다 (xargs grep 'service:restart' 의 찾는 글). 맨 글자로 적은 인자는 바깥 줄에서 이미 보였다
+ */
+const asText = (w: string[]) => [w[0]!, ...w.slice(1).map((x) => `'${x.replace(/'/g, `'\\''`)}'`)].join(' ')
+
+/**
+ * 한 겹 안의 명령 글들: $( … ) · ` … ` 안, sh · bash · zsh -c 의 글, eval 의 글, xargs · find -exec · fd -x 가 돌리는 명령(asText 로 되돌려서).
+ * 겹친 것은 받는 쪽이 이 글로 다시 부른다
+ */
+export function wrappedTexts(cmd: string): string[] {
+  const sub = substitutions(cmd, { proc: true })
+  const out = [...sub.inner]
+  for (const seg of segments(sub.flat)) {
+    const all = words(redirects(seg).rest)
+    for (const group of [all, ...splitGroups(all)]) {
+      const w = leading(group).rest.map(unmask)
+      if (!w.length) continue
+      for (const x of wrapped(w[0]!.split('/').pop()!, w.slice(1))) out.push(typeof x === 'string' ? x : asText(x))
+    }
+  }
+  return [...new Set(out)]
+}

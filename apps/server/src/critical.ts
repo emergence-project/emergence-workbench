@@ -1,4 +1,5 @@
 /** 크리티컬한 허락 목록: 중앙의 chat_answer 거르기(agentKid criticalOf)와 자동 모드의 명령 판정(agentPolicy)이 함께 쓴다 (centralBrief.ts에서 나눔) */
+import { wrappedTexts } from '@rw/core'
 
 /**
  * 크리티컬한 허락 (11/18 사용자 "허락이 크리티컬한 것이 아니면 자동이면 좋을 것 같아").
@@ -21,7 +22,8 @@ const of = (key: Critical['key']) => CRITICAL.find((c) => c.key === key)!
 
 /**
  * 자동 모드에서 한 번 묻는 명령 (11/23 "클로드 자동 모드처럼"): 위 목록의 합치기 · 다시 시작 · 외부로 내보내기 · 돈 · 계정을 명령 줄에서 본다.
- * 지우기는 commandKind가 본다. 따옴표 안 글은 빼고 본다 (grep "restart" 같은 찾기가 걸리지 않게)
+ * 지우기는 commandKind가 본다. 따옴표 안 글은 빼고 본다 (grep "restart" 같은 찾기가 걸리지 않게).
+ * 그래서 빠지는 감싼 명령(sh -c "…" · eval "…" · xargs · find -exec · $( … ))은 안의 글을 꺼내 같은 판정을 다시 돌린다 (11/30 피드백 「허락 판정」)
  */
 const COMMAND_CRITICAL: { key: Critical['key']; re: RegExp }[] = [
   { key: 'merge', re: of('merge').re },
@@ -29,8 +31,14 @@ const COMMAND_CRITICAL: { key: Critical['key']; re: RegExp }[] = [
   { key: 'outside', re: of('outside').re },
   { key: 'money', re: /\bsecurity\s+[a-z-]*(password|keychain|certificate|identity)|\bgh\s+auth\b|\b(npm|pnpm|yarn)\s+(login|logout|adduser|token)\b|\bclaude\s+(login|logout|setup-token)\b|\b(gcloud|az)\s+(auth|login)\b|\baws\s+configure\b/i },
 ]
-export function commandCritical(cmd: string): Critical | undefined {
+/** 감싼 명령을 따라 들어가는 깊이의 한도: 넘으면 무엇을 돌리는지 모르니 외부로 내보내기로 본다 */
+const UNWRAP_MAX = 4
+export function commandCritical(cmd: string, depth = 0): Critical | undefined {
   const bare = cmd.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, ' ')
   const hit = COMMAND_CRITICAL.find((c) => c.re.test(bare))
-  return hit && of(hit.key)
+  if (hit) return of(hit.key)
+  const inner = wrappedTexts(cmd)
+  if (inner.length && depth >= UNWRAP_MAX) return of('outside')
+  for (const text of inner) { const c = commandCritical(text, depth + 1); if (c) return c }
+  return undefined
 }
