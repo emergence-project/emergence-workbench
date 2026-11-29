@@ -4,30 +4,28 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { lang, t } from './i18n'
 import { useAdmin } from './admin'
+import { Switch } from './SetRow'
 
 const ROWS: { kind: SyncKind; ui: string; name: (admin: boolean) => string; desc: (admin: boolean) => string; warn(c: SyncChoice): string | null }[] = [
   {
     kind: 'publish', ui: '기록 올리기 주기',
     name: (admin) => admin ? t('기록 · 피드백 올리기', 'Push records and feedback') : t('기록 올리기', 'Push records'),
+    // 설명은 한 줄 (11/29 결정 안 A). 수동일 때 · 「지금 올리기」 · 피드백이 관리자에게 가는 길은 소개 › 설정 › 동기화에
     desc: (admin) => admin
-      ? t('자동이면 기록이나 피드백을 쓰고 고른 시간이 지나면 GitHub에 올립니다(그 사이 더 쓰면 다시 셉니다). 수동이면 "지금 올리기"로만 올립니다. 어느 쪽이든 기록 탭 맨 위의 "지금 올리기"로 바로 올릴 수 있습니다.',
-        'With Auto, records and feedback are pushed to GitHub after the chosen time (writing again restarts the count). With Manual, only "Push now" pushes. Either way, "Push now" at the top of the Records tab pushes right away.')
-      : t('자동이면 기록을 쓰고 고른 시간이 지나면 GitHub에 올립니다(그 사이 더 쓰면 다시 셉니다). 수동이면 "지금 올리기"로만 올립니다. 피드백은 「관리자에게 보내기」를 한 번 누른 뒤로 이 주기를 따라 관리자에게 갑니다(수동이면 그 버튼으로만).',
-        'With Auto, records are pushed to GitHub after the chosen time (writing again restarts the count). With Manual, only "Push now" pushes. After you click "Send to maintainer" once, feedback goes to the maintainer on this interval too (with Manual, only with that button).'),
+      ? t('기록 · 피드백을 쓰고 고른 시간 뒤에 GitHub에 올립니다.', 'Pushes records and feedback to GitHub after the chosen time.')
+      : t('기록을 쓰고 고른 시간 뒤에 GitHub에 올립니다.', 'Pushes records to GitHub after the chosen time.'),
     warn: (c) => (c.mode === 'manual' || c.every > 300 ? t('클라우드 에이전트가 기록을 늦게 봅니다.', 'Cloud agents see your records later.') : null),
   },
   {
     kind: 'pull', ui: '받기 주기',
     name: () => t('연구 저장소 · 라이브러리 받기', 'Pull research repositories and the library'),
-    desc: () => t('자동이면 GitHub에서 변경사항을 고른 간격마다 받습니다. 클라우드 에이전트의 답이 앱에 뜨는 간격입니다. 수동이면 프로젝트 정보 › 저장소의 "받기"로만 받습니다.',
-      'With Auto, changes on GitHub are pulled at the chosen interval; this is how soon cloud agent answers show up. With Manual, pull only with "Pull" in Project info › Repository.'),
+    desc: () => t('GitHub의 변경을 고른 간격마다 받습니다.', 'Pulls changes from GitHub at the chosen interval.'),
     warn: (c) => (c.mode === 'manual' ? t('맥과 GitHub가 갈라지면 받을 때 합쳐야 할 수 있습니다.', 'If the Mac and GitHub diverge, you may need to merge when pulling.') : null),
   },
   {
     kind: 'update', ui: '업데이트 주기',
     name: () => t('앱 업데이트 확인', 'Check for app updates'),
-    desc: () => t('자동이면 고른 간격마다 새 버전이 있는지만 봅니다. 새 버전이 있을 때만 받아서 앱을 쓰지 않는 동안 바꾸고, 이미 최신이면 받기 · 빌드 · 다시 켜기를 하지 않습니다. 수동이면 앱 기본정보의 "업데이트"로만.',
-      'With Auto, only checks for a new version at the chosen interval. It downloads and switches only when one exists, while the app is idle; when already up to date it does not download, build or restart. With Manual, update only from About this app.'),
+    desc: () => t('고른 간격마다 새 버전이 있는지 봅니다.', 'Checks for a new version at the chosen interval.'),
     warn: () => null,
   },
 ]
@@ -40,7 +38,7 @@ const UNITS: Record<SyncKind, { sec: number; label: () => string }[]> = {
 }
 
 /**
- * 설정 › 동기화 (10/19 결정 "동기화 주기", 시안 10/18 6절): 칸마다 수동 | 자동, 자동이면 간격 셋과 직접.
+ * 설정 › 동기화 (10/19 결정 "동기화 주기", 시안 10/18 6절): 칸마다 자동 스위치(끄면 수동, 11/29), 자동이면 간격 셋과 직접.
  * 바꾸면 앱을 다시 켜지 않아도 바로 적용된다(서버 syncTiming.ts).
  */
 export function SyncSettings() {
@@ -71,14 +69,14 @@ export function SyncSettings() {
             {!on && <div className="set-desc muted">{t('이 앱에서는 하지 않습니다(개발용 예제 모드이거나 앱 사본이 아님).', 'This app does not do this (sample mode, or not an app checkout).')}</div>}
             {warn && <div className="sync-warn">{warn}</div>}
           </div>
-          <SyncPick kind={row.kind} c={c} disabled={!on} onSave={(p) => save(row.kind, p)} />
+          <SyncPick kind={row.kind} name={row.name(admin)} c={c} disabled={!on} onSave={(p) => save(row.kind, p)} />
         </div>
       })}
     </div>
   )
 }
 
-function SyncPick({ kind, c, disabled, onSave }: { kind: SyncKind; c: SyncChoice; disabled: boolean; onSave(p: Partial<SyncChoice>): void }) {
+function SyncPick({ kind, name, c, disabled, onSave }: { kind: SyncKind; name: string; c: SyncChoice; disabled: boolean; onSave(p: Partial<SyncChoice>): void }) {
   const presets = SYNC_PRESETS[kind]
   const custom = !presets.includes(c.every)
   const [own, setOwn] = useState(custom)
@@ -97,9 +95,8 @@ function SyncPick({ kind, c, disabled, onSave }: { kind: SyncKind; c: SyncChoice
   const ko = lang === 'ko'
   const after = kind === 'publish' ? t(' 뒤', '') : ''
   return <div className="sync-pick">
-    <div className="segmented small" role="radiogroup" aria-label={t('수동 · 자동', 'Manual or auto')} data-ui="수동 자동">
-      {(['manual', 'auto'] as const).map((m) => <button key={m} role="radio" aria-checked={c.mode === m} className={c.mode === m ? 'on' : ''} disabled={disabled} onClick={() => onSave({ mode: m })}>{m === 'manual' ? t('수동', 'Manual') : t('자동', 'Auto')}</button>)}
-    </div>
+    {/* 수동 | 자동은 누르면 바로 적용되는 켬 · 끔이라 스위치 「자동」 (11/29 결정 안 A). 끄면 수동 */}
+    <Switch on={auto} text={t('자동', 'Auto')} label={t(`${name} 자동`, `${name}: auto`)} disabled={disabled} ui="수동 자동" onChange={(on) => onSave({ mode: on ? 'auto' : 'manual' })} />
     <div className={`segmented small${auto ? '' : ' off'}`} role="radiogroup" aria-label={t('간격', 'Interval')} data-ui="간격">
       {presets.map((p) => <button key={p} role="radio" aria-checked={auto && !own && c.every === p} className={!own && c.every === p ? 'on' : ''} disabled={disabled || !auto}
         onClick={() => { setOwn(false); onSave({ every: p }) }}>{syncEveryLabel(p, ko)}{after}</button>)}

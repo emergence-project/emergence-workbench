@@ -103,22 +103,21 @@ export function AiPickRow({ onSaved }: { onSaved(message: string): void }) {
   const options: (Provider | null)[] = [null, ...choices]
   const now = v?.key?.provider ?? null
   const link = <a className="a solo nowrap" data-ui="계정에서 연결" href={href({ page: 'account' })}>{t('계정에서 연결 ›', 'Connect on Account ›')}</a>
+  // 고르기는 줄 오른쪽, 설명은 한 줄 (11/29 결정 안 A. 그 전에는 이름 아래에 고르기와 두 줄 설명)
+  const choose = v && choices.length > 0 && <span className="segmented small" role="radiogroup" data-ui="고르기">
+    {options.map((p) => (
+      <button key={p ?? 'here'} role="radio" aria-checked={now === p} className={now === p ? 'on' : ''} disabled={pick.isPending} onClick={() => { if (now !== p) pick.mutate(p) }}>
+        {p ? <AiName p={p} /> : <span className="ag-name"><AgentLogo agent="claude-code" />{t('이 컴퓨터의 Claude', 'Claude on this computer')}</span>}
+      </button>
+    ))}
+  </span>
   return (
-    <Row ok={!!now} optional name={t('질문에 답할 AI', 'AI for questions')} ui="질문에 답할 AI"
+    <Row ok={!!now} optional name={t('질문에 답할 AI', 'AI for questions')} ui="질문에 답할 AI" action={choose || link}
       sub={now ? <span className="ag-name"><AgentLogo agent={AI_LOGO[now]} />{now === 'chatgpt' ? t('Codex · ChatGPT 계정', 'Codex · ChatGPT account') : `${AI_NAME[now]} · ${v?.key?.model}`}</span> : t('이 컴퓨터의 Claude', 'Claude on this computer')}>
       {!v ? (key.error?.message ?? t('읽는 중…', 'Reading…'))
         : choices.length === 0
-          ? <>{t('논문 · 노트에 남긴 질문에 이 컴퓨터의 Claude가 답합니다. Claude Code가 없으면 ChatGPT 계정이나 Gemini · Claude API 키를 연결하세요. ', 'Claude on this computer answers questions left on papers and notes. Without Claude Code, connect a ChatGPT account or a Gemini or Claude API key. ')}{link}</>
-          : <span className="g-fields">
-            <span className="segmented small" role="radiogroup" data-ui="고르기">
-              {options.map((p) => (
-                <button key={p ?? 'here'} role="radio" aria-checked={now === p} className={now === p ? 'on' : ''} disabled={pick.isPending} onClick={() => { if (now !== p) pick.mutate(p) }}>
-                  {p ? <AiName p={p} /> : <span className="ag-name"><AgentLogo agent="claude-code" />{t('이 컴퓨터의 Claude', 'Claude on this computer')}</span>}
-                </button>
-              ))}
-            </span>
-            <span className="muted">{t('논문 · 노트에 남긴 질문에 고른 AI가 답하고, 그 계정의 사용량이 듭니다. ', 'The chosen AI answers questions left on papers and notes, using that account\'s usage. ')}{link}</span>
-          </span>}
+          ? t('논문 · 노트의 질문에 이 컴퓨터의 Claude가 답합니다.', 'Claude on this computer answers questions on papers and notes.')
+          : <>{t('논문 · 노트의 질문에 고른 AI가 답합니다. ', 'The chosen AI answers questions on papers and notes. ')}{link}</>}
       {err && <span className="error-text"> {err}</span>}
     </Row>
   )

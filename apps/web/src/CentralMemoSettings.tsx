@@ -21,9 +21,10 @@ export function CentralMemoSettings({ onSaved }: { onSaved(m: string): void }) {
   const m = q.data
   return (<>
     <h3 className="set-h3">{t('중앙 메모', 'Central memo')}</h3>
+    {/* 긴 설명은 소개 › 설정 › 에이전트에 (11/29 결정 안 A) */}
     <p className="set-desc">{m?.where === 'personal'
-      ? t('앞으로 지킬 규칙처럼 오래 갈 사실을 적어 둡니다. 중앙이 새 대화를 열 때 읽고, 말씀하신 규칙은 중앙이 직접 적기도 합니다. 개인 저장소에 두어 두 맥이 같은 메모를 읽습니다.', 'Lasting facts such as rules to keep from now on. Central reads it when a new conversation opens and writes rules you state. It lives in your personal repository, so both Macs read the same memo.')
-      : t('앞으로 지킬 규칙처럼 오래 갈 사실을 적어 둡니다. 중앙이 새 대화를 열 때 읽고, 말씀하신 규칙은 중앙이 직접 적기도 합니다. 이 컴퓨터에만 둡니다.', 'Lasting facts such as rules to keep from now on. Central reads it when a new conversation opens and writes rules you state. It stays on this computer.')}</p>
+      ? t('중앙이 새 대화를 열 때 읽습니다. 두 맥이 함께 씁니다.', 'Central reads it when a new conversation opens. Both Macs share it.')
+      : t('중앙이 새 대화를 열 때 읽습니다. 이 컴퓨터에만 둡니다.', 'Central reads it when a new conversation opens. It stays on this computer.')}</p>
     <div className="set-rows ac-memo" data-ui="중앙 메모">
       {!m ? <p className="muted setup-row">{q.error?.message ?? t('읽는 중…', 'Reading…')}</p>
         : text === null
