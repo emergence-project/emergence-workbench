@@ -204,6 +204,8 @@ export const DEFAULT_SCREENS = [
   ['papers-list', '#/papers/list', '논문 줄'],
   ['papers-cards', '#/papers/list', '논문 카드', '[data-ui="보기 전환"] button:text-matches("^(카드|Cards)")'],
   ['papers-picked', '#/papers/list', '논문 정보', '[data-ui="논문 카드"][data-ui-item="readerGraph2010"]'],
+  // 정보 칸 한 양식 (11/30 결정 8d–8f): 기본정보 · 서지 · 연결. 연필을 켜면 분류 · 프로젝트 고르기와 빈 칸의 「없음 ＋」 (다크는 --theme dark로)
+  ['paper-info-edit', '#/papers/list', '논문 정보', ['[data-ui="논문 카드"][data-ui-item="doeStructurePlanar2004"]', '[data-ui="논문 정보"] [data-ui="정보 고치기"]']],
   ['settings-papers', '#/settings/library', 'PDF 폴더 줄'],
   // 논문 하나 열기 (3단계): 하이라이트 두 색, 고른 글에 단 질문, 오른쪽 코멘트 칸. 칠한 곳을 누른 메뉴(색 · 지우기)
   // 연 논문 (11/29 「논문 정리를 기록으로」): 오른쪽 레일의 기록 칸에 11/28 기록 카드 (쪽은 카드의 「어디」), 정보는 레일의 ⓘ
@@ -269,6 +271,8 @@ export const DEFAULT_SCREENS = [
   ['problem-edit', '#/r/{rid}/problems/torus-seven-colors?view=list', '흐름 창', '흐름 수정'],
   // 프로젝트의 개념노트 탭으로 연 없는 이름 (11/30 결정 2 B): 탭이 늘어 앞 화면의 기억을 바꾸지 않게 맨 끝
   ['concept-tab-missing', '#/r/{rid}/c/Planar%20map%20coloring', '비슷한 노트 줄'],
+  // 보고서 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 작업 파일의 마지막 커밋(codex)이 보인다
+  ['task-report-changed', '#/r/{rid}/k/2026-10-07-five-color-check', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패
@@ -287,6 +291,8 @@ export const PHONE_SCREENS = [
   ['phone-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 본문'],
   ['phone-feedback', '#/feedback', '피드백 표'],
   ['phone-knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
+  // 논문을 고른 정보 칸 (11/30 정보 칸 한 양식): 폰은 오른쪽 칸이 본문 아래에 온다
+  ['phone-papers-picked', '#/papers/list', '논문 정보', '[data-ui="논문 카드"][data-ui-item="readerGraph2010"], [data-ui="논문 줄"][data-ui-item="readerGraph2010"]'],
   // 소개 절과 상단바 단추로 연 정보 칸의 기본정보 (11/30): 폰은 오른쪽 칸이 본문 아래에 온다
   ['phone-about', '#/about/project/edits', '소개 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
   // 맡긴 일 보고서 (11/30 8c): 본문 맨 위 상자는 판단에 쓰는 세 줄(맡긴 일 · 종결 조건 · 검증)만. 폰에는 오른쪽 레일이 없다
@@ -312,6 +318,6 @@ export const SUBJECT_SCREENS = [
   ['subjects-knowledge-map-colors', '#/library/map', '분야 색 창', ['분야 색', '[data-ui="분야 색 창"] .kg-crow']],
   ['subjects-papers-filtered', '#/papers/subject%3Amath', '논문 줄'],
   ['subjects-papers-home', '#/papers', '관심 분야'],
-  ['subjects-paper-picker', '#/papers/list', '분류 고르기 메뉴', ['[data-ui="논문 줄"][data-ui-item="readerGraph2010"]', '분류 더하기']],
+  ['subjects-paper-picker', '#/papers/list', '분류 고르기 메뉴', ['[data-ui="논문 줄"][data-ui-item="readerGraph2010"]', '[data-ui="논문 정보"] [data-ui="정보 고치기"]', '분류 더하기']],
 ]
 export const selectScreens = (sample) => sample === 'subjects' ? SUBJECT_SCREENS : DEFAULT_SCREENS

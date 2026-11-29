@@ -2,7 +2,10 @@
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/tasks'
 import { parseBody, replies } from '../contract.js'
-import { answerTask, checkpointTask, createTask, judgeTask, nextTask, scanTasks, readTask, reportTask, RULES_DOC } from '../tasks.js'
+import path from 'node:path'
+import * as H from '@rw/core/contract/history'
+import { lastChange } from '../fileHistory.js'
+import { answerTask, checkpointTask, createTask, judgeTask, nextTask, scanTasks, readTask, reportTask, RULES_DOC, taskPath } from '../tasks.js'
 import type { RouteContext } from './context.js'
 
 export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
@@ -11,6 +14,12 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   /** 맡긴 일 전부 (최근에 맡긴 것부터). 보고서 본문(body)도 함께. rules = 규칙 문서 경로 (에이전트에게 줄 말에 넣는다) */
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/tasks', replies(C.TaskScan), async (req): Promise<C.TaskScan> => ({ ...scanTasks(wbOf(req.params.rid)), rules: RULES_DOC }))
   app.get<{ Params: P }>('/api/researches/:rid/tasks/:id', replies(C.TaskOne), async (req): Promise<C.TaskOne> => ({ task: readTask(wbOf(req.params.rid), req.params.id) }))
+  /** 보고서 정보 칸 「기본정보」의 고친 때 (11/30 8e): 작업 파일의 마지막 커밋과 커밋 전 고침 */
+  app.get<{ Params: P }>('/api/researches/:rid/tasks/:id/last', replies(H.FileLastChange), async (req): Promise<H.FileLastChange> => {
+    const wb = wbOf(req.params.rid)
+    readTask(wb, req.params.id)
+    return lastChange(wb.repo, path.relative(wb.repo, taskPath(wb, req.params.id)).split(path.sep).join('/'))
+  })
   /** 맡기기 → workbench/tasks/<날짜>-<이름>.md */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/tasks', replies(C.TaskCreated), async (req): Promise<C.TaskCreated> =>
     ({ task: createTask(wbOf(req.params.rid), parseBody(C.NewTaskBody, req.body)), rules: RULES_DOC }))

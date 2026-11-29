@@ -1,6 +1,7 @@
 // ---------- 논문 라이브러리 (서버 routes/papers.ts) ----------
 import type { HighlightColor } from '@rw/core/contract/comments'
 import type { ArxivCandidates, EprintSet, LibraryBib, PaperAdded, PaperBrief, PaperFolders, PaperList, PaperOpened, PaperPeek, PaperInterests, PaperProjects, PaperRecommend, PaperSearch } from '@rw/core/contract/papers'
+import type { FileLastChange } from '@rw/core/contract/history'
 import { enc, json, req, send } from './http'
 
 export type { ArxivCandidate, PdfWhere, PaperRow, PaperProject, PaperList, PaperBrief, PaperFolder, PaperAdded, PaperSearch, PaperPick, PaperRecommend, PaperPeek } from '@rw/core/contract/papers'
@@ -27,6 +28,8 @@ export const papersApi = {
   search: (q: string) => req(`/api/papers/search?q=${enc(q)}`).then((r) => json<PaperSearch>(r)),
   /** PDF 폴더의 PDF를 라이브러리에 더한다 (파일은 그대로) */
   addFile: (file: string) => req('/api/papers/file', send('POST', { file })).then((r) => json<PaperAdded>(r)),
+  /** 정보 칸 「기본정보」의 고친 때: references.bib · papers.yaml의 그 항목을 마지막으로 고친 커밋과 커밋 전 고침 (11/30 8e) */
+  lastChange: (key: string) => req(`/api/papers/${enc(key)}/last`).then((r) => json<FileLastChange>(r)),
   findArxiv: (key: string) => req(`/api/papers/${enc(key)}/arxiv`).then((r) => json<ArxivCandidates>(r)),
   setEprint: (key: string, eprint: string) => req(`/api/papers/${enc(key)}/eprint`, send('PUT', { eprint })).then((r) => json<EprintSet>(r)),
   upload: (file: File, id?: string) => req(`/api/papers/upload?name=${enc(file.name)}${id ? `&id=${enc(id)}` : ''}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: file }).then((r) => json<PaperAdded>(r)),

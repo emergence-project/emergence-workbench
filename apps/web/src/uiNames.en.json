@@ -1282,5 +1282,10 @@
   "맡긴 날": "Delegated on",
   "결과": "Result",
   "이어받은 일": "Follows from",
-  "노트 절": "Note section"
+  "노트 절": "Note section",
+  "서지": "Citation",
+  "연결": "Connections",
+  "연도": "Year",
+  "출처": "Venue",
+  "분류": "Subject"
 }

@@ -91,6 +91,17 @@ export function SubjectPicker({ tree, value, onChange, disabled = false }: { tre
   </div>
 }
 
+/** 분류를 보기만 (11/30 정보 칸 「값만 보이고 연필로 고치기」): 고르기(SubjectPicker)는 연필을 켠 뒤에만. 고른 것이 없으면 아무것도 그리지 않는다 */
+export function SubjectNames({ tree, value }: { tree: SubjectTree; value: string[] }) {
+  const items = value.map((id) => tree.items.find((s) => s.id === id)).filter((s): s is SubjectTree['items'][number] => !!s)
+  if (!items.length) return null
+  return <span className="subject-chips">
+    {items.map((s, i) => <span className="tag subject-chip" key={s.id} title={s.id}>
+      {i === 0 && <span className="subject-primary">{t('주 분류', 'Main subject')}</span>}<span className="subject-name">{s.name}</span>
+    </span>)}
+  </span>
+}
+
 /** The same collapsed hierarchy is used in the figure and paper sidebars. */
 export function LibrarySubjectSide({ kind, filter }: { kind: 'figures' | 'papers'; filter?: string }) {
   const { tree, error } = useSubjects()
