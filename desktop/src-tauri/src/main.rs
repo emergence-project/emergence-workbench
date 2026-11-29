@@ -10,6 +10,7 @@
 // 윈도우: 서비스가 없어 늘 묶은 서버를 쓴다(node/node.exe, 콘솔 창 없이). 메뉴는 파일 · 보기 둘(편집 단축키는 창이 스스로 처리한다).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -108,13 +109,58 @@ fn resume_script(app: &AppHandle, port: u16, key: Option<&str>) -> String {
     let last = last_url_file(app)
         .and_then(|f| std::fs::read_to_string(f).ok())
         .and_then(|s| stored_resume(&s));
+    resume_js(&server_url(port), key, last.as_deref())
+}
+
+/// 창의 모든 쪽에 넣는 스크립트. 열쇠와 이어 볼 화면은 여는 중 쪽(앱 안 파일)에서만 넣는다:
+/// 창 안에 집 서버 화면(다른 컴퓨터, 1단계 「서버에서 열기」)이 뜨면 그 쪽의 스크립트가 이 컴퓨터 서버의 열쇠를 읽지 못하게 (11/30).
+/// 이 컴퓨터 서버 주소(__rwServer)는 비밀이 아니고, 집 서버 화면이 「이 컴퓨터로」 돌아올 때 쓴다
+fn resume_js(server: &str, key: Option<&str>, last: Option<&str>) -> String {
     let js = |v: Option<&str>| v.map(|u| format!("{u:?}")).unwrap_or_else(|| "null".into());
     format!(
-        "window.__rwServer = {:?}; window.__rwKey = {}; window.__rwResume = {};",
-        server_url(port),
+        "window.__rwServer = {server:?}; if (location.protocol === 'tauri:' || location.hostname === 'tauri.localhost') {{ window.__rwKey = {}; window.__rwResume = {}; }}",
         js(key),
-        js(last.as_deref())
+        js(last)
     )
+}
+
+/// 집 서버 화면의 주소 (1단계 「서버에서 열기」, 11/30): 이 컴퓨터 앱 서버의 GET /api/chat-place가 알려 주는 `url`.
+/// 서버를 정하지 않았거나 이 컴퓨터가 서버이거나 앱 서버가 답하지 않으면 None.
+/// 주소는 코드에 박지 않는다(배포 계약): 설정 › 기기 관리에서 정한 서버(개인 저장소 _settings/server.yaml)를 앱 서버가 읽는다
+fn home_server_url() -> Option<String> {
+    let server = SERVER.get()?;
+    let addr = SocketAddr::from(([127, 0, 0, 1], server.port));
+    let mut s = TcpStream::connect_timeout(&addr, Duration::from_millis(300)).ok()?;
+    s.set_read_timeout(Some(Duration::from_millis(1500))).ok()?;
+    let key = server.key.as_deref().map(|k| format!("x-rw-key: {k}\r\n")).unwrap_or_default();
+    // HTTP/1.0: 답이 조각(chunked) 없이 오고, 다 보낸 뒤 닫힌다
+    write!(s, "GET /api/chat-place HTTP/1.0\r\nHost: 127.0.0.1:{}\r\nAccept: application/json\r\n{key}\r\n", server.port).ok()?;
+    let mut res = String::new();
+    s.take(256 * 1024).read_to_string(&mut res).ok()?;
+    let (head, body) = res.split_once("\r\n\r\n")?;
+    if head.split(' ').nth(1) != Some("200") {
+        return None;
+    }
+    json_text(body, "url")
+}
+
+/// JSON 글에서 글 칸 하나를 꺼낸다 (`"name":"값"`, 이스케이프가 없는 값만: 주소에는 없다)
+fn json_text(body: &str, name: &str) -> Option<String> {
+    let start = body.find(&format!("\"{name}\":\""))? + name.len() + 4;
+    let rest = &body[start..];
+    let v = &rest[..rest.find('"')?];
+    (!v.contains('\\')).then(|| v.to_string())
+}
+
+/// 창 안에서 열어도 되는 집 서버 화면인가: https이고 서버 주소와 출처(scheme · 호스트 · 포트)가 같다. 서버 주소가 없으면 아니다
+fn is_home_server(url: &Url, server: Option<&str>) -> bool {
+    let Some(s) = server.and_then(|s| Url::parse(s).ok()) else { return false };
+    url.scheme() == "https" && s.scheme() == "https" && url.origin() == s.origin()
+}
+
+/// 창 안 이동을 받는가: 여는 중 쪽 · 이 컴퓨터 서버, 또는 집 서버 화면. 앱 서버에는 https 주소일 때만 묻는다(바깥 링크마다 묻지 않게)
+fn may_navigate(url: &Url) -> bool {
+    stays_inside(url, server_port()) || (url.scheme() == "https" && is_home_server(url, home_server_url().as_deref()))
 }
 
 fn remember_page(window: &WebviewWindow) {
@@ -409,8 +455,9 @@ fn main() {
                 // 창 밖에서 끌어 온 파일(Finder · 스크린샷 썸네일)을 Tauri가 가로채지 않고 웹 화면의 drop으로 넘긴다.
                 // 켜 두면 웹 화면의 dataTransfer.files가 비어 대화 입력란 · 그림 · 자료 · 논문에 끌어 놓기가 되지 않았다 (11/20)
                 .disable_drag_drop_handler()
+                // 집 서버 화면(설정 › 기기 관리에서 정한 다른 컴퓨터)도 창 안에서 연다 (1단계 「서버에서 열기」, 11/30)
                 .on_navigation(|url| {
-                    if stays_inside(url, server_port()) {
+                    if may_navigate(url) {
                         return true;
                     }
                     open_outside(url);
@@ -523,6 +570,37 @@ mod tests {
         assert_eq!(menu_script("update", 51234).as_deref(), Some("location.href = \"http://127.0.0.1:51234/#/settings/sync\""));
         assert_eq!(menu_script("reload", 51234).as_deref(), Some("location.reload()"));
         assert_eq!(menu_script("quit", 51234), None);
+    }
+
+    #[test]
+    fn key_only_on_the_loading_page() {
+        let js = resume_js("http://127.0.0.1:51234/", Some("secret"), Some("/#/r/x"));
+        let (before, guarded) = js.split_once("if (").unwrap();
+        assert_eq!(before, "window.__rwServer = \"http://127.0.0.1:51234/\"; ");
+        assert!(guarded.starts_with("location.protocol === 'tauri:' || location.hostname === 'tauri.localhost') {"));
+        assert!(guarded.contains("window.__rwKey = \"secret\"") && guarded.contains("window.__rwResume = \"/#/r/x\""));
+        assert!(resume_js("http://127.0.0.1:5174/", None, None).contains("window.__rwKey = null; window.__rwResume = null;"));
+    }
+
+    #[test]
+    fn home_server_only_same_https_origin() {
+        let s = Some("https://mini.example-tailnet.ts.net");
+        let ok = |u: &str, s: Option<&str>| is_home_server(&Url::parse(u).unwrap(), s);
+        assert!(ok("https://mini.example-tailnet.ts.net/", s));
+        assert!(ok("https://mini.example-tailnet.ts.net/#/settings", s));
+        for u in ["https://other.example-tailnet.ts.net/", "http://mini.example-tailnet.ts.net/", "https://mini.example-tailnet.ts.net:8443/", "https://arxiv.org/"] {
+            assert!(!ok(u, s), "{u}");
+        }
+        assert!(!ok("https://mini.example-tailnet.ts.net/", None));
+        assert!(!ok("http://mini.example-tailnet.ts.net/", Some("http://mini.example-tailnet.ts.net")));
+    }
+
+    #[test]
+    fn reads_the_server_address_from_json() {
+        let body = r#"{"server":{"machine":"mini","this":false},"remote":true,"live":true,"url":"https://mini.example-tailnet.ts.net","open":false}"#;
+        assert_eq!(json_text(body, "url").as_deref(), Some("https://mini.example-tailnet.ts.net"));
+        assert_eq!(json_text(r#"{"remote":false,"live":false}"#, "url"), None);
+        assert_eq!(json_text(r#"{"url":"https://a\"b"}"#, "url"), None);
     }
 
     #[test]

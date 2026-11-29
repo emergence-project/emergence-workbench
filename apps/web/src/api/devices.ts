@@ -9,6 +9,8 @@ export const devicesApi = {
   makeServer: () => req('/api/devices/server', send('POST', {})).then((r) => json<Devices>(r)),
   /** 서버가 다른 컴퓨터인지 · 닿는지 (새 대화의 서버 | 이 맥 고르기, 에이전트 패널 한 줄) */
   chatPlace: () => req('/api/chat-place').then((r) => json<ChatPlace>(r)),
+  /** 「닿으면 서버 화면으로 열기」 (1단계, 11/30): 이 컴퓨터 설정 */
+  setOpenServer: (on: boolean) => req('/api/chat-place/open', send('PUT', { on })).then((r) => json<ChatPlace>(r)),
   logout: (name: string) => req(`/api/devices/${enc(name)}/logout`, send('POST', {})).then((r) => json<Devices>(r)),
   /** 다른 기기에 「지금 업데이트」 (11/29): 그 컴퓨터가 다음에 서버에 알릴 때 받아, 대화를 기다리지 않고 새 버전으로 다시 시작한다 */
   update: (name: string) => req(`/api/devices/${enc(name)}/update`, send('POST', {})).then((r) => json<Devices>(r)),

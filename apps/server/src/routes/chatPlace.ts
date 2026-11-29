@@ -7,7 +7,7 @@ import WebSocket from 'ws'
 import { ChatList as ChatListShape, type ChatList, type ChatRow } from '@rw/core/contract/agentChats'
 import * as C from '@rw/core/contract/devices'
 import { SHARED_CONTRACT, contractGap } from '@rw/core/contract/sharedVersion'
-import { replies } from '../contract.js'
+import { parseBody, replies } from '../contract.js'
 import { machineName } from '../backup.js'
 import { DEVICE_KEY_HEADER, readServerConfig, type ServerConfig } from '../deviceServer.js'
 import { remoteServer } from '../serverRelay.js'
@@ -69,7 +69,7 @@ export interface ChatPlaceDeps {
  * app.ts에서 라우트보다 먼저 건다 (preHandler가 모든 라우트에 걸리게).
  * 서버 쪽에서는 따로 할 일이 없다: 넘어온 요청은 기기 열쇠로 들어와(appKey.ts) 평소 라우트가 받는다
  */
-export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 'opts' | 'broadcast' | 'serverContract'>, deps: ChatPlaceDeps = {}): void {
+export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 'opts' | 'broadcast' | 'serverContract' | 'registry'>, deps: ChatPlaceDeps = {}): void {
   const { opts, broadcast } = ctx
   const doFetch = deps.fetch ?? fetch
   const openSocket = deps.socket ?? ((url: string, headers: Record<string, string>) => new WebSocket(url, { headers }))
@@ -158,7 +158,8 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
   app.addHook('onClose', async () => close())
 
   const view = (): C.ChatPlace => {
-    if (opts.sandbox) return { server: { machine: 'studio', label: 'Mac Studio', this: true }, remote: false, live: false }
+    // 예제 모드: 이 컴퓨터가 서버라 상단바에 연결 표시가 없다
+    if (opts.sandbox) return { server: { machine: 'studio', label: 'Mac Studio', this: true }, remote: false, live: false, open: ctx.registry.openServer }
     const cfg = readServerConfig(dirs())
     const r = remote()
     const g = r ? gap() : null
@@ -167,7 +168,15 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
       remote: !!r, live: !!r && live,
       ...(r && error && { error }),
       ...(g && { readOnly: g }),
+      // 1단계 「서버에서 열기」 (11/30): 상단바 버튼과 데스크톱 창(main.rs home_server_url)이 이 주소를 연다
+      ...(r && { url: r.url }),
+      open: ctx.registry.openServer,
     }
   }
   app.get('/api/chat-place', replies(C.ChatPlace), async (): Promise<C.ChatPlace> => view())
+  /** 설정 › 기기 관리 「닿으면 서버 화면으로 열기」: 이 컴퓨터의 config.yaml에만 */
+  app.put('/api/chat-place/open', replies(C.ChatPlace), async (req): Promise<C.ChatPlace> => {
+    ctx.registry.setOpenServer(parseBody(C.ChatPlaceOpenBody, req.body).on)
+    return view()
+  })
 }

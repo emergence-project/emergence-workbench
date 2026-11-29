@@ -86,6 +86,36 @@ describe('대화를 서버에서', () => {
     await app.close()
   })
 
+  it('서버에서 열기 (1단계): 서버가 다른 컴퓨터면 서버 화면 주소를 알리고, 「닿으면 서버 화면으로 열기」는 이 컴퓨터 설정에 둔다', async () => {
+    const dir = mk()
+    const backup = path.join(dir, 'backup')
+    const config = path.join(dir, 'config')
+    // 서버를 정하지 않음: 주소 없음, 끔
+    let app = buildApp({ configDir: config, backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
+    expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json()).toEqual({ server: null, remote: false, live: false, open: false })
+    await app.close()
+    // 이 컴퓨터가 서버: 넘어갈 곳이 없다
+    writeServerConfig(backup, { machine: machineName(), url: 'https://here.example.ts.net' })
+    app = buildApp({ configDir: config, backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
+    expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json().url).toBeUndefined()
+    await app.close()
+    // 다른 컴퓨터가 서버: 그 주소. 닿지 않았어도 알린다(화면은 live로 버튼 · 「오프라인 사본」을 가른다)
+    writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' }, new Date(Date.now() + 1000))
+    app = buildApp({ configDir: config, backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
+    expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json()).toMatchObject({ remote: true, live: false, url: 'https://studio.example.ts.net', open: false })
+    const on = await app.inject({ method: 'PUT', url: '/api/chat-place/open', payload: { on: true } })
+    expect(on.json()).toMatchObject({ open: true, url: 'https://studio.example.ts.net' })
+    expect(fs.readFileSync(path.join(config, 'config.yaml'), 'utf8')).toMatch(/^openServer: true$/m)
+    expect((await app.inject({ method: 'PUT', url: '/api/chat-place/open', payload: { on: 'yes' } })).statusCode).toBe(400)
+    await app.close()
+    // 다시 켜도 남아 있고, 끄면 키를 지운다
+    app = buildApp({ configDir: config, backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
+    expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json().open).toBe(true)
+    expect((await app.inject({ method: 'PUT', url: '/api/chat-place/open', payload: { on: false } })).json().open).toBe(false)
+    expect(fs.readFileSync(path.join(config, 'config.yaml'), 'utf8')).not.toMatch(/openServer/)
+    await app.close()
+  })
+
   it('서버에 닿지 않으면 503과 까닭', async () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')

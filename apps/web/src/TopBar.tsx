@@ -3,12 +3,13 @@ import { go, type Route } from './router'
 import { t } from './i18n'
 import { NoticeBell } from './NoticeBell'
 import { useRightHidden } from './noteScreen'
+import { ServerLink } from './ServerLink'
 
 /** 위치 표시의 한 칸: 누르면 그 화면으로 (to가 없으면 글자만) */
 export interface Crumb { label: string; to?: Route; title?: string }
 
 /**
- * 상단바 (10/5 시안 "상단바", 앱 것만): 홈 · 왼쪽 사이드바 여닫기 · 뒤로 · 앞으로 · 위치 … 검색 · 알림 · 피드백 | 오른쪽 사이드바 여닫기 (11/28: 홈을 레일에서 옮기고 두 패널은 탭 바 오른쪽 끝으로).
+ * 상단바 (10/5 시안 "상단바", 앱 것만): 홈 · 왼쪽 사이드바 여닫기 · 뒤로 · 앞으로 · 위치 … (집 서버 연결 표시) · 검색 · 알림 · 피드백 | 오른쪽 사이드바 여닫기 (11/28: 홈을 레일에서 옮기고 두 패널은 탭 바 오른쪽 끝으로).
  * 오른쪽 사이드바의 칸(에이전트 대화 · 정보 · 기록)은 상단바가 아니라 오른쪽 레일로 고른다 (11/28, RightRail.tsx).
  * 위치는 "프로젝트 › 주제"까지(노트 이름은 탭 · 나무 · 제목이 보인다), 이름마다 그 화면으로 간다.
  * 아이콘만 두고 가리키면 이름과 키가 뜬다(data-tip). 켜진 것은 회색 바탕(.on).
@@ -47,6 +48,8 @@ export function TopBar({ crumbs, heading, home, leftToggle, sideOpen, onSide, ri
         })}
       </nav>
       <div className="tb-right">
+        {/* 집 서버 연결 표시 (11/30 저장 · 서버 1단계): 서버가 다른 컴퓨터일 때만, 오른쪽 묶음 맨 앞 */}
+        <ServerLink />
         {/* 전역 검색은 제목줄에 (10/4 19:33 피드백). 오른쪽 묶음의 맨 왼쪽 (11/28) */}
         <button className={`icon-btn${search ? ' on' : ''}`} data-ui="검색 버튼" data-tip={t('검색 (/)', 'Search (/)')} aria-label={t('검색 — 모든 프로젝트와 라이브러리', 'Search all projects and the library')} aria-pressed={search} onClick={onSearch}>{Icon.search}</button>
         <NoticeBell />

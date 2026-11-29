@@ -6,6 +6,7 @@ import { askConfirm } from './askText'
 import { relativeTime } from './format'
 import { t } from './i18n'
 import { qk } from './queries'
+import { Switch } from './SetRow'
 
 /**
  * 설정 › 기기 관리 (11/20 사용자 "클로드 기기관리처럼", "설정에서 관리", "기기 관리로 하자"): 이 앱을 쓰는 컴퓨터마다 한 줄.
@@ -28,13 +29,17 @@ export function DeviceList() {
   const me = d?.devices.find((x) => x.this)
   // 서버와 계약 번호가 달라 읽기만인가 (11/29): 에이전트 패널 맨 위와 같은 값
   const place = useQuery({ queryKey: qk.chatPlace, queryFn: devicesApi.chatPlace, refetchInterval: 60_000 }).data
+  // 「닿으면 서버 화면으로 열기」 (1단계, 11/30): 이 컴퓨터 설정. 상단바 연결 표시도 같은 값을 읽는다
+  const openSet = useMutation({ mutationFn: devicesApi.setOpenServer, onSuccess: (v) => client.setQueryData(qk.chatPlace, v) })
   return (<>
     <h3 className="set-h3">{t('이 앱을 쓰는 컴퓨터', 'Computers using this app')}</h3>
     {/* 무엇을 보내고 언제 맞추는지는 소개 › 설정 › 기기 관리에 (11/29 결정 안 A: 설명은 한 줄) */}
     <p className="set-desc">{d?.server
       ? t('다른 컴퓨터가 1분마다 서버에 알립니다. 열쇠는 보내지 않습니다.', 'Other computers report to the server every minute, never keys.')
       : t('다른 컴퓨터는 1시간쯤 늦을 수 있습니다. 열쇠는 올리지 않습니다.', 'Other computers can be an hour old. Keys are never uploaded.')}</p>
-    {d && <ServerRow server={d.server} me={me} busy={run.isPending} onMake={() => run.mutate(devicesApi.makeServer)} readOnly={readOnlyText(place, true)} />}
+    {d && <ServerRow server={d.server} me={me} busy={run.isPending} onMake={() => run.mutate(devicesApi.makeServer)} readOnly={readOnlyText(place, true)}
+      openServer={place?.remote ? { on: place.open, set: (on) => openSet.mutate(on), busy: openSet.isPending } : undefined} />}
+    {openSet.error && <p className="set-desc error-text">{openSet.error.message}</p>}
     {run.error && <p className="set-desc error-text">{withLink(run.error.message)}</p>}
     <div className="setup set-rows dev-list" data-ui="기기 목록">
       {/* 칸 셋짜리 줄(setup-row)에 두면 글이 첫 칸(점 자리, 12px)에 들어가 한 글자씩 세로로 끊겼다 (11/27) */}
@@ -57,7 +62,9 @@ const KIND: Record<DeviceAccount['kind'], string> = { github: 'GitHub', claude: 
 const accountName = (a: DeviceAccount) => [KIND[a.kind], a.name, a.plan].filter(Boolean).join(' · ')
 
 /** 서버 줄: 어느 컴퓨터가 서버인가, 이 컴퓨터가 서버에 닿았는가, 이 컴퓨터를 서버로 */
-function ServerRow({ server, me, busy, onMake, readOnly }: { server: DeviceServer | null; me: Device | undefined; busy: boolean; onMake(): void; readOnly?: string | null }) {
+function ServerRow({ server, me, busy, onMake, readOnly, openServer }: { server: DeviceServer | null; me: Device | undefined; busy: boolean; onMake(): void; readOnly?: string | null
+  /** 서버가 다른 컴퓨터일 때만: 「닿으면 서버 화면으로 열기」 */
+  openServer?: { on: boolean; set(on: boolean): void; busy: boolean } }) {
   const name = server ? server.label ?? server.machine : null
   const reach = !server || server.this ? null
     : server.error ? <span className="error-text">{t(`닿지 못함: ${server.error}`, `Not reached: ${server.error}`)}</span>
@@ -77,6 +84,14 @@ function ServerRow({ server, me, busy, onMake, readOnly }: { server: DeviceServe
         </div>
         {!server?.this && me && <button className="btn" disabled={busy} onClick={onMake}>{busy ? t('켜는 중…', 'Turning on…') : t('이 기기를 서버로', 'Make this device the server')}</button>}
       </div>
+      {openServer && <div className="setup-row" data-ui="서버 화면으로 열기">
+        <span aria-hidden />
+        <div className="setup-main">
+          <div className="set-name">{t('닿으면 서버 화면으로 열기', 'Open the server screen when reachable')}</div>
+          <div className="setup-desc">{t('창을 열 때 서버에 닿으면 서버의 화면으로 넘어갑니다.', 'When the window opens and the server is reachable, show the server screen.')}</div>
+        </div>
+        <Switch on={openServer.on} disabled={openServer.busy} label={t('닿으면 서버 화면으로 열기', 'Open the server screen when reachable')} onChange={openServer.set} />
+      </div>}
     </div>
   )
 }
