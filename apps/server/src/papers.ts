@@ -36,16 +36,10 @@ function paperRecords(lib: string, key: string): Pick<CommentEntry, 'kind' | 'st
 }
 const cachedPaperRecords = fileCache((text, file) => parseComments(path.basename(file, '.md'), text).comments.map(({ kind, state, by }) => ({ kind, state, by })))
 
-/** 논문 기록 파일을 처음 만들 때 머리에 쓸 이름 (화면의 libraryPaperTarget과 같게) */
-export const paperRecordTitle = (lib: string, key: string): string => {
-  const e = libraryBibEntries(lib).find((x) => x.key === key)
-  return `논문 ${detex(e?.title ?? key)}`
-}
-
 /** 옛 논문 정리(comments/<키>/)가 있으면 기록으로 옮긴다 (paperNotesMigrate.ts). 옛 폴더가 그대로면 바로 돌아온다 */
 export function migrateLibraryPaperNotes(lib: string | null | undefined): void {
   if (!lib) return
-  ensurePaperNotesMigrated(lib, (key) => paperRecordTitle(lib, key))
+  ensurePaperNotesMigrated(lib)
 }
 
 // 응답 모양은 API 계약(@rw/core/contract/papers)에 있다

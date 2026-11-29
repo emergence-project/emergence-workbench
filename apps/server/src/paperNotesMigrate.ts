@@ -5,7 +5,7 @@ import { frontMatter, paperRecordTarget } from '@rw/core'
 import { ANSWER_RE, HIGHLIGHT_COLORS, isCommentState, type CommentState, type HighlightColor } from './commentFormat.js'
 import { commentsFile, parseComments } from './commentsRead.js'
 import { guardBody, RECORDS_GUIDE } from './comments.js'
-import { hashOf, writeAtomic } from './fsutil.js'
+import { writeAtomic } from './fsutil.js'
 
 /**
  * 옛 논문 정리를 기록 형식으로 옮긴다 (11/29 사용자 결정 「논문 정리를 기록으로」, docs/repo-format.md §10.3).
@@ -37,6 +37,8 @@ export interface OldPaperNote {
   project?: string
   page?: number
   rects: number[][]
+  /** 자리가 있을 때 쪽 높이 (Zotero 좌표로 되돌릴 때 쓴다) */
+  pageHeight?: number
   quote?: string
   created?: string
   body: string
@@ -52,7 +54,7 @@ export const screenToZotero = (r: number[], h: number) => [round(r[0]!), round(h
 /** 옛 파일 하나를 읽는다. 머리말이 없거나 깨졌거나 자리를 바꿀 수 없으면 까닭을 돌려준다 */
 export function readOldPaperNote(name: string, text: string): OldPaperNote | { error: string } {
   const id = name.replace(/\.md$/, '')
-  const f = frontMatter(text)
+  const f = frontMatter(text.replace(/\r\n?/g, '\n'))
   if (!f) return { error: '머리말(---)이 없음' }
   let front: Record<string, unknown>
   try {
@@ -67,11 +69,13 @@ export function readOldPaperNote(name: string, text: string): OldPaperNote | { e
     page = front.page + 1
   }
   let rects: number[][] = []
+  let pageHeight: number | undefined
   if (Array.isArray(front.rects) && front.rects.length) {
     const h = front.pageHeight
     if (typeof h !== 'number' || !(h > 0)) return { error: '쪽 높이(pageHeight)가 없어 자리를 바꿀 수 없음' }
     if (!front.rects.every((r) => Array.isArray(r) && r.length === 4 && r.every((n) => typeof n === 'number' && Number.isFinite(n)))) return { error: '자리(rects)가 숫자 넷의 목록이 아님' }
     rects = (front.rects as number[][]).map((r) => zoteroToScreen(r, h))
+    pageHeight = round(h)
   }
   const quote = typeof front.quote === 'string' ? front.quote : front.quote && typeof front.quote === 'object' && typeof (front.quote as { exact?: unknown }).exact === 'string' ? (front.quote as { exact: string }).exact : undefined
   const color = HIGHLIGHT_COLORS.find((c) => c === front.color) ?? (kind === '하이라이트' ? 'yellow' : undefined)
@@ -86,7 +90,7 @@ export function readOldPaperNote(name: string, text: string): OldPaperNote | { e
     ? (isCommentState(front.state) ? front.state : answers.length ? '답함' : '대기')
     : kind === '메모' && front.state === '끝냄' ? '끝냄' : undefined
   return {
-    id, kind, rects, body: main.trim(), answers,
+    id, kind, rects, body: main.trim(), answers, ...(pageHeight && { pageHeight }),
     ...(state && { state }), ...(color && { color }), ...(page && { page }),
     ...(typeof front.project === 'string' && PROJECT_RE.test(front.project) && { project: front.project }),
     ...(quote?.trim() && { quote }),
@@ -97,7 +101,7 @@ export function readOldPaperNote(name: string, text: string): OldPaperNote | { e
 /** 새 형식(§6)의 기록 한 덩어리. 앞뒤에 빈 줄 하나씩 */
 export function paperRecordChunk(n: OldPaperNote): string {
   const meta: Record<string, unknown> = {
-    ...(n.rects.length && { rects: n.rects }), ...(n.color && { color: n.color }),
+    ...(n.rects.length && { rects: n.rects }), ...(n.rects.length && n.pageHeight && { pageHeight: n.pageHeight }), ...(n.color && { color: n.color }),
     ...(n.quote?.includes('\n') && { quoteMultiline: true }),
     src: 'user', ...(n.project && { project: n.project }), ...(n.created && { created: n.created }),
   }
@@ -111,10 +115,39 @@ export function paperRecordChunk(n: OldPaperNote): string {
   return out.join('\n')
 }
 
-/** 읽지 못한 옛 파일을 알리는 메모 (앱이 씀). id가 정해져 있어 두 컴퓨터가 써도 한 장이다 */
-function unreadChunk(key: string, id: string, why: string): string {
-  return ['', `## ${id}-unread · 메모 · 전체`, `<!-- rw: ${JSON.stringify({ src: 'app' })} -->`, '',
-    guardBody(`옛 논문 정리 파일 comments/${key}/${id}.md를 읽지 못해 옮기지 않았습니다(${why}). 파일은 그 자리에 그대로 있습니다. 고치면 앱이 다음에 옮깁니다.`), ''].join('\n')
+/** 앱이 쓰는 알림 메모. id가 정해져 있어 두 컴퓨터가 써도 한 장이다 */
+const appMemo = (id: string, text: string) => ['', `## ${id} · 메모 · 전체`, `<!-- rw: ${JSON.stringify({ src: 'app' })} -->`, '', guardBody(text), ''].join('\n')
+const unreadChunk = (key: string, id: string, why: string) => appMemo(`${id}-unread`,
+  `옛 논문 정리 파일 comments/${key}/${id}.md를 읽지 못해 옮기지 않았습니다(${why}). 파일은 그 자리에 그대로 있습니다. 고치면 앱이 다음에 옮깁니다.`)
+const changedChunk = (key: string, id: string) => appMemo(`${id}-changed`,
+  `옮긴 옛 논문 정리 ${id}가 다른 컴퓨터(옛 앱)에서 답이 더해진 채 다시 왔습니다. 그 글은 보관 폴더 comments/.migrated/${key}/의 ${id}로 시작하는 파일에 있습니다. 이 기록에는 더하지 않았으니 필요하면 옮겨 적어 주세요.`)
+
+/**
+ * 옮긴 옛 정리의 id 목록: 기록 파일 머리(첫 기록 앞)의 한 줄 `<!-- rw-migrated: <id> <id> … -->`.
+ * 옮긴 기록을 지우거나 보관(archive/)으로 옮겨도, 커밋되지 않은 옛 폴더가 다른 컴퓨터 · 새 clone에서 다시 보여도 되살리지 않는다
+ */
+const MIGRATED_RE = /^<!-- rw-migrated: (.*) -->$/
+function migratedIds(text: string): Set<string> {
+  const out = new Set<string>()
+  for (const line of text.split(/\r?\n/)) {
+    if (line.startsWith('## ')) break
+    const m = MIGRATED_RE.exec(line)
+    if (m) for (const id of m[1]!.trim().split(/\s+/)) if (id) out.add(id)
+  }
+  return out
+}
+/** 머리의 id 목록 줄을 새로 쓴다 (없으면 rw-source 줄 · 제목 줄 다음에) */
+function withMigratedIds(text: string, ids: Set<string>): string {
+  const line = `<!-- rw-migrated: ${[...ids].sort().join(' ')} -->`
+  const lines = text.split('\n')
+  const first = lines.findIndex((l) => l.startsWith('## '))
+  const headEnd = first < 0 ? lines.length : first
+  const at = lines.findIndex((l, i) => i < headEnd && MIGRATED_RE.test(l.replace(/\r$/, '')))
+  if (at >= 0) { lines[at] = line; return lines.join('\n') }
+  let after = -1
+  for (let i = 0; i < headEnd; i++) if (/^<!-- rw-source: /.test(lines[i]!) || (after < 0 && lines[i]!.startsWith('# '))) after = i
+  lines.splice(after + 1, 0, line)
+  return lines.join('\n')
 }
 
 export interface PaperNotesReport {
@@ -122,27 +155,35 @@ export interface PaperNotesReport {
   moved: { key: string; ids: string[]; written: string[] }[]
   /** 옮기지 않은 것과 그 까닭 (옛 파일은 그 자리에 있다) */
   skipped: { file: string; why: string }[]
+  /** 키를 옮기다 멈춘 오류 (그 키의 남은 옛 파일은 그 자리에 있고, 다음에 다시 돈다) */
+  failed: { key: string; why: string }[]
 }
 
-/** 라이브러리의 옛 논문 정리를 모두 옮긴다. title: 새 파일을 처음 만들 때 머리에 쓸 이름 (`논문 <제목>`) */
-export function migratePaperNotes(lib: string, title: (key: string) => string = (key) => `논문 ${key}`): PaperNotesReport {
-  const report: PaperNotesReport = { moved: [], skipped: [] }
+/**
+ * 라이브러리의 옛 논문 정리를 모두 옮긴다. 키 하나가 실패해도 다른 키는 옮기고, 실패는 report.failed에 남는다.
+ * 새로 만드는 기록 파일의 머리는 bib 키만 쓴다(`# 코멘트 · 논문 <키>`): 두 컴퓨터의 references.bib가 달라도 같은 바이트가 되게
+ */
+export function migratePaperNotes(lib: string): PaperNotesReport {
+  const report: PaperNotesReport = { moved: [], skipped: [], failed: [] }
   const dir = path.join(lib, OLD_PAPER_NOTES_DIR)
   let keys: string[]
   try { keys = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.') && KEY_RE.test(d.name) && !d.name.includes('..')).map((d) => d.name).sort() } catch { return report }
-  for (const key of keys) migrateKey(lib, key, title, report)
+  for (const key of keys) {
+    try { migrateKey(lib, key, report) } catch (e) { report.failed.push({ key, why: e instanceof Error ? e.message : String(e) }) }
+  }
   return report
 }
 
-function migrateKey(lib: string, key: string, title: (key: string) => string, report: PaperNotesReport): void {
+function migrateKey(lib: string, key: string, report: PaperNotesReport): void {
   const from = path.join(lib, OLD_PAPER_NOTES_DIR, key)
   const names = fs.readdirSync(from).filter((n) => n.endsWith('.md') && !n.startsWith('.') && ID_RE.test(n.slice(0, -3))).sort()
   const rel = (n: string) => `${OLD_PAPER_NOTES_DIR}/${key}/${n}`
   const good: { name: string; text: string; note: OldPaperNote }[] = []
   const bad: { id: string; why: string }[] = []
   for (const name of names) {
-    const text = fs.readFileSync(path.join(from, name), 'utf8')
-    const r = readOldPaperNote(name, text)
+    let r: OldPaperNote | { error: string }
+    let text = ''
+    try { text = fs.readFileSync(path.join(from, name), 'utf8'); r = readOldPaperNote(name, text) } catch (e) { r = { error: `읽을 수 없음: ${e instanceof Error ? e.message : String(e)}` } }
     if ('error' in r) { bad.push({ id: name.slice(0, -3), why: r.error }); report.skipped.push({ file: rel(name), why: r.error }) } else good.push({ name, text, note: r })
   }
   const target = paperRecordTarget(key)
@@ -155,23 +196,30 @@ function migrateKey(lib: string, key: string, title: (key: string) => string, re
     for (const g of good) report.skipped.push({ file: rel(g.name), why: `기록 파일 ${target}.md가 다른 논문(${parsed.source})의 것` })
     return
   }
-  const has = new Set([...parsed.comments, ...parsed.highlights].map((c) => c.id))
-  const todo = good.filter((g) => !has.has(g.note.id))
-  const chunks = [...todo.map((g) => paperRecordChunk(g.note)), ...bad.filter((b) => !has.has(`${b.id}-unread`)).map((b) => unreadChunk(key, b.id, b.why))]
-  if (chunks.length) {
-    const head = before || [`# 코멘트 · ${title(key).replace(/\s+/g, ' ').trim()}`, `<!-- rw-source: ${key}.pdf -->`, '', RECORDS_GUIDE].join('\n')
-    // 덩어리마다 앞에 빈 줄이 있어 기록 사이가 한 줄 띈다 (앱이 덧붙일 때와 같은 모양)
-    const next = head + (head.endsWith('\n') ? '' : '\n') + chunks.join('')
-    // 읽은 뒤 바뀌었으면 덮어쓰지 않는다 (다음에 다시 돈다)
-    if (hashOf(read()) !== hashOf(before)) { for (const g of todo) report.skipped.push({ file: rel(g.name), why: '기록 파일이 그사이 바뀜' }); return }
+  const records = new Map([...parsed.comments, ...parsed.highlights].map((c) => [c.id, c]))
+  // 지금 기록 파일에 있는 것 + 전에 옮긴 것(지웠거나 보관으로 옮겼어도): 다시 쓰지 않는다
+  const moved = migratedIds(before)
+  const has = (id: string) => records.has(id) || moved.has(id)
+  const todo = good.filter((g) => !has(g.note.id))
+  // 옮긴 뒤 옛 앱에서 답이 더해져 다시 온 정리: 기록을 고치지 않고 메모로 알린다
+  const grown = good.filter((g) => { const rec = records.get(g.note.id); return rec && g.note.answers.length > rec.answers.length && !records.has(`${g.note.id}-changed`) })
+  for (const g of grown) report.skipped.push({ file: rel(g.name), why: '옮긴 뒤 답이 더해져 다시 옴 (보관 폴더에 따로 두고 메모로 알림)' })
+  const chunks = [...todo.map((g) => paperRecordChunk(g.note)), ...grown.map((g) => changedChunk(key, g.note.id)),
+    ...bad.filter((b) => !records.has(`${b.id}-unread`)).map((b) => unreadChunk(key, b.id, b.why))]
+  const ledger = new Set([...moved, ...good.map((g) => g.note.id)])
+  if (chunks.length || ledger.size !== moved.size) {
+    const head = before || [`# 코멘트 · 논문 ${key}`, `<!-- rw-source: ${key}.pdf -->`, '', RECORDS_GUIDE].join('\n')
+    // 덩어리마다 앞에 빈 줄이 있어 기록 사이가 한 줄 띈다 (앱이 덧붙일 때와 같은 모양). 파일 전체를 임시 파일로 써서 바꾼다(중간에 멈춰도 반쯤 쓴 파일이 없다)
     fs.mkdirSync(path.dirname(file), { recursive: true })
-    writeAtomic(file, next)
+    writeAtomic(file, withMigratedIds(head + (head.endsWith('\n') ? '' : '\n') + chunks.join(''), ledger))
   }
-  // 새 파일에 있는지 확인한 것만 옮긴다
-  const after = parseComments(target, read())
+  // 기록 파일에 있거나(이번에 쓴 것) 전에 옮겼다고 적힌 것만 옮긴다
+  const afterText = read()
+  const after = parseComments(target, afterText)
   const now = new Set([...after.comments, ...after.highlights].map((c) => c.id))
-  const done = good.filter((g) => now.has(g.note.id))
-  for (const g of good.filter((x) => !now.has(x.note.id))) report.skipped.push({ file: rel(g.name), why: '옮긴 뒤 기록 파일에서 찾지 못함' })
+  const ledgerNow = migratedIds(afterText)
+  const done = good.filter((g) => ledgerNow.has(g.note.id) && (now.has(g.note.id) || moved.has(g.note.id)))
+  for (const g of good.filter((x) => !done.includes(x))) report.skipped.push({ file: rel(g.name), why: '옮긴 뒤 기록 파일에서 찾지 못함' })
   const archive = path.join(lib, OLD_PAPER_NOTES_DIR, MIGRATED_DIR, key)
   for (const g of done) {
     fs.mkdirSync(archive, { recursive: true })
@@ -188,26 +236,34 @@ function migrateKey(lib: string, key: string, title: (key: string) => string, re
   if (done.length || todo.length) report.moved.push({ key, ids: done.map((g) => g.note.id), written: todo.filter((g) => now.has(g.note.id)).map((g) => g.note.id) })
 }
 
-/** 마지막으로 본 옛 폴더의 도장 (라이브러리마다): 그대로면 다시 돌지 않는다 */
-const seen = new Map<string, string>()
+/** 마지막으로 본 옛 폴더의 도장 (라이브러리마다): 그대로면 다시 돌지 않는다. 오류로 멈춘 것은 1분 뒤 다시 돈다 */
+const seen = new Map<string, { stamp: string; failedAt?: number }>()
+const RETRY_MS = 60_000
 function stampOf(lib: string): string {
   const dir = path.join(lib, OLD_PAPER_NOTES_DIR)
   try {
-    return fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.'))
-      .map((d) => `${d.name}:${fs.statSync(path.join(dir, d.name)).mtimeMs}`).sort().join('|')
+    // 키 폴더마다 그 안 파일의 이름 · 바뀐 때 · 크기 (그 자리에서 고친 파일도 다시 보게)
+    return fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.')).map((d) => {
+      const sub = path.join(dir, d.name)
+      return `${d.name}/${fs.readdirSync(sub).sort().map((f) => { const st = fs.statSync(path.join(sub, f)); return `${f}:${st.mtimeMs}:${st.size}` }).join(',')}`
+    }).sort().join('|')
   } catch { return '' }
 }
 
 /** 옮길 옛 정리가 있으면 옮긴다 (서버를 켤 때 · 라이브러리 기록이나 논문 목록을 읽을 때). 옛 폴더가 그대로면 아무것도 하지 않는다 */
-export function ensurePaperNotesMigrated(lib: string, title?: (key: string) => string): PaperNotesReport | null {
+export function ensurePaperNotesMigrated(lib: string): PaperNotesReport | null {
   const stamp = stampOf(lib)
-  if (seen.get(lib) === stamp) return null
+  const last = seen.get(lib)
+  if (last?.stamp === stamp && (last.failedAt === undefined || Date.now() - last.failedAt < RETRY_MS)) return null
   let report: PaperNotesReport | null = null
+  let failed = false
   if (stamp) {
-    try { report = migratePaperNotes(lib, title) } catch (e) { console.warn(`옛 논문 정리를 옮기지 못했습니다: ${e instanceof Error ? e.message : String(e)}`) }
+    try { report = migratePaperNotes(lib) } catch (e) { failed = true; console.warn(`옛 논문 정리를 옮기지 못했습니다: ${e instanceof Error ? e.message : String(e)}`) }
     if (report?.moved.length) console.info(`옛 논문 정리를 기록으로 옮겼습니다: ${report.moved.map((m) => `${m.key} ${m.ids.length}개`).join(', ')}`)
     for (const s of report?.skipped ?? []) console.warn(`옛 논문 정리를 옮기지 않음: ${s.file} — ${s.why}`)
+    for (const f of report?.failed ?? []) console.warn(`옛 논문 정리를 옮기다 멈춤: comments/${f.key}/ — ${f.why}`)
+    failed ||= !!report?.failed.length
   }
-  seen.set(lib, stampOf(lib))
+  seen.set(lib, { stamp: stampOf(lib), ...(failed && { failedAt: Date.now() }) })
   return report
 }
