@@ -330,7 +330,7 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
       {chat.state === 'idle' && !chat.tasks && !chat.archived && !chat.machine && !chat.debate && chat.rid !== CENTRAL_RID && (
         <button className="icon-btn sm ac-resolve" data-ui="해결 보관 버튼" data-tip={t('해결 (보관함으로)', 'Resolve (to the archive)')} aria-label={t('해결 (보관함으로)', 'Resolve (to the archive)')} onClick={() => void archive(true)}>{Icon.approve}</button>
       )}
-      {/* 사이드바가 있는 에이전트 화면에서는 변경사항 · 검토가 사이드바 아이콘 줄에 있다 (11/23 시안 chat-head-icons 안 B) */}
+      {/* 사이드바가 있는 에이전트 화면에서는 변경사항 · 검토가 오른쪽 사이드바 머리줄에 있다 (11/23 시안 chat-head-icons 안 B, 11/29 머리줄) */}
       {!!chat.changed.length && !compact && !onPane && (
         <button className="btn sm ac-changes-btn" data-ui="바뀐 곳 버튼" data-tip={t('에이전트 화면에서 변경사항 보기', 'View changes in the agent page')} onClick={() => go({ page: 'agent', id: chat.id })}>
           <Delta added={added} removed={removed} />{t('변경사항', 'Changes')}
