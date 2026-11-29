@@ -382,13 +382,13 @@
     },
     {
       "id": "experiment-fence",
-      "rule": "실험 기능의 파일은 registry.json에 적은 이음매에서만 부르고, 다시 볼 날이 지나면 판단을 적는다",
+      "rule": "실험 기능의 파일은 registry.json에 적은 이음매에서만 부른다",
       "where": "scripts/ci/check-experiments.mjs (pnpm test)",
       "kind": "process",
       "audience": "fixes",
       "enforce": "code",
       "since": "2026-11-27",
-      "why": "실험 기능(흐름 등)을 끄거나 지울 때 고칠 곳을 한 목록으로 알고, 꺼 둔 기능이 판단 없이 쌓이지 않게 (11/27 사용자 결정)",
+      "why": "실험 기능(흐름 등)을 끄거나 지울 때 고칠 곳을 한 목록으로 알게 (11/27 사용자 결정)",
       "measure": {
         "touch": [
           "docs/rules/registry.json"
@@ -396,7 +396,7 @@
       },
       "review": "2026-12-27",
       "verdict": "watch",
-      "note": "새로 둠. 이음매를 늘리라는 실패가 진짜 새 연결을 잡았는지, 목록 숫자만 고친 커밋이 몇인지 본다"
+      "note": "새로 둠. 이음매를 늘리라는 실패가 진짜 새 연결을 잡았는지, 목록 숫자만 고친 커밋이 몇인지 본다. 11/29: 다시 볼 날이 지나면 실패하던 부분과 7일 전 알림을 뺌(사용자 결정 \"실험 단계는 태그만\")"
     },
     {
       "id": "about-hook",
