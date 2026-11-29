@@ -120,7 +120,19 @@
 .cn-layout.with-side > .cn-body, .cn-layout.with-side > .cn-side-col { min-height: 0; overflow: auto; overscroll-behavior: contain; }
 /* 스크롤 막대가 본문 칸 오른쪽 끝에 오도록 폭 제한 대신 안쪽 여백으로 가운데 (글 폭은 .page-body와 같게) */
 .cn-layout.with-side > .cn-body { max-width: none; margin: 0; padding-inline: max(var(--sp-6), calc((100% - 760px) / 2 + var(--sp-6))); }
-@container (max-width: 880px) {
+/* 지식 화면의 오른쪽 사이드바는 툴바 옆, 칸 맨 위에서 시작한다 (11/29 틀: 왼쪽 사이드바 머리줄 · 오른쪽 사이드바 머리줄의 윗선이 같게. 그 전에는 툴바 아래에서 시작했다).
+   좁으면 본문 아래로 내려가 함께 스크롤해야 해서 DOM은 그대로 두고(.scroll > .cn-layout > 본문 · 사이드바), 넓을 때만 두 껍데기를 풀어 칸(.pane)의 격자에 바로 놓는다:
+   왼쪽 열에 툴바 · 배너(1–4줄) · 본문(5줄), 오른쪽 열 전체에 사이드바. 본문과 사이드바는 전처럼 따로 스크롤한다.
+   폭은 개념노트 화면(.ws-doc)에 묻는다. 전에는 .cn-layout이 자기 폭(880px)을 물었는데, 자기 자신에게는 물을 수 없어 사이드바가 실제로는 내려가지 않고
+   본문과 사이드바의 스크롤 · 테두리만 바뀌었다(1200px 창에서 이 칸은 860px). 내려가는 폭은 본문이 420px 아래로 줄어드는 720px로 둔다 */
+.ws-doc.cn-doc { container: cn-doc / inline-size; }
+@container cn-doc (min-width: 721px) {
+  .cn-with-side > .pane { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); grid-template-rows: repeat(4, auto) minmax(0, 1fr); }
+  .cn-with-side > .pane > .scroll, .cn-with-side .cn-layout.with-side { display: contents; }
+  .cn-with-side .cn-layout.with-side > :not(.cn-side-col) { grid-column: 1; grid-row: 5; min-height: 0; overflow: auto; }
+  .cn-with-side .cn-layout.with-side > .cn-side-col { grid-column: 2; grid-row: 1 / -1; min-height: 0; }
+}
+@container cn-doc (max-width: 720px) {
   .cn-layout.with-side { grid-template-columns: minmax(0, 1fr); height: auto; }
   .cn-layout.with-side > .cn-body, .cn-layout.with-side > .cn-side-col { overflow: visible; }
   .cn-layout.with-side > .cn-body { max-width: 760px; margin: 0 auto; padding-inline: var(--sp-6); }
