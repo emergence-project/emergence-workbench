@@ -3,7 +3,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { FEEDBACK_MISSES } from '@rw/core'
-import { FEEDBACK_VERDICTS } from '@rw/core/contract/feedback'
+import { FEEDBACK_PICKABLE_KINDS, FEEDBACK_VERDICTS } from '@rw/core/contract/feedback'
 import type { Text } from './mcp.js'
 import { mergedNote } from './appVersion.js'
 import { registerArchiveTool, registerRoomTools } from './mcpRoom.js'
@@ -11,6 +11,8 @@ import { registerReviewTools } from './mcpReview.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
+/** 중앙이 feedback_add로 남긴 피드백의 글 끝 한 줄 (사용자가 직접 남긴 것이 아님, 처리 전에 사용자 확인) */
+export const CENTRAL_MARK = '— 중앙 대화가 사용자의 말로 남김 (사용자 확인 전)'
 const Kid = z.object({ kid: z.object({ id: z.string(), title: z.string(), state: z.string(), pr: z.object({ number: z.number() }).optional() }) })
 
 /** 이 대화가 무엇인지(opts)에 따라 도구를 더한다. post · call은 mcp.ts가 앱 서버로 보낸다 */
@@ -123,6 +125,23 @@ export function registerChatTools(server: McpServer, o: {
       inputSchema: { key: z.string().describe('Feedback key as feedback_turns shows it (date time target, e.g. "2026-11-30 02:19 계정")') },
       annotations: ro,
     }, async ({ key }) => call(`/api/feedback/item?key=${encodeURIComponent(key)}`, (b: { entry: unknown }) => b.entry))
+    // 사용자 결정 대기 (11/30 검토): 중앙이 묻지 않고 피드백을 남겨도 되는가. 남긴 항목 글 끝에 CENTRAL_MARK 한 줄을 붙여,
+    // 처리하는 쪽이 사용자가 직접 남긴 것이 아님을 알고 처리 전에 사용자에게 확인한다 (docs/feedback/agent.md 2절)
+    server.registerTool('feedback_add', {
+      title: 'Leave app feedback',
+      description: `Leave one app feedback item for the user, only when the user asks you to (for example "피드백으로 남겨"). kind is one the user picks on the feedback screen: 수정 (fix it), 질문 (answer only), 제안 (judge, do not build); the old kinds 버그 · 기능 are refused. target = the screen part in the app's own names, outermost first, joined by " › " (e.g. "에이전트 › 대화 입력란"). text = the user's own words, one item per call. The app adds the line "${CENTRAL_MARK}" at the end, so whoever handles it confirms the text with the user first. It goes into the feedback file like one left in feedback mode (no picture) and shows on the feedback screen.`,
+      inputSchema: {
+        kind: z.enum(FEEDBACK_PICKABLE_KINDS).describe('수정 · 질문 · 제안 (the old kinds 버그 · 기능 are refused)'),
+        target: z.string().min(1).describe('Screen part, outermost first, joined by " › "'),
+        text: z.string().min(1).describe('The user\'s own words'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    }, async (a) => {
+      const r = await post('/api/feedback', { ...a, text: `${a.text.trim()}\n\n${CENTRAL_MARK}` })
+      if (!r.ok) return r.error
+      const e = z.object({ entry: z.object({ date: z.string(), time: z.string(), target: z.string(), n: z.number() }) }).parse(r.body).entry
+      return text(`Left feedback \`${e.date} ${e.time} ${e.target}${e.n > 1 ? ` #${e.n}` : ''}\` (${a.kind}), marked as left by the central conversation. The feedback screen shows it now.`)
+    })
     server.registerTool('chat_open', {
       title: 'Open sub-conversation',
       description: 'Hand work to a new sub-conversation. role app = fix or build in the app repository (own work folder and pull request; pass app = an id from chat_list apps, e.g. qcad, to fix that other app instead of this one; opened while memory is free, otherwise held and opened by the app when memory frees; urgent: true opens one at once for an app bug or a stuck app). role project = write or edit in one research project (pass project; edits go to the user\'s edit review). role feedback = handle app feedback (pass feedbacks = the keys of one group from feedback_turns, or feedback = one key; refused if another computer or the cloud routine claimed one). task = the user\'s words verbatim plus the context needed. It starts working right away.',
