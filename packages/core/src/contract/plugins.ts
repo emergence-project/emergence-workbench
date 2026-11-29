@@ -3,7 +3,7 @@
  * 이름표는 @rw/core의 plugins/manifest.ts, 설치 상태는 이 컴퓨터의 config.yaml `plugins:`.
  */
 import { z } from 'zod'
-import { PLUGIN_PLACES, PLUGIN_SETTING_KINDS, PLUGIN_STAGES } from '../plugins/manifest.js'
+import { PLUGIN_PLACES, PLUGIN_SCOPES, PLUGIN_SETTING_KINDS, PLUGIN_STAGES } from '../plugins/manifest.js'
 
 const Text = z.object({ ko: z.string(), en: z.string() }).strict()
 
@@ -28,7 +28,7 @@ export const PluginRow = z.object({
   /** 소개에서 이 기능을 설명하는 절 */
   about: z.object({ part: z.string(), anchor: z.string().optional() }).strict().optional(),
   /** 나타나는 곳 (이름표의 선언) */
-  places: z.array(z.object({ where: z.enum(PLUGIN_PLACES), label: Text }).strict()),
+  places: z.array(z.object({ where: z.enum(PLUGIN_PLACES), scope: z.enum(PLUGIN_SCOPES).optional(), label: Text }).strict()),
   /** 설정 칸 (이름표의 선언. 그리기와 저장은 다음 단계) */
   settings: z.array(z.object({ key: z.string(), label: Text, kind: z.enum(PLUGIN_SETTING_KINDS) }).strict()),
   /** 에이전트 도구: 서버가 이 플러그인의 등록에서 읽은 이름 · 설명 · 읽기만 하는지 */

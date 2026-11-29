@@ -18,8 +18,13 @@ export interface PluginText { ko: string; en: string }
 /** 플러그인이 나타나는 자리 (docs/design-system.md 6절 「확장의 자리」) */
 export const PLUGIN_PLACES = ['sidebar-row', 'info-section', 'toolbar-action', 'turns'] as const
 export type PluginPlaceKind = (typeof PLUGIN_PLACES)[number]
+/** 자리의 범위: 프로젝트 안에서 연 것(노트)인지 개념노트인지 */
+export const PLUGIN_SCOPES = ['project', 'concept'] as const
+export type PluginScope = (typeof PLUGIN_SCOPES)[number]
 export interface PluginPlace {
   where: PluginPlaceKind
+  /** 정보의 절(info-section)은 반드시 적는다: 화면 등록부의 infoSections와 범위가 맞아야 한다 (plugins/infoSections.test.tsx) */
+  scope?: PluginScope
   /** 사용자가 화면에서 찾는 이름 (예: 프로젝트 사이드바 › 흐름) */
   label: PluginText
 }
