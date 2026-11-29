@@ -14,7 +14,7 @@ import { showChangesNext, useSideColumn, WorkAside, type PaneTab } from './WorkA
 import { MoreMenu, type MoreItem } from './MoreMenu'
 import { openRight } from './noteScreen'
 import { useTerminalAvailable } from './TerminalPane'
-import { ChatInfo, ChatSideTabs } from './AgentChatInfo'
+import { ChatInfo, ChatSideTabs, usePaneTab } from './AgentChatInfo'
 import { chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
 import { useMarkSeen } from './agentSeen'
 import { Changes } from './AgentChanges'
@@ -233,11 +233,11 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
   const agents = chat.items.filter((i): i is Step => i.kind === 'step' && isAgentStep(i))
   const forget = async (label: string) => client.setQueryData(qk.agentChat(id), await agentChatsApi.forget(id, label))
   const trust = trustOf(chat)
-  const hasEdits = chat.items.some((i) => i.kind === 'edit'); if (chat.debate) return <WorkAside>{tabs}<DebatePanel chat={chat} /><VerdictLog /><details className="ac-info-fold" data-ui="이 대화 접기"><summary>{t('이 대화', 'This conversation')} <span className="muted">{t('토큰 · 시각 ›', 'tokens · time ›')}</span></summary><ChatInfo chat={chat} /></details></WorkAside>
+  const hasEdits = chat.items.some((i) => i.kind === 'edit'); if (chat.debate) return <WorkAside>{tabs}<DebatePanel chat={chat} titled={false} /><VerdictLog /><details className="ac-info-fold" data-ui="이 대화 접기"><summary>{t('이 대화', 'This conversation')} <span className="muted">{t('토큰 · 시각 ›', 'tokens · time ›')}</span></summary><ChatInfo chat={chat} /></details></WorkAside>
   // 중앙은 파일을 고치지 않으므로 이 칸을 작업 현황에 쓰고, 「이 대화」는 그 아래 접어 둔다
   if (chat.rid === CENTRAL_RID) return (
     <WorkAside>
-      {tabs}<CentralBoard /><VerdictLog /><RoomManage />
+      {tabs}<CentralBoard titled={false} /><VerdictLog /><RoomManage />
       <details className="ac-info-fold" data-ui="이 대화 접기"><summary>{t('이 대화', 'This conversation')} <span className="muted">{t('모델 · 토큰 · 권한 ›', 'model · tokens · permissions ›')}</span></summary><ChatInfo chat={chat} /></details>
     </WorkAside>
   )
@@ -285,14 +285,15 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
 // ---------- 레일 "에이전트" 화면 ----------
 
 export function AgentPage({ id, onSaved, side }: { id?: string; onSaved(m: string): void; side?: { open: boolean; onOpen(): void } }) {
-  const chatPage = !!id && id !== CENTRAL_PAGE, col = useSideColumn(chatPage, useChat(id ?? '', chatPage).data?.rid) // 오른쪽 칸: 세부 패널 · 터미널
+  const chatPage = !!id && id !== CENTRAL_PAGE, chat = useChat(id ?? '', chatPage).data, col = useSideColumn(chatPage, chat?.rid) // 오른쪽 칸: 세부 패널 · 터미널
+  const paneTab = usePaneTab(chat, col.tab).tab // 머리줄과 같은 칸 (기억한 칸이 이 대화에 없으면 「이 대화」)
   return (
     <main className="stage full" data-ui="에이전트">
       <section className="pane">
         {id === CENTRAL_PAGE ? <CentralStart /> : id
           ? <div className="ac-page">
             <ChatView key={id} id={id} pane={col.work} onPane={col.togglePane} onChanges={() => col.show('changes')} tools={col.tools} onDeleted={() => go({ page: 'agent' })} onSaved={onSaved} />
-            {col.work && /* 칸도 대화마다 새로(쓰던 코멘트 초안이 다른 대화로 넘어가지 않게). 키가 위 대화 칸과 같으면 앞 대화가 화면에 남는다 */ <WorkColumn key={`work:${id}`} id={id} onSaved={onSaved} tab={col.tab ?? 'info'} tabs={<ChatSideTabs id={id} col={col} />} />}{col.terminal(<ChatSideTabs id={id} col={col} />)}
+            {col.work && /* 칸도 대화마다 새로(쓰던 코멘트 초안이 다른 대화로 넘어가지 않게). 키가 위 대화 칸과 같으면 앞 대화가 화면에 남는다 */ <WorkColumn key={`work:${id}`} id={id} onSaved={onSaved} tab={paneTab ?? 'info'} tabs={<ChatSideTabs id={id} col={col} />} />}{col.terminal(chat ? <ChatSideTabs id={id} col={col} /> : undefined) /* 대화를 받는 동안은 머리줄이 없어 터미널 줄이 「터미널」을 적는다 */}
           </div>
           : <div className="scroll"><div className="page-body ac-start">
             <h1 className="ac-h">{t('새 대화', 'New conversation')}</h1>

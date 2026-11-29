@@ -7,7 +7,8 @@ import { qk } from './queries'
 import { SideTabs, type PaneTab, type SideTab, type useSideColumn } from './WorkAside'
 import { secondsName } from './WorkLog'
 import { scopeName } from './AgentProjectPick'
-import { AgentChip, effortsOf, familyName, familyOf, isClaude, useModels } from './AgentPick'
+import { AgentChip, effortsOf, familyName, familyOf, isClaude, useAgentKinds, useModels } from './AgentPick'
+import { paneTabIn, paneTabsFor } from './agentPaneTab'
 import { useReviewers } from './AgentReview'
 import { EFFORT_NAME, effortLabel } from './ChatComposer'
 import { costName, useChat } from './AgentChats'
@@ -51,22 +52,34 @@ export function ChatInfo({ chat }: { chat: Chat }) {
   )
 }
 
+/** 이 대화의 오른쪽 사이드바에 보이는 세부 패널 칸과 지금 보일 칸. 머리줄(ChatSideTabs)과 본문(WorkColumn)이 같은 값을 쓴다:
+ *  기억한 칸은 모든 대화가 함께 쓰는 한 키라, 검토를 연 채 검토가 없는 대화(Codex · Gemini · 다른 컴퓨터)로 가면 「이 대화」로 (11/29) */
+export function usePaneTab(chat: Chat | undefined, want: PaneTab | null) {
+  const reviewers = useReviewers()
+  const kinds = useAgentKinds()
+  const single = !!chat && (!!chat.debate || chat.rid === CENTRAL_RID)
+  // 에이전트 목록을 받는 동안은 검토를 연 채로 둔다(받은 뒤 검토자가 없으면 그때 「이 대화」로)
+  const review = !!chat && isClaude(chat.agent) && !chat.machine && (reviewers.length > 0 || (kinds === undefined && want === 'review'))
+  const shown = paneTabsFor({ single, review })
+  return { single, shown, tab: chat ? paneTabIn(want, shown) : want }
+}
+
+/** 중앙 · 토론 대화의 한 칸 이름: 본문이 작업 현황 · 토론 설정이라 그 이름으로 (11/29) */
+const singleName = (chat: Chat) => (chat.debate ? t('토론', 'Debate') : t('작업 현황', 'Work status'))
+
 /** 오른쪽 사이드바 머리줄의 보기 단추 (11/23 시안 chat-head-icons 안 B, chat-resolve-circle 2, side-icons-review-changes 안 가, 11/29 머리줄 안 A): 이 대화 · 검토(돋보기 안 체크, 검토자가 있는 Claude 대화) ·
- *  변경사항(둥근 네모 안 ±, 고친 곳이 있으면 초록 점, +n −n은 툴팁) · 터미널. 토론 · 중앙은 세부 패널이 한 칸뿐이라 그 칸과 터미널만 */
+ *  변경사항(둥근 네모 안 ±, 고친 곳이 있으면 초록 점, +n −n은 툴팁) · 터미널. 토론 · 중앙은 세부 패널이 한 칸뿐이라 그 칸(이름은 토론 · 작업 현황)과 터미널만 */
 export function ChatSideTabs({ id, col }: { id: string; col: ReturnType<typeof useSideColumn> }) {
   const chat = useChat(id).data
-  const reviewers = useReviewers()
+  const { single, shown, tab: at } = usePaneTab(chat, col.tab)
   if (!chat) return null
   const [added, removed] = chat.items.reduce(([a, r], i) => (i.kind === 'edit' ? [a + i.added, r + i.removed] : [a, r]), [0, 0])
-  const single = !!chat.debate || chat.rid === CENTRAL_RID
-  const tab = (key: PaneTab, ui: string, icon: ReactNode, label: string, tip: string): SideTab => ({ key, ui, icon, label, tip, on: single ? col.tab !== null : col.tab === key, onClick: () => col.show(key) })
-  const tabs: SideTab[] = [
-    tab('info', '이 대화 칸 버튼', Icon.info, t('이 대화', 'This conversation'), single ? t('이 대화', 'This conversation') : t('이 대화 (컨텍스트 · 모델 · 사용 중인 파일 · 권한)', 'This conversation (context, model, claimed files, permissions)')),
-    ...(single ? [] : [
-      ...(reviewers.length > 0 && isClaude(chat.agent) && !chat.machine ? [tab('review', '검토 칸 버튼', Icon.inspect, t('검토', 'Review'), t('검토 (Codex · Gemini가 각자 읽기만 하며 검토 · 지난 검토)', 'Review (Codex, Gemini each review read-only; past reviews)'))] : []),
-    ]),
-    ...(single ? [] : [tab('changes', '변경사항 칸 버튼', <>{Icon.diff}{(added > 0 || removed > 0) && <i className="ac-side-dot" />}</>, t('변경사항', 'Changes'), added || removed ? t(`변경사항 +${added} −${removed}`, `Changes +${added} −${removed}`) : t('변경사항 (아직 없음)', 'Changes (none yet)'))]),
-    ...(col.termTab ? [col.termTab] : []),
-  ]
-  return <SideTabs tabs={tabs} />
+  const tab = (key: PaneTab, ui: string, icon: ReactNode, label: string, tip: string): SideTab => ({ key, ui, icon, label, tip, on: at === key, onClick: () => col.show(key) })
+  const all: Record<PaneTab, SideTab> = {
+    info: single ? tab('info', '이 대화 칸 버튼', Icon.info, singleName(chat), singleName(chat))
+      : tab('info', '이 대화 칸 버튼', Icon.info, t('이 대화', 'This conversation'), t('이 대화 (컨텍스트 · 모델 · 사용 중인 파일 · 권한)', 'This conversation (context, model, claimed files, permissions)')),
+    review: tab('review', '검토 칸 버튼', Icon.inspect, t('검토', 'Review'), t('검토 (Codex · Gemini가 각자 읽기만 하며 검토 · 지난 검토)', 'Review (Codex, Gemini each review read-only; past reviews)')),
+    changes: tab('changes', '변경사항 칸 버튼', <>{Icon.diff}{(added > 0 || removed > 0) && <i className="ac-side-dot" />}</>, t('변경사항', 'Changes'), added || removed ? t(`변경사항 +${added} −${removed}`, `Changes +${added} −${removed}`) : t('변경사항 (아직 없음)', 'Changes (none yet)')),
+  }
+  return <SideTabs tabs={[...shown.map((k) => all[k]), ...(col.termTab ? [col.termTab] : [])]} />
 }

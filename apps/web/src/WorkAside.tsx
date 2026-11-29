@@ -46,6 +46,8 @@ export function WorkAside({ children, ui = '작업 상태', className, hidden, w
  *  맨 위 머리줄(이름 「터미널」은 머리줄이 적는다, 11/29) · 폴더 · 크게 · 닫기. 한 번 열면 작업 상태로 돌아가거나 다른 대화로 가도 셸을 숨겨 둔다(hidden) */
 export function TerminalColumn({ rid, hidden, onClose, tabs }: { rid: string; hidden: boolean; onClose(): void; tabs?: ReactNode }) {
   const [wide, setWide] = useState(false)
+  // 머리줄은 대화를 받은 뒤에만 온다(AgentPage가 그때까지 tabs를 넘기지 않는다): 그동안은 터미널 줄이 「터미널」을 적는다
+  const hasHead = tabs != null
   const tools = <>
     <button className={`icon-btn sm${wide ? ' on' : ''}`} data-ui="터미널 크게" aria-pressed={wide} data-tip={wide ? t('원래 폭', 'Normal width') : t('크게 (화면 절반)', 'Wide (half the screen)')} aria-label={t('크게', 'Wide')} onClick={() => setWide(!wide)}>{wide ? Icon.minimize : Icon.maximize}</button>
     <button className="icon-btn sm" data-ui="터미널 닫기" data-tip={t('닫기 (셸은 그대로)', 'Close (the shell keeps running)')} aria-label={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</button>
@@ -53,7 +55,7 @@ export function TerminalColumn({ rid, hidden, onClose, tabs }: { rid: string; hi
   return (
     <WorkAside ui="터미널 칸" className="ac-term-col" hidden={hidden} wide={wide}>
       {tabs}
-      <TerminalPane rid={rid} attach title={!tabs} tools={tools} />
+      <TerminalPane rid={rid} attach title={!hasHead} tools={tools} />
     </WorkAside>
   )
 }
