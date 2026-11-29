@@ -13,6 +13,7 @@
 .info-manuscript svg { flex: none; width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 /* 읽기 제목 옆 연필 하나로 공용 프로젝트 창을 연다 (10/6 D3). */
 .info-head { display: flex; flex-direction: column; gap: var(--sp-2); }
+.info-head.sub .info-desc { margin: 0; }
 .info-title { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .info-title .h-title { min-width: 0; margin: 0; }
 /* 연필은 줄 오른쪽 끝 (프로젝트 첫 화면과 같은 자리, 11/29) */

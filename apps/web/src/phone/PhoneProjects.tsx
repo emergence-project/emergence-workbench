@@ -79,7 +79,6 @@ function ProjectList({ projects, empty }: { projects: ResearchListItem[]; empty:
     )
   }
   return <>
-    <div className="ph-head"><h1>{t('프로젝트', 'Projects')}</h1></div>
     {active.map(card)}
     {others.length > 0 && <section className="ph-group"><h2>{t('멈춘 · 끝난 프로젝트', 'Paused and done')}</h2>{others.map(card)}</section>}
     {!shown.length && <p className="empty ph-empty">{empty}</p>}

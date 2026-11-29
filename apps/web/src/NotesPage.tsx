@@ -63,8 +63,9 @@ function ResearchNotes({ rid, rapi, summary, notes, manuscripts, onChanged, onSa
   const papers = manuscripts.filter((m) => m.kind === 'paper')
   return (
     <>
+      {/* 화면 이름은 상단바 · 탭에 있어 큰 제목 없이 수 · 행동 줄 (2026-11-29 사용자 결정) */}
       <header className="notes-head">
-        <h1 className="h-title">{t('원고', 'Manuscript')}</h1>
+        <span className="notes-count muted">{t(`원고 ${papers.length} · 진술 ${statements.length}`, `Manuscripts ${papers.length} · Statements ${statements.length}`)}</span>
         <div className="topic-tools">
           <button className="btn" data-ui="노트 관계도 버튼" onClick={() => go({ page: 'map', rid })}>{t('지도 보기', 'View map')}</button>
           {manuscripts.length > 0 && <button className={`btn${exporting ? ' on' : ''}`} data-ui="노트 골라 내보내기 버튼" onClick={() => setExporting((v) => !v)}>{t('내보내기', 'Export')}</button>}
@@ -115,7 +116,7 @@ function LibraryNotes({ kind, rid, library, onLibraryChanged, onSaved }: {
   return (
     <>
       <header className="notes-head">
-        <h1 className="h-title">{title}</h1>
+        <span className="notes-count muted">{`${title} ${list.length}`}</span>
         {kind === 'concept' && library?.path && (
           <select className="mini-select" value="" aria-label={t('개념노트 연결', 'Link concept note')} data-ui="개념노트 연결" onChange={(e) => {
             const id = e.target.value

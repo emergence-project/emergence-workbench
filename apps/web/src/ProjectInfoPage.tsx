@@ -43,10 +43,10 @@ export function InfoShell({ ui, children }: { ui: string; children: ReactNode })
   )
 }
 
-export function SubHead({ title, desc }: { title: string; desc: string }) {
+/** 프로젝트 정보의 하위 쪽(현황 · 변경사항 · 규칙) 머리: 쪽 이름은 상단바와 탭에 있어 큰 제목 없이 설명 한 줄 (2026-11-29 사용자 결정) */
+export function SubHead({ desc }: { desc: string }) {
   return (
-    <header className="info-head">
-      <h1 className="h-title">{title}</h1>
+    <header className="info-head sub">
       <p className="info-desc muted">{desc}</p>
     </header>
   )
@@ -177,7 +177,7 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
   const toWork = <button className="a info-more" onClick={() => go({ page: 'records', rid })}>{t('기록 ›', 'Records ›')}</button>
   return (
     <InfoShell ui="현황 쪽">
-      <SubHead title={t('현황', 'Status')} desc={t('에이전트가 STATUS.md와 MCP로 읽는 것과 같은 내용을 칸으로 나눴습니다.', 'The same content agents read in STATUS.md and over MCP, split into sections.')} />
+      <SubHead desc={t('에이전트가 STATUS.md와 MCP로 읽는 것과 같은 내용을 칸으로 나눴습니다.', 'The same content agents read in STATUS.md and over MCP, split into sections.')} />
       <WorkbenchUpload rapi={rapi} />
       <SyncLine rid={rid} rapi={rapi} />
 
@@ -258,7 +258,7 @@ export function AgentsPage({ rid, rapi, version }: { rid: string; rapi: Research
   const rules = text ? splitStatus(text).rules : ''
   return (
     <InfoShell ui="AGENTS.md">
-      <SubHead title={t('규칙', 'Rules')} desc={t('에이전트가 이 저장소에서 일하기 전에 읽는 규칙입니다. 고치려면 저장소의 파일을 고칩니다.', 'Rules agents read before working in this repository. To change them, edit the files in the repository.')} />
+      <SubHead desc={t('에이전트가 이 저장소에서 일하기 전에 읽는 규칙입니다. 고치려면 저장소의 파일을 고칩니다.', 'Rules agents read before working in this repository. To change them, edit the files in the repository.')} />
       <div className="info-status">
         {files === undefined ? <p className="muted">{t('읽는 중…', 'Loading…')}</p>
           : failed ? <p className="error-text">{t(`규칙을 읽지 못했습니다: ${failed}`, `Could not read the rules: ${failed}`)}</p>

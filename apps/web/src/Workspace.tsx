@@ -20,6 +20,7 @@ import { type Tab, tabKey, isSection, tabOfRoute, routeOfTab, closeWorkspaceTab,
  *   두 번째 칸·오른쪽 사이드바는 끌 수 있다. 탭 줄은 탭이 없어도 늘 보인다 (10/5 시안).
  * - 배치는 프로젝트마다 이 브라우저에 기억한다.
  * - 첫 화면은 탭으로 열지 않는다. 지금 칸에 고른 탭이 없을 때(탭을 모두 닫았거나 프로젝트 이름을 눌렀을 때) 그 칸에 보인다.
+ *   갈래 화면(첫 화면 포함)을 보는 동안은 탭 바 맨 앞에 그 화면이 고른 탭 하나로 보인다 (11/29). 배치에는 남기지 않는다.
  * - 맥 창(1200px 안팎)에서 쓰는 칸이 좁아지지 않게: 첫 화면을 보는 동안은 그 칸 하나만 넓게 보이고,
  *   탭이 없는 빈 칸은 기본으로 숨긴다(직접 두 칸을 켜거나 탭을 끄는 동안에는 보인다). 맥락 칸(메모)은 처음에 접혀 있다.
  */
@@ -411,6 +412,16 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
 
   const focused = layout.split ? layout.focus : 0
   const atHome = isSection(route.page)
+  /** 갈래 화면도 탭 바에 고른 탭 하나로 보인다 (2026-11-29 사용자 결정). 열어 둔 탭이 아니라 그 화면을 보는 동안만 */
+  const homeTab: Tab | null = isSection(route.page) ? { k: route.page } : null
+  /** 갈래 탭의 ×: 그 패널의 마지막 탭으로, 탭이 없으면 첫 화면으로 */
+  const closeHome = (i: 0 | 1) => {
+    if (hasClosingTabs()) return
+    const p = layout.panes[i]
+    const last = p.tabs[p.tabs.length - 1]
+    if (last) activate(i, last)
+    else go({ page: 'overview', rid })
+  }
   const { shown, visibleTabs } = workspaceVisibility(layout, route.page, dragging)
   const two = shown.length === 2
   const cols = [
@@ -422,7 +433,7 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
     <main className="ws" ref={box} style={{ gridTemplateColumns: cols }} data-ui="작업 화면">
       {([0, 1] as const).map((i) => (
         <Pane key={i} i={i} two={two} visible={shown.includes(i)} pane={layout.panes[i]} focused={two && layout.focus === i} isFocus={shown.includes(i) && i === focused} titleOf={titleOf} uiTitleOf={uiTitleOf} kindOf={kindOf} renderTab={renderTab} visibleTabs={visibleTabs} groups={groups}
-          home={atHome && i === focused ? home : null} canSwap={layout.split}
+          home={atHome && i === focused ? home : null} homeTab={atHome && i === focused ? homeTab : null} onCloseHome={() => closeHome(i)} canSwap={layout.split}
           onSplit={i === shown[shown.length - 1] ? () => setLayout((l) => toggleSplit(l, route.page)) : undefined}
           onFocus={() => focusPane(i)} onActivate={(t) => activate(i, t)} onClose={(t) => void close(t)} onDropTab={(key) => move(key, i)} onSwap={swapPanes}
           divider={two && i === 1 ? <div className="ws-divider" onPointerDown={drag('split')} role="separator" aria-label={t('두 패널 경계 — 끌어서 크기 조절', 'Border between panes: drag to resize')} /> : null} />
@@ -435,10 +446,13 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
   )
 }
 
-const ICON: Record<Tab['k'], ReactNode> = { overview: Icon.home, info: Icon.projectInfo, status: Icon.projectInfo, changes: Icon.projectInfo, repo: Icon.repo, files: Icon.repo, agents: Icon.bot, notes: Icon.block, concepts: Icon.concept, papers: Icon.paper, edits: Icon.review, problems: Icon.branch, todo: Icon.task, records: Icon.comment, log: Icon.log, map: Icon.tree, statement: Icon.statement, doc: Icon.pdf, file: Icon.block, part: Icon.block, mspdf: Icon.pdf, concept: Icon.concept, paper: Icon.paper, topic: Icon.layers, task: Icon.task, chat: Icon.spark }
+// 갈래 탭의 기호는 왼쪽 사이드바 줄의 기호와 같다 (원고 · 기록)
+const ICON: Record<Tab['k'], ReactNode> = { overview: Icon.home, info: Icon.projectInfo, status: Icon.projectInfo, changes: Icon.projectInfo, repo: Icon.repo, files: Icon.repo, agents: Icon.projectInfo, notes: Icon.manuscript, concepts: Icon.concept, papers: Icon.paper, edits: Icon.review, problems: Icon.branch, todo: Icon.comment, records: Icon.comment, log: Icon.comment, map: Icon.tree, statement: Icon.statement, doc: Icon.pdf, file: Icon.block, part: Icon.block, mspdf: Icon.pdf, concept: Icon.concept, paper: Icon.paper, topic: Icon.layers, task: Icon.task, chat: Icon.spark }
 
-function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kindOf, renderTab, visibleTabs, groups, home, canSwap, onSplit, onFocus, onActivate, onClose, onDropTab, onSwap, divider }: {
+function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kindOf, renderTab, visibleTabs, groups, home, homeTab, onCloseHome, canSwap, onSplit, onFocus, onActivate, onClose, onDropTab, onSwap, divider }: {
   i: 0 | 1; two: boolean; visible: boolean; pane: PaneState; focused: boolean; isFocus: boolean; titleOf(t: Tab): string; uiTitleOf(t: Tab): string; kindOf(t: Tab): string | null; renderTab(t: Tab, context: TabRenderContext): ReactNode; visibleTabs: Tab[]; home: ReactNode
+  /** 이 패널에 보이는 갈래 화면 (탭 바 맨 앞에 고른 탭으로) */
+  homeTab: Tab | null; onCloseHome(): void
   groups: Map<string, AutosaveGroup>; canSwap: boolean
   /** 탭 바 오른쪽 끝의 두 패널 단추 (보이는 마지막 패널에만, 11/28 상단바에서 옮김) */
   onSplit?: () => void
@@ -447,7 +461,7 @@ function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kin
   const [over, setOver] = useState(false)
   const tabsRef = useRef<HTMLDivElement>(null)
   const [overflow, setOverflow] = useState({ left: false, right: false })
-  const tabSignature = JSON.stringify(pane.tabs.map((t) => [tabKey(t), titleOf(t), kindOf(t)]))
+  const tabSignature = JSON.stringify([homeTab && tabKey(homeTab), ...pane.tabs.map((t) => [tabKey(t), titleOf(t), kindOf(t)])])
   useLayoutEffect(() => {
     const tabs = tabsRef.current
     if (!tabs) return
@@ -483,9 +497,16 @@ function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kin
             if (from !== '') { if (Number(from) !== i) onSwap(); return }
             const k = e.dataTransfer.getData('text/x-rw-tab'); if (k) onDropTab(k)
           }}>
+          {homeTab && (
+            <div role="tab" aria-selected className="ws-tab on home-tab" data-ui="탭 하나" data-ui-item={uiTitleOf(homeTab)} title={titleOf(homeTab)}
+              onAuxClick={(e) => { if (e.button === 1 && homeTab.k !== 'overview') onCloseHome() }}>
+              <i aria-hidden>{ICON[homeTab.k]}</i><span>{titleOf(homeTab)}</span>
+              {homeTab.k !== 'overview' && <button className="x" aria-label={t(`탭 닫기: ${titleOf(homeTab)}`, `Close tab: ${titleOf(homeTab)}`)} onClick={(e) => { e.stopPropagation(); onCloseHome() }}>×</button>}
+            </div>
+          )}
           {pane.tabs.map((tab) => {
             const key = tabKey(tab)
-            const on = pane.active === key
+            const on = !homeTab && pane.active === key
             return (
               <div key={key} role="tab" aria-selected={on} className={`ws-tab${on ? ' on' : ''}`} data-ui="탭 하나" data-ui-item={uiTitleOf(tab)} title={titleOf(tab)} draggable
                 onDragStart={(e) => { e.dataTransfer.setData('text/x-rw-tab', key); e.dataTransfer.effectAllowed = 'move' }}
