@@ -3,6 +3,7 @@ import { req, type AppStatus, type WorkbenchEvent } from './api'
 import type { NewRelease } from '@rw/core/contract/app'
 import { anyPending } from './autosave'
 import { anyUnsent } from './unsent'
+import { flash } from './flash'
 import { go } from './router'
 import { josa, plural, t } from './i18n'
 import { Icon } from './icons'
@@ -173,6 +174,58 @@ export function useUpdateHolding(): boolean { return holdsNewTurns(useAppUpdateS
 
 function useAppUpdateState(): State {
   return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l) } }, () => state)
+}
+
+/**
+ * 서버가 바뀐 새 버전을 받아 빌드해 두고 다시 켜기를 기다리는 중 (11/30 결정 4 A 「알림 종 › 새 소식의 한 줄」): 합친 PR이 아직 도는 앱에 없다.
+ * 화면만 바뀐 새 버전은 바꿔 끼워 running이 head로 옮겨 가므로 해당 없다. PR 번호는 받아 둔 커밋 제목(incoming, running..head)의 「(#n)」
+ */
+export interface PendingRestart {
+  head: string
+  /** 반영 대기 PR 번호 (새것부터) */
+  prs: number[]
+  /** 기다리는 중일 때 그 까닭 한 줄 */
+  waiting?: string
+  /** 기다림의 상한 (툴팁) */
+  until?: string
+  busy: boolean
+}
+const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+export function pendingRestart(s: AppStatus | null, phase: Phase = 'idle', now = Date.now()): PendingRestart | null {
+  if (!s || s.behind > 0 || s.head === s.running || !s.prepared) return null
+  const prs = [...new Set(s.incoming.flatMap((c) => { const m = /\(#(\d+)\)\s*$/.exec(c); return m ? [Number(m[1])] : [] }))]
+  const r: PendingRestart = { head: s.head, prs, busy: phase !== 'idle' }
+  const n = s.waitingAgents
+  if (n === undefined) return r
+  const at = s.waitingUntil ? new Date(s.waitingUntil) : null
+  const ok = !!at && !Number.isNaN(at.getTime())
+  if (n === 0) r.waiting = t('곧 다시 켭니다', 'Restarting shortly')
+  else if (ok && at.getTime() <= now) r.waiting = t(`뒤에서 도는 계산 ${n}개가 끝나면 다시 켭니다`, `Restarts once ${plural(n, 'background run')} finish`)
+  else {
+    r.waiting = t(`일하는 대화 ${n}개가 끝나면 다시 켭니다`, `Restarts once ${plural(n, 'working conversation')} finish`)
+    if (ok) r.until = t(`늦어도 ${hm(at)}`, `By ${hm(at)} at the latest`)
+  }
+  return r
+}
+/** 알림 줄의 글: 「새 버전이 준비됐습니다 · #821 외 1개」 */
+export const pendingText = (prs: number[]) => {
+  const [first, ...rest] = prs
+  if (first === undefined) return t('새 버전이 준비됐습니다', 'A new version is ready')
+  const which = rest.length ? t(`#${first} 외 ${rest.length}개`, `#${first} and ${rest.length} more`) : `#${first}`
+  return t(`새 버전이 준비됐습니다 · ${which}`, `A new version is ready · ${which}`)
+}
+export function usePendingRestart(): PendingRestart | null {
+  const s = useAppUpdateState()
+  return s.enabled ? pendingRestart(s.status, s.phase) : null
+}
+/**
+ * 알림 줄의 「지금 다시 켜기」: 설정 › 업데이트의 「지금 다시 시작」과 같은 길(force). 다시 켜면 화면을 새로 읽으므로
+ * 저장하지 않은 고침이나 보내지 않은 글이 있으면 켜지 않고 알린다. 실패는 알림으로 (설정 화면이 아니어서 그 줄이 보이지 않는다)
+ */
+export async function restartFromNotice(): Promise<void> {
+  if (holdsWork()) { flash(t('저장하지 않은 고침이나 보내지 않은 글이 있어 다시 켜지 않았습니다. 저장하거나 보낸 뒤 다시 눌러 주세요', 'Not restarted: there are unsaved edits or unsent text. Save or send them, then try again')); return }
+  await restartNow()
+  if (state.failed) flash(state.failed, { label: t('설정에서 보기', 'Open Settings'), run: () => go({ page: 'settings', part: 'update' }) }, { error: true })
 }
 
 /** 받을 새 버전이 있거나, 받았지만 아직 다시 시작하지 않은 상태 */

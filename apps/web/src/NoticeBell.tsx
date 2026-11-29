@@ -17,7 +17,8 @@ import { qk } from './queries'
 import { go } from './router'
 import { NOTICE_ERRORS as ERRORS } from './flash'
 import { NoticeBanners } from './NoticeBanners'
-import { FIGURES, NETWORK, PAPERS, useNoticeCounts } from './noticeCounts'
+import { APP_SELF, FIGURES, NETWORK, PAPERS, useNoticeCounts } from './noticeCounts'
+import { pendingText, restartFromNotice, usePendingRestart, type PendingRestart } from './AppUpdate'
 import { store } from './store'
 import { useDismiss } from './useDismiss'
 
@@ -38,6 +39,12 @@ export interface Notice {
   open?(): void
   /** 읽은 것으로 할 때 함께 할 일: 그 화면이 따로 기억하는 「본 것」에도 적는다 (네트워킹의 본 추천) */
   read?(): void
+  /** 글 아래 옅은 한 줄과 그 툴팁 (반영 대기: 「일하는 대화 n개가 끝나면 다시 켭니다」 · 「늦어도 hh:mm」) */
+  sub?: string; subTip?: string
+  /** 줄 끝 아이콘 버튼 하나 (반영 대기의 「지금 다시 켜기」). 줄을 누르는 것과 따로 */
+  act?: { icon: ReactNode; tip: string; disabled?: boolean; run(): void }
+  /** 읽어도 끝날 때까지 남는 소식 (반영 대기: 다시 켜지면 빠진다). 읽으면 점만 회색 고리로 */
+  stay?: boolean
 }
 
 const KIND_NAME: Record<Kind, string> = {
@@ -46,8 +53,17 @@ const KIND_NAME: Record<Kind, string> = {
   check: t('점검', 'Check'), repo: t('저장소', 'Repository'), about: t('소개', 'About'), person: t('추천', 'Suggestion'), answer: t('답', 'Answer'), archive: t('보관', 'Archive'),
 }
 /** 프로젝트가 아닌 곳의 기호: 레일의 그 화면 아이콘 */
-const PLACE_ICON: Record<string, ReactNode> = { [APP_RID]: Icon.feedback, [LIBRARY_RID]: Icon.library, [PAPERS]: Icon.papers, [FIGURES]: Icon.figures, [NETWORK]: Icon.network }
+const PLACE_ICON: Record<string, ReactNode> = { [APP_SELF]: Icon.update, [APP_RID]: Icon.feedback, [LIBRARY_RID]: Icon.library, [PAPERS]: Icon.papers, [FIGURES]: Icon.figures, [NETWORK]: Icon.network }
 const SEEN = 'rw-notice-seen'
+/** 반영 대기 새 버전을 처음 본 때 (그 줄의 시각): { head, at } */
+const READY = 'rw-notice-update-ready'
+const readyAt = (head: string) => {
+  const r = store.get<{ head?: string; at?: string } | null>(READY, null)
+  if (r?.head === head && r.at) return r.at
+  const at = new Date().toISOString()
+  store.set(READY, { head, at })
+  return at
+}
 const PLACE = 'rw-notice-place'
 /** 예전 「#n 반영됨」에서 ×로 닫은 대화 (그 대화의 업데이트는 읽은 것으로) */
 const OLD_SHIPPED_SEEN = 'rw-feedback-shipped-seen'
@@ -72,12 +88,21 @@ export interface NoticeSources {
   unseen?: (c: ChatRow) => boolean
   /** 수로만 아는 것: 라이브러리 점검 · 저장소 · 소개(답할 것), 새 추천 · 답이 온 논문 질문(소식). 화면마다 이미 세는 수 그대로 */
   counts?: Omit<Notice, 'key'>[]
+  /** 받아 빌드해 두고 다시 켜기를 기다리는 새 버전 (AppUpdate.tsx pendingRestart)과 처음 본 때 */
+  update?: PendingRestart & { at?: string }
 }
 
 /** 알림 목록: 답할 것 먼저(새것이 위, 때를 모르는 것은 그 아래), 그 다음 지난 7일의 소식(새것이 위). 순수 함수: 테스트에서 부른다 */
-export function noticesOf({ chats = [], feedback = [], errors = [], records = [], tidy = [], issues, unseen = () => false, counts = [] }: NoticeSources, now = Date.now()): Notice[] {
+export function noticesOf({ chats = [], feedback = [], errors = [], records = [], tidy = [], issues, unseen = () => false, counts = [], update }: NoticeSources, now = Date.now()): Notice[] {
   const need: Notice[] = []
   const news: Notice[] = []
+  // 합친 PR이 아직 도는 앱에 없음 (11/30 결정 4 A): 답할 것이 아니라 소식(수에 세지 않음), 다시 켜지면 빠진다. 7일이 지나도 남는다
+  if (update) news.push({
+    key: `update:${update.head}`, kind: 'update', need: false, stay: true, place: APP_SELF, text: pendingText(update.prs),
+    ...(update.at && { at: update.at }), ...(update.waiting && { sub: update.waiting }), ...(update.until && { subTip: update.until }),
+    open: () => go({ page: 'settings', part: 'update' }),
+    act: { icon: Icon.update, tip: t('지금 다시 켜기 — 일하는 대화는 다시 켜진 뒤 이어 감', 'Restart now — working conversations resume after the restart'), disabled: update.busy, run: () => void restartFromNotice() },
+  })
   for (const r of records) {
     const concept = r.rid === LIBRARY_RID && r.target.startsWith('concept-') ? r.target.slice('concept-'.length) : null
     need.push({ key: `record:${r.rid}:${r.target}:${r.id}`, kind: r.kind === '지시' ? 'order' : 'question', need: true, at: recordAt(r.id), place: r.rid, text: oneLine(r.body),
@@ -108,11 +133,11 @@ export function noticesOf({ chats = [], feedback = [], errors = [], records = []
   }
   for (const e of errors) news.push({ key: `error:${e.at}`, kind: 'error', need: false, at: e.at, text: e.text })
   const newest = (a: Notice, b: Notice) => ms(b.at) - ms(a.at)
-  return [...need.sort(newest), ...news.filter((n) => !n.at || now - ms(n.at) < WEEK).sort(newest)]
+  return [...need.sort(newest), ...news.filter((n) => n.stay || !n.at || now - ms(n.at) < WEEK).sort(newest)]
 }
 
 /** 목록에 보일 알림: 답할 것은 끝날 때까지, 소식은 읽기 전까지 (11/23 피드백 "읽기만 하면 되는 알림은 읽고 나서 사라져야") */
-export const unread = (list: Notice[], seen: readonly string[]) => list.filter((n) => n.need || !seen.includes(n.key))
+export const unread = (list: Notice[], seen: readonly string[]) => list.filter((n) => n.need || n.stay || !seen.includes(n.key))
 
 /** 종의 수: 답할 것만 (한 줄이 여럿이면 그 수만큼) */
 export const needCount = (list: Notice[]) => list.reduce((n, x) => n + (x.need ? x.n ?? 1 : 0), 0)
@@ -157,6 +182,8 @@ export function NoticeBell() {
   const ready = [chatQ, fbQ, turnsQ, issuesQ].every((q) => q.status !== 'pending')
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
   const counts = useNoticeCounts()
+  const pending = usePendingRestart()
+  const update = useMemo(() => pending && { ...pending, at: readyAt(pending.head) }, [pending?.head, pending?.prs.join(), pending?.waiting, pending?.until, pending?.busy]) // eslint-disable-line react-hooks/exhaustive-deps
   const [errorsTick, setErrorsTick] = useState(0)
   useEffect(() => { const on = () => setErrorsTick((n) => n + 1); window.addEventListener(ERRORS, on); return () => window.removeEventListener(ERRORS, on) }, [])
   const [seen, setSeen] = useState<string[]>(() => [...store.get<string[]>(SEEN, []), ...store.get<string[]>(OLD_SHIPPED_SEEN, []).map((id) => `shipped:${id}`)])
@@ -168,18 +195,19 @@ export function NoticeBell() {
   // 대화를 열어 보면(본 기록이 바뀌면) 그 알림이 빠진다
   const agentSeen = useSeen()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const every = useMemo(() => noticesOf({ chats, feedback: fb, errors: store.get(ERRORS, []), records, tidy, issues, counts, unseen: isUnseen }), [chats, fb, records, tidy, issues, counts, errorsTick, agentSeen])
+  const every = useMemo(() => noticesOf({ chats, feedback: fb, errors: store.get(ERRORS, []), records, tidy, issues, counts, update: update ?? undefined, unseen: isUnseen }), [chats, fb, records, tidy, issues, counts, update, errorsTick, agentSeen])
   // 읽은 소식은 목록에서 빠진다
   const all = useMemo(() => unread(every, seen), [every, seen])
-  const placeName = (id: string) => (id === APP_RID ? t('앱 개발', 'App development') : id === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : id === PAPERS ? t('논문 라이브러리', 'Paper library') : id === FIGURES ? t('그림 라이브러리', 'Figure library') : id === NETWORK ? t('네트워킹', 'Networking') : projects?.find((p) => p.id === id)?.title ?? id)
+  const placeName = (id: string) => (id === APP_SELF ? t('앱', 'App') : id === APP_RID ? t('앱 개발', 'App development') : id === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : id === PAPERS ? t('논문 라이브러리', 'Paper library') : id === FIGURES ? t('그림 라이브러리', 'Figure library') : id === NETWORK ? t('네트워킹', 'Networking') : projects?.find((p) => p.id === id)?.title ?? id)
   const placeIcon = (id: string) => (PLACE_ICON[id] ? <span className="tb-bell-pi" aria-hidden>{PLACE_ICON[id]}</span> : <i className="tb-bell-pc" style={{ background: projectColor(id) }} aria-hidden />)
-  const fresh = (n: Notice) => !n.need
+  // 읽지 않은 소식 (끝날 때까지 남는 소식은 읽은 뒤에도 목록에 남지만 새것은 아니다)
+  const fresh = (n: Notice) => !n.need && !seen.includes(n.key)
   // 고를 곳은 알림이 있는 곳만: 앱 개발 · 지식 라이브러리 먼저가 아니라 답할 것이 많은 곳부터
   const places = useMemo(() => {
     const by = new Map<string, { need: number; fresh: boolean }>()
     for (const n of all) if (n.place) { const p = by.get(n.place) ?? { need: 0, fresh: false }; by.set(n.place, { need: p.need + (n.need ? n.n ?? 1 : 0), fresh: p.fresh || fresh(n) }) }
     return [...by].map(([id, v]) => ({ id, ...v })).sort((a, b) => b.need - a.need)
-  }, [all])
+  }, [all, seen]) // eslint-disable-line react-hooks/exhaustive-deps
   const place = places.some((p) => p.id === picked) ? picked : ''
   const list = place ? all.filter((n) => n.place === place) : all
   const count = needCount(all)
@@ -195,14 +223,27 @@ export function NoticeBell() {
       {n.at && <span className="tb-bell-at">{clock(n.at)}</span>}
     </span>
     <span className="tb-bell-text" title={n.text}>{n.text}</span>
+    {n.sub && <span className="tb-bell-sub" data-tip={n.subTip}>{n.sub}</span>}
   </>
-  const row = (n: Notice) => (
-    <button key={n.key} role="menuitem" className={`tb-bell-item${n.need ? ' need' : ' unread'}`}
-      onClick={() => { if (!n.need) mark([n]); if (n.open) { setOpen(false); n.open() } }}>
-      {n.need ? <span className="turn-dot" role="img" aria-label={t('답할 것', 'To answer')} /> : <span className="tb-bell-dot" role="img" aria-label={t('새 소식', 'New')} />}
-      {line(n)}
-    </button>
-  )
+  const row = (n: Notice) => {
+    const item = (
+      <button key={n.key} role="menuitem" className={`tb-bell-item${n.need ? ' need' : fresh(n) ? ' unread' : ''}${n.act ? ' has-act' : ''}`}
+        onClick={() => { if (!n.need) mark([n]); if (n.open) { setOpen(false); n.open() } }}>
+        {n.need ? <span className="turn-dot" role="img" aria-label={t('답할 것', 'To answer')} /> : <span className="tb-bell-dot" role="img" aria-label={fresh(n) ? t('새 소식', 'New') : t('읽은 소식', 'Read')} />}
+        {line(n)}
+      </button>
+    )
+    if (!n.act) return item
+    const act = n.act
+    // 줄 안에 버튼을 넣지 않는다(버튼 안의 버튼): 줄과 아이콘 버튼을 나란히 두고 아이콘을 줄 오른쪽에 올린다
+    return (
+      <div key={n.key} className={`tb-bell-row${n.sub ? ' has-sub' : ''}`}>
+        {item}
+        <button className="icon-btn sm tb-bell-act" data-ui="알림 줄 행동" data-tip={act.tip} aria-label={act.tip} disabled={act.disabled}
+          onClick={() => { mark([n]); act.run() }}>{act.icon}</button>
+      </div>
+    )
+  }
   return (
     <span className="tb-bell" ref={box}>
       <button className={`icon-btn${open ? ' on' : ''}`} data-ui="알림 종" data-tip={open ? undefined : label} aria-label={label}
