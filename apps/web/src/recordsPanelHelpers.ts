@@ -43,7 +43,7 @@ export const sideKindOf = (c: Pick<CommentEntry, 'kind'>): SideKind | null => {
   const kind = recordKind(c)
   return kind === '지시' ? '질문' : kind === '메모' || kind === '할 일' || kind === '질문' ? kind : null
 }
-export const inSideKinds = (c: Pick<CommentEntry, 'kind'>, kinds: ReadonlySet<SideKind>) => { const kind = sideKindOf(c); return kind !== null && kinds.has(kind) }
+export const inSideKinds = (c: Pick<CommentEntry, 'kind'>, kinds: ReadonlySet<string>) => { const kind = sideKindOf(c); return kind !== null && kinds.has(kind) }
 /** 정렬 (11/28): 최근 것 먼저 | 오래된 것 먼저. 내 차례와 고정은 어느 쪽이든 위에 남는다 */
 export type SideOrder = 'new' | 'old'
 /** 상태 고르기 (10/18 결정): 진행 중(끝내지 않은 기록, 메모 포함) | 완료(끝냄) */
@@ -63,7 +63,7 @@ export interface RecordAt { file: RecordFile; c: CommentEntry }
  * 묶음 없이 한 목록으로 (11/28 결정 「목록 하나」): 진행 중(내 차례 · 고정 · 나머지)과 완료로만 나눈다.
  * 할 일에 대해 물은 질문은 그 할 일이 목록에 있으면 할 일 아래 대화로만 보인다(따로 줄을 두지 않는다, 10/19)
  */
-export function flatRecords(files: RecordFile[], kinds: ReadonlySet<SideKind>, order: SideOrder = 'new'): { open: RecordAt[]; done: RecordAt[] } {
+export function flatRecords(files: RecordFile[], kinds: ReadonlySet<string>, order: SideOrder = 'new'): { open: RecordAt[]; done: RecordAt[] } {
   const rows: RecordAt[] = []
   for (const file of files) {
     const listed = file.comments.filter((c) => inSideKinds(c, kinds))

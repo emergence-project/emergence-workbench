@@ -23,7 +23,8 @@ const routeProject = (r: Route): string | undefined => ('rid' in r ? r.rid : r.p
 export function PhoneMemo({ route }: { route: Route }) {
   const [open, setOpen] = useState(false)
   // 대화 화면에는 입력란이 있고, 설정에는 기록할 곳이 없어 버튼을 두지 않는다
-  if (route.page === 'agent' || route.page === 'settings') return null
+  // 기록 화면은 맨 아래에 입력란이 늘 있어 이 버튼이 그 저장 버튼을 가렸다 (11/29 기록 화면도 목록 하나로)
+  if (route.page === 'agent' || route.page === 'settings' || route.page === 'records' || route.page === 'todo' || route.page === 'log') return null
   return <>
     <button className="ph-fab" data-ui="폰 메모 버튼" aria-label={t('메모 남기기', 'Write a memo')} onClick={() => setOpen(true)}>{Icon.plus}<span>{t('메모', 'Memo')}</span></button>
     {open && <MemoSheet start={routeProject(route)} onClose={() => setOpen(false)} />}
