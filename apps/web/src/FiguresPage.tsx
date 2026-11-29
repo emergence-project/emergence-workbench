@@ -12,7 +12,7 @@ import { store } from './store'
 import { lang, plural, revealLabel, t } from './i18n'
 import { LibraryLink } from './LibraryLink'
 import { SideTabs } from './SectionToc'
-import { draftMap } from './unsent'
+import { draftMap, markTyped } from './unsent'
 import { InfoOrAgent } from './AgentSide'
 import { openRight } from './noteScreen'
 
@@ -98,23 +98,29 @@ export function FiguresSide({ filter, list }: { filter?: string; list: boolean }
   )
 }
 
-/** 첫 화면의 찾기 칸에서 적어 목록으로 왔으면 목록의 찾기 칸이 이어서 받는다 */
+/** 첫 화면의 찾기 칸에서 적어 목록으로 왔으면 목록의 찾기 칸이 이어서 받는다 (옮기지 못했으면 바로 내린다) */
 let focusOnList = false
+const LIST_HASH = '#/figures/list'
 
 /**
  * 그림 찾기 칸 (11/29 결정 「세 라이브러리 사이드바를 같은 차례로」): 첫 화면 · 목록 맨 위 가운데, 지식 · 논문 찾기 칸과 같은 모양(.pf-box · 돋보기 · 「/」).
  * 찾는 것(matchFigure: 이름 · 설명 · 파일 이름)과 기억하는 글(query, 목록을 다시 열어도 남음)은 사이드바에 있을 때와 같다.
- * 첫 화면에서 적으면 목록으로 가서 거른다. 한글을 조합하는 중에는 옮기지 않고 조합이 끝난 뒤 옮긴다(칸이 바뀌며 글자가 갈라지지 않게).
+ * 첫 화면에서 글을 적으면 목록으로 가서 거른다(지식 · 논문 첫 화면은 칸 아래에 결과를 띄우고 옮기지 않아, 같은 방식이 없다).
+ *  - 한글을 조합하는 중에는 옮기지 않는다. 조합이 끝나면 한 박자 뒤에, 그사이 다음 글자 조합이 시작되지 않았을 때만 옮긴다(「고린」처럼 한 키에 앞 글자가 끝나고 뒤 글자가 시작될 때 칸이 바뀌며 글자가 갈라지지 않게). 마지막 글자가 조합 중이면 Enter로 옮긴다.
+ *  - 빈 글(× · 지우기)로는 옮기지 않는다. Esc는 글을 비우지 않고 칸에서 나가기만 한다(사이드바에 있을 때와 같게).
  */
 export function FigureFind({ list }: { list: boolean }) {
   const q = useQuery()
   const input = useRef<HTMLInputElement>(null)
+  const composing = useRef(false)
   useEffect(() => {
     const el = input.current
     if (!list || !focusOnList || !el) return
     focusOnList = false
+    if (!el.value) return
     el.focus()
     el.setSelectionRange(el.value.length, el.value.length)
+    markTyped(el) // 첫 화면에서 적어 온 글도 보내지 않은 글로 센다 (unsent.ts)
   }, [list])
   // 바로 가는 키 「/」: 지식 · 논문 찾기 칸과 같게, 이 칸이 보이는 동안 앱 전체 검색 대신 이 칸으로
   useEffect(() => {
@@ -129,15 +135,25 @@ export function FigureFind({ list }: { list: boolean }) {
     window.addEventListener('keydown', on, true)
     return () => window.removeEventListener('keydown', on, true)
   }, [])
-  const toList = () => { if (list) return; focusOnList = true; go({ page: 'figures', list: true }) }
+  // 옮기기는 늘 한 박자 뒤에: 조합이 끝나는 차례가 브라우저마다 달라(Safari는 끝난 뒤 input이 온다) 그사이 다음 글자 조합이 시작됐는지 본 뒤에 옮긴다
+  const toList = () => setTimeout(() => {
+    if (list || composing.current || !query.trim() || location.hash === LIST_HASH) return
+    focusOnList = true
+    go({ page: 'figures', list: true })
+    if (location.hash !== LIST_HASH) focusOnList = false
+  })
   return (
     <div className="pf" data-ui="그림 찾기">
       <label className="pf-box">
         <span className="pf-icon" aria-hidden>{Icon.search}</span>
         <input ref={input} type="search" value={q} placeholder={t('그림 이름 · 설명', 'Figure name · description')} aria-label={t('그림 찾기', 'Search figures')}
           onChange={(e) => { setQuery(e.target.value); if (!(e.nativeEvent instanceof InputEvent && e.nativeEvent.isComposing)) toList() }}
-          onCompositionEnd={toList}
-          onKeyDown={(e) => { if (e.key === 'Escape') input.current?.blur() }} />
+          onCompositionStart={() => { composing.current = true }}
+          onCompositionEnd={() => { composing.current = false; toList() }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') { e.preventDefault(); input.current?.blur() }
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) toList()
+          }} />
         {!q && <kbd className="kbd pf-kbd" title={t('「/」를 누르면 이 칸으로 옵니다', 'Press / to jump here')}>/</kbd>}
       </label>
     </div>
