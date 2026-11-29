@@ -310,7 +310,8 @@ function FigureSide({ fig, data, onSaved }: { fig: FigureRow | undefined; data: 
   const [name, setName] = useState(kept?.name ?? fig?.name ?? '')
   const [desc, setDesc] = useState(kept?.desc ?? fig?.description ?? '')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { const d = fig ? figDrafts.get(fig.id) : undefined; setEditing(!!d); setName(d?.name ?? fig?.name ?? ''); setDesc(d?.desc ?? fig?.description ?? '') }, [fig?.id, fig?.name, fig?.description])
+  const figId = fig?.id, figName = fig?.name ?? '', figDesc = fig?.description ?? ''
+  useEffect(() => { const d = figId ? figDrafts.get(figId) : undefined; setEditing(!!d); setName(d?.name ?? figName); setDesc(d?.desc ?? figDesc) }, [figId, figName, figDesc])
   const save = async () => {
     if (!fig) return
     setBusy(true)
@@ -319,7 +320,6 @@ function FigureSide({ fig, data, onSaved }: { fig: FigureRow | undefined; data: 
   // 연필을 끄면 고친 것을 저장한다(그대로면 닫기만). 이름이 비면 고치는 채로 둔다
   const changed = !!fig && (name !== fig.name || desc !== (fig.description ?? ''))
   const toggle = () => { if (!editing) setEditing(true); else if (!changed) setEditing(false); else if (name.trim()) void save() }
-  const figId = fig?.id
   useEffect(() => { if (!figId) return; if (editing && changed) figDrafts.set(figId, { name, desc }); else figDrafts.delete(figId) }, [figId, editing, changed, name, desc])
   return (
     <InfoOrAgent ui="그림 정보" infoClass="fg-rs" onSaved={onSaved}>
