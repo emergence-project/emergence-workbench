@@ -32,7 +32,7 @@ import { CENTRAL_PAGE, CentralBoard, CentralLine, CentralStart, ChatListError } 
 import { hostWhoAt, RoomManage, RoomStrip, useComposerRoom, VerdictLog } from './CentralRoom'
 import { DebatePanel, DebateStrip, debateComposer } from './Debate'
 import { APP_HINT, ChatQuoteMenu, Composer, CUSTOM_NAME, PopButton, settingsOf, sideQuestion, TRUST_NAME, trustOf, type Fill, type Settings } from './ChatComposer'
-export { isLive, stateName, ChatStateMark, Delta, costName, useChatList, chatTitles, useChat, useProjects, projectName, chatGroupName, ChatGroups, rank, ChatLine, useBulkChats, notifyOn, setNotifyOn, notifyPermission, askNotify, notifyWhy, useAgentNotify, AgentRailCount } from './AgentChatParts'
+export { isLive, stateName, waitLine, USER_WAIT, ChatStateMark, Delta, costName, useChatList, chatTitles, useChat, useProjects, projectName, chatGroupName, ChatGroups, rank, ChatLine, useBulkChats, notifyOn, setNotifyOn, notifyPermission, askNotify, notifyWhy, useAgentNotify, AgentRailCount } from './AgentChatParts'
 import { isLive, useChatList, useChat, useProjects, ChatGroups, rank, ChatLine, askNotify } from './AgentChatParts'
 export { TodoList, reviewOf } from './AgentChatItems'
 import { type Ask, TodoBar, ItemView, ChatHead, QueuedBar } from './AgentChatItems'

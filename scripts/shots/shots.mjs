@@ -226,7 +226,7 @@ try {
         if (!r.ok) problems.push(`${name}: 처리 기록을 적지 못함 (${r.status})`)
       }
     }
-    if (name === 'agent-beside' || name === 'agent-panel-chat') {
+    if (name === 'agent-beside' || name === 'agent-panel-chat' || name === 'agent-panel-review') {
       // 나란히: 새 문서로 열어 패널을 닫힌 채 시작하고, 끝난 대화를 연 채로
       await page.goto('about:blank')
       await page.goto(base)
@@ -235,6 +235,15 @@ try {
         localStorage.removeItem(`rw-ws-${rid}`)
       }, { rid, done })
       await page.goto('about:blank')
+    }
+    if (name === 'agent-panel-review') {
+      // 검토 메뉴는 Codex가 깔리고 로그인한 맥에서만 보인다: CI 맥에는 Codex가 없어 에이전트 목록의 Codex만 깔린 것으로 바꾼다
+      await page.route(/\/api\/agent-chats\/agents$/, async (route) => {
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        if (!body?.agents) return route.fulfill({ response: res })
+        return route.fulfill({ response: res, json: { agents: body.agents.map((a) => (a.id === 'codex' ? { ...a, installed: true, login: true } : a)) } })
+      })
     }
     if (name === 'agent-background' && done) {
       // 끝난 대화에 백그라운드 명령 2개가 도는 것처럼: 목록과 대화 응답의 tasks만 바꾼다
@@ -369,12 +378,12 @@ try {
     // 피드백 모드를 켠 채 다음 화면으로 가면 누르기가 모두 피드백 창을 연다: 창을 닫고 모드를 끈다
     if (name === 'feedback-mode-pane') { await page.keyboard.press('Escape'); await page.keyboard.press('Escape') }
     // 패널 자리와 나란히 연 탭을 되돌려 뒤 화면이 같게
-    if (name === 'agent-beside' || name === 'agent-panel-chat') {
+    if (name === 'agent-beside' || name === 'agent-panel-chat' || name === 'agent-panel-review') {
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem(`rw-ws-${rid}`) }, rid)
       await page.goto('about:blank')
     }
     if (name === 'review' || name === 'review-talk' || name === 'feedback-mode-pane') await clearAgentEdits(base)
-    if (name === 'agent-background') await page.unrouteAll({ behavior: 'ignoreErrors' })
+    if (name === 'agent-background' || name === 'agent-panel-review') await page.unrouteAll({ behavior: 'ignoreErrors' })
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }
     if (name === 'agent-archive') { if (done) await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: false }) }); await page.evaluate(() => localStorage.removeItem('rw-agent-filter')); await page.goto('about:blank') }
     if (name === 'knowledge-agent') await page.goto('about:blank')

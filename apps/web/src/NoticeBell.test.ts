@@ -13,7 +13,7 @@ describe('알림 종의 에이전트 알림', () => {
     const seen: Seen = { since: '2026-11-20T00:00:00Z', ids: { opened: '2026-11-20T11:00:00Z' } }
     const chats = [chat('ask', 'waiting'), chat('broke', 'error'), chat('done', 'idle'), chat('opened', 'idle'), chat('work', 'running'), chat('old', 'idle', { archived: true })]
     const agent = noticesOf({ chats, unseen: (c) => isUnseenIn(seen, c) }, now).filter((n) => n.kind === 'chat')
-    expect(agent.map((n) => n.text).sort()).toEqual(['「ask」 허락 기다림', '「broke」 오류', '「done」 종료 · 아직 열어 보지 않음'])
+    expect(agent.map((n) => n.text).sort()).toEqual(['「ask」 사용자 대기', '「broke」 오류', '「done」 종료 · 아직 열어 보지 않음'])
   })
   it('본 기록을 넘기지 않으면 예전처럼 기다림 · 오류만', () => {
     const agent = noticesOf({ chats: [chat('ask', 'waiting'), chat('done', 'idle')] }, now).filter((n) => n.kind === 'chat')

@@ -52,7 +52,8 @@ describe('에이전트 입력란', () => {
     expect(fitEffort('max', [])).toEqual({})
   })
   it('알림은 일하던 대화가 내 차례 · 끝남 · 오류가 될 때만', () => {
-    expect(notifyWhy('running', { state: 'waiting', wait: 'plan' })).toBe('계획 승인 기다림')
+    expect(notifyWhy('running', { state: 'waiting', wait: 'plan' })).toBe('사용자 대기')
+    expect(notifyWhy('running', { state: 'waiting', wait: 'ask', waiting: { kind: 'ask', text: 'git push' } })).toBe('사용자 대기 · 허락: git push')
     expect(notifyWhy('running', { state: 'idle' })).toBe('답을 마쳤습니다')
     expect(notifyWhy('waiting', { state: 'error' })).toBe('오류로 멈췄습니다')
     expect(notifyWhy('waiting', { state: 'running' })).toBeNull()

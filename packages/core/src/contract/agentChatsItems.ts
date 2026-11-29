@@ -212,6 +212,11 @@ export const ChatRow = z.object({
   removed: z.number(),
   /** 사용자 차례일 때 무엇을 기다리는지: 계획 승인 · 허락 */
   wait: z.enum(['plan', 'ask']).optional(),
+  /**
+   * 사용자 차례인 대화가 기다리는 것의 첫 줄 (11/30 화면 결정 5 C: 목록 줄 아래 옅은 한 줄): ask = 허락 카드의 명령 · 요약, plan = 계획의 첫 줄,
+   * question = 에이전트가 묻고 끝낸 글의 끝 문단. 상태 이름은 그대로 두고 무엇을 해야 하는지만 보인다
+   */
+  waiting: z.object({ kind: z.enum(['ask', 'plan', 'question']), text: z.string() }).strict().optional(),
   /** 보관함에 넣은 대화 (목록에서 숨김, 지우지 않음) */
   archived: z.boolean(),
   /** 앱 고치기 대화: 작업 폴더의 브랜치와 연 PR */

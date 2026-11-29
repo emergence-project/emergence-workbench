@@ -3,9 +3,12 @@
 // 11/23 사용자 결정 "여러 에이전트에게 동시 검토, 호출한 에이전트 각각이 독립 검토": 고른 검토자(Codex · Gemini) 각각이 같은 글을 따로 읽고 카드를 하나씩 붙인다.
 // 카드의 「Claude에게 넘기기」는 검토 글을 입력란에 넣는다(보내기 전에 고칠 수 있다). 에이전트끼리 저절로 주고받지 않는다
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { agentChatsApi, type Chat, type ChatItem, type Reviewer } from './api'
 import { AGENT_NAME, AgentChip, isClaude, useAgentKinds, useAgentPrefs } from './AgentPick'
+import { AgentLogo } from './agentLogos'
+import { Icon } from './icons'
+import { MoreMenu, type MoreItem } from './MoreMenu'
 import { t } from './i18n'
 import { qk } from './queries'
 import { store } from './store'
@@ -61,15 +64,26 @@ function useRun(chat: Chat, onError: (m: string) => void) {
   return { going, run }
 }
 
-/** 대화 머리의 검토 단추 (사이드바가 없는 패널 · 탭 대화, Claude 대화에서만): 사이드바 검토 칸에서 고른 검토자들에게 */
+/**
+ * 대화 머리의 검토 (사이드바가 없는 패널 · 탭 대화, Claude 대화에서만. 11/30 화면 결정 2b A): 에이전트 화면 머리줄의 검토 칸과 같은 돋보기 아이콘.
+ * 누르면 작은 메뉴: 검토자 체크(검토 칸과 같은 고르기, 하나는 늘 남음) · 「검토하기」 · 「지난 검토 n」(대화의 마지막 검토 카드로)
+ */
 export function ReviewButton({ chat, onError }: { chat: Chat; onError(m: string): void }) {
   const avail = useReviewers()
-  const { pick } = usePick(avail)
+  const { pick, toggle } = usePick(avail)
   const { going, run } = useRun(chat, onError)
+  const box = useRef<HTMLSpanElement>(null)
   if (!avail.length || !isClaude(chat.agent)) return null
   const pending = pendingOf(chat)
-  const names = pick.map((a) => AGENT_NAME[a]).join(' · ')
-  return <button className="btn sm" data-ui="검토 버튼" disabled={going || pick.every((a) => pending.has(a))} data-tip={t(`읽기만 하는 ${names}가 고친 곳과 마지막 답을 각자 검토합니다`, `${names} each read the changes and the latest answer, without editing`)} onClick={() => void run(pick)}>{t(`${names} 검토`, `${names} review`)}</button>
+  const past = chat.items.filter((i) => i.kind === 'review').length
+  // 지난 검토는 대화 줄에 카드로 있다: 이 대화 칸에서 마지막 카드로 내린다
+  const toLast = () => { const cards = box.current?.closest('.ac-chat')?.querySelectorAll('[data-ui="검토 카드"]'); cards?.[cards.length - 1]?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }
+  const items: MoreItem[] = [
+    ...avail.map((a): MoreItem => ({ label: AGENT_NAME[a], lead: <AgentLogo agent={a} />, checked: pick.includes(a), disabled: pick.length === 1 && pick.includes(a), note: pending.has(a) ? t('읽는 중…', 'reading…') : undefined, ui: '검토자 고르기', onClick: () => toggle(a) })),
+    { label: t('검토하기', 'Review'), divider: true, disabled: going || pick.every((a) => pending.has(a)), ui: '검토하기', onClick: () => void run(pick) },
+    { label: t('지난 검토', 'Past reviews'), note: String(past), disabled: !past, ui: '지난 검토 보기', onClick: toLast },
+  ]
+  return <span ref={box} className="ac-review-menu"><MoreMenu items={items} icon={Icon.inspect} small ui="검토 버튼" tip={t('검토 (Codex · Gemini가 각자 읽기만 하며 검토 · 지난 검토)', 'Review (Codex, Gemini each review read-only; past reviews)')} /></span>
 }
 
 /** 사이드바의 「검토」 칸 (11/23 안 B): 검토자 고르기(Codex · Gemini) · 「검토하기」와 지난 검토(최근 것 먼저). 카드 자체는 대화 줄에 그대로 있다 */

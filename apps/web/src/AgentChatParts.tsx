@@ -25,15 +25,19 @@ export const isLive = (s: ChatState) => LIVE.has(s)
 
 export const STATE_NAME: Record<ChatState, string> = {
   running: t('작업 중', 'Working'),
-  waiting: t('허락 기다림', 'Needs approval'),
+  waiting: t('사용자 대기', 'Waiting for you'),
   queued: t('대기', 'Queued'),
   idle: t('종료', 'Done'),
   stopped: t('중지', 'Stopped'),
   error: t('오류', 'Error'),
 }
-const WAIT_NAME: Record<NonNullable<ChatRow['wait']>, string> = { plan: t('계획 승인 기다림', 'Plan waits for you'), ask: t('허락 기다림', 'Needs approval') }
+/** 사용자 차례(허락 · 계획 승인 · 에이전트가 물음)는 이름 하나 (11/30 사용자 결정: 무엇을 기다리는지는 목록 줄 아래 「허락: …」 줄이 보인다) */
+export const USER_WAIT = () => t('사용자 대기', 'Waiting for you')
+const WAIT_HEAD: Record<NonNullable<ChatRow['waiting']>['kind'], () => string> = { ask: () => t('허락', 'Approve'), plan: () => t('계획', 'Plan'), question: () => t('질문', 'Question') }
+/** 기다리는 카드의 첫 줄에 종류 머리를 붙인 한 줄: 「허락: git push …」 · 「계획: …」 · 「질문: …」 */
+export const waitLine = (w: ChatRow['waiting']) => (w ? `${WAIT_HEAD[w.kind]()}: ${w.text}` : '')
 /** 줄 선 대화는 「대기 n번째」 (11/20 시안 1절: 상태 이름 「일하는 중」→「작업 중」 · 「끝남」→「종료」 · 「줄 섬」→「대기」) */
-export const stateName = (c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'queue' | 'tasks' | 'asks' | 'archived'>>) => (c.wait ? WAIT_NAME[c.wait] : asksMe(c) ? t('답 기다림', 'Waits for your answer') : c.state === 'queued' && c.queue ? t(`대기 ${c.queue}번째`, `Queued #${c.queue}`) : inBackground(c) ? t(`작업 중 · 백그라운드 명령 ${c.tasks}개`, `Working · ${c.tasks} background command${c.tasks! > 1 ? 's' : ''}`) : STATE_NAME[c.state])
+export const stateName = (c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'queue' | 'tasks' | 'asks' | 'archived'>>) => (c.wait || asksMe(c) ? USER_WAIT() : c.state === 'queued' && c.queue ? t(`대기 ${c.queue}번째`, `Queued #${c.queue}`) : inBackground(c) ? t(`작업 중 · 백그라운드 명령 ${c.tasks}개`, `Working · ${c.tasks} background command${c.tasks! > 1 ? 's' : ''}`) : STATE_NAME[c.state])
 
 /** 대화 상태: 작업 중은 진행 점, 사용자 차례(허락 · 계획)는 주황 점, 오류는 위험 색 글자, 나머지는 옅은 이름 */
 export function ChatStateMark({ state, label, name: given }: { state: ChatState; label?: boolean; name?: string }) {
@@ -97,13 +101,15 @@ export function ChatLine({ c, on, onOpen, actions = false, pick, where }: { c: C
   const line = (
     <button className={`nav ac-line${on && !pick ? ' on' : ''}${pick?.on ? ' picked' : ''}`} data-ui="대화 줄" data-ui-item={c.title} title={pick?.disabled ?? (held ? `${c.title}\n${UPDATE_HOLD_REASON()}` : c.title)}
       disabled={!!pick?.disabled} aria-pressed={pick ? pick.on : undefined} onClick={pick ? pick.toggle : onOpen}>
-      <span className="ac-line-top">{pick && <span className={`ac-pick${pick.on ? ' on' : ''}`} aria-hidden />}<span className="ac-line-dot">{asksMe(c) ? <span className="turn-dot" role="img" aria-label={t('답 기다림', 'Waits for your answer')} title={t('에이전트가 묻고 답을 기다리는 대화', 'The agent asked and waits for your answer')} /> : isUnseen(c) ? <span className="turn-dot" role="img" aria-label={t('확인하지 않음', 'Not checked')} title={t('끝났는데 아직 열어 보지 않은 대화', 'Finished and not opened yet')} /> : <ChatStateMark state={shownState(c)} name={stateName(c)} />}</span>
+      <span className="ac-line-top">{pick && <span className={`ac-pick${pick.on ? ' on' : ''}`} aria-hidden />}<span className="ac-line-dot">{asksMe(c) ? <span className="turn-dot" role="img" aria-label={USER_WAIT()} title={t('사용자 대기: 에이전트가 묻고 답을 기다리는 대화', 'Waiting for you: the agent asked and waits for your answer')} /> : isUnseen(c) ? <span className="turn-dot" role="img" aria-label={t('확인하지 않음', 'Not checked')} title={t('끝났는데 아직 열어 보지 않은 대화', 'Finished and not opened yet')} /> : <ChatStateMark state={shownState(c)} name={stateName(c)} />}</span>
         <span className={`label${editing ? ' hide' : ''}`}>{c.title}</span></span>
       <span className="ac-line-meta">
         {c.local && <><span className="tag ac-here" data-ui="이 맥 태그" title={t('서버가 아닌 이 컴퓨터에서 도는 대화', 'Runs on this computer, not on the server')}>{t(HERE.ko, HERE.En)}</span> </>}{!isClaude(c.agent) && <><AgentChip agent={c.agent} /> · </>}{c.machine ?? stateName(c)}{where && ` · ${where}`}
         {(c.added > 0 || c.removed > 0) && <> · <Delta added={c.added} removed={c.removed} /></>}
         {` · ${relativeTime(Date.parse(c.updated))}`}
       </span>{c.archived && c.summary && <span className="ac-line-sum" data-ui="결과 요약">{c.summary.split('\n')[0]}</span>}
+      {/* 사용자 차례면 기다리는 카드의 첫 줄 (11/30 화면 결정 5 C): 위 줄 이름은 「사용자 대기」 하나, 무엇을 해야 하는지는 이 줄의 머리(허락 · 계획 · 질문) */}
+      {c.waiting && !c.archived && <span className="ac-line-wait" data-ui="기다리는 것">{waitLine(c.waiting)}</span>}
     </button>
   )
   if (!actions || pick) return line
@@ -175,9 +181,9 @@ export function askNotify(): void {
 }
 
 /** 알릴 바뀜: 일하던(돌거나 기다리거나 줄 선) 대화가 내 차례(허락 · 계획) · 끝남 · 오류로. 알리지 않으면 null */
-export function notifyWhy(before: ChatState | undefined, c: Pick<ChatRow, 'state' | 'wait'>): string | null {
+export function notifyWhy(before: ChatState | undefined, c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'waiting'>>): string | null {
   if (!before || before === c.state) return null
-  if (c.state === 'waiting') return stateName(c)
+  if (c.state === 'waiting') return [stateName(c), waitLine(c.waiting)].filter(Boolean).join(' · ')
   if (!isLive(before)) return null
   if (c.state === 'idle') return t('답을 마쳤습니다', 'Finished its reply')
   if (c.state === 'error') return t('오류로 멈췄습니다', 'Stopped with an error')
