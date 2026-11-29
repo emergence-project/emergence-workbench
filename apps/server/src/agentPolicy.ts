@@ -7,6 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { CENTRAL_RID, type ChatMode, type ChatScope, type ChatWrite } from '@rw/core/contract/agentChats'
 import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadWhy, type ChatAutoValues, type Unread, type ChatKind, type NeverBypass } from '@rw/core'
+import { loopbackReplaced } from './agentLoopback.js'
 import { placer } from './agentPlaces.js'
 import { commandCritical } from './critical.js'
 import { SANDBOX_NET_TOOL } from './agentSandbox.js'
@@ -401,7 +402,16 @@ export function judge(ctx: PolicyCtx, tool: string, input: Record<string, unknow
  * 읽기 · 실행은 토글이 켜져 있으면 묻지 않고, 편집은 맡기는 정도(편집 자동 수락)가, 삭제 · 외부는 늘 한 번씩 묻는다
  */
 function judgeCommand(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
-  return readFully(ctx, cmd, summary, commandCore(ctx, cmd, summary))
+  return loopbackFirst(ctx, cmd, (c) => readFully(ctx, c, summary, commandCore(ctx, c, summary)))
+}
+/**
+ * 이 앱 서버를 curl 로 읽기만 하는 줄 (11/30, agentLoopback.ts): 그 curl 조각을 true 로 바꾼 글이 묻지 않고 지나가면 그대로 지나간다.
+ * 그 밖(묻거나 막는 판정)은 원래 줄로 전처럼 판정한다: 이 길로는 묻지 않음으로만 바뀌고, 묻는 카드의 모양 · 크리티컬 판정은 그대로다
+ */
+function loopbackFirst(ctx: PolicyCtx, cmd: string, run: (c: string) => Verdict): Verdict {
+  const c = loopbackReplaced(ctx, cmd)
+  const v = c === null ? undefined : run(c)
+  return v?.kind === 'allow' ? v : run(cmd)
 }
 function commandCore(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
   const does = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: placer([ctx.repo, ...ctx.readable]), slashes: true })
@@ -461,7 +471,7 @@ const FROZEN_INSTALL = /^\s*pnpm\s+(install|i)(\s+--[\w-]+)*\s*$/
  * 읽기 전용 · 계획 승인 전은 부르기 전에 걸렀다. on = 읽기 · 실행을 묻지 않을지 (기본은 이 대화의 토글, 앱 고치기의 편집 자동 수락은 늘 켬)
  */
 function judgeAuto(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAutoValues, 'read' | 'run'> = autoNow(ctx)): Verdict {
-  return readFully(ctx, cmd, summary, autoCore(ctx, cmd, summary, on))
+  return loopbackFirst(ctx, cmd, (c) => readFully(ctx, c, summary, autoCore(ctx, c, summary, on)))
 }
 function autoCore(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAutoValues, 'read' | 'run'> = autoNow(ctx)): Verdict {
   const what = clip(cmd, 80)
