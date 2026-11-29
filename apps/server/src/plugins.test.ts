@@ -13,8 +13,8 @@ afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 const text = { ko: '가', en: 'a' }
 const plugins: ServerPlugin[] = [
-  { manifest: { id: 'group-room', name: text, summary: text, stage: 'experiment', rule: 'group-room', installedByDefault: true } },
-  { manifest: { id: 'debate', name: text, summary: text, stage: 'experiment', installedByDefault: true, requires: ['group-room'], keeps: ['workbench/problems/'] } },
+  { manifest: { id: 'group-room', name: text, summary: text, version: '0.1.0', stage: 'experiment', rule: 'group-room', installedByDefault: true } },
+  { manifest: { id: 'debate', name: text, summary: text, version: '0.1.0', stage: 'experiment', installedByDefault: true, requires: ['group-room'], keeps: ['workbench/problems/'] } },
 ]
 
 describe('내장 플러그인 API', () => {
@@ -53,6 +53,21 @@ describe('내장 플러그인 API', () => {
     expect(await until(false)).toBe(false)
     await app.inject({ method: 'PUT', url: '/api/plugins/flow', payload: { installed: true } })
     expect(await until(true)).toBe(true)
+    await app.close()
+  })
+
+  it('상세 화면이 쓰는 것: 이름표의 선언과, 등록에서 읽은 에이전트 도구(이름 · 읽기만 하는지)를 함께 준다', async () => {
+    const app = buildApp({ configDir: path.join(tmp, 'detail') })
+    const flow = (await app.inject({ method: 'GET', url: '/api/plugins' })).json().plugins.find((p: { id: string }) => p.id === 'flow')
+    expect(flow).toMatchObject({ version: '0.1.0', keeps: ['workbench/problems/'], settings: [], about: { part: 'project', anchor: 'flow' } })
+    expect(flow.places.map((p: { where: string }) => p.where)).toEqual(['sidebar-row', 'turns'])
+    expect(flow.writes.length).toBeGreaterThan(0)
+    const tools = new Map<string, boolean>(flow.tools.map((x: { name: string; readOnly: boolean }) => [x.name, x.readOnly]))
+    // 도구 목록은 이름표에 적지 않고 플러그인의 등록에서 읽는다: 읽기 도구와 고치는 도구가 표시대로 갈린다
+    expect(tools.get('problems')).toBe(true)
+    expect(tools.get('problem_brief')).toBe(true)
+    expect(tools.get('attempt_report')).toBe(false)
+    expect(tools.size).toBe(14)
     await app.close()
   })
 

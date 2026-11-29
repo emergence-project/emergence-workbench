@@ -16,18 +16,20 @@ const TAB_KEY = 'rw-side-tab'
  * 저장소 쪽을 열면 「파일」 탭을 보인다(그 쪽에 있는 동안 고른 탭은 기억하지 않는다).
  * 다른 탭을 보는 동안 가려진 내 차례 수는 이동 탭 이름 옆 주황 알약으로 (turn).
  */
-export function SideTabs({ label, turn = 0, turnTip, show, files, home, children }: {
+export function SideTabs({ label, turn = 0, turnTip, show, files, home, tocMin = 2, children }: {
   label: string; turn?: number; turnTip?: string
   /** 머리줄 왼쪽의 아이콘 단추: 이 장소의 홈으로 (이름이 상단바에 이미 있을 때, 11/28). 없으면 label을 이름으로 적는다 */
   home?: { icon: ReactNode; tip: string; onClick(): void }
   /** 이 화면이 목차를 보일 수 있는지 (노트 · 보고서 · 개념노트를 열었을 때) */
   show: boolean
+  /** 목차를 보일 최소 줄 수 (노트는 절이 둘부터, 설정은 한 줄이어도 보인다) */
+  tocMin?: number
   /** 「파일」 탭의 나무 (프로젝트 사이드바만) */
   files?: ReactNode
   children: ReactNode
 }) {
   const toc = useNoteToc()
-  const hasToc = show && !!toc && toc.sections.length >= 2
+  const hasToc = show && !!toc && toc.sections.length >= tocMin
   const [want, setWant] = useState<SideTab>(() => store.get<SideTab>(TAB_KEY, 'nav'))
   useEffect(() => store.set(TAB_KEY, want), [want])
   useEffect(() => sideMounted(), [])
