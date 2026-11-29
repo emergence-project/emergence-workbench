@@ -5,6 +5,7 @@ import { Icon } from './icons'
 import { go } from './router'
 import { setInfoEditing, setRightSlot, useInfoEditing, useInfoToolsOwner } from './noteScreen'
 import { plural, t } from './i18n'
+import { PluginInfoSections } from './plugins'
 
 /**
  * 문서 정보 (10/4 18:09 "미완성 태그와 문서 정보 등은 우측 사이드바로 모으자"):
@@ -146,6 +147,13 @@ export function ConceptSidePanel({ id, info, rid, project, doc, slot, onChanged,
         {chips(links?.out ?? [])}
         {(links?.missing.length ?? 0) > 0 && <p className="muted" title={t('이 이름의 개념노트가 아직 없습니다', 'No concept note with this name yet')}>{t('노트 없는 링크', 'Links without a note')}: {links!.missing.join(', ')}</p>}
       </section>
+      {/* 확장이 낸 절은 본체 절 아래에 (자리 info-section, docs/design-system.md 6절 「확장의 자리」) */}
+      <PluginInfoSections at={{ scope: 'concept', id, ...(rid && { rid }) }} frame={(f) => (
+        <section data-ui="확장 정보 절" data-ui-item={f.key}>
+          <div className="cn-links-head"><h2 className="cn-links-h">{f.title}</h2>{f.more}</div>
+          {f.body}
+        </section>
+      )} />
     </div>
   )
 }
