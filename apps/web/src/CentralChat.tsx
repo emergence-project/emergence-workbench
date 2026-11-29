@@ -116,7 +116,8 @@ function CountLine({ counts: n }: { counts: ReturnType<typeof boardCounts> }) {
  * 맡긴 하위 대화 · 자리 기다림 · 사용자가 답할 피드백을 묶음(내 차례 → 진행 중 → 합칠 준비 → 종료 · 오늘)마다 한 줄씩.
  * 줄은 서버가 대화를 바꿀 때마다(차례 끝 · 허락 · CI · 합침 · 사용자 고름) 바로 바뀐다
  */
-export function CentralBoard({ onPick }: { onPick?(): void }) {
+/** titled=false: 오른쪽 사이드바 머리줄이 이미 「작업 현황」이라 절 제목을 빼고 수만 (11/29) */
+export function CentralBoard({ onPick, titled = true }: { onPick?(): void; titled?: boolean }) {
   const { rows, moreFeedback, counts, error } = useBoard()
   const [doneOpen, setDoneOpen] = useState(false)
   const pick = (to: () => void) => () => { to(); onPick?.() }
@@ -154,7 +155,7 @@ export function CentralBoard({ onPick }: { onPick?(): void }) {
     )
   }
   return (
-    <SideSection title={t('작업 현황', 'Work status')} ui="작업 현황" aside={<CountLine counts={counts} />}>
+    <SideSection title={titled ? t('작업 현황', 'Work status') : ''} ui="작업 현황" aside={<CountLine counts={counts} />}>
       {rows.length || moreFeedback ? (['turn', 'doing', 'ready', 'done'] as const).map(group)
         : error ? <span className="ac-hint error-text" data-ui="작업 현황 오류">{t(`작업 현황을 불러오지 못했습니다: ${error}`, `Could not load the work status: ${error}`)}</span>
         : <span className="muted ac-hint">{t('맡긴 일이 없습니다. 중앙에게 말하면 하위 대화를 열어 여기에 한 줄씩 보입니다', 'Nothing handed off. Ask Central and each sub-conversation shows here as a row')}</span>}
