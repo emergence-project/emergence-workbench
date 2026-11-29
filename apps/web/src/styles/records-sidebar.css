@@ -157,6 +157,8 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 .record-archive-tidy { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); margin-bottom: var(--sp-2); border: 1px dashed var(--line-strong); border-radius: var(--r-md); font-size: var(--fs-sm); }
 .record-archive-tidy .btn { flex: none; }
 .record-archive-row { margin-bottom: var(--sp-2); font-size: var(--fs-sm); }
+/* 검색에서 고른 보관 기록 (11/29): 잠깐 표시 */
+.record-archive-row.flash { animation: todo-flash 1.6s ease-out; }
 .record-archive-head { display: flex; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-xs); }
 .record-archive-head .a { flex: none; white-space: nowrap; }
 .record-archive-body, .record-archive-answer > div { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }

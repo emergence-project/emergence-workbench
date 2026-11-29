@@ -3,17 +3,37 @@ import path from 'node:path'
 
 export const REFRESH_MS = 1000
 
-/** 읽기 전용 파생 자료. 삭제·재생성도 감지하며 원본을 절대 쓰지 않는다. */
-export function fileCache<T>(parse: (text: string, file: string, stat: fs.Stats) => T): (file: string) => T {
+/** 파일이 바뀌었는지 보는 도장: 고친 때 · 크기 · 바뀐 때 · inode (원자적 쓰기는 inode가 바뀐다) */
+export const statStamp = (stat: fs.Stats) => `${stat.mtimeMs}:${stat.size}:${stat.ctimeMs}:${stat.ino}`
+/** 막 바뀐 파일로 보는 시간 */
+export const SETTLE_MS = 3000
+/**
+ * 막 바뀐 파일인가. 파일 시각의 단위가 거친 곳(리눅스는 몇 ms, FAT는 2초)에서는 같은 순간에 두 번 쓰면 도장이 같을 수 있다(git의 "racy clean"과 같은 문제).
+ * 그런 파일은 캐시에 넣지 않고 늘 다시 읽는다: 캐시에 넣는 파일은 SETTLE_MS보다 오래되었으니, 그 뒤에 쓰면 시각이 반드시 달라진다
+ */
+export const settling = (stat: fs.Stats, now = Date.now()) => now - Math.max(stat.mtimeMs, stat.ctimeMs) < SETTLE_MS
+/** 지금 그 파일의 도장. 없으면 'missing', 막 바뀌어 믿을 수 없으면 null */
+export function settledStamp(file: string): string | null {
+  let stat: fs.Stats
+  try { stat = fs.statSync(file) } catch { return 'missing' }
+  return settling(stat) ? null : statStamp(stat)
+}
+
+/**
+ * 읽기 전용 파생 자료. 삭제·재생성도 감지하며 원본을 절대 쓰지 않는다. 도장을 먼저 보고 읽으므로, 읽는 사이에 바뀌면 다음에 다시 읽는다.
+ * settle: 막 바뀐 파일(settling)은 캐시에 넣지 않는다 (쓰고 바로 읽는 기록처럼 틀리면 안 되는 것)
+ */
+export function fileCache<T>(parse: (text: string, file: string, stat: fs.Stats) => T, opts: { settle?: boolean } = {}): (file: string) => T {
   const cache = new Map<string, { stamp: string; value: T }>()
   return (file) => {
     let stat: fs.Stats
     try { stat = fs.statSync(file) } catch (e) { cache.delete(file); throw e }
-    const stamp = `${stat.mtimeMs}:${stat.size}:${stat.ctimeMs}:${stat.ino}`
+    const stamp = statStamp(stat)
     const hit = cache.get(file)
     if (hit?.stamp === stamp) return hit.value
     const value = parse(fs.readFileSync(file, 'utf8'), file, stat)
-    cache.set(file, { stamp, value })
+    if (opts.settle && settling(stat)) cache.delete(file)
+    else cache.set(file, { stamp, value })
     return value
   }
 }

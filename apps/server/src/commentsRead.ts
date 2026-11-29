@@ -7,6 +7,7 @@ import { HIGHLIGHT_COLORS, type HighlightColor } from './paperComments.js'
 import type { z } from 'zod'
 import { RECORD_AUTHOR_RE, RECORD_AUTHOR_REQUIRED_FROM, USER_ANSWER_BY, type CommentAnswer, type CommentEntry, type CommentFile, type CommentKind, type NoteHighlight, type PendingQuestion, type RecordFile as RecordGroup } from '@rw/core/contract/comments'
 import { t } from './i18n.js'
+import { fileCache, settledStamp, settling, statStamp } from './readCache.js'
 
 export const COMMENTS_DIR = 'comments'
 /** 코멘트는 예전 입력과 논문 라이브러리의 호환 타입. 노트에는 메모로 저장한다. */
@@ -149,10 +150,14 @@ export function commentSourceFile(root: string, file: Pick<CommentFile, 'target'
 }
 
 export function reanchor(root: string, file: CommentFile): CommentFile {
-  const entries = [...file.comments, ...file.highlights].filter((c) => c.quote && !c.page)
-  if (!entries.length) return file
-  const source = commentSourceFile(root, file)
-  if (!source) return file
+  const source = anchoredEntries(file).length ? commentSourceFile(root, file) : undefined
+  return source ? reanchorWith(file, source) : file
+}
+
+const anchoredEntries = (file: CommentFile) => [...file.comments, ...file.highlights].filter((c) => c.quote && !c.page)
+
+function reanchorWith(file: CommentFile, source: string): CommentFile {
+  const entries = anchoredEntries(file)
   let text: string
   try { text = fs.readFileSync(source, 'utf8').replace(/\r\n/g, '\n') } catch { return file }
   // 줄 시작 위치. 일치마다 앞부분을 잘라 세지 않고 이진 탐색으로 줄 번호를 얻는다(짧은 인용은 일치가 수백 개)
@@ -185,38 +190,81 @@ export function reanchor(root: string, file: CommentFile): CommentFile {
   return file
 }
 
+/**
+ * 읽은 기록 파일 (11/29 사용자 결정 「기록이 많아져도」): 파일이 그대로면(도장이 같으면) 다시 읽거나 풀지 않는다.
+ * 정본은 늘 파일이고 이것은 메모리에만 있는 파생 자료라, 앱을 다시 켜면 처음부터 다시 만든다.
+ * 막 바뀐 파일(readCache.ts settling)은 캐시에 넣지 않고 늘 다시 읽는다: 쓰고 바로 읽어도 지난 글이 나오지 않는다.
+ * 쓰기와 baseHash 검사(comments.ts rewrite)는 이것을 거치지 않고 파일을 바로 읽는다.
+ * 돌려준 값은 캐시 그 자체다: 고치지 않는다(밖으로 내보내는 함수는 복사본을 준다).
+ */
+const parsedFile = fileCache((text, file, stat) => ({ stamp: settling(stat) ? null : statStamp(stat), file: parseComments(path.basename(file, '.md'), text) }), { settle: true })
+/** stamp: 파일의 도장 (막 바뀐 파일이면 null: 그 위에 만드는 것도 캐시하지 않는다) */
+export interface CachedRecords { stamp: string | null; file: CommentFile }
+/** 기록 파일 하나 (읽기 전용 캐시 값). 없으면 null (읽지 못한 것은 그대로 오류로) */
+export function cachedRecordFile(file: string): CachedRecords | null {
+  try { return parsedFile(file) } catch (e) {
+    if (!(e instanceof Error && 'code' in e && e.code === 'ENOENT')) throw e
+    anchors.delete(file)
+    return null
+  }
+}
+/** 인용 위치를 다시 찾은 것: 기록 파일과 그 노트 파일의 도장이 모두 같을 때만 다시 쓴다 */
+const anchors = new Map<string, { key: string; file: CommentFile }>()
+function anchored(root: string, at: string, cached: CachedRecords): CommentFile {
+  const source = anchoredEntries(cached.file).length ? commentSourceFile(root, cached.file) : undefined
+  if (!source) return structuredClone(cached.file)
+  // 도장을 먼저 보고 읽는다: 읽는 사이에 노트가 바뀌면 도장이 달라 다음에 다시 찾는다. 둘 중 하나라도 막 바뀌었으면 캐시하지 않는다
+  const sourceStamp = settledStamp(source)
+  if (cached.stamp === null || sourceStamp === null) { anchors.delete(at); return reanchorWith(structuredClone(cached.file), source) }
+  const key = `${cached.stamp}|${source}|${sourceStamp}`
+  const hit = anchors.get(at)
+  if (hit?.key !== key) anchors.set(at, { key, file: reanchorWith(structuredClone(cached.file), source) })
+  return structuredClone(anchors.get(at)!.file)
+}
+
 export function readComments(root: string, target: string): CommentFile {
   const file = commentsFile(root, target)
-  if (!fs.existsSync(file)) return { target, title: target, hash: '', comments: [], highlights: [] }
-  return reanchor(root, parseComments(target, fs.readFileSync(file, 'utf8')))
+  const cached = cachedRecordFile(file)
+  if (!cached) return { target, title: target, hash: '', comments: [], highlights: [] }
+  return anchored(root, file, cached)
 }
+
+/** 기록 파일 이름들 (이름순). 숨김 · 백업 사본 · 대상 이름이 아닌 것은 뺀다. 보관 폴더(comments/archive/)도 같은 규칙 */
+export function recordFileNames(dir: string): string[] {
+  if (!fs.existsSync(dir)) return []
+  return fs.readdirSync(dir).filter((n) => n.endsWith('.md') && !n.startsWith('.') && !isBackupCopy(n) && TARGET_RE.test(n.slice(0, -3))).sort()
+}
+
+/** 이 프로젝트의 기록 파일들 (캐시 값 그대로, 고치지 않는다) */
+function cachedFiles(root: string): { at: string; cached: CachedRecords }[] {
+  const dir = path.join(root, COMMENTS_DIR)
+  return recordFileNames(dir).flatMap((n) => {
+    const at = path.join(dir, n), cached = cachedRecordFile(at)
+    return cached ? [{ at, cached }] : []
+  })
+}
+const peekComments = (root: string): CommentFile[] => cachedFiles(root).map((f) => f.cached.file)
 
 /** 이 프로젝트의 코멘트 파일들 (이름순). 목록에서는 각 노트 본문을 읽어 앵커를 다시 찾지 않는다. */
 export function listComments(root: string): CommentFile[] {
-  const dir = path.join(root, COMMENTS_DIR)
-  if (!fs.existsSync(dir)) return []
-  return fs.readdirSync(dir)
-    .filter((n) => n.endsWith('.md') && !n.startsWith('.') && !isBackupCopy(n) && TARGET_RE.test(n.slice(0, -3)))
-    .sort()
-    .map((n) => parseComments(n.slice(0, -3), fs.readFileSync(path.join(dir, n), 'utf8')))
+  return peekComments(root).map((file) => structuredClone(file))
 }
 
-/** 프로젝트 적기: 프로젝트 기록을 먼저, 노트별 기록을 그 뒤에 둔다. 인용 위치는 읽을 때 다시 찾는다. */
+/** 프로젝트 적기: 프로젝트 기록을 먼저, 노트별 기록을 그 뒤에 둔다. 인용 위치는 읽을 때 다시 찾는다(노트가 그대로면 캐시). */
 /** projectTitle이 null이면(지식 라이브러리) 빈 프로젝트 묶음을 더하지 않는다: 라이브러리에는 프로젝트가 없다 (10/18) */
 export function listRecords(root: string, projectTitle: string | null): RecordGroup[] {
-  const files = listComments(root)
-  if (projectTitle !== null && !files.some((file) => file.target === 'project')) files.unshift({ target: 'project', title: projectTitle, hash: '', comments: [], highlights: [] })
-  return files.sort((a, b) => a.target === 'project' ? -1 : b.target === 'project' ? 1 : a.target.localeCompare(b.target))
-    .filter((file) => (file.target === 'project' && projectTitle !== null) || file.comments.length > 0)
-    .map((file) => {
-      const { highlights: _highlights, ...group } = reanchor(root, file)
-      return group
-    })
+  const keep = (f: CommentFile) => (f.target === 'project' && projectTitle !== null) || f.comments.length > 0
+  const groups: RecordGroup[] = cachedFiles(root).filter((f) => keep(f.cached.file)).map(({ at, cached }) => {
+    const { highlights: _highlights, ...group } = anchored(root, at, cached)
+    return group
+  })
+  if (projectTitle !== null && !groups.some((g) => g.target === 'project')) groups.unshift({ target: 'project', title: projectTitle, hash: '', comments: [] })
+  return groups.sort((a, b) => a.target === 'project' ? -1 : b.target === 'project' ? 1 : a.target.localeCompare(b.target))
 }
 
 /** 에이전트 함: 아직 답이 없는 질문 (kind = '지시'면 아직 하지 않은 지시) */
 export function pendingQuestions(root: string, kind: '질문' | '지시' = '질문'): PendingQuestion[] {
-  return listComments(root).flatMap((f) => f.comments
+  return peekComments(root).flatMap((f) => f.comments
     // 에이전트가 사용자에게 물은 것(by)은 에이전트 함이 아니라 사용자 차례다
     .filter((c) => c.kind === kind && c.state === '대기' && !c.by)
     .map((c) => {
@@ -228,21 +276,21 @@ export function pendingQuestions(root: string, kind: '질문' | '지시' = '질�
 
 /** 에이전트가 물은 질문에 사용자가 답한 것 (10/16): 에이전트가 그 답을 읽고 반영한 뒤 answer_record로 끝냄으로 닫는다 */
 export function userReplies(root: string): PendingQuestion[] {
-  return listComments(root).flatMap((f) => f.comments
+  return peekComments(root).flatMap((f) => f.comments
     .filter((c) => !!c.by && c.state === '답함' && c.answers.at(-1)?.by === USER_ANSWER_BY)
     .map((c) => ({ target: f.target, title: f.title, source: f.source, file: `workbench/${COMMENTS_DIR}/${f.target}.md`, id: c.id, where: c.where, quote: c.quote, body: c.answers.at(-1)!.body })))
 }
 
 /** 종류를 아직 정하지 않은(자동) 기록 (10/16): 사용자가 분류하기 전까지 메모라 에이전트 차례에 들지 않는다 */
 export function unsortedRecords(root: string): PendingQuestion[] {
-  return listComments(root).flatMap((f) => f.comments
+  return peekComments(root).flatMap((f) => f.comments
     .filter((c) => c.unsorted && c.state !== '끝냄')
     .map((c) => ({ target: f.target, title: f.title, source: f.source, file: `workbench/${COMMENTS_DIR}/${f.target}.md`, id: c.id, where: c.where, quote: c.quote, body: c.body })))
 }
 
 /** 사용자 차례인 기록 수 (왼쪽 띠 · 사이드바 기록 줄의 주황 수) */
 export function userTurnRecords(root: string): number {
-  return listComments(root).reduce((n, f) => n + f.comments.filter(isUserTurnRecord).length, 0)
+  return peekComments(root).reduce((n, f) => n + f.comments.filter(isUserTurnRecord).length, 0)
 }
 
 /** by도 src도 없는 새 기록 (10/21 결정 "기록의 쓴 이"): 그 전 기록은 쓴 이 칸이 없던 때라 사용자로 읽는다 */
