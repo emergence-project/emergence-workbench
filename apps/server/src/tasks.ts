@@ -171,7 +171,8 @@ function taskFromInspection(id: string, file: string, content: string, mtime: nu
 const tasksDir = (wb: Workbench) => path.join(wb.root, TASKS_DIR)
 const repoRel = (wb: Workbench, id: string) => path.posix.join(path.basename(wb.root), TASKS_DIR, `${id}.md`)
 
-function taskPath(wb: Workbench, id: string): string {
+/** 맡긴 일 파일의 절대 경로 (id가 꼴에 맞지 않으면 400) */
+export function taskPath(wb: Workbench, id: string): string {
   if (!ID.test(id)) throw new WorkbenchError(400, tl(`작업 id가 아님: ${id}`, `Not a task id: ${id}`))
   return path.join(tasksDir(wb), `${id}.md`)
 }

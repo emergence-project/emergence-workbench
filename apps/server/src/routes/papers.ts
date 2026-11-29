@@ -10,7 +10,9 @@ import path from 'node:path'
 import { addPaper, addPaperFile, addPaperPdf, findArxiv, setEprint } from '../paperAdd.js'
 import { searchPapers } from '../paperSearch.js'
 import { peekPaper, peekPdf } from '../paperPeek.js'
-import { cloudOf, libraryBibEntries, markOpened, readyPaperPdf, setPaperProjects } from '../papers.js'
+import { cloudOf, LIBRARY_BIB, libraryBibEntries, markOpened, PAPERS_FILE, readyPaperPdf, setPaperProjects } from '../papers.js'
+import * as H from '@rw/core/contract/history'
+import { bibEntryLines, lastChangeOf, yamlEntryLines } from '../fileHistory.js'
 import { WorkbenchError } from '../workbench.js'
 import { otherPdfFolders } from '../meSync.js'
 import type { RouteContext } from './context.js'
@@ -62,6 +64,12 @@ export function registerPapers(app: FastifyInstance, ctx: RouteContext): void {
     if (!libraryBibEntries(libOf()).some((e) => e.key === req.params.key)) throw new WorkbenchError(404, t(`references.bib에 없는 키: ${req.params.key}`, `Key not in references.bib: ${req.params.key}`))
     markOpened(registry.configDir, req.params.key); ctx.libraryReads.invalidatePapers()
     return { ok: true }
+  })
+  /** 정보 칸 「기본정보」의 고친 때 (11/30 8e): references.bib의 그 항목과 papers.yaml의 그 항목을 마지막으로 고친 커밋, 커밋 전 고침 */
+  app.get<{ Params: { key: string } }>('/api/papers/:key/last', replies(H.FileLastChange), async (req): Promise<H.FileLastChange> => {
+    const lib = libOf(), key = req.params.key
+    if (!libraryBibEntries(lib).some((e) => e.key === key)) throw new WorkbenchError(404, t(`references.bib에 없는 키: ${key}`, `Key not in references.bib: ${key}`))
+    return lastChangeOf(lib, [{ rel: LIBRARY_BIB, block: bibEntryLines(key) }, { rel: PAPERS_FILE, block: yamlEntryLines(key) }])
   })
   /** PDF. 클라우드에만 있으면 먼저 맥이 받아 오고, 못 받으면 까닭을 503으로 알린다 */
   app.get<{ Params: { key: string }; Querystring: { peek?: string } }>('/api/papers/:key/pdf', async (req, reply) => {

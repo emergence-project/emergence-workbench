@@ -97,11 +97,6 @@
 .pl-rs { background: var(--bg-side); }
 /* 목록의 정보 칸(InfoOrAgent): 머리줄이 칸 맨 위 가장자리까지, 그 아래만 스크롤 */
 .stage.pl:not(.pl-open) > .kh-side.pl-rs { padding: 0; gap: 0; overflow: hidden; }
-.pl-rs-body { display: flex; flex-direction: column; gap: var(--sp-3); }
-.pl-rs-body > .btn { align-self: flex-start; }
-.pl-rs-title { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-strong); line-height: 1.4; }
-.pl-rs-sub { margin: -6px 0 0; font-size: var(--fs-sm); color: var(--text-2); }
-.pl-rs-links { display: flex; gap: var(--sp-3); font-size: var(--fs-sm); }
 .pl-ax { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); }
 .pl-ax-head { display: flex; align-items: center; }
 .pl-ax-msg { margin: 0; font-size: var(--fs-sm); }
@@ -111,12 +106,11 @@
 .pl-ax-sub { font-size: var(--fs-xs); }
 .pl-ax-acts { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); }
 .pl-ax-head .sp, .pl-ax-acts .sp { flex: 1; }
-.pl-rs-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; }
+/* 정보 칸 「연결」의 프로젝트 칩 (11/30: × · ＋ 추가는 연필을 켠 뒤에만) */
+.pl-rs-chips { display: inline-flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; }
 .pl-rs-chips .tag { display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-xs); padding: 1px 6px; margin: 0; }
 .pl-chip-x { color: var(--text-3); font-size: var(--fs-sm); line-height: 1; padding: 0 2px; }
 .pl-chip-x:hover { color: var(--text); }
-.pl-rs-path { gap: 2px; min-width: 0; font-size: var(--fs-xs); }
-.pl-rs-path .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-rs-body p { margin: 0; }
 
 /* 설정 › 논문 PDF 폴더 */

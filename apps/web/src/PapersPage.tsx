@@ -18,7 +18,7 @@ import { LibraryLink } from './LibraryLink'
 import { SideTabs } from './SectionToc'
 import { loadPdfjs } from './pdfjs'
 export { PAPERS_CHANGED } from './PaperInfo'
-import { CHANGED, announce, PaperListSlots, PaperSide, PaperInfo } from './PaperInfo'
+import { CHANGED, announce, PaperListSlots, PaperSide, PaperInfoPane } from './PaperInfo'
 import { openRight, useRightMode } from './noteScreen'
 
 /**
@@ -423,8 +423,7 @@ function PaperOpen({ paper, data, ctx, rightOpen, onSaved }: { paper: PaperRow; 
       {/* 오른쪽 사이드바 (11/24, 11/29): 상단바 단추로 여닫고, 오른쪽 레일로 정보 · 기록 · 에이전트를 오간다 */}
       {rightOpen && <InfoOrAgent ui="논문 열기 오른쪽" infoClass="pl-rs" onSaved={onSaved}
         records={<RecordsPanel rid={LIBRARY_RID} target={target} firstPartOf={noPart} onOpenPdf={noPdf} />}>
-        <div className="rs-head rs-name kh-info-head" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span></div>
-        <PaperInfo paper={paper} projects={data.projects} ctx={ctx} opened onSaved={onSaved} />
+        <PaperInfoPane paper={paper} projects={data.projects} ctx={ctx} opened headClass="kh-info-head" onSaved={onSaved} />
       </InfoOrAgent>}
     </main>
   )

@@ -1,9 +1,14 @@
 /* 문서 정보 칸의 공통 절 「기본정보」 (11/30, DocInfo.tsx의 BasicInfo): 모든 문서가 같은 이름 · 같은 차례로 쓴다.
-   한 줄 값만 담아 접지 않고, 칸 이름은 옅은 작은 글자로 왼쪽에, 값은 그 오른쪽에. 문서만의 절은 그 아래 칸(.rs-sec, 8d: 목록이 있는 절만 접음) */
+   한 줄 값만 담아 접지 않고, 칸 이름은 옅은 작은 글자로 왼쪽에, 값은 그 오른쪽에. 한 줄 값만 담은 문서만의 절(InfoFacts)도 같은 모양,
+   목록이 있는 문서만의 절은 그 아래 접는 칸(.rs-sec, 8d) */
 .doc-basic { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.doc-basic-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); margin: 0; }
+/* 칸 이름 열은 적어도 네 글자(「프로젝트」) 폭: 기본정보와 문서만의 절이 위아래로 같은 자리에서 값을 시작한다 */
+.doc-basic-list { display: grid; grid-template-columns: minmax(52px, max-content) minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); margin: 0; }
 .doc-basic-row { display: contents; }
 .doc-basic-row dt { color: var(--text-3); font-size: var(--fs-xs); line-height: 20px; }
 .doc-basic-row dd { margin: 0; min-width: 0; line-height: 20px; overflow-wrap: anywhere; }
 /* 값이 이름 아래 온 폭을 쓰는 칸: 연필을 켠 요약 입력란 */
 .doc-basic-row.wide dd { grid-column: 1 / -1; }
+/* 값 뒤의 행동 단추 (InfoActs, 8f ④): 값과 한 줄에 이어 붙고, 좁으면 값 아래 줄 맨 앞에서 (들여 쓰지 않게 칸을 흐름 줄로) */
+.doc-basic-row dd:has(> .doc-acts) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.doc-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
