@@ -64,11 +64,11 @@ export function Intro() {
 function ReadersTable() {
   const ko = lang === 'ko'
   const rows: [string, ReactNode, ReactNode, ReactNode][] = ko ? [
-    ['사용자', <>레일 맨 아래 「소개」 화면</>, <>화면 그대로. 툴바 오른쪽 시계가 본문 옆에 이력 · 수정 패널을 엶. 절 제목 옆 <b>확인 전</b>은 아직 ✓하지 않은 업데이트가 있다는 뜻(왼쪽 목록에는 「확인 N」), <b>반영 대기</b>는 고쳐 보낸 글이 아직 반영되지 않았다는 뜻</>, <>「이력」에서 바뀐 절을 보고 ✓로 확인. 틀린 곳은 「수정」에서 그 자리(문단 · 표 칸 · 그림 속 상자)를 눌러 고친 글을 보냄</>],
+    ['사용자', <>레일 맨 아래 「소개」 화면</>, <>화면 그대로. 툴바 오른쪽 시계가 본문 옆에 이력 · 수정 패널을 엶. 절 제목 옆 <b>확인 전</b>은 아직 ✓하지 않은 업데이트가 있다는 뜻(왼쪽 목록에는 줄 끝 옅은 주황 점과 머리줄의 합), <b>반영 대기</b>는 고쳐 보낸 글이 아직 반영되지 않았다는 뜻</>, <>「이력」에서 바뀐 절을 보고 ✓로 확인. 틀린 곳은 「수정」에서 그 자리(문단 · 표 칸 · 그림 속 상자)를 눌러 고친 글을 보냄</>],
     ['앱 안 에이전트', <>「앱 고치기」 대화: 안내문이 <code>pnpm agent:about &lt;고칠 파일&gt;</code>부터 읽게 함. 프로젝트 대화는 MCP <code>about</code></>, <>파일을 읽거나 고치면 앱이 그 파일을 구현으로 적은 절의 요약 · 지킬 것을 한 번씩 덧붙임</>, <>앱을 고친 PR에서 그 절도 고침</>],
     ['앱 밖 에이전트', <>터미널의 Claude Code · Codex 등: 앱 MCP의 <code>about</code> 도구, 또는 앱 저장소에서 <code>pnpm agent:about</code>. CLAUDE.md · AGENTS.md 첫 절이 가리킴</>, <>파일 · 도구 · 절 이름으로 찾은 절의 전문(요약 · 지금 동작 · 지킬 것 · 결정 · 구현 파일)</>, <>앱을 고친 PR에서 그 절도 고침</>],
   ] : [
-    ['Users', <>The About screen at the bottom of the rail</>, <>The screen as it is. The clock at the right of the toolbar opens a History · Edit panel beside the text. <b>Not reviewed</b> beside a section title means an update you have not marked with ✓ (the list on the left shows "Review N"); <b>Waiting to apply</b> means the text you sent has not been applied yet</>, <>In "History", see changed sections and mark them reviewed with ✓. For anything wrong, click that place in "Edit" (a paragraph, a table cell or a box in a figure) and send your edited text</>],
+    ['Users', <>The About screen at the bottom of the rail</>, <>The screen as it is. The clock at the right of the toolbar opens a History · Edit panel beside the text. <b>Not reviewed</b> beside a section title means an update you have not marked with ✓ (the list on the left shows a light orange dot at the end of the row and the total in the head row); <b>Waiting to apply</b> means the text you sent has not been applied yet</>, <>In "History", see changed sections and mark them reviewed with ✓. For anything wrong, click that place in "Edit" (a paragraph, a table cell or a box in a figure) and send your edited text</>],
     ['Agents inside the app', <>"Fix the app" conversations: the brief has the agent start with <code>pnpm agent:about &lt;file to change&gt;</code>. Project conversations: the MCP <code>about</code> tool</>, <>When the agent reads or edits a file, the app adds the summary and keep list of the section that lists that file as its implementation, once each</>, <>Change that section in the PR that changes the app</>],
     ['Agents outside the app', <>Claude Code, Codex and others in a terminal: the app MCP's <code>about</code> tool, or <code>pnpm agent:about</code> in the app repository. The first section of CLAUDE.md and AGENTS.md points here</>, <>The full text of the sections found by file, tool or section name (summary · how it works · keep · decisions · files)</>, <>Change that section in the PR that changes the app</>],
   ]
@@ -226,7 +226,7 @@ export function Next() {
       </Section>
       <Section name={t('답을 기다리는 것', 'Waiting for your answer')} ui="답을 기다리는 것">
         <ul className="about-list">
-          <li>{t('절 제목 옆 "확인 전" (왼쪽 목록에 "확인 N"으로 표시, 누르면 이력에서 확인)', '"Not reviewed" next to a section title (shown as "Review N" in the list on the left; click to review in History)')}</li>
+          <li>{t('절 제목 옆 "확인 전" (왼쪽 목록 줄 끝의 점과 머리줄의 합으로도 표시, 누르면 이력에서 확인)', '"Not reviewed" next to a section title (also shown as a dot at the end of the row and a total in the head row of the list on the left; click to review in History)')}</li>
           <li>{t('피드백 화면의 "확인 필요"', '"Needs review" on the Feedback screen')}</li>
           <li>{t('구글 연결용 클라이언트를 설정에 넣기', 'Enter the client for the Google connection in Settings')}</li>
           <li>{t('작업 탭 첫 시험 (맥에서 읽기만 하는 일 하나를 맡겨 보기)', 'First trial of the Work tab (delegate one read-only task on the Mac)')}</li>

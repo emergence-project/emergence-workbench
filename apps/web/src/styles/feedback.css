@@ -66,7 +66,7 @@ body.feedback-on .toast { bottom: 76px; }
 .page-body.fbp-wide { max-width: 1120px; }
 .fbp-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-sm); }
 .fbp-table th { text-align: left; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-3); padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--line-strong); }
-.fbp-table th:nth-child(1) { width: calc(var(--fs-xs) * 7 + var(--sp-4)); } .fbp-table th:nth-child(2), .fbp-table th:nth-child(3), .fbp-table th:nth-child(4) { width: calc(var(--fs-xs) * 2 + var(--sp-5)); } .fbp-table th:nth-child(5) { width: calc(var(--fs-xs) * 4 + var(--sp-4)); } .fbp-table th:nth-child(6) { width: calc(var(--fs-xs) * 5 + var(--sp-3)); } .fbp-table th:nth-child(7) { width: calc(var(--fs-xs) * 5 + var(--sp-4)); }
+.fbp-table th:nth-child(1) { width: calc(var(--fs-xs) * 7 + var(--sp-4)); } .fbp-table th:nth-child(2), .fbp-table th:nth-child(3), .fbp-table th:nth-child(4) { width: calc(var(--fs-xs) * 2 + var(--sp-5)); } .fbp-table th:nth-child(5) { width: calc(var(--fs-xs) * 4 + var(--sp-4) + var(--sp-3)); } .fbp-table th:nth-child(6) { width: calc(var(--fs-xs) * 5 + var(--sp-3)); } .fbp-table th:nth-child(7) { width: calc(var(--fs-xs) * 5 + var(--sp-4)); }
 /* 태그는 글자를 가운데에 (10/9) */
 .fbp-head .tag, .fbp-short .tag { min-width: calc(var(--fs-2xs) * 2 + 12px); text-align: center; box-sizing: border-box; margin-right: 0; }
 /* 짧은 칸(요소 · 유형 · 갈래 · 상태 · 결론 · 확인)은 가운데 맞춤 (10/9) */
@@ -94,7 +94,9 @@ body.feedback-on .toast { bottom: 76px; }
 @container (max-width: 540px) { .fbp-table.act :is(th, td):nth-child(3) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
 @container (max-width: 320px) { .fbp-table.act :is(th, td):nth-child(4) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
 .fbp-result { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-2); white-space: nowrap; }
-.fbp-state.turn { background: color-mix(in srgb, var(--s-blocked) 14%, transparent); color: var(--s-blocked); }
+/* 내 차례인 상태: 태그는 무채색 그대로, 앞에 주황 점 (.turn-dot, 여기에는 자리만. 11/29).
+   상태 열(5)은 점과 틈(8px + --sp-1 = --sp-3)만큼 넓다: 넓히지 않으면 태그가 「…」로 줄고, 점을 칸 여백에 얹으면 잘렸다 */
+.fbp-turn-dot { margin-right: var(--sp-1); }
 .fbp-table td { padding: 6px var(--sp-2); border-bottom: 1px solid var(--line); vertical-align: baseline; }
 .fbp-row { cursor: pointer; }
 .fbp-row:hover, .fbp-row.on { background: var(--bg-hover); }
