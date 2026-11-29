@@ -94,7 +94,13 @@ body.feedback-on .toast { bottom: 76px; }
 @container (max-width: 540px) { .fbp-table.act :is(th, td):nth-child(3) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
 @container (max-width: 320px) { .fbp-table.act :is(th, td):nth-child(4) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
 .fbp-result { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-2); white-space: nowrap; }
-.fbp-state.turn { background: color-mix(in srgb, var(--s-blocked) 14%, transparent); color: var(--s-blocked); }
+/* 내 차례인 상태: 태그는 무채색 그대로, 앞에 주황 점 (.turn-dot, 여기에는 자리만. 11/29).
+   점과 태그는 한 줄 묶음이고, 칸이 좁으면 태그 이름만 줄인다. 상태 열(5)은 점이 있는 표에서만 점과 틈(8px + --sp-1 = --sp-3)만큼 넓다 */
+.fbp-table .fbp-turn-state, .fbp-table .fbp-turn-state * { white-space: nowrap; overflow-wrap: normal; }
+.fbp-table .fbp-turn-state { display: inline-flex; align-items: baseline; gap: var(--sp-1); max-width: 100%; vertical-align: baseline; }
+.fbp-table .fbp-turn-state .turn-dot { align-self: center; }
+.fbp-table .fbp-turn-state .fbp-state { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fbp-table:has(.fbp-turn-dot) th:nth-child(5) { width: calc(var(--fs-xs) * 4 + var(--sp-4) + var(--sp-3)); }
 .fbp-table td { padding: 6px var(--sp-2); border-bottom: 1px solid var(--line); vertical-align: baseline; }
 .fbp-row { cursor: pointer; }
 .fbp-row:hover, .fbp-row.on { background: var(--bg-hover); }

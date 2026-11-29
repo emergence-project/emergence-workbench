@@ -3,6 +3,7 @@ import { api, conceptsApi, figuresApi, type FigureBrief, type LibraryInfo, type 
 import { PdfFolderSettings } from './PdfFolderSettings'
 import { plural, t } from './i18n'
 import { LibraryLink } from './LibraryLink'
+import { SetRow } from './SetRow'
 
 export const LIBRARY_SECTIONS = [
   { id: 'library-folder', label: t('라이브러리 폴더', 'Library folder') },
@@ -43,23 +44,30 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
   return (
     <div className="library-settings" data-ui="라이브러리 관리 묶음">
       {errors.map((error) => <div key={error} className="banner danger">{error}</div>)}
+      {/* 절마다 설명 한 줄 + 줄 카드 (11/29 결정 안 A: 설정의 절은 모두 「이름 + 한 줄 설명 + 값」 줄 카드) */}
       <section id="library-folder" data-ui="라이브러리 폴더">
         <div className="sec-head"><h2>{t('라이브러리 폴더', 'Library folder')}</h2></div>
         <p className="set-desc">{t('글과 작은 그림을 Git으로 보관하는 공유 라이브러리입니다.', 'A shared library that keeps text and small figures in Git.')}</p>
-        {info?.path ? <ReadOnlyPath label={t('라이브러리 경로', 'Library path')} path={info.path} />
-          : <p className="set-desc">{!loaded ? t('라이브러리를 읽는 중…', 'Reading the library…') : info ? t('라이브러리 폴더가 연결되지 않았습니다.', 'No library folder is linked.') : t('라이브러리 경로를 확인할 수 없습니다.', 'Couldn\'t find the library path.')}</p>}
-        {info?.path && <p className="set-desc" data-ui="라이브러리 Git 상태">{!loaded ? t('Git 상태를 확인하는 중…', 'Checking Git status…') : <GitState repo={repo} />}</p>}
-        <p className="set-desc" title={t('기본 설정 파일: ~/.config/research-workspace/config.yaml', 'Default settings file: ~/.config/research-workspace/config.yaml')}>{t('경로는 ', 'Set the path in ')}<LibraryLink />{t('에서 정합니다. 앱 설정 파일 ', '. It is kept in the app settings file ')}<code>config.yaml</code>{t('의 ', ', under ')}<code>library:</code>{t('에 적힙니다.', '.')}</p>
+        <div className="set-rows">
+          <SetRow ui="라이브러리 경로" name={t('경로', 'Path')}
+            desc={info?.path ? <ReadOnlyPath label={t('라이브러리 경로', 'Library path')} path={info.path} />
+              : !loaded ? t('라이브러리를 읽는 중…', 'Reading the library…') : info ? t('라이브러리 폴더가 연결되지 않았습니다.', 'No library folder is linked.') : t('라이브러리 경로를 확인할 수 없습니다.', 'Couldn\'t find the library path.')}>
+            <span className="nowrap tip-end" data-tip={t('앱 설정 파일 config.yaml의 library:', 'library: in the app settings file config.yaml')}><LibraryLink /></span>
+          </SetRow>
+          {info?.path && <SetRow ui="라이브러리 Git 상태" name="Git" desc={!loaded ? t('Git 상태를 확인하는 중…', 'Checking Git status…') : <GitState repo={repo} />} />}
+        </div>
       </section>
 
       <section id="library-knowledge" data-ui="지식 저장">
         <div className="sec-head"><h2>{t('지식', 'Knowledge')}</h2></div>
         <p className="set-desc">{t('개념노트는 라이브러리의 ', 'Concept notes are kept in Git in the library\'s ')}<code>concepts/</code>{t('에 Git으로 보관합니다.', '.')}</p>
-        {conceptTotal !== undefined && <p className="set-desc">{t(`개념노트 ${conceptTotal}개`, plural(conceptTotal, 'concept note'))}</p>}
-        {info?.study ? <>
-          <p className="set-desc">{t('Obsidian Study · 읽기 전용 원본', 'Obsidian Study · read-only source')}</p>
-          <ReadOnlyPath label={t('Obsidian Study 경로', 'Obsidian Study path')} path={info.study} />
-        </> : info && <p className="set-desc">{t('Obsidian Study가 연결되지 않았습니다.', 'Obsidian Study is not linked.')}</p>}
+        <div className="set-rows">
+          {/* 수를 읽은 뒤에만 줄을 그린다 (그 전에 빈 값의 줄을 두지 않는다) */}
+          {conceptTotal !== undefined && <SetRow ui="개념노트 수" name={t('개념노트', 'Concept notes')}><span className="muted">{t(`${conceptTotal}개`, plural(conceptTotal, 'note'))}</span></SetRow>}
+          {info && <SetRow ui="Obsidian Study" name="Obsidian Study" desc={info.study ? <ReadOnlyPath label={t('Obsidian Study 경로', 'Obsidian Study path')} path={info.study} /> : t('연결되지 않았습니다.', 'Not linked.')}>
+            {info.study && <span className="muted nowrap">{t('읽기 전용 원본', 'Read-only source')}</span>}
+          </SetRow>}
+        </div>
       </section>
 
       <section id="library-papers" data-ui="논문 PDF 폴더 묶음">
@@ -70,17 +78,17 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
 
       <section id="library-figures" data-ui="그림 저장">
         <div className="sec-head"><h2>{t('그림', 'Figures')}</h2></div>
-        <p className="set-desc">{t('tikz · svg 원본과 작은 그림(한 장 1MB 아래)은 Git으로 보관합니다. 사진 · 스캔 폴더 연결은 나중에 지원합니다.', 'tikz and svg sources and small figures (under 1 MB each) are kept in Git. Linking photo and scan folders is coming later.')}</p>
-        {figures && <p className="set-desc">{t(`공용 그림 ${figures.store.library}개 · 프로젝트 ${figures.store.projects}곳에 ${figures.store.inProjects}개`, `${plural(figures.store.library, 'shared figure')} · ${figures.store.inProjects} in ${plural(figures.store.projects, 'project')}`)}</p>}
-        {['iCloud', 'Google Drive'].map((cloud) => (
-          <div key={cloud} className="library-cloud-row" data-ui="그림 폴더 연결" data-ui-item={cloud}>
-            <span className="set-name">{cloud}</span>
-            <span className="set-desc">{t('연결 안 함', 'Not linked')}</span>
-            <span className="tip-end" data-tip={t('사진 · 스캔 폴더 연결은 나중에 지원합니다', 'Linking photo and scan folders is coming later')}>
-              <button className="btn" disabled>{t('연결하기', 'Link')}</button>
-            </span>
-          </div>
-        ))}
+        <p className="set-desc">{t('tikz · svg 원본과 작은 그림(한 장 1MB 아래)은 Git으로 보관합니다.', 'tikz and svg sources and small figures (under 1 MB each) are kept in Git.')}</p>
+        <div className="set-rows">
+          {figures && <SetRow ui="그림 수" name={t('보관한 그림', 'Stored figures')}><span className="muted">{t(`공용 ${figures.store.library}개 · 프로젝트 ${figures.store.projects}곳에 ${figures.store.inProjects}개`, `${figures.store.library} shared · ${figures.store.inProjects} in ${plural(figures.store.projects, 'project')}`)}</span></SetRow>}
+          {['iCloud', 'Google Drive'].map((cloud) => (
+            <SetRow key={cloud} ui="그림 폴더 연결" item={cloud} className="library-cloud-row" name={cloud} desc={t('연결 안 함', 'Not linked')}>
+              <span className="tip-end" data-tip={t('사진 · 스캔 폴더 연결은 나중에 지원합니다', 'Linking photo and scan folders is coming later')}>
+                <button className="btn" disabled>{t('연결하기', 'Link')}</button>
+              </span>
+            </SetRow>
+          ))}
+        </div>
       </section>
     </div>
   )

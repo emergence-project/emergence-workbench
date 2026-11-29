@@ -57,13 +57,16 @@ export const answerKindName = (k: AnswerKind | FeedbackState | '대기' | '끝�
 /** 표 머리의 세 칸 */
 export const AnswerHeads = () => <><th>{t('갈래', 'Kind')}</th><th>{t('상태', 'Status')}</th><th>{t('결론', 'Result')}</th></>
 
-/** 표 줄의 세 칸. 주황(내 차례)은 계획 중 내가 고를 것(동의 · 확인 필요)에만 */
+/** 표 줄의 세 칸. 상태는 늘 무채색 태그이고, 계획 중 내가 고를 것(동의 · 확인 필요)에만 태그 앞에 주황 점(내 차례) (11/29 사용자 결정: 옅은 주황 바탕 알약을 없앰) */
 export function AnswerCells({ e }: { e: FeedbackItem }) {
   const a = answerParts(e)
   const turn = a.kind === '계획' && needsAnswer(e)
   return <>
     <td className="fbp-cell">{a.kind === '진행 상황' ? <span className="muted">—</span> : answerKindName(a.kind)}</td>
-    <td className="fbp-cell-state" title={a.tip}><span className={`fbp-state${turn ? ' turn' : ''}`}>{answerKindName(a.state)}</span></td>
+    <td className="fbp-cell-state" title={a.tip}>{turn
+      // 점과 태그를 한 묶음으로: 칸이 좁으면 태그 이름만 「…」로 줄고 점은 남는다 (영어 이름이 길다)
+      ? <span className="fbp-turn-state"><span className="turn-dot fbp-turn-dot" role="img" aria-label={t('내 차례', 'Your turn')} /><span className="fbp-state">{answerKindName(a.state)}</span></span>
+      : <span className="fbp-state">{answerKindName(a.state)}</span>}</td>
     <td className="fbp-cell">{a.result || <span className="muted">—</span>}</td>
   </>
 }
