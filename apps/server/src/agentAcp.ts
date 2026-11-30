@@ -254,10 +254,11 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
     let blocked: string | undefined
     const permission = async (params: Json): Promise<Json> => {
       const calls = callsOf(rec(params.toolCall))
+      const call = str(rec(params.toolCall).toolCallId) // tool 사건의 id와 같다: 카드가 어느 단계 줄의 것인지 (agentInterrupted.ts)
       let ok: ToolDecision = { allow: true }
       for (const c of calls) {
         if (c.mcp || c.free) continue
-        ok = await input.canUseTool(c.tool, c.input)
+        ok = await input.canUseTool(c.tool, c.input, call ? { call } : undefined)
         if (!ok.allow) break
       }
       const picked = optionFor(params.options, ok.allow)

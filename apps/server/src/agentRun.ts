@@ -37,8 +37,11 @@ export interface RunInput {
   /** unread = 실행기가 가져갔지만 에이전트가 아직 읽지 않은 지시 (닫힐 때 「다음에 보냄」으로 되돌린다) */
   /** stopTask = 백그라운드 일 하나만 멈추기 (SDK의 stopTask, 끝나면 그 일의 job 사건이 stopped로 온다) */
   control?: (c: { interrupt(): Promise<boolean>; unread?: () => Turn[]; stopTask?: (id: string) => Promise<void> }) => void
-  /** from.job = 하위 에이전트 안에서 물은 허락이면 그 백그라운드 일의 id (작업 현황의 「백그라운드」 줄에 허락 기다림으로 보인다) */
-  canUseTool: (tool: string, input: Record<string, unknown>, from?: { job?: string }) => Promise<ToolDecision>
+  /**
+   * from.job = 하위 에이전트 안에서 물은 허락이면 그 백그라운드 일의 id (작업 현황의 「백그라운드」 줄에 허락 기다림으로 보인다),
+   * from.call = 그 도구 호출의 id (tool 사건의 id와 같다): 카드 · 막은 일이 어느 단계 줄의 것인지 (판정에는 쓰지 않는다, agentInterrupted.ts)
+   */
+  canUseTool: (tool: string, input: Record<string, unknown>, from?: { job?: string; call?: string }) => Promise<ToolDecision>
   signal: AbortSignal
 }
 

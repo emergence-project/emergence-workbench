@@ -101,14 +101,14 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         this.push(c, { kind: 'edit', at: now(), file: str(input.file), ...editOf(input) })
       }
       const others = [...this.chats.values()].filter((o) => o.id !== c.id && o.rid === c.rid && LIVE.has(o.state))
-      const canUseTool = async (tool: string, input: Record<string, unknown>, from?: { job?: string }): Promise<ToolDecision> => {
+      const canUseTool = async (tool: string, input: Record<string, unknown>, from?: { job?: string; call?: string }): Promise<ToolDecision> => {
         const v = judge(ctx, tool, input)
         if (v.kind === 'allow') {
           if (v.claim) { claim(v.claim); edited(tool, input) }
           return { allow: true }
         }
         if (v.kind === 'deny') {
-          this.push(c, { kind: 'blocked', at: now(), tool: tool.replace(MCP, ''), reason: v.reason, ...(from?.job && { sub: true }) })
+          this.push(c, { kind: 'blocked', at: now(), tool: tool.replace(MCP, ''), reason: v.reason, ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }) })
           return { allow: false, message: v.message }
         }
         // 허락한 일: 잡기 · 고친 파일. 우회는 돌릴 때마다 대화에 남긴다 (언제 · 어느 대화 · 무슨 명령)
@@ -137,7 +137,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         c.state = 'waiting'
         // 하위 에이전트가 물은 허락: 작업 현황의 그 백그라운드 줄이 「허락 기다림」과 「답하기」를 보인다
         if (from?.job) c.jobs = askOnJob(c.jobs, from.job, id)
-        this.push(c, { kind: 'ask', at: now(), id, tool: tool.replace(MCP, ''), summary: v.summary, ...(v.plan !== undefined && { plan: v.plan }), ...(v.does && { does: v.does }), ...(v.once && { once: true }), ...(v.critical && { critical: v.critical }), ...(from?.job && { sub: true }) })
+        this.push(c, { kind: 'ask', at: now(), id, tool: tool.replace(MCP, ''), summary: v.summary, ...(v.plan !== undefined && { plan: v.plan }), ...(v.does && { does: v.does }), ...(v.once && { once: true }), ...(v.critical && { critical: v.critical }), ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }) })
         const got = await answer
         this.asks.delete(id)
         // 앱이 닫히는 중: 카드를 거절로 닫지 않고 남긴다. 다시 켜진 뒤 같은 카드를 띄우고, 답하면 같은 세션으로 이어 간다
@@ -223,7 +223,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
           if (e.tool === 'TodoWrite') { this.setTodos(c, todosOf(e.input)); continue }
           if (e.tool === PLAN_TOOL || e.tool === 'EnterPlanMode') continue
           const s = describeStep(ctx, e.tool, e.input)
-          const step: Extract<ChatItem, { kind: 'step' }> = { kind: 'step', at: now(), ...s, tool: s.tool.replace(MCP, ''), ...(e.sub && { sub: true }), ...(e.id && { done: false }) }
+          const step: Extract<ChatItem, { kind: 'step' }> = { kind: 'step', at: now(), ...s, tool: s.tool.replace(MCP, ''), ...(e.sub && { sub: true }), ...(e.id && { done: false, call: e.id }) }
           if (e.id) running.set(e.id, step)
           this.push(c, step)
           continue

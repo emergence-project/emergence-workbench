@@ -133,7 +133,8 @@ export class AgentChats extends AgentChatsRun {
       if (s.idle) { clearTimeout(s.idle); s.idle = undefined }
       s.last = Date.now()
       // 쉬던 에이전트에 보낸 지시는 새 차례를 연다: 되돌릴 자리 (일하는 중에 섞여 읽힌 지시는 아니다)
-      c.items.push(userItem(m, false, LIVE.has(c.state) ? undefined : this.point(c)))
+      // 일하는 중이면 그 차례에 섞여 읽히는 지시(mid): 차례를 열지 않는다 (다시 켜질 때 끊긴 명령을 찾는 길이 이 줄을 건너뛴다, agentInterrupted.ts)
+      c.items.push(LIVE.has(c.state) ? userItem(m, false, undefined, true) : userItem(m, false, this.point(c)))
       if (!LIVE.has(c.state)) c.state = 'running'
       this.touch(c)
       return wireOf(c)

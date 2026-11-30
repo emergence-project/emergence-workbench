@@ -462,11 +462,13 @@ export abstract class AgentChatsBase {
   protected abstract run(c: Stored, prompt: string, images?: ImageIn[]): Promise<void>
 }
 
-export const userItem = (m: ChatMessageBody, queued?: boolean, point?: string): ChatItem => ({
+/** mid = 일하는 중에 보내 그 차례에 섞여 읽힌 지시 (agentInterrupted.ts가 건너뛴다) */
+export const userItem = (m: ChatMessageBody, queued?: boolean, point?: string, mid?: boolean): ChatItem => ({
   kind: 'user', at: now(), text: m.text, ...(point && { point }),
   ...(m.attach?.length && { attach: m.attach.map((a) => ({ ...a, ...(a.text && { text: clip(a.text, 600) }) })) }),
   ...(m.images?.length && { images: m.images.length, ...(m.images.some((i) => i.name) && { imageNames: m.images.map((i) => i.name ?? '') }) }),
   ...(queued && { queued: true }),
+  ...(mid && { mid: true }),
 })
 export const rowOf = (c: Stored): ChatRow => {
   let added = 0

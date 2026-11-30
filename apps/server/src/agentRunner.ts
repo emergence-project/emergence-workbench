@@ -241,7 +241,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
           // 일 찾기는 보여 주기만을 위한 것: 여기서 오류가 나도 허락 판정은 그대로 간다
           let job: string | undefined
           try { job = jobs.jobFor(o?.agentID, o?.toolUseID) } catch { job = undefined }
-          const d = await input.canUseTool(tool, toolInput, job ? { job } : undefined)
+          const from = { ...(job && { job }), ...(o?.toolUseID && { call: o.toolUseID }) }
+          const d = await input.canUseTool(tool, toolInput, Object.keys(from).length ? from : undefined)
           return d.allow ? { behavior: 'allow', updatedInput: toolInput } : { behavior: 'deny', message: d.message }
         },
         abortController,
