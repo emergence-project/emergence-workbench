@@ -9,12 +9,12 @@ import { lang, onWindows, plural, t } from './i18n'
 import { PersonEditDialog } from './network/PersonEditDialog'
 import { announce, usePeople, useMe } from './network/people'
 import { qk } from './queries'
-import { go } from './router'
+import { go, href } from './router'
 import type { UiSettings } from '@rw/core'
 
 /**
  * 시작 준비 (10/20 15:35 피드백 "공개한 앱을 누가 받아도 바로 쓸 수 있게", 10/21 시안대로):
- * 계정을 꼭 할 것(커밋 이름 · 내 이름과 소속 · 첫 프로젝트)과 선택(GitHub · 개인 저장소 · 에이전트 · TeX · 구글) 목록으로 보인다.
+ * 계정을 꼭 할 것(커밋 이름 · 내 이름과 소속 · 첫 프로젝트)과 연결(GitHub · 개인 저장소 · TeX · 에이전트 · 구글. 12/1에 이름을 「선택」에서 바꿈) 목록으로 보인다.
  * GitHub 로그인은 10/30 "누구나 쓰는 공개 앱"부터 선택: 「새로 만들기」로 GitHub 없이 시작할 수 있다.
  * 점 색은 상태 색 그대로: 청록 됨, 주황 할 차례, 회색 고리 선택(안 해도 됨). 홈은 꼭 할 것이 남았을 때만 카드 하나.
  * GitHub는 앱 안에서 로그인한다(기기 코드, 11/8). 이 컴퓨터의 gh · 키체인 로그인이 있으면 그것도 쓴다.
@@ -59,7 +59,7 @@ export function Row({ ok, optional, name, sub, children, action, ui }: { ok: boo
 const Edit = ({ label, onClick }: { label: string; onClick(): void }) =>
   <button className="icon-btn" data-tip={label} aria-label={label} onClick={onClick}>{Icon.pencil}</button>
 
-export function SetupAccounts({ onSaved, onUiRestored }: { onSaved(message: string): void; onUiRestored(ui: UiSettings): void }) {
+export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message: string): void; onUiRestored(ui: UiSettings): void; /** 연결 절 줄 카드의 맨 아래 줄 (계정 화면의 「에이전트 계정」, 12/1) */ last?: ReactNode }) {
   const { setup, github, people, me, must, done } = useSetup()
   const sync = useQuery({ queryKey: qk.account, queryFn: accountApi.get }).data?.sync ?? null
   const client = useQueryClient()
@@ -74,13 +74,14 @@ export function SetupAccounts({ onSaved, onUiRestored }: { onSaved(message: stri
   return (
     <div className="setup" data-ui="시작 준비">
       <div className="setup-ready" data-ui="시작 준비 요약">
-        <span className="set-name">{t('시작 준비', 'Getting started')} {left.length ? <b className="setup-left">{done} / {must.length}</b> : <b className="setup-all"><span className="g solved" role="img" aria-label={t('됨', 'Done')} />{done} / {must.length}</b>}</span>
+        <span className="set-name" data-toc="2">{t('시작 준비', 'Getting started')} {left.length ? <b className="setup-left" data-toc-skip>{done} / {must.length}</b> : <b className="setup-all" data-toc-skip><span className="g solved" role="img" aria-label={t('됨', 'Done')} />{done} / {must.length}</b>}</span>
         <span className="setup-desc">{left.length
-          ? t(`꼭 할 것 ${['하나', '둘', '셋'][must.length - 1]} 중 ${['하나가', '둘이', '셋이'][left.length - 1]} 남았습니다. 선택 항목은 쓰고 싶을 때만.`, `${left.length} of ${must.length} required steps left. Optional items only if you want them.`)
-          : t('꼭 할 것을 모두 마쳤습니다. 선택 항목은 쓰고 싶을 때만.', 'All required steps are done. Optional items only if you want them.')}</span>
+          ? t(`꼭 할 것 ${['하나', '둘', '셋'][must.length - 1]} 중 ${['하나가', '둘이', '셋이'][left.length - 1]} 남았습니다. 연결은 쓰고 싶을 때만.`, `${left.length} of ${must.length} required steps left. Connections only if you want them.`)
+          : t('꼭 할 것을 모두 마쳤습니다. 연결은 쓰고 싶을 때만.', 'All required steps are done. Connections only if you want them.')}</span>
       </div>
 
-      <h3 className="set-h3">{t('꼭 할 것', 'Required')}</h3>
+      {/* 목차는 시작 준비 · 다른 컴퓨터의 프로젝트 · 연결 세 줄 (12/1): 그 안의 소제목(꼭 할 것 · 구글)은 목차에 넣지 않는다 */}
+      <h3 className="set-h3" data-toc-off>{t('꼭 할 것', 'Required')}</h3>
       <div className="set-rows">
         <Row ok={!!(s?.git.name && s.git.email) || !!s?.gitAuto} name={t('커밋에 적힐 이름·이메일', 'Name and email on commits')} ui="커밋 이름"
           action={<>
@@ -106,7 +107,8 @@ export function SetupAccounts({ onSaved, onUiRestored }: { onSaved(message: stri
 
       <ElsewhereSection setup={s} />
 
-      <h3 className="set-h3">{t('선택', 'Optional')}</h3>
+      {/* 연결 (12/1 사용자 결정, 그 전 이름 「선택」): 줄 앞의 회색 고리는 그대로 「선택: 쓰고 싶을 때만」 */}
+      <h3 className="set-h3" data-toc="2">{t('연결', 'Connections')}</h3>
       <div className="set-rows">
         <GitHubRow list={github.data} error={github.error?.message} onCheck={() => void github.refetch()} checking={github.isFetching} onSaved={onSaved} />
         {sync && <AccountSyncRow sync={sync} onSaved={onSaved} />}
@@ -127,11 +129,6 @@ export function SetupAccounts({ onSaved, onUiRestored }: { onSaved(message: stri
             : t('없음. ', 'None. ')}
           {t('지식 · 논문 · 그림 화면과 원고의 공용 서식이 이 폴더를 씁니다.', 'The Knowledge, Papers and Figures screens and shared manuscript styles use this folder.')}
         </Row>
-        {/* 줄마다 자세한 것은 설정 › 에이전트 (10/21 사용자 "설정에서 에이전트 탭으로 빼자"). 여기는 몇 개 연결됐는지만 */}
-        <Row ok={connected > 0} optional name={t('에이전트 연결', 'Agent connection')} sub={`${connected} / ${AGENT_ROWS}`} ui="에이전트 연결">
-          {connected ? t(`${s!.agents.filter((a) => a.registered || a.at).map((a) => a.name).join(' · ')} 연결됨. `, `${s!.agents.filter((a) => a.registered || a.at).map((a) => a.name).join(', ')} connected. `) : t('아직 연결 안 됨. ', 'Not connected yet. ')}
-          {t('에이전트마다 등록 명령과 부른 때는 ', 'Each agent\'s registration command and last call are in ')}<button className="a in-text" onClick={() => go({ page: 'settings', part: 'agents' })}>{t('에이전트 탭', 'the Agents tab')}</button>{t('에 있습니다.', '.')}
-        </Row>
         <Row ok={!!s?.tex} optional name="TeX" sub={t('PDF 컴파일', 'PDF compile')} ui="TeX"
           action={<button className="btn" disabled={setup.isFetching} onClick={() => void setup.refetch()}>{t('다시 확인', 'Check again')}</button>}>
           {s?.tex ? t('latexmk 있음. ', 'latexmk found. ') : t('latexmk 없음. ', 'latexmk not found. ')}
@@ -139,8 +136,14 @@ export function SetupAccounts({ onSaved, onUiRestored }: { onSaved(message: stri
             ? t('원고·노트를 PDF로 만들 때만 필요합니다. MiKTeX나 TeX Live를 깔면 자동으로 찾습니다.', 'Needed only to make PDFs of manuscripts and notes. Install MiKTeX or TeX Live and the app finds it.')
             : t('원고·노트를 PDF로 만들 때만 필요합니다. MacTeX를 깔면 자동으로 찾습니다.', 'Needed only to make PDFs of manuscripts and notes. Install MacTeX and the app finds it.')}
         </Row>
+        {/* 줄마다 자세한 것(등록 명령 · 부른 때)은 설정 › 에이전트 › 연결 (10/21 사용자 "설정에서 에이전트 탭으로 빼자"). 여기는 몇 개 연결됐는지와 그리로 가는 링크만 (12/1: 같은 일을 두 곳에 두지 않는다) */}
+        <Row ok={connected > 0} optional name={t('에이전트 연결', 'Agent connection')} sub={`${connected} / ${AGENT_ROWS}`} ui="에이전트 연결"
+          action={<a className="a solo nowrap" href={href({ page: 'settings', part: 'agents', sub: 'connect' })}>{t('설정 › 에이전트에서 연결 ›', 'Connect in Settings › Agents ›')}</a>}>
+          {connected ? t(`${s!.agents.filter((a) => a.registered || a.at).map((a) => a.name).join(' · ')} 연결됨.`, `${s!.agents.filter((a) => a.registered || a.at).map((a) => a.name).join(', ')} connected.`) : t('아직 연결 안 됨.', 'Not connected yet.')}
+        </Row>
+        {last}
       </div>
-      <h3 className="set-h3">{t('구글 (선택)', 'Google (optional)')}</h3>
+      <h3 className="set-h3" data-toc-off>{t('구글 (선택)', 'Google (optional)')}</h3>
       <GoogleSettings onUiRestored={onUiRestored} />
 
       {editing === 'git' && s && <GitDialog init={s.git} me={me} onClose={() => setEditing(null)} onDone={(v) => { put(v); setEditing(null); onSaved(t('커밋 이름을 저장했습니다', 'Commit name saved')) }} />}

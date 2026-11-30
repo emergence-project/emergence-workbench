@@ -406,9 +406,9 @@ try {
     if (hash.startsWith('#/agent/')) await page.locator('[data-ui="대화 줄"].on, [data-ui="중앙 대화 줄"].on').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 왼쪽 목록에 연 대화 줄 없음`))
     // 대화는 줄 아래에 열려 첫 화면 밖이라, 그 바뀐 곳부터 보이게 내린다
     if (name === 'review-talk') await page.locator('[data-ui="바뀐 곳"]').filter({ has: page.locator('[data-ui="고친 이유"]') }).first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 대화까지 내리지 못함`))
-    // 이식 안내서 (11/19) · 계정 › AI API 키 (11/20): 화면 아래쪽에 있어 그 부위가 화면 가운데 오게 내린다
+    // 이식 안내서 (11/19) · 설정 › 에이전트 › 계정 › 질문 답변용 키 (11/20, 12/1 옮김) · 계정 › 에이전트 계정 줄 (12/1): 화면 아래쪽에 있어 그 부위가 화면 가운데 오게 내린다
     // 검토 카드 (agent-review) · 질문에 답할 AI (settings-ai-pick): 앞 화면과 주소가 같아, 그 부위가 가운데 오게 내려야 제 상태가 찍힌다
-    if (name === 'project-records-done' || name === 'about-ports' || name === 'about-port-link' || name === 'settings-ai-keys' || name === 'settings-google' || name === 'agent-review' || name === 'settings-ai-pick') await page.locator(String(uiSel)).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: ${uiSel}까지 내리지 못함`))
+    if (name === 'project-records-done' || name === 'about-ports' || name === 'about-port-link' || name === 'settings-ai-keys' || name === 'settings-account-agents' || name === 'settings-central-memo' || name === 'settings-google' || name === 'agent-review' || name === 'settings-ai-pick') await page.locator(String(uiSel)).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: ${uiSel}까지 내리지 못함`))
     if (name === 'project') {
       await page.locator('[data-ui="최근 손댄 노트"] [data-ui="노트 카드"]').filter({ visible: true }).first().waitFor({ timeout: 10_000 })
         .catch(() => problems.push(`${name}: 노트 자료가 아직 없음`))
@@ -450,12 +450,12 @@ try {
       await page.locator('[data-ui="한 일 달력"]').first().scrollIntoViewIfNeeded({ timeout: 10_000 })
         .catch(() => problems.push(`${name}: 한 일 달력까지 스크롤하지 못함`))
     }
-    // Claude 계정 (11/16)은 계정 페이지에 있다
+    // Claude 계정 (11/16)은 설정 › 에이전트 › 계정에 있다 (12/1, 그 전에는 계정 화면)
     if (name === 'settings-claude-accounts') {
       await page.locator('[data-ui="Claude 계정"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' }))
         .catch(() => problems.push(`${name}: Claude 계정까지 내리지 못함`))
     }
-    // 대화 종류별 계정 (11/20): 설정 › 에이전트의 대화 에이전트 아래
+    // 대화 종류별 계정 (11/20): 설정 › 에이전트 › 계정의 Claude · Codex 계정 아래
     if (name === 'settings-agent-account-roles') {
       await page.locator('[data-ui="계정 고르기"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
         .catch(() => problems.push(`${name}: 계정 고르기까지 내리지 못함`))

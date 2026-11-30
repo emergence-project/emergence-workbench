@@ -22,15 +22,15 @@ const KEY_UI: Record<KeyProvider, string> = { claude: 'Claude API 키 줄', gemi
 const useAiKey = () => useQuery({ queryKey: qk.aiKey, queryFn: api.aiKey })
 
 /**
- * 계정 › AI API 키 (11/8 "인공지능 에이전트가 없는 친구도 논문을 읽으며 질문", 11/20 사용자 "옮기자": 넣기는 계정 페이지에서만):
- * Gemini · Claude API 키를 넣어 두면 설정 › 에이전트 「질문에 답할 AI」에서 고를 수 있다. 처음 넣은 키는 바로 고른다(서버 aiKey.ts).
+ * 설정 › 에이전트 › 계정 › 질문 답변용 키 (11/8 "인공지능 에이전트가 없는 친구도 논문을 읽으며 질문". 12/1 사용자 결정: 계정 화면의 「AI API 키」를 여기로 옮기고 이름을 바꿈 — 콘솔 계정(API 사용량 청구)과 헷갈리지 않게):
+ * Gemini · Claude API 키를 넣어 두면 설정 › 에이전트 › 연결 「질문에 답할 AI」에서 고를 수 있다. 처음 넣은 키는 바로 고른다(서버 aiKey.ts).
  * 키는 이 컴퓨터의 설정 폴더 ai-key.json에만 두고 화면에는 끝 네 자만 보인다. ChatGPT는 키 대신 Codex 「이 컴퓨터」 줄의 「ChatGPT로 연결」.
  */
 export function AiKeyAccounts({ onSaved }: { onSaved(message: string): void }) {
   const key = useAiKey()
   return (<>
-    <h3 className="set-h3">{t('AI API 키', 'AI API keys')}</h3>
-    <p className="set-desc">{t('Claude Code가 없어도 Gemini · Claude API 키가 있으면 논문 · 노트에 남긴 질문에 이 앱이 그 AI에게 직접 묻습니다. 어느 AI가 답할지는 ', 'Even without Claude Code, with a Gemini or Claude API key the app asks that AI directly for questions left on papers and notes. Which AI answers is chosen in ')}<a className="a" href={href({ page: 'settings', part: 'agents' })}>{t('설정 › 에이전트', 'Settings › Agents')}</a>{t('에서 고릅니다. 키는 이 컴퓨터에만 두고 끝 네 자만 보입니다.', '. Keys stay on this computer and only the last four characters are shown.')}</p>
+    <h3 className="set-h3">{t('질문 답변용 키', 'Keys for answering questions')}</h3>
+    <p className="set-desc">{t('Claude Code가 없어도 Gemini · Claude API 키가 있으면 논문 · 노트에 남긴 질문에 이 앱이 그 AI에게 직접 묻습니다. 어느 AI가 답할지는 ', 'Even without Claude Code, with a Gemini or Claude API key the app asks that AI directly for questions left on papers and notes. Which AI answers is chosen in ')}<a className="a" href={href({ page: 'settings', part: 'agents', sub: 'connect' })}>{t('에이전트 › 연결', 'Agents › Connections')}</a>{t('에서 고릅니다. 키는 이 컴퓨터에만 두고 끝 네 자만 보입니다.', '. Keys stay on this computer and only the last four characters are shown.')}</p>
     <div className="setup set-rows" data-ui="AI API 키">
       {key.data ? KEY_ORDER.map((p) => <KeyRow key={p} p={p} v={key.data} onSaved={onSaved} />)
         : <p className="muted setup-row">{key.error?.message ?? t('읽는 중…', 'Reading…')}</p>}
@@ -83,9 +83,9 @@ function KeyRow({ p, v, onSaved }: { p: KeyProvider; v: AiKeyView; onSaved(messa
 }
 
 /**
- * 설정 › 에이전트 › 질문에 답할 AI (11/20 사용자 "옮기자": 설정은 계정에 등록된 것 가운데 고르기만):
+ * 설정 › 에이전트 › 연결 › 질문에 답할 AI (11/20 사용자 "옮기자": 등록된 것 가운데 고르기만):
  * 이 컴퓨터의 Claude(claude 명령) · Codex(ChatGPT로 로그인했을 때) · Gemini · Claude API(키를 넣었을 때) 중 하나.
- * 연결하기 · 키 넣기는 계정 페이지로 간다.
+ * 연결하기 · 키 넣기는 설정 › 에이전트 › 계정으로 간다 (12/1, 그 전에는 계정 화면).
  */
 export function AiPickRow({ onSaved }: { onSaved(message: string): void }) {
   const client = useQueryClient()
@@ -102,7 +102,7 @@ export function AiPickRow({ onSaved }: { onSaved(message: string): void }) {
   const choices: Provider[] = [...chatgpt, ...KEY_ORDER.filter((p) => v?.saved[p])]
   const options: (Provider | null)[] = [null, ...choices]
   const now = v?.key?.provider ?? null
-  const link = <a className="a solo nowrap" data-ui="계정에서 연결" href={href({ page: 'account' })}>{t('계정에서 연결 ›', 'Connect on Account ›')}</a>
+  const link = <a className="a solo nowrap" data-ui="계정에서 연결" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('에이전트 › 계정에서 연결 ›', 'Connect in Agents › Accounts ›')}</a>
   // 고르기는 줄 오른쪽, 설명은 한 줄 (11/29 결정 안 A. 그 전에는 이름 아래에 고르기와 두 줄 설명)
   const choose = v && choices.length > 0 && <span className="segmented small" role="radiogroup" data-ui="고르기">
     {options.map((p) => (

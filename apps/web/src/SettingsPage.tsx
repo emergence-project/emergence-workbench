@@ -3,14 +3,14 @@ import { DeviceList } from './DeviceList'
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { AppInfo } from './AppInfo'
 import { AppUpdate, useBundledApp } from './AppUpdate'
-import { AgentSettings } from './AgentSettings'
+import { AGENT_SUB_NAME, AgentSettings } from './AgentSettings'
 import { FeatureSettings } from './FeatureSettings'
 import { SyncSettings } from './SyncSettings'
 import { BackupSettings } from './BackupSettings'
 import { PhoneSettings } from './PhoneSettings'
 import { CommonRulesSettings } from './CommonRulesSettings'
 import { LibrarySettings, LIBRARY_SECTIONS } from './LibrarySettings'
-import { go } from './router'
+import { AGENT_SUBS, go, type AgentSub } from './router'
 import { publishToc } from './noteScreen'
 import { SideTabs } from './SectionToc'
 import { LatexSetupPage } from './LatexSetupPage'
@@ -73,8 +73,10 @@ const SET_TOC = 'settings-side'
  * 설정의 왼쪽 사이드바 (11/29 사용자 결정 "머리줄을 두자, 탭 목차와 문서 목차를 나눌 거면 단추를 두자"):
  * 머리줄은 프로젝트 · 지식 사이드바와 같은 부품(SideTabs)이고, 보기 단추 둘이 설정 목록과 지금 연 쪽의 목차를 가른다.
  * 목차는 가운데 쪽의 절 제목(앱 기본정보 · 업데이트 · 업데이트 이력처럼, 다른 화면과 같은 pageToc.tsx가 읽는다, 11/30)이고, 기능 쪽만 기능 이름(누르면 그 기능)이다.
+ * 「에이전트」 아래에는 하위 줄 넷(연결 · 계정 · 권한 · 자동으로 하는 일)을 들여 쓴다 (12/1 사용자 결정. 프로젝트 사이드바의 「프로젝트 정보 › 현황 · 변경사항 · 규칙」과 같은 부품 .tree-notes · .nav.tree-note).
+ * 「에이전트」를 누르면 첫 하위 줄(연결)이 열린다.
  */
-export function SettingsSide({ part, item }: { part?: string; item?: string }) {
+export function SettingsSide({ part, item, sub }: { part?: string; item?: string; sub?: AgentSub }) {
   const cur = partOf(part)
   const plugins = useQuery({ queryKey: qk.plugins, queryFn: pluginsCalls.plugins, staleTime: Infinity, enabled: cur === 'features' })
   const features = plugins.data?.plugins
@@ -87,18 +89,36 @@ export function SettingsSide({ part, item }: { part?: string; item?: string }) {
   return (
     <SideTabs label={t('설정', 'Settings')}>
       <div className="set-side" data-ui="설정 목록">
-        {SETTINGS_PARTS.map((p) => (
+        {SETTINGS_PARTS.map((p) => p.key !== 'agents' ? (
           <button key={p.key} className={`nav${cur === p.key ? ' on' : ''}`} data-ui="설정 줄" data-ui-item={p.label} onClick={() => go({ page: 'settings', part: p.key })}>
             <span className="label">{p.label}</span>
           </button>
+        ) : (
+          <div key={p.key} className="set-side-group">
+            {/* 고른 표시는 하위 줄에만 (프로젝트 정보 줄과 같게): 두 줄이 함께 켜지지 않는다 */}
+            <button className="nav" aria-expanded data-ui="설정 줄" data-ui-item={p.label} onClick={() => go({ page: 'settings', part: p.key, sub: AGENT_SUBS[0] })}>
+              <span className="label">{p.label}</span>
+            </button>
+            <div className="tree-notes side-sub">
+              {AGENT_SUBS.map((k) => {
+                const on = cur === p.key && (sub ?? AGENT_SUBS[0]) === k
+                return (
+                  <button key={k} className={`nav tree-note${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} data-ui="설정 하위 줄" data-ui-item={AGENT_SUB_NAME[k]()} onClick={() => go({ page: 'settings', part: p.key, sub: k })}>
+                    <span className="label">{AGENT_SUB_NAME[k]()}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         ))}
       </div>
     </SideTabs>
   )
 }
 
-export function SettingsPage({ ui, onChange, part, pr, item, onSaved }: { ui: UiSettings; onChange(patch: Partial<UiSettings>): void; part?: string; pr?: number; item?: string; onSaved(message: string): void }) {
+export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { ui: UiSettings; onChange(patch: Partial<UiSettings>): void; part?: string; pr?: number; item?: string; sub?: AgentSub; onSaved(message: string): void }) {
   const cur = partOf(part)
+  const agentSub = sub ?? AGENT_SUBS[0]
   const bundledApp = useBundledApp()
   const show = (key: string) => cur === key
   function choice<K extends keyof UiSettings>(key: K, render?: (v: UiSettings[K]) => ReactNode) {
@@ -178,9 +198,10 @@ export function SettingsPage({ ui, onChange, part, pr, item, onSaved }: { ui: Ui
               <DeviceList />
             </section>}
 
-            {show('agents') && <section data-ui="에이전트 묶음">
-              <div className="sec-head"><h2>{t('에이전트', 'Agents')}</h2></div>
-              <AgentSettings onSaved={onSaved} />
+            {/* 쪽 제목은 하위 쪽 이름 (12/1): 어느 설정인지는 왼쪽 목록의 「에이전트」가 보인다 */}
+            {show('agents') && <section data-ui="에이전트 묶음" data-sub={agentSub}>
+              <div className="sec-head"><h2>{AGENT_SUB_NAME[agentSub]()}</h2></div>
+              <AgentSettings sub={agentSub} onSaved={onSaved} />
             </section>}
 
             {show('features') && <section data-ui="기능 묶음">

@@ -207,8 +207,10 @@ export const DEFAULT_SCREENS = [
   ['about-check-history', '#/about/principles', '이력 표', ['+맥락 칸 켜고 끄기', '+이력 보기', '[data-ui="이력 표"] [data-ui="고친 업데이트"] .about-hist-top .muted','[data-ui="이력 표"] [data-ui="고칠 점"]']],
   ['about-fix', '#/about', '소개 고치기', ['[data-ui="소개 사이드바 갈래"] button:is([aria-label="수정"], [aria-label="Edit"])', '[data-ui="정의"] .about-lead']],
   ['settings', '#/settings', '설정'],
-  // 설정 › 계정 (10/21): 시작 준비 (꼭 할 것 · 선택)
+  // 계정 (10/21): 시작 준비 (꼭 할 것) · 연결. 왼쪽 사이드바는 머리줄 「계정」과 목차 (12/1)
   ['settings-accounts', '#/account', '시작 준비 요약'],
+  // 계정 › 연결 맨 아래 「에이전트 계정」 줄 (12/1): 계정 수 요약과 설정 › 에이전트 › 계정으로 가는 링크
+  ['settings-account-agents', '#/account', '에이전트 계정 줄'],
   // 설정 › 기기 관리 (11/20): 이 앱을 쓰는 컴퓨터 목록 (예제는 지어낸 기기 셋)
   ['settings-devices', '#/settings/devices', '기기 목록'],
   // 앱 안 GitHub 로그인 (11/8): 「GitHub로 로그인」을 누르면 코드와 GitHub 쪽 링크가 보인다 (예제 모드는 가짜 GitHub)
@@ -220,18 +222,22 @@ export const DEFAULT_SCREENS = [
   // 달력 이름 수정 창 (11/30): 달력 줄의 연필. 주소는 그대로
   ['settings-google-calendar-rename', '#/account', '달력 이름 수정 창', '달력 이름 수정'],
   ['latex', '#/settings/latex', '서식 카드'],
-  // 설정 › 에이전트 (10/16): 지시를 맥의 Claude가 언제 하는지
-  ['settings-agents', '#/settings/agents', '지시 처리'],
-  // Claude 계정 (11/16): 기본 · 더한 Pro 계정과 쓰임, 대화 종류마다 계정은 설정 › 에이전트 (11/20) (예제는 server.ts가 Pro 계정 하나를 넣는다)
-  ['settings-claude-accounts', '#/account', 'Claude 계정'],
-  ['settings-ai-keys', '#/account', 'AI API 키'],
-  // 「질문에 답할 AI」 줄: settings-agents와 주소가 같아 그 줄이 화면 가운데 오게 내린다 (shots.mjs)
-  ['settings-ai-pick', '#/settings/agents', '질문에 답할 AI'],
-  ['settings-agent-account-roles', '#/settings/agents', '계정 고르기'],
+  // 설정 › 에이전트는 하위 쪽 넷 (12/1): 연결 · 계정 · 권한 · 자동으로 하는 일. 옛 주소 #/settings/agents는 연결로 열린다
+  // 자동으로 하는 일 (10/16): 지시를 맥의 Claude가 언제 하는지
+  ['settings-agents', '#/settings/agents/auto', '지시 처리'],
+  // 계정 › Claude 계정 (11/16): 기본 · 더한 Pro 계정과 쓰임, 같은 쪽 아래에 대화 종류별 계정 (예제는 server.ts가 Pro 계정 하나를 넣는다)
+  ['settings-claude-accounts', '#/settings/agents/accounts', 'Claude 계정'],
+  // 계정 › 질문 답변용 키 (옛 계정 › AI API 키, 부위 이름은 그대로)
+  ['settings-ai-keys', '#/settings/agents/accounts', 'AI API 키'],
+  // 연결: MCP 줄과 「질문에 답할 AI」 줄
+  ['settings-ai-pick', '#/settings/agents/connect', '질문에 답할 AI'],
+  ['settings-agent-account-roles', '#/settings/agents/accounts', '계정 고르기'],
   // 중앙 메모 (11/16): 사용자가 정한 오래 갈 사실, 중앙이 새 대화를 열 때 읽는다 (예제는 설정 폴더의 메모)
-  ['settings-central-memo', '#/settings/agents', '중앙 메모'],
-  // 설정 › 에이전트 › 에이전트 자세히 (11/9): Codex 줄을 눌러 들어간 모양 (계정 · 시작 권한 · 자동 허용 · 하는 일)
-  ['settings-agent-detail', '#/settings/agents', '에이전트 자세히', ['[data-ui="대화 에이전트"]:nth-of-type(2)']],
+  ['settings-central-memo', '#/settings/agents/auto', '중앙 메모'],
+  // 권한: 대화를 맡는 에이전트 목록과 자동 검토
+  ['settings-agent-permissions', '#/settings/agents/permissions', '대화 에이전트 묶음'],
+  // 권한 › 에이전트 자세히 (11/9): Codex 줄을 눌러 들어간 모양 (계정 · 시작 권한 · 자동 허용 · 하는 일)
+  ['settings-agent-detail', '#/settings/agents/permissions', '에이전트 자세히', ['[data-ui="대화 에이전트"]:nth-of-type(2)']],
   // 설정 › 기능 (11/27 내장 플러그인, 11/28 목록과 상세 · 켜기 · 끄기)
   ['settings-features', '#/settings/features', '기능 줄'],
   ['settings-feature-detail', '#/settings/features/flow', '기능 상세'],

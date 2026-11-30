@@ -10,6 +10,9 @@ const ROUTES: Route[] = [
   { page: 'settings' },
   { page: 'settings', part: 'latex' },
   { page: 'settings', part: 'update', pr: 101 },
+  { page: 'settings', part: 'agents', sub: 'connect' },
+  { page: 'settings', part: 'agents', sub: 'accounts' },
+  { page: 'settings', part: 'agents', sub: 'auto' },
   { page: 'about', part: 'symbols', anchor: 'tags' },
   { page: 'network' },
   { page: 'network', person: 'Ada Example' },
@@ -57,6 +60,10 @@ describe('router', () => {
   it('예전 주소는 지금 화면으로 옮긴다', () => {
     expect(parseRoute('#/r/alpha/tree')).toEqual({ page: 'map', rid: 'alpha' })
     expect(parseRoute('#/latex')).toEqual({ page: 'settings', part: 'latex' })
+    // 설정 › 에이전트는 하위 쪽 넷 (12/1): 하위가 없는 옛 주소 · 모르는 하위는 연결로
+    expect(parseRoute('#/settings/agents')).toEqual({ page: 'settings', part: 'agents', sub: 'connect' })
+    expect(parseRoute('#/settings/agents/nope')).toEqual({ page: 'settings', part: 'agents', sub: 'connect' })
+    expect(parseRoute('#/settings/agents/permissions')).toEqual({ page: 'settings', part: 'agents', sub: 'permissions' })
     // 지식 지도는 왼쪽 띠의 페이지로, 공부할 것은 지식 첫 화면으로 (10/6). 옛 꼴 view: 'map'도 같은 주소
     expect(parseRoute('#/library/map/modular-flow')).toEqual({ page: 'kmap', topic: 'modular-flow' })
     expect(href({ page: 'library', view: 'map', topic: 'x' })).toBe(href({ page: 'kmap', topic: 'x' }))

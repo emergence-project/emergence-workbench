@@ -22,7 +22,7 @@ function codexLine(s: CodexStatus | undefined): string {
 
 /**
  * "ChatGPT로 연결" 하나로 (11/8): Codex가 없으면 받고 → 로그인이 안 됐으면 브라우저 로그인.
- * 계정 페이지 Codex 「이 컴퓨터」 줄에 있다 (11/20 사용자 "옮기자": 같은 ~/.codex 로그인이라 옛 설정 › 에이전트의 연결과 한 줄로).
+ * 설정 › 에이전트 › 계정 Codex 「이 컴퓨터」 줄에 있다 (11/20 사용자 "옮기자": 같은 ~/.codex 로그인이라 옛 설정 › 에이전트의 연결과 한 줄로).
  * 서버는 시작만 하고 바로 돌려주므로 진행 중에는 상태를 1.5초마다 다시 읽는다.
  */
 export function ChatGptConnect({ onDone }: { onDone(): void }) {

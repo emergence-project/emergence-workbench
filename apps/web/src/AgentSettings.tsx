@@ -10,7 +10,9 @@ import { AgentHooks } from './AgentHooks'
 import { t, HERE } from './i18n'
 import { qk } from './queries'
 import { CopyButton, Row, when } from './SetupChecklist'
-import { AiPickRow } from './AiKeySettings'
+import { AiKeyAccounts, AiPickRow } from './AiKeySettings'
+import { ClaudeAccountsSettings } from './ClaudeAccountsSettings'
+import type { AgentSub } from './router'
 import { AgentPrefs } from './AgentPrefs'
 import { AgentAccountRoles } from './AgentAccountRoles'
 import { useAdmin } from './admin'
@@ -33,11 +35,36 @@ const MODE: Record<InstructionMode, () => string> = {
   daily: () => t('하루 한 번', 'Once a day'),
 }
 
+/** 설정 › 에이전트의 하위 쪽 이름 (왼쪽 목록의 하위 줄과 그 쪽의 제목이 함께 쓴다) */
+export const AGENT_SUB_NAME: Record<AgentSub, () => string> = {
+  connect: () => t('연결', 'Connections'),
+  accounts: () => t('계정', 'Accounts'),
+  permissions: () => t('권한', 'Permissions'),
+  auto: () => t('자동으로 하는 일', 'Automatic work'),
+}
+
 /**
- * 설정 › 에이전트 (10/16 사용자 결정 "설정에서 조절할 수 있게 하자"): 기록에 남긴 질문 · 지시를 이 맥의 Claude가 언제 하는지(질문은 10/27 피드백, 10/29부터 따로 고름).
- * 맥의 Claude는 한 번에 하나씩 하고, 노트 고침은 수정 검토로 간다(「노트에 적용」은 10/28에 없앰).
+ * 설정 › 에이전트 (12/1 사용자 결정 「에이전트 계정은 설정에서 에이전트 탭을 두고, 에이전트 탭의 하위 탭/목차에서 관리」): 하위 쪽 넷.
+ * 연결(MCP · 질문에 답할 AI) · 계정(Claude · Codex 계정, 대화 종류별 계정, 질문 답변용 키: 더하기와 고르기가 한 쪽에. 11/20 「계정 추가는 계정 화면에서, 고르기는 설정에서」를 바꿈)
+ * · 권한(대화를 맡는 에이전트 · 자동 검토) · 자동으로 하는 일. 절 안의 부품은 옮기기만 했다.
  */
-export function AgentSettings({ onSaved }: { onSaved(message: string): void }) {
+export function AgentSettings({ sub, onSaved }: { sub: AgentSub; onSaved(message: string): void }) {
+  if (sub === 'connect') return <AgentConnections onSaved={onSaved} />
+  if (sub === 'accounts') return (<>
+    <ClaudeAccountsSettings onSaved={onSaved} />
+    <ClaudeAccountsSettings kind="codex" onSaved={onSaved} />
+    <AgentAccountRoles />
+    <AiKeyAccounts onSaved={onSaved} />
+  </>)
+  if (sub === 'permissions') return <AgentPrefs onSaved={onSaved} />
+  return <AgentAuto onSaved={onSaved} />
+}
+
+/**
+ * 설정 › 에이전트 › 자동으로 하는 일 (10/16 사용자 결정 "설정에서 조절할 수 있게 하자"): 기록에 남긴 질문 · 지시를 이 맥의 Claude가 언제 하는지(질문은 10/27 피드백, 10/29부터 따로 고름).
+ * 맥의 Claude는 한 번에 하나씩 하고, 노트 고침은 수정 검토로 간다(「노트에 적용」은 10/28에 없앰). 그 아래로 앱 피드백 · 상태 알리기(터미널 세션) · 중앙 메모 · 알림.
+ */
+function AgentAuto({ onSaved }: { onSaved(message: string): void }) {
   const [s, setS] = useState<Settings | null>(null)
   const client = useQueryClient()
   const [err, setErr] = useState<string | null>(null)
@@ -47,11 +74,6 @@ export function AgentSettings({ onSaved }: { onSaved(message: string): void }) {
     api.saveAgentSettings(patch).then((v) => { setS(v); client.setQueryData(qk.agentSettings, v) }).catch((e: Error) => setErr(e.message))
   }
   return (<>
-    <AgentConnections onSaved={onSaved} />
-    <AgentPrefs onSaved={onSaved} />
-    <AgentAccountRoles />
-    <AgentHooks onSaved={onSaved} />
-    <CentralMemoSettings onSaved={onSaved} />
     <h3 className="set-h3">{t(`${HERE.onKo} 하는 일`, `On ${HERE.en}`)}</h3>
     {!s ? <p className="muted">{err ?? t('설정을 읽는 중…', 'Reading settings…')}</p> :
     <div className="set-rows" data-ui="에이전트">
@@ -89,8 +111,10 @@ export function AgentSettings({ onSaved }: { onSaved(message: string): void }) {
         </select>
       </div>}
     </div>}
-    <AgentNotify />
     {s && <AppFeedback s={s} save={save} />}
+    <AgentHooks onSaved={onSaved} />
+    <CentralMemoSettings onSaved={onSaved} />
+    <AgentNotify />
   </>)
 }
 
@@ -186,18 +210,18 @@ function AppFeedback({ s, save }: { s: Settings; save(patch: Partial<Settings>):
 /**
  * 연결 (10/21 사용자 "Codex 연결이랑 Claude 연결이랑 Claude API 연결까지 구분해서"): 에이전트마다 한 줄.
  * Claude Code · Codex는 이 앱을 MCP로 부른다: 등록됐는지와 마지막으로 부른 때, 등록 안 됐으면 명령 한 줄.
- * 질문에 답할 AI(11/8): 앱이 직접 Codex · Gemini · Claude API를 불러 질문에 답한다. 여기서는 고르기만, 연결과 키 넣기는 계정 페이지 (11/20 사용자 "옮기자").
+ * 질문에 답할 AI(11/8): 앱이 직접 Codex · Gemini · Claude API를 불러 질문에 답한다. 여기서는 고르기만, 연결과 키 넣기는 설정 › 에이전트 › 계정 (12/1, 그 전에는 계정 화면).
+ * 쪽 제목이 「연결」이라 절 제목을 따로 두지 않는다 (같은 이름을 한 화면에서 두 번 크게 쓰지 않는다).
  */
 function AgentConnections({ onSaved }: { onSaved(message: string): void }) {
   const setup = useQuery({ queryKey: qk.setup, queryFn: setupApi.get, refetchOnMount: 'always' })
-  return (<>
-    <h3 className="set-h3">{t('연결', 'Connections')}</h3>
+  return (
     <div className="setup set-rows" data-ui="에이전트 연결 묶음">
       {setup.data ? setup.data.agents.map((a) => <McpRow key={a.key} a={a} onSaved={onSaved} />)
         : <p className="muted setup-row">{setup.error?.message ?? t('읽는 중…', 'Reading…')}</p>}
       <AiPickRow onSaved={onSaved} />
     </div>
-  </>)
+  )
 }
 
 const MCP_UI: Record<SetupView['agents'][number]['key'], string> = { 'claude-desktop': 'Claude 앱 연결', 'claude-code': 'Claude Code 연결', codex: 'Codex 연결' }

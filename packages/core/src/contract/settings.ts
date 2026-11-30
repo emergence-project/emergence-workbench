@@ -105,7 +105,7 @@ export type CommonRulesBody = z.infer<typeof CommonRulesBody>
 export type CommonRulesSaved = z.infer<typeof CommonRulesSaved>
 
 /**
- * GET /settings/ai-key · PUT /settings/ai-key(키 넣기) · DELETE /settings/ai-key/:provider(키 지우기): 앱이 직접 묻는 AI의 키 (계정 페이지, 서버 aiKey.ts).
+ * GET /settings/ai-key · PUT /settings/ai-key(키 넣기) · DELETE /settings/ai-key/:provider(키 지우기): 앱이 직접 묻는 AI의 키 (설정 › 에이전트 › 계정, 서버 aiKey.ts).
  * PUT /settings/ai-key/use: 질문에 답할 AI 고르기 (설정 › 에이전트). null이면 이 컴퓨터의 claude 명령.
  * 키는 받기만 하고 돌려주지 않는다: 고른 AI와 쓰는 모델, 넣어 둔 키마다 끝 네 자만.
  */
@@ -115,7 +115,7 @@ export const AiKeyView = z.object({
   key: z.object({ provider: z.enum(AI_PROVIDERS), model: z.string(), hint: z.string() }).strict().nullable(),
   saved: z.object({ claude: z.string().nullable(), gemini: z.string().nullable() }).strict(),
 }).strict()
-/** 키 넣기 (ChatGPT는 키 없이 Codex 로그인: 계정 페이지의 Codex 「이 컴퓨터」 줄) */
+/** 키 넣기 (ChatGPT는 키 없이 Codex 로그인: 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄) */
 export const AiKeyBody = z.object({ provider: z.enum(KEY_PROVIDERS), key: z.string().trim().min(8).max(400) }).strict()
 export const AiUseBody = z.object({ provider: z.enum(AI_PROVIDERS).nullable() }).strict()
 /**

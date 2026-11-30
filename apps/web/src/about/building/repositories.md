@@ -22,9 +22,9 @@ figure: RepoMapFigure
   - 한 시간마다 개인 저장소와 맞추며 기기 정보를 올리고, 내 이름 · 소속 · 커밋 이름은 늦게 고친 쪽을 모든 컴퓨터가 따릅니다. 로그인 열쇠와 이메일은 올리지 않습니다.
   - 두 컴퓨터가 같은 파일을 고쳤으면 세 갈래로 합치고, 합칠 수 없으면 멈추고 알립니다. 지우지 않고 옆에 남깁니다.
   - 피드백이 관리자에게 가는 길은 셋입니다. 관리자 앱은 개인 저장소의 `feedback/`에 바로 올립니다. 그 밖의 앱은 피드백 화면의 「관리자에게 보내기」를 한 번 누른 뒤로 중계 서버를 거쳐 관리자 개인 저장소의 `feedback/from/`에 쌓입니다. 중계가 안 되면 피드백 파일로 내보내 메일 등으로 건네고, 관리자가 가져옵니다. 처리 기록은 관리자 쪽에서 `feedback/status.yaml`에 적고 앱이 받아 피드백 화면에 보입니다.
-- **계정.** 로그인은 레일 아래 계정 단추가 여는 계정 페이지에서만 합니다.
+- **계정.** GitHub · 구글처럼 내 작업 정보의 로그인은 레일 아래 계정 단추가 여는 계정 페이지에서, 에이전트 계정(Claude · Codex)의 로그인은 설정 › 에이전트 › 계정에서 합니다(12/1 사용자 결정).
   - GitHub: 「GitHub로 로그인」이 보여 주는 코드를 GitHub에 넣으면 됩니다. 받은 열쇠는 이 컴퓨터의 보안 저장소(맥 키체인, 윈도우는 그 사용자 계정으로 잠근 파일)에만 둡니다. 이미 있는 `gh` · 키체인 로그인도 그대로 씁니다.
-  - Claude · Codex: 이 컴퓨터의 Claude Code · Codex 로그인을 쓰고, 계정을 더 붙일 수 있습니다. 대화 종류마다 쓸 계정은 설정 › 에이전트에서 고릅니다.
+  - Claude · Codex: 이 컴퓨터의 Claude Code · Codex 로그인을 쓰고, 계정을 더 붙일 수 있습니다. 더하기와 대화 종류마다 쓸 계정 고르기는 모두 설정 › 에이전트 › 계정에 있고, 계정 페이지에는 그리로 가는 「에이전트 계정」 줄이 있습니다.
   - 구글(선택): 열쇠는 이 컴퓨터에만 두고, 화면 설정과 프로젝트 목록만 구글 드라이브의 앱 전용 공간에 둡니다. 연구 파일 내용은 보내지 않습니다. 구글 캘린더는 계정 연결이 아니라 달력의 iCal 비공개 주소로 읽고, 그 주소도 이 컴퓨터의 보안 저장소에만 둡니다(11/30).
   - 집 서버가 있으면 설정 › 기기 관리에서 다른 컴퓨터를 로그아웃시킬 수 있습니다(GitHub · 구글 로그인과 더한 계정을 뺌, 연구 파일은 남음).
 - **서버.** 관리자가 따로 돌리는 서버에 기대지 않습니다. 저장은 GitHub, 계산은 내 컴퓨터입니다.
@@ -51,9 +51,9 @@ figure: RepoMapFigure
   - Every hour each computer syncs with the personal repository and uploads its device info; your name, affiliation and commit name follow whichever computer changed them last. Sign-in keys and email are never uploaded.
   - When two computers changed the same file, it is merged three ways; when that fails, sync stops and says so. Nothing is deleted; the other copy is kept beside it.
   - Feedback reaches the maintainer in three ways. The maintainer's app pushes straight to `feedback/` in the personal repository. Other apps, after you press "Send to maintainer" once on the Feedback screen, send through the relay into `feedback/from/` in the maintainer's personal repository. When the relay is unavailable, you export a feedback file, hand it over by mail or chat, and the maintainer imports it. Handling records are written to `feedback/status.yaml` on the maintainer's side, and the app pulls them into the Feedback screen.
-- **Accounts.** You sign in only on the Account page, opened by the account button below the rail.
+- **Accounts.** Sign-ins for your own work information (GitHub, Google) are on the Account page, opened by the account button below the rail; agent accounts (Claude, Codex) sign in under Settings › Agents › Accounts (user decision, 12/1).
   - GitHub: enter the code that "Sign in with GitHub" shows on GitHub. The key is kept only in this computer's secure store (the macOS keychain; on Windows a file locked to that Windows user). An existing `gh` or keychain sign-in is used as is.
-  - Claude · Codex: the app uses this computer's Claude Code and Codex sign-ins, and you can add more accounts. Which account each kind of conversation uses is set in Settings › Agents.
+  - Claude · Codex: the app uses this computer's Claude Code and Codex sign-ins, and you can add more accounts. Adding them and choosing which account each kind of conversation uses are both in Settings › Agents › Accounts; the Account page keeps an "Agent accounts" row that goes there.
   - Google (optional): the key stays on this computer; only screen settings and the project list go to the app's private space in Google Drive. Research file contents are never sent. Google Calendar is read through the calendar's secret iCal address, not the account connection, and that address also stays only in this computer's secure storage (11/30).
   - With a home server, Settings › Devices can sign another computer out (removing GitHub and Google sign-ins and added accounts; research files stay).
 - **Servers.** Nothing depends on a server the maintainer runs. Storage is GitHub; work happens on your own computers.
