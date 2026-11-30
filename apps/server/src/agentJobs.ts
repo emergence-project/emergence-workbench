@@ -103,6 +103,8 @@ export class JobTracker {
       const agentType = str(m.subagent_type) ?? (kind === 'agent' ? lineOf(call?.input.subagent_type) : undefined)
       const command = kind === 'agent' ? undefined : lineOf(call?.input.command, 120)
       const bg = bool(m.is_backgrounded)
+      // 앞에서 도는 셸 명령은 대화의 보통 단계라 담지 않는다: 화면에 보이지 않으면서 30개 한도를 채워 끝난 하위 에이전트 줄을 밀어냈다 (11/30 검토)
+      if (kind !== 'agent' && bg === false) return []
       return [{ id, patch: {
         kind, title: lineOf(m.description) ?? lineOf(call?.input.description) ?? command ?? '', state: 'running',
         ...(agentType && { agentType }), ...(command && { command }), ...(use && { tool: use }), ...(bg !== undefined && { bg }),
@@ -184,15 +186,11 @@ function trim(list: StoredJob[]): StoredJob[] {
   return list.filter((j) => !(over > 0 && j.state !== 'running' && over-- > 0))
 }
 
-/** 허락 카드를 그 일에 잇는다: 그 id의 일, 없으면 도는 하위 에이전트가 하나뿐일 때 그것 */
+/** 허락 카드를 그 일에 잇는다: 그 id의 일만. 모르는 일이면 잇지 않는다(다른 일에 「허락 기다림」을 잘못 붙이지 않게, 11/30 검토) */
 export function askOnJob(jobs: StoredJob[] | undefined, job: string, ask: string): StoredJob[] | undefined {
   if (!jobs?.length) return jobs
-  let i = jobs.findIndex((j) => j.id === job)
-  if (i < 0) {
-    const running = jobs.flatMap((j, k) => (j.kind === 'agent' && j.state === 'running' ? [k] : []))
-    if (running.length !== 1) return jobs
-    i = running[0]!
-  }
+  const i = jobs.findIndex((j) => j.id === job)
+  if (i < 0) return jobs
   const out = [...jobs]
   out[i] = { ...out[i]!, ask }
   return out

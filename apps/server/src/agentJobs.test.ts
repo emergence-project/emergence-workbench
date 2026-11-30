@@ -78,10 +78,15 @@ describe('일 목록', () => {
     expect(jobsWire(jobs, [ask('k1', 'allow')], false)?.[0]).toEqual({ id: 'a1', kind: 'agent', title: '분석', state: 'running', started: AT })
     expect(jobsWire([], [], true)).toBeUndefined()
   })
-  it('허락 카드는 그 일에, 모르는 id면 도는 하위 에이전트가 하나뿐일 때 그것에 잇는다', () => {
+  it('앞에서 도는 셸 명령은 담지 않는다 (30개 한도를 채우지 않게)', () => {
+    const tr = new JobTracker()
+    expect(tr.see({ type: 'system', subtype: 'task_started', task_id: 'fg1', description: 'npm test', task_type: 'local_bash', is_backgrounded: false })).toEqual([])
+  })
+
+  it('허락 카드는 그 일에만, 모르는 id면 어디에도 잇지 않는다', () => {
     const jobs: StoredJob[] = [{ id: 'a1', kind: 'agent', title: '분석', state: 'running', started: AT }, { id: 'b1', kind: 'shell', title: 's', state: 'running', started: AT }]
     expect(askOnJob(jobs, 'a1', 'k1')?.[0]?.ask).toBe('k1')
-    expect(askOnJob(jobs, 'agent-raw', 'k2')?.[0]?.ask).toBe('k2')
+    expect(askOnJob(jobs, 'agent-raw', 'k2')?.[0]?.ask).toBeUndefined()
     expect(askOnJob([...jobs, { ...jobs[0]!, id: 'a2' }], 'agent-raw', 'k3')?.some((j) => j.ask === 'k3')).toBe(false)
   })
   it('프로세스가 닫히면 돌던 일은 멈춤, 목록은 오래 끝난 것부터 버린다', () => {

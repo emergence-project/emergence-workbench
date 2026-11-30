@@ -234,7 +234,9 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         ...(input.appChat && { hooks: { PostToolUse: [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }] } }),
         // 하위 에이전트 안에서 물은 허락은 그 백그라운드 일에 잇는다 (agentJobs.ts)
         canUseTool: async (tool, toolInput, o) => {
-          const job = jobs.jobFor(o?.agentID, o?.toolUseID)
+          // 일 찾기는 보여 주기만을 위한 것: 여기서 오류가 나도 허락 판정은 그대로 간다
+          let job: string | undefined
+          try { job = jobs.jobFor(o?.agentID, o?.toolUseID) } catch { job = undefined }
           const d = await input.canUseTool(tool, toolInput, job ? { job } : undefined)
           return d.allow ? { behavior: 'allow', updatedInput: toolInput } : { behavior: 'deny', message: d.message }
         },
@@ -262,7 +264,10 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         if (msg.type === 'rate_limit_event') noteClaudeLimit(input.env?.CLAUDE_CONFIG_DIR, msg.rate_limit_info)
         if (msg.type === 'assistant' && !msg.parent_tool_use_id) unread.read(msg.user_message_uuids ?? (msg.user_message_uuid ? [msg.user_message_uuid] : []))
         if (msg.type === 'assistant' && !msg.parent_tool_use_id && msg.message?.usage) context = inputOf(msg.message.usage) + (msg.message.usage.output_tokens ?? 0)
-        for (const j of jobs.see(m)) yield { type: 'job', ...j }
+        // 일 목록 읽기에서 오류가 나도 차례는 이어 간다 (보여 주기만을 위한 것)
+        let seen: ReturnType<typeof jobs.see> = []
+        try { seen = jobs.see(m) } catch { seen = [] }
+        for (const j of seen) yield { type: 'job', ...j }
         for (const e of eventsOf(msg, context)) {
           yield e
           if (e.type === 'result' && !input.inbox) done()
