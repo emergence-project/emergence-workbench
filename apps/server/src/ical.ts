@@ -274,6 +274,14 @@ function periodStart(r: Rule, start: number, k: number): number {
   return dayOf(s.y + k * r.interval, 1, 1)
 }
 
+/** 첫 주기 뒤 주기마다 회차 수가 늘 같으면 그 수, 아니면 0 (BYMONTH · BYSETPOS 등이 끼면 달마다 다르다) */
+function perPeriod(r: Rule): number {
+  if (r.byMonth || r.byMonthDay || r.bySetPos) return 0
+  if (r.freq === 'DAILY') return r.byDay ? 0 : 1
+  if (r.freq === 'WEEKLY') return r.byDay ? new Set(r.byDay.map((b) => b.wd)).size : 1
+  return 0
+}
+
 /** 주기 하나의 가장 긴 날 수 (건너뛸 때 덜 건너뛰게) */
 const periodLen = (r: Rule) => r.interval * (r.freq === 'DAILY' ? 1 : r.freq === 'WEEKLY' ? 7 : r.freq === 'MONTHLY' ? 31 : 366)
 
@@ -291,8 +299,15 @@ function* ruleDays(r: Rule, dtstart: When, endDay: number, skipTo: number): Gene
   if (dtstart.day > endDay || pastUntil(dtstart.day)) return
   yield dtstart.day
   let n = 1
-  const k0 = r.count ? 0 : Math.max(0, Math.floor((skipTo - dtstart.day) / periodLen(r)) - 1)
-  for (let k = k0; k < k0 + MAX_PERIODS; k++) {
+  const skip = Math.max(0, Math.floor((skipTo - dtstart.day) / periodLen(r)) - 1)
+  // COUNT가 있으면 회차를 세며 가야 한다: 주기마다 회차 수가 같은 규칙(매일 · 매주)만 둘째 주기부터 세어 건너뛴다
+  const per = r.count ? perPeriod(r) : 0
+  const k0 = r.count ? 0 : skip
+  for (let k = k0, i = 0; i < MAX_PERIODS; k++, i++) {
+    if (per && k === 1) {
+      const jump = Math.min(skip - 1, Math.floor((r.count! - n) / per) - 1)
+      if (jump > 0) { k += jump; n += jump * per }
+    }
     if (periodStart(r, dtstart.day, k) > endDay) return
     for (const d of periodDays(r, dtstart.day, k)) {
       if (d <= dtstart.day) continue

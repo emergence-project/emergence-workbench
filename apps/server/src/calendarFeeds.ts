@@ -69,6 +69,20 @@ export class CalendarFeeds {
     return this.serial(() => this.removeNow(id))
   }
 
+  /** 화면에 보일 이름만 바꾼다 (주소는 그대로) */
+  rename(id: string, label: string): Promise<CalendarFeed[]> {
+    return this.serial(async () => {
+      const list = this.stored()
+      const c = list.find((x) => x.id === id)
+      if (!c) throw new WorkbenchError(404, tx('그 달력이 없습니다.', 'No such calendar.'))
+      const name = cleanLabel(label)
+      if (!name) throw new WorkbenchError(400, tx('이름을 적어 주세요.', 'Enter a name.'))
+      c.label = name
+      this.save(list)
+      return this.list()
+    })
+  }
+
   private serial<T>(f: () => Promise<T>): Promise<T> {
     const run = this.queue.then(f, f)
     this.queue = run.catch(() => undefined)
@@ -85,7 +99,7 @@ export class CalendarFeeds {
     let id = randomBytes(4).toString('hex')
     while (list.some((c) => c.id === id)) id = randomBytes(4).toString('hex')
     await this.secrets.set(secretKey(id), url)
-    const name = (label ?? '').replace(/\s+/g, ' ').trim().slice(0, 80) || cal.name?.slice(0, 80) || host
+    const name = cleanLabel(label ?? '') || cal.name?.slice(0, 80) || host
     this.save([...list, { id, label: name, host, added: new Date(this.now()).toISOString() }])
     this.cache.set(id, { at: this.now(), text })
     return this.list()
@@ -159,6 +173,9 @@ export class CalendarFeeds {
     return text
   }
 }
+
+/** 달력 이름: 빈칸을 하나로, 80자까지 */
+const cleanLabel = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, 80)
 
 /** webcal:// → https://, https만 받는다 (주소가 비밀값이라 평문 http로 보내지 않는다) */
 export function normalizeFeedUrl(input: string): string {

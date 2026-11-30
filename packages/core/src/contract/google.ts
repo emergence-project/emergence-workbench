@@ -87,6 +87,8 @@ export const GoogleRestored = z.object({ ok: z.literal(true), restored: z.number
 export const GoogleClientBody = z.object({ clientId: z.string(), clientSecret: z.string() })
 /** POST /google/calendars: iCal 주소와 (적으면) 이름 */
 export const CalendarFeedBody = z.object({ url: z.string().max(2000), label: z.string().max(200).optional() })
+/** PATCH /google/calendars/:id: 화면에 보일 이름 */
+export const CalendarRenameBody = z.object({ label: z.string().max(200) })
 
 export type GoogleStatus = z.infer<typeof GoogleStatus>
 export type GoogleEvent = z.infer<typeof GoogleEvent>

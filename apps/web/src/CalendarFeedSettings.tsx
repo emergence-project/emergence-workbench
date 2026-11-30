@@ -4,6 +4,7 @@ import { Dialog } from './dialogs'
 import { flash } from './flash'
 import { Icon } from './icons'
 import { t } from './i18n'
+import { href } from './router'
 
 /** 한 일 달력의 「구글 캘린더 연결」이 여는 주소 (계정 › 구글의 이 줄로 내려와 넣기 창을 연다) */
 export const CALENDAR_HASH = '#/account/calendar'
@@ -16,6 +17,7 @@ export const CALENDAR_HASH = '#/account/calendar'
 export function CalendarFeedSettings({ googleConnected }: { googleConnected: boolean }) {
   const [feeds, setFeeds] = useState<CalendarFeed[] | null>(null)
   const [adding, setAdding] = useState(false)
+  const [renaming, setRenaming] = useState<CalendarFeed | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const row = useRef<HTMLDivElement>(null)
 
@@ -25,7 +27,12 @@ export function CalendarFeedSettings({ googleConnected }: { googleConnected: boo
       if (!live) return
       setFeeds(r.calendars)
       // 한 일 달력의 「구글 캘린더 연결」로 왔으면 이 줄을 보이고, 아직 없으면 넣기 창을 연다
-      if (location.hash === CALENDAR_HASH) { row.current?.scrollIntoView({ block: 'center' }); if (!r.calendars.length) setAdding(true) }
+      if (location.hash === CALENDAR_HASH) {
+        row.current?.scrollIntoView({ block: 'center' })
+        if (!r.calendars.length) setAdding(true)
+        // 한 번만: 새로 고침해도 창이 다시 열리지 않게 주소를 계정으로 되돌린다 (화면 이동은 없다)
+        history.replaceState(history.state, '', href({ page: 'account' }))
+      }
     }, (e: Error) => { if (live) setErr(e.message) })
     return () => { live = false }
   }, [])
@@ -59,7 +66,10 @@ export function CalendarFeedSettings({ googleConnected }: { googleConnected: boo
               ? <span className="g-err">{t('이 컴퓨터에 주소가 없습니다. 제거하고 다시 추가해 주세요.', 'This computer has no address for it. Remove it and add it again.')}</span>
               : t(`${f.host} · 주소 저장됨`, `${f.host} · address saved`)}</div>
           </div>
-          <button className="icon-btn" data-tip={t('제거', 'Remove')} aria-label={t(`제거 — ${f.label}`, `Remove: ${f.label}`)} onClick={() => remove(f)}>{Icon.x}</button>
+          <div className="g-actions">
+            <button className="icon-btn" data-ui="달력 이름 수정" data-tip={t('이름 수정', 'Rename')} aria-label={t(`이름 수정 — ${f.label}`, `Rename: ${f.label}`)} onClick={() => setRenaming(f)}>{Icon.pencil}</button>
+            <button className="icon-btn" data-tip={t('제거', 'Remove')} aria-label={t(`제거 — ${f.label}`, `Remove: ${f.label}`)} onClick={() => remove(f)}>{Icon.x}</button>
+          </div>
         </div>
       ))}
       {err && <p className="g-err" role="alert">{err}</p>}
@@ -67,7 +77,31 @@ export function CalendarFeedSettings({ googleConnected }: { googleConnected: boo
         setFeeds(list); setAdding(false)
         flash(t('달력을 추가했습니다. 홈의 한 일 달력에 일정이 겹쳐 보입니다.', 'Calendar added. Its events now show on the Home activity calendar.'))
       }} />}
+      {renaming && <RenameFeedDialog feed={renaming} onClose={() => setRenaming(null)} onDone={(list) => { setFeeds(list); setRenaming(null); flash(t('달력 이름을 바꿨습니다.', 'Calendar renamed.')) }} />}
     </>
+  )
+}
+
+/** 달력 이름 수정 창 (주소는 그대로) */
+function RenameFeedDialog({ feed, onClose, onDone }: { feed: CalendarFeed; onClose(): void; onDone(list: CalendarFeed[]): void }) {
+  const [label, setLabel] = useState(feed.label)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const save = async () => {
+    setBusy(true); setError('')
+    try { onDone((await googleApi.renameCalendar(feed.id, label.trim())).calendars) } catch (e) { setError(e instanceof Error ? e.message : String(e)); setBusy(false) }
+  }
+  return (
+    <Dialog title={t('달력 이름 수정', 'Rename calendar')} ui="달력 이름 수정" onClose={onClose} footer={<>
+      <span className="sp" />
+      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
+      <button className="btn primary" disabled={busy || !label.trim() || label.trim() === feed.label} onClick={() => void save()}>{t('저장', 'Save')}</button>
+    </>}>
+      <label className="field"><span>{t('이름', 'Name')}</span>
+        <input value={label} autoFocus autoComplete="off" onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && label.trim() && !busy) void save() }} /></label>
+      <p className="setup-desc">{t(`${feed.host}의 주소는 그대로입니다. 한 일 달력의 일정 툴팁에 이 이름이 보입니다.`, `The address on ${feed.host} stays the same. This name shows in the event tooltips on the activity calendar.`)}</p>
+      {error && <p className="error-text">{error}</p>}
+    </Dialog>
   )
 }
 
