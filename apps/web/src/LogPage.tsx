@@ -7,7 +7,7 @@ import { MemoList } from './memo'
 import { reviewStatusLabel } from './reviewStatus'
 import { revealComment } from './Comments'
 import { recordRoute, SIDE_KINDS } from './recordsPanelHelpers'
-import { isRecordPlace, RecordBoard, stampOf, TASK_KIND, useBoardState, type BoardExtra, type BoardKind } from './RecordBoard'
+import { isRecordPlace, RecordBoard, stampOf, INSTRUCTION_KIND, useBoardState, type BoardExtra, type BoardKind } from './RecordBoard'
 import { RecordComposer } from './RecordsPanel'
 import { go } from './router'
 import { splitJudge } from './taskView'
@@ -29,8 +29,8 @@ function useJournalEdit(rapi: ResearchApi, reload: () => Promise<unknown>, onSav
 }
 
 const NO_FILES: RecordFile[] = []
-/** 기록 화면 필터의 종류: 오른쪽 기록 칸의 셋과 맡긴 일 (11/29 결정 「기록 화면도 목록 하나로」) */
-const WIDE_KINDS: readonly BoardKind[] = [...SIDE_KINDS, TASK_KIND]
+/** 기록 화면 필터의 종류: 오른쪽 기록 칸의 셋과 지시 (11/29 결정 「기록 화면도 목록 하나로」, 11/30 「안 A」로 맡긴 일 → 지시) */
+const WIDE_KINDS: readonly BoardKind[] = [...SIDE_KINDS, INSTRUCTION_KIND]
 const readKinds = () => { try { return filterKinds(localStorage.getItem(WORK_FILTER_KEY.records), WIDE_KINDS) } catch { return [...WIDE_KINDS] } }
 const forgetKinds = () => { try { localStorage.removeItem(WORK_FILTER_KEY.records) } catch { /* 저장소를 쓸 수 없으면 남은 값도 없다. */ } }
 
@@ -63,7 +63,7 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
   const past = entries.filter((e) => !(e.kind === 'todo' && !e.done))
   // 오른쪽 사이드바의 넓게 보기 · 할 일 목록 › · 첫 화면 할 일이 고른 종류와 곳으로 연다 (한 번만 읽고 지운다)
   const board = useBoardState(() => ({ kinds: readKinds(), place: peekRecordPlace() }))
-  const { setKinds, setPlace } = board
+  const { setKinds, setPlace, setEndOnly } = board
   useEffect(() => { forgetKinds(); clearRecordPlace() }, [])
   useEffect(() => {
     const kinds = (e: Event) => { setKinds(new Set(filterKinds((e as CustomEvent<string>).detail, WIDE_KINDS))); forgetKinds() }
@@ -75,8 +75,8 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
   // 검색에서 고른 보관 기록 (11/29): 「보관」은 종류를 거르지 않을 때만 보이므로 필터를 푼다
   const archivedWant = useArchivedReveal()
   useEffect(() => {
-    if (archivedWant && archivedWant.rid === rid) setKinds((current) => current.size === WIDE_KINDS.length ? current : new Set(WIDE_KINDS))
-  }, [archivedWant, rid, setKinds])
+    if (archivedWant && archivedWant.rid === rid) { setKinds((current) => current.size === WIDE_KINDS.length ? current : new Set(WIDE_KINDS)); setEndOnly(false) }
+  }, [archivedWant, rid, setKinds, setEndOnly])
   const { tasks, diagnostics, loaded: tasksLoaded, error: tasksError, reload: reloadTasks } = useTasks(rid)
   const [dialog, setDialog] = useState<TaskDraft | null>(null)
   // 결정 필요 · 확인만 (11/23 시안 turn-split): 종결 조건을 통과한 결과는 승인만 남아 옅은 줄로 내가 답할 것 맨 아래에 (11/30 묶음 머리 없이 한 목록)
@@ -151,8 +151,8 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
             {recordsError && <div className="banner danger" role="alert">{recordsError}</div>}
             {/* 일지를 받지 못하면 그 줄만 조용히 빠져 기록이 적어 보였다 (11/21) */}
             {journalError && <div className="banner danger" role="alert">{t(`일지를 읽지 못해 일지의 기록이 빠져 있습니다: ${journalError}`, `The journal could not be read, so its entries are missing: ${journalError}`)}</div>}
-            {/* 맡긴 일을 받지 못하면 없는 것으로 보였다 (11/27) */}
-            {tasksError && <div className="banner danger" role="alert">{t(`맡긴 일을 읽지 못해 맡긴 일이 빠져 있습니다: ${tasksError}`, `Delegated tasks could not be read, so they are missing: ${tasksError}`)}</div>}
+            {/* 지시 파일을 받지 못하면 없는 것으로 보였다 (11/27) */}
+            {tasksError && <div className="banner danger" role="alert">{t(`지시 파일(workbench/tasks)을 읽지 못해 종결 조건이 있는 지시가 빠져 있습니다: ${tasksError}`, `Instruction files (workbench/tasks) could not be read, so instructions with completion criteria are missing: ${tasksError}`)}</div>}
             <TaskDiagnostics diagnostics={diagnostics} />
           </>}
           footer={(filtered, place) => <>

@@ -6,12 +6,16 @@ const record = (id: string, kind: CommentEntry['kind'] = '메모', rest: Partial
 const file = (target: string, comments: CommentEntry[]): RecordFile => ({ target, title: `${target} 제목`, hash: `${target}-hash`, comments })
 
 describe('filterKinds (기록 화면을 종류 하나로 열기)', () => {
-  const all = ['메모', '할 일', '질문', '맡긴 일'] as const
+  const side = ['메모', '할 일', '질문'] as const
+  // 넓은 기록 화면 (11/30 안 A): 맡긴 일이 기록 종류 지시로 합쳐 지시가 따로 있다
+  const all = [...side, '지시'] as const
   it('one kind opens with only that kind; all, empty or unknown values open every kind', () => {
     expect(filterKinds('할 일', all)).toEqual(['할 일'])
-    expect(filterKinds('맡긴 일', all)).toEqual(['맡긴 일'])
-    expect(filterKinds('지시', all)).toEqual(['질문'])
-    for (const value of [null, '', '전체', '판단', ' 메모']) expect(filterKinds(value, all)).toEqual([...all])
+    expect(filterKinds('지시', all)).toEqual(['지시'])
+    for (const value of [null, '', '전체', '판단', '맡긴 일', ' 메모']) expect(filterKinds(value, all)).toEqual([...all])
+  })
+  it('지시 종류가 없는 목록(오른쪽 기록 칸)에서는 지시가 질문으로 열린다', () => {
+    expect(filterKinds('지시', side)).toEqual(['질문'])
   })
 })
 

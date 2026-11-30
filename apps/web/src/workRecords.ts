@@ -9,7 +9,8 @@ export type { RecordFilter } from './recordLabels'
 export const WORK_FILTER_KEY = { records: 'rw-records-filter' } as const
 /** 넘겨받은 값을 기록 화면 필터의 종류로: 종류 하나면 그것만, 아니면(전체 · 빈 값) 모두. 예전 지시는 질문과 함께 거른다 */
 export function filterKinds<K extends string>(value: string | null, all: readonly K[]): K[] {
-  const kind = value === '지시' ? '질문' : value
+  // 지시 종류가 없는 목록(오른쪽 기록 칸)에서는 지시 기록이 질문에 들어 있다
+  const kind = value === '지시' && !all.some((k) => k === '지시') ? '질문' : value
   const found = all.find((k) => k === kind)
   return found ? [found] : [...all]
 }

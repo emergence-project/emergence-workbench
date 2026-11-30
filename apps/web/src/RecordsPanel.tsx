@@ -9,7 +9,7 @@ import { onListKey } from './listInput'
 import { go } from './router'
 import { useHighlightColor } from './ui'
 import { classifiedRecordCount, inSideKinds, isDoneRecord, recordRoute, SIDE_KINDS, type PanelFilter } from './recordsPanelHelpers'
-import { RecordBoard, TASK_KIND, useBoardState, type BoardKind } from './RecordBoard'
+import { RecordBoard, INSTRUCTION_KIND, useBoardState, type BoardKind } from './RecordBoard'
 import { flash } from './flash'
 import type { RecordPlaceOf } from './RecordList'
 import { recordWrites, useRecordActions } from './useRecordActions'
@@ -24,7 +24,7 @@ import { useRecords } from './projectQueries'
 import { RecordArchive, useArchivedReveal } from './RecordArchive'
 
 /** 넓게 보기로 넘어갈 때의 종류 필터: 하나만 골랐으면 그 종류, 아니면 전체 */
-const tabFilter = (kinds: ReadonlySet<BoardKind>): PanelFilter => { const [only] = kinds; return kinds.size === 1 && only !== TASK_KIND ? only! : '전체' }
+const tabFilter = (kinds: ReadonlySet<BoardKind>): PanelFilter => { const [only] = kinds; return kinds.size === 1 && only !== INSTRUCTION_KIND ? only! : '전체' }
 const CLASSIFY_TIP = t('Claude(작은 모델)가 분류 전 기록을 메모 · 할 일 · 질문으로 나눕니다', 'Claude (a small model) sorts unsorted records into memos, to-dos, and questions')
 // Keep a pending target disabled even when its sidebar unmounts and opens again.
 const classifying = new Set<string>()

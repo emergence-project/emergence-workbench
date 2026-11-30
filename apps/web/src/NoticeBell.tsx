@@ -48,7 +48,7 @@ export interface Notice {
 }
 
 const KIND_NAME: Record<Kind, string> = {
-  question: t('질문', 'Question'), order: t('지시', 'Instruction'), task: t('맡긴 일', 'Delegated task'), edit: t('수정 검토', 'Edit review'), flow: t('흐름', 'Flow'),
+  question: t('질문', 'Question'), order: t('지시', 'Instruction'), task: t('지시 결과', 'Instruction result'), edit: t('수정 검토', 'Edit review'), flow: t('흐름', 'Flow'),
   chat: t('대화', 'Conversation'), feedback: t('피드백', 'Feedback'), update: t('업데이트', 'Update'), error: t('오류', 'Error'),
   check: t('점검', 'Check'), repo: t('저장소', 'Repository'), about: t('소개', 'About'), person: t('추천', 'Suggestion'), answer: t('답', 'Answer'), archive: t('보관', 'Archive'),
 }
@@ -109,7 +109,7 @@ export function noticesOf({ chats = [], feedback = [], errors = [], records = []
       open: () => go(r.rid === LIBRARY_RID ? (concept ? { page: 'library', topic: concept } : { page: 'library' }) : { page: 'records', rid: r.rid }) })
   }
   const counted: [Kind, Record<string, number> | undefined, (n: number) => string, (rid: string) => void][] = [
-    ['task', issues?.tasks, (n) => t(`판단을 기다리는 맡긴 일 ${n}개`, `${n} delegated task(s) awaiting your decision`), (rid) => go({ page: 'records', rid })],
+    ['task', issues?.tasks, (n) => t(`판단을 기다리는 지시 ${n}개`, `${n} instruction(s) awaiting your decision`), (rid) => go({ page: 'records', rid })],
     ['edit', issues?.edits, (n) => t(`검토할 노트 수정 ${n}개`, `${n} note edit(s) to review`), (rid) => go({ page: 'edits', rid })],
     ['flow', issues?.problems, (n) => t(`결정을 기다리는 흐름 ${n}개`, `${n} flow(s) awaiting your decision`), (rid) => go({ page: 'problems', rid })],
   ]

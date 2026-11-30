@@ -153,7 +153,7 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
   const scan = useTaskScan(rid)
   const tasks = scan.data?.tasks
   // 받지 못했으면 「읽는 중…」에 머물지 않고 이유를 보인다 (11/21)
-  const reading = scan.error ? t(`맡긴 일을 읽지 못했습니다: ${scan.error.message}`, `Could not read delegated work: ${scan.error.message}`) : t('읽는 중…', 'Loading…')
+  const reading = scan.error ? t(`지시 파일을 읽지 못했습니다: ${scan.error.message}`, `Could not read the instruction files: ${scan.error.message}`) : t('읽는 중…', 'Loading…')
   const overviewQ = useTopicsOverview(rid)
   const overview = overviewQ.data
   const { entries, loaded, error: journalError } = useJournal(rapi)
@@ -184,7 +184,7 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
 
       <section className="info-sec" data-ui="내 차례">
         <h2>{t('내 차례', 'Your turn')} {tasks && turnRows.length ? <TurnCounts decide={decideN} confirm={judge.confirm.length} /> : <span className="muted">{tasks ? 0 : '…'}</span>}{turnRows.length > 0 && toWork}</h2>
-        {!tasks ? <p className="muted">{reading}</p> : !turnRows.length ? <p className="muted">{t('판단을 기다리는 맡긴 일 · 흐름 · 에이전트의 질문이 없습니다', 'No delegated work, flow or agent question is waiting for you')}</p> : (
+        {!tasks ? <p className="muted">{reading}</p> : !turnRows.length ? <p className="muted">{t('판단을 기다리는 지시 · 흐름 · 에이전트의 질문이 없습니다', 'No instruction, flow or agent question is waiting for you')}</p> : (
           <ul className="info-list">
             {turnRows.slice(0, TURN_ROWS).map((x) => (
               <li key={x.key} className={x.approve ? 'info-confirm' : undefined} data-ui={x.approve ? '확인만 줄' : undefined}><button className="info-row" onClick={x.open}>
@@ -197,10 +197,10 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
       </section>
 
       <section className="info-sec" data-ui="맡긴 일 수">
-        <h2>{t('맡긴 일', 'Delegated work')} <span className="muted">{tasks ? tasks.length : '…'}</span>{toWork}</h2>
+        <h2>{t('지시', 'Instructions')} <span className="muted">{tasks ? tasks.length : '…'}</span>{toWork}</h2>
         {tasks && (tasks.length
           ? <p className="info-line">{TASK_GROUPS.map((g) => ({ g, n: tasks.filter((x) => (g.states as readonly string[]).includes(x.state)).length })).filter((x) => x.n > 0).map((x) => <span key={x.g.title}>{x.g.title} <b>{x.n}</b></span>)}</p>
-          : <p className="muted">{t('맡긴 일이 없습니다', 'No delegated work')}</p>)}
+          : <p className="muted">{t('종결 조건이 있는 지시가 없습니다', 'No instructions with completion criteria')}</p>)}
       </section>
 
       <section className="info-sec" data-ui="주제 진행">
