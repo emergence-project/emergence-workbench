@@ -468,6 +468,7 @@
         ],
         "seams": [
           "apps/server/src/agentRunner.ts",
+          "apps/server/src/centralOpen.ts",
           "apps/server/src/routes/about.ts",
           "scripts/agent-about.mjs"
         ]
@@ -691,6 +692,25 @@
       "verdict": "watch",
       "note": "새로 생겨 자료 없음. 「저장」을 눌러야 적용되는 창 안의 켬 · 끔(잠그기 등)만 체크 상자로 남는다",
       "toCode": "check-design.mjs가 설정 화면 파일의 input type=checkbox · 「켜기 · 끄기」 버튼을 잡기"
+    },
+    {
+      "id": "central-rules-table",
+      "rule": "중앙이 스스로 하는 것과 사용자에게 남기는 것은 한 표(centralRules.ts)에 두고, 중앙 안내와 하위 대화 안내의 그 부분은 표에서 만든다",
+      "where": "apps/server/src/centralRules.ts, centralBrief.ts, agentPrompts.ts",
+      "kind": "process",
+      "audience": "uses",
+      "enforce": "prompt",
+      "since": "2026-11-30",
+      "why": "중앙 안내 · 크리티컬 목록 · 의도 장부가 서로 달라 중앙이 그때그때 다르게 움직였다 (11/30 사용자 피드백)",
+      "measure": {
+        "touch": [
+          "apps/server/src/centralRules.ts"
+        ]
+      },
+      "gauge": "중앙이 표와 다르게 움직였다는 피드백 수 (허락 · 합치기 · 승인 전달 · 새 대화 열기)",
+      "review": "2026-12-30",
+      "verdict": "watch",
+      "note": "새로 생겨 자료 없음. 표는 안내일 뿐이고 막는 것은 판정(agentPolicy.ts · critical.ts)이다. 고위험 PR은 11/30 바뀐 규칙(#874)대로 독립 검토 · PR 설명 · 사용자 브리핑 뒤 사용자가 승인하면 합친다(표의 합치기 줄, HIGH_RISK는 CLAUDE.md 목록과 같게 시험이 본다). 승인 없이 합치는 것을 막는 코드는 아직 없다"
     }
   ]
 }

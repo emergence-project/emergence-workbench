@@ -9,6 +9,7 @@ import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChats'
 import { APP_CHECKS, APP_MERGE, APP_SUBMIT, clip, EXPLORE_AGENT, FEEDBACK_ANSWER, HELP_TOOL, PLAN_TOOL, scopeDir } from './agentPolicy.js'
 import type { FeedbackListItem } from './feedback.js'
 import { t } from './i18n.js'
+import { kidRules, MOCKUP_WAIT } from './centralRules.js'
 import { uiFileOf } from './agentUiFiles.js'
 
 // ---------- 안내 (대화를 열 때 한 번, 짧게) ----------
@@ -72,7 +73,8 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
     `Do not edit the feedback files. Record the handling with ${FEEDBACK_ANSWER}: state, a note whose first line is one of the fixed answer phrases, understood, cause, and clean (the corrected sentence); ask when the user must decide; miss and lesson when redoing a revision request; replies for unanswered comments. For a fix, call it after ${APP_CHECKS} shows CI green, with after = the screen picture name from scripts/shots/screens.mjs that shows the change, so the app saves the 전/후 pictures. When you made mockups for the user to choose from, pass their names as mockups (on the handling, or replies[].mockups on a reply) instead of only writing the path: the feedback screen shows them as pictures the user can page through and decide on. When the user asks to take off mockups that will not be used, pass their names as dropMockups (it never touches pictures, the user\'s text, verdicts or comments).`,
   )
   // 중앙이 연 하위 대화 (11/18): 중앙이 끝남 · CI · 합쳐짐에 저절로 깨어 이어 받으므로, 「나중에 하겠다」로 끝내지 않는다
-  if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
+  // 중앙이 연 앱 고치기 · 피드백 대화는 중앙의 표(centralRules.ts)에서 하위 대화 몫도 읽는다 (11/30: 고위험 PR은 사용자가 합침 · 화면은 시안을 보이고 진행을 기다림, 그때는 이 차례에 끝내지 않아도 된다)
+  if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn, ${MOCKUP_WAIT}. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF, ...kidRules(), ...(o.place ? [placeBrief(o.place)] : []))
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. Write to the user in Korean, briefly: result first.`)
   return lines.join('\n')

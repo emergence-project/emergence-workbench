@@ -37,18 +37,19 @@ export function registerReviewTools(server: McpServer, post: (url: string, paylo
   })
   server.registerTool('decision_add', {
     title: 'Add to the intent ledger',
-    description: 'Add a lasting decision of the user to the intent ledger, in the user\'s own words (verbatim, Korean as said), with the conversation it came from. Entries are never deleted: when the user changes a decision, add the new words with replaces = the old entry number, and the old one is marked superseded (대체됨). Not for task progress or your own conclusions.',
+    description: 'Add a lasting decision of the user to the intent ledger, in the user\'s own words (verbatim, Korean as said), with the conversation it came from. Entries are never deleted: when the user changes a decision, add the new words with replaces = the old entry number, and the old one is marked superseded (대체됨); when the user says one no longer holds without a new rule, add those words with ends = the old entry number, and it is marked ended (끝남). Replaced and ended entries drop out of the ledger you see. Not for task progress or your own conclusions.',
     inputSchema: {
       words: z.string().min(1).max(2000).describe('The user\'s words, verbatim'),
       source: z.string().min(1).max(100).describe('The conversation id where the user said it'),
       date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('When the user said it (default today)'),
       replaces: z.number().int().min(1).optional().describe('Number of the entry this decision replaces'),
+      ends: z.number().int().min(1).optional().describe('Number of the entry these words end (no longer the standard, no new rule). Not together with replaces'),
     },
     annotations: write,
   }, async (a) => {
     const r = await post('/api/agent-central/decisions', a)
     if (!r.ok) return r.error
     const items = CentralDecisions.parse(r.body).items
-    return text(`Added as ${items[items.length - 1]?.n ?? '?'}. ${items.filter((x) => !x.superseded).length} decisions in force.`)
+    return text(`Added as ${items[items.length - 1]?.n ?? '?'}. ${items.filter((x) => !x.superseded && !x.ended && x.ends === undefined).length} decisions in force.`)
   })
 }
