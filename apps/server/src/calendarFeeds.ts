@@ -19,6 +19,8 @@ import { t as tx } from './i18n.js'
 const FILE = 'calendars.yaml'
 const secretKey = (id: string) => `calendar-feed-${id}`
 const FRESH_MS = 5 * 60_000
+/** 받지 못한 달력은 이만큼 다시 묻지 않는다: 주간 달력을 넘길 때마다 20초씩 기다리지 않게 */
+const RETRY_MS = 60_000
 const MAX_BYTES = 10 * 1024 * 1024
 const TIMEOUT_MS = 20_000
 
@@ -29,6 +31,9 @@ export type FetchLike = typeof fetch
 export class CalendarFeeds {
   private readonly file: string
   private readonly cache = new Map<string, { at: number; text: string }>()
+  private readonly failures = new Map<string, { at: number; error: Error }>()
+  /** 넣기 · 빼기는 하나씩: 동시에 넣으면 목록 파일을 서로 덮는다 */
+  private queue: Promise<unknown> = Promise.resolve()
 
   constructor(configDir: string, private readonly secrets: SecretStore, private readonly fetchImpl: FetchLike = fetch) {
     this.file = path.join(configDir, FILE)
@@ -55,7 +60,21 @@ export class CalendarFeeds {
   get count(): number { return this.stored().length }
 
   /** 주소를 한 번 받아 iCal 달력인지 확인하고 넣는다. 이름이 없으면 달력의 이름(X-WR-CALNAME), 그것도 없으면 호스트 */
-  async add(input: string, label?: string): Promise<CalendarFeed[]> {
+  add(input: string, label?: string): Promise<CalendarFeed[]> {
+    return this.serial(() => this.addNow(input, label))
+  }
+
+  remove(id: string): Promise<CalendarFeed[]> {
+    return this.serial(() => this.removeNow(id))
+  }
+
+  private serial<T>(f: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(f, f)
+    this.queue = run.catch(() => undefined)
+    return run
+  }
+
+  private async addNow(input: string, label?: string): Promise<CalendarFeed[]> {
     const url = normalizeFeedUrl(input)
     const list = this.stored()
     for (const c of list) if ((await this.secrets.get(secretKey(c.id))) === url) throw new WorkbenchError(409, tx('이미 넣은 달력 주소입니다.', 'This calendar address is already added.'))
@@ -71,12 +90,13 @@ export class CalendarFeeds {
     return this.list()
   }
 
-  async remove(id: string): Promise<CalendarFeed[]> {
+  private async removeNow(id: string): Promise<CalendarFeed[]> {
     const list = this.stored()
     if (!list.some((c) => c.id === id)) throw new WorkbenchError(404, tx('그 달력이 없습니다.', 'No such calendar.'))
     await this.secrets.remove(secretKey(id))
     this.save(list.filter((c) => c.id !== id))
     this.cache.delete(id)
+    this.failures.delete(id)
     return this.list()
   }
 
@@ -105,11 +125,19 @@ export class CalendarFeeds {
   private async text(id: string): Promise<string> {
     const hit = this.cache.get(id)
     if (hit && Date.now() - hit.at < FRESH_MS) return hit.text
-    const url = await this.secrets.get(secretKey(id))
-    if (!url) throw new WorkbenchError(409, tx('이 컴퓨터에 이 달력의 주소가 없습니다. 제거하고 다시 넣어 주세요.', 'This computer has no address for this calendar. Remove it and add it again.'))
-    const text = await this.download(url)
-    this.cache.set(id, { at: Date.now(), text })
-    return text
+    const failed = this.failures.get(id)
+    if (failed && Date.now() - failed.at < RETRY_MS) throw failed.error
+    try {
+      const url = await this.secrets.get(secretKey(id))
+      if (!url) throw new WorkbenchError(409, tx('이 컴퓨터에 이 달력의 주소가 없습니다. 제거하고 다시 넣어 주세요.', 'This computer has no address for this calendar. Remove it and add it again.'))
+      const text = await this.download(url)
+      this.cache.set(id, { at: Date.now(), text })
+      this.failures.delete(id)
+      return text
+    } catch (e) {
+      this.failures.set(id, { at: Date.now(), error: e instanceof Error ? e : new Error(String(e)) })
+      throw e
+    }
   }
 
   /** 주소에서 달력 글을 받는다. 오류 글에 주소를 넣지 않는다 */
@@ -136,7 +164,8 @@ export function normalizeFeedUrl(input: string): string {
   const s = input.trim().replace(/^webcals?:\/\//i, 'https://')
   let u: URL
   try { u = new URL(s) } catch { throw new WorkbenchError(400, tx('주소 모양이 아닙니다. https://로 시작하는 iCal 주소를 넣어 주세요.', 'Not an address. Enter an iCal address that starts with https://.')) }
-  if (u.protocol !== 'https:' || !u.hostname || s.length > 2000) throw new WorkbenchError(400, tx('https://로 시작하는 iCal 주소만 넣을 수 있습니다.', 'Only iCal addresses that start with https:// can be added.'))
+  // 길이는 고친 주소로 잰다: 한글 등은 %XX로 늘어난다 (키체인 한 줄에 넣는다)
+  if (u.protocol !== 'https:' || !u.hostname || u.href.length > 2000) throw new WorkbenchError(400, tx('https://로 시작하는 iCal 주소만 넣을 수 있습니다.', 'Only iCal addresses that start with https:// can be added.'))
   return u.href
 }
 

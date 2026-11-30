@@ -35,6 +35,8 @@ describe('달력 주소', () => {
     expect(normalizeFeedUrl(' webcal://calendar.google.com/a/basic.ics ')).toBe('https://calendar.google.com/a/basic.ics')
     expect(() => normalizeFeedUrl('http://calendar.google.com/a.ics')).toThrow(/https/)
     expect(() => normalizeFeedUrl('not a url')).toThrow()
+    // 길이는 %XX로 늘어난 주소로 잰다
+    expect(() => normalizeFeedUrl(`https://calendar.google.com/${'가'.repeat(300)}.ics`)).toThrow(/https/)
   })
 
   it('넣기 전에는 일정이 없고 「연결」 안내만', async () => {
@@ -92,6 +94,11 @@ describe('달력 주소', () => {
     const r = await feeds.events('2026-11-29', '2026-12-05')
     expect(r.events.map((e) => e.title)).toEqual(['세미나'])
     expect(r.failed).toEqual([{ label: '내 달력', error: expect.stringContaining('404') }])
+    // 받지 못한 달력은 1분 동안 다시 묻지 않는다 (주간 달력을 넘길 때마다 기다리지 않게)
+    let asked = 0
+    ;(feeds as unknown as { fetchImpl: typeof fetch }).fetchImpl = (async () => { asked++; return new Response('', { status: 404 }) }) as typeof fetch
+    expect((await feeds.events('2026-11-29', '2026-12-05')).failed).toHaveLength(1)
+    expect(asked).toBe(0)
   })
 
   it('이 컴퓨터의 보안 저장소에 주소가 없으면 missing으로 보이고 다시 넣으라고 알린다', async () => {

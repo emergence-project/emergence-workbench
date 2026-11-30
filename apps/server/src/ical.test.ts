@@ -115,4 +115,23 @@ describe('iCal 읽기', () => {
     const ics = cal(ev('a', 'SUMMARY:매시', 'DTSTART:20261201T090000', 'RRULE:FREQ=HOURLY'), ['garbage line'], ev('b', 'SUMMARY:날짜 없음', 'DTSTART:oops'))
     expect(read(ics, '2026-12-01', '2026-12-02')).toEqual(['2026-12-01 09:00-09:00 매시'])
   })
+
+  it('일광 절약으로 건너뛴 없는 시각(02:30)은 건너뛰기 전의 시차로 03:30이 된다', () => {
+    const ics = cal(ev('a', 'SUMMARY:없는 시각', 'DTSTART;TZID=America/New_York:20260308T023000', 'DTEND;TZID=America/New_York:20260308T033000'))
+    // 03:30 EDT = 07:30Z = 서울 16:30
+    expect(read(ics, '2026-03-08', '2026-03-08')).toEqual(['2026-03-08 16:30-16:30 없는 시각'])
+  })
+
+  it('시작 날은 반복 규칙에 맞지 않아도 첫 회로 센다 (COUNT에 든다)', () => {
+    const ics = cal(ev('a', 'SUMMARY:월요일', 'DTSTART;VALUE=DATE:20261202', 'RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=2'))
+    expect(read(ics, '2026-11-29', '2026-12-20')).toEqual(['2026-12-02 월요일', '2026-12-07 월요일'])
+  })
+
+  it('깨진 일정 하나(엄청난 길이)는 건너뛰거나 잘라도 같은 달력의 다른 일정은 보인다', () => {
+    const ics = cal(
+      ev('a', 'SUMMARY:깨짐', 'DTSTART;VALUE=DATE:20240101', 'DURATION:P99999999W'),
+      ev('b', 'SUMMARY:멀쩡', 'DTSTART:20261201T090000', 'DTEND:20261201T100000'),
+    )
+    expect(read(ics, '2026-12-01', '2026-12-01')).toContain('2026-12-01 09:00-10:00 멀쩡')
+  })
 })

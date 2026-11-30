@@ -134,8 +134,11 @@ function wallToMs(day: number, secs: number, zone: Zone): number {
     return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()).getTime()
   }
   if (zone.startsWith('fixed:')) return naive - Number(zone.slice(6)) * 60_000
-  const guess = naive - offsetMs(zone, naive)
-  return naive - offsetMs(zone, guess)
+  const o = offsetMs(zone, naive - offsetMs(zone, naive))
+  const ms = naive - o
+  // 일광 절약으로 건너뛴 시각(02:30 같은 없는 시각)은 건너뛰기 전의 시차로 본다 (RFC 5545 3.3.5: 03:30이 된다)
+  const after = offsetMs(zone, ms)
+  return after === o ? ms : naive - after
 }
 
 // ---------- 날짜 ----------
@@ -283,12 +286,15 @@ function* ruleDays(r: Rule, dtstart: When, endDay: number, skipTo: number): Gene
     u.secs === null ? d > u.day
       // 종일 일정에 시각 있는 UNTIL: 그날 0시(일정의 시간대)로 견준다
       : wallToMs(d, dtstart.secs ?? 0, dtstart.zone) > msOf(u))
-  let n = 0
+  // 시작 날은 반복 규칙에 맞지 않아도 첫 회다 (RFC 5545 3.8.5.3)
+  if (dtstart.day > endDay || pastUntil(dtstart.day)) return
+  yield dtstart.day
+  let n = 1
   const k0 = r.count ? 0 : Math.max(0, Math.floor((skipTo - dtstart.day) / periodLen(r)) - 1)
   for (let k = k0; k < k0 + MAX_PERIODS; k++) {
     if (periodStart(r, dtstart.day, k) > endDay) return
     for (const d of periodDays(r, dtstart.day, k)) {
-      if (d < dtstart.day) continue
+      if (d <= dtstart.day) continue
       if (d > endDay || pastUntil(d) || (r.count && n >= r.count)) return
       n++
       yield d
@@ -320,55 +326,57 @@ export function expandIcs(cal: IcsCalendar, from: string, to: string, limit = 20
   }
 
   for (const e of events) {
-    if (prop(e, 'STATUS')?.value.toUpperCase() === 'CANCELLED') continue
-    const ds = prop(e, 'DTSTART')
-    const start = ds && parseWhen(ds.value, ds.params, cal)
-    if (!start) continue
-    const uid = prop(e, 'UID')?.value ?? `${ds!.value}-${prop(e, 'SUMMARY')?.value ?? ''}`
-    const de = prop(e, 'DTEND'), du = prop(e, 'DURATION')
-    const endW = de && parseWhen(de.value, de.params, cal)
-    const allDay = start.secs === null
-    // 길이: 종일은 날 수, 시각 있는 일정은 ms
-    const durDays = allDay ? Math.max(1, endW ? endW.day - start.day : du ? Math.round((parseDuration(du.value) ?? DAY_MS / 1000) / 86400) : 1) : 0
-    const durMs = allDay ? 0 : Math.max(0, endW ? msOf(endW) - msOf(start) : du ? (parseDuration(du.value) ?? 0) * 1000 : 0)
-    const base = {
-      uid, title: unescapeText(prop(e, 'SUMMARY')?.value ?? '').replace(/\s+/g, ' ').trim(),
-      ...(prop(e, 'LOCATION')?.value && { location: unescapeText(prop(e, 'LOCATION')!.value).replace(/\s+/g, ' ').trim() }),
-      ...(/^https:\/\//i.test(prop(e, 'URL')?.value ?? '') && { url: prop(e, 'URL')!.value.trim() }),
-    }
-    const push = (w: When) => {
-      if (out.length >= limit) return
-      if (allDay) {
-        if (w.day <= toDay && w.day + durDays - 1 >= fromDay) out.push({ ...base, key: keyOf(w), allDay: { start: isoOf(w.day), end: isoOf(w.day + durDays) } })
-      } else {
-        const s = msOf(w), en = s + durMs
-        if (s < rangeEnd && (en > rangeStart || s >= rangeStart)) out.push({ ...base, key: keyOf(w), timed: { start: s, end: en } })
+    try {
+      if (prop(e, 'STATUS')?.value.toUpperCase() === 'CANCELLED') continue
+      const ds = prop(e, 'DTSTART')
+      const start = ds && parseWhen(ds.value, ds.params, cal)
+      if (!start) continue
+      const uid = prop(e, 'UID')?.value ?? `${ds!.value}-${prop(e, 'SUMMARY')?.value ?? ''}`
+      const de = prop(e, 'DTEND'), du = prop(e, 'DURATION')
+      const endW = de && parseWhen(de.value, de.params, cal)
+      const allDay = start.secs === null
+      // 길이: 종일은 날 수, 시각 있는 일정은 ms
+      const durDays = allDay ? Math.min(3660, Math.max(1, endW ? endW.day - start.day : du ? Math.round((parseDuration(du.value) ?? DAY_MS / 1000) / 86400) : 1)) : 0
+      const durMs = allDay ? 0 : Math.min(3660 * DAY_MS, Math.max(0, endW ? msOf(endW) - msOf(start) : du ? (parseDuration(du.value) ?? 0) * 1000 : 0))
+      const base = {
+        uid, title: unescapeText(prop(e, 'SUMMARY')?.value ?? '').replace(/\s+/g, ' ').trim(),
+        ...(prop(e, 'LOCATION')?.value && { location: unescapeText(prop(e, 'LOCATION')!.value).replace(/\s+/g, ' ').trim() }),
+        ...(/^https:\/\//i.test(prop(e, 'URL')?.value ?? '') && { url: prop(e, 'URL')!.value.trim() }),
       }
-    }
-
-    const rrule = prop(e, 'RRULE')
-    const isOverride = !!prop(e, 'RECURRENCE-ID')
-    if (isOverride || (!rrule && !props(e, 'RDATE').length)) { push(start); continue }
-
-    const skip = new Set(moved.get(uid) ?? [])
-    for (const ex of props(e, 'EXDATE')) for (const v of ex.value.split(',')) {
-      const w = parseWhen(v, ex.params, cal)
-      if (w) skip.add(allDay ? `D:${w.day}` : w.secs === null ? `T:${wallToMs(w.day, start.secs!, start.zone)}` : keyOf(w))
-    }
-    // 회차가 시작 전에 끝나는 범위까지만 본다: 범위 시작보다 길이만큼 앞선 회차도 걸친다
-    const lastDay = toDay + 1
-    const seen = new Set<string>()
-    const emit = (w: When) => { const k = keyOf(w); if (!skip.has(k) && !seen.has(k)) { seen.add(k); push(w) } }
-    const rule = rrule ? parseRule(rrule.value, cal, start.zone) : null
-    const margin = (allDay ? durDays : Math.ceil(durMs / DAY_MS)) + 2
-    if (rule) { for (const d of ruleDays(rule, start, lastDay, fromDay - margin)) emit({ ...start, day: d }) } else emit(start)
-    for (const rd of props(e, 'RDATE')) {
-      if (rd.params.VALUE === 'PERIOD') continue
-      for (const v of rd.value.split(',')) {
-        const w = parseWhen(v, rd.params, cal)
-        if (w) emit(allDay ? { ...w, secs: null } : w.secs === null ? { ...start, day: w.day } : w)
+      const push = (w: When) => {
+        if (out.length >= limit) return
+        if (allDay) {
+          if (w.day <= toDay && w.day + durDays - 1 >= fromDay) out.push({ ...base, key: keyOf(w), allDay: { start: isoOf(w.day), end: isoOf(w.day + durDays) } })
+        } else {
+          const s = msOf(w), en = s + durMs
+          if (s < rangeEnd && (en > rangeStart || s >= rangeStart)) out.push({ ...base, key: keyOf(w), timed: { start: s, end: en } })
+        }
       }
-    }
+
+      const rrule = prop(e, 'RRULE')
+      const isOverride = !!prop(e, 'RECURRENCE-ID')
+      if (isOverride || (!rrule && !props(e, 'RDATE').length)) { push(start); continue }
+
+      const skip = new Set(moved.get(uid) ?? [])
+      for (const ex of props(e, 'EXDATE')) for (const v of ex.value.split(',')) {
+        const w = parseWhen(v, ex.params, cal)
+        if (w) skip.add(allDay ? `D:${w.day}` : w.secs === null ? `T:${wallToMs(w.day, start.secs!, start.zone)}` : keyOf(w))
+      }
+      // 일정의 시간대 날짜로 센다: 이 컴퓨터와 하루 넘게 어긋날 수 있어(UTC+14 ↔ UTC−11) 이틀 더 본다
+      const lastDay = toDay + 2
+      const seen = new Set<string>()
+      const emit = (w: When) => { const k = keyOf(w); if (!skip.has(k) && !seen.has(k)) { seen.add(k); push(w) } }
+      const rule = rrule ? parseRule(rrule.value, cal, start.zone) : null
+      const margin = (allDay ? durDays : Math.ceil(durMs / DAY_MS)) + 2
+      if (rule) { for (const d of ruleDays(rule, start, lastDay, fromDay - margin)) emit({ ...start, day: d }) } else emit(start)
+      for (const rd of props(e, 'RDATE')) {
+        if (rd.params.VALUE === 'PERIOD') continue
+        for (const v of rd.value.split(',')) {
+          const w = parseWhen(v, rd.params, cal)
+          if (w) emit(allDay ? { ...w, secs: null } : w.secs === null ? { ...start, day: w.day } : w)
+        }
+      }
+    } catch { /* 깨진 일정 하나는 건너뛰고 나머지를 보인다 */ }
   }
   return out
 }
