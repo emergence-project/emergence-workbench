@@ -25,7 +25,7 @@ figure: RepoMapFigure
 - **계정.** 로그인은 레일 아래 계정 단추가 여는 계정 페이지에서만 합니다.
   - GitHub: 「GitHub로 로그인」이 보여 주는 코드를 GitHub에 넣으면 됩니다. 받은 열쇠는 이 컴퓨터의 보안 저장소(맥 키체인, 윈도우는 그 사용자 계정으로 잠근 파일)에만 둡니다. 이미 있는 `gh` · 키체인 로그인도 그대로 씁니다.
   - Claude · Codex: 이 컴퓨터의 Claude Code · Codex 로그인을 쓰고, 계정을 더 붙일 수 있습니다. 대화 종류마다 쓸 계정은 설정 › 에이전트에서 고릅니다.
-  - 구글(선택): 열쇠는 이 컴퓨터에만 두고, 화면 설정과 프로젝트 목록만 구글 드라이브의 앱 전용 공간에 둡니다. 연구 파일 내용은 보내지 않습니다.
+  - 구글(선택): 열쇠는 이 컴퓨터에만 두고, 화면 설정과 프로젝트 목록만 구글 드라이브의 앱 전용 공간에 둡니다. 연구 파일 내용은 보내지 않습니다. 구글 캘린더는 계정 연결이 아니라 달력의 iCal 비공개 주소로 읽고, 그 주소도 이 컴퓨터의 보안 저장소에만 둡니다(11/30).
   - 집 서버가 있으면 설정 › 기기 관리에서 다른 컴퓨터를 로그아웃시킬 수 있습니다(GitHub · 구글 로그인과 더한 계정을 뺌, 연구 파일은 남음).
 - **서버.** 관리자가 따로 돌리는 서버에 기대지 않습니다. 저장은 GitHub, 계산은 내 컴퓨터입니다.
   - 앱 서버: 컴퓨터마다 하나, 백그라운드 서비스로 `127.0.0.1:5174`에서 돕니다. 파일을 읽고 쓰고, 화면과 에이전트(MCP)에 API를 줍니다. 창은 화면만 그리므로 창을 닫아도 에이전트 대화는 이어집니다.
@@ -53,7 +53,7 @@ figure: RepoMapFigure
 - **Accounts.** You sign in only on the Account page, opened by the account button below the rail.
   - GitHub: enter the code that "Sign in with GitHub" shows on GitHub. The key is kept only in this computer's secure store (the macOS keychain; on Windows a file locked to that Windows user). An existing `gh` or keychain sign-in is used as is.
   - Claude · Codex: the app uses this computer's Claude Code and Codex sign-ins, and you can add more accounts. Which account each kind of conversation uses is set in Settings › Agents.
-  - Google (optional): the key stays on this computer; only screen settings and the project list go to the app's private space in Google Drive. Research file contents are never sent.
+  - Google (optional): the key stays on this computer; only screen settings and the project list go to the app's private space in Google Drive. Research file contents are never sent. Google Calendar is read through the calendar's secret iCal address, not the account connection, and that address also stays only in this computer's secure storage (11/30).
   - With a home server, Settings › Devices can sign another computer out (removing GitHub and Google sign-ins and added accounts; research files stay).
 - **Servers.** Nothing depends on a server the maintainer runs. Storage is GitHub; work happens on your own computers.
   - App server: one per computer, running as a background service at `127.0.0.1:5174`. It reads and writes files and serves the API to the screens and to agents (MCP). The window only draws screens, so closing it does not stop agent conversations.

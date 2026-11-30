@@ -1,8 +1,8 @@
-// ---------- 구글 계정 (로그인 · 달력 · 설정 동기화, 서버 google.ts) ----------
-import type { GoogleEvents, GooglePushed, GoogleRestored, GoogleStatus, GoogleSync } from '@rw/core/contract/google'
+// ---------- 구글 계정 (로그인 · 설정 동기화, 서버 google.ts) · 달력 주소 (calendarFeeds.ts) ----------
+import type { CalendarFeeds, GoogleEvents, GooglePushed, GoogleRestored, GoogleStatus, GoogleSync } from '@rw/core/contract/google'
 import { enc, json, req, send } from './http'
 
-export type { GoogleEvent, GoogleStatus, GoogleSync, SyncedResearch } from '@rw/core/contract/google'
+export type { CalendarFeed, GoogleEvent, GoogleEvents, GoogleStatus, GoogleSync, SyncedResearch } from '@rw/core/contract/google'
 
 export const googleApi = {
   status: () => req('/api/google').then((r) => json<GoogleStatus>(r)),
@@ -12,7 +12,12 @@ export const googleApi = {
   /** 구글 로그인 화면으로 간다 (서버가 돌려보냄). 끝나면 returnTo로 돌아온다 */
   connectUrl: (returnTo = '/#/settings') => `/api/google/connect?return=${enc(returnTo)}`,
   disconnect: () => req('/api/google/disconnect', { method: 'POST' }).then((r) => json<GoogleStatus>(r)),
+  /** 한 일 달력에 겹쳐 볼 일정 (넣은 iCal 주소들에서) */
   events: (from: string, to: string) => req(`/api/google/events?from=${from}&to=${to}`).then((r) => json<GoogleEvents>(r)),
+  /** 넣은 달력 주소들 (이름 · 호스트만) */
+  calendars: () => req('/api/google/calendars').then((r) => json<CalendarFeeds>(r)),
+  addCalendar: (url: string, label?: string) => req('/api/google/calendars', send('POST', { url, ...(label && { label }) })).then((r) => json<CalendarFeeds>(r)),
+  removeCalendar: (id: string) => req(`/api/google/calendars/${enc(id)}`, { method: 'DELETE' }).then((r) => json<CalendarFeeds>(r)),
   sync: () => req('/api/google/sync').then((r) => json<GoogleSync>(r)),
   push: () => req('/api/google/sync/push', { method: 'POST' }).then((r) => json<GooglePushed>(r)),
   restore: () => req('/api/google/sync/restore', { method: 'POST' }).then((r) => json<GoogleRestored>(r)),

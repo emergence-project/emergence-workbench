@@ -1,10 +1,11 @@
-// 구글 계정: 로그인, 달력 일정, 설정 동기화 (서버 google.ts)
+// 구글 계정: 로그인, 설정 동기화 (서버 google.ts), 달력 주소와 일정 (calendarFeeds.ts)
 import os from 'node:os'
 import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/google'
 import { parseBody, replies } from '../contract.js'
 import { parseGitHubRepo } from '../clone.js'
+import type { CalendarFeeds } from '../calendarFeeds.js'
 import type { Google, SyncedResearch, SyncedSettings } from '../google.js'
 import { fillFromGoogle } from '../googleProfile.js'
 import { WorkbenchError } from '../workbench.js'
@@ -28,7 +29,7 @@ export async function remoteOf(repoPath: string): Promise<string | null> {
 
 export const sameRepo = (a: string | null, b: string | null) => !!a && !!b && (parseGitHubRepo(a)?.url ?? a).toLowerCase() === (parseGitHubRepo(b)?.url ?? b).toLowerCase()
 
-export function registerGoogle(app: FastifyInstance, ctx: RouteContext, google: Google): void {
+export function registerGoogle(app: FastifyInstance, ctx: RouteContext, google: Google, calendars: CalendarFeeds): void {
   setDeviceLogout('google', async () => { if (google.status().connected) { await google.disconnect(); lastPush = null } })
   setDeviceAccounts('google', () => { const s = google.status(); return s.connected && !s.mock ? [{ kind: 'google' }] : [] })
   const { registry } = ctx
@@ -105,16 +106,24 @@ export function registerGoogle(app: FastifyInstance, ctx: RouteContext, google: 
 
   app.post('/api/google/disconnect', replies(C.GoogleStatus), async (): Promise<C.GoogleStatus> => { await google.disconnect(); lastPush = null; return google.status() })
 
+  /**
+   * 한 일 달력에 겹쳐 보는 일정: 넣은 iCal 주소들에서 (11/30, 구글 계정 연결과 따로).
+   * 주소가 없으면 빈 목록. 구글 계정이 연결되어 있으면 googleConnected로 알려 「이제 주소로」 안내를 보이게 한다
+   */
   app.get<{ Querystring: { from?: string; to?: string } }>('/api/google/events', replies(C.GoogleEvents), async (req): Promise<C.GoogleEvents> => {
-    if (!google.status().connected) return { connected: false, events: [] }
-    if (google.expired) return { connected: true, expired: true, events: [] }
-    try {
-      return { connected: true, events: await google.events(String(req.query.from ?? ''), String(req.query.to ?? '')) }
-    } catch (e) {
-      if (google.expired) return { connected: true, expired: true, events: [] }
-      throw e
-    }
+    const { feeds, events, failed } = await calendars.events(String(req.query.from ?? ''), String(req.query.to ?? ''))
+    const st = google.status()
+    return { feeds, events, ...(failed.length && { failed }), ...(st.connected && !st.mock && { googleConnected: true as const }) }
   })
+
+  /** 넣은 달력 주소들 (이름 · 호스트만, 주소는 보내지 않는다) */
+  app.get('/api/google/calendars', replies(C.CalendarFeeds), async (): Promise<C.CalendarFeeds> => ({ calendars: await calendars.list() }))
+  /** iCal 주소를 넣는다: 한 번 받아 달력인지 확인하고 주소는 이 컴퓨터의 보안 저장소에 */
+  app.post('/api/google/calendars', replies(C.CalendarFeeds), async (req): Promise<C.CalendarFeeds> => {
+    const { url, label } = parseBody(C.CalendarFeedBody, req.body)
+    return { calendars: await calendars.add(url, label) }
+  })
+  app.delete<{ Params: { id: string } }>('/api/google/calendars/:id', replies(C.CalendarFeeds), async (req): Promise<C.CalendarFeeds> => ({ calendars: await calendars.remove(req.params.id) }))
 
   /** 구글에 저장된 설정과 이 컴퓨터를 비교한다 */
   app.get('/api/google/sync', replies(C.GoogleSync), async (): Promise<C.GoogleSync> => {
