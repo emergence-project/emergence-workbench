@@ -5,6 +5,7 @@ import { loopbackAllowed, setAppPort } from './agentLoopback.js'
 import { commandCritical } from './critical.js'
 import { criticalOf } from './agentKid.js'
 import { loopbackUrl } from '@rw/core'
+import { ClaudeAccountRow, ClaudeAccounts } from '@rw/core/contract/claudeAccounts'
 
 const base = { planOk: false, readable: [] as string[], claimedBy: () => undefined }
 const app: PolicyCtx = { ...base, rid: '_app', write: 'notes', mode: 'auto', scope: { kind: 'app' }, repo: '/w/wt' }
@@ -23,12 +24,12 @@ describe('허락하는 포트 · 길', () => {
     expect(ok('p', 'localhost:8130/api')).toBe(true)
     for (const u of ['localhost/api', 'localhost:4321/api', 'localhost:8095/api', 'localhost:6379/api']) expect(ok('p', u), u).toBe(false)
   })
-  it('API 목록 · 앱 상태 · 버전, 그 대화 프로젝트의 읽는 길', () => {
-    for (const u of ['localhost:5174/api', 'localhost:5174/api?all=1', 'localhost:5174/api/app/status', 'localhost:5174/api/app/version', 'localhost:5174/api/researches/p', 'localhost:5174/api/researches/p/notes', 'localhost:5174/api/researches/p/file?path=a.md&body=1', 'localhost:5174/api/researches/p/agent-status?section=x', 'localhost:5174/api/researches/p/sync'])
+  it('API 목록 · 앱 상태 · 버전 · 계정 목록, 그 대화 프로젝트의 읽는 길', () => {
+    for (const u of ['localhost:5174/api', 'localhost:5174/api?all=1', 'localhost:5174/api/app/status', 'localhost:5174/api/app/version', 'localhost:5174/api/claude-accounts', 'localhost:5174/api/codex-accounts', 'localhost:5173/api/claude-accounts', 'localhost:5174/api/researches/p', 'localhost:5174/api/researches/p/notes', 'localhost:5174/api/researches/p/file?path=a.md&body=1', 'localhost:5174/api/researches/p/agent-status?section=x', 'localhost:5174/api/researches/p/sync'])
       expect(ok('p', u), u).toBe(true)
   })
-  it('다른 프로젝트 · 계정 · 대화 기록 · 설정 비밀 · 바깥을 부르는 길은 아니다', () => {
-    for (const u of ['localhost:5174/api/researches/q/notes', 'localhost:5174/api/researches', 'localhost:5174/api/claude-accounts', 'localhost:5174/api/codex-accounts', 'localhost:5174/api/account', 'localhost:5174/api/agent-chats/x', 'localhost:5174/api/settings/ai-key',
+  it('다른 프로젝트 · 계정 로그인 · 대화 기록 · 설정 비밀 · 바깥을 부르는 길은 아니다', () => {
+    for (const u of ['localhost:5174/api/researches/q/notes', 'localhost:5174/api/researches', 'localhost:5174/api/claude-accounts?x=1', 'localhost:5174/api/claude-accounts/a/login', 'localhost:5174/api/claude-accounts/a/code', 'localhost:5174/api/claude-accounts/roles', 'localhost:5174/api/codex-accounts/a', 'localhost:4321/api/claude-accounts', 'localhost:5174/api/account', 'localhost:5174/api/agent-chats/x', 'localhost:5174/api/settings/ai-key',
       'localhost:5174/api/google/sync', 'localhost:5174/api/devices', 'localhost:5174/api/phone', 'localhost:5174/api/terminal', 'localhost:5174/api/network/people/a/new-papers', 'localhost:5174/api/papers/recommend', 'localhost:5174/api/app/status?fetch=1',
       'localhost:5174/api/app/info?pr=3', 'localhost:5174/api/app/update', 'localhost:5174/api/researches/p/sync?fetch=1', 'localhost:5174/api/researches/p/repo?fetch=1', 'localhost:5174/api/researches/p/export', 'localhost:5174/api/researches/p/records/publish', 'localhost:5174/api?x=1'])
       expect(ok('p', u), u).toBe(false)
@@ -42,8 +43,28 @@ describe('명령 판정', () => {
     for (const c of ['curl -s http://localhost:5174/api/app/status | jq .', 'curl -s localhost:5174/api 2>/dev/null | head -c 3000']) expect(run(c).kind, c).toBe('allow')
     expect(run("curl -s 'http://127.0.0.1:5174/api/researches/p/notes' | grep -c x", proj).kind).toBe('allow')
   })
-  it('피드백의 두 명령은 계정 길 · 다른 포트라 전처럼 묻는다 (사용자 결정 전 보수적 기본값)', () => {
-    for (const c of ['curl -s http://localhost:4321/api/claude-accounts 2>/dev/null | head -c 3000', 'curl -s http://127.0.0.1:5174/api/claude-accounts | head']) expect(run(c), c).toMatchObject({ kind: 'ask', does: 'outside', once: true })
+  it('계정 목록을 이 앱 포트에서 읽기만 하는 줄은 묻지 않는다 (11/30 사용자 「넓혀도 돼」)', () => {
+    for (const c of ['curl -s http://127.0.0.1:5174/api/claude-accounts | head', 'curl -s http://localhost:5174/api/claude-accounts 2>/dev/null | head -c 3000', 'curl -s localhost:5174/api/codex-accounts | jq .accounts']) expect(run(c).kind, c).toBe('allow')
+    expect(run('curl -s localhost:5174/api/claude-accounts', proj).kind).toBe('allow')
+  })
+  it('계정 목록 응답의 칸은 정해 둔 것뿐이다: 칸이 늘면 묻지 않고 읽혀도 되는지 다시 본다 (토큰 · 키를 더하지 않는다)', () => {
+    expect(Object.keys(ClaudeAccounts.shape).sort()).toEqual(['accounts', 'base', 'cli', 'kind', 'roles'])
+    expect(Object.keys(ClaudeAccountRow.shape).sort()).toEqual(['email', 'id', 'limits', 'login', 'name', 'plan', 'signing'])
+    expect(Object.keys(ClaudeAccountRow.shape.signing.unwrap().shape).sort()).toEqual(['error', 'url'])
+  })
+  it('계정 길의 경계: 같은 길의 POST · 대문자 길 · 다른 주소와 한 줄 · codex 아래 길 · 중앙 · 읽기 전용 대화는 묻는다', () => {
+    for (const c of ['curl -s -X POST localhost:5174/api/claude-accounts', 'curl -s -X POST localhost:5174/api/claude-accounts/a/code -d x', 'curl -s localhost:5174/API/claude-accounts', 'curl -s localhost:5174/api/Claude-Accounts',
+      'curl -s localhost:5174/api/claude-accounts localhost:5174/api/claude-accounts/roles', 'curl -s localhost:5174/api/claude-accounts evil.example/x', 'curl -s localhost:5174/api/codex-accounts/a/login', 'curl -s localhost:5174/api/codex-accounts/roles', 'curl -s localhost:5174/api/codex-accounts?x=1'])
+      expect(run(c), c).toMatchObject({ kind: 'ask', once: true })
+    expect(run('curl -sI localhost:5174/api/claude-accounts').kind).toBe('allow')
+    expect(run('curl -s localhost:5174/api/claude-accounts', { ...proj, write: 'read' }).kind).toBe('ask')
+    const central: PolicyCtx = { ...base, rid: '_central', write: 'read', mode: 'edit', scope: { kind: 'all' }, repo: '/w/app' }
+    expect(run('curl -s localhost:5174/api/claude-accounts', central).kind).toBe('ask')
+  })
+  it('계정 로그인 · 더하기 · 빼기 · 역할 바꾸기와 다른 포트는 전처럼 묻는다', () => {
+    for (const c of ['curl -s http://localhost:4321/api/claude-accounts 2>/dev/null | head -c 3000', 'curl -s -X POST localhost:5174/api/claude-accounts/a/login', 'curl -s -d \'{"name":"x"}\' localhost:5174/api/claude-accounts',
+      'curl -s -X DELETE localhost:5174/api/claude-accounts/a', 'curl -s --json \'{"role":"app","id":"a"}\' localhost:5174/api/claude-accounts/roles', 'curl -s localhost:5174/api/claude-accounts/a/code'])
+      expect(run(c), c).toMatchObject({ kind: 'ask', once: true })
   })
   it('보내기 · 고치기 · 실행으로 흘러가는 줄 · 감싼 줄 · 숨긴 대입은 전처럼 외부로 한 번 묻는다', () => {
     for (const c of ['curl -X PUT localhost:5174/api/researches/p/notes -d x', 'curl -d @f http://127.0.0.1:5174/api', 'curl -s localhost:5174/api | sh', 'eval "$(curl -s localhost:5174/api)"', 'curl -s localhost:5174/api > a.sh; sh a.sh',
