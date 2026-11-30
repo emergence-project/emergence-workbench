@@ -30,6 +30,12 @@ export const AppStatus = z.object({
   behind: z.number(),
   /** 업데이트를 막는 이유. 없으면 null */
   blocked: z.string().nullable(),
+  /** 막는 것이 파일이면: 이 컴퓨터에서 고친 파일(edited) 또는 이 컴퓨터에만 있는 커밋이 바꾼 파일(commits). files는 처음 10개, total은 모두 */
+  blockedBy: z.object({ kind: z.enum(['edited', 'commits']), files: z.array(z.string()), total: z.number() }).strict().optional(),
+  /** 자동 업데이트가 받을 것이 있는데 막힌 것을 처음 본 때 (서버 appUpdateStuck.ts). 풀리거나 받을 것이 없으면 없다 */
+  blockedSince: z.string().optional(),
+  /** 그때부터 알릴 만큼(3시간) 지났는가: 참이면 알림 종의 답할 것이 된다 */
+  blockedLong: z.boolean().optional(),
   fetchError: z.string().optional(),
   /** 최근 GitHub 커밋 제목 (behind만큼, 최대 10개) */
   incoming: z.array(z.string()),

@@ -26,6 +26,11 @@ export interface AppStatus {
   behind: number
   /** 업데이트를 막는 이유. 없으면 null */
   blocked: string | null
+  /** 막는 것이 파일이면: 이 컴퓨터에서 고친 파일(edited) 또는 이 컴퓨터에만 있는 커밋이 바꾼 파일(commits). files는 처음 10개, total은 모두 */
+  blockedBy?: { kind: 'edited' | 'commits'; files: string[]; total: number }
+  /** 받을 것이 있는데 막힌 것을 자동 업데이트가 처음 본 때와, 알릴 만큼 지났는지 (routes/settings.ts가 채운다, appUpdateStuck.ts) */
+  blockedSince?: string
+  blockedLong?: boolean
   fetchError?: string
   /** 최근 GitHub 커밋 제목 (behind만큼, 최대 10개) */
   incoming: string[]
@@ -136,8 +141,10 @@ async function inspect(root: string, running: string, fetch: boolean): Promise<A
     : localCommits.length
       ? t(`${HERE.ko}에만 있는 커밋이 코드를 바꿔 자동으로 받지 않습니다 (${localCommits.slice(0, 3).join(', ')}). 터미널에서 git pull로 합쳐 주세요`, `Not pulling automatically because commits only on ${HERE.en} change the code (${localCommits.slice(0, 3).join(', ')}). Merge them with git pull in a terminal`)
       : null
+  const files = changed.length ? changed : localCommits
+  const blockedBy: AppStatus['blockedBy'] = files.length ? { kind: changed.length ? 'edited' : 'commits', files: files.slice(0, 10), total: files.length } : undefined
   const prepared = head !== running && behind === 0 && nextBuildOf(root) === head
-  return { running, head, branch, upstream, behind, blocked, fetchError, incoming, resolved, prepared }
+  return { running, head, branch, upstream, behind, blocked, ...(blockedBy && { blockedBy }), fetchError, incoming, resolved, prepared }
 }
 
 export function appStatus(root: string, running: string, opts: { fetch?: boolean } = {}): Promise<AppStatus> {

@@ -18,7 +18,8 @@ import { go } from './router'
 import { NOTICE_ERRORS as ERRORS } from './flash'
 import { NoticeBanners } from './NoticeBanners'
 import { APP_SELF, FIGURES, NETWORK, PAPERS, useNoticeCounts } from './noticeCounts'
-import { pendingText, restartFromNotice, usePendingRestart, type PendingRestart } from './AppUpdate'
+import { pendingText, restartFromNotice, usePendingRestart, useStuckUpdate, type PendingRestart } from './AppUpdate'
+import type { StuckUpdate } from './updateStuck'
 import { store } from './store'
 import { useDismiss } from './useDismiss'
 
@@ -90,12 +91,16 @@ export interface NoticeSources {
   counts?: Omit<Notice, 'key'>[]
   /** 받아 빌드해 두고 다시 켜기를 기다리는 새 버전 (AppUpdate.tsx pendingRestart)과 처음 본 때 */
   update?: PendingRestart & { at?: string }
+  /** 받을 것이 있는데 막힌 채로 오래 있는 자동 업데이트 (updateStuck.ts) */
+  stuck?: StuckUpdate
 }
 
 /** 알림 목록: 답할 것 먼저(새것이 위, 때를 모르는 것은 그 아래), 그 다음 지난 7일의 소식(새것이 위). 순수 함수: 테스트에서 부른다 */
-export function noticesOf({ chats = [], feedback = [], errors = [], records = [], tidy = [], issues, unseen = () => false, counts = [], update }: NoticeSources, now = Date.now()): Notice[] {
+export function noticesOf({ chats = [], feedback = [], errors = [], records = [], tidy = [], issues, unseen = () => false, counts = [], update, stuck }: NoticeSources, now = Date.now()): Notice[] {
   const need: Notice[] = []
   const news: Notice[] = []
+  // 자동 업데이트가 막힌 채 오래됨 (12/1 막힘 알림): 사용자가 그 파일을 치워야 풀리므로 답할 것. 열쇠는 처음 막힌 때라 글의 「n일째」가 바뀌어도 배너는 한 번이다
+  if (stuck) need.push({ key: `update-blocked:${stuck.since}`, kind: 'update', need: true, at: stuck.since, place: APP_SELF, text: stuck.text, open: () => go({ page: 'settings', part: 'update' }) })
   // 합친 PR이 아직 도는 앱에 없음 (11/30 결정 4 A): 답할 것이 아니라 소식(수에 세지 않음), 다시 켜지면 빠진다. 7일이 지나도 남는다
   if (update) news.push({
     key: `update:${update.head}`, kind: 'update', need: false, stay: true, place: APP_SELF, text: pendingText(update.prs),
@@ -184,6 +189,8 @@ export function NoticeBell() {
   const counts = useNoticeCounts()
   const pending = usePendingRestart()
   const update = useMemo(() => pending && { ...pending, at: readyAt(pending.head) }, [pending?.head, pending?.prs.join(), pending?.waiting, pending?.until, pending?.busy]) // eslint-disable-line react-hooks/exhaustive-deps
+  const stuckNow = useStuckUpdate()
+  const stuck = useMemo(() => stuckNow ?? undefined, [stuckNow?.since, stuckNow?.text]) // eslint-disable-line react-hooks/exhaustive-deps
   const [errorsTick, setErrorsTick] = useState(0)
   useEffect(() => { const on = () => setErrorsTick((n) => n + 1); window.addEventListener(ERRORS, on); return () => window.removeEventListener(ERRORS, on) }, [])
   const [seen, setSeen] = useState<string[]>(() => [...store.get<string[]>(SEEN, []), ...store.get<string[]>(OLD_SHIPPED_SEEN, []).map((id) => `shipped:${id}`)])
@@ -195,7 +202,7 @@ export function NoticeBell() {
   // 대화를 열어 보면(본 기록이 바뀌면) 그 알림이 빠진다
   const agentSeen = useSeen()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const every = useMemo(() => noticesOf({ chats, feedback: fb, errors: store.get(ERRORS, []), records, tidy, issues, counts, update: update ?? undefined, unseen: isUnseen }), [chats, fb, records, tidy, issues, counts, update, errorsTick, agentSeen])
+  const every = useMemo(() => noticesOf({ chats, feedback: fb, errors: store.get(ERRORS, []), records, tidy, issues, counts, update: update ?? undefined, stuck, unseen: isUnseen }), [chats, fb, records, tidy, issues, counts, update, stuck, errorsTick, agentSeen])
   // 읽은 소식은 목록에서 빠진다
   const all = useMemo(() => unread(every, seen), [every, seen])
   const placeName = (id: string) => (id === APP_SELF ? t('앱', 'App') : id === APP_RID ? t('앱 개발', 'App development') : id === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : id === PAPERS ? t('논문 라이브러리', 'Paper library') : id === FIGURES ? t('그림 라이브러리', 'Figure library') : id === NETWORK ? t('네트워킹', 'Networking') : projects?.find((p) => p.id === id)?.title ?? id)

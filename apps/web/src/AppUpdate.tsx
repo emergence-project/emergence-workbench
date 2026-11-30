@@ -7,6 +7,7 @@ import { flash } from './flash'
 import { go } from './router'
 import { josa, plural, t } from './i18n'
 import { Icon } from './icons'
+import { stuckSinceLine, stuckUpdate, type StuckUpdate } from './updateStuck'
 
 /** 피드백 처리 상태의 화면 이름 (값은 status.yaml 그대로) */
 const STATE_TEXT: Record<string, string> = { 반영: t('반영', 'Applied'), 답변: t('답변', 'Answered'), 보류: t('보류', 'On hold'), 승인: t('승인', 'Approved'), 거절: t('거절', 'Declined'), '확인 필요': t('질의', 'Asked'), 동의: t('동의', 'Agreed'), 나중에: t('추후', 'Later') }
@@ -218,6 +219,11 @@ export function usePendingRestart(): PendingRestart | null {
   const s = useAppUpdateState()
   return s.enabled ? pendingRestart(s.status, s.phase) : null
 }
+/** 받을 것이 있는데 막힌 채로 오래 있는 자동 업데이트 (12/1 막힘 알림, updateStuck.ts): 알림 종의 답할 것 한 줄 */
+export function useStuckUpdate(): StuckUpdate | null {
+  const s = useAppUpdateState()
+  return s.enabled ? stuckUpdate(s.status) : null
+}
 /**
  * 알림 줄의 「지금 다시 켜기」: 설정 › 업데이트의 「지금 다시 시작」과 같은 길(force). 다시 켜면 화면을 새로 읽으므로
  * 저장하지 않은 고침이나 보내지 않은 글이 있으면 켜지 않고 알린다. 실패는 알림으로 (설정 화면이 아니어서 그 줄이 보이지 않는다)
@@ -342,6 +348,8 @@ export function AppUpdate() {
   if (enabled === false) return <p className="set-desc" data-ui="앱 업데이트 안내">{t('개발용 예제 모드에서는 앱 업데이트를 쓰지 않습니다.', 'App updates are off in sample mode for development.')}</p>
   const pending = status && status.behind === 0 && status.head !== status.running
   const busy = phase !== 'idle'
+  const since = status?.blocked ? stuckSinceLine(status) : null
+  const by = status?.blockedBy
 
   let line: string
   if (phase === 'checking') line = t('GitHub를 확인하는 중…', 'Checking GitHub…')
@@ -365,6 +373,7 @@ export function AppUpdate() {
           <div className="set-desc">
             {status ? `${t('지금 버전', 'Current version')} ${short(status.running)}${status.upstream ? ` · ${status.branch} ← ${status.upstream}` : ''}` : ''}
             {status?.blocked && <div className="error-text">{status.blocked}</div>}
+            {since && <div data-ui="업데이트 막힌 때">{status?.blockedLong && <><span className="turn-dot" role="img" aria-label={t('답할 것', 'To answer')} />{' '}</>}{since}</div>}
             {message && <div>{message}</div>}
             {failed && <div className="error-text">{failed}</div>}
             {error && <div className="error-text">{error}</div>}
@@ -380,6 +389,17 @@ export function AppUpdate() {
               : <button className="btn primary" disabled={busy || !canUpdate(status)} onClick={() => void runAppUpdate()}>{t('업데이트하고 다시 시작', 'Update and restart')}</button>}
         </div>
       </div>
+      {by && by.total > 3 && (
+        <div className="set-row" data-ui="업데이트 막는 파일">
+          <div style={{ minWidth: 0 }}>
+            <div className="set-name">{by.kind === 'edited' ? t(`고친 파일 ${by.total}개`, `Edited files: ${by.total}`) : t(`커밋이 바꾼 파일 ${by.total}개`, `Files changed by local commits: ${by.total}`)}</div>
+            <ul className="set-desc update-list">
+              {by.files.map((f) => <li key={f} className="mono">{f}</li>)}
+              {by.total > by.files.length && <li>{t(`외 ${by.total - by.files.length}개`, `+${by.total - by.files.length} more`)}</li>}
+            </ul>
+          </div>
+        </div>
+      )}
       {status?.resolved && status.resolved.length > 0 && (
         <div className="set-row" data-ui="새 버전 피드백">
           <div style={{ minWidth: 0 }}>

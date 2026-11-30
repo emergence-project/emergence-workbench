@@ -156,3 +156,20 @@ describe('반영 대기 새 버전 (11/30 결정 4 A)', () => {
     expect(noticesOf({}, now)).toHaveLength(0)
   })
 })
+
+describe('막힌 자동 업데이트 (12/1 막힘 알림)', () => {
+  const stuck = { since: '2026-11-18T09:00:00Z', text: '자동 업데이트가 2일째 멈춰 있습니다 · 고친 파일 a.md' }
+  it('답할 것 한 줄: 곳은 앱, 종류는 업데이트, 종의 수에 세고, 읽어도 풀릴 때까지 남는다', () => {
+    const list = noticesOf({ stuck }, now)
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({ key: 'update-blocked:2026-11-18T09:00:00Z', kind: 'update', need: true, place: '_app-self', at: stuck.since, text: stuck.text })
+    expect(needCount(list)).toBe(1)
+    expect(unread(list, [list[0]!.key])).toHaveLength(1)
+    // 풀리면(서버가 때를 지우면) 줄이 없다
+    expect(noticesOf({}, now)).toHaveLength(0)
+  })
+  it('글의 「n일째」가 바뀌어도 열쇠는 그대로라 배너가 다시 뜨지 않는다', () => {
+    const later = noticesOf({ stuck: { ...stuck, text: stuck.text.replace('2일째', '3일째') } }, now)
+    expect(later[0]!.key).toBe(noticesOf({ stuck }, now)[0]!.key)
+  })
+})
