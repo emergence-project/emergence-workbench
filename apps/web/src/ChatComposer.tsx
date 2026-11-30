@@ -455,7 +455,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
           </>}
         </PopButton>
         {/* 화면 고르기: 피드백 모드와 같은 핀 아이콘 하나 (11/30 시안 2절 안 A · 댓글 「대화에서 화면 요소 고르기는 지금 지도 아이콘으로」) */}
-        <button type="button" className="icon-btn sm ac-pick" data-ui="화면 고르기" data-tip={t('화면 고르기 — 화면 한 곳을 골라 붙이기', 'Pick on screen: attach a part of the screen')} aria-label={t('화면 고르기', 'Pick on screen')} onClick={() => setPicking(true)}>{Icon.feedback}</button>
+        <button type="button" className="ac-pop-btn ac-screen-pick" data-ui="화면 고르기" data-tip={t('화면 고르기 — 화면 한 곳을 골라 붙이기', 'Pick on screen: attach a part of the screen')} aria-label={t('화면 고르기', 'Pick on screen')} onClick={() => setPicking(true)}><span className="ac-pop-ico">{Icon.feedback}</span></button>
         {lead}
         <input ref={file} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden onChange={(e) => { void addImages([...(e.target.files ?? [])]); e.target.value = '' }} />
         {!room?.plain && <>
