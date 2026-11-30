@@ -1,4 +1,4 @@
-import { feedbackBucket } from '@rw/core'
+import { feedbackBucket } from './feedbackBuckets'
 import type { FeedbackItem } from './api'
 
 /**
