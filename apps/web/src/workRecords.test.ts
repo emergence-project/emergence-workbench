@@ -17,6 +17,10 @@ describe('filterKinds (기록 화면을 종류 하나로 열기)', () => {
   it('지시 종류가 없는 목록(오른쪽 기록 칸)에서는 지시가 질문으로 열린다', () => {
     expect(filterKinds('지시', side)).toEqual(['질문'])
   })
+  it('넓은 화면에서 질문만 고르면 지시도 함께 (오른쪽 칸의 질문은 지시를 담는다)', () => {
+    expect(filterKinds('질문', all)).toEqual(['질문', '지시'])
+    expect(filterKinds('질문', side)).toEqual(['질문'])
+  })
 })
 
 describe('records across targets', () => {

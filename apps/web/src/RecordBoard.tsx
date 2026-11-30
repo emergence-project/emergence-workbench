@@ -95,7 +95,8 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   // 지시 종류가 있는 목록(넓은 화면)은 지시 기록을 지시로, 없으면 예전처럼 질문으로 센다
   const instructions = allKinds.includes(INSTRUCTION_KIND)
   const kindOf = instructions ? wideKindOf : sideKindOf
-  const endOnly = instructions && state.endOnly
+  // 곳을 고르면 작업 파일이 없으니 「종결 조건 있음」은 쓰지 않는다(켜 둔 채 곳을 고르면 지시가 다 숨고 체크도 끌 수 없었다, 11/30 검토)
+  const endOnly = instructions && state.endOnly && state.place === null
   // 종결 조건 있음이면 지시 기록은 빼고 작업 파일만
   const recordKinds = useMemo(() => endOnly ? new Set([...kinds].filter((k) => k !== INSTRUCTION_KIND)) : kinds, [endOnly, kinds])
   const placeList = useMemo(() => places ? placesOf(flatRecords(files, new Set(SIDE_KINDS))) : [], [places, files])

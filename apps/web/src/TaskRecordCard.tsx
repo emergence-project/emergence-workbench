@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { Task, Verdict } from './api'
 import type { FlashAction } from './flash'
 import { Icon } from './icons'
@@ -31,7 +31,9 @@ export function TaskRecordCard({ rid, task: tk, turn, titleOf, onSaved, reload, 
   onSaved: Saved; reload(): unknown; onEditProposal(t: Task): void
 }) {
   const [sendBack, setSendBack] = useState(false)
-  const judge = (verdict: Verdict, note?: string) => sendJudgment(rid, tk, verdict, { ...(note !== undefined && { note }) }, onSaved, reload)
+  // 판단에 걸린 시간: 카드가 보인 때부터 (예전 판단 카드는 펼친 때부터 seconds를 보내 일지에 분으로 남겼다, 11/30 검토)
+  const shown = useRef(Date.now())
+  const judge = (verdict: Verdict, note?: string) => sendJudgment(rid, tk, verdict, { ...(note !== undefined && { note }), seconds: (Date.now() - shown.current) / 1000 }, onSaved, reload)
   const report = () => go({ page: 'task', rid, task: tk.id })
   const proposed = tk.state === 'proposed'
   const deciding = needsJudgment(tk)

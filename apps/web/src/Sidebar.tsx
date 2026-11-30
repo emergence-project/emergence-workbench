@@ -119,7 +119,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   return (
     <div className="project-toc" data-ui="프로젝트 목차">
       <SideTabs label={t('프로젝트', 'Project')} turn={turns.total} home={{ icon: Icon.layers, tip: t('프로젝트 홈', 'Project home'), onClick: () => go({ page: 'overview', rid }) }}
-        turnTip={t(`내 차례: 에이전트가 물은 기록 ${askCount} · 지시 결과 ${taskCount} · 흐름 결정 ${judgeCount} · 수정 검토 ${editCount}`, `Your turn: ${askCount} agent question(s), ${taskCount} task result(s), ${judgeCount} flow decision(s), ${editCount} edit review(s)`)}
+        turnTip={t(`내 차례: 에이전트가 물은 기록 ${askCount} · 지시 결과 ${taskCount} · 흐름 결정 ${judgeCount} · 수정 검토 ${editCount}`, `Your turn: ${askCount} agent question(s), ${taskCount} instruction result(s), ${judgeCount} flow decision(s), ${editCount} edit review(s)`)}
         show={!!current || route.page === 'part' || route.page === 'task' || route.page === 'concept'}
         files={<FileTree rid={rid} current={currentFile} onOpen={openFile} />}>
       <div className="project-nav">
@@ -136,7 +136,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
           </div>
           <button className={`nav side-row${recordsOn ? ' on' : ''}`} aria-current={recordsOn ? 'page' : undefined} data-ui="기록 블록" title={t('모든 기록(지시 포함): 내가 답할 것이 맨 위', 'All records, instructions included, with what you need to answer on top')} onClick={() => go({ page: 'records', rid })}>
             <span className="q-ico" aria-hidden>{Icon.comment}</span><span className="label">{t('기록', 'Records')}</span>
-              {turns.records > 0 ? <span className="rail-count" data-ui="물은 기록 수" title={t(`에이전트가 물은 기록 ${askCount}개 · 판단할 지시 ${taskCount}개${confirmCount ? ` · 확인만 ${confirmCount}개` : ''} (결정할 흐름은 흐름 줄에서 셉니다)`, `${askCount} agent question(s), ${taskCount} task result(s)${confirmCount ? `, ${confirmCount} to confirm` : ''} (flow decisions are counted on the Flow line)`)}>{turns.records}</span>
+              {turns.records > 0 ? <span className="rail-count" data-ui="물은 기록 수" title={t(`에이전트가 물은 기록 ${askCount}개 · 판단할 지시 ${taskCount}개${confirmCount ? ` · 확인만 ${confirmCount}개` : ''} (결정할 흐름은 흐름 줄에서 셉니다)`, `${askCount} agent question(s), ${taskCount} instruction result(s)${confirmCount ? `, ${confirmCount} to confirm` : ''} (flow decisions are counted on the Flow line)`)}>{turns.records}</span>
                 : confirmCount > 0 && <span className="rail-count pale" data-ui="확인만 수" title={t(`확인만: 종결 조건을 통과한 지시 ${confirmCount}개`, `Confirm only: ${confirmCount} instruction(s) passed the end condition`)}>{confirmCount}</span>}</button>
           <button className={`nav side-row${route.page === 'edits' ? ' on' : ''}`} aria-current={route.page === 'edits' ? 'page' : undefined} data-ui="고침 검토 블록" title={t('에이전트가 고친 노트를 변경사항마다 검토', 'Review each change agents made to notes')} onClick={() => go({ page: 'edits', rid })}>
             <span className="q-ico" aria-hidden>{Icon.review}</span><span className="label">{t('수정 검토', 'Edit review')}</span>{editCount ? <span className="rail-count" title={t(`검토할 노트와 수정 요청 ${editCount}개`, `${editCount} note(s) to review and edit request(s)`)}>{editCount}</span> : null}</button>
