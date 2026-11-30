@@ -79,3 +79,12 @@ test('이음매가 다시 내보낸(export *) 이름을 가져오면 실패, 다
   assert.equal(fails.length, 1)
   assert.match(fails[0], /src\/use\.ts가 src\/index\.ts을 거쳐 실험의 FlowRow/)
 })
+
+test('실험이 아닌 줄도 울타리(code)가 있으면 본다: 끌 수 있게 가르는 기본 확장 (피드백, 2026-11-30)', () => {
+  const sources = { 'src/fb.ts': 'export const fb = 1', 'src/seam.ts': "import { fb } from './fb'", 'src/other.ts': "import { fb } from './fb'" }
+  const fence = { id: 'feedback-fence', kind: 'quality', review: '2030-01-01', verdict: 'watch', code: { owns: ['src/fb.ts'], seams: ['src/seam.ts'] } }
+  const fails = run([fence], sources)
+  assert.equal(fails.length, 1)
+  assert.match(fails[0], /^feedback-fence\(울타리\): src\/other\.ts가 src\/fb\.ts을 부릅니다\. 울타리를 둔 기능은/)
+  assert.deepEqual(run([{ ...fence, code: { owns: ['src/fb.ts'], seams: ['src/seam.ts', 'src/other.ts'] } }], sources), [])
+})

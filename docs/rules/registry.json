@@ -382,13 +382,13 @@
     },
     {
       "id": "experiment-fence",
-      "rule": "실험 기능의 파일은 registry.json에 적은 이음매에서만 부른다",
+      "rule": "실험 기능과 끌 수 있게 가르는 기본 확장(피드백)의 파일은 registry.json에 적은 이음매에서만 부른다",
       "where": "scripts/ci/check-experiments.mjs (pnpm test)",
       "kind": "process",
       "audience": "fixes",
       "enforce": "code",
       "since": "2026-11-27",
-      "why": "실험 기능(흐름 등)을 끄거나 지울 때 고칠 곳을 한 목록으로 알게 (11/27 사용자 결정)",
+      "why": "실험 기능(흐름 등)과 기본 확장(피드백)을 끄거나 지울 때 고칠 곳을 한 목록으로 알게 (11/27 사용자 결정, 11/30 피드백으로 넓힘)",
       "measure": {
         "touch": [
           "docs/rules/registry.json"
@@ -396,7 +396,67 @@
       },
       "review": "2026-12-27",
       "verdict": "watch",
-      "note": "새로 둠. 이음매를 늘리라는 실패가 진짜 새 연결을 잡았는지, 목록 숫자만 고친 커밋이 몇인지 본다. 11/29: 다시 볼 날이 지나면 실패하던 부분과 7일 전 알림을 뺌(사용자 결정 \"실험 단계는 태그만\")"
+      "note": "새로 둠. 이음매를 늘리라는 실패가 진짜 새 연결을 잡았는지, 목록 숫자만 고친 커밋이 몇인지 본다. 11/29: 다시 볼 날이 지나면 실패하던 부분과 7일 전 알림을 뺌(사용자 결정 \"실험 단계는 태그만\"). 11/30: 실험이 아닌 줄도 code가 있으면 보게 넓힘(피드백 울타리, 결정 9 A · 플러그인 틀 9.5)"
+    },
+    {
+      "id": "feedback-fence",
+      "rule": "피드백(쌓기 · 모아 보기 · 처리)의 파일은 registry.json에 적은 이음매에서만 부른다. 화면 요소를 지목하는 것은 본체다",
+      "where": "scripts/ci/check-experiments.mjs (pnpm test), docs/rules/README.md「피드백: 이음매와 검사가 세지 않는 연결」",
+      "kind": "quality",
+      "audience": "fixes",
+      "enforce": "code",
+      "since": "2026-11-30",
+      "why": "지목은 본체, 피드백은 끌 수 있는 기본 확장으로 가르기로 해서(11/28 결정, 플러그인 틀 설계서 3.7 · 9.5), 앱 개발이 끝나 피드백을 끌(동결) 때 고칠 곳을 한 목록으로 알고 새 연결이 늘지 않게",
+      "measure": null,
+      "gauge": "이음매 수의 변화(처음 26곳), 이음매를 늘리라는 실패가 진짜 새 연결을 잡았는지, 목록만 고친 커밋 수",
+      "review": "2026-12-30",
+      "verdict": "watch",
+      "note": "11/30 새로 둠(결정 9 A). 처음 이음매는 지금 코드가 피드백 파일을 부르는 곳을 그대로 적은 것이다(코드는 옮기지 않음). 실제로 끌 수 있게 만드는 일과 등록부로 옮길지는 목록을 사용자에게 보인 뒤 따로 정한다",
+      "code": {
+        "owns": [
+          "apps/server/src/feedback*.ts",
+          "apps/server/src/agentFeedbackTick.ts",
+          "apps/server/src/routes/feedback.ts",
+          "apps/web/src/Feedback*.tsx",
+          "apps/web/src/feedback*.ts",
+          "apps/web/src/feedback*.tsx",
+          "apps/web/src/api/feedback.ts",
+          "apps/web/src/styles/feedback.css",
+          "apps/web/src/styles/feedback-agent.css",
+          "packages/core/src/feedback-*.ts",
+          "packages/core/src/contract/feedback.ts",
+          "scripts/agent-feedback.mjs"
+        ],
+        "seams": [
+          "apps/server/src/agentCentral.ts",
+          "apps/server/src/agentCentralReview.ts",
+          "apps/server/src/agentChatsBase.ts",
+          "apps/server/src/agentPrompts.ts",
+          "apps/server/src/app.ts",
+          "apps/server/src/mcpChats.ts",
+          "apps/server/src/personalRepo.ts",
+          "apps/server/src/routes/agentChats.ts",
+          "apps/server/src/routes/recordsPublish.ts",
+          "apps/server/src/routes/sync.ts",
+          "apps/server/src/server.ts",
+          "apps/web/src/AgentSettings.tsx",
+          "apps/web/src/App.tsx",
+          "apps/web/src/AppLinkText.tsx",
+          "apps/web/src/NoticeBell.tsx",
+          "apps/web/src/aboutFigures.tsx",
+          "apps/web/src/aboutSent.ts",
+          "apps/web/src/api.ts",
+          "apps/web/src/api/comments.ts",
+          "apps/web/src/api/research.ts",
+          "apps/web/src/globalPages.tsx",
+          "apps/web/src/main.tsx",
+          "apps/web/src/phone/PhoneTurns.tsx",
+          "apps/web/src/phone/turns.ts",
+          "apps/web/src/uiNames.ts",
+          "packages/core/src/contract/agentChats.ts",
+          "packages/core/src/index.ts"
+        ]
+      }
     },
     {
       "id": "about-hook",

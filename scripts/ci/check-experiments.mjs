@@ -1,5 +1,5 @@
 // 실험 기능의 울타리 (2026-11-27 사용자 결정 "실험 기능은 단계별로 켜고 끄고, 별로면 깨끗이 떼어 낸다"):
-// docs/rules/registry.json에서 code:를 가진 실험(kind experiment)마다
+// docs/rules/registry.json에서 code:를 가진 줄마다 — 실험(kind experiment)과, 끌 수 있게 가르는 기본 확장의 울타리(지금은 피드백, 2026-11-30 결정 9 A · 플러그인 틀 9.5)
 // - 울타리: 실험이 가진 파일(owns)을 import하는 바깥 파일은 이음매(seams)에 적힌 것뿐이다. 새 자리에서 부르면 실패한다(이음매가 export *로 다시 내보낸 이름을 가져오는 것도)
 //   → 그 자리가 꼭 필요하면 seams에 더하고, 아니면 이미 있는 이음매를 거친다. 끌 때 · 지울 때 고칠 코드 연결이 이 목록이다
 //   (import가 아닌 연결 — 주소 · 페이지 이름 같은 문자열 — 은 세지 않는다)
@@ -68,7 +68,7 @@ export function checkExperiments({ registry, files, read }) {
   const problems = []
   const set = new Set(files)
   const has = (p) => set.has(p)
-  const fenced = registry.rules.filter((r) => r.kind === 'experiment' && r.code)
+  const fenced = registry.rules.filter((r) => r.code)
   if (!fenced.length) return problems
   // 파일마다 부르는 파일 (한 번만 읽는다)
   const imports = new Map()
@@ -78,6 +78,8 @@ export function checkExperiments({ registry, files, read }) {
     if (targets.length) imports.set(f, targets)
   }
   for (const r of fenced) {
+    // 실험이면 「실험」, 기본 확장의 울타리면 「울타리」로 부른다
+    const what = r.kind === 'experiment' ? '실험' : '울타리'
     const res = (r.code.owns ?? []).map(globRe)
     for (const [i, glob] of (r.code.owns ?? []).entries()) {
       if (!files.some((f) => res[i].test(f))) problems.push(`${r.id}: owns의 ${glob}에 맞는 파일이 없습니다. 옮겼거나 지웠으면 ${REGISTRY}의 목록을 고치세요.`)
@@ -90,7 +92,7 @@ export function checkExperiments({ registry, files, read }) {
       const hit = targets.filter(owned)
       if (!hit.length) continue
       if (seams.has(f)) { used.add(f); continue }
-      problems.push(`${r.id}(실험): ${f}가 ${[...new Set(hit)].join(', ')}을 부릅니다. 실험 기능은 정해 둔 이음매에서만 부릅니다. 이 자리가 꼭 필요하면 ${REGISTRY} ${r.id}의 code.seams에 더하고(끄거나 지울 때 고칠 곳이 하나 늘어남), 아니면 이미 있는 이음매를 거치세요.`)
+      problems.push(`${r.id}(${what}): ${f}가 ${[...new Set(hit)].join(', ')}을 부릅니다. ${what === '실험' ? '실험 기능' : '울타리를 둔 기능'}은 정해 둔 이음매에서만 부릅니다. 이 자리가 꼭 필요하면 ${REGISTRY} ${r.id}의 code.seams에 더하고(끄거나 지울 때 고칠 곳이 하나 늘어남), 아니면 이미 있는 이음매를 거치세요.`)
     }
     // 다시 내보내기(export * from)를 하는 이음매(barrel)를 거쳐 실험의 이름을 가져오는 것도 새 자리로 센다
     for (const barrel of seams) {
@@ -104,7 +106,7 @@ export function checkExperiments({ registry, files, read }) {
       for (const f of files) {
         if (!SOURCE.test(f) || TEST.test(f) || owned(f) || seams.has(f) || !imports.get(f)?.includes(barrel)) continue
         const hit = namedFrom(read(f), (spec) => resolve(f, spec, has) === barrel).filter((n) => names.has(n))
-        if (hit.length) problems.push(`${r.id}(실험): ${f}가 ${barrel}을 거쳐 실험의 ${[...new Set(hit)].join(', ')}을 가져옵니다. 이 자리가 꼭 필요하면 ${REGISTRY} ${r.id}의 code.seams에 더하고, 아니면 이미 있는 이음매를 거치세요.`)
+        if (hit.length) problems.push(`${r.id}(${what}): ${f}가 ${barrel}을 거쳐 ${what === '실험' ? '실험의' : '울타리 안의'} ${[...new Set(hit)].join(', ')}을 가져옵니다. 이 자리가 꼭 필요하면 ${REGISTRY} ${r.id}의 code.seams에 더하고, 아니면 이미 있는 이음매를 거치세요.`)
       }
     }
     for (const s of seams) {
@@ -122,6 +124,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     .split('\0').filter((f) => f && fs.existsSync(f))
   const problems = checkExperiments({ registry, files, read: (p) => fs.readFileSync(p, 'utf8') })
   if (problems.length) { console.error(problems.map((p) => `✗ ${p}`).join('\n')); process.exit(1) }
-  const fenced = registry.rules.filter((r) => r.kind === 'experiment' && r.code)
-  console.log(`실험 울타리 검사 통과 (${fenced.map((r) => `${r.id}: 이음매 ${r.code.seams.length}곳`).join(', ') || '울타리를 둔 실험 없음'})`)
+  const fenced = registry.rules.filter((r) => r.code)
+  console.log(`실험 울타리 검사 통과 (${fenced.map((r) => `${r.id}: 이음매 ${r.code.seams.length}곳`).join(', ') || '울타리를 둔 줄 없음'})`)
 }
