@@ -6,7 +6,6 @@
 .rt-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px 104px 132px 84px; gap: var(--sp-3); align-items: center; padding: var(--sp-2) var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); }
 .rt-tbl > .rt-row:first-child { border-top: 0; }
 .rt-row.head { background: var(--bg-sunken); color: var(--text-3); font-size: var(--fs-xs); padding-block: var(--sp-1); }
-.rt-row.you { box-shadow: inset 3px 0 0 var(--s-blocked); }
 .rt-row .num { color: var(--text-2); font-variant-numeric: tabular-nums; min-width: 0; }
 .rt-row .tag { width: max-content; }
 .rt-name { all: unset; cursor: pointer; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
@@ -14,7 +13,8 @@
 .rt-name:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-xs); }
 .rt-cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rt-verdict { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--text-2); flex-wrap: wrap; }
-.rt-verdict.you { color: var(--s-blocked); font-weight: var(--fw-strong); }
+/* 내 차례는 판정 앞 주황 점만, 글자는 무채색 (11/30 시안 H-2: 왼쪽 주황 막대와 주황 글자를 뺌) */
+.rt-verdict.you { color: var(--text); }
 .rt-due { color: var(--text); }
 .rt-more { grid-column: 1 / -1; display: grid; gap: 2px; color: var(--text-2); font-size: var(--fs-sm); padding-bottom: var(--sp-1); min-width: 0; overflow-wrap: anywhere; }
 .rt-more b { color: var(--text); font-weight: var(--fw-strong); margin-right: var(--sp-1); }

@@ -296,7 +296,7 @@ function Attention({ mark, issues, tasks = 0, edits = 0, records = 0, problems =
   const updateTip = sync?.defaultBranch
     ? t(`업데이트 필요 — 이 폴더가 ${sync.defaultBranch}가 아닌 ${sync.branch} 브랜치에 있어 자동으로 받기와 기록 올리기를 멈췄습니다 (터미널에서 git switch ${sync.defaultBranch})`, `Needs update: this folder is on the ${sync.branch} branch, not ${sync.defaultBranch}, so automatic pulls and record pushes are paused (run git switch ${sync.defaultBranch} in a terminal)`)
     : sync ? t(`업데이트 필요 — GitHub에 새 커밋 ${sync.behind}개${updateReason}`, `Needs update: ${plural(sync.behind, 'new commit')} on GitHub${updateReason}`) : ''
-  if (mark === 'check') return <span className="am-dot" role="img" aria-label={checkTip} title={checkTip} />
+  if (mark === 'check') return <span className="turn-dot" role="img" aria-label={checkTip} title={checkTip} />
   const tip = mark === 'both' ? `${checkTip}\n${updateTip}` : updateTip
   const icon: ReactNode = <>{Icon.sync}{mark === 'both' && <span className="turn-dot am-badge" aria-hidden />}</>
   return sync?.canUpdate && !sync.defaultBranch && onUpdate
@@ -309,7 +309,7 @@ function Legend({ view }: { view: View }) {
   return (
     <p className="hp-legend" aria-label={t('상태 기호와 순서 바꾸기', 'Status marks and reordering')}>
       <span data-ui="프로젝트 순서 안내">{view === 'card' ? t('색 칸을 끌어 순서 바꾸기', 'Drag the color band to reorder') : t('이니셜 아이콘을 끌어 순서 바꾸기', 'Drag the initials square to reorder')}</span>
-      <span><span className="am-dot" aria-hidden />{t('확인 필요', 'Needs review')}</span>
+      <span><span className="turn-dot" aria-hidden />{t('확인 필요', 'Needs review')}</span>
       <span><span className="am-sync" aria-hidden>{Icon.sync}</span>{t('업데이트 필요', 'Needs update')}</span>
       <span><span className="am-sync" aria-hidden>{Icon.sync}<span className="turn-dot am-badge" /></span>{t('둘 다', 'Both')}</span>
     </p>

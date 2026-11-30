@@ -9,8 +9,8 @@
 
 .kn-page > .lib-view { flex: 1; }
 .cn-doc { flex: 1; }
-.cn-state { font-size: var(--fs-xs); color: var(--text-2); border: 1px dashed var(--line-strong); border-radius: var(--r-pill); padding: 0 var(--sp-2); white-space: nowrap; }
-.cn-state.ok { color: var(--s-solved); border: 0; background: color-mix(in srgb, var(--s-solved) 14%, transparent); font-weight: var(--fw-strong); }
+/* 잠김 · 미완성은 표준 태그 .tag (11/30 시안 H-3: 점선 알약을 뺌) */
+.cn-state { white-space: nowrap; }
 .page-body.cn-body { gap: var(--sp-5); }
 .cn-head { display: flex; flex-direction: column; gap: var(--sp-1); }
 .cn-head .h-title { margin: 0 0 var(--sp-1); }

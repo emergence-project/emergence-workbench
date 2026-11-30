@@ -120,6 +120,8 @@ function HistoryTable({ part, picked, onPick }: { part: AboutPart; picked: Picke
             <li key={`${r.n}-${r.sec}`} ref={open ? on : undefined} className={`about-hist-row${r.todo ? ' todo' : ''}${open ? ' on' : ''}`} data-ui="고친 업데이트" data-ui-item={`#${r.n}`}
               tabIndex={0} aria-expanded={open} onClick={() => pick(r)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(r) } }}>
               <div className="about-hist-top">
+                {/* 확인 전 카드는 옅은 주황 점 (11/30 시안 H-2: 카드의 옅은 주황 바탕을 뺌) */}
+                {r.todo && <span className="turn-dot pale" role="img" aria-label={t('확인 전', 'Not reviewed')} data-tip={t('확인 전', 'Not reviewed')} />}
                 <a className="a about-hist-pr" href={href({ page: 'settings', part: 'update', pr: r.n })} onClick={(e) => e.stopPropagation()}
                   title={t('이 업데이트를 설정 › 업데이트 이력에서 봅니다', 'See this update in Settings › Update history')}>#{r.n}</a>
                 <span className="muted">{[shortDate(r.date), secs[r.sec]!.title].filter(Boolean).join(' · ')}</span>
@@ -133,7 +135,7 @@ function HistoryTable({ part, picked, onPick }: { part: AboutPart; picked: Picke
                 </span>
               </div>
               <div className="about-hist-what">{r.title}</div>
-              {r.ask && <div className="about-hist-ask">{r.ask}</div>}
+              {r.ask && <div className="about-hist-ask"><span className="turn-dot" aria-hidden />{r.ask}</div>}
               {open && <div className="about-hist-more"><ChangeSummary n={r.n} title={r.title} fix={canFix ? { draft, sent, toggle, send: (at, v) => send(r, at, v), sec: r.sec } : undefined} /></div>}
               {notes.length > 0 && <SentNotes notes={notes} />}
               {draft && fixKey(draft) === fixKey(whole) && <FixBox label={r.ask ?? t('이 업데이트에 대한 의견', 'Your comment on this update')} onSend={(v) => send(r, whole, v)} onClose={() => setDraft(null)} />}

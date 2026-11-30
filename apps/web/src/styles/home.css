@@ -82,8 +82,7 @@
 /* 분야 이름표: 둥근 회색 (목록 · 카드) */
 .pc-field { font-size: var(--fs-2xs); color: var(--text-2); background: var(--bg-sunken); border-radius: var(--r-pill); padding: 0 7px; line-height: 18px; white-space: nowrap; }
 
-/* 상태 기호: 주황 점 = 확인 필요, 돌아가는 화살표 = 업데이트 필요, 둘 다면 화살표 오른쪽 위에 주황 점 */
-.am-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--s-blocked); flex: none; }
+/* 상태 기호: 주황 점(.turn-dot, 11/30 시안 H-2: 따로 만든 11px 점을 뺌) = 확인 필요, 돌아가는 화살표 = 업데이트 필요, 둘 다면 화살표 오른쪽 위에 주황 점 */
 .am-sync { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: var(--text-2); flex: none; }
 .am-sync svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 button.am-sync { cursor: pointer; border-radius: var(--r-sm); }
@@ -91,7 +90,6 @@ button.am-sync:hover { background: var(--bg-hover); color: var(--text); }
 .am-badge { position: absolute; top: 0; right: -1px; box-shadow: 0 0 0 1.5px var(--card-bg); } /* .turn-dot의 자리 */
 .hp-legend { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--sp-3); margin: var(--sp-2) 0 0; font-size: var(--fs-xs); color: var(--text-3); }
 .hp-legend > span { display: inline-flex; align-items: center; gap: var(--sp-1); }
-.hp-legend .am-dot { width: 9px; height: 9px; }
 .hp-legend .am-sync { width: 18px; height: 18px; }
 .hp-legend .am-sync svg { width: 15px; height: 15px; }
 .hp-legend .am-badge { box-shadow: 0 0 0 1.5px var(--bg); }

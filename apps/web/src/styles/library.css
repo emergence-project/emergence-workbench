@@ -1,9 +1,10 @@
 /* 지식·라이브러리·Study (Library, KnowledgeMap, ObsidianMarkdown) */
 /* 공유 라이브러리 */
 .lib-mark { flex: none; width: 12px; text-align: center; color: var(--text-3); font-size: var(--fs-xs); }
-.lib-status { white-space: nowrap; flex: none; font-size: var(--fs-2xs); font-weight: var(--fw-strong); border-radius: var(--r-pill); padding: 0 7px; background: var(--bg-sunken); color: var(--text-2); }
+/* 상태는 표준 태그 .tag (11/30 시안 H-3: 둥근 알약 · 점선 알약을 뺌). 여기는 자리만 */
+.lib-status { white-space: nowrap; flex: none; }
 .lib-status.reviewed { color: var(--text); }
-.lib-empty { white-space: nowrap; flex: none; font-size: var(--fs-2xs); color: var(--text-3); border: 1px dashed var(--line-strong); border-radius: var(--r-pill); padding: 0 6px; margin-left: var(--sp-1); }
+.lib-empty { white-space: nowrap; flex: none; }
 .lib-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px var(--sp-4); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); background: var(--bg-side); }
 .lib-view { display: flex; min-width: 0; min-height: 0; }
 .lib-hint { padding: var(--sp-3); font-size: var(--fs-sm); }
@@ -43,7 +44,7 @@
 .kn-src { color: var(--text-3); }
 .kn-read { flex: 1; }
 .kn-read .ob-link { cursor: pointer; }
-.dep-chip.on { border-color: var(--text); color: var(--text); font-weight: var(--fw-strong); }
+.dep-chip.on { background: var(--bg-hover); color: var(--text); font-weight: var(--fw-strong); } /* 선택 표시 (11/30 시안 H-1) */
 /* 개념노트·문헌노트: 왼쪽 원문, 오른쪽 PDF (피드백 10/3 09:05) */
 .lib-split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .lib-src { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line); }
