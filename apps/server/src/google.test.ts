@@ -3,12 +3,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
-import { Google, mockGoogleFetch, publicGoogleClient, PUBLIC_CLIENT_FILE, toEvent } from './google.js'
-import { localDate } from './fsutil.js'
+import { Google, GOOGLE_SCOPES, mockGoogleFetch, publicGoogleClient, PUBLIC_CLIENT_FILE } from './google.js'
 import { publicRemote } from './routes/google.js'
 import { mergeGoogleAuthor } from './googleProfile.js'
 
-// 진짜 구글 코드 경로(로그인 주소, 토큰 교환, 달력, 드라이브)를 가짜 fetch로 돈다
+// 진짜 구글 코드 경로(로그인 주소, 토큰 교환, 드라이브)를 가짜 fetch로 돈다. 달력 주소는 calendarFeeds.test.ts
 let tmp: string
 let app: ReturnType<typeof buildApp>
 let fake: ReturnType<typeof mockGoogleFetch>
@@ -50,14 +49,14 @@ describe('구글 연결', () => {
     expect((await app.inject({ url: '/api/google/connect', headers: { host: 'evil.example.com' } })).statusCode).toBe(403)
   })
 
-  it('구글 로그인 주소에 PKCE와 읽기 권한을 담는다', async () => {
+  it('구글 로그인 주소에 PKCE와 민감하지 않은 권한만 담는다 (11/30: 달력은 iCal 주소로)', async () => {
     const go = await app.inject({ url: '/api/google/connect', headers: host })
     const url = new URL(go.headers.location as string)
     expect(url.origin).toBe('https://accounts.google.com')
     expect(url.searchParams.get('redirect_uri')).toBe('http://127.0.0.1:8130/api/google/callback')
     expect(url.searchParams.get('code_challenge_method')).toBe('S256')
-    expect(url.searchParams.get('scope')).toContain('calendar.readonly')
-    expect(url.searchParams.get('scope')).not.toMatch(/calendar(\s|$)|auth\/drive(\s|$)/)
+    expect(url.searchParams.get('scope')!.split(' ').sort()).toEqual(['email', 'https://www.googleapis.com/auth/drive.appdata', 'openid', 'profile'])
+    expect(GOOGLE_SCOPES.join(' ')).not.toContain('calendar')
   })
 
   it('모르는 state로 돌아오면 거절한다', async () => {
@@ -82,29 +81,10 @@ describe('구글 연결', () => {
     expect(publicRemote('')).toBeNull()
   })
 
-  it('연결하면 이메일과 이번 주 일정을 보여 준다', async () => {
+  it('연결하면 이메일을 보여 주고, 달력은 계정 연결로 읽지 않는다 (주소가 없으면 예전 사용자에게 안내할 표시만)', async () => {
     await connect()
     expect((await app.inject({ url: '/api/google' })).json()).toMatchObject({ connected: true, email: 'researcher@example.com', synced: false })
-    const now = new Date()
-    // 한 일 달력의 주는 일요일에 시작한다 (10/5 피드백)
-    const sun = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay())
-    const mon = new Date(sun.getFullYear(), sun.getMonth(), sun.getDate() + 1)
-    const sat = new Date(sun.getFullYear(), sun.getMonth(), sun.getDate() + 6)
-    const res = await app.inject({ url: `/api/google/events?from=${localDate(sun)}&to=${localDate(sat)}` })
-    const { events } = res.json() as { events: { title: string; date: string; endDate: string; time?: string }[] }
-    expect(events.map((e) => e.title)).toEqual(['그룹 미팅', '겨울 학교', '세미나: 그래프 마이너', '지도교수 면담', '학회 초록 마감'])
-    expect(events[0]).toMatchObject({ date: localDate(mon), time: '10:00' })
-    expect(events[1]!.endDate > events[1]!.date).toBe(true)
-    const allDay = events[4]!
-    expect(allDay.time).toBeUndefined()
-    expect(allDay.endDate).toBe(allDay.date)
-  })
-
-  it('자정에 끝나는 일정은 다음 날에 걸치지 않고, 여러 날 종일 일정은 마지막 날까지 간다', () => {
-    const late = toEvent({ id: 'a', summary: '늦은 회의', start: { dateTime: '2026-10-26T23:00:00' }, end: { dateTime: '2026-10-27T00:00:00' } }, '기본')!
-    expect(late).toMatchObject({ date: '2026-10-26', endDate: '2026-10-26', time: '23:00', endTime: '00:00' })
-    const trip = toEvent({ id: 'b', summary: '학회', start: { date: '2026-10-26' }, end: { date: '2026-10-29' } }, '기본')!
-    expect(trip).toMatchObject({ date: '2026-10-26', endDate: '2026-10-28' })
+    expect((await app.inject({ url: '/api/google/events?from=2026-10-01&to=2026-10-07' })).json()).toEqual({ feeds: 0, events: [], googleConnected: true })
   })
 
   it('로그인하면 구글 계정의 이름 · 이메일 · 사진으로 저자와 네트워킹 내 페이지를 채운다', async () => {
@@ -158,12 +138,12 @@ describe('구글 연결', () => {
   it('연결을 끊으면 토큰을 지운다', async () => {
     await app.inject({ method: 'POST', url: '/api/google/disconnect' })
     expect(fs.existsSync(path.join(tmp, 'config/google-token.json'))).toBe(false)
-    expect((await app.inject({ url: '/api/google/events?from=2026-10-01&to=2026-10-07' })).json()).toEqual({ connected: false, events: [] })
+    expect((await app.inject({ url: '/api/google/events?from=2026-10-01&to=2026-10-07' })).json()).toEqual({ feeds: 0, events: [] })
   })
 })
 
 describe('만료된 구글 로그인 (10/20 점검)', () => {
-  it('새로 받기를 구글이 거절하면 만료로 적고, 달력은 502 대신 expired를, 그 뒤로는 구글에 묻지 않는다', async () => {
+  it('새로 받기를 구글이 거절하면 만료로 적고, 502 대신 401(다시 연결)을, 그 뒤로는 구글에 묻지 않는다', async () => {
     const configDir = path.join(tmp, 'expired-config')
     fs.mkdirSync(configDir, { recursive: true })
     let tokenCalls = 0
@@ -175,11 +155,10 @@ describe('만료된 구글 로그인 (10/20 점검)', () => {
     fs.writeFileSync(path.join(configDir, 'google-token.json'), JSON.stringify({ access_token: 'old', refresh_token: 'r', expires_at: 1, email: 'me@example.com' }))
     const a = buildApp({ configDir, google: g })
     try {
-      const ev = await a.inject({ url: '/api/google/events?from=2026-10-01&to=2026-10-07' })
-      expect(ev.statusCode).toBe(200)
-      expect(ev.json()).toEqual({ connected: true, expired: true, events: [] })
+      const sync = await a.inject({ url: '/api/google/sync' })
+      expect(sync.statusCode).toBe(401)
       expect((await a.inject({ url: '/api/google' })).json()).toMatchObject({ connected: true, expired: true })
-      await a.inject({ url: '/api/google/events?from=2026-10-01&to=2026-10-07' })
+      await a.inject({ url: '/api/google/sync' })
       expect(tokenCalls).toBe(1)
     } finally { await a.close() }
   })
@@ -270,7 +249,7 @@ describe('공용 구글 클라이언트', () => {
       expect((await a.inject({ method: 'PUT', url: '/api/google/client', payload: OWN })).statusCode).toBe(200)
       const tokenFile = path.join(configDir, 'google-token.json')
       fs.writeFileSync(tokenFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(tokenFile, 'utf8')), expires_at: 1 }))
-      expect((await a.inject({ url: '/api/google/events?from=2026-10-01&to=2026-10-07' })).statusCode).toBe(200)
+      expect((await a.inject({ url: '/api/google/sync' })).statusCode).toBe(200)
       expect(used.at(-1)).toBe(BUILT_IN.clientId)
     } finally { await a.close() }
   })
@@ -281,7 +260,7 @@ describe('공용 구글 클라이언트', () => {
     fs.writeFileSync(path.join(configDir, 'google-token.json'), JSON.stringify({ access_token: 'old', refresh_token: 'r', expires_at: 1, client: 'removed-test.apps.googleusercontent.com' }))
     const a = buildApp({ configDir, google: new Google(configDir, mockGoogleFetch(), false, BUILT_IN) })
     try {
-      expect((await a.inject({ url: '/api/google/events?from=2026-10-01&to=2026-10-07' })).json()).toEqual({ connected: true, expired: true, events: [] })
+      expect((await a.inject({ url: '/api/google/sync' })).statusCode).toBe(401)
       expect((await a.inject({ url: '/api/google' })).json()).toMatchObject({ connected: true, expired: true })
     } finally { await a.close() }
   })

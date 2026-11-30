@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { googleApi, type GoogleEvent } from './api'
+import { googleApi, type GoogleEvent, type GoogleEvents } from './api'
+import { CALENDAR_HASH } from './CalendarFeedSettings'
 import { isoDay, monthDay } from './format'
 import { MarkIcon } from './marks'
 import { briefing, markOf, WEEK_DAYS, weekStartOf, type DayGroup, type Deadline } from './homeData'
@@ -20,7 +21,7 @@ const SHOWN = 3
 /**
  * 홈의 "한 일 달력": 한 주(일요일–토요일)를 일곱 칸으로. 오늘까지는 한 일(완료·메모·상태·블록 수정)을 연구별로,
  * 앞으로의 날에는 할 일 마감만 보여 준다. "브리핑 복사"는 이 주의 한 일을 글로 복사한다.
- * 구글 계정을 연결했으면 구글 캘린더 일정(읽기만)도 날마다 맨 위에 무채색으로 보여 준다.
+ * 달력은 앱 자기 일정(한 일 · 마감)이 기본이고, 계정 › 구글 캘린더에 iCal 주소를 넣은 사람에게만 그 일정(읽기만)을 날마다 맨 위에 무채색으로 겹쳐 보인다 (11/30).
  */
 export function WeekCalendar({ byDay, deadlines, now = new Date(), onCopied }: {
   byDay: Map<string, DayGroup[]>; deadlines: Deadline[]; now?: Date; onCopied(msg: string): void
@@ -30,17 +31,15 @@ export function WeekCalendar({ byDay, deadlines, now = new Date(), onCopied }: {
   const days = Array.from({ length: 7 }, (_, i) => isoDay(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)))
   const shift = (n: number) => setStart(new Date(start.getFullYear(), start.getMonth(), start.getDate() + n * 7))
   const dueOn = (iso: string) => deadlines.filter((d) => d.due === iso)
-  // 구글 일정: 연결 안 됐으면 null (달력 아래에 연결 안내)
-  const [gcal, setGcal] = useState<GoogleEvent[] | null | undefined>(undefined)
-  // 연결은 되어 있지만 로그인이 만료됨: 달력 아래에 "다시 연결" (10/20 점검: 일정이 말없이 사라지고 매번 502)
-  const [expired, setExpired] = useState(false)
+  // 겹쳐 볼 달력 일정 (iCal 주소, 11/30). 받기 전 · 받지 못함은 undefined: 달력 아래에 아무것도 보이지 않는다
+  const [gcal, setGcal] = useState<GoogleEvents | undefined>(undefined)
   const from = days[0]!, to = days[6]!
   useEffect(() => {
     let live = true
-    googleApi.events(from, to).then((r) => { if (live) { setGcal(r.connected && !r.expired ? r.events : null); setExpired(!!r.expired) } }, () => { if (live) setGcal(undefined) })
+    googleApi.events(from, to).then((r) => { if (live) setGcal(r) }, () => { if (live) setGcal(undefined) })
     return () => { live = false }
   }, [from, to])
-  const gcalOn = (iso: string) => gcalDay(gcal ?? [], iso, days[0]!)
+  const gcalOn = (iso: string) => gcalDay(gcal?.events ?? [], iso, days[0]!)
   const done = days.filter((d) => d <= today)
   const copy = () => {
     const text = briefing(done, byDay)
@@ -68,14 +67,16 @@ export function WeekCalendar({ byDay, deadlines, now = new Date(), onCopied }: {
             <div key={iso} className={`week-day${iso === today ? ' is-today' : ''}${iso > today ? ' future' : ''}`} data-ui="하루">
               <div className="week-dh"><b>{WEEK_DAYS[i]}</b><span>{monthDay(iso)}</span>{count > 0 && <span className="cnt">{count}</span>}</div>
               <div className="week-db">
-                {gcalOn(iso).map(({ e, cont }) => (
-                  <a key={e.id} className={`week-gcal${cont ? ' cont' : ''}`} data-ui="구글 일정" href={e.link} target="_blank" rel="noreferrer"
-                    title={`${e.calendar}\n${e.endDate !== e.date ? `${monthDay(e.date)} ${e.time ?? ''} – ${monthDay(e.endDate)} ${e.endTime ?? ''} ` : e.time ? `${e.time}–${e.endTime} ` : t('종일 ', 'All day ')}${e.title}${e.location ? `\n${e.location}` : ''}`}>
-                    {cont
-                      ? <span className="week-ev">{e.title}</span>
-                      : <span className="week-ev">{e.time ? <b>{e.time}</b> : <b>{t('종일', 'All day')}</b>}{e.endDate !== e.date && <b>~{monthDay(e.endDate)}</b>}{e.title}</span>}
-                  </a>
-                ))}
+                {gcalOn(iso).map(({ e, cont }) => {
+                  const body = cont
+                    ? <span className="week-ev">{e.title}</span>
+                    : <span className="week-ev">{e.time ? <b>{e.time}</b> : <b>{t('종일', 'All day')}</b>}{e.endDate !== e.date && <b>~{monthDay(e.endDate)}</b>}{e.title}</span>
+                  const tip = `${e.calendar}\n${e.endDate !== e.date ? `${monthDay(e.date)} ${e.time ?? ''} – ${monthDay(e.endDate)} ${e.endTime ?? ''} ` : e.time ? `${e.time}–${e.endTime} ` : t('종일 ', 'All day ')}${e.title}${e.location ? `\n${e.location}` : ''}`
+                  // iCal 일정은 대개 열 주소가 없다: 있으면 링크, 없으면 글만
+                  return e.link
+                    ? <a key={e.id} className={`week-gcal${cont ? ' cont' : ''}`} data-ui="구글 일정" href={e.link} target="_blank" rel="noreferrer" title={tip}>{body}</a>
+                    : <span key={e.id} className={`week-gcal${cont ? ' cont' : ''}`} data-ui="구글 일정" title={tip}>{body}</span>
+                })}
                 {groups.map((g) => (
                   <button key={g.rid} className={`week-chip c${g.color}`} onClick={() => go({ page: 'log', rid: g.rid })}
                     title={`${g.title}\n${g.events.map((e) => `${e.time} ${markOf(e.kind)} ${e.text}`).join('\n')}`}>
@@ -96,9 +97,12 @@ export function WeekCalendar({ byDay, deadlines, now = new Date(), onCopied }: {
         })}
       </div>
       <div className="legend-row week-legend"><span><MarkIcon k="done" /> {t('끝낸 할 일', 'Done to-do')}</span><span><MarkIcon k="edit" /> {t('노트 고침', 'Note edited')}</span><span><MarkIcon k="status" /> {t('상태 바꿈', 'Status changed')}</span><span><MarkIcon k="memo" /> {t('메모', 'Memo')}</span><span><MarkIcon k="due" /> {t('마감 (앞으로의 날)', 'Due (upcoming days)')}</span>
-        {gcal ? <span>{t('시각 · 구글 캘린더 일정', 'Time · Google Calendar event')}</span>
-          : expired ? <span className="week-gnote" data-ui="구글 연결 끊김">{t('구글 연결이 끊겼습니다', 'Google connection expired')} · <a href="#/account">{t('다시 연결', 'Reconnect')}</a></span>
-          : gcal === null && <span className="week-gnote"><a href="#/settings">{t('구글 캘린더 연결', 'Connect Google Calendar')}</a></span>}</div>
+        {gcal && gcal.feeds > 0 && <span>{t('시각 · 구글 캘린더 일정', 'Time · Google Calendar event')}</span>}
+        {gcal?.failed?.length ? <span className="week-gnote" data-ui="달력 받지 못함">{t(`받지 못한 달력: ${gcal.failed.map((f) => f.label).join(' · ')}`, `Could not load: ${gcal.failed.map((f) => f.label).join(', ')}`)} · <a href={CALENDAR_HASH} title={gcal.failed.map((f) => `${f.label}: ${f.error}`).join('\n')}>{t('주소 확인', 'Check address')}</a></span> : null}
+        {gcal && gcal.feeds === 0 && (gcal.googleConnected
+          // 예전에 구글 계정 연결로 캘린더를 보던 사람: 이제는 주소를 넣어야 보인다
+          ? <span className="week-gnote" data-ui="캘린더 연결 바뀜">{t('구글 캘린더는 이제 비공개 주소로 봅니다', 'Google Calendar now uses a secret address')} · <a href={CALENDAR_HASH}>{t('주소 추가', 'Add address')}</a></span>
+          : <span className="week-gnote"><a href={CALENDAR_HASH}>{t('구글 캘린더 연결', 'Connect Google Calendar')}</a></span>)}</div>
     </section>
   )
 }

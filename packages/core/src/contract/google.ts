@@ -1,5 +1,5 @@
 /**
- * 구글 계정 API의 계약 (로그인 · 달력 · 설정 동기화, 서버 routes/google.ts · 화면 api/google.ts).
+ * 구글 계정 API의 계약 (로그인 · 달력 주소 · 설정 동기화, 서버 routes/google.ts · 화면 api/google.ts).
  */
 import { z } from 'zod'
 
@@ -25,8 +25,10 @@ export const GoogleStatus = z.object({
   lastPush: z.object({ at: z.string(), error: z.string().optional() }).strict().nullable().optional(),
 }).strict()
 
+/** 한 일 달력에 겹쳐 보이는 달력 일정 (iCal 비공개 주소에서 받음, 11/30. 이름은 처음 구글 캘린더 API로 받던 때의 것) */
 export const GoogleEvent = z.object({
   id: z.string(),
+  /** 달력 이름 (넣을 때 적은 이름이나 달력의 이름) */
   calendar: z.string(),
   title: z.string(),
   /** 시작하는 날 (YYYY-MM-DD) */
@@ -39,8 +41,22 @@ export const GoogleEvent = z.object({
   location: z.string().optional(),
   link: z.string().optional(),
 }).strict()
-/** expired: 연결은 되어 있지만 로그인이 만료되어 일정을 받지 못함 (홈 달력이 "다시 연결"을 보인다) */
-export const GoogleEvents = z.object({ connected: z.boolean(), expired: z.literal(true).optional(), events: z.array(GoogleEvent) }).strict()
+/**
+ * GET /google/events. feeds: 넣은 달력 주소 수 (0이면 달력 아래에 「구글 캘린더 연결」).
+ * failed: 받지 못한 달력의 이름과 까닭 (주소는 보내지 않는다).
+ * googleConnected: 구글 계정은 연결되어 있음. 주소가 없으면 예전에 계정 연결로 캘린더를 보던 사람에게 「이제 주소로」를 알린다
+ */
+export const GoogleEvents = z.object({
+  feeds: z.number(),
+  events: z.array(GoogleEvent),
+  failed: z.array(z.object({ label: z.string(), error: z.string() }).strict()).optional(),
+  googleConnected: z.literal(true).optional(),
+}).strict()
+
+/** 넣은 달력 주소 하나. 주소는 보내지 않고 이름 · 호스트만. missing: 이 컴퓨터의 보안 저장소에 주소가 없음 */
+export const CalendarFeed = z.object({ id: z.string(), label: z.string(), host: z.string(), added: z.string(), missing: z.literal(true).optional() }).strict()
+/** GET · POST · DELETE /google/calendars */
+export const CalendarFeeds = z.object({ calendars: z.array(CalendarFeed) }).strict()
 
 export const SyncedResearch = z.object({ id: z.string(), title: z.string(), tags: z.array(z.string()), remote: z.string().nullable(), folder: z.string() }).strict()
 /** 구글 드라이브에 둔 설정. 화면은 savedAt · machine · researches만 읽는다 */
@@ -69,10 +85,15 @@ export const GoogleRestored = z.object({ ok: z.literal(true), restored: z.number
 
 // ---------- 요청 ----------
 export const GoogleClientBody = z.object({ clientId: z.string(), clientSecret: z.string() })
+/** POST /google/calendars: iCal 주소와 (적으면) 이름 */
+export const CalendarFeedBody = z.object({ url: z.string().max(2000), label: z.string().max(200).optional() })
 
 export type GoogleStatus = z.infer<typeof GoogleStatus>
 export type GoogleEvent = z.infer<typeof GoogleEvent>
 export type GoogleEvents = z.infer<typeof GoogleEvents>
+export type CalendarFeed = z.infer<typeof CalendarFeed>
+export type CalendarFeeds = z.infer<typeof CalendarFeeds>
+export type CalendarFeedBody = z.input<typeof CalendarFeedBody>
 export type SyncedResearch = z.infer<typeof SyncedResearch>
 export type SyncedSettings = z.infer<typeof SyncedSettings>
 export type GoogleSync = z.infer<typeof GoogleSync>

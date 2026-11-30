@@ -1,6 +1,7 @@
 import type { UiSettings } from '@rw/core'
 import { useEffect, useState } from 'react'
 import { api, googleApi, req, type GoogleStatus, type GoogleSync, type SyncedResearch } from './api'
+import { CalendarFeedSettings } from './CalendarFeedSettings'
 import { flash } from './flash'
 import { parseGoogleClient } from './googleClient'
 import { t, plural, locale, HERE } from './i18n'
@@ -8,6 +9,7 @@ import { t, plural, locale, HERE } from './i18n'
 /**
  * 설정 화면의 "구글 계정" 묶음.
  * 1) 클라이언트 ID 넣기(처음 한 번) 2) 구글에 연결 3) 설정 올리기·불러오기, 이 컴퓨터에 없는 프로젝트 받아 오기.
+ * 구글 캘린더 일정은 계정 연결이 아니라 iCal 비공개 주소로 받는다(CalendarFeedSettings, 11/30): 연결하지 않아도 넣을 수 있다.
  * 설치판에 공용 클라이언트가 들었으면(st.builtIn, 11/30 「안 A」) 1)은 없고 「구글에 연결」 하나다.
  * 직접 만든 클라이언트는 접힌 「고급 설정 · 직접 만든 클라이언트」 안에서 넣고 바꾸고 제거한다.
  * 연구 파일 내용은 구글로 가지 않는다. 화면 설정과 프로젝트 목록(GitHub 주소·태그)만 간다.
@@ -101,7 +103,7 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
           <div>
             <div className="set-name">{st.connected && st.expired ? t(`로그인이 만료됨: ${st.email ?? '구글 계정'} — 다시 연결해 주세요`, `Sign-in expired: ${st.email ?? 'Google account'}. Connect again`)
               : st.connected ? t(`연결됨: ${st.email ?? '구글 계정'}`, `Connected: ${st.email ?? 'Google account'}`) : t('연결 안 됨', 'Not connected')}{st.mock && <span className="muted">{t(' (예제 모드의 가짜 구글)', ' (fake Google in sample mode)')}</span>}</div>
-            <div className="set-desc">{t('홈의 한 일 달력에 구글 캘린더 일정을 함께 보여 주고(읽기만), 설정과 프로젝트 목록을 구글 드라이브의 앱 전용 공간에 보관합니다. 연결할 때 구글 계정의 이름 · 이메일 · 사진으로 내 이름과 네트워킹 내 페이지의 빈 칸을 채웁니다(적어 둔 값은 그대로).', 'Shows Google Calendar events on the Home activity calendar (read only), and keeps settings and the project list in the app folder on Google Drive. When you connect, empty fields of your name and your Networking page are filled from your Google name, email and photo (values you typed stay).')}
+            <div className="set-desc">{t('설정과 프로젝트 목록을 구글 드라이브의 앱 전용 공간에 보관합니다. 연결할 때 구글 계정의 이름 · 이메일 · 사진으로 내 이름과 네트워킹 내 페이지의 빈 칸을 채웁니다(적어 둔 값은 그대로). 캘린더는 읽지 않습니다: 일정은 아래 「구글 캘린더」에 주소를 넣어 봅니다.', 'Keeps settings and the project list in the app folder on Google Drive. When you connect, empty fields of your name and your Networking page are filled from your Google name, email and photo (values you typed stay). It does not read your calendar: to see events, add an address under "Google Calendar" below.')}
               {st.connected && st.filled && <span data-ui="구글에서 채운 것">{t(` 구글 계정에서 채움: ${st.filled.items.map(filledName).join(' · ')} (${new Date(st.filled.at).toLocaleDateString(locale())}).`, ` Filled from Google: ${st.filled.items.map(filledName).join(', ')} (${new Date(st.filled.at).toLocaleDateString(locale())}).`)}</span>}
               {st.connected && !st.expired && !st.name && <span>{t(' 이름 · 사진을 채우려면 연결을 끊고 다시 연결해 이름 · 사진 권한을 허용해 주세요.', ' To fill your name and photo, disconnect and connect again to allow name and photo access.')}</span>}</div>
           </div>
@@ -135,6 +137,8 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
             </div>
           </div>
         )}
+
+        <CalendarFeedSettings googleConnected={st.connected && !st.mock} />
       </div>
 
       {sync && sync.missing.length > 0 && (
@@ -166,7 +170,7 @@ function ClientHelp({ open }: { open: boolean }) {
       <summary>{t('구글 클라이언트 ID 만드는 법 (처음 한 번, 5분)', 'How to create a Google client ID (once, 5 minutes)')}</summary>
       <ol>
         <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">{t('새 프로젝트 만들기', 'Create a new project')}</a>{t(' (이름 예: research-workspace).', ' (for example research-workspace).')}</li>
-        <li><a href="https://console.cloud.google.com/flows/enableapi?apiid=calendar-json.googleapis.com,drive.googleapis.com" target="_blank" rel="noreferrer">{t('캘린더 · 드라이브 API 켜기', 'Enable the Calendar and Drive APIs')}</a>{t(' (두 API를 한 번에 켭니다).', ' (both at once).')}</li>
+        <li><a href="https://console.cloud.google.com/flows/enableapi?apiid=drive.googleapis.com" target="_blank" rel="noreferrer">{t('드라이브 API 켜기', 'Enable the Drive API')}</a>{t(' (캘린더 API는 쓰지 않습니다).', ' (the Calendar API is not used).')}</li>
         <li><a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noreferrer">{t('동의 화면 정하기', 'Set up the consent screen')}</a>{t(': 사용자 유형 ', ': user type ')}<b>{t('외부', 'External')}</b>{t(', 앱 이름, 그리고 대상 › 테스트 사용자에 내 구글 주소.', ', an app name, and your Google address under Audience › Test users.')}</li>
         <li><a href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noreferrer">{t('클라이언트 만들기', 'Create a client')}</a>{t(': 애플리케이션 유형 ', ': application type ')}<b>{t('데스크톱 앱', 'Desktop app')}</b>{t(' → 만든 뒤 ', ' → after creating, ')}<b>{t('JSON 다운로드', 'Download JSON')}</b>.</li>
         <li>{t(`받은 파일을 위의 "받은 JSON 파일 고르기"로 고르면 끝입니다. ${HERE.ko}의 ~/.config/research-workspace/google.yaml에만 저장됩니다.`, `Choose that file with "Choose the downloaded JSON file" above and you are done. It is saved only in ~/.config/research-workspace/google.yaml on ${HERE.en}.`)}</li>

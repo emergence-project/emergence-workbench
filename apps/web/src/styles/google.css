@@ -19,7 +19,7 @@ p.g-err { margin-top: var(--sp-2); }
 
 /* 한 일 달력의 구글 일정: 무채색 (색은 상태에만 쓴다) */
 .week-gcal { display: flex; flex-direction: column; gap: 1px; padding: 2px 0 2px 7px; border-left: 3px solid var(--line-strong); text-decoration: none; color: inherit; min-width: 0; border-radius: 2px; }
-.week-gcal:hover { background: var(--bg-hover); }
+a.week-gcal:hover { background: var(--bg-hover); }
 .week-gcal .week-ev { color: var(--text-2); }
 .week-gcal.cont { border-left-style: dashed; }
 .week-gcal.cont .week-ev { color: var(--text-3); }
@@ -27,3 +27,5 @@ p.g-err { margin-top: var(--sp-2); }
 .week-gnote { font-size: var(--fs-xs); color: var(--text-3); }
 .week-gnote a { color: inherit; }
 .g-fields .g-file { align-self: flex-start; }
+/* 달력 주소 추가 창: 구글 캘린더에서 주소 찾는 법 */
+.g-steps { margin: var(--sp-2) 0 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--text-2); }

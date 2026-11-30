@@ -200,6 +200,8 @@ export const DEFAULT_SCREENS = [
   ['settings-github-login', '#/account', 'GitHub 로그인 코드', 'GitHub로 로그인'],
   // 계정 › 구글 (11/30): 예제는 가짜 구글에 연결된 모양. RW_GOOGLE_CLIENT_ID · _SECRET(지어낸 값)을 주고 찍으면 공용 클라이언트가 든 앱을 처음 켠 모양(「구글에 연결」 + 접힌 고급 설정)
   ['settings-google', '#/account', '구글 계정'],
+  // 계정 › 구글 캘린더 (11/30): 달력마다 iCal 비공개 주소를 넣는 창과 주소 찾는 법 (예제는 가짜 달력 주소 하나가 이미 들어 있다)
+  ['settings-google-calendar', '#/account', '달력 주소 추가 창', '달력 주소 추가'],
   ['latex', '#/settings/latex', '서식 카드'],
   // 설정 › 에이전트 (10/16): 지시를 맥의 Claude가 언제 하는지
   ['settings-agents', '#/settings/agents', '지시 처리'],

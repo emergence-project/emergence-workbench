@@ -48,7 +48,8 @@ export type Route =
   | { page: 'settings'; part?: string; /** 업데이트 이력에서 보일 PR (소개 절의 "업데이트 #n") */ pr?: number; /** 설정 › 기능에서 연 기능의 id (상세 화면) */ item?: string }
   | { page: 'network'; person?: string }
   | { page: 'feedback'; key?: string }
-  | { page: 'account' }
+  /** part 'calendar': 계정 › 구글 › 구글 캘린더 줄로 (한 일 달력의 「구글 캘린더 연결」, 11/30) */
+  | { page: 'account'; part?: 'calendar' }
   /** 에이전트 대화 (10/21). id가 없으면 새 대화 */
   | { page: 'agent'; id?: string }
   | { page: 'turns' }
@@ -138,7 +139,7 @@ export function parseRoute(hash: string): Route {
   // 계정은 설정 밖 한 페이지 (11/19). 옛 주소 설정 › 계정도 여기로
   // 기기 관리는 설정 안의 한 부분 (11/20 사용자 "설정에서 관리", "기기 관리로 하자"). 옛 이름 서버의 주소도 여기로
   if (parts[0] === 'server' || (parts[0] === 'settings' && parts[1] === 'server')) return { page: 'settings', part: 'devices' }
-  if (parts[0] === 'account' || (parts[0] === 'settings' && parts[1] === 'google')) return { page: 'account' }
+  if (parts[0] === 'account' || (parts[0] === 'settings' && parts[1] === 'google')) return parts[0] === 'account' && parts[1] === 'calendar' ? { page: 'account', part: 'calendar' } : { page: 'account' }
   if (parts[0] === 'settings') return parts[1] ? { page: 'settings', part: parts[1], ...(Number(parts[2]) > 0 && { pr: Number(parts[2]) }), ...(parts[1] === 'features' && parts[2] && { item: parts[2] }) } : { page: 'settings' }
   if (parts[0] === 'latex') return { page: 'settings', part: 'latex' }
   if (parts[0] === 'network') return parts[1] ? { page: 'network', person: parts[1] } : { page: 'network' }
@@ -198,7 +199,7 @@ export function href(r: Route): string {
     case 'settings': return `#/settings${r.part ? `/${e(r.part)}${r.pr ? `/${r.pr}` : r.item ? `/${e(r.item)}` : ''}` : ''}`
     case 'network': return `#/network${r.person ? `/${e(r.person)}` : ''}`
     case 'feedback': return `#/feedback${r.key ? '/' + e(r.key) : ''}`
-    case 'account': return '#/account'
+    case 'account': return `#/account${r.part ? `/${r.part}` : ''}`
     case 'turns': return '#/turns'
     case 'repos': return '#/repos'
     case 'projects': return `#/projects${r.project ? `/${e(r.project)}${r.tid ? `/t/${e(r.tid)}` : r.view ? `/${r.view}` : ''}` : ''}`

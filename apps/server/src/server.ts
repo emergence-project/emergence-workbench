@@ -11,6 +11,8 @@ import { sampleAppWork } from './appWorktree.js'
 import { tikzCachePath } from './figures.js'
 import { usePaperFetcher } from './paperAdd.js'
 import { Google, mockGoogleFetch, publicGoogleClient } from './google.js'
+import { CalendarFeeds, mockIcalFetch, SAMPLE_FEED_URL } from './calendarFeeds.js'
+import { secretStore } from './secretStore.js'
 import { macSteps, promoteNextBuild } from './appupdate.js'
 import { ensurePersonalClone, personalRemote, pullPersonal } from './personalRepo.js'
 import { adoptLocalFeedback } from './feedback.js'
@@ -243,6 +245,12 @@ if (process.env.RW_SANDBOX === '1' && builtInGoogle) {
   google = new Google(configDir, mockGoogleFetch(), true)
   if (!google.status().connected) await google.finish('mock', new URL(google.authUrl('http://127.0.0.1/api/google/callback', '/')).searchParams.get('state')!)
 } else google = new Google(configDir, fetch, false, builtInGoogle)
+// 한 일 달력에 겹쳐 보는 달력 주소 (11/30): 예제 모드는 가짜 달력 주소 하나를 미리 넣어 둔다(공용 클라이언트 그림용 예제는 넣기 전 모양).
+// 예제의 주소는 지어낸 것이라 키체인 대신 예제 설정 폴더의 파일(secrets/)에 둔다
+let calendars: CalendarFeeds | undefined
+if (process.env.RW_SANDBOX === '1') {
+  calendars = new CalendarFeeds(configDir, secretStore(configDir, 'linux'), mockIcalFetch())
+}
 // 맥에만 있는 workbench/ 백업: 실사용만. 개인 저장소에 올린다.
 // 설치판은 개인 저장소(계정 저장소)를 로그인한 뒤에 정하므로 주소를 비워 두고 맞출 때마다 설정에서 읽는다. 다른 컴퓨터가 새 프로젝트를 곧 보게 10분마다
 const backup = bundled && process.env.RW_SANDBOX !== '1'
@@ -276,7 +284,9 @@ if (process.env.RW_KEY) { delete process.env.RW_KEY; delete process.env.RW_PORT 
 for (const name of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN']) {
   if (process.env[name] !== undefined) { delete process.env[name]; console.log(`환경의 ${name}는 쓰지 않습니다: 에이전트 계정은 설정 › 계정에서 고릅니다`) }
 }
-const app = buildApp({ configDir, google, ...(process.env.RW_SANDBOX === '1' && { agentRunner: sampleAgentRunner, agentApp: sampleAppWork(path.join(configDir, 'agent-worktrees'), path.join(feedbackDir, 'pictures')) }), watch: true, sandbox: process.env.RW_SANDBOX === '1', ...(process.env.RW_SANDBOX === '1' && running && { aboutRepo: { root: repoRoot, running } }), feedbackDir, feedbackPublish: process.env.RW_SANDBOX !== '1' && (!!personal || !!process.env.RW_FEEDBACK_DIR), feedbackAutoPublishMs: 30_000, feedbackRelay: process.env.RW_SANDBOX === '1' || personal || process.env.RW_FEEDBACK_DIR ? undefined : (process.env.RW_FEEDBACK_RELAY ?? FEEDBACK_RELAY_URL) || undefined, feedbackSync: personal && !process.env.RW_FEEDBACK_DIR ? () => pullPersonal(personalDir) : undefined, personalDir: personal ? personalDir : undefined, appRepo, appAutoUpdate: { everyMs: 10 * 60_000, idleMs: 5 * 60_000 }, researchAutoPullMs: process.env.RW_SANDBOX === '1' ? undefined : 10 * 60_000, peoplePapersMs: process.env.RW_SANDBOX === '1' ? undefined : 6 * 60 * 60_000, recordsAutoPublishMs: process.env.RW_SANDBOX === '1' ? undefined : 30_000, appVersion: (running ?? bundled?.commit)?.slice(0, 7), ...(bundled && { bundled: { commit: bundled.commit ?? '', builtAt: bundled.builtAt ?? '', ...(bundled.version && { version: bundled.version }) } }), backup, port, ...(serverKey && { key: serverKey }) })
+const app = buildApp({ configDir, google, ...(calendars && { calendars }), ...(process.env.RW_SANDBOX === '1' && { agentRunner: sampleAgentRunner, agentApp: sampleAppWork(path.join(configDir, 'agent-worktrees'), path.join(feedbackDir, 'pictures')) }), watch: true, sandbox: process.env.RW_SANDBOX === '1', ...(process.env.RW_SANDBOX === '1' && running && { aboutRepo: { root: repoRoot, running } }), feedbackDir, feedbackPublish: process.env.RW_SANDBOX !== '1' && (!!personal || !!process.env.RW_FEEDBACK_DIR), feedbackAutoPublishMs: 30_000, feedbackRelay: process.env.RW_SANDBOX === '1' || personal || process.env.RW_FEEDBACK_DIR ? undefined : (process.env.RW_FEEDBACK_RELAY ?? FEEDBACK_RELAY_URL) || undefined, feedbackSync: personal && !process.env.RW_FEEDBACK_DIR ? () => pullPersonal(personalDir) : undefined, personalDir: personal ? personalDir : undefined, appRepo, appAutoUpdate: { everyMs: 10 * 60_000, idleMs: 5 * 60_000 }, researchAutoPullMs: process.env.RW_SANDBOX === '1' ? undefined : 10 * 60_000, peoplePapersMs: process.env.RW_SANDBOX === '1' ? undefined : 6 * 60 * 60_000, recordsAutoPublishMs: process.env.RW_SANDBOX === '1' ? undefined : 30_000, appVersion: (running ?? bundled?.commit)?.slice(0, 7), ...(bundled && { bundled: { commit: bundled.commit ?? '', builtAt: bundled.builtAt ?? '', ...(bundled.version && { version: bundled.version }) } }), backup, port, ...(serverKey && { key: serverKey }) })
+// 예제 달력은 앱을 만든 뒤에 넣는다: 달력 이름(X-WR-CALNAME)이 설정의 화면 언어를 따르게
+if (calendars && !builtInGoogle && !calendars.count) await calendars.add(SAMPLE_FEED_URL)
 
 // RW_STATIC=1 (실사용 서비스): 빌드한 화면을 이 서버가 함께 내보낸다
 if (process.env.RW_STATIC === '1') {

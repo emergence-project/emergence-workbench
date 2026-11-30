@@ -74,6 +74,7 @@ import { allowedRequest, extraHosts, fileResponseHeaders } from './hostGuard.js'
 import { phoneRequestOk, samplePhone, tailscalePhone, type Phone } from './phone.js'
 import { registerPhone } from './routes/phone.js'
 import { Google } from './google.js'
+import { CalendarFeeds } from './calendarFeeds.js'
 import type { RepoIO } from './githubRepos.js'
 import { registerKeyGate } from './appKey.js'
 import { machineName } from './backup.js'
@@ -147,6 +148,8 @@ export interface AppOptions {
   repoIO?: RepoIO
   /** 구글 계정 연결 (기본: 설정 폴더의 google.yaml로 진짜 구글. 예제 모드·테스트는 가짜 구글) */
   google?: Google
+  /** 한 일 달력에 겹쳐 보는 iCal 달력 주소 (기본: 설정 폴더 + OS 보안 저장소. 예제 모드·테스트는 메모리) */
+  calendars?: CalendarFeeds
   /** 맥에만 있는 workbench/의 백업 (실사용만): 앱이 쓰는 백업 저장소 사본 폴더, GitHub 주소, 저절로 올리는 간격(ms) */
   /** remote가 비어 있으면 설정의 개인 저장소를 맞출 때마다 읽는다 (설치판: 로그인한 뒤에 정한다) */
   backup?: { dir: string; remote: string | null; intervalMs?: number; settings?: string }
@@ -452,7 +455,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerAgentChats(app, ctx, opts.agentRunner, opts.agentApp ?? (opts.appRepo && !opts.feedbackRelay ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir ? path.join(opts.personalDir, 'CLAUDE.md') : undefined) : undefined), otherWork)
   registerAgentHooks(app, ctx)
   registerTerminal(app, ctx)
-  registerGoogle(app, ctx, opts.google ?? new Google(opts.configDir))
+  registerGoogle(app, ctx, opts.google ?? new Google(opts.configDir), opts.calendars ?? new CalendarFeeds(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir)))
   registerDevices(app, ctx, { phone, seePhone, runBackup, ...(opts.deviceUpdateNow && { updateNow: opts.deviceUpdateNow }) })
 
   return app
