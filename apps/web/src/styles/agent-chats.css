@@ -242,16 +242,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-line-top { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ac-line .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-line-meta { font-size: var(--fs-2xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-.ac-target-box { flex: 0 1 auto; min-width: 0; display: flex; }
-/* 머리줄의 필터 (11/29 안 A, 예전 「☰ 전체 n」 줄): 깔때기 하나. 대상을 고르면 불이 들어오고 옆에 대상 이름(넘치면 …, 전체는 툴팁).
-   메뉴는 상자가 아니라 머리줄(사이드바에서는 sticky, 폰은 phone.css에서 relative)에 붙어 머리줄 폭으로 그 아래에 열린다 */
-.ac-target.named { width: auto; max-width: 8em; min-width: 0; display: inline-flex; align-items: center; gap: var(--sp-1); padding: 0 var(--sp-1); }
-.ac-target.named svg { flex: none; }
-.ac-target.named .label { min-width: 0; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ac-target-menu { left: var(--sp-1); right: var(--sp-1); top: calc(100% + 2px); max-height: 60vh; overflow-y: auto; }
-.ac-target-menu .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ac-target-menu .n { color: var(--text-3); font-size: var(--fs-xs); }
-.ac-target-sep { border: 0; border-top: 1px solid var(--line); margin: var(--sp-1) 0; }
 .ac-list .empty { padding: var(--sp-2); }
 .ac-line-dot { flex: none; width: 10px; display: inline-flex; justify-content: center; }
 .ac-line-dot .g-name { display: none; }
