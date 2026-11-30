@@ -823,7 +823,6 @@
   "에이전트 생각": "Agent thinking",
   "곁 질문": "Side question",
   "쓰는 중인 글": "Text being written",
-  "대화 맥락": "Conversation context",
   "대화 백그라운드 명령": "Conversation background commands",
   "여기로 되돌리기": "Rewind to here",
   "프로젝트 대화": "Project conversations",
@@ -854,7 +853,6 @@
   "답 멈추기": "Stop answer",
   "기록 대화 묶음": "Record conversations group",
   "직접 연 대화 묶음": "Opened conversations group",
-  "대화 묶음 줄": "Conversation group line",
   "기록으로 남기기": "Keep as a record",
   "맡은 기록": "Handled record",
   "기록으로 가기": "Go to the record",
@@ -1300,5 +1298,8 @@
   "첨부 칩": "Attachment chip",
   "첨부 펼침": "Attachment preview",
   "화면 고르기": "Pick on screen",
-  "보낼 곳 메뉴": "Send-to menu"
+  "보낼 곳 메뉴": "Send-to menu",
+  "대화 기본정보 단추": "Conversation basic info button",
+  "대화 기본정보 펼침": "Conversation basic info panel",
+  "이 대화 기본정보": "Basic info of this conversation"
 }
