@@ -61,7 +61,9 @@ export function grantRelayConsent(configDir: string): void {
 export function pendingBundle(dir: string, configDir: string, from: string, now = new Date()) {
   const full = bundleFeedback(dir, from, now, senderId(configDir))
   const sent = readSent(configDir)
-  const days = Object.fromEntries(Object.entries(full.days).filter(([d, text]) => sent.days[d] !== hash(text)))
+  // 한 번도 보내지 않은 날짜에 보낼 항목이 없으면(확인 전 중앙 대화의 글만 있는 날, feedbackHeld.ts) 머리만 있는 글을 보내지 않는다.
+  // 보낸 적 있는 날짜는 항목이 없어도 보낸다(지운 것을 관리자 쪽에도 맞춘다)
+  const days = Object.fromEntries(Object.entries(full.days).filter(([d, text]) => sent.days[d] !== hash(text) && (!!sent.days[d] || /^## /m.test(text))))
   const pictures = Object.fromEntries(Object.entries(full.pictures).filter(([name]) => !sent.pictures.includes(name) && Object.values(days).some((text) => text.includes(`pictures/${name}`))))
   // 항목 수: 보낸 해시와 달라진 날짜에서 새로 생긴 "## " 머리만 세면 고친 항목이 빠지므로, 바뀐 날짜의 항목 모두를 센다
   const count = Object.values(days).reduce((n, text) => n + (text.match(/^## /gm)?.length ?? 0), 0)

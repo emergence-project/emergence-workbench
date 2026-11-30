@@ -6,11 +6,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import { centralConfirmed } from '@rw/core'
-import { FEEDBACK_KINDS, FEEDBACK_VERDICTS, type FeedbackVerdict } from '@rw/core/contract/feedback'
-
-const HEADING = new RegExp(`^## (\\d{2}:\\d{2}) · (?:${FEEDBACK_KINDS.join('|')}) · (.+)$`)
-const META = /^- (?:화면|노트|가리킨 글자|창|앱 버전|그림|남긴 이): /
-const CENTRAL = /^- 남긴 이: 중앙 대화\s*$/
+import { FEEDBACK_VERDICTS, type FeedbackVerdict } from '@rw/core/contract/feedback'
+import { dayBlocks } from './feedbackDay.js'
 
 /** reviews.yaml에서 진행으로 확인한 항목의 키 */
 export function confirmedKeys(dir: string): Set<string> {
@@ -32,29 +29,22 @@ export function confirmedKeys(dir: string): Set<string> {
   return out
 }
 
-/** 날짜 파일 글에서 확인 전 중앙 대화의 항목을 뺀다 (키는 피드백 목록과 같다: 날짜 · 시각 · 부위, 같은 것이 또 있으면 " #2") */
+/**
+ * 날짜 파일 글에서 확인 전 중앙 대화의 항목을 뺀다 (키는 피드백 목록과 같다: 날짜 · 시각 · 부위, 같은 것이 또 있으면 " #2").
+ * 항목은 머리 줄부터 다음 머리 줄 앞까지(뒤의 빈 줄 포함)를 통째로 뺀다: appendFeedback이 덧붙인 그대로라, 뺀 글은 그 항목을 남기기 전의 날짜 글과
+ * 글자 하나까지 같다 (보낸 날짜의 해시가 그대로라 다시 보내지 않는다). 정보 줄은 화면 목록과 같은 규칙으로 읽는다 (feedbackDay.ts)
+ */
 export function withoutUnconfirmed(text: string, date: string, confirmed: Set<string>): string {
   const lines = text.split('\n')
-  const keep: string[] = []
   const seen = new Map<string, number>()
-  let i = 0
-  while (i < lines.length) {
-    const h = HEADING.exec(lines[i]!)
-    if (!h) { keep.push(lines[i++]!); continue }
-    let end = i + 1
-    while (end < lines.length && !HEADING.test(lines[end]!)) end++
-    const base = `${date} ${h[1]} ${h[2]}`
+  const drop = dayBlocks(text).filter((b) => {
+    const base = `${date} ${b.time} ${b.target}`
     const n = (seen.get(base) ?? 0) + 1
     seen.set(base, n)
-    const key = n > 1 ? `${base} #${n}` : base
-    let meta = i + 1
-    let central = false
-    while (meta < end && META.test(lines[meta]!)) central ||= CENTRAL.test(lines[meta++]!)
-    if (!central || confirmed.has(key)) keep.push(...lines.slice(i, end))
-    else if (keep.at(-1) === '') keep.pop() // 항목 앞의 빈 줄도 함께
-    i = end
-  }
-  return keep.join('\n')
+    return b.central && !confirmed.has(n > 1 ? `${base} #${n}` : base)
+  })
+  if (!drop.length) return text
+  return lines.filter((_, i) => !drop.some((b) => i >= b.start && i < b.end)).join('\n')
 }
 
 /** 피드백 폴더의 날짜 파일을 보낼 글로: 날짜 → 확인 전 중앙 대화의 항목을 뺀 글 */

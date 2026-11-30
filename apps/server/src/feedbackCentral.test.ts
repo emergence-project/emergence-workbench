@@ -4,9 +4,10 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { agentTurns, CENTRAL_ASK, feedbackBucket, userTurn } from '@rw/core'
 import { buildApp } from './app.js'
-import { editFeedback, listAllFeedback, setFeedbackReview, writeFeedbackAnswer } from './feedback.js'
+import { appendFeedback, editFeedback, listAllFeedback, setFeedbackReview, writeFeedbackAnswer } from './feedback.js'
 import { bundleFeedback } from './feedbackBundle.js'
-import { relayStatus } from './feedbackRelay.js'
+import { confirmedKeys, shareableDays, withoutUnconfirmed } from './feedbackHeld.js'
+import { relayStatus, sendToRelay } from './feedbackRelay.js'
 
 // 중앙 대화가 사용자의 말로 남긴 피드백 (11/30 사용자 결정): 서버만 「남긴 이: 중앙 대화」를 적고, 사용자 확인으로 시작하고, 확인 전에는 관리자에게 보내지 않는다
 const tmp: string[] = []
@@ -55,6 +56,8 @@ describe('중앙 대화가 남긴 피드백', () => {
     expect(() => writeFeedbackAnswer(dir, item().key, { state: '반영', note: '고침' })).toThrow(/확인/)
     const review = (verdict: string | null, note?: string) => app.inject({ method: 'PUT', url: '/api/feedback/review', payload: { key: item().key, verdict, ...(note && { note }) } })
     expect((await review('승인')).statusCode).toBe(400)
+    // 반려로 확인을 건너뛰지 못한다 (확인 물음에는 진행 · 논의 · 중단만)
+    expect((await review('반려', '다시')).statusCode).toBe(400)
     expect((await review('진행', '홈 제목만')).statusCode).toBe(200)
     expect(item().status).toBeUndefined()
     expect(agentTurns(item())).toEqual(['new'])
@@ -86,5 +89,46 @@ describe('중앙 대화가 남긴 피드백', () => {
       expect(relayStatus(dir, config, { from: '나', named: true }).pending).toBe(2)
       await app.close()
     }
+  })
+
+  it('확인 전 글을 뺀 날짜 글은 그 글을 남기기 전의 날짜 글과 같다 (보낸 날짜를 다시 보내지 않게)', () => {
+    const dir = mk()
+    const file = () => path.join(dir, fs.readdirSync(dir).find((f) => f.endsWith('.md'))!)
+    const at = (m: number) => new Date(2026, 10, 30, 9, m)
+    appendFeedback(dir, { kind: '수정', target: '홈', text: '첫째' }, at(1))
+    const one = fs.readFileSync(file(), 'utf8')
+    appendFeedback(dir, { kind: '수정', target: '홈', text: '중앙 · 끝' }, at(2), 'central')
+    const day = fs.readFileSync(file(), 'utf8')
+    expect(withoutUnconfirmed(day, '2026-11-30', new Set())).toBe(one)
+    // 가운데에 끼어 있어도 뒤 항목과 함께 그대로
+    appendFeedback(dir, { kind: '질문', target: '노트', text: '셋째' }, at(3))
+    const three = fs.readFileSync(file(), 'utf8')
+    fs.writeFileSync(file(), one)
+    appendFeedback(dir, { kind: '질문', target: '노트', text: '셋째' }, at(3))
+    const withoutCentral = fs.readFileSync(file(), 'utf8')
+    expect(withoutUnconfirmed(three, '2026-11-30', new Set())).toBe(withoutCentral)
+    expect(withoutUnconfirmed(three, '2026-11-30', new Set(['2026-11-30 09:02 홈']))).toBe(three)
+  })
+
+  it('정보 줄 사이에 빈 줄이 있어도 화면과 보내기가 같이 중앙의 글로 읽는다', () => {
+    const dir = mk()
+    fs.writeFileSync(path.join(dir, '2026-11-30.md'), '# 피드백 2026-11-30\n\n## 09:00 · 수정 · 홈\n- 앱 버전: 0000000\n\n- 남긴 이: 중앙 대화\n\n중앙이 옮긴 글\n')
+    expect(listAllFeedback(dir)[0]).toMatchObject({ by: 'central', text: '중앙이 옮긴 글' })
+    expect(shareableDays(dir)['2026-11-30']).not.toContain('중앙이 옮긴 글')
+    expect(confirmedKeys(dir).size).toBe(0)
+    // 고치기도 같은 규칙: 정보 줄을 지우지 않는다
+    expect(editFeedback(dir, { date: '2026-11-30', time: '09:00', target: '홈' }, '고친 글')).toBe(true)
+    expect(listAllFeedback(dir)[0]).toMatchObject({ by: 'central', text: '고친 글', version: '0000000' })
+  })
+
+  it('확인 전 중앙의 글만 있는 날은 머리만 있는 글을 보내지 않는다', async () => {
+    const dir = mk(), config = mk()
+    appendFeedback(dir, { kind: '수정', target: '홈', text: '중앙만' }, new Date(), 'central')
+    let calls = 0
+    const fetchFn: typeof fetch = async () => { calls++; return new Response('{}', { status: 200 }) }
+    const r = await sendToRelay(dir, config, '나', 'https://relay.invalid', fetchFn)
+    expect(r.count).toBe(0)
+    expect(calls).toBe(0)
+    expect(relayStatus(dir, config, { from: '나', named: true }).pending).toBe(0)
   })
 })
