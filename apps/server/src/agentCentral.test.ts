@@ -150,7 +150,8 @@ describe('중앙과 하위 대화', () => {
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     await expect(chats.openKid({ role: 'project', title: 'x', task: 'y' })).rejects.toThrow(/project/)
     const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '2절 다듬기', task: '노트 다듬어 줘' })
-    expect(chats.get(kid.id)).toMatchObject({ rid: 'chiral', write: 'notes', scope: { kind: 'project' }, parent: c.id })
+    // 프로젝트 작성도 자동으로 연다 (11/30 사용자 "스레드 기본 처리 권한은 자동으로"). 노트 고치기는 여전히 edit_note → 수정 검토
+    expect(chats.get(kid.id)).toMatchObject({ rid: 'chiral', write: 'notes', mode: 'auto', scope: { kind: 'project' }, parent: c.id })
     expect(() => chats.closeKid(kid.id, '끝')).toThrow(/일하는 중|working/)
     await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
     chats.sendKid(kid.id, '3절도')
@@ -163,6 +164,16 @@ describe('중앙과 하위 대화', () => {
     const other = chats.create({ rid: 'chiral', text: '혼자 연 대화' })
     expect(() => chats.sendKid(other.id, '이어')).toThrow(/하위 대화|sub-conversation/)
     chats.stopAll()
+  })
+
+  it('자동으로 연 프로젝트 작성 대화도 노트는 edit_note(수정 검토)로만 고치고, 파일을 바로 고치는 도구는 막는다', () => {
+    const p = ctx({ rid: 'chiral', write: 'notes', mode: 'auto', scope: { kind: 'project' }, repo: '/w/chiral' })
+    expect(judge(p, 'mcp__workbench__edit_note', { file: 'notes/a.md', baseHash: 'h' })).toEqual({ kind: 'allow', claim: 'notes/a.md' })
+    expect(judge(p, 'Write', { file_path: '/w/chiral/notes/a.md', content: 'x' }).kind).toBe('deny')
+    expect(judge(p, 'Edit', { file_path: '/w/chiral/notes/a.md', old_string: 'a', new_string: 'b' }).kind).toBe('deny')
+    expect(judge(p, 'Bash', { command: 'rm notes/a.md' })).toMatchObject({ kind: 'ask', does: 'delete', once: true })
+    // 읽기 전용 대화는 자동이어도 바꾸지 않는다
+    expect(judge({ ...p, write: 'read' }, 'mcp__workbench__edit_note', { file: 'notes/a.md', baseHash: 'h' }).kind).toBe('deny')
   })
 
   it('앱 고치기를 더 열지는 남은 메모리로 정한다 (최소 1 · 최대 상한)', () => {

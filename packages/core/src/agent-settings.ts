@@ -59,9 +59,9 @@ export interface AgentSettings {
   review: ReviewMode
 }
 
-/** Claude는 지금까지의 새 대화 처음 값(편집 자동 수락), Codex · Gemini는 수동 (계획은 Claude만). 자동 허용은 권한 이름의 기본값 */
+/** Claude는 자동(11/30 사용자 "스레드 기본 처리 권한은 자동으로", 그 전에는 편집 자동 수락), Codex · Gemini는 수동 (계획은 Claude만). 자동 허용은 권한 이름의 기본값. 설정 › 에이전트에서 저장한 값은 그대로 둔다 */
 export const DEFAULT_AGENT_PREFS: Record<AgentPrefKind, AgentPref> = {
-  'claude-code': { trust: 'edit', role: 'write' },
+  'claude-code': { trust: 'auto', role: 'write' },
   codex: { trust: 'ask', role: 'both' },
   gemini: { trust: 'ask', role: 'both' },
 }

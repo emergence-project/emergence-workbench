@@ -148,7 +148,7 @@ const SETTINGS_KEY = 'rw-agent-settings'
  * 고른 에이전트가 이 컴퓨터에 없으면 깔리고 로그인한 첫째로 (11/8: 설치 파일로 깐 앱에는 Claude가 없고 Codex만 있을 수 있다)
  */
 export function useChatSettings(): [Settings, (s: Partial<Settings>) => void] {
-  const [settings, setSettings] = useState<Settings>(() => { const v: Settings = { trust: 'edit', model: CLAUDE_START_MODEL, effort: 'medium', agent: 'claude-code', ...store.get<Partial<Settings>>(SETTINGS_KEY, {}) }; return v.model === 'default' && isClaude(v.agent) ? { ...v, model: CLAUDE_START_MODEL } : v })
+  const [settings, setSettings] = useState<Settings>(() => { const v: Settings = { trust: 'auto', model: CLAUDE_START_MODEL, effort: 'medium', agent: 'claude-code', ...store.get<Partial<Settings>>(SETTINGS_KEY, {}) }; return v.model === 'default' && isClaude(v.agent) ? { ...v, model: CLAUDE_START_MODEL } : v })
   const per = useAgentPrefs()?.per
   const ready = readyAgent(settings.agent, useAgentKinds(), (a) => per?.[a]?.role === 'review')
   // 새 대화의 권한은 그 에이전트의 시작 권한으로 시작한다 (설정 › 에이전트, 11/9). 입력란에서 바꾼 것은 이 새 대화에만

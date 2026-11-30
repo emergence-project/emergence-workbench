@@ -19,7 +19,7 @@ describe('중앙을 저절로 깨우기', () => {
   let mem: Mem = { free: 0.9, total: 32 * GB }
   const seen: RunInput[] = []
   let release: (() => void) | undefined
-  // [web] = 웹 읽기 허락을 기다림, [odd] = 모르는 도구 허락을 기다림(자동 모드도 묻는다), [rm] = 지우기 허락을 기다림, [hold] = release까지 일하는 중
+  // [web] = 웹 읽기 허락을 기다림, [plan] = 계획 승인을 기다림(계획 모드일 때), [odd] = 모르는 도구 허락을 기다림(자동 모드도 묻는다), [rm] = 지우기 허락을 기다림, [hold] = release까지 일하는 중
   const fake: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
     seen.push(input)
     yield { type: 'session', id: `s${seen.length}` }
@@ -32,6 +32,9 @@ describe('중앙을 저절로 깨우기', () => {
     } else if (input.prompt.includes('[rm]')) {
       const d = await input.canUseTool('Bash', { command: 'rm out.txt' })
       yield { type: 'text', text: d.allow ? 'removed' : 'kept' }
+    } else if (input.prompt.includes('[plan]')) {
+      const d = await input.canUseTool('ExitPlanMode', { plan: '1. 2절 다듬기' })
+      yield { type: 'text', text: d.allow ? 'planned' : 'revise' }
     } else if (input.prompt.startsWith('[crash]')) {
       yield { type: 'tool', tool: 'Read', input: { file_path: 'notes/a.md' } }
       throw new Error('Claude Code process exited with code 1. stderr: boom')
@@ -185,6 +188,22 @@ describe('중앙을 저절로 깨우기', () => {
     expect(chats.get(chats.get(run.id).parent!).items).toContainEqual(expect.objectContaining({ kind: 'text', text: expect.stringMatching(/자동: 「돌리기」의 .* → 허락/) }))
     expect(chats.get(run.id).items).toContainEqual(expect.objectContaining({ kind: 'text', text: 'ran' }))
     expect(() => chats.answerKid({ id: run.id, ask: runAsk.id, answer: 'allow' })).toThrow(/이미|already/)
+    chats.stopAll()
+  })
+
+  it('중앙이 승인한 계획은 자동으로 이어 간다 (11/30 "스레드 기본 처리 권한은 자동으로": 편집 자동 수락으로 내리지 않음)', async () => {
+    const { chats } = await make(60_000)
+    const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '계획', task: '먼저 읽기' })
+    expect(chats.get(kid.id).mode).toBe('auto')
+    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
+    chats.settings(kid.id, { mode: 'plan' })
+    chats.sendKid(kid.id, '[plan]')
+    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('waiting'))
+    const ask = chats.get(kid.id).items.find((i) => i.kind === 'ask' && i.plan !== undefined)!
+    chats.answerKid({ id: kid.id, ask: ask.kind === 'ask' ? ask.id : '', answer: 'allow' })
+    await vi.waitFor(() => expect(chats.get(kid.id).items).toContainEqual(expect.objectContaining({ kind: 'text', text: 'planned' })))
+    expect(chats.get(kid.id).mode).toBe('auto')
+    expect(chats.get(kid.id).items.find((i) => i.kind === 'ask')).toMatchObject({ answer: 'allow', mode: 'auto', by: 'central' })
     chats.stopAll()
   })
 
