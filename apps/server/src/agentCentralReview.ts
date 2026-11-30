@@ -33,12 +33,38 @@ const FINDING = /^\s*(?:[-*]\s*)?((?:버그|규칙|의도)\s*·.+)$/
 /** 의도 장부 파일 (중앙 메모 옆). 없으면 빈 장부 */
 export type LedgerDeps = Omit<CentralMemoDeps, 'decisions'>
 
+/**
+ * 끝낸 말 목록 파일 (11/30 「끝냄」): 장부 파일 옆 `<이름>-ended.json`, `{ "enders": [끝낸 말의 번호] }`.
+ * 장부는 개인 저장소로 다른 컴퓨터(옛 버전의 앱일 수 있다)와 함께 쓰므로 장부 파일의 모양은 바꾸지 않는다: 끝난 항목은 옛 칸 superseded(by = 끝낸 말)로 적고,
+ * 그 말이 「대체」가 아니라 「끝냄」이라는 것만 이 파일에 둔다. 옛 버전은 끝난 항목을 대체된 것으로, 끝낸 말을 보통 결정으로 읽는다(파일은 그대로 읽고 쓴다)
+ */
+export const endedFile = (d: Pick<LedgerDeps, 'file'>) => d.file.replace(/(\.json)?$/, '-ended.json')
+const Enders = z.object({ enders: z.array(z.number().int()) })
+/** 장부 파일에 적는 모양 (옛 버전이 읽는 칸만) */
+const LedgerFileItem = CentralDecision.omit({ ended: true, ends: true })
+
+function readEnders(d: LedgerDeps): Set<number> {
+  try {
+    const v = Enders.safeParse(JSON.parse(fs.readFileSync(endedFile(d), 'utf8')))
+    return new Set(v.success ? v.data.enders : [])
+  } catch { return new Set() }
+}
+
+/** 장부: 파일의 항목에 끝냄을 얹어 본다 (끝낸 말은 ends, 끝난 항목은 superseded 대신 ended) */
 export function readLedger(d?: LedgerDeps): CentralDecision[] {
   if (!d) return []
+  let items: CentralDecision[] = []
   try {
-    const v = z.object({ items: z.array(CentralDecision) }).safeParse(JSON.parse(fs.readFileSync(d.file, 'utf8')))
-    return v.success ? v.data.items : []
+    const v = z.object({ items: z.array(LedgerFileItem) }).safeParse(JSON.parse(fs.readFileSync(d.file, 'utf8')))
+    items = v.success ? v.data.items : []
   } catch { return [] }
+  const enders = readEnders(d)
+  if (!enders.size) return items
+  return items.map((x) => {
+    if (x.superseded && enders.has(x.superseded.by)) { const { superseded, ...rest } = x; return { ...rest, ended: superseded } }
+    if (enders.has(x.n)) { const by = items.find((y) => y.superseded?.by === x.n); return by ? { ...x, ends: by.n } : x }
+    return x
+  })
 }
 
 /** 지금 기준인 항목: 대체되거나 끝나지 않았고, 다른 항목을 끝낸 말도 아닌 것 */
@@ -46,7 +72,7 @@ export const inForce = (x: CentralDecision) => !x.superseded && !x.ended && x.en
 
 /**
  * 장부에 더한다. replaces = 이 말로 대체되는 옛 항목 번호, ends = 이 말로 끝나는 옛 항목 번호 (11/30 「끝냄」: 새 규칙 없이 더는 기준이 아님).
- * 어느 쪽이든 지우지 않고 옛 항목에 「대체됨」 · 「끝남」만 단다
+ * 어느 쪽이든 지우지 않고 옛 항목에 「대체됨」 · 「끝남」만 단다. 끝냄은 끝낸 말 목록 파일에 먼저 적고(endedFile) 장부 파일은 옛 모양 그대로 쓴다
  */
 export function addLedger(d: LedgerDeps, b: CentralDecisionBody, today = localDate()): CentralDecision[] {
   const items = readLedger(d)
@@ -61,7 +87,9 @@ export function addLedger(d: LedgerDeps, b: CentralDecisionBody, today = localDa
   else if (old) old.superseded = { date: today, by: n }
   items.push({ n, words: b.words.trim(), date: b.date ?? today, source: b.source.trim(), ...(b.ends !== undefined && { ends: b.ends }) })
   fs.mkdirSync(path.dirname(d.file), { recursive: true })
-  fs.writeFileSync(d.file, `${JSON.stringify({ items }, null, 2)}\n`)
+  if (b.ends !== undefined) fs.writeFileSync(endedFile(d), `${JSON.stringify({ enders: [...readEnders(d), n] }, null, 2)}\n`)
+  const file = items.map(({ ended, ends: _ends, ...x }) => (ended ? { ...x, superseded: ended } : x))
+  fs.writeFileSync(d.file, `${JSON.stringify({ items: file }, null, 2)}\n`)
   void d.publish?.().catch(() => undefined)
   return items
 }
@@ -144,12 +172,15 @@ export class ReviewChats extends FeedbackChats {
   /** 앱 저장소: 열기 전 겹침의 git 기록 · 첫 지시의 소개 절을 읽는 곳 (시험은 바꾼다) */
   appRepo = appFile('')
 
-  /** 중앙이 앱 고치기를 열기 전 (centralOpen.ts, 11/30): 고칠 파일이 열린 대화나 3일 안에 합친 PR과 겹치면 409로 중앙이 먼저 묻게 한다. overlapOk면 연다 */
+  /**
+   * 중앙이 앱 고치기를 열기 전 (centralOpen.ts, 11/30): 고칠 파일이 열린 대화나 3일 안에 합친 PR과 겹치면 409로 중앙이 먼저 묻게 한다. overlapOk면 연다.
+   * 급한 앱 고치기(urgent, 앱이 멈춤)는 합친 PR을 묻지 않는다: 방금 합친 PR이 앱을 망가뜨렸을 때 바로 그 파일을 고쳐야 한다. 열린 대화와의 겹침은 그대로 본다
+   */
   protected async checkOpen(b: CentralOpenBody): Promise<void> {
     const files = b.role === 'app' && !b.overlapOk ? openFiles(b) : []
     if (!files.length) return
     const open = openOverlaps(this.chats.values(), files, b.app)
-    const merged = b.app ? [] : await recentMerged(this.appRepo, files)
+    const merged = b.app || b.urgent ? [] : await recentMerged(this.appRepo, files)
     if (open.length || merged.length) throw new WorkbenchError(409, overlapMessage(open, merged))
   }
 

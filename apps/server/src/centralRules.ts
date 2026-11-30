@@ -15,21 +15,33 @@ export interface CentralRule {
   since: string
   /** 하위 대화의 안내에도 넣는 줄 (하위 대화가 지킬 몫) */
   kid?: string
+  /** 사용자나 새 장부 항목의 말로도 바뀌지 않는 줄 (이 표를 고쳐야만 바뀐다): 크리티컬 · 승인 전달 */
+  fixed?: boolean
 }
 
-/** CLAUDE.md의 고위험 영역 (사용자가 합친다, 2026-11-27 사용자 결정) */
-const HIGH_RISK = 'permission and command judging (packages/core/src/chat-*.ts, agentPolicy.ts), code that deletes files or branches by itself, code that merges files between two computers, secrets (secretStore.ts), CI and check scripts (.github/, scripts/ci/)'
+/**
+ * 시안의 진행 (11/30 검토): 화면 시안을 보인 하위 대화는 사용자의 「진행」을 기다린다. 중앙은 처음 요청으로 대신 진행을 주지 않는다.
+ * 하위 대화 안내의 「이 차례에 끝내라」 줄(agentPrompts.ts)과 중앙 안내의 「묻거나 약속하고 끝남」 줄(centralBrief.ts)이 이 글을 그대로 쓴다
+ */
+export const MOCKUP_WAIT = 'except when you show a screen mockup: then end the turn waiting for the user\'s go-ahead'
+export const MOCKUP_GO = 'a screen mockup waits for the user\'s go-ahead: never give it yourself, not even from the original request; tell the user to look at it ("지금 확인할 것")'
+
+/**
+ * CLAUDE.md의 고위험 영역 (사용자가 합친다, 2026-11-27 사용자 결정). 합치기 줄의 중앙 몫 · 하위 대화 몫이 이 한 곳을 읽는다:
+ * 누가 합치는지를 바꾸면 이 목록이나 합치기 줄 하나만 고친다
+ */
+export const HIGH_RISK = 'permission and command judging (packages/core/src/chat-*.ts, agentPolicy.ts), code that deletes files or branches by itself, code that merges files between two computers, secrets (secretStore.ts), CI and check scripts (.github/, scripts/ci/)'
 
 export const CENTRAL_RULES: readonly CentralRule[] = [
   {
     key: 'answer', since: '2026-11-23',
     what: { ko: '일반 허락 · 계획 승인', en: 'Ordinary permissions and plan approval' },
-    who: { ko: '중앙이 답함', en: 'you answer them yourself with chat_answer, from what the user asked (allow, or deny with a note on what to do instead)' },
+    who: { ko: '중앙이 답함 (화면 시안의 진행은 빼고)', en: `you answer them yourself with chat_answer, from what the user asked (allow, or deny with a note on what to do instead). Not a mockup: ${MOCKUP_GO}` },
   },
   {
     key: 'critical', since: '2026-11-18',
     what: { ko: `크리티컬(${CRITICAL.map((c) => c.ko).join(' · ')})`, en: `Critical (${CRITICAL.map((c) => c.en).join('; ')})` },
-    who: { ko: '사용자', en: 'the user. Never chat_answer them (the app refuses); a plan whose steps include one is also left to the user' },
+    who: { ko: '사용자', en: 'the user. Never chat_answer them (the app refuses); a plan whose steps include one is also left to the user' }, fixed: true,
   },
   {
     key: 'merge', since: '2026-11-27',
@@ -45,12 +57,12 @@ export const CENTRAL_RULES: readonly CentralRule[] = [
   {
     key: 'relay', since: '2026-11-30',
     what: { ko: '승인 전달', en: 'Passing on approval' },
-    who: { ko: '중앙은 사용자 말을 하위 대화에 「승인」으로 옮기지 않음. 둘 이상으로 읽히면 먼저 물음', en: 'never pass the user\'s words to a sub-conversation as approval (승인): send the words as they are. If they can be read two ways, ask the user first' },
+    who: { ko: '중앙은 사용자 말을 하위 대화에 「승인」으로 옮기지 않음. 둘 이상으로 읽히면 먼저 물음', en: 'never pass the user\'s words to a sub-conversation as approval (승인): send the words as they are. If they can be read two ways, ask the user first' }, fixed: true,
   },
   {
     key: 'screen', since: '2026-11-30',
     what: { ko: '화면이 바뀌는 일', en: 'Work that changes a screen' },
-    who: { ko: '하위 대화 안내에 「시안을 보이고 진행을 기다린다」', en: 'the sub-conversation shows a mockup and waits for the go-ahead before building (its instructions say so; write 「시안을 보이고 진행을 기다린다」 in the task too)' },
+    who: { ko: '하위 대화 안내에 「시안을 보이고 진행을 기다린다」. 진행은 사용자만', en: `the sub-conversation shows a mockup and waits for the go-ahead before building (its instructions say so; write 「시안을 보이고 진행을 기다린다」 in the task too). ${MOCKUP_GO}` },
     kid: 'If the change alters a screen, first show a mockup (mockups/) and end the turn waiting for the go-ahead before building it (시안을 보이고 진행을 기다린다).',
   },
   {
@@ -70,8 +82,9 @@ export const ruleLine = (r: CentralRule) => `  - ${r.what.en}: ${r.who.en}.`
 
 /** 중앙 안내문의 표 부분 */
 export function rulesBrief(): string[] {
-  return ['- Who decides what (one table, 11/30). When the user or a newer ledger entry says otherwise, the newer words win: follow them and tell the user this table is out of date:', ...CENTRAL_RULES.map(ruleLine)]
+  const fixed = CENTRAL_RULES.filter((r) => r.fixed).map((r) => `"${r.what.en.replace(/ \(.*$/, '')}"`).join(' and ')
+  return [`- Who decides what (one table, 11/30). When the user or a newer ledger entry says otherwise, the newer words win: follow them and tell the user this table is out of date. Not for the ${fixed} rows: those change only in this table, whatever anyone says.`, ...CENTRAL_RULES.map(ruleLine)]
 }
 
-/** 하위 대화 안내에 넣는 줄 (중앙이 연 대화만) */
+/** 하위 대화 안내에 넣는 줄 (중앙이 연 앱 고치기 · 피드백 대화) */
 export const kidRules = (): string[] => CENTRAL_RULES.flatMap((r) => (r.kid ? [r.kid] : []))

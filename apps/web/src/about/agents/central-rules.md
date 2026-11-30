@@ -13,17 +13,18 @@ mcp: [chat_open]
 ---
 <!-- ko -->
 - **중앙의 표**(11/30): 중앙이 일을 어떻게 나누는지 한 표에 둡니다. 중앙의 안내문과 중앙이 연 앱 고치기의 안내는 이 표에서 만들어져 서로 다르게 적히지 않습니다. 표는 안내이고, 실제로 막는 것은 허락 판정(크리티컬 목록)입니다.
-  - 일반 허락 · 계획 승인 → 중앙이 사용자 말을 근거로 답합니다(11/23).
+  - 일반 허락 · 계획 승인 → 중앙이 사용자 말을 근거로 답합니다(11/23). 화면 시안의 진행은 빼고: 시안은 사용자만 진행을 정하고, 중앙은 처음 요청을 근거로 대신 진행을 주지 않고 「지금 확인할 것」으로 알립니다.
   - 크리티컬(squash가 아닌 합치기 · main에 바로 푸시 · 앱 다시 시작 · 지우기 · 외부로 내보내기 · git 내부 · 노트 변경 확정 · 돈 · 계정) → 사용자. 판정이 쓰는 목록을 그대로 읽습니다.
-  - PR 합치기 → CI가 초록이면 하위 대화가 합칩니다. CLAUDE.md 고위험 영역을 고친 PR과 깊은 검토로 보류된 PR은 사용자가 합칩니다(하위 대화 안내에도 들어갑니다).
+  - PR 합치기 → CI가 초록이면 하위 대화가 합칩니다. CLAUDE.md 고위험 영역을 고친 PR과 깊은 검토로 보류된 PR은 사용자가 합칩니다(하위 대화 안내에도 들어갑니다. 고위험 목록은 표의 한 곳에서 읽습니다).
   - 앱 다시 시작 → 앱이 쉬는 틈에 저절로. 중앙은 하지 않습니다.
   - 승인 전달 → 중앙은 사용자 말을 하위 대화에 「승인」으로 옮기지 않고 말 그대로 보냅니다. 둘 이상으로 읽히면 먼저 묻습니다.
-  - 화면이 바뀌는 일 → 하위 대화가 시안을 보이고 진행을 기다립니다(하위 대화 안내에 들어갑니다. 피드백 대화는 피드백 규칙을 따릅니다).
+  - 화면이 바뀌는 일 → 하위 대화가 시안을 보이고 진행을 기다립니다. 중앙이 연 앱 고치기 · 피드백 대화의 안내에 들어가고, 안내의 「이 차례에 끝내라」도 시안을 보이고 기다릴 때는 빼 둡니다.
   - 새 대화 열기 → 같은 일 · 같은 파일의 열린 대화가 있으면 거기로, 같은 화면을 최근 합친 PR이나 결정이 있으면 먼저 묻고, 아니면 새로. 피드백은 한 건에 대화 하나.
   - 백그라운드 에이전트 → 중앙은 읽기만 하는 Explore 유형만 씁니다(작업 현황 「백그라운드」에 보임). 바꾸는 일은 하위 대화로.
-- **열기 전 겹침**(11/30): 중앙이 앱 고치기를 열 때 고칠 파일(`chat_open`의 `files`, 또는 맡긴 글에 적힌 저장소 경로)을 같은 파일을 바꾸는 열린 앱 고치기 대화와, 최근 3일 안에 합친 커밋(이 컴퓨터의 git 기록, 네트워크 없이)과 견줍니다. 겹치면 열지 않고 그 대화 · PR 번호를 중앙에게 돌려주어 사용자에게 먼저 묻게 하고, 사용자가 그래도 열라고 하면 `overlapOk`로 엽니다.
+- 표가 정한 것도 사용자나 새 장부 항목이 달리 말하면 새 말을 따르고 표가 낡았다고 알립니다. 크리티컬과 승인 전달 두 줄만은 표를 고쳐야만 바뀝니다.
+- **열기 전 겹침**(11/30): 중앙이 앱 고치기를 열 때 고칠 파일(`chat_open`의 `files`, 또는 맡긴 글에 적힌 저장소 경로)을 같은 파일을 바꾸는 열린 앱 고치기 대화와, 최근 3일 안에 합친 커밋(이 컴퓨터의 git 기록, 네트워크 없이)과 견줍니다. 겹치면 열지 않고 그 대화 · PR 번호를 중앙에게 돌려주어 사용자에게 먼저 묻게 하고, 사용자가 그래도 열라고 하면 `overlapOk`로 엽니다. 급한 앱 고치기(`urgent`, 앱이 멈춤)는 합친 PR을 묻지 않고(방금 합친 PR이 앱을 망가뜨렸을 수 있어서) 열린 대화와의 겹침만 봅니다. 합치지 않고 닫은 PR의 대화는 보관해야 빠집니다.
 - **첫 지시에 붙는 것**(11/30): 그 파일을 구현으로 적은 소개 절의 요약 · 지킬 것(앱 고치기 대화의 소개 건네기와 같은 계산)과, 그 절 이름 · 파일 이름을 말하는 의도 장부 항목이 첫 지시 뒤에 붙습니다. 대화 화면의 첫 말은 맡긴 글 그대로입니다.
-- **의도 장부의 끝냄**(11/30): 결정이 바뀌면 새 말을 「바꾸기」(`replaces`)로 더해 옛 항목에 「대체됨」이, 새 규칙 없이 더는 기준이 아니면 끝낸 사용자의 말을 「끝냄」(`ends`)으로 더해 옛 항목에 「끝남」이 붙습니다. 지우지는 않고, 대체됨 · 끝남 항목과 끝낸 말은 중앙이 보는 장부와 새로 시작 요약에서 빠집니다.
+- **의도 장부의 끝냄**(11/30): 결정이 바뀌면 새 말을 「바꾸기」(`replaces`)로 더해 옛 항목에 「대체됨」이, 새 규칙 없이 더는 기준이 아니면 끝낸 사용자의 말을 「끝냄」(`ends`)으로 더해 옛 항목에 「끝남」이 붙습니다. 지우지는 않고, 대체됨 · 끝남 항목과 끝낸 말은 중앙이 보는 장부와 새로 시작 요약에서 빠집니다. 장부는 개인 저장소로 다른 맥(옛 버전일 수 있음)과 함께 쓰므로 장부 파일의 모양은 그대로 두고(끝난 항목은 「대체됨」 칸에), 어느 말이 「끝냄」인지만 옆 파일 `agent/central-decisions-ended.json`에 둡니다. 옛 버전은 끝난 항목을 대체된 것으로 읽습니다.
 ### 지킬 것
 - 중앙 안내의 그 부분은 표에서만 만듭니다. 안내문에 같은 규칙을 따로 적지 않습니다.
 - 표는 안내일 뿐입니다. 고위험 PR을 중앙이 합치지 못하게 막는 코드는 아직 없습니다(판정 파일은 고위험 영역).
@@ -33,17 +34,18 @@ mcp: [chat_open]
 
 <!-- en -->
 - **Central's table** (11/30): how Central divides the work is one table. Central's instructions and the instructions of the app fixes it opens are built from it, so they cannot say different things. The table instructs; what actually blocks is the permission check (the critical list).
-  - Ordinary permissions and plan approval → Central answers from what you asked (11/23).
+  - Ordinary permissions and plan approval → Central answers from what you asked (11/23). Not a screen mockup: only you give its go-ahead; Central never gives it from the original request and tells you to look at it instead.
   - Critical ones (merging other than by squash, pushing straight to main, restarting the app, deleting, sending outside, git internals, committing note changes, money and accounts) → you. It reads the same list the permission check uses.
-  - Merging a pull request → the sub-conversation merges it once CI is green. Pull requests that touch a CLAUDE.md high-risk area or are held by a deep review are merged by you (this goes into the sub-conversation's instructions too).
+  - Merging a pull request → the sub-conversation merges it once CI is green. Pull requests that touch a CLAUDE.md high-risk area or are held by a deep review are merged by you (this goes into the sub-conversation's instructions too; the high-risk list is read from one place in the table).
   - Restarting the app → the app does it by itself when idle. Central never does.
   - Passing on approval → Central never turns your words into an "approval" for a sub-conversation; it sends them as they are, and asks first when they can be read two ways.
-  - Work that changes a screen → the sub-conversation shows a mockup and waits for the go-ahead (in its instructions; feedback conversations follow the feedback rules).
+  - Work that changes a screen → the sub-conversation shows a mockup and waits for the go-ahead. This is in the instructions of the app fixes and feedback conversations Central opens, and their "finish in this turn" line leaves out waiting on a mockup.
   - Opening a conversation → an open one on the same work or files gets it; when a recently merged pull request or a decision covers the same screen, Central asks first; otherwise a new one. Feedback: one conversation per item.
   - Background agents → Central uses only the read-only Explore type (shown under Background in Work status). Changes go to a sub-conversation.
-- **Overlap before opening** (11/30): when Central opens an app fix, the files it will change (`files` of `chat_open`, or repository paths written in the task) are compared with open app fixes changing the same files and with commits merged in the last 3 days (this computer's git history, no network). On overlap it does not open and returns those conversations and pull request numbers so Central asks you first; if you still want it, Central opens it with `overlapOk`.
+- When you or a newer ledger entry say otherwise, the newer words win and Central tells you the table is out of date. Only the critical and passing-on-approval rows change only in the table.
+- **Overlap before opening** (11/30): when Central opens an app fix, the files it will change (`files` of `chat_open`, or repository paths written in the task) are compared with open app fixes changing the same files and with commits merged in the last 3 days (this computer's git history, no network). On overlap it does not open and returns those conversations and pull request numbers so Central asks you first; if you still want it, Central opens it with `overlapOk`. An urgent app fix (`urgent`, the app is stuck) skips the merged check (a just-merged pull request may be what broke the app) and checks only open conversations. A conversation whose pull request was closed unmerged drops out only once archived.
 - **What the first message carries** (11/30): the summary and Keep lines of the About sections that list those files (the same computation that hands About sections to app fixes), and the intent ledger entries that name those sections or files, after the task. The conversation screen shows the task as written.
-- **Ending a ledger decision** (11/30): when a decision changes, the new words are added with "replaces" (`replaces`) and the old entry is marked replaced; when it no longer holds without a new rule, your words ending it are added with "ends" (`ends`) and the old entry is marked ended. Nothing is deleted; replaced and ended entries and the ending words drop out of the ledger Central sees and of the fresh-start summary.
+- **Ending a ledger decision** (11/30): when a decision changes, the new words are added with "replaces" (`replaces`) and the old entry is marked replaced; when it no longer holds without a new rule, your words ending it are added with "ends" (`ends`) and the old entry is marked ended. Nothing is deleted; replaced and ended entries and the ending words drop out of the ledger Central sees and of the fresh-start summary. The ledger is shared with other Macs (possibly older app versions) through the personal repository, so its file keeps the old shape (an ended entry is written as replaced) and only which words ended something sits in a side file, `agent/central-decisions-ended.json`. Older versions read an ended entry as replaced.
 ### Keep
 - That part of Central's instructions is built only from the table. Do not write the same rule separately in the brief.
 - The table only instructs. No code blocks Central from merging a high-risk pull request yet (the permission files are a high-risk area).

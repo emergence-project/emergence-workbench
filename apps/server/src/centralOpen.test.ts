@@ -8,8 +8,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent, RunInput, Stored } from './agentChats.js'
 import { sampleAppWork } from './appWorktree.js'
-import type { Mem } from './appMemory.js'
-import { openContext, openFiles, openOverlaps, recentMerged } from './centralOpen.js'
+import { APP_LIVE_MIN, type Mem } from './appMemory.js'
+import { mentions, openContext, openFiles, openOverlaps, recentMerged } from './centralOpen.js'
 
 const DAY = 86_400_000
 const ABOUT_FILE = fileURLToPath(new URL('../../web/src/about/agents/background-work.md', import.meta.url))
@@ -74,6 +74,70 @@ describe('열기 전 겹침과 첫 지시', () => {
     expect(ctx).toContain('1. (2026-11-30) "백그라운드 일은 작업 현황 한 곳에서만"')
     expect(ctx).not.toContain('보관은 해도 돼')
     expect(openContext(root, ['apps/web/src/Nothing.tsx'], ledger)).toBe('')
+  })
+
+  /** 앱 저장소 흉내 위의 중앙. mem = 남은 메모리 (바꾸면 바로 듣는다), seen = 에이전트에게 간 지시 */
+  const central = async (root: string) => {
+    const seen: RunInput[] = []
+    const fake: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
+      seen.push(input)
+      yield { type: 'session', id: `s${seen.length}` }
+      if (input.prompt.includes('[hold]')) await hold.promise
+      yield { type: 'text', text: '## 보고\n- 바꾼 것: 없음\n- 위치: 없음\n- 판단: 없음\n- 남은 일: 없음' }
+      yield { type: 'result', ok: true }
+    }
+    const hold: { promise: Promise<void>; release: () => void } = { promise: Promise.resolve(), release: () => {} }
+    hold.promise = new Promise<void>((r) => { hold.release = r })
+    const dir = tmp('rw-open-chats-')
+    const chats = new CentralChats({ dir, runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(os.tmpdir(), 'rw-open-wt')) })
+    const mem = { free: 0.9 }
+    chats.wakeMs = 60_000
+    chats.memory = async (): Promise<Mem> => ({ free: mem.free, total: 32 * 1024 ** 3 })
+    chats.appRepo = root
+    const c = chats.talk('시작')
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    return { chats, seen, mem, hold }
+  }
+
+  it('파일 이름은 낱말 · 경로의 경계에서만 장부 항목과 맞추고, 두 글자 한국어 절 제목은 맞춘다', () => {
+    const about = [{ key: 'agents/x', md: { title: { ko: '홈', en: 'Home' } } }, { key: 'project/y', md: { title: { ko: '레일', en: 'Rail' } } }] as never
+    const files = ['apps/web/src/App.tsx', 'apps/web/src/api.ts']
+    expect(mentions({ words: 'Apple 로고는 그대로, rapid 모드' }, [], files)).toBe(false)
+    expect(mentions({ words: 'App 머리는 손대지 마' }, [], files)).toBe(true)
+    expect(mentions({ words: 'src/api.ts는 그대로' }, [], files)).toBe(true)
+    expect(mentions({ words: '레일 배지는 주황 하나' }, about, [])).toBe(true)
+    expect(mentions({ words: '보관은 해도 돼' }, about, [])).toBe(false)
+  })
+
+  it('급한 앱 고치기(urgent)는 합친 PR을 묻지 않고 열고, 열린 대화와의 겹침은 그대로 묻는다', async () => {
+    const { chats } = await central(repo())
+    const u = await chats.openOrHold({ role: 'app', title: 'A 멈춤', task: 'A 때문에 앱이 멈췄어', files: ['apps/web/src/A.tsx'], urgent: true })
+    expect(u.kid?.title).toBe('A 멈춤')
+    await vi.waitFor(() => expect(chats.get(u.kid!.id).state).toBe('idle'))
+    // 그 대화가 A.tsx를 바꾸고 PR을 올린 것처럼
+    const stored = (chats as unknown as { chats: Map<string, Stored> }).chats.get(u.kid!.id)!
+    stored.changed = ['apps/web/src/A.tsx']
+    stored.pr = { number: 99, url: 'u' }
+    await expect(chats.openOrHold({ role: 'app', title: 'A 또', task: '다시', files: ['apps/web/src/A.tsx'], urgent: true })).rejects.toThrow(/open conversation 「A 멈춤」[\s\S]*chat_send/)
+    chats.stopAll()
+  })
+
+  it('자리를 기다리다 열린 앱 고치기: 겹침은 기다리게 둘 때 보고, 열릴 때 첫 지시에 소개 절이 붙는다', async () => {
+    const { chats, seen, mem, hold } = await central(repo())
+    // 일하는 앱 고치기가 최소 수만큼 있고 메모리가 모자라면 새 일은 자리를 기다린다
+    for (let i = 0; i < APP_LIVE_MIN; i++) await chats.openOrHold({ role: 'app', title: `일 ${i}`, task: '[hold] 일' })
+    mem.free = 0.01
+    await expect(chats.openOrHold({ role: 'app', title: 'A 다시', task: 'A 버튼', files: ['apps/web/src/A.tsx'] })).rejects.toThrow(/PR #12/)
+    expect(chats.centralState().held).toBeUndefined()
+    const held = await chats.openOrHold({ role: 'app', title: '백그라운드 줄', task: '줄 간격 줄여', files: ['apps/web/src/AgentJobs.tsx'] })
+    expect(held).toEqual({ held: 1 })
+    mem.free = 0.9
+    await chats.tickCentral()
+    hold.release()
+    const kid = chats.centralState().kids.find((k) => k.title === '백그라운드 줄')!
+    await vi.waitFor(() => expect(seen.find((s) => s.appChat === kid.id)).toBeDefined())
+    expect(seen.find((s) => s.appChat === kid.id)!.prompt).toContain('## 백그라운드 일 (agents/background-work)')
+    chats.stopAll()
   })
 
   it('중앙의 chat_open: 겹치면 열지 않고 먼저 묻게 하고(409), overlapOk면 연다. 열린 대화의 첫 지시에 소개 절이 붙는다', async () => {

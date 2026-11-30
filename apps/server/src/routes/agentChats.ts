@@ -62,14 +62,16 @@ function injectFetch(app: FastifyInstance): typeof fetch {
 const MEMO_PATH = 'agent/central-memo.md'
 /** 의도 장부 (agentCentralReview.ts, 11/23): 사용자의 말 그대로라 공개 저장소가 아닌 개인 저장소에, 메모 옆 */
 const LEDGER_PATH = 'agent/central-decisions.json'
+/** 끝낸 말 목록 (11/30, agentCentralReview.ts endedFile): 장부 파일 모양을 옛 버전 그대로 두려고 따로 둔다. 있을 때만 함께 올린다 */
+const LEDGER_ENDED_PATH = 'agent/central-decisions-ended.json'
 
 export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runner?: AgentRunner, appWork?: AppWork, others?: Record<string, AppWork>): DebateChats {
   const { registry, broadcast, repoPath } = ctx
   const personal = ctx.opts.personalDir
-  const kept = (rel: string, local: string, message: string) => personal
-    ? { file: path.join(personal, rel), where: 'personal' as const, publish: async () => { await assertPrivateRemote(personal); await publishPaths(personal, [rel], { message }) } }
+  const kept = (rel: string, local: string, message: string, also: string[] = []) => personal
+    ? { file: path.join(personal, rel), where: 'personal' as const, publish: async () => { await assertPrivateRemote(personal); await publishPaths(personal, [rel, ...also.filter((a) => fs.existsSync(path.join(personal, a)))], { message }) } }
     : { file: path.join(registry.configDir, local), where: 'local' as const }
-  const centralMemo = () => ({ ...kept(MEMO_PATH, 'central-memo.md', 'Update central memo'), decisions: kept(LEDGER_PATH, 'central-decisions.json', 'Update intent ledger') })
+  const centralMemo = () => ({ ...kept(MEMO_PATH, 'central-memo.md', 'Update central memo'), decisions: kept(LEDGER_PATH, 'central-decisions.json', 'Update intent ledger', [LEDGER_ENDED_PATH]) })
   // 저절로 맡기기는 한 컴퓨터만: 개인 저장소에 맡은 컴퓨터를 적어 올린 뒤 맡는다 (feedbackClaims.ts, 10/22). 개인 저장소가 없으면 이 컴퓨터만 쓰는 것으로 본다
   const fbDir = ctx.opts.feedbackDir
   const pull = ctx.opts.feedbackSync

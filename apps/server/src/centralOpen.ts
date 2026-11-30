@@ -27,7 +27,10 @@ export function openFiles(b: Pick<CentralOpenBody, 'files' | 'task'>): string[] 
   return [...new Set([...(b.files ?? []), ...inText].map((f) => f.trim().replace(/\\/g, '/').replace(/^\.\//, '')).filter((f) => f && !f.startsWith('/') && !f.split('/').includes('..')))]
 }
 
-/** 같은 파일을 바꾸는 열린 앱 고치기 대화 (일하는 중이거나 PR이 있고 아직 합치지 않은 것, 같은 앱끼리) */
+/**
+ * 같은 파일을 바꾸는 열린 앱 고치기 대화 (일하는 중이거나 PR이 있고 아직 합치지 않은 것, 같은 앱끼리).
+ * 합치지 않고 닫은 PR은 대화에 적혀 있지 않아(네트워크로만 안다) 여기서 가리지 않는다: 그런 대화는 보관하면 빠진다
+ */
 export function openOverlaps(chats: Iterable<Stored>, files: string[], app?: string): { chat: Stored; files: string[] }[] {
   const want = new Set(files)
   return [...chats].flatMap((c) => {
@@ -72,10 +75,17 @@ export function overlapMessage(open: { chat: Stored; files: string[] }[], merged
   ].join('\n')
 }
 
-/** 장부 항목이 이 절 · 파일을 말하는가 (절 제목 · 키, 파일 이름) */
-function mentions(d: CentralDecision, about: AboutEntry[], files: string[]): boolean {
-  const words = [...about.flatMap((e) => [e.md.title.ko, e.md.title.en, e.key]), ...files.flatMap((f) => [f, path.basename(f), path.basename(f).replace(/\.\w+$/, '')])]
-  return words.some((w) => w.length >= 3 && d.words.includes(w))
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * 장부 항목이 이 절 · 파일을 말하는가. 절 제목(두 글자 한국어 제목도)은 글 안에 있으면, 파일 경로 · 이름은 낱말 · 경로의 경계에서만 맞춘다
+ * ("App"이 "Apple"에, "api"가 "rapid"에 걸리지 않게)
+ */
+export function mentions(d: Pick<CentralDecision, 'words'>, about: AboutEntry[], files: string[]): boolean {
+  const titles = about.flatMap((e) => [e.md.title.ko, e.md.title.en]).filter((w) => w.trim().length >= 2)
+  if (titles.some((w) => d.words.includes(w))) return true
+  const names = [...about.map((e) => e.key), ...files.flatMap((f) => [f, path.basename(f), path.basename(f).replace(/\.\w+$/, '')])].filter((w) => w.length >= 2)
+  return names.some((w) => new RegExp(`(?<![\\w.-])${escape(w)}(?![\\w-])`).test(d.words))
 }
 
 /**
