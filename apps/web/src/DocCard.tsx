@@ -89,12 +89,13 @@ function LoadedText({ preview, seen, title }: { preview: { key: string; load(): 
     let live = true
     let p = reading.get(key)
     if (!p) {
-      p = load.current().then((src) => docPreviewText(src, { format: preview.format, title })).catch(() => '')
+      // 읽지 못하면 이 카드는 빈 미리보기로 두되 기억하지 않는다: 한 번 실패한 것이 다시 켤 때까지 남지 않게 (11/30 검토)
+      p = load.current().then((src) => docPreviewText(src, { format: preview.format, title }))
         .then((s) => {
           texts.set(key, s); reading.delete(key)
           while (texts.size > MAX_TEXTS) texts.delete(texts.keys().next().value!)
           return s
-        })
+        }, () => { reading.delete(key); return '' })
       reading.set(key, p)
     }
     void p.then((s) => { if (live) setText(s) })

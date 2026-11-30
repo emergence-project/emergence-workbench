@@ -19,7 +19,12 @@ export function guessFormat(src: string): PreviewFormat {
 export function docPreviewText(src: string, opts: { format?: PreviewFormat; title?: string; limit?: number } = {}): string {
   const limit = opts.limit ?? PREVIEW_CHARS
   // 넉넉히 앞부분만 본다 (긴 노트 전체를 정규식으로 훑지 않게)
-  let s = src.replace(/\r\n?/g, '\n').slice(0, limit * 6)
+  let s = src.replace(/\r\n?/g, '\n')
+  // 머리말(--- … ---)과 LaTeX 서문은 자르기 전에 걷어 낸다: 머리말이 길면 잘린 YAML이 미리보기로 보였다 (11/30 검토)
+  if (s.startsWith('---\n')) { const end = s.indexOf('\n---', 3); if (end >= 0) { const nl = s.indexOf('\n', end + 4); s = nl >= 0 ? s.slice(nl + 1) : '' } }
+  const body = s.indexOf('\\begin{document}')
+  if (body > 0) s = s.slice(body) // \begin{document}는 남긴다: 뒤의 fromTex가 \end{document}에서 끊는다
+  s = s.slice(0, limit * 6)
   const format = opts.format ?? guessFormat(s)
   s = format === 'tex' ? fromTex(s) : fromMarkdown(s)
   const lines = s.split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim())

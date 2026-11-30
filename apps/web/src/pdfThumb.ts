@@ -47,7 +47,9 @@ function turn(signal: AbortSignal): Promise<void> {
 }
 
 async function draw(url: string, cssWidth: number, signal: AbortSignal): Promise<string | null> {
-  const pdfjs = await loadPdfjs()
+  // pdf.js를 불러오지 못하면 글 미리보기로 (카드가 「읽는 중」으로 남지 않게, 11/30 검토)
+  let pdfjs: Awaited<ReturnType<typeof loadPdfjs>>
+  try { pdfjs = await loadPdfjs() } catch { if (signal.aborted) throw abortError(); return null }
   if (signal.aborted) throw abortError()
   const loading = pdfjs.getDocument({ url })
   const stop = () => { void loading.destroy().catch(() => { /* 이미 닫힘 */ }) }

@@ -53,4 +53,10 @@ describe('docPreviewText (문서 카드 미리보기 글)', () => {
   it('빈 글은 빈 글', () => {
     expect(docPreviewText('---\ntitle: x\n---\n\n')).toBe('')
   })
+  it('머리말이 길어도 YAML이 미리보기로 새지 않는다', () => {
+    const fm = '---\n' + Array.from({ length: 200 }, (_, k) => `key${k}: value ${k}`).join('\n') + '\n---\n'
+    const out = docPreviewText(fm + '본문 첫 문장입니다.', { format: 'md' })
+    expect(out).toContain('본문 첫 문장')
+    expect(out).not.toContain('key1')
+  })
 })
