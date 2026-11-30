@@ -14,7 +14,7 @@ export const ko: AboutPart = {
   sub: '모든 프로젝트를 한눈에 보는 화면입니다. 맨 위에 시작 카드(남은 준비 · 다른 컴퓨터의 프로젝트), 그 아래 프로젝트 목록, 맨 아래 이번 주에 한 일 달력이 있습니다.',
   open: [{ label: '홈 열기', to: { page: 'home' } }],
   sections: [start.ko, list.ko, register.ko, workCalendar.ko],
-  left: ['할 일 마감을 구글 캘린더에 쓰기는 다음 단계입니다.', '구글 캘린더는 iCal 주소로 읽기만 합니다. 일정을 만들고 고치는 것은 구글 캘린더에서 합니다.'],
+  left: ['할 일 마감은 구글 캘린더에 바로 쓰지 않고 파일로 내보내 가져옵니다(쓰기 권한은 민감한 권한이라).', '구글 캘린더는 iCal 주소로 읽기만 합니다. 일정을 만들고 고치는 것은 구글 캘린더에서 합니다.'],
 }
 
 export const en: AboutPart = {
@@ -22,5 +22,5 @@ export const en: AboutPart = {
   sub: 'The screen that shows all projects at a glance. Start cards (steps left, projects on your other computers) are at the top, the project list below them, and a calendar of this week\'s work at the bottom.',
   open: [{ label: 'Open Home', to: { page: 'home' } }],
   sections: [start.en, list.en, register.en, workCalendar.en],
-  left: ['Writing to-do deadlines to Google Calendar is a next step.', 'Google Calendar is read only, through its iCal address. Create and edit events in Google Calendar itself.'],
+  left: ['To-do deadlines are not written to Google Calendar directly; they are exported as a file and imported (write access is a sensitive scope).', 'Google Calendar is read only, through its iCal address. Create and edit events in Google Calendar itself.'],
 }

@@ -49,6 +49,7 @@ import { registerComments } from './routes/comments.js'
 import { registerRecordArchive } from './routes/recordArchive.js'
 import { registerDevices } from './routes/devices.js'
 import { registerGoogle } from './routes/google.js'
+import { registerDeadlines } from './routes/deadlines.js'
 import { registerTopics } from './routes/topics.js'
 import { registerBackup } from './routes/backup.js'
 import { registerLatexSetup } from './routes/latexSetup.js'
@@ -400,6 +401,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerChatPlace(app, ctx, opts.chatPlace)
   registerApiIndex(app, ctx) // 맨 앞: 뒤에 등록되는 경로를 모아 GET /api로 보여 준다
   registerResearches(app, ctx)
+  registerDeadlines(app, ctx)
   registerSettings(app, ctx)
   registerAppVersion(app, ctx)
   registerSetup(app, ctx)

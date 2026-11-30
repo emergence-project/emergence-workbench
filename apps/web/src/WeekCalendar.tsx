@@ -23,8 +23,9 @@ const SHOWN = 3
  * 앞으로의 날에는 할 일 마감만 보여 준다. "브리핑 복사"는 이 주의 한 일을 글로 복사한다.
  * 달력은 앱 자기 일정(한 일 · 마감)이 기본이고, 계정 › 구글 캘린더에 iCal 주소를 넣은 사람에게만 그 일정(읽기만)을 날마다 맨 위에 무채색으로 겹쳐 보인다 (11/30).
  */
-export function WeekCalendar({ byDay, deadlines, now = new Date(), onCopied }: {
-  byDay: Map<string, DayGroup[]>; deadlines: Deadline[]; now?: Date; onCopied(msg: string): void
+export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopied }: {
+  /** rids: 홈에 보이는 프로젝트 (마감 내보내기가 이것만 담는다) */
+  byDay: Map<string, DayGroup[]>; deadlines: Deadline[]; rids: string[]; now?: Date; onCopied(msg: string): void
 }) {
   const [start, setStart] = useState(() => weekStartOf(now))
   const today = isoDay(now)
@@ -56,6 +57,10 @@ export function WeekCalendar({ byDay, deadlines, now = new Date(), onCopied }: {
         <button className="icon-btn" aria-label={t('지난주', 'Last week')} onClick={() => shift(-1)}>‹</button>
         <button className="a" onClick={() => setStart(weekStartOf(now))}>{t('이번 주', 'This week')}</button>
         <button className="icon-btn" aria-label={t('다음 주', 'Next week')} onClick={() => shift(1)}>›</button>
+        <a className={`btn${deadlines.length ? '' : ' disabled'}`} data-ui="마감 내보내기" aria-disabled={!deadlines.length} download
+          href={deadlines.length ? `/api/deadlines.ics?rids=${rids.map(encodeURIComponent).join(',')}` : undefined}
+          title={deadlines.length ? t('할 일 마감을 달력 파일(.ics)로 받습니다. 구글 캘린더 › 설정 › 가져오기 및 내보내기 › 가져오기에서 넣습니다.', 'Download to-do deadlines as a calendar file (.ics). Add it in Google Calendar › Settings › Import & export › Import.') : t('마감이 있는 할 일이 없습니다', 'No to-dos with a deadline')}
+          onClick={() => { if (deadlines.length) onCopied(t(`마감 ${deadlines.length}개를 내보냈습니다. 구글 캘린더 › 설정 › 가져오기 및 내보내기에서 가져오세요.`, `Exported ${deadlines.length} deadlines. Import them in Google Calendar › Settings › Import & export.`)) }}>{t('마감 내보내기', 'Export deadlines')}</a>
         <button className="btn" data-ui="브리핑 복사" onClick={copy} title={t('이 주의 한 일을 연구별로 묶어 글로 복사', "Copy this week's activity as text, grouped by project")}>{t('브리핑 복사', 'Copy briefing')}</button>
       </div>
       <div className="week-grid" data-ui="주 칸">
