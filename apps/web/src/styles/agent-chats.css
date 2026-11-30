@@ -140,6 +140,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-chip-pop-path { color: var(--text-3); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .ac-chip-pop-text { color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ac-chip-pop-bar { display: flex; align-items: center; gap: var(--sp-3); }
+.ac-chip-pop-bar .sp { flex: 1; }
 .ac-chip-x { display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: var(--r-xs); background: none; color: var(--text-3); cursor: pointer; }
 .ac-chip-x:hover { background: var(--bg-hover); color: var(--text); }
 .ac-chip-x svg { width: 11px; height: 11px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
