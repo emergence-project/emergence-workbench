@@ -1,0 +1,38 @@
+/**
+ * 입력란 위 답할 카드 (11/30 사용자 결정, 시안 chat-screen 2절 안 A):
+ * 허락 · 계획 카드는 대화 흐름 속이 아니라 입력란 바로 위에 모아 하나씩 보이고, 여러 개면 「‹ 1 / 3 ›」으로 넘긴다.
+ * 답은 그대로 번호 답(1 · 2 · 3 키). 흐름 속 그 자리에는 한 줄(AgentChatItems.tsx AskSpot)만 남고, 누르면 이 카드가 그 카드로 넘어간다.
+ */
+import { useEffect, useState } from 'react'
+import type { Chat } from './api'
+import { t } from './i18n'
+import { AskCard, askPending, ASK_FOCUS, PlanCard } from './AgentChatItems'
+
+export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): void }) {
+  const pending = chat.items.filter(askPending)
+  const [at, setAt] = useState<string | null>(null)
+  useEffect(() => {
+    const on = (e: Event) => { if (e instanceof CustomEvent && typeof e.detail === 'string') setAt(e.detail) }
+    window.addEventListener(ASK_FOCUS, on)
+    return () => window.removeEventListener(ASK_FOCUS, on)
+  }, [])
+  useEffect(() => setAt(null), [chat.id])
+  if (!pending.length) return null
+  // 고른 카드에 답해 목록에서 빠지면 다음(없으면 첫) 카드
+  const i = Math.max(0, pending.findIndex((x) => x.id === at))
+  const it = pending[i]!
+  const pager = pending.length > 1 && (
+    <span className="ac-ask-pager" data-ui="답할 카드 넘기기">
+      <button className="icon-btn sm" aria-label={t('앞 카드', 'Previous card')} disabled={i === 0} onClick={() => setAt(pending[i - 1]!.id)}>‹</button>
+      <span className="mono">{i + 1} / {pending.length}</span>
+      <button className="icon-btn sm" aria-label={t('다음 카드', 'Next card')} disabled={i === pending.length - 1} onClick={() => setAt(pending[i + 1]!.id)}>›</button>
+    </span>
+  )
+  return (
+    <div className="ac-ask-dock" data-ui="답할 카드">
+      {it.plan !== undefined
+        ? <PlanCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
+        : <AskCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />}
+    </div>
+  )
+}

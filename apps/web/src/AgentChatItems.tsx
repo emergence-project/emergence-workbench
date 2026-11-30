@@ -102,19 +102,42 @@ const ALWAYS_NAME: Partial<Record<NonNullable<Ask['does']>, string>> = {
 const alwaysName = (it: Ask) => (it.does && ALWAYS_NAME[it.does]) || (it.does === 'run' ? t('네, 이 대화에서 이 프로그램은 늘', 'Yes, always for this program here') : t('네, 이 대화에서 이것은 늘', 'Yes, always for this in this conversation'))
 const DOES_NAME: Record<NonNullable<Ask['does']>, string> = { read: t('읽기', 'Read'), edit: t('편집', 'Edit'), delete: t('삭제', 'Delete'), run: t('실행', 'Run'), web: t('웹 보기', 'Web'), outside: t('외부', 'Outside') }
 
-function AskCard({ chat, it, onError }: { chat: Chat; it: Ask; onError(m: string): void }) {
+/** 아직 답할 카드 (답하지 않았고 멈추지도 않음) */
+export const askPending = (it: ChatItem): it is Ask => it.kind === 'ask' && !it.answer && !it.expired
+/** 흐름 속 그 자리 줄을 누르면 입력란 위 카드를 그 카드로 넘긴다 */
+export const ASK_FOCUS = 'rw-ask-focus'
+
+/** 흐름 속 답할 카드의 자리: 한 줄, 누르면 입력란 위 카드로 */
+function AskSpot({ it }: { it: Ask }) {
+  return (
+    <li className="ac-ask-spot" data-ui="답할 카드 자리">
+      <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: it.id }))}>
+        <span className="turn-dot" aria-hidden />
+        <span className="ac-bar-text">{it.plan !== undefined ? t('계획', 'Plan') : t('허락이 필요합니다', 'Approval needed')}{it.does && ` · ${DOES_NAME[it.does]}`}{it.plan === undefined && ` · ${it.tool}`}</span>
+        <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
+      </button>
+    </li>
+  )
+}
+
+/** 카드 자리: 대화 줄(li) 또는 입력란 위 답할 카드(div, AgentAskDock.tsx). pager는 머리 오른쪽 「‹ 1 / 3 ›」 */
+interface CardProps { chat: Chat; it: Ask; onError(m: string): void; dock?: boolean; pager?: ReactNode }
+
+export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
   const { busy, answer } = useAnswer(chat, it.id, onError)
+  const Tag = dock ? 'div' : 'li'
   // 앱이 다시 켜진 뒤의 카드: 바뀐 것이 있거나 아직 세는 중이면 「늘」을 숨기고, 허락은 에이전트가 바뀐 것을 보고 다시 판단한다
   const changed = !!it.restored && !unchanged(it.since)
   return (
-    <li className={`ac-card ac-ask${it.answer ? ' done' : ' wait'}`} data-ui="허락 카드">
+    <Tag className={`ac-card ac-ask${it.answer ? ' done' : ' wait'}`} data-ui="허락 카드">
       <div className="ac-card-head">
         {!it.answer && <span className="turn-dot" aria-hidden />}
         <b>{it.answer ? answeredName(it) : t('허락이 필요합니다', 'Approval needed')}</b>
         {it.does && <span className="tag">{DOES_NAME[it.does]}</span>}
         <span className="ac-tool mono">{it.tool}</span>
+        {pager}
       </div>
-      <code className="ac-ask-sum">{it.summary}</code>
+      {it.answer ? <code className="ac-ask-sum one" title={it.summary}>{it.summary}</code> : <AskSummary text={it.summary} />}
       {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
       {!it.answer && <RestoredLine it={it} />}
       {!it.answer && (
@@ -126,20 +149,33 @@ function AskCard({ chat, it, onError }: { chat: Chat; it: Ask; onError(m: string
           ]}
           say={{ label: t('아니요, 다르게 하라고 말하기', 'No, tell it what to do instead'), placeholder: t('어떻게 하라고 할까요? (비워 두면 그냥 거절)', 'What should it do instead? (empty = just decline)'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
       )}
-    </li>
+    </Tag>
   )
 }
 
+/** 답할 카드의 명령: 세 줄까지, 길면 「전문 보기 · n줄」로 펼침 (11/30 시안 2절: 긴 히어독이 화면을 다 쓰지 않게) */
+function AskSummary({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  const lines = text.split('\n').length
+  const long = lines > 3 || text.length > 240
+  return <>
+    <code className={`ac-ask-sum${long && !open ? ' clamp' : ''}`}>{text}</code>
+    {long && <button className="a ac-ask-more" data-ui="명령 전문 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('접기', 'Collapse') : t(`전문 보기 · ${lines}줄`, `Show all · ${lines} line${lines > 1 ? 's' : ''}`)}</button>}
+  </>
+}
+
 /** 계획 먼저: 에이전트가 보인 계획. 승인할 때 이어 갈 맡기는 정도(고치기 바로 · 수동)를 함께 고른다 */
-function PlanCard({ chat, it, onError }: { chat: Chat; it: Ask; onError(m: string): void }) {
+export function PlanCard({ chat, it, onError, dock, pager }: CardProps) {
   const { busy, answer } = useAnswer(chat, it.id, onError)
+  const Tag = dock ? 'div' : 'li'
   return (
-    <li className={`ac-card ac-plan${it.answer ? ' done' : ' wait'}`} data-ui="계획 카드">
+    <Tag className={`ac-card ac-plan${it.answer ? ' done' : ' wait'}`} data-ui="계획 카드">
       <div className="ac-card-head">
         {!it.answer && <span className="turn-dot" aria-hidden />}
         <b>{it.answer ? answeredName(it) : t('계획', 'Plan')}</b>
         <span className="sp" />
         <CopyButton text={it.plan ?? ''} />
+        {pager}
       </div>
       <MemoText text={it.plan ?? ''} />
       {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
@@ -154,7 +190,7 @@ function PlanCard({ chat, it, onError }: { chat: Chat; it: Ask; onError(m: strin
           ]}
           say={{ label: t('아니요, 이렇게 바꿔서…', 'No, change it like this…'), placeholder: t('계획에서 무엇을 바꿀까요?', 'What should change in the plan?'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
       </>}
-    </li>
+    </Tag>
   )
 }
 
@@ -220,7 +256,7 @@ function AttachChips({ attach, images, names }: { attach?: Attach[]; images?: nu
   )
 }
 
-export function ItemView({ chat, it, who, onError, onChanges, onRewind, onPass }: { chat: Chat; it: Exclude<ChatItem, { kind: 'step' | 'think' }>; who?: ReturnType<typeof hostWhoAt>; onError(m: string): void; onChanges?(): void; onRewind?(point: string): void; onPass?(text: string): void }) {
+export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, onPass }: { chat: Chat; it: Exclude<ChatItem, { kind: 'step' | 'think' }>; who?: ReturnType<typeof hostWhoAt>; docked?: boolean; onError(m: string): void; onChanges?(): void; onRewind?(point: string): void; onPass?(text: string): void }) {
   const when = new Date(it.at).toLocaleString()
   switch (it.kind) {
     // 중앙을 저절로 깨운 알림은 옅은 한 줄 (11/19: 진행은 작업 현황에서 보고, 대화에는 짧게)
@@ -234,7 +270,8 @@ export function ItemView({ chat, it, who, onError, onChanges, onRewind, onPass }
       </li>
     )
     case 'text': return <li className={`ac-text${it.sub ? ' sub' : ''}`} data-ui="에이전트 글" title={when}>{who && <HostWho votes={who} />}{it.sub && <span className="muted ac-hint">{t('하위 에이전트', 'Subagent')}</span>}<MemoText text={it.text} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></li>
-    case 'ask': return it.plan !== undefined ? <PlanCard chat={chat} it={it} onError={onError} /> : <AskCard chat={chat} it={it} onError={onError} />
+    // 답할 카드는 입력란 위(AgentAskDock.tsx)에서 답하고, 이 자리에는 한 줄만 (11/30 시안 2절 안 A)
+    case 'ask': return docked && askPending(it) ? <AskSpot it={it} /> : it.plan !== undefined ? <PlanCard chat={chat} it={it} onError={onError} /> : <AskCard chat={chat} it={it} onError={onError} />
     case 'todos': return null
     case 'edit': return <EditLine chat={chat} it={it} onChanges={onChanges} />
     case 'blocked': return <li className="ac-note" data-ui="막은 일"><span className="ac-tool mono">{it.tool}</span><span>{t('막음', 'Blocked')} · {it.reason}</span></li>
