@@ -56,12 +56,10 @@ img.ae-del, canvas.ae-del { background: none; outline: 3px solid var(--paint-pin
 /* 앞뒤 펼치기 (시안 ④): 줄 맨 앞 칸(전 왼쪽)의 단추. 줄마다 늘 보이고 줄을 눌러도 펼친다, 펼칠 문단이 없으면 흐리게.
    펼친 문단은 전 · 후 두 칸 폭에 옅게, 아래 점선 */
 .ae-tg { padding: 5px 0 0 5px; cursor: default; }
-.ae-expand { position: relative; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--r-xs); background: none; color: var(--text-2); cursor: pointer; }
-.ae-expand:hover { color: var(--text); background: var(--bg-hover); }
+.ae-expand { position: relative; } /* 크기는 .icon-btn.sm (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
 .ae-expand:focus-visible { outline: 2px solid var(--text-2); }
 .ae-expand[aria-disabled="true"] { opacity: .3; cursor: default; }
 .ae-expand[aria-disabled="true"]:hover { color: var(--text-2); background: none; }
-.ae-expand svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .ae-ctx { border-bottom: 1px dashed var(--line-strong); color: var(--text-3); }
 .ae-ctx > div { grid-column: 2 / 4; padding: var(--sp-1) var(--sp-3); border-left: 1px solid var(--line); }
 .ae-ctx .ae-text, .ae-ctx .ae-md .ob-md { font-size: var(--fs-xs); }

@@ -257,9 +257,7 @@ button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
 .about-hist-more li.fixable > .about-hist-line { display: block; position: relative; padding-right: 22px; border-radius: var(--r-xs); }
 .about-hist-more li.fixable > .about-hist-line:hover { background: var(--bg-hover); }
 .about-hist-more li.on > .about-hist-line { background: color-mix(in srgb, var(--focus-line) 22%, transparent); }
-.about-hist-c { position: absolute; right: 0; top: 1px; width: 18px; height: 18px; padding: 0; border: 0; border-radius: var(--r-xs); background: none; color: var(--text-3); display: grid; place-items: center; cursor: pointer; opacity: 0; }
-.about-hist-c svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.about-hist-c:hover { color: var(--text); background: var(--bg-sunken); }
+.about-hist-c { position: absolute; right: 0; top: -1px; color: var(--text-3); opacity: 0; } /* 크기는 .icon-btn.sm (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
 .about-hist-c:focus-visible { opacity: 1; outline: 2px solid var(--focus-line); }
 /* 카드도 li.on이라 줄(.about-hist-more 안의 li)로 좁힌다 */
 .about-hist-line:hover .about-hist-c, .about-hist-more li.on > .about-hist-line .about-hist-c, .about-hist-more li.sent > .about-hist-line .about-hist-c { opacity: 1; }
