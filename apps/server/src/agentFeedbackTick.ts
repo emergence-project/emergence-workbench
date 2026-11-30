@@ -13,6 +13,7 @@ import { feedbackAgainPrompt } from './agentPrompts.js'
 import { answerMockups, listAllFeedback, setFeedbackReview, writeFeedbackAnswer, type FeedbackListItem } from './feedback.js'
 import { dropMockups } from './feedbackMockups.js'
 import { bundlesOf, handOffPlan, keysOf } from './feedbackGroups.js'
+import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -221,8 +222,13 @@ export class FeedbackChats extends SharedChats {
     if (!b.key && keysOf(c).length > 1) throw new WorkbenchError(400, t('묶어 맡긴 대화는 key로 어느 항목인지 적어 주세요', 'This conversation has several items: pass key'))
     const e = listAllFeedback(fb.dir).find((x) => x.key === key)
     if (!e) throw new WorkbenchError(404, t('맡은 피드백을 찾지 못했습니다', 'The feedback item was not found'))
-    const bad = b.verdict && feedbackVerdictError(e, b.verdict, b.verdictNote)
+    // 에이전트 도구로 온 판정이다: 확인 전 중앙 대화의 글의 확인(진행)은 받지 않는다 (feedbackVerdict.ts)
+    const bad = b.verdict && feedbackVerdictError(e, b.verdict, b.verdictNote, 'agent')
     if (bad) throw new WorkbenchError(400, bad)
+    // 처리의 문지기를 판정을 적기 전에 본다 (12/1): 판정을 적은 뒤의 항목으로 본다. 전에는 판정만 적히고 처리는 막혀 반쪽이 남았다
+    const next = b.verdict ? withVerdict(e, b.verdict, b.verdictNote, new Date()) : e
+    const held = unconfirmedAnswerError(next, b, Date.now())
+    if (held) throw new WorkbenchError(400, held)
     let pictures: string[] | undefined
     if (b.after) {
       if (!this.deps.app || !c.worktree || !c.branch || !c.pr) throw new WorkbenchError(409, t('PR을 연 뒤에 고친 뒤 그림을 받을 수 있습니다', 'Open the PR before asking for the after picture'))
@@ -239,7 +245,7 @@ export class FeedbackChats extends SharedChats {
     const mockups = answerMockups(b, c.worktree, fb.dir)
     if (b.dropMockups?.length) dropMockups(fb.dir, key, b.dropMockups)
     if (b.verdict) setFeedbackReview(fb.dir, key, b.verdict, b.verdictNote || undefined)
-    const r = writeFeedbackAnswer(fb.dir, key, {
+    const r = this.answerOrUndo(fb.dir, key, !!b.verdict, {
       ...(b.state && { state: b.state }),
       ...(b.note && { note: b.note }),
       ...(b.understood && { understood: b.understood }),
@@ -255,6 +261,14 @@ export class FeedbackChats extends SharedChats {
     fb.written?.()
     this.touch(c)
     return { key, ...(r.state && { state: r.state }), ...(b.verdict && { verdict: b.verdict }), ...(pictures && { pictures }), replies: r.replies }
+  }
+
+  /** 처리를 적는다. 적지 못하면(깨진 처리 기록 파일 등) 방금 적은 판정을 되돌려, 한 호출이 전부 되거나 전부 안 되게 한다 (사이에 기다림이 없어 다른 쓰기가 끼지 않는다) */
+  private answerOrUndo(dir: string, key: string, verdict: boolean, a: Parameters<typeof writeFeedbackAnswer>[2]): ReturnType<typeof writeFeedbackAnswer> {
+    try { return writeFeedbackAnswer(dir, key, a) } catch (err) {
+      if (verdict) setFeedbackReview(dir, key, null)
+      throw err
+    }
   }
 
   /**

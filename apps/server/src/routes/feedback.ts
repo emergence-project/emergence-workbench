@@ -258,7 +258,10 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     const b = parseBody(C.FeedbackReviewBody, req.body)
     const item = listAllFeedback(opts.feedbackDir).find((e) => e.key === b.key)
     if (!item) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
-    const bad = b.verdict !== null && feedbackVerdictError(item, b.verdict, b.note)
+    // 이 길은 피드백 화면의 길이다 (에이전트 도구는 /api/agent-chats/:id/feedback/answer로만 판정을 적는다). MCP 입구가 붙이는 x-rw-agent가 있으면 화면이 아니다:
+    // 뒤에 이 길을 부르는 도구가 생겨도 확인 전 중앙 대화의 글을 대신 확인하지 못하게 (12/1)
+    const via = req.headers['x-rw-agent'] === undefined ? 'screen' : 'agent'
+    const bad = b.verdict !== null && feedbackVerdictError(item, b.verdict, b.note, via)
     if (bad) throw new WorkbenchError(400, bad)
     const review = setFeedbackReview(opts.feedbackDir, b.key, b.verdict, b.note)
     scheduleAutoPublish()

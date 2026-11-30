@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type FeedbackItem } from './api'
 import { ComposeBox } from './Conversation'
 import { asksUser, feedbackBucket, stateOf } from './feedbackBuckets'
-import { isCentralAsk } from '@rw/core'
+import { centralUnconfirmed, isCentralAsk } from '@rw/core'
 import { t } from './i18n'
 import { REPLY, REPLY_MEANING } from './feedbackTags'
 import { Icon } from './icons'
@@ -26,7 +26,8 @@ export const answerable = (e: FeedbackItem) => {
 export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpinion?(): void; inline?: boolean }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  if (asksUser(e) || !answerable(e)) return null
+  // 확인 전인 중앙 대화의 글은 승인하지 않는다 (12/1): 진행으로 확인하거나 중단으로 닫는다
+  if (asksUser(e) || !answerable(e) || centralUnconfirmed(e)) return null
   const send = () => {
     setBusy(true)
     api.reviewFeedback(e.key, '승인').then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false))
@@ -66,8 +67,9 @@ export function Compose({ e, focus, prefix, approve }: { e: FeedbackItem; focus?
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [picked, setPicked] = useState<Opinion | null>(null)
-  // 중앙 대화가 남긴 글의 확인 물음(11/30)에는 진행 · 논의 · 중단만: 확인 전 코멘트는 답할 관리자가 없다 (규약 6절)
-  const choices: Opinion[] = !answerable(e) ? ['코멘트'] : isCentralAsk(e.status) && !e.review ? ['진행', '논의', '중단'] : asksUser(e) ? ['진행', '코멘트', '논의', '중단'] : ['진행', '코멘트', '논의', '반려']
+  // 중앙 대화가 남긴 글의 확인 물음(11/30)에는 진행 · 논의 · 중단만: 확인 전 코멘트는 답할 관리자가 없다 (규약 6절).
+  // 확인 전에는 논의 뒤에도 반려 대신 중단 (12/1): 서버가 반려 · 승인을 받지 않으므로, 어떤 답이 적혀 있든 닫을 길을 둔다
+  const choices: Opinion[] = !answerable(e) ? ['코멘트'] : isCentralAsk(e.status) && !e.review ? ['진행', '논의', '중단'] : asksUser(e) || centralUnconfirmed(e) ? ['진행', '코멘트', '논의', '중단'] : ['진행', '코멘트', '논의', '반려']
   // 결정을 묻는 답은 「진행」이 골라진 채로 시작해 그대로 보내면 된다 (11/8 20:41 시안 코멘트). 나머지는 질문
   const choice = picked && choices.includes(picked) ? picked : choices.includes('진행') && asksUser(e) ? '진행' : '코멘트'
   const canSend = !NEEDS_TEXT.includes(choice) || !!text.trim()
