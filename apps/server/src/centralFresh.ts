@@ -49,7 +49,7 @@ export function freshDraft(s: FreshSource): string {
   const open = s.kids.filter((k) => !k.archived)
   const busy = open.filter((k) => k.state === 'running' || k.state === 'queued')
   const mine = open.filter((k) => k.state === 'waiting' || !!k.wait)
-  const decisions = s.decisions.filter((d) => !d.superseded).slice(-DECISIONS)
+  const decisions = s.decisions.filter((d) => !d.superseded && !d.ended && d.ends === undefined).slice(-DECISIONS)
   const day = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}` }
   const none = t('- 없음', '- none')
   return [

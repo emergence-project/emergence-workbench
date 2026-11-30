@@ -1,0 +1,77 @@
+/**
+ * 중앙이 스스로 하는 것과 남기는 것 한 표 (11/30 사용자 피드백: 중앙의 안내 · 크리티컬 목록 · 의도 장부가 서로 달라 중앙이 그때그때 다르게 움직였다).
+ * 중앙 안내문(centralBrief.ts)의 그 부분과 하위 대화 안내(agentPrompts.ts)에 넣는 줄은 이 표에서 만든다: 한 곳만 고치면 어긋나지 않는다.
+ * 크리티컬은 판정이 쓰는 목록(critical.ts) 그대로 읽는다. 이 표는 안내일 뿐 판정이 아니다: 막는 것은 agentPolicy.ts · critical.ts가 한다.
+ */
+import { CRITICAL } from './critical.js'
+
+export interface CentralRule {
+  key: string
+  /** 무슨 일 */
+  what: { ko: string; en: string }
+  /** 누가 하는가 (en은 중앙에게 주는 지시) */
+  who: { ko: string; en: string }
+  /** 정한 날 */
+  since: string
+  /** 하위 대화의 안내에도 넣는 줄 (하위 대화가 지킬 몫) */
+  kid?: string
+}
+
+/** CLAUDE.md의 고위험 영역 (사용자가 합친다, 2026-11-27 사용자 결정) */
+const HIGH_RISK = 'permission and command judging (packages/core/src/chat-*.ts, agentPolicy.ts), code that deletes files or branches by itself, code that merges files between two computers, secrets (secretStore.ts), CI and check scripts (.github/, scripts/ci/)'
+
+export const CENTRAL_RULES: readonly CentralRule[] = [
+  {
+    key: 'answer', since: '2026-11-23',
+    what: { ko: '일반 허락 · 계획 승인', en: 'Ordinary permissions and plan approval' },
+    who: { ko: '중앙이 답함', en: 'you answer them yourself with chat_answer, from what the user asked (allow, or deny with a note on what to do instead)' },
+  },
+  {
+    key: 'critical', since: '2026-11-18',
+    what: { ko: `크리티컬(${CRITICAL.map((c) => c.ko).join(' · ')})`, en: `Critical (${CRITICAL.map((c) => c.en).join('; ')})` },
+    who: { ko: '사용자', en: 'the user. Never chat_answer them (the app refuses); a plan whose steps include one is also left to the user' },
+  },
+  {
+    key: 'merge', since: '2026-11-27',
+    what: { ko: 'PR 합치기', en: 'Merging a pull request' },
+    who: { ko: 'CI가 초록이면 하위 대화가 합침. CLAUDE.md 고위험 영역 PR과 검토 보류 PR은 사용자', en: `the sub-conversation squash-merges its own with app_merge once CI is green. A pull request that touches a CLAUDE.md high-risk area (${HIGH_RISK}) or is held for deep review is merged by the user: tell the sub-conversation not to merge it, and tell the user what changed and what review found` },
+    kid: `If your pull request touches a CLAUDE.md high-risk area (${HIGH_RISK}), do not call app_merge: write in the report that the user merges it.`,
+  },
+  {
+    key: 'restart', since: '2026-11-29',
+    what: { ko: '앱 다시 시작', en: 'Restarting the app' },
+    who: { ko: '앱이 저절로 (중앙은 하지 않음)', en: 'the app does it by itself when idle after a merge; you never restart it' },
+  },
+  {
+    key: 'relay', since: '2026-11-30',
+    what: { ko: '승인 전달', en: 'Passing on approval' },
+    who: { ko: '중앙은 사용자 말을 하위 대화에 「승인」으로 옮기지 않음. 둘 이상으로 읽히면 먼저 물음', en: 'never pass the user\'s words to a sub-conversation as approval (승인): send the words as they are. If they can be read two ways, ask the user first' },
+  },
+  {
+    key: 'screen', since: '2026-11-30',
+    what: { ko: '화면이 바뀌는 일', en: 'Work that changes a screen' },
+    who: { ko: '하위 대화 안내에 「시안을 보이고 진행을 기다린다」', en: 'the sub-conversation shows a mockup and waits for the go-ahead before building (its instructions say so; write 「시안을 보이고 진행을 기다린다」 in the task too)' },
+    kid: 'If the change alters a screen, first show a mockup (mockups/) and end the turn waiting for the go-ahead before building it (시안을 보이고 진행을 기다린다).',
+  },
+  {
+    key: 'open', since: '2026-11-30',
+    what: { ko: '새 대화 열기', en: 'Opening a sub-conversation' },
+    who: { ko: '같은 일 · 같은 파일의 열린 대화가 있으면 거기로, 같은 화면을 최근 합친 PR이나 결정이 있으면 먼저 물음, 아니면 새로. 피드백은 한 건에 대화 하나', en: 'if an open one works on the same thing or the same files, chat_send to it instead; if a pull request merged in the last days or a ledger decision covers the same screen, ask the user first (pass the files you expect to change in files: chat_open then lists open conversations and pull requests merged in the last 3 days on those files and refuses until you pass overlapOk: true); otherwise open a new one. Feedback: one sub-conversation per feedback item' },
+  },
+  {
+    key: 'background', since: '2026-11-30',
+    what: { ko: '백그라운드 에이전트', en: 'Background agents' },
+    who: { ko: '읽기만 하는 Explore 유형만 써도 됨 (작업 현황 「백그라운드」에 보임). 바꾸는 일은 하위 대화로', en: 'you may use only the read-only Explore type (Agent tool; it shows under 「백그라운드」 on the task checklist). Anything that changes something goes to a sub-conversation' },
+  },
+]
+
+/** 표 한 줄 (중앙 안내문에 그대로 들어간다) */
+export const ruleLine = (r: CentralRule) => `  - ${r.what.en}: ${r.who.en}.`
+
+/** 중앙 안내문의 표 부분 */
+export function rulesBrief(): string[] {
+  return ['- Who decides what (one table, 11/30). When the user or a newer ledger entry says otherwise, the newer words win: follow them and tell the user this table is out of date:', ...CENTRAL_RULES.map(ruleLine)]
+}
+
+/** 하위 대화 안내에 넣는 줄 (중앙이 연 대화만) */
+export const kidRules = (): string[] => CENTRAL_RULES.flatMap((r) => (r.kid ? [r.kid] : []))

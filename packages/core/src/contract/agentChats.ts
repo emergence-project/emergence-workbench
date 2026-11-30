@@ -242,6 +242,10 @@ export const CentralOpenBody = z.object({
   urgent: z.boolean().optional(),
   /** 앱 고치기만: 고칠 다른 앱 (ChatList.apps의 id). 없으면 이 앱 (11/20) */
   app: z.string().regex(/^[a-z][\w-]{0,30}$/).optional(),
+  /** 앱 고치기만: 고칠 것으로 보이는 파일 (저장소 기준, 11/30). 열기 전 겹침(열린 대화 · 3일 안에 합친 PR)을 보고, 첫 지시에 그 파일의 소개 절 요약을 붙인다 */
+  files: z.array(z.string().trim().min(1).max(300)).max(40).optional(),
+  /** 겹침을 사용자에게 물은 뒤 그래도 연다 (11/30) */
+  overlapOk: z.boolean().optional(),
 }).strict()
 export const CentralSendBody = z.object({ id: z.string(), text: z.string().trim().min(1).max(20000) }).strict()
 export const CentralCloseBody = z.object({ id: z.string(), summary: z.string().trim().min(1).max(2000) }).strict()
@@ -289,10 +293,16 @@ export const CentralMemo = z.object({ text: z.string(), where: z.enum(['personal
 export const CentralMemoBody = z.object({ text: z.string().max(4000) }).strict()
 export type CentralMemo = z.infer<typeof CentralMemo>
 
-/** 의도 장부 (11/23): 사용자의 말 그대로 · 날짜 · 출처 대화. 더하기만, 바뀐 결정은 옛 항목에 superseded(대체됨, by = 새 항목 번호). GET · POST /agent-central/decisions */
-export const CentralDecision = z.object({ n: z.number().int(), words: z.string(), date: z.string(), source: z.string(), superseded: z.object({ date: z.string(), by: z.number().int() }).strict().optional() }).strict()
+/**
+ * 의도 장부 (11/23): 사용자의 말 그대로 · 날짜 · 출처 대화. 더하기만, 바뀐 결정은 옛 항목에 superseded(대체됨, by = 새 항목 번호). GET · POST /agent-central/decisions.
+ * 끝냄 (11/30): 새 규칙 없이 더는 기준이 아닌 결정은 끝낸 사용자의 말을 ends(끝낸 항목 번호)로 더하고, 옛 항목에 ended(by = 그 말의 번호)가 붙는다.
+ * 대체됨 · 끝남 항목과 끝낸 말(ends)은 중앙이 보는 장부에서 빠진다
+ */
+const LedgerMark = z.object({ date: z.string(), by: z.number().int() }).strict()
+export const CentralDecision = z.object({ n: z.number().int(), words: z.string(), date: z.string(), source: z.string(), superseded: LedgerMark.optional(), ended: LedgerMark.optional(), ends: z.number().int().optional() }).strict()
 export const CentralDecisions = z.object({ items: z.array(CentralDecision), where: z.enum(['personal', 'local']) }).strict()
-export const CentralDecisionBody = z.object({ words: z.string().trim().min(1).max(2000), source: z.string().trim().min(1).max(100), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), replaces: z.number().int().min(1).optional() }).strict()
+export const CentralDecisionBody = z.object({ words: z.string().trim().min(1).max(2000), source: z.string().trim().min(1).max(100), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), replaces: z.number().int().min(1).optional(), ends: z.number().int().min(1).optional() }).strict()
+  .refine((b) => b.replaces === undefined || b.ends === undefined, { message: 'replaces and ends do not go together' })
 /** POST /agent-central/review: 앱 고치기 대화의 PR을 깊이 검토 (chat_review). hold = 검토 동안 합치지 않기. POST /agent-central/hold: 검토 중인 PR의 보류를 걸거나 푼다 (pr_hold) */
 export const CentralReviewBody = z.object({ id: z.string(), focus: z.string().trim().max(1000).optional(), hold: z.boolean().optional() }).strict()
 export const CentralReviewStarted = z.object({ id: z.string(), files: z.number().int(), held: z.boolean() }).strict()

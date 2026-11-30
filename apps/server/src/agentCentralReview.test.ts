@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CentralChats, CENTRAL_BRIEF } from './agentCentral.js'
 import { addLedger, findingsOf, ledgerText, overlapsOf, readLedger } from './agentCentralReview.js'
 import type { AgentRunner, RunEvent, RunInput, Stored } from './agentChats.js'
+import { CentralDecisionBody } from '@rw/core/contract/agentChats'
+import { freshDraft } from './centralFresh.js'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 
 const GB = 1024 ** 3
@@ -43,6 +45,27 @@ describe('겹침 · 장부 · 찾은 것 줄', () => {
     const text = ledgerText(readLedger(d))
     expect(text).not.toContain('보관은 해도 돼"')
     expect(text).toContain('3. (2026-11-23 · 2026-11-23-bbbb0002) "보관과 복구는 해도 돼"')
+  })
+
+  it('끝냄(11/30): 새 규칙 없이 끝낸 결정은 옛 항목에 끝남을 달고, 그 항목과 끝낸 말은 중앙이 보는 장부에서 빠진다', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-ledger-'))
+    dirs.push(dir)
+    const d = { file: path.join(dir, 'agent', 'central-decisions.json'), where: 'local' as const }
+    addLedger(d, { words: '피드백은 같은 화면끼리 묶어서 한 대화로', source: '2026-11-19-aaaa0001' }, '2026-11-19')
+    addLedger(d, { words: '보관은 해도 돼', source: '2026-11-20-aaaa0002' }, '2026-11-20')
+    const items = addLedger(d, { words: '묶는 건 이제 그만', source: '2026-11-30-cccc0003', ends: 1 }, '2026-11-30')
+    expect(items[0]).toMatchObject({ ended: { date: '2026-11-30', by: 3 } })
+    expect(items[0]!.superseded).toBeUndefined()
+    expect(items[2]).toMatchObject({ n: 3, ends: 1 })
+    const text = ledgerText(readLedger(d))
+    expect(text).toContain('"보관은 해도 돼"')
+    expect(text).not.toContain('묶어서')
+    expect(text).not.toContain('그만')
+    expect(() => addLedger(d, { words: 'x', source: 's', ends: 1 })).toThrow(/이미 끝났|already ended/)
+    expect(() => addLedger(d, { words: 'x', source: 's', replaces: 1 })).toThrow(/이미 끝났|already ended/)
+    expect(() => addLedger(d, { words: 'x', source: 's', ends: 3 })).toThrow(/끝낸 말|only ended/)
+    expect(CentralDecisionBody.safeParse({ words: 'x', source: 's', replaces: 1, ends: 2 }).success).toBe(false)
+    expect(freshDraft({ kids: [], decisions: readLedger(d), feedback: [], held: [], started: '2026-11-30T00:00:00Z', compacted: 0 })).not.toContain('묶어서')
   })
 
   it('모델의 답에서 「버그 · 규칙 · 의도」 줄만 고른다. 「없음」은 빈 목록', () => {
