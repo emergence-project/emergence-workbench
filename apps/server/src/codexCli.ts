@@ -191,8 +191,8 @@ export function codexPickArgs(o: { model?: string; effort?: string }): string[] 
 /** `codex exec`로 답 하나: 읽기 전용 샌드박스, 마지막 답만 파일로 받는다. pick = 토론 자리의 모델 · 생각 수준 */
 export async function codexAsk(configDir: string, cwd: string, prompt: string, file?: string, pick: { model?: string; effort?: string } = {}): Promise<string> {
   const bin = codexBin(configDir)
-  if (!bin) throw new WorkbenchError(503, t('Codex가 없습니다. 계정 페이지의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 다시 연결해 주세요', 'Codex is missing. Connect ChatGPT again in the Codex "This computer" row on the Account page'))
-  if (!process.env.RW_CODEX_BIN && !codexLoggedIn(bin)) throw new WorkbenchError(401, t('ChatGPT 로그인이 필요합니다. 계정 페이지의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 연결해 주세요', 'ChatGPT sign-in is needed. Connect ChatGPT in the Codex "This computer" row on the Account page'))
+  if (!bin) throw new WorkbenchError(503, t('Codex가 없습니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 다시 연결해 주세요', 'Codex is missing. Connect ChatGPT again in the Codex "This computer" row in Settings › Agents › Accounts'))
+  if (!process.env.RW_CODEX_BIN && !codexLoggedIn(bin)) throw new WorkbenchError(401, t('ChatGPT 로그인이 필요합니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 연결해 주세요', 'ChatGPT sign-in is needed. Connect ChatGPT in the Codex "This computer" row in Settings › Agents › Accounts'))
   let full = prompt
   if (file && fs.existsSync(file)) {
     const text = await fileText(file).catch(() => '')
@@ -212,7 +212,7 @@ export async function codexAsk(configDir: string, cwd: string, prompt: string, f
         clearTimeout(timer)
         const answer = fs.existsSync(out) ? fs.readFileSync(out, 'utf8').trim() : ''
         if (code === 0 && answer) return resolve(answer)
-        if (/401|unauthori[sz]ed|log ?in/i.test(err)) return reject(new WorkbenchError(401, t('ChatGPT 로그인이 풀렸습니다. 설정 › 에이전트 › AI 키에서 다시 연결해 주세요', 'The ChatGPT sign-in expired. Connect again in Settings › Agents › AI key')))
+        if (/401|unauthori[sz]ed|log ?in/i.test(err)) return reject(new WorkbenchError(401, t('ChatGPT 로그인이 풀렸습니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 다시 연결해 주세요', 'The ChatGPT sign-in expired. Connect again in the Codex "This computer" row in Settings › Agents › Accounts')))
         if (/usage limit|rate limit|429/i.test(err)) return reject(new WorkbenchError(429, t('ChatGPT 요금제의 사용 한도에 걸렸습니다. 나중에 다시 해 주세요', 'The ChatGPT plan usage limit was hit. Try again later')))
         reject(new WorkbenchError(502, t(`Codex가 답하지 못했습니다${err.trim() ? `: ${err.trim().slice(-300)}` : ` (종료 코드 ${code})`}`, `Codex could not answer${err.trim() ? `: ${err.trim().slice(-300)}` : ` (exit code ${code})`}`)))
       })

@@ -2,7 +2,7 @@ import type { UiSettings } from '@rw/core'
 import type { ReactNode } from 'react'
 import { AgentRailCount } from './AgentChats'
 import { AgentSide } from './AgentChatList'
-import { AccountPage, AccountRailIcon } from './AccountPage'
+import { AccountPage, AccountRailIcon, AccountSide } from './AccountPage'
 import { AboutPage, aboutRailRoute, AboutRailCount, AboutSidebar } from './AboutPage'
 import type { LibraryInfo } from './api'
 import { AgentEditsPage, Lazy } from './lazyPages'
@@ -144,11 +144,13 @@ export const GLOBAL_PAGES: {
     right: (r) => r.page === 'about',
     side: (p) => <AboutSidebar part={p.route.page === 'about' ? p.route.part : undefined} anchor={p.route.page === 'about' ? p.route.anchor : undefined} />,
     badge: () => <AboutRailCount />, railTo: aboutRailRoute },
-  // 계정 (11/19 사용자 "설정 톱니 위에 두고, 계정 페이지는 유일한 페이지로"): GitHub · 동기화 · 구글 · Claude 계정을 한 페이지에서
-  { page: 'account', label: '계정', name: t('계정', 'Account'), aria: t('계정', 'Account'), tip: t('계정 — GitHub · Claude · 구글 연결', 'Account: GitHub, Claude and Google'), icon: <AccountRailIcon />, rail: 'bottom',
+  // 계정 (11/19 사용자 "설정 톱니 위에 두고, 계정 페이지는 유일한 페이지로"): GitHub · 동기화 · 구글처럼 내 작업 정보를 한 페이지에서.
+  // 에이전트 계정(Claude · Codex · 질문 답변용 키)은 설정 › 에이전트 › 계정 (12/1 사용자 결정), 여기에는 그리로 가는 줄 하나. 사이드바는 머리줄과 목차만 (목록 없음)
+  { page: 'account', label: '계정', name: t('계정', 'Account'), aria: t('계정', 'Account'), tip: t('계정 — GitHub · 구글 연결', 'Account: GitHub and Google'), icon: <AccountRailIcon />, rail: 'bottom',
+    side: () => <AccountSide />,
     render: (p) => <AccountPage onUi={p.onUi} onSaved={p.onSaved} /> },
-  { page: 'settings', label: '설정', name: t('설정', 'Settings'), aria: t('설정', 'Settings'), tip: t('설정', 'Settings'), icon: Icon.settings, rail: 'bottom', side: (p) => <SettingsSide part={p.route.page === 'settings' ? p.route.part : undefined} item={p.route.page === 'settings' ? p.route.item : undefined} />,
-    render: (p) => <SettingsPage ui={p.ui} onChange={p.onUi} part={p.route.page === 'settings' ? p.route.part : undefined} pr={p.route.page === 'settings' ? p.route.pr : undefined} item={p.route.page === 'settings' ? p.route.item : undefined} onSaved={p.onSaved} /> },
+  { page: 'settings', label: '설정', name: t('설정', 'Settings'), aria: t('설정', 'Settings'), tip: t('설정', 'Settings'), icon: Icon.settings, rail: 'bottom', side: (p) => <SettingsSide part={p.route.page === 'settings' ? p.route.part : undefined} item={p.route.page === 'settings' ? p.route.item : undefined} sub={p.route.page === 'settings' ? p.route.sub : undefined} />,
+    render: (p) => <SettingsPage ui={p.ui} onChange={p.onUi} part={p.route.page === 'settings' ? p.route.part : undefined} pr={p.route.page === 'settings' ? p.route.pr : undefined} item={p.route.page === 'settings' ? p.route.item : undefined} sub={p.route.page === 'settings' ? p.route.sub : undefined} onSaved={p.onSaved} /> },
 ]
 
 export const globalPageOf = (page: Route['page']) => GLOBAL_PAGES.find((g) => g.page === page)

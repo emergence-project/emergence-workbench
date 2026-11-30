@@ -1,7 +1,7 @@
 import type { AccountKind, AccountRole, ClaudeAccounts } from '@rw/core/contract/claudeAccounts'
 import { enc, json, req, send } from './http'
 
-/** Claude 계정 여럿 (11/16) · Codex 계정 여럿 (11/20 시안 4절): 계정 페이지. 타입은 서버와 같은 계약에서 (packages/core/src/contract/claudeAccounts.ts) */
+/** Claude 계정 여럿 (11/16) · Codex 계정 여럿 (11/20 시안 4절): 설정 › 에이전트 › 계정. 타입은 서버와 같은 계약에서 (packages/core/src/contract/claudeAccounts.ts) */
 export type { AccountKind, AccountRole, ClaudeAccounts, ClaudeAccountRow, LimitWindow } from '@rw/core/contract/claudeAccounts'
 
 const accountsApi = (kind: AccountKind) => {

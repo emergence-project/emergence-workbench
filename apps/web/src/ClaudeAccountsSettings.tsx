@@ -1,6 +1,6 @@
-// 계정 › Claude 계정 (11/16 사용자 "pro 계정을 주로 답변용으로" · "로그인 정보를 담아두고 쉽게 로그인 · 전환"):
-// 계정마다 한 번 로그인해 두면(계정마다 따로 된 폴더) 다시 묻지 않는다. 대화 종류마다 어느 계정으로 돌지는 설정 › 에이전트에서 고르고(AgentAccountRoles),
-// 여기서는 계정마다 어디에 쓰이는지만 읽기로 보인다 (11/20 사용자 "그러면 그렇게하자": 로그인은 계정 페이지에서만, 다른 곳은 등록된 계정을 고르기만)
+// 설정 › 에이전트 › 계정 › Claude 계정 (12/1 사용자 결정으로 계정 화면에서 옮김. 11/16 사용자 "pro 계정을 주로 답변용으로" · "로그인 정보를 담아두고 쉽게 로그인 · 전환"):
+// 계정마다 한 번 로그인해 두면(계정마다 따로 된 폴더) 다시 묻지 않는다. 대화 종류마다 어느 계정으로 돌지는 같은 쪽 아래 「대화 종류별 계정」에서 고르고(AgentAccountRoles),
+// 여기서는 계정마다 어디에 쓰이는지만 읽기로 보인다 (로그인은 이 절에서만, 다른 곳은 등록된 계정을 고르기만)
 // 「이 컴퓨터」 줄은 이 컴퓨터의 Claude Code · Codex 로그인 상태(깔렸는지 · 로그인했는지 · 다른 계정으로)도 보인다 (옛 설정 › 에이전트 › 계정).
 // Codex 「이 컴퓨터」 줄이 곧 「ChatGPT로 연결」이다: 질문에 답하는 Codex와 같은 ~/.codex 로그인 (11/20 사용자 "옮기자")
 // Codex도 같은 모양 (11/20 시안 4절), 계정 줄마다 5시간 · 이번 주 한도 막대 (80%를 넘으면 주의 색, 못 읽으면 「아직 모름」)
@@ -13,7 +13,6 @@ import { askConfirm } from './askText'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
-import { href } from './router'
 import { ChatGptConnect } from './ChatGptConnect'
 import { CopyButton, Row } from './SetupChecklist'
 import { SpendBar } from './ConsoleSpend'
@@ -63,7 +62,7 @@ export function ClaudeAccountsSettings({ onSaved, kind = 'claude' }: { onSaved(m
   const s = q.data
   return (<>
     <h3 className="set-h3">{kind === 'codex' ? t('Codex 계정', 'Codex accounts') : t('Claude 계정', 'Claude accounts')}</h3>
-    <p className="set-desc">{t('계정마다 한 번 로그인해 두면 다시 묻지 않습니다. 대화 종류마다 어느 계정으로 돌지는 ', 'Sign in once per account and it is remembered. Which account each kind of conversation uses is chosen in ')}<a className="a" href={href({ page: 'settings', part: 'agents' })}>{t('설정 › 에이전트', 'Settings › Agents')}</a>{t('에서 고르고, 대화 하나는 입력란 아래에서 바꿉니다. 한도는 그 계정으로 마지막에 돈 때의 값입니다.', '; change one conversation under its input box. Limits are from the last time the account ran.')}</p>
+    <p className="set-desc">{t('계정마다 한 번 로그인해 두면 다시 묻지 않습니다. 대화 종류마다 어느 계정으로 돌지는 아래 「대화 종류별 계정」에서 고르고, 대화 하나는 입력란 아래에서 바꿉니다. 한도는 그 계정으로 마지막에 돈 때의 값입니다.', 'Sign in once per account and it is remembered. Which account each kind of conversation uses is chosen in "Account per conversation kind" below; change one conversation under its input box. Limits are from the last time the account ran.')}</p>
     <div className="setup set-rows" data-ui={kind === 'codex' ? 'Codex 계정' : 'Claude 계정'}>
       {!s ? <p className="muted setup-row">{q.error?.message ?? t('읽는 중…', 'Reading…')}</p>
         : s.accounts.map((a) => <AccountRow key={a.id} kind={kind} a={a} uses={s.accounts.length > 1 ? usesOf(s, a.id) : undefined} busy={run.isPending} onRun={(f) => run.mutate(f)} onSaved={onSaved} onError={setErr} />)}
@@ -73,7 +72,7 @@ export function ClaudeAccountsSettings({ onSaved, kind = 'claude' }: { onSaved(m
   </>)
 }
 
-/** 그 계정이 쓰이는 곳 (읽기만): 기본 · 중앙 · … 고르기는 설정 › 에이전트 */
+/** 그 계정이 쓰이는 곳 (읽기만): 기본 · 중앙 · … 고르기는 같은 쪽의 「대화 종류별 계정」 */
 const usesOf = (s: ClaudeAccounts, id: string) => [
   ...(s.base === id ? [t('기본', 'Default')] : []),
   ...ACCOUNT_ROLES.filter((r) => (s.roles[r] ?? s.base) === id).map((r) => ROLE[r]()[0]),

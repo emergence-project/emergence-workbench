@@ -10,7 +10,7 @@ const tmps: string[] = []
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-aikey-')); tmps.push(d); return d }
 afterEach(() => { for (const d of tmps.splice(0)) fs.rmSync(d, { recursive: true, force: true }) })
 
-describe('AI 키 (계정 페이지에 넣고 설정 › 에이전트에서 고르기)', () => {
+describe('AI 키 (설정 › 에이전트 › 계정에 넣고 설정 › 에이전트에서 고르기)', () => {
   it('키는 설정 폴더 ai-key.json에만 두고 화면에는 끝 네 자만 보인다', async () => {
     const configDir = tmp()
     const app = buildApp({ configDir })

@@ -9,7 +9,8 @@ summary:
 <!-- ko -->
 - **정의** — 나의 것. 계정은 레일 아래 계정 단추, 설정은 레일 맨 아래 톱니바퀴에서 엽니다.
 - **하위 요소**
-  - **계정** (레일 아래 계정 단추. 설정 안에는 없습니다) — 앱에 로그인한 나. 이름 · 소속과 GitHub · Claude 계정을 이어 둡니다.
+  - **계정** (레일 아래 계정 단추. 설정 안에는 없습니다) — 앱에 로그인한 나. 이름 · 소속과 GitHub · 구글처럼 내 작업 정보를 이어 둡니다. 왼쪽 사이드바는 머리줄 「계정」과 목차(시작 준비 · 다른 컴퓨터의 프로젝트 · 연결)이고, 연결 절 맨 아래 「에이전트 계정」 줄이 설정 › 에이전트 › 계정으로 갑니다(12/1).
+  - **에이전트** (설정 › 에이전트) — 하위 쪽 넷(12/1): 연결(MCP · 질문에 답할 AI) · 계정(Claude · Codex 계정, 대화 종류별 계정, 질문 답변용 키) · 권한(대화를 맡는 에이전트, 자동 검토) · 자동으로 하는 일(맥에서 하는 일 · 앱 피드백 · 상태 알리기 · 중앙 메모 · 알림). 왼쪽 목록의 「에이전트」 아래에 들여 쓴 하위 줄로 고릅니다.
   - **기기 관리** (설정 › 기기 관리) — 앱을 쓰는 컴퓨터들과 로그인을 맡는 서버.
   - **기능** (설정 › 기능) — 끌 수 있는 기능(지금은 흐름)을 이 컴퓨터에서 켜고 끕니다. 줄을 누르면 그 기능의 설명과 상태를 봅니다. 꺼도 연구 파일은 남습니다.
   - **백업 · 동기화** (설정 › 백업, 설정 › 동기화) — 연구 저장소와 개인 저장소를 받고 올리는 간격.
@@ -21,7 +22,8 @@ summary:
 <!-- en -->
 - **Definition**: your own things. The account opens from the account button below the rail, settings from the gear at the bottom of the rail.
 - **Parts**
-  - **Account** (the account button low on the rail; not inside Settings): you, signed in. Your name and affiliation, and your GitHub and Claude accounts, are linked here.
+  - **Account** (the account button low on the rail; not inside Settings): you, signed in. Your name and affiliation and your own work information such as GitHub and Google are linked here. The left sidebar has the "Account" header and Contents (Getting started · Projects on your other computers · Connections), and the "Agent accounts" row at the bottom of Connections goes to Settings › Agents › Accounts (12/1).
+  - **Agents** (Settings › Agents): four sub-pages (12/1): Connections (MCP, AI for questions) · Accounts (Claude and Codex accounts, account per conversation kind, keys for answering questions) · Permissions (agents for conversations, automatic review) · Automatic work (On this Mac, app feedback, status reports, central memo, notifications). Pick one from the indented rows under "Agents" in the left list.
   - **Devices** (Settings › Devices): the computers you use the app on, and the server that handles sign-in.
   - **Features** (Settings › Features): turn features that can be turned off (now Flow) on or off on this computer. Open a row for its description and status. Turning one off leaves research files in place.
   - **Backup · sync** (Settings › Backup, Sync): how often research and personal repositories are pulled and pushed.

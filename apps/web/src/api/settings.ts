@@ -6,7 +6,7 @@ export type { CommonRulesView } from '@rw/core/contract/settings'
 
 export const settingsCalls = {
   settings: () => req('/api/settings').then((r) => json<SettingsView>(r)).then((r) => r.ui),
-  /** AI 키 (11/8): 넣기 · 지우기는 계정 페이지, 고르기는 설정 › 에이전트 (11/20). 키는 보내기만 하고 받을 때는 끝 네 자만 */
+  /** AI 키 (11/8): 넣기 · 지우기는 설정 › 에이전트 › 계정, 고르기는 설정 › 에이전트 (11/20). 키는 보내기만 하고 받을 때는 끝 네 자만 */
   aiKey: () => req('/api/settings/ai-key').then((r) => json<AiKeyView>(r)),
   saveAiKey: (body: AiKeyBody) => req('/api/settings/ai-key', send('PUT', body)).then((r) => json<AiKeyView>(r)),
   removeAiKey: (provider: AiKeyBody['provider']) => req(`/api/settings/ai-key/${provider}`, { method: 'DELETE' }).then((r) => json<AiKeyView>(r)),

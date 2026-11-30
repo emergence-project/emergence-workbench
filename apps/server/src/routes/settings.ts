@@ -54,7 +54,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
 
   // 앱이 직접 묻는 AI의 키 (11/8): 이 컴퓨터의 설정 폴더에만 두고 화면에는 끝 네 자만
   app.get('/api/settings/ai-key', replies(C.AiKeyView), async (): Promise<C.AiKeyView> => aiKeyView(registry.configDir))
-  // 키 넣기 · 지우기는 계정 페이지, 고르기는 설정 › 에이전트 (11/20)
+  // 키 넣기 · 지우기는 설정 › 에이전트 › 계정, 고르기는 설정 › 에이전트 (11/20)
   app.put('/api/settings/ai-key', replies(C.AiKeyView), async (req): Promise<C.AiKeyView> => {
     const body = parseBody(C.AiKeyBody, req.body)
     saveAiKey(registry.configDir, body.provider, body.key)
@@ -70,9 +70,9 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     const { provider } = parseBody(C.AiUseBody, req.body)
     if (provider === 'chatgpt') {
       const s = codexStatus(registry.configDir)
-      if (!s.installed || !s.login) throw new WorkbenchError(409, t('계정 페이지에서 Codex에 ChatGPT로 로그인한 뒤에 고를 수 있습니다', 'Sign in to Codex with ChatGPT on the Account page first'))
+      if (!s.installed || !s.login) throw new WorkbenchError(409, t('설정 › 에이전트 › 계정에서 Codex에 ChatGPT로 로그인한 뒤에 고를 수 있습니다', 'Sign in to Codex with ChatGPT in Settings › Agents › Accounts first'))
     }
-    if ((provider === 'claude' || provider === 'gemini') && !readAiKeys(registry.configDir).keys[provider]) throw new WorkbenchError(400, t('계정 페이지에서 이 AI의 키를 먼저 넣으세요', 'Add this AI\'s key on the Account page first'))
+    if ((provider === 'claude' || provider === 'gemini') && !readAiKeys(registry.configDir).keys[provider]) throw new WorkbenchError(400, t('설정 › 에이전트 › 계정에서 이 AI의 키를 먼저 넣으세요', 'Add this AI\'s key in Settings › Agents › Accounts first'))
     useAi(registry.configDir, provider)
     return aiKeyView(registry.configDir)
   })

@@ -1,4 +1,4 @@
-// 설정 › 에이전트의 에이전트마다 줄 (11/9 사용자 결정 "Claude가 쓰고 Codex가 검토", 시안 https://claude.ai/artifact/3rzyEjiuLgnmBvmWLJoER8 2절)
+// 설정 › 에이전트 › 권한의 에이전트마다 줄 (11/9 사용자 결정 "Claude가 쓰고 Codex가 검토", 시안 https://claude.ai/artifact/3rzyEjiuLgnmBvmWLJoER8 2절)
 // 접은 목록: 로고 · 이름 · 계정 · "시작 권한 · 하는 일" ›. 줄을 누르면 자세히(계정 · 새 대화의 시작 권한 · 자동 허용 · 하는 일)
 // 늘 펼쳐 두지 않고 필요할 때 들어가 본다 (11/9 코멘트)
 import { AGENT_ROLES, presetAuto, type AgentPref, type AgentRole, type AgentTrust } from '@rw/core'
@@ -27,7 +27,7 @@ const trustsOf = (a: AgentKind): AgentTrust[] => (a === 'claude-code' ? ['auto',
 export const autoShown = (p: AgentPref) => p.auto ?? (p.trust === 'read' ? presetAuto('read', 'ask') : presetAuto('notes', p.trust))
 const account = (k: Kind | undefined) => [k?.email, k?.plan].filter(Boolean).join(' · ')
 
-/** 설정 › 에이전트의 「대화를 맡는 에이전트」: 에이전트마다 한 줄, 자동 검토 */
+/** 설정 › 에이전트 › 권한의 「대화를 맡는 에이전트」: 에이전트마다 한 줄, 자동 검토 */
 export function AgentPrefs({ onSaved }: { onSaved(message: string): void }) {
   const kinds = useAgentKinds()
   const prefs = useAgentPrefs()
@@ -82,7 +82,7 @@ function AgentDetail({ k, pref, onBack, save, onSaved }: { k: Kind; pref: AgentP
         <button className="icon-btn sm" data-ui="에이전트 목록으로" aria-label={t('에이전트 목록으로', 'Back to agents')} data-tip={t('에이전트 목록', 'Agents')} onClick={onBack}>{Icon.back}</button>
         <AgentLogo agent={k.id} /><span className="set-name">{AGENT_NAME[k.id]}</span>{k.version && <small className="setup-sub">{k.version}</small>}
       </div>
-      {/* 계정은 읽기만 (11/20 "그러면 그렇게하자": 로그인 · 다른 계정으로는 계정 페이지에서만) */}
+      {/* 계정은 읽기만: 로그인 · 다른 계정으로는 설정 › 에이전트 › 계정에서 (12/1, 그 전에는 계정 화면) */}
       <div className="set-row" data-ui="에이전트 계정">
         <div>
           <div className="set-name">{t('계정', 'Account')}</div>
@@ -92,7 +92,7 @@ function AgentDetail({ k, pref, onBack, save, onSaved }: { k: Kind; pref: AgentP
               : <span className="ag-name"><AgentLogo agent={k.id} />{k.id === 'codex' && 'ChatGPT · '}{account(k) || t('로그인됨 (계정 이름을 읽지 못함)', 'Signed in (account name not found)')}</span>}
           </div>
         </div>
-        {k.id !== 'gemini' ? <a className="a" data-ui="계정에서 관리" href={href({ page: 'account' })}>{t('계정에서 관리 ›', 'Manage in Accounts ›')}</a>
+        {k.id !== 'gemini' ? <a className="a" data-ui="계정에서 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('에이전트 › 계정에서 관리 ›', 'Manage in Agents › Accounts ›')}</a>
           : !k.installed && k.install ? <CopyButton text={k.install} onSaved={onSaved} /> : null}
       </div>
       <div className="set-row" data-ui="새 대화의 시작 권한">

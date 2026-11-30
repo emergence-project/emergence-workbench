@@ -1,5 +1,5 @@
-// 설정 › 에이전트 › 대화 종류별 계정 (11/20 사용자 "그러면 그렇게하자": 계정은 나와 로그인, 설정은 앱이 어떻게 도는지).
-// 로그인은 계정 페이지에서만 하고, 여기서는 이미 등록된 계정 가운데 기본 계정과 대화 종류마다 쓸 계정을 고르기만 한다
+// 설정 › 에이전트 › 계정 › 대화 종류별 계정: 이미 등록된 계정 가운데 기본 계정과 대화 종류마다 쓸 계정을 고른다.
+// 계정 더하기 · 로그인은 같은 쪽 위의 Claude 계정 · Codex 계정 절 (12/1 사용자 결정: 더하기와 고르기를 한 쪽에. 11/20 「로그인은 계정 페이지에서만」을 바꿔 「계정에서 관리 ›」 줄을 없앰)
 // 11/29 결정 안 A: 상자 없던 설명 문단과 Claude · Codex 묶음을 다른 절과 같은 줄 카드 하나로 (Claude · Codex는 카드 안의 묶음 머리)
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -7,7 +7,6 @@ import { claudeAccountsApi, codexAccountsApi, type AccountKind, type ClaudeAccou
 import { ACCOUNT_ROLES, ROLE, accountLabel, useAgentAccounts } from './ClaudeAccountsSettings'
 import { t } from './i18n'
 import { qk } from './queries'
-import { href } from './router'
 import { AgentLogo } from './agentLogos'
 import { SetRow } from './SetRow'
 
@@ -21,9 +20,6 @@ export function AgentAccountRoles() {
     <div className="set-rows" data-ui="대화 종류별 계정">
       <KindRoles kind="claude" />
       <KindRoles kind="codex" />
-      <SetRow ui="계정 추가 · 로그인" name={t('계정 추가 · 로그인', 'Add accounts and sign in')} desc={t('대화 하나의 계정은 입력란 아래에서 바꿉니다.', 'Change one conversation under its input box.')}>
-        <a className="a solo nowrap" href={href({ page: 'account' })}>{t('계정에서 관리 ›', 'Manage in Accounts ›')}</a>
-      </SetRow>
     </div>
   </>)
 }

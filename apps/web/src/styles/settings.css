@@ -31,6 +31,10 @@
 
 /* 계정 › 시작 준비 (10/21): 점 · 이름과 설명 · 행동. 점은 상태 색(청록 됨 · 주황 할 차례 · 회색 고리 선택) */
 .setup { display: flex; flex-direction: column; }
+/* 계정 › 연결 › 에이전트 계정 줄의 점 (12/1): 레일 계정 단추와 같은 뜻 — 빨강 로그인 풀림, 주황(.turn) 콘솔 한도 80% */
+.acct-alert { margin-left: var(--sp-2); white-space: nowrap; }
+.acct-dot { display: inline-block; width: 8px; height: 8px; margin-right: var(--sp-1); border-radius: 50%; background: var(--danger); vertical-align: middle; }
+.acct-dot.turn { background: var(--s-blocked); }
 .setup-ready { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg-sunken); }
 .setup-left { color: var(--s-blocked); }
 /* 다 됐으면 청록 점 + 무채색 글자 (11/29 사용자 결정 「색 경계」: 상태 색은 점에만) */

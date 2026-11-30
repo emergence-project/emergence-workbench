@@ -1,4 +1,4 @@
-// 앱이 직접 AI에게 묻기 (11/8 "인공지능 에이전트가 없는 친구도 논문을 읽으며 질문"): 계정 페이지에 Claude(Anthropic) 키나 Gemini 키를 넣고 설정 › 에이전트에서 고르면
+// 앱이 직접 AI에게 묻기 (11/8 "인공지능 에이전트가 없는 친구도 논문을 읽으며 질문"): 설정 › 에이전트 › 계정에 Claude(Anthropic) 키나 Gemini 키를 넣고 설정 › 에이전트에서 고르면
 // 기록 · 논문의 질문에 claude 명령 대신 그 API가 답한다. 파일을 읽는 도구가 없으므로 질문이 가리키는 파일(PDF · 노트)을 요청에 붙인다.
 // ChatGPT(11/8 사용자 "친구가 chatgpt를 유료로 쓴다")는 키 대신 Codex CLI에 ChatGPT 계정으로 로그인해 그 요금제로 답한다(codexCli.ts).
 // 키는 이 컴퓨터의 앱 설정 폴더 ai-key.json에만 둔다(config.yaml과 따로: 설정 사본을 올려도 키는 나가지 않는다). 화면에는 끝 네 자만 보인다.
@@ -25,7 +25,7 @@ const TIMEOUT_MS = 6 * 60_000
 const keyFile = (configDir: string) => path.join(configDir, 'ai-key.json')
 
 type KeyProvider = Exclude<AiProvider, 'chatgpt'>
-/** ai-key.json: 넣어 둔 키(계정 페이지)와 질문에 고른 AI(설정 › 에이전트). use가 없으면 아직 고른 적 없음, null이면 이 컴퓨터의 claude 명령 */
+/** ai-key.json: 넣어 둔 키(설정 › 에이전트 › 계정)와 질문에 고른 AI(설정 › 에이전트). use가 없으면 아직 고른 적 없음, null이면 이 컴퓨터의 claude 명령 */
 interface AiKeyFile { use?: AiProvider | null; keys: Partial<Record<KeyProvider, string>> }
 
 const Str = z.string().min(1).optional().catch(undefined)
@@ -66,7 +66,7 @@ export function readAiKey(configDir: string): AiKey | null {
   return null
 }
 
-/** 키 넣기 (계정 페이지). 아직 아무것도 고른 적 없으면 넣은 키를 고른다: 처음 넣는 사람은 고르기를 따로 하지 않아도 된다 */
+/** 키 넣기 (설정 › 에이전트 › 계정). 아직 아무것도 고른 적 없으면 넣은 키를 고른다: 처음 넣는 사람은 고르기를 따로 하지 않아도 된다 */
 export function saveAiKey(configDir: string, provider: KeyProvider, key: string): void {
   const f = readAiKeys(configDir)
   f.keys[provider] = key.trim()
@@ -129,7 +129,7 @@ function claudeAsk(key: string, file: Attached | null, prompt: string): Promise<
       if (!text) throw new WorkbenchError(502, t('Claude가 빈 답을 보냈습니다', 'Claude returned an empty answer'))
       return text
     }, (e: unknown) => {
-      if (e instanceof Anthropic.AuthenticationError) throw new WorkbenchError(401, t('Claude API 키가 맞지 않습니다. 계정 페이지에서 키를 다시 넣어 주세요', 'The Claude API key was rejected. Enter it again on the Account page'))
+      if (e instanceof Anthropic.AuthenticationError) throw new WorkbenchError(401, t('Claude API 키가 맞지 않습니다. 설정 › 에이전트 › 계정에서 키를 다시 넣어 주세요', 'The Claude API key was rejected. Enter it again in Settings › Agents › Accounts'))
       if (e instanceof Anthropic.RateLimitError) throw new WorkbenchError(429, t('Claude API 사용 한도에 걸렸습니다. 잠시 뒤 다시 하거나 크레딧을 확인하세요', 'The Claude API rate or credit limit was hit. Try again later or check your credits'))
       if (e instanceof Anthropic.APIError) throw new WorkbenchError(502, t(`Claude API 오류 (${e.status ?? '연결'}): ${e.message.slice(0, 300)}`, `Claude API error (${e.status ?? 'connection'}): ${e.message.slice(0, 300)}`))
       throw e
@@ -150,7 +150,7 @@ async function geminiAsk(key: string, file: Attached | null, prompt: string, fet
     })
   } catch (e) { throw new WorkbenchError(502, t(`Gemini에 닿지 못했습니다: ${e instanceof Error ? e.message : String(e)}`, `Could not reach Gemini: ${e instanceof Error ? e.message : String(e)}`)) }
   const body: GeminiReply = await res.json().catch(() => ({}))
-  if (res.status === 400 && /api key/i.test(body.error?.message ?? '') || res.status === 401 || res.status === 403) throw new WorkbenchError(401, t('Gemini API 키가 맞지 않습니다. 계정 페이지에서 키를 다시 넣어 주세요', 'The Gemini API key was rejected. Enter it again on the Account page'))
+  if (res.status === 400 && /api key/i.test(body.error?.message ?? '') || res.status === 401 || res.status === 403) throw new WorkbenchError(401, t('Gemini API 키가 맞지 않습니다. 설정 › 에이전트 › 계정에서 키를 다시 넣어 주세요', 'The Gemini API key was rejected. Enter it again in Settings › Agents › Accounts'))
   if (res.status === 429) throw new WorkbenchError(429, t('Gemini 사용 한도에 걸렸습니다. 잠시 뒤 다시 해 주세요', 'The Gemini rate limit was hit. Try again later'))
   if (!res.ok) throw new WorkbenchError(502, t(`Gemini 오류 (${res.status}): ${(body.error?.message ?? '').slice(0, 300)}`, `Gemini error (${res.status}): ${(body.error?.message ?? '').slice(0, 300)}`))
   const text = (body.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('').trim()
