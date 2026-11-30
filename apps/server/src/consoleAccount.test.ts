@@ -49,6 +49,22 @@ describe('이번 달 추정 지출', () => {
     expect(claudeSpend(dir, now).usd).toBe(3.85)
   })
 
+  // 검토 11/30: 되돌리기는 새 세션 id로 가르는데 누적값은 앞 세션에서 이어 온다. 앞 값을 모르는 이어 연 세션은 기준만 적는다
+  it('이어 연 · 되돌려 가른 세션은 앞 세션의 값에서 늘어난 만큼, 앞 값을 모르면 더하지 않고, 더한 몫을 돌려준다', () => {
+    mk()
+    setSpendFile(path.join(tmp, 'agent-spend.json'))
+    const dir = path.join(tmp, 'acct')
+    const now = new Date(2026, 10, 30, 12)
+    expect(noteClaudeSpend(dir, 's1', 30, now)).toBe(30)
+    expect(noteClaudeSpend(dir, 'fork1', 30.5, now, 's1')).toBe(0.5) // 되돌려 가름: 새 id, 누적은 s1에서
+    expect(noteClaudeSpend(dir, 'old', 12, now, 'old')).toBe(0) // 이 기록 전부터 있던 대화를 이어 엶: 기준만
+    expect(noteClaudeSpend(dir, 'old', 12.25, now, 'old')).toBe(0.25)
+    expect(claudeSpend(dir, now).usd).toBe(30.75)
+    // 다 쓴 뒤 바꿔 넣어 옆 파일이 남지 않는다
+    expect(fs.readdirSync(tmp).filter((f) => f.endsWith('.tmp'))).toEqual([])
+    expect(JSON.parse(fs.readFileSync(path.join(tmp, 'agent-spend.json'), 'utf8')).sessions.fork1).toBe(30.5)
+  })
+
   it('달이 바뀌면 0부터, 달을 넘긴 세션은 지난달 몫을 다시 더하지 않는다', () => {
     mk()
     const dir = path.join(tmp, 'acct')
@@ -116,6 +132,8 @@ describe('콘솔 계정 더하기', () => {
     const con = a.add('콘솔', 'console').accounts[1]!.id
     fs.writeFileSync(path.join(a.dirOf(con)!, '.claude.json'), JSON.stringify({ oauthAccount: SUBSCRIPTION }))
     expect(a.state().accounts[1]).toMatchObject({ type: 'console', billing: 'subscription' })
+    // 구독으로 로그인된 동안은 콘솔로 셈하지 않는다 (대화에 「API로 청구됨」이 붙지 않게, 검토 11/30)
+    expect(a.state().accounts[1]!.spend).toBeUndefined()
     a.stopAll()
   })
 

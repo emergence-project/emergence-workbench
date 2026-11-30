@@ -185,7 +185,8 @@ export class ClaudeAccounts {
       const s = this.signing.get(id)
       const home = dir ?? this.spec.defaultDir(this.opts.home)
       // 콘솔 계정은 5시간 · 주간 한도가 없다: 대신 이번 달 추정 지출과 적은 월 한도
-      const isConsole = this.kind === 'claude' && (saved?.type === 'console' || a.billing === 'console')
+      // 로그인이 콘솔이면 콘솔. 콘솔로 더했어도 구독으로 로그인됐으면 구독으로 본다(줄은 어긋남을 알리고, 대화는 「API로 청구됨」이 아님)
+      const isConsole = this.kind === 'claude' && (a.billing === 'console' || (saved?.type === 'console' && a.billing !== 'subscription'))
       const limits = a.email && !isConsole ? this.spec.limits(home) : undefined
       const spend = isConsole ? { ...claudeSpend(home), ...(saved?.limit !== undefined && { limit: saved.limit }) } : undefined
       return { id, name, ...a, login: !!a.email, ...(saved?.type && { type: saved.type }), ...(limits && { limits }), ...(spend && { spend }), ...(s && { signing: { ...(s.url && { url: s.url }), ...(s.error && { error: s.error }) } }) }

@@ -275,7 +275,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         // 계정마다 한도 (11/20 시안 4절): 이 계정 폴더의 값으로 적어 둔다 (설정 › 계정)
         if (msg.type === 'rate_limit_event') noteClaudeLimit(input.env?.CLAUDE_CONFIG_DIR, msg.rate_limit_info)
         // 콘솔 계정의 이번 달 추정 지출 (11/30): 이 계정 폴더의 값에 이 세션이 늘린 만큼 더한다 (agentSpend.ts)
-        if (msg.type === 'result') noteClaudeSpend(input.env?.CLAUDE_CONFIG_DIR, msg.session_id, msg.total_cost_usd)
+        // 더한 몫은 차례 끝 기록에 spent로 남는다 (화면의 대화 비용 합 · 차례 툴팁). 이어 연 · 되돌려 가른 세션은 이어 연 세션의 값에서 센다
+        const spent = msg.type === 'result' ? noteClaudeSpend(input.env?.CLAUDE_CONFIG_DIR, msg.session_id, msg.total_cost_usd, new Date(), input.sessionId) : undefined
         if (msg.type === 'assistant' && !msg.parent_tool_use_id) unread.read(msg.user_message_uuids ?? (msg.user_message_uuid ? [msg.user_message_uuid] : []))
         if (msg.type === 'assistant' && !msg.parent_tool_use_id && msg.message?.usage) context = inputOf(msg.message.usage) + (msg.message.usage.output_tokens ?? 0)
         // 일 목록 읽기에서 오류가 나도 차례는 이어 간다 (보여 주기만을 위한 것)
@@ -283,7 +284,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         try { seen = jobs.see(m) } catch { seen = [] }
         for (const j of seen) yield { type: 'job', ...j }
         for (const e of eventsOf(msg, context)) {
-          yield e
+          yield e.type === 'result' && spent !== undefined ? { ...e, spent } : e
           if (e.type === 'result' && !input.inbox) done()
         }
         if (msg.type === 'assistant' && !msg.parent_tool_use_id && msg.uuid) yield { type: 'mark', uuid: msg.uuid }
