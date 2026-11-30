@@ -228,7 +228,8 @@ export class Google {
       ...(tok.refresh_token && { refresh_token: tok.refresh_token }),
     }
     const prev = this.tokens()
-    if (!t.refresh_token && prev?.refresh_token) t.refresh_token = prev.refresh_token
+    // 옛 갱신 열쇠는 같은 클라이언트로 받은 것일 때만 이어 쓴다: 직접 만든 것 ↔ 공용을 바꾼 뒤 다른 클라이언트의 열쇠가 섞이지 않게 (11/30 검토)
+    if (!t.refresh_token && prev?.refresh_token && prev.client === c.clientId) t.refresh_token = prev.refresh_token
     if (prev?.filled) t.filled = prev.filled
     this.saveTokens(t)
     try {
@@ -305,7 +306,8 @@ export class Google {
       tok = await this.tokenRequest({ grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: c.clientId, client_secret: c.clientSecret })
     } catch (e) {
       // 만료 · 취소된 로그인(invalid_grant): 502로 매번 묻지 않고 "다시 연결"을 알린다 (10/20 점검: 홈 달력이 매번 502)
-      if (/invalid_grant|expired|revoked/i.test((e as Error).message)) { this.saveTokens({ ...t, expired: true }); throw new WorkbenchError(401, EXPIRED()) }
+      // unauthorized_client · invalid_client: 그 토큰을 준 클라이언트가 아니게 됨(설정 파일을 손으로 지운 뒤 등) → 다시 연결 (11/30 검토)
+      if (/invalid_grant|expired|revoked|unauthorized_client|invalid_client/i.test((e as Error).message)) { this.saveTokens({ ...t, expired: true }); throw new WorkbenchError(401, EXPIRED()) }
       throw e
     }
     this.saveTokens({ ...t, access_token: tok.access_token, expires_at: Date.now() + (tok.expires_in ?? 3600) * 1000 })
