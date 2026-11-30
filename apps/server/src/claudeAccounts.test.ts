@@ -2,9 +2,11 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import Fastify from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLimitsFile } from './agentLimits.js'
 import { accountEnv, accountForNew, ClaudeAccounts, loginUrl, moveCodexSession, moveSession, switchAccount } from './claudeAccounts.js'
+import { registerClaudeAccounts, SCREEN_HEADER } from './routes/claudeAccounts.js'
 
 let tmp = ''
 const make = () => {
@@ -86,6 +88,81 @@ describe('Claude 계정', () => {
     expect(a.refreshLimits(read, () => filled++, 30 * 60_000, now)).toBe(true)
     await settle()
     expect(asked).toEqual([a.dirOf(ok)])
+    setLimitsFile(undefined)
+  })
+
+  // 검토 「한 번에 하나」: 묻기마다 Claude Code를 띄우므로 한 차례 안에서도 계정을 차례로 묻고, 앱을 닫으면 다음 계정으로 가지 않는다
+  it('뒤에서 채우기는 계정을 하나씩: 앞 물음이 끝난 뒤에 다음을 묻고, 닫는 중이면 멈춘다', async () => {
+    const a = make()
+    setLimitsFile(path.join(tmp, 'agent-limits.json'))
+    const ids = [a.add('A').accounts[1]!.id, a.add('B').accounts[2]!.id, a.add('C').accounts[3]!.id]
+    for (const id of ids) fs.writeFileSync(path.join(a.dirOf(id)!, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: `${id}@example.com` } }))
+    const started: string[] = []
+    const ends: (() => void)[] = []
+    let open = 0
+    let most = 0
+    const read = (env: Record<string, string>) => {
+      started.push(env.CLAUDE_CONFIG_DIR!)
+      open++; most = Math.max(most, open)
+      return new Promise<undefined>((r) => ends.push(() => { open--; r(undefined) }))
+    }
+    const settle = () => new Promise((r) => setTimeout(r, 10))
+    expect(a.refreshLimits(read)).toBe(true)
+    await settle()
+    expect(started).toHaveLength(1)
+    ends.shift()!()
+    await settle()
+    expect(started).toHaveLength(2)
+    expect(most).toBe(1)
+    // 둘째를 묻는 중에 앱을 닫는다: 셋째는 묻지 않고, 새 차례도 시작하지 않는다
+    a.stopAll()
+    ends.shift()!()
+    await settle()
+    expect(started).toHaveLength(2)
+    expect(a.refreshLimits(read)).toBe(false)
+    setLimitsFile(undefined)
+  })
+
+  it('SDK 물음이 없어지거나 던져도 조용히: 한도는 그대로, 그 계정은 쉬었다 다시 묻는다', async () => {
+    const a = make()
+    setLimitsFile(path.join(tmp, 'agent-limits.json'))
+    const id = a.add('Pro').accounts[1]!.id
+    fs.writeFileSync(path.join(a.dirOf(id)!, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'p@example.com' } }))
+    let clock = Date.now()
+    const now = () => clock
+    let calls = 0
+    const throwsNow = ((): Promise<undefined> => { calls++; throw new TypeError('usage_EXPERIMENTAL… is not a function') })
+    const settle = () => new Promise((r) => setTimeout(r, 10))
+    expect(() => a.refreshLimits(throwsNow, undefined, 30 * 60_000, now)).not.toThrow()
+    await settle()
+    expect(calls).toBe(1)
+    expect(a.state().accounts.find((x) => x.id === id)!.limits).toBeUndefined()
+    expect(a.refreshLimits(throwsNow, undefined, 30 * 60_000, now)).toBe(false) // 쉬는 중
+    clock += 31 * 60_000
+    expect(a.refreshLimits(async () => { calls++; throw new Error('gone') }, undefined, 30 * 60_000, now)).toBe(true)
+    await settle()
+    expect(calls).toBe(2)
+    setLimitsFile(undefined)
+  })
+
+  it('목록 GET: 화면이 붙인 머리가 있을 때만 채운다 (대화의 루프백 curl · MCP 입구는 채우지 않는다)', async () => {
+    const a = make()
+    setLimitsFile(path.join(tmp, 'agent-limits.json'))
+    const id = a.add('Pro').accounts[1]!.id
+    fs.writeFileSync(path.join(a.dirOf(id)!, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'p@example.com' } }))
+    let calls = 0
+    const app = Fastify()
+    registerClaudeAccounts(app, a, false, async () => { calls++; return undefined })
+    const get = (headers: Record<string, string>) => app.inject({ method: 'GET', url: '/api/claude-accounts', headers })
+    expect((await get({})).statusCode).toBe(200)
+    expect((await get({ accept: 'application/json', 'cache-control': 'no-cache' })).statusCode).toBe(200)
+    expect((await get({ [SCREEN_HEADER]: '1', 'x-rw-agent': 'claude-code' })).statusCode).toBe(200)
+    await new Promise((r) => setTimeout(r, 10))
+    expect(calls).toBe(0)
+    expect((await get({ [SCREEN_HEADER]: '1' })).statusCode).toBe(200)
+    await new Promise((r) => setTimeout(r, 10))
+    expect(calls).toBe(1)
+    await app.close()
     setLimitsFile(undefined)
   })
 

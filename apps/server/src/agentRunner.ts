@@ -150,23 +150,26 @@ async function sideAnswer(o: OneShot): Promise<string> {
 
 /**
  * /usage (11/30): 지시 없이 Claude Code를 그 계정 폴더(env)로 띄워 /usage가 쓰는 자료를 묻고 닫는다(토큰을 쓰지 않음).
- * SDK는 이 물음을 실험판이라 적어 두었다: 이름이 바뀌거나 없으면 undefined(앱은 적어 둔 값을 보인다). 20초 안에 답이 없으면 그만둔다
+ * SDK는 이 물음을 실험판이라 적어 두었다: 이름이 바뀌거나 없거나, 묻다가 던지거나, 20초 안에 답이 없으면 undefined (던지지 않는다).
+ * 그러면 앱은 적어 둔 한도를 그대로 보이고, 뒤에서 채우기(claudeAccounts.ts refreshLimits)는 그 계정을 점점 오래 쉬었다 다시 묻는다
  */
-async function usageOf(env: Record<string, string>): Promise<Limits | undefined> {
-  const { query } = await import('@anthropic-ai/claude-agent-sdk')
-  let done!: () => void
-  const finished = new Promise<void>((r) => { done = r })
-  async function* prompt() { await finished }
-  const q = query({ prompt: prompt(), options: { settingSources: [], env: { ...claudeEnv(), ...env }, ...executable() } })
-  let timer: NodeJS.Timeout | undefined
+export async function usageOf(env: Record<string, string>): Promise<Limits | undefined> {
   try {
-    if (typeof q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET !== 'function') return undefined
-    const answer: unknown = await Promise.race([
-      q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }),
-      new Promise((_, no) => { timer = setTimeout(() => no(new Error('timeout')), 20_000) }),
-    ])
-    return usageLimits(answer)
-  } finally { clearTimeout(timer); done(); q.close() }
+    const { query } = await import('@anthropic-ai/claude-agent-sdk')
+    let done!: () => void
+    const finished = new Promise<void>((r) => { done = r })
+    async function* prompt() { await finished }
+    const q = query({ prompt: prompt(), options: { settingSources: [], env: { ...claudeEnv(), ...env }, ...executable() } })
+    let timer: NodeJS.Timeout | undefined
+    try {
+      if (typeof q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET !== 'function') return undefined
+      const answer: unknown = await Promise.race([
+        q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }),
+        new Promise((_, no) => { timer = setTimeout(() => no(new Error('timeout')), 20_000) }),
+      ])
+      return usageLimits(answer)
+    } finally { clearTimeout(timer); done(); q.close() }
+  } catch { return undefined }
 }
 
 /** 탐색을 맡는 하위 에이전트의 모델 (작고 빠른 것) */
