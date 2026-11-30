@@ -351,6 +351,15 @@ try {
       await page.goto('about:blank')
       await page.route(`${base}api/app/status*`, (route) => route.fulfill({ json: { enabled: true, status } }))
     }
+    if (name === 'notice-update-blocked' || name === 'settings-update-blocked') {
+      // 막힌 자동 업데이트 (12/1 막힘 알림): 받을 것이 있는데 고친 파일이 이틀 넘게 막고 있는 상태를 가로채 보인다
+      const files = ['docs/specs/draft-plugin.md', 'apps/web/src/Draft.tsx', 'apps/web/src/styles/draft.css', 'docs/notes.md', 'scripts/try.mjs']
+      const status = { running: 'a'.repeat(40), head: 'a'.repeat(40), branch: 'main', upstream: 'origin/main', behind: 7, incoming: ['Missing concept note screen (#821)', 'Info panel menu (#815)'], resolved: [], prepared: false, started: 'a'.repeat(40),
+        blocked: options.lang === 'en' ? `Not pulling automatically because files were edited on this Mac: ${files.slice(0, 3).join(', ')} and 2 more` : `이 맥에서 고친 파일이 있어 자동으로 받지 않습니다: ${files.slice(0, 3).join(', ')} 외 2개`,
+        blockedBy: { kind: 'edited', files, total: files.length }, blockedSince: new Date(Date.now() - 50 * 3600_000).toISOString(), blockedLong: true }
+      await page.goto('about:blank')
+      await page.route(`${base}api/app/status*`, (route) => route.fulfill({ json: { enabled: true, status } }))
+    }
     if (name === 'agent-unseen') { await page.goto(base); await page.evaluate(() => localStorage.removeItem('rw-agent-seen')); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-side-agent', 'false')); await page.goto('about:blank') }
     if (name === 'agent-archive' && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
@@ -486,7 +495,7 @@ try {
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
-    if (name === 'notice-bell') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }
     if (name === 'agent-archive') { if (done) await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: false }) }); await page.evaluate(() => localStorage.removeItem('rw-agent-filter')); await page.goto('about:blank') }
     if (name === 'knowledge-agent') await page.goto('about:blank')

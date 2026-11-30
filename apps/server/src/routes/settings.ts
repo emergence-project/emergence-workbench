@@ -4,6 +4,7 @@ import * as C from '@rw/core/contract/settings'
 import * as A from '@rw/core/contract/app'
 import { parseBody, replies } from '../contract.js'
 import { appInfo, appStatus, updateApp, UpdateError, type AppStatus } from '../appupdate.js'
+import { trackStuck } from '../appUpdateStuck.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 import { aiKeyView, readAiKeys, removeAiKey, saveAiKey, useAi } from '../aiKey.js'
@@ -135,8 +136,19 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   const newRelease = opts.bundled && !opts.sandbox ? releaseChecker(opts.bundled, opts.releaseFetch) : null
   app.get<{ Querystring: { fetch?: string } }>('/api/app/status', replies(A.AppStatusReply), async (req): Promise<A.AppStatusReply> => {
     if (!opts.appRepo) return { enabled: false, ...(opts.bundled && { bundled: opts.bundled, release: newRelease ? await newRelease(req.query.fetch === '1') : null }) }
-    return { enabled: true, status: { ...await appStatus(opts.appRepo.root, opts.appRepo.running, { fetch: req.query.fetch === '1' }), started, ...(waiting && { waitingAgents: agentsWorking(), ...((until) => until && { waitingUntil: until })(hold.deadline()) }) } }
+    const status = await appStatus(opts.appRepo.root, opts.appRepo.running, { fetch: req.query.fetch === '1' })
+    return { enabled: true, status: { ...status, ...stuckOf(status), started, ...(waiting && { waitingAgents: agentsWorking(), ...((until) => until && { waitingUntil: until })(hold.deadline()) }) } }
   })
+  /**
+   * 받을 것이 있는데 막힌 채인 때 (12/1 막힘 알림, appUpdateStuck.ts). 자동 업데이트가 도는 앱에서만 센다:
+   * 서비스로 돌지 않는 앱(pnpm start · 개발 모드) · 업데이트를 수동으로 둔 앱 · 설치 파일로 깐 앱(appRepo 없음)은 스스로 받지 않으니 알릴 것이 없다
+   */
+  function stuckOf(s: AppStatus): { blockedSince?: string; blockedLong?: boolean } {
+    const repo = opts.appRepo
+    if (!repo || !repo.steps.canRestart() || syncDelayMs(registry, 'update', opts.appAutoUpdate?.everyMs) === null) return {}
+    const stuck = trackStuck(registry.configDir, repo.root, s)
+    return stuck ? { blockedSince: stuck.since, blockedLong: stuck.long } : {}
+  }
   app.get<{ Querystring: { pr?: string } }>('/api/app/info', replies(A.AppInfoReply), async (req): Promise<A.AppInfoReply> => {
     if (!opts.appRepo) return { enabled: false, ...(opts.bundled && { bundled: opts.bundled }) }
     const pr = Number(req.query.pr)
@@ -317,6 +329,8 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       } catch (e) {
         log.fail(e)
       } finally { updating = null }
+      // 열린 창이 없어도 막힌 때를 센다 (창이 상태를 물을 때도 같은 계산)
+      await appStatus(repo.root, repo.running).then(stuckOf, () => undefined)
       if (ctx.clients() === 0 && Date.now() - lastWrite >= idleMs) {
         // 열린 창이 없어도 일하는 에이전트 대화는 끊지 않는다: 모두 쉬면 다시 시작한다
         if (agentsWorking() && (await appStatus(repo.root, repo.running)).prepared) restartAfterAgents()
