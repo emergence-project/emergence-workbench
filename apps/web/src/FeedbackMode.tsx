@@ -162,7 +162,7 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
           </>
           : drafts.length > 1 && !pending
           ? <button className={`a${showDrafts ? ' on' : ''}`} data-ui="적던 글 목록" onClick={() => setShowDrafts((v) => !v)}>{t(`적던 글 ${drafts.length}`, `Unsent drafts ${drafts.length}`)}</button>
-          : <span>{t('부위에 마우스를 올리면 이름이 뜹니다. 누르면 그 부위에 피드백을 남깁니다. 앱은 이 동안 눌러도 반응하지 않습니다.', 'Hover over a part to see its name. Click to leave feedback on it. The app does not respond to clicks while this is on.')}</span>}
+          : <span>{t('부위에 마우스를 올리면 이름이 뜹니다. 누르면 피드백으로 남길지 · 열린 대화에 붙일지 고릅니다(Enter는 피드백). 앱은 이 동안 눌러도 반응하지 않습니다.', 'Hover over a part to see its name. Click to choose: leave feedback (Enter) or attach to the open chat. The app does not respond to clicks while this is on.')}</span>}
         <span className="sp" />
         <button className="a" data-ui="부위 없이 적기" title={t('화면 한 곳이 아니라 앱 전체 방향에 대한 의견을 남깁니다', 'Leave feedback about the app as a whole, not one part of the screen')} onClick={openWithoutPart}>{t('부위 없이 적기', 'Without a part')}</button>
         <button className="a" data-ui="이번에 남긴 코멘트" onClick={() => setShowList((v) => !v)}>{t(`이번에 남긴 피드백 ${entries.length}`, `Feedback this session ${entries.length}`)}</button>
