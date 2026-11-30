@@ -94,3 +94,10 @@ button.cb-row:hover { background: var(--bg-hover); }
 .ai-key-form .input { width: 100%; }
 /* 오른쪽 사이드바 입력란의 보낼 곳 칩 (11/30 시안 3절): 좁은 입력란에서도 이름이 늘 보이게 (다른 칩은 아이콘만 남는다) */
 .ac-dest-text { font-size: var(--fs-sm); white-space: nowrap; }
+/* 콘솔 계정의 이번 달 추정 지출 (11/30, ConsoleSpend.tsx): 한도 막대와 같은 부품, 월 한도 고치기 · 콘솔에서 보기 */
+.acct-spend .acct-console { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.acct-spend .acct-console svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.acct-spend-edit { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.acct-spend-edit .input { width: 88px; }
+.acct-mismatch { display: block; margin-top: var(--sp-1); font-size: var(--fs-xs); }
+.ac-acct-add .acct-add-limit { flex: 0 1 160px; }

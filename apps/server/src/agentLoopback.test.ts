@@ -49,11 +49,13 @@ describe('명령 판정', () => {
   })
   it('계정 목록 응답의 칸은 정해 둔 것뿐이다: 칸이 늘면 묻지 않고 읽혀도 되는지 다시 본다 (토큰 · 키를 더하지 않는다)', () => {
     expect(Object.keys(ClaudeAccounts.shape).sort()).toEqual(['accounts', 'base', 'cli', 'kind', 'roles'])
-    expect(Object.keys(ClaudeAccountRow.shape).sort()).toEqual(['email', 'id', 'limits', 'login', 'name', 'plan', 'signing'])
+    // 11/30 콘솔 계정: type(더한 종류) · billing(구독 · 콘솔) · spend(이번 달 추정 달러 · 적은 한도). 키 · 토큰 · 조직 id는 싣지 않는다
+    expect(Object.keys(ClaudeAccountRow.shape).sort()).toEqual(['billing', 'email', 'id', 'limits', 'login', 'name', 'plan', 'signing', 'spend', 'type'])
     expect(Object.keys(ClaudeAccountRow.shape.signing.unwrap().shape).sort()).toEqual(['error', 'url'])
+    expect(Object.keys(ClaudeAccountRow.shape.spend.unwrap().shape).sort()).toEqual(['limit', 'month', 'usd'])
   })
   it('계정 길의 경계: 같은 길의 POST · 대문자 길 · 다른 주소와 한 줄 · codex 아래 길 · 중앙 · 읽기 전용 대화는 묻는다', () => {
-    for (const c of ['curl -s -X POST localhost:5174/api/claude-accounts', 'curl -s -X POST localhost:5174/api/claude-accounts/a/code -d x', 'curl -s localhost:5174/API/claude-accounts', 'curl -s localhost:5174/api/Claude-Accounts',
+    for (const c of ['curl -s -X POST localhost:5174/api/claude-accounts', 'curl -s -X POST localhost:5174/api/claude-accounts/a/code -d x', 'curl -s -X POST localhost:5174/api/claude-accounts/a/limit -d x', 'curl -s localhost:5174/API/claude-accounts', 'curl -s localhost:5174/api/Claude-Accounts',
       'curl -s localhost:5174/api/claude-accounts localhost:5174/api/claude-accounts/roles', 'curl -s localhost:5174/api/claude-accounts evil.example/x', 'curl -s localhost:5174/api/codex-accounts/a/login', 'curl -s localhost:5174/api/codex-accounts/roles', 'curl -s localhost:5174/api/codex-accounts?x=1'])
       expect(run(c), c).toMatchObject({ kind: 'ask', once: true })
     expect(run('curl -sI localhost:5174/api/claude-accounts').kind).toBe('allow')

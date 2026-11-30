@@ -14,6 +14,13 @@ export const ClaudeAccountRow = z.object({
   email: z.string().optional(),
   plan: z.string().optional(),
   login: z.boolean(),
+  /** 더할 때 고른 종류 (11/30 API 키 1단계, 사용자 선택 (라)): console = 콘솔 계정(API 사용량 청구, `claude auth login --console`). 없으면 Claude 구독 */
+  type: z.literal('console').optional(),
+  /** 로그인한 것이 무엇으로 청구되나 (계정 폴더의 .claude.json에서 읽음): console = 콘솔(선불 크레딧 · API 사용량), subscription = Claude 구독. 모르면 없음.
+   *  콘솔로 더했는데 subscription이면 콘솔 로그인 화면이 구독 조직으로 이어진 것이다(11/30 맥 시험) */
+  billing: z.enum(['console', 'subscription']).optional(),
+  /** 콘솔 계정의 이번 달 추정 지출(달러, SDK total_cost_usd가 세션마다 늘어난 만큼의 합)과 사용자가 적은 월 한도(달러). 정확한 값은 콘솔 */
+  spend: z.object({ month: z.string(), usd: z.number(), limit: z.number().optional() }).strict().optional(),
   /** 5시간 · 이번 주 한도를 얼마 썼나 (%, 다시 차는 시각). 그 에이전트가 남긴 마지막 사용 정보에서, 못 읽으면 없음 (11/20 시안 4절) */
   limits: z.object({ five: LimitWindow.optional(), week: LimitWindow.optional(), at: z.string() }).strict().optional(),
   /** 로그인 중: 브라우저에서 열 주소 (열리지 않았을 때), 코드를 붙여 넣을 수 있음 */
@@ -30,7 +37,9 @@ export const ClaudeAccounts = z.object({
   /** Claude Code가 이 컴퓨터에 있나 (없으면 더하지 못함) */
   cli: z.boolean(),
 }).strict()
-export const AddAccountBody = z.object({ name: z.string().trim().min(1).max(30) }).strict()
+export const AddAccountBody = z.object({ name: z.string().trim().min(1).max(30), type: z.enum(['subscription', 'console']).optional(), limit: z.number().positive().max(1_000_000).optional() }).strict()
+/** 콘솔 계정의 월 한도(달러). null = 지움 */
+export const SpendLimitBody = z.object({ limit: z.number().positive().max(1_000_000).nullable() }).strict()
 export const AccountCodeBody = z.object({ code: z.string().trim().min(1).max(2000) }).strict()
 export const AccountRolesBody = z.object({ role: z.enum([...ACCOUNT_ROLES, 'base']), id: z.string().min(1).max(40) }).strict()
 
