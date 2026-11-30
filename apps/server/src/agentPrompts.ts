@@ -5,9 +5,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Attach, Chat, ChatItem, ChatMode, ChatScope, ChatWrite, ImageIn } from '@rw/core/contract/agentChats'
+import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChats'
 import { APP_CHECKS, APP_MERGE, APP_SUBMIT, clip, EXPLORE_AGENT, FEEDBACK_ANSWER, HELP_TOOL, PLAN_TOOL, scopeDir } from './agentPolicy.js'
 import type { FeedbackListItem } from './feedback.js'
 import { t } from './i18n.js'
+import { uiFileOf } from './agentUiFiles.js'
 
 // ---------- 안내 (대화를 열 때 한 번, 짧게) ----------
 
@@ -119,7 +121,8 @@ export function briefFor(o: { rid: string; title: string; scope: ChatScope; writ
 export const CC_COMMAND = /^\/(compact|context)(\s|$)/
 
 /** 지시와 붙인 것을 에이전트에게 줄 글로 (붙인 것은 이름과 읽을 방법만, 고른 글은 그대로) */
-export function promptOf(text: string, attach?: Attach[]): string {
+/** files: 화면 요소에 그 요소를 그리는 소스 파일:줄을 붙인다 (앱 고치기 · 중앙 대화, 11/30) */
+export function promptOf(text: string, attach?: Attach[], o: { files?: boolean } = {}): string {
   // Claude Code 명령은 그대로 (붙인 것을 더하면 명령의 인자가 된다)
   if (CC_COMMAND.test(text.trim())) return text.trim()
   if (!attach?.length) return text
@@ -130,17 +133,28 @@ export function promptOf(text: string, attach?: Attach[]): string {
   }
   const quote = (s?: string) => (s ?? '').split('\n').map((l) => `  > ${l}`).join('\n')
   const lines = attach.map((a) => a.kind === 'selection' || a.kind === 'terminal' ? `- ${how[a.kind]} from ${a.ref}:\n${quote(a.text)}`
-    : a.kind === 'element' ? `- ${how.element} on ${a.ref}:\n${quote(a.text ?? a.label)}`
+    : a.kind === 'element' ? elementLines(a, o.files)
     : a.kind === 'screen' ? `- ${how.screen}: ${a.text ?? a.label} (${a.ref})`
     : `- ${how[a.kind]}: ${a.ref}${a.label && a.label !== a.ref ? ` (${a.label})` : ''}`)
   return `${text}\n\nAttached by the user (read these first, nothing else unless needed):\n${lines.join('\n')}`
 }
 
+/**
+ * 화면 요소 첨부 한 묶음을 짧게 (11/30 댓글 「입력 context는 concise」): 경로 · 화면 주소 한 줄, 파일:줄 한 줄(files), 요소의 글(첨부가 이미 200자로 자름).
+ * 그림은 따로 붙는다
+ */
+function elementLines(a: Attach, files?: boolean): string {
+  const [head = a.label, ...rest] = (a.text ?? a.label).split('\n')
+  const file = files ? uiFileOf(head) : undefined
+  const body = rest.join(' ').trim()
+  return [`- app screen element (data-ui names, outermost first; the attached image shows it): ${head} (${a.ref})`, ...(file ? [`  file: ${file}`] : []), ...(body ? [`  > ${body}`] : [])].join('\n')
+}
+
 /** 에이전트에게 넘길 글 (prompt가 없으면 promptOf). 보낸 기기의 지금 화면 한 줄은 그 대화에 마지막으로 붙인 것과 다를 때만 뒤에 붙인다
  *  (여러 기기면 마지막으로 말을 보낸 기기의 화면이 된다) */
 /** carry = 다른 컴퓨터에서 이어 온 대화의 앞 대화 (agentShare.ts): 첫 지시 앞에 한 번 붙인다 */
-export function promptFor(c: { view?: string; carry?: string }, m: { text: string; attach?: Attach[]; view?: string }, prompt?: string): string {
-  let base = prompt ?? promptOf(m.text, m.attach)
+export function promptFor(c: { rid?: string; view?: string; carry?: string }, m: { text: string; attach?: Attach[]; view?: string }, prompt?: string): string {
+  let base = prompt ?? promptOf(m.text, m.attach, { files: c.rid === APP_RID || c.rid === CENTRAL_RID })
   if (c.carry && !CC_COMMAND.test(base.trim())) { base = `${c.carry}\n\n${base}`; delete c.carry }
   if (!m.view || m.view === c.view || CC_COMMAND.test(base.trim())) return base
   c.view = m.view

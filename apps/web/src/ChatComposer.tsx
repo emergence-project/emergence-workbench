@@ -10,6 +10,7 @@ import { Icon } from './icons'
 import { qk } from './queries'
 import { href } from './router'
 import { useDismiss } from './useDismiss'
+import { attachKey, ChipPeek } from './ChatChips'
 import { ElementPicker, type Picked } from './elementPicker'
 import { captureScreen, cropShot } from './screenCapture'
 import { placeOf, screenLine } from './screenView'
@@ -238,7 +239,12 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     if (text.trim()) unsent.set(keep, text); else unsent.delete(keep)
   }, [keep, text])
   const [attach, setAttach] = useState<Attach[]>([])
-  const [images, setImages] = useState<(ImageIn & { name: string })[]>([])
+  // of = 이 그림이 딸린 첨부(화면 요소)의 열쇠: 그 첨부와 한 칩으로 보인다 (11/30 시안 1절 안 B)
+  const [images, setImages] = useState<(ImageIn & { name: string; of?: string })[]>([])
+  // 눌러서 펼친 칩 (auto · a:<첨부 열쇠> · i:<그림 차례>)
+  const [openChip, setOpenChip] = useState<string | null>(null)
+  const chips = useRef<HTMLDivElement>(null)
+  useDismiss(openChip !== null, chips, () => setOpenChip(null))
   const [autoOff, setAutoOff] = useState(false)
   const [fail, setFail] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -271,15 +277,17 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   // 화면 요소 붙이기 (11/18): 피드백 모드와 같은 고르기로 한 곳을 누르면 부위 이름 · 글자와 그 둘레 그림을 붙인다
   const pickElement = async (p: Picked) => {
     setPicking(false)
-    const text = p.snippet ? `${p.path}\n${p.snippet}` : p.path
-    setAttach((a) => [...a, { kind: 'element', ref: location.hash || '#/', label: uiShown(p.path).split(' › ').pop()!.slice(0, 200), text: text.slice(0, 4000) }])
+    // 에이전트에게 가는 글은 짧게: 경로 한 줄 + 요소의 글 200자 (11/30 댓글 「입력 context는 concise」). 그림은 이 첨부에 딸려 한 칩으로
+    const text = p.snippet ? `${p.path}\n${p.snippet.replace(/\s+/g, ' ').trim().slice(0, 200)}` : p.path
+    const item: Attach = { kind: 'element', ref: location.hash || '#/', label: uiShown(p.path).split(' › ').pop()!.slice(0, 200), text }
+    setAttach((a) => [...a, item])
     box.current?.focus()
     if (images.length >= 4) return
     // 고르기 상자가 지워진 뒤 찍는다
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r)))
     const shot = await captureScreen()
     const im = shot && await cropShot(shot, p.rect)
-    if (im) setImages((xs) => [...xs, { ...im, name: t('화면 요소', 'Screen element') }].slice(0, 4))
+    if (im) setImages((xs) => [...xs, { ...im, name: t('화면 요소', 'Screen element'), of: attachKey(item) }].slice(0, 4))
   }
 
   const focusAt = (at: number) => requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(at, at) })
@@ -351,7 +359,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     try {
       const ok = await onSubmit({ text: v, view: screenLine(), ...(all.length && { attach: all }), ...(images.length && { images: images.map(({ type, data, name }) => ({ type, data, name: name.slice(0, 200) })) }) })
       // 새 대화는 보내자마자 그 대화 화면으로 옮겨 가 이 입력란이 먼저 사라진다(setText가 닿지 않는다): 적던 글을 여기서 지운다
-      if (ok) { if (keep) unsent.delete(keep); setText(''); setCaret(0); setAttach([]); setImages([]) }
+      if (ok) { if (keep) unsent.delete(keep); setText(''); setCaret(0); setAttach([]); setImages([]); setOpenChip(null) }
     } catch (e) { setFail((e as Error).message) } finally { setBusy(false) }
   }
   const sendKey = useCmdEnter(() => void submit())
@@ -395,13 +403,28 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
 
   const trustName = settings.custom ? CUSTOM_NAME : TRUST_NAME[settings.trust]
 
+  /** 첨부 칩 하나: 누르면 위에 펼쳐 보기(그림 · 경로 · 전문), × 는 글이 길어도 늘 보인다 (11/30 피드백 09:23 「첨부」, 시안 1절 안 B) */
+  const chip = (id: string, kind: string, label: string, title: string, im: { type: string; data: string } | undefined, remove: () => void) => (
+    <span key={id} className={`tag ac-chip${openChip === id ? ' on' : ''}`} data-ui="첨부 칩">
+      <button type="button" className="ac-chip-open" title={title} aria-expanded={openChip === id} onClick={() => setOpenChip(openChip === id ? null : id)}>
+        {im && <img className="ac-chip-thumb" src={`data:${im.type};base64,${im.data}`} alt="" />}<span className="ac-chip-t">{kind} · {label}</span>
+      </button>
+      <button type="button" className="ac-chip-x" aria-label={t('제거', 'Remove')} onClick={remove}>{Icon.x}</button>
+    </span>
+  )
   return (
     <div className="ac-composer" data-ui="에이전트 입력란" onKeyDown={(e) => { if (e.target !== box.current) sendKey.onKeyDown(e) }} onDrop={onDrop} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}>
       {(all.length > 0 || images.length > 0) && (
-        <div className="ac-chips">
-          {auto && !autoOff && <span className="tag ac-chip" title={auto.ref}>{ATTACH_NAME[auto.kind]} · {auto.label}<button className="ac-chip-x" aria-label={t('제거', 'Remove')} onClick={() => setAutoOff(true)}>{Icon.x}</button></span>}
-          {attach.map((a, i) => <span key={i} className="tag ac-chip" title={a.text ?? a.ref}>{ATTACH_NAME[a.kind]} · {a.label}<button className="ac-chip-x" aria-label={t('제거', 'Remove')} onClick={() => setAttach((xs) => xs.filter((_, j) => j !== i))}>{Icon.x}</button></span>)}
-          {images.map((im, i) => <span key={`i${i}`} className="tag ac-chip" title={im.name}>{t('그림', 'Image')} · {im.name}<button className="ac-chip-x" aria-label={t('제거', 'Remove')} onClick={() => setImages((xs) => xs.filter((_, j) => j !== i))}>{Icon.x}</button></span>)}
+        <div className="ac-chips" ref={chips}>
+          {auto && !autoOff && chip('auto', ATTACH_NAME[auto.kind], auto.label, auto.ref, undefined, () => setAutoOff(true))}
+          {attach.map((a) => {
+            const k = attachKey(a)
+            const im = images.find((x) => x.of === k)
+            return chip(`a:${k}`, ATTACH_NAME[a.kind], a.label, a.text ?? a.ref, im, () => { setAttach((xs) => xs.filter((x) => attachKey(x) !== k)); setImages((xs) => xs.filter((x) => x.of !== k)) })
+          })}
+          {images.map((im, i) => (im.of && attach.some((a) => attachKey(a) === im.of) ? null : chip(`i:${i}`, t('그림', 'Image'), im.name, im.name, im, () => setImages((xs) => xs.filter((_, j) => j !== i)))))}
+          {openChip && <ChipPeek id={openChip} auto={auto} attach={attach} images={images} onDropImage={(of) => setImages((xs) => xs.filter((x) => x.of !== of))}
+            onRemove={() => { const id = openChip; setOpenChip(null); if (id === 'auto') setAutoOff(true); else if (id.startsWith('a:')) { const k = id.slice(2); setAttach((xs) => xs.filter((x) => attachKey(x) !== k)); setImages((xs) => xs.filter((x) => x.of !== k)) } else setImages((xs) => xs.filter((_, j) => j !== Number(id.slice(2)))) }} />}
         </div>
       )}
       <div className="ac-input">
