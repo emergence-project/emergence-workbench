@@ -307,7 +307,7 @@ try {
     // 켜고 끄는 단추(aria-pressed)는 이미 켜져 있으면 누르지 않는다: 주소만 같은 앞 화면에서 켠 채로 이어지면 다시 눌러 꺼 버린다(갈래 아이콘, 11/21).
     // '+'로 시작하면 켜기만 한다(이미 켜져 있으면 건너뜀: 오른쪽 사이드바 여닫기는 앞 화면의 상태가 남는다, 11/24)
     // 앞 화면(agent-attach)이 같은 주소에서 열어 둔 ＋ 메뉴를 닫고 시작한다 (주소만 바뀌어 다시 읽지 않는다)
-    if (name === 'agent-element-chip' || name === 'agent-pick-send') await page.keyboard.press('Escape')
+    if (name === 'agent-element-chip' || name === 'agent-pick-send' || name === 'agent-central-changes') await page.keyboard.press('Escape')
     for (const c1 of [click ?? []].flat()) {
       const on = c1.startsWith('+')
       const c0 = on ? c1.slice(1) : c1

@@ -13,9 +13,8 @@ import { qk } from './queries'
 import { SideTabs, type PaneTab, type SideTab, type useSideColumn } from './WorkAside'
 import { secondsName } from './WorkLog'
 import { scopeName } from './AgentProjectPick'
-import { AgentChip, effortsOf, familyName, familyOf, isClaude, useAgentKinds, useModels } from './AgentPick'
+import { AgentChip, effortsOf, familyName, familyOf, isClaude, useModels } from './AgentPick'
 import { paneTabIn, paneTabsFor } from './agentPaneTab'
-import { useReviewers } from './AgentReview'
 import { EFFORT_NAME, effortLabel } from './ChatComposer'
 import { costName, useChat } from './AgentChats'
 import { tokensName } from './agentTokens'
@@ -51,10 +50,6 @@ export function ChatBasic({ chat }: { chat: Chat }) {
 }
 const when = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 
-/** 「이 대화」의 기본정보 + 모델 · 컨텍스트 (중앙 · 토론의 접힌 칸처럼 한 덩어리로 보일 때) */
-export function ChatInfo({ chat }: { chat: Chat }) {
-  return <><ChatBasic chat={chat} /><ChatUsage chat={chat} /></>
-}
 
 /**
  * 「이 대화」 칸 맨 아래 「모델 · 컨텍스트」 (10/28 20:10 피드백 "컨텍스트 윈도우, 기본정보등이 다 있으면", 11/30 차례: 기본정보부터 중요한 것 순):
@@ -86,34 +81,31 @@ export function ChatUsage({ chat }: { chat: Chat }) {
   )
 }
 
-/** 이 대화의 오른쪽 사이드바에 보이는 세부 패널 칸과 지금 보일 칸. 머리줄(ChatSideTabs)과 본문(WorkColumn)이 같은 값을 쓴다:
- *  기억한 칸은 모든 대화가 함께 쓰는 한 키라, 검토를 연 채 검토가 없는 대화(Codex · Gemini · 다른 컴퓨터)로 가면 「이 대화」로 (11/29) */
+/** 이 대화의 오른쪽 사이드바 칸과 지금 보일 칸. 머리줄(ChatSideTabs)과 본문(WorkColumn)이 같은 값을 쓴다:
+ *  기억한 칸은 모든 대화가 함께 쓰는 한 키라, 이 대화에 없거나 흐린 칸(토론 대화의 변경사항 등)이면 「이 대화」로 */
 export function usePaneTab(chat: Chat | undefined, want: PaneTab | null) {
-  const reviewers = useReviewers()
-  const kinds = useAgentKinds()
-  const single = !!chat && (!!chat.debate || chat.rid === CENTRAL_RID)
-  // 에이전트 목록을 받는 동안은 검토를 연 채로 둔다(받은 뒤 검토자가 없으면 그때 「이 대화」로)
-  const review = !!chat && isClaude(chat.agent) && !chat.machine && (reviewers.length > 0 || (kinds === undefined && want === 'review'))
-  const shown = paneTabsFor({ single, review })
-  return { single, shown, tab: chat ? paneTabIn(want, shown) : want }
+  const tabs = paneTabsFor({ central: chat?.rid === CENTRAL_RID, debate: !!chat?.debate })
+  return { tabs, tab: chat ? paneTabIn(want, tabs) : want }
 }
 
-/** 중앙 · 토론 대화의 한 칸 이름: 본문이 작업 현황 · 토론 설정이라 그 이름으로 (11/29) */
-const singleName = (chat: Chat) => (chat.debate ? t('토론', 'Debate') : t('작업 현황', 'Work status'))
-
-/** 오른쪽 사이드바 머리줄의 보기 단추 (11/23 시안 chat-head-icons 안 B, chat-resolve-circle 2, side-icons-review-changes 안 가, 11/29 머리줄 안 A): 이 대화 · 검토(돋보기 안 체크, 검토자가 있는 Claude 대화) ·
- *  변경사항(둥근 네모 안 ±, 고친 곳이 있으면 초록 점, +n −n은 툴팁) · 터미널. 토론 · 중앙은 세부 패널이 한 칸뿐이라 그 칸(이름은 토론 · 작업 현황)과 터미널만 */
+/** 오른쪽 사이드바 머리줄의 보기 단추 (11/30 사용자 결정, 시안 chat-screen 3절 안 C 「구조 통일」): 모든 대화가 같은 셋
+ *  이 대화(ⓘ) · 작업 현황(클립보드) · 변경사항(둥근 네모 안 ±, 고친 곳이 있으면 초록 점, +n −n은 툴팁), 넷째부터 ⋯(중앙의 토론 기록 · 터미널).
+ *  칸 안의 내용만 대화 종류(보통 · 중앙 · 토론)에 맞게 채운다. 검토(Codex · Gemini)는 변경사항 칸 안 */
 export function ChatSideTabs({ id, col }: { id: string; col: ReturnType<typeof useSideColumn> }) {
   const chat = useChat(id).data
-  const { single, shown, tab: at } = usePaneTab(chat, col.tab)
+  const { tabs, tab: at } = usePaneTab(chat, col.tab)
   if (!chat) return null
   const [added, removed] = chat.items.reduce(([a, r], i) => (i.kind === 'edit' ? [a + i.added, r + i.removed] : [a, r]), [0, 0])
-  const tab = (key: PaneTab, ui: string, icon: ReactNode, label: string, tip: string): SideTab => ({ key, ui, icon, label, tip, on: at === key, onClick: () => col.show(key) })
+  const central = chat.rid === CENTRAL_RID
+  const tab = (key: PaneTab, ui: string, icon: ReactNode, label: string, tip: string): SideTab => ({ key, ui, icon, label, tip, on: at === key, disabled: tabs.off.includes(key), onClick: () => col.show(key) })
   const all: Record<PaneTab, SideTab> = {
-    info: single ? tab('info', '이 대화 칸 버튼', Icon.info, singleName(chat), singleName(chat))
-      : tab('info', '이 대화 칸 버튼', Icon.info, t('이 대화', 'This conversation'), t('이 대화 (컨텍스트 · 모델 · 사용 중인 파일 · 권한)', 'This conversation (context, model, claimed files, permissions)')),
-    review: tab('review', '검토 칸 버튼', Icon.inspect, t('검토', 'Review'), t('검토 (Codex · Gemini가 각자 읽기만 하며 검토 · 지난 검토)', 'Review (Codex, Gemini each review read-only; past reviews)')),
-    changes: tab('changes', '변경사항 칸 버튼', <>{Icon.diff}{(added > 0 || removed > 0) && <i className="ac-side-dot" />}</>, t('변경사항', 'Changes'), added || removed ? t(`변경사항 +${added} −${removed}`, `Changes +${added} −${removed}`) : t('변경사항 (아직 없음)', 'Changes (none yet)')),
+    info: tab('info', '이 대화 칸 버튼', Icon.info, t('이 대화', 'This conversation'), t('이 대화 (기본정보 · 참가와 권한 · 사용 중인 파일 · 모델 · 컨텍스트)', 'This conversation (basics, members and permissions, claimed files, model, context)')),
+    work: tab('work', '작업 현황 칸 버튼', Icon.task, t('작업 현황', 'Work status'), central ? t('작업 현황 (맡긴 하위 대화 · 피드백의 단계)', 'Work status (stages of handed-off conversations and feedback)')
+      : chat.debate ? t('작업 현황 (토론의 답과 판정)', 'Work status (debate answers and verdicts)') : t('작업 현황 (계획 · 할 일 단계 · 뒤에서 도는 명령)', 'Work status (plan, to-do steps, background commands)')),
+    changes: tab('changes', '변경사항 칸 버튼', <>{Icon.diff}{(added > 0 || removed > 0) && <i className="ac-side-dot" />}</>, t('변경사항', 'Changes'),
+      chat.debate ? t('변경사항 (토론은 고치지 않습니다)', 'Changes (a debate edits nothing)') : central ? t('변경사항 (하위 대화가 바꾼 것)', 'Changes (what sub-conversations changed)')
+        : added || removed ? t(`변경사항 +${added} −${removed} · 검토`, `Changes +${added} −${removed} · review`) : t('변경사항 (아직 없음) · 검토', 'Changes (none yet) · review')),
+    log: tab('log', '토론 기록 칸 버튼', Icon.history, t('토론 기록', 'Debate log'), t('토론 기록', 'Debate log')),
   }
-  return <SideTabs tabs={[...shown.map((k) => all[k]), ...(col.termTab ? [col.termTab] : [])]} />
+  return <SideTabs tabs={tabs.main.map((k) => all[k])} more={[...tabs.more.map((k) => all[k]), ...(col.termTab ? [col.termTab] : [])]} />
 }
