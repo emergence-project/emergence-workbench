@@ -71,6 +71,11 @@ describe('계획 카드', () => {
     expect(html).toMatch(/class="muted ac-hint ac-choices-q">이대로 할까요\? 이 카드는 사용자만 답합니다 · 명령은 승인 뒤에도 묻습니다</)
   })
 
+  it('새 계획 카드가 대신해 닫힌 카드는 「새 계획으로 바뀜」, 멈춤으로 닫힌 카드는 「답하기 전에 멈춤」', () => {
+    expect(wrap(<PlanCard chat={chat} it={{ ...ask, answer: 'deny', expired: true, replaced: true }} onError={() => undefined} />)).toContain('새 계획으로 바뀜')
+    expect(wrap(<PlanCard chat={chat} it={{ ...ask, answer: 'deny', expired: true }} onError={() => undefined} />)).toContain('답하기 전에 멈춤')
+  })
+
   it('답한 카드에는 물음 줄이 없다', () => {
     expect(wrap(<PlanCard chat={chat} it={{ ...ask, answer: 'allow' }} onError={() => undefined} />)).not.toContain('사용자만 답합니다')
   })

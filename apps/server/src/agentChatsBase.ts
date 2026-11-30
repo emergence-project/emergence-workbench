@@ -342,6 +342,7 @@ export abstract class AgentChatsBase {
    * 없는 옛 카드는 예전처럼 거절로 닫는다. 남긴 카드가 하나라도 있으면 true
    */
   protected keepAsks(c: Stored): boolean {
+    this.replacePlans(c) // 두 번 다시 켜져 계획 카드 둘이 남았어도 새것만 남긴다
     let kept = false
     for (const it of c.items) {
       if (it.kind !== 'ask' || it.answer) continue
@@ -356,6 +357,20 @@ export abstract class AgentChatsBase {
       void sinceOf(cwd, meta.base, c.ci).then((s) => { if (!it.answer && this.chats.get(c.id) === c) { it.since = s; this.touch(c) } }, () => undefined)
     }
     return kept
+  }
+
+  /**
+   * 계획 카드는 하나만 답할 수 있다 (11/30 검토): 더 뒤에 계획 카드가 있으면 그 앞의 답 없는 계획 카드를 「새 계획으로 바뀜」으로 닫는다.
+   * 새 계획 카드를 물을 때 · 계획 카드에 답할 때 · 다시 켜질 때 부른다 (다시 켠 뒤 남은 옛 카드와 새 카드에 둘 다 답해 둘 다 적용되지 않게)
+   */
+  protected replacePlans(c: Stored): void {
+    const plans = c.items.filter((x): x is AskItem => x.kind === 'ask' && x.plan !== undefined)
+    for (const it of plans.slice(0, -1)) {
+      if (it.answer) continue
+      it.answer = 'deny'; it.expired = true; it.replaced = true
+      this.asks.get(it.id)?.({ answer: 'deny' }); this.asks.delete(it.id)
+      if (c.askMeta?.[it.id]) { const { [it.id]: _, ...rest } = c.askMeta; c.askMeta = Object.keys(rest).length ? rest : undefined }
+    }
   }
 
   protected cwdOf(c: Stored): string {

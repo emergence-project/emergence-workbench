@@ -47,12 +47,16 @@ describe('다시 켠 뒤 남은 계획 카드', () => {
     if (task === '[plan]') first.settings(kid.id, { mode: 'plan' })
     first.sendKid(kid.id, task)
     await vi.waitFor(() => expect(first.get(kid.id).state).toBe('waiting'))
-    first.stopAll()
-    await vi.waitFor(() => expect(first.get(kid.id).state).not.toBe('waiting'))
-    await new Promise((ok) => setTimeout(ok, 50))
-    chats = open(dir)
+    chats = await reopen(first, dir, kid.id)
     const card = chats.get(kid.id).items.find((i): i is Ask => i.kind === 'ask')!
-    return { chats, kid: kid.id, card }
+    return { chats, kid: kid.id, card, dir }
+  }
+  /** 앱을 닫고(카드는 남김) 같은 폴더로 다시 연다 */
+  const reopen = async (was: CentralChats, dir: string, kid: string) => {
+    was.stopAll()
+    await vi.waitFor(() => expect(was.get(kid).state).not.toBe('waiting'))
+    await new Promise((ok) => setTimeout(ok, 50))
+    return open(dir)
   }
   const board = (id: string) => chats!.centralState().kids.find((k) => k.id === id)
   const askOf = (id: string, ask: string) => chats!.get(id).items.find((i): i is Ask => i.kind === 'ask' && i.id === ask)!
@@ -88,6 +92,9 @@ describe('다시 켠 뒤 남은 계획 카드', () => {
     const { chats, kid, card } = await restartWith('[plan]')
     chats.sendKid(kid, '이어서 해 줘')
     // 도는 동안은 옛 카드에 답하지 않는다 (새 카드에 답하라고)
+    expect(['running', 'queued']).toContain(chats.get(kid).state)
+    expect(() => chats.answer(kid, card.id, 'allow', { mode: 'edit' })).toThrow(/다시 일하고|working again/)
+    expect(askOf(kid, card.id).answer).toBeUndefined()
     await vi.waitFor(() => expect(chats.get(kid).state).toBe('idle'))
     expect(askOf(kid, card.id).answer).toBeUndefined()
     expect(askOf(kid, card.id).expired).toBeUndefined()
@@ -105,17 +112,63 @@ describe('다시 켠 뒤 남은 계획 카드', () => {
     expect(board(kid)?.wait).toBeUndefined()
   })
 
-  it('다른 차례가 계획을 새로 물었으면 그 카드가 대신하고, 옛 카드는 그 차례가 끝날 때 닫힌다', async () => {
+  it('다른 차례가 계획을 새로 물었으면 그 카드가 대신하고, 옛 카드는 곧바로 「새 계획으로 바뀜」으로 닫힌다', async () => {
     const { chats, kid, card } = await restartWith('[plan]')
     chats.sendKid(kid, '[plan]')
     await vi.waitFor(() => expect(chats.get(kid).state).toBe('waiting'))
     const fresh = chats.get(kid).items.filter((i): i is Ask => i.kind === 'ask' && i.plan !== undefined).at(-1)!
     expect(fresh.id).not.toBe(card.id)
     expect(board(kid)).toMatchObject({ wait: 'plan', ask: { id: fresh.id } })
+    expect(askOf(kid, card.id)).toMatchObject({ answer: 'deny', expired: true, replaced: true })
     chats.answer(kid, fresh.id, 'allow', { mode: 'edit' })
     await vi.waitFor(() => expect(chats.get(kid).state).toBe('idle'))
-    expect(askOf(kid, card.id)).toMatchObject({ answer: 'deny', expired: true })
+    expect(askOf(kid, card.id)).toMatchObject({ answer: 'deny', expired: true, replaced: true })
     expect(board(kid)?.wait).toBeUndefined()
+  })
+
+  it('계획 카드는 하나만 답한다: 새 계획 카드가 뜨면 옛 카드는 「새 계획으로 바뀜」, 다시 켜져도 새 카드만 남고 그것만 적용된다', async () => {
+    const { chats: first, kid, card: old, dir } = await restartWith('[plan]')
+    first.sendKid(kid, '[plan]')
+    await vi.waitFor(() => expect(first.get(kid).state).toBe('waiting'))
+    const fresh = first.get(kid).items.filter((i): i is Ask => i.kind === 'ask' && i.plan !== undefined).at(-1)!
+    expect(fresh.id).not.toBe(old.id)
+    expect(askOf(kid, old.id)).toMatchObject({ answer: 'deny', expired: true, replaced: true })
+    expect(() => first.answer(kid, old.id, 'allow', { mode: 'edit' })).toThrow(/이미 답했거나|already answered/)
+    // 새 카드가 기다리는 중에 앱이 다시 켜짐: 새 카드만 남는다
+    chats = await reopen(first, dir, kid)
+    expect(askOf(kid, fresh.id)).toMatchObject({ restored: { at: expect.any(String) } })
+    expect(askOf(kid, fresh.id).answer).toBeUndefined()
+    expect(askOf(kid, old.id)).toMatchObject({ answer: 'deny', replaced: true })
+    expect(board(kid)).toMatchObject({ wait: 'plan', ask: { id: fresh.id } })
+    expect(() => chats!.answer(kid, old.id, 'allow', { mode: 'edit' })).toThrow(/이미 답했거나|already answered/)
+    const before = seen.length
+    chats.answer(kid, fresh.id, 'allow', { mode: 'edit' })
+    await vi.waitFor(() => expect(chats!.get(kid).state).toBe('idle'))
+    expect(seen.slice(before).filter((x) => x.prompt.includes('approved the plan'))).toHaveLength(1)
+    expect(chats.get(kid).items.filter((i) => i.kind === 'ask' && i.plan !== undefined && i.answer === 'allow').map((i) => (i as Ask).id)).toEqual([fresh.id])
+    expect(board(kid)?.wait).toBeUndefined()
+  })
+
+  it('다시 켤 때 답 없는 계획 카드가 둘 남아 있으면(이 고침 전에 남은 파일) 새것만 남기고 옛것은 닫는다', async () => {
+    const { chats: first, kid, card: old, dir } = await restartWith('[plan]')
+    first.sendKid(kid, '[plan]')
+    await vi.waitFor(() => expect(first.get(kid).state).toBe('waiting'))
+    const fresh = first.get(kid).items.filter((i): i is Ask => i.kind === 'ask' && i.plan !== undefined).at(-1)!
+    first.stopAll()
+    await vi.waitFor(() => expect(first.get(kid).state).not.toBe('waiting'))
+    await new Promise((ok) => setTimeout(ok, 50))
+    // 옛 버전이 남긴 모양: 옛 카드도 답 없이 적어 둔 것(askMeta)과 함께
+    const file = path.join(dir, `${kid}.json`)
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8'))
+    const o = raw.items.find((i: Ask) => i.id === old.id)
+    delete o.answer; delete o.expired; delete o.replaced
+    raw.askMeta = { ...raw.askMeta, [old.id]: { match: 'x', key: 'plan', label: 'plan', plan: true } }
+    fs.writeFileSync(file, JSON.stringify(raw))
+    chats = open(dir)
+    expect(askOf(kid, old.id)).toMatchObject({ answer: 'deny', expired: true, replaced: true })
+    expect(askOf(kid, fresh.id).answer).toBeUndefined()
+    expect(board(kid)).toMatchObject({ wait: 'plan', ask: { id: fresh.id } })
+    expect(() => chats!.answer(kid, old.id, 'allow')).toThrow(/이미 답했거나|already answered/)
   })
 
   it('다시 켠 뒤 남은 허락 카드는 전처럼 다른 차례가 끝나면 닫힌다 (에이전트가 필요하면 다시 묻는다)', async () => {
