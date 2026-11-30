@@ -119,7 +119,8 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 .record-row .cmt-answer:not(.mine) { margin-right: var(--sp-5); }
 .record-row .cmt-answer + .cmt-answer { margin-top: var(--sp-2); }
 .record-reply { margin-top: var(--sp-2); }
-.record-reply textarea { min-height: calc(var(--input-h) * 1.5); }
+/* 상자는 피드백 답 칸과 같은 작은 입력란 .ac-composer.ac-composer-sm (11/30) */
+.record-reply .ac-input textarea { min-height: calc(var(--input-h) * 1.5); }
 /* 기록 종류 그림 (10/16): 적기 칸 종류 고르기의 글자 앞 */
 .record-kind-ico { display: inline-flex; vertical-align: -2px; margin-right: 3px; }
 .record-kind-ico svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
