@@ -1,5 +1,5 @@
 import type { FeedbackItem, FeedbackVerdict } from './api'
-import { reworked, sendsBack } from '@rw/core'
+import { isCentralAsk, reworked, sendsBack } from '@rw/core'
 
 /**
  * 처리와 승인·반려를 댓글처럼 시각순으로 (10/4 18:11 "반려한 지적을 댓글처럼 볼 수 있게").
@@ -27,6 +27,11 @@ export function feedbackThread(e: Pick<FeedbackItem, 'status' | 'review'>): Thre
   const st = e.status
   if (!st) return []
   const verdicts = e.review ? [...(e.review.history ?? []), e.review] : []
+  // 중앙 대화가 남긴 글에 앱이 붙인 확인 물음은 관리자의 처리가 아니다: 사용자의 답만 (11/30)
+  if (isCentralAsk(st)) {
+    const wait: ThreadStep[] = verdicts.length && sendsBack(verdicts.at(-1)!.verdict) ? [{ who: 'Claude', kind: '대기' }] : []
+    return [...verdicts.map(mine), ...wait]
+  }
   if (st.revised?.length) return revisedThread(st, verdicts)
   const reworkAt = st.rework && verdicts.some((v) => sendsBack(v.verdict) && v.at === st.rework) ? st.rework : undefined
   const out: ThreadStep[] = [reworkAt ? { who: 'Claude', kind: '처리' } : { who: 'Claude', kind: '처리', ...(st.note && { note: st.note }), ...(st.commit && { commit: st.commit }), ...meta(st) }]

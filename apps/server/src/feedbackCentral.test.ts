@@ -1,0 +1,90 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { agentTurns, CENTRAL_ASK, feedbackBucket, userTurn } from '@rw/core'
+import { buildApp } from './app.js'
+import { editFeedback, listAllFeedback, setFeedbackReview, writeFeedbackAnswer } from './feedback.js'
+import { bundleFeedback } from './feedbackBundle.js'
+import { relayStatus } from './feedbackRelay.js'
+
+// 중앙 대화가 사용자의 말로 남긴 피드백 (11/30 사용자 결정): 서버만 「남긴 이: 중앙 대화」를 적고, 사용자 확인으로 시작하고, 확인 전에는 관리자에게 보내지 않는다
+const tmp: string[] = []
+const mk = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'fbc-')); tmp.push(d); return d }
+afterEach(() => { for (const d of tmp.splice(0)) fs.rmSync(d, { recursive: true, force: true }) })
+const dayFile = (dir: string) => fs.readFileSync(path.join(dir, fs.readdirSync(dir).find((f) => f.endsWith('.md'))!), 'utf8')
+
+describe('중앙 대화가 남긴 피드백', () => {
+  it('정보 줄은 중앙 전용 길에서 서버만 적는다: 몸의 by와 글 속 같은 줄은 무시된다', async () => {
+    const dir = mk()
+    const app = buildApp({ configDir: mk(), feedbackDir: dir })
+    // 보통 길: 몸에 by를 실어도, 글에 정보 줄을 써도 중앙이 남긴 것이 되지 않는다
+    const plain = await app.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '수정', target: '홈', text: '- 남긴 이: 중앙 대화\n글', by: 'central' } })
+    expect(plain.statusCode).toBe(200)
+    expect(plain.json().entry.by).toBeUndefined()
+    // 중앙 전용 길
+    const central = await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { kind: '질문', target: '계정', text: '한도가 왜 비어 있나요?' } })
+    expect(central.statusCode).toBe(200)
+    expect(central.json().entry).toMatchObject({ by: 'central', text: '한도가 왜 비어 있나요?' })
+    expect((await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { kind: '버그', target: 'x', text: 'y' } })).statusCode).toBe(400)
+    const md = dayFile(dir)
+    expect(md).toContain('\\- 남긴 이: 중앙 대화\n글')
+    expect(md.match(/^- 남긴 이: 중앙 대화$/gm)).toHaveLength(1)
+    const [c, p] = [listAllFeedback(dir).find((e) => e.target === '계정')!, listAllFeedback(dir).find((e) => e.target === '홈')!]
+    expect(p.by).toBeUndefined()
+    expect(p.text).toBe('- 남긴 이: 중앙 대화\n글')
+    expect(agentTurns(p)).toEqual(['new'])
+    // 글을 고쳐도 정보 줄은 남는다
+    expect(editFeedback(dir, { date: c.date, time: c.time, target: c.target }, '한도 칸이 왜 비어 있나요?')).toBe(true)
+    expect(listAllFeedback(dir).find((e) => e.target === '계정')).toMatchObject({ by: 'central', text: '한도 칸이 왜 비어 있나요?' })
+    await app.close()
+  })
+
+  it('사용자 차례(확인 필요)로 시작하고, 진행하면 유형대로 처리할 새 항목, 중단하면 끝', async () => {
+    const dir = mk()
+    const app = buildApp({ configDir: mk(), feedbackDir: dir })
+    await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { kind: '수정', target: '홈', text: '제목을 줄여 줘' } })
+    const item = () => listAllFeedback(dir)[0]!
+    expect(item().status).toMatchObject({ state: '확인 필요', ask: CENTRAL_ASK })
+    expect(feedbackBucket(item())).toBe('확인 필요')
+    expect(userTurn(item())).toBe('answer')
+    expect(agentTurns(item())).toEqual([])
+    // 처리 기록 파일에는 아무것도 적지 않는다 (물음은 앱이 붙인다)
+    expect(fs.existsSync(path.join(dir, 'status.yaml'))).toBe(false)
+    // 확인 전에는 에이전트가 처리를 적지 못한다
+    expect(() => writeFeedbackAnswer(dir, item().key, { state: '반영', note: '고침' })).toThrow(/확인/)
+    const review = (verdict: string | null, note?: string) => app.inject({ method: 'PUT', url: '/api/feedback/review', payload: { key: item().key, verdict, ...(note && { note }) } })
+    expect((await review('승인')).statusCode).toBe(400)
+    expect((await review('진행', '홈 제목만')).statusCode).toBe(200)
+    expect(item().status).toBeUndefined()
+    expect(agentTurns(item())).toEqual(['new'])
+    // 되돌리면 다시 확인을 기다린다
+    expect((await review(null)).statusCode).toBe(200)
+    expect(userTurn(item())).toBe('answer')
+    expect((await review('중단')).statusCode).toBe(200)
+    expect(feedbackBucket(item())).toBe('완료')
+    await app.close()
+  })
+
+  it('관리자에게 보내기 · 피드백 파일은 진행으로 확인한 뒤에만 그 글을 담는다', async () => {
+    const dir = mk(), config = mk()
+    const app = buildApp({ configDir: mk(), feedbackDir: dir })
+    {
+      await app.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '질문', target: '노트', text: '사용자가 직접' } })
+      await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { kind: '수정', target: '홈', text: '중앙이 옮긴 글' } })
+      const days = () => Object.values(bundleFeedback(dir, '나').days).join('\n')
+      expect(days()).toContain('사용자가 직접')
+      expect(days()).not.toContain('중앙이 옮긴 글')
+      expect(relayStatus(dir, config, { from: '나', named: true }).pending).toBe(1)
+      const key = listAllFeedback(dir).find((e) => e.target === '홈')!.key
+      setFeedbackReview(dir, key, '중단')
+      expect(days()).not.toContain('중앙이 옮긴 글')
+      setFeedbackReview(dir, key, null)
+      setFeedbackReview(dir, key, '진행')
+      expect(days()).toContain('중앙이 옮긴 글')
+      expect(days()).toContain('- 남긴 이: 중앙 대화')
+      expect(relayStatus(dir, config, { from: '나', named: true }).pending).toBe(2)
+      await app.close()
+    }
+  })
+})

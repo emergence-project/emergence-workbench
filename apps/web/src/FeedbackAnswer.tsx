@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type FeedbackItem } from './api'
 import { ComposeBox } from './Conversation'
 import { asksUser, feedbackBucket, stateOf } from './feedbackBuckets'
+import { isCentralAsk } from '@rw/core'
 import { t } from './i18n'
 import { REPLY, REPLY_MEANING } from './feedbackTags'
 import { Icon } from './icons'
@@ -65,7 +66,8 @@ export function Compose({ e, focus, prefix, approve }: { e: FeedbackItem; focus?
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [picked, setPicked] = useState<Opinion | null>(null)
-  const choices: Opinion[] = !answerable(e) ? ['코멘트'] : asksUser(e) ? ['진행', '코멘트', '논의', '중단'] : ['진행', '코멘트', '논의', '반려']
+  // 중앙 대화가 남긴 글의 확인 물음(11/30)에는 진행 · 논의 · 중단만: 확인 전 코멘트는 답할 관리자가 없다 (규약 6절)
+  const choices: Opinion[] = !answerable(e) ? ['코멘트'] : isCentralAsk(e.status) && !e.review ? ['진행', '논의', '중단'] : asksUser(e) ? ['진행', '코멘트', '논의', '중단'] : ['진행', '코멘트', '논의', '반려']
   // 결정을 묻는 답은 「진행」이 골라진 채로 시작해 그대로 보내면 된다 (11/8 20:41 시안 코멘트). 나머지는 질문
   const choice = picked && choices.includes(picked) ? picked : choices.includes('진행') && asksUser(e) ? '진행' : '코멘트'
   const canSend = !NEEDS_TEXT.includes(choice) || !!text.trim()

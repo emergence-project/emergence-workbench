@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest'
 import { agentOf, claudeAccount, createMcpServer, INSTRUCTIONS, recordAuthor } from './mcp.js'
 import { app, R, repo, tmp, useSampleApp } from './testkit.js'
 import { buildApp } from './app.js'
-import { CENTRAL_MARK } from './mcpChats.js'
 import { isResearchWrite } from './mcpToolKinds.js'
+import { CENTRAL_ASK } from '@rw/core'
 
 useSampleApp()
 
@@ -484,14 +484,14 @@ describe('중앙 대화의 피드백 도구 (11/30)', () => {
     const read = JSON.parse(textOf(await c.callTool({ name: 'feedback_read', arguments: { key: key! } })))
     expect(read).toMatchObject({ key, kind: '수정', target: '에이전트 › 대화 입력란', text: long })
     expect((await c.callTool({ name: 'feedback_read', arguments: { key: '2000-01-01 00:00 없음' } })).isError).toBe(true)
-    // feedback_add (사용자 결정 대기): 수정 · 질문 · 제안만, 글 끝에 「중앙 대화가 남김」 한 줄
+    // feedback_add (11/30 사용자 결정): 수정 · 질문 · 제안만, 서버가 「남긴 이: 중앙 대화」를 적고 사용자 확인으로 시작한다
     const left = textOf(await c.callTool({ name: 'feedback_add', arguments: { kind: '질문', target: '계정', text: '한도가 왜 비어 있나요?' } }))
     const leftKey = /`([^`]+)`/.exec(left)?.[1]
     expect(leftKey).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} 계정$/)
     const one = JSON.parse(textOf(await c.callTool({ name: 'feedback_read', arguments: { key: leftKey! } })))
-    expect(one).toMatchObject({ kind: '질문', text: `한도가 왜 비어 있나요?\n\n${CENTRAL_MARK}` })
+    expect(one).toMatchObject({ kind: '질문', text: '한도가 왜 비어 있나요?', by: 'central', status: { state: '확인 필요', ask: CENTRAL_ASK } })
     expect((await c.callTool({ name: 'feedback_add', arguments: { kind: '버그', target: 'x', text: 'y' } })).isError).toBe(true)
-    // 판정 표: 연구 쓰기가 아니라 중앙이 부를 수 있다 (사용자 결정 대기, 고위험 표시)
+    // 판정 표: 연구 쓰기가 아니라 중앙이 부를 수 있다 (고위험 영역: 사용자가 합친다)
     expect(isResearchWrite('feedback_add')).toBe(false)
     await fb.close()
   })

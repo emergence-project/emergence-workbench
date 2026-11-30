@@ -6,6 +6,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { shareableDays } from './feedbackHeld.js'
 import { writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -34,14 +35,11 @@ const PICTURE = new RegExp(`^${PICTURE_NAME}$`, 'u')
 const PICTURE_LINE = new RegExp(String.raw`^- 그림: pictures\/(${PICTURE_NAME})\s*$`, 'gmu')
 const MAX_PICTURE_BYTES = 5 * 1024 * 1024
 
-/** 피드백 폴더의 날짜 파일과 그 안에 적힌 그림을 묶는다 */
+/** 피드백 폴더의 날짜 파일과 그 안에 적힌 그림을 묶는다. 중앙 대화가 남긴 글은 사용자가 진행으로 확인한 것만 담는다 (feedbackHeld.ts) */
 export function bundleFeedback(dir: string, from: string, now = new Date(), id?: string): FeedbackBundle {
-  const days: Record<string, string> = {}
+  const days = shareableDays(dir)
   const pictures: Record<string, string> = {}
-  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)).sort() : []
-  for (const f of files) {
-    const text = fs.readFileSync(path.join(dir, f), 'utf8')
-    days[f.slice(0, 10)] = text
+  for (const text of Object.values(days)) {
     for (const m of text.matchAll(PICTURE_LINE)) {
       const name = m[1]!
       const file = path.join(dir, 'pictures', name)

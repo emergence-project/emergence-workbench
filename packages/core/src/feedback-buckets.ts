@@ -1,10 +1,42 @@
-import type { FeedbackItem, FeedbackState, FeedbackVerdict } from './contract/feedback.js'
+import type { FeedbackItem, FeedbackState, FeedbackStatus, FeedbackVerdict } from './contract/feedback.js'
 
 /**
  * 피드백 항목이 누구 차례인지 (피드백 화면 · 왼쪽 띠 · pnpm agent:feedback이 같은 규칙을 쓴다).
  * 피드백 규약의 "차례" 모듈이다: 규칙은 docs/feedback/README.md 6절, 다른 앱도 돌리는 시험 사례는 docs/feedback/cases.json.
  * 타입 말고는 아무것도 가져오지 않으므로 새 앱은 이 파일만 옮겨 써도 된다.
  */
+
+/**
+ * 중앙 대화가 사용자의 말로 남긴 글 (원문 by: central, 11/30 사용자 결정): 처리하기 전에 사용자가 그 글이 맞는지 확인한다.
+ * 에이전트가 묻느라 돌지 않게 처리 기록 없이도 차례 계산이 이 물음을 붙여 사용자 차례(확인 필요)로 시작한다.
+ * 진행으로 확인하면 사용자가 직접 남긴 새 항목처럼 유형대로 처리하고(확인한 진행은 다시 처리로 세지 않는다), 중단하면 처리하지 않고 끝, 논의는 여느 논의처럼.
+ * 다른 사람에게서 받은 항목(source)은 보낸 쪽이 진행으로 확인한 뒤에만 오므로 묻지 않는다 (서버 feedbackBundle.ts가 확인 전 글을 보내지 않는다)
+ */
+export const CENTRAL_ASK = '중앙 대화가 남긴 글입니다. 말씀하신 뜻과 맞나요? 맞으면 진행(고칠 말은 진행에 적어 주세요), 아니면 중단으로 알려 주세요.'
+/** 그 물음을 붙인 쪽 (status.by): 에이전트가 아니라 앱이다. 처리 기록 파일에는 적지 않는다 */
+export const CENTRAL_ASK_BY = 'app'
+const CENTRAL_ASK_STATUS: FeedbackStatus = { state: '확인 필요', ask: CENTRAL_ASK, by: CENTRAL_ASK_BY }
+type CentralPart = Pick<FeedbackItem, 'by' | 'source' | 'status' | 'review'>
+const fromCentral = (e: Pick<FeedbackItem, 'by' | 'source'>) => e.by === 'central' && !e.source
+/** 처리 기록의 물음이 에이전트가 아니라 앱이 붙인 확인 물음인가 (화면이 「앱이 묻는 것」으로 보인다) */
+export const isCentralAsk = (st: FeedbackStatus | undefined) => !!st && st.by === CENTRAL_ASK_BY && st.ask === CENTRAL_ASK && !st.handled_at
+/** 그 글을 사용자가 진행으로 확인했나 (첫 답이든 논의 뒤든 진행이 한 번이라도). 확인 전에는 관리자에게 보내지 않는다 */
+export const centralConfirmed = (e: Pick<FeedbackItem, 'review'>) =>
+  !!e.review && [...(e.review.history ?? []), e.review].some((v) => v.verdict === '진행')
+/** 사용자가 진행으로 확인만 했고 그 뒤 답이 없다 */
+const confirmedOnly = (e: CentralPart) => fromCentral(e) && !!e.review && !e.review.history?.length && e.review.verdict === '진행'
+
+/** 중앙 대화가 남긴 글에 처리 기록이 없으면 앱의 확인 물음을 붙인다 (서버 목록과 차례 계산이 같이 쓴다). 진행으로 확인한 뒤에는 붙이지 않는다 */
+export function withCentralAsk<T extends CentralPart>(e: T): T {
+  return fromCentral(e) && !e.status && !confirmedOnly(e) ? { ...e, status: CENTRAL_ASK_STATUS } : e
+}
+/** 차례 계산이 보는 모양: 확인 물음을 붙이고, 진행으로 확인만 한 글은 그 진행을 떼어 사용자가 직접 남긴 새 항목처럼. 두 번 불러도 같다 */
+function view<T extends CentralPart>(e: T): T {
+  if (!fromCentral(e)) return e
+  return confirmedOnly(e) ? { ...e, review: undefined, by: undefined } : withCentralAsk(e)
+}
+/** 확인 전(앱이 물은 채 답이 없는) 중앙 대화의 글: 코멘트도 확인과 함께 읽으므로 코멘트만으로 에이전트 차례가 되지 않는다 */
+const centralWaiting = (e: CentralPart) => fromCentral(e) && !e.review && (!e.status || isCentralAsk(e.status))
 
 /** 다시 처리하게 하는 답: 수정(자료 값 반려) · 진행(10/9) · 논의(11/8, 고치지 않고 시안 · 물음으로 답한다) */
 export const sendsBack = (v: FeedbackVerdict | string) => v === '반려' || v === '진행' || v === '논의'
@@ -31,27 +63,33 @@ export const asksUser = (e: Pick<FeedbackItem, 'status'>) => {
   return !!st && (st.state === '확인 필요' || st.state === '동의' || ((st.state === '보류' || st.state === '답변') && !!st.ask))
 }
 /** 사용자가 승인 · 중단했거나 에이전트가 승인으로 기록한 항목은 끝난 것으로 본다(승인). */
-export const stateOf = (e: FeedbackItem): FeedbackState | '대기' =>
-  reopened(e) ? '대기' : (e.review?.verdict === '승인' || e.review?.verdict === '중단') && e.status ? '승인' : e.status?.state ?? '대기'
+export const stateOf = (item: FeedbackItem): FeedbackState | '대기' => {
+  const e = view(item)
+  return reopened(e) ? '대기' : (e.review?.verdict === '승인' || e.review?.verdict === '중단') && e.status ? '승인' : e.status?.state ?? '대기'
+}
 
 const CONFIRM_DAYS = 7
 const recent = (e: FeedbackItem, now: number) => now - new Date(`${e.date}T00:00`).getTime() < CONFIRM_DAYS * 86_400_000
 /** 답할 것: 에이전트가 결정을 물은 항목 (확인 필요 · 동의 · 물음이 붙은 보류 · 답변) */
-export const needsAnswer = (e: FeedbackItem) => {
+export const needsAnswer = (item: FeedbackItem) => {
+  const e = view(item)
   const st = stateOf(e)
   return st !== '대기' && st !== '승인' && asksUser(e)
 }
 /** 확인할 것: 최근 반영·거절·답변·나중에 중 미확인 항목, 또는 반려 뒤 다시 처리한 항목. */
 const CONFIRMED_BY_USER = ['반영', '거절', '답변', '나중에']
-export const needsConfirm = (e: FeedbackItem, now = Date.now()) =>
-  CONFIRMED_BY_USER.includes(stateOf(e)) && !asksUser(e) && ((!e.review && recent(e, now)) || reworked(e))
+export const needsConfirm = (item: FeedbackItem, now = Date.now()) => {
+  const e = view(item)
+  return CONFIRMED_BY_USER.includes(stateOf(e)) && !asksUser(e) && ((!e.review && recent(e, now)) || reworked(e))
+}
 
 export type FeedbackBucket = '확인 필요' | '대기' | '완료'
 
 /** 다음에 할 사람에 따라 모든 항목을 겹치지 않는 세 상태로 나눈다. 확인 필요 = 사용자 차례, 대기 = 에이전트 차례 */
-export function feedbackBucket(e: FeedbackItem, now = Date.now()): FeedbackBucket {
-  // 코멘트를 남기면 답할 때까지 에이전트 차례 (승인한 항목도 승인은 그대로)
-  if (unansweredComments(e).length) return '대기'
+export function feedbackBucket(item: FeedbackItem, now = Date.now()): FeedbackBucket {
+  const e = view(item)
+  // 코멘트를 남기면 답할 때까지 에이전트 차례 (승인한 항목도 승인은 그대로). 확인 전 중앙 대화의 글은 확인과 함께 읽는다
+  if (unansweredComments(e).length && !centralWaiting(e)) return '대기'
   if (needsAnswer(e) || needsConfirm(e, now)) return '확인 필요'
   const state = stateOf(e)
   if (state === '대기' || (state === '보류' && !e.status?.ask)) return '대기'
@@ -74,7 +112,8 @@ export function railCount(entries: FeedbackItem[], now = Date.now()) {
 export type AgentTurn = 'comment' | 'rework' | 'proceed' | 'discuss' | 'edited' | 'new' | 'hold'
 
 /** 에이전트 차례(대기)인 항목의 까닭. 차례가 아니면 빈 목록 */
-export function agentTurns(e: FeedbackItem, now = Date.now()): AgentTurn[] {
+export function agentTurns(item: FeedbackItem, now = Date.now()): AgentTurn[] {
+  const e = view(item)
   if (feedbackBucket(e, now) !== '대기') return []
   const out: AgentTurn[] = []
   if (unansweredComments(e).length) out.push('comment')
@@ -99,7 +138,7 @@ export function agentTurnReasons(e: FeedbackItem, now = Date.now()): string[] {
       case 'proceed': return `진행 (${e.review!.at}) — 물은 대로, 적은 글이 있으면 그대로 처리 (에이전트 규칙 4)`
       case 'discuss': return `논의 (${e.review!.at}) — 고치지 말고 시안 · 물음으로 답 (에이전트 규칙 4)`
       case 'rework': return `수정 요청 (${e.review!.at}) — 다시 처리 (에이전트 규칙 4) · revised에 miss와 lesson`
-      case 'new': return `새 항목${e.kind ? ` · ${e.kind}` : ''}`
+      case 'new': return `새 항목${e.kind ? ` · ${e.kind}` : ''}${fromCentral(e) ? ` · 중앙 대화가 남긴 글을 사용자가 진행으로 확인${e.review?.note ? ` (덧붙인 말: ${e.review.note})` : ''}` : ''}`
       case 'hold': return '보류 (물음 없음)'
     }
   })
