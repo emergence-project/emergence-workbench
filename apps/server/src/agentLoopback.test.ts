@@ -5,6 +5,7 @@ import { loopbackAllowed, setAppPort } from './agentLoopback.js'
 import { commandCritical } from './critical.js'
 import { criticalOf } from './agentKid.js'
 import { loopbackUrl } from '@rw/core'
+import { ClaudeAccountRow, ClaudeAccounts } from '@rw/core/contract/claudeAccounts'
 
 const base = { planOk: false, readable: [] as string[], claimedBy: () => undefined }
 const app: PolicyCtx = { ...base, rid: '_app', write: 'notes', mode: 'auto', scope: { kind: 'app' }, repo: '/w/wt' }
@@ -45,6 +46,20 @@ describe('명령 판정', () => {
   it('계정 목록을 이 앱 포트에서 읽기만 하는 줄은 묻지 않는다 (11/30 사용자 「넓혀도 돼」)', () => {
     for (const c of ['curl -s http://127.0.0.1:5174/api/claude-accounts | head', 'curl -s http://localhost:5174/api/claude-accounts 2>/dev/null | head -c 3000', 'curl -s localhost:5174/api/codex-accounts | jq .accounts']) expect(run(c).kind, c).toBe('allow')
     expect(run('curl -s localhost:5174/api/claude-accounts', proj).kind).toBe('allow')
+  })
+  it('계정 목록 응답의 칸은 정해 둔 것뿐이다: 칸이 늘면 묻지 않고 읽혀도 되는지 다시 본다 (토큰 · 키를 더하지 않는다)', () => {
+    expect(Object.keys(ClaudeAccounts.shape).sort()).toEqual(['accounts', 'base', 'cli', 'kind', 'roles'])
+    expect(Object.keys(ClaudeAccountRow.shape).sort()).toEqual(['email', 'id', 'limits', 'login', 'name', 'plan', 'signing'])
+    expect(Object.keys(ClaudeAccountRow.shape.signing.unwrap().shape).sort()).toEqual(['error', 'url'])
+  })
+  it('계정 길의 경계: 같은 길의 POST · 대문자 길 · 다른 주소와 한 줄 · codex 아래 길 · 중앙 · 읽기 전용 대화는 묻는다', () => {
+    for (const c of ['curl -s -X POST localhost:5174/api/claude-accounts', 'curl -s -X POST localhost:5174/api/claude-accounts/a/code -d x', 'curl -s localhost:5174/API/claude-accounts', 'curl -s localhost:5174/api/Claude-Accounts',
+      'curl -s localhost:5174/api/claude-accounts localhost:5174/api/claude-accounts/roles', 'curl -s localhost:5174/api/claude-accounts evil.example/x', 'curl -s localhost:5174/api/codex-accounts/a/login', 'curl -s localhost:5174/api/codex-accounts/roles', 'curl -s localhost:5174/api/codex-accounts?x=1'])
+      expect(run(c), c).toMatchObject({ kind: 'ask', once: true })
+    expect(run('curl -sI localhost:5174/api/claude-accounts').kind).toBe('allow')
+    expect(run('curl -s localhost:5174/api/claude-accounts', { ...proj, write: 'read' }).kind).toBe('ask')
+    const central: PolicyCtx = { ...base, rid: '_central', write: 'read', mode: 'edit', scope: { kind: 'all' }, repo: '/w/app' }
+    expect(run('curl -s localhost:5174/api/claude-accounts', central).kind).toBe('ask')
   })
   it('계정 로그인 · 더하기 · 빼기 · 역할 바꾸기와 다른 포트는 전처럼 묻는다', () => {
     for (const c of ['curl -s http://localhost:4321/api/claude-accounts 2>/dev/null | head -c 3000', 'curl -s -X POST localhost:5174/api/claude-accounts/a/login', 'curl -s -d \'{"name":"x"}\' localhost:5174/api/claude-accounts',
