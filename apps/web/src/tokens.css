@@ -103,6 +103,15 @@
   --fs-lg: calc(16px * var(--ui-scale)); --fs-xl: calc(21px * var(--ui-scale));
   /* 글자 굵기는 네 단계: 본문 · 이름 · 강조(선택·칩·버튼) · 제목 */
   --fw-normal: 400; --fw-medium: 500; --fw-strong: 600; --fw-title: 650;
+  /* 글 역할 일곱 (11/30 「글 역할 통일」, 디자인 문서 2절 「글 역할」): 화면은 크기 · 굵기 · 색을 따로 고르지 않고 역할을 쓴다.
+     값은 여기 한 곳에서 바꾸면 앱 전체가 함께 바뀐다. 공용 클래스는 styles/parts/text-roles.css (.t-page …) */
+  --t-page-fs: var(--fs-xl); --t-page-fw: var(--fw-title); --t-page-c: var(--text);      /* 화면 제목: 노트 · 보고서 · 화면 맨 위 */
+  --t-sec-fs: var(--fs-lg); --t-sec-fw: var(--fw-title); --t-sec-c: var(--text);        /* 절 제목: 가운데 화면의 절 */
+  --t-side-fs: var(--fs-sm); --t-side-fw: var(--fw-strong); --t-side-c: var(--text);    /* 칸 절 제목: 사이드바 · 패널 · 카드의 절 */
+  --t-group-fs: var(--fs-xs); --t-group-fw: var(--fw-strong); --t-group-c: var(--text-2); /* 묶음 이름: 목록 안의 묶음 머리 */
+  --t-body-fs: var(--fs-md); --t-body-fw: var(--fw-normal); --t-body-c: var(--text);    /* 본문: 글 · 표 · 목록 줄 */
+  --t-meta-fs: var(--fs-xs); --t-meta-fw: var(--fw-normal); --t-meta-c: var(--text-3);  /* 보조 글: 시각 · 설명 · 힌트 */
+  --t-n-fw: var(--fw-normal); --t-n-c: var(--text-3);                                      /* 제목 옆 수: 크기는 제목 그대로 */
   --sp-1: calc(4px * var(--density)); --sp-2: calc(8px * var(--density)); --sp-3: calc(12px * var(--density));
   --sp-4: calc(16px * var(--density)); --sp-5: calc(24px * var(--density)); --sp-6: calc(32px * var(--density));
   --editor-font: Menlo, monospace; --editor-size: 12.5px; --editor-lh: 1.8;

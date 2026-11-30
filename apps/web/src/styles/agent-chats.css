@@ -203,8 +203,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 /* 세부 패널 (에이전트 화면 오른쪽, 바뀐 곳 · 대화 머리의 세부 패널 아이콘으로 여닫는다. 「>_」는 이 자리를 터미널로 바꾼다) */
 .ac-work { flex: none; width: var(--right-w, 360px); max-width: 50vw; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-3) var(--sp-3); border-left: 1px solid var(--line); background: var(--bg-side); font-size: var(--fs-sm); }
 .ac-work section { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-.ac-work h3 { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text); }
-.ac-work h3 .muted { font-weight: var(--fw-normal); } /* 절 제목 옆 수 · 덧붙임은 보통 굵기 (11/30) */
+.ac-work h3 { margin: 0; font-size: var(--t-side-fs); font-weight: var(--t-side-fw); color: var(--t-side-c); }
+.ac-work h3 .muted { font-weight: var(--t-n-fw); color: var(--t-n-c); } /* 절 제목 옆 수 · 덧붙임은 보통 굵기 (11/30) */
 .ac-work-row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ac-work-row .ac-file { flex: 1; }
 .ac-work-row .tag, .ac-work-row .muted { flex: none; white-space: nowrap; font-size: var(--fs-xs); }
@@ -253,7 +253,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 
 /* 사이드바 목록: 이름과 상태 점, 아래 줄에 상태 · 바뀐 파일 · 시각 */
 /* 절 머리(워크벤치 전체 · 프로젝트 · 지식)는 위에 선을 긋고 진하고 굵게: 줄 아래 상태 글(옅고 작음)과 갈린다 (11/19 피드백) */
-.ac-side-h { margin-top: var(--sp-2); border-top: 1px solid var(--line); font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-2); padding: var(--sp-3) var(--sp-2) var(--sp-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-side-h { margin-top: var(--sp-2); border-top: 1px solid var(--line); font-size: var(--t-group-fs); font-weight: var(--t-group-fw); color: var(--t-group-c); padding: var(--sp-3) var(--sp-2) var(--sp-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-line { flex-direction: column; align-items: stretch; gap: 1px; height: auto; padding-top: var(--sp-1); padding-bottom: var(--sp-1); }
 .ac-line-top { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ac-line .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -384,7 +384,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-pickbar .btn.danger { color: var(--danger); }
 /* 대화 묶음 (10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ 2절): 기록의 질문 · 지시 | 직접 연 대화. 기록 대화가 없으면 머리를 두지 않는다 */
 /* 절 이름은 항목과 같은 크기, 굵게 (두 사이드바의 글꼴 단계, 11/28) */
-.ac-sub-h { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text); padding: var(--sp-2) var(--sp-2) var(--sp-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-sub-h { font-size: var(--t-side-fs); font-weight: var(--t-side-fw); color: var(--t-side-c); padding: var(--sp-2) var(--sp-2) var(--sp-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-sub-h .n { margin-left: var(--sp-1); }
 .ac-panel-list .ac-sub-h { padding-left: 0; }
 /* 기록에 딸린 대화의 맨 위: 맡은 기록 하나와 「기록으로 가기 ›」 */

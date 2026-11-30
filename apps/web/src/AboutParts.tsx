@@ -191,6 +191,7 @@ export function Next() {
             ['저장 값 영어로', '연구 파일에 쓰는 값(일지 머리·상태 이름 등)을 영어로 바꾸기, 파일 형식 명세와 함께'],
             ['레일에서 프로젝트 숨기기'],
             ['사람 정보 고치는 창', '네트워킹의 사람 정보를 한 창에서 수정'],
+            ['설정에서 글 역할마다 크기 고르기', '제목 · 본문 · 보조 글 크기를 따로 고르기. 11/30 결정: 글 역할 통일(역할 일곱, 소개 › 디자인 › 값과 부품)을 모든 화면에 옮긴 뒤 반드시 합니다. 그때까지는 설정의 「글자 크기」 배율 하나가 모든 글을 함께 키웁니다'],
             ['Zotero 연결', '나중에'],
           ]) : rowsEn([
             ['Full-text search', 'The top bar search finds names and concept note bodies only. Memo and journal text, manuscript and note bodies, the paper and figure libraries, and delegated tasks are not searched yet'],
@@ -209,6 +210,7 @@ export function Next() {
             ['Stored values in English', 'Change the values written into research files (journal headings, status names and so on) to English, together with the file format spec'],
             ['Hiding projects from the rail'],
             ['Dialog for editing people', 'Edit a person\'s Networking details in one dialog'],
+            ['Picking a size per text role in Settings', 'Choose title, body and secondary text sizes separately. Decided 11/30: this will be done once one set of text roles (seven roles, About › Design › Values and components) is applied to every screen. Until then the single Text size setting scales all text together'],
             ['Zotero integration', 'Later'],
           ])}
         </ul>

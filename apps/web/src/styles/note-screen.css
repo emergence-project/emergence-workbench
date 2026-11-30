@@ -133,8 +133,8 @@ button.note-status-control:hover { background: var(--bg-hover); }
 .note-info { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-3) var(--sp-3) 0; min-height: 100%; box-sizing: border-box; font-size: var(--fs-sm); }
 .rs-field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
 /* 칸 이름: 모든 칸이 같은 굵은 소제목 (10/5 피드백 "섹션처럼 볼드체로"). 접는 칸은 오른쪽 끝에 꺾쇠 */
-.rs-label, .props dt.rs-label { display: flex; align-items: center; gap: var(--sp-1); margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text); }
-.rs-label .muted, .rs-label .rs-n { font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); }
+.rs-label, .props dt.rs-label { display: flex; align-items: center; gap: var(--sp-1); margin: 0; font-size: var(--t-side-fs); font-weight: var(--t-side-fw); color: var(--t-side-c); }
+.rs-label .muted, .rs-label .rs-n { font-size: var(--t-meta-fs); font-weight: var(--t-n-fw); color: var(--t-n-c); }
 .rs-field { gap: 6px; }
 .rs-resume { color: var(--text-2); }
 .rs-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
