@@ -30,7 +30,7 @@ const runner: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
 }
 
 /** 피드백 폴더와 앱 고치기 대화를 갖춘 앱. 판정 · 처리의 시각은 분까지만 적히므로(다시 처리했는지는 그 시각으로 가린다) 걸음마다 시계를 1분씩 민다 */
-function setup() {
+function setup(duringShot?: () => Promise<unknown>) {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 1, 9, 0) })
   const tick = () => vi.setSystemTime(Date.now() + 60_000)
   const root = mk()
@@ -38,7 +38,7 @@ function setup() {
   fs.mkdirSync(dir)
   const shots = path.join(root, 'shots')
   fs.mkdirSync(shots)
-  const app = buildApp({ configDir: path.join(root, 'config'), agentRunner: runner, agentApp: sampleAppWork(path.join(root, 'wt'), shots), feedbackDir: dir })
+  const app = buildApp({ configDir: path.join(root, 'config'), agentRunner: runner, agentApp: { ...sampleAppWork(path.join(root, 'wt'), shots), shot: async () => { await duringShot?.(); return Buffer.from('PNG') } }, feedbackDir: dir })
   apps.push(app)
   const item = (target: string) => listAllFeedback(dir).find((e) => e.target === target)!
   const central = async (target: string, kind = '수정') => {
@@ -116,6 +116,25 @@ describe('발견 1: 확인 전 중앙 항목의 진행(확인)은 피드백 화�
     expect((await s.screen('홈', '진행', undefined, { 'x-rw-agent': 'claude-code' })).statusCode).toBe(400)
     expect(centralUnconfirmed(s.item('홈'))).toBe(true)
     expect((await s.screen('홈', '진행')).statusCode).toBe(200)
+  })
+
+  it('고친 뒤 그림을 기다리는 동안 사용자가 확인을 되돌리면, 함께 온 에이전트의 진행은 적히지 않는다', async () => {
+    let undo: (() => Promise<unknown>) | undefined
+    const s = setup(() => undo?.() ?? Promise.resolve())
+    await s.central('홈')
+    expect((await s.screen('홈', '진행')).statusCode).toBe(200)
+    const id = await s.handOff('홈')
+    expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${id}/app/submit`, payload: { title: '홈 제목', body: '' } })).statusCode).toBe(200)
+    expect((await s.answer(id, { state: '반영', note: '수정 완료 (#234)' })).statusCode).toBe(200)
+    // 확인된 항목이라 부를 때는 에이전트 도구의 진행이 통과한다. 그림을 받는 사이 사용자가 화면에서 확인을 되돌린다
+    undo = async () => { undo = undefined; expect((await s.screen('홈', null)).statusCode).toBe(200) }
+    const before = () => s.files()
+    const r = await s.answer(id, { verdict: '진행', verdictNote: '좁은 폭도', state: '반영', note: '수정 완료 (#234)', after: 'home' })
+    expect(centralUnconfirmed(s.item('홈'))).toBe(true)
+    expect(s.item('홈').review).toBeUndefined()
+    expect(r.statusCode, r.body).toBe(400)
+    expect(s.shared()).not.toContain('홈 글')
+    expect(before().reviews).not.toContain('진행')
   })
 
   it('한 호출은 전부 되거나 전부 안 된다: 처리가 문지기에 막히면 판정도 남지 않는다', async () => {
