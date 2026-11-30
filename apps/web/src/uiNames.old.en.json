@@ -89,5 +89,12 @@
   "갈래 거르기": "Kind filter",
   "설명": "Description",
   "파일 경로": "File path",
-  "사용자 확인": "Your review"
+  "사용자 확인": "Your review",
+  "대화 묶음 줄": "Conversation group line",
+  "대화 맥락": "Conversation context",
+  "이 대화 접기": "This conversation (folded)",
+  "검토 칸 버튼": "Review tab",
+  "지금 도는 대화": "Running conversations",
+  "코멘트 목록 단추": "Comment list button",
+  "맡긴 일 줄": "Delegated task row"
 }

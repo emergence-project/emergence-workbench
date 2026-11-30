@@ -43,7 +43,14 @@ export const sideKindOf = (c: Pick<CommentEntry, 'kind'>): SideKind | null => {
   const kind = recordKind(c)
   return kind === '지시' ? '질문' : kind === '메모' || kind === '할 일' || kind === '질문' ? kind : null
 }
-export const inSideKinds = (c: Pick<CommentEntry, 'kind'>, kinds: ReadonlySet<string>) => { const kind = sideKindOf(c); return kind !== null && kinds.has(kind) }
+export const inSideKinds = (c: Pick<CommentEntry, 'kind'>, kinds: ReadonlySet<string>, kindOf: KindOf = sideKindOf) => { const kind = kindOf(c); return kind !== null && kinds.has(kind) }
+/** 기록 → 필터 종류 */
+export type KindOf = (c: Pick<CommentEntry, 'kind'>) => string | null
+/**
+ * 넓은 기록 화면의 종류 (11/30 사용자 결정 「안 A」: 맡긴 일을 기록 종류 지시로 합침): 지시 기록은 종결 조건이 있는 지시(작업 파일)와 함께 「지시」.
+ * 오른쪽 기록 칸은 지시 종류가 없어 예전처럼 질문에 넣는다(sideKindOf)
+ */
+export const wideKindOf: KindOf = (c) => recordKind(c) === '지시' ? '지시' : sideKindOf(c)
 /** 정렬 (11/28): 최근 것 먼저 | 오래된 것 먼저 | 마감 순(11/29: 할 일은 마감이 이른 것부터, 마감이 없으면 먼저 적은 것부터. 서버 openTodos · STATUS와 같은 차례. 할 일이 아닌 기록은 그 뒤에 최근 것부터).
  * 내 차례와 고정은 어느 쪽이든 위에 남는다 */
 export type SideOrder = 'new' | 'old' | 'due'
@@ -95,10 +102,10 @@ export interface RecordAt { file: RecordFile; c: CommentEntry }
  * 묶음 없이 한 목록으로 (11/28 결정 「목록 하나」): 진행 중(내 차례 · 고정 · 나머지)과 완료로만 나눈다.
  * 할 일에 대해 물은 질문은 그 할 일이 목록에 있으면 할 일 아래 대화로만 보인다(따로 줄을 두지 않는다, 10/19). 에이전트가 물어 내 차례인 것은 맨 위에도 카드로 둔다
  */
-export function flatRecords(files: RecordFile[], kinds: ReadonlySet<string>, order: SideOrder = 'new'): { open: RecordAt[]; done: RecordAt[] } {
+export function flatRecords(files: RecordFile[], kinds: ReadonlySet<string>, order: SideOrder = 'new', kindOf: KindOf = sideKindOf): { open: RecordAt[]; done: RecordAt[] } {
   const rows: RecordAt[] = []
   for (const file of files) {
-    const listed = file.comments.filter((c) => inSideKinds(c, kinds))
+    const listed = file.comments.filter((c) => inSideKinds(c, kinds, kindOf))
     const todos = new Set(listed.filter((c) => c.kind === '할 일').map((c) => c.id))
     // 내 차례(에이전트가 물은 것)는 할 일에 딸려도 맨 위 카드로 둔다: 사이드바 "기록"의 수와 같게 (11/29)
     for (const c of listed) if (!(c.todo && todos.has(c.todo)) || isUserTurnRecord(c)) rows.push({ file, c })

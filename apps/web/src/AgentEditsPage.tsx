@@ -94,8 +94,9 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
                         <tr key={r.key} className={r.key === key ? 'on' : ''} aria-selected={r.key === key} tabIndex={0} data-ui="검토할 노트 줄" data-ui-item={r.title}
                           onClick={(e) => { if (!(e.target as Element).closest('button')) open(r.key) }}
                           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r.key) } }}>
-                          <td className="ae-note-cell"><span className="ae-note-name" title={whereOf(r.target)}><span className="ae-note-label">{r.title}</span>
-                            <button className="icon-btn sm" data-ui="노트 열기" data-tip={t('노트 열기', 'Open note')} aria-label={t(`노트 열기 — ${r.title}`, `Open note: ${r.title}`)} onClick={() => openTargetOf(r.target)}>{Icon.openNote}</button></span></td>
+                          <td className="ae-note-cell"><span className="ae-note-name" title={whereOf(r.target)}>
+                            {/* 앱 안에서 가는 길은 대상 이름 (11/30 사용자 결정: 상자 밖 화살표는 앱 밖으로만) */}
+                            <button className="a ae-note-label" data-ui="노트 열기" aria-label={t(`노트 열기 — ${r.title}`, `Open note: ${r.title}`)} onClick={() => openTargetOf(r.target)}>{r.title}</button></span></td>
                           <td className="ae-col-topic">{topicOf(r.target)}</td>
                           <td>{r.agents.map(agentName).join(', ')}</td>
                           <td className="num ae-col-when">{when(r.updated)}</td>
@@ -303,7 +304,7 @@ function HunkRow({ h, onGoto, picked, expanded, busy, render, raw, talks, talkin
           // 단추는 줄 맨 앞 칸(전 왼쪽)에 줄마다 늘 둔다. 펼칠 문단이 없으면(제목 · 다른 바뀐 곳에 붙음 · 노트 끝) 흐리게 두고 이유를 툴팁에 (시안 그대로)
           const tip = !hasContext ? t('앞뒤에 펼칠 문단이 없습니다 (제목이나 다른 변경사항에 붙어 있음)', 'No unchanged paragraph around (next to a heading or another change)')
             : expanded ? t('접기', 'Collapse') : t('앞뒤 문단 펼치기', 'Show the paragraphs around')
-          return <div className="ae-tg" role="cell"><button type="button" className="ae-expand tip-start" data-ui="펼치기 버튼" aria-expanded={expanded} aria-disabled={!hasContext}
+          return <div className="ae-tg" role="cell"><button type="button" className="icon-btn sm ae-expand tip-start" data-ui="펼치기 버튼" aria-expanded={expanded} aria-disabled={!hasContext}
             data-tip={tip} aria-label={tip} onClick={hasContext ? onToggle : undefined}>{expanded ? Icon.collapse : Icon.expand}</button></div>
         })()}
         <div className="ae-cell base" role="cell" ref={baseRef}>

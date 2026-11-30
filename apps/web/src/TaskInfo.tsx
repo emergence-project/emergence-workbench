@@ -25,7 +25,7 @@ export function TaskInfo({ rid, id, project, topics }: { rid: string; id: string
   return (
     <div className="note-info task-info" data-ui="보고서 정보">
       <BasicInfo
-        kind={tr('맡긴 일', 'Delegated task')}
+        kind={tr('지시', 'Instruction')}
         file={<code>{t.file}</code>}
         changed={lastChangeText(last)}
       />

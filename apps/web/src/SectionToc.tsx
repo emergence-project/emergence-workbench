@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from './i18n'
 import { Icon } from './icons'
+import { MoreMenu, type MoreItem } from './MoreMenu'
 import { SHOW_SIDE_TOC, sideMounted, useNoteToc, useRepoOpen } from './noteScreen'
 import { store } from './store'
 
@@ -16,8 +17,10 @@ const TAB_KEY = 'rw-side-tab'
  * 고른 탭은 기억해 다른 노트를 열어도 그대로이고, 목차가 없는 화면에서 목차를 골라 두었으면 이동 목록을 보인다.
  * 저장소 쪽을 열면 「파일」 탭을 보인다(그 쪽에 있는 동안 고른 탭은 기억하지 않는다).
  * 다른 탭을 보는 동안 가려진 내 차례 수는 이동 탭 이름 옆 주황 알약으로 (turn).
+ * 단추는 「주 행동 하나 · 목록 · 목차」까지 늘 보이고, 그 밖의 행동과 「파일」 보기는 맨 끝 ⋯ 메뉴(아이콘 + 이름) 안에 둔다
+ * (11/30 피드백 08:51 「버튼이 늘어나면 가운데 점 세 개 버튼으로 줄이기」, 시안 2절 안 B. 그 전에는 에이전트 머리줄에 단추 다섯).
  */
-export function SideTabs({ label, turn = 0, turnTip, show = true, files, home, tocMin = 2, actions, children }: {
+export function SideTabs({ label, turn = 0, turnTip, show = true, files, home, tocMin = 2, actions, more = [], moreOn = false, children }: {
   label: string; turn?: number; turnTip?: string
   /** 머리줄 왼쪽의 아이콘 단추: 이 장소의 홈으로 (이름이 상단바에 이미 있을 때, 11/28). 없으면 label을 이름으로 적는다 */
   home?: { icon: ReactNode; tip: string; onClick(): void }
@@ -27,8 +30,12 @@ export function SideTabs({ label, turn = 0, turnTip, show = true, files, home, t
   tocMin?: number
   /** 「파일」 탭의 나무 (프로젝트 사이드바만) */
   files?: ReactNode
-  /** 머리줄 오른쪽의 행동 단추 (보기 단추 앞, 에이전트 사이드바의 필터 · 고르기 · 새 대화) */
+  /** 머리줄 오른쪽의 주 행동 하나 (보기 단추 앞: 에이전트 사이드바의 새 대화, 소개의 확인 수) */
   actions?: ReactNode
+  /** ⋯ 메뉴에 넣는 그 밖의 행동 (에이전트 사이드바의 대상 · 여러 개 고르기). 「파일」 보기는 files가 있으면 저절로 더한다 */
+  more?: MoreItem[]
+  /** ⋯ 안의 것이 켜져 있다 (대상으로 거르는 중 등): 메뉴가 닫혀 있어도 ⋯에 불 */
+  moreOn?: boolean
   children: ReactNode
 }) {
   const toc = useNoteToc()
@@ -42,6 +49,11 @@ export function SideTabs({ label, turn = 0, turnTip, show = true, files, home, t
   const wanted = repo ? repoPick ?? 'files' : want
   const tab: SideTab = wanted === 'files' && !files ? 'nav' : wanted === 'toc' && !hasToc ? 'nav' : wanted
   const pick = (to: SideTab) => (repo ? setRepoPick(to) : setWant(to))
+  // 「파일」은 보기지만 늘 쓰는 것이 아니라 ⋯ 안에 (고르면 ⋯에 불, 다시 고르면 이동 목록으로)
+  const menu: MoreItem[] = [
+    ...(files ? [{ label: t('파일', 'Files'), lead: Icon.repo, checked: tab === 'files', radio: { group: 'view' }, ui: '사이드바 파일 보기', onClick: () => pick(tab === 'files' ? 'nav' : 'files') }] : []),
+    ...more.map((it, i) => (i === 0 && files ? { ...it, divider: true } : it)),
+  ]
   useEffect(() => {
     const on = () => (repo ? setRepoPick('toc') : setWant('toc'))
     window.addEventListener(SHOW_SIDE_TOC, on)
@@ -58,11 +70,10 @@ export function SideTabs({ label, turn = 0, turnTip, show = true, files, home, t
         {tab !== 'nav' && turn > 0 && <span className="rail-count side-head-n" title={turnTip}>{turn}</span>}
         <div className="side-head-views" role="tablist" aria-label={t('왼쪽 사이드바 갈래', 'Left sidebar view')}>
           <button role="tab" aria-selected={tab === 'nav'} className={`icon-btn sm${tab === 'nav' ? ' on' : ''}`} data-tip={label} aria-label={label} onClick={() => pick('nav')}>{Icon.list}</button>
-          {files && <button role="tab" aria-selected={tab === 'files'} className={`icon-btn sm${tab === 'files' ? ' on' : ''}`}
-            data-tip={t('파일', 'Files')} aria-label={t('파일', 'Files')} onClick={() => pick('files')}>{Icon.repo}</button>}
           <button role="tab" aria-selected={tab === 'toc'} className={`icon-btn sm${tab === 'toc' ? ' on' : ''}`} disabled={!hasToc}
             data-tip={hasToc ? t('목차', 'Contents') : t('이 화면에는 목차가 없습니다', 'This screen has no contents')} aria-label={t('목차', 'Contents')} onClick={() => pick('toc')}>{Icon.menu}</button>
         </div>
+        {menu.length > 0 && <MoreMenu small items={menu} on={moreOn || tab === 'files'} ui="머리줄 더 보기" />}
       </div>
       {tab === 'files' ? <div className="side-toc-full side-files">{files}</div>
         : tab === 'toc' && toc ? <TocList sections={toc.sections} current={toc.current} jump={toc.jump} /> : children}

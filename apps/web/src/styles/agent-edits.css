@@ -56,12 +56,10 @@ img.ae-del, canvas.ae-del { background: none; outline: 3px solid var(--paint-pin
 /* 앞뒤 펼치기 (시안 ④): 줄 맨 앞 칸(전 왼쪽)의 단추. 줄마다 늘 보이고 줄을 눌러도 펼친다, 펼칠 문단이 없으면 흐리게.
    펼친 문단은 전 · 후 두 칸 폭에 옅게, 아래 점선 */
 .ae-tg { padding: 5px 0 0 5px; cursor: default; }
-.ae-expand { position: relative; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--r-xs); background: none; color: var(--text-2); cursor: pointer; }
-.ae-expand:hover { color: var(--text); background: var(--bg-hover); }
+.ae-expand { position: relative; } /* 크기는 .icon-btn.sm (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
 .ae-expand:focus-visible { outline: 2px solid var(--text-2); }
 .ae-expand[aria-disabled="true"] { opacity: .3; cursor: default; }
 .ae-expand[aria-disabled="true"]:hover { color: var(--text-2); background: none; }
-.ae-expand svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .ae-ctx { border-bottom: 1px dashed var(--line-strong); color: var(--text-3); }
 .ae-ctx > div { grid-column: 2 / 4; padding: var(--sp-1) var(--sp-3); border-left: 1px solid var(--line); }
 .ae-ctx .ae-text, .ae-ctx .ae-md .ob-md { font-size: var(--fs-xs); }
@@ -81,7 +79,7 @@ img.ae-del, canvas.ae-del { background: none; outline: 3px solid var(--paint-pin
 .ae-more { position: relative; display: inline-flex; }
 .ae-menu { top: calc(100% + 4px); right: 0; min-width: 140px; }
 .ae-menu .ico { display: inline-flex; width: 16px; height: 16px; color: var(--text-2); }
-.ae-talk { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) var(--sp-3) calc(34px + var(--sp-3)); border-bottom: 1px solid var(--line); background: var(--bg-side); cursor: default; }
+.ae-talk { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) var(--sp-3) calc(34px + var(--sp-3)); border-bottom: 1px solid var(--line); background: var(--bg); cursor: default; } /* 흰 바탕: 내 말풍선 .ac-me(--bg-sunken)가 보이게 (11/30, 전 --bg-side) */
 /* 위 표: 검토할 노트 (10/19 결정 "수정 검토 두 표") */
 .ae-notes-wrap { container-type: inline-size; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .ae-notes-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
@@ -99,7 +97,8 @@ img.ae-del, canvas.ae-del { background: none; outline: 3px solid var(--paint-pin
 @container (max-width: 520px) { .ae-notes-table .ae-col-topic, .ae-notes-table .ae-col-when { display: none; } }
 .ae-note-name { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; color: var(--text); font-weight: var(--fw-strong); }
 .ae-note-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ae-note-name .icon-btn { flex: none; }
+/* 노트 이름이 곧 노트 열기 (11/30): 이름 글 모양 그대로, 가리키면 밑줄 */
+.ae-note-name .a { color: inherit; font-weight: inherit; }
 /* 아래 표의 머리: 고른 노트 이름 · 수 · 보기 | 원문 */
 .ae-review-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); }
 .ae-review-head .sp { flex: 1; }

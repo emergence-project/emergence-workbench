@@ -171,3 +171,21 @@ describe('값을 모르는 변수가 find · git · sed · fd 의 인자 맨 앞
     for (const c of ["sed $u 'w out.txt' a.md", 'sed -i $x f', 'find . -delete $x']) expect(bashIn(r, c).kind, c).toBe('deny')
   })
 })
+
+describe('환경 변수를 통째로 찍는 명령 (11/30 「API 키로 에이전트 돌리기」 0단계)', () => {
+  const app: PolicyCtx = { rid: '_app', write: 'notes', mode: 'auto', planOk: false, scope: { kind: 'app' }, repo: '/w/wt', readable: [], claimedBy: () => undefined }
+  const run = (command: string, c: PolicyCtx = app) => judge(c, 'Bash', { command })
+  it('자동 · 편집 자동 수락 앱 고치기에서 env · printenv 는 비밀로 「늘」 없이 한 번 묻고, 중앙 대화도 묻는다', () => {
+    for (const c of ['env', 'printenv', 'env | grep -i key', 'export -p']) {
+      for (const m of [app, { ...app, mode: 'edit' as const }]) {
+        const v = run(c, m)
+        expect(v.kind === 'ask' && v.once, `${m.mode} ${c}`).toBe(true)
+      }
+      expect(run(c, ctx).kind, c).toBe('ask')
+    }
+  })
+  it('다른 명령을 돌리는 env 앞말 · set -e 는 전과 같다', () => {
+    expect(run('env FOO=1 ls').kind).toBe('allow')
+    expect(run('set -e; ls').kind).toBe('allow')
+  })
+})

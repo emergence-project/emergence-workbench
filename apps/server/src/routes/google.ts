@@ -77,6 +77,8 @@ export function registerGoogle(app: FastifyInstance, ctx: RouteContext, google: 
     const { clientId, clientSecret } = parseBody(C.GoogleClientBody, req.body)
     return google.setClient(clientId, clientSecret)
   })
+  /** 직접 만든 클라이언트를 지운다 (설치판의 공용 클라이언트로 돌아간다) */
+  app.delete('/api/google/client', replies(C.GoogleStatus), async (): Promise<C.GoogleStatus> => google.removeClient())
 
   /** 구글 로그인 화면으로 보낸다. 끝나면 /api/google/callback 으로 돌아온다 */
   app.get<{ Querystring: { return?: string } }>('/api/google/connect', async (req, reply) => {

@@ -107,7 +107,9 @@ export function RoomManage() {
   if (!room) return null
   const perms = (['read', 'talk', 'edit'] as const)
   return (
-    <SideSection title={t('에이전트 관리', 'Agents')} ui="에이전트 관리" aside={<span className="cb-counts">{t(`${room.members.length}명 · 나 빼고 ${ROOM_MAX}명까지`, `${room.members.length} · up to ${ROOM_MAX} besides you`)}</span>}>
+    // 「이 대화」 칸의 한 절: 다른 절(기본정보 · 모델 · 컨텍스트)과 같은 제목 모양, 이름은 다른 대화의 「참가와 권한」과 맞춤 (11/30 「구조 통일」)
+    <section data-ui="에이전트 관리">
+      <h3>{t('참가와 권한', 'Members and permissions')} <span className="muted">{t(`${room.members.length}명 · 나 빼고 ${ROOM_MAX}명까지`, `${room.members.length} · up to ${ROOM_MAX} besides you`)}</span></h3>
       <div className="room-list">
         {room.members.map((m) => {
           const host = m.agent === room.host
@@ -129,7 +131,7 @@ export function RoomManage() {
         <div className="room-rule"><span>{t('방장이 한 번에 부르는 수', 'Host calls at once')}</span><Seg value={room.rules.callMax} name={t('방장이 한 번에 부르는 수', 'Host calls at once')} ui="방장 부르기 한도" onPick={(n) => void change(() => agentChatsApi.roomRules({ callMax: n }))} options={[1, 2, 3].map((n) => ({ v: n, label: String(n) }))} /></div>
       </div>
       {fail && <span className="error-text ac-hint">{fail}</span>}
-    </SideSection>
+    </section>
   )
 }
 
@@ -198,7 +200,7 @@ export function VerdictLog() {
   const { total, flipped, recent } = room.log
   const shown = all ? recent : recent.slice(0, 3)
   return (
-    <SideSection title={t('토론 기록', 'Debates')} ui="판정 기록" aside={<span className="cb-counts">{t(`${total}번 · 나중에 뒤집힘 ${flipped}`, `${total} · flipped later ${flipped}`)}{total ? ` (${Math.round((flipped / total) * 100)}%)` : ''}</span>}>
+    <SideSection title="" ui="판정 기록" aside={<span className="cb-counts">{t(`${total}번 · 나중에 뒤집힘 ${flipped}`, `${total} · flipped later ${flipped}`)}{total ? ` (${Math.round((flipped / total) * 100)}%)` : ''}</span>}>
       <div className="verdict-log">
         {shown.map((e) => {
           const tally = tallyText(e.votes.map((x) => x.v))

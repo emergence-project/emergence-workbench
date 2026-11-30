@@ -4,6 +4,7 @@ import { api, type FeedbackItem } from './api'
 import { REPLY } from './feedbackTags'
 import { feedbackConversation } from './feedbackThread'
 import { eulReul, josa, t } from './i18n'
+import { Icon } from './icons'
 
 /**
  * 피드백 처리 · 답에 붙은 시안 (11/19 "고르지 않은 결정은 피드백에서 시안을 제대로 볼 수 없어서"):
@@ -55,7 +56,8 @@ export const threadCount = (e: FeedbackItem) => 1 + feedbackConversation(e).filt
 
 /**
  * 크게 본 시안 오른쪽 칸 위의 주고받은 대화 (11/23 피드백 "논의를 눌렀을 때 대화 이력이 보이지 않아"):
- * 크게 보기가 화면을 덮어 아래 대화를 볼 수 없으니, 원문과 주고받은 글을 시각순으로 짧게 보인다
+ * 크게 보기가 화면을 덮어 아래 대화를 볼 수 없으니, 원문과 주고받은 글을 시각순으로 짧게 보인다.
+ * 아래 대화와 같은 모양: 사용자 말(원문 포함)은 오른쪽 말풍선 .ac-me, 관리자 말은 상자 없는 .ac-text (11/30 사용자 결정 안 A)
  */
 export function MockupThread({ e }: { e: FeedbackItem }) {
   const steps = feedbackConversation(e).filter((s) => s.kind !== '대기')
@@ -64,9 +66,9 @@ export function MockupThread({ e }: { e: FeedbackItem }) {
     <div className="fbp-mockup-thread" data-ui="시안 옆 대화">
       <div className="muted fbp-mockup-thread-cap">{t('주고받은 대화', 'Conversation')}</div>
       <ol>
-        <li className="me"><div className="fbp-mockup-thread-head"><b>{t('원문', 'Original')}</b><span className="muted">{`${e.date.slice(5)} ${e.time}`}</span></div><p>{e.text}</p></li>
+        <li className="ac-me"><div className="fbp-mockup-thread-head"><b>{t('원문', 'Original')}</b><span className="muted">{`${e.date.slice(5)} ${e.time}`}</span></div><p>{e.text}</p></li>
         {steps.map((s, i) => (
-          <li key={i} className={s.who === '나' ? 'me' : undefined}>
+          <li key={i} className={s.who === '나' ? 'ac-me' : 'ac-text'}>
             <div className="fbp-mockup-thread-head">
               <b>{s.who === '나' ? t('사용자', 'User') : t('관리자', 'Maintainer')}</b>
               <span className="tag">{s.who === '나' ? (REPLY[s.kind] ?? s.kind) : s.kind === '답' ? t('답', 'Reply') : s.kind === '다시 처리' ? t('다시 처리', 'Reworked') : t('처리', 'Handled')}</span>
@@ -96,15 +98,22 @@ export function Decide({ e, name }: { e: FeedbackItem; name: string }) {
   if (sent) return <div className="fbp-mockup-decide muted" role="status">{t(`시안 ${name}에 「${REPLY[sent]}」${eulReul(REPLY[sent] ?? '')} 보냈습니다`, `Sent "${REPLY[sent]}" on mockup ${name}`)}</div>
   return (
     <div className="fbp-mockup-decide" data-ui="시안 결정">
+      {/* 논의 글칸은 에이전트 대화의 작은 입력란과 같은 상자, 보내기는 상자 안 둥근 ↑ (11/30 사용자 결정 안 A) */}
       {talk && (
-        <SendArea className="fbp-input" autoFocus rows={2} value={text} placeholder={t('이 시안에서 이야기할 것', 'What to talk over in this mockup')} onChange={(ev) => setText(ev.target.value)}
-          onSend={() => send('논의')} />
+        <div className="ac-composer ac-composer-sm">
+          <div className="ac-input">
+            <SendArea autoFocus rows={2} value={text} placeholder={t('이 시안에서 이야기할 것', 'What to talk over in this mockup')} aria-label={t('이 시안에서 이야기할 것', 'What to talk over in this mockup')}
+              onChange={(ev) => setText(ev.target.value)} onSend={() => send('논의')} />
+          </div>
+          <div className="fbp-mockup-decide-row">
+            {error && <span className="error-text">{error}</span>}
+            <button type="button" className="ac-send" data-ui="시안 논의" disabled={busy || !text.trim()} data-tip={t('논의 보내기 (⌘↵)', 'Send discussion (⌘↵)')} aria-label={t('논의 보내기', 'Send discussion')} onClick={() => send('논의')}>{Icon.up}</button>
+          </div>
+        </div>
       )}
       <div className="fbp-mockup-decide-row">
-        {error && <span className="error-text">{error}</span>}
-        <button type="button" className="btn" data-ui="시안 논의" disabled={busy || (talk && !text.trim())} title={talk ? '⌘↵' : t('수정 전에 이 시안을 두고 이야기합니다', 'Talk this mockup over before any change')} onClick={() => (talk ? send('논의') : setTalk(true))}>
-          {talk ? t('논의 보내기', 'Send discussion') : t('논의', 'Discuss')}
-        </button>
+        {!talk && error && <span className="error-text">{error}</span>}
+        {!talk && <button type="button" className="btn" data-ui="시안 논의" disabled={busy} title={t('수정 전에 이 시안을 두고 이야기합니다', 'Talk this mockup over before any change')} onClick={() => setTalk(true)}>{t('논의', 'Discuss')}</button>}
         <button type="button" className="btn primary" data-ui="시안으로 진행" disabled={busy} title={t('이 시안대로 만들게 합니다', 'Have it built as this mockup shows')} onClick={() => send('진행')}>{t('이 시안으로 진행', 'Go ahead with this mockup')}</button>
       </div>
     </div>

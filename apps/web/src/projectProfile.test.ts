@@ -37,8 +37,8 @@ describe('상태 기호와 최근 시각', () => {
     expect(attentionOf(0, 3)).toBe('update')
     expect(attentionOf(1, 1)).toBe('both')
     expect(issueTip(0)).toBe('확인 항목 없음')
-    expect(issueTip(1)).toBe('판단할 맡긴 일 1개')
-    expect(issueTip(3, 1)).toBe('판단할 맡긴 일 3개 · 에이전트 고침 1개')
+    expect(issueTip(1)).toBe('판단할 지시 1개')
+    expect(issueTip(3, 1)).toBe('판단할 지시 3개 · 에이전트 고침 1개')
   })
   it('최근 시각은 노트를 고친 때와 일지 기록 중 늦은 것', () => {
     const at = new Date('2026-10-05T09:52:00').getTime()

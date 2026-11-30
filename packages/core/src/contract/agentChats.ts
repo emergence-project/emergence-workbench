@@ -308,3 +308,18 @@ export type CentralHold = z.infer<typeof CentralHold>
 /** GET /agent-mockups/:dir: 앱 고치기 대화 작업 폴더의 mockups/ 안 파일 이름 (그림 · html · css) */
 export const MockupFiles = z.object({ files: z.array(z.string()) }).strict()
 export type MockupFiles = z.infer<typeof MockupFiles>
+
+// ---------- 앱 밖에서 이어 보기 (11/30 「이 대화」 기본정보의 바깥 단추) ----------
+
+/** POST /agent-chats/:id/reveal (작업 폴더를 Finder에서) · /agent-chats/:id/terminal (맥 터미널에서 그 세션을 claude --resume으로 이어 하기) */
+export const ChatOutside = z.object({ ok: z.literal(true) }).strict()
+export type ChatOutside = z.infer<typeof ChatOutside>
+
+// ---------- 중앙 대화 새로 시작 (11/30 사용자 결정) ----------
+
+/** GET /agent-central/fresh: 지금 중앙의 id와 넘길 요약 초안 (하위 대화 · 결정 · 내 차례 · 하던 일) */
+export const CentralFreshDraft = z.object({ id: z.string(), text: z.string() }).strict()
+/** POST /agent-central/fresh: 사용자가 고친 요약을 첫 말로 새 중앙을 열고, 하위 대화를 옮긴 뒤 옛 중앙(from)을 보관한다. 답은 새 중앙 (ChatOne) */
+export const CentralFreshBody = z.object({ from: z.string().min(1), text: z.string().trim().min(1).max(20000) }).strict()
+export type CentralFreshDraft = z.infer<typeof CentralFreshDraft>
+export type CentralFreshBody = z.infer<typeof CentralFreshBody>

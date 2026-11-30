@@ -10,7 +10,7 @@ import { sampleAgentRunner } from './agentSample.js'
 import { sampleAppWork } from './appWorktree.js'
 import { tikzCachePath } from './figures.js'
 import { usePaperFetcher } from './paperAdd.js'
-import { Google, mockGoogleFetch } from './google.js'
+import { Google, mockGoogleFetch, publicGoogleClient } from './google.js'
 import { macSteps, promoteNextBuild } from './appupdate.js'
 import { ensurePersonalClone, personalRemote, pullPersonal } from './personalRepo.js'
 import { adoptLocalFeedback } from './feedback.js'
@@ -232,12 +232,17 @@ if (process.env.RW_SANDBOX === '1' && !process.env.RW_COMMON_RULES && !fs.exists
 // 앱 업데이트(설정 화면): 실사용만. 지금 돌고 있는 코드의 커밋을 시작할 때 기억한다
 const running = bundled ? null : (() => { try { return execFileSync('git', ['-C', repoRoot, 'rev-parse', 'HEAD']).toString().trim() } catch { return null } })()
 const appRepo = process.env.RW_SANDBOX !== '1' && running ? { root: repoRoot, running, steps: macSteps() } : undefined
-// 구글 연결: 예제 모드는 가짜 구글(이번 주 일정 몇 개)에 미리 연결해 둔다. 실사용은 설정 화면에서 연결
-let google: Google | undefined
-if (process.env.RW_SANDBOX === '1') {
+// 구글 연결: 예제 모드는 가짜 구글(이번 주 일정 몇 개)에 미리 연결해 둔다. 실사용은 계정 화면에서 연결.
+// 설치판에 든 공용 클라이언트(google-public.json, 개발은 환경 변수 RW_GOOGLE_CLIENT_ID · _SECRET)가 있으면 단추 하나로 연결된다 (11/30)
+const builtInGoogle = publicGoogleClient(repoRoot)
+let google: Google
+if (process.env.RW_SANDBOX === '1' && builtInGoogle) {
+  // 예제 모드에 공용 클라이언트를 주면 공용 클라이언트가 든 앱을 처음 켠 모양(연결 전)을 본다: 그림용. 구글 대신 가짜 구글이 답한다
+  google = new Google(configDir, mockGoogleFetch(), false, builtInGoogle)
+} else if (process.env.RW_SANDBOX === '1') {
   google = new Google(configDir, mockGoogleFetch(), true)
   if (!google.status().connected) await google.finish('mock', new URL(google.authUrl('http://127.0.0.1/api/google/callback', '/')).searchParams.get('state')!)
-}
+} else google = new Google(configDir, fetch, false, builtInGoogle)
 // 맥에만 있는 workbench/ 백업: 실사용만. 개인 저장소에 올린다.
 // 설치판은 개인 저장소(계정 저장소)를 로그인한 뒤에 정하므로 주소를 비워 두고 맞출 때마다 설정에서 읽는다. 다른 컴퓨터가 새 프로젝트를 곧 보게 10분마다
 const backup = bundled && process.env.RW_SANDBOX !== '1'
@@ -266,6 +271,11 @@ const serverKey = process.env.RW_SANDBOX !== '1' && process.env.RW_KEY ? process
 // 열쇠는 이 서버만 쥔다 (11/27 보안 검토): 이 서버가 띄우는 git · 에이전트 · 터미널이 물려받지 않게 환경에서 뺀다. 앱 안 에이전트의 MCP는 열쇠를 따로 받고,
 // 바깥 MCP 입구(pnpm mcp)는 포트도 없으면 server.json(이 사용자만 읽음)에서 포트와 열쇠를 함께 찾는다 (appKey.ts serverTarget)
 if (process.env.RW_KEY) { delete process.env.RW_KEY; delete process.env.RW_PORT }
+// 물려받은 Anthropic 열쇠 (11/30 「API 키로 에이전트 돌리기」 0단계): 이 서버를 ANTHROPIC_API_KEY · ANTHROPIC_AUTH_TOKEN 이 있는 셸에서 켜면 모든 에이전트가
+// 고른 계정 대신 그 열쇠로 청구되고, 에이전트의 명령도 그 값을 본다. 계정은 설정 › 계정에서 고르므로 환경에서 뺀다
+for (const name of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN']) {
+  if (process.env[name] !== undefined) { delete process.env[name]; console.log(`환경의 ${name}는 쓰지 않습니다: 에이전트 계정은 설정 › 계정에서 고릅니다`) }
+}
 const app = buildApp({ configDir, google, ...(process.env.RW_SANDBOX === '1' && { agentRunner: sampleAgentRunner, agentApp: sampleAppWork(path.join(configDir, 'agent-worktrees'), path.join(feedbackDir, 'pictures')) }), watch: true, sandbox: process.env.RW_SANDBOX === '1', ...(process.env.RW_SANDBOX === '1' && running && { aboutRepo: { root: repoRoot, running } }), feedbackDir, feedbackPublish: process.env.RW_SANDBOX !== '1' && (!!personal || !!process.env.RW_FEEDBACK_DIR), feedbackAutoPublishMs: 30_000, feedbackRelay: process.env.RW_SANDBOX === '1' || personal || process.env.RW_FEEDBACK_DIR ? undefined : (process.env.RW_FEEDBACK_RELAY ?? FEEDBACK_RELAY_URL) || undefined, feedbackSync: personal && !process.env.RW_FEEDBACK_DIR ? () => pullPersonal(personalDir) : undefined, personalDir: personal ? personalDir : undefined, appRepo, appAutoUpdate: { everyMs: 10 * 60_000, idleMs: 5 * 60_000 }, researchAutoPullMs: process.env.RW_SANDBOX === '1' ? undefined : 10 * 60_000, peoplePapersMs: process.env.RW_SANDBOX === '1' ? undefined : 6 * 60 * 60_000, recordsAutoPublishMs: process.env.RW_SANDBOX === '1' ? undefined : 30_000, appVersion: (running ?? bundled?.commit)?.slice(0, 7), ...(bundled && { bundled: { commit: bundled.commit ?? '', builtAt: bundled.builtAt ?? '', ...(bundled.version && { version: bundled.version }) } }), backup, port, ...(serverKey && { key: serverKey }) })
 
 // RW_STATIC=1 (실사용 서비스): 빌드한 화면을 이 서버가 함께 내보낸다

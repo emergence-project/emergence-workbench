@@ -38,6 +38,10 @@ export const rightModeNow = () => mode.get()
 const slots = tiny<string>('')
 export function publishRightSlots(next: RightMode[] | null) { slots.set(next ? next.join(',') : '') }
 export const useRightSlots = (): RightMode[] | null => { const s = useSyncExternalStore(slots.subscribe, slots.get); return s ? s.split(',').filter((x): x is RightMode => x === 'info' || x === 'records' || x === 'agent') : null }
+/** 지금 화면에 열린 것의 기록 중 내 차례 수: 오른쪽 레일 기록 버튼의 주황 배지 (11/30, 지금은 PDF 화면이 알린다) */
+const recordsTurn = tiny<number>(0)
+export const useRecordsTurn = () => useSyncExternalStore(recordsTurn.subscribe, recordsTurn.get)
+export function useRecordsTurnOwner(n: number) { useEffect(() => { recordsTurn.set(n); return () => recordsTurn.set(0) }, [n]) }
 /** 사이드바는 열려 있지만 보일 것이 없다 (논문 목록에서 아무것도 고르지 않았을 때): 오른쪽 레일이 어느 칸에도 불을 켜지 않는다 */
 const hidden = tiny<boolean>(false)
 export const useRightHidden = () => useSyncExternalStore(hidden.subscribe, hidden.get)

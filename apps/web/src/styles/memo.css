@@ -14,11 +14,10 @@
 .memo-chip { flex: none; font-size: var(--fs-xs); color: var(--text-2); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 1px 9px; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .memo-bar > .memo-chip:first-child { flex: 0 1 auto; min-width: 0; max-width: 100%; }
 button.memo-chip:hover { border-color: var(--line-strong); color: var(--text); }
-.memo-chip.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+button.memo-chip.on:hover { border-color: transparent; }
+.memo-chip.on { background: var(--bg-hover); color: var(--text); border-color: transparent; font-weight: var(--fw-strong); } /* 선택 표시 (11/30 시안 H-1) */
 .memo-hint { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
-.memo-send { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--bg-hover); color: var(--text-3); flex: none; }
-.memo-send svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.memo.has-text .memo-send { background: var(--primary); color: var(--on-primary); }
+/* 보내기는 에이전트 입력란과 같은 둥근 ↑ .ac-send (11/30 시안 H-4: 따로 만든 28px 회색 원을 뺌) */
 .memo-tools { display: flex; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4) 0; }
 .memo-list { flex: 1; overflow: auto; padding: var(--sp-3) var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-2); }
 .memo-day { font-size: var(--fs-xs); color: var(--text-3); margin-top: var(--sp-2); }
@@ -82,7 +81,7 @@ button.memo-chip:hover { border-color: var(--line-strong); color: var(--text); }
 .toast .toast-close { pointer-events: auto; color: inherit; width: 22px; height: 22px; flex: none; }
 .toast .toast-close:hover { background: color-mix(in srgb, var(--bg) 20%, transparent); color: inherit; }
 .mi-actions.icons { gap: 0; }
-.mi-actions.icons .icon-btn { width: 22px; height: 18px; color: var(--text-3); }
+.mi-actions.icons .icon-btn { color: var(--text-3); } /* 크기는 .icon-btn.sm (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
 .mi-actions.icons .icon-btn svg { width: 14px; height: 14px; }
 .mi-actions.icons .icon-btn:hover { color: var(--text); }
 /* 항목의 고치기·지우기는 항목 오른쪽 위 (디자인 시스템 4절 "자리") */

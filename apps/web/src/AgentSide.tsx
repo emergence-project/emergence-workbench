@@ -2,12 +2,11 @@
 // 프로젝트 밖 화면(홈 · 피드백 · 소개 · 설정 …)의 오른쪽 사이드바: 맨 위에 「중앙」, 그 아래 모든 프로젝트의 최근 대화, 아래 입력란은 중앙에게 말한다.
 // 대화를 누르면 이 사이드바 안에서 연다(페이지를 옮기지 않음). 프로젝트 화면은 원래의 오른쪽 사이드바 에이전트 탭을 쓰고, 그 목록 맨 위에도 「중앙」이 있다
 import { useEffect, useState, type ReactNode } from 'react'
-import { useCmdEnter } from './cmdEnter'
-import { onListKey } from './listInput'
+import { Composer, PopButton } from './ChatComposer'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { agentChatsApi, CENTRAL_RID, devicesApi } from './api'
+import { agentChatsApi, CENTRAL_RID, devicesApi, type ChatEffort, type ChatMessageBody } from './api'
 import { readOnlyText, serverSkew } from './DeviceList'
-import { ChatLine, PanelChat, rank, useChatList } from './AgentChats'
+import { ChatLine, NewChat, PanelChat, rank, useChatList } from './AgentChats'
 import { CENTRAL_PAGE, CentralLine, ChatListError } from './CentralChat'
 import { t } from './i18n'
 import { screenLine } from './screenView'
@@ -32,7 +31,7 @@ export function GlobalAgentPanel({ onSaved }: { onSaved(m: string): void }) {
   const central = list?.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
   const current = open && (!list || list.some((c) => c.id === open)) ? open : null
   const wide = (id: string) => (
-    <button className="icon-btn sm" data-ui="넓게 보기" data-tip={t('에이전트 화면에서 넓게 보기', 'Open wide in the agent page')} aria-label={t('넓게 보기', 'Open wide')} onClick={() => go({ page: 'agent', id })}>{Icon.openNote}</button>
+    <button className="icon-btn sm" data-ui="넓게 보기" data-tip={t('에이전트 화면에서 넓게 보기', 'Open wide in the agent page')} aria-label={t('넓게 보기', 'Open wide')} onClick={() => go({ page: 'agent', id })}>{Icon.widen}</button>
   )
   if (current) return (
     <div className="rs ac-panel" data-ui="에이전트 패널">
@@ -141,35 +140,44 @@ export function AgentSideBody({ onSaved, terminalOnly, chatId }: { onSaved(m: st
   </>
 }
 
-/** 사이드바 아래 입력란: 중앙에게 말한다 (중앙이 없으면 연다). 보낸 뒤 그 대화를 사이드바에서 연다 */
+/**
+ * 사이드바 아래 입력란 (11/30 시안 3절 안 A 「입력란 하나로 통일 + 보낼 곳 칩」): 대화 화면과 같은 입력란(Composer)이라 ＋ 메뉴 · 화면 고르기 ·
+ * 그림 · 글머리 · 첨부 칩이 어디서나 같다. 왼쪽 아래 보낼 곳 칩으로 「중앙에게」(기본) · 「새 대화」를 고른다. 새 대화는 「새 대화」 입력란(프로젝트 고르기 ·
+ * 권한 · 모델)을 그대로 쓰고, 중앙의 설정은 건드리지 않는다. 보낸 뒤 그 대화를 사이드바에서 연다
+ */
+type SideDest = 'central' | 'new'
 function TalkToCentral({ onOpened }: { onOpened(id: string): void }) {
   const client = useQueryClient()
-  const [text, setText] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [fail, setFail] = useState<string | null>(null)
-  const submit = async () => {
-    if (!text.trim() || busy) return
-    setBusy(true)
-    setFail(null)
-    try {
-      const c = await agentChatsApi.talk(text.trim(), screenLine())
-      client.setQueryData(qk.agentChat(c.id), c)
-      void client.invalidateQueries({ queryKey: qk.agentChatLists })
-      setText('')
-      onOpened(c.id)
-    } catch (e) { setFail(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+  const [dest, setDest] = useState<SideDest>(() => store.get<SideDest>(DEST_KEY, 'central'))
+  const pickDest = (d: SideDest) => { setDest(d); store.set(DEST_KEY, d) }
+  const central = useChatList().data?.chats.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
+  const [start, setStart] = useState<{ model: string; effort: ChatEffort }>({ model: 'opus', effort: 'medium' })
+  const chip = (
+    <PopButton ui="보낼 곳" tip={t('보낼 곳', 'Send to')} pill label={<span className="ac-dest-text">{dest === 'central' ? t('중앙', 'Central') : t('새 대화', 'New chat')} ▾</span>}>
+      {(close) => ([['central', t('중앙에게', 'To Central'), t('질문 · 앱 고치기 · 프로젝트 작성을 한곳에서', 'Questions, app fixes and project writing in one place')], ['new', t('이 화면에서 새 대화', 'New chat from here'), t('중앙을 거치지 않고 고른 프로젝트에서 바로', 'Straight in the chosen project, without Central')]] as const).map(([d, name, hint]) => (
+        <button key={d} role="menuitemradio" aria-checked={dest === d} className={`ac-pop-item${dest === d ? ' on' : ''}`} onClick={() => { close(); pickDest(d) }}>
+          <span className="ac-pop-check" aria-hidden>{dest === d ? Icon.check : null}</span>
+          <span className="ac-pop-what"><span>{name}</span><span className="muted">{hint}</span></span>
+        </button>))}
+    </PopButton>
+  )
+  if (dest === 'new') return <div className="ac-side-talk" data-ui="중앙에게 말하기"><NewChat lead={chip} onCreated={(c) => onOpened(c.id)} /></div>
+  const submit = async (m: ChatMessageBody) => {
+    // 중앙이 있으면 그 대화로(그림 · 첨부 그대로), 없으면 열면서 첫 말 (첫 말에는 그림을 붙일 수 없다: 중앙 시작과 같음)
+    if (!central && m.images?.length) throw new Error(t('중앙의 첫 말에는 그림을 붙일 수 없습니다. 연 뒤에 붙이세요', 'Images can be attached after Central opens'))
+    const c = central ? await agentChatsApi.send(central.id, { ...m, view: screenLine() }) : await agentChatsApi.talk(m.text, screenLine(), start, m.attach)
+    client.setQueryData(qk.agentChat(c.id), c)
+    void client.invalidateQueries({ queryKey: qk.agentChatLists })
+    onOpened(c.id)
+    return true
   }
-  const sendKey = useCmdEnter(() => void submit())
   return (
-    // 큰 입력란과 같은 모양: 둥근 상자 안 글칸, 오른쪽 아래 둥근 ↑ 보내기 (11/29 사용자 결정)
-    <div className="ac-side-talk ac-composer ac-composer-sm" data-ui="중앙에게 말하기">
-      <div className="ac-input"><textarea rows={3} value={text} placeholder={t('중앙에게 말하기', 'Talk to Central')} aria-label={t('중앙에게 말하기', 'Talk to Central')}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if (!sendKey.onKeyDown(e)) onListKey(e, setText) }} onCompositionEnd={sendKey.onCompositionEnd} /></div>
-      <div className="ac-central-send">
-        {fail && <span className="error-text">{fail}</span>}
-        <button className="ac-send" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={!text.trim() || busy} onClick={() => void submit()}>{Icon.up}</button>
-      </div>
+    <div className="ac-side-talk" data-ui="중앙에게 말하기">
+      <Composer rid={CENTRAL_RID} keep="side:central" agentFixed noTrust lead={chip}
+        settings={{ trust: 'read', agent: 'claude', model: central?.model ?? start.model, effort: central?.effort ?? start.effort, account: central?.account ?? 'default' }}
+        onSettings={(v) => { if (central) void agentChatsApi.settings(central.id, { ...(v.model && { model: v.model }), ...(v.effort && { effort: v.effort }) }).then((c) => client.setQueryData(qk.agentChat(c.id), c)); else setStart((o) => ({ ...o, ...(v.model && { model: v.model }), ...(v.effort && { effort: v.effort }) })) }}
+        onSubmit={submit} placeholder={t('중앙에게 말하기 · 붙여넣기 · 그림', 'Talk to Central · paste · images')} />
     </div>
   )
 }
+const DEST_KEY = 'rw-side-talk-dest'

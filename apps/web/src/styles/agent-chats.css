@@ -7,17 +7,19 @@
 .ac-start { max-width: 720px; display: flex; flex-direction: column; gap: var(--sp-4); }
 .ac-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
-.ac-head { flex: none; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); }
-.ac-head-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+/* 대화 머리는 한 줄 머리줄: 옆 칸 머리줄 · 탭 바와 높이 · 아래 선이 같다 (11/30 시안 chat-screen 1절 안 C, 정보는 「이 대화」 기본정보로) */
+.ac-head { flex: none; display: flex; align-items: center; gap: var(--sp-2); height: var(--head-h); box-sizing: border-box; padding: 0 var(--sp-3); border-bottom: 1px solid var(--line); background: var(--bg); }
+.ac-head-what { flex: 1; min-width: 0; display: flex; align-items: center; }
+.ac-head-what > .ac-title-row { flex: 1; }
+/* 오른쪽 사이드바 패널: ⓘ 로 머리 아래에 펼치는 기본정보 */
+.ac-head-info { flex: none; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); background: var(--bg-side); }
+.ac-head-info .ac-info h3 { margin-top: 0; }
 .ac-title { font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 상태 점은 제목 앞 (11/30 화면 결정 2a A, 대화 목록 줄의 .ac-line-dot과 같은 자리 · 모양). 제목이 말줄임돼도 점은 줄지 않는다 */
 .ac-title-row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ac-title-row > .ac-title { flex: 0 1 auto; min-width: 0; }
 .ac-title-row > .ac-title-input { flex: 1; }
-.ac-meta-account { white-space: nowrap; }
 .ac-review-menu { display: inline-flex; flex: none; }
-.ac-meta { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; font-size: var(--fs-xs); color: var(--text-2); }
-.ac-meta .tag { white-space: nowrap; }
 .ac-state { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; font-size: var(--fs-xs); white-space: nowrap; }
 
 .ac-items { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: var(--sp-4) var(--sp-3); list-style: none; display: flex; flex-direction: column; gap: var(--sp-3); }
@@ -125,9 +127,22 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 
 /* 입력란: 붙인 것 · 글 · (/ · @ 메뉴), 아래 줄 ＋ · 맡기는 정도 ▾ · 모델 · 생각 ▾ · 둥근 보내기(도는 중 멈추기) */
 .ac-compose { flex: none; padding: var(--sp-2) var(--sp-3) var(--sp-3); display: flex; flex-direction: column; }
-.ac-composer { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2) var(--sp-2) 6px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--bg); box-shadow: var(--shadow-sm); min-width: 0; }
+.ac-composer { position: relative; display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2) var(--sp-2) 6px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--bg); box-shadow: var(--shadow-sm); min-width: 0; }
 .ac-keys { padding: var(--sp-1) var(--sp-2) 0; font-size: var(--fs-2xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-chip { display: inline-flex; align-items: center; gap: 2px; }
+/* 입력란의 첨부 칩 (11/30 시안 1절 안 B): 글만 자르고 × 는 늘 보인다. 누르면 입력란 위에 펼쳐 보기 */
+.ac-chips .tag.ac-chip { overflow: visible; min-width: 0; }
+.ac-chip.on { background: var(--bg-hover); }
+.ac-chip-open { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.ac-chip-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-chip-x { flex: none; }
+.ac-chip-thumb { flex: none; width: 22px; height: 16px; object-fit: cover; border-radius: var(--r-xs); }
+.ac-chip-pop { position: absolute; left: var(--sp-2); right: var(--sp-2); bottom: calc(100% + var(--sp-1)); z-index: var(--z-menu); display: flex; flex-direction: column; gap: var(--sp-1); max-height: 50vh; overflow: auto; padding: var(--sp-2); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow); font-size: var(--fs-sm); white-space: normal; }
+.ac-chip-pop img { max-width: 100%; max-height: 220px; object-fit: contain; align-self: flex-start; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.ac-chip-pop-path { color: var(--text-3); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.ac-chip-pop-text { color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ac-chip-pop-bar { display: flex; align-items: center; gap: var(--sp-3); }
+.ac-chip-pop-bar .sp { flex: 1; }
 .ac-chip-x { display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: var(--r-xs); background: none; color: var(--text-3); cursor: pointer; }
 .ac-chip-x:hover { background: var(--bg-hover); color: var(--text); }
 .ac-chip-x svg { width: 11px; height: 11px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
@@ -188,11 +203,26 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 /* 세부 패널 (에이전트 화면 오른쪽, 바뀐 곳 · 대화 머리의 세부 패널 아이콘으로 여닫는다. 「>_」는 이 자리를 터미널로 바꾼다) */
 .ac-work { flex: none; width: var(--right-w, 360px); max-width: 50vw; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-3) var(--sp-3); border-left: 1px solid var(--line); background: var(--bg-side); font-size: var(--fs-sm); }
 .ac-work section { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-.ac-work h3 { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text); }
+.ac-work h3 { margin: 0; font-size: var(--t-side-fs); font-weight: var(--t-side-fw); color: var(--t-side-c); }
+.ac-work h3 .muted { font-weight: var(--t-n-fw); color: var(--t-n-c); } /* 절 제목 옆 수 · 덧붙임은 보통 굵기 (11/30) */
 .ac-work-row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ac-work-row .ac-file { flex: 1; }
 .ac-work-row .tag, .ac-work-row .muted { flex: none; white-space: nowrap; font-size: var(--fs-xs); }
 .ac-work .a.ac-file { padding: 0; border: 0; background: none; cursor: pointer; }
+/* 작업 현황 「백그라운드 n」 (AgentJobs.tsx, 11/30 안 A): 줄마다 점 · 종류와 이름 · 걸린 시간 · 멈추기 ×, 둘째 줄은 옅은 글(허락 기다림의 도구 · 명령과 답하기, 명령 줄, 결과 한 줄) */
+.ac-job { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ac-job-main { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; min-height: 22px; }
+.ac-job-main > .g, .ac-job-main > .turn-dot { margin: 0; }
+.ac-job-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-job-kind { color: var(--text-2); }
+.ac-job-time { flex: none; white-space: nowrap; font-size: var(--fs-xs); }
+.ac-job-sub { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; padding-left: calc(var(--sp-2) * 2); font-size: var(--t-meta-fs); color: var(--t-meta-c); }
+.ac-job-what { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-job-what b { font-weight: var(--fw-medium); color: var(--text-2); }
+.ac-job-what.mono, .ac-job-what .mono { font-size: var(--fs-xs); }
+.ac-job-sub .a { flex: none; font-size: var(--fs-xs); }
+.ac-job-more { align-self: flex-start; font-size: var(--fs-xs); }
+.g.ac-job-failed { color: var(--danger); } /* 실패한 일만 빨강 (오류에만 빨강) */
 .ac-perm-name { flex: 1; min-width: 0; }
 .ac-other { flex: none; max-width: 45%; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-usage { margin-top: auto; }
@@ -237,21 +267,11 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 
 /* 사이드바 목록: 이름과 상태 점, 아래 줄에 상태 · 바뀐 파일 · 시각 */
 /* 절 머리(워크벤치 전체 · 프로젝트 · 지식)는 위에 선을 긋고 진하고 굵게: 줄 아래 상태 글(옅고 작음)과 갈린다 (11/19 피드백) */
-.ac-side-h { margin-top: var(--sp-2); border-top: 1px solid var(--line); font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-2); padding: var(--sp-3) var(--sp-2) var(--sp-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-side-h { margin-top: var(--sp-2); border-top: 1px solid var(--line); font-size: var(--t-group-fs); font-weight: var(--t-group-fw); color: var(--t-group-c); padding: var(--sp-3) var(--sp-2) var(--sp-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-line { flex-direction: column; align-items: stretch; gap: 1px; height: auto; padding-top: var(--sp-1); padding-bottom: var(--sp-1); }
 .ac-line-top { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ac-line .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-line-meta { font-size: var(--fs-2xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-.ac-target-box { flex: 0 1 auto; min-width: 0; display: flex; }
-/* 머리줄의 필터 (11/29 안 A, 예전 「☰ 전체 n」 줄): 깔때기 하나. 대상을 고르면 불이 들어오고 옆에 대상 이름(넘치면 …, 전체는 툴팁).
-   메뉴는 상자가 아니라 머리줄(사이드바에서는 sticky, 폰은 phone.css에서 relative)에 붙어 머리줄 폭으로 그 아래에 열린다 */
-.ac-target.named { width: auto; max-width: 8em; min-width: 0; display: inline-flex; align-items: center; gap: var(--sp-1); padding: 0 var(--sp-1); }
-.ac-target.named svg { flex: none; }
-.ac-target.named .label { min-width: 0; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ac-target-menu { left: var(--sp-1); right: var(--sp-1); top: calc(100% + 2px); max-height: 60vh; overflow-y: auto; }
-.ac-target-menu .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ac-target-menu .n { color: var(--text-3); font-size: var(--fs-xs); }
-.ac-target-sep { border: 0; border-top: 1px solid var(--line); margin: var(--sp-1) 0; }
 .ac-list .empty { padding: var(--sp-2); }
 .ac-line-dot { flex: none; width: 10px; display: inline-flex; justify-content: center; }
 .ac-line-dot .g-name { display: none; }
@@ -277,7 +297,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-panel-list { padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
 .ac-panel-list .ac-side-h { padding-left: 0; }
 .ac-panel-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.ac-panel .ac-head { padding: var(--sp-1) var(--sp-2); }
+.ac-panel .ac-head { padding: 0 var(--sp-2); }
 .ac-panel .ac-items { padding: var(--sp-2); }
 .ac-panel .ac-compose { padding: var(--sp-2); }
 /* 새 대화를 패널 아래에 고정 (10/27 17:06) */
@@ -293,7 +313,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 /* 좁은 옆 패널: 제목과 덧붙임 줄이 먼저 자리를 갖고 버튼 묶음은 아래 줄로 내려간다. 덧붙임 글은 조각째 넘기고 한 글자씩 끊지 않는다 (11/29, 전에는 제목이 한 글자 폭으로 줄어 헤더가 패널 높이를 다 썼다) */
 .ac-tab .ac-head { flex-wrap: wrap; }
 .ac-tab .ac-head-what { flex-basis: 220px; }
-.ac-tab .ac-meta > * { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-tab .ac-items > *, .ac-tab .ac-compose > * { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
 .ac-tab .ac-items > .ac-me { width: auto; margin-right: max(0px, calc((100% - 760px) / 2)); }
 
@@ -351,6 +370,18 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-info-list { margin: var(--sp-1) 0 0; display: grid; grid-template-columns: auto 1fr; gap: 2px var(--sp-3); }
 .ac-info-list dt { color: var(--text-3); }
 .ac-info-list dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+/* 값 옆 작은 바깥 단추 (11/30 안 A): PR → GitHub, 작업 폴더 → Finder · 터미널. 값은 줄여 쓰고 단추는 늘 보인다 */
+.ac-info-list dd.ac-info-out { display: flex; align-items: center; gap: 2px; }
+.ac-info-out > .a, .ac-info-out > .ac-file { min-width: 0; margin-right: var(--sp-1); }
+.ac-info-out .icon-btn { flex: none; color: var(--text-3); }
+.ac-info-out .icon-btn:hover { color: var(--text); }
+/* 중앙 새로 시작 (11/30): 모델 · 컨텍스트 막대 아래 「새로 시작」, 넘길 요약 창, 입력란 위 「길어졌어요」 띠(무채색 점) */
+.ac-fresh-row { margin: var(--sp-2) 0; }
+.ac-fresh-text { width: 100%; font-size: var(--fs-sm); line-height: 1.5; }
+.ac-fresh-fail { margin: var(--sp-2) 0 0; color: var(--danger); font-size: var(--fs-sm); }
+.ac-long-dot { flex: none; width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--text-3); }
+.ac-long .a { flex: none; font-size: var(--fs-xs); }
+.ac-long .icon-btn { flex: none; }
 /* 바뀐 곳 파일 줄 오른쪽 「수정 검토 ›」 (10/28 21:39: 버튼 둘이 다른 폭으로 쌓여 정렬이 깨지던 것) */
 .ac-change-review { flex: none; font-size: var(--fs-xs); }
 .ac-info .ac-work-row { justify-content: space-between; }
@@ -379,7 +410,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-pickbar .btn.danger { color: var(--danger); }
 /* 대화 묶음 (10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ 2절): 기록의 질문 · 지시 | 직접 연 대화. 기록 대화가 없으면 머리를 두지 않는다 */
 /* 절 이름은 항목과 같은 크기, 굵게 (두 사이드바의 글꼴 단계, 11/28) */
-.ac-sub-h { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text); padding: var(--sp-2) var(--sp-2) var(--sp-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-sub-h { font-size: var(--t-side-fs); font-weight: var(--t-side-fw); color: var(--t-side-c); padding: var(--sp-2) var(--sp-2) var(--sp-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-sub-h .n { margin-left: var(--sp-1); }
 .ac-panel-list .ac-sub-h { padding-left: 0; }
 /* 기록에 딸린 대화의 맨 위: 맡은 기록 하나와 「기록으로 가기 ›」 */
@@ -392,8 +423,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-record-foot { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); font-size: var(--fs-xs); }
 .ac-record-foot .sp { flex: 1; }
 /* 패널 머리의 아래 줄 (안 A): 묶음 · 상태 · 시각을 한 줄로, 넘치면 줄임표 */
-.ac-meta.compact { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
-.ac-meta.compact > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* 맡은 기록의 답 (기록 보기, 10/28 정정: 기록 화면으로 가지 않고 이 자리에서) */
 .ac-record-answers { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); padding-top: var(--sp-2); border-top: 1px solid var(--line); max-height: 40vh; overflow-y: auto; }
 .ac-record-who { font-size: var(--fs-xs); }
@@ -426,3 +455,19 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-since-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .ac-since-files.all { max-height: 12em; overflow-y: auto; overscroll-behavior: contain; }
 .ac-since-more { font-size: var(--fs-xs); padding: 0; margin-top: 2px; }
+
+/* 입력란 위 답할 카드 (11/30 시안 2절 안 A, AgentAskDock.tsx): 허락 · 계획을 하나씩, 여러 개면 「‹ 1 / 3 ›」 */
+.ac-ask-dock { margin-bottom: var(--sp-2); }
+.ac-ask-dock > .ac-card { box-shadow: var(--shadow-sm); max-height: 50vh; overflow-y: auto; }
+.ac-ask-pager { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
+.ac-ask-sum.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ac-ask-sum.one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-ask-more { align-self: flex-start; font-size: var(--fs-xs); }
+/* 흐름 속 그 자리: 한 줄 */
+.ac-ask-spot { list-style: none; font-size: var(--fs-xs); color: var(--text-2); }
+
+/* 중앙의 변경사항: 하위 대화가 바꾼 것 한 줄씩 (11/30 「구조 통일」, AgentSidePanes.tsx). 누르면 그 하위 대화 */
+.ac-kid-change { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: var(--sp-1) var(--sp-2); border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.ac-kid-change:hover { background: var(--bg-hover); }
+.ac-kid-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-kid-sub { display: flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); }

@@ -18,6 +18,8 @@ export interface MoreItem {
   note?: string
   /** 이 항목 위에 구분선 */
   divider?: boolean
+  /** 바로 앞 체크 항목에 딸린 항목 (넓은 기록 화면 필터의 지시 › 종결 조건 있음, 11/30): 들여 쓴다 */
+  sub?: boolean
   danger?: boolean
   disabled?: boolean
   ui?: string
@@ -47,7 +49,7 @@ function row(it: MoreItem, close: () => void): ReactNode {
   if (it.select) return <SelectRow key={it.label} it={{ ...it, select: it.select }} />
   const role = it.radio ? 'menuitemradio' : it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'
   return <button key={it.label} type="button" role={role} aria-checked={it.checked} data-ui={it.ui} disabled={it.disabled}
-    className={`${it.divider ? 'divided' : ''}${it.danger ? ' danger' : ''}`} onClick={() => { if (it.checked === undefined || it.radio) close(); it.onClick() }}>
+    className={`${it.divider ? 'divided' : ''}${it.danger ? ' danger' : ''}${it.sub ? ' sub' : ''}`} onClick={() => { if (it.checked === undefined || it.radio) close(); it.onClick() }}>
     {it.checked !== undefined && <span className="more-menu-check" aria-hidden>{it.checked ? Icon.check : null}</span>}
     {it.lead && <span className="more-menu-lead" aria-hidden>{it.lead}</span>}<span className="more-menu-label">{it.label}</span>{it.note && <span className="more-menu-note">{it.note}</span>}
   </button>

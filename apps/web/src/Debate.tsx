@@ -14,7 +14,6 @@ import { t } from './i18n'
 import { MemoText } from './memo'
 import { qk } from './queries'
 import { go } from './router'
-import { SideSection } from './SideSection'
 
 /** 계약의 DEBATE_STAGES와 같은 차례 (값을 가져오면 화면 번들에 zod가 들어간다) */
 const DEBATE_STAGES: DebateStage[] = ['answer', 'critique', 'revise', 'sum']
@@ -125,8 +124,8 @@ function SeatRow({ seat, role, onPick, onRemove, disabled }: { seat: DebateSeat;
 }
 
 /** 오른쪽 칸의 토론 설정. 고른 값은 다음 토론의 기본이 된다 */
-/** titled=false: 오른쪽 사이드바 머리줄이 이미 「토론」이라 절 제목을 빼고 덧붙임만 (11/29) */
-export function DebatePanel({ chat, titled = true }: { chat: Chat; titled?: boolean }) {
+/** 토론 대화 「이 대화」 칸의 참가와 토론 설정 (11/30 「구조 통일」: 예전에는 토론 대화의 한 칸 전체) */
+export function DebatePanel({ chat }: { chat: Chat }) {
   const [fail, setFail] = useState<string | null>(null)
   const change = useDebateChange(chat.id, setFail)
   const d = chat.debate
@@ -135,7 +134,9 @@ export function DebatePanel({ chat, titled = true }: { chat: Chat; titled?: bool
   const seats = (s: DebateSeat[]) => void change(() => agentChatsApi.debateSettings(chat.id, { seats: s }))
   const free = AGENT_KINDS.filter((a) => !d.seats.some((s) => s.agent === a))
   return (
-    <SideSection title={titled ? t('토론', 'Debate') : ''} ui="토론 설정" aside={<span className="cb-counts">{t('고른 값은 다음 토론에도', 'Kept for the next debate')}</span>}>
+    // 「이 대화」 칸의 한 절: 다른 절과 같은 제목 모양 (11/30 「구조 통일」)
+    <section data-ui="토론 설정">
+      <h3>{t('참가와 토론 설정', 'Members and debate settings')} <span className="muted">{t('고른 값은 다음 토론에도', 'Kept for the next debate')}</span></h3>
       <div className="room-rule"><span>{t('서로 비판 회수', 'Critique rounds')}</span><Seg value={d.rounds} name={t('서로 비판 회수', 'Critique rounds')} ui="토론 회수" onPick={(n) => void change(() => agentChatsApi.debateSettings(chat.id, { rounds: n }))} options={[0, 1, 2].map((n) => ({ v: n, label: String(n) }))} /></div>
       <label className="room-rule"><span>{t('모두 같은 판정이면 비판 건너뛰기', 'Skip critique when all agree')}</span><input type="checkbox" data-ui="토론 건너뛰기" checked={d.skip} onChange={(e) => void change(() => agentChatsApi.debateSettings(chat.id, { skip: e.target.checked }))} /></label>
       <div className="debate-seats">
@@ -145,7 +146,7 @@ export function DebatePanel({ chat, titled = true }: { chat: Chat; titled?: bool
       </div>
       <span className="muted ac-hint">{t('참가자는 다음 물음부터 바뀝니다. 더 물으면 1단계부터 다시 돕니다', 'Participant changes apply from the next question. Asking more starts again from step 1')}</span>
       {fail && <span className="error-text ac-hint">{fail}</span>}
-    </SideSection>
+    </section>
   )
 }
 

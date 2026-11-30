@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { LIBRARY_RID } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type ChatRow } from './api'
 import { ChatLine, isLive, newChatIn, projectName, useBulkChats, useChatList, useProjects } from './AgentChats'
@@ -7,10 +7,10 @@ import { inBackground, myTurn } from './agentSeen'
 import { CENTRAL_PAGE, CentralLine } from './CentralChat'
 import { t } from './i18n'
 import { Icon } from './icons'
+import type { MoreItem } from './MoreMenu'
 import { go } from './router'
 import { SideTabs } from './SectionToc'
 import { store } from './store'
-import { useDismiss } from './useDismiss'
 
 /**
  * 에이전트 화면 사이드바의 대화 목록 (11/20 시안 1절 추천안, 피드백 09:23 · 00:30):
@@ -58,9 +58,6 @@ export function AgentSide({ id }: { id?: string }) {
   const shown = list.filter((c) => c.archived === archive && inTarget(c))
   const archived = list.filter((c) => c.archived && inTarget(c)).length
 
-  const [menu, setMenu] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  useDismiss(menu, box, () => setMenu(false))
   const newChat = () => { if (at === ALL || at === LIBRARY_RID || (at === APP_RID && !listed?.app)) go({ page: 'agent' }); else newChatIn(at) }
 
   // 여러 개 고르기 (10/28 시안 4절): 목록에서는 보관만, 보관함에서는 복원 · 지우기
@@ -100,27 +97,20 @@ export function AgentSide({ id }: { id?: string }) {
     ...[...new Set(shown.map((c) => c.machine).filter((m): m is string => !!m))].sort().map((m) => [`machine:${m}`, t(`${m}에서`, `On ${m}`), shown.filter((c) => c.machine === m).sort(newest)] as const)].filter(([, , cs]) => cs.length)
 
   const atName = targetName(at, projects)
-  const filterTip = t(`필터 · ${atName}`, `Filter · ${atName}`)
-  // 머리줄 오른쪽: 필터(대상 메뉴, 전체가 아니면 불과 대상 이름) · 여러 개 고르기 · 새 대화 (11/29 안 A, 예전 「☰ 전체 n」 줄)
-  const actions = <>
-    <div className="ac-target-box" ref={box}>
-      <button className={`icon-btn sm ac-target${at !== ALL ? ' on named' : ''}`} data-ui="대화 대상" aria-haspopup="menu" aria-expanded={menu} data-tip={filterTip} aria-label={filterTip} onClick={() => setMenu((v) => !v)}>
-        {Icon.filter}{at !== ALL && <span className="label">{atName}</span>}
-      </button>
-      {menu && <div className="menu ac-target-menu" role="menu" data-ui="대상 메뉴">
-        {targets.map((r, i) => <div key={r}>{(i === 1 || r === LIBRARY_RID || (i > 1 && targets[i - 1] === APP_RID)) && <hr className="ac-target-sep" />}
-          <button role="menuitemradio" aria-checked={r === at} className={r === at ? 'on' : ''} onClick={() => { setTarget(r); setPicked([]); setMenu(false) }}>
-            <span className="label">{targetName(r, projects)}</span><span className="n">{(r === ALL ? live : live.filter((c) => c.rid === r)).length}</span>
-          </button></div>)}
-      </div>}
-    </div>
-    {!!shown.length && !picking && <button className="icon-btn sm" data-ui="대화 여러 개 고르기" data-tip={archive ? t('여러 개 복원 · 삭제', 'Restore or delete several') : t('여러 개 보관', 'Archive several')} aria-label={archive ? t('여러 개 복원 · 삭제', 'Restore or delete several') : t('여러 개 보관', 'Archive several')} onClick={() => setPicking(true)}>{Icon.pick}</button>}
-    <button className="icon-btn sm tip-end" data-ui="새 대화 아이콘" data-tip={t('새 대화', 'New conversation')} aria-label={at === ALL ? t('새 대화', 'New conversation') : t(`${atName}에서 새 대화`, `New conversation in ${atName}`)} aria-current={!id ? 'page' : undefined} onClick={newChat}>{Icon.compose}</button>
-  </>
+  // 머리줄 (11/30 피드백 08:51 시안 2절 안 B): 주 행동 「새 대화」 하나만 보이고, 대상(거르기) · 여러 개 고르기는 맨 끝 ⋯ 안 (아이콘 + 이름).
+  // 대상으로 거르는 중이면 ⋯에 불. 그 전(11/29 안 A)에는 필터 · 고르기 · 새 대화 단추가 나란히 있었다
+  const actions = <button className="icon-btn sm tip-end" data-ui="새 대화 아이콘" data-tip={t('새 대화', 'New conversation')} aria-label={at === ALL ? t('새 대화', 'New conversation') : t(`${atName}에서 새 대화`, `New conversation in ${atName}`)} aria-current={!id ? 'page' : undefined} onClick={newChat}>{Icon.compose}</button>
+  const more: MoreItem[] = [
+    ...targets.map((r, i): MoreItem => ({
+      label: targetName(r, projects), radio: { group: 'target', ui: '대상 메뉴' }, checked: r === at, note: String((r === ALL ? live : live.filter((c) => c.rid === r)).length),
+      divider: i === 1 || r === LIBRARY_RID || (i > 1 && targets[i - 1] === APP_RID), ui: '대화 대상', onClick: () => { setTarget(r); setPicked([]) },
+    })),
+    ...(shown.length && !picking ? [{ label: archive ? t('여러 개 복원 · 삭제', 'Restore or delete several') : t('여러 개 보관', 'Archive several'), lead: Icon.pick, divider: true, ui: '대화 여러 개 고르기', onClick: () => setPicking(true) }] : []),
+  ]
   const states = STATES.filter((s) => byState(s).length)
 
   return (
-    <SideTabs label={t('에이전트', 'Agents')} actions={actions}>
+    <SideTabs label={t('에이전트', 'Agents')} actions={actions} more={more} moreOn={at !== ALL}>
       <div className="set-side ac-list" data-ui="대화 목록">
         {(listed?.app || listed?.chats.some((c) => c.rid === CENTRAL_RID)) && <CentralLine row={listed?.chats.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)} on={id === CENTRAL_PAGE || listed?.chats.some((c) => c.id === id && c.rid === CENTRAL_RID) === true} />}
         {archive && <div className="ac-archive-h" data-ui="보관함 머리">{t('보관함', 'Archive')} {archived}</div>}

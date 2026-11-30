@@ -7,14 +7,17 @@ import { askConfirm } from './askText'
 import { MoreMenu, type MoreItem } from './MoreMenu'
 import { RecordList, type RecordPlaceOf } from './RecordList'
 import { useRecordActions, type RecordWrites } from './useRecordActions'
-import { flatRecords, isDoneRecord, isUserTurnRecord, recordRuns, recordWhen, SIDE_KINDS, sideKindOf, type RecordAt, type SideKind, type SideOrder } from './recordsPanelHelpers'
+import { flatRecords, isDoneRecord, isUserTurnRecord, recordKind, recordRuns, recordWhen, SIDE_KINDS, sideKindOf, wideKindOf, type RecordAt, type SideKind, type SideOrder } from './recordsPanelHelpers'
 import { kindLabel } from './recordLabels'
 import { PLACE_KIND_LABEL, placesOf } from './workRecords'
 import { ApproveConfirmAll } from './TurnGroup'
 
-/** 넓은 기록 화면의 필터에만 더하는 종류 (11/29 결정: 기록 화면도 오른쪽 기록 칸과 같은 목록 하나) */
-export const TASK_KIND = '맡긴 일'
-export type BoardKind = SideKind | typeof TASK_KIND
+/**
+ * 넓은 기록 화면의 필터에만 더하는 종류 「지시」 (11/30 사용자 결정 「안 A」: 맡긴 일을 기록 종류 지시로 합침, 그 전 11/29는 「맡긴 일」).
+ * 지시 기록과 종결 조건이 있는 지시(작업 파일, extra)를 함께 거른다. 오른쪽 기록 칸에는 없다(지시 기록은 질문에)
+ */
+export const INSTRUCTION_KIND = '지시'
+export type BoardKind = SideKind | typeof INSTRUCTION_KIND
 const pickKey = (target: string, id: string) => `${target}\n${id}`
 
 /** 둘째 줄과 목록의 상태. 화면이 들고 있어 바깥에서 고른 종류 · 곳 · 고른 기록에 맞출 수 있다 */
@@ -29,11 +32,13 @@ export function useBoardState(first?: () => { kinds: readonly BoardKind[]; place
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null)
   // 곳 (넓은 화면만): null = 모든 곳
   const [place, setPlace] = useState<string | null>(start?.place ?? null)
-  return { kinds, setKinds, order, setOrder, doneOpen, setDoneOpen, unfolded, setUnfolded, picked, setPicked, place, setPlace }
+  // 지시 › 종결 조건 있음 (넓은 화면만, 11/30): 켜면 지시 중 작업 파일이 있는 것만
+  const [endOnly, setEndOnly] = useState(false)
+  return { kinds, setKinds, order, setOrder, doneOpen, setDoneOpen, unfolded, setUnfolded, picked, setPicked, place, setPlace, endOnly, setEndOnly }
 }
 export type BoardState = ReturnType<typeof useBoardState>
 
-/** 기록이 아닌 줄 (맡긴 일): 시점(숫자만, 앞 14자리)으로 기록 사이에 끼운다 */
+/** 기록이 아닌 줄 (종결 조건이 있는 지시 = 작업 파일): 시점(숫자만, 앞 14자리)으로 기록 사이에 끼운다 */
 export interface BoardRow { key: string; stamp: string; node: ReactNode }
 export interface BoardExtra {
   /** 필터 메뉴의 수: 끝나지 않은 것 */
@@ -64,7 +69,7 @@ export function merge(rows: RecordAt[], extra: BoardRow[], order: SideOrder): It
 /**
  * 기록의 둘째 줄과 목록 하나 (11/28 결정 「목록 하나」): 내가 답할 것, 고정한 것, 나머지, 맨 아래 접힌 완료.
  * 오른쪽 사이드바 기록 칸과 넓은 기록 화면(11/29 결정)이 함께 쓴다. 넓은 화면은 wide로 둘째 줄을 머리 높이로 두고,
- * 필터에 맡긴 일(extra)과 곳(places)을, 줄 끝에 action(＋ 맡기기)을 더한다
+ * 필터에 지시(지시 기록과 종결 조건이 있는 지시 extra)와 곳(places)을, 줄 끝에 action(＋ 맡기기)을 더한다
  */
 /**
  * 필터의 「곳」으로 쓸 수 있는 곳인가: 메모 · 할 일 · 질문 기록이 있는 곳 (하이라이트만 있는 노트는 아님).
@@ -87,16 +92,23 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   listUi: string; emptyText: string
 }) {
   const { kinds, setKinds, order, setOrder, doneOpen, setDoneOpen, unfolded, setUnfolded, picked, setPicked } = state
+  // 지시 종류가 있는 목록(넓은 화면)은 지시 기록을 지시로, 없으면 예전처럼 질문으로 센다
+  const instructions = allKinds.includes(INSTRUCTION_KIND)
+  const kindOf = instructions ? wideKindOf : sideKindOf
+  // 곳을 고르면 작업 파일이 없으니 「종결 조건 있음」은 쓰지 않는다(켜 둔 채 곳을 고르면 지시가 다 숨고 체크도 끌 수 없었다, 11/30 검토)
+  const endOnly = instructions && state.endOnly && state.place === null
+  // 종결 조건 있음이면 지시 기록은 빼고 작업 파일만
+  const recordKinds = useMemo(() => endOnly ? new Set([...kinds].filter((k) => k !== INSTRUCTION_KIND)) : kinds, [endOnly, kinds])
   const placeList = useMemo(() => places ? placesOf(flatRecords(files, new Set(SIDE_KINDS))) : [], [places, files])
   const place = places && isRecordPlace(files, state.place) ? state.place : null
   // 쓸 수 없는 곳(하이라이트만 있는 노트 등)은 받은 뒤 지운다: 입력란도 같은 판정이라 남길 곳이 어긋나지 않는다
   const { setPlace } = state
   useEffect(() => { if (places && ready && state.place && !isRecordPlace(files, state.place)) setPlace(null) }, [places, ready, state.place, files, setPlace])
   const shown = useMemo(() => place ? files.filter((f) => f.target === place) : files, [files, place])
-  const flat = useMemo(() => flatRecords(shown, kinds, order), [shown, kinds, order])
-  const everything = useMemo(() => flatRecords(shown, new Set(SIDE_KINDS)), [shown])
-  const filtered = allKinds.some((k) => !kinds.has(k))
-  const more = extra && kinds.has(TASK_KIND) && !place ? extra : null
+  const flat = useMemo(() => flatRecords(shown, recordKinds, order, kindOf), [shown, recordKinds, order, kindOf])
+  const everything = useMemo(() => flatRecords(shown, new Set(allKinds), 'new', kindOf), [shown, allKinds, kindOf])
+  const filtered = allKinds.some((k) => !kinds.has(k)) || endOnly
+  const more = extra && kinds.has(INSTRUCTION_KIND) && !place ? extra : null
   const above = top && top.count > 0 && !filtered && !place ? top : null
   const turnRows = flat.open.filter((r) => isUserTurnRecord(r.c))
   // 고정한 것은 맡긴 일과 섞지 않고 내 차례 바로 다음에 (flatRecords가 이미 내 차례 · 고정 · 나머지 차례로 둔다)
@@ -155,8 +167,15 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
     if (!await askConfirm({ title: t(`기록 ${deletable.length}개를 지울까요?`, `Delete ${deletable.length} ${deletable.length === 1 ? 'record' : 'records'}?`), hint: t('되돌릴 수 없습니다. 원문과 다른 기록은 남습니다. 답이 달린 기록은 지우지 않고 남깁니다.', 'This cannot be undone. The source text and other records stay. Records with answers are kept.'), ok: t('삭제', 'Delete') })) return
     await runBulk((w, r, hash) => r.c.answers.length ? null : w.remove(r.file.target, r.c.id, hash), (n) => t(`${n}개를 지웠습니다`, `Deleted ${n}`))
   }
-  // 메뉴의 수는 지금 곳에서 보일 것 (곳을 고르면 맡긴 일은 0, 고를 수 없다)
-  const count = (kind: BoardKind) => kind === TASK_KIND ? (place ? 0 : extra?.count ?? 0) : everything.open.filter((r) => sideKindOf(r.c) === kind).length
+  // 메뉴의 수는 지금 곳에서 보일 것 (곳을 고르면 종결 조건이 있는 지시는 0, 고를 수 없다)
+  const taskCount = place ? 0 : extra?.count ?? 0
+  const count = (kind: BoardKind) => everything.open.filter((r) => kindOf(r.c) === kind).length + (kind === INSTRUCTION_KIND ? taskCount : 0)
+  const kindItems: MoreItem[] = allKinds.flatMap((kind) => [
+    { label: kindLabel(kind), checked: kinds.has(kind), note: String(count(kind)), onClick: () => setKinds((current) => { const next = new Set(current); if (!next.delete(kind)) next.add(kind); return next }) },
+    // 지시 아래 「종결 조건 있음」 (11/30 안 A): 맡긴 일 파일이 있는 지시만. 11/29 「종류로 거르기는 필터 메뉴 안의 체크 항목」
+    ...(kind === INSTRUCTION_KIND && extra ? [{ label: t('종결 조건 있음', 'Has completion criteria'), ui: '종결 조건 있음 필터', sub: true, checked: endOnly, note: String(taskCount),
+      disabled: !kinds.has(INSTRUCTION_KIND) || place !== null, onClick: () => state.setEndOnly((v) => !v) }] : []),
+  ])
   const doneExtra = more?.done ?? []
   const doneCount = flat.done.length + doneExtra.length
   const placeItem: MoreItem[] = places ? [{ label: t('곳', 'Place'), ui: '기록 곳', divider: true, onClick: () => undefined, select: {
@@ -176,7 +195,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
       <span className="records-count" data-ui="기록 수">{t(`${openCount}개`, `${openCount}`)}{turns > 0 && <> · <b className="turn">{t(`내 차례 ${turns}`, `Your turn ${turns}`)}</b></>}</span>
       <span className="sp" />
       <MoreMenu small icon={Icon.filter} tip={t('필터', 'Filter')} ui="기록 필터" on={filtered || place !== null} items={[
-        ...allKinds.map((kind) => ({ label: kindLabel(kind), checked: kinds.has(kind), note: String(count(kind)), disabled: kind === TASK_KIND && place !== null, onClick: () => setKinds((current) => { const next = new Set(current); if (!next.delete(kind)) next.add(kind); return next }) })),
+        ...kindItems,
         ...placeItem,
         { label: t('완료한 것도 보기', 'Show done too'), checked: doneOpen, note: String(doneCount), divider: true, onClick: () => setDoneOpen((v) => !v) },
       ]} />
@@ -201,7 +220,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
         {runs(turnRows)}
         {more?.confirm && more.confirm.count > 0 && <div className="record-extra">{more.confirm.node}</div>}
         {runs(pinnedRows)}
-        {/* 마감 순이면 할 일이 먼저 마감대로, 맡긴 일은 할 일이 아닌 기록 사이에 최근 것부터 */}
+        {/* 마감 순이면 할 일이 먼저 마감대로, 종결 조건이 있는 지시는 할 일이 아닌 기록 사이에 최근 것부터 */}
         {order === 'due' ? <>{runs(restRows.filter((r) => r.c.kind === '할 일'))}{items(merge(restRows.filter((r) => r.c.kind !== '할 일'), more?.rest ?? [], order))}</>
           : items(merge(restRows, more?.rest ?? [], order))}
       </div>}
@@ -217,7 +236,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
           const kind = sideKindOf(r.c), at = recordWhen(r.c.id)
           return <button key={k} type="button" className="record-line" data-ui="한 줄 기록" data-ui-item={r.c.body.slice(0, 20)} data-tip={t('펼치기', 'Expand')}
             onClick={() => setUnfolded((v) => new Set(v).add(k))}>
-            <span className="record-marker" aria-hidden>{kind === '질문' ? Icon.ask : kind === '할 일' ? Icon.check : Icon.memo}</span>
+            <span className="record-marker" aria-hidden>{recordKind(r.c) === '지시' ? Icon.send : kind === '질문' ? Icon.ask : kind === '할 일' ? Icon.check : Icon.memo}</span>
             <span className="record-line-text">{r.c.body.replace(/\s+/g, ' ')}</span>
             <span className="record-line-when" title={at.title}>{at.label}</span>
           </button>

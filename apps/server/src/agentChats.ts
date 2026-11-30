@@ -22,7 +22,7 @@ import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { nothingChanged, sinceText } from './agentAskRestore.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
-import { accountForNew, switchAccount } from './claudeAccounts.js'
+import { accountEnv, accountForNew, switchAccount } from './claudeAccounts.js'
 export type { AgentRunner, OneShot, RunEvent, RunInput, ToolDecision, Turn } from './agentRun.js'
 import type { AgentRunner } from './agentRun.js'
 export { Inbox } from './agentInbox.js'
@@ -46,6 +46,14 @@ export class AgentChats extends AgentChatsRun {
   }
   get(id: string): Chat {
     return wireOf(this.must(id))
+  }
+
+  /** 앱 밖에서 이어 보기 (11/30 「이 대화」 기본정보의 Finder · 터미널 단추): 작업 폴더, Claude Code 세션, 그 계정의 환경 변수. 이 컴퓨터의 대화만 */
+  outsideOf(id: string): { dir: string; session?: string; agent: string; running: boolean; env: Record<string, string> } {
+    const c = this.must(id)
+    // 따로 둔 작업 폴더를 치웠으면 저장소 · 설정 폴더로 대신하지 않는다: 엉뚱한 폴더를 열고 그 세션도 찾지 못한다 (11/30 검토). 빈 값이면 라우트가 404
+    const dir = c.worktree && !fs.existsSync(c.worktree) ? '' : this.cwdOf(c)
+    return { dir, ...(c.sessionId && { session: c.sessionId }), agent: c.agent, running: c.state === 'running', env: accountEnv(this.deps.accounts, c) }
   }
 
   work(): WorkState {
@@ -339,6 +347,17 @@ export class AgentChats extends AgentChatsRun {
       return wireOf(c)
     }
     this.aborts.get(id)?.abort()
+    return wireOf(c)
+  }
+
+  /** 백그라운드 일 하나만 멈춘다 (작업 현황의 ×): 대화 차례와 다른 일은 그대로. 끝나면 SDK가 그 일을 stopped로 알린다 */
+  async stopJob(id: string, job: string): Promise<Chat> {
+    const c = this.must(id)
+    const j = c.jobs?.find((x) => x.id === job)
+    if (!j) throw new WorkbenchError(404, t('그런 백그라운드 일이 없습니다', 'No such background job'))
+    const s = this.sessions.get(id)
+    if (j.state !== 'running' || !s?.stopTask) throw new WorkbenchError(409, t('이 일은 지금 멈출 수 없습니다', 'This job cannot be stopped now'))
+    await s.stopTask(job)
     return wireOf(c)
   }
 

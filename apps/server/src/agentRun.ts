@@ -2,6 +2,7 @@
 import type { ChatEffort, ChatMode, ChatModel, ChatWrite, ImageIn, ModelChoice } from '@rw/core/contract/agentChats'
 import type { Inbox } from './agentInbox.js'
 import type { Limits } from './agentLimits.js'
+import type { JobPatch } from './agentJobs.js'
 
 export type ToolDecision = { allow: true } | { allow: false; message: string }
 
@@ -33,8 +34,11 @@ export interface RunInput {
   /** 되돌리기 뒤: sessionId의 이 메시지까지만 이어 새 세션으로 가른다 (그 뒤 대화는 버린다) */
   resumeAt?: string
   /** 실행기가 하던 차례만 끊는 손잡이를 넘긴다 (Claude Code의 Esc). true = 끊겼고 기다리는 지시도 없음 */
-  /** unread = 실행기가 가져갔지만 에이전트가 아직 읽지 않은 지시 (닫힐 때 「다음에 보냄」으로 되돌린다) */ control?: (c: { interrupt(): Promise<boolean>; unread?: () => Turn[] }) => void
-  canUseTool: (tool: string, input: Record<string, unknown>) => Promise<ToolDecision>
+  /** unread = 실행기가 가져갔지만 에이전트가 아직 읽지 않은 지시 (닫힐 때 「다음에 보냄」으로 되돌린다) */
+  /** stopTask = 백그라운드 일 하나만 멈추기 (SDK의 stopTask, 끝나면 그 일의 job 사건이 stopped로 온다) */
+  control?: (c: { interrupt(): Promise<boolean>; unread?: () => Turn[]; stopTask?: (id: string) => Promise<void> }) => void
+  /** from.job = 하위 에이전트 안에서 물은 허락이면 그 백그라운드 일의 id (작업 현황의 「백그라운드」 줄에 허락 기다림으로 보인다) */
+  canUseTool: (tool: string, input: Record<string, unknown>, from?: { job?: string }) => Promise<ToolDecision>
   signal: AbortSignal
 }
 
@@ -49,6 +53,8 @@ export type RunEvent =
   | { type: 'status'; compacting: boolean }
   /** 뒤에서 도는 명령 수가 바뀜 */
   | { type: 'tasks'; count: number }
+  /** 백그라운드 일(하위 에이전트 · 뒤에서 도는 명령 · 모니터) 하나가 시작 · 바뀜 · 끝남 (agentJobs.ts) */
+  | { type: 'job'; id: string; patch: JobPatch }
   /** 쓰는 중인 글 조각 (주 에이전트, 다 쓰면 text가 온다) */
   | { type: 'delta'; text: string }
   /** 생각한 것의 요약 */

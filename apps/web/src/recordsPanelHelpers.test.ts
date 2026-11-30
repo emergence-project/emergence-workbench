@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CommentEntry } from './api/comments'
-import { inSideKinds, flatRecords, todoTalks, recordRuns, classifiedRecordCount, filterRecords, recordDate, recordPdfTab, recordRoute, rebaseRecordEdit, isUserTurnRecord, filterByStatus, sortRecords, recordWhen } from './recordsPanelHelpers'
+import { inSideKinds, flatRecords, todoTalks, recordRuns, classifiedRecordCount, filterRecords, recordDate, recordPdfTab, recordRoute, rebaseRecordEdit, isUserTurnRecord, filterByStatus, sortRecords, recordWhen, wideKindOf } from './recordsPanelHelpers'
 import { normalizeRightMode } from './noteScreen'
 const entry = (kind: CommentEntry['kind'], rest: Partial<CommentEntry> = {}): CommentEntry => ({ id: 'c-20261006-1200', kind, body: 'text', where: '전체', rects: [], state: null, answers: [], ...rest })
 
@@ -125,5 +125,18 @@ describe('user turn records (10/15)', () => {
     expect(isUserTurnRecord({ kind: '질문', state: '대기' })).toBe(false)
     expect(isUserTurnRecord({ kind: '질문', by: 'claude', state: '답함' })).toBe(false)
     expect(isUserTurnRecord({ kind: '메모', by: 'claude', state: null })).toBe(false)
+  })
+})
+
+describe('넓은 기록 화면의 종류 (11/30 안 A: 맡긴 일을 기록 종류 지시로)', () => {
+  const entry = (id: string, kind: CommentEntry['kind']): CommentEntry => ({ id, kind, body: id, where: '전체', rects: [], state: null, answers: [] })
+  const files = [{ target: 'project', title: 'p', hash: 'h', comments: [entry('c-20261009-0900', '지시'), entry('c-20261009-1000', '질문'), entry('c-20261009-1100', '메모')] }]
+  it('지시 기록은 넓은 화면에서 지시, 오른쪽 기록 칸에서는 질문', () => {
+    expect(wideKindOf({ kind: '지시' })).toBe('지시')
+    expect(wideKindOf({ kind: '질문' })).toBe('질문')
+    expect(inSideKinds({ kind: '지시' }, new Set(['질문']))).toBe(true)
+    expect(inSideKinds({ kind: '지시' }, new Set(['질문']), wideKindOf)).toBe(false)
+    expect(flatRecords(files, new Set(['질문']), 'new', wideKindOf).open.map((r) => r.c.kind)).toEqual(['질문'])
+    expect(flatRecords(files, new Set(['지시']), 'new', wideKindOf).open.map((r) => r.c.kind)).toEqual(['지시'])
   })
 })

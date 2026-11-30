@@ -34,7 +34,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
   useNoteSections(scroller, t ? tocOwner : null, t ? `${t.hash}` : '', '.tk-sec > h2')
   const [sendBack, setSendBack] = useState(false)
   const [dialog, setDialog] = useState<TaskDraft | null>(null)
-  if (!t) return <div className="ws-doc"><section className="pane"><p className="empty tk-empty tk-pad">{loaded ? `${tr('맡긴 일을 찾지 못했습니다', 'Delegated task not found')}: workbench/tasks/${id}.md` : error ? tr(`맡긴 일을 읽지 못했습니다: ${error}`, `Could not read delegated work: ${error}`) : tr('불러오는 중…', 'Loading…')}</p></section></div>
+  if (!t) return <div className="ws-doc"><section className="pane"><p className="empty tk-empty tk-pad">{loaded ? `${tr('지시를 찾지 못했습니다', 'Instruction not found')}: workbench/tasks/${id}.md` : error ? tr(`지시 파일을 읽지 못했습니다: ${error}`, `Could not read the instruction file: ${error}`) : tr('불러오는 중…', 'Loading…')}</p></section></div>
   const seconds = () => (Date.now() - opened.current) / 1000
   const judge = (verdict: 'approve' | 'send-back' | 'pause' | 'discard', note?: string) => sendJudgment(rid, t, verdict, { note, seconds: seconds() }, onSaved, reload)
   const canJudge = t.state === 'result' || t.state === 'proposed'
@@ -67,7 +67,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
           <h1 className="tk-rep-title">{t.title}</h1>
           {/* 판단에 쓰는 줄만 (11/30 8c): 프로젝트 · 주제 · 맡긴 날 · 결과 · 파일은 오른쪽 정보 칸(TaskInfo.tsx), 상태 · 맡은 에이전트는 위 툴바 */}
           <dl className="tk-props" aria-label={tr('판단에 쓰는 것', 'For your decision')}>
-            {t.task && <><dt>{tr('맡긴 일', 'Task')}</dt><dd>{t.task}</dd></>}
+            {t.task && <><dt>{tr('작업 내용', 'Task')}</dt><dd>{t.task}</dd></>}
             <dt>{tr('종결 조건', 'Completion criteria')}</dt><dd>{t.endCheck && <b className="tk-pass">{END_CHECK[t.endCheck]}</b>}{t.endCheck && t.endCondition && ' · '}
               {t.endCondition ?? (t.proposal ? <span className="muted">{tr('제안', 'Proposed')}: {t.proposal.endCondition.join(', ')}</span> : <span className="muted">{tr('에이전트가 먼저 제안합니다', 'The agent proposes them first')}</span>)}</dd>
             <dt>{tr('검증', 'Verification')}</dt><dd className="tk-verify">

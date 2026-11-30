@@ -50,7 +50,8 @@ export function FeedbackChat({ e, open }: { e: FeedbackItem; open: boolean }) {
   const lines = part ? linesOf(part.items, e.key) : []
   const line = (l: Line, i: number): ReactNode => l.kind === 'steps'
     ? <li key={i} className="fbc-steps muted">{l.answer !== undefined ? `${t('기록', 'Recorded')} · ${l.answer}` : `${t(`도구 ${l.n}번`, `${l.n} tool use${l.n > 1 ? 's' : ''}`)} · ${l.last}`}</li>
-    : <li key={i} className={l.kind === 'me' ? 'fbc-me' : l.kind === 'error' ? 'error-text' : 'fbc-text'}><MemoText text={l.text} /></li>
+    // 내 지시는 오른쪽 말풍선, 에이전트 글은 상자 없이: 에이전트 대화와 같은 .ac-me · .ac-text (11/30 사용자 결정 안 A)
+    : <li key={i} className={l.kind === 'me' ? 'ac-me' : l.kind === 'error' ? 'error-text' : 'ac-text'}><MemoText text={l.text} /></li>
   return (
     <section className={`fbc${live ? ' fbc-live' : ''}`} data-ui="맡은 대화">
       <div className="fbp-agent fbc-head" data-ui="에이전트 진행">
@@ -59,7 +60,7 @@ export function FeedbackChat({ e, open }: { e: FeedbackItem; open: boolean }) {
         <span className="muted">{t('맡김', 'Handed off')} {localDate(handed).slice(5)} {localTime(handed)}</span>
         {chat.pr && <a className="a" data-ui="대화 PR" href={chat.pr.url} target="_blank" rel="noreferrer">PR #{chat.pr.number}</a>}
         <a className="a" data-ui="대화 보기" href={href({ page: 'agent', id: chat.id })}>{t('대화 보기', 'Open conversation')}</a>
-        {live && <button type="button" className="fb-link" data-ui="대화 멈추기" onClick={stop}>{t('멈추기', 'Stop')}</button>}
+        {live && <button type="button" className="a" data-ui="대화 멈추기" onClick={stop}>{t('멈추기', 'Stop')}</button>}
         {bundle && <span className="muted">{t(`묶음 ${bundle.length}건 중 이 항목 몫`, `This item's part of ${bundle.length} bundled`)}</span>}
         {error && <span className="error-text fbp-agent-error">{error}</span>}
       </div>

@@ -7,6 +7,8 @@ export type { GoogleEvent, GoogleStatus, GoogleSync, SyncedResearch } from '@rw/
 export const googleApi = {
   status: () => req('/api/google').then((r) => json<GoogleStatus>(r)),
   setClient: (clientId: string, clientSecret: string) => req('/api/google/client', send('PUT', { clientId, clientSecret })).then((r) => json<GoogleStatus>(r)),
+  /** 직접 만든 클라이언트를 지운다 (설치판의 공용 클라이언트로 돌아간다) */
+  removeClient: () => req('/api/google/client', { method: 'DELETE' }).then((r) => json<GoogleStatus>(r)),
   /** 구글 로그인 화면으로 간다 (서버가 돌려보냄). 끝나면 returnTo로 돌아온다 */
   connectUrl: (returnTo = '/#/settings') => `/api/google/connect?return=${enc(returnTo)}`,
   disconnect: () => req('/api/google/disconnect', { method: 'POST' }).then((r) => json<GoogleStatus>(r)),

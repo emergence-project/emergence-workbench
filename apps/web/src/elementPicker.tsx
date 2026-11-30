@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { uiShown } from './uiNames'
 import { t } from './i18n'
+import { Icon } from './icons'
+import type { Attach } from './api'
 
 /**
  * 화면 부위 고르기: 피드백 모드, 기록의 가리키기, 대화에 화면 요소 붙이기가 함께 쓴다 (한 곳을 고치면 셋 다 바뀌게).
@@ -116,4 +118,63 @@ export function ElementPicker({ title, hint, skip, onPick, onCancel }: { title: 
       <button className="btn sm" onClick={onCancel}>{t('취소', 'Cancel')}</button>
     </div>
   </>, document.body)
+}
+
+/** 고른 뒤 보낼 곳 (11/30 시안 2절 안 A 「고르기 하나, 고른 뒤 보낼 곳」): 열린 대화에 붙이기 · 피드백으로 남기기 */
+export type PickDest = 'chat' | 'feedback'
+/** 대화 입력란에서 고른 부위를 피드백으로 남기라는 알림 (App.tsx가 그 부위로 피드백 모드를 연다) */
+export const PICK_TO_FEEDBACK = 'rw-pick-to-feedback'
+export interface PickToFeedback { path: string; snippet: string; x: number; y: number; route: string }
+
+/**
+ * 고른 자리 옆의 작은 메뉴: 들어온 곳(first)이 첫 줄이고 Enter로 고른다. F는 피드백, Esc는 그만두기.
+ * chat이 거짓이면(붙일 대화 입력란이 없는 화면) 「대화에 붙이기」는 흐리다
+ */
+export function PickSendMenu({ at, first, chat, onChoose, onCancel }: { at: { x: number; y: number }; first: PickDest; chat: boolean; onChoose(d: PickDest): void; onCancel(): void }) {
+  const box = useRef<HTMLDivElement>(null)
+  const order: PickDest[] = first === 'chat' ? ['chat', 'feedback'] : ['feedback', 'chat']
+  const pick = (d: PickDest) => { if (d === 'chat' && !chat) return; onChoose(d) }
+  const ok = useRef({ pick, onCancel, first })
+  ok.current = { pick, onCancel, first }
+  useEffect(() => {
+    box.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ok.current.onCancel() }
+      else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); ok.current.pick('feedback') }
+    }
+    const outside = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) ok.current.onCancel() }
+    window.addEventListener('keydown', key, true)
+    window.addEventListener('pointerdown', outside, true)
+    return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('pointerdown', outside, true) }
+  }, [])
+  const name: Record<PickDest, string> = { chat: t('열린 대화에 붙이기', 'Attach to the open chat'), feedback: t('피드백으로 남기기', 'Leave as feedback') }
+  const keyOf: Record<PickDest, string> = { chat: first === 'chat' ? '↵' : '', feedback: first === 'feedback' ? '↵ · F' : 'F' }
+  return createPortal(
+    <div ref={box} className="menu pick-send" data-picker-ui data-feedback-ui role="menu" data-ui="보낼 곳 메뉴" style={{ left: Math.max(8, Math.min(at.x + 8, innerWidth - 248)), top: Math.max(8, Math.min(at.y + 8, innerHeight - 120)) }}>
+      <div className="pick-send-h muted">{t('이 부위를', 'Send this part')}</div>
+      {order.map((d) => (
+        <button key={d} role="menuitem" disabled={d === 'chat' && !chat} data-tip={d === 'chat' && !chat ? t('이 화면에는 붙일 대화 입력란이 없습니다', 'No chat input on this screen') : undefined} onClick={() => pick(d)}>
+          {d === 'chat' ? Icon.comment : Icon.feedback}<span>{name[d]}</span><span className="muted pick-send-k">{keyOf[d]}</span>
+        </button>
+      ))}
+    </div>, document.body)
+}
+
+/** 고른 부위를 대화 첨부 하나로: 경로 한 줄 + 요소 글 200자 (11/30 댓글 「입력 context는 concise」, 대화 입력란 · 피드백 모드가 함께 쓴다) */
+export function elementAttach(p: Pick<Picked, 'path' | 'snippet'>, ref = location.hash || '#/'): Attach {
+  const text = p.snippet ? `${p.path}\n${p.snippet.replace(/\s+/g, ' ').trim().slice(0, 200)}` : p.path
+  return { kind: 'element', ref: ref.slice(0, 400), label: uiShown(p.path).split(' › ').pop()!.slice(0, 200), text }
+}
+
+/** App: 대화 입력란에서 「피드백으로 남기기」를 고른 부위를 받아 피드백 모드를 그 부위로 연다 (open). 돌려주는 값은 그 부위와 지우기 */
+export function usePickToFeedback(open: () => void): [PickToFeedback | undefined, () => void] {
+  const [at, setAt] = useState<PickToFeedback | undefined>()
+  const opener = useRef(open)
+  opener.current = open
+  useEffect(() => {
+    const on = (e: Event) => { if (e instanceof CustomEvent) { setAt(e.detail); opener.current() } }
+    window.addEventListener(PICK_TO_FEEDBACK, on)
+    return () => window.removeEventListener(PICK_TO_FEEDBACK, on)
+  }, [])
+  return [at, () => setAt(undefined)]
 }

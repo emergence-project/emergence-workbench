@@ -2,8 +2,8 @@
 import { enc, json, req, send } from './http'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/agentChats.ts)
-import type { AgentKind, AskAnswer, Chat, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState } from '@rw/core/contract/agentChats'
-export type { AgentKind, Reviewer, CentralKid, RoomMember, RoomPerm, RoomRules, RoomState, CentralMemo, CentralState, AskAnswer, Attach, AttachKind, Chat, ChatEffort, ChatItem, ChatMessageBody, ChatMode, ChatModel, ChatRow, ChatScope, ChatSettings, ChatState, ChatWrite, ImageIn, ModelChoice, NewChatBody, Todo, WorkState } from '@rw/core/contract/agentChats'
+import type { AgentKind, AskAnswer, Chat, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft } from '@rw/core/contract/agentChats'
+export type { AgentKind, Reviewer, CentralKid, ChatJob, RoomMember, RoomPerm, RoomRules, RoomState, CentralMemo, CentralState, AskAnswer, Attach, AttachKind, Chat, ChatEffort, ChatItem, ChatMessageBody, ChatMode, ChatModel, ChatRow, ChatScope, ChatSettings, ChatState, ChatWrite, ImageIn, ModelChoice, NewChatBody, Todo, WorkState } from '@rw/core/contract/agentChats'
 
 /** 앱 고치기 대화의 rid (계약의 APP_RID와 같은 값. 값을 가져오면 화면 번들에 zod가 들어가서 여기 다시 적는다) */
 export const APP_RID = '_app'
@@ -34,6 +34,9 @@ export const agentChatsApi = {
   create: (body: NewChatBody) => req(base, send('POST', body)).then(one),
   /** 중앙 대화 id와 하위 대화 (11/16) */
   central: () => req('/api/agent-central').then((r) => json<CentralState>(r)),
+  /** 중앙 새로 시작 (11/30): 넘길 요약 초안, 그리고 고친 요약으로 새 중앙을 열고 옛 중앙(from)을 보관 */
+  freshDraft: () => req('/api/agent-central/fresh').then((r) => json<CentralFreshDraft>(r)),
+  freshStart: (from: string, text: string) => req('/api/agent-central/fresh', send('POST', { from, text })).then(one),
   /** 중앙 메모: 사용자가 정한 오래 갈 사실 (11/16 시안 §6) */
   memo: () => req('/api/agent-central/memo').then((r) => json<CentralMemo>(r)),
   setMemo: (text: string) => req('/api/agent-central/memo', send('POST', { text })).then((r) => json<CentralMemo>(r)),
@@ -71,8 +74,13 @@ export const agentChatsApi = {
   recordDraft: (id: string, place: string) => req(`${base}/${enc(id)}/record-draft`, send('POST', { place })).then((r) => json<RecordDraft>(r)),
   archive: (id: string, archived: boolean) => req(`${base}/${enc(id)}/archive`, send('POST', { archived })).then(one),
   stop: (id: string) => req(`${base}/${enc(id)}/stop`, send('POST', {})).then(one),
+  /** 백그라운드 일 하나만 멈추기 (작업 현황 「백그라운드」 줄의 ×) */
+  stopJob: (id: string, job: string) => req(`${base}/${enc(id)}/jobs/${enc(job)}/stop`, send('POST', {})).then(one),
   remove: (id: string) => req(`${base}/${enc(id)}`, { method: 'DELETE' }).then((r) => json<ChatDeleted>(r)),
   work: () => req('/api/agent-work').then((r) => json<WorkState>(r)),
+  /** 앱 밖에서 이어 보기 (11/30): 작업 폴더를 Finder에서 · 맥 터미널에서 그 세션을 claude --resume으로. 이 컴퓨터의 화면만 */
+  reveal: (id: string) => req(`${base}/${enc(id)}/reveal`, send('POST', {})).then((r) => json<ChatOutside>(r)),
+  terminal: (id: string) => req(`${base}/${enc(id)}/terminal`, send('POST', {})).then((r) => json<ChatOutside>(r)),
   /** 피드백 하나를 새 앱 고치기 대화에 맡긴다 (같은 항목은 한 대화만) */
   handOff: (key: string) => req('/api/feedback/hand-off', send('POST', { key })).then(one),
 }

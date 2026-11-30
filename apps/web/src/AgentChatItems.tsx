@@ -1,34 +1,30 @@
 /** 에이전트 대화의 항목들: 계획 · 허락 카드 · 할 일 · 바뀐 파일 줄 · 대화 머리 (AgentChats.tsx에서 나눔) */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { LIBRARY_RID } from '@rw/core'
-import { agentChatsApi, api, APP_RID, CENTRAL_RID, type AskAnswer, type Attach, type Chat, type ChatItem, type ChatMode, type Todo } from './api'
+import { useQueryClient } from '@tanstack/react-query'
+import { agentChatsApi, APP_RID, CENTRAL_RID, type AskAnswer, type Attach, type Chat, type ChatItem, type ChatMode, type Todo } from './api'
 import { useCmdEnter } from './cmdEnter'
-import { relativeTime } from './format'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { MemoText } from './memo'
 import { Mockups } from './Mockups'
 import { qk } from './queries'
-import { go, href } from './router'
+import { go } from './router'
 import { StatusDot } from './StatusDot'
 import { secondsName } from './WorkLog'
 import { asksMe, inBackground, shownState } from './agentSeen'
 import { useDismiss } from './useDismiss'
 import { Changes, openChangeFile } from './AgentChanges'
 import { InlineEdits } from './InlineEdits'
-import { scopeName } from './AgentProjectPick'
 import { RestoredLine, unchanged } from './AgentAskRestored'
-import { isClaude } from './AgentPick'
 import { ReviewButton, ReviewCard } from './AgentReview'
 import { CentralBoardButton } from './CentralChat'
 import { HostWho, hostWhoAt, MemberItem, RoomItem } from './CentralRoom'
 import { DebateEnd, DebateLine, DebateMember } from './Debate'
 import { ATTACH_NAME, TRUST_NAME, type Fill } from './ChatComposer'
-import { useChatAccount } from './ClaudeAccountsSettings'
 import { contextName, tokensName } from './agentTokens'
 import { UsageCard } from './AgentUsageCard'
-import { errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, useProjects, projectName, chatGroupName, TitleInput, useChatActions } from './AgentChatParts'
+import { ChatBasic } from './AgentChatInfo'
+import { errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions } from './AgentChatParts'
 
 // ---------- 대화 줄들 ----------
 // 생각 · 도구 묶음은 대화에 「과정 n」 한 줄로 접어 두고, 누르면 그 자리에서 펼친다 (WorkLog.tsx, 11/20)
@@ -106,19 +102,42 @@ const ALWAYS_NAME: Partial<Record<NonNullable<Ask['does']>, string>> = {
 const alwaysName = (it: Ask) => (it.does && ALWAYS_NAME[it.does]) || (it.does === 'run' ? t('네, 이 대화에서 이 프로그램은 늘', 'Yes, always for this program here') : t('네, 이 대화에서 이것은 늘', 'Yes, always for this in this conversation'))
 const DOES_NAME: Record<NonNullable<Ask['does']>, string> = { read: t('읽기', 'Read'), edit: t('편집', 'Edit'), delete: t('삭제', 'Delete'), run: t('실행', 'Run'), web: t('웹 보기', 'Web'), outside: t('외부', 'Outside') }
 
-function AskCard({ chat, it, onError }: { chat: Chat; it: Ask; onError(m: string): void }) {
+/** 아직 답할 카드 (답하지 않았고 멈추지도 않음) */
+export const askPending = (it: ChatItem): it is Ask => it.kind === 'ask' && !it.answer && !it.expired
+/** 흐름 속 그 자리 줄을 누르면 입력란 위 카드를 그 카드로 넘긴다 */
+export const ASK_FOCUS = 'rw-ask-focus'
+
+/** 흐름 속 답할 카드의 자리: 한 줄, 누르면 입력란 위 카드로 */
+function AskSpot({ it }: { it: Ask }) {
+  return (
+    <li className="ac-ask-spot" data-ui="답할 카드 자리">
+      <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: it.id }))}>
+        <span className="turn-dot" aria-hidden />
+        <span className="ac-bar-text">{it.plan !== undefined ? t('계획', 'Plan') : t('허락이 필요합니다', 'Approval needed')}{it.does && ` · ${DOES_NAME[it.does]}`}{it.plan === undefined && ` · ${it.tool}`}</span>
+        <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
+      </button>
+    </li>
+  )
+}
+
+/** 카드 자리: 대화 줄(li) 또는 입력란 위 답할 카드(div, AgentAskDock.tsx). pager는 머리 오른쪽 「‹ 1 / 3 ›」 */
+interface CardProps { chat: Chat; it: Ask; onError(m: string): void; dock?: boolean; pager?: ReactNode }
+
+export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
   const { busy, answer } = useAnswer(chat, it.id, onError)
+  const Tag = dock ? 'div' : 'li'
   // 앱이 다시 켜진 뒤의 카드: 바뀐 것이 있거나 아직 세는 중이면 「늘」을 숨기고, 허락은 에이전트가 바뀐 것을 보고 다시 판단한다
   const changed = !!it.restored && !unchanged(it.since)
   return (
-    <li className={`ac-card ac-ask${it.answer ? ' done' : ' wait'}`} data-ui="허락 카드">
+    <Tag className={`ac-card ac-ask${it.answer ? ' done' : ' wait'}`} data-ui="허락 카드">
       <div className="ac-card-head">
         {!it.answer && <span className="turn-dot" aria-hidden />}
         <b>{it.answer ? answeredName(it) : t('허락이 필요합니다', 'Approval needed')}</b>
         {it.does && <span className="tag">{DOES_NAME[it.does]}</span>}
         <span className="ac-tool mono">{it.tool}</span>
+        {pager}
       </div>
-      <code className="ac-ask-sum">{it.summary}</code>
+      {it.answer ? <code className="ac-ask-sum one" title={it.summary}>{it.summary}</code> : <AskSummary text={it.summary} />}
       {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
       {!it.answer && <RestoredLine it={it} />}
       {!it.answer && (
@@ -130,20 +149,33 @@ function AskCard({ chat, it, onError }: { chat: Chat; it: Ask; onError(m: string
           ]}
           say={{ label: t('아니요, 다르게 하라고 말하기', 'No, tell it what to do instead'), placeholder: t('어떻게 하라고 할까요? (비워 두면 그냥 거절)', 'What should it do instead? (empty = just decline)'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
       )}
-    </li>
+    </Tag>
   )
 }
 
+/** 답할 카드의 명령: 세 줄까지, 길면 「전문 보기 · n줄」로 펼침 (11/30 시안 2절: 긴 히어독이 화면을 다 쓰지 않게) */
+function AskSummary({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  const lines = text.split('\n').length
+  const long = lines > 3 || text.length > 240
+  return <>
+    <code className={`ac-ask-sum${long && !open ? ' clamp' : ''}`}>{text}</code>
+    {long && <button className="a ac-ask-more" data-ui="명령 전문 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('접기', 'Collapse') : t(`전문 보기 · ${lines}줄`, `Show all · ${lines} line${lines > 1 ? 's' : ''}`)}</button>}
+  </>
+}
+
 /** 계획 먼저: 에이전트가 보인 계획. 승인할 때 이어 갈 맡기는 정도(고치기 바로 · 수동)를 함께 고른다 */
-function PlanCard({ chat, it, onError }: { chat: Chat; it: Ask; onError(m: string): void }) {
+export function PlanCard({ chat, it, onError, dock, pager }: CardProps) {
   const { busy, answer } = useAnswer(chat, it.id, onError)
+  const Tag = dock ? 'div' : 'li'
   return (
-    <li className={`ac-card ac-plan${it.answer ? ' done' : ' wait'}`} data-ui="계획 카드">
+    <Tag className={`ac-card ac-plan${it.answer ? ' done' : ' wait'}`} data-ui="계획 카드">
       <div className="ac-card-head">
         {!it.answer && <span className="turn-dot" aria-hidden />}
         <b>{it.answer ? answeredName(it) : t('계획', 'Plan')}</b>
         <span className="sp" />
         <CopyButton text={it.plan ?? ''} />
+        {pager}
       </div>
       <MemoText text={it.plan ?? ''} />
       {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
@@ -158,7 +190,7 @@ function PlanCard({ chat, it, onError }: { chat: Chat; it: Ask; onError(m: strin
           ]}
           say={{ label: t('아니요, 이렇게 바꿔서…', 'No, change it like this…'), placeholder: t('계획에서 무엇을 바꿀까요?', 'What should change in the plan?'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
       </>}
-    </li>
+    </Tag>
   )
 }
 
@@ -224,7 +256,7 @@ function AttachChips({ attach, images, names }: { attach?: Attach[]; images?: nu
   )
 }
 
-export function ItemView({ chat, it, who, onError, onChanges, onRewind, onPass }: { chat: Chat; it: Exclude<ChatItem, { kind: 'step' | 'think' }>; who?: ReturnType<typeof hostWhoAt>; onError(m: string): void; onChanges?(): void; onRewind?(point: string): void; onPass?(text: string): void }) {
+export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, onPass }: { chat: Chat; it: Exclude<ChatItem, { kind: 'step' | 'think' }>; who?: ReturnType<typeof hostWhoAt>; docked?: boolean; onError(m: string): void; onChanges?(): void; onRewind?(point: string): void; onPass?(text: string): void }) {
   const when = new Date(it.at).toLocaleString()
   switch (it.kind) {
     // 중앙을 저절로 깨운 알림은 옅은 한 줄 (11/19: 진행은 작업 현황에서 보고, 대화에는 짧게)
@@ -238,7 +270,8 @@ export function ItemView({ chat, it, who, onError, onChanges, onRewind, onPass }
       </li>
     )
     case 'text': return <li className={`ac-text${it.sub ? ' sub' : ''}`} data-ui="에이전트 글" title={when}>{who && <HostWho votes={who} />}{it.sub && <span className="muted ac-hint">{t('하위 에이전트', 'Subagent')}</span>}<MemoText text={it.text} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></li>
-    case 'ask': return it.plan !== undefined ? <PlanCard chat={chat} it={it} onError={onError} /> : <AskCard chat={chat} it={it} onError={onError} />
+    // 답할 카드는 입력란 위(AgentAskDock.tsx)에서 답하고, 이 자리에는 한 줄만 (11/30 시안 2절 안 A)
+    case 'ask': return docked && askPending(it) ? <AskSpot it={it} /> : it.plan !== undefined ? <PlanCard chat={chat} it={it} onError={onError} /> : <AskCard chat={chat} it={it} onError={onError} />
     case 'todos': return null
     case 'edit': return <EditLine chat={chat} it={it} onChanges={onChanges} />
     case 'blocked': return <li className="ac-note" data-ui="막은 일"><span className="ac-tool mono">{it.tool}</span><span>{t('막음', 'Blocked')} · {it.reason}</span></li>
@@ -269,7 +302,11 @@ export function ItemView({ chat, it, who, onError, onChanges, onRewind, onPass }
 
 // ---------- 대화 하나 ----------
 
-/** 대화의 머리: 상태 점 · 이름, 아래 줄 프로젝트 · 범위(좁으면 묶음 · 상태 · 시각) · 쓰는 계정, 오른쪽 +n −n 바뀐 곳 · 검토 · ⋯(보관 · 지우기) */
+/**
+ * 대화의 머리: 한 줄 머리줄(36px, 옆 칸 머리줄과 아래 선이 한 줄) ‹ · 상태 점 · 이름, 오른쪽 +n −n 바뀐 곳 · 검토 · ⋯(보관 · 지우기).
+ * 예전 둘째 줄(프로젝트 · 범위 · PR · 컴퓨터 · 계정 · 컨텍스트)은 오른쪽 사이드바 「이 대화」의 기본정보로 옮겼다(11/30 시안 chat-screen 1절 안 C).
+ * 오른쪽 사이드바 패널(compact)은 그 칸이 없어 ⓘ 로 같은 기본정보를 머리 아래에 펼친다
+ */
 export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onError, compact = false, tools, onRecord }: {
   chat: Chat
   onBack?(): void
@@ -287,12 +324,10 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
   onError(m: string): void
 }) {
   const client = useQueryClient()
-  const projects = useProjects()
-  const topics = useQuery({ queryKey: qk.topics(chat.rid), queryFn: () => api.research(chat.rid).topics(), enabled: chat.scope.kind === 'topic' }).data
-  const project = projectName(chat.rid, projects)
   const live = isLive(chat.state)
   const actions = useChatActions(chat.id)
   const [renaming, setRenaming] = useState(false)
+  const [info, setInfo] = useState(false)
   const remove = async () => { if (await actions.remove()) onDeleted() }
   const archive = async (v: boolean) => {
     try {
@@ -302,10 +337,6 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
     } catch (e) { onError(errorOf(e)) }
   }
   const [added, removed] = chat.items.reduce(([a, r], i) => (i.kind === 'edit' ? [a + i.added, r + i.removed] : [a, r]), [0, 0])
-  // 맥락 크기는 늘 보이게 (세부는 작업 패널의 사용량). 요약하는 선(compactAt)을 넘으면 앞 내용을 요약한다
-  const results = chat.items.filter((i): i is Extract<ChatItem, { kind: 'result' }> => i.kind === 'result')
-  const context = [...results].reverse().find((r) => r.context)?.context
-  const cost = results.reduce((s, r) => s + (r.cost ?? 0), 0)
   // 사용자 차례는 서버가 준 wait · asks로 (예전에는 늘 wait를 넘겨, 끝난 대화도 기다리는 이름으로 보였다). 이름은 「사용자 대기」 하나, 툴팁에 기다리는 것
   const sname = stateName(chat)
   const tip = [sname, waitLine(chat.waiting)].filter(Boolean).join(' · ')
@@ -313,10 +344,7 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
   const shown = shownState(chat)
   const mark = asksMe(chat) ? <span className="turn-dot" role="img" aria-label={tip} title={tip} />
     : shown === 'running' || shown === 'waiting' || shown === 'error' ? <ChatStateMark state={shown} name={!compact && inBackground(chat) ? STATE_NAME.running : tip} /> : null
-  // 쓰는 계정은 둘째 줄 끝 (11/30 화면 결정 2c A). 모르면 숨김
-  const account = useChatAccount(chat)
-  const accountTag = account && <><span>·</span><span className="ac-meta-account" data-ui="대화 계정" title={[account.email, account.plan].filter(Boolean).join(' · ') || undefined}>{account.name}</span></>
-  return (
+  return (<>
     <div className="ac-head" data-ui="대화 헤더">
       {onBack && <button className="icon-btn sm" data-ui="대화 목록으로" data-tip={t('대화 목록', 'Conversations')} aria-label={t('대화 목록으로', 'Back to conversations')} onClick={onBack}>{Icon.back}</button>}
       <div className="ac-head-what">
@@ -325,19 +353,6 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
           {renaming ? <TitleInput value={chat.title} onDone={(v) => { setRenaming(false); if (v !== null) void actions.rename(v) }} />
             : <div className="ac-title" title={chat.title}>{chat.title}</div>}
         </div>
-        {compact ? <div className="ac-meta compact" data-ui="대화 묶음 줄">
-          <span className="ac-meta-who">{chat.rid === APP_RID ? project : chatGroupName(chat)}</span><span className="sp" />
-          <span>{sname} · {relativeTime(Date.parse(chat.updated))}</span>{accountTag}
-          {chat.archived && <span className="tag">{chat.machine ?? t('보관함', 'Archived')}</span>}
-        </div> : <div className="ac-meta">
-          {chat.parent && <><button className="a" data-ui="중앙 작업 현황으로" data-tip={t('중앙의 작업 현황에서 다른 맡긴 일과 함께 보기', 'See it with the other handed-off work in Central')} onClick={() => go({ page: 'agent', id: chat.parent })}>{t('‹ 중앙 · 작업 현황', '‹ Central · work status')}</button><span>·</span></>}
-          {/* 중앙 대화는 제목이 이미 「중앙」이라 프로젝트 이름(중앙)을 다시 적지 않는다 (11/29) */}
-          {chat.rid === CENTRAL_RID ? null : chat.rid === APP_RID || chat.rid === LIBRARY_RID ? <span>{project}</span> : <button className="a" data-ui="대화 프로젝트" onClick={() => go({ page: 'overview', rid: chat.rid })}>{project}</button>}
-          {chat.rid !== CENTRAL_RID && <span>·</span>}<span>{scopeName(chat.scope, topics)}</span>
-          {chat.pr && <><span>·</span><a className="a" data-ui="대화 PR" href={chat.pr.url} target="_blank" rel="noreferrer">PR #{chat.pr.number}</a></>}
-          {context && <><span>·</span><span data-ui="대화 맥락" title={[isClaude(chat.agent) ? t(`지금 에이전트가 들고 있는 앞 내용의 크기. ${tokensName(context.compactAt ?? context.window)}쯤 되면 앞 내용을 요약해 줄입니다`, `How much earlier conversation the agent holds. Around ${tokensName(context.compactAt ?? context.window)} it is summarized`) : t('지금 에이전트가 들고 있는 앞 내용의 크기 (에이전트가 알려 준 값)', 'How much earlier conversation the agent holds (as the agent reports it)'), cost > 0 ? costName(cost) : ''].filter(Boolean).join('\n')}>{t('컨텍스트', 'Context')} {contextName(context)}</span></>}{inBackground(chat) && <><span>·</span><span data-ui="대화 백그라운드 명령">{t(`백그라운드 명령 ${chat.tasks}개`, `${chat.tasks} background command${chat.tasks! > 1 ? 's' : ''}`)}</span></>}{accountTag}
-          {chat.archived && <span className="tag">{chat.machine ?? t('보관함', 'Archived')}</span>}
-        </div>}
       </div>
       {/* 차례가 끝난 것은 해결이 아니다: 사용자가 해결로 보면 동그라미 체크로 보관함에 넣는다 (11/23 피드백 시안 chat-resolve-circle 1, 토론의 「토론 끝내기」와 같은 자리) */}
       {chat.state === 'idle' && !chat.tasks && !chat.archived && !chat.machine && !chat.debate && chat.rid !== CENTRAL_RID && (
@@ -351,9 +366,11 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
       )}
       {chat.rid === CENTRAL_RID && !compact && <CentralBoardButton narrowOnly={!!pane} />}{!compact && !chat.machine && <DebateEnd chat={chat} onError={onError} />}
       {!chat.machine && !onPane && <ReviewButton chat={chat} onError={onError} />}{tools}
+      {compact && <button className={`icon-btn sm${info ? ' on' : ''}`} data-ui="대화 기본정보 단추" data-tip={t('이 대화의 기본정보', 'Basic info of this conversation')} aria-label={t('기본정보', 'Basic info')} aria-pressed={info} onClick={() => setInfo(!info)}>{Icon.info}</button>}
       {!chat.machine && <HeadMore live={live} archived={!!chat.archived} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onRemove={() => void remove()} onRecord={onRecord} />}
     </div>
-  )
+    {compact && info && <div className="ac-head-info" data-ui="대화 기본정보 펼침"><ChatBasic chat={chat} /></div>}
+  </>)
 }
 
 function HeadMore({ live, archived, onRename, onArchive, onRemove, onRecord }: { live: boolean; archived: boolean; onRename(): void; onArchive(v: boolean): void; onRemove(): void; onRecord?(): void }) {

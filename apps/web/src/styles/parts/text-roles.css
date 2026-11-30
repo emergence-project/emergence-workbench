@@ -1,0 +1,11 @@
+/* 글 역할 일곱 (11/30 사용자 결정 「글 역할 통일」 안 A, 값은 tokens.css의 --t-*).
+   화면 코드는 글자 크기 · 굵기 · 색을 따로 고르지 않고 이 클래스(또는 CSS 안에서는 --t-* 토큰)를 쓴다.
+   사용자 조절은 설정의 「글자 크기」 배율 하나가 일곱을 함께 키운다(역할마다 고르기는 소개 › 앞으로) */
+.t-page { font-size: var(--t-page-fs); font-weight: var(--t-page-fw); color: var(--t-page-c); }
+.t-sec { font-size: var(--t-sec-fs); font-weight: var(--t-sec-fw); color: var(--t-sec-c); }
+.t-side { font-size: var(--t-side-fs); font-weight: var(--t-side-fw); color: var(--t-side-c); }
+.t-group { font-size: var(--t-group-fs); font-weight: var(--t-group-fw); color: var(--t-group-c); }
+.t-body { font-size: var(--t-body-fs); font-weight: var(--t-body-fw); color: var(--t-body-c); }
+.t-meta { font-size: var(--t-meta-fs); font-weight: var(--t-meta-fw); color: var(--t-meta-c); }
+/* 제목 옆 수 · 덧붙임: 크기는 그 제목 그대로, 보통 굵기 · 옅은 색 */
+.t-n { font-weight: var(--t-n-fw); color: var(--t-n-c); }

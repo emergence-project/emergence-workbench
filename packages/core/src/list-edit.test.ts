@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { listKey } from './list-edit.js'
+import { bulletOnSpace, bulletsToMarkdown, listKey } from './list-edit.js'
 
 /** "|"를 커서 자리로 쓴다 */
 const at = (s: string) => ({ value: s.replace('|', ''), pos: s.indexOf('|') })
@@ -33,5 +33,25 @@ describe('입력칸 목록 쓰기', () => {
     const v = '- a\n- b\n글'
     const r = listKey(v, 0, v.length, 'Tab')!
     expect(r.value).toBe('  - a\n  - b\n글')
+  })
+})
+
+describe('대화 입력란의 글머리 (11/30 피드백 「- 를 치면 글머리 목록」)', () => {
+  it('줄 맨 앞(들여쓰기 뒤)의 - · * 다음 빈칸이면 • 로 바꾸고 커서는 그 뒤', () => {
+    expect(bulletOnSpace('-', 1, 1)).toEqual({ value: '• ', start: 2, end: 2 })
+    expect(bulletOnSpace('글\n  *', 5, 5)).toEqual({ value: '글\n  • ', start: 6, end: 6 })
+  })
+  it('줄 가운데의 - · 뒤에 글이 있는 줄 · 고른 글은 그대로', () => {
+    expect(bulletOnSpace('a -', 3, 3)).toBeNull()
+    expect(bulletOnSpace('-x', 1, 1)).toBeNull()
+    expect(bulletOnSpace('--', 2, 2)).toBeNull()
+    expect(bulletOnSpace('-', 0, 1)).toBeNull()
+  })
+  it('• 줄에서 Enter는 다음 • 를 잇고, 빈 • 에서 Enter는 목록을 끝낸다', () => {
+    expect(listKey('• a', 3, 3, 'Enter')!.value).toBe('• a\n• ')
+    expect(listKey('• a\n• ', 6, 6, 'Enter')!.value).toBe('• a\n')
+  })
+  it('보낼 때 • 를 마크다운 - 로 (들여쓰기 그대로, 글 가운데 • 는 그대로)', () => {
+    expect(bulletsToMarkdown('• a\n  • b\n가 • 나')).toBe('- a\n  - b\n가 • 나')
   })
 })

@@ -6,7 +6,7 @@
  */
 export interface ListEdit { value: string; start: number; end: number }
 
-const ITEM = /^(\s*)([-*]|\d+[.)]) (.*)$/
+const ITEM = /^(\s*)([-*•]|\d+[.)]) (.*)$/
 const INDENT = '  '
 
 function lineAt(value: string, pos: number): { from: number; to: number; text: string } {
@@ -53,3 +53,21 @@ export function listKey(value: string, start: number, end: number, key: 'Enter' 
   const pos = start + insert.length
   return { value: next, start: pos, end: pos }
 }
+
+/**
+ * 글머리 보이기 (11/30 피드백 「대화 입력란에서 - 를 치면 Claude 앱처럼 글머리 목록」): 줄 맨 앞(들여쓰기 뒤)의 「-」 · 「*」 다음에 빈칸을 치면
+ * 그 기호를 「•」로 바꾼다. 커서는 start 에 있고 빈칸은 아직 들어가지 않았다. 바꿀 것이 아니면 null (빈칸은 입력칸이 그대로 넣는다)
+ */
+export function bulletOnSpace(value: string, start: number, end: number): ListEdit | null {
+  if (start !== end) return null
+  const line = lineAt(value, start)
+  const before = value.slice(line.from, start)
+  const m = /^(\s*)[-*]$/.exec(before)
+  if (!m || value.slice(start, line.to).length) return null
+  const next = `${value.slice(0, line.from)}${m[1]}• ${value.slice(start)}`
+  const pos = line.from + m[1]!.length + 2
+  return { value: next, start: pos, end: pos }
+}
+
+/** 보낼 때: 화면에서만 보이던 글머리 「• 」를 마크다운 「- 」로 되돌린다 (들여쓰기는 그대로) */
+export const bulletsToMarkdown = (text: string): string => text.replace(/^(\s*)• /gm, '$1- ')

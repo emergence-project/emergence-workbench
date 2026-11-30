@@ -121,7 +121,7 @@ const screenIcons = () => [
   { mark: Icon.projectInfo, name: t('프로젝트 정보', 'Project info'), meaning: t('그 프로젝트의 설명 · 시작일 · 현황 · 변경사항 · 규칙', 'That project\'s description, start date, status, changes and rules'), where: t('왼쪽 사이드바 맨 위', 'Top of the left sidebar') },
   { mark: Icon.repo, name: t('저장소', 'Repository'), meaning: t('그 프로젝트의 폴더 · 브랜치 · GitHub와 같은지 · 파일', 'That project\'s folder, branch, sync with GitHub and files'), where: t('왼쪽 사이드바 흐름 아래', 'Left sidebar, below Flow') },
   { mark: Icon.settings, name: t('설정', 'Settings'), meaning: t('앱 설정과 업데이트', 'App settings and updates'), where: t('레일 맨 아래', 'Bottom of the rail') },
-  { mark: Icon.task, name: t('작업', 'Work'), meaning: t('판단 · 맡긴 일 · 할 일 · 메모 · 질문', 'Decisions · delegated tasks · to-dos · memos · questions'), where: t('왼쪽 사이드바', 'Left sidebar') },
+  { mark: Icon.task, name: t('작업', 'Work'), meaning: t('판단 · 할 일 · 메모 · 질문 · 지시', 'Decisions · to-dos · memos · questions · instructions'), where: t('왼쪽 사이드바', 'Left sidebar') },
   { mark: Icon.comment, name: t('기록', 'Records'), meaning: t('프로젝트의 메모 · 할 일 · 질문 · 지시', 'The project\'s memos, to-dos, questions and instructions'), where: t('왼쪽 사이드바', 'Left sidebar') },
   { mark: Icon.review, name: t('수정 검토', 'Edit review'), meaning: t('에이전트가 고친 노트를 변경사항마다 검토', 'Review each change agents made to notes'), where: t('왼쪽 사이드바', 'Left sidebar') },
   { mark: Icon.branch, name: t('흐름', 'Flow'), meaning: t('메시지를 쓰고 시작한 질문과 그 아래에서 해 본 방법(시도)의 나무', 'Questions started with a message, and the tree of methods (attempts) tried under them'), where: t('왼쪽 사이드바', 'Left sidebar') },
@@ -177,9 +177,9 @@ export function Next() {
           {lang === 'ko' ? rows([
             ['본문 검색', '상단바 검색은 이름과 개념노트 본문까지만 찾습니다. 메모·일지 글, 원고·노트 본문, 논문·그림 라이브러리, 맡긴 일은 아직 찾지 않습니다'],
             ['구글 캘린더에 마감 쓰기', '지금은 일정을 읽어 보여 주기만 합니다'],
-            ['이력', '에이전트가 파일을 고친 것을 하나씩 비교하고 되돌리기 (맡긴 일의 결과를 승인하거나 수정으로 돌려보내는 것은 기록 화면 맨 위에 있습니다)'],
+            ['이력', '에이전트가 파일을 고친 것을 하나씩 비교하고 되돌리기 (지시의 결과를 승인하거나 수정으로 돌려보내는 것은 기록 화면 맨 위에 있습니다)'],
             ['노트 쓰기 도움', <><code>\ref</code> 자동완성, 그림 끌어다 넣기 (<code>[@</code> 인용 찾기는 있습니다)</>],
-            ['재현 맡기기', '맡긴 일의 결과를 다른 세션이 다시 돌려 확인하게 맡기기'],
+            ['재현 맡기기', '지시의 결과를 다른 세션이 다시 돌려 확인하게 맡기기'],
             ['개념노트 그림과 내보내기', 'tikz·양자 회로 그림, 손그림 붙이기, LaTeX로 내보내기'],
             ['네트워킹의 새 논문', '공동 연구자들의 arXiv 새 논문'],
             ['개념노트로 옮기기', '노트의 일부를 개념노트로 옮기고, 원래 자리에는 링크를 남기기'],
@@ -191,13 +191,14 @@ export function Next() {
             ['저장 값 영어로', '연구 파일에 쓰는 값(일지 머리·상태 이름 등)을 영어로 바꾸기, 파일 형식 명세와 함께'],
             ['레일에서 프로젝트 숨기기'],
             ['사람 정보 고치는 창', '네트워킹의 사람 정보를 한 창에서 수정'],
+            ['설정에서 글 역할마다 크기 고르기', '제목 · 본문 · 보조 글 크기를 따로 고르기. 11/30 결정: 글 역할 통일(역할 일곱, 소개 › 디자인 › 값과 부품)을 모든 화면에 옮긴 뒤 반드시 합니다. 그때까지는 설정의 「글자 크기」 배율 하나가 모든 글을 함께 키웁니다'],
             ['Zotero 연결', '나중에'],
           ]) : rowsEn([
             ['Full-text search', 'The top bar search finds names and concept note bodies only. Memo and journal text, manuscript and note bodies, the paper and figure libraries, and delegated tasks are not searched yet'],
             ['Writing deadlines to Google Calendar', 'For now it only reads events and shows them'],
-            ['History', 'Compare and undo each change an agent made to files, one by one (approving or requesting changes on delegated task results is at the top of Records)'],
+            ['History', 'Compare and undo each change an agent made to files, one by one (approving or sending back instruction results is at the top of Records)'],
             ['Help writing notes', <><code>\ref</code> autocomplete, dragging in figures (searching citations with <code>[@</code> is there)</>],
-            ['Delegating reproduction', 'Have another session rerun a delegated task\'s result to check it'],
+            ['Delegating reproduction', 'Have another session rerun an instruction\'s result to check it'],
             ['Figures and export for concept notes', 'tikz and quantum circuit figures, attaching hand drawings, export to LaTeX'],
             ['New papers in Networking', 'New arXiv papers by the people you research with'],
             ['Moving into concept notes', 'Move part of a note into a concept note and leave a link in its place'],
@@ -209,6 +210,7 @@ export function Next() {
             ['Stored values in English', 'Change the values written into research files (journal headings, status names and so on) to English, together with the file format spec'],
             ['Hiding projects from the rail'],
             ['Dialog for editing people', 'Edit a person\'s Networking details in one dialog'],
+            ['Picking a size per text role in Settings', 'Choose title, body and secondary text sizes separately. Decided 11/30: this will be done once one set of text roles (seven roles, About › Design › Values and components) is applied to every screen. Until then the single Text size setting scales all text together'],
             ['Zotero integration', 'Later'],
           ])}
         </ul>
@@ -257,7 +259,7 @@ export function Section({ name, ui, id, check, onReview, children }: { name: str
       <div className="sec-head">
         <h2>{name}</h2><span className="sp" />
         {check?.state === 'unchecked' && <button type="button" className="about-unsure" data-ui="확인 전" data-tip={t('이력에서 확인하기', 'Review in History')} onClick={onReview}>{t('확인 전 ›', 'Not reviewed ›')}</button>}
-        {check?.state === 'pending' && <span className="about-pending" data-ui="반영 대기" title={t('고쳐 보낸 글을 아직 반영하지 않았습니다', 'The text you sent has not been applied yet')}>{t('반영 대기', 'Waiting to apply')}</span>}
+        {check?.state === 'pending' && <span className="tag about-pending" data-ui="반영 대기" title={t('고쳐 보낸 글을 아직 반영하지 않았습니다', 'The text you sent has not been applied yet')}>{t('반영 대기', 'Waiting to apply')}</span>}
         {check?.history && checked && <span className="about-checked" data-ui="확인함"><i className="mark-ico" aria-hidden>{Icon.check}</i>{t(`확인함 ${shortDate(check.rec!.at)}`, `Reviewed ${shortDate(check.rec!.at)}`)}</span>}
       </div>
       <div className="about-sec-body">{children}</div>

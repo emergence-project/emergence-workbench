@@ -6,6 +6,8 @@
 //   app/scripts/mcp.mjs               에이전트용 MCP 입구 한 파일
 //   app/apps/web/dist                 화면 (pnpm --filter @rw/web build)
 //   app/templates · app/docs/*.md     서버가 읽는 서식과 에이전트에게 알려 주는 형식 문서
+//   app/google-public.json            환경 변수 RW_GOOGLE_CLIENT_ID · RW_GOOGLE_CLIENT_SECRET(릴리스는 CI 비밀값)이 있을 때만: 공용 구글 클라이언트
+//                                     (데스크톱 앱 유형, 11/30 사용자 결정). 서버의 publicGoogleClient(google.ts)가 읽는다. 값은 출력하지 않는다
 //   node/bin/node                     Node 22 (nodejs.org에서 받아 SHA-256을 맞춘다. --node면 그 파일). 윈도우는 node/node.exe
 //   git/                              윈도우만: MinGit(앱에 넣으라고 Git for Windows가 내는 작은 git). git이 없는 윈도우에서도 프로젝트를 만들고 올리게 한다
 //   app/vendor/codex-acp/             Codex 연결부(@agentclientprotocol/codex-acp, Apache-2.0, 의존성까지 묶인 한 파일 2MB). 앱 대화의 Codex를
@@ -81,6 +83,18 @@ try { commit = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD']).toString()
 const ref = process.env.GITHUB_REF ?? ''
 const version = opt('--version') ?? (ref.startsWith('refs/tags/v') ? ref.slice('refs/tags/v'.length) : undefined)
 fs.writeFileSync(path.join(app, 'build.json'), JSON.stringify({ commit, builtAt: new Date().toISOString(), ...(version && { version }) }, null, 2) + '\n')
+// 공용 구글 클라이언트: 둘 다 비어 있으면(fork PR · 비밀값을 아직 넣지 않은 저장소) 넣지 않고 앱은 예전처럼 사용자가 만든 클라이언트를 쓴다.
+// 하나만 있거나 모양이 틀리면 멈춘다: 비밀값을 잘못 넣은 릴리스가 조용히 단추 없는 앱으로 나가지 않게. 값은 어디에도 출력하지 않는다
+{
+  const clientId = (process.env.RW_GOOGLE_CLIENT_ID ?? '').trim()
+  const clientSecret = (process.env.RW_GOOGLE_CLIENT_SECRET ?? '').trim()
+  if (clientId || clientSecret) {
+    if (!/^[\w.-]+\.apps\.googleusercontent\.com$/.test(clientId)) throw new Error('RW_GOOGLE_CLIENT_ID가 비었거나 구글 클라이언트 ID 모양(….apps.googleusercontent.com)이 아닙니다')
+    if (clientSecret.length < 8) throw new Error('RW_GOOGLE_CLIENT_SECRET이 비었거나 너무 짧습니다')
+    fs.writeFileSync(path.join(app, 'google-public.json'), JSON.stringify({ clientId, clientSecret }) + '\n')
+    step('공용 구글 클라이언트 넣음')
+  } else step('공용 구글 클라이언트 없음 (RW_GOOGLE_CLIENT_ID 없음): 사용자가 만든 클라이언트로 연결')
+}
 
 /**
  * 받기: GitHub 릴리스 · npm · nodejs.org가 5xx를 줄 때가 있어(11/8 GitHub 릴리스 504가 한 시간 넘게, 11/9에도 몇 분씩 이어짐)

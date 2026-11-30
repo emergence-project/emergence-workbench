@@ -175,17 +175,20 @@ export function RecordRow({ c, active, lead = false, hash, busy, asking: asking_
   const clampLast = (i: number, body: ReactNode) => i === c.answers.length - 1 && !open ? <Clamp onMore={() => setOpen(true)}>{body}</Clamp> : body
   // 글 속 저장소 경로는 링크로, 누르면 파일 탭 (10/19). 지식 라이브러리 기록은 프로젝트 탭이 없어 글 그대로
   const paths = useMemo(() => rid === LIBRARY_RID ? null : { rid, from: { target: file.target, id: c.id } }, [rid, file.target, c.id])
-  // ⋯ 안 (11/28): 위에 고정, 에이전트에게, 수정, (메모) 완료로 넘기기, 삭제. 카드 겉에는 끝내기 ✓와 ⋯만 남긴다
+  // 카드 겉의 자주 쓰는 동작 (11/30 피드백 09:36 시안 H-5 안 B): 수정 · 위에 고정 · 에이전트에게를 꺼내 놓고,
+  // 넓은 기록 화면은 아이콘 + 이름, 좁은 칸은 아이콘만(이름은 툴팁). 드문 것((메모) 완료로 넘기기 · 삭제)만 ⋯ 안 (11/28의 「겉에는 ✓와 ⋯만」을 바꿈)
   const memoOpen = kind === '메모' && !c.unsorted
-  const moreItems: MoreItem[] = [
-    ...(onPin ? [{ label: c.pinned ? t('고정 풀기', 'Unpin') : t('위에 고정', 'Pin to top'), ui: '위에 고정', onClick: () => void onPin(!c.pinned) }] : []),
+  const outside: { label: string; ui: string; icon: ReactNode; disabled?: boolean; onClick(): void }[] = [
+    { label: t('수정', 'Edit'), ui: '기록 수정', icon: Icon.pencil, onClick: () => setEdit((current) => current ?? { text: c.body, original: c.body, hash }) },
+    ...(onPin ? [{ label: c.pinned ? t('고정 풀기', 'Unpin') : t('위에 고정', 'Pin to top'), ui: '위에 고정', icon: Icon.pin, onClick: () => void onPin(!c.pinned) }] : []),
     // 그냥 남긴 메모의 「답 요청」 (11/21 안 A3): 누르면 이 메모가 질문이 되고 에이전트가 읽고 답한다
-    ...(kind === '메모' && !c.by && c.src !== 'app' && c.state !== '끝냄' ? [{ label: asking_ ? t('에이전트에게 보내는 중…', 'Sending to the agent…') : t('답 요청', 'Ask for an answer'), ui: '답 요청', disabled: asking_, onClick: onAsk }] : []),
+    ...(kind === '메모' && !c.by && c.src !== 'app' && c.state !== '끝냄' ? [{ label: asking_ ? t('에이전트에게 보내는 중…', 'Sending to the agent…') : t('답 요청', 'Ask for an answer'), ui: '답 요청', icon: Icon.spark, disabled: asking_, onClick: onAsk }] : []),
     // 아직 대화가 없는 내 질문 · 지시는 설정과 상관없이 여기서 지금 보낸다 (10/28 23:51 피드백)
-    ...(talk && !c.by && !chat && c.state !== '끝냄' ? [{ label: asking_ ? t('Claude가 답을 쓰는 중…', 'Claude is writing an answer…') : t('에이전트에게 보내기', 'Send to agent'), ui: '에이전트에게 보내기', disabled: asking_, onClick: onAsk }] : []),
-    { label: t('수정', 'Edit'), ui: '기록 수정', onClick: () => setEdit((current) => current ?? { text: c.body, original: c.body, hash }) },
+    ...(talk && !c.by && !chat && c.state !== '끝냄' ? [{ label: asking_ ? t('Claude가 답을 쓰는 중…', 'Claude is writing an answer…') : t('에이전트에게 보내기', 'Send to agent'), ui: '에이전트에게 보내기', icon: Icon.spark, disabled: asking_, onClick: onAsk }] : []),
+  ]
+  const moreItems: MoreItem[] = [
     ...(memoOpen ? [{ label: c.state === '끝냄' ? t('다시 열기', 'Reopen') : t('완료로 넘기기', 'Move to done'), ui: '메모 완료', onClick: () => void onState(c.state === '끝냄' ? '대기' : '끝냄') }] : []),
-    { label: t('삭제', 'Delete'), ui: '기록 삭제', divider: true, danger: true, onClick: () => void onDelete() },
+    { label: t('삭제', 'Delete'), ui: '기록 삭제', divider: memoOpen, danger: true, onClick: () => void onDelete() },
   ]
   return <RepoPathContext.Provider value={paths}><article ref={row} className={`record-row${work ? ' record-row-work' : ''}${active ? ' on' : ''}${turn ? ' turn' : ''}${c.state === '끝냄' ? ' done' : ''}${c.split ? ' split' : ''}`} data-ui="기록 줄" data-ui-item={c.id}
     onClick={(e) => { if (!(e.target as Element).closest('button, input, textarea, a, summary')) onGo() }}>
@@ -207,6 +210,8 @@ export function RecordRow({ c, active, lead = false, hash, busy, asking: asking_
       {!onPick && <div className={`record-actions${work ? ' hover-actions' : ''}`} data-ui="고치기·지우기">
         {/* 끝내기 ✓는 끝낼 것이 있는 카드에만 (11/28): 질문 · 지시. 할 일은 왼쪽 체크 상자가 끝내기이고, 메모는 처리할 것이 없어 ⋯ 안에 둔다 */}
         {talk && <button className="icon-btn sm" data-tip={c.state === '끝냄' ? t('다시 열기', 'Reopen') : t('완료', 'Close')} aria-label={c.state === '끝냄' ? t('다시 열기', 'Reopen') : t('완료', 'Close')} disabled={busy} onClick={() => void onState(c.state === '끝냄' ? '대기' : '끝냄')}>{c.state === '끝냄' ? Icon.reopen : Icon.check}</button>}
+        {outside.map((a) => <button key={a.ui} className="icon-btn sm record-act" data-ui={a.ui} data-tip={work ? undefined : a.label} aria-label={a.label}
+          disabled={busy || a.disabled} onClick={a.onClick}>{a.icon}<span className="record-wide">{a.label}</span></button>)}
         <MoreMenu small items={moreItems} disabled={busy} />
       </div>}
     </div>
@@ -329,9 +334,9 @@ function TodoTalk({ records, busy, actions, onSend, onCancel }: { records: Comme
       ])}
     </ul>}
     {waiting ? <p className="fbp-say-wait muted">{t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer')}</p>
-      : <div className="fbp-compose record-reply" data-ui="할 일 입력란">
-        <textarea rows={2} value={text} disabled={busy} aria-label={label} placeholder={label} autoFocus={!records.length}
-          onChange={(e) => setText(e.target.value)} onKeyDown={(e) => onListKey(e, setText)} />
+      : <div className="ac-composer ac-composer-sm fbp-compose record-reply" data-ui="할 일 입력란">
+        <div className="ac-input"><textarea rows={2} value={text} disabled={busy} aria-label={label} placeholder={label} autoFocus={!records.length}
+          onChange={(e) => setText(e.target.value)} onKeyDown={(e) => onListKey(e, setText)} /></div>
         <div className="fbp-compose-row"><span className="sp" />
           {onCancel && <button className="btn sm" disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</button>}
           {/* 지시 버튼은 뺐다 (11/21 안 A): 맡길 일은 에이전트 입력란에서. 예전에 이은 지시는 위 대화에 그대로 보인다 */}
@@ -397,9 +402,9 @@ function RecordReply({ keep, busy, asked, onReply, onCancel }: { keep: string; b
   const send = async () => { if (text.trim() && !busy && await onReply(text.trim())) { unsentReplies.delete(keep); setText('') } }
   const sendKey = useCmdEnter(() => void send())
   const label = asked ? t('에이전트에게 답하기', 'Answer the agent') : t('이어서 묻거나 덧붙이기', 'Ask more or add to it')
-  return <div className="fbp-compose record-reply" data-ui="이어 쓰기" onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd}>
-    <textarea rows={2} value={text} disabled={busy} aria-label={label} placeholder={label}
-      onChange={(e) => setText(e.target.value)} onKeyDown={(e) => onListKey(e, setText)} />
+  return <div className="ac-composer ac-composer-sm fbp-compose record-reply" data-ui="이어 쓰기" onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd}>
+    <div className="ac-input"><textarea rows={2} value={text} disabled={busy} aria-label={label} placeholder={label}
+      onChange={(e) => setText(e.target.value)} onKeyDown={(e) => onListKey(e, setText)} /></div>
     <div className="fbp-compose-row"><span className="sp" />{onCancel && <button className="btn sm" disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</button>}<button className="btn primary sm" data-tip={t('답하기 (⌘↵)', 'Reply (⌘↵)')} disabled={busy || !text.trim()} onClick={() => void send()}>{t('답하기', 'Reply')}</button></div>
   </div>
 }

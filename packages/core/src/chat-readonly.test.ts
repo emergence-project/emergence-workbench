@@ -290,6 +290,53 @@ describe('비밀이 든 곳을 건드리는 명령 (자동 모드에서 한 번 
   })
 })
 
+describe('환경 변수를 통째로 찍는 명령 · 계정 로그인 폴더 (11/30 「API 키로 에이전트 돌리기」 0단계)', () => {
+  it('env · printenv · export -p · 맨 set · declare -p 는 비밀 읽기로 한 번 묻는다', () => {
+    for (const c of ['env', 'env | grep KEY', 'env -0', 'env -u PATH', 'printenv', 'printenv ANTHROPIC_API_KEY', '/usr/bin/env', 'sudo env', 'ls; env', 'cd /tmp && printenv | sort',
+      'export', 'export -p', 'set', 'set | grep TOKEN', 'declare', 'declare -p', 'declare -px', 'typeset -x', 'echo $(env)', 'cat /proc/self/environ', 'x=1; printenv',
+      'echo "$(env)"', 'echo "`printenv`"', "grep x 'a b' && env"])
+      expect(touchesSecret(c), c).toBe(true)
+  })
+  it('다른 명령을 돌리는 env · 옵션을 바꾸는 set · 이름을 주는 export 와 낱말로만 든 env 는 아니다', () => {
+    for (const c of ['env FOO=1 pnpm test', 'env -i PATH=/bin ls', 'set -e', 'set -euo pipefail; pnpm test', 'export FOO=bar', 'declare -x FOO=1', 'typeset -x FOO=1',
+      'pnpm env use 20', 'grep env package.json', 'cat docs/env.md', 'ls src/environment.ts', 'git commit -m "set env"', 'node scripts/set.js',
+      'grep -nE "^(export )?(function|const) X" a.ts', "grep -rn -E 'secrets\\.(get|set)\\(' src", 'grep -E "env|ps|printenv" f', "rg -n \"\\benv\\b|printenv|'set'|export -p\" src", "git ls-files | grep -E '\\.(pem|env)$'"])
+      expect(touchesSecret(c), c).toBe(false)
+  })
+  it('검토(11/30)가 찾은 비켜 가는 꼴도 잡는다: 변수 주기 · 돌려보내기 · 묶음 말 · 감싼 이름 · 다른 경로 · 주석 · $\'…\' · 치환 속 괄호', () => {
+    for (const c of ['FOO=1 env', 'env FOO=1', 'FOO=1 printenv', 'env FOO=1 printenv', 'env --unset=FOO', 'env 2>&1', 'env < /dev/null', '2>&1 env', '>/tmp/o env',
+      '{ env; }', 'if true; then env; fi', 'for i in 1; do env; done', '! env', '\\env', "'env'", '"env"', 'e""nv', '\\printenv', '"/usr/bin/env"', '\\export -p', '\\set', "$'env'",
+      '/opt/homebrew/bin/env', '/usr/local/bin/printenv', './env', 'export -p FOO', 'export -pf', 'caffeinate env', 'nice -n 5 env', 'timeout 5 env', 'env env', 'env -- env', 'printenv GITHUB_TOKEN', 'printenv ANTHROPIC_AUTH_TOKEN',
+      "echo x # it's\nenv", "ls # don't\nprintenv | sort", 'echo "a" # "b\nenv', "echo $'a\\'b'; env; echo 'c'", 'echo "$(echo ")")"; env', 'cat "/proc/self/environ"', 'cat /proc/self/task/1/environ',
+      'cat <<< hi\nenv', 'bc <<< 1+2\nenv', 'echo $((1<<2))\nenv', 'x=$((a << b))\nenv', 'env \\\n| grep KEY', 'printenv \\\n| sort', 'ls && \\\n  env', 'en\\\nv',
+      'cat /proc/$$/environ', 'cat /proc/*/environ', 'if env; then :; fi', 'while env; do break; done', 'until env; do :; done', 'env A=$x', 'env A=$HOME | sort', 'printenv HOME ANTHROPIC_API_KEY', 'stdbuf -o0 env', "cat <<'EOF'\nno end\nenv", '{env;}', 'echo "$(echo $(( (1+(2)) )); env)"'])
+      expect(touchesSecret(c), JSON.stringify(c)).toBe(true)
+  })
+  it('검토가 짚은 잘못 걸리던 꼴은 걸리지 않는다: 커밋 메시지 히어독 · 치환 속 찾는 글 · 역슬래시로 막은 구분자 · 이름 하나 printenv', () => {
+    for (const c of ["git commit -m \"$(cat <<'EOF'\n환경 변수 찍기(env) 묻기\nenv\nset\nprintenv 도 묻는다\nEOF\n)\"", "git commit -F - <<'EOF'\nenv|printenv\nexport\nEOF",
+      'n="$(grep -cE "(env)" f)"', 'echo "$(git log --oneline | grep "(env)")"', 'echo "$(grep -E "^(env|set)$" f)"', 'echo a\\;env', 'echo a\\|env', 'rg foo\\|set',
+      'printenv HOME', 'printenv PATH', 'env --version', 'echo ${env}', 'for env in dev prod; do echo ${env}; done', 'echo ${set} ${export}', 'echo a{env}b', 'env -u FOO pnpm test', 'python3 -m venv env', 'env/bin/pytest x', 'ls > env', 'cat < set', 'echo ${#x}', 'curl http://x/#frag'])
+      expect(touchesSecret(c), JSON.stringify(c)).toBe(false)
+  })
+  it('되짚기 폭발이 없다: 긴 옵션 줄 · 변수 줄 · 줄바꿈도 바로 끝난다 (11/30 검토)', () => {
+    const inputs = ['env ' + '-u -a '.repeat(40) + 'x', 'env ' + '-u -a '.repeat(3000) + 'x', 'FOO=1 '.repeat(5000) + 'x', 'env ' + 'A=1 '.repeat(5000) + 'x', '\n'.repeat(32000) + 'x',
+      'declare -' + 'x'.repeat(32000) + ' y', 'sudo '.repeat(5000) + 'x', '/'.repeat(20000) + 'x', 'a/'.repeat(10000), '2> '.repeat(5000) + 'x', '"'.repeat(20000), "'$(".repeat(5000), '<<a\n'.repeat(5000), '"$('.repeat(7000), '"`'.repeat(7000), 'echo "$(env'.repeat(2000), 'do >'.repeat(25000), 'do a='.repeat(20000), 'then >'.repeat(17000), '{a=x'.repeat(25000), '!a='.repeat(30000), '!' + 'a'.repeat(99000), ';a='.repeat(30000), '; env '.repeat(15000), ('env ' + ('a=' + '!a='.repeat(83) + ' ').repeat(8)).repeat(50).slice(0, 99990) + ' x']
+    for (const c of inputs) {
+      const t0 = performance.now()
+      touchesSecret(c)
+      expect(performance.now() - t0, c.slice(0, 30)).toBeLessThan(500)
+    }
+  })
+  it('더한 Claude · Codex 계정의 로그인 폴더와 비밀 폴더는 비밀이다 (앱 API 의 계정 목록 길은 아니다)', () => {
+    for (const c of ['cat ~/.config/research-workspace/claude-accounts/a1b2c3d/.claude.json', 'ls ~/.config/research-workspace/claude-accounts', 'grep -r token ~/.config/research-workspace/secrets/',
+      '/Users/x/.config/research-workspace/codex-accounts/a1/config.toml', 'ls ~/.config/research-workspace/secrets | wc -l', 'ls ~/.config/research-workspace/claude-accounts | head',
+      'cd ~/.config/research-workspace/secrets && cat *', 'find ~/.config/research-workspace/claude-accounts -type f', 'ls ~/.config/research-workspace/secrets 2>/dev/null', 'cd ~/.config/research-workspace/personal/_chats && ls'])
+      expect(touchesSecret(c), c).toBe(true)
+    for (const c of ['curl -s localhost:5174/api/claude-accounts', 'grep -rn claude-accounts apps/server/src', 'cat apps/server/src/secretStore.ts', 'ls ~/.config/research-workspace/secrets-backup', 'cat ~/.config/research-workspace/claude-accounts.json'])
+      expect(touchesSecret(c), c).toBe(false)
+  })
+})
+
 describe('gh api · gh --web · uniq 의 둘째 이름 (11/26 검토: 옵션의 값을 메서드로 읽어 쓰기가 지나갔다)', () => {
   it('값을 받는 옵션의 값은 메서드 · 주소가 아니다: 몸을 붙이고 GET 을 적지 않은 것은 POST 다', () => {
     for (const c of ['gh api repos/o/r/issues -f title=x -p graphql', 'gh api repos/o/r/issues -f title=x -p -XGET', 'gh api repos/o/r/issues -f title=x -q --method=GET', 'gh api repos/o/r/issues -f title=x -t -XGET',

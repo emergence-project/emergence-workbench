@@ -52,7 +52,7 @@ export function PhoneTurns({ onSaved }: { onSaved(m: string): void }) {
         {TURN_GROUPS.flatMap((g) => decide.filter((x) => x.kind === g)).map((x) => <TurnCard key={x.key} x={x} onOpen={() => setOpen(x.key)} busy={busy === x.key} act={(send) => act(x.key, send)} />)}
         {confirm.map((x) => <ConfirmLine key={x.key} x={x} onOpen={() => setOpen(x.key)} busy={busy === x.key} onApprove={() => act(x.key, () => approve(x))} />)}
       </section>}
-      {!items.length && <p className="empty ph-empty">{loading ? t('불러오는 중…', 'Loading…') : t('지금 내 차례인 것이 없습니다. 피드백의 답, 에이전트의 질문, 맡긴 일의 결과, 흐름의 방향 보고가 오면 여기에 보입니다.', 'Nothing is waiting for you. Feedback answers, agent questions, delegated task results and flow direction reports show up here.')}</p>}
+      {!items.length && <p className="empty ph-empty">{loading ? t('불러오는 중…', 'Loading…') : t('지금 내 차례인 것이 없습니다. 피드백의 답, 에이전트의 질문, 지시의 결과, 흐름의 방향 보고가 오면 여기에 보입니다.', 'Nothing is waiting for you. Feedback answers, agent questions, instruction results and flow direction reports show up here.')}</p>}
       {sheet && <TurnSheet x={sheet} onClose={() => setOpen(null)} onSaved={onSaved} />}
     </main>
   )
@@ -120,7 +120,7 @@ function ConfirmLine({ x, onOpen, busy, onApprove }: { x: TurnItem; onOpen(): vo
     <article className="ph-confirm-row" data-ui="확인만 줄">
       <button className="ph-confirm-main" onClick={onOpen}>
         <span className="turn-dot pale" aria-hidden />
-        <span className="ph-chip">{x.kind === 'feedback' ? t('피드백', 'Feedback') : t('맡긴 일', 'Task')}</span>
+        <span className="ph-chip">{x.kind === 'feedback' ? t('피드백', 'Feedback') : t('지시', 'Instruction')}</span>
         <span className="ph-confirm-title">{title}</span>
       </button>
       <button className="btn sm" data-ui="승인" disabled={busy} onClick={onApprove}>{t('승인', 'Approve')}</button>
@@ -157,7 +157,7 @@ function TurnSheet({ x, onClose, onSaved }: { x: TurnItem; onClose(): void; onSa
   } else if (x.kind === 'task') {
     head = x.task.title
     inner = <>
-      <div className="ph-meta"><Chip rid={x.rid} name={x.project} />{t('맡긴 일', 'Delegated task')}</div>
+      <div className="ph-meta"><Chip rid={x.rid} name={x.project} />{t('지시', 'Instruction')}</div>
       <TaskCard rid={x.rid} task={x.task} open onToggle={onClose} onSaved={onSaved} reload={() => undefined}
         onEditProposal={() => go({ page: 'records', rid: x.rid })} />
     </>

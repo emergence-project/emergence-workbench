@@ -11,7 +11,8 @@ import { useHighlightColor } from './ui'
 import { useRecordSelection } from './recordSelection'
 import { flash } from './flash'
 import { quotedRecordHighlights } from './recordHelpers'
-import { useRightMode } from './noteScreen'
+import { useRecordsTurnOwner } from './noteScreen'
+import { isUserTurnRecord } from './recordsPanelHelpers'
 import { shown, t } from './i18n'
 import { kindLabel, stateLabel } from './recordLabels'
 import { recordWrites, useRecordActions, type RecordWrites } from './useRecordActions'
@@ -28,7 +29,6 @@ export function CommentablePdf({ rid, target, url, highlight, onPick, remember, 
   const comments = slot.file?.comments ?? []
   const byId = new Map(comments.map((c) => [c.id, c]))
   const color = useHighlightColor()
-  const mode = useRightMode()
   const marks: PdfMark[] = comments.filter((c) => c.page).map((c) => ({
     id: c.id, page: c.page!, rects: c.rects, kind: c.kind === '질문' ? 'question' : 'comment', color: c.color, on: slot.active === c.id,
     title: `${kindLabel(c.kind)} · ${shown(c.where)}${c.state ? ` · ${stateLabel(c.state)}` : ''}\n${c.body || c.quote || ''}`.slice(0, 300),
@@ -47,23 +47,20 @@ export function CommentablePdf({ rid, target, url, highlight, onPick, remember, 
   const paint = usePaint(rid, target, owner, (h) => show({
     page: h.page, rects: h.rects, pageHeight: h.pageHeight, quote: h.quote, color: h.color,
   }))
-  const pending = comments.filter((c) => c.kind === '질문' && c.state === '대기').length
+  // 이 PDF 기록 중 내 차례 수: 오른쪽 레일 기록 버튼의 주황 배지 (11/30 시안 코멘트 안 A, 툴바의 「전체 · 답 기다림」 단추를 뺌)
+  useRecordsTurnOwner(comments.filter(isUserTurnRecord).length)
   return (
     <PdfView rootRef={owner} url={url} highlight={highlight} onPick={onPick} marks={marks} reveal={reveal} remember={remember} sideToc={sideToc}
       onMark={(id) => { patch(key, { active: id }); openRecordsSidebar() }}
       paints={paint.paints} paintMenu={paint.menu}
       onSelectionDefault={(sel, clear) => { void paint.add(sel, color); clear() }}
       tools={({ page, sel, clearSel }) => <>
-        <button className="pdf-tool labeled" data-ui="형광펜 단추" disabled={!sel || paint.busy} title={sel ? t('고른 글을 처음 색으로 하이라이트합니다', 'Highlight the selected text in the first color') : t('글을 끌어 고른 뒤 누르면 하이라이트합니다 (고르면 뜨는 메뉴에서 색을 고릅니다)', 'Select text, then click to highlight it (pick a color in the menu that appears)')}
+        <button className="btn ghost labeled" data-ui="형광펜 단추" disabled={!sel || paint.busy} title={sel ? t('고른 글을 처음 색으로 하이라이트합니다', 'Highlight the selected text in the first color') : t('글을 끌어 고른 뒤 누르면 하이라이트합니다 (고르면 뜨는 메뉴에서 색을 고릅니다)', 'Select text, then click to highlight it (pick a color in the menu that appears)')}
           onClick={() => { if (sel) { void paint.add(sel, color); clearSel() } }}>
           <span className="ico">{Icon.highlight}</span><span className="pdf-dot" style={{ background: `linear-gradient(var(--paint-${color}), var(--paint-${color})), var(--paper)` }} /> <span className="pdf-tool-label">{t('하이라이트', 'Highlight')}</span>
         </button>
-        <button className="pdf-tool labeled" data-ui="코멘트 단추" title={sel ? t('고른 글에 코멘트', 'Comment on the selected text') : library ? t('논문 전체에 코멘트 — 글을 끌어 고르면 그 부분에', 'Comment on the whole paper. Select text to comment on that part') : t(`${page}쪽에 코멘트 — 글을 끌어 고르면 그 부분에`, `Comment on page ${page}. Select text to comment on that part`)}
+        <button className="btn ghost labeled" data-ui="코멘트 단추" title={sel ? t('고른 글에 코멘트', 'Comment on the selected text') : library ? t('논문 전체에 코멘트 — 글을 끌어 고르면 그 부분에', 'Comment on the whole paper. Select text to comment on that part') : t(`${page}쪽에 코멘트 — 글을 끌어 고르면 그 부분에`, `Comment on page ${page}. Select text to comment on that part`)}
           onClick={() => { open(page, sel); clearSel() }}><span className="ico">{Icon.comment}</span> <span className="pdf-tool-label">{t('코멘트', 'Comment')}</span></button>
-        <button className={`pdf-tool count${mode === 'records' ? ' on' : ''}`} data-ui="코멘트 목록 단추" title={t('이 PDF의 기록 목록', 'Records for this PDF')} aria-pressed={mode === 'records'}
-          onClick={() => openRecordsSidebar()}>
-          {comments.length}{pending > 0 && <span className="pdf-pending" title={t(`답을 기다리는 질문 ${pending}`, `Questions awaiting an answer: ${pending}`)}>{pending}</span>}
-        </button>
       </>}
       selectionMenu={(sel, clear) => <>
         <PaintDots color={color} disabled={paint.busy} onChange={(c) => { void paint.add(sel, c); clear() }} />

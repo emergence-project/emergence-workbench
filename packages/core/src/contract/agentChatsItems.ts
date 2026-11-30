@@ -51,6 +51,8 @@ export const CHAT_MODES = ['ask', 'plan', 'edit', 'auto'] as const
  * read 읽기(프로젝트와 등록한 폴더 안) · edit 편집 · delete 삭제 · run 실행 · web 웹 보기 · outside 외부(폴더 밖 쓰기 · 올리기 · 설치)
  */
 export const CHAT_KINDS = ['read', 'edit', 'delete', 'run', 'web', 'outside'] as const
+/** 허락 카드가 크리티컬(사용자만 답함)인 까닭 (apps/server/src/critical.ts의 key). none = 「외부」 카드지만 작업 폴더 밖 읽기 · 임시 폴더 쓰기뿐이라 중앙이 답한다(apps/server/src/agentOutside.ts) (11/30 사용자 결정 「네트워크만 크리티컬」). 없으면 옛 카드라 does로 가른다 */
+export const ASK_CRITICAL = ['merge', 'restart', 'delete', 'outside', 'notes', 'money', 'git', 'none'] as const
 /** 「자동 허용」 토글이 있는 일. 편집은 모드(edit = 켬)가 정하고, 삭제 · 외부는 늘 묻는다 */
 export const ChatAuto = z.object({ read: z.boolean().optional(), run: z.boolean().optional(), web: z.boolean().optional() }).strict()
 /** 모델: default = 그 에이전트의 기본값. 별칭(opus · sonnet …) 말고도 맥의 에이전트가 아는 모델 id(claude-opus-5, gpt-5-codex/high 등)를 쓴다 (GET /agent-chats/models) */
@@ -124,7 +126,7 @@ export const ChatItem = z.discriminatedUnion('kind', [
    */
   // does = 명령이 하는 일, once = 「늘」 없이 한 번씩 (삭제 · 외부)
   // restored = 앱이 다시 켜진 뒤에도 남은 카드(at = 다시 켜진 때), since = 물은 뒤 바뀐 것 (11/28, agentAskRestore.ts)
-  z.object({ kind: z.literal('ask'), at: z.string(), id: z.string(), tool: z.string(), summary: z.string(), plan: z.string().optional(), answer: z.enum(ASK_ANSWERS).optional(), note: z.string().optional(), mode: z.enum(CHAT_MODES).optional(), expired: z.boolean().optional(), does: z.enum(CHAT_KINDS).optional(), once: z.boolean().optional(), by: z.literal('central').optional(), restored: z.object({ at: z.string() }).strict().optional(), since: AskSince.optional() }).strict(),
+  z.object({ kind: z.literal('ask'), at: z.string(), id: z.string(), tool: z.string(), summary: z.string(), plan: z.string().optional(), answer: z.enum(ASK_ANSWERS).optional(), note: z.string().optional(), mode: z.enum(CHAT_MODES).optional(), expired: z.boolean().optional(), does: z.enum(CHAT_KINDS).optional(), once: z.boolean().optional(), critical: z.enum(ASK_CRITICAL).optional(), by: z.literal('central').optional(), restored: z.object({ at: z.string() }).strict().optional(), since: AskSince.optional() }).strict(),
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**
@@ -262,7 +264,28 @@ export const ChatRow = z.object({
 
 /** always = 이 대화에서 늘 허락한 것(보일 이름), todos = 마지막 할 일 목록 */
 /** trimmed = 오래되어 지운 앞 줄 수 (대화는 마지막 400줄만 둔다) */
-export const Chat = ChatRow.extend({ items: z.array(ChatItem), always: z.array(z.string()), todos: z.array(Todo), trimmed: z.number().optional() }).strict()
+/**
+ * 대화의 백그라운드 일 하나 (11/30 피드백 「백그라운드 작업이 무엇인지 보이게」, 안 A): 하위 에이전트(Agent 도구) · 뒤에서 도는 명령 · 모니터.
+ * 서버가 Claude Agent SDK의 task_started · task_updated · task_progress · task_notification · background_tasks_changed에서 만든다 (apps/server/src/agentJobs.ts).
+ * id = SDK의 task_id. state: running 도는 중 · waiting 허락 카드를 기다림(ask = 입력란 위 그 카드) · done 끝남 · failed 실패 · stopped 멈춤(사용자 · 앱이 닫음).
+ * summary = 끝난 일의 결과 한 줄(돌 때는 진행 한 줄이 오면 그것), command = 명령의 첫 줄, stoppable = 오른쪽 ×로 그 일만 멈출 수 있음
+ */
+export const ChatJob = z.object({
+  id: z.string(),
+  kind: z.enum(['agent', 'shell', 'monitor', 'other']),
+  title: z.string(),
+  agentType: z.string().optional(),
+  command: z.string().optional(),
+  state: z.enum(['running', 'waiting', 'done', 'failed', 'stopped']),
+  started: z.string(),
+  ended: z.string().optional(),
+  summary: z.string().optional(),
+  ask: z.object({ id: z.string(), tool: z.string(), text: z.string() }).strict().optional(),
+  stoppable: z.boolean().optional(),
+}).strict()
+
+/** jobs = 백그라운드 일 (오른쪽 사이드바 작업 현황 「백그라운드 n」, 시작한 차례대로) */
+export const Chat = ChatRow.extend({ items: z.array(ChatItem), always: z.array(z.string()), todos: z.array(Todo), trimmed: z.number().optional(), jobs: z.array(ChatJob).optional() }).strict()
 
 /** GET /agent-chats?rid= */
 /** app = 이 맥에서 앱 고치기 대화를 열 수 있는지 (앱 저장소가 있을 때) */
@@ -313,6 +336,7 @@ export type ChatExtras = z.infer<typeof ChatExtras>
 export type ChatItem = z.infer<typeof ChatItem>
 export type ChatRow = z.infer<typeof ChatRow>
 export type Chat = z.infer<typeof Chat>
+export type ChatJob = z.infer<typeof ChatJob>
 export type ChatList = z.infer<typeof ChatList>
 export type OtherApp = z.infer<typeof OtherApp>
 export type ChatOne = z.infer<typeof ChatOne>

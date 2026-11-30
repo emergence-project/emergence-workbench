@@ -9,6 +9,7 @@
 .more-menu-pop button.divided { margin-top: var(--sp-1); border-top: 1px solid var(--line); border-top-left-radius: 0; border-top-right-radius: 0; padding-top: var(--sp-2); }
 .more-menu-pop button.danger { color: var(--danger); }
 .more-menu-pop button:disabled { color: var(--text-3); cursor: default; }
+.more-menu-pop button.sub { padding-left: var(--sp-6); } /* 앞 체크 항목에 딸린 항목 (지시 › 종결 조건 있음, 11/30) */
 .more-menu-check { flex: none; width: 14px; height: 14px; display: inline-grid; place-items: center; }
 .more-menu-check svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .more-menu-label { flex: 1; min-width: 0; white-space: nowrap; }
@@ -17,3 +18,8 @@
 .more-menu-select.divided { margin-top: var(--sp-1); border-top: 1px solid var(--line); padding-top: var(--sp-2); }
 .more-menu-select .mini-select { max-width: 200px; }
 .more-menu-note { flex: none; color: var(--text-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+/* 화면 고르기의 보낼 곳 메뉴 (elementPicker PickSendMenu, 11/30): 고른 자리 옆에 화면 기준으로 */
+.menu.pick-send { position: fixed; z-index: var(--z-feedback); min-width: 230px; }
+.pick-send-h { padding: 2px 10px; font-size: var(--fs-xs); }
+.pick-send button svg { width: 15px; height: 15px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; }
+.pick-send-k { margin-left: auto; font-size: var(--fs-xs); }

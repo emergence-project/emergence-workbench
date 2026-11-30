@@ -127,8 +127,8 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
       <section className="pane">
         <div className="pane-head" data-ui="머리줄">
           <span className="crumb">{KIND_NAME[kind]} · <b>{note?.title ?? id}</b></span>
-          <span className={`lib-status ${status}`} title={t('확인 전: 아직 확인하지 않음 · 확인함: 사용자가 물리·수학 검토를 마침', 'Not reviewed: not checked yet · Reviewed: you finished the physics and math review')}>{STATUS_NAME[status as 'draft' | 'reviewed'] ?? status}</span>
-          {note?.empty && <span className="lib-empty" title={t('구조만 있고 내용이 없습니다', 'Has structure but no content')}>{t('빈 노트', 'Empty note')}</span>}
+          <span className={`tag lib-status ${status}`} title={t('확인 전: 아직 확인하지 않음 · 확인함: 사용자가 물리·수학 검토를 마침', 'Not reviewed: not checked yet · Reviewed: you finished the physics and math review')}>{STATUS_NAME[status as 'draft' | 'reviewed'] ?? status}</span>
+          {note?.empty && <span className="tag lib-empty" title={t('구조만 있고 내용이 없습니다', 'Has structure but no content')}>{t('빈 노트', 'Empty note')}</span>}
           <span className="sp" />
           {status === 'reviewed'
             ? <button className="btn" onClick={() => void setStatus('draft')}>{t('확인 전으로 되돌리기', 'Mark not reviewed')}</button>

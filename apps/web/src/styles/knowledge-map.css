@@ -1,9 +1,23 @@
-/* 지식 지도 (11/28 "지식 지도 방식 개선", KnowledgeMap.tsx · KnowledgeGraph.tsx): 지도 위 가운데 툴바 하나, 아래 범례 띠, 오른쪽 미리 보기 */
+/* 지식 지도 (11/28 "지식 지도 방식 개선", KnowledgeMap.tsx · KnowledgeGraph.tsx): 머리줄이 세 구역 툴바, 아래 범례 띠, 오른쪽 미리 보기 */
 .kg-layout { min-height: 0; }
 .kn-map { container-type: inline-size; flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-.kn-map-bar { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--head-h); padding: 0 var(--sp-4); border-bottom: 1px solid var(--line); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; }
-.kn-map-bar > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.kn-map-bar .muted { font-size: var(--fs-sm); }
+/* 머리줄 = 툴바 (11/30 안 A, 떠 있는 둥근 막대를 없앰): .pane-head.bar3 — 왼쪽 어디 · 수, 가운데 찾기 · 이웃 범위, 오른쪽 확대 · 범례 · 분야 색 */
+.kn-map-bar { column-gap: var(--sp-4); white-space: nowrap; }
+.kn-map-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.kn-map-what .muted { font-size: var(--fs-sm); }
+.kn-map-what b { color: var(--text); font-weight: var(--fw-medium); }
+.kn-map-view { display: flex; align-items: center; gap: var(--sp-2); }
+.kn-map-view .segmented { flex: none; }
+.kn-map-act { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-1); min-width: 0; }
+.kn-map-act > * { flex: none; }
+/* 개념 찾기: 화면 안 찾기 칸 (28px, 돋보기) */
+.kg-find { display: flex; align-items: center; gap: 6px; width: 180px; height: var(--input-h); padding: 0 var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); color: var(--text-3); cursor: text; }
+.kg-find:focus-within { border-color: var(--link); }
+.kg-find svg { width: 14px; height: 14px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.kg-find input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none; padding: 0; font-size: var(--fs-sm); color: var(--text); }
+.kg-find input::-webkit-calendar-picker-indicator { display: none !important; }
+.kg-colors-anchor { position: relative; display: inline-flex; }
+.kg-colors-btn[aria-expanded="true"] { background: var(--bg-hover); }
 .kn-trail { color: var(--text-3); }
 .kn-trail b { color: var(--text); }
 
@@ -11,23 +25,6 @@
 .kg-canvas { position: absolute; inset: 0; }
 .kg-empty { padding: var(--sp-4); }
 
-/* 툴바: PDF 읽기 툴바(pdf.css .pdf-tools)와 같은 떠 있는 둥근 막대 */
-.kg-tools-wrap { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; max-width: calc(100% - 16px); }
-.kg-tools { display: flex; align-items: center; gap: 2px; padding: 3px; background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-pill); box-shadow: var(--shadow); white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
-.kg-tools > * { flex-shrink: 0; }
-.kg-tool { height: 28px; min-width: 28px; padding: 0 var(--sp-2); border-radius: var(--r-pill); font-size: var(--fs-sm); color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
-.kg-tool:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
-.kg-tool:disabled { opacity: .35; }
-.kg-tool.on { background: var(--bg-sunken); color: var(--text); }
-.kg-tool.labeled { color: var(--text); font-weight: var(--fw-medium); padding: 0 10px; }
-.kg-zoom { min-width: 50px; font-variant-numeric: tabular-nums; padding: 0 var(--sp-1); }
-.kg-sep { width: 1px; height: 18px; background: var(--line-strong); margin: 0 var(--sp-1); }
-.kg-search { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 var(--sp-3) 0 10px; border-radius: var(--r-pill); background: var(--bg-sunken); color: var(--text-3); cursor: text; }
-.kg-search input::-webkit-calendar-picker-indicator { display: none !important; }
-.kg-search input { border: 0; background: transparent; font: inherit; font-size: var(--fs-sm); width: 130px; outline: 0; color: var(--text); padding: 0; }
-.kg-seg { display: inline-flex; background: var(--bg-sunken); border-radius: var(--r-pill); padding: 2px; gap: 2px; }
-.kg-seg .kg-tool { height: 24px; padding: 0 9px; }
-.kg-seg .kg-tool.on { background: var(--bg); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-sm); }
 .kg-dots { display: inline-grid; grid-template-columns: 6px 6px; gap: 2px; }
 .kg-dots i { width: 6px; height: 6px; border-radius: 50%; }
 
@@ -68,30 +65,41 @@
 .kg-lline { display: inline-block; width: 13px; height: 1.5px; background: var(--text-2); }
 .kg-lhint { margin: var(--sp-1) 0 0 !important; font-weight: var(--fw-normal) !important; }
 .kg-shape { width: 12px; height: 12px; color: var(--text-2); flex-shrink: 0; }
-.kg-fold { position: absolute; top: 5px; right: 6px; width: 26px; height: 26px; border-radius: var(--r-pill); color: var(--text-3); display: grid; place-items: center; z-index: 1; }
-.kg-fold:hover { background: var(--bg-hover); color: var(--text); }
+/* 범례 접기: 띠 오른쪽 위의 작은 아이콘 버튼 (⌄) */
+.kg-fold { position: absolute; top: 6px; right: 6px; z-index: 1; }
+.kg-fold svg { transform: rotate(180deg); }
 
 /* 오른쪽 사이드바 미리 보기 */
 .kg-pv-empty { font-size: var(--fs-sm); }
 .kg-pv-st { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--text-3); font-size: var(--fs-xs); }
 .kg-pv-head { display: flex; align-items: flex-start; gap: var(--sp-2); margin: 6px 0 2px; }
-.kg-pv-head .icon-btn { flex-shrink: 0; margin: -2px -6px 0 auto; }
 .kg-pv-title { margin: 0; min-width: 0; font-size: var(--fs-lg); font-weight: var(--fw-title); }
+/* 제목이 곧 개념노트 열기 (11/30): 제목 글 모양 그대로, 가리키면 밑줄 */
+.kg-pv-title .a { color: inherit; font-weight: inherit; }
 .kg-pv-sub { margin: 0 0 10px; font-size: var(--fs-xs); }
 .kg-pv-sum .ob-md { font-size: var(--fs-sm); color: var(--text-2); line-height: 1.55; }
 .kg-pv-act { display: flex; gap: var(--sp-2); margin: 10px 0 14px; }
 .kg-pv-h { margin: 10px 0 6px; color: var(--text-3); font-size: var(--fs-xs); font-weight: var(--fw-strong); }
 .kg-chips { display: flex; flex-wrap: wrap; gap: 2px 0; }
 
-/* 좁은 폭: 범례는 한 칸씩 세로로, 툴바 글은 줄인다. 폰의 ＋ 메모 버튼 자리를 비운다 */
+/* 좁은 폭: 범례는 한 칸씩 세로로. 툴바는 덜 중요한 것부터 숨긴다(찾기 · 범례 ?는 남김). 폰의 ＋ 메모 버튼 자리를 비운다 */
 /* 지도 폭이 좁으면 (오른쪽 사이드바를 연 1200 폭 등) 분야는 한 줄씩, 더 좁으면 칸을 세로로 */
 @container (max-width: 720px) { .kg-lcols { grid-template-columns: 1fr; } }
 @container (max-width: 520px) { .kg-legend { grid-template-columns: 1fr; } .kg-lgrp + .kg-lgrp { border-left: 0; border-top: 1px solid var(--line); } }
+/* 툴바: 가운데를 늘 가운데에 둘 폭이 없으면 보기를 행동 바로 왼쪽으로 붙이고(왼쪽 글이 …로 줄어든다), 이름 글을 뺀다 */
+/* 가운데 정렬은 오른쪽 행동이 가운데와 겹치지 않을 폭에서만 (영어 이름이 길어 1065px 안팎까지 겹쳤다, 11/30 검토) */
+@container (max-width: 1120px) { .kn-map-bar.bar3 { grid-template-columns: minmax(0, 1fr) auto auto; } }
+@container (max-width: 980px) {
+  .kn-seg-label, .kg-colors-label { display: none; }
+  .kn-map-view .segmented button { padding: 1px 6px; }
+  .kg-colors-btn { padding: 0 var(--sp-2); }
+}
+/* 더 좁으면 맞추기 아이콘(비율 단추가 같은 일), 그다음 − ＋, 그다음 비율을 숨긴다 */
+@container (max-width: 760px) { .kn-fit { display: none; } .kg-find { width: 150px; } }
+@container (max-width: 520px) { .kn-zoom-step { display: none; } }
+@container (max-width: 480px) { .kn-map-act .zoom-pct, .kn-sep { display: none; } .kg-find { width: 120px; } .kn-map-bar { column-gap: var(--sp-2); } }
 @media (max-width: 760px) {
   .kg-legend { grid-template-columns: 1fr; }
   .kg-lgrp + .kg-lgrp { border-left: 0; border-top: 1px solid var(--line); }
-  .kg-search input { width: 90px; }
-  .kg-tool-label, .kg-seg .kg-tool > span:last-child { display: none; }
-  .kg-seg .kg-tool { padding: 0 var(--sp-2); }
 }
 @media (max-width: 600px) { .kg-legend { padding-right: 112px; } }

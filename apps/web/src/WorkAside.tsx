@@ -5,6 +5,8 @@ import { store } from './store'
 import { dragSideWidth, resetSideWidth } from './sideWidth'
 import { OPEN_RIGHT, rightModeNow } from './noteScreen'
 import { TerminalPane, useTerminalAvailable } from './TerminalPane'
+import { MoreMenu } from './MoreMenu'
+import { CENTRAL_RID } from './api'
 
 const PANE_KEY = 'rw-agent-pane'
 
@@ -40,26 +42,29 @@ export function TerminalColumn({ rid, hidden, onClose, tabs }: { rid: string; hi
 }
 
 /** 오른쪽 사이드바 머리줄의 보기 단추 하나 (label이 그 칸이 켜졌을 때 머리줄 이름) */
-export type SideTab = { key: string; ui: string; icon: ReactNode; tip: string; label: string; on: boolean; onClick(): void }
+export type SideTab = { key: string; ui: string; icon: ReactNode; tip: string; label: string; on: boolean; disabled?: boolean; onClick(): void }
 /** 에이전트 화면 오른쪽 사이드바의 머리줄 (11/29 사용자 결정 안 A, 소개 오른쪽 사이드바의 「정보」 머리줄과 같은 부품 .rs-head.rs-name):
  *  왼쪽에 지금 보는 칸의 이름(이 대화 · 검토 · 변경사항 · 터미널), 오른쪽에 칸을 바꾸는 보기 단추(켜진 칸에 불).
  *  11/23–11/29에는 이름 없는 아이콘 줄(11/23 시안 chat-head-icons 안 B)이었다. data-ui는 피드백 기록과 맞게 예전 이름 그대로 */
-export function SideTabs({ tabs }: { tabs: SideTab[] }) {
-  const on = tabs.find((x) => x.on)
+export function SideTabs({ tabs, more = [] }: { tabs: SideTab[]; more?: SideTab[] }) {
+  const on = tabs.find((x) => x.on) ?? more.find((x) => x.on)
   return (
     <div className="rs-head rs-name ac-side-tabs" data-ui="사이드바 아이콘 줄">
       <span className="rs-name-t">{on?.label}</span>
       <div className="side-head-views" role="tablist" aria-label={t('오른쪽 사이드바 갈래', 'Right sidebar view')}>
         {tabs.map((x) => (
-          <button key={x.key} role="tab" aria-selected={x.on} className={`icon-btn ac-side-tab tip-end${x.on ? ' on' : ''}`} data-ui={x.ui} data-tip={x.tip} aria-label={x.label} onClick={x.onClick}>{x.icon}</button>
+          <button key={x.key} role="tab" aria-selected={x.on} className={`icon-btn ac-side-tab tip-end${x.on ? ' on' : ''}`} data-ui={x.ui} data-tip={x.tip} aria-label={x.label} disabled={x.disabled} onClick={x.onClick}>{x.icon}</button>
         ))}
+        {/* 넷째부터는 ⋯ 안에 (디자인 문서 6절 「버튼은 셋까지」, 11/30): 고른 칸은 체크, 그 칸을 보는 중이면 ⋯에 불 */}
+        {more.length > 0 && <MoreMenu ui="사이드바 더 보기" on={more.some((x) => x.on)}
+          items={more.map((x) => ({ label: x.label, lead: x.icon, checked: x.on, radio: { group: 'view' }, ui: x.ui, disabled: x.disabled, onClick: x.onClick }))} />}
       </div>
     </div>
   )
 }
 
-/** 세부 패널의 칸: 이 대화(정보 · 잡은 파일 · 권한) · 변경사항 · 검토 */
-export type PaneTab = 'info' | 'changes' | 'review'
+/** 세부 패널의 칸 (11/30 「구조 통일」): 이 대화 · 작업 현황 · 변경사항(검토 포함), 중앙의 ⋯ 안 토론 기록 */
+export type PaneTab = 'info' | 'work' | 'changes' | 'log'
 const TAB_KEY = 'rw-agent-pane-tab'
 
 /** 에이전트 화면(AgentPage)의 오른쪽 칸: 세부 패널과 터미널 중 하나 (11/19 B1: 「>_」를 누르면 칸이 터미널로 바뀐다).
@@ -67,10 +72,37 @@ const TAB_KEY = 'rw-agent-pane-tab'
 /** 다음에 여는 에이전트 화면이 사이드바의 변경사항 칸을 보이게 (오른쪽 사이드바 머리줄의 변경사항 버튼) */
 export function showChangesNext() { store.set(PANE_KEY, true); store.set(TAB_KEY, 'changes') }
 
+const SHOW_PANE = 'rw-show-pane'
+let wantSection: string | null = null
+/**
+ * 「이 대화」 칸의 한 절로 (11/30 중앙의 「컨텍스트 보기 ›」): 사이드바를 열고 그 칸을 기억한 뒤, 열린 에이전트 화면이 있으면 그 칸으로 바꾼다.
+ * 절은 그 절 부품이 보이면 스스로 내려 보인다(takeSection). 받은 화면이 없으면 false (부른 쪽이 에이전트 화면으로 간다)
+ */
+export function showPaneSection(central: boolean, tab: PaneTab, section: string): boolean {
+  store.set(PANE_KEY, true); store.set(central ? `${TAB_KEY}-central` : TAB_KEY, tab)
+  wantSection = section
+  const e = new CustomEvent<{ tab: PaneTab; handled: boolean }>(SHOW_PANE, { detail: { tab, handled: false } })
+  window.dispatchEvent(e)
+  return e.detail.handled
+}
+/** 그 절로 내려 달라는 요청이 있으면 한 번 받는다. 칸이 이미 열려 있으면 다시 그려지지 않으므로 알림도 듣는다 */
+export function useTakeSection(section: string, scroll: () => void): void {
+  useEffect(() => {
+    const take = () => { if (wantSection !== section) return; wantSection = null; requestAnimationFrame(scroll) }
+    take()
+    window.addEventListener(SHOW_PANE, take)
+    return () => window.removeEventListener(SHOW_PANE, take)
+  })
+}
+
 export function useSideColumn(chatPage: boolean, rid?: string) {
   const [pane, setPaneState] = useState(() => store.get<boolean>(PANE_KEY, true))
   const setPane = (v: boolean) => { setPaneState(v); store.set(PANE_KEY, v) }
-  const [tab, setTabState] = useState<PaneTab>(() => store.get<PaneTab>(TAB_KEY, 'info'))
+  // 중앙(과 중앙의 토론)은 칸을 따로 기억하고 처음에는 작업 현황 (11/30 「구조 통일」: 세 칸은 같아도 중앙에서 먼저 볼 것은 하위 대화 현황)
+  const tabKey = rid === CENTRAL_RID ? `${TAB_KEY}-central` : TAB_KEY
+  const tabFirst: PaneTab = rid === CENTRAL_RID ? 'work' : 'info'
+  const [tab, setTabState] = useState<PaneTab>(() => store.get<PaneTab>(tabKey, tabFirst))
+  useEffect(() => setTabState(store.get<PaneTab>(tabKey, tabFirst)), [tabKey]) // eslint-disable-line react-hooks/exhaustive-deps -- 첫 값은 키를 따른다
   const [term, setTerm] = useState(false)
   const [opened, setOpened] = useState(false)
   const canTerm = useTerminalAvailable()
@@ -87,9 +119,16 @@ export function useSideColumn(chatPage: boolean, rid?: string) {
   // 사이드바가 열려 있으면(세부 패널이든 터미널이든) 닫고, 닫혀 있으면 세부 패널을 연다
   const togglePane = () => { if (showTerm) { setTerm(false); setPane(false) } else setPane(!pane) }
   /** 세부 패널을 열고 그 칸으로 (터미널이 열려 있으면 세부 패널로 돌아온다) */
-  const show = (v: PaneTab) => { setTerm(false); setPane(true); setTabState(v); store.set(TAB_KEY, v) }
+  const show = (v: PaneTab) => { setTerm(false); setPane(true); setTabState(v); store.set(tabKey, v) }
+  // 중앙의 「컨텍스트 보기 ›」 (showPaneSection): 이 화면이 받는다
+  useEffect(() => {
+    if (!chatPage) return
+    const on = (e: Event) => { if (e instanceof CustomEvent && e.detail?.tab) { e.detail.handled = true; show(e.detail.tab) } }
+    window.addEventListener(SHOW_PANE, on)
+    return () => window.removeEventListener(SHOW_PANE, on)
+  })
   // 대화 머리에는 사이드바 여닫기만 둔다. 터미널은 오른쪽 사이드바 머리줄에 (11/23 사용자 결정, 11/29 머리줄)
-  const tools = <button className={`icon-btn sm${work || showTerm ? ' on' : ''}`} data-ui="세부 패널 버튼" aria-pressed={work || showTerm} data-tip={t('사이드바 (이 대화 · 변경사항 · 검토 · 터미널)', 'Sidebar (this conversation, changes, review, terminal)')} aria-label={t('사이드바', 'Sidebar')} onClick={togglePane}>{Icon.panelRight}</button>
+  const tools = <button className={`icon-btn sm${work || showTerm ? ' on' : ''}`} data-ui="세부 패널 버튼" aria-pressed={work || showTerm} data-tip={t('사이드바 (이 대화 · 작업 현황 · 변경사항)', 'Sidebar (this conversation, work status, changes)')} aria-label={t('사이드바', 'Sidebar')} onClick={togglePane}>{Icon.panelRight}</button>
   /** 머리줄 끝의 터미널 칸 (이 컴퓨터에서 터미널을 쓸 수 있을 때) */
   const termTab: SideTab | null = canTerm ? { key: 'terminal', ui: '터미널 버튼', icon: Icon.terminal, tip: t('터미널 (이 대화의 프로젝트 폴더)', 'Terminal (this conversation\'s project folder)'), label: t('터미널', 'Terminal'), on: showTerm, onClick: openTerm } : null
   // 처음 여는 대화는 받는 동안 rid가 잠깐 비는데, 그때 칸을 빼면 셸이 죽는다: 마지막으로 안 rid로 그대로 둔다

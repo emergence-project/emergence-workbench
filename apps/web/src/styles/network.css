@@ -38,8 +38,7 @@
 /* 사람 카드 즐겨찾기와 저자 순서 줄 (10/4 16:19) */
 .net-card-wrap { position: relative; display: flex; min-width: 0; }
 .net-card-wrap > .net-card { flex: 1; padding-right: var(--sp-6); }
-.net-star { position: absolute; top: var(--sp-1); right: var(--sp-1); width: 24px; height: 24px; border-radius: var(--r-sm); color: var(--text-3); font-size: var(--fs-md); }
-.net-star:hover { background: var(--bg-hover); color: var(--text); }
+.net-star { position: absolute; top: var(--sp-1); right: var(--sp-1); color: var(--text-3); } /* 크기는 .icon-btn.sm (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
 .net-star.on { color: var(--text-2); }
 .net-authors { margin-top: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-2); }
 .net-authors-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-sm); }
@@ -64,20 +63,21 @@
 .net-suggest { margin-top: var(--sp-5); }
 .net-suggest .net-group-h .muted { font-weight: var(--fw-normal); margin-left: var(--sp-1); }
 .net-sug-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--sp-2); }
-.net-sug { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border: 1px dashed var(--line-strong); border-radius: var(--r-md); min-width: 0; }
+.net-sug { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-md); min-width: 0; } /* 보통 카드 (11/30 시안 H-3: 점선은 만들기 · 놓는 곳의 모양) */
 .net-sug-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .net-sug-name { font-weight: var(--fw-medium); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .net-sug-sub { font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .net-sug-actions { display: flex; flex: none; }
 
 /* 분야별 묶기의 분야 차례 (10/4 19:20): 분류의 맨 위 단계마다 한 줄, 하나를 고르면 그 분야 사람만 */
-.net-field-index { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0 0 var(--sp-4); padding: var(--sp-2) var(--sp-3); background: var(--bg-sunken); border-radius: var(--r-md); font-size: var(--fs-xs); }
+/* 분야 차례: 움푹한 칸 없이 아래 선만 (11/30 시안 「네트워킹」 안 A: 칸 바탕 위에서는 고른 분야의 --bg-hover가 보이지 않았다) */
+.net-field-index { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0 0 var(--sp-4); padding: 0 0 var(--sp-3); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); }
 .net-field-index > .net-field { align-self: flex-start; }
 .net-field-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-1); }
 .net-field-root { min-width: 8em; }
 .net-field { padding: 2px var(--sp-2); border-radius: var(--r-sm); color: var(--text-2); }
 .net-field:hover { background: var(--bg-hover); color: var(--text); }
-.net-field.on { background: var(--bg); color: var(--text); font-weight: var(--fw-strong); box-shadow: var(--shadow-sm); }
+.net-field.on { background: var(--bg-hover); color: var(--text); font-weight: var(--fw-strong); } /* 선택 표시 (11/30 시안 H-1) */
 .net-group-h > .muted:first-child { font-weight: var(--fw-normal); }
 
 /* 사람 프로필 (10/4 18:55): 큰 머리글자, 주소속·보조 소속, 이메일 등. 고치기·빼기는 오른쪽 위 아이콘 */

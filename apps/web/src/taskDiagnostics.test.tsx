@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { t } from './i18n'
-import { RecordBoard, TASK_KIND, useBoardState } from './RecordBoard'
+import { RecordBoard, INSTRUCTION_KIND, useBoardState } from './RecordBoard'
 import { SIDE_KINDS } from './recordsPanelHelpers'
 import { TaskDiagnostics } from './WorkTasks'
 import type { TaskDiagnostic } from './api'
@@ -11,8 +11,8 @@ const empty = t('아직 기록이 없습니다.', 'No records yet.')
 
 // 기록 화면(LogPage)처럼 맡긴 일 · 기록이 하나도 없는 목록의 맨 위에 띠를 둔다
 function Board() {
-  const state = useBoardState(() => ({ kinds: [...SIDE_KINDS, TASK_KIND], place: null }))
-  return <RecordBoard rid="sample" state={state} files={[]} allKinds={[...SIDE_KINDS, TASK_KIND]} showSource wide places onOpen={() => undefined} listUi="작업 기록 목록"
+  const state = useBoardState(() => ({ kinds: [...SIDE_KINDS, INSTRUCTION_KIND], place: null }))
+  return <RecordBoard rid="sample" state={state} files={[]} allKinds={[...SIDE_KINDS, INSTRUCTION_KIND]} showSource wide places onOpen={() => undefined} listUi="작업 기록 목록"
     extra={{ count: 0, turns: [], confirm: null, rest: [], done: [] }} ready emptyText={empty} head={<TaskDiagnostics diagnostics={diagnostics} />} />
 }
 

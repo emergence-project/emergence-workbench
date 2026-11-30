@@ -84,6 +84,7 @@ import { registerChatPlace, type ChatPlaceDeps } from './routes/chatPlace.js'
 import { GithubAccount, sampleGithubFetch } from './githubAccount.js'
 import { memorySecretStore, secretStore } from './secretStore.js'
 import { registerAccount } from './routes/account.js'
+import { setUiSource } from './agentUiFiles.js'
 
 export interface AppOptions {
   /** 앱 설정 폴더 (기본 ~/.config/research-workspace) */
@@ -446,6 +447,8 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   const otherWork = opts.agentApps ?? (opts.appRepo && !opts.feedbackRelay && !opts.agentApp
     ? Object.fromEntries(otherApps(opts.appRepo.root).map((a) => [a.id, appWorktrees(a.root, path.join(opts.configDir, 'agent-worktrees'), undefined, a)]))
     : undefined)
+  // 화면 요소 첨부에 소스 파일:줄을 붙일 앱 저장소 (agentUiFiles.ts, 11/30)
+  setUiSource(opts.appRepo?.root)
   registerAgentChats(app, ctx, opts.agentRunner, opts.agentApp ?? (opts.appRepo && !opts.feedbackRelay ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir ? path.join(opts.personalDir, 'CLAUDE.md') : undefined) : undefined), otherWork)
   registerAgentHooks(app, ctx)
   registerTerminal(app, ctx)

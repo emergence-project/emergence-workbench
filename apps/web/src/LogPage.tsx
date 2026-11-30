@@ -7,18 +7,15 @@ import { MemoList } from './memo'
 import { reviewStatusLabel } from './reviewStatus'
 import { revealComment } from './Comments'
 import { recordRoute, SIDE_KINDS } from './recordsPanelHelpers'
-import { isRecordPlace, RecordBoard, stampOf, TASK_KIND, useBoardState, type BoardExtra, type BoardKind } from './RecordBoard'
+import { isRecordPlace, RecordBoard, stampOf, INSTRUCTION_KIND, useBoardState, type BoardExtra, type BoardKind } from './RecordBoard'
 import { RecordComposer } from './RecordsPanel'
 import { go } from './router'
-import { agentName, splitJudge, TASK_DOT, TASK_STATE_LABEL, taskLine } from './taskView'
-import { approveTasks, ConfirmTaskList } from './TurnConfirmTasks'
+import { splitJudge } from './taskView'
+import { approveTasks } from './TurnConfirmTasks'
+import { TaskDoneLine, TaskRecordCard, type TaskTurn } from './TaskRecordCard'
 import { clearRecordPlace, clearTodoFocus, filterKinds, peekRecordPlace, peekTodoFocus, RECORD_PLACE_EVENT, TODO_FOCUS_EVENT, WORK_FILTER_EVENT, WORK_FILTER_KEY } from './workRecords'
 import { useJournal, useProjectInfo, useRecords } from './projectQueries'
-import { TaskCard, TaskDiagnostics, TaskDialog, TaskWeek, useTasks, type TaskDraft } from './WorkTasks'
-import { kindLabel } from './recordLabels'
-import { StatusDot } from './StatusDot'
-import { Icon } from './icons'
-import { monthDay } from './format'
+import { TaskDiagnostics, TaskDialog, TaskWeek, useTasks, type TaskDraft } from './WorkTasks'
 import { t } from './i18n'
 import { PendingRecords } from './RecordsPublish'
 import { RecordArchive, useArchivedReveal } from './RecordArchive'
@@ -32,8 +29,8 @@ function useJournalEdit(rapi: ResearchApi, reload: () => Promise<unknown>, onSav
 }
 
 const NO_FILES: RecordFile[] = []
-/** 기록 화면 필터의 종류: 오른쪽 기록 칸의 셋과 맡긴 일 (11/29 결정 「기록 화면도 목록 하나로」) */
-const WIDE_KINDS: readonly BoardKind[] = [...SIDE_KINDS, TASK_KIND]
+/** 기록 화면 필터의 종류: 오른쪽 기록 칸의 셋과 지시 (11/29 결정 「기록 화면도 목록 하나로」, 11/30 「안 A」로 맡긴 일 → 지시) */
+const WIDE_KINDS: readonly BoardKind[] = [...SIDE_KINDS, INSTRUCTION_KIND]
 const readKinds = () => { try { return filterKinds(localStorage.getItem(WORK_FILTER_KEY.records), WIDE_KINDS) } catch { return [...WIDE_KINDS] } }
 const forgetKinds = () => { try { localStorage.removeItem(WORK_FILTER_KEY.records) } catch { /* 저장소를 쓸 수 없으면 남은 값도 없다. */ } }
 
@@ -66,7 +63,7 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
   const past = entries.filter((e) => !(e.kind === 'todo' && !e.done))
   // 오른쪽 사이드바의 넓게 보기 · 할 일 목록 › · 첫 화면 할 일이 고른 종류와 곳으로 연다 (한 번만 읽고 지운다)
   const board = useBoardState(() => ({ kinds: readKinds(), place: peekRecordPlace() }))
-  const { setKinds, setPlace } = board
+  const { setKinds, setPlace, setEndOnly } = board
   useEffect(() => { forgetKinds(); clearRecordPlace() }, [])
   useEffect(() => {
     const kinds = (e: Event) => { setKinds(new Set(filterKinds((e as CustomEvent<string>).detail, WIDE_KINDS))); forgetKinds() }
@@ -78,8 +75,8 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
   // 검색에서 고른 보관 기록 (11/29): 「보관」은 종류를 거르지 않을 때만 보이므로 필터를 푼다
   const archivedWant = useArchivedReveal()
   useEffect(() => {
-    if (archivedWant && archivedWant.rid === rid) setKinds((current) => current.size === WIDE_KINDS.length ? current : new Set(WIDE_KINDS))
-  }, [archivedWant, rid, setKinds])
+    if (archivedWant && archivedWant.rid === rid) { setKinds((current) => current.size === WIDE_KINDS.length ? current : new Set(WIDE_KINDS)); setEndOnly(false) }
+  }, [archivedWant, rid, setKinds, setEndOnly])
   const { tasks, diagnostics, loaded: tasksLoaded, error: tasksError, reload: reloadTasks } = useTasks(rid)
   const [dialog, setDialog] = useState<TaskDraft | null>(null)
   // 결정 필요 · 확인만 (11/23 시안 turn-split): 종결 조건을 통과한 결과는 승인만 남아 옅은 줄로 내가 답할 것 맨 아래에 (11/30 묶음 머리 없이 한 목록)
@@ -113,18 +110,19 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
   const project = projectQuery.data ?? null
   const projectLoaded = projectQuery.isFetched
   const reviews = project?.reviews.filter((r) => awaitsUserReview(r.status)) ?? []
-  // 판단 카드는 한 번에 하나만 펼친다
-  const [openTask, setOpenTask] = useState<string | null>(null)
-  const toggleTask = (id: string) => setOpenTask((k) => k === id ? null : id)
   const editProposal = (x: Task, endCondition?: string) => setDialog({ mode: 'proposal', from: x, ...(endCondition !== undefined && { endCondition }) })
   const proposalText = (x: Task) => x.proposal?.endCondition.length === 1 ? x.proposal.endCondition[0]! : (x.proposal?.endCondition ?? []).map((c, i) => `${i + 1}) ${c}`).join('\n')
+  // 맡긴 일은 기록 종류 「지시」의 카드로 (11/30 사용자 결정 「안 A」). 차례 · 수 · 접힌 완료는 그대로
+  const titleOf = (id: string) => tasks.find((x) => x.id === id)?.title
+  const card = (x: Task, turn: TaskTurn) => <TaskRecordCard rid={rid} task={x} turn={turn} titleOf={titleOf} onSaved={onSaved} reload={reloadTasks} onEditProposal={(p) => editProposal(p, proposalText(p))} />
   const extra: BoardExtra = {
     count: tasks.filter((x) => x.state !== 'done' && x.state !== 'stopped').length,
-    turns: judge.decide.map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: <TaskCard rid={rid} task={x} open={openTask === x.id} onToggle={() => toggleTask(x.id)} onSaved={onSaved} reload={reloadTasks} onEditProposal={(p) => editProposal(p, proposalText(p))} /> })),
-    confirm: judge.confirm.length ? { count: judge.confirm.length, node: <ConfirmTaskList rid={rid} tasks={judge.confirm} openId={openTask} onToggle={toggleTask} onSaved={onSaved} reload={reloadTasks} onEditProposal={(p) => editProposal(p)} />,
+    turns: judge.decide.map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: card(x, 'decide') })),
+    // 확인만은 머리 없이 내 차례 아래에 옅은 점으로 이어진다 (11/30 「내 차례는 한 목록」)
+    confirm: judge.confirm.length ? { count: judge.confirm.length, node: <div className="record-flat">{judge.confirm.map((x) => <div key={x.id}>{card(x, 'confirm')}</div>)}</div>,
       approveAll: () => approveTasks(rid, judge.confirm, onSaved, reloadTasks) } : null,
-    rest: tasks.filter((x) => x.state === 'working' || x.state === 'paused').map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: <TaskRow rid={rid} task={x} /> })),
-    done: tasks.filter((x) => x.state === 'done' || x.state === 'stopped').map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: <TaskLine rid={rid} task={x} /> })),
+    rest: tasks.filter((x) => x.state === 'working' || x.state === 'paused').map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: card(x, null) })),
+    done: tasks.filter((x) => x.state === 'done' || x.state === 'stopped').map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: <TaskDoneLine task={x}>{card(x, null)}</TaskDoneLine> })),
   }
   // 남길 곳: 필터에서 고른 곳, 아니면 이 프로젝트
   const placeFile = isRecordPlace(files, board.place) ? files.find((f) => f.target === board.place) : undefined
@@ -153,8 +151,8 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
             {recordsError && <div className="banner danger" role="alert">{recordsError}</div>}
             {/* 일지를 받지 못하면 그 줄만 조용히 빠져 기록이 적어 보였다 (11/21) */}
             {journalError && <div className="banner danger" role="alert">{t(`일지를 읽지 못해 일지의 기록이 빠져 있습니다: ${journalError}`, `The journal could not be read, so its entries are missing: ${journalError}`)}</div>}
-            {/* 맡긴 일을 받지 못하면 없는 것으로 보였다 (11/27) */}
-            {tasksError && <div className="banner danger" role="alert">{t(`맡긴 일을 읽지 못해 맡긴 일이 빠져 있습니다: ${tasksError}`, `Delegated tasks could not be read, so they are missing: ${tasksError}`)}</div>}
+            {/* 지시 파일을 받지 못하면 없는 것으로 보였다 (11/27) */}
+            {tasksError && <div className="banner danger" role="alert">{t(`지시 파일(workbench/tasks)을 읽지 못해 종결 조건이 있는 지시가 빠져 있습니다: ${tasksError}`, `Instruction files (workbench/tasks) could not be read, so instructions with completion criteria are missing: ${tasksError}`)}</div>}
             <TaskDiagnostics diagnostics={diagnostics} />
           </>}
           footer={(filtered, place) => <>
@@ -176,29 +174,6 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
       {dialog && <TaskDialog rid={rid} topics={topics} draft={dialog} onClose={() => setDialog(null)} onSaved={onSaved} reload={reloadTasks} />}
     </div>
   )
-}
-
-/** 진행 · 멈춤인 맡긴 일 한 줄 (에이전트가 하는 중): 상태 점 · 맡긴 일 · 제목 · 지금 한 줄 · 에이전트. 누르면 보고서 */
-function TaskRow({ rid, task: x }: { rid: string; task: Task }) {
-  return (
-    <article className="tk" data-ui="맡긴 일 줄" data-ui-item={x.id}>
-      <button className="tk-row" title={`${TASK_STATE_LABEL[x.state]} · ${x.file}`} onClick={() => go({ page: 'task', rid, task: x.id })}>
-        <StatusDot s={TASK_DOT[x.state]} name={TASK_STATE_LABEL[x.state]} />
-        <span className="tk-title"><span className="tk-kind">{kindLabel(TASK_KIND)}</span>{x.title}</span>
-        <span className="tk-meta"><span>{taskLine(x)}</span><span>{agentName(x.agent)}</span></span>
-        <span />
-      </button>
-    </article>
-  )
-}
-
-/** 끝난 맡긴 일의 한 줄 카드 (접힌 완료 안): 기호 · 제목 · 날짜. 누르면 보고서 */
-function TaskLine({ rid, task: x }: { rid: string; task: Task }) {
-  return <button type="button" className="record-line" data-ui="한 줄 맡긴 일" data-ui-item={x.id} data-tip={`${TASK_STATE_LABEL[x.state]} · ${t('보고서 열기', 'Open report')}`} onClick={() => go({ page: 'task', rid, task: x.id })}>
-    <span className="record-marker" aria-hidden>{Icon.task}</span>
-    <span className="record-line-text">{x.title}</span>
-    <span className="record-line-when">{monthDay(x.created.slice(0, 10))}</span>
-  </button>
 }
 
 const unlink = (s: string) => s.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/`/g, '')

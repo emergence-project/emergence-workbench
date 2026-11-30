@@ -12,10 +12,10 @@ import type { ColorRow, SymbolRow } from './types'
  * status가 있으면 상태 색 점으로, 없으면 token 색의 네모로 보여 준다. 값은 tokens.css
  */
 export const COLOR_ROWS_KO: ColorRow[] = [
-  { status: 'in-progress', color: '파랑', name: '진행', meaning: '하고 있는 일', where: '노트, 맡긴 일, 프로젝트, 진술의 증명' },
-  { status: 'blocked', color: '주황', name: '멈춤', meaning: '무엇을 기다리는 중, 곧 다시. 다시 시작할 조건을 함께 적습니다. 맡긴 일의 판단 대기도 같은 색(이름은 판단 대기)', where: '노트, 맡긴 일, 프로젝트, 진술의 증명' },
-  { status: 'stopped', color: '짙은 회색 고리', name: '폐기', meaning: '그만둔 일 (지우지는 않음). 속이 빈 고리라 색이 안 보여도 구별됩니다', where: '노트, 맡긴 일' },
-  { status: 'solved', color: '청록', name: '해결', meaning: '끝남 (프로젝트와 피드백은 "완료"). ✓ 표시는 이 색이 아니라 무채색입니다', where: '노트, 맡긴 일, 프로젝트, 진술' },
+  { status: 'in-progress', color: '파랑', name: '진행', meaning: '하고 있는 일', where: '노트, 지시, 프로젝트, 진술의 증명' },
+  { status: 'blocked', color: '주황', name: '멈춤', meaning: '무엇을 기다리는 중, 곧 다시. 다시 시작할 조건을 함께 적습니다. 지시의 판단 대기도 같은 색(이름은 판단 대기)', where: '노트, 지시, 프로젝트, 진술의 증명' },
+  { status: 'stopped', color: '짙은 회색 고리', name: '폐기', meaning: '그만둔 일 (지우지는 않음). 속이 빈 고리라 색이 안 보여도 구별됩니다', where: '노트, 지시' },
+  { status: 'solved', color: '청록', name: '해결', meaning: '끝남 (프로젝트와 피드백은 "완료"). ✓ 표시는 이 색이 아니라 무채색입니다', where: '노트, 지시, 프로젝트, 진술' },
   { status: 'none', color: '옅은 회색', name: '증명 작업 없음', meaning: '아직 증명을 붙이지 않은 진술', where: '진술' },
   { token: '--s-progress', color: '파랑', name: '새로 온 것', meaning: '아직 열어 보지 않은 소식 · 처음 보는 항목의 점. 진행과 같은 파랑이지만 진행 중인 것이 나오지 않는 목록에서만 씁니다 (11/23)', where: '알림 종의 새 소식, 네트워킹의 새 논문, 레일 네트워킹 버튼의 새 추천' },
   { token: '--s-blocked', color: '주황', name: '사용자 차례', meaning: '사용자가 답하거나 확인 항목. 에이전트의 답이나 처리를 기다리는 표시는 회색입니다', where: '레일 배지, 홈 확인 필요, 피드백 확인 필요, 기록 화면 맨 위의 내가 답할 것, 라이브러리 점검, 마감 ⚑' },
@@ -28,7 +28,7 @@ export const COLOR_ROWS_KO: ColorRow[] = [
   { token: '--banner-bg', color: '노랑', name: '예제 모드', meaning: '개발용 예제 연구를 보고 있음', where: '맨 위 배너' },
 ]
 
-export const SYMBOL_GROUPS_KO = (g: { icons: Record<'pencil' | 'trash' | 'play' | 'share' | 'update' | 'comment' | 'approve' | 'sendBack' | 'memo' | 'feedback' | 'panelLeft' | 'more' | 'reopen' | 'search' | 'plus' | 'x' | 'up' | 'down' | 'todo' | 'ask' | 'send' | 'spark' | 'star' | 'check' | 'unchecked' | 'flag' | 'swap' | 'claude' | 'compose', ReactNode> }): { title: string; note: string; rows: SymbolRow[] }[] => [
+export const SYMBOL_GROUPS_KO = (g: { icons: Record<'pencil' | 'trash' | 'play' | 'share' | 'update' | 'comment' | 'approve' | 'sendBack' | 'memo' | 'feedback' | 'panelLeft' | 'more' | 'reopen' | 'search' | 'plus' | 'x' | 'up' | 'down' | 'todo' | 'ask' | 'send' | 'spark' | 'star' | 'check' | 'unchecked' | 'flag' | 'swap' | 'claude' | 'compose' | 'widen' | 'external', ReactNode> }): { title: string; note: string; rows: SymbolRow[] }[] => [
   {
     title: '행동', note: '늘 무채색입니다. 한 행동에 이름 하나·기호 하나.',
     rows: [
@@ -52,8 +52,10 @@ export const SYMBOL_GROUPS_KO = (g: { icons: Record<'pencil' | 'trash' | 'play' 
       { mark: g.icons.reopen, name: '다시 열기', meaning: '멈춘 노트를 진행으로, 끝낸 질문을 다시 대기로', where: '작업 패널, 기록' },
       { mark: g.icons.spark, name: '에이전트에게 보내기', meaning: '아직 대화가 없는 질문 · 지시를 설정과 상관없이 지금 이 맥의 Claude에게 보냄. 반짝이는 Claude가 하는 행동에만 씁니다', where: '기록 줄 오른쪽 위' },
       { mark: g.icons.search, name: '검색', meaning: '앱 전체에서 이름으로 찾기 (/ 키)', where: '상단바 오른쪽' },
-      { mark: g.icons.approve, name: '승인', meaning: '결과가 맞음', where: '기록 화면의 맡긴 일 결과' },
-      { mark: g.icons.sendBack, name: '반려', meaning: '맞지 않아 다시 하도록 돌려보냄 (지우지 않음)', where: '기록 화면의 맡긴 일 결과' },
+      { mark: g.icons.widen, name: '넓게 보기', meaning: '좁은 칸에서 보던 것을 앱 안의 넓은 화면으로 열기. 앱 안에서 가는 곳은 보통 대상 이름을 누릅니다', where: '오른쪽 사이드바의 에이전트 대화 · 기록 칸 머리줄, 대화의 고친 곳 (11/30)' },
+      { mark: g.icons.external, name: '앱 밖으로', meaning: '브라우저나 다른 앱에서 열기 (상자 밖으로 나가는 화살표). 앱 안에서 가는 곳에는 쓰지 않습니다', where: '대화 기본정보의 PR 옆, 웹 주소 링크 끝 (11/30)' },
+      { mark: g.icons.approve, name: '승인', meaning: '결과가 맞음', where: '기록 화면의 지시 카드' },
+      { mark: g.icons.sendBack, name: '반려', meaning: '맞지 않아 다시 하도록 돌려보냄 (지우지 않음)', where: '기록 화면의 지시 카드' },
       { mark: <><span className="star-ico on">{g.icons.star}</span> <span className="star-ico">{g.icons.star}</span></>, name: '즐겨찾기', meaning: '먼저 보이게 하기 (찬 별) / 풀기 (빈 별)', where: '카드, 주제, 사람' },
     ],
   },
@@ -77,10 +79,10 @@ export const SYMBOL_GROUPS_KO = (g: { icons: Record<'pencil' | 'trash' | 'play' 
 ]
 
 export const COLOR_ROWS_EN: ColorRow[] = [
-  { status: 'in-progress', color: 'Blue', name: 'In progress', meaning: 'Work being done', where: 'Notes, delegated tasks, projects, statement proofs' },
-  { status: 'blocked', color: 'Orange', name: 'Blocked', meaning: 'Waiting on something, back soon. The condition for restarting is written with it. Awaiting decision on delegated tasks uses the same color (named Awaiting decision)', where: 'Notes, delegated tasks, projects, statement proofs' },
-  { status: 'stopped', color: 'Dark gray ring', name: 'Dropped', meaning: 'Work given up (not deleted). It is a hollow ring, so it is distinct even when color cannot be seen', where: 'Notes, delegated tasks' },
-  { status: 'solved', color: 'Teal', name: 'Solved', meaning: 'Finished ("Done" for projects and feedback). The ✓ mark is neutral, not this color', where: 'Notes, delegated tasks, projects, statements' },
+  { status: 'in-progress', color: 'Blue', name: 'In progress', meaning: 'Work being done', where: 'Notes, instructions, projects, statement proofs' },
+  { status: 'blocked', color: 'Orange', name: 'Blocked', meaning: 'Waiting on something, back soon. The condition for restarting is written with it. Awaiting decision on instructions uses the same color (named Awaiting decision)', where: 'Notes, instructions, projects, statement proofs' },
+  { status: 'stopped', color: 'Dark gray ring', name: 'Dropped', meaning: 'Work given up (not deleted). It is a hollow ring, so it is distinct even when color cannot be seen', where: 'Notes, instructions' },
+  { status: 'solved', color: 'Teal', name: 'Solved', meaning: 'Finished ("Done" for projects and feedback). The ✓ mark is neutral, not this color', where: 'Notes, instructions, projects, statements' },
   { status: 'none', color: 'Light gray', name: 'No proof work', meaning: 'A statement with no proof attached yet', where: 'Statements' },
   { token: '--s-progress', color: 'Blue', name: 'New', meaning: 'The dot on news you have not opened and on items seen for the first time. The same blue as In progress, used only in lists that never show things in progress (11/23)', where: 'New news in the bell, new papers in Networking, new suggestions on the rail\'s Networking button' },
   { token: '--s-blocked', color: 'Orange', name: 'Your turn', meaning: 'Something for you to answer or review. Marks waiting on an agent\'s answer or handling are gray', where: 'Rail badge, Needs review on Home, Needs review in Feedback, what you need to answer at the top of Records, library Check, deadline ⚑' },
@@ -93,7 +95,7 @@ export const COLOR_ROWS_EN: ColorRow[] = [
   { token: '--banner-bg', color: 'Yellow', name: 'Sample mode', meaning: 'You are looking at the sample research for development', where: 'Banner at the very top' },
 ]
 
-export const SYMBOL_GROUPS_EN = (g: { icons: Record<'pencil' | 'trash' | 'play' | 'share' | 'update' | 'comment' | 'approve' | 'sendBack' | 'memo' | 'feedback' | 'panelLeft' | 'more' | 'reopen' | 'search' | 'plus' | 'x' | 'up' | 'down' | 'todo' | 'ask' | 'send' | 'spark' | 'star' | 'check' | 'unchecked' | 'flag' | 'swap' | 'claude' | 'compose', ReactNode> }): { title: string; note: string; rows: SymbolRow[] }[] => [
+export const SYMBOL_GROUPS_EN = (g: { icons: Record<'pencil' | 'trash' | 'play' | 'share' | 'update' | 'comment' | 'approve' | 'sendBack' | 'memo' | 'feedback' | 'panelLeft' | 'more' | 'reopen' | 'search' | 'plus' | 'x' | 'up' | 'down' | 'todo' | 'ask' | 'send' | 'spark' | 'star' | 'check' | 'unchecked' | 'flag' | 'swap' | 'claude' | 'compose' | 'widen' | 'external', ReactNode> }): { title: string; note: string; rows: SymbolRow[] }[] => [
   {
     title: 'Actions', note: 'Always neutral. One name and one symbol per action.',
     rows: [
@@ -117,8 +119,10 @@ export const SYMBOL_GROUPS_EN = (g: { icons: Record<'pencil' | 'trash' | 'play' 
       { mark: g.icons.reopen, name: 'Reopen', meaning: 'A blocked note back to In progress, a finished question back to waiting', where: 'Work panel, Records' },
       { mark: g.icons.spark, name: 'Send to agent', meaning: 'Send a question or instruction with no conversation yet to Claude on this Mac now, whatever the setting. Sparkles are used only for things Claude does', where: 'Top right of a record row' },
       { mark: g.icons.search, name: 'Search', meaning: 'Find by name across the whole app (/ key)', where: 'Right of the top bar' },
-      { mark: g.icons.approve, name: 'Approve', meaning: 'The result is right', where: 'Delegated task results in Records' },
-      { mark: g.icons.sendBack, name: 'Revise', meaning: 'Not right; send it back to be done again (not deleted)', where: 'Delegated task results in Records' },
+      { mark: g.icons.widen, name: 'Open wide', meaning: 'Open what a narrow pane shows on a wider screen inside the app. To go somewhere inside the app you usually click its name', where: 'Header of the agent conversation and Records panes in the right sidebar, a conversation\'s edits (11/30)' },
+      { mark: g.icons.external, name: 'Leave the app', meaning: 'Open in the browser or another app (an arrow leaving a box). Never used for places inside the app', where: 'Next to the PR in a conversation\'s basic info, at the end of web links (11/30)' },
+      { mark: g.icons.approve, name: 'Approve', meaning: 'The result is right', where: 'Instruction cards in Records' },
+      { mark: g.icons.sendBack, name: 'Revise', meaning: 'Not right; send it back to be done again (not deleted)', where: 'Instruction cards in Records' },
       { mark: <><span className="star-ico on">{g.icons.star}</span> <span className="star-ico">{g.icons.star}</span></>, name: 'Favorite', meaning: 'Show first (filled star) / unset (empty star)', where: 'Cards, topics, people' },
     ],
   },

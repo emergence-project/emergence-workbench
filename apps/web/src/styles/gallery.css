@@ -25,7 +25,6 @@
 .gallery-box.with-foot > .gallery-head { grid-column: 1 / -1; }
 .gallery-foot { display: flex; flex-direction: column; min-height: 0; overflow: auto; }
 .gallery-foot .fbp-mockup-decide-row { flex-wrap: wrap; }
-.gallery-foot textarea { min-height: 120px; resize: vertical; }
 /* 대화를 접으면 (11/23 피드백): 그림이 창 폭을 쓰고 오른쪽 끝에 말풍선 · 글 수 띠만. 띠를 누르면 다시 펼친다 */
 .gallery-box.with-foot.folded { grid-template-columns: minmax(0, 1fr) 32px; }
 .gallery-rail { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); padding: var(--sp-2) 0; border: 0; border-left: 1px solid var(--line); background: none; color: var(--text-2); font-size: var(--fs-xs); cursor: pointer; }

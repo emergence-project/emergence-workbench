@@ -258,6 +258,61 @@ try {
         return route.fulfill({ response: res, json: body })
       })
     }
+    if (name === 'agent-jobs' && done) {
+      // 백그라운드 일 셋 (11/30 안 A): 허락을 기다리는 하위 에이전트와 그 카드 · 뒤에서 도는 명령 · 끝난 하위 에이전트. 대화 응답만 바꾼다
+      const en = options.lang === 'en'
+      const ago = (min) => new Date(Date.now() - min * 60_000).toISOString()
+      const ask = { kind: 'ask', at: ago(1), id: 'shot-job-ask', tool: 'Bash', summary: 'python3 code/check_kempe.py --cases all', does: 'run' }
+      const jobs = [
+        { id: 'shot-job-1', kind: 'agent', agentType: 'general-purpose', title: en ? 'Split the cases and check each' : '경우를 나눠 하나씩 확인', state: 'waiting', started: ago(4), ask: { id: ask.id, tool: ask.tool, text: ask.summary }, stoppable: true },
+        { id: 'shot-job-2', kind: 'shell', title: en ? 'Search up to degree 6' : '차수 6까지 탐색', command: 'python3 code/sweep.py --max-degree 6', state: 'running', started: ago(12), stoppable: true },
+        { id: 'shot-job-3', kind: 'agent', agentType: 'Explore', title: en ? 'Find earlier runs' : '옛 계산 기록 찾기', state: 'done', started: ago(20), ended: ago(18), summary: en ? 'Two earlier runs, both only up to degree 4' : '옛 기록 2개: 둘 다 차수 4까지만 돌림' },
+      ]
+      const withJobs = (c) => (c.id === done ? { ...c, state: 'waiting', wait: 'ask', live: true, tasks: 1, items: [...c.items, ask], jobs } : c)
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: withJobs(body.chat) } : body })
+      })
+    }
+    if (name === 'agent-ask-dock' && done) {
+      // 입력란 위 답할 카드 (11/30 시안 2절 안 A): 끝난 대화에 답할 허락 카드 3개(긴 명령 하나)가 있는 것처럼 대화 응답만 바꾼다
+      await page.goto('about:blank') // 바로 앞 agent-background와 같은 주소라 새 문서로 열어야 대화를 다시 받는다
+      const at = new Date().toISOString()
+      const heredoc = ["python3 -I - <<'EOF'", 'import json, urllib.request', 'text = open("notes/kempe.md").read()', 'rows = [l for l in text.splitlines() if l.startswith("|")]', 'print(json.dumps(rows[:5], ensure_ascii=False))', 'EOF'].join('\n')
+      const asks = [
+        { kind: 'ask', at, id: 'shot-ask-1', tool: 'Bash', summary: heredoc, does: 'outside', once: true },
+        { kind: 'ask', at, id: 'shot-ask-2', tool: 'Bash', summary: 'python3 code/check_kempe.py --max-degree 5', does: 'run' },
+        { kind: 'ask', at, id: 'shot-ask-3', tool: 'Edit', summary: 'notes/kempe-recoloring/note.md', does: 'edit' },
+      ]
+      const withAsks = (c) => (c.id === done ? { ...c, state: 'waiting', wait: 'ask', items: [...c.items, ...asks] } : c)
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: withAsks(body.chat) } : body })
+      })
+    }
+    if (name === 'agent-central-long' && central) {
+      // 중앙이 길어졌다는 띠 (11/30 「중앙 대화 새로 시작」): 앞 내용을 두 번 요약했고 컨텍스트가 142k / 167k인 것처럼 중앙 대화 응답만 바꾼다
+      await page.goto('about:blank') // 바로 앞 agent-central-fresh와 같은 주소라 새 문서로 열어야 대화를 다시 받는다
+      const ago = (min) => new Date(Date.now() - min * 60_000).toISOString()
+      const more = [
+        { kind: 'compact', at: ago(180), auto: true, before: 165_000, after: 31_000 },
+        { kind: 'compact', at: ago(42), auto: true, before: 166_000, after: 30_000 },
+        { kind: 'result', at: ago(5), ok: true, seconds: 40, context: { used: 142_000, window: 200_000, compactAt: 167_000 } },
+      ]
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(central)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...more] } } : body })
+      })
+    }
     if (name === 'notice-bell') {
       // 반영 대기 새 버전 (11/30 결정 4 A): 예제 모드는 앱 업데이트를 쓰지 않아, 받아 빌드해 두고 대화 하나를 기다리는 상태를 가로채 보인다
       const status = { running: 'a'.repeat(40), head: 'b'.repeat(40), branch: 'main', upstream: 'origin/main', behind: 0, blocked: null, incoming: ['Missing concept note screen (#821)', 'Info panel menu (#815)'], resolved: [], prepared: true, started: 'a'.repeat(40), waitingAgents: 1, waitingUntil: new Date(Date.now() + 18 * 60_000).toISOString() }
@@ -287,6 +342,8 @@ try {
     // 누를 부위는 하나 또는 차례로 여럿. '['로 시작하면 그대로 선택자로 쓴다. '!'로 시작하면 다른 것에 가려 있어도 그 자리를 누른다.
     // 켜고 끄는 단추(aria-pressed)는 이미 켜져 있으면 누르지 않는다: 주소만 같은 앞 화면에서 켠 채로 이어지면 다시 눌러 꺼 버린다(갈래 아이콘, 11/21).
     // '+'로 시작하면 켜기만 한다(이미 켜져 있으면 건너뜀: 오른쪽 사이드바 여닫기는 앞 화면의 상태가 남는다, 11/24)
+    // 앞 화면(agent-attach)이 같은 주소에서 열어 둔 ＋ 메뉴를 닫고 시작한다 (주소만 바뀌어 다시 읽지 않는다)
+    if (name === 'agent-element-chip' || name === 'agent-pick-send' || name === 'agent-central-changes') await page.keyboard.press('Escape')
     for (const c1 of [click ?? []].flat()) {
       const on = c1.startsWith('+')
       const c0 = on ? c1.slice(1) : c1
@@ -309,7 +366,7 @@ try {
     if (name === 'review-talk') await page.locator('[data-ui="바뀐 곳"]').filter({ has: page.locator('[data-ui="고친 이유"]') }).first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 대화까지 내리지 못함`))
     // 이식 안내서 (11/19) · 계정 › AI API 키 (11/20): 화면 아래쪽에 있어 그 부위가 화면 가운데 오게 내린다
     // 검토 카드 (agent-review) · 질문에 답할 AI (settings-ai-pick): 앞 화면과 주소가 같아, 그 부위가 가운데 오게 내려야 제 상태가 찍힌다
-    if (name === 'project-records-done' || name === 'about-ports' || name === 'about-port-link' || name === 'settings-ai-keys' || name === 'agent-review' || name === 'settings-ai-pick') await page.locator(String(uiSel)).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: ${uiSel}까지 내리지 못함`))
+    if (name === 'project-records-done' || name === 'about-ports' || name === 'about-port-link' || name === 'settings-ai-keys' || name === 'settings-google' || name === 'agent-review' || name === 'settings-ai-pick') await page.locator(String(uiSel)).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: ${uiSel}까지 내리지 못함`))
     if (name === 'project') {
       await page.locator('[data-ui="최근 손댄 노트"] [data-ui="노트 카드"]').filter({ visible: true }).first().waitFor({ timeout: 10_000 })
         .catch(() => problems.push(`${name}: 노트 자료가 아직 없음`))
@@ -377,11 +434,13 @@ try {
       // 미리보기는 TeX가 있어야 그려진다(CI 리눅스에는 없음): 있으면 기다리고, 없으면 그대로 찍는다
       await card.locator('[data-ui="서식 미리보기"] canvas').waitFor({ state: 'visible', timeout: process.env.CI ? 5_000 : 60_000 }).catch(() => {})
     }
+    // 문서 카드의 미리보기(원문 앞부분 · PDF 첫 쪽)는 카드가 보인 뒤 읽는다: 다 그릴 때까지 조금 기다린다 (못 그려도 찍는다, 11/30)
+    await page.waitForFunction(() => ![...document.querySelectorAll('.doc-pv[data-loading]')].some((el) => el.getClientRects().length > 0), undefined, { timeout: 8_000, polling: 200 }).catch(() => {})
     if (!(await page.locator('#root *').count())) problems.push(`${name}: 빈 화면`)
     await page.mouse.move(0, 0)
     await page.screenshot({ path: path.join(out, `${name}.png`) })
     // 주소만 바꾸는 이동은 열린 창을 그대로 두므로, 다음 화면을 가리지 않게 닫는다
-    if (name === 'task-dialog') await page.keyboard.press('Escape')
+    if (name === 'task-dialog' || name === 'agent-central-fresh') await page.keyboard.press('Escape')
     // 피드백 모드를 켠 채 다음 화면으로 가면 누르기가 모두 피드백 창을 연다: 창을 닫고 모드를 끈다
     if (name === 'feedback-mode-pane') { await page.keyboard.press('Escape'); await page.keyboard.press('Escape') }
     // 패널 자리와 나란히 연 탭을 되돌려 뒤 화면이 같게
@@ -390,7 +449,9 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'review' || name === 'review-talk' || name === 'feedback-mode-pane') await clearAgentEdits(base)
-    if (name === 'agent-background' || name === 'agent-panel-review') await page.unrouteAll({ behavior: 'ignoreErrors' })
+    if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
+    // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
+    if (name === 'agent-jobs' || name === 'agent-central-long') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }

@@ -154,7 +154,7 @@
 
 /* 사용자 차례 · 에이전트 차례 */
 .about-turn { vertical-align: middle; } /* .rail-count 알약의 자리. 점은 .turn-dot */
-.about-wait { font-size: var(--fs-xs); color: var(--text-2); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 var(--sp-2); }
+.about-wait { white-space: nowrap; margin-right: 0; } /* 표준 태그 .tag (11/30 시안 H-3) */
 .about-turns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); font-size: var(--fs-sm); }
 .about-turns > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); }
 .about-turns .muted { flex-basis: 100%; font-size: var(--fs-xs); }
@@ -216,7 +216,7 @@ button.about-unsure:hover { background: var(--bg-hover); color: var(--text); }
 /* 누르는 표시의 가리킴: 줄의 가리킴(--bg-hover) 위에서도 보이게 선 색으로, 머리줄의 옅은 수는 주황 테두리로 */
 .about-nav-flag[role=button]:hover { background: var(--line-strong); }
 button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
-.about-pending { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-strong); border-radius: var(--r-pill); padding: 0 7px; background: var(--bg-sunken); color: var(--text-2); white-space: nowrap; }
+.about-pending { flex: none; white-space: nowrap; } /* 표준 태그 .tag (11/30 시안 H-3) */
 .about .sec-head .about-pending { margin-right: var(--sp-2); }
 .about-checked { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--s-solved); white-space: nowrap; margin-right: var(--sp-2); }
 
@@ -237,8 +237,8 @@ button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
 .about-hist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
 .about-hist-row { display: grid; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer; }
 .about-hist-row:hover { background: var(--bg-hover); }
-.about-hist-row.todo { background: color-mix(in srgb, var(--s-blocked) 8%, transparent); }
-.about-hist-row.on { border-color: var(--line-strong); }
+/* 확인 전은 줄 앞 옅은 주황 점(.turn-dot.pale)으로만, 고른 카드는 선택 표시 --bg-hover (11/30 시안 H-1 · H-2: 옅은 주황 바탕 · 진한 테두리를 뺌) */
+.about-hist-row.on { background: var(--bg-hover); }
 .about-hist-row:focus-visible { outline: 2px solid var(--focus-line); outline-offset: -2px; }
 .about-hist-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); min-width: 0; }
 .about-hist-top .sp { flex: 1; }
@@ -249,7 +249,7 @@ button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
 .about-hist-act .btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -2px; }
 .about-hist-ok { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--s-solved); font-size: var(--fs-xs); }
 .about-hist-ask, .about-hist-more { font-size: var(--fs-sm); color: var(--text-2); }
-.about-hist-ask { color: var(--s-blocked); }
+.about-hist-ask { display: flex; align-items: baseline; gap: var(--sp-1); } /* 묻는 것: 앞에 주황 점, 글자는 무채색 (11/30 시안 H-2) */
 .about-hist-more ul { margin: 0; padding-left: 1.1em; }
 .about-hist-more p { margin: 0; }
 /* 요약의 전 · 후 머리말과 줄마다 고칠 점 (11/20 시안 about-hist-inline-comment) */
@@ -257,14 +257,16 @@ button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
 .about-hist-more li.fixable > .about-hist-line { display: block; position: relative; padding-right: 22px; border-radius: var(--r-xs); }
 .about-hist-more li.fixable > .about-hist-line:hover { background: var(--bg-hover); }
 .about-hist-more li.on > .about-hist-line { background: color-mix(in srgb, var(--focus-line) 22%, transparent); }
-.about-hist-c { position: absolute; right: 0; top: 1px; width: 18px; height: 18px; padding: 0; border: 0; border-radius: var(--r-xs); background: none; color: var(--text-3); display: grid; place-items: center; cursor: pointer; opacity: 0; }
-.about-hist-c svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.about-hist-c:hover { color: var(--text); background: var(--bg-sunken); }
+.about-hist-c { position: absolute; right: 0; top: -1px; color: var(--text-3); opacity: 0; } /* 크기는 .icon-btn.sm (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
 .about-hist-c:focus-visible { opacity: 1; outline: 2px solid var(--focus-line); }
 /* 카드도 li.on이라 줄(.about-hist-more 안의 li)로 좁힌다 */
 .about-hist-line:hover .about-hist-c, .about-hist-more li.on > .about-hist-line .about-hist-c, .about-hist-more li.sent > .about-hist-line .about-hist-c { opacity: 1; }
 .about-hist-more li.sent > .about-hist-line .about-hist-c { color: var(--s-blocked); }
-.about-hist-sent { font-size: var(--fs-xs); color: var(--s-blocked); margin: 2px 0; }
+/* 카드 아래 「보낸 의견 n」 (11/30 피드백 10:12 시안 1절 안 B): 상태는 무채색 태그, 내 차례면 줄 앞 주황 점 */
+.about-hist-sent { display: grid; gap: 2px; margin-top: var(--sp-1); padding-top: var(--sp-1); border-top: 1px solid var(--line); font-size: var(--fs-xs); }
+.about-hist-sent-row { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.about-hist-sent-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.about-hist-sent-row .a { white-space: nowrap; }
 .about-hist-box { margin: var(--sp-1) 0; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); cursor: default; }
 .about-hist-more li .about-hist-box { margin-left: -1.1em; }
 .about-hist-quote { font-size: var(--fs-xs); color: var(--text-3); border-left: 2px solid var(--line-strong); padding-left: var(--sp-1); margin-bottom: var(--sp-1); }

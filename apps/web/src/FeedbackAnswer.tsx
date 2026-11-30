@@ -31,7 +31,7 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
     api.reviewFeedback(e.key, '승인').then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false))
   }
   const approve = <button className={inline ? 'btn' : 'btn primary'} data-ui="처리 승인" disabled={busy} title={t('이 처리를 그대로 끝냅니다', 'Accept this handling as is')} onClick={send}>{t('승인', 'Approve')}</button>
-  // inline: 크게 본 창 옆 입력란의 아래 줄 왼쪽에 (보내기와 같은 줄, 11/23 피드백 "승인 버튼 위치가 이상해")
+  // inline: 크게 본 창 옆 입력란 상자 안 아래 줄 왼쪽에 (보내기 ↑와 같은 줄, 11/23 피드백 "승인 버튼 위치가 이상해")
   if (inline) return <>{approve}{error && <span className="error-text">{error}</span>}</>
   return (
     <div className="fbp-now-act">
@@ -43,14 +43,15 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
 }
 
 /**
- * 아래 입력란 (10/8 시안 · 11/8 시안 N7ik 3절): 승인이 아닌 의견은 여기서 종류를 고르고 글을 적어 「보내기」. 의견은 주고받은 대화에 남는다.
+ * 아래 입력란 (10/8 시안 · 11/8 시안 N7ik 3절): 승인이 아닌 의견은 여기서 종류를 고르고 글을 적어 보낸다. 의견은 주고받은 대화에 남는다.
+ * 의견 종류는 상자 위, 상자는 에이전트 대화의 작은 입력란이고 보내기는 상자 안 오른쪽 아래 둥근 ↑(⌘↵) (11/30 사용자 결정 안 A).
  * - 결과를 알린 답(반영 · 답변 · 거절 · 나중에): 진행 · 질문 · 논의 · 반려. 승인은 위 지금 처리 카드에.
  * - 결정을 묻는 답(확인 필요 · 동의 · 물음이 붙은 보류 · 답변): 진행 · 질문 · 논의 · 중단.
  * 순서는 받아들이는 쪽에서 거부하는 쪽으로 (11/9 09:22 코멘트).
  * - 끝났거나 관리자 차례가 아니면 질문만.
  * 질문(자료 값 코멘트) · 반려 · 논의는 글이 있어야 보낸다. 진행 · 중단은 글 없이도 보내고, 글이 있으면 함께 적힌다.
  * 질문은 처리를 그대로 두고 묻는다(관리자가 답만 한다). 반려 · 진행 · 논의는 다시 처리하게 돌려보낸다(논의는 고치지 않고 시안 · 물음으로). 중단은 그대로 끝낸다.
- * approve: 크게 본 전후 그림 옆에서는 「승인」을 대화와 의견 종류 사이에 따로 두지 않고 아래 줄 왼쪽, 「보내기」와 같은 줄에 둔다 (11/23).
+ * approve: 크게 본 전후 그림 옆에서는 「승인」을 대화와 의견 종류 사이에 따로 두지 않고 상자 아래 줄 왼쪽, 보내기 ↑와 같은 줄에 둔다 (11/23).
  * prefix: 크게 본 전후 그림 옆에서 쓰면 "후 그림:"처럼 무엇을 보고 적었는지 글 앞에 붙인다 (FeedbackViewer.tsx). 적던 글은 아래 입력란과 따로 남는다
  */
 type Opinion = '코멘트' | '반려' | '진행' | '중단' | '논의'
@@ -69,6 +70,7 @@ export function Compose({ e, focus, prefix, approve }: { e: FeedbackItem; focus?
   const choice = picked && choices.includes(picked) ? picked : choices.includes('진행') && asksUser(e) ? '진행' : '코멘트'
   const canSend = !NEEDS_TEXT.includes(choice) || !!text.trim()
   const send = () => {
+    if (busy || !canSend) return
     setBusy(true)
     const body = prefix && text.trim() ? `${prefix} ${text.trim()}` : text
     ;(choice === '코멘트' ? api.commentFeedback(e.key, body) : api.reviewFeedback(e.key, choice, body))
@@ -78,14 +80,13 @@ export function Compose({ e, focus, prefix, approve }: { e: FeedbackItem; focus?
   const hint = NEEDS_TEXT.includes(choice) ? `${REPLY_MEANING[choice]}: ${t('적어 주세요', 'write it here')}` : `${REPLY_MEANING[choice]} · ${t('덧붙일 말 (선택)', 'anything to add (optional)')}`
   return (
     <ComposeBox value={text} onChange={setText} placeholder={hint} error={error} focus={focus} start={approve && <ApproveButton e={e} inline />}
+      send={{ onSend: send, disabled: busy || !canSend, tip: canSend ? undefined : t('글을 적어야 보낼 수 있습니다', 'Write something to send this') }}
       waiting={feedbackBucket(e) === '대기' ? t('관리자의 답을 기다립니다', 'Waiting for the maintainer to answer') : undefined}
       lead={choices.length > 1 && (
         <div className="segmented fbp-opinion" role="radiogroup" data-ui="의견 종류" aria-label={t('의견 종류', 'Kind of reply')}>
           {choices.map((c) => <button key={c} type="button" role="radio" aria-checked={c === choice} className={c === choice ? 'on' : ''} title={REPLY_MEANING[c]} onClick={() => setPicked(c)}>{REPLY[c]}</button>)}
         </div>
-      )}>
-        <button className="btn primary" disabled={busy || !canSend} title={canSend ? undefined : t('글을 적어야 보낼 수 있습니다', 'Write something to send this')} onClick={send}>{t('보내기', 'Send')}</button>
-    </ComposeBox>
+      )} />
   )
 }
 
