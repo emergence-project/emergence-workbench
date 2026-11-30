@@ -17,6 +17,7 @@ export const googleApi = {
   /** 넣은 달력 주소들 (이름 · 호스트만) */
   calendars: () => req('/api/google/calendars').then((r) => json<CalendarFeeds>(r)),
   addCalendar: (url: string, label?: string) => req('/api/google/calendars', send('POST', { url, ...(label && { label }) })).then((r) => json<CalendarFeeds>(r)),
+  renameCalendar: (id: string, label: string) => req(`/api/google/calendars/${enc(id)}`, send('PATCH', { label })).then((r) => json<CalendarFeeds>(r)),
   removeCalendar: (id: string) => req(`/api/google/calendars/${enc(id)}`, { method: 'DELETE' }).then((r) => json<CalendarFeeds>(r)),
   sync: () => req('/api/google/sync').then((r) => json<GoogleSync>(r)),
   push: () => req('/api/google/sync/push', { method: 'POST' }).then((r) => json<GooglePushed>(r)),

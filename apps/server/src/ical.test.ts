@@ -134,4 +134,25 @@ describe('iCal 읽기', () => {
     )
     expect(read(ics, '2026-12-01', '2026-12-01')).toContain('2026-12-01 09:00-10:00 멀쩡')
   })
+
+  it('COUNT가 있는 오래된 매일 · 매주 반복도 회차를 세어 건너뛰어 이 해에 보이고, COUNT가 끝나면 멈춘다', () => {
+    const ics = cal(
+      ev('a', 'SUMMARY:300년 매일', 'DTSTART:17000101T100000Z', 'DTEND:17000101T110000Z', 'RRULE:FREQ=DAILY;COUNT=10000000'),
+      ev('b', 'SUMMARY:끝난 매일', 'DTSTART;VALUE=DATE:17000101', 'RRULE:FREQ=DAILY;COUNT=100000'),
+      ev('c', 'SUMMARY:격주 화목', 'DTSTART;VALUE=DATE:16000104', 'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH;COUNT=50000'),
+    )
+    expect(read(ics, '2026-12-01', '2026-12-01')).toEqual(['2026-12-01 19:00-20:00 300년 매일'])
+    expect(read(ics, '2026-12-08', '2026-12-10').filter((e) => e.includes('격주'))).toEqual(['2026-12-08 격주 화목', '2026-12-10 격주 화목'])
+    // 건너뛴 결과는 COUNT 없이 끝까지 센 것과 같다
+    const noCount = cal(ev('c', 'SUMMARY:격주 화목', 'DTSTART;VALUE=DATE:16000104', 'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH'))
+    expect(read(ics, '2026-11-01', '2027-01-31').filter((e) => e.includes('격주'))).toEqual(read(noCount, '2026-11-01', '2027-01-31'))
+    // COUNT가 끝나는 곳도 건너뛰지 않고 센 것(BYSETPOS=1,2는 같은 날들이지만 건너뛰지 않는다)과 같다
+    const slow = cal(ev('c', 'SUMMARY:격주 화목', 'DTSTART;VALUE=DATE:16000104', 'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH;BYSETPOS=1,2;COUNT=50000'))
+    const fast = read(ics, '2557-01-01', '2559-12-31').filter((e) => e.includes('격주'))
+    expect(fast.length).toBeGreaterThan(0)
+    expect(fast.length).toBeLessThan(150)
+    expect(fast).toEqual(read(slow, '2557-01-01', '2559-12-31'))
+    // 1700-01-01부터 100000일째는 1973-10-16: 그날까지 있고 다음 날은 없다
+    expect(read(ics, '1973-10-16', '1973-10-17').filter((e) => e.includes('끝난'))).toEqual(['1973-10-16 끝난 매일'])
+  })
 })

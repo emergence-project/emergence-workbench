@@ -115,6 +115,16 @@ describe('달력 주소', () => {
     expect((await fresh.events('2026-11-29', '2026-12-05')).failed[0]!.error).toContain('다시 넣어')
   })
 
+  it('이름만 바꾸고 주소는 그대로이며, 빈 이름 · 없는 달력은 거절한다', async () => {
+    const [c] = (await app.inject({ url: '/api/google/calendars' })).json().calendars
+    const res = await app.inject({ method: 'PATCH', url: `/api/google/calendars/${c.id}`, payload: { label: '  연구   세미나 ' } })
+    expect(res.json().calendars[0]).toMatchObject({ id: c.id, label: '연구 세미나' })
+    expect(await secrets.get(`calendar-feed-${c.id}`)).toBe(GOOD)
+    expect((await app.inject({ url: '/api/google/events?from=2026-11-29&to=2026-12-05' })).json().events[0].calendar).toBe('연구 세미나')
+    expect((await app.inject({ method: 'PATCH', url: `/api/google/calendars/${c.id}`, payload: { label: '   ' } })).statusCode).toBe(400)
+    expect((await app.inject({ method: 'PATCH', url: '/api/google/calendars/00000000', payload: { label: 'x' } })).statusCode).toBe(404)
+  })
+
   it('제거하면 보안 저장소의 주소도 지운다', async () => {
     const [c] = (await app.inject({ url: '/api/google/calendars' })).json().calendars
     const res = await app.inject({ method: 'DELETE', url: `/api/google/calendars/${c.id}` })

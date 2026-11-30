@@ -123,6 +123,11 @@ export function registerGoogle(app: FastifyInstance, ctx: RouteContext, google: 
     const { url, label } = parseBody(C.CalendarFeedBody, req.body)
     return { calendars: await calendars.add(url, label) }
   })
+  /** 달력 이름만 바꾼다 (주소는 그대로) */
+  app.patch<{ Params: { id: string } }>('/api/google/calendars/:id', replies(C.CalendarFeeds), async (req): Promise<C.CalendarFeeds> => {
+    const { label } = parseBody(C.CalendarRenameBody, req.body)
+    return { calendars: await calendars.rename(req.params.id, label) }
+  })
   app.delete<{ Params: { id: string } }>('/api/google/calendars/:id', replies(C.CalendarFeeds), async (req): Promise<C.CalendarFeeds> => ({ calendars: await calendars.remove(req.params.id) }))
 
   /** 구글에 저장된 설정과 이 컴퓨터를 비교한다 */

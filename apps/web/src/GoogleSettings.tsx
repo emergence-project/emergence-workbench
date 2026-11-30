@@ -38,7 +38,10 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
     try { const m = await f(); if (m) flash(m); await load() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
 
-  if (!st) return <p className="muted">{err ?? t('구글 연결 상태를 읽는 중…', 'Checking Google connection…')}</p>
+  // 구글 연결 상태를 읽지 못해도 달력 주소 줄은 보인다: 구글 로그인과 따로 돈다
+  if (!st) return err
+    ? <div className="g-set" data-ui="구글 계정"><p className="g-err" role="alert">{err}</p><div className="set-rows"><CalendarFeedSettings googleConnected={false} /></div></div>
+    : <p className="muted">{t('구글 연결 상태를 읽는 중…', 'Checking Google connection…')}</p>
 
   const saveClient = (cid = id, csecret = secret) => run(async () => {
     await googleApi.setClient(cid, csecret)
