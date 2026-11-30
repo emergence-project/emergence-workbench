@@ -15,6 +15,7 @@ import { clip, type Stored } from './agentChats.js'
 import { RoomChats } from './agentRoom.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
+import { relayTag } from './agentRelay.js'
 
 type Member = Extract<ChatItem, { kind: 'member' }>
 type DStored = Stored & { debate: Debate }
@@ -312,7 +313,7 @@ export function pickLine(text: string): string {
 export function debateContext(c: Pick<Stored, 'items'>): string {
   const out: string[] = []
   for (const it of c.items) {
-    if (it.kind === 'user' && !it.nudge) out.push(`Question: ${clip(it.text, 1500)}`)
+    if (it.kind === 'user' && !it.nudge) out.push(`Question: ${relayTag(it)}${clip(it.text, 1500)}`)
     if (it.kind === 'member' && it.stage === 'sum' && it.text) out.push(`Summary: ${clip(it.text, 1500)}`)
   }
   return out.slice(0, -1).slice(-6).join('\n')

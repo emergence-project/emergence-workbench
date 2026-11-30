@@ -225,8 +225,11 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
 
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/answer', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
     const b = parseBody(C.AskAnswerBody, req.body)
-    return { chat: chats.answer(req.params.id, b.ask, b.answer, { note: b.note, mode: b.mode }) }
+    return { chat: chats.answer(req.params.id, b.ask, b.answer, { note: b.note, mode: b.mode, choice: b.choice }) }
   })
+  // 시안 카드 (mockup_ask, 11/30 「시안 승인은 사용자만」): 앱 고치기 대화가 열고, 에이전트의 도구가 답을 짧게 거듭 묻는다 (agentMockupAsk.ts)
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/mockup', replies(C.MockupAsked), async (req): Promise<C.MockupAsked> => chats.mockupAsk(req.params.id, parseBody(C.MockupAskBody, req.body)))
+  app.get<{ Params: { id: string; ask: string }; Querystring: { wait?: string } }>('/api/agent-chats/:id/mockup/:ask', replies(C.MockupState), async (req): Promise<C.MockupState> => chats.mockupWait(req.params.id, req.params.ask, Number(req.query.wait) || 0))
 
   /** 도는 동안 보내 기다리는 지시 하나 빼기 */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/unqueue', replies(C.Unqueued), async (req): Promise<C.Unqueued> => chats.unqueue(req.params.id, parseBody(C.UnqueueBody, req.body).index))

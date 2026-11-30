@@ -20,6 +20,7 @@ import { CENTRAL_RID, ChatItem, ChatRow, type CentralArchived, type Chat } from 
 import { agentAsks } from '@rw/core'
 import { AgentChats, LIVE, rowOf, type Stored } from './agentChats.js'
 import { packFile } from './agentTidy.js'
+import { speaker } from './agentRelay.js'
 import { machineName } from './backup.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -41,7 +42,8 @@ export const CARRY_MAX = 12_000
 export function shareItems(items: ChatItem[]): ChatItem[] {
   const out: ChatItem[] = []
   for (const it of items) {
-    if (it.kind === 'user' && !it.auto) out.push({ kind: 'user', at: it.at, text: it.text, ...(it.attach?.length && { attach: it.attach }) })
+    // 중앙이 전한 말은 그 표시와 함께 (옛 버전은 모르는 칸이 있는 줄 하나만 건너뛴다: readForeign은 줄마다 읽는다)
+    if (it.kind === 'user' && !it.auto) out.push({ kind: 'user', at: it.at, text: it.text, ...(it.attach?.length && { attach: it.attach }), ...(it.relayed && { relayed: true }) })
     else if (it.kind === 'text' && !it.sub) out.push({ kind: 'text', at: it.at, text: it.text })
     else if (it.kind === 'edit') out.push({ kind: 'edit', at: it.at, file: it.file, parts: [], added: it.added, removed: it.removed, ...(it.via && { via: it.via }) })
     else if (it.kind === 'error') out.push({ kind: 'error', at: it.at, text: it.text })
@@ -98,7 +100,7 @@ function readForeign(file: string, machine: string): ForeignChat | null {
 /** 앞 대화를 이어 받는 첫 지시 머리 (줄이 길면 앞을 자른다) */
 export function carryText(f: ForeignChat): string {
   // 앱이 보낸 말(보고 부탁 등)은 사용자 말이 아니다 (올릴 때 shareItems가 빼지만 옛 사본에도)
-  const lines = f.items.flatMap((it) => it.kind === 'user' ? (it.auto || it.nudge ? [] : [`User: ${it.text}`]) : it.kind === 'text' ? [`Agent: ${it.text}`] : it.kind === 'edit' ? [`(edited ${it.file} +${it.added} −${it.removed})`] : [])
+  const lines = f.items.flatMap((it) => it.kind === 'user' ? (it.auto || it.nudge ? [] : [`${speaker(it)}: ${it.text}`]) : it.kind === 'text' ? [`Agent: ${it.text}`] : it.kind === 'edit' ? [`(edited ${it.file} +${it.added} −${it.removed})`] : [])
   let body = lines.join('\n\n')
   if (body.length > CARRY_MAX) body = `…\n${body.slice(body.length - CARRY_MAX)}`
   return [
@@ -130,7 +132,8 @@ export class SharedChats extends AgentChats {
   sharedFiles(): Record<string, string> {
     const out: Record<string, string> = {}
     for (const c of this.chats.values()) {
-      const row = rowOf(c)
+      // 기다리는 카드(wait · waiting)는 올리지 않는다: 읽는 쪽이 버리는 칸이고, 새 값(시안 mockup)이 옛 버전에서 줄 전체를 못 읽게 한다 (11/30)
+      const { wait: _w, waiting: _wt, ...row } = rowOf(c)
       out[c.id] = JSON.stringify({ row: { ...row, state: LIVE.has(row.state) ? 'idle' : row.state }, items: shareItems(itemsOf(this.deps.dir, c)) })
     }
     const asks = this.pendingAsks()

@@ -199,19 +199,25 @@ describe('중앙을 저절로 깨우기', () => {
     chats.stopAll()
   })
 
-  it('중앙이 승인한 계획은 자동으로 이어 간다 (11/30 "스레드 기본 처리 권한은 자동으로": 편집 자동 수락으로 내리지 않음)', async () => {
-    const { chats } = await make(60_000)
+  it('계획 카드는 사용자만 답한다 (11/30 사용자 결정): 중앙의 chat_answer는 409, 깨우기는 사용자에게 알리라고, 사용자가 답하면 이어 간다', async () => {
+    const { chats, c } = await make(5)
     const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '계획', task: '먼저 읽기' })
     expect(chats.get(kid.id).mode).toBe('auto')
     await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     chats.settings(kid.id, { mode: 'plan' })
     chats.sendKid(kid.id, '[plan]')
     await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('waiting'))
     const ask = chats.get(kid.id).items.find((i) => i.kind === 'ask' && i.plan !== undefined)!
-    chats.answerKid({ id: kid.id, ask: ask.kind === 'ask' ? ask.id : '', answer: 'allow' })
+    const id = ask.kind === 'ask' ? ask.id : ''
+    expect(() => chats.answerKid({ id: kid.id, ask: id, answer: 'allow' })).toThrow(/계획 카드는 사용자만|Only the user answers a plan card/)
+    expect(chats.centralState().kids.find((k) => k.id === kid.id)).toMatchObject({ wait: 'plan', ask: { id } })
+    await vi.waitFor(() => expect(centralPrompts().some((p) => p.includes(`waits for plan approval: ask ${id}`))).toBe(true))
+    expect(centralPrompts().find((p) => p.includes(`ask ${id}`))).toContain('only the user answers this card (chat_answer refuses it)')
+    chats.answer(kid.id, id, 'allow', { mode: 'edit' })
     await vi.waitFor(() => expect(chats.get(kid.id).items).toContainEqual(expect.objectContaining({ kind: 'text', text: 'planned' })))
-    expect(chats.get(kid.id).mode).toBe('auto')
-    expect(chats.get(kid.id).items.find((i) => i.kind === 'ask')).toMatchObject({ answer: 'allow', mode: 'auto', by: 'central' })
+    expect(chats.get(kid.id).items.find((i) => i.kind === 'ask')).toMatchObject({ answer: 'allow', mode: 'edit' })
+    expect(chats.get(kid.id).items.find((i) => i.kind === 'ask')).not.toHaveProperty('by')
     chats.stopAll()
   })
 
@@ -352,7 +358,7 @@ describe('중앙을 저절로 깨우기', () => {
     await vi.waitFor(() => expect(again.get(kid.id).state).toBe('idle'))
     const resumed = kidPrompts().slice(before).find((p) => p.includes('다시 켜졌') || p.includes('restarted'))!
     expect(resumed).not.toContain('보고가 없어 앱이')
-    expect(resumed).toContain('> 다듬어')
+    expect(resumed).toContain('> [중앙이 전함] 다듬어') // 중앙이 연 대화의 첫 지시는 중앙이 전한 말 (11/30)
     expect(resumed).toContain('## 보고')
     expect(nudges(again, kid.id)).toHaveLength(1)
     expect(again.get(kid.id).items.filter((i) => i.kind === 'user' && i.resumed)).toHaveLength(1)

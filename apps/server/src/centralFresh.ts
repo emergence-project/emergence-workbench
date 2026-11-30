@@ -10,7 +10,7 @@ const DECISIONS = 8
 const LINE = 240
 
 function stateName(k: CentralKid): string {
-  if (k.wait) return k.wait === 'plan' ? t('계획 승인 기다림', 'waiting for plan approval') : t('허락 기다림', 'waiting for permission')
+  if (k.wait) return k.wait === 'plan' ? t('계획 승인 기다림 (사용자)', 'waiting for the user\'s plan approval') : k.wait === 'mockup' ? t('시안 기다림 (사용자)', 'waiting for the user\'s mockup choice') : t('허락 기다림', 'waiting for permission')
   const names: Record<CentralKid['state'], string> = { running: t('작업 중', 'working'), waiting: t('사용자 대기', 'waiting for you'), queued: t('대기', 'queued'), idle: t('차례 끝남', 'turn ended'), stopped: t('멈춤', 'stopped'), error: t('오류', 'error') }
   return names[k.state]
 }

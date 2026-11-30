@@ -349,6 +349,7 @@ export abstract class AgentChatsBase {
       kept = true
       if (it.restored) continue
       it.restored = { at: now() }
+      if (meta.mockup) continue
       // 앱 고치기 작업 폴더가 정리돼 없으면 다른 폴더와 견주지 않는다
       const cwd = c.worktree && !fs.existsSync(c.worktree) ? c.worktree : this.cwdOf(c)
       void sinceOf(cwd, meta.base, c.ci).then((s) => { if (!it.answer && this.chats.get(c.id) === c) { it.since = s; this.touch(c) } }, () => undefined)
@@ -478,9 +479,10 @@ export const rowOf = (c: Stored): ChatRow => {
   for (const it of c.items) {
     if (it.kind === 'user' && !it.queued) since = it.at
     if (it.kind === 'edit') { added += it.added; removed += it.removed }
-    if (it.kind === 'ask' && !it.answer) wait = it.plan !== undefined ? 'plan' : 'ask' // 멈춘 대화에서는 다시 켠 뒤 남은 카드 (11/28)
+    if (it.kind === 'ask' && !it.answer) wait = it.mockup ? 'mockup' : it.plan !== undefined ? 'plan' : 'ask' // 멈춘 대화에서는 다시 켠 뒤 남은 카드 (11/28)
   }
-  const shownWait = (c.state === 'waiting' || (c.state === 'stopped' && !c.archived)) && wait ? wait : undefined
+  // 시안 카드는 차례가 먼저 끝나도 남는다 (agentMockupAsk.ts)
+  const shownWait = (c.state === 'waiting' || ((c.state === 'stopped' || (c.state === 'idle' && wait === 'mockup')) && !c.archived)) && wait ? wait : undefined
   const asks = c.state === 'idle' && !c.tasks && agentAsks(c.items)
   const waiting = shownWait || asks ? waitingOf(c.items, { wait: shownWait, asks }) : undefined
   return {

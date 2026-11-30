@@ -39,7 +39,9 @@ export function criticalOf(a: Ask, kid: Pick<Stored, 'rid'>): Critical | undefin
 /** 하위 대화 한 줄 */
 export function kidOf(c: Stored): CentralKid {
   const a = openAsk(c)
-  const wait = a && (a.plan !== undefined ? 'plan' : 'ask')
+  const wait = a && (a.mockup ? 'mockup' : a.plan !== undefined ? 'plan' : 'ask')
+  // 시안 카드는 차례가 먼저 끝나도 사용자를 기다린다 (agentMockupAsk.ts)
+  const waits = c.state === 'waiting' || (!!a?.mockup && !LIVE.has(c.state))
   const crit = a && criticalOf(a, c)
   const own = kidReport(c.items)
   const report = own ?? lastReport(c.items)
@@ -47,8 +49,8 @@ export function kidOf(c: Stored): CentralKid {
   // 앱이 보고를 다시 부탁한 차례도 보고 없이 쉬며 끝남 (11/30): 사용자가 정할 일이 아니라 무채색 태그로만. 멈춤 · 오류로 끊긴 것은 빠진 것이 아니다
   const noReport = !own && c.state === 'idle' && nudgedLast(c.items)
   return {
-    id: c.id, rid: c.rid, title: c.title, state: c.state, ...(c.state === 'waiting' && wait && { wait }),
-    ...(c.state === 'waiting' && a && { ask: { id: a.id, ...(crit && { critical: crit.ko }) } }),
+    id: c.id, rid: c.rid, title: c.title, state: c.state, ...(waits && wait && { wait }),
+    ...(waits && a && { ask: { id: a.id, ...(crit && { critical: crit.ko }) } }),
     ...(c.pr && { pr: { ...c.pr } }), ...(c.merged && { merged: c.merged }), ...(c.feedback && { feedback: c.feedback }), ...(c.bundle && { bundle: [...c.bundle] }),
     archived: !!c.archived, ...(c.summary && { summary: c.summary }), ...(report && { report }), ...(own && { reported: true }), updated: c.updated,
     ...(c.pr && c.ci && !c.merged && { ci: c.ci }), ...(c.todos.length && { todos: { done: c.todos.filter((x) => x.state === 'completed').length, total: c.todos.length } }), ...(crashes && { crashes }), ...(c.scope.app && { app: c.scope.app }), ...(noReport && { noReport }),

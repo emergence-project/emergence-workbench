@@ -146,6 +146,9 @@ export const DEFAULT_SCREENS = [
   // 중앙 대화 (11/16 "중앙 에이전트"): 처음 말하는 화면, 그리고 하위 대화 둘(앱 고치기 · 프로젝트 작성)을 연 중앙 (shots.mjs, {central})
   ['agent-central-start', '#/agent/central', '중앙 시작'],
   ['agent-central', '#/agent/{central}', '작업 현황', '작업 현황 칸 버튼'],
+  // 중앙이 연 하위 대화 (11/30 사용자 결정 시안 C-B-B): 중앙이 전한 말(왼쪽 같은 말풍선 「중앙이 전함」)과 사용자만 답하는 시안 카드 · 계획 카드
+  ['agent-kid-mockup', '#/agent/{kidapp}', '시안 카드'],
+  ['agent-kid-plan', '#/agent/{kidplan}', '중앙이 전함'],
   // 중앙의 「이 대화」: 기본정보 · 방 사람과 권한(에이전트 관리) · 모델 · 컨텍스트, 그리고 ⋯ 안의 토론 기록
   ['agent-central-info', '#/agent/{central}', '에이전트 관리', '이 대화 칸 버튼'],
   // 중앙 새로 시작 (11/30): 「이 대화」 › 모델 · 컨텍스트의 「새로 시작」을 눌러 연 넘길 요약 창 (찍은 뒤 Esc로 닫는다, shots.mjs)

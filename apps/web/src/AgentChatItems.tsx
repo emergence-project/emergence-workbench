@@ -56,7 +56,7 @@ function Choices({ choices, say, busy }: { choices: Choice[]; say?: { label: str
   return (
     <div className="ac-choices" role="group" onKeyDown={onKey}>
       {all.map((c, i) => (
-        <button key={c.ui} ref={i === 0 ? first : undefined} className={`ac-choice${saying && i === all.length - 1 ? ' on' : ''}`} data-ui={c.ui} disabled={busy} onClick={c.run}>
+        <button key={`${c.ui}${i}`} ref={i === 0 ? first : undefined} className={`ac-choice${saying && i === all.length - 1 ? ' on' : ''}`} data-ui={c.ui} disabled={busy} onClick={c.run}>
           <span className="ac-choice-n mono">{i + 1}</span><span>{c.label}</span>
         </button>
       ))}
@@ -75,7 +75,7 @@ function Choices({ choices, say, busy }: { choices: Choice[]; say?: { label: str
 function useAnswer(chat: Chat, id: string, onError: (m: string) => void) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
-  const answer = async (a: AskAnswer, more?: { note?: string; mode?: ChatMode }) => {
+  const answer = async (a: AskAnswer, more?: { note?: string; mode?: ChatMode; choice?: number }) => {
     setBusy(true)
     try { client.setQueryData(qk.agentChat(chat.id), await agentChatsApi.answer(chat.id, id, a, more)) } catch (e) { onError(errorOf(e)) } finally { setBusy(false) }
   }
@@ -113,7 +113,7 @@ function AskSpot({ it }: { it: Ask }) {
     <li className="ac-ask-spot" data-ui="답할 카드 자리">
       <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: it.id }))}>
         <span className="turn-dot" aria-hidden />
-        <span className="ac-bar-text">{it.plan !== undefined ? t('계획', 'Plan') : t('허락이 필요합니다', 'Approval needed')}{it.does && ` · ${DOES_NAME[it.does]}`}{it.plan === undefined && ` · ${it.tool}`}</span>
+        <span className="ac-bar-text">{it.mockup ? t('시안', 'Mockup') : it.plan !== undefined ? t('계획', 'Plan') : t('허락이 필요합니다', 'Approval needed')}{it.does && ` · ${DOES_NAME[it.does]}`}{it.plan === undefined && !it.mockup && ` · ${it.tool}`}</span>
         <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
       </button>
     </li>
@@ -194,6 +194,40 @@ export function PlanCard({ chat, it, onError, dock, pager }: CardProps) {
   )
 }
 
+const hm = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+
+/**
+ * 시안 카드 (11/30 사용자 결정 「시안 승인은 사용자만」, 시안 C-B-B 2절): 계획 카드와 같은 자리 · 모양. 시안 그림(Mockups) · 물음 · 안마다 「A로 진행」
+ * (안이 하나 이하면 「진행」) · 「아니요, 이렇게 바꿔서…」. 사용자만 답하고(중앙은 못 함), 답하면 「시안 · A로 진행 · 사용자 · 21:42」 한 줄로 접힌다
+ */
+export function MockupCard({ chat, it, onError, dock, pager }: CardProps) {
+  const { busy, answer } = useAnswer(chat, it.id, onError)
+  const Tag = dock ? 'div' : 'li'
+  const m = it.mockup ?? { files: [], options: [] }
+  if (it.answer) {
+    const what = it.expired ? t('답하기 전에 멈춤', 'Stopped before an answer') : it.answer === 'deny' ? t('바꿔서 다시', 'Change it')
+      : it.choice !== undefined && m.options[it.choice] ? t(`${m.options[it.choice]}로 진행`, `Go with ${m.options[it.choice]}`) : t('진행', 'Go ahead')
+    return (
+      <Tag className="ac-card ac-mockup-card done" data-ui="시안 카드">
+        <div className="ac-card-head"><b>{[t('시안', 'Mockup'), what, ...(it.expired ? [] : [t('사용자', 'You'), ...(it.answeredAt ? [hm(it.answeredAt)] : [])])].join(' · ')}</b></div>
+        {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
+      </Tag>
+    )
+  }
+  return (
+    <Tag className="ac-card ac-mockup-card wait" data-ui="시안 카드">
+      <div className="ac-card-head"><span className="turn-dot" aria-hidden /><b>{t('시안', 'Mockup')}</b><span className="sp" />{pager}</div>
+      <Mockups text={m.files.map((f) => `mockups/${f}.png`).join(' ')} chat={chat.id} />
+      <div className="muted ac-hint ac-choices-q">{m.q ?? t('어느 시안으로 만들까요?', 'Which mockup should it build?')} {t('이 카드는 사용자만 답합니다', 'Only you can answer this card')}</div>
+      <Choices busy={busy}
+        choices={m.options.length > 1
+          ? m.options.map((o, i) => ({ label: t(`${o}로 진행`, `Go with ${o}`), ui: '시안 진행 버튼', run: () => void answer('allow', { choice: i }) }))
+          : [{ label: t('진행', 'Go ahead'), ui: '시안 진행 버튼', run: () => void answer('allow') }]}
+        say={{ label: t('아니요, 이렇게 바꿔서…', 'No, change it like this…'), placeholder: t('시안에서 무엇을 바꿀까요?', 'What should change in the mockup?'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
+    </Tag>
+  )
+}
+
 function TodoMark({ s }: { s: Todo['state'] }) {
   if (s === 'completed') return <span className="ac-todo-mark done" role="img" aria-label={t('끝남', 'Done')}>{Icon.check}</span>
   if (s === 'in_progress') return <span className="ac-todo-mark"><StatusDot s="in-progress" name={t('하는 중', 'Doing')} /></span>
@@ -260,7 +294,13 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
   const when = new Date(it.at).toLocaleString()
   switch (it.kind) {
     // 중앙을 저절로 깨운 알림은 옅은 한 줄 (11/19: 진행은 작업 현황에서 보고, 대화에는 짧게)
-    case 'user': return it.auto ? <li className="ac-note muted ac-auto" data-ui="자동 알림" title={`${when}\n${it.text}`}><span className="ac-auto-text">{it.text}</span></li> : (
+    case 'user': return it.auto ? <li className="ac-note muted ac-auto" data-ui="자동 알림" title={`${when}\n${it.text}`}><span className="ac-auto-text">{it.text}</span></li> : it.relayed ? (
+      // 중앙이 전한 말 (11/30 사용자 결정 시안 C-B-B 1절): 내 말풍선과 같은 부품을 왼쪽에, 머리 「중앙이 전함 · 시각」. 되돌리기는 없다
+      <li className="ac-relayed" data-ui="중앙이 전함" title={when}>
+        <div className="ac-relay-head">{t('중앙이 전함', 'Relayed by Central')} · {hm(it.at)}</div>
+        <div className="ac-me relayed"><MemoText text={it.text} /><AttachChips attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></div>
+      </li>
+    ) : (
       <li className="ac-me" data-ui="내 지시" title={when}>
         <MemoText text={it.text} />
         <AttachChips attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} />
@@ -271,7 +311,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     )
     case 'text': return <li className={`ac-text${it.sub ? ' sub' : ''}`} data-ui="에이전트 글" title={when}>{who && <HostWho votes={who} />}{it.sub && <span className="muted ac-hint">{t('하위 에이전트', 'Subagent')}</span>}<MemoText text={it.text} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></li>
     // 답할 카드는 입력란 위(AgentAskDock.tsx)에서 답하고, 이 자리에는 한 줄만 (11/30 시안 2절 안 A)
-    case 'ask': return docked && askPending(it) ? <AskSpot it={it} /> : it.plan !== undefined ? <PlanCard chat={chat} it={it} onError={onError} /> : <AskCard chat={chat} it={it} onError={onError} />
+    case 'ask': return docked && askPending(it) ? <AskSpot it={it} /> : it.mockup ? <MockupCard chat={chat} it={it} onError={onError} /> : it.plan !== undefined ? <PlanCard chat={chat} it={it} onError={onError} /> : <AskCard chat={chat} it={it} onError={onError} />
     case 'todos': return null
     case 'edit': return <EditLine chat={chat} it={it} onChanges={onChanges} />
     case 'blocked': return <li className="ac-note" data-ui="막은 일"><span className="ac-tool mono">{it.tool}</span><span>{t('막음', 'Blocked')} · {it.reason}</span></li>

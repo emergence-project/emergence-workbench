@@ -20,11 +20,12 @@ export interface CentralRule {
 }
 
 /**
- * 시안의 진행 (11/30 검토): 화면 시안을 보인 하위 대화는 사용자의 「진행」을 기다린다. 중앙은 처음 요청으로 대신 진행을 주지 않는다.
+ * 시안 · 계획의 진행 (11/30 검토, 11/30 사용자 결정 「시안 · 계획 승인은 사용자만」): 화면 시안은 시안 카드(mockup_ask)로, 계획은 계획 카드로 사용자의 답을 기다린다.
+ * 중앙은 처음 요청으로 대신 진행을 주지 않고, chat_answer도 두 카드를 거절한다(agentCentral.ts answerKid).
  * 하위 대화 안내의 「이 차례에 끝내라」 줄(agentPrompts.ts)과 중앙 안내의 「묻거나 약속하고 끝남」 줄(centralBrief.ts)이 이 글을 그대로 쓴다
  */
-export const MOCKUP_WAIT = 'except when you show a screen mockup: then end the turn waiting for the user\'s go-ahead'
-export const MOCKUP_GO = 'a screen mockup waits for the user\'s go-ahead: never give it yourself, not even from the original request; tell the user to look at it ("지금 확인할 것")'
+export const MOCKUP_WAIT = 'except when you show a screen mockup: then open the mockup card with mockup_ask and wait for its answer'
+export const MOCKUP_GO = 'a plan card and a screen mockup card wait for the user\'s own answer: never give it yourself, not even from the original request (chat_answer refuses both, and words you send with chat_send are not that answer); tell the user to look at it ("지금 확인할 것")'
 
 /**
  * CLAUDE.md 「고위험 영역」 목록 (2026-11-27 사용자 결정, 11/30 바꿈 「독립 검토 뒤 브리핑하고 합치기」, #874). CLAUDE.md의 목록과 같아야 한다
@@ -34,14 +35,19 @@ export const HIGH_RISK = 'permission and command judging (packages/core/src/chat
 
 export const CENTRAL_RULES: readonly CentralRule[] = [
   {
-    key: 'answer', since: '2026-11-23',
-    what: { ko: '일반 허락 · 계획 승인', en: 'Ordinary permissions and plan approval' },
-    who: { ko: '중앙이 답함 (화면 시안의 진행은 빼고)', en: `you answer them yourself with chat_answer, from what the user asked (allow, or deny with a note on what to do instead). Not a mockup: ${MOCKUP_GO}` },
+    key: 'answer', since: '2026-11-30',
+    what: { ko: '일반 허락', en: 'Ordinary permissions' },
+    who: { ko: '중앙이 답함 (계획 승인 · 화면 시안은 빼고)', en: `you answer them yourself with chat_answer, from what the user asked (allow, or deny with a note on what to do instead). Not a plan or a mockup: ${MOCKUP_GO}` },
   },
   {
     key: 'critical', since: '2026-11-18',
     what: { ko: `크리티컬(${CRITICAL.map((c) => c.ko).join(' · ')})`, en: `Critical (${CRITICAL.map((c) => c.en).join('; ')})` },
     who: { ko: '사용자', en: 'the user. Never chat_answer them (the app refuses); a plan whose steps include one is also left to the user' }, fixed: true,
+  },
+  {
+    key: 'cards', since: '2026-11-30',
+    what: { ko: '계획 승인 · 화면 시안', en: 'Plan approval and screen mockups' },
+    who: { ko: '사용자만 (앱이 중앙의 chat_answer를 거절). 중앙은 「지금 확인할 것」으로 알림', en: `the user only: ${MOCKUP_GO}` }, fixed: true,
   },
   {
     key: 'merge', since: '2026-11-30',
@@ -65,8 +71,8 @@ export const CENTRAL_RULES: readonly CentralRule[] = [
   {
     key: 'screen', since: '2026-11-30',
     what: { ko: '화면이 바뀌는 일', en: 'Work that changes a screen' },
-    who: { ko: '하위 대화 안내에 「시안을 보이고 진행을 기다린다」. 진행은 사용자만', en: `the sub-conversation shows a mockup and waits for the go-ahead before building (its instructions say so; write 「시안을 보이고 진행을 기다린다」 in the task too). ${MOCKUP_GO}` },
-    kid: 'If the change alters a screen, first show a mockup (mockups/) and end the turn waiting for the go-ahead before building it (시안을 보이고 진행을 기다린다).',
+    who: { ko: '하위 대화가 시안을 만들고 시안 카드(mockup_ask)를 열어 사용자의 답을 기다림. 진행은 사용자만', en: `the sub-conversation makes a mockup and opens the mockup card with mockup_ask before building, then waits for the user's answer on it (its instructions say so; write 「시안 카드로 진행을 묻는다」 in the task too). ${MOCKUP_GO}` },
+    kid: 'If the change alters a screen, first make a mockup (mockups/<name>.png, and <name>.html if you made one) and open the mockup card with mockup_ask; wait for its answer before building (시안 카드로 진행을 묻는다). Only the user answers that card.',
   },
   {
     key: 'open', since: '2026-11-30',

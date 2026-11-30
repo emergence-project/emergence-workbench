@@ -25,7 +25,7 @@ export type BoardRow = {
   noReport?: boolean
 }
 
-/** 이 단계에서 이만큼(분) 움직임이 없으면 정체: 진행 중 20분 · CI 기다림 30분 · 합칠 준비와 중앙이 답할 허락 10분. 사용자 결정은 정체로 치지 않는다 */
+/** 이 단계에서 이만큼(분) 움직임이 없으면 정체: 진행 중 20분 · CI 기다림 30분 · 합칠 준비와 중앙이 답할 허락 10분. 사용자 결정(계획 · 시안 · 크리티컬)은 정체로 치지 않는다 */
 export const STALL_MIN = { run: 20, ci: 30, ready: 10, ask: 10 } as const
 /** 내 차례에 보이는 피드백 수 (더 있으면 「모두 보기」) */
 export const FEEDBACK_MAX = 5
@@ -40,7 +40,10 @@ function kidRow(k: Kid, now: number): BoardRow | undefined {
     return { ...base, stage: k.merged ? t('합쳐짐', 'Merged') : t('닫음', 'Closed'), mark: k.merged ? 'merged' : 'idle', group: 'done', extras }
   }
   const stall = (min: number) => { const m = Math.floor((now - Date.parse(k.updated)) / 60_000); return m >= min ? m : undefined }
-  const wait = k.wait === 'plan' ? t('계획 승인', 'plan approval') : t('허락', 'permission')
+  // 계획 · 시안 카드는 사용자만 답한다 (11/30 사용자 결정): 중앙이 답하는 줄이 아니라 내 차례. 시안 카드는 차례가 먼저 끝나도 남는다
+  if (k.wait === 'plan') return { ...base, stage: t('계획 기다림 (사용자)', 'Waits for your plan approval'), mark: 'user', group: 'turn', extras }
+  if (k.wait === 'mockup') return { ...base, stage: t('시안 기다림 (사용자)', 'Waits for your mockup choice'), mark: 'user', group: 'turn', extras }
+  const wait = t('허락', 'permission')
   if (k.state === 'waiting' && (!k.ask || k.ask.critical))
     return { ...base, stage: t('사용자 결정 기다림', 'Waits for your decision'), mark: 'user', group: 'turn', extras: [...extras, k.ask?.critical ? `${wait} · ${k.ask.critical}` : wait] }
   if (k.state === 'waiting') return { ...base, stage: t(`${wait} 기다림 (중앙이 답함)`, `Waits for ${wait} (Central answers)`), mark: 'user', group: 'doing', stalled: stall(STALL_MIN.ask), extras }

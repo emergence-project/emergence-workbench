@@ -61,10 +61,12 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
         if (!a) continue
         const crit = criticalOf(a, k)
         const plan = a.plan !== undefined
-        ko.push(`「${k.title}」 ${plan ? '계획 승인' : '허락'} 기다림${crit ? ` (크리티컬: ${crit.ko})` : ''}`)
-        lines.push(`waits for ${plan ? 'plan approval' : 'permission'}: ask ${a.id} · ${a.tool} · ${a.summary}`)
+        // 계획 · 시안 카드는 사용자만 답한다 (11/30 사용자 결정): 중앙은 알리기만
+        const user = plan || !!a.mockup
+        ko.push(`「${k.title}」 ${a.mockup ? '시안' : plan ? '계획 승인' : '허락'} 기다림${user ? ' (사용자)' : crit ? ` (크리티컬: ${crit.ko})` : ''}`)
+        lines.push(`waits for ${a.mockup ? 'the user\'s mockup choice' : plan ? 'plan approval' : 'permission'}: ask ${a.id} · ${a.tool} · ${a.summary}`)
         if (plan) lines.push(`plan:\n${cut(a.plan ?? '', REPORT_FULL)}`)
-        lines.push(crit ? `critical (${crit.en}): leave it to the user, do not answer it` : 'not critical: answer it yourself with chat_answer, from what the user asked')
+        lines.push(user ? 'only the user answers this card (chat_answer refuses it): tell the user in one "지금 확인할 것" line' : crit ? `critical (${crit.en}): leave it to the user, do not answer it` : 'not critical: answer it yourself with chat_answer, from what the user asked')
       } else if (e.kind === 'review') {
         const mine = k.parent === centralId
         ko.push(`「${k.title}」 깊은 검토 ${e.log ? '실패' : e.text ? '찾음' : '이상 없음'}`)
@@ -86,6 +88,6 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
   return {
     ko: `${t('자동 알림', 'Automatic')} · ${ko.join(' · ')}`,
     en: ['[Automatic wake-up from the app, not written by the user. Sub-conversations changed:]', ...en,
-      '[Do the routine work yourself as the brief says (check failed: chat_send a fix; merged: chat_close; non-critical wait: chat_answer). The user sees the stages on the task checklist, so reply as short as possible: "지금 확인할 것: …" lines only if the user must act, one line per merged one on what changed, else one short line on what you did]'].join('\n'),
+      '[Do the routine work yourself as the brief says (check failed: chat_send a fix; merged: chat_close; non-critical permission: chat_answer; plan and mockup cards: leave them to the user). The user sees the stages on the task checklist, so reply as short as possible: "지금 확인할 것: …" lines only if the user must act, one line per merged one on what changed, else one short line on what you did]'].join('\n'),
   }
 }

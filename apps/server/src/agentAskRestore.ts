@@ -28,6 +28,8 @@ export interface AskMeta {
   /** 「늘」 허락의 열쇠 · 이름 · 켤 토글 (살아 있는 카드와 같게) */
   key: string; label: string; turnOn?: 'read' | 'web' | 'edit'
   plan?: true
+  /** 시안 카드 (mockup_ask, agentMockupAsk.ts): 다시 부를 호출이 없고 바뀐 것도 세지 않는다 */
+  mockup?: true
   base?: AskBase
 }
 

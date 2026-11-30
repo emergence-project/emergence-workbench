@@ -8,7 +8,7 @@ import { CENTRAL_RULES, HIGH_RISK, kidRules, MOCKUP_GO, MOCKUP_WAIT, ruleLine, r
 
 describe('중앙의 표', () => {
   it('중앙 안내문에 표의 줄이 모두 그대로 들어간다', () => {
-    expect(CENTRAL_RULES.map((r) => r.key)).toEqual(['answer', 'critical', 'merge', 'restart', 'relay', 'screen', 'open', 'background'])
+    expect(CENTRAL_RULES.map((r) => r.key)).toEqual(['answer', 'critical', 'cards', 'merge', 'restart', 'relay', 'screen', 'open', 'background'])
     for (const r of CENTRAL_RULES) expect(CENTRAL_BRIEF).toContain(ruleLine(r))
     expect(CENTRAL_BRIEF.match(/^- Who decides what/gm)).toHaveLength(1)
   })
@@ -26,8 +26,10 @@ describe('중앙의 표', () => {
     expect(CENTRAL_BRIEF).toContain('one sub-conversation per item')
     expect(CENTRAL_BRIEF).not.toContain('or you squash-merge it')
     expect(CENTRAL_BRIEF).not.toContain('restarting stays with the app and the user')
-    // 계획 승인은 그대로 중앙이 (11/23)
-    expect(ruleLine(CENTRAL_RULES[0]!)).toMatch(/plan approval: you answer them yourself with chat_answer/)
+    // 일반 허락은 중앙이, 계획 승인 · 시안은 사용자만 (11/30 사용자 결정)
+    expect(ruleLine(CENTRAL_RULES[0]!)).toMatch(/Ordinary permissions: you answer them yourself with chat_answer/)
+    expect(ruleLine(CENTRAL_RULES[0]!)).not.toMatch(/plan approval: you answer/i)
+    expect(ruleLine(CENTRAL_RULES.find((r) => r.key === 'cards')!)).toContain('Plan approval and screen mockups: the user only')
     // 의도 장부의 끝냄
     expect(CENTRAL_BRIEF).toContain('with ends = its number')
   })
@@ -36,7 +38,9 @@ describe('중앙의 표', () => {
     expect(kidRules()).toHaveLength(2)
     for (const kid of [appBriefFor({ branch: 'claude/x', write: 'notes', parent: true }), appBriefFor({ branch: 'claude/x', write: 'notes', parent: true, feedback: true })]) {
       for (const l of kidRules()) expect(kid).toContain(l)
-      expect(kid).toContain('시안을 보이고 진행을 기다린다')
+      expect(kid).toContain('시안 카드로 진행을 묻는다')
+      expect(kid).toContain('open the mockup card with mockup_ask')
+      expect(kid).toContain('[중앙이 전함]')
     }
     for (const l of kidRules()) expect(appBriefFor({ branch: 'claude/x', write: 'notes' })).not.toContain(l)
   })
@@ -46,7 +50,7 @@ describe('중앙의 표', () => {
     expect(kid).toContain(`finish the work in this turn, ${MOCKUP_WAIT}.`)
     // 중앙이 깨어나 「묻거나 약속하고 끝남」에 답하는 줄 · 일반 허락 줄 · 화면 줄이 같은 글을 쓴다
     expect(CENTRAL_BRIEF).toContain(`answer from the user's words with chat_send, or leave it to the user. Except ${MOCKUP_GO}.`)
-    for (const key of ['answer', 'screen']) expect(CENTRAL_RULES.find((r) => r.key === key)!.who.en).toContain(MOCKUP_GO)
+    for (const key of ['answer', 'cards', 'screen']) expect(CENTRAL_RULES.find((r) => r.key === key)!.who.en).toContain(MOCKUP_GO)
     // 첫 줄의 squash 합치기도 표를 따른다
     expect(CENTRAL_BRIEF).toContain('squash-merge them (merge only as the table below allows)')
   })
@@ -54,8 +58,8 @@ describe('중앙의 표', () => {
   it('「새 말이 이긴다」는 크리티컬과 승인 전달 줄에는 듣지 않는다', () => {
     const head = rulesBrief()[0]!
     expect(head).toContain('the newer words win')
-    expect(head).toContain('Not for the "Critical" and "Passing on approval" rows: those change only in this table')
-    expect(CENTRAL_RULES.filter((r) => r.fixed).map((r) => r.key)).toEqual(['critical', 'relay'])
+    expect(head).toContain('Not for the "Critical" and "Plan approval and screen mockups" and "Passing on approval" rows: those change only in this table')
+    expect(CENTRAL_RULES.filter((r) => r.fixed).map((r) => r.key)).toEqual(['critical', 'cards', 'relay'])
   })
 
   it('고위험 목록은 한 곳이고 CLAUDE.md의 목록과 같다: 합치기 줄의 중앙 몫과 하위 대화 몫이 같은 목록을 읽는다', () => {

@@ -40,8 +40,20 @@ export const REVIEWERS = ['codex', 'gemini'] as const
 export type Reviewer = (typeof REVIEWERS)[number]
 export const ReviewBody = z.object({ by: z.array(z.enum(REVIEWERS)).min(1).max(REVIEWERS.length).optional() }).strict()
 export const ForgetBody = z.object({ label: z.string().min(1) }).strict()
-/** note = 거절하며 할 말(에이전트에게 그대로 간다), mode = 계획을 승인하며 이어 갈 맡기는 정도(ask · edit) */
-export const AskAnswerBody = z.object({ ask: z.string().min(1), answer: z.enum(ASK_ANSWERS), note: z.string().trim().max(4000).optional(), mode: z.enum(CHAT_MODES).optional() }).strict()
+/** note = 거절하며 할 말(에이전트에게 그대로 간다), mode = 계획을 승인하며 이어 갈 맡기는 정도(ask · edit), choice = 시안 카드에서 고른 안의 번호 */
+export const AskAnswerBody = z.object({ ask: z.string().min(1), answer: z.enum(ASK_ANSWERS), note: z.string().trim().max(4000).optional(), mode: z.enum(CHAT_MODES).optional(), choice: z.number().int().min(0).max(9).optional() }).strict()
+/**
+ * POST /agent-chats/:id/mockup: 대화가 시안 카드를 연다 (mockup_ask, 11/30 사용자 결정 「시안 승인은 사용자만」).
+ * mockups = 작업 폴더 mockups/ 안의 시안 (이름 · 경로, 확장자는 있어도 없어도), options = 고를 안의 이름 (없거나 하나면 「진행」 한 버튼), q = 물음
+ */
+export const MockupAskBody = z.object({
+  mockups: z.array(z.string().trim().min(1).max(300)).min(1).max(6),
+  options: z.array(z.string().trim().min(1).max(40)).max(6).optional(),
+  q: z.string().trim().max(300).optional(),
+}).strict()
+export const MockupAsked = z.object({ ask: z.string() }).strict()
+/** GET /agent-chats/:id/mockup/:ask?wait=초: 답을 기다린다. wait = 아직, answered = 답함(go = 진행 · 아니면 바꿔서 다시, choice · option = 고른 안, note = 사용자의 말), gone = 답하기 전에 멈추거나 없어짐 */
+export const MockupState = z.object({ state: z.enum(['wait', 'answered', 'gone']), go: z.boolean().optional(), choice: z.number().optional(), option: z.string().optional(), note: z.string().optional() }).strict()
 /** 도는 동안 보내 기다리는 지시 하나 빼기 (기다리는 것 가운데 몇째) */
 export const UnqueueBody = z.object({ index: z.number().int().min(0) }).strict()
 /** POST /agent-chats/:id/unqueue: 뺀 지시의 그림도 돌려준다 (입력란에서 고쳐 다시 보내게) */
@@ -132,6 +144,9 @@ export type ChatWrite = (typeof CHAT_WRITE)[number]
 export type ChatState = (typeof CHAT_STATES)[number]
 export type AskAnswer = (typeof ASK_ANSWERS)[number]
 export type AskAnswerBody = z.infer<typeof AskAnswerBody>
+export type MockupAskBody = z.infer<typeof MockupAskBody>
+export type MockupAsked = z.infer<typeof MockupAsked>
+export type MockupState = z.infer<typeof MockupState>
 export type NewChatBody = z.input<typeof NewChatBody>
 export type AppSubmitBody = z.infer<typeof AppSubmitBody>
 export type AppSubmitted = z.infer<typeof AppSubmitted>
@@ -151,7 +166,8 @@ export const CENTRAL_ROLES = ['app', 'project', 'feedback'] as const
  * ci = PR 검사 (1분마다 tickCentral이 본다), todos = 할 일 목록의 끝낸 수 / 모두 (작업 현황 줄, 11/19)
  */
 export const CentralKid = z.object({
-  id: z.string(), rid: z.string(), title: z.string(), state: z.enum(CHAT_STATES), wait: z.enum(['plan', 'ask']).optional(),
+  /** wait: plan · mockup은 사용자만 답하는 카드 (11/30, 중앙의 chat_answer는 거절) */
+  id: z.string(), rid: z.string(), title: z.string(), state: z.enum(CHAT_STATES), wait: z.enum(['plan', 'ask', 'mockup']).optional(),
   ask: z.object({ id: z.string(), critical: z.string().optional() }).strict().optional(),
   pr: z.object({ number: z.number(), url: z.string() }).strict().optional(), merged: z.string().optional(),
   feedback: z.string().optional(), bundle: z.array(z.string()).optional(), archived: z.boolean(), summary: z.string().optional(), report: z.string().optional(), reported: z.boolean().optional(), updated: z.string(),

@@ -19,8 +19,8 @@ export function waitingOf(items: readonly ChatItem[], { wait, asks }: { wait?: C
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i]!
       if (it.kind !== 'ask' || it.answer) continue
-      const text = cut(oneLine(it.plan !== undefined ? firstLine(it.plan) : firstLine(it.summary)))
-      return text ? { kind: it.plan !== undefined ? 'plan' : 'ask', text } : undefined
+      const text = cut(oneLine(it.plan !== undefined ? firstLine(it.plan) : it.mockup ? it.mockup.files.join(' · ') : firstLine(it.summary)))
+      return text ? { kind: it.mockup ? 'mockup' : it.plan !== undefined ? 'plan' : 'ask', text } : undefined
     }
     return undefined
   }

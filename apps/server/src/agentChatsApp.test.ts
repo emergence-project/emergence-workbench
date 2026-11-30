@@ -210,6 +210,25 @@ describe('앱 고치기 대화 API', () => {
     await vi.waitFor(() => expect(disposed).toEqual([input.cwd]))
   })
 
+  it('시안 카드 (11/30): POST …/mockup으로 열고 GET …/mockup/<카드>로 답을 묻는다. 사용자의 답(진행)이 계약대로 돌아온다', async () => {
+    const res = await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: '_app', text: '중앙 말풍선' } })
+    const id = res.json().chat.id as string
+    await vi.waitFor(async () => expect((await get(id)).state).toBe('idle'))
+    fs.mkdirSync(path.join(seen.at(-1)!.cwd, 'mockups'), { recursive: true })
+    fs.writeFileSync(path.join(seen.at(-1)!.cwd, 'mockups', 'relay.png'), 'png')
+    expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/mockup`, payload: { mockups: ['nope'] } })).statusCode).toBe(400)
+    const open = await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/mockup`, payload: { mockups: ['mockups/relay.png'], q: '이 모양으로 만들까요?' } })
+    expect(open.statusCode, open.body).toBe(200)
+    const ask = open.json().ask as string
+    const state = async () => (await app.inject({ method: 'GET', url: `/api/agent-chats/${id}/mockup/${ask}` })).json()
+    expect(await state()).toEqual({ state: 'wait' })
+    expect((await get(id)).items.find((i: { kind: string }) => i.kind === 'ask')).toMatchObject({ tool: 'mockup_ask', mockup: { files: ['relay'], options: [], q: '이 모양으로 만들까요?' } })
+    const answered = await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/answer`, payload: { ask, answer: 'allow', note: '좋아요' } })
+    expect(answered.statusCode, answered.body).toBe(200)
+    expect(await state()).toEqual({ state: 'answered', go: true, note: '좋아요' })
+    expect((await app.inject({ method: 'GET', url: `/api/agent-chats/${id}/mockup/nope` })).json()).toEqual({ state: 'gone' })
+  })
+
   it('연구 대화에는 앱 범위 · 앱 도구를 쓰지 못한다', async () => {
     const res = await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: 'nope', text: 'x', scope: { kind: 'app' } } })
     expect(res.statusCode).toBe(400)
