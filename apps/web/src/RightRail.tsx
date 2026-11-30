@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Icon } from './icons'
 import { t } from './i18n'
-import { useRightHidden, useRightMode, useRightSlots, type RightMode } from './noteScreen'
+import { useRecordsTurn, useRightHidden, useRightMode, useRightSlots, type RightMode } from './noteScreen'
 
 const SLOT: Record<Exclude<RightMode, 'terminal'>, [ReactNode, string, string]> = {
   agent: [Icon.spark, '에이전트 대화', 'Agent chat'],
@@ -27,6 +27,7 @@ export function RightRail({ fallback, open, onPick }: { fallback: RightMode[]; o
   const chosen = useRightMode()
   const slots = useRightSlots() ?? fallback
   const hidden = useRightHidden()
+  const turns = useRecordsTurn()
   const shown = open && !hidden ? shownSlot(slots, chosen) : null
   const list = ORDER.filter((m) => slots.includes(m))
   if (!list.length) return null
@@ -35,7 +36,7 @@ export function RightRail({ fallback, open, onPick }: { fallback: RightMode[]; o
       {list.map((m) => {
         const [icon, ko, en] = SLOT[m], on = shown === m
         return <span key={m} className="rail-r-cell">
-          <button className={`rail-btn tip-left${on ? ' on' : ''}`} data-mode={m} aria-pressed={on} data-tip={t(ko, en)} aria-label={t(ko, en)} onClick={() => onPick(m, on)}>{icon}</button>
+          <button className={`rail-btn tip-left${on ? ' on' : ''}`} data-mode={m} aria-pressed={on} data-tip={t(ko, en)} aria-label={t(ko, en)} onClick={() => onPick(m, on)}>{icon}{m === 'records' && turns > 0 && <span className="rail-count" aria-label={t(`내 차례 ${turns}`, `Your turn: ${turns}`)}>{turns}</span>}</button>
           {m === 'agent' && list.length > 1 && <span className="rail-hr" />}
         </span>
       })}

@@ -11,9 +11,6 @@
 .pdf-tools .btn:hover:not(:disabled) { color: var(--text); }
 .pdf-tools .btn .ico svg { width: 16px; height: 16px; }
 .pdf-tools .btn:disabled { opacity: 1; color: var(--text-3); }
-.pdf-count { font-variant-numeric: tabular-nums; }
-.pdf-count[aria-pressed="true"] { background: var(--bg-hover); color: var(--text); }
-.pdf-pending { margin-left: var(--sp-1); min-width: 16px; height: 16px; padding: 0 var(--sp-1); border-radius: var(--r-pill); background: var(--bg-sunken); color: var(--text-2); font-size: var(--fs-2xs); display: inline-grid; place-items: center; }
 /* 두 칸으로 나눠 PDF 칸이 좁을 때 (10/5 피드백 "pdf의 코멘트 기능이 깨짐"): 글자 이름을 빼고 기호만, 더 좁으면 확대·축소 · 쪽 넘기기도 뺀다 */
 @container (max-width: 540px) { .pdf-tool-label { display: none; } .pdf-tools { padding: 0 var(--sp-2); } }
 @container (max-width: 400px) { .pdf-tools [data-ui="축소"], .pdf-tools [data-ui="확대"], .pdf-tools [data-ui="이전 쪽"], .pdf-tools [data-ui="다음 쪽"], .pdf-tools-sep { display: none; } }
