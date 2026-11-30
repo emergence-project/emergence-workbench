@@ -7,7 +7,7 @@
 .side-sec { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
 .side-sec + .side-sec { border-top: 1px solid var(--line); padding-top: var(--sp-3); }
 .side-sec-h { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
-.ac-work .side-sec-h h3, .cb-pop .side-sec-h h3 { margin: 0; font-size: var(--fs-xs); font-weight: normal; color: var(--text-3); }
+.ac-work .side-sec-h h3, .cb-pop .side-sec-h h3 { margin: 0; font-size: var(--t-side-fs); font-weight: var(--t-side-fw); color: var(--t-side-c); }
 .side-sec-h .muted { font-size: var(--fs-2xs); }
 /* 접는 절은 base.css의 앞 ›(.chev가 있으면 빠짐) 대신 제목 뒤 › */
 .side-sec-chev { display: inline-block; }

@@ -23,9 +23,9 @@
 .side-head-views .icon-btn:disabled { opacity: .35; cursor: default; }
 .side-head-n { margin-right: 2px; }
 /* 두 사이드바의 글꼴 단계 (11/28): 머리줄 이름 > 절 이름과 맨 위 줄(항목과 같은 크기, 굵게) > 항목 > 옅은 글 */
-.side-label { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text); }
+.side-label { font-size: var(--t-side-fs); font-weight: var(--t-side-fw); color: var(--t-side-c); }
 /* 절 이름 옆의 수: 덧붙임 글 (한 단계 작게, 옅게) */
-.side-label-n { margin-left: var(--sp-2); font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.side-label-n { margin-left: var(--sp-2); font-size: var(--t-meta-fs); font-weight: var(--t-n-fw); color: var(--t-n-c); font-variant-numeric: tabular-nums; }
 .project-nav > .side-quick:first-child > .side-row > .label { font-weight: var(--fw-strong); color: var(--text); }
 .side .tree-name { font-size: var(--fs-sm); }
 
