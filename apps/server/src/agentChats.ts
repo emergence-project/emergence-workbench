@@ -341,6 +341,17 @@ export class AgentChats extends AgentChatsRun {
     return wireOf(c)
   }
 
+  /** 백그라운드 일 하나만 멈춘다 (작업 현황의 ×): 대화 차례와 다른 일은 그대로. 끝나면 SDK가 그 일을 stopped로 알린다 */
+  async stopJob(id: string, job: string): Promise<Chat> {
+    const c = this.must(id)
+    const j = c.jobs?.find((x) => x.id === job)
+    if (!j) throw new WorkbenchError(404, t('그런 백그라운드 일이 없습니다', 'No such background job'))
+    const s = this.sessions.get(id)
+    if (j.state !== 'running' || !s?.stopTask) throw new WorkbenchError(409, t('이 일은 지금 멈출 수 없습니다', 'This job cannot be stopped now'))
+    await s.stopTask(job)
+    return wireOf(c)
+  }
+
   private async interrupt(c: Stored, s: Session): Promise<void> {
     if (s.stopping) return
     s.stopping = true

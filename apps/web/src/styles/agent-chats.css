@@ -209,6 +209,20 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-work-row .ac-file { flex: 1; }
 .ac-work-row .tag, .ac-work-row .muted { flex: none; white-space: nowrap; font-size: var(--fs-xs); }
 .ac-work .a.ac-file { padding: 0; border: 0; background: none; cursor: pointer; }
+/* 작업 현황 「백그라운드 n」 (AgentJobs.tsx, 11/30 안 A): 줄마다 점 · 종류와 이름 · 걸린 시간 · 멈추기 ×, 둘째 줄은 옅은 글(허락 기다림의 도구 · 명령과 답하기, 명령 줄, 결과 한 줄) */
+.ac-job { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ac-job-main { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; min-height: 22px; }
+.ac-job-main > .g, .ac-job-main > .turn-dot { margin: 0; }
+.ac-job-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-job-kind { color: var(--text-2); }
+.ac-job-time { flex: none; white-space: nowrap; font-size: var(--fs-xs); }
+.ac-job-sub { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; padding-left: calc(var(--sp-2) * 2); font-size: var(--t-meta-fs); color: var(--t-meta-c); }
+.ac-job-what { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-job-what b { font-weight: var(--fw-medium); color: var(--text-2); }
+.ac-job-what.mono, .ac-job-what .mono { font-size: var(--fs-xs); }
+.ac-job-sub .a { flex: none; font-size: var(--fs-xs); }
+.ac-job-more { align-self: flex-start; font-size: var(--fs-xs); }
+.g.ac-job-failed { color: var(--danger); } /* 실패한 일만 빨강 (오류에만 빨강) */
 .ac-perm-name { flex: 1; min-width: 0; }
 .ac-other { flex: none; max-width: 45%; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-usage { margin-top: auto; }

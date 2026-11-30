@@ -17,6 +17,7 @@ import { openRight } from './noteScreen'
 import { useTerminalAvailable } from './TerminalPane'
 import { ChatBasic, ChatSideTabs, ChatUsage, usePaneTab } from './AgentChatInfo'
 import { ChatWorkPane, DebateWorkPane, KidChanges } from './AgentSidePanes'
+import { JobsSection } from './AgentJobs'
 import { chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
 import { useMarkSeen } from './agentSeen'
 import { Changes } from './AgentChanges'
@@ -249,7 +250,7 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
     <WorkAside>
       {tabs}
       {tab === 'log' ? <VerdictLog />
-        : tab === 'work' ? (central ? <CentralBoard titled={false} /> : debate ? <DebateWorkPane chat={chat} /> : <ChatWorkPane chat={chat} />)
+        : tab === 'work' ? (central ? <><CentralBoard titled={false} /><JobsSection chat={chat} onError={onSaved} /></> : debate ? <DebateWorkPane chat={chat} /> : <ChatWorkPane chat={chat} onError={onSaved} />)
           : tab === 'changes' ? (central ? <KidChanges chat={chat} /> : <>
             {hasEdits && !chat.machine ? <Changes chat={chat} onSaved={onSaved} /> : <span className="muted ac-hint">{t('아직 변경사항이 없습니다', 'Nothing has changed yet')}</span>}
             {/* 검토는 고친 것을 읽는 일이라 변경사항 칸 안 (11/30, 예전 「검토」 칸) */}

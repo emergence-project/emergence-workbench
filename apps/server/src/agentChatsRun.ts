@@ -16,6 +16,7 @@ import { describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, s
 import { appBriefFor, briefFor, reviewPrompt } from './agentPrompts.js'
 import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
+import { applyJob, askOnJob, endJobs } from './agentJobs.js'
 import { AgentChatsBase, type Answer, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, wireOf } from './agentChatsBase.js'
 
 /** 차례 하나 돌리기와 끝난 뒤 처리 (agentChats.ts에서 나눔) */
@@ -98,7 +99,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         this.push(c, { kind: 'edit', at: now(), file: str(input.file), ...editOf(input) })
       }
       const others = [...this.chats.values()].filter((o) => o.id !== c.id && o.rid === c.rid && LIVE.has(o.state))
-      const canUseTool = async (tool: string, input: Record<string, unknown>): Promise<ToolDecision> => {
+      const canUseTool = async (tool: string, input: Record<string, unknown>, from?: { job?: string }): Promise<ToolDecision> => {
         const v = judge(ctx, tool, input)
         if (v.kind === 'allow') {
           if (v.claim) { claim(v.claim); edited(tool, input) }
@@ -132,6 +133,8 @@ export abstract class AgentChatsRun extends AgentChatsBase {
           abort.signal.addEventListener('abort', () => resolve({ answer: 'deny' }), { once: true })
         })
         c.state = 'waiting'
+        // 하위 에이전트가 물은 허락: 작업 현황의 그 백그라운드 줄이 「허락 기다림」과 「답하기」를 보인다
+        if (from?.job) c.jobs = askOnJob(c.jobs, from.job, id)
         this.push(c, { kind: 'ask', at: now(), id, tool: tool.replace(MCP, ''), summary: v.summary, ...(v.plan !== undefined && { plan: v.plan }), ...(v.does && { does: v.does }), ...(v.once && { once: true }), ...(v.critical && { critical: v.critical }) })
         const got = await answer
         this.asks.delete(id)
@@ -184,7 +187,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         signal: abort.signal,
         inbox,
         ...(c.sessionId && c.resumeAt && { resumeAt: c.resumeAt }),
-        control: (x) => { session.interrupt = x.interrupt; session.unread = x.unread },
+        control: (x) => { session.interrupt = x.interrupt; session.unread = x.unread; session.stopTask = x.stopTask },
       }
       for await (const e of this.runnerFor(c)(input)) {
         session.last = Date.now()
@@ -192,6 +195,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         if (e.type === 'mark') { c.lastMark = e.uuid; continue }
         if (e.type === 'delta') { this.drafting(c, e.text); continue }
         if (e.type === 'tasks') { if ((c.tasks ?? 0) !== e.count) { c.tasks = e.count || undefined; this.touch(c) } continue }
+        if (e.type === 'job') { const jobs = applyJob(c.jobs, e.id, e.patch, now()); if (jobs !== c.jobs) { c.jobs = jobs; this.touch(c) } continue }
         if (e.type === 'status') { if (!!c.compacting !== e.compacting) { c.compacting = e.compacting || undefined; this.touch(c) } continue }
         // 쉬던 에이전트가 스스로 이어 감 (뒤에서 돌던 명령이 끝남 등) 또는 쉬는 동안 받은 지시
         if (!LIVE.has(c.state)) {
@@ -263,6 +267,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
       delete c.live
       delete c.tasks
       delete c.compacting
+      c.jobs = endJobs(c.jobs, now()) // 에이전트 프로세스와 함께 백그라운드 일도 끝났다
       this.undraft(c)
       // 앱이 닫히는 중이면 답 없는 카드를 남긴다 (다시 켜진 뒤 keepAsks가 띄운다). 아니면 닫고 적어 둔 것도 지운다
       if (!this.closing) {

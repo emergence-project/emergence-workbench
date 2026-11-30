@@ -242,6 +242,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/archive', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.archive(req.params.id, parseBody(C.ArchiveBody, req.body).archived) }))
 
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/stop', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.stop(req.params.id) }))
+  /** 백그라운드 일 하나만 멈추기 (작업 현황 「백그라운드」 줄의 ×) */
+  app.post<{ Params: { id: string; job: string } }>('/api/agent-chats/:id/jobs/:job/stop', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: await chats.stopJob(req.params.id, req.params.job) }))
 
   app.delete<{ Params: { id: string } }>('/api/agent-chats/:id', replies(C.ChatDeleted), async (req): Promise<C.ChatDeleted> => {
     chats.remove(req.params.id)

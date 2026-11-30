@@ -1,7 +1,7 @@
 /**
  * 오른쪽 사이드바 「작업 현황」 · 「변경사항」 칸의 대화 종류별 내용 (11/30 사용자 결정, 시안 chat-screen 3절 안 C 「구조 통일」).
  * 모든 대화가 같은 세 칸(이 대화 · 작업 현황 · 변경사항)을 쓰고, 칸 안의 내용만 다르다:
- * - 작업 현황: 보통 대화는 승인한 계획 · 할 일 단계 · 뒤에서 도는 명령 · 답할 카드, 중앙은 하위 대화 현황(CentralBoard), 토론은 단계와 판정
+ * - 작업 현황: 보통 대화는 승인한 계획 · 할 일 단계 · 백그라운드(하위 에이전트 · 명령) · 답할 카드, 중앙은 하위 대화 현황(CentralBoard), 토론은 단계와 판정
  * - 변경사항: 보통 대화는 고친 파일과 검토(AgentChats.tsx), 중앙은 하위 대화가 바꾼 것 모음
  */
 import { APP_RID, type Chat, type ChatItem } from './api'
@@ -15,15 +15,17 @@ import { askPending, ASK_FOCUS, TodoList } from './AgentChatItems'
 import { Delta, stateName, useChatList } from './AgentChatParts'
 import { STAGE_NAME } from './Debate'
 import { V_NAME, Who } from './CentralRoom'
+import { JobsSection } from './AgentJobs'
+import { jobActive } from './backgroundJobs'
 
 type Plan = Extract<ChatItem, { kind: 'ask' }>
 
-/** 보통 대화의 작업 현황: 승인한 계획 → 할 일 단계(에이전트가 세운 목록, 대기 · 진행 · 끝남) → 뒤에서 도는 명령 · 답할 카드 */
-export function ChatWorkPane({ chat }: { chat: Chat }) {
+/** 보통 대화의 작업 현황: 답할 카드 → 할 일 단계(에이전트가 세운 목록, 대기 · 진행 · 끝남) → 백그라운드(하위 에이전트 · 뒤에서 도는 명령, AgentJobs.tsx) → 승인한 계획 */
+export function ChatWorkPane({ chat, onError }: { chat: Chat; onError(m: string): void }) {
   const plan = [...chat.items].reverse().find((i): i is Plan => i.kind === 'ask' && i.plan !== undefined && i.answer === 'allow')
   const pending = chat.items.filter(askPending)
   const done = chat.todos.filter((x) => x.state === 'completed').length
-  const empty = !plan && !chat.todos.length && !chat.tasks && !pending.length
+  const empty = !plan && !chat.todos.length && !chat.tasks && !pending.length && !chat.jobs?.length
   return <>
     {pending.length > 0 && (
       <section data-ui="작업 현황 답할 카드">
@@ -40,7 +42,9 @@ export function ChatWorkPane({ chat }: { chat: Chat }) {
         <TodoList todos={chat.todos} />
       </section>
     )}
-    {!!chat.tasks && (
+    <JobsSection chat={chat} onError={onError} />
+    {/* 무엇이 도는지 모르는 백그라운드(일 사건을 내지 않는 실행기)만 수로 */}
+    {!!chat.tasks && !chat.jobs?.some(jobActive) && (
       <section data-ui="작업 현황 뒤에서 도는 명령">
         <div className="ac-work-row"><StatusDot s="in-progress" name={t(`백그라운드 명령 ${chat.tasks}개가 도는 중 · 끝나면 이어서 합니다`, `${chat.tasks} background command${chat.tasks > 1 ? 's' : ''} running · continues when done`)} label /></div>
       </section>
