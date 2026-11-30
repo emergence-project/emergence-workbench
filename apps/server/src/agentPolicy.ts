@@ -478,13 +478,21 @@ function autoCore(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAut
   const once = (does: ChatKind, label: string): Verdict => ({ kind: 'ask', summary, key: `${does}:${cmd}`, label: `${label} · ${what}`, does, once: true })
   // cat 이 받는 확실한 히어독의 본문에 든 글 (11/26)로는 묻지 않는다: 비밀 · 크리티컬 모두 그 본문만 빼고 본다 (python 코드는 파일을 읽고 프로그램을 돌린다)
   const bare = heredocBodiesRemoved(cmd)
-  if (touchesSecret(bare)) return { kind: 'ask', summary, key: `secret:${cmd}`, label: t(`비밀 · ${what}`, `Secret · ${what}`), once: true }
+  // 비밀 카드에는 does 가 없어 중앙은 줄인 요약(summary)에서만 비밀을 알아본다 (11/30): 요약에 비밀이 보이면 전처럼 비밀 카드로 묻고,
+  // 줄이 길어 요약에서 비밀이 잘리면 지우기 · 크리티컬 · 외부 · 폴더 밖 고치기 카드를 먼저 준다 (중앙이 크리티컬로 알아보게). 모두 「늘」 없이 한 번
+  const secret = touchesSecret(bare)
+  const secretAsk: Verdict = { kind: 'ask', summary, key: `secret:${cmd}`, label: t(`비밀 · ${what}`, `Secret · ${what}`), once: true }
+  if (secret && touchesSecret(summary)) return secretAsk
   const anywhere = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true })
   if (anywhere === 'delete') return once('delete', t('삭제', 'Delete'))
   const crit = commandCritical(bare)
   if (crit) return once('outside', t(crit.ko, crit.en))
-  if (ctx.scope.kind === 'app' && FROZEN_INSTALL.test(cmd) && cmd.includes('--frozen-lockfile')) return { kind: 'allow' }
+  if (!secret && ctx.scope.kind === 'app' && FROZEN_INSTALL.test(cmd) && cmd.includes('--frozen-lockfile')) return { kind: 'allow' }
   if (anywhere === 'outside') return once('outside', t('외부', 'Outside'))
+  if (secret) {
+    if (anywhere !== 'read' && anywhere !== 'web' && leaves(ctx, cmd, [ctx.repo])) return once('outside', t('폴더 밖 · git 내부', 'Outside the folder · git internals'))
+    return secretAsk
+  }
   // gh 로 읽기만 하는 명령 (11/26): 「웹 보기」 토글을 따른다 (자동 모드는 켜져 있다)
   if (anywhere === 'web') {
     if (!autoNow(ctx).web) return { kind: 'ask', summary, key: 'web', label: t('웹 보기', 'Web'), does: 'web', turnOn: 'web' }

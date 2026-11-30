@@ -380,8 +380,38 @@ const PROGRAMS: Record<string, Rule> = {
   ...Object.fromEntries(['node', 'claude', 'codex', 'gemini', 'uv', 'tex', 'latexmk'].map((p) => [p, versionOnly])),
 }
 
+/**
+ * 에이전트 CLI의 로그인 토큰 (11/30 검토: Claude의 .credentials.json은 물었는데 Codex의 auth.json은 묻지 않았다).
+ * Codex는 CODEX_HOME(기본 ~/.codex, 더한 계정은 앱 설정 폴더의 codex-accounts/<id>/, claudeAccounts.ts)의 auth.json에,
+ * Gemini CLI는 ~/.gemini/oauth_creds.json · mcp-oauth-tokens.json에 토큰을 둔다. 다음을 본다:
+ * 그 파일 · $CODEX_HOME(${CODEX_HOME:-…} 포함) · 그 폴더 아래의 . · .. (sessions/../auth.json) · 그 폴더를 고르는 무늬(* · ? · [ · {) ·
+ * 폴더 자체(grep -r · cd 뒤 cat auth.json · Grep 도구가 토큰을 읽는다). 폴더 자체는 앞에 / 가 있는 ~/.codex 와 앱 설정 폴더(research-workspace/)
+ * 아래의 codex-accounts 만: grep codex-accounts src · curl …/api/codex-accounts/a 같은 낱말은 아니다. ~/.gemini 폴더 자체는 아니다
+ * (설정 · 확장을 보는 ls ~/.gemini 는 그대로). 프로젝트의 src/auth.json 같은 다른 auth.json도 아니다
+ */
+const TOKEN_DIRS = String.raw`(?:(?:^|/)\.codex|(?:^|/)codex-accounts|(?:^|/)\.gemini)`
+/** 낱말이 끝나는 자리: 줄 끝이나 빈칸 · 따옴표 · ` · , · 셸 기호 */
+const WORD_END = String.raw`(?![^\s'"\x60,;|&)])`
+const AGENT_TOKEN = [
+  String.raw`\$\{?CODEX_HOME(?!\w)`,
+  String.raw`(?:(?:^|/)\.codex|(?:^|/)codex-accounts/+[^/\s]+)/+(?:\./+)*auth\.json`,
+  String.raw`${TOKEN_DIRS}(?:/[^\s'"\x60]*)?/\.\.?(?=/|$|[\s'"\x60,;|&)])`,
+  String.raw`(?:(?:^|/)\.codex|research-workspace/+codex-accounts(?:/+[^/\s]+)?|(?:^|/)\.gemini)/+(?:\./+)*[^/\s]*[*?[{]`,
+  String.raw`(?:/\.codex|research-workspace/+codex-accounts(?:/+[^/\s]+)?)/*${WORD_END}`,
+  String.raw`(?:^|/)(?:oauth_creds|mcp-oauth-tokens[\w-]*)\.json`,
+].join('|')
+/**
+ * cd 로 옮긴 뒤 상대 경로로 토큰을 건드리는 줄 (별도 검토 11/30):
+ * 홈 · 앱 설정 폴더(~/.config/research-workspace)로 옮긴 뒤 .codex · .gemini · codex-accounts 를 적거나(cd ~ && cd .codex && cat auth.json),
+ * 토큰 폴더 안으로 옮긴 뒤 .. 로 올라가는 줄 (cd ~/.codex/sessions && cat ../auth.json). 같은 이름의 다른 저장소(~/Github/research-workspace)는 아니다
+ */
+const CD_HOME = /(?:^|[\s;&|(])(?:cd|pushd)(?:\s+--)?(?:\s+["']?(?:~|\$\{?HOME\}?|\/Users\/[^/\s;&|'"]+|\/home\/[^/\s;&|'"]+|[^\s;&|'"]*\.config\/research-workspace)\/?["']?(?=[\s;&|)]|$)|\s*(?=[;&|)]|$))/
+const CD_INSIDE = /(?:^|[\s;&|(])(?:cd|pushd)(?:\s+--)?\s+["']?(?:[^\s;&|'"]*\/)?(?:\.codex|codex-accounts|\.gemini)\/[^\s;&|'"]/
+const RELATIVE_TOKEN_DIR = /^(?:\.\/)?(?:\.codex|\.gemini|codex-accounts)(?:\/|$)/
+const cdIntoTokenDir = (words: string[], text: string) =>
+  (CD_HOME.test(text) && words.some((w) => RELATIVE_TOKEN_DIR.test(w))) || (CD_INSIDE.test(text) && words.some((w) => /(?:^|\/)\.\.(?:\/|$)/.test(w)))
 /** 비밀이 든 곳 (열쇠 · 토큰 · 환경 파일): 읽기라도 한 번 묻는다 */
-const SECRET = /(^|\/)\.(ssh|aws|gnupg|netrc|docker|kube)(\/|$)|\.config\/gh(\/|$)|Keychains|credentials|(^|\/)\.env(\.|$)|id_(rsa|ed25519|ecdsa|dsa)/
+const SECRET = new RegExp(String.raw`(^|\/)\.(ssh|aws|gnupg|netrc|docker|kube)(\/|$)|\.config\/gh(\/|$)|Keychains|credentials|(^|\/)\.env(\.|$)|id_(rsa|ed25519|ecdsa|dsa)|${AGENT_TOKEN}`)
 /** 앱의 개인 설정 · 대화 기록 폴더와 키체인 꺼내기: 자동 모드에서도 읽기 전에 한 번 묻는다 (11/23) */
 const APP_SECRET = /research-workspace\/(personal\/_(settings|chats)(\/|$)|server\.json|ai-key\.json|google[\w.-]*\.(json|yaml)|agent-hooks\/endpoint\.env)|\bsecurity\s+(find|dump|export)-/
 /** 열쇠가 든 환경 변수를 펼치는 글: echo $GITHUB_TOKEN 은 열쇠를 대화에 적는다 (11/25 검토) */
@@ -389,7 +419,12 @@ const APP_SECRET = /research-workspace\/(personal\/_(settings|chats)(\/|$)|serve
 const SECRET_VAR = /\$\{?\w*(TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|PRIVATE_KEY|CREDENTIALS?)(?![A-Za-z])/
 /** 경로나 명령이 비밀이 든 곳을 건드리는지 (자동 모드의 읽기 · 명령 판정) */
 /** 명령 줄이면 낱말마다도 본다: SECRET은 경로의 처음(^)을 보므로 줄 전체에 대면 `cat .env` · `cd ~/.aws`를 놓친다 */
-export const touchesSecret = (text: string) => SECRET.test(text) || APP_SECRET.test(text) || SECRET_VAR.test(text) || (/\s/.test(text) && text.split(/[\s'"=;|&<>()]+/).some((w) => !!w && SECRET.test(w)))
+export const touchesSecret = (text: string) => {
+  if (SECRET.test(text) || APP_SECRET.test(text) || SECRET_VAR.test(text)) return true
+  if (!/\s/.test(text)) return false
+  const words = text.split(/[\s'"=;|&<>()`,]+/).filter(Boolean)
+  return words.some((w) => SECRET.test(w)) || cdIntoTokenDir(words, text)
+}
 
 /** 파일로 쓰지 않는 돌려보내기 (오류를 합치기 · 버리기) */
 const HARMLESS_REDIRECT = /(?:\d?>&\d+(?=[\s;&|)<>]|$)|&>\s*\/dev\/null|\d?>>?\s*\/dev\/null)/g
@@ -485,5 +520,6 @@ export function stateOnlyCommand(raw: string, o: { gitWrites?: boolean } = {}, d
     if (rule !== any && w.slice(1).some((x) => x.includes('SUBST')) && !(name === 'git' && inners.length > 0 && inners.every((p) => HASHES.test(p)))) return 'no'
     if (w.some((x) => SECRET.test(x))) worst = 'sensitive'
   }
+  if (worst === 'ok' && cdIntoTokenDir(words(bare(flat)), cmd)) worst = 'sensitive'
   return worst
 }
