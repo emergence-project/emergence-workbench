@@ -5,7 +5,7 @@
 .nh-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .nh-row { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2); border: 1px solid transparent; border-radius: var(--r-sm); font-size: var(--fs-sm); cursor: pointer; user-select: none; }
 .nh-row:hover { background: var(--bg-hover); }
-.nh-row.on { background: var(--bg); border-color: var(--line-strong); }
+.nh-row.on { background: var(--bg-hover); } /* 선택 표시 (11/30 시안 H-1): 진한 테두리를 뺌 */
 .nh-line1 { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .nh-when { font-variant-numeric: tabular-nums; }
 .nh-line2 { color: var(--text-2); overflow-wrap: anywhere; }

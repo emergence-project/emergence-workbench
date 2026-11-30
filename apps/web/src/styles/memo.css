@@ -14,7 +14,8 @@
 .memo-chip { flex: none; font-size: var(--fs-xs); color: var(--text-2); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 1px 9px; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .memo-bar > .memo-chip:first-child { flex: 0 1 auto; min-width: 0; max-width: 100%; }
 button.memo-chip:hover { border-color: var(--line-strong); color: var(--text); }
-.memo-chip.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+button.memo-chip.on:hover { border-color: transparent; }
+.memo-chip.on { background: var(--bg-hover); color: var(--text); border-color: transparent; font-weight: var(--fw-strong); } /* 선택 표시 (11/30 시안 H-1) */
 .memo-hint { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .memo-send { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--bg-hover); color: var(--text-3); flex: none; }
 .memo-send svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

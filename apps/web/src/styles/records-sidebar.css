@@ -160,7 +160,8 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 .record-line-when { flex: none; color: var(--text-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 /* 완료 기록 보관 (11/23): 「완료 n」 아래 접힌 줄. 보관한 기록은 읽기 전용이라 글만 */
 .record-archive-ready { color: var(--text-2); }
-.record-archive-tidy { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); margin-bottom: var(--sp-2); border: 1px dashed var(--line-strong); border-radius: var(--r-md); font-size: var(--fs-sm); }
+/* 안내는 상자 없는 한 줄 (11/30 시안 H-3: 점선은 만들기 · 놓는 곳의 모양) */
+.record-archive-tidy { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); font-size: var(--fs-xs); }
 .record-archive-tidy .btn { flex: none; }
 .record-archive-row { margin-bottom: var(--sp-2); font-size: var(--fs-sm); }
 /* 검색에서 고른 보관 기록 (11/29): 잠깐 표시 */
