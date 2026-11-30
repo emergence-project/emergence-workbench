@@ -4,37 +4,70 @@ import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { ChatItem } from '@rw/core/contract/agentChats'
 import { AgentChats, type AgentRunner, type RunEvent, type RunInput } from './agentChats.js'
+import { eventsOf } from './agentRunner.js'
 import { commandHead, interruptedCommands, interruptedPrompt } from './agentInterrupted.js'
 
 const at = '2026-11-30T10:00:00.000Z'
-const user = (text: string): ChatItem => ({ kind: 'user', at, text })
-const step = (tool: string, summary: string, sub?: boolean): ChatItem => ({ kind: 'step', at, tool, summary, ...(sub && { sub }) })
+const user = (text: string, queued?: boolean): ChatItem => ({ kind: 'user', at, text, ...(queued && { queued }) })
+/** done: 결과가 돌아왔나 (없으면 이 칸이 생기기 전에 적은 옛 단계) */
+const step = (tool: string, summary: string, o: { sub?: boolean; done?: boolean } = {}): ChatItem => ({ kind: 'step', at, tool, summary, ...o })
+const run = (tool: string, summary: string) => step(tool, summary, { done: false })
+const fin = (tool: string, summary: string) => step(tool, summary, { done: true })
 
 describe('끊긴 명령 찾기', () => {
-  it('차례 끝에 결과 없이 남은 명령만, 부른 차례대로', () => {
-    expect(interruptedCommands([user('올려 줘'), step('Read', 'a.ts'), { kind: 'text', at, text: '봤다' }, step('Bash', 'git push origin HEAD'), step('Bash', 'pnpm test')]))
+  it('결과가 오지 않은 명령만, 부른 차례대로 (결과가 온 명령은 뒤에 도는 호출이 있어도 빼고)', () => {
+    expect(interruptedCommands([user('올려 줘'), fin('Read', 'a.ts'), { kind: 'text', at, text: '봤다' }, run('Bash', 'git push origin HEAD'), run('Bash', 'pnpm test')]))
       .toEqual([{ tool: 'Bash', command: 'git push origin HEAD' }, { tool: 'Bash', command: 'pnpm test' }])
+    // 리뷰에서 찾은 경우: 끝난 push 뒤에 읽기와 아직 도는 하위 에이전트 호출
+    expect(interruptedCommands([user('x'), fin('Bash', 'git push'), fin('Read', 'b.ts'), run('Agent', '찾기')])).toEqual([])
+    expect(interruptedCommands([user('x'), run('Bash', 'pnpm test'), fin('Bash', 'git status')])).toEqual([{ tool: 'Bash', command: 'pnpm test' }])
   })
 
-  it('단계 뒤에 글 · 생각 · 차례 끝이 왔으면 결과가 돌아온 것이다', () => {
-    expect(interruptedCommands([user('x'), step('Bash', 'ls'), { kind: 'text', at, text: '다음' }])).toEqual([])
-    expect(interruptedCommands([user('x'), step('Bash', 'ls'), { kind: 'think', at, text: '음' }])).toEqual([])
-    expect(interruptedCommands([user('x'), step('Bash', 'ls'), { kind: 'result', at, ok: true }])).toEqual([])
+  it('done이 없는 옛 대화는 그 차례의 마지막 단계가 명령일 때 그 하나만', () => {
+    expect(interruptedCommands([user('x'), step('Bash', 'git push origin HEAD'), step('Bash', 'pnpm test')])).toEqual([{ tool: 'Bash', command: 'pnpm test' }])
+    expect(interruptedCommands([user('x'), step('Bash', 'git push'), step('Read', 'b.ts'), step('Agent', '찾기')])).toEqual([])
+  })
+
+  it('글 · 생각 · 차례 끝 · 오류 · 끊긴 줄에서 멈춘다', () => {
+    for (const stop of [{ kind: 'text', at, text: '다음' }, { kind: 'think', at, text: '음' }, { kind: 'result', at, ok: true }, { kind: 'error', at, text: '멈춤' }, { kind: 'interrupted', at, tool: 'Bash', command: 'ls' }] as ChatItem[]) {
+      expect(interruptedCommands([user('x'), step('Bash', 'ls'), stop])).toEqual([])
+    }
     expect(interruptedCommands([user('x')])).toEqual([])
   })
 
-  it('읽기 도구는 세지 않고, 앱의 올리기 · 합치기는 센다. 하위 에이전트의 줄은 건너뛴다', () => {
-    expect(interruptedCommands([user('x'), step('Bash', 'gh pr merge 12'), step('Agent', '찾기'), step('Grep', 'foo', true), { kind: 'text', at, text: '하위', sub: true }]))
-      .toEqual([{ tool: 'Bash', command: 'gh pr merge 12' }])
-    expect(interruptedCommands([user('x'), step('app_submit', '고침 올리기'), step('Read', 'b.ts')])).toEqual([{ tool: 'app_submit', command: '고침 올리기' }])
+  it('명령 뒤에 끼는 줄(일하는 중에 보낸 지시 · 우회 실행 · 곁 질문 · 사용량 · 요약 · 고침)은 건너뛴다', () => {
+    const cmd = { tool: 'Bash', command: 'gh pr merge 3 --squash' }
+    expect(interruptedCommands([user('합쳐'), run('Bash', 'gh pr merge 3 --squash'), user('그리고 main 받아', true)])).toEqual([cmd])
+    expect(interruptedCommands([user('합쳐'), step('Bash', 'gh pr merge 3 --squash'), { kind: 'bypass', at, command: 'gh pr merge 3 --squash', how: 'once' }])).toEqual([cmd])
+    expect(interruptedCommands([user('합쳐'), run('Bash', 'gh pr merge 3 --squash'),
+      { kind: 'side', at, q: '왜?' }, { kind: 'usage', at }, { kind: 'compact', at, auto: true, before: 9 }, { kind: 'edit', at, file: 'a.md', parts: [], added: 1, removed: 0 }, { kind: 'todos', at, todos: [] }])).toEqual([cmd])
   })
 
-  it('허락한 명령은 돌기 시작했고, 허락받지 못했거나 막은 명령은 돌지 않았다', () => {
-    const ask = (answer?: 'allow' | 'deny'): ChatItem => ({ kind: 'ask', at, id: 'k', tool: 'Bash', summary: 'rm -rf build', ...(answer && { answer }) })
-    expect(interruptedCommands([user('x'), step('Bash', 'rm -rf build'), ask('allow')])).toEqual([{ tool: 'Bash', command: 'rm -rf build' }])
-    expect(interruptedCommands([user('x'), step('Bash', 'rm -rf build'), ask('deny')])).toEqual([])
-    expect(interruptedCommands([user('x'), step('Bash', 'ls'), step('Bash', 'git push'), { kind: 'blocked', at, tool: 'Bash', reason: '앱이 올린다' }]))
+  it('읽기 도구는 세지 않고, 앱의 올리기 · 합치기는 센다. 하위 에이전트의 줄은 건너뛴다', () => {
+    expect(interruptedCommands([user('x'), run('Bash', 'gh pr merge 12'), run('Agent', '찾기'), step('Grep', 'foo', { sub: true }), { kind: 'text', at, text: '하위', sub: true }]))
+      .toEqual([{ tool: 'Bash', command: 'gh pr merge 12' }])
+    expect(interruptedCommands([user('x'), run('app_submit', '고침 올리기'), fin('Read', 'b.ts')])).toEqual([{ tool: 'app_submit', command: '고침 올리기' }])
+  })
+
+  it('허락한 명령은 돌기 시작했고, 허락받지 못했거나 막은 명령은 돌지 않았다. 하위 에이전트의 카드는 주 에이전트의 명령을 빼지 않는다', () => {
+    const ask = (answer?: 'allow' | 'deny', sub?: boolean): ChatItem => ({ kind: 'ask', at, id: 'k', tool: 'Bash', summary: 'rm -rf build', ...(answer && { answer }), ...(sub && { sub }) })
+    expect(interruptedCommands([user('x'), run('Bash', 'rm -rf build'), ask('allow')])).toEqual([{ tool: 'Bash', command: 'rm -rf build' }])
+    expect(interruptedCommands([user('x'), run('Bash', 'rm -rf build'), ask('deny')])).toEqual([])
+    expect(interruptedCommands([user('x'), run('Bash', 'rm -rf build'), ask()])).toEqual([])
+    expect(interruptedCommands([user('x'), run('Bash', 'ls'), run('Bash', 'git push'), { kind: 'blocked', at, tool: 'Bash', reason: '앱이 올린다' }]))
       .toEqual([{ tool: 'Bash', command: 'ls' }])
+    expect(interruptedCommands([user('x'), run('Bash', 'pnpm build'), run('Agent', '확인'), step('Bash', 'rm x', { sub: true }), ask('deny', true), { kind: 'blocked', at, tool: 'Bash', reason: '막음', sub: true }]))
+      .toEqual([{ tool: 'Bash', command: 'pnpm build' }])
+    // 나란히 부른 명령 하나가 허락을 기다리는 동안 다른 하나가 돌던 대화
+    expect(interruptedCommands([user('x'), run('Bash', 'pnpm test'), run('Bash', 'rm -rf build'), ask()])).toEqual([{ tool: 'Bash', command: 'pnpm test' }])
+  })
+
+  it('실행기 사건: 도구 호출의 id와, 결과가 오면 같은 id의 끝남 (주 · 하위 에이전트)', () => {
+    expect(eventsOf({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: 'tu1', name: 'Bash', input: { command: 'ls' } }] } }))
+      .toEqual([{ type: 'tool', tool: 'Bash', input: { command: 'ls' }, id: 'tu1' }])
+    expect(eventsOf({ type: 'user', parent_tool_use_id: 'x', message: { content: [{ type: 'tool_result', tool_use_id: 'tu1', content: 'ok' }, { type: 'text', text: 'hi' }] } }))
+      .toEqual([{ type: 'toolDone', id: 'tu1' }])
+    expect(eventsOf({ type: 'user', message: { content: '이어서' } })).toEqual([])
   })
 
   it('명령 머리는 첫 줄을 80자까지', () => {
@@ -67,7 +100,7 @@ describe('앱이 다시 켜지면 끊긴 명령', () => {
 
   it('명령마다 옅은 줄 하나를 달고, 저절로 이어 가는 말에 결과를 모른다는 안내를 붙인다', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-chat-cut-'))
-    write(dir, 'go', { items: [user('PR 올려'), step('Bash', 'git push -u origin HEAD'), step('Bash', 'gh pr create --fill')] })
+    write(dir, 'go', { items: [user('PR 올려'), run('Bash', 'git push -u origin HEAD'), run('Bash', 'gh pr create --fill')] })
     write(dir, 'calm', { items: [user('읽어'), step('Bash', 'ls'), { kind: 'text', at, text: '다 봤다' }] })
     const chats = open(dir)
     const go = chats.get('go').items
@@ -91,6 +124,30 @@ describe('앱이 다시 켜지면 끊긴 명령', () => {
     expect(prompts.find((p) => p.session === 'old-calm')!.prompt).not.toContain('그 결과는 모릅니다')
     // 대화에 보이는 말은 그대로 (안내는 에이전트에게만)
     expect(chats.get('go').items.filter((x) => x.kind === 'user').at(-1)).toMatchObject({ text: '앱이 다시 켜졌습니다. 멈춘 데서 이어서 해 주세요.' })
+    chats.stopAll()
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('도는 동안 결과가 온 단계 줄에 done을 적어 파일에 남긴다 (결과가 오지 않은 것은 false)', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-chat-done-'))
+    let release: (() => void) | undefined
+    const runner: AgentRunner = async function* (): AsyncIterable<RunEvent> {
+      yield { type: 'session', id: 's' }
+      yield { type: 'tool', tool: 'Bash', input: { command: 'git push' }, id: 'a' }
+      yield { type: 'tool', tool: 'Bash', input: { command: 'pnpm test' }, id: 'b' }
+      yield { type: 'toolDone', id: 'a' }
+      await new Promise<void>((r) => { release = r })
+      yield { type: 'result', ok: true }
+    }
+    const chats = new AgentChats({ dir, runner, limit: 3, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
+    const id = chats.create({ rid: 'p', text: '올려' }).id
+    await vi.waitFor(() => expect(release).toBeDefined())
+    const saved = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8')) as { items: ChatItem[] }
+    expect(saved.items.filter((x) => x.kind === 'step')).toMatchObject([{ summary: 'git push', done: true }, { summary: 'pnpm test', done: false }])
+    // 여기서 앱이 꺼졌다면: 다시 켜질 때 결과가 오지 않은 pnpm test만 끊긴 명령이다
+    expect(interruptedCommands(saved.items)).toEqual([{ tool: 'Bash', command: 'pnpm test' }])
+    release!()
+    await vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
     chats.stopAll()
     fs.rmSync(dir, { recursive: true, force: true })
   })

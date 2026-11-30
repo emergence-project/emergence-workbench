@@ -222,8 +222,9 @@ export abstract class AgentChatsBase {
           // 일하던 대화만 저절로 이어 간다 (10/30). 사용자 답을 기다리던 대화는 깨우지 않는다 (11/19). 차례를 저장하기 전에 줄 선 대화는 세션이 없어도 그 지시로
           const again = was !== 'waiting' && (!!c.sessionId || !!u) && !c.archived && (c.restarts ?? 0) < RESTART_RESUMES
           if (again) this.restarted.push(c.id)
-          // 돌던 명령은 결과 없이 끊겼다: 명령마다 옅은 한 줄, 저절로 이어 가면 그 말에 안내를 붙인다 (agentInterrupted.ts)
-          const cut = was === 'running' ? interruptedCommands(c.items) : []
+          // 돌던 명령은 결과 없이 끊겼다: 명령마다 옅은 한 줄, 저절로 이어 가면 그 말에 안내를 붙인다 (agentInterrupted.ts).
+          // 허락을 기다리던 대화도 본다: 나란히 부른 다른 명령이 돌고 있었을 수 있다 (기다리던 명령은 그 카드가 뺀다)
+          const cut = was === 'running' || was === 'waiting' ? interruptedCommands(c.items) : []
           for (const x of cut) c.items.push({ kind: 'interrupted', at: now(), ...x })
           if (again && cut.length) this.cut.set(c.id, cut)
           c.items.push({ kind: 'error', at: now(), text: again
