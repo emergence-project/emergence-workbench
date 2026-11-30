@@ -205,7 +205,7 @@ export function MockupCard({ chat, it, onError, dock, pager }: CardProps) {
   const Tag = dock ? 'div' : 'li'
   const m = it.mockup ?? { files: [], options: [] }
   if (it.answer) {
-    const what = it.expired ? t('답하기 전에 멈춤', 'Stopped before an answer') : it.answer === 'deny' ? t('바꿔서 다시', 'Change it')
+    const what = it.expired ? t('답하기 전에 멈춤', 'Stopped before an answer') : it.answer === 'deny' ? (it.note ? t('바꿔서 다시', 'Change it') : t('닫음', 'Closed'))
       : it.choice !== undefined && m.options[it.choice] ? t(`${m.options[it.choice]}로 진행`, `Go with ${m.options[it.choice]}`) : t('진행', 'Go ahead')
     return (
       <Tag className="ac-card ac-mockup-card done" data-ui="시안 카드">

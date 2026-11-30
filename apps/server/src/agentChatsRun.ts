@@ -17,7 +17,8 @@ import { appBriefFor, briefFor, reviewPrompt } from './agentPrompts.js'
 import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
 import { applyJob, askOnJob, endJobs } from './agentJobs.js'
-import { AgentChatsBase, type Answer, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, openCards, wireOf } from './agentChatsBase.js'
+import { AgentChatsBase, type Answer, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, wireOf } from './agentChatsBase.js'
+import { limitLeft } from './agentMockupAsk.js'
 import { apiLimitNotice } from './agentApiLimit.js'
 
 /** 차례 하나 돌리기와 끝난 뒤 처리 (agentChats.ts에서 나눔) */
@@ -59,10 +60,22 @@ export abstract class AgentChatsRun extends AgentChatsBase {
     const minutes = c.feedback ? this.deps.settings?.().minutes : undefined
     let overtime = false
     let limit: NodeJS.Timeout | undefined
-    // 사용자의 시안 카드를 기다리는 동안은 한도로 멈추지 않고 다시 잰다 (11/30: 멈추면 카드가 닫힌다)
+    // 사용자의 시안 카드를 기다린 시간은 한도에 세지 않는다 (11/30: 멈추면 카드가 닫히고, 답한 직후에 멈추면 진행을 잃는다, limitLeft)
+    let since = Date.now()
+    const arm = (ms: number) => {
+      if (limit) clearTimeout(limit)
+      limit = setTimeout(() => {
+        const left = limitLeft(c.items, since, Date.now(), minutes! * 60_000)
+        if (left === 'wait') arm(minutes! * 60_000)
+        else if (left > 0) arm(left)
+        else { overtime = true; abort.abort() }
+      }, ms)
+    }
     const turnStart = () => {
       if (limit) clearTimeout(limit)
-      limit = minutes ? setTimeout(() => { if (openCards(c.items).mockup) turnStart(); else { overtime = true; abort.abort() } }, minutes * 60_000) : undefined
+      limit = undefined
+      since = Date.now()
+      if (minutes) arm(minutes * 60_000)
     }
     turnStart()
     // 앱 고치기 대화: 이번 차례에 고치기 도구로 바꾼 파일 (명령으로 바꾼 파일과 가르려고)

@@ -52,8 +52,8 @@ export const MockupAskBody = z.object({
   q: z.string().trim().max(300).optional(),
 }).strict()
 export const MockupAsked = z.object({ ask: z.string() }).strict()
-/** GET /agent-chats/:id/mockup/:ask?wait=초: 답을 기다린다. wait = 아직, answered = 답함(꼭 한 번. go = 진행 · 아니면 바꿔서 다시, choice · option = 고른 안, note = 사용자의 말), sent = 답이 이미 새 말로 감, gone = 답하기 전에 멈추거나 없어짐 */
-export const MockupState = z.object({ state: z.enum(['wait', 'answered', 'sent', 'gone']), go: z.boolean().optional(), choice: z.number().optional(), option: z.string().optional(), note: z.string().optional() }).strict()
+/** GET /agent-chats/:id/mockup/:ask?wait=초: 답을 기다린다. wait = 아직, answered = 답함(꼭 한 번. go = 진행 · 아니면 바꿔서 다시, choice · option = 고른 안, note = 사용자의 말), sent = 답이 이미 새 말로 감, gone = 답하기 전에 멈추거나 없어짐, closing = 앱이 닫히는 중(다시 묻지 말 것, 답은 다시 켠 뒤 새 말로) */
+export const MockupState = z.object({ state: z.enum(['wait', 'answered', 'sent', 'gone', 'closing']), go: z.boolean().optional(), choice: z.number().optional(), option: z.string().optional(), note: z.string().optional() }).strict()
 /** 도는 동안 보내 기다리는 지시 하나 빼기 (기다리는 것 가운데 몇째) */
 export const UnqueueBody = z.object({ index: z.number().int().min(0) }).strict()
 /** POST /agent-chats/:id/unqueue: 뺀 지시의 그림도 돌려준다 (입력란에서 고쳐 다시 보내게) */

@@ -32,7 +32,7 @@ import { clip, withAlso } from './agentPolicy.js'
 export * from './agentPrompts.js'
 import { promptFor, promptOf, recordDraftPrompt, sidePrompt } from './agentPrompts.js'
 import { nudgedLast } from './agentCentralDigest.js'
-import { answerMockup, closeMockups, mockupState, openMockup, takeMockupAnswers, WAIT_MAX } from './agentMockupAsk.js'
+import { answerMockup, cancelMockupDelivery, closeMockups, undeliverDropped } from './agentMockupAsk.js'
 import { relayPrompt, relayTag } from './agentRelay.js'
 export { editOf, fileEditOf, partsOfPatch, todosOf } from './agentItems.js'
 import { packFile } from './agentTidy.js'
@@ -231,7 +231,7 @@ export class AgentChats extends AgentChatsRun {
   answer(id: string, ask: string, a: AskAnswer, more: { note?: string; mode?: ChatMode; choice?: number } = {}): Chat {
     const c = this.must(id)
     const it = c.items.find((x): x is Extract<ChatItem, { kind: 'ask' }> => x.kind === 'ask' && x.id === ask)
-    if (it?.mockup) return answerMockup(c, it, a, more, { touch: (x) => this.touch(x), send: (i, m, p) => this.send(i, m, p), wire: wireOf, alive: (x) => !this.closing && this.chats.get(x.id) === x })
+    if (it?.mockup) return answerMockup(c, it, a, more, this.mockupOps())
     const resolve = this.asks.get(ask)
     if (it && !it.answer && !resolve && it.restored) return this.answerRestored(c, it, a, more)
     if (!it || it.answer || !resolve) throw new WorkbenchError(409, t('이미 답했거나 없는 허락 요청입니다', 'This request was already answered or does not exist'))
@@ -244,27 +244,9 @@ export class AgentChats extends AgentChatsRun {
     return wireOf(c)
   }
 
-  /** 새 차례를 열 때 답했지만 아직 가지 않은 시안 카드의 답을 지시 앞에 붙인다 (꼭 한 번, agentMockupAsk.ts) */
-  protected override start(c: Stored, m: SendBody, prompt?: string): void {
-    const left = takeMockupAnswers(c)
-    super.start(c, m, left.length ? [...left, promptFor(c, m, prompt)].join('\n\n') : prompt)
-  }
-
-  /** 시안 카드 열기 (mockup_ask, agentMockupAsk.ts): 앱 고치기 대화만 */
-  mockupAsk(id: string, b: MockupAskBody): MockupAsked {
-    const c = this.must(id)
-    if (c.rid !== APP_RID) throw new WorkbenchError(400, t('시안 카드는 앱 고치기 대화에서만 엽니다', 'Mockup cards are for app conversations only'))
-    return openMockup(c, b, { touch: (x) => this.touch(x) })
-  }
-
-  /** 시안 카드의 답을 기다린다 (wait초까지, 짧게 거듭 본다. 앱이 닫히는 중이면 바로 돌려준다) */
-  async mockupWait(id: string, ask: string, wait = 0, every = 500): Promise<MockupState> {
-    const until = Date.now() + Math.min(Math.max(wait, 0), WAIT_MAX) * 1000
-    for (;;) {
-      const s = mockupState(this.must(id), ask)
-      if (s.state !== 'wait' || this.closing || Date.now() + every > until) return s
-      await new Promise((ok) => setTimeout(ok, every))
-    }
+  /** 시안 카드의 답을 보내는 데 쓰는 것 (agentMockupAsk.ts) */
+  protected mockupOps() {
+    return { touch: (x: Stored) => this.touch(x), send: (i: string, m: SendBody, p: string) => this.send(i, m, p), wire: wireOf, alive: (x: Stored) => !this.closing && this.chats.get(x.id) === x }
   }
 
   /**
@@ -372,6 +354,7 @@ export class AgentChats extends AgentChatsRun {
     const c = this.must(id)
     if (archived && LIVE.has(c.state)) throw new WorkbenchError(409, t('도는 대화는 보관할 수 없습니다. 먼저 멈춰 주세요', 'Stop the conversation before archiving it'))
     c.archived = archived
+    if (archived) cancelMockupDelivery(c) // 보관한 대화에 시안 카드의 답을 새 말로 보내 차례를 열지 않는다
     const s = this.sessions.get(id)
     if (archived && s) this.close(s)
     this.touch(c)
@@ -380,11 +363,13 @@ export class AgentChats extends AgentChatsRun {
 
   stop(id: string): Chat {
     const c = this.must(id)
-    // 차례를 멈추면 기다리던 시안 카드도 닫는다 (멈춘 일의 시안에 나중에 답해 다시 돌지 않게)
-    if (LIVE.has(c.state) && closeMockups(c)) this.touch(c)
+    // 멈추면 열린 시안 카드도 닫는다 (쉬는 대화의 카드도: 답하지 않고 치우는 길). 기다리던 새 말 보내기는 거두고, 간 적 없는 답은 다음 차례가 읽는다
+    cancelMockupDelivery(c)
+    if (closeMockups(c)) this.touch(c)
     const qi = this.queue.findIndex((q) => q.id === id)
     if (qi >= 0) {
       this.queue.splice(qi, 1)
+      undeliverDropped(c, c.turn?.prompt) // 버린 차례에 실린 시안 카드의 답은 다시 가지 않은 것으로
       delete c.turn
       this.finish(c, 'stopped')
     }
@@ -425,6 +410,7 @@ export class AgentChats extends AgentChatsRun {
     const c = this.must(id)
     if (LIVE.has(c.state)) throw new WorkbenchError(409, t('도는 대화는 지울 수 없습니다. 먼저 멈춰 주세요', 'Stop the conversation before deleting it'))
     this.aborts.get(id)?.abort()
+    cancelMockupDelivery(c)
     this.chats.delete(id)
     for (const f of [this.fileOf(id), packFile(this.deps.dir, id)]) fs.rmSync(f, { force: true })
     const w = this.workOf(c)

@@ -49,6 +49,11 @@ describe('시안 카드', () => {
     expect(html).not.toContain('로 진행')
   })
 
+  it('할 말 없이 「아니요」면 「닫음」, 할 말이 있으면 「바꿔서 다시」', () => {
+    expect(wrap(<MockupCard chat={chat} it={{ ...ask, answer: 'deny', answeredAt: '2026-11-30T21:42:00' }} onError={() => undefined} />)).toContain('시안 · 닫음 · 사용자 · 21:42')
+    expect(wrap(<MockupCard chat={chat} it={{ ...ask, answer: 'deny', note: '더 작게', answeredAt: '2026-11-30T21:42:00' }} onError={() => undefined} />)).toContain('시안 · 바꿔서 다시 · 사용자 · 21:42')
+  })
+
   it('답하면 한 줄: 「시안 · B로 진행 · 사용자 · 21:42」', () => {
     const html = wrap(<MockupCard chat={chat} it={{ ...ask, answer: 'allow', choice: 1, answeredAt: '2026-11-30T21:42:00' }} onError={() => undefined} />)
     expect(html).toContain('시안 · B로 진행 · 사용자 · 21:42')

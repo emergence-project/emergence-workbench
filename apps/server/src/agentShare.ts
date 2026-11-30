@@ -18,7 +18,8 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { CENTRAL_RID, ChatItem, ChatRow, type CentralArchived, type Chat } from '@rw/core/contract/agentChats'
 import { agentAsks } from '@rw/core'
-import { AgentChats, LIVE, rowOf, type Stored } from './agentChats.js'
+import { LIVE, rowOf, type Stored } from './agentChats.js'
+import { MockupChats } from './agentMockupChats.js'
 import { packFile } from './agentTidy.js'
 import { RELAY_HEAD, speaker } from './agentRelay.js'
 import { machineName } from './backup.js'
@@ -44,7 +45,7 @@ export function shareItems(items: ChatItem[]): ChatItem[] {
   for (const it of items) {
     // 중앙이 전한 말은 새 칸 없이 글 머리 「[중앙이 전함] 」으로 올린다: 옛 버전의 ChatItem은 strict라 relayed 칸이 있으면 그 줄을 버린다.
     // 새 버전은 읽을 때 그 머리를 relayed로 되돌린다 (relayedFromShare)
-    if (it.kind === 'user' && !it.auto) out.push({ kind: 'user', at: it.at, text: it.relayed ? `${RELAY_HEAD} ${it.text}` : it.text, ...(it.attach?.length && { attach: it.attach }) })
+    if (it.kind === 'user' && !it.auto) out.push({ kind: 'user', at: it.at, text: sharedText(it), ...(it.attach?.length && { attach: it.attach }) })
     else if (it.kind === 'text' && !it.sub) out.push({ kind: 'text', at: it.at, text: it.text })
     else if (it.kind === 'edit') out.push({ kind: 'edit', at: it.at, file: it.file, parts: [], added: it.added, removed: it.removed, ...(it.via && { via: it.via }) })
     else if (it.kind === 'error') out.push({ kind: 'error', at: it.at, text: it.text })
@@ -52,9 +53,21 @@ export function shareItems(items: ChatItem[]): ChatItem[] {
   return out
 }
 
-/** 올린 줄의 「[중앙이 전함] 」 머리를 relayed 표시로 되돌린다 (shareItems의 거꾸로) */
+/**
+ * 올리는 사용자 줄의 글: 중앙이 전한 말은 머리 「[중앙이 전함] 」, 사용자가 쓴 글이 마침 그 머리(나 표시 글자)로 시작하면 앞에 보이지 않는 표시 글자(U+2060)를 붙여
+ * 받는 쪽이 중앙의 말로 잘못 읽지 않게 한다 (옛 버전은 글을 그대로 보인다: 표시 글자는 보이지 않는다)
+ */
+const MARK = '\u2060'
+function sharedText(it: Extract<ChatItem, { kind: 'user' }>): string {
+  if (it.relayed) return `${RELAY_HEAD} ${it.text}`
+  return it.text.startsWith(`${RELAY_HEAD} `) || it.text.startsWith(MARK) ? `${MARK}${it.text}` : it.text
+}
+
+/** 올린 줄의 머리를 되돌린다 (shareItems의 거꾸로): 표시 글자로 시작하면 그 글자만 떼고(사용자의 글), 「[중앙이 전함] 」이면 relayed */
 export function relayedFromShare(it: ChatItem): ChatItem {
-  if (it.kind !== 'user' || it.relayed || !it.text.startsWith(`${RELAY_HEAD} `)) return it
+  if (it.kind !== 'user' || it.relayed) return it
+  if (it.text.startsWith(MARK)) return { ...it, text: it.text.slice(MARK.length) }
+  if (!it.text.startsWith(`${RELAY_HEAD} `)) return it
   return { ...it, text: it.text.slice(RELAY_HEAD.length + 1), relayed: true }
 }
 
@@ -131,7 +144,7 @@ function fromOf(c: object): { machine: string; id: string } | undefined {
 }
 
 /** 대화 목록 · 올리기 · 이어 하기 (FeedbackChats · CentralChats가 잇는다) */
-export class SharedChats extends AgentChats {
+export class SharedChats extends MockupChats {
   /** 다른 컴퓨터의 대화를 읽을 개인 저장소 사본 (routes/agentChats.ts가 정한다. 없으면 이 컴퓨터 것만) */
   shareDir?: string
 
