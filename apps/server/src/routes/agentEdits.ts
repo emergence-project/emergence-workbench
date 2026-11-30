@@ -10,6 +10,7 @@ import { cleanBeforeAgent, commitAgentWrite, commitTakenSuggestion } from '../ag
 import { decideSuggestion, humanBlocks, listSuggestions } from '../agentSuggest.js'
 import { appendAnswer, askPrompt, claudeRunner } from '../ask.js'
 import { addComment, commentSourceFile, readComments } from '../comments.js'
+import { readConceptMd } from '../conceptNotes.js'
 import { projectRules } from '../agentRules.js'
 import { writeStatusFor } from '../agentStatus.js'
 import { t } from '../i18n.js'
@@ -30,14 +31,15 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   const io = (): TargetIo => ({ lib: registry.libraryPath, wbOf })
   const store = () => new AgentEditStore(AgentEditStore.fileFor(registry.configDir, registry.libraryPath))
   const targetFileOrNull = (tg: EditTarget): string => { try { return targetFile(io(), tg) } catch { return '' } }
+  const conceptBody = (id: string): string | undefined => { try { return readConceptMd(registry.libraryPath, id).body } catch { return undefined } }
   /**
    * 에이전트 쓰기. 쓰기 전에 그 파일이 깨끗하면(사람의 커밋 안 한 고침이 없으면) 쓴 뒤 그 파일만 에이전트 이름으로 커밋해 올린다
    * (11/8 15:16 진행 ①, agentCommit.ts). 올리지 못해도 쓰기는 그대로이고, 다음에 사람이 올릴 때 함께 올라간다
    */
   const writeAsAgent = async (w: Parameters<typeof agentWrite>[2]) => {
     const clean = opts.agentCommits === false ? null : await cleanBeforeAgent(targetFileOrNull(w.target))
-    // 사람이 마지막에 쓴 문단은 제안으로 (11/16 시안 2절 ②, 노트만)
-    const mine = w.target.kind === 'note' ? await humanBlocks(targetFileOrNull(w.target)) : null
+    // 사람이 마지막에 쓴 문단은 제안으로 (11/16 시안 2절 ②). 개념노트도 같다 (12/1 「개념노트 초안 검토」 시안 ③): 본문만 본다(머리말은 에이전트 쓰기가 건드리지 않는다)
+    const mine = await humanBlocks(targetFileOrNull(w.target), w.target.kind === 'concept' ? conceptBody(w.target.id) : undefined)
     const r = agentWrite(io(), store(), { ...w, mine })
     if (r.ok && clean && r.hash !== w.baseHash) {
       void commitAgentWrite(clean, w.agent, w.summary).catch((e: unknown) => app.log.warn(e, '에이전트 저장 커밋 실패'))
@@ -141,7 +143,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     return { ...r, key: targetKey(target) }
   })
 
-  /** 제안 목록 (11/16 시안 2절 ②). scope = 프로젝트 id 또는 노트 key */
+  /** 제안 목록 (11/16 시안 2절 ②). scope = 프로젝트 id · library(개념노트) · 노트 key */
   app.get<{ Querystring: { scope?: string } }>('/api/agent-edits/suggestions', replies(C.EditSuggestions), async (req): Promise<C.EditSuggestions> => ({ suggestions: listSuggestions(store(), req.query.scope || undefined) }))
 
   /** 제안 받기 · 버리기. 받으면 파일에 쓰고, 쓰기 전에 깨끗했으면 내 이름 + 그 에이전트 Co-Authored-By로 커밋해 올린다 */

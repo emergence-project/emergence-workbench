@@ -77,7 +77,8 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
               </ul>
             </section>
           )}
-          {list && rid && <SuggestionsSection list={list.suggestions} rid={rid} />}
+          {/* 내 문단에 대한 제안: 프로젝트의 노트, 지식의 수정 검토에서는 개념노트 (12/1) */}
+          {list && <SuggestionsSection list={list.suggestions} rid={rid} />}
           {list && (
             <section className="ae-sec" data-ui="검토할 노트">
               <h2 className="ae-h">{t('검토할 노트', 'Notes to review')} {list.reviews.length > 0 && <span className="rail-count">{list.reviews.length}</span>}</h2>

@@ -14,6 +14,10 @@ import { PHONE_SCREENS, selectScreens } from './screens.mjs'
 import { clearAgentEdits, seedAgentEdits, seedEditTalk } from './agent-edits.mjs'
 import { seedChanges } from './changes.mjs'
 
+/** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
+const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
+const conceptSuggestions = (lang) => JSON.parse(fs.readFileSync(new URL(`../../fixtures/${lang === 'en' ? 'en/' : ''}knowledge/agent-suggestions.json`, import.meta.url), 'utf8'))
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const out = path.resolve(process.env.SHOTS_DIR ?? path.join(root, 'shots'))
 const port = Number(process.env.SHOTS_PORT ?? 8139)
@@ -360,6 +364,11 @@ try {
       await page.goto('about:blank')
       await page.route(`${base}api/app/status*`, (route) => route.fulfill({ json: { enabled: true, status } }))
     }
+    if (CONCEPT_SUGGESTION_SHOTS.includes(name)) {
+      // 개념노트의 내 문단에 대한 제안 (12/1): 지식의 에이전트 고침 목록을 예제 제안 하나가 든 답으로 가로챈다
+      await page.goto('about:blank')
+      await page.route(/\/api\/agent-edits\?scope=library$/, (route) => route.fulfill({ json: { reviews: [], attempts: [], ...conceptSuggestions(options.lang) } }))
+    }
     if (name === 'agent-unseen') { await page.goto(base); await page.evaluate(() => localStorage.removeItem('rw-agent-seen')); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-side-agent', 'false')); await page.goto('about:blank') }
     if (name === 'agent-archive' && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
@@ -491,6 +500,7 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'review' || name === 'review-talk' || name === 'feedback-mode-pane') await clearAgentEdits(base)
+    if (CONCEPT_SUGGESTION_SHOTS.includes(name)) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

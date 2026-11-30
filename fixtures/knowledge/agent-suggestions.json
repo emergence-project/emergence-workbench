@@ -1,0 +1,18 @@
+{
+ "suggestions": [
+  {
+   "id": "sample-1",
+   "key": "concept:graph-coloring",
+   "target": {
+    "kind": "concept",
+    "id": "graph-coloring"
+   },
+   "title": "Graph coloring",
+   "before": "평면이면 5색으로 충분함. 차수 낮은 v 빼고 칠한 다음 Kempe로 바꿔서 다시 넣으면 됨",
+   "after": "Every planar graph is 5-colorable: remove a vertex $v$ of degree at most five, color $G - v$, and extend the coloring to $v$ after a Kempe swap.",
+   "reason": "영어 본문 틀로 다듬음",
+   "by": "claude",
+   "at": "2026-12-01T09:00:00.000Z"
+  }
+ ]
+}

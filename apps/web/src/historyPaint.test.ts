@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { commonPairs } from './historyPaint'
+import { commonPairs, opOrder } from './historyPaint'
 
 /** 공통 부분이 가장 긴지 (LCS 길이와 같은지) */
 function lcs(a: string[], b: string[]): number {
@@ -26,5 +26,10 @@ describe('이력 보기의 낱말 비교 (11/16 시안 2절 ③′)', () => {
     const a = Array.from({ length: 50 }, (_, i) => `a${i}`), b = Array.from({ length: 50 }, (_, i) => `b${i}`)
     expect(commonPairs(a, b, 10)).toBeNull()
     expect(commonPairs(a, b, 100)).toEqual([])
+  })
+  it('한 글 노드 안에서는 뒤 자리부터, 같은 자리면 감싸기 먼저 (끼우기가 노드를 먼저 가르면 감싸기가 실패한다)', () => {
+    const ops: { at: number; kind: 'wrap' | 'insert' }[] = [{ at: 0, kind: 'insert' }, { at: 0, kind: 'wrap' }, { at: 60, kind: 'wrap' }, { at: 30, kind: 'insert' }]
+    expect([...ops].sort(opOrder)).toEqual([{ at: 60, kind: 'wrap' }, { at: 30, kind: 'insert' }, { at: 0, kind: 'wrap' }, { at: 0, kind: 'insert' }])
+    expect([...ops].reverse().sort(opOrder)).toEqual([{ at: 60, kind: 'wrap' }, { at: 30, kind: 'insert' }, { at: 0, kind: 'wrap' }, { at: 0, kind: 'insert' }])
   })
 })

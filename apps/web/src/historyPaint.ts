@@ -46,6 +46,16 @@ export function commonPairs(a: string[], b: string[], limit = 1500): [number, nu
 
 type Op = { at: number; end?: number; node: Text; kind: 'wrap' | 'insert'; make?: () => Node }
 
+/**
+ * 한 글 노드의 칠하기 차례: 뒤 자리부터, 같은 자리면 감싸기 먼저.
+ * 끼우기를 먼저 하면 그 자리에서 노드가 갈려 원래 노드에 앞부분만 남고, 같은 자리에서 시작하는 감싸기가 범위를 못 찾아 칠하기가 통째로 실패한다
+ * (12/1: 첫 낱말부터 다 바뀐 글 — 대충 적은 문단을 새로 쓴 제안 — 에서 지운 글 · 더한 글이 하나도 보이지 않았다).
+ * 감싼 뒤에는 원래 노드가 그 자리에서 끝나므로, 끼운 조각이 앞 글과 감싼 글 사이에 놓인다
+ */
+export function opOrder(x: { at: number; kind: 'wrap' | 'insert' }, y: { at: number; kind: 'wrap' | 'insert' }): number {
+  return (y.at - x.at) || (x.kind === y.kind ? 0 : x.kind === 'wrap' ? -1 : 1)
+}
+
 /** 지운 조각: 같은 글 노드의 이어진 낱말은 원래 글 그대로, 수식 · 그림은 복사 */
 function deletedPiece(atoms: Atom[], delCls: string): HTMLElement {
   const span = document.createElement('span')
@@ -100,7 +110,7 @@ export function paintHistory(before: Element, after: Element, insCls: string, de
   const byNode = new Map<Text, Op[]>()
   for (const op of ops) byNode.set(op.node, [...(byNode.get(op.node) ?? []), op])
   for (const [node, list] of byNode) {
-    list.sort((x, y) => (y.at - x.at) || (x.kind === 'insert' ? -1 : 1))
+    list.sort(opOrder)
     for (const op of list) {
       if (op.kind === 'wrap') {
         const range = document.createRange()

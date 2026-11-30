@@ -23,11 +23,11 @@ export const APP_SELF = '_app-self'
 /** 첫 화면의 숫자와 같은 요청. 라이브러리 폴더가 없으면 실패하고 그 줄은 없다 */
 const SLOW = { staleTime: 60_000, refetchInterval: 5 * 60_000, retry: false } as const
 
-/** 지식 라이브러리의 점검: 점검 전 · 점검 뒤 바뀜 · 검토할 초안 개념노트와 에이전트의 고침 (레일 수와 종이 같은 값을 쓴다) */
+/** 지식 라이브러리의 점검: 점검 전 · 점검 뒤 바뀜 · 검토할 초안 개념노트와 에이전트의 고침 · 내 문단에 대한 제안 (레일 수와 종이 같은 값을 쓴다) */
 export function useKnowledgeCheckCount() {
   const concepts = useQuery({ queryKey: ['notice-counts', 'concepts'], queryFn: () => conceptsApi.brief(1), ...SLOW }).data
   const edits = useAgentEdits('library').data
-  return (concepts ? concepts.check.unchecked.count + concepts.check.changedAfterCheck.count + concepts.check.draftsToReview.count : 0) + (edits ? edits.reviews.length + edits.attempts.length : 0)
+  return (concepts ? concepts.check.unchecked.count + concepts.check.changedAfterCheck.count + concepts.check.draftsToReview.count : 0) + (edits ? edits.reviews.length + edits.suggestions.length + edits.attempts.length : 0)
 }
 
 /** 그림으로 못 바꾼 tikz 수 */

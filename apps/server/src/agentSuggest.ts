@@ -30,9 +30,10 @@ export interface Suggestion {
 
 /**
  * 사람이 마지막에 쓴 문단(trim한 글). 파일이 git 밖이거나 기록이 없으면 null(지금처럼 모두 바로 고친다).
- * 커밋하지 않은 줄은 사람의 것으로 본다. 에이전트가 작성자이거나 Co-Authored-By에 에이전트가 있는 커밋은 에이전트의 것
+ * 커밋하지 않은 줄은 사람의 것으로 본다. 에이전트가 작성자이거나 Co-Authored-By에 에이전트가 있는 커밋은 에이전트의 것.
+ * body = 파일 끝의 그 부분만 문단으로 나눈다 (개념노트: 머리말을 뺀 본문. 에이전트 쓰기가 본문만 비교하므로 문단이 같게 나뉘어야 한다)
  */
-export async function humanBlocks(abs: string): Promise<Set<string> | null> {
+export async function humanBlocks(abs: string, body?: string): Promise<Set<string> | null> {
   if (!abs || !path.isAbsolute(abs) || !fs.existsSync(abs)) return null
   let top: string, rel: string
   try { const at = await locate(path.dirname(abs)); top = at.top; rel = at.rel ? `${at.rel}/${path.basename(abs)}` : path.basename(abs) } catch { return null }
@@ -67,8 +68,10 @@ export async function humanBlocks(abs: string): Promise<Set<string> | null> {
   // 문단마다 그 줄들 가운데 사람이 쓴 줄이 있으면 사람 문단
   const text = fs.readFileSync(abs, 'utf8')
   const mine = new Set<string>()
-  let line = 0
-  for (const b of splitBlocks(text)) {
+  // 본문만 볼 때는 그 앞(머리말)의 줄 수만큼 건너뛴다. 그사이 파일이 바뀌어 본문이 끝에 없으면 파일 전체로 본다
+  const part = body !== undefined && body !== text && text.endsWith(body) ? body : text
+  let line = (text.slice(0, text.length - part.length).match(/\n/g) ?? []).length
+  for (const b of splitBlocks(part)) {
     const n = (b.match(/\n/g) ?? []).length + (b.endsWith('\n') ? 0 : 1)
     const lines = b.split('\n')
     if (b.trim() && lineCommit.slice(line, line + n).some((h, k) => lines[k]?.trim() && isHuman(h))) mine.add(b.trim())
@@ -106,10 +109,10 @@ export function takeInto(text: string, s: Pick<Suggestion, 'before' | 'after'>):
   return text.slice(0, at) + text.slice(end + Math.min(tail.length, 2))
 }
 
-/** 제안 목록. scope = 프로젝트 id(그 프로젝트 노트) · key(노트 하나). 오래된 것이 위 */
+/** 제안 목록. scope = 프로젝트 id(그 프로젝트 노트) · library(개념노트) · key(노트 하나). 오래된 것이 위 */
 export function listSuggestions(store: AgentEditStore, scope?: string): Suggestion[] {
   const all = store.read(true).suggestions ?? []
-  const inScope = (s: Suggestion) => !scope || s.key === scope || (s.target.kind === 'note' && s.target.rid === scope)
+  const inScope = (s: Suggestion) => !scope || s.key === scope || (scope === 'library' ? s.target.kind === 'concept' : s.target.kind === 'note' && s.target.rid === scope)
   return all.filter(inScope).sort((a, b) => a.at.localeCompare(b.at))
 }
 
