@@ -6,6 +6,7 @@ import type { ChatScope } from '@rw/core/contract/agentChats'
 import { AgentChats, briefFor, describeStep, editOf, inScope, judge, promptFor, promptOf, scopeDir, sidePrompt, todosOf, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput, type Turn } from './agentChats.js'
 import { choicesOf, eventsOf, withoutDefault } from './agentRunner.js'
 import { buildApp } from './app.js'
+import { setUiSource } from './agentUiFiles.js'
 import { ClaudeAccounts } from './claudeAccounts.js'
 import { fixture } from './testkit.js'
 
@@ -42,7 +43,17 @@ describe('모드', () => {
     expect(p).toContain('  > 둘째 줄')
     // 화면 요소: 화면 주소와 부위 이름 · 글자
     const el = promptOf('고쳐 줘', [{ kind: 'element', ref: '#/agents', label: '보내기', text: '에이전트 입력란 › 지시 보내기\n보내기' }])
-    expect(el).toContain('app screen element (data-ui names, outermost first; the attached image shows it) on #/agents:\n  > 에이전트 입력란 › 지시 보내기\n  > 보내기')
+    // (11/30 짧게: 경로 · 화면 주소 한 줄 + 글, 앱 고치기 · 중앙은 그 요소를 그리는 소스 파일:줄도)
+    expect(el).toContain('app screen element (data-ui names, outermost first; the attached image shows it): 에이전트 입력란 › 지시 보내기 (#/agents)\n  > 보내기')
+    expect(el).not.toContain('file:')
+    const src = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-ui-src-'))
+    fs.mkdirSync(path.join(src, 'apps/web/src'), { recursive: true })
+    fs.writeFileSync(path.join(src, 'apps/web/src/Composer.tsx'), 'const a = 1\n<button data-ui="지시 보내기">보내기</button>\n')
+    setUiSource(src)
+    try {
+      expect(promptOf('고쳐 줘', [{ kind: 'element', ref: '#/agents', label: '보내기', text: '에이전트 입력란 › 지시 보내기 › 줄 “x”\n보내기' }], { files: true }))
+        .toContain('(#/agents)\n  file: apps/web/src/Composer.tsx:2\n  > 보내기')
+    } finally { setUiSource(undefined); fs.rmSync(src, { recursive: true, force: true }) }
     // 지금 화면: 화면 한 줄과 주소
     expect(promptOf('이거 뭐야', [{ kind: 'screen', ref: '#/p/r1/n/a.md', label: '지금 화면', text: '노트 · r1 · a.md' }])).toContain('the screen the user is looking at (answer about it): 노트 · r1 · a.md (#/p/r1/n/a.md)')
     expect(editOf({ edits: [{ old: 'a\nb', new: 'c', reason: '고침' }] })).toEqual({ parts: [{ old: 'a\nb', new: 'c' }], added: 1, removed: 2, reason: '고침' })

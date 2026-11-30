@@ -147,7 +147,7 @@ export async function captureScreen(): Promise<string | null> {
  * 화면 그림에서 한 부위(rect, 화면 좌표) 둘레만 잘라 낸다. 그림은 pixelRatio 1이라 화면 좌표가 그대로 그림 좌표다.
  * 둘레를 조금 넉넉히 남겨 부위가 화면 어디에 있는지 보이게 한다
  */
-export async function cropShot(url: string, rect: { left: number; top: number; width: number; height: number }, margin = 40): Promise<{ type: 'image/jpeg'; data: string } | null> {
+export async function cropShot(url: string, rect: { left: number; top: number; width: number; height: number }, margin = 40, maxWidth = 800): Promise<{ type: 'image/jpeg'; data: string } | null> {
   try {
     const img = new Image()
     img.src = url
@@ -155,9 +155,11 @@ export async function cropShot(url: string, rect: { left: number; top: number; w
     const x = Math.max(0, Math.floor(rect.left - margin)), y = Math.max(0, Math.floor(rect.top - margin))
     const w = Math.min(img.width, Math.ceil(rect.left + rect.width + margin)) - x, h = Math.min(img.height, Math.ceil(rect.top + rect.height + margin)) - y
     if (w <= 0 || h <= 0) return null
+    // 큰 부위는 폭 maxWidth로 줄인다 (대화에 넣는 그림을 작게, 11/30)
+    const k = Math.min(1, maxWidth / w)
     const canvas = document.createElement('canvas')
-    canvas.width = w; canvas.height = h
-    canvas.getContext('2d')?.drawImage(img, x, y, w, h, 0, 0, w, h)
+    canvas.width = Math.round(w * k); canvas.height = Math.round(h * k)
+    canvas.getContext('2d')?.drawImage(img, x, y, w, h, 0, 0, canvas.width, canvas.height)
     const data = canvas.toDataURL('image/jpeg', 0.85).split(',')[1]
     return data ? { type: 'image/jpeg', data } : null
   } catch { return null }

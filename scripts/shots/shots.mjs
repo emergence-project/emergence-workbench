@@ -287,6 +287,8 @@ try {
     // 누를 부위는 하나 또는 차례로 여럿. '['로 시작하면 그대로 선택자로 쓴다. '!'로 시작하면 다른 것에 가려 있어도 그 자리를 누른다.
     // 켜고 끄는 단추(aria-pressed)는 이미 켜져 있으면 누르지 않는다: 주소만 같은 앞 화면에서 켠 채로 이어지면 다시 눌러 꺼 버린다(갈래 아이콘, 11/21).
     // '+'로 시작하면 켜기만 한다(이미 켜져 있으면 건너뜀: 오른쪽 사이드바 여닫기는 앞 화면의 상태가 남는다, 11/24)
+    // 앞 화면(agent-attach)이 같은 주소에서 열어 둔 ＋ 메뉴를 닫고 시작한다 (주소만 바뀌어 다시 읽지 않는다)
+    if (name === 'agent-element-chip') await page.keyboard.press('Escape')
     for (const c1 of [click ?? []].flat()) {
       const on = c1.startsWith('+')
       const c0 = on ? c1.slice(1) : c1

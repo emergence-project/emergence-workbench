@@ -154,7 +154,7 @@ export class CentralChats extends ReviewChats {
     const c = this.central()
     if (c) return this.send(c.id, m)
     const digest = `${digestOf([])}${this.feedbackLine()}${this.reviewLine()}`
-    const made = this.create({ rid: CENTRAL_RID, ...m, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', model: start?.model ?? 'opus', effort: start?.effort ?? 'medium', ...(start?.account && { account: start.account }) }, {}, `${CENTRAL_BRIEF}${memoBlock(this.memoText())}\n\n${digest}\n\n${promptOf(m.text, m.attach)}`)
+    const made = this.create({ rid: CENTRAL_RID, ...m, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', model: start?.model ?? 'opus', effort: start?.effort ?? 'medium', ...(start?.account && { account: start.account }) }, {}, `${CENTRAL_BRIEF}${memoBlock(this.memoText())}\n\n${digest}\n\n${promptOf(m.text, m.attach, { files: true })}`)
     this.memoSent.set(made.id, this.memoText())
     return made
   }
@@ -176,7 +176,7 @@ export class CentralChats extends ReviewChats {
       const head = `${brief}${!brief && this.memoSent.get(id) === memo ? '' : memoBlock(memo, !!brief)}`
       this.memoSent.set(id, memo)
       const room = this.roomNote(c)
-      return super.send(id, m, `${head ? `${head}\n\n` : ''}${this.digest(c)}\n\n${woke ? `${woke.en}\n\n` : ''}${room ? `${room}\n\n` : ''}${woke || room ? '[The user writes:]\n' : ''}${promptOf(m.text, m.attach)}`)
+      return super.send(id, m, `${head ? `${head}\n\n` : ''}${this.digest(c)}\n\n${woke ? `${woke.en}\n\n` : ''}${room ? `${room}\n\n` : ''}${woke || room ? '[The user writes:]\n' : ''}${promptOf(m.text, m.attach, { files: true })}`)
     }
     return super.send(id, m, prompt)
   }
