@@ -10,6 +10,7 @@ import { registerAgentRoom } from './agentRoom.js'
 import { publishPaths } from '../pathsync.js'
 import { assertPrivateRemote } from '../personalRepo.js'
 import { registerAgentCentral } from './agentCentral.js'
+import { registerChatOutside } from './agentChatOutside.js'
 import { registerClaudeAccounts } from './claudeAccounts.js'
 import { ClaudeAccounts } from '../claudeAccounts.js'
 import { setLimitsFile } from '../agentLimits.js'
@@ -273,6 +274,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/feedback/answer', replies(C.FeedbackAnswered), async (req): Promise<C.FeedbackAnswered> => chats.feedbackAnswer(req.params.id, parseBody(C.FeedbackAnswerBody, req.body)))
 
   registerAgentCentral(app, chats)
+  registerChatOutside(app, chats, { sandbox: ctx.opts.sandbox })
   registerAgentRoom(app, chats)
   registerClaudeAccounts(app, accounts, !!runner)
   registerClaudeAccounts(app, codexAccounts, !!runner)

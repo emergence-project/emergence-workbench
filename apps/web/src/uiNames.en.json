@@ -1317,5 +1317,8 @@
   "토론 판정 목록": "Debate verdicts",
   "하위 대화 변경사항": "Sub-conversation changes",
   "하위 대화 변경 줄": "Sub-conversation change row",
-  "변경사항 검토": "Review in changes"
+  "변경사항 검토": "Review in changes",
+  "PR GitHub에서 열기": "Open PR on GitHub",
+  "작업 폴더 Finder에서 보기": "Show work folder in Finder",
+  "터미널에서 이어 하기": "Continue in Terminal"
 }

@@ -370,6 +370,11 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-info-list { margin: var(--sp-1) 0 0; display: grid; grid-template-columns: auto 1fr; gap: 2px var(--sp-3); }
 .ac-info-list dt { color: var(--text-3); }
 .ac-info-list dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+/* 값 옆 작은 바깥 단추 (11/30 안 A): PR → GitHub, 작업 폴더 → Finder · 터미널. 값은 줄여 쓰고 단추는 늘 보인다 */
+.ac-info-list dd.ac-info-out { display: flex; align-items: center; gap: 2px; }
+.ac-info-out > .a, .ac-info-out > .ac-file { min-width: 0; margin-right: var(--sp-1); }
+.ac-info-out .icon-btn { flex: none; color: var(--text-3); }
+.ac-info-out .icon-btn:hover { color: var(--text); }
 /* 바뀐 곳 파일 줄 오른쪽 「수정 검토 ›」 (10/28 21:39: 버튼 둘이 다른 폭으로 쌓여 정렬이 깨지던 것) */
 .ac-change-review { flex: none; font-size: var(--fs-xs); }
 .ac-info .ac-work-row { justify-content: space-between; }

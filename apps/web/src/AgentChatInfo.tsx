@@ -1,13 +1,15 @@
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
-import { api, APP_RID, CENTRAL_RID, type Chat, type ChatItem } from './api'
+import { agentChatsApi, api, APP_RID, CENTRAL_RID, type Chat, type ChatItem } from './api'
 import { relativeTime } from './format'
 import { go } from './router'
 import { inBackground } from './agentSeen'
 import { useChatAccount } from './ClaudeAccountsSettings'
 import { chatGroupName, projectName, stateName, useProjects } from './AgentChatParts'
-import { t } from './i18n'
+import { onWindows, revealLabel, t } from './i18n'
+import { flash } from './flash'
+import { useTerminalAvailable } from './TerminalPane'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { SideTabs, type PaneTab, type SideTab, type useSideColumn } from './WorkAside'
@@ -32,6 +34,8 @@ export function ChatBasic({ chat }: { chat: Chat }) {
   const account = useChatAccount(chat)
   const project = projectName(chat.rid, projects)
   const plain = chat.rid === CENTRAL_RID || chat.rid === APP_RID || chat.rid === LIBRARY_RID
+  // 바깥 단추(Finder · 터미널)는 이 컴퓨터에서 연 화면 · 이 컴퓨터의 대화만 (터미널 칸과 같은 가림)
+  const here = useTerminalAvailable() && !chat.machine
   return (
     <section className="ac-info" data-ui="이 대화 기본정보">
       <h3>{t('기본정보', 'Basic info')}</h3>
@@ -39,15 +43,21 @@ export function ChatBasic({ chat }: { chat: Chat }) {
         <dt>{t('종류', 'Kind')}</dt><dd>{plain ? (chat.rid === CENTRAL_RID ? t('중앙', 'Central') : project) : <button className="a" data-ui="대화 프로젝트" onClick={() => go({ page: 'overview', rid: chat.rid })}>{project}</button>} · {chatGroupName(chat)} · {scopeName(chat.scope, topics)}
           {chat.parent && <> · <button className="a" data-ui="중앙 작업 현황으로" data-tip={t('중앙의 작업 현황에서 다른 맡긴 일과 함께 보기', 'See it with the other handed-off work in Central')} onClick={() => go({ page: 'agent', id: chat.parent })}>{t('중앙의 하위 대화 ›', 'Central sub-conversation ›')}</button></>}</dd>
         <dt>{t('상태', 'State')}</dt><dd>{stateName(chat)} · {relativeTime(Date.parse(chat.updated))}{inBackground(chat) && <span data-ui="대화 백그라운드 명령"> · {t(`백그라운드 명령 ${chat.tasks}개`, `${chat.tasks} background command${chat.tasks! > 1 ? 's' : ''}`)}</span>}{chat.archived && <span className="muted"> · {t('보관함', 'Archived')}</span>}</dd>
-        {chat.pr && <><dt>PR</dt><dd><a className="a" data-ui="대화 PR" href={chat.pr.url} target="_blank" rel="noreferrer">#{chat.pr.number}</a></dd></>}
+        {chat.pr && <><dt>PR</dt><dd className="ac-info-out"><a className="a" data-ui="대화 PR" href={chat.pr.url} target="_blank" rel="noreferrer">#{chat.pr.number}</a>
+          <a className="icon-btn sm" data-ui="PR GitHub에서 열기" data-tip={t('GitHub에서 열기', 'Open on GitHub')} aria-label={t(`GitHub에서 열기 — PR #${chat.pr.number}`, `Open PR #${chat.pr.number} on GitHub`)} href={chat.pr.url} target="_blank" rel="noreferrer">{Icon.external}</a></dd></>}
         <dt>{t('컴퓨터', 'Computer')}</dt><dd>{chat.machine ?? t('이 컴퓨터', 'This computer')}</dd>
         {account && <><dt>{t('계정', 'Account')}</dt><dd data-ui="대화 계정" title={[account.email, account.plan].filter(Boolean).join(' · ') || undefined}>{account.name}</dd></>}
         <dt>{t('시작', 'Started')}</dt><dd>{when(chat.created)} <span className="muted">· {t('마지막', 'last')} {when(chat.updated)}</span></dd>
-        {chat.branch && <><dt>{t('작업 폴더', 'Work folder')}</dt><dd className="mono ac-file" title={chat.branch}>{chat.branch}</dd></>}
+        {chat.branch && <><dt>{t('작업 폴더', 'Work folder')}</dt><dd className="ac-info-out"><span className="mono ac-file" title={chat.branch}>{chat.branch}</span>{here && <>
+          <button className="icon-btn sm" data-ui="작업 폴더 Finder에서 보기" data-tip={revealLabel()} aria-label={revealLabel()} onClick={() => outside(() => agentChatsApi.reveal(chat.id))}>{Icon.reveal}</button>
+          {onMac && <button className="icon-btn sm" data-ui="터미널에서 이어 하기" data-tip={t('터미널에서 이어 하기', 'Continue in Terminal')} aria-label={t('터미널에서 이어 하기 (claude --resume)', 'Continue in Terminal (claude --resume)')} onClick={() => outside(() => agentChatsApi.terminal(chat.id))}>{Icon.terminal}</button>}</>}</dd></>}
       </dl>
     </section>
   )
 }
+/** 터미널에서 이어 하기는 맥만 (osascript로 터미널 앱을 연다) */
+const onMac = !onWindows && typeof navigator !== 'undefined' && /Mac/.test(navigator.userAgent)
+const outside = (run: () => Promise<unknown>) => { run().catch((e: unknown) => flash(e instanceof Error ? e.message : String(e), undefined, { error: true })) }
 const when = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 
 

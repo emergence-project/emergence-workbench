@@ -61,7 +61,7 @@ function InlineReview({ k, title, rid }: { k: string; title: string; rid: string
         <span className="ie-name" title={title}>{title}</span>
         <span className="muted">{t(`변경사항 ${rv.hunks.length}`, `${rv.hunks.length} changed`)}</span>
         <span className="sp" />
-        <button className="icon-btn sm" data-ui="넓게 보기" data-tip={t('수정 검토에서 넓게 보기', 'Open wide in edit review')} aria-label={t('넓게 보기', 'Open wide')} onClick={() => go({ page: 'edits', rid, key: k })}>{Icon.openNote}</button>
+        <button className="icon-btn sm" data-ui="넓게 보기" data-tip={t('수정 검토에서 넓게 보기', 'Open wide in edit review')} aria-label={t('넓게 보기', 'Open wide')} onClick={() => go({ page: 'edits', rid, key: k })}>{Icon.widen}</button>
       </div>
       {fail && <p className="error ie-fail">{fail}</p>}
       {rv.hunks.map((h) => <InlineHunk key={h.id} h={h} busy={busy} render={rv.target.kind === 'concept' || (rv.target.kind === 'note' && rv.target.file.endsWith('.md')) ? render : undefined} onAct={act} />)}
