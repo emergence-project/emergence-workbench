@@ -115,7 +115,7 @@ export type AskSince = z.infer<typeof AskSince>
 
 export const ChatItem = z.discriminatedUnion('kind', [
   /**
-   * queued = 일하는 중에 보내 다음 차례에 읽을 지시, auto = 사용자가 아니라 앱이 중앙 대화를 깨운 알림 (하위 대화가 끝남 · CI 실패 · PR 합쳐짐, 11/18),
+   * queued = 일하는 중에 보내 다음 차례에 읽을 지시, auto = 사용자가 아니라 앱이 보낸 말: 중앙 대화를 깨운 알림 (하위 대화가 끝남 · CI 실패 · PR 합쳐짐, 11/18), 하위 대화에 보고를 한 번 다시 부탁함 (11/30). 화면은 흐린 한 줄로.
    * mid = 일하는 중에 보내 그 차례에 섞여 읽힌 지시 (차례를 열지 않음, 11/30)
    */
   z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), attach: z.array(Attach).optional(), images: z.number().optional(), imageNames: z.array(z.string()).optional(), queued: z.boolean().optional(), point: z.string().optional(), auto: z.boolean().optional(), mid: z.boolean().optional() }).strict(),

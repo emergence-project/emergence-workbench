@@ -31,6 +31,7 @@ import { moveHeld } from './agentHeld.js'
 import { criticalOf, kidOf, openAsk, type Ask } from './agentKid.js'
 import { wakeTextOf, type Wake, type WakeState } from './agentCentralWake.js'
 import { compactions, freshDraft } from './centralFresh.js'
+import { kidTurnEnded } from './agentKidReport.js' // 차례 끝: 보고가 없으면 깨우기 전에 한 번 다시 부탁 (11/30)
 
 export { criticalOf, kidOf } from './agentKid.js'
 
@@ -249,7 +250,8 @@ export class CentralChats extends ReviewChats {
     if ((!mine && !c.feedback) || c.archived) return
     const a = c.state === 'waiting' ? openAsk(c) : undefined
     if (a) this.note(c.id, { kind: 'ask' }, `ask:${a.id}`)
-    else if (ended && mine) this.note(c.id, { kind: 'end' }, `end:${c.id}:${(c.trimmed ?? 0) + c.items.length}`)
+    else if (ended && mine) kidTurnEnded(c, { note: () => this.note(c.id, { kind: 'end' }, `end:${c.id}:${(c.trimmed ?? 0) + c.items.length}`), send: (m, p) => this.send(c.id, m, p),
+      save: () => { this.write(c); this.deps.notify(rowOf(c)) }, open: () => !this.closing && this.chats.get(c.id) === c, live: () => LIVE.has(c.state) })
   }
 
   /** 깨울 까닭 하나를 적는다 (같은 것은 한 번만. 중재 요청은 쌓는다) */

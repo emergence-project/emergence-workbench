@@ -48,6 +48,14 @@ describe('중앙의 작업 현황', () => {
     expect(boardCounts(rows, moreFeedback)).toEqual({ left: 9, turn: 8, stalled: 0, decide: 7, stopped: 1 })
   })
 
+  it('보고 없음(11/30): 다시 부탁해도 보고가 없으면 줄에 표시만 붙고, 사용자 결정(주황)으로 올리지 않는다', () => {
+    const { rows } = boardRows({ kids: [kid('quiet', { state: 'idle', pr: { number: 7, url: '' }, ci: 'passed', noReport: true }), kid('fine', { state: 'idle', pr: { number: 8, url: '' }, ci: 'passed' })] }, NOW)
+    const q = rows.find((r) => r.key === 'quiet')!
+    expect(q).toMatchObject({ noReport: true, group: 'ready', mark: 'ready' })
+    expect(rows.find((r) => r.key === 'fine')!.noReport).toBeUndefined()
+    expect(boardCounts(rows).decide).toBe(0)
+  })
+
   it('비정상 종료: 하위 대화는 「비정상 종료」와 횟수, 하위 대화가 아닌 대화도 내 차례에 그 대화로 가는 줄', () => {
     const { rows } = boardRows({
       kids: [kid('k', { state: 'error', crashes: 2 }), kid('e', { state: 'error' })],

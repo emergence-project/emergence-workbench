@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, CentralChats, criticalOf } from './agentCentral.js'
+import { REPORT_NUDGE } from './agentPrompts.js'
 import { judge, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput } from './agentChats.js'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 import type { Mem } from './appMemory.js'
@@ -19,6 +20,8 @@ describe('중앙을 저절로 깨우기', () => {
   let mem: Mem = { free: 0.9, total: 32 * GB }
   const seen: RunInput[] = []
   let release: (() => void) | undefined
+  // 앱의 보고 부탁에 어떻게 답할지 (시험마다 바꾼다)
+  const nudge = { hold: false, report: false }
   // [web] = 웹 읽기 허락을 기다림, [plan] = 계획 승인을 기다림(계획 모드일 때), [odd] = 모르는 도구 허락을 기다림(자동 모드도 묻는다), [rm] = 지우기 허락을 기다림, [hold] = release까지 일하는 중
   const fake: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
     seen.push(input)
@@ -38,8 +41,13 @@ describe('중앙을 저절로 깨우기', () => {
     } else if (input.prompt.startsWith('[crash]')) {
       yield { type: 'tool', tool: 'Read', input: { file_path: 'notes/a.md' } }
       throw new Error('Claude Code process exited with code 1. stderr: boom')
+    } else if (input.prompt.startsWith(REPORT_NUDGE.slice(0, 40))) {
+      // 앱의 보고 부탁 (11/30): hold면 release까지 일하는 중, report면 보고 절로 답한다
+      if (nudge.hold) await new Promise<void>((r) => { release = r })
+      yield { type: 'text', text: nudge.report ? '## 보고\n- 바꾼 것: 2절\n- 위치: notes/2절\n- 판단: 없음\n- 남은 일: 없음' : '정리했습니다' }
     } else {
       if (input.prompt.includes('[hold]')) await new Promise<void>((r) => { release = r })
+      if (input.signal.aborted) return // 멈춤: Claude Code처럼 결과 없이 끝난다
       if (input.prompt.includes('[report]')) yield { type: 'text', text: `고쳤습니다.\n\n## 보고\n- 바꾼 것: 2절 문장 다듬기\n- 위치: notes/2절\n- 판단: 없음\n- 남은 일: 편집 검토에서 확인 ${'가'.repeat(400)}` }
       else yield { type: 'text', text: `받음: ${input.prompt.split('\n').at(-1)}` }
     }
@@ -56,7 +64,7 @@ describe('중앙을 저절로 깨우기', () => {
     return { chats, c }
   }
   const centralPrompts = () => seen.filter((s) => s.central).map((s) => s.prompt)
-  afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); seen.length = 0; release = undefined })
+  afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); seen.length = 0; release = undefined; nudge.hold = false; nudge.report = false })
 
   it('중앙은 chat_answer를 쓸 수 있다', () => {
     expect(judge(ctx, 'mcp__workbench__chat_answer', {}).kind).toBe('allow')
@@ -69,7 +77,7 @@ describe('중앙을 저절로 깨우기', () => {
     const p = centralPrompts()[1]!
     expect(p).toContain('[Automatic wake-up from the app, not written by the user.')
     expect(p).toContain(`- ${kid.id} · chiral · "2절"`)
-    expect(p).toContain('last text (no report section): 받음: 다듬어')
+    expect(p).toContain('last text (no report section): 정리했습니다')
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     expect(chats.get(c.id).items.find((i) => i.kind === 'user' && i.auto)).toMatchObject({ text: expect.stringContaining('「2절」 차례 끝남') })
     chats.stopAll()
@@ -259,6 +267,81 @@ describe('중앙을 저절로 깨우기', () => {
     release!()
     chats.stopAll()
     mem = { free: 0.9, total: 32 * GB }
+  })
+
+  // 보고 없이 끝난 하위 대화 (11/30 사용자 피드백): 앱이 한 번 다시 부탁하고, 그 차례가 끝난 뒤에 중앙을 깨운다
+  const nudges = (chats: CentralChats, id: string) => chats.get(id).items.filter((i) => i.kind === 'user' && i.auto)
+  const kidPrompts = () => seen.filter((s) => !s.central).map((s) => s.prompt)
+
+  it('보고 없이 쉬며 끝나면 한 번만 다시 부탁하고(흐린 앱 줄), 그래도 없으면 「보고 없음」과 중앙 글에 그렇게 적는다', async () => {
+    const { chats, c } = await make(5)
+    const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '2절', task: '다듬어' })
+    await vi.waitFor(() => expect(centralPrompts()).toHaveLength(2))
+    expect(nudges(chats, kid.id)).toEqual([expect.objectContaining({ text: '보고가 없어 앱이 한 번 다시 부탁했어요', auto: true })])
+    expect(kidPrompts().filter((p) => p === REPORT_NUDGE)).toHaveLength(1)
+    expect(REPORT_NUDGE).toMatch(/^## 보고$/m)
+    expect(chats.centralState().kids[0]).toMatchObject({ noReport: true, report: '정리했습니다' })
+    const p = centralPrompts()[1]!
+    expect(p).toContain('report missing: no report section, also after the app asked it once.')
+    expect(chats.get(c.id).items.some((i) => i.kind === 'user' && i.auto && i.text.includes('「2절」 차례 끝남 · 보고 없음'))).toBe(true)
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    // 앱의 부탁은 중앙이 저절로 보내는 횟수(AUTO_SEND_MAX)에 들지 않는다: 중앙은 그대로 두 번 보낼 수 있다
+    for (let i = 0; i < AUTO_SEND_MAX; i++) chats.sendKid(kid.id, `[report] ${i}`)
+    expect(() => chats.sendKid(kid.id, '하나 더')).toThrow(/2번 보냈습니다/)
+    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
+    expect(chats.centralState().kids[0]!.noReport).toBeUndefined()
+    expect(nudges(chats, kid.id)).toHaveLength(1)
+    chats.stopAll()
+  })
+
+  it('부탁한 차례가 끝날 때까지 중앙을 깨우지 않고, 보고가 오면 그 보고로 한 번 깨운다', async () => {
+    nudge.hold = true
+    nudge.report = true
+    const { chats } = await make(5)
+    const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '2절', task: '다듬어' })
+    await vi.waitFor(() => expect(nudges(chats, kid.id)).toHaveLength(1))
+    await vi.waitFor(() => expect(release).toBeDefined())
+    expect(chats.get(kid.id).state).toBe('running')
+    await new Promise((r) => setTimeout(r, 60))
+    expect(centralPrompts()).toHaveLength(1)
+    release!()
+    await vi.waitFor(() => expect(centralPrompts()).toHaveLength(2))
+    const p = centralPrompts()[1]!
+    expect(p).toContain('  report:\n    - 바꾼 것: 2절')
+    expect(p).not.toContain('report missing')
+    expect(chats.centralState().kids[0]).toMatchObject({ reported: true })
+    expect(chats.centralState().kids[0]!.noReport).toBeUndefined()
+    await new Promise((r) => setTimeout(r, 30))
+    expect(centralPrompts()).toHaveLength(2)
+    chats.stopAll()
+  })
+
+  it('보고가 있거나, 중앙의 하위 대화가 아니거나, 기다림 · 멈춤 · 오류로 끝나면 부탁하지 않는다', async () => {
+    const { chats } = await make(5)
+    const done = await chats.openKid({ role: 'project', project: 'chiral', title: '보고함', task: '[report] 다듬어' })
+    const crash = await chats.openKid({ role: 'project', project: 'chiral', title: '죽음', task: '[crash] 다듬어' })
+    const waits = await chats.openKid({ role: 'app', title: '허락', task: '[rm] 지워' })
+    const stops = await chats.openKid({ role: 'project', project: 'chiral', title: '멈춤', task: '[hold] 기다려' })
+    const alone = chats.create({ rid: 'chiral', text: '혼자 연 대화' })
+    await vi.waitFor(() => expect(chats.get(waits.id).state).toBe('waiting'))
+    await vi.waitFor(() => expect(release).toBeDefined())
+    chats.stop(stops.id)
+    release!()
+    await vi.waitFor(() => {
+      for (const id of [done.id, alone.id]) expect(chats.get(id).state).toBe('idle')
+      expect(chats.get(crash.id).state).toBe('error')
+      expect(chats.get(stops.id).state).toBe('stopped')
+    })
+    await new Promise((r) => setTimeout(r, 30))
+    for (const id of [done.id, crash.id, waits.id, stops.id, alone.id]) expect(nudges(chats, id)).toEqual([])
+    expect(kidPrompts()).not.toContain(REPORT_NUDGE)
+    // 기다리던 대화도 답을 받아 보고 없이 쉬며 끝나면 그때 한 번 부탁한다
+    const ask = chats.get(waits.id).items.find((i) => i.kind === 'ask' && !i.answer)
+    chats.answer(waits.id, ask?.kind === 'ask' ? ask.id : '', 'deny')
+    await vi.waitFor(() => expect(nudges(chats, waits.id)).toHaveLength(1))
+    await vi.waitFor(() => expect(centralPrompts().some((p) => p.includes(`- ${waits.id} ·`) && p.includes('report missing'))).toBe(true))
+    await vi.waitFor(() => expect(chats.get(chats.centralState().id!).state).toBe('idle'))
+    chats.stopAll()
   })
 
   it('메모리가 모자라도 앱 고치기가 모두 끝나면 기다리던 일을 연다', async () => {

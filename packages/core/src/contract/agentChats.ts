@@ -160,6 +160,8 @@ export const CentralKid = z.object({
   crashes: z.number().optional(),
   /** 다른 앱을 고치는 앱 고치기 (scope.app, 11/20) */
   app: z.string().optional(),
+  /** 보고 없이 끝나 앱이 한 번 다시 부탁한 차례도 보고 없이 끝남 (11/30): 작업 현황에 무채색 태그 「보고 없음」 */
+  noReport: z.boolean().optional(),
 }).strict()
 // ---------- 중앙 방 (11/20 사용자 결정, 시안 https://claude.ai/artifact/1e4G2p1cQjgVNSSAZ9RFHr) ----------
 
