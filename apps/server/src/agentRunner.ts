@@ -156,6 +156,12 @@ async function sideAnswer(o: OneShot): Promise<string> {
   return answer
 }
 
+/** 계정 환경을 얹는다. 빈 CLAUDE_CONFIG_DIR = 「이 컴퓨터」: 폴더를 못 박지 않고 그 변수를 뺀다 (claudeAccounts.ts usageEnv) */
+export function envFor(base: NodeJS.ProcessEnv, account: Record<string, string>): NodeJS.ProcessEnv {
+  const { CLAUDE_CONFIG_DIR: dir, ...rest } = { ...base, ...account }
+  return dir ? { ...rest, CLAUDE_CONFIG_DIR: dir } : rest
+}
+
 /**
  * /usage (11/30): 지시 없이 Claude Code를 그 계정 폴더(env)로 띄워 /usage가 쓰는 자료를 묻고 닫는다(토큰을 쓰지 않음).
  * SDK는 이 물음을 실험판이라 적어 두었다: 이름이 바뀌거나 없거나, 묻다가 던지거나, 20초 안에 답이 없으면 undefined (던지지 않는다).
@@ -167,7 +173,7 @@ export async function usageOf(env: Record<string, string>): Promise<Limits | und
     let done!: () => void
     const finished = new Promise<void>((r) => { done = r })
     async function* prompt() { await finished }
-    const q = query({ prompt: prompt(), options: { settingSources: [], env: { ...claudeEnv(), ...env }, ...executable() } })
+    const q = query({ prompt: prompt(), options: { settingSources: [], env: envFor(claudeEnv(), env), ...executable() } })
     let timer: NodeJS.Timeout | undefined
     try {
       if (typeof q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET !== 'function') return undefined

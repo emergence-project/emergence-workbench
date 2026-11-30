@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import Fastify from 'fastify'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLimitsFile } from './agentLimits.js'
 import { accountEnv, accountForNew, ClaudeAccounts, loginUrl, moveCodexSession, moveSession, switchAccount } from './claudeAccounts.js'
 import { registerClaudeAccounts, SCREEN_HEADER } from './routes/claudeAccounts.js'
@@ -14,7 +14,7 @@ const make = () => {
   // claude 대신 아무것도 하지 않고 끝나는 명령 (로그인 · 로그아웃을 띄우기만)
   return new ClaudeAccounts(path.join(tmp, 'config'), { cli: () => '/bin/true', home: path.join(tmp, 'home') })
 }
-afterEach(() => { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
+afterEach(() => { vi.unstubAllEnvs(); if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
 
 describe('Claude 계정', () => {
   it('처음 더한 계정은 중앙 · 피드백에 쓰고, 계정 폴더를 CLAUDE_CONFIG_DIR로 준다', () => {
@@ -88,6 +88,44 @@ describe('Claude 계정', () => {
     expect(a.refreshLimits(read, () => filled++, 30 * 60_000, now)).toBe(true)
     await settle()
     expect(asked).toEqual([a.dirOf(ok)])
+    setLimitsFile(undefined)
+  })
+
+  // 12/1 맥: 더한 계정은 채워지는데 「이 컴퓨터」 줄만 비어 있었다. 기본 폴더(~/.claude)를 CLAUDE_CONFIG_DIR로 못 박으면
+  // Claude Code는 ~/.claude.json 대신 ~/.claude/.claude.json을 읽어 「로그인 안 함」이 된다 (`claude auth status`로 확인)
+  it('「이 컴퓨터」 계정의 사용량은 폴더를 못 박지 않고 묻고, 받은 한도는 그 줄에 남는다', async () => {
+    vi.stubEnv('CLAUDE_CONFIG_DIR', '')
+    const a = make()
+    setLimitsFile(path.join(tmp, 'agent-limits.json'))
+    fs.mkdirSync(path.join(tmp, 'home'), { recursive: true })
+    fs.writeFileSync(path.join(tmp, 'home', '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'me@example.com' } }))
+    const id = a.add('Pro').accounts[1]!.id
+    fs.writeFileSync(path.join(a.dirOf(id)!, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'p@example.com' } }))
+    const asked: Record<string, string>[] = []
+    // 진짜 Claude Code처럼: 기본 폴더를 적어 주면 로그인 안 한 프로필이라 한도가 없다
+    const read = async (env: Record<string, string>) => {
+      asked.push(env)
+      return env.CLAUDE_CONFIG_DIR === path.join(tmp, 'home', '.claude') ? undefined : { five: { used: env.CLAUDE_CONFIG_DIR ? 7 : 40 }, week: { used: 52 }, at: new Date().toISOString() }
+    }
+    let filled = 0
+    expect(a.refreshLimits(read, () => filled++)).toBe(true)
+    await new Promise((r) => setTimeout(r, 10))
+    expect(asked).toEqual([{ CLAUDE_CONFIG_DIR: '' }, { CLAUDE_CONFIG_DIR: a.dirOf(id) }])
+    expect(filled).toBe(1)
+    expect(a.state().accounts[0]!.limits).toMatchObject({ five: { used: 40 }, week: { used: 52 } })
+    expect(a.state().accounts[1]!.limits).toMatchObject({ five: { used: 7 } })
+    // 대화의 /usage도 같은 환경으로 묻는다
+    asked.length = 0
+    const rows = await a.usage(read, 'default')
+    expect(asked).toContainEqual({ CLAUDE_CONFIG_DIR: '' })
+    expect(rows[0]).toMatchObject({ here: true, limits: { five: { used: 40 } } })
+    // 서버가 CLAUDE_CONFIG_DIR을 받고 떴으면 그 폴더가 이 컴퓨터 계정이다
+    vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(tmp, 'elsewhere'))
+    fs.mkdirSync(path.join(tmp, 'elsewhere'))
+    fs.writeFileSync(path.join(tmp, 'elsewhere', '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'me@example.com' } }))
+    asked.length = 0
+    await a.usage(read, 'default')
+    expect(asked).toContainEqual({ CLAUDE_CONFIG_DIR: path.join(tmp, 'elsewhere') })
     setLimitsFile(undefined)
   })
 
