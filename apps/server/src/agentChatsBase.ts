@@ -342,6 +342,7 @@ export abstract class AgentChatsBase {
    * 없는 옛 카드는 예전처럼 거절로 닫는다. 남긴 카드가 하나라도 있으면 true
    */
   protected keepAsks(c: Stored): boolean {
+    this.replacePlans(c) // 두 번 다시 켜져 계획 카드 둘이 남았어도 새것만 남긴다
     let kept = false
     for (const it of c.items) {
       if (it.kind !== 'ask' || it.answer) continue
@@ -356,6 +357,20 @@ export abstract class AgentChatsBase {
       void sinceOf(cwd, meta.base, c.ci).then((s) => { if (!it.answer && this.chats.get(c.id) === c) { it.since = s; this.touch(c) } }, () => undefined)
     }
     return kept
+  }
+
+  /**
+   * 계획 카드는 하나만 답할 수 있다 (11/30 검토): 더 뒤에 계획 카드가 있으면 그 앞의 답 없는 계획 카드를 「새 계획으로 바뀜」으로 닫는다.
+   * 새 계획 카드를 물을 때 · 계획 카드에 답할 때 · 다시 켜질 때 부른다 (다시 켠 뒤 남은 옛 카드와 새 카드에 둘 다 답해 둘 다 적용되지 않게)
+   */
+  protected replacePlans(c: Stored): void {
+    const plans = c.items.filter((x): x is AskItem => x.kind === 'ask' && x.plan !== undefined)
+    for (const it of plans.slice(0, -1)) {
+      if (it.answer) continue
+      it.answer = 'deny'; it.expired = true; it.replaced = true
+      this.asks.get(it.id)?.({ answer: 'deny' }); this.asks.delete(it.id)
+      if (c.askMeta?.[it.id]) { const { [it.id]: _, ...rest } = c.askMeta; c.askMeta = Object.keys(rest).length ? rest : undefined }
+    }
   }
 
   protected cwdOf(c: Stored): string {
@@ -481,6 +496,22 @@ export function openCards(items: readonly ChatItem[]): { other?: AskItem; mockup
   for (const it of items) if (it.kind === 'ask' && !it.answer) { if (it.mockup) mockup = it; else other = it }
   return { ...(other && { other }), ...(mockup && { mockup }) }
 }
+/**
+ * 다시 켠 뒤 남은 계획 카드는 사용자만 답하므로 다른 차례(중앙이 보낸 말 · 이어서 지시)가 끝나도 닫지 않는다 (11/30).
+ * 그 차례가 계획 카드를 새로 물었으면 그것이 대신하니 닫는다. 남은 허락 카드는 전처럼 차례가 끝나면 닫는다(에이전트가 다시 묻는다)
+ */
+export const keptPlan = (items: readonly ChatItem[], it: AskItem): boolean =>
+  !!it.restored && it.plan !== undefined && !items.slice(items.indexOf(it) + 1).some((x) => x.kind === 'ask' && x.plan !== undefined)
+/**
+ * 기다리는 카드 (목록 rowOf와 중앙의 하위 대화 줄 kidOf가 함께 쓴다): 허락 · 계획 카드는 기다리는 중에,
+ * 멈춘 대화에서는 다시 켠 뒤 남은 카드(11/28)를, 남은 계획 카드는 다른 차례가 끝난 뒤에도(11/30).
+ * 시안 카드는 차례가 돌든 끝났든 에이전트가 닫혔든 사용자가 답할 때까지 (답은 새 말로 간다, agentMockupAsk.ts)
+ */
+export function waitCard(c: Stored): AskItem | undefined {
+  const { other, mockup } = openCards(c.items)
+  const shown = other && (c.state === 'waiting' || !c.archived && (c.state === 'stopped' || !LIVE.has(c.state) && keptPlan(c.items, other)))
+  return shown ? other : c.archived ? undefined : mockup
+}
 
 export const rowOf = (c: Stored): ChatRow => {
   let added = 0
@@ -490,10 +521,8 @@ export const rowOf = (c: Stored): ChatRow => {
     if (it.kind === 'user' && !it.queued) since = it.at
     if (it.kind === 'edit') { added += it.added; removed += it.removed }
   }
-  // 기다리는 카드는 열린 카드에서 정한다: 허락 · 계획 카드는 기다리는 중(멈춘 대화에서는 다시 켠 뒤 남은 카드, 11/28)에,
-  // 시안 카드는 차례가 돌든 끝났든 에이전트가 닫혔든 사용자가 답할 때까지 (답은 새 말로 간다, agentMockupAsk.ts)
-  const { other, mockup } = openCards(c.items)
-  const shownWait: ChatRow['wait'] = other && (c.state === 'waiting' || (c.state === 'stopped' && !c.archived)) ? (other.plan !== undefined ? 'plan' : 'ask') : mockup && !c.archived ? 'mockup' : undefined
+  const card = waitCard(c)
+  const shownWait: ChatRow['wait'] = card && (card.mockup ? 'mockup' : card.plan !== undefined ? 'plan' : 'ask')
   const asks = c.state === 'idle' && !c.tasks && agentAsks(c.items)
   const waiting = shownWait || asks ? waitingOf(c.items, { wait: shownWait, asks }) : undefined
   return {

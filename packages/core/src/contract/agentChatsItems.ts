@@ -142,8 +142,9 @@ export const ChatItem = z.discriminatedUnion('kind', [
    */
   // does = 명령이 하는 일, once = 「늘」 없이 한 번씩 (삭제 · 외부)
   // restored = 앱이 다시 켜진 뒤에도 남은 카드(at = 다시 켜진 때), since = 물은 뒤 바뀐 것 (11/28, agentAskRestore.ts), sub = 하위 에이전트가 물음, call = 물은 호출의 id (단계 줄의 call, 11/30)
+  // replaced = 더 뒤의 계획 카드가 대신해 답 없이 닫힌 계획 카드(expired와 함께, 계획 카드는 하나만 답할 수 있다, 11/30)
   // mockup이 있으면 시안 카드 (mockup_ask, 11/30 사용자 결정): 사용자만 답하고(중앙의 chat_answer는 거절), choice = 고른 안의 번호(0부터, 허락일 때), answeredAt = 답한 때, delivered = 그 답이 에이전트에게 갔음(도구의 답이나 새 말로, 꼭 한 번)
-  z.object({ kind: z.literal('ask'), at: z.string(), id: z.string(), tool: z.string(), summary: z.string(), plan: z.string().optional(), mockup: MockupCard.optional(), choice: z.number().int().optional(), answeredAt: z.string().optional(), delivered: z.boolean().optional(), answer: z.enum(ASK_ANSWERS).optional(), note: z.string().optional(), mode: z.enum(CHAT_MODES).optional(), expired: z.boolean().optional(), does: z.enum(CHAT_KINDS).optional(), once: z.boolean().optional(), critical: z.enum(ASK_CRITICAL).optional(), by: z.literal('central').optional(), restored: z.object({ at: z.string() }).strict().optional(), since: AskSince.optional(), sub: z.boolean().optional(), call: z.string().optional() }).strict(),
+  z.object({ kind: z.literal('ask'), at: z.string(), id: z.string(), tool: z.string(), summary: z.string(), plan: z.string().optional(), mockup: MockupCard.optional(), choice: z.number().int().optional(), answeredAt: z.string().optional(), delivered: z.boolean().optional(), answer: z.enum(ASK_ANSWERS).optional(), note: z.string().optional(), mode: z.enum(CHAT_MODES).optional(), expired: z.boolean().optional(), replaced: z.literal(true).optional(), does: z.enum(CHAT_KINDS).optional(), once: z.boolean().optional(), critical: z.enum(ASK_CRITICAL).optional(), by: z.literal('central').optional(), restored: z.object({ at: z.string() }).strict().optional(), since: AskSince.optional(), sub: z.boolean().optional(), call: z.string().optional() }).strict(),
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**

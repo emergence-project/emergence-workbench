@@ -85,6 +85,7 @@ function useAnswer(chat: Chat, id: string, onError: (m: string) => void) {
 export type Ask = Extract<ChatItem, { kind: 'ask' }>
 
 const answeredName = (it: Ask): string => {
+  if (it.replaced) return t('새 계획으로 바뀜', 'Replaced by a newer plan')
   if (it.expired) return t('답하기 전에 멈춤', 'Stopped before an answer')
   if (it.plan !== undefined) {
     if (it.answer === 'deny') return t('계획을 고쳐 달라고 함', 'Asked to revise the plan')
@@ -181,7 +182,7 @@ export function PlanCard({ chat, it, onError, dock, pager }: CardProps) {
       {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
       {!it.answer && <RestoredLine it={it} />}
       {!it.answer && <>
-        <div className="muted ac-hint ac-choices-q">{t('이대로 할까요? 명령은 승인 뒤에도 묻습니다', 'Go ahead? Commands still ask after approval')}</div>
+        <div className="muted ac-hint ac-choices-q">{t('이대로 할까요? 이 카드는 사용자만 답합니다 · 명령은 승인 뒤에도 묻습니다', 'Go ahead? Only you can answer this card · Commands still ask after approval')}</div>
         <Choices busy={busy}
           choices={[
             // 앱 고치기 대화는 노트가 아니라 작업 폴더의 파일을 고친다

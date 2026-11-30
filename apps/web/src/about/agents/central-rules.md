@@ -10,6 +10,7 @@ code:
   - apps/server/src/centralOpen.ts
   - apps/server/src/agentCentralReview.ts
   - apps/server/src/agentMockupAsk.ts
+  - apps/server/src/agentKid.ts
   - apps/server/src/agentMockupChats.ts
   - apps/server/src/agentRelay.ts
 mcp: [chat_open, chat_answer, chat_send, mockup_ask]
@@ -17,7 +18,7 @@ mcp: [chat_open, chat_answer, chat_send, mockup_ask]
 <!-- ko -->
 - **중앙의 표**(11/30): 중앙이 일을 어떻게 나누는지 한 표에 둡니다. 중앙의 안내문과 중앙이 연 앱 고치기의 안내는 이 표에서 만들어져 서로 다르게 적히지 않습니다. 표는 안내이고, 실제로 막는 것은 허락 판정(크리티컬 목록)입니다.
   - 일반 허락 → 중앙이 사용자 말을 근거로 답합니다(11/23).
-  - 계획 승인 · 화면 시안 → 사용자만(11/30 바뀐 규칙). 앱이 중앙의 답(`chat_answer`)을 거절하고, 중앙은 처음 요청을 근거로 대신 진행을 주지 않고 「지금 확인할 것」으로 알립니다. 작업 현황에서는 내 차례에 「계획 기다림 (사용자)」 · 「시안 기다림 (사용자)」로 보이고 정체로 치지 않습니다.
+  - 계획 승인 · 화면 시안 → 사용자만(11/30 바뀐 규칙). 앱이 중앙의 답(`chat_answer`)을 거절하고, 중앙은 처음 요청을 근거로 대신 진행을 주지 않고 「지금 확인할 것」으로 알립니다. 작업 현황에서는 내 차례에 「계획 기다림 (사용자)」 · 「시안 기다림 (사용자)」로 보이고 정체로 치지 않습니다. 계획 카드도 시안 카드처럼 물음 줄에 「이 카드는 사용자만 답합니다」를 적습니다(중앙이 답하는 허락 카드와 헷갈려 중앙을 기다리지 않게). 앱이 다시 켜진 뒤 남은 계획 카드(멈춘 대화)도 작업 현황 · 중앙의 요약에 「멈춤」이 아니라 「계획 기다림 (사용자)」와 카드 id로 보이고(남은 허락 카드도 허락 기다림으로), 중앙이 보낸 말이나 이어서 지시로 연 다른 차례가 끝나도 거절로 닫히지 않습니다. 계획 카드는 하나만 답할 수 있어, 새 계획 카드가 뜨면(다시 켤 때 둘이 남았어도) 옛 카드는 곧바로 「새 계획으로 바뀜」으로 닫힙니다. 남은 허락 카드는 전처럼 다른 차례가 끝나면 닫힙니다(에이전트가 필요하면 다시 묻습니다).
   - 크리티컬(squash가 아닌 합치기 · main에 바로 푸시 · 앱 다시 시작 · 지우기 · 외부로 내보내기 · git 내부 · 노트 변경 확정 · 돈 · 계정) → 사용자. 판정이 쓰는 목록을 그대로 읽습니다.
   - PR 합치기 → CI가 초록이면 하위 대화가 합칩니다. CLAUDE.md 고위험 영역을 고친 PR은 곧바로 합치지 않습니다(11/30 바뀐 규칙): 하위 대화는 검토와 브리핑이 필요하다고 보고하고, 중앙이 독립 검토(깊은 검토, 권한 · 명령 판정이면 main과 판정을 나란히 견주기)를 맡겨 CI · 찾은 것 · 고친 것을 PR 설명에 적게 한 뒤 사용자에게 네 가지(바꾼 것 · 검토가 찾고 고친 것 · 남은 위험 · 하지 않은 시험)로 짧게 알립니다. 사용자가 브리핑 뒤 자기 말로 승인하면(앞선 요청이나 옮긴 말이 아니라) 하위 대화나 중앙이 합칩니다. 깊은 검토로 보류된 PR은 검토가 끝날 때까지 합치지 않습니다. 고위험 목록은 표의 한 곳에서 읽고 CLAUDE.md의 목록과 같은지 시험이 봅니다.
   - 앱 다시 시작 → 앱이 쉬는 틈에 저절로. 중앙은 하지 않습니다.
@@ -38,11 +39,12 @@ mcp: [chat_open, chat_answer, chat_send, mockup_ask]
 - 2026-11-30 피드백은 한 건에 대화 하나(예전 안내의 「묶음 하나에 대화 하나」를 지움).
 - 2026-11-30 (사용자 결정, 시안 C-B-B) 중앙이 보낸 말은 사용자 말풍선과 같은 부품을 왼쪽에 「중앙이 전함」으로(새 모양을 만들지 않음). 계획 승인과 화면 시안은 사용자만 답한다: 시안은 시안 카드로 묻고, 중앙은 두 카드에 답하지 못한다. 위의 「계획 승인은 중앙에 둔다」를 바꿨다.
 - 2026-11-30 고위험 PR은 「사용자가 합침」에서 「독립 검토 뒤 브리핑하고, 사용자 승인으로 에이전트가 합침」으로 바뀌었다(#874). 표의 합치기 줄을 그대로 맞췄다.
+- 2026-11-30 독립 검토: 계획 카드에는 「사용자만 답합니다」가 없어 중앙을 기다릴 수 있었고, 다시 켠 뒤 남은 계획 카드는 중앙에게 「멈춤」으로 보였으며 중앙이 「이어서」를 보내 연 차례가 끝날 때 거절로 닫혔다. 카드 문구를 시안 카드와 맞추고, 중앙이 보는 기다림을 목록과 같은 계산으로 하고, 남은 계획 카드는 사용자가 답할 때까지 둔다.
 
 <!-- en -->
 - **Central's table** (11/30): how Central divides the work is one table. Central's instructions and the instructions of the app fixes it opens are built from it, so they cannot say different things. The table instructs; what actually blocks is the permission check (the critical list).
   - Ordinary permissions → Central answers from what you asked (11/23).
-  - Plan approval and screen mockups → you only (rule changed 11/30). The app refuses Central's answer (`chat_answer`); Central never gives the go-ahead from the original request and tells you to look at it instead. Work status shows them under your turn as "Waits for your plan approval" and "Waits for your mockup choice", never as stalled.
+  - Plan approval and screen mockups → you only (rule changed 11/30). The app refuses Central's answer (`chat_answer`); Central never gives the go-ahead from the original request and tells you to look at it instead. Work status shows them under your turn as "Waits for your plan approval" and "Waits for your mockup choice", never as stalled. Like the mockup card, the plan card's question line says "Only you can answer this card" (so it is not mistaken for a permission card Central answers). A plan card left after the app restarts (a stopped conversation) also shows in Work status and Central's summary as "Waits for your plan approval" with the card id, not as "Stopped" (a left permission card shows as waiting for permission), and another turn, opened by Central's message or a new instruction, does not close it as declined when it ends. Only one plan card can be answered: when a new plan card appears (also when two are left after a restart), the old one closes at once as "Replaced by a newer plan". A left permission card still closes when another turn ends (the agent asks again if needed).
   - Critical ones (merging other than by squash, pushing straight to main, restarting the app, deleting, sending outside, git internals, committing note changes, money and accounts) → you. It reads the same list the permission check uses.
   - Merging a pull request → the sub-conversation merges it once CI is green. A pull request that touches a CLAUDE.md high-risk area is not merged right away (rule changed 11/30): the sub-conversation reports that it needs review and a briefing; Central has an independent review run (deep review; for permission and command judging, verdicts compared side by side with main), has CI, findings and fixes written in the pull request description, and briefs you in four short points (what changed, what review found and fixed, remaining risk, tests not done). Once you approve it in your own words after the briefing (not an earlier request or relayed words), the sub-conversation or Central merges it. A pull request held by a deep review is not merged until the review ends. The high-risk list is read from one place in the table, and a test checks it matches CLAUDE.md.
   - Restarting the app → the app does it by itself when idle. Central never does.
@@ -63,3 +65,4 @@ mcp: [chat_open, chat_answer, chat_send, mockup_ask]
 - 2026-11-30 Feedback: one conversation per item (the old "one conversation per group" line is gone).
 - 2026-11-30 (your decision, mockups C-B-B) What Central sends is the same bubble as yours, on the left under "Relayed by Central" (no new style). Plan approval and screen mockups are yours alone: a mockup is asked with a mockup card, and Central cannot answer either card. This replaces "plan approval stays with Central" above.
 - 2026-11-30 High-risk pull requests changed from "you merge them" to "independent review, then a briefing, then the agent merges on your approval" (#874). The table's merge row follows it.
+- 2026-11-30 Independent review: the plan card did not say only you answer it, so you could wait for Central; a plan card left after a restart showed to Central as "Stopped", and a turn opened by Central's "continue" closed it as declined when it ended. The card's wording now matches the mockup card, Central sees waiting cards with the same computation as the list, and a left plan card stays until you answer it.

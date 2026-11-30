@@ -17,7 +17,7 @@ import { appBriefFor, briefFor, reviewPrompt } from './agentPrompts.js'
 import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
 import { applyJob, askOnJob, endJobs } from './agentJobs.js'
-import { AgentChatsBase, type Answer, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, wireOf } from './agentChatsBase.js'
+import { AgentChatsBase, type Answer, keptPlan, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, wireOf } from './agentChatsBase.js'
 import { limitLeft } from './agentMockupAsk.js'
 import { apiLimitNotice } from './agentApiLimit.js'
 
@@ -153,6 +153,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         // 하위 에이전트가 물은 허락: 작업 현황의 그 백그라운드 줄이 「허락 기다림」과 「답하기」를 보인다
         if (from?.job) c.jobs = askOnJob(c.jobs, from.job, id)
         this.push(c, { kind: 'ask', at: now(), id, tool: tool.replace(MCP, ''), summary: v.summary, ...(v.plan !== undefined && { plan: v.plan }), ...(v.does && { does: v.does }), ...(v.once && { once: true }), ...(v.critical && { critical: v.critical }), ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }) })
+        if (v.plan !== undefined) this.replacePlans(c) // 다시 켠 뒤 남은 옛 계획 카드는 이 카드가 대신한다
         const got = await answer
         this.asks.delete(id)
         // 앱이 닫히는 중: 카드를 거절로 닫지 않고 남긴다. 다시 켜진 뒤 같은 카드를 띄우고, 답하면 같은 세션으로 이어 간다
@@ -294,10 +295,15 @@ export abstract class AgentChatsRun extends AgentChatsBase {
       c.jobs = endJobs(c.jobs, now()) // 에이전트 프로세스와 함께 백그라운드 일도 끝났다
       this.undraft(c)
       // 앱이 닫히는 중이면 답 없는 카드를 남긴다 (다시 켜진 뒤 keepAsks가 띄운다). 아니면 닫고 적어 둔 것도 지운다.
-      // 시안 카드는 남긴다 (11/30): 사용자가 나중에 답하면 그 답이 새 말로 간다 (agentMockupAsk.ts). 사용자가 멈춘 카드는 이미 닫혔다
+      // 시안 카드는 남긴다 (11/30): 사용자가 나중에 답하면 그 답이 새 말로 간다 (agentMockupAsk.ts). 사용자가 멈춘 카드는 이미 닫혔다.
+      // 다시 켠 뒤 남은 계획 카드도 남긴다 (11/30 keptPlan): 이 차례가 그 카드와 상관없는 말(중앙의 「이어서」 등)로 열렸어도 사용자가 답한다
       if (!this.closing) {
-        for (const it of c.items) if (it.kind === 'ask' && !it.answer && !it.mockup) { it.answer = 'deny'; it.expired = true; this.asks.delete(it.id) }
-        const kept = Object.entries(c.askMeta ?? {}).filter(([, m]) => m.mockup)
+        const plans = new Set<string>()
+        for (const it of c.items) if (it.kind === 'ask' && !it.answer && !it.mockup) {
+          if (keptPlan(c.items, it)) { plans.add(it.id); continue }
+          it.answer = 'deny'; it.expired = true; this.asks.delete(it.id)
+        }
+        const kept = Object.entries(c.askMeta ?? {}).filter(([id, m]) => m.mockup || plans.has(id))
         if (kept.length) c.askMeta = Object.fromEntries(kept)
         else delete c.askMeta
       }

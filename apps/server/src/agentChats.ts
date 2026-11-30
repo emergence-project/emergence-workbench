@@ -235,6 +235,8 @@ export class AgentChats extends AgentChatsRun {
     const c = this.must(id)
     const it = c.items.find((x): x is Extract<ChatItem, { kind: 'ask' }> => x.kind === 'ask' && x.id === ask)
     if (it?.mockup) return answerMockup(c, it, a, more, this.mockupOps())
+    // 계획 카드는 하나만 답한다: 답하기 전에 더 앞의 열린 계획 카드를 닫는다. 이 카드가 옛것이면 이 카드가 닫혀 아래에서 409
+    if (it?.plan !== undefined) this.replacePlans(c)
     const resolve = this.asks.get(ask)
     if (it && !it.answer && !resolve && it.restored) return this.answerRestored(c, it, a, more)
     if (!it || it.answer || !resolve) throw new WorkbenchError(409, t('이미 답했거나 없는 허락 요청입니다', 'This request was already answered or does not exist'))
@@ -276,7 +278,7 @@ export class AgentChats extends AgentChatsRun {
       else c.alwaysKeys = [...(c.alwaysKeys ?? []), { key: meta.key, label: meta.label }]
     }
     const what = plan ? 'your plan' : `this call: ${it.tool} · ${it.summary}`
-    const who = it.by === 'central' ? 'The central conversation (not the user)' : 'The user'
+    const who = !plan && it.by === 'central' ? 'The central conversation (not the user)' : 'The user' // 계획 카드는 사용자만 답한다 (11/30)
     const changed = sinceText(it.since)
     let prompt: string
     if (answer === 'deny') {

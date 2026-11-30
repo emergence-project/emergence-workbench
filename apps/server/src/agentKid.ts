@@ -2,7 +2,7 @@
 import { APP_RID, type CentralKid, type ChatItem } from '@rw/core/contract/agentChats'
 import type { Stored } from './agentChats.js'
 import { kidReport, lastReport, nudgedLast } from './agentCentralDigest.js'
-import { openCards } from './agentChatsBase.js'
+import { waitCard } from './agentChatsBase.js'
 import { crashesOf, lastCrash } from './agentCrash.js'
 import { touchesSecret } from '@rw/core'
 import { CRITICAL, type Critical } from './critical.js'
@@ -10,13 +10,10 @@ import { CRITICAL, type Critical } from './critical.js'
 export type Ask = Extract<ChatItem, { kind: 'ask' }>
 
 /**
- * 하위 대화가 기다리는 카드: 기다리는 중이면 허락 · 계획 카드(마지막 것), 아니면 열린 시안 카드.
- * 시안 카드는 차례가 돌든(다른 카드에 답한 뒤) 끝났든 사용자가 답할 때까지 기다린다 (11/30, agentMockupAsk.ts)
+ * 하위 대화가 기다리는 카드: 목록(rowOf)과 같은 계산 (11/30). 기다리는 중이거나 멈춘 대화에 다시 켠 뒤 남은 허락 · 계획 카드,
+ * 그 밖에 열린 시안 카드. 예전에는 기다리는 중만 보아 다시 켠 뒤 남은 계획 카드가 중앙에 「멈춤」으로 보였다
  */
-export function waitingCard(c: Stored): Ask | undefined {
-  const { other, mockup } = openCards(c.items)
-  return (c.state === 'waiting' ? other : undefined) ?? (c.archived ? undefined : mockup)
-}
+export const waitingCard = (c: Stored): Ask | undefined => waitCard(c)
 
 /**
  * 그 허락이 크리티컬하면 그 까닭 (CRITICAL 가운데 하나). 연구 프로젝트에서 고치기는 노트 변경이라 크리티컬.
