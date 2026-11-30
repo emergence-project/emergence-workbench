@@ -257,7 +257,7 @@ export function sidePrompt(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' |
  */
 export function reviewPrompt(c: Pick<Chat, 'title' | 'items'>): { prompt: string; edits: number } {
   const last = c.items.map((it) => it.kind).lastIndexOf('review')
-  const users = c.items.filter((it): it is Extract<ChatItem, { kind: 'user' }> => it.kind === 'user')
+  const users = c.items.filter((it): it is Extract<ChatItem, { kind: 'user' }> => it.kind === 'user' && !it.nudge) // 앱의 보고 부탁은 요청이 아니다
   const since = c.items.slice(last + 1).filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit')
   const edits = since.length ? since : last >= 0 ? [] : c.items.filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit')
   const answer = [...c.items].reverse().find((it): it is Extract<ChatItem, { kind: 'text' }> => it.kind === 'text' && !it.sub)?.text ?? ''
@@ -319,7 +319,7 @@ function chatDigest(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' | 'chang
   let room = SIDE_CHARS
   for (let i = c.items.length - 1; i >= 0 && room > 0; i--) {
     const it = c.items[i]!
-    const line = it.kind === 'user' ? `User: ${it.text}` : it.kind === 'text' && !it.sub ? `Agent: ${it.text}` : it.kind === 'side' && it.answer ? `Side question: ${it.q}\nSide answer: ${it.answer}` : it.kind === 'edit' ? `(changed ${it.file} +${it.added} −${it.removed})` : it.kind === 'result' && it.cost !== undefined ? `(turn cost about $${it.cost.toFixed(2)} at API prices${it.tokens ? `, ${it.tokens.in + it.tokens.out} tokens` : ''})` : undefined
+    const line = it.kind === 'user' ? (it.nudge ? undefined : `User: ${it.text}`) : it.kind === 'text' && !it.sub ? `Agent: ${it.text}` : it.kind === 'side' && it.answer ? `Side question: ${it.q}\nSide answer: ${it.answer}` : it.kind === 'edit' ? `(changed ${it.file} +${it.added} −${it.removed})` : it.kind === 'result' && it.cost !== undefined ? `(turn cost about $${it.cost.toFixed(2)} at API prices${it.tokens ? `, ${it.tokens.in + it.tokens.out} tokens` : ''})` : undefined
     if (!line) continue
     const cut = clip(line, Math.min(1500, room))
     lines.unshift(cut)

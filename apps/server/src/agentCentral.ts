@@ -250,8 +250,8 @@ export class CentralChats extends ReviewChats {
     if ((!mine && !c.feedback) || c.archived) return
     const a = c.state === 'waiting' ? openAsk(c) : undefined
     if (a) this.note(c.id, { kind: 'ask' }, `ask:${a.id}`)
-    else if (ended && mine) kidTurnEnded(c, { note: () => this.note(c.id, { kind: 'end' }, `end:${c.id}:${(c.trimmed ?? 0) + c.items.length}`), send: (m, p) => this.send(c.id, m, p),
-      save: () => { this.write(c); this.deps.notify(rowOf(c)) }, open: () => !this.closing && this.chats.get(c.id) === c, live: () => LIVE.has(c.state) })
+    else if (ended && mine) kidTurnEnded(c, { note: () => this.note(c.id, { kind: 'end' }, `end:${c.id}:${(c.trimmed ?? 0) + c.items.length}`), send: (m, p) => this.send(c.id, m, p), unread: () => !!this.sessions.get(c.id)?.inbox.size,
+      save: () => { this.write(c); this.deps.notify(rowOf(c)) }, open: () => !this.closing && this.chats.get(c.id) === c })
   }
 
   /** 깨울 까닭 하나를 적는다 (같은 것은 한 번만. 중재 요청은 쌓는다) */

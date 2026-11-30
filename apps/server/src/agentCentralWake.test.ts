@@ -316,6 +316,53 @@ describe('중앙을 저절로 깨우기', () => {
     chats.stopAll()
   })
 
+  it('일하는 동안 보낸 지시가 남아 있으면 그 차례가 먼저이고, 부탁은 그 뒤에 따로 한 번 (한 글로 섞이지 않는다)', async () => {
+    const { chats } = await make(5)
+    const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '2절', task: '[hold] 다듬어' })
+    await vi.waitFor(() => expect(release).toBeDefined())
+    chats.send(kid.id, { text: '3절도' })
+    release!()
+    await vi.waitFor(() => expect(nudges(chats, kid.id)).toHaveLength(1))
+    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
+    const mine = kidPrompts()
+    expect(mine.filter((p) => p.includes(REPORT_NUDGE))).toEqual([REPORT_NUDGE])
+    expect(mine.some((p) => p.includes('3절도') && !p.includes('## 보고'))).toBe(true)
+    // 부탁은 「3절도」 차례 뒤에 온다
+    const items = chats.get(kid.id).items.filter((i) => i.kind === 'user').map((i) => i.text)
+    expect(items.indexOf('보고가 없어 앱이 한 번 다시 부탁했어요')).toBeGreaterThan(items.indexOf('3절도'))
+    chats.stopAll()
+  })
+
+  it('부탁한 차례가 앱이 다시 켜져 끊기면: 끊긴 동안은 「보고 없음」이 아니고, 이어 간 말은 부탁 글이 아닌 마지막 지시를 싣고, 이어 간 차례는 다시 부탁하지 않는다', async () => {
+    nudge.hold = true
+    const { chats, c } = await make(5)
+    const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '2절', task: '다듬어' })
+    await vi.waitFor(() => expect(nudges(chats, kid.id)).toHaveLength(1))
+    await vi.waitFor(() => expect(release).toBeDefined())
+    chats.stopAll() // 부탁한 차례가 도는 채로 앱이 꺼진다 (파일에는 일하는 중)
+    nudge.hold = false
+    const dir = dirs.at(-1)!
+    const again = new CentralChats({ dir, runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(os.tmpdir(), 'rw-wake-wt')) })
+    again.wakeMs = 5
+    again.memory = async () => mem
+    expect(again.get(kid.id).state).toBe('stopped')
+    expect(again.centralState().kids.find((k) => k.id === kid.id)!.noReport).toBeUndefined()
+    const before = kidPrompts().length
+    expect(again.resumeRestarted()).toBe(1) // 일하던 것은 이 하위 대화뿐 (중앙은 쉬고 있었다)
+    await vi.waitFor(() => expect(again.get(kid.id).state).toBe('idle'))
+    const resumed = kidPrompts().slice(before).find((p) => p.includes('다시 켜졌') || p.includes('restarted'))!
+    expect(resumed).not.toContain('보고가 없어 앱이')
+    expect(resumed).toContain('> 다듬어')
+    expect(resumed).toContain('## 보고')
+    expect(nudges(again, kid.id)).toHaveLength(1)
+    expect(again.get(kid.id).items.filter((i) => i.kind === 'user' && i.resumed)).toHaveLength(1)
+    await new Promise((r) => setTimeout(r, 30))
+    expect(kidPrompts().filter((p) => p === REPORT_NUDGE)).toHaveLength(1)
+    expect(again.centralState().kids.find((k) => k.id === kid.id)!.noReport).toBe(true)
+    await vi.waitFor(() => expect(again.get(c.id).state).toBe('idle'))
+    again.stopAll()
+  })
+
   it('보고가 있거나, 중앙의 하위 대화가 아니거나, 기다림 · 멈춤 · 오류로 끝나면 부탁하지 않는다', async () => {
     const { chats } = await make(5)
     const done = await chats.openKid({ role: 'project', project: 'chiral', title: '보고함', task: '[report] 다듬어' })

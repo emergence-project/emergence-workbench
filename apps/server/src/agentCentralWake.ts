@@ -33,7 +33,7 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
     const own = kidReport(k.items)
     const report = own ? undefined : lastReport(k.items, REPORT_FULL)
     // 앱이 보고를 한 번 다시 부탁했는데도 없음 (11/30): 작업 현황의 「보고 없음」과 같은 것
-    const missing = !own && nudgedLast(k.items)
+    const missing = !own && k.state === 'idle' && nudgedLast(k.items)
     const lines: string[] = []
     const crashed = evs.some((e) => e.kind === 'crash')
     for (const e of evs) {

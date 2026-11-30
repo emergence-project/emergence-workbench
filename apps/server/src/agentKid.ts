@@ -44,8 +44,8 @@ export function kidOf(c: Stored): CentralKid {
   const own = kidReport(c.items)
   const report = own ?? lastReport(c.items)
   const crashes = c.state === 'error' && lastCrash(c.items) ? crashesOf(c.items).length : 0
-  // 앱이 보고를 다시 부탁한 차례도 보고 없이 끝남 (11/30): 사용자가 정할 일이 아니라 무채색 태그로만
-  const noReport = !own && !LIVE.has(c.state) && nudgedLast(c.items)
+  // 앱이 보고를 다시 부탁한 차례도 보고 없이 쉬며 끝남 (11/30): 사용자가 정할 일이 아니라 무채색 태그로만. 멈춤 · 오류로 끊긴 것은 빠진 것이 아니다
+  const noReport = !own && c.state === 'idle' && nudgedLast(c.items)
   return {
     id: c.id, rid: c.rid, title: c.title, state: c.state, ...(c.state === 'waiting' && wait && { wait }),
     ...(c.state === 'waiting' && a && { ask: { id: a.id, ...(crit && { critical: crit.ko }) } }),

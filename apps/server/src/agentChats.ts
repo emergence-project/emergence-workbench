@@ -31,6 +31,7 @@ export * from './agentPolicy.js'
 import { clip, withAlso } from './agentPolicy.js'
 export * from './agentPrompts.js'
 import { promptFor, recordDraftPrompt, sidePrompt } from './agentPrompts.js'
+import { nudgedLast } from './agentCentralDigest.js'
 export { editOf, fileEditOf, partsOfPatch, todosOf } from './agentItems.js'
 import { packFile } from './agentTidy.js'
 export { handedAt, IDLE_MS, INTERRUPT_MS, LIVE, lastTouched, TASKS_MS, rowOf, type AgentChatsDeps, type Stored } from './agentChatsBase.js'
@@ -167,13 +168,19 @@ export class AgentChats extends AgentChatsRun {
       this.cut.delete(id)
       if (!c || c.state !== 'stopped' || c.archived) continue
       c.restarts = (c.restarts ?? 0) + 1
-      // 멈춘 차례의 마지막 지시를 함께 넘긴다 (세션을 잃었어도 무엇을 하던 중인지 안다). 줄 선 지시로 남았으면 그것을 읽으니 붙이지 않는다
-      const u = (c.pending ?? []).length ? undefined : [...c.items].reverse().find((it) => it.kind === 'user'), q = u?.kind === 'user' && u.text.trim() ? `\n> ${u.text.slice(0, 2000).replace(/\n/g, '\n> ')}` : ''
+      // 멈춘 차례의 마지막 지시를 함께 넘긴다 (세션을 잃었어도 무엇을 하던 중인지 안다). 줄 선 지시로 남았으면 그것을 읽으니 붙이지 않는다.
+      // 앱이 보낸 말(보고 부탁 · 앞서 이어 간 말)은 지시가 아니라 건너뛴다. 멈춘 차례가 보고 부탁 차례였으면 보고만 쓰라고 덧붙인다 (11/30)
+      const nudged = nudgedLast(c.items)
+      const u = (c.pending ?? []).length ? undefined : [...c.items].reverse().find((it) => it.kind === 'user' && !it.nudge && !it.resumed), q = u?.kind === 'user' && u.text.trim() ? `\n> ${u.text.slice(0, 2000).replace(/\n/g, '\n> ')}` : ''
       const text = t('앱이 다시 켜졌습니다. 멈춘 데서 이어서 해 주세요.', 'The app restarted. Please continue where you stopped.')
       // 끊긴 명령이 있으면: 결과를 모르니 먼저 상태를 보고, 바꾸는 명령은 그냥 다시 돌리지 않게 (agentInterrupted.ts)
       const cut = interruptedPrompt(cuts)
+      const ask = nudged ? t('\n\n멈춘 차례는 앱이 보고(「## 보고」 절)만 부탁한 차례였습니다. 일을 다시 하지 말고 보고만 써 주세요.', '\n\nThe stopped turn was the app asking only for your report (the "## 보고" section). Do not redo the work; write only the report.') : ''
       try {
-        this.send(id, { text }, (q ? text + t(`\n\n멈춘 차례의 마지막 지시:${q}`, `\n\nThe last instruction of the stopped turn:${q}`) : text) + cut)
+        this.send(id, { text }, (q ? text + t(`\n\n멈춘 차례의 마지막 지시:${q}`, `\n\nThe last instruction of the stopped turn:${q}`) : text) + ask + cut)
+        // 이어 간 말 표시: 보고 부탁 차례를 이은 것도 부탁한 차례로 센다 (nudgedLast가 건너뛴다)
+        const r = [...c.items].reverse().find((it) => it.kind === 'user')
+        if (r?.kind === 'user') { r.resumed = true; this.write(c) }
         n++
       } catch { /* 이어 가지 못하면 멈춤 그대로 (사용자가 이어서 지시한다) */ }
     }
