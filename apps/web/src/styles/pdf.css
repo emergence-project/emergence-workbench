@@ -60,7 +60,7 @@
 .cmt-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) 6px; }
 .cmt-meta, .cmt-head-actions { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; max-width: 100%; }
 .cmt-head-actions { margin-left: auto; }
-.cmt-kind, .cmt-state, .cmt-head-actions > button { flex: none; white-space: nowrap; }
+.cmt-kind, .cmt-head-actions > button { flex: none; white-space: nowrap; }
 .cmt-where, .cmt-head-actions > .cmt-ask { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmt-head-actions > .cmt-ask { display: block; }
 .cmt-kind { font-weight: var(--fw-strong); font-size: var(--fs-xs); }

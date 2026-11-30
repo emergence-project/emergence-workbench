@@ -154,7 +154,7 @@
 
 /* 사용자 차례 · 에이전트 차례 */
 .about-turn { vertical-align: middle; } /* .rail-count 알약의 자리. 점은 .turn-dot */
-.about-wait { white-space: nowrap; } /* 표준 태그 .tag (11/30 시안 H-3) */
+.about-wait { white-space: nowrap; margin-right: 0; } /* 표준 태그 .tag (11/30 시안 H-3) */
 .about-turns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); font-size: var(--fs-sm); }
 .about-turns > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); }
 .about-turns .muted { flex-basis: 100%; font-size: var(--fs-xs); }
@@ -249,7 +249,7 @@ button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
 .about-hist-act .btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -2px; }
 .about-hist-ok { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--s-solved); font-size: var(--fs-xs); }
 .about-hist-ask, .about-hist-more { font-size: var(--fs-sm); color: var(--text-2); }
-.about-hist-ask { display: flex; align-items: center; gap: var(--sp-1); } /* 묻는 것: 앞에 주황 점, 글자는 무채색 (11/30 시안 H-2) */
+.about-hist-ask { display: flex; align-items: baseline; gap: var(--sp-1); } /* 묻는 것: 앞에 주황 점, 글자는 무채색 (11/30 시안 H-2) */
 .about-hist-more ul { margin: 0; padding-left: 1.1em; }
 .about-hist-more p { margin: 0; }
 /* 요약의 전 · 후 머리말과 줄마다 고칠 점 (11/20 시안 about-hist-inline-comment) */

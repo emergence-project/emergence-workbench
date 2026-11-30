@@ -10,7 +10,7 @@
 .kn-page > .lib-view { flex: 1; }
 .cn-doc { flex: 1; }
 /* 잠김 · 미완성은 표준 태그 .tag (11/30 시안 H-3: 점선 알약을 뺌) */
-.cn-state { white-space: nowrap; }
+.cn-state { white-space: nowrap; margin-right: 0; }
 .page-body.cn-body { gap: var(--sp-5); }
 .cn-head { display: flex; flex-direction: column; gap: var(--sp-1); }
 .cn-head .h-title { margin: 0 0 var(--sp-1); }

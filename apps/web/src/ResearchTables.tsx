@@ -101,7 +101,7 @@ function Row({ row, cols }: { row: RuleRow; cols: 'rule' | 'exp' }) {
   const [open, setOpen] = useState(needsUser(row))
   const e = row.entry
   return (
-    <div className={`rt-row${needsUser(row) ? ' you' : ''}`} id={`rule-${e.id}`}>
+    <div className="rt-row" id={`rule-${e.id}`}>
       <button className="rt-name" aria-expanded={open} onClick={() => setOpen(!open)}>{e.rule}</button>
       {cols === 'rule' ? <span className="tag">{ENFORCE[e.enforce ?? 'prompt']}</span> : <span className="num">{day(e.since)}</span>}
       <Verdict row={row} />

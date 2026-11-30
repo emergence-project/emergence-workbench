@@ -2,9 +2,9 @@
 /* 공유 라이브러리 */
 .lib-mark { flex: none; width: 12px; text-align: center; color: var(--text-3); font-size: var(--fs-xs); }
 /* 상태는 표준 태그 .tag (11/30 시안 H-3: 둥근 알약 · 점선 알약을 뺌). 여기는 자리만 */
-.lib-status { white-space: nowrap; flex: none; }
+.lib-status { white-space: nowrap; flex: none; margin-right: 0; }
 .lib-status.reviewed { color: var(--text); }
-.lib-empty { white-space: nowrap; flex: none; }
+.lib-empty { white-space: nowrap; flex: none; margin-right: 0; }
 .lib-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px var(--sp-4); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); background: var(--bg-side); }
 .lib-view { display: flex; min-width: 0; min-height: 0; }
 .lib-hint { padding: var(--sp-3); font-size: var(--fs-sm); }

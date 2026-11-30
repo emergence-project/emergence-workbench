@@ -117,11 +117,11 @@ function HistoryTable({ part, picked, onPick }: { part: AboutPart; picked: Picke
           const notes = notesOf(r)
           const sent = new Set(notes.flatMap((s) => (s.line ? [s.line] : [])))
           return (
-            <li key={`${r.n}-${r.sec}`} ref={open ? on : undefined} className={`about-hist-row${r.todo ? ' todo' : ''}${open ? ' on' : ''}`} data-ui="고친 업데이트" data-ui-item={`#${r.n}`}
+            <li key={`${r.n}-${r.sec}`} ref={open ? on : undefined} className={`about-hist-row${open ? ' on' : ''}`} data-ui="고친 업데이트" data-ui-item={`#${r.n}`}
               tabIndex={0} aria-expanded={open} onClick={() => pick(r)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(r) } }}>
               <div className="about-hist-top">
                 {/* 확인 전 카드는 옅은 주황 점 (11/30 시안 H-2: 카드의 옅은 주황 바탕을 뺌) */}
-                {r.todo && <span className="turn-dot pale" role="img" aria-label={t('확인 전', 'Not reviewed')} data-tip={t('확인 전', 'Not reviewed')} />}
+                {r.todo && <span className="turn-dot pale" role="img" aria-label={t('확인 전', 'Not reviewed')} title={t('확인 전', 'Not reviewed')} />}
                 <a className="a about-hist-pr" href={href({ page: 'settings', part: 'update', pr: r.n })} onClick={(e) => e.stopPropagation()}
                   title={t('이 업데이트를 설정 › 업데이트 이력에서 봅니다', 'See this update in Settings › Update history')}>#{r.n}</a>
                 <span className="muted">{[shortDate(r.date), secs[r.sec]!.title].filter(Boolean).join(' · ')}</span>
