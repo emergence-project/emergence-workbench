@@ -81,7 +81,7 @@ img.ae-del, canvas.ae-del { background: none; outline: 3px solid var(--paint-pin
 .ae-more { position: relative; display: inline-flex; }
 .ae-menu { top: calc(100% + 4px); right: 0; min-width: 140px; }
 .ae-menu .ico { display: inline-flex; width: 16px; height: 16px; color: var(--text-2); }
-.ae-talk { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) var(--sp-3) calc(34px + var(--sp-3)); border-bottom: 1px solid var(--line); background: var(--bg-side); cursor: default; }
+.ae-talk { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) var(--sp-3) calc(34px + var(--sp-3)); border-bottom: 1px solid var(--line); background: var(--bg); cursor: default; } /* 흰 바탕: 내 말풍선 .ac-me(--bg-sunken)가 보이게 (11/30, 전 --bg-side) */
 /* 위 표: 검토할 노트 (10/19 결정 "수정 검토 두 표") */
 .ae-notes-wrap { container-type: inline-size; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .ae-notes-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
