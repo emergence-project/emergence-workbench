@@ -1,0 +1,18 @@
+{
+ "suggestions": [
+  {
+   "id": "sample-1",
+   "key": "concept:graph-coloring",
+   "target": {
+    "kind": "concept",
+    "id": "graph-coloring"
+   },
+   "title": "Graph coloring",
+   "before": "planar => 5 colors enough. take out a low-degree v, color the rest, Kempe swap, put v back",
+   "after": "Every planar graph is 5-colorable: remove a vertex $v$ of degree at most five, color $G - v$, and extend the coloring to $v$ after a Kempe swap.",
+   "reason": "Rewritten as a full sentence",
+   "by": "claude",
+   "at": "2026-12-01T09:00:00.000Z"
+  }
+ ]
+}

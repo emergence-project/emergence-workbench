@@ -21,6 +21,7 @@ import { showKnowledgeList } from './knowledgeListState'
 import { subjectTree, type SubjNode } from './knowledgeSubjects'
 import { isListRoute } from './router'
 import { useNoteSections } from './MarkdownNote'
+import { ConceptSuggestions } from './NoteSuggestions'
 import { SideTabs } from './SectionToc'
 import { SideResize } from './sideWidth'
 import { t } from './i18n'
@@ -230,6 +231,8 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   // 오른쪽 사이드바 기록이 붙은 곳을 절 이름으로 적게 본문을 알린다
   useEffect(() => { if (note) setShownConcept(note) }, [note])
   const scroller = useRef<HTMLDivElement>(null)
+  /** 읽는 본문: 제안 카드를 그 문단 밑에 끼운다 */
+  const bodyEl = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   /** 고치기를 연 때의 본문 (편집기의 처음 글) */
@@ -381,11 +384,13 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
         <div className={`cn-layout${side === 'inline' && rightOpen ? ' with-side' : ''}`}>
         {/* 고른 글 하이라이트 · 기록은 읽기와 고치기 모두에서 (기록은 라이브러리 workbench/comments/concept-<id>.md, 10/18) */}
         {editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor initial={initial} options={options} editView={edit.view}
-            onChange={(body) => saver.edit(body)} onSave={(body) => { saver.edit(body); void edit.saveNow() }} onCancel={() => void finish()} /></ConceptRecords> : <div className="page-body cn-body">
+            onChange={(body) => saver.edit(body)} onSave={(body) => { saver.edit(body); void edit.saveNow() }} onCancel={() => void finish()} /></ConceptRecords> : <div ref={bodyEl} className="page-body cn-body">
           <header className="cn-head">
           <h1 className="h-title">{m.title}</h1>
           </header>
           <ConceptRecords note={note} shown={shownBody}><ObsidianMarkdown text={shownBody} options={options} /></ConceptRecords>
+          {/* 내 문단에 대한 에이전트 제안: 그 문단 밑의 카드 (연구노트와 같은 부품, 12/1) */}
+          <ConceptSuggestions id={id} body={bodyEl} options={options} />
           <ConceptSourcesList srcs={srcs} />
         </div>}
         {side === 'inline' && rightOpen && <aside className="cn-side-col"><RevealSide /><RightSidebar ownSlots={false} info={<div className="rs-pad"><ConceptSidePanel id={id} info={info} rid={rid} project={project} doc={doc} onChanged={onChanged} onSaved={onSaved} /></div>}

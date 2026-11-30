@@ -17,3 +17,5 @@ $$
 $$
 
 It is monotone, $\chi(H) \le \chi(G)$ for subgraphs, and equals one exactly for graphs with no edges. Counting with the [[Euler formula]] bounds $\chi$ for planar graphs.
+
+평면이면 5색으로 충분함. 차수 낮은 v 빼고 칠한 다음 Kempe로 바꿔서 다시 넣으면 됨

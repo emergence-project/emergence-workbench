@@ -11,4 +11,8 @@
 .ns-text { margin-top: var(--sp-2); font-size: var(--fs-md); }
 .ns-text > :first-child { margin-top: 0; }
 .ns-text > :last-child { margin-bottom: 0; }
+/* 새로 쓴 제안 (12/1): 바꿀 글 전체를 줄 그어 위에, 새 글은 그 아래에 그대로. 색 · 줄은 이력 보기의 지운 글(.nh-del)과 같다 */
+.ns-old { color: var(--text-3); text-decoration: line-through; }
+.ns-old .katex { opacity: .8; }
+.ns-old + .ns-text { margin-top: var(--sp-1); }
 .ns-none { margin: var(--sp-1) 0 0; }
