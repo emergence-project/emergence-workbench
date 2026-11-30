@@ -90,6 +90,8 @@ export const DEFAULT_SCREENS = [
   ['feedback-gallery', '#/feedback', '전후 그림', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 09:30"]', '[data-ui="전후 그림"] button']],
   // 에이전트 대화 (10/21): 예제 실행기(agentSample.ts)가 계획 승인을 묻는 대화(계획 먼저)를 찍기 전에 만든다 (shots.mjs, {chat}). 오른쪽 사이드바 자리의 패널은 상단바 반짝이
   ['agent', '#/agent/{chat}', '계획 카드'],
+  // 오른쪽 사이드바 세 칸 (11/30 「구조 통일」): 보통 대화의 작업 현황 (할 일 단계 · 답할 카드)
+  ['agent-work', '#/agent/{chat}', '작업 현황 할 일', '작업 현황 칸 버튼'],
   // 노트를 고치고 끝난 대화와 바뀐 곳 패널 (#232). 오른쪽 사이드바 머리줄의 변경사항 단추를 눌러 연다 (11/23, 11/29 머리줄)
   ['agent-changes', '#/agent/{done}', '바뀐 곳', '변경사항 칸 버튼'],
   // 앱 고치기 대화 (2단계 10/21): 작업 폴더에서 파일 하나를 고치고 PR을 연 대화 (shots.mjs, {appchat})
@@ -99,7 +101,8 @@ export const DEFAULT_SCREENS = [
   // 크게 본 피드백 시안 (11/23 피드백 "논의는 오른쪽에 그림은 왼쪽"): (앞 화면과 주소가 달라야 새로 열린다) 결정을 묻는 항목의 시안을 눌러 「논의」 글칸을 연 모습. 전후 그림과 같은 창
   ['feedback-mockup-decide', '#/feedback', '시안 논의', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '[data-ui="시안 논의"]']],
   // 오른쪽 사이드바 머리줄의 「>_」로 그 자리를 터미널로 바꾼 모습 (11/19 B1, 11/23부터 사이드바 안)
-  ['agent-terminal', '#/agent/{done}', '터미널 칸', '터미널 버튼'],
+  // 11/30 「구조 통일」부터 터미널은 머리줄 ⋯ 안
+  ['agent-terminal', '#/agent/{done}', '터미널 칸', ['사이드바 더 보기', '터미널 버튼']],
   // Codex 검토 카드 (11/9): 끝난 대화에 붙은 검토 (shots.mjs가 검토를 부른다).
   // 앞 화면(agent-terminal)과 주소가 같아 터미널 칸이 남으므로 「이 대화」 칸으로 돌아오고, 카드가 보이게 내린다 (shots.mjs)
   ['agent-review', '#/agent/{done}', '검토 카드', '이 대화 칸 버튼'],
@@ -134,9 +137,14 @@ export const DEFAULT_SCREENS = [
   ['agent-beside', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="오른쪽 사이드바 머리줄"] [data-ui="더 보기 메뉴"]', '대화 자리']],
   // 중앙 대화 (11/16 "중앙 에이전트"): 처음 말하는 화면, 그리고 하위 대화 둘(앱 고치기 · 프로젝트 작성)을 연 중앙 (shots.mjs, {central})
   ['agent-central-start', '#/agent/central', '중앙 시작'],
-  ['agent-central', '#/agent/{central}', '작업 현황'],
+  ['agent-central', '#/agent/{central}', '작업 현황', '작업 현황 칸 버튼'],
+  // 중앙의 「이 대화」: 기본정보 · 방 사람과 권한(에이전트 관리) · 모델 · 컨텍스트, 그리고 ⋯ 안의 토론 기록
+  ['agent-central-info', '#/agent/{central}', '에이전트 관리', '이 대화 칸 버튼'],
+  ['agent-central-more', '#/agent/{central}', '토론 기록 칸 버튼', '사이드바 더 보기'],
+  ['agent-central-changes', '#/agent/{central}', '[data-ui="작업 상태"]', '변경사항 칸 버튼'],
   // 토론 (11/20): 단계 띠 · 이름을 가린 답 A · B · 입장 바꿈 · 정리, 오른쪽 토론 설정 (shots.mjs, {debate})
-  ['agent-debate', '#/agent/{debate}', '토론 설정'],
+  ['agent-debate', '#/agent/{debate}', '토론 설정', '이 대화 칸 버튼'],
+  ['agent-debate-work', '#/agent/{debate}', '토론 단계 목록', '작업 현황 칸 버튼'],
   // 상단바 알림 종 (11/20 시안 4절 안 B): 누르면 지난 7일 알림 (반영됨 · 에이전트 · 피드백 · 오류)
   // 새 소식 맨 위는 반영 대기 새 버전 줄 (11/30, shots.mjs가 /api/app/status를 가로챔)
   ['notice-bell', '#/agent', '알림 목록', '알림 종'],

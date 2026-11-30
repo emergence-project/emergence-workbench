@@ -91,5 +91,8 @@
   "파일 경로": "File path",
   "사용자 확인": "Your review",
   "대화 묶음 줄": "Conversation group line",
-  "대화 맥락": "Conversation context"
+  "대화 맥락": "Conversation context",
+  "이 대화 접기": "This conversation (folded)",
+  "검토 칸 버튼": "Review tab",
+  "지금 도는 대화": "Running conversations"
 }

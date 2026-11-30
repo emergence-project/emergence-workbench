@@ -204,6 +204,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-work { flex: none; width: var(--right-w, 360px); max-width: 50vw; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-3) var(--sp-3); border-left: 1px solid var(--line); background: var(--bg-side); font-size: var(--fs-sm); }
 .ac-work section { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
 .ac-work h3 { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text); }
+.ac-work h3 .muted { font-weight: var(--fw-normal); } /* 절 제목 옆 수 · 덧붙임은 보통 굵기 (11/30) */
 .ac-work-row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ac-work-row .ac-file { flex: 1; }
 .ac-work-row .tag, .ac-work-row .muted { flex: none; white-space: nowrap; font-size: var(--fs-xs); }
@@ -438,3 +439,9 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-ask-more { align-self: flex-start; font-size: var(--fs-xs); }
 /* 흐름 속 그 자리: 한 줄 */
 .ac-ask-spot { list-style: none; font-size: var(--fs-xs); color: var(--text-2); }
+
+/* 중앙의 변경사항: 하위 대화가 바꾼 것 한 줄씩 (11/30 「구조 통일」, AgentSidePanes.tsx). 누르면 그 하위 대화 */
+.ac-kid-change { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: var(--sp-1) var(--sp-2); border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.ac-kid-change:hover { background: var(--bg-hover); }
+.ac-kid-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-kid-sub { display: flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); }

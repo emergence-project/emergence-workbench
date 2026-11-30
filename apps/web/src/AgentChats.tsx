@@ -15,7 +15,8 @@ import { MoreMenu, type MoreItem } from './MoreMenu'
 import { useUpdateHolding } from './AppUpdate'
 import { openRight } from './noteScreen'
 import { useTerminalAvailable } from './TerminalPane'
-import { ChatBasic, ChatInfo, ChatSideTabs, ChatUsage, usePaneTab } from './AgentChatInfo'
+import { ChatBasic, ChatSideTabs, ChatUsage, usePaneTab } from './AgentChatInfo'
+import { ChatWorkPane, DebateWorkPane, KidChanges } from './AgentSidePanes'
 import { chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
 import { useMarkSeen } from './agentSeen'
 import { Changes } from './AgentChanges'
@@ -27,7 +28,7 @@ import { PermTable } from './AgentPermTable'
 import { AppFixHint, ProjectPick, RecentChats } from './AgentProjectPick'
 import { ChatHerePick, useChatHere } from './ChatHere'
 import { agentOf, effortsOf, fitEffort, isClaude, useChatSettings, useNewChatAccount } from './AgentPick'
-import { isReviewCommand, ReviewPane } from './AgentReview'
+import { isReviewCommand, ReviewPane, useReviewers } from './AgentReview'
 import { CENTRAL_PAGE, CentralBoard, CentralLine, CentralStart, ChatListError } from './CentralChat'
 import { hostWhoAt, RoomManage, RoomStrip, useComposerRoom, VerdictLog } from './CentralRoom'
 import { DebatePanel, DebateStrip, debateComposer } from './Debate'
@@ -233,28 +234,32 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
   const [permOpen, setPermOpen] = useState(() => store.get<boolean>(PERM_OPEN_KEY, false))
   const setPerm = (v: boolean) => { setPermOpen(v); store.set(PERM_OPEN_KEY, v) }
   const chat = useChat(id).data
+  const reviewers = useReviewers()
   const work = useQuery({ queryKey: qk.agentWork, queryFn: () => agentChatsApi.work() }).data
   if (!chat) return null
   const others = (work?.chats ?? []).filter((c) => c.id !== chat.id && c.rid === chat.rid && c.claims.length)
   const agents = chat.items.filter((i): i is Step => i.kind === 'step' && isAgentStep(i))
   const forget = async (label: string) => client.setQueryData(qk.agentChat(id), await agentChatsApi.forget(id, label))
   const trust = trustOf(chat)
-  const hasEdits = chat.items.some((i) => i.kind === 'edit'); if (chat.debate) return <WorkAside>{tabs}<DebatePanel chat={chat} titled={false} /><VerdictLog /><details className="ac-info-fold" data-ui="이 대화 접기"><summary>{t('이 대화', 'This conversation')} <span className="muted">{t('토큰 · 시각 ›', 'tokens · time ›')}</span></summary><ChatInfo chat={chat} /></details></WorkAside>
-  // 중앙은 파일을 고치지 않으므로 이 칸을 작업 현황에 쓰고, 「이 대화」는 그 아래 접어 둔다
-  if (chat.rid === CENTRAL_RID) return (
-    <WorkAside>
-      {tabs}<CentralBoard titled={false} /><VerdictLog /><RoomManage />
-      <details className="ac-info-fold" data-ui="이 대화 접기"><summary>{t('이 대화', 'This conversation')} <span className="muted">{t('모델 · 토큰 · 권한 ›', 'model · tokens · permissions ›')}</span></summary><ChatInfo chat={chat} /></details>
-    </WorkAside>
-  )
+  const hasEdits = chat.items.some((i) => i.kind === 'edit')
+  // 모든 대화가 같은 세 칸 (11/30 「구조 통일」, agentPaneTab.ts): 칸 안의 내용만 대화 종류에 맞게
+  const central = chat.rid === CENTRAL_RID, debate = !!chat.debate
+  const canReview = isClaude(chat.agent) && !chat.machine && reviewers.length > 0
   return (
     <WorkAside>
       {tabs}
-      {tab === 'changes' ? (hasEdits && !chat.machine ? <Changes chat={chat} onSaved={onSaved} /> : <span className="muted ac-hint">{t('아직 변경사항이 없습니다', 'Nothing has changed yet')}</span>)
-        : tab === 'review' && isClaude(chat.agent) && !chat.machine ? <ReviewPane chat={chat} onError={onSaved} />
+      {tab === 'log' ? <VerdictLog />
+        : tab === 'work' ? (central ? <CentralBoard titled={false} /> : debate ? <DebateWorkPane chat={chat} /> : <ChatWorkPane chat={chat} />)
+          : tab === 'changes' ? (central ? <KidChanges chat={chat} /> : <>
+            {hasEdits && !chat.machine ? <Changes chat={chat} onSaved={onSaved} /> : <span className="muted ac-hint">{t('아직 변경사항이 없습니다', 'Nothing has changed yet')}</span>}
+            {/* 검토는 고친 것을 읽는 일이라 변경사항 칸 안 (11/30, 예전 「검토」 칸) */}
+            {canReview && <section data-ui="변경사항 검토"><h3>{t('검토', 'Review')}</h3><ReviewPane chat={chat} onError={onSaved} /></section>}
+          </>)
           : <>
-      {/* 기본정보부터 중요한 것 순 (11/30 시안 chat-screen 1절 안 C · 댓글): 기본정보 → 권한 → 사용 중인 파일 → 하위 에이전트 → 모델 · 컨텍스트 */}
+      {/* 기본정보부터 중요한 것 순 (11/30 시안 chat-screen 1절 안 C · 댓글): 기본정보 → 참가와 권한 → 사용 중인 파일 → 하위 에이전트 → 모델 · 컨텍스트.
+          참가와 권한은 대화 종류마다: 중앙은 방 사람과 권한 · 초대, 토론은 참가 에이전트와 토론 설정 (3절 안 C) */}
       <ChatBasic chat={chat} />
+      {central ? <RoomManage /> : debate ? <DebatePanel chat={chat} /> : <>
       {/* 권한은 이름 한 줄만, 토글은 「상세 보기」로 펼쳐서 (10/28 21:19 수정 요청) */}
       <section data-ui="이 대화의 허락">
         <h3>{t('이 대화의 권한', 'Permissions here')}</h3>
@@ -278,6 +283,7 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
         {!chat.claims.length && !others.length && <span className="muted ac-hint">{t('지금 고치는 파일이 없습니다', 'No file is being changed now')}</span>}
         <span className="muted ac-hint">{t('다른 대화가 사용 중인 파일은 읽기만 합니다', 'Files claimed by another conversation are read only')}</span>
       </section>
+      </>}
       {!!agents.length && (
         <section data-ui="하위 에이전트">
           <h3>{t('하위 에이전트', 'Subagents')}</h3>
