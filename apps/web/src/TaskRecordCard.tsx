@@ -73,7 +73,7 @@ export function TaskRecordCard({ rid, task: tk, turn, titleOf, onSaved, reload, 
   const when = face ? face.wait : closed ? monthDay((tk.resultAt ?? tk.created).slice(0, 10)) : timing.text
   return (
     <article className={`record-row record-row-work task-card${turn === 'decide' ? ' turn' : ''}${closed ? ' done' : ''}`} data-ui="지시 카드" data-ui-item={tk.id}
-      onClick={(e) => { if (!(e.target as Element).closest('button, a, input, textarea, summary, form')) report() }}>
+      onClick={(e) => { if (e.target instanceof Element && !e.target.closest('button, a, input, textarea, summary, form')) report() }}>
       <div className="record-row-head">
         {turn && <span className="record-turn" data-tip={turn === 'confirm' ? t('확인만: 승인 한 번이면 끝납니다', 'Confirm only: one approval finishes it') : t('내 차례', 'Your turn')}>
           <span className={`turn-dot${turn === 'confirm' ? ' pale' : ''}`} role="img" aria-label={turn === 'confirm' ? t('확인만', 'Confirm only') : t('내 차례', 'Your turn')} /></span>}
