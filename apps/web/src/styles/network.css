@@ -70,7 +70,8 @@
 .net-sug-actions { display: flex; flex: none; }
 
 /* 분야별 묶기의 분야 차례 (10/4 19:20): 분류의 맨 위 단계마다 한 줄, 하나를 고르면 그 분야 사람만 */
-.net-field-index { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0 0 var(--sp-4); padding: var(--sp-2) var(--sp-3); background: var(--bg-sunken); border-radius: var(--r-md); font-size: var(--fs-xs); }
+/* 분야 차례: 움푹한 칸 없이 아래 선만 (11/30 시안 「네트워킹」 안 A: 칸 바탕 위에서는 고른 분야의 --bg-hover가 보이지 않았다) */
+.net-field-index { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0 0 var(--sp-4); padding: 0 0 var(--sp-3); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); }
 .net-field-index > .net-field { align-self: flex-start; }
 .net-field-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-1); }
 .net-field-root { min-width: 8em; }
