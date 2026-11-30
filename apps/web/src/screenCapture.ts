@@ -56,7 +56,7 @@ const STYLE_PROPS = [
   'outline-color', 'outline-offset', 'box-shadow', 'flex-direction', 'flex-wrap', 'flex-grow', 'flex-shrink', 'flex-basis', 'order', 'align-items',
   'align-self', 'align-content', 'justify-content', 'justify-items', 'justify-self', 'row-gap', 'column-gap', 'grid-template-columns',
   'grid-template-rows', 'grid-template-areas', 'grid-auto-flow', 'grid-auto-columns', 'grid-auto-rows', 'grid-column-start', 'grid-column-end',
-  'grid-row-start', 'grid-row-end', 'overflow-x', 'overflow-y', 'text-overflow', 'clip-path', 'transform', 'transform-origin', 'opacity',
+  'grid-row-start', 'grid-row-end', 'overflow-x', 'overflow-y', 'text-overflow', 'clip-path', 'transform', 'translate', 'transform-origin', 'opacity',
   'visibility', 'mix-blend-mode', 'filter', 'color', 'background-color', 'background-image', 'background-size', 'background-position',
   'background-repeat', 'background-clip', 'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant', 'font-feature-settings',
   'font-variant-numeric', 'line-height', 'letter-spacing', 'word-spacing', 'text-align', 'text-decoration-line', 'text-decoration-color',
@@ -95,6 +95,31 @@ function swapSelects(): () => void {
   return () => { for (const [sel, span, style] of swapped) { span.remove(); if (style === null) sel.removeAttribute('style'); else sel.setAttribute('style', style) } }
 }
 
+/**
+ * 안쪽 칸의 스크롤 위치를 그림에 옮긴다 (11/30 피드백 「화면 요소를 골라 붙인 그림이 고른 곳이 아닌 위쪽을 찍음」).
+ * html-to-image는 DOM을 복제해 그리는데 복제한 칸은 스크롤이 0이라, 내려 둔 칸은 맨 위가 찍혔다(고른 자리 좌표와 어긋남).
+ * 찍는 동안만 칸의 스크롤을 0으로 두고 그 자식들을 스크롤만큼 translate로 올려 화면 모양을 같게 두면 복제에도 그대로 옮겨진다. 다 찍으면 되돌린다.
+ * sticky · fixed 자식은 스크롤과 함께 움직이지 않으니 옮기지 않는다. 안쪽 칸부터 바깥 칸 차례로 되돌린다
+ */
+export function freezeScroll(root: ParentNode = document): () => void {
+  const undo: (() => void)[] = []
+  for (const el of root.querySelectorAll<HTMLElement>('*')) {
+    const top = el.scrollTop, left = el.scrollLeft
+    if ((!top && !left) || el.closest(OWN_UI)) continue
+    const kids = [...el.children].filter((k): k is HTMLElement => k instanceof HTMLElement && !/^(sticky|fixed)$/.test(getComputedStyle(k).position))
+    const was = kids.map((k) => k.style.getPropertyValue('translate'))
+    el.scrollTop = 0
+    el.scrollLeft = 0
+    for (const k of kids) k.style.setProperty('translate', `${-left}px ${-top}px`)
+    undo.push(() => {
+      kids.forEach((k, i) => { if (was[i]) k.style.setProperty('translate', was[i]!); else k.style.removeProperty('translate') })
+      el.scrollTop = top
+      el.scrollLeft = left
+    })
+  }
+  return () => { for (const u of undo.reverse()) u() }
+}
+
 export const loadCapture = () => import('html-to-image')
 /** 글꼴을 그림에 넣는 CSS(수백 KB)는 한 번만 만든다 */
 let fontCss: Promise<string> | null = null
@@ -105,9 +130,10 @@ export async function captureScreen(): Promise<string | null> {
     const { toJpeg, getFontEmbedCSS } = await loadCapture()
     fontCss ??= getFontEmbedCSS(document.body).catch((e) => { fontCss = null; throw e })
     const fontEmbedCSS = await fontCss
+    const scroll = freezeScroll()
     const paint = inlineSvgPaint()
     const selects = swapSelects()
-    restore = () => { selects(); paint() }
+    restore = () => { selects(); paint(); scroll() }
     return await toJpeg(document.body, {
       quality: 0.8, pixelRatio: 1, width: innerWidth, height: innerHeight, fontEmbedCSS, includeStyleProperties: STYLE_PROPS,
       // 그림 주소는 ?path=…로만 다르다(/api/feedback/picture 등). 빼면 html-to-image가 물음표 뒤를 버린 주소로 캐시해 다른 그림을 다시 쓴다 (10/13 09:59 그림)
