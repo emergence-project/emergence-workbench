@@ -225,7 +225,7 @@ function ChangeSummary({ n, title, fix }: { n: number; title: string; fix?: FixP
               <li key={i} className={`${fix ? 'fixable' : ''}${editing ? ' on' : ''}${fix?.sent.has(l) ? ' sent' : ''}`}>
                 <span className="about-hist-line">
                   {l}
-                  {fix && <button className="about-hist-c" data-ui="문장 고칠 점" aria-label={t('이 문장에 의견', 'Comment on this sentence')} data-tip={t('이 문장에 의견', 'Comment on this sentence')}
+                  {fix && <button className="icon-btn sm about-hist-c" data-ui="문장 고칠 점" aria-label={t('이 문장에 의견', 'Comment on this sentence')} data-tip={t('이 문장에 의견', 'Comment on this sentence')}
                     aria-expanded={!!editing} onClick={(e) => { e.stopPropagation(); fix.toggle(at) }}>{Icon.comment}</button>}
                 </span>
                 {editing && <FixBox quote={l} label={t('이 문장에 의견', 'Comment on this sentence')} onSend={(v) => fix.send(at, v)} onClose={() => fix.toggle(at)} />}

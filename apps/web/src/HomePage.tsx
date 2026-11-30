@@ -300,7 +300,7 @@ function Attention({ mark, issues, tasks = 0, edits = 0, records = 0, problems =
   const tip = mark === 'both' ? `${checkTip}\n${updateTip}` : updateTip
   const icon: ReactNode = <>{Icon.sync}{mark === 'both' && <span className="turn-dot am-badge" aria-hidden />}</>
   return sync?.canUpdate && !sync.defaultBranch && onUpdate
-    ? <button className="am-sync" aria-label={tip} title={tip} onClick={(e) => { e.stopPropagation(); onUpdate() }} onKeyDown={(e) => e.stopPropagation()}>{icon}</button>
+    ? <button className="icon-btn sm am-sync" aria-label={tip} title={tip} onClick={(e) => { e.stopPropagation(); onUpdate() }} onKeyDown={(e) => e.stopPropagation()}>{icon}</button>
     : <span className="am-sync" role="img" aria-label={tip} title={tip}>{icon}</span>
 }
 

@@ -38,8 +38,7 @@
 /* 사람 카드 즐겨찾기와 저자 순서 줄 (10/4 16:19) */
 .net-card-wrap { position: relative; display: flex; min-width: 0; }
 .net-card-wrap > .net-card { flex: 1; padding-right: var(--sp-6); }
-.net-star { position: absolute; top: var(--sp-1); right: var(--sp-1); width: 24px; height: 24px; border-radius: var(--r-sm); color: var(--text-3); font-size: var(--fs-md); }
-.net-star:hover { background: var(--bg-hover); color: var(--text); }
+.net-star { position: absolute; top: var(--sp-1); right: var(--sp-1); color: var(--text-3); } /* 크기는 .icon-btn.sm (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
 .net-star.on { color: var(--text-2); }
 .net-authors { margin-top: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-2); }
 .net-authors-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-sm); }
