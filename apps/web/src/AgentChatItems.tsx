@@ -282,6 +282,8 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
       </li>
     )
     case 'error': return <li className="ac-note error-text" data-ui="대화 오류">! {it.text}</li>
+    // 앱이 다시 켜지며 결과 없이 끊긴 명령: 오류가 아니라 옅은 앱 줄 (11/30, 서버 agentInterrupted.ts)
+    case 'interrupted': return <li className="ac-note muted" data-ui="끊긴 명령" title={when}><span className="ac-tool mono">{it.tool}</span><span>{t('앱이 다시 켜지며 이 명령이 끊겼습니다 · 결과 모름', 'This command was cut off when the app restarted · result unknown')} · <code>{it.command}</code></span></li>
     case 'side': return (
       <li className="ac-sideq" data-ui="곁 질문" title={when}>
         <div className="muted ac-hint">{t('곁 질문', 'Side question')} · {it.q}</div>

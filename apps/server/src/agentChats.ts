@@ -20,6 +20,7 @@ export { appEnv } from './appWorktree.js'
 import { autoCustom, autoOf } from '@rw/core'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { nothingChanged, sinceText } from './agentAskRestore.js'
+import { interruptedPrompt } from './agentInterrupted.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { accountEnv, accountForNew, switchAccount } from './claudeAccounts.js'
@@ -165,8 +166,11 @@ export class AgentChats extends AgentChatsRun {
       // 멈춘 차례의 마지막 지시를 함께 넘긴다 (세션을 잃었어도 무엇을 하던 중인지 안다). 줄 선 지시로 남았으면 그것을 읽으니 붙이지 않는다
       const u = (c.pending ?? []).length ? undefined : [...c.items].reverse().find((it) => it.kind === 'user'), q = u?.kind === 'user' && u.text.trim() ? `\n> ${u.text.slice(0, 2000).replace(/\n/g, '\n> ')}` : ''
       const text = t('앱이 다시 켜졌습니다. 멈춘 데서 이어서 해 주세요.', 'The app restarted. Please continue where you stopped.')
+      // 끊긴 명령이 있으면: 결과를 모르니 먼저 상태를 보고, 바꾸는 명령은 그냥 다시 돌리지 않게 (agentInterrupted.ts)
+      const cut = interruptedPrompt(this.cut.get(id) ?? [])
+      this.cut.delete(id)
       try {
-        this.send(id, { text }, q ? text + t(`\n\n멈춘 차례의 마지막 지시:${q}`, `\n\nThe last instruction of the stopped turn:${q}`) : text)
+        this.send(id, { text }, (q ? text + t(`\n\n멈춘 차례의 마지막 지시:${q}`, `\n\nThe last instruction of the stopped turn:${q}`) : text) + cut)
         n++
       } catch { /* 이어 가지 못하면 멈춤 그대로 (사용자가 이어서 지시한다) */ }
     }

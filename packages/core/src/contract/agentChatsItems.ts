@@ -143,6 +143,11 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * context = 마지막 요청의 맥락 크기와 그 모델의 맥락 창
    */
   z.object({ kind: z.literal('result'), at: z.string(), ok: z.boolean(), cost: z.number().optional(), seconds: z.number().optional(), tokens: z.object({ in: z.number(), out: z.number() }).strict().optional(), context: z.object({ used: z.number(), window: z.number(), compactAt: z.number().optional() }).strict().optional() }).strict(),
+  /**
+   * 앱이 다시 켜지며 끊긴 명령 (11/30 피드백 「앱 다시 시작 · 반영 대기」): 돌던 차례의 끝에 결과 없이 남은 명령 하나에 한 줄.
+   * tool = 도구(Bash · app_submit …), command = 명령 머리. 결과는 모른다 (agentInterrupted.ts)
+   */
+  z.object({ kind: z.literal('interrupted'), at: z.string(), tool: z.string(), command: z.string() }).strict(),
   /** crash = Claude Code 프로세스가 비정상으로 끝남 (사용자가 멈춘 것 밖, 11/20). 같은 대화의 이력으로 세어 중앙에게 알린다 */
   z.object({ kind: z.literal('error'), at: z.string(), text: z.string(), crash: z.boolean().optional() }).strict(),
   /** 앞 내용을 요약해 이어 감 (Claude Code의 맥락 줄이기). auto = 맥락이 커져 저절로, before · after = 줄이기 전후 맥락 토큰 */
