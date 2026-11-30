@@ -19,6 +19,7 @@ export const COLOR_ROWS_KO: ColorRow[] = [
   { status: 'none', color: '옅은 회색', name: '증명 작업 없음', meaning: '아직 증명을 붙이지 않은 진술', where: '진술' },
   { token: '--s-progress', color: '파랑', name: '새로 온 것', meaning: '아직 열어 보지 않은 소식 · 처음 보는 항목의 점. 진행과 같은 파랑이지만 진행 중인 것이 나오지 않는 목록에서만 씁니다 (11/23)', where: '알림 종의 새 소식, 네트워킹의 새 논문, 레일 네트워킹 버튼의 새 추천' },
   { token: '--s-blocked', color: '주황', name: '사용자 차례', meaning: '사용자가 답하거나 확인 항목. 에이전트의 답이나 처리를 기다리는 표시는 회색입니다', where: '레일 배지, 홈 확인 필요, 피드백 확인 필요, 기록 화면 맨 위의 내가 답할 것, 라이브러리 점검, 마감 ⚑' },
+  { token: '--s-connected', color: '초록', name: '연결됨', meaning: '이 컴퓨터가 서버로 정한 컴퓨터에 닿아 있음. 서버 연결에만 쓰고, 모름 · 다시 잇는 중 · 오프라인이면 점이 없습니다 (11/30 사용자 결정, 뜻이 있는 색 일곱째)', where: '상단바 서버 아이콘 오른쪽 위 점' },
   { token: '--s-caution', color: '노랑(호박색)', name: '주의', meaning: '지금 답할 것은 아니지만 알아 둘 것: 오래됨 · 다름 · 갈림 · 경고. 주황(내 차례 · 멈춤)과 나눠 씁니다 (11/27)', where: '멈춘 대화, 기기 버전 다름, 단체방 판정 갈림, 오래된 규칙, 동기화 경고, 커밋 안 한 파일 점, PDF 이전 결과, 경고 상자, 옮기지 않은 노트 점 · 작업 현황의 오류 줄 점(11/29)' },
   { token: '--text-2', color: '회색', name: '에이전트 차례·처리 상태', meaning: '에이전트의 답이나 처리를 기다리는 것과 피드백의 처리 상태', where: '질문의 에이전트 대기, 피드백 상태 태그, ✓ 끝남·확인됨' },
   { token: '--primary', color: '검정 (설정의 강조 색)', name: '주 버튼·선택', meaning: '화면에서 가장 중요한 버튼 하나와 지금 고른 것', where: '모든 화면' },
@@ -28,7 +29,7 @@ export const COLOR_ROWS_KO: ColorRow[] = [
   { token: '--banner-bg', color: '노랑', name: '예제 모드', meaning: '개발용 예제 연구를 보고 있음', where: '맨 위 배너' },
 ]
 
-export const SYMBOL_GROUPS_KO = (g: { icons: Record<'pencil' | 'trash' | 'play' | 'share' | 'update' | 'comment' | 'approve' | 'sendBack' | 'memo' | 'feedback' | 'panelLeft' | 'more' | 'reopen' | 'search' | 'plus' | 'x' | 'up' | 'down' | 'todo' | 'ask' | 'send' | 'spark' | 'star' | 'check' | 'unchecked' | 'flag' | 'swap' | 'claude' | 'compose' | 'widen' | 'external', ReactNode> }): { title: string; note: string; rows: SymbolRow[] }[] => [
+export const SYMBOL_GROUPS_KO = (g: { icons: Record<'pencil' | 'trash' | 'play' | 'share' | 'update' | 'comment' | 'approve' | 'sendBack' | 'memo' | 'feedback' | 'panelLeft' | 'more' | 'reopen' | 'search' | 'server' | 'plus' | 'x' | 'up' | 'down' | 'todo' | 'ask' | 'send' | 'spark' | 'star' | 'check' | 'unchecked' | 'flag' | 'swap' | 'claude' | 'compose' | 'widen' | 'external', ReactNode> }): { title: string; note: string; rows: SymbolRow[] }[] => [
   {
     title: '행동', note: '늘 무채색입니다. 한 행동에 이름 하나·기호 하나.',
     rows: [
@@ -51,6 +52,7 @@ export const SYMBOL_GROUPS_KO = (g: { icons: Record<'pencil' | 'trash' | 'play' 
       { mark: <>{g.icons.up}{g.icons.down}</>, name: '순서', meaning: '한 칸 앞·뒤로', where: '내보낼 저자' },
       { mark: g.icons.reopen, name: '다시 열기', meaning: '멈춘 노트를 진행으로, 끝낸 질문을 다시 대기로', where: '작업 패널, 기록' },
       { mark: g.icons.spark, name: '에이전트에게 보내기', meaning: '아직 대화가 없는 질문 · 지시를 설정과 상관없이 지금 이 맥의 Claude에게 보냄. 반짝이는 Claude가 하는 행동에만 씁니다', where: '기록 줄 오른쪽 위' },
+      { mark: g.icons.server, name: '서버 화면 열기', meaning: '서버로 정한 다른 컴퓨터의 화면을 같은 창에서 열기. 닿아 있을 때만 보이고 귀퉁이에 초록 점(연결됨). 닿지 않으면 그 자리에 「오프라인 사본」', where: '상단바 오른쪽 묶음 맨 앞 (서버가 다른 컴퓨터일 때만)' },
       { mark: g.icons.search, name: '검색', meaning: '앱 전체에서 이름으로 찾기 (/ 키)', where: '상단바 오른쪽' },
       { mark: g.icons.widen, name: '넓게 보기', meaning: '좁은 칸에서 보던 것을 앱 안의 넓은 화면으로 열기. 앱 안에서 가는 곳은 보통 대상 이름을 누릅니다', where: '오른쪽 사이드바의 에이전트 대화 · 기록 칸 머리줄, 대화의 고친 곳 (11/30)' },
       { mark: g.icons.external, name: '앱 밖으로', meaning: '브라우저나 다른 앱에서 열기 (상자 밖으로 나가는 화살표). 앱 안에서 가는 곳에는 쓰지 않습니다', where: '대화 기본정보의 PR 옆, 웹 주소 링크 끝 (11/30)' },
@@ -86,6 +88,7 @@ export const COLOR_ROWS_EN: ColorRow[] = [
   { status: 'none', color: 'Light gray', name: 'No proof work', meaning: 'A statement with no proof attached yet', where: 'Statements' },
   { token: '--s-progress', color: 'Blue', name: 'New', meaning: 'The dot on news you have not opened and on items seen for the first time. The same blue as In progress, used only in lists that never show things in progress (11/23)', where: 'New news in the bell, new papers in Networking, new suggestions on the rail\'s Networking button' },
   { token: '--s-blocked', color: 'Orange', name: 'Your turn', meaning: 'Something for you to answer or review. Marks waiting on an agent\'s answer or handling are gray', where: 'Rail badge, Needs review on Home, Needs review in Feedback, what you need to answer at the top of Records, library Check, deadline ⚑' },
+  { token: '--s-connected', color: 'Green', name: 'Connected', meaning: 'This computer reaches the server computer. Used only for the server connection; the dot is gone while not known, reconnecting or offline (user decision 11/30, the seventh meaningful color)', where: 'Dot at the top right of the server icon in the top bar' },
   { token: '--s-caution', color: 'Amber', name: 'Caution', meaning: 'Not for you to answer now, but worth knowing: stale, different, split, or a warning. Kept apart from orange (your turn, blocked) (11/27)', where: 'Stalled conversations, device version differs, split verdicts in the group room, stale rules, sync warnings, uncommitted file dots, previous PDF result, warning boxes, the dot for notes not moved and for error rows on the work board (11/29)' },
   { token: '--text-2', color: 'Gray', name: 'Agent\'s turn and handling state', meaning: 'Things waiting on an agent\'s answer or handling, and feedback handling states', where: 'Questions waiting on an agent, feedback state tags, ✓ done and reviewed' },
   { token: '--primary', color: 'Black (the accent color in Settings)', name: 'Primary button and selection', meaning: 'The single most important button on the screen, and what is selected now', where: 'All screens' },
@@ -95,7 +98,7 @@ export const COLOR_ROWS_EN: ColorRow[] = [
   { token: '--banner-bg', color: 'Yellow', name: 'Sample mode', meaning: 'You are looking at the sample research for development', where: 'Banner at the very top' },
 ]
 
-export const SYMBOL_GROUPS_EN = (g: { icons: Record<'pencil' | 'trash' | 'play' | 'share' | 'update' | 'comment' | 'approve' | 'sendBack' | 'memo' | 'feedback' | 'panelLeft' | 'more' | 'reopen' | 'search' | 'plus' | 'x' | 'up' | 'down' | 'todo' | 'ask' | 'send' | 'spark' | 'star' | 'check' | 'unchecked' | 'flag' | 'swap' | 'claude' | 'compose' | 'widen' | 'external', ReactNode> }): { title: string; note: string; rows: SymbolRow[] }[] => [
+export const SYMBOL_GROUPS_EN = (g: { icons: Record<'pencil' | 'trash' | 'play' | 'share' | 'update' | 'comment' | 'approve' | 'sendBack' | 'memo' | 'feedback' | 'panelLeft' | 'more' | 'reopen' | 'search' | 'server' | 'plus' | 'x' | 'up' | 'down' | 'todo' | 'ask' | 'send' | 'spark' | 'star' | 'check' | 'unchecked' | 'flag' | 'swap' | 'claude' | 'compose' | 'widen' | 'external', ReactNode> }): { title: string; note: string; rows: SymbolRow[] }[] => [
   {
     title: 'Actions', note: 'Always neutral. One name and one symbol per action.',
     rows: [
@@ -118,6 +121,7 @@ export const SYMBOL_GROUPS_EN = (g: { icons: Record<'pencil' | 'trash' | 'play' 
       { mark: <>{g.icons.up}{g.icons.down}</>, name: 'Order', meaning: 'Move one place up or down', where: 'Authors to export' },
       { mark: g.icons.reopen, name: 'Reopen', meaning: 'A blocked note back to In progress, a finished question back to waiting', where: 'Work panel, Records' },
       { mark: g.icons.spark, name: 'Send to agent', meaning: 'Send a question or instruction with no conversation yet to Claude on this Mac now, whatever the setting. Sparkles are used only for things Claude does', where: 'Top right of a record row' },
+      { mark: g.icons.server, name: 'Open server screen', meaning: 'Open the screen of the other computer set as the server, in the same window. Shown only while it is reachable, with a green dot (connected) on its corner; out of reach, "Offline copy" shows there instead', where: 'Front of the top bar\'s right group (only when the server is another computer)' },
       { mark: g.icons.search, name: 'Search', meaning: 'Find by name across the whole app (/ key)', where: 'Right of the top bar' },
       { mark: g.icons.widen, name: 'Open wide', meaning: 'Open what a narrow pane shows on a wider screen inside the app. To go somewhere inside the app you usually click its name', where: 'Header of the agent conversation and Records panes in the right sidebar, a conversation\'s edits (11/30)' },
       { mark: g.icons.external, name: 'Leave the app', meaning: 'Open in the browser or another app (an arrow leaving a box). Never used for places inside the app', where: 'Next to the PR in a conversation\'s basic info, at the end of web links (11/30)' },

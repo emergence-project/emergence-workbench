@@ -1,0 +1,6 @@
+/* 상단바의 연결 표시 (ServerLink.tsx, 11/30 저장 · 서버 1단계): 서버 아이콘의 초록 점, 「오프라인 사본」 태그와 서버 화면의 「이 컴퓨터로」 */
+.topbar .tb-server { position: relative; }
+/* 연결됨 점 (11/30 사용자 결정 9e C): 레일 새 소식 점(.rail-new)과 같은 크기 · 둘레 고리, 색만 --s-connected */
+.topbar .tb-server-dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--s-connected); box-shadow: 0 0 0 2px var(--bg); pointer-events: none; }
+.topbar .tb-offline { margin-right: 0; cursor: default; white-space: nowrap; }
+.topbar .tb-home { white-space: nowrap; }

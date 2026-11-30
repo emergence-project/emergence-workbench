@@ -10,7 +10,7 @@ import type { ProjectColor, ProjectKind, ProjectState } from '@rw/core/contract/
  * 연구 저장소 경로는 기기마다 다르므로 git 저장소가 아니라 여기에 둔다.
  */
 /** load()가 읽어 AppConfig로 옮기는 키. latex는 예전 서식 하나(latexTemplates로 옮김). 이 밖의 키는 저장할 때 그대로 둔다 */
-export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins'])
+export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins', 'openServer'])
 
 export interface AppConfig {
   engine: Engine
@@ -37,6 +37,8 @@ export interface AppConfig {
   sync: Partial<SyncSettings>
   /** 설정 › 기능에서 설치 · 제거한 내장 플러그인 (11/27, 컴퓨터마다). 없는 id는 이름표의 기본값 */
   plugins?: PluginStates
+  /** 설정 › 기기 관리 「닿으면 서버 화면으로 열기」 (1단계, 11/30, 이 컴퓨터의 역할). 없으면 끔 */
+  openServer?: true
   /** LaTeX 서식 모음 (article·PRL·beamer …). 서식마다 문서 종류 줄, 공통 줄, 패키지 */
   latexTemplates: LatexTemplate[]
   /** 내보낼 때 쓰는 서식의 id */

@@ -7,7 +7,7 @@ import WebSocket from 'ws'
 import { ChatList as ChatListShape, type ChatList, type ChatRow } from '@rw/core/contract/agentChats'
 import * as C from '@rw/core/contract/devices'
 import { SHARED_CONTRACT, contractGap } from '@rw/core/contract/sharedVersion'
-import { replies } from '../contract.js'
+import { parseBody, replies } from '../contract.js'
 import { machineName } from '../backup.js'
 import { DEVICE_KEY_HEADER, readServerConfig, type ServerConfig } from '../deviceServer.js'
 import { remoteServer } from '../serverRelay.js'
@@ -63,16 +63,40 @@ export interface ChatPlaceDeps {
   /** 다른 컴퓨터에 닿는 방법 (시험에서 바꾼다) */
   fetch?: typeof fetch
   socket?: (url: string, headers: Record<string, string>) => { on(ev: string, fn: (...a: unknown[]) => void): void; close(): void }
+  /** 앱 서버가 켜진 뒤 첫 연결까지, 끊긴 뒤 다시 잇기까지, 「다시 잇는 중」으로 보는 동안 (시험에서 줄인다) */
+  firstConnect?: number
+  retryMs?: number
+  graceMs?: number
+}
+
+/** 이어졌던 서버 알림이 끊긴 뒤 다시 잇기까지 */
+export const RETRY_MS = 5_000
+/** 끊긴 뒤 이만큼은 「다시 잇는 중」으로 보고 「오프라인 사본」을 보이지 않는다 (9d 추천안, 사용자 결정 대기) */
+export const RECONNECT_GRACE_MS = 60_000
+
+/**
+ * 서버 화면이 다른 컴퓨터의 창에서 열리는가 (9c 추천안, 사용자 결정 대기): 서버의 첫 화면(`/`)을 열쇠 없이 한 번 물어 200이면 예.
+ * 서버 맥이 설치판(열쇠 문, appKey.ts)이면 401이라 아니오: 그때는 상단바에 서버 화면 열기를 보이지 않는다
+ */
+export async function serverPageOpens(url: string, doFetch: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const r = await doFetch(`${url}/`, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(10_000) })
+    await r.arrayBuffer().catch(() => undefined)
+    return r.status === 200
+  } catch { return false }
 }
 
 /**
  * app.ts에서 라우트보다 먼저 건다 (preHandler가 모든 라우트에 걸리게).
  * 서버 쪽에서는 따로 할 일이 없다: 넘어온 요청은 기기 열쇠로 들어와(appKey.ts) 평소 라우트가 받는다
  */
-export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 'opts' | 'broadcast' | 'serverContract'>, deps: ChatPlaceDeps = {}): void {
+export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 'opts' | 'broadcast' | 'serverContract' | 'registry'>, deps: ChatPlaceDeps = {}): void {
   const { opts, broadcast } = ctx
   const doFetch = deps.fetch ?? fetch
-  const openSocket = deps.socket ?? ((url: string, headers: Record<string, string>) => new WebSocket(url, { headers }))
+  // 잇기 한도 10초 (11/30 재검토): 서버 맥이 잠들어 패킷이 버려지면 OS 한도(~75초)까지 「모름」으로 남았다
+  const openSocket = deps.socket ?? ((url: string, headers: Record<string, string>) => new WebSocket(url, { headers, handshakeTimeout: 10_000 }))
+  const retryMs = deps.retryMs ?? RETRY_MS
+  const graceMs = deps.graceMs ?? RECONNECT_GRACE_MS
   const dirs = () => [opts.backup?.dir, opts.personalDir]
   let live = false
   let error: string | undefined
@@ -134,17 +158,39 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
   // 서버의 대화 알림을 받아 이 컴퓨터 화면에 다시 알린다 (끊기면 1분 안에 다시 잇는다)
   let sock: ReturnType<typeof openSocket> | null = null
   let sockFor: string | null = null
+  // 연결 표시 (1단계, 11/30 검토): 지금 서버로 첫 연결 시도가 끝났는가(checkedFor), 한 번이라도 이어졌는가(everLive),
+  // 이어졌다가 끊긴 때(downAt). 앱 서버가 막 켜져 아직 모를 때 「오프라인 사본」을 보이거나 「닿으면 서버 화면」을 놓치지 않게
+  let checkedFor: string | null = null
+  let everLive = false
+  let downAt: number | null = null
+  let stopped = false
+  /** 서버 화면이 열쇠 없이 열리는가 (주소마다, 서버에 닿을 때 다시 본다) */
+  const pageOk = new Map<string, boolean>()
+  const checkPage = (url: string) => { void serverPageOpens(url, doFetch).then((ok) => { pageOk.set(url, ok) }) }
   const close = () => { live = false; sockFor = null; const s = sock; sock = null; try { s?.close() } catch { /* 이미 닫힘 */ } }
   const connect = () => {
+    if (stopped) return
     const cfg = remote()
     const key = cfg ? `${cfg.url} ${cfg.secret}` : null
     if (key === sockFor && sock) return
+    // 다른 서버로 바뀌면 처음부터 다시 따진다
+    if (key !== checkedFor) { checkedFor = null; everLive = false; downAt = null }
     close()
     if (!cfg || !key) return
     sockFor = key
-    const s = openSocket(`${cfg.url.replace(/^http/, 'ws')}/api/events`, { [DEVICE_KEY_HEADER]: cfg.secret })
+    let s: ReturnType<typeof openSocket>
+    try { s = openSocket(`${cfg.url.replace(/^http/, 'ws')}/api/events`, { [DEVICE_KEY_HEADER]: cfg.secret }) } catch (e) {
+      // 잇기를 시작하지도 못함(주소가 잘못됨 등): 닿지 않는 것으로 알고 다음 차례에 다시 (11/30 재검토: 그러지 않으면 영원히 「모름」)
+      sockFor = null; live = false; checkedFor = key
+      error = e instanceof Error ? e.message : String(e)
+      return
+    }
     sock = s
-    s.on('open', () => { if (sock === s) { live = true; error = undefined } })
+    s.on('open', () => {
+      if (sock !== s) return
+      live = true; error = undefined; checkedFor = key; everLive = true; downAt = null
+      checkPage(cfg.url)
+    })
     s.on('message', (data: unknown) => {
       try {
         const e = relayed(JSON.parse(String(data)))
@@ -152,22 +198,43 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
       } catch { /* 모르는 글은 버린다 */ }
     })
     s.on('error', (err: unknown) => { if (sock === s) error = err instanceof Error ? err.message : String(err) })
-    s.on('close', () => { if (sock === s) { sock = null; live = false; sockFor = null } })
+    s.on('close', () => {
+      if (sock !== s) return
+      sock = null; live = false; sockFor = null; checkedFor = key
+      if (everLive && downAt === null) downAt = Date.now()
+      // 이어져 있다가 끊겼으면 1분을 기다리지 않고 곧 다시 잇는다 (서버가 다시 시작할 때). 끊긴 지 graceMs가 지나면 60초 주기(repeat)에만 맡긴다
+      if (downAt !== null && Date.now() - downAt < graceMs) setTimeout(connect, retryMs).unref()
+    })
   }
-  if (!opts.sandbox) repeat(app, { first: 3_000, every: 60_000, run: async () => connect() })
-  app.addHook('onClose', async () => close())
+  if (!opts.sandbox) repeat(app, { first: deps.firstConnect ?? 3_000, every: 60_000, run: async () => { connect(); const r = remote(); if (r && live) checkPage(r.url) } })
+  app.addHook('onClose', async () => { stopped = true; close() })
 
   const view = (): C.ChatPlace => {
-    if (opts.sandbox) return { server: { machine: 'studio', label: 'Mac Studio', this: true }, remote: false, live: false }
+    // 예제 모드: 이 컴퓨터가 서버라 상단바에 연결 표시가 없다
+    if (opts.sandbox) return { server: { machine: 'studio', label: 'Mac Studio', this: true }, remote: false, live: false, checked: true, open: ctx.registry.openServer }
     const cfg = readServerConfig(dirs())
     const r = remote()
     const g = r ? gap() : null
+    const isLive = !!r && live
+    const ok = r ? pageOk.get(r.url) : undefined
+    const key = r ? `${r.url} ${r.secret}` : null
     return {
       server: cfg ? { machine: cfg.machine, ...(cfg.label && { label: cfg.label }), this: cfg.machine === machineName() } : null,
-      remote: !!r, live: !!r && live,
+      remote: !!r, live: isLive,
       ...(r && error && { error }),
       ...(g && { readOnly: g }),
+      // 첫 연결 시도가 끝났고, 닿았으면 서버 화면이 열리는지도 알 때
+      checked: !r || (checkedFor === key && (!isLive || ok !== undefined)),
+      ...(r && !isLive && downAt !== null && Date.now() - downAt < graceMs && { reconnecting: true }),
+      // 1단계 「서버에서 열기」 (11/30): 상단바 버튼과 데스크톱 창(main.rs home_server_url)이 이 주소를 연다. 열쇠 없이 열리는 서버일 때만
+      ...(r && ok === true && { url: r.url }),
+      open: ctx.registry.openServer,
     }
   }
   app.get('/api/chat-place', replies(C.ChatPlace), async (): Promise<C.ChatPlace> => view())
+  /** 설정 › 기기 관리 「닿으면 서버 화면으로 열기」: 이 컴퓨터의 config.yaml에만 */
+  app.put('/api/chat-place/open', replies(C.ChatPlace), async (req): Promise<C.ChatPlace> => {
+    ctx.registry.setOpenServer(parseBody(C.ChatPlaceOpenBody, req.body).on)
+    return view()
+  })
 }

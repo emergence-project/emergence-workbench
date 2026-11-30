@@ -70,6 +70,8 @@ export const Icon = {
   branch: <svg viewBox="0 0 24 24"><circle cx="7" cy="5.5" r="2" /><circle cx="7" cy="18.5" r="2" /><circle cx="17" cy="8" r="2" /><path d="M7 7.5v9M17 10c0 4-10 2.5-10 6.5" /></svg>,
   cloud: <svg viewBox="0 0 24 24"><path d="M7.5 18.5h9.5a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 9.6a4.5 4.5 0 0 0 .5 8.9z" /></svg>,
   drive: <svg viewBox="0 0 24 24"><path d="M9 4.5h6l6 10.5-3 5H6l-3-5z" /><path d="M9 4.5l6 10.5H3M15 4.5L9 15M6 20l3-5M18 20l-3-5" /></svg>,
+  /** 서버 (11/30 1단계 「서버 화면 열기」): 서버 상자 두 칸과 불 (구름은 iCloud가 쓴다) */
+  server: <svg viewBox="0 0 24 24"><rect x="4" y="4.5" width="16" height="6.5" rx="1.5" /><rect x="4" y="13" width="16" height="6.5" rx="1.5" /><path d="M7.5 7.75h.01M7.5 16.25h.01M11 7.75h5.5M11 16.25h5.5" /></svg>,
   figures: <svg viewBox="0 0 24 24"><circle cx="8.5" cy="8.5" r="4" /><path d="M15.5 11l5 8.5h-10z" /><path d="M3.5 19.5h6" /></svg>,
   image: <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="M5 17l4.5-4.5 3.5 3.5 2.5-2.5L19 17" /></svg>,
   slides: <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="11" rx="1.5" /><path d="M12 16v3.5M8.5 19.5h7" /></svg>,

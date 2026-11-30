@@ -5,16 +5,17 @@
 //   켤 때마다 빈 포트와 열쇠를 새로 만들어 서버에 넘기고(RW_PORT · RW_KEY), 서버는 열쇠 없는 요청을 받지 않는다(apps/server/src/appKey.ts).
 //   그래서 같은 컴퓨터의 다른 사용자 계정이 켜 둔 앱이나 이 포트를 먼저 잡은 프로그램을 내 창이 열지 않는다(11/8 점검).
 // 창은 먼저 loading/index.html을 띄워 서버가 답할 때까지 기다린 뒤 서버 화면으로 넘어간다(묶은 서버면 /__open으로 열쇠를 건네고).
-// 서버 밖 주소(논문 링크, GitHub 등)는 창 안에서도, 새 창으로도 열지 않고 기본 브라우저로 보낸다.
+// 서버 밖 주소(논문 링크, GitHub 등)는 창 안에서도, 새 창으로도 열지 않고 기본 브라우저로 보낸다. 다만 설정 › 기기 관리에서 서버로 정한 다른 컴퓨터의 화면은 창 안에서 연다(11/30 「서버에서 열기」).
 // 창 크기 · 자리는 window-state가, 마지막에 보던 화면은 last-url 파일이 기억한다. 메뉴는 맥 표준 메뉴에 설정 · 업데이트 · 새로 고침을 더한 것.
 // 윈도우: 서비스가 없어 늘 묶은 서버를 쓴다(node/node.exe, 콘솔 창 없이). 메뉴는 파일 · 보기 둘(편집 단축키는 창이 스스로 처리한다).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 #[cfg(target_os = "macos")]
 use tauri::menu::AboutMetadata;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -58,10 +59,12 @@ fn new_key() -> Option<String> {
 fn stays_inside(url: &Url, port: u16) -> bool {
     match url.scheme() {
         "tauri" | "asset" | "about" | "data" | "blob" => true,
-        "http" | "https" => {
-            let local = matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "tauri.localhost"));
-            local && (url.port_or_known_default() == Some(port) || url.host_str() == Some("tauri.localhost"))
-        }
+        "http" | "https" => match url.host_str() {
+            Some("127.0.0.1" | "localhost") => url.port_or_known_default() == Some(port),
+            // 윈도우의 앱 안 파일(http://tauri.localhost): 기본 포트만 (11/30 검토: 다른 포트의 tauri.localhost는 앱 안 파일이 아니다)
+            Some("tauri.localhost") => url.port().is_none(),
+            _ => false,
+        },
         _ => false,
     }
 }
@@ -108,13 +111,111 @@ fn resume_script(app: &AppHandle, port: u16, key: Option<&str>) -> String {
     let last = last_url_file(app)
         .and_then(|f| std::fs::read_to_string(f).ok())
         .and_then(|s| stored_resume(&s));
+    resume_js(&server_url(port), key, last.as_deref())
+}
+
+/// 창의 모든 쪽에 넣는 스크립트. 열쇠와 이어 볼 화면은 여는 중 쪽(앱 안 파일, 출처 tauri://localhost · http://tauri.localhost)에서만 넣는다:
+/// 창 안에 서버 화면(다른 컴퓨터, 1단계 「서버에서 열기」)이 뜨면 그 쪽의 스크립트가 이 컴퓨터 앱 서버의 열쇠를 읽지 못하게 (11/30).
+/// 이 컴퓨터 앱 서버 주소(__rwServer)는 비밀이 아니고, 서버 화면이 「이 컴퓨터로」 돌아올 때 쓴다
+fn resume_js(server: &str, key: Option<&str>, last: Option<&str>) -> String {
     let js = |v: Option<&str>| v.map(|u| format!("{u:?}")).unwrap_or_else(|| "null".into());
     format!(
-        "window.__rwServer = {:?}; window.__rwKey = {}; window.__rwResume = {};",
-        server_url(port),
+        "window.__rwServer = {server:?}; if (location.origin === 'tauri://localhost' || location.origin === 'http://tauri.localhost') {{ window.__rwKey = {}; window.__rwResume = {}; }}",
         js(key),
-        js(last.as_deref())
+        js(last)
     )
+}
+
+/// 서버 화면의 주소 (1단계 「서버에서 열기」, 11/30): 이 컴퓨터 앱 서버의 GET /api/chat-place가 알려 주는 `url`.
+/// 서버를 정하지 않았거나 이 컴퓨터가 서버이거나, 서버 화면이 열쇠 없이 열리지 않거나, 앱 서버가 답하지 않으면 None.
+/// 주소는 코드에 박지 않는다(배포 계약): 설정 › 기기 관리에서 정한 서버(개인 저장소 _settings/server.yaml)를 앱 서버가 읽는다
+fn read_server_page(port: u16, key: Option<&str>) -> Option<String> {
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let mut s = TcpStream::connect_timeout(&addr, Duration::from_millis(300)).ok()?;
+    s.set_read_timeout(Some(Duration::from_millis(1500))).ok()?;
+    let key = key.map(|k| format!("x-rw-key: {k}\r\n")).unwrap_or_default();
+    // HTTP/1.0: 답이 조각(chunked) 없이 오고, 다 보낸 뒤 닫힌다
+    write!(s, "GET /api/chat-place HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nAccept: application/json\r\n{key}\r\n").ok()?;
+    let mut res = String::new();
+    s.take(256 * 1024).read_to_string(&mut res).ok()?;
+    let (head, body) = res.split_once("\r\n\r\n")?;
+    if head.split(' ').nth(1) != Some("200") {
+        return None;
+    }
+    json_text(body, "url")
+}
+
+/// 미리 읽어 둔 서버 화면 주소 (11/30 검토: 창의 이동 판단은 UI 스레드에서 돌므로 링크마다 앱 서버에 묻지 않는다)
+static SERVER_PAGE: Mutex<Option<String>> = Mutex::new(None);
+/// 미리 읽는 간격
+const SERVER_PAGE_EVERY: Duration = Duration::from_secs(3);
+
+/// 뒤에서 서버 화면 주소를 몇 초마다 읽어 둔다 (창이 열려 있는 동안)
+fn watch_server_page(port: u16, key: Option<String>) {
+    std::thread::spawn(move || loop {
+        let url = read_server_page(port, key.as_deref());
+        if let Ok(mut v) = SERVER_PAGE.lock() {
+            *v = url;
+        }
+        std::thread::sleep(SERVER_PAGE_EVERY);
+    });
+}
+
+fn server_page() -> Option<String> {
+    SERVER_PAGE.lock().ok().and_then(|v| v.clone())
+}
+
+/// JSON 글에서 글 칸 하나를 꺼낸다 (`"name":"값"`, 이스케이프가 없는 값만: 주소에는 없다)
+fn json_text(body: &str, name: &str) -> Option<String> {
+    let start = body.find(&format!("\"{name}\":\""))? + name.len() + 4;
+    let rest = &body[start..];
+    let v = &rest[..rest.find('"')?];
+    (!v.contains('\\')).then(|| v.to_string())
+}
+
+/// 창 안에서 열어도 되는 서버 화면인가: https이고 서버 주소와 출처(scheme · 호스트 · 포트)가 같다. 서버 주소가 없으면 아니다
+fn is_server_page(url: &Url, server: Option<&str>) -> bool {
+    let Some(s) = server.and_then(|s| Url::parse(s).ok()) else { return false };
+    url.scheme() == "https" && s.scheme() == "https" && url.origin() == s.origin()
+}
+
+/// 창 안 이동을 받는가: 여는 중 쪽 · 이 컴퓨터 앱 서버, 또는 서버 화면
+fn may_navigate(url: &Url) -> bool {
+    stays_inside(url, server_port()) || allows_server_page(url, server_page(), fresh_server_page)
+}
+
+/// 마지막으로 이동 판단에서 앱 서버에 다시 물은 때 (11/30 3차 검토: 바깥 https 링크마다 묻지 않게 간격을 둔다)
+static LAST_FRESH: Mutex<Option<Instant>> = Mutex::new(None);
+/// 이동 판단에서 다시 묻는 최소 간격
+const FRESH_EVERY: Duration = Duration::from_secs(2);
+
+/// 이동 판단에서 앱 서버에 한 번 다시 묻는다. 간격 안이면 묻지 않고, 읽기에 실패하면 읽어 둔 값을 지우지 않는다
+fn fresh_server_page() -> Option<String> {
+    {
+        let mut last = LAST_FRESH.lock().ok()?;
+        if last.is_some_and(|t| t.elapsed() < FRESH_EVERY) {
+            return None;
+        }
+        *last = Some(Instant::now());
+    }
+    let s = SERVER.get()?;
+    let fresh = read_server_page(s.port, s.key.as_deref());
+    if fresh.is_some() {
+        if let Ok(mut v) = SERVER_PAGE.lock() {
+            v.clone_from(&fresh);
+        }
+    }
+    fresh
+}
+
+/// 서버 화면으로의 이동인가. 읽어 둔 값과 맞으면 바로 예. https인데 맞지 않으면(읽어 둔 값이 아직 없거나 낡음) 앱 서버에 한 번 다시 물어 본다
+/// (11/30 재검토: 화면은 2.5초마다 묻고 뒤 스레드는 3초마다 읽어, 주소가 막 생긴 때 누르면 서버 화면이 기본 브라우저로 갔다).
+/// 다시 묻는 것은 이 컴퓨터 안(127.0.0.1)이고 한도가 있다(잇기 300ms, 읽기 1.5초). http 등 다른 주소는 묻지 않는다
+fn allows_server_page(url: &Url, cached: Option<String>, fresh: impl FnOnce() -> Option<String>) -> bool {
+    if url.scheme() != "https" {
+        return false;
+    }
+    is_server_page(url, cached.as_deref()) || is_server_page(url, fresh().as_deref())
 }
 
 fn remember_page(window: &WebviewWindow) {
@@ -399,6 +500,7 @@ fn main() {
             };
             let standalone = bundled.is_some();
             let script = resume_script(app.handle(), server.port, server.key.as_deref());
+            watch_server_page(server.port, server.key.clone());
             let _ = SERVER.set(server);
             app.manage(BundledServer(Mutex::new(bundled)));
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
@@ -409,8 +511,10 @@ fn main() {
                 // 창 밖에서 끌어 온 파일(Finder · 스크린샷 썸네일)을 Tauri가 가로채지 않고 웹 화면의 drop으로 넘긴다.
                 // 켜 두면 웹 화면의 dataTransfer.files가 비어 대화 입력란 · 그림 · 자료 · 논문에 끌어 놓기가 되지 않았다 (11/20)
                 .disable_drag_drop_handler()
+                // 서버 화면(설정 › 기기 관리에서 서버로 정한 다른 컴퓨터)도 창 안에서 연다 (1단계 「서버에서 열기」, 11/30).
+                // 새 창으로 여는 링크(on_new_window)는 지금처럼 기본 브라우저로 보낸다: 서버 화면의 PDF 등은 브라우저에서 열린다(의도)
                 .on_navigation(|url| {
-                    if stays_inside(url, server_port()) {
+                    if may_navigate(url) {
                         return true;
                     }
                     open_outside(url);
@@ -523,6 +627,116 @@ mod tests {
         assert_eq!(menu_script("update", 51234).as_deref(), Some("location.href = \"http://127.0.0.1:51234/#/settings/sync\""));
         assert_eq!(menu_script("reload", 51234).as_deref(), Some("location.reload()"));
         assert_eq!(menu_script("quit", 51234), None);
+    }
+
+    #[test]
+    fn key_only_on_the_loading_page() {
+        let js = resume_js("http://127.0.0.1:51234/", Some("secret"), Some("/#/r/x"));
+        let (before, guarded) = js.split_once("if (").unwrap();
+        assert_eq!(before, "window.__rwServer = \"http://127.0.0.1:51234/\"; ");
+        assert!(guarded.starts_with("location.origin === 'tauri://localhost' || location.origin === 'http://tauri.localhost') {"));
+        assert!(guarded.contains("window.__rwKey = \"secret\"") && guarded.contains("window.__rwResume = \"/#/r/x\""));
+        assert!(resume_js("http://127.0.0.1:5174/", None, None).contains("window.__rwKey = null; window.__rwResume = null;"));
+    }
+
+    #[test]
+    fn server_page_only_same_https_origin() {
+        let s = Some("https://mini.example-tailnet.ts.net");
+        let ok = |u: &str, s: Option<&str>| is_server_page(&Url::parse(u).unwrap(), s);
+        assert!(ok("https://mini.example-tailnet.ts.net/", s));
+        assert!(ok("https://mini.example-tailnet.ts.net/#/settings", s));
+        // 주소 꼴이 달라도 같은 출처: 대문자 호스트, :443을 적은 것
+        assert!(ok("https://MINI.Example-Tailnet.ts.net/", s));
+        assert!(ok("https://mini.example-tailnet.ts.net:443/#/", s));
+        for u in [
+            "https://other.example-tailnet.ts.net/",
+            "http://mini.example-tailnet.ts.net/",
+            "https://mini.example-tailnet.ts.net:8443/",
+            "https://arxiv.org/",
+            // 사용자 이름 자리에 서버 이름을 넣은 다른 곳
+            "https://mini.example-tailnet.ts.net@evil.example/",
+            "https://mini.example-tailnet.ts.net.evil.example/",
+        ] {
+            assert!(!ok(u, s), "{u}");
+        }
+        assert!(!ok("https://mini.example-tailnet.ts.net/", None));
+        assert!(!ok("http://mini.example-tailnet.ts.net/", Some("http://mini.example-tailnet.ts.net")));
+    }
+
+    #[test]
+    fn server_page_before_the_first_read() {
+        let server = "https://mini.example-tailnet.ts.net";
+        let to = Url::parse("https://mini.example-tailnet.ts.net/").unwrap();
+        // 읽어 둔 값이 아직 없을 때 서버 출처로의 이동: 앱 서버에 한 번 다시 물어 받는다
+        let asked = std::cell::Cell::new(0);
+        assert!(allows_server_page(&to, None, || { asked.set(asked.get() + 1); Some(server.into()) }));
+        assert_eq!(asked.get(), 1);
+        // 실제 가짜 앱 서버로: 읽어 둔 값 없음 → 다시 읽어 받음
+        let port = fake_server("HTTP/1.1 200 OK\r\n\r\n{\"remote\":true,\"live\":true,\"checked\":true,\"url\":\"https://mini.example-tailnet.ts.net\",\"open\":false}");
+        assert!(allows_server_page(&to, None, || read_server_page(port, None)));
+        // 읽어 둔 값과 맞으면 묻지 않는다
+        assert!(allows_server_page(&to, Some(server.into()), || panic!("asked again")));
+        // 다시 물어도 서버가 아니면(바깥 https 링크) 아니다
+        assert!(!allows_server_page(&Url::parse("https://arxiv.org/abs/1").unwrap(), Some(server.into()), || Some(server.into())));
+        assert!(!allows_server_page(&to, None, || None));
+        // https가 아니면 묻지도 않는다
+        assert!(!allows_server_page(&Url::parse("http://mini.example-tailnet.ts.net/").unwrap(), None, || panic!("asked for http")));
+    }
+
+    #[test]
+    fn app_files_only_on_the_default_port() {
+        assert!(stays_inside(&Url::parse("http://tauri.localhost/index.html").unwrap(), 51234));
+        for u in ["http://tauri.localhost:51234/", "http://tauri.localhost:8080/index.html", "https://tauri.localhost:9/"] {
+            assert!(!stays_inside(&Url::parse(u).unwrap(), 51234), "{u}");
+        }
+    }
+
+    /// 한 번만 답하는 가짜 앱 서버 (보낸 글을 그대로 쓰고 닫는다)
+    fn fake_server(reply: &'static str) -> u16 {
+        let l = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            if let Ok((mut s, _)) = l.accept() {
+                // 요청을 끝까지 읽고 답한다 (덜 읽은 채 닫으면 연결이 끊김으로 끝난다)
+                let (mut got, mut buf) = (Vec::new(), [0u8; 1024]);
+                while !got.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match s.read(&mut buf) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => got.extend_from_slice(&buf[..n]),
+                    }
+                }
+                let _ = s.write_all(reply.as_bytes());
+                let _ = s.shutdown(std::net::Shutdown::Write);
+            }
+        });
+        port
+    }
+
+    #[test]
+    fn reads_the_server_page_from_the_app_server() {
+        let ok = fake_server("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{\"remote\":true,\"live\":true,\"checked\":true,\"url\":\"https://mini.example-tailnet.ts.net\",\"open\":false}");
+        assert_eq!(read_server_page(ok, Some("k")).as_deref(), Some("https://mini.example-tailnet.ts.net"));
+        // 200이 아님 (열쇠 없음 등)
+        let denied = fake_server("HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\n\r\n{\"url\":\"https://mini.example-tailnet.ts.net\"}");
+        assert_eq!(read_server_page(denied, None), None);
+        // 잘린 답: 머리가 끝나지 않음, 글이 끝나지 않음
+        let cut_head = fake_server("HTTP/1.1 200 OK\r\nContent-Type: application/js");
+        assert_eq!(read_server_page(cut_head, None), None);
+        let cut_body = fake_server("HTTP/1.1 200 OK\r\n\r\n{\"url\":\"https://mini.example-tai");
+        assert_eq!(read_server_page(cut_body, None), None);
+        // 서버 화면 주소가 없음 (서버가 없거나 이 컴퓨터가 서버)
+        let none = fake_server("HTTP/1.1 200 OK\r\n\r\n{\"remote\":false,\"live\":false,\"checked\":true,\"open\":false}");
+        assert_eq!(read_server_page(none, None), None);
+        // 앱 서버가 없음
+        assert_eq!(read_server_page(free_port().unwrap(), None), None);
+    }
+
+    #[test]
+    fn reads_the_server_address_from_json() {
+        let body = r#"{"server":{"machine":"mini","this":false},"remote":true,"live":true,"url":"https://mini.example-tailnet.ts.net","open":false}"#;
+        assert_eq!(json_text(body, "url").as_deref(), Some("https://mini.example-tailnet.ts.net"));
+        assert_eq!(json_text(r#"{"remote":false,"live":false}"#, "url"), None);
+        assert_eq!(json_text(r#"{"url":"https://a\"b"}"#, "url"), None);
     }
 
     #[test]
