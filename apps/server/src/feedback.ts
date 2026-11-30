@@ -4,9 +4,10 @@ import path from 'node:path'
 import YAML from 'yaml'
 import { localDate, localTime, writeAtomic } from './fsutil.js'
 import { importedDayFiles } from './feedbackBundle.js'
+import { CENTRAL_LINE, dayBlocks, META_LABELS } from './feedbackDay.js'
 import { t } from './i18n.js'
 import { readMockups, readReplies, readRevisions } from './feedbackMockups.js'
-import { agentTurns, asksUser, stamp as coreStamp } from '@rw/core'
+import { agentTurns, asksUser, centralUnconfirmed, stamp as coreStamp, withCentralAsk } from '@rw/core'
 import { FEEDBACK_KINDS, FEEDBACK_STATES, FEEDBACK_VERDICTS, type FeedbackComment, type FeedbackEntry, type FeedbackItem as FeedbackListItem, type FeedbackKind, type FeedbackMiss, type FeedbackPickableKind, type FeedbackPublished as PublishResult, type FeedbackReview, type FeedbackState, type FeedbackStatus, type FeedbackVerdict, type FeedbackVerdictEntry } from '@rw/core/contract/feedback'
 export { publishFeedback, unpublishedFeedback, changedEntries, PublishError, feedbackAccount, adoptLocalFeedback } from './feedbackPublish.js'
 
@@ -21,6 +22,9 @@ export { publishFeedback, unpublishedFeedback, changedEntries, PublishError, fee
  *   - 앱 버전: 1f48fb4
  *
  *   칩이 너무 작다
+ *
+ * 중앙 대화가 사용자의 말로 남긴 항목(MCP feedback_add, 11/30)은 정보 줄 끝에 `- 남긴 이: 중앙 대화`가 붙는다 (by: central).
+ * 이 줄은 서버만 적는다(appendFeedback의 by): 사용자 · 에이전트의 글 속 같은 꼴의 줄은 아래 escapeFeedbackText가 글로 남긴다
  */
 /** 피드백 모드는 등록 전에 수정 · 질문 · 제안을 고른다 (10/9: 질문을 요청으로 읽는 일을 막으려고). 처리할 때 status.yaml의 kind에 종류를 적을 수 있다. 디자인 · 버그 · 기능은 이전 기록, 미분류는 10/9 전 기록과 소개의 피드백 */
 export { FEEDBACK_KINDS, FEEDBACK_MISSES, FEEDBACK_STATES, FEEDBACK_VERDICTS } from '@rw/core/contract/feedback'
@@ -46,22 +50,22 @@ export interface FeedbackInput {
 const IMAGE = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/
 const MAX_PICTURE = 4 * 1024 * 1024
 
-const HEADING = new RegExp(`^## (\\d{2}:\\d{2}) · (${FEEDBACK_KINDS.join('|')}) · (.+)$`)
-/** 항목 머리 아래 정보 줄 (appendFeedback이 쓰는 순서: 화면 · 노트 · 가리킨 글자 · 창 · 앱 버전 · 그림). 읽기와 고치기가 같은 표를 본다 */
-const META_LINE = /^- (화면|노트|가리킨 글자|창|앱 버전|그림): (.*)$/
+// 머리 줄 · 정보 줄을 읽는 규칙은 feedbackDay.ts 한 곳 (읽기 · 고치기 · 관리자에게 보내기가 같은 규칙을 쓴다)
+export { CENTRAL_LINE } from './feedbackDay.js'
 const oneLine = (s: string, max: number) => s.replace(/\s+/g, ' ').trim().slice(0, max)
 /**
  * 글 안의 줄이 항목 머리(`## HH:MM · `)나 정보 줄(`- 화면: ` 등)로 시작하면 파일에 적을 때 그 줄 앞에 `\`를 하나 붙이고, 읽을 때 하나 뗀다
  * (11/30 검토: 글 속 그런 줄이 새 항목이나 정보 칸으로 읽혀, 남긴 적 없는 항목 · 유형이 생길 수 있었다. docs/feedback/README.md 3절).
  * 이미 `\`로 시작하는 같은 꼴의 줄에도 하나 더 붙여 읽으면 그대로 돌아온다
  */
-const LOOKS_LIKE_FILE = '(## \\d{2}:\\d{2} · |- (?:화면|노트|가리킨 글자|창|앱 버전|그림): )'
+const LOOKS_LIKE_FILE = `(## \\d{2}:\\d{2} · |- (?:${META_LABELS.join('|')}): )`
 const TO_ESCAPE = new RegExp(`^(\\\\*${LOOKS_LIKE_FILE})`)
 const TO_UNESCAPE = new RegExp(`^\\\\(\\\\*${LOOKS_LIKE_FILE})`)
 export const escapeFeedbackText = (text: string) => text.split('\n').map((l) => l.replace(TO_ESCAPE, '\\$1')).join('\n')
 export const unescapeFeedbackText = (text: string) => text.split('\n').map((l) => l.replace(TO_UNESCAPE, '$1')).join('\n')
 
-export function appendFeedback(dir: string, input: FeedbackInput, now = new Date()): FeedbackEntry & { n: number } {
+/** by = central이면 중앙 대화가 남긴 항목 (서버의 중앙 대화 길만 준다. 요청 몸의 칸으로는 받지 않는다) */
+export function appendFeedback(dir: string, input: FeedbackInput, now = new Date(), by?: 'central'): FeedbackEntry & { n: number } {
   const entry: FeedbackEntry = {
     kind: input.kind,
     target: oneLine(input.target, 200) || '(부위 없음)',
@@ -74,6 +78,7 @@ export function appendFeedback(dir: string, input: FeedbackInput, now = new Date
     version: input.version ? oneLine(input.version, 40) : undefined,
     date: localDate(now),
     time: localTime(now),
+    ...(by && { by }),
   }
   const file = path.join(dir, `${entry.date}.md`)
   const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : `# 피드백 ${entry.date}\n`
@@ -98,6 +103,7 @@ export function appendFeedback(dir: string, input: FeedbackInput, now = new Date
     (entry.viewport || entry.theme) && `- 창: ${[entry.viewport, entry.theme].filter(Boolean).join(' · ')}`,
     entry.version && `- 앱 버전: ${entry.version}`,
     entry.picture && `- 그림: ${entry.picture}`,
+    entry.by === 'central' && CENTRAL_LINE,
   ].filter(Boolean)
   const block = [`## ${entry.time} · ${entry.kind} · ${entry.target}`, ...meta, '', escapeFeedbackText(entry.text), ''].join('\n')
   writeAtomic(file, `${before.endsWith('\n') ? before : `${before}\n`}\n${block}`)
@@ -112,26 +118,19 @@ export function listFeedback(dir: string, date = localDate()): FeedbackEntry[] {
 
 /** 날짜 파일 하나를 읽는다. 적힌 순서대로 */
 export function parseFeedback(md: string, date: string): FeedbackEntry[] {
-  const out: FeedbackEntry[] = []
-  let cur: FeedbackEntry | null = null
-  const body: string[] = []
-  const flush = () => { if (cur) { cur.text = unescapeFeedbackText(body.join('\n')).trim(); out.push(cur) } body.length = 0 }
-  for (const line of md.split('\n')) {
-    const h = HEADING.exec(line)
-    if (h) { flush(); cur = { date, time: h[1]!, kind: h[2] as FeedbackKind, target: h[3]! , text: '' }; continue }
-    if (!cur) continue
-    const m = META_LINE.exec(line)
-    if (m && body.every((l) => l.trim() === '')) {
-      if (m[1] === '화면') cur.route = m[2]
-      else if (m[1] === '노트') cur.note = m[2]
-      else if (m[1] === '가리킨 글자') cur.snippet = m[2]
-      else if (m[1] === '앱 버전') cur.version = m[2]
-      else if (m[1] === '그림') cur.picture = m[2]
-      else cur.viewport = m[2]
-    } else body.push(line)
-  }
-  flush()
-  return out
+  return dayBlocks(md).map((b) => {
+    const cur: FeedbackEntry = { date, time: b.time, kind: b.kind, target: b.target, text: unescapeFeedbackText(b.body.join('\n')).trim() }
+    for (const { label, value } of b.meta) {
+      if (label === '화면') cur.route = value
+      else if (label === '노트') cur.note = value
+      else if (label === '가리킨 글자') cur.snippet = value
+      else if (label === '앱 버전') cur.version = value
+      else if (label === '그림') cur.picture = value
+      else if (label === '창') cur.viewport = value
+    }
+    if (b.central) cur.by = 'central'
+    return cur
+  })
 }
 
 /**
@@ -366,7 +365,8 @@ export function listAllFeedback(dir: string): FeedbackListItem[] {
       const st = status.get(key)
       const rv = reviews.get(key)
       const cm = comments.get(key)
-      return { key, item: { ...e, n, key, ...(st && { status: st }), ...(rv && { review: rv }), ...(cm && { comments: cm }) } as FeedbackListItem }
+      // 중앙 대화가 남긴 글은 처리 기록이 없으면 앱의 확인 물음을 붙인다 (사용자 차례로 시작, @rw/core withCentralAsk)
+      return { key, item: withCentralAsk({ ...e, n, key, ...(st && { status: st }), ...(rv && { review: rv }), ...(cm && { comments: cm }) } as FeedbackListItem) }
     })
   })
   // 맥 피드백과 미리보기 댓글을 섞어 최근 것부터 (같은 시각이면 파일에 적힌 뒤의 것이 먼저)
@@ -411,6 +411,8 @@ export interface FeedbackAnswer {
 export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer, by = 'claude', now = new Date()): { state?: FeedbackState; replies: number } {
   const item = listAllFeedback(dir).find((e) => e.key === key)
   if (!item) throw new Error(t(`그 피드백을 찾지 못했습니다: ${key}`, `That feedback was not found: ${key}`))
+  // 중앙 대화가 남긴 글은 사용자가 진행으로 확인하기 전에 처리하지 않는다 (11/30, 규약 6절 0). 사용자가 청한 논의에 시안 · 물음으로 답하는 것만 된다
+  if (a.state && centralUnconfirmed(item) && !agentTurns(item, now.getTime()).includes('discuss')) throw new Error(t('사용자가 아직 확인하지 않은 중앙 대화의 글입니다. 피드백 화면에서 진행으로 확인한 뒤에 처리합니다', 'The user has not confirmed this item left by the central conversation yet. Handle it after the user answers Proceed on the feedback screen'))
   const at = stamp(now)
   return editYamlFile(dir, STATUS_FILE, (doc) => {
     const raw = ((doc.toJS() ?? {}) as Record<string, Record<string, unknown> | undefined>)[key]
@@ -463,24 +465,18 @@ export function editFeedback(dir: string, at: { date: string; time: string; targ
   if (!/^\d{4}-\d{2}-\d{2}$/.test(at.date)) return false
   const file = path.join(dir, `${at.date}.md`)
   if (!fs.existsSync(file)) return false
-  const lines = fs.readFileSync(file, 'utf8').split('\n')
-  let seen = 0
-  let start = -1
-  for (let i = 0; i < lines.length; i++) {
-    const h = HEADING.exec(lines[i]!)
-    if (h && h[1] === at.time && h[3] === at.target && ++seen === (at.n ?? 1)) { start = i; break }
-  }
-  if (start < 0) return false
-  let end = lines.findIndex((l, i) => i > start && HEADING.test(l))
-  if (end < 0) end = lines.length
+  const md = fs.readFileSync(file, 'utf8')
+  const lines = md.split('\n')
+  const block = dayBlocks(md).filter((b) => b.time === at.time && b.target === at.target)[(at.n ?? 1) - 1]
+  if (!block) return false
+  const { start, end } = block
   if (text === null) {
     // 앞의 빈 줄까지 함께 지운다
     const from = start > 0 && lines[start - 1] === '' ? start - 1 : start
     lines.splice(from, end - from)
   } else {
-    let body = start + 1
-    // 등록 때 쓴 정보 줄(appendFeedback의 meta)은 모두 건너뛴다. 하나라도 빠지면 그 아래 줄이 본문으로 읽혀 지워진다
-    while (body < end && META_LINE.test(lines[body]!)) body++
+    // 등록 때 쓴 정보 줄(appendFeedback의 meta)은 모두 건너뛴다. 하나라도 빠지면 그 아래 줄이 본문으로 읽혀 지워진다 (읽기와 같은 규칙, feedbackDay.ts)
+    const body = block.metaEnd
     const clean = text.replace(/\r\n/g, '\n').trim().slice(0, 4000)
     if (!clean) return false
     lines.splice(body, end - body, '', ...escapeFeedbackText(clean).split('\n'), '')

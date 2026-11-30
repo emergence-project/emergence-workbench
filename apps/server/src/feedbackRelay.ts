@@ -9,6 +9,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { bundleFeedback } from './feedbackBundle.js'
+import { shareableDays } from './feedbackHeld.js'
 import { writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -60,7 +61,9 @@ export function grantRelayConsent(configDir: string): void {
 export function pendingBundle(dir: string, configDir: string, from: string, now = new Date()) {
   const full = bundleFeedback(dir, from, now, senderId(configDir))
   const sent = readSent(configDir)
-  const days = Object.fromEntries(Object.entries(full.days).filter(([d, text]) => sent.days[d] !== hash(text)))
+  // 한 번도 보내지 않은 날짜에 보낼 항목이 없으면(확인 전 중앙 대화의 글만 있는 날, feedbackHeld.ts) 머리만 있는 글을 보내지 않는다.
+  // 보낸 적 있는 날짜는 항목이 없어도 보낸다(지운 것을 관리자 쪽에도 맞춘다)
+  const days = Object.fromEntries(Object.entries(full.days).filter(([d, text]) => sent.days[d] !== hash(text) && (!!sent.days[d] || /^## /m.test(text))))
   const pictures = Object.fromEntries(Object.entries(full.pictures).filter(([name]) => !sent.pictures.includes(name) && Object.values(days).some((text) => text.includes(`pictures/${name}`))))
   // 항목 수: 보낸 해시와 달라진 날짜에서 새로 생긴 "## " 머리만 세면 고친 항목이 빠지므로, 바뀐 날짜의 항목 모두를 센다
   const count = Object.values(days).reduce((n, text) => n + (text.match(/^## /gm)?.length ?? 0), 0)
@@ -70,11 +73,8 @@ export function pendingBundle(dir: string, configDir: string, from: string, now 
 /** 보내기 상태: 마지막으로 보낸 때와 실패 문장, 보낼 항목 수, 보내는 이름(named: 내 이름이나 GitHub 계정에서 왔는지). 저절로 보내는지(auto)는 라우트가 보내기 타이머와 같은 판단으로 붙인다 */
 export function relayStatus(dir: string, configDir: string, sender: { from: string; named: boolean }) {
   const sent = readSent(configDir)
-  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)) : []
-  const pending = files.reduce((n, f) => {
-    const text = fs.readFileSync(path.join(dir, f), 'utf8')
-    return sent.days[f.slice(0, 10)] === hash(text) ? n : n + (text.match(/^## /gm)?.length ?? 0)
-  }, 0)
+  // 보낼 글과 같은 글로 센다: 확인 전 중앙 대화의 글은 빼고 (feedbackHeld.ts)
+  const pending = Object.entries(shareableDays(dir)).reduce((n, [day, text]) => (sent.days[day] === hash(text) ? n : n + (text.match(/^## /gm)?.length ?? 0)), 0)
   return { pending, at: sent.at ?? null, error: sent.error ?? null, ...sender }
 }
 

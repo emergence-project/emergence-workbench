@@ -1,4 +1,4 @@
-import { syncEveryLabel } from '@rw/core'
+import { isCentralAsk, syncEveryLabel } from '@rw/core'
 import { SendArea } from './SendArea'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { api, FEEDBACK_EVENT, records, type FeedbackItem, type FeedbackPickableKind, type FeedbackState } from './api'
@@ -237,6 +237,12 @@ function Group({ name, list, showDate }: { name: string; list: FeedbackItem[]; s
   )
 }
 
+/** 중앙 대화가 사용자의 말로 남긴 항목 (원문 「남긴 이: 중앙 대화」, 11/30): 무채색 태그 하나 */
+function CentralTag({ e }: { e: FeedbackItem }) {
+  if (e.by !== 'central') return null
+  return <span className="tag" data-ui="중앙 대화가 남김" title={t('중앙 대화가 대화 중 사용자의 말을 옮겨 남긴 피드백입니다. 진행으로 확인한 뒤에 처리합니다', 'The central conversation left this feedback in your words. It is handled after you confirm it with Proceed')}>{t('중앙 대화가 남김', 'Left by Central')}</span>
+}
+
 /** 처리한 피드백 한 줄: 상태 · 교정문(없으면 원문) · 눌러서 펼침 */
 function Short({ e, showDate }: { e: FeedbackItem; showDate: boolean }) {
   const [open, setOpen] = useState(useIsFocus(e))
@@ -247,6 +253,7 @@ function Short({ e, showDate }: { e: FeedbackItem; showDate: boolean }) {
     <button className="fbp-short" data-ui="피드백 한 줄" data-ui-item={`${e.time} ${e.target}`} data-fb-key={e.key} onClick={() => setOpen(true)} title={e.status?.understood ?? text}>
       <span className="tag">{kindName(kindOf(e))}</span>
       <span className={`tag fbp-state st-${st}`}>{headName(e, st)}</span>
+      <CentralTag e={e} />
       <span className="fbp-short-text">{text}</span>
       {e.merged && <span className="muted fbp-merged-count" title={t('같은 지적을 합친 수', 'Merged duplicates')}>+{e.merged.length}</span>}
       <span className="muted fbp-short-when">{showDate ? feedbackWhen(e.date, e.time) : e.time}</span>
@@ -263,6 +270,7 @@ function Entry({ e, showDate, onFold }: { e: FeedbackItem; showDate?: boolean; o
       <div className="fbp-head">
         <span className={`tag fbp-state st-${st}`}>{headName(e, st)}</span><AnswerResult e={e} />
         <span className="tag">{kindName(kindOf(e))}</span>
+        <CentralTag e={e} />
         {e.source && <span className="tag" title={e.source === '미리보기' ? t('채팅의 앱 미리보기에 남긴 댓글', 'Comment left in the app preview in chat') : `${t('피드백 파일로 받은 다른 사람의 피드백', 'Feedback from someone else, imported from a feedback file')}${e.sender ? ` · ${t('보낼 때 이름', 'Name when sent')}: ${e.source}` : ''}`}>{shown(e.sender ?? e.source)}</span>}
         {e.status?.theme && <span className="fbp-theme">#{e.status.theme}</span>}
         <span className="muted">{showDate ? feedbackWhen(e.date, e.time) : e.time}</span>
@@ -277,9 +285,9 @@ function Entry({ e, showDate, onFold }: { e: FeedbackItem; showDate?: boolean; o
         {onFold && <button className="icon-btn fbp-foldback" data-ui="접기" data-tip={t('접기', 'Collapse')} aria-label={t('접기', 'Collapse')} onClick={onFold}>{Icon.fold}</button>}
       </div>
       {/* 원문은 대화의 내 글처럼 오른쪽 말풍선 .ac-me (11/30 사용자 결정 「피드백 대화를 에이전트 대화와 같은 부품으로」 안 A) */}
-      {e.status?.clean ? <CleanText e={e} /> : e.source ? <div className="fbp-text ac-me"><MemoText text={e.text} /></div> : <FeedbackText e={e} locked={!!e.status} bubble />}
+      {e.status?.clean ? <CleanText e={e} /> : e.source ? <div className="fbp-text ac-me"><MemoText text={e.text} /></div> : <FeedbackText e={e} locked={!!e.status && !isCentralAsk(e.status)} bubble />}
       <ClaimLine e={e} />
-      {needsAnswer(e) && <div className="fbp-ask" data-ui="물음"><b>{t('Claude가 묻는 것', 'Claude asks')}</b> {e.status!.ask}</div>}
+      {needsAnswer(e) && <div className="fbp-ask" data-ui="물음"><b>{isCentralAsk(e.status) ? t('앱이 묻는 것', 'The app asks') : t('Claude가 묻는 것', 'Claude asks')}</b> {e.status!.ask}</div>}
       {e.status && <Summary e={e} onOpinion={resultToApprove(e) && talk === 'closed' ? () => setTalk('focus') : undefined} />}
       {/* 주고받은 대화 옆에 그 항목을 맡은 에이전트 대화 (11/23): 넓으면 두 칸, 좁으면 위아래 */}
       <div className="fbp-talk">

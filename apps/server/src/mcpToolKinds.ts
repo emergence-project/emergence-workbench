@@ -12,12 +12,13 @@ import { SERVER_PLUGINS } from './plugins/index.js'
  * 빠뜨리면 그 도구가 읽기 전용 대화에서 막힐 뿐이다 (묻지 않고 고치는 쪽으로는 틀리지 않는다).
  * - changes_since: 변경사항의 기준 시각만 옮긴다
  * - app_submit · app_merge · feedback_answer: 앱 고치기 대화의 도구 (judgeApp이 따로 판정한다)
+ * - feedback_add: 중앙 대화가 사용자의 말로 앱 피드백 한 항목을 남긴다 (피드백 파일, 연구 파일이 아님, 11/30. 「중앙 대화가 남김」 표시가 붙는다)
  * - 나머지: 중앙 대화가 대화를 열고 맡기고 정리하는 도구 (judgeCentral), central_help는 중앙에 묻기
  */
 export const NOT_RESEARCH_WRITES: ReadonlySet<string> = new Set([
   'changes_since', 'app_submit', 'app_merge', 'feedback_answer',
   'chat_open', 'chat_send', 'memo_write', 'chat_answer', 'chat_close', 'chat_archive', 'chat_unarchive', 'chat_priority', 'chat_review',
-  'room_ask', 'room_invite', 'room_remove', 'debate_open', 'pr_hold', 'decision_add', 'central_help',
+  'room_ask', 'room_invite', 'room_remove', 'debate_open', 'pr_hold', 'decision_add', 'central_help', 'feedback_add',
 ])
 
 export type ToolKind = 'read' | 'write' | 'unmarked'
