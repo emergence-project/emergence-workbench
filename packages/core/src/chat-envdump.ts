@@ -1,7 +1,7 @@
 // 환경 변수를 통째로 찍는 명령인지 (11/30 「API 키로 에이전트 돌리기」 0단계): chat-readonly.ts 의 touchesSecret 이 쓴다 (이 판정은 고위험 영역, 사용자가 합친다)
 /**
  * 환경 변수를 통째로 찍는 명령 (11/30 「API 키로 에이전트 돌리기」 0단계): 에이전트가 물려받은 열쇠(ANTHROPIC_API_KEY 등)를 대화 기록에 적지 않게 한 번 묻는다.
- * 명령 자리(줄 처음, ; | & ( ! ` $( 뒤, 빈칸이 따르는 { 뒤, then · do · else · if · while · until 뒤)에서, 앞의 변수 주기(FOO=1) · 돌려보내기 · sudo · command · exec · nohup · time · nice · caffeinate 를 지나
+ * 명령 자리(줄 처음, ; | & ( ` $( 뒤, 낱말 처음의 ! 뒤, $ · 글자 뒤가 아닌 { 뒤, then · do · else · if · while · until 뒤)에서, 앞의 변수 주기(FOO=1) · 돌려보내기 · sudo · command · exec · nohup · time · nice · caffeinate 를 지나
  * (그 옵션과 숫자 값: nice -n 5 · timeout 5) 오는 env(옵션 · 변수 주기만) · printenv(맨 것, 또는 열쇠 꼴 이름) · export -p · 맨 export · 맨 set · 맨 declare / declare -p · -x(이름 없이) · /proc/…/environ.
  * env FOO=1 cmd 처럼 다른 명령을 돌리는 꼴, set -e, export FOO=bar, printenv HOME 은 아니다.
  * 한 겹일 뿐이다: python · node · xargs · bash -c · ps eww 도 환경을 읽을 수 있으므로 열쇠는 환경 변수로 넘기지 않는 것이 먼저다.
@@ -16,7 +16,7 @@ const END = String.raw`${SP}*(?=$|[;&|)}\x60\n<>]|\d+[<>])`
 const VALUE = String.raw`(?:${WORD}|\$(?:\{\w+\}|\w+(?!\w))){0,256}`
 const ENV_ARG = String.raw`(?:-u${SP}+${WORD}{1,256}|--unset=${WORD}{1,256}|-(?!u(?:${SP}|$))(?!-(?:version|help)\b)[-\w]*|[A-Za-z_]\w*=${VALUE})`
 const ENV_DUMP = new RegExp([
-  String.raw`(?:^|[;&|(!\x60\n]|\{(?=${SP})|\$\(|\b(?:then|do|else|elif|if|while|until)${SP})`,
+  String.raw`(?:^|[;&|(\x60\n]|(?<![^\s;&|(])!|(?<![$\w])\{|\$\(|\b(?:then|do|else|elif|if|while|until)${SP})`,
   String.raw`${SP}*(?:[A-Za-z_]\w*=${VALUE}${SP}+){0,8}(?:\d*[<>]&?${WORD}{0,256}${SP}+){0,8}(?:(?:sudo|command|builtin|exec|nohup|time|nice|caffeinate|timeout|stdbuf)(?:${SP}+(?:-[-\w]*|\d[\w.]*)){0,8}${SP}+|env(?:${SP}+${ENV_ARG}){0,16}${SP}+){0,8}`,
   String.raw`(?:[\w.~+-]{0,256}\/){0,32}`,
   '(?:',
@@ -60,7 +60,15 @@ function scanShell(s: string, from: number, inSub: boolean, level: number): [str
     const ch = s[i]!
     if (inSub && ch === ')' && depth === 0) return [out, i + 1]
     if (ch === '\\') { const n = s[i + 1] ?? ''; out += n === '\n' ? '' : /\w/.test(n) ? n : 'x'; i += 2; continue }
-    if (s.startsWith('$((', i)) { const j = s.indexOf('))', i + 3); const end = j < 0 ? s.length : j + 2; out += s.slice(i, end).replace(/<</g, ' '); i = end; continue }
+    if (s.startsWith('$((', i)) {
+      // 산술은 괄호 깊이로 닫는 자리를 찾는다 ($(( (1+(2)) )) 의 첫 )) 에서 끝내지 않게)
+      let depth = 2
+      let j = i + 3
+      for (; j < s.length && depth > 0; j++) { if (s[j] === '(') depth++; else if (s[j] === ')') depth-- }
+      out += s.slice(i, j).replace(/<</g, ' ')
+      i = j
+      continue
+    }
     if (ch === '#' && (i === 0 || /[\s;&|(]/.test(s[i - 1]!))) { const j = s.indexOf('\n', i); i = j < 0 ? s.length : j; continue }
     if (s.startsWith("$'", i)) {
       let j = i + 2

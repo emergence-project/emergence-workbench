@@ -309,7 +309,7 @@ describe('환경 변수를 통째로 찍는 명령 · 계정 로그인 폴더 (1
       '/opt/homebrew/bin/env', '/usr/local/bin/printenv', './env', 'export -p FOO', 'export -pf', 'caffeinate env', 'nice -n 5 env', 'timeout 5 env', 'env env', 'env -- env', 'printenv GITHUB_TOKEN', 'printenv ANTHROPIC_AUTH_TOKEN',
       "echo x # it's\nenv", "ls # don't\nprintenv | sort", 'echo "a" # "b\nenv', "echo $'a\\'b'; env; echo 'c'", 'echo "$(echo ")")"; env', 'cat "/proc/self/environ"', 'cat /proc/self/task/1/environ',
       'cat <<< hi\nenv', 'bc <<< 1+2\nenv', 'echo $((1<<2))\nenv', 'x=$((a << b))\nenv', 'env \\\n| grep KEY', 'printenv \\\n| sort', 'ls && \\\n  env', 'en\\\nv',
-      'cat /proc/$$/environ', 'cat /proc/*/environ', 'if env; then :; fi', 'while env; do break; done', 'until env; do :; done', 'env A=$x', 'env A=$HOME | sort', 'printenv HOME ANTHROPIC_API_KEY', 'stdbuf -o0 env', "cat <<'EOF'\nno end\nenv"])
+      'cat /proc/$$/environ', 'cat /proc/*/environ', 'if env; then :; fi', 'while env; do break; done', 'until env; do :; done', 'env A=$x', 'env A=$HOME | sort', 'printenv HOME ANTHROPIC_API_KEY', 'stdbuf -o0 env', "cat <<'EOF'\nno end\nenv", '{env;}', 'echo "$(echo $(( (1+(2)) )); env)"'])
       expect(touchesSecret(c), JSON.stringify(c)).toBe(true)
   })
   it('검토가 짚은 잘못 걸리던 꼴은 걸리지 않는다: 커밋 메시지 히어독 · 치환 속 찾는 글 · 역슬래시로 막은 구분자 · 이름 하나 printenv', () => {
@@ -320,7 +320,7 @@ describe('환경 변수를 통째로 찍는 명령 · 계정 로그인 폴더 (1
   })
   it('되짚기 폭발이 없다: 긴 옵션 줄 · 변수 줄 · 줄바꿈도 바로 끝난다 (11/30 검토)', () => {
     const inputs = ['env ' + '-u -a '.repeat(40) + 'x', 'env ' + '-u -a '.repeat(3000) + 'x', 'FOO=1 '.repeat(5000) + 'x', 'env ' + 'A=1 '.repeat(5000) + 'x', '\n'.repeat(32000) + 'x',
-      'declare -' + 'x'.repeat(32000) + ' y', 'sudo '.repeat(5000) + 'x', '/'.repeat(20000) + 'x', 'a/'.repeat(10000), '2> '.repeat(5000) + 'x', '"'.repeat(20000), "'$(".repeat(5000), '<<a\n'.repeat(5000), '"$('.repeat(7000), '"`'.repeat(7000), 'echo "$(env'.repeat(2000), 'do >'.repeat(25000), 'do a='.repeat(20000), 'then >'.repeat(17000), '{a=x'.repeat(25000), '!a='.repeat(30000), '!' + 'a'.repeat(99000), ';a='.repeat(30000), '; env '.repeat(15000)]
+      'declare -' + 'x'.repeat(32000) + ' y', 'sudo '.repeat(5000) + 'x', '/'.repeat(20000) + 'x', 'a/'.repeat(10000), '2> '.repeat(5000) + 'x', '"'.repeat(20000), "'$(".repeat(5000), '<<a\n'.repeat(5000), '"$('.repeat(7000), '"`'.repeat(7000), 'echo "$(env'.repeat(2000), 'do >'.repeat(25000), 'do a='.repeat(20000), 'then >'.repeat(17000), '{a=x'.repeat(25000), '!a='.repeat(30000), '!' + 'a'.repeat(99000), ';a='.repeat(30000), '; env '.repeat(15000), ('env ' + ('a=' + '!a='.repeat(83) + ' ').repeat(8)).repeat(50).slice(0, 99990) + ' x']
     for (const c of inputs) {
       const t0 = performance.now()
       touchesSecret(c)
