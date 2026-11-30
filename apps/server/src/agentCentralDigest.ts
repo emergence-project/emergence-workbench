@@ -75,7 +75,9 @@ export function digestOf(kids: CentralKid[], held = 0, seen?: ReadonlyMap<string
   return [same ? '[Sub-conversations; "unchanged" = same as your last turn]' : '[Sub-conversations]', ...open.map((k) => {
     if (seen?.get(k.id) === kidSig(k)) return `- ${k.id} · "${k.title}" · ${stateWord[k.state] ?? k.state} · unchanged`
     const pr = k.pr ? ` · PR #${k.pr.number}${k.merged ? ' merged' : ''}` : ''
-    const w = k.wait ? `waiting for ${k.wait === 'plan' ? 'plan approval' : 'permission'}${k.ask ? ` (ask ${k.ask.id}${k.ask.critical ? ', critical: leave to the user' : ''})` : ''}` : stateWord[k.state] ?? k.state
+    // 계획 · 시안 카드는 사용자만 답한다 (11/30): 중앙은 chat_answer를 부르지 않고 사용자에게 알린다
+    const user = k.wait === 'plan' || k.wait === 'mockup'
+    const w = k.wait ? `waiting for ${k.wait === 'plan' ? 'plan approval' : k.wait === 'mockup' ? 'the user\'s mockup choice' : 'permission'}${k.ask ? ` (ask ${k.ask.id}${user ? ', the user answers it: tell them ("지금 확인할 것")' : k.ask.critical ? ', critical: leave to the user' : ''})` : ''}` : stateWord[k.state] ?? k.state
     return `- ${k.id} · ${k.rid === APP_RID ? (k.app ? `app:${k.app}` : 'app') : k.rid} · "${k.title}" · ${w}${pr}${k.noReport ? ' · report missing (the app asked once; none came)' : ''}${k.report ? ` · ${k.reported ? 'report' : 'last'}: ${oneLine(k.report, REPORT_CHARS)}` : ''}`
   })].join('\n') + wait
 }

@@ -82,6 +82,9 @@ try {
   let done = ''
   let appchat = ''
   let central = ''
+  // 중앙이 연 하위 대화 (11/30): 시안 카드를 연 앱 고치기 · 중앙이 전한 말로 계획 카드를 기다리는 프로젝트 작성
+  let kidapp = ''
+  let kidplan = ''
   let debate = ''
   for (const [name, hash, ui, click] of SCREENS) {
     current = name
@@ -173,7 +176,7 @@ try {
       }
       if (appchat) await fetch(`${base}api/agent-chats/${appchat}/app/submit`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: options.lang === 'en' ? 'Keep the note export menu inside the screen' : '노트 툴바 내보내기 메뉴가 화면 오른쪽에서 잘리지 않게', body: '## Before' }) })
     }
-    if ((hash.includes('{central}') || hash.includes('{debate}')) && !central) {
+    if ((hash.includes('{central}') || hash.includes('{debate}') || hash.includes('{kidapp}') || hash.includes('{kidplan}')) && !central) {
       // 중앙 대화 (11/16): 중앙에게 말하고, 중앙 에이전트가 앱 MCP로 하듯 하위 대화 둘(앱 고치기 · 프로젝트 작성)을 연다
       const json = { 'content-type': 'application/json', 'x-rw-lang': options.lang }
       const en = options.lang === 'en'
@@ -185,8 +188,16 @@ try {
       for (const kid of [{ role: 'app', title: en ? 'Pictures missing in feedback' : '피드백 그림 안 보임', task: en ? 'Pictures do not show in feedback. Fix it' : '피드백에서 그림이 안 보인대. 고쳐 줘' }, { role: 'project', project: rid, title: en ? 'Tidy section 2 of the Kempe note' : '켐페 노트 2절 다듬기', task: en ? 'Tidy section 2 of the Kempe note' : '켐페 노트 2절도 다듬어 줘' }]) {
         const r = await fetch(`${base}api/agent-central/open`, { method: 'POST', headers: json, body: JSON.stringify(kid) })
         if (!r.ok) problems.push(`${name}: 하위 대화를 열지 못함 (${r.status})`)
-        else await wait((await r.json()).kid.id)
+        else { const id = (await r.json()).kid.id; await wait(id); if (kid.role === 'app') kidapp = id; else kidplan = id }
       }
+      // 시안 카드 (11/30 「시안 승인은 사용자만」): 앱 고치기 하위 대화가 mockup_ask처럼 시안 둘로 카드를 연다 (예제 실행기가 만든 export-menu · export-menu-b)
+      const mock = await fetch(`${base}api/agent-chats/${kidapp}/mockup`, { method: 'POST', headers: json, body: JSON.stringify({ mockups: ['export-menu', 'export-menu-b'] }) })
+      if (!mock.ok) problems.push(`${name}: 시안 카드를 열지 못함 (${mock.status})`)
+      // 계획 카드 (11/30 「계획 승인은 사용자만」): 프로젝트 작성 하위 대화를 계획 먼저로 두고, 중앙이 전한 말로 계산을 맡긴다
+      await fetch(`${base}api/agent-chats/${kidplan}/settings`, { method: 'POST', headers: json, body: JSON.stringify({ mode: 'plan' }) })
+      await fetch(`${base}api/agent-central/send`, { method: 'POST', headers: json, body: JSON.stringify({ id: kidplan, text: en ? 'Rerun the check up to degree 5 and compare it with the note' : '차수 5까지 계산을 다시 돌려 노트와 맞춰 봐 줘' }) })
+      await wait(kidplan)
+      await wait(central)
       // 중앙 방 (11/20): @Codex로 검토를 부르고, 방장이 MCP로 하듯 Gemini를 까닭과 함께 읽기만으로 초대한다
       await fetch(`${base}api/agent-chats/${central}/messages`, { method: 'POST', headers: json, body: JSON.stringify({ text: en ? '@Codex review the picture fix in feedback' : '@Codex 피드백 그림 고친 것 검토해 줘' }) })
       for (let i = 0; i < 50; i++) { const c = (await (await fetch(`${base}api/agent-chats/${central}`)).json()).chat; if (c.items.some((x) => x.kind === 'member' && x.text)) break; await new Promise((r) => setTimeout(r, 100)) }
@@ -343,7 +354,7 @@ try {
     if (name === 'agent-unseen') { await page.goto(base); await page.evaluate(() => localStorage.removeItem('rw-agent-seen')); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-side-agent', 'false')); await page.goto('about:blank') }
     if (name === 'agent-archive' && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
-    await page.goto(base + hash.replace('{rid}', encodeURIComponent(rid)).replace('{chat}', encodeURIComponent(chat)).replace('{done}', encodeURIComponent(done)).replace('{appchat}', encodeURIComponent(appchat)).replace('{central}', encodeURIComponent(central)).replace('{debate}', encodeURIComponent(debate)))
+    await page.goto(base + hash.replace('{rid}', encodeURIComponent(rid)).replace('{chat}', encodeURIComponent(chat)).replace('{done}', encodeURIComponent(done)).replace('{appchat}', encodeURIComponent(appchat)).replace('{central}', encodeURIComponent(central)).replace('{debate}', encodeURIComponent(debate)).replace('{kidapp}', encodeURIComponent(kidapp)).replace('{kidplan}', encodeURIComponent(kidplan)))
     await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' })
     await page.waitForLoadState('networkidle')
     if (name === 'paper-open' || name === 'paper-open-paint') {

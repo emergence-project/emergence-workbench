@@ -1,12 +1,12 @@
 /**
  * 입력란 위 답할 카드 (11/30 사용자 결정, 시안 chat-screen 2절 안 A):
- * 허락 · 계획 카드는 대화 흐름 속이 아니라 입력란 바로 위에 모아 하나씩 보이고, 여러 개면 「‹ 1 / 3 ›」으로 넘긴다.
+ * 허락 · 계획 · 시안 카드는 대화 흐름 속이 아니라 입력란 바로 위에 모아 하나씩 보이고, 여러 개면 「‹ 1 / 3 ›」으로 넘긴다.
  * 답은 그대로 번호 답(1 · 2 · 3 키). 흐름 속 그 자리에는 한 줄(AgentChatItems.tsx AskSpot)만 남고, 누르면 이 카드가 그 카드로 넘어간다.
  */
 import { useEffect, useState } from 'react'
 import type { Chat } from './api'
 import { t } from './i18n'
-import { AskCard, askPending, ASK_FOCUS, PlanCard } from './AgentChatItems'
+import { AskCard, askPending, ASK_FOCUS, MockupCard, PlanCard } from './AgentChatItems'
 
 export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): void }) {
   const pending = chat.items.filter(askPending)
@@ -30,8 +30,8 @@ export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): voi
   )
   return (
     <div className="ac-ask-dock" data-ui="답할 카드">
-      {it.plan !== undefined
-        ? <PlanCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
+      {it.mockup ? <MockupCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
+        : it.plan !== undefined ? <PlanCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : <AskCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />}
     </div>
   )

@@ -60,7 +60,7 @@ export const agentChatsApi = {
   settings: (id: string, body: ChatSettings) => req(`${base}/${enc(id)}/settings`, send('POST', body)).then(one),
   forget: (id: string, label: string) => req(`${base}/${enc(id)}/forget`, send('POST', { label })).then(one),
   /** 허락 · 계획 카드에 답하기. 거절에는 할 말(note), 계획 승인에는 이어 갈 맡기는 정도(mode) */
-  answer: (id: string, ask: string, answer: AskAnswer, more: { note?: string; mode?: ChatMode } = {}) => req(`${base}/${enc(id)}/answer`, send('POST', { ask, answer, ...more })).then(one),
+  answer: (id: string, ask: string, answer: AskAnswer, more: { note?: string; mode?: ChatMode; choice?: number } = {}) => req(`${base}/${enc(id)}/answer`, send('POST', { ask, answer, ...more })).then(one),
   /** 도는 동안 보내 기다리는 지시 하나 빼기 */
   unqueue: (id: string, index: number) => req(`${base}/${enc(id)}/unqueue`, send('POST', { index })).then((r) => json<Unqueued>(r)),
   /** 되돌리기: 내 지시(point) 하나와 그 뒤를 지운다. 지운 지시의 글이 돌아온다 */

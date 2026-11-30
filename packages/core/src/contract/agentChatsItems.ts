@@ -113,13 +113,21 @@ export const AskSince = z.object({
 }).strict()
 export type AskSince = z.infer<typeof AskSince>
 
+/**
+ * 시안 카드의 내용 (11/30): files = 보일 시안(작업 폴더 mockups/ 안의 경로, 그림 · html), options = 고를 안의 이름(A · B …, 하나 이하면 「진행」 한 버튼),
+ * q = 카드의 물음 (없으면 「어느 시안으로 만들까요?」)
+ */
+export const MockupCard = z.object({ files: z.array(z.string()), options: z.array(z.string()), q: z.string().optional() }).strict()
+export type MockupCard = z.infer<typeof MockupCard>
+
 export const ChatItem = z.discriminatedUnion('kind', [
   /**
    * queued = 일하는 중에 보내 다음 차례에 읽을 지시, auto = 사용자가 아니라 앱이 보낸 말: 중앙 대화를 깨운 알림 (하위 대화가 끝남 · CI 실패 · PR 합쳐짐, 11/18), 하위 대화에 보고를 한 번 다시 부탁함 (11/30). 화면은 흐린 한 줄로.
    * mid = 일하는 중에 보내 그 차례에 섞여 읽힌 지시 (차례를 열지 않음, 11/30),
-   * nudge = 그 보고 부탁 (11/30, 사용자 말로 넘기지 않는다), resumed = 앱이 다시 켜져 멈춘 차례를 잇는 말 (보고 부탁 차례를 이은 것도 부탁한 차례로 센다)
+   * nudge = 그 보고 부탁 (11/30, 사용자 말로 넘기지 않는다), resumed = 앱이 다시 켜져 멈춘 차례를 잇는 말 (보고 부탁 차례를 이은 것도 부탁한 차례로 센다),
+   * relayed = 중앙 대화가 하위 대화에 보낸 말 (chat_send · chat_open의 지시, 11/30 사용자 결정): 사용자 말풍선을 왼쪽에 「중앙이 전함」으로, 에이전트에게는 「[중앙이 전함]」을 붙여 사용자의 승인이 아니라고 넘긴다
    */
-  z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), attach: z.array(Attach).optional(), images: z.number().optional(), imageNames: z.array(z.string()).optional(), queued: z.boolean().optional(), point: z.string().optional(), auto: z.boolean().optional(), mid: z.boolean().optional(), nudge: z.boolean().optional(), resumed: z.boolean().optional() }).strict(),
+  z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), attach: z.array(Attach).optional(), images: z.number().optional(), imageNames: z.array(z.string()).optional(), queued: z.boolean().optional(), point: z.string().optional(), auto: z.boolean().optional(), mid: z.boolean().optional(), nudge: z.boolean().optional(), resumed: z.boolean().optional(), relayed: z.boolean().optional() }).strict(),
   z.object({ kind: z.literal('text'), at: z.string(), text: z.string(), sub: z.boolean().optional() }).strict(),
   /**
    * 에이전트가 쓴 도구 한 번. outside = 범위 밖을 읽음, sub = 서브에이전트가 씀.
@@ -134,7 +142,8 @@ export const ChatItem = z.discriminatedUnion('kind', [
    */
   // does = 명령이 하는 일, once = 「늘」 없이 한 번씩 (삭제 · 외부)
   // restored = 앱이 다시 켜진 뒤에도 남은 카드(at = 다시 켜진 때), since = 물은 뒤 바뀐 것 (11/28, agentAskRestore.ts), sub = 하위 에이전트가 물음, call = 물은 호출의 id (단계 줄의 call, 11/30)
-  z.object({ kind: z.literal('ask'), at: z.string(), id: z.string(), tool: z.string(), summary: z.string(), plan: z.string().optional(), answer: z.enum(ASK_ANSWERS).optional(), note: z.string().optional(), mode: z.enum(CHAT_MODES).optional(), expired: z.boolean().optional(), does: z.enum(CHAT_KINDS).optional(), once: z.boolean().optional(), critical: z.enum(ASK_CRITICAL).optional(), by: z.literal('central').optional(), restored: z.object({ at: z.string() }).strict().optional(), since: AskSince.optional(), sub: z.boolean().optional(), call: z.string().optional() }).strict(),
+  // mockup이 있으면 시안 카드 (mockup_ask, 11/30 사용자 결정): 사용자만 답하고(중앙의 chat_answer는 거절), choice = 고른 안의 번호(0부터, 허락일 때), answeredAt = 답한 때, delivered = 그 답이 에이전트에게 갔음(도구의 답이나 새 말로, 꼭 한 번)
+  z.object({ kind: z.literal('ask'), at: z.string(), id: z.string(), tool: z.string(), summary: z.string(), plan: z.string().optional(), mockup: MockupCard.optional(), choice: z.number().int().optional(), answeredAt: z.string().optional(), delivered: z.boolean().optional(), answer: z.enum(ASK_ANSWERS).optional(), note: z.string().optional(), mode: z.enum(CHAT_MODES).optional(), expired: z.boolean().optional(), does: z.enum(CHAT_KINDS).optional(), once: z.boolean().optional(), critical: z.enum(ASK_CRITICAL).optional(), by: z.literal('central').optional(), restored: z.object({ at: z.string() }).strict().optional(), since: AskSince.optional(), sub: z.boolean().optional(), call: z.string().optional() }).strict(),
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**
@@ -226,13 +235,13 @@ export const ChatRow = z.object({
   /** 노트 고침에서 더하고 뺀 줄 수 (목록 · 머리의 +n −n) */
   added: z.number(),
   removed: z.number(),
-  /** 사용자 차례일 때 무엇을 기다리는지: 계획 승인 · 허락 */
-  wait: z.enum(['plan', 'ask']).optional(),
+  /** 사용자 차례일 때 무엇을 기다리는지: 계획 승인 · 허락 · 시안 (다른 컴퓨터에 올리는 줄에서는 뺀다: 옛 버전이 모르는 값으로 대화를 통째로 못 읽지 않게, agentShare.ts) */
+  wait: z.enum(['plan', 'ask', 'mockup']).optional(),
   /**
    * 사용자 차례인 대화가 기다리는 것의 첫 줄 (11/30 화면 결정 5 C: 목록 줄 아래 옅은 한 줄): ask = 허락 카드의 명령 · 요약, plan = 계획의 첫 줄,
    * question = 에이전트가 묻고 끝낸 글의 끝 문단. 상태 이름은 그대로 두고 무엇을 해야 하는지만 보인다
    */
-  waiting: z.object({ kind: z.enum(['ask', 'plan', 'question']), text: z.string() }).strict().optional(),
+  waiting: z.object({ kind: z.enum(['ask', 'plan', 'mockup', 'question']), text: z.string() }).strict().optional(),
   /** 보관함에 넣은 대화 (목록에서 숨김, 지우지 않음) */
   archived: z.boolean(),
   /** 앱 고치기 대화: 작업 폴더의 브랜치와 연 PR */

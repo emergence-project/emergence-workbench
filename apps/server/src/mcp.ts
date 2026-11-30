@@ -487,7 +487,7 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     annotations: w,
   }, async ({ id, ...a }) => write({ kind: 'concept', id }, a))
 
-  registerChatTools(server, { opts, post: (url, payload) => post(base, f, url, payload), call, ro })
+  registerChatTools(server, { opts, post: (url, payload) => post(base, f, url, payload), get: (url) => get(base, f, url), call, ro })
 
   return server
 }

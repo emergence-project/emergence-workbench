@@ -2,18 +2,20 @@
 import { APP_RID, type CentralKid, type ChatItem } from '@rw/core/contract/agentChats'
 import type { Stored } from './agentChats.js'
 import { kidReport, lastReport, nudgedLast } from './agentCentralDigest.js'
-import { LIVE } from './agentChatsBase.js'
+import { openCards } from './agentChatsBase.js'
 import { crashesOf, lastCrash } from './agentCrash.js'
 import { touchesSecret } from '@rw/core'
 import { CRITICAL, type Critical } from './critical.js'
 
 export type Ask = Extract<ChatItem, { kind: 'ask' }>
 
-/** 아직 답하지 않은 허락 · 계획 카드 (마지막 것) */
-export function openAsk(c: Stored): Ask | undefined {
-  let a: Ask | undefined
-  for (const it of c.items) if (it.kind === 'ask' && !it.answer) a = it
-  return a
+/**
+ * 하위 대화가 기다리는 카드: 기다리는 중이면 허락 · 계획 카드(마지막 것), 아니면 열린 시안 카드.
+ * 시안 카드는 차례가 돌든(다른 카드에 답한 뒤) 끝났든 사용자가 답할 때까지 기다린다 (11/30, agentMockupAsk.ts)
+ */
+export function waitingCard(c: Stored): Ask | undefined {
+  const { other, mockup } = openCards(c.items)
+  return (c.state === 'waiting' ? other : undefined) ?? (c.archived ? undefined : mockup)
 }
 
 /**
@@ -38,8 +40,8 @@ export function criticalOf(a: Ask, kid: Pick<Stored, 'rid'>): Critical | undefin
 
 /** 하위 대화 한 줄 */
 export function kidOf(c: Stored): CentralKid {
-  const a = openAsk(c)
-  const wait = a && (a.plan !== undefined ? 'plan' : 'ask')
+  const a = waitingCard(c)
+  const wait = a && (a.mockup ? 'mockup' : a.plan !== undefined ? 'plan' : 'ask')
   const crit = a && criticalOf(a, c)
   const own = kidReport(c.items)
   const report = own ?? lastReport(c.items)
@@ -47,8 +49,8 @@ export function kidOf(c: Stored): CentralKid {
   // 앱이 보고를 다시 부탁한 차례도 보고 없이 쉬며 끝남 (11/30): 사용자가 정할 일이 아니라 무채색 태그로만. 멈춤 · 오류로 끊긴 것은 빠진 것이 아니다
   const noReport = !own && c.state === 'idle' && nudgedLast(c.items)
   return {
-    id: c.id, rid: c.rid, title: c.title, state: c.state, ...(c.state === 'waiting' && wait && { wait }),
-    ...(c.state === 'waiting' && a && { ask: { id: a.id, ...(crit && { critical: crit.ko }) } }),
+    id: c.id, rid: c.rid, title: c.title, state: c.state, ...(wait && { wait }),
+    ...(a && { ask: { id: a.id, ...(crit && { critical: crit.ko }) } }),
     ...(c.pr && { pr: { ...c.pr } }), ...(c.merged && { merged: c.merged }), ...(c.feedback && { feedback: c.feedback }), ...(c.bundle && { bundle: [...c.bundle] }),
     archived: !!c.archived, ...(c.summary && { summary: c.summary }), ...(report && { report }), ...(own && { reported: true }), updated: c.updated,
     ...(c.pr && c.ci && !c.merged && { ci: c.ci }), ...(c.todos.length && { todos: { done: c.todos.filter((x) => x.state === 'completed').length, total: c.todos.length } }), ...(crashes && { crashes }), ...(c.scope.app && { app: c.scope.app }), ...(noReport && { noReport }),

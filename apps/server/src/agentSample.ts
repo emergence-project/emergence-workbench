@@ -63,6 +63,8 @@ const sampleRun = async function* (input: Parameters<AgentRunner>[0]): AsyncIter
 /** 앱 고치기 대화의 예제: 읽기 → 파일 고치기 → PR 올리기 → CI 결과 */
 async function* sampleApp(input: Parameters<AgentRunner>[0]): AsyncIterable<RunEvent> {
   const file = `${input.cwd}/apps/web/src/styles/note.css`
+  // 시안 둘을 먼저 만든다 (11/23 크게 본 시안 아래 지시 칸 · 11/30 시안 카드). 글에 경로가 나와야 대화에 보인다
+  sampleMockup(input.cwd)
   yield { type: 'tool', tool: 'Read', input: { file_path: `${input.cwd}/CLAUDE.md` } }
   yield { type: 'tool', tool: 'Grep', input: { pattern: 'note-export-menu', path: `${input.cwd}/apps/web/src` } }
   const edit = { file_path: file, old_string: '.note-export-menu { right: auto; }', new_string: '.note-export-menu { right: 0; left: auto; }' }
@@ -83,15 +85,19 @@ async function* sampleApp(input: Parameters<AgentRunner>[0]): AsyncIterable<RunE
     // 피드백을 맡은 대화: 처리 기록은 앱이 적는다 (feedback_answer, 예제 화면 그림에서는 shots.mjs가 대신 부른다)
     if (input.prompt.includes('- key: ')) yield { type: 'tool', tool: 'mcp__workbench__feedback_answer', input: { state: '반영' } }
   }
-  // 시안 하나 (11/23 화면 그림: 크게 본 시안 아래의 지시 칸) — 작업 폴더의 mockups/에 두고 글에 경로를 적는다
-  if (s.allow) sampleMockup(input.cwd)
   yield { type: 'text', text: s.allow ? t('메뉴를 오른쪽 끝에 맞췄습니다. PR #234를 열었고 CI가 모두 통과했습니다.\n\n## 보고\n- 바꾼 것: 메뉴를 오른쪽 끝에 맞춤\n- 위치: `apps/web/src/styles/menu.css`\n- 시안: mockups/export-menu.svg', 'The menu now aligns to the right edge. Opened PR #234; CI passed.\n\n## Report\n- Changed: the menu aligns to the right edge\n- Where: `apps/web/src/styles/menu.css`\n- Mockup: mockups/export-menu.svg') : t('고친 것을 올리지 않았습니다.', 'I did not submit the change.') }
   yield { type: 'mark', uuid: crypto.randomUUID() }
   yield { type: 'result', ok: true, cost: 0.61, seconds: 4, tokens: { in: 72_900, out: 3_100 }, context: { used: 44_800, window: 1_000_000, compactAt: 167_000 } }
 }
 
-/** 예제 시안: 내보내기 메뉴가 툴바 오른쪽 끝에 맞춰진 모습 (svg 한 장) */
+/** 예제 시안: 내보내기 메뉴가 툴바 오른쪽 끝에 맞춰진 모습 (svg 한 장), 그리고 시안 카드(11/30)에서 견줄 안 B: 메뉴를 한 줄로 */
 function sampleMockup(cwd: string) {
+  const b = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240" viewBox="0 0 480 240" font-family="-apple-system,sans-serif" font-size="13">
+<rect width="480" height="240" fill="#fff"/><rect x="0" y="0" width="480" height="40" fill="#f4f4f3"/>
+<text x="16" y="25" fill="#0d0d0d">${t('노트', 'Note')}</text><rect x="392" y="9" width="72" height="22" rx="5" fill="#fff" stroke="#ebebea"/><text x="404" y="25" fill="#474744">${t('내보내기', 'Export')}</text>
+<rect x="216" y="38" width="248" height="34" rx="6" fill="#fff" stroke="#ebebea"/>
+<text x="232" y="60" fill="#0d0d0d">PDF</text><text x="292" y="60" fill="#0d0d0d">Markdown</text><text x="390" y="60" fill="#0d0d0d">LaTeX</text>
+<text x="16" y="220" fill="#6a6a66">${t('B: 메뉴를 한 줄로', 'B: the menu in one row')}</text></svg>`
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240" viewBox="0 0 480 240" font-family="-apple-system,sans-serif" font-size="13">
 <rect width="480" height="240" fill="#fff"/><rect x="0" y="0" width="480" height="40" fill="#f4f4f3"/>
 <text x="16" y="25" fill="#0d0d0d">${t('노트', 'Note')}</text><rect x="392" y="9" width="72" height="22" rx="5" fill="#fff" stroke="#ebebea"/><text x="404" y="25" fill="#474744">${t('내보내기', 'Export')}</text>
@@ -100,6 +106,7 @@ function sampleMockup(cwd: string) {
 <text x="16" y="220" fill="#6a6a66">${t('메뉴 오른쪽 끝 = 툴바 오른쪽 끝', 'Menu right edge = toolbar right edge')}</text></svg>`
   fs.mkdirSync(path.join(cwd, 'mockups'), { recursive: true })
   fs.writeFileSync(path.join(cwd, 'mockups', 'export-menu.svg'), svg)
+  fs.writeFileSync(path.join(cwd, 'mockups', 'export-menu-b.svg'), b)
 }
 
 /** 예제의 모델 목록 (맥의 Claude Code가 돌려주는 모양, 2026-10-22) */

@@ -10,6 +10,7 @@ import { APP_CHECKS, APP_MERGE, APP_SUBMIT, clip, EXPLORE_AGENT, FEEDBACK_ANSWER
 import type { FeedbackListItem } from './feedback.js'
 import { t } from './i18n.js'
 import { kidRules, MOCKUP_WAIT } from './centralRules.js'
+import { RELAY_BRIEF, relayTag, speaker } from './agentRelay.js'
 import { uiFileOf } from './agentUiFiles.js'
 
 // ---------- 안내 (대화를 열 때 한 번, 짧게) ----------
@@ -74,7 +75,7 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
   )
   // 중앙이 연 하위 대화 (11/18): 중앙이 끝남 · CI · 합쳐짐에 저절로 깨어 이어 받으므로, 「나중에 하겠다」로 끝내지 않는다
   // 중앙이 연 앱 고치기 · 피드백 대화는 중앙의 표(centralRules.ts)에서 하위 대화 몫도 읽는다 (11/30: 고위험 PR은 사용자가 합침 · 화면은 시안을 보이고 진행을 기다림, 그때는 이 차례에 끝내지 않아도 된다)
-  if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn, ${MOCKUP_WAIT}. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF, ...kidRules(), ...(o.place ? [placeBrief(o.place)] : []))
+  if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn, ${MOCKUP_WAIT}. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF, RELAY_BRIEF, ...kidRules(), ...(o.place ? [placeBrief(o.place)] : []))
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. Write to the user in Korean, briefly: result first.`)
   return lines.join('\n')
@@ -97,7 +98,7 @@ function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; p
     `When every check is green, call ${APP_MERGE} to squash-merge your own pull request, unless the user asked to look at it before merging. The app refuses while CI is not green or the branch conflicts with main.`,
     'Research projects are read-only here: do not change notes, records, tasks or problems of other repositories.',
   ]
-  if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
+  if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF, RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. Write to the user in Korean, briefly: result first.`)
   return lines.join('\n')
@@ -120,7 +121,7 @@ export function briefFor(o: { rid: string; title: string; scope: ChatScope; writ
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps: the user sees the list live. `)
   if (claude) lines.push(`To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`)
-  if (o.parent) lines.push('The central conversation opened this one and is woken by the app when your turn ends. Finish the work in this turn.', REPORT_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
+  if (o.parent) lines.push('The central conversation opened this one and is woken by the app when your turn ends. Finish the work in this turn.', REPORT_BRIEF, RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
   const busy = o.others.filter((c) => c.claims.length)
   if (busy.length) lines.push(`Other conversations are changing these files now; do not change them: ${busy.map((c) => `${c.title}: ${c.claims.join(', ')}`).join('; ')}.`)
   lines.push('Write to the user in Korean, briefly: result first. Write math as $…$ inside a sentence and $$…$$ on its own lines; the conversation renders them.')
@@ -273,8 +274,9 @@ export function reviewPrompt(c: Pick<Chat, 'title' | 'items'>): { prompt: string
     'If nothing needs fixing, answer exactly one line: 고칠 것 없음',
     '',
     `Conversation: ${c.title}`,
-    `First request: ${cut(users[0]?.text ?? '', 1500)}`,
-    ...(users.length > 1 ? [`Latest request: ${cut(users[users.length - 1]!.text, 1500)}`] : []),
+    // 중앙이 전한 말은 그 머리를 붙여 (사용자의 말이 아니다, 11/30 agentRelay.ts)
+    `First request: ${users[0] ? relayTag(users[0]) : ''}${cut(users[0]?.text ?? '', 1500)}`,
+    ...(users.length > 1 ? [`Latest request: ${relayTag(users[users.length - 1]!)}${cut(users[users.length - 1]!.text, 1500)}`] : []),
     '',
     edits.length ? 'Changes (old → new excerpts):' : 'No file changes since the last review; review the latest answer.',
   ]
@@ -321,7 +323,7 @@ function chatDigest(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' | 'chang
   let room = SIDE_CHARS
   for (let i = c.items.length - 1; i >= 0 && room > 0; i--) {
     const it = c.items[i]!
-    const line = it.kind === 'user' ? (it.nudge ? undefined : `User: ${it.text}`) : it.kind === 'text' && !it.sub ? `Agent: ${it.text}` : it.kind === 'side' && it.answer ? `Side question: ${it.q}\nSide answer: ${it.answer}` : it.kind === 'edit' ? `(changed ${it.file} +${it.added} −${it.removed})` : it.kind === 'result' && it.cost !== undefined ? `(turn cost about $${it.cost.toFixed(2)} at API prices${it.tokens ? `, ${it.tokens.in + it.tokens.out} tokens` : ''})` : undefined
+    const line = it.kind === 'user' ? (it.nudge ? undefined : `${speaker(it)}: ${it.text}`) : it.kind === 'text' && !it.sub ? `Agent: ${it.text}` : it.kind === 'side' && it.answer ? `Side question: ${it.q}\nSide answer: ${it.answer}` : it.kind === 'edit' ? `(changed ${it.file} +${it.added} −${it.removed})` : it.kind === 'result' && it.cost !== undefined ? `(turn cost about $${it.cost.toFixed(2)} at API prices${it.tokens ? `, ${it.tokens.in + it.tokens.out} tokens` : ''})` : undefined
     if (!line) continue
     const cut = clip(line, Math.min(1500, room))
     lines.unshift(cut)

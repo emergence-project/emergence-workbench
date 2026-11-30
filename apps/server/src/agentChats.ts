@@ -14,7 +14,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { APP_RID, CENTRAL_RID, startModel } from '@rw/core/contract/agentChats'
-import type { AppChecks, AppSubmitBody, AppSubmitted, AskAnswer, Attach, Chat, ChatItem, ChatMessageBody, ChatMode, ChatRow, ChatSettings, ImageIn, NewChatBody, WorkState } from '@rw/core/contract/agentChats'
+import type { AppChecks, AppSubmitBody, AppSubmitted, AskAnswer, Attach, Chat, ChatItem, ChatMessageBody, ChatMode, ChatRow, ChatSettings, ImageIn, MockupAskBody, MockupAsked, MockupState, NewChatBody, WorkState } from '@rw/core/contract/agentChats'
 import { newPrRound, notStarted, type AppWork } from './appWorktree.js'
 export { appEnv } from './appWorktree.js'
 import { autoCustom, autoOf } from '@rw/core'
@@ -30,12 +30,14 @@ export { Inbox } from './agentInbox.js'
 export * from './agentPolicy.js'
 import { clip, withAlso } from './agentPolicy.js'
 export * from './agentPrompts.js'
-import { promptFor, recordDraftPrompt, sidePrompt } from './agentPrompts.js'
+import { CC_COMMAND, promptFor, promptOf, recordDraftPrompt, sidePrompt } from './agentPrompts.js'
 import { nudgedLast } from './agentCentralDigest.js'
+import { answerMockup, cancelMockupDelivery, closeMockups, deliverAfterCommand, takeMockupAnswers, undeliverDropped } from './agentMockupAsk.js'
+import { relayPrompt, relayTag } from './agentRelay.js'
 export { editOf, fileEditOf, partsOfPatch, todosOf } from './agentItems.js'
 import { packFile } from './agentTidy.js'
 export { handedAt, IDLE_MS, INTERRUPT_MS, LIVE, lastTouched, TASKS_MS, rowOf, type AgentChatsDeps, type Stored } from './agentChatsBase.js'
-import { CHECK_EVERY_MS, INTERRUPT_MS, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, rowOf, userItem, wireOf } from './agentChatsBase.js'
+import { CHECK_EVERY_MS, INTERRUPT_MS, LIVE, MAX_TEXT, type SendBody, type Session, type Stored, keyOf, now, rowOf, userItem, wireOf } from './agentChatsBase.js'
 import { AgentChatsRun } from './agentChatsRun.js'
 
 /** 앱이 직접 받는 명령: 뒤에 아무 말도 없는 /usage */
@@ -113,7 +115,8 @@ export class AgentChats extends AgentChatsRun {
     }
     const account = accountForNew(this.deps.accounts, { rid: b.rid, agent: c.agent, feedback: link.feedback, account: b.account, app, central: b.rid === CENTRAL_RID }); if (account) c.account = account
     this.chats.set(c.id, c)
-    this.start(c, b, prompt)
+    // 중앙이 연 하위 대화의 첫 지시는 중앙의 말이다 (11/30 「중앙이 전함」, agentRelay.ts). 피드백 대화의 첫 지시는 앱이 쓴 피드백 안내라 빼고
+    this.start(c, link.parent && !link.feedback ? { ...b, relayed: true } : b, prompt)
     return wireOf(c)
   }
 
@@ -122,11 +125,14 @@ export class AgentChats extends AgentChatsRun {
    * 줄 서 있거나 설정을 바꿔 다시 열어야 하면 다음 차례에 읽는다(줄 선 지시)
    */
   /** prompt = 에이전트에게 넘길 글이 보일 글과 다를 때 (기록 대화: 보이는 것은 기록 글, 넘기는 것은 지침까지) */
-  send(id: string, m: ChatMessageBody, prompt?: string): Chat {
+  send(id: string, m: SendBody, prompt?: string): Chat {
     // /usage는 앱이 직접 받는다 (11/30): Claude Code가 낸 결과는 대화에 보이지 않아(local_command_output) 에이전트에게 보내지 않는다
     if (prompt === undefined && USAGE_COMMAND.test(m.text.trim()) && this.deps.accounts?.claude) return this.usage(id)
     const c = this.must(id), s = this.sessions.get(id)
-    const p = { prompt: promptFor(c, m, prompt), ...(m.images?.length && { images: m.images }) }
+    // 가지 않은 시안 카드의 답(멈춤으로 거둔 것 등)은 이 지시와 함께 꼭 한 번 (열어 둔 에이전트로 가는 길도, agentMockupAsk.ts). 명령은 앞에 붙이지 않고 따로 새 말로
+    const base = promptFor(c, m, prompt), command = CC_COMMAND.test(base.trim()), left = command ? [] : takeMockupAnswers(c)
+    if (command) deliverAfterCommand(c, this.mockupOps())
+    const p = { prompt: left.length ? [...left, base].join('\n\n') : base, ...(m.images?.length && { images: m.images }) }
     // 다시 시작을 기다리는 중 (11/29 결정 12): 쉬던 에이전트에 넘기면 새 차례가 시작되어 기다림이 늘어난다.
     // 에이전트를 닫아 이 지시를 줄 선 차례로 저장한다 (아래 「닫히면 이 지시로 다시 연다」 길 → begin이 줄을 세움 → 다시 켜진 뒤 시작).
     // 뒤에서 명령이 도는 대화는 닫으면 그 계산이 끊기므로 평소처럼 넘긴다 (그 대화는 어차피 기다리는 중이다)
@@ -159,6 +165,11 @@ export class AgentChats extends AgentChatsRun {
     return wireOf(c)
   }
 
+  /** 중앙의 말을 하위 대화에 (chat_send, 11/30 agentRelay.ts): 「[중앙이 전함]」을 붙여 넘기고 그 줄에 표시한다 */
+  relay(id: string, text: string): Chat {
+    return this.send(id, { text, relayed: true }, relayPrompt(promptOf(text, undefined, { files: this.must(id).rid === APP_RID })))
+  }
+
   /** 앱이 다시 켜질 때 돌던 대화를 같은 세션으로 이어 간다 (그 사이 사용자가 손댄 대화는 그대로). 이어 간 대화 수 */
   resumeRestarted(): number {
     let n = 0
@@ -171,7 +182,7 @@ export class AgentChats extends AgentChatsRun {
       // 멈춘 차례의 마지막 지시를 함께 넘긴다 (세션을 잃었어도 무엇을 하던 중인지 안다). 줄 선 지시로 남았으면 그것을 읽으니 붙이지 않는다.
       // 앱이 보낸 말(보고 부탁 · 앞서 이어 간 말)은 지시가 아니라 건너뛴다. 멈춘 차례가 보고 부탁 차례였으면 보고만 쓰라고 덧붙인다 (11/30)
       const nudged = nudgedLast(c.items)
-      const u = (c.pending ?? []).length ? undefined : [...c.items].reverse().find((it) => it.kind === 'user' && !it.nudge && !it.resumed), q = u?.kind === 'user' && u.text.trim() ? `\n> ${u.text.slice(0, 2000).replace(/\n/g, '\n> ')}` : ''
+      const u = (c.pending ?? []).length ? undefined : [...c.items].reverse().find((it) => it.kind === 'user' && !it.nudge && !it.resumed), q = u?.kind === 'user' && u.text.trim() ? `\n> ${relayTag(u)}${u.text.slice(0, 2000).replace(/\n/g, '\n> ')}` : ''
       const text = t('앱이 다시 켜졌습니다. 멈춘 데서 이어서 해 주세요.', 'The app restarted. Please continue where you stopped.')
       // 끊긴 명령이 있으면: 결과를 모르니 먼저 상태를 보고, 바꾸는 명령은 그냥 다시 돌리지 않게 (agentInterrupted.ts)
       const cut = interruptedPrompt(cuts)
@@ -219,10 +230,11 @@ export class AgentChats extends AgentChatsRun {
     return wireOf(c)
   }
 
-  /** 허락 · 계획 카드에 답하기. 거절에는 할 말(note), 계획 승인에는 이어 갈 맡기는 정도(mode)를 붙일 수 있다 */
-  answer(id: string, ask: string, a: AskAnswer, more: { note?: string; mode?: ChatMode } = {}): Chat {
+  /** 허락 · 계획 · 시안 카드에 답하기. 거절에는 할 말(note), 계획 승인에는 이어 갈 맡기는 정도(mode), 시안 진행에는 고른 안(choice)을 붙일 수 있다 */
+  answer(id: string, ask: string, a: AskAnswer, more: { note?: string; mode?: ChatMode; choice?: number } = {}): Chat {
     const c = this.must(id)
     const it = c.items.find((x): x is Extract<ChatItem, { kind: 'ask' }> => x.kind === 'ask' && x.id === ask)
+    if (it?.mockup) return answerMockup(c, it, a, more, this.mockupOps())
     const resolve = this.asks.get(ask)
     if (it && !it.answer && !resolve && it.restored) return this.answerRestored(c, it, a, more)
     if (!it || it.answer || !resolve) throw new WorkbenchError(409, t('이미 답했거나 없는 허락 요청입니다', 'This request was already answered or does not exist'))
@@ -233,6 +245,11 @@ export class AgentChats extends AgentChatsRun {
     this.asks.delete(ask)
     resolve({ answer: a, ...(a === 'deny' && more.note && { note: more.note }), ...(a !== 'deny' && more.mode && { mode: more.mode }) })
     return wireOf(c)
+  }
+
+  /** 시안 카드의 답을 보내는 데 쓰는 것 (agentMockupAsk.ts) */
+  protected mockupOps() {
+    return { touch: (x: Stored) => this.touch(x), send: (i: string, m: SendBody, p: string) => this.send(i, m, p), wire: wireOf, alive: (x: Stored) => !this.closing && this.chats.get(x.id) === x }
   }
 
   /**
@@ -259,17 +276,18 @@ export class AgentChats extends AgentChatsRun {
       else c.alwaysKeys = [...(c.alwaysKeys ?? []), { key: meta.key, label: meta.label }]
     }
     const what = plan ? 'your plan' : `this call: ${it.tool} · ${it.summary}`
+    const who = it.by === 'central' ? 'The central conversation (not the user)' : 'The user'
     const changed = sinceText(it.since)
     let prompt: string
     if (answer === 'deny') {
-      prompt = `The app restarted while you were waiting for the user's answer about ${what}. The user declined${more.note ? ` and said: ${more.note}` : '.'} ${plan ? 'Revise the plan and ask again. Change nothing yet.' : 'Do not try it again in another way; continue without it or ask the user.'}\n\n${changed}`
+      prompt = `The app restarted while you were waiting for the user's answer about ${what}. ${who} declined${more.note ? ` and said: ${more.note}` : '.'} ${plan ? 'Revise the plan and ask again. Change nothing yet.' : 'Do not try it again in another way; continue without it or ask the user.'}\n\n${changed}`
     } else if (plan) {
       if (more.mode) c.mode = more.mode
       else if (c.mode === 'plan') c.mode = 'ask'
-      prompt = `The app restarted while your plan was waiting for approval. The user has now approved the plan; carry it out.\n\n${changed}\nCheck these changes first and adjust if they affect the plan.`
+      prompt = `The app restarted while your plan was waiting for approval. ${who} has now approved the plan; carry it out.\n\n${changed}\nCheck these changes first and adjust if they affect the plan.`
     } else {
       if (meta) c.preAllowed = { match: meta.match }
-      prompt = `The app restarted while you were waiting for permission for ${what}. The user has now allowed it.\n\n${changed}\nFirst check that the call is still right given these changes. If it is, make exactly the same call again (same tool, same input); it will run once without asking. If something else is right now, do that instead; a different call asks the user again.`
+      prompt = `The app restarted while you were waiting for permission for ${what}. ${who} has now allowed it.\n\n${changed}\nFirst check that the call is still right given these changes. If it is, make exactly the same call again (same tool, same input); it will run once without asking. If something else is right now, do that instead; a different call asks the user again.`
     }
     const text = answer === 'deny' ? t('앱이 다시 켜지기 전에 물은 것을 거절했습니다', 'Declined what it asked before the app restarted') : t('앱이 다시 켜지기 전에 물은 것에 답했습니다. 이어 갑니다', 'Answered what it asked before the app restarted. Continuing')
     try { return this.send(c.id, { text }, prompt) } catch (e) { undo(); this.touch(c); throw e }
@@ -281,6 +299,7 @@ export class AgentChats extends AgentChatsRun {
     const pending = c.pending ?? []
     if (index >= pending.length) throw new WorkbenchError(409, t('이미 읽었거나 없는 지시입니다', 'This message was already read or does not exist'))
     const [gone] = pending.splice(index, 1)
+    undeliverDropped(c, gone?.prompt) // 뺀 지시에 실려 있던 시안 카드의 답은 다시 가지 않은 것으로
     let n = -1
     const at = c.items.findIndex((it) => it.kind === 'user' && it.queued && ++n === index)
     if (at >= 0) c.items.splice(at, 1)
@@ -339,6 +358,7 @@ export class AgentChats extends AgentChatsRun {
     const c = this.must(id)
     if (archived && LIVE.has(c.state)) throw new WorkbenchError(409, t('도는 대화는 보관할 수 없습니다. 먼저 멈춰 주세요', 'Stop the conversation before archiving it'))
     c.archived = archived
+    if (archived) cancelMockupDelivery(c) // 보관한 대화에 시안 카드의 답을 새 말로 보내 차례를 열지 않는다
     const s = this.sessions.get(id)
     if (archived && s) this.close(s)
     this.touch(c)
@@ -347,9 +367,13 @@ export class AgentChats extends AgentChatsRun {
 
   stop(id: string): Chat {
     const c = this.must(id)
+    // 멈추면 열린 시안 카드도 닫는다 (쉬는 대화의 카드도: 답하지 않고 치우는 길). 기다리던 새 말 보내기는 거두고, 간 적 없는 답은 다음 차례가 읽는다
+    cancelMockupDelivery(c)
+    if (closeMockups(c)) this.touch(c)
     const qi = this.queue.findIndex((q) => q.id === id)
     if (qi >= 0) {
       this.queue.splice(qi, 1)
+      undeliverDropped(c, c.turn?.prompt) // 버린 차례에 실린 시안 카드의 답은 다시 가지 않은 것으로
       delete c.turn
       this.finish(c, 'stopped')
     }
@@ -390,6 +414,7 @@ export class AgentChats extends AgentChatsRun {
     const c = this.must(id)
     if (LIVE.has(c.state)) throw new WorkbenchError(409, t('도는 대화는 지울 수 없습니다. 먼저 멈춰 주세요', 'Stop the conversation before deleting it'))
     this.aborts.get(id)?.abort()
+    cancelMockupDelivery(c)
     this.chats.delete(id)
     for (const f of [this.fileOf(id), packFile(this.deps.dir, id)]) fs.rmSync(f, { force: true })
     const w = this.workOf(c)

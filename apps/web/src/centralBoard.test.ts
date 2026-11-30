@@ -48,6 +48,25 @@ describe('중앙의 작업 현황', () => {
     expect(boardCounts(rows, moreFeedback)).toEqual({ left: 9, turn: 8, stalled: 0, decide: 7, stopped: 1 })
   })
 
+  it('계획 · 시안 카드는 사용자만 (11/30): 내 차례에 「계획 기다림 (사용자)」 · 「시안 기다림 (사용자)」, 정체로 치지 않고, 일반 허락만 중앙이 답한다', () => {
+    const { rows } = boardRows({
+      kids: [
+        kid('plan', { state: 'waiting', wait: 'plan', ask: { id: 'p' }, updated: ago(60) }),
+        kid('mock', { state: 'waiting', wait: 'mockup', ask: { id: 'm' }, updated: ago(60) }),
+        kid('ended', { state: 'idle', wait: 'mockup', ask: { id: 'm2' } }),
+        kid('ask', { state: 'waiting', wait: 'ask', ask: { id: 'a' }, updated: ago(1) }),
+      ],
+    }, NOW)
+    const by = Object.fromEntries(rows.map((r) => [r.key, r]))
+    expect(by.plan).toMatchObject({ stage: '계획 기다림 (사용자)', mark: 'user', group: 'turn' })
+    expect(by.mock).toMatchObject({ stage: '시안 기다림 (사용자)', mark: 'user', group: 'turn' })
+    expect(by.ended).toMatchObject({ stage: '시안 기다림 (사용자)', group: 'turn' })
+    expect(by.plan!.stalled).toBeUndefined()
+    expect(by.mock!.stalled).toBeUndefined()
+    expect(by.ask).toMatchObject({ stage: '허락 기다림 (중앙이 답함)', group: 'doing' })
+    expect(boardCounts(rows).decide).toBe(3)
+  })
+
   it('보고 없음(11/30): 다시 부탁해도 보고가 없으면 줄에 표시만 붙고, 사용자 결정(주황)으로 올리지 않는다', () => {
     const { rows } = boardRows({ kids: [kid('quiet', { state: 'idle', pr: { number: 7, url: '' }, ci: 'passed', noReport: true }), kid('fine', { state: 'idle', pr: { number: 8, url: '' }, ci: 'passed' })] }, NOW)
     const q = rows.find((r) => r.key === 'quiet')!

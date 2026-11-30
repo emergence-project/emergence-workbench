@@ -21,6 +21,7 @@ import { ROOM_NAME, routeOf, verdictOf } from '@rw/core'
 import { z } from 'zod'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
+import { speaker } from './agentRelay.js'
 
 /** 사용자 말고 방에 둘 수 있는 수 (§7-3) */
 export const ROOM_MAX = 4
@@ -48,7 +49,7 @@ const PERM_EN: Record<RoomPerm, string> = { read: 'read-only', talk: 'talk', edi
 export function memberPrompt(c: Pick<Stored, 'items'>, me: RoomMember, host: AgentKind, q: string, from: 'user' | 'host'): string {
   const lines: string[] = []
   for (const it of c.items.slice(-40)) {
-    if (it.kind === 'user' && !it.nudge) lines.push(`User: ${clip(it.text, 800)}`)
+    if (it.kind === 'user' && !it.nudge) lines.push(`${speaker(it)}: ${clip(it.text, 800)}`)
     else if (it.kind === 'text' && !it.sub) lines.push(`${nameOf(host)} (host): ${clip(it.text, 800)}`)
     else if (it.kind === 'member' && it.text) lines.push(`${nameOf(it.by)}: ${clip(it.text, 800)}`)
   }

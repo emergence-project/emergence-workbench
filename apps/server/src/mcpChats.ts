@@ -8,19 +8,22 @@ import type { Text } from './mcp.js'
 import { mergedNote } from './appVersion.js'
 import { registerArchiveTool, registerRoomTools } from './mcpRoom.js'
 import { registerReviewTools } from './mcpReview.js'
+import { mockupAnswerText } from './agentMockupText.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
+const MockupStateShape = z.object({ state: z.enum(['wait', 'answered', 'sent', 'gone', 'closing']), go: z.boolean().optional(), choice: z.number().optional(), option: z.string().optional(), note: z.string().optional() })
 const Kid = z.object({ kid: z.object({ id: z.string(), title: z.string(), state: z.string(), pr: z.object({ number: z.number() }).optional() }) })
 
 /** 이 대화가 무엇인지(opts)에 따라 도구를 더한다. post · call은 mcp.ts가 앱 서버로 보낸다 */
 export function registerChatTools(server: McpServer, o: {
   opts: { appChat?: string; chat?: string; central?: boolean }
   post: (url: string, payload: unknown) => Promise<Reply>
+  get?: (url: string) => Promise<Reply>
   call: (url: string, shape?: (body: never) => unknown) => Promise<Text>
   ro: { readonly readOnlyHint: true; readonly openWorldHint: false }
 }): void {
-  const { opts, post, call, ro } = o
+  const { opts, post, get, call, ro } = o
   // 앱 고치기 대화에서만 (2단계 10/21): 에이전트는 명령을 돌리지 않고, 커밋 · PR · CI는 앱이 한다
   if (opts.appChat) {
     const chat = encodeURIComponent(opts.appChat)
@@ -54,6 +57,28 @@ export function registerChatTools(server: McpServer, o: {
       inputSchema: { wait: z.number().min(0).max(30).optional().describe('Minutes to wait for the checks to finish (default 0 = answer now)') },
       annotations: ro,
     }, async ({ wait }) => call(`/api/agent-chats/${chat}/app/checks${wait ? `?wait=${wait}` : ''}`))
+    // 시안 카드 (11/30 사용자 결정 「시안 승인은 사용자만」, agentMockupAsk.ts): 카드를 열고 사용자가 답할 때까지 짧게 거듭 묻는다
+    server.registerTool('mockup_ask', {
+      title: 'Ask the user to choose a mockup',
+      description: 'Before building a screen change, show the user your mockups and wait for their go-ahead. Make the mockups first in mockups/ of this folder (<name>.png, plus <name>.html if you made one), then call this with their names: the app opens a mockup card above the user\'s input with the pictures, one button per option (A로 진행, B로 진행 …; with one option or none, a single 진행) and "No, change it like this…". Only the user answers it: the central conversation cannot. This call waits until the user answers and returns which option they chose and what they said. When they chose, build that one. When they asked for changes, revise the mockups and call this again; do not build yet. If the card closes without an answer (stopped), do not build.',
+      inputSchema: {
+        mockups: z.array(z.string()).min(1).max(6).describe('Mockup names or paths in mockups/ (e.g. ["chat-relay-a", "chat-relay-b"] or "mockups/chat-relay-a.png")'),
+        options: z.array(z.string().max(40)).max(6).optional().describe('Option labels the user picks from (e.g. ["A", "B"]). Leave out to use A, B … per mockup, or a single 진행 for one mockup'),
+        q: z.string().max(300).optional().describe('The question on the card (default: which mockup to build)'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    }, async (a) => {
+      const r = await post(`/api/agent-chats/${chat}/mockup`, a)
+      if (!r.ok) return r.error
+      const ask = encodeURIComponent(z.object({ ask: z.string() }).parse(r.body).ask)
+      for (;;) {
+        const w = await get?.(`/api/agent-chats/${chat}/mockup/${ask}?wait=50`)
+        if (!w) return text('Opened the mockup card. Wait for the user\'s answer; it arrives as a message.')
+        if (!w.ok) return w.error
+        const s = MockupStateShape.parse(w.body)
+        if (s.state !== 'wait') return text(mockupAnswerText(s))
+      }
+    })
     server.registerTool('feedback_answer', {
       title: 'Record feedback handling',
       description: 'Only when this conversation handles app feedback (one item, or several bundled: pass key for each): the app writes its handling record (status.yaml) for you; never edit the feedback files. state + note write a new handling (note first line: one fixed answer phrase from docs/feedback/agent.md §3). When redoing a revision request the app moves the previous handling to revised and adds miss / lesson there. after = screen picture name (scripts/shots/screens.mjs) that shows the fix, taken by this PR\'s CI: the app saves it with the picture left with the feedback as 전/후. replies = answers to unanswered comments (to = the comment\'s at); send replies without state to answer only. mockups = names of mockups in this folder\'s mockups/ (<name>.png and <name>.html, with or without extension): the app copies them into the feedback folder and shows them as thumbnails on the handling (or on a reply via replies[].mockups) so the user can page through them, open the html and choose 진행 / 논의 there; send mockups without state to add them to the current handling. dropMockups = names of mockups already attached to this item\'s answers (current handling, revised or replies) that will not be used, to take them off when the user asks; it never touches pictures, the user\'s text, verdicts or comments. verdict = the user\'s own verdict on the current handling when they said it in this conversation (진행 · 승인 · 반려 · 중단 · 논의, with verdictNote = their words): the app records it as if they chose it on the feedback screen, before the new handling; send it with the new state, or alone right when they say it.',
@@ -106,7 +131,7 @@ export function registerChatTools(server: McpServer, o: {
     }
     server.registerTool('chat_list', {
       title: 'Sub-conversations',
-      description: 'Your sub-conversations, and apps = the other apps whose repositories are on this computer (open an app conversation for one with chat_open app). Each: id, project (_app = an app conversation, app = which other app if not this one), title, state, wait (plan / ask = the user must answer), pull request, report (with reported: true its own report section from the last turn, whole: what changed, where, decision, what is left; otherwise its last agent text, cut) and, for closed ones, the summary. Check it before opening a new one.',
+      description: 'Your sub-conversations, and apps = the other apps whose repositories are on this computer (open an app conversation for one with chat_open app). Each: id, project (_app = an app conversation, app = which other app if not this one), title, state, wait (ask = a permission card; plan / mockup = a card only the user answers), pull request, report (with reported: true its own report section from the last turn, whole: what changed, where, decision, what is left; otherwise its last agent text, cut) and, for closed ones, the summary. Check it before opening a new one.',
       inputSchema: {},
       annotations: ro,
     }, async () => call('/api/agent-central', (b: { kids: unknown[]; apps?: unknown[] }) => (b.apps?.length ? { kids: b.kids, apps: b.apps } : b.kids)))
@@ -163,7 +188,7 @@ export function registerChatTools(server: McpServer, o: {
     })
     server.registerTool('chat_send', {
       title: 'Send to sub-conversation',
-      description: 'Send a message to one of your sub-conversations (change direction, add what the user said, ask for a report). A working one reads it in its current turn.',
+      description: 'Send a message to one of your sub-conversations (change direction, add what the user said, ask for a report). A working one reads it in its current turn. It arrives marked as relayed by you (「중앙이 전함」), not as the user\'s own words, and never counts as the user\'s answer to a plan or mockup card.',
       inputSchema: { id: z.string().describe('Sub-conversation id from chat_list'), text: z.string() },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, async (a) => kidCall('/api/agent-central/send', a, 'Sent'))
@@ -175,7 +200,7 @@ export function registerChatTools(server: McpServer, o: {
     }, async (a) => { const r = await post('/api/agent-central/memo', a); return r.ok ? text('Memo saved') : r.error })
     server.registerTool('chat_answer', {
       title: 'Answer for the user',
-      description: 'Answer a plan approval or permission request a sub-conversation or a feedback conversation waits on (chat_list or the wake-up shows ask id), from what the user asked. Only non-critical ones: the app refuses critical ones (merging, restarting the app, deleting or overwriting, sending outside, changing research or concept notes, money or accounts) — leave those to the user. The card shows that you answered.',
+      description: 'Answer a permission request a sub-conversation or a feedback conversation waits on (chat_list or the wake-up shows ask id), from what the user asked. Only non-critical permission cards: the app refuses critical ones (merging, restarting the app, deleting or overwriting, sending outside, changing research or concept notes, money or accounts) and every plan card and mockup card (wait plan or mockup): only the user answers those, so tell the user with "지금 확인할 것". The card shows that you answered.',
       inputSchema: {
         id: z.string().describe('Sub-conversation or feedback conversation id'),
         ask: z.string().describe('Ask id from chat_list or the wake-up'),

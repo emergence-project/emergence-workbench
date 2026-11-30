@@ -18,8 +18,10 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { CENTRAL_RID, ChatItem, ChatRow, type CentralArchived, type Chat } from '@rw/core/contract/agentChats'
 import { agentAsks } from '@rw/core'
-import { AgentChats, LIVE, rowOf, type Stored } from './agentChats.js'
+import { LIVE, rowOf, type Stored } from './agentChats.js'
+import { MockupChats } from './agentMockupChats.js'
 import { packFile } from './agentTidy.js'
+import { RELAY_HEAD, speaker } from './agentRelay.js'
 import { machineName } from './backup.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -41,12 +43,32 @@ export const CARRY_MAX = 12_000
 export function shareItems(items: ChatItem[]): ChatItem[] {
   const out: ChatItem[] = []
   for (const it of items) {
-    if (it.kind === 'user' && !it.auto) out.push({ kind: 'user', at: it.at, text: it.text, ...(it.attach?.length && { attach: it.attach }) })
+    // 중앙이 전한 말은 새 칸 없이 글 머리 「[중앙이 전함] 」으로 올린다: 옛 버전의 ChatItem은 strict라 relayed 칸이 있으면 그 줄을 버린다.
+    // 새 버전은 읽을 때 그 머리를 relayed로 되돌린다 (relayedFromShare)
+    if (it.kind === 'user' && !it.auto) out.push({ kind: 'user', at: it.at, text: sharedText(it), ...(it.attach?.length && { attach: it.attach }) })
     else if (it.kind === 'text' && !it.sub) out.push({ kind: 'text', at: it.at, text: it.text })
     else if (it.kind === 'edit') out.push({ kind: 'edit', at: it.at, file: it.file, parts: [], added: it.added, removed: it.removed, ...(it.via && { via: it.via }) })
     else if (it.kind === 'error') out.push({ kind: 'error', at: it.at, text: it.text })
   }
   return out
+}
+
+/**
+ * 올리는 사용자 줄의 글: 중앙이 전한 말은 머리 「[중앙이 전함] 」, 사용자가 쓴 글이 마침 그 머리(나 표시 글자)로 시작하면 앞에 보이지 않는 표시 글자(U+2060)를 붙여
+ * 받는 쪽이 중앙의 말로 잘못 읽지 않게 한다 (옛 버전은 글을 그대로 보인다: 표시 글자는 보이지 않는다)
+ */
+const MARK = '\u2060'
+function sharedText(it: Extract<ChatItem, { kind: 'user' }>): string {
+  if (it.relayed) return `${RELAY_HEAD} ${it.text}`
+  return it.text.startsWith(`${RELAY_HEAD} `) || it.text.startsWith(MARK) ? `${MARK}${it.text}` : it.text
+}
+
+/** 올린 줄의 머리를 되돌린다 (shareItems의 거꾸로): 표시 글자로 시작하면 그 글자만 떼고(사용자의 글), 「[중앙이 전함] 」이면 relayed */
+export function relayedFromShare(it: ChatItem): ChatItem {
+  if (it.kind !== 'user' || it.relayed) return it
+  if (it.text.startsWith(MARK)) return { ...it, text: it.text.slice(MARK.length) }
+  if (!it.text.startsWith(`${RELAY_HEAD} `)) return it
+  return { ...it, text: it.text.slice(RELAY_HEAD.length + 1), relayed: true }
 }
 
 /** 보관하며 압축해 둔 줄까지 (대화를 메모리에 다시 풀지 않고 읽는다) */
@@ -89,7 +111,7 @@ function readForeign(file: string, machine: string): ForeignChat | null {
   // 다른 판의 앱이 올린 칸은 버리고 아는 칸만 읽는다
   const row = ChatRow.strip().safeParse(raw.row)
   if (!row.success) return null
-  const items = Array.isArray(raw.items) ? raw.items.flatMap((x) => { const r = ChatItem.safeParse(x); return r.success ? [r.data] : [] }) : []
+  const items = Array.isArray(raw.items) ? raw.items.flatMap((x) => { const r = ChatItem.safeParse(x); return r.success ? [relayedFromShare(r.data)] : [] }) : []
   // 이 컴퓨터에서는 돌지 않는다: 보관함에서 읽기만 (상태는 끝남으로, 잡은 파일 · 차례 표시 · 수정 검토로 가는 고친 파일 목록은 뺀다)
   const { live: _l, tasks: _t, compacting: _c, draft: _d, queue: _q, since: _s, wait: _w, waiting: _wt, ...rest } = row.data
   return { machine, row: { ...rest, state: 'idle', claims: [], changed: [], archived: true, machine }, items, archived: row.data.archived }
@@ -98,7 +120,7 @@ function readForeign(file: string, machine: string): ForeignChat | null {
 /** 앞 대화를 이어 받는 첫 지시 머리 (줄이 길면 앞을 자른다) */
 export function carryText(f: ForeignChat): string {
   // 앱이 보낸 말(보고 부탁 등)은 사용자 말이 아니다 (올릴 때 shareItems가 빼지만 옛 사본에도)
-  const lines = f.items.flatMap((it) => it.kind === 'user' ? (it.auto || it.nudge ? [] : [`User: ${it.text}`]) : it.kind === 'text' ? [`Agent: ${it.text}`] : it.kind === 'edit' ? [`(edited ${it.file} +${it.added} −${it.removed})`] : [])
+  const lines = f.items.flatMap((it) => it.kind === 'user' ? (it.auto || it.nudge ? [] : [`${speaker(it)}: ${it.text}`]) : it.kind === 'text' ? [`Agent: ${it.text}`] : it.kind === 'edit' ? [`(edited ${it.file} +${it.added} −${it.removed})`] : [])
   let body = lines.join('\n\n')
   if (body.length > CARRY_MAX) body = `…\n${body.slice(body.length - CARRY_MAX)}`
   return [
@@ -122,7 +144,7 @@ function fromOf(c: object): { machine: string; id: string } | undefined {
 }
 
 /** 대화 목록 · 올리기 · 이어 하기 (FeedbackChats · CentralChats가 잇는다) */
-export class SharedChats extends AgentChats {
+export class SharedChats extends MockupChats {
   /** 다른 컴퓨터의 대화를 읽을 개인 저장소 사본 (routes/agentChats.ts가 정한다. 없으면 이 컴퓨터 것만) */
   shareDir?: string
 
@@ -130,7 +152,8 @@ export class SharedChats extends AgentChats {
   sharedFiles(): Record<string, string> {
     const out: Record<string, string> = {}
     for (const c of this.chats.values()) {
-      const row = rowOf(c)
+      // 기다리는 카드(wait · waiting)는 올리지 않는다: 읽는 쪽이 버리는 칸이고, 새 값(시안 mockup)이 옛 버전에서 줄 전체를 못 읽게 한다 (11/30)
+      const { wait: _w, waiting: _wt, ...row } = rowOf(c)
       out[c.id] = JSON.stringify({ row: { ...row, state: LIVE.has(row.state) ? 'idle' : row.state }, items: shareItems(itemsOf(this.deps.dir, c)) })
     }
     const asks = this.pendingAsks()

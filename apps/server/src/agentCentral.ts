@@ -13,7 +13,7 @@
  *   앱이 다시 켜지면 아직 보내지 않은 깨우기는 사라진다 (CI · 합쳐짐은 1분마다 tickCentral이 다시 찾는다).
  */
 import { agentTurnReasons, agentTurns, userTurn } from '@rw/core'
-import { APP_RID, CENTRAL_RID, type AppMerged, type CentralAnswerBody, type CentralFeedback, type CentralHeldOrder, type CentralMemo, type CentralPriorityBody, type CentralKid, type CentralOpenBody, type CentralOpened, type CentralState, type CentralFreshDraft, type Chat, type CentralMessageBody, type ChatMessageBody, type ChatMode } from '@rw/core/contract/agentChats'
+import { APP_RID, CENTRAL_RID, type AppMerged, type CentralAnswerBody, type CentralFeedback, type CentralHeldOrder, type CentralMemo, type CentralPriorityBody, type CentralKid, type CentralOpenBody, type CentralOpened, type CentralState, type CentralFreshDraft, type Chat, type CentralMessageBody, type ChatMessageBody } from '@rw/core/contract/agentChats'
 import { APP_CHECKS, APP_SUBMIT, LIVE, handedAt, lastTouched, promptOf, rowOf, type AgentChatsDeps, type Stored } from './agentChats.js'
 import { endSummaryPrompt } from './agentPrompts.js'
 import { due, memoBlock, pack, readMemo, TIDY_SUMMARIES, writeMemo, type CentralMemoDeps } from './agentTidy.js'
@@ -28,7 +28,7 @@ export { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, type Critical } from './central
 import { digestOf, kidSig, oneLine } from './agentCentralDigest.js'
 import { crashesOf, lastCrash } from './agentCrash.js'
 import { moveHeld } from './agentHeld.js'
-import { criticalOf, kidOf, openAsk, type Ask } from './agentKid.js'
+import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
 import { wakeTextOf, type Wake, type WakeState } from './agentCentralWake.js'
 import { compactions, freshDraft } from './centralFresh.js'
 import { kidTurnEnded } from './agentKidReport.js' // 차례 끝: 보고가 없으면 깨우기 전에 한 번 다시 부탁 (11/30)
@@ -178,7 +178,7 @@ export class CentralChats extends ReviewChats {
    */
   freshStart(from: string, text: string): Chat {
     const old = this.central()
-    if (!old || old.id !== from) throw new WorkbenchError(409, t('중앙 대화가 그사이 바뀌었습니다. 창을 닫고 다시 여세요', 'The central conversation changed meanwhile. Close and reopen the dialog'))
+    if (!old || old.id !== from) throw new WorkbenchError(409, t('중앙 대화가 그사이 바뀌었습니다. 창을 닫고 다시 여세요', 'Central changed meanwhile. Close and reopen the dialog'))
     if (LIVE.has(old.state) || this.centralBusy()) throw new WorkbenchError(409, t('중앙이 일하는 중이거나 답을 기다립니다. 멈추거나 차례가 끝난 뒤 새로 시작하세요', 'Central is working or waiting for an answer. Stop it or wait for the turn to end'))
     const made = this.create({ rid: CENTRAL_RID, text, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', model: old.model, effort: old.effort, ...(old.account && { account: old.account }) },
       {}, `${CENTRAL_BRIEF}${memoBlock(this.memoText())}\n\n${digestOf(this.kidsOf(old.id), old.held?.length)}${this.feedbackLine()}${this.reviewLine()}\n\n${promptOf(text)}`)
@@ -247,7 +247,7 @@ export class CentralChats extends ReviewChats {
     // 피드백 대화는 사용자가 보지 않아 허락 카드에 답할 이가 없다 (11/23 "앞으로 허락 묻지 말고 너가 해"): 허락 기다림만 중앙에 알린다
     const mine = c.parent === central.id
     if ((!mine && !c.feedback) || c.archived) return
-    const a = c.state === 'waiting' ? openAsk(c) : undefined
+    const a = waitingCard(c) // 시안 카드가 열려 있으면 차례가 끝나도 「시안 기다림」으로 깨우고 보고를 부탁하지 않는다
     if (a) this.note(c.id, { kind: 'ask' }, `ask:${a.id}`)
     else if (ended && mine) kidTurnEnded(c, { note: () => this.note(c.id, { kind: 'end' }, `end:${c.id}:${(c.trimmed ?? 0) + c.items.length}`), send: (m, p) => this.send(c.id, m, p), unread: () => !!this.sessions.get(c.id)?.inbox.size,
       save: () => { this.write(c); this.deps.notify(rowOf(c)) }, open: () => !this.closing && this.chats.get(c.id) === c })
@@ -428,14 +428,14 @@ export class CentralChats extends ReviewChats {
     }
     // 피드백: 다른 컴퓨터 · 클라우드 루틴이 이번 차례에 맡았으면 열지 않고, 맡기를 적어 올린 뒤에 연다. 여러 키면 한 대화에 묶는다 (11/19 "둘 다 묶기")
     const keys = b.feedbacks?.length ? b.feedbacks : b.feedback ? [b.feedback] : []
-    if (!keys.length) throw new WorkbenchError(400, t('피드백 처리에는 feedback(피드백 키) 또는 feedbacks가 필요합니다', 'role feedback needs feedback (the feedback key) or feedbacks'))
+    if (!keys.length) throw new WorkbenchError(400, t('피드백 처리에는 feedback(피드백 키) 또는 feedbacks가 필요합니다', 'role feedback needs feedback (a key) or feedbacks'))
     const fb = this.deps.feedback, claims = fb?.claims
     for (const e of fb && claims ? listAllFeedback(fb.dir).filter((x) => keys.includes(x.key)) : []) {
       const since = lastTouched(e)
       if (claims?.taken(e.key, since) || !(await claims?.claim(e.key, since).catch(() => false))) throw new WorkbenchError(409, t(`다른 컴퓨터나 클라우드 루틴이 이 피드백(${e.key})을 맡았습니다`, `Another computer or the cloud routine has claimed this feedback (${e.key})`))
     }
     const kid = this.handOff(keys, c.id)
-    if (b.task.trim()) this.send(kid.id, { text: b.task }) // 사용자의 말이 더 있으면 이어 보낸다 (피드백 안내는 handOff가 만든다)
+    if (b.task.trim()) this.relay(kid.id, b.task) // 중앙의 말이 더 있으면 이어 보낸다 (피드백 안내는 handOff가 만든다)
     return kidOf(this.must(kid.id))
   }
 
@@ -462,36 +462,34 @@ export class CentralChats extends ReviewChats {
 
   /** 중앙이 하위 대화에 이어 보낸다 (chat_send). 저절로 깨어난 차례에는 사용자가 다시 말할 때까지 AUTO_SEND_MAX번까지 */
   sendKid(id: string, text: string): CentralKid {
-    this.kidOfCentral(id)
-    const w = this.w()
+    const k = this.kidOfCentral(id), w = this.w()
     if (w.auto) {
       const n = (w.sends.get(id) ?? 0) + 1
       if (n > AUTO_SEND_MAX) throw new WorkbenchError(409, t(`사용자 없이 이 하위 대화에 이미 ${AUTO_SEND_MAX}번 보냈습니다. 더 보내지 말고 「지금 확인할 것」으로 사용자에게 물어보세요`, `Already sent ${AUTO_SEND_MAX} automatic messages to this sub-conversation. Do not send more; ask the user with "지금 확인할 것"`))
       w.sends.set(id, n)
     }
-    this.send(id, { text })
+    this.relay(k.id, text)
     return kidOf(this.must(id))
   }
 
   /**
-   * 중앙이 하위 대화의 허락 · 계획 카드에 답한다 (chat_answer, 11/18 사용자 "허락이 크리티컬한 것이 아니면 자동이면 좋을 것 같아").
-   * 크리티컬한 것(CRITICAL)은 409로 사용자에게 남긴다. 답한 카드에는 by = central이 붙어 화면에 「중앙이 자동으로」가 보인다.
+   * 중앙이 하위 대화의 허락 카드에 답한다 (chat_answer, 11/18 사용자 "허락이 크리티컬한 것이 아니면 자동이면 좋을 것 같아").
+   * 크리티컬한 것(CRITICAL)과 계획 · 시안 카드(11/30 사용자 결정 「사용자만」)는 409로 사용자에게 남긴다. 답한 카드에는 by = central이 붙는다.
    * 피드백 대화(중앙이 열지 않았어도)의 카드에도 답한다 (11/23 사용자 "앞으로 허락 묻지 말고 너가 해")
    */
   answerKid(b: CentralAnswerBody): CentralKid {
     const k = this.answerable(b.id)
     const a = k.items.find((x): x is Ask => x.kind === 'ask' && x.id === b.ask)
     if (!a || a.answer) throw new WorkbenchError(409, t('이미 답했거나 없는 허락 요청입니다', 'This request was already answered or does not exist'))
+    if (a.plan !== undefined || a.mockup) throw new WorkbenchError(409, t(`${a.mockup ? '시안' : '계획'} 카드는 사용자만 답합니다. 「지금 확인할 것」으로 사용자에게 알리세요`, `Only the user answers a ${a.mockup ? 'mockup' : 'plan'} card. Tell the user with "지금 확인할 것"`))
     const crit = criticalOf(a, k)
     if (crit) throw new WorkbenchError(409, t(`크리티컬한 허락(${crit.ko})이라 사용자에게 남깁니다. 「지금 확인할 것」으로 알리세요`, `Critical (${crit.en}): leave it to the user and tell them with "지금 확인할 것"`))
-    // 승인한 계획은 자동으로 이어 간다 (11/30 사용자 "스레드 기본 처리 권한은 자동으로"): 중앙이 여는 대화 · 피드백 대화의 시작 권한과 같다. 크리티컬은 위에서 이미 사용자에게 남겼다
-    const mode: ChatMode = 'auto'
-    this.answer(k.id, a.id, b.answer, { ...(b.answer === 'deny' && b.note && { note: b.note }), ...(b.answer === 'allow' && a.plan !== undefined && { mode }) })
-    a.by = 'central'
+    a.by = 'central' // 답하기 전에: 에이전트에게 가는 글이 사용자 대신 중앙의 말로 적힌다
+    try { this.answer(k.id, a.id, b.answer, { ...(b.answer === 'deny' && b.note && { note: b.note }) }) } catch (e) { delete a.by; throw e }
     this.touch(k)
     // 중앙 대화에도 무엇에 어떻게 답했는지 기록으로 남긴다
     const c = this.central()!
-    const what = a.plan !== undefined ? t('계획', 'plan') : a.summary.slice(0, 120)
+    const what = a.summary.slice(0, 120)
     const yes = b.answer === 'allow'
     c.items.push({ kind: 'text', at: new Date().toISOString(), text: t(`자동: 「${k.title}」의 ${what} → ${yes ? '허락' : '거절'}`, `Automatic: ${yes ? 'allowed' : 'declined'} ${what} in "${k.title}"`) })
     this.touch(c)

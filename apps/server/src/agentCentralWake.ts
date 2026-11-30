@@ -4,7 +4,7 @@ import type { Stored } from './agentChats.js'
 import { t } from './i18n.js'
 import { cut, kidReport, lastReport, nudgedLast, stateWord, tail } from './agentCentralDigest.js'
 import { crashesOf, crashLines, lastCrash } from './agentCrash.js'
-import { criticalOf, openAsk } from './agentKid.js'
+import { criticalOf, waitingCard } from './agentKid.js'
 
 /** 중앙을 저절로 깨울 때 넘기는 마지막 글 · CI 기록 길이 (11/18) */
 const REPORT_FULL = 4000
@@ -52,19 +52,21 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
         lines.push(`asks you to mediate (outside the projects it may change, or an app bug)${k.parent === centralId ? '' : ' — not your sub-conversation, so chat_send cannot reach it'}: ${cut(e.text ?? '', REPORT_FULL)}`)
         lines.push('Open a sub-conversation for it (role app for an app bug, role project for another project; check chat_list first), or tell the user when the user must decide.')
       } else if (e.kind === 'end') {
-        if (k.state === 'waiting' || crashed) continue
+        if (k.state === 'waiting' || crashed || waitingCard(k)) continue // 카드를 남기고 끝난 차례는 「기다림」으로 알린다
         ko.push(`「${k.title}」 ${k.state === 'error' ? '실패' : k.state === 'stopped' ? '멈춤' : '차례 끝남'}${missing ? ' · 보고 없음' : ''}`)
         lines.push(`ended its turn (${stateWord[k.state] ?? k.state})`)
         if (missing) lines.push('report missing: no report section, also after the app asked it once. Its last text is below; the app does not ask again.')
       } else if (e.kind === 'ask') {
-        const a = openAsk(k)
+        const a = waitingCard(k)
         if (!a) continue
         const crit = criticalOf(a, k)
         const plan = a.plan !== undefined
-        ko.push(`「${k.title}」 ${plan ? '계획 승인' : '허락'} 기다림${crit ? ` (크리티컬: ${crit.ko})` : ''}`)
-        lines.push(`waits for ${plan ? 'plan approval' : 'permission'}: ask ${a.id} · ${a.tool} · ${a.summary}`)
+        // 계획 · 시안 카드는 사용자만 답한다 (11/30 사용자 결정): 중앙은 알리기만
+        const user = plan || !!a.mockup
+        ko.push(`「${k.title}」 ${a.mockup ? '시안' : plan ? '계획 승인' : '허락'} 기다림${user ? ' (사용자)' : crit ? ` (크리티컬: ${crit.ko})` : ''}`)
+        lines.push(`waits for ${a.mockup ? 'the user\'s mockup choice' : plan ? 'plan approval' : 'permission'}: ask ${a.id} · ${a.tool} · ${a.summary}`)
         if (plan) lines.push(`plan:\n${cut(a.plan ?? '', REPORT_FULL)}`)
-        lines.push(crit ? `critical (${crit.en}): leave it to the user, do not answer it` : 'not critical: answer it yourself with chat_answer, from what the user asked')
+        lines.push(user ? 'only the user answers this card (chat_answer refuses it): tell the user in one "지금 확인할 것" line' : crit ? `critical (${crit.en}): leave it to the user, do not answer it` : 'not critical: answer it yourself with chat_answer, from what the user asked')
       } else if (e.kind === 'review') {
         const mine = k.parent === centralId
         ko.push(`「${k.title}」 깊은 검토 ${e.log ? '실패' : e.text ? '찾음' : '이상 없음'}`)
@@ -86,6 +88,6 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
   return {
     ko: `${t('자동 알림', 'Automatic')} · ${ko.join(' · ')}`,
     en: ['[Automatic wake-up from the app, not written by the user. Sub-conversations changed:]', ...en,
-      '[Do the routine work yourself as the brief says (check failed: chat_send a fix; merged: chat_close; non-critical wait: chat_answer). The user sees the stages on the task checklist, so reply as short as possible: "지금 확인할 것: …" lines only if the user must act, one line per merged one on what changed, else one short line on what you did]'].join('\n'),
+      '[Do the routine work yourself as the brief says (check failed: chat_send a fix; merged: chat_close; non-critical permission: chat_answer; plan and mockup cards: leave them to the user). The user sees the stages on the task checklist, so reply as short as possible: "지금 확인할 것: …" lines only if the user must act, one line per merged one on what changed, else one short line on what you did]'].join('\n'),
   }
 }

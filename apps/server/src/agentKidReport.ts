@@ -11,8 +11,12 @@ import { kidReport, nudgedLast } from './agentCentralDigest.js'
 import { REPORT_NUDGE } from './agentPrompts.js'
 import { t } from './i18n.js'
 
-/** 보고를 다시 부탁할 하위 대화: 보관하지 않았고, 이번 차례에 보고 절이 없고, 이번 차례가 이미 부탁한 차례가 아님 */
+/**
+ * 보고를 다시 부탁할 하위 대화: 보관하지 않았고, 이번 차례에 보고 절이 없고, 이번 차례가 이미 부탁한 차례가 아니고,
+ * 사용자가 답할 시안 · 계획 카드가 열려 있지 않음 (11/30: 카드를 남기고 끝난 차례는 일이 끝난 것이 아니다)
+ */
 export const wantsReport = (c: Stored) => !c.archived && !kidReport(c.items) && !nudgedLast(c.items)
+  && !c.items.some((it) => it.kind === 'ask' && !it.answer && (!!it.mockup || it.plan !== undefined))
 
 export interface KidTurnEnd {
   /** 중앙을 깨우는 「차례 끝남」을 적는다 */
