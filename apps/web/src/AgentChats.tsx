@@ -38,6 +38,7 @@ export { isLive, stateName, waitLine, USER_WAIT, ChatStateMark, Delta, costName,
 import { isLive, useChatList, useChat, useProjects, ChatGroups, rank, ChatLine, askNotify } from './AgentChatParts'
 export { TodoList, reviewOf } from './AgentChatItems'
 import { type Ask, TodoBar, ItemView, ChatHead, QueuedBar } from './AgentChatItems'
+import { LongBand } from './CentralFresh'
 import { AskDock } from './AgentAskDock'
 
 /**
@@ -169,6 +170,7 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
         {showTodos && <TodoBar todos={chat.todos} />}
         <AskDock chat={chat} onError={setFail} />
         <QueuedBar chat={chat} onEdit={(f) => setFill({ ...f, n: Date.now() })} onError={setFail} />
+        {chat.rid === CENTRAL_RID && !chat.archived && <LongBand chat={chat} />}
         <Composer rid={chat.rid} keep={chat.id} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
           placeholder={placeholder} fail={fail} fill={fill} room={debateComposer(chat) ?? room} />
         <div className="muted ac-keys">{/* 토론 입력란에는 권한 단추가 없다 */!chat.debate && t('⇧⇥ 권한 · ', '⇧⇥ permissions · ')}{t('⌘↵ 보내기', '⌘↵ send')}{live && t(' · Esc 멈추기', ' · Esc stop')}</div>
