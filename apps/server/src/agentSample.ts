@@ -1,7 +1,7 @@
 /**
  * 예제 모드(RW_SANDBOX=1)의 에이전트 대화 실행기: 실제 에이전트를 띄우지 않고 정해진 줄을 낸다 (토큰을 쓰지 않는다).
  * 앱 고치기 대화는 파일 하나를 고치고 PR을 올리는 줄을 낸다(sampleAppWork가 정해 둔 PR #234). 피드백을 맡았으면 처리 기록 줄(feedback_answer)도.
- * 화면 그림(pnpm shots)과 개발용 예제 모드에서 대화 화면을 보이려고 둔다. 지시에 "계산 · 돌려 · run"이 있으면 할 일 · 하위 에이전트 · (계획 먼저면) 계획 카드 · 명령 허락 · 노트 고침을 차례로 낸다.
+ * 화면 그림(pnpm shots)과 개발용 예제 모드에서 대화 화면을 보이려고 둔다. 지시에 "계산 · 돌려 · run"이 있으면 할 일 · 하위 에이전트(백그라운드 일 사건도) · (계획 먼저면) 계획 카드 · 명령 허락 · 노트 고침을 차례로 낸다.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -28,7 +28,10 @@ const sampleRun = async function* (input: Parameters<AgentRunner>[0]): AsyncIter
     yield { type: 'tool', tool: 'mcp__workbench__read_note', input: { file: 'workbench/notes/kempe-recoloring/note.md' } }
     yield { type: 'tool', tool: 'TodoWrite', input: todos(1) }
     yield { type: 'tool', tool: 'Task', input: { description: t('옛 계산 기록 찾기', 'Find earlier runs') } }
+    // 하위 에이전트 하나 (작업 현황 「백그라운드」 줄, 11/30): 띄우고 찾고 결과 한 줄로 끝난다
+    yield { type: 'job', id: 'sample-explore', patch: { kind: 'agent', title: t('옛 계산 기록 찾기', 'Find earlier runs'), agentType: 'Explore', state: 'running', bg: false } }
     yield { type: 'tool', tool: 'Grep', input: { pattern: 'max-degree', path: `${input.cwd}/workbench` }, sub: true }
+    yield { type: 'job', id: 'sample-explore', patch: { state: 'done', summary: t('옛 기록 2개: 둘 다 차수 4까지만 돌림', 'Two earlier runs, both only up to degree 4') } }
     if (input.mode === 'plan') {
       const plan = await input.canUseTool('ExitPlanMode', { plan: [t('1. 노트의 Checks 절과 code/check_kempe.py 읽기', '1. Read Checks in the note and code/check_kempe.py'), t('2. 최대 차수 5로 계산 돌리기 (명령은 허락받고)', '2. Run up to degree 5 (asking before the command)'), t('3. 결과가 다르면 Checks 절 한 줄 고치기', '3. If the result differs, update one line in Checks')].join('\n') })
       if (!plan.allow || input.signal.aborted) {

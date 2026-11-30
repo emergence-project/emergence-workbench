@@ -258,6 +258,25 @@ try {
         return route.fulfill({ response: res, json: body })
       })
     }
+    if (name === 'agent-jobs' && done) {
+      // 백그라운드 일 셋 (11/30 안 A): 허락을 기다리는 하위 에이전트와 그 카드 · 뒤에서 도는 명령 · 끝난 하위 에이전트. 대화 응답만 바꾼다
+      const en = options.lang === 'en'
+      const ago = (min) => new Date(Date.now() - min * 60_000).toISOString()
+      const ask = { kind: 'ask', at: ago(1), id: 'shot-job-ask', tool: 'Bash', summary: 'python3 code/check_kempe.py --cases all', does: 'run' }
+      const jobs = [
+        { id: 'shot-job-1', kind: 'agent', agentType: 'general-purpose', title: en ? 'Split the cases and check each' : '경우를 나눠 하나씩 확인', state: 'waiting', started: ago(4), ask: { id: ask.id, tool: ask.tool, text: ask.summary }, stoppable: true },
+        { id: 'shot-job-2', kind: 'shell', title: en ? 'Search up to degree 6' : '차수 6까지 탐색', command: 'python3 code/sweep.py --max-degree 6', state: 'running', started: ago(12), stoppable: true },
+        { id: 'shot-job-3', kind: 'agent', agentType: 'Explore', title: en ? 'Find earlier runs' : '옛 계산 기록 찾기', state: 'done', started: ago(20), ended: ago(18), summary: en ? 'Two earlier runs, both only up to degree 4' : '옛 기록 2개: 둘 다 차수 4까지만 돌림' },
+      ]
+      const withJobs = (c) => (c.id === done ? { ...c, state: 'waiting', wait: 'ask', live: true, tasks: 1, items: [...c.items, ask], jobs } : c)
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: withJobs(body.chat) } : body })
+      })
+    }
     if (name === 'agent-ask-dock' && done) {
       // 입력란 위 답할 카드 (11/30 시안 2절 안 A): 끝난 대화에 답할 허락 카드 3개(긴 명령 하나)가 있는 것처럼 대화 응답만 바꾼다
       await page.goto('about:blank') // 바로 앞 agent-background와 같은 주소라 새 문서로 열어야 대화를 다시 받는다
@@ -412,6 +431,8 @@ try {
     }
     if (name === 'review' || name === 'review-talk' || name === 'feedback-mode-pane') await clearAgentEdits(base)
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
+    // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
+    if (name === 'agent-jobs') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }

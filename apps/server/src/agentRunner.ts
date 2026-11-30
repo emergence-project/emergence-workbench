@@ -26,6 +26,7 @@ import { gitIdentityEnv } from './git.js'
 import crypto from 'node:crypto'
 import { Unread } from './agentInbox.js'
 import { noteClaudeLimit, usageLimits, type Limits } from './agentLimits.js'
+import { JobTracker } from './agentJobs.js'
 
 /** 묶은 앱이면 이 컴퓨터의 claude를 쓴다 (ask.ts의 claudeExecutable) */
 const executable = (): { pathToClaudeCodeExecutable?: string } => { const p = claudeExecutable(); return p ? { pathToClaudeCodeExecutable: p } : {} }
@@ -202,6 +203,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
       for await (const x of input.inbox) yield userMsg(x)
     }
     const abortController = new AbortController()
+    const jobs = new JobTracker()
     input.signal.addEventListener('abort', () => { abortController.abort(); done() }, { once: true })
     const sandbox = await sandboxForRun(input, defaultConfigDir())
     const q = query({
@@ -230,8 +232,12 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         includePartialMessages: true,
         // 앱 고치기 대화 (11/27 실험 about-hook): 읽거나 고친 파일을 구현으로 적은 소개 절의 요약 · 지킬 것을 한 번씩 건넨다
         ...(input.appChat && { hooks: { PostToolUse: [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }] } }),
-        canUseTool: async (tool, toolInput) => {
-          const d = await input.canUseTool(tool, toolInput)
+        // 하위 에이전트 안에서 물은 허락은 그 백그라운드 일에 잇는다 (agentJobs.ts)
+        canUseTool: async (tool, toolInput, o) => {
+          // 일 찾기는 보여 주기만을 위한 것: 여기서 오류가 나도 허락 판정은 그대로 간다
+          let job: string | undefined
+          try { job = jobs.jobFor(o?.agentID, o?.toolUseID) } catch { job = undefined }
+          const d = await input.canUseTool(tool, toolInput, job ? { job } : undefined)
           return d.allow ? { behavior: 'allow', updatedInput: toolInput } : { behavior: 'deny', message: d.message }
         },
         abortController,
@@ -249,7 +255,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
       // 남은 지시 없이 끊겼으면 끊긴 차례의 지시는 사용자가 멈춘 것이다 (다시 보내지 않는다)
       if (ok) unread.clear()
       return ok
-    }, unread: () => unread.left() })
+    }, unread: () => unread.left(), stopTask: (id) => q.stopTask(id) })
     let context = 0
     try {
       for await (const m of q) {
@@ -258,6 +264,10 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         if (msg.type === 'rate_limit_event') noteClaudeLimit(input.env?.CLAUDE_CONFIG_DIR, msg.rate_limit_info)
         if (msg.type === 'assistant' && !msg.parent_tool_use_id) unread.read(msg.user_message_uuids ?? (msg.user_message_uuid ? [msg.user_message_uuid] : []))
         if (msg.type === 'assistant' && !msg.parent_tool_use_id && msg.message?.usage) context = inputOf(msg.message.usage) + (msg.message.usage.output_tokens ?? 0)
+        // 일 목록 읽기에서 오류가 나도 차례는 이어 간다 (보여 주기만을 위한 것)
+        let seen: ReturnType<typeof jobs.see> = []
+        try { seen = jobs.see(m) } catch { seen = [] }
+        for (const j of seen) yield { type: 'job', ...j }
         for (const e of eventsOf(msg, context)) {
           yield e
           if (e.type === 'result' && !input.inbox) done()

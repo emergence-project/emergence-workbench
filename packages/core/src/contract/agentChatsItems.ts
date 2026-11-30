@@ -264,7 +264,28 @@ export const ChatRow = z.object({
 
 /** always = 이 대화에서 늘 허락한 것(보일 이름), todos = 마지막 할 일 목록 */
 /** trimmed = 오래되어 지운 앞 줄 수 (대화는 마지막 400줄만 둔다) */
-export const Chat = ChatRow.extend({ items: z.array(ChatItem), always: z.array(z.string()), todos: z.array(Todo), trimmed: z.number().optional() }).strict()
+/**
+ * 대화의 백그라운드 일 하나 (11/30 피드백 「백그라운드 작업이 무엇인지 보이게」, 안 A): 하위 에이전트(Agent 도구) · 뒤에서 도는 명령 · 모니터.
+ * 서버가 Claude Agent SDK의 task_started · task_updated · task_progress · task_notification · background_tasks_changed에서 만든다 (apps/server/src/agentJobs.ts).
+ * id = SDK의 task_id. state: running 도는 중 · waiting 허락 카드를 기다림(ask = 입력란 위 그 카드) · done 끝남 · failed 실패 · stopped 멈춤(사용자 · 앱이 닫음).
+ * summary = 끝난 일의 결과 한 줄(돌 때는 진행 한 줄이 오면 그것), command = 명령의 첫 줄, stoppable = 오른쪽 ×로 그 일만 멈출 수 있음
+ */
+export const ChatJob = z.object({
+  id: z.string(),
+  kind: z.enum(['agent', 'shell', 'monitor', 'other']),
+  title: z.string(),
+  agentType: z.string().optional(),
+  command: z.string().optional(),
+  state: z.enum(['running', 'waiting', 'done', 'failed', 'stopped']),
+  started: z.string(),
+  ended: z.string().optional(),
+  summary: z.string().optional(),
+  ask: z.object({ id: z.string(), tool: z.string(), text: z.string() }).strict().optional(),
+  stoppable: z.boolean().optional(),
+}).strict()
+
+/** jobs = 백그라운드 일 (오른쪽 사이드바 작업 현황 「백그라운드 n」, 시작한 차례대로) */
+export const Chat = ChatRow.extend({ items: z.array(ChatItem), always: z.array(z.string()), todos: z.array(Todo), trimmed: z.number().optional(), jobs: z.array(ChatJob).optional() }).strict()
 
 /** GET /agent-chats?rid= */
 /** app = 이 맥에서 앱 고치기 대화를 열 수 있는지 (앱 저장소가 있을 때) */
@@ -315,6 +336,7 @@ export type ChatExtras = z.infer<typeof ChatExtras>
 export type ChatItem = z.infer<typeof ChatItem>
 export type ChatRow = z.infer<typeof ChatRow>
 export type Chat = z.infer<typeof Chat>
+export type ChatJob = z.infer<typeof ChatJob>
 export type ChatList = z.infer<typeof ChatList>
 export type OtherApp = z.infer<typeof OtherApp>
 export type ChatOne = z.infer<typeof ChatOne>
