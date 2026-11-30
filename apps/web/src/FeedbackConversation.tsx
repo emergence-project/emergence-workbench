@@ -2,7 +2,7 @@ import { SendArea } from './SendArea'
 import { createContext, useContext, useState } from 'react'
 import { api, type FeedbackItem } from './api'
 import { Icon } from './icons'
-import { MemoText } from './memo'
+import { LinkText, MemoText } from './memo'
 import { onListKey } from './listInput'
 import { SayCard } from './Conversation'
 import { ApproveButton, resultToApprove } from './FeedbackAnswer'
@@ -53,7 +53,7 @@ export function Summary({ e, onOpinion }: { e: FeedbackItem; onOpinion?(): void 
           {[...revised].reverse().map((h) => (
             <div key={h.at} className="fbp-summary-old">
               <span className="muted">{whenOf(h.handled_at ?? h.at)}</span>
-              {(['understood', 'cause', 'note'] as const).map((f) => h[f] && <div key={f} className="fbp-summary-row"><b>{FIELD_NAME[f]}</b><span className="fbp-summary-text">{h[f]}</span><span /></div>)}<BeforeAfter e={e} pictures={h.pictures} />
+              {(['understood', 'cause', 'note'] as const).map((f) => h[f] && <div key={f} className="fbp-summary-row"><b>{FIELD_NAME[f]}</b><span className="fbp-summary-text"><MemoText text={h[f]} /></span><span /></div>)}<BeforeAfter e={e} pictures={h.pictures} />
             </div>
           ))}
         </details>
@@ -143,7 +143,7 @@ function Say({ e, s, n, latestHandling, locked, undo }: { e: FeedbackItem; s: Th
           </div>
         )
         : pointer
-          ? <span>{(s.note ?? '').split('\n')[0]} <span className="muted">→ {t('내용은 위 「지금 처리」', 'see Current handling above')}</span></span>
+          ? <span><LinkText text={(s.note ?? '').split('\n')[0]!} /> <span className="muted">→ {t('내용은 위 「지금 처리」', 'see Current handling above')}</span></span>
           : s.note && <MemoText text={s.note} />}
       {handling && !pointer && 'commit' in s && s.commit && <span className="mono muted fbp-say-version">{s.commit}</span>}
       {!pointer && 'mockups' in s && <FeedbackMockups e={e} paths={s.mockups} />}{error && <span className="error-text">{error}</span>}

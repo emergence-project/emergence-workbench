@@ -4,12 +4,15 @@ export type TextPart = { kind: 'text' | 'url'; text: string }
 const URL_RE = /https?:\/\/[^\s<>"'`「」『』]+/g
 // 주소 끝에 붙은 문장 부호는 주소가 아니다 (괄호는 짝이 없을 때만 뺀다)
 const TRAIL = /[.,;:!?。、)\]]+$/
+const STOPS = /[.,;:!?。、]+$/
+const HANGUL_TAIL = /(?<=[A-Za-z0-9_\-)\]])[가-힣]+$/
 
 export function textLinks(text: string): TextPart[] {
   const out: TextPart[] = []
   let at = 0
   for (const m of text.matchAll(URL_RE)) {
-    let url = m[0]
+    // 영문 · 숫자 · 닫는 괄호 뒤에 바로 붙은 한글(조사 「…를」 「…)입니다.」)은 주소가 아니다. 한글 경로(/wiki/한글)는 그대로 둔다
+    let url = m[0].replace(STOPS, '').replace(HANGUL_TAIL, '')
     const tail = TRAIL.exec(url)?.[0] ?? ''
     if (tail) {
       let cut = tail.length

@@ -15,7 +15,7 @@
   revised:
     - at: 2026-10-04T10:00
       understood: 홈의 할 일 목록 글자를 본문 크기로 키운다.
-      note: 할 일 목록의 글자를 모두 본문 크기로 키웠다.
+      note: "할 일 목록의 글자를 모두 본문 크기로 키웠다. 시안: https://example.com/mockups/todo-size (1절)"
       commit: "#99"
       handled_at: 2026-10-04T09:50
       by: claude

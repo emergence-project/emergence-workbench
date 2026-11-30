@@ -19,15 +19,20 @@ import { draftMap } from './unsent'
 export { isNoteTarget } from './journalTargets'
 export { AppLinkProvider } from './AppLinkText'
 
+/** 글 속 주소(https://…)는 새 창으로 여는 링크로, 나머지는 그대로 (앱 안 링크 포함). 메모 본문 밖의 한 줄 글도 이것을 쓴다 */
+export function LinkText({ text }: { text: string }) {
+  return <>{textLinks(text).map((x, j) => x.kind === 'url'
+    ? <a key={j} className="a memo-link" href={x.text} target="_blank" rel="noreferrer noopener">{x.text}</a>
+    : <AppLinkText key={j} text={x.text} />)}</>
+}
+
 function InlineText({ parts }: { parts: Inline[] }) {
   return <>{parts.map((p, i) => {
     switch (p.kind) {
       case 'math': return <span key={i} className={p.display ? 'memo-math-block' : undefined} dangerouslySetInnerHTML={{ __html: katex.renderToString(p.tex, { throwOnError: false, displayMode: !!p.display }) }} />
       case 'bold': return <strong key={i}>{p.text}</strong>
       case 'code': return <AppLinkCode key={i} text={p.text} />
-      default: return <span key={i}>{textLinks(p.text).map((x, j) => x.kind === 'url'
-        ? <a key={j} className="a memo-link" href={x.text} target="_blank" rel="noreferrer">{x.text}</a>
-        : <AppLinkText key={j} text={x.text} />)}</span>
+      default: return <span key={i}><LinkText text={p.text} /></span>
     }
   })}</>
 }
