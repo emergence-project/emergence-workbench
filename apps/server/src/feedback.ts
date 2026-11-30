@@ -7,7 +7,7 @@ import { importedDayFiles } from './feedbackBundle.js'
 import { CENTRAL_LINE, dayBlocks, META_LABELS } from './feedbackDay.js'
 import { t } from './i18n.js'
 import { readMockups, readReplies, readRevisions } from './feedbackMockups.js'
-import { agentTurns, asksUser, isCentralAsk, stamp as coreStamp, withCentralAsk } from '@rw/core'
+import { agentTurns, asksUser, centralUnconfirmed, stamp as coreStamp, withCentralAsk } from '@rw/core'
 import { FEEDBACK_KINDS, FEEDBACK_STATES, FEEDBACK_VERDICTS, type FeedbackComment, type FeedbackEntry, type FeedbackItem as FeedbackListItem, type FeedbackKind, type FeedbackMiss, type FeedbackPickableKind, type FeedbackPublished as PublishResult, type FeedbackReview, type FeedbackState, type FeedbackStatus, type FeedbackVerdict, type FeedbackVerdictEntry } from '@rw/core/contract/feedback'
 export { publishFeedback, unpublishedFeedback, changedEntries, PublishError, feedbackAccount, adoptLocalFeedback } from './feedbackPublish.js'
 
@@ -411,8 +411,8 @@ export interface FeedbackAnswer {
 export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer, by = 'claude', now = new Date()): { state?: FeedbackState; replies: number } {
   const item = listAllFeedback(dir).find((e) => e.key === key)
   if (!item) throw new Error(t(`그 피드백을 찾지 못했습니다: ${key}`, `That feedback was not found: ${key}`))
-  // 중앙 대화가 남긴 글은 사용자가 확인(진행 · 논의 · 중단)하기 전에 처리하지 않는다 (11/30, 규약 6절 0)
-  if (a.state && isCentralAsk(item.status) && !item.review) throw new Error(t('사용자가 아직 확인하지 않은 중앙 대화의 글입니다. 피드백 화면에서 진행으로 확인한 뒤에 처리합니다', 'The user has not confirmed this item left by the central conversation yet. Handle it after the user answers Proceed on the feedback screen'))
+  // 중앙 대화가 남긴 글은 사용자가 진행으로 확인하기 전에 처리하지 않는다 (11/30, 규약 6절 0). 사용자가 청한 논의에 시안 · 물음으로 답하는 것만 된다
+  if (a.state && centralUnconfirmed(item) && !agentTurns(item, now.getTime()).includes('discuss')) throw new Error(t('사용자가 아직 확인하지 않은 중앙 대화의 글입니다. 피드백 화면에서 진행으로 확인한 뒤에 처리합니다', 'The user has not confirmed this item left by the central conversation yet. Handle it after the user answers Proceed on the feedback screen'))
   const at = stamp(now)
   return editYamlFile(dir, STATUS_FILE, (doc) => {
     const raw = ((doc.toJS() ?? {}) as Record<string, Record<string, unknown> | undefined>)[key]

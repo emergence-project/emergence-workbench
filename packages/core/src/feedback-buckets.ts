@@ -23,6 +23,8 @@ export const isCentralAsk = (st: FeedbackStatus | undefined) => !!st && st.by ==
 /** 그 글을 사용자가 진행으로 확인했나 (첫 답이든 논의 뒤든 진행이 한 번이라도). 확인 전에는 관리자에게 보내지 않는다 */
 export const centralConfirmed = (e: Pick<FeedbackItem, 'review'>) =>
   !!e.review && [...(e.review.history ?? []), e.review].some((v) => v.verdict === '진행')
+/** 중앙 대화가 남긴 글인데 사용자가 아직 진행으로 확인하지 않았다 (논의 · 중단만 했어도). 판정과 처리 기록 쓰기가 이것으로 막는다 */
+export const centralUnconfirmed = (e: Pick<FeedbackItem, 'by' | 'source' | 'review'>) => fromCentral(e) && !centralConfirmed(e)
 /** 사용자가 진행으로 확인만 했고 그 뒤 답이 없다 */
 const confirmedOnly = (e: CentralPart) => fromCentral(e) && !!e.review && !e.review.history?.length && e.review.verdict === '진행'
 

@@ -131,4 +131,45 @@ describe('중앙 대화가 남긴 피드백', () => {
     expect(calls).toBe(0)
     expect(relayStatus(dir, config, { from: '나', named: true }).pending).toBe(0)
   })
+
+  it('진행으로 확인하기 전에는 논의 · 중단 뒤에도 반려를 받지 않고, 에이전트는 논의에 답하는 것만 적는다', async () => {
+    const dir = mk()
+    const app = buildApp({ configDir: mk(), feedbackDir: dir })
+    const add = async (target: string) => (await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { kind: '제안', target, text: `${target} 글` } })).json().entry
+    await add('홈')
+    await add('노트')
+    const key = (target: string) => listAllFeedback(dir).find((e) => e.target === target)!.key
+    const review = (target: string, verdict: string, note?: string) => app.inject({ method: 'PUT', url: '/api/feedback/review', payload: { key: key(target), verdict, ...(note && { note }) } })
+    // 논의 → 에이전트가 시안 · 물음으로 답함 → 반려는 400, 진행은 됨
+    expect((await review('홈', '논의', '두 안으로')).statusCode).toBe(200)
+    expect(() => writeFeedbackAnswer(dir, key('홈'), { state: '확인 필요', note: '확인 필요', ask: '안 A로 할까요?' })).not.toThrow()
+    expect((await review('홈', '반려', '다시')).statusCode).toBe(400)
+    expect((await review('홈', '승인')).statusCode).toBe(400)
+    expect((await review('홈', '진행')).statusCode).toBe(200)
+    // 중단 → 반려는 400, 에이전트는 처리를 적지 못한다
+    expect((await review('노트', '중단')).statusCode).toBe(200)
+    expect((await review('노트', '반려', '다시')).statusCode).toBe(400)
+    expect(() => writeFeedbackAnswer(dir, key('노트'), { state: '반영', note: '고침' })).toThrow(/확인/)
+    await app.close()
+  })
+
+  it('보낸 날짜: 항목이 모두 빠져도 다시 보내고, 확인 전 중앙의 글만 더해지면 다시 보내지 않는다', async () => {
+    const at = (m: number) => new Date(2026, 10, 30, 9, m)
+    const posts: { days: Record<string, string> }[] = []
+    const fetchFn: typeof fetch = async (_url, init) => { posts.push(JSON.parse(String(init?.body))); return new Response('{}', { status: 200 }) }
+    // 보낸 날짜에 확인 전 중앙의 글을 더해도 두 번째 보내기는 없다
+    const dir = mk(), config = mk()
+    appendFeedback(dir, { kind: '수정', target: '홈', text: '사용자 글' }, at(1))
+    expect((await sendToRelay(dir, config, '나', 'https://relay.invalid', fetchFn)).count).toBe(1)
+    appendFeedback(dir, { kind: '수정', target: '노트', text: '중앙의 글' }, at(2), 'central')
+    expect((await sendToRelay(dir, config, '나', 'https://relay.invalid', fetchFn)).count).toBe(0)
+    expect(posts).toHaveLength(1)
+    // 보낸 날짜의 항목을 지우고 남은 것이 확인 전 중앙의 글뿐이면, 지운 것을 맞추려고 그 날짜를 다시 보낸다
+    expect(editFeedback(dir, { date: '2026-11-30', time: '09:01', target: '홈' }, null)).toBe(true)
+    await sendToRelay(dir, config, '나', 'https://relay.invalid', fetchFn)
+    expect(posts).toHaveLength(2)
+    const day = posts[1]!.days['2026-11-30']!
+    expect(day).not.toContain('사용자 글')
+    expect(day).not.toContain('중앙의 글')
+  })
 })
