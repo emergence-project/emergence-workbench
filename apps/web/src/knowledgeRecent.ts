@@ -31,3 +31,6 @@ export const shortSubject = (s: string) => {
   const p = s ? s.split(/\s*›\s*/) : []
   return p.length > 2 ? `${p[0]} › … › ${p[p.length - 1]}` : p.join(' › ')
 }
+
+/** 분류의 마지막 이름: "Mathematics › Graph Theory" → "Graph Theory" (카드의 속성 줄, 전체는 가리키면) */
+export const lastSubject = (s: string) => s.split(/\s*›\s*/).filter(Boolean).pop() ?? ''

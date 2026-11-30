@@ -6,7 +6,8 @@ import { useAgentEdits } from './projectQueries'
 import { askText } from './askText'
 import { conceptCounts, pushRecent, readOpened, useKnowledge } from './ConceptNotes'
 import { Icon } from './icons'
-import { dayOf, mergeRecent, shortSubject } from './knowledgeRecent'
+import { dayOf, lastSubject, mergeRecent } from './knowledgeRecent'
+import { DocCard } from './DocCard'
 import { KnowledgeFind } from './KnowledgeFind'
 import { LibraryStorage, StoreLine } from './LibraryStorage'
 import { go } from './router'
@@ -15,7 +16,7 @@ import { t, HERE, josa } from './i18n'
 
 /**
  * 지식 첫 화면 (라이브러리 L1, 설계 결정 2026-10-06 "라이브러리 첫 화면" · "지식 점검 기준").
- * 맨 위 찾기 칸(11/9, 논문 첫 화면과 같은 칸), 그 아래 ① 최근 노트(연 것 · 고친 것을 한 목록, 맨 위 줄 "＋ 개념노트 만들기") ② 왼쪽 점검(사용자 차례, 주황 수) · 오른쪽 통계(이상 종류).
+ * 맨 위 찾기 칸(11/9, 논문 첫 화면과 같은 칸), 그 아래 ① 최근 노트(연 것 · 고친 것을 한 목록, 문서 카드 격자 · 맨 앞 점선 카드 "＋ 개념노트 만들기", 11/30) ② 왼쪽 점검(사용자 차례, 주황 수) · 오른쪽 통계(이상 종류).
  * 오른쪽 칸은 라이브러리 정보(저장 위치 · 라이브러리 관리). 숫자는 서버 색인(GET /api/concepts/brief)에서 온다.
  */
 export function KnowledgeHome({ info, rightOpen = true, onChanged, onSaved }: { info: LibraryInfo; rightOpen?: boolean; onChanged(): void; onSaved(msg: string): void }) {
@@ -45,17 +46,17 @@ export function KnowledgeHome({ info, rightOpen = true, onChanged, onSaved }: { 
           <div className="kh-find"><KnowledgeFind /></div>
           <section className="kh-sec" data-ui="최근 노트">
             <h2 className="kh-h"><button className="a lh-h-link" onClick={() => showKnowledgeList({}, true)}>{t('최근 노트', 'Recent notes')}</button></h2>
-            <div className="kh-rows">
-              <MakeConcept onChanged={onChanged} onSaved={onSaved} onDrafted={load} />
+            {/* 최근 노트는 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 원문 앞부분을 옅게, 아래 제목 · 분류 · 시각 */}
+            <div className="doc-cards kh-cards">
+              <MakeConcept look="card" onChanged={onChanged} onSaved={onSaved} onDrafted={load} />
               {recent.map((r) => (
-                <button key={r.id} className="kh-row" data-ui="최근 노트 줄" data-ui-item={r.title} onClick={() => openConcept(r.id)}>
-                  <span className="kh-title">{r.title}</span>
-                  <span className="kh-subject" title={r.subject}>{shortSubject(r.subject)}</span>
-                  <span className="kh-when">{t(`${r.at ? `${dayOf(r.at)} ` : ''}${r.kind === 'opened' ? '열었음' : '고침'}`, `${r.kind === 'opened' ? 'Opened' : 'Edited'}${r.at ? ` ${dayOf(r.at).toLowerCase()}` : ''}`)}</span>
-                </button>
+                <DocCard key={r.id} ui="최근 노트 줄" item={r.title} onOpen={() => openConcept(r.id)}
+                  preview={{ key: `concept:${r.id}:${r.at ?? 0}`, load: () => conceptsApi.read(r.id).then((d) => d.body) }}
+                  title={r.title} titleTip={r.title} metaTip={r.subject || undefined}
+                  meta={<>{r.subject && <span className="doc-card-fill">{lastSubject(r.subject)}</span>}<span>{t(`${r.subject ? '· ' : ''}${r.at ? `${dayOf(r.at)} ` : ''}${r.kind === 'opened' ? '열었음' : '고침'}`, `${r.subject ? '· ' : ''}${r.kind === 'opened' ? 'Opened' : 'Edited'}${r.at ? ` ${dayOf(r.at).toLowerCase()}` : ''}`)}</span></>} />
               ))}
-              {brief && recent.length === 0 && <p className="empty kh-empty">{t('아직 개념노트가 없습니다. 위 "개념노트 만들기"로 더합니다.', 'No concept notes yet. Add one with "New concept note" above.')}</p>}
             </div>
+            {brief && recent.length === 0 && <p className="empty kh-empty">{t('아직 개념노트가 없습니다. 위 "개념노트 만들기"로 더합니다.', 'No concept notes yet. Add one with "New concept note" above.')}</p>}
           </section>
           <div className="kh-cols">
             <section className="kh-sec" data-ui="점검">
@@ -124,10 +125,10 @@ function openConcept(id: string) {
 }
 
 /**
- * "＋ 개념노트 만들기" (최근 노트 맨 위 줄): 팝업 메뉴 직접 쓰기 / 에이전트에게 초안 맡기기.
+ * "＋ 개념노트 만들기" (첫 화면 최근 노트의 맨 앞 점선 카드 · 지식 목록의 맨 위 줄): 팝업 메뉴 직접 쓰기 / 에이전트에게 초안 맡기기.
  * 맡기기는 모르는 말 · 막힌 점 한 줄을 공부할 것(to-learn.yaml)에 남기고 맥의 Claude에게 초안을 부탁한다(기존 learn API).
  */
-export function MakeConcept({ onChanged, onSaved, onDrafted }: { onChanged(): void; onSaved(msg: string): void; onDrafted(): void }) {
+export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { look?: 'row' | 'card'; onChanged(): void; onSaved(msg: string): void; onDrafted(): void }) {
   const [open, setOpen] = useState<null | 'menu' | 'agent'>(null)
   const [term, setTerm] = useState('')
   const [note, setNote] = useState('')
@@ -172,7 +173,7 @@ export function MakeConcept({ onChanged, onSaved, onDrafted }: { onChanged(): vo
 
   return (
     <>
-      <button ref={anchor} className={`kh-row kh-make add-card${open ? ' on' : ''}`} data-ui="개념노트 만들기" aria-haspopup="menu" aria-expanded={!!open} onClick={() => setOpen((v) => (v ? null : 'menu'))}>
+      <button ref={anchor} className={`${look === 'card' ? 'doc-add' : 'kh-row kh-make'} add-card${open ? ' on' : ''}`} data-ui="개념노트 만들기" aria-haspopup="menu" aria-expanded={!!open} onClick={() => setOpen((v) => (v ? null : 'menu'))}>
         <span className="kh-plus" aria-hidden>{Icon.plus}</span><span className="kh-title">{t('개념노트 만들기', 'New concept note')}</span>
       </button>
       {open && createPortal(

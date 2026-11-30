@@ -25,6 +25,8 @@
 .lh-pmain .lh-gap.two { flex-grow: 2; }
 /* 찾기 칸 바로 아래에 목록 (11/8 시안 N7ik 1절) */
 .lh-pmain .lh-find + .kh-cols { margin-top: var(--sp-5); }
+/* 최근 확인한 논문: 문서 카드 (11/30). 반 폭 칸이라 작은 카드를 두 장 이상 나란히 */
+.lh-doc-cards { grid-template-columns: repeat(auto-fill, minmax(var(--doc-card-min-sm), 1fr)); }
 .lh-row { grid-template-columns: minmax(0, 1fr) auto; }
 .lh-row-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .lh-row .kh-subject { font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
