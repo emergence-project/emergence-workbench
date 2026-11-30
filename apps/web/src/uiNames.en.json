@@ -714,6 +714,7 @@
   "우회 실행": "Bypassed command",
   "차례 끝": "Turn end",
   "대화 오류": "Conversation error",
+  "끊긴 명령": "Interrupted command",
   "에이전트 대화": "Agent conversation",
   "대화 헤더": "Conversation header",
   "대화 상태 점": "Conversation status dot",

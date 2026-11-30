@@ -37,15 +37,21 @@ export interface RunInput {
   /** unread = 실행기가 가져갔지만 에이전트가 아직 읽지 않은 지시 (닫힐 때 「다음에 보냄」으로 되돌린다) */
   /** stopTask = 백그라운드 일 하나만 멈추기 (SDK의 stopTask, 끝나면 그 일의 job 사건이 stopped로 온다) */
   control?: (c: { interrupt(): Promise<boolean>; unread?: () => Turn[]; stopTask?: (id: string) => Promise<void> }) => void
-  /** from.job = 하위 에이전트 안에서 물은 허락이면 그 백그라운드 일의 id (작업 현황의 「백그라운드」 줄에 허락 기다림으로 보인다) */
-  canUseTool: (tool: string, input: Record<string, unknown>, from?: { job?: string }) => Promise<ToolDecision>
+  /**
+   * from.job = 하위 에이전트 안에서 물은 허락이면 그 백그라운드 일의 id (작업 현황의 「백그라운드」 줄에 허락 기다림으로 보인다),
+   * from.call = 그 도구 호출의 id (tool 사건의 id와 같다): 카드 · 막은 일이 어느 단계 줄의 것인지 (판정에는 쓰지 않는다, agentInterrupted.ts)
+   */
+  canUseTool: (tool: string, input: Record<string, unknown>, from?: { job?: string; call?: string }) => Promise<ToolDecision>
   signal: AbortSignal
 }
 
 export type RunEvent =
   | { type: 'session'; id: string }
   | { type: 'text'; text: string; sub?: boolean }
-  | { type: 'tool'; tool: string; input: Record<string, unknown>; sub?: boolean }
+  /** id = 그 도구 호출의 id (실행기가 주면): 결과가 오면 toolDone이 같은 id로 온다 */
+  | { type: 'tool'; tool: string; input: Record<string, unknown>; sub?: boolean; id?: string }
+  /** 도구 호출 하나의 결과가 돌아옴 (성공 · 실패 · 거절 모두). 앱이 다시 켜질 때 결과 없이 끊긴 명령을 가린다 (agentInterrupted.ts) */
+  | { type: 'toolDone'; id: string }
   | { type: 'result'; ok: boolean; cost?: number; seconds?: number; error?: string; tokens?: { in: number; out: number }; context?: { used: number; window: number; compactAt?: number } }
   /** 앞 내용을 요약함 (자동 · /compact) */
   | { type: 'compact'; auto: boolean; before: number; after?: number }

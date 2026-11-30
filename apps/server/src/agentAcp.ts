@@ -93,6 +93,8 @@ export class AcpConnection {
 // ---------- ACP 도구 → 앱의 도구 이름 ----------
 
 /** 앱 MCP 도구 (HTTP 입구가 따로 판단하므로 에이전트가 물어도 그대로 허락한다) */
+/** 도구 호출이 끝난 상태 (ACP tool_call_update의 status) */
+const DONE = new Set(['completed', 'failed'])
 const WORKBENCH_TOOLS = new Set(['add_journal', 'add_record', 'add_task', 'answer_record', 'app_checks', 'app_merge', 'app_submit', 'attempt_add', 'attempt_report', 'attempt_start', 'attempt_verdict', 'changes_since', 'checkpoint_task', 'direction_report', 'edit_concept', 'edit_note', 'feedback_answer', 'list_edit_reviews', 'list_notes', 'list_projects', 'list_records', 'list_tasks', 'overview', 'problem_brief', 'problem_prepare', 'problem_propose', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_records', 'read_task', 'report_task', 'rules', 'search_library'])
 
 /** 도구 부르기 하나: 앱 MCP면 mcp, 판단 없이 둘 것(생각 · 모드 바꾸기)이면 free */
@@ -239,7 +241,11 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
       else if (kind === 'tool_call') {
         flush()
         const c = callsOf(u)[0]!
-        if (!c.free) out.push({ type: 'tool', tool: c.tool, input: c.input })
+        const id = str(u.toolCallId)
+        if (!c.free) out.push({ type: 'tool', tool: c.tool, input: c.input, ...(id && { id }) })
+        if (id && DONE.has(str(u.status))) out.push({ type: 'toolDone', id })
+      } else if (kind === 'tool_call_update' && str(u.toolCallId) && DONE.has(str(u.status))) {
+        out.push({ type: 'toolDone', id: str(u.toolCallId) }) // 결과가 돌아옴: 다시 켜질 때 끊긴 명령을 가린다 (agentInterrupted.ts)
       } else if (kind === 'plan') {
         out.push({ type: 'tool', tool: 'TodoWrite', input: { todos: list(u.entries).map(rec).map((e) => ({ content: str(e.content), status: str(e.status) })) } })
       } else if (kind === 'usage_update' && typeof u.used === 'number' && typeof u.size === 'number') context = { used: u.used, window: u.size }
@@ -248,10 +254,11 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
     let blocked: string | undefined
     const permission = async (params: Json): Promise<Json> => {
       const calls = callsOf(rec(params.toolCall))
+      const call = str(rec(params.toolCall).toolCallId) // tool 사건의 id와 같다: 카드가 어느 단계 줄의 것인지 (agentInterrupted.ts)
       let ok: ToolDecision = { allow: true }
       for (const c of calls) {
         if (c.mcp || c.free) continue
-        ok = await input.canUseTool(c.tool, c.input)
+        ok = await input.canUseTool(c.tool, c.input, call ? { call } : undefined)
         if (!ok.allow) break
       }
       const picked = optionFor(params.options, ok.allow)

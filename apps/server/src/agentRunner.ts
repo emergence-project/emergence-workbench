@@ -31,7 +31,7 @@ import { JobTracker } from './agentJobs.js'
 /** 묶은 앱이면 이 컴퓨터의 claude를 쓴다 (ask.ts의 claudeExecutable) */
 const executable = (): { pathToClaudeCodeExecutable?: string } => { const p = claudeExecutable(); return p ? { pathToClaudeCodeExecutable: p } : {} }
 
-type Block = { type: string; text?: string; thinking?: string; name?: string; input?: unknown }
+type Block = { type: string; text?: string; thinking?: string; name?: string; input?: unknown; id?: string; tool_use_id?: string }
 type Usage = { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null }
 
 /** 넣은 토큰 (캐시에서 읽은 것 · 캐시에 쓴 것 포함) */
@@ -72,9 +72,13 @@ export function eventsOf(m: Sdk, context?: number): RunEvent[] {
     for (const b of blocks) {
       if (b.type === 'text' && b.text) out.push({ type: 'text', text: b.text, ...(sub && { sub }) })
       else if (b.type === 'thinking' && b.thinking?.trim() && !sub) out.push({ type: 'think', text: b.thinking })
-      else if (b.type === 'tool_use' && b.name) out.push({ type: 'tool', tool: b.name, input: (b.input && typeof b.input === 'object' ? b.input : {}) as Record<string, unknown>, ...(sub && { sub }) })
+      else if (b.type === 'tool_use' && b.name) out.push({ type: 'tool', tool: b.name, input: (b.input && typeof b.input === 'object' ? b.input : {}) as Record<string, unknown>, ...(sub && { sub }), ...(b.id && { id: b.id }) })
     }
     return out
+  }
+  // 도구 결과 (주 에이전트 · 하위 에이전트): 그 호출이 끝났다. 앱이 다시 켜질 때 끊긴 명령을 가리는 데만 쓴다 (agentInterrupted.ts)
+  if (m.type === 'user' && Array.isArray(m.message?.content)) {
+    return (m.message!.content as Block[]).flatMap((b): RunEvent[] => (b.type === 'tool_result' && b.tool_use_id ? [{ type: 'toolDone', id: b.tool_use_id }] : []))
   }
   // 쓰는 중인 글 (주 에이전트만)
   if (m.type === 'stream_event' && !m.parent_tool_use_id && m.event?.type === 'content_block_delta' && m.event.delta?.type === 'text_delta' && m.event.delta.text) return [{ type: 'delta', text: m.event.delta.text }]
@@ -240,7 +244,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
           // 일 찾기는 보여 주기만을 위한 것: 여기서 오류가 나도 허락 판정은 그대로 간다
           let job: string | undefined
           try { job = jobs.jobFor(o?.agentID, o?.toolUseID) } catch { job = undefined }
-          const d = await input.canUseTool(tool, toolInput, job ? { job } : undefined)
+          const from = { ...(job && { job }), ...(o?.toolUseID && { call: o.toolUseID }) }
+          const d = await input.canUseTool(tool, toolInput, Object.keys(from).length ? from : undefined)
           return d.allow ? { behavior: 'allow', updatedInput: toolInput } : { behavior: 'deny', message: d.message }
         },
         abortController,

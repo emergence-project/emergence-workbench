@@ -277,6 +277,26 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: withJobs(body.chat) } : body })
       })
     }
+    if (name === 'agent-restarted' && done) {
+      // 차례 도중 앱이 다시 켜진 대화 (11/30): 끊긴 명령 둘의 옅은 줄과 멈춤 줄. 대화 응답만 바꾼다 (agent-jobs 뒤라 그 경로는 풀렸다)
+      const en = options.lang === 'en'
+      const at = new Date().toISOString()
+      const items = [
+        { kind: 'step', at, tool: 'Bash', summary: 'git push -u origin HEAD' },
+        { kind: 'step', at, tool: 'Bash', summary: 'gh pr create --fill' },
+        { kind: 'interrupted', at, tool: 'Bash', command: 'git push -u origin HEAD' },
+        { kind: 'interrupted', at, tool: 'Bash', command: 'gh pr create --fill' },
+        { kind: 'error', at, text: en ? 'Stopped because the app restarted. Continuing the same conversation by itself' : '앱이 다시 켜져 멈췄습니다. 같은 대화로 저절로 이어 갑니다' },
+      ]
+      const cut = (c) => (c.id === done ? { ...c, state: 'stopped', items: [...c.items, ...items] } : c)
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: cut(body.chat) } : body })
+      })
+    }
     if (name === 'agent-ask-dock' && done) {
       // 입력란 위 답할 카드 (11/30 시안 2절 안 A): 끝난 대화에 답할 허락 카드 3개(긴 명령 하나)가 있는 것처럼 대화 응답만 바꾼다
       await page.goto('about:blank') // 바로 앞 agent-background와 같은 주소라 새 문서로 열어야 대화를 다시 받는다
@@ -452,7 +472,7 @@ try {
     if (name === 'review' || name === 'review-talk' || name === 'feedback-mode-pane') await clearAgentEdits(base)
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
-    if (name === 'agent-jobs' || name === 'agent-central-long') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }
