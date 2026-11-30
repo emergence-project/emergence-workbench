@@ -13,7 +13,7 @@
  *   앱이 다시 켜지면 아직 보내지 않은 깨우기는 사라진다 (CI · 합쳐짐은 1분마다 tickCentral이 다시 찾는다).
  */
 import { agentTurnReasons, agentTurns, userTurn } from '@rw/core'
-import { APP_RID, CENTRAL_RID, type AppMerged, type CentralAnswerBody, type CentralFeedback, type CentralHeldOrder, type CentralMemo, type CentralPriorityBody, type CentralKid, type CentralOpenBody, type CentralOpened, type CentralState, type Chat, type CentralMessageBody, type ChatMessageBody, type ChatMode } from '@rw/core/contract/agentChats'
+import { APP_RID, CENTRAL_RID, type AppMerged, type CentralAnswerBody, type CentralFeedback, type CentralHeldOrder, type CentralMemo, type CentralPriorityBody, type CentralKid, type CentralOpenBody, type CentralOpened, type CentralState, type CentralFreshDraft, type Chat, type CentralMessageBody, type ChatMessageBody, type ChatMode } from '@rw/core/contract/agentChats'
 import { APP_CHECKS, APP_SUBMIT, LIVE, handedAt, lastTouched, promptOf, rowOf, type AgentChatsDeps, type Stored } from './agentChats.js'
 import { endSummaryPrompt } from './agentPrompts.js'
 import { due, memoBlock, pack, readMemo, TIDY_SUMMARIES, writeMemo, type CentralMemoDeps } from './agentTidy.js'
@@ -30,6 +30,7 @@ import { crashesOf, lastCrash } from './agentCrash.js'
 import { moveHeld } from './agentHeld.js'
 import { criticalOf, kidOf, openAsk, type Ask } from './agentKid.js'
 import { wakeTextOf, type Wake, type WakeState } from './agentCentralWake.js'
+import { compactions, freshDraft } from './centralFresh.js'
 
 export { criticalOf, kidOf } from './agentKid.js'
 
@@ -157,6 +158,33 @@ export class CentralChats extends ReviewChats {
     const made = this.create({ rid: CENTRAL_RID, ...m, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', model: start?.model ?? 'opus', effort: start?.effort ?? 'medium', ...(start?.account && { account: start.account }) }, {}, `${CENTRAL_BRIEF}${memoBlock(this.memoText())}\n\n${digest}\n\n${promptOf(m.text, m.attach, { files: true })}`)
     this.memoSent.set(made.id, this.memoText())
     return made
+  }
+
+  /** 중앙 새로 시작의 요약 초안 (11/30): 앱이 가진 자료로 모은다(centralFresh.ts). 사용자가 창에서 고쳐 freshStart로 보낸다 */
+  freshDraft(): CentralFreshDraft {
+    const c = this.central()
+    if (!c) throw new WorkbenchError(404, t('중앙 대화가 아직 없습니다', 'There is no central conversation yet'))
+    const last = [...c.items].reverse().find((i) => i.kind === 'text' && !i.sub)
+    return { id: c.id, text: freshDraft({ kids: this.kidsOf(c.id), decisions: this.decisions().items, feedback: this.userFeedback(), held: (c.held ?? []).map((h) => h.title),
+      ...(last?.kind === 'text' && { last: last.text }), started: c.created, compacted: compactions(c.items).count }) }
+  }
+
+  /**
+   * 중앙 새로 시작 (11/30 사용자 결정): 고친 요약을 첫 말로 같은 모델 · 계정의 새 중앙을 열고, 옛 중앙의 하위 대화와 자리를 기다리는 앱 고치기를
+   * 새 중앙으로 옮긴 뒤 옛 중앙은 보관한다(지우지 않음. 에이전트 목록의 보관함에서 다시 연다). 화면이 본 중앙(from)이 아니면 · 일하는 중이면 409
+   */
+  freshStart(from: string, text: string): Chat {
+    const old = this.central()
+    if (!old || old.id !== from) throw new WorkbenchError(409, t('중앙 대화가 그사이 바뀌었습니다. 창을 닫고 다시 여세요', 'The central conversation changed meanwhile. Close and reopen the dialog'))
+    if (LIVE.has(old.state)) throw new WorkbenchError(409, t('중앙이 일하는 중이거나 답을 기다립니다. 멈추거나 차례가 끝난 뒤 새로 시작하세요', 'Central is working or waiting for an answer. Stop it or wait for the turn to end'))
+    const made = this.create({ rid: CENTRAL_RID, text, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', model: old.model, effort: old.effort, ...(old.account && { account: old.account }) },
+      {}, `${CENTRAL_BRIEF}${memoBlock(this.memoText())}\n\n${digestOf(this.kidsOf(old.id), old.held?.length)}${this.feedbackLine()}${this.reviewLine()}\n\n${promptOf(text)}`)
+    this.memoSent.set(made.id, this.memoText())
+    const c = this.must(made.id)
+    for (const k of this.chats.values()) if (k.parent === old.id) { k.parent = c.id; this.write(k); this.deps.notify(rowOf(k)) }
+    if (old.held?.length) { c.held = old.held; old.held = undefined; this.write(c) }
+    this.archive(old.id, true)
+    return this.get(c.id)
   }
 
   /**

@@ -1,0 +1,65 @@
+// 중앙 대화 새로 시작 (11/30 사용자 결정 「중앙 대화 새로 시작」): 넘길 요약 초안.
+// 에이전트에게 묻지 않고 앱이 이미 가진 자료(하위 대화 · 의도 장부 · 내 차례 · 중앙의 마지막 글)로 모은다: 늘 같은 모양으로 바로 나오고, 사용자가 창에서 고친다
+import { APP_RID, type CentralDecision, type CentralKid, type CentralState, type ChatItem } from '@rw/core/contract/agentChats'
+import { oneLine } from './agentCentralDigest.js'
+import { t } from './i18n.js'
+
+/** 초안에 싣는 결정 수 (의도 장부의 최근 것부터) */
+const DECISIONS = 8
+/** 하위 대화 보고 · 중앙의 마지막 글을 줄이는 길이 */
+const LINE = 240
+
+function stateName(k: CentralKid): string {
+  if (k.wait) return k.wait === 'plan' ? t('계획 승인 기다림', 'waiting for plan approval') : t('허락 기다림', 'waiting for permission')
+  const names: Record<CentralKid['state'], string> = { running: t('작업 중', 'working'), waiting: t('사용자 대기', 'waiting for you'), queued: t('대기', 'queued'), idle: t('차례 끝남', 'turn ended'), stopped: t('멈춤', 'stopped'), error: t('오류', 'error') }
+  return names[k.state]
+}
+
+const kidLine = (k: CentralKid): string => {
+  const where = k.rid === APP_RID ? (k.app ? `app:${k.app}` : t('앱', 'app')) : k.rid
+  const pr = k.pr ? ` · PR #${k.pr.number}${k.merged ? t(' 합침', ' merged') : ''}` : ''
+  return `- ${k.id} · ${where} · 「${k.title}」 · ${stateName(k)}${pr}${k.report ? ` — ${oneLine(k.report, LINE)}` : ''}`
+}
+
+/** 대화에서 앞 내용을 요약한 횟수와 마지막 시각 (자동 · /compact 모두). 대화는 마지막 400줄만 두므로 그 안의 것 */
+export function compactions(items: readonly ChatItem[]): { count: number; last?: string } {
+  const all = items.filter((i): i is Extract<ChatItem, { kind: 'compact' }> => i.kind === 'compact')
+  return { count: all.length, ...(all.length && { last: all.at(-1)!.at }) }
+}
+
+export interface FreshSource {
+  /** 옛 중앙의 하위 대화 (보관한 것은 빼고 싣는다) */
+  kids: CentralKid[]
+  decisions: CentralDecision[]
+  feedback: NonNullable<CentralState['feedback']>
+  /** 메모리 자리를 기다리는 앱 고치기의 제목 */
+  held: string[]
+  /** 옛 중앙의 마지막 에이전트 글 */
+  last?: string
+  started: string
+  compacted: number
+}
+
+/** 새 중앙의 첫 말이 될 요약 초안: 하위 대화 · 결정 · 내 차례 · 하던 일 */
+export function freshDraft(s: FreshSource): string {
+  const open = s.kids.filter((k) => !k.archived)
+  const busy = open.filter((k) => k.state === 'running' || k.state === 'queued')
+  const mine = open.filter((k) => k.state === 'waiting' || !!k.wait)
+  const decisions = s.decisions.filter((d) => !d.superseded).slice(-DECISIONS)
+  const day = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}` }
+  const none = t('- 없음', '- none')
+  return [
+    t(`이전 중앙 대화(${day(s.started)} 시작${s.compacted ? `, 요약 ${s.compacted}번` : ''})에서 이어 갑니다. 아래는 넘겨받을 것입니다. 하위 대화는 그대로 이 대화 아래로 옮겼습니다.`,
+      `Continuing from the previous central conversation (started ${day(s.started)}${s.compacted ? `, summarized ${s.compacted} time${s.compacted > 1 ? 's' : ''}` : ''}). Below is what carries over. Its sub-conversations now belong to this conversation.`),
+    '', t('## 하위 대화', '## Sub-conversations'), ...(open.length ? open.map(kidLine) : [none]),
+    '', t('## 결정 (의도 장부의 최근 것)', '## Decisions (latest in the intent ledger)'), ...(decisions.length ? decisions.map((d) => `- ${d.date} 「${oneLine(d.words, LINE)}」`) : [none]),
+    '', t('## 사용자가 답할 것', '## Waiting for the user'),
+    ...(mine.length || s.feedback.length || s.held.length ? [
+      ...mine.map((k) => `- 「${k.title}」 · ${stateName(k)}`),
+      ...s.feedback.map((f) => t(`- 피드백 ${f.key}: ${oneLine(f.text, LINE)}`, `- Feedback ${f.key}: ${oneLine(f.text, LINE)}`)),
+      ...s.held.map((h) => t(`- 자리를 기다리는 앱 고치기: 「${h}」`, `- App fix waiting for room: "${h}"`)),
+    ] : [none]),
+    '', t('## 하던 일', '## Work in progress'), ...(busy.length ? busy.map((k) => `- 「${k.title}」 · ${stateName(k)}`) : []),
+    ...(s.last ? [t(`- 중앙의 마지막 글: ${oneLine(s.last, LINE)}`, `- Central's last message: ${oneLine(s.last, LINE)}`)] : busy.length ? [] : [none]),
+  ].join('\n')
+}

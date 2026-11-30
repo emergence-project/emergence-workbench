@@ -15,6 +15,13 @@ export function registerAgentCentral(app: FastifyInstance, chats: CentralChats):
   app.get('/api/agent-central/memo', replies(C.CentralMemo), async (): Promise<C.CentralMemo> => chats.memo())
   app.post('/api/agent-central/memo', replies(C.CentralMemo), async (req): Promise<C.CentralMemo> => chats.setMemo(parseBody(C.CentralMemoBody, req.body).text))
 
+  /** 중앙 새로 시작 (11/30 사용자 결정): 넘길 요약 초안, 그리고 고친 요약으로 새 중앙을 열고 옛 중앙을 보관 (화면의 「새로 시작」 창만 부른다) */
+  app.get('/api/agent-central/fresh', replies(C.CentralFreshDraft), async (): Promise<C.CentralFreshDraft> => chats.freshDraft())
+  app.post('/api/agent-central/fresh', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    const b = parseBody(C.CentralFreshBody, req.body)
+    return { chat: chats.freshStart(b.from, b.text) }
+  })
+
   /** 사용자가 중앙에게 말하기 (중앙이 없으면 연다) */
   app.post('/api/agent-central/messages', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.talk(parseBody(C.CentralMessageBody, req.body)) }))
 
