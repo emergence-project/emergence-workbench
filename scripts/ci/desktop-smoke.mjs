@@ -45,6 +45,9 @@ const sys = process.env.SystemRoot ?? 'C:\\Windows'
 /** @type {NodeJS.ProcessEnv} */
 const env = { ...process.env, RW_STATIC: '1', RW_PORT: String(PORT), RW_KEY: KEY, HOME: home, USERPROFILE: home, GIT_CONFIG_GLOBAL: path.join(home, '.gitconfig') }
 delete env.RW_CONFIG_DIR
+// 공용 구글 클라이언트는 묶음의 파일에서 읽는지 본다 (환경 변수가 있으면 서버가 그것을 먼저 쓴다)
+delete env.RW_GOOGLE_CLIENT_ID
+delete env.RW_GOOGLE_CLIENT_SECRET
 if (win) {
   for (const k of Object.keys(env)) if (k.toLowerCase() === 'path') delete env[k]
   env.Path = [path.join(standalone, 'git/cmd'), path.join(sys, 'System32'), sys, path.join(sys, 'System32/WindowsPowerShell/v1.0')].join(';')
@@ -85,6 +88,14 @@ try {
   const fbRes = await get('/api/feedback')
   const fb = fbRes.ok ? await fbRes.json() : null
   check(!!fb && (fb.relay === null || fb.relay?.auto === false), `처음 켠 앱은 피드백을 관리자에게 저절로 보내지 않음 (${!fb ? `/api/feedback ${fbRes.status}` : fb.relay ? `중계 있음, auto=${fb.relay.auto}` : '중계 없음'})`)
+
+  // 공용 구글 클라이언트 (11/30, 배포 계약 4의 예외): 묶음에 들었으면 서버가 읽어 「구글에 연결」이 켜지고, 화면에는 있다는 것만 간다. 값은 출력하지 않는다
+  const pub = (() => { try { return JSON.parse(fs.readFileSync(path.join(standalone, 'app/google-public.json'), 'utf8')) } catch { return null } })()
+  const gRes = await get('/api/google')
+  const gText = gRes.ok ? await gRes.text() : ''
+  const g = gText ? JSON.parse(gText) : null
+  const leaked = !!pub && [pub.clientId, pub.clientSecret].some((v) => typeof v === 'string' && v && gText.includes(v))
+  check(!!g && g.builtIn === !!pub && g.configured === !!pub && !leaked, `공용 구글 클라이언트 ${pub ? '있음: 서버가 읽고, 화면에는 값을 보내지 않음' : '없음: 사용자가 만든 클라이언트로 연결'} (${!g ? `/api/google ${gRes.status}` : `builtIn=${g.builtIn}, configured=${g.configured}${leaked ? ', 값이 응답에 보임' : ''}`})`)
 
   const term = await (await get('/api/terminal')).json()
   check(term.available === true, `터미널 부품(node-pty)을 읽음 (${term.reason ?? 'ok'})`)

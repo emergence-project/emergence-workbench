@@ -14,6 +14,7 @@
 p.g-err { margin-top: var(--sp-2); }
 .g-help { margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); }
 .g-help summary { cursor: pointer; font-weight: var(--fw-strong); color: var(--text); }
+.g-adv > .set-rows { margin-top: var(--sp-2); font-size: var(--fs-md); color: var(--text); }
 .g-help ol { margin: var(--sp-2) 0 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: var(--sp-1); }
 
 /* 한 일 달력의 구글 일정: 무채색 (색은 상태에만 쓴다) */
