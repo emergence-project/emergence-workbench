@@ -380,7 +380,7 @@ export class CentralChats extends ReviewChats {
     if (b.role === 'project') {
       if (!b.project) throw new WorkbenchError(400, t('프로젝트 작성에는 project(프로젝트 id)가 필요합니다', 'role project needs project (a project id from list_projects)'))
       if (b.project === APP_RID || b.project === CENTRAL_RID) throw new WorkbenchError(400, t('연구 프로젝트 id가 아닙니다', 'Not a research project id'))
-      return kidOf(this.must(this.create({ rid: b.project, text: b.task, title: b.title, scope: { kind: 'project' }, write: 'notes', mode: 'edit' }, { parent: c.id }).id))
+      return kidOf(this.must(this.create({ rid: b.project, text: b.task, title: b.title, scope: { kind: 'project' }, write: 'notes', mode: 'auto' }, { parent: c.id }).id))
     }
     // 피드백: 다른 컴퓨터 · 클라우드 루틴이 이번 차례에 맡았으면 열지 않고, 맡기를 적어 올린 뒤에 연다. 여러 키면 한 대화에 묶는다 (11/19 "둘 다 묶기")
     const keys = b.feedbacks?.length ? b.feedbacks : b.feedback ? [b.feedback] : []
@@ -440,7 +440,8 @@ export class CentralChats extends ReviewChats {
     if (!a || a.answer) throw new WorkbenchError(409, t('이미 답했거나 없는 허락 요청입니다', 'This request was already answered or does not exist'))
     const crit = criticalOf(a, k)
     if (crit) throw new WorkbenchError(409, t(`크리티컬한 허락(${crit.ko})이라 사용자에게 남깁니다. 「지금 확인할 것」으로 알리세요`, `Critical (${crit.en}): leave it to the user and tell them with "지금 확인할 것"`))
-    const mode: ChatMode = 'edit'
+    // 승인한 계획은 자동으로 이어 간다 (11/30 사용자 "스레드 기본 처리 권한은 자동으로"): 중앙이 여는 대화 · 피드백 대화의 시작 권한과 같다. 크리티컬은 위에서 이미 사용자에게 남겼다
+    const mode: ChatMode = 'auto'
     this.answer(k.id, a.id, b.answer, { ...(b.answer === 'deny' && b.note && { note: b.note }), ...(b.answer === 'allow' && a.plan !== undefined && { mode }) })
     a.by = 'central'
     this.touch(k)
