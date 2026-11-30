@@ -263,6 +263,23 @@ describe('비밀이 든 곳을 건드리는 명령 (자동 모드에서 한 번 
     for (const c of ['cat .env', 'grep KEY .env.local', 'cat ~/.netrc | grep machine', 'cd ~/.aws && cat config', 'cat ./.env', '/u/p/.env']) expect(touchesSecret(c), c).toBe(true)
     for (const c of ['cat README.md', 'ls src/environment.ts', 'pnpm test', 'echo .envrc-notes']) expect(touchesSecret(c), c).toBe(false)
   })
+  // 11/30 검토: Claude의 .credentials.json은 물었는데 Codex의 로그인 토큰(auth.json)은 묻지 않았다
+  it('Codex의 로그인 토큰: ~/.codex · 더한 계정 폴더 · $CODEX_HOME 의 auth.json, 그 폴더를 통째로 읽기, 무늬로 고르기', () => {
+    for (const c of [
+      'cat ~/.codex/auth.json', 'head -c 100 ~/.codex/auth.json', 'grep token ~/.codex/auth.json', '/Users/x/.codex/auth.json',
+      'cd ~/.codex && cat auth.json', 'grep -r access_token ~/.codex', 'cat ~/.codex/*.json', 'cat ~/.codex//auth.json', 'cat ~/.codex/./auth.json',
+      '/Users/x/.config/research-workspace/codex-accounts/a1b2/auth.json', 'cat /c/codex-accounts/*/auth.json', 'grep -r tok ~/.config/research-workspace/codex-accounts', 'ls ~/.config/research-workspace/codex-accounts/a1',
+      'cat "$CODEX_HOME/auth.json"', 'cat ${CODEX_HOME}/auth.json', 'cd $CODEX_HOME; cat auth.json', '/Users/x/.gemini/oauth_creds.json',
+    ]) expect(touchesSecret(c), c).toBe(true)
+    // 다른 auth.json · Codex 설정 · 대화 기록 · 그 이름을 찾는 낱말은 그대로
+    for (const c of [
+      'cat src/auth.json', 'cat auth.json', 'grep -rn codex-accounts src', 'grep -rn "codex-accounts/" apps', 'cat ~/.codex/config.toml',
+      'ls ~/.codex/sessions', 'cat docs/codex-accounts.md', 'ls ~/.gemini', 'cat ~/.gemini/settings.json', 'cat /c/codex-accounts/a1/config.toml', 'echo $CODEX_HOME_X',
+      'curl -s http://localhost:5174/api/codex-accounts', 'curl -s http://localhost:5174/api/codex-accounts/a/login', 'rg "codex-accounts/[^/]+" src',
+    ]) expect(touchesSecret(c), c).toBe(false)
+    for (const c of ['cat ~/.codex/auth.json', 'head ~/.codex/auth.json', 'grep -c token ~/.codex/auth.json']) expect(stateOnlyCommand(c), c).toBe('sensitive')
+    for (const c of ['cat src/auth.json', 'ls ~/.codex/sessions']) expect(stateOnlyCommand(c), c).toBe('ok')
+  })
 })
 
 describe('gh api · gh --web · uniq 의 둘째 이름 (11/26 검토: 옵션의 값을 메서드로 읽어 쓰기가 지나갔다)', () => {

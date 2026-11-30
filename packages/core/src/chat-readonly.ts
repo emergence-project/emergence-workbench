@@ -380,8 +380,24 @@ const PROGRAMS: Record<string, Rule> = {
   ...Object.fromEntries(['node', 'claude', 'codex', 'gemini', 'uv', 'tex', 'latexmk'].map((p) => [p, versionOnly])),
 }
 
+/**
+ * 에이전트 CLI의 로그인 토큰 (11/30 검토: Claude의 .credentials.json은 물었는데 Codex의 auth.json은 묻지 않았다).
+ * Codex는 CODEX_HOME(기본 ~/.codex, 더한 계정은 앱 설정 폴더의 codex-accounts/<id>/, claudeAccounts.ts)의 auth.json에 토큰을 둔다.
+ * 그 파일과, 그 폴더를 고르는 무늬(* · ? · [ · {) · 폴더 자체(grep -r · cd 뒤 cat auth.json · Grep 도구가 그 파일을 읽는다)를 본다.
+ * 폴더 자체는 앞에 / 가 있는 ~/.codex, 앱 설정 폴더(research-workspace/) 아래의 codex-accounts, $CODEX_HOME 만:
+ * grep codex-accounts src · curl …/api/codex-accounts/a 같은 낱말은 아니다. 프로젝트의 src/auth.json 같은 다른 auth.json도 아니다.
+ * Gemini CLI의 로그인 토큰(~/.gemini/oauth_creds.json · mcp-oauth-tokens.json)도 같이 본다
+ */
+const CODEX_HOME_VAR = String.raw`\$\{?CODEX_HOME\}?`
+const CODEX_DIR = String.raw`(?:(?:^|/)\.codex|research-workspace/+codex-accounts(?:/+[^/\s]+)?|${CODEX_HOME_VAR})`
+const AGENT_TOKEN = [
+  String.raw`(?:(?:^|/)\.codex|(?:^|/)codex-accounts/+[^/\s]+|${CODEX_HOME_VAR})/+(?:\./+)*auth\.json`,
+  String.raw`${CODEX_DIR}/+(?:\./+)*[^/\s]*[*?[{]`,
+  String.raw`(?:/\.codex|research-workspace/+codex-accounts(?:/+[^/\s]+)?|${CODEX_HOME_VAR})/*$`,
+  String.raw`(?:^|/)\.gemini/+(?:oauth_creds|mcp-oauth-tokens[\w-]*)\.json`,
+].join('|')
 /** 비밀이 든 곳 (열쇠 · 토큰 · 환경 파일): 읽기라도 한 번 묻는다 */
-const SECRET = /(^|\/)\.(ssh|aws|gnupg|netrc|docker|kube)(\/|$)|\.config\/gh(\/|$)|Keychains|credentials|(^|\/)\.env(\.|$)|id_(rsa|ed25519|ecdsa|dsa)/
+const SECRET = new RegExp(String.raw`(^|\/)\.(ssh|aws|gnupg|netrc|docker|kube)(\/|$)|\.config\/gh(\/|$)|Keychains|credentials|(^|\/)\.env(\.|$)|id_(rsa|ed25519|ecdsa|dsa)|${AGENT_TOKEN}`)
 /** 앱의 개인 설정 · 대화 기록 폴더와 키체인 꺼내기: 자동 모드에서도 읽기 전에 한 번 묻는다 (11/23) */
 const APP_SECRET = /research-workspace\/(personal\/_(settings|chats)(\/|$)|server\.json|ai-key\.json|google[\w.-]*\.(json|yaml)|agent-hooks\/endpoint\.env)|\bsecurity\s+(find|dump|export)-/
 /** 열쇠가 든 환경 변수를 펼치는 글: echo $GITHUB_TOKEN 은 열쇠를 대화에 적는다 (11/25 검토) */
