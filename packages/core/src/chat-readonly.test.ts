@@ -277,7 +277,14 @@ describe('비밀이 든 곳을 건드리는 명령 (자동 모드에서 한 번 
       'ls ~/.codex/sessions', 'cat docs/codex-accounts.md', 'ls ~/.gemini', 'cat ~/.gemini/settings.json', 'cat /c/codex-accounts/a1/config.toml', 'echo $CODEX_HOME_X',
       'curl -s http://localhost:5174/api/codex-accounts', 'curl -s http://localhost:5174/api/codex-accounts/a/login', 'rg "codex-accounts/[^/]+" src',
     ]) expect(touchesSecret(c), c).toBe(false)
-    for (const c of ['cat ~/.codex/auth.json', 'head ~/.codex/auth.json', 'grep -c token ~/.codex/auth.json']) expect(stateOnlyCommand(c), c).toBe('sensitive')
+    // 별도 검토(11/30)가 찾은 꼴: ${CODEX_HOME:-…} · 폴더 아래 . · .. · cd ~ 뒤 상대 경로 · Gemini 파일 이름과 무늬 · ` 뒤의 폴더
+    for (const c of [
+      'cat ${CODEX_HOME:-$HOME/.codex}/auth.json', 'cat ~/.codex/sessions/../auth.json', 'cd ~/.codex/sessions/.. && cat auth.json', 'cd ~/.codex/. && cat auth.json',
+      'cat ~/.config/research-workspace/codex-accounts/./a1/auth.json', 'cd ~ && cd .codex && cat auth.json', 'cd ~/.config/research-workspace && grep -r token codex-accounts',
+      'cd ~/.gemini && cat oauth_creds.json', 'cat ~/.gemini/o*', 'echo `ls ~/.codex`',
+    ]) expect(touchesSecret(c), c).toBe(true)
+    for (const c of ['cd apps/server && grep -rn codex-accounts src', 'grep -rn CODEX_HOME apps', 'cd ~ && cat README.md']) expect(touchesSecret(c), c).toBe(false)
+    for (const c of ['cat ~/.codex/auth.json', 'head ~/.codex/auth.json', 'grep -c token ~/.codex/auth.json', 'cd ~ && cd .codex && cat auth.json']) expect(stateOnlyCommand(c), c).toBe('sensitive')
     for (const c of ['cat src/auth.json', 'ls ~/.codex/sessions']) expect(stateOnlyCommand(c), c).toBe('ok')
   })
 })
