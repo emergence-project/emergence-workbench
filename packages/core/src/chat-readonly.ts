@@ -412,15 +412,22 @@ const cdIntoTokenDir = (words: string[], text: string) =>
   (CD_HOME.test(text) && words.some((w) => RELATIVE_TOKEN_DIR.test(w))) || (CD_INSIDE.test(text) && words.some((w) => /(?:^|\/)\.\.(?:\/|$)/.test(w)))
 /** 비밀이 든 곳 (열쇠 · 토큰 · 환경 파일): 읽기라도 한 번 묻는다 */
 const SECRET = new RegExp(String.raw`(^|\/)\.(ssh|aws|gnupg|netrc|docker|kube)(\/|$)|\.config\/gh(\/|$)|Keychains|credentials|(^|\/)\.env(\.|$)|id_(rsa|ed25519|ecdsa|dsa)|${AGENT_TOKEN}`)
-/** 앱의 개인 설정 · 대화 기록 폴더와 키체인 꺼내기: 자동 모드에서도 읽기 전에 한 번 묻는다 (11/23) */
-const APP_SECRET = /research-workspace\/(personal\/_(settings|chats)(\/|$)|server\.json|ai-key\.json|google[\w.-]*\.(json|yaml)|agent-hooks\/endpoint\.env)|\bsecurity\s+(find|dump|export)-/
+/** 앱의 개인 설정 · 대화 기록 폴더, 더한 Claude · Codex 계정의 로그인 폴더 · 비밀 폴더(11/30), 키체인 꺼내기: 자동 모드에서도 읽기 전에 한 번 묻는다 (11/23) */
+const APP_SECRET = /research-workspace\/(personal\/_(settings|chats)(\/|$)|server\.json|ai-key\.json|google[\w.-]*\.(json|yaml)|agent-hooks\/endpoint\.env|(?:claude|codex)-accounts(?:\/|$)|secrets(?:\/|$))|\bsecurity\s+(find|dump|export)-/
 /** 열쇠가 든 환경 변수를 펼치는 글: echo $GITHUB_TOKEN 은 열쇠를 대화에 적는다 (11/25 검토) */
 // 이름이 그 말로 끝나거나 _ 로 이어질 때만 ($MAX_TOKENS · $TOKENIZER 는 아니다)
 const SECRET_VAR = /\$\{?\w*(TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|PRIVATE_KEY|CREDENTIALS?)(?![A-Za-z])/
+/**
+ * 환경 변수를 통째로 찍는 명령 (11/30 「API 키로 에이전트 돌리기」 0단계): 에이전트가 물려받은 열쇠(ANTHROPIC_API_KEY 등)를 대화 기록에 적지 않게 한 번 묻는다.
+ * 명령 자리(줄 처음, ; | & ( ` $( 뒤, sudo · command · exec · nohup · time · nice 뒤)의 env(옵션만, -u 이름 포함) · printenv · 맨 export / export -p ·
+ * 맨 set · 맨 declare / declare -p … / declare · typeset -x(이름 없이) · /proc/…/environ. env FOO=1 cmd 처럼 다른 명령을 돌리는 꼴은 아니다.
+ * 한 겹일 뿐이다: python · node 같은 프로그램도 환경을 읽을 수 있으므로 열쇠는 환경 변수로 넘기지 않는 것이 먼저다
+ */
+const ENV_DUMP = /(?:^|[;&|(`\n]|\$\()\s*(?:(?:sudo|command|builtin|exec|nohup|time|nice)\s+)*(?:(?:\/usr)?\/bin\/)?(?:printenv\b|env(?:\s+(?:-u\s+\S+|-[-\w]*))*\s*(?=$|[;&|)`\n>])|export(?:\s+-p)?\s*(?=$|[;&|)`\n>])|set\s*(?=$|[;&|)`\n>])|declare\s*(?=$|[;&|)`\n>])|(?:declare|typeset)\s+-[a-zA-Z]*p\b|(?:declare|typeset)\s+-[a-zA-Z]*x[a-zA-Z]*\s*(?=$|[;&|)`\n>]))|\/proc\/[^\s/]+\/environ\b/
 /** 경로나 명령이 비밀이 든 곳을 건드리는지 (자동 모드의 읽기 · 명령 판정) */
 /** 명령 줄이면 낱말마다도 본다: SECRET은 경로의 처음(^)을 보므로 줄 전체에 대면 `cat .env` · `cd ~/.aws`를 놓친다 */
 export const touchesSecret = (text: string) => {
-  if (SECRET.test(text) || APP_SECRET.test(text) || SECRET_VAR.test(text)) return true
+  if (SECRET.test(text) || APP_SECRET.test(text) || SECRET_VAR.test(text) || ENV_DUMP.test(text)) return true
   if (!/\s/.test(text)) return false
   const words = text.split(/[\s'"=;|&<>()`,]+/).filter(Boolean)
   return words.some((w) => SECRET.test(w)) || cdIntoTokenDir(words, text)

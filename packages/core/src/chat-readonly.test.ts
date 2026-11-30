@@ -290,6 +290,26 @@ describe('비밀이 든 곳을 건드리는 명령 (자동 모드에서 한 번 
   })
 })
 
+describe('환경 변수를 통째로 찍는 명령 · 계정 로그인 폴더 (11/30 「API 키로 에이전트 돌리기」 0단계)', () => {
+  it('env · printenv · export -p · 맨 set · declare -p 는 비밀 읽기로 한 번 묻는다', () => {
+    for (const c of ['env', 'env | grep KEY', 'env -0', 'env -u PATH', 'printenv', 'printenv ANTHROPIC_API_KEY', '/usr/bin/env', 'sudo env', 'ls; env', 'cd /tmp && printenv | sort',
+      'export', 'export -p', 'set', 'set | grep TOKEN', 'declare', 'declare -p', 'declare -px', 'typeset -x', 'echo $(env)', 'cat /proc/self/environ', 'x=1; printenv'])
+      expect(touchesSecret(c), c).toBe(true)
+  })
+  it('다른 명령을 돌리는 env · 옵션을 바꾸는 set · 이름을 주는 export 와 낱말로만 든 env 는 아니다', () => {
+    for (const c of ['env FOO=1 pnpm test', 'env -i PATH=/bin ls', 'set -e', 'set -euo pipefail; pnpm test', 'export FOO=bar', 'declare -x FOO=1', 'typeset -x FOO=1',
+      'pnpm env use 20', 'grep env package.json', 'cat docs/env.md', 'ls src/environment.ts', 'git commit -m "set env"', 'node scripts/set.js'])
+      expect(touchesSecret(c), c).toBe(false)
+  })
+  it('더한 Claude · Codex 계정의 로그인 폴더와 비밀 폴더는 비밀이다 (앱 API 의 계정 목록 길은 아니다)', () => {
+    for (const c of ['cat ~/.config/research-workspace/claude-accounts/a1b2c3d/.claude.json', 'ls ~/.config/research-workspace/claude-accounts', 'grep -r token ~/.config/research-workspace/secrets/',
+      '/Users/x/.config/research-workspace/codex-accounts/a1/config.toml'])
+      expect(touchesSecret(c), c).toBe(true)
+    for (const c of ['curl -s localhost:5174/api/claude-accounts', 'grep -rn claude-accounts apps/server/src', 'cat apps/server/src/secretStore.ts'])
+      expect(touchesSecret(c), c).toBe(false)
+  })
+})
+
 describe('gh api · gh --web · uniq 의 둘째 이름 (11/26 검토: 옵션의 값을 메서드로 읽어 쓰기가 지나갔다)', () => {
   it('값을 받는 옵션의 값은 메서드 · 주소가 아니다: 몸을 붙이고 GET 을 적지 않은 것은 POST 다', () => {
     for (const c of ['gh api repos/o/r/issues -f title=x -p graphql', 'gh api repos/o/r/issues -f title=x -p -XGET', 'gh api repos/o/r/issues -f title=x -q --method=GET', 'gh api repos/o/r/issues -f title=x -t -XGET',
