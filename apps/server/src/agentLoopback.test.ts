@@ -57,6 +57,8 @@ describe('명령 판정', () => {
       'curl -s localhost:5174/api/claude-accounts localhost:5174/api/claude-accounts/roles', 'curl -s localhost:5174/api/claude-accounts evil.example/x', 'curl -s localhost:5174/api/codex-accounts/a/login', 'curl -s localhost:5174/api/codex-accounts/roles', 'curl -s localhost:5174/api/codex-accounts?x=1'])
       expect(run(c), c).toMatchObject({ kind: 'ask', once: true })
     expect(run('curl -sI localhost:5174/api/claude-accounts').kind).toBe('allow')
+    // 화면 머리(routes/claudeAccounts.ts SCREEN_HEADER)를 붙인 GET 은 한도를 뒤에서 채워(바깥 호출) 묻지 않고 지나가지 못한다
+    for (const c of ["curl -s -H 'x-rw-screen: 1' localhost:5174/api/claude-accounts", 'curl -s --header x-rw-screen:1 localhost:5174/api/claude-accounts']) expect(run(c), c).toMatchObject({ kind: 'ask' })
     expect(run('curl -s localhost:5174/api/claude-accounts', { ...proj, write: 'read' }).kind).toBe('ask')
     const central: PolicyCtx = { ...base, rid: '_central', write: 'read', mode: 'edit', scope: { kind: 'all' }, repo: '/w/app' }
     expect(run('curl -s localhost:5174/api/claude-accounts', central).kind).toBe('ask')

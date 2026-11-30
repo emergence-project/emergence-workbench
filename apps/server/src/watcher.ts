@@ -40,6 +40,8 @@ export type WorkbenchEvent =
   | { type: 'feedback'; research: null }
   /** 앱 안의 GitHub 로그인이 끝나거나 풀림 (githubAccount.ts). 파일 변경이 아니다 */
   | { type: 'account'; research: null }
+  /** Claude · Codex 계정 목록이 바뀜: 뒤에서 한도를 채움 (claudeAccounts.ts refreshLimits). 파일 변경이 아니다 */
+  | { type: 'agent-accounts'; research: null }
   /** 앱 업데이트 상태가 바뀜: 화면을 바꿔 끼움 · 다시 시작 대기 (routes/settings.ts). 창이 /api/app/status를 다시 읽는다 */
   | { type: 'app'; research: null }
   /** 설정 › 기능에서 플러그인을 설치 · 제거함 (routes/plugins.ts). 창이 /api/plugins를 다시 읽고 그 기능의 자리를 다시 그린다 */

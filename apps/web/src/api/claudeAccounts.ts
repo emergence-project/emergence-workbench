@@ -7,7 +7,8 @@ export type { AccountKind, AccountRole, ClaudeAccounts, ClaudeAccountRow, LimitW
 const accountsApi = (kind: AccountKind) => {
   const base = kind === 'codex' ? '/api/codex-accounts' : '/api/claude-accounts'
   return {
-    get: () => req(base).then((r) => json<ClaudeAccounts>(r)),
+    /** 화면이 읽는다는 머리: 서버는 이 머리가 있을 때만 비었거나 오래된 한도를 뒤에서 채운다 (routes/claudeAccounts.ts SCREEN_HEADER). 대화의 루프백 읽기는 채우지 않는다 */
+    get: () => req(base, { headers: { 'x-rw-screen': '1' } }).then((r) => json<ClaudeAccounts>(r)),
     /** 더하고 로그인을 시작한다 (브라우저가 열린다) */
     add: (name: string) => req(base, send('POST', { name })).then((r) => json<ClaudeAccounts>(r)),
     login: (id: string) => req(`${base}/${enc(id)}/login`, { method: 'POST' }).then((r) => json<ClaudeAccounts>(r)),

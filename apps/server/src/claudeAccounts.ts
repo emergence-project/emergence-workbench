@@ -201,6 +201,48 @@ export class ClaudeAccounts {
     return s.accounts.map((a) => ({ name: a.name, ...(a.plan && { plan: a.plan }), roles: ACCOUNT_ROLES.filter((r) => s.roles[r] === a.id), ...(a.id === here && { here: true }), ...(a.limits && { limits: a.limits }) }))
   }
 
+  private refreshing?: Promise<void>
+  /** 앱을 닫는 중: 뒤에서 채우기를 새로 시작하지 않고, 도는 차례는 다음 계정으로 넘어가지 않는다 (stopAll) */
+  private closing = false
+  /** 계정마다 다음에 물어도 되는 때와 그때의 기다림 (못 받으면 기다림을 두 배로, 6시간까지) */
+  private nextTry = new Map<string, { at: number; wait: number }>()
+  /**
+   * 한도가 비었거나 every보다 오래된 로그인한 Claude 계정만 뒤에서 /usage 자료로 채운다 (11/30 피드백 「계정」: 계정 목록이 비어 있었다).
+   * 대화 중의 rate_limit_event는 값이 바뀔 때 한 창씩, 비율(utilization)은 한도 가까이에서만 실어 와서, 한도에서 먼 계정은 /usage를 치기 전까지 늘 비었다.
+   * 기다리지 않는다. 묻기마다 Claude Code를 잠깐 띄우므로(토큰은 쓰지 않음) 한 차례 안에서도 계정을 하나씩 차례로 묻고, 두 차례가 겹치지 않는다(검토 「한 번에 하나」).
+   * read가 던지거나(SDK의 실험판 물음이 없어지거나 이름이 바뀜) 아무것도 돌려주지 않으면 한도는 그대로 두고, 그 계정은 every부터 두 배씩 6시간까지 쉬었다 다시 묻는다.
+   * 하나라도 채우면 filled를 부른다 (화면에 알림). true = 물음을 시작함
+   */
+  refreshLimits(read: ((env: Record<string, string>) => Promise<Limits | undefined>) | undefined, filled?: () => void, every = 30 * 60_000, now = () => Date.now()): boolean {
+    if (!read || this.kind !== 'claude' || this.refreshing || this.closing) return false
+    const t0 = now()
+    const due = this.state().accounts.filter((a) => a.login && (!a.limits || t0 - Date.parse(a.limits.at) > every) && (this.nextTry.get(a.id)?.at ?? -Infinity) <= t0)
+    if (!due.length) return false
+    const one = async (id: string): Promise<boolean> => {
+      const dir = this.dirOf(id) ?? this.spec.defaultDir(this.opts.home)
+      let got: Limits | undefined
+      try { got = await read({ [this.spec.envVar]: dir }) } catch { got = undefined }
+      if (this.closing) return false
+      const prev = this.nextTry.get(id)
+      if (got) {
+        try { saveClaudeLimits(dir, got) } catch { got = undefined }
+      }
+      if (got) { this.nextTry.set(id, { at: now() + every, wait: every }); return true }
+      const wait = prev ? Math.min(prev.wait * 2, 6 * 60 * 60_000) : every
+      this.nextTry.set(id, { at: now() + wait, wait })
+      return false
+    }
+    this.refreshing = (async () => {
+      let any = false
+      for (const a of due) {
+        if (this.closing) break
+        if (await one(a.id)) any = true
+      }
+      if (any && !this.closing) filled?.()
+    })().catch(() => undefined).finally(() => { this.refreshing = undefined })
+    return true
+  }
+
   /** 계정을 더하고 로그인을 시작한다. 처음 더한 계정은 중앙 · 피드백 답변에 쓴다 (11/16 사용자 선택) */
   add(name: string): State {
     if (!this.cli()) throw new WorkbenchError(409, t(`이 컴퓨터에 ${this.spec.name}가 없어 계정을 더하지 못합니다`, `${this.spec.name} is not on this computer, so an account cannot be added`))
@@ -278,7 +320,10 @@ export class ClaudeAccounts {
     return this.state()
   }
 
-  stopAll(): void { for (const s of this.signing.values()) s.proc.kill() }
+  stopAll(): void {
+    this.closing = true
+    for (const s of this.signing.values()) s.proc.kill()
+  }
 }
 
 /** 에이전트마다 계정 목록 (Claude · Codex). 대화의 에이전트로 고른다 */

@@ -2,9 +2,11 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import Fastify from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLimitsFile } from './agentLimits.js'
 import { accountEnv, accountForNew, ClaudeAccounts, loginUrl, moveCodexSession, moveSession, switchAccount } from './claudeAccounts.js'
+import { registerClaudeAccounts, SCREEN_HEADER } from './routes/claudeAccounts.js'
 
 let tmp = ''
 const make = () => {
@@ -46,6 +48,122 @@ describe('Claude 계정', () => {
       { name: expect.any(String), roles: ['app', 'project'] },
       { name: 'Pro', roles: ['central', 'feedback'], here: true, limits: expect.objectContaining({ five: { used: 30 }, week: { used: 60 } }) },
     ])
+  })
+
+  // 11/30 피드백 「계정」: 한도 가까이 가지 않은 계정은 rate_limit_event에 비율이 없어 목록의 한도가 늘 비었다
+  it('목록을 읽을 때 비었거나 오래된 계정만 뒤에서 채우고, 채우면 알리며, 못 받은 계정은 점점 오래 쉰다', async () => {
+    const a = make()
+    setLimitsFile(path.join(tmp, 'agent-limits.json'))
+    const login = (id: string) => fs.writeFileSync(path.join(a.dirOf(id)!, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: `${id}@example.com` } }))
+    const ok = a.add('Pro').accounts[1]!.id
+    const bad = a.add('Max').accounts[2]!.id
+    login(ok); login(bad)
+    let clock = Date.now()
+    const now = () => clock
+    const asked: string[] = []
+    const read = async (env: Record<string, string>) => {
+      const dir = env.CLAUDE_CONFIG_DIR!
+      asked.push(dir)
+      return dir === a.dirOf(ok) ? { five: { used: 12 }, at: new Date(clock).toISOString() } : undefined
+    }
+    let filled = 0
+    const settle = () => new Promise((r) => setTimeout(r, 10))
+    expect(a.refreshLimits(undefined)).toBe(false)
+    expect(a.refreshLimits(read, () => filled++, 30 * 60_000, now)).toBe(true)
+    expect(a.refreshLimits(read, () => filled++, 30 * 60_000, now)).toBe(false) // 묻는 중에는 다시 묻지 않는다
+    await settle()
+    expect(asked.sort()).toEqual([a.dirOf(ok), a.dirOf(bad)].sort())
+    expect(filled).toBe(1)
+    expect(a.state().accounts.find((x) => x.id === ok)!.limits).toMatchObject({ five: { used: 12 } })
+    // 곧바로 다시 읽으면: 채운 계정은 새것, 못 받은 계정은 쉬는 중 → 묻지 않는다
+    asked.length = 0
+    expect(a.refreshLimits(read, () => filled++, 30 * 60_000, now)).toBe(false)
+    // 31분 뒤: 둘 다 다시 묻는다 (못 받은 계정은 30분 쉼). 못 받은 계정만 이번엔 60분 쉰다
+    clock += 31 * 60_000
+    expect(a.refreshLimits(read, () => filled++, 30 * 60_000, now)).toBe(true)
+    await settle()
+    expect(asked.sort()).toEqual([a.dirOf(ok), a.dirOf(bad)].sort())
+    asked.length = 0
+    clock += 31 * 60_000
+    expect(a.refreshLimits(read, () => filled++, 30 * 60_000, now)).toBe(true)
+    await settle()
+    expect(asked).toEqual([a.dirOf(ok)])
+    setLimitsFile(undefined)
+  })
+
+  // 검토 「한 번에 하나」: 묻기마다 Claude Code를 띄우므로 한 차례 안에서도 계정을 차례로 묻고, 앱을 닫으면 다음 계정으로 가지 않는다
+  it('뒤에서 채우기는 계정을 하나씩: 앞 물음이 끝난 뒤에 다음을 묻고, 닫는 중이면 멈춘다', async () => {
+    const a = make()
+    setLimitsFile(path.join(tmp, 'agent-limits.json'))
+    const ids = [a.add('A').accounts[1]!.id, a.add('B').accounts[2]!.id, a.add('C').accounts[3]!.id]
+    for (const id of ids) fs.writeFileSync(path.join(a.dirOf(id)!, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: `${id}@example.com` } }))
+    const started: string[] = []
+    const ends: (() => void)[] = []
+    let open = 0
+    let most = 0
+    const read = (env: Record<string, string>) => {
+      started.push(env.CLAUDE_CONFIG_DIR!)
+      open++; most = Math.max(most, open)
+      return new Promise<undefined>((r) => ends.push(() => { open--; r(undefined) }))
+    }
+    const settle = () => new Promise((r) => setTimeout(r, 10))
+    expect(a.refreshLimits(read)).toBe(true)
+    await settle()
+    expect(started).toHaveLength(1)
+    ends.shift()!()
+    await settle()
+    expect(started).toHaveLength(2)
+    expect(most).toBe(1)
+    // 둘째를 묻는 중에 앱을 닫는다: 셋째는 묻지 않고, 새 차례도 시작하지 않는다
+    a.stopAll()
+    ends.shift()!()
+    await settle()
+    expect(started).toHaveLength(2)
+    expect(a.refreshLimits(read)).toBe(false)
+    setLimitsFile(undefined)
+  })
+
+  it('SDK 물음이 없어지거나 던져도 조용히: 한도는 그대로, 그 계정은 쉬었다 다시 묻는다', async () => {
+    const a = make()
+    setLimitsFile(path.join(tmp, 'agent-limits.json'))
+    const id = a.add('Pro').accounts[1]!.id
+    fs.writeFileSync(path.join(a.dirOf(id)!, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'p@example.com' } }))
+    let clock = Date.now()
+    const now = () => clock
+    let calls = 0
+    const throwsNow = ((): Promise<undefined> => { calls++; throw new TypeError('usage_EXPERIMENTAL… is not a function') })
+    const settle = () => new Promise((r) => setTimeout(r, 10))
+    expect(() => a.refreshLimits(throwsNow, undefined, 30 * 60_000, now)).not.toThrow()
+    await settle()
+    expect(calls).toBe(1)
+    expect(a.state().accounts.find((x) => x.id === id)!.limits).toBeUndefined()
+    expect(a.refreshLimits(throwsNow, undefined, 30 * 60_000, now)).toBe(false) // 쉬는 중
+    clock += 31 * 60_000
+    expect(a.refreshLimits(async () => { calls++; throw new Error('gone') }, undefined, 30 * 60_000, now)).toBe(true)
+    await settle()
+    expect(calls).toBe(2)
+    setLimitsFile(undefined)
+  })
+
+  it('목록 GET: 화면이 붙인 머리가 있을 때만 채운다 (대화의 루프백 curl · MCP 입구는 채우지 않는다)', async () => {
+    const a = make()
+    setLimitsFile(path.join(tmp, 'agent-limits.json'))
+    const id = a.add('Pro').accounts[1]!.id
+    fs.writeFileSync(path.join(a.dirOf(id)!, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'p@example.com' } }))
+    let calls = 0
+    const app = Fastify()
+    registerClaudeAccounts(app, a, false, async () => { calls++; return undefined })
+    const get = (headers: Record<string, string>) => app.inject({ method: 'GET', url: '/api/claude-accounts', headers })
+    expect((await get({})).statusCode).toBe(200)
+    expect((await get({ accept: 'application/json', 'cache-control': 'no-cache' })).statusCode).toBe(200)
+    expect((await get({ [SCREEN_HEADER]: '1', 'x-rw-agent': 'claude-code' })).statusCode).toBe(200)
+    await new Promise((r) => setTimeout(r, 10))
+    expect(calls).toBe(0)
+    expect((await get({ [SCREEN_HEADER]: '1' })).statusCode).toBe(200)
+    await new Promise((r) => setTimeout(r, 10))
+    expect(calls).toBe(1)
+    await app.close()
+    setLimitsFile(undefined)
   })
 
   it('대화 종류마다 계정: 고른 것, 없으면 종류의 계정, Claude가 아니면 없음', () => {

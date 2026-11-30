@@ -24,6 +24,7 @@ import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { accountEnv, accountForNew, switchAccount } from './claudeAccounts.js'
 export type { AgentRunner, OneShot, RunEvent, RunInput, ToolDecision, Turn } from './agentRun.js'
+import type { AgentRunner } from './agentRun.js'
 export { Inbox } from './agentInbox.js'
 export * from './agentPolicy.js'
 import { clip, withAlso } from './agentPolicy.js'
@@ -493,6 +494,9 @@ export class AgentChats extends AgentChatsRun {
       .finally(() => this.touch(c))
     return wireOf(c)
   }
+
+  /** 계정마다 사용량 묻기 (설정 › 계정 목록이 비었거나 오래된 한도를 채울 때, routes/claudeAccounts.ts) */
+  usageReader(): AgentRunner['usage'] { return this.deps.runner.usage }
 
   /** 「기록으로 남기기」: 작은 모델이 대화를 읽고 기록 초안을 쓴다 (대화의 맥락에는 들지 않는다) */
   async recordDraft(id: string, place: string): Promise<{ text: string }> {

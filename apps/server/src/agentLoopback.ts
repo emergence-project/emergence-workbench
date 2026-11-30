@@ -17,7 +17,9 @@ export function setAppPort(port: number | undefined): void { appPort = port }
 const ports = () => new Set([5173, 5174, ...(appPort ? [appPort] : [])])
 
 /** 앱 전체의 읽는 길: 물음표 뒤 없이 (/api 만 ?all=1). /api/app/status?fetch=1 · /api/app/info?pr= 는 바깥을 부른다.
- *  계정 목록의 GET 은 파일을 읽고(claudeAccounts.ts state) Claude 쪽은 버전 확인(claude --version)을 10분에 한 번 띄울 수 있다. 쓰기 · 바깥 호출은 없다.
+ *  계정 목록의 GET 은 파일을 읽고(claudeAccounts.ts state) Claude 쪽은 버전 확인(claude --version)을 10분에 한 번 띄울 수 있다. 쓰기 · 바깥 호출은 없다:
+ *  비었거나 오래된 한도를 뒤에서 채우는 물음(바깥 호출, refreshLimits)은 화면이 붙이는 머리(routes/claudeAccounts.ts SCREEN_HEADER)가 있을 때만 돌고,
+ *  여기서 묻지 않고 지나가는 curl 은 그 머리를 붙일 수 없다(core chat-loopback.ts HEADER 는 accept · cache-control 같은 것만. agentLoopback.test.ts 가 잡는다).
  *  응답 칸은 contract/claudeAccounts.ts 이고 토큰이 없다(칸이 늘면 agentLoopback.test.ts 가 잡는다). 그 아래 길(로그인 · 코드 · 역할)은 POST 라 넣지 않는다 */
 const APP_PATHS = new Set(['/api', '/api/app/status', '/api/app/version', '/api/app/info', '/api/claude-accounts', '/api/codex-accounts'])
 /** 프로젝트 안의 읽는 길 (/api/researches/<rid> 뒤). export · 그림 · PDF · 올리기 상태 같은 것은 넣지 않았다 */
