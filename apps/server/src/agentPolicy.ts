@@ -6,10 +6,10 @@ import crypto from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
 import { CENTRAL_RID, type ChatMode, type ChatScope, type ChatWrite } from '@rw/core/contract/agentChats'
-import type { ASK_CRITICAL } from '@rw/core/contract/agentChatsItems'
 import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadWhy, type ChatAutoValues, type Unread, type ChatKind, type NeverBypass } from '@rw/core'
 import { loopbackReplaced } from './agentLoopback.js'
-import { globHitsGit, placer, realPlace } from './agentPlaces.js'
+import { placer } from './agentPlaces.js'
+import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
 import { commandCritical } from './critical.js'
 import { SANDBOX_NET_TOOL } from './agentSandbox.js'
 import { isInside } from './fsutil.js'
@@ -459,34 +459,10 @@ const touchesGit = (ctx: PolicyCtx, cmd: string) => leaves(ctx, cmd, [ctx.repo, 
 /** roots 밖이나 git 내부를 건드리는지 (자동 모드는 roots = 작업 폴더만: 함께 읽는 폴더도 고치지 않는다) */
 const leaves = (ctx: PolicyCtx, cmd: string, roots: string[]) => GIT_DIR_CD.test(cmd) || commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: placer(roots, { noGit: true }), slashes: true }) === 'outside'
 const GIT_REPO_WRITE = /\bgit\b[^;&|\n]*\s(config|fetch|pull)\b|\bgit\b[^;&|\n]*\sremote\s+(add|set-url)\b/
-const GIT_DIR_CD = /\b(cd|pushd)\s+["']?(\$\(|`)[^)`]*(--git-dir|--git-path|--git-common-dir|--absolute-git-dir|\.git\b)|\b(cd|pushd)\s+["']?\$\{?GIT_DIR\b/
-// touchesGit은 함께 읽는 폴더 밖도 잡으므로 이름은 까닭대로 (git 내부 · 폴더 밖)
+// 편집 · 실행 갈래에서 touchesGit 이 걸리면 작업 폴더 안이니 git 내부다: 까닭을 모르게 나와도(none) git 으로 (11/30 검토)
 function gitAsk(ctx: PolicyCtx, summary: string, cmd: string, what: string): Verdict {
-  const critical = outsideCritical(ctx, cmd)
-  const [ko, en] = critical === 'none' ? ['폴더 밖', 'Outside the folder'] : ['git 내부', 'Git internals']
-  return { kind: 'ask', summary, key: `outside:${cmd}`, label: t(`${ko} · ${what}`, `${en} · ${what}`), does: 'outside', once: true, critical }
-}
-
-export type AskCritical = (typeof ASK_CRITICAL)[number]
-/** 경로가 git 내부(.git, 무늬로 .git을 펼치는 것 포함)가 아닌지: 글자로 푼 자리와 링크를 따른 실제 자리 둘 다 본다. 없는 자리는 글자로만 */
-const notGit = (abs: string): boolean => {
-  const hits = (p: string) => path.resolve(p).split(path.sep).some(globHitsGit)
-  const real = realPlace(abs)
-  return !hits(abs) && !(real && hits(real))
-}
-/**
- * 한 번 묻는 「외부」 카드가 크리티컬(사용자만 답함)인지와 그 까닭 (11/30 사용자 결정 「네트워크만 크리티컬」, agentKid criticalOf가 읽는다).
- * 묻는 판정은 그대로이고 누가 답하는지만 가른다: 크리티컬 목록에 걸리면 그 까닭, 경로를 모두 안으로 보고 값을 모르는 변수 · 깊은 감싸기를
- * 올리지 않아도 외부면 네트워크 · 시스템 프로그램(curl · ssh · gh 쓰기 · git push · sudo · kill …)이라 outside, 그 밖에 git 내부(.git)를
- * 건드리면 git, 남은 것(작업 폴더 밖 경로 · 값을 모르는 변수 · 깊은 감싸기뿐)은 none으로 중앙이 답한다. 그 전에는 「외부」 카드가 모두 「외부로 내보내기」였다
- */
-export function outsideCritical(ctx: PolicyCtx, cmd: string): AskCritical {
-  const crit = commandCritical(heredocBodiesRemoved(cmd))
-  if (crit) return crit.key
-  const o = { cwd: ctx.repo, home: os.homedir(), slashes: true, unknownNotOutside: true }
-  if (commandKind(cmd, { ...o, inside: () => true }) === 'outside') return 'outside'
-  if (GIT_DIR_CD.test(cmd) || commandKind(cmd, { ...o, inside: notGit }) === 'outside') return 'git'
-  return 'none'
+  const c = outsideCritical(ctx, cmd)
+  return { kind: 'ask', summary, key: `outside:${cmd}`, label: t(`git 내부 · ${what}`, `Git internals · ${what}`), does: 'outside', once: true, critical: c === 'none' ? 'git' : c }
 }
 
 /** pnpm install --frozen-lockfile: 잠금 파일 그대로 까는 것이라 새 꾸러미를 받지 않는다 (작업 폴더를 처음 열 때) */
