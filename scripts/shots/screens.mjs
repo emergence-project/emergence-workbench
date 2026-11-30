@@ -214,6 +214,8 @@ export const DEFAULT_SCREENS = [
   ['settings-rules', '#/settings/rules', '공통 규칙 묶음'],
   ['settings-rules-edit', '#/settings/rules', '공통 규칙 원문', '[data-ui="공통 규칙 고치기"]'],
   ['network', '#/network', '사람 카드'],
+  // 분야별로 묶은 분야 차례 (11/30): 고른 분야의 선택 표시가 보이게
+  ['network-fields', '#/network', '사람 카드', '[data-ui="묶기"] button:nth-child(3)'],
   ['person', '#/network/ada-e-example', '사람 페이지'],
   // 사람 고치기 창 (10/18 시안 5절): 주제 · 프로젝트 고치기와 같은 창, 소속은 줄마다 한 칸
   ['person-edit', '#/network/ada-e-example', '사람 고치기 창', '저자 정보 고치기'],
