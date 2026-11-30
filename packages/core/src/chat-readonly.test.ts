@@ -293,12 +293,14 @@ describe('비밀이 든 곳을 건드리는 명령 (자동 모드에서 한 번 
 describe('환경 변수를 통째로 찍는 명령 · 계정 로그인 폴더 (11/30 「API 키로 에이전트 돌리기」 0단계)', () => {
   it('env · printenv · export -p · 맨 set · declare -p 는 비밀 읽기로 한 번 묻는다', () => {
     for (const c of ['env', 'env | grep KEY', 'env -0', 'env -u PATH', 'printenv', 'printenv ANTHROPIC_API_KEY', '/usr/bin/env', 'sudo env', 'ls; env', 'cd /tmp && printenv | sort',
-      'export', 'export -p', 'set', 'set | grep TOKEN', 'declare', 'declare -p', 'declare -px', 'typeset -x', 'echo $(env)', 'cat /proc/self/environ', 'x=1; printenv'])
+      'export', 'export -p', 'set', 'set | grep TOKEN', 'declare', 'declare -p', 'declare -px', 'typeset -x', 'echo $(env)', 'cat /proc/self/environ', 'x=1; printenv',
+      'echo "$(env)"', 'echo "`printenv`"', "grep x 'a b' && env"])
       expect(touchesSecret(c), c).toBe(true)
   })
   it('다른 명령을 돌리는 env · 옵션을 바꾸는 set · 이름을 주는 export 와 낱말로만 든 env 는 아니다', () => {
     for (const c of ['env FOO=1 pnpm test', 'env -i PATH=/bin ls', 'set -e', 'set -euo pipefail; pnpm test', 'export FOO=bar', 'declare -x FOO=1', 'typeset -x FOO=1',
-      'pnpm env use 20', 'grep env package.json', 'cat docs/env.md', 'ls src/environment.ts', 'git commit -m "set env"', 'node scripts/set.js'])
+      'pnpm env use 20', 'grep env package.json', 'cat docs/env.md', 'ls src/environment.ts', 'git commit -m "set env"', 'node scripts/set.js',
+      'grep -nE "^(export )?(function|const) X" a.ts', "grep -rn -E 'secrets\\.(get|set)\\(' src", 'grep -E "env|ps|printenv" f', "rg -n \"\\benv\\b|printenv|'set'|export -p\" src", "git ls-files | grep -E '\\.(pem|env)$'"])
       expect(touchesSecret(c), c).toBe(false)
   })
   it('더한 Claude · Codex 계정의 로그인 폴더와 비밀 폴더는 비밀이다 (앱 API 의 계정 목록 길은 아니다)', () => {

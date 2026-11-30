@@ -424,10 +424,44 @@ const SECRET_VAR = /\$\{?\w*(TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|PRIVATE_KEY|C
  * 한 겹일 뿐이다: python · node 같은 프로그램도 환경을 읽을 수 있으므로 열쇠는 환경 변수로 넘기지 않는 것이 먼저다
  */
 const ENV_DUMP = /(?:^|[;&|(`\n]|\$\()\s*(?:(?:sudo|command|builtin|exec|nohup|time|nice)\s+)*(?:(?:\/usr)?\/bin\/)?(?:printenv\b|env(?:\s+(?:-u\s+\S+|-[-\w]*))*\s*(?=$|[;&|)`\n>])|export(?:\s+-p)?\s*(?=$|[;&|)`\n>])|set\s*(?=$|[;&|)`\n>])|declare\s*(?=$|[;&|)`\n>])|(?:declare|typeset)\s+-[a-zA-Z]*p\b|(?:declare|typeset)\s+-[a-zA-Z]*x[a-zA-Z]*\s*(?=$|[;&|)`\n>]))|\/proc\/[^\s/]+\/environ\b/
+/**
+ * 따옴표 안의 글을 지운 줄 (ENV_DUMP 용): grep -E "(export )?(function|const)" · "env|printenv" 처럼 찾는 글에 든 낱말은 명령이 아니다.
+ * 큰따옴표 안의 $( ) · ` ` 는 셸이 돌리므로 남긴다 (echo "$(env)")
+ */
+function outsideQuotes(s: string): string {
+  let out = ''
+  let i = 0
+  const sub = (from: number): number => {
+    if (s[from] === '`') { const j = s.indexOf('`', from + 1); return j < 0 ? s.length : j + 1 }
+    let depth = 0
+    for (let j = from + 1; j < s.length; j++) {
+      if (s[j] === '(') depth++
+      else if (s[j] === ')' && --depth === 0) return j + 1
+    }
+    return s.length
+  }
+  while (i < s.length) {
+    const ch = s[i]!
+    if (ch === '\\') { out += s.slice(i, i + 2); i += 2 }
+    else if (ch === "'") { const j = s.indexOf("'", i + 1); out += "''"; i = j < 0 ? s.length : j + 1 }
+    else if (ch === '"') {
+      out += '"'
+      i++
+      while (i < s.length && s[i] !== '"') {
+        if (s[i] === '\\') i += 2
+        else if (s.startsWith('$(', i) || s[i] === '`') { const j = sub(s[i] === '`' ? i : i + 1); out += ` ${s.slice(i, j)} `; i = j }
+        else i++
+      }
+      out += '"'
+      i++
+    } else { out += ch; i++ }
+  }
+  return out
+}
 /** 경로나 명령이 비밀이 든 곳을 건드리는지 (자동 모드의 읽기 · 명령 판정) */
 /** 명령 줄이면 낱말마다도 본다: SECRET은 경로의 처음(^)을 보므로 줄 전체에 대면 `cat .env` · `cd ~/.aws`를 놓친다 */
 export const touchesSecret = (text: string) => {
-  if (SECRET.test(text) || APP_SECRET.test(text) || SECRET_VAR.test(text) || ENV_DUMP.test(text)) return true
+  if (SECRET.test(text) || APP_SECRET.test(text) || SECRET_VAR.test(text) || ENV_DUMP.test(outsideQuotes(text))) return true
   if (!/\s/.test(text)) return false
   const words = text.split(/[\s'"=;|&<>()`,]+/).filter(Boolean)
   return words.some((w) => SECRET.test(w)) || cdIntoTokenDir(words, text)
