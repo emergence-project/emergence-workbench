@@ -159,7 +159,7 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
     api.deleteTopic(t.id, data?.hash).then(() => { onChanged(); onSaved(tr(`주제 "${t.title}"${eulReul(t.title)} 지웠습니다`, `Deleted topic "${t.title}"`)); go({ page: 'overview', rid }) }).catch(fail)
   }
   const createNote = () => void createNoteAsk(rapi, rid, loose ? null : { id: tid, title: t!.title }, onChanged, onSaved, fail)
-  const card = (n: NoteRow) => <NoteCardView key={n.file} row={n} topicTitle={titleOf} onOpen={() => go(routeOfNote(rid, n))} onStar={() => void starNote(n)} />
+  const card = (n: NoteRow) => <NoteCardView key={n.file} rid={rid} row={n} topicTitle={titleOf} onOpen={() => go(routeOfNote(rid, n))} onStar={() => void starNote(n)} />
   const parts = t ? topicParts(t, manuscripts) : []
   const desc = loose ? [] : descriptionLines(t!.description)
 

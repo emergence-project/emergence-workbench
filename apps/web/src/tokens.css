@@ -89,6 +89,13 @@
   --lib-card-min: 180px;
   --lib-cover-h: 112px;
   --lib-card-min-h: 160px;
+  /* 문서 카드(.doc-card)의 미리보기 칸 높이: 개념노트 · 노트 · 논문 카드가 같은 높이 (11/30) */
+  --doc-pv-h: 104px;
+  /* 문서 카드 아래 글 두 줄(제목 · 속성)과 위아래 여백 */
+  --doc-text-h: 56px;
+  /* 문서 카드 격자(.doc-cards)의 칸 최소 폭. 반 폭 칸(논문 첫 화면의 최근 확인한 논문)은 작은 값으로 두 장 이상 나란히 */
+  --doc-card-min: 150px;
+  --doc-card-min-sm: 112px;
   /* 지식 표: 기본 열 합계 760px. 좁으면 프로젝트, 링크 순으로 숨긴다. */
   --kl-col-subject: 144px; --kl-col-projects: 128px; --kl-col-num: 56px;
   --kl-col-issues: 112px; --kl-col-date: 64px; --kl-col-aliases: 160px;

@@ -417,6 +417,8 @@ try {
       // 미리보기는 TeX가 있어야 그려진다(CI 리눅스에는 없음): 있으면 기다리고, 없으면 그대로 찍는다
       await card.locator('[data-ui="서식 미리보기"] canvas').waitFor({ state: 'visible', timeout: process.env.CI ? 5_000 : 60_000 }).catch(() => {})
     }
+    // 문서 카드의 미리보기(원문 앞부분 · PDF 첫 쪽)는 카드가 보인 뒤 읽는다: 다 그릴 때까지 조금 기다린다 (못 그려도 찍는다, 11/30)
+    await page.waitForFunction(() => ![...document.querySelectorAll('.doc-pv[data-loading]')].some((el) => el.getClientRects().length > 0), undefined, { timeout: 8_000, polling: 200 }).catch(() => {})
     if (!(await page.locator('#root *').count())) problems.push(`${name}: 빈 화면`)
     await page.mouse.move(0, 0)
     await page.screenshot({ path: path.join(out, `${name}.png`) })

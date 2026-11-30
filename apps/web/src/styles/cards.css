@@ -1,13 +1,14 @@
-/* 주제 카드 · 노트 카드 · 점선 만들기 카드 (10/5 시안 "카드 모양", TopicCardView.tsx · NoteCardView.tsx · cardParts.tsx).
+/* 주제 카드 · 노트 카드 · 점선 만들기 카드 (10/5 시안 "카드 모양", TopicCardView.tsx · NoteCardView.tsx · cardParts.tsx. 노트 카드는 11/30부터 문서 카드).
    폭은 184px로 고정하고 칸 높이를 고정해 카드끼리 줄을 맞춘다. 태그는 늘 한 줄 */
 .kc-grid { display: grid; grid-template-columns: repeat(auto-fill, var(--kc-card-width)); gap: var(--kc-card-gap); }
 .kc { position: relative; width: var(--kc-card-width); box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card-bg); color: var(--text); text-align: left; }
-.kc.note { aspect-ratio: 1 / 1; padding: var(--sp-3); gap: 6px; }
 .kc.topic { aspect-ratio: 3 / 4; }
+/* 노트 카드는 문서 카드(.doc-card, parts/doc-card.css): 이 격자에서는 만들기 카드와 같은 정사각형, 미리보기 칸이 남는 높이를 채운다 */
+.kc-grid > .doc-card { width: var(--kc-card-width); aspect-ratio: 1 / 1; }
+.kc-grid > .doc-card .doc-pv { flex: 1 1 auto; height: auto; min-height: 0; }
 
 /* 위쪽: 성격 · 제목 · 설명 (높이 고정) */
 .kc-top { display: flex; flex-direction: column; gap: 3px; flex: none; overflow: hidden; }
-.kc.note .kc-top { height: 86px; }
 .kc.topic .kc-top { height: 72px; }
 .kc-kind-eb { font-size: var(--fs-2xs); color: var(--text-3); letter-spacing: .5px; line-height: 14px; }
 .kc-head { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
@@ -37,7 +38,6 @@
 
 /* 아래: 상태 · 최근 시각 */
 .kc-foot { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--text-3); flex: none; margin-top: 6px; }
-.kc.note .kc-foot { margin-top: 0; }
 .kc-time { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .kc-state { display: inline-flex; align-items: center; gap: 3px; color: var(--text-2); }
 .kc-counts { display: inline-flex; gap: var(--sp-2); align-items: center; color: var(--text-2); font-variant-numeric: tabular-nums; }

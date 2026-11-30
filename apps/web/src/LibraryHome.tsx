@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { PaperTitle } from './PaperTitle'
+import { PaperTitle, titleText } from './PaperTitle'
+import { DocCard, type DocPreview } from './DocCard'
 import { InfoOrAgent } from './AgentSide'
 import { figuresApi, LIBRARY_SCOPE, papersApi, type FigureBrief, type LibraryInfo, type PaperBrief, type PaperPick, type PaperRecommend, type PaperRow } from './api'
 import { FIGURES_CHANGED } from './figureEmbed'
@@ -107,6 +108,13 @@ function useBrief<T>(load: () => Promise<T>, event: string, info: unknown): [T |
 }
 
 const loadPapers = () => papersApi.brief(RECENT)
+/** 좁은 카드의 저자: 첫 저자만 (나머지는 가리키면) */
+const firstAuthor = (a: string[]) => (a.length > 1 ? t(`${a[0]} 외`, `${a[0]} et al.`) : a[0] ?? '')
+/** 논문 카드의 미리보기: 이 맥에 PDF가 있으면 첫 쪽, 없으면(클라우드 · PDF 없음) 표지처럼 제목 · 저자 · 저널 · 연도 */
+function paperPreview(p: PaperRow): DocPreview {
+  const text = [titleText(p.title), p.authors.join(', '), [p.venue, p.year].filter(Boolean).join(' · ')].filter(Boolean).join('\n')
+  return p.pdf.where === 'local' ? { pdf: `${papersApi.pdfUrl(p.key)}?peek=1`, text } : { text, plain: true }
+}
 const folderName = (p: string) => p.split('/').filter(Boolean).pop() ?? p
 const SHOW = 6
 const pickWhen = (p: PaperPick) => (p.date ? `${Number(p.date.slice(5, 7))}/${Number(p.date.slice(8, 10))}` : p.year)
@@ -162,16 +170,17 @@ export function PapersHome({ info, rightOpen, onSaved }: { info: LibraryInfo | n
               <h2 className="kh-h">{answered && <span className="turn-dot kh-dot" aria-hidden />}<button className="a lh-h-link" title={t('목록에서 모두 보기', 'See all in the list')} onClick={() => go({ page: 'shelf', list: true })}>{t('최근 확인한 논문', 'Recently checked papers')}</button></h2>
               {!b && !error && <p className="empty kh-empty">{t('불러오는 중…', 'Loading…')}</p>}
               {b && opened.length === 0 && <p className="empty kh-empty">{t('아직 연 논문이 없습니다. 논문을 열면 여기에 열어 본 순서로 보입니다.', 'No papers opened yet. Papers you open show here, latest first.')}</p>}
-              <div className="kh-rows">
+              {/* 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 PDF 첫 쪽(이 맥에 있을 때), 아래 제목 · 첫 저자 · 연도 (연 때는 가리키면) */}
+              {opened.length > 0 && <div className="doc-cards lh-doc-cards">
                 {opened.map((p) => (
-                  <button key={p.key} className="kh-row lh-row" data-ui="최근 확인한 논문 줄" onClick={() => showPaper(p.key)}>
-                    <span className="lh-row-text"><span className="kh-title"><PaperTitle title={p.title} /></span><span className="kh-subject">{shortAuthors(p.authors)}{p.year ? ` · ${p.year}` : ''}</span></span>
-                    {p.answered > 0
-                      ? <span className="kh-when kh-turn">{t(`답이 온 질문 ${p.answered}`, `${p.answered} answered`)}</span>
-                      : <span className="kh-when">{p.opened ? relativeTime(p.opened) : ''}</span>}
-                  </button>
+                  <DocCard key={p.key} ui="최근 확인한 논문 줄" item={p.key} onOpen={() => showPaper(p.key)} preview={paperPreview(p)}
+                    title={<PaperTitle title={p.title} />} titleTip={titleText(p.title)} metaTip={[p.authors.join(', '), p.year, p.opened && t(`${relativeTime(p.opened)} 열었음`, `Opened ${relativeTime(p.opened)}`)].filter(Boolean).join(' · ')}
+                    meta={p.answered > 0
+                      // 사용자 차례(답이 온 질문)는 좁아도 잘리지 않게 연도 · 연 때 대신
+                      ? <><span className="doc-card-turn">{t(`답이 온 질문 ${p.answered}`, `${p.answered} answered`)}</span><span className="doc-card-fill">· {firstAuthor(p.authors)}</span></>
+                      : <><span className="doc-card-fill">{firstAuthor(p.authors)}</span>{p.year && <span>{p.authors.length ? '· ' : ''}{p.year}</span>}</>} />
                 ))}
-              </div>
+              </div>}
             </section>
             <section className="kh-sec" data-ui="추천 논문">
               <h2 className="kh-h">{t('추천 논문', 'Recommended papers')}{rec && rec.seeds > 0 && <span className="kh-h-n">{[chosen.length > 0 && t(`관심 분야 ${chosen.length}개`, plural(chosen.length, 'interest')), t(`내 논문 ${rec.seeds}편과 가까운 새 논문`, `New papers close to ${rec.seeds} of your papers`)].filter(Boolean).join(' · ')}</span>}</h2>
