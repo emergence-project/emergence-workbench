@@ -1,7 +1,8 @@
 // 중앙 대화가 보는 하위 대화 한 줄 (agentCentral.ts에서 옮김): 열린 허락 카드 · 크리티컬 판정 · 줄 만들기
 import { APP_RID, type CentralKid, type ChatItem } from '@rw/core/contract/agentChats'
 import type { Stored } from './agentChats.js'
-import { kidReport, lastReport } from './agentCentralDigest.js'
+import { kidReport, lastReport, nudgedLast } from './agentCentralDigest.js'
+import { LIVE } from './agentChatsBase.js'
 import { crashesOf, lastCrash } from './agentCrash.js'
 import { touchesSecret } from '@rw/core'
 import { CRITICAL, type Critical } from './critical.js'
@@ -43,11 +44,13 @@ export function kidOf(c: Stored): CentralKid {
   const own = kidReport(c.items)
   const report = own ?? lastReport(c.items)
   const crashes = c.state === 'error' && lastCrash(c.items) ? crashesOf(c.items).length : 0
+  // 앱이 보고를 다시 부탁한 차례도 보고 없이 쉬며 끝남 (11/30): 사용자가 정할 일이 아니라 무채색 태그로만. 멈춤 · 오류로 끊긴 것은 빠진 것이 아니다
+  const noReport = !own && c.state === 'idle' && nudgedLast(c.items)
   return {
     id: c.id, rid: c.rid, title: c.title, state: c.state, ...(c.state === 'waiting' && wait && { wait }),
     ...(c.state === 'waiting' && a && { ask: { id: a.id, ...(crit && { critical: crit.ko }) } }),
     ...(c.pr && { pr: { ...c.pr } }), ...(c.merged && { merged: c.merged }), ...(c.feedback && { feedback: c.feedback }), ...(c.bundle && { bundle: [...c.bundle] }),
     archived: !!c.archived, ...(c.summary && { summary: c.summary }), ...(report && { report }), ...(own && { reported: true }), updated: c.updated,
-    ...(c.pr && c.ci && !c.merged && { ci: c.ci }), ...(c.todos.length && { todos: { done: c.todos.filter((x) => x.state === 'completed').length, total: c.todos.length } }), ...(crashes && { crashes }), ...(c.scope.app && { app: c.scope.app }),
+    ...(c.pr && c.ci && !c.merged && { ci: c.ci }), ...(c.todos.length && { todos: { done: c.todos.filter((x) => x.state === 'completed').length, total: c.todos.length } }), ...(crashes && { crashes }), ...(c.scope.app && { app: c.scope.app }), ...(noReport && { noReport }),
   }
 }

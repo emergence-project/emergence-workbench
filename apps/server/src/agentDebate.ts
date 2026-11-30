@@ -171,14 +171,7 @@ export class DebateChats extends RoomChats {
   }
 
   /** 앞 정리와 앞 물음 (더 묻기의 맥락) */
-  private context(c: Stored): string {
-    const out: string[] = []
-    for (const it of c.items) {
-      if (it.kind === 'user') out.push(`Question: ${clip(it.text, 1500)}`)
-      if (it.kind === 'member' && it.stage === 'sum' && it.text) out.push(`Summary: ${clip(it.text, 1500)}`)
-    }
-    return out.slice(0, -1).slice(-6).join('\n')
-  }
+  private context(c: Stored): string { return debateContext(c) }
 
   /** 한 자리에게 묻고 답을 대화에 남긴다 */
   private async say(c: Stored, seat: DebateSeat, stage: Member['stage'], round: number, label: string | undefined, prompt: string): Promise<Member> {
@@ -313,4 +306,14 @@ export class DebateChats extends RoomChats {
 export function pickLine(text: string): string {
   const lines = text.split('\n').map((l) => l.replace(/\*\*|__|`/g, '').replace(/^[\s*_>#-]+/, '').trim()).filter(Boolean)
   return clip((lines.find((l) => /^(고른 안|chosen)\s*[:：]/i.test(l)) ?? lines[0] ?? '').replace(/^(고른 안|chosen)\s*[:：]\s*/i, ''), 200)
+}
+
+/** 토론의 앞 정리와 앞 물음 (더 묻기의 맥락). 앱의 보고 부탁(nudge)은 물음이 아니라 뺀다 (11/30) */
+export function debateContext(c: Pick<Stored, 'items'>): string {
+  const out: string[] = []
+  for (const it of c.items) {
+    if (it.kind === 'user' && !it.nudge) out.push(`Question: ${clip(it.text, 1500)}`)
+    if (it.kind === 'member' && it.stage === 'sum' && it.text) out.push(`Summary: ${clip(it.text, 1500)}`)
+  }
+  return out.slice(0, -1).slice(-6).join('\n')
 }

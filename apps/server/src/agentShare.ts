@@ -97,7 +97,8 @@ function readForeign(file: string, machine: string): ForeignChat | null {
 
 /** 앞 대화를 이어 받는 첫 지시 머리 (줄이 길면 앞을 자른다) */
 export function carryText(f: ForeignChat): string {
-  const lines = f.items.flatMap((it) => it.kind === 'user' ? [`User: ${it.text}`] : it.kind === 'text' ? [`Agent: ${it.text}`] : it.kind === 'edit' ? [`(edited ${it.file} +${it.added} −${it.removed})`] : [])
+  // 앱이 보낸 말(보고 부탁 등)은 사용자 말이 아니다 (올릴 때 shareItems가 빼지만 옛 사본에도)
+  const lines = f.items.flatMap((it) => it.kind === 'user' ? (it.auto || it.nudge ? [] : [`User: ${it.text}`]) : it.kind === 'text' ? [`Agent: ${it.text}`] : it.kind === 'edit' ? [`(edited ${it.file} +${it.added} −${it.removed})`] : [])
   let body = lines.join('\n\n')
   if (body.length > CARRY_MAX) body = `…\n${body.slice(body.length - CARRY_MAX)}`
   return [

@@ -20,6 +20,14 @@ import { uiFileOf } from './agentUiFiles.js'
 export const REPORT_BRIEF = 'End every turn with a report for the central conversation: a last section headed exactly "## 보고", in Korean, with these lines: "- 바꾼 것:" what changed, on the screen or in behavior (or what you found); "- 위치:" pull request number, main files, feedback record; "- 판단:" the decision or answer in one line (없음 if none); "- 남은 일:" what is left and what the user must do (없음 if nothing). Keep it under 1500 characters; the app hands it to the central conversation as it is.'
 
 /**
+ * 보고 없이 쉬며 끝난 하위 대화에 앱이 한 번 보내는 부탁 (11/30 사용자 피드백: 보고가 없으면 중앙은 마지막 줄만 본다).
+ * 앱이 알아보는 모양(agentCentralDigest.ts REPORT_HEAD) 그대로 쓰게 틀을 준다. 일을 다시 하지 말고 보고만
+ */
+export const REPORT_NUDGE = ['[Automatic message from the app, not from the user or the central conversation.] Your turn ended without the report section, so the central conversation saw only your last line.',
+  'Do not redo or continue the work. Reply now with only the report, in Korean, in exactly this form (the heading line alone, then the four lines):',
+  '## 보고', '- 바꾼 것: …', '- 위치: …', '- 판단: …', '- 남은 일: …'].join('\n')
+
+/**
  * 하위 대화가 도는 자리 (11/30 피드백 「하위 대화」: 서버 주소 · 작업 폴더 · 계정을 몰라 찾느라 차례를 썼다).
  * server = 이 대화를 돌리는 앱 서버 (sample = 예제 모드, locked = API에 열쇠가 필요한 설치판), shotsPort = 앱 고치기 대화의 그림 검사 포트
  */
@@ -249,7 +257,7 @@ export function sidePrompt(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' |
  */
 export function reviewPrompt(c: Pick<Chat, 'title' | 'items'>): { prompt: string; edits: number } {
   const last = c.items.map((it) => it.kind).lastIndexOf('review')
-  const users = c.items.filter((it): it is Extract<ChatItem, { kind: 'user' }> => it.kind === 'user')
+  const users = c.items.filter((it): it is Extract<ChatItem, { kind: 'user' }> => it.kind === 'user' && !it.nudge) // 앱의 보고 부탁은 요청이 아니다
   const since = c.items.slice(last + 1).filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit')
   const edits = since.length ? since : last >= 0 ? [] : c.items.filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit')
   const answer = [...c.items].reverse().find((it): it is Extract<ChatItem, { kind: 'text' }> => it.kind === 'text' && !it.sub)?.text ?? ''
@@ -311,7 +319,7 @@ function chatDigest(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' | 'chang
   let room = SIDE_CHARS
   for (let i = c.items.length - 1; i >= 0 && room > 0; i--) {
     const it = c.items[i]!
-    const line = it.kind === 'user' ? `User: ${it.text}` : it.kind === 'text' && !it.sub ? `Agent: ${it.text}` : it.kind === 'side' && it.answer ? `Side question: ${it.q}\nSide answer: ${it.answer}` : it.kind === 'edit' ? `(changed ${it.file} +${it.added} −${it.removed})` : it.kind === 'result' && it.cost !== undefined ? `(turn cost about $${it.cost.toFixed(2)} at API prices${it.tokens ? `, ${it.tokens.in + it.tokens.out} tokens` : ''})` : undefined
+    const line = it.kind === 'user' ? (it.nudge ? undefined : `User: ${it.text}`) : it.kind === 'text' && !it.sub ? `Agent: ${it.text}` : it.kind === 'side' && it.answer ? `Side question: ${it.q}\nSide answer: ${it.answer}` : it.kind === 'edit' ? `(changed ${it.file} +${it.added} −${it.removed})` : it.kind === 'result' && it.cost !== undefined ? `(turn cost about $${it.cost.toFixed(2)} at API prices${it.tokens ? `, ${it.tokens.in + it.tokens.out} tokens` : ''})` : undefined
     if (!line) continue
     const cut = clip(line, Math.min(1500, room))
     lines.unshift(cut)

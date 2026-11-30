@@ -1,6 +1,6 @@
 /**
  * 중앙에게 넘기는 하위 대화 요약 글 (agentCentral.ts에서 떼어 냄, 11/20). 상태 없는 순수 함수만 둔다:
- * 보고 절 찾기(kidReport) · 마지막 글(lastReport) · 한 줄 표지(kidSig) · 요약(digestOf) · 자르기(cut · tail).
+ * 보고 절 찾기(kidReport) · 보고 부탁 차례(nudgedLast) · 마지막 글(lastReport) · 한 줄 표지(kidSig) · 요약(digestOf) · 자르기(cut · tail).
  */
 import { APP_RID, type CentralKid, type ChatItem } from '@rw/core/contract/agentChats'
 
@@ -30,6 +30,21 @@ export function kidReport(items: ChatItem[]): string | undefined {
   return undefined
 }
 
+/** 앱의 보고 부탁 (agentKidReport.ts): 사용자 말이 아니다. 다른 모델에게 대화를 넘기는 글(검토 · 곁 질문 · 방 · 토론 · 이어 받기)에서 뺀다 */
+export const isNudge = (it: ChatItem): boolean => it.kind === 'user' && !!it.nudge
+
+/**
+ * 이번 차례가 앱이 보고를 다시 부탁한 차례인가 (11/30 사용자 피드백): 마지막 사용자 말이 보고 부탁(nudge 표시, 파일에 남는다)이면.
+ * 앱이 다시 켜져 멈춘 차례를 이은 말(resumed)은 건너뛰고 그 앞을 본다: 부탁한 차례를 이은 것도 부탁한 차례다
+ */
+export function nudgedLast(items: ChatItem[]): boolean {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i]!
+    if (it.kind === 'user' && !it.resumed) return !!it.nudge
+  }
+  return false
+}
+
 export const stateWord: Record<string, string> = { running: 'working', waiting: 'waiting for the user', queued: 'queued', idle: 'done with its turn', stopped: 'stopped', error: 'failed' }
 
 /** 대화의 마지막 에이전트 글 (한 줄로 줄임). 보고 절이 없을 때 대신 쓴다 */
@@ -46,7 +61,7 @@ export function oneLine(s: string, n: number): string {
 }
 
 /** 하위 대화 한 줄의 표지: 상태 · 기다림 · PR · 보고가 같으면 같다 (digestOf가 바뀐 것만 자세히 싣는다) */
-export const kidSig = (k: CentralKid) => JSON.stringify([k.state, k.wait, k.ask?.id, k.pr?.number, k.merged, k.report])
+export const kidSig = (k: CentralKid) => JSON.stringify([k.state, k.wait, k.ask?.id, k.pr?.number, k.merged, k.report, k.noReport])
 
 /**
  * 중앙에게 넘기는 하위 대화 요약 (보관한 것은 빼고). held = 자리를 기다리는 앱 고치기 수.
@@ -61,7 +76,7 @@ export function digestOf(kids: CentralKid[], held = 0, seen?: ReadonlyMap<string
     if (seen?.get(k.id) === kidSig(k)) return `- ${k.id} · "${k.title}" · ${stateWord[k.state] ?? k.state} · unchanged`
     const pr = k.pr ? ` · PR #${k.pr.number}${k.merged ? ' merged' : ''}` : ''
     const w = k.wait ? `waiting for ${k.wait === 'plan' ? 'plan approval' : 'permission'}${k.ask ? ` (ask ${k.ask.id}${k.ask.critical ? ', critical: leave to the user' : ''})` : ''}` : stateWord[k.state] ?? k.state
-    return `- ${k.id} · ${k.rid === APP_RID ? (k.app ? `app:${k.app}` : 'app') : k.rid} · "${k.title}" · ${w}${pr}${k.report ? ` · ${k.reported ? 'report' : 'last'}: ${oneLine(k.report, REPORT_CHARS)}` : ''}`
+    return `- ${k.id} · ${k.rid === APP_RID ? (k.app ? `app:${k.app}` : 'app') : k.rid} · "${k.title}" · ${w}${pr}${k.noReport ? ' · report missing (the app asked once; none came)' : ''}${k.report ? ` · ${k.reported ? 'report' : 'last'}: ${oneLine(k.report, REPORT_CHARS)}` : ''}`
   })].join('\n') + wait
 }
 

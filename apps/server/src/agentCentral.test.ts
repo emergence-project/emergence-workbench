@@ -123,15 +123,16 @@ describe('중앙과 하위 대화', () => {
     const kid = await chats.openKid({ role: 'app', title: '그림 안 보임', task: '앱 그림이 안 보여' })
     expect(kid).toMatchObject({ rid: '_app', title: '그림 안 보임' })
     expect(chats.get(kid.id).parent).toBe(c.id)
-    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
+    // 보고 없이 끝나 앱이 한 번 다시 부탁하고(11/30), 그 차례도 보고가 없으면 마지막 글이 실린다
+    await vi.waitFor(() => expect(chats.centralState().kids[0]?.noReport).toBe(true))
     expect(seen.at(-1)!.appChat).toBe(kid.id)
     expect(chats.centralState().kids.map((k) => k.id)).toEqual([kid.id])
-    expect(chats.centralState().kids[0]!.report).toBe('받음: 앱 그림이 안 보여')
+    expect(chats.centralState().kids[0]!.report).toBe('받음: - 남은 일: …')
 
     chats.talk('어떻게 됐어?')
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     const p = seen.filter((s) => s.central).at(-1)!.prompt
-    expect(p).toContain(`${kid.id} · app · "그림 안 보임" · done with its turn`)
+    expect(p).toContain(`${kid.id} · app · "그림 안 보임" · done with its turn · report missing`)
     expect(p).not.toContain(CENTRAL_BRIEF.split('\n')[0]) // 세션이 이어지면 안내는 한 번만
     expect(p.endsWith('어떻게 됐어?')).toBe(true)
 

@@ -2,7 +2,7 @@
 import { APP_RID } from '@rw/core/contract/agentChats'
 import type { Stored } from './agentChats.js'
 import { t } from './i18n.js'
-import { cut, kidReport, lastReport, stateWord, tail } from './agentCentralDigest.js'
+import { cut, kidReport, lastReport, nudgedLast, stateWord, tail } from './agentCentralDigest.js'
 import { crashesOf, crashLines, lastCrash } from './agentCrash.js'
 import { criticalOf, openAsk } from './agentKid.js'
 
@@ -32,6 +32,8 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
     // 보고 절이 있으면 그것을 줄바꿈 그대로, 없으면 마지막 글 (보고를 빠뜨린 대화)
     const own = kidReport(k.items)
     const report = own ? undefined : lastReport(k.items, REPORT_FULL)
+    // 앱이 보고를 한 번 다시 부탁했는데도 없음 (11/30): 작업 현황의 「보고 없음」과 같은 것
+    const missing = !own && k.state === 'idle' && nudgedLast(k.items)
     const lines: string[] = []
     const crashed = evs.some((e) => e.kind === 'crash')
     for (const e of evs) {
@@ -51,8 +53,9 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
         lines.push('Open a sub-conversation for it (role app for an app bug, role project for another project; check chat_list first), or tell the user when the user must decide.')
       } else if (e.kind === 'end') {
         if (k.state === 'waiting' || crashed) continue
-        ko.push(`「${k.title}」 ${k.state === 'error' ? '실패' : k.state === 'stopped' ? '멈춤' : '차례 끝남'}`)
+        ko.push(`「${k.title}」 ${k.state === 'error' ? '실패' : k.state === 'stopped' ? '멈춤' : '차례 끝남'}${missing ? ' · 보고 없음' : ''}`)
         lines.push(`ended its turn (${stateWord[k.state] ?? k.state})`)
+        if (missing) lines.push('report missing: no report section, also after the app asked it once. Its last text is below; the app does not ask again.')
       } else if (e.kind === 'ask') {
         const a = openAsk(k)
         if (!a) continue
