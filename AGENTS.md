@@ -21,7 +21,7 @@
 
 ## PR 하나를 올리는 순서
 
-`CLAUDE.md` "반영 흐름"을 따른다: `origin/main`에서 새 브랜치(`codex/…` 또는 `claude/…`) → `pnpm type-check`·`pnpm test`(화면을 바꿨으면 `pnpm shots`와 전후 그림) → PR → CI 초록 → 합치기. 고위험 영역(`CLAUDE.md` "반영 흐름")을 고친 PR은 사용자가 합친다.
+`CLAUDE.md` "반영 흐름"을 따른다: `origin/main`에서 새 브랜치(`codex/…` 또는 `claude/…`) → `pnpm type-check`·`pnpm test`(화면을 바꿨으면 `pnpm shots`와 전후 그림) → PR → CI 초록 → 합치기. 고위험 영역(`CLAUDE.md` "반영 흐름")을 고친 PR은 독립 검토 뒤 사용자에게 브리핑하고, 승인을 받아 합친다.
 
 ## 알려진 환경 문제
 
