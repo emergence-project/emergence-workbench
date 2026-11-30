@@ -50,7 +50,9 @@ export class AgentChats extends AgentChatsRun {
   /** 앱 밖에서 이어 보기 (11/30 「이 대화」 기본정보의 Finder · 터미널 단추): 작업 폴더, Claude Code 세션, 그 계정의 환경 변수. 이 컴퓨터의 대화만 */
   outsideOf(id: string): { dir: string; session?: string; agent: string; running: boolean; env: Record<string, string> } {
     const c = this.must(id)
-    return { dir: this.cwdOf(c), ...(c.sessionId && { session: c.sessionId }), agent: c.agent, running: c.state === 'running', env: accountEnv(this.deps.accounts, c) }
+    // 따로 둔 작업 폴더를 치웠으면 저장소 · 설정 폴더로 대신하지 않는다: 엉뚱한 폴더를 열고 그 세션도 찾지 못한다 (11/30 검토). 빈 값이면 라우트가 404
+    const dir = c.worktree && !fs.existsSync(c.worktree) ? '' : this.cwdOf(c)
+    return { dir, ...(c.sessionId && { session: c.sessionId }), agent: c.agent, running: c.state === 'running', env: accountEnv(this.deps.accounts, c) }
   }
 
   work(): WorkState {

@@ -18,7 +18,11 @@ export const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
 
 /** 터미널에 칠 명령 한 줄: 작업 폴더로 가서, 그 대화의 계정 폴더(더한 계정이면 CLAUDE_CONFIG_DIR)로 그 세션을 잇는다 */
 export function resumeLine(o: { dir: string; session: string; env: Record<string, string> }): string {
-  if (!/^[\w-]+$/.test(o.session)) throw new WorkbenchError(400, t('세션 id가 맞지 않습니다', 'Invalid session id'))
+  // 세션 id는 글자 · 숫자로 시작(-로 시작하면 claude가 옵션으로 읽는다), 폴더 · 환경 값에는 제어 글자가 없어야 한다(터미널이 글자로 받아 줄을 끊을 수 있다, 11/30 검토)
+  if (!/^[A-Za-z0-9][\w-]*$/.test(o.session)) throw new WorkbenchError(400, t('세션 id가 맞지 않습니다', 'Invalid session id'))
+  // eslint-disable-next-line no-control-regex
+  const bad = /[\x00-\x1f\x7f]/
+  if (bad.test(o.dir) || Object.values(o.env).some((v) => bad.test(v))) throw new WorkbenchError(400, t('폴더 이름에 쓸 수 없는 글자가 있습니다', 'The folder name has characters that cannot be used'))
   const env = Object.entries(o.env).filter(([k]) => /^[A-Z_][A-Z0-9_]*$/.test(k)).map(([k, v]) => `${k}=${shellQuote(v)} `).join('')
   return `cd ${shellQuote(o.dir)} && ${env}claude --resume ${o.session}`
 }
@@ -36,7 +40,7 @@ export function registerChatOutside(app: FastifyInstance, chats: AgentChats, opt
   }
   const folderOf = (id: string) => {
     const o = chats.outsideOf(id)
-    if (!fs.existsSync(o.dir)) throw new WorkbenchError(404, t('작업 폴더가 없습니다 (치웠거나 옮겼습니다)', 'The work folder is gone (tidied or moved)'))
+    if (!o.dir || !fs.existsSync(o.dir)) throw new WorkbenchError(404, t('작업 폴더가 없습니다 (치웠거나 옮겼습니다)', 'The work folder is gone (tidied or moved)'))
     return o
   }
 
