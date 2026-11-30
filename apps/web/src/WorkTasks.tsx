@@ -218,7 +218,7 @@ export function TaskWeek({ rid, tasks, entries, todos, now = new Date() }: { rid
         {lastDays !== null && <span className="muted">{t('마지막 결과', 'Last result')} {lastDays === 0 ? t('오늘', 'today') : t(`${lastDays}일 전`, `${lastDays} d ago`)}</span>}
         <span className="sp" />
         <button className="icon-btn sm" aria-label={t('지난주', 'Last week')} data-tip={t('지난주', 'Last week')} onClick={() => shift(-1)}>‹</button>
-        <button className="fb-link" onClick={() => { setPicked(null); setStart(weekStartOf(now)) }}>{t('이번 주', 'This week')}</button>
+        <button className="a" onClick={() => { setPicked(null); setStart(weekStartOf(now)) }}>{t('이번 주', 'This week')}</button>
         <button className="icon-btn sm" aria-label={t('다음 주', 'Next week')} data-tip={t('다음 주', 'Next week')} onClick={() => shift(1)}>›</button>
       </div>
       <div className="tk-wk" data-ui="주 칸">

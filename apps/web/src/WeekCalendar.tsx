@@ -55,7 +55,7 @@ export function WeekCalendar({ byDay, deadlines, now = new Date(), onCopied }: {
         <span className="muted today-sub">{monthDay(days[0]!)} – {monthDay(days[6]!)}</span>
         <span className="sp" />
         <button className="icon-btn" aria-label={t('지난주', 'Last week')} onClick={() => shift(-1)}>‹</button>
-        <button className="fb-link" onClick={() => setStart(weekStartOf(now))}>{t('이번 주', 'This week')}</button>
+        <button className="a" onClick={() => setStart(weekStartOf(now))}>{t('이번 주', 'This week')}</button>
         <button className="icon-btn" aria-label={t('다음 주', 'Next week')} onClick={() => shift(1)}>›</button>
         <button className="btn" data-ui="브리핑 복사" onClick={copy} title={t('이 주의 한 일을 연구별로 묶어 글로 복사', "Copy this week's activity as text, grouped by project")}>{t('브리핑 복사', 'Copy briefing')}</button>
       </div>

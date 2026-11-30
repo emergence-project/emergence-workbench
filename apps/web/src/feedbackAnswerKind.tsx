@@ -62,8 +62,8 @@ export function AnswerCells({ e, confirm = false }: { e: FeedbackItem; confirm?:
     <td className="fbp-cell">{a.kind === '진행 상황' ? <span className="muted">—</span> : answerKindName(a.kind)}</td>
     <td className="fbp-cell-state" title={a.tip}>{turn || confirm
       // 점과 태그를 한 묶음으로: 칸이 좁으면 태그 이름만 「…」로 줄고 점은 남는다 (영어 이름이 길다)
-      ? <span className="fbp-turn-state"><span className={`turn-dot fbp-turn-dot${turn ? '' : ' pale'}`} role="img" aria-label={turn ? t('내 차례', 'Your turn') : t('확인만', 'Confirm only')} /><span className="fbp-state">{answerKindName(a.state)}</span></span>
-      : <span className="fbp-state">{answerKindName(a.state)}</span>}</td>
+      ? <span className="fbp-turn-state"><span className={`turn-dot fbp-turn-dot${turn ? '' : ' pale'}`} role="img" aria-label={turn ? t('내 차례', 'Your turn') : t('확인만', 'Confirm only')} /><span className="tag fbp-state">{answerKindName(a.state)}</span></span>
+      : <span className="tag fbp-state">{answerKindName(a.state)}</span>}</td>
     <td className="fbp-cell">{a.result || <span className="muted">—</span>}</td>
   </>
 }

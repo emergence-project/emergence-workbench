@@ -329,9 +329,9 @@ function TodoTalk({ records, busy, actions, onSend, onCancel }: { records: Comme
       ])}
     </ul>}
     {waiting ? <p className="fbp-say-wait muted">{t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer')}</p>
-      : <div className="fbp-compose record-reply" data-ui="할 일 입력란">
-        <textarea rows={2} value={text} disabled={busy} aria-label={label} placeholder={label} autoFocus={!records.length}
-          onChange={(e) => setText(e.target.value)} onKeyDown={(e) => onListKey(e, setText)} />
+      : <div className="ac-composer ac-composer-sm fbp-compose record-reply" data-ui="할 일 입력란">
+        <div className="ac-input"><textarea rows={2} value={text} disabled={busy} aria-label={label} placeholder={label} autoFocus={!records.length}
+          onChange={(e) => setText(e.target.value)} onKeyDown={(e) => onListKey(e, setText)} /></div>
         <div className="fbp-compose-row"><span className="sp" />
           {onCancel && <button className="btn sm" disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</button>}
           {/* 지시 버튼은 뺐다 (11/21 안 A): 맡길 일은 에이전트 입력란에서. 예전에 이은 지시는 위 대화에 그대로 보인다 */}
@@ -397,9 +397,9 @@ function RecordReply({ keep, busy, asked, onReply, onCancel }: { keep: string; b
   const send = async () => { if (text.trim() && !busy && await onReply(text.trim())) { unsentReplies.delete(keep); setText('') } }
   const sendKey = useCmdEnter(() => void send())
   const label = asked ? t('에이전트에게 답하기', 'Answer the agent') : t('이어서 묻거나 덧붙이기', 'Ask more or add to it')
-  return <div className="fbp-compose record-reply" data-ui="이어 쓰기" onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd}>
-    <textarea rows={2} value={text} disabled={busy} aria-label={label} placeholder={label}
-      onChange={(e) => setText(e.target.value)} onKeyDown={(e) => onListKey(e, setText)} />
+  return <div className="ac-composer ac-composer-sm fbp-compose record-reply" data-ui="이어 쓰기" onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd}>
+    <div className="ac-input"><textarea rows={2} value={text} disabled={busy} aria-label={label} placeholder={label}
+      onChange={(e) => setText(e.target.value)} onKeyDown={(e) => onListKey(e, setText)} /></div>
     <div className="fbp-compose-row"><span className="sp" />{onCancel && <button className="btn sm" disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</button>}<button className="btn primary sm" data-tip={t('답하기 (⌘↵)', 'Reply (⌘↵)')} disabled={busy || !text.trim()} onClick={() => void send()}>{t('답하기', 'Reply')}</button></div>
   </div>
 }
