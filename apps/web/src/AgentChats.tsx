@@ -49,7 +49,7 @@ import { type Ask, TodoBar, ItemView, ChatHead, QueuedBar } from './AgentChatIte
  */
 
 export { effortsOf, fitEffort, modelName } from './AgentPick'
-export { AGENT_OPEN, sendToAgent } from './ChatComposer'
+export { AGENT_OPEN, sendToAgent } from './ChatChips'
 export { CENTRAL_PAGE } from './CentralChat'
 
 /** 대화 하나: 머리, 주고받은 줄, 입력란 위의 할 일 · 다음에 보냄, 입력란 (auto = 지금 보는 노트) */

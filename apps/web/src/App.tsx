@@ -70,6 +70,7 @@ import { usePublishFailureFlash } from './RecordsPublish'
 import { hasVisibleManuscriptEditor, homeShown, isSection, manuscriptPdfTab, retargetNoteTabs, showBeside, tabKey, toggleSplit, useLayout, useWorkspaceDragging, workspaceVisibility, Workspace, type Tab, type TabRenderContext, type WorkspaceOpenRequest } from './Workspace'
 import { t } from './i18n'
 import { CrashScreen } from './CrashScreen'
+import { usePickToFeedback } from './elementPicker'
 
 export type { FlashAction } from './flash'
 
@@ -132,7 +133,9 @@ export function App() {
   const [sideOpen, setSideOpen, closeSides] = useLeftSide(route.page === 'agent')
   usePhoneCloses(usePhone(), JSON.stringify(route), () => { closeSides(); closeGlobalRight(); setAgentSide(false); setLayout((l) => (l.ctx ? { ...l, ctx: false } : l)) })
   const [quickMemo, setQuickMemo] = useState(false); const [feedback, setFeedback] = useState(false)
-  const closeFeedback = useCallback(() => setFeedback(false), [])
+  // 대화 입력란의 화면 고르기에서 「피드백으로 남기기」를 고른 부위: 피드백 모드를 그 부위의 창으로 연다 (11/30 시안 2절 안 A)
+  const [feedbackAt, clearFeedbackAt] = usePickToFeedback(() => setFeedback(true))
+  const closeFeedback = useCallback(() => { setFeedback(false); clearFeedbackAt() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [toast, setToast] = useState<FlashMessage | null>(null); const toastTimer = useRef<number | undefined>(undefined)
   const flash = useCallback((message: string, action?: FlashAction, error?: boolean) => {
     setToast({ message, action, error }); if (error) noteError(message)
@@ -419,7 +422,7 @@ export function App() {
       <TopBar crumbs={crumbs} heading={!pageH1} home={route.page === 'home'} leftToggle={(!!rid && !globalPage) || !!globalSide} sideOpen={sideOpen} onSide={() => setSideOpen((v) => !v)}
         rightToggle={rightAble}
         rightOpen={rightOpenNow} onRight={pressRight} search={search} onSearch={() => setSearch(true)}
-        feedback={feedback} onFeedback={() => setFeedback((v) => !v)} />
+        feedback={feedback} onFeedback={() => { clearFeedbackAt(); setFeedback((v) => !v) }} />
 
       <div className={`body${showSide ? '' : ' no-side'}${agentSideShown ? ' with-agent' : ''}${rightAble ? ' with-rrail' : ''}`} style={{ '--side-w': `${sideW}px`, ...(rightW > 0 && { '--right-w': `${rightW}px` }) } as React.CSSProperties}>
         <nav className="rail" aria-label={t('공간', 'Spaces')} data-ui="왼쪽 띠">
@@ -519,7 +522,7 @@ export function App() {
             }} />
         )
       })()}
-      {feedback && <FeedbackMode onClose={closeFeedback} onSaved={flash} />}
+      {feedback && <FeedbackMode onClose={closeFeedback} onSaved={flash} initial={feedbackAt} />}
       {search && <SearchOverlay rid={rid} onClose={closeSearch} />}
       <AskTextHost />
       <div className={`toast${toast ? ' show' : ''}${toast?.error ? ' error' : ''}`} role={toast?.error ? 'alert' : 'status'} data-feedback-ui>

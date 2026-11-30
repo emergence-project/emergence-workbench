@@ -3,10 +3,11 @@ import { feedbackNote } from './feedbackNote'
 import { useEffect, useRef, useState } from 'react'
 import { api, feedbackChanged, req, type FeedbackKind } from './api'
 import { uiShown } from './uiNames'
-import { captureScreen, loadCapture } from './screenCapture'
-import { PickHighlight, usePickElement } from './elementPicker'
+import { captureScreen, cropShot, loadCapture } from './screenCapture'
+import { elementAttach, PickHighlight, PickSendMenu, usePickElement, type Picked, type PickToFeedback } from './elementPicker'
+import { sendToAgent } from './ChatChips'
 import { FeedbackText } from './FeedbackPage'
-import { go } from './router'
+import { go, parseRoute } from './router'
 import { onListKey } from './listInput'
 import { SendBox } from './SendArea'
 import { MemoText } from './memo'
@@ -21,7 +22,11 @@ import { newDraftId, readFeedbackDrafts, removeFeedbackDraft, saveFeedbackDraft,
  */
 interface Entry { date: string; time: string; kind: FeedbackKind; target: string; text: string; n: number; snippet?: string }
 
-export function FeedbackMode({ onClose, onSaved }: { onClose(): void; onSaved(message: string): void }) {
+/** 이 화면의 프로젝트 (붙일 에이전트 입력란이 있는 곳). 없으면 피드백 모드의 「열린 대화에 붙이기」는 흐리다 */
+const projectOf = (hash: string): string | undefined => { const r = parseRoute(hash); return 'rid' in r && typeof r.rid === 'string' ? r.rid : undefined }
+
+/** initial: 대화 입력란의 화면 고르기에서 「피드백으로 남기기」를 고른 부위 (그 부위의 창으로 바로 연다, 11/30 시안 2절 안 A) */
+export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; onSaved(message: string): void; initial?: PickToFeedback }) {
   const [pending, setPending] = useState<{ path: string; snippet: string; x: number; y: number; route?: string } | null>(null)
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -54,17 +59,32 @@ export function FeedbackMode({ onClose, onSaved }: { onClose(): void; onSaved(me
     }).catch(() => setPublishable(false))
   }, [])
 
+  /** 그 부위의 코멘트 창을 연다. 이 화면의 같은 부위에 적던 글이 있으면 빈 창 대신 그 글로 연다 (같은 부위에 적던 글이 둘 생기지 않게) */
+  const openAt = (p: { path: string; snippet: string; x: number; y: number; route?: string }) => {
+    setPending({ path: p.path, snippet: p.snippet, x: p.x, y: p.y, ...(p.route && { route: p.route }) })
+    const old = readFeedbackDrafts().find((d) => d.path === p.path && d.route === (p.route ?? (location.hash || '#/')))
+    draftId.current = old?.id ?? newDraftId()
+    setText(old?.text ?? ''); setKind(old?.kind ?? null); setError(null)
+  }
+  useEffect(() => { if (initial) openAt(initial) }, [initial])
+  // 고른 부위와 보낼 곳 메뉴 (11/30 시안 2절 안 A): 첫 줄은 「피드백으로 남기기」, 「열린 대화에 붙이기」는 이 화면의 프로젝트 입력란으로
+  const [sendAt, setSendAt] = useState<Picked | null>(null)
+  const sendAtRef = useRef(sendAt)
+  sendAtRef.current = sendAt
+  const toChat = async (p: Picked) => {
+    const rid = projectOf(location.hash)
+    if (!rid) return
+    const shot = await captureScreen()
+    const im = shot && await cropShot(shot, p.rect)
+    sendToAgent(rid, elementAttach(p), im ? { ...im, name: t('화면 요소', 'Screen element') } : undefined)
+    onClose()
+  }
+
   // 앱 자체의 동작(버튼 누르기, 편집기 커서 이동 등)은 막고 코멘트 창만 연다. 창을 연 동안 다른 부위를 누르면 그 부위로 다시 연다
   const { hover, clear } = usePickElement({
-    skip: '[data-feedback-ui]', bodyClass: 'feedback-on', hold: () => !!pendingRef.current,
-    onPick: (p) => {
-      setPending({ path: p.path, snippet: p.snippet, x: p.x, y: p.y })
-      // 이 화면의 같은 부위에 적던 글이 있으면 빈 창 대신 그 글로 연다 (같은 부위에 적던 글이 둘 생기지 않게)
-      const old = readFeedbackDrafts().find((d) => d.path === p.path && d.route === (location.hash || '#/'))
-      draftId.current = old?.id ?? newDraftId()
-      setText(old?.text ?? ''); setKind(old?.kind ?? null); setError(null)
-    },
-    onEscape: () => { if (pendingRef.current) setPending(null); else onClose() },
+    skip: '[data-feedback-ui]', bodyClass: 'feedback-on', hold: () => !!pendingRef.current || !!sendAtRef.current,
+    onPick: (p) => { if (pendingRef.current) openAt(p); else setSendAt(p) },
+    onEscape: () => { if (sendAtRef.current) setSendAt(null); else if (pendingRef.current) setPending(null); else onClose() },
   })
 
   /** 부위 없이 적기: 화면 한 곳이 아니라 앱 전체 방향에 대한 의견 (10/12). 서버는 빈 부위를 "(부위 없음)"으로 적는다 */
@@ -152,6 +172,8 @@ export function FeedbackMode({ onClose, onSaved }: { onClose(): void; onSaved(me
       </div>
 
       {!pending && <PickHighlight hover={hover} />}
+      {sendAt && <PickSendMenu at={sendAt} first="feedback" chat={!!projectOf(location.hash)} onCancel={() => setSendAt(null)}
+        onChoose={(d) => { const p = sendAt; setSendAt(null); if (d === 'feedback') openAt(p); else void toChat(p) }} />}
 
       {pending && pop && (
         <SendBox className="fb-pop" data-feedback-ui style={{ ...pop, maxHeight: `calc(100dvh - ${pop.top}px - var(--sp-3))` }} role="dialog" aria-label={t('피드백 남기기', 'Leave feedback')}
