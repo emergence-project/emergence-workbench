@@ -97,7 +97,8 @@ img.ae-del, canvas.ae-del { background: none; outline: 3px solid var(--paint-pin
 @container (max-width: 520px) { .ae-notes-table .ae-col-topic, .ae-notes-table .ae-col-when { display: none; } }
 .ae-note-name { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; color: var(--text); font-weight: var(--fw-strong); }
 .ae-note-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ae-note-name .icon-btn { flex: none; }
+/* 노트 이름이 곧 노트 열기 (11/30): 이름 글 모양 그대로, 가리키면 밑줄 */
+.ae-note-name .a { color: inherit; font-weight: inherit; }
 /* 아래 표의 머리: 고른 노트 이름 · 수 · 보기 | 원문 */
 .ae-review-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); }
 .ae-review-head .sp { flex: 1; }

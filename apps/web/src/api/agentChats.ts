@@ -2,7 +2,7 @@
 import { enc, json, req, send } from './http'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/agentChats.ts)
-import type { AgentKind, AskAnswer, Chat, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState } from '@rw/core/contract/agentChats'
+import type { AgentKind, AskAnswer, Chat, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside } from '@rw/core/contract/agentChats'
 export type { AgentKind, Reviewer, CentralKid, ChatJob, RoomMember, RoomPerm, RoomRules, RoomState, CentralMemo, CentralState, AskAnswer, Attach, AttachKind, Chat, ChatEffort, ChatItem, ChatMessageBody, ChatMode, ChatModel, ChatRow, ChatScope, ChatSettings, ChatState, ChatWrite, ImageIn, ModelChoice, NewChatBody, Todo, WorkState } from '@rw/core/contract/agentChats'
 
 /** 앱 고치기 대화의 rid (계약의 APP_RID와 같은 값. 값을 가져오면 화면 번들에 zod가 들어가서 여기 다시 적는다) */
@@ -75,6 +75,9 @@ export const agentChatsApi = {
   stopJob: (id: string, job: string) => req(`${base}/${enc(id)}/jobs/${enc(job)}/stop`, send('POST', {})).then(one),
   remove: (id: string) => req(`${base}/${enc(id)}`, { method: 'DELETE' }).then((r) => json<ChatDeleted>(r)),
   work: () => req('/api/agent-work').then((r) => json<WorkState>(r)),
+  /** 앱 밖에서 이어 보기 (11/30): 작업 폴더를 Finder에서 · 맥 터미널에서 그 세션을 claude --resume으로. 이 컴퓨터의 화면만 */
+  reveal: (id: string) => req(`${base}/${enc(id)}/reveal`, send('POST', {})).then((r) => json<ChatOutside>(r)),
+  terminal: (id: string) => req(`${base}/${enc(id)}/terminal`, send('POST', {})).then((r) => json<ChatOutside>(r)),
   /** 피드백 하나를 새 앱 고치기 대화에 맡긴다 (같은 항목은 한 대화만) */
   handOff: (key: string) => req('/api/feedback/hand-off', send('POST', { key })).then(one),
 }

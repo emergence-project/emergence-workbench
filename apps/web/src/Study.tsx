@@ -151,7 +151,7 @@ function Session({ no, c, busy, onCheck, onMake }: {
             <div key={i} className={`st-check${r.done ? ' on' : ''}`}>{box('read', i, itemOf(r), r.done, r.label)}
               <span>{r.key && !r.missing
                 ? <button className="a" title={r.title} onClick={() => go({ page: 'shelf', open: r.key! })}>{r.label}</button>
-                : r.url ? <a className="a" href={r.url} target="_blank" rel="noreferrer">{r.label} ↗</a>
+                : r.url ? <a className="a" href={r.url} target="_blank" rel="noreferrer" title={t('브라우저에서 열기', 'Open in the browser')}>{r.label} <span className="ico" aria-hidden>{Icon.external}</span></a>
                 : <span className={r.missing ? 'st-none' : ''} title={r.missing ? t('references.bib에 없는 키', 'Key not in references.bib') : undefined}>{r.label}</span>}
               {r.at && <span className="st-at">{r.at}</span>}</span>
             </div>

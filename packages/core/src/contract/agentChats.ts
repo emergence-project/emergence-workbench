@@ -308,3 +308,9 @@ export type CentralHold = z.infer<typeof CentralHold>
 /** GET /agent-mockups/:dir: 앱 고치기 대화 작업 폴더의 mockups/ 안 파일 이름 (그림 · html · css) */
 export const MockupFiles = z.object({ files: z.array(z.string()) }).strict()
 export type MockupFiles = z.infer<typeof MockupFiles>
+
+// ---------- 앱 밖에서 이어 보기 (11/30 「이 대화」 기본정보의 바깥 단추) ----------
+
+/** POST /agent-chats/:id/reveal (작업 폴더를 Finder에서) · /agent-chats/:id/terminal (맥 터미널에서 그 세션을 claude --resume으로 이어 하기) */
+export const ChatOutside = z.object({ ok: z.literal(true) }).strict()
+export type ChatOutside = z.infer<typeof ChatOutside>

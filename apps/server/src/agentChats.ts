@@ -22,7 +22,7 @@ import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { nothingChanged, sinceText } from './agentAskRestore.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
-import { accountForNew, switchAccount } from './claudeAccounts.js'
+import { accountEnv, accountForNew, switchAccount } from './claudeAccounts.js'
 export type { AgentRunner, OneShot, RunEvent, RunInput, ToolDecision, Turn } from './agentRun.js'
 export { Inbox } from './agentInbox.js'
 export * from './agentPolicy.js'
@@ -45,6 +45,12 @@ export class AgentChats extends AgentChatsRun {
   }
   get(id: string): Chat {
     return wireOf(this.must(id))
+  }
+
+  /** 앱 밖에서 이어 보기 (11/30 「이 대화」 기본정보의 Finder · 터미널 단추): 작업 폴더, Claude Code 세션, 그 계정의 환경 변수. 이 컴퓨터의 대화만 */
+  outsideOf(id: string): { dir: string; session?: string; agent: string; running: boolean; env: Record<string, string> } {
+    const c = this.must(id)
+    return { dir: this.cwdOf(c), ...(c.sessionId && { session: c.sessionId }), agent: c.agent, running: c.state === 'running', env: accountEnv(this.deps.accounts, c) }
   }
 
   work(): WorkState {

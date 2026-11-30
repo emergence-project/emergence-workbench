@@ -94,8 +94,9 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
                         <tr key={r.key} className={r.key === key ? 'on' : ''} aria-selected={r.key === key} tabIndex={0} data-ui="검토할 노트 줄" data-ui-item={r.title}
                           onClick={(e) => { if (!(e.target as Element).closest('button')) open(r.key) }}
                           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r.key) } }}>
-                          <td className="ae-note-cell"><span className="ae-note-name" title={whereOf(r.target)}><span className="ae-note-label">{r.title}</span>
-                            <button className="icon-btn sm" data-ui="노트 열기" data-tip={t('노트 열기', 'Open note')} aria-label={t(`노트 열기 — ${r.title}`, `Open note: ${r.title}`)} onClick={() => openTargetOf(r.target)}>{Icon.openNote}</button></span></td>
+                          <td className="ae-note-cell"><span className="ae-note-name" title={whereOf(r.target)}>
+                            {/* 앱 안에서 가는 길은 대상 이름 (11/30 사용자 결정: 상자 밖 화살표는 앱 밖으로만) */}
+                            <button className="a ae-note-label" data-ui="노트 열기" aria-label={t(`노트 열기 — ${r.title}`, `Open note: ${r.title}`)} onClick={() => openTargetOf(r.target)}>{r.title}</button></span></td>
                           <td className="ae-col-topic">{topicOf(r.target)}</td>
                           <td>{r.agents.map(agentName).join(', ')}</td>
                           <td className="num ae-col-when">{when(r.updated)}</td>
