@@ -201,6 +201,16 @@ export class ClaudeAccounts {
   }
 
   /**
+   * 사용량을 물을 때 넘길 환경. 더한 계정은 그 폴더를 CLAUDE_CONFIG_DIR로 못 박는다.
+   * 「이 컴퓨터」는 못 박지 않는다 (12/1 맥에서 확인: 이 컴퓨터 줄의 한도만 채워지지 않았다). CLAUDE_CONFIG_DIR을 기본 폴더(~/.claude)로 적어 주면
+   * Claude Code는 설정 파일을 ~/.claude.json이 아니라 ~/.claude/.claude.json에서, 로그인을 다른 키체인 항목에서 찾아 「로그인 안 함」이 되고 한도가 오지 않는다.
+   * 빈 값 = 이 서버가 받은 환경 그대로 (기본 계정을 다른 계정으로 골라 claudeEnv가 그 폴더를 넣었어도 뺀다, agentRunner.ts envFor)
+   */
+  private usageEnv(id: string): Record<string, string> {
+    return { [this.spec.envVar]: this.dirOf(id) ?? process.env[this.spec.envVar] ?? '' }
+  }
+
+  /**
    * /usage (11/30): 로그인한 계정마다 Claude Code에 사용량을 물어(read, 계정 폴더를 CLAUDE_CONFIG_DIR로 못 박은 환경) 적어 두고, 계정 줄을 돌려준다.
    * read가 없거나 못 읽은 계정은 적어 둔 값 그대로. here = 이 대화의 계정 id
    */
@@ -208,7 +218,7 @@ export class ClaudeAccounts {
     if (read && this.kind === 'claude') {
       await Promise.all(this.state().accounts.filter((a) => a.login).map(async (a) => {
         const dir = this.dirOf(a.id) ?? this.spec.defaultDir(this.opts.home)
-        const got = await read({ [this.spec.envVar]: dir }).catch(() => undefined)
+        const got = await read(this.usageEnv(a.id)).catch(() => undefined)
         if (got) saveClaudeLimits(dir, got)
       }))
     }
@@ -236,7 +246,7 @@ export class ClaudeAccounts {
     const one = async (id: string): Promise<boolean> => {
       const dir = this.dirOf(id) ?? this.spec.defaultDir(this.opts.home)
       let got: Limits | undefined
-      try { got = await read({ [this.spec.envVar]: dir }) } catch { got = undefined }
+      try { got = await read(this.usageEnv(id)) } catch { got = undefined }
       if (this.closing) return false
       const prev = this.nextTry.get(id)
       if (got) {
