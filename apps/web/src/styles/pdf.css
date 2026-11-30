@@ -1,26 +1,25 @@
-/* PDF 도구 막대·코멘트·에이전트 함 (PdfView, Comments) */
+/* PDF 툴바·코멘트·에이전트 함 (PdfView, Comments) */
 /* ---------- PDF 도구 막대와 코멘트 (Comments.tsx, PdfView.tsx) ---------- */
 .pdf-shell { flex: 1; min-height: 0; min-width: 0; position: relative; display: flex; flex-direction: column; container-type: inline-size; }
-.pdf-shell > .pdf-area { padding-top: calc(var(--sp-5) + 40px); }
-.pdf-tools { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 2px; padding: 3px; background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-pill); box-shadow: var(--shadow); white-space: nowrap; max-width: calc(100% - 16px); }
-.pdf-tool { height: 28px; min-width: 28px; padding: 0 var(--sp-2); border-radius: var(--r-pill); font-size: var(--fs-sm); color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1); }
-.pdf-tool:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
-.pdf-tool:disabled { opacity: .35; }
-.pdf-tool.labeled { color: var(--text); font-weight: var(--fw-medium); padding: 0 var(--sp-3); }
-.pdf-tool.labeled:disabled { opacity: 1; color: var(--text-3); }
-.pdf-tool.zoom { min-width: 52px; font-variant-numeric: tabular-nums; }
-.pdf-tool.count { font-variant-numeric: tabular-nums; color: var(--text-3); }
-.pdf-tool.count.on { background: var(--bg-sunken); color: var(--text); }
+/* 툴바 (11/30 피드백 「떠 있는 툴바」 안 A): PDF 칸 맨 위 .pane-head 한 줄. 왼쪽 어디(목차 · ‹ 쪽 / 쪽 수 ›), 가운데는 비우고, 오른쪽 행동(찾기 · 하이라이트 · 코멘트 · 기록 수 · − 비율 ＋).
+ * 가운데가 비어 있어 .bar3 격자 대신 사이를 .sp로 벌린다. 넘치면 옆으로 밀리고 막대는 숨긴다(줄을 넘기지 않음) */
+.pdf-shell > .pdf-area { position: relative; } /* 쪽의 offsetTop이 스크롤 칸 기준이 되게 (PdfView PAGE_GAP) */
+.pdf-tools { white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+.pdf-tools > *, .pdf-tools-where > *, .pdf-tools-act > * { flex-shrink: 0; }
+.pdf-tools-where, .pdf-tools-act { display: flex; align-items: center; gap: 2px; }
+.pdf-tools .btn { padding: 0 var(--sp-2); color: var(--text-2); }
+.pdf-tools .btn:hover:not(:disabled) { color: var(--text); }
+.pdf-tools .btn .ico svg { width: 16px; height: 16px; }
+.pdf-tools .btn:disabled { opacity: 1; color: var(--text-3); }
+.pdf-count { font-variant-numeric: tabular-nums; }
+.pdf-count[aria-pressed="true"] { background: var(--bg-hover); color: var(--text); }
 .pdf-pending { margin-left: var(--sp-1); min-width: 16px; height: 16px; padding: 0 var(--sp-1); border-radius: var(--r-pill); background: var(--bg-sunken); color: var(--text-2); font-size: var(--fs-2xs); display: inline-grid; place-items: center; }
-.pdf-tools { overflow-x: auto; scrollbar-width: none; }
-.pdf-tools > * { flex-shrink: 0; }
-/* 두 칸으로 나눠 PDF 칸이 좁을 때 (10/5 피드백 "pdf의 코멘트 기능이 깨짐"): 글자 이름을 빼고 기호만, 더 좁으면 확대·축소도 뺀다 */
-@container (max-width: 540px) { .pdf-tool-label { display: none; } .pdf-tool.labeled { padding: 0 var(--sp-2); } }
-@container (max-width: 400px) { .pdf-tools [data-ui="축소"], .pdf-tools [data-ui="확대"], .pdf-tools [data-ui="이전 쪽"], .pdf-tools [data-ui="다음 쪽"], .pdf-tools-sep { display: none; } .pdf-tools { gap: 0; } }
+/* 두 칸으로 나눠 PDF 칸이 좁을 때 (10/5 피드백 "pdf의 코멘트 기능이 깨짐"): 글자 이름을 빼고 기호만, 더 좁으면 확대·축소 · 쪽 넘기기도 뺀다 */
+@container (max-width: 540px) { .pdf-tool-label { display: none; } .pdf-tools { padding: 0 var(--sp-2); } }
+@container (max-width: 400px) { .pdf-tools [data-ui="축소"], .pdf-tools [data-ui="확대"], .pdf-tools [data-ui="이전 쪽"], .pdf-tools [data-ui="다음 쪽"], .pdf-tools-sep { display: none; } }
 @container (max-width: 260px) { .pdf-tools [data-ui="폭에 맞춤"] { display: none; } }
-.pdf-tools-sep { width: 1px; height: 18px; background: var(--line-strong); margin: 0 var(--sp-1); }
-.pdf-pageno { display: inline-flex; align-items: center; gap: 3px; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
-.pdf-pageno input { width: 34px; height: 22px; text-align: right; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font-size: var(--fs-sm); padding: 0 var(--sp-1); }
+.pdf-pageno { display: inline-flex; align-items: center; gap: 3px; margin: 0 var(--sp-1); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.pdf-pageno input { width: 34px; height: var(--input-h-sm); text-align: right; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font-size: var(--fs-sm); padding: 0 var(--sp-1); }
 
 /* 고를 수 있는 글자 층 (보이지 않는 글자) */
 .pdf-text { position: absolute; inset: 0; overflow: hidden; line-height: 1; z-index: 2; cursor: text; }
@@ -38,7 +37,7 @@
 .pdf-selmenu button:hover { background: color-mix(in srgb, var(--bg) 16%, transparent); }
 
 /* 도구 막대 아래 뜨는 칸: 코멘트 쓰기, 목록 */
-.pdf-pop { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); z-index: 7; width: min(460px, calc(100% - 24px)); max-height: calc(100% - 70px); overflow: auto; background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
+.pdf-pop { position: absolute; top: calc(var(--head-h) + var(--sp-2)); left: 50%; transform: translateX(-50%); z-index: 7; width: min(460px, calc(100% - 24px)); max-height: calc(100% - 70px); overflow: auto; background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
 .pdf-pop.composer.question { border-top: 3px solid var(--line-strong); }
 .pdf-pop-head { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); }
 .pdf-pop-head .sp, .cmt-actions .sp { flex: 1; }
@@ -100,9 +99,8 @@
 .pdf-note-card b { font-size: var(--fs-xs); color: var(--text-2); font-weight: var(--fw-medium); }
 
 /* PDF 안에서 이동 (10/30): 목차 칸 · 찾기 칸 · 찾은 곳 · 링크 · 돌아가기 */
-.pdf-tool.on { background: var(--bg-sunken); color: var(--text); }
 .pdf-shell.toc-open > .pdf-area { margin-left: min(240px, 40%); }
-.pdf-toc { position: absolute; left: 0; top: 0; bottom: 0; z-index: 5; padding-top: 48px; width: min(240px, 40%); display: flex; flex-direction: column; background: var(--bg-side); border-right: 1px solid var(--line); }
+.pdf-toc { position: absolute; left: 0; top: var(--head-h); bottom: 0; z-index: 5; width: min(240px, 40%); display: flex; flex-direction: column; background: var(--bg-side); border-right: 1px solid var(--line); }
 .pdf-toc-head { display: flex; align-items: center; gap: var(--sp-1); padding: var(--sp-2) var(--sp-2) var(--sp-1) var(--sp-3); }
 .pdf-toc-head .sp { flex: 1; }
 .pdf-toc-list { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--sp-1) var(--sp-3); }
@@ -111,7 +109,7 @@
 .pdf-toc-row.on { background: var(--bg-hover); color: var(--text); font-weight: var(--fw-medium); }
 .pdf-toc-row .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pdf-toc-row .meta { flex: none; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
-.pdf-find { position: absolute; top: 52px; right: var(--sp-3); z-index: 7; display: flex; align-items: center; gap: 2px; padding: 3px 3px 3px var(--sp-2); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow); }
+.pdf-find { position: absolute; top: calc(var(--head-h) + var(--sp-2)); right: var(--sp-3); z-index: 7; display: flex; align-items: center; gap: 2px; padding: 3px 3px 3px var(--sp-2); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow); }
 .pdf-find input { width: 160px; height: 26px; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 0 var(--sp-2); background: var(--bg); color: var(--text); font-size: var(--fs-sm); }
 .pdf-find-count { min-width: 48px; text-align: center; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .pdf-find-hit { position: absolute; z-index: 1; background: var(--hl-bg); border-radius: 2px; pointer-events: none; }

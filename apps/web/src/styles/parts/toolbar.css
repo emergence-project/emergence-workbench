@@ -1,3 +1,6 @@
 /* 세 구역 툴바 (공용 부품, 디자인 문서 6절): 왼쪽 무엇 · 가운데 보기 · 오른쪽 행동. 가운데는 양옆 길이와 상관없이 늘 가운데.
  * 자식 셋을 차례로 둔다. 좁은 폭에서 줄을 바꾸는 규칙은 화면 파일이 정한다 */
 .bar3 { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+/* 확대 비율 단추 (PDF · 지식 지도 툴바, 11/30): − 비율 ＋ 사이의 글자 단추, 누르면 맞추기. 아이콘 버튼과 같은 높이 · 모서리 · 가리킬 때 바탕 */
+.zoom-pct { height: var(--input-h); min-width: 48px; padding: 0 var(--sp-1); border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.zoom-pct:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }

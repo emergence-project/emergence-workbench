@@ -54,13 +54,13 @@ export function CommentablePdf({ rid, target, url, highlight, onPick, remember, 
       paints={paint.paints} paintMenu={paint.menu}
       onSelectionDefault={(sel, clear) => { void paint.add(sel, color); clear() }}
       tools={({ page, sel, clearSel }) => <>
-        <button className="pdf-tool labeled" data-ui="형광펜 단추" disabled={!sel || paint.busy} title={sel ? t('고른 글을 처음 색으로 하이라이트합니다', 'Highlight the selected text in the first color') : t('글을 끌어 고른 뒤 누르면 하이라이트합니다 (고르면 뜨는 메뉴에서 색을 고릅니다)', 'Select text, then click to highlight it (pick a color in the menu that appears)')}
+        <button className="btn ghost labeled" data-ui="형광펜 단추" disabled={!sel || paint.busy} title={sel ? t('고른 글을 처음 색으로 하이라이트합니다', 'Highlight the selected text in the first color') : t('글을 끌어 고른 뒤 누르면 하이라이트합니다 (고르면 뜨는 메뉴에서 색을 고릅니다)', 'Select text, then click to highlight it (pick a color in the menu that appears)')}
           onClick={() => { if (sel) { void paint.add(sel, color); clearSel() } }}>
           <span className="ico">{Icon.highlight}</span><span className="pdf-dot" style={{ background: `linear-gradient(var(--paint-${color}), var(--paint-${color})), var(--paper)` }} /> <span className="pdf-tool-label">{t('하이라이트', 'Highlight')}</span>
         </button>
-        <button className="pdf-tool labeled" data-ui="코멘트 단추" title={sel ? t('고른 글에 코멘트', 'Comment on the selected text') : library ? t('논문 전체에 코멘트 — 글을 끌어 고르면 그 부분에', 'Comment on the whole paper. Select text to comment on that part') : t(`${page}쪽에 코멘트 — 글을 끌어 고르면 그 부분에`, `Comment on page ${page}. Select text to comment on that part`)}
+        <button className="btn ghost labeled" data-ui="코멘트 단추" title={sel ? t('고른 글에 코멘트', 'Comment on the selected text') : library ? t('논문 전체에 코멘트 — 글을 끌어 고르면 그 부분에', 'Comment on the whole paper. Select text to comment on that part') : t(`${page}쪽에 코멘트 — 글을 끌어 고르면 그 부분에`, `Comment on page ${page}. Select text to comment on that part`)}
           onClick={() => { open(page, sel); clearSel() }}><span className="ico">{Icon.comment}</span> <span className="pdf-tool-label">{t('코멘트', 'Comment')}</span></button>
-        <button className={`pdf-tool count${mode === 'records' ? ' on' : ''}`} data-ui="코멘트 목록 단추" title={t('이 PDF의 기록 목록', 'Records for this PDF')} aria-pressed={mode === 'records'}
+        <button className="btn ghost pdf-count" data-ui="코멘트 목록 단추" title={t('이 PDF의 기록 목록', 'Records for this PDF')} aria-pressed={mode === 'records'}
           onClick={() => openRecordsSidebar()}>
           {comments.length}{pending > 0 && <span className="pdf-pending" title={t(`답을 기다리는 질문 ${pending}`, `Questions awaiting an answer: ${pending}`)}>{pending}</span>}
         </button>
