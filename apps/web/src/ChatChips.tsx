@@ -1,4 +1,5 @@
-// 대화 입력란의 첨부 칩을 눌러 펼쳐 보는 칸 (11/30 피드백 09:23 「첨부를 눌러도 볼 수 없다」, 시안 1절 안 B). 칩 자체는 ChatComposer의 chip
+// 대화 입력란의 첨부: 칩을 눌러 펼쳐 보는 칸과 다른 화면에서 첨부를 보내는 통로 (11/30). 칩을 눌러 펼쳐 보는 칸 (11/30 피드백 09:23 「첨부를 눌러도 볼 수 없다」, 시안 1절 안 B). 칩 자체는 ChatComposer의 chip
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import type { Attach, ImageIn } from './api'
 import { ATTACH_NAME } from './ChatComposer'
 import { t } from './i18n'
@@ -26,4 +27,29 @@ export function ChipPeek({ id, auto, attach, images, onDropImage, onRemove }: {
       </div>
     </div>
   )
+}
+
+// ---------- 다른 화면에서 에이전트 입력란으로 보내기 (노트의 「에이전트에게」 · 터미널 · 피드백 모드의 화면 고르기) ----------
+
+/** 상단바 패널을 열라는 알림 (App.tsx가 듣는다) */
+export const AGENT_OPEN = 'rw-agent-open'
+type Inbound = { a: Attach; im?: ImageIn & { name: string } }
+const inbox = new Map<string, Inbound[]>()
+let inboxTick = 0
+const inboxListeners = new Set<() => void>()
+/** 고른 글 · 노트 · 화면 요소(그림과 함께, 피드백 모드의 「열린 대화에 붙이기」 11/30)를 지금 프로젝트의 에이전트 입력란에 붙이고 패널을 연다 */
+export function sendToAgent(rid: string, a: Attach, im?: ImageIn & { name: string }) {
+  inbox.set(rid, [...(inbox.get(rid) ?? []), { a, ...(im && { im }) }])
+  inboxTick++
+  inboxListeners.forEach((f) => f())
+  window.dispatchEvent(new CustomEvent(AGENT_OPEN))
+}
+export function useInbox(rid: string, take: (a: Inbound[]) => void) {
+  const tick = useSyncExternalStore((f) => { inboxListeners.add(f); return () => { inboxListeners.delete(f) } }, () => inboxTick)
+  const ref = useRef(take)
+  ref.current = take
+  useEffect(() => {
+    const got = inbox.get(rid)
+    if (got?.length) { inbox.delete(rid); ref.current(got) }
+  }, [rid, tick])
 }
