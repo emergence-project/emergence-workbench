@@ -276,7 +276,7 @@ export class AgentChats extends AgentChatsRun {
       else c.alwaysKeys = [...(c.alwaysKeys ?? []), { key: meta.key, label: meta.label }]
     }
     const what = plan ? 'your plan' : `this call: ${it.tool} · ${it.summary}`
-    const who = it.by === 'central' ? 'The central conversation (not the user)' : 'The user'
+    const who = !plan && it.by === 'central' ? 'The central conversation (not the user)' : 'The user' // 계획 카드는 사용자만 답한다 (11/30)
     const changed = sinceText(it.since)
     let prompt: string
     if (answer === 'deny') {

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Chat, ChatItem } from './api'
-import { ItemView, MockupCard } from './AgentChatItems'
+import { ItemView, MockupCard, PlanCard } from './AgentChatItems'
 
 type Ask = Extract<ChatItem, { kind: 'ask' }>
 const chat = { id: '2026-11-30-aaaa0001', rid: '_app', state: 'waiting', items: [] } as unknown as Chat
@@ -59,5 +59,19 @@ describe('시안 카드', () => {
     expect(html).toContain('시안 · B로 진행 · 사용자 · 21:42')
     expect(html).not.toContain('turn-dot')
     expect(html).toContain('ac-mockup-card done')
+  })
+})
+
+describe('계획 카드', () => {
+  const ask: Ask = { kind: 'ask', at, id: 'p1', tool: 'ExitPlanMode', summary: '계획', plan: '1. 고친다' }
+
+  it('기다릴 때 시안 카드와 같은 물음 줄에 「이 카드는 사용자만 답합니다」 (중앙이 답하는 허락 카드와 헷갈리지 않게, 11/30)', () => {
+    const html = wrap(<PlanCard chat={chat} it={ask} onError={() => undefined} dock />)
+    expect(html).toContain('data-ui="계획 카드"')
+    expect(html).toMatch(/class="muted ac-hint ac-choices-q">이대로 할까요\? 이 카드는 사용자만 답합니다 · 명령은 승인 뒤에도 묻습니다</)
+  })
+
+  it('답한 카드에는 물음 줄이 없다', () => {
+    expect(wrap(<PlanCard chat={chat} it={{ ...ask, answer: 'allow' }} onError={() => undefined} />)).not.toContain('사용자만 답합니다')
   })
 })

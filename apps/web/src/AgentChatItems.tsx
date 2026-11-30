@@ -181,7 +181,7 @@ export function PlanCard({ chat, it, onError, dock, pager }: CardProps) {
       {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
       {!it.answer && <RestoredLine it={it} />}
       {!it.answer && <>
-        <div className="muted ac-hint ac-choices-q">{t('이대로 할까요? 명령은 승인 뒤에도 묻습니다', 'Go ahead? Commands still ask after approval')}</div>
+        <div className="muted ac-hint ac-choices-q">{t('이대로 할까요? 이 카드는 사용자만 답합니다 · 명령은 승인 뒤에도 묻습니다', 'Go ahead? Only you can answer this card · Commands still ask after approval')}</div>
         <Choices busy={busy}
           choices={[
             // 앱 고치기 대화는 노트가 아니라 작업 폴더의 파일을 고친다

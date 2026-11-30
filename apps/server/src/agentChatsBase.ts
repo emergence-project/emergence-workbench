@@ -481,6 +481,22 @@ export function openCards(items: readonly ChatItem[]): { other?: AskItem; mockup
   for (const it of items) if (it.kind === 'ask' && !it.answer) { if (it.mockup) mockup = it; else other = it }
   return { ...(other && { other }), ...(mockup && { mockup }) }
 }
+/**
+ * 다시 켠 뒤 남은 계획 카드는 사용자만 답하므로 다른 차례(중앙이 보낸 말 · 이어서 지시)가 끝나도 닫지 않는다 (11/30).
+ * 그 차례가 계획 카드를 새로 물었으면 그것이 대신하니 닫는다. 남은 허락 카드는 전처럼 차례가 끝나면 닫는다(에이전트가 다시 묻는다)
+ */
+export const keptPlan = (items: readonly ChatItem[], it: AskItem): boolean =>
+  !!it.restored && it.plan !== undefined && !items.slice(items.indexOf(it) + 1).some((x) => x.kind === 'ask' && x.plan !== undefined)
+/**
+ * 기다리는 카드 (목록 rowOf와 중앙의 하위 대화 줄 kidOf가 함께 쓴다): 허락 · 계획 카드는 기다리는 중에,
+ * 멈춘 대화에서는 다시 켠 뒤 남은 카드(11/28)를, 남은 계획 카드는 다른 차례가 끝난 뒤에도(11/30).
+ * 시안 카드는 차례가 돌든 끝났든 에이전트가 닫혔든 사용자가 답할 때까지 (답은 새 말로 간다, agentMockupAsk.ts)
+ */
+export function waitCard(c: Stored): AskItem | undefined {
+  const { other, mockup } = openCards(c.items)
+  const shown = other && (c.state === 'waiting' || !c.archived && (c.state === 'stopped' || !LIVE.has(c.state) && keptPlan(c.items, other)))
+  return shown ? other : c.archived ? undefined : mockup
+}
 
 export const rowOf = (c: Stored): ChatRow => {
   let added = 0
@@ -490,10 +506,8 @@ export const rowOf = (c: Stored): ChatRow => {
     if (it.kind === 'user' && !it.queued) since = it.at
     if (it.kind === 'edit') { added += it.added; removed += it.removed }
   }
-  // 기다리는 카드는 열린 카드에서 정한다: 허락 · 계획 카드는 기다리는 중(멈춘 대화에서는 다시 켠 뒤 남은 카드, 11/28)에,
-  // 시안 카드는 차례가 돌든 끝났든 에이전트가 닫혔든 사용자가 답할 때까지 (답은 새 말로 간다, agentMockupAsk.ts)
-  const { other, mockup } = openCards(c.items)
-  const shownWait: ChatRow['wait'] = other && (c.state === 'waiting' || (c.state === 'stopped' && !c.archived)) ? (other.plan !== undefined ? 'plan' : 'ask') : mockup && !c.archived ? 'mockup' : undefined
+  const card = waitCard(c)
+  const shownWait: ChatRow['wait'] = card && (card.mockup ? 'mockup' : card.plan !== undefined ? 'plan' : 'ask')
   const asks = c.state === 'idle' && !c.tasks && agentAsks(c.items)
   const waiting = shownWait || asks ? waitingOf(c.items, { wait: shownWait, asks }) : undefined
   return {
