@@ -1,7 +1,6 @@
-import { taskTurn, type BlockStatus, type JournalEntry } from '@rw/core'
+import { stripDue, taskTurn, type BlockStatus, type JournalEntry } from '@rw/core'
 import type { Task, TaskAsk, TaskState } from './api/tasks'
 import type { OpenTodo } from './api/research'
-import { stripDue } from './homeData'
 import { plural, t as tr } from './i18n'
 
 /**

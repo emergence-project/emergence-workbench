@@ -1,4 +1,4 @@
-import type { JournalEntry } from '@rw/core'
+import { stripDue, type JournalEntry } from '@rw/core'
 import type { ResearchListItem, ResearchSummary } from './api'
 import { isoDay, monthDay } from './format'
 import { t } from './i18n'
@@ -6,9 +6,6 @@ import { t } from './i18n'
 /** 홈이 연구마다 읽어 두는 것: 개괄 요약과 최근 1년 일지 */
 export interface Loaded { summary: ResearchSummary; entries: JournalEntry[] }
 
-/** 화면에 따로 날짜가 보이므로 글 앞의 "10/20까지 —"를 뗀다 */
-const DUE_PREFIX = /^\s*(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\/\d{1,2})(?:까지)?\s*[—–:·-]?\s*/
-export const stripDue = (text: string) => text.replace(DUE_PREFIX, '') || text
 
 const DAY = 86_400_000
 /** YYYY-MM-DD 두 날짜 사이 날 수 (b - a) */

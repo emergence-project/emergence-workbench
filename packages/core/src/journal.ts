@@ -154,6 +154,10 @@ export function editJournalEntry(markdown: string, index: number, text: string |
   return [...lines.slice(0, start + 1), `${next}${markers}${eol}${trail}`, ...lines.slice(end)].join('')
 }
 
+/** 화면 · 내보낸 달력에 따로 날짜가 보이므로 할 일 글 앞의 "10/20까지 —"를 뗀다 */
+const DUE_PREFIX = /^\s*(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\/\d{1,2})(?:까지)?\s*[—–:·-]?\s*/
+export const stripDue = (text: string) => text.replace(DUE_PREFIX, '') || text
+
 /**
  * 할 일 글 맨 앞의 마감 날짜. "10/20까지 — …", "12/8 — …", "2027-01-15까지 …"
  * 연도가 없으면 적은 날(written, YYYY-MM-DD) 기준으로 같은 해, 그보다 이른 날짜면 다음 해로 본다.

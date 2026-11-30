@@ -184,7 +184,7 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
               )}
               {all.length > 0 && <Legend view={view} />}
             </section>
-            {shown.length > 0 && <WeekCalendar byDay={byDay} deadlines={dues} onCopied={onSaved} />}
+            {shown.length > 0 && <WeekCalendar byDay={byDay} deadlines={dues} rids={shown.map((r) => r.id)} onCopied={onSaved} />}
           </div>
         </div>
       </section>

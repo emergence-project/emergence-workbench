@@ -112,3 +112,6 @@
 /* 목록의 머리 글자 네모 (왼쪽 띠와 같은 프로젝트 색) */
 .card-av { flex: none; width: 30px; height: 30px; border-radius: var(--r-sm); display: grid; place-items: center; color: var(--on-color); font-size: var(--fs-xs); font-weight: var(--fw-title); letter-spacing: .02em; }
 .card-av.hp-av { grid-column: 1; grid-row: 1 / span 2; width: 40px; height: 40px; border-radius: var(--r-md); font-size: var(--fs-md); cursor: grab; }
+/* 한 일 달력 툴바의 「마감 내보내기」(받기 링크): 마감이 없으면 흐리게 */
+.week .sec-head a.btn { text-decoration: none; }
+.week .sec-head a.btn.disabled { opacity: .5; pointer-events: none; }
