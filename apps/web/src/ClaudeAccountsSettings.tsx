@@ -4,6 +4,7 @@
 // 「이 컴퓨터」 줄은 이 컴퓨터의 Claude Code · Codex 로그인 상태(깔렸는지 · 로그인했는지 · 다른 계정으로)도 보인다 (옛 설정 › 에이전트 › 계정).
 // Codex 「이 컴퓨터」 줄이 곧 「ChatGPT로 연결」이다: 질문에 답하는 Codex와 같은 ~/.codex 로그인 (11/20 사용자 "옮기자")
 // Codex도 같은 모양 (11/20 시안 4절), 계정 줄마다 5시간 · 이번 주 한도 막대 (80%를 넘으면 주의 색, 못 읽으면 「아직 모름」)
+// 콘솔 계정 (11/30 API 키 1단계): 더할 때 「Claude 구독」과 「콘솔 (API 사용량 청구)」 중 고르고, 콘솔 계정 줄은 한도 대신 이번 달 추정 지출 / 적은 월 한도 (ConsoleSpend.tsx)
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api as settingsApi, claudeAccountsApi, codexAccountsApi, type AccountKind, type AccountRole, type ClaudeAccountRow, type ClaudeAccounts, type LimitWindow } from './api'
@@ -15,6 +16,7 @@ import { qk } from './queries'
 import { href } from './router'
 import { ChatGptConnect } from './ChatGptConnect'
 import { CopyButton, Row } from './SetupChecklist'
+import { SpendBar } from './ConsoleSpend'
 
 /** 서버 계약(contract/claudeAccounts.ts)과 같은 값. 화면 번들에 zod를 넣지 않으려고 값은 여기 다시 적는다 */
 export const DEFAULT_ACCOUNT = 'default'
@@ -65,7 +67,7 @@ export function ClaudeAccountsSettings({ onSaved, kind = 'claude' }: { onSaved(m
     <div className="setup set-rows" data-ui={kind === 'codex' ? 'Codex 계정' : 'Claude 계정'}>
       {!s ? <p className="muted setup-row">{q.error?.message ?? t('읽는 중…', 'Reading…')}</p>
         : s.accounts.map((a) => <AccountRow key={a.id} kind={kind} a={a} uses={s.accounts.length > 1 ? usesOf(s, a.id) : undefined} busy={run.isPending} onRun={(f) => run.mutate(f)} onSaved={onSaved} onError={setErr} />)}
-      {s && <AddAccount kind={kind} cli={s.cli} busy={run.isPending} onAdd={(name) => run.mutate(() => api.add(name))} />}
+      {s && <AddAccount kind={kind} cli={s.cli} busy={run.isPending} onAdd={(name, type, limit) => run.mutate(() => api.add(name, type, limit))} />}
       {err && <p className="error-text setup-row">{err}</p>}
     </div>
   </>)
@@ -107,21 +109,25 @@ function AccountRow({ kind, a, uses, busy, onRun, onSaved, onError }: { kind: Ac
   const [code, setCode] = useState('')
   const api = API[kind]
   const extra = a.id !== DEFAULT_ACCOUNT
+  // 콘솔로 더했는데 구독으로 로그인됨: 콘솔 로그인 화면이 구독 조직으로 이어졌다 (11/30 맥 시험). 다시 로그인해 크레딧이 있는 조직을 고른다
+  const mismatch = a.type === 'console' && a.billing === 'subscription'
+  const isConsole = a.type === 'console' || a.billing === 'console'
   const remove = async () => {
     if (!await askConfirm({ title: t(`「${a.name}」 계정을 제거할까요?`, `Remove the account "${a.name}"?`), hint: t('이 앱에서 그 계정을 로그아웃하고 로그인 폴더를 지웁니다. 대화와 기록은 그대로이고, 그 계정을 쓰던 대화 종류는 기본 계정으로, 기본 계정이었으면 이 컴퓨터 계정으로 돕니다.', 'Signs that account out of this app and deletes its sign-in folder. Conversations and records stay; kinds of conversations that used it go back to the default account.'), ok: t('삭제', 'Delete') })) return
     onRun(() => api.remove(a.id))
     onSaved(t(`「${a.name}」 계정을 제거했습니다`, `Removed "${a.name}"`))
   }
   return (
-    <Row ok={a.login} optional={extra} name={a.name} sub={a.plan} ui={kind === 'codex' ? 'Codex 계정 줄' : 'Claude 계정 줄'}
+    <Row ok={a.login && !mismatch} optional={extra} name={a.name} sub={a.plan ?? (isConsole ? t('API 사용량 청구', 'API usage billing') : undefined)} ui={kind === 'codex' ? 'Codex 계정 줄' : 'Claude 계정 줄'}
       action={extra ? <span className="setup-acts">
-        {(!a.login || a.signing?.error) && !(a.signing && !a.signing.error) && <button className="btn" disabled={busy} onClick={() => onRun(() => api.login(a.id))}>{t('로그인', 'Sign in')}</button>}
+        {(!a.login || mismatch || a.signing?.error) && !(a.signing && !a.signing.error) && <button className="btn" disabled={busy} onClick={() => onRun(() => api.login(a.id))}>{t('로그인', 'Sign in')}</button>}
         <button className="icon-btn" data-tip={t('계정 제거', 'Remove account')} aria-label={t('계정 제거', 'Remove account')} onClick={() => void remove()}>{Icon.trash}</button>
       </span> : <ThisComputerAction kind={kind} onSaved={onSaved} onError={onError} />}>
       {a.email ?? (extra ? t('로그인하지 않았습니다.', 'Not signed in.') : <ThisComputerHint kind={kind} onSaved={onSaved} />)}
       {!extra && a.email && <span className="muted">{kind === 'codex' ? t(' · 터미널의 codex와 같은 계정', ' · Same as codex in the terminal') : t(' · 터미널의 claude와 같은 계정', ' · Same as claude in the terminal')}</span>}
       {uses && <span className="muted acct-uses" data-ui="계정 쓰임">{uses.length ? t(`쓰임: ${uses.join(' · ')}`, `Used for: ${uses.join(' · ')}`) : t('쓰임: 없음', 'Used for: nothing')}</span>}
-      {a.login && <Limits l={a.limits} />}
+      {mismatch && <span className="error-text acct-mismatch" data-ui="콘솔 로그인 어긋남">{t('콘솔이 아니라 Claude 구독으로 로그인되었습니다. 「로그인」을 다시 누르고, 브라우저에서 크레딧이 있는 콘솔 조직을 고르세요.', 'Signed in with a Claude subscription, not the Console. Press Sign in again and pick the Console organization that has the credits in the browser.')}</span>}
+      {a.login && !mismatch && (a.spend ? <SpendBar s={a.spend} {...(a.type === 'console' && { onLimit: (limit: number | null) => onRun(() => api.setLimit(a.id, limit)) })} /> : <Limits l={a.limits} />)}
       {a.signing && !a.signing.error && <span className="ac-acct-signing">
         {' '}{t('브라우저에서 로그인하는 중입니다.', 'Signing in in the browser.')}
         {a.signing.url && <> <a className="a" href={a.signing.url} target="_blank" rel="noreferrer">{t('브라우저가 열리지 않았으면 여기', 'If no browser opened, here')}</a></>}
@@ -176,16 +182,31 @@ function ThisComputerAction({ kind, onSaved, onError }: { kind: AccountKind; onS
     : <span className="muted ap-hint">{t('다른 계정: 터미널에서 claude → /login', 'Switch: run claude → /login in the terminal')}</span>
 }
 
-function AddAccount({ kind, cli, busy, onAdd }: { kind: AccountKind; cli: boolean; busy: boolean; onAdd(name: string): void }) {
+/** 계정 추가: 이름, Claude는 종류(구독 · 콘솔)도 고르고 콘솔이면 월 한도(달러, 비워 두면 나중에) */
+function AddAccount({ kind, cli, busy, onAdd }: { kind: AccountKind; cli: boolean; busy: boolean; onAdd(name: string, type?: 'subscription' | 'console', limit?: number): void }) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
+  const [type, setType] = useState<'subscription' | 'console'>('subscription')
+  const [limit, setLimit] = useState('')
   if (!cli) return <p className="muted setup-row">{kind === 'codex' ? t('이 컴퓨터에 Codex가 없어 계정을 추가하지 못합니다. 위 「이 컴퓨터」 줄에서 먼저 ChatGPT로 연결하세요.', 'Codex is not on this computer, so accounts cannot be added. Connect ChatGPT in the "This computer" row above first.') : t('이 컴퓨터에 Claude Code가 없어 계정을 추가하지 못합니다.', 'Claude Code is not on this computer, so accounts cannot be added.')}</p>
   if (!open) return <div className="setup-row ac-acct-add"><button className="btn" data-ui="계정 추가" onClick={() => setOpen(true)}>{Icon.plus} {t('계정 추가', 'Add account')}</button></div>
-  const add = () => { if (name.trim()) { onAdd(name.trim()); setOpen(false); setName('') } }
+  const n = Number(limit)
+  const limitOk = limit.trim() === '' || (Number.isFinite(n) && n > 0 && n <= 1_000_000)
+  const add = () => {
+    if (!name.trim() || !limitOk) return
+    if (kind === 'claude' && type === 'console') onAdd(name.trim(), 'console', limit.trim() ? n : undefined)
+    else onAdd(name.trim())
+    setOpen(false); setName(''); setLimit(''); setType('subscription')
+  }
   return (
     <div className="setup-row ac-acct-add" data-ui="계정 추가">
-      <input className="input" autoFocus value={name} maxLength={30} placeholder={kind === 'codex' ? t('이름 (예: Plus)', 'Name (e.g. Plus)') : t('이름 (예: Pro)', 'Name (e.g. Pro)')} aria-label={t('계정 이름', 'Account name')} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) add(); if (e.key === 'Escape') setOpen(false) }} />
-      <button className="btn primary" disabled={!name.trim() || busy} onClick={add}>{t('추가하고 로그인', 'Add and sign in')}</button>
+      {kind === 'claude' && <div className="segmented small" role="radiogroup" aria-label={t('계정 종류', 'Account kind')} data-ui="계정 종류">
+        <button role="radio" aria-checked={type === 'subscription'} className={type === 'subscription' ? 'on' : ''} onClick={() => setType('subscription')}>{t('Claude 구독', 'Claude subscription')}</button>
+        <button role="radio" aria-checked={type === 'console'} className={type === 'console' ? 'on' : ''} onClick={() => setType('console')}>{t('콘솔 (API 사용량 청구)', 'Console (API usage billing)')}</button>
+      </div>}
+      <input className="input" autoFocus value={name} maxLength={30} placeholder={kind === 'codex' ? t('이름 (예: Plus)', 'Name (e.g. Plus)') : type === 'console' ? t('이름 (예: 콘솔)', 'Name (e.g. Console)') : t('이름 (예: Pro)', 'Name (e.g. Pro)')} aria-label={t('계정 이름', 'Account name')} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) add(); if (e.key === 'Escape') setOpen(false) }} />
+      {kind === 'claude' && type === 'console' && <input className="input acct-add-limit" inputMode="decimal" value={limit} placeholder={t('월 한도 $ (예: 500)', 'Monthly limit $ (e.g. 500)')} aria-label={t('월 한도 (달러, 콘솔에 건 한도와 같게)', 'Monthly limit (USD, same as on the Console)')} onChange={(e) => setLimit(e.target.value)} />}
+      <button className="btn primary" disabled={!name.trim() || !limitOk || busy} onClick={add}>{t('추가하고 로그인', 'Add and sign in')}</button>
       <button className="btn" onClick={() => setOpen(false)}>{t('취소', 'Cancel')}</button>
     </div>
   )

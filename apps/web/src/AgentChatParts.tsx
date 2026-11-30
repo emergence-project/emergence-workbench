@@ -54,7 +54,10 @@ export function Delta({ added, removed }: { added: number; removed: number }) {
 }
 
 /** Claude Code가 주는 비용은 쓴 토큰을 API 요금으로 친 값이다. 구독 로그인이면 따로 청구되지 않는다 */
-export const costName = (usd: number) => t(`API 가격으로 약 $${usd.toFixed(2)} (구독 로그인이면 청구되지 않음)`, `About $${usd.toFixed(2)} at API prices (not billed on a subscription login)`)
+/** 대화 비용의 툴팁. billed = 콘솔 계정(API 사용량 청구, 11/30)의 대화: 실제로 청구된다 */
+export const costName = (usd: number, billed = false) => billed
+  ? t(`API로 청구됨 · 약 $${usd.toFixed(2)} (추정, 정확한 값은 콘솔)`, `Billed to the API · about $${usd.toFixed(2)} (estimate; the Console has the exact amount)`)
+  : t(`API 가격으로 약 $${usd.toFixed(2)} (구독 로그인이면 청구되지 않음)`, `About $${usd.toFixed(2)} at API prices (not billed on a subscription login)`)
 
 /** 글 복사 (내 지시 · 에이전트 글 · 계획). 누르면 잠깐 체크 */
 export function CopyButton({ text }: { text: string }) {

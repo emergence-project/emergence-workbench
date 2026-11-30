@@ -4,6 +4,7 @@ import { accountApi } from './api'
 import { useAgentKinds } from './AgentPick'
 import { AiKeyAccounts } from './AiKeySettings'
 import { ClaudeAccountsSettings, DEFAULT_ACCOUNT, useAgentAccounts } from './ClaudeAccountsSettings'
+import { spendHigh } from './ConsoleSpend'
 import { t } from './i18n'
 import { qk } from './queries'
 import { useMe, usePeople } from './network/people'
@@ -49,11 +50,13 @@ export function AccountRailIcon() {
   const gh = account?.github
   const name = gh?.name || me?.name || gh?.login || ''
   const letters = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')
+  // 콘솔 계정이 적은 월 한도의 80%를 넘음 (11/30): 사용자가 볼 것이라 주황 점
+  const spendy = !!claude?.accounts.some(spendHigh)
   const broken = !!account?.sync?.error || [claude, codex].some((k) => k?.accounts.some((a) => a.id !== DEFAULT_ACCOUNT && !a.login && !a.signing)) || (!!here?.installed && here.login === false)
   return (
     <span className="rail-account">
       {gh?.avatar ? <img src={gh.avatar} alt="" /> : <span className="rail-account-letters">{letters || '?'}</span>}
-      {broken && <span className="rail-account-dot" data-ui="계정 끊김 점" />}
+      {broken ? <span className="rail-account-dot" data-ui="계정 끊김 점" /> : spendy && <span className="rail-account-dot turn" data-ui="콘솔 한도 점" />}
     </span>
   )
 }

@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-export interface Account { email?: string; plan?: string }
+export interface Account { email?: string; plan?: string; billing?: 'console' | 'subscription' }
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v)) : {})
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
@@ -24,7 +24,21 @@ export function claudeAccount(home = os.homedir(), dir = process.env.CLAUDE_CONF
   const cred = obj(readJson(path.join(dir ?? path.join(home, '.claude'), '.credentials.json')).claudeAiOauth)
   const email = str(acct.emailAddress)
   const plan = planName(str(cred.subscriptionType))
-  return { ...(email && { email }), ...(plan && { plan }) }
+  const billing = email ? claudeBilling(acct) : undefined
+  return { ...(email && { email }), ...(plan && { plan }), ...(billing && { billing }) }
+}
+
+/**
+ * 로그인한 것이 무엇으로 청구되나 (11/30 맥 시험, `claude auth login --console` · `--claudeai`로 로그인한 계정 폴더의 oauthAccount):
+ * 구독 로그인은 organizationType이 claude_max · claude_pro 같은 claude_… 이고 billingType이 stripe_subscription,
+ * 콘솔 로그인(로그인이 만든 API 키, `claude auth status`의 authMethod api_key)은 organizationType이 없고 billingType이 prepaid 같은 API 청구였다. 모르면 undefined
+ */
+export function claudeBilling(acct: Record<string, unknown>): 'console' | 'subscription' | undefined {
+  const org = str(acct.organizationType)
+  const bill = str(acct.billingType)
+  if ((org && /^claude_/.test(org)) || bill === 'stripe_subscription') return 'subscription'
+  if (!org && bill) return 'console'
+  return undefined
 }
 
 /** JWT 가운데 토막(payload)을 읽는다. 서명은 보지 않는다(보이기만 하므로) */

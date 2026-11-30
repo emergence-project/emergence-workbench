@@ -18,6 +18,7 @@ import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
 import { applyJob, askOnJob, endJobs } from './agentJobs.js'
 import { AgentChatsBase, type Answer, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, wireOf } from './agentChatsBase.js'
+import { apiLimitNotice } from './agentApiLimit.js'
 
 /** 차례 하나 돌리기와 끝난 뒤 처리 (agentChats.ts에서 나눔) */
 export abstract class AgentChatsRun extends AgentChatsBase {
@@ -237,7 +238,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
           // 다음 지시의 되돌릴 자리
           if (app?.snapshot) c.snap = await app.snapshot(p.repo).catch(() => c.snap)
           touched = new Set()
-          this.push(c, { kind: 'result', at: now(), ok: e.ok, ...(e.cost !== undefined && { cost: e.cost }), ...(e.seconds !== undefined && { seconds: e.seconds }), ...(e.tokens && { tokens: e.tokens }), ...(e.context && { context: e.context }) })
+          this.push(c, { kind: 'result', at: now(), ok: e.ok, ...(e.cost !== undefined && { cost: e.cost }), ...(e.spent !== undefined && { spent: e.spent }), ...(e.seconds !== undefined && { seconds: e.seconds }), ...(e.tokens && { tokens: e.tokens }), ...(e.context && { context: e.context }) })
           // 멈춤으로 끊긴 차례: 오류가 아니다. 에이전트는 열어 두어 다음 지시가 맥락을 이어 간다
           if (session.stopping) { session.stopping = false; this.turnEnd(c, session, 'stopped'); continue }
           if (!e.ok && e.error) this.push(c, { kind: 'error', at: now(), text: e.error.slice(0, MAX_TEXT) })
@@ -251,7 +252,8 @@ export abstract class AgentChatsRun extends AgentChatsBase {
       if (abort.signal.aborted) ended = 'stopped'
       else {
         ended = 'error'
-        c.items.push({ kind: 'error', at: now(), text: (e instanceof Error ? e.message : String(e)).slice(0, MAX_TEXT), crash: true }) // 프로세스가 비정상으로 끝남: 중앙이 알린다 (agentCrash.ts)
+        const msg = e instanceof Error ? e.message : String(e)
+        c.items.push({ kind: 'error', at: now(), text: (apiLimitNotice(msg) ?? msg).slice(0, MAX_TEXT), crash: true }) // 프로세스가 비정상으로 끝남: 중앙이 알린다 (agentCrash.ts)
       }
     } finally {
       if (limit) clearTimeout(limit)

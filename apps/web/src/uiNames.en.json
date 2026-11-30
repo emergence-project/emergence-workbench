@@ -1349,5 +1349,12 @@
   "컨텍스트 보기": "See context",
   "길어짐 띠 닫기": "Close the long-conversation band",
   "컨텍스트": "Context",
-  "요약 횟수": "Summary count"
+  "요약 횟수": "Summary count",
+  "콘솔 지출": "Console spend",
+  "월 한도 수정": "Edit monthly limit",
+  "콘솔에서 보기": "Open in Console",
+  "콘솔 로그인 어긋남": "Console sign-in mismatch",
+  "계정 종류": "Account kind",
+  "콘솔 한도 점": "Console limit dot",
+  "대화 비용": "Conversation cost"
 }

@@ -12,6 +12,9 @@
  * - Codex도 같은 방식 (11/20 시안 4절): codex-accounts/<id>/를 CODEX_HOME으로, 로그인은 `codex login`(브라우저에서 끝남, 코드 없음).
  *   대화를 다른 계정으로 옮기면 그 세션의 rollout 파일을 새 폴더로 복사한다. 처음 더할 때 이 컴퓨터의 config.toml(모델 등 설정)을 복사해 둔다.
  * - 계정 줄마다 5시간 · 이번 주 한도 (agentLimits.ts): 그 에이전트가 남긴 마지막 사용 정보. 못 읽으면 없음.
+ * - 콘솔 계정 (11/30 API 키 1단계, 사용자 선택 (라)): 더할 때 「콘솔 (API 사용량 청구)」을 고르면 `claude auth login --console`로 로그인한다.
+ *   키는 로그인이 만들고 Claude Code가 그 폴더(맥은 키체인)에 두므로 앱은 키를 받거나 저장하지 않는다. 5시간 · 주간 한도가 없어서
+ *   대신 이번 달 추정 지출(agentSpend.ts)과 사용자가 적은 월 한도(달러)를 보인다. 구독 조직으로 로그인됐는지는 billing으로 알린다.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import crypto from 'node:crypto'
@@ -23,12 +26,15 @@ import { ACCOUNT_ROLES, DEFAULT_ACCOUNT, type AccountRole, type ClaudeAccountRow
 import { claudeAccount, codexAccount, type Account } from './agentAccounts.js'
 import type { UsageRow } from '@rw/core/contract/agentChats'
 import { claudeLimits, codexLimits, saveClaudeLimits, type Limits } from './agentLimits.js'
+import { claudeSpend } from './agentSpend.js'
 import { claudeEnv, claudeExecutable, setClaudeBaseDir } from './ask.js'
 import { codexBin } from './codexCli.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
-interface Saved { accounts: { id: string; name: string }[]; roles: Partial<Record<AccountRole, string>>; base?: string }
+/** type console = 콘솔 계정(API 사용량 청구), limit = 사용자가 적은 월 한도(달러, 콘솔 계정만) */
+interface SavedAccount { id: string; name: string; type?: 'console'; limit?: number }
+interface Saved { accounts: SavedAccount[]; roles: Partial<Record<AccountRole, string>>; base?: string }
 
 /** 로그인 명령에 쓸 claude: 이 컴퓨터에 깐 것, 없으면 Agent SDK에 든 것 */
 export function claudeCli(resolve: (id: string) => string = createRequire(import.meta.url).resolve): string | undefined {
@@ -91,14 +97,15 @@ interface KindSpec {
   name: string; file: string; folder: string; envVar: 'CLAUDE_CONFIG_DIR' | 'CODEX_HOME'
   defaultDir(home?: string): string
   read(home: string, dir: string | undefined): Account
-  login: string[]; logout: string[]
+  /** 로그인 명령. console = 콘솔 계정 */
+  login(isConsole: boolean): string[]; logout: string[]
   move(from: string, to: string, sessionId: string): boolean
   limits(dir: string): Limits | undefined
 }
 const codexDefaultDir = (home = os.homedir()) => process.env.CODEX_HOME || path.join(home, '.codex')
 const KINDS: Record<AccountKind, KindSpec> = {
-  claude: { name: 'Claude Code', file: 'claude-accounts.json', folder: 'claude-accounts', envVar: 'CLAUDE_CONFIG_DIR', defaultDir: (h) => defaultClaudeDir(h), read: (h, d) => claudeAccount(h, d), login: ['auth', 'login', '--claudeai'], logout: ['auth', 'logout'], move: moveSession, limits: claudeLimits },
-  codex: { name: 'Codex', file: 'codex-accounts.json', folder: 'codex-accounts', envVar: 'CODEX_HOME', defaultDir: codexDefaultDir, read: (h, d) => codexAccount(h, d ?? codexDefaultDir(h)), login: ['login'], logout: ['logout'], move: moveCodexSession, limits: codexLimits },
+  claude: { name: 'Claude Code', file: 'claude-accounts.json', folder: 'claude-accounts', envVar: 'CLAUDE_CONFIG_DIR', defaultDir: (h) => defaultClaudeDir(h), read: (h, d) => claudeAccount(h, d), login: (isConsole) => ['auth', 'login', isConsole ? '--console' : '--claudeai'], logout: ['auth', 'logout'], move: moveSession, limits: claudeLimits },
+  codex: { name: 'Codex', file: 'codex-accounts.json', folder: 'codex-accounts', envVar: 'CODEX_HOME', defaultDir: codexDefaultDir, read: (h, d) => codexAccount(h, d ?? codexDefaultDir(h)), login: () => ['login'], logout: ['logout'], move: moveCodexSession, limits: codexLimits },
 }
 
 /** 로그인 출력에서 브라우저 주소 */
@@ -122,7 +129,10 @@ export class ClaudeAccounts {
     const o = v && typeof v === 'object' ? Object.fromEntries(Object.entries(v)) : {}
     const accounts = (Array.isArray(o.accounts) ? o.accounts : []).flatMap((a: unknown) => {
       const x = a && typeof a === 'object' ? Object.fromEntries(Object.entries(a)) : {}
-      return typeof x.id === 'string' && /^a[0-9a-f]{6}$/.test(x.id) && typeof x.name === 'string' ? [{ id: x.id, name: x.name }] : []
+      if (typeof x.id !== 'string' || !/^a[0-9a-f]{6}$/.test(x.id) || typeof x.name !== 'string') return []
+      const isConsole = x.type === 'console'
+      const limit = isConsole && typeof x.limit === 'number' && Number.isFinite(x.limit) && x.limit > 0 ? x.limit : undefined
+      return [{ id: x.id, name: x.name, ...(isConsole && { type: 'console' as const }), ...(limit !== undefined && { limit }) }]
     })
     const r = o.roles && typeof o.roles === 'object' ? Object.fromEntries(Object.entries(o.roles)) : {}
     const roles: Saved['roles'] = {}
@@ -170,15 +180,20 @@ export class ClaudeAccounts {
 
   state(): State {
     const v = this.read()
-    const row = (id: string, name: string, dir: string | undefined): ClaudeAccountRow => {
+    const row = (id: string, name: string, dir: string | undefined, saved?: SavedAccount): ClaudeAccountRow => {
       const a = this.spec.read(this.home, dir)
       const s = this.signing.get(id)
-      const limits = a.email ? this.spec.limits(dir ?? this.spec.defaultDir(this.opts.home)) : undefined
-      return { id, name, ...a, login: !!a.email, ...(limits && { limits }), ...(s && { signing: { ...(s.url && { url: s.url }), ...(s.error && { error: s.error }) } }) }
+      const home = dir ?? this.spec.defaultDir(this.opts.home)
+      // 콘솔 계정은 5시간 · 주간 한도가 없다: 대신 이번 달 추정 지출과 적은 월 한도
+      // 로그인이 콘솔이면 콘솔. 콘솔로 더했어도 구독으로 로그인됐으면 구독으로 본다(줄은 어긋남을 알리고, 대화는 「API로 청구됨」이 아님)
+      const isConsole = this.kind === 'claude' && (a.billing === 'console' || (saved?.type === 'console' && a.billing !== 'subscription'))
+      const limits = a.email && !isConsole ? this.spec.limits(home) : undefined
+      const spend = isConsole ? { ...claudeSpend(home), ...(saved?.limit !== undefined && { limit: saved.limit }) } : undefined
+      return { id, name, ...a, login: !!a.email, ...(saved?.type && { type: saved.type }), ...(limits && { limits }), ...(spend && { spend }), ...(s && { signing: { ...(s.url && { url: s.url }), ...(s.error && { error: s.error }) } }) }
     }
     return {
       kind: this.kind,
-      accounts: [row(DEFAULT_ACCOUNT, t('이 컴퓨터', 'This computer'), undefined), ...v.accounts.map((a) => row(a.id, a.name, this.dirOf(a.id)))],
+      accounts: [row(DEFAULT_ACCOUNT, t('이 컴퓨터', 'This computer'), undefined), ...v.accounts.map((a) => row(a.id, a.name, this.dirOf(a.id), a))],
       base: this.base() ?? DEFAULT_ACCOUNT,
       roles: Object.fromEntries(ACCOUNT_ROLES.map((r) => [r, this.forRole(r) ?? DEFAULT_ACCOUNT])),
       cli: !!this.cli(),
@@ -216,7 +231,7 @@ export class ClaudeAccounts {
   refreshLimits(read: ((env: Record<string, string>) => Promise<Limits | undefined>) | undefined, filled?: () => void, every = 30 * 60_000, now = () => Date.now()): boolean {
     if (!read || this.kind !== 'claude' || this.refreshing || this.closing) return false
     const t0 = now()
-    const due = this.state().accounts.filter((a) => a.login && (!a.limits || t0 - Date.parse(a.limits.at) > every) && (this.nextTry.get(a.id)?.at ?? -Infinity) <= t0)
+    const due = this.state().accounts.filter((a) => a.login && !a.spend && (!a.limits || t0 - Date.parse(a.limits.at) > every) && (this.nextTry.get(a.id)?.at ?? -Infinity) <= t0)
     if (!due.length) return false
     const one = async (id: string): Promise<boolean> => {
       const dir = this.dirOf(id) ?? this.spec.defaultDir(this.opts.home)
@@ -243,12 +258,16 @@ export class ClaudeAccounts {
     return true
   }
 
-  /** 계정을 더하고 로그인을 시작한다. 처음 더한 계정은 중앙 · 피드백 답변에 쓴다 (11/16 사용자 선택) */
-  add(name: string): State {
+  /**
+   * 계정을 더하고 로그인을 시작한다. 처음 더한 계정은 중앙 · 피드백 답변에 쓴다 (11/16 사용자 선택).
+   * type console = 콘솔 계정(Claude만, `claude auth login --console`), limit = 월 한도(달러)
+   */
+  add(name: string, type: 'subscription' | 'console' = 'subscription', limit?: number): State {
     if (!this.cli()) throw new WorkbenchError(409, t(`이 컴퓨터에 ${this.spec.name}가 없어 계정을 더하지 못합니다`, `${this.spec.name} is not on this computer, so an account cannot be added`))
     const v = this.read()
     const id = `a${crypto.randomBytes(3).toString('hex')}`
-    v.accounts.push({ id, name: name.trim() })
+    const isConsole = type === 'console' && this.kind === 'claude'
+    v.accounts.push({ id, name: name.trim(), ...(isConsole && { type: 'console' as const }), ...(isConsole && limit !== undefined && { limit }) })
     if (v.accounts.length === 1) { v.roles.central ??= id; v.roles.feedback ??= id }
     this.save(v)
     // Codex: 이 컴퓨터의 설정(모델 · 생각 깊이 등)을 새 계정 폴더에도 (로그인 정보 auth.json은 복사하지 않는다)
@@ -265,7 +284,8 @@ export class ClaudeAccounts {
     if (!cli) throw new WorkbenchError(409, t(`이 컴퓨터에 ${this.spec.name}가 없습니다`, `${this.spec.name} is not on this computer`))
     this.signing.get(id)?.proc.kill()
     fs.mkdirSync(dir, { recursive: true })
-    const proc = spawn(cli, this.spec.login, { env: { ...claudeEnv(), [this.spec.envVar]: dir }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+    const isConsole = this.read().accounts.find((a) => a.id === id)?.type === 'console'
+    const proc = spawn(cli, this.spec.login(isConsole), { env: { ...claudeEnv(), [this.spec.envVar]: dir }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     const s: { proc: ChildProcess; url?: string; error?: string } = { proc }
     this.signing.set(id, s)
     let out = ''
@@ -288,6 +308,18 @@ export class ClaudeAccounts {
     const s = this.signing.get(id)
     if (!s || s.proc.exitCode !== null || !s.proc.stdin) throw new WorkbenchError(409, t('로그인 중이 아닙니다. 「로그인」을 다시 누르세요', 'Not signing in. Press Sign in again'))
     s.proc.stdin.write(`${code.trim()}\n`)
+    return this.state()
+  }
+
+  /** 콘솔 계정의 월 한도(달러)를 적는다. null = 지움 */
+  setLimit(id: string, limit: number | null): State {
+    const v = this.read()
+    const a = v.accounts.find((x) => x.id === id)
+    if (!a) throw new WorkbenchError(404, t('없는 계정입니다', 'No such account'))
+    if (a.type !== 'console') throw new WorkbenchError(400, t('월 한도는 콘솔 계정에만 적습니다', 'Only Console accounts have a monthly limit'))
+    if (limit === null) delete a.limit
+    else a.limit = limit
+    this.save(v)
     return this.state()
   }
 

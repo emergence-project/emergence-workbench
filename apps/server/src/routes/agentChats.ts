@@ -14,6 +14,7 @@ import { registerChatOutside } from './agentChatOutside.js'
 import { registerClaudeAccounts } from './claudeAccounts.js'
 import { ClaudeAccounts } from '../claudeAccounts.js'
 import { setLimitsFile } from '../agentLimits.js'
+import { setSpendFile } from '../agentSpend.js'
 import { chatExtras } from '../agentExtras.js'
 import type { AppWork } from '../appWorktree.js'
 import { claudeAgentRunner } from '../agentRunner.js'
@@ -93,6 +94,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // Codex 계정 여럿 (11/20 시안 4절) · 계정마다 한도 (agentLimits.ts: Claude는 대화가 보낸 값을 설정 폴더에 적어 둔다)
   const codexAccounts = new ClaudeAccounts(registry.configDir, { ...fake, kind: 'codex' })
   if (!runner) setLimitsFile(path.join(registry.configDir, 'agent-limits.json'))
+  if (!runner) setSpendFile(path.join(registry.configDir, 'agent-spend.json'))
   // 실제 맥: 상한은 이 컴퓨터 크기로, 그 안에서는 남은 메모리로 연다 (예제 · 시험은 고정 CHAT_LIMIT)
   const gauge = runner ? undefined : new MemoryGauge()
   const cap = runner ? CHAT_LIMIT : chatCap()

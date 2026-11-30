@@ -21,7 +21,8 @@ import { AgentChip, effortsOf, familyName, familyOf, isClaude, useModels } from 
 import { paneTabIn, paneTabsFor } from './agentPaneTab'
 import { EFFORT_NAME, effortLabel } from './ChatComposer'
 import { costName, useChat } from './AgentChats'
-import { tokensName } from './agentTokens'
+import { SpendBar } from './ConsoleSpend'
+import { costOf, tokensName } from './agentTokens'
 
 /** 요약하는 선(없으면 컨텍스트 창)의 이만큼 차면 곧 요약된다고 알린다 */
 const COMPACT_HINT = 0.8
@@ -48,7 +49,8 @@ export function ChatBasic({ chat }: { chat: Chat }) {
         {chat.pr && <><dt>PR</dt><dd className="ac-info-out"><a className="a" data-ui="대화 PR" href={chat.pr.url} target="_blank" rel="noreferrer">#{chat.pr.number}</a>
           <a className="icon-btn sm" data-ui="PR GitHub에서 열기" data-tip={t('GitHub에서 열기', 'Open on GitHub')} aria-label={t(`GitHub에서 열기 — PR #${chat.pr.number}`, `Open PR #${chat.pr.number} on GitHub`)} href={chat.pr.url} target="_blank" rel="noreferrer">{Icon.external}</a></dd></>}
         <dt>{t('컴퓨터', 'Computer')}</dt><dd>{chat.machine ?? t('이 컴퓨터', 'This computer')}</dd>
-        {account && <><dt>{t('계정', 'Account')}</dt><dd data-ui="대화 계정" title={[account.email, account.plan].filter(Boolean).join(' · ') || undefined}>{account.name}</dd></>}
+        {account && <><dt>{t('계정', 'Account')}</dt><dd data-ui="대화 계정" title={[account.email, account.plan].filter(Boolean).join(' · ') || undefined}>{account.name}{account.spend && <span className="muted"> · {t('API 사용량 청구', 'API usage billing')}</span>}</dd></>}
+        {account?.spend && <><dt>{t('콘솔 지출', 'Console spend')}</dt><dd><SpendBar s={account.spend} /></dd></>}
         <dt>{t('시작', 'Started')}</dt><dd>{when(chat.created)} <span className="muted">· {t('마지막', 'last')} {when(chat.updated)}</span></dd>
         {chat.branch && <><dt>{t('작업 폴더', 'Work folder')}</dt><dd className="ac-info-out"><span className="mono ac-file" title={chat.branch}>{chat.branch}</span>{here && <>
           <button className="icon-btn sm" data-ui="작업 폴더 Finder에서 보기" data-tip={revealLabel()} aria-label={revealLabel()} onClick={() => outside(() => agentChatsApi.reveal(chat.id))}>{Icon.reveal}</button>
@@ -72,8 +74,9 @@ export function ChatUsage({ chat }: { chat: Chat }) {
   const models = useModels(chat.agent)
   const ref = useRef<HTMLElement>(null)
   useTakeSection(CONTEXT_SECTION, () => ref.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  const billed = !!useChatAccount(chat)?.spend
   const results = chat.items.filter((i): i is Extract<ChatItem, { kind: 'result' }> => i.kind === 'result')
-  const cost = results.reduce((s, r) => s + (r.cost ?? 0), 0)
+  const cost = costOf(results)
   const secs = results.reduce((s, r) => s + (r.seconds ?? 0), 0)
   const tokens = results.reduce((s, r) => s + (r.tokens ? r.tokens.in + r.tokens.out : 0), 0)
   const context = [...results].reverse().find((r) => r.context)?.context
@@ -93,7 +96,7 @@ export function ChatUsage({ chat }: { chat: Chat }) {
       {context && share >= COMPACT_HINT && isClaude(chat.agent) && <span className="muted ac-hint">{context.compactAt ? t('곧 앞 내용을 자동으로 요약합니다. 나눌 만한 곳이면 /compact로 먼저 요약할 수 있습니다', 'Earlier turns will be summarized soon. At a good break, /compact summarizes them now') : t('컨텍스트가 많이 찼습니다. /compact로 앞 내용을 요약할 수 있습니다', 'The context window is nearly full. /compact summarizes earlier turns')}</span>}
       {chat.rid === CENTRAL_RID && !chat.machine && !chat.archived && <div className="ac-fresh-row"><FreshStartButton chat={chat} /></div>}
       <dl className="ac-info-list">
-        <dt>{t('사용 토큰', 'Tokens used')}</dt><dd>{tokens > 0 ? `${tokensName(tokens)} (${t(`차례 ${results.length}번`, `${results.length} turn${results.length > 1 ? 's' : ''}`)})` : t('아직 없음', 'None yet')}{cost > 0 && <span className="muted" title={costName(cost)}> · {t(`API 가격 약 $${cost.toFixed(2)}`, `about $${cost.toFixed(2)} at API prices`)}</span>}</dd>
+        <dt>{t('사용 토큰', 'Tokens used')}</dt><dd>{tokens > 0 ? `${tokensName(tokens)} (${t(`차례 ${results.length}번`, `${results.length} turn${results.length > 1 ? 's' : ''}`)})` : t('아직 없음', 'None yet')}{cost > 0 && <span className="muted" data-ui="대화 비용" title={costName(cost, billed)}> · {billed ? t(`API로 청구됨 · 약 $${cost.toFixed(2)}`, `billed to the API · about $${cost.toFixed(2)}`) : t(`API 가격 약 $${cost.toFixed(2)}`, `about $${cost.toFixed(2)} at API prices`)}</span>}</dd>
         {secs > 0 && <><dt>{t('일한 시간', 'Time worked')}</dt><dd>{secondsName(secs)}</dd></>}
       </dl>
     </section>

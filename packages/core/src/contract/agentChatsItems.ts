@@ -150,7 +150,8 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * 차례 끝. cost = 쓴 토큰을 API 요금으로 친 값(구독 로그인이면 청구되지 않음), tokens = 이 차례에 넣고(in, 캐시 포함) 낸(out) 토큰,
    * context = 마지막 요청의 맥락 크기와 그 모델의 맥락 창
    */
-  z.object({ kind: z.literal('result'), at: z.string(), ok: z.boolean(), cost: z.number().optional(), seconds: z.number().optional(), tokens: z.object({ in: z.number(), out: z.number() }).strict().optional(), context: z.object({ used: z.number(), window: z.number(), compactAt: z.number().optional() }).strict().optional() }).strict(),
+  // cost = SDK total_cost_usd (그 에이전트를 연 뒤의 누적), spent = 이 차례에 늘어난 몫 (11/30, 서버 agentSpend.ts)
+  z.object({ kind: z.literal('result'), at: z.string(), ok: z.boolean(), cost: z.number().optional(), spent: z.number().optional(), seconds: z.number().optional(), tokens: z.object({ in: z.number(), out: z.number() }).strict().optional(), context: z.object({ used: z.number(), window: z.number(), compactAt: z.number().optional() }).strict().optional() }).strict(),
   /**
    * 앱이 다시 켜지며 끊긴 명령 (11/30 피드백 「앱 다시 시작 · 반영 대기」): 돌던 차례의 끝에 결과 없이 남은 명령 하나에 한 줄.
    * tool = 도구(Bash · app_submit …), command = 명령 머리. 결과는 모른다 (agentInterrupted.ts)

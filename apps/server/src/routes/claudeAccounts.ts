@@ -23,8 +23,11 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
     { five: { used: 34, resetsAt: '2026-10-21T14:00:00.000Z' }, week: { used: 62, resetsAt: '2026-10-24T00:00:00.000Z' }, at: '2026-10-21T10:00:00.000Z' },
     { five: { used: 86, resetsAt: '2026-10-21T13:00:00.000Z' }, week: { used: 41, resetsAt: '2026-10-25T00:00:00.000Z' }, at: '2026-10-21T10:00:00.000Z' },
   ]
+  // 콘솔 계정 예 (11/30): 이번 달 추정 12.40달러 / 적은 한도
   const shown = (s: C.ClaudeAccounts): C.ClaudeAccounts => sample
-    ? { ...s, accounts: s.accounts.map(({ email: _e, plan: _p, limits: _l, ...a }, i) => ({ ...a, login: true, email: i ? `name${i + 1}@example.com` : 'name@example.com', plan: s.kind === 'codex' ? 'Plus' : i ? 'Pro' : 'Max', ...(LIMITS[i] && { limits: LIMITS[i] }) })) }
+    ? { ...s, accounts: s.accounts.map(({ email: _e, plan: _p, limits: _l, billing: _b, spend, ...a }, i) => a.type === 'console'
+      ? { ...a, login: true, email: 'console@example.com', billing: 'console' as const, spend: { month: '2026-10', usd: 12.4, ...(spend?.limit !== undefined && { limit: spend.limit }) } }
+      : { ...a, login: true, email: i ? `name${i + 1}@example.com` : 'name@example.com', plan: s.kind === 'codex' ? 'Plus' : i ? 'Pro' : 'Max', ...(LIMITS[i] && { limits: LIMITS[i] }) }) }
     : s
   // 서버 › 기기에 올릴 로그인한 계정 (이름 · 요금제만, devices.ts)
   if (!sample) setDeviceAccounts(accounts.kind, () => accounts.state().accounts.filter((a) => a.login).map((a) => ({ kind: accounts.kind, ...(a.id !== C.DEFAULT_ACCOUNT && { name: a.name }), ...(a.plan && { plan: a.plan }) })))
@@ -36,7 +39,12 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
     return shown(accounts.state())
   })
   /** 계정을 더하고 로그인을 시작한다 (브라우저가 열린다) */
-  app.post(base, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => shown(accounts.add(parseBody(C.AddAccountBody, req.body).name)))
+  app.post(base, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => {
+    const b = parseBody(C.AddAccountBody, req.body)
+    return shown(accounts.add(b.name, b.type, b.limit))
+  })
+  /** 콘솔 계정의 월 한도 (달러, null = 지움) */
+  app.post<{ Params: { id: string } }>(`${base}/:id/limit`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => shown(accounts.setLimit(req.params.id, parseBody(C.SpendLimitBody, req.body).limit)))
   app.post<{ Params: { id: string } }>(`${base}/:id/login`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => shown(accounts.login(req.params.id)))
   /** 브라우저가 코드를 보여 주면 그 코드를 넘긴다 */
   app.post<{ Params: { id: string } }>(`${base}/:id/code`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => shown(accounts.code(req.params.id, parseBody(C.AccountCodeBody, req.body).code)))
