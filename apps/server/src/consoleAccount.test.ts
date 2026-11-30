@@ -5,7 +5,7 @@ import path from 'node:path'
 import Fastify from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import { claudeBilling } from './agentAccounts.js'
-import { apiLimitNotice } from './agentApiLimit.js'
+import { apiLimitKind, apiLimitNotice } from './agentApiLimit.js'
 import { eventsOf } from './agentRunner.js'
 import { claudeSpend, monthOf, noteClaudeSpend, setSpendFile } from './agentSpend.js'
 import { ClaudeAccounts } from './claudeAccounts.js'
@@ -167,17 +167,33 @@ describe('콘솔 계정 더하기', () => {
 })
 
 describe('콘솔 한도 오류', () => {
-  it('지출 한도 · 크레딧 오류는 무엇을 할지 적은 안내로, 구독 한도 · 다른 오류는 그대로', () => {
-    expect(apiLimitNotice('API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"You have reached your specified API usage limits. You will regain access on 2026-12-01 at 00:00 UTC."}}')).toMatch(/지출 한도|spend limit/)
-    expect(apiLimitNotice('Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.')).toMatch(/크레딧|credit/)
-    expect(apiLimitNotice('Claude AI usage limit reached|1764500000')).toBeUndefined()
-    expect(apiLimitNotice("You've hit your limit · resets 3pm")).toBeUndefined()
-    expect(apiLimitNotice('Network error')).toBeUndefined()
+  const ORG = 'API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"You have reached your specified API usage limits. You will regain access on 2026-12-01 at 00:00 UTC."}}'
+  const WORKSPACE = 'API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"You have reached your specified workspace API usage limits. You will regain access on 2026-12-01 at 00:00 UTC."}}'
+  const TIER = 'API Error: 429 {"type":"error","error":{"type":"rate_limit_error","message":"Monthly spend cap reached.","details":{"error_code":"enforced_spend_limit_reached"}}}'
+  const CREDIT = 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.'
+
+  it('조직 · 워크스페이스 한도, 등급 상한, 크레딧 소진을 가르고, 구독 한도 · 다른 오류는 잡지 않는다', () => {
+    expect([ORG, WORKSPACE, TIER, CREDIT].map(apiLimitKind)).toEqual(['org', 'workspace', 'tier', 'credit'])
+    expect(apiLimitNotice(ORG)).toMatch(/조직 월 지출 한도/)
+    expect(apiLimitNotice(WORKSPACE)).toMatch(/워크스페이스 한도/)
+    expect(apiLimitNotice(TIER)).toMatch(/등급의 월 지출 상한/)
+    expect(apiLimitNotice(CREDIT)).toMatch(/크레딧이 다 되어/)
+    for (const e of ['Claude AI usage limit reached|1764500000', "You've hit your limit · resets 3pm", 'Network error']) expect(apiLimitNotice(e), e).toBeUndefined()
   })
 
-  it('차례 결과의 오류에 안내를 담고, 원래 오류 첫 줄을 괄호로 남긴다', () => {
-    const [e] = eventsOf({ type: 'result', subtype: 'success', is_error: true, result: 'Your credit balance is too low to access the Anthropic API.' })
+  // 11/30 사용자 「설정 언어 따라 뜨게」: 한국어면 영어 원문을 붙이지 않고, 영어면 원문 첫 줄을 괄호로
+  it('설정 언어를 따른다: 한국어는 안내만, 영어는 안내와 원문 첫 줄', () => {
+    expect(apiLimitNotice(WORKSPACE)).not.toMatch(/specified workspace/)
+    const before = process.env.RW_LANG
+    process.env.RW_LANG = 'en'
+    try {
+      expect(apiLimitNotice(WORKSPACE)).toMatch(/^Stopped: the Console workspace monthly spend limit was reached[\s\S]*\n\(API Error: 400/)
+    } finally { process.env.RW_LANG = before }
+  })
+
+  it('차례 결과의 오류에 안내를 담는다', () => {
+    const [e] = eventsOf({ type: 'result', subtype: 'success', is_error: true, result: CREDIT })
     expect(e).toMatchObject({ type: 'result', ok: false })
-    expect(e && 'error' in e && e.error).toMatch(/\(Your credit balance is too low/)
+    expect(e && 'error' in e && e.error).toMatch(/크레딧이 다 되어/)
   })
 })
