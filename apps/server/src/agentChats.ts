@@ -30,9 +30,9 @@ export { Inbox } from './agentInbox.js'
 export * from './agentPolicy.js'
 import { clip, withAlso } from './agentPolicy.js'
 export * from './agentPrompts.js'
-import { promptFor, promptOf, recordDraftPrompt, sidePrompt } from './agentPrompts.js'
+import { CC_COMMAND, promptFor, promptOf, recordDraftPrompt, sidePrompt } from './agentPrompts.js'
 import { nudgedLast } from './agentCentralDigest.js'
-import { answerMockup, cancelMockupDelivery, closeMockups, undeliverDropped } from './agentMockupAsk.js'
+import { answerMockup, cancelMockupDelivery, closeMockups, deliverAfterCommand, takeMockupAnswers, undeliverDropped } from './agentMockupAsk.js'
 import { relayPrompt, relayTag } from './agentRelay.js'
 export { editOf, fileEditOf, partsOfPatch, todosOf } from './agentItems.js'
 import { packFile } from './agentTidy.js'
@@ -129,7 +129,10 @@ export class AgentChats extends AgentChatsRun {
     // /usage는 앱이 직접 받는다 (11/30): Claude Code가 낸 결과는 대화에 보이지 않아(local_command_output) 에이전트에게 보내지 않는다
     if (prompt === undefined && USAGE_COMMAND.test(m.text.trim()) && this.deps.accounts?.claude) return this.usage(id)
     const c = this.must(id), s = this.sessions.get(id)
-    const p = { prompt: promptFor(c, m, prompt), ...(m.images?.length && { images: m.images }) }
+    // 가지 않은 시안 카드의 답(멈춤으로 거둔 것 등)은 이 지시와 함께 꼭 한 번 (열어 둔 에이전트로 가는 길도, agentMockupAsk.ts). 명령은 앞에 붙이지 않고 따로 새 말로
+    const base = promptFor(c, m, prompt), command = CC_COMMAND.test(base.trim()), left = command ? [] : takeMockupAnswers(c)
+    if (command) deliverAfterCommand(c, this.mockupOps())
+    const p = { prompt: left.length ? [...left, base].join('\n\n') : base, ...(m.images?.length && { images: m.images }) }
     // 다시 시작을 기다리는 중 (11/29 결정 12): 쉬던 에이전트에 넘기면 새 차례가 시작되어 기다림이 늘어난다.
     // 에이전트를 닫아 이 지시를 줄 선 차례로 저장한다 (아래 「닫히면 이 지시로 다시 연다」 길 → begin이 줄을 세움 → 다시 켜진 뒤 시작).
     // 뒤에서 명령이 도는 대화는 닫으면 그 계산이 끊기므로 평소처럼 넘긴다 (그 대화는 어차피 기다리는 중이다)
@@ -296,6 +299,7 @@ export class AgentChats extends AgentChatsRun {
     const pending = c.pending ?? []
     if (index >= pending.length) throw new WorkbenchError(409, t('이미 읽었거나 없는 지시입니다', 'This message was already read or does not exist'))
     const [gone] = pending.splice(index, 1)
+    undeliverDropped(c, gone?.prompt) // 뺀 지시에 실려 있던 시안 카드의 답은 다시 가지 않은 것으로
     let n = -1
     const at = c.items.findIndex((it) => it.kind === 'user' && it.queued && ++n === index)
     if (at >= 0) c.items.splice(at, 1)
