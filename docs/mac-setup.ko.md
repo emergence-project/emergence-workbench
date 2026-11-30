@@ -10,7 +10,7 @@ Node 22와 pnpm이 필요하다. TeX Live(latexmk·xelatex·synctex)는 컴파�
 zsh scripts/install.sh   # 또는 pnpm mac:install. --no-dock · --no-agents · --no-desktop으로 그 단계를 건너뛴다
 ```
 
-실사용 맥에 필요한 것을 차례로 모두 한다: Node 22 · pnpm(없으면 Homebrew로 깐다), `pnpm install`, 아래 백그라운드 서비스, 앱 아이콘(`~/Applications/Emergence Workbench.app`, Spotlight · Launchpad가 찾고 바탕화면에 바로가기), Dock 아이콘, Claude Code · Codex에 MCP 입구 등록(`scripts/register-agents.sh`, 사용자 범위, 연구 저장소에는 아무 파일도 더하지 않음). 다시 실행하면 된 것은 건너뛰고, 앱 폴더를 옮겼으면 경로를 고친다. 끝나면 앱을 연다. 남은 준비(GitHub 로그인 · 커밋 이름 · 첫 프로젝트)는 설정 › 계정 › 시작 준비에 있고, 빠진 것이 있으면 거기에도 같은 명령이 보인다.
+실사용 맥에 필요한 것을 차례로 모두 한다: Node 22 · pnpm(없으면 Homebrew로 깐다), `pnpm install`, 아래 백그라운드 서비스, 앱 아이콘(`~/Applications/Emergence Workbench.app`, Spotlight · Launchpad가 찾고 바탕화면에 바로가기), Dock 아이콘, Claude Code · Codex에 MCP 입구 등록(`scripts/register-agents.sh`, 사용자 범위, 연구 저장소에는 아무 파일도 더하지 않음). 다시 실행하면 된 것은 건너뛰고, 앱 폴더를 옮겼으면 경로를 고친다(새 폴더에서 실행하면 서비스 · 아이콘 · 등록이 그 폴더를 가리킨다. 아래 「앱 폴더와 작업 폴더」). 끝나면 앱을 연다. 남은 준비(GitHub 로그인 · 커밋 이름 · 첫 프로젝트)는 설정 › 계정 › 시작 준비에 있고, 빠진 것이 있으면 거기에도 같은 명령이 보인다.
 
 **새 컴퓨터에서 원래 프로젝트 받기.** 설정 › 계정에 쓰던 개인 저장소를 넣으면 앱이 바로 다시 시작해 그것을 받고(서비스로 돌 때. 아니면 손으로 다시 시작), 다른 컴퓨터가 백업 때 올린 프로젝트 목록(`_settings/<컴퓨터>/projects.yaml`: 이름 · GitHub 주소 · 폴더 이름) 중 이 컴퓨터에 없는 것이 시작 준비의 "다른 컴퓨터의 프로젝트"와 홈 카드에 뜬다. 프로젝트마다 받기, 또는 모두 받기. 앱 설정 사본은 컴퓨터마다 `_settings/<컴퓨터>/config.yaml`에 따로 둔다(프로젝트 경로가 컴퓨터마다 달라서). 다만 프로젝트의 성격 · 분야 · 진행 상태 · 레일에 보이기 · 색은 컴퓨터 사이에 맞춘다: 고칠 때 고친 때를 함께 `projects.yaml`에 올리고, 맞추기(백업)가 끝나면 다른 컴퓨터에서 더 늦게 고친 것을 따른다. 다른 컴퓨터의 프로젝트를 받아 등록할 때도 그 설정을 가져온다(`apps/server/src/profileSync.ts`).
 
@@ -19,8 +19,8 @@ zsh scripts/install.sh   # 또는 pnpm mac:install. --no-dock · --no-agents · 
 ```sh
 pnpm install
 pnpm service:install    # 화면 빌드 + 서비스 등록·시작 (처음 한 번)
-pnpm service:restart    # 코드를 고친 뒤 실사용 앱에 반영 (다시 빌드 + 재시작)
-pnpm service:status     # 켜져 있는지
+pnpm service:restart    # 코드를 고친 뒤 실사용 앱에 반영 (다시 빌드 + 재시작). 앱 폴더에서 실행한다
+pnpm service:status     # 켜져 있는지, 어느 폴더에서 도는지
 pnpm service:logs       # 최근 로그 (~/Library/Logs/research-workspace.log)
 pnpm service:uninstall  # 서비스 지우기 (연구 파일·설정은 그대로)
 ```
@@ -28,6 +28,52 @@ pnpm service:uninstall  # 서비스 지우기 (연구 파일·설정은 그대�
 설정 화면의 "앱 업데이트"도 `service:restart`와 같은 일을 한다: GitHub의 새 버전을 받아 빌드하고 서비스를 다시 시작한다.
 
 자동 업데이트 (2026-10-09): 서비스로 돌 때 10분마다 새 버전을 받아 `apps/web/dist-next`에 빌드해 둔다(지금 화면 `dist`는 그대로). 다시 시작은 쉴 때만 한다: 열린 화면이 입력 없이 5분이고 저장할 것이 없을 때, 또는 열린 화면이 없고 5분 동안 쓰기 요청이 없을 때. 처리 중인 요청(컴파일 · 논문 받기 · 질문)이 있으면 미룬다. 상단바의 "새 버전 · 다시 시작"을 누르면 바로 다시 시작한다. 서버가 새 커밋으로 켜지면 `dist-next`를 `dist`로 바꿔 단다. 맥에서 앱 코드를 고쳐 두었으면 받지 않는다.
+
+**앱 폴더와 작업 폴더 (12/1, 이슈 #880).** 서비스는 받아 둔 저장소 폴더(앱 폴더)를 그대로 돌리고 10분마다 스스로 업데이트한다. 같은 폴더에서 코드를 고치면 저장 안 된 고침 하나로 업데이트가 멈추고, 고치던 코드가 그대로 실사용 앱이 된다. 그래서 코드를 고치는 맥에서는 둘을 나눌 수 있다.
+
+- **앱 폴더**: 서비스가 도는 git clone. 아무도 고치지 않는다. 권하는 자리는 `~/.local/share/research-workspace/app`(빈칸 없는 숨은 폴더).
+- **작업 폴더**: 코드를 고치는 개발용 checkout(예: `~/Github/emergence-workbench`). 이 컴퓨터의 `config.yaml` `workFolder:`에 적고, 설정 › 앱 기본정보의 「작업 폴더」 줄 연필로 고친다. 없어도 된다.
+
+작업 폴더를 적으면 중앙 대화와 앱 터미널(중앙 · 앱 고치기 화면에서 연 터미널)이 거기서 시작하고, 옆 저장소(다른 앱)도 그 폴더 옆에서 찾는다(앱을 다시 켠 뒤). 적지 않았거나, 적었지만 폴더가 없어졌거나 git 저장소가 아니면 앱 폴더에서 시작하고, 설정의 그 줄에 까닭이 보인다. 「앱 고치기」 대화의 작업 사본(`~/.config/research-workspace/agent-worktrees/`)은 전과 같이 앱 폴더의 저장소에서 만든다. 나누지 않은 맥(앱 폴더 하나에서 돌리고 고침)은 아무것도 바꾸지 않아도 전과 같이 돈다. 설치 파일로 깐 앱에는 작업 폴더가 없다.
+
+작업 폴더에서 `pnpm service:restart`를 치면 그 폴더를 빌드하지 않고, 서비스가 도는 앱 폴더와 거기서 다시 시작하는 명령을 알린다(작업 폴더의 코드는 main에 합쳐져야 실사용 앱에 들어간다). 작업 중 확인은 작업 폴더에서 `pnpm dev`(예제 모드, :5173)로 한다.
+
+*맥 한 대를 옮기는 차례.* 앱이 저절로 옮기지 않는다. 한 줄씩 사람이 한다. 한 대에서 며칠 써 본 뒤 다른 맥으로 넓힌다.
+
+```sh
+OLD=~/Github/emergence-workbench                 # 지금 앱이 도는 폴더 (설정 › 앱 기본정보의 「앱 폴더」, 또는 zsh scripts/service.sh where)
+NEW=~/.local/share/research-workspace/app        # 새 앱 폴더 (빈칸 없는 경로)
+
+# 1. 옛 폴더에 남은 고침을 확인한다. 둘 다 비어 있어야 한다: 남은 것은 브랜치로 올리거나 버린다 (사람이 판단)
+git -C "$OLD" status --short
+git -C "$OLD" log --oneline origin/main..HEAD
+
+# 2. 진행 중인 「앱 고치기」 대화를 끝낸다: 앱에서 PR을 합치거나 닫고 대화를 닫는다.
+#    아래에 agent-worktrees 줄이 남아 있지 않아야 한다 (그 작업 사본은 옛 폴더의 저장소에 매여 있다)
+git -C "$OLD" worktree list
+
+# 3. 새 경로에 받고, git 밖 파일을 옮긴다
+mkdir -p "$(dirname "$NEW")"
+git clone "$(git -C "$OLD" remote get-url origin)" "$NEW"
+#    공용 구글 클라이언트 파일을 쓰는 맥만: 설정 폴더에 두면 앱 폴더를 또 옮겨도 읽힌다 (옛 자리인 앱 폴더 맨 위도 계속 읽는다)
+[ -f "$OLD/google-public.json" ] && cp "$OLD/google-public.json" ~/.config/research-workspace/google-public.json
+
+# 4. 새 폴더에서 설치: 서비스(plist) · 앱 아이콘 · Claude Code와 Codex의 MCP 등록이 새 경로를 가리키게 된다
+cd "$NEW" && zsh scripts/install.sh
+
+# 5. 확인
+zsh "$NEW/scripts/service.sh" where              # 새 경로가 나와야 한다
+```
+
+마지막으로 앱의 설정 › 앱 기본정보에서 「앱 폴더」가 새 경로인지 보고, 「작업 폴더」 줄의 연필을 눌러 옛 폴더 경로(`~/Github/emergence-workbench`)를 적는다. 옛 폴더는 지우지 않고 작업 폴더로 둔다. Claude 앱(데스크톱)을 연결해 두었다면 설정 › 에이전트 › 연결에서 다시 연결한다(그 설정 파일에는 옛 경로가 남는다). iPad code-server 같은 다른 서비스를 손으로 등록해 두었다면 그 plist의 경로도 본다. 코드를 고치지 않는 맥은 작업 폴더를 비워 둔다.
+
+*되돌리기.* 옛 폴더에서 설치를 다시 돌리면 서비스 · 아이콘 · 등록이 옛 경로로 돌아간다. 새 폴더는 그대로 남으니 필요 없으면 직접 지운다.
+
+```sh
+cd "$OLD" && git switch main && git pull --ff-only && zsh scripts/install.sh
+```
+
+그 뒤 설정 › 앱 기본정보에서 작업 폴더를 비운다(비우지 않으면 「앱 폴더이거나 그 안입니다」 까닭과 함께 앱 폴더에서 시작한다).
 
 **Tauri 창 (10/30):** Rust(`cargo`, https://rustup.rs)가 있으면 설치가 `zsh scripts/make-desktop.sh`(= `pnpm desktop:build`)로 같은 이름의 앱을 크롬 대신 자기 창으로 만든다(코드 `desktop/`, 맥은 Safari 엔진). 창만 맡고 서버는 아래 서비스 그대로라 창을 닫아도 에이전트 · 동기화는 돈다. 창은 서버가 답할 때까지 "여는 중…"을 보이고, 서버 밖 주소(논문 · GitHub 링크)는 기본 브라우저로 연다. 창 크기 · 자리와 마지막에 보던 화면을 기억해 다음에 거기서 연다. 메뉴는 맥 표준 메뉴(편집의 복사 · 붙여넣기 등)에 설정…(⌘,) · 업데이트 확인…(설정 › 동기화) · 새로 고침(⌘R) · 처음 화면(⇧⌘H)을 더했다. 처음 빌드는 몇 분 걸린다. Rust가 없거나 `--no-desktop`이면 아래 실행기를 만든다.
 

@@ -14,7 +14,7 @@
 </head>
 <body>
 <p id="wait">여는 중…</p>
-<p id="late">서버가 답하지 않습니다.<br><span id="late-how">터미널에서 <code>pnpm service:restart</code>를 한 뒤 창을 다시 여세요.</span></p>
+<p id="late">서버가 답하지 않습니다.<br><span id="late-how">터미널에서 앱 폴더로 가 <code>pnpm service:restart</code>를 한 뒤 창을 다시 여세요.</span></p>
 <script>
   // 서버 주소: 설치 파일로 깐 앱은 켤 때마다 포트가 바뀐다. 없으면 맥 서비스(5174)
   const SERVER = typeof window.__rwServer === 'string' ? window.__rwServer : 'http://127.0.0.1:5174/'

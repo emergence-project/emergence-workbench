@@ -30,7 +30,7 @@ export function shellEnv(env: NodeJS.ProcessEnv = process.env): Record<string, s
   return { ...out, TERM: 'xterm-256color', COLORTERM: 'truecolor' }
 }
 
-/** 보고 있는 것의 폴더: 중앙(_central) · 앱 고치기(_app)는 앱 저장소(appRoot, 내려받은 앱 · 예제 모드는 없음), 연구 · 지식 라이브러리는 그 저장소. 모르면 null (홈에서 연다) */
+/** 보고 있는 것의 폴더: 중앙(_central) · 앱 고치기(_app)는 작업 폴더나 앱 저장소(appRoot = workFolder.ts startRoot, 내려받은 앱 · 예제 모드는 없음), 연구 · 지식 라이브러리는 그 저장소. 모르면 null (홈에서 연다) */
 export function folderFor(rid: string | undefined, where: { appRoot?: string; repoPath(rid: string): string }): string | null {
   if (!rid) return null
   if (rid === CENTRAL_RID || rid === APP_RID) return where.appRoot ?? null

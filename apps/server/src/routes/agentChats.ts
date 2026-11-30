@@ -38,6 +38,7 @@ import { t } from '../i18n.js'
 import { setLocalChats } from './chatPlace.js'
 import { appVersionOf } from './appVersion.js'
 import { withVersionHead } from '../agentVersionHead.js'
+import { startRoot } from '../workFolder.js'
 import type { RouteContext } from './context.js'
 
 /** 동시에 도는 대화 수: 예제 · 시험 (맥에서는 컴퓨터 크기와 남은 메모리로, appMemory.ts의 chatCap · chatRoom, 11/19) */
@@ -86,8 +87,9 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, central, chat })
   // Codex · Gemini (10/30, ACP): 대화마다 앱 MCP를 HTTP 입구로 연다 (agentMcpHttp.ts)
   const chatMcp = registerChatMcp(app, mcpFor)
-  // 중앙 대화의 작업 폴더 (11/16): 앱 저장소가 있으면 그것을 읽기로, 없으면 설정 폴더 안 빈 폴더
-  const centralDir = () => { const d = ctx.opts.appRepo?.root ?? path.join(registry.configDir, 'central'); fs.mkdirSync(d, { recursive: true }); return d }
+  // 중앙 대화의 작업 폴더 (11/16): 앱 저장소가 있으면 그것을 읽기로, 없으면 설정 폴더 안 빈 폴더.
+  // 12/1 (이슈 #880): 이 컴퓨터에 작업 폴더를 적었고 쓸 수 있으면 거기서, 아니면 앱 폴더에서 (workFolder.ts. 차례마다 다시 본다)
+  const centralDir = () => { const d = startRoot(ctx.opts.appRepo?.root, registry.workFolder) ?? path.join(registry.configDir, 'central'); fs.mkdirSync(d, { recursive: true }); return d }
   // Claude 계정 여럿 (11/16): 대화 종류마다 계정 폴더. 예제 · 시험은 이 컴퓨터의 claude 대신 아무것도 하지 않는 명령을 띄운다
   const fake = runner ? { cli: () => (process.platform === 'win32' ? undefined : '/bin/true') } : {}
   const accounts = new ClaudeAccounts(registry.configDir, runner ? fake : { global: true })
