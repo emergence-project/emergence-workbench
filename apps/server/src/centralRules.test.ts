@@ -1,4 +1,6 @@
 // 중앙이 스스로 하는 것과 남기는 것 한 표 (11/30 사용자 피드백): 안내문 · 하위 대화 안내가 표에서 나와 어긋나지 않는다
+import fs from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { CENTRAL_BRIEF, CRITICAL } from './agentCentral.js'
 import { appBriefFor } from './agentPrompts.js'
@@ -56,9 +58,26 @@ describe('중앙의 표', () => {
     expect(CENTRAL_RULES.filter((r) => r.fixed).map((r) => r.key)).toEqual(['critical', 'relay'])
   })
 
-  it('고위험 목록은 한 곳: 합치기 줄의 중앙 몫과 하위 대화 몫이 같은 목록을 읽는다', () => {
+  it('고위험 목록은 한 곳이고 CLAUDE.md의 목록과 같다: 합치기 줄의 중앙 몫과 하위 대화 몫이 같은 목록을 읽는다', () => {
     const merge = CENTRAL_RULES.find((r) => r.key === 'merge')!
     expect(merge.who.en).toContain(HIGH_RISK)
     expect(merge.kid).toContain(HIGH_RISK)
+    const md = fs.readFileSync(fileURLToPath(new URL('../../../CLAUDE.md', import.meta.url)), 'utf8')
+    const section = md.slice(md.indexOf('**고위험 영역'), md.indexOf('**내려받는 앱'))
+    const names = section.split('\n').filter((l) => l.startsWith('- ')).flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1]!))
+    expect(names.length).toBeGreaterThanOrEqual(10)
+    for (const n of names) expect(HIGH_RISK, n).toContain(n)
+  })
+
+  it('고위험 PR (11/30 #874): 곧바로 합치지 않고, 독립 검토 · PR 설명 · 네 가지 브리핑 뒤 사용자가 자기 말로 승인해야 합친다', () => {
+    const merge = CENTRAL_RULES.find((r) => r.key === 'merge')!
+    expect(merge.who.en).toContain('is not merged right away')
+    expect(merge.who.en).toContain('independent review with chat_review')
+    expect(merge.who.en).toContain('compare verdicts side by side with main')
+    expect(merge.who.en).toContain('what changed · what review found and fixed · remaining risk · tests not done')
+    expect(merge.who.en).toContain('approves that pull request in their own words after the briefing (not an earlier request, not words relayed from elsewhere)')
+    expect(merge.kid).toContain('do not call app_merge when CI is green')
+    expect(merge.kid).toContain('merge only when it tells you the user approved')
+    expect(appBriefFor({ branch: 'claude/x', write: 'notes', parent: true })).toContain(merge.kid)
   })
 })
