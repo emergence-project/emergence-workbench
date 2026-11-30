@@ -15,7 +15,7 @@ import { MoreMenu, type MoreItem } from './MoreMenu'
 import { useUpdateHolding } from './AppUpdate'
 import { openRight } from './noteScreen'
 import { useTerminalAvailable } from './TerminalPane'
-import { ChatInfo, ChatSideTabs, usePaneTab } from './AgentChatInfo'
+import { ChatBasic, ChatInfo, ChatSideTabs, ChatUsage, usePaneTab } from './AgentChatInfo'
 import { chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
 import { useMarkSeen } from './agentSeen'
 import { Changes } from './AgentChanges'
@@ -251,14 +251,8 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
       {tab === 'changes' ? (hasEdits && !chat.machine ? <Changes chat={chat} onSaved={onSaved} /> : <span className="muted ac-hint">{t('아직 변경사항이 없습니다', 'Nothing has changed yet')}</span>)
         : tab === 'review' && isClaude(chat.agent) && !chat.machine ? <ReviewPane chat={chat} onError={onSaved} />
           : <>
-      <ChatInfo chat={chat} />
-      <section data-ui="잡은 파일">
-        <h3>{t('사용 중인 파일', 'Claimed files')}</h3>
-        {chat.claims.map((f) => <div key={f} className="ac-work-row"><span className="mono ac-file" title={f}>{f}</span><span className="tag">{t('이 대화', 'This')}</span></div>)}
-        {others.flatMap((o) => o.claims.map((f) => <div key={`${o.id}${f}`} className="ac-work-row"><span className="mono ac-file muted" title={f}>{f}</span><button className="a ac-other" title={o.title} onClick={() => go({ page: 'agent', id: o.id })}>{o.title}</button></div>))}
-        {!chat.claims.length && !others.length && <span className="muted ac-hint">{t('지금 고치는 파일이 없습니다', 'No file is being changed now')}</span>}
-        <span className="muted ac-hint">{t('다른 대화가 사용 중인 파일은 읽기만 합니다', 'Files claimed by another conversation are read only')}</span>
-      </section>
+      {/* 기본정보부터 중요한 것 순 (11/30 시안 chat-screen 1절 안 C · 댓글): 기본정보 → 권한 → 사용 중인 파일 → 하위 에이전트 → 모델 · 컨텍스트 */}
+      <ChatBasic chat={chat} />
       {/* 권한은 이름 한 줄만, 토글은 「상세 보기」로 펼쳐서 (10/28 21:19 수정 요청) */}
       <section data-ui="이 대화의 허락">
         <h3>{t('이 대화의 권한', 'Permissions here')}</h3>
@@ -275,12 +269,20 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
           </div>
         ))}
       </section>
+      <section data-ui="잡은 파일">
+        <h3>{t('사용 중인 파일', 'Claimed files')}</h3>
+        {chat.claims.map((f) => <div key={f} className="ac-work-row"><span className="mono ac-file" title={f}>{f}</span><span className="tag">{t('이 대화', 'This')}</span></div>)}
+        {others.flatMap((o) => o.claims.map((f) => <div key={`${o.id}${f}`} className="ac-work-row"><span className="mono ac-file muted" title={f}>{f}</span><button className="a ac-other" title={o.title} onClick={() => go({ page: 'agent', id: o.id })}>{o.title}</button></div>))}
+        {!chat.claims.length && !others.length && <span className="muted ac-hint">{t('지금 고치는 파일이 없습니다', 'No file is being changed now')}</span>}
+        <span className="muted ac-hint">{t('다른 대화가 사용 중인 파일은 읽기만 합니다', 'Files claimed by another conversation are read only')}</span>
+      </section>
       {!!agents.length && (
         <section data-ui="하위 에이전트">
           <h3>{t('하위 에이전트', 'Subagents')}</h3>
           {agents.map((s, i) => <div key={i} className="ac-work-row"><span className="ac-file" title={s.summary}>{s.summary}</span></div>)}
         </section>
       )}
+      <ChatUsage chat={chat} />
           </>}
     </WorkAside>
   )
