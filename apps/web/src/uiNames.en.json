@@ -1301,5 +1301,9 @@
   "보낼 곳 메뉴": "Send-to menu",
   "대화 기본정보 단추": "Conversation basic info button",
   "대화 기본정보 펼침": "Conversation basic info panel",
-  "이 대화 기본정보": "Basic info of this conversation"
+  "이 대화 기본정보": "Basic info of this conversation",
+  "답할 카드": "Cards to answer",
+  "답할 카드 넘기기": "Card pager",
+  "답할 카드 자리": "Card to answer (in the thread)",
+  "명령 전문 보기": "Show full command"
 }
