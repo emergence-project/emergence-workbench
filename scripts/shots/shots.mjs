@@ -375,7 +375,8 @@ try {
     // '+'로 시작하면 켜기만 한다(이미 켜져 있으면 건너뜀: 오른쪽 사이드바 여닫기는 앞 화면의 상태가 남는다, 11/24)
     // 앞 화면(agent-attach)이 같은 주소에서 열어 둔 ＋ 메뉴를 닫고 시작한다 (주소만 바뀌어 다시 읽지 않는다)
     // 계정의 달력 이름 수정 창: 앞 화면(settings-google-calendar)이 같은 주소에서 열어 둔 추가 창을 닫고 시작한다
-    if (name === 'agent-element-chip' || name === 'agent-pick-send' || name === 'agent-central-changes' || name === 'settings-google-calendar-rename') await page.keyboard.press('Escape')
+    // 고친 이력: 앞 화면(feedback-gallery)이 같은 주소에서 열어 둔 크게 보기를 닫고 시작한다
+    if (name === 'agent-element-chip' || name === 'agent-pick-send' || name === 'agent-central-changes' || name === 'settings-google-calendar-rename' || name === 'feedback-revised') await page.keyboard.press('Escape')
     for (const c1 of [click ?? []].flat()) {
       const on = c1.startsWith('+')
       const c0 = on ? c1.slice(1) : c1

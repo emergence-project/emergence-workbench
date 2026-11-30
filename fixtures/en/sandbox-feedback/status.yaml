@@ -15,7 +15,7 @@
   revised:
     - at: 2026-10-04T10:00
       understood: Enlarge the text of the home to-do list to body size.
-      note: Enlarged all text in the to-do list to body size.
+      note: "Enlarged all text in the to-do list to body size. Mockup: https://example.com/mockups/todo-size (section 1)"
       commit: "#99"
       handled_at: 2026-10-04T09:50
       by: claude

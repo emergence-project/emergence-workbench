@@ -234,7 +234,7 @@ body:has(.overlay, .quick) .fb-toggle:not(.on, :hover) { background: var(--bg); 
 .fbp-mockup-thread { display: flex; flex-direction: column; gap: var(--sp-1); min-height: 0; overflow: auto; margin-bottom: var(--sp-2); }
 .fbp-mockup-thread-cap { font-size: var(--fs-xs); }
 .fbp-mockup-thread ol { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
-/* 아래 대화와 같은 모양 (11/30 사용자 결정 안 A): 사용자 말(원문 포함)은 오른쪽 말풍선 .ac-me, 관리자 말은 상자 없는 .ac-text */
+/* 사용자 말(원문 포함)은 오른쪽 말풍선 .ac-me (11/30 안 A), 관리자 글은 하나하나 왼쪽 말풍선 .ac-relayed > .ac-me.relayed (11/30 피드백, 에이전트 대화의 「중앙이 전함」과 같은 부품) */
 .fbp-mockup-thread-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1); font-size: var(--fs-xs); }
 .fbp-mockup-thread-head b { color: var(--text); font-weight: var(--fw-strong); }
-.fbp-mockup-thread p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fbp-mockup-thread .memo-text { margin-top: 2px; overflow-wrap: anywhere; }

@@ -5,6 +5,7 @@ import { REPLY } from './feedbackTags'
 import { feedbackConversation } from './feedbackThread'
 import { eulReul, josa, t } from './i18n'
 import { Icon } from './icons'
+import { MemoText } from './memo'
 
 /**
  * 피드백 처리 · 답에 붙은 시안 (11/19 "고르지 않은 결정은 피드백에서 시안을 제대로 볼 수 없어서"):
@@ -57,7 +58,9 @@ export const threadCount = (e: FeedbackItem) => 1 + feedbackConversation(e).filt
 /**
  * 크게 본 시안 오른쪽 칸 위의 주고받은 대화 (11/23 피드백 "논의를 눌렀을 때 대화 이력이 보이지 않아"):
  * 크게 보기가 화면을 덮어 아래 대화를 볼 수 없으니, 원문과 주고받은 글을 시각순으로 짧게 보인다.
- * 아래 대화와 같은 모양: 사용자 말(원문 포함)은 오른쪽 말풍선 .ac-me, 관리자 말은 상자 없는 .ac-text (11/30 사용자 결정 안 A)
+ * 사용자 말(원문 포함)은 오른쪽 말풍선 .ac-me (11/30 사용자 결정 안 A).
+ * 관리자 글은 하나하나 왼쪽 말풍선 (11/30 피드백 「말풍선이 없어서 뭐가 다음에 보낸 대화인지 알아보기 어렵다」):
+ * 에이전트 대화의 「중앙이 전함」과 같은 부품(.ac-relayed 안 머리 줄 + .ac-me.relayed)이고 새 모양은 없다. 글은 MemoText라 주소가 링크가 된다
  */
 export function MockupThread({ e }: { e: FeedbackItem }) {
   const steps = feedbackConversation(e).filter((s) => s.kind !== '대기')
@@ -66,17 +69,21 @@ export function MockupThread({ e }: { e: FeedbackItem }) {
     <div className="fbp-mockup-thread" data-ui="시안 옆 대화">
       <div className="muted fbp-mockup-thread-cap">{t('주고받은 대화', 'Conversation')}</div>
       <ol>
-        <li className="ac-me"><div className="fbp-mockup-thread-head"><b>{t('원문', 'Original')}</b><span className="muted">{`${e.date.slice(5)} ${e.time}`}</span></div><p>{e.text}</p></li>
-        {steps.map((s, i) => (
-          <li key={i} className={s.who === '나' ? 'ac-me' : 'ac-text'}>
+        <li className="ac-me"><div className="fbp-mockup-thread-head"><b>{t('원문', 'Original')}</b><span className="muted">{`${e.date.slice(5)} ${e.time}`}</span></div><MemoText text={e.text} /></li>
+        {steps.map((s, i) => {
+          const me = s.who === '나'
+          const head = (
             <div className="fbp-mockup-thread-head">
-              <b>{s.who === '나' ? t('사용자', 'User') : t('관리자', 'Maintainer')}</b>
-              <span className="tag">{s.who === '나' ? (REPLY[s.kind] ?? s.kind) : s.kind === '답' ? t('답', 'Reply') : s.kind === '다시 처리' ? t('다시 처리', 'Reworked') : t('처리', 'Handled')}</span>
+              <b>{me ? t('사용자', 'User') : t('관리자', 'Maintainer')}</b>
+              <span className="tag">{me ? (REPLY[s.kind] ?? s.kind) : s.kind === '답' ? t('답', 'Reply') : s.kind === '다시 처리' ? t('다시 처리', 'Reworked') : t('처리', 'Handled')}</span>
               <span className="muted">{when('at' in s ? s.at : undefined)}</span>
             </div>
-            {'note' in s && s.note && <p>{s.note}</p>}
-          </li>
-        ))}
+          )
+          const note = 'note' in s && s.note ? <MemoText text={s.note} /> : null
+          return me
+            ? <li key={i} className="ac-me">{head}{note}</li>
+            : <li key={i} className="ac-relayed">{head}{note && <div className="ac-me relayed">{note}</div>}</li>
+        })}
       </ol>
     </div>
   )
