@@ -213,7 +213,7 @@ export function TaskWeek({ rid, tasks, entries, todos, now = new Date() }: { rid
     <section className="tk-week" data-ui="작업 달력">
       <div className="tk-brief" data-ui="브리핑">
         <span className={c.judge ? 'turn' : ''}><b>{t(`판단 ${c.judge}`, `${c.judge} to decide`)}</b>{t(' 기다림', '')}</span>
-        <span>{t(`맡긴 일 ${c.working} 진행 중`, `${c.working} delegated in progress`)}</span>
+        <span>{t(`지시 ${c.working} 진행 중`, `${c.working} ${c.working === 1 ? 'instruction' : 'instructions'} in progress`)}</span>
         <span>{t(`이번 주 마감 ${c.due}`, `${c.due} due this week`)}</span>
         {lastDays !== null && <span className="muted">{t('마지막 결과', 'Last result')} {lastDays === 0 ? t('오늘', 'today') : t(`${lastDays}일 전`, `${lastDays} d ago`)}</span>}
         <span className="sp" />

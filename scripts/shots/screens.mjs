@@ -39,7 +39,7 @@ export const DEFAULT_SCREENS = [
   // 맡기기 창, 맡긴 일 목록, 날짜를 누른 달력(내 차례), 보고서
   ['task-dialog', '#/r/{rid}/todo', '맡기기 창', '맡기기'],
   // 맡긴 일만 거른 목록: 필터에서 메모 · 할 일 · 질문을 끈다. 달력은 작업 일지 안(옛 주소 log가 펼친다)
-  ['task-list', '#/r/{rid}/records', '맡긴 일 줄', ['[data-ui="기록 수"]', '[data-ui="기록 필터"]', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(메모|Memo)$")', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(할 일|To-do)$")', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(질문|Question)$")', '[data-ui="기록 수"]']],
+  ['task-list', '#/r/{rid}/records', '지시 카드', ['[data-ui="기록 수"]', '[data-ui="기록 필터"]', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(메모|Memo)$")', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(할 일|To-do)$")', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(질문|Question)$")', '[data-ui="기록 수"]']],
   ['task-day', '#/r/{rid}/log', '하루 자세히', '[data-ui="하루"].is-today'],
   ['task-report', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '다음 지시'],
   ['tex-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-chains%2Fmain.tex', EDITOR_TEXT],

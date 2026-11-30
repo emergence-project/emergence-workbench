@@ -10,15 +10,12 @@ import { recordRoute, SIDE_KINDS } from './recordsPanelHelpers'
 import { isRecordPlace, RecordBoard, stampOf, TASK_KIND, useBoardState, type BoardExtra, type BoardKind } from './RecordBoard'
 import { RecordComposer } from './RecordsPanel'
 import { go } from './router'
-import { agentName, splitJudge, TASK_DOT, TASK_STATE_LABEL, taskLine } from './taskView'
-import { approveTasks, ConfirmTaskList } from './TurnConfirmTasks'
+import { splitJudge } from './taskView'
+import { approveTasks } from './TurnConfirmTasks'
+import { TaskDoneLine, TaskRecordCard, type TaskTurn } from './TaskRecordCard'
 import { clearRecordPlace, clearTodoFocus, filterKinds, peekRecordPlace, peekTodoFocus, RECORD_PLACE_EVENT, TODO_FOCUS_EVENT, WORK_FILTER_EVENT, WORK_FILTER_KEY } from './workRecords'
 import { useJournal, useProjectInfo, useRecords } from './projectQueries'
-import { TaskCard, TaskDiagnostics, TaskDialog, TaskWeek, useTasks, type TaskDraft } from './WorkTasks'
-import { kindLabel } from './recordLabels'
-import { StatusDot } from './StatusDot'
-import { Icon } from './icons'
-import { monthDay } from './format'
+import { TaskDiagnostics, TaskDialog, TaskWeek, useTasks, type TaskDraft } from './WorkTasks'
 import { t } from './i18n'
 import { PendingRecords } from './RecordsPublish'
 import { RecordArchive, useArchivedReveal } from './RecordArchive'
@@ -113,18 +110,19 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
   const project = projectQuery.data ?? null
   const projectLoaded = projectQuery.isFetched
   const reviews = project?.reviews.filter((r) => awaitsUserReview(r.status)) ?? []
-  // 판단 카드는 한 번에 하나만 펼친다
-  const [openTask, setOpenTask] = useState<string | null>(null)
-  const toggleTask = (id: string) => setOpenTask((k) => k === id ? null : id)
   const editProposal = (x: Task, endCondition?: string) => setDialog({ mode: 'proposal', from: x, ...(endCondition !== undefined && { endCondition }) })
   const proposalText = (x: Task) => x.proposal?.endCondition.length === 1 ? x.proposal.endCondition[0]! : (x.proposal?.endCondition ?? []).map((c, i) => `${i + 1}) ${c}`).join('\n')
+  // 맡긴 일은 기록 종류 「지시」의 카드로 (11/30 사용자 결정 「안 A」). 차례 · 수 · 접힌 완료는 그대로
+  const titleOf = (id: string) => tasks.find((x) => x.id === id)?.title
+  const card = (x: Task, turn: TaskTurn) => <TaskRecordCard rid={rid} task={x} turn={turn} titleOf={titleOf} onSaved={onSaved} reload={reloadTasks} onEditProposal={(p) => editProposal(p, proposalText(p))} />
   const extra: BoardExtra = {
     count: tasks.filter((x) => x.state !== 'done' && x.state !== 'stopped').length,
-    turns: judge.decide.map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: <TaskCard rid={rid} task={x} open={openTask === x.id} onToggle={() => toggleTask(x.id)} onSaved={onSaved} reload={reloadTasks} onEditProposal={(p) => editProposal(p, proposalText(p))} /> })),
-    confirm: judge.confirm.length ? { count: judge.confirm.length, node: <ConfirmTaskList rid={rid} tasks={judge.confirm} openId={openTask} onToggle={toggleTask} onSaved={onSaved} reload={reloadTasks} onEditProposal={(p) => editProposal(p)} />,
+    turns: judge.decide.map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: card(x, 'decide') })),
+    // 확인만은 머리 없이 내 차례 아래에 옅은 점으로 이어진다 (11/30 「내 차례는 한 목록」)
+    confirm: judge.confirm.length ? { count: judge.confirm.length, node: <div className="record-flat">{judge.confirm.map((x) => <div key={x.id}>{card(x, 'confirm')}</div>)}</div>,
       approveAll: () => approveTasks(rid, judge.confirm, onSaved, reloadTasks) } : null,
-    rest: tasks.filter((x) => x.state === 'working' || x.state === 'paused').map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: <TaskRow rid={rid} task={x} /> })),
-    done: tasks.filter((x) => x.state === 'done' || x.state === 'stopped').map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: <TaskLine rid={rid} task={x} /> })),
+    rest: tasks.filter((x) => x.state === 'working' || x.state === 'paused').map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: card(x, null) })),
+    done: tasks.filter((x) => x.state === 'done' || x.state === 'stopped').map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: <TaskDoneLine task={x}>{card(x, null)}</TaskDoneLine> })),
   }
   // 남길 곳: 필터에서 고른 곳, 아니면 이 프로젝트
   const placeFile = isRecordPlace(files, board.place) ? files.find((f) => f.target === board.place) : undefined
@@ -176,29 +174,6 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
       {dialog && <TaskDialog rid={rid} topics={topics} draft={dialog} onClose={() => setDialog(null)} onSaved={onSaved} reload={reloadTasks} />}
     </div>
   )
-}
-
-/** 진행 · 멈춤인 맡긴 일 한 줄 (에이전트가 하는 중): 상태 점 · 맡긴 일 · 제목 · 지금 한 줄 · 에이전트. 누르면 보고서 */
-function TaskRow({ rid, task: x }: { rid: string; task: Task }) {
-  return (
-    <article className="tk" data-ui="맡긴 일 줄" data-ui-item={x.id}>
-      <button className="tk-row" title={`${TASK_STATE_LABEL[x.state]} · ${x.file}`} onClick={() => go({ page: 'task', rid, task: x.id })}>
-        <StatusDot s={TASK_DOT[x.state]} name={TASK_STATE_LABEL[x.state]} />
-        <span className="tk-title"><span className="tk-kind">{kindLabel(TASK_KIND)}</span>{x.title}</span>
-        <span className="tk-meta"><span>{taskLine(x)}</span><span>{agentName(x.agent)}</span></span>
-        <span />
-      </button>
-    </article>
-  )
-}
-
-/** 끝난 맡긴 일의 한 줄 카드 (접힌 완료 안): 기호 · 제목 · 날짜. 누르면 보고서 */
-function TaskLine({ rid, task: x }: { rid: string; task: Task }) {
-  return <button type="button" className="record-line" data-ui="한 줄 맡긴 일" data-ui-item={x.id} data-tip={`${TASK_STATE_LABEL[x.state]} · ${t('보고서 열기', 'Open report')}`} onClick={() => go({ page: 'task', rid, task: x.id })}>
-    <span className="record-marker" aria-hidden>{Icon.task}</span>
-    <span className="record-line-text">{x.title}</span>
-    <span className="record-line-when">{monthDay(x.created.slice(0, 10))}</span>
-  </button>
 }
 
 const unlink = (s: string) => s.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/`/g, '')
