@@ -40,9 +40,8 @@ const each = (names: (keyof typeof ctx)[], cmds: string[], want: string | undefi
   for (const n of names) for (const cmd of cmds) expect(crit(cmd, ctx[n]), `[${n}] ${cmd}`).toBe(want)
 }
 
-describe('중앙이 답하는 것: 작업 폴더 밖 읽기 · 임시 폴더 쓰기', () => {
-  it('임시 폴더에 쓰기, 어느 대화든 폴더 밖 읽기', () => {
-    each(['projEdit', 'projAsk'], ['echo hi > ../tmp/x.txt', 'cd ../tmp && touch y'], undefined)
+describe('중앙이 답하는 것: 작업 폴더 밖 읽기', () => {
+  it('묻고 하기 · 편집 자동 수락 대화의 폴더 밖 읽기', () => {
     each(['projAsk', 'projEdit'], ['tail -3 ../other/x.log', 'cd ../other && grep -rn x .'], undefined)
   })
 })
@@ -62,8 +61,9 @@ describe('사용자에게 남는 것', () => {
   it('폴더 밖 지우기는 지우기로 (자동이 아닌 모드에서도)', () => {
     each(['projEdit', 'projAsk'], ['rm -rf ../other', 'cd ../other && git reset --hard', 'cp --force a ../other/b'], 'delete')
   })
-  it('비밀이 든 곳은 돈 · 계정으로', () => {
-    each(['projEdit', 'projAsk'], ['cat ~/.aws/credentials', 'cp ~/.netrc ../other/x', 'cd ../other && git credential fill'], 'money')
+  it('비밀이 든 곳 · 점으로 시작하는 곳 읽기 · 환경 변수 보기는 돈 · 계정으로', () => {
+    each(['projEdit', 'projAsk'], ['cat ~/.aws/credentials', 'cp ~/.netrc ../other/x', 'cd ../other && git credential fill',
+      'cat ~/.npmrc', 'cat ~/.aw*/cred*', 'cd ../other && cat .e*', 'cd ../other && printenv'], 'money')
   })
   it('git 내부: 직접 · 링크 뒤 .. · 끊긴 링크', () => {
     each(['appAuto', 'projAuto', 'projEdit'], ['echo x > .git/hooks/pre-commit', 'echo x > h/../config', 'echo x > dang'], 'git')
@@ -76,6 +76,8 @@ describe('사용자에게 남는 것', () => {
   it('연구 프로젝트 · 읽기 전용 대화의 폴더 밖 쓰기 (폴더 안 쓰기도 크리티컬이라)', () => {
     each(['projAuto', 'projEdit', 'projAsk'], ['echo x > ../other/workbench/notes/a.md'], 'outside')
     expect(crit('echo hi > ../other/x.txt', ctx.readOnly)).toBe('outside')
+    // 연구 프로젝트는 임시 폴더 쓰기도 사용자에게 (폴더 안 노트 고치기와 한 줄에 섞일 수 있어서, 11/30 재검토)
+    each(['projEdit', 'projAsk'], ['echo hi > ../tmp/x.txt', 'echo x > notes/a.md; touch ../tmp/y'], 'outside')
   })
   it('합치기 · 다시 시작 · 계정은 제 이름으로', () => {
     each(['projAuto'], ['gh pr merge 3 --merge'], 'merge')
