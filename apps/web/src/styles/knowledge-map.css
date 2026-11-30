@@ -86,8 +86,9 @@
 @container (max-width: 720px) { .kg-lcols { grid-template-columns: 1fr; } }
 @container (max-width: 520px) { .kg-legend { grid-template-columns: 1fr; } .kg-lgrp + .kg-lgrp { border-left: 0; border-top: 1px solid var(--line); } }
 /* 툴바: 가운데를 늘 가운데에 둘 폭이 없으면 보기를 행동 바로 왼쪽으로 붙이고(왼쪽 글이 …로 줄어든다), 이름 글을 뺀다 */
+/* 가운데 정렬은 오른쪽 행동이 가운데와 겹치지 않을 폭에서만 (영어 이름이 길어 1065px 안팎까지 겹쳤다, 11/30 검토) */
+@container (max-width: 1120px) { .kn-map-bar.bar3 { grid-template-columns: minmax(0, 1fr) auto auto; } }
 @container (max-width: 980px) {
-  .kn-map-bar.bar3 { grid-template-columns: minmax(0, 1fr) auto auto; }
   .kn-seg-label, .kg-colors-label { display: none; }
   .kn-map-view .segmented button { padding: 1px 6px; }
   .kg-colors-btn { padding: 0 var(--sp-2); }
