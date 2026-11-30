@@ -170,15 +170,15 @@ export function PapersHome({ info, rightOpen, onSaved }: { info: LibraryInfo | n
               <h2 className="kh-h">{answered && <span className="turn-dot kh-dot" aria-hidden />}<button className="a lh-h-link" title={t('목록에서 모두 보기', 'See all in the list')} onClick={() => go({ page: 'shelf', list: true })}>{t('최근 확인한 논문', 'Recently checked papers')}</button></h2>
               {!b && !error && <p className="empty kh-empty">{t('불러오는 중…', 'Loading…')}</p>}
               {b && opened.length === 0 && <p className="empty kh-empty">{t('아직 연 논문이 없습니다. 논문을 열면 여기에 열어 본 순서로 보입니다.', 'No papers opened yet. Papers you open show here, latest first.')}</p>}
-              {/* 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 PDF 첫 쪽(이 맥에 있을 때), 아래 제목 · 저자 · 연도 · 연 때 */}
+              {/* 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 PDF 첫 쪽(이 맥에 있을 때), 아래 제목 · 첫 저자 · 연도 (연 때는 가리키면) */}
               {opened.length > 0 && <div className="doc-cards lh-doc-cards">
                 {opened.map((p) => (
                   <DocCard key={p.key} ui="최근 확인한 논문 줄" item={p.key} onOpen={() => showPaper(p.key)} preview={paperPreview(p)}
-                    title={<PaperTitle title={p.title} />} titleTip={titleText(p.title)} metaTip={[p.authors.join(', '), p.year].filter(Boolean).join(' · ')}
+                    title={<PaperTitle title={p.title} />} titleTip={titleText(p.title)} metaTip={[p.authors.join(', '), p.year, p.opened && t(`${relativeTime(p.opened)} 열었음`, `Opened ${relativeTime(p.opened)}`)].filter(Boolean).join(' · ')}
                     meta={p.answered > 0
                       // 사용자 차례(답이 온 질문)는 좁아도 잘리지 않게 연도 · 연 때 대신
                       ? <><span className="doc-card-turn">{t(`답이 온 질문 ${p.answered}`, `${p.answered} answered`)}</span><span className="doc-card-fill">· {firstAuthor(p.authors)}</span></>
-                      : <><span className="doc-card-fill">{firstAuthor(p.authors)}</span>{p.year && <span>{p.authors.length ? '· ' : ''}{p.year}</span>}{p.opened ? <span>· {relativeTime(p.opened)}</span> : null}</>} />
+                      : <><span className="doc-card-fill">{firstAuthor(p.authors)}</span>{p.year && <span>{p.authors.length ? '· ' : ''}{p.year}</span>}</>} />
                 ))}
               </div>}
             </section>

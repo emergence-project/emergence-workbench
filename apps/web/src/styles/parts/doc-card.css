@@ -9,8 +9,8 @@
 .doc-pv::after { content: ""; position: absolute; inset: auto 0 0; height: var(--sp-5); background: linear-gradient(to bottom, transparent, var(--bg-side)); }
 .doc-pv-text { margin: 0; font-size: var(--fs-2xs); line-height: 1.5; color: var(--text-2); opacity: .7; white-space: pre-line; overflow-wrap: anywhere; word-break: keep-all; }
 .doc-pv-math .katex { font-size: 1.05em; }
-/* PDF 첫 쪽: 종이는 다크에서도 흰 바탕(그림 카드와 같이), 위쪽을 폭에 맞춰 */
-.doc-pv.page { padding: 0; background: var(--paper); }
+/* PDF 첫 쪽: 위쪽을 폭에 맞춰. 옅게 그려 사이드바 바탕에 녹인다(다크에서는 흰 종이가 회색으로 가라앉아 눈부시지 않게) */
+.doc-pv.page { padding: 0; background: var(--bg-side); }
 .doc-pv.page::after { content: none; }
 .doc-pv-page { display: block; width: 100%; height: auto; opacity: .75; }
 
