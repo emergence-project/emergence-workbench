@@ -51,6 +51,8 @@ export const CHAT_MODES = ['ask', 'plan', 'edit', 'auto'] as const
  * read 읽기(프로젝트와 등록한 폴더 안) · edit 편집 · delete 삭제 · run 실행 · web 웹 보기 · outside 외부(폴더 밖 쓰기 · 올리기 · 설치)
  */
 export const CHAT_KINDS = ['read', 'edit', 'delete', 'run', 'web', 'outside'] as const
+/** 허락 카드가 크리티컬(사용자만 답함)인 까닭 (apps/server/src/critical.ts의 key). none = 「외부」 카드지만 폴더 밖 · 값을 모르는 변수 · 깊은 감싸기뿐이라 중앙이 답한다 (11/30 사용자 결정 「네트워크만 크리티컬」). 없으면 옛 카드라 does로 가른다 */
+export const ASK_CRITICAL = ['merge', 'restart', 'delete', 'outside', 'notes', 'money', 'git', 'none'] as const
 /** 「자동 허용」 토글이 있는 일. 편집은 모드(edit = 켬)가 정하고, 삭제 · 외부는 늘 묻는다 */
 export const ChatAuto = z.object({ read: z.boolean().optional(), run: z.boolean().optional(), web: z.boolean().optional() }).strict()
 /** 모델: default = 그 에이전트의 기본값. 별칭(opus · sonnet …) 말고도 맥의 에이전트가 아는 모델 id(claude-opus-5, gpt-5-codex/high 등)를 쓴다 (GET /agent-chats/models) */
@@ -124,7 +126,7 @@ export const ChatItem = z.discriminatedUnion('kind', [
    */
   // does = 명령이 하는 일, once = 「늘」 없이 한 번씩 (삭제 · 외부)
   // restored = 앱이 다시 켜진 뒤에도 남은 카드(at = 다시 켜진 때), since = 물은 뒤 바뀐 것 (11/28, agentAskRestore.ts)
-  z.object({ kind: z.literal('ask'), at: z.string(), id: z.string(), tool: z.string(), summary: z.string(), plan: z.string().optional(), answer: z.enum(ASK_ANSWERS).optional(), note: z.string().optional(), mode: z.enum(CHAT_MODES).optional(), expired: z.boolean().optional(), does: z.enum(CHAT_KINDS).optional(), once: z.boolean().optional(), by: z.literal('central').optional(), restored: z.object({ at: z.string() }).strict().optional(), since: AskSince.optional() }).strict(),
+  z.object({ kind: z.literal('ask'), at: z.string(), id: z.string(), tool: z.string(), summary: z.string(), plan: z.string().optional(), answer: z.enum(ASK_ANSWERS).optional(), note: z.string().optional(), mode: z.enum(CHAT_MODES).optional(), expired: z.boolean().optional(), does: z.enum(CHAT_KINDS).optional(), once: z.boolean().optional(), critical: z.enum(ASK_CRITICAL).optional(), by: z.literal('central').optional(), restored: z.object({ at: z.string() }).strict().optional(), since: AskSince.optional() }).strict(),
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**

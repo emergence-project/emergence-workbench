@@ -15,10 +15,17 @@ export function openAsk(c: Stored): Ask | undefined {
   return a
 }
 
-/** 그 허락이 크리티컬하면 그 까닭 (CRITICAL 가운데 하나). 연구 프로젝트에서 고치기는 노트 변경이라 크리티컬 */
+/**
+ * 그 허락이 크리티컬하면 그 까닭 (CRITICAL 가운데 하나). 연구 프로젝트에서 고치기는 노트 변경이라 크리티컬.
+ * 「외부」 카드는 판정이 적은 까닭(critical)을 따른다 (11/30 사용자 결정 「네트워크만 크리티컬」): 네트워크 · 시스템 프로그램은 외부로 내보내기,
+ * 합치기 · 다시 시작 · 돈 · 계정 · git 내부는 그 이름, 폴더 밖 · 값을 모르는 변수 · 깊은 감싸기뿐이면(none) 중앙이 답한다.
+ * 까닭이 없는 옛 「외부」 카드는 전처럼 외부로 내보내기다
+ */
 export function criticalOf(a: Ask, kid: Pick<Stored, 'rid'>): Critical | undefined {
   const of = (key: Critical['key']) => CRITICAL.find((x) => x.key === key)
   if (a.does === 'delete') return of('delete')
+  if (a.critical === 'none' && a.does === 'outside') return undefined
+  if (a.critical && a.critical !== 'none') return of(a.critical)
   if (a.does === 'outside') return of('outside')
   if (kid.rid !== APP_RID && a.does === 'edit') return of('notes')
   // 비밀이 든 곳 읽기는 계정 일이다. 웹 보기는 검색어의 낱말(token · cost)로 크리티컬하게 보지 않는다 (11/23)

@@ -131,7 +131,11 @@ export function leading(all: string[]): { rest: string[]; env: boolean } {
  * 명령이 하는 일. inside(path, raw)는 그 절대 경로가 프로젝트나 등록한 폴더 안인지 (cwd는 프로젝트 폴더, raw = .. 를 풀기 전의 글).
  * 폴더 밖 경로를 건드리면 외부, 모르는 프로그램은 실행으로 본다. slashes: / 가 든 낱말도 본다 (서버가 실제 파일로, 11/27)
  */
-type Where = { cwd: string; inside(abs: string, raw?: string): boolean; home?: string; slashes?: boolean }
+/**
+ * unknownNotOutside: 값을 모르는 변수 · 너무 깊이 감싼 명령을 「외부」로 올리지 않는다(실행 · 읽기 그대로).
+ * 판정에는 쓰지 않고, 이미 「외부」로 한 번 묻는 카드가 무엇 때문인지 가를 때만 쓴다 (agentPolicy outsideCritical, 11/30 사용자 결정 「네트워크만 크리티컬」)
+ */
+type Where = { cwd: string; inside(abs: string, raw?: string): boolean; home?: string; slashes?: boolean; unknownNotOutside?: boolean }
 
 /** 치환이 겹친 깊이의 한도: 넘으면 따라가지 않고 가장 무겁게 본다 */
 const DEPTH_MAX = 40
@@ -196,13 +200,13 @@ export function commandKind(cmd0: string, o: Where, depth = 0): ChatKind {
   // 한 줄의 판정은 하나라, 「웹 보기」로 올리면 웹 보기만 켠 대화에서 그 실행 · 편집까지 묻지 않고 지나간다 (gh pr view 1; sh f)
   // 값을 모르는 변수: 모든 읽기를 합친 판정이 읽기 · 실행 · 웹 보기일 때만 「외부」로 올려 한 번 묻는다. 편집 · 삭제인 줄은 그대로 둔다
   // (읽기 전용 대화는 편집 · 삭제를 막고 외부는 묻는다: 올리면 막던 것이 묻는 것으로 풀린다. 읽기마다 올리면 다른 읽기의 삭제를 가린다, 11/26 검토)
-  if (unknownVar && (kind === 'read' || kind === 'run' || kind === 'web')) kind = 'outside'
+  if (unknownVar && !o.unknownNotOutside && (kind === 'read' || kind === 'run' || kind === 'web')) kind = 'outside'
   if (ghRead) return kind === 'read' ? 'web' : 'outside'
   return kind
 }
 
 function kindCore(cmd: string, o: Where, depth: number, watch?: VarWatch): ChatKind {
-  if (depth > DEPTH_MAX) return 'outside'
+  if (depth > DEPTH_MAX) return o.unknownNotOutside ? 'run' : 'outside'
   let worst: ChatKind = 'read'
   const bump = (k: ChatKind) => { if (WEIGHT[k] > WEIGHT[worst]) worst = k }
   // $( … ) · ` … ` 안의 명령도 본다 (겹친 것은 안쪽부터). 다 풀지 못하면 무엇을 돌리는지 모르니 실행으로

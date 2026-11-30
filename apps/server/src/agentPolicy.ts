@@ -6,9 +6,10 @@ import crypto from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
 import { CENTRAL_RID, type ChatMode, type ChatScope, type ChatWrite } from '@rw/core/contract/agentChats'
+import type { ASK_CRITICAL } from '@rw/core/contract/agentChatsItems'
 import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadWhy, type ChatAutoValues, type Unread, type ChatKind, type NeverBypass } from '@rw/core'
 import { loopbackReplaced } from './agentLoopback.js'
-import { placer } from './agentPlaces.js'
+import { globHitsGit, placer, realPlace } from './agentPlaces.js'
 import { commandCritical } from './critical.js'
 import { SANDBOX_NET_TOOL } from './agentSandbox.js'
 import { isInside } from './fsutil.js'
@@ -64,7 +65,7 @@ export type Verdict =
    * does = 명령이 하는 일, once = 「늘」 없이 (삭제 · 외부), turnOn = 「늘」이 켜는 토글(편집은 맡기는 정도),
    * bypass = 중앙 대화가 막힌 명령을 사용자 허락으로 돌리는 우회 (허락하면 대화에 기록한다)
    */
-  | { kind: 'ask'; summary: string; key: string; label: string; claim?: string; plan?: string; does?: ChatKind; once?: boolean; turnOn?: 'read' | 'web' | 'edit'; bypass?: string }
+  | { kind: 'ask'; summary: string; key: string; label: string; claim?: string; plan?: string; does?: ChatKind; once?: boolean; turnOn?: 'read' | 'web' | 'edit'; bypass?: string; critical?: AskCritical }
   /** reason = 사용자에게 보일 말, message = 에이전트에게 돌려줄 말 (영어) */
   | { kind: 'deny'; reason: string; message: string }
 
@@ -430,7 +431,7 @@ function commandCore(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
     if (gated) return { kind: 'deny', reason: t('계획을 승인하기 전이라 고치지 않습니다', 'Not changed before the plan is approved'), message: `Plan first: do not change anything yet. When your plan is ready, call ${PLAN_TOOL} with the plan; the user approves it in the app, then you can make the changes.` }
     if (does === 'delete') return { kind: 'ask', summary, key: `delete:${cmd}`, label: t(`삭제 · ${what}`, `Delete · ${what}`), does, once: true }
     // 편집 자동 수락이 묻지 않고 맡는 편집은 git 내부(.git: 훅 · 설정은 git이 실행한다) 밖만 (11/27 보안 검토). 링크로 밖을 가리키는 곳은 위의 does 가 이미 밖이다
-    if (ctx.mode === 'edit') return touchesGit(ctx, cmd) ? gitAsk(summary, cmd, what) : { kind: 'allow' }
+    if (ctx.mode === 'edit') return touchesGit(ctx, cmd) ? gitAsk(ctx, summary, cmd, what) : { kind: 'allow' }
     return { kind: 'ask', summary, key: 'edit', label: t('편집', 'Edit'), does, turnOn: 'edit' }
   }
   if (does === 'run') {
@@ -438,7 +439,7 @@ function commandCore(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
     const progs = runPrograms(cmd)
     const missing = progs.filter((p) => !ctx.always?.(`run:${p}`))
     // 묻지 않고 돌리는 실행도 git 내부(훅 · 설정)를 건드리면 한 번 묻는다 (11/27 검토)
-    if (auto.run || (progs.length > 0 && !missing.length)) return touchesGit(ctx, cmd) ? gitAsk(summary, cmd, what) : { kind: 'allow' }
+    if (auto.run || (progs.length > 0 && !missing.length)) return touchesGit(ctx, cmd) ? gitAsk(ctx, summary, cmd, what) : { kind: 'allow' }
     const prog = missing[0] ?? runProgram(cmd)
     return { kind: 'ask', summary, key: `run:${prog}`, label: t(`실행 · ${prog}`, `Run · ${prog}`), does }
   }
@@ -447,7 +448,7 @@ function commandCore(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
     if (!auto.web) return { kind: 'ask', summary, key: 'web', label: t('웹 보기', 'Web'), does, turnOn: 'web' }
     return auto.read ? { kind: 'allow' } : { kind: 'ask', summary, key: 'read', label: t('읽기', 'Read'), does: 'read', turnOn: 'read' }
   }
-  return { kind: 'ask', summary, key: `${does}:${cmd}`, label: t(`외부 · ${what}`, `Outside · ${what}`), does: 'outside', once: true }
+  return { kind: 'ask', summary, key: `${does}:${cmd}`, label: t(`외부 · ${what}`, `Outside · ${what}`), does: 'outside', once: true, critical: outsideCritical(ctx, cmd) }
 }
 
 /**
@@ -459,7 +460,34 @@ const touchesGit = (ctx: PolicyCtx, cmd: string) => leaves(ctx, cmd, [ctx.repo, 
 const leaves = (ctx: PolicyCtx, cmd: string, roots: string[]) => GIT_DIR_CD.test(cmd) || commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: placer(roots, { noGit: true }), slashes: true }) === 'outside'
 const GIT_REPO_WRITE = /\bgit\b[^;&|\n]*\s(config|fetch|pull)\b|\bgit\b[^;&|\n]*\sremote\s+(add|set-url)\b/
 const GIT_DIR_CD = /\b(cd|pushd)\s+["']?(\$\(|`)[^)`]*(--git-dir|--git-path|--git-common-dir|--absolute-git-dir|\.git\b)|\b(cd|pushd)\s+["']?\$\{?GIT_DIR\b/
-const gitAsk = (summary: string, cmd: string, what: string): Verdict => ({ kind: 'ask', summary, key: `outside:${cmd}`, label: t(`git 내부 · ${what}`, `Git internals · ${what}`), does: 'outside', once: true })
+// touchesGit은 함께 읽는 폴더 밖도 잡으므로 이름은 까닭대로 (git 내부 · 폴더 밖)
+function gitAsk(ctx: PolicyCtx, summary: string, cmd: string, what: string): Verdict {
+  const critical = outsideCritical(ctx, cmd)
+  const [ko, en] = critical === 'none' ? ['폴더 밖', 'Outside the folder'] : ['git 내부', 'Git internals']
+  return { kind: 'ask', summary, key: `outside:${cmd}`, label: t(`${ko} · ${what}`, `${en} · ${what}`), does: 'outside', once: true, critical }
+}
+
+export type AskCritical = (typeof ASK_CRITICAL)[number]
+/** 경로가 git 내부(.git, 무늬로 .git을 펼치는 것 포함)가 아닌지: 글자로 푼 자리와 링크를 따른 실제 자리 둘 다 본다. 없는 자리는 글자로만 */
+const notGit = (abs: string): boolean => {
+  const hits = (p: string) => path.resolve(p).split(path.sep).some(globHitsGit)
+  const real = realPlace(abs)
+  return !hits(abs) && !(real && hits(real))
+}
+/**
+ * 한 번 묻는 「외부」 카드가 크리티컬(사용자만 답함)인지와 그 까닭 (11/30 사용자 결정 「네트워크만 크리티컬」, agentKid criticalOf가 읽는다).
+ * 묻는 판정은 그대로이고 누가 답하는지만 가른다: 크리티컬 목록에 걸리면 그 까닭, 경로를 모두 안으로 보고 값을 모르는 변수 · 깊은 감싸기를
+ * 올리지 않아도 외부면 네트워크 · 시스템 프로그램(curl · ssh · gh 쓰기 · git push · sudo · kill …)이라 outside, 그 밖에 git 내부(.git)를
+ * 건드리면 git, 남은 것(작업 폴더 밖 경로 · 값을 모르는 변수 · 깊은 감싸기뿐)은 none으로 중앙이 답한다. 그 전에는 「외부」 카드가 모두 「외부로 내보내기」였다
+ */
+export function outsideCritical(ctx: PolicyCtx, cmd: string): AskCritical {
+  const crit = commandCritical(heredocBodiesRemoved(cmd))
+  if (crit) return crit.key
+  const o = { cwd: ctx.repo, home: os.homedir(), slashes: true, unknownNotOutside: true }
+  if (commandKind(cmd, { ...o, inside: () => true }) === 'outside') return 'outside'
+  if (GIT_DIR_CD.test(cmd) || commandKind(cmd, { ...o, inside: notGit }) === 'outside') return 'git'
+  return 'none'
+}
 
 /** pnpm install --frozen-lockfile: 잠금 파일 그대로 까는 것이라 새 꾸러미를 받지 않는다 (작업 폴더를 처음 열 때) */
 // (--옵션\s*)* 꼴은 맞지 않는 긴 줄에서 되짚기가 폭발한다(옵션 28개에 6초): 옵션 사이 빈칸을 꼭 하나 이상으로
@@ -475,7 +503,9 @@ function judgeAuto(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAu
 }
 function autoCore(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAutoValues, 'read' | 'run'> = autoNow(ctx)): Verdict {
   const what = clip(cmd, 80)
-  const once = (does: ChatKind, label: string): Verdict => ({ kind: 'ask', summary, key: `${does}:${cmd}`, label: `${label} · ${what}`, does, once: true })
+  const once = (does: ChatKind, label: string, critical?: AskCritical): Verdict => ({ kind: 'ask', summary, key: `${does}:${cmd}`, label: `${label} · ${what}`, does, once: true, ...(critical && { critical }) })
+  // 폴더 밖 카드의 이름은 까닭대로 (git 내부 · 폴더 밖)
+  const leftAsk = (critical: AskCritical) => once('outside', critical === 'none' ? t('폴더 밖', 'Outside the folder') : critical === 'git' ? t('git 내부', 'Git internals') : t('외부', 'Outside'), critical)
   // cat 이 받는 확실한 히어독의 본문에 든 글 (11/26)로는 묻지 않는다: 비밀 · 크리티컬 모두 그 본문만 빼고 본다 (python 코드는 파일을 읽고 프로그램을 돌린다)
   const bare = heredocBodiesRemoved(cmd)
   // 비밀 카드에는 does 가 없어 중앙은 줄인 요약(summary)에서만 비밀을 알아본다 (11/30): 요약에 비밀이 보이면 전처럼 비밀 카드로 묻고,
@@ -486,11 +516,12 @@ function autoCore(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAut
   const anywhere = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true })
   if (anywhere === 'delete') return once('delete', t('삭제', 'Delete'))
   const crit = commandCritical(bare)
-  if (crit) return once('outside', t(crit.ko, crit.en))
+  if (crit) return once('outside', t(crit.ko, crit.en), crit.key)
   if (!secret && ctx.scope.kind === 'app' && FROZEN_INSTALL.test(cmd) && cmd.includes('--frozen-lockfile')) return { kind: 'allow' }
-  if (anywhere === 'outside') return once('outside', t('외부', 'Outside'))
+  if (anywhere === 'outside') return once('outside', t('외부', 'Outside'), outsideCritical(ctx, cmd))
   if (secret) {
-    if (anywhere !== 'read' && anywhere !== 'web' && leaves(ctx, cmd, [ctx.repo])) return once('outside', t('폴더 밖 · git 내부', 'Outside the folder · git internals'))
+    // 비밀이 든 줄이라 요약에서 비밀이 잘려도 중앙이 답하지 않게 돈 · 계정으로 (11/30)
+    if (anywhere !== 'read' && anywhere !== 'web' && leaves(ctx, cmd, [ctx.repo])) return once('outside', t('폴더 밖 · git 내부', 'Outside the folder · git internals'), 'money')
     return secretAsk
   }
   // gh 로 읽기만 하는 명령 (11/26): 「웹 보기」 토글을 따른다 (자동 모드는 켜져 있다)
@@ -500,7 +531,7 @@ function autoCore(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAut
   }
   if (anywhere === 'read') return on.read ? { kind: 'allow' } : { kind: 'ask', summary, key: 'read', label: t('읽기', 'Read'), does: 'read', turnOn: 'read' }
   // 편집 · 실행이 작업 폴더 밖 경로를 건드리면 묻는다 (고치기는 이 대화의 작업 폴더 안에서만, 함께 읽는 폴더도 고치지 않는다)
-  if (leaves(ctx, cmd, [ctx.repo])) return once('outside', t('폴더 밖 · git 내부', 'Outside the folder · git internals'))
+  if (leaves(ctx, cmd, [ctx.repo])) return leftAsk(outsideCritical(ctx, cmd))
   if (anywhere === 'edit') return { kind: 'allow' }
   const progs = runPrograms(cmd)
   if (on.run || (progs.length > 0 && progs.every((p) => ctx.always?.(`run:${p}`)))) return { kind: 'allow' }
