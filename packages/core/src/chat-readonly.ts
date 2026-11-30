@@ -400,10 +400,16 @@ const AGENT_TOKEN = [
   String.raw`(?:/\.codex|research-workspace/+codex-accounts(?:/+[^/\s]+)?)/*${WORD_END}`,
   String.raw`(?:^|/)(?:oauth_creds|mcp-oauth-tokens[\w-]*)\.json`,
 ].join('|')
-/** cd ~ · cd 앱 설정 폴더 뒤에 상대 경로로 토큰 폴더를 건드리는 줄 (cd ~ && cd .codex && cat auth.json) */
-const CD_HOME = /(?:^|[\s;&|(])(?:cd|pushd)\s+["']?(?:~|\$\{?HOME\}?|[^\s;&|'"]*research-workspace)\/?["']?(?=[\s;&|)]|$)/
+/**
+ * cd 로 옮긴 뒤 상대 경로로 토큰을 건드리는 줄 (별도 검토 11/30):
+ * 홈 · 앱 설정 폴더(~/.config/research-workspace)로 옮긴 뒤 .codex · .gemini · codex-accounts 를 적거나(cd ~ && cd .codex && cat auth.json),
+ * 토큰 폴더 안으로 옮긴 뒤 .. 로 올라가는 줄 (cd ~/.codex/sessions && cat ../auth.json). 같은 이름의 다른 저장소(~/Github/research-workspace)는 아니다
+ */
+const CD_HOME = /(?:^|[\s;&|(])(?:cd|pushd)(?:\s+--)?(?:\s+["']?(?:~|\$\{?HOME\}?|\/Users\/[^/\s;&|'"]+|\/home\/[^/\s;&|'"]+|[^\s;&|'"]*\.config\/research-workspace)\/?["']?(?=[\s;&|)]|$)|\s*(?=[;&|)]|$))/
+const CD_INSIDE = /(?:^|[\s;&|(])(?:cd|pushd)(?:\s+--)?\s+["']?(?:[^\s;&|'"]*\/)?(?:\.codex|codex-accounts|\.gemini)\/[^\s;&|'"]/
 const RELATIVE_TOKEN_DIR = /^(?:\.\/)?(?:\.codex|\.gemini|codex-accounts)(?:\/|$)/
-const cdIntoTokenDir = (words: string[], text: string) => CD_HOME.test(text) && words.some((w) => RELATIVE_TOKEN_DIR.test(w))
+const cdIntoTokenDir = (words: string[], text: string) =>
+  (CD_HOME.test(text) && words.some((w) => RELATIVE_TOKEN_DIR.test(w))) || (CD_INSIDE.test(text) && words.some((w) => /(?:^|\/)\.\.(?:\/|$)/.test(w)))
 /** 비밀이 든 곳 (열쇠 · 토큰 · 환경 파일): 읽기라도 한 번 묻는다 */
 const SECRET = new RegExp(String.raw`(^|\/)\.(ssh|aws|gnupg|netrc|docker|kube)(\/|$)|\.config\/gh(\/|$)|Keychains|credentials|(^|\/)\.env(\.|$)|id_(rsa|ed25519|ecdsa|dsa)|${AGENT_TOKEN}`)
 /** 앱의 개인 설정 · 대화 기록 폴더와 키체인 꺼내기: 자동 모드에서도 읽기 전에 한 번 묻는다 (11/23) */

@@ -283,7 +283,8 @@ describe('비밀이 든 곳을 건드리는 명령 (자동 모드에서 한 번 
       'cat ~/.config/research-workspace/codex-accounts/./a1/auth.json', 'cd ~ && cd .codex && cat auth.json', 'cd ~/.config/research-workspace && grep -r token codex-accounts',
       'cd ~/.gemini && cat oauth_creds.json', 'cat ~/.gemini/o*', 'echo `ls ~/.codex`',
     ]) expect(touchesSecret(c), c).toBe(true)
-    for (const c of ['cd apps/server && grep -rn codex-accounts src', 'grep -rn CODEX_HOME apps', 'cd ~ && cat README.md']) expect(touchesSecret(c), c).toBe(false)
+    for (const c of ['cd && grep -r token .codex', 'cd -- ~ && cat .codex/auth.json', 'cd /Users/x && grep -r token .codex', 'cd ~/.codex/sessions && cat ../auth.json', 'cd /c/codex-accounts/a1/sessions && cat ../auth.json']) expect(touchesSecret(c), c).toBe(true)
+    for (const c of ['cd apps/server && grep -rn codex-accounts src', 'grep -rn CODEX_HOME apps', 'cd ~ && cat README.md', 'cd ~/Github/research-workspace && grep -rn codex-accounts src', 'cd ~/Github/research-workspace && ls .codex', 'cd ~/.codex/sessions && ls', 'cd src && cat ../README.md']) expect(touchesSecret(c), c).toBe(false)
     for (const c of ['cat ~/.codex/auth.json', 'head ~/.codex/auth.json', 'grep -c token ~/.codex/auth.json', 'cd ~ && cd .codex && cat auth.json']) expect(stateOnlyCommand(c), c).toBe('sensitive')
     for (const c of ['cat src/auth.json', 'ls ~/.codex/sessions']) expect(stateOnlyCommand(c), c).toBe('ok')
   })
