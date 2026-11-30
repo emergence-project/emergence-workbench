@@ -3,6 +3,7 @@ import { api, setAboutCheck } from './api'
 import { putAboutChecks } from './aboutChecks'
 import { t } from './i18n'
 import { Icon } from './icons'
+import { href } from './router'
 import { draftSource } from './unsent'
 
 /**
@@ -134,6 +135,8 @@ export function AboutFixTab({ root, partName, sectionKey }: {
   const setWish = (v: string) => { kept = { ...kept, wish: v }; showWish(v) }
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
+  // 보낸 항목의 피드백 키: 알림 줄 끝 「피드백에서 보기 ›」 (11/30 피드백 10:12, 보낸 것을 어디서 보는지)
+  const [sentKey, setSentKey] = useState('')
   const [pick] = useState(() => (el: Element) => {
     const before = textOf(el)
     const s = sectionKey(el)
@@ -147,11 +150,11 @@ export function AboutFixTab({ root, partName, sectionKey }: {
     setCur(null); setDraft('')
   }
   const send = async () => {
-    setBusy(true); setNote('')
+    setBusy(true); setNote(''); setSentKey('')
     try {
       // 여러 쪽에서 담았으면 자리 이름 앞에 쪽 이름을 붙인다 (절 이름만으로는 어느 쪽인지 모른다)
       const many = new Set(basket.map((c) => c.part)).size > 1
-      await api.addFeedback({
+      const { entry } = await api.addFeedback({
         kind: '미분류', target: fixTarget(basket, partName), route: location.hash.slice(1) || undefined,
         snippet: (basket[0] ? `${basket[0].where}: ${basket[0].after}` : wish).slice(0, 120),
         text: fixText(many ? basket.map((c) => ({ ...c, where: `${c.part} › ${c.where}` })) : basket, wish),
@@ -159,6 +162,7 @@ export function AboutFixTab({ root, partName, sectionKey }: {
       // 고쳐 보낸 절은 반영될 때까지 「반영 대기」
       for (const k of new Map(basket.filter((c) => c.key).map((c) => [c.key!, c.pr ?? 0]))) await setAboutCheck({ key: k[0], action: 'sent', pr: k[1] }).then(putAboutChecks).catch(() => undefined)
       setBasket(() => []); setWish('')
+      setSentKey(`${entry.date} ${entry.time} ${entry.target}${entry.n > 1 ? ` #${entry.n}` : ''}`)
       setNote(t('피드백으로 보냈습니다. 다음 피드백 처리 때 소개에 반영하고, 고친 업데이트가 이력 표에 한 줄로 생깁니다.', 'Sent as feedback. It will be applied at the next round of feedback handling, and the update that applies it appears as a row in History.'))
     } catch (e) { setNote(e instanceof Error ? e.message : String(e)) }
     setBusy(false)
@@ -190,7 +194,7 @@ export function AboutFixTab({ root, partName, sectionKey }: {
         <div className="about-fix-tools"><span className="sp" />
           <button className="btn primary" data-ui="피드백으로 보내기" disabled={busy || (!basket.length && !wish.trim())} onClick={() => void send()}>{t('피드백으로 보내기', 'Send as feedback')}</button>
         </div>
-        {note && <p className="muted">{note}</p>}
+        {note && <p className="muted">{note}{sentKey && <> <a className="a" href={href({ page: 'feedback', key: sentKey })}>{t('피드백에서 보기 ›', 'See in Feedback ›')}</a></>}</p>}
       </div>
     </div>
   )

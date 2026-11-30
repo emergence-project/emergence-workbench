@@ -264,7 +264,11 @@ button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
 /* 카드도 li.on이라 줄(.about-hist-more 안의 li)로 좁힌다 */
 .about-hist-line:hover .about-hist-c, .about-hist-more li.on > .about-hist-line .about-hist-c, .about-hist-more li.sent > .about-hist-line .about-hist-c { opacity: 1; }
 .about-hist-more li.sent > .about-hist-line .about-hist-c { color: var(--s-blocked); }
-.about-hist-sent { font-size: var(--fs-xs); color: var(--s-blocked); margin: 2px 0; }
+/* 카드 아래 「보낸 의견 n」 (11/30 피드백 10:12 시안 1절 안 B): 상태는 무채색 태그, 내 차례면 줄 앞 주황 점 */
+.about-hist-sent { display: grid; gap: 2px; margin-top: var(--sp-1); padding-top: var(--sp-1); border-top: 1px solid var(--line); font-size: var(--fs-xs); }
+.about-hist-sent-row { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.about-hist-sent-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.about-hist-sent-row .a { white-space: nowrap; }
 .about-hist-box { margin: var(--sp-1) 0; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); cursor: default; }
 .about-hist-more li .about-hist-box { margin-left: -1.1em; }
 .about-hist-quote { font-size: var(--fs-xs); color: var(--text-3); border-left: 2px solid var(--line-strong); padding-left: var(--sp-1); margin-bottom: var(--sp-1); }
