@@ -1,13 +1,15 @@
+import { useQuery } from '@tanstack/react-query'
 import { researchApi, type NoteRow } from './api'
 import { CardStar, cardTime, TitleText } from './cardParts'
 import { DocCard, readTextHead } from './DocCard'
 import { statusLabel } from './format'
 import { LOOSE_NOTES_LABEL, noteKindLabel } from './noteKinds'
+import { qk } from './queries'
 import { t } from './i18n'
 
 /**
  * 노트 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A, 문서 카드 `.doc-card` 한 모양):
- * 위는 노트 원문 앞부분을 옅게(화면에 들어올 때 앞 8KB만 읽는다), 아래는 제목 한 줄과 ☆, 속성 한 줄(상태 점 · 이름 · 성격 · 최근 시각).
+ * 위는 노트를 열었을 때의 모습을 줄여서 옅게(Markdown 노트는 앞 8KB를 읽어 읽기 화면처럼 그리고, LaTeX 노트는 컴파일된 PDF가 있으면 첫 쪽 · 없으면 원문 글), 아래는 제목 한 줄과 ☆, 속성 한 줄(상태 점 · 이름 · 성격 · 최근 시각).
  * 든 주제 · 설명 · 멈춘 노트의 다시 열 조건은 속성 줄에 마우스를 올리면 보인다. 다음 할 일은 두지 않는다.
  * 주제 화면과 프로젝트 첫 화면의 "노트" 섹션(최근 손댄 노트)이 같이 쓴다.
  */
@@ -19,6 +21,9 @@ export function NoteCardView({ rid, row, topicTitle, onOpen, onStar }: {
   onOpen(): void
   onStar?(): void
 }) {
+  // LaTeX 노트는 컴파일된 PDF가 있으면 그 첫 쪽 (원고 목록은 프로젝트 화면이 이미 받아 둔 캐시와 같은 키)
+  const manuscripts = useQuery({ queryKey: qk.manuscripts(rid), queryFn: () => researchApi(rid).manuscripts(), enabled: row.format === 'tex' && row.ms !== undefined }).data
+  const pdf = row.format === 'tex' && row.ms !== undefined && manuscripts?.find((m) => m.key === row.ms)?.hasPdf ? researchApi(rid).manuscriptPdfUrl(Math.round(row.mtime), row.ms) : undefined
   const topics = row.topics.flatMap((id) => { const name = topicTitle(id); return name ? [name] : [] })
   const resume = row.status === 'blocked' || row.status === 'stopped' ? row.resume : undefined
   const tip = [
@@ -28,7 +33,7 @@ export function NoteCardView({ rid, row, topicTitle, onOpen, onStar }: {
   ].filter(Boolean).join('\n')
   return (
     <DocCard ui="노트 카드" item={row.title} onOpen={onOpen}
-      preview={{ key: `note:${rid}:${row.file}:${row.mtime}`, load: () => readTextHead(researchApi(rid).repoFileRawUrl(row.file)), format: row.format }}
+      preview={{ key: `note:${rid}:${row.file}:${row.mtime}`, load: () => readTextHead(researchApi(rid).repoFileRawUrl(row.file)), format: row.format, numbered: true, ...(pdf && { pdf }) }}
       title={<TitleText text={row.title} />} titleTip={row.title} aside={<CardStar on={row.star} onToggle={onStar} name={row.title} />}
       metaTip={tip}
       meta={<>
