@@ -26,6 +26,5 @@
 .fbc { border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
 .fbc-live { border-left: 2px solid var(--s-progress); }
 .fbc-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); max-height: 420px; overflow-y: auto; }
-.fbc-me { align-self: flex-end; max-width: 85%; background: var(--bg-sunken); border-radius: var(--r-md); padding: var(--sp-1) var(--sp-2); }
 .fbc-steps { font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fbc-empty { margin: 0; font-size: var(--fs-xs); }

@@ -197,7 +197,7 @@ function FeedbackTable({ list, act, doneOpen, setDoneOpen }: { list: FeedbackIte
     <div className="fbp-table-box"><table className={`fbp-table${actCol ? ' act' : ''}`} data-ui="피드백 표">
       <thead>
         <tr>
-          <th><button className="fb-link" title={t('순서 바꾸기', 'Reverse order')} onClick={() => setNewest((v) => !v)}>{t('시각', 'Time')} {newest ? '↓' : '↑'}</button></th>
+          <th><button className="a" title={t('순서 바꾸기', 'Reverse order')} onClick={() => setNewest((v) => !v)}>{t('시각', 'Time')} {newest ? '↓' : '↑'}</button></th>
           <th>{t('요소', 'Element')}</th><th>{t('유형', 'Type')}</th><AnswerHeads /><th>{t('확인', 'Review')}</th><th>{t('피드백', 'Feedback')}</th><th>{t('화면', 'Screen')}</th><th>{t('부위', 'Part')}</th><th>{t('남긴 버전', 'Left in')}</th><th>{t('반영 버전', 'Fixed in')}</th>{actCol && <th />}
         </tr>
       </thead>
@@ -246,7 +246,7 @@ function Short({ e, showDate }: { e: FeedbackItem; showDate: boolean }) {
   return (
     <button className="fbp-short" data-ui="피드백 한 줄" data-ui-item={`${e.time} ${e.target}`} data-fb-key={e.key} onClick={() => setOpen(true)} title={e.status?.understood ?? text}>
       <span className="tag">{kindName(kindOf(e))}</span>
-      <span className={`fbp-state st-${st}`}>{headName(e, st)}</span>
+      <span className={`tag fbp-state st-${st}`}>{headName(e, st)}</span>
       <span className="fbp-short-text">{text}</span>
       {e.merged && <span className="muted fbp-merged-count" title={t('같은 지적을 합친 수', 'Merged duplicates')}>+{e.merged.length}</span>}
       <span className="muted fbp-short-when">{showDate ? feedbackWhen(e.date, e.time) : e.time}</span>
@@ -261,7 +261,7 @@ function Entry({ e, showDate, onFold }: { e: FeedbackItem; showDate?: boolean; o
   return (
     <article className={`fbp-entry st-${st}`} data-ui="피드백 항목" data-ui-item={`${e.time} ${e.target}`} data-fb-key={e.key}>
       <div className="fbp-head">
-        <span className={`fbp-state st-${st}`}>{headName(e, st)}</span><AnswerResult e={e} />
+        <span className={`tag fbp-state st-${st}`}>{headName(e, st)}</span><AnswerResult e={e} />
         <span className="tag">{kindName(kindOf(e))}</span>
         {e.source && <span className="tag" title={e.source === '미리보기' ? t('채팅의 앱 미리보기에 남긴 댓글', 'Comment left in the app preview in chat') : `${t('피드백 파일로 받은 다른 사람의 피드백', 'Feedback from someone else, imported from a feedback file')}${e.sender ? ` · ${t('보낼 때 이름', 'Name when sent')}: ${e.source}` : ''}`}>{shown(e.sender ?? e.source)}</span>}
         {e.status?.theme && <span className="fbp-theme">#{e.status.theme}</span>}
@@ -276,7 +276,8 @@ function Entry({ e, showDate, onFold }: { e: FeedbackItem; showDate?: boolean; o
         {/* 10/4 20:43 "접기도 아이콘으로, 오른쪽 끝에" */}
         {onFold && <button className="icon-btn fbp-foldback" data-ui="접기" data-tip={t('접기', 'Collapse')} aria-label={t('접기', 'Collapse')} onClick={onFold}>{Icon.fold}</button>}
       </div>
-      {e.status?.clean ? <CleanText e={e} /> : e.source ? <div className="fbp-text"><MemoText text={e.text} /></div> : <FeedbackText e={e} locked={!!e.status} />}
+      {/* 원문은 대화의 내 글처럼 오른쪽 말풍선 .ac-me (11/30 사용자 결정 「피드백 대화를 에이전트 대화와 같은 부품으로」 안 A) */}
+      {e.status?.clean ? <CleanText e={e} /> : e.source ? <div className="fbp-text ac-me"><MemoText text={e.text} /></div> : <FeedbackText e={e} locked={!!e.status} bubble />}
       <ClaimLine e={e} />
       {needsAnswer(e) && <div className="fbp-ask" data-ui="물음"><b>{t('Claude가 묻는 것', 'Claude asks')}</b> {e.status!.ask}</div>}
       {e.status && <Summary e={e} onOpinion={resultToApprove(e) && talk === 'closed' ? () => setTalk('focus') : undefined} />}
@@ -341,11 +342,12 @@ export function FeedbackRailCount() {
 /**
  * 피드백 글: 읽기, 고치기, 지우기. 피드백 화면과 피드백 모드의 "이번에 남긴 코멘트"가 함께 쓴다.
  * locked: 관리자가 처리한 글은 고치지 않는다 (10/9 11:18). 지우기는 남는다.
+ * bubble: 피드백 화면에서는 읽을 때 오른쪽 말풍선 .ac-me (고치는 동안은 입력란이 온 폭)
  */
 const PICKABLE: readonly FeedbackPickableKind[] = ['수정', '질문', '제안']
 const pickable = (k: string): FeedbackPickableKind | null => PICKABLE.find((x) => x === k) ?? null
 
-export function FeedbackText({ e, locked, onChanged }: { e: Pick<FeedbackItem, 'date' | 'time' | 'target' | 'n' | 'text' | 'kind'>; locked?: boolean; onChanged?(text: string | null, kind?: FeedbackPickableKind): void }) {
+export function FeedbackText({ e, locked, bubble, onChanged }: { e: Pick<FeedbackItem, 'date' | 'time' | 'target' | 'n' | 'text' | 'kind'>; locked?: boolean; bubble?: boolean; onChanged?(text: string | null, kind?: FeedbackPickableKind): void }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(e.text)
   /** 고치는 동안 고른 유형 (10/11: 글뿐 아니라 수정 · 질문 · 제안도 고친다). 이전 기록의 유형은 고르기 전까지 그대로 */
@@ -359,7 +361,7 @@ export function FeedbackText({ e, locked, onChanged }: { e: Pick<FeedbackItem, '
   const cancel = () => { setEditing(false); setKind(pickable(e.kind)) }
   if (!editing) {
     return (
-      <div className="fbp-text">
+      <div className={`fbp-text${bubble ? ' ac-me' : ''}`}>
         <MemoText text={e.text} />
         {/* 10/4 15:54 "고치기 지우기 우측 상단으로 옮기고 아이콘으로" */}
         <span className="fbp-edit fbp-edit-icons hover-actions">
@@ -391,9 +393,9 @@ export function FeedbackText({ e, locked, onChanged }: { e: Pick<FeedbackItem, '
 function CleanText({ e }: { e: FeedbackItem }) {
   const [raw, setRaw] = useState(false)
   return (
-    <div>
-      {raw ? (e.source ? <div className="fbp-text"><MemoText text={e.text} /></div> : <FeedbackText e={e} locked />) : <div className="fbp-text"><MemoText text={e.status!.clean!} /></div>}
-      <button className="fb-link fbp-raw" onClick={() => setRaw((v) => !v)}>{raw ? t('교정문 보기', 'Show corrected text') : t('원문 보기', 'Show original')}</button>
+    <div className="fbp-origin">
+      {raw ? (e.source ? <div className="fbp-text ac-me"><MemoText text={e.text} /></div> : <FeedbackText e={e} locked bubble />) : <div className="fbp-text ac-me"><MemoText text={e.status!.clean!} /></div>}
+      <button className="a fbp-raw" onClick={() => setRaw((v) => !v)}>{raw ? t('교정문 보기', 'Show corrected text') : t('원문 보기', 'Show original')}</button>
     </div>
   )
 }
