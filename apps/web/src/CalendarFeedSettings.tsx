@@ -79,7 +79,7 @@ function AddFeedDialog({ onClose, onDone }: { onClose(): void; onDone(list: Cale
   const [error, setError] = useState('')
   const save = async () => {
     setBusy(true); setError('')
-    try { onDone((await googleApi.addCalendar(url.trim(), label.trim() || undefined)).calendars) } catch (e) { setError((e as Error).message); setBusy(false) }
+    try { onDone((await googleApi.addCalendar(url.trim(), label.trim() || undefined)).calendars) } catch (e) { setError(e instanceof Error ? e.message : String(e)); setBusy(false) }
   }
   return (
     <Dialog title={t('구글 캘린더 추가', 'Add a Google Calendar')} ui="달력 주소 추가" onClose={onClose} footer={<>

@@ -144,6 +144,7 @@ function wallToMs(day: number, secs: number, zone: Zone): number {
 // ---------- 날짜 ----------
 
 const dayOf = (y: number, m: number, d: number) => Math.floor(Date.UTC(y, m - 1, d) / DAY_MS)
+const dayOfIso = (iso: string) => { const [y = 0, m = 1, d = 1] = iso.split('-').map(Number); return dayOf(y, m, d) }
 function ymd(day: number): { y: number; m: number; d: number } {
   const t = new Date(day * DAY_MS)
   return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() }
@@ -312,8 +313,7 @@ export function expandIcs(cal: IcsCalendar, from: string, to: string, limit = 20
   const rangeStart = new Date(`${from}T00:00:00`).getTime()
   const end = new Date(`${to}T00:00:00`); end.setDate(end.getDate() + 1)
   const rangeEnd = end.getTime()
-  const fromDay = dayOf(...(from.split('-').map(Number) as [number, number, number]))
-  const toDay = dayOf(...(to.split('-').map(Number) as [number, number, number]))
+  const fromDay = dayOfIso(from), toDay = dayOfIso(to)
   const events = cal.comps.filter((c) => c.type === 'VEVENT')
   const out: IcsOccurrence[] = []
 

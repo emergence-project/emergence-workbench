@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
-import { CalendarFeeds, mockIcalFetch, normalizeFeedUrl, SAMPLE_FEED_URL } from './calendarFeeds.js'
+import { CalendarFeeds, fetchLike, mockIcalFetch, normalizeFeedUrl, SAMPLE_FEED_URL } from './calendarFeeds.js'
 import { localDate } from './fsutil.js'
 import { memorySecretStore, type SecretStore } from './secretStore.js'
 
@@ -22,7 +22,7 @@ beforeAll(() => {
   secrets = memorySecretStore()
   calls = []
   answer = () => new Response(ICS, { status: 200 })
-  const fake = (async (input: string | URL | Request) => { calls.push(String(input)); return answer() }) as typeof fetch
+  const fake = fetchLike(async (input) => { calls.push(String(input)); return answer() })
   const configDir = path.join(tmp, 'config')
   app = buildApp({ configDir, calendars: new CalendarFeeds(configDir, secrets, fake) })
 })
@@ -83,31 +83,34 @@ describe('달력 주소', () => {
 
   it('받지 못하면 전에 받은 일정을 보이고 그 달력 이름과 까닭을 알린다', async () => {
     const configDir = path.join(tmp, 'stale')
-    let up = true
+    let up = true, asked = 0
+    let now = Date.now()
     const s = memorySecretStore()
-    const feeds = new CalendarFeeds(configDir, s, (async () => (up ? new Response(ICS) : new Response('', { status: 404 }))) as typeof fetch)
+    const feeds = new CalendarFeeds(configDir, s, fetchLike(async () => { asked++; return up ? new Response(ICS) : new Response('', { status: 404 }) }), () => now)
     await feeds.add(GOOD, '  내   달력  ')
     expect((await feeds.list())[0]!.label).toBe('내 달력')
     up = false
     // 5분 기억을 지나게
-    ;(feeds as unknown as { cache: Map<string, { at: number }> }).cache.forEach((v) => { v.at = 0 })
+    now += 6 * 60_000
     const r = await feeds.events('2026-11-29', '2026-12-05')
     expect(r.events.map((e) => e.title)).toEqual(['세미나'])
     expect(r.failed).toEqual([{ label: '내 달력', error: expect.stringContaining('404') }])
     // 받지 못한 달력은 1분 동안 다시 묻지 않는다 (주간 달력을 넘길 때마다 기다리지 않게)
-    let asked = 0
-    ;(feeds as unknown as { fetchImpl: typeof fetch }).fetchImpl = (async () => { asked++; return new Response('', { status: 404 }) }) as typeof fetch
+    asked = 0
     expect((await feeds.events('2026-11-29', '2026-12-05')).failed).toHaveLength(1)
     expect(asked).toBe(0)
+    now += 2 * 60_000
+    await feeds.events('2026-11-29', '2026-12-05')
+    expect(asked).toBe(1)
   })
 
   it('이 컴퓨터의 보안 저장소에 주소가 없으면 missing으로 보이고 다시 넣으라고 알린다', async () => {
     const configDir = path.join(tmp, 'moved')
     const s = memorySecretStore()
-    const feeds = new CalendarFeeds(configDir, s, (async () => new Response(ICS)) as typeof fetch)
+    const feeds = new CalendarFeeds(configDir, s, fetchLike(async () => new Response(ICS)))
     const [c] = await feeds.add(GOOD)
     await s.remove(`calendar-feed-${c!.id}`)
-    const fresh = new CalendarFeeds(configDir, s, (async () => new Response(ICS)) as typeof fetch)
+    const fresh = new CalendarFeeds(configDir, s, fetchLike(async () => new Response(ICS)))
     expect((await fresh.list())[0]).toMatchObject({ id: c!.id, missing: true })
     expect((await fresh.events('2026-11-29', '2026-12-05')).failed[0]!.error).toContain('다시 넣어')
   })

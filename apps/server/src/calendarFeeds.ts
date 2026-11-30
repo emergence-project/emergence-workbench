@@ -35,14 +35,15 @@ export class CalendarFeeds {
   /** 넣기 · 빼기는 하나씩: 동시에 넣으면 목록 파일을 서로 덮는다 */
   private queue: Promise<unknown> = Promise.resolve()
 
-  constructor(configDir: string, private readonly secrets: SecretStore, private readonly fetchImpl: FetchLike = fetch) {
+  /** now: 시험에서 시각을 옮긴다 */
+  constructor(configDir: string, private readonly secrets: SecretStore, private readonly fetchImpl: FetchLike = fetch, private readonly now: () => number = Date.now) {
     this.file = path.join(configDir, FILE)
   }
 
   private stored(): Stored[] {
     let raw: unknown
     try { raw = readYaml(this.file) } catch { return [] }
-    const list = (raw as { calendars?: unknown } | null | undefined)?.calendars
+    const list = raw && typeof raw === 'object' && 'calendars' in raw ? raw.calendars : undefined
     if (!Array.isArray(list)) return []
     return list.flatMap((c: Partial<Stored>) => typeof c?.id === 'string' && /^[0-9a-f]{8}$/.test(c.id)
       ? [{ id: c.id, label: String(c.label ?? ''), host: String(c.host ?? ''), added: String(c.added ?? '') }] : [])
@@ -85,8 +86,8 @@ export class CalendarFeeds {
     while (list.some((c) => c.id === id)) id = randomBytes(4).toString('hex')
     await this.secrets.set(secretKey(id), url)
     const name = (label ?? '').replace(/\s+/g, ' ').trim().slice(0, 80) || cal.name?.slice(0, 80) || host
-    this.save([...list, { id, label: name, host, added: new Date().toISOString() }])
-    this.cache.set(id, { at: Date.now(), text })
+    this.save([...list, { id, label: name, host, added: new Date(this.now()).toISOString() }])
+    this.cache.set(id, { at: this.now(), text })
     return this.list()
   }
 
@@ -108,7 +109,7 @@ export class CalendarFeeds {
     const all = await Promise.all(list.map(async (c) => {
       let text: string | undefined
       try { text = await this.text(c.id) } catch (e) {
-        failed.push({ label: c.label, error: (e as Error).message })
+        failed.push({ label: c.label, error: e instanceof Error ? e.message : String(e) })
         text = this.cache.get(c.id)?.text
       }
       if (!text) return []
@@ -124,18 +125,18 @@ export class CalendarFeeds {
 
   private async text(id: string): Promise<string> {
     const hit = this.cache.get(id)
-    if (hit && Date.now() - hit.at < FRESH_MS) return hit.text
+    if (hit && this.now() - hit.at < FRESH_MS) return hit.text
     const failed = this.failures.get(id)
-    if (failed && Date.now() - failed.at < RETRY_MS) throw failed.error
+    if (failed && this.now() - failed.at < RETRY_MS) throw failed.error
     try {
       const url = await this.secrets.get(secretKey(id))
       if (!url) throw new WorkbenchError(409, tx('이 컴퓨터에 이 달력의 주소가 없습니다. 제거하고 다시 넣어 주세요.', 'This computer has no address for this calendar. Remove it and add it again.'))
       const text = await this.download(url)
-      this.cache.set(id, { at: Date.now(), text })
+      this.cache.set(id, { at: this.now(), text })
       this.failures.delete(id)
       return text
     } catch (e) {
-      this.failures.set(id, { at: Date.now(), error: e instanceof Error ? e : new Error(String(e)) })
+      this.failures.set(id, { at: this.now(), error: e instanceof Error ? e : new Error(String(e)) })
       throw e
     }
   }
@@ -193,7 +194,7 @@ export const SAMPLE_FEED_URL = 'https://calendar.google.com/calendar/ical/sample
  * 매주 반복(그룹 미팅), 하루 일정 둘, 종일 일정(하루 · 여러 날)을 담는다. 시각은 이 컴퓨터 시각(시간대 없음)
  */
 export function mockIcalFetch(now = () => new Date()): FetchLike {
-  return (async (input: string | URL | Request) => {
+  return fetchLike(async (input) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
     if (url.href !== SAMPLE_FEED_URL) return new Response('Not Found', { status: 404 })
     const d = now()
@@ -210,5 +211,8 @@ export function mockIcalFetch(now = () => new Date()): FetchLike {
       'END:VCALENDAR', '',
     ].join('\r\n')
     return new Response(text, { status: 200, headers: { 'content-type': 'text/calendar; charset=utf-8' } })
-  }) as FetchLike
+  })
 }
+
+/** 주소 하나만 받는 가짜 fetch (예제 · 시험) */
+export const fetchLike = (f: (input: string | URL | Request) => Promise<Response>): FetchLike => f
