@@ -123,6 +123,11 @@ jobs:
       # 릴리스 번호를 서버의 build.json에도 넣는다: 설치한 앱이 그 번호로 새 릴리스를 알아본다 (releaseCheck.ts)
       - name: 서버 · 화면 · Node 묶기
         shell: bash
+        # 공용 구글 OAuth 클라이언트(데스크톱 앱, 11/30 사용자 결정): 저장소 비밀값이 있으면 묶음의 google-public.json에 들어간다.
+        # 비어 있어도(fork PR · 아직 넣지 않음) 빌드는 되고, 앱은 사용자가 만든 클라이언트로 연결한다. 이 단계에만 준다
+        env:
+          RW_GOOGLE_CLIENT_ID: ${{ secrets.RW_GOOGLE_CLIENT_ID }}
+          RW_GOOGLE_CLIENT_SECRET: ${{ secrets.RW_GOOGLE_CLIENT_SECRET }}
         run: node scripts/bundle-app.mjs --platform win32 --arch x64 ${VERSION:+--version "$VERSION"}
       - name: 묶은 서버가 윈도우에서 도는지 보기
         run: node scripts/ci/desktop-smoke.mjs --print --shots desktop-shots --chrome "C:\Program Files\Google\Chrome\Application\chrome.exe"
@@ -207,6 +212,11 @@ jobs:
       - run: rustup target add ${{ matrix.target }}
       - run: pnpm install --frozen-lockfile
       - name: 서버 · 화면 · Node 묶기
+        # 공용 구글 OAuth 클라이언트(데스크톱 앱, 11/30 사용자 결정): 저장소 비밀값이 있으면 묶음의 google-public.json에 들어간다.
+        # 비어 있어도(fork PR · 아직 넣지 않음) 빌드는 되고, 앱은 사용자가 만든 클라이언트로 연결한다. 이 단계에만 준다
+        env:
+          RW_GOOGLE_CLIENT_ID: ${{ secrets.RW_GOOGLE_CLIENT_ID }}
+          RW_GOOGLE_CLIENT_SECRET: ${{ secrets.RW_GOOGLE_CLIENT_SECRET }}
         run: node scripts/bundle-app.mjs --platform darwin --arch ${{ matrix.arch }} ${VERSION:+--version "$VERSION"}
       # 서명 열쇠: 저장소 비밀값이 있을 때만 이 기계의 임시 키체인에 넣는다. 없으면 임시 서명(-)만 해 묶음 서명은 온전하지만 맥이 믿지는 않는다
       - name: 서명 열쇠 준비

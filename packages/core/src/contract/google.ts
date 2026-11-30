@@ -5,8 +5,10 @@ import { z } from 'zod'
 
 /** lastPush: 마지막으로 구글에 올린 때 (GET /google에만) */
 export const GoogleStatus = z.object({
-  /** 클라이언트 ID가 설정되어 있는지 */
+  /** 연결에 쓸 클라이언트가 있는지 (직접 만든 것 또는 설치판의 공용 클라이언트) */
   configured: z.boolean(),
+  /** 설치판에 공용 클라이언트가 들었는지 (11/30). ID · 비밀값은 보내지 않는다 */
+  builtIn: z.boolean(),
   connected: z.boolean(),
   email: z.string().optional(),
   /** 구글 계정의 이름 (profile 권한, 마지막 로그인 때) */
@@ -16,6 +18,7 @@ export const GoogleStatus = z.object({
   /** 예제 모드의 가짜 구글 */
   mock: z.boolean(),
   synced: z.boolean(),
+  /** 직접 만든 클라이언트의 ID (공용 클라이언트 ID는 보내지 않는다) */
   clientId: z.string().optional(),
   /** 로그인이 만료되었거나 끊김 (설정 › 계정에서 다시 연결) */
   expired: z.literal(true).optional(),

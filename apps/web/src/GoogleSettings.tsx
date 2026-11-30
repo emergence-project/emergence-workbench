@@ -8,6 +8,8 @@ import { t, plural, locale, HERE } from './i18n'
 /**
  * 설정 화면의 "구글 계정" 묶음.
  * 1) 클라이언트 ID 넣기(처음 한 번) 2) 구글에 연결 3) 설정 올리기·불러오기, 이 컴퓨터에 없는 프로젝트 받아 오기.
+ * 설치판에 공용 클라이언트가 들었으면(st.builtIn, 11/30 「안 A」) 1)은 없고 「구글에 연결」 하나다.
+ * 직접 만든 클라이언트는 접힌 「고급 설정 · 직접 만든 클라이언트」 안에서 넣고 바꾸고 제거한다.
  * 연구 파일 내용은 구글로 가지 않는다. 화면 설정과 프로젝트 목록(GitHub 주소·태그)만 간다.
  */
 export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings): void }) {
@@ -54,6 +56,43 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
     void file.text().then((text) => { if (!fromJson(text)) setErr(t('구글 클라이언트 JSON이 아닙니다. Google Cloud에서 "JSON 다운로드"로 받은 파일을 고르세요.', 'Not a Google client JSON. Pick the file from "Download JSON" in Google Cloud.')) })
   }
   const clientForm = editClient || (!st.mock && !st.configured)
+  const removeClient = () => run(async () => {
+    await googleApi.removeClient()
+    return t('직접 만든 클라이언트를 제거했습니다. 앱에 든 공용 클라이언트로 연결합니다.', 'Removed your own client. The app\'s built-in client is used to connect.')
+  })
+
+  // 직접 만든 클라이언트: 공용 클라이언트가 없으면 지금처럼 늘 보이고, 있으면 「고급 설정」 안에
+  const clientRows = !st.mock && <>
+    <div className="set-row" data-ui="구글 클라이언트">
+      <div>
+        <div className="set-name">{st.builtIn ? t('직접 만든 클라이언트', 'Your own client') : t('구글 클라이언트 ID', 'Google client ID')}</div>
+        <div className="set-desc">
+          {st.clientId ? <>{t('저장됨: ', 'Saved: ')}<code>{st.clientId}</code>{st.builtIn && t('. 앱에 든 공용 클라이언트 대신 이것으로 연결합니다.', '. Used to connect instead of the app\'s built-in client.')}</>
+            : st.builtIn ? t('지금은 앱에 든 공용 클라이언트로 연결합니다. 내 Google Cloud 프로젝트에서 만든 클라이언트를 쓰려면 추가합니다.', 'The app\'s built-in client is used to connect. To use a client from your own Google Cloud project, add it.')
+            : t('Google Cloud에서 처음 한 번 만듭니다. 만드는 법은 아래에 있습니다.', 'Create it once in Google Cloud. Steps are below.')}
+        </div>
+      </div>
+      {!clientForm && <div className="g-actions">
+        <button className="btn" onClick={() => setEditClient(true)}>{st.clientId ? t('바꾸기', 'Change') : t('추가', 'Add')}</button>
+        {st.clientId && st.builtIn && <button className="btn" disabled={busy} onClick={() => void removeClient()}>{t('제거', 'Remove')}</button>}
+      </div>}
+    </div>
+    {clientForm && (
+      <div className="set-row g-client" data-ui="클라이언트 넣기">
+        <div className="g-fields">
+          <label className="btn g-file">{t('받은 JSON 파일 고르기', 'Choose the downloaded JSON file')}
+            <input type="file" accept=".json,application/json" hidden onChange={(e) => { pickJson(e.target.files?.[0]); e.target.value = '' }} /></label>
+          <span className="set-desc">{t('또는 JSON 내용이나 ID · 비밀번호를 붙여 넣습니다.', 'Or paste the JSON content, or the ID and secret.')}</span>
+          <input className="input" placeholder={t('클라이언트 ID (….apps.googleusercontent.com)', 'Client ID (….apps.googleusercontent.com)')} value={id} onChange={(e) => setId(e.target.value)} onPaste={(e) => { if (fromJson(e.clipboardData.getData('text'))) e.preventDefault() }} autoComplete="off" spellCheck={false} />
+          <input className="input" type="password" placeholder={t('클라이언트 보안 비밀번호', 'Client secret')} value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" />
+          <div className="g-actions">
+            <button className="btn primary" disabled={busy || !id.trim() || !secret.trim()} onClick={() => void saveClient()}>{t('저장', 'Save')}</button>
+            {st.configured && <button className="btn" onClick={() => setEditClient(false)}>{t('취소', 'Cancel')}</button>}
+          </div>
+        </div>
+      </div>
+    )}
+  </>
 
   return (
     <div className="g-set" data-ui="구글 계정">
@@ -72,32 +111,7 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
             : <a className={`btn primary${st.configured ? '' : ' disabled'}`} aria-disabled={!st.configured} href={st.configured ? googleApi.connectUrl() : undefined}>{t('구글에 연결', 'Connect to Google')}</a>}
         </div>
 
-        {!st.mock && (
-          <div className="set-row" data-ui="구글 클라이언트">
-            <div>
-              <div className="set-name">{t('구글 클라이언트 ID', 'Google client ID')}</div>
-              <div className="set-desc">
-                {st.configured ? <>{t('저장됨: ', 'Saved: ')}<code>{st.clientId}</code></> : <>{t('Google Cloud에서 처음 한 번 만듭니다. 만드는 법은 아래에 있습니다.', 'Create it once in Google Cloud. Steps are below.')}</>}
-              </div>
-            </div>
-            {!clientForm && <button className="btn" onClick={() => setEditClient(true)}>{t('바꾸기', 'Change')}</button>}
-          </div>
-        )}
-        {clientForm && (
-          <div className="set-row g-client" data-ui="클라이언트 넣기">
-            <div className="g-fields">
-              <label className="btn g-file">{t('받은 JSON 파일 고르기', 'Choose the downloaded JSON file')}
-                <input type="file" accept=".json,application/json" hidden onChange={(e) => { pickJson(e.target.files?.[0]); e.target.value = '' }} /></label>
-              <span className="set-desc">{t('또는 JSON 내용이나 ID · 비밀번호를 붙여 넣습니다.', 'Or paste the JSON content, or the ID and secret.')}</span>
-              <input className="input" placeholder={t('클라이언트 ID (….apps.googleusercontent.com)', 'Client ID (….apps.googleusercontent.com)')} value={id} onChange={(e) => setId(e.target.value)} onPaste={(e) => { if (fromJson(e.clipboardData.getData('text'))) e.preventDefault() }} autoComplete="off" spellCheck={false} />
-              <input className="input" type="password" placeholder={t('클라이언트 보안 비밀번호', 'Client secret')} value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" />
-              <div className="g-actions">
-                <button className="btn primary" disabled={busy || !id.trim() || !secret.trim()} onClick={() => void saveClient()}>{t('저장', 'Save')}</button>
-                {st.configured && <button className="btn" onClick={() => setEditClient(false)}>{t('취소', 'Cancel')}</button>}
-              </div>
-            </div>
-          </div>
-        )}
+        {!st.builtIn && clientRows}
 
         {st.connected && !st.expired && (
           <div className="set-row" data-ui="설정 동기화">
@@ -132,19 +146,32 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
 
       {err && <p className="g-err" role="alert">{err}</p>}
 
-      {!st.mock && !st.configured && (
-        <details className="g-help" data-ui="클라이언트 만드는 법" open>
-          <summary>{t('구글 클라이언트 ID 만드는 법 (처음 한 번, 5분)', 'How to create a Google client ID (once, 5 minutes)')}</summary>
-          <ol>
-            <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">{t('새 프로젝트 만들기', 'Create a new project')}</a>{t(' (이름 예: research-workspace).', ' (for example research-workspace).')}</li>
-            <li><a href="https://console.cloud.google.com/flows/enableapi?apiid=calendar-json.googleapis.com,drive.googleapis.com" target="_blank" rel="noreferrer">{t('캘린더 · 드라이브 API 켜기', 'Enable the Calendar and Drive APIs')}</a>{t(' (두 API를 한 번에 켭니다).', ' (both at once).')}</li>
-            <li><a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noreferrer">{t('동의 화면 정하기', 'Set up the consent screen')}</a>{t(': 사용자 유형 ', ': user type ')}<b>{t('외부', 'External')}</b>{t(', 앱 이름, 그리고 대상 › 테스트 사용자에 내 구글 주소.', ', an app name, and your Google address under Audience › Test users.')}</li>
-            <li><a href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noreferrer">{t('클라이언트 만들기', 'Create a client')}</a>{t(': 애플리케이션 유형 ', ': application type ')}<b>{t('데스크톱 앱', 'Desktop app')}</b>{t(' → 만든 뒤 ', ' → after creating, ')}<b>{t('JSON 다운로드', 'Download JSON')}</b>.</li>
-            <li>{t(`받은 파일을 위의 "받은 JSON 파일 고르기"로 고르면 끝입니다. ${HERE.ko}의 ~/.config/research-workspace/google.yaml에만 저장됩니다.`, `Choose that file with "Choose the downloaded JSON file" above and you are done. It is saved only in ~/.config/research-workspace/google.yaml on ${HERE.en}.`)}</li>
-          </ol>
+      {!st.mock && !st.builtIn && !st.configured && <ClientHelp open />}
+
+      {!st.mock && st.builtIn && (
+        <details className="g-help g-adv" data-ui="구글 고급 설정" open={!!st.clientId}>
+          <summary>{t('고급 설정 · 직접 만든 클라이언트', 'Advanced · your own client')}</summary>
+          <div className="set-rows">{clientRows}</div>
+          <ClientHelp open={false} />
         </details>
       )}
     </div>
+  )
+}
+
+/** 구글 클라이언트 ID 만드는 법 (Google Cloud 단계마다 그 쪽 링크) */
+function ClientHelp({ open }: { open: boolean }) {
+  return (
+    <details className="g-help" data-ui="클라이언트 만드는 법" open={open}>
+      <summary>{t('구글 클라이언트 ID 만드는 법 (처음 한 번, 5분)', 'How to create a Google client ID (once, 5 minutes)')}</summary>
+      <ol>
+        <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">{t('새 프로젝트 만들기', 'Create a new project')}</a>{t(' (이름 예: research-workspace).', ' (for example research-workspace).')}</li>
+        <li><a href="https://console.cloud.google.com/flows/enableapi?apiid=calendar-json.googleapis.com,drive.googleapis.com" target="_blank" rel="noreferrer">{t('캘린더 · 드라이브 API 켜기', 'Enable the Calendar and Drive APIs')}</a>{t(' (두 API를 한 번에 켭니다).', ' (both at once).')}</li>
+        <li><a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noreferrer">{t('동의 화면 정하기', 'Set up the consent screen')}</a>{t(': 사용자 유형 ', ': user type ')}<b>{t('외부', 'External')}</b>{t(', 앱 이름, 그리고 대상 › 테스트 사용자에 내 구글 주소.', ', an app name, and your Google address under Audience › Test users.')}</li>
+        <li><a href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noreferrer">{t('클라이언트 만들기', 'Create a client')}</a>{t(': 애플리케이션 유형 ', ': application type ')}<b>{t('데스크톱 앱', 'Desktop app')}</b>{t(' → 만든 뒤 ', ' → after creating, ')}<b>{t('JSON 다운로드', 'Download JSON')}</b>.</li>
+        <li>{t(`받은 파일을 위의 "받은 JSON 파일 고르기"로 고르면 끝입니다. ${HERE.ko}의 ~/.config/research-workspace/google.yaml에만 저장됩니다.`, `Choose that file with "Choose the downloaded JSON file" above and you are done. It is saved only in ~/.config/research-workspace/google.yaml on ${HERE.en}.`)}</li>
+      </ol>
+    </details>
   )
 }
 

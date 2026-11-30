@@ -18,6 +18,8 @@ The failure this contract prevents: an app that works on the machine that built 
 | 6 | **A public channel and an update feed.** Releases are published on this public repository; the installed app checks the latest release and offers the installer for its own OS and chip (`apps/server/src/releaseCheck.ts`). Asset names carry no version, so `releases/latest/download/<name>` always points at the newest file. | The release job names the assets; `releaseCheck.test.ts` checks that each OS and chip finds its file. |
 | 7 | **Checked on a clean machine before release.** Only files that passed the gate on a fresh CI runner are attached to a release. | `desktop.yml`: the `release` job runs after the gates and uploads only what passed. |
 
+**Exception to rules 1 and 4 (user decision, 11/30):** the installed app carries a shared Google OAuth client ID (Desktop app type) so that connecting Google is one button. The user can switch to a client they made themselves under Advanced settings, and if the shared client stops working, everything outside the Google connection keeps working. Sign-in and calendar data travel only between Google and the user's computer. The client comes from the repository secrets `RW_GOOGLE_CLIENT_ID` and `RW_GOOGLE_CLIENT_SECRET`, which `scripts/bundle-app.mjs` writes to `app/google-public.json` in the bundle (never to git); without them the app behaves as before. `desktop-smoke.mjs` checks that the server reads it and that `GET /api/google` reports only `builtIn`, never the values.
+
 ## How a release runs
 
 1. Actions › **Desktop** › Run workflow with "release" on (or push a `v*` tag).
@@ -71,6 +73,8 @@ With them, release runs sign the bundled native parts and the app, notarize and 
 | 5 | **코드와 개인 기록은 따로 둔다.** 저장소와 묶음에 누구의 개인 기록도 없고, 예제는 지어낸 것이다. 관리자의 개인 자료는 별도 비공개 저장소에 있다. | 코드 검토, 그리고 1의 경로 검사. |
 | 6 | **공개 채널과 업데이트 피드.** 릴리스는 이 공개 저장소에 내고, 설치한 앱은 최신 릴리스를 보고 자기 OS · 칩의 설치 파일을 알린다(`releaseCheck.ts`). 파일 이름에 번호를 넣지 않아 `releases/latest/download/<이름>`이 늘 최신을 가리킨다. | 릴리스 일이 이름을 붙이고, `releaseCheck.test.ts`가 OS · 칩마다 파일을 찾는지 본다. |
 | 7 | **내기 전에 깨끗한 기계에서 본다.** CI 새 기계에서 관문을 통과한 파일만 릴리스에 붙는다. | `desktop.yml`의 `release` 일. |
+
+**규칙 1 · 4의 예외:** 공용 Google OAuth 클라이언트 ID(데스크톱 앱)는 설치판에 넣는다(11/30 사용자 결정). 사용자는 고급 설정에서 직접 만든 클라이언트로 바꿀 수 있고, 공용 클라이언트가 멈춰도 구글 연결 밖의 기능은 그대로 돈다. 로그인 · 달력 자료는 구글과 사용자 컴퓨터 사이만 오간다. 값은 저장소 비밀값 `RW_GOOGLE_CLIENT_ID` · `RW_GOOGLE_CLIENT_SECRET`에서 와 `scripts/bundle-app.mjs`가 묶음의 `app/google-public.json`에 적고(git에는 넣지 않는다), 없으면 앱은 예전처럼 돈다. `desktop-smoke.mjs`가 서버가 그 파일을 읽는지, `GET /api/google`이 `builtIn`만 알리고 값은 보내지 않는지 본다.
 
 **맥 서명 켜기(관리자):** Apple Developer Program 가입이 필요하다. 위 영어 절의 표대로 저장소 비밀값 여섯 개를 넣으면 릴리스 실행이 묶음 안의 네이티브 부품과 앱을 서명하고 공증 · 스테이플하며, 관문이 trusted를 요구한다. PR 실행은 서명 · 공증하지 않는다. 서명 경로는 아직 한 번도 돌지 않았다: 첫 서명 릴리스가 그 시험이고, 거기서 실패하면 맥 파일은 나가지 않는다.
 

@@ -10,7 +10,7 @@ import { sampleAgentRunner } from './agentSample.js'
 import { sampleAppWork } from './appWorktree.js'
 import { tikzCachePath } from './figures.js'
 import { usePaperFetcher } from './paperAdd.js'
-import { Google, mockGoogleFetch } from './google.js'
+import { Google, mockGoogleFetch, publicGoogleClient } from './google.js'
 import { macSteps, promoteNextBuild } from './appupdate.js'
 import { ensurePersonalClone, personalRemote, pullPersonal } from './personalRepo.js'
 import { adoptLocalFeedback } from './feedback.js'
@@ -232,12 +232,17 @@ if (process.env.RW_SANDBOX === '1' && !process.env.RW_COMMON_RULES && !fs.exists
 // 앱 업데이트(설정 화면): 실사용만. 지금 돌고 있는 코드의 커밋을 시작할 때 기억한다
 const running = bundled ? null : (() => { try { return execFileSync('git', ['-C', repoRoot, 'rev-parse', 'HEAD']).toString().trim() } catch { return null } })()
 const appRepo = process.env.RW_SANDBOX !== '1' && running ? { root: repoRoot, running, steps: macSteps() } : undefined
-// 구글 연결: 예제 모드는 가짜 구글(이번 주 일정 몇 개)에 미리 연결해 둔다. 실사용은 설정 화면에서 연결
-let google: Google | undefined
-if (process.env.RW_SANDBOX === '1') {
+// 구글 연결: 예제 모드는 가짜 구글(이번 주 일정 몇 개)에 미리 연결해 둔다. 실사용은 계정 화면에서 연결.
+// 설치판에 든 공용 클라이언트(google-public.json, 개발은 환경 변수 RW_GOOGLE_CLIENT_ID · _SECRET)가 있으면 단추 하나로 연결된다 (11/30)
+const builtInGoogle = publicGoogleClient(repoRoot)
+let google: Google
+if (process.env.RW_SANDBOX === '1' && builtInGoogle) {
+  // 예제 모드에 공용 클라이언트를 주면 공용 클라이언트가 든 앱을 처음 켠 모양(연결 전)을 본다: 그림용. 구글 대신 가짜 구글이 답한다
+  google = new Google(configDir, mockGoogleFetch(), false, builtInGoogle)
+} else if (process.env.RW_SANDBOX === '1') {
   google = new Google(configDir, mockGoogleFetch(), true)
   if (!google.status().connected) await google.finish('mock', new URL(google.authUrl('http://127.0.0.1/api/google/callback', '/')).searchParams.get('state')!)
-}
+} else google = new Google(configDir, fetch, false, builtInGoogle)
 // 맥에만 있는 workbench/ 백업: 실사용만. 개인 저장소에 올린다.
 // 설치판은 개인 저장소(계정 저장소)를 로그인한 뒤에 정하므로 주소를 비워 두고 맞출 때마다 설정에서 읽는다. 다른 컴퓨터가 새 프로젝트를 곧 보게 10분마다
 const backup = bundled && process.env.RW_SANDBOX !== '1'

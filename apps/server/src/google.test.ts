@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
-import { Google, mockGoogleFetch, toEvent } from './google.js'
+import { Google, mockGoogleFetch, publicGoogleClient, PUBLIC_CLIENT_FILE, toEvent } from './google.js'
 import { localDate } from './fsutil.js'
 import { publicRemote } from './routes/google.js'
 import { mergeGoogleAuthor } from './googleProfile.js'
@@ -34,7 +34,7 @@ async function connect() {
 
 describe('구글 연결', () => {
   it('클라이언트 ID가 없으면 연결하지 않는다', async () => {
-    expect((await app.inject({ url: '/api/google' })).json()).toMatchObject({ configured: false, connected: false })
+    expect((await app.inject({ url: '/api/google' })).json()).toMatchObject({ configured: false, builtIn: false, connected: false })
     expect((await app.inject({ url: '/api/google/connect', headers: host })).statusCode).toBe(409)
   })
 
@@ -181,6 +181,108 @@ describe('만료된 구글 로그인 (10/20 점검)', () => {
       expect((await a.inject({ url: '/api/google' })).json()).toMatchObject({ connected: true, expired: true })
       await a.inject({ url: '/api/google/events?from=2026-10-01&to=2026-10-07' })
       expect(tokenCalls).toBe(1)
+    } finally { await a.close() }
+  })
+})
+
+// 설치판에 든 공용 클라이언트 (11/30 사용자 결정 「안 A」). 값은 모두 지어낸 시험 값
+describe('공용 구글 클라이언트', () => {
+  const BUILT_IN = { clientId: 'built-in-test.apps.googleusercontent.com', clientSecret: 'built-in-test-secret' }
+  const OWN = { clientId: 'own-test.apps.googleusercontent.com', clientSecret: 'own-test-secret' }
+
+  it('앱 폴더의 google-public.json을 읽고, 개발용 환경 변수가 먼저이며, 모양이 틀리거나 하나만 있으면 없음', () => {
+    const appRoot = path.join(tmp, 'public-app')
+    fs.mkdirSync(appRoot, { recursive: true })
+    expect(publicGoogleClient(appRoot, {})).toBeNull()
+    fs.writeFileSync(path.join(appRoot, PUBLIC_CLIENT_FILE), JSON.stringify(BUILT_IN))
+    expect(publicGoogleClient(appRoot, {})).toEqual(BUILT_IN)
+    expect(publicGoogleClient(appRoot, { RW_GOOGLE_CLIENT_ID: OWN.clientId, RW_GOOGLE_CLIENT_SECRET: OWN.clientSecret })).toEqual(OWN)
+    expect(publicGoogleClient(appRoot, { RW_GOOGLE_CLIENT_ID: OWN.clientId })).toBeNull()
+    expect(publicGoogleClient(appRoot, { RW_GOOGLE_CLIENT_ID: 'not-a-client-id', RW_GOOGLE_CLIENT_SECRET: OWN.clientSecret })).toBeNull()
+    fs.writeFileSync(path.join(appRoot, PUBLIC_CLIENT_FILE), JSON.stringify({ clientId: 'nope', clientSecret: 'x' }))
+    expect(publicGoogleClient(appRoot, {})).toBeNull()
+    fs.writeFileSync(path.join(appRoot, PUBLIC_CLIENT_FILE), 'null')
+    expect(publicGoogleClient(appRoot, {})).toBeNull()
+  })
+
+  /** 토큰 요청에 쓴 client_id를 적어 두는 가짜 구글 */
+  const setup = (name: string) => {
+    const configDir = path.join(tmp, name)
+    fs.mkdirSync(configDir, { recursive: true })
+    const used: string[] = []
+    const base = mockGoogleFetch()
+    const f = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).startsWith('https://oauth2.googleapis.com/token')) used.push(new URLSearchParams(String(init?.body)).get('client_id') ?? '')
+      return base(input, init)
+    }) as typeof fetch
+    const a = buildApp({ configDir, google: new Google(configDir, f, false, BUILT_IN) })
+    const connect = async () => {
+      const go = await a.inject({ url: '/api/google/connect', headers: host })
+      const url = new URL(go.headers.location as string)
+      expect((await a.inject({ url: `/api/google/callback?code=abc&state=${url.searchParams.get('state')}`, headers: host })).statusCode).toBe(302)
+      return url.searchParams.get('client_id')
+    }
+    return { configDir, used, a, connect }
+  }
+
+  it('직접 만든 클라이언트가 없으면 공용으로 연결하고, 화면에는 builtIn만 보내고 ID · 비밀값은 보내지 않는다', async () => {
+    const { configDir, used, a, connect } = setup('public-only')
+    try {
+      const res = await a.inject({ url: '/api/google' })
+      expect(res.statusCode).toBe(200)
+      expect(res.json()).toMatchObject({ configured: true, builtIn: true, connected: false })
+      expect(res.json().clientId).toBeUndefined()
+      expect(res.body).not.toContain(BUILT_IN.clientId)
+      expect(res.body).not.toContain(BUILT_IN.clientSecret)
+      expect(await connect()).toBe(BUILT_IN.clientId)
+      expect(used).toEqual([BUILT_IN.clientId])
+      expect(JSON.parse(fs.readFileSync(path.join(configDir, 'google-token.json'), 'utf8')).client).toBe(BUILT_IN.clientId)
+      const after = await a.inject({ url: '/api/google' })
+      expect(after.json()).toMatchObject({ connected: true, builtIn: true })
+      expect(after.body).not.toContain(BUILT_IN.clientSecret)
+      expect(after.body).not.toContain(BUILT_IN.clientId)
+    } finally { await a.close() }
+  })
+
+  it('직접 만든 클라이언트가 공용보다 먼저이고, 제거하면 공용으로 돌아간다', async () => {
+    const { a, connect } = setup('public-and-own')
+    try {
+      const put = await a.inject({ method: 'PUT', url: '/api/google/client', payload: OWN })
+      expect(put.json()).toMatchObject({ configured: true, builtIn: true, clientId: OWN.clientId })
+      expect(put.body).not.toContain(OWN.clientSecret)
+      expect(put.body).not.toContain(BUILT_IN.clientId)
+      expect(await connect()).toBe(OWN.clientId)
+      const del = await a.inject({ method: 'DELETE', url: '/api/google/client' })
+      expect(del.statusCode).toBe(200)
+      expect(del.json()).toMatchObject({ configured: true, builtIn: true })
+      expect(del.json().clientId).toBeUndefined()
+      // 그 클라이언트로 한 연결은 새로 받을 수 없어 바로 「다시 연결」
+      expect(del.json()).toMatchObject({ connected: true, expired: true })
+      expect(await connect()).toBe(BUILT_IN.clientId)
+      expect((await a.inject({ url: '/api/google' })).json().expired).toBeUndefined()
+    } finally { await a.close() }
+  })
+
+  it('새로 받기는 로그인한 클라이언트로 한다: 공용으로 연결한 뒤 직접 만든 것을 넣어도 지금 연결은 그대로', async () => {
+    const { configDir, used, a, connect } = setup('public-refresh')
+    try {
+      await connect()
+      expect((await a.inject({ method: 'PUT', url: '/api/google/client', payload: OWN })).statusCode).toBe(200)
+      const tokenFile = path.join(configDir, 'google-token.json')
+      fs.writeFileSync(tokenFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(tokenFile, 'utf8')), expires_at: 1 }))
+      expect((await a.inject({ url: '/api/google/events?from=2026-10-01&to=2026-10-07' })).statusCode).toBe(200)
+      expect(used.at(-1)).toBe(BUILT_IN.clientId)
+    } finally { await a.close() }
+  })
+
+  it('로그인한 클라이언트가 없어지면 만료로 적고 다시 연결을 알린다', async () => {
+    const configDir = path.join(tmp, 'gone-client')
+    fs.mkdirSync(configDir, { recursive: true })
+    fs.writeFileSync(path.join(configDir, 'google-token.json'), JSON.stringify({ access_token: 'old', refresh_token: 'r', expires_at: 1, client: 'removed-test.apps.googleusercontent.com' }))
+    const a = buildApp({ configDir, google: new Google(configDir, mockGoogleFetch(), false, BUILT_IN) })
+    try {
+      expect((await a.inject({ url: '/api/google/events?from=2026-10-01&to=2026-10-07' })).json()).toEqual({ connected: true, expired: true, events: [] })
+      expect((await a.inject({ url: '/api/google' })).json()).toMatchObject({ connected: true, expired: true })
     } finally { await a.close() }
   })
 })

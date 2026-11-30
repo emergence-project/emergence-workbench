@@ -12,7 +12,8 @@ import { t as tx } from './i18n.js'
  * 구글 계정 연결 (R81 달력, R83 어디서든 이어서 작업).
  *
  * - 로그인: 이 맥의 앱 서버가 직접 OAuth를 한다 (데스크톱 앱 클라이언트, 127.0.0.1로 돌아오는 주소, PKCE).
- *   클라이언트 ID·비밀값은 사용자가 Google Cloud에서 만들어 설정 화면에 넣는다 → ~/.config/research-workspace/google.yaml
+ *   클라이언트는 둘: 사용자가 Google Cloud에서 만들어 계정 › 구글 › 고급 설정에 넣은 것(~/.config/research-workspace/google.yaml)과,
+ *   설치판에 든 공용 클라이언트(publicGoogleClient, 11/30 사용자 결정 「안 A」). 직접 만든 것이 있으면 그것을 쓴다.
  * - 받은 토큰은 google-token.json (이 컴퓨터에만, 600).
  * - 권한: 달력 읽기, 드라이브의 앱 전용 폴더(appDataFolder, 사용자의 다른 파일은 못 봄), 이메일 · 이름 · 사진.
  * - 연구 파일 내용은 구글로 보내지 않는다. 동기화하는 것은 앱 설정과 프로젝트 목록(GitHub 주소·태그)뿐이다.
@@ -37,7 +38,33 @@ const DRIVE = 'https://www.googleapis.com/drive/v3'
 const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3'
 export const SYNC_FILE = 'research-workspace.json'
 
-interface ClientConfig { clientId: string; clientSecret: string }
+export interface ClientConfig { clientId: string; clientSecret: string }
+
+/** 구글 OAuth 클라이언트 ID 모양 */
+export const isGoogleClientId = (id: string): boolean => /^[\w.-]+\.apps\.googleusercontent\.com$/.test(id)
+
+/** 설치판에 든 공용 클라이언트를 적은 파일 (앱 폴더, build.json 옆). scripts/bundle-app.mjs가 CI 비밀값으로 쓴다 */
+export const PUBLIC_CLIENT_FILE = 'google-public.json'
+
+/**
+ * 설치판에 든 공용 구글 OAuth 클라이언트 (데스크톱 앱 유형, 11/30 사용자 결정 「안 A」: 구글 연결을 단추 하나로).
+ * - 릴리스: CI 비밀값 RW_GOOGLE_CLIENT_ID · RW_GOOGLE_CLIENT_SECRET을 scripts/bundle-app.mjs가 앱 폴더의 google-public.json에 적는다.
+ * - 개발: 같은 이름의 환경 변수를 서버에 준다(환경 변수가 파일보다 먼저).
+ * - 둘 다 없거나 모양이 틀리면 null: 예전처럼 사용자가 만든 클라이언트가 있어야 연결된다.
+ * 값은 로그 · 화면에 내지 않는다(GET /api/google은 builtIn만). 데스크톱 클라이언트의 비밀값은 구글이 비밀로 보지 않지만(PKCE를 쓴다) git에는 넣지 않는다.
+ */
+export function publicGoogleClient(appRoot: string, env: NodeJS.ProcessEnv = process.env): ClientConfig | null {
+  const pick = (id: unknown, secret: unknown): ClientConfig | null => {
+    const clientId = typeof id === 'string' ? id.trim() : ''
+    const clientSecret = typeof secret === 'string' ? secret.trim() : ''
+    return isGoogleClientId(clientId) && clientSecret.length >= 8 ? { clientId, clientSecret } : null
+  }
+  if (env.RW_GOOGLE_CLIENT_ID || env.RW_GOOGLE_CLIENT_SECRET) return pick(env.RW_GOOGLE_CLIENT_ID, env.RW_GOOGLE_CLIENT_SECRET)
+  try {
+    const raw: { clientId?: unknown; clientSecret?: unknown } = JSON.parse(fs.readFileSync(path.join(appRoot, PUBLIC_CLIENT_FILE), 'utf8')) ?? {}
+    return pick(raw.clientId, raw.clientSecret)
+  } catch { return null }
+}
 const EXPIRED = () => tx('구글 연결이 끊겼습니다(로그인이 만료됨). 계정에서 다시 연결해 주세요.', 'The Google connection expired. Connect again on the Account page.')
 
 interface TokenFile {
@@ -53,13 +80,17 @@ interface TokenFile {
   filled?: { at: string; items: ('name' | 'email' | 'photo')[] }
   /** 동기화를 한 번이라도 맞췄는지 (불러오기 또는 올리기). 그 전에는 저절로 올리지 않는다: 새 컴퓨터의 빈 설정이 구글의 설정을 덮지 않게 */
   synced?: boolean
+  /** 로그인한 클라이언트 ID. 새로 받기는 같은 클라이언트로만 된다 (직접 만든 것 ↔ 공용을 바꿔도 지금 연결은 그대로) */
+  client?: string
   /** 새로 받기(refresh)를 구글이 거절함: 만료되었거나 끊긴 로그인 (10/20 점검). 다시 연결할 때까지 구글에 묻지 않는다 */
   expired?: boolean
 }
 
 export interface GoogleStatus {
-  /** 클라이언트 ID가 설정되어 있는지 */
+  /** 연결에 쓸 클라이언트가 있는지 (직접 만든 것 또는 설치판의 공용 클라이언트) */
   configured: boolean
+  /** 설치판에 공용 클라이언트가 들었는지. 값은 보내지 않는다 */
+  builtIn: boolean
   connected: boolean
   email?: string
   name?: string
@@ -67,6 +98,7 @@ export interface GoogleStatus {
   /** 예제 모드의 가짜 구글 */
   mock: boolean
   synced: boolean
+  /** 직접 만든 클라이언트의 ID (공용 클라이언트 ID는 보내지 않는다) */
   clientId?: string
   /** 로그인이 만료되었거나 끊김: 계정에서 다시 연결해야 한다 */
   expired?: true
@@ -77,7 +109,7 @@ export type { GoogleEvent as CalendarEvent } from '@rw/core/contract/google'
 /** 구글 드라이브의 앱 전용 폴더에 두는 설정 */
 export type { SyncedResearch, SyncedSettings } from '@rw/core/contract/google'
 
-interface Pending { verifier: string; redirectUri: string; returnTo: string; at: number }
+interface Pending { verifier: string; redirectUri: string; returnTo: string; at: number; clientId: string }
 
 export class Google {
   private readonly clientFile: string
@@ -85,13 +117,26 @@ export class Google {
   private readonly pending = new Map<string, Pending>()
   private cache = new Map<string, { at: number; events: CalendarEvent[] }>()
 
-  constructor(configDir: string, private readonly fetchImpl: typeof fetch = fetch, readonly mock = false) {
+  /** builtIn: 설치판의 공용 클라이언트 (publicGoogleClient). 직접 만든 클라이언트가 없을 때 쓴다 */
+  constructor(configDir: string, private readonly fetchImpl: typeof fetch = fetch, readonly mock = false, private readonly builtIn: ClientConfig | null = null) {
     this.clientFile = path.join(configDir, 'google.yaml')
     this.tokenFile = path.join(configDir, 'google-token.json')
   }
 
+  /** 연결에 쓸 클라이언트: 직접 만든 것 > 공용 > 없음 */
   private client(): ClientConfig | null {
-    if (this.mock) return { clientId: 'mock-client.apps.googleusercontent.com', clientSecret: 'mock' }
+    if (this.mock) return MOCK_CLIENT
+    return this.ownClient() ?? this.builtIn
+  }
+
+  /** 로그인 때 쓴 클라이언트. 그 뒤 지운 클라이언트면 null (다시 연결해야 한다) */
+  private clientById(id: string | undefined): ClientConfig | null {
+    if (!id) return this.client()
+    return [this.mock ? MOCK_CLIENT : null, this.ownClient(), this.builtIn].find((c) => c?.clientId === id) ?? null
+  }
+
+  /** 사용자가 Google Cloud에서 만들어 넣은 클라이언트 (google.yaml) */
+  private ownClient(): ClientConfig | null {
     if (!fs.existsSync(this.clientFile)) return null
     const raw = YAML.parse(fs.readFileSync(this.clientFile, 'utf8')) ?? {}
     const clientId = typeof raw.clientId === 'string' ? raw.clientId.trim() : ''
@@ -109,22 +154,34 @@ export class Google {
   }
 
   status(): GoogleStatus {
-    const c = this.client()
+    const own = this.mock ? null : this.ownClient()
     const t = this.tokens()
     return {
-      configured: !!c, connected: !!t, mock: this.mock, synced: !!t?.synced, ...(t?.expired && { expired: true as const }),
+      configured: !!this.client(), builtIn: !this.mock && !!this.builtIn, connected: !!t, mock: this.mock, synced: !!t?.synced, ...(t?.expired && { expired: true as const }),
       ...(t?.email && { email: t.email }), ...(t?.name && { name: t.name }), ...(t?.filled && { filled: t.filled }),
-      ...(c && !this.mock && { clientId: c.clientId }),
+      ...(own && { clientId: own.clientId }),
     }
   }
 
   /** 설정 화면에서 넣은 클라이언트 ID·비밀값. 비밀값은 다시 화면에 보내지 않는다 */
   setClient(clientId: unknown, clientSecret: unknown): GoogleStatus {
-    if (typeof clientId !== 'string' || !/^[\w.-]+\.apps\.googleusercontent\.com$/.test(clientId.trim()))
+    if (typeof clientId !== 'string' || !isGoogleClientId(clientId.trim()))
       throw new WorkbenchError(400, tx('클라이언트 ID는 ….apps.googleusercontent.com 으로 끝납니다.', 'A client ID ends with ….apps.googleusercontent.com.'))
     if (typeof clientSecret !== 'string' || clientSecret.trim().length < 8) throw new WorkbenchError(400, tx('클라이언트 비밀번호가 필요합니다.', 'A client secret is required.'))
     writeYaml(this.clientFile, { clientId: clientId.trim(), clientSecret: clientSecret.trim() }, { header: '# 구글 OAuth 클라이언트 (Google Cloud에서 만든 데스크톱 앱). 이 컴퓨터에만 둔다.\n', mode: 0o600 })
     fs.chmodSync(this.clientFile, 0o600)
+    return this.status()
+  }
+
+  /**
+   * 직접 만든 클라이언트를 지운다: 공용 클라이언트가 있으면 그것으로 돌아간다.
+   * 지금 연결이 그 클라이언트로 한 것이면(client가 없는 예전 토큰도 직접 만든 것으로 했다) 새로 받을 수 없으니 바로 만료로 적어 「다시 연결」을 보인다
+   */
+  removeClient(): GoogleStatus {
+    const own = this.ownClient()
+    fs.rmSync(this.clientFile, { force: true })
+    const t = this.tokens()
+    if (own && t && !t.expired && (t.client ?? own.clientId) === own.clientId) this.saveTokens({ ...t, expired: true })
     return this.status()
   }
 
@@ -138,7 +195,7 @@ export class Google {
     const state = randomBytes(16).toString('hex')
     const verifier = randomBytes(32).toString('base64url')
     for (const [k, p] of this.pending) if (Date.now() - p.at > 15 * 60_000) this.pending.delete(k)
-    this.pending.set(state, { verifier, redirectUri, returnTo, at: Date.now() })
+    this.pending.set(state, { verifier, redirectUri, returnTo, at: Date.now(), clientId: c.clientId })
     if (this.mock) return `${redirectUri}?code=mock-code&state=${state}`
     const q = new URLSearchParams({
       client_id: c.clientId,
@@ -160,14 +217,14 @@ export class Google {
     const p = this.pending.get(state)
     if (!p) throw new WorkbenchError(400, tx('로그인 요청이 오래되었거나 이 앱에서 시작한 것이 아닙니다. 다시 연결해 주세요.', 'The sign-in request is too old or did not start in this app. Connect again.'))
     this.pending.delete(state)
-    const c = this.client()
+    const c = this.clientById(p.clientId)
     if (!c) throw new WorkbenchError(409, tx('구글 클라이언트 ID가 없습니다.', 'No Google client ID.'))
     const tok = await this.tokenRequest({
       grant_type: 'authorization_code', code, redirect_uri: p.redirectUri, code_verifier: p.verifier,
       client_id: c.clientId, client_secret: c.clientSecret,
     })
     const t: TokenFile = {
-      access_token: tok.access_token, expires_at: Date.now() + (tok.expires_in ?? 3600) * 1000,
+      access_token: tok.access_token, expires_at: Date.now() + (tok.expires_in ?? 3600) * 1000, client: c.clientId,
       ...(tok.refresh_token && { refresh_token: tok.refresh_token }),
     }
     const prev = this.tokens()
@@ -237,8 +294,12 @@ export class Google {
     const t = this.tokens()
     if (!t) throw new WorkbenchError(409, tx('구글 계정이 연결되어 있지 않습니다.', 'No Google account is connected.'))
     if (t.expires_at - 60_000 > Date.now()) return t.access_token
-    const c = this.client()
-    if (!t.refresh_token || !c || t.expired) throw new WorkbenchError(401, EXPIRED())
+    const c = this.clientById(t.client)
+    if (!t.refresh_token || !c || t.expired) {
+      // 로그인한 클라이언트가 없어졌다(지운 직접 만든 클라이언트 등): 다시 연결할 때까지 구글에 묻지 않는다
+      if (t.refresh_token && !c && !t.expired) this.saveTokens({ ...t, expired: true })
+      throw new WorkbenchError(401, EXPIRED())
+    }
     let tok: { access_token: string; expires_in?: number }
     try {
       tok = await this.tokenRequest({ grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: c.clientId, client_secret: c.clientSecret })
@@ -349,6 +410,8 @@ export function toEvent(e: RawEvent, calendar: string): CalendarEvent | null {
 }
 
 const hm = (d: Date) => localTime(d)
+
+const MOCK_CLIENT: ClientConfig = { clientId: 'mock-client.apps.googleusercontent.com', clientSecret: 'mock' }
 
 /**
  * 예제 모드·테스트용 가짜 구글. 구글 API와 같은 주소·모양으로 답한다.
