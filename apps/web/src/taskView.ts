@@ -144,6 +144,31 @@ export interface JudgeFace {
 
 const DAY = 86_400_000
 
+/** 종결 조건 검사의 이름과 색 (판단 카드 · 지시 카드). 검사하지 않았으면 null */
+export function endCheckOf(t: Pick<Task, 'endCheck'>): { text: string; tone: 'ok' | 'bad' } | null {
+  return !t.endCheck ? null
+    : t.endCheck === 'pass' ? { text: tr('종결 조건 통과', 'Criteria met'), tone: 'ok' }
+    : t.endCheck === 'fail' ? { text: tr('종결 조건 미달', 'Criteria not met'), tone: 'bad' }
+    : { text: tr('종결 조건 모름', 'Criteria unknown'), tone: 'bad' }
+}
+
+/** 지시 카드의 「지금」 (11/30 안 A): 진행 · 멈춤인 일에서 에이전트가 덮어쓴 지금 상태 한 줄, 또는 그 뒤로 새 소식이 없는 반려의 말. 없으면 null */
+export function taskNow(t: Task): string | null {
+  if (t.state !== 'working' && t.state !== 'paused') return null
+  const last = t.judged.at(-1)
+  if (t.state === 'working' && last?.verdict === 'send-back' && !(t.checkpointAt && last.at && t.checkpointAt > last.at)) return `${tr('반려', 'Revise')}: ${last.note ?? ''}`
+  return t.checkpoint ?? null
+}
+
+/** 지시 카드의 「다음」: 다음 지시를 승인해 시작한 일의 id (보고서 4절의 줄 차례) */
+export const startedNext = (t: Pick<Task, 'next'>): string[] => t.next.flatMap((n) => n.started ? [n.started] : [])
+
+/** 답하지 않은 확인 요청 (물음 번호는 1부터) */
+export const openAsks = (t: Pick<Task, 'asks' | 'answers'>): TaskAsk[] => {
+  const answered = new Set(t.answers.map((a) => a.n))
+  return t.asks.filter((_, i) => !answered.has(i + 1))
+}
+
 export function judgeFace(t: Task, now = Date.now()): JudgeFace {
   const since = stampMs(t.resultAt) ?? t.mtime
   const days = Math.max(0, Math.floor((now - since) / DAY))
@@ -151,10 +176,7 @@ export function judgeFace(t: Task, now = Date.now()): JudgeFace {
   const timing = taskTiming(t, now)
   const proposed = t.state === 'proposed'
   const cond = t.proposal?.endCondition ?? []
-  const check = proposed || !t.endCheck ? null
-    : t.endCheck === 'pass' ? { text: tr('종결 조건 통과', 'Criteria met'), tone: 'ok' as const }
-    : t.endCheck === 'fail' ? { text: tr('종결 조건 미달', 'Criteria not met'), tone: 'bad' as const }
-    : { text: tr('종결 조건 모름', 'Criteria unknown'), tone: 'bad' as const }
+  const check = proposed ? null : endCheckOf(t)
   const ask = proposed
     ? (cond.length ? { text: tr(`종결 조건 ${cond.length}개: ${cond.join(', ')}`, `${plural(cond.length, 'criterion', 'criteria')}: ${cond.join(', ')}`), more: 0, prop: true } : null)
     : t.asks[0] ? { text: t.asks[0].q, more: t.asks.length - 1, prop: false } : null

@@ -20,9 +20,9 @@ export const DEFAULT_SCREENS = [
   ['topic-edit', '#/r/{rid}/t/coloring', '주제 고치기 창', '주제 고치기'],
   ['loose-notes', '#/r/{rid}/t/__loose', '노트 카드 목록'],
   ['notes', '#/r/{rid}/notes', '원고 목록'],
-  // 기록 화면 (11/29 결정 「오른쪽 기록 칸과 같은 목록 하나로」): 위 한 줄(수 · 필터 · 정렬 · 선택 · ＋ 맡기기), 내가 답할 것(검토 문서 · 맡긴 일 결과 · 물은 기록 · 확인만) → 고정 → 나머지 → 접힌 완료. 옛 주소 todo도 같은 화면을 연다(task-dialog). 맡긴 일은 fixtures/sandbox-extra/workbench/tasks
+  // 기록 화면 (11/29 결정 「오른쪽 기록 칸과 같은 목록 하나로」): 위 한 줄(수 · 필터 · 정렬 · 선택 · ＋ 맡기기), 내가 답할 것(검토 문서 · 판단할 지시 · 물은 기록 · 확인만) → 고정 → 나머지 → 접힌 완료. 옛 주소 todo도 같은 화면을 연다(task-dialog). 종결 조건이 있는 지시(작업 파일)는 fixtures/sandbox-extra/workbench/tasks
   ['records', '#/r/{rid}/records', '작업 기록 목록'],
-  // 필터 메뉴: 종류(메모 · 할 일 · 질문 · 맡긴 일)마다 체크와 수, 곳 고르기 상자, 완료한 것도 보기
+  // 필터 메뉴: 종류(메모 · 할 일 · 질문 · 지시, 지시 아래 종결 조건 있음)마다 체크와 수, 곳 고르기 상자, 완료한 것도 보기
   ['records-filter', '#/r/{rid}/records', '더 보기 항목', '[data-ui="기록 필터"]'],
   // 프로젝트 정보의 네 쪽 (10/16): 개요 · 현황 · 규칙 · 저장소
   ['info', '#/r/{rid}/info', '노트 정보'],
@@ -36,10 +36,10 @@ export const DEFAULT_SCREENS = [
   ['info-files', '#/r/{rid}/files', '파일 나무'],
   ['map', '#/r/{rid}/map', '지도'],
   ['log', '#/r/{rid}/log', '기록'],
-  // 맡기기 창, 맡긴 일 목록, 날짜를 누른 달력(내 차례), 보고서
+  // 맡기기 창, 지시 목록, 날짜를 누른 달력(내 차례), 보고서
   ['task-dialog', '#/r/{rid}/todo', '맡기기 창', '맡기기'],
-  // 맡긴 일만 거른 목록: 필터에서 메모 · 할 일 · 질문을 끈다. 달력은 작업 일지 안(옛 주소 log가 펼친다)
-  ['task-list', '#/r/{rid}/records', '맡긴 일 줄', ['[data-ui="기록 수"]', '[data-ui="기록 필터"]', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(메모|Memo)$")', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(할 일|To-do)$")', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(질문|Question)$")', '[data-ui="기록 수"]']],
+  // 종결 조건이 있는 지시만 거른 목록 (11/30 안 A): 필터에서 메모 · 할 일 · 질문을 끄고 지시 › 종결 조건 있음을 켠다. 달력은 작업 일지 안(옛 주소 log가 펼친다)
+  ['task-list', '#/r/{rid}/records', '지시 카드', ['[data-ui="기록 수"]', '[data-ui="기록 필터"]', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(메모|Memo)$")', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(할 일|To-do)$")', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(질문|Question)$")', '[data-ui="종결 조건 있음 필터"]', '[data-ui="기록 수"]']],
   ['task-day', '#/r/{rid}/log', '하루 자세히', '[data-ui="하루"].is-today'],
   ['task-report', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '다음 지시'],
   ['tex-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-chains%2Fmain.tex', EDITOR_TEXT],

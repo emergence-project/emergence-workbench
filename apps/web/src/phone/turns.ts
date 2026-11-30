@@ -57,7 +57,7 @@ export function useTurns(): { items: TurnItem[]; loading: boolean; projects: Res
     list.isError && t('프로젝트 목록', 'the project list'),
     feedback.isError && t('피드백', 'feedback'),
     records.some((q) => q.isError) && t('기록', 'records'),
-    tasks.some((q) => q.isError) && t('맡긴 일', 'delegated tasks'),
+    tasks.some((q) => q.isError) && t('지시', 'instructions'),
     issues.isError && t('수정 검토 · 흐름', 'edit reviews and flows'),
     library.isError && t('지식 라이브러리 기록', 'knowledge library records'),
   ].filter((x): x is string => !!x)

@@ -174,3 +174,23 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 .record-archive-head .a { flex: none; white-space: nowrap; }
 .record-archive-body, .record-archive-answer > div { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
 .record-archive-answer { margin-top: var(--sp-1); padding-left: var(--sp-2); border-left: 2px solid var(--line); font-size: var(--fs-xs); }
+
+/* 지시 카드 (11/30 사용자 결정 「안 A」: 맡긴 일을 기록 종류 「지시」로 합침, TaskRecordCard.tsx). 기록 카드와 같은 틀에
+   왼쪽 위 상태 태그(무채색), 제목 아래 있는 것만 종결 조건 · 검증 · 결과 · 다음, 오른쪽 아래 반려 · 승인 */
+.task-card { cursor: pointer; }
+.record-row-head .task-card-state { flex: none; padding: 0 var(--sp-1); font-size: var(--fs-2xs); }
+.task-card-title { color: var(--text); font-weight: var(--fw-medium); }
+.task-card-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--sp-3); margin: var(--sp-1) 0 0; font-size: var(--fs-xs); }
+.task-card-row { display: contents; }
+.task-card-kv dt { color: var(--text-3); white-space: nowrap; }
+.task-card-kv dd { margin: 0; min-width: 0; color: var(--text-2); }
+.task-card-list { margin: 0; padding-left: var(--sp-4); }
+.task-card-inline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); min-width: 0; }
+.task-card-inline > * { min-width: 0; }
+.task-card-concl { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.task-card-inline .a { font-size: inherit; color: var(--text-2); }
+.task-card-check.bad, .task-card-first { color: var(--text-2); font-weight: var(--fw-medium); }
+.task-card .record-meta-right .btn { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.task-card .record-meta-right .btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.task-card .tk-return { margin-top: var(--sp-2); }
+@container (max-width: 360px) { .task-card-kv { grid-template-columns: minmax(0, 1fr); gap: 0; } .task-card-kv dd + dt { margin-top: var(--sp-1); } }

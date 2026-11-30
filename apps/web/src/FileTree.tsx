@@ -52,7 +52,7 @@ export function meaningOf(rid: string, path: string, dir: Dir | null, sources: P
     if (seg.length === 2 && dir) {
       if (a === 'problems') return { label: t(`흐름${n(kids)}`, `Flows${n(kids)}`), to: { page: 'problems', rid } }
       if (a === 'comments') return { label: t(`기록${n(kids)}`, `Records${n(kids)}`), to: { page: 'records', rid } }
-      if (a === 'tasks') return { label: t(`맡긴 일${n(kids)}`, `Delegated tasks${n(kids)}`), to: { page: 'records', rid } }
+      if (a === 'tasks') return { label: t(`지시${n(kids)}`, `Instructions${n(kids)}`), to: { page: 'records', rid } }
       if (a === 'log') return { label: t(`일지${n(kids)}`, `Journal${n(kids)}`), to: { page: 'records', rid } }
       if (a === 'decisions') return { label: t(`결정${n(kids)}`, `Decisions${n(kids)}`), to: { page: 'agents', rid } }
       if (a === 'rules') return { label: t('규칙', 'Rules'), to: { page: 'agents', rid } }
