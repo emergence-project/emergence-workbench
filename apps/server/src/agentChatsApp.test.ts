@@ -225,7 +225,10 @@ describe('앱 고치기 대화 API', () => {
     expect((await get(id)).items.find((i: { kind: string }) => i.kind === 'ask')).toMatchObject({ tool: 'mockup_ask', mockup: { files: ['relay'], options: [], q: '이 모양으로 만들까요?' } })
     const answered = await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/answer`, payload: { ask, answer: 'allow', note: '좋아요' } })
     expect(answered.statusCode, answered.body).toBe(200)
-    expect(await state()).toEqual({ state: 'answered', go: true, note: '좋아요' })
+    // 도는 차례가 없으니 답은 바로 새 말로 갔다: 늦게 온 물음은 그 답을 다시 주지 않는다 (꼭 한 번)
+    expect(await state()).toEqual({ state: 'sent' })
+    await vi.waitFor(async () => expect((await get(id)).state).toBe('idle'))
+    expect(seen.at(-1)!.prompt).toContain('The user chose to go ahead on the mockup card. The user said: 좋아요')
     expect((await app.inject({ method: 'GET', url: `/api/agent-chats/${id}/mockup/nope` })).json()).toEqual({ state: 'gone' })
   })
 

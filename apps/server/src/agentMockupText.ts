@@ -7,6 +7,7 @@ export const MOCKUP_TOOL = 'mockup_ask'
 export function mockupAnswerText(s: MockupState): string {
   if (s.state === 'gone') return 'The mockup card closed without an answer (the turn was stopped, or a newer card replaced it). Do not build it; wait for the user.'
   if (s.state === 'wait') return 'The user has not answered the mockup card yet.'
+  if (s.state === 'sent') return 'The user answered the mockup card; the answer came to you as a separate message. Follow that message.'
   const said = s.note ? ` The user said: ${s.note}` : ''
   if (!s.go) return `The user did not go ahead with the mockup.${said || ' Ask what to change.'} Revise the mockup and open a new card with ${MOCKUP_TOOL}; do not build yet.`
   return `The user chose ${s.option ? `option ${s.option}` : 'to go ahead'} on the mockup card.${said} Build it now.`

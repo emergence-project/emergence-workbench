@@ -22,12 +22,3 @@ export const speaker = (it: UserItem): string => (it.relayed ? 'Central (relayed
 
 /** 인용하는 말 앞에 붙이는 머리 (중앙이 전한 말일 때만) */
 export const relayTag = (it: UserItem): string => (it.relayed ? `${RELAY_HEAD} ` : '')
-
-/** 방금 넣은 사용자 말(마지막 user 줄)에 표시한다. 표시했으면 true */
-export function markRelayed(items: ChatItem[], first = false): boolean {
-  const order = first ? items : [...items].reverse()
-  const u = order.find((it): it is UserItem => it.kind === 'user')
-  if (!u) return false
-  u.relayed = true
-  return true
-}

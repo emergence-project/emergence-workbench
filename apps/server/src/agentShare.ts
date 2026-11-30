@@ -20,7 +20,7 @@ import { CENTRAL_RID, ChatItem, ChatRow, type CentralArchived, type Chat } from 
 import { agentAsks } from '@rw/core'
 import { AgentChats, LIVE, rowOf, type Stored } from './agentChats.js'
 import { packFile } from './agentTidy.js'
-import { speaker } from './agentRelay.js'
+import { RELAY_HEAD, speaker } from './agentRelay.js'
 import { machineName } from './backup.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -42,13 +42,20 @@ export const CARRY_MAX = 12_000
 export function shareItems(items: ChatItem[]): ChatItem[] {
   const out: ChatItem[] = []
   for (const it of items) {
-    // 중앙이 전한 말은 그 표시와 함께 (옛 버전은 모르는 칸이 있는 줄 하나만 건너뛴다: readForeign은 줄마다 읽는다)
-    if (it.kind === 'user' && !it.auto) out.push({ kind: 'user', at: it.at, text: it.text, ...(it.attach?.length && { attach: it.attach }), ...(it.relayed && { relayed: true }) })
+    // 중앙이 전한 말은 새 칸 없이 글 머리 「[중앙이 전함] 」으로 올린다: 옛 버전의 ChatItem은 strict라 relayed 칸이 있으면 그 줄을 버린다.
+    // 새 버전은 읽을 때 그 머리를 relayed로 되돌린다 (relayedFromShare)
+    if (it.kind === 'user' && !it.auto) out.push({ kind: 'user', at: it.at, text: it.relayed ? `${RELAY_HEAD} ${it.text}` : it.text, ...(it.attach?.length && { attach: it.attach }) })
     else if (it.kind === 'text' && !it.sub) out.push({ kind: 'text', at: it.at, text: it.text })
     else if (it.kind === 'edit') out.push({ kind: 'edit', at: it.at, file: it.file, parts: [], added: it.added, removed: it.removed, ...(it.via && { via: it.via }) })
     else if (it.kind === 'error') out.push({ kind: 'error', at: it.at, text: it.text })
   }
   return out
+}
+
+/** 올린 줄의 「[중앙이 전함] 」 머리를 relayed 표시로 되돌린다 (shareItems의 거꾸로) */
+export function relayedFromShare(it: ChatItem): ChatItem {
+  if (it.kind !== 'user' || it.relayed || !it.text.startsWith(`${RELAY_HEAD} `)) return it
+  return { ...it, text: it.text.slice(RELAY_HEAD.length + 1), relayed: true }
 }
 
 /** 보관하며 압축해 둔 줄까지 (대화를 메모리에 다시 풀지 않고 읽는다) */
@@ -91,7 +98,7 @@ function readForeign(file: string, machine: string): ForeignChat | null {
   // 다른 판의 앱이 올린 칸은 버리고 아는 칸만 읽는다
   const row = ChatRow.strip().safeParse(raw.row)
   if (!row.success) return null
-  const items = Array.isArray(raw.items) ? raw.items.flatMap((x) => { const r = ChatItem.safeParse(x); return r.success ? [r.data] : [] }) : []
+  const items = Array.isArray(raw.items) ? raw.items.flatMap((x) => { const r = ChatItem.safeParse(x); return r.success ? [relayedFromShare(r.data)] : [] }) : []
   // 이 컴퓨터에서는 돌지 않는다: 보관함에서 읽기만 (상태는 끝남으로, 잡은 파일 · 차례 표시 · 수정 검토로 가는 고친 파일 목록은 뺀다)
   const { live: _l, tasks: _t, compacting: _c, draft: _d, queue: _q, since: _s, wait: _w, waiting: _wt, ...rest } = row.data
   return { machine, row: { ...rest, state: 'idle', claims: [], changed: [], archived: true, machine }, items, archived: row.data.archived }

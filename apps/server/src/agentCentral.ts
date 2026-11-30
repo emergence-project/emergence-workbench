@@ -28,7 +28,7 @@ export { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, type Critical } from './central
 import { digestOf, kidSig, oneLine } from './agentCentralDigest.js'
 import { crashesOf, lastCrash } from './agentCrash.js'
 import { moveHeld } from './agentHeld.js'
-import { criticalOf, kidOf, openAsk, type Ask } from './agentKid.js'
+import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
 import { wakeTextOf, type Wake, type WakeState } from './agentCentralWake.js'
 import { compactions, freshDraft } from './centralFresh.js'
 import { kidTurnEnded } from './agentKidReport.js' // 차례 끝: 보고가 없으면 깨우기 전에 한 번 다시 부탁 (11/30)
@@ -247,7 +247,7 @@ export class CentralChats extends ReviewChats {
     // 피드백 대화는 사용자가 보지 않아 허락 카드에 답할 이가 없다 (11/23 "앞으로 허락 묻지 말고 너가 해"): 허락 기다림만 중앙에 알린다
     const mine = c.parent === central.id
     if ((!mine && !c.feedback) || c.archived) return
-    const a = c.state === 'waiting' ? openAsk(c) : undefined
+    const a = waitingCard(c) // 시안 카드가 열려 있으면 차례가 끝나도 「시안 기다림」으로 깨우고 보고를 부탁하지 않는다
     if (a) this.note(c.id, { kind: 'ask' }, `ask:${a.id}`)
     else if (ended && mine) kidTurnEnded(c, { note: () => this.note(c.id, { kind: 'end' }, `end:${c.id}:${(c.trimmed ?? 0) + c.items.length}`), send: (m, p) => this.send(c.id, m, p), unread: () => !!this.sessions.get(c.id)?.inbox.size,
       save: () => { this.write(c); this.deps.notify(rowOf(c)) }, open: () => !this.closing && this.chats.get(c.id) === c })
@@ -484,8 +484,8 @@ export class CentralChats extends ReviewChats {
     if (a.plan !== undefined || a.mockup) throw new WorkbenchError(409, t(`${a.mockup ? '시안' : '계획'} 카드는 사용자만 답합니다. 「지금 확인할 것」으로 사용자에게 알리세요`, `Only the user answers a ${a.mockup ? 'mockup' : 'plan'} card. Tell the user with "지금 확인할 것"`))
     const crit = criticalOf(a, k)
     if (crit) throw new WorkbenchError(409, t(`크리티컬한 허락(${crit.ko})이라 사용자에게 남깁니다. 「지금 확인할 것」으로 알리세요`, `Critical (${crit.en}): leave it to the user and tell them with "지금 확인할 것"`))
-    this.answer(k.id, a.id, b.answer, { ...(b.answer === 'deny' && b.note && { note: b.note }) })
-    a.by = 'central'
+    a.by = 'central' // 답하기 전에: 에이전트에게 가는 글이 사용자 대신 중앙의 말로 적힌다
+    try { this.answer(k.id, a.id, b.answer, { ...(b.answer === 'deny' && b.note && { note: b.note }) }) } catch (e) { delete a.by; throw e }
     this.touch(k)
     // 중앙 대화에도 무엇에 어떻게 답했는지 기록으로 남긴다
     const c = this.central()!

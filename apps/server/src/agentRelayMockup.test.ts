@@ -4,12 +4,15 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import { DEFAULT_AGENT_SETTINGS, type AgentSettings } from '@rw/core'
 import type { ChatItem } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
 import { reviewPrompt, type AgentRunner, type RunEvent, type RunInput } from './agentChats.js'
 import { mockupAnswerText } from './agentMockupText.js'
+import { mockupTiming } from './agentMockupAsk.js'
 import { RELAY_HEAD } from './agentRelay.js'
-import { carryText, shareItems } from './agentShare.js'
+import { carryText, relayedFromShare, shareItems } from './agentShare.js'
 import { sampleAppWork } from './appWorktree.js'
 
 type Ask = Extract<ChatItem, { kind: 'ask' }>
@@ -20,28 +23,48 @@ describe('중앙이 전한 말과 시안 카드', () => {
   let chats: CentralChats
   /** 에이전트가 받은 도구의 답 (시안 카드) */
   const got: string[] = []
+  /** [mockup-hold] · [two]가 기다리다 끝나게 하는 것 */
+  let release: (() => void) | undefined
+  /** 거절된 도구 호출에 에이전트가 받은 글 */
+  const messages: string[] = []
+  const files = (cwd: string) => {
+    fs.mkdirSync(path.join(cwd, 'mockups'), { recursive: true })
+    for (const n of ['relay-a', 'relay-b']) fs.writeFileSync(path.join(cwd, 'mockups', `${n}.png`), 'png')
+    fs.writeFileSync(path.join(cwd, 'mockups', 'style-only.css'), 'p{}')
+  }
   // [mockup] = 작업 폴더에 시안 둘을 만들고 시안 카드를 연 뒤 mockup_ask처럼 답을 거듭 묻는다
+  // [mockup-end] = 카드를 열고 기다리지 않고 차례를 끝낸다, [mockup-hold] = 카드를 열고 묻지 않은 채 release까지 일하는 중
+  // [two] = 카드를 연 채 모르는 도구의 허락도 묻는다 (카드 둘)
   const fake: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
     seen.push(input)
     yield { type: 'session', id: `s${seen.length}` }
-    if (input.prompt.includes('[mockup]') && input.appChat) {
-      fs.mkdirSync(path.join(input.cwd, 'mockups'), { recursive: true })
-      for (const n of ['relay-a', 'relay-b']) fs.writeFileSync(path.join(input.cwd, 'mockups', `${n}.png`), 'png')
+    const mark = /\[(mockup|mockup-end|mockup-hold|two)\]/.exec(input.prompt)?.[1]
+    if (mark && input.appChat) {
+      files(input.cwd)
       const { ask } = chats.mockupAsk(input.appChat, { mockups: ['mockups/relay-a.png', 'relay-b'] })
-      for (;;) {
-        const s = await chats.mockupWait(input.appChat, ask, 0)
-        if (s.state !== 'wait') { got.push(mockupAnswerText(s)); break }
-        await new Promise((r) => setTimeout(r, 5))
-      }
-      yield { type: 'text', text: 'built' }
+      if (mark === 'mockup') {
+        for (;;) {
+          const s = await chats.mockupWait(input.appChat, ask, 0)
+          if (s.state !== 'wait') { got.push(mockupAnswerText(s)); break }
+          await new Promise((r) => setTimeout(r, 5))
+        }
+        yield { type: 'text', text: 'built' }
+      } else if (mark === 'two') {
+        const d = await input.canUseTool('Mystery', { what: 'x' })
+        if (!d.allow) messages.push(d.message)
+        yield { type: 'text', text: d.allow ? 'ran' : 'declined' }
+        await new Promise<void>((r) => { release = r })
+      } else if (mark === 'mockup-hold') await new Promise<void>((r) => { release = r })
+      if (mark !== 'mockup') yield { type: 'text', text: '시안 카드를 열었습니다' }
     } else yield { type: 'text', text: `받음: ${input.prompt.split('\n').at(-1)}\n\n## 보고\n- 바꾼 것: 없음` }
     yield { type: 'result', ok: true }
   }
-  const make = async () => {
+  let settings: AgentSettings = { ...DEFAULT_AGENT_SETTINGS }
+  const make = async (wakeMs = 60_000) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-relay-'))
     dirs.push(dir)
-    chats = new CentralChats({ dir, runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(dir, 'wt')) })
-    chats.wakeMs = 60_000
+    chats = new CentralChats({ dir, runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(dir, 'wt')), settings: () => settings })
+    chats.wakeMs = wakeMs
     chats.memory = async () => ({ free: 0.9, total: 32 * 1024 ** 3 })
     const c = chats.talk('시작')
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
@@ -49,7 +72,9 @@ describe('중앙이 전한 말과 시안 카드', () => {
   }
   const users = (id: string) => chats.get(id).items.filter((i): i is Extract<ChatItem, { kind: 'user' }> => i.kind === 'user')
   const lastCwd = () => seen.filter((s) => s.appChat).at(-1)!.cwd
-  afterEach(() => { chats?.stopAll(); for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); seen.length = 0; got.length = 0 })
+  const centralPrompts = () => seen.filter((x) => x.central).map((x) => x.prompt)
+  const cardLines = (id: string) => users(id).filter((u) => u.auto && u.text.startsWith('시안 카드에 답했습니다'))
+  afterEach(async () => { release?.(); release = undefined; chats?.stopAll(); await new Promise((r) => setTimeout(r, 50)); for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); seen.length = 0; got.length = 0; messages.length = 0; settings = { ...DEFAULT_AGENT_SETTINGS }; mockupTiming.deliverMs = 15_000 })
 
   it('chat_send · chat_open의 말은 relayed로 남고, 에이전트에게는 「[중앙이 전함]」과 승인이 아니라는 줄이 붙는다', async () => {
     await make()
@@ -73,9 +98,15 @@ describe('중앙이 전한 말과 시안 카드', () => {
     const items = chats.get(kid.id).items
     expect(reviewPrompt({ title: '2절', items }).prompt).toContain(`First request: ${RELAY_HEAD} 2절 다듬어`)
     expect(reviewPrompt({ title: '2절', items }).prompt).toContain('Latest request: 내가 직접 말함')
+    // 다른 컴퓨터로 올릴 때는 새 칸 없이 글 머리로 (옛 버전의 strict ChatItem이 줄을 버리지 않게), 새 버전은 읽으며 되돌린다
     const shared = shareItems(items)
-    expect(shared.filter((i) => i.kind === 'user').map((i) => i.kind === 'user' && !!i.relayed)).toEqual([true, true, false])
-    const carry = carryText({ machine: 'mini', row: chats.listAll().find((r) => r.id === kid.id)!, items: shared, archived: false })
+    const sharedUsers = shared.filter((i): i is Extract<ChatItem, { kind: 'user' }> => i.kind === 'user')
+    expect(sharedUsers.map((u) => [u.text, u.relayed])).toEqual([[`${RELAY_HEAD} 2절 다듬어`, undefined], [`${RELAY_HEAD} 식 (3)도 봐 줘`, undefined], ['내가 직접 말함', undefined]])
+    const oldUser = z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), attach: z.array(z.unknown()).optional() }).strict()
+    for (const u of sharedUsers) expect(oldUser.safeParse(u).success).toBe(true)
+    const back = shared.map(relayedFromShare)
+    expect(back.filter((i) => i.kind === 'user').map((i) => i.kind === 'user' && [i.text, !!i.relayed])).toEqual([['2절 다듬어', true], ['식 (3)도 봐 줘', true], ['내가 직접 말함', false]])
+    const carry = carryText({ machine: 'mini', row: chats.listAll().find((r) => r.id === kid.id)!, items: back, archived: false })
     expect(carry).toContain('Central (relayed, not the user): 식 (3)도 봐 줘')
     expect(carry).toContain('User: 내가 직접 말함')
   })
@@ -118,25 +149,123 @@ describe('중앙이 전한 말과 시안 카드', () => {
     expect(chats.get(kid.id).items.filter((i): i is Ask => i.kind === 'ask')[1]).toMatchObject({ answer: 'deny', expired: true })
   })
 
-  it('도구가 기다리지 않는 카드(차례가 먼저 끝남)에 답하면 같은 세션에 새 말로 보낸다', async () => {
-    await make()
-    const kid = await chats.openKid({ role: 'app', title: '시안', task: '읽기만' })
+  it('카드를 남기고 끝난 차례: 보고를 부탁하지 않고 중앙을 「시안 기다림」으로 깨우며, 답은 바로 새 말로 한 번만 간다', async () => {
+    const c = await make(5)
+    const kid = await chats.openKid({ role: 'app', title: '시안', task: '[mockup-end]' })
     await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
-    const wt = lastCwd()
-    fs.mkdirSync(path.join(wt, 'mockups'), { recursive: true })
-    fs.writeFileSync(path.join(wt, 'mockups', 'one.html'), '<p>')
-    expect(() => chats.mockupAsk(kid.id, { mockups: ['none'] })).toThrow(/없는 시안|No such mockup/)
-    const { ask } = chats.mockupAsk(kid.id, { mockups: ['one'] })
-    expect(chats.get(kid.id).items.find((i): i is Ask => i.kind === 'ask' && i.id === ask)!.mockup).toEqual({ files: ['one'], options: [] })
-    expect(chats.centralState().kids.find((k) => k.id === kid.id)!.wait).toBe('mockup')
-    await new Promise((r) => setTimeout(r, 5))
-    // 도구가 물은 지 오래면 (차례가 끝났다) 새 말로
-    vi.useFakeTimers({ now: Date.now() + 120_000, toFake: ['Date'] })
-    try { chats.answer(kid.id, ask, 'allow') } finally { vi.useRealTimers() }
+    const ask = chats.get(kid.id).items.find((i): i is Ask => i.kind === 'ask')!
+    await vi.waitFor(() => expect(centralPrompts().some((p) => p.includes(`waits for the user's mockup choice: ask ${ask.id}`))).toBe(true))
+    expect(users(kid.id).some((u) => u.nudge)).toBe(false)
+    expect(centralPrompts().some((p) => p.includes('ended its turn ('))).toBe(false)
+    expect(chats.get(c.id).items).toContainEqual(expect.objectContaining({ kind: 'user', auto: true, text: expect.stringContaining('시안 기다림 (사용자)') }))
+    expect(chats.centralState().kids.find((k) => k.id === kid.id)).toMatchObject({ wait: 'mockup', ask: { id: ask.id } })
+    // css만 있는 이름은 시안이 아니다
+    expect(() => chats.mockupAsk(kid.id, { mockups: ['style-only'] })).toThrow(/그림이나 html이 없는|No picture or html/)
+    chats.answer(kid.id, ask.id, 'allow', { choice: 0 })
     await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
-    const last = seen.filter((s) => s.appChat).at(-1)!.prompt
+    const last = seen.filter((x) => x.appChat).at(-1)!.prompt
     expect(last).toContain('was answered while you were not waiting on it')
-    expect(last).toContain('The user chose to go ahead on the mockup card.')
-    expect(users(kid.id).at(-1)).toMatchObject({ auto: true })
+    expect(last).toContain('The user chose option A on the mockup card.')
+    expect(cardLines(kid.id)).toHaveLength(1)
+    // 늦게 온 물음은 이미 간 답을 다시 주지 않는다
+    expect(await chats.mockupWait(kid.id, ask.id, 0)).toEqual({ state: 'sent' })
+  })
+
+  it('도는 차례에서 도구가 읽지 않으면 짧게 기다린 뒤 새 말로 한 번 보내고, 도구가 읽으면 보내지 않는다', async () => {
+    mockupTiming.deliverMs = 40
+    await make()
+    const kid = await chats.openKid({ role: 'app', title: '시안', task: '[mockup-hold]' })
+    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('waiting'))
+    const ask = chats.get(kid.id).items.find((i): i is Ask => i.kind === 'ask')!
+    chats.answer(kid.id, ask.id, 'deny', { note: '더 작게' })
+    expect(chats.get(kid.id).state).toBe('running')
+    expect(cardLines(kid.id)).toHaveLength(0)
+    await vi.waitFor(() => expect(cardLines(kid.id)).toHaveLength(1))
+    await new Promise((r) => setTimeout(r, 80))
+    expect(cardLines(kid.id)).toHaveLength(1)
+    expect(await chats.mockupWait(kid.id, ask.id, 0)).toEqual({ state: 'sent' })
+    release?.()
+    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
+    // 도구가 읽은 답은 새 말로 다시 가지 않는다
+    const kid2 = await chats.openKid({ role: 'app', title: '시안 2', task: '[mockup]' })
+    await vi.waitFor(() => expect(chats.get(kid2.id).state).toBe('waiting'))
+    const ask2 = chats.get(kid2.id).items.find((i): i is Ask => i.kind === 'ask')!
+    chats.answer(kid2.id, ask2.id, 'allow', { choice: 1 })
+    await vi.waitFor(() => expect(got).toHaveLength(1))
+    await new Promise((r) => setTimeout(r, 100))
+    expect(cardLines(kid2.id)).toHaveLength(0)
+    expect(chats.get(kid2.id).items.find((i): i is Ask => i.kind === 'ask')).toMatchObject({ delivered: true })
+  })
+
+  it('에이전트가 닫혀도(설정을 바꿔 새 세션) 시안 카드는 남고, 피드백 대화의 한 차례 한도는 카드를 기다리는 동안 멈추지 않는다', async () => {
+    await make()
+    const kid = await chats.openKid({ role: 'app', title: '시안', task: '[mockup-end]' })
+    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
+    const ask = chats.get(kid.id).items.find((i): i is Ask => i.kind === 'ask')!
+    chats.settings(kid.id, { model: 'sonnet' })
+    chats.send(kid.id, { text: '이어서' })
+    await vi.waitFor(() => expect(seen.filter((x) => x.appChat).length).toBe(2))
+    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
+    expect(chats.get(kid.id).items.find((i): i is Ask => i.kind === 'ask' && i.id === ask.id)!.answer).toBeUndefined()
+    expect(chats.listAll().find((r) => r.id === kid.id)!.wait).toBe('mockup')
+    // 피드백 대화: 한도 0.002분(약 0.1초)을 몇 번 넘겨도 카드를 기다리는 동안은 멈추지 않는다
+    settings = { ...DEFAULT_AGENT_SETTINGS, minutes: 0.002 }
+    const fb = chats.create({ rid: '_app', text: '[mockup-hold]', title: '피드백', mode: 'auto' }, { feedback: '2026-11-30#1' })
+    await vi.waitFor(() => expect(chats.get(fb.id).state).toBe('waiting'))
+    await new Promise((r) => setTimeout(r, 400))
+    expect(chats.get(fb.id).state).toBe('waiting')
+    const fa = chats.get(fb.id).items.find((i): i is Ask => i.kind === 'ask')!
+    expect(fa.answer).toBeUndefined()
+    expect(chats.get(fb.id).items.some((i) => i.kind === 'error')).toBe(false)
+    release?.()
+    await vi.waitFor(() => expect(chats.get(fb.id).state).toBe('idle'))
+    chats.answer(fb.id, fa.id, 'allow', { choice: 0 })
+    await vi.waitFor(() => expect(cardLines(fb.id)).toHaveLength(1))
+  })
+
+  it('카드 둘: 허락 카드에 답해 다시 돌아도 시안 카드가 열려 있으면 사용자 차례(시안)이다', async () => {
+    await make()
+    const kid = await chats.openKid({ role: 'app', title: '둘', task: '[two]' })
+    await vi.waitFor(() => expect(chats.get(kid.id).items.filter((i) => i.kind === 'ask')).toHaveLength(2))
+    const perm = chats.get(kid.id).items.find((i): i is Ask => i.kind === 'ask' && !i.mockup)!
+    const mock = chats.get(kid.id).items.find((i): i is Ask => i.kind === 'ask' && !!i.mockup)!
+    expect(chats.centralState().kids.find((k) => k.id === kid.id)).toMatchObject({ wait: 'ask', ask: { id: perm.id } })
+    chats.answer(kid.id, perm.id, 'allow')
+    await vi.waitFor(() => expect(chats.get(kid.id).items).toContainEqual(expect.objectContaining({ kind: 'text', text: 'ran' })))
+    expect(chats.get(kid.id).state).toBe('running')
+    expect(chats.centralState().kids.find((k) => k.id === kid.id)).toMatchObject({ wait: 'mockup', ask: { id: mock.id } })
+    expect(chats.listAll().find((r) => r.id === kid.id)).toMatchObject({ wait: 'mockup', waiting: { kind: 'mockup' } })
+  })
+
+  it('앱이 다시 켜질 때 줄 선 채 남은 마지막 지시가 중앙이 전한 말이면 「[중앙이 전함]」 머리 그대로 다시 읽는다', async () => {
+    await make()
+    const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '2절', task: '2절 다듬어' })
+    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
+    chats.stopAll()
+    const dir = dirs.at(-1)!
+    const file = path.join(dir, `${kid.id}.json`)
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8'))
+    raw.state = 'queued'
+    delete raw.turn
+    raw.items.push({ kind: 'user', at: new Date().toISOString(), text: '식 (3)도', relayed: true })
+    fs.writeFileSync(file, JSON.stringify(raw))
+    const before = seen.length
+    chats = new CentralChats({ dir, runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(dir, 'wt')) })
+    chats.wakeMs = 60_000
+    expect(chats.resumeRestarted()).toBe(1)
+    await vi.waitFor(() => expect(seen.length).toBeGreaterThan(before))
+    expect(seen.at(-1)!.prompt).toContain(`${RELAY_HEAD} The central conversation sends this message`)
+    expect(seen.at(-1)!.prompt).toContain('식 (3)도')
+  })
+
+  it('중앙이 대신 거절한 허락은 에이전트에게 「중앙」의 말로 간다', async () => {
+    await make()
+    const kid = await chats.openKid({ role: 'app', title: '둘', task: '[two]' })
+    await vi.waitFor(() => expect(chats.get(kid.id).items.filter((i) => i.kind === 'ask')).toHaveLength(2))
+    const perm = chats.get(kid.id).items.find((i): i is Ask => i.kind === 'ask' && !i.mockup)!
+    chats.answerKid({ id: kid.id, ask: perm.id, answer: 'deny', note: '그 도구 말고 Read로' })
+    await vi.waitFor(() => expect(chats.get(kid.id).items).toContainEqual(expect.objectContaining({ kind: 'text', text: 'declined' })))
+    expect(chats.get(kid.id).items.find((i): i is Ask => i.kind === 'ask' && i.id === perm.id)).toMatchObject({ by: 'central', note: '그 도구 말고 Read로' })
+    expect(messages.at(-1)).toBe('The central conversation declined this and said what to do instead: 그 도구 말고 Read로')
   })
 })

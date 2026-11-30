@@ -4,7 +4,7 @@ import type { Stored } from './agentChats.js'
 import { t } from './i18n.js'
 import { cut, kidReport, lastReport, nudgedLast, stateWord, tail } from './agentCentralDigest.js'
 import { crashesOf, crashLines, lastCrash } from './agentCrash.js'
-import { criticalOf, openAsk } from './agentKid.js'
+import { criticalOf, waitingCard } from './agentKid.js'
 
 /** 중앙을 저절로 깨울 때 넘기는 마지막 글 · CI 기록 길이 (11/18) */
 const REPORT_FULL = 4000
@@ -52,12 +52,12 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
         lines.push(`asks you to mediate (outside the projects it may change, or an app bug)${k.parent === centralId ? '' : ' — not your sub-conversation, so chat_send cannot reach it'}: ${cut(e.text ?? '', REPORT_FULL)}`)
         lines.push('Open a sub-conversation for it (role app for an app bug, role project for another project; check chat_list first), or tell the user when the user must decide.')
       } else if (e.kind === 'end') {
-        if (k.state === 'waiting' || crashed) continue
+        if (k.state === 'waiting' || crashed || waitingCard(k)) continue // 카드를 남기고 끝난 차례는 「기다림」으로 알린다
         ko.push(`「${k.title}」 ${k.state === 'error' ? '실패' : k.state === 'stopped' ? '멈춤' : '차례 끝남'}${missing ? ' · 보고 없음' : ''}`)
         lines.push(`ended its turn (${stateWord[k.state] ?? k.state})`)
         if (missing) lines.push('report missing: no report section, also after the app asked it once. Its last text is below; the app does not ask again.')
       } else if (e.kind === 'ask') {
-        const a = openAsk(k)
+        const a = waitingCard(k)
         if (!a) continue
         const crit = criticalOf(a, k)
         const plan = a.plan !== undefined

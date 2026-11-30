@@ -12,7 +12,7 @@ import { mockupAnswerText } from './agentMockupText.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
-const MockupStateShape = z.object({ state: z.enum(['wait', 'answered', 'gone']), go: z.boolean().optional(), choice: z.number().optional(), option: z.string().optional(), note: z.string().optional() })
+const MockupStateShape = z.object({ state: z.enum(['wait', 'answered', 'sent', 'gone']), go: z.boolean().optional(), choice: z.number().optional(), option: z.string().optional(), note: z.string().optional() })
 const Kid = z.object({ kid: z.object({ id: z.string(), title: z.string(), state: z.string(), pr: z.object({ number: z.number() }).optional() }) })
 
 /** 이 대화가 무엇인지(opts)에 따라 도구를 더한다. post · call은 mcp.ts가 앱 서버로 보낸다 */

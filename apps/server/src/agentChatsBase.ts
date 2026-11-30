@@ -21,6 +21,7 @@ import { feedbackCloudTimezone } from './feedbackCloud.js'
 import { waitingOf } from './chatWaiting.js'
 import { endJobs, jobsWire, type StoredJob } from './agentJobs.js'
 import { interruptedCommands } from './agentInterrupted.js'
+import { relayPrompt } from './agentRelay.js'
 
 export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs'> & {
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
@@ -215,7 +216,7 @@ export abstract class AgentChatsBase {
           const was = c.state // 앱이 다시 켜지면 돌던 차례는 이어지지 않는다
           // 차례를 저장하기 전에 줄 선 대화: 마지막 지시를 다음에 함께 읽는다
           const u = was === 'queued' ? [...c.items].reverse().find((it) => it.kind === 'user') : undefined
-          if (u?.kind === 'user') (c.pending ??= []).push({ prompt: u.text })
+          if (u?.kind === 'user') (c.pending ??= []).push({ prompt: u.relayed ? relayPrompt(u.text) : u.text }) // 중앙이 전한 말은 그 머리 그대로
           c.state = 'stopped'; c.claims = []
           // 물을 때 적어 둔 것이 있는 카드는 남기고(다시 켠 뒤 답하면 이어 감, 11/28), 없는 옛 카드만 거절로 닫는다. 도는 동안 보낸 지시는 그대로 두었다가 다음 지시와 함께 읽는다
           const kept = this.keepAsks(c)
@@ -406,7 +407,7 @@ export abstract class AgentChatsBase {
     return n
   }
 
-  protected start(c: Stored, m: ChatMessageBody, prompt?: string): void {
+  protected start(c: Stored, m: SendBody, prompt?: string): void {
     // 멈추거나 실패해 읽지 못한 지시가 있으면 먼저 읽는다
     const pending = c.pending?.splice(0) ?? []
     for (const it of c.items) if (it.kind === 'user' && it.queued) delete it.queued
@@ -464,25 +465,35 @@ export abstract class AgentChatsBase {
 }
 
 /** mid = 일하는 중에 보내 그 차례에 섞여 읽힌 지시 (agentInterrupted.ts가 건너뛴다) */
-export const userItem = (m: ChatMessageBody, queued?: boolean, point?: string, mid?: boolean): ChatItem => ({
-  kind: 'user', at: now(), text: m.text, ...(point && { point }),
+/** 지시 한 줄의 글: relayed = 중앙이 하위 대화에 보낸 말 (서버 안에서만 붙인다. 화면이 보내는 몸은 계약이 막는다, agentRelay.ts) */
+export type SendBody = ChatMessageBody & { relayed?: true }
+export const userItem = (m: SendBody, queued?: boolean, point?: string, mid?: boolean): ChatItem => ({
+  kind: 'user', at: now(), text: m.text, ...(point && { point }), ...(m.relayed && { relayed: true }),
   ...(m.attach?.length && { attach: m.attach.map((a) => ({ ...a, ...(a.text && { text: clip(a.text, 600) }) })) }),
   ...(m.images?.length && { images: m.images.length, ...(m.images.some((i) => i.name) && { imageNames: m.images.map((i) => i.name ?? '') }) }),
   ...(queued && { queued: true }),
   ...(mid && { mid: true }),
 })
+type AskItem = Extract<ChatItem, { kind: 'ask' }>
+/** 답하지 않은 카드: 마지막 시안 카드(mockup)와 그 밖의 마지막 카드(other, 허락 · 계획) */
+export function openCards(items: readonly ChatItem[]): { other?: AskItem; mockup?: AskItem } {
+  let other: AskItem | undefined, mockup: AskItem | undefined
+  for (const it of items) if (it.kind === 'ask' && !it.answer) { if (it.mockup) mockup = it; else other = it }
+  return { ...(other && { other }), ...(mockup && { mockup }) }
+}
+
 export const rowOf = (c: Stored): ChatRow => {
   let added = 0
   let removed = 0
-  let wait: ChatRow['wait']
   let since: string | undefined
   for (const it of c.items) {
     if (it.kind === 'user' && !it.queued) since = it.at
     if (it.kind === 'edit') { added += it.added; removed += it.removed }
-    if (it.kind === 'ask' && !it.answer) wait = it.mockup ? 'mockup' : it.plan !== undefined ? 'plan' : 'ask' // 멈춘 대화에서는 다시 켠 뒤 남은 카드 (11/28)
   }
-  // 시안 카드는 차례가 먼저 끝나도 남는다 (agentMockupAsk.ts)
-  const shownWait = (c.state === 'waiting' || ((c.state === 'stopped' || (c.state === 'idle' && wait === 'mockup')) && !c.archived)) && wait ? wait : undefined
+  // 기다리는 카드는 열린 카드에서 정한다: 허락 · 계획 카드는 기다리는 중(멈춘 대화에서는 다시 켠 뒤 남은 카드, 11/28)에,
+  // 시안 카드는 차례가 돌든 끝났든 에이전트가 닫혔든 사용자가 답할 때까지 (답은 새 말로 간다, agentMockupAsk.ts)
+  const { other, mockup } = openCards(c.items)
+  const shownWait: ChatRow['wait'] = other && (c.state === 'waiting' || (c.state === 'stopped' && !c.archived)) ? (other.plan !== undefined ? 'plan' : 'ask') : mockup && !c.archived ? 'mockup' : undefined
   const asks = c.state === 'idle' && !c.tasks && agentAsks(c.items)
   const waiting = shownWait || asks ? waitingOf(c.items, { wait: shownWait, asks }) : undefined
   return {

@@ -17,7 +17,7 @@ import { appBriefFor, briefFor, reviewPrompt } from './agentPrompts.js'
 import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
 import { applyJob, askOnJob, endJobs } from './agentJobs.js'
-import { AgentChatsBase, type Answer, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, wireOf } from './agentChatsBase.js'
+import { AgentChatsBase, type Answer, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, openCards, wireOf } from './agentChatsBase.js'
 import { apiLimitNotice } from './agentApiLimit.js'
 
 /** 차례 하나 돌리기와 끝난 뒤 처리 (agentChats.ts에서 나눔) */
@@ -59,9 +59,10 @@ export abstract class AgentChatsRun extends AgentChatsBase {
     const minutes = c.feedback ? this.deps.settings?.().minutes : undefined
     let overtime = false
     let limit: NodeJS.Timeout | undefined
+    // 사용자의 시안 카드를 기다리는 동안은 한도로 멈추지 않고 다시 잰다 (11/30: 멈추면 카드가 닫힌다)
     const turnStart = () => {
       if (limit) clearTimeout(limit)
-      limit = minutes ? setTimeout(() => { overtime = true; abort.abort() }, minutes * 60_000) : undefined
+      limit = minutes ? setTimeout(() => { if (openCards(c.items).mockup) turnStart(); else { overtime = true; abort.abort() } }, minutes * 60_000) : undefined
     }
     turnStart()
     // 앱 고치기 대화: 이번 차례에 고치기 도구로 바꾼 파일 (명령으로 바꾼 파일과 가르려고)
@@ -165,9 +166,11 @@ export abstract class AgentChatsRun extends AgentChatsBase {
           ran(a === 'always' ? 'always' : 'once')
         }
         this.touch(c)
-        const said = got.note ? ` The user said: ${got.note}` : ''
-        if (a === 'deny' && v.plan !== undefined) return { allow: false, message: `The user did not approve this plan.${said || ' Ask what to change.'} Revise the plan and call ExitPlanMode again. Change nothing yet.` }
-        return a === 'deny' ? { allow: false, message: got.note ? `The user declined this and said what to do instead: ${got.note}` : 'The user declined this. Do not try it again in another way; continue without it or ask the user.' } : { allow: true }
+        // 중앙이 대신 답했으면(by = central, 답하기 전에 붙는다) 사용자의 말로 넘기지 않는다 (11/30)
+        const who = it?.kind === 'ask' && it.by === 'central' ? 'The central conversation' : 'The user'
+        const said = got.note ? ` ${who} said: ${got.note}` : ''
+        if (a === 'deny' && v.plan !== undefined) return { allow: false, message: `${who} did not approve this plan.${said || ' Ask what to change.'} Revise the plan and call ExitPlanMode again. Change nothing yet.` }
+        return a === 'deny' ? { allow: false, message: got.note ? `${who} declined this and said what to do instead: ${got.note}` : `${who} declined this. Do not try it again in another way; continue without it or ask the user.` } : { allow: true }
       }
       const env = { ...(app && appEnv(c.id)), ...accountEnv(this.deps.accounts, c) }
       // 중앙이 연 하위 대화는 시작할 때 서버 주소 · 작업 폴더 · 계정을 안다 (11/30 피드백 「하위 대화」)
@@ -277,10 +280,13 @@ export abstract class AgentChatsRun extends AgentChatsBase {
       delete c.compacting
       c.jobs = endJobs(c.jobs, now()) // 에이전트 프로세스와 함께 백그라운드 일도 끝났다
       this.undraft(c)
-      // 앱이 닫히는 중이면 답 없는 카드를 남긴다 (다시 켜진 뒤 keepAsks가 띄운다). 아니면 닫고 적어 둔 것도 지운다
+      // 앱이 닫히는 중이면 답 없는 카드를 남긴다 (다시 켜진 뒤 keepAsks가 띄운다). 아니면 닫고 적어 둔 것도 지운다.
+      // 시안 카드는 남긴다 (11/30): 사용자가 나중에 답하면 그 답이 새 말로 간다 (agentMockupAsk.ts). 사용자가 멈춘 카드는 이미 닫혔다
       if (!this.closing) {
-        for (const it of c.items) if (it.kind === 'ask' && !it.answer) { it.answer = 'deny'; it.expired = true; this.asks.delete(it.id) }
-        delete c.askMeta
+        for (const it of c.items) if (it.kind === 'ask' && !it.answer && !it.mockup) { it.answer = 'deny'; it.expired = true; this.asks.delete(it.id) }
+        const kept = Object.entries(c.askMeta ?? {}).filter(([, m]) => m.mockup)
+        if (kept.length) c.askMeta = Object.fromEntries(kept)
+        else delete c.askMeta
       }
       delete c.preAllowed // 다시 켠 뒤 허락한 호출은 이어 간 그 차례에서만 (result 없이 끝나도)
       this.finish(c, ended)
