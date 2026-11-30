@@ -53,6 +53,8 @@ const NO_TEXT: TextPiece[] = []
 const ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]
 const TOC_KEY = 'rw-pdf-toc'
 const PLACE_KEY = 'rw-pdf-place'
+/** 쪽으로 옮길 때 쪽 위에 남기는 틈 (px). 툴바는 PDF 칸 위의 한 줄이라 가리지 않는다 (11/30, 전에는 떠 있는 툴바 높이까지 56) */
+const PAGE_GAP = 16
 type Place = { page: number; zoom: number }
 /**
  * PDF를 폭에 맞춰 그린다. 가운데 위에 도구 막대(코멘트·질문·확대·쪽).
@@ -236,7 +238,7 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
     const pageEl = pageEls.current.get(page)
     const container = wrap.current
     if (!pageEl || !container) return
-    container.scrollTo({ top: pageEl.offsetTop + y * scale - (mid ? container.clientHeight / 3 : 56), behavior: 'smooth' })
+    container.scrollTo({ top: pageEl.offsetTop + y * scale - (mid ? container.clientHeight / 3 : PAGE_GAP), behavior: 'smooth' })
   }
 
   // 링크 · 목차로 옮기기 전 자리를 쌓아 두고 "돌아가기"로 되돌린다
@@ -317,7 +319,7 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
     setCurrent(place.page)
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const el = pageEls.current.get(place.page)
-      if (el && wrap.current) wrap.current.scrollTop = el.offsetTop - 56
+      if (el && wrap.current) wrap.current.scrollTop = el.offsetTop - PAGE_GAP
     }))
   }, [remember, url, pages.length, width])
   useEffect(() => {
@@ -342,7 +344,7 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
   useEffect(() => { keepPage.current = current }, [current])
   useEffect(() => {
     const el = pageEls.current.get(keepPage.current)
-    if (el && wrap.current && keepPage.current > 1) wrap.current.scrollTop = el.offsetTop - 56
+    if (el && wrap.current && keepPage.current > 1) wrap.current.scrollTop = el.offsetTop - PAGE_GAP
   }, [scale])
 
   const onScroll = () => {
@@ -389,28 +391,33 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
 
   return (
     <div className={`pdf-shell${tocShown ? ' toc-open' : ''}`} ref={rootRef}>
-      <div className="pdf-tools" data-ui="PDF 도구 막대" onMouseDown={(e) => { if ((e.target as HTMLElement).tagName !== 'INPUT') e.preventDefault() }}>
-        {/* 사이드바가 보이면 목차 단추는 왼쪽 사이드바를 「목차」 탭으로 (시안 11절) */}
-        <button className={`pdf-tool${tocShown ? ' on' : ''}`} data-ui="목차 단추" aria-label={t('목차', 'Contents')} aria-pressed={inSide ? undefined : tocShown} disabled={!outline.length}
-          title={!outline.length ? t('이 PDF에는 목차가 없습니다', 'This PDF has no contents') : inSide ? t('왼쪽 사이드바에 목차', 'Contents in the left sidebar') : t('목차', 'Contents')}
-          onClick={() => (inSide ? showSideToc() : setTocOpen(!tocOpen))}><span className="ico">{Icon.list}</span></button>
-        <button className={`pdf-tool${find ? ' on' : ''}`} data-ui="찾기 단추" aria-label={t('PDF에서 찾기', 'Find in PDF')} aria-pressed={!!find} disabled={!pages.length}
-          title={t('PDF에서 찾기 (⌘F)', 'Find in PDF (⌘F)')} onClick={() => setFind(find ? null : { q: '', i: -1 })}><span className="ico">{Icon.search}</span></button>
-        <span className="pdf-tools-sep" />
-        {tools?.({ page: current, sel, clearSel })}
-        {tools && <span className="pdf-tools-sep" />}
-        <button className="pdf-tool" data-ui="축소" title={t('축소', 'Zoom out')} aria-label={t('축소', 'Zoom out')} disabled={zoom <= ZOOMS[0]!} onClick={() => zoomStep(-1)}>−</button>
-        <button className="pdf-tool zoom" data-ui="폭에 맞춤" title={t('폭에 맞춤', 'Fit width')} onClick={() => setZoom(1)}>{Math.round(scale * 100)}%</button>
-        <button className="pdf-tool" data-ui="확대" title={t('확대', 'Zoom in')} aria-label={t('확대', 'Zoom in')} disabled={zoom >= ZOOMS.at(-1)!} onClick={() => zoomStep(1)}>＋</button>
-        <span className="pdf-tools-sep" />
-        <button className="pdf-tool" data-ui="이전 쪽" title={t('이전 쪽', 'Previous page')} aria-label={t('이전 쪽', 'Previous page')} disabled={current <= 1} onClick={() => goPage(current - 1)}>‹</button>
-        <span className="pdf-pageno" data-ui="쪽 번호">
-          <input aria-label={t('쪽', 'Page')} value={pageInput ?? String(current)} onChange={(e) => setPageInput(e.target.value.replace(/\D/g, ''))}
-            onFocus={(e) => e.target.select()} onBlur={() => setPageInput(null)}
-            onKeyDown={(e) => { if (e.key === 'Enter') { goPage(Number(pageInput) || current); setPageInput(null); (e.target as HTMLInputElement).blur() } }} />
-          <span className="muted">/ {pages.length || '–'}</span>
-        </span>
-        <button className="pdf-tool" data-ui="다음 쪽" title={t('다음 쪽', 'Next page')} aria-label={t('다음 쪽', 'Next page')} disabled={current >= pages.length} onClick={() => goPage(current + 1)}>›</button>
+      {/* 툴바 (11/30 피드백 「떠 있는 툴바」 안 A): PDF 위에 뜬 둥근 막대 대신 맨 위 36px 한 줄. 왼쪽 어디(목차 · 쪽), 오른쪽 행동(찾기 · 기록 · 확대) */}
+      <div className="pane-head pdf-tools" data-ui="PDF 도구 막대" onMouseDown={(e) => { if ((e.target as HTMLElement).tagName !== 'INPUT') e.preventDefault() }}>
+        <div className="pdf-tools-where">
+          {/* 사이드바가 보이면 목차 단추는 왼쪽 사이드바를 「목차」 탭으로 (시안 11절) */}
+          <button className={`icon-btn${tocShown ? ' on' : ''}`} data-ui="목차 단추" aria-label={t('목차', 'Contents')} aria-pressed={inSide ? undefined : tocShown} disabled={!outline.length}
+            title={!outline.length ? t('이 PDF에는 목차가 없습니다', 'This PDF has no contents') : inSide ? t('왼쪽 사이드바에 목차', 'Contents in the left sidebar') : t('목차', 'Contents')}
+            onClick={() => (inSide ? showSideToc() : setTocOpen(!tocOpen))}>{Icon.list}</button>
+          <button className="icon-btn" data-ui="이전 쪽" title={t('이전 쪽', 'Previous page')} aria-label={t('이전 쪽', 'Previous page')} disabled={current <= 1} onClick={() => goPage(current - 1)}>{Icon.back}</button>
+          <span className="pdf-pageno" data-ui="쪽 번호">
+            <input aria-label={t('쪽', 'Page')} value={pageInput ?? String(current)} onChange={(e) => setPageInput(e.target.value.replace(/\D/g, ''))}
+              onFocus={(e) => e.target.select()} onBlur={() => setPageInput(null)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { goPage(Number(pageInput) || current); setPageInput(null); (e.target as HTMLInputElement).blur() } }} />
+            <span className="muted">/ {pages.length || '–'}</span>
+          </span>
+          <button className="icon-btn" data-ui="다음 쪽" title={t('다음 쪽', 'Next page')} aria-label={t('다음 쪽', 'Next page')} disabled={current >= pages.length} onClick={() => goPage(current + 1)}>{Icon.forward}</button>
+        </div>
+        <span className="sp" />
+        <div className="pdf-tools-act">
+          <button className={`icon-btn${find ? ' on' : ''}`} data-ui="찾기 단추" aria-label={t('PDF에서 찾기', 'Find in PDF')} aria-pressed={!!find} disabled={!pages.length}
+            title={t('PDF에서 찾기 (⌘F)', 'Find in PDF (⌘F)')} onClick={() => setFind(find ? null : { q: '', i: -1 })}>{Icon.search}</button>
+          {tools && <span className="tb-sep pdf-tools-sep" />}
+          {tools?.({ page: current, sel, clearSel })}
+          <span className="tb-sep pdf-tools-sep" />
+          <button className="icon-btn pdf-zoom-step" data-ui="축소" title={t('축소', 'Zoom out')} aria-label={t('축소', 'Zoom out')} disabled={zoom <= ZOOMS[0]!} onClick={() => zoomStep(-1)}>{Icon.minus}</button>
+          <button className="zoom-pct" data-ui="폭에 맞춤" title={t('폭에 맞춤', 'Fit width')} onClick={() => setZoom(1)}>{Math.round(scale * 100)}%</button>
+          <button className="icon-btn pdf-zoom-step" data-ui="확대" title={t('확대', 'Zoom in')} aria-label={t('확대', 'Zoom in')} disabled={zoom >= ZOOMS.at(-1)!} onClick={() => zoomStep(1)}>{Icon.plus}</button>
+        </div>
       </div>
       {overlay}
       {tocShown && <PdfToc items={outline} current={current} onGo={(it) => jumpTo(it.page, it.y)} onClose={() => setTocOpen(false)} />}

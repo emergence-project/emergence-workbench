@@ -36,9 +36,9 @@ export function PdfFind({ query, onQuery, count, index, loading, onStep, onClose
           if (e.key === 'Escape') { e.preventDefault(); onClose() }
         }} />
       <span className="pdf-find-count muted">{!query.trim() ? '' : loading && !count ? '…' : count ? `${index + 1} / ${count}` : t('없음', 'None')}</span>
-      <button className="pdf-tool" aria-label={t('이전 찾은 곳', 'Previous match')} title={t('이전 (⇧Enter)', 'Previous (⇧Enter)')} disabled={!count} onClick={() => onStep(-1)}>↑</button>
-      <button className="pdf-tool" aria-label={t('다음 찾은 곳', 'Next match')} title={t('다음 (Enter)', 'Next (Enter)')} disabled={!count} onClick={() => onStep(1)}>↓</button>
-      <button className="pdf-tool" aria-label={t('찾기 닫기', 'Close find')} title={t('닫기 (Esc)', 'Close (Esc)')} onClick={onClose}><span className="ico">{Icon.x}</span></button>
+      <button className="icon-btn sm" aria-label={t('이전 찾은 곳', 'Previous match')} title={t('이전 (⇧Enter)', 'Previous (⇧Enter)')} disabled={!count} onClick={() => onStep(-1)}>↑</button>
+      <button className="icon-btn sm" aria-label={t('다음 찾은 곳', 'Next match')} title={t('다음 (Enter)', 'Next (Enter)')} disabled={!count} onClick={() => onStep(1)}>↓</button>
+      <button className="icon-btn sm" aria-label={t('찾기 닫기', 'Close find')} title={t('닫기 (Esc)', 'Close (Esc)')} onClick={onClose}><span className="ico">{Icon.x}</span></button>
     </div>
   )
 }
