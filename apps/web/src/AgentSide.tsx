@@ -3,6 +3,7 @@
 // 대화를 누르면 이 사이드바 안에서 연다(페이지를 옮기지 않음). 프로젝트 화면은 원래의 오른쪽 사이드바 에이전트 탭을 쓰고, 그 목록 맨 위에도 「중앙」이 있다
 import { useEffect, useState, type ReactNode } from 'react'
 import { useCmdEnter } from './cmdEnter'
+import { bulletsToMarkdown } from '@rw/core'
 import { onListKey } from './listInput'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, CENTRAL_RID, devicesApi } from './api'
@@ -152,7 +153,7 @@ function TalkToCentral({ onOpened }: { onOpened(id: string): void }) {
     setBusy(true)
     setFail(null)
     try {
-      const c = await agentChatsApi.talk(text.trim(), screenLine())
+      const c = await agentChatsApi.talk(bulletsToMarkdown(text.trim()), screenLine())
       client.setQueryData(qk.agentChat(c.id), c)
       void client.invalidateQueries({ queryKey: qk.agentChatLists })
       setText('')
@@ -165,7 +166,7 @@ function TalkToCentral({ onOpened }: { onOpened(id: string): void }) {
     <div className="ac-side-talk ac-composer ac-composer-sm" data-ui="중앙에게 말하기">
       <div className="ac-input"><textarea rows={3} value={text} placeholder={t('중앙에게 말하기', 'Talk to Central')} aria-label={t('중앙에게 말하기', 'Talk to Central')}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if (!sendKey.onKeyDown(e)) onListKey(e, setText) }} onCompositionEnd={sendKey.onCompositionEnd} /></div>
+        onKeyDown={(e) => { if (!sendKey.onKeyDown(e)) onListKey(e, setText, { bullets: true }) }} onCompositionEnd={sendKey.onCompositionEnd} /></div>
       <div className="ac-central-send">
         {fail && <span className="error-text">{fail}</span>}
         <button className="ac-send" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={!text.trim() || busy} onClick={() => void submit()}>{Icon.up}</button>
