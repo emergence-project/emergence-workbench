@@ -67,6 +67,8 @@ export function memberPrompt(c: Pick<Stored, 'items'>, me: RoomMember, host: Age
 export class RoomChats extends CentralChats {
   protected saved: Saved
   protected readonly asking = new Map<AgentKind, number>()
+  /** 방 사람이 답하는 중이면 중앙 새로 시작을 미룬다: 답이 보관한 옛 중앙에 붙어 사라질 수 있다 (11/30 검토) */
+  protected override centralBusy(): boolean { return this.asking.size > 0 }
   /** 중앙 대화마다 방장에게 넘긴 마지막 항목 수 (그 뒤의 방 사람 답 · 방 소식을 다음 차례 앞에 붙인다). 오래된 줄을 잘라 낸 수(trimmed)까지 센 값이다 */
   private readonly fed = new Map<string, number>()
   /** 방장이 부른 것 가운데 아직 답하는 중인 수 (방 규칙 callMax는 이것만 센다) */

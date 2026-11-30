@@ -40,6 +40,10 @@ export interface FreshSource {
   compacted: number
 }
 
+/** 목록마다 보일 줄 수: 넘치면 「외 n개」 (요약이 보내기 한도 20000자를 넘지 않게, 11/30 검토) */
+const MAX_LIST = 25
+const capped = (lines: string[]): string[] => lines.length > MAX_LIST ? [...lines.slice(0, MAX_LIST), t(`- 외 ${lines.length - MAX_LIST}개`, `- and ${lines.length - MAX_LIST} more`)] : lines
+
 /** 새 중앙의 첫 말이 될 요약 초안: 하위 대화 · 결정 · 내 차례 · 하던 일 */
 export function freshDraft(s: FreshSource): string {
   const open = s.kids.filter((k) => !k.archived)
@@ -51,15 +55,15 @@ export function freshDraft(s: FreshSource): string {
   return [
     t(`이전 중앙 대화(${day(s.started)} 시작${s.compacted ? `, 요약 ${s.compacted}번` : ''})에서 이어 갑니다. 아래는 넘겨받을 것입니다. 하위 대화는 그대로 이 대화 아래로 옮겼습니다.`,
       `Continuing from the previous central conversation (started ${day(s.started)}${s.compacted ? `, summarized ${s.compacted} time${s.compacted > 1 ? 's' : ''}` : ''}). Below is what carries over. Its sub-conversations now belong to this conversation.`),
-    '', t('## 하위 대화', '## Sub-conversations'), ...(open.length ? open.map(kidLine) : [none]),
+    '', t('## 하위 대화', '## Sub-conversations'), ...(open.length ? capped(open.map(kidLine)) : [none]),
     '', t('## 결정 (의도 장부의 최근 것)', '## Decisions (latest in the intent ledger)'), ...(decisions.length ? decisions.map((d) => `- ${d.date} 「${oneLine(d.words, LINE)}」`) : [none]),
     '', t('## 사용자가 답할 것', '## Waiting for the user'),
-    ...(mine.length || s.feedback.length || s.held.length ? [
+    ...(mine.length || s.feedback.length || s.held.length ? capped([
       ...mine.map((k) => `- 「${k.title}」 · ${stateName(k)}`),
       ...s.feedback.map((f) => t(`- 피드백 ${f.key}: ${oneLine(f.text, LINE)}`, `- Feedback ${f.key}: ${oneLine(f.text, LINE)}`)),
       ...s.held.map((h) => t(`- 자리를 기다리는 앱 고치기: 「${h}」`, `- App fix waiting for room: "${h}"`)),
-    ] : [none]),
-    '', t('## 하던 일', '## Work in progress'), ...(busy.length ? busy.map((k) => `- 「${k.title}」 · ${stateName(k)}`) : []),
+    ]) : [none]),
+    '', t('## 하던 일', '## Work in progress'), ...(busy.length ? capped(busy.map((k) => `- 「${k.title}」 · ${stateName(k)}`)) : []),
     ...(s.last ? [t(`- 중앙의 마지막 글: ${oneLine(s.last, LINE)}`, `- Central's last message: ${oneLine(s.last, LINE)}`)] : busy.length ? [] : [none]),
   ].join('\n')
 }

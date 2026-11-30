@@ -52,10 +52,13 @@ export class CentralChats extends ReviewChats {
     return (this.wakeState ??= { prev: new Map(), events: new Map(), seen: new Set(), auto: false, sends: new Map(), digested: new Map() })
   }
 
-  /** 중앙 대화 (보관하지 않은 것 가운데 가장 최근) */
+  /** 중앙 대화 (보관하지 않고 새로 시작으로 물러나지 않은 것 가운데 가장 최근). 물러난 옛 중앙을 보관함에서 꺼내도 중앙이 둘이 되지 않는다 (11/30 검토) */
   protected central(): Stored | undefined {
-    return [...this.chats.values()].filter((c) => c.rid === CENTRAL_RID && !c.archived).sort((a, b) => b.updated.localeCompare(a.updated))[0]
+    return [...this.chats.values()].filter((c) => c.rid === CENTRAL_RID && !c.archived && !c.retired).sort((a, b) => b.updated.localeCompare(a.updated))[0]
   }
+
+  /** 중앙 말고 다른 데서 도는 일이 있는가 (방 사람이 답하는 중 등, agentRoom.ts가 덮어 씀). 있으면 새로 시작하지 않는다 */
+  protected centralBusy(): boolean { return false }
 
   centralState(): CentralState {
     const c = this.central()
@@ -176,14 +179,25 @@ export class CentralChats extends ReviewChats {
   freshStart(from: string, text: string): Chat {
     const old = this.central()
     if (!old || old.id !== from) throw new WorkbenchError(409, t('중앙 대화가 그사이 바뀌었습니다. 창을 닫고 다시 여세요', 'The central conversation changed meanwhile. Close and reopen the dialog'))
-    if (LIVE.has(old.state)) throw new WorkbenchError(409, t('중앙이 일하는 중이거나 답을 기다립니다. 멈추거나 차례가 끝난 뒤 새로 시작하세요', 'Central is working or waiting for an answer. Stop it or wait for the turn to end'))
+    if (LIVE.has(old.state) || this.centralBusy()) throw new WorkbenchError(409, t('중앙이 일하는 중이거나 답을 기다립니다. 멈추거나 차례가 끝난 뒤 새로 시작하세요', 'Central is working or waiting for an answer. Stop it or wait for the turn to end'))
     const made = this.create({ rid: CENTRAL_RID, text, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', model: old.model, effort: old.effort, ...(old.account && { account: old.account }) },
       {}, `${CENTRAL_BRIEF}${memoBlock(this.memoText())}\n\n${digestOf(this.kidsOf(old.id), old.held?.length)}${this.feedbackLine()}${this.reviewLine()}\n\n${promptOf(text)}`)
     this.memoSent.set(made.id, this.memoText())
     const c = this.must(made.id)
-    for (const k of this.chats.values()) if (k.parent === old.id) { k.parent = c.id; this.write(k); this.deps.notify(rowOf(k)) }
-    if (old.held?.length) { c.held = old.held; old.held = undefined; this.write(c) }
-    this.archive(old.id, true)
+    // 옮기다 실패하면 하위 대화 · 앱 고치기 자리를 옛 중앙으로 되돌리고 새 중앙은 물러난 것으로 보관한다(지우지 않음): 옛 중앙이 그대로 중앙이라 다시 해 볼 수 있다 (11/30 검토)
+    const moved: Stored[] = []
+    const held = old.held
+    try {
+      for (const k of this.chats.values()) if (k.parent === old.id) { k.parent = c.id; moved.push(k); this.write(k); this.deps.notify(rowOf(k)) }
+      if (held?.length) { c.held = held; old.held = undefined; this.write(c) }
+      old.retired = c.id
+      this.archive(old.id, true)
+    } catch (e) {
+      for (const k of moved) { k.parent = old.id; try { this.write(k); this.deps.notify(rowOf(k)) } catch { /* 다음 저장에서 */ } }
+      old.held = held; old.retired = undefined; c.held = undefined; c.retired = old.id
+      try { this.write(old); this.archive(c.id, true) } catch { /* 이미 실패한 길 */ }
+      throw e
+    }
     return this.get(c.id)
   }
 

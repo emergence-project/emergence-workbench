@@ -1,6 +1,7 @@
 // 중앙 대화 새로 시작 (11/30 사용자 결정, 피드백 10:38): 「이 대화」 › 모델 · 컨텍스트의 「새로 시작」 단추와 창, 중앙 입력란 위의 「길어졌어요」 띠.
 // 넘길 요약 초안은 서버가 가진 자료로 모으고(centralFresh.ts), 사용자가 고친 뒤 확인하면 새 중앙을 열고 옛 중앙은 보관한다(지우지 않음)
 import { useEffect, useRef, useState } from 'react'
+import { draftMap } from './unsent'
 import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, type Chat } from './api'
 import { askConfirm } from './askText'
@@ -18,6 +19,8 @@ import { showPaneSection } from './WorkAside'
 /** 「이 대화」 칸의 모델 · 컨텍스트 절 (띠의 「컨텍스트 보기 ›」가 여기로 내려간다) */
 export const CONTEXT_SECTION = 'context'
 const HIDDEN_KEY = 'rw-central-long-hidden'
+/** 고친 요약 (중앙 id마다): 창이 화면에서 내려가도(칸을 바꾸거나 다른 화면으로) 남고, 남아 있는 동안 저절로 새로 고침을 미룬다 (unsent.ts, 11/30 검토) */
+const edits = draftMap<string>()
 const LIVE = new Set(['running', 'waiting', 'queued'])
 
 /** 모델 · 컨텍스트 아래 「새로 시작」 (중앙만). 일하는 중 · 답을 기다리는 중이면 흐리게 */
@@ -42,7 +45,7 @@ function FreshDialog({ chat, onClose }: { chat: Chat; onClose(): void }) {
   const asked = useRef(false)
   useEffect(() => {
     let live = true
-    agentChatsApi.freshDraft().then((d) => { if (live) { setDraft(d); setText(d.text) } }, (e: unknown) => { if (live) setFail(errorOf(e)) })
+    agentChatsApi.freshDraft().then((d) => { if (live) { setDraft(d); setText(edits.get(d.id) ?? d.text) } }, (e: unknown) => { if (live) setFail(errorOf(e)) })
     return () => { live = false }
   }, [])
   const start = async () => {
@@ -50,6 +53,7 @@ function FreshDialog({ chat, onClose }: { chat: Chat; onClose(): void }) {
     setSending(true); setFail('')
     try {
       const made = await agentChatsApi.freshStart(draft.id, text)
+      edits.delete(draft.id)
       client.setQueryData(qk.agentChat(made.id), made)
       void client.invalidateQueries({ queryKey: qk.agentChatLists })
       void client.invalidateQueries({ queryKey: qk.agentChat(chat.id) })
@@ -67,6 +71,7 @@ function FreshDialog({ chat, onClose }: { chat: Chat; onClose(): void }) {
       asked.current = false
       if (!ok) return
     }
+    if (draft) edits.delete(draft.id)
     onClose()
   }
   return (
@@ -77,7 +82,7 @@ function FreshDialog({ chat, onClose }: { chat: Chat; onClose(): void }) {
       <p className="muted ask-hint">{t('아래 요약이 새 중앙 대화의 첫 말이 됩니다. 하위 대화와 작업 현황은 새 중앙으로 옮기고, 이 대화는 지우지 않고 보관함에 둡니다.', 'The summary below becomes the first message of the new central conversation. Sub-conversations and work status move to it; this conversation is archived, not deleted.')}</p>
       <label className="field"><span>{t('넘길 요약', 'Summary to carry over')}</span>
         <textarea className="ac-fresh-text" data-ui="넘길 요약" rows={16} value={draft ? text : t('요약을 모으는 중…', 'Gathering the summary…')} disabled={!draft || sending}
-          onChange={(e) => setText(e.target.value)} onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd} /></label>
+          onChange={(e) => { const v = e.target.value; setText(v); if (draft) { if (v === draft.text) edits.delete(draft.id); else edits.set(draft.id, v) } }} onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd} /></label>
       {fail && <p className="ac-fresh-fail" role="alert">{fail}</p>}
     </Dialog>
   )
