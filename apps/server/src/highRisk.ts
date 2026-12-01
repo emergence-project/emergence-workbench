@@ -30,9 +30,14 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
   { key: 'sync', ko: '두 컴퓨터의 파일을 합치는 코드', en: 'code that merges files between two computers', paths: ['feedbackMerge.ts', 'gitsync.ts', 'gitSyncState.ts'] },
   { key: 'secret', ko: '비밀값', en: 'secrets', paths: ['secretStore.ts'] },
   { key: 'ci', ko: 'CI와 검사 스크립트', en: 'CI and check scripts', paths: ['.github/', 'scripts/ci/'] },
-  // 판정에서 나눈 파일(크리티컬 목록 · 이 앱 서버 부르기 · 「외부」 카드의 까닭) · 격리 설정 · 이 관문. CLAUDE.md 목록은 사용자가 정한다: 여기서는 더 막기만 한다
-  { key: 'gate', ko: '판정에서 나눈 파일 · 격리 설정 · 합치기 관문', en: 'files split from the judging code, the sandbox settings and the merge gate itself', extra: true,
-    paths: ['apps/server/src/critical.ts', 'apps/server/src/agentLoopback.ts', 'apps/server/src/agentOutside.ts', 'apps/server/src/agentSandbox.ts', 'apps/server/src/highRisk.ts'] },
+  // 판정에서 나눈 파일(크리티컬 목록 · 이 앱 서버 부르기 · 「외부」 카드의 까닭) · 격리 설정. CLAUDE.md 목록은 사용자가 정한다: 여기서는 더 막기만 한다
+  { key: 'split', ko: '판정에서 나눈 파일 · 격리 설정', en: 'files split from the judging code and the sandbox settings', extra: true,
+    paths: ['apps/server/src/critical.ts', 'apps/server/src/agentLoopback.ts', 'apps/server/src/agentOutside.ts', 'apps/server/src/agentSandbox.ts'] },
+  // 이 관문과 관문을 거는 곳 (12/1 독립 검토: 빠져 있으면 관문을 떼어 내는 PR이 고위험으로 잡히지 않아 저절로 합쳐진다): 합치기(appWorktree.ts merge) ·
+  // 허락을 적는 곳(agentChatsRun.ts) · app_merge(agentCentralReview.ts) · 자동 길(agentFeedbackTick.ts) · 그것을 못박는 시험
+  { key: 'gate', ko: '합치기 관문과 관문을 거는 곳 · 그 시험', en: 'the merge gate, the code that applies it, and its tests', extra: true,
+    paths: ['apps/server/src/highRisk.ts', 'apps/server/src/appWorktree.ts', 'apps/server/src/agentChatsRun.ts', 'apps/server/src/agentCentralReview.ts', 'apps/server/src/agentFeedbackTick.ts',
+      'apps/server/src/highRisk.test.ts', 'apps/server/src/agentRiskMerge.test.ts'] },
 ]
 
 /** 안내 글 (중앙의 표 합치기 줄 · 하위 대화 몫, centralRules.ts) */
@@ -65,6 +70,17 @@ const PrHead = z.object({ title: z.string(), headRefOid: z.string().min(1), chan
  * 읽지 못했거나(오류 · 모양이 다름) 읽은 수가 PR의 바뀐 파일 수와 다르면 고위험으로 본다
  */
 export async function prRisk(gh: Gh, dir: string, number: number, areas: readonly RiskArea[]): Promise<{ title: string; head: string; risk?: MergeRisk }> {
+  // 파일 목록을 읽은 뒤 끝 커밋을 한 번 더 읽어 같을 때만 쓴다 (12/1 독립 검토: 읽는 사이에 다른 커밋이 올라왔다 되돌아가면 다른 커밋의 목록으로 판별한다).
+  // 달라졌으면 한 번 다시 읽고, 또 달라졌으면 다 읽지 못한 것으로 본다
+  for (let n = 0; ; n++) {
+    const r = await readOnce(gh, dir, number, areas)
+    const after = PrHead.pick({ headRefOid: true }).parse(JSON.parse(await gh(dir, ['pr', 'view', String(number), '--json', 'headRefOid']))).headRefOid
+    if (after === r.head) return r
+    if (n >= 1) return { title: r.title, head: after, risk: { number, head: after, files: r.risk?.files ?? [], unread: true } }
+  }
+}
+
+async function readOnce(gh: Gh, dir: string, number: number, areas: readonly RiskArea[]): Promise<{ title: string; head: string; risk?: MergeRisk }> {
   const v = PrHead.parse(JSON.parse(await gh(dir, ['pr', 'view', String(number), '--json', 'title,headRefOid,changedFiles'])))
   const names: string[] = []
   let unread = typeof v.changedFiles !== 'number'
@@ -92,9 +108,31 @@ export function riskFilesLine(r: MergeRisk, n = 6): string {
   return [t('바뀐 파일 목록을 다 읽지 못함', 'the changed file list could not be read in full'), ...(list ? [list] : [])].join(' · ')
 }
 
+/** 걸린 고위험 파일은 없고 바뀐 파일 목록만 다 읽지 못했다 (고위험인지 모른다) */
+export const unreadOnly = (r: MergeRisk): boolean => !!r.unread && !r.files.length
+
+/**
+ * PR을 합치는 셸 명령인가 (중앙 대화의 판정이 쓴다, 12/1 독립 검토): gh pr merge 의 모든 꼴(--squash 포함) · GitHub API의 합치기.
+ * 따옴표 · 감싼 글 안도 그대로 본다 (더 막는 쪽). 이 길은 관문(파일 목록 · 허락한 커밋)을 지나지 않으므로 「늘」 없이 사용자에게만 묻는다
+ */
+export const prMergeCommand = (cmd: string): boolean => /\bgh\s+pr\s+merge\b|\/pulls\/\d+\/merge\b|\bmergePullRequest\b/i.test(cmd)
+/**
+ * 중앙의 우회 물음(agentPolicy.ts bypassAsk)이 PR 합치기면 「늘」 없이, 크리티컬(합치기)로 한다: 「늘」로 남으면 같은 PR 번호에 새 커밋이 올라와도
+ * 묻지 않고 합친다. 그 밖의 물음은 그대로 돌려준다
+ */
+export const mergeAsk = <V extends { bypass?: string }>(v: V): V | (V & { once: true; critical: 'merge' }) =>
+  (v.bypass !== undefined && prMergeCommand(v.bypass) ? { ...v, once: true, critical: 'merge' } : v)
+
+/** 대화에 적어 두는 것 (agentChatsBase.ts Stored): riskOk = 사용자가 app_merge 허락 카드에서 허락한 끝 커밋, riskSeen = 저절로 합치지 않는다고 알린 끝 커밋 (같은 것을 두 번 알리지 않게) */
+export interface RiskMarks { riskOk?: string; riskSeen?: string }
+
 /** 관문: 고위험 PR은 사용자가 허락한 커밋(ok)이 지금 끝 커밋일 때만 지나간다 */
 export function mergeGuard(risk: MergeRisk | undefined, ok?: string): void {
   if (!risk || (!!risk.head && ok === risk.head)) return
+  // 걸린 파일 없이 목록만 읽지 못한 것은 「고위험 영역을 고친 PR」이라고 하지 않는다 (12/1 독립 검토: 한때의 읽기 실패가 고위험으로 알려졌다)
+  if (unreadOnly(risk)) throw new WorkbenchError(409, t(
+    `PR이 바꾼 파일 목록을 읽지 못해 합치지 않았습니다 (#${risk.number}). 고위험 영역을 고쳤는지 알 수 없습니다: 잠시 뒤 다시 부르세요. 계속 읽지 못하면 사용자가 app_merge의 허락 카드에서 허락한 커밋만 합칩니다${ok ? ' (허락한 뒤에 커밋이 바뀌었습니다: 다시 물으세요)' : ''}.`,
+    `The list of files this pull request changes could not be read, so it was not merged (#${risk.number}). Whether it touches a high-risk area is unknown: call again in a moment. If it stays unreadable, only the commit the user allowed on the app_merge card is merged${ok ? ' (the head commit changed after the approval: ask again)' : ''}.`))
   throw new WorkbenchError(409, t(
     `고위험 영역을 고친 PR이라 사용자 승인 없이 합치지 않습니다 (#${risk.number}: ${riskFilesLine(risk)}). 독립 검토와 사용자 브리핑 뒤에, 사용자가 app_merge의 허락 카드에서 허락한 커밋만 합칩니다${ok ? ' (허락한 뒤에 커밋이 바뀌었습니다: 다시 물으세요)' : ''}.`,
     `This pull request touches a high-risk area, so it is not merged without the user's approval (#${risk.number}: ${riskFilesLine(risk)}). After an independent review and a briefing, only the commit the user allowed on the app_merge card is merged${ok ? ' (the head commit changed after the approval: ask again)' : ''}.`))
@@ -111,7 +149,9 @@ export function riskAsk(r: MergeRisk): { kind: 'ask'; summary: string; key: stri
   return {
     kind: 'ask', key: `${RISK_KEY}${r.head}`, once: true, critical: 'merge',
     label: t('고위험 PR 합치기', 'Merge high-risk PR'),
-    summary: t(
+    summary: unreadOnly(r) ? t(
+      `PR 합치기 (squash) · #${r.number} · 바뀐 파일 목록을 다 읽지 못함: 고위험 영역을 고쳤는지 알 수 없습니다 · 고위험 PR처럼 독립 검토 결과와 브리핑을 받은 뒤에만 허락하세요`,
+      `Merge a pull request (squash) · #${r.number} · the changed file list could not be read in full: whether it touches a high-risk area is unknown · allow only after the independent review and the briefing, as for a high-risk pull request`) : t(
       `고위험 영역 PR 합치기 (squash) · #${r.number} · ${riskFilesLine(r)} · 독립 검토 결과와 브리핑(바꾼 것 · 검토가 찾고 고친 것 · 남은 위험 · 하지 않은 시험)을 받은 뒤에만 허락하세요`,
       `Merge a high-risk pull request (squash) · #${r.number} · ${riskFilesLine(r)} · allow only after you got the independent review and the briefing (what changed · what review found and fixed · remaining risk · tests not done)`),
   }

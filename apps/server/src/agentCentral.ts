@@ -23,7 +23,7 @@ import { bundlesOf, keysOf } from './feedbackGroups.js'
 import { isLiveClaim, readClaims } from './feedbackClaims.js'
 import { CentralBaseChats } from './agentCentralBase.js'
 import { appRoom, APP_LIVE_CAP, APP_LIVE_MIN, FRESH_MS, memLine, readMemory, roomRule, type Mem, type Room } from './appMemory.js'
-import { riskFilesLine, type MergeRisk } from './highRisk.js'
+import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, type Critical } from './centralBrief.js'
@@ -289,7 +289,9 @@ export class CentralChats extends CentralBaseChats {
 
   /** 고위험 PR을 앱이 저절로 합치지 않았다 (agentFeedbackTick.ts, 12/1): 중앙이 독립 검토와 브리핑을 시작하게 깨운다 */
   protected override riskHeld(c: Stored, risk: MergeRisk): void {
-    this.note(c.id, { kind: 'risk', text: `#${risk.number}: ${riskFilesLine(risk)}` }, `risk:${c.id}:${risk.head || 'unread'}`)
+    // log = 걸린 파일 없이 목록만 읽지 못함 (다른 글로 알린다, agentCentralWake.ts)
+    const unread = unreadOnly(risk)
+    this.note(c.id, { kind: 'risk', text: `#${risk.number}${unread ? '' : `: ${riskFilesLine(risk)}`}`, ...(unread && { log: 'unread' }) }, `risk:${c.id}:${unread ? 'unread:' : ''}${risk.head}`)
   }
 
   private wakeLater(): void {

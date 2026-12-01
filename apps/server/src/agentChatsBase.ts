@@ -24,7 +24,7 @@ import { endJobs, jobsWire, type StoredJob } from './agentJobs.js'
 import { interruptedCommands } from './agentInterrupted.js'
 import { relayPrompt } from './agentRelay.js'
 
-export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs'> & {
+export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs'> & import('./highRisk.js').RiskMarks & {
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
   jobs?: StoredJob[]
   sessionId?: string
@@ -41,9 +41,6 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 피드백 대화: CI가 빨개 실패 기록을 다시 보낸 횟수와 마지막으로 본 실패 (같은 실패를 두 번 보내지 않게) */
   ciRetries?: number
   ciSeen?: string
-  /** 고위험 PR (highRisk.ts): riskOk = 사용자가 app_merge 허락 카드에서 허락한 끝 커밋, riskSeen = 저절로 합치지 않는다고 알린 끝 커밋 (같은 것을 두 번 알리지 않게) */
-  riskOk?: string
-  riskSeen?: string
   /** 앱 고치기 대화: 마지막으로 본 작업 폴더의 바뀐 줄 수 (파일 → "더한/뺀"). 명령으로 고친 파일을 찾으려고 */
   diffSeen?: Record<string, string>
   /** 되돌릴 자리: 차례를 시작한 내 지시(point)마다 그 앞 대화의 끝과 작업 폴더 */

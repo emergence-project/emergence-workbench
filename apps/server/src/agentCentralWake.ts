@@ -82,6 +82,12 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
       } else if (e.kind === 'risk') {
         // 고위험 PR은 앱이 저절로 합치지 않는다 (12/1, highRisk.ts): 중앙이 독립 검토와 브리핑을 맡고, 합치기는 사용자가 허락 카드에서 허락한 app_merge만
         const mine = k.parent === centralId
+        if (e.log === 'unread') {
+          // 걸린 파일 없이 목록만 읽지 못함 (세 번째 분부터): 고위험이라고 하지 않는다. 읽히면 앱이 전처럼 이어 간다
+          ko.push(`「${k.title}」 PR의 바뀐 파일을 읽지 못함: 합치지 않음`)
+          lines.push(`the app could not read the files its pull request changes (${e.text ?? ''}) for three minutes, so it did not merge it and cannot tell whether it touches a high-risk area. It reads again every minute and carries on by itself once it can (merge, or a high-risk notice). Nothing to do unless it stays this way: then tell the user that GitHub cannot be read ("지금 확인할 것").`)
+          continue
+        }
         ko.push(`「${k.title}」 고위험 PR: 검토 · 승인 대기`)
         lines.push(`its pull request touches a high-risk area (${e.text ?? ''}), so the app did not merge it by itself and never will. Follow the "Merging a pull request" row: start chat_review (hold: true), then brief the user in four points ("지금 확인할 것"). After the user approves in their own words, ${mine ? 'chat_send it to call app_merge' : 'tell the user to send it "app_merge를 불러 주세요" (not your sub-conversation, so chat_send cannot reach it)'}: that call opens a card only the user answers, and the app merges only the commit allowed there.`)
       } else if (e.kind === 'ci') {

@@ -13,14 +13,17 @@ import { HIGH_RISK, HIGH_RISK_AREAS, highRiskFiles, mergeGuard, prRisk, RISK_KEY
 
 const HEAD = 'a'.repeat(40)
 /** 가짜 gh: PR 하나(#7)의 끝 커밋과 바뀐 파일. calls = 부른 인자, merged = 합치기를 부른 인자 */
-function fakeGh(o: { files: [string, string | null][]; changedFiles?: number; head?: string; filesFail?: boolean; raw?: string }) {
+function fakeGh(o: { files: [string, string | null][]; changedFiles?: number; head?: string; heads?: string[]; filesFail?: boolean; raw?: string }) {
   const calls: string[][] = []
   const merged: string[][] = []
+  // heads = 끝 커밋을 읽을 때마다 차례로 돌려줄 값 (다 쓰면 마지막 값)
+  const heads = [...(o.heads ?? [])]
+  const head = () => (heads.length > 1 ? heads.shift()! : heads[0] ?? o.head ?? HEAD)
   const gh = async (_dir: string, args: string[]): Promise<string> => {
     calls.push(args)
     if (args[0] === 'pr' && args[1] === 'list') return JSON.stringify([{ number: 7, url: 'u' }])
     if (args[0] === 'pr' && args[1] === 'view' && args.includes('mergeCommit')) return JSON.stringify({ mergeCommit: { oid: 'f'.repeat(40) } })
-    if (args[0] === 'pr' && args[1] === 'view') return JSON.stringify({ title: '고침', headRefOid: o.head ?? HEAD, ...(args.at(-1)!.includes('changedFiles') && { changedFiles: o.changedFiles ?? o.files.length }) })
+    if (args[0] === 'pr' && args[1] === 'view') return JSON.stringify({ title: '고침', headRefOid: head(), ...(args.at(-1)!.includes('changedFiles') && { changedFiles: o.changedFiles ?? o.files.length }) })
     if (args[0] === 'api') {
       if (o.filesFail) throw new Error('HTTP 502')
       return o.raw ?? o.files.map((f) => JSON.stringify(f)).join('\n')
@@ -60,11 +63,13 @@ describe('고위험 영역 목록', () => {
     const risky = ['packages/core/src/chat-auto.ts', 'packages/core/src/chat-cleanup.test.ts', 'apps/server/src/agentPolicy.ts', 'apps/server/src/agentTidy.ts', 'apps/server/src/appWorktreeTidy.ts',
       'apps/server/src/feedbackMerge.ts', 'apps/server/src/gitsync.ts', 'apps/server/src/gitSyncState.ts', 'apps/server/src/secretStore.ts', '.github/workflows/ci.yml', '.github/pull_request_template.md',
       'scripts/ci/check-about.mjs', 'scripts/ci/ratchet.json', 'apps/server/src/critical.ts', 'apps/server/src/agentLoopback.ts', 'apps/server/src/agentOutside.ts', 'apps/server/src/agentSandbox.ts', 'apps/server/src/highRisk.ts',
+      // 관문을 거는 곳과 그 시험 (12/1 독립 검토: 빠지면 관문을 떼어 내는 PR이 저절로 합쳐진다)
+      'apps/server/src/appWorktree.ts', 'apps/server/src/agentChatsRun.ts', 'apps/server/src/agentCentralReview.ts', 'apps/server/src/agentFeedbackTick.ts', 'apps/server/src/highRisk.test.ts', 'apps/server/src/agentRiskMerge.test.ts',
       // 다른 폴더로 옮긴 같은 이름 · 대소문자만 다른 이름도 막는다
       'apps/server/src/sync/gitsync.ts', 'apps/server/src/AgentPolicy.ts', '.GitHub/workflows/ci.yml']
     for (const f of risky) expect(riskAreaOf(f)?.key, f).toBeTruthy()
     const plain = ['apps/server/src/fsutil.ts', 'apps/web/src/about/agents/central-rules.md', 'packages/core/src/chat.ts', 'packages/core/src/sub/chat-x.ts', 'packages/core/src/contract/agentChats.ts',
-      'apps/server/src/agentPolicy.test.ts', 'apps/server/src/appWorktree.ts', 'scripts/shots/screens.mjs', 'docs/rules/registry.json', 'README.md', 'scripts/ci.mjs', 'x.github/a']
+      'apps/server/src/agentPolicy.test.ts', 'apps/server/src/appVersion.ts', 'apps/web/src/appWorktree.ts', 'scripts/shots/screens.mjs', 'docs/rules/registry.json', 'README.md', 'scripts/ci.mjs', 'x.github/a']
     for (const f of plain) expect(riskAreaOf(f), f).toBeUndefined()
     expect(highRiskFiles([...plain, 'scripts/ci/x.mjs', 'apps/server/src/agentPolicy.ts', 'scripts/ci/x.mjs'])).toEqual(['apps/server/src/agentPolicy.ts', 'scripts/ci/x.mjs'])
   })
@@ -79,7 +84,8 @@ describe('합치는 순간의 PR 읽기 (prRisk)', () => {
   it('끝 커밋을 먼저 읽고 파일 목록을 읽는다. 고위험 파일이 없으면 까닭이 없다', async () => {
     const f = fakeGh({ files: [['apps/web/src/App.tsx', null], ['docs/a.md', null]] })
     expect(await prRisk(f.gh, DIR, 7, HIGH_RISK_AREAS)).toEqual({ title: '고침', head: HEAD })
-    expect(f.calls.map((c) => c.slice(0, 2).join(' '))).toEqual(['pr view', 'api --paginate'])
+    // 파일 목록을 읽은 뒤 끝 커밋을 한 번 더 읽는다
+    expect(f.calls.map((c) => c.slice(0, 2).join(' '))).toEqual(['pr view', 'api --paginate', 'pr view'])
     expect(f.calls[1]!.join(' ')).toContain('repos/{owner}/{repo}/pulls/7/files')
   })
   it('고위험 파일이 있으면 그 파일과 끝 커밋을 돌려준다. 이름을 바꾼 파일은 옛 이름도 본다', async () => {
@@ -94,8 +100,26 @@ describe('합치는 순간의 PR 읽기 (prRisk)', () => {
     expect((await prRisk(fakeGh({ files: [], changedFiles: 1, raw: 'not json' }).gh, DIR, 7, HIGH_RISK_AREAS)).risk).toEqual(unread)
     const noCount = async (_d: string, args: string[]) => (args[0] === 'api' ? '' : JSON.stringify({ title: 't', headRefOid: HEAD }))
     expect((await prRisk(noCount, DIR, 7, HIGH_RISK_AREAS)).risk).toEqual(unread)
+    // 끝 커밋의 모양이 다르면(빈 값) 던진다
+    await expect(prRisk(async () => JSON.stringify({ title: 't', headRefOid: '' }), DIR, 7, HIGH_RISK_AREAS)).rejects.toThrow()
     // 끝 커밋도 못 읽으면 던진다: 합치지 않는다
     await expect(prRisk(async () => { throw new Error('gh down') }, DIR, 7, HIGH_RISK_AREAS)).rejects.toThrow('gh down')
+  })
+})
+
+describe('읽는 사이에 끝 커밋이 바뀜 (12/1 독립 검토)', () => {
+  const H2 = 'b'.repeat(40)
+  it('파일 목록을 읽은 뒤의 끝 커밋이 다르면 한 번 다시 읽고, 같아진 그 커밋의 목록을 쓴다', async () => {
+    const f = fakeGh({ files: [['apps/server/src/agentPolicy.ts', null]], heads: [HEAD, H2, H2] })
+    expect((await prRisk(f.gh, DIR, 7, HIGH_RISK_AREAS))).toMatchObject({ head: H2, risk: { head: H2, files: ['apps/server/src/agentPolicy.ts'] } })
+    expect(f.calls.map((c) => c.slice(0, 2).join(' '))).toEqual(['pr view', 'api --paginate', 'pr view', 'pr view', 'api --paginate', 'pr view'])
+  })
+  it('두 번 모두 달라지면 고위험이 아닌 목록이어도 다 읽지 못한 것으로 보고, 합치지 않는다', async () => {
+    const f = fakeGh({ files: [['docs/a.md', null]], heads: [HEAD, H2, HEAD, H2] })
+    expect((await prRisk(f.gh, DIR, 7, HIGH_RISK_AREAS)).risk).toEqual({ number: 7, head: H2, files: [], unread: true })
+    const g = fakeGh({ files: [['docs/a.md', null]], heads: [HEAD, H2, HEAD, H2] })
+    await expect(work(g.gh).merge(DIR, 'claude/app-x')).rejects.toMatchObject({ status: 409 })
+    expect(g.merged).toEqual([])
   })
 })
 
@@ -120,7 +144,9 @@ describe('관문 (appWorktree merge: 합치는 모든 길이 지난다)', () => 
   })
   it('파일 목록을 읽지 못하면 막는다', async () => {
     const f = fakeGh({ files: [], filesFail: true })
-    await expect(work(f.gh).merge(DIR, 'claude/app-x')).rejects.toThrow(/다 읽지 못함|could not be read/)
+    // 고위험이라고 하지 않고 읽지 못했다고 한다
+    await expect(work(f.gh).merge(DIR, 'claude/app-x')).rejects.toThrow(/파일 목록을 읽지 못해 합치지 않았습니다 \(#7\)/)
+    await expect(work(f.gh).merge(DIR, 'claude/app-x')).rejects.not.toThrow(/고위험 영역을 고친 PR이라/)
     expect(f.merged).toEqual([])
   })
   it('끝 커밋을 모르는 허락(빈 값)은 어떤 PR도 지나가지 못한다', () => {
@@ -178,8 +204,44 @@ describe('app_merge 판정 (main과 견준 표: 무거워지기만 한다)', () 
   })
 
   it('파일 목록을 읽지 못한 PR의 카드는 그렇게 적는다', () => {
-    const v = riskAsk({ number: 7, head: '', files: [], unread: true })
-    expect(v.summary).toMatch(/바뀐 파일 목록을 다 읽지 못함/)
+    const v = riskAsk({ number: 7, head: HEAD, files: [], unread: true })
+    expect(v.summary).toMatch(/바뀐 파일 목록을 다 읽지 못함: 고위험 영역을 고쳤는지 알 수 없습니다/)
+    expect(v.summary).not.toMatch(/^고위험 영역 PR 합치기/)
     expect(v).toMatchObject({ once: true, critical: 'merge' })
+  })
+
+  it('카드 이름: 고위험 PR의 app_merge 카드에만 「고위험 영역 PR 합치기」가 붙고, 다른 합치기 카드의 이름은 전과 같다', () => {
+    const card = riskAsk(risk)
+    expect(criticalCard({ tool: 'app_merge', summary: card.summary, critical: card.critical }, '_app')).toEqual({ key: 'merge', ko: '고위험 영역 PR 합치기', en: 'merging a pull request that touches a high-risk area' })
+    const push = criticalCard({ tool: 'Bash', summary: 'git push origin main', does: 'outside', critical: 'merge' }, '_app')
+    expect(push).toMatchObject({ key: 'merge', ko: 'squash가 아닌 PR 합치기 · main에 바로 푸시', en: 'merging a pull request other than by squash, or pushing straight to main' })
+    expect(criticalCard({ tool: 'Bash', summary: 'git push origin main' }, '_app')).toBe(push)
+    // 하나씩 묻기의 보통 app_merge 카드는 크리티컬이 아니다 (중앙이 답한다, 전과 같음)
+    expect(criticalCard({ tool: 'app_merge', summary: 'PR 합치기 (squash)' }, '_app')).toBeUndefined()
+  })
+})
+
+describe('중앙 대화의 셸 합치기 (12/1 독립 검토): 「늘」 없이 사용자에게만 묻는다', () => {
+  const central = (o: Partial<PolicyCtx> = {}): PolicyCtx => ({ rid: '_central', write: 'read', mode: 'edit', planOk: false, scope: { kind: 'all' }, repo: '/w/app', appRoot: '/w/app', readable: [], claimedBy: () => undefined, ...o })
+  const bash = (c: PolicyCtx, command: string) => judge(c, 'Bash', { command })
+  const MERGES = ['gh pr merge 3 --squash', 'gh pr merge 3 -s', 'gh pr merge --squash --admin 3', 'gh pr merge 3', 'gh pr merge 3 --merge', 'gh pr merge 3 --auto --squash',
+    'gh api repos/o/r/pulls/3/merge -X PUT', 'gh api -X PUT repos/o/r/pulls/3/merge -f merge_method=squash', 'gh api --method PUT /repos/o/r/pulls/3/merge', 'bash -c "gh pr merge 3 --squash"']
+
+  it('gh pr merge 의 모든 꼴과 GitHub API의 합치기: 우회 카드 그대로에 한 번만 · 크리티컬(합치기)', () => {
+    for (const mode of ['ask', 'plan', 'edit', 'auto'] as const) for (const c of [central({ mode }), central({ mode, repo: '/w/work' })]) for (const cmd of MERGES) {
+      const v = bash(c, cmd)
+      expect(v, `${mode} ${cmd}`).toMatchObject({ kind: 'ask', key: `bypass:${cmd}`, bypass: cmd, once: true, critical: 'merge' })
+      if (v.kind === 'ask') expect(criticalCard({ tool: 'Bash', summary: v.summary, critical: v.critical }, '_central')?.key).toBe('merge')
+    }
+  })
+
+  it('그 밖의 우회 카드는 전과 같다 (「늘」 가능, 까닭 칸 없음). 합치기가 아닌 gh pr 명령도 그대로', () => {
+    for (const cmd of ['git add -A && git commit -m x', 'git push -u origin fix', 'gh pr create --title t --body b', 'gh pr view 3 --json mergeable', 'gh pr checks 3', 'node scripts/x.mjs']) {
+      const v = bash(central(), cmd)
+      if (v.kind !== 'ask') continue
+      expect(v.once, cmd).toBeUndefined()
+      expect(v.critical, cmd).toBeUndefined()
+    }
+    expect(bash(central(), 'git push -u origin fix')).toMatchObject({ kind: 'ask', bypass: 'git push -u origin fix' })
   })
 })

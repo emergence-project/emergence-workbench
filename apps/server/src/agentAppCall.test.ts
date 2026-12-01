@@ -131,7 +131,9 @@ describe('중앙 대화', () => {
   })
   it('이미 사용자 몫인 카드의 까닭은 덮지 않는다 (합치기 · 다시 시작 · 돈 · 계정)', () => {
     for (const [cmd, want] of [[`gh pr merge 3 --merge && node -e "1"`, 'merge'], [`launchctl list; node -e "1"`, 'restart'], [`npm login; node -e "fetch(u)"`, 'money']] as const) {
-      expect(run(ctx.central, cmd), cmd).not.toHaveProperty('critical')
+      // PR 합치기는 판정이 까닭(합치기)을 직접 적는다 (12/1: 「늘」 없이 사용자만). 이 앱 서버 부르기가 그것을 「외부」로 덮지 않는다
+      if (want === 'merge') expect(run(ctx.central, cmd), cmd).toMatchObject({ critical: 'merge', once: true })
+      else expect(run(ctx.central, cmd), cmd).not.toHaveProperty('critical')
       expect(who(ctx.central, cmd), cmd).toBe(want)
     }
   })
