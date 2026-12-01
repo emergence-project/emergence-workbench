@@ -155,7 +155,11 @@ export interface WriteRequest {
   approved?: boolean
   agent?: string
   summary?: string
-  /** 사람이 마지막에 쓴 문단 (git blame, agentSuggest.ts). 주면 그 문단을 바꾸는 곳은 쓰지 않고 제안으로 둔다 */
+  /**
+   * 사람이 마지막에 쓴 문단 (git blame, agentSuggest.ts). 주면 그 문단을 바꾸는 곳은 쓰지 않고 제안으로 둔다.
+   * null = 주인을 모름(git 밖 · 이력을 읽지 못함): 모든 문단을 사람 것으로 보되, 수정 검토가 아직 기다리는 에이전트 문단만 뺀다 (unknownOwnerBlocks).
+   * 주지 않으면 가리지 않고 바로 쓴다
+   */
   mine?: Set<string> | null
 }
 
@@ -178,6 +182,20 @@ export function applyEdits(text: string, edits: WriteRequest['edits']): string {
 /** 이 노트를 고친 에이전트들 (예전 기록의 agent 하나도 읽는다) */
 export const agentsOf = (p: PendingEdit): string[] => p.agents ?? (p.agent ? [p.agent] : [])
 
+/**
+ * 주인을 모르는 글의 사람 문단 (12/1 「주인을 모르면 제안으로」): git 이력이 없으면 누가 썼는지 알 수 없으므로 모든 문단을 사람 것으로 본다(안전한 쪽).
+ * git 없이도 에이전트 것임을 아는 문단 하나만 뺀다: 수정 검토 기록(기준판 → 지금 글)에서 에이전트가 쓴 뒤 사용자가 아직 승인하지도 다시 고치지도 않은 문단.
+ * 승인한 문단은 기준판에 들어가 사람 것이 되고, 사용자가 다시 고친 문단(yours)도 사람 것이다
+ */
+export function unknownOwnerBlocks(text: string, p?: Pick<PendingEdit, 'base' | 'yours'>): Set<string> {
+  const cur = splitBlocks(text)
+  const mine = new Set(cur.map((b) => b.trim()).filter(Boolean))
+  if (!p) return mine
+  const yours = new Set(p.yours ?? [])
+  for (const h of diffBlocks(splitBlocks(p.base), cur)) for (const b of cur.slice(h.c0, h.c1)) if (!yours.has(b.trim())) mine.delete(b.trim())
+  return mine
+}
+
 export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteRequest): WriteResult {
   const key = targetKey(req.target)
   const st = readTarget(io, req.target)
@@ -194,7 +212,8 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
       'The user has reviewed this note. Ask the user in the conversation whether you may change it, and only after they agree send again with approved: true. The app has shown this attempt to the user.') }
   }
   const before = syncPending(store, key, st.text)
-  const hold = req.mine?.size ? holdHumanEdits(st.text, next, req.mine) : null
+  const mine = req.mine === null ? unknownOwnerBlocks(st.text, before) : req.mine
+  const hold = mine?.size ? holdHumanEdits(st.text, next, mine) : null
   if (hold?.held.length) {
     next = hold.applied
     const reasonOf = (after: string) => req.edits.find((e) => e.reason?.trim() && after && (after.includes(e.new.trim()) || e.new.includes(after)))?.reason?.replace(/\s+/g, ' ').trim().slice(0, 300)

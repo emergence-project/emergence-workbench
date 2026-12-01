@@ -39,7 +39,10 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   const writeAsAgent = async (w: Parameters<typeof agentWrite>[2]) => {
     const clean = opts.agentCommits === false ? null : await cleanBeforeAgent(targetFileOrNull(w.target))
     // 사람이 마지막에 쓴 문단은 제안으로 (11/16 시안 2절 ②). 개념노트도 같다 (12/1 「개념노트 초안 검토」 시안 ③): 본문만 본다(머리말은 에이전트 쓰기가 건드리지 않는다)
-    const mine = await humanBlocks(targetFileOrNull(w.target), w.target.kind === 'concept' ? conceptBody(w.target.id) : undefined)
+    // 주인을 모르면(null: git 밖 · 이력을 읽지 못함) 모든 문단을 사람 것으로 보아 제안으로 올린다 (12/1, agentEdits.ts unknownOwnerBlocks).
+    // 예제 모드만 예전처럼 바로 쓴다: 예제 글은 사용자가 쓴 글이 아니고 예제 폴더에는 git이 없다
+    const owned = await humanBlocks(targetFileOrNull(w.target), w.target.kind === 'concept' ? conceptBody(w.target.id) : undefined)
+    const mine = owned === null && opts.sandbox ? undefined : owned
     const r = agentWrite(io(), store(), { ...w, mine })
     if (r.ok && clean && r.hash !== w.baseHash) {
       void commitAgentWrite(clean, w.agent, w.summary).catch((e: unknown) => app.log.warn(e, '에이전트 저장 커밋 실패'))

@@ -1,6 +1,8 @@
 // 서버가 git을 부르는 곳 하나 (2026-10-15 종합 검토 묶음 C). 모두 비동기라 git이 도는 동안에도 다른 요청을 받는다.
 // 앱 화면이 쓰지 않는 CLI 검사(agentChanges.ts)와 테스트 도우미는 그대로 동기로 부른다.
 import { execFile } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
 import { promisify } from 'node:util'
 
 const exec = promisify(execFile)
@@ -88,4 +90,17 @@ export async function git(root: string, args: string[], o: GitOptions = {}): Pro
 export async function gitBuffer(root: string, args: string[], o: GitOptions = {}): Promise<Buffer> {
   const r = run(['-C', root, ...args], o)
   return (await exec('git', r.args, { timeout: r.timeout, maxBuffer: r.maxBuffer, env: r.env, encoding: 'buffer' })).stdout
+}
+
+/**
+ * 이 컴퓨터에서 git을 부를 수 있는가 (12/1 처음 만드는 라이브러리를 git 저장소로). 없어도 되는 일(새 폴더의 git init)을 하기 전에 본다.
+ * 맥의 /usr/bin/git은 명령줄 도구가 없으면 설치 창을 띄우는 껍데기라 부르지 않고, 창을 띄우지 않는 xcode-select -p로 도구가 있는지 본다.
+ * PATH의 다른 git(Homebrew 등)이 먼저면 그것을 쓴다
+ */
+export async function gitUsable(envPath = process.env.PATH ?? process.env.Path ?? '', platform: NodeJS.Platform = process.platform): Promise<boolean> {
+  const names = platform === 'win32' ? ['git.exe', 'git.cmd', 'git'] : ['git']
+  const found = envPath.split(platform === 'win32' ? ';' : ':').filter(Boolean).flatMap((d) => names.map((n) => path.join(d, n))).find((f) => { try { return fs.statSync(f).isFile() } catch { return false } })
+  if (!found) return false
+  if (platform !== 'darwin' || found !== '/usr/bin/git') return true
+  return exec('/usr/bin/xcode-select', ['-p'], { timeout: GIT_TIMEOUT.read }).then(() => true, () => false)
 }
