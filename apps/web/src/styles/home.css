@@ -17,7 +17,6 @@
 .week-day:first-child { border-left: 0; }
 .week-dh { display: flex; align-items: baseline; gap: 6px; padding: 7px 10px; background: var(--bg-sunken); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-3); }
 .week-dh b { font-size: var(--fs-sm); color: var(--text); }
-.week-dh .cnt { margin-left: auto; }
 .week-day.is-today .week-dh { background: var(--focus); border-bottom-color: var(--focus-line); }
 .week-day.future .week-dh b { color: var(--text-2); }
 .week-db { padding: var(--sp-2); display: flex; flex-direction: column; gap: 6px; }
@@ -30,12 +29,34 @@
 .week-ev.ev-done i { color: var(--text-2); }
 .week-ev.ev-due { color: var(--text); }
 .week-ev.ev-due i { color: var(--s-blocked); }
-.week-more { font-size: var(--fs-2xs); }
 .week-legend { font-size: var(--fs-xs); color: var(--text-3); }
 @media (max-width: 860px) {
   .week-grid { grid-template-columns: minmax(0, 1fr); }
   .week-day { border-left: 0; border-top: 1px solid var(--line); min-height: 0; }
   .week-day:first-child { border-top: 0; }
+}
+/* 날짜별 모아 보기 (12/1): 칸을 누르면 그날의 목록. 누른 칸은 선택 표시(다른 목록처럼 옅은 회색 바탕), 수는 무채색 한 줄 */
+.week-day { cursor: pointer; }
+.week-day:hover .week-dh { color: var(--text-2); }
+button.week-dh { width: 100%; text-align: left; }
+.week-day.on { background: var(--bg-hover); }
+.week-counts { font-size: var(--fs-2xs); color: var(--text-3); overflow-wrap: anywhere; }
+.day-list { margin-top: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--sp-2) var(--sp-2) var(--sp-1); }
+.day-list-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); margin: 0 0 var(--sp-1); padding: 0 var(--sp-2); font-size: var(--fs-sm); font-weight: var(--fw-strong); }
+.day-list-h .muted { font-size: var(--fs-xs); font-weight: var(--fw-normal); }
+.day-list .empty { margin: var(--sp-1) var(--sp-2) var(--sp-2); }
+.day-rows { list-style: none; margin: 0; padding: 0; }
+.day-rows li + li { border-top: 1px solid var(--line); }
+.day-row { display: grid; grid-template-columns: 5em minmax(0, 1fr) minmax(0, 18em) 3.2em; gap: var(--sp-2); align-items: baseline; width: 100%; text-align: left; padding: 6px var(--sp-2); border-radius: var(--r-sm); font-size: var(--fs-sm); }
+.day-row:hover { background: var(--bg-hover); }
+.day-row .tag { justify-self: start; white-space: nowrap; margin-right: 0; }
+.day-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-text .mark-ico { color: var(--text-3); margin-right: var(--sp-1); }
+.day-where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: var(--fs-xs); }
+.day-time { color: var(--text-3); font-size: var(--fs-xs); text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  .day-row { grid-template-columns: 5em minmax(0, 1fr) auto; }
+  .day-where { grid-column: 2 / -1; grid-row: 2; }
 }
 .hp-add-card { justify-content: center; align-items: center; text-align: center; }
 

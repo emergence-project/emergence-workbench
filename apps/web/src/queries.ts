@@ -125,6 +125,9 @@ export const qk = {
   latexSetup: ['latex-setup'] as const,
   /** 구글 연결 상태 (네트워킹의 "나"를 이메일로 찾는다) */
   googleStatus: ['google-status'] as const,
+  /** 홈 한 일 달력의 날짜별 모아 보기 (12/1): 한 주 · 보이는 프로젝트마다. 일지 · 기록 · 피드백 알림에 다시 받는다 */
+  days: ['days'] as const,
+  daysOf: (from: string, rids: string[]) => ['days', from, rids.join(',')] as const,
   /** 시작 준비 (계정, 홈 카드) */
   setup: ['setup'] as const,
   /** 설정 › 에이전트 › AI 키 (AgentSettings.tsx) */
@@ -149,7 +152,7 @@ export function invalidationKeys(e: WorkbenchEvent): QueryKey[] {
   if (e.type === 'agent-draft') return []
   if (e.type === 'agent-hooks') return [qk.agentHooks]
   // 개인 저장소에서 새 처리 기록을 받으면 피드백 화면 · 레일의 수 (11/4: 앱을 다시 시작해야 보였다)
-  if (e.type === 'feedback') return [qk.feedback]
+  if (e.type === 'feedback') return [qk.feedback, qk.days]
   if (e.type === 'account') return [qk.account, qk.setup, qk.githubRepos]
   // 계정 목록의 한도를 뒤에서 채움 (11/30): 설정 › 계정 · 대화 종류별 계정이 다시 받는다
   if (e.type === 'agent-accounts') return [qk.claudeAccounts, qk.codexAccounts]
@@ -186,8 +189,8 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
     case 'statement': return [qk.summary(rid)]
     // 기록: 요약의 할 일과 기록 모음, 안 올린 기록 (일지도 올리는 기록이다)
     // 사람 페이지의 "나오는 곳"이 기록에서 이름을 찾는다
-    case 'comments': return [qk.summary(rid), qk.records(rid), qk.recordsUnpublished(rid), PERSON_PAGES, qk.researchIssues]
-    case 'journal': return [['project', rid, 'journal'], qk.recordsUnpublished(rid)]
+    case 'comments': return [qk.summary(rid), qk.records(rid), qk.recordsUnpublished(rid), PERSON_PAGES, qk.researchIssues, qk.days]
+    case 'journal': return [['project', rid, 'journal'], qk.recordsUnpublished(rid), qk.days]
     // research.yaml sources의 파일(원고 · 그림 · 참고 자료 · 작업 목록 · 검토 문서)
     // 프로젝트 bib는 네트워킹의 등록 추천과 사람 페이지(참고 문헌의 논문 · 나오는 곳)가 읽는다
     case 'sources': return [qk.manuscripts(rid), qk.materials(rid), qk.info(rid), qk.repoFiles(rid), qk.peopleSuggestions, PERSON_PAGES]
