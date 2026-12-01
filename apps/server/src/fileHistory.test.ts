@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { coAuthors, fileHistory, fileVersions, isAgent, lastChange } from './fileHistory.js'
+import { changedPlaces, coAuthors, fileChange, fileHistory, fileVersions, isAgent, lastChange } from './fileHistory.js'
 
 let dir: string
 const g = (name: string, email: string, ...args: string[]) => execFileSync('git', ['-c', `user.name=${name}`, '-c', `user.email=${email}`, '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8' })
@@ -69,5 +69,52 @@ describe('문서 정보 칸 「고친 때」 (11/30 8e)', () => {
     // 새 파일: 커밋은 없고 커밋하지 않은 고침만
     fs.writeFileSync(path.join(dir, 'workbench/new.md'), '새 글\n')
     expect(await lastChange(dir, 'workbench/new.md')).toEqual({ commit: null, uncommitted: true })
+  })
+})
+
+describe('커밋 하나가 바꾼 곳 (12/1 이력 카드 본문줄)', () => {
+  const NOTE = '---\ntitle: 예제\n---\n머리 글\n\n## 목표\n\n첫 문단\n\n## 근거\n\n- 하나\n- 둘\n\n```\n# 코드 안의 줄\n```\n'
+
+  it('늘고 준 줄 수와 바뀐 절: 절마다 한 줄, 더함 · 지움 · 고침', async () => {
+    save('n/note.md', NOTE, '처음')
+    save('n/note.md', NOTE.replace('첫 문단', '첫 문단을 고쳐 씀').replace('- 둘\n', '- 둘\n- 셋\n- 넷\n'), '고침')
+    const { commits } = await fileHistory(dir, 'n/note.md')
+    expect(await fileChange(dir, 'n/note.md', commits[0]!.hash)).toEqual({
+      added: 3, removed: 1, more: 0,
+      places: [{ where: 'section', section: '목표', kind: 'edit', text: '첫 문단을 고쳐 씀' }, { where: 'section', section: '근거', kind: 'add', text: '셋' }],
+    })
+    // 처음 만든 커밋: 모두 더한 줄이고, 덩어리 하나라 첫 글 줄이 놓인 곳(속성) 한 줄
+    const first = await fileChange(dir, 'n/note.md', commits[1]!.hash)
+    expect([first.added, first.removed, first.places]).toEqual([NOTE.split('\n').length - 1, 0, [{ where: 'meta', section: '', kind: 'add', text: '---' }]])
+  })
+
+  it('새 절 · 지운 절 · 속성, 넷째부터는 수만', async () => {
+    save('n/note.md', NOTE, '처음')
+    const next = NOTE.replace('title: 예제', 'title: 새 이름').replace('## 목표\n\n첫 문단\n\n', '').replace('- 하나', '- 하나 고침') + '\n## 결과\n\n성립한다.\n'
+    save('n/note.md', next, '여러 곳')
+    const c = await fileChange(dir, 'n/note.md', (await fileHistory(dir, 'n/note.md')).commits[0]!.hash)
+    expect(c.places).toEqual([
+      { where: 'meta', section: '', kind: 'edit', text: 'title: 새 이름' },
+      { where: 'section', section: '목표', kind: 'del', text: '첫 문단' },
+      { where: 'section', section: '근거', kind: 'edit', text: '하나 고침' },
+    ])
+    expect(c.more).toBe(1)
+  })
+
+  it('코드 울타리 안의 #은 절 제목이 아니고, 이름을 바꾼 뒤에도 그때의 경로로 읽는다', async () => {
+    save('n/note.md', NOTE, '처음')
+    save('n/note.md', NOTE.replace('# 코드 안의 줄', '# 코드를 고침'), '코드')
+    g('홍길동', 'me@example.com', 'mv', 'n/note.md', 'n/b.md')
+    g('홍길동', 'me@example.com', 'commit', '-qm', '옮김')
+    const { commits } = await fileHistory(dir, 'n/b.md')
+    const code = commits.find((c) => c.subject === '코드')!
+    expect((await fileChange(dir, code.path, code.hash)).places).toEqual([{ where: 'section', section: '근거', kind: 'edit', text: '# 코드를 고침' }])
+    // 없는 커밋 · git이 아닌 폴더는 빈 값
+    expect(await fileChange(dir, 'n/b.md', '0'.repeat(40))).toEqual({ added: 0, removed: 0, places: [], more: 0 })
+  })
+
+  it('LaTeX는 \\section이 절이다', () => {
+    const after = '\\section{서론}\n글\n\\subsection{가정}\n새 글\n'
+    expect(changedPlaces('@@ -3,0 +4 @@\n+새 글\n', after, true).places).toEqual([{ where: 'section', section: '가정', kind: 'add', text: '새 글' }])
   })
 })

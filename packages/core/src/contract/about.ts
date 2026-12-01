@@ -29,6 +29,8 @@ export const AboutChecks = z.object({
   prDates: z.record(z.string(), z.string()),
   /** PR 번호 → 업데이트 제목 (소개 이력 사이드바, 설정 › 업데이트 이력과 같은 말. 앱 저장소가 없으면 빈 표) */
   prTitles: z.record(z.string(), z.string()),
+  /** PR 번호 → 그 업데이트의 커밋 (이력 카드 번호의 툴팁. 앱 저장소가 없으면 빈 표) */
+  prCommits: z.record(z.string(), z.string()),
 }).strict()
 
 export const AboutCheckBody = z.object({

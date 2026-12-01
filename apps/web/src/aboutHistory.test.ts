@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { findSpans, historyRows } from './AboutHistorySide'
+import { briefLines, findSpans, historyRows } from './AboutHistorySide'
+import { commitTitle, placeLine } from './NoteHistory'
 import { fixTarget, fixText } from './AboutFix'
 import type { AboutPart } from './aboutContent'
 
@@ -46,5 +47,27 @@ describe('소개 고치기 탭 (11/20 시안 3절 안 C)', () => {
     expect(fixTarget([{ part: '정의', name: '원고' }, { part: '정의', name: '원고' }], '화면')).toBe('소개 › 정의 › 원고 › 고치기')
     expect(fixTarget([{ part: '정의', name: '원고' }, { part: '정의', name: '노트' }], '정의')).toBe('소개 › 정의 › 고치기')
     expect(fixTarget([{ part: '정의', name: '원고' }, { part: '화면', name: '레일' }], '화면')).toBe('소개 › 고치기')
+  })
+})
+
+describe('이력 카드 (12/1 카드 통일 가-2b)', () => {
+  it('접힌 본문줄: 요약의 「후」 아래 앞 셋, 머리말과 제목 줄은 뺀다', () => {
+    expect(briefLines(['전', '옛 모양', '후', '하나', '둘', '셋', '넷'], '제목')).toEqual(['하나', '둘', '셋'])
+    expect(briefLines(['제목', '하나', '둘'], '제목')).toEqual(['하나', '둘'])
+    // 「후」 아래가 비었으면 머리말만 뺀 줄
+    expect(briefLines(['전', '옛 모양', '후'], '제목')).toEqual(['옛 모양'])
+    expect(briefLines([], '제목')).toEqual([])
+  })
+
+  it('커밋 제목 끝의 PR 번호는 떼어 툴팁으로', () => {
+    expect(commitTitle('노트를 옮김 (#105)')).toEqual({ title: '노트를 옮김', pr: 105 })
+    expect(commitTitle('노트를 옮김')).toEqual({ title: '노트를 옮김' })
+    expect(commitTitle('(#7)')).toEqual({ title: '(#7)' })
+  })
+
+  it('바뀐 곳 한 줄: 절 이름 + 한 일 + 바뀐 첫 줄', () => {
+    expect(placeLine({ where: 'section', section: '결정', kind: 'add', text: '새 문단' })).toEqual({ name: '결정', what: '더함 · 새 문단' })
+    expect(placeLine({ where: 'meta', section: '', kind: 'edit', text: '' })).toEqual({ name: '속성', what: '고침' })
+    expect(placeLine({ where: 'top', section: '', kind: 'del', text: '옛 글' })).toEqual({ name: '첫 부분', what: '지움 · 옛 글' })
   })
 })

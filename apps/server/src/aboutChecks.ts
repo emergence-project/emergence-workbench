@@ -80,26 +80,28 @@ export function writeAboutCheck(dir: string, key: string, action: 'check' | 'ok'
   return readAboutChecks(dir).sections[key] ?? {}
 }
 
-/** 앱 저장소의 PR 번호 → 합친 날(YYYY-MM-DD)과 제목. 이력 보기에 쓴다. 저장소가 없으면 빈 표 */
-export async function prInfo(root: string, running: string): Promise<{ prDates: Record<string, string>; prTitles: Record<string, string> }> {
-  const log = await git(root, ['log', '--first-parent', '--date=format-local:%Y-%m-%d', '--format=%cd%x09%s', running]).catch(() => '')
+/** 앱 저장소의 PR 번호 → 합친 날(YYYY-MM-DD) · 제목 · 커밋. 이력 보기에 쓴다. 저장소가 없으면 빈 표 */
+export async function prInfo(root: string, running: string): Promise<{ prDates: Record<string, string>; prTitles: Record<string, string>; prCommits: Record<string, string> }> {
+  const log = await git(root, ['log', '--first-parent', '--date=format-local:%Y-%m-%d', '--format=%cd%x09%H%x09%s', running]).catch(() => '')
   const prDates: Record<string, string> = {}
   const prTitles: Record<string, string> = {}
+  const prCommits: Record<string, string> = {}
   for (const line of log.split('\n')) {
-    const [date, ...rest] = line.split('\t')
+    const [date, hash, ...rest] = line.split('\t')
     const { pr, title } = parseSubject(rest.join('\t'))
-    if (date && pr && !prDates[pr]) { prDates[pr] = date; prTitles[pr] = title }
+    if (date && hash && pr && !prDates[pr]) { prDates[pr] = date; prTitles[pr] = title; prCommits[pr] = hash }
   }
-  return { prDates, prTitles }
+  return { prDates, prTitles, prCommits }
 }
 
 /**
  * 업데이트 하나가 소개 글에서 바꾼 것 (11/20 시안 2절: 이력 표의 줄을 누르면 바꾼 문장에 하이라이트, 줄 아래에 요약).
  * 그 PR의 커밋을 앱 저장소의 첫 부모 기록에서 찾아, 소개 글(apps/web/src/about/) 변경에서 새로 생긴 문장과 커밋 본문의 요약 줄을 돌려준다.
+ * known: 이미 아는 커밋(prInfo의 prCommits). 이력 카드마다 요약을 읽으므로(12/1) 주면 기록 전체를 다시 훑지 않는다
  */
-export async function prChanges(root: string, running: string, pr: number): Promise<{ sentences: string[]; summary: string[] }> {
-  const log = await git(root, ['log', '--first-parent', '--format=%H%x09%s', running]).catch(() => '')
-  const hash = log.split('\n').map((l) => l.split('\t')).find(([, ...s]) => parseSubject(s.join('\t')).pr === pr)?.[0]
+export async function prChanges(root: string, running: string, pr: number, known?: string): Promise<{ sentences: string[]; summary: string[] }> {
+  const hash = known ?? (await git(root, ['log', '--first-parent', '--format=%H%x09%s', running]).catch(() => ''))
+    .split('\n').map((l) => l.split('\t')).find(([, ...s]) => parseSubject(s.join('\t')).pr === pr)?.[0]
   if (!hash) return { sentences: [], summary: [] }
   const [diff, body] = await Promise.all([
     git(root, ['diff', '-U0', `${hash}^`, hash, '--', 'apps/web/src/about']).catch(() => ''),
