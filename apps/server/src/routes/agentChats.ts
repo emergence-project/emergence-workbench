@@ -118,7 +118,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     project: (rid) => rid === C.CENTRAL_RID || rid === C.DEBATE_RID ? { repo: centralDir(), title: t('중앙', 'Central'), ...(ctx.opts.appRepo && { appRoot: ctx.opts.appRepo.root }) } : ({ repo: repoPath(rid), title: rid === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : registry.list().find((r) => r.id === rid)?.title ?? rid }),
     readable: () => [...(registry.libraryPath ? [registry.libraryPath] : []), ...registry.list().map((r) => r.path)],
     extraDirs: () => (registry.libraryPath ? [registry.libraryPath] : []),
-    notify: (c) => broadcast({ type: 'agent-chat', research: c.rid, id: c.id }),
+    notify: (c) => { broadcast({ type: 'agent-chat', research: c.rid, id: c.id }); ctx.chatChanged?.(c) },
     draft: (c, text) => broadcast({ type: 'agent-draft', research: c.rid, id: c.id, text }),
     ...(appWork && { app: appWork }),
     ...(appWork && others && Object.keys(others).length && { apps: others }),

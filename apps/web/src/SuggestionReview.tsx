@@ -2,6 +2,7 @@ import { LIBRARY_RID } from '@rw/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { agentEditsApi, type EditSuggestion } from './api'
+import { openChatInSidebar } from './agentPanelOpen'
 import { Card, CardAct, CardActions, CardLabel, CardTurn } from './Card'
 import { bumpPending, load, noteTarget, type CommentTarget } from './Comments'
 import { conceptTarget } from './ConceptRecords'
@@ -13,6 +14,7 @@ import { openRight } from './noteScreen'
 import type { RenderOptions } from './ObsidianMarkdown'
 import { renderNote } from './noteRender'
 import { qk } from './queries'
+import { href } from './router'
 import { draftMap } from './unsent'
 import { t } from './i18n'
 
@@ -36,7 +38,8 @@ const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.g
  * 상단줄 = 차례 점 · 「제안 n」 · 덧붙임(내 문단, 모아 보는 화면에서는 문서 › 절) … 의견 보내기 · 승인 · ⋯(거절).
  * 본문줄 = 바뀐 줄 둘: − 바꿀 글(분홍 칠, 빨강 기호) · + 새 글(초록 칠, 청록 기호). 하단줄 = 쓴 에이전트 · 이유 · 시각.
  * 승인을 눌러야 파일에 쓴다(내 이름 + 에이전트 Co-Authored-By로 커밋). 거절은 제안만 지운다(이력에 남지 않는다).
- * 의견 보내기(12/1 사용자 결정): 의견이 그 문단의 질문 기록으로 남고, 에이전트가 의견을 받아 같은 문단의 새 제안으로 바꾼다.
+ * 의견 보내기(12/1 사용자 결정): 의견이 그 제안을 만든 에이전트 대화로 가고, 그 에이전트가 같은 문단의 새 제안으로 바꾼다(「대화 보기 ›」).
+ * 그 대화가 없으면(앱 밖 에이전트 · 예전 제안) 의견이 그 문단의 질문 기록으로 남고 이 컴퓨터의 에이전트가 한 번 고쳐 쓴다(「기록 보기 ›」).
  * 쓰는 동안 「다시 제안 중…」이 보이고 승인은 막힌다(거절은 된다). 못 바꿨으면 까닭이 카드에 남고 제안은 예전 글 그대로다.
  * 이름은 12/1에 「받기 · 버리기」에서 「승인 · 거절」로 바꿨다(보이는 말만. data-ui와 API의 take는 그대로).
  * n이 없으면(수정 검토 화면처럼 본문과 떨어진 곳) 번호 없이 「제안」
@@ -49,8 +52,8 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, cardRef }:
   const [busy, setBusy] = useState(false)
   const [fail, setFail] = useState<string | null>(null)
   const [opinion, setOpinion] = useState<string | null>(() => opinions.get(s.id) ?? null)
-  /** 의견을 보낸 뒤 목록이 revising을 알려 오기 전까지 */
-  const [sent, setSent] = useState(false)
+  /** 의견을 보낸 뒤 목록이 revising을 알려 오기 전까지: 서버가 답한 그 제안 (의견이 간 대화 reviseChat이 여기 있다) */
+  const [sent, setSent] = useState<EditSuggestion | null>(null)
   const beforeHtml = useMemo(() => renderNote(s.before, options), [s.before, options])
   const afterHtml = useMemo(() => renderNote(s.after, options), [s.after, options])
   const place = useMemo(() => recordPlace(s), [s])
@@ -67,20 +70,26 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, cardRef }:
   }
   const send = async () => {
     const text = opinion?.trim()
-    if (!text || !place) return
+    if (!text || !(place || s.chat)) return
     setBusy(true); setFail(null)
     try {
-      await agentEditsApi.sendOpinion(s.id, text)
-      void load(place.rid, place.target.target, true)
-      bumpPending()
-      write(null); setSent(true)
+      const r = await agentEditsApi.sendOpinion(s.id, text)
+      // 기록은 원래 대화가 없어 의견을 기록으로 남겼을 때만 다시 읽는다
+      if (r.file && place) { void load(place.rid, place.target.target, true); bumpPending() }
+      write(null); setSent(r.suggestion)
       refresh()
     } catch (e) { setFail(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
   // 새 글이 왔거나(시각이 바뀜) 다시 제안이 끝났으면 「보냄」 표시를 거둔다
-  useEffect(() => { if (s.revising || s.reviseError) setSent(false) }, [s.revising, s.reviseError])
-  useEffect(() => setSent(false), [s.at])
-  const revising = !!s.revising || sent
+  useEffect(() => { if (s.revising || s.reviseError) setSent(null) }, [s.revising, s.reviseError])
+  useEffect(() => setSent(null), [s.at])
+  const revising = !!s.revising || !!sent
+  /** 의견이 간 대화 (그 제안을 만든 대화). 없이 다시 쓰는 중이면 이 컴퓨터의 에이전트가 한 번 고쳐 쓴다 */
+  const chat = s.reviseChat ?? sent?.reviseChat
+  // 이 문서의 프로젝트 대화면 오른쪽 사이드바에서, 아니면(다른 프로젝트 · 라이브러리 · 앱 고치기 대화) 에이전트 화면에서 연다
+  const chatLink = chat && (chat.rid === rid && s.target.kind === 'note'
+    ? <button type="button" className="a" data-ui="대화 보기" onClick={() => openChatInSidebar(chat.rid, chat.id)}>{t('대화 보기', 'Open conversation')} ›</button>
+    : <a className="a" data-ui="대화 보기" href={href({ page: 'agent', id: chat.id })}>{t('대화 보기', 'Open conversation')} ›</a>)
   const label = n ? t(`제안 ${n}`, `Suggestion ${n}`) : t('제안', 'Suggestion')
   return (
     <Card kind="suggest" wide={wide} on={on} ref={cardRef} className="ns-card" data-ui="제안" data-ui-item={s.section ?? s.title}
@@ -91,7 +100,7 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, cardRef }:
           ? <span className="kcard-m" title={s.target.kind === 'note' ? s.target.file : undefined}>{s.title}{s.section ? ` › ${s.section}` : ''}</span>
           : <span className="kcard-m">{t('내 문단', 'Your paragraph')}</span>}
         <CardActions>
-          {place && <CardAct icon={Icon.comment} label={t('의견 보내기', 'Send comment')} data-ui="제안 의견" aria-expanded={opinion !== null} disabled={busy || revising}
+          {(place || s.chat) && <CardAct icon={Icon.comment} label={t('의견 보내기', 'Send comment')} data-ui="제안 의견" aria-expanded={opinion !== null} disabled={busy || revising}
             tip={t('의견 보내기: 에이전트가 의견을 받아 다시 제안합니다', 'Send comment: the agent revises the suggestion')} onClick={() => setOpinion(opinion === null ? opinions.get(s.id) ?? '' : null)} />}
           <CardAct icon={Icon.approve} label={t('승인', 'Approve')} data-ui="제안 받기" disabled={busy || revising} tip={t('승인: 이 글을 파일에 씁니다', 'Approve: writes this text into the file')} onClick={() => void decide(true)} />
           <MoreMenu small items={[{ label: t('거절', 'Reject'), ui: '제안 버리기', disabled: busy, onClick: () => void decide(false) }]} />
@@ -112,8 +121,10 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, cardRef }:
         <ComposeBox value={opinion} onChange={(v) => write(v)} focus placeholder={t('이 제안에 대한 의견', 'Your comment on this suggestion')}
           send={{ onSend: () => void send(), disabled: busy || !opinion.trim() }} />
       </div>}
-      {revising && <p className="t-meta ns-sent" data-ui="제안 다시 쓰는 중" role="status">{t('다시 제안 중… 의견은 이 문서의 기록에 남겼습니다.', 'Suggesting again… Your comment is saved in this document\'s records.')} <button type="button" className="a" onClick={() => openRight('records')}>{t('기록 보기', 'Open records')} ›</button></p>}
-      {!revising && s.reviseError && <p className="error-text" data-ui="제안 다시 쓰기 실패">{t(`다시 제안하지 못했습니다: ${s.reviseError}`, `Could not suggest again: ${s.reviseError}`)}</p>}
+      {revising && (chatLink
+        ? <p className="t-meta ns-sent" data-ui="제안 다시 쓰는 중" role="status">{t('다시 제안 중… 이 제안을 만든 대화에 의견을 보냈습니다.', 'Suggesting again… Your comment went to the conversation that made this suggestion.')} {chatLink}</p>
+        : <p className="t-meta ns-sent" data-ui="제안 다시 쓰는 중" role="status">{t('다시 제안 중… 이 제안을 만든 대화가 없어 이 컴퓨터의 에이전트가 고칩니다. 의견은 이 문서의 기록에 남겼습니다.', 'Suggesting again… The conversation that made this suggestion is gone, so an agent on this computer revises it. Your comment is saved in this document\'s records.')} <button type="button" className="a" onClick={() => openRight('records')}>{t('기록 보기', 'Open records')} ›</button></p>)}
+      {!revising && s.reviseError && <p className="error-text" data-ui="제안 다시 쓰기 실패">{t(`다시 제안하지 못했습니다: ${s.reviseError}`, `Could not suggest again: ${s.reviseError}`)} {chatLink}</p>}
       {fail && <p className="error-text">{fail}</p>}
     </Card>
   )

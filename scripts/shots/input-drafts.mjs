@@ -1159,7 +1159,7 @@ try {
   })
 
   // 제안의 의견 (12/1 「카드 통일」 › 제안, 「의견 보내기 → 다시 제안」): 본문의 「제안 n」 태그로 연 오른쪽 레일 「수정 검토」 칸에서 적다 만 의견이 다른 칸에 다녀와도 남고,
-  // 보내면 서버가 그 제안을 다시 쓰게 한다(기록은 서버가 남긴다). 쓰는 동안 「다시 제안 중…」이 보이고 승인이 막히며, 새 글이 오면 그 제안의 id로 승인이 간다
+  // 보내면 서버가 그 제안을 만든 대화에 의견을 넘긴다(12/1 「다시 제안은 그 제안을 만든 에이전트 대화로」). 쓰는 동안 「다시 제안 중…」과 그 대화로 가는 「대화 보기 ›」가 보이고 승인이 막히며, 새 글이 오면 그 제안의 id로 승인이 간다
   await caseOf('suggestion-comment-draft-survives-closing-the-view', async (page) => {
     const sample = JSON.parse(await fs.readFile(new URL('../../fixtures/knowledge/agent-suggestions.json', import.meta.url), 'utf8'))
     let list = sample.suggestions
@@ -1168,8 +1168,8 @@ try {
     await page.route(/\/api\/agent-edits\/suggestions\/opinion$/, (route) => {
       const body = route.request().postDataJSON()
       sent.push(body)
-      list = list.map((s) => (s.id === body.id ? { ...s, revising: true } : s))
-      return route.fulfill({ json: { ok: true, suggestion: list.find((s) => s.id === body.id), file: { target: 'concept-graph-coloring', title: '', hash: '', comments: [], highlights: [] } } })
+      list = list.map((s) => (s.id === body.id ? { ...s, chat: 'chat-made-it', revising: true, reviseChat: { id: 'chat-made-it', rid: 'library' } } : s))
+      return route.fulfill({ json: { ok: true, suggestion: list.find((s) => s.id === body.id) } })
     })
     await page.route(/\/api\/agent-edits\/suggestions$/, (route) => { decided.push(route.request().postDataJSON()); return route.fulfill({ json: { ok: true } }) })
     await page.goto(`${base.href}#/library/t/graphcoloring`)
@@ -1191,11 +1191,12 @@ try {
     await eventually(() => sent.length === 1, 'The comment was not sent to the agent')
     assert.deepEqual(sent[0], { id: 'sample-2', text: draft }, 'The comment did not go to the first suggestion in the note')
     await card.locator('[data-ui="제안 다시 쓰는 중"]').waitFor()
+    assert.equal(await card.locator('[data-ui="제안 다시 쓰는 중"] [data-ui="대화 보기"]').getAttribute('href'), '#/agent/chat-made-it', 'The card does not link to the conversation that made the suggestion')
     await card.locator('[data-ui="제안 의견 칸"]').waitFor({ state: 'detached' })
     assert(await card.locator('[data-ui="제안 받기"]').isDisabled(), 'Approve stayed open while the agent rewrites the suggestion')
     assert.equal(decided.length, 0, 'Sending a comment decided the suggestion')
     // 에이전트가 새 글로 바꿨다: 같은 제안이 새 글로 보이고 승인할 수 있다
-    list = list.map(({ revising, ...s }) => (s.id === 'sample-2' ? { ...s, after: 'It is monotone and bounded by six for planar graphs.', at: '2026-12-01T09:30:00.000Z' } : s))
+    list = list.map(({ revising, reviseChat, ...s }) => (s.id === 'sample-2' ? { ...s, after: 'It is monotone and bounded by six for planar graphs.', at: '2026-12-01T09:30:00.000Z' } : s))
     await page.reload()
     await tag.click()
     await card.getByText('bounded by six for planar graphs').waitFor()

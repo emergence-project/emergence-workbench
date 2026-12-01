@@ -27,6 +27,8 @@ export interface Suggestion {
   reason?: string
   by?: string
   at: string
+  /** 이 제안을 만든 앱 안 에이전트 대화 (12/1). 의견을 그 대화로 보낸다. 앱 밖 에이전트 · 예전 제안은 없음 */
+  chat?: string
 }
 
 /**
