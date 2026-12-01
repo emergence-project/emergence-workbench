@@ -132,7 +132,7 @@ describe('격리 안의 명령이 인터넷에 나갈 때 (SandboxNetworkAccess)
   })
   it('이 컴퓨터로 보는 꼴 (ownComputer): 주소 · 이름은 글로만 본다. 루프백으로 풀리는 바깥 이름은 보지 못한다 (라이브러리가 거절 목록의 주소로 막는다)', () => {
     const o = { names: ['mac.tail1234.ts.net'], addresses: ['192.168.0.7', 'fe80::aede:48ff:fe00:1122%en0', '100.101.102.103'], hostname: 'Mac-Studio.local' }
-    for (const h of ['192.168.0.7', '100.101.102.103', 'fe80::aede:48ff:fe00:1122', '[FE80::AEDE:48FF:FE00:1122]', '::ffff:192.168.0.7', '3232235527', 'mac-studio.local', 'Mac-Studio', 'mac-studio.local.', 'MAC.tail1234.ts.net']) expect(ownComputer(h, o), h).toBe(true)
-    for (const h of ['192.168.0.8', '10.0.0.5', 'printer.local', 'mac-studio.example.com', 'other.tail1234.ts.net', 'localtest.me', 'localhost.example.com', 'notlocalhost', '128.0.0.1', '1.0.0.127', 'pypi.org', '']) expect(ownComputer(h, o), h).toBe(false)
+    for (const h of ['192.168.0.7', '100.101.102.103', 'fe80::aede:48ff:fe00:1122', '[FE80::AEDE:48FF:FE00:1122]', '::ffff:192.168.0.7', '3232235527', 'mac-studio.local', 'Mac-Studio', 'mac-studio.local.', 'MAC.tail1234.ts.net', 'localhost:5174', '127.0.0.1:5174', '[::1]:5174', 'http://localhost', 'mac-studio.local:22']) expect(ownComputer(h, o), h).toBe(true)
+    for (const h of ['192.168.0.8', '10.0.0.5', 'printer.local', 'mac-studio.example.com', 'other.tail1234.ts.net', 'localtest.me', 'localhost.example.com', 'notlocalhost', '128.0.0.1', '1.0.0.127', 'pypi.org', 'pypi.org:443', '']) expect(ownComputer(h, o), h).toBe(false)
   })
 })

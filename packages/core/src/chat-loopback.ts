@@ -119,6 +119,8 @@ const BEFORE_URL = /^(?:-[sSfiIkvLNgq46]+|--(?:silent|show-error|fail|fail-with-
  */
 export function curlsLoopback(cmd: string): boolean {
   if (loopbackReadsReplaced(cmd, () => true) !== null) return true
+  // heredoc 본문 · 주석의 curl 은 돌지 않는다 (문서 · 스크립트를 쓰는 줄): 거절하지 않고 전처럼 판정한다
+  if (/<<|(?:^|\s)#/.test(cmd)) return false
   return segments(cmd).some((seg) => {
     if (!/^curl\s/.test(seg)) return false
     const w = words(redirects(seg).rest)

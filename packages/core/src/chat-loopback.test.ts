@@ -87,6 +87,10 @@ describe('curl 이 루프백에 붙는 줄 (curlsLoopback)', () => {
       'curl https://localhost.example.com/x', 'curl https://example.com/?next=http://localhost:5174/', 'curl http://localhost@example.com/', 'curl https://127.0.0.1.nip.io/', 'curl -d url=http://localhost:3000/cb https://example.com'])
       expect(curlsLoopback(c), c).toBe(false)
   })
+  it('heredoc 본문 · 주석의 curl 은 돌지 않으니 아니다 (문서 · 스크립트를 쓰는 줄)', () => {
+    for (const c of ["cat >> notes/api.md <<'EOF'\nRun the server, then:\ncurl -s localhost:8888/api/kernels\nEOF", "cat > s.sh <<'EOF'\ncurl localhost:4321/x\nEOF", 'ls # ; curl localhost'])
+      expect(curlsLoopback(c), c).toBe(false)
+  })
   it('curl 이 아닌 프로그램 · 글에만 든 주소 · 변수로 만든 주소는 보지 않는다 (그 줄은 전처럼 판정한다)', () => {
     for (const c of ['grep -rn "curl localhost:5174" docs', "echo 'curl -s localhost:5174/api' >> notes.md", "node -e \"fetch('http://127.0.0.1:5174/api')\"", 'wget -qO- localhost:5174/api', 'curl "$BASE/api"', 'curl "http://localhost:$PORT/api"', 'git commit -m "curl localhost:5174/api 를 지움"', 'python3 run.py --url http://localhost:5174'])
       expect(curlsLoopback(c), c).toBe(false)

@@ -48,7 +48,9 @@ const ownAddresses = (): string[] => Object.values(os.networkInterfaces()).flatM
 
 /** 호스트를 URL 이 읽는 꼴로: 소문자 · 끝 점 · [] 없이, 숫자로 적은 IPv4(16진수 · 8진수 · 10진수 · 줄인 꼴)는 점 넷으로. 읽지 못하면 다듬은 글 그대로 */
 function canonHost(raw: string): string {
-  const h = raw.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/%.*$/, '').replace(/\.$/, '')
+  // 스킴 · 포트가 붙은 꼴(http://localhost · localhost:5174 · [::1]:5174)도 호스트만 본다
+  const bare = raw.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/\/.*$/, '')
+  const h = bare.replace(/^\[([^\]]*)\](?::\d+)?$/, '$1').replace(/^([^:]*):\d+$/, '$1').replace(/%.*$/, '').replace(/\.$/, '')
   try { return new URL(`http://${h.includes(':') ? `[${h}]` : h}/`).hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '') } catch { return h }
 }
 /** IPv4 를 품은 IPv6(::ffff:7f00:1 · ::7f00:1)의 IPv4. 아니면 그대로 */
