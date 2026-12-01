@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { checkState, okDate, prsSince } from './aboutChecks'
+import { checkRecord, checkState, okDate, prsSince } from './aboutChecks'
+import type { AboutPart } from './about/types'
 
 describe('소개 절 확인 상태 (11/11 안 C′)', () => {
   const sec = { prs: [81, 229, 402] }
@@ -23,5 +24,16 @@ describe('소개 절 확인 상태 (11/11 안 C′)', () => {
     expect(checkState(sec, rec, true)).toBe('unchecked')
     expect(checkState(sec, { ...rec, ok: { 229: '2026-11-20', 402: '2026-11-20' } }, true)).toBe('checked')
     expect([okDate(rec, 81), okDate(rec, 229), okDate(rec, 402)]).toEqual(['2026-11-01', undefined, '2026-11-20'])
+  })
+  it('이름을 바꾼 절은 옛 키(was)의 기록도 읽고, 지금 키에 새로 확인한 줄과 합친다 (12/1)', () => {
+    const part: AboutPart = { id: 'layout', title: '배치', sub: '' }
+    const renamed = { prs: [81, 229, 402], was: ['principles/status-and-turns'] }
+    const old = { checked: 229, at: '2026-11-01' }
+    expect(checkRecord({ 'principles/status-and-turns': old }, part, renamed, 'status')).toEqual(old)
+    expect(checkState(renamed, checkRecord({ 'principles/status-and-turns': old }, part, renamed, 'status'), true)).toBe('unchecked')
+    const both = { 'principles/status-and-turns': old, 'layout/status': { ok: { 402: '2026-12-01' } } }
+    expect(checkState(renamed, checkRecord(both, part, renamed, 'status'), true)).toBe('checked')
+    expect(checkRecord({}, part, renamed, 'status')).toBeUndefined()
+    expect(checkRecord({ 'layout/status': { checked: 402 } }, part, {}, 'status')).toEqual({ checked: 402 })
   })
 })

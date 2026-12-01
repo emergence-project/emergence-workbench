@@ -1,6 +1,6 @@
 import type { AboutPart, AboutSection } from './aboutContent'
 import { sectionAnchor } from './aboutContent'
-import { checkKey, checkState, lastPr, prsSince, useAboutChecks } from './aboutChecks'
+import { checkRecord, checkState, lastPr, prsSince, useAboutChecks } from './aboutChecks'
 import type { AboutCheck } from './api'
 import { portUrl } from './about/code'
 import { BasicInfo } from './DocInfo'
@@ -25,7 +25,7 @@ export function AboutInfo({ part, at, onHistory }: { part: AboutPart; at: number
       </div>
     )
   }
-  const rec = checks.sections[checkKey(part, sectionAnchor(sec, at))]
+  const rec = checkRecord(checks.sections, part, sec, sectionAnchor(sec, at))
   const review = checks.enabled ? reviewOf(sec, rec, checks.exists) : undefined
   const pr = lastPr(sec)
   const date = shortDate(checks.prDates[pr])

@@ -3,7 +3,7 @@ import { SendArea } from './SendArea'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AboutPart } from './aboutContent'
 import { sectionAnchor } from './aboutContent'
-import { checkKey, lastPr, okDate, prsSince, putAboutChecks, useAboutChecks } from './aboutChecks'
+import { checkKey, checkRecord, lastPr, okDate, prsSince, putAboutChecks, useAboutChecks } from './aboutChecks'
 import { aboutChanges, api, setAboutCheck, type AboutChecks } from './api'
 import { sentNotes, sentTarget, type SentNote } from './aboutSent'
 import { shown, t } from './i18n'
@@ -25,7 +25,7 @@ export function historyRows(part: AboutPart, checks: Pick<AboutChecks, 'enabled'
   const secs = part.sections ?? []
   const rows: HistoryRow[] = []
   secs.forEach((sec, i) => {
-    const rec = checks.sections[checkKey(part, sectionAnchor(sec, i))]
+    const rec = checkRecord(checks.sections, part, sec, sectionAnchor(sec, i))
     const todo = checks.enabled && checks.exists ? prsSince(sec, rec) : []
     // 에이전트의 물음은 그 절의 확인하지 않은 줄 가운데 가장 최근 것 아래에 한 번
     const askAt = sec.ask && todo.length ? Math.max(...todo) : undefined
@@ -84,7 +84,7 @@ function HistoryTable({ part, picked, onPick }: { part: AboutPart; picked: Picke
     const sec = secs[r.sec]!
     const key = checkKey(part, sectionAnchor(sec, r.sec))
     // 이 줄이 그 절의 마지막 남은 줄이면 절 전체를 확인함으로(고쳐 보낸 표시도 지움), 아니면 이 줄만
-    const left = prsSince(sec, checks.sections[key]).filter((n) => n !== r.n)
+    const left = prsSince(sec, checkRecord(checks.sections, part, sec, sectionAnchor(sec, r.sec))).filter((n) => n !== r.n)
     setError('')
     try { putAboutChecks(await setAboutCheck(left.length ? { key, action: 'ok', pr: r.n } : { key, action: 'check', pr: lastPr(sec) })) } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
   }

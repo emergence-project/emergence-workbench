@@ -17,7 +17,7 @@ code: [apps/web/src/RegisterDialog.tsx, apps/web/src/projectRemove.tsx, apps/ser
 <!-- en -->
 - The "＋ Register project" at the end of the cards (or ＋ on the rail) offers three ways.
   - **Start new** (shown first) needs no repository: type a title and choose a location, and the app makes a folder named after the title there, starts it as a git repository (so it can go to GitHub later), creates workbench/ and registers it. No GitHub account is needed.
-  - **From GitHub** lets you search and pick from your GitHub repositories; the app clones it to this computer and registers it (ones already registered show "Registered").
+  - **From GitHub** lets you search and pick from your GitHub repositories; the app clones it to this computer and registers it (ones already registered show "Added").
   - **Folder on this computer** takes a folder path, or press "Choose in Finder" to pick it in the Mac folder dialog (it is checked right away). The clone folder has the same button.
   - The register card shows only in the "In progress" list (new projects are registered as in progress).
 - The GitHub list is read with the GitHub account signed in in the app on the Account page (the key stays only in this computer's secure store), or else with a gh or keychain login already on this computer. If the list does not show, follow "Account" in the hint line and press "Sign in with GitHub", or paste the GitHub address. The Google account is used only for Calendar and Drive, not for repositories.
