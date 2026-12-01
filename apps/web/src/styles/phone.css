@@ -118,8 +118,8 @@
 
 /* 프로젝트 탭 (phone/PhoneProjects.tsx, 10/31 2단계): 목록 · 프로젝트 안 · 주제의 노트 */
 /* 여는 카드 (12/1 「카드 통일」 가, 폰): 카드 틀 그대로. 프로젝트 카드는 미리보기 칸 대신 왼쪽 색 띠, 내 차례 수는 상단줄 오른쪽 끝 */
-.ph-open.has-strip { padding-left: calc(var(--card-pad-x) + 4px); box-shadow: inset 4px 0 0 var(--pc); }
-.ph-open.has-strip:hover { box-shadow: inset 4px 0 0 var(--pc), var(--shadow); }
+.ph-open.has-strip { padding-left: calc(var(--card-pad-x) + var(--sp-1)); box-shadow: inset var(--sp-1) 0 0 var(--pc); }
+.ph-open.has-strip:hover { box-shadow: inset var(--sp-1) 0 0 var(--pc), var(--shadow); }
 .ph-open .kcard-top > .ph-turn-n { margin-left: auto; }
 .ph-swatch { flex: none; width: 10px; height: 10px; border-radius: var(--r-xs); }
 .ph-counts { display: inline-flex; gap: var(--sp-2); font-variant-numeric: tabular-nums; }
