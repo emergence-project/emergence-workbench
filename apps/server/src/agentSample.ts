@@ -76,7 +76,7 @@ async function* sampleApp(input: Parameters<AgentRunner>[0]): AsyncIterable<RunE
     return
   }
   yield { type: 'tool', tool: 'Edit', input: edit }
-  const pr = { title: t('노트 툴바 내보내기 메뉴가 화면 오른쪽에서 잘리지 않게', 'Keep the note export menu inside the screen'), body: '## Before\n…' }
+  const pr = { title: t('노트 머리줄 내보내기 메뉴가 화면 오른쪽에서 잘리지 않게', 'Keep the note export menu inside the screen'), body: '## Before\n…' }
   const s = await input.canUseTool('mcp__workbench__app_submit', pr)
   if (input.signal.aborted) return
   if (s.allow) {
@@ -90,7 +90,7 @@ async function* sampleApp(input: Parameters<AgentRunner>[0]): AsyncIterable<RunE
   yield { type: 'result', ok: true, cost: 0.61, seconds: 4, tokens: { in: 72_900, out: 3_100 }, context: { used: 44_800, window: 1_000_000, compactAt: 167_000 } }
 }
 
-/** 예제 시안: 내보내기 메뉴가 툴바 오른쪽 끝에 맞춰진 모습 (svg 한 장), 그리고 시안 카드(11/30)에서 견줄 안 B: 메뉴를 한 줄로 */
+/** 예제 시안: 내보내기 메뉴가 머리줄 오른쪽 끝에 맞춰진 모습 (svg 한 장), 그리고 시안 카드(11/30)에서 견줄 안 B: 메뉴를 한 줄로 */
 function sampleMockup(cwd: string) {
   const b = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240" viewBox="0 0 480 240" font-family="-apple-system,sans-serif" font-size="13">
 <rect width="480" height="240" fill="#fff"/><rect x="0" y="0" width="480" height="40" fill="#f4f4f3"/>
@@ -103,7 +103,7 @@ function sampleMockup(cwd: string) {
 <text x="16" y="25" fill="#0d0d0d">${t('노트', 'Note')}</text><rect x="392" y="9" width="72" height="22" rx="5" fill="#fff" stroke="#ebebea"/><text x="404" y="25" fill="#474744">${t('내보내기', 'Export')}</text>
 <rect x="320" y="38" width="144" height="96" rx="6" fill="#fff" stroke="#ebebea"/>
 <text x="334" y="62" fill="#0d0d0d">PDF</text><text x="334" y="88" fill="#0d0d0d">Markdown</text><text x="334" y="114" fill="#0d0d0d">LaTeX</text>
-<text x="16" y="220" fill="#6a6a66">${t('메뉴 오른쪽 끝 = 툴바 오른쪽 끝', 'Menu right edge = toolbar right edge')}</text></svg>`
+<text x="16" y="220" fill="#6a6a66">${t('메뉴 오른쪽 끝 = 머리줄 오른쪽 끝', 'Menu right edge = header row right edge')}</text></svg>`
   fs.mkdirSync(path.join(cwd, 'mockups'), { recursive: true })
   fs.writeFileSync(path.join(cwd, 'mockups', 'export-menu.svg'), svg)
   fs.writeFileSync(path.join(cwd, 'mockups', 'export-menu-b.svg'), b)

@@ -6,7 +6,7 @@ import { t } from './i18n'
 
 /**
  * 노트 화면 틀 (10/10 "노트 화면 틀 하나"): 연구노트 · 노트 · 원고 장이 같은 겉을 쓴다.
- * - 툴바(NoteToolbar), 그 아래 저장 충돌 배너와 알림 배너
+ * - 머리줄(NoteToolbar), 그 아래 저장 충돌 배너와 알림 배너
  * - 절 목차 알리기 (toc를 준 화면만. Markdown 본문은 MarkdownNoteBody가 스스로 알린다)
  * - 오른쪽 사이드바 "정보" 아래 칸에 그릴 것(side) 등록
  * 노트 종류마다 다른 본문 · 오류 목록 · 인용한 논문은 children으로 받는다.
@@ -20,7 +20,7 @@ export function NoteScreen({ ui, className, paneUi, toolbar, head, conflictUi, b
   className?: string
   paneUi?: string
   toolbar: NoteToolbarProps
-  /** 툴바 바로 아래, 배너 위 (LaTeX 원고 장의 큰 제목) */
+  /** 머리줄 바로 아래, 배너 위 (LaTeX 원고 장의 큰 제목) */
   head?: ReactNode
   conflictUi?: string
   /** 충돌 배너와 알림 배너 사이에 둘 배너 (본문만 남기기 안내) */

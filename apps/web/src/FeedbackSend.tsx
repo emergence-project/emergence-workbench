@@ -1,4 +1,4 @@
-// 피드백 화면 툴바의 버튼들: 자동 처리 스위치, GitHub 이슈로 보내기, 피드백 파일로 보내기 · 가져오기 (FeedbackPage.tsx에서 나눔)
+// 피드백 화면 머리줄의 버튼들: 자동 처리 스위치, GitHub 이슈로 보내기, 피드백 파일로 보내기 · 가져오기 (FeedbackPage.tsx에서 나눔)
 import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type FeedbackItem } from './api'

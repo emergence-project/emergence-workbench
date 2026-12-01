@@ -53,7 +53,7 @@ const NO_TEXT: TextPiece[] = []
 const ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]
 const TOC_KEY = 'rw-pdf-toc'
 const PLACE_KEY = 'rw-pdf-place'
-/** 쪽으로 옮길 때 쪽 위에 남기는 틈 (px). 툴바는 PDF 칸 위의 한 줄이라 가리지 않는다 (11/30, 전에는 떠 있는 툴바 높이까지 56) */
+/** 쪽으로 옮길 때 쪽 위에 남기는 틈 (px). 머리줄은 PDF 칸 위의 한 줄이라 가리지 않는다 (11/30, 전에는 떠 있던 막대 높이까지 56) */
 const PAGE_GAP = 16
 type Place = { page: number; zoom: number }
 /**
@@ -391,7 +391,7 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
 
   return (
     <div className={`pdf-shell${tocShown ? ' toc-open' : ''}`} ref={rootRef}>
-      {/* 툴바 (11/30 피드백 「떠 있는 툴바」 안 A): PDF 위에 뜬 둥근 막대 대신 맨 위 36px 한 줄. 왼쪽 어디(목차 · 쪽), 오른쪽 행동(찾기 · 기록 · 확대) */}
+      {/* 머리줄 (11/30 피드백 「떠 있는 툴바」 안 A): PDF 위에 뜬 둥근 막대 대신 맨 위 36px 한 줄. 왼쪽 어디(목차 · 쪽), 오른쪽 행동(찾기 · 기록 · 확대) */}
       <div className="pane-head pdf-tools" data-ui="PDF 도구 막대" onMouseDown={(e) => { if ((e.target as HTMLElement).tagName !== 'INPUT') e.preventDefault() }}>
         <div className="pdf-tools-where">
           {/* 사이드바가 보이면 목차 단추는 왼쪽 사이드바를 「목차」 탭으로 (시안 11절) */}

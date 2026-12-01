@@ -1,7 +1,7 @@
-/* 지식 지도 (11/28 "지식 지도 방식 개선", KnowledgeMap.tsx · KnowledgeGraph.tsx): 머리줄이 세 구역 툴바, 아래 범례 띠, 오른쪽 미리 보기 */
+/* 지식 지도 (11/28 "지식 지도 방식 개선", KnowledgeMap.tsx · KnowledgeGraph.tsx): 머리줄은 세 구역, 아래 범례 띠, 오른쪽 미리 보기 */
 .kg-layout { min-height: 0; }
 .kn-map { container-type: inline-size; flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-/* 머리줄 = 툴바 (11/30 안 A, 떠 있는 둥근 막대를 없앰): .pane-head.bar3 — 왼쪽 어디 · 수, 가운데 찾기 · 이웃 범위, 오른쪽 확대 · 범례 · 분야 색 */
+/* 머리줄 (11/30 안 A, 떠 있는 둥근 막대를 없앰): .pane-head.bar3 — 왼쪽 어디 · 수, 가운데 찾기 · 이웃 범위, 오른쪽 확대 · 범례 · 분야 색 */
 .kn-map-bar { column-gap: var(--sp-4); white-space: nowrap; }
 .kn-map-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .kn-map-what .muted { font-size: var(--fs-sm); }
@@ -82,11 +82,11 @@
 .kg-pv-h { margin: 10px 0 6px; color: var(--text-3); font-size: var(--fs-xs); font-weight: var(--fw-strong); }
 .kg-chips { display: flex; flex-wrap: wrap; gap: 2px 0; }
 
-/* 좁은 폭: 범례는 한 칸씩 세로로. 툴바는 덜 중요한 것부터 숨긴다(찾기 · 범례 ?는 남김). 폰의 ＋ 메모 버튼 자리를 비운다 */
+/* 좁은 폭: 범례는 한 칸씩 세로로. 머리줄은 덜 중요한 것부터 숨긴다(찾기 · 범례 ?는 남김). 폰의 ＋ 메모 버튼 자리를 비운다 */
 /* 지도 폭이 좁으면 (오른쪽 사이드바를 연 1200 폭 등) 분야는 한 줄씩, 더 좁으면 칸을 세로로 */
 @container (max-width: 720px) { .kg-lcols { grid-template-columns: 1fr; } }
 @container (max-width: 520px) { .kg-legend { grid-template-columns: 1fr; } .kg-lgrp + .kg-lgrp { border-left: 0; border-top: 1px solid var(--line); } }
-/* 툴바: 가운데를 늘 가운데에 둘 폭이 없으면 보기를 행동 바로 왼쪽으로 붙이고(왼쪽 글이 …로 줄어든다), 이름 글을 뺀다 */
+/* 머리줄: 가운데를 늘 가운데에 둘 폭이 없으면 보기를 행동 바로 왼쪽으로 붙이고(왼쪽 글이 …로 줄어든다), 이름 글을 뺀다 */
 /* 가운데 정렬은 오른쪽 행동이 가운데와 겹치지 않을 폭에서만 (영어 이름이 길어 1065px 안팎까지 겹쳤다, 11/30 검토) */
 @container (max-width: 1120px) { .kn-map-bar.bar3 { grid-template-columns: minmax(0, 1fr) auto auto; } }
 @container (max-width: 980px) {

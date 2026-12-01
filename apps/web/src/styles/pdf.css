@@ -1,7 +1,7 @@
-/* PDF 툴바·코멘트·에이전트 함 (PdfView, Comments) */
+/* PDF 머리줄·코멘트·에이전트 함 (PdfView, Comments) */
 /* ---------- PDF 도구 막대와 코멘트 (Comments.tsx, PdfView.tsx) ---------- */
 .pdf-shell { flex: 1; min-height: 0; min-width: 0; position: relative; display: flex; flex-direction: column; container-type: inline-size; }
-/* 툴바 (11/30 피드백 「떠 있는 툴바」 안 A): PDF 칸 맨 위 .pane-head 한 줄. 왼쪽 어디(목차 · ‹ 쪽 / 쪽 수 ›), 가운데는 비우고, 오른쪽 행동(찾기 · 하이라이트 · 코멘트 · 기록 수 · − 비율 ＋).
+/* 머리줄 (11/30 피드백 「떠 있는 툴바」 안 A): PDF 칸 맨 위 .pane-head 한 줄. 왼쪽 어디(목차 · ‹ 쪽 / 쪽 수 ›), 가운데는 비우고, 오른쪽 행동(찾기 · 하이라이트 · 코멘트 · 기록 수 · − 비율 ＋).
  * 가운데가 비어 있어 .bar3 격자 대신 사이를 .sp로 벌린다. 넘치면 옆으로 밀리고 막대는 숨긴다(줄을 넘기지 않음) */
 .pdf-shell > .pdf-area { position: relative; } /* 쪽의 offsetTop이 스크롤 칸 기준이 되게 (PdfView PAGE_GAP) */
 .pdf-tools { white-space: nowrap; overflow-x: auto; scrollbar-width: none; }

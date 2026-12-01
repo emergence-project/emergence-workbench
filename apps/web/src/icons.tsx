@@ -25,7 +25,7 @@ export const Icon = {
   /** 둥근 네모 안 ±: 에이전트 대화 사이드바의 변경사항 (11/24 시안 side-icons-review-changes 박스 ±) */
   diff: <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M9 9.5h6M12 6.5v6M9 16h6" /></svg>,
   review: <svg viewBox="0 0 24 24"><path d="M14.5 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7.5z" /><path d="M9 10.5h6M12 7.5v6M9 17h6" /></svg>,
-  /** 이력 보기: 시계 (소개 · 노트 툴바 오른쪽, 11/11 안 C′) */
+  /** 이력 보기: 시계 (소개 · 노트 머리줄 오른쪽, 11/11 안 C′) */
   history: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></svg>,
   eye: <svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></svg>,
   info: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5.5M12 7.6v.1" /></svg>,

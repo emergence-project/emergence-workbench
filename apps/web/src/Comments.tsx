@@ -47,7 +47,7 @@ export function CommentablePdf({ rid, target, url, highlight, onPick, remember, 
   const paint = usePaint(rid, target, owner, (h) => show({
     page: h.page, rects: h.rects, pageHeight: h.pageHeight, quote: h.quote, color: h.color,
   }))
-  // 이 PDF 기록 중 내 차례 수: 오른쪽 레일 기록 버튼의 주황 배지 (11/30 시안 코멘트 안 A, 툴바의 「전체 · 답 기다림」 단추를 뺌)
+  // 이 PDF 기록 중 내 차례 수: 오른쪽 레일 기록 버튼의 주황 배지 (11/30 시안 코멘트 안 A, 머리줄의 「전체 · 답 기다림」 단추를 뺌)
   useRecordsTurnOwner(comments.filter(isUserTurnRecord).length)
   return (
     <PdfView rootRef={owner} url={url} highlight={highlight} onPick={onPick} marks={marks} reveal={reveal} remember={remember} sideToc={sideToc}

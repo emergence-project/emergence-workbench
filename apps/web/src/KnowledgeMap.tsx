@@ -18,7 +18,7 @@ import { t as tl } from './i18n'
  * - 전체 지도: 모든 개념이 점 하나씩. 점 색 = 분야, 점 모양 = 노트 상태, 이름은 가리킬 때 팝업.
  *   분야 군집은 저절로 떨어져 놓이고 옮기지 않는다. 연결 없는 개념은 흐리게 자기 군집 둘레에.
  * - 초점 보기: 고른 개념과 이웃(한 단계 · 두 단계), 가운데와 바로 이웃만 이름.
- * 점을 누르면 오른쪽 사이드바에 미리 보기, 두 번 누르면 초점 보기. 조작은 지도 위 세 구역 툴바(머리줄) 하나 (11/30).
+ * 점을 누르면 오른쪽 사이드바에 미리 보기, 두 번 누르면 초점 보기. 조작은 지도 위 세 구역 머리줄 하나 (11/30).
  */
 export const STATUS_NAME: Record<KnowledgeTopic['status'], string> = { study: tl('Study만', 'Study only'), draft: tl('확인 전', 'Not reviewed'), reviewed: tl('확인함', 'Reviewed'), paper: tl('문헌', 'Literature') }
 
@@ -58,12 +58,12 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
   const [depth, setDepthState] = useState<1 | 2>(() => (store.get<number>(DEPTH_KEY, 2) === 1 ? 1 : 2))
   const setDepth = (d: 1 | 2) => { setDepthState(d); store.set(DEPTH_KEY, d) }
   const [zoom, setZoom] = useState<ZoomState>({ pct: 100, atMin: false, atMax: false })
-  // 범례는 처음에 접어 두고 툴바의 ?로 편다 (11/29 사용자 결정: 약 140px 띠와 「읽는 법」이 늘 지도를 가렸다)
+  // 범례는 처음에 접어 두고 머리줄의 ?로 편다 (11/29 사용자 결정: 약 140px 띠와 「읽는 법」이 늘 지도를 가렸다)
   const [folded, setFoldedState] = useState(() => store.get<boolean>(LEGEND_KEY, true))
   const setFolded = (v: boolean) => { setFoldedState(v); store.set(LEGEND_KEY, v) }
   const [colorsOpen, setColorsOpen] = useState(false)
   const graph = useRef<GraphHandle>(null)
-  // 범례 안의 ⌄로 접으면 그 단추가 없어져 초점이 문서 처음으로 갔다: 툴바의 ?로 돌려준다 (11/30, #802 검토)
+  // 범례 안의 ⌄로 접으면 그 단추가 없어져 초점이 문서 처음으로 갔다: 머리줄의 ?로 돌려준다 (11/30, #802 검토)
   const legendBtn = useRef<HTMLButtonElement>(null)
   // 지나온 길 (초점을 옮길 때마다 쌓고, 앞의 것을 누르면 거기까지 되돌린다)
   const [trail, setTrail] = useState<string[]>([])
@@ -102,7 +102,7 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
   return (
     <div className={`kh-layout kg-layout${rightOpen ? '' : ' no-right'}`}>
       <div className="kn-map" data-ui={f ? '지식 지도 초점' : '지식 지도'}>
-        {/* 세 구역 툴바 (11/30 피드백 「떠 있는 툴바」 안 A): 왼쪽 무엇(어디 · 수) · 가운데 보기(찾기 · 이웃 범위) · 오른쪽 행동(확대 · 범례 · 분야 색) */}
+        {/* 세 구역 머리줄 (11/30 피드백 「떠 있는 툴바」 안 A): 왼쪽 무엇(어디 · 수) · 가운데 보기(찾기 · 이웃 범위) · 오른쪽 행동(확대 · 범례 · 분야 색) */}
         <div className="pane-head bar3 kn-map-bar" data-ui="지식 지도 머리줄">
           {f ? (
             <span className="kn-map-what kn-trail">
@@ -219,7 +219,7 @@ function ColorPanel({ fields, colors, hasChosen, onPick, onReset, onClose }: {
   )
 }
 
-/** 범례 (지도 아래 한 띠): 분야 · 점 색 | 상태 · 점 모양 | 읽는 법. 툴바의 ? · 오른쪽 위 ⌄로 접으면 없어진다 (11/29) */
+/** 범례 (지도 아래 한 띠): 분야 · 점 색 | 상태 · 점 모양 | 읽는 법. 머리줄의 ? · 오른쪽 위 ⌄로 접으면 없어진다 (11/29) */
 function Legend({ fields, hex, states, isolated, folded, onFold }: {
   fields: { field: string; count: number }[]; hex: ReadonlyMap<string, string>; states: ReadonlyMap<NoteState, number>; isolated: number; folded: boolean; onFold(v: boolean): void
 }) {

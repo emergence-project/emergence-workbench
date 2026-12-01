@@ -48,7 +48,7 @@ export function useNoteEdit(key: string, { write, onState, onSaved, mtime, block
     return true
   }
 
-  /** 툴바의 저장 상태 옆 행동 */
+  /** 머리줄의 저장 상태 옆 행동 */
   const saveAction = (reload: () => void): ReactNode => state === 'conflict'
     ? <button className="btn sm" title={t('이 화면에서 저장하지 않은 고침을 버리고 파일을 다시 읽습니다', 'Discard unsaved edits on this screen and reload the file')} onClick={reload}>{t('파일 다시 읽기', 'Reload file')}</button>
     : state === 'error' ? <button className="btn sm" onClick={() => void saveNow()}>{t('다시 저장', 'Save again')}</button> : undefined

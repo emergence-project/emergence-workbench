@@ -91,7 +91,7 @@ export function openRight(m: RightMode) {
   setRightMode(m)
   window.dispatchEvent(new CustomEvent(OPEN_RIGHT))
 }
-/** 오른쪽 사이드바를 닫아 달라 (App.tsx가 듣는다. 소개 툴바의 시계처럼 화면 안 단추가 사이드바를 끌 때) */
+/** 오른쪽 사이드바를 닫아 달라 (App.tsx가 듣는다. 소개 머리줄의 시계처럼 화면 안 단추가 사이드바를 끌 때) */
 export const CLOSE_RIGHT = 'rw:close-right'
 export const closeRight = () => window.dispatchEvent(new CustomEvent(CLOSE_RIGHT))
 
@@ -128,7 +128,7 @@ export function publishPageToc(next: NoteToc | null) {
 const tocNow = () => toc.get() ?? pageToc.get()
 const onToc = (f: () => void) => { const a = toc.subscribe(f), b = pageToc.subscribe(f); return () => { a(); b() } }
 export const useNoteToc = () => useSyncExternalStore(onToc, tocNow)
-/** 왼쪽 사이드바를 「목차」 탭으로 (논문 PDF 툴바의 목차 단추, 11/9 22:50 시안 11절). SideTabs가 듣는다 */
+/** 왼쪽 사이드바를 「목차」 탭으로 (논문 PDF 머리줄의 목차 단추, 11/9 22:50 시안 11절). SideTabs가 듣는다 */
 export const SHOW_SIDE_TOC = 'rw:show-side-toc'
 export const showSideToc = () => window.dispatchEvent(new Event(SHOW_SIDE_TOC))
 /** 지금 알린 목차 (화면 밖에서 한 번 읽기: 수정 검토의 "노트에서 이 자리로") */

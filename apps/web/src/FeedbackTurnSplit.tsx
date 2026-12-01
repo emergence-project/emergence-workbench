@@ -16,7 +16,7 @@ export const isConfirmOnly = (e: FeedbackItem) => userTurn(e) === 'confirm'
 /**
  * 피드백 › 확인 필요는 한 표 (11/30 사용자 결정 「내 차례는 한 목록」, 11/23 두 묶음 머리 turn-split ①을 바꿈):
  * 결정 필요(답할 것: 동의 · 질의 · 진행 여부)가 먼저, 확인만은 그 아래 옅은 줄로 두고 줄 끝에 반려(줄을 펼쳐 쓴다) · 승인.
- * 한꺼번에 승인은 툴바의 「확인만 모두 승인」(ApproveConfirmAll)이 approveAll을 부른다.
+ * 한꺼번에 승인은 머리줄의 「확인만 모두 승인」(ApproveConfirmAll)이 approveAll을 부른다.
  */
 export function useFeedbackConfirm(list: FeedbackItem[]) {
   const client = useQueryClient()

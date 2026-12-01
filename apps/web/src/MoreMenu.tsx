@@ -74,7 +74,7 @@ export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'
   items: MoreItem[]; icon?: ReactNode; tip?: string; ui?: string; small?: boolean
   /** 메뉴가 닫혀 있어도 불을 켠다 (필터가 걸려 있을 때) */
   on?: boolean; disabled?: boolean
-  /** 메뉴를 버튼의 어느 끝에 맞출지: end(오른쪽 끝, 처음 값) · start(왼쪽 끝: 툴바 왼쪽 구역의 버튼이 레일 쪽으로 넘치지 않게, 11/30) */
+  /** 메뉴를 버튼의 어느 끝에 맞출지: end(오른쪽 끝, 처음 값) · start(왼쪽 끝: 머리줄 왼쪽 구역의 버튼이 레일 쪽으로 넘치지 않게, 11/30) */
   align?: 'start' | 'end'
 }) {
   const [at, setAt] = useState<{ right?: number; left?: number; top?: number; bottom?: number } | null>(null)
