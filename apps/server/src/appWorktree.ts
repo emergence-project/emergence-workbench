@@ -159,9 +159,12 @@ export function ciCovers(file: string, rules: string[]): boolean {
 }
 export const THIS_APP: AppProfile = { name: 'Emergence Workbench', checks: LOCAL_CHECKS, about: true, shotsWorkflow: 'ci.yml', ciPaths: ['**', '!*.md', '!docs/', 'fixtures/', 'templates/', 'apps/web/src/about/'] }
 
-/** 다른 앱: id · 이름 · 이 앱 저장소 옆의 폴더 이름. 그 폴더가 git 저장소일 때만 쓴다 */
-export function otherApps(appRoot: string): (AppProfile & { id: string; root: string })[] {
-  const qcad = path.join(path.dirname(appRoot), 'quantum_cad')
+/**
+ * 다른 앱: id · 이름 · 옆의 폴더 이름. 그 폴더가 git 저장소일 때만 쓴다.
+ * beside = 그 옆에서 찾는 폴더: 작업 폴더가 있으면 그것, 없으면 앱 저장소 (workFolder.ts startRoot, 12/1). 검사 스크립트는 늘 도는 앱(appRoot)의 것을 쓴다
+ */
+export function otherApps(appRoot: string, beside: string = appRoot): (AppProfile & { id: string; root: string })[] {
+  const qcad = path.join(path.dirname(beside), 'quantum_cad')
   const project = 'code-space/qcad-gravity-sensing'
   return [{
     id: 'qcad', name: 'QuantumCAD', root: qcad, about: false,

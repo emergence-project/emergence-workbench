@@ -42,27 +42,33 @@ export interface ClientConfig { clientId: string; clientSecret: string }
 /** 구글 OAuth 클라이언트 ID 모양 */
 export const isGoogleClientId = (id: string): boolean => /^[\w.-]+\.apps\.googleusercontent\.com$/.test(id)
 
-/** 설치판에 든 공용 클라이언트를 적은 파일 (앱 폴더, build.json 옆). scripts/bundle-app.mjs가 CI 비밀값으로 쓴다 */
+/** 공용 클라이언트를 적은 파일. 설치판은 앱 폴더(build.json 옆, scripts/bundle-app.mjs가 CI 비밀값으로 쓴다), 저장소에서 돌리는 맥은 앱 폴더나 설정 폴더 */
 export const PUBLIC_CLIENT_FILE = 'google-public.json'
 
 /**
  * 설치판에 든 공용 구글 OAuth 클라이언트 (데스크톱 앱 유형, 11/30 사용자 결정 「안 A」: 구글 연결을 단추 하나로).
  * - 릴리스: CI 비밀값 RW_GOOGLE_CLIENT_ID · RW_GOOGLE_CLIENT_SECRET을 scripts/bundle-app.mjs가 앱 폴더의 google-public.json에 적는다.
  * - 개발: 같은 이름의 환경 변수를 서버에 준다(환경 변수가 파일보다 먼저).
- * - 둘 다 없거나 모양이 틀리면 null: 예전처럼 사용자가 만든 클라이언트가 있어야 연결된다.
+ * - 저장소에서 돌리는 맥: git 밖 파일이라 앱 폴더를 옮기면 따라오지 않는다. 그래서 설정 폴더(also, ~/.config/research-workspace/google-public.json)에서도 찾는다 (12/1 이슈 #880).
+ *   앱 폴더의 것이 먼저이고(설치판에 든 것 · 옛 자리), 없거나 읽지 못하면 설정 폴더의 것.
+ * - 모두 없거나 모양이 틀리면 null: 예전처럼 사용자가 만든 클라이언트가 있어야 연결된다.
  * 값은 로그 · 화면에 내지 않는다(GET /api/google은 builtIn만). 데스크톱 클라이언트의 비밀값은 구글이 비밀로 보지 않지만(PKCE를 쓴다) git에는 넣지 않는다.
  */
-export function publicGoogleClient(appRoot: string, env: NodeJS.ProcessEnv = process.env): ClientConfig | null {
+export function publicGoogleClient(appRoot: string, env: NodeJS.ProcessEnv = process.env, also: readonly string[] = []): ClientConfig | null {
   const pick = (id: unknown, secret: unknown): ClientConfig | null => {
     const clientId = typeof id === 'string' ? id.trim() : ''
     const clientSecret = typeof secret === 'string' ? secret.trim() : ''
     return isGoogleClientId(clientId) && clientSecret.length >= 8 ? { clientId, clientSecret } : null
   }
   if (env.RW_GOOGLE_CLIENT_ID || env.RW_GOOGLE_CLIENT_SECRET) return pick(env.RW_GOOGLE_CLIENT_ID, env.RW_GOOGLE_CLIENT_SECRET)
-  try {
-    const raw: { clientId?: unknown; clientSecret?: unknown } = JSON.parse(fs.readFileSync(path.join(appRoot, PUBLIC_CLIENT_FILE), 'utf8')) ?? {}
-    return pick(raw.clientId, raw.clientSecret)
-  } catch { return null }
+  for (const dir of [appRoot, ...also]) {
+    try {
+      const raw: { clientId?: unknown; clientSecret?: unknown } = JSON.parse(fs.readFileSync(path.join(dir, PUBLIC_CLIENT_FILE), 'utf8')) ?? {}
+      const found = pick(raw.clientId, raw.clientSecret)
+      if (found) return found
+    } catch { /* 이 자리에는 없음: 다음 자리를 본다 */ }
+  }
+  return null
 }
 const EXPIRED = () => tx('구글 연결이 끊겼습니다(로그인이 만료됨). 계정에서 다시 연결해 주세요.', 'The Google connection expired. Connect again on the Account page.')
 

@@ -184,6 +184,22 @@ describe('공용 구글 클라이언트', () => {
     expect(publicGoogleClient(appRoot, {})).toBeNull()
   })
 
+  it('앱 폴더에 없으면 더 준 자리(설정 폴더)에서 찾고, 앱 폴더의 것이 먼저이며, 앱 폴더의 것이 틀리면 설정 폴더의 것을 쓴다 (앱 폴더를 옮긴 맥, 12/1)', () => {
+    const appRoot = path.join(tmp, 'moved-app')
+    const config = path.join(tmp, 'moved-config')
+    for (const d of [appRoot, config]) fs.mkdirSync(d, { recursive: true })
+    expect(publicGoogleClient(appRoot, {}, [config])).toBeNull()
+    fs.writeFileSync(path.join(config, PUBLIC_CLIENT_FILE), JSON.stringify(OWN))
+    expect(publicGoogleClient(appRoot, {}, [config])).toEqual(OWN)
+    // 더 준 자리가 없으면(설치판) 설정 폴더는 보지 않는다
+    expect(publicGoogleClient(appRoot, {})).toBeNull()
+    fs.writeFileSync(path.join(appRoot, PUBLIC_CLIENT_FILE), JSON.stringify(BUILT_IN))
+    expect(publicGoogleClient(appRoot, {}, [config])).toEqual(BUILT_IN)
+    fs.writeFileSync(path.join(appRoot, PUBLIC_CLIENT_FILE), '{ broken')
+    expect(publicGoogleClient(appRoot, {}, [config])).toEqual(OWN)
+    expect(publicGoogleClient(appRoot, {}, [path.join(tmp, 'no-such-folder')])).toBeNull()
+  })
+
   /** 토큰 요청에 쓴 client_id를 적어 두는 가짜 구글 */
   const setup = (name: string) => {
     const configDir = path.join(tmp, name)

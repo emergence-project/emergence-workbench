@@ -9,7 +9,7 @@
 
 ## 반영 흐름
 
-`claude/...`·`codex/...` 브랜치 → PR → CI 초록 → 합치기. 작업 중 확인은 개발용 예제 모드(`pnpm dev`, :5173)에서 한다. 실사용 앱이 이 폴더에서 돌면 합친 뒤 `main`으로 돌아와 `pnpm service:restart`.
+`claude/...`·`codex/...` 브랜치 → PR → CI 초록 → 합치기. 작업 중 확인은 개발용 예제 모드(`pnpm dev`, :5173)에서 한다. 실사용 앱이 이 폴더에서 돌면 합친 뒤 `main`으로 돌아와 `pnpm service:restart`. 실사용 앱을 따로 둔 앱 폴더(`~/.local/share/research-workspace/app`)에서 돌리는 맥이면(12/1, 이 폴더는 작업 폴더. `zsh scripts/service.sh where`가 서비스가 도는 폴더를 알린다) 합치기만 하면 앱이 10분 안에 스스로 받으니 다시 시작하지 않고, 앱 폴더의 파일은 고치지 않는다(`docs/mac-setup.ko.md` 「앱 폴더와 작업 폴더」).
 
 PR마다 GitHub Actions CI(`.github/workflows/ci.yml`: type-check·test·build)가 돈다. CI가 마지막 커밋에서 끝나 초록이면 에이전트가 합친다(도는 중에 합치지 않는다. 아래 고위험 영역은 브리핑 뒤 사용자 승인으로 합친다). main 푸시와 문서만 바뀐 PR에서는 돌지 않는다(Actions 분량을 아끼려고). Actions 분량이 바닥나 CI가 돌지 못하면, 클라우드 세션에서 `pnpm test`와 `pnpm type-check`가 통과하면 합친다. 화면을 바꾼 PR은 `pnpm shots`도 돌리고, TeX 검사가 걸리는 PR은 맥에서 확인한다 (2026-10-04 사용자 결정). 컴파일이 걸린 테스트는 TeX가 있어야 돌아서 `ci.yml`에서는 건너뛰고, 컴파일·원고·서식 파일이 바뀐 PR에서만 `.github/workflows/tex.yml`이 TeX를 깔아 돌린다(리눅스에는 맥 글꼴 이름을 나눔 글꼴로 흉내 낸다: `scripts/ci/mac-fonts.py`). zsh가 없는 클라우드 환경에서는 `scripts/remote` 테스트가 건너뛰어지고, CI는 zsh를 깔아 돌린다.
 

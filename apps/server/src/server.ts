@@ -237,7 +237,8 @@ const running = bundled ? null : (() => { try { return execFileSync('git', ['-C'
 const appRepo = process.env.RW_SANDBOX !== '1' && running ? { root: repoRoot, running, steps: macSteps() } : undefined
 // 구글 연결: 예제 모드는 가짜 구글(이번 주 일정 몇 개)에 미리 연결해 둔다. 실사용은 계정 화면에서 연결.
 // 설치판에 든 공용 클라이언트(google-public.json, 개발은 환경 변수 RW_GOOGLE_CLIENT_ID · _SECRET)가 있으면 단추 하나로 연결된다 (11/30)
-const builtInGoogle = publicGoogleClient(repoRoot)
+// 저장소에서 돌리는 맥은 설정 폴더에서도 찾는다: 앱 폴더를 옮겨도 읽히게 (12/1, google.ts). 설치판은 묶음에 든 것만 본다
+const builtInGoogle = publicGoogleClient(repoRoot, process.env, bundled ? [] : [configDir])
 let google: Google
 if (process.env.RW_SANDBOX === '1' && builtInGoogle) {
   // 예제 모드에 공용 클라이언트를 주면 공용 클라이언트가 든 앱을 처음 켠 모양(연결 전)을 본다: 그림용. 구글 대신 가짜 구글이 답한다

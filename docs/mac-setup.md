@@ -19,8 +19,8 @@ It does everything a working Mac needs, in order: Node 22 and pnpm (installed wi
 ```sh
 pnpm install
 pnpm service:install    # build the screen, register and start the service (once)
-pnpm service:restart    # rebuild and restart after the code changes
-pnpm service:status     # is it running
+pnpm service:restart    # rebuild and restart after the code changes (run it in the app folder)
+pnpm service:status     # is it running, and from which folder
 pnpm service:logs       # recent log (~/Library/Logs/research-workspace.log)
 pnpm service:uninstall  # remove the service (research files and settings stay)
 ```
@@ -28,6 +28,52 @@ pnpm service:uninstall  # remove the service (research files and settings stay)
 The update button in Settings does the same as `service:restart`: it fast-forwards to the new version on GitHub, rebuilds and restarts the service. It stops if the app folder has local commits.
 
 Automatic updates (2026-10-09): when running as the service, the app pulls new versions every 10 minutes and builds them into `apps/web/dist-next` (the served `dist` stays as is). It restarts only while idle: an open window has had no input for 5 minutes and nothing left to save, or no window is open and no write request came for 5 minutes. Running requests (compile, paper download, questions) postpone it. "New version · Restart" in the top bar restarts right away. When the server starts on the new commit it swaps `dist-next` in as `dist`. Local code edits on the Mac stop the pull.
+
+**App folder and work folder (12/1, issue #880).** The service runs the cloned repository folder (the app folder) as it is and updates itself every 10 minutes. Editing code in that same folder means one unsaved change stops the updates, and half-edited code becomes the app you use. On a Mac where you edit the code you can split the two.
+
+- **App folder**: the git clone the service runs from. Nobody edits it. The recommended place is `~/.local/share/research-workspace/app` (a hidden path without spaces).
+- **Work folder**: the development checkout where code is edited (for example `~/Github/emergence-workbench`). It is saved as `workFolder:` in this computer's `config.yaml` and edited with the pencil on the Work folder row in Settings › About this app. It is optional.
+
+With a work folder set, the central conversation and the app terminal (a terminal opened from the central or app-fixing screens) start there, and neighbouring repositories (other apps) are looked for next to it (after the app restarts). Without one, or when the folder is gone or is not a git repository, they start in the app folder and the row in Settings says why. The working copies of app-fixing conversations (`~/.config/research-workspace/agent-worktrees/`) are still made from the app folder's repository. A Mac that is not split (one folder that both runs and is edited) needs no change and behaves as before. An app installed from an installer has no work folder.
+
+Running `pnpm service:restart` in the work folder does not build that folder: it prints the app folder the service runs from and the command to restart it there (code in the work folder reaches the app once it is merged into main). To check work in progress, use `pnpm dev` in the work folder (sample mode, :5173).
+
+*Moving one Mac.* The app does not move itself; a person runs each line. Use it on one Mac for a few days before moving the others.
+
+```sh
+OLD=~/Github/emergence-workbench                 # where the app runs now (App folder in Settings › About this app, or zsh scripts/service.sh where)
+NEW=~/.local/share/research-workspace/app        # the new app folder (no spaces in the path)
+
+# 1. Check what is left in the old folder. Both must be empty: push what is left to a branch or discard it (your call)
+git -C "$OLD" status --short
+git -C "$OLD" log --oneline origin/main..HEAD
+
+# 2. Finish app-fixing conversations in progress: merge or close their pull requests in the app and close the conversations.
+#    No agent-worktrees line should remain below (those working copies belong to the old folder's repository)
+git -C "$OLD" worktree list
+
+# 3. Clone to the new path and move the file that is outside git
+mkdir -p "$(dirname "$NEW")"
+git clone "$(git -C "$OLD" remote get-url origin)" "$NEW"
+#    Only on a Mac that uses the shared Google client file: in the settings folder it is found wherever the app folder goes (the old place, the top of the app folder, is still read)
+[ -f "$OLD/google-public.json" ] && cp "$OLD/google-public.json" ~/.config/research-workspace/google-public.json
+
+# 4. Install from the new folder: the service (plist), the app icon and the Claude Code and Codex MCP registration now point at the new path
+cd "$NEW" && zsh scripts/install.sh
+
+# 5. Check
+zsh "$NEW/scripts/service.sh" where              # prints the new path
+```
+
+Last, in the app open Settings › About this app, check that App folder is the new path, and press the pencil on the Work folder row to enter the old folder (`~/Github/emergence-workbench`). The old folder is not deleted; it becomes the work folder. If the Claude desktop app was connected, connect it again in Settings › Agents › Connections (its settings file still has the old path). If you registered other services by hand, such as the iPad code-server, check the path in their plist too. On a Mac where no code is edited, leave the work folder empty.
+
+*Going back.* Run the installer in the old folder again and the service, icon and registration point at the old path. The new folder stays; delete it yourself if you do not need it.
+
+```sh
+cd "$OLD" && git switch main && git pull --ff-only && zsh scripts/install.sh
+```
+
+Then clear the work folder in Settings › About this app (otherwise the row says it is the app folder and the app starts in the app folder).
 
 **Tauri window (10/30).** When Rust (`cargo`, https://rustup.rs) is installed, the installer runs `zsh scripts/make-desktop.sh` (= `pnpm desktop:build`) to make the same app as a window of its own instead of Chrome (code in `desktop/`; on the Mac it uses the Safari engine). It is only the window: the server stays the service below, so agents and sync keep running when the window is closed. The window shows "Opening…" until the server answers and sends addresses outside the server (papers, GitHub links) to the default browser. It remembers its size, position and the last page you were on, and reopens there. The menu is the standard Mac menu (Edit with copy and paste, and so on) plus Settings… (⌘,), Check for updates… (Settings › Sync), Reload (⌘R) and Home (⇧⌘H). The first build takes a few minutes. Without Rust, or with `--no-desktop`, it makes the launcher below.
 

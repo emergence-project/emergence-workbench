@@ -1,7 +1,8 @@
 #!/bin/zsh
 # 맥에 앱을 설치한다: 받은 앱 폴더에서 한 번 실행하면 이 컴퓨터에서 쓸 준비를 모두 마친다.
 #   zsh scripts/install.sh            (또는 pnpm mac:install)
-# 하는 일 (몇 번을 다시 실행해도 된다. 이미 된 것은 건너뛰고, 앱 폴더를 옮겼으면 새 경로로 고친다):
+# 하는 일 (몇 번을 다시 실행해도 된다. 이미 된 것은 건너뛰고, 앱 폴더를 옮겼으면 새 경로로 고친다:
+# 새 폴더에서 실행하면 서비스 · 앱 아이콘 · 에이전트 등록이 그 폴더를 가리킨다. 옛 폴더와 파일은 건드리지 않는다. docs/mac-setup.ko.md 「앱 폴더와 작업 폴더」):
 #   1. 준비물: Node 22 · pnpm (Homebrew가 있으면 없는 것을 깐다)
 #   2. 의존성 (pnpm install)
 #   3. 백그라운드 서비스 (scripts/service.sh install: 로그인하면 켜지고 자동 업데이트를 받는다)
@@ -12,7 +13,7 @@
 set -e
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$HOME/Applications/Emergence Workbench.app"
-DOCK=1 AGENTS=1 DESKTOP=1
+DOCK=1 AGENTS=1 DESKTOP=1 MOVED=""
 for a in "$@"; do
   case "$a" in
     --no-dock) DOCK=0 ;;
@@ -45,14 +46,19 @@ echo "node $(node -v) · pnpm $(pnpm -v)"
 step "2. 의존성"
 (cd "$REPO" && pnpm install --frozen-lockfile)
 
-# 3. 서비스: 이미 있으면 다시 시작만 (install은 plist를 이 폴더 경로로 다시 쓴다)
+# 3. 서비스: 이미 이 폴더로 등록돼 있으면 다시 시작만. 다른 폴더로 등록돼 있으면(앱 폴더를 옮김) plist를 이 폴더 경로로 다시 쓴다
 step "3. 백그라운드 서비스"
-PLIST="$HOME/Library/LaunchAgents/com.research-workspace.app.plist"
-if [ -f "$PLIST" ] && grep -qF "$REPO/scripts/serve.sh" "$PLIST"; then
+WAS="$(zsh "$REPO/scripts/service.sh" where)"
+if [ -n "$WAS" ] && [ -d "$WAS" ] && [ "$(cd "$WAS" && pwd -P)" = "$(cd "$REPO" && pwd -P)" ]; then
   zsh "$REPO/scripts/service.sh" restart; DONE+=("서비스 다시 시작")
+elif [ -n "$WAS" ]; then
+  zsh "$REPO/scripts/service.sh" install; DONE+=("서비스를 이 폴더로 옮김 (전: $WAS)")
+  MOVED="$WAS"
 else
   zsh "$REPO/scripts/service.sh" install; DONE+=("서비스 등록")
 fi
+# 앱 폴더 경로에 빈칸이 있으면 알린다 (에이전트 등록 명령 · LaTeX 경로가 빈칸에서 깨지기 쉽다)
+[[ "$REPO" == *" "* ]] && WARN+=("앱 폴더 경로에 빈칸이 있습니다: 빈칸 없는 경로(예: ~/.local/share/research-workspace/app)를 권합니다")
 
 # 4. 앱: Rust가 있으면 Tauri 창, 아니면 크롬 전용 창을 여는 실행기
 step "4. 앱"
@@ -124,4 +130,9 @@ for d in $SKIP; do echo "  – $d"; done
 for d in $WARN; do echo "  ! $d"; done
 echo "남은 준비(GitHub 로그인 · 커밋 이름 · 첫 프로젝트)는 앱의 설정 › 계정 › 시작 준비에 있습니다."
 echo "에이전트는 새로 연 세션부터 이 앱을 부릅니다."
+if [ -n "$MOVED" ]; then
+  echo "앱 폴더가 바뀌었습니다: $MOVED → $REPO"
+  echo "  옛 폴더는 지우지 않았습니다. 거기서 코드를 고친다면 설정 › 앱 기본정보의 작업 폴더에 그 경로를 적으세요."
+  echo "  Claude 앱(데스크톱)을 연결해 두었다면 설정 › 에이전트 › 연결에서 다시 연결하세요. 차례: docs/mac-setup.ko.md 「앱 폴더와 작업 폴더」"
+fi
 open "$APP"

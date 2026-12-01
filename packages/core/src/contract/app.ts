@@ -88,6 +88,25 @@ export const AppInfoReply = z.union([
   z.object({ enabled: z.literal(true), info: AppInfo }).strict(),
 ])
 
+// ---------- 앱 폴더와 작업 폴더 (routes/appFolders.ts · workFolder.ts, 12/1 이슈 #880) ----------
+/** 적어 둔 작업 폴더를 쓸 수 없는 까닭: 없어짐 · git 저장소가 아님 · 앱 폴더이거나 그 안 */
+export const WorkFolderWhy = z.enum(['missing', 'not-repo', 'in-app'])
+/**
+ * GET /app/folders: 앱 폴더(서버가 도는 clone)와 이 컴퓨터의 작업 폴더(개발용 checkout, config.yaml workFolder).
+ * 앱 저장소 없이 도는 설치판은 app · work · start가 모두 null이고 고칠 수 없다. 예제 모드는 지어낸 앱 폴더를 보인다
+ */
+export const AppFolders = z.object({
+  app: z.string().nullable(),
+  /** 적어 둔 작업 폴더. ok가 아니면 까닭(reason)과 함께 앱 폴더로 물러선다 */
+  work: z.object({ path: z.string(), ok: z.boolean(), why: WorkFolderWhy.optional(), reason: z.string().optional() }).strict().nullable(),
+  /** 중앙 대화 · 앱 터미널이 시작하는 폴더 */
+  start: z.string().nullable(),
+  /** 작업 폴더를 여기서 고칠 수 있나 */
+  editable: z.boolean(),
+}).strict()
+/** PUT /app/folders/work: 작업 폴더의 절대 경로(~로 시작해도 됨). 빈 글이면 지운다 */
+export const WorkFolderBody = z.object({ path: z.string().max(1024) }).strict()
+
 /** POST /app/update: 받고 빌드한 결과. 다시 시작까지 했으면 restarting */
 /** swapped: 화면만 바뀐 새 버전이라 서버를 다시 켜지 않고 화면을 바꿔 끼웠다 (열린 창은 새로 고치면 된다) */
 export const AppUpdateResult = z.object({ status: AppStatus, restarting: z.boolean(), message: z.string(), swapped: z.boolean().optional() }).strict()
@@ -139,6 +158,9 @@ export type NewRelease = z.infer<typeof NewRelease>
 export type AppHistoryItem = z.infer<typeof AppHistoryItem>
 export type AppInfo = z.infer<typeof AppInfo>
 export type AppInfoReply = z.infer<typeof AppInfoReply>
+export type WorkFolderWhy = z.infer<typeof WorkFolderWhy>
+export type AppFolders = z.infer<typeof AppFolders>
+export type WorkFolderBody = z.infer<typeof WorkFolderBody>
 export type AppUpdateResult = z.infer<typeof AppUpdateResult>
 export type AppRestartBody = z.infer<typeof AppRestartBody>
 export type AppRestarted = z.infer<typeof AppRestarted>
