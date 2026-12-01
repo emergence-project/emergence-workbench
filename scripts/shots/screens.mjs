@@ -124,6 +124,8 @@ export const DEFAULT_SCREENS = [
   // Codex 검토 카드 (11/9): 끝난 대화에 붙은 검토 (shots.mjs가 검토를 부른다).
   // 앞 화면(agent-terminal)과 주소가 같아 터미널 칸이 남으므로 「이 대화」 칸으로 돌아오고, 카드가 보이게 내린다 (shots.mjs)
   ['agent-review', '#/agent/{done}', '검토 카드', '이 대화 칸 버튼'],
+  // 답한 계획 · 허락 카드 (12/1 「카드 통일」 가-2a): 카드 틀의 접힌 한 줄(.is-line). 끝난 대화 위쪽의 답한 카드가 보이게 내린다 (shots.mjs)
+  ['agent-ask-done', '#/agent/{done}', '.ac-card.done'],
   // 확인하지 않은 대화 (11/16 피드백): 본 기록을 비우고 계획 대화를 열어, 끝난 두 대화의 줄 앞 주황 점 · 「내 차례 3」 · 레일 배지 (shots.mjs가 비운다)
   ['agent-unseen', '#/agent/{chat}', '대화 목록'],
   // 보관함을 연 사이드바 (11/19 피드백 09:23): 맨 아래 상자 아이콘이 눌린 모양, 위는 「보관함 n」 제목만 (shots.mjs가 끝난 대화 하나를 보관했다가 되돌린다)

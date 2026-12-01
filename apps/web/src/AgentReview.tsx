@@ -12,6 +12,8 @@ import { MoreMenu, type MoreItem } from './MoreMenu'
 import { t } from './i18n'
 import { qk } from './queries'
 import { store } from './store'
+import { CardAct, CardActions, CardLabel, cardClass } from './Card'
+import { AgentTag } from './NameTag'
 
 type Review = Extract<ChatItem, { kind: 'review' }>
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -120,32 +122,45 @@ export function ReviewPane({ chat, onError }: { chat: Chat; onError(m: string): 
   )
 }
 
-/** 대화 안의 검토 카드: 검토한 에이전트 로고 · 무엇을 봤는지 · 고칠 것 / 볼 것 · 「Claude에게 넘기기」 · 「다시 검토」 */
+/**
+ * 대화 안의 검토 카드 (12/1 「카드 통일」 가-2a, Card.tsx의 카드 틀): 테두리는 검토한 에이전트 색(data-agent).
+ * 상단줄 [로고 + 이름][검토][덧붙임: 고친 n곳 · 요청] … [넘기기 아이콘][⋯(다시 검토)], 본문줄 고칠 것 / 볼 것, 하단줄 걸린 시간 · 안내 글.
+ * 넘기기는 지금처럼 검토 글을 이 대화의 입력란에 넣는다(받을 대화 고르기는 다음 묶음)
+ */
 export function ReviewCard({ chat, it, onPass, onError }: { chat: Chat; it: Review; onPass?(text: string): void; onError(m: string): void }) {
   const { run } = useRun(chat, onError)
   const pending = it.text === undefined && !it.error
   const name = AGENT_NAME[it.by]
   // 검토자마다 마지막 카드에만 넘기기 · 다시 검토 (여럿이 동시에 검토하면 카드가 검토자마다 하나씩)
   const last = [...chat.items].reverse().find((i) => i.kind === 'review' && i.by === it.by) === it
+  const lines = it.text ? reviewLines(it.text) : []
+  const text = it.text
+  const pass = !pending && last && !!text && !!onPass && !lines.every((l) => l.level === 'none')
+  const by = it.by
+  const again = !pending && last && isReviewer(by)
+  const saw = it.edits ? t(`고친 ${it.edits}곳 · 요청 · 마지막 답을 봄`, `${it.edits} change${it.edits > 1 ? 's' : ''} · request · latest answer`) : t('요청 · 마지막 답을 봄', 'request · latest answer')
   return (
-    <li className={`ac-review ${it.by}`} data-ui="검토 카드" title={new Date(it.at).toLocaleString()}>
-      <div className="ac-review-top">
-        <AgentChip agent={it.by} /><span className="ac-review-name">{t('검토', 'review')}</span>
-        <span className="muted">{it.edits ? t(`고친 ${it.edits}곳 · 요청 · 마지막 답을 봄`, `${it.edits} change${it.edits > 1 ? 's' : ''} · request · latest answer`) : t('요청 · 마지막 답을 봄', 'request · latest answer')}{it.auto && t(' · 자동', ' · automatic')}</span>
-        {it.seconds !== undefined && <span className="muted ac-review-time">{t(`${it.seconds}초`, `${it.seconds}s`)}</span>}
+    <li className={cardClass({ className: `ac-review ${it.by}` })} data-agent={it.by} data-ui="검토 카드" title={new Date(it.at).toLocaleString()}>
+      <div className="kcard-top">
+        <AgentTag by={it.by} />
+        <CardLabel>{t('검토', 'Review')}</CardLabel>
+        <span className="kcard-m" title={saw}>{it.edits ? t(`고친 ${it.edits}곳 · 요청`, `${it.edits} change${it.edits > 1 ? 's' : ''} · request`) : t('요청', 'request')}{it.auto && t(' · 자동', ' · automatic')}</span>
+        {(pass || again) && <CardActions>
+          {pass && text && onPass && <CardAct icon={Icon.send} label={t('Claude에게 넘기기', 'Pass to Claude')} tip={t('Claude에게 넘기기: 검토 글을 입력란에 넣습니다', 'Pass to Claude: puts the review into the input')} data-ui="Claude에게 넘기기" onClick={() => onPass(passText(text, name))} />}
+          {again && isReviewer(by) && <MoreMenu small items={[{ label: t('다시 검토', 'Review again'), ui: '다시 검토', onClick: () => void run([by]) }]} />}
+        </CardActions>}
       </div>
-      {pending ? <div className="muted">{t(`${name}가 읽는 중…`, `${name} is reading…`)}</div>
-        : it.error ? <div className="error-text">! {it.error}</div>
-        : <ol className="ac-review-list">{reviewLines(it.text ?? '').map((l, i) => (
-          <li key={i} className={l.level}>{l.level === 'fix' && <span className="ac-review-lv fix">{t('고칠 것', 'Fix')}</span>}{l.level === 'look' && <span className="ac-review-lv">{t('볼 것', 'Check')}</span>}{l.text}</li>
-        ))}</ol>}
-      {!pending && last && (
-        <div className="ac-review-act">
-          {it.text && onPass && !reviewLines(it.text).every((l) => l.level === 'none') && <button className="btn sm primary" data-ui="Claude에게 넘기기" onClick={() => onPass(passText(it.text!, name))}>{t('Claude에게 넘기기', 'Pass to Claude')}</button>}
-          <button className="btn sm" data-ui="다시 검토" onClick={() => { if (isReviewer(it.by)) void run([it.by]) }}>{t('다시 검토', 'Review again')}</button>
-          <span className="muted ac-hint">{t('넘기기 전에는 Claude가 보지 않음', 'Claude does not see it until you pass it')}</span>
-        </div>
-      )}
+      <div className="kcard-body">
+        {pending ? <div className="muted">{t(`${name}가 읽는 중…`, `${name} is reading…`)}</div>
+          : it.error ? <div className="error-text">! {it.error}</div>
+          : <ol className="ac-review-list">{lines.map((l, i) => (
+            <li key={i} className={l.level}>{l.level === 'fix' && <span className="ac-review-lv fix">{t('고칠 것', 'Fix')}</span>}{l.level === 'look' && <span className="ac-review-lv">{t('볼 것', 'Check')}</span>}{l.text}</li>
+          ))}</ol>}
+      </div>
+      {(it.seconds !== undefined || pass) && <div className="kcard-bot">
+        {it.seconds !== undefined && <span className="kcard-when">{t(`${it.seconds}초`, `${it.seconds}s`)}</span>}
+        {pass && <span>{t('넘기기 전에는 Claude가 보지 않음', 'Claude does not see it until you pass it')}</span>}
+      </div>}
     </li>
   )
 }

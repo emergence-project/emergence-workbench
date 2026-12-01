@@ -29,7 +29,7 @@ export const COLOR_ROWS_KO: ColorRow[] = [
   { token: '--banner-bg', color: '노랑', name: '예제 모드', meaning: '개발용 예제 연구를 보고 있음', where: '맨 위 배너' },
 ]
 
-export const SYMBOL_GROUPS_KO = (g: { icons: Record<'pencil' | 'trash' | 'play' | 'share' | 'update' | 'comment' | 'approve' | 'sendBack' | 'memo' | 'feedback' | 'panelLeft' | 'more' | 'reopen' | 'search' | 'server' | 'plus' | 'x' | 'up' | 'down' | 'todo' | 'ask' | 'send' | 'spark' | 'star' | 'check' | 'unchecked' | 'flag' | 'swap' | 'compose' | 'widen' | 'external', ReactNode>; logo: ReactNode }): { title: string; note: string; rows: SymbolRow[] }[] => [
+export const SYMBOL_GROUPS_KO = (g: { icons: Record<'pencil' | 'trash' | 'play' | 'share' | 'update' | 'comment' | 'approve' | 'memo' | 'feedback' | 'panelLeft' | 'more' | 'reopen' | 'search' | 'server' | 'plus' | 'x' | 'up' | 'down' | 'todo' | 'ask' | 'send' | 'spark' | 'star' | 'check' | 'unchecked' | 'flag' | 'swap' | 'compose' | 'widen' | 'external', ReactNode>; logo: ReactNode }): { title: string; note: string; rows: SymbolRow[] }[] => [
   {
     title: '행동', note: '늘 무채색입니다. 한 행동에 이름 하나·기호 하나.',
     rows: [
@@ -57,8 +57,7 @@ export const SYMBOL_GROUPS_KO = (g: { icons: Record<'pencil' | 'trash' | 'play' 
       { mark: g.icons.widen, name: '넓게 보기', meaning: '좁은 칸에서 보던 것을 앱 안의 넓은 화면으로 열기. 앱 안에서 가는 곳은 보통 대상 이름을 누릅니다', where: '오른쪽 사이드바의 에이전트 대화 · 기록 칸 머리줄, 대화의 고친 곳 (11/30)' },
       { mark: g.icons.external, name: '앱 밖으로', meaning: '브라우저나 다른 앱에서 열기 (상자 밖으로 나가는 화살표). 앱 안에서 가는 곳에는 쓰지 않습니다', where: '대화 기본정보의 PR 옆, 웹 주소 링크 끝 (11/30)' },
       { mark: g.icons.approve, name: '승인', meaning: '결과가 맞음', where: '기록 화면의 지시 카드 상단줄 오른쪽 (의견 보내기 다음)' },
-      { mark: g.icons.comment, name: '의견 보내기', meaning: '결과 · 제안을 그대로 받지 않고 고칠 것 · 물을 것을 적어 돌려보냄 (12/1, 판단 카드의 행동 쌍 「의견 보내기 · 승인」)', where: '기록 화면의 지시 카드 상단줄 오른쪽' },
-      { mark: g.icons.sendBack, name: '반려', meaning: '맞지 않아 다시 하도록 돌려보냄 (지우지 않음). 지시 카드에서는 12/1부터 「의견 보내기」', where: '작업 보고서 머리줄, 폰의 판단 카드' },
+      { mark: g.icons.comment, name: '의견 보내기', meaning: '결과 · 제안을 그대로 받지 않고 고칠 것 · 물을 것을 적어 돌려보냄 (12/1, 판단 카드의 행동 쌍 「의견 보내기 · 승인」)', where: '기록 화면의 지시 카드 상단줄 오른쪽, 작업 보고서 머리줄, 폰의 판단 카드 (12/1 전 이름 「반려」, 되돌림 화살표)' },
       { mark: <><span className="star-ico on">{g.icons.star}</span> <span className="star-ico">{g.icons.star}</span></>, name: '즐겨찾기', meaning: '먼저 보이게 하기 (찬 별) / 풀기 (빈 별)', where: '카드, 주제, 사람' },
     ],
   },
@@ -99,7 +98,7 @@ export const COLOR_ROWS_EN: ColorRow[] = [
   { token: '--banner-bg', color: 'Yellow', name: 'Sample mode', meaning: 'You are looking at the sample research for development', where: 'Banner at the very top' },
 ]
 
-export const SYMBOL_GROUPS_EN = (g: { icons: Record<'pencil' | 'trash' | 'play' | 'share' | 'update' | 'comment' | 'approve' | 'sendBack' | 'memo' | 'feedback' | 'panelLeft' | 'more' | 'reopen' | 'search' | 'server' | 'plus' | 'x' | 'up' | 'down' | 'todo' | 'ask' | 'send' | 'spark' | 'star' | 'check' | 'unchecked' | 'flag' | 'swap' | 'compose' | 'widen' | 'external', ReactNode>; logo: ReactNode }): { title: string; note: string; rows: SymbolRow[] }[] => [
+export const SYMBOL_GROUPS_EN = (g: { icons: Record<'pencil' | 'trash' | 'play' | 'share' | 'update' | 'comment' | 'approve' | 'memo' | 'feedback' | 'panelLeft' | 'more' | 'reopen' | 'search' | 'server' | 'plus' | 'x' | 'up' | 'down' | 'todo' | 'ask' | 'send' | 'spark' | 'star' | 'check' | 'unchecked' | 'flag' | 'swap' | 'compose' | 'widen' | 'external', ReactNode>; logo: ReactNode }): { title: string; note: string; rows: SymbolRow[] }[] => [
   {
     title: 'Actions', note: 'Always neutral. One name and one symbol per action.',
     rows: [
@@ -127,8 +126,7 @@ export const SYMBOL_GROUPS_EN = (g: { icons: Record<'pencil' | 'trash' | 'play' 
       { mark: g.icons.widen, name: 'Open wide', meaning: 'Open what a narrow pane shows on a wider screen inside the app. To go somewhere inside the app you usually click its name', where: 'Header of the agent conversation and Records panes in the right sidebar, a conversation\'s edits (11/30)' },
       { mark: g.icons.external, name: 'Leave the app', meaning: 'Open in the browser or another app (an arrow leaving a box). Never used for places inside the app', where: 'Next to the PR in a conversation\'s basic info, at the end of web links (11/30)' },
       { mark: g.icons.approve, name: 'Approve', meaning: 'The result is right', where: 'Top row of instruction cards in Records (after Send comment)' },
-      { mark: g.icons.comment, name: 'Send comment', meaning: 'Do not take the result or proposal as is: write what to change or ask and send it back (12/1, the pair "Send comment · Approve" on decision cards)', where: 'Top row of instruction cards in Records' },
-      { mark: g.icons.sendBack, name: 'Revise', meaning: 'Not right; send it back to be done again (not deleted). On instruction cards it is "Send comment" since 12/1', where: 'Header of a task report, decision cards on the phone' },
+      { mark: g.icons.comment, name: 'Send comment', meaning: 'Do not take the result or proposal as is: write what to change or ask and send it back (12/1, the pair "Send comment · Approve" on decision cards)', where: 'Top row of instruction cards in Records, header of a task report, decision cards on the phone (before 12/1 "Revise" with a back arrow)' },
       { mark: <><span className="star-ico on">{g.icons.star}</span> <span className="star-ico">{g.icons.star}</span></>, name: 'Favorite', meaning: 'Show first (filled star) / unset (empty star)', where: 'Cards, topics, people' },
     ],
   },

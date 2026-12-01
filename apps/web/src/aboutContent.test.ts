@@ -12,7 +12,7 @@ const shape = (parts: AboutPart[]) => parts.map((p) => ({
   left: p.left?.length ?? 0,
   sections: (p.sections ?? []).map((s) => ({ id: s.id, figure: !!s.figure, items: s.items.length, ask: !!s.ask, keep: s.keep?.length ?? 0, decisions: s.decisions?.length ?? 0, summary: !!s.summary })),
 }))
-const icons = Object.fromEntries(['pencil', 'trash', 'play', 'download', 'comment', 'approve', 'sendBack', 'memo', 'feedback', 'panelLeft', 'more', 'reopen', 'search'].map((k) => [k, k])) as Parameters<typeof SYMBOL_GROUPS_KO>[0]['icons']
+const icons = Object.fromEntries(['pencil', 'trash', 'play', 'download', 'comment', 'approve', 'memo', 'feedback', 'panelLeft', 'more', 'reopen', 'search'].map((k) => [k, k])) as Parameters<typeof SYMBOL_GROUPS_KO>[0]['icons']
 
 describe('소개 두 언어', () => {
   it('쪽 · 절 · 항목 · 물음이 같은 자리에 있다', () => {
