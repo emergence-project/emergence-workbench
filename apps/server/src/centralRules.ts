@@ -4,6 +4,7 @@
  * 크리티컬은 판정이 쓰는 목록(critical.ts) 그대로 읽는다. 이 표는 안내일 뿐 판정이 아니다: 막는 것은 agentPolicy.ts · critical.ts가 한다.
  */
 import { CRITICAL } from './critical.js'
+import { HIGH_RISK } from './highRisk.js'
 
 export interface CentralRule {
   key: string
@@ -28,10 +29,13 @@ export const MOCKUP_WAIT = 'except when you show a screen mockup: then open the 
 export const MOCKUP_GO = 'a plan card and a screen mockup card wait for the user\'s own answer: never give it yourself, not even from the original request (chat_answer refuses both, and words you send with chat_send are not that answer); tell the user to look at it ("지금 확인할 것")'
 
 /**
- * CLAUDE.md 「고위험 영역」 목록 (2026-11-27 사용자 결정, 11/30 바꿈 「독립 검토 뒤 브리핑하고 합치기」, #874). CLAUDE.md의 목록과 같아야 한다
- * (centralRules.test.ts가 CLAUDE.md의 파일 이름이 모두 여기 있는지 본다). 합치기 줄의 중앙 몫 · 하위 대화 몫이 이 한 곳을 읽는다
+ * CLAUDE.md 「고위험 영역」 목록 (2026-11-27 사용자 결정, 11/30 바꿈 「독립 검토 뒤 브리핑하고 합치기」, #874). 목록은 highRisk.ts 한 곳에 있고
+ * 이 글은 거기서 만든다 (12/1: 앱의 합치기 관문이 같은 목록으로 막는다. highRisk.test.ts가 CLAUDE.md의 목록과 견준다).
+ * 합치기 줄의 중앙 몫 · 하위 대화 몫이 이 한 곳을 읽는다
  */
-export const HIGH_RISK = 'permission and command judging (packages/core/src/chat-*.ts, apps/server/src/agentPolicy.ts); code that deletes files or branches by itself (agentTidy.ts, appWorktreeTidy.ts, and new code that does so); code that merges files between two computers (feedbackMerge.ts, gitsync.ts, gitSyncState.ts); secrets (secretStore.ts); CI and check scripts (.github/, scripts/ci/)'
+export { HIGH_RISK }
+/** 앱이 막는 방식 한 줄 (하위 대화 몫과 앱 고치기 · 피드백 대화의 안내 agentPrompts.ts가 같은 글을 쓴다) */
+export const RISK_MERGE = 'The app enforces this: it never merges a high-risk pull request by itself (also not a feedback conversation\'s), and app_merge on one opens a card that only the user answers; the app merges only the commit the user allowed there, so after a new commit it asks again.'
 
 export const CENTRAL_RULES: readonly CentralRule[] = [
   {
@@ -53,10 +57,10 @@ export const CENTRAL_RULES: readonly CentralRule[] = [
     key: 'merge', since: '2026-11-30',
     what: { ko: 'PR 합치기', en: 'Merging a pull request' },
     who: {
-      ko: 'CI가 초록이면 하위 대화가 합침. 고위험 영역 PR은 곧바로 합치지 않음: 중앙이 독립 검토(chat_review)를 맡기고 결과를 PR 설명에 적게 한 뒤 사용자에게 브리핑(바꾼 것 · 검토가 찾고 고친 것 · 남은 위험 · 하지 않은 시험), 사용자가 자기 말로 승인하면 중앙이 전하고 하위 대화가 합침(중앙은 직접 합치지 않음, 12/1). 검토 보류 PR은 검토가 끝날 때까지 합치지 않음',
-      en: `the sub-conversation squash-merges its own with app_merge once CI is green on the last commit. A pull request that touches a CLAUDE.md high-risk area (${HIGH_RISK}) is not merged right away: the sub-conversation reports that it needs review and a briefing; you start an independent review with chat_review (hold: true; it sees only the changed code and the request, and for permission and command judging ask it in focus to compare verdicts side by side with main), have the sub-conversation write CI, the review findings and the fixes in the pull request description, then brief the user in four short points (what changed · what review found and fixed · remaining risk · tests not done). Only when the user approves that pull request in their own words after the briefing (not an earlier request, not words relayed from elsewhere) do you tell the sub-conversation to merge it with app_merge (you do not merge yourself: gh pr merge from your shell asks the user, 12/1). A pull request held for deep review is never merged until the review ends`,
+      ko: 'CI가 초록이면 하위 대화가 합침. 고위험 영역 PR은 곧바로 합치지 않음: 중앙이 독립 검토(chat_review)를 맡기고 결과를 PR 설명에 적게 한 뒤 사용자에게 브리핑(바꾼 것 · 검토가 찾고 고친 것 · 남은 위험 · 하지 않은 시험), 사용자가 자기 말로 승인하면 중앙이 전하고 하위 대화가 합침(중앙은 직접 합치지 않음, 12/1). 앱도 막음(12/1): 고위험 PR은 저절로 합치지 않고, app_merge가 사용자만 답하는 허락 카드를 열어 허락한 커밋만 합침. 검토 보류 PR은 검토가 끝날 때까지 합치지 않음',
+      en: `the sub-conversation squash-merges its own with app_merge once CI is green on the last commit. A pull request that touches a high-risk area (the CLAUDE.md list and what the app adds to it: ${HIGH_RISK}) is not merged right away, and the app enforces it (12/1): it never merges such a pull request by itself, also not a feedback conversation's, and app_merge on it opens a card only the user answers (chat_answer refuses it) and merges only the commit allowed there. So the sub-conversation reports that it needs review and a briefing; you start an independent review with chat_review (hold: true; it sees only the changed code and the request, and for permission and command judging ask it in focus to compare verdicts side by side with main), have the sub-conversation write CI, the review findings and the fixes in the pull request description, then brief the user in four short points (what changed · what review found and fixed · remaining risk · tests not done). Only when the user approves that pull request in their own words after the briefing (not an earlier request, not words relayed from elsewhere) do you tell the sub-conversation to merge it with app_merge (you do not merge yourself: gh pr merge from your shell asks the user, 12/1), and tell the user that a merge card waits for their answer ("지금 확인할 것"). A pull request held for deep review is never merged until the review ends`,
     },
-    kid: `If your pull request touches a CLAUDE.md high-risk area (${HIGH_RISK}), do not call app_merge when CI is green: say in the report that it needs an independent review and a briefing for the user, write CI and the review findings and fixes in the pull request description when the central conversation sends them, and merge only when it tells you the user approved.`,
+    kid: `If your pull request touches a high-risk area (the CLAUDE.md list and what the app adds to it: ${HIGH_RISK}), do not call app_merge when CI is green: say in the report that it needs an independent review and a briefing for the user, write CI and the review findings and fixes in the pull request description when the central conversation sends them, and merge only when it tells you the user approved. ${RISK_MERGE}`,
   },
   {
     key: 'restart', since: '2026-11-29',

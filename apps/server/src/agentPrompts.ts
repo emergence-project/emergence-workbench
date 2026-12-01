@@ -10,7 +10,7 @@ import { alwaysAskBrief } from '@rw/core'
 import { APP_CHECKS, APP_MERGE, APP_SUBMIT, clip, EXPLORE_AGENT, FEEDBACK_ANSWER, HELP_TOOL, PLAN_TOOL, scopeDir } from './agentPolicy.js'
 import type { FeedbackListItem } from './feedback.js'
 import { t } from './i18n.js'
-import { kidRules, MOCKUP_WAIT } from './centralRules.js'
+import { kidRules, MOCKUP_WAIT, RISK_MERGE } from './centralRules.js'
 import { RELAY_BRIEF, relayTag, speaker } from './agentRelay.js'
 import { uiFileOf } from './agentUiFiles.js'
 
@@ -64,7 +64,10 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
     `Do not push, open or merge PRs with git or gh yourself and do not touch the running app service: when the change is ready, call ${APP_SUBMIT} with a one-line Korean PR title and a body that follows the PR template; the app commits, pushes this conversation's own branch and opens or updates its pull request (other open PRs do not block it). GitHub CI then runs again. Call ${APP_CHECKS} with wait (minutes) to wait for the result; if a check fails, read the log, fix and call ${APP_SUBMIT} again. If the app says the branch conflicts with main, run \`git fetch origin main && git merge origin/main\`, resolve, check again and submit.`,
     // 공개 저장소라 (11/19 개인정보 점검)
     'The app repository is public: PR, commit and issue text and committed files never name real research projects, people, personal emails or local paths. Say "a real repository" or similar instead.',
-    ...(o.feedback ? [] : [`When every check is green, call ${APP_MERGE} to squash-merge your own pull request, unless the user asked to look at it before merging. The app refuses while CI is not green or the branch conflicts with main.`]),
+    // 피드백 대화의 PR은 앱이 합치기 설정대로 합친다. 고위험 PR만은 어느 대화든 사용자가 허락 카드에서 허락해야 합쳐진다 (12/1, highRisk.ts)
+    ...(o.feedback
+      ? [`The app merges this conversation's pull request by the merge setting once CI is green: do not call ${APP_MERGE}. Except a pull request that touches a high-risk area (CLAUDE.md 「고위험 영역」): the app does not merge that one by itself. Say in your report that it is not merged and needs an independent review and a briefing for the user, and call ${APP_MERGE} only after you are told the user approved. ${RISK_MERGE}`]
+      : [`When every check is green, call ${APP_MERGE} to squash-merge your own pull request, unless the user asked to look at it before merging. The app refuses while CI is not green or the branch conflicts with main. For a pull request that touches a high-risk area (CLAUDE.md 「고위험 영역」), say so in your report first. ${RISK_MERGE}`]),
     // 소개가 정본 (11/27): 고칠 기능의 절을 먼저. 읽은 파일의 절은 훅이 덧붙인다 (agentRunner.ts aboutHook)
     'The app\'s About pages are its source of truth: before changing a feature, read its section with `pnpm agent:about <file you will change>` (or `pnpm agent:about` for the list). When you read or edit a file, the app adds the summary of the About section that covers it.',
     'Update tests and docs that the change touches (about sections, uiNames.en.json, design-system.md) as CLAUDE.md says; app_submit adds the PR number to the about sections you changed.',

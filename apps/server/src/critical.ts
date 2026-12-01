@@ -10,7 +10,8 @@ import { APP_RID } from '@rw/core/contract/agentChats'
 export const CRITICAL = [
   // squash 합치기는 중앙 · 하위 대화가 CI 통과 뒤 직접 한다 (11/19 "중앙은 깃 편집 권한"): squash가 아닌 합치기와 main에 바로 푸시만 남긴다
   // git 전역 옵션은 한 낱말을 한 가지로만 읽는다 (-C · -c 뒤는 값): 옵션 30개에 25초 넘게 되짚던 꼴을 고침 (11/30 검토)
-  { key: 'merge', ko: 'squash가 아닌 PR 합치기 · main에 바로 푸시', en: 'merging a pull request other than by squash, or pushing straight to main', re: /\bgh\s+pr\s+merge\b(?!.*(--squash\b|\s-s\b))|\bgit(?:\s+(?:-[Cc]\s+\S+|-(?![Cc](?:\s|$))-?[A-Za-z0-9][\w-]*(?:=\S+)?))*\s+push\b.*\b(main|master)\b/i },
+  // 고위험 영역 PR 합치기 (12/1): 명령 글이 아니라 app_merge 판정이 PR의 바뀐 파일을 보고 이 까닭을 적는다 (highRisk.ts riskAsk). 아래 정규식은 그대로다
+  { key: 'merge', ko: 'squash가 아닌 PR 합치기 · main에 바로 푸시 · 고위험 영역 PR 합치기', en: 'merging a pull request other than by squash, pushing straight to main, or merging a pull request that touches a high-risk area', re: /\bgh\s+pr\s+merge\b(?!.*(--squash\b|\s-s\b))|\bgit(?:\s+(?:-[Cc]\s+\S+|-(?![Cc](?:\s|$))-?[A-Za-z0-9][\w-]*(?:=\S+)?))*\s+push\b.*\b(main|master)\b/i },
   { key: 'restart', ko: '앱 다시 시작', en: 'restarting the app', re: /service:restart|launchctl|\brestart\b|다시 시작|재시작/i },
   { key: 'delete', ko: '지우기 · 덮어쓰기', en: 'deleting or overwriting', re: /\brm\s|\brmdir\b|\bgit\s+(reset\s+--hard|clean|checkout\s+--|restore)\b|--force\b|\bpush\s+-f\b|overwrite|덮어|지우/i },
   // nc · ftp · telnet · socat 은 흔한 낱말 조각이라(grep -nc · docs/ftp.md) 명령 자리(줄 처음 · | ; & ( 따옴표 뒤 · sudo · env · command … 뒤)에서만 본다 (11/30 재검토)

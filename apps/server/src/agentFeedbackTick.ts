@@ -16,6 +16,7 @@ import { bundlesOf, handOffPlan, keysOf } from './feedbackGroups.js'
 import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
 import { claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedbackClaims.js'
+import { riskFilesLine, type MergeRisk } from './highRisk.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -26,6 +27,21 @@ const mark = (e: FeedbackListItem): string => `${lastTouched(e)}|${e.comments?.l
 export class FeedbackChats extends SharedChats {
   /** 중앙이 깊은 검토 동안 보류한 PR이면 그 까닭 (agentCentralReview.ts): 저절로 합치지 않는다 */
   protected held(_id: string): string | undefined { return undefined }
+
+  /** 고위험 PR을 저절로 합치지 않았다 (중앙이 있으면 깨운다, agentCentral.ts) */
+  protected riskHeld(_c: Stored, _risk: MergeRisk): void { /* 중앙 대화가 없는 앱 */ }
+
+  /** 고위험 PR이라 저절로 합치지 않음 (12/1, highRisk.ts): 끝 커밋마다 한 번 그 대화에 한 줄을 남기고 중앙에 알린다 */
+  private riskWaits(c: Stored, risk: MergeRisk): void {
+    const sig = risk.head || 'unread'
+    if (c.riskSeen === sig) return
+    c.riskSeen = sig
+    this.must(c.id).items.push({ kind: 'text', at: now(), text: t(
+      `고위험 영역을 고친 PR이라 저절로 합치지 않았습니다 (#${risk.number}: ${riskFilesLine(risk)}). 독립 검토와 사용자 승인을 기다립니다. 승인은 이 대화가 PR 합치기(app_merge)를 부를 때 뜨는 허락 카드에서 사용자만 합니다.`,
+      `This pull request touches a high-risk area, so the app did not merge it by itself (#${risk.number}: ${riskFilesLine(risk)}). It waits for an independent review and the user's approval: only the user approves, on the card that opens when this conversation calls app_merge.`) })
+    this.touch(c)
+    this.riskHeld(c, risk)
+  }
 
   /**
    * 피드백 대화 돌보기 (1분마다, 설정 › 에이전트 "앱 피드백"):
@@ -80,6 +96,10 @@ export class FeedbackChats extends SharedChats {
           continue
         }
         if (s.merge === 'never' || (s.merge === 'approved' && !approved) || this.held(c.id)) continue
+        // 고위험 영역을 고친 PR은 저절로 합치지 않는다 (12/1 피드백: 허락 판정을 고친 PR이 검토 · 브리핑 없이 합쳐졌다). 그 대화와 중앙에 한 번 알리고
+        // 독립 검토 · 사용자 승인을 기다린다: 합치는 것은 사용자가 허락 카드에서 허락한 app_merge뿐이다 (읽지 못하면 관문이 merge 안에서 다시 막는다)
+        const risk = await app.risk?.(c.worktree, c.branch)
+        if (risk) { this.riskWaits(c, risk); continue }
         if (app.conflicted && (await app.conflicted(c.worktree, c.branch))) {
           const sig = `conflict:${ck.checks.map((x) => x.link ?? x.name).join('|')}`
           if (sig !== c.ciSeen) {

@@ -13,8 +13,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { localDate } from '@rw/core'
 import { z } from 'zod'
-import { APP_RID, CentralDecision, type CentralDecisionBody, type CentralDecisions, type CentralHold, type CentralOpenBody, type CentralReviewBody, type CentralReviewStarted } from '@rw/core/contract/agentChats'
-import { LIVE, promptOf, type AgentChatsDeps, type Stored } from './agentChats.js'
+import { APP_RID, CentralDecision, type AppMerged, type CentralDecisionBody, type CentralDecisions, type CentralHold, type CentralOpenBody, type CentralReviewBody, type CentralReviewStarted } from '@rw/core/contract/agentChats'
+import { APP_CHECKS, APP_SUBMIT, LIVE, promptOf, type AgentChatsDeps, type Stored } from './agentChats.js'
 import { appFile } from './agentPaths.js'
 import { openContext, openFiles, openOverlaps, overlapMessage, recentMerged } from './centralOpen.js'
 import { FeedbackChats } from './agentFeedbackTick.js'
@@ -210,6 +210,38 @@ export class ReviewChats extends FeedbackChats {
     if (!r?.hold) return
     r.blocked = true
     throw new WorkbenchError(409, t(`중앙이 이 PR을 깊은 검토 동안 보류했습니다 (${r.hold}). 합치지 말고 차례를 끝내세요: 검토가 끝나면 중앙이 알려 줍니다`, `The central conversation holds this pull request during a deep review (${r.hold}). Do not merge; end your turn: the central conversation tells you when the review ends`))
+  }
+
+  /**
+   * 앱 고치기 대화: 자기 PR을 squash로 합친다 (에이전트의 app_merge, 11/19 "중앙은 깃 편집 권한").
+   * 마지막 커밋의 CI가 모두 통과했고 main과 부딪히지 않을 때만. 피드백 대화의 PR은 합치기 설정(tickFeedback)을 따른다(고위험 PR은 빼고: 여기로 온다).
+   * 하위 대화든 사용자가 연 대화든 같다. 허락 판정은 judge가 이미 했다
+   */
+  async appMerge(id: string): Promise<AppMerged> {
+    const c = this.must(id)
+    const w = this.workOf(c)
+    if (!w) throw new WorkbenchError(400, t('앱 고치기 대화가 아닙니다', 'Not an app conversation'))
+    if (!c.worktree || !c.branch) throw new WorkbenchError(409, t('작업 폴더를 아직 만들지 않았습니다', 'The work folder is not ready yet'))
+    // 피드백 대화의 PR은 앱이 합친다. 고위험 PR만은 앱이 저절로 합치지 않으므로(tickFeedback) 사용자가 허락 카드에서 허락한 app_merge로 합친다 (12/1)
+    if (c.feedback && !(await w.risk?.(c.worktree, c.branch))) throw new WorkbenchError(409, t('피드백 대화의 PR은 합치기 설정대로 앱이 합칩니다', 'Feedback pull requests are merged by the app per the merge setting'))
+    if (c.merged) throw new WorkbenchError(409, t('이 대화의 PR은 이미 합쳤습니다', 'This conversation\'s pull request is already merged'))
+    this.refuseHeld(c.id)
+    if (!c.pr) throw new WorkbenchError(409, t(`PR이 아직 없습니다. 먼저 ${APP_SUBMIT}로 올려 주세요`, `No pull request yet. Call ${APP_SUBMIT} first`))
+    const ck = await w.checks(c.worktree, c.branch)
+    if (!ck.done) throw new WorkbenchError(409, t(`CI가 아직 끝나지 않았습니다. ${APP_CHECKS}(wait)로 기다린 뒤 다시 부르세요`, `CI has not finished. Wait with ${APP_CHECKS} (wait) and call again`))
+    if (!ck.ok) throw new WorkbenchError(409, t(`CI가 실패해 합치지 않습니다. ${APP_CHECKS}로 기록을 읽고 고쳐 다시 올려 주세요`, `CI failed, so it was not merged. Read the log with ${APP_CHECKS}, fix and submit again`))
+    if (w.conflicted && (await w.conflicted(c.worktree, c.branch))) {
+      throw new WorkbenchError(409, t('PR이 main과 부딪혀 합치지 못했습니다. `git fetch origin main && git merge origin/main`으로 받아 풀고, 확인한 뒤 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Run `git fetch origin main && git merge origin/main`, resolve, check and submit again.'))
+    }
+    // 고위험 PR은 사용자가 허락한 끝 커밋(riskOk, agentChatsRun.ts)일 때만 합쳐진다: 관문은 merge 안에 있다 (highRisk.ts mergeGuard)
+    const m = await w.merge(c.worktree, c.branch, { ...(c.riskOk !== undefined && { riskOk: c.riskOk }) })
+    c.merged = m.sha || 'merged'
+    delete c.riskOk
+    // 합쳤어도 도는 앱은 다시 시작한 뒤에야 바뀐다 (11/29): 다른 앱을 고친 대화에는 그 말을 붙이지 않는다
+    c.items.push({ kind: 'text', at: new Date().toISOString(), text: c.scope.app ? t(`PR을 합쳤습니다(#${m.number}).`, `Merged PR #${m.number}.`)
+      : t(`PR을 합쳤습니다(#${m.number}). 아직 도는 앱에는 없습니다: 앱이 새 버전을 받아 쓰지 않는 틈에 다시 시작합니다.`, `Merged PR #${m.number}. It is not in the running app yet: the app picks up the new version and restarts when idle.`) })
+    this.touch(c)
+    return m
   }
 
   /** 보류를 걸거나 푼다 (pr_hold): 깊은 검토 중인 대화에만 */

@@ -16,6 +16,7 @@ import { SANDBOX_NET_TOOL } from './agentSandbox.js'
 import { withRealPlaces } from './agentTemp.js'
 import { appTreeDenied, centralDenied, centralNoWrites } from './centralGuide.js'
 import { exists, isInside } from './fsutil.js'
+import { riskAsk, type MergeRisk } from './highRisk.js'
 import { t } from './i18n.js'
 import { isResearchWrite } from './mcpToolKinds.js'
 
@@ -63,6 +64,8 @@ export interface PolicyCtx {
   auto?: () => ChatAutoValues
   /** 「늘」로 허락한 실행 프로그램 열쇠 (run:<프로그램>) */
   always?: (key: string) => boolean
+  /** 이 대화의 PR이 사용자 승인이 있어야 합쳐지는 고위험 PR이면 그 까닭 (실행기가 app_merge 판정 바로 앞에 PR에서 읽어 둔다, highRisk.ts) */
+  mergeRisk?: () => MergeRisk | undefined
 }
 
 export type Verdict =
@@ -281,6 +284,9 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
     if (name === APP_MERGE) {
       if (ctx.write === 'read') return readOnly
       if (gated) return notYet
+      // 고위험 영역을 고친 PR (12/1): 맡기는 정도와 상관없이 사용자만 답하는 카드로 묻는다. 허락한 그 커밋만 앱이 합친다 (highRisk.ts)
+      const risk = ctx.mergeRisk?.()
+      if (risk) return riskAsk(risk)
       if (ctx.mode === 'ask') return { kind: 'ask', summary: t('PR 합치기 (squash)', 'Merge PR (squash)'), key: APP_MERGE, label: t('PR 합치기', 'Merge PR') }
       return { kind: 'allow' }
     }
