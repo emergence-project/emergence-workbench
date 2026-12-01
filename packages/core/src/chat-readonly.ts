@@ -113,43 +113,16 @@ const GH: Record<string, Rule> = {
 }
 
 /**
- * 중앙의 git · gh 쓰기 (11/19 사용자 결정 "중앙은 깃 편집 권한"): 커밋 · 브랜치 · 푸시 · PR 만들기 · squash 합치기.
- * 되돌리기 어려운 것(강제 푸시 · 원격 브랜치 지우기 · branch -D · 강제 태그)과 작업 트리를 바꾸는 것(checkout · switch · merge · rebase · pull · stash ·
- * restore · reset · clean)은 목록에 없다: 묻지 않고 돌지 않는다. 그 뒤는 서버가 정한다 (허락해도 막기 chat-bypass.ts · 앱 폴더의 작업 트리 chat-tree.ts · 나머지는 사용자에게 묻기)
+ * 중앙의 받기 (12/1 사용자 결정 「중앙은 읽고 나누고 전하기만」): 읽기에 더해 git fetch 만 묻지 않는다.
+ * 11/19 「중앙은 깃 편집 권한」으로 묻지 않던 쓰기(add · commit · branch · tag · push, gh pr create · edit · ready · merge --squash)는 목록에서 뺐다:
+ * `git -C <다른 저장소> commit · push` 가 어느 저장소에서든 묻지 않고 돌았다. 이제 그 꼴은 다른 모르는 명령처럼 서버가 정한다
+ * (허락해도 막기 chat-bypass.ts · 앱 폴더의 작업 트리 chat-tree.ts · 나머지는 사용자에게 묻기). 합쳐진 작업 사본 치우기와 main 받기는 서버가 하는 정리 도구로 한다 (centralTidy.ts)
  */
-const flagsOnly = (ok: RegExp): Rule => (args) => args.every((x) => !x.startsWith('-') || ok.test(x))
-const GIT_WRITE: Record<string, Rule> = {
+const GIT_FETCH: Record<string, Rule> = {
   ...GIT,
-  add: any,
-  commit: any,
   // --upload-pack은 지정한 프로그램을 돌린다
   // -f · --force 와 로컬 가지로 받는 refspec(x:main)은 이 폴더의 가지를 덮어쓴다. -u 는 지금 가지에도 받게 한다
   fetch: (a) => !a.some((x) => longOpt('--upload-pack', '--force', '--update-head-ok')(x) || /^-[a-zA-Z]*[fu]/.test(x) || (!x.startsWith('-') && x.includes(':'))),
-  branch: flagsOnly(/^(-a|-r|-v|-vv|--all|--remotes|--list|-l|--show-current|--verbose|-d|--delete|-m|--move|-c|--copy|-t|--track|--no-track|-u|--set-upstream-to(=.*)?|--unset-upstream)$/),
-  tag: flagsOnly(/^(-l|--list|-a|--annotate|-m|--message(=.*)?|-s|--sign)$/),
-  // + 강제 refspec · :지우기 refspec도 막는다.
-  // main에 바로 올리는 것은 묻는다 (11/20 사용자 결정 "추천대로"): 받는 가지를 적은 푸시만 ok이고,
-  // 가지를 적지 않았거나 HEAD만 적은 푸시는 지금 가지가 main일 수 있어 묻는다
-  push: (a) => {
-    if (!flagsOnly(/^(-u|--set-upstream|--tags|--follow-tags|--no-verify|--dry-run|-n|-v|--verbose|-q|--quiet)$/)(a)) return false
-    const refs = positional(a).slice(1)
-    if (a.some((x) => x === '--dry-run' || x === '-n')) return !refs.some((x) => x.startsWith('+') || x.startsWith(':'))
-    return refs.length > 0 && refs.every((x) => {
-      if (x.startsWith('+') || x.startsWith(':') || /[*$]/.test(x)) return false
-      const to = (x.includes(':') ? x.slice(x.indexOf(':') + 1) : x).replace(/^(refs\/)?(heads|tags)\//, '')
-      return !!to && !/^(HEAD|@|main|master)$/.test(to)
-    })
-  },
-}
-const GH_WRITE: Record<string, Rule> = {
-  ...GH,
-  pr: ghSub({
-    view: any, list: any, diff: any, checks: any, status: any,
-    // comment는 뺐다: 공개 PR에 사용자 이름으로 남는 글이라 허락 카드로 묻는다 (11/20 사용자 결정 "추천대로")
-    create: any, edit: any, ready: any,
-    // squash로만. --admin은 검사를 건너뛰고, -d는 이 폴더의 브랜치를 바꾼다
-    merge: (a) => a.some((x) => x === '--squash' || x === '-s') && flagsOnly(/^(--squash|-s|--auto|--subject(=.*)?|-t|--body(=.*)?|-b|--match-head-commit(=.*)?)$/)(a),
-  }),
 }
 
 function gitRule(table: Record<string, Rule>): Rule {
@@ -465,13 +438,13 @@ function expansionsOk(prog: string, args: string[], loopVars: Set<string>): bool
 /** 커밋 이름만 내놓는 git 명령 (옵션으로 읽힐 글을 내놓지 못한다) */
 const HASHES = /^\s*git\s+(merge-base(\s+--(octopus|fork-point|all))*|rev-parse(\s+--(short|verify|abbrev-ref))*)(\s+[\w@~^][\w@~^./-]*)+\s*$/
 
-const WRITE_PROGRAMS: Record<string, Rule> = { ...PROGRAMS, git: gitRule(GIT_WRITE), gh: ghRule(GH_WRITE) }
+const FETCH_PROGRAMS: Record<string, Rule> = { ...PROGRAMS, git: gitRule(GIT_FETCH) }
 
-/** gitWrites: 중앙용. 상태 보기에 더해 git · gh로 커밋 · 가지 푸시(main 아님) · PR 만들기 · squash 합치기까지 ok */
-export function stateOnlyCommand(raw: string, o: { gitWrites?: boolean } = {}, depth = 0): StateOnly {
+/** fetch: 중앙용. 상태 보기에 더해 git fetch 까지 ok (12/1: 커밋 · 푸시 · PR · 합치기는 뺐다) */
+export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth = 0): StateOnly {
   if (depth > 2) return 'no'
   const cmd = joinLines(raw)
-  const programs = o.gitWrites ? WRITE_PROGRAMS : PROGRAMS
+  const programs = o.fetch ? FETCH_PROGRAMS : PROGRAMS
   let worst: StateOnly = SECRET_VAR.test(cmd) ? 'sensitive' : 'ok'
   // $'…' · $"…" (따옴표 안의 \\' 를 다르게 읽는 문법)은 해석하지 않고 막는다
   if (/\$['"]/.test(cmd) || PARAM_ODD.test(cmd)) return 'no'

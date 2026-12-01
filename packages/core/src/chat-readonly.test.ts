@@ -39,9 +39,8 @@ describe('상태만 보는 명령 (중앙 대화)', () => {
     expect(touchesSecret('curl -H "Authorization: Bearer $GITHUB_TOKEN" https://x')).toBe(true)
     expect(touchesSecret('echo $PWD')).toBe(false)
   })
-  it('중앙의 푸시: heads/main 도 main이다', () => {
-    for (const c of ['git push origin x:heads/main', 'git push origin heads/main', 'git push origin x:refs/heads/master']) expect(stateOnlyCommand(c, { gitWrites: true }), c).toBe('no')
-    expect(stateOnlyCommand('git push origin x:heads/feature', { gitWrites: true })).toBe('ok')
+  it('중앙의 푸시는 어디로든 묻지 않고 돌지 않는다 (12/1: 가지를 적은 푸시도 뺐다)', () => {
+    for (const c of ['git push origin x:heads/main', 'git push origin heads/main', 'git push origin x:refs/heads/master', 'git push origin x:heads/feature']) expect(stateOnlyCommand(c, { fetch: true }), c).toBe('no')
   })
   // 11/25 별도 검토: 상태 보기로 통과하던 꼴
   it('주석 · 치환 안의 따옴표로 뒤 명령을 숨기지 못한다', () => {
@@ -76,8 +75,8 @@ describe('상태만 보는 명령 (중앙 대화)', () => {
     for (const c of ['gh api -XGET repos/o/r/pulls', 'gh api repos/o/r -q .name', 'gh auth status']) expect(stateOnlyCommand(c), c).toBe('ok')
   })
   it('git fetch의 강제 · 로컬 가지로 받기, jq의 환경 변수', () => {
-    for (const c of ['git fetch -fu origin x:main', 'git fetch origin x:main', 'git fetch --force origin']) expect(stateOnlyCommand(c, { gitWrites: true }), c).toBe('no')
-    for (const c of ['git fetch origin', 'git fetch --prune origin main']) expect(stateOnlyCommand(c, { gitWrites: true }), c).toBe('ok')
+    for (const c of ['git fetch -fu origin x:main', 'git fetch origin x:main', 'git fetch --force origin']) expect(stateOnlyCommand(c, { fetch: true }), c).toBe('no')
+    for (const c of ['git fetch origin', 'git fetch --prune origin main']) expect(stateOnlyCommand(c, { fetch: true }), c).toBe('ok')
     for (const c of ['jq -n env', "jq -n '$ENV.GITHUB_TOKEN'", 'jq -r env.HOME a.json']) expect(stateOnlyCommand(c), c).toBe('no')
     expect(stateOnlyCommand("jq '.environment' a.json")).toBe('ok')
   })
@@ -90,7 +89,7 @@ describe('상태만 보는 명령 (중앙 대화)', () => {
     ]) expect(stateOnlyCommand(c), c).toBe('no')
   })
   it('git -C · gh repo list · gh api GET 같은 읽기는 묻지 않는다 (중앙과 그가 띄운 보조 에이전트)', () => {
-    for (const w of [{}, { gitWrites: true }]) for (const c of [
+    for (const w of [{}, { fetch: true }]) for (const c of [
       'gh repo list emergence-project --json name,visibility', 'git -C ~/GitHub/research-library remote get-url origin; gh repo list emergence-project',
       'gh api repos/x/y/pulls', 'gh api repos/x/y/pulls --paginate --jq ".[].number"', 'gh api -X GET search/issues -f q=x', 'gh api --method=GET a -F per_page=100',
       'gh api graphql -f query="{ viewer { login } }"', 'gh pr checks 3', 'gh pr list --state open', 'gh pr diff 3', 'gh run list -L 5', 'gh repo view',
@@ -98,7 +97,7 @@ describe('상태만 보는 명령 (중앙 대화)', () => {
     ]) expect(stateOnlyCommand(c, w), c).toBe('ok')
   })
   it('gh api 쓰기 · 비밀 보이기는 막는다', () => {
-    for (const w of [{}, { gitWrites: true }]) for (const c of [
+    for (const w of [{}, { fetch: true }]) for (const c of [
       'gh api -X POST repos/x/y/issues', 'gh api -XDELETE repos/x/y', 'gh api --method PATCH a', 'gh api repos/x/y/issues -f title=x', 'gh api a -F x=1',
       'gh api a --input f.json', 'gh api graphql -f query="mutation { x }"', 'gh api -X GET graphql -f query="mutation { x }"', 'gh auth status --show-token',
       'gh auth token', 'gh repo delete x', 'gh repo create x', 'gh release create v1', 'gh workflow run x', 'git ls-remote --upload-pack=sh x', 'git worktree add x',
@@ -110,18 +109,22 @@ describe('상태만 보는 명령 (중앙 대화)', () => {
   })
 })
 
-describe('git · gh 쓰기 (중앙 대화)', () => {
-  const w = { gitWrites: true }
-  it('커밋 · 브랜치 · 푸시 · PR · squash 합치기는 묻지 않는다', () => {
-    for (const c of [
-      'git add -A && git commit -m "고침"', 'git branch fix-x', 'git branch -d old', 'git push -u origin fix-x', 'git push origin HEAD:fix-x', 'git push origin v1 fix-x', 'git push --dry-run',
-      'git fetch origin main', 'gh pr create --title t --body b', 'gh pr merge 449 --squash', 'gh pr merge 12 -s --match-head-commit abc',
-      'git tag v1', 'git log --oneline | head -5', 'git -C /x commit -m x',
-    ]) expect(stateOnlyCommand(c, w), c).toBe('ok')
+describe('중앙 대화의 git · gh (12/1 「중앙은 읽고 나누고 전하기만」)', () => {
+  const w = { fetch: true }
+  it('읽기와 받기(fetch)만 묻지 않는다', () => {
+    for (const c of ['git fetch origin main', 'git fetch --prune origin', 'git -C /x fetch origin', 'git log --oneline | head -5', 'git -C /x status --short', 'git worktree list', 'git branch -a', 'git tag -l', 'gh pr view 3', 'gh pr checks 3'])
+      expect(stateOnlyCommand(c, w), c).toBe('ok')
   })
-  it('되돌리기 어렵거나 체크아웃 파일을 바꾸는 것은 막는다', () => {
+  it('커밋 · 브랜치 · 푸시 · PR · 합치기는 목록에 없다 (11/19 「중앙은 깃 편집 권한」을 뺐다): 다른 저장소를 겨눠도', () => {
     for (const c of [
-      // main에 바로 올리기 · 받는 가지를 적지 않은 푸시 · PR 코멘트는 묻는다 (11/20)
+      'git add -A && git commit -m "고침"', 'git add -A', 'git commit -m x', 'git -C /x commit -m x', 'git branch fix-x', 'git branch -d old', 'git branch -m a b', 'git tag v1', 'git tag -a v1 -m x',
+      'git push -u origin fix-x', 'git push origin HEAD:fix-x', 'git push origin v1 fix-x', 'git push --dry-run', 'git -C /x push origin fix',
+      'gh pr create --title t --body b', 'gh pr edit 3 --title t', 'gh pr ready 3', 'gh pr merge 449 --squash', 'gh pr merge 12 -s --match-head-commit abc',
+      'git worktree remove ../x', 'git worktree prune', 'git worktree add ../x',
+    ]) expect(stateOnlyCommand(c, w), c).toBe('no')
+  })
+  it('되돌리기 어렵거나 체크아웃 파일을 바꾸는 것은 전처럼 없다', () => {
+    for (const c of [
       'git push', 'git push origin', 'git push origin HEAD', 'git push origin main', 'git push -u origin HEAD:main', 'git push origin fix:refs/heads/main',
       'git push origin master', 'git push origin fix main', 'git push origin "refs/heads/*"', 'gh pr comment 3 --body ok',
       'git push --force', 'git push -f origin x', 'git push --force-with-lease', 'git push origin +main', 'git push origin :old', 'git push --delete origin x',
@@ -134,7 +137,7 @@ describe('git · gh 쓰기 (중앙 대화)', () => {
 })
 
 describe('판정을 빠져나가던 문법 (11/20 보안 검토)', () => {
-  const w = { gitWrites: true }
+  const w = { fetch: true }
   it('\\" 뒤에 숨긴 돌려보내기 · $\'…\' 는 막는다', () => {
     for (const c of [`echo 'x' \\" > /Users/a/.zshenv \\"`, `echo $'\\'' > /tmp/f $'\\''`, 'cat a\\ b > c', 'ls \; rm -rf x', 'echo "$(echo $(rm x))"']) expect(stateOnlyCommand(c, w), c).toBe('no')
   })
@@ -152,7 +155,7 @@ describe('판정을 빠져나가던 문법 (11/20 보안 검토)', () => {
 })
 
 describe('반복문 · python 읽기 · find -exec (11/20 "중앙 읽기 명령은 묻지 않고")', () => {
-  const w = { gitWrites: true }
+  const w = { fetch: true }
   it('상태만 보는 반복문 · python -I -c 읽기 · find -exec 읽기는 묻지 않는다', () => {
     for (const c of [
       'cd ~/x; for d in *; do echo "== $d"; ls "$d" | grep jsonl | wc -l; done; ls -la ~/y 2>/dev/null | head',
@@ -371,9 +374,8 @@ describe('gh api · gh --web · uniq 의 둘째 이름 (11/26 검토: 옵션의 
   it('하위 명령은 무리 바로 뒤의 낱말: 사이의 옵션은 다음 낱말을 값으로 삼켜 다른 하위 명령이 돈다 (둘째 검토)', () => {
     for (const c of ['gh repo -r view create newname --source=. --public --push', 'gh pr -r view merge', 'gh pr -r checks merge', 'gh pr -a view review', 'gh workflow -r view run ci.yml', 'gh gist -r view edit abc',
       'gh pr -r view create --fill', 'gh issue -a view create --title x --body y', 'gh pr --json view merge', 'gh search -a repos x'])
-      for (const o of [{}, { gitWrites: true }]) expect(stateOnlyCommand(c, o), c).toBe('no')
-    expect(stateOnlyCommand('gh pr merge 3 --squash', { gitWrites: true })).toBe('ok')
-    expect(stateOnlyCommand('gh pr -R o/r merge 3 --squash', { gitWrites: true })).toBe('no')
+      for (const o of [{}, { fetch: true }]) expect(stateOnlyCommand(c, o), c).toBe('no')
+    for (const c of ['gh pr merge 3 --squash', 'gh pr -R o/r merge 3 --squash']) expect(stateOnlyCommand(c, { fetch: true }), c).toBe('no')
   })
   it('주소에 graphql 글자만 든 것은 graphql 이 아니다: 몸을 붙이면 POST 다 (셋째 검토)', () => {
     for (const c of ["gh api 'repos/o/r/issues?graphql' -f title=x", 'gh api repos/o/graphql-js/issues -f title=x', 'gh api repos/graphql/x/issues/1/comments -f body=hello', "gh api 'user/repos?graphql' -f name=x",
@@ -386,7 +388,7 @@ describe('gh api · gh --web · uniq 의 둘째 이름 (11/26 검토: 옵션의 
     for (const c of ['gh pr view 1 -cR other.example/o/r', 'gh pr view 1 -cRother.example/o/r', 'gh pr view 1 -cR=other.example/o/r', 'gh issue view 1 -cR other.example/o/r', 'gh pr list -dR other.example/o/r',
       'gh run view 1 -vR other.example/o/r', 'gh workflow list -aR other.example/o/r'])
       expect(stateOnlyCommand(c), c).toBe('no')
-    expect(stateOnlyCommand('gh pr create --title x --body y -dR other.example/o/r', { gitWrites: true })).toBe('no')
+    expect(stateOnlyCommand('gh pr create --title x --body y -dR other.example/o/r', { fetch: true })).toBe('no')
     for (const c of ['gh pr view 1 -cR o/r', 'gh pr list -R o/r']) expect(stateOnlyCommand(c), c).toBe('ok')
   })
   it('값을 받는 옵션을 겹쳐 적어 저장소 이름을 가리는 꼴 (넷째 검토): 옵션의 값은 한 번씩만 뺀다', () => {
@@ -401,7 +403,6 @@ describe('gh api · gh --web · uniq 의 둘째 이름 (11/26 검토: 옵션의 
       expect(stateOnlyCommand(c), c).toBe('ok')
     // 주소로 시작하는 낱말은 자리를 가리지 않고 막는다(옵션의 값인지 이름인지 다 알 수 없다): 찾을 말이 주소로 시작하면 묻는다
     expect(stateOnlyCommand("gh pr list --search 'https://example.com in:body'")).toBe('no')
-    for (const c of ["gh pr create --title 'fix https://example.com/issue link' --body y", "gh pr edit 5 --body 'docs: https://docs.example.com/a'"]) expect(stateOnlyCommand(c, { gitWrites: true }), c).toBe('ok')
   })
   it('다른 곳을 가리키는 gh 는 막는다: github.com 이 아닌 주소 · git@호스트 · 호스트가 붙은 저장소 이름', () => {
     for (const c of ['gh pr view 1 -R other.example/o/r', 'gh pr view 1 --repo other.example/o/r', 'gh pr view 1 --repo=other.example/o/r', 'gh pr view 1 -Rother.example/o/r', 'gh pr view https://other.example/o/r/pull/1',

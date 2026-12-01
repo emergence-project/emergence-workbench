@@ -7,6 +7,10 @@
  */
 import { TREE_GH, TREE_GIT } from '@rw/core'
 
+/** 중앙의 정리 도구 (mcpCentralTidy.ts): 합쳐진 작업 사본 치우기 · main 받기. 셸의 git 쓰기 대신 쓴다 (12/1) */
+export const TIDY_TOOL = 'repos_tidy'
+export const PULL_TOOL = 'repos_pull'
+
 export interface GitGuideRow {
   /** 이 줄의 명령을 판정이 어떻게 하는가: allow 묻지 않고 돌림 · ask 사용자에게 물음 · deny 허락으로도 풀지 않음 */
   verdict: 'allow' | 'ask' | 'deny'
@@ -23,13 +27,17 @@ export const treeExample = (sub: string): string => TREE_FORM[sub] ?? `git ${sub
 export const CENTRAL_GIT: readonly GitGuideRow[] = [
   {
     verdict: 'allow',
-    en: 'Git and gh changes also run directly: git add/commit -m/branch/fetch/tag, git push <remote> <branch> (name the branch; not main), gh pr create/edit/ready, gh pr merge --squash.',
-    examples: ['git add -A', 'git commit -m x', 'git branch x', 'git fetch origin', 'git tag v1', 'git push origin fix', 'git push -u origin claude/x', 'gh pr create --title t --body b', 'gh pr edit 3 --title t', 'gh pr ready 3', 'gh pr merge 3 --squash'],
+    en: 'Of the git and gh commands that change something, only git fetch runs directly (not --force, not into a local branch).',
+    examples: ['git fetch origin', 'git fetch --prune origin main', 'git -C /w/other fetch origin'],
   },
   {
     verdict: 'ask',
-    en: 'Pushing straight to main (or a push that names no branch), gh pr comment, and deleting a branch other than main (git branch -D, git push <remote> --delete) ask the user first.',
-    examples: ['git push origin main', 'git push origin HEAD:main', 'git push', 'gh pr comment 3 --body ok', 'git branch -D old', 'git push origin --delete old'],
+    en: `You do not commit or push, in any repository: git add/commit/branch/tag/push, git worktree add/remove/prune, gh pr create/edit/ready/comment/merge and every other git or gh command that changes something ask the user each time, also with git -C <dir>. Do not use them for routine work. To remove merged work copies (worktrees) and their branches call ${TIDY_TOOL} (no arguments = preview of what can go and why not; remove: [names] removes only those the app verified as clean, pushed and merged); to bring the work folder's main up to date call ${PULL_TOOL} (fast-forward only). Everything else that changes a repository goes to the sub-conversation that owns it (chat_open or chat_send): when work in one project needs a change in another, that conversation asks you and you pass it on.`,
+    examples: [
+      'git add -A', 'git commit -m x', 'git -C /w/other commit -m x', 'git branch x', 'git branch -d old', 'git tag v1', 'git push origin fix', 'git push -u origin claude/x', 'git -C /w/other push origin fix',
+      'git worktree remove ../x', 'git worktree prune', 'gh pr create --title t --body b', 'gh pr edit 3 --title t', 'gh pr ready 3', 'gh pr merge 3 --squash',
+      'git push origin main', 'git push origin HEAD:main', 'git push', 'gh pr comment 3 --body ok', 'git branch -D old', 'git push origin --delete old',
+    ],
   },
   {
     verdict: 'deny',
@@ -51,7 +59,7 @@ export const CENTRAL_FOLDER = 'Your own folder is the running app\'s folder or, 
 
 /** 중앙이 쓰지 못하는 도구 · 명령에 돌려주는 말 (agentPolicy.ts 의 judgeCentral) */
 export const centralDenied = (mcp: string): string =>
-  `You are the central conversation: you read and orchestrate. Commands that only look at state run directly (ls, cat, grep, find (with -exec only for these read commands), which, ps, sysctl -n, vm_stat, top -l 1, git log/status/diff/show, git -C <dir> remote get-url, gh pr view/checks, gh run view --log, gh repo list/view, gh api GET without -f/-F unless -X GET, npm ls, python3 -I -c with read-only code that takes file names from sys.argv, python3 -I -m json.tool <file>), joined with |, && or ; and inside for … in …; do …; done loops over literal words or globs, without writing redirects (> file), heredocs, env-variable prefixes or command-running programs (xargs, sh -c, awk, sed). ${centralGitGuide()} ${CENTRAL_FOLDER} To change or run anything else, open a sub-conversation with ${mcp}chat_open (role app, project or feedback) or send to an existing one with ${mcp}chat_send.`
+  `You are the central conversation: you read and orchestrate. Commands that only look at state run directly (ls, cat, grep, find (with -exec only for these read commands), which, ps, sysctl -n, vm_stat, top -l 1, git log/status/diff/show, git -C <dir> remote get-url, gh pr view/checks, gh run view --log, gh repo list/view, gh api GET without -f/-F unless -X GET, npm ls, python3 -I -c with read-only code that takes file names from sys.argv, python3 -I -m json.tool <file>), joined with |, && or ; and inside for … in …; do …; done loops over literal words or globs, without writing redirects (> file), heredocs, env-variable prefixes or command-running programs (xargs, sh -c, awk, sed). ${centralGitGuide()} ${CENTRAL_FOLDER} To change anything else, open a sub-conversation with ${mcp}chat_open (role app, project or feedback) or send to an existing one with ${mcp}chat_send.`
 
 /** 파일 쓰기를 막으며 돌려주는 말 (11/24: 파일 쓰기는 허락으로도 풀지 않는다) */
 export const centralNoWrites = (mcp: string): string =>

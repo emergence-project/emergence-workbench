@@ -131,11 +131,15 @@ describe('결함 3: 안내문은 막힌다고 적고 판정은 물었다', () =>
     expect(bash(one, 'git -C /other checkout main')).toMatchObject({ kind: 'ask', bypass: 'git -C /other checkout main' })
     expect(never(one, 'cd /other && git checkout main')).toBe(true)
   })
-  it('묻지 않던 것은 그대로 묻지 않는다: 상태 보기와 커밋 · 가지 · 푸시 (앱 폴더에서도, 다른 저장소에서도)', () => {
+  it('상태 보기와 받기는 그대로 묻지 않는다 (앱 폴더에서도, 다른 저장소에서도)', () => {
+    for (const c of ['git status', 'git -C /w/app log -1', 'git stash list', 'git stash show -p', 'git submodule status', 'git fetch origin', 'git -C /other fetch origin', "echo 'git checkout main'"])
+      for (const ctx of [one, split]) expect(bash(ctx, c).kind, c).toBe('allow')
+  })
+  it('12/1 「중앙은 읽고 나누고 전하기만」: 커밋 · 가지 · 푸시 · PR · 합치기는 어느 저장소에서든 묻는다 (막지는 않는다: 우회 카드)', () => {
     for (const c of [
-      'git status', 'git -C /w/app log -1', 'git stash list', 'git stash show -p', 'git submodule status', 'git add -A && git commit -m x', 'git push -u origin fix', 'git branch x', 'git fetch origin',
-      'git -C /other commit -am x', 'git -C /other push origin fix', 'git branch -m main old', 'gh pr merge 3 --squash', "echo 'git checkout main'", 'git commit -m "run git checkout main later"',
-    ]) for (const ctx of [one, split]) expect(bash(ctx, c).kind, c).toBe('allow')
+      'git add -A && git commit -m x', 'git push -u origin fix', 'git branch x', 'git -C /other commit -am x', 'git -C /other push origin fix', 'git branch -m main old',
+      'gh pr create --title t --body b', 'gh pr merge 3 --squash', 'git commit -m "run git checkout main later"', 'git worktree remove ../x', 'git branch -d old',
+    ]) for (const ctx of [one, split]) expect(bash(ctx, c), c).toMatchObject({ kind: 'ask', bypass: c })
   })
   it('appTreeGit: 링크로 앱 폴더를 가리키는 폴더도 앱 폴더다', () => {
     const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-app-tree-'))
