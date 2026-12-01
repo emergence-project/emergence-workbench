@@ -19,6 +19,7 @@ It does everything a working Mac needs, in order: Node 22 and pnpm (installed wi
 ```sh
 pnpm install
 pnpm service:install    # build the screen, register and start the service (once)
+pnpm service:start      # start the registered service (when install failed while registering and left it off)
 pnpm service:restart    # rebuild and restart after the code changes (run it in the app folder)
 pnpm service:status     # is it running, and from which folder
 pnpm service:logs       # recent log (~/Library/Logs/research-workspace.log)
@@ -60,6 +61,9 @@ git clone "$(git -C "$OLD" remote get-url origin)" "$NEW"
 
 # 4. Install from the new folder: the service (plist), the app icon and the Claude Code and Codex MCP registration now point at the new path
 cd "$NEW" && zsh scripts/install.sh
+#    If the service step failed with "Bootstrap failed: 5: Input/output error" and the app is off, wait a few seconds and register it again
+#    (the installer waits and retries first and prints this command if that still fails; zsh "$NEW/scripts/service.sh" status shows the state)
+launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/com.research-workspace.app.plist
 
 # 5. Check
 zsh "$NEW/scripts/service.sh" where              # prints the new path

@@ -19,6 +19,7 @@ zsh scripts/install.sh   # 또는 pnpm mac:install. --no-dock · --no-agents · 
 ```sh
 pnpm install
 pnpm service:install    # 화면 빌드 + 서비스 등록·시작 (처음 한 번)
+pnpm service:start      # 등록해 둔 서비스 켜기 (install이 등록 중 실패해 꺼진 채일 때)
 pnpm service:restart    # 코드를 고친 뒤 실사용 앱에 반영 (다시 빌드 + 재시작). 앱 폴더에서 실행한다
 pnpm service:status     # 켜져 있는지, 어느 폴더에서 도는지
 pnpm service:logs       # 최근 로그 (~/Library/Logs/research-workspace.log)
@@ -60,6 +61,9 @@ git clone "$(git -C "$OLD" remote get-url origin)" "$NEW"
 
 # 4. 새 폴더에서 설치: 서비스(plist) · 앱 아이콘 · Claude Code와 Codex의 MCP 등록이 새 경로를 가리키게 된다
 cd "$NEW" && zsh scripts/install.sh
+#    "Bootstrap failed: 5: Input/output error"로 서비스 단계가 실패해 앱이 꺼졌으면: 몇 초 뒤 아래로 다시 등록한다
+#    (설치가 쉬었다 다시 해 보고, 그래도 안 되면 이 명령을 알린다. 상태는 zsh "$NEW/scripts/service.sh" status)
+launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/com.research-workspace.app.plist
 
 # 5. 확인
 zsh "$NEW/scripts/service.sh" where              # 새 경로가 나와야 한다
