@@ -2,8 +2,8 @@
 id: central-rules
 title: { ko: 중앙이 하는 것과 남기는 것, en: What Central does and leaves to you }
 summary:
-  ko: 중앙이 스스로 답하고 맡기는 것과 사용자에게 남기는 것은 표 하나(일반 허락 · 크리티컬 · 계획 승인과 시안 · PR 합치기 · 다시 시작 · 승인 전달 · 화면 · 새 대화 · 백그라운드)이고, 중앙과 하위 대화의 안내는 이 표에서 만듭니다. 새 앱 고치기를 열기 전에 같은 파일의 열린 대화와 3일 안에 합친 PR을 보고, 첫 지시에 그 파일의 소개 절을 붙입니다. 의도 장부의 결정은 바꾸거나 끝낼 수 있습니다.
-  en: What Central answers and hands off itself and what it leaves to you is one table (ordinary permissions, critical ones, plan approval and mockups, merging, restarting, passing on approval, screens, opening conversations, background agents), and Central's and sub-conversations' instructions are built from it. Before opening an app fix it checks open conversations and pull requests merged in the last 3 days on the same files, and the first message carries those files' About sections. Ledger decisions can be replaced or ended.
+  ko: 중앙이 스스로 답하고 맡기는 것과 사용자에게 남기는 것은 표 하나(일반 허락 · 크리티컬 · 계획 승인과 시안 · PR 합치기 · 다시 시작 · 승인 전달 · 화면 · 새 대화 · 백그라운드)이고, 중앙과 하위 대화의 안내는 이 표에서 만듭니다. 새 앱 고치기를 열기 전에 같은 파일의 열린 대화와 3일 안에 합친 PR을 보고, 첫 지시에 그 파일의 소개 절을 붙입니다. 의도 장부의 결정은 바꾸거나 끝낼 수 있습니다. 중앙은 대화 내용 · 저장소 상태를 셸 대신 읽기 도구로 읽습니다.
+  en: What Central answers and hands off itself and what it leaves to you is one table (ordinary permissions, critical ones, plan approval and mockups, merging, restarting, passing on approval, screens, opening conversations, background agents), and Central's and sub-conversations' instructions are built from it. Before opening an app fix it checks open conversations and pull requests merged in the last 3 days on the same files, and the first message carries those files' About sections. Ledger decisions can be replaced or ended. Central reads conversations and repository state with read tools instead of the shell.
 code:
   - apps/server/src/centralRules.ts
   - apps/server/src/centralBrief.ts
@@ -13,7 +13,10 @@ code:
   - apps/server/src/agentKid.ts
   - apps/server/src/agentMockupChats.ts
   - apps/server/src/agentRelay.ts
-mcp: [chat_open, chat_answer, chat_send, mockup_ask]
+  - apps/server/src/mcpCentralRead.ts
+  - apps/server/src/repoStatus.ts
+  - apps/server/src/routes/centralRepos.ts
+mcp: [chat_open, chat_answer, chat_send, mockup_ask, chat_read, repos_status]
 ---
 <!-- ko -->
 - **중앙의 표**(11/30): 중앙이 일을 어떻게 나누는지 한 표에 둡니다. 중앙의 안내문과 중앙이 연 앱 고치기의 안내는 이 표에서 만들어져 서로 다르게 적히지 않습니다. 표는 안내이고, 실제로 막는 것은 허락 판정(크리티컬 목록)입니다.
@@ -29,6 +32,7 @@ mcp: [chat_open, chat_answer, chat_send, mockup_ask]
 - 표가 정한 것도 사용자나 새 장부 항목이 달리 말하면 새 말을 따르고 표가 낡았다고 알립니다. 크리티컬 · 계획 승인과 시안 · 승인 전달 세 줄만은 표를 고쳐야만 바뀝니다.
 - **열기 전 겹침**(11/30): 중앙이 앱 고치기를 열 때 고칠 파일(`chat_open`의 `files`, 또는 맡긴 글에 적힌 저장소 경로)을 같은 파일을 바꾸는 열린 앱 고치기 대화와, 최근 3일 안에 합친 커밋(이 컴퓨터의 git 기록, 네트워크 없이)과 견줍니다. 겹치면 열지 않고 그 대화 · PR 번호를 중앙에게 돌려주어 사용자에게 먼저 묻게 하고, 사용자가 그래도 열라고 하면 `overlapOk`로 엽니다. 급한 앱 고치기(`urgent`, 앱이 멈춤)는 합친 PR을 묻지 않고(방금 합친 PR이 앱을 망가뜨렸을 수 있어서) 열린 대화와의 겹침만 봅니다. 합치지 않고 닫은 PR의 대화는 보관해야 빠집니다.
 - **첫 지시에 붙는 것**(11/30): 그 파일을 구현으로 적은 소개 절의 요약 · 지킬 것(앱 고치기 대화의 소개 건네기와 같은 계산)과, 그 절 이름 · 파일 이름을 말하는 의도 장부 항목이 첫 지시 뒤에 붙습니다. 대화 화면의 첫 말은 맡긴 글 그대로입니다.
+- **읽기는 도구로**(12/1): 중앙이 묻는 읽기 명령의 절반은 `curl`로 앱 자신의 API를 읽은 것(대화 내용 · 상태)이었고, 나머지는 `sed -n`으로 파일 줄 읽기, 작업 사본마다 git · gh를 반복문으로 훑기였습니다. 이제 중앙은 셸을 거치지 않는 읽기 도구를 씁니다: `chat_read`(대화 하나의 상태 · 기다리는 카드 전문 · 마지막 항목을 줄여서, 이어진 도구 호출은 한 줄로), `chat_list`의 `all`(모든 대화 한 줄씩), `repos_status`(앱 폴더 · 작업 폴더 · 연구 저장소 · 라이브러리마다 브랜치 · 남은 고침 · 앞섬/뒤처짐 · 작업 사본과 합쳐졌는지, `gh`가 되면 열린 PR과 CI. 받기 없이 읽기만, 폴더는 이름만), `app_version`의 둘째 줄(서버가 켜진 때 · 프로세스 · 포트). 셋 다 중앙에게만 있고, 답의 이메일 · 열쇠 · 토큰 꼴은 가립니다. 중앙 안내에 「대화는 `chat_read`, 저장소는 `repos_status`로. `curl`로 앱 API를 읽거나 git을 반복문으로 훑지 않고, 파일 줄은 Read 도구로」 세 줄이 들어갑니다. 명령 판정은 바꾸지 않았습니다: 안내를 따르지 않은 명령은 전처럼 묻습니다.
 - **의도 장부의 끝냄**(11/30): 결정이 바뀌면 새 말을 「바꾸기」(`replaces`)로 더해 옛 항목에 「대체됨」이, 새 규칙 없이 더는 기준이 아니면 끝낸 사용자의 말을 「끝냄」(`ends`)으로 더해 옛 항목에 「끝남」이 붙습니다. 지우지는 않고, 대체됨 · 끝남 항목과 끝낸 말은 중앙이 보는 장부와 새로 시작 요약에서 빠집니다. 장부는 개인 저장소로 다른 맥(옛 버전일 수 있음)과 함께 쓰므로 장부 파일의 모양은 그대로 두고(끝난 항목은 「대체됨」 칸에), 어느 말이 「끝냄」인지만 옆 파일 `agent/central-decisions-ended.json`에 둡니다. 옛 버전은 끝난 항목을 대체된 것으로 읽습니다.
 ### 지킬 것
 - 중앙 안내의 그 부분은 표에서만 만듭니다. 안내문에 같은 규칙을 따로 적지 않습니다.
@@ -55,6 +59,7 @@ mcp: [chat_open, chat_answer, chat_send, mockup_ask]
 - When you or a newer ledger entry say otherwise, the newer words win and Central tells you the table is out of date. Only the critical, plan-approval-and-mockups and passing-on-approval rows change only in the table.
 - **Overlap before opening** (11/30): when Central opens an app fix, the files it will change (`files` of `chat_open`, or repository paths written in the task) are compared with open app fixes changing the same files and with commits merged in the last 3 days (this computer's git history, no network). On overlap it does not open and returns those conversations and pull request numbers so Central asks you first; if you still want it, Central opens it with `overlapOk`. An urgent app fix (`urgent`, the app is stuck) skips the merged check (a just-merged pull request may be what broke the app) and checks only open conversations. A conversation whose pull request was closed unmerged drops out only once archived.
 - **What the first message carries** (11/30): the summary and Keep lines of the About sections that list those files (the same computation that hands About sections to app fixes), and the intent ledger entries that name those sections or files, after the task. The conversation screen shows the task as written.
+- **Reading with tools** (12/1): half of the read commands Central asked you about were `curl` calls to the app's own API (conversation contents and state); the rest were `sed -n` line reads and git/gh loops over work copies. Central now uses read tools that do not go through the shell: `chat_read` (one conversation's state, open cards in full and last entries, shortened, runs of tool calls on one line), `all` on `chat_list` (every conversation, one line each), `repos_status` (for the app folder, work folder, research repositories and library: branch, uncommitted files, ahead/behind, work copies and whether they are merged, and open pull requests with CI when `gh` works; read only, no fetch, folders by name only) and a second line on `app_version` (when the server started, its process and port). All three are Central's only, and emails, keys and token shapes in their answers are hidden. Central's instructions get three lines: "conversations with `chat_read`, repositories with `repos_status`; no `curl` to read the app API, no git loops, file lines with the Read tool". The command check did not change: a command that ignores this still asks as before.
 - **Ending a ledger decision** (11/30): when a decision changes, the new words are added with "replaces" (`replaces`) and the old entry is marked replaced; when it no longer holds without a new rule, your words ending it are added with "ends" (`ends`) and the old entry is marked ended. Nothing is deleted; replaced and ended entries and the ending words drop out of the ledger Central sees and of the fresh-start summary. The ledger is shared with other Macs (possibly older app versions) through the personal repository, so its file keeps the old shape (an ended entry is written as replaced) and only which words ended something sits in a side file, `agent/central-decisions-ended.json`. Older versions read an ended entry as replaced.
 ### Keep
 - That part of Central's instructions is built only from the table. Do not write the same rule separately in the brief.

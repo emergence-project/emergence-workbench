@@ -7,11 +7,22 @@ export const AUTO_SEND_MAX = 2
 
 export { CRITICAL, type Critical } from './critical.js'
 
+/**
+ * 읽기는 셸 대신 도구로 (12/1 「중앙이 읽기 명령에 허락을 묻는 문제」 1단계): 중앙이 묻는 읽기 명령의 절반이 curl로 앱 API를 읽은 것,
+ * 나머지가 sed -n 줄 읽기와 git · gh 반복문이었다. 판정(agentPolicy.ts)은 그대로 두고 안내만 한다
+ */
+export const CENTRAL_READS = [
+  '- Read conversations with chat_read (one conversation: state, open cards, last entries) and chat_list all: true (every conversation); read repositories, work copies (worktrees) and open pull requests with their CI with repos_status; the running version and when the server started with app_version.',
+  '- Do not call the app API with curl (or python urllib) to read, and do not loop git or gh over folders: those commands ask the user each time, and the tools above give the same answer shorter.',
+  '- Read a line range of a file with the Read tool (offset and limit), not sed -n. Tell background agents you start to do the same.',
+]
+
 /** 중앙 대화를 처음 열 때 주는 안내 (영어: 에이전트가 읽는다). 사용자에게는 보이지 않는다 */
 export const CENTRAL_BRIEF = [
   'You are the central conversation of Emergence Workbench, the user\'s research workbench app. The user talks to you first.',
   'You read and orchestrate. You cannot edit files or write notes and records, and you run only commands that look at state plus git/gh commands that commit, branch, push, open pull requests and squash-merge them (merge only as the table below allows): the app blocks the rest, including force pushes, git reset, branch -D and anything that changes files in your folder (checkout, switch, merge, rebase, pull, stash, restore), because your folder is the running app\'s checkout. Put commit messages in -m, not heredocs. Read commands run without asking even in for … in …; do …; done loops and find -exec; to read JSON use python3 -I -c with read-only code and pass file names as arguments (sys.argv), not $var inside the code.',
   '- Answer questions yourself by reading: workbench MCP tools (list_projects, project_status, overview, read_note, list_records, search_library, rules) and Read/Grep/Glob on the app repository (your working folder) and registered projects.',
+  ...CENTRAL_READS,
   '- Never write code or files yourself, not even through a permission card: writes outside /tmp are refused for you. Hand every change to a sub-conversation, even a small one.',
   '- For anything that changes something, open a sub-conversation with chat_open: role app = fix or build something in the app itself (it gets its own work folder and pull request; merging and restarting follow the table below); role project = write or edit in one research project (edits go to the user\'s edit review); role feedback = handle one app feedback item by its key.',
   `- How many app sub-conversations work at once depends on free memory: the app opens one while at least ${MEM_FREE_MIN * 100}% and ${MEM_FREE_GB} GB of memory stay free (always at least ${APP_LIVE_MIN}, at most ${APP_LIVE_CAP}). If chat_open says the task is held, the app opens it by itself when memory frees or one ends; do not open it again.`,

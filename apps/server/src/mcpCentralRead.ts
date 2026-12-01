@@ -1,0 +1,199 @@
+// 중앙 대화의 읽기 도구 (12/1 「중앙이 읽기 명령에 허락을 묻는 문제」 1단계): 중앙이 curl로 앱 API를 읽고 셸 반복문으로 git · gh를 훑느라
+// 읽기마다 허락 카드를 띄우던 것을 셸 없는 도구로. chat_read = 대화 하나의 상태와 최근 항목(줄여서), repos_status = 저장소 · 작업 사본 · 열린 PR.
+// 중앙 대화만 받는다(mcpChats.ts의 opts.central). 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다. 답의 열쇠 · 토큰 · 이메일은 가린다
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { z } from 'zod'
+import { ChatList, ChatOne, type Chat, type ChatItem, type ChatRow } from '@rw/core/contract/agentChats'
+import { CentralRepos, type RepoState } from '@rw/core/contract/centralRepos'
+import { AppServer } from '@rw/core/contract/app'
+import type { Text } from './mcp.js'
+
+type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
+const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
+const SHAPE = 'The app server answered in a shape this entrance does not know (the entrance and the running app are different versions).'
+
+/**
+ * 답에서 가리는 것: 이메일, 흔한 열쇠 꼴(Anthropic · OpenAI · GitHub · Slack · Google), Bearer 머리글, 「…key/token/secret/password = 값」의 값.
+ * 커밋 해시처럼 이름 없는 16진 글은 둔다 (가려도 얻는 것이 없고 읽기만 나빠진다)
+ */
+export function maskSecrets(s: string): string {
+  return s
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi, '<email>')
+    .replace(/\b(?:sk-(?:ant-)?[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|xox[abposr]-[\w-]{10,}|AIza[\w-]{30,}|ya29\.[\w-]{20,})/g, '<secret>')
+    .replace(/\b(Bearer|Basic)\s+[\w.~+/=-]{12,}/gi, '$1 <secret>')
+    // 값은 글자와 숫자가 섞인 12자 이상만 (feedback key: 2026-11-30 … 같은 날짜는 둔다)
+    .replace(/\b([\w-]*(?:key|token|secret|password|passwd))(["']?\s*[:=]\s*["']?)(?=[^\s"',;]*\d)(?=[^\s"',;]*[a-z])[^\s"',;]{12,}/gi, '$1$2<secret>')
+}
+
+/** 지난 시간 한 낱말 (12m · 3h 5m · 2d) */
+export function ago(iso: string, now: Date): string {
+  const m = Math.round((now.getTime() - Date.parse(iso)) / 60_000)
+  if (!Number.isFinite(m)) return '?'
+  if (m < 1) return 'just now'
+  if (m < 60) return `${m}m ago`
+  if (m < 48 * 60) return `${Math.floor(m / 60)}h ${m % 60}m ago`
+  return `${Math.floor(m / 1440)}d ago`
+}
+
+const cut = (s: string, n: number) => {
+  const one = s.replace(/\s+\n/g, '\n').trim()
+  return one.length > n ? `${one.slice(0, n)}… (+${one.length - n} chars)` : one
+}
+const flat = (s: string, n: number) => cut(s.replace(/\s*\n\s*/g, ' ⏎ '), n)
+const hm = (iso: string) => iso.slice(11, 16)
+
+/** 대화 항목 한 줄 (생각 · /usage는 뺀다). last = 대화의 마지막 에이전트 글이면 길게 */
+function itemLine(i: ChatItem, last: boolean): string | undefined {
+  switch (i.kind) {
+    case 'user': {
+      const who = i.relayed ? 'central (relayed)' : i.auto ? 'app (auto)' : i.nudge ? 'app (report request)' : i.resumed ? 'app (resumed)' : 'user'
+      return `${who}${i.queued ? ' [queued]' : ''}: ${flat(i.text, 400)}${i.attach?.length ? ` [+${i.attach.length} attached]` : ''}`
+    }
+    case 'text': return `agent${i.sub ? ' (subagent)' : ''}: ${last ? cut(i.text, 2000) : flat(i.text, 500)}`
+    case 'ask': {
+      const state = i.answer ? `${i.answer}${i.by ? ' by central' : ''}${i.expired ? ' (expired)' : ''}` : 'WAITING'
+      const what = i.mockup ? `mockup ${i.mockup.options.join('/') || 'go'}` : i.plan ? 'plan' : i.tool
+      return `card ${i.id} ${what} ${state}${i.critical && i.critical !== 'none' ? ` [critical: ${i.critical}]` : ''}: ${flat(i.summary, 200)}${i.note ? ` — note: ${flat(i.note, 200)}` : ''}`
+    }
+    case 'todos': return `todos ${i.todos.filter((x) => x.state === 'completed').length}/${i.todos.length}`
+    case 'edit': return `edit ${i.file} +${i.added} −${i.removed}${i.via ? ' (by command)' : ''}`
+    case 'blocked': return `blocked ${i.tool}: ${flat(i.reason, 200)}`
+    case 'bypass': return `ran with permission (${i.how}): ${flat(i.command, 200)}`
+    case 'result': return `turn ${i.ok ? 'ended' : 'FAILED'}${i.seconds ? ` after ${Math.round(i.seconds / 60)}m` : ''}${i.spent !== undefined ? ` · $${i.spent.toFixed(2)}` : ''}`
+    case 'interrupted': return `interrupted by app restart: ${i.tool} ${flat(i.command, 120)}`
+    case 'error': return `error${i.crash ? ' (crash)' : ''}: ${flat(i.text, 400)}`
+    case 'compact': return `context compacted${i.auto ? ' (auto)' : ''}: ${i.before}${i.after ? ` → ${i.after}` : ''} tokens`
+    case 'side': return `side question: ${flat(i.q, 200)}${i.answer ? ` → ${flat(i.answer, 300)}` : ''}`
+    case 'review': return `review by ${i.by}: ${i.text ? flat(i.text, 600) : i.error ? `error ${flat(i.error, 200)}` : 'running'}`
+    case 'member': return `member ${i.by}${i.verdict ? ` (${i.verdict})` : ''}: ${i.text ? flat(i.text, 500) : 'answering'}`
+    case 'debate': return `debate ${i.chat} ${i.state}: ${flat(i.line ?? i.q, 200)}`
+    case 'room': return `room ${i.act}${i.agent ? ` ${i.agent}` : ''}`
+    case 'step': return undefined // 묶어서 적는다 (stepRun)
+    default: return undefined // think · usage
+  }
+}
+
+/** 도구를 쓴 줄 여럿을 한 줄로: 도구마다 수와 마지막 요약 */
+const stepRun = (steps: Extract<ChatItem, { kind: 'step' }>[]): string => {
+  const by = new Map<string, number>()
+  for (const s of steps) by.set(s.tool, (by.get(s.tool) ?? 0) + 1)
+  const last = steps[steps.length - 1]!
+  return `tools ×${steps.length} (${[...by].map(([t, n]) => `${t} ${n}`).join(', ')}); last: ${flat(last.summary, 160)}`
+}
+
+/** 대화 하나를 중앙이 읽을 몇 줄로 (머리 + 마지막 n 묶음). last 0 = 머리만 */
+export function chatDigest(c: Chat, last: number, now = new Date()): string {
+  const head = [
+    `${c.id} · "${c.title}" · project ${c.rid}${c.scope.kind === 'app' ? ` (app fix${c.scope.app ? ` of ${c.scope.app}` : ''})` : ''} · ${c.agent} ${c.model}/${c.effort} · mode ${c.mode}`,
+    `state ${c.state}${c.wait ? ` (waits on ${c.wait})` : ''}${c.archived ? ' · archived' : ''}${c.machine ? ` · on ${c.machine}` : ''} · updated ${ago(c.updated, now)}${c.since ? ` · working since ${ago(c.since, now)}` : ''}`,
+  ]
+  if (c.waiting) head.push(`waiting for: ${c.waiting.kind}: ${flat(c.waiting.text, 300)}`)
+  if (c.branch || c.pr || c.merged) head.push(`branch ${c.branch ?? '-'}${c.pr ? ` · PR #${c.pr.number}` : ''}${c.merged ? ` · merged ${c.merged.slice(0, 7)}${c.shipped ? ' (in the running app)' : ''}` : ''}`)
+  if (c.parent) head.push(`opened by central ${c.parent}`)
+  if (c.feedback) head.push(`feedback ${[c.feedback, ...(c.bundle ?? []).filter((k) => k !== c.feedback)].join(' | ')}`)
+  if (c.changed.length) head.push(`changed ${c.changed.length} files (+${c.added} −${c.removed})`)
+  if (c.todos.length) {
+    const doing = c.todos.find((x) => x.state === 'in_progress')
+    head.push(`todos ${c.todos.filter((x) => x.state === 'completed').length}/${c.todos.length} done${doing ? `; now: ${flat(doing.text, 120)}` : ''}`)
+  }
+  const result = [...c.items].reverse().find((i): i is Extract<ChatItem, { kind: 'result' }> => i.kind === 'result')
+  if (result?.context) head.push(`context ${Math.round(result.context.used / 1000)}k / ${Math.round(result.context.window / 1000)}k tokens${result.cost !== undefined ? ` · cost so far $${result.cost.toFixed(2)}` : ''}`)
+  const jobs = (c.jobs ?? []).filter((j) => j.state === 'running' || j.state === 'waiting')
+  if (jobs.length) head.push(`background: ${jobs.map((j) => `${j.kind} "${flat(j.title, 60)}" ${j.state}`).join('; ')}`)
+  for (const a of c.items) {
+    if (a.kind !== 'ask' || a.answer) continue
+    head.push(`open card ${a.id}${a.critical && a.critical !== 'none' ? ` [critical: ${a.critical}]` : ''} ${a.mockup ? `mockup (${a.mockup.options.join(', ') || 'go'}; user only)` : a.plan ? 'plan (user only)' : a.tool}: ${cut(a.plan ?? a.summary, 1500)}`)
+  }
+  if (c.summary) head.push(`summary: ${cut(c.summary, 800)}`)
+  if (last <= 0) return maskSecrets(head.join('\n'))
+  // 묶음: 도구 줄이 이어지면 한 묶음, 나머지는 항목 하나가 한 묶음
+  const groups: { at: string; line: string }[] = []
+  let run: Extract<ChatItem, { kind: 'step' }>[] = []
+  const lastText = [...c.items].reverse().find((i) => i.kind === 'text')
+  const flush = () => { if (run.length) groups.push({ at: run[0]!.at, line: stepRun(run) }); run = [] }
+  for (const i of c.items) {
+    if (i.kind === 'step') { run.push(i); continue }
+    const line = itemLine(i, i === lastText)
+    if (!line) continue
+    flush()
+    groups.push({ at: i.at, line })
+  }
+  flush()
+  const shown = groups.slice(-last)
+  const older = groups.length - shown.length + (c.trimmed ?? 0)
+  return maskSecrets([...head, `--- last ${shown.length} of ${groups.length} entries${older ? ` (${older} older not shown)` : ''}`, ...shown.map((g) => `${hm(g.at)} ${g.line}`)].join('\n'))
+}
+
+/** 모든 대화 한 줄씩 (chat_list all) */
+export function chatRows(rows: readonly ChatRow[], archived: boolean, now = new Date(), max = 60): string {
+  const list = rows.filter((r) => archived || !r.archived)
+  const lines = list.slice(0, max).map((r) =>
+    `${r.id} · ${r.rid} · "${r.title}" · ${r.state}${r.wait ? `/${r.wait}` : ''}${r.archived ? ' · archived' : ''}${r.machine ? ` · on ${r.machine}` : ''}${r.parent ? ' · yours' : ''}${r.pr ? ` · PR #${r.pr.number}` : ''} · ${ago(r.updated, now)}`)
+  return maskSecrets([`${list.length} conversations${archived ? '' : ' (archived left out)'}, newest first:`, ...lines, ...(list.length > max ? [`… ${list.length - max} more`] : [])].join('\n'))
+}
+
+/** 저장소 상태 표 (repos_status) */
+export function reposText(r: CentralRepos, now = new Date()): string {
+  const prLine = (p: NonNullable<RepoState['prs']>[number]) => `#${p.number} ${p.branch}${p.draft ? ' draft' : ''} CI ${p.ci} "${p.title}"`
+  const out: string[] = []
+  for (const s of r.repos) {
+    const name = `[${s.kind}] ${s.id && s.id !== s.name ? `${s.id} (${s.name})` : s.name}`
+    if (s.error) { out.push(`${name}: ${s.error}`); continue }
+    const sync = s.upstream ? `${s.ahead ?? '?'} ahead ${s.behind ?? '?'} behind ${s.upstream}` : 'no upstream'
+    out.push(`${name}: ${s.branch ?? '?'} · ${s.dirty ? `${s.dirty} uncommitted` : 'clean'} · ${sync}${s.fetched ? ` (fetched ${ago(s.fetched, now)})` : ''}`)
+    const prs = new Map((s.prs ?? []).map((p) => [p.branch, p]))
+    for (const w of s.worktrees) {
+      const p = prs.get(w.branch)
+      prs.delete(w.branch)
+      out.push(`  - ${w.name} · ${w.branch}${w.missing ? ' · folder missing' : ''}${w.dirty ? ` · ${w.dirty} uncommitted` : w.dirty === 0 ? ' · clean' : ''}${w.ahead !== undefined ? ` · ${w.ahead} ahead of origin/main` : ''}${w.merged ? ' · merged' : ''}${p ? ` · PR ${prLine(p)}` : ''}`)
+    }
+    if (s.more) out.push(`  - … ${s.more} more work copies`)
+    if (prs.size) out.push(`  open PRs: ${[...prs.values()].map(prLine).join('; ')}`)
+    else if (s.prs && !s.prs.length) out.push('  open PRs: none')
+    if (s.noPrs === 'gh-failed') out.push('  open PRs: unknown (gh not available or not logged in)')
+  }
+  return maskSecrets([`Repositories (read ${ago(r.at, now)}; no fetch: ahead/behind are against the last fetch):`, ...out].join('\n'))
+}
+
+/** app_version의 둘째 줄: 서버가 켜진 때 · 프로세스 · 포트 */
+export function serverLine(body: unknown, base: string, now = new Date()): string | undefined {
+  const s = AppServer.safeParse(body)
+  if (!s.success) return undefined
+  const port = (() => { try { return new URL(base).port } catch { return '' } })()
+  return `Server: started ${s.data.started} (${ago(s.data.started, now)}), pid ${s.data.pid}${port ? `, port ${port}` : ''}.`
+}
+
+export function registerCentralReadTools(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
+  server.registerTool('chat_read', {
+    title: 'Read one conversation',
+    description: 'Read one conversation instead of calling the app API with curl: its state, what it waits on (open permission, plan and mockup cards in full), branch, pull request, to-dos, context use, background jobs, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). Works for your sub-conversations and any other conversation on this computer or synced from another (ids from chat_list, chat_list all: true). last: 0 gives the head only. Long text is cut; keys, tokens and emails are hidden.',
+    inputSchema: {
+      id: z.string().describe('Conversation id (e.g. 2026-12-01-1a2b3c4d)'),
+      last: z.number().int().min(0).max(40).optional().describe('How many last entries (default 10, at most 40; 0 = head only)'),
+    },
+    annotations: ro,
+  }, async ({ id, last }) => {
+    const r = await get(`/api/agent-chats/${encodeURIComponent(id)}`)
+    if (!r.ok) return r.error
+    const b = ChatOne.safeParse(r.body)
+    return text(b.success ? chatDigest(b.data.chat, last ?? 10) : SHAPE)
+  })
+  server.registerTool('repos_status', {
+    title: 'Repositories and work copies',
+    description: 'One table instead of git/gh loops in the shell: for the app folder, the work folder, each registered research repository and the knowledge library: branch, uncommitted files, ahead/behind its upstream (against the last fetch; this does not fetch), and its work copies (worktrees: folder name, branch, uncommitted files, commits ahead of origin/main, merged), plus open pull requests with their CI (only when gh is logged in; otherwise that line says unknown). Folders are shown by name only.',
+    annotations: ro,
+  }, async () => {
+    const r = await get('/api/agent-central/repos')
+    if (!r.ok) return r.error
+    const b = CentralRepos.safeParse(r.body)
+    return text(b.success ? reposText(b.data) : SHAPE)
+  })
+}
+
+/** chat_list all: 모든 대화 (GET /api/agent-chats) */
+export async function allChats(get: (url: string) => Promise<Reply>, archived: boolean): Promise<Text> {
+  const r = await get('/api/agent-chats')
+  if (!r.ok) return r.error
+  const b = ChatList.safeParse(r.body)
+  return text(b.success ? chatRows(b.data.chats, archived) : SHAPE)
+}

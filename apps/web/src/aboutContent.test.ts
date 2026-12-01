@@ -83,7 +83,7 @@ describe('소개 .md 절', () => {
     }
   })
   it('MCP 도구 이름은 서버에 등록된 것이다', () => {
-    const src = ['mcp.ts', 'mcpTasks.ts', 'mcpProblems.ts', 'mcpChats.ts'].map((f) => fs.readFileSync(path.join(root, 'apps/server/src', f), 'utf8')).join('\n')
+    const src = ['mcp.ts', 'mcpTasks.ts', 'mcpProblems.ts', 'mcpChats.ts', 'mcpCentralRead.ts'].map((f) => fs.readFileSync(path.join(root, 'apps/server/src', f), 'utf8')).join('\n')
     const tools = new Set([...src.matchAll(/registerTool\('([\w-]+)'/g)].map((m) => m[1]))
     for (const [key, m] of ABOUT_MD) for (const t of m.mcp) expect(tools.has(t), `${key}: ${t}`).toBe(true)
   })

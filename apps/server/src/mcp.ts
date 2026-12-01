@@ -13,6 +13,7 @@ import { recordRows } from './recordRows.js'
 import { registerTaskTools } from './mcpTasks.js'
 import { AppVersionReply } from '@rw/core/contract/app'
 import { registerChatTools } from './mcpChats.js'
+import { serverLine } from './mcpCentralRead.js'
 import { PluginsView } from '@rw/core/contract/plugins'
 import { installedPlugins, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
 import { KEY_HEADER, serverTarget } from './appKey.js'
@@ -215,15 +216,16 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
 
   server.registerTool('app_version', {
     title: 'Running app version',
-    description: 'The version of Emergence Workbench that is running now: its commit and update number (#PR), how many commits behind main it is, whether a newer build waits for a restart and, inside an app conversation, the commit of your work copy. The screens and the server API are the running app, which can be older than a work copy or main: a merged pull request is not in it until the app restarts.',
+    description: 'The version of Emergence Workbench that is running now: its commit and update number (#PR), how many commits behind main it is, whether a newer build waits for a restart and, inside an app conversation, the commit of your work copy; then when the server started, its process id and port (no need for ps or lsof). The screens and the server API are the running app, which can be older than a work copy or main: a merged pull request is not in it until the app restarts.',
     annotations: ro,
   }, async () => {
-    const r = await get(base, f, `/api/app/version${opts.appChat ? `?chat=${enc(opts.appChat)}` : opts.central ? '?central=1' : ''}`)
+    const [r, up] = await Promise.all([get(base, f, `/api/app/version${opts.appChat ? `?chat=${enc(opts.appChat)}` : opts.central ? '?central=1' : ''}`), get(base, f, '/api/app/server')])
     if (!r.ok) return r.error
     const b = AppVersionReply.safeParse(r.body)
     if (!b.success) return text('The app server answered in a shape this entrance does not know (the entrance and the running app are different versions).')
-    if (!b.data.enabled) return text(b.data.bundled ? `This is an installed build (commit ${b.data.bundled.commit.slice(0, 7)}${b.data.bundled.version ? `, version ${b.data.bundled.version}` : ''}, built ${b.data.bundled.builtAt}). It has no app repository and updates by release, not by itself.` : 'This app runs without an app repository (example or development mode), so it has no running version to compare with main.')
-    return text(b.data.version.line)
+    const server = up.ok ? serverLine(up.body, base) : undefined // 12/1: 서버가 켜진 때 · pid · 포트 (옛 서버면 없음)
+    if (!b.data.enabled) return text((b.data.bundled ? `This is an installed build (commit ${b.data.bundled.commit.slice(0, 7)}${b.data.bundled.version ? `, version ${b.data.bundled.version}` : ''}, built ${b.data.bundled.builtAt}). It has no app repository and updates by release, not by itself.` : 'This app runs without an app repository (example or development mode), so it has no running version to compare with main.') + (server ? `\n${server}` : ''))
+    return text(server ? `${b.data.version.line}\n${server}` : b.data.version.line)
   })
 
   server.registerTool('list_projects', {
