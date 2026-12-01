@@ -13,6 +13,7 @@ import { feedbackAgainPrompt } from './agentPrompts.js'
 import { answerMockups, listAllFeedback, setFeedbackReview, writeFeedbackAnswer, type FeedbackListItem } from './feedback.js'
 import { dropMockups } from './feedbackMockups.js'
 import { bundlesOf, handOffPlan, keysOf } from './feedbackGroups.js'
+import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -219,14 +220,25 @@ export class FeedbackChats extends SharedChats {
     const key = b.key ?? c.feedback
     if (!keysOf(c).includes(key)) throw new WorkbenchError(400, t(`이 대화가 맡은 피드백이 아닙니다 (맡은 것: ${keysOf(c).join(', ')})`, `Not a feedback item of this conversation (its items: ${keysOf(c).join(', ')})`))
     if (!b.key && keysOf(c).length > 1) throw new WorkbenchError(400, t('묶어 맡긴 대화는 key로 어느 항목인지 적어 주세요', 'This conversation has several items: pass key'))
-    const e = listAllFeedback(fb.dir).find((x) => x.key === key)
-    if (!e) throw new WorkbenchError(404, t('맡은 피드백을 찾지 못했습니다', 'The feedback item was not found'))
-    const bad = b.verdict && feedbackVerdictError(e, b.verdict, b.verdictNote)
-    if (bad) throw new WorkbenchError(400, bad)
+    // 판정과 처리의 문지기 (지금 파일의 항목으로 본다). 그림을 기다린 뒤에도 다시 부른다
+    const check = () => {
+      const e = listAllFeedback(fb.dir).find((x) => x.key === key)
+      if (!e) throw new WorkbenchError(404, t('맡은 피드백을 찾지 못했습니다', 'The feedback item was not found'))
+      // 에이전트 도구로 온 판정이다: 확인 전 중앙 대화의 글의 확인(진행)은 받지 않는다 (feedbackVerdict.ts)
+      const bad = b.verdict && feedbackVerdictError(e, b.verdict, b.verdictNote, 'agent')
+      if (bad) throw new WorkbenchError(400, bad)
+      // 처리의 문지기를 판정을 적기 전에 본다 (12/1): 판정을 적은 뒤의 항목으로 본다. 전에는 판정만 적히고 처리는 막혀 반쪽이 남았다
+      const held = unconfirmedAnswerError(b.verdict ? withVerdict(e, b.verdict, b.verdictNote, new Date()) : e, b, Date.now())
+      if (held) throw new WorkbenchError(400, held)
+      return e
+    }
+    const e = check()
     let pictures: string[] | undefined
     if (b.after) {
       if (!this.deps.app || !c.worktree || !c.branch || !c.pr) throw new WorkbenchError(409, t('PR을 연 뒤에 고친 뒤 그림을 받을 수 있습니다', 'Open the PR before asking for the after picture'))
       const png = await this.deps.app.shot(c.worktree, c.branch, b.after)
+      // 그림을 기다리는 동안 사용자가 화면에서 확인(진행)을 되돌렸을 수 있다 (12/1 검토): 다시 읽어 본 뒤에 적는다. 이 뒤로는 기다림이 없다
+      check()
       if (!png) throw new WorkbenchError(409, t(`CI 그림 ${b.after}을 받지 못했습니다. CI가 끝났는지, 그 화면 이름이 맞는지 확인하세요`, `Could not get the CI picture ${b.after}. Check that CI finished and the screen name is right`))
       const d = new Date()
       const name = `pictures/${localDate(d)}-${localTime(d).replace(':', '')}-${b.after}-after.png`
@@ -239,7 +251,7 @@ export class FeedbackChats extends SharedChats {
     const mockups = answerMockups(b, c.worktree, fb.dir)
     if (b.dropMockups?.length) dropMockups(fb.dir, key, b.dropMockups)
     if (b.verdict) setFeedbackReview(fb.dir, key, b.verdict, b.verdictNote || undefined)
-    const r = writeFeedbackAnswer(fb.dir, key, {
+    const r = this.answerOrUndo(fb.dir, key, !!b.verdict, {
       ...(b.state && { state: b.state }),
       ...(b.note && { note: b.note }),
       ...(b.understood && { understood: b.understood }),
@@ -255,6 +267,14 @@ export class FeedbackChats extends SharedChats {
     fb.written?.()
     this.touch(c)
     return { key, ...(r.state && { state: r.state }), ...(b.verdict && { verdict: b.verdict }), ...(pictures && { pictures }), replies: r.replies }
+  }
+
+  /** 처리를 적는다. 적지 못하면(깨진 처리 기록 파일 등) 방금 적은 판정을 되돌려, 한 호출이 전부 되거나 전부 안 되게 한다 (사이에 기다림이 없어 다른 쓰기가 끼지 않는다) */
+  private answerOrUndo(dir: string, key: string, verdict: boolean, a: Parameters<typeof writeFeedbackAnswer>[2]): ReturnType<typeof writeFeedbackAnswer> {
+    try { return writeFeedbackAnswer(dir, key, a) } catch (err) {
+      if (verdict) setFeedbackReview(dir, key, null)
+      throw err
+    }
   }
 
   /**

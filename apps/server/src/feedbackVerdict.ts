@@ -5,16 +5,26 @@ import { feedbackAsks } from './feedback.js'
 import { t } from './i18n.js'
 
 /**
+ * 판정이 온 길 (12/1): screen = 피드백 화면의 길(PUT /api/feedback/review), agent = 에이전트 도구(feedback_answer의 verdict).
+ * 요청이 보내는 값이 아니라 부르는 라우트의 코드가 정한다
+ */
+export type VerdictVia = 'screen' | 'agent'
+
+/**
  * 그 항목에 이 판정을 적을 수 없으면 그 까닭 (피드백 화면 PUT /api/feedback/review와 에이전트 feedback_answer의 verdict가 같이 쓴다).
  * 결정을 묻는 답에는 진행 · 중단 · 논의로, 결과를 알린 답에는 승인 · 진행 · 반려 · 논의로 답한다 (10/9, 11/8 안 C). 예전 보류에 단 반려는 그대로 받는다
  */
-export function feedbackVerdictError(item: Pick<FeedbackListItem, 'status' | 'review' | 'by' | 'source'>, verdict: FeedbackVerdict, note?: string): string | null {
+export function feedbackVerdictError(item: Pick<FeedbackListItem, 'status' | 'review' | 'by' | 'source'>, verdict: FeedbackVerdict, note: string | undefined, via: VerdictVia): string | null {
   if (!item.status) return t('아직 처리하지 않은 항목입니다', 'This item has not been handled yet')
   // 중앙 대화가 남긴 글은 진행으로 확인하기 전까지(논의 · 중단 뒤에도) 진행 · 논의 · 중단만 (11/30, 규약 6절 0, 질문은 코멘트). 반려로 확인을 건너뛰어 에이전트 차례가 되지 않게
-  if (centralUnconfirmed(item) && verdict !== '진행' && verdict !== '논의' && verdict !== '중단') return t('중앙 대화가 남긴 글은 먼저 진행 · 논의 · 중단으로 확인합니다', 'Confirm feedback left by the central conversation with Proceed, Discuss or Stop first')
+  const unconfirmed = centralUnconfirmed(item)
+  if (unconfirmed && verdict !== '진행' && verdict !== '논의' && verdict !== '중단') return t('중앙 대화가 남긴 글은 먼저 진행 · 논의 · 중단으로 확인합니다', 'Confirm feedback left by the central conversation with Proceed, Discuss or Stop first')
+  // 그 확인(진행)은 사용자가 피드백 화면에서 직접 한 것만 (12/1): 에이전트가 「사용자가 말했다」며 대신 적으면 확인 없이 처리 · 보내기에 든다
+  if (unconfirmed && verdict === '진행' && via !== 'screen') return t('중앙 대화가 남긴 글의 확인(진행)은 사용자가 피드백 화면에서 직접 합니다. 에이전트 도구로는 적지 못하니, 사용자에게 피드백 화면에서 진행을 눌러 달라고 알려 주세요', 'Only the user confirms (Proceed) an item left by the central conversation, on the feedback screen. An agent tool cannot record it: ask the user to press Proceed on the feedback screen')
   const asks = feedbackAsks(item.status)
   if (verdict === '승인' && (asks || item.status.state === '보류')) return t('묻는 답은 승인하지 않고 진행이나 중단으로 답합니다', 'An answer that asks you is not approved: answer it with Proceed or Stop')
-  if (verdict === '중단' && !asks) return t('중단은 에이전트가 물은 답에만 씁니다', 'Stop is only for answers where the agent asks you')
+  // 확인 전인 중앙 대화의 글은 어떤 처리가 적혀 있든 중단으로 닫는다 (12/1): 승인 · 반려를 못 하므로 중단이 없으면 닫을 길이 없다
+  if (verdict === '중단' && !asks && !unconfirmed) return t('중단은 에이전트가 물은 답에만 씁니다', 'Stop is only for answers where the agent asks you')
   if (verdict === '논의' && !note?.trim()) return t('논의는 무엇을 이야기할지 글을 적어 보냅니다', 'Write what to discuss before sending Discuss')
   return null
 }
