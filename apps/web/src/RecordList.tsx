@@ -11,7 +11,7 @@ import { Icon } from './icons'
 import { askConfirm } from './askText'
 import { ListArea } from './ListArea'
 import { go } from './router'
-import { filterByStatus, filterRecords, isTalkKind, isUserTurnRecord, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
+import { filterByStatus, filterRecords, hasNewAnswer, isTalkKind, isUserTurnRecord, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
 import { kindLabel, stateLabel } from './recordLabels'
 import { SayCard } from './Conversation'
 import { t } from './i18n'
@@ -254,7 +254,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
         <button className="btn sm" disabled={busy || conflict || !edit.text.trim()} onClick={() => void save()}>{Icon.check}{t('저장', 'Save')}</button>
       </div>
     </SendBox> : <div className={`kcard-text record-body${c.by ? ' is-asked' : ''}`}><MemoText text={c.body} /></div>}
-    {talk && <RecordThread answers={c.answers} open={open} onOpen={setOpen} chat={live ? chat : undefined} waiting={asking_} />}
+    {talk && <RecordThread answers={c.answers} open={open} onOpen={setOpen} fresh={hasNewAnswer(c)} chat={live ? chat : undefined} waiting={asking_} />}
     {editsOpen && chat && <InlineEdits rid={rid} files={chat.changed} />}
     {canReply && replying && onReply && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={Boolean(c.by)} onReply={async (text) => { const ok = await onReply(text); if (ok) setReplying(false); return ok }}
       onCancel={() => setReplying(false)} />}

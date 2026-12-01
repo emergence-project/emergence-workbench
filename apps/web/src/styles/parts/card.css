@@ -84,6 +84,8 @@
 .kcard-thread-line { display: inline-flex; align-items: center; gap: var(--sp-1); justify-self: start; min-height: 1.55em; font-size: inherit; color: var(--text-2); }
 button.kcard-thread-line:hover { color: var(--text); }
 .kcard-thread-line.is-wait { color: var(--text-3); }
+/* 닫기 전까지 점 (12/1): 내 기록에 에이전트의 답이 오면 「ㄴ ● 답변 n ›」. 답하거나 닫으면 사라진다 */
+.kcard-thread-line b { font-weight: var(--fw-strong); color: var(--text); }
 .kcard-thread-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
 .kcard-thread-head .a { font-size: inherit; color: var(--text-3); }
 .kcard-thread-say { min-width: 0; }

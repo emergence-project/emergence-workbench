@@ -14,6 +14,14 @@ export const USER_ANSWER_BY = '사용자'
 export const isTalkKind = (kind: string) => kind === '질문' || kind === '지시'
 /** 사용자 차례 (10/15): 에이전트가 쓴(by) 질문 · 지시가 대기. 서버 comments.ts isUserTurnRecord와 같은 규칙 */
 export const isUserTurnRecord = (c: Pick<CommentEntry, 'kind' | 'by' | 'state'>) => isTalkKind(c.kind) && Boolean(c.by) && c.state === '대기'
+/**
+ * 닫기 전까지 점 (12/1 사용자 결정): 내가 쓴 기록에 달린 마지막 글이 에이전트의 답이고 그 뒤로 내가 답하지 않았고 닫지도(끝냄) 않았다.
+ * 읽음을 따로 적지 않는다: 펼쳐 봐도 그대로이고, 답하거나 닫으면 사라진다. 앱이 적은 줄(기다림 안내)은 건너뛴다
+ */
+export const hasNewAnswer = (c: Pick<CommentEntry, 'by' | 'state' | 'answers'>) => {
+  const last = c.answers.filter((a) => a.by !== '앱').at(-1)
+  return !c.by && c.state !== '끝냄' && !!last && last.by !== USER_ANSWER_BY
+}
 export const filterRecords = (items: CommentEntry[], filter: PanelFilter) => items.filter((c) => c.kind !== '하이라이트' && (filter === '전체' || recordKind(c) === filter))
 /** Count source records actually classified, excluding changed or removed entries and newly split items. */
 export function classifiedRecordCount(before: CommentEntry[], after: CommentEntry[]): number {
