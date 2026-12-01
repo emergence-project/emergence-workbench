@@ -3,8 +3,18 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import * as C from '@rw/core/contract/claudeAccounts'
 import type { ClaudeAccounts } from '../claudeAccounts.js'
 import type { AgentRunner } from '../agentRun.js'
-import { parseBody, replies } from '../contract.js'
+import { knownOnly, parseBody, replies } from '../contract.js'
 import { setDeviceAccounts, setDeviceLogout } from '../devices.js'
+import { DEVICE_KEY_HEADER, type ServerConfig } from '../deviceServer.js'
+import { ServerRefused, askServer, serverName } from '../serverRelay.js'
+import { WorkbenchError } from '../workbench.js'
+import { t, HERE } from '../i18n.js'
+
+/**
+ * 서버를 쓰는 맥 (12/1, 시안 E8eUvtr1hE7hxxUf9vXzQz 4절): 대화가 서버에서 돌아 서버의 계정을 쓰므로, 화면이 읽는 계정 목록과 대화 종류별 계정은 서버의 것.
+ * ?here=1은 이 맥의 목록(「이 맥」에서 도는 대화용, 더하기 · 로그인은 이 맥에서). 서버가 기기 열쇠로 물으면 늘 이 컴퓨터의 것
+ */
+export interface AccountsRelay { remote(): ServerConfig | null; fetch: typeof fetch }
 
 /**
  * 앱 화면이 계정 목록을 읽을 때만 붙이는 머리 (apps/web/src/api/claudeAccounts.ts). 이 머리가 있는 GET만 한도를 뒤에서 채운다(바깥 호출).
@@ -17,7 +27,7 @@ export const fromScreen = (req: Pick<FastifyRequest, 'headers'>): boolean => req
 /** sample: 예제 모드 · 시험이면 이 컴퓨터의 실제 계정을 보이지 않는다 (그림 · CI 산출물에 남지 않게) */
 /** Codex 계정 (11/20 시안 4절)은 같은 모양으로 /api/codex-accounts에 */
 /** usage = 계정마다 Claude Code 사용량 묻기 (agentRunner.ts의 usageOf): 화면이 목록을 읽을 때 비었거나 오래된 한도를 뒤에서 하나씩 채우고, 채우면 화면에 알린다 (refreshLimits) */
-export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAccounts, sample: boolean, usage?: AgentRunner['usage'], changed?: () => void, chats?: { /** 대화 종류마다 다른 계정을 직접 골라 도는 열린 대화 수 */ picked(): C.ClaudeAccounts['picked']; /** 쉬는 열린 대화를 계정 규칙에 다시 맞춘다 */ sync(): void }): void {
+export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAccounts, sample: boolean, usage?: AgentRunner['usage'], changed?: () => void, chats?: { /** 대화 종류마다 다른 계정을 직접 골라 도는 열린 대화 수 */ picked(): C.ClaudeAccounts['picked']; /** 쉬는 열린 대화를 계정 규칙에 다시 맞춘다 */ sync(): void }, relay?: AccountsRelay): void {
   // 예제 한도: 첫 계정은 반쯤, 둘째는 80%를 넘겨 주황, 셋째부터 아직 모름 (그림에 막대가 보이게)
   const LIMITS: (C.ClaudeAccountRow['limits'])[] = [
     { five: { used: 34, resetsAt: '2026-10-21T14:00:00.000Z' }, week: { used: 62, resetsAt: '2026-10-24T00:00:00.000Z' }, at: '2026-10-21T10:00:00.000Z' },
@@ -32,11 +42,22 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
   /** 계정 목록 · 대화 종류별 계정을 바꾼 뒤: 고르지 않은 쉬는 대화가 따라간다 (도는 차례는 다음 차례부터) */
   const fit = (s: C.ClaudeAccounts): C.ClaudeAccounts => { chats?.sync(); return shown(s) }
   // 서버 › 기기에 올릴 로그인한 계정 (이름 · 요금제만, devices.ts)
-  if (!sample) setDeviceAccounts(accounts.kind, () => accounts.state().accounts.filter((a) => a.login).map((a) => ({ kind: accounts.kind, ...(a.id !== C.DEFAULT_ACCOUNT && { name: a.name }), ...(a.plan && { plan: a.plan }) })))
+  if (!sample) setDeviceAccounts(accounts.kind, () => accounts.state().accounts.filter((a) => a.login).map((a) => ({ kind: accounts.kind, ...(a.id !== C.DEFAULT_ACCOUNT && { name: a.name }), ...(a.plan && { plan: a.plan }), ...(a.limits && { limits: a.limits }) })))
   // 기기 로그아웃: 더한 계정을 뺀다 (기본 계정은 이 컴퓨터의 Claude Code · Codex 로그인이라 둔다)
   if (!sample) setDeviceLogout(accounts.kind, () => { for (const a of accounts.state().accounts) if (a.id !== C.DEFAULT_ACCOUNT) accounts.remove(a.id); chats?.sync() })
   const base = accounts.kind === 'codex' ? '/api/codex-accounts' : '/api/claude-accounts'
+  /** 서버의 목록을 읽을 곳 (없으면 이 컴퓨터의 목록) */
+  const remoteFor = (req: FastifyRequest): ServerConfig | null =>
+    relay && req.headers[DEVICE_KEY_HEADER] === undefined && (req.query as { here?: string } | undefined)?.here !== '1' ? relay.remote() : null
+  const fromServer = async (cfg: ServerConfig, init?: { method: string; body: unknown }): Promise<C.ClaudeAccounts> =>
+    ({ ...C.ClaudeAccounts.parse(knownOnly(C.ClaudeAccounts, await askServer(cfg, base, init ?? {}, relay?.fetch))), place: { server: serverName(cfg) } })
   app.get(base, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => {
+    const cfg = remoteFor(req)
+    if (cfg) {
+      try { return await fromServer(cfg) } catch (e) {
+        return { ...shown(accounts.state()), place: { server: serverName(cfg), error: t(`서버(${serverName(cfg)})에 닿지 않아 ${HERE.ko}의 계정을 보입니다: ${e instanceof Error ? e.message : String(e)}`, `Could not reach the server (${serverName(cfg)}); showing the accounts of ${HERE.en}: ${e instanceof Error ? e.message : String(e)}`) } }
+      }
+    }
     if (!sample && fromScreen(req)) accounts.refreshLimits(usage, changed)
     return shown(accounts.state())
   })
@@ -52,6 +73,12 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
   app.post<{ Params: { id: string } }>(`${base}/:id/code`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => shown(accounts.code(req.params.id, parseBody(C.AccountCodeBody, req.body).code)))
   app.post(`${base}/roles`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => {
     const b = parseBody(C.AccountRolesBody, req.body)
+    // 서버를 쓰는 맥: 대화 종류별 계정은 서버에 적는다 (대화가 서버에서 돈다)
+    const cfg = remoteFor(req)
+    if (cfg) {
+      try { await askServer(cfg, `${base}/roles`, { method: 'POST', body: b }, relay?.fetch) } catch (e) { throw new WorkbenchError(e instanceof ServerRefused ? 409 : 503, e instanceof Error ? e.message : String(e)) }
+      return fromServer(cfg)
+    }
     return fit(accounts.setRole(b.role, b.id))
   })
   app.delete<{ Params: { id: string } }>(`${base}/:id`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => fit(accounts.remove(req.params.id)))

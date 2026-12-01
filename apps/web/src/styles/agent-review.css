@@ -28,3 +28,8 @@
 /* 서버와 설정이 다를 때 묻는 줄의 버튼 셋 (12/1): 좁으면 아래로 접힌다 */
 .ap-sync-acts { display: flex; flex: none; flex-wrap: wrap; gap: var(--sp-2); justify-content: flex-end; }
 .ap-sync-ask { margin-bottom: var(--sp-3); }
+/* 다른 기기의 계정 (12/1): 기기마다 한 줄, 오른쪽에 계정마다 로고 · 이름 · 한도. 꺼진 기기는 흐리게 */
+.dev-acct { align-items: flex-start; }
+.dev-acct.off { opacity: .6; }
+.dev-acct-list { display: flex; flex-direction: column; gap: var(--sp-2); align-items: flex-end; min-width: 0; }
+.dev-acct-one { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; justify-content: flex-end; font-size: var(--fs-sm); }

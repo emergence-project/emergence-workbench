@@ -40,6 +40,11 @@ export const ClaudeAccounts = z.object({
   picked: z.object({ central: z.number().optional(), feedback: z.number().optional(), app: z.number().optional(), project: z.number().optional() }).strict().optional(),
   /** Claude Code가 이 컴퓨터에 있나 (없으면 더하지 못함) */
   cli: z.boolean(),
+  /**
+   * 서버를 쓰는 맥이 읽은 서버의 계정 (12/1 사용자 결정 「기기별 계정을 모아 보고 함께 관리하는 중앙 통제실」, 시안 E8eUvtr1hE7hxxUf9vXzQz 4절):
+   * 대화는 서버에서 돌아 서버의 계정을 쓴다. error = 서버에 닿지 않아 이 맥의 목록을 보인다. 더하기 · 로그인 · 빼기는 그 기기에서만
+   */
+  place: z.object({ server: z.string(), error: z.string().optional() }).strict().optional(),
 }).strict()
 export const AddAccountBody = z.object({ name: z.string().trim().min(1).max(30), type: z.enum(['subscription', 'console']).optional(), limit: z.number().positive().max(1_000_000).optional() }).strict()
 /** 콘솔 계정의 월 한도(달러). null = 지움 */

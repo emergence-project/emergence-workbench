@@ -34,7 +34,7 @@ function sampleDevices(now: Date): C.Device[] {
   return [
     { name: 'studio', label: 'Mac Studio', this: true, online: true, seen: ago(0), version: '1a19a27', contract: SHARED_CONTRACT, build: { pr: 622, at: '2026-11-21T07:58:00+09:00', behind: 0, ahead: 0 }, os: 'macOS 26.1', accounts: [gh, { kind: 'claude', plan: 'Max' }, { kind: 'claude', name: '답변용', plan: 'Pro' }, { kind: 'codex', plan: 'Plus' }, { kind: 'google' }] },
     // 새 버전을 받아 두고 일하는 대화 둘을 기다리는 맥북: 「대화 2개를 기다리는 중」과 「지금 업데이트」가 보인다 (11/29)
-    { name: 'laptop', label: 'MacBook Pro', this: false, online: true, live: true, seen: ago(1), version: 'b7e04c2', contract: SHARED_CONTRACT, waiting: { chats: 2, since: ago(12) }, build: { pr: 619, at: '2026-11-21T07:20:00+09:00', behind: 3, ahead: 0 }, os: 'macOS 26.1', accounts: [gh, { kind: 'claude', plan: 'Pro' }], helper: { slots: 1, busy: 1 } },
+    { name: 'laptop', label: 'MacBook Pro', this: false, online: true, live: true, seen: ago(1), version: 'b7e04c2', contract: SHARED_CONTRACT, waiting: { chats: 2, since: ago(12) }, build: { pr: 619, at: '2026-11-21T07:20:00+09:00', behind: 3, ahead: 0 }, os: 'macOS 26.1', accounts: [gh, { kind: 'claude', plan: 'Pro', limits: { five: { used: 18 }, week: { used: 47 }, at: ago(5) } }], helper: { slots: 1, busy: 1 } },
     { name: 'mini', label: 'Mac mini', this: false, online: false, seen: ago(60 * 19), version: 'dc65a0e', build: { pr: 610, at: '2026-11-21T06:45:00+09:00', behind: 12, ahead: 0 }, os: 'macOS 15.6', accounts: [gh, { kind: 'claude', plan: 'Max' }, { kind: 'codex', plan: 'Plus' }] },
   ]
 }
