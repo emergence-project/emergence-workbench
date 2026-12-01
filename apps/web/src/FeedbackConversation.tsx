@@ -115,7 +115,7 @@ function Say({ e, s, n, latestHandling, locked, undo }: { e: FeedbackItem; s: Th
   if (s.kind === '대기') return <li className="fbp-say-wait muted">{t('관리자가 다시 처리하기를 기다립니다', 'Waiting for the maintainer to rework it')}</li>
   const me = s.who === '나'
   const name = me ? (user ? `${t('사용자', 'User')} (${user})` : t('사용자', 'User')) : ('by' in s && s.by ? `${t('관리자', 'Maintainer')} (${s.by})` : t('관리자', 'Maintainer'))
-  const what = s.kind === '반려' ? t(`${n}번째 의견`, `Comment ${n}`)
+  const what = s.kind === '반려' ? t(`${n}번째 반려`, `Revision ${n}`)
     : s.kind === '승인' || s.kind === '진행' || s.kind === '중단' || s.kind === '논의' || s.kind === '코멘트' ? verdictName(s.kind)
         : s.kind === '답' ? t('답만 함', 'Answered only')
           : 'commit' in s && s.commit ? t('앱에 반영됨', 'Applied to the app') : t('답만 함', 'Answered only')
@@ -130,7 +130,7 @@ function Say({ e, s, n, latestHandling, locked, undo }: { e: FeedbackItem; s: Th
   const pointer = !!e.status && ((handling && latestHandling && summaryRows(e.status).length > 0) || (s.kind === '답' && latestReply(e.status)?.at === s.at))
   return (
     <SayCard me={me} ui={me ? '사용자 글' : '관리자 글'} name={name} tag={what}
-      afterTag={undo && <button className="a" title={t('마지막 답(승인 · 의견 보내기 · 진행 · 중단)을 되돌립니다', 'Undo the last answer (approve, send comment, proceed or stop)')} onClick={() => void api.reviewFeedback(e.key, null).catch((err: Error) => setError(err.message))}>{t('되돌리기', 'Undo')}</button>}
+      afterTag={undo && <button className="a" title={t('마지막 답(승인 · 반려 · 진행 · 중단)을 되돌립니다', 'Undo the last answer (approve, revise, proceed or stop)')} onClick={() => void api.reviewFeedback(e.key, null).catch((err: Error) => setError(err.message))}>{t('되돌리기', 'Undo')}</button>}
       when={at && <>{whenOf(at)}{edited && ` · ${t('고침', 'edited')} ${edited.slice(11, 16)}`}</>}
       end={me && at && s.kind !== '승인' && !locked && !editing && <button className="icon-btn sm fbp-say-edit" data-tip={t('수정', 'Edit')} aria-label={t(`수정: ${whenOf(at)} 글`, `Edit: message at ${whenOf(at)}`)} onClick={() => { setDraft(s.note ?? ''); setEditing(true) }}>{Icon.pencil}</button>}>
       {editing
