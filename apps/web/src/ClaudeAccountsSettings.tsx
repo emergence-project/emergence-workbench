@@ -19,6 +19,8 @@ import { SpendBar } from './ConsoleSpend'
 
 /** 서버 계약(contract/claudeAccounts.ts)과 같은 값. 화면 번들에 zod를 넣지 않으려고 값은 여기 다시 적는다 */
 export const DEFAULT_ACCOUNT = 'default'
+/** 대화의 계정 고르기에서 「대화 종류의 설정을 따름」 (직접 고른 것을 푼다) */
+export const KIND_ACCOUNT = 'kind'
 export const ACCOUNT_ROLES: readonly AccountRole[] = ['central', 'feedback', 'app', 'project']
 
 export const ROLE: Record<AccountRole, () => [string, string]> = {

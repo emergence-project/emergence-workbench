@@ -165,11 +165,16 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-gauge { width: 16px; height: 16px; flex: none; }
 .ac-gauge rect { fill: var(--line-strong); }
 .ac-gauge rect.on { fill: currentColor; }
+/* 모델 단추의 계정 이름 (12/1): 지금 도는 계정을 늘 보인다. 좁은 입력란에서도 남고(모델 이름만 숨는다) 길면 줄인다 */
+.ac-pop-acct { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; }
+.ac-pop-acct::before { content: '· '; }
 @container (max-width: 460px) {
   .ac-compose-row .ac-help { display: none; }
   /* 글은 화면에서만 숨긴다 (읽어 주는 이름으로는 남게) */
   .ac-compose-row .ac-pop-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .ac-compose-row .ac-pop-btn { padding: 0 6px; }
+  .ac-pop-acct { max-width: 8ch; }
+  .ac-pop-acct::before { content: none; }
 }
 .ac-compose-row .sp { flex: 1; }
 .ac-compose-model { display: inline-flex; align-items: center; gap: 2px; flex: none; }

@@ -241,7 +241,10 @@ export const DEFAULT_SCREENS = [
   ['settings-ai-keys', '#/settings/agents/accounts', 'AI API 키'],
   // 연결: MCP 줄과 「질문에 답할 AI」 줄
   ['settings-ai-pick', '#/settings/agents/connect', '질문에 답할 AI'],
+  // 대화 종류별 계정 (12/1): 프로젝트 줄에 「대화 1개는 직접 고른 계정으로 돎」 (shots.mjs가 찍기 전에 끝난 대화의 계정을 고른다)
   ['settings-agent-account-roles', '#/settings/agents/accounts', '계정 고르기'],
+  // 대화의 계정 (12/1): 모델 단추에 지금 도는 계정, 메뉴의 계정에 「설정을 따름」과 직접 고른 계정
+  ['agent-account', '#/agent/{done}', '계정 직접 고르기', ['모델 고르기']],
   // 중앙 메모 (11/16): 사용자가 정한 오래 갈 사실, 중앙이 새 대화를 열 때 읽는다 (예제는 설정 폴더의 메모)
   ['settings-central-memo', '#/settings/agents/auto', '중앙 메모'],
   // 권한: 대화를 맡는 에이전트 목록과 자동 검토

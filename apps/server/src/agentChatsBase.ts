@@ -10,7 +10,8 @@ import { agentAsks, type AgentSettings } from '@rw/core'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { FRESH_MS } from './appMemory.js'
-import type { AccountBook } from './claudeAccounts.js'
+import { DEFAULT_ACCOUNT, type AccountRole } from '@rw/core/contract/claudeAccounts'
+import { accountOf, roleOf, syncAccount, type AccountBook } from './claudeAccounts.js'
 import type { AgentRunner, OneShot, Turn } from './agentRun.js'
 import { Inbox } from './agentInbox.js'
 import { clip } from './agentPolicy.js'
@@ -377,6 +378,26 @@ export abstract class AgentChatsBase {
     return (c.worktree && fs.existsSync(c.worktree) ? c.worktree : undefined) ?? (c.scope.kind === 'app' ? this.deps.dir : (() => { try { return this.deps.project(c.rid).repo } catch { return this.deps.dir } })())
   }
 
+  /** 뒤에서 도는 명령도 없이 쉬는 대화인가 (계정을 다시 맞춰도 되는 때: 맞추면 열어 둔 에이전트를 다음 지시에 다시 연다) */
+  protected settled(c: Stored): boolean { return !LIVE.has(c.state) && !(c.live && (c.tasks ?? 0) > 0) }
+  /** 대화의 계정을 규칙에 맞춘다 (직접 고른 계정 → 대화 종류별 계정 → 이 컴퓨터, claudeAccounts.ts). true = 바뀜 */
+  protected fitAccount(c: Stored): boolean { return syncAccount(c, this.deps.accounts) }
+  /** 대화 종류별 계정 · 계정 목록이 바뀌었거나 앱을 켠 때: 쉬는 열린 대화를 맞춘다. 도는 대화 · 보관한 대화는 다음 차례를 열 때 (run) */
+  syncAccounts(): void {
+    for (const c of this.chats.values()) if (!c.archived && this.settled(c) && this.fitAccount(c)) { this.write(c); this.deps.notify(rowOf(c)) }
+  }
+  /** 대화 종류마다, 그 종류의 계정과 다른 계정을 직접 골라 도는 열린 대화 수 (설정 › 대화 종류별 계정의 줄) */
+  pickedAccounts(kind: 'claude' | 'codex'): Partial<Record<AccountRole, number>> {
+    const book = this.deps.accounts?.[kind], out: Partial<Record<AccountRole, number>> = {}
+    if (!book) return out
+    for (const c of this.chats.values()) {
+      if (c.archived || c.agent !== (kind === 'claude' ? 'claude-code' : 'codex') || accountOf(this.deps.accounts, c)?.by !== 'pick') continue
+      const role = roleOf(c)
+      if ((c.account ?? DEFAULT_ACCOUNT) !== (book.forRole(role) ?? DEFAULT_ACCOUNT)) out[role] = (out[role] ?? 0) + 1
+    }
+    return out
+  }
+
   protected touch(c: Stored): void {
     c.updated = now()
     this.write(c)
@@ -527,7 +548,7 @@ export const rowOf = (c: Stored): ChatRow => {
   const waiting = shownWait || asks ? waitingOf(c.items, { wait: shownWait, asks }) : undefined
   return {
     id: c.id, rid: c.rid, title: c.title, agent: c.agent, scope: c.scope, write: c.write, state: c.state,
-    mode: c.mode, model: c.model, effort: c.effort, ...(c.account && { account: c.account }), ...(c.auto && { auto: { ...c.auto } }), claims: [...c.claims], changed: [...c.changed], added, removed,
+    mode: c.mode, model: c.model, effort: c.effort, ...(c.account && { account: c.account }), ...(c.accountBy && { accountBy: c.accountBy }), ...(c.auto && { auto: { ...c.auto } }), claims: [...c.claims], changed: [...c.changed], added, removed,
     ...(shownWait && { wait: shownWait }), ...(waiting && { waiting }), archived: !!c.archived, ...(c.branch && { branch: c.branch }), ...(c.pr && { pr: { ...c.pr } }), ...(c.feedback && { feedback: c.feedback }), ...(c.handed && { handed: c.handed }), ...(c.bundle && { bundle: [...c.bundle] }), ...(c.record && { record: { ...c.record } }), ...(c.needsEdit && { needsEdit: true }), ...(c.parent && { parent: c.parent }), ...(c.summary && { summary: c.summary }), ...(LIVE.has(c.state) && since && { since }), ...(c.merged && { merged: c.merged }), ...(c.shipped && { shipped: true }), ...(c.live && { live: true }), ...(c.tasks && { tasks: c.tasks }), ...(asks && { asks: true }), ...(c.compacting && { compacting: true }), ...(c.draft && { draft: c.draft.slice(-MAX_TEXT) }), ...(c.debate && { debate: structuredClone(c.debate) }), created: c.created, updated: c.updated,
   }
 }

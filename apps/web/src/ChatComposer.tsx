@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { visibleBox, type Box } from './tipPlace'
 import { useQuery } from '@tanstack/react-query'
-import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type Attach, type AttachKind, type ChatEffort, type ChatMessageBody, type ChatMode, type ChatModel, type ChatSettings, type ImageIn } from './api'
+import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type AttachKind, type ChatEffort, type ChatMessageBody, type ChatMode, type ChatModel, type ChatSettings, type ImageIn } from './api'
 import { useCmdEnter } from './cmdEnter'
 import { bulletsToMarkdown } from '@rw/core'
 import { onListKey } from './listInput'
@@ -16,10 +16,9 @@ import { captureScreen, cropShot } from './screenCapture'
 import { placeOf, screenLine } from './screenView'
 import { lastRecordSelection } from './RecordContext'
 import { uiShown } from './uiNames'
-import { accountLabel, useAgentAccounts } from './ClaudeAccountsSettings'
 import type { ComposerRoom } from './CentralRoom'
 import { AgentLogo } from './agentLogos'
-import { AgentChoices, agentOf, agentSwitch, effortsOf, familyName, familyOf, fitEffort, isClaude, modelFamilies, modelName, pickFamily, useModels } from './AgentPick'
+import { AccountChoices, AgentChoices, agentOf, agentSwitch, effortsOf, familyName, familyOf, fitEffort, isClaude, modelFamilies, modelName, pickFamily, useComposerAccount, useModels } from './AgentPick'
 import { draftMap } from './unsent'
 
 /**
@@ -76,7 +75,7 @@ function EffortGauge({ level, of }: { level: number; of: number }) {
 }
 
 /** custom = 권한 표의 토글을 하나씩 바꿔 이름이 「직접 정함」, auto = 새 대화에 걸 자동 허용 (설정 › 에이전트에서 바꾼 때만, 11/9) */
-export interface Settings { trust: Trust; model: ChatModel; effort: ChatEffort; custom?: boolean; agent: string; auto?: { read: boolean; run: boolean; web: boolean }; /** Claude 계정 (11/16, 열린 대화만) */ account?: string }
+export interface Settings { trust: Trust; model: ChatModel; effort: ChatEffort; custom?: boolean; agent: string; auto?: { read: boolean; run: boolean; web: boolean }; /** 이 대화가 도는 Claude · Codex 계정 (11/16), 직접 골랐나 · 대화 종류별 계정을 따르나, 그 종류(없으면 rid에서) */ account?: string; accountBy?: 'pick' | 'kind'; accountRole?: AccountRole }
 
 // ---------- / 명령 ----------
 
@@ -376,8 +375,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const stopping = !!onStop && !text.trim()
   const shownFail = fail ?? outerFail
   const models = useModels(settings.agent)
-  const claudeAccounts = useAgentAccounts('claude').data, codexAccounts = useAgentAccounts('codex').data
-  const accounts = ((settings.agent === 'codex' ? codexAccounts : claudeAccounts)?.accounts ?? []).filter((a) => a.login)
+  const account = useComposerAccount(settings, rid)
   const efforts = effortsOf(settings.model, models)
   const fam = familyOf(settings.model, models)
   // 생각 깊이 고르기: Claude는 effort 칸, Codex는 모델 id 뒤의 깊이(gpt-…/high). 기본 모델이면 실제로 도는 모델의 깊이를 고르면 그 모델로 바뀐다
@@ -476,7 +474,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         </>}
         {/* 모델과 생각 깊이는 따로 (11/9 11:07): 왼쪽에서 모델을 고르고, 그 모델이 받는 깊이를 오른쪽에서 */}
         <span className="ac-compose-model">
-        <PopButton ui="모델 고르기" tip={t(`에이전트 · 모델: ${familyName(settings.model, models)}`, `Agent · model: ${familyName(settings.model, models)}`)} label={<><AgentLogo agent={agentOf(settings.agent)} /><span className="ac-pop-text">{familyName(settings.model, models)} ▾</span></>}>
+        <PopButton ui="모델 고르기" tip={t(`에이전트 · 모델: ${familyName(settings.model, models)}`, `Agent · model: ${familyName(settings.model, models)}`) + (account?.tip ?? '')} label={<><AgentLogo agent={agentOf(settings.agent)} /><span className="ac-pop-text">{familyName(settings.model, models)}</span>{account?.name && <span className="ac-pop-acct muted" data-ui="입력란 계정">{account.name}</span>}<span className="ac-pop-text">▾</span></>}>
           {(close) => <>
             <AgentChoices agent={settings.agent} fixed={agentFixed} onPick={(a) => { close(); if (a !== settings.agent) onSettings(agentSwitch(a, settings.trust)) }} />
             <div className="ac-pop-h">{t('모델', 'Model')}</div>
@@ -486,11 +484,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
               const value = pickFamily(f, fam.suffix)
               return <button key={f.base} role="menuitemradio" aria-checked={on} className={on ? 'on' : ''} onClick={() => { close(); onSettings({ model: value, ...fitEffort(settings.effort, effortsOf(value, models)) }) }}><span className="ac-pop-check" aria-hidden>{on ? Icon.check : null}</span>{f.base === 'default' ? modelName('default', models).replace(/ \(.*\)$/, '') : f.name}</button>
             })}
-            {/* 계정 (11/16 "계정 전환을 쉽게"): 이 대화만 다른 Claude 계정으로. 다음 차례부터, 일하는 중에는 서버가 막는다 */}
-            {settings.account !== undefined && (isClaude(settings.agent) || settings.agent === 'codex') && accounts.length > 1 && <>
-              <div className="ac-pop-h">{t('계정', 'Account')}</div>
-              {accounts.map((a) => <button key={a.id} role="menuitemradio" aria-checked={settings.account === a.id} className={settings.account === a.id ? 'on' : ''} onClick={() => { close(); if (settings.account !== a.id) onSettings({ account: a.id }) }}><span className="ac-pop-check" aria-hidden>{settings.account === a.id ? Icon.check : null}</span>{accountLabel(a)}</button>)}
-            </>}
+            {/* 계정 (11/16 "계정 전환을 쉽게", 12/1 설정을 따름 · 직접 고름): 이 대화만 다른 계정으로. 다음 차례부터 */}
+            {account && <AccountChoices a={account} onPick={(id) => { close(); if (id) onSettings({ account: id }) }} />}
           </>}
         </PopButton>
         {thinking.length > 0 && (

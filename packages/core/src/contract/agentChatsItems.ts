@@ -223,8 +223,10 @@ export const ChatRow = z.object({
   mode: z.enum(CHAT_MODES),
   model: ChatModel,
   effort: z.enum(CHAT_EFFORTS),
-  /** Claude 계정 (설정 › 에이전트의 더한 계정 id). 없으면 이 컴퓨터에 로그인한 기본 계정 (11/16 "계정 둘") */
+  /** 이 대화가 도는 Claude · Codex 계정 (설정 › 에이전트의 더한 계정 id). 없으면 이 컴퓨터에 로그인한 계정 (11/16 "계정 둘") */
   account: z.string().optional(),
+  /** 그 계정이 어디서 왔나 (12/1): pick = 이 대화에서 직접 고름, kind = 대화 종류별 계정을 따름(설정을 바꾸면 다음 차례부터 따라간다). 없으면 그 전에 만든 대화 */
+  accountBy: z.enum(['pick', 'kind']).optional(),
   /** 권한 토글을 하나씩 바꿨으면 그 값 (없으면 권한 이름의 기본값, 화면은 「직접 정함」) */
   auto: ChatAuto.optional(),
   /** 이 대화가 지금 고치는 중인 파일 (저장소 기준 경로). 다른 대화는 쓰지 못한다 */

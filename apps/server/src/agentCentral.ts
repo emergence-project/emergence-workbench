@@ -13,6 +13,7 @@
  *   앱이 다시 켜지면 아직 보내지 않은 깨우기는 사라진다 (CI · 합쳐짐은 1분마다 tickCentral이 다시 찾는다).
  */
 import { agentTurnReasons, agentTurns, userTurn } from '@rw/core'
+import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { APP_RID, CENTRAL_RID, type AppMerged, type CentralAnswerBody, type CentralFeedback, type CentralHeldOrder, type CentralMemo, type CentralPriorityBody, type CentralKid, type CentralOpenBody, type CentralOpened, type CentralState, type CentralFreshDraft, type Chat, type CentralMessageBody, type ChatMessageBody } from '@rw/core/contract/agentChats'
 import { APP_CHECKS, APP_SUBMIT, LIVE, handedAt, lastTouched, promptOf, rowOf, type AgentChatsDeps, type Stored } from './agentChats.js'
 import { endSummaryPrompt } from './agentPrompts.js'
@@ -173,14 +174,14 @@ export class CentralChats extends ReviewChats {
   }
 
   /**
-   * 중앙 새로 시작 (11/30 사용자 결정): 고친 요약을 첫 말로 같은 모델 · 계정의 새 중앙을 열고, 옛 중앙의 하위 대화와 자리를 기다리는 앱 고치기를
+   * 중앙 새로 시작 (11/30 사용자 결정): 고친 요약을 첫 말로 같은 모델의 새 중앙을 열고(계정은 옛 중앙에서 직접 골랐을 때만 잇고, 아니면 대화 종류별 계정, 12/1), 옛 중앙의 하위 대화와 자리를 기다리는 앱 고치기를
    * 새 중앙으로 옮긴 뒤 옛 중앙은 보관한다(지우지 않음. 에이전트 목록의 보관함에서 다시 연다). 화면이 본 중앙(from)이 아니면 · 일하는 중이면 409
    */
   freshStart(from: string, text: string): Chat {
     const old = this.central()
     if (!old || old.id !== from) throw new WorkbenchError(409, t('중앙 대화가 그사이 바뀌었습니다. 창을 닫고 다시 여세요', 'Central changed meanwhile. Close and reopen the dialog'))
     if (LIVE.has(old.state) || this.centralBusy()) throw new WorkbenchError(409, t('중앙이 일하는 중이거나 답을 기다립니다. 멈추거나 차례가 끝난 뒤 새로 시작하세요', 'Central is working or waiting for an answer. Stop it or wait for the turn to end'))
-    const made = this.create({ rid: CENTRAL_RID, text, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', model: old.model, effort: old.effort, ...(old.account && { account: old.account }) },
+    const made = this.create({ rid: CENTRAL_RID, text, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', model: old.model, effort: old.effort, ...(old.accountBy === 'pick' && { account: old.account ?? DEFAULT_ACCOUNT }) },
       {}, `${CENTRAL_BRIEF}${memoBlock(this.memoText())}\n\n${digestOf(this.kidsOf(old.id), old.held?.length)}${this.feedbackLine()}${this.reviewLine()}\n\n${promptOf(text)}`)
     this.memoSent.set(made.id, this.memoText())
     const c = this.must(made.id)

@@ -7,7 +7,8 @@
  *   로그인 정보를 두고 스스로 갱신하므로, 계정마다 한 번만 로그인한다. 앱은 비밀번호 · 토큰을 읽거나 저장하지 않는다.
  * - 로그인: `claude auth login`을 그 폴더로 띄운다. 브라우저가 열리고, 맥에서 저절로 끝나지 않으면 브라우저가 준 코드를 화면에 붙여 넣는다(그대로 넘긴다).
  * - 대화 종류(중앙 · 피드백 · 앱 고치기 · 프로젝트)마다 계정을 고른다(claude-accounts.json). 대화마다 바꿀 수도 있다(agentChats settings).
- *   바꾸면 그 대화의 세션 파일을 새 계정 폴더로 옮겨 적어 앞 내용을 이어 간다(moveSession).
+ *   대화가 돌 계정은 한 규칙(accountOf, 12/1): 그 대화에서 직접 고른 계정 → 대화 종류의 계정 → 이 컴퓨터. 고르지 않은 열린 대화는 종류의 계정을 바꾸면
+ *   다음 차례부터 따라간다(만들 때 복사해 굳히지 않는다). 계정이 바뀌면 그 대화의 세션 파일을 새 계정 폴더로 옮겨 적어 앞 내용을 이어 간다(moveSession).
  * - 한도가 차도 다른 계정으로 저절로 넘어가지 않는다: 그 차례가 오류로 멈추고 이유가 보인다.
  * - Codex도 같은 방식 (11/20 시안 4절): codex-accounts/<id>/를 CODEX_HOME으로, 로그인은 `codex login`(브라우저에서 끝남, 코드 없음).
  *   대화를 다른 계정으로 옮기면 그 세션의 rollout 파일을 새 폴더로 복사한다. 처음 더할 때 이 컴퓨터의 config.toml(모델 등 설정)을 복사해 둔다.
@@ -22,7 +23,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
-import { ACCOUNT_ROLES, DEFAULT_ACCOUNT, type AccountRole, type ClaudeAccountRow, type ClaudeAccounts as State } from '@rw/core/contract/claudeAccounts'
+import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChatsItems'
+import { ACCOUNT_ROLES, DEFAULT_ACCOUNT, KIND_ACCOUNT, type AccountRole, type ClaudeAccountRow, type ClaudeAccounts as State } from '@rw/core/contract/claudeAccounts'
 import { claudeAccount, codexAccount, type Account } from './agentAccounts.js'
 import type { UsageRow } from '@rw/core/contract/agentChats'
 import { claudeLimits, codexLimits, saveClaudeLimits, type Limits } from './agentLimits.js'
@@ -380,23 +382,69 @@ export function accountNameOf(book: AccountBook | undefined, c: { agent: string;
   return bookFor(book, c.agent)?.state().accounts.find((a) => a.id === (c.account ?? DEFAULT_ACCOUNT))?.name
 }
 
-/** 새 대화의 계정: 고른 것, 아니면 대화 종류의 계정 (Claude · Codex 대화만, 기본이면 undefined) */
-export function accountForNew(book: AccountBook | undefined, o: { rid: string; agent: string; feedback?: string; account?: string; app: boolean; central: boolean }): string | undefined {
-  const accounts = bookFor(book, o.agent)
+/** 대화의 종류 (대화 종류별 계정의 줄): 피드백 처리 · 앱 고치기 · 중앙 · 프로젝트 */
+export const roleOf = (c: { rid: string; feedback?: string }): AccountRole => (c.feedback ? 'feedback' : c.rid === APP_RID ? 'app' : c.rid === CENTRAL_RID ? 'central' : 'project')
+
+/** 계정 규칙이 보는 대화의 칸. account = 지금 도는(세션 파일이 있는) 계정, accountBy = 직접 골랐나 · 종류를 따르나 */
+interface Runs { agent: string; rid: string; feedback?: string; account?: string; accountBy?: 'pick' | 'kind'; sessionId?: string }
+
+/**
+ * 대화가 돌 계정 — 한 규칙 (12/1 피드백 「대화 종류별 계정이 열린 대화에 적용되지 않음」):
+ * 그 대화에서 직접 고른 계정 → 대화 종류별 계정(고르지 않은 종류는 기본 계정) → 이 컴퓨터. 직접 고른 계정이 지워졌으면 다음 단계로 내려간다.
+ * 12/1 전에 만든 대화(accountBy 없음)는 계정이 비었거나 지금 그 종류의 계정과 같으면 종류를 따르는 것으로, 다르면 직접 고른 것으로 본다
+ * (그때는 만들 때 종류의 계정을 복사해 굳혔다: 다른 계정을 저절로 바꾸지 않는다). Claude · Codex 대화가 아니면 undefined. id 없음 = 이 컴퓨터
+ */
+export function accountOf(book: AccountBook | undefined, c: Runs): { id?: string; by: 'pick' | 'kind' } | undefined {
+  const accounts = bookFor(book, c.agent)
   if (!accounts) return undefined
-  if (o.account) return accounts.dirOf(o.account) ? o.account : undefined
-  return accounts.forRole(o.feedback ? 'feedback' : o.app ? 'app' : o.central ? 'central' : 'project')
+  const kind = accounts.forRole(roleOf(c))
+  const now = c.account === DEFAULT_ACCOUNT ? undefined : c.account
+  const by = c.accountBy ?? (now && now !== kind ? 'pick' : 'kind')
+  if (by === 'pick' && (!now || accounts.dirOf(now))) return { ...(now && { id: now }), by }
+  return { ...(kind && { id: kind }), by: 'kind' }
 }
 
-/** 대화의 계정을 바꾼다: 일하는 중이면 막고, 세션을 새 계정 폴더로 옮긴다(못 옮기면 새 세션). 다음 차례에 새 계정으로 다시 연다(keyOf) */
-export function switchAccount(c: { account?: string; sessionId?: string; agent: string; state: string }, id: string, book: AccountBook | undefined): void {
+/**
+ * 대화를 규칙(accountOf)에 맞춘다: 계정이 달라졌으면 세션 파일을 새 계정 폴더로 옮겨 잇고(못 옮기거나 옛 계정이 지워졌으면 새 세션), 적어 둔다.
+ * 차례를 여는 때와 쉬는 대화에만 부른다(도는 차례의 계정은 바꾸지 않는다). true = 대화의 칸이 바뀜
+ */
+export function syncAccount(c: Runs, book: AccountBook | undefined): boolean {
+  const accounts = bookFor(book, c.agent), want = accountOf(book, c)
+  if (!accounts || !want) return false
+  const from = c.account === DEFAULT_ACCOUNT ? undefined : c.account
+  let changed = c.accountBy !== want.by || from !== c.account
+  c.accountBy = want.by
+  if (want.id !== from) {
+    if (c.sessionId && !((!from || accounts.dirOf(from)) && accounts.carry(from, want.id, c.sessionId))) delete c.sessionId
+    changed = true
+  }
+  if (want.id) c.account = want.id
+  else delete c.account
+  return changed
+}
+
+/** 새 대화의 계정: 만들 때 고른 것(이 컴퓨터도)은 직접 고른 것으로, 고르지 않았거나 없는 계정이면 대화 종류를 따른다 (Claude · Codex 대화만) */
+export function startAccount(c: Runs, picked: string | undefined, book: AccountBook | undefined): void {
   const accounts = bookFor(book, c.agent)
-  const to = !accounts || id === DEFAULT_ACCOUNT ? undefined : accounts.dirOf(id) ? id : undefined
-  if (id !== DEFAULT_ACCOUNT && !to) throw new WorkbenchError(404, t('없는 계정입니다', 'No such account'))
-  if (to === c.account) return
-  if (c.agent !== 'claude-code' && c.agent !== 'codex') throw new WorkbenchError(400, t('Claude · Codex 대화만 계정을 고릅니다', 'Only Claude and Codex conversations pick an account'))
-  if (c.state === 'running' || c.state === 'queued') throw new WorkbenchError(409, t('일하는 중에는 계정을 바꾸지 않습니다. 이 차례가 끝난 뒤 바꾸세요', 'Not while working; switch after this turn ends'))
-  if (c.sessionId && !accounts?.carry(c.account, to, c.sessionId)) delete c.sessionId
+  if (!accounts) return
+  if (picked === DEFAULT_ACCOUNT || (picked && accounts.dirOf(picked))) { c.accountBy = 'pick'; if (picked !== DEFAULT_ACCOUNT) c.account = picked }
+  syncAccount(c, book)
+}
+
+/**
+ * 대화의 계정을 고른다 (id = 계정, default = 이 컴퓨터, kind = 직접 고른 것을 풀고 대화 종류를 따름).
+ * 계정이 달라지면 일하는 중에는 막고, 세션을 새 계정 폴더로 옮긴다(못 옮기면 새 세션). 다음 차례에 새 계정으로 다시 연다(keyOf)
+ */
+export function switchAccount(c: Runs & { state: string }, id: string, book: AccountBook | undefined): void {
+  const accounts = bookFor(book, c.agent)
+  const by = id === KIND_ACCOUNT ? 'kind' : 'pick'
+  const to = by === 'kind' ? accounts?.forRole(roleOf(c)) : id !== DEFAULT_ACCOUNT && accounts?.dirOf(id) ? id : undefined
+  if (by === 'pick' && id !== DEFAULT_ACCOUNT && !to) throw new WorkbenchError(404, t('없는 계정입니다', 'No such account'))
+  if (!accounts) return
+  const from = c.account === DEFAULT_ACCOUNT ? undefined : c.account
+  if (to !== from && (c.state === 'running' || c.state === 'queued')) throw new WorkbenchError(409, t('일하는 중에는 계정을 바꾸지 않습니다. 이 차례가 끝난 뒤 바꾸세요', 'Not while working; switch after this turn ends'))
+  if (to !== from && c.sessionId && !accounts.carry(from, to, c.sessionId)) delete c.sessionId
+  c.accountBy = by
   if (to) c.account = to
   else delete c.account
 }
