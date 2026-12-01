@@ -240,9 +240,7 @@ export abstract class AgentChatsBase {
     }
   }
 
-  /** 동시에 도는 대화 수: 앱이 정한 상한(autoLimit, 화면의 「자동 (지금 N)」)을 설정 › 앱이 정하는 값이 낮춘 것 (12/2) */
-  get limit(): number { return Math.min(this.deps.limit, this.deps.settings?.().limits?.chats ?? this.deps.limit) }
-  get autoLimit(): number { return this.deps.limit }
+  get limit(): number { return this.deps.limit }
 
   /** 고를 수 있는 모델 (실행기가 모르거나 못 물으면 빈 목록). agent = codex · gemini */
   async models(agent?: 'codex' | 'gemini'): Promise<ModelChoice[]> {
@@ -441,7 +439,7 @@ export abstract class AgentChatsBase {
   protected canStart(hold = true): boolean {
     if (hold && this.deps.holding?.()) return false
     const live = this.counted()
-    return live.length < this.limit && (!this.deps.room || this.deps.room(live.length, live.filter((c) => Date.now() - (this.startedAt.get(c.id) ?? 0) < FRESH_MS).length))
+    return live.length < this.deps.limit && (!this.deps.room || this.deps.room(live.length, live.filter((c) => Date.now() - (this.startedAt.get(c.id) ?? 0) < FRESH_MS).length))
   }
 
   /** 줄 선 대화를 자리가 나는 만큼 시작한다 (메모리가 풀리면 routes/agentChats.ts가 몇 초마다 부른다). 시작한 수 */

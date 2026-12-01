@@ -271,12 +271,14 @@ export const DEFAULT_SCREENS = [
   ['agent-account', '#/agent/{done}', '계정 직접 고르기', ['모델 고르기']],
   // 중앙 메모 (11/16): 사용자가 정한 오래 갈 사실, 중앙이 새 대화를 열 때 읽는다 (예제는 설정 폴더의 메모). 아래 줄은 소개 「중앙이 하는 것과 남기는 것」 링크
   ['settings-central-memo', '#/settings/agents/conversation', '중앙 메모'],
-  // 권한과 자동화 범위 (12/1 「단계 하나를 고르게」): 권한 단계 표(읽기만) · 늘 묻는 것 · 에이전트 목록 · 자동으로 하는 일(질문 · 지시 처리, 자동 검토와 검토자, 앱 피드백) · 알림
+  // 권한과 자동화 범위 (12/1 「단계 하나를 고르게」): 권한 단계 표(읽기만) · 늘 묻는 것 · 에이전트 목록 · 자동으로 하는 일(질문 · 지시 처리, 자동 검토와 검토자, 앱 피드백) · 알림 · 앱이 정하는 값
   ['settings-agent-permissions', '#/settings/agents/permissions', '권한 단계'],
   ['settings-agent-always-ask', '#/settings/agents/permissions', '늘 묻는 것'],
   ['settings-agent-list', '#/settings/agents/permissions', '대화 에이전트 묶음'],
   // 자동 검토 줄: 검토자 ▾ + 스위치. 예제 맥에는 Codex · Gemini가 없어 「검토할 다른 에이전트가 없어 나에게 묻습니다」
   ['settings-agent-auto-review', '#/settings/agents/permissions', '자동 검토'],
+  // 앱이 정하는 값 (12/2): 동시 실행 수 「자동 (지금 3)」 · 자동 압축 기준 167k(처음 값)
+  ['settings-agent-limits', '#/settings/agents/permissions', '앱이 정하는 값'],
   // 에이전트 자세히 (11/9): Codex 줄을 눌러 들어간 모양 (계정 · 상한. 12/1부터 자동 허용 스위치 · 하는 일 없음)
   ['settings-agent-detail', '#/settings/agents/permissions', '에이전트 자세히', ['[data-ui="대화 에이전트"]:nth-of-type(2)']],
   // Claude 자세히 (12/1): 시작 권한은 대화 기본 설정의 표로 가는 링크 (Codex · Gemini는 상한). 앞 그림이 연 Codex 자세히에서 목록으로 돌아가 Claude를 연다

@@ -123,7 +123,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     dir: path.join(registry.configDir, 'agent-chats'),
     runner: headed(runner ?? claudeAgentRunner(mcpFor)),
     ...(!runner && { others: { codex: headed(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir)), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),
-    limit: cap,
+    // 설정 › 앱이 정하는 값의 동시 실행 수 (12/2): 앱이 정한 상한(cap)보다 낮추기만
+    get limit() { return Math.min(cap, registry.agents.limits?.chats ?? cap) },
     ...(gauge && { room: (live: number, fresh: number) => { const m = gauge.current; return m ? chatRoom(live, fresh, m, cap).ok : live < CHAT_LIMIT } }),
     project: (rid) => rid === C.CENTRAL_RID || rid === C.DEBATE_RID ? { repo: centralDir(), title: t('중앙', 'Central'), ...(ctx.opts.appRepo && { appRoot: ctx.opts.appRepo.root }) } : ({ repo: repoPath(rid), title: rid === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : registry.list().find((r) => r.id === rid)?.title ?? rid }),
     readable: () => [...(registry.libraryPath ? [registry.libraryPath] : []), ...registry.list().map((r) => r.path)],
@@ -148,6 +149,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     },
   }, centralMemo())
   ctx.agentChats = chats
+  ctx.chatCap = cap
   ctx.appWorkDir = (id) => chats.appWorkDir(id)
   // 다른 컴퓨터의 대화 (agentShare.ts): 맞추기가 받아 둔 개인 저장소 사본에서 읽는다
   chats.shareDir = ctx.opts.backup?.dir

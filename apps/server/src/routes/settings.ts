@@ -105,7 +105,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
    */
   const narrowOpen = (prev: typeof registry.agents): number => ctx.agentChats?.syncTrust(prev) ?? 0
   /** 이 컴퓨터가 크기로 정한 동시 실행 수 (대화가 없는 앱이면 없음) */
-  const capHere = (): { chatCap?: number } => ((n) => n ? { chatCap: n } : {})(ctx.agentChats?.autoLimit)
+  const capHere = (): { chatCap?: number } => ((n) => n ? { chatCap: n } : {})(ctx.chatCap)
   const capFrom = (raw: unknown): { chatCap: number } | undefined => {
     const v = raw && typeof raw === 'object' && 'chatCap' in raw ? raw.chatCap : undefined
     return typeof v === 'number' && Number.isInteger(v) && v > 0 ? { chatCap: v } : undefined
