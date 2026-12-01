@@ -64,7 +64,9 @@ describe('Korean names for screen parts follow the term table', () => {
     expect(koName('노트 도구 줄')).toBe('노트 머리줄')
     expect(koName('사이드바 머리줄')).toBe('사이드바 머리줄')
     expect(koName('도구 줄')).toBe('도구 줄')
-    expect(koName('지식 지도 툴바')).toBe('지식 지도 툴바')
+    // 12/1: 「툴바」가 남은 마지막 두 부위의 옛 이름은 새 이름으로 보인다
+    expect(koName('지식 지도 툴바')).toBe('지식 지도 머리줄 행동')
+    expect(koName('에이전트 › 대화 고르기 툴바')).toBe('에이전트 › 대화 고르기 머리줄')
   })
 })
 
