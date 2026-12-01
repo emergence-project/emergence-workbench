@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { networkApi, type PersonSuggestion, type PersonView } from '../api'
+import { Card, CardActions } from '../Card'
 import { Icon } from '../icons'
 import { eulReul, plural, t } from '../i18n'
 import { qk } from '../queries'
@@ -79,18 +80,19 @@ export function Suggestions({ people, onSaved }: { people: PersonView[]; onSaved
       <h3 className="net-group-h">{t('등록 추천', 'Suggested')} <span className="muted">{t('노트 참고 문헌에 자주 나오는 사람', 'People who appear often in your note references')}</span></h3>
       <div className="net-sug-cards">
         {shown.map((s) => (
-          <div key={s.name} className="net-sug" data-ui="추천 카드" data-ui-item={s.name}>
-            <Avatar name={s.name} />
-            <div className="net-sug-body">
-              <span className="net-sug-name">{s.name}</span>
-              <span className="muted net-sug-sub">{t(`참고 문헌 ${s.count}편`, plural(s.count, 'reference'))}{s.latest?.year && t(` · 최근 ${s.latest.year}`, ` · latest ${s.latest.year}`)}{s.where.length > 0 && ` · ${s.where[0]}${s.where.length > 1 ? t(` 외 ${s.where.length - 1}곳`, ` and ${s.where.length - 1} more`) : ''}`}</span>
-              {s.latest?.title && <span className="muted net-sug-sub" title={s.latest.title}>{s.latest.title}</span>}
-            </div>
-            <div className="net-sug-actions">
-              <button className="icon-btn sm" title={t(`추가 — 네트워킹에 더합니다${s.aliases?.length ? ` (다른 이름: ${s.aliases.join(', ')})` : ''}`, `Add to Networking${s.aliases?.length ? ` (also called: ${s.aliases.join(', ')})` : ''}`)} aria-label={t(`${s.name} 추가`, `Add ${s.name}`)} onClick={() => void add(s)}>{Icon.plus}</button>
-              <button className="icon-btn sm" title={t('제거 — 이 추천에서만 뺍니다', 'Remove from these suggestions only')} aria-label={t(`${s.name} 추천 제거`, `Remove suggestion ${s.name}`)} onClick={() => hide(s.name)}>{Icon.x}</button>
-            </div>
-          </div>
+          // 카드 틀 (12/1 「카드 통일」, 사람 카드와 같은 미리보기 왼쪽): 사진 · 상단줄 이름 … ＋ · × · 본문줄 참고 문헌 수와 최근 논문
+          <Card key={s.name} pvLeft className="net-card net-sug" data-ui="추천 카드" data-ui-item={s.name}
+            preview={<Avatar name={s.name} />}
+            top={<>
+              <span className="kcard-title net-card-n" title={s.name}>{s.name}</span>
+              <CardActions>
+                <button className="icon-btn sm" title={t(`추가 — 네트워킹에 더합니다${s.aliases?.length ? ` (다른 이름: ${s.aliases.join(', ')})` : ''}`, `Add to Networking${s.aliases?.length ? ` (also called: ${s.aliases.join(', ')})` : ''}`)} aria-label={t(`${s.name} 추가`, `Add ${s.name}`)} onClick={() => void add(s)}>{Icon.plus}</button>
+                <button className="icon-btn sm" title={t('제거 — 이 추천에서만 뺍니다', 'Remove from these suggestions only')} aria-label={t(`${s.name} 추천 제거`, `Remove suggestion ${s.name}`)} onClick={() => hide(s.name)}>{Icon.x}</button>
+              </CardActions>
+            </>}>
+            <span className="muted net-card-sub">{t(`참고 문헌 ${s.count}편`, plural(s.count, 'reference'))}{s.latest?.year && t(` · 최근 ${s.latest.year}`, ` · latest ${s.latest.year}`)}{s.where.length > 0 && ` · ${s.where[0]}${s.where.length > 1 ? t(` 외 ${s.where.length - 1}곳`, ` and ${s.where.length - 1} more`) : ''}`}</span>
+            {s.latest?.title && <span className="muted net-card-sub" title={s.latest.title}>{s.latest.title}</span>}
+          </Card>
         ))}
       </div>
     </div>

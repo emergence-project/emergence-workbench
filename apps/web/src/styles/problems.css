@@ -216,7 +216,7 @@
 .pb-attempt-title { display: flex; align-items: baseline; gap: var(--sp-3); }
 .pb-attempt-title .pb-label { flex: none; }
 .pb-page > .pb-tags { justify-content: flex-start; }
-.pb-attempt-title .tag { margin-left: var(--sp-2); vertical-align: middle; font-size: var(--fs-xs); font-weight: var(--fw-normal); }
+.pb-attempt-title .tag { margin-left: var(--sp-2); }
 .pb-attempt .pb-detail { padding: 0; gap: var(--sp-3); }
 @media (max-width: 760px) {
   .pb-peek-head { flex-wrap: wrap; }

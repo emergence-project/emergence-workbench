@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import type { BlockStatus } from '@rw/core'
 import { api, commentsApi, notesApi, tasksApi, type NoteRow, type ResearchListItem } from '../api'
+import { Card, CardTitle } from '../Card'
 import { CardDescription } from '../cardParts'
 import { projectColor } from '../format'
 import { t } from '../i18n'
@@ -28,6 +29,19 @@ export const NO_TOPIC = '-'
 /** 빈 목록 자리의 글: 받는 중 · 받지 못함(이유) · 정말 없음 (11/21: 받지 못해도 "없습니다"로 보였다) */
 const emptyText = (q: { isPending: boolean; error: Error | null }, none: string): string =>
   q.isPending ? t('불러오는 중…', 'Loading…') : q.error ? t(`불러오지 못했습니다: ${q.error.message}`, `Could not load: ${q.error.message}`) : none
+
+/**
+ * 여는 카드 (12/1 「카드 통일」 가 여는 카드, 폰): 카드 틀 그대로 상단줄 제목, 본문줄 설명 두 줄까지, 하단줄 종류 · 수. 카드 전체를 누르면 연다.
+ * 프로젝트 카드는 미리보기 칸 대신 왼쪽 색 띠(프로젝트 색, 시안 6절 「색 띠」)
+ */
+function OpenCard({ ui, onOpen, strip, top, desc, bottom }: { ui: string; onOpen(): void; strip?: string; top: ReactNode; desc?: string; bottom?: ReactNode }) {
+  const style: Record<string, string> | undefined = strip ? { '--pc': strip } : undefined
+  return <Card link className={`ph-open${strip ? ' has-strip' : ''}`} style={style} role="link" tabIndex={0} data-ui={ui} onClick={onOpen}
+    onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen() } }}
+    top={top} bottom={bottom}>
+    {desc && <CardDescription text={desc} lines={2} className="ph-sub" />}
+  </Card>
+}
 
 export function PhoneProjects({ rid, view = 'topics', tid, onSaved }: { rid?: string; view?: ProjectsView; tid?: string; onSaved(m: string): void }) {
   const list = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() })
@@ -68,15 +82,9 @@ function ProjectList({ projects, empty }: { projects: ResearchListItem[]; empty:
   const card = (r: ResearchListItem) => {
     const turn = items.filter((x) => x.kind !== 'feedback' && x.rid === r.id).length
     const ns = notesOf(r.id)
-    return (
-      <article key={r.id} className="ph-card" data-ui="폰 프로젝트 카드">
-        <button className="ph-card-main" onClick={() => go({ page: 'projects', project: r.id })}>
-          <span className="ph-pc-head"><Swatch r={r} /><span className="ph-title">{r.title}</span>
-            {turn > 0 && <span className="rail-count" aria-label={t(`내 차례 ${turn}`, `${turn} for you`)}>{turn}</span>}</span>
-          {ns.length > 0 && <span className="ph-meta">{t(`노트 ${ns.length}`, `${ns.length} notes`)}<StatusCounts notes={ns} /></span>}
-        </button>
-      </article>
-    )
+    return <OpenCard key={r.id} ui="폰 프로젝트 카드" strip={projectColor(r.id, r.color)} onOpen={() => go({ page: 'projects', project: r.id })}
+      top={<><CardTitle>{r.title}</CardTitle>{turn > 0 && <span className="rail-count ph-turn-n" aria-label={t(`내 차례 ${turn}`, `${turn} for you`)}>{turn}</span>}</>}
+      bottom={ns.length > 0 && <><span>{t(`노트 ${ns.length}`, `${ns.length} notes`)}</span><StatusCounts notes={ns} /></>} />
   }
   return <>
     <h1 className="sr-only">{t('프로젝트', 'Projects')}</h1>
@@ -126,11 +134,8 @@ function Topics({ rid }: { rid: string }) {
   const notes = useNotes(rid).data ?? []
   const loose = notes.filter((n) => !n.topics.length)
   const row = (id: string, title: string, sub: string | undefined, ns: NoteRow[], done?: boolean) => (
-    <button key={id} className="ph-row" data-ui="폰 주제" onClick={() => go({ page: 'projects', project: rid, tid: id })}>
-      <span className="ph-row-x"><b>{title}</b>{sub && <CardDescription text={sub} lines={2} className="ph-sub" />}
-        <span className="ph-meta">{t(`노트 ${ns.length}`, `${ns.length} notes`)}{done && <span>{t('끝냄', 'Done')}</span>}<StatusCounts notes={ns} /></span></span>
-      <span className="ph-chev" aria-hidden>›</span>
-    </button>
+    <OpenCard key={id} ui="폰 주제" onOpen={() => go({ page: 'projects', project: rid, tid: id })} top={<CardTitle>{title}</CardTitle>} desc={sub}
+      bottom={<><span>{t(`노트 ${ns.length}`, `${ns.length} notes`)}</span>{done && <span>{t('끝냄', 'Done')}</span>}<StatusCounts notes={ns} /></>} />
   )
   const list = topics.data ?? []
   return <div className="ph-list">
@@ -149,12 +154,8 @@ function TopicNotes({ project: p, tid }: { project: ResearchListItem; tid: strin
     {topic?.description && <CardDescription text={topic.description} lines={3} className="ph-desc" />}
     <div className="ph-list">
       {notes.map((n) => (
-        <button key={n.file} className="ph-row" data-ui="폰 노트" onClick={() => go({ page: 'part', rid: p.id, file: n.file })}>
-          <span className="ph-row-dot"><StatusDot s={n.status} /></span>
-          <span className="ph-row-x"><b>{n.title}</b>{n.description && <CardDescription text={n.description} lines={2} className="ph-sub" />}
-            <span className="ph-meta">{noteKindLabel(n.kind)}{n.topics[0] !== tid && tid !== NO_TOPIC && <span>{t('다른 주제에서', 'From another topic')}</span>}</span></span>
-          <span className="ph-chev" aria-hidden>›</span>
-        </button>
+        <OpenCard key={n.file} ui="폰 노트" onOpen={() => go({ page: 'part', rid: p.id, file: n.file })} top={<><StatusDot s={n.status} /><CardTitle>{n.title}</CardTitle></>} desc={n.description}
+          bottom={<><span>{noteKindLabel(n.kind)}</span>{n.topics[0] !== tid && tid !== NO_TOPIC && <span>{t('다른 주제에서', 'From another topic')}</span>}</>} />
       ))}
       {!notes.length && <p className="empty ph-empty">{emptyText(query, t('이 주제에 노트가 없습니다.', 'No notes in this topic.'))}</p>}
     </div>

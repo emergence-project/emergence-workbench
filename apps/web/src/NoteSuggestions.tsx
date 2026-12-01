@@ -149,7 +149,7 @@ function PlacedSuggestions({ list, doc, body }: { list: EditSuggestion[]; doc: R
     const n = order.indexOf(s.id) + 1
     const label = t(`제안 ${n}`, `Suggestion ${n}`)
     // 태그의 글은 CSS(data-label)로 그린다: 본문의 글(기록 하이라이트가 자리를 찾는 글)에 섞이지 않게
-    return createPortal(<button type="button" className={`tag line ns-tag${focus === s.id ? ' on' : ''}`} data-ui="제안 표시" data-ui-item={s.section ?? s.title} data-label={label} aria-label={t(`${label}: 수정 검토에서 보기`, `${label}: open in edit review`)}
+    return createPortal(<button type="button" className={`tag ns-tag${focus === s.id ? ' on' : ' line'}`} data-ui="제안 표시" data-ui-item={s.section ?? s.title} data-label={label} aria-label={t(`${label}: 수정 검토에서 보기`, `${label}: open in edit review`)}
       title={s.reason} onClick={(e) => { e.stopPropagation(); openSuggestionReview(s.id) }} />, hosts.get(s.id)!, s.id)
   })}</>
 }

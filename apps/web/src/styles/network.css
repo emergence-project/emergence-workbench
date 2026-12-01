@@ -55,15 +55,10 @@
 .net-me .net-authors-line { margin-top: var(--sp-2); }
 .net-go { margin-left: auto; }
 
-/* 등록 추천 카드 (10/4 19:08): 사람 카드보다 작게, 이름·편 수·최근 논문, ＋ 더하기와 × 빼기 */
+/* 등록 추천 카드 (10/4 19:08, 12/1부터 사람 카드와 같은 카드 틀 .kcard.pv-left .net-card): 사진 · 이름 … ＋ 더하기와 × 빼기 · 편 수와 최근 논문 */
 .net-suggest { margin-top: var(--sp-5); }
 .net-suggest .net-group-h .muted { font-weight: var(--fw-normal); margin-left: var(--sp-1); }
 .net-sug-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--sp-2); }
-.net-sug { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-md); min-width: 0; } /* 보통 카드 (11/30 시안 H-3: 점선은 만들기 · 놓는 곳의 모양) */
-.net-sug-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.net-sug-name { font-weight: var(--fw-medium); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.net-sug-sub { font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.net-sug-actions { display: flex; flex: none; }
 
 /* 분야별 묶기의 분야 차례 (10/4 19:20): 분류의 맨 위 단계마다 한 줄, 하나를 고르면 그 분야 사람만 */
 /* 분야 차례: 움푹한 칸 없이 아래 선만 (11/30 시안 「네트워킹」 안 A: 칸 바탕 위에서는 고른 분야의 --bg-hover가 보이지 않았다) */
@@ -85,7 +80,6 @@
 .net-profile-top { display: flex; align-items: center; gap: var(--sp-4); }
 .net-profile-id { min-width: 0; }
 .net-profile-id .h-title { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-1); }
-.net-profile-id .h-title .tag { font-weight: var(--fw-medium); }
 .net-profile-id p { margin: 0; }
 .net-aff { color: var(--text-2); font-size: var(--fs-md); }
 .net-aff2 { font-size: var(--fs-sm); }

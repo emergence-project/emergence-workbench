@@ -1,6 +1,5 @@
 /* 홈 「한 일 달력」 아래의 메모 (DayMemos.tsx, 12/1). 줄 글은 .day-memo-text: 대화 · 기록 글의 .memo-text(MemoText)에 3줄 자름이 번져 대화가 잘렸다 (12/1 21:25 피드백). 그날 목록(.day-list, home.css)과 같은 틀에 줄 · 접힌 끝냄 · 여는 입력란 */
 .day-memos .day-list-h { align-items: center; }
-.day-memos .day-list-h .tag { font-weight: var(--fw-normal); }
 .day-memos .day-list-h .sp { flex: 1; }
 .day-memos .day-list-h .btn svg { width: 14px; height: 14px; }
 .memo-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--sp-2); align-items: center; padding: 2px 0 2px var(--sp-2); border-radius: var(--r-sm); font-size: var(--fs-sm); }

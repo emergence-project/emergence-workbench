@@ -159,7 +159,7 @@ function Session({ no, c, busy, onCheck, onMake }: {
         <div className="st-list" data-ui="장 개념노트"><span className="st-cap">{t('개념노트', 'Concept notes')}</span>
           {c.concepts.length === 0 ? <span className="st-none">—</span> : c.concepts.map((n, i) => (
             <div key={n.id} className={`st-check${n.done ? ' on' : ''}`}>{box('concepts', i, n.id, n.done, n.title)}
-              <button className={`tag st-tag${n.missing ? ' plan' : ''}`} data-ui-item={n.title}
+              <button className={`tag label st-tag${n.missing ? ' line dim' : ''}`} data-ui-item={n.title}
                 title={n.missing ? t(`아직 없는 노트: 누르면 만듭니다 (${n.id})`, `Not written yet: click to create (${n.id})`) : n.checked === 'ok' ? t('확인함', 'Checked') : undefined}
                 onClick={() => (n.missing ? onMake(n.id) : (pushRecent(n.id), go({ page: 'library', topic: n.id })))}>
                 {n.checked === 'ok' && <span className="st-ok" aria-hidden>{Icon.check}</span>}{n.title}</button>
@@ -300,8 +300,8 @@ function BookDialog({ book, onClose, onDone }: { book?: StudyBook; onClose(): vo
                   <h4 className="st-cap">{t('개념노트', 'Concept notes')}</h4>
                   <div className="st-chips">
                     {r.concepts.map((n) => (
-                      <span key={n.id} className={`tag st-chip${ids.some((c) => c.id === n.id) ? '' : ' plan'}`}>{titleOf(n.id)}
-                        <button className="x" title={t('제거', 'Remove')} aria-label={t(`제거: ${titleOf(n.id)}`, `Remove: ${titleOf(n.id)}`)} onClick={() => set(i, { concepts: r.concepts.filter((x) => x.id !== n.id) })}>×</button>
+                      <span key={n.id} className={`tag label st-chip${ids.some((c) => c.id === n.id) ? '' : ' line dim'}`}>{titleOf(n.id)}
+                        <button title={t('제거', 'Remove')} aria-label={t(`제거: ${titleOf(n.id)}`, `Remove: ${titleOf(n.id)}`)} onClick={() => set(i, { concepts: r.concepts.filter((x) => x.id !== n.id) })}>×</button>
                       </span>
                     ))}
                   </div>
