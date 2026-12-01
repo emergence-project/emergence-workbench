@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { setupApi, type SetupView } from './api'
 import { AgentHooks } from './AgentHooks'
+import { AgentMcpTable } from './AgentMcpTable'
 import { t, HERE } from './i18n'
 import { qk } from './queries'
 import { CopyButton, Row, when } from './SetupChecklist'
@@ -42,6 +43,7 @@ function AgentTools({ onSaved }: { onSaved(message: string): void }) {
       {setup.data ? setup.data.agents.map((a) => <McpRow key={a.key} a={a} onSaved={onSaved} />)
         : <p className="muted setup-row">{setup.error?.message ?? t('읽는 중…', 'Reading…')}</p>}
     </div>
+    <AgentMcpTable onSaved={onSaved} />
     <AgentHooks onSaved={onSaved} />
   </>)
 }

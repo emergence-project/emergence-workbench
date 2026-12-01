@@ -1446,5 +1446,11 @@
   "권한 좁힘": "Permission narrowed",
   "앱이 정하는 값": "Values the app sets",
   "동시 실행 수": "Conversations at once",
-  "자동 압축 기준": "Auto-compact at"
+  "자동 압축 기준": "Auto-compact at",
+  "대화가 쓰는 도구": "Tools conversations use",
+  "MCP 서버 줄": "MCP server row",
+  "MCP 서버 제거": "Remove MCP server",
+  "MCP 서버 추가": "Add MCP server",
+  "도는 방식": "How it runs",
+  "열쇠 더하기": "Add key"
 }

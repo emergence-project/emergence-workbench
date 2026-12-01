@@ -239,7 +239,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         settingSources: [],
         strictMcpConfig: true,
         // 맥의 Claude Code 커넥터(사용자 범위 MCP 서버)와 스킬 (10/21 22:40). 사용자 설정 파일은 여전히 읽지 않는다
-        mcpServers: { ...userConnectors(MCP_NAME) as Record<string, McpServerConfig>, [MCP_NAME]: { type: 'sdk', name: MCP_NAME, instance: mcpFor(input.appChat, input.central, input.chat) } },
+        mcpServers: { ...Object.fromEntries(Object.entries(userConnectors(MCP_NAME)).filter(([n]) => input.connectors?.(n) ?? true)) as Record<string, McpServerConfig>, [MCP_NAME]: { type: 'sdk', name: MCP_NAME, instance: mcpFor(input.appChat, input.central, input.chat) } },
         ...(() => { const dir = skillsPluginDir(); return dir ? { plugins: [{ type: 'local' as const, path: dir }], skills: 'all' as const } : {} })(),
         disallowedTools: input.appChat ? [] : [...FILE_WRITE_TOOLS],
         systemPrompt: { type: 'preset', preset: 'claude_code', append: input.brief },

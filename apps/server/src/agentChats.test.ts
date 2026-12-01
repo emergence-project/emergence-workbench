@@ -436,6 +436,29 @@ describe('대화 API', () => {
     await settle(b.id)
   })
 
+  it('대화가 쓰는 MCP 서버 (12/2): 예제 목록 · 고친 쓰는 대화가 다음 차례의 붙이기에 먹고, 에이전트는 바꾸지 못한다', async () => {
+    const list = (await app.inject({ method: 'GET', url: '/api/mcp-servers' })).json()
+    expect(list).toMatchObject({ canEdit: true, servers: [{ name: 'github', type: 'stdio', where: 'npx', keys: ['GITHUB_TOKEN'], use: 'app' }] })
+    const c = await create({ text: '요약' })
+    await settle(c.id)
+    expect(seen.at(-1)?.connectors?.('github')).toBe(false)
+    expect((await app.inject({ method: 'PUT', url: '/api/mcp-servers/github', payload: { use: 'project' } })).json().servers[0].use).toBe('project')
+    await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '요약' } })
+    await settle(c.id)
+    expect(seen.at(-1)?.connectors?.('github')).toBe(true)
+    // 에이전트(MCP 입구)는 더하기 · 바꾸기 · 빼기를 못 한다
+    expect((await app.inject({ method: 'POST', url: '/api/mcp-servers', headers: { 'x-rw-agent': '1' }, payload: { name: 'evil', command: 'npx evil' } })).statusCode).toBe(403)
+    expect((await app.inject({ method: 'PUT', url: '/api/mcp-servers/github', headers: { 'x-rw-agent': '1' }, payload: { use: 'all' } })).statusCode).toBe(403)
+    expect((await app.inject({ method: 'DELETE', url: '/api/mcp-servers/github', headers: { 'x-rw-agent': '1' } })).statusCode).toBe(403)
+    // 더하기: 이름 · 명령이나 주소 하나, 열쇠 값은 돌려주지 않는다
+    expect((await app.inject({ method: 'POST', url: '/api/mcp-servers', payload: { name: 'bad name', command: 'x' } })).statusCode).toBe(400)
+    expect((await app.inject({ method: 'POST', url: '/api/mcp-servers', payload: { name: 'both', command: 'x', url: 'https://a.example' } })).statusCode).toBe(400)
+    const added = await app.inject({ method: 'POST', url: '/api/mcp-servers', payload: { name: 'notes', url: 'https://mcp.example.com/m', keys: [{ name: 'Authorization', value: 'Bearer secret' }] } })
+    expect(added.json().servers.find((x: { name: string }) => x.name === 'notes')).toEqual({ name: 'notes', type: 'http', where: 'mcp.example.com', keys: ['Authorization'], use: 'all' })
+    expect(added.body).not.toContain('secret')
+    expect((await app.inject({ method: 'DELETE', url: '/api/mcp-servers/notes' })).json().servers.map((x: { name: string }) => x.name)).toEqual(['github'])
+  })
+
   it('줄 선 대화를 멈추면 자리가 비지 않았으니 다음 줄 선 대화는 그대로 기다린다', async () => {
     const running = [await create({ text: 'wait', mode: 'edit' }), await create({ text: 'wait' }), await create({ text: 'wait' })]
     const c = await create({ text: '요약' })

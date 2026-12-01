@@ -81,6 +81,7 @@ export const qk = {
   agentWork: ['agent-work'] as const,
   /** 터미널 세션(터미널에서 띄운 Claude Code · Codex)의 상태 (훅, 10/30) */
   agentHooks: ['agent-hooks'] as const,
+  agentMcp: ['mcp-servers'] as const,
   /** 고를 수 있는 모델 (맥의 Claude Code에게 묻는다. 대화 알림으로 다시 받지 않게 agent-chats 밖에 둔다) */
   agentModels: (agent = 'claude-code') => ['agent-models', agent] as const,
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini, 10/30) */
