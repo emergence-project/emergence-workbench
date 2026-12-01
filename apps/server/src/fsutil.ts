@@ -52,3 +52,11 @@ export function isLatexSafePath(p: string, platform: NodeJS.Platform = process.p
 
 /** 백업 동기화가 양쪽에서 고친 파일의 GitHub 쪽을 남긴 사본: `이름.github-YYYYMMDD.확장자` (backup.ts) */
 export const isBackupCopy = (name: string): boolean => /\.github-\d{8}(?:\.[^./]+)?$/.test(name)
+
+/**
+ * 그 자리에 무엇이든(끊긴 링크도) 있는지: 같은 줄이 새로 만든 파일만 치우는 rm 을 「지우기」로 보지 않으려고 판정 때 본다 (12/1, chat-cleanup.ts).
+ * 없다고 확실할 때(ENOENT · ENOTDIR)만 false: 읽지 못하면 있는 것으로 본다
+ */
+export function exists(abs: string): boolean {
+  try { fs.lstatSync(abs); return true } catch (e) { return !(e instanceof Error && 'code' in e && (e.code === 'ENOENT' || e.code === 'ENOTDIR')) }
+}

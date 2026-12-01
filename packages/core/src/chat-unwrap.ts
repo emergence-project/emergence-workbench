@@ -1,6 +1,7 @@
 // 명령 글 전체를 정규식으로 보는 판정(서버의 크리티컬 목록 critical.ts)이 쓰는 도우미 (2026-11-30 피드백 「허락 판정」).
 // 그 판정은 따옴표 안 글을 빼고 본다(grep "restart" 가 걸리지 않게). 그러면 sh -c "…" · eval "…" 안의 명령까지 빠지므로 안의 글을 꺼내 같은 판정을 다시 돌린다
-import { heredocBodiesRemoved, leading, wrapped } from './chat-auto.js'
+import { leading, wrapped } from './chat-auto.js'
+import { heredocBodiesRemoved } from './chat-cleanup.js'
 import { redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
 
 /**

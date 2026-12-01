@@ -9,6 +9,7 @@ import { uniqNames } from './chat-readonly.js'
 import { sedWrites } from './chat-sed.js'
 import { VarWatch } from './chat-vars.js'
 import { codeSpawns, codeTouchesOutside } from './chat-pycode.js'
+import { heredocBodiesRemoved, ownCleanupRemoved } from './chat-cleanup.js'
 import { gitOutside, looksLikePath, pathPart, pathWord, pathWords } from './chat-place.js'
 
 // 셸 글 읽기는 chat-shell.ts로 옮겼다: 여기서 가져다 쓰던 곳을 위해 그대로 내보낸다
@@ -131,7 +132,7 @@ export function leading(all: string[]): { rest: string[]; env: boolean } {
  * 명령이 하는 일. inside(path, raw)는 그 절대 경로가 프로젝트나 등록한 폴더 안인지 (cwd는 프로젝트 폴더, raw = .. 를 풀기 전의 글).
  * 폴더 밖 경로를 건드리면 외부, 모르는 프로그램은 실행으로 본다. slashes: / 가 든 낱말도 본다 (서버가 실제 파일로, 11/27)
  */
-type Where = { cwd: string; inside(abs: string, raw?: string): boolean; home?: string; slashes?: boolean }
+type Where = { cwd: string; inside(abs: string, raw?: string): boolean; home?: string; slashes?: boolean; exists?(abs: string): boolean }
 
 /** 치환이 겹친 깊이의 한도: 넘으면 따라가지 않고 가장 무겁게 본다 */
 const DEPTH_MAX = 40
@@ -145,27 +146,13 @@ export const VARIANTS_MAX = 600
  */
 const bodyIsNotShell = (hd: NonNullable<ReturnType<typeof certainHeredoc>>) => (hd.prog === 'cat' ? !hd.piped : hd.reader && !codeSpawns(hd.body))
 
-/**
- * cat 이 받는 확실한 히어독의 본문(자료)을 뺀 명령 글 (11/26): 명령 글 전체를 읽는 다른 판정(앱이 맡는 일 · 크리티컬 · 비밀)이 메모에 든 글에 걸리지 않게.
- * python 이 받는 본문은 빼지 않는다: 코드는 파일을 스스로 읽고 프로그램을 스스로 돌리며, 그 길을 다 알아낼 수 없다
- * (o = os; o.system(…) · pydoc.pipepager · 전각 글자 이름이 codeSpawns 를 지나갔다, 다섯째 검토)
- */
-export function heredocBodiesRemoved(cmd0: string): string {
-  let cmd = cmd0
-  for (let n = 0; n < 20; n++) {
-    const hd = certainHeredoc(cmd)
-    if (!hd || hd.prog !== 'cat' || hd.piped) break
-    cmd = hd.rest ? `${hd.head}\n${hd.rest}` : hd.head
-  }
-  return cmd
-}
-
 export function commandKind(cmd0: string, o: Where, depth = 0): ChatKind {
   // 확실한 히어독(certainHeredoc)을 cat 이나 python 이 받으면 본문은 셸 명령이 아니다 (11/26 "heredoc 본문 오탐"): 본문을 빼고 판정한다.
   // cat 은 본문을 자료로 받는다(받는 줄에 | 가 있으면 본문이 다른 프로그램으로 가므로 빼지 않는다). python 은 코드로 받는다: 셸 글로 읽지 않고
   // 폴더 밖을 가리키는 글만 본다(codeTouchesOutside). 그 밖의 프로그램(sh · bash · tee · 묶음 …)과 확실하지 않은 꼴은 전처럼 본문도 읽는다.
   // 쓴 파일을 뒤에서 돌리는 것(cat > x.sh <<E … ; sh x.sh)은 쓰기 도구로 쓰고 돌리는 것과 같다: 파일의 내용은 여기서 보지 않는다
-  let cmd = cmd0
+  // 같은 줄이 새로 만든 파일만 치우는 rm 은 빼고 본다 (12/1, chat-cleanup.ts). exists(실제 파일)를 아는 서버만 준다
+  let cmd = (depth === 0 && o.exists ? ownCleanupRemoved(cmd0, { cwd: o.cwd, exists: o.exists }) : null) ?? cmd0
   let code: ChatKind = 'read'
   for (let n = 0; depth === 0 && n < 20; n++) {
     const hd = certainHeredoc(cmd)

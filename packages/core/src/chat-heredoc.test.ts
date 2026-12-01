@@ -1,6 +1,7 @@
 // 확실한 히어독 (11/26 "heredoc 본문 오탐")의 둘째 검토에서 나온 꼴. 첫 검토의 꼴과 바탕 사례는 chat-auto.test.ts 「확실한 히어독의 본문」
 import { describe, expect, it } from 'vitest'
-import { commandKind, heredocBodiesRemoved } from './chat-auto.js'
+import { commandKind } from './chat-auto.js'
+import { heredocBodiesRemoved } from './chat-cleanup.js'
 import { certainHeredoc } from './chat-shell.js'
 
 const o = { cwd: '/u/p', home: '/u', inside: (a: string) => a === '/u/p' || a.startsWith('/u/p/') || a.startsWith('/u/lib/') }
