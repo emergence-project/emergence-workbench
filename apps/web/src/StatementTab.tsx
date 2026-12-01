@@ -4,7 +4,7 @@ import { Editor, type EditorHandle } from './Editor'
 import { statusLabel, statusOf } from './format'
 import { Icon } from './icons'
 import { ProofMark, StatusDot } from './StatusDot'
-import { isGiven, KIND_COLOR, KIND_LABEL, PROOF_TEXT, proofState, proofsOf, shortLabel, usedBy } from './notes'
+import { isGiven, KIND_LABEL, kindTagClass, PROOF_TEXT, proofState, proofsOf, shortLabel, usedBy } from './notes'
 import { NoteHead, NoteToolbar } from './NoteToolbar'
 import { go } from './router'
 import { targetOfTab, useSlot } from './Comments'
@@ -94,7 +94,7 @@ export function StatementTab({ rid, sid, rapi, summary, notes, bus, onChanged }:
         {notice && <div className="banner" data-ui="알림">{notice}<span className="sp" /><button className="btn ghost" onClick={() => setNotice(null)}>{t('닫기', 'Close')}</button></div>}
         <div className="statement-head" data-ui="진술 머리">
           <NoteHead title={s.title ?? s.id} editing={false}>
-            <span className="kind-chip" style={{ background: KIND_COLOR[s.kind] ?? KIND_COLOR.statement }}>{KIND_LABEL[s.kind] ?? s.kind}</span>
+            <span className={kindTagClass(s.kind)}>{KIND_LABEL[s.kind] ?? s.kind}</span>
           </NoteHead>
           <dl className="statement-relations" data-ui="관계 표">
             {!isGiven(s) && <>

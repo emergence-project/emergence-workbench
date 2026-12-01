@@ -4,6 +4,7 @@ import { docPreviewHtml } from './docPreviewHtml'
 import { docPreviewText, guessFormat, type PreviewFormat } from './docPreviewText'
 import { cachedPdfThumb, pdfThumb } from './pdfThumb'
 import { conceptsApi, req } from './api'
+import { Card, CardActions } from './Card'
 import { useConceptMacros } from './conceptMacros'
 
 /**
@@ -25,7 +26,7 @@ export type DocPreview =
   | { pdf: string; text: string }
 type LoadedPreview = Extract<DocPreview, { load: unknown }>
 
-export function DocCard({ preview, title, titleTip, meta, metaTip, aside, on, onOpen, onDoubleClick, ui, item, className = '' }: {
+export function DocCard({ preview, title, titleTip, meta, metaTip, aside, turn, on, onOpen, onDoubleClick, ui, item, className = '' }: {
   preview: DocPreview
   /** 제목 (수식 · 강조가 든 부품이어도 된다) */
   title: ReactNode
@@ -34,8 +35,10 @@ export function DocCard({ preview, title, titleTip, meta, metaTip, aside, on, on
   /** 속성 한 줄: 종류 · 날짜 (앞에 상태 점을 둘 수 있다) */
   meta: ReactNode
   metaTip?: string
-  /** 제목 오른쪽 (☆ 즐겨찾기) */
+  /** 상단줄 끝 자리 (☆ 즐겨찾기) */
   aside?: ReactNode
+  /** 상단줄 맨 앞 차례 점 (답이 온 질문이 있을 때, CardTurn) */
+  turn?: ReactNode
   on?: boolean
   onOpen(): void
   onDoubleClick?(): void
@@ -43,18 +46,16 @@ export function DocCard({ preview, title, titleTip, meta, metaTip, aside, on, on
   item?: string
   className?: string
 }) {
-  const ref = useRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLElement>(null)
   const seen = useSeen(ref)
+  // 카드 틀 (12/1 「카드 통일」 가 여는 카드): 미리보기 칸 · 상단줄(제목 + ☆) · 하단줄(종류 · 시각). 카드 전체가 열기
   return (
-    <div ref={ref} className={`doc-card card-link${on ? ' on' : ''}${className ? ` ${className}` : ''}`} role="link" tabIndex={0} data-ui={ui} data-ui-item={item}
+    <Card ref={ref} link on={on} className={`doc-card${className ? ` ${className}` : ''}`} role="link" tabIndex={0} data-ui={ui} data-ui-item={item}
       onClick={onOpen} onDoubleClick={onDoubleClick}
-      onKeyDown={(e: KeyboardEvent) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen() } }}>
-      <PreviewPane preview={preview} seen={seen} title={titleTip} card={ref} />
-      <div className="doc-card-text">
-        <div className="doc-card-head"><span className="doc-card-title" title={titleTip}>{title}</span>{aside}</div>
-        <span className="doc-card-meta" title={metaTip}>{meta}</span>
-      </div>
-    </div>
+      onKeyDown={(e: KeyboardEvent) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen() } }}
+      preview={<PreviewPane preview={preview} seen={seen} title={titleTip} card={ref} />}
+      top={<>{turn}<span className="kcard-title doc-card-title" title={titleTip}>{title}</span>{aside && <CardActions>{aside}</CardActions>}</>}
+      bottom={meta} bottomTip={metaTip} />
   )
 }
 

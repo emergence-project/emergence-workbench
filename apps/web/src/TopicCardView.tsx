@@ -1,6 +1,7 @@
 import type { BlockStatus } from '@rw/core'
 import type { CSSProperties, KeyboardEvent } from 'react'
 import type { NoteCategory, TopicColor } from './api'
+import { Card, CardActions } from './Card'
 import { CardImage } from './CardImage'
 import { CardDescription, CardStar, cardTime, MathText, TagLine } from './cardParts'
 import { statusLabel } from './format'
@@ -46,28 +47,26 @@ export function TopicCardView({ data, pc, onOpen, onStar, ui = '주제 카드' }
   ui?: string
 }) {
   const open = onOpen ? {
-    role: 'link', tabIndex: 0, onClick: onOpen,
+    role: 'link' as const, tabIndex: 0, onClick: onOpen,
     onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() } },
   } : {}
-  const kinds = data.kinds.map((k) => ({ key: k.kind ?? '-', label: noteKindLabel(k.kind), cls: `kc-kind${k.kind ? '' : ' un'}` }))
+  const kinds = data.kinds.map((k) => ({ key: k.kind ?? '-', label: noteKindLabel(k.kind), cls: `tag line${k.kind ? '' : ' dim'}` }))
+  const counts = COUNT_ORDER.filter((s) => (data.byStatus[s] ?? 0) > 0)
+  // 카드 틀 (12/1 「카드 통일」 가 여는 카드): 미리보기 칸(3:4 그대로) · 상단줄 제목 + ☆ · 본문줄 설명 두 줄과 노트 성격 · 하단줄 상태별 수 · 시각
   return (
-    <div className={`kc topic${onOpen ? ' card-link' : ''}`} data-ui={ui} data-ui-item={data.title} {...open}>
-      <TopicPreviewFace preview={data.preview} pc={pc} />
-      <div className="kc-in">
-        <div className="kc-top">
-          <div className="kc-head"><b className="kc-title">{data.title || t('이름 없음', 'Untitled')}</b><CardStar on={data.star} onToggle={onStar} name={data.title} /></div>
-          <CardDescription text={data.description} lines={3} />
-        </div>
-        <TagLine tags={kinds} className="kc-kinds" />
-        <div className="kc-foot">
-          <span className="kc-counts">
-            {COUNT_ORDER.filter((s) => (data.byStatus[s] ?? 0) > 0).map((s) => (
-              <span key={s} className="kc-count" title={`${statusLabel(s)} ${data.byStatus[s]}`}><span className={`g ${s}`} role="img" aria-label={statusLabel(s)} />{data.byStatus[s]}</span>
-            ))}
-          </span>
-          <span className="kc-time">{cardTime(data.updated)}</span>
-        </div>
-      </div>
-    </div>
+    <Card link={!!onOpen} className="kc topic" data-ui={ui} data-ui-item={data.title} {...open}
+      preview={<TopicPreviewFace preview={data.preview} pc={pc} />}
+      top={<><b className="kcard-title kc-title" title={data.title}>{data.title || t('이름 없음', 'Untitled')}</b><CardActions><CardStar on={data.star} onToggle={onStar} name={data.title} /></CardActions></>}
+      bottom={<>
+        {counts.length > 0 && <span className="kc-counts">
+          {counts.map((s) => (
+            <span key={s} className="kc-count" title={`${statusLabel(s)} ${data.byStatus[s]}`}><span className={`g ${s}`} role="img" aria-label={statusLabel(s)} />{data.byStatus[s]}</span>
+          ))}
+        </span>}
+        {data.updated ? <span className="kcard-when">{cardTime(data.updated)}</span> : null}
+      </>}>
+      <CardDescription text={data.description} lines={2} />
+      <TagLine tags={kinds} className="kc-kinds" />
+    </Card>
   )
 }

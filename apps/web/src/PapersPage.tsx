@@ -8,6 +8,7 @@ import { papersApi, type PaperList, type PaperRow } from './api'
 import { CommentablePdf, libraryPaperTarget } from './Comments'
 import { RecordsPanel } from './RecordsPanel'
 import { LIBRARY_RID } from '@rw/core'
+import { cardClass } from './Card'
 import { Icon } from './icons'
 import { go } from './router'
 import { store } from './store'
@@ -277,30 +278,27 @@ function PaperCards({ rows, ctx, picked, onPick, onSaved }: { rows: PaperRow[]; 
   )
 }
 
-/** 논문 카드 (목록의 카드 보기와 첫 화면 "최근 더한 논문"이 함께 쓴다). 두 번 누르면 PDF를 연다 */
+/**
+ * 논문 카드 (목록의 카드 보기와 첫 화면 "최근 더한 논문"이 함께 쓴다). 두 번 누르면 PDF를 연다.
+ * 카드 틀 (12/1 「카드 통일」 가 여는 카드): 미리보기 칸 표지 · 상단줄 제목 · 본문줄 저자 · 연도 · 하단줄 프로젝트 · PDF 자리 · 코멘트 수.
+ * compact = 첫 화면 칸: 본문줄 없이 하단줄에 저자 · 연도
+ */
 export function PaperCard({ paper: p, projectTitle, on, onClick, compact = false }: { paper: PaperRow; projectTitle(id: string): string; on?: boolean; onClick(): void; compact?: boolean }) {
-  if (compact) return (
-    <button className={`pl-card card-link lh-card${on ? ' on' : ''}`} data-ui="논문 카드" data-ui-item={p.key} onClick={onClick} onDoubleClick={() => openPdf(p)}>
-      <PaperCover paper={p} />
-      <span className="lh-card-text">
-        <span className="lh-card-title" title={titleText(p.title)}><PaperTitle title={p.title} /></span>
-        <span className="lh-card-meta" title={[p.authors.join(', '), p.year].filter(Boolean).join(' · ')}>{[authorLine(p.authors), p.year].filter(Boolean).join(' · ')}</span>
-      </span>
-    </button>
-  )
+  const who = [authorLine(p.authors), p.year].filter(Boolean).join(' · ')
   return (
-    <button className={`pl-card card-link${on ? ' on' : ''}`} data-ui="논문 카드" data-ui-item={p.key} onClick={onClick} onDoubleClick={() => openPdf(p)}>
-      <PaperCover paper={p} />
-      <span className="pl-card-title"><PaperTitle title={p.title} /></span>
-      <span className="pl-card-sub">
-        <span className="pl-card-authors" title={p.authors.join(', ')}>{authorLine(p.authors)}</span>
-        {p.year && <span className="pl-card-year">{p.authors.length ? ' · ' : ''}{p.year}</span>}
-      </span>
-      <span className="pl-card-foot">
-        <span className="pl-card-proj">{p.projects.map(projectTitle).join(', ')}</span>
-        <span className={`where-${p.pdf.where}`}>{CARD_WHERE[p.pdf.where]}</span>
-        {p.comments > 0 && <span className="pl-card-cm"><span className="ico">{Icon.comment}</span>{p.comments}</span>}
-      </span>
+    <button className={cardClass({ link: true, on, className: `pl-card${compact ? ' lh-card' : ''}` })} data-ui="논문 카드" data-ui-item={p.key} onClick={onClick} onDoubleClick={() => openPdf(p)}>
+      <span className="kcard-pv"><PaperCover paper={p} /></span>
+      <span className="kcard-top"><span className="kcard-title" title={titleText(p.title)}><PaperTitle title={p.title} /></span></span>
+      {compact
+        ? <span className="kcard-bot" title={[p.authors.join(', '), p.year].filter(Boolean).join(' · ')}>{who && <span className="kcard-fill">{who}</span>}</span>
+        : <>
+          <span className="kcard-body pl-card-sub" title={p.authors.join(', ')}>{who || ' '}</span>
+          <span className="kcard-bot">
+            {p.projects.length > 0 && <span className="kcard-fill">{p.projects.map(projectTitle).join(', ')}</span>}
+            <span className={`where-${p.pdf.where}`}>{CARD_WHERE[p.pdf.where]}</span>
+            {p.comments > 0 && <span className="pl-card-cm"><span className="ico">{Icon.comment}</span>{p.comments}</span>}
+          </span>
+        </>}
     </button>
   )
 }

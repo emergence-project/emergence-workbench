@@ -4,7 +4,7 @@ import { statusLabel, statusOf } from './format'
 import { Icon } from './icons'
 import { ProofMark, StatusDot } from './StatusDot'
 import {
-  isGiven, KIND_COLOR, KIND_LABEL, paperOrder, PROOF_TEXT, proofState, proofsOf, provesOf, shortLabel, statementGroup, usedBy, type ProofCtx,
+  isGiven, KIND_LABEL, kindTagClass, paperOrder, PROOF_TEXT, proofState, proofsOf, provesOf, shortLabel, statementGroup, usedBy, type ProofCtx,
 } from './notes'
 import { go } from './router'
 import { t } from './i18n'
@@ -72,7 +72,7 @@ function StatementCard({ s, ctx, onClick, more }: { s: Statement; ctx: ProofCtx;
   const p = proofState(ctx, s)
   return (
     <button className="map-node" onClick={onClick} title={`${s.label ?? ''}\n${s.title ?? ''}\n${PROOF_TEXT[p]}`} data-ui="진술 카드" data-ui-item={shortLabel(s)}>
-      <span className="kind-chip" style={{ background: KIND_COLOR[s.kind] ?? KIND_COLOR.statement }}>{KIND_LABEL[s.kind] ?? s.kind}</span>
+      <span className={kindTagClass(s.kind)}>{KIND_LABEL[s.kind] ?? s.kind}</span>
       <span className="map-node-t"><b>{shortLabel(s)}</b><span>{s.title}</span></span>
       <ProofMark p={p} />
       {more && <span className="map-more">{more}</span>}
@@ -84,7 +84,7 @@ function DerivationCard({ b, onClick, more }: { b: NoteRow; onClick(): void; mor
   const s = statusOf(b.status)
   return (
     <button className="map-node" onClick={onClick} title={`${t('노트', 'Note')} · ${statusLabel(s)}${b.resume ? `\n${t('다시 시작할 조건', 'Resume when')}: ${b.resume}` : ''}`} data-ui="작업노트 카드" data-ui-item={b.title}>
-      <span className="kind-chip deriv">{t('노트', 'Note')}</span>
+      <span className="tag line">{t('노트', 'Note')}</span>
       <span className="map-node-t"><b>{b.title}</b><span>{statusLabel(s)}{b.description && <> · <MathText text={b.description} /></>}</span></span>
       <StatusDot s={s} />
       {more && <span className="map-more">{more}</span>}
@@ -109,7 +109,7 @@ function FocusView({ ctx, notes, rid, focus, onFocus }: { ctx: ProofCtx; notes: 
         <Column title={`${t('기대는 것', 'Relies on')} ${left.length}`} empty={t('없음 — 바탕', 'None (foundation)')}>{left.map(sCard)}</Column>
         <div className="map-arrow">→</div>
         <div className="map-center" data-ui="초점 진술">
-          <div><span className="kind-chip" style={{ background: KIND_COLOR[s.kind] ?? KIND_COLOR.statement }}>{KIND_LABEL[s.kind] ?? s.kind}</span> <span className="muted">{s.label}</span></div>
+          <div><span className={kindTagClass(s.kind)}>{KIND_LABEL[s.kind] ?? s.kind}</span> <span className="muted">{s.label}</span></div>
           <h3><button className="a tip-start" data-tip={t('진술 열기', 'Open statement')} onClick={() => go({ page: 'statement', rid, sid: s.id })}>{s.title ?? s.id}</button></h3>
           <p><ProofMark p={p} /> {PROOF_TEXT[p]}</p>
           {s.source && <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>{t('출처', 'Source')} {s.source}{s.page ? ` p.${s.page.split(' ')[0]}` : ''}</span>}
@@ -144,7 +144,7 @@ function FocusView({ ctx, notes, rid, focus, onFocus }: { ctx: ProofCtx; notes: 
       </Column>
       <div className="map-arrow">→</div>
       <div className="map-center" data-ui="초점 작업노트">
-        <div><span className="kind-chip deriv">{t('노트', 'Note')}</span></div>
+        <div><span className="tag line">{t('노트', 'Note')}</span></div>
         <h3><button className="a tip-start" data-tip={t('노트 열기', 'Open note')} onClick={() => go({ page: 'part', rid, file: b.file })}>{b.title}</button></h3>
         <p><StatusDot s={s} /> {statusLabel(s)}{b.description && <><br /><span className="muted"><MathText text={b.description} /></span></>}</p>
         {s === 'blocked' && b.resume && <p className="muted">{t('다시 시작할 조건', 'Resume when')}: {b.resume}</p>}
@@ -179,7 +179,7 @@ function ListView({ ctx, notes, rid, onFocus, focus }: { ctx: ProofCtx; notes: N
               const p = proofState(ctx, s)
               return [...head, (
                 <tr key={s.id} className={focus.k === 'statement' && focus.id === s.id ? 'sel' : ''}>
-                  <td><button className="link-like" onClick={() => onFocus({ k: 'statement', id: s.id })}><span className="kind-chip" style={{ background: KIND_COLOR[s.kind] ?? KIND_COLOR.statement }}>{KIND_LABEL[s.kind] ?? s.kind}</span> <b>{shortLabel(s)}</b></button></td>
+                  <td><button className="link-like" onClick={() => onFocus({ k: 'statement', id: s.id })}><span className={kindTagClass(s.kind)}>{KIND_LABEL[s.kind] ?? s.kind}</span> <b>{shortLabel(s)}</b></button></td>
                   <td>{s.title}</td>
                   <td><ProofMark p={p} /> {PROOF_TEXT[p]}</td>
                   <td>{s.uses.map((u) => byS.get(u)).filter((x): x is Statement => !!x).map((u) => (

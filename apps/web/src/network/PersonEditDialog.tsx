@@ -2,6 +2,7 @@ import { personId, type Author } from '@rw/core'
 import { useEffect, useMemo, useState } from 'react'
 import { AffiliationFields } from '../AffiliationFields'
 import { latexApi, networkApi, type PersonView, type S2Author } from '../api'
+import { Card } from '../Card'
 import { CardEditDialog } from '../CardEditDialog'
 import { FieldTags } from '../FieldTags'
 import { plural, t } from '../i18n'
@@ -85,14 +86,12 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
     <CardEditDialog title={t('사람 수정', 'Edit person')} location={location ?? `${t('네트워킹', 'Networking')} › ${person.name}`} pc="var(--text-3)" ui="사람 고치기 창" className="person-dialog"
       canSave={!busy && authorsLoaded && !!name} onClose={() => { if (!busy) onDone() }} onSave={() => void submit()}
       preview={
-        <span className="net-card pe-card" data-ui="사람 카드 미리보기">
-          <Avatar name={name || '?'} person={d.dropPhoto ? undefined : person} />
-          <span className="net-card-body">
-            <span className="net-card-name"><span className="net-card-n">{name || t('이름 없음', 'No name')}</span></span>
-            {sub && <span className="muted net-card-sub">{sub}</span>}
-            {d.tags.length > 0 && <span className="net-card-tags"><span className="pc-field">{d.tags[0]}</span></span>}
-          </span>
-        </span>
+        <Card pvLeft className="net-card pe-card" data-ui="사람 카드 미리보기"
+          preview={<Avatar name={name || '?'} person={d.dropPhoto ? undefined : person} />}
+          top={<span className="kcard-title net-card-n">{name || t('이름 없음', 'No name')}</span>}>
+          {sub && <span className="muted net-card-sub">{sub}</span>}
+          {d.tags.length > 0 && <span className="net-card-tags"><span className="tag label">{d.tags[0]}</span></span>}
+        </Card>
       }
       look={person.author ? (
         <label className="check pe-corr" title={t('노트를 내보낼 때 이름 뒤에 \\thanks{corresponding author}가 붙습니다', 'Adds \\thanks{corresponding author} after the name when exporting notes')}>
@@ -109,7 +108,7 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
           </label>
           <label className="td-f"><span className="td-lab"><span>{t('홈페이지', 'Homepage')}</span></span><input className="td-in" value={d.homepage} placeholder="https://" onChange={(e) => set({ homepage: e.target.value })} /></label>
           <div className="td-f"><span className="td-lab"><span>{t('주 연구 분야', 'Main research field')}</span><span className="td-n">{t('첫째가 카드에 보임', 'The first shows on the card')}</span></span>
-            <FieldTags tags={d.tags} used={usedTags} tagClassName="pc-field" onChange={(tags) => set({ tags })} /></div>
+            <FieldTags tags={d.tags} used={usedTags} tagClassName="tag label" onChange={(tags) => set({ tags })} /></div>
           <label className="td-f">
             <span className="td-lab"><span>{t('참고 문헌에 다르게 적힌 이름', 'Other spellings in references')}</span><span className="td-n">{t('쉼표로 나눔', 'Comma separated')}</span></span>
             <input className="td-in" value={d.aliases} placeholder={t('예: A. E. Example, Ada Example', 'e.g. A. E. Example, Ada Example')} onChange={(e) => set({ aliases: e.target.value })} />

@@ -1,11 +1,8 @@
-/* 문서 카드 (DocCard.tsx, 11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A, 디자인 문서 3절).
- * 위: 문서를 열었을 때의 모습을 줄여서 옅게 (사이드바 바탕, 높이 고정으로 자름, 누르는 곳 아님) · 아래: 제목 한 줄 + 속성 한 줄.
- * 폭은 놓는 격자가 정한다. 높이는 미리보기 칸(--doc-pv-h) + 글 두 줄로 어디서나 같다 */
-.doc-card { position: relative; display: flex; flex-direction: column; min-width: 0; box-sizing: border-box; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card-bg); color: var(--text); text-align: left; }
-.doc-card.on { background: var(--bg-hover); }
-
+/* 문서 카드 (DocCard.tsx, 11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A, 12/1 카드 틀 .kcard, 디자인 문서 3절).
+ * 미리보기 칸(문서를 열었을 때의 모습을 줄여서 옅게, 높이 고정으로 자름, 누르는 곳 아님) · 상단줄(제목 + ☆) · 하단줄(종류 · 시각).
+ * 테두리 · 모서리 · 바탕 · 여백 · 가리킴 · 고름은 카드 틀(--card-*)이 정한다. 폭은 놓는 격자가 정한다 */
 /* 미리보기: 문서를 열었을 때의 모습을 줄인 것(그린 Markdown · PDF 첫 쪽) 또는 원문 글. 아래로 갈수록 바탕에 녹아 잘린 것이 보이게 */
-.doc-pv { position: relative; flex: none; height: var(--doc-pv-h); box-sizing: border-box; overflow: hidden; padding: var(--sp-2) var(--sp-3) 0; border-bottom: 1px solid var(--line); background: var(--bg-side); pointer-events: none; user-select: none; }
+.doc-pv { position: relative; flex: none; height: var(--doc-pv-h); box-sizing: border-box; overflow: hidden; padding: var(--sp-2) var(--sp-3) 0; background: var(--bg-side); pointer-events: none; user-select: none; }
 .doc-pv::after { content: ""; position: absolute; inset: auto 0 0; height: var(--sp-5); background: linear-gradient(to bottom, transparent, var(--bg-side)); }
 .doc-pv-text { margin: 0; font-size: var(--fs-2xs); line-height: 1.5; color: var(--text-2); opacity: .7; white-space: pre-line; overflow-wrap: anywhere; word-break: keep-all; }
 .doc-pv-math .katex { font-size: 1.05em; }
@@ -20,15 +17,8 @@
 .doc-pv.page::after { content: none; }
 .doc-pv-page { display: block; width: 100%; height: auto; opacity: .75; }
 
-/* 아래 글: 제목(본문 역할, 굵게) 한 줄 · 속성(보조 글 역할) 한 줄. 넘치면 … */
-.doc-card-text { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: var(--doc-text-h); box-sizing: border-box; padding: var(--sp-2) var(--sp-3); }
-.doc-card-head { display: flex; align-items: flex-start; gap: var(--sp-1); min-width: 0; }
-.doc-card-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--t-body-fs); font-weight: var(--fw-strong); color: var(--t-body-c); line-height: 1.4; }
+/* 상단줄 제목: 한 줄, 넘치면 … (수식은 글자와 같은 높이) */
 .doc-card-title .katex { font-size: 1.05em; }
-.doc-card-meta { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--t-meta-fs); font-weight: var(--t-meta-fw); color: var(--t-meta-c); line-height: 1.4; }
-.doc-card-meta > * { flex: none; }
-.doc-card-meta > .doc-card-fill { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.doc-card-turn { color: var(--s-blocked); font-weight: var(--fw-strong); }
 
 /* 문서 카드 격자: 칸 폭은 최소 --doc-card-min, 좁으면 열이 줄어든다 */
 .doc-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--doc-card-min), 1fr)); gap: var(--sp-3); align-items: stretch; }

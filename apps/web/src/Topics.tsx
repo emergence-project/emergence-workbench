@@ -15,7 +15,9 @@ import { isClosed, notesOfTopic, SORTS, sortNotes, STATUS_ORDER, type NoteSort }
 import { openPart } from './Manuscript'
 import { partNumber } from './OverviewPage'
 import { NOTE_KIND_LABEL } from './NewNote'
+import { Card, CardActions } from './Card'
 import { Icon } from './icons'
+import { MoreMenu, type MoreItem } from './MoreMenu'
 import { go } from './router'
 import { askConfirm, askText } from './askText'
 import { ExportLink } from './NoteExport'
@@ -67,22 +69,35 @@ export function PaperCards({ rid, manuscripts, onCopy, onRemove, onAdd }: { rid:
 }
 
 function PaperCard({ rid, ms, onCopy, onRemove }: { rid: string; ms: ManuscriptInfo; onCopy?(key: string): void; onRemove?(ms: ManuscriptInfo): void }) {
+  const [ex, setEx] = useState(false)
   const body = ms.parts.filter((p) => !p.appendix).length
   const appx = ms.parts.length - body
+  const open = () => go({ page: 'part', rid, file: ms.main })
+  // ⋯ 안: 복사해 노트 만들기 · 내보내기 · 목록에서 제거 (12/1 카드 통일: 가리킬 때만 보이던 오른쪽 위 아이콘을 끝 자리 ⋯로)
+  const items: MoreItem[] = [
+    ...(onCopy ? [{ label: tr('복사해 노트 만들기', 'Copy into a note'), ui: '복사해 연구노트 만들기', onClick: () => onCopy(ms.key) }] : []),
+    { label: tr('내보내기', 'Export'), ui: '노트 내보내기', onClick: () => setEx(true) },
+    // 10/4 18:05: 원고 파일은 지우지 않고 목록(research.yaml)에서만 뺀다
+    ...(onRemove ? [{ label: tr('목록에서 제거', 'Remove from the list'), ui: '원고 빼기', divider: true, onClick: () => onRemove(ms) }] : []),
+  ]
+  // 카드 틀 (12/1 「카드 통일」 가 여는 카드): 상단줄 이름 … ⋯ · 본문줄 주 파일 · 하단줄 종류 · 장 · 부록. 카드 전체가 열기
   return (
-    <div className="topic-card-wrap note-card-wrap">
-      <button className="note-card topic-card card-link" data-ui="원고 카드" data-ui-item={ms.name} onClick={() => go({ page: 'part', rid, file: ms.main })}>
-        <span className="nc-title">{ms.name}</span>
-        <span className="tc-parts">{ms.main}</span>
-        <span className="nc-foot"><span>{NOTE_KIND_LABEL[ms.kind]} · {tr('장', 'Chapters')} {body}{appx ? ` · ${tr('부록', 'Appendices')} ${appx}` : ''}</span></span>
-      </button>
-      <span className="note-card-icons hover-actions">
-        {onCopy && <button className="icon-btn" data-ui="복사해 연구노트 만들기" data-tip={tr('복사해 노트 만들기', 'Copy into a note')} aria-label={tr('복사해 노트 만들기', 'Copy into a note')} onClick={() => onCopy(ms.key)}>{Icon.plus}</button>}
-        <ExportLink rid={rid} ms={ms} small />
-        {/* 10/4 18:05: 원고 파일은 지우지 않고 목록(research.yaml)에서만 뺀다 */}
-        {onRemove && <button className="icon-btn" data-ui="원고 빼기" title={tr('목록에서 제거 — 원고 파일은 그대로 남습니다', 'Remove from the list. The manuscript files stay')} aria-label={tr('목록에서 제거', 'Remove from the list')} onClick={() => onRemove(ms)}>×</button>}
-      </span>
-    </div>
+    <Card link className="ms-card" role="link" tabIndex={0} data-ui="원고 카드" data-ui-item={ms.name} onClick={open}
+      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open() } }}
+      top={<>
+        <span className="kcard-title" title={ms.name}>{ms.name}</span>
+        <CardActions onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <MoreMenu small items={items} />
+          {ex && <ExportLink rid={rid} ms={ms} control={{ open: ex, setOpen: setEx }} />}
+        </CardActions>
+      </>}
+      bottom={<>
+        <span>{NOTE_KIND_LABEL[ms.kind]}</span>
+        <span>{tr('장', 'Chapters')} {body}</span>
+        {appx > 0 && <span>{tr('부록', 'Appendices')} {appx}</span>}
+      </>}>
+      <span className="ms-card-file" title={ms.main}>{ms.main}</span>
+    </Card>
   )
 }
 

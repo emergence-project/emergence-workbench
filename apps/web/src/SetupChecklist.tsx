@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { accountApi, githubRepos, googleApi, setupApi, type AccountSyncView, type AccountView, type GitHubRepoItem, type GitHubRepoList, type PersonView, type SetupView } from './api'
+import { Card, CardLabel, CardTurn } from './Card'
 import { Dialog } from './dialogs'
 import { ElsewhereHomeCard, ElsewhereSection } from './ElsewhereProjects'
 import { GoogleSettings } from './GoogleSettings'
@@ -378,11 +379,12 @@ export function SetupHomeCard() {
   if (!loaded) return null
   if (!left.length) return <ElsewhereHomeCard setup={setup.data} />
   return (<>
-    <div className="setup-home card" data-ui="시작 준비 카드">
-      <span className="set-name">{t('시작 준비', 'Getting started')} <b className="setup-left">{done} / {must.length}</b></span>
-      <span className="setup-desc">{t(`${left.map((m) => m.label).join(', ')}${subjectParticle(left[left.length - 1]!.label)} 남았습니다.`, `Left: ${left.map((m) => m.label.toLowerCase()).join(', ')}.`)}</span>
-      <button className="a" onClick={() => go({ page: 'account' })}>{t('계정 열기', 'Open Account')}</button>
-    </div>
+    {/* 카드 틀 (12/1 「카드 통일」 라 알림 카드): 상단줄 이름과 남은 수, 본문줄 남은 것, 하단줄 링크. 열지 않으니 가리켜도 그림자 없음 */}
+    <Card className="setup-home" data-ui="시작 준비 카드"
+      top={<><CardTurn /><CardLabel>{t('시작 준비', 'Getting started')}</CardLabel><span className="kcard-m">{done} / {must.length}</span></>}
+      bottom={<button className="a" onClick={() => go({ page: 'account' })}>{t('계정 열기', 'Open Account')}</button>}>
+      <p className="setup-desc">{t(`${left.map((m) => m.label).join(', ')}${subjectParticle(left[left.length - 1]!.label)} 남았습니다.`, `Left: ${left.map((m) => m.label.toLowerCase()).join(', ')}.`)}</p>
+    </Card>
     <ElsewhereHomeCard setup={setup.data} />
   </>)
 }

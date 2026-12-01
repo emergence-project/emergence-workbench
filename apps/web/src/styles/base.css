@@ -164,7 +164,7 @@ button.a { text-align: inherit; }
 .ev + .ev { border-top: 1px dashed var(--line); }
 .ev .time { color: var(--text-3); }
 .who { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-2xs); font-weight: var(--fw-title); background: var(--bg-sunken); color: var(--text-2); }
-.tag { display: inline-block; font-size: var(--fs-2xs); font-weight: var(--fw-strong); color: var(--text-2); background: var(--bg-sunken); border: 1px solid var(--line); border-radius: var(--r-xs); padding: 0 5px; margin-right: var(--sp-1); }
+/* 태그 .tag · .tag.label 은 공용 부품 styles/parts/tag.css (12/1) */
 
 .issues { color: var(--text-2); padding: var(--sp-2) 0; font-size: var(--fs-sm); }
 .issues .rail-count { margin-left: var(--sp-1); }
