@@ -84,7 +84,13 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
       taken: (key: string, since: number) => claimedElsewhere(fbDir, key, deps.machine, since) !== null,
       claim: (key: string, since: number, machine?: string) => claimFeedback({ ...deps, machine: machine ?? deps.machine }, key, since),
     }
-  })() : undefined
+  })() : fbDir ? {
+    // 개인 저장소가 없어도 앱 밖 에이전트(MCP feedback_read take · pnpm agent:feedback --me)가 이 폴더의 handoff.yaml에 적은 맡음은 본다 (12/1 검토).
+    // 이 컴퓨터의 맡기는 전처럼 적지 않는다 (올릴 곳이 없다)
+    local: true as const,
+    taken: (key: string, since: number) => claimedElsewhere(fbDir, key, machineName(), since) !== null,
+    claim: async (key: string, since: number, machine?: string) => claimedElsewhere(fbDir, key, machine ?? machineName(), since) === null,
+  } : undefined
   const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, central, chat })
   // Codex · Gemini (10/30, ACP): 대화마다 앱 MCP를 HTTP 입구로 연다 (agentMcpHttp.ts)
   const chatMcp = registerChatMcp(app, mcpFor)
@@ -281,12 +287,21 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   app.post('/api/feedback/hand-off', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
     const b = parseBody(C.HandOffBody, req.body)
     const keys = b.keys ?? [b.key!]
+    // 이번 차례에 다른 이름(다른 컴퓨터 · 앱 밖 에이전트)이 맡은 항목은 맡기지 않는다 (12/1 검토). 화면의 맡음 ×로 푼 뒤에 다시 맡긴다
+    const held = chats.heldElsewhere(keys, machineName())
+    if (held) throw new WorkbenchError(409, t(`${held.by}이(가) 이 피드백(${held.key})을 맡았습니다. 맡음을 푼 뒤에 맡기세요`, `${held.by} has taken this feedback (${held.key}). Release it before handing it off`))
     const chat = chats.handOff(keys)
     // 손으로 맡긴 것도 적어 올려 다른 컴퓨터의 저절로 맡기기가 같은 항목을 맡지 않게 한다 (기다리지 않는다)
     for (const key of keys) void claims?.claim(key, 0).catch(() => undefined)
     return { chat }
   })
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/feedback/answer', replies(C.FeedbackAnswered), async (req): Promise<C.FeedbackAnswered> => chats.feedbackAnswer(req.params.id, parseBody(C.FeedbackAnswerBody, req.body)))
+  // 앱 밖 에이전트(pnpm mcp)의 피드백 맡기 · 처리 기록 (12/1 사용자 결정 「자주 쓰는 피드백 일은 MCP 도구로」): 대화에 묶이지 않고 key와 맡는 이름(me)으로
+  app.post('/api/agent-feedback/take', replies(C.AgentFeedbackTaken), async (req): Promise<C.AgentFeedbackTaken> => {
+    const b = parseBody(C.AgentFeedbackTakeBody, req.body)
+    return chats.takeFeedback(b.key, b.me)
+  })
+  app.post('/api/agent-feedback/answer', replies(C.FeedbackAnswered), async (req): Promise<C.FeedbackAnswered> => chats.agentFeedbackAnswer(parseBody(C.AgentFeedbackAnswerBody, req.body)))
 
   registerAgentCentral(app, chats, ctx)
   registerChatOutside(app, chats, { sandbox: ctx.opts.sandbox })

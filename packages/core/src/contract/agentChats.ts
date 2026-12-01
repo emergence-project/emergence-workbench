@@ -141,6 +141,32 @@ export const FeedbackAnswerBody = z.object({
   verdictNote: z.string().trim().max(4000).optional(),
 }).strict().refine((b) => b.state ? !!b.note : !!b.replies?.length || !!b.mockups?.length || !!b.dropMockups?.length || !!b.verdict, { message: 'state needs note; without state send replies, mockups, dropMockups or verdict' })
 export const FeedbackAnswered = z.object({ key: z.string(), state: z.string().optional(), verdict: z.string().optional(), pictures: z.array(z.string()).optional(), replies: z.number() }).strict()
+/**
+ * 앱 밖 에이전트(pnpm mcp로 붙은 터미널 세션 등)의 피드백 처리 (12/1 사용자 결정 「자주 쓰는 피드백 일은 셸 명령 대신 MCP 도구로」).
+ * 대화에 묶이지 않아 key가 꼭 있고, me = 맡는 이름(handoff.yaml, pnpm agent:feedback --me와 같은 이름). 판정 · 시안 · 고친 뒤 그림은
+ * 대화의 도구(/api/agent-chats/:id/feedback/answer)에만 있다: 사용자의 판정은 그 대화나 피드백 화면에서만 적힌다
+ */
+const AgentName = z.string().trim().min(1).max(60).regex(/^[\w.@-]+$/)
+export const AgentFeedbackTakeBody = z.object({ key: z.string().min(1), me: AgentName }).strict()
+export const AgentFeedbackTaken = z.object({ key: z.string(), by: z.string(), until: z.string().optional(), shared: z.boolean() }).strict()
+export const AgentFeedbackAnswerBody = z.object({
+  key: z.string().min(1),
+  me: AgentName,
+  state: z.enum(ANSWER_STATES).optional(),
+  note: z.string().trim().min(1).max(4000).optional(),
+  understood: z.string().trim().max(2000).optional(),
+  cause: z.string().trim().max(2000).optional(),
+  clean: z.string().trim().max(2000).optional(),
+  ask: z.string().trim().max(1000).optional(),
+  miss: z.enum(FEEDBACK_MISSES).optional(),
+  lesson: z.string().trim().max(500).optional(),
+  /** 고친 PR 번호: state 반영이면 commit "#n"으로 적는다 */
+  pr: z.number().int().positive().optional(),
+  replies: z.array(z.object({ to: z.string().min(1), note: z.string().trim().min(1).max(4000) }).strict()).max(20).optional(),
+}).strict().refine((b) => b.state ? !!b.note : !!b.replies?.length, { message: 'state needs note; without state send replies' })
+export type AgentFeedbackTakeBody = z.infer<typeof AgentFeedbackTakeBody>
+export type AgentFeedbackTaken = z.infer<typeof AgentFeedbackTaken>
+export type AgentFeedbackAnswerBody = z.infer<typeof AgentFeedbackAnswerBody>
 
 export type ChatKind = (typeof CHAT_KINDS)[number]
 export type ImageIn = z.infer<typeof ImageIn>
@@ -303,7 +329,7 @@ export const CentralHelped = z.object({ central: z.string() }).strict()
 export const CentralOpened = z.object({ kid: CentralKid.optional(), held: z.number().optional() }).strict()
 /** GET /agent-central/feedback: 에이전트 차례인 피드백 (pnpm agent:feedback --peek와 같은 계산). taken = 다른 컴퓨터 · 클라우드 루틴이 맡음, chat = 이미 맡은 이 앱의 대화, group = 한 대화에 묶어 맡길 묶음 번호 (맡을 수 있는 것만, 11/19) */
 export const CentralFeedback = z.object({
-  items: z.array(z.object({ key: z.string(), kind: z.string().optional(), target: z.string(), text: z.string(), reasons: z.array(z.string()), taken: z.boolean(), chat: z.string().optional(), group: z.number().optional() }).strict()),
+  items: z.array(z.object({ key: z.string(), kind: z.string().optional(), target: z.string(), text: z.string(), reasons: z.array(z.string()), taken: z.boolean(), by: z.string().optional(), chat: z.string().optional(), group: z.number().optional() }).strict()),
 }).strict()
 export type CentralFeedback = z.infer<typeof CentralFeedback>
 export type CentralKid = z.infer<typeof CentralKid>
