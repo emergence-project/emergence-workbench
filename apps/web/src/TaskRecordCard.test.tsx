@@ -78,7 +78,7 @@ describe('지시 카드 (11/30 안 A: 맡긴 일을 기록 종류 지시로)', (
 describe('지시 카드의 값', () => {
   it('지금: 진행 · 멈춤에서만, 그 뒤로 새 소식이 없는 반려가 먼저', () => {
     expect(taskNow(task({ state: 'working', checkpoint: '둘째 절' }))).toBe('둘째 절')
-    expect(taskNow(task({ state: 'working', judged: [{ at: '2026-10-21 10:00', verdict: 'send-back', note: '다시' }] }))).toBe('반려: 다시')
+    expect(taskNow(task({ state: 'working', judged: [{ at: '2026-10-21 10:00', verdict: 'send-back', note: '다시' }] }))).toBe('보낸 의견: 다시')
     expect(taskNow(task({ state: 'working', checkpoint: '고침', checkpointAt: '2026-10-21 11:00', judged: [{ at: '2026-10-21 10:00', verdict: 'send-back', note: '다시' }] }))).toBe('고침')
     expect(taskNow(task({ state: 'result', checkpoint: '남은 글' }))).toBeNull()
   })

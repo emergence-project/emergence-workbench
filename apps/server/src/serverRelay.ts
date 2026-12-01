@@ -42,13 +42,16 @@ export async function askServer(cfg: ServerConfig, path: string, init: { method?
 
 /** 서버의 값 하나를 쓰는 설정 › 에이전트의 칸: 피드백을 언제 맡기나 · 언제 합치나 · 한 차례 한도 */
 export const FEEDBACK_KEYS = ['feedback', 'merge', 'minutes'] as const
+/** 서버와 맞추면(sync: on, 12/1) 함께 서버의 값을 쓰는 칸: 시작 권한 · 자동 허용 · 하는 일(per) · 자동 검토 */
+export const SYNCED_KEYS = ['per', 'review'] as const
 type FeedbackPart = Pick<AgentSettings, (typeof FEEDBACK_KEYS)[number]>
 export const pickFeedback = (s: AgentSettings): FeedbackPart => ({ feedback: s.feedback, merge: s.merge, minutes: s.minutes })
-/** 바꿀 값을 서버로 보낼 것(shared)과 이 맥에 둘 것(rest)으로 나눈다 */
-export function splitFeedback<T extends object>(body: T): { shared: Record<string, unknown>; rest: Record<string, unknown> } {
+/** 바꿀 값을 서버로 보낼 것(shared)과 이 맥에 둘 것(rest)으로 나눈다. synced = 서버와 맞춘 맥이면 per · review도 서버로 */
+export function splitFeedback<T extends object>(body: T, synced = false): { shared: Record<string, unknown>; rest: Record<string, unknown> } {
+  const keys: readonly string[] = synced ? [...FEEDBACK_KEYS, ...SYNCED_KEYS] : FEEDBACK_KEYS
   const shared: Record<string, unknown> = {}
   const rest: Record<string, unknown> = {}
-  for (const [k, v] of Object.entries(body)) ((FEEDBACK_KEYS as readonly string[]).includes(k) ? shared : rest)[k] = v
+  for (const [k, v] of Object.entries(body)) (keys.includes(k) ? shared : rest)[k] = v
   return { shared, rest }
 }
 

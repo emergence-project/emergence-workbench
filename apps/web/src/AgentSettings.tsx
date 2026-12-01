@@ -197,7 +197,7 @@ function AppFeedback({ s, save }: { s: Settings; save(patch: Partial<Settings>):
       <div className="set-row" data-ui="피드백 한도">
         <div>
           <div className="set-name">{t('한 차례 한도', 'Time limit per turn')}</div>
-          <div className="set-desc">{t('넘으면 그 대화를 멈춥니다.', 'The conversation stops past this.')}</div>
+          <div className="set-desc">{t('피드백 처리 대화가 한 차례에 이 시간을 넘으면 멈춥니다. 다른 대화에는 한도가 없습니다.', 'A feedback conversation stops when one turn runs past this. Other conversations have no limit.')}</div>
         </div>
         <select className="rs-select set-select" value={s.minutes} aria-label={t('한 차례 한도', 'Time limit per turn')} disabled={away} onChange={(e) => save({ minutes: Number(e.target.value) })}>
           {FEEDBACK_MINUTES.map((m) => <option key={m} value={m}>{t(`${m}분`, `${m} min`)}</option>)}

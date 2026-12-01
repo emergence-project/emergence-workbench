@@ -376,7 +376,7 @@ export class CentralChats extends ReviewChats {
       if (!r.ok) break
       const b = c.held.shift()!
       try {
-        const kid = this.create({ rid: APP_RID, text: b.task, title: b.title, mode: 'auto', ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id }, this.firstPrompt(b))
+        const kid = this.create({ rid: APP_RID, text: b.task, title: b.title, ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id }, this.firstPrompt(b))
         c.items.push({ kind: 'text', at: new Date().toISOString(), text: t(`자동: 기다리던 「${b.title}」을 열었습니다 (${kid.id}, ${this.roomWhy(r)})`, `Automatic: opened the held "${b.title}" (${kid.id}, ${this.roomWhy(r)})`) })
       } catch { /* 열지 못하면 버리지 않고 다음 차례에 */ c.held.unshift(b); break }
       this.touch(c)
@@ -409,7 +409,7 @@ export class CentralChats extends ReviewChats {
       // 앱 버그 · 앱이 멈춘 때만: 메모리 · 줄과 상관없이 바로 연다. 한 번에 하나
       const busy = [...this.chats.values()].find((k) => k.urgent && LIVE.has(k.state))
       if (busy) throw new WorkbenchError(409, t(`급한 앱 고치기는 한 번에 하나입니다 (「${busy.title}」 ${busy.id}). 그 대화에 이어 보내세요`, `Only one urgent app conversation at a time ("${busy.title}" ${busy.id}). Send to it with chat_send`))
-      return kidOf(this.must(this.create({ rid: APP_RID, text: b.task, title: b.title, mode: 'auto', ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id, urgent: true }, this.firstPrompt(b)).id))
+      return kidOf(this.must(this.create({ rid: APP_RID, text: b.task, title: b.title, ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id, urgent: true }, this.firstPrompt(b)).id))
     }
     if (b.role === 'app') {
       const r = await this.room()
@@ -420,12 +420,12 @@ export class CentralChats extends ReviewChats {
           `No room for another app conversation (${this.roomWhy(r)}: ${names}). Wait for one to finish or send to it with chat_send`,
         ))
       }
-      return kidOf(this.must(this.create({ rid: APP_RID, text: b.task, title: b.title, mode: 'auto', ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id }, this.firstPrompt(b)).id))
+      return kidOf(this.must(this.create({ rid: APP_RID, text: b.task, title: b.title, ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id }, this.firstPrompt(b)).id))
     }
     if (b.role === 'project') {
       if (!b.project) throw new WorkbenchError(400, t('프로젝트 작성에는 project(프로젝트 id)가 필요합니다', 'role project needs project (a project id from list_projects)'))
       if (b.project === APP_RID || b.project === CENTRAL_RID) throw new WorkbenchError(400, t('연구 프로젝트 id가 아닙니다', 'Not a research project id'))
-      return kidOf(this.must(this.create({ rid: b.project, text: b.task, title: b.title, scope: { kind: 'project' }, write: 'notes', mode: 'auto' }, { parent: c.id }).id))
+      return kidOf(this.must(this.create({ rid: b.project, text: b.task, title: b.title, scope: { kind: 'project' }, write: 'notes' }, { parent: c.id }).id))
     }
     // 피드백: 다른 컴퓨터 · 클라우드 루틴이 이번 차례에 맡았으면 열지 않고, 맡기를 적어 올린 뒤에 연다. 여러 키면 한 대화에 묶는다 (11/19 "둘 다 묶기")
     const keys = b.feedbacks?.length ? b.feedbacks : b.feedback ? [b.feedback] : []

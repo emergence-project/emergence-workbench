@@ -167,7 +167,7 @@ export async function readTextHead(url: string, bytes = 8192): Promise<string> {
 }
 
 /** 카드가 화면 가까이(위아래 한 화면 반쯤) 한 번이라도 오면 true */
-function useSeen(ref: RefObject<HTMLElement | null>): boolean {
+export function useSeen(ref: RefObject<HTMLElement | null>): boolean {
   const [seen, setSeen] = useState(false)
   useEffect(() => {
     const el = ref.current

@@ -63,30 +63,30 @@
 .ac-note { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-2); }
 .ac-hint { font-size: var(--fs-xs); min-width: 0; }
 
-/* 카드: 계획 · 허락. 답을 기다리는 카드만 진한 테두리, 답한 카드는 한 줄로 옅게 */
-.ac-card { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); font-size: var(--fs-sm); min-width: 0; }
-.ac-card.done { padding: var(--sp-2) var(--sp-3); gap: var(--sp-1); }
-.ac-card.wait { border-color: var(--line-strong); }
-.ac-card.done { color: var(--text-3); }
-.ac-card-head { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
-.ac-card-head b { font-weight: var(--fw-strong); color: var(--text); white-space: nowrap; }
-.ac-card.done .ac-card-head b { font-weight: var(--fw-medium); color: var(--text-2); }
+/* 카드: 계획 · 허락 · 시안 (12/1 「카드 통일」 가-2a): 카드 틀 .kcard(styles/parts/card.css)의 값과 줄을 쓴다.
+ * 기다릴 때도 테두리는 무채색이고 차례는 상단줄의 주황 점만, 답한 카드는 접힌 한 줄(.is-line)로 옅게 */
+.ac-card { font-size: var(--fs-sm); }
+.ac-card > .kcard-body { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); }
+.ac-card.done .kcard-name { font-weight: var(--fw-medium); color: var(--text-2); }
+.ac-card .kcard-act .ac-copy { opacity: 1; }
+.ac-card.is-line > .kcard-top > button.kcard-m { padding: 0; border: 0; background: none; font: inherit; font-size: var(--t-meta-fs); cursor: pointer; }
 .ac-card-row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .ac-card-row .sp { flex: 1; }
 .ac-card-row .btn { white-space: nowrap; }
-.ac-ask-sum { display: block; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); background: var(--bg-sunken); font-size: var(--fs-xs); white-space: pre-wrap; word-break: break-all; }
-.ac-plan .memo-text { color: var(--text); }
-.ac-plan.done .memo-text { color: var(--text-3); }
+/* 명령 · 계획 글: 회색 상자(코드 블록처럼) */
+.ac-ask-sum { display: block; padding: var(--sp-1) var(--sp-2); border-radius: var(--card-code-r); background: var(--card-code-bg); font-size: var(--fs-xs); white-space: pre-wrap; word-break: break-all; }
+.ac-plan-box { padding: var(--sp-1) var(--sp-2); border-radius: var(--card-code-r); background: var(--card-code-bg); font-size: var(--fs-sm); color: var(--text); }
+.ac-plan-box .memo-text { margin-top: 0; color: var(--text); }
+.ac-plan-box.clamp { max-height: calc(3 * 1.55em + var(--sp-2)); overflow: hidden; }
 
-/* 번호 붙은 답: 1 · 2 · 3 키, 마지막은 그 자리에 할 말 칸 */
-.ac-choices { display: flex; flex-direction: column; gap: 2px; padding-top: var(--sp-2); border-top: 1px solid var(--line); }
+/* 번호 붙은 답 (.kcard-opts): 1 · 2 · 3 키, 위아래 번호 목록, 마지막은 그 자리에 할 말 칸 */
 .ac-choices-q { padding-top: var(--sp-1); }
-.ac-choices-q + .ac-choices { border-top: 0; padding-top: 0; }
-.ac-choice { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--input-h); padding: 0 var(--sp-2); border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
-.ac-choice:hover, .ac-choice:focus-visible, .ac-choice.on { background: var(--bg-hover); outline: none; }
+.ac-choice { display: block; width: auto; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.ac-choice:focus-visible, .ac-choice.on { background: var(--bg-hover); outline: none; }
 .ac-choice:disabled { color: var(--text-3); cursor: default; }
-.ac-choice-n { flex: none; width: 14px; color: var(--text-3); font-size: var(--fs-xs); }
-.ac-say-box { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-1) 0 0 calc(var(--sp-2) + 14px + var(--sp-2)); }
+.ac-choice:disabled:hover { background: none; }
+.kcard-opts > .ac-say-box:hover { background: none; }
+.ac-say-box { display: flex; flex-direction: column; gap: var(--sp-1); padding-left: calc(var(--sp-2) + var(--card-ico)); }
 .ac-say-box textarea { width: 100%; box-sizing: border-box; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--bg); resize: vertical; }
 
 /* 노트 고침: 대화 안 한 줄 */
@@ -244,7 +244,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-change-head .ac-file { flex: 1; }
 .ac-change-head .tree-chev { width: 16px; height: auto; }
 .ac-change-file.open .tree-chev span { transform: rotate(90deg); }
-.ac-diff-part { border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; gap: 0; background: var(--bg); }
+.ac-diff-part { border: 1px solid var(--card-line); border-radius: var(--card-r); overflow: hidden; gap: 0; background: var(--card-bg); } /* 카드 틀 값 (12/1) */
 .ac-diff-part.on { border-color: var(--line-strong); }
 .ac-diff-hit { display: flex; flex-direction: column; padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
 .ac-diff-part .ac-diff-old, .ac-diff-part .ac-diff-new { border-radius: 0; }
@@ -327,7 +327,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-text > .ac-copy { position: absolute; top: 2px; right: 2px; background: var(--bg); }
 /* 내 지시의 복사 · 되돌리기는 말풍선 왼쪽 바깥에 나란히 (10/22: 말풍선 글을 가리지 않게) */
 .ac-me > .ac-copy { position: absolute; top: 2px; right: calc(100% + var(--sp-1)); color: var(--text-3); }
-.ac-me:hover > .ac-copy, .ac-text:hover > .ac-copy, .ac-card-head:hover .ac-copy, .ac-card:hover .ac-copy, .ac-copy:focus-visible { opacity: 1; }
+.ac-me:hover > .ac-copy, .ac-text:hover > .ac-copy, .ac-copy:focus-visible { opacity: 1; }
 .ac-panel .ac-copy { opacity: 1; }
 /* 여기로 되돌리기: 복사 왼쪽 */
 .ac-rewind { position: absolute; top: 2px; right: calc(100% + var(--sp-1) + var(--input-h-sm)); opacity: 0; color: var(--text-3); }
@@ -419,7 +419,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-sub-h .n { margin-left: var(--sp-1); }
 .ac-panel-list .ac-sub-h { padding-left: 0; }
 /* 기록에 딸린 대화의 맨 위: 맡은 기록 하나와 「기록으로 가기 ›」 */
-.ac-record { flex: none; margin: var(--sp-2) var(--sp-3) 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-sunken); font-size: var(--fs-sm); }
+.ac-record { flex: none; margin: var(--sp-2) var(--sp-3) 0; padding: var(--card-pad-y) var(--card-pad-x); border: 1px solid var(--card-line); border-radius: var(--card-r); background: var(--card-bg); font-size: var(--fs-sm); } /* 카드 틀 값 (12/1 「카드 통일」) */
 .ac-record-h { font-size: var(--fs-xs); }
 .ac-record-body { display: flex; align-items: baseline; gap: var(--sp-1); margin-top: var(--sp-1); color: var(--text); min-width: 0; }
 .ac-record-kind { flex: none; display: inline-flex; color: var(--text-2); }
@@ -463,10 +463,11 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 
 /* 입력란 위 답할 카드 (11/30 시안 2절 안 A, AgentAskDock.tsx): 허락 · 계획을 하나씩, 여러 개면 「‹ 1 / 3 ›」 */
 .ac-ask-dock { margin-bottom: var(--sp-2); }
-.ac-ask-dock > .ac-card { box-shadow: var(--shadow-sm); max-height: 50vh; overflow-y: auto; }
+.ac-ask-dock > .ac-card { max-height: 50vh; overflow-y: auto; } /* 떠 있는 카드: 틀의 .is-float 그림자 */
 .ac-ask-pager { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .ac-ask-sum.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ac-ask-sum.one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kcard-top > .ac-ask-sum.one { padding: 0; background: none; } /* 접힌 한 줄의 명령: 덧붙임 자리라 상자 없이 */
 .ac-ask-more { align-self: flex-start; font-size: var(--fs-xs); }
 /* 흐름 속 그 자리: 한 줄 */
 .ac-ask-spot { list-style: none; font-size: var(--fs-xs); color: var(--text-2); }
@@ -486,14 +487,11 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-mockup-card .ac-mockup { flex: none; max-width: 240px; }
 .ac-mockup-card .ac-mockup-pic img { max-height: 120px; }
 
-/* 피드백 카드 (12/1): 중앙이 남기려는 피드백을 허락 카드와 같은 모양으로. 유형 태그 · 위치 · 본문, 고치기 칸은 같은 카드 안 */
-.ac-fbcard-meta { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; color: var(--text-2); }
-.ac-fbcard-target { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ac-fbcard-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
-a.ac-fbcard-done { color: inherit; text-decoration: none; }
-a.ac-fbcard-done:hover b { text-decoration: underline; }
+/* 피드백 카드 (12/1): 중앙이 남기려는 피드백을 허락 카드와 같은 카드 틀로. 상단줄에 유형 태그 · 위치, 본문은 회색 상자, 고치기 칸은 같은 카드 안 */
+.ac-fbcard-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ac-fbcard-form { display: flex; flex-direction: column; gap: var(--sp-2); }
 .ac-fbcard-field { display: flex; align-items: flex-start; gap: var(--sp-2); min-width: 0; }
 .ac-fbcard-field > span { flex: none; width: 3em; padding-top: var(--sp-1); color: var(--text-2); font-size: var(--fs-xs); }
 .ac-fbcard-field > input, .ac-fbcard-field > textarea { flex: 1; min-width: 0; box-sizing: border-box; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); }
 .ac-fbcard-field > textarea { resize: vertical; }
+.ac-fbcard .ac-card-row { margin-top: var(--sp-2); }
