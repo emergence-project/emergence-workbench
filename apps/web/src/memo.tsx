@@ -5,7 +5,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { CodeBlock } from './CodeBlock'
 import { journalWhen } from './format'
 import { go } from './router'
-import { onListKey } from './listInput'
+import { ListArea } from './ListArea'
 import { SendBox } from './SendArea'
 import { Icon } from './icons'
 import { askConfirm } from './askText'
@@ -108,10 +108,9 @@ export function MemoComposer({ target, targetLabel, autoFocus, compact, keepDraf
       // ⌘↵ · Esc는 칸 전체에서: 할 일로 단추로 옮겨 간 뒤에도 (11/19 피드백 09:04)
       if (e.key === 'Escape' && !e.nativeEvent.isComposing) onEscape?.()
     }}>
-      <textarea ref={ta} rows={compact ? 1 : 3} value={text} aria-label={t('메모', 'Memo')}
+      <ListArea ref={ta} rows={compact ? 1 : 3} value={text} aria-label={t('메모', 'Memo')}
         placeholder={compact ? t(`${targetLabel}에 메모 — 생각, 의문, 다음 할 일 (- 목록, $수식$)`, `Memo on ${targetLabel}: thoughts, doubts, next steps (- list, $math$)`) : t('떠오른 생각을 적고 ⌘↵ — Esc로 닫기. - 로 목록, $…$로 수식', 'Write a thought and press ⌘↵. Esc closes. - for a list, $…$ for math')}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => onListKey(e, setText)} />
+        onText={setText} />
       <div className="memo-bar">
         <span className="memo-chip" data-ui="붙는 곳" title={t('이 메모가 붙는 곳', 'Where this memo is attached')}>↳ {targetLabel}</span>
         <button data-ui="할 일로 버튼" className={`memo-chip${todo ? ' on' : ''}`} onClick={() => setTodo((v) => !v)} aria-pressed={todo}>{t('할 일로', 'As to-do')}</button>
@@ -193,7 +192,7 @@ function MemoItem({ e, rid, noteOf, onToggle, onEdit, onDelete, hideTodoKind }: 
         : <span className={`mi-icon ${e.kind === 'status' ? 'status' : 'note'}`} />}
       <SendBox onSend={() => { if (draft !== null) save() }} onKeyDown={(ev) => { if (draft !== null && ev.key === 'Escape') setDraft(null) }}>
         {draft !== null
-          ? <textarea className="mi-edit" autoFocus value={draft} rows={Math.min(8, draft.split('\n').length + 1)} onChange={(ev) => setDraft(ev.target.value)} />
+          ? <ListArea className="mi-edit" autoFocus value={draft} rows={Math.min(8, draft.split('\n').length + 1)} onText={setDraft} />
           : <div className="mi-text"><MemoText text={e.text} /></div>}
         <div className="mi-meta" data-ui="시각·붙은 곳">
           <span>

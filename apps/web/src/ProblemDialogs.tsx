@@ -4,6 +4,7 @@ import { problemsApi, PROBLEM_LIMIT, type Attempt, type BasisReview, type ClaimS
 import { Dialog } from './dialogs'
 import { t } from './i18n'
 import { ANSWER_NAME, objOf, SIDE_NAME, SideTag, TargetSelect } from './problemNames'
+import { ListArea } from './ListArea'
 
 /**
  * 흐름 화면의 창 셋 (Problems.tsx): 흐름 추가 · 수정, 시도의 판정, 흐름 종료(답과 그 답이 기대는 주장의 승인).
@@ -49,8 +50,8 @@ export function ProblemDialog({ rid, problem, onClose, onDone }: { rid: string; 
       </fieldset>
       <label className="field pb-field"><span>{t('독자', 'Reader')}</span><input placeholder={t('누가, 왜 궁금해하는가', 'Who wants to know, and why')} value={reader} onChange={(e) => setReader(e.target.value)} /></label>
       {problem && <>
-        <label className="field pb-field"><span>{t('첫 시험', 'First test')} <em>{t('선택', 'Optional')}</em></span><textarea rows={2} placeholder={t('방향이 틀렸음을 가장 싸게 보일 시험', 'The cheapest check that would show the direction is wrong')} value={firstTest} onChange={(e) => setFirstTest(e.target.value)} /></label>
-        <label className="field pb-field"><span>{t('채점', 'Grading')} <em>{t('선택', 'Optional')}</em></span><textarea rows={2} placeholder={t('맞고 틀림을 가릴 기준. 비우면 탐색', 'The rule that decides right or wrong. Empty means exploratory')} value={grading} onChange={(e) => setGrading(e.target.value)} /></label>
+        <label className="field pb-field"><span>{t('첫 시험', 'First test')} <em>{t('선택', 'Optional')}</em></span><ListArea rows={2} placeholder={t('방향이 틀렸음을 가장 싸게 보일 시험', 'The cheapest check that would show the direction is wrong')} value={firstTest} onText={setFirstTest} /></label>
+        <label className="field pb-field"><span>{t('채점', 'Grading')} <em>{t('선택', 'Optional')}</em></span><ListArea rows={2} placeholder={t('맞고 틀림을 가릴 기준. 비우면 탐색', 'The rule that decides right or wrong. Empty means exploratory')} value={grading} onText={setGrading} /></label>
         <label className="field pb-field pb-limit"><span>{t('한도', 'Limit')} <em>{t('시도 수', 'Number of attempts')}</em></span><input type="number" min={1} max={99} value={limit} onChange={(e) => setLimit(e.target.value)} /></label>
       </>}
     </Dialog>
@@ -100,7 +101,7 @@ export function VerdictDialog({ rid, problem, attempt, result, onClose, onDone }
         {attempt.result && <p className="pb-judged-result">{attempt.result}</p>}
       </div>
       {!untried && <label className="field pb-field"><span>{t('근거', 'Basis')}</span>
-        <textarea rows={3} autoFocus placeholder={past ? t('무엇과 맞춰 봤나 (일지 · 노트 · 커밋)', 'What you checked it against (journal, note, commit)') : t('다시 돌리거나 읽은 것과 나온 값', 'What you reran or read, and what came out')} value={note} onChange={(e) => setNote(e.target.value)} /></label>}
+        <ListArea rows={3} autoFocus placeholder={past ? t('무엇과 맞춰 봤나 (일지 · 노트 · 커밋)', 'What you checked it against (journal, note, commit)') : t('다시 돌리거나 읽은 것과 나온 값', 'What you reran or read, and what came out')} value={note} onText={setNote} /></label>}
       {attempt.test && !untried && <div className="field pb-field" data-ui="검사 결과"><span>{t('검사', 'Test')}</span>
         <div className="pb-test">
           <code className="pb-test-cmd">{attempt.test}</code>
@@ -111,7 +112,7 @@ export function VerdictDialog({ rid, problem, attempt, result, onClose, onDone }
         </div>
         {holds && tested === 'fail' && <span className="error-text">{t('검사가 실패하면 성립으로 판정할 수 없습니다', 'A failed test cannot be judged as holds')}</span>}</div>}
       {holds && <label className="field pb-field"><span>{t('교차 검증', 'Cross-check')}{past && <> {optional}</>}</span>
-        <textarea rows={2} placeholder={t('다른 크기 · 다른 매개변수 · 독립 구현 · 극한', 'Another size, other parameters, an independent implementation, a limit')} value={check} onChange={(e) => setCheck(e.target.value)} /></label>}
+        <ListArea rows={2} placeholder={t('다른 크기 · 다른 매개변수 · 독립 구현 · 극한', 'Another size, other parameters, an independent implementation, a limit')} value={check} onText={setCheck} /></label>}
       {!holds && <>
         <label className="field pb-field"><span>{t('폐기 사유', 'Why dropped')}</span>
           <input autoFocus={untried} placeholder={untried ? undefined : t('다음 시도가 피할 것 한 줄', 'One line the next attempt should avoid')} value={lesson} onChange={(e) => setLesson(e.target.value)} /></label>
@@ -181,7 +182,7 @@ export function CloseDialog({ rid, problem, note, onClose, onDone }: { rid: stri
         {against.length > 0 && <p className="pb-against">{t('반대쪽 성립', 'Held for the other answer')}: {against.map((a) => `${a.id} ${a.statement}`).join(' · ')}</p>}
         {basis.length > 0 && !allApproved && <p className="pb-close-note">{t('수정 · 기각이 있으면 종료하지 않고 그 주장을 돌려보냅니다.', 'With a send-back or a reject, the flow stays open and those claims are returned.')}</p>}</div>}
       <label className="field pb-field"><span>{t('사유', 'Reason')} {answer && <em>{t('선택', 'Optional')}</em>}</span>
-        <textarea rows={2} autoFocus placeholder={t('사유와 시도는 그대로 남습니다', 'The reason and the attempts are kept')} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+        <ListArea rows={2} autoFocus placeholder={t('사유와 시도는 그대로 남습니다', 'The reason and the attempts are kept')} value={reason} onText={setReason} /></label>
     </Dialog>
   )
 }
@@ -230,7 +231,7 @@ export function RecordDialog({ rid, problem, under, onClose, onDone }: { rid: st
       <label className="field pb-field pb-day"><span>{t('한 날', 'Done on')} <em>{files.length ? t('비우면 근거의 첫 커밋 날', 'Empty: first commit of the evidence') : t('선택', 'Optional')}</em></span>
         <input type="date" value={day} onChange={(e) => setDay(e.target.value)} /></label>
       <label className="field pb-field"><span>{t('결과', 'Result')}</span>
-        <textarea rows={2} placeholder={t('사실로: 값 · 크기 · 어디서 막혔나', 'As facts: values, sizes, where it stopped')} value={result} onChange={(e) => setResult(e.target.value)} /></label>
+        <ListArea rows={2} placeholder={t('사실로: 값 · 크기 · 어디서 막혔나', 'As facts: values, sizes, where it stopped')} value={result} onText={setResult} /></label>
       <div className="field pb-field" data-ui="한 일 결과"><span>{t('판정', 'Verdict')}</span>
         <div className="segmented small" role="group" aria-label={t('판정', 'Verdict')}>
           {([['holds', t('성립', 'Holds')], ['dropped', t('폐기', 'Drop')]] as const).map(([k, name]) =>

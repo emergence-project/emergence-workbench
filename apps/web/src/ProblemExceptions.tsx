@@ -7,6 +7,7 @@ import { EXCEPTION_NAME } from './problemNames'
 import { qk } from './queries'
 import { go } from './router'
 import { agentName } from './taskView'
+import { ListArea } from './ListArea'
 
 /**
  * 예외 기록 (11/11 사용자 결정 "해 보면서 판단": 2주 뒤 평가에 쓴다). 흐름의 규칙대로 되지 않은 일을 한 줄씩 모은다.
@@ -75,7 +76,7 @@ function ExceptionDialog({ rid, problem, onClose, onDone }: { rid: string; probl
           {KINDS.map((k) => <option key={k} value={k}>{EXCEPTION_NAME[k]}: {KIND_HINT[k]}</option>)}
         </select></label>
       <label className="field pb-field"><span>{t('내용', 'What happened')}</span>
-        <textarea rows={3} autoFocus placeholder={t('무슨 일이 있었나, 사실로', 'What happened, as facts')} value={what} onChange={(e) => setWhat(e.target.value)} /></label>
+        <ListArea rows={3} autoFocus placeholder={t('무슨 일이 있었나, 사실로', 'What happened, as facts')} value={what} onText={setWhat} /></label>
       <label className="field pb-field"><span>{t('대처', 'Done instead')} <em>{t('선택', 'Optional')}</em></span><input value={instead} onChange={(e) => setInstead(e.target.value)} /></label>
     </Dialog>
   )

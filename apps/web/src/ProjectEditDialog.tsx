@@ -3,7 +3,7 @@ import { api, ConflictError, LIMITS, type ProjectColor, type ResearchApi, type R
 import { CardEditDialog } from './CardEditDialog'
 import { CardImageField, CardImagePicker } from './CardImagePicker'
 import { ProjectCard } from './HomePage'
-import { onListKey } from './listInput'
+import { ListArea } from './ListArea'
 import { isDialogHostDisplayed } from './dialogVisibility'
 import { autoProjectColor, PROJECT_COLOR_HEX, PROJECT_COLOR_LABEL, projectColor } from './format'
 import { projectTextState, readProjectEditSnapshot } from './projectEdit'
@@ -146,8 +146,8 @@ export function ProjectEditDialog({ rapi, summary, listed, all, pc, last, onProf
         </label>
         <label className="td-f grow">
           <span className="td-lab"><span>{t('설명', 'Description')}</span><span className={`td-n${counts.description > LIMITS.cardDescription ? ' over' : ''}`}>{counts.description} / {LIMITS.cardDescription}</span></span>
-          <textarea className="td-in td-ta" rows={4} value={question} aria-label={t('설명', 'Description')} data-ui="프로젝트 설명" placeholder={t('이 프로젝트가 무엇을 묻는지 한두 문장으로. 줄 앞에 ‘- ’를 쓰면 글머리표 목록이 됩니다. 홈 카드에는 한 줄로 보입니다.', 'One or two sentences on what this project asks. Start a line with ‘- ’ for a bulleted list. The home card shows one line.')}
-            onChange={(e) => setQuestion(e.target.value)} onKeyDown={(e) => { onListKey(e, setQuestion) }} />
+          <ListArea className="td-in td-ta" rows={4} value={question} aria-label={t('설명', 'Description')} data-ui="프로젝트 설명" placeholder={t('이 프로젝트가 무엇을 묻는지 한두 문장으로. 줄 앞에 ‘- ’를 쓰면 글머리표 목록이 됩니다. 홈 카드에는 한 줄로 보입니다.', 'One or two sentences on what this project asks. Start a line with ‘- ’ for a bulleted list. The home card shows one line.')}
+            onText={setQuestion} />
         </label>
       </fieldset>
       {!baseHash && !error && <p className="td-help" role="status">{t('프로젝트 정보를 읽는 중…', 'Reading project info…')}</p>}

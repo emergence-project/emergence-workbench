@@ -5,7 +5,7 @@ import { bumpPending, keyOf, load, patch, revealComment, usePendingTick, useSlot
 import { clearRecordComposerRequest, useRecordComposerRequest } from './RecordContext'
 import { PaintPicker } from './RecordMenus'
 import { Icon } from './icons'
-import { onListKey } from './listInput'
+import { ListArea } from './ListArea'
 import { go } from './router'
 import { useHighlightColor } from './ui'
 import { classifiedRecordCount, inSideKinds, isDoneRecord, recordRoute, SIDE_KINDS, type PanelFilter } from './recordsPanelHelpers'
@@ -185,8 +185,8 @@ export function RecordComposer({ rid, target }: { rid: string; target: CommentTa
       {/* 고른 글과 그 색을 한 줄로: 맨 앞 색 동그라미를 누르면 색을 바꾼다 (10/19 피드백 10:09) */}
       <div className="record-attached"><PaintPicker color={draft.color} disabled={busy} onChange={(color) => setDraft({ ...draft, color })} /><span title={a.quote}>{t('고른 글', 'Selection')}{a.line ? t(` · ${a.line}줄`, ` · line ${a.line}`) : a.page ? t(` · ${a.page}쪽`, ` · p. ${a.page}`) : ''} “{a.quote}”</span><button className="icon-btn sm" aria-label={t('고른 글 제거', 'Remove selection')} title={t('제거', 'Remove')} disabled={busy} onClick={() => setDraft({ ...draft, attachment: {} })}>×</button></div>
     </>}
-    <textarea ref={area} rows={3} aria-label={t('기록 입력란', 'Record input')} placeholder={`${target.target === 'project' ? t('이 프로젝트에 남길 기록', 'A record for this project') : target.target.startsWith('topic-') ? t('이 주제에 남길 기록', 'A record for this topic') : target.target.startsWith('concept-') ? t('이 개념노트에 남길 기록', 'A record for this concept note') : t('이 노트·PDF에 남길 기록', 'A record for this note or PDF')} · ${t('@claude로 에이전트 부르기', '@claude calls an agent')}`} value={draft.text} disabled={busy}
-      onChange={(e) => setDraft({ ...draft, text: e.target.value })} onKeyDown={(e) => onListKey(e, (text) => setDraft({ ...draft, text }))} />
+    <ListArea ref={area} rows={3} aria-label={t('기록 입력란', 'Record input')} placeholder={`${target.target === 'project' ? t('이 프로젝트에 남길 기록', 'A record for this project') : target.target.startsWith('topic-') ? t('이 주제에 남길 기록', 'A record for this topic') : target.target.startsWith('concept-') ? t('이 개념노트에 남길 기록', 'A record for this concept note') : t('이 노트·PDF에 남길 기록', 'A record for this note or PDF')} · ${t('@claude로 에이전트 부르기', '@claude calls an agent')}`} value={draft.text} disabled={busy}
+      onText={(text) => setDraft({ ...draft, text })} />
     {error && <div className="banner danger" role="alert">{error}</div>}
     <div className="record-composer-actions">
       {/* 아랫줄 왼쪽: 가리키기와 남길 곳 (10/15 사용자 코멘트), 오른쪽: 저장 */}

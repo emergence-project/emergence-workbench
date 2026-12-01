@@ -4,7 +4,7 @@ import { bulletOnSpace, listKey } from '@rw/core'
 
 /**
  * 글 입력칸에서 목록 쓰기 (Claude 채팅 입력처럼): "- "로 시작한 줄에서 Enter는 다음 항목, 빈 항목에서 Enter는 목록 끝,
- * Tab / Shift+Tab은 들여쓰기 / 내어쓰기. bullets면 줄 맨 앞의 「- 」 · 「* 」를 글머리 「• 」로 보인다(보낼 때 bulletsToMarkdown으로 되돌림, 대화 입력란). 처리했으면 true. 한글 조합 중이거나 ⌘·Ctrl·Alt·Shift+Enter는 건드리지 않는다
+ * Tab / Shift+Tab은 들여쓰기 / 내어쓰기. bullets면 줄 맨 앞의 「- 」 · 「* 」를 글머리 「• 」로 보인다(보낼 때 bulletsToMarkdown으로 되돌림. 대화 입력란, 그 밖의 여러 줄 입력란은 ListArea.tsx). 처리했으면 true. 한글 조합 중이거나 ⌘·Ctrl·Alt·Shift+Enter는 건드리지 않는다
  */
 export function onListKey(e: KeyboardEvent<HTMLTextAreaElement>, setValue: (v: string) => void, o: { bullets?: boolean } = {}): boolean {
   if (e.nativeEvent.isComposing || e.metaKey || e.ctrlKey || e.altKey || (e.key !== 'Tab' && e.shiftKey)) return false

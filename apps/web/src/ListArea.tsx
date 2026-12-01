@@ -1,0 +1,37 @@
+import { useState, type ChangeEvent, type KeyboardEvent, type Ref, type TextareaHTMLAttributes } from 'react'
+import { bulletsToMarkdown } from '@rw/core'
+import { onListKey } from './listInput'
+import { SendArea } from './SendArea'
+
+/**
+ * 글 입력란의 목록 쓰기를 모든 여러 줄 입력란에 같게 (12/1 사용자 결정 「다른 것도 다 통일하자」, #847을 넓힘):
+ * 줄 맨 앞의 「- 」 · 「* 」는 글머리 「• 」로 보이고, • 줄에서 Enter는 다음 •, 빈 •에서 Enter는 목록 끝, Tab · Shift+Tab은 들여쓰기 · 내어쓰기.
+ * 부르는 쪽의 값(value · setValue)은 늘 마크다운(「- 」)이다: •는 이 입력란 안에서만 보이므로 저장 · 보내기 · 초안(draftMap)은 고치지 않아도 된다.
+ * 이미 저장된 「- 」 글을 다시 열면 「- 」 그대로 보인다(대화 입력란의 「다음에 보냄」을 연필로 빼 올 때와 같다). 한글 조합 중에는 바꾸지 않는다(onListKey).
+ */
+export function useListText(value: string, setValue: (v: string) => void) {
+  // 보이는 글(• 포함). 바깥 값이 이 글의 마크다운과 다르면(보낸 뒤 비우기, 초안 되살리기, 받아 온 글) 바깥 값을 그대로 보인다
+  const [shown, setShown] = useState(value)
+  const display = bulletsToMarkdown(shown) === value ? shown : value
+  if (display !== shown) setShown(display)
+  const set = (v: string) => { setShown(v); setValue(bulletsToMarkdown(v)) }
+  return {
+    value: display,
+    onChange: (e: ChangeEvent<HTMLTextAreaElement>) => set(e.target.value),
+    onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => onListKey(e, set, { bullets: true }),
+  }
+}
+
+type AreaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'> & { ref?: Ref<HTMLTextAreaElement> }
+
+/**
+ * 목록 쓰기를 하는 여러 줄 입력란. value · onText는 마크다운. onKeyDown(Esc 닫기 등)이 먼저 받고, 막지 않았으면 목록 쓰기.
+ * onSend를 주면 ⌘↵로 보내는 SendArea로 그린다
+ */
+export function ListArea({ value, onText, onKeyDown, onSend, ...rest }: AreaProps & { value: string; onText(v: string): void; onSend?(): void }) {
+  const list = useListText(value, onText)
+  const key = (e: KeyboardEvent<HTMLTextAreaElement>) => { onKeyDown?.(e); if (!e.defaultPrevented) list.onKeyDown(e) }
+  return onSend
+    ? <SendArea {...rest} value={list.value} onChange={list.onChange} onKeyDown={key} onSend={onSend} />
+    : <textarea {...rest} value={list.value} onChange={list.onChange} onKeyDown={key} />
+}

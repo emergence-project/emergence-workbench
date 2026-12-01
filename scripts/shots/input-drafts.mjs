@@ -458,6 +458,28 @@ try {
     await eventually(() => sent.length > 0, '⌘↵ right after Korean composition did not save the record')
     assert.equal(sent[0].body.text, '기록 글')
   })
+  // 글머리 목록 쓰기는 모든 여러 줄 입력란에 같다 (12/1 「다른 것도 다 통일하자」): 기록 적기 칸에서 「- 」는 「• 」로 보이고, Enter는 다음 •,
+  // 들여쓴 빈 •에서 Enter는 내어쓰기, 빈 •에서 Enter는 목록 끝이고, 저장하는 글은 마크다운 「- 」
+  await caseOf('record-composer-bullets-save-as-markdown', async (page) => {
+    const sent = await catchWrites(page)
+    await page.goto(`${base.href}#/r/${encodeURIComponent(rid)}/log`)
+    const box = page.locator('[data-ui="기록 화면"] [data-ui="적기 칸"] textarea')
+    await box.click()
+    await page.keyboard.type('- 하나')
+    assert.equal(await box.inputValue(), '• 하나', 'A leading "- " did not show as a bullet in the record input')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('둘')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('끝')
+    assert.equal(await box.inputValue(), '• 하나\n  • 둘\n끝', 'The record input did not continue and end the list')
+    assert.equal(sent.length, 0, 'Enter in a list line saved the record')
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter')
+    await eventually(() => sent.length > 0, '⌘↵ did not save the list record')
+    assert.equal(sent[0].body.text, '- 하나\n  - 둘\n끝', 'The saved record was not a Markdown list')
+  })
   // 조합 중 ⌘↵를 그 자리에서 바로 보내던 입력란 (11/26): 보내고 입력란을 비운 뒤에 조합이 끝나, 마지막 글자가 빈 입력란에 다시 들어가거나 한 번 더 보내질 수 있었다.
   // 조합이 끝난 뒤 한 번만 보내고, 보낸 뒤 입력란이 비어 있어야 한다
   await caseOf('memo-box-is-empty-after-korean-composition-send', async (page) => {
