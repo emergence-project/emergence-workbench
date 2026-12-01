@@ -181,6 +181,8 @@ const TEST_NAME_EQ = /^(-t|-g|-k|--testNamePattern|--grep)=/
 const SEARCH = /^(grep|egrep|fgrep|rg|ag|lsof|ps|pgrep)$/
 /** 커밋 글 치환: 따옴표로 싼 구분자, 본문 뒤가 바로 ) (본문은 flat 에서 빠져 있다) */
 const MESSAGE_SUBST = /\$\(\s*cat\s*<<-?[ \t]*(['"])[A-Za-z_]\w*\1[ \t]*\n?\s*\)/g
+/** 값을 받는 앞말 옵션: 그 뒤 낱말은 명령이 아니다 (npx -p <꾸러미> · env -u <이름> · timeout -k <시간> · uv run --with <꾸러미>) */
+const LAUNCH_VALUE = /^(-p|--package|-c|--call|-u|--unset|-k|--kill-after|-s|--signal|--with|--from|-C|--cwd|--dir|--prefix|--filter|-F|-w|--workspace|-n|-I|-P)$/
 const SHELLS = /^(sh|bash|zsh|dash|ksh|fish)$/
 
 /** client · inline · deep = 걸린 것. shellIn = 표준 입력으로 글을 받는 셸이 있다, fed = 그 셸이 받았을 수 있는 글(히어독 본문 · echo 의 인자), api = 낱말들(/api 길을 볼 것) */
@@ -192,12 +194,14 @@ const newSeen = (): Seen => ({ client: false, inline: new Set(), deep: false, sh
  * - 찾는 글 · 포트 보기: 조각의 프로그램이 SEARCH 일 때 그 조각
  * - 커밋 글: 앞말 · 대입 없이 git commit · tag · notes 로 시작하고 커밋 글 치환(MESSAGE_SUBST) 말고는 치환이 없는 조각
  * - 시험 이름: 시험 실행기가 명령 자리에 있을 때 -t · -g · -k · --grep · --testNamePattern 의 값 낱말만 (앞의 환경 변수 대입 · 다른 인자는 그대로 본다)
+ * 앞의 둘도 돌려보내는 곳(> · <)은 본다
  */
 function read(text: string, seen: Seen, scan: string[], depth: number): void {
   const { flat, bodies } = depth === 0 ? heredocs(text) : { flat: text, bodies: [] }
   for (const b of bodies) if (!b.message) { scan.push(b.body); seen.fed.push(b.body) }
   for (const seg of segments(flat)) {
-    const all = words(redirects(seg).rest)
+    const redir = redirects(seg)
+    const all = words(redir.rest)
     const raw = all.map(unmask)
     const w = leading(all).rest.map(unmask)
     const first = (w[0] ?? '').split('/').pop()!
@@ -208,14 +212,18 @@ function read(text: string, seen: Seen, scan: string[], depth: number): void {
       const r = runnerOf(w[i]!)
       if (r && !PACKAGE_WORD.test(w[i - 1] ?? '') && inlineAt(w, i, r)) seen.inline.add(r.lang)
       if (CLIENTS.has(name.toLowerCase())) seen.client = true
-      if (TEST_RUNNER.test(name)) tester = true
+      // 시험 실행기가 앞말의 옵션 값(npx -p vitest node x.mjs -t <주소>)이면 시험 실행기가 아니다. 뒤에 실행기 · curl 류 · 셸이 명령 자리에 서도 아니다
+      if (TEST_RUNNER.test(name)) tester = !LAUNCH_VALUE.test(w[i - 1] ?? '')
+      else if (r || CLIENTS.has(name.toLowerCase()) || SHELLS.test(name)) tester = false
       // 스크립트 없이, -c 없이 부른 셸은 표준 입력의 글을 돌린다 (echo … | sh · bash <<EOF)
       if (SHELLS.test(name) && !w.slice(i + 1).some((a) => /^-[A-Za-z]*c/.test(a) || !a.startsWith('-'))) seen.shellIn = true
       if (r || !(LAUNCH.test(name) || w[i]!.startsWith('-') || (w[i - 1] ?? '').startsWith('-') || /^[A-Za-z_]\w*=/.test(w[i]!))) break
     }
     if (/^(echo|printf|print)$/.test(first)) seen.fed.push(w.slice(1).join(' '))
-    if (SEARCH.test(first)) continue
-    if ((raw[0] ?? '').split('/').pop() === 'git' && /^(commit|tag|notes)$/.test(raw[1] ?? '') && !/\$\(|`/.test(seg.replace(MESSAGE_SUBST, ' '))) continue
+    // 주소로 보지 않는 조각도 돌려보내는 곳은 본다 (git notes show > /dev/tcp/127.0.0.1/5174 · grep x f > /dev/tcp/…)
+    const skip = () => { scan.push([...redir.out, ...redir.in].map(unmask).join(' ')) }
+    if (SEARCH.test(first)) { skip(); continue }
+    if ((raw[0] ?? '').split('/').pop() === 'git' && /^(commit|tag|notes)$/.test(raw[1] ?? '') && !/\$\(|`/.test(seg.replace(MESSAGE_SUBST, ' '))) { skip(); continue }
     if (tester) {
       const kept = raw.filter((x, i) => !TEST_NAME.test(raw[i - 1] ?? '') && !TEST_NAME_EQ.test(x))
       scan.push(kept.join(' '))

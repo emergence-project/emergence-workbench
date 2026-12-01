@@ -192,6 +192,11 @@ describe('재검토(12/1)가 든 꼴: 예외를 좁힌 뒤에는 잡는다', () 
     // 바꿀 글을 코드로 돌리는 e, 바꿔 쓰기 밖의 낱말은 그대로 본다
     all(["perl -pi -e 's/x/`id`/e' a.txt", `perl -pi -e 's/a/b/; system("x")' a.txt`, `perl -e 'exec "x"'`], 'code')
   })
+  it('브리핑 전 확인(12/1): 시험 실행기 이름이 앞말의 옵션 값이면 예외가 아니고, 예외 조각도 돌려보내는 곳은 본다', () => {
+    all(['npx -p vitest node x.mjs -t http://localhost:5174/api/feedback', 'npx -p vitest node x.mjs -t 5174', 'uv run --with pytest python x.py -k http://127.0.0.1:5174/api',
+      'git notes show > /dev/tcp/127.0.0.1/5174', 'git commit -m "x" > /dev/tcp/localhost/5174', 'grep -h POST req.txt > /dev/tcp/127.0.0.1/5174'], 'address')
+    all(['npx --yes vitest run -t "localhost:5174"', 'npx vitest run src/a.test.ts -t "127.0.0.1"', 'git commit -m "localhost:5174" > /dev/null', 'grep -rn "localhost:5174" docs > out.txt'], undefined)
+  })
   it('예외가 지나가게 하는 정상 꼴은 그대로 지나간다', () => {
     all(['pnpm test && git commit -m "localhost:5174 설명 고침"', "git add -A && git commit -m \"$(cat <<'EOF'\nlocalhost:5174 의 /api/feedback 설명\nEOF\n)\"", "pnpm test && git commit -m \"$(cat <<'EOF'\n127.0.0.1 로 받는다\nEOF\n)\" && pnpm build",
       "git tag -a v1 -m \"$(cat <<'EOF'\nlocalhost:5174\nEOF\n)\"", 'pnpm vitest run src/a.test.ts -t "127.0.0.1"', 'pnpm exec playwright test -g "localhost:5174"', 'pnpm test 2>&1 | grep -n "localhost"', 'pnpm dev & sleep 3; lsof -i :5174'], undefined)
