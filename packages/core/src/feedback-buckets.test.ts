@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedbackItem } from './contract/feedback.js'
-import { agentTurnReasons } from './feedback-buckets.js'
+import { agentTurnReasons, feedbackBucket } from './feedback-buckets.js'
 
 const NOW = new Date('2026-10-07T12:00').getTime()
 const entry = (key: string, overrides: Partial<FeedbackItem> = {}): FeedbackItem => ({
@@ -20,5 +20,18 @@ describe('agentTurnReasons (pnpm agent:feedback)', () => {
     // 사용자 차례 · 끝난 항목
     expect(agentTurnReasons(entry('물은 보류', { status: { state: '보류', ask: '어떻게?' } }), NOW)).toEqual([])
     expect(agentTurnReasons(entry('승인', { status: { state: '반영' }, review: { verdict: '승인', at: '2026-10-06T14:00' } }), NOW)).toEqual([])
+  })
+})
+
+describe('rework를 다른 값으로 적은 다시 처리 (12/1)', () => {
+  const discussed = (status: FeedbackItem['status']) => entry('논의 뒤 반영', { kind: '제안', status, review: { verdict: '논의', at: '2026-10-06T12:18' } })
+  it('처리 시각이 논의보다 뒤면 rework가 달라도 에이전트 차례가 아니고 사용자가 확인할 차례다', () => {
+    const e = discussed({ state: '반영', rework: '2026-10-06T17:40', handled_at: '2026-10-06T18:10' })
+    expect(agentTurnReasons(e, NOW)).toEqual([])
+    expect(feedbackBucket(e, NOW)).toBe('확인 필요')
+  })
+  it('처리 시각이 논의보다 앞이거나 같은 분이면 아직 에이전트 차례다', () => {
+    expect(feedbackBucket(discussed({ state: '반영', handled_at: '2026-10-06T11:00' }), NOW)).toBe('대기')
+    expect(feedbackBucket(discussed({ state: '반영', handled_at: '2026-10-06T12:18' }), NOW)).toBe('대기')
   })
 })
