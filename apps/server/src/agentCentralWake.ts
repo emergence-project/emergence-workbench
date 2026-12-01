@@ -10,8 +10,14 @@ import { criticalOf, waitingCard } from './agentKid.js'
 const REPORT_FULL = 4000
 const LOG_TAIL = 3000
 
-/** 깨울 까닭 하나 */
-export type Wake = { kind: 'end' | 'ask' | 'ci' | 'merged' | 'help' | 'crash' | 'review'; log?: string; text?: string }
+/**
+ * 깨울 까닭 하나. quiet = 그것만으로는 깨우지 않고 다음 깨우기 · 사용자의 말에 함께 실린다 (12/1 피드백 「중앙 대화」):
+ * 차례 중간에 뜬 사용자만 답하는 카드(계획 승인 · 크리티컬 허락)는 중앙이 할 일이 없고, 사용자는 작업 현황의 내 차례에서 본다
+ */
+export type Wake = { kind: 'end' | 'ask' | 'ci' | 'merged' | 'help' | 'crash' | 'review'; log?: string; text?: string; quiet?: boolean }
+
+/** 혼자서 중앙을 깨울 까닭이 있는가 (quiet만 있으면 아니다) */
+export const loudWakes = (w: Pick<WakeState, 'events'>): boolean => [...w.events.values()].some((evs) => evs.some((e) => !e.quiet))
 /** digested: 중앙 대화 id별로 마지막으로 넘긴 하위 대화마다의 kidSig */ export type WakeState = { prev: Map<string, Stored['state']>; events: Map<string, Wake[]>; seen: Set<string>; timer?: ReturnType<typeof setTimeout>; auto: boolean; sends: Map<string, number>; digested: Map<string, Map<string, string>> }
 
 /** 모아 둔 깨우기의 화면 글(한국어 한 줄)과 중앙에게 줄 글. 다시 일하는 하위 대화는 끝날 때 다시 알리려고 남긴다 */

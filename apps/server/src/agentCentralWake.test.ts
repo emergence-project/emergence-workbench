@@ -200,6 +200,17 @@ describe('중앙을 저절로 깨우기', () => {
     chats.stopAll()
   })
 
+  it('차례 중간의 크리티컬 허락은 중앙을 혼자 깨우지 않는다 (12/1 피드백): 사용자가 작업 현황에서 답한다', async () => {
+    const { chats } = await make(5)
+    const del = await chats.openKid({ role: 'project', project: 'chiral', title: '지우기', task: '[rm]' })
+    await vi.waitFor(() => expect(chats.get(del.id).state).toBe('waiting'))
+    const ask = chats.centralState().kids.find((k) => k.id === del.id)!.ask!
+    expect(ask.critical).toBeTruthy()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(centralPrompts().some((p) => p.includes(`ask ${ask.id}`))).toBe(false)
+    chats.stopAll()
+  })
+
   it('계획 카드는 사용자만 답한다 (11/30 사용자 결정): 중앙의 chat_answer는 409, 깨우기는 사용자에게 알리라고, 사용자가 답하면 이어 간다', async () => {
     const { chats, c } = await make(5)
     const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '계획', task: '먼저 읽기' })
@@ -213,6 +224,11 @@ describe('중앙을 저절로 깨우기', () => {
     const id = ask.kind === 'ask' ? ask.id : ''
     expect(() => chats.answerKid({ id: kid.id, ask: id, answer: 'allow' })).toThrow(/계획 카드는 사용자만|Only the user answers a plan card/)
     expect(chats.centralState().kids.find((k) => k.id === kid.id)).toMatchObject({ wait: 'plan', ask: { id } })
+    // 차례 중간의 계획 카드는 중앙을 혼자 깨우지 않고 (12/1 피드백: 중앙이 할 일이 없다), 다음에 중앙에게 가는 말에 함께 실린다
+    await new Promise((r) => setTimeout(r, 50))
+    expect(centralPrompts().some((p) => p.includes(`ask ${id}`))).toBe(false)
+    expect(chats.flushWakes()).toBe(false)
+    chats.send(c.id, { text: '어디까지 왔어' })
     await vi.waitFor(() => expect(centralPrompts().some((p) => p.includes(`waits for plan approval: ask ${id}`))).toBe(true))
     expect(centralPrompts().find((p) => p.includes(`ask ${id}`))).toContain('only the user answers this card (chat_answer refuses it)')
     chats.answer(kid.id, id, 'allow', { mode: 'edit' })

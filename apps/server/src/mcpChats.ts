@@ -242,10 +242,11 @@ function registerFeedbackTools(server: McpServer, o: Parameters<typeof registerC
   if (opts.central) {
     server.registerTool('feedback_turns', {
       title: 'Feedback for the agent',
-      description: 'App feedback items that are the agent\'s turn now (new items, revise requests, unanswered comments): key, kind, screen part (target), text, reasons, taken (another computer or the cloud routine claimed it: skip), by (the name that took it in this turn), chat (a conversation here already handles it), group (items with the same group go to one conversation: fixes on the same screen, or questions · suggestions). Use it when the user asks to handle new feedback, then open one feedback sub-conversation per group with chat_open (feedbacks = the keys of that group).',
+      description: 'App feedback items that are the agent\'s turn now (new items, revise requests, unanswered comments): key, kind, screen part (target), text, reasons, taken (another computer or the cloud routine claimed it: skip), by (the name that took it in this turn), chat (a conversation here already handles it). Use it when the user asks to handle new feedback, then open one feedback sub-conversation per item with chat_open (feedback = its key; feedbacks with several keys only when the user asks to handle them together).',
       inputSchema: {},
       annotations: ro,
-    }, async () => call('/api/agent-central/feedback', (b: { items: unknown[] }) => b.items))
+      // group(묶어 맡기기 번호)는 앱의 자동 맡기기 몫이라 중앙에게 주지 않는다 (12/1 피드백: 중앙 안내의 「한 건에 대화 하나」와 어긋났다)
+    }, async () => call('/api/agent-central/feedback', (b: { items: { group?: number }[] }) => b.items.map(({ group: _g, ...r }) => r)))
   } else if (outside) {
     server.registerTool('feedback_turns', {
       title: 'Feedback for the agent',
