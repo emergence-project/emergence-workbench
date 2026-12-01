@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type FeedbackItem } from './api'
 import { ComposeBox } from './Conversation'
 import { asksUser, feedbackBucket, stateOf } from './feedbackBuckets'
-import { centralUnconfirmed, isCentralAsk } from '@rw/core'
+import { centralUnconfirmed, confirmedInChat, isCentralAsk } from '@rw/core'
 import { t } from './i18n'
 import { REPLY, REPLY_MEANING } from './feedbackTags'
 import { Icon } from './icons'
@@ -28,6 +28,9 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
   const [error, setError] = useState<string | null>(null)
   // 확인 전인 중앙 대화의 글은 승인하지 않는다 (12/1): 진행으로 확인하거나 중단으로 닫는다
   if (asksUser(e) || !answerable(e) || centralUnconfirmed(e)) return null
+  // 대화에서 함께 끝낸 처리는 승인을 다시 묻지 않는다 (12/1): 마음이 바뀌면 「의견 남기기」로 반려 · 진행 · 논의 · 질문
+  const closed = confirmedInChat(e)
+  if (closed && (inline || !onOpinion)) return null
   const send = () => {
     setBusy(true)
     api.reviewFeedback(e.key, '승인').then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false))
@@ -38,8 +41,8 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
   return (
     <div className="fbp-now-act">
       {error && <span className="error-text">{error}</span>}
-      {onOpinion && <button className="btn" data-ui="의견 남기기" title={t('승인하기 전에 진행 · 질문 · 논의 · 반려를 적습니다', 'Go ahead, ask, discuss or send back before approving')} onClick={onOpinion}>{t('의견 남기기', 'Leave a reply')}</button>}
-      {approve}
+      {onOpinion && <button className="btn" data-ui="의견 남기기" title={closed ? t('진행 · 질문 · 논의 · 반려를 적습니다', 'Go ahead, ask, discuss or send back') : t('승인하기 전에 진행 · 질문 · 논의 · 반려를 적습니다', 'Go ahead, ask, discuss or send back before approving')} onClick={onOpinion}>{t('의견 남기기', 'Leave a reply')}</button>}
+      {!closed && approve}
     </div>
   )
 }

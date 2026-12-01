@@ -82,7 +82,21 @@ export const needsAnswer = (item: FeedbackItem) => {
 const CONFIRMED_BY_USER = ['반영', '거절', '답변', '나중에']
 export const needsConfirm = (item: FeedbackItem, now = Date.now()) => {
   const e = view(item)
-  return CONFIRMED_BY_USER.includes(stateOf(e)) && !asksUser(e) && ((!e.review && recent(e, now)) || reworked(e))
+  return CONFIRMED_BY_USER.includes(stateOf(e)) && !asksUser(e) && ((!e.review && recent(e, now)) || reworked(e)) && !confirmedInChat(e)
+}
+/**
+ * 대화에서 사용자와 함께 끝낸 처리 (12/1 사용자 결정 「앱 밖 대화에서 끝낸 작업은 승인을 다시 묻지 않고 닫기」, 규약 6절 3):
+ * 사용자가 직접 연 대화에서 결과를 보고 끝낸 처리에는 에이전트가 처리 기록에 confirmed: <그때의 시각>을 적고, 차례 계산은 확인할 것으로 세지 않는다(완료).
+ * 지금 처리의 것만 센다: 결과를 알린 답이고, confirmed가 처리 시각(handled_at)과 사용자의 마지막 답(review.at)보다 앞이 아니어야 한다
+ * (다시 처리한 뒤 남은 지난 confirmed는 세지 않는다). 확인 전인 중앙 대화의 글은 이 길로 닫히지 않는다(확인은 피드백 화면에서만).
+ * 상태는 그대로(반영 · 답변 …)라 화면은 처리 카드와 의견 입력란을 그대로 두고, 사용자가 반려 · 진행 · 논의 · 코멘트를 보내면 여느 항목처럼 다시 열린다
+ */
+export const confirmedInChat = (item: Pick<FeedbackItem, 'by' | 'source' | 'status' | 'review'>): boolean => {
+  const e = view(item)
+  const st = e.status
+  if (!st?.confirmed || !CONFIRMED_BY_USER.includes(st.state) || asksUser(e) || centralUnconfirmed(e)) return false
+  if (st.handled_at && st.confirmed < st.handled_at) return false
+  return !e.review || (reworked(e) && st.confirmed >= e.review.at)
 }
 
 export type FeedbackBucket = '확인 필요' | '대기' | '완료'

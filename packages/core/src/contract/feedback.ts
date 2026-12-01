@@ -84,6 +84,11 @@ export const FeedbackStatus = z.object({
   kind: kind.optional(),
   ask: z.string().optional(),
   rework: z.string().optional(),
+  /**
+   * 사용자가 이 처리를 한 대화에서 결과를 보고 끝낸 시각 (12/1, 규약 4절 · 6절 3). 사용자가 직접 연 대화의 에이전트만 적고,
+   * 차례 계산은 이 처리의 승인을 다시 묻지 않는다 (feedback-buckets.ts confirmedInChat). 앱의 대화가 쓰는 길(feedback_answer)에는 이 칸이 없다
+   */
+  confirmed: z.string().optional(),
   revised: z.array(FeedbackRevision).optional(),
   /** 처리한 시각 · 처리한 에이전트 · 고친 코드가 들어간 앱 버전 · 전후 그림 · 코멘트에 단 답 */
   handled_at: z.string().optional(),

@@ -153,6 +153,8 @@ export function parseFeedback(md: string, date: string): FeedbackEntry[] {
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : undefined)
 
 export const STATUS_FILE = 'status.yaml'
+/** 처리 기록 confirmed의 꼴: 시간대 표기 없는 YYYY-MM-DDTHH:MM (초는 있어도 된다) */
+export const CONFIRMED_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/
 /**
  * 사용자의 결정을 묻는 답 (10/9): 수정의 확인 필요, 제안의 동의, 물음(ask)이 붙은 보류 · 답변.
  * 이 답에는 진행 · 중단으로 답하고, 결과를 알린 답(반영 · 답변 · 거절 · 나중에)에는 승인 · 반려로 답한다.
@@ -312,7 +314,7 @@ export function readFeedbackStatus(dir: string): Map<string, FeedbackStatus> {
   try { raw = YAML.parse(fs.readFileSync(file, 'utf8')) } catch { return out }
   if (!raw || typeof raw !== 'object') return out
   for (const [key, v] of Object.entries(raw as Record<string, unknown>)) {
-    const st = v as { state?: unknown; commit?: unknown; note?: unknown; theme?: unknown; clean?: unknown; understood?: unknown; cause?: unknown; merged_into?: unknown; area?: unknown; kind?: unknown; rework?: unknown; ask?: unknown; revised?: unknown; handled_at?: unknown; by?: unknown; version?: unknown; pictures?: unknown; mockups?: unknown; replies?: unknown } | null
+    const st = v as { state?: unknown; commit?: unknown; note?: unknown; theme?: unknown; clean?: unknown; understood?: unknown; cause?: unknown; merged_into?: unknown; area?: unknown; kind?: unknown; rework?: unknown; confirmed?: unknown; ask?: unknown; revised?: unknown; handled_at?: unknown; by?: unknown; version?: unknown; pictures?: unknown; mockups?: unknown; replies?: unknown } | null
     if (!st || !FEEDBACK_STATES.includes(st.state as FeedbackState)) continue
     out.set(key, {
       state: st.state as FeedbackState,
@@ -326,6 +328,8 @@ export function readFeedbackStatus(dir: string): Map<string, FeedbackStatus> {
       ...(typeof st.area === 'string' && { area: st.area }),
       ...(FEEDBACK_KINDS.includes(st.kind as FeedbackKind) && { kind: st.kind as FeedbackKind }),
       ...(st.rework != null && { rework: String(st.rework) }),
+      // 대화에서 사용자와 함께 끝낸 시각 (12/1): 시각 꼴만 읽는다 (true 같은 값으로는 닫히지 않게)
+      ...(st.confirmed != null && CONFIRMED_AT.test(String(st.confirmed)) && { confirmed: String(st.confirmed) }),
       ...(typeof st.ask === 'string' && st.ask.trim() && { ask: st.ask }),
       ...(readRevisions(st.revised) && { revised: readRevisions(st.revised) }),
       ...(st.handled_at != null && { handled_at: String(st.handled_at) }),
