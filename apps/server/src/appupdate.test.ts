@@ -5,7 +5,7 @@ import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { AgentRunner } from './agentChats.js'
 import { buildApp } from './app.js'
-import { aboutSameNote, appIssuesUrl, buildReason, nextBuildOf, numberVersions, parseSubject, promoteNextBuild, webOnlyPaths, webRemote } from './appupdate.js'
+import { aboutSameNote, appIssuesUrl, buildReason, nextBuildOf, parseSubject, promoteNextBuild, webOnlyPaths, webRemote } from './appupdate.js'
 import { fixture, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -308,16 +308,10 @@ describe('앱 기본정보', () => {
     expect(b.info.version.commit).toBe(running.slice(0, 7))
     expect(b.info.version.date).toMatch(/^\d{4}-\d\d-\d\d$/)
     expect(b.info.remote).toBe('https://github.com/me/research-workspace')
-    expect(b.info.history.map((h: { title: string; pr?: number; version: string }) => [h.pr, h.version, h.title])).toEqual([[141, '0.1', 'Note card states'], [undefined, '0.0', 'Start']])
+    expect(b.info.history.map((h: { title: string; pr?: number }) => [h.pr, h.title])).toEqual([[141, 'Note card states'], [undefined, 'Start']])
     expect(b.info.history[0].time).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d$/)
-    expect(b.info.version.number).toBe('0.1')
+    expect(b.info.version.pr).toBe(141)
     await ua.close()
-  })
-
-  it('버전 번호: 합쳐진 변경마다 뒤 번호가 오르고, 표의 커밋에서 앞 번호가 바뀐다', () => {
-    const majors = [{ major: 1, from: 'ccc' }, { major: 2, from: 'fff' }]
-    expect(numberVersions(['aaa', 'bbb', 'ccc', 'ddd', 'eee', 'fff', 'ggg'], majors)).toEqual(['0.0', '0.1', '1.0', '1.1', '1.2', '2.0', '2.1'])
-    expect(numberVersions(['aaa1234', 'ccc5678'], [{ major: 1, from: 'ccc' }])).toEqual(['0.0', '1.0'])
   })
 
   it('PR 번호와 내용: squash 제목과 합치기 커밋', () => {

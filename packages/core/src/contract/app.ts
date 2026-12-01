@@ -62,7 +62,6 @@ export const AppStatusReply = z.union([
 
 export const AppHistoryItem = z.object({
   commit: z.string(),
-  version: z.string(),
   time: z.string(),
   title: z.string(),
   pr: z.number().optional(),
@@ -71,8 +70,8 @@ export const AppHistoryItem = z.object({
 }).strict()
 
 export const AppInfo = z.object({
-  /** 지금 도는 버전: 번호(1.11 꼴), 커밋과 그 날짜 */
-  version: z.object({ number: z.string(), commit: z.string(), date: z.string() }).strict(),
+  /** 지금 도는 버전: 업데이트 번호(그 PR 번호, 12/1 「버전은 낱개 업데이트로」), 커밋과 그 날짜. PR 없이 올린 커밋이면 pr 없음 */
+  version: z.object({ pr: z.number().optional(), commit: z.string(), date: z.string() }).strict(),
   /** 앱 코드가 있는 폴더 */
   root: z.string(),
   branch: z.string().nullable(),
