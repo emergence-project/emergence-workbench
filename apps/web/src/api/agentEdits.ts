@@ -1,4 +1,4 @@
-import type { EditAction, EditAsk, EditDiscussed, EditList, EditOk, EditReviewOne, SuggestionDecided } from '@rw/core/contract/agentEdits'
+import type { EditAction, EditAsk, EditDiscussed, EditList, EditOk, EditReviewOne, SuggestionDecided, SuggestionOpinionSent } from '@rw/core/contract/agentEdits'
 import { enc, json, req, send } from './http'
 
 /** 에이전트 고침 검토 (10/8). 타입은 서버와 같은 계약에서 (packages/core/src/contract/agentEdits.ts) */
@@ -13,7 +13,9 @@ export const agentEditsApi = {
   /** 바뀐 곳에서 묻기 (10/14): 질문 · 수정을 그 문단의 노트 기록으로 남긴다. 답은 나중에 덧붙는다 */
   discuss: (key: string, hash: string, hunk: string, ask: EditAsk, text: string) =>
     req('/api/agent-edits/discuss', send('POST', { key, hash, hunk, ask, text })).then((r) => json<EditDiscussed>(r)),
-  /** 내 문단에 대한 제안 받기(take) · 버리기 (11/16 시안 2절 ②) */
+  /** 내 문단에 대한 제안 승인(take) · 거절 (11/16 시안 2절 ②. 화면의 이름은 12/1에 받기 · 버리기에서 바꿈) */
   decideSuggestion: (id: string, take: boolean) => req('/api/agent-edits/suggestions', send('POST', { id, take })).then((r) => json<SuggestionDecided>(r)),
+  /** 제안에 의견 보내기: 그 문단의 질문 기록으로 남고 에이전트가 같은 문단의 새 제안으로 바꾼다 (12/1) */
+  sendOpinion: (id: string, text: string) => req('/api/agent-edits/suggestions/opinion', send('POST', { id, text })).then((r) => json<SuggestionOpinionSent>(r)),
   dismissAttempt: (key: string) => req(`/api/agent-edits/attempts?key=${enc(key)}`, { method: 'DELETE' }).then((r) => json<EditOk>(r)),
 }

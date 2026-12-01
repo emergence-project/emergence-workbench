@@ -31,13 +31,19 @@ export const EditReview = z.object({
   record: z.object({ target: z.string(), title: z.string(), source: z.string().optional() }).strict().optional(),
 }).strict()
 /** 제안 (11/16 시안 2절 ②): 사람이 쓴 문단(before)을 에이전트가 바꾸려는 글(after, ''면 지움). 받기 전에는 파일이 그대로다 */
-export const EditSuggestion = z.object({ id: z.string(), key: z.string(), target: EditTarget, title: z.string(), before: z.string(), after: z.string(), section: z.string().optional(), reason: z.string().optional(), by: z.string().optional(), at: z.string() }).strict()
+/**
+ * revising · reviseError (12/1 「의견 보내기 → 다시 제안」): 의견을 받아 에이전트가 이 제안을 고쳐 쓰는 중인지, 마지막 다시 제안이 왜 실패했는지.
+ * 서버가 목록을 줄 때 붙이는 값이고 저장하지 않는다 (앱을 다시 켜면 사라진다)
+ */
+export const EditSuggestion = z.object({ id: z.string(), key: z.string(), target: EditTarget, title: z.string(), before: z.string(), after: z.string(), section: z.string().optional(), reason: z.string().optional(), by: z.string().optional(), at: z.string(), revising: z.boolean().optional(), reviseError: z.string().optional() }).strict()
 /** GET /agent-edits */
 export const EditList = z.object({ reviews: z.array(EditReviewRow), attempts: z.array(EditAttempt), suggestions: z.array(EditSuggestion) }).strict()
 /** GET /agent-edits/suggestions?scope= (프로젝트 id 또는 노트 key) */
 export const EditSuggestions = z.object({ suggestions: z.array(EditSuggestion) }).strict()
 /** POST /agent-edits/suggestions: 받았으면 새 hash */
 export const SuggestionDecided = z.object({ ok: z.literal(true), hash: z.string().optional() }).strict()
+/** POST /agent-edits/suggestions/opinion: 의견을 그 문단의 질문 기록으로 남긴 뒤의 제안(revising)과 기록 파일. 새 제안 글은 나중에 온다 */
+export const SuggestionOpinionSent = z.object({ ok: z.literal(true), suggestion: EditSuggestion, file: CommentFile }).strict()
 /** GET · POST /agent-edits/review. 바뀐 곳이 없으면 null */
 export const EditReviewOne = z.object({ review: EditReview.nullable() }).strict()
 /** POST /agent-edits/write (확인된 노트를 허락 없이 쓰면 428) */
@@ -59,6 +65,8 @@ export const EDIT_ASKS = ['질문', '수정'] as const
 export const DiscussBody = z.object({ key: z.string(), hash: z.string(), hunk: z.string(), ask: z.enum(EDIT_ASKS), text: z.string() })
 /** 제안 받기(take: true) · 버리기(false) */
 export const SuggestionBody = z.object({ id: z.string(), take: z.boolean() })
+/** 제안에 의견 보내기 (12/1): 그 제안을 만든 에이전트가 의견을 받아 같은 문단의 새 제안으로 바꾼다 */
+export const SuggestionOpinionBody = z.object({ id: z.string(), text: z.string() })
 /** 에이전트 쓰기 (MCP edit_note · edit_concept). target 모양은 서버가 더 자세한 글로 검사한다 */
 export const WriteBody = z.object({
   target: z.unknown(),
@@ -82,6 +90,7 @@ export type EditOk = z.infer<typeof EditOk>
 export type EditSuggestion = z.infer<typeof EditSuggestion>
 export type EditSuggestions = z.infer<typeof EditSuggestions>
 export type SuggestionDecided = z.infer<typeof SuggestionDecided>
+export type SuggestionOpinionSent = z.infer<typeof SuggestionOpinionSent>
 export type EditDiscussed = z.infer<typeof EditDiscussed>
 export type EditAction = (typeof EDIT_ACTIONS)[number]
 export type DecideBody = z.input<typeof DecideBody>

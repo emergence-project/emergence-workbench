@@ -256,7 +256,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
       </div>
     </SendBox> : <div className={`kcard-text record-body${c.by ? ' is-asked' : ''}`}><MemoText text={c.body} /></div>}
     {talk && <RecordThread answers={c.answers} open={open} onOpen={setOpen} fresh={hasNewAnswer(c)} chat={live ? chat : undefined} waiting={asking_} />}
-    {editsOpen && chat && <InlineEdits rid={rid} files={chat.changed} />}
+    {editsOpen && chat && <InlineEdits rid={rid} files={chat.changed} cards={false} />}
     {canReply && replying && onReply && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={Boolean(c.by)} onReply={async (text) => { const ok = await onReply(text); if (ok) setReplying(false); return ok }}
       onCancel={() => setReplying(false)} />}
     {todoTalk && (todoTalk.records.length > 0 || talkOpen) && <TodoTalk records={todoTalk.records} busy={busy} actions={todoTalk}

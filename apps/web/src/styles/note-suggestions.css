@@ -16,9 +16,14 @@
 /* 오른쪽 사이드바의 「수정 검토」 보기: 판단 카드를 차례대로 */
 .ns-pane { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); }
 .ns-pane > .ns-card { flex: none; }
-.rs-name-t > .tag { margin: 0 0 0 var(--sp-1); vertical-align: middle; }
+.rs-name-n { margin-left: var(--sp-2); color: var(--text-3); font-weight: var(--fw-normal); }
 /* 하단줄의 이유: 길면 줄을 바꾼다 (쓴 이 · 시각은 한 줄) */
 .kcard-bot > .ns-why { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .ns-none { margin: 0; font-size: var(--fs-sm); }
 .ns-opinion { margin-top: var(--sp-2); }
 .ns-sent { margin: var(--sp-1) 0 0; }
+/* 수정 검토 칸 (12/1 시안 11절 나): 제안 카드 아래 에이전트가 이미 고친 곳의 작은 검토(.ie), 기다리는 것이 없을 때의 한 줄 */
+.ns-pane > .ie { flex: none; margin-top: 0; }
+.ns-empty { margin: 0; }
+/* 기록 안: 제안은 카드 대신 어디서 기다리는지 한 줄 (기록 = 대화) */
+.ie-held { margin: 0; font-size: var(--fs-xs); }

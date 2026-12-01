@@ -12,14 +12,14 @@ import { PluginInfoSections } from './plugins'
 import { headWriterOf, setInfoEditing, setInfoLeave, toggleInfoEditing, useInfoEditing, useInfoTools, useInfoToolsOwner, useRecordsWide, useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { go, type Route } from './router'
 import { StatusDot } from './StatusDot'
-import { SuggestionReviewPane, useReviewCards } from './SuggestionReview'
-import { closeSuggestionReview } from './suggestionView'
+import { SuggestionReviewPane, useReviewItems } from './ReviewPane'
+import { useReviewHere } from './suggestionView'
 import { store } from './store'
 import { josa, t } from './i18n'
 import { SideTerminalClose, TerminalPane, useTerminalAvailable } from './TerminalPane'
 
 /**
- * 오른쪽 사이드바: 정보 · 기록 · 에이전트 (10/22 안 A). 칸은 오른쪽 레일로 고른다(11/28, RightRail.tsx. 11/24~11/27에는 사이드바 맨 위 아이콘 줄). 칸을 바꿔도 적던 내용은 남긴다.
+ * 오른쪽 사이드바: 정보 · 기록 · 수정 검토 · 에이전트 (10/22 안 A, 수정 검토 칸은 12/1). 칸은 오른쪽 레일로 고른다(11/28, RightRail.tsx. 11/24~11/27에는 사이드바 맨 위 아이콘 줄). 칸을 바꿔도 적던 내용은 남긴다.
  * 맨 위는 머리줄(칸 이름, 탭 바와 같은 높이)이다. 에이전트 칸은 대화 머리가 그 자리를 쓴다.
  * 에이전트 탭은 이 프로젝트의 대화(레일 › 에이전트와 같은 목록)이고, 패널 자리를 작업 화면 아래로 옮겼으면 그 자리를 알린다.
  * 터미널 칸(terminalRid가 있고 이 컴퓨터에서 연 화면일 때)은 그 프로젝트 폴더의 셸로, 코드 블록 「터미널에서 실행」만 연다(상단바 아이콘은 11/23에 뺌). 한 번 열면 다른 갈래로 가도 셸을 그대로 둔다
@@ -31,34 +31,35 @@ export function RightSidebar({ info, records, agent, terminalRid, ownSlots = tru
   ownSlots?: boolean
 }) {
   const chosen = useRightMode()
+  // 열린 것이 제안 · 에이전트 고침을 받는 문서(Markdown 노트 · 개념노트)면 수정 검토 칸이 있다 (12/1, ReviewPane.tsx. 어느 문서인지는 그 화면이 suggestionView로 알린다)
+  const review = useReviewHere()
   const terminal = useTerminalAvailable() && !!terminalRid
   // 에이전트 · 터미널 탭이 없는 사이드바(개념노트 화면 안 등)에서는 정보를 보인다
-  const wanted = (chosen === 'agent' && !agent) || (chosen === 'terminal' && !terminal) ? 'info' : chosen
+  const wanted = (chosen === 'agent' && !agent) || (chosen === 'terminal' && !terminal) || (chosen === 'review' && !review) ? 'info' : chosen
   const mode = wanted === 'info' && info === null ? 'records' : wanted
   const [termOpened, setTermOpened] = useState(false)
   useEffect(() => { if (mode === 'terminal') setTermOpened(true) }, [mode])
   // 터미널은 레일에 두지 않는다(11/23: 터미널은 에이전트 대화 창 안). 코드 블록 「터미널에서 실행」(openRight)만 이 칸을 연다
-  const modes: RightMode[] = [...(info === null ? [] : ['info' as const]), 'records', ...(agent ? ['agent' as const] : [])]
+  const modes: RightMode[] = [...(info === null ? [] : ['info' as const]), 'records', ...(review ? ['review' as const] : []), ...(agent ? ['agent' as const] : [])]
   useRightSlotsOwner(ownSlots ? modes : null)
   const tools = useInfoTools()
   const history = useNoteHistory()
   const editing = useInfoEditing()
   const recordsWide = useRecordsWide()
-  // 「수정 검토」 보기 (12/1): 본문의 제안(칠한 곳 · 「제안 n」 태그)을 누르면 정보 칸 자리에 그 문서의 제안이 판단 카드로 보인다. ×로 정보로 돌아간다
-  const review = useReviewCards()
-  const reviewing = mode === 'info' && review.cards.length > 0
+  // 「수정 검토」 칸 (12/1 시안 11절 나): 지금 문서의 기다리는 제안 · 에이전트 고침. 머리줄의 수는 정할 것의 수(레일의 주황 수와 같다)
+  const waiting = useReviewItems().count
   return (
     <div className="rs" data-ui="오른쪽 사이드바">
-      {(mode === 'info' || mode === 'records') && <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{reviewing ? <>{t('수정 검토', 'Edit review')} <span className="tag">{review.cards.length}</span></> : mode === 'info' ? t('정보', 'Info') : t('기록', 'Records')}</span>
-        {reviewing && <button className="icon-btn" data-ui="제안 검토 닫기" data-tip={t('닫기 — 정보로', 'Close: back to Info')} aria-label={t('수정 검토 닫기', 'Close edit review')} onClick={closeSuggestionReview}>{Icon.x}</button>}
-        {mode === 'info' && !reviewing && tools.history && <HistoryButton on={history.on} onChange={setNoteHistory} />}
-        {mode === 'info' && !reviewing && tools.edit && !(tools.history && history.on) && <button className={`icon-btn${editing ? ' on' : ''}`} data-ui="정보 고치기" aria-pressed={editing}
+      {(mode === 'info' || mode === 'records' || mode === 'review') && <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{mode === 'review' ? <>{t('수정 검토', 'Edit review')}{waiting > 0 && <span className="rs-name-n">{waiting}</span>}</> : mode === 'info' ? t('정보', 'Info') : t('기록', 'Records')}</span>
+        {mode === 'info' && tools.history && <HistoryButton on={history.on} onChange={setNoteHistory} />}
+        {mode === 'info' && tools.edit && !(tools.history && history.on) && <button className={`icon-btn${editing ? ' on' : ''}`} data-ui="정보 고치기" aria-pressed={editing}
           data-tip={editing ? t('편집 완료', 'Done editing') : t('수정 — 정보', 'Edit info')} aria-label={t('수정 — 정보', 'Edit info')} onClick={() => void toggleInfoEditing()}>{Icon.pencil}</button>}
         {/* 넓게 보기: 이 칸의 전체 화면(기록 화면)을 왼쪽에서 연다. 지식 라이브러리에는 기록 화면이 없다 */}
         {mode === 'records' && recordsWide && <button className="icon-btn" data-ui="모두 보기" data-tip={t('기록 화면에서 넓게 보기', 'Open wide in Records')} aria-label={t('넓게 보기', 'Open wide')} onClick={recordsWide}>{Icon.widen}</button>}
       </div>}
-      {reviewing && <SuggestionReviewPane {...review} />}
-      {mode === 'info' && <div className="rs-scroll" hidden={reviewing}>{info}</div>}
+      {mode === 'info' && <div className="rs-scroll">{info}</div>}
+      {/* 수정 검토 칸은 다른 칸으로 가도 내려 두지 않는다: 적던 의견 칸 · 「다시 제안 중」이 남는다 */}
+      {review && <div className="rs-col" hidden={mode !== 'review'}><SuggestionReviewPane /></div>}
       <div className="rs-col" hidden={mode !== 'records'}>{records}</div>
       {mode === 'agent' && agent && <div className="rs-col">{agent}</div>}
       {terminal && (termOpened || mode === 'terminal') && <div className="rs-col" hidden={mode !== 'terminal'}><TerminalPane key={terminalRid} rid={terminalRid} attach tools={<SideTerminalClose />} /></div>}
@@ -207,7 +208,7 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
   const topicsField = (
     <div className="rs-chips" title={t('첫 번째 주제가 주 주제입니다', 'The first topic is the main topic')}>
       {row.topics.map((id, i) => (
-        <span key={id} className="tag label line rs-topic" data-ui="주제 이름표" data-ui-item={titleOfTopic(id)}>
+        <span key={id} className="tag label rs-topic" data-ui="주제 이름표" data-ui-item={titleOfTopic(id)}>
           <button type="button" className="a" title={t('주제 화면으로', 'Go to topic')} onClick={() => go({ page: 'topic', rid, tid: id })}>{titleOfTopic(id)}</button>
           {editing && i > 0 && <button className="x" title={t('위로 — 앞에 두면 주 주제', 'Move up. The first one is the main topic')} aria-label={t(`위로: ${titleOfTopic(id)}`, `Move up: ${titleOfTopic(id)}`)} onClick={() => moveUp(i)}>↑</button>}
           {editing && <button className="x" title={t('제거', 'Remove')} aria-label={t(`제거: ${titleOfTopic(id)}`, `Remove: ${titleOfTopic(id)}`)} onClick={() => void patch({ topics: row.topics.filter((x) => x !== id) }, t(`주제에서 뺐습니다: ${titleOfTopic(id)}`, `Removed from topic: ${titleOfTopic(id)}`))}>×</button>}

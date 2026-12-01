@@ -1,21 +1,35 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
+import type { EditTarget } from './api'
 import { openRight } from './noteScreen'
 
 /**
- * 「수정 검토」 보기 (12/1 사용자 결정 「카드 통일」 › 제안: 본문에는 하이라이트, 자세히는 오른쪽 칸의 판단 카드).
- * 본문의 칠한 곳 · 「제안 n」 태그를 누르면 오른쪽 사이드바의 정보 칸 자리에 그 문서의 제안이 판단 카드로 차례대로 보인다
- * (문서 편집 이력의 시계처럼 정보 칸의 보기 하나. 레일에 칸을 더하지 않는다).
- * 본문(NoteSuggestions.tsx)과 오른쪽 칸(SuggestionReview.tsx · RightSidebar.tsx)이 함께 읽는 작은 상태
+ * 오른쪽 레일의 「수정 검토」 칸 (12/1 사용자 결정 「정보 = 지금 상태와 지난 이력, 기록 = 대화, 아직 정하지 않은 고침은 따로」, 시안 11절 나).
+ * 지금 연 문서(노트 · 개념노트)의 기다리는 제안이 판단 카드로 차례대로 보인다. 본문의 칠한 곳 · 「제안 n」 태그를 누르면 이 칸이 열리고 그 카드로 간다.
+ * (12/1 첫 판 #920은 정보 칸 자리를 잠시 차지하는 보기였다.)
+ * 고른 칸에 열린 문서 화면(MarkdownNote.tsx · ConceptNotes.tsx, 목차를 알리는 그 탭)이 지금 문서를 알리고, 본문(NoteSuggestions.tsx)이 제안이 놓인 차례를 알리고,
+ * 레일(RightRail.tsx)과 칸(SuggestionReview.tsx)이 함께 읽는 작은 상태
  */
-export interface ReviewDoc {
-  /** 제안 목록의 범위: 프로젝트 id 또는 library (GET /api/agent-edits?scope=) */
-  scope: string
-  /** 그 문서의 제안 id, 본문에 놓인 차례대로 (「제안 n」의 n) */
-  order: string[]
-}
-interface State { doc: ReviewDoc | null; on: boolean; focus: string | null; nonce: number }
 
-let state: State = { doc: null, on: false, focus: null, nonce: 0 }
+/** 지금 연 문서: scope = 제안 목록의 범위(프로젝트 id 또는 library, GET /api/agent-edits?scope=), 노트면 file, 개념노트면 concept */
+export type ReviewTarget = { scope: string; file: string } | { scope: string; concept: string }
+const keyOf = (t: ReviewTarget | null) => (t ? `${t.scope}\n${'concept' in t ? `c:${t.concept}` : `f:${t.file}`}` : '')
+/** 옛 배치(notes/)와 주제 폴더 경로가 섞여도 노트 폴더 이름으로 맞춘다 */
+const folder = (f: string) => f.split('/').slice(-2).join('/')
+export const sameReviewTarget = (a: ReviewTarget | null, b: ReviewTarget | null) => keyOf(a) === keyOf(b)
+/** 그 고침 대상이 지금 문서의 것인가 */
+export const inReviewTarget = (t: ReviewTarget, e: EditTarget): boolean =>
+  'concept' in t ? e.kind === 'concept' && e.id === t.concept : e.kind === 'note' && (e.file === t.file || folder(e.file) === folder(t.file))
+
+interface State {
+  target: ReviewTarget | null
+  /** 본문에 놓인 차례 (「제안 n」의 n). 본문이 떠 있지 않으면(고치는 중 등) 빈 목록이고 칸은 제안이 온 차례로 보인다 */
+  order: string[]
+  /** 누른 제안: 칸이 그 카드로 가고 본문의 칠이 진해진다 */
+  focus: string | null
+  nonce: number
+}
+
+let state: State = { target: null, order: [], focus: null, nonce: 0 }
 const listeners = new Set<() => void>()
 const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach((f) => f()) }
 const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f) } }
@@ -23,23 +37,26 @@ const subscribe = (f: () => void) => { listeners.add(f); return () => { listener
 export const useSuggestionReview = () => useSyncExternalStore(subscribe, () => state)
 const sameOrder = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
-/** 본문이 자기 제안의 차례를 알린다. 보기가 열려 있고 그 문서의 것이면 카드 차례도 따라 바뀐다 */
-export function publishReviewDoc(doc: ReviewDoc) {
-  const mine = state.doc && state.doc.scope === doc.scope && state.doc.order.some((id) => doc.order.includes(id))
-  if (state.on && !mine) return
-  if (state.doc && state.doc.scope === doc.scope && sameOrder(state.doc.order, doc.order)) return
-  set({ doc })
+/** 지금 화면에 수정 검토 칸이 있는가: 제안을 받는 문서(Markdown 노트 · 개념노트)가 열려 있을 때 */
+export const useReviewHere = () => useSuggestionReview().target !== null
+
+/** 화면이 지금 연 문서를 알린다 (떠 있는 동안). null이면 알리지 않는다 */
+export function useReviewTargetOwner(target: ReviewTarget | null) {
+  const key = keyOf(target)
+  useEffect(() => {
+    if (!key || !target) return
+    if (keyOf(state.target) !== key) set({ target, order: [] })
+    return () => { if (keyOf(state.target) === key) set({ target: null, order: [] }) }
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps -- 같은 문서면 다시 알리지 않는다
 }
 
-/** 본문이 내려갈 때(다른 문서로 · 고치기 시작): 그 문서의 보기였으면 끈다 */
-export function retractReviewDoc(doc: ReviewDoc) {
-  if (state.doc && state.doc.scope === doc.scope && sameOrder(state.doc.order, doc.order)) set({ doc: null, on: false, focus: null })
-}
+/** 본문이 자기 제안의 차례를 알린다 */
+export function publishReviewOrder(order: string[]) { if (!sameOrder(state.order, order)) set({ order }) }
+/** 본문이 내려갈 때(다른 문서로 · 고치기 시작): 자기가 알린 차례면 지운다 */
+export function retractReviewOrder(order: string[]) { if (order.length && sameOrder(state.order, order)) set({ order: [], focus: null }) }
 
-/** 칠한 곳 · 태그를 눌렀다: 보기를 켜고 오른쪽 사이드바를 열어 그 카드로 간다 */
-export function openSuggestionReview(doc: ReviewDoc, focus: string) {
-  set({ doc, on: true, focus, nonce: state.nonce + 1 })
-  openRight('info')
+/** 칠한 곳 · 태그를 눌렀다: 오른쪽 사이드바를 수정 검토 칸으로 열어 그 카드로 간다 */
+export function openSuggestionReview(focus: string) {
+  set({ focus, nonce: state.nonce + 1 })
+  openRight('review')
 }
-
-export function closeSuggestionReview() { set({ on: false, focus: null }) }

@@ -22,6 +22,8 @@ import { subjectTree, type SubjNode } from './knowledgeSubjects'
 import { isListRoute } from './router'
 import { useNoteSections } from './MarkdownNote'
 import { ConceptSuggestions } from './NoteSuggestions'
+import { LIBRARY_SCOPE } from './SuggestionReview'
+import { useReviewTargetOwner } from './suggestionView'
 import { SideTabs } from './SectionToc'
 import { SideResize } from './sideWidth'
 import { t } from './i18n'
@@ -254,6 +256,9 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   const render = useConceptRender()
   // 사이드바를 닫아 두어도 오른쪽 레일이 이 화면의 칸(정보 · 기록 · 에이전트)을 보인다
   useRightSlotsOwner(side === 'inline' ? CONCEPT_SLOTS : null)
+  // 수정 검토 칸이 볼 문서 (12/1): 고른 칸에 보이는 노트만 알린다 (목차와 같게)
+  const reviewDoc = useMemo(() => (tocOwner ? { scope: LIBRARY_SCOPE, concept: id } : null), [tocOwner, id])
+  useReviewTargetOwner(reviewDoc)
   const { data } = useKnowledge(info)
   const [srcs, setSrcs] = useState<ConceptSources | null>(null)
   /** 화면이 가진 노트를 바꾼다 (읽기 · 머리말 고치기). 고치는 중이 아니면 저장기도 그 글로 */

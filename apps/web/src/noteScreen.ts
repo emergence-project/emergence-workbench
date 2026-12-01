@@ -21,8 +21,13 @@ function tiny<T>(initial: T) {
 
 // ---------- 오른쪽 사이드바 갈래 ----------
 
-/** 정보 · 기록 · 에이전트 (10/22 안 A: 에이전트 패널도 오른쪽 사이드바의 탭) · 터미널 (이 컴퓨터에서 연 화면만, TerminalPane.tsx) */
-export type RightMode = 'info' | 'records' | 'agent' | 'terminal'
+/**
+ * 정보 · 기록 · 수정 검토 · 에이전트 (10/22 안 A: 에이전트 패널도 오른쪽 사이드바의 탭) · 터미널 (이 컴퓨터에서 연 화면만, TerminalPane.tsx).
+ * 수정 검토(review, 12/1 사용자 결정 「정보 = 지금 상태와 지난 이력, 기록 = 대화, 아직 정하지 않은 고침은 따로」): 지금 연 문서의 기다리는 제안 · 에이전트 고침
+ */
+export type RightMode = 'info' | 'records' | 'review' | 'agent' | 'terminal'
+/** 레일에 버튼이 있는 칸 (터미널은 없다) */
+const isSlot = (x: string): x is RightMode => x === 'info' || x === 'records' || x === 'review' || x === 'agent'
 export const normalizeRightMode = (value: string): RightMode => value === 'info' ? 'info' : 'records'
 const MODE_KEY = 'rw-right-mode'
 const mode = tiny<RightMode>(normalizeRightMode(store.get<string>(MODE_KEY, 'info')))
@@ -37,7 +42,7 @@ export const rightModeNow = () => mode.get()
 /** 지금 화면의 오른쪽 사이드바가 가진 칸 (열려 있는 사이드바가 알린다. 닫혀 있으면 null이고 오른쪽 레일은 화면 종류의 기본 칸을 쓴다) */
 const slots = tiny<string>('')
 export function publishRightSlots(next: RightMode[] | null) { slots.set(next ? next.join(',') : '') }
-export const useRightSlots = (): RightMode[] | null => { const s = useSyncExternalStore(slots.subscribe, slots.get); return s ? s.split(',').filter((x): x is RightMode => x === 'info' || x === 'records' || x === 'agent') : null }
+export const useRightSlots = (): RightMode[] | null => { const s = useSyncExternalStore(slots.subscribe, slots.get); return s ? s.split(',').filter(isSlot) : null }
 /** 지금 화면에 열린 것의 기록 중 내 차례 수: 오른쪽 레일 기록 버튼의 주황 배지 (11/30, 지금은 PDF 화면이 알린다) */
 const recordsTurn = tiny<number>(0)
 export const useRecordsTurn = () => useSyncExternalStore(recordsTurn.subscribe, recordsTurn.get)
@@ -52,7 +57,7 @@ export function useRightSlotsOwner(list: RightMode[] | null) {
   const key = list ? list.join(',') : null
   useEffect(() => {
     if (key === null) return
-    publishRightSlots(key ? key.split(',').filter((x): x is RightMode => x === 'info' || x === 'records' || x === 'agent') : null)
+    publishRightSlots(key ? key.split(',').filter(isSlot) : null)
     return () => publishRightSlots(null)
   }, [key])
 }

@@ -14,9 +14,10 @@ import { go } from './router'
 /**
  * 기록 안의 수정 검토 (10/28 사용자 정정 "이동하지 않고 사이드바에서"): 기록의 대화가 고친 노트의 바뀐 곳을 기록 아래에 펼친다.
  * 좁은 칸이라 전 · 후를 위아래로 두고, 승인 · 되돌리기 · 고치기는 수정 검토 화면과 같은 일을 한다(같은 API).
- * 내가 쓴 문단을 고친 것은 파일에 쓰이지 않고 제안으로 남으므로(agentSuggest), 그 제안 카드도 여기에 보인다 (11/23: 펼치면 비어 보였다)
+ * 내가 쓴 문단을 고친 것은 파일에 쓰이지 않고 제안으로 남는다(agentSuggest). 에이전트 대화에서는 그 제안 카드도 여기에 보이고 (11/23: 펼치면 비어 보였다),
+ * 기록 칸에서는(cards = false, 12/1 사용자 결정 「기록 = 대화, 정할 고침은 수정 검토」) 카드 대신 몇 개가 어디서 기다리는지 한 줄로 알린다
  */
-export function InlineEdits({ rid, files }: { rid: string; files: string[] }) {
+export function InlineEdits({ rid, files, cards = true }: { rid: string; files: string[]; cards?: boolean }) {
   const edits = useAgentEdits(rid).data, reviews = edits?.reviews
   const options = useConceptRender(rid)
   // 옛 배치(notes/)와 주제 폴더 경로가 섞여도 노트 폴더 이름으로 맞춘다 (수정 검토의 고친 대화 줄과 같게)
@@ -25,12 +26,14 @@ export function InlineEdits({ rid, files }: { rid: string; files: string[] }) {
   const mine = (f: string) => files.some((x) => x === f || folder(x) === folder(f))
   const held = edits?.suggestions.filter((s) => s.target.kind === 'note' && mine(s.target.file)) ?? []
   if (!reviews) return <p className="muted ie-empty">…</p>
-  if (held.length) return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} k={r.key} title={r.title} rid={rid} />)}{held.map((s) => <SuggestionCard key={s.id} s={s} rid={rid} options={options} />)}</div>
+  if (held.length) return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} k={r.key} title={r.title} rid={rid} />)}{cards
+    ? held.map((s) => <SuggestionCard key={s.id} s={s} rid={rid} options={options} />)
+    : <p className="muted ie-held" data-ui="기록 안 제안 안내">{t(`내 문단에 대한 제안 ${held.length}개가 기다립니다.`, `${held.length} suggestion(s) on your paragraphs are waiting.`)} <button type="button" className="a" onClick={() => go({ page: 'edits', rid })}>{t('수정 검토에서 보기', 'Open in edit review')} ›</button></p>}</div>
   if (!rows.length) return <p className="muted ie-empty">{t('검토할 고친 곳이 없습니다 (모두 승인했거나 되돌림).', 'No changes left to review (all approved or reverted).')}</p>
   return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} k={r.key} title={r.title} rid={rid} />)}</div>
 }
 
-function InlineReview({ k, title, rid }: { k: string; title: string; rid: string }) {
+export function InlineReview({ k, title, rid }: { k: string; title: string; rid: string }) {
   const client = useQueryClient()
   const [rv, setRv] = useState<EditReview | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)

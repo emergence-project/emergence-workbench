@@ -1,6 +1,6 @@
 // 내 문단에 대한 에이전트 고침은 제안으로 (11/8 15:16 논의 → 11/16 「시안은 다 추천대로」, 시안 N7ik 2절 ②).
 // git blame으로 문단마다 마지막에 쓴 사람이 사람인지 에이전트인지 본다(#419부터 에이전트 저장은 에이전트 이름으로 커밋).
-// 사람이 쓴 문단을 고치는 에이전트 고침은 파일에 쓰지 않고 제안으로 둔다: 본문에 줄 그은 글 · 새 글로 겹쳐 보이고, 「받기」를 눌러야 파일에 쓴다.
+// 사람이 쓴 문단을 고치는 에이전트 고침은 파일에 쓰지 않고 제안으로 둔다: 본문에 하이라이트로 보이고, 「승인」(12/1 전 이름 받기)을 눌러야 파일에 쓴다.
 // 에이전트가 쓴 문단과 새 문단은 지금처럼 바로 고치고 수정 검토에서 승인한다. 받은 제안은 내 이름으로, 에이전트는 Co-Authored-By로 커밋한다
 // (내 이름만 남기면 에이전트 문장이 사람 문단으로 보여 다음 에이전트 고침이 막힌다).
 import fs from 'node:fs'
@@ -12,6 +12,7 @@ import { coAuthors, isAgent } from './fileHistory.js'
 import { git } from './git.js'
 import { locate } from './pathsync.js'
 import path from 'node:path'
+import { splitNoteFixes } from '@rw/core'
 
 /** 제안 하나: 사람이 쓴 문단(before)을 에이전트가 바꾸려는 글(after). after가 ''면 지우자는 제안 */
 export interface Suggestion {
@@ -118,8 +119,8 @@ export function listSuggestions(store: AgentEditStore, scope?: string): Suggesti
 }
 
 /**
- * 제안 하나를 받거나 버린다. 받기: 지금 파일에서 before를 찾아 after로 바꿔 쓴다(그사이 그 문단을 고쳐 못 찾으면 409, 제안은 남는다).
- * 버리기: 기록만 지운다. 받았으면 새 hash
+ * 제안 하나를 승인하거나 거절한다 (화면의 이름, 12/1 전에는 받기 · 버리기. take = 승인). 승인: 지금 파일에서 before를 찾아 after로 바꿔 쓴다(그사이 그 문단을 고쳐 못 찾으면 409, 제안은 남는다).
+ * 거절: 제안만 지운다. 승인했으면 새 hash
  */
 export function decideSuggestion(io: TargetIo, store: AgentEditStore, id: string, take: boolean): { suggestion: Suggestion; hash?: string } {
   const s = (store.read().suggestions ?? []).find((x) => x.id === id)
@@ -128,9 +129,43 @@ export function decideSuggestion(io: TargetIo, store: AgentEditStore, id: string
   if (take) {
     const st = readTarget(io, s.target)
     const next = takeInto(st.text, s)
-    if (next === null) throw new WorkbenchError(409, t('그사이 그 문단이 바뀌어 받지 못했습니다. 버리고 다시 고쳐 달라고 해 주세요', 'Not taken: that paragraph changed in the meantime. Discard it and ask again'))
+    if (next === null) throw new WorkbenchError(409, t('그사이 그 문단이 바뀌어 승인하지 못했습니다. 거절하고 다시 고쳐 달라고 해 주세요', 'Not approved: that paragraph changed in the meantime. Reject it and ask again'))
     hash = writeTarget(io, s.target, next, st.hash)
   }
   store.update((d) => { d.suggestions = (d.suggestions ?? []).filter((x) => x.id !== id) })
   return { suggestion: s, ...(hash && { hash }) }
+}
+
+/**
+ * 의견을 받은 에이전트의 답에서 그 제안의 새 글을 뽑는다 (12/1 「의견 보내기 → 다시 제안」).
+ * 답의 ```before 블록이 그 문단 그대로면 바로 뒤 ```after가 새 글이고, 문단의 일부만 적었으면(문단 안에 꼭 한 곳) 그 부분만 바꾼 문단이 새 글이다.
+ * 같은 문단을 겨눈 고침이 없거나 새 글이 지금 문단과 같으면 null. say = 고침 블록을 뺀 답 글(이유로 쓴다)
+ */
+export function revisedAfter(s: Pick<Suggestion, 'before'>, answer: string): { after: string; say: string } | null {
+  const { text, fixes } = splitNoteFixes(answer)
+  const before = s.before.trim()
+  for (const f of fixes) {
+    const part = f.before.trim()
+    if (!part) continue
+    let after: string | null = null
+    if (part === before) after = f.after.trim()
+    else { const at = before.indexOf(part); if (at >= 0 && before.indexOf(part, at + 1) < 0) after = (before.slice(0, at) + f.after.trim() + before.slice(at + part.length)).trim() }
+    if (after !== null && after !== before) return { after, say: text }
+  }
+  return null
+}
+
+/** 제안 하나의 글을 새 글로 바꾼다 (같은 id · 같은 문단). 그사이 승인 · 거절로 없어졌으면 null */
+export function reviseSuggestion(store: AgentEditStore, id: string, next: { after: string; reason?: string; by?: string }, now = new Date().toISOString()): Suggestion | null {
+  let out: Suggestion | null = null
+  store.update((d) => {
+    d.suggestions = (d.suggestions ?? []).map((x) => {
+      if (x.id !== id) return x
+      const { reason: _old, ...rest } = x
+      const made: Suggestion = { ...rest, after: next.after, ...(next.reason && { reason: next.reason }), ...(next.by && { by: next.by }), at: now }
+      out = made
+      return made
+    })
+  })
+  return out
 }

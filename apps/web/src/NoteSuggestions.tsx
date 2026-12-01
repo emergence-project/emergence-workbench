@@ -4,15 +4,16 @@ import type { EditSuggestion } from './api'
 import { useConceptRender } from './ConceptNotes'
 import { useAgentEdits } from './projectQueries'
 import { LIBRARY_SCOPE, SuggestionCard } from './SuggestionReview'
-import { openSuggestionReview, publishReviewDoc, retractReviewDoc, useSuggestionReview, type ReviewDoc } from './suggestionView'
+import { useRightMode } from './noteScreen'
+import { openSuggestionReview, publishReviewOrder, retractReviewOrder, sameReviewTarget, useSuggestionReview, type ReviewTarget } from './suggestionView'
 import { placeKey, shownHas } from './suggestionText'
 import { t } from './i18n'
 
 /**
  * 내 문단에 대한 에이전트 고침은 제안으로 (11/8 15:16 논의 → 11/16 「시안은 다 추천대로」, 시안 N7ik 2절 ②).
- * 내가 마지막에 쓴 문단(git 기록)은 에이전트가 바로 바꾸지 못하고 제안으로 남는다. 노트 파일은 그대로이고, 「받기」를 눌러야 파일에 쓴다.
+ * 내가 마지막에 쓴 문단(git 기록)은 에이전트가 바로 바꾸지 못하고 제안으로 남는다. 노트 파일은 그대로이고, 「승인」을 눌러야 파일에 쓴다(12/1: 이름을 받기 → 승인으로).
  * 읽는 본문에는 고칠 곳의 하이라이트와 「제안 n」 태그만 둔다 (12/1 사용자 결정 「카드 통일」 › 제안은 칠하기만. 그 전에는 문단 밑에 카드가 끼어 본문이 길어졌다).
- * 칠한 곳이나 태그를 누르면 오른쪽 사이드바의 「수정 검토」 보기가 켜지고 그 제안의 판단 카드(SuggestionReview.tsx)로 간다.
+ * 칠한 곳이나 태그를 누르면 오른쪽 레일의 「수정 검토」 칸(ReviewPane.tsx)이 열리고 그 제안의 판단 카드(SuggestionReview.tsx)로 간다.
  * 수정 검토 화면에도 같은 카드가 모인다. 개념노트도 같다 (12/1 「개념노트 초안 검토」): 제안의 범위(scope)는 프로젝트 id 또는 library
  */
 
@@ -38,7 +39,7 @@ export function SuggestionsSection({ list, rid }: { list: EditSuggestion[]; rid?
   return (
     <section className="ae-sec" data-ui="내 문단 제안">
       <h2 className="ae-h">{t('내 문단에 대한 제안', 'Suggestions on your paragraphs')} <span className="rail-count">{list.length}</span></h2>
-      <p className="muted ae-hint">{t('내가 쓴 문단이라 에이전트가 파일을 바꾸지 않았습니다. 받기를 눌러야 노트에 씁니다.', 'You wrote these paragraphs, so the agent did not change the file. Take writes it into the note.')}</p>
+      <p className="muted ae-hint">{t('내가 쓴 문단이라 에이전트가 파일을 바꾸지 않았습니다. 승인을 눌러야 노트에 씁니다.', 'You wrote these paragraphs, so the agent did not change the file. Approve writes it into the note.')}</p>
       {list.map((s) => <SuggestionCard key={s.id} s={s} rid={rid ?? LIBRARY_SCOPE} options={options} where wide />)}
     </section>
   )
@@ -46,19 +47,21 @@ export function SuggestionsSection({ list, rid }: { list: EditSuggestion[]; rid?
 
 /** 읽는 본문에서 제안마다 고칠 문단을 칠하고 그 뒤에 「제안 n」 태그를 둔다(문단을 못 찾으면 본문 맨 위에 태그만). body = 본문을 그린 요소 */
 export function NoteSuggestions({ rid, file, body }: { rid: string; file: string; body: React.RefObject<HTMLElement | null> }) {
-  return <PlacedSuggestions list={useNoteSuggestions(rid, file)} scope={rid} body={body} />
+  const doc = useMemo(() => ({ scope: rid, file }), [rid, file])
+  return <PlacedSuggestions list={useNoteSuggestions(rid, file)} doc={doc} body={body} />
 }
 
 /** 개념노트 본문의 제안 표시 (읽을 때만 부른다: 고치는 중에는 편집기가 본문을 가진다). body = 본문을 그린 요소 */
 export function ConceptSuggestions({ id, body }: { id: string; body: React.RefObject<HTMLElement | null> }) {
-  return <PlacedSuggestions list={useConceptSuggestions(id)} scope={LIBRARY_SCOPE} body={body} />
+  const doc = useMemo(() => ({ scope: LIBRARY_SCOPE, concept: id }), [id])
+  return <PlacedSuggestions list={useConceptSuggestions(id)} doc={doc} body={body} />
 }
 
 /** 글 줄로 된 문단: 안의 글을 줄 따라 칠한다. 그 밖의 덩어리(목록 · 인용 · 코드 · 표 · 수식)는 덩어리째 칠하고 태그를 그 아래 줄에 둔다 */
 const TEXT_BLOCK = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'])
 const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
-function PlacedSuggestions({ list, scope, body }: { list: EditSuggestion[]; scope: string; body: React.RefObject<HTMLElement | null> }) {
+function PlacedSuggestions({ list, doc, body }: { list: EditSuggestion[]; doc: ReviewTarget; body: React.RefObject<HTMLElement | null> }) {
   // 제안마다 태그 자리 하나(그대로 둔다). 본문은 수식 · 그림을 그리며 다시 쓰여 끼운 자리가 빠질 수 있어, 빠지면 다시 끼운다
   const hosts = useMemo(() => new Map(list.map((s) => { const h = document.createElement('span'); h.className = 'ns-host'; return [s.id, h] as const })), [list])
   /** 본문에 놓인 차례 (「제안 n」의 n). 문단을 못 찾은 제안이 맨 앞 */
@@ -66,8 +69,11 @@ function PlacedSuggestions({ list, scope, body }: { list: EditSuggestion[]; scop
   /** 다시 끼운 횟수: 고른 제안의 표시를 다시 단다 */
   const [placed, setPlaced] = useState(0)
   const review = useSuggestionReview()
-  const doc = useRef<ReviewDoc>({ scope, order })
-  doc.current = { scope, order }
+  /** 이 본문이 지금 연 문서인가 (칸을 나눠 두 문서가 보일 때는 고른 칸의 것만 수정 검토 칸과 잇는다) */
+  const current = sameReviewTarget(review.target, doc)
+  const reviewShown = useRightMode() === 'review'
+  const orderNow = useRef(order)
+  orderNow.current = order
   // 본문 요소의 ref는 이 컴포넌트의 레이아웃 효과보다 늦게 붙으므로(부모) 그린 뒤의 효과에서 끼운다
   useEffect(() => {
     const el = body.current
@@ -118,7 +124,7 @@ function PlacedSuggestions({ list, scope, body }: { list: EditSuggestion[]; scop
       const mark = hit?.closest<HTMLElement>('[data-ns-id]')
       if (!hit || !mark || !el.contains(mark) || hit.closest('a, button, .ob-link, .ob-cite, [data-record-id]')) return
       if (window.getSelection()?.isCollapsed === false) return
-      openSuggestionReview(doc.current, mark.dataset.nsId!)
+      openSuggestionReview(mark.dataset.nsId!)
     }
     el.addEventListener('click', press)
     return () => {
@@ -129,11 +135,11 @@ function PlacedSuggestions({ list, scope, body }: { list: EditSuggestion[]; scop
       el.querySelectorAll<HTMLElement>('.ns-hl-block').forEach((b) => { b.classList.remove('ns-hl-block', 'on'); delete b.dataset.nsId })
     }
   }, [hosts, list, body])
-  // 오른쪽 칸이 같은 차례로 카드를 보이게 알린다. 본문이 내려가면(다른 문서 · 고치기) 보기를 끈다
-  useEffect(() => { if (order.length) publishReviewDoc({ scope, order }) }, [scope, order])
-  useEffect(() => () => retractReviewDoc(doc.current), [])
-  // 오른쪽 칸에서 보고 있는 제안은 본문의 칠을 진하게
-  const focus = review.on ? review.focus : null
+  // 수정 검토 칸이 같은 차례로 카드를 보이게 알린다. 본문이 내려가면(다른 문서 · 고치기) 차례를 거둔다(칸은 온 차례로 보인다)
+  useEffect(() => { if (current && order.length) publishReviewOrder(order) }, [current, order])
+  useEffect(() => () => retractReviewOrder(orderNow.current), [])
+  // 수정 검토 칸에서 보고 있는 제안은 본문의 칠을 진하게
+  const focus = current && reviewShown ? review.focus : null
   useEffect(() => {
     const el = body.current
     if (!el) return
@@ -144,6 +150,6 @@ function PlacedSuggestions({ list, scope, body }: { list: EditSuggestion[]; scop
     const label = t(`제안 ${n}`, `Suggestion ${n}`)
     // 태그의 글은 CSS(data-label)로 그린다: 본문의 글(기록 하이라이트가 자리를 찾는 글)에 섞이지 않게
     return createPortal(<button type="button" className={`tag line ns-tag${focus === s.id ? ' on' : ''}`} data-ui="제안 표시" data-ui-item={s.section ?? s.title} data-label={label} aria-label={t(`${label}: 수정 검토에서 보기`, `${label}: open in edit review`)}
-      title={s.reason} onClick={(e) => { e.stopPropagation(); openSuggestionReview(doc.current, s.id) }} />, hosts.get(s.id)!, s.id)
+      title={s.reason} onClick={(e) => { e.stopPropagation(); openSuggestionReview(s.id) }} />, hosts.get(s.id)!, s.id)
   })}</>
 }
