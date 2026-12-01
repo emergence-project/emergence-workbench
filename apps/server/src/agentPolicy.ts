@@ -178,7 +178,7 @@ function judgeCentral(ctx: PolicyCtx, tool: string, input: Record<string, unknow
     if (never) return neverVerdict(never)
     // 앱 폴더의 작업 트리 · 가지를 바꾸는 git 도 허락으로 풀지 않는다 (12/1: 안내문과 같게, centralGuide.ts). 앱 저장소 없이 도는 앱에는 없다
     const tree = ctx.appRoot ? appTreeGit(ctx.appRoot, ctx.repo, cmd) : undefined
-    if (tree) return appTreeVerdict(tree, ctx.appRoot ?? '')
+    if (tree) return appTreeVerdict(tree, ctx.appRoot ?? '', cmd)
     // 파일 쓰기는 허락으로도 풀지 않는다 (11/24: 중앙이 우회로 앱 코드를 heredoc으로 쓰며 명령마다 허락을 물었다). 임시 폴더는 된다
     if (writesFiles(cmd)) return centralWrites
     if (cmd.trim()) return bypassAsk(ctx, cmd, str(input.description))
@@ -214,7 +214,7 @@ function neverVerdict(why: NeverBypass): Verdict {
   }
 }
 
-const appTreeVerdict = (sub: string, appRoot: string): Verdict => ({ kind: 'deny', reason: t(`허락으로도 풀 수 없는 명령입니다: 도는 앱의 폴더를 바꾸는 git (${sub})`, `Not allowed even with permission: git that changes the running app's folder (${sub})`), message: appTreeDenied(sub, appRoot, MCP) })
+const appTreeVerdict = (sub: string, appRoot: string, cmd: string): Verdict => ({ kind: 'deny', reason: t(`허락으로도 풀 수 없는 명령입니다: 도는 앱의 폴더를 바꾸는 git (${sub})`, `Not allowed even with permission: git that changes the running app's folder (${sub})`), message: appTreeDenied(sub, appRoot, MCP, cmd) })
 
 /** 우회 묻기: 명령 · 까닭(Bash의 description) · 폴더를 보인다. 「늘」은 이 대화에서 바로 그 명령만 */
 function bypassAsk(ctx: PolicyCtx, cmd: string, reason: string): Verdict {

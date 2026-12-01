@@ -57,6 +57,15 @@ export const centralDenied = (mcp: string): string =>
 export const centralNoWrites = (mcp: string): string =>
   `Writing files (redirects, heredocs into files, cp/mv/tee, sed -i, scripts that write) is not available to the central conversation, not even with the user's permission, whichever folder you run in (the running app's folder or the user's work folder). Do not try another form of the same write and do not probe the guard. Open a sub-conversation with ${mcp}chat_open (role app for app code, project for research files) or send the work to an existing one with ${mcp}chat_send. Files under /tmp are fine for your own scratch notes.`
 
+/**
+ * 커밋 · PR 글을 히어독으로 넣은 줄이 막혔을 때 덧붙이는 말 (2차 검토): 히어독의 본문은 어떤 꼴이든 명령으로 읽으므로, 글 속의 `git checkout …` 줄로 막힌다.
+ * (본문을 글로 읽어 주는 예외는 속이는 길이 여럿이라 두지 않는다.) 이 말을 붙일지는 줄의 글만 보고 정하고, 판정은 바꾸지 않는다
+ */
+const textBodyHint = (cmd: string): string =>
+  cmd.includes('<<') && /(^|[\s;&|(])(git\s+(commit|tag)|gh\s+(pr|issue|release))(\s|$)/.test(cmd)
+    ? ' If this was a commit or pull request text passed as a heredoc: every heredoc body is read as commands, so a body line that starts with git checkout, git pull and the like blocks the whole command. Put other characters before such a line (for example wrap it in backticks), or write the text to a file under /tmp and pass it with -F <file> or --body-file <file>.'
+    : ''
+
 /** 앱 폴더의 작업 트리 · 가지를 바꾸는 git 을 막으며 돌려주는 말 (12/1) */
-export const appTreeDenied = (sub: string, appRoot: string, mcp: string): string =>
-  `This command (${sub}) would change the work tree or the checked-out branch of the running app's folder (${appRoot}), or the text does not say which folder it runs in. It never runs from the central conversation, even with the user's permission: the app is served from that folder and updates itself there. Do not try it another way. For another repository, name it as a literal path with git -C <dir>; to change the app, open a sub-conversation with ${mcp}chat_open (role app).`
+export const appTreeDenied = (sub: string, appRoot: string, mcp: string, cmd = ''): string =>
+  `This command (${sub}) would change the work tree or the checked-out branch of the running app's folder (${appRoot}), or the text does not say which folder it runs in. It never runs from the central conversation, even with the user's permission: the app is served from that folder and updates itself there. Do not try it another way. For another repository, name it as a literal path with git -C <dir>; to change the app, open a sub-conversation with ${mcp}chat_open (role app).${textBodyHint(cmd)}`

@@ -4,6 +4,8 @@
  * 중앙이 어느 폴더에서 시작했든 본다: 작업 폴더를 나눈 컴퓨터(workFolder.ts)에서 `git -C <앱 폴더> checkout …` · `cd <앱 폴더> && git pull` 도 같다.
  * 폴더를 글로 알 수 없으면(변수 · 치환 · cd - · pushd · GIT_DIR …) 앱 폴더일 수 있다고 본다. cd 의 차례는 따지지 않는다:
  * 줄 안의 cd 가 가는 곳 어디서든 그 git 이 돌 수 있다고 본다 (다른 저장소에서 돌리려면 git -C <폴더> 로 적는다).
+ * --git-dir · --work-tree 를 적어도 시작 폴더를 본다: 둘 다 밖으로 적은 git 을 빼 주는 예외는 속이는 길(앱 폴더를 품는 작업 트리, 시작 폴더에 쓰는 apply,
+ * checkout-index --prefix)이 여럿이라 두지 않는다 (2차 검토).
  */
 import os from 'node:os'
 import path from 'node:path'
@@ -31,15 +33,16 @@ export function appTreeGit(appRoot: string, cwd: string, cmd: string): string | 
   // 글자로 푼 자리와 링크를 따라간 자리 어느 쪽이든 앱 폴더 안이면 안이다. 끊긴 링크(어디인지 모름)도 안으로 본다.
   // 경로는 .. 를 풀지 않은 글 그대로 들고 다닌다 (독립 검토: 셸의 cd 는 .. 를 글자로 풀지만 git -C · --git-dir · cd -P 와 커널은 링크를 따라간 뒤 올라간다.
   // 앱 폴더 안을 가리키는 링크 뒤의 .. 는 글자로는 밖, 실제로는 앱 폴더다). realPlace 가 풀기 전의 글을 실제 자리로 푼다
-  const inApp = (raw: string) => { const at = realPlace(raw); return !at || roots.some((r) => isInside(r, fold(path.resolve(raw))) || isInside(r, fold(at))) }
+  // 앱 폴더를 품는 폴더(부모 · 홈 · /)도 같다 (2차 검토): 거기서 도는 git 의 작업 트리는 앱 폴더를 품는다 (git -C <부모> --work-tree=. checkout -f · clean -ffdx)
+  const touches = (r: string, x: string) => isInside(r, x) || isInside(x, r) || x === path.parse(x).root
+  const inApp = (raw: string) => { const at = realPlace(raw); return !at || roots.some((r) => touches(r, fold(path.resolve(raw))) || touches(r, fold(at))) }
   const under = (base: string, to: string) => { const p = home(to); return path.isAbsolute(p) ? p : `${base}/${p}` }
   // 그 git 이 돌 수 있는 폴더: 시작 폴더와, 줄 안의 cd 로 갈 수 있는 곳 (상대 경로는 앞의 어느 곳에서든)
   let starts = [path.resolve(cwd)]
   for (const to of seen.cds) starts = [...new Set([...starts, ...starts.map((s) => under(s, to))])]
   const hit = seen.gits.find((g) => g.unknown || starts.some((s) => {
     const at = g.at.reduce(under, s)
-    // --git-dir 와 --work-tree 를 둘 다 적은 git 은 지금 폴더와 상관없다: 그 둘만 본다 (독립 검토)
-    return (!g.both && inApp(at)) || g.also.some((d) => inApp(under(at, d)))
+    return inApp(at) || g.also.some((d) => inApp(under(at, d)))
   }))
   return hit?.sub
 }

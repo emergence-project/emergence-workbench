@@ -7,7 +7,6 @@
  */
 import { FD_EXEC, GIT_VALUE, GROUP_BUDGET, GROUP_TRIES, VARIANTS_MAX, leading, noteGroupVars, noteVars, variants, wrapped } from './chat-auto.js'
 import { alternatives, evalFlags, expandBraces, expandWords, hasBraces, heredocVariants, longOpt, prepare, reallyTemp, redirects, segments, splitGroups, substitutions, words } from './chat-shell.js'
-import { gitTextRemoved } from './chat-gittext.js'
 import { noteCd, noteGh, noteGit, noteLost, treeWatching, watchTree, type TreeSeen } from './chat-tree.js'
 
 export type NeverBypass = 'force-push' | 'reset-hard' | 'delete-main' | 'rm-outside-temp' | 'workbench-write'
@@ -63,7 +62,8 @@ export function tmpdirKept(cmd: string): boolean {
     rest += ch
   }
   if (/TMPDIR|IFS|[$`{}]/.test(rest)) return false
-  if (/(^|[\s;&|(!])[A-Za-z_]\w*(\[[^\]]*\])?\+?=/.test(rest)) return false
+  // (배열 칸에 정하기 a[…]=x 는 ]= 로 따로 본다: 한 정규식으로 닫는 ] 를 끝까지 찾게 두면 ` a[` 가 되풀이된 긴 글에서 걸리는 시간이 길이의 제곱으로 는다, 2차 검토)
+  if (/(^|[\s;&|(!])[A-Za-z_]\w*\+?=|\]\+?=/.test(rest)) return false
   return !TMPDIR_CHANGERS.test(rest)
 }
 const TMPDIR_CHANGERS = /(^|[\s;&|(/])(eval|source|\.|trap|autoload|env|export|declare|typeset|local|readonly|read|unset|printf|print|let|getopts|mapfile|readarray|integer|float|vared|sh|bash|zsh|dash|ksh|fish)(?=[\s;&|)<>]|$)/
@@ -206,11 +206,7 @@ export function neverBypass(cmd0: string, depth = 0): NeverBypass | undefined {
  * 줄 안에서 작업 트리 · 체크아웃한 가지를 바꾸는 git(과 gh)을 찾는다 (chat-tree.ts). 명령을 돌리지 않고 글만 읽는다.
  * neverBypass(cmd) 가 걸리는 줄은 거기서 읽기를 멈추므로 다 찾지 못한다: 그 줄은 이미 막힌다 (부르는 쪽이 neverBypass 를 먼저 본다)
  */
-export const treeGits = (cmd0: string): TreeSeen => {
-  // git · gh 의 글 인자에 넣은 히어독 본문(커밋 · PR 글)은 명령이 아니다 (chat-gittext.ts). 이 찾기에서만 뺀다: neverBypass 자체는 전처럼 본문도 읽는다
-  const cmd = gitTextRemoved(cmd0)
-  return watchTree(cmd, () => { neverBypass(cmd) })
-}
+export const treeGits = (cmd: string): TreeSeen => watchTree(cmd, () => { neverBypass(cmd) })
 function neverAny(cmd0: string, depth: number): NeverBypass | undefined {
   // 히어독으로도 읽어 본다 (본문의 따옴표가 뒤 명령을 가리는 꼴). 원래 글에서 걸리면 그것으로
   const hit = neverCore(cmd0, depth)

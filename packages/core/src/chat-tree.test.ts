@@ -8,9 +8,9 @@ const subs = (c: string) => treeGits(c).gits.map((g) => g.sub)
 
 describe('작업 트리를 바꾸는 git 찾기', () => {
   it('하위 명령과 -C · --git-dir · --work-tree 를 읽는다', () => {
-    expect(treeGits('git checkout main')).toEqual({ gits: [{ sub: 'checkout', at: [], also: [], both: false, unknown: false }], cds: [], lost: false })
-    expect(treeGits('git -C /a -C b pull').gits).toEqual([{ sub: 'pull', at: ['/a', 'b'], also: [], both: false, unknown: false }])
-    expect(treeGits('git --git-dir=/a/.git --work-tree /b stash').gits).toEqual([{ sub: 'stash', at: [], also: ['/a/.git', '/b'], both: true, unknown: false }])
+    expect(treeGits('git checkout main')).toEqual({ gits: [{ sub: 'checkout', at: [], also: [], unknown: false }], cds: [], lost: false })
+    expect(treeGits('git -C /a -C b pull').gits).toEqual([{ sub: 'pull', at: ['/a', 'b'], also: [], unknown: false }])
+    expect(treeGits('git --git-dir=/a/.git --work-tree /b stash').gits).toEqual([{ sub: 'stash', at: [], also: ['/a/.git', '/b'], unknown: false }])
     expect(treeGits('cd /a && git merge x; cd ~/b; git -C ../c reset HEAD~1')).toMatchObject({ cds: ['/a', '~/b'], lost: false })
     for (const sub of TREE_GIT) expect(subs(`git ${sub} a b`), sub).toEqual([sub])
   })
@@ -28,7 +28,7 @@ describe('작업 트리를 바꾸는 git 찾기', () => {
       'git -c "user.name=A (B)" commit -m y',
     ]) expect(treeGits(c).gits, c).toEqual([])
     // 설정을 끼워도 폴더를 알면 그대로 읽고, 설정을 변수로 적으면 무엇인지 모른다
-    expect(treeGits('git -c user.name=x checkout main').gits).toEqual([{ sub: 'checkout', at: [], also: [], both: false, unknown: false }])
+    expect(treeGits('git -c user.name=x checkout main').gits).toEqual([{ sub: 'checkout', at: [], also: [], unknown: false }])
     expect(treeGits('git -c "$K=$V" commit -m y').gits).toMatchObject([{ unknown: true }])
   })
   it('폴더나 하위 명령을 글로 알 수 없으면 unknown, 지금 폴더를 알 수 없으면 lost', () => {

@@ -71,33 +71,55 @@ describe('검토 ④ (다): 앱 폴더를 가리키는 폴더', () => {
     ]) expect(appTreeGit(app, work, c), c).toBeDefined()
     expect(never({ ...base, repo: work, appRoot: app }, `git -C ${tmp}/toapp/.. checkout main`)).toBe(true)
     // 글자로도 실제로도 앱 폴더 밖이면 전과 같다
-    for (const c of [`git -C ${tmp}/other/.. checkout main`, `git -C ${work}/sub/.. checkout main`, 'git -C sub/.. checkout main']) expect(appTreeGit(app, work, c), c).toBeUndefined()
+    for (const c of [`git -C ${tmp}/other/.git/.. checkout main`, `git -C ${work}/sub/.. checkout main`, 'git -C sub/.. checkout main']) expect(appTreeGit(app, work, c), c).toBeUndefined()
   })
-  it('(다) --git-dir 와 --work-tree 가 둘 다 앱 폴더 밖이면 시작 폴더를 보지 않는다', () => {
-    const both = `git --git-dir=${tmp}/other/.git --work-tree=${tmp}/other checkout main`
-    // 앱 폴더에서 시작한 중앙
-    expect(appTreeGit(app, app, both)).toBeUndefined()
-    expect(bash({ ...base, repo: app, appRoot: app }, both)).toMatchObject({ kind: 'ask', bypass: both })
-    // 하나만 적었거나, 둘 가운데 하나라도 앱 폴더(상대 경로 포함)면 막는다
+  it('2차 검토: --git-dir 와 --work-tree 를 둘 다 밖으로 적어도 시작 폴더가 앱 폴더면 막는다 (예외를 뺐다)', () => {
+    const o = `--git-dir=${tmp}/other/.git`
     for (const c of [
-      `git --git-dir=${tmp}/other/.git checkout main`, `git --work-tree=${tmp}/other checkout main`, `git --git-dir=${app}/.git --work-tree=${tmp}/other checkout main`,
-      `git --git-dir=${tmp}/other/.git --work-tree=${app} checkout main`, 'git --git-dir=.git --work-tree=. checkout main', `git --git-dir=${tmp}/other/.git --work-tree=$X checkout main`,
-      `GIT_DIR=x git --git-dir=${tmp}/other/.git --work-tree=${tmp}/other checkout main`,
-    ]) expect(appTreeGit(app, app, c), c).toBeDefined()
+      `git ${o} --work-tree=${tmp}/other checkout main`,
+      // 예외를 속이던 길: 앱 폴더를 품는 작업 트리, 시작 폴더의 파일에 쓰는 apply, 앱 폴더로 내어 쓰는 checkout-index
+      `git ${o} --work-tree=.. clean -ffdx`, `git ${o} --work-tree=~ clean -ffdx`, `git ${o} --work-tree=/ checkout -f main`, `git ${o} --work-tree=${tmp}/other apply x.patch`,
+      `git ${o} --work-tree=${tmp}/other checkout-index --prefix=${app}/ -a`,
+    ]) {
+      expect(appTreeGit(app, app, c), c).toBeDefined()
+      expect(never({ ...base, repo: app, appRoot: app }, c), c).toBe(true)
+    }
+  })
+  it('⑥ 재현: 앱 폴더를 품는 폴더(부모 · 홈 · /)를 겨눈 git 도 앱 폴더를 건드릴 수 있다: 막는다', () => {
+    const o = `--git-dir=${tmp}/other/.git`
+    for (const c of [
+      `git ${o} --work-tree=${tmp} clean -ffdx`, `git -C ${tmp} --work-tree=. checkout -f main`, `git -C ${tmp} checkout main`, `cd ${tmp} && git stash`, `git ${o} --work-tree=/ clean -ffdx`,
+      `git -C / pull`, `git -C ${work}/.. reset HEAD~1`, `cd ${work} && cd .. && git clean -fd`, `git --work-tree ${tmp} ${o} restore .`, `git -C ${tmp}/toapp/../.. checkout main`,
+    ]) {
+      expect(appTreeGit(app, work, c), c).toBeDefined()
+      expect(never({ ...base, repo: work, appRoot: app }, c), c).toBe(true)
+    }
+    // 앱 폴더를 품지 않는 곳은 전과 같다 (작업 폴더, 다른 저장소)
+    for (const c of ['git checkout main', `git -C ${tmp}/other checkout main`, `git -C ${work}/sub pull`, `cd ${tmp}/other && git stash`]) expect(appTreeGit(app, work, c), c).toBeUndefined()
+    // 읽기만 하는 git 은 어디서든 그대로다
+    expect(bash({ ...base, repo: work, appRoot: app }, `git -C ${tmp} status`).kind).toBe('allow')
+    // 작업 폴더가 앱 폴더를 품으면(설정이 받는다: 앱 폴더 안만 받지 않는다) 작업 폴더에서의 작업 트리 git 도 막힌다
+    expect(appTreeGit(app, tmp, 'git checkout main')).toBe('checkout')
   })
 })
 
 describe('검토 (가) (나): 과잉 막기', () => {
   const body = ['Before: x', '', 'git pull --rebase 로 받는다', '- git checkout main 뒤에 다시 시작', 'git stash', 'EOF'].join('\n')
-  it('(가) 재현: 커밋 · PR 글의 히어독 본문에 든 git pull · git checkout 줄로 막지 않는다 (전처럼 묻는다)', () => {
-    for (const c of [`git commit -m "$(cat <<'EOF'\n${body}\n)"`, `git commit -F - <<'EOF'\n${body}`, `gh pr create --title t --body "$(cat <<'EOF'\n${body}\n)"`, `gh pr comment 3 --body "$(cat <<'EOF'\n${body}\n)"`]) {
-      expect(bash(one, c), c).toMatchObject({ kind: 'ask', bypass: c })
-    }
-  })
-  it('(가) 본문이 돌 수 있는 꼴과 본문 뒤의 명령은 그대로 막는다', () => {
-    for (const c of [`sh <<'EOF'\n${body}`, `bash <<'EOF'\n${body}`, `git commit -m "$(cat <<EOF\n${body}\n)"`, `cat <<'EOF' | sh\n${body}`, `git commit -m "$(cat <<'EOF'\n${body}\n)" && git pull`, `git commit -F - <<'EOF'\n${body}\ngit checkout main`]) {
+  it('2차 검토: 커밋 · PR 글의 히어독 본문도 명령으로 읽어 막는다 (예외를 뺐다). 돌려주는 말이 길을 알린다', () => {
+    const hint = 'starts with git checkout'
+    for (const c of [`git commit -m "$(cat <<'EOF'\n${body}\n)"`, `git commit -F - <<'EOF'\n${body}`, `gh pr create --title t --body "$(cat <<'EOF'\n${body}\n)"`, `gh pr comment 3 --body "$(cat <<'EOF'\n${body}\n)"`, `git tag -a v1 -m "$(cat <<'EOF'\n${body}\n)"`]) {
+      const v = bash(one, c)
       expect(never(one, c), c).toBe(true)
+      expect(v.kind === 'deny' && v.message, c).toContain(hint)
+      expect(v.kind === 'deny' && v.message, c).toContain('--body-file <file>')
     }
+    // 예외를 속이던 길도 막힌다: 주석으로 가린 히어독, 구분자 뒤의 보이지 않는 글자, 본문의 ) 로 치환을 일찍 닫기
+    for (const c of [
+      `git commit -m x #"$(cat <<'EOF'\ngit checkout main\nEOF\n)"`, `git commit -F - <<'EOF'\r\ngit pull\nEOF`, `git commit -F - <<'EOF'\f\ngit pull\nEOF\ngit stash`,
+      `git commit -F - <<'EOF' \ngit pull\nEOF`, `git commit -m "$(cat <<'EOF'\n)"\ngit checkout main\nEOF\n)"`, `sh <<'EOF'\n${body}`, `git commit -m "$(cat <<'EOF'\n${body}\n)" && git pull`,
+    ]) expect(never(one, c), c).toBe(true)
+    // 그 말은 히어독이 든 커밋 · PR 글 줄에만 붙는다. 붙이든 아니든 판정은 같다
+    for (const c of ['git checkout main', `sh <<'EOF'\n${body}`, 'git commit -m x && git pull']) { const v = bash(one, c); expect(v.kind === 'deny' && !v.message.includes(hint), c).toBe(true) }
     // 「허락해도 막는」 목록은 전처럼 본문도 읽는다
     expect(never(one, `git commit -m "$(cat <<'EOF'\ngit push --force\nEOF\n)"`)).toBe(true)
   })

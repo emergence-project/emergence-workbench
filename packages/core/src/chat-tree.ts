@@ -23,8 +23,6 @@ export interface TreeGit {
   at: string[]
   /** --git-dir · --work-tree 값 */
   also: string[]
-  /** --git-dir 와 --work-tree 를 둘 다 적었다: 저장소와 작업 트리가 지금 폴더와 상관없이 정해진다 */
-  both: boolean
   /** 어느 폴더에서 도는지 글로 알 수 없다 (변수 · 치환 · 무늬가 든 폴더, 작업 트리 · 별명을 바꾸는 -c, 변수로 적은 하위 명령) */
   unknown: boolean
 }
@@ -79,14 +77,13 @@ const treeConfig = (v: string) => TREE_CONFIG.test(v) || /[$`\uE000-\uE003]|SUBS
 export function noteGit(opts: string[], sub: string, rest: string[]): void {
   if (!seen) return
   const at: string[] = [], also: string[] = []
-  const kinds = new Set<string>()
   let odd = false
   for (let k = 0; k < opts.length; k++) {
     const x = opts[k]!
     const joined = /^--(?:git-dir|work-tree)=(.*)$/.exec(x)
-    if (joined) { also.push(joined[1]!); kinds.add(x.slice(0, x.indexOf('='))) }
+    if (joined) also.push(joined[1]!)
     else if (x === '-C') at.push(opts[++k] ?? '')
-    else if (x === '--git-dir' || x === '--work-tree') { also.push(opts[++k] ?? ''); kinds.add(x) }
+    else if (x === '--git-dir' || x === '--work-tree') also.push(opts[++k] ?? '')
     else if (x === '-c' || x === '--config-env') { if (treeConfig(opts[++k] ?? '')) odd = true }
     else if (x.startsWith('--config-env=')) { if (treeConfig(x.slice(13))) odd = true }
     else if (/^(--namespace|--super-prefix|--attr-source)$/.test(x)) k++
@@ -94,16 +91,16 @@ export function noteGit(opts: string[], sub: string, rest: string[]): void {
   const named = /^[A-Za-z][\w-]*$/.test(sub)
   // 하위 명령을 변수 · 치환으로 적었거나(git $SUB), 별명 · 작업 트리 설정을 끼웠으면 무엇을 어디서 할지 모른다
   if (!(odd || (sub !== '' && !named) || changesTree(sub, rest))) return
-  put({ sub: named ? sub : '?', at, also, both: kinds.size === 2, unknown: odd || !named || ![...at, ...also].every(literalDir) })
+  put({ sub: named ? sub : '?', at, also, unknown: odd || !named || ![...at, ...also].every(literalDir) })
 }
 
 /** gh 한 번 (a = gh 뒤의 낱말) */
 export function noteGh(a: string[]): void {
   // 하위 명령 앞에 옵션과 그 값이 올 수 있다(gh -R 주인/저장소 pr checkout 3): 이어진 두 낱말을 어디서든 찾는다
   const has = (one: string, two: string) => a.some((x, i) => x === one && a[i + 1] === two)
-  if (has('pr', 'checkout')) put({ sub: 'gh pr checkout', at: [], also: [], both: false, unknown: false })
-  if (has('repo', 'sync')) put({ sub: 'gh repo sync', at: [], also: [], both: false, unknown: false })
-  if (has('pr', 'merge') && a.some((x) => x === '--delete-branch' || /^-[a-zA-Z]*d/.test(x))) put({ sub: 'gh pr merge --delete-branch', at: [], also: [], both: false, unknown: false })
+  if (has('pr', 'checkout')) put({ sub: 'gh pr checkout', at: [], also: [], unknown: false })
+  if (has('repo', 'sync')) put({ sub: 'gh repo sync', at: [], also: [], unknown: false })
+  if (has('pr', 'merge') && a.some((x) => x === '--delete-branch' || /^-[a-zA-Z]*d/.test(x))) put({ sub: 'gh pr merge --delete-branch', at: [], also: [], unknown: false })
 }
 
 /** cd · chdir · pushd · popd 한 번 (a = 그 뒤의 낱말) */
@@ -122,19 +119,24 @@ const GITS_MAX = 64
 function put(g: TreeGit): void {
   if (!seen) return
   if (seen.gits.size >= GITS_MAX) { seen.lost = true; return }
-  seen.gits.set(JSON.stringify([g.sub, g.at, g.also, g.both, g.unknown]), g)
+  seen.gits.set(JSON.stringify([g.sub, g.at, g.also, g.unknown]), g)
 }
 
 /**
  * 글 어디에 있든 지금 폴더 · 저장소 자리를 바꾸는 것: git 의 환경 변수(GIT_DIR · GIT_WORK_TREE · GIT_CONFIG_* …), CDPATH · 저절로 cd(zsh), 폴더를 바꿔 돌리는 옵션,
  * 그리고 HOME 을 값 읽기($HOME) 말고 다른 꼴로 적은 것(HOME=… · export · read · unset: ~ 가 가리키는 곳이 바뀐다)
  */
-const LOST = /\bGIT_[A-Z_]+|CDPATH|cdpath|auto_?cd|AUTO_?CD|--chdir|\benv\b[^;&|\n]*\s-[A-Za-z]*C|(?<![$\w{])HOME\b/
+const LOST = /\bGIT_[A-Z_]+|CDPATH|cdpath|auto_?cd|AUTO_?CD|--chdir|(?<![$\w{])HOME\b/
+/**
+ * env -C <폴더> (묶어 쓴 -iC 도): env 가 든 조각(이음표 사이)에 -…C 옵션이 있으면 그렇게 본다. 조각마다 두 번 훑는다
+ * (한 정규식으로 `env … -C` 를 찾으면 env 가 되풀이된 긴 글에서 걸리는 시간이 길이의 제곱으로 는다, 2차 검토)
+ */
+const envChdir = (cmd: string) => cmd.includes('env') && cmd.split(/[;&|\n]/).some((piece) => /\benv\b/.test(piece) && /\s-[A-Za-z]*C/.test(piece))
 
 /** run 이 글을 읽는 동안 만난 것을 모은다 (cmd = 그 글: 글 어디에 있든 자리를 바꾸는 것을 먼저 본다) */
 export function watchTree(cmd: string, run: () => void): TreeSeen {
   const before = seen
-  const mine = { gits: new Map<string, TreeGit>(), cds: new Set<string>(), lost: LOST.test(cmd) }
+  const mine = { gits: new Map<string, TreeGit>(), cds: new Set<string>(), lost: LOST.test(cmd) || envChdir(cmd) }
   seen = mine
   try { run() } finally { seen = before }
   return { gits: [...mine.gits.values()], cds: [...mine.cds], lost: mine.lost }
