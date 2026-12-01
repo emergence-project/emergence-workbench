@@ -94,7 +94,7 @@ export class AgentChats extends AgentChatsRun {
     if (scope.target && (scope.target.includes('..') || path.isAbsolute(scope.target))) throw new WorkbenchError(400, t('범위 대상이 맞지 않음', 'Invalid scope target'))
     const at = now()
     // 시작 권한 · 모델 · 노력: 직접 고른 것 > 설정 › 대화 종류별 설정 > 코드 기본 (12/1, agentStartTrust.ts)
-    const st = startOf(b, convKindOf({ rid: b.rid, ...link }), this.deps.settings?.())
+    const st = startOf(b, convKindOf({ rid: b.rid, ...link }), this.deps.settings?.(), this.claudeModels && this.effortsFor)
     const c: Stored = {
       id: this.newChatId(new Date(at)),
       rid: b.rid,

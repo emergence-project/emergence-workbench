@@ -46,7 +46,8 @@ describe('대화 종류별 설정 (kinds)', () => {
   })
   it('고를 수 없는 값은 버린다: 중앙의 시작 권한 · 모델 없는 줄의 노력 · 모르는 값 · 기본 줄의 권한 지우기', () => {
     const s = normalizeAgentSettings({ kinds: { central: { trust: 'auto' }, app: { effort: 'high' }, sub: { trust: 'nope', model: 'bad model' }, base: { trust: null } } })
-    expect(s.kinds.central).toEqual({ model: 'opus' })
+    // 저장된 kinds를 읽을 때는 처음 값(중앙 Opus)을 되살리지 않는다 (12/1 검토)
+    expect(s.kinds.central).toEqual({})
     expect(s.kinds.app).toEqual({})
     expect(s.kinds.sub).toEqual({})
     expect(s.kinds.base.trust).toBe('auto')

@@ -245,8 +245,11 @@ export abstract class AgentChatsBase {
 
   /** 고를 수 있는 모델 (실행기가 모르거나 못 물으면 빈 목록). agent = codex · gemini */
   async models(agent?: 'codex' | 'gemini'): Promise<ModelChoice[]> {
-    try { return (await (agent ? this.deps.others?.[agent] : this.deps.runner)?.models?.()) ?? [] } catch { return [] }
+    try { const got = (await (agent ? this.deps.others?.[agent] : this.deps.runner)?.models?.()) ?? []; if (!agent && got.length) this.claudeModels = got; return got } catch { return [] }
   }
+  /** 마지막으로 받은 Claude 모델 목록 (새 대화의 종류 노력을 그 모델에 맞출 때, agentStartTrust.ts fitKindEffort) */
+  protected claudeModels?: ModelChoice[]
+  protected effortsFor = (model: string) => (this.claudeModels ? this.claudeModels.find((x) => x.value === model)?.efforts ?? (this.claudeModels.some((x) => x.value === model) ? [] : undefined) : undefined)
 
   /** 그 대화의 실행기 */
   protected runnerFor(c: Stored): AgentRunner { return (c.agent === 'codex' || c.agent === 'gemini' ? this.deps.others?.[c.agent] : undefined) ?? this.deps.runner }

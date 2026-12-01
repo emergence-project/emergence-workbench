@@ -1,9 +1,9 @@
 // 새 대화의 시작 권한 · 모델 · 노력 (12/1 「설정 값이 모든 종류 대화의 기본, 직접 고른 것만 예외」, 대화 종류별 설정):
 // 대화 종류 × (직접 고름 · 종류 값 · 기본 줄) × 에이전트(Claude · Codex 상한)
 import { describe, expect, it } from 'vitest'
-import { CONV_KINDS, DEFAULT_AGENT_SETTINGS, normalizeAgentSettings, type AgentSettings, type ConvKind } from '@rw/core'
-import type { NewChatBody } from '@rw/core/contract/agentChats'
-import { startOf } from './agentStartTrust.js'
+import { autoOf, CONV_KINDS, DEFAULT_AGENT_SETTINGS, normalizeAgentSettings, type AgentSettings, type ConvKind } from '@rw/core'
+import type { ChatEffort, NewChatBody } from '@rw/core/contract/agentChats'
+import { fitKindEffort, startOf } from './agentStartTrust.js'
 
 /** 만드는 쪽이 보내는 몸 (agentCentral.ts · agentFeedbackTick.ts · agentChats.ts의 기록 대화 · 입력란과 같은 모양) */
 const BODY: Record<ConvKind, NewChatBody> = {
@@ -53,7 +53,7 @@ describe('시작 권한 · 모델 · 노력의 표', () => {
     const s = withKinds({ base: { trust: 'auto', model: 'sonnet', effort: 'high' }, app: { trust: 'plan' }, record: { trust: 'read' } })
     for (const k of ['project', 'sub', 'feedback'] as const) expect(startOf(codex(BODY[k]), k, s), k).toMatchObject({ write: 'notes', mode: 'ask', model: 'default', effort: 'medium', modelBy: 'kind' })
     expect(startOf(codex(BODY.app), 'app', s)).toMatchObject({ mode: 'ask' })
-    expect(startOf(codex(BODY.record), 'record', s)).toMatchObject({ write: 'read', mode: 'edit' })
+    expect(startOf(codex(BODY.record), 'record', s)).toMatchObject({ write: 'read', mode: 'ask', auto: { read: false, run: false, web: false } })
     const wide = normalizeAgentSettings({ per: { codex: { trust: 'auto' } }, kinds: { base: { trust: 'edit' } } })
     expect(startOf(codex(BODY.project), 'project', wide)).toMatchObject({ mode: 'edit' })
     // 직접 고른 것은 상한과 상관없이 그대로
@@ -69,24 +69,83 @@ describe('시작 권한 · 모델 · 노력의 표', () => {
   })
 })
 
-describe('옛 설정 옮기기: 권한이 넓어지는 대화가 없다', () => {
-  // main에서의 시작 권한 (agentStartTrust.ts의 옛 startTrust): 입력란 · 중앙 밖의 새 대화는 per[에이전트].trust
-  const ORDER = ['read', 'ask', 'plan', 'edit', 'auto']
-  const width = (st: { write?: string; mode?: string }) => (st.write === 'read' ? 0 : ORDER.indexOf(st.mode ?? 'edit'))
+describe('옛 설정 옮기기: 권한이 넓어지는 대화가 없다 (쓰기 · 맡기는 정도 · 자동 허용 세 칸, 축마다 main과 견줌)', () => {
+  type Auto = { read: boolean; run: boolean; web: boolean }
+  /** main의 옛 startTrust + create의 계획 → 묻기 (Codex) */
+  const mainStart = (b: NewChatBody, per: AgentSettings['per']) => {
+    const pref = per[b.agent === 'codex' ? 'codex' : 'claude-code']
+    let st: { write: 'read' | 'notes'; mode: string; auto?: Auto }
+    if (pref.trust === 'read') st = { write: 'read', mode: 'edit' }
+    else if (b.write === 'read') st = { write: 'read', mode: pref.trust === 'plan' ? 'edit' : pref.trust }
+    else st = { write: b.write ?? 'notes', mode: pref.trust, ...(pref.auto && { auto: pref.auto }) }
+    if (st.mode === 'plan' && b.agent === 'codex') st.mode = 'ask'
+    return st
+  }
+  const MODES = ['ask', 'plan', 'edit', 'auto'] as const
+  const modeOf = (m?: string) => MODES.find((x) => x === m) ?? 'edit'
+  const eff = (st: { write?: string; mode?: string; auto?: Partial<Auto> }) => autoOf({ write: st.write === 'read' ? 'read' : 'notes', mode: modeOf(st.mode), auto: st.auto })
+  const noWider = (now: ReturnType<typeof startOf>, was: ReturnType<typeof mainStart>, what: string) => {
+    if (was.write === 'read') expect(now.write, `${what} 쓰기`).toBe('read')
+    expect(MODES.indexOf(modeOf(now.mode)), `${what} 맡기는 정도`).toBeLessThanOrEqual(MODES.indexOf(modeOf(was.mode)))
+    const a = eff(now), w = eff(was)
+    for (const k of ['read', 'run', 'web'] as const) if (a[k]) expect(w[k], `${what} 자동 허용 ${k}`).toBe(true)
+  }
+  const AUTOS: (Auto | undefined)[] = [undefined, { read: false, run: false, web: false }, { read: true, run: true, web: true }, { read: true, run: false, web: true }]
+  const QUESTION: NewChatBody = { rid: 'p', text: 'x', write: 'read' }
   it.each(['read', 'ask', 'plan', 'edit', 'auto'])('옛 Claude 시작 권한 %s', (claude) => {
-    for (const cx of ['read', 'ask', 'edit', 'auto']) {
-      const s = old(claude, cx)
+    for (const cx of ['read', 'ask', 'edit', 'auto']) for (const ca of AUTOS) for (const cxa of AUTOS) {
+      const s = normalizeAgentSettings({ per: { 'claude-code': { trust: claude, ...(ca && { auto: ca }) }, codex: { trust: cx, ...(cxa && { auto: cxa }) } } })
       expect(s.kinds.base.trust).toBe(claude)
       for (const k of CONV_KINDS) {
         if (k === 'central') continue
-        const was = claude === 'read' ? 0 : ORDER.indexOf(claude)
-        expect(width(startOf(BODY[k], k, s)), `${k} claude`).toBeLessThanOrEqual(was)
-        const wasCx = cx === 'read' ? 0 : ORDER.indexOf(cx)
-        expect(width(startOf(codex(BODY[k]), k, s)), `${k} codex ${cx}`).toBeLessThanOrEqual(wasCx)
+        const what = `${k} · Claude ${claude} ${JSON.stringify(ca)} · Codex ${cx} ${JSON.stringify(cxa)}`
+        noWider(startOf(BODY[k], k, s), mainStart(BODY[k], s.per), `${what} · Claude`)
+        noWider(startOf(codex(BODY[k]), k, s), mainStart(codex(BODY[k]), s.per), `${what} · Codex`)
       }
+      noWider(startOf(QUESTION, 'record', s), mainStart(QUESTION, s.per), '기록 질문')
+      noWider(startOf(codex(QUESTION), 'record', s), mainStart(codex(QUESTION), s.per), '기록 질문 Codex')
     }
+  })
+  it('옛 Claude 읽기만 + Codex 상한 묻기: Codex 새 대화는 읽기만이면서 읽기도 묻는다 (한 줄 순서로 견주면 읽기 자동 허용이 붙었다)', () => {
+    const s = old('read', 'ask')
+    expect(startOf(codex(BODY.project), 'project', s)).toMatchObject({ write: 'read', mode: 'ask', auto: { read: false, run: false, web: false } })
   })
   it('중앙 · 피드백은 Opus로, 다른 줄은 기본을 따르는 처음 값', () => {
     expect(old('ask').kinds).toEqual({ base: { trust: 'ask' }, central: { model: 'opus' }, project: {}, sub: {}, feedback: { model: 'opus' }, app: {}, record: {} })
+  })
+  it('저장한 kinds를 다시 읽어도 지운 칸(중앙 · 피드백의 모델)을 Opus로 되살리지 않는다', () => {
+    const saved = normalizeAgentSettings({ kinds: { central: { model: null }, feedback: { model: null } } }, old('auto'))
+    expect(saved.kinds.central).toEqual({})
+    const reread = normalizeAgentSettings(JSON.parse(JSON.stringify(saved)))
+    expect(reread.kinds).toEqual(saved.kinds)
+    expect(startOf(BODY.feedback, 'feedback', reread).model).toBe('opus') // 기본 줄도 비어 있으면 Claude 처음 모델
+    expect(startOf(BODY.feedback, 'feedback', normalizeAgentSettings({ kinds: { base: { model: 'sonnet' } } }, reread)).model).toBe('sonnet')
+  })
+})
+
+describe('읽기만에는 넓히는 자동 허용을 넣지 않는다 (직접 고름이든 아니든)', () => {
+  it('입력란에서 고른 읽기만에 자동 허용이 와도 넣지 않는다', () => {
+    const st = startOf({ ...BODY.project, write: 'read', auto: { read: true, run: true, web: true } }, 'project', DEFAULT_AGENT_SETTINGS)
+    expect(st).toMatchObject({ write: 'read', modeBy: 'pick' })
+    expect(st.auto).toBeUndefined()
+  })
+  it('기록 질문에도 넣지 않는다 (Claude 자동 허용을 넓게 고쳐 둔 때도)', () => {
+    const s = normalizeAgentSettings({ per: { 'claude-code': { trust: 'edit', auto: { read: true, run: true, web: true } } } })
+    expect(startOf({ rid: 'p', text: 'x', write: 'read' }, 'record', s).auto).toBeUndefined()
+  })
+})
+
+describe('종류에서 온 노력은 그 모델이 받는 것으로', () => {
+  const HAIKU: ChatEffort[] = ['low', 'medium'], OPUS: ChatEffort[] = ['low', 'medium', 'high', 'xhigh', 'max']
+  const efforts = (m: string) => (m === 'haiku' ? HAIKU : m === 'opus' ? OPUS : undefined)
+  it('그 줄의 모델을 고르고 노력은 기본값이면, 기본 줄의 노력이 그 모델에 없을 때 보통으로', () => {
+    const s = withKinds({ base: { trust: 'auto', effort: 'max' }, app: { model: 'haiku' } })
+    expect(startOf(BODY.app, 'app', s, efforts)).toMatchObject({ model: 'haiku', effort: 'medium' })
+    expect(startOf(BODY.project, 'project', s, efforts)).toMatchObject({ model: 'opus', effort: 'max' })
+    // 목록에 없는 모델은 기본 셋, 목록을 모르면 그대로
+    expect(fitKindEffort('sonnet', 'xhigh', efforts)).toBe('medium')
+    expect(fitKindEffort('sonnet', 'xhigh')).toBe('xhigh')
+    // 직접 고른 노력은 그대로
+    expect(startOf({ ...BODY.app, effort: 'max' }, 'app', s, efforts).effort).toBe('max')
   })
 })

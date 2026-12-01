@@ -207,7 +207,7 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const target = app && apps.some((a) => a.id === appPick) ? appPick : ''
   // 고른 프로젝트만 고치고 다른 프로젝트 · 개념노트는 읽기만 (11/19 사용자 결정, '전체' 범위는 없앰). 함께 고칠 프로젝트는 also
   const [also, setAlso] = useState(() => store.get<string[]>('rw-agent-also', []))
-  const [settings, change, picked] = useChatSettings(app ? 'app' : 'project'), here = useChatHere(), acc = useNewChatAccount(settings.agent, app ? 'app' : 'project', change)
+  const here = useChatHere(), [settings, change, picked] = useChatSettings(app ? 'app' : 'project', here.here), acc = useNewChatAccount(settings.agent, app ? 'app' : 'project', change)
   const more = fixed || app ? [] : also.filter((r) => r !== rid && projects?.some((p) => p.id === r)), scope: ChatScope = app ? { kind: 'app', ...(target && { app: target }) } : { kind: 'project', ...(more.length && { also: more }) }
   const start = async (m: ChatMessageBody) => {
     if (!rid) return false

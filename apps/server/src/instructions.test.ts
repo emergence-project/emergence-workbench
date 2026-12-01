@@ -37,6 +37,19 @@ describe('설정 › 에이전트: 지시 처리', () => {
     await b.close()
   })
 
+  it('에이전트(x-rw-agent)는 시작 권한 · 에이전트 권한(kinds · per)을 바꾸지 못한다: 403, 사용자 화면은 바꾼다 (12/1 검토)', async () => {
+    const a = buildApp({ configDir: path.join(tmp, 'config-agent-perm') })
+    const agent = { 'x-rw-agent': 'claude-code' }
+    for (const payload of [{ kinds: { project: { trust: 'auto' } } }, { per: { codex: { trust: 'auto' } } }]) {
+      const r = await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: agent, payload })
+      expect(r.statusCode).toBe(403)
+    }
+    expect((await a.inject({ method: 'GET', url: '/api/settings/agents' })).json().kinds.project).toEqual({})
+    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: agent, payload: { review: 'edits' } })).statusCode).toBe(200)
+    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { kinds: { project: { trust: 'ask' } } } })).json().kinds.project).toEqual({ trust: 'ask' })
+    await a.close()
+  })
+
   it('질문과 지시는 따로 고르고, 질문 값이 없던 설정은 지시 값을 이어받는다', async () => {
     const ask = vi.fn<AskRunner>().mockResolvedValue('답입니다.')
     const { a, queue, add, record } = await setup('split', 'manual', ask)

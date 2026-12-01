@@ -32,14 +32,20 @@ const rowName = (r: KindRow): [string, string] => (r === 'base' ? [t('기본', '
  * (계정 수는 서버 pickedAccounts와 같은 셈, 12/1. 시작 권한은 modeBy가 pick이고 지금 종류 값과 다를 때)
  */
 function usePicked(s: AgentSettings, books: ReturnType<typeof useAccountBooks>['books']): Partial<Record<ConvKind, ChatRow[]>> {
-  const chats = useChatList().data?.chats ?? []
-  const out: Partial<Record<ConvKind, ChatRow[]>> = {}
+  return pickedChats(useChatList().data?.chats ?? [], s, books)
+}
+/** usePicked의 셈 (시험용으로 나눔) */
+export function pickedChats<C extends Pick<ChatRow, 'rid' | 'agent' | 'archived' | 'feedback' | 'record' | 'parent' | 'account' | 'accountBy' | 'modeBy' | 'write' | 'mode' | 'local'>>(chats: C[], s: Pick<AgentSettings, 'per' | 'kinds' | 'place'>, books: ReturnType<typeof useAccountBooks>['books']): Partial<Record<ConvKind, C[]>> {
+  const out: Partial<Record<ConvKind, C[]>> = {}
+  // 서버에서 도는 대화는 서버의 값과, 이 맥에서 도는 대화(local)는 이 맥의 값과 견준다 (맞추지 않은 맥에서 표가 이 맥 값일 때, 12/1 검토)
+  const theirs = s.place?.theirs
+  const server = theirs ? { per: theirs.per, kinds: theirs.kinds ?? s.kinds } : s
   for (const c of chats) {
     if (c.archived) continue
     const kind = convKindOf(c)
     const book = c.agent === 'claude-code' ? books.claude : c.agent === 'codex' ? books.codex : undefined
     const account = c.accountBy === 'pick' && !!book && (c.account ?? 'default') !== kindAccountOf(book, kind, c.rid)
-    const trust = c.modeBy === 'pick' && kind !== 'central' && trustOf(c) !== kindStart(s, kind, c.agent).trust
+    const trust = c.modeBy === 'pick' && kind !== 'central' && trustOf(c) !== kindStart(c.local ? s : server, kind, c.agent).trust
     if (account || trust) (out[kind] ??= []).push(c)
   }
   return out

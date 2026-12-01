@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { convKindOf, kindStart, kindVia, type ConvKind, type KindChat } from '@rw/core'
 import type { AgentSettings } from '@rw/core/contract/settings'
-import { agentChatsApi, api, APP_RID, CLAUDE_START_MODEL, type AccountRole, type AgentKind, type ChatEffort, type ChatModel, type ClaudeAccounts, type ModelChoice, type NewChatBody } from './api'
+import { agentChatsApi, api, APP_RID, CLAUDE_START_MODEL, type AccountRole, type AgentKind, type ChatEffort, type ChatModel, type ChatMode, type ClaudeAccounts, type ModelChoice, type NewChatBody } from './api'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { AgentLogo } from './agentLogos'
@@ -160,14 +160,14 @@ export function useStartKinds(): Pick<AgentSettings, 'per' | 'kinds'> | undefine
   return theirs ? { per: theirs.per, kinds: theirs.kinds ?? s.kinds } : s
 }
 /** 새 대화에서 사용자가 손댄 칸 (12/1): 이것만 보낸다 */
-type Picked = Partial<Pick<Settings, 'trust' | 'model' | 'effort'>>
+export type Picked = Partial<Pick<Settings, 'trust' | 'model' | 'effort'>>
 /**
  * 새 대화의 설정 (권한 · 모델 · 생각 깊이 · 에이전트). kind = 이 입력란이 여는 대화 종류 (프로젝트 대화 · 앱 고치기).
  * 보이는 값은 설정 › 대화 종류별 설정의 그 종류 값이고(서버를 쓰면 서버의 값), 입력란에서 바꾼 칸만 직접 고른 것으로 보낸다(body).
  * 12/1 전에는 설정 값을 입력란에 한 번 심고 늘 보내서 서버가 「직접 고름」을 가를 수 없었고, 모델 · 노력은 이 브라우저의 마지막 값이 셋째 출처였다.
  * 에이전트만 이 브라우저에 기억한다. 고른 에이전트가 이 컴퓨터에 없으면 깔리고 로그인한 첫째로 (11/8: 설치 파일로 깐 앱에는 Claude가 없고 Codex만 있을 수 있다)
  */
-export function useChatSettings(kind: ConvKind): [Settings, (s: Partial<Settings>) => void, Omit<NewChatBody, 'rid' | 'text'>] {
+export function useChatSettings(kind: ConvKind, here = false): [Settings, (s: Partial<Settings>) => void, Omit<NewChatBody, 'rid' | 'text'>] {
   const [agent, setAgent] = useState<string>(() => store.get<Partial<Settings>>(SETTINGS_KEY, {}).agent ?? 'claude-code')
   const [picked, setPicked] = useState<Picked>({})
   const start = useStartKinds()
@@ -187,13 +187,25 @@ export function useChatSettings(kind: ConvKind): [Settings, (s: Partial<Settings
     effort: picked.effort ?? ks?.effort ?? 'medium',
   }
   const pref = per?.[agentOf(agent)]
-  const auto = pref?.auto && shown.trust === pref.trust ? pref.auto : undefined
+  // 자동 허용: 고른 권한이면 그 에이전트 권한과 같을 때 거기서 고친 값(main과 같음), 아니면 종류의 한 벌. 「읽기만」에는 넓히는 자동 허용을 보내지 않는다 (12/1 검토)
+  const auto = picked.trust ? (picked.trust !== 'read' && pref?.auto && picked.trust === pref.trust ? pref.auto : undefined) : ks?.auto
   const change = (s: Partial<Settings>) => {
     if (s.agent && s.agent !== agent) return pickAgent(s.agent)
     setPicked((p) => ({ ...p, ...(s.trust && { trust: s.trust }), ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }) }))
   }
-  const body = { ...(picked.trust && settingsOf(picked.trust)), ...(picked.trust && auto && { auto }), ...(picked.model && { model: picked.model }), ...(picked.effort && { effort: picked.effort }), ...(!claude && { agent: agentOf(agent) }) }
-  return [{ ...shown, ...(auto && { auto }) }, change, body]
+  return [{ ...shown, ...(auto && { auto }) }, change, newChatBody({ picked, here, ks, shown: { ...shown, ...(auto && { auto }) } })]
+}
+
+/**
+ * 새 대화 요청에 실을 권한 · 모델 · 노력: 입력란에서 바꾼 칸만(나머지는 서버가 종류 값으로).
+ * 「이 맥」(here)에서 도는 대화는 서버의 종류 값이 아니라 이 맥 설정으로 정해지므로, 보인 값을 그대로 보낸다 (12/1 검토: 보이는 값 = 쓰이는 값).
+ * 「읽기만」을 고르면 자동 허용을 싣지 않는다 (서버도 읽기만은 넓히지 않는다)
+ */
+export function newChatBody({ picked, here, ks, shown }: { picked: Picked; here: boolean; ks?: { write: 'read' | 'notes'; mode: ChatMode }; shown: Settings }): Omit<NewChatBody, 'rid' | 'text'> {
+  const perm = picked.trust ? settingsOf(picked.trust) : here && ks ? { write: ks.write, mode: ks.mode } : {}
+  // 고른 「읽기만」이면 자동 허용은 없다(useChatSettings). here의 읽기만에 실린 좁은 자동 허용은 서버가 읽기만의 기본값보다 넓히지 않고 받는다
+  const auto = shown.auto && (picked.trust || here) ? { auto: shown.auto } : {}
+  return { ...perm, ...auto, ...((picked.model || here) && { model: shown.model }), ...((picked.effort || here) && { effort: shown.effort }), ...(!isClaude(shown.agent) && { agent: agentOf(shown.agent) }) }
 }
 
 /** 대화의 종류 = 설정 › 대화 종류별 설정의 줄 (서버 claudeAccounts.ts roleOf와 같은 convKindOf) */

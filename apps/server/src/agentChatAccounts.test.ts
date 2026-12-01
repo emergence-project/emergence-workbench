@@ -126,4 +126,28 @@ describe('대화가 도는 계정', () => {
     expect(chats.get(third.id)).toMatchObject({ account: pro, accountBy: 'pick' })
     expect(seen[2]!.env).toEqual(envOf(pro))
   })
+
+  it('새 중앙은 옛 중앙에서 직접 고른 모델만 잇는다: 종류를 따른 중앙과 modelBy가 없는 옛 중앙은 중앙 줄의 모델로 (12/1 검토)', async () => {
+    const { deps } = setup()
+    const chats = new CentralChats(deps)
+    stop = () => chats.stopAll()
+    const first = chats.talk('안녕')
+    await vi.waitFor(() => expect(chats.get(first.id).state).toBe('idle'))
+    expect(chats.get(first.id)).toMatchObject({ model: 'opus', modelBy: 'kind' })
+    chats.settings(first.id, { model: 'sonnet' })
+    const second = chats.freshStart(first.id, '요약')
+    await vi.waitFor(() => expect(chats.get(second.id).state).toBe('idle'))
+    expect(chats.get(second.id)).toMatchObject({ model: 'sonnet', modelBy: 'pick' })
+    // modelBy가 없는 옛 중앙(12/1 전에 만든 것)은 직접 고른 것으로 보지 않는다
+    chats.stopAll()
+    const file = path.join(deps.dir, `${second.id}.json`)
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+    delete saved.modelBy
+    fs.writeFileSync(file, JSON.stringify(saved))
+    const again = new CentralChats(deps)
+    stop = () => again.stopAll()
+    const third = again.freshStart(second.id, '요약')
+    await vi.waitFor(() => expect(again.get(third.id).state).toBe('idle'))
+    expect(again.get(third.id)).toMatchObject({ model: 'opus', modelBy: 'kind' })
+  })
 })
