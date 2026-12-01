@@ -108,6 +108,9 @@ function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; p
   return lines.join('\n')
 }
 
+/** 격리 안의 대화에 미리 알리는 한 줄 (막힌 뒤 다른 꼴로 다시 해 보며 토큰을 쓰지 않게) */
+export const SANDBOX_BRIEF = 'Shell commands here run inside an OS sandbox that cannot connect to this computer (localhost, 127.0.0.1, any port; the user cannot allow it): do not curl the app\'s own API or other local services, and do not retry in another form. Read app data with the workbench MCP tools.'
+
 export function briefFor(o: { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace }): string {
   const claude = !o.agent || o.agent === 'claude-code'
   const also = o.scope.kind === 'project' ? o.scope.also ?? [] : []
@@ -124,6 +127,8 @@ export function briefFor(o: { rid: string; title: string; scope: ChatScope; writ
     // 늘 묻는 것 (12/1, 설정 › 권한과 자동화 범위와 같은 자료): 막힐 시도로 토큰을 쓰지 않게 미리 알린다
     ...(o.write === 'read' ? [] : [alwaysAskBrief()]),
   ]
+  // Claude 연구 · 지식 대화의 명령은 OS 격리 안에서 돈다 (agentSandbox.ts, 중앙 · Codex · Gemini 는 아니다): 이 컴퓨터에 닿지 못하니 앱 API 를 curl 로 읽으려다 실패하지 않게 미리 알린다 (12/1)
+  if (claude && o.rid !== CENTRAL_RID && process.env.RW_AGENT_SANDBOX !== '0') lines.push(SANDBOX_BRIEF)
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps: the user sees the list live. `)
   if (claude) lines.push(`To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`)

@@ -6,11 +6,13 @@
  *   그 대화의 프로젝트(/api/researches/<그 대화의 rid>/…)를 읽는 길 몇. 다른 프로젝트 · 계정 로그인 · 더하기 · 빼기 · 대화 기록 ·
  *   설정 비밀 · 바깥을 부르는 길(fetch=1 · 새 논문 · 추천 · Google)은 목록에 없다
  * - 읽기 전용 대화와 중앙 대화는 쓰지 않는다 (전처럼 묻는다). 비밀이 든 곳을 가리키는 줄도 쓰지 않는다
- * 격리 안의 연구 대화는 명령이 지나가도 격리의 네트워크 묻기(agentPolicy judgeNet: 이 컴퓨터로의 접속은 늘 묻는다)가 따로 묻는다
+ * OS 격리 안의 대화(연구 · 지식)에서는 쓰지 않는다 (12/1): 격리가 루프백을 통째로 막아(프록시 없이 붙는 연결은 EPERM, 프록시 길은 거절 목록 —
+ * agentSandbox.ts LOOPBACK_DENIED) 판정을 지나가도 반드시 실패한다. 그래서 curl 이 루프백에 붙는 줄은 돌리기 전에 거절하고, 까닭 · 대신 쓸 앱 MCP 도구 ·
+ * 「다시 시도하지 말 것」을 에이전트에게 돌려준다 (boxedDenied, 헛된 시도로 토큰을 쓰지 않게). 묻지 않는 길은 격리 밖 대화(앱 고치기 · 격리를 걸지 못한 대화)의 것이다
  */
 import os from 'node:os'
 import { CENTRAL_RID } from '@rw/core/contract/agentChats'
-import { appCall, commandKind, loopbackReadsReplaced, touchesSecret, type AppCall, type LoopbackUrl } from '@rw/core'
+import { appCall, commandKind, curlsLoopback, loopbackReadsReplaced, touchesSecret, type AppCall, type LoopbackUrl } from '@rw/core'
 import type { PolicyCtx, Verdict } from './agentPolicy.js'
 import { criticalCard } from './critical.js'
 import { t } from './i18n.js'
@@ -44,21 +46,25 @@ export function loopbackReplaced(ctx: { rid: string; write: string }, cmd: strin
   return loopbackReadsReplaced(cmd, (u) => loopbackAllowed(ctx.rid, u))
 }
 
+/** 이 대화의 명령이 OS 격리 안에서 도는가: 앱 고치기 · 중앙이 아니고, 실행기가 격리를 걸었다고 알렸다 (알림이 없는 시험은 대화 종류와 RW_AGENT_SANDBOX 로) */
+const confined = (ctx: Pick<PolicyCtx, 'rid' | 'scope' | 'sandboxed'>): boolean =>
+  ctx.scope.kind !== 'app' && ctx.rid !== CENTRAL_RID && (ctx.sandboxed ? ctx.sandboxed() : process.env.RW_AGENT_SANDBOX !== '0')
+
 let appHosts: string[] = []
 /** 이 컴퓨터를 가리키는 바깥 이름 (「폰에서 보기」의 Tailscale 이름, app.ts 가 알게 될 때 적는다) */
 export function setAppHosts(hosts: string[]): void { appHosts = hosts }
+export const appHostNames = (): string[] => appHosts
 
 /**
  * 격리 밖에서 도는 대화의 명령이 이 앱 서버를 부를 수 있어 보이면 그 까닭 (12/1 사용자 결정 「판정에서 묻기」, core chat-appcall.ts 가 글을 본다).
  * - 격리 밖: 앱 고치기 · 중앙 대화(agentSandbox.ts 가 넣지 않는다)와, 실행기가 OS 격리를 걸었다고 알리지 않은 대화(ctx.sandboxed: Codex · Gemini 엔진,
- *   RW_AGENT_SANDBOX=0). 격리 안의 대화는 격리의 네트워크 묻기(judgeNet)가 이 컴퓨터로의 접속을 늘 묻는다. 격리를 쓸 수 없는 컴퓨터에서 라이브러리가
+ *   RW_AGENT_SANDBOX=0). 격리 안의 대화는 격리가 이 컴퓨터로의 접속을 묻지 않고 막는다(12/1, agentSandbox.ts). 격리를 쓸 수 없는 컴퓨터에서 라이브러리가
  *   조용히 격리 없이 돌리는 경우(failIfUnavailable: false)는 실행기도 알지 못해 여기서도 모른다
  * - 읽기 · 고치기뿐인 줄(grep '/api/' · git commit -m '… /api/…' · echo … > 파일)은 프로그램을 돌리지 않아 보지 않는다
  * - 앱 포트: 이 서버가 듣는 포트와 실사용 서비스(5174), 예제 모드로 도는 서버면 그 화면(5173)까지
  */
 export function appCallOf(ctx: Pick<PolicyCtx, 'rid' | 'scope' | 'repo' | 'sandboxed'>, cmd: string): AppCall | undefined {
-  const confined = ctx.scope.kind !== 'app' && ctx.rid !== CENTRAL_RID && (ctx.sandboxed ? ctx.sandboxed() : process.env.RW_AGENT_SANDBOX !== '0')
-  if (confined) return undefined
+  if (confined(ctx)) return undefined
   const kind = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true })
   if (kind === 'read' || kind === 'web' || kind === 'edit') return undefined
   return appCall(cmd, { ports: [5174, ...(appPort ? [appPort] : []), ...(process.env.RW_SANDBOX === '1' ? [5173] : [])], names: appHosts })
@@ -95,10 +101,27 @@ export function appCallMark(ctx: PolicyCtx, cmd: string, v: Verdict): Verdict {
  * - 허락한 길을 curl 로 읽기만 하는 줄 (11/30): 그 curl 조각을 true 로 바꾼 글이 묻지 않고 지나가면 그대로 지나간다. 그 밖(묻거나 막는 판정)은
  *   원래 줄로 전처럼 판정한다: 이 길로는 묻지 않음으로만 바뀌고, 묻는 카드의 모양 · 크리티컬 판정은 그대로다
  * - 그 밖에 이 앱 서버를 부를 수 있어 보이는 줄 (12/1): appCallAsk
+ * - OS 격리 안의 대화 (12/1): curl 이 루프백에 붙는 줄(core chat-loopback.ts curlsLoopback)은 묻지도 지나가지도 않고 거절한다. 다른 까닭으로 이미 막는
+ *   판정은 그대로 둔다. 그 밖의 줄은 전과 같다 (묻지 않는 길은 그런 줄에만 있었으니, 이 길로는 거절로만 바뀐다)
  */
 export function loopbackFirst(ctx: PolicyCtx, cmd: string, summary: string, run: (c: string) => Verdict): Verdict {
   const judged = (c: string) => appCallAsk(ctx, c, summary, run(c))
+  if (confined(ctx)) {
+    const v = judged(cmd)
+    return v.kind !== 'deny' && curlsLoopback(cmd) ? boxedDenied() : v
+  }
   const c = loopbackReplaced(ctx, cmd)
   const v = c === null ? undefined : judged(c)
   return v?.kind === 'allow' ? v : judged(cmd)
+}
+
+/** 격리 안의 대화가 가진 앱 MCP 도구 가운데 curl 로 읽던 것을 읽는 도구 (실제로 있는 이름만: agentLoopback.test.ts 가 등록 표와 견준다) */
+export const BOXED_TOOLS = ['project_status', 'list_notes', 'read_note', 'list_records', 'read_records', 'list_tasks', 'read_task', 'rules', 'app_version']
+/** 격리 안의 대화에서 루프백에 붙는 curl 의 거절: 까닭 · 대신 쓸 것 · 다시 하지 말 것 (Bash 거절 글은 도구 결과로 에이전트에게 그대로 간다) */
+export function boxedDenied(): Verdict {
+  return {
+    kind: 'deny',
+    reason: t('격리 안의 명령은 이 컴퓨터(localhost)에 접속하지 못합니다. 앱의 자료는 앱 도구로 읽습니다', 'Commands in the sandbox cannot connect to this computer (localhost). App data is read with the app tools'),
+    message: `Not run: this line makes curl connect to this computer (localhost, 127.0.0.1, [::1] or 0.0.0.0), and that always fails here. Shell commands in this conversation run inside an OS sandbox that cannot reach this computer on any port, with or without a proxy, and the user cannot allow it. Do not retry it in any other form (another address or name for this computer, another client, port or proxy). If the line has other steps, run them without the curl. To read what the app knows, use the workbench MCP tools instead: ${BOXED_TOOLS.map((n) => `mcp__workbench__${n}`).join(', ')}. If none of them gives what you need, tell the user what you need instead.`,
+  }
 }

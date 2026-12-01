@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ChatScope } from '@rw/core/contract/agentChats'
-import { AgentChats, briefFor, describeStep, editOf, inScope, judge, promptFor, promptOf, scopeDir, sidePrompt, todosOf, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput, type Turn } from './agentChats.js'
+import { AgentChats, briefFor, SANDBOX_BRIEF, describeStep, editOf, inScope, judge, promptFor, promptOf, scopeDir, sidePrompt, todosOf, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput, type Turn } from './agentChats.js'
 import { choicesOf, eventsOf, withoutDefault } from './agentRunner.js'
 import { buildApp } from './app.js'
 import { setUiSource } from './agentUiFiles.js'
@@ -177,6 +177,15 @@ describe('허락 규칙', () => {
     expect(b).not.toContain('빈 일')
     expect(b).not.toContain('## 보고')
     expect(briefFor({ rid: 'proj', title: 'P', scope: topic, write: 'read', others: [], parent: true })).toContain('"## 보고"')
+  })
+  it('안내: OS 격리 안에서 도는 대화(Claude 연구 · 지식)에만 이 컴퓨터에 닿지 못한다고 미리 알린다 (12/1)', () => {
+    const o = { rid: 'proj', title: 'P', scope: topic, write: 'notes' as const, others: [] }
+    expect(briefFor(o)).toContain(SANDBOX_BRIEF)
+    expect(briefFor({ ...o, write: 'read' })).toContain(SANDBOX_BRIEF)
+    expect(briefFor({ ...o, agent: 'codex' })).not.toContain('OS sandbox')
+    expect(briefFor({ ...o, rid: '_central' })).not.toContain('OS sandbox')
+    vi.stubEnv('RW_AGENT_SANDBOX', '0')
+    try { expect(briefFor(o)).not.toContain('OS sandbox') } finally { vi.unstubAllEnvs() }
   })
 })
 

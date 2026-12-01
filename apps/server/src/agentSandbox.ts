@@ -4,17 +4,23 @@
  * - 쓰기: 대화의 작업 폴더(cwd)와 임시 폴더만 (읽기 전용 대화는 작업 폴더도 막는다). git 의 훅 · 설정과 git 이 따라가는 자리 파일(commondir · gitdir · .git 파일),
  *   함께 읽는 폴더(additionalDirectories로 주면 쓰기가 열린다)는 막는다. 작업 폴더가 git worktree면 커밋이 쓰는 본체의 objects · refs · logs 만 연다
  * - 읽기: 앱 설정 폴더(대화 기록 · 계정 · 열쇠), 열쇠 · 로그인 파일은 막는다. 나머지는 열려 있다 (TeX · 파이썬 · 글꼴이 읽는 곳)
- * - 네트워크: 새 호스트마다 앱에 묻는다(canUseTool 'SandboxNetworkAccess' {host}, 판정이 「웹 보기」와 같이 본다)
+ * - 네트워크: 새 호스트마다 앱에 묻는다(canUseTool 'SandboxNetworkAccess' {host}, 판정이 「웹 보기」와 같이 본다).
+ *   이 컴퓨터(루프백 · 「폰에서 보기」 이름)는 묻지 않고 막는다 (12/1, network.deniedDomains · ownComputer): 물음에는 포트가 없고, 한 번 허락하면
+ *   라이브러리가 그 대화 내내 그 호스트의 모든 포트(앱 서버 · 터미널 길 포함)를 열어 두기 때문이다
  * - 판정은 그대로 명령마다 본다(autoAllowBashIfSandboxed: false). 에이전트가 격리를 끄고 돌리는 길은 닫는다
  * 앱 고치기 대화와 중앙 대화는 아직 넣지 않는다: 화면 그림 서버 · pnpm · gh가 격리 안에서 막히고(11/26 시험), 중앙은 gh 로 PR 을 다루며
  * 작업 폴더가 앱 설정 폴더 안이나 앱 저장소다 (별도 검토)
  */
 import fs from 'node:fs'
+import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import type { SandboxSettings } from '@anthropic-ai/claude-agent-sdk'
+import type { Verdict } from './agentPolicy.js'
 import type { RunInput } from './agentRun.js'
+import { appHostNames } from './agentLoopback.js'
 import { isInside } from './fsutil.js'
+import { t } from './i18n.js'
 import { git } from './git.js'
 
 export const SANDBOX_NET_TOOL = 'SandboxNetworkAccess'
@@ -23,6 +29,63 @@ export const SANDBOX_NET_TOOL = 'SandboxNetworkAccess'
 export type SandboxPlan = SandboxSettings & {
   enabled: true
   filesystem: { allowWrite: string[]; denyWrite: string[]; denyRead: string[] }
+  network: { deniedDomains: string[] }
+}
+
+/**
+ * 묻지 않고 막는 이 컴퓨터의 주소 (12/1, 프록시를 거친 연결에 듣는다. 프록시 없이 바로 붙는 연결은 격리가 이미 막는다).
+ * 라이브러리는 거절 목록을 허락 목록 · 물음보다 먼저 보고, 주소를 URL 이 읽는 꼴로 고쳐 견준다(0x7f.1 · 2130706433 · 127.1 → 127.0.0.1).
+ * 이름이 이 주소로 풀리는 연결(localtest.me · *.localhost 류)도 물음 뒤에 「거절 목록의 주소」로 막는다(허락해도). 넣지 못하는 꼴: *.localhost · 127.0.0.0/8
+ * (라이브러리가 받지 않는 무늬). 그런 꼴(127.0.0.2 · 대화를 띄운 뒤 생긴 주소)은 물음으로 오고 판정(agentPolicy judgeNet → ownComputer)이 거절한다.
+ * 맥(2.1.291 · 2.1.329)에서 시험했다: docs/specs/2026-11-27-agent-sandbox.md 6절
+ */
+export const LOOPBACK_DENIED = ['127.0.0.1', 'localhost', '[::1]', '0.0.0.0', '[::]', '[::ffff:127.0.0.1]']
+/** 거절 목록에 넣을 수 있는 이름 꼴 (라이브러리가 받는 것: 점이 든 맨 이름). 「폰에서 보기」의 Tailscale 이름이 이 꼴이다 */
+const DOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/
+
+/** 이 컴퓨터의 네트워크 주소 (LAN · Tailscale · 루프백): IPv6 의 %구역은 뗀다 */
+const ownAddresses = (): string[] => Object.values(os.networkInterfaces()).flatMap((l) => (l ?? []).map((a) => a.address.replace(/%.*$/, '')))
+
+/** 호스트를 URL 이 읽는 꼴로: 소문자 · 끝 점 · [] 없이, 숫자로 적은 IPv4(16진수 · 8진수 · 10진수 · 줄인 꼴)는 점 넷으로. 읽지 못하면 다듬은 글 그대로 */
+function canonHost(raw: string): string {
+  // 스킴 · 포트가 붙은 꼴(http://localhost · localhost:5174 · [::1]:5174)도 호스트만 본다
+  const bare = raw.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/\/.*$/, '')
+  const h = bare.replace(/^\[([^\]]*)\](?::\d+)?$/, '$1').replace(/^([^:]*):\d+$/, '$1').replace(/%.*$/, '').replace(/\.$/, '')
+  try { return new URL(`http://${h.includes(':') ? `[${h}]` : h}/`).hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '') } catch { return h }
+}
+/** IPv4 를 품은 IPv6(::ffff:7f00:1 · ::7f00:1)의 IPv4. 아니면 그대로 */
+function unmapped(h: string): string {
+  const m = /^::(?:ffff:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(h)
+  if (!m) return h
+  const a = parseInt(m[1]!, 16), b = parseInt(m[2]!, 16)
+  return `${a >> 8}.${a & 255}.${b >> 8}.${b & 255}`
+}
+
+/**
+ * 호스트가 이 컴퓨터인가 (12/1): 격리의 네트워크 물음에서 사용자에게 「허락」을 내주지 않을 곳.
+ * 루프백(localhost · *.localhost · 127.x · 0.x · ::1 · :: · IPv4 를 품은 IPv6, 다른 진법으로 적은 꼴), 이 컴퓨터의 네트워크 주소(LAN · Tailscale) ·
+ * 컴퓨터 이름(.local 있든 없든), 서버가 아는 이름(「폰에서 보기」). 이름이 어디로 풀리는지는 보지 않는다 (그것은 라이브러리가 본다: LOOPBACK_DENIED)
+ */
+export function ownComputer(raw: string, o: { names?: string[]; addresses?: string[]; hostname?: string } = {}): boolean {
+  const h = unmapped(canonHost(raw))
+  if (!h) return false
+  if (h === 'localhost' || h.endsWith('.localhost') || h === '::1' || h === '::' || /^(127|0)\.\d+\.\d+\.\d+$/.test(h)) return true
+  const addresses = o.addresses ?? ownAddresses()
+  if (addresses.some((a) => unmapped(canonHost(a)) === h)) return true
+  const name = (o.hostname ?? os.hostname()).toLowerCase().replace(/\.$/, '')
+  const short = name.replace(/\.local$/, '')
+  if (name && (h === name || h === short || h === `${short}.local`)) return true
+  return (o.names ?? appHostNames()).some((n) => canonHost(n) === h)
+}
+
+/** 이 컴퓨터(ownComputer)로 나가는 네트워크 물음의 거절 (judgeNet) */
+export function ownComputerDenied(host: string): Verdict {
+  return {
+    kind: 'deny',
+    reason: t(`격리 안의 명령은 이 컴퓨터에 접속하지 못합니다 · ${host}`, `Commands in the sandbox cannot connect to this computer · ${host}`),
+    message: `Blocked: sandboxed commands cannot connect to this computer (${host}), on any port, and the user cannot allow it. `
+      + 'Do not retry with another address, name, port or proxy; use the workbench MCP tools to read app data, or tell the user what you need.',
+  }
 }
 
 /** 명령이 볼 수 없게 할 환경 변수 (에이전트 프로세스는 서버의 환경을 물려받는다) */
@@ -64,6 +127,10 @@ export interface SandboxInput {
   accountDir?: string
   home?: string
   env?: NodeJS.ProcessEnv
+  /** 이 컴퓨터를 가리키는 바깥 이름 (「폰에서 보기」의 Tailscale 이름). 없으면 서버가 지금 아는 이름 */
+  appHosts?: string[]
+  /** 이 컴퓨터의 네트워크 주소. 없으면 지금의 주소 */
+  addresses?: string[]
 }
 
 /**
@@ -100,6 +167,13 @@ export function sandboxFor(o: SandboxInput): SandboxPlan | undefined {
     allowUnsandboxedCommands: false,
     filesystem: { allowWrite, denyWrite, denyRead, ...(allowRead.length && { allowRead }) },
     credentials: { envVars: SECRET_VARS.map((name) => ({ name, mode: 'deny' as const })) },
+    // 이 컴퓨터로 가는 연결은 묻지 않고 막는다: 루프백, 이 컴퓨터의 네트워크 주소(그 주소로 풀리는 이름도 막힌다), 「폰에서 보기」 이름.
+    // 대화를 띄울 때의 주소 · 이름으로 정해진다. 그 뒤에 바뀐 주소 · 켠 이름은 물음에서 판정이 거절한다 (ownComputer)
+    network: { deniedDomains: [...new Set([
+      ...LOOPBACK_DENIED,
+      ...(o.addresses ?? ownAddresses()).filter((a) => net.isIP(a)).map((a) => (net.isIPv6(a) ? `[${a.toLowerCase()}]` : a)),
+      ...(o.appHosts ?? appHostNames()).map((n) => n.toLowerCase().replace(/\.$/, '')).filter((n) => DOMAIN.test(n)),
+    ])] },
   }
 }
 

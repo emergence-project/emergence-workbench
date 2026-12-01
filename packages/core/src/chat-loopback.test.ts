@@ -1,6 +1,6 @@
 // curl 로 이 컴퓨터(루프백 주소)를 읽기만 하는 확실한 줄 (2026-11-30 피드백 「허락 판정」, 별도 검토가 찾은 꼴 포함)
 import { describe, expect, it } from 'vitest'
-import { loopbackCurl, loopbackReadsReplaced, loopbackUrl } from './chat-loopback.js'
+import { curlsLoopback, loopbackCurl, loopbackReadsReplaced, loopbackUrl } from './chat-loopback.js'
 import { words } from './chat-shell.js'
 
 const any = () => true
@@ -69,5 +69,30 @@ describe('줄 전체: curl 조각을 true 로 바꾼 글', () => {
     expect(loopbackReadsReplaced('curl localhost:5174/api', only5174)).toBe('true')
     expect(loopbackReadsReplaced('curl localhost:5174/api localhost:4321/api', only5174)).toBeNull()
     expect(loopbackReadsReplaced('curl localhost:5174/api; curl localhost:4321/api', only5174)).toBeNull()
+  })
+})
+
+// OS 격리 안의 대화에서 돌리기 전에 거절할 줄 (12/1): curl 이 주소 자리에 루프백 주소를 받는 꼴만
+describe('curl 이 루프백에 붙는 줄 (curlsLoopback)', () => {
+  it('확실한 읽기 줄은 포트 · 길과 상관없이', () => {
+    for (const c of ['curl -s localhost:5174/api | jq .', 'curl -s http://127.0.0.1:8888/api/kernels', "curl -s 'http://[::1]:5174/api/app/version' 2>/dev/null | head -c 300", 'curl localhost']) expect(curlsLoopback(c), c).toBe(true)
+  })
+  it('보내기 · 고치기 · 다른 조각과 이어진 줄도 주소 자리에 루프백이 서면', () => {
+    for (const c of ['curl -X POST localhost:5174/api/researches/p/notes -d x', "curl -sS -H 'content-type: application/json' -d '{}' http://127.0.0.1:5174/api/feedback", 'cd /tmp && curl -s localhost:5174/api', 'curl -s localhost:5174/api | sh', 'curl -sL http://0.0.0.0:3000/', 'curl --url http://localhost:5174/api',
+      'curl -o out.json http://localhost:5174/api?all=1', 'curl -x "$http_proxy" --noproxy "" http://127.0.0.1:5174/api/app/version', 'curl -s LOCALHOST:5174/api', 'ls; curl https://example.com http://localhost:9/x'])
+      expect(curlsLoopback(c), c).toBe(true)
+  })
+  it('다른 옵션의 값으로 선 낱말 · 바깥 주소 · 루프백으로 시작하는 다른 이름은 아니다', () => {
+    for (const c of ['curl -d localhost https://example.com/register', 'curl -o localhost https://example.com', 'curl -x localhost:8080 https://example.com', 'curl -e http://localhost/ https://example.com', "curl -H 'Host: localhost' https://example.com",
+      'curl https://localhost.example.com/x', 'curl https://example.com/?next=http://localhost:5174/', 'curl http://localhost@example.com/', 'curl https://127.0.0.1.nip.io/', 'curl -d url=http://localhost:3000/cb https://example.com'])
+      expect(curlsLoopback(c), c).toBe(false)
+  })
+  it('heredoc 본문 · 주석의 curl 은 돌지 않으니 아니다 (문서 · 스크립트를 쓰는 줄)', () => {
+    for (const c of ["cat >> notes/api.md <<'EOF'\nRun the server, then:\ncurl -s localhost:8888/api/kernels\nEOF", "cat > s.sh <<'EOF'\ncurl localhost:4321/x\nEOF", 'ls # ; curl localhost'])
+      expect(curlsLoopback(c), c).toBe(false)
+  })
+  it('curl 이 아닌 프로그램 · 글에만 든 주소 · 변수로 만든 주소는 보지 않는다 (그 줄은 전처럼 판정한다)', () => {
+    for (const c of ['grep -rn "curl localhost:5174" docs', "echo 'curl -s localhost:5174/api' >> notes.md", "node -e \"fetch('http://127.0.0.1:5174/api')\"", 'wget -qO- localhost:5174/api', 'curl "$BASE/api"', 'curl "http://localhost:$PORT/api"', 'git commit -m "curl localhost:5174/api 를 지움"', 'python3 run.py --url http://localhost:5174'])
+      expect(curlsLoopback(c), c).toBe(false)
   })
 })
