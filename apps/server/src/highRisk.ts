@@ -8,6 +8,7 @@
  * - 사용자의 허락은 app_merge의 허락 카드다(agentPolicy.ts → riskAsk): 크리티컬이라 중앙의 chat_answer가 거절되고, 「늘」이 없다.
  */
 import path from 'node:path'
+import { z } from 'zod'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -55,6 +56,8 @@ export const highRiskFiles = (files: readonly string[], areas: readonly RiskArea
 export interface MergeRisk { number: number; head: string; files: string[]; unread?: true }
 
 type Gh = (dir: string, args: string[]) => Promise<string>
+/** gh pr view --json title,headRefOid,changedFiles (모양이 다르면 던진다: 합치지 않는다) */
+const PrHead = z.object({ title: z.string(), headRefOid: z.string().min(1), changedFiles: z.number().optional() })
 
 /**
  * 합치는 순간의 PR: 제목 · 끝 커밋과, 고위험이면 그 까닭. 끝 커밋을 먼저 읽고 파일 목록을 읽는다: 합치기는 그 커밋일 때만 되므로(--match-head-commit)
@@ -62,7 +65,7 @@ type Gh = (dir: string, args: string[]) => Promise<string>
  * 읽지 못했거나(오류 · 모양이 다름) 읽은 수가 PR의 바뀐 파일 수와 다르면 고위험으로 본다
  */
 export async function prRisk(gh: Gh, dir: string, number: number, areas: readonly RiskArea[]): Promise<{ title: string; head: string; risk?: MergeRisk }> {
-  const v = JSON.parse(await gh(dir, ['pr', 'view', String(number), '--json', 'title,headRefOid,changedFiles'])) as { title: string; headRefOid: string; changedFiles?: number }
+  const v = PrHead.parse(JSON.parse(await gh(dir, ['pr', 'view', String(number), '--json', 'title,headRefOid,changedFiles'])))
   const names: string[] = []
   let unread = typeof v.changedFiles !== 'number'
   try {
@@ -77,7 +80,9 @@ export async function prRisk(gh: Gh, dir: string, number: number, areas: readonl
     if (rows !== v.changedFiles) unread = true
   } catch { unread = true }
   const files = highRiskFiles(names, areas)
-  return { title: v.title, head: v.headRefOid, ...((unread || files.length) && { risk: { number, head: v.headRefOid, files, ...(unread && { unread: true as const }) } }) }
+  if (!unread && !files.length) return { title: v.title, head: v.headRefOid }
+  const risk: MergeRisk = unread ? { number, head: v.headRefOid, files, unread: true } : { number, head: v.headRefOid, files }
+  return { title: v.title, head: v.headRefOid, risk }
 }
 
 /** 걸린 파일을 한 줄로 (많으면 줄인다) */
