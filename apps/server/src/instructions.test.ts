@@ -9,7 +9,7 @@ import { makeRepo, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
 // 대화 종류별 설정 (12/1): 처음 값과 이 컴퓨터의 격리 칸 (보기만)
-const REST = { per: DEFAULT_AGENT_PREFS, review: 'off', kinds: DEFAULT_AGENT_SETTINGS.kinds, isolation: isolationHere() }
+const REST = { chatCap: expect.any(Number), per: DEFAULT_AGENT_PREFS, review: 'off', kinds: DEFAULT_AGENT_SETTINGS.kinds, isolation: isolationHere() }
 
 /** 지시 처리 설정을 고른 앱과 그 연구의 기록 경로 */
 async function setup(name: string, mode: 'manual' | 'instant' | 'daily', ask: AskRunner) {
@@ -33,7 +33,7 @@ describe('설정 › 에이전트: 지시 처리', () => {
     expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { per: { codex: { role: 'review' } }, review: 'edits' } })).json()).toMatchObject({ per: { codex: { trust: 'ask', role: 'review' } }, review: 'edits' })
     await a.close()
     const b = buildApp({ configDir: dir })
-    expect((await b.inject({ method: 'GET', url: '/api/settings/agents' })).json()).toEqual({ instructions: 'daily', questions: 'manual', at: '21:00', feedback: 'manual', merge: 'green', minutes: 30, helper: 0, per: { ...DEFAULT_AGENT_PREFS, codex: { trust: 'ask', role: 'review' } }, review: 'edits', kinds: DEFAULT_AGENT_SETTINGS.kinds, isolation: isolationHere() })
+    expect((await b.inject({ method: 'GET', url: '/api/settings/agents' })).json()).toEqual({ instructions: 'daily', questions: 'manual', at: '21:00', feedback: 'manual', merge: 'green', minutes: 30, helper: 0, per: { ...DEFAULT_AGENT_PREFS, codex: { trust: 'ask', role: 'review' } }, review: 'edits', kinds: DEFAULT_AGENT_SETTINGS.kinds, isolation: isolationHere(), chatCap: expect.any(Number) })
     await b.close()
   })
 

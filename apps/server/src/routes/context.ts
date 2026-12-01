@@ -40,6 +40,8 @@ export interface RouteContext {
   account: GithubAccount
   /** 에이전트 대화 (registerAgentChats가 채운다). 기록의 질문 · 지시가 그 기록의 대화로 간다 */
   agentChats?: AgentChats
+  /** 앱이 컴퓨터 크기로 정한 동시 실행 수 (registerAgentChats가 채운다, 설정 화면의 「자동 (지금 N)」, 12/2) */
+  chatCap?: number
   /** 에이전트 대화가 바뀔 때마다 (routes/agentEdits.ts가 채운다: 의견을 받은 대화의 차례가 끝났는지 본다, 12/1) */
   chatChanged?: (chat: { id: string }) => void
   /** 이 앱을 고치는 앱 고치기 대화의 작업 사본 폴더 (registerAgentChats가 채운다. 버전 알림 routes/appVersion.ts가 읽는다) */

@@ -75,8 +75,36 @@ export interface AgentSettings {
   review: ReviewMode
   /** 대화 종류마다 새 대화의 시작 권한 · 모델 · 노력 (12/1, agent-kinds.ts). 서버 값 (서버와 맞춘 맥은 서버에 적힘) */
   kinds: KindPrefs
+  /** 앱이 정하는 값 (12/2, 결정 8 C): 동시 실행 수 · 자동 압축 기준. 없으면 앱이 정함. 서버 값 (서버와 맞춘 맥은 서버에 적힘) */
+  limits?: AgentLimits
   /** 이 맥의 값 (서버로 보내지 않는다) */
   sync?: ServerSync
+}
+
+/**
+ * 앱이 정하는 값 (12/2, 시안 「에이전트 설정 탭 넷」 3절, 결정 8 C 「앱이 정하는 값도 고칠 수 있게」).
+ * chats = 동시에 도는 대화 수 (앱이 컴퓨터 크기로 정한 상한보다 낮추기만, 서버 appMemory.ts chatCap). compact = 자동 압축 창 (토큰, Claude Code의 CLAUDE_CODE_AUTO_COMPACT_WINDOW)
+ */
+export interface AgentLimits { chats?: number; compact?: number }
+/** 동시 실행 수로 고를 수 있는 가장 큰 값 (서버 appMemory.ts CHAT_MAX와 같다) */
+export const CHAT_PICK_MAX = 8
+/** 자동 압축 창: 고를 수 있는 값과 처음 값 (11/23 사용자 결정 20만). 10만보다 작으면 Claude Code가 받지 않는다 */
+export const COMPACT_WINDOWS = [100_000, 150_000, 200_000, 300_000, 500_000] as const
+export const COMPACT_WINDOW = 200_000
+/** Claude Code는 응답 몫(약 2만)과 여유(약 1.3만)를 남기고 줄인다: 12만일 때 8.7만에서 줄었다 (11/23 대화 기록). 화면의 「요약하는 선」은 창에서 이만큼 뺀 값 */
+export const COMPACT_RESERVE = 33_000
+/** 창 크기 → 실제로 요약하는 맥락 크기 (모델의 창이 더 작으면 그 창에서) */
+export const compactAtOf = (window: number, model?: number): number => Math.min(model ?? window, window) - COMPACT_RESERVE
+
+/** 바꾸기 몸의 limits: 칸이 null이면 지워 앱이 정하게, 없으면 지금 값을 둔다 */
+function normalizeLimits(raw: unknown, base: AgentLimits | undefined): AgentLimits | undefined {
+  const src: { chats?: unknown; compact?: unknown } = raw && typeof raw === 'object' ? raw : {}
+  const out: AgentLimits = { ...base }
+  if (src.chats === null) delete out.chats
+  else if (typeof src.chats === 'number' && Number.isInteger(src.chats) && src.chats >= 1 && src.chats <= CHAT_PICK_MAX) out.chats = src.chats
+  if (src.compact === null) delete out.compact
+  else { const w = COMPACT_WINDOWS.find((x) => x === src.compact); if (w) out.compact = w }
+  return Object.keys(out).length ? out : undefined
 }
 
 /** Claude는 자동(11/30 사용자 "스레드 기본 처리 권한은 자동으로", 그 전에는 편집 자동 수락), Codex · Gemini는 수동 (계획은 Claude만). 자동 허용은 권한 이름의 기본값. 설정 › 에이전트에서 저장한 값은 그대로 둔다 */
@@ -108,6 +136,7 @@ export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): A
     // 대화 종류별 (12/1): 옛 설정(칸 없음)을 읽을 때는 모든 종류가 옛 Claude 시작 권한을 따른다 (넓어지는 대화가 없게)
     // 저장된 kinds가 있으면 빈 바탕에서 읽는다(지운 칸을 처음 값으로 되살리지 않게, 12/1 검토). 옮기기 처음 값은 kinds 키가 아예 없을 때만
     kinds: normalizeKinds(src.kinds, current?.kinds ?? (src.kinds && typeof src.kinds === 'object' ? emptyKinds : defaultKinds)(normalizePrefs(src.per, DEFAULT_AGENT_PREFS)['claude-code'].trust)),
+    ...((v) => v && { limits: v })(normalizeLimits(src.limits, base.limits)),
     ...((v) => v && { sync: v })(has(SERVER_SYNCS, src.sync) ? src.sync : base.sync),
   }
 }

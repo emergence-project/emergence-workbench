@@ -225,6 +225,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         mode,
         model: c.model,
         effort: c.effort,
+        ...((w) => w && { compactWindow: w })(this.deps.settings?.().limits?.compact),
         sessionId: c.sessionId,
         cwd: p.repo,
         extraDirs: app ? [] : this.deps.extraDirs(),

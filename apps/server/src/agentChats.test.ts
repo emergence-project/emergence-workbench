@@ -210,6 +210,10 @@ describe('SDK 메시지', () => {
     // 토큰(캐시 포함)과 마지막 요청의 맥락 크기 · 맥락 창
     expect(eventsOf({ type: 'result', subtype: 'success', is_error: false, usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 }, modelUsage: { 'claude-opus-5-5': { contextWindow: 200_000 } } }, 3_000))
       .toEqual([{ type: 'result', ok: true, tokens: { in: 130, out: 5 }, context: { used: 3_000, window: 200_000, compactAt: 167_000 } }])
+    // 설정에서 고른 자동 압축 창 (12/2): 1M 모델은 그 창에서, 모델의 창이 더 작으면 모델의 창에서 요약하는 선
+    const big = { type: 'result', subtype: 'success', is_error: false, usage: { input_tokens: 1, output_tokens: 1 }, modelUsage: { m: { contextWindow: 1_000_000 } } }
+    expect(eventsOf(big, 9, 500_000)[0]).toMatchObject({ context: { compactAt: 467_000 } })
+    expect(eventsOf({ ...big, modelUsage: { m: { contextWindow: 200_000 } } }, 9, 500_000)[0]).toMatchObject({ context: { compactAt: 167_000 } })
   })
   it('모델 목록: 이름 · 실제 id · 받는 생각 깊이, 계약에 맞지 않는 id · 깊이는 뺀다', () => {
     expect(choicesOf([
@@ -413,6 +417,23 @@ describe('대화 API', () => {
     await settle(b2.id, 'stopped')
     expect((await app.inject({ method: 'DELETE', url: `/api/agent-chats/${a.id}` })).statusCode).toBe(200)
     expect((await app.inject({ method: 'GET', url: `/api/agent-chats/${a.id}` })).statusCode).toBe(404)
+  })
+
+  it('앱이 정하는 값 (12/2): 동시 실행 수는 앱이 정한 상한보다 낮추기만, 지우면 다시 자동', async () => {
+    const s = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { chats: 1 } } })).json()
+    expect(s).toMatchObject({ limits: { chats: 1 }, chatCap: 3 })
+    expect((await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().limit).toBe(1)
+    const a = await create({ text: 'wait', mode: 'edit' })
+    await settle(a.id, 'running')
+    const b = await create({ text: '요약' })
+    await settle(b.id, 'queued')
+    // 상한보다 큰 값은 받지만 상한을 넘지 않는다
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { chats: 8 } } })
+    expect((await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().limit).toBe(3)
+    const back = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { chats: null } } })).json()
+    expect(back.limits).toBeUndefined()
+    await app.inject({ method: 'POST', url: `/api/agent-chats/${a.id}/stop` })
+    await settle(b.id)
   })
 
   it('줄 선 대화를 멈추면 자리가 비지 않았으니 다음 줄 선 대화는 그대로 기다린다', async () => {

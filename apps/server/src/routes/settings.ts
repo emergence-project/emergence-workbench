@@ -104,10 +104,16 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
    * 돌려주는 수 = 이번 변경으로 좁아지는 열린 대화 수
    */
   const narrowOpen = (prev: typeof registry.agents): number => ctx.agentChats?.syncTrust(prev) ?? 0
+  /** 이 컴퓨터가 크기로 정한 동시 실행 수 (대화가 없는 앱이면 없음) */
+  const capHere = (): { chatCap?: number } => ((n) => n ? { chatCap: n } : {})(ctx.chatCap)
+  const capFrom = (raw: unknown): { chatCap: number } | undefined => {
+    const v = raw && typeof raw === 'object' && 'chatCap' in raw ? raw.chatCap : undefined
+    return typeof v === 'number' && Number.isInteger(v) && v > 0 ? { chatCap: v } : undefined
+  }
   const fromServer = async (lang?: string, counted?: { n: number }): Promise<C.AgentSettings> => {
     const local = registry.agents
     const cfg = remoteServer(opts)
-    if (!cfg) return { ...local, isolation: isolationHere() }
+    if (!cfg) return { ...local, ...capHere(), isolation: isolationHere() }
     const server = serverName(cfg)
     try {
       const raw = await askServer(cfg, '/api/settings/agents', { lang }, relayFetch)
@@ -115,8 +121,10 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       // 대화 종류별 값은 서버의 것만 (옛 서버라 칸이 없으면 그 서버의 에이전트 값에서 옮긴 값: 이 맥 값을 서버 값처럼 보이지 않게). 격리도 대화가 도는 서버의 것
       // per · review도 이 맥 값을 바탕으로 깔지 않고 서버의 것만 (서버가 비운 자동 허용에 이 맥 값이 끼지 않게)
       const fresh = normalizeAgentSettings(raw)
-      const theirs = { per: fresh.per, review: fresh.review, kinds: fresh.kinds }
+      const theirs = { per: fresh.per, review: fresh.review, kinds: fresh.kinds, ...(fresh.limits && { limits: fresh.limits }) }
       const isolation = isolationFrom(raw) ?? isolationHere()
+      // 앱이 정한 동시 실행 수도 대화가 도는 쪽의 것: 맞춘 맥은 서버의 값 (옛 서버라 없으면 이 맥 값)
+      const cap = local.sync === 'on' ? capFrom(raw) ?? capHere() : capHere()
       // 서버와 맞춘 맥(12/1)은 시작 권한 · 자동 허용 · 하는 일 · 자동 검토 · 대화 종류별 값도 서버의 값을 보인다. 맞추지 않았으면 이 맥 값과 함께 서버 값(theirs)을 보낸다.
       // 맞춘 맥은 받은 서버 값을 이 맥 설정에도 그대로 적어 둔다 (12/1 재검토): 「이 맥」에서 도는 대화도 같은 값으로 시작하고, 서버에 닿지 않으면 마지막으로 맞춘 값이 남는다
       if (local.sync === 'on' && !sameShared(local, theirs)) {
@@ -125,13 +133,13 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
         const n = narrowOpen(local)
         if (counted) counted.n += n
       }
-      return { ...registry.agents, ...pickFeedback(got), ...(local.sync === 'on' && theirs), isolation, place: { server, theirs } }
+      return { ...registry.agents, ...pickFeedback(got), ...(local.sync === 'on' && theirs), ...cap, isolation, place: { server, theirs } }
     } catch (e) {
-      return { ...local, isolation: isolationHere(), place: { server, error: unreachable(server, e) } }
+      return { ...local, ...capHere(), isolation: isolationHere(), place: { server, error: unreachable(server, e) } }
     }
   }
   app.get('/api/settings/agents', replies(C.AgentSettings), async (req): Promise<C.AgentSettings> =>
-    req.headers[DEVICE_KEY_HEADER] !== undefined ? { ...registry.agents, isolation: isolationHere() } : fromServer(langOf(req.headers['x-rw-lang'])))
+    req.headers[DEVICE_KEY_HEADER] !== undefined ? { ...registry.agents, ...capHere(), isolation: isolationHere() } : fromServer(langOf(req.headers['x-rw-lang'])))
   app.put('/api/settings/agents', replies(C.AgentSettings), async (req): Promise<C.AgentSettings> => {
     const body = parseBody(C.AgentSettingsBody, req.body)
     // 에이전트가 자기 시작 권한을 넓히지 못하게 (12/1 검토): MCP 입구가 붙이는 x-rw-agent가 있으면 권한 칸(per · kinds)은 바꾸지 않는다
@@ -160,7 +168,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     if (saved.feedback === 'instant' && was !== 'instant') ctx.feedbackSaved?.()
     // 시작 권한이 좁아졌으면 열린 대화도 따라 좁힌다 (쉬는 대화는 바로, 도는 대화는 다음 차례부터)
     const narrowed = narrowOpen(prev)
-    return { ...registry.agents, isolation: isolationHere(), ...(narrowed && { narrowed }) }
+    return { ...registry.agents, ...capHere(), isolation: isolationHere(), ...(narrowed && { narrowed }) }
   })
 
 

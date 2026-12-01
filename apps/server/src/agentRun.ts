@@ -24,6 +24,8 @@ export interface RunInput {
   write: ChatWrite
   /** 앱 고치기 대화: 그 대화 id (앱 MCP에 app_submit · app_checks를 붙이고, 파일 고치기 도구와 명령을 연다). central = 중앙 대화 (chat_* 도구). chat = 중앙이 아닌 대화의 id (central_help로 중앙에게 중재를 청한다, 11/19) */
   appChat?: string; central?: boolean; chat?: string
+  /** 자동 압축 창 (토큰, 설정 › 앱이 정하는 값, 12/2). 없으면 앱의 처음 값 (agentRunner.ts AUTO_COMPACT_WINDOW) */
+  compactWindow?: number
   /** 에이전트 프로세스에 더할 환경 변수 (앱 고치기 대화: 화면 그림 포트 등) */
   env?: Record<string, string>
   /** 자동 요약 뒤 맥락에 다시 붙일 과제 · 결정 (agentAnchor.ts). 요약이 끝날 때 불러 그때의 대화 파일에서 만든다. 없으면 붙이지 않는다 */

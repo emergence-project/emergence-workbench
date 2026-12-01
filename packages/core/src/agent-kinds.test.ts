@@ -33,6 +33,18 @@ describe('대화 종류', () => {
   })
 })
 
+describe('앱이 정하는 값 (limits, 12/2)', () => {
+  it('고를 수 있는 값만 남기고, null은 지워 앱이 정하게, 없는 칸은 지금 값', () => {
+    const s = normalizeAgentSettings({ limits: { chats: 2, compact: 300_000 } })
+    expect(s.limits).toEqual({ chats: 2, compact: 300_000 })
+    expect(normalizeAgentSettings({ limits: { compact: null } }, s).limits).toEqual({ chats: 2 })
+    expect(normalizeAgentSettings({ limits: { chats: null, compact: null } }, s).limits).toBeUndefined()
+    expect(normalizeAgentSettings({ limits: { chats: 0, compact: 123 } }).limits).toBeUndefined()
+    expect(normalizeAgentSettings({ limits: { chats: 9 } }).limits).toBeUndefined()
+    expect(normalizeAgentSettings({}, s).limits).toEqual(s.limits)
+  })
+})
+
 describe('대화 종류별 설정 (kinds)', () => {
   it('옛 설정은 기본 줄이 옛 Claude 시작 권한, 바꾸면 줄 · 칸만', () => {
     const s = normalizeAgentSettings({ per: { 'claude-code': { trust: 'edit' } } })
