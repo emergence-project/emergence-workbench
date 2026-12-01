@@ -33,7 +33,7 @@ export function ServerSyncNote({ s, save }: { s: AgentSettings; save(p: AgentSet
         : s.sync === 'on' ? t(`시작 권한 · 자동 허용 · 하는 일 · 자동 검토는 서버(${place.server})의 값입니다. 여기서 고치면 서버에 적힙니다.`, `Starting permission, Allow without asking, Role and Automatic review are the server's (${place.server}). Changes here are saved on the server.`)
         : t(`${HERE.ko}의 값입니다. 서버(${place.server})에서 도는 대화는 서버의 값을 씁니다.`, `These are the values of ${HERE.en}. Conversations running on the server (${place.server}) use the server's.`)}
     </p>
-    {ask && <div className="set-rows" data-ui="서버와 맞추기 묻기">
+    {ask && <div className="set-rows ap-sync-ask" data-ui="서버와 맞추기 묻기">
       <div className="set-row">
         <div>
           <div className="set-name">{t('서버와 설정이 다릅니다', 'Differs from the server')}</div>

@@ -26,4 +26,5 @@
 .ac-review-past .ac-review-list { margin-top: var(--sp-1); font-size: var(--fs-xs); }
 
 /* 서버와 설정이 다를 때 묻는 줄의 버튼 셋 (12/1): 좁으면 아래로 접힌다 */
-.ap-sync-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: flex-end; }
+.ap-sync-acts { display: flex; flex: none; flex-wrap: wrap; gap: var(--sp-2); justify-content: flex-end; }
+.ap-sync-ask { margin-bottom: var(--sp-3); }
