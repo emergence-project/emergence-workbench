@@ -8,8 +8,6 @@ import { t } from './i18n'
  * - 노트: 진술을 얻는 작업. 상태가 있다. 진술의 proofs가 어느 노트(폴더 이름)가 그 진술을 증명하는지 적는다
  * - 개념: 공부한 배경 (아직 없음)
  */
-export type NoteRef = { k: 'statement'; id: string } | { k: 'derivation'; id: string }
-
 export const KIND_LABEL: Record<string, string> = {
   axiom: t('공리', 'Axiom'), definition: t('정의', 'Definition'), lemma: t('보조정리', 'Lemma'), proposition: t('명제', 'Proposition'), corollary: t('따름정리', 'Corollary'), theorem: t('정리', 'Theorem'), statement: t('진술', 'Statement'),
 }

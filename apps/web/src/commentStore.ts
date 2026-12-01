@@ -4,7 +4,7 @@ import { commentsApi, type CommentFile, type CommentKind, type CommentState, typ
 import type { Tab } from './Workspace'
 import { openRight } from './noteScreen'
 import { t } from './i18n'
-import { qk, queryClient } from './queries'
+import { queryClient } from './queries'
 
 /**
  * PDF 코멘트·질문 (구조 제안 §4·§6). 대상마다 workbench/comments/<대상>.md.

@@ -9,7 +9,7 @@ import { t } from './i18n.js'
 import { readMockups, readReplies, readRevisions } from './feedbackMockups.js'
 import { unconfirmedAnswerError } from './feedbackGate.js'
 import { agentTurns, asksUser, stamp as coreStamp, withCentralAsk } from '@rw/core'
-import { FEEDBACK_KINDS, FEEDBACK_STATES, FEEDBACK_VERDICTS, type FeedbackComment, type FeedbackEntry, type FeedbackItem as FeedbackListItem, type FeedbackKind, type FeedbackMiss, type FeedbackPickableKind, type FeedbackPublished as PublishResult, type FeedbackReview, type FeedbackState, type FeedbackStatus, type FeedbackVerdict, type FeedbackVerdictEntry } from '@rw/core/contract/feedback'
+import { FEEDBACK_KINDS, FEEDBACK_STATES, FEEDBACK_VERDICTS, type FeedbackComment, type FeedbackEntry, type FeedbackItem as FeedbackListItem, type FeedbackKind, type FeedbackMiss, type FeedbackPickableKind, type FeedbackReview, type FeedbackState, type FeedbackStatus, type FeedbackVerdict, type FeedbackVerdictEntry } from '@rw/core/contract/feedback'
 export { publishFeedback, unpublishedFeedback, changedEntries, PublishError, feedbackAccount, adoptLocalFeedback } from './feedbackPublish.js'
 
 /**

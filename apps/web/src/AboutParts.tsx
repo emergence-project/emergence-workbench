@@ -7,7 +7,6 @@ import { lang, t } from './i18n'
 import { Icon } from './icons'
 import { AgentLogo } from './agentLogos'
 import { ProofMark, StatusDot } from './StatusDot'
-import { go, href } from './router'
 import * as portingGuides from './about/reference/porting-guides'
 
 export const INTRO_SUB = t('연구와 지식 활동을 여러 사람과 여러 에이전트가 함께 하는 작업대입니다.', 'A workbench where several people and several agents do research and other knowledge work together.')

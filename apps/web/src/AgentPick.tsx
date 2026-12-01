@@ -1,7 +1,7 @@
 // 에이전트 대화의 에이전트 · 모델 고르기 (AgentChats.tsx에서 나눔, 10/30 "Codex · Gemini 연결", 시안 https://claude.ai/artifact/3NBbEmtfj3LYnw4J2ypr4u)
 // 대화를 시작할 때 Claude · Codex · Gemini 중 하나를 고르고, 시작한 대화는 그 에이전트로 고정한다 (세션이 에이전트마다 따로라서)
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { convKindOf, kindStart, kindVia, type ConvKind, type KindChat } from '@rw/core'
 import type { AgentSettings } from '@rw/core/contract/settings'
 import { agentChatsApi, api, APP_RID, CLAUDE_START_MODEL, type AccountRole, type AgentKind, type ChatEffort, type ChatModel, type ClaudeAccounts, type ModelChoice, type NewChatBody } from './api'

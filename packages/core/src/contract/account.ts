@@ -1,5 +1,5 @@
 /**
- * 계정 API의 계약 (앱 안의 GitHub 로그인, 서버 routes/account.ts · githubAccount.ts, 화면 api/account.ts · AccountSettings.tsx).
+ * 계정 API의 계약 (앱 안의 GitHub 로그인, 서버 routes/account.ts · githubAccount.ts, 화면 api/account.ts · AccountPage.tsx).
  */
 import { z } from 'zod'
 

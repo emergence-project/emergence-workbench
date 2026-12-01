@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  appendJournalEntry, parseBlock, parseInline, parseJournal, parseMemo, setTodoDone, memoTableCells, editJournalEntry, updateBlockMeta,
-  type BlockMeta, type MemoBlock, type MetaPatch,
-} from './index.js'
+import { appendJournalEntry, parseBlock, parseInline, parseJournal, parseMemo, setTodoDone, memoTableCells, editJournalEntry, updateBlockMeta, type MemoBlock, type MetaPatch } from './index.js'
 
 const sample = [
   '% ---',

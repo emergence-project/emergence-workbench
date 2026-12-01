@@ -1,4 +1,3 @@
-import { t } from './i18n.js'
 import { frontMatterLines } from '@rw/core'
 
 // ── 문단 나누기와 비교 ─────────────────────────────────────────────

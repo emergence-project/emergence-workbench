@@ -3,7 +3,7 @@
 // 대화에는 그 자리에 작은 「과정 n」 한 줄만 남고, 누르면 로그의 그 줄로 간다(세부 패널이 없는 좁은 자리에서는 그 자리에서 펼친다).
 // 로그 줄의 번호를 누르면 대화의 그 자리로 돌아간다
 import { useState } from 'react'
-import type { Chat, ChatItem } from './api'
+import type { ChatItem } from './api'
 import { t } from './i18n'
 import { MemoText } from './memo'
 

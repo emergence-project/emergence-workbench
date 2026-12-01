@@ -6,7 +6,7 @@ import { locale, t } from './i18n'
  * 블록 하나의 편집 탭과 결과 PDF 탭이 함께 보는 상태. 두 탭은 서로 다른 칸에 있을 수 있다.
  * - 편집 탭이 컴파일하면 PDF 탭이 새 PDF를 그린다 (pdfVersion)
  * - 편집기 커서 줄에 맞는 PDF 위치를 PDF 탭이 표시한다 (highlight)
- * - PDF를 누르면 편집 탭이 그 원고 줄로 간다 (handlers.pick). 편집 탭이 닫혀 있으면 PDF 탭이 블록을 연다
+ * - PDF를 누르면 편집 탭이 그 원고 줄로 간다 (reveal)
  */
 export interface BlockSession {
   pdfVersion: number | null
@@ -20,14 +20,9 @@ export interface BlockSession {
   /** 보조 노트 결과 PDF가 지금 노트의 것인지 (stale = 노트를 PDF 뒤에 고침) */
   blockPdf?: { hasPdf: boolean; pdfAt?: string; stale: boolean }
 }
-export interface BlockHandlers {
-  pick?(page: number, x: number, y: number, text: string): void
-  compile?(): void
-}
 
 const EMPTY: BlockSession = { pdfVersion: null, highlight: [], compiling: false, result: null }
 const sessions = new Map<string, BlockSession>()
-const handlers = new Map<string, BlockHandlers>()
 const listeners = new Set<() => void>()
 
 export const sessionKey = (rid: string, bid: string) => `${rid}/${bid}`
@@ -43,13 +38,6 @@ const subscribe = (l: () => void) => { listeners.add(l); return () => { listener
 export function useSession(key: string): BlockSession {
   return useSyncExternalStore(subscribe, () => getSession(key))
 }
-
-/** 편집 탭이 열려 있는 동안 등록한다. 돌려주는 함수로 해제 */
-export function registerHandlers(key: string, h: BlockHandlers): () => void {
-  handlers.set(key, h)
-  return () => { if (handlers.get(key) === h) handlers.delete(key) }
-}
-export function handlersOf(key: string): BlockHandlers { return handlers.get(key) ?? {} }
 
 export type PartSaveState = 'saved' | 'dirty' | 'editing' | 'saving' | 'conflict' | 'error'
 

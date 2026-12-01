@@ -41,8 +41,6 @@ export function footnoteEnd(t: string, open: number): number {
 /** 숨긴 메모 <!-- … -->를 뺀다. 메모만 있는 줄은 줄째로 (문단이 끊기지 않게) */
 export const stripHtmlComments = (s: string) => s.replace(/^[ \t]*<!--[\s\S]*?-->[ \t]*(?:\n|$)/gm, '').replace(/<!--[\s\S]*?-->/g, '')
 
-const MATH_ENV = /\\begin\{(?:align|aligned|equation|gather|multline|eqnarray|split|cases|array|matrix|pmatrix|bmatrix)\*?\}/
-
 /** 표시 수식 $$…$$: 바깥 환경이 이미 있으면 그대로, 아니면 \[ … \] */
 function displayMath(tex: string): string {
   const t = tex.trim()
@@ -344,14 +342,4 @@ export const MD_PREAMBLE = [
   '\\makeatother',
   '\\providecommand{\\href}[2]{#2}',
   '\\providecommand{\\url}[1]{\\texttt{#1}}',
-].join('\n')
-
-/** 본문 안에서만 넣을 수 있을 때 (보조 노트 컴파일: 머리는 workbench/preamble.tex) — 없는 것만 대신 정의한다 */
-export const MD_BODY_PRELUDE = [
-  '\\makeatletter',
-  '\\@ifundefined{proof}{\\newenvironment{proof}{\\par\\noindent\\textit{Proof.}\\ }{\\hfill$\\square$\\par}}{}',
-  '\\makeatother',
-  '\\providecommand{\\href}[2]{#2}',
-  '\\providecommand{\\url}[1]{\\texttt{#1}}',
-  '\\providecommand{\\includegraphics}[2][]{\\fbox{\\texttt{#2}}}',
 ].join('\n')

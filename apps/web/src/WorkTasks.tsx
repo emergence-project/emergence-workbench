@@ -14,10 +14,7 @@ import { useTaskScan } from './projectQueries'
 import { qk } from './queries'
 import { go } from './router'
 import { StatusDot } from './StatusDot'
-import {
-  agentName, agentPrompt, briefCounts, cardAsks, cardConclusion, judgeFace, judgeOrder, needsJudgment, TASK_DOT, TASK_GROUPS, TASK_STATE_LABEL, taskLine, taskTiming, weekItems,
-  type WeekItem, type WeekMark,
-} from './taskView'
+import { agentName, agentPrompt, briefCounts, cardAsks, cardConclusion, judgeFace, needsJudgment, TASK_DOT, TASK_STATE_LABEL, taskTiming, weekItems, type WeekItem, type WeekMark } from './taskView'
 import { t } from './i18n'
 import { MarkIcon } from './marks'
 import { draftMap } from './unsent'

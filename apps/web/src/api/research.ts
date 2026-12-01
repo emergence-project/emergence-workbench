@@ -1,12 +1,7 @@
 // ---------- 프로젝트 (연구 저장소 하나: 요약·진술·원고·카드·자료·일지) ----------
 import type { RecordTurns } from '@rw/core/contract/comments'
-import type { JournalEntry, MetaPatch } from '@rw/core'
-import type {
-  AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult, CompileResult, CreatedNote, InfoBody, InfoSaved,
-  JournalEdited, JournalEntryReply, JournalList, MainNoteCandidates, ManuscriptCompileResult, ManuscriptInfo, ManuscriptList, ManuscriptSpot, ManuscriptView, MaterialFile,
-  MaterialList, MaterialUploaded, NoteMetaBody, Ok, RepoFile, RepoTree, PartDoc, PdfBoxes, ProfileBody, ProjectInfo, ProjectIssues, RepoReply, ResearchList, ResearchListItem, ResearchOrder,
-  ResearchSummary, RestoredNote, Saved, StatementDoc, SyncReply, SyncUpdated, TopicList, TrashedNote, TrashList,
-} from '@rw/core/contract/research'
+import type { JournalEntry } from '@rw/core'
+import type { AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult, CreatedNote, InfoBody, InfoSaved, JournalEdited, JournalEntryReply, JournalList, MainNoteCandidates, ManuscriptCompileResult, ManuscriptInfo, ManuscriptList, ManuscriptSpot, ManuscriptView, MaterialFile, MaterialList, MaterialUploaded, NoteMetaBody, Ok, RepoFile, RepoTree, PartDoc, PdfBoxes, ProfileBody, ProjectInfo, ProjectIssues, RepoReply, ResearchList, ResearchListItem, ResearchOrder, ResearchSummary, RestoredNote, Saved, StatementDoc, SyncReply, SyncUpdated, TopicList, TrashedNote, TrashList } from '@rw/core/contract/research'
 import type { RecordsPublished } from '@rw/core/contract/feedback'
 import { choiceParams, type ExportChoice } from './noteExport'
 import { ConflictError, enc, json, req, send } from './http'

@@ -9,7 +9,7 @@ import { shortLabel } from './notes'
 import { LOOSE_NOTES_LABEL, NO_KIND_LABEL, NOTE_KIND_LABEL, noteKindChoices } from './noteKinds'
 import { HistoryButton, NoteHistorySide, setNoteHistory, useNoteHistory } from './NoteHistory'
 import { PluginInfoSections } from './plugins'
-import { headWriterOf, setInfoEditing, setInfoLeave, toggleInfoEditing, useInfoEditing, useInfoTools, useInfoToolsOwner, useRecordsWide, useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
+import { setInfoEditing, setInfoLeave, toggleInfoEditing, useInfoEditing, useInfoTools, useInfoToolsOwner, useRecordsWide, useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { go, type Route } from './router'
 import { StatusDot } from './StatusDot'
 import { SuggestionReviewPane, useReviewItems } from './ReviewPane'
@@ -166,10 +166,9 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
   /** 고치는 중의 설명 글. null이면 고치지 않는 중 */
   const [desc, setDesc] = useState<string | null>(null)
   useEffect(() => setDesc(editing ? written : null), [editing, row.file]) // eslint-disable-line react-hooks/exhaustive-deps
-  /** 머리말 고치기. 노트 화면이 열려 있으면 그 화면이 맡는다(고치던 본문을 먼저 저장하고 편집기에 반영). 됐으면 true */
+  /** 머리말 고치기. 됐으면 true */
   const patch = (p: NoteHeadPatch, message: string): Promise<boolean> => {
-    const writer = headWriterOf(rid, row.file)
-    return (writer ? writer(p) : notesApi(rid).setHead(row.file, p, row.hash)).then(() => { onChanged(); onSaved(message); return true })
+    return notesApi(rid).setHead(row.file, p, row.hash).then(() => { onChanged(); onSaved(message); return true })
       .catch((e: Error) => { onSaved(e instanceof ConflictError ? t('다른 곳에서 노트 정보가 바뀌어 고치지 않았습니다. 다시 해 주세요.', 'The note info changed elsewhere, so nothing was changed. Try again.') : e.message); return false })
   }
   const descOk = desc === null || lengthOf(desc) <= LIMITS.description

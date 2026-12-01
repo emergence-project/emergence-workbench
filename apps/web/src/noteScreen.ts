@@ -1,5 +1,4 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import type { NoteHeadPatch } from './api'
 import { store } from './store'
 import { t } from './i18n'
 
@@ -96,9 +95,6 @@ export function openRight(m: RightMode) {
   setRightMode(m)
   window.dispatchEvent(new CustomEvent(OPEN_RIGHT))
 }
-/** 오른쪽 사이드바를 닫아 달라 (App.tsx가 듣는다. 소개 머리줄의 시계처럼 화면 안 단추가 사이드바를 끌 때) */
-export const CLOSE_RIGHT = 'rw:close-right'
-export const closeRight = () => window.dispatchEvent(new CustomEvent(CLOSE_RIGHT))
 
 // ---------- 절 목차 ----------
 
@@ -189,19 +185,3 @@ const slot = tiny<HTMLElement | null>(null)
 export const setRightSlot = (el: HTMLElement | null) => slot.set(el)
 export const useRightSlot = () => useSyncExternalStore(slot.subscribe, slot.get)
 
-// ---------- 오른쪽 사이드바의 머리말 고치기 ----------
-
-/**
- * 열린 보조 노트 화면이 오른쪽 사이드바의 머리말 고치기(성격 · 주제 · 설명 · ★)를 맡는 자리.
- * 사이드바가 파일을 바로 고치면 열린 편집기는 그것을 바깥에서 바뀐 것으로 보고 저장을 멈춘다(충돌).
- * 그래서 노트 화면이 고치던 본문을 먼저 저장하고, 고친 뒤의 파일을 편집기에 반영한다.
- */
-export type HeadWriter = (patch: NoteHeadPatch) => Promise<void>
-const headWriters = new Map<string, HeadWriter>()
-const headKey = (rid: string, file: string) => `${rid}\n${file}`
-export function registerHeadWriter(rid: string, file: string, fn: HeadWriter): () => void {
-  const k = headKey(rid, file)
-  headWriters.set(k, fn)
-  return () => { if (headWriters.get(k) === fn) headWriters.delete(k) }
-}
-export const headWriterOf = (rid: string, file: string) => headWriters.get(headKey(rid, file))

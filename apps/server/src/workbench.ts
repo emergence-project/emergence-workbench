@@ -6,7 +6,7 @@ import {
 } from '@rw/core'
 import YAML from 'yaml'
 import { fileCache } from './readCache.js'
-import { hashOf, isInside, isOutside, localDate, writeAtomic, writeIfMissing } from './fsutil.js'
+import { isInside, isOutside, localDate, writeAtomic, writeIfMissing } from './fsutil.js'
 import { t } from './i18n.js'
 
 export interface ResearchInfo {

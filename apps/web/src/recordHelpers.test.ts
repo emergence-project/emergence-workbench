@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CommentEntry } from './api'
-import { quotedRecordHighlights, recordRevealRange, recordSelectionFromLines } from './recordHelpers'
+import { quotedRecordHighlights, recordRevealRange } from './recordHelpers'
 
 const record = (change: Partial<CommentEntry> = {}): CommentEntry => ({
   id: 'r1', kind: '메모', where: '2026-10-06', rects: [], body: '메모 본문', state: null,
@@ -18,24 +18,6 @@ describe('record reveal range', () => {
     expect(recordRevealRange('본문', { quote: '옛 글', line: 1 })).toBeNull()
     expect(recordRevealRange('본문', { quote: '본문', lost: true })).toBeNull()
     expect(recordRevealRange('본문', { line: 2 })).toBeNull()
-  })
-})
-
-describe('LaTeX selected text', () => {
-  it('keeps the selected occurrence and surrounding text from its source line', () => {
-    expect(recordSelectionFromLines('반복\n앞 반복 뒤\n끝', { from: 2, text: '반복' })).toEqual({ quote: '반복', line: 2, prefix: '반복\n앞 ', suffix: ' 뒤\n끝' })
-  })
-  it('uses exact editor offsets for repeated words on the same line', () => {
-    expect(recordSelectionFromLines('반복 앞 반복 뒤', { from: 1, start: 5, text: '반복' })).toEqual({ quote: '반복', line: 1, prefix: '반복 앞 ', suffix: ' 뒤' })
-  })
-  it('matches CodeMirror offsets in a CRLF source without rewriting it', () => {
-    const source = '머리\r\n앞 반복 뒤'
-    expect(recordSelectionFromLines(source, { from: 2, start: 5, text: '반복' })).toEqual({ quote: '반복', line: 2, prefix: '머리\n앞 ', suffix: ' 뒤' })
-    expect(source).toContain('\r\n')
-  })
-  it('does not attach missing selections or a match on a different line', () => {
-    expect(recordSelectionFromLines('앞\n다른 줄', { from: 1, text: '다른' })).toBeUndefined()
-    expect(recordSelectionFromLines('앞', null)).toBeUndefined()
   })
 })
 

@@ -17,9 +17,6 @@ export function contractOf(v: unknown): number {
   return typeof n === 'number' && Number.isInteger(n) && n >= 1 ? n : 1
 }
 
-/** 두 쪽이 같은 계약인가 (모르는 쪽은 1) */
-export const sameContract = (a: unknown, b: unknown): boolean => contractOf(a) === contractOf(b)
-
 /** 계약이 다를 때 어느 쪽을 업데이트해야 하나: 번호가 낮은 쪽 */
 export type ContractGap = { here: number; server: number; older: 'here' | 'server' }
 export function contractGap(here: unknown, server: unknown): ContractGap | null {

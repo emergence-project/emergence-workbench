@@ -144,12 +144,6 @@ type View = 'list' | 'cards'
 /** 첫 화면에서 목록으로: 고른 논문을 오른쪽 칸에 연 채로 (목록이 처음 그릴 때 한 번 가져간다) */
 let pendingPick: string | null = null
 export function showPaper(key: string) { pendingPick = key; go({ page: 'shelf', list: true }) }
-/** 첫 화면 "최근 더한 논문" 제목: 목록을 더한 순서(최근 것부터)로. 표에서는 그 열을 보이게 한다 */
-export function showRecentPapers() {
-  store.set(SORT_KEY, { col: 'added', dir: -1 })
-  go({ page: 'shelf', list: true })
-}
-
 // ---------- 화면 ----------
 
 export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSaved }: { filter?: PaperFilter; open?: string; rightOpen?: boolean; onSaved(m: string): void }) {

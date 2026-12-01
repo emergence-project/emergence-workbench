@@ -6,12 +6,10 @@ import type { JournalEntry } from '@rw/core'
 import { describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
 import { hashOf } from './fsutil.js'
-import * as comments from './comments.js'
 import { COMPILE_STOPPED, judgeCompile } from './latex.js'
 import { pathKeyOf } from './manuscript.js'
 import { app, hasLatex, makeRepo, R, repo, tmp, useSampleApp } from './testkit.js'
 import { watchWorkbench, type WorkbenchEvent } from './watcher.js'
-import { Workbench, WorkbenchError } from './workbench.js'
 
 useSampleApp()
 

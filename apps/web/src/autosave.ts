@@ -77,17 +77,6 @@ function hookUnload() {
 /** 저장하지 않은 고침이 있는 편집기가 있는지 (테스트용) */
 export const anyPending = () => [...live].some((a) => a.pending)
 
-/** Manual editors share close protection without changing their save policy. */
-export function useSaveGuard(guard: SaveGuard): void {
-  const group = useContext(AutosaveContext)
-  useEffect(() => {
-    live.add(guard)
-    hookUnload()
-    const unregister = group?.register(guard)
-    return () => { unregister?.(); live.delete(guard) }
-  }, [guard, group])
-}
-
 export class Autosaver {
   /** 편집기의 지금 글 */
   text = ''

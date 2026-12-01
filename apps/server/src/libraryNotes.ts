@@ -2,7 +2,7 @@ import type { LibraryKind, LibraryNote, StudyNote } from '@rw/core/contract/libr
 import fs from 'node:fs'
 import { fileCache } from './readCache.js'
 import path from 'node:path'
-import { parseBlock, parseList, stripFrontMatter } from '@rw/core'
+import { parseBlock, stripFrontMatter } from '@rw/core'
 import { hashOf, localDate, writeAtomic, isInside } from './fsutil.js'
 import { WorkbenchError, assertRealInside, type SaveResult } from './workbench.js'
 import { conceptMdExists, createConceptMd, EMPTY_NOTE, listConceptMd, splitFrontmatter } from './conceptNotes.js'
@@ -144,12 +144,6 @@ export function createPaper(lib: string | undefined, e: { key: string; title?: s
   fs.mkdirSync(path.dirname(file), { recursive: true })
   writeAtomic(file, `---\n${YAML.stringify(fields).trimEnd()}\n---\n# ${title}\n\n${PAPER_TEMPLATE}`)
   return { id: e.key, created: true }
-}
-
-/** 작업노트 머리말의 concepts: [...] */
-export function conceptsOf(content: string): string[] {
-  const v = parseBlock(content).meta.extra.concepts
-  return v ? parseList(v) : []
 }
 
 // ---------- Study (Obsidian vault, 읽기만) ----------

@@ -48,9 +48,6 @@ export const feedbackCalls = {
 
 // ---------- 기록 올리기 (피드백·코멘트를 GitHub에) ----------
 
-/** 이 맥에서 남긴 기록만 GitHub에 올린다. 작업 트리는 바꾸지 않는다 (서버 pathsync.ts). 피드백 올리기는 files 없이 */
-export type RecordsPublishResult = FeedbackPublished | RecordsPublished
-
 export const records = {
   /** 아직 GitHub에 없는 피드백 파일 (원격은 확인하지 않음) */
   feedbackUnpublished: () => req('/api/feedback/unpublished').then((r) => json<UnpublishedFiles>(r)),

@@ -9,7 +9,7 @@ import { writeLinkedTodoFiles, type LinkedTodoFileChange } from './linkedTodoWri
 import type { AskRunner } from './ask.js'
 import { classifyPrompt, parseClassification } from './classify.js'
 import type { z } from 'zod'
-import { RECORD_AUTHOR_RE, type CommentAnswer, type CommentEntry, type CommentFile, type CommentKind, type NewCommentBody, type NoteHighlight, type PendingQuestion, type RecordFile as RecordGroup } from '@rw/core/contract/comments'
+import { RECORD_AUTHOR_RE, type CommentEntry, type CommentFile, type CommentKind, type NewCommentBody } from '@rw/core/contract/comments'
 import { t } from './i18n.js'
 export { COMMENTS_DIR, COMMENT_KINDS, isAgentKind, isUserTurnRecord, hasNewAnswer, lastAnsweringAgent, commentsFile, parseComments, commentSourceFile, readComments, listComments, listRecords, pendingQuestions, userReplies, unsortedRecords, userTurnRecords } from './commentsRead.js'
 import { COMMENT_KINDS, isAgentKind, HEAD_RE, STATE_RE, META_RE, SOURCE_RE, commentsFile, parseComments, reanchor, readComments } from './commentsRead.js'

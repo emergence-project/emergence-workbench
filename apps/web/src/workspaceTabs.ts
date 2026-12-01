@@ -1,6 +1,5 @@
 import type { Route } from './router'
 import type { AutosaveGroup } from './autosave'
-import { t } from './i18n'
 
 export type Tab =
   | { k: 'overview' } | { k: 'log' } | { k: 'map' } | { k: 'todo' } | { k: 'records' } | { k: 'info' } | { k: 'agents' } | { k: 'status' } | { k: 'changes' } | { k: 'repo' } | { k: 'files' } | { k: 'notes' } | { k: 'concepts' } | { k: 'papers' } | { k: 'edits' } | { k: 'problems' }

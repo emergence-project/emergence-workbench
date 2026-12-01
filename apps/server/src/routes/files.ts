@@ -6,7 +6,7 @@ import * as C from '@rw/core/contract/research'
 import { parseBody, replies } from '../contract.js'
 import { contentTypeOf, openWithSystem } from '../materials.js'
 import { findRepoFile, listRepoTree, readRepoText, repoRelative } from '../repoFiles.js'
-import { WorkbenchError, assertRealInside } from '../workbench.js'
+import { assertRealInside } from '../workbench.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
 

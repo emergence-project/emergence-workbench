@@ -10,7 +10,6 @@ import { t } from './i18n'
  * 표에서는 갈래 · 상태 · 결론을 제목 있는 칸 셋으로 나눈다(11/13 코멘트).
  */
 export type AnswerKind = '구현' | '사실' | '계획' | '진행 상황'
-export const ANSWER_KINDS: AnswerKind[] = ['구현', '사실', '계획', '진행 상황']
 
 const KIND_OF: Partial<Record<FeedbackState, AnswerKind>> = { 반영: '구현', 답변: '사실', 동의: '계획', '확인 필요': '계획', 보류: '계획', 나중에: '계획', 거절: '계획' }
 
