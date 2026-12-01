@@ -337,6 +337,26 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: withAsks(body.chat) } : body })
       })
     }
+    if (name.includes('agent-feedback-card') && central) {
+      // 피드백 카드 (12/1): 중앙이 feedback_add로 남기려는 글이 카드로 떠 있는 것처럼(done은 올린 것 하나 · 올리지 않은 것 하나) 중앙 대화 응답만 바꾼다
+      await page.goto('about:blank') // 앞 화면과 같은 주소라 새 문서로 열어야 대화를 다시 받는다 (고치던 글도 비운다)
+      const at = new Date().toISOString(), en = options.lang === 'en'
+      const fb = en
+        ? { kind: '수정', target: 'Settings › Agents › Accounts', text: 'Changing the account per conversation kind leaves open conversations on the old account. Apply it to open conversations too, or show on that row which ones run on another account.' }
+        : { kind: '수정', target: '설정 › 에이전트 › 계정', text: '대화 종류별 계정을 바꿔도 이미 열린 대화는 옛 계정으로 돈다. 열린 대화에도 적용하거나, 다른 계정으로 도는 대화를 그 줄에 보일 것.' }
+      const other = en ? { kind: '제안', target: 'Home › Calendar', text: 'Show paper deadlines on the calendar.' } : { kind: '제안', target: '홈 › 한 일 달력', text: '달력에 논문 마감도 보이면 좋겠다.' }
+      const doneShot = name.endsWith('-done')
+      const cards = doneShot
+        ? [{ kind: 'feedback', at, id: 'shot-fb-1', fb, answer: 'filed', answeredAt: at, key: `2026-12-01 12:23 ${fb.target}` }, { kind: 'feedback', at, id: 'shot-fb-2', fb: other, answer: 'dropped', answeredAt: at }]
+        : [{ kind: 'feedback', at, id: 'shot-fb-1', fb }]
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(central)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, ...(!doneShot && { asks: true, waiting: { kind: 'question', text: `${en ? 'File as feedback?' : '피드백으로 올릴까요?'} · ${fb.target} · ${fb.text}` } }), items: [...body.chat.items, ...cards] } } : body })
+      })
+    }
     if (name === 'agent-central-ask' && central) {
       // 작업 현황의 허락 답하기 (12/1): 하위 대화 둘이 허락 카드에서 멈춘 것처럼 중앙 상태(/api/agent-central)와 그 두 대화의 응답만 바꾼다
       await page.goto('about:blank') // 앞 화면과 같은 주소라 새 문서로 열어야 다시 받는다
@@ -454,6 +474,8 @@ try {
     }
     // 지식 지도는 점 모양 그림을 늦게 읽어 다시 그린다 (WebGL)
     if (name.includes('knowledge-map')) await page.waitForTimeout(1200)
+    // 답한 피드백 카드의 접힌 줄은 대화 끝에 있다: 둘 다 보이게 끝까지 내린다
+    if (name === 'agent-feedback-card-done') await page.locator('[data-ui="피드백 카드"]').last().scrollIntoViewIfNeeded().catch(() => {})
     if (name === 'note-select') await page.locator('.note-ask p').filter({ visible: true }).first().click({ clickCount: 3, timeout: 10_000 }).catch(() => problems.push(`${name}: 본문 글을 고르지 못함`))
     const uiSel = ui && (/^[[.]/.test(ui) ? ui : `[data-ui="${ui}"]`)
     if (uiSel) await page.locator(uiSel).filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${uiSel} 없음`))
@@ -551,7 +573,7 @@ try {
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
-    if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long' || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }

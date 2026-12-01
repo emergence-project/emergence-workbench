@@ -15,7 +15,8 @@ import path from 'node:path'
 import { CENTRAL_RID, DEBATE_DEFAULT, RoomState as RoomStateSchema, VerdictEntry as VerdictEntrySchema, type AgentKind, type VerdictEntry, type Chat, type ChatItem, type ChatMessageBody, type CentralState, type DebateSeat, type RoomMember, type RoomPerm, type RoomRules, type RoomState } from '@rw/core/contract/agentChats'
 import { clip, LIVE, type AgentChatsDeps, type Stored } from './agentChats.js'
 import { readOnlyAsk } from './agentReviewers.js'
-import { CentralChats } from './agentCentral.js'
+import type { CentralChats } from './agentCentral.js'
+import { FeedbackCardChats } from './agentFeedbackCardChats.js'
 import type { CentralMemoDeps } from './agentTidy.js'
 import { ROOM_NAME, routeOf, verdictOf } from '@rw/core'
 import { z } from 'zod'
@@ -65,7 +66,7 @@ export function memberPrompt(c: Pick<Stored, 'items'>, me: RoomMember, host: Age
   ].join('\n')
 }
 
-export class RoomChats extends CentralChats {
+export class RoomChats extends FeedbackCardChats {
   protected saved: Saved
   protected readonly asking = new Map<AgentKind, number>()
   /** 방 사람이 답하는 중이면 중앙 새로 시작을 미룬다: 답이 보관한 옛 중앙에 붙어 사라질 수 있다 (11/30 검토) */

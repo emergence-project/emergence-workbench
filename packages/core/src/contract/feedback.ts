@@ -43,7 +43,7 @@ export const FeedbackEntry = z.object({
   source: source.optional(),
   /**
    * 누가 남겼는지: central = 중앙 대화가 사용자의 말로 남김 (MCP feedback_add, 11/30). 원문 정보 줄 `- 남긴 이: 중앙 대화`.
-   * 서버가 중앙 대화의 길(POST /agent-central/feedback)에서만 적고, 요청 글 속 같은 줄은 글로 남는다. 없으면 사용자가 직접 남김
+   * 서버가 사용자가 피드백 카드에서 「올리기」를 누른 길(POST /agent-chats/:id/feedback-card, 12/1)에서만 적고, 요청 글 속 같은 줄은 글로 남는다. 없으면 사용자가 직접 남김
    */
   by: z.enum(['central']).optional(),
   /** 보낸 사람이 지금 쓰는 이름 (같은 앱 번호의 가장 최근 폴더 이름). source와 같으면 비운다 */
@@ -208,11 +208,6 @@ export const NewFeedbackBody = z.object({
   theme: z.string().optional(),
   image: z.string().optional(),
 })
-/**
- * 중앙 대화가 사용자의 말로 피드백 하나를 남긴다 (MCP feedback_add, 11/30 사용자 결정): POST /agent-central/feedback/add.
- * 서버가 그 항목에 「남긴 이: 중앙 대화」를 적고 사용자 확인으로 시작한다. 그림 · 화면 정보는 받지 않는다
- */
-export const CentralFeedbackBody = z.object({ kind: z.enum(FEEDBACK_PICKABLE_KINDS), target: z.string(), text: z.string() })
 /** 남긴 피드백 고치기(text) · 지우기(text: null) */
 export const EditFeedbackBody = z.object({ date: z.string(), time: z.string(), target: z.string(), n: z.number().optional(), text: z.string().nullable(), kind: z.enum(FEEDBACK_PICKABLE_KINDS).optional() })
 /** 승인·반려·진행·중단·논의 (verdict: null이면 마지막 것을 취소) */

@@ -436,6 +436,55 @@ try {
     await page.goto(new URL(`#/agent/${id}`, base).href)
     assert.equal(await (await open()).inputValue(), '버튼을 왼쪽으로', 'The mockup instruction draft was lost after visiting another screen')
   })
+  // 피드백 카드 (12/1 「올리기 전에 그 대화에서 카드로 묻기」): 「수정하기」로 고치던 글은 다른 화면에 다녀와도 남고, 남아 있는 동안 저절로 하는 새로 고침을 미루며,
+  // 「올리기」는 고친 유형 · 위치 · 본문 그대로 보낸다. 카드를 여는 것만으로는 피드백에 아무것도 생기지 않는다
+  await caseOf('feedback-card-edit-draft-survives-leaving', async (page) => {
+    const count = async () => (await (await api.get('/api/feedback/all')).json()).entries.length
+    const before = await count()
+    const central = (await (await api.post('/api/agent-central/messages', { data: { text: '피드백 카드 사례' } })).json()).chat.id
+    await eventually(async () => (await (await api.get(`/api/agent-chats/${central}`)).json()).chat.state === 'idle', 'The sandbox central conversation did not finish')
+    const card = (await (await api.post('/api/agent-central/feedback/add', { data: { kind: '수정', target: '설정 › 에이전트 › 계정', text: '처음 글' } })).json()).card
+    assert(card, 'The central feedback tool did not open a card')
+    try {
+      assert.equal(await count(), before, 'Opening the card wrote a feedback item before the user answered')
+      const app = await appStatus(page)
+      const first = page.waitForResponse((r) => r.url().includes('/api/app/status'))
+      await page.goto(new URL(`#/agent/${central}`, base).href)
+      await first
+      await page.locator('[data-ui="피드백 수정하기 버튼"]').click()
+      const text = page.locator('[data-ui="피드백 카드 본문"]')
+      await text.fill('고친 글')
+      await page.locator('[data-ui="피드백 카드"]').getByRole('radio', { name: '질문', exact: true }).click()
+      // 다른 화면에 가 있는 동안: 서버가 새 버전으로 다시 켜져도 이 창은 고치던 글 때문에 저절로 새로 고치지 않는다
+      await page.goto(new URL('#/settings', base).href)
+      await page.locator('[data-ui="앱 업데이트"]').waitFor()
+      await app.hide()
+      await app.restart('eeeeeee5')
+      await eventually(async () => !(await app.same()) || await page.locator('[data-ui="새 버전 버튼"]').count() > 0, 'The restarted status was not read')
+      await delay(300)
+      assert.equal(await app.same(), true, 'The window reloaded itself over an edited feedback card')
+      await page.goto(new URL(`#/agent/${central}`, base).href)
+      assert.equal(await text.inputValue(), '고친 글', 'The edited feedback card text was lost after visiting another screen')
+      assert.equal(await page.locator('[data-ui="피드백 카드"]').getByRole('radio', { name: '질문', exact: true }).getAttribute('aria-checked'), 'true', 'The edited kind was lost after visiting another screen')
+      const sent = await catchWrites(page)
+      await page.locator('[data-ui="고친 피드백 올리기"]').click()
+      await eventually(() => sent.some((w) => w.path.endsWith('/feedback-card')), 'Filing the edited card did not call the card route')
+      assert.deepEqual(sent.find((w) => w.path.endsWith('/feedback-card')).body, { card, answer: 'file', edit: { kind: '질문', target: '설정 › 에이전트 › 계정', text: '고친 글' } })
+      // 보내기가 실패했다: 고치던 글과 카드는 그대로 남는다
+      await delay(200)
+      assert.equal(await text.inputValue(), '고친 글', 'The edited text was lost when filing failed')
+      assert.equal(await count(), before, 'A feedback item appeared although the user\'s press never reached the server')
+      // 다른 창에서 그 카드에 답했다(올리지 않기): 이 창의 카드는 접히고, 남은 초안이 저절로 하는 새로 고침을 더는 붙들지 않는다
+      await api.post(`/api/agent-chats/${central}/feedback-card`, { data: { card, answer: 'drop' } })
+      await eventually(async () => await text.count() === 0, 'The card answered in another window stayed open here')
+      await app.hide()
+      await app.swap('fffffff6')
+      await eventually(async () => !(await app.same()), 'A draft of an already answered card still held the reload')
+    } finally {
+      // 뒤 검사(알림 배너)가 답할 카드를 보지 않게 닫아 둔다 (올리지 않기)
+      await api.post(`/api/agent-chats/${central}/feedback-card`, { data: { card, answer: 'drop' } })
+    }
+  })
   // 작업 현황에서 하위 대화의 허락에 바로 답하기 (12/1): 줄 아래 카드의 답은 그 대화의 카드와 같은 길(그 대화의 /answer, 그 물음 id)로 가고,
   // 카드가 그려지며 초점을 가져가지 않아 누르지 않은 키(Enter · 1)로는 답이 가지 않는다.
   // 예제 대화(허락 카드에서 멈춘 것)를 중앙의 하위 대화인 것처럼 작업 현황에 올린다: 중앙 상태와 대화 응답만 바꾸고, view를 고친 뒤 서버 알림을 흉내 내 다시 받게 한다

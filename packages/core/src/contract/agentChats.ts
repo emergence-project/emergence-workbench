@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { FEEDBACK_MISSES } from '../feedback-lessons.js'
 import { FEEDBACK_VERDICTS } from './feedback.js'
 export * from './agentChatsItems.js'
-import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, Todo, ROOM_VERDICTS, ChatItem, DebateSeat, Debate, ChatRow, Chat, OtherApp, ChatList, ModelChoice, ChatModels, ChatAgents, ChatExtras, ChatOne, ChatDeleted, WorkState } from './agentChatsItems.js'
+import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, Todo, ROOM_VERDICTS, ChatItem, DebateSeat, Debate, ChatRow, Chat, OtherApp, ChatList, ModelChoice, ChatModels, ChatAgents, ChatExtras, ChatOne, ChatDeleted, WorkState, FeedbackCardText } from './agentChatsItems.js'
 // ---------- 요청 ----------
 
 /** 붙여 넣은 그림 (base64, 한 장 5MB까지). name은 파일 이름으로 보낸 지시의 칩에 보인다 */
@@ -42,6 +42,20 @@ export const ReviewBody = z.object({ by: z.array(z.enum(REVIEWERS)).min(1).max(R
 export const ForgetBody = z.object({ label: z.string().min(1) }).strict()
 /** note = 거절하며 할 말(에이전트에게 그대로 간다), mode = 계획을 승인하며 이어 갈 맡기는 정도(ask · edit), choice = 시안 카드에서 고른 안의 번호 */
 export const AskAnswerBody = z.object({ ask: z.string().min(1), answer: z.enum(ASK_ANSWERS), note: z.string().trim().max(4000).optional(), mode: z.enum(CHAT_MODES).optional(), choice: z.number().int().min(0).max(9).optional() }).strict()
+/**
+ * 피드백 카드 (12/1 사용자 결정, 서버 agentFeedbackCard.ts).
+ * POST /agent-central/feedback/add (중앙의 feedback_add): 피드백 파일에 쓰지 않고 중앙 대화에 카드를 연다. card = 카드 id, chat = 중앙 대화 id
+ * POST /agent-chats/:id/feedback-card (화면만): 사용자가 카드에 답한다. file = 올리기(edit가 있으면 고친 글 그대로), drop = 올리지 않기
+ */
+export const FeedbackCardAskBody = z.object({ kind: FeedbackCardText.shape.kind, target: z.string(), text: z.string() })
+export const FeedbackCardAsked = z.object({ card: z.string(), chat: z.string() }).strict()
+export const FeedbackCardAnswerBody = z.object({
+  card: z.string().min(1),
+  answer: z.enum(['file', 'drop']),
+  edit: z.object({ kind: FeedbackCardText.shape.kind, target: z.string().trim().min(1).max(200), text: z.string().trim().min(1).max(4000) }).strict().optional(),
+}).strict()
+export type FeedbackCardAsked = z.infer<typeof FeedbackCardAsked>
+export type FeedbackCardAnswerBody = z.infer<typeof FeedbackCardAnswerBody>
 /**
  * POST /agent-chats/:id/mockup: 대화가 시안 카드를 연다 (mockup_ask, 11/30 사용자 결정 「시안 승인은 사용자만」).
  * mockups = 작업 폴더 mockups/ 안의 시안 (이름 · 경로, 확장자는 있어도 없어도), options = 고를 안의 이름 (없거나 하나면 「진행」 한 버튼), q = 물음

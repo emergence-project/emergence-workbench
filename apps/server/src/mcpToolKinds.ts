@@ -13,7 +13,7 @@ import { SERVER_PLUGINS } from './plugins/index.js'
  * - changes_since: 변경사항의 기준 시각만 옮긴다
  * - app_submit · app_merge · feedback_answer: 앱 고치기 대화의 도구 (judgeApp이 따로 판정한다)
  * - mockup_ask: 앱 고치기 대화가 시안 카드를 열고 사용자의 답을 기다린다 (파일을 고치지 않는다, 11/30)
- * - feedback_add: 중앙 대화가 사용자의 말로 앱 피드백 한 항목을 남긴다 (피드백 파일, 연구 파일이 아님, 11/30. 「중앙 대화가 남김」 표시가 붙는다)
+ * - feedback_add: 중앙 대화가 사용자의 말로 앱 피드백 한 항목을 남기려 한다 (11/30). 12/1부터 파일에 쓰지 않고 중앙 대화에 카드를 연다: 사용자가 카드에서 올리기를 눌러야 적힌다 (agentFeedbackCard.ts)
  * - repos_tidy · repos_pull: 중앙 대화의 정리 도구 (합쳐진 작업 사본 치우기 · main 받기, 12/1). 서버가 확인하고 대신 한다(centralTidy.ts): 연구 파일을 고치지 않는다
  * - 나머지: 중앙 대화가 대화를 열고 맡기고 정리하는 도구 (judgeCentral), central_help는 중앙에 묻기
  */
