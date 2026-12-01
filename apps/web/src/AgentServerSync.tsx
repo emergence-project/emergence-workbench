@@ -1,10 +1,13 @@
-// 서버를 쓰는 맥의 설정 › 에이전트 › 권한 (12/1 사용자 결정 「다르면 맞추자고 묻고, 통일을 권함」, 시안 E8eUvtr1hE7hxxUf9vXzQz 3절):
+// 서버를 쓰는 맥의 설정 › 에이전트 (12/1 사용자 결정 「다르면 맞추자고 묻고, 통일을 권함」, 시안 E8eUvtr1hE7hxxUf9vXzQz 3절):
 // 대화는 서버에서 돌아 서버의 시작 권한 · 자동 허용 · 하는 일 · 자동 검토를 쓴다. 이 맥 값이 서버와 다르면 한 번 묻고(서버 값으로 맞추기 · 이 맥 값을 서버에 · 따로 두기),
-// 맞춘 뒤에는 이 화면이 서버 값을 보이고 고치면 서버에 적힌다. 따로 두어도 「서버와 맞춤」 스위치로 언제든 맞춘다
+// 맞춘 뒤에는 화면이 서버 값을 보이고 고치면 서버에 적힌다. 따로 두어도 「서버와 맞춤」 스위치로 언제든 맞춘다.
+// 묻는 줄과 스위치는 대화 기본 설정 › 대화 종류별 설정 맨 위의 서버 띠에, 권한과 자동화 범위에는 누구의 값인지 한 줄만 (12/1 시안 「에이전트 설정 탭 넷」)
 import { AGENT_PREF_KINDS, type AgentPrefKind } from '@rw/core'
 import type { AgentSettings, AgentSettingsBody } from '@rw/core/contract/settings'
+import type { ReactNode } from 'react'
 import { AGENT_NAME } from './AgentPick'
 import { t, HERE } from './i18n'
+import { href } from './router'
 import { SetRow, Switch } from './SetRow'
 
 type Theirs = NonNullable<NonNullable<AgentSettings['place']>['theirs']>
@@ -21,19 +24,50 @@ export const pushBody = (s: AgentSettings): AgentSettingsBody => ({
   per: Object.fromEntries(AGENT_PREF_KINDS.map((k) => [k, { trust: s.per[k].trust, role: s.per[k].role, auto: s.per[k].auto ?? null }])),
 })
 
-/** 머리줄 아래 한 줄 + (다르고 아직 묻지 않았으면) 묻는 줄. 서버로 정한 컴퓨터가 없으면 아무것도 없다 */
-export function ServerSyncNote({ s, save }: { s: AgentSettings; save(p: AgentSettingsBody): void }) {
+/** 지금 보이는 값이 누구의 것인지 한 줄 (서버로 정한 컴퓨터가 없으면 아무것도 없다). children = 끝에 붙는 링크 */
+export function ServerSyncLine({ s, children }: { s: AgentSettings; children?: ReactNode }) {
   const place = s.place
   if (!place) return null
-  const diff = place.theirs ? differences(s, place.theirs) : []
-  const ask = !place.error && s.sync === undefined && diff.length > 0
-  return (<>
+  return (
     <p className={place.error && s.sync === 'on' ? 'error-text' : 'set-desc'} data-ui="권한 서버">
       {place.error && s.sync === 'on' ? place.error
         : s.sync === 'on' ? t(`시작 권한 · 자동 허용 · 하는 일 · 자동 검토는 서버(${place.server})의 값입니다. 여기서 고치면 서버에 적힙니다.`, `Starting permission, Allow without asking, Role and Automatic review are the server's (${place.server}). Changes here are saved on the server.`)
         : t(`${HERE.ko}의 값입니다. 서버(${place.server})에서 도는 대화는 서버의 값을 씁니다.`, `These are the values of ${HERE.en}. Conversations running on the server (${place.server}) use the server's.`)}
+      {children}
     </p>
-    {ask && <div className="set-rows ap-sync-ask" data-ui="서버와 맞추기 묻기">
+  )
+}
+
+/**
+ * 대화 기본 설정 › 대화 종류별 설정 맨 위의 서버 띠 (12/1 시안 「에이전트 설정 탭 넷」 2절): 누구의 값인지 · 기기 관리 링크 · 「서버와 맞춤」 스위치,
+ * 다르고 아직 묻지 않았으면 그 아래 묻는 줄. 서버로 정한 컴퓨터가 없으면 아무것도 없다
+ */
+export function ServerBand({ s, save }: { s: AgentSettings; save(p: AgentSettingsBody): void }) {
+  const place = s.place
+  if (!place) return null
+  const on = s.sync === 'on'
+  return (<>
+    <div className="set-rows ag-band" data-ui="서버 띠">
+      {/* 대화 종류별 계정은 늘 서버에 적힌다. 「서버와 맞춤」이 가르는 것은 권한과 자동화 범위의 값 (이 PR에서는 값 모양을 바꾸지 않음) */}
+      <SetRow ui="서버와 맞춤" name={t(`서버(${place.server})의 값`, `The server's (${place.server}) values`)}
+        desc={<>{place.error ? <span className="error-text">{place.error} </span>
+          : on ? t('대화가 서버에서 돕니다. 여기와 권한과 자동화 범위에서 고치면 서버에 적힙니다. ', 'Conversations run on the server. Changes here and in Permissions and automation are saved on the server. ')
+          : t(`대화 종류별 계정은 서버에 적힙니다. 권한과 자동화 범위는 ${HERE.ko}의 값이고, 켜면 서버 값으로 맞춥니다(권함). `, `Accounts per kind are saved on the server. Permissions and automation are ${HERE.en}'s values; turn on to match the server (recommended). `)}
+          <a className="a" href={href({ page: 'settings', part: 'devices' })}>{t('기기 관리 ›', 'Devices ›')}</a></>}>
+        <Switch on={on} text={t('서버와 맞춤', 'Match the server')} label={t('서버와 맞춤', 'Match the server')} disabled={!!place.error} onChange={(v) => save({ sync: v ? 'on' : 'off' })} />
+      </SetRow>
+    </div>
+    <ServerSyncAsk s={s} save={save} />
+  </>)
+}
+
+/** 이 맥 값과 서버 값이 다르고 아직 묻지 않았으면 묻는 줄 (서버 값으로 맞추기 · 이 맥 값을 서버에 · 따로 두기) */
+function ServerSyncAsk({ s, save }: { s: AgentSettings; save(p: AgentSettingsBody): void }) {
+  const place = s.place
+  const diff = place?.theirs ? differences(s, place.theirs) : []
+  if (!place || place.error || s.sync !== undefined || !diff.length) return null
+  return (
+    <div className="set-rows ap-sync-ask" data-ui="서버와 맞추기 묻기">
       <div className="set-row">
         <div>
           <div className="set-name">{t('서버와 설정이 다릅니다', 'Differs from the server')}</div>
@@ -45,17 +79,6 @@ export function ServerSyncNote({ s, save }: { s: AgentSettings; save(p: AgentSet
           <button className="btn" onClick={() => save({ sync: 'off' })}>{t('따로 두기', 'Keep separate')}</button>
         </div>
       </div>
-    </div>}
-  </>)
-}
-
-/** 목록 맨 아래 「서버와 맞춤」 스위치 (켬 · 끔은 스위치, 11/29 결정 안 A) */
-export function ServerSyncRow({ s, save }: { s: AgentSettings; save(p: AgentSettingsBody): void }) {
-  if (!s.place) return null
-  const on = s.sync === 'on'
-  return (
-    <SetRow ui="서버와 맞춤" name={t('서버와 맞춤', 'Match the server')} desc={on ? t(`끄면 ${HERE.ko} 값은 ${HERE.ko}에서 도는 대화에만 먹습니다.`, `Off: these values apply only to conversations running on ${HERE.en}.`) : t('켜면 서버 값으로 맞춥니다(권함).', 'On: use the server\'s values (recommended).')}>
-      <Switch on={on} label={t('서버와 맞춤', 'Match the server')} disabled={!!s.place.error} onChange={(v) => save({ sync: v ? 'on' : 'off' })} />
-    </SetRow>
+    </div>
   )
 }

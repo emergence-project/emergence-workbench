@@ -1,5 +1,6 @@
-// 설정 › 에이전트 › 중앙 메모 (11/16 시안 9x2Bud4dVQyYkS6RhdnbAG §6 · §9 ⑤): 사용자가 정한 오래 갈 사실("앞으로 X는 Y로").
-// 중앙 대화가 새로 열릴 때와 메모가 바뀐 뒤에 읽는다. 중앙이 memo_write로 고치기도 하고, 사용자가 여기서 고친다. 개인 저장소가 있으면 거기 두어 두 맥이 함께 읽는다
+// 설정 › 에이전트 › 대화 기본 설정 › 중앙 (11/16 시안 9x2Bud4dVQyYkS6RhdnbAG §6 · §9 ⑤, 12/1 시안 「에이전트 설정 탭 넷」 2절):
+// 중앙 메모 = 사용자가 정한 오래 갈 사실("앞으로 X는 Y로"). 중앙 대화가 새로 열릴 때와 메모가 바뀐 뒤에 읽는다. 중앙이 memo_write로 고치기도 하고, 사용자가 여기서 고친다.
+// 개인 저장소가 있으면 거기 두어 두 맥이 함께 읽는다. 그 아래 줄은 소개 「중앙이 하는 것과 남기는 것」으로 가는 링크
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { agentChatsApi } from './api'
@@ -7,6 +8,8 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { ListArea } from './ListArea'
+import { href } from './router'
+import { SetRow } from './SetRow'
 
 /** 서버의 한도 (agentCentral.ts MEMO_MAX) */
 const MEMO_MAX = 4000
@@ -21,12 +24,15 @@ export function CentralMemoSettings({ onSaved }: { onSaved(m: string): void }) {
   })
   const m = q.data
   return (<>
-    <h3 className="set-h3">{t('중앙 메모', 'Central memo')}</h3>
-    {/* 긴 설명은 소개 › 설정 › 에이전트에 (11/29 결정 안 A) */}
-    <p className="set-desc">{m?.where === 'personal'
-      ? t('중앙이 새 대화를 열 때 읽습니다. 두 맥이 함께 씁니다.', 'Central reads it when a new conversation opens. Both Macs share it.')
-      : t('중앙이 새 대화를 열 때 읽습니다. 이 컴퓨터에만 둡니다.', 'Central reads it when a new conversation opens. It stays on this computer.')}</p>
+    <h3 className="set-h3">{t('중앙', 'Central')}</h3>
     <div className="set-rows ac-memo" data-ui="중앙 메모">
+      {/* 긴 설명은 소개 › 설정 › 에이전트에 (11/29 결정 안 A) */}
+      <div className="ac-memo-head">
+        <div className="set-name">{t('중앙 메모', 'Central memo')}</div>
+        <div className="set-desc">{m?.where === 'personal'
+          ? t('앞으로 지킬 규칙처럼 오래 갈 사실. 중앙이 새 대화를 열 때 읽고, 두 맥이 함께 씁니다.', 'Lasting facts such as rules to keep. Central reads it when a new conversation opens; both Macs share it.')
+          : t('앞으로 지킬 규칙처럼 오래 갈 사실. 중앙이 새 대화를 열 때 읽고, 이 컴퓨터에만 둡니다.', 'Lasting facts such as rules to keep. Central reads it when a new conversation opens; it stays on this computer.')}</div>
+      </div>
       {!m ? <p className="muted setup-row">{q.error?.message ?? t('읽는 중…', 'Reading…')}</p>
         : text === null
           ? <div className="ac-memo-view">
@@ -41,6 +47,9 @@ export function CentralMemoSettings({ onSaved }: { onSaved(m: string): void }) {
               <button className="btn primary" disabled={save.isPending || text === m.text} onClick={() => save.mutate(text)}>{t('저장', 'Save')}</button>
             </div>
           </div>}
+      <SetRow ui="중앙 규칙 링크" name={t('중앙이 하는 것과 남기는 것', 'What Central does and leaves to you')} desc={t('중앙이 스스로 답하는 것과 나에게 남기는 것을 소개에서 봅니다.', 'See in About what Central answers itself and what it leaves to you.')}>
+        <a className="a solo nowrap" href={href({ page: 'about', part: 'agents', anchor: 'central-rules' })}>{t('보기 ›', 'View ›')}</a>
+      </SetRow>
     </div>
   </>)
 }

@@ -60,10 +60,10 @@ export const trustOf = (c: { write: string; mode: ChatMode }): Trust => (c.write
 export const settingsOf = (v: Trust): ChatSettings => (v === 'read' ? { write: 'read' } : { write: 'notes', mode: v })
 /** ⇧⇥: 다음 맡기는 정도 */
 export const nextTrust = (v: Trust, claude = true): Trust => { const n = TRUSTS[(TRUSTS.indexOf(v) + 1) % TRUSTS.length]!; return n === 'plan' && !claude ? nextTrust(n) : n }
-export const EFFORT_NAME: Record<ChatEffort, string> = { low: t('생각 얕게', 'Think less'), medium: t('생각 보통', 'Think normally'), high: t('생각 깊게', 'Think more'), xhigh: t('생각 더 깊게', 'Think much more'), max: t('생각 가장 깊게', 'Think hardest') }
+export const EFFORT_NAME: Record<ChatEffort, string> = { low: t('노력 낮음', 'Low effort'), medium: t('노력 보통', 'Medium effort'), high: t('노력 높음', 'High effort'), xhigh: t('노력 더 높음', 'Extra-high effort'), max: t('노력 최대', 'Max effort') }
 /** 입력란 아래 줄의 짧은 이름 (좁은 패널에서도 한 줄) */
 /** Codex 모델 id 뒤의 깊이 이름 (모르는 깊이는 그대로) */
-export const effortLabel = (suffix: string) => Object.entries(EFFORT_NAME).find(([k]) => k === suffix)?.[1] ?? (suffix ? t(`생각 ${suffix}`, `Think ${suffix}`) : t('생각 기본', 'Default thinking'))
+export const effortLabel = (suffix: string) => Object.entries(EFFORT_NAME).find(([k]) => k === suffix)?.[1] ?? (suffix ? t(`노력 ${suffix}`, `Effort ${suffix}`) : t('노력 기본', 'Default effort'))
 /** 하나씩 바꿔 권한 이름의 기본값과 다를 때의 이름 */
 export const CUSTOM_NAME = t('직접 정함', 'Custom')
 /** 권한의 아이콘: 좁은 입력란에서는 이름 대신 이것만 보인다 (11/21 사용자 "아이콘을 두어 글을 생략", 한 줄로) */
@@ -505,7 +505,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
           </>}
         </PopButton>
         {thinking.length > 0 && (
-          <PopButton ui="생각 고르기" tip={t(`생각 깊이: ${thinkingNow}`, `Thinking: ${thinkingNow}`)} label={<><EffortGauge level={thinking.findIndex((o) => o.on) + 1} of={thinking.length} /><span className="ac-pop-text">{thinkingNow} ▾</span></>}>
+          <PopButton ui="생각 고르기" tip={t(`노력: ${thinkingNow}`, `Effort: ${thinkingNow}`)} label={<><EffortGauge level={thinking.findIndex((o) => o.on) + 1} of={thinking.length} /><span className="ac-pop-text">{thinkingNow} ▾</span></>}>
             {(close) => thinking.map((o) => <button key={o.key} role="menuitemradio" aria-checked={o.on} className={o.on ? 'on' : ''} onClick={() => { close(); onSettings(o.pick) }}><span className="ac-pop-check" aria-hidden>{o.on ? Icon.check : null}</span>{o.name}</button>)}
           </PopButton>
         )}

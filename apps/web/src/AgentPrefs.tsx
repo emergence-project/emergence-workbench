@@ -1,4 +1,4 @@
-// 설정 › 에이전트 › 권한의 에이전트마다 줄 (11/9 사용자 결정 "Claude가 쓰고 Codex가 검토", 시안 https://claude.ai/artifact/3rzyEjiuLgnmBvmWLJoER8 2절)
+// 설정 › 에이전트 › 권한과 자동화 범위 › 에이전트: 에이전트마다 줄 (12/1 시안 「에이전트 설정 탭 넷」으로 옮김, 모양 그대로) (11/9 사용자 결정 "Claude가 쓰고 Codex가 검토", 시안 https://claude.ai/artifact/3rzyEjiuLgnmBvmWLJoER8 2절)
 // 접은 목록: 로고 · 이름 · 계정 · "시작 권한 · 하는 일" ›. 줄을 누르면 자세히(계정 · 새 대화의 시작 권한 · 자동 허용 · 하는 일)
 // 늘 펼쳐 두지 않고 필요할 때 들어가 본다 (11/9 코멘트)
 import { AGENT_ROLES, presetAuto, type AgentPref, type AgentRole, type AgentTrust } from '@rw/core'
@@ -15,7 +15,7 @@ import { qk } from './queries'
 import { href } from './router'
 import { CopyButton } from './SetupChecklist'
 import { SetRow, Switch } from './SetRow'
-import { ServerSyncNote, ServerSyncRow } from './AgentServerSync'
+import { ServerSyncLine } from './AgentServerSync'
 
 type Kind = NonNullable<ReturnType<typeof useAgentKinds>>[number]
 const ROLE_NAME: Record<AgentRole, () => string> = { write: () => t('쓰기', 'Write'), review: () => t('검토', 'Review'), both: () => t('둘 다', 'Both') }
@@ -28,7 +28,7 @@ const trustsOf = (a: AgentKind): AgentTrust[] => (a === 'claude-code' ? ['auto',
 export const autoShown = (p: AgentPref) => p.auto ?? (p.trust === 'read' ? presetAuto('read', 'ask') : presetAuto('notes', p.trust))
 const account = (k: Kind | undefined) => [k?.email, k?.plan].filter(Boolean).join(' · ')
 
-/** 설정 › 에이전트 › 권한의 「대화를 맡는 에이전트」: 에이전트마다 한 줄, 자동 검토 */
+/** 설정 › 에이전트 › 권한과 자동화 범위의 「에이전트」: 에이전트마다 한 줄 (자동 검토는 같은 쪽 「자동으로 하는 일」로) */
 export function AgentPrefs({ onSaved }: { onSaved(message: string): void }) {
   const kinds = useAgentKinds()
   const prefs = useAgentPrefs()
@@ -43,9 +43,10 @@ export function AgentPrefs({ onSaved }: { onSaved(message: string): void }) {
   }
   const k = open && kinds?.find((x) => x.id === open)
   return (<>
-    <h3 className="set-h3">{t('대화를 맡는 에이전트', 'Agents for conversations')}</h3>
+    <h3 className="set-h3">{t('에이전트', 'Agents')}</h3>
     {err && <div className="error-text">{err}</div>}
-    {prefs && <ServerSyncNote s={prefs} save={save} />}
+    {/* 서버와 맞추기 묻는 줄 · 스위치는 대화 기본 설정의 서버 띠로 (12/1 시안 「에이전트 설정 탭 넷」), 여기는 누구의 값인지 한 줄 */}
+    {prefs && <ServerSyncLine s={prefs}>{' '}<a className="a" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('서버와 맞춤은 대화 기본 설정 ›', 'Match the server in Conversation defaults ›')}</a></ServerSyncLine>}
     {!kinds || !prefs ? <p className="muted">{failed && !prefs ? t(`설정을 읽지 못했습니다: ${failed.message}`, `Could not read the settings: ${failed.message}`) : t('읽는 중…', 'Reading…')}</p>
       : k ? <AgentDetail k={k} pref={prefs.per[k.id]} locked={locked(prefs)} onBack={() => setOpen(null)} save={(p) => save({ per: { [k.id]: p } })} onSaved={onSaved} />
       : <div className="set-rows ap-list" data-ui="대화 에이전트 묶음">
@@ -64,17 +65,12 @@ export function AgentPrefs({ onSaved }: { onSaved(message: string): void }) {
             </button>
           )
         })}
-        {/* 자동 검토 (처음 값 끔): 켜면 Claude가 파일을 고친 차례가 끝날 때 검토 카드가 붙는다. 넘기기는 늘 사용자가. 켬 · 끔이라 스위치 (11/29 결정 안 A) */}
-        <SetRow ui="자동 검토" name={t('자동 검토', 'Automatic review')} desc={t('Claude가 파일을 고친 차례마다 Codex가 검토합니다.', 'Codex reviews each Claude turn that edited files.')}>
-          <Switch on={prefs.review === 'edits'} label={t('자동 검토', 'Automatic review')} disabled={locked(prefs)} onChange={(on) => save({ review: on ? 'edits' : 'off' })} />
-        </SetRow>
-        <ServerSyncRow s={prefs} save={save} />
       </div>}
   </>)
 }
 
-/** 서버와 맞춘 맥인데 서버에 닿지 않으면 바꿀 수 없다 (보이는 값은 이 맥의 값) */
-const locked = (s: AgentSettings) => s.sync === 'on' && !!s.place?.error
+/** 서버와 맞춘 맥인데 서버에 닿지 않으면 바꿀 수 없다 (보이는 값은 이 맥의 값). 자동 검토(AgentAutoSettings.tsx)도 쓴다 */
+export const locked =(s: AgentSettings) => s.sync === 'on' && !!s.place?.error
 
 /** 한 에이전트의 자세히: 계정 · 새 대화의 시작 권한 · 자동 허용 · 하는 일 */
 function AgentDetail({ k, pref, locked, onBack, save, onSaved }: { k: Kind; pref: AgentPref; locked: boolean; onBack(): void; save(p: { trust?: AgentTrust; auto?: AgentPref['auto'] | null; role?: AgentRole }): void; onSaved(m: string): void }) {
@@ -98,7 +94,7 @@ function AgentDetail({ k, pref, locked, onBack, save, onSaved }: { k: Kind; pref
               : <span className="ag-name"><AgentLogo agent={k.id} />{k.id === 'codex' && 'ChatGPT · '}{account(k) || t('로그인됨 (계정 이름을 읽지 못함)', 'Signed in (account name not found)')}</span>}
           </div>
         </div>
-        {k.id !== 'gemini' ? <a className="a" data-ui="계정에서 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('에이전트 › 계정에서 관리 ›', 'Manage in Agents › Accounts ›')}</a>
+        {k.id !== 'gemini' ? <a className="a" data-ui="계정에서 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('에이전트 계정과 기기관리에서 관리 ›', 'Manage in Agent accounts and devices ›')}</a>
           : !k.installed && k.install ? <CopyButton text={k.install} onSaved={onSaved} /> : null}
       </div>
       <div className="set-row" data-ui="새 대화의 시작 권한">

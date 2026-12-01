@@ -440,7 +440,7 @@
           "apps/server/src/routes/recordsPublish.ts",
           "apps/server/src/routes/sync.ts",
           "apps/server/src/server.ts",
-          "apps/web/src/AgentSettings.tsx",
+          "apps/web/src/AgentAutoSettings.tsx",
           "apps/web/src/App.tsx",
           "apps/web/src/AppLinkText.tsx",
           "apps/web/src/NoticeBell.tsx",

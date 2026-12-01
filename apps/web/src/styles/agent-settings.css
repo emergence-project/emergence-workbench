@@ -1,0 +1,53 @@
+/* 설정 › 에이전트의 하위 쪽 넷 (12/1 시안 「에이전트 설정 탭 넷」): 기기별 계정 표 · 대화 종류별 계정 표 (AgentAccountTable.tsx · AgentAccountRoles.tsx),
+ * 종류 카드 · 안내 상자 (AgentAccountAdd.tsx · AiKeySettings.tsx 창), 서버 띠 · 정하는 차례 · 중앙 절 (AgentServerSync.tsx · AgentConversationSettings.tsx · CentralMemoSettings.tsx).
+ * 표 상자는 줄 카드(.set-rows)와 같은 테두리 · 모서리. 좁으면(폰 폭) 줄마다 카드로 접는다 */
+.ag-table-box { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; container-type: inline-size; }
+.ag-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.ag-table th { text-align: left; font-weight: var(--fw-strong); color: var(--text-3); font-size: var(--fs-xs); padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--line); background: var(--bg-sunken); }
+.ag-table td { padding: var(--sp-3) var(--sp-4); vertical-align: top; border-top: 1px solid var(--line); }
+.ag-table thead + tbody > tr:first-child > td { border-top: 0; }
+.ag-table .ag-name { display: inline-flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; }
+.ag-table .ag-name .tag { margin-left: var(--sp-1); }
+.ag-cell-sub { display: block; margin-top: 2px; color: var(--text-3); font-size: var(--fs-xs); }
+.ag-cell-link { display: inline-block; margin-top: var(--sp-1); font-size: var(--fs-xs); }
+.ag-device { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.ag-manage, .ag-table th.ag-manage { text-align: right; white-space: nowrap; }
+.ag-manage .setup-acts { justify-content: flex-end; }
+.ag-table tr.ag-extra > td { border-top: 0; padding-top: 0; }
+.ag-table tr.off > td { opacity: .6; }
+.ag-table tfoot td { border-top: 1px solid var(--line); }
+.ag-table .set-select { max-width: 100%; }
+.ag-accts th:nth-child(1) { width: 28%; }
+.ag-accts th:nth-child(2) { width: 34%; }
+.ag-accts th:nth-child(3) { width: 22%; }
+.ag-roles th:first-child { width: 44%; }
+@container (max-width: 560px) {
+  .ag-table thead { display: none; }
+  .ag-table tr { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line); }
+  .ag-table thead + tbody > tr:first-child { border-top: 0; }
+  .ag-table td { padding: 0; border: 0; }
+  .ag-manage, .ag-table th.ag-manage { text-align: left; }
+  .ag-manage .setup-acts { justify-content: flex-start; }
+  .ag-table tr.ag-extra { border-top: 0; padding-top: 0; }
+}
+
+/* 창 안의 종류 카드: 하나 고르기. 고른 것은 선택 표시(바탕) */
+.ag-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--sp-2); }
+.ag-kind { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.ag-kind:hover:not(:disabled) { background: var(--bg-hover); }
+.ag-kind.on { background: var(--bg-hover); border-color: var(--text-3); }
+.ag-kind:disabled { opacity: .5; cursor: default; }
+.ag-kind-desc { color: var(--text-3); font-size: var(--fs-xs); }
+.notes.ag-hint { margin: 0; background: var(--bg-sunken); color: var(--text-2); }
+
+/* 대화 기본 설정 */
+.ag-order { max-width: none; margin-bottom: var(--sp-2); }
+.ag-band { margin-bottom: var(--sp-3); }
+.ag-band .switch-field { flex: none; }
+.ag-roles + .error-text, .ag-table-box .error-text { padding: 0 var(--sp-4) var(--sp-3); }
+/* 중앙 절: 메모 머리 · 본문 · 소개 링크 줄 */
+.ac-memo-head { padding: var(--sp-3) var(--sp-4) 0; }
+.ac-memo-head + .ac-memo-view, .ac-memo-head + .ac-memo-edit { padding-top: var(--sp-2); }
+.ac-memo > .set-row { border-top: 1px solid var(--line); }
+/* 자동으로 하는 일 카드 안 앱 피드백 묶음의 서버 한 줄 */
+.ag-group-note { margin: 0; padding: var(--sp-1) var(--sp-4) 0; }

@@ -121,6 +121,8 @@ try {
     }
     // 앞 화면(노트 고치기)과 주소가 같아 편집기가 남지 않게 새로 연다
     if (name === 'figure-zoom') await page.goto('about:blank')
+    // 설정 › 에이전트 › 계정과 기기관리 (12/1): 앞 화면이 연 계정 추가 창 · 키 넣기 창이 남지 않게 새로 연다
+    if (name === 'settings-device-accounts' || name === 'settings-ai-key-dialog') await page.goto('about:blank')
     // 앱 고치기 대화는 찍기 직전에 만들어, 앞 화면에서 받아 둔 대화 목록이 남지 않게 새로 연다
     // 중앙도: 작업 현황이 앞 화면에서 받아 둔 (하위 대화 없는) 상태로 남지 않게
     if (name === 'agent-app' || name === 'agent-central') await page.goto('about:blank')
@@ -544,12 +546,12 @@ try {
       await page.locator('[data-ui="달력 메모"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' }))
         .catch(() => problems.push(`${name}: 달력 메모까지 내리지 못함`))
     }
-    // Claude 계정 (11/16)은 설정 › 에이전트 › 계정에 있다 (12/1, 그 전에는 계정 화면)
+    // 기기별 계정 표 (12/1 시안 「에이전트 설정 탭 넷」)는 설정 › 에이전트 › 계정과 기기관리 맨 위
     if (name === 'settings-claude-accounts') {
-      await page.locator('[data-ui="Claude 계정"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' }))
-        .catch(() => problems.push(`${name}: Claude 계정까지 내리지 못함`))
+      await page.locator('[data-ui="기기별 계정"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' }))
+        .catch(() => problems.push(`${name}: 기기별 계정까지 내리지 못함`))
     }
-    // 대화 종류별 계정 (11/20): 설정 › 에이전트 › 계정의 Claude · Codex 계정 아래
+    // 대화 종류별 계정 (11/20): 설정 › 에이전트 › 대화 기본 설정 (12/1)
     if (name === 'settings-agent-account-roles') {
       await page.locator('[data-ui="계정 고르기"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
         .catch(() => problems.push(`${name}: 계정 고르기까지 내리지 못함`))

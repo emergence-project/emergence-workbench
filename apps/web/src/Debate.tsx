@@ -114,8 +114,8 @@ function SeatRow({ seat, role, onPick, onRemove, disabled }: { seat: DebateSeat;
         <option value="">{t('기본 모델', 'Default model')}</option>
         {fams.map((f) => <option key={f.base} value={f.base}>{f.name}</option>)}
       </select>
-      {efforts.length > 0 ? <select className="mini-select" aria-label={t('생각 깊이', 'Thinking')} data-ui="토론 생각" value={seat.effort ?? ''} onChange={(e) => { const { effort: _e, ...rest } = seat; onPick(e.target.value ? { ...rest, effort: EFFORT_KEYS.find((k) => k === e.target.value) } : rest) }}>
-        <option value="">{t('생각 기본', 'Default thinking')}</option>
+      {efforts.length > 0 ? <select className="mini-select" aria-label={t('노력', 'Effort')} data-ui="토론 생각" value={seat.effort ?? ''} onChange={(e) => { const { effort: _e, ...rest } = seat; onPick(e.target.value ? { ...rest, effort: EFFORT_KEYS.find((k) => k === e.target.value) } : rest) }}>
+        <option value="">{t('노력 기본', 'Default effort')}</option>
         {efforts.map((x) => <option key={x} value={x}>{effortName(x)}</option>)}
       </select> : <span />}
       {onRemove ? <button className="icon-btn sm" data-ui="토론 참가자 빼기" aria-label={t('참가자 제거', 'Remove participant')} data-tip={disabled ?? t('참가자 제거', 'Remove participant')} disabled={!!disabled} onClick={onRemove}>{Icon.x}</button> : <span />}

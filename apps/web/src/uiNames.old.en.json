@@ -101,5 +101,8 @@
   "계정 추가 · 로그인": "Add accounts and sign in",
   "대화 고르기 툴바": "Picked conversations toolbar",
   "지식 지도 툴바": "Knowledge map toolbar",
-  "제안 검토 닫기": "Close suggestion review"
+  "제안 검토 닫기": "Close suggestion review",
+  "계정에서 연결": "Connect in Agents › Accounts",
+  "Claude Code 상태 알리기": "Claude Code status reports",
+  "Codex 상태 알리기": "Codex status reports"
 }

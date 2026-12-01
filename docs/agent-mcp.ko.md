@@ -11,7 +11,7 @@ Claude Code · Codex 같은 에이전트가 Emergence Workbench의 프로젝트 
 
 ## 등록
 
-앱의 설정 › 에이전트 › 연결에 에이전트마다 **연결** 버튼이 있다(11/8): Claude 앱(데스크톱)은 `claude_desktop_config.json`(맥 `~/Library/Application Support/Claude`, 윈도우 `%APPDATA%\Claude` 또는 스토어판의 `LocalCache\Roaming\Claude`)에 `emergence-workbench` 한 칸을 더하고(다른 칸은 그대로, 읽지 못하는 파일은 고치지 않음), Claude Code · Codex는 그 명령의 `mcp add`를 부른다(`POST /api/setup/agents/:key/register`, `mcpRegister.ts`). 입구는 앱의 node와 `scripts/mcp.mjs`라 Node가 없는 컴퓨터에서도 된다. 맥 설치(`zsh scripts/install.sh`, [mac-setup.ko.md](mac-setup.ko.md))가 Claude Code · Codex를 저절로 등록한다. 따로 하려면 `pnpm agents:register`(`scripts/register-agents.sh`: 이미 있으면 건너뛰고, 앱 폴더를 옮겼으면 다시 등록). 손으로 할 때는 앱 저장소 폴더 경로를 `<앱 폴더>`에 넣는다. 연구 저장소에는 아무 파일도 더하지 않는다(사용자 범위 등록).
+앱의 설정 › 에이전트 › 에이전트 도구와 연결에 에이전트마다 **연결** 버튼이 있다(11/8): Claude 앱(데스크톱)은 `claude_desktop_config.json`(맥 `~/Library/Application Support/Claude`, 윈도우 `%APPDATA%\Claude` 또는 스토어판의 `LocalCache\Roaming\Claude`)에 `emergence-workbench` 한 칸을 더하고(다른 칸은 그대로, 읽지 못하는 파일은 고치지 않음), Claude Code · Codex는 그 명령의 `mcp add`를 부른다(`POST /api/setup/agents/:key/register`, `mcpRegister.ts`). 입구는 앱의 node와 `scripts/mcp.mjs`라 Node가 없는 컴퓨터에서도 된다. 맥 설치(`zsh scripts/install.sh`, [mac-setup.ko.md](mac-setup.ko.md))가 Claude Code · Codex를 저절로 등록한다. 따로 하려면 `pnpm agents:register`(`scripts/register-agents.sh`: 이미 있으면 건너뛰고, 앱 폴더를 옮겼으면 다시 등록). 손으로 할 때는 앱 저장소 폴더 경로를 `<앱 폴더>`에 넣는다. 연구 저장소에는 아무 파일도 더하지 않는다(사용자 범위 등록).
 
 **Claude Code**
 

@@ -1,0 +1,247 @@
+// 설정 › 에이전트 › 에이전트 계정과 기기관리 (12/1 사용자 결정 「기기별 계정을 모아서 보고 다 같이 관리하는 중앙 통제실」, 같은 날 시안 「에이전트 설정 탭 넷」 1절):
+// 기기별 계정 = 표 하나, 줄 하나 = 한 기기에 로그인한 계정 하나 (칸: 계정 | 기기 | 역할 | 관리). 그 전(12/1 첫 판)에는 서버 · 이 맥 · 다른 기기 · Claude · Codex로 나뉜 절 여럿.
+// 자료: 서버를 쓰는 맥이면 서버의 목록(place가 붙음) + 이 맥의 목록(here) + 다른 기기(기기 알림, devices.ts), 서버가 없으면 이 컴퓨터 + 다른 기기. 차례는 기기마다(서버 → 이 맥 → 다른 기기).
+// 더하기 · 로그인 · 빼기는 이 컴퓨터 줄에서만 (로그인 브라우저가 그 기기에서 열린다). 다른 기기 줄은 「그 기기에서」 글만(빼기는 다음 PR). 역할은 읽기만(고르기는 대화 기본 설정)
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { api as settingsApi, devicesApi, type AccountKind, type ClaudeAccountRow, type ClaudeAccounts, type Device, type DeviceAccount } from './api'
+import { AddAccountDialog } from './AgentAccountAdd'
+import { useAgentKinds } from './AgentPick'
+import { AgentLogo } from './agentLogos'
+import { AiKeyAccounts } from './AiKeySettings'
+import { askConfirm } from './askText'
+import { ChatGptConnect } from './ChatGptConnect'
+import { ACCOUNT_API, DEFAULT_ACCOUNT, Limits, accountKey, useAgentAccounts, usesOf } from './ClaudeAccountsSettings'
+import { SpendBar } from './ConsoleSpend'
+import { t, HERE } from './i18n'
+import { Icon } from './icons'
+import { qk } from './queries'
+import { href } from './router'
+import { CopyButton } from './SetupChecklist'
+import { putInTerminal, useTerminalAvailable } from './TerminalPane'
+
+const KINDS: AccountKind[] = ['claude', 'codex']
+const LOGO = { claude: 'claude-code', codex: 'codex' } as const
+/** 「터미널에서 로그인」이 넣는 명령 (Enter는 사람이) */
+const LOGIN_CMD: Record<AccountKind, string> = { claude: 'claude auth login', codex: 'codex login' }
+const isAgent = (a: DeviceAccount): a is DeviceAccount & { kind: AccountKind } => a.kind === 'claude' || a.kind === 'codex'
+
+export function AgentAccountsPage({ onSaved }: { onSaved(message: string): void }) {
+  return (<>
+    <AccountTable onSaved={onSaved} />
+    <AiKeyAccounts onSaved={onSaved} />
+  </>)
+}
+
+function AccountTable({ onSaved }: { onSaved(message: string): void }) {
+  const client = useQueryClient()
+  const claude = useAgentAccounts('claude').data
+  const codex = useAgentAccounts('codex').data
+  const place = claude?.place ?? codex?.place
+  // 서버의 목록을 읽었으면 위는 서버 줄, 이 맥 줄은 here 목록. 서버에 닿지 않으면 위 목록이 곧 이 맥의 것 (place.error)
+  const remote = !!place && !place.error
+  const hereClaude = useAgentAccounts('claude', remote, true).data
+  const hereCodex = useAgentAccounts('codex', remote, true).data
+  const here = { claude: remote ? hereClaude : claude, codex: remote ? hereCodex : codex }
+  const [adding, setAdding] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const add = useMutation({
+    mutationFn: ({ kind, name, type, limit }: { kind: AccountKind; name: string; type?: 'subscription' | 'console'; limit?: number }) => ACCOUNT_API[kind].add(name, type, limit),
+    onSuccess: (v) => { setErr(null); setAdding(false); client.setQueryData(accountKey(v.kind, remote), v) },
+    onError: (e: Error) => setErr(e.message),
+  })
+  const cli = { claude: !!here.claude?.cli, codex: !!here.codex?.cli }
+  return (<>
+    <h3 className="set-h3">{t('기기별 계정', 'Accounts per device')}</h3>
+    <p className={place?.error ? 'error-text' : 'set-desc'}>{place?.error ?? t('줄 하나가 한 기기에 로그인한 계정 하나입니다. 대화는 대화가 도는 기기의 계정으로 돌고, 역할은 대화 기본 설정에서 고릅니다.', 'Each row is one account signed in on one device. A conversation runs on an account of the device it runs on; roles are chosen in Conversation defaults.')}</p>
+    <div className="ag-table-box" data-ui="기기별 계정">
+      <table className="ag-table ag-accts">
+        <thead><tr><th>{t('계정', 'Account')}</th><th>{t('기기', 'Device')}</th><th>{t('역할', 'Role')}</th><th className="ag-manage">{t('관리', 'Manage')}</th></tr></thead>
+        {remote && KINDS.map((k) => <ListRows key={`server-${k}`} kind={k} place="server" first={k === 'claude'} onSaved={onSaved} />)}
+        {KINDS.map((k) => <ListRows key={`here-${k}`} kind={k} place={remote ? 'here' : 'only'} first={!remote && k === 'claude'} onSaved={onSaved} />)}
+        <OtherDevices skipServer={remote} />
+        <tfoot><tr><td colSpan={4}>
+          {cli.claude || cli.codex
+            ? <button className="btn" data-ui="계정 추가" onClick={() => setAdding(true)}>{t('＋ 계정 추가', '＋ Add account')}</button>
+            : <span className="muted">{t(`${HERE.ko}에 Claude Code · Codex가 없어 계정을 추가하지 못합니다.`, `Claude Code and Codex are not on ${HERE.en}, so accounts cannot be added.`)}</span>}
+          {err && <span className="error-text"> {err}</span>}
+        </td></tr></tfoot>
+      </table>
+    </div>
+    {adding && <AddAccountDialog cli={cli} busy={add.isPending} onClose={() => setAdding(false)} onAdd={(kind, name, type, limit) => add.mutate({ kind, name, type, limit })} />}
+  </>)
+}
+
+/**
+ * 한 목록의 줄들. place: server = 서버를 쓰는 맥이 읽은 서버의 목록(보기만), here = 그 맥의 이 맥 목록, only = 서버가 없는 맥의 목록(곧 이 맥).
+ * first = 역할 칸에 「대화 기본 설정 ›」 링크를 붙일 첫 목록
+ */
+function ListRows({ kind, place, first, onSaved }: { kind: AccountKind; place: 'server' | 'here' | 'only'; first: boolean; onSaved(m: string): void }) {
+  const client = useQueryClient()
+  const q = useAgentAccounts(kind, true, place === 'here')
+  const [err, setErr] = useState<string | null>(null)
+  const run = useMutation({
+    mutationFn: (f: () => Promise<ClaudeAccounts>) => f(),
+    onSuccess: (v) => { setErr(null); client.setQueryData(accountKey(kind, place === 'here'), v) },
+    onError: (e: Error) => setErr(e.message),
+  })
+  const s = q.data
+  if (!s) return q.error ? <tbody><tr><td colSpan={4} className="error-text">{q.error.message}</td></tr></tbody> : null
+  const device = place === 'server' ? s.place?.server ?? t('서버', 'Server') : t(HERE.ko, HERE.En)
+  return (
+    <tbody data-ui={kind === 'codex' ? 'Codex 계정' : 'Claude 계정'}>
+      {s.accounts.map((a, i) => (
+        <AccountRow key={a.id} kind={kind} a={a} device={device} server={place === 'server'} mine={place !== 'server'}
+          uses={place === 'here' ? [t(`「${HERE.ko}」 대화`, `"${HERE.En}" conversations`)] : usesOf(s, a.id)} link={first && i === 0}
+          busy={run.isPending} onRun={(f) => run.mutate(f)} onSaved={onSaved} onError={setErr} />
+      ))}
+      {err && <tr><td colSpan={4} className="error-text">{err}</td></tr>}
+    </tbody>
+  )
+}
+
+/** 계정 칸: 로고 · 이름(굵게) · 요금제 태그, 아래 이메일. 기기 기본 로그인(이 컴퓨터 계정)은 이메일 앞부분을 이름으로 */
+function AccountCell({ kind, name, plan, sub }: { kind: AccountKind; name: string; plan?: string; sub?: string }) {
+  return (
+    <td>
+      <span className="ag-name"><AgentLogo agent={LOGO[kind]} /><b>{name}</b>{plan && <span className="tag">{plan}</span>}</span>
+      {sub && <span className="ag-cell-sub">{sub}</span>}
+    </td>
+  )
+}
+
+function AccountRow({ kind, a, device, server, mine, uses, link, busy, onRun, onSaved, onError }: {
+  kind: AccountKind; a: ClaudeAccountRow; device: string; server: boolean; mine: boolean; uses: string[]; link: boolean
+  busy: boolean; onRun(f: () => Promise<ClaudeAccounts>): void; onSaved(m: string): void; onError(m: string): void
+}) {
+  const [code, setCode] = useState('')
+  const api = ACCOUNT_API[kind]
+  const base = a.id === DEFAULT_ACCOUNT
+  // 콘솔로 더했는데 구독으로 로그인됨: 콘솔 로그인 화면이 구독 조직으로 이어졌다 (11/30 맥 시험). 다시 로그인해 크레딧이 있는 조직을 고른다
+  const mismatch = a.type === 'console' && a.billing === 'subscription'
+  const isConsole = a.type === 'console' || a.billing === 'console'
+  const remove = async () => {
+    if (!await askConfirm({ title: t(`「${a.name}」 계정을 제거할까요?`, `Remove the account "${a.name}"?`), hint: t('이 앱에서 그 계정을 로그아웃하고 로그인 폴더를 지웁니다. 대화와 기록은 그대로이고, 그 계정을 쓰던 대화 종류는 기본 계정으로, 기본 계정이었으면 이 컴퓨터 계정으로 돕니다.', 'Signs that account out of this app and deletes its sign-in folder. Conversations and records stay; kinds of conversations that used it go back to the default account.'), ok: t('삭제', 'Delete') })) return
+    onRun(() => api.remove(a.id))
+    onSaved(t(`「${a.name}」 계정을 제거했습니다`, `Removed "${a.name}"`))
+  }
+  const name = base ? a.email?.split('@')[0] ?? t('기본 로그인', 'Default sign-in') : a.name
+  const sub = [a.email ?? (a.login ? undefined : server ? t('서버에서 로그인하지 않았습니다', 'Not signed in on the server') : t('로그인하지 않았습니다', 'Not signed in')), base ? t('기기 기본 로그인', 'Default sign-in on the device') : undefined].filter(Boolean).join(' · ')
+  const signing = mine && a.signing && !a.signing.error
+  return (<>
+    <tr data-ui={kind === 'codex' ? 'Codex 계정 줄' : 'Claude 계정 줄'} data-ui-item={name}>
+      <AccountCell kind={kind} name={name} plan={a.plan ?? (isConsole ? t('콘솔', 'Console') : undefined)} sub={sub} />
+      <td>
+        <DeviceName name={device} on={a.login && !mismatch} server={server} />
+        {a.login && !mismatch && (a.spend ? <SpendBar s={a.spend} {...(a.type === 'console' && mine && { onLimit: (limit: number | null) => onRun(() => api.setLimit(a.id, limit)) })} /> : <Limits l={a.limits} />)}
+      </td>
+      <td>
+        <span className="ag-cell-sub" data-ui="계정 쓰임">{uses.length ? uses.join(' · ') : t('쓰임 없음', 'Not used')}</span>
+        {link && <a className="a ag-cell-link" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('대화 기본 설정 ›', 'Conversation defaults ›')}</a>}
+      </td>
+      <td className="ag-manage">
+        {!mine ? <span className="muted">{t('그 기기에서', 'On that device')}</span>
+          : base ? <ThisComputerAction kind={kind} onSaved={onSaved} onError={onError} />
+          : <span className="setup-acts">
+            {(!a.login || mismatch || a.signing?.error) && !signing && <button className="btn" disabled={busy} onClick={() => onRun(() => api.login(a.id))}>{t('로그인', 'Sign in')}</button>}
+            <button className="icon-btn" data-tip={t('계정 제거', 'Remove account')} aria-label={t('계정 제거', 'Remove account')} onClick={() => void remove()}>{Icon.trash}</button>
+          </span>}
+      </td>
+    </tr>
+    {mine && (signing || mismatch || a.signing?.error || base) && <ExtraRow kind={kind} a={a} base={base} mismatch={mismatch} signing={!!signing} code={code} setCode={setCode} busy={busy} onRun={onRun} onSaved={onSaved} />}
+  </>)
+}
+
+const DeviceName = ({ name, on, server }: { name: string; on: boolean; server?: boolean }) => (
+  <span className="ag-device">
+    <span className={`g ${on ? 'solved' : 'stopped'}`} role="img" aria-label={on ? t('로그인됨', 'Signed in') : t('로그인 안 됨', 'Not signed in')} />
+    {name}{server && <span className="muted"> · {t('서버', 'Server')}</span>}
+  </span>
+)
+
+/** 줄 아래 한 줄 (표 안에서 이어지는 흐름): 로그인 중 코드 넣기 · 콘솔 어긋남 · 로그인 오류 · 기기 기본 로그인의 안내(깔기 · ChatGPT로 연결) */
+function ExtraRow({ kind, a, base, mismatch, signing, code, setCode, busy, onRun, onSaved }: {
+  kind: AccountKind; a: ClaudeAccountRow; base: boolean; mismatch: boolean; signing: boolean; code: string; setCode(v: string): void
+  busy: boolean; onRun(f: () => Promise<ClaudeAccounts>): void; onSaved(m: string): void
+}) {
+  const hint = base ? <BaseHint kind={kind} login={a.login} onSaved={onSaved} /> : null
+  if (!signing && !mismatch && !a.signing?.error && !hint) return null
+  const api = ACCOUNT_API[kind]
+  return (
+    <tr className="ag-extra"><td colSpan={4}>
+      {hint}
+      {mismatch && <span className="error-text acct-mismatch" data-ui="콘솔 로그인 어긋남">{t('콘솔이 아니라 Claude 구독으로 로그인되었습니다. 「로그인」을 다시 누르고, 브라우저에서 크레딧이 있는 콘솔 조직을 고르세요.', 'Signed in with a Claude subscription, not the Console. Press Sign in again and pick the Console organization that has the credits in the browser.')}</span>}
+      {signing && <span className="ac-acct-signing">
+        {t('브라우저에서 로그인하는 중입니다.', 'Signing in in the browser.')}
+        {a.signing?.url && <> <a className="a" href={a.signing.url} target="_blank" rel="noreferrer">{t('브라우저가 열리지 않았으면 여기', 'If no browser opened, here')}</a></>}
+        {kind === 'claude' && <span className="ac-acct-code">
+          <input className="input" value={code} placeholder={t('브라우저가 보여 준 코드', 'Code shown in the browser')} aria-label={t('로그인 코드', 'Sign-in code')} onChange={(e) => setCode(e.target.value)} />
+          <button className="btn" disabled={!code.trim() || busy} onClick={() => { onRun(() => api.code(a.id, code)); setCode('') }}>{t('코드 넣기', 'Enter code')}</button>
+        </span>}
+      </span>}
+      {a.signing?.error && <span className="error-text"> {a.signing.error}</span>}
+    </td></tr>
+  )
+}
+
+/** 이 컴퓨터의 그 에이전트 (깔렸는지 · 로그인했는지). Claude는 claude-code */
+const useThisComputer = (kind: AccountKind) => useAgentKinds()?.find((k) => k.id === (kind === 'codex' ? 'codex' : 'claude-code'))
+
+/** 기기 기본 로그인이 비었을 때의 안내: 깔 명령, Codex는 「ChatGPT로 연결」(받기 → 브라우저 로그인, 11/20). 할 것이 없으면 없음 */
+function BaseHint({ kind, login, onSaved }: { kind: AccountKind; login: boolean; onSaved(m: string): void }) {
+  const client = useQueryClient()
+  const k = useThisComputer(kind)
+  if (kind === 'codex' && k && (!k.installed || k.login !== true)) return <ChatGptConnect onDone={() => {
+    void Promise.all([qk.agentKinds, qk.codexAccounts, qk.codex].map((queryKey) => client.invalidateQueries({ queryKey })))
+    onSaved(t('ChatGPT로 연결했습니다. 질문에 Codex가 답하게 하려면 API 키 절에서 고르세요', 'Connected ChatGPT. To have Codex answer questions, pick it in the API keys section'))
+  }} />
+  if (k && !k.installed && !k.bundled) return <span className="muted">{t(`${HERE.ko}에 claude가 없습니다. 깔고 터미널에서 한 번 열어 로그인하세요: `, `claude is not on ${HERE.en}. Install it and open it once in a terminal to sign in: `)}<code className="setup-cmd">{k.install}</code></span>
+  if (!login && kind === 'claude') return <span className="muted">{t('터미널에서 claude를 열고 /login으로 로그인하세요.', 'Open claude in a terminal and sign in with /login.')}</span>
+  return null
+}
+
+/**
+ * 기기 기본 로그인 줄의 단추: 「터미널에서 로그인」(앱 안 터미널에 로그인 명령을 넣기만, Enter는 사람이. 코드 블록의 「터미널에서 실행」과 같은 길 putInTerminal).
+ * 터미널을 쓸 수 없는 화면이면 Claude는 안내 글, Codex는 그 전의 「다른 계정으로」. 깔리지 않았으면 깔 명령 복사
+ */
+function ThisComputerAction({ kind, onSaved, onError }: { kind: AccountKind; onSaved(m: string): void; onError(m: string): void }) {
+  const client = useQueryClient()
+  const terminal = useTerminalAvailable()
+  const [switching, setSwitching] = useState(false)
+  const k = useThisComputer(kind)
+  if (!k) return null
+  // Codex가 없거나 ChatGPT 연결 전이면 줄 아래의 「ChatGPT로 연결」
+  if (kind === 'codex' && (!k.installed || k.login !== true)) return null
+  if (!k.installed && !k.bundled) return k.install ? <CopyButton text={k.install} onSaved={onSaved} /> : null
+  if (terminal) return <button className="btn" data-ui="터미널에서 로그인" title={t('앱 안 터미널에 로그인 명령을 넣습니다. 확인하고 Enter를 누르세요', 'Puts the sign-in command in the app\'s terminal. Check it, then press Enter')} onClick={() => putInTerminal(LOGIN_CMD[kind])}>{t('터미널에서 로그인', 'Sign in in terminal')}</button>
+  const other = async () => {
+    setSwitching(true)
+    try {
+      await settingsApi.switchCodex()
+      await Promise.all([client.invalidateQueries({ queryKey: qk.agentKinds }), client.invalidateQueries({ queryKey: qk.codexAccounts })])
+      onSaved(t('Codex에서 로그아웃했습니다. 열린 브라우저에서 다른 ChatGPT 계정으로 로그인하세요', 'Signed out of Codex. Sign in with another ChatGPT account in the browser that opened'))
+    } catch (e) { onError(e instanceof Error ? e.message : String(e)) } finally { setSwitching(false) }
+  }
+  return kind === 'codex'
+    ? <button className="btn" data-ui="다른 계정으로" disabled={switching} onClick={() => void other()}>{t('다른 계정으로', 'Switch account')}</button>
+    : <span className="muted ap-hint">{t('터미널에서 claude auth login', 'Run claude auth login in a terminal')}</span>
+}
+
+/** 다른 기기의 줄 (12/1): 기기가 서버에 1분마다 보내는 알림에서 읽은 계정 이름 · 요금제 · 한도. 보기만, 꺼진 기기는 흐리게. skipServer = 위에 서버 줄이 이미 있음 */
+function OtherDevices({ skipServer }: { skipServer: boolean }) {
+  const q = useQuery({ queryKey: qk.devices, queryFn: devicesApi.get, refetchInterval: 60_000 })
+  const others = (q.data?.devices ?? []).filter((d) => !d.this && !(skipServer && d.server) && d.accounts.some(isAgent))
+  if (!others.length) return null
+  return (
+    <tbody data-ui="다른 기기의 계정">
+      {others.flatMap((d: Device) => d.accounts.filter(isAgent).map((a, i) => (
+        <tr key={`${d.name}-${i}`} className={d.online ? undefined : 'off'} data-ui="기기 계정" data-ui-item={d.label ?? d.name}>
+          <AccountCell kind={a.kind} name={a.name ?? t('기본 로그인', 'Default sign-in')} plan={a.plan} />
+          <td><DeviceName name={d.label ?? d.name} on={d.online} server={d.server} />{!d.online && <span className="ag-cell-sub">{t('꺼짐 · 마지막 값', 'Off · last known')}</span>}<Limits l={a.limits} /></td>
+          <td><span className="ag-cell-sub">—</span></td>
+          <td className="ag-manage"><span className="muted">{t('그 기기에서', 'On that device')}</span></td>
+        </tr>
+      )))}
+    </tbody>
+  )
+}
