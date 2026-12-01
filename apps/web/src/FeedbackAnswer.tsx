@@ -21,7 +21,7 @@ export const answerable = (e: FeedbackItem) => {
 
 /**
  * 지금 처리 카드의 「승인」: 결과를 알린 답에만. 승인이 아닌 의견은 아래 입력란에서.
- * onOpinion이 있으면 옆에 「의견 남기기」(11/9 시안 N7ik 3절 승인): 접어 둔 대화를 펼치고 입력란으로 간다
+ * onOpinion이 있으면 옆에 「답 적기」(11/9 시안 N7ik 3절 승인, 12/1까지 이름 「의견 남기기」: 입력란의 종류 「의견 보내기」(반려)와 겹치지 않게): 접어 둔 대화를 펼치고 입력란으로 간다
  */
 export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpinion?(): void; inline?: boolean }) {
   const [busy, setBusy] = useState(false)
@@ -41,7 +41,7 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
   return (
     <div className="fbp-now-act">
       {error && <span className="error-text">{error}</span>}
-      {onOpinion && <button className="btn" data-ui="의견 남기기" title={closed ? t('진행 · 질문 · 논의 · 반려를 적습니다', 'Go ahead, ask, discuss or send back') : t('승인하기 전에 진행 · 질문 · 논의 · 반려를 적습니다', 'Go ahead, ask, discuss or send back before approving')} onClick={onOpinion}>{t('의견 남기기', 'Leave a reply')}</button>}
+      {onOpinion && <button className="btn" data-ui="의견 남기기" title={closed ? t('진행 · 질문 · 논의 · 의견 보내기를 적습니다', 'Go ahead, ask, discuss or send a comment') : t('승인하기 전에 진행 · 질문 · 논의 · 의견 보내기를 적습니다', 'Go ahead, ask, discuss or send a comment before approving')} onClick={onOpinion}>{t('답 적기', 'Write a reply')}</button>}
       {!closed && approve}
     </div>
   )

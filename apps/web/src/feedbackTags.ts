@@ -5,9 +5,10 @@ import { shown, t } from './i18n'
  * 피드백 대화 머리 태그의 이름과 뜻 (10/11 12:38: 태그의 종류와 설명을 각주로).
  * 피드백 화면의 태그 설명 줄과 앱 소개 › 피드백이 반영되는 길의 태그 표(10/14 13:32 제안)가 같은 목록을 쓴다.
  * 재답변 이름 (10/9 사용자 결정, 1안 두 글자): 처음 고르는 유형과 같은 말을 쓴다. 자료 값은 코멘트 · 반려 · 승인 · 중단 · 진행 · 논의(11/8)
+ * 반려의 화면 이름은 「의견 보내기」(12/1 사용자 결정, 판단 카드의 행동 쌍 「의견 보내기 · 승인」). 저장 값은 「반려」 그대로
  */
 export const REPLY: Record<string, string> = {
-  '코멘트': t('질문', 'Ask'), '반려': t('반려', 'Revise'), '승인': t('승인', 'Approve'), '진행': t('진행', 'Proceed'), '중단': t('중단', 'Stop'), '논의': t('논의', 'Discuss'),
+  '코멘트': t('질문', 'Ask'), '반려': t('의견 보내기', 'Send comment'), '승인': t('승인', 'Approve'), '진행': t('진행', 'Proceed'), '중단': t('중단', 'Stop'), '논의': t('논의', 'Discuss'),
 }
 
 /**
@@ -23,9 +24,9 @@ export type TagWho = 'agent' | 'user'
 export const TAG_NOTES: Record<string, { name: string; note: string; who: TagWho }> = {
   '앱에 반영됨': { who: 'agent', name: t('앱에 반영됨', 'Applied to the app'), note: t('관리자가 앱을 고쳤고 그 변경이 합쳐졌습니다. 어느 변경인지는 처리 기록의 커밋에 있습니다.', 'The maintainer changed the app and the change was merged. The commit in the handling record says which.') },
   '답만 함': { who: 'agent', name: t('답만 함', 'Answered only'), note: t('앱은 고치지 않고 답만 했습니다. 질문, 거절, 나중에, 동의가 여기에 해당합니다.', 'The app was not changed; only an answer was given (questions, declines, later, agreed).') },
-  '반려': { who: 'user', name: t('N번째 반려', 'Revision N'), note: t('처리 결과가 틀려서 다시 하라고 돌려보냈습니다. 반려 횟수로 셉니다.', 'You sent it back because the result was wrong. Counted as a revision.') },
+  '반려': { who: 'user', name: t('N번째 의견', 'Comment N'), note: t('처리 결과가 틀려서 고칠 것을 적어 다시 하라고 보냈습니다. 보낸 의견 횟수로 셉니다.', 'You sent a comment on what to fix because the result was wrong. Counted as a revision.') },
   '승인': { who: 'user', name: REPLY['승인']!, note: t('처리 결과를 받아들여 그대로 끝냈습니다. 에이전트가 더 할 일은 없습니다.', 'You accepted the result and closed the item. The agent has nothing more to do.') },
-  '진행': { who: 'user', name: REPLY['진행']!, note: t('일을 시켰습니다: 물은 답이면 물은 대로 만들고, 결과 답이면 결과는 맞으니 이 방향으로 더 합니다. 적은 글(주의점 · 범위)은 그대로 따릅니다. 반려로 세지 않습니다.', 'You gave the agent work: build it as asked, or, on a result, go further in this direction. Text you added (cautions, scope) is followed as written. Not counted as a revision.') },
+  '진행': { who: 'user', name: REPLY['진행']!, note: t('일을 시켰습니다: 물은 답이면 물은 대로 만들고, 결과 답이면 결과는 맞으니 이 방향으로 더 합니다. 적은 글(주의점 · 범위)은 그대로 따릅니다. 보낸 의견 횟수로 세지 않습니다.', 'You gave the agent work: build it as asked, or, on a result, go further in this direction. Text you added (cautions, scope) is followed as written. Not counted as a revision.') },
   '논의': { who: 'user', name: REPLY['논의']!, note: t('고치기 전에 시안이나 물음으로 먼저 이야기하자고 했습니다. 관리자는 고치지 않고 시안을 만들어 묻습니다.', 'You asked to talk it over first. The maintainer does not change anything yet and replies with a mockup and a question.') },
   '중단': { who: 'user', name: REPLY['중단']!, note: t('하지 않기로 했습니다.', 'You decided not to do it.') },
   '코멘트': { who: 'user', name: REPLY['코멘트']!, note: t('다시 처리하지 않고 답만 받으려고 남긴 질문입니다.', 'A question left to get an answer only, without reworking.') },

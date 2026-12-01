@@ -79,7 +79,7 @@ function TurnCard({ x, onOpen, busy, act }: { x: TurnItem; onOpen(): void; busy:
     meta = <><span className="ph-chip">{t('피드백', 'Feedback')}</span>{e.kind && <span>{feedbackKindName(e.kind)}</span>}<span>{e.date.slice(5).replace('-', '/')}</span></>
     title = feedbackTitle(e)
     body = e.status?.ask ?? feedbackHead(e)
-    // 글이 필요한 답(질문 · 반려)은 시트에서. 글 없이 끝나는 답만 카드에서 바로
+    // 글이 필요한 답(질문 · 의견 보내기, 값 반려)은 시트에서. 글 없이 끝나는 답만 카드에서 바로
     buttons = x.turn === 'answer'
       ? <><button className="btn" disabled={busy} onClick={onOpen}>{REPLY['코멘트']}</button><button className="btn" disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '중단'))}>{REPLY['중단']}</button><button className="btn primary" disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '진행'))}>{REPLY['진행']}</button></>
       : <><button className="btn" disabled={busy} onClick={onOpen}>{REPLY['코멘트']}</button><button className="btn" disabled={busy} onClick={onOpen}>{REPLY['반려']}</button><button className="btn primary" disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '승인'))}>{REPLY['승인']}</button></>
@@ -114,7 +114,7 @@ function TurnCard({ x, onOpen, busy, act }: { x: TurnItem; onOpen(): void; busy:
   )
 }
 
-/** 확인만 한 줄: 제목 · 승인 하나. 줄을 누르면 시트(질문 · 반려 · 승인)가 올라온다 */
+/** 확인만 한 줄: 제목 · 승인 하나. 줄을 누르면 시트(질문 · 의견 보내기 · 승인)가 올라온다 */
 function ConfirmLine({ x, onOpen, busy, onApprove }: { x: TurnItem; onOpen(): void; busy: boolean; onApprove(): void }) {
   const title = x.kind === 'feedback' ? feedbackTitle(x.item) : x.kind === 'task' ? x.task.title : ''
   return (
