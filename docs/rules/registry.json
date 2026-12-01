@@ -715,7 +715,7 @@
     {
       "id": "central-read-tools",
       "rule": "중앙 대화에 읽기 도구(chat_read · repos_status)를 주어, 읽기만 하는 확인에는 허락을 묻지 않게 한다",
-      "where": "중앙 대화 (PR 진행 중, 브랜치 claude/central-read-tools)",
+      "where": "#892 (중앙 대화)",
       "kind": "experiment",
       "since": "2026-12-01",
       "why": "12/1 조사: 중앙 대화가 돌린 명령 197개 중 100개가 허락을 물었고, 그 가운데 80개는 읽기만 하는 명령이었다",
@@ -723,7 +723,7 @@
       "gauge": "중앙의 허락 물음 수를 12/1 조사와 같은 방법으로 다시 세어 줄었는지",
       "review": "2026-12-15",
       "verdict": "watch",
-      "note": "12/1 시작, 아직 합치지 않음. 다시 볼 때 `sed -n 줄,줄p 파일` 꼴만 허락하는 규칙을 더 넣을지 정한다. 판정 코드 자체의 규칙은 command-permission 줄"
+      "note": "12/1 합침(#892). 다시 볼 때 `sed -n 줄,줄p 파일` 꼴만 허락하는 규칙을 더 넣을지 정한다. 판정 코드 자체의 규칙은 command-permission 줄"
     },
     {
       "id": "central-os-isolation",
