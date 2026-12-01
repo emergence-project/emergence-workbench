@@ -1,5 +1,6 @@
 /** 크리티컬한 허락 목록: 중앙의 chat_answer 거르기(agentKid criticalOf)와 자동 모드의 명령 판정(agentPolicy)이 함께 쓴다 (centralBrief.ts에서 나눔) */
-import { wrappedTexts } from '@rw/core'
+import { touchesSecret, wrappedTexts } from '@rw/core'
+import { APP_RID } from '@rw/core/contract/agentChats'
 
 /**
  * 크리티컬한 허락 (11/18 사용자 "허락이 크리티컬한 것이 아니면 자동이면 좋을 것 같아").
@@ -45,4 +46,25 @@ export function commandCritical(cmd: string, depth = 0): Critical | undefined {
   if (inner.length && depth >= UNWRAP_MAX) return of('outside')
   for (const text of inner) { const c = commandCritical(text, depth + 1); if (c) return c }
   return undefined
+}
+
+/** 허락 카드에서 크리티컬 판정이 보는 칸 (저장된 카드 · 판정이 막 만든 물음 둘 다) */
+export interface CardLike { tool: string; summary: string; does?: string | undefined; critical?: string | undefined }
+/**
+ * 그 허락이 크리티컬하면 그 까닭 (CRITICAL 가운데 하나). 중앙의 chat_answer 거르기(agentKid criticalOf)와 판정(agentLoopback appCallAsk)이 같은 함수를 쓴다.
+ * 연구 프로젝트에서 고치기는 노트 변경이라 크리티컬. 「외부」 카드는 판정이 적은 까닭(critical)을 따른다 (11/30 사용자 결정 「네트워크만 크리티컬」):
+ * 네트워크 · 시스템 프로그램은 외부로 내보내기, 합치기 · 다시 시작 · 지우기 · 돈 · 계정 · git 내부는 그 이름, 작업 폴더 밖 읽기 · 임시 폴더 쓰기 때문에만
+ * 묻는 카드(none)는 중앙이 답한다(agentOutside.ts). 까닭이 없는 옛 「외부」 카드는 전처럼 외부로 내보내기다
+ */
+export function criticalCard(a: CardLike, rid: string): Critical | undefined {
+  if (a.does === 'delete') return of('delete')
+  if (a.critical && a.critical !== 'none') return CRITICAL.find((x) => x.key === a.critical)
+  // none 이어도 아래의 비밀 · 크리티컬 낱말은 그대로 본다 (11/30 검토: 폴더 밖 경로를 붙였다고 덜 크리티컬해지지 않게)
+  if (a.does === 'outside' && a.critical !== 'none') return of('outside')
+  if (rid !== APP_RID && a.does === 'edit') return of('notes')
+  // 비밀이 든 곳 읽기는 계정 일이다. 웹 보기는 검색어의 낱말(token · cost)로 크리티컬하게 보지 않는다 (11/23)
+  if (touchesSecret(a.summary)) return of('money')
+  if (a.does === 'web' || /^Web(Search|Fetch)$/.test(a.tool)) return undefined
+  const s = `${a.tool} ${a.summary}`
+  return CRITICAL.find((x) => x.re.test(s))
 }

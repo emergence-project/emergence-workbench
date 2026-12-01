@@ -224,6 +224,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     const jobs = new JobTracker()
     input.signal.addEventListener('abort', () => { abortController.abort(); done() }, { once: true })
     const sandbox = await sandboxForRun(input, defaultConfigDir())
+    input.onSandbox?.(!!sandbox)
     const q = query({
       prompt: prompt(),
       options: {

@@ -8,7 +8,7 @@ import path from 'node:path'
 import { CENTRAL_RID, type ChatMode, type ChatScope, type ChatWrite } from '@rw/core/contract/agentChats'
 import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadWhy, type ChatAutoValues, type Unread, type ChatKind, type NeverBypass } from '@rw/core'
 import { appTreeGit } from './agentAppTree.js'
-import { loopbackReplaced } from './agentLoopback.js'
+import { appCallAsk, appCallMark, loopbackFirst } from './agentLoopback.js'
 import { placer } from './agentPlaces.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
 import { commandCritical } from './critical.js'
@@ -53,6 +53,8 @@ export interface PolicyCtx {
   repo: string
   /** 도는 앱의 저장소 폴더(앱 폴더). 중앙 대화에만 준다: 작업 폴더를 나눈 컴퓨터에서는 repo 와 다르고, 앱 저장소 없이 도는 앱(설치판 · 예제)에는 없다 */
   appRoot?: string
+  /** OS 격리가 이 대화의 명령에 실제로 걸렸는지 (실행기가 알린다, agentLoopback appCallOf). 없으면(시험) 대화 종류와 RW_AGENT_SANDBOX 로 본다 */
+  sandboxed?: () => boolean
   /** 묻지 않고 읽는 다른 폴더 (공용 라이브러리 · 등록한 다른 프로젝트) */
   readable: string[]
   /** 다른 대화가 잡은 파일이면 그 대화 이름 */
@@ -183,7 +185,7 @@ function judgeCentral(ctx: PolicyCtx, tool: string, input: Record<string, unknow
     if (tree) return appTreeVerdict(tree, ctx.appRoot ?? '', cmd)
     // 파일 쓰기는 허락으로도 풀지 않는다 (11/24: 중앙이 우회로 앱 코드를 heredoc으로 쓰며 명령마다 허락을 물었다). 임시 폴더는 된다
     if (writesFiles(cmd)) return centralWrites
-    if (cmd.trim()) return bypassAsk(ctx, cmd, str(input.description))
+    if (cmd.trim()) return appCallMark(ctx, cmd, bypassAsk(ctx, cmd, str(input.description)))
   }
   const writes = name ? isResearchWrite(name) || name === APP_SUBMIT || name === APP_CHECKS || name === APP_MERGE || name === FEEDBACK_ANSWER : tool === 'Bash' || (FILE_WRITE_TOOLS as readonly string[]).includes(tool)
   if (!writes) return name ? { kind: 'allow' } : undefined
@@ -262,7 +264,7 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
     if (ctx.write === 'read') return readOnly
     if (gated) return notYet
     if (ctx.mode === 'auto') return judgeAuto(ctx, cmd, clip(cmd))
-    if (ctx.mode === 'ask') return { kind: 'ask', summary: clip(cmd), key: `Bash:${cmd}`, label: t(`명령 · ${clip(cmd, 80)}`, `Command · ${clip(cmd, 80)}`) }
+    if (ctx.mode === 'ask') return appCallAsk(ctx, cmd, clip(cmd), { kind: 'ask', summary: clip(cmd), key: `Bash:${cmd}`, label: t(`명령 · ${clip(cmd, 80)}`, `Command · ${clip(cmd, 80)}`) })
     // 편집 자동 수락 · 승인한 계획 (11/26 "편집 자동 수락도 명령 판정을 거치게"): 전에는 APP_OWNED만 막고 나머지는 읽지 않고 허락했다. 자동과 같은 판정을 거친다.
     // 읽기 명령과 작업 폴더 안의 실행은 이 권한이 맡은 일이라 토글과 상관없이 묻지 않는다 (앱 고치기 대화에는 토글 표가 없다)
     return judgeAuto(ctx, cmd, clip(cmd), { read: true, run: true })
@@ -418,16 +420,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
  * 읽기 · 실행은 토글이 켜져 있으면 묻지 않고, 편집은 맡기는 정도(편집 자동 수락)가, 삭제 · 외부는 늘 한 번씩 묻는다
  */
 function judgeCommand(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
-  return loopbackFirst(ctx, cmd, (c) => readFully(ctx, c, summary, commandCore(ctx, c, summary)))
-}
-/**
- * 이 앱 서버를 curl 로 읽기만 하는 줄 (11/30, agentLoopback.ts): 그 curl 조각을 true 로 바꾼 글이 묻지 않고 지나가면 그대로 지나간다.
- * 그 밖(묻거나 막는 판정)은 원래 줄로 전처럼 판정한다: 이 길로는 묻지 않음으로만 바뀌고, 묻는 카드의 모양 · 크리티컬 판정은 그대로다
- */
-function loopbackFirst(ctx: PolicyCtx, cmd: string, run: (c: string) => Verdict): Verdict {
-  const c = loopbackReplaced(ctx, cmd)
-  const v = c === null ? undefined : run(c)
-  return v?.kind === 'allow' ? v : run(cmd)
+  return loopbackFirst(ctx, cmd, summary, (c) => readFully(ctx, c, summary, commandCore(ctx, c, summary)))
 }
 function commandCore(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
   const does = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: placer([ctx.repo, ...ctx.readable]), slashes: true })
@@ -490,7 +483,7 @@ const FROZEN_INSTALL = /^\s*pnpm\s+(install|i)(\s+--[\w-]+)*\s*$/
  * 읽기 전용 · 계획 승인 전은 부르기 전에 걸렀다. on = 읽기 · 실행을 묻지 않을지 (기본은 이 대화의 토글, 앱 고치기의 편집 자동 수락은 늘 켬)
  */
 function judgeAuto(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAutoValues, 'read' | 'run'> = autoNow(ctx)): Verdict {
-  return loopbackFirst(ctx, cmd, (c) => readFully(ctx, c, summary, autoCore(ctx, c, summary, on)))
+  return loopbackFirst(ctx, cmd, summary, (c) => readFully(ctx, c, summary, autoCore(ctx, c, summary, on)))
 }
 function autoCore(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAutoValues, 'read' | 'run'> = autoNow(ctx)): Verdict {
   const what = clip(cmd, 80)

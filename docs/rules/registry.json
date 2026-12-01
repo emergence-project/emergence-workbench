@@ -324,6 +324,25 @@
       "note": "앱 안 대화에서는 허락 판정이 묻기 · 막기로 지킨다(코드). 앱 밖 에이전트는 글로만 지킨다. 완화는 사용자 허락이 있어야 한다"
     },
     {
+      "id": "app-call-ask",
+      "rule": "격리 밖 대화(앱 고치기 · 중앙 · Codex와 Gemini 엔진)의 셸 명령이 이 앱 서버를 부르는 것이 글에 보이면(이 컴퓨터의 주소 · 앱 포트 · API 길 · curl 류 프로그램 · 네트워크나 다른 프로그램을 부르는 낱말이 보이는 한 줄 코드) curl처럼 사용자에게 묻고, 중앙이 대신 답하지 못한다",
+      "where": "packages/core/src/chat-appcall.ts(appCall), apps/server/src/agentLoopback.ts(appCallOf · appCallAsk · loopbackFirst), apps/server/src/agentPolicy.ts(부르는 자리)",
+      "kind": "safety",
+      "audience": "uses",
+      "enforce": "code",
+      "since": "2026-12-01",
+      "why": "서버는 화면의 누름과 에이전트의 요청을 MCP 입구의 머리로만 가른다. 격리 밖 대화가 node -e · python -c 로 앱 API를 부르면 사용자의 누름으로 읽혀 피드백 올리기 · 확인 · 다른 대화의 허락 답하기를 대신 할 수 있었다",
+      "measure": {
+        "touch": [
+          "packages/core/src/chat-appcall.ts",
+          "apps/server/src/agentLoopback.ts"
+        ]
+      },
+      "review": "2027-01-15",
+      "verdict": "keep",
+      "note": "벽이 아니다: 글에 보이는 흔한 꼴만 잡는다. 스크립트 파일 안의 호출, 이름을 숨긴 한 줄 코드는 잡지 못한다(시험 「알려진 한계」). 실제 벽은 앱 고치기 · 중앙 대화의 OS 격리이고 따로 계획한다(12/1 사용자 결정 「좁게 합치고 벽은 OS 격리로」). 12/1에 잰 것: 이 맥의 앱 고치기 대화 38개의 셸 명령 1890개 가운데 한 줄 코드가 311개(16%, 대화마다 평균 8번, 열에 아홉은 파일만 읽고 고침)라 한 줄 코드를 모두 묻는 안은 뺐고, 지금 기준으로 느는 물음은 대화마다 평균 0.5번이다. 다시 볼 때: 「이 앱 서버 부르기」 · 「한 줄 코드의 네트워크 · 프로그램 호출」 허락 카드 수와 그 가운데 거절한 수, OS 격리가 들어왔는지. 완화는 사용자 허락이 있어야 한다"
+    },
+    {
       "id": "command-permission",
       "rule": "앱 안 대화의 도구 · 명령은 허락 · 묻기 · 막기로 판정한다",
       "where": "packages/core/src/chat-*.ts, apps/server/src/agentPolicy.ts",
