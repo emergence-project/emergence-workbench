@@ -188,6 +188,29 @@ export function codexPickArgs(o: { model?: string; effort?: string }): string[] 
   return [...(base && base !== 'default' ? ['-m', base] : []), ...(effort && /^(minimal|low|medium|high|xhigh)$/.test(effort) ? ['-c', `model_reasoning_effort="${effort}"`] : [])]
 }
 
+/**
+ * Codex가 쓰려던 모델을 이 ChatGPT 계정이 못 쓴다는 오류면 그 모델 이름 (12/1 피드백 「기록을 에이전트에게 보낼 수 없음」):
+ * 요금제가 바뀌거나 모델이 목록에서 빠지면 codex의 기본 모델(config.toml이나 옛 codex에 박힌 것)이 거절된다.
+ * 머리(session id)와 되받아 적힌 질문 글은 보지 않고 오류 줄만 본다. 이름을 못 읽으면 ''
+ */
+export function unsupportedModel(err: string): string | undefined {
+  const lines = err.split('\n').filter((l) => /error/i.test(l) && /model is not supported|model_not_found|model_not_in_accessible_catalog/i.test(l))
+  if (!lines.length) return undefined
+  return /'([^'\s]+)' model/.exec(lines.join('\n'))?.[1] ?? ''
+}
+
+/** 이 계정이 쓸 수 있는 모델 하나: codex가 받아 둔 목록(CODEX_HOME/models_cache.json)에서 고르기 화면에 보이는 첫 모델. 읽지 못하면 없음 */
+export function accessibleCodexModel(not?: string): string | undefined {
+  try {
+    const v: unknown = JSON.parse(fs.readFileSync(path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'models_cache.json'), 'utf8'))
+    const models: unknown = v && typeof v === 'object' && 'models' in v ? v.models : undefined
+    if (!Array.isArray(models)) return undefined
+    const rows = models.flatMap((m: unknown) => m && typeof m === 'object' && 'slug' in m && typeof m.slug === 'string' && /^[\w.-]+$/.test(m.slug) && 'visibility' in m && m.visibility === 'list'
+      ? [{ slug: m.slug, priority: 'priority' in m && typeof m.priority === 'number' ? m.priority : Infinity }] : [])
+    return rows.filter((m) => m.slug !== not).sort((x, y) => x.priority - y.priority)[0]?.slug
+  } catch { return undefined }
+}
+
 /** `codex exec`로 답 하나: 읽기 전용 샌드박스, 마지막 답만 파일로 받는다. pick = 토론 자리의 모델 · 생각 수준 */
 export async function codexAsk(configDir: string, cwd: string, prompt: string, file?: string, pick: { model?: string; effort?: string } = {}): Promise<string> {
   const bin = codexBin(configDir)
@@ -200,26 +223,45 @@ export async function codexAsk(configDir: string, cwd: string, prompt: string, f
   }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-codex-ask-'))
   const out = path.join(tmp, 'answer.md')
-  try {
-    return await new Promise<string>((resolve, reject) => {
-      const p = spawn(bin, ['exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only', '--color', 'never', ...codexPickArgs(pick), '--cd', cwd, '--output-last-message', out, '-'], { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
-      let err = ''
-      p.stdout.resume()
-      p.stderr.on('data', (d: Buffer) => { err = (err + d.toString()).slice(-4000) })
-      const timer = setTimeout(() => { p.kill(); reject(new WorkbenchError(504, t(`Codex가 ${TIMEOUT_MS / 60_000}분 안에 답하지 못했습니다`, `Codex did not answer within ${TIMEOUT_MS / 60_000} minutes`))) }, TIMEOUT_MS)
-      p.on('error', (e) => { clearTimeout(timer); reject(new WorkbenchError(500, t(`codex를 실행하지 못했습니다: ${e.message}`, `Could not run codex: ${e.message}`))) })
-      p.on('close', (code) => {
-        clearTimeout(timer)
-        const answer = fs.existsSync(out) ? fs.readFileSync(out, 'utf8').trim() : ''
-        if (code === 0 && answer) return resolve(answer)
-        if (/401|unauthori[sz]ed|log ?in/i.test(err)) return reject(new WorkbenchError(401, t('ChatGPT 로그인이 풀렸습니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 다시 연결해 주세요', 'The ChatGPT sign-in expired. Connect again in the Codex "This computer" row in Settings › Agents › Accounts')))
-        if (/usage limit|rate limit|429/i.test(err)) return reject(new WorkbenchError(429, t('ChatGPT 요금제의 사용 한도에 걸렸습니다. 나중에 다시 해 주세요', 'The ChatGPT plan usage limit was hit. Try again later')))
-        reject(new WorkbenchError(502, t(`Codex가 답하지 못했습니다${err.trim() ? `: ${err.trim().slice(-300)}` : ` (종료 코드 ${code})`}`, `Codex could not answer${err.trim() ? `: ${err.trim().slice(-300)}` : ` (exit code ${code})`}`)))
-      })
-      // codex가 입력을 다 읽기 전에 끝나면 쓰기가 EPIPE로 실패한다. 결과는 close에서 판단하므로 여기서는 삼킨다 (CI #406에서 잡힌 처리 안 된 오류)
-      p.stdin.on('error', () => {})
-      p.stdin.end(full)
+  /** 한 번 돌린다. 답이 없으면 종료 코드와 stderr 끝 */
+  const run = (pickArgs: string[]) => new Promise<{ answer: string } | { code: number | null; err: string }>((resolve, reject) => {
+    fs.rmSync(out, { force: true })
+    const p = spawn(bin, ['exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only', '--color', 'never', ...pickArgs, '--cd', cwd, '--output-last-message', out, '-'], { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+    let err = ''
+    p.stdout.resume()
+    p.stderr.on('data', (d: Buffer) => { err = (err + d.toString()).slice(-4000) })
+    const timer = setTimeout(() => { p.kill(); reject(new WorkbenchError(504, t(`Codex가 ${TIMEOUT_MS / 60_000}분 안에 답하지 못했습니다`, `Codex did not answer within ${TIMEOUT_MS / 60_000} minutes`))) }, TIMEOUT_MS)
+    p.on('error', (e) => { clearTimeout(timer); reject(new WorkbenchError(500, t(`codex를 실행하지 못했습니다: ${e.message}`, `Could not run codex: ${e.message}`))) })
+    p.on('close', (code) => {
+      clearTimeout(timer)
+      const answer = fs.existsSync(out) ? fs.readFileSync(out, 'utf8').trim() : ''
+      resolve(code === 0 && answer ? { answer } : { code, err })
     })
+    // codex가 입력을 다 읽기 전에 끝나면 쓰기가 EPIPE로 실패한다. 결과는 close에서 판단하므로 여기서는 삼킨다 (CI #406에서 잡힌 처리 안 된 오류)
+    p.stdin.on('error', () => {})
+    p.stdin.end(full)
+  })
+  try {
+    const args = codexPickArgs(pick)
+    let r = await run(args)
+    let refused = 'answer' in r ? undefined : unsupportedModel(r.err)
+    // 앱이 고르지 않은 기본 모델이 거절되면 이 계정이 쓸 수 있는 모델로 한 번 더 묻는다 (토론 자리에서 사용자가 고른 모델은 바꾸지 않는다)
+    if (refused !== undefined && !args.includes('-m')) {
+      const other = accessibleCodexModel(refused)
+      if (other) { r = await run(['-m', other, ...args]); refused = 'answer' in r ? undefined : unsupportedModel(r.err) ?? refused }
+    }
+    if ('answer' in r) return r.answer
+    const { code, err } = r
+    if (refused !== undefined) {
+      const name = refused ? `(${refused})` : '', en = refused ? ` ${refused}` : ''
+      throw new WorkbenchError(502, args.includes('-m')
+        ? t(`Codex 모델${name}을 지금 ChatGPT 요금제로 쓸 수 없습니다. 다른 모델을 골라 주세요`, `The Codex model${en} is not available on this ChatGPT plan. Pick another model`)
+        : t(`Codex의 기본 모델${name}을 지금 ChatGPT 요금제로 쓸 수 없습니다. Codex를 새 버전으로 올리거나 Codex 설정(~/.codex/config.toml)의 model 줄을 지운 뒤 다시 보내 주세요. 설정 › 에이전트 › 연결의 「질문에 답할 AI」를 바꿔도 됩니다`,
+          `Codex's default model${en} is not available on this ChatGPT plan. Update Codex or remove the model line from the Codex settings (~/.codex/config.toml), then send again. You can also change "AI for questions" in Settings › Agents › Connections`))
+    }
+    if (/401|unauthori[sz]ed|log ?in/i.test(err)) throw new WorkbenchError(401, t('ChatGPT 로그인이 풀렸습니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 다시 연결해 주세요', 'The ChatGPT sign-in expired. Connect again in the Codex "This computer" row in Settings › Agents › Accounts'))
+    if (/usage limit|rate limit|429/i.test(err)) throw new WorkbenchError(429, t('ChatGPT 요금제의 사용 한도에 걸렸습니다. 나중에 다시 해 주세요', 'The ChatGPT plan usage limit was hit. Try again later'))
+    throw new WorkbenchError(502, t(`Codex가 답하지 못했습니다${err.trim() ? `: ${err.trim().slice(-300)}` : ` (종료 코드 ${code})`}`, `Codex could not answer${err.trim() ? `: ${err.trim().slice(-300)}` : ` (exit code ${code})`}`))
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

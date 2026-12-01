@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
 import { readAiKey } from './aiKey.js'
 import { questionRunner } from './ask.js'
-import { codexAsk, codexStatus, codexTriple, installCodex, ownCodexBin, REGISTRY } from './codexCli.js'
+import { accessibleCodexModel, codexAsk, codexStatus, codexTriple, installCodex, ownCodexBin, REGISTRY, unsupportedModel } from './codexCli.js'
 
 const tmps: string[] = []
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-codex-')); tmps.push(d); return d }
@@ -89,6 +89,56 @@ echo "$*" > "$out"
     const plain = await codexAsk(tmp(), cwd, 'q', undefined, { model: 'default' })
     expect(plain).not.toContain('-m ')
     expect(plain).not.toContain('model_reasoning_effort')
+  })
+
+  // 12/1 피드백 「기록을 에이전트에게 보낼 수 없음」: codex의 기본 모델을 이 ChatGPT 요금제가 못 쓰면 codex가 오류 JSON을 내고 끝났다
+  describe('기본 모델을 이 계정이 못 쓸 때', () => {
+    /** 가짜 codex: -m gpt-ok일 때만 답하고, 아니면 실제 codex처럼 머리 · 질문 · 오류 줄을 stderr에 적고 1로 끝난다 */
+    function pickyCodex(): string {
+      const bin = path.join(tmp(), 'codex')
+      fs.writeFileSync(bin, `#!/bin/sh
+out=""; prev=""; model="gpt-old"
+for a in "$@"; do [ "$prev" = "--output-last-message" ] && out="$a"; [ "$prev" = "-m" ] && model="$a"; prev="$a"; done
+cat > /dev/null
+if [ "$model" = "gpt-ok" ]; then echo "답: $*" > "$out"; exit 0; fi
+echo "session id: 0401a429-login" >&2
+echo "ERROR: {\\"type\\":\\"error\\",\\"status\\":400,\\"error\\":{\\"type\\":\\"invalid_request_error\\",\\"message\\":\\"The '$model' model is not supported when using Codex with a ChatGPT account.\\",\\"code\\":\\"model_not_found\\",\\"subreason\\":\\"model_not_in_accessible_catalog\\"}}" >&2
+exit 1
+`, { mode: 0o755 })
+      return bin
+    }
+    const cache = (models: unknown) => fs.writeFileSync(path.join(process.env.CODEX_HOME!, 'models_cache.json'), JSON.stringify({ models }))
+
+    it('쓸 수 있는 모델로 한 번 더 물어 답을 받는다', async () => {
+      process.env.RW_CODEX_BIN = pickyCodex()
+      cache([{ slug: 'gpt-hidden', visibility: 'hide', priority: 1 }, { slug: 'gpt-old', visibility: 'list', priority: 2 }, { slug: 'gpt-later', visibility: 'list', priority: 9 }, { slug: 'gpt-ok', visibility: 'list', priority: 3 }])
+      expect(accessibleCodexModel('gpt-old')).toBe('gpt-ok')
+      expect(await codexAsk(tmp(), tmp(), 'q', undefined, { effort: 'low' })).toMatch(/^답: exec .* -m gpt-ok -c model_reasoning_effort="low" --cd/)
+    })
+
+    it('쓸 수 있는 모델을 모르면 무엇을 하면 되는지 적어 알린다 (오류 JSON · 로그인 풀림으로 잘못 읽지 않음)', async () => {
+      process.env.RW_CODEX_BIN = pickyCodex()
+      const e: unknown = await codexAsk(tmp(), tmp(), 'q').catch((x: unknown) => x)
+      expect(e).toMatchObject({ status: 502 })
+      expect(String(e)).toMatch(/기본 모델\(gpt-old\)을 지금 ChatGPT 요금제로 쓸 수 없습니다.*config\.toml.*질문에 답할 AI/)
+      expect(String(e)).not.toMatch(/invalid_request_error|로그인/)
+      // 목록이 깨졌거나 그 모델뿐이어도 같다
+      fs.writeFileSync(path.join(process.env.CODEX_HOME!, 'models_cache.json'), '{')
+      expect(accessibleCodexModel()).toBeUndefined()
+      cache([{ slug: 'gpt-old', visibility: 'list' }, { slug: 'bad name; rm', visibility: 'list' }])
+      await expect(codexAsk(tmp(), tmp(), 'q')).rejects.toThrow(/기본 모델\(gpt-old\)/)
+    })
+
+    it('사용자가 고른 모델(토론 자리)은 바꾸지 않고 그 모델을 못 쓴다고 알린다', async () => {
+      process.env.RW_CODEX_BIN = pickyCodex()
+      cache([{ slug: 'gpt-ok', visibility: 'list', priority: 1 }])
+      await expect(codexAsk(tmp(), tmp(), 'q', undefined, { model: 'gpt-picked/high' })).rejects.toThrow(/Codex 모델\(gpt-picked\)을 지금 ChatGPT 요금제로 쓸 수 없습니다. 다른 모델을 골라 주세요/)
+    })
+
+    it('오류 줄만 본다: 질문 글에 같은 말이 있어도 모델 오류로 읽지 않는다', () => {
+      expect(unsupportedModel("user\nwhy does it say model_not_found?\nERROR: stream disconnected")).toBeUndefined()
+      expect(unsupportedModel("ERROR: The 'gpt-x' model is not supported when using Codex with a ChatGPT account.")).toBe('gpt-x')
+    })
   })
 
   it('Codex를 받고 로그인해야 ChatGPT를 고를 수 있고, 고르면 질문이 Codex로 간다', async () => {
