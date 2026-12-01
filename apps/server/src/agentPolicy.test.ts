@@ -20,6 +20,7 @@ describe('중앙 대화의 명령', () => {
     for (const c of ['git push origin HEAD:main', 'git push origin main', 'git push', 'gh pr comment 3 --body ok']) expect(bash(c).kind, c).toBe('ask')
   })
   it('목록에 없는 명령은 막지 않고 명령 · 까닭 · 폴더를 보이며 묻는다 (11/20 우회)', () => {
+    // 이 ctx 에는 앱 폴더(appRoot)가 없다 = 앱 저장소 없이 도는 앱: git checkout 도 우회로 묻는다. 앱 폴더가 있으면 막는다 (12/1, agentPolicy.central.test.ts)
     for (const c of ['memory_pressure | xargs echo', "awk '{print $1}' a", 'pkill -f "Chrome.*--headless"', 'npm i', 'git checkout main', 'rm -rf /tmp/shots-1']) {
       const v = bash(c)
       expect(v.kind, c).toBe('ask')

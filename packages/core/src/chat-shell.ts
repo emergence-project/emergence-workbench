@@ -533,3 +533,16 @@ export function splitGroups(w: string[]): string[][] {
 export function evalFlags(text: string): string[] {
   return [...text.matchAll(/\$\{\(([^)]*)\)([^}]*)\}/g)].filter((m) => m[1]!.includes('e')).map((m) => unmask(m[2]!).replace(/['"]/g, ' '))
 }
+
+/**
+ * 임시 폴더 꼴의 경로가 실제로도 임시 폴더 안인가 (12/1 중앙 판정 점검: 글자만 보면 /tmp 안의 링크를 거쳐 밖을 쓰고 지우는 줄을 가리지 못한다).
+ * core 는 파일을 읽지 않는다: 서버가 판정 한 번을 withRealTemp 로 감싸 링크를 따라간 답을 주고(agentTemp.ts), 주지 않으면(화면 · 시험) 글자만 본다.
+ * 글자로 임시 폴더라고 본 경로에만 묻는다: 이 물음으로 더 가벼워지는 판정은 없다
+ */
+let realTemp: ((path: string) => boolean) | undefined
+export const reallyTemp = (path: string): boolean => !realTemp || realTemp(path)
+export function withRealTemp<T>(check: (path: string) => boolean, run: () => T): T {
+  const before = realTemp
+  realTemp = check
+  try { return run() } finally { realTemp = before }
+}

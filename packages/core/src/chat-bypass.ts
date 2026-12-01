@@ -6,7 +6,8 @@
  * 옵션 줄임꼴(--har), 펼쳐서 만드는 옵션({--force,x} · --for${u}ce), 글자 그대로 적은 값의 변수(f=--force; git push $f)도 같은 것으로 읽는다
  */
 import { FD_EXEC, GIT_VALUE, GROUP_BUDGET, GROUP_TRIES, VARIANTS_MAX, leading, noteGroupVars, noteVars, variants, wrapped } from './chat-auto.js'
-import { alternatives, evalFlags, expandBraces, expandWords, hasBraces, heredocVariants, longOpt, prepare, redirects, segments, splitGroups, substitutions, words } from './chat-shell.js'
+import { alternatives, evalFlags, expandBraces, expandWords, hasBraces, heredocVariants, longOpt, prepare, reallyTemp, redirects, segments, splitGroups, substitutions, words } from './chat-shell.js'
+import { noteCd, noteGh, noteGit, noteLost, treeWatching, watchTree, type TreeSeen } from './chat-tree.js'
 
 export type NeverBypass = 'force-push' | 'reset-hard' | 'delete-main' | 'rm-outside-temp' | 'workbench-write'
 
@@ -26,11 +27,53 @@ export function inTemp(p: string): boolean {
   const all = expandBraces([p], true)
   return !all.some(hasBraces) && all.every(inTempOne)
 }
+/** 글자로 본 임시 폴더 안: /tmp/… · /var/folders/…/T/… (맥은 /private 아래) */
+export const tempShape = (p: string): boolean => /^(\/private)?\/tmp\/[^/]+|^(\/private)?\/var\/folders\/[^/]+\/[^/]+\/T\/[^/]+/.test(p)
 function inTempOne(p: string): boolean {
   if (p.includes('..')) return false
-  // 경로 가운데의 변수는 무엇이 될지 모른다 (/tmp/a/.$u./ 는 .. 가 된다). $TMPDIR 는 바로 뒤에 / 가 올 때만: $TMPDIRx 는 다른(빈) 변수다
-  if (/\$/.test(p.replace(/^\$(?:TMPDIR|\{TMPDIR\})(?=\/)/, ''))) return false
-  return /^(\/private)?\/tmp\/[^/]+|^(\/private)?\/var\/folders\/[^/]+\/[^/]+\/T\/[^/]+|^\$(?:TMPDIR|\{TMPDIR\})\/[^/]+/.test(p)
+  // 경로 가운데의 변수는 무엇이 될지 모른다 (/tmp/a/.$u./ 는 .. 가 된다). $TMPDIR 는 바로 뒤에 / 가 올 때만: $TMPDIRx 는 다른(빈) 변수다.
+  // 그 줄이 TMPDIR 의 값을 바꿀 수 있으면(tmpdirKept) $TMPDIR 도 값을 모르는 변수다
+  if (/\$/.test(line?.tmpdir === false ? p : p.replace(/^\$(?:TMPDIR|\{TMPDIR\})(?=\/)/, ''))) return false
+  // 글자로 임시 폴더여도 링크로 밖을 가리키면 아니다 (서버가 따라가 본다, chat-shell 의 reallyTemp)
+  return (tempShape(p) || /^\$(?:TMPDIR|\{TMPDIR\})\/[^/]+/.test(p)) && reallyTemp(p)
+}
+
+/**
+ * 이 줄에서 $TMPDIR 를 임시 폴더로 믿어도 되나 (12/1 중앙 판정 점검: `export TMPDIR=$HOME; rm -rf "$TMPDIR/Documents"` 가 「허락해도 막는」 목록을 지나갔다).
+ * 값은 셸이 정하고 글만 보는 판정은 그 값을 모른다: 줄이 그 값을 바꿀 길이 없을 때만 믿는다. 다음이 하나라도 있으면 믿지 않는다
+ * (그러면 $TMPDIR/x 는 값을 모르는 다른 변수와 같다: 임시 폴더 밖).
+ * - TMPDIR 라는 이름을 값 읽기($TMPDIR · ${TMPDIR}) 말고 다른 꼴로 적었다: 다시 정하기 · export · unset · read · printf -v … (따옴표 · \ 로 쪼갠 이름, 글자로 적은 \$TMPDIR · '$TMPDIR' 도)
+ * - 다른 펼침($x · ${…} · $( ) · ` · 중괄호): 이름을 만들어 낼 수 있다 (n=TMP; export ${n}DIR=…)
+ * - 변수 정하기(이름=값)와 IFS: IFS=/ 면 $TMPDIR/x 가 낱말로 쪼개지고, BASH_ENV · ENV 는 안쪽 셸이 먼저 읽는 파일을 바꾼다
+ * - 변수를 정하는 명령(export · read · unset …), 이 셸에서 다른 글을 돌리는 것(eval · source · . · trap · autoload), 안쪽 셸(sh -c …) · env
+ *   (이름 바로 뒤에 돌려보내기를 붙인 꼴도: source</dev/null 파일 · .>/dev/null 파일, 독립 검토)
+ */
+export function tmpdirKept(cmd: string): boolean {
+  let rest = ''
+  let q: string | null = null
+  for (let i = 0; i < cmd.length; i++) {
+    const ch = cmd[i]!
+    const ref = ch === '$' ? /^\$(?:TMPDIR(?![A-Za-z0-9_])|\{TMPDIR\})/.exec(cmd.slice(i, i + 10)) : null
+    if (q === "'") { if (ref) return false; if (ch === "'") q = null; else rest += ch; continue }
+    if (ch === '\\') { if (cmd[i + 1] === '$') return false; if (cmd[i + 1] !== '\n') rest += cmd[i + 1] ?? ''; i++; continue }
+    if (ref) { rest += ' '; i += ref[0].length - 1; continue }
+    if (ch === '"') { q = q ? null : ch; continue }
+    if (ch === "'" && !q) { q = ch; continue }
+    rest += ch
+  }
+  if (/TMPDIR|IFS|[$`{}]/.test(rest)) return false
+  // (배열 칸에 정하기 a[…]=x 는 ]= 로 따로 본다: 한 정규식으로 닫는 ] 를 끝까지 찾게 두면 ` a[` 가 되풀이된 긴 글에서 걸리는 시간이 길이의 제곱으로 는다, 2차 검토)
+  if (/(^|[\s;&|(!])[A-Za-z_]\w*\+?=|\]\+?=/.test(rest)) return false
+  return !TMPDIR_CHANGERS.test(rest)
+}
+const TMPDIR_CHANGERS = /(^|[\s;&|(/])(eval|source|\.|trap|autoload|env|export|declare|typeset|local|readonly|read|unset|printf|print|let|getopts|mapfile|readarray|integer|float|vared|sh|bash|zsh|dash|ksh|fish)(?=[\s;&|)<>]|$)/
+
+/** 맨 바깥 판정 한 번이 끝까지 쓰는 것: 그 줄에서 $TMPDIR 를 믿는지. 안쪽 되부름(조각 · 감싼 글 · 값을 넣은 글)은 바깥 것을 그대로 쓴다 */
+let line: { tmpdir: boolean } | undefined
+function outermost<T>(cmd: string, run: () => T): T {
+  if (line) return run()
+  line = { tmpdir: tmpdirKept(cmd) }
+  try { return run() } finally { line = undefined }
 }
 
 const FORCE = longOpt('--force', '--force-with-lease', '--force-if-includes', '--mirror')
@@ -50,6 +93,7 @@ function git(a: string[]): NeverBypass | undefined {
   const rest = a.slice(i + 1)
   const pos = positional(rest)
   const del = rest.some(DELETE) || short(rest, 'd')
+  if (treeWatching()) noteGit(a.slice(0, i), sub, rest)
   if (sub === 'push') {
     if (rest.some(FORCE) || short(rest, 'f') || pos.some((x) => x.startsWith('+'))) return 'force-push'
     if (pos.some((x) => x.startsWith(':') && MAIN.test(x.slice(1))) || (del && pos.some((x) => MAIN.test(x)))) return 'delete-main'
@@ -69,7 +113,7 @@ const WRITERS: Record<string, (a: string[]) => string[]> = {
 }
 const INLINE = /^(python3?|node|perl|ruby|osascript)$/
 /** 쓰는 코드: 쓰기 모드('w' · 'a'), 펄의 ">파일", 쓰는 함수 이름 */
-const WRITE_CODE = /['"][wa]\+?b?['"]|['"]\s*>|write|unlink|remove|rename|rmtree|truncate/i
+const WRITE_CODE = /['"][wa]\+?b?['"]|['"]\s*>|write|unlink|remove|rename|rmtree|truncate|symlink/i
 /** awk 코드 안의 파일 쓰기: print … > "파일" · >> "파일" */
 const AWK = /^[gmn]?awk$/
 const AWK_WRITES = /print[^;}|]*>|>>?\s*"/
@@ -117,6 +161,12 @@ function segmentWords(w: string[], depth: number): NeverBypass | undefined {
   if (!w.length) return undefined
   const prog = w[0]!.split('/').pop()!
   const a = w.slice(1)
+  // 앱 폴더의 작업 트리를 바꾸는 git 을 찾는 중이면(chat-tree.ts) 폴더를 옮기는 명령 · gh · 찾은 폴더에서 돌리는 find 도 적는다
+  if (treeWatching()) {
+    if (/^(cd|chdir|pushd|popd)$/.test(prog)) noteCd(prog, a)
+    if (prog === 'gh') noteGh(a)
+    if (prog === 'find' && a.some((x) => /^-(execdir|okdir)$/.test(x))) noteLost()
+  }
   // sh -c '…' · bash -c -- '…' · ksh -c · eval eval …: 안의 글을 같은 규칙으로
   if (SHELL.test(prog) || prog === 'eval') {
     for (const inner of wrapped(prog, a)) {
@@ -150,6 +200,14 @@ function segmentWords(w: string[], depth: number): NeverBypass | undefined {
 
 /** 허락해도 돌리지 않는 명령이면 그 까닭, 아니면 undefined */
 export function neverBypass(cmd0: string, depth = 0): NeverBypass | undefined {
+  return outermost(cmd0, () => neverAny(cmd0, depth))
+}
+/**
+ * 줄 안에서 작업 트리 · 체크아웃한 가지를 바꾸는 git(과 gh)을 찾는다 (chat-tree.ts). 명령을 돌리지 않고 글만 읽는다.
+ * neverBypass(cmd) 가 걸리는 줄은 거기서 읽기를 멈추므로 다 찾지 못한다: 그 줄은 이미 막힌다 (부르는 쪽이 neverBypass 를 먼저 본다)
+ */
+export const treeGits = (cmd: string): TreeSeen => watchTree(cmd, () => { neverBypass(cmd) })
+function neverAny(cmd0: string, depth: number): NeverBypass | undefined {
   // 히어독으로도 읽어 본다 (본문의 따옴표가 뒤 명령을 가리는 꼴). 원래 글에서 걸리면 그것으로
   const hit = neverCore(cmd0, depth)
   if (hit) return hit
@@ -216,8 +274,7 @@ const keep = (p: string) => SINK.test(p) || inTemp(p)
  * 파일 쓰기는 허락으로도 풀지 않고 하위 대화에 맡긴다). 돌려보내기(> · >> · heredoc을 받는 파일) · 쓰는 프로그램 · sed -i · 쓰는 코드를 본다
  */
 export function writesFiles(cmd0: string, depth = 0): boolean {
-  if (writesCore(cmd0, depth)) return true
-  return (depth < 3 ? heredocVariants(cmd0).slice(0, depth === 0 ? 4 : 1) : []).some((alt) => writesCore(alt, depth))
+  return outermost(cmd0, () => writesCore(cmd0, depth) || (depth < 3 ? heredocVariants(cmd0).slice(0, depth === 0 ? 4 : 1) : []).some((alt) => writesCore(alt, depth)))
 }
 
 function writesCore(cmd0: string, depth: number): boolean {
@@ -252,6 +309,8 @@ function writesExpanded(w: string[], depth: number): boolean {
   }
   const writes = WRITERS[prog]
   if (writes && writes(a.filter((x) => !x.startsWith('-'))).some((x) => !keep(x))) return true
+  // 임시 폴더 안에 밖을 가리키는 링크를 만들면 그 뒤의 「임시 폴더」 쓰기 · 지우기가 밖을 건드린다 (12/1): 가리키는 곳도 임시 폴더 안이어야 한다
+  if (prog === 'ln' && positional(a).some((x) => !keep(x))) return true
   if (/^(sed|gsed|perl)$/.test(prog) && a.some((x) => /^(-i|--in-place|-\w*i)/.test(x))) return true
   if (AWK.test(prog) && a.some((x) => AWK_WRITES.test(x))) return true
   return INLINE.test(prog) && a.some((x) => WRITE_CODE.test(x))

@@ -7,11 +7,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { CENTRAL_RID, type ChatMode, type ChatScope, type ChatWrite } from '@rw/core/contract/agentChats'
 import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadWhy, type ChatAutoValues, type Unread, type ChatKind, type NeverBypass } from '@rw/core'
+import { appTreeGit } from './agentAppTree.js'
 import { loopbackReplaced } from './agentLoopback.js'
 import { placer } from './agentPlaces.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
 import { commandCritical } from './critical.js'
 import { SANDBOX_NET_TOOL } from './agentSandbox.js'
+import { withRealPlaces } from './agentTemp.js'
+import { appTreeDenied, centralDenied, centralNoWrites } from './centralGuide.js'
 import { isInside } from './fsutil.js'
 import { t } from './i18n.js'
 import { isResearchWrite } from './mcpToolKinds.js'
@@ -48,6 +51,8 @@ export interface PolicyCtx {
   planOk: boolean
   scope: ChatScope
   repo: string
+  /** 도는 앱의 저장소 폴더(앱 폴더). 중앙 대화에만 준다: 작업 폴더를 나눈 컴퓨터에서는 repo 와 다르고, 앱 저장소 없이 도는 앱(설치판 · 예제)에는 없다 */
+  appRoot?: string
   /** 묻지 않고 읽는 다른 폴더 (공용 라이브러리 · 등록한 다른 프로젝트) */
   readable: string[]
   /** 다른 대화가 잡은 파일이면 그 대화 이름 */
@@ -156,8 +161,8 @@ export const APP_OWNED = /\bgit(?:\s+(?:-[Cc]\s+\S+|-(?![Cc](?:\s|$))-?[A-Za-z0-
  * 중앙 대화 (11/16 "중앙 에이전트"): 읽기와 하위 대화 열기 · 보내기 · 닫기만. 고치기 · 명령 · 기록 쓰기는 막고,
  * 하위 대화(chat_open)에 맡기라고 돌려준다. 상태만 보는 명령(11/18, stateOnlyCommand)은 묻지 않고 돌리고,
  * 비밀이 든 곳을 보면 한 번 묻는다. git · gh로 커밋 · 브랜치 · 푸시 · PR 만들기 · squash 합치기(11/19 "중앙은 깃 편집 권한")도
- * 묻지 않는다. 강제 푸시 · reset --hard · branch -D 같은 되돌리기 어려운 것과, 실사용 앱 체크아웃(중앙의 작업 폴더)의
- * 파일을 바꾸는 checkout · merge · pull · stash 등은 막힌다. 중앙이 띄운 보조 에이전트도 같은 판정을 거친다.
+ * 묻지 않는다. 강제 푸시 · reset --hard · main 지우기 같은 되돌리기 어려운 것과, 도는 앱의 폴더(앱 폴더)의 작업 트리 · 체크아웃한 가지를
+ * 바꾸는 checkout · merge · pull · stash 등(12/1: 중앙이 어느 폴더에 있든, agentAppTree.ts)은 허락으로도 풀지 않는다. 중앙이 띄운 보조 에이전트도 같은 판정을 거친다.
  * 그 밖(웹 등)은 보통 규칙대로. undefined = 보통 규칙으로.
  * 우회 (11/20 "언제나 막기보다 사용자 허락으로 푸는 길"): 목록에 없는 명령은 막지 않고 명령 · 까닭 · 폴더를 보이며 묻는다.
  * 허락은 한 번, 또는 이 대화에서 바로 그 명령만 늘. 자동 허락 · 시간 초과 기본값은 없고, neverBypass와 임시 폴더 밖 파일 쓰기(writesFiles, 11/24)는 허락해도 막는다
@@ -171,6 +176,9 @@ function judgeCentral(ctx: PolicyCtx, tool: string, input: Record<string, unknow
     if (seen === 'sensitive') return { kind: 'ask', summary: clip(cmd), key: `Bash:${cmd}`, label: t(`비밀이 든 곳 읽기 · ${clip(cmd, 80)}`, `Read secrets · ${clip(cmd, 80)}`), does: 'read', once: true }
     const never = neverBypass(cmd)
     if (never) return neverVerdict(never)
+    // 앱 폴더의 작업 트리 · 가지를 바꾸는 git 도 허락으로 풀지 않는다 (12/1: 안내문과 같게, centralGuide.ts). 앱 저장소 없이 도는 앱에는 없다
+    const tree = ctx.appRoot ? appTreeGit(ctx.appRoot, ctx.repo, cmd) : undefined
+    if (tree) return appTreeVerdict(tree, ctx.appRoot ?? '', cmd)
     // 파일 쓰기는 허락으로도 풀지 않는다 (11/24: 중앙이 우회로 앱 코드를 heredoc으로 쓰며 명령마다 허락을 물었다). 임시 폴더는 된다
     if (writesFiles(cmd)) return centralWrites
     if (cmd.trim()) return bypassAsk(ctx, cmd, str(input.description))
@@ -180,14 +188,14 @@ function judgeCentral(ctx: PolicyCtx, tool: string, input: Record<string, unknow
   return {
     kind: 'deny',
     reason: t('중앙 대화는 파일을 고치거나 명령을 돌리지 않고 하위 대화에 맡깁니다 (상태 보기와 git · gh 커밋 · 푸시 · PR · 합치기는 됩니다)', 'The central conversation does not edit files or run commands; it hands work to a sub-conversation (looking at state and git/gh commit, push, PR and merge are fine)'),
-    message: `You are the central conversation: you read and orchestrate. Commands that only look at state run directly (ls, cat, grep, find (with -exec only for these read commands), which, ps, sysctl -n, vm_stat, top -l 1, git log/status/diff/show, git -C <dir> remote get-url, gh pr view/checks, gh run view --log, gh repo list/view, gh api GET without -f/-F unless -X GET, npm ls, python3 -I -c with read-only code that takes file names from sys.argv, python3 -I -m json.tool <file>), joined with |, && or ; and inside for … in …; do …; done loops over literal words or globs, without writing redirects (> file), heredocs, env-variable prefixes or command-running programs (xargs, sh -c, awk, sed). Git and gh changes also run directly: git add/commit -m/branch/fetch/tag, git push <remote> <branch> (name the branch; not main), gh pr create/edit/ready, gh pr merge --squash. Pushing straight to main (or a push that names no branch) and gh pr comment ask the user first. Blocked: force pushes, deleting remote branches, git branch -D, reset, clean, and anything that changes files in your folder (checkout, switch, merge, rebase, pull, stash, restore), because your folder is the running app's checkout. To change or run anything else, open a sub-conversation with ${MCP}chat_open (role app, project or feedback) or send to an existing one with ${MCP}chat_send.`,
+    message: centralDenied(MCP),
   }
 }
 
 const centralWrites: Verdict = {
   kind: 'deny',
   reason: t('중앙 대화는 파일을 쓰지 않습니다. 고칠 일은 앱 고치기 · 프로젝트 대화에 맡깁니다', 'The central conversation does not write files; it hands edits to an app or project conversation'),
-  message: `Writing files (redirects, heredocs into files, cp/mv/tee, sed -i, scripts that write) is not available to the central conversation, not even with the user's permission: your folder is the running app's checkout. Do not try another form of the same write and do not probe the guard. Open a sub-conversation with ${MCP}chat_open (role app for app code, project for research files) or send the work to an existing one with ${MCP}chat_send. Files under /tmp are fine for your own scratch notes.`,
+  message: centralNoWrites(MCP),
 }
 
 const NEVER: Record<NeverBypass, [string, string]> = {
@@ -205,6 +213,8 @@ function neverVerdict(why: NeverBypass): Verdict {
     message: `This command never runs from the central conversation, even with the user's permission (${en}). Do not try it another way: tell the user what should be done, or hand it to a sub-conversation whose own rules apply.`,
   }
 }
+
+const appTreeVerdict = (sub: string, appRoot: string, cmd: string): Verdict => ({ kind: 'deny', reason: t(`허락으로도 풀 수 없는 명령입니다: 도는 앱의 폴더를 바꾸는 git (${sub})`, `Not allowed even with permission: git that changes the running app's folder (${sub})`), message: appTreeDenied(sub, appRoot, MCP, cmd) })
 
 /** 우회 묻기: 명령 · 까닭(Bash의 description) · 폴더를 보인다. 「늘」은 이 대화에서 바로 그 명령만 */
 function bypassAsk(ctx: PolicyCtx, cmd: string, reason: string): Verdict {
@@ -300,8 +310,11 @@ function judgeNet(ctx: PolicyCtx, raw: string): Verdict {
 }
 const LOCAL_HOST = /^(localhost|.+\.localhost|.+\.local|127\.|0\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|\[?::1?\]?$|\[?::ffff:|\[?f[cd][0-9a-f]{0,2}:|\[?fe[89ab][0-9a-f]?:)|^[^.:]+$/
 
-/** 도구 한 번을 허락할지: allow · ask(허락 카드) · deny(막고 이유) */
+/** 도구 한 번을 허락할지: allow · ask(허락 카드) · deny(막고 이유). 임시 폴더 꼴의 경로는 링크를 따라간 실제 자리로도 본다 (12/1, agentTemp.ts) */
 export function judge(ctx: PolicyCtx, tool: string, input: Record<string, unknown>): Verdict {
+  return withRealPlaces(() => judgeTool(ctx, tool, input))
+}
+function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>): Verdict {
   if (FREE_TOOLS.has(tool)) return { kind: 'allow' }
   if (tool === SANDBOX_NET_TOOL) return judgeNet(ctx, str(input.host))
   if (tool === PLAN_TOOL) {

@@ -114,8 +114,8 @@ const GH: Record<string, Rule> = {
 
 /**
  * 중앙의 git · gh 쓰기 (11/19 사용자 결정 "중앙은 깃 편집 권한"): 커밋 · 브랜치 · 푸시 · PR 만들기 · squash 합치기.
- * 되돌리기 어려운 것(강제 푸시 · 원격 브랜치 지우기 · branch -D · 강제 태그)과, 중앙의 작업 폴더인 실사용 앱 체크아웃의
- * 파일을 바꾸는 것(checkout · switch · merge · rebase · pull · stash · restore · reset · clean)은 목록에 없어 막힌다
+ * 되돌리기 어려운 것(강제 푸시 · 원격 브랜치 지우기 · branch -D · 강제 태그)과 작업 트리를 바꾸는 것(checkout · switch · merge · rebase · pull · stash ·
+ * restore · reset · clean)은 목록에 없다: 묻지 않고 돌지 않는다. 그 뒤는 서버가 정한다 (허락해도 막기 chat-bypass.ts · 앱 폴더의 작업 트리 chat-tree.ts · 나머지는 사용자에게 묻기)
  */
 const flagsOnly = (ok: RegExp): Rule => (args) => args.every((x) => !x.startsWith('-') || ok.test(x))
 const GIT_WRITE: Record<string, Rule> = {
