@@ -990,7 +990,6 @@
   "계정에서 관리": "Manage in Agents › Accounts",
   "새 대화의 시작 권한": "Starting permission for new chats",
   "자동 허용": "Allow without asking",
-  "하는 일": "Role",
   "검토 버튼": "Review button",
   "검토 카드": "Review card",
   "Claude에게 넘기기": "Pass to Claude",
@@ -1431,5 +1430,12 @@
   "시작 권한 고르기": "Starting permission picker",
   "노력 고르기": "Effort picker",
   "직접 고른 대화 목록": "Picked conversations list",
-  "권한 상한": "Permission limit"
+  "권한 상한": "Permission limit",
+  "권한 단계": "Permission levels",
+  "권한 단계 줄": "Permission level row",
+  "시작 단계 링크": "Starting level link",
+  "늘 묻는 것": "Always asks",
+  "늘 묻는 일": "Always-ask row",
+  "허락해도 하지 않는 것": "Never even when allowed",
+  "자동 허용 기본으로": "Allow without asking: use default"
 }

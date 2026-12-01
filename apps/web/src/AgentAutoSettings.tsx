@@ -1,6 +1,7 @@
-// 설정 › 에이전트 › 권한과 자동화 범위 (12/1 시안 「에이전트 설정 탭 넷」 3절): 에이전트(AgentPrefs.tsx) · 자동으로 하는 일 · 알림.
+// 설정 › 에이전트 › 권한과 자동화 범위 (12/1 시안 「에이전트 설정 탭 넷」 3절): 권한 단계 · 늘 묻는 것(AgentPermSteps.tsx) · 에이전트(AgentPrefs.tsx) · 자동으로 하는 일 · 알림.
+// 12/1 「단계 하나를 고르게」: 에이전트마다의 「하는 일」을 자동 검토의 「검토자 ▾」로 접었다 (값은 per[*].role 그대로: 검토 · 둘 다 = 검토자).
 // 자동으로 하는 일 = 옛 「자동으로 하는 일」 쪽의 질문 처리 · 지시 처리 · 시각, 옛 권한 쪽의 자동 검토, 앱 피드백(맡기기 · 클라우드 · 합치기 · 한 차례 한도). 값 · API는 그대로
-import { FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, type FeedbackMerge, type FeedbackPick, type InstructionMode } from '@rw/core'
+import { FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, REVIEW_AGENTS, reviewersOf, type FeedbackMerge, type FeedbackPick, type InstructionMode, type ReviewAgent } from '@rw/core'
 import type { AgentSettings as Settings, AgentSettingsBody } from '@rw/core/contract/settings'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -8,6 +9,8 @@ import { agentChatsApi, api } from './api'
 import { notifyOn, notifyPermission, setNotifyOn } from './AgentChats'
 import { feedbackNotifyOn, setFeedbackNotifyOn } from './feedbackNotify'
 import { AgentPrefs, locked } from './AgentPrefs'
+import { PermSteps } from './AgentPermSteps'
+import { AGENT_NAME, useAgentKinds } from './AgentPick'
 import { t, HERE } from './i18n'
 import { qk } from './queries'
 import { useAdmin } from './admin'
@@ -31,6 +34,7 @@ const MODE: Record<InstructionMode, () => string> = {
 
 export function AgentPermissionsPage({ onSaved }: { onSaved(message: string): void }) {
   return (<>
+    <PermSteps />
     <AgentPrefs onSaved={onSaved} />
     <AgentAuto />
     <AgentNotify />
@@ -87,13 +91,43 @@ function AgentAuto() {
           {INSTRUCTION_HOURS.map((h) => <option key={h} value={h}>{h}</option>)}
         </select>
       </div>}
-      {/* 자동 검토 (처음 값 끔): 켜면 Claude가 파일을 고친 차례가 끝날 때 검토 카드가 붙는다. 넘기기는 늘 사용자가. 켬 · 끔이라 스위치 (11/29 결정 안 A) */}
-      <SetRow ui="자동 검토" name={t('자동 검토', 'Automatic review')} desc={t('Claude가 파일을 고친 차례마다 Codex가 검토합니다.', 'Codex reviews each Claude turn that edited files.')}>
-        <Switch on={s.review === 'edits'} label={t('자동 검토', 'Automatic review')} disabled={locked(s)} onChange={(on) => save({ review: on ? 'edits' : 'off' })} />
-      </SetRow>
+      <AutoReview s={s} save={save} />
       <AppFeedback s={s} save={save} />
     </div>}
   </>)
+}
+
+/**
+ * 자동 검토 (처음 값 끔): 켜면 Claude가 파일을 고친 차례가 끝날 때 검토자가 검토 카드를 붙인다. 넘기기는 늘 사용자가. 켬 · 끔이라 스위치 (11/29 결정 안 A).
+ * 검토자 ▾ (12/1, 그 전에는 에이전트마다 「하는 일」 쓰기 · 검토 · 둘 다): 이 컴퓨터에 깔리고 로그인한 Codex · Gemini 가운데. 고른 것은 role을 검토 · 둘 다로(검토면 그대로),
+ * 고르지 않은 것은 쓰기로 둔다. 깔리지 않은 에이전트의 값은 건드리지 않는다. 검토자가 없으면 서버가 검토를 건너뛰고 끝난 차례는 사용자 차례로 남는다 (agentChatsRun.ts)
+ */
+export function AutoReview({ s, save }: { s: Settings; save(patch: AgentSettingsBody): void }) {
+  const kinds = useAgentKinds()
+  const avail = REVIEW_AGENTS.filter((a) => { const k = kinds?.find((x) => x.id === a); return !!k?.installed && k.login !== false })
+  const chosen = reviewersOf(s.per).filter((a) => avail.includes(a))
+  const both = avail.length > 1 ? avail.join('+') : ''
+  const value = chosen.length > 1 ? both : chosen[0] ?? ''
+  const pick = (v: string) => {
+    const picked = REVIEW_AGENTS.filter((a) => v.split('+').includes(a))
+    const per: Partial<Record<ReviewAgent, { role: 'write' | 'review' | 'both' }>> = {}
+    for (const a of avail) per[a] = { role: picked.includes(a) ? (s.per[a].role === 'write' ? 'both' : s.per[a].role) : 'write' }
+    save({ per })
+  }
+  const none = !chosen.length
+  return (
+    <SetRow ui="자동 검토" name={t('자동 검토', 'Automatic review')}
+      desc={none ? t('검토할 다른 에이전트가 없어 나에게 묻습니다.', 'No other agent to review, so it asks me.') : t('Claude가 파일을 고친 차례마다 다른 에이전트가 검토합니다.', 'Another agent reviews each Claude turn that edited files.')}>
+      <div className="ag-review-ctl">
+        {avail.length > 0 && <select className="rs-select set-select" data-ui="검토자 고르기" value={value} disabled={locked(s)} aria-label={t('검토자', 'Reviewer')} onChange={(e) => pick(e.target.value)}>
+          {none && <option value="">{t('검토자 없음', 'No reviewer')}</option>}
+          {avail.map((a) => <option key={a} value={a}>{AGENT_NAME[a]}</option>)}
+          {both && <option value={both}>{avail.map((a) => AGENT_NAME[a]).join(' · ')}</option>}
+        </select>}
+        <Switch on={s.review === 'edits'} label={t('자동 검토', 'Automatic review')} disabled={locked(s)} onChange={(on) => save({ review: on ? 'edits' : 'off' })} />
+      </div>
+    </SetRow>
+  )
 }
 
 /** 대화 알림 (10/22): 이 브라우저에만 저장. 맥이 막았으면 어디서 풀지 알린다 */

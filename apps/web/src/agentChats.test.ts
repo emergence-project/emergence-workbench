@@ -25,7 +25,7 @@ describe('에이전트 입력란', () => {
     expect(trustOf({ write: 'read', mode: 'edit' })).toBe('read')
     expect(trustOf({ write: 'notes', mode: 'plan' })).toBe('plan')
   })
-  it('⇧⇥는 권한을 메뉴 차례(자동 → 수동 → 편집 자동 수락 → 계획 → 읽기 전용)로 돌린다', () => {
+  it('⇧⇥는 권한을 메뉴 차례(자동 → 묻기 → 편집 자동 → 계획 → 읽기 전용)로 돌린다', () => {
     expect(nextTrust('auto')).toBe('ask')
     expect(nextTrust('ask')).toBe('edit')
     expect(nextTrust('edit')).toBe('plan')

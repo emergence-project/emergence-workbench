@@ -70,3 +70,15 @@
   .ag-kind-table { min-width: 0; }
   .ag-kind-table td[data-label]::before { content: attr(data-label); display: block; color: var(--text-3); font-size: var(--fs-xs); }
 }
+
+/* 권한과 자동화 범위 (AgentPermSteps.tsx · AgentAutoSettings.tsx, 12/1 「단계 하나를 고르게」): 권한 단계 표 · 늘 묻는 것 · 자동 검토의 검토자.
+ * 폰 폭에서 표는 위 .ag-table 규칙대로 줄마다 카드로 접히고, 칸 이름을 앞에 붙인다 */
+.ag-steps th:nth-child(1) { width: 20%; }
+.ag-steps th:nth-child(2) { width: 42%; }
+.ag-steps-desc { max-width: none; margin-bottom: var(--sp-2); }
+.ag-steps-note { max-width: none; margin-top: var(--sp-2); }
+.ag-always { white-space: nowrap; flex: none; }
+.ag-review-ctl { display: flex; align-items: center; gap: var(--sp-3); flex: none; }
+@container (max-width: 560px) {
+  .ag-steps td[data-label]::before { content: attr(data-label); display: block; color: var(--text-3); font-size: var(--fs-xs); }
+}

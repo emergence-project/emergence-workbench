@@ -13,9 +13,8 @@ describe('Codex 검토 (11/9)', () => {
     expect(isReviewCommand('/codex 봐 줘')).toBe(false)
     expect(isReviewCommand('/검토')).toBe(false)
   })
-  it('검토만 하는 에이전트는 새 대화를 맡지 않는다', () => {
+  it('검토자로 고른 에이전트도 깔려 있으면 새 대화를 맡는다 (12/1)', () => {
     const kinds = [{ id: 'claude-code' as const, installed: true }, { id: 'codex' as const, installed: true, login: true }]
-    expect(readyAgent('codex', kinds, (a) => a === 'codex')).toBe('claude-code')
     expect(readyAgent('codex', kinds)).toBeUndefined()
   })
 })
