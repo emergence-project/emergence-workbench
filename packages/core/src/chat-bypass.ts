@@ -7,6 +7,7 @@
  */
 import { FD_EXEC, GIT_VALUE, GROUP_BUDGET, GROUP_TRIES, VARIANTS_MAX, leading, noteGroupVars, noteVars, variants, wrapped } from './chat-auto.js'
 import { alternatives, evalFlags, expandBraces, expandWords, hasBraces, heredocVariants, longOpt, prepare, reallyTemp, redirects, segments, splitGroups, substitutions, words } from './chat-shell.js'
+import { gitTextRemoved } from './chat-gittext.js'
 import { noteCd, noteGh, noteGit, noteLost, treeWatching, watchTree, type TreeSeen } from './chat-tree.js'
 
 export type NeverBypass = 'force-push' | 'reset-hard' | 'delete-main' | 'rm-outside-temp' | 'workbench-write'
@@ -46,6 +47,7 @@ function inTempOne(p: string): boolean {
  * - 다른 펼침($x · ${…} · $( ) · ` · 중괄호): 이름을 만들어 낼 수 있다 (n=TMP; export ${n}DIR=…)
  * - 변수 정하기(이름=값)와 IFS: IFS=/ 면 $TMPDIR/x 가 낱말로 쪼개지고, BASH_ENV · ENV 는 안쪽 셸이 먼저 읽는 파일을 바꾼다
  * - 변수를 정하는 명령(export · read · unset …), 이 셸에서 다른 글을 돌리는 것(eval · source · . · trap · autoload), 안쪽 셸(sh -c …) · env
+ *   (이름 바로 뒤에 돌려보내기를 붙인 꼴도: source</dev/null 파일 · .>/dev/null 파일, 독립 검토)
  */
 export function tmpdirKept(cmd: string): boolean {
   let rest = ''
@@ -64,7 +66,7 @@ export function tmpdirKept(cmd: string): boolean {
   if (/(^|[\s;&|(!])[A-Za-z_]\w*(\[[^\]]*\])?\+?=/.test(rest)) return false
   return !TMPDIR_CHANGERS.test(rest)
 }
-const TMPDIR_CHANGERS = /(^|[\s;&|(/])(eval|source|\.|trap|autoload|env|export|declare|typeset|local|readonly|read|unset|printf|print|let|getopts|mapfile|readarray|integer|float|vared|sh|bash|zsh|dash|ksh|fish)(?=[\s;&|)]|$)/
+const TMPDIR_CHANGERS = /(^|[\s;&|(/])(eval|source|\.|trap|autoload|env|export|declare|typeset|local|readonly|read|unset|printf|print|let|getopts|mapfile|readarray|integer|float|vared|sh|bash|zsh|dash|ksh|fish)(?=[\s;&|)<>]|$)/
 
 /** 맨 바깥 판정 한 번이 끝까지 쓰는 것: 그 줄에서 $TMPDIR 를 믿는지. 안쪽 되부름(조각 · 감싼 글 · 값을 넣은 글)은 바깥 것을 그대로 쓴다 */
 let line: { tmpdir: boolean } | undefined
@@ -204,7 +206,11 @@ export function neverBypass(cmd0: string, depth = 0): NeverBypass | undefined {
  * 줄 안에서 작업 트리 · 체크아웃한 가지를 바꾸는 git(과 gh)을 찾는다 (chat-tree.ts). 명령을 돌리지 않고 글만 읽는다.
  * neverBypass(cmd) 가 걸리는 줄은 거기서 읽기를 멈추므로 다 찾지 못한다: 그 줄은 이미 막힌다 (부르는 쪽이 neverBypass 를 먼저 본다)
  */
-export const treeGits = (cmd: string): TreeSeen => watchTree(cmd, () => { neverBypass(cmd) })
+export const treeGits = (cmd0: string): TreeSeen => {
+  // git · gh 의 글 인자에 넣은 히어독 본문(커밋 · PR 글)은 명령이 아니다 (chat-gittext.ts). 이 찾기에서만 뺀다: neverBypass 자체는 전처럼 본문도 읽는다
+  const cmd = gitTextRemoved(cmd0)
+  return watchTree(cmd, () => { neverBypass(cmd) })
+}
 function neverAny(cmd0: string, depth: number): NeverBypass | undefined {
   // 히어독으로도 읽어 본다 (본문의 따옴표가 뒤 명령을 가리는 꼴). 원래 글에서 걸리면 그것으로
   const hit = neverCore(cmd0, depth)

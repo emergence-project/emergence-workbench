@@ -23,6 +23,8 @@ export interface TreeGit {
   at: string[]
   /** --git-dir · --work-tree 값 */
   also: string[]
+  /** --git-dir 와 --work-tree 를 둘 다 적었다: 저장소와 작업 트리가 지금 폴더와 상관없이 정해진다 */
+  both: boolean
   /** 어느 폴더에서 도는지 글로 알 수 없다 (변수 · 치환 · 무늬가 든 폴더, 작업 트리 · 별명을 바꾸는 -c, 변수로 적은 하위 명령) */
   unknown: boolean
 }
@@ -43,8 +45,26 @@ const positional = (a: string[]) => a.filter((x) => !x.startsWith('-'))
 const literalDir = (x: string) => x !== '' && !/[$`*?[\]{}()\uE000-\uE003]|SUBST/.test(x) && !/^~[^/]/.test(x)
 /** 읽기만 하는 꼴: 그대로 둔다 (git stash list · git submodule status …) */
 const READS: Record<string, RegExp> = { stash: /^(list|show)$/, submodule: /^(status|summary)$/, 'sparse-checkout': /^list$/, bisect: /^(log|view|visualize)$/ }
+/**
+ * 옵션으로 읽기만 하게 되는 꼴 (독립 검토: 정당한 미리 보기 · 검사가 막혔다). 그 옵션이 있고, 나머지 낱말이 모두 여기 적은 것(값을 따로 받지 않는 옵션)이거나
+ * 옵션이 아닌 낱말일 때만이다: 모르는 옵션이 값으로 그 낱말을 삼킬 수 있다 (git clean -f -e -n 의 -n 은 -e 의 값이다. git apply --check --apply 는 적용한다)
+ */
+const DRY: Record<string, [RegExp, RegExp]> = {
+  clean: [/^(-[a-zA-Z]*n[a-zA-Z]*|--dry-run)$/, /^(-[nfdxXq]+|--dry-run|--force|--quiet)$/],
+  apply: [/^--(check|stat|numstat|summary)$/, /^(--(check|stat|numstat|summary|verbose|reverse|index|cached)|-v|-R|-p\d+)$/],
+  rm: [/^(-[a-zA-Z]*n[a-zA-Z]*|--dry-run)$/, /^(-[nrfq]+|--dry-run|--cached|--force|--quiet|--ignore-unmatch)$/],
+  mv: [/^(-[a-zA-Z]*n[a-zA-Z]*|--dry-run)$/, /^(-[nfkv]+|--dry-run|--force|--verbose)$/],
+  pull: [/^--dry-run$/, /^(--dry-run|-v|--verbose|-q|--quiet|--ff-only|--ff|--no-ff|--rebase|--no-rebase|--tags|--no-tags|--prune|--all)$/],
+}
+function readsOnly(sub: string, rest: string[]): boolean {
+  // 도움말(그 낱말 하나뿐일 때), 지금 패치 보기
+  if (rest.length === 1 && (/^(-h|--help)$/.test(rest[0]!) || ((sub === 'rebase' || sub === 'am') && /^--show-current-patch(=(diff|raw))?$/.test(rest[0]!)))) return true
+  const dry = DRY[sub]
+  return !!dry && rest.some((x) => dry[0].test(x)) && rest.every((x) => (x.startsWith('-') ? dry[1].test(x) : /^[\w./:@+-]+$/.test(x)))
+}
 function changesTree(sub: string, rest: string[]): boolean {
   if (!TREE_GIT.includes(sub)) return false
+  if (readsOnly(sub, rest)) return false
   const pos = positional(rest)
   if (sub === 'symbolic-ref') return pos.length > 1 || rest.some((x) => /^(-d|--delete)$/.test(x))
   if (sub === 'submodule' && !pos.length) return false
@@ -59,13 +79,14 @@ const treeConfig = (v: string) => TREE_CONFIG.test(v) || /[$`\uE000-\uE003]|SUBS
 export function noteGit(opts: string[], sub: string, rest: string[]): void {
   if (!seen) return
   const at: string[] = [], also: string[] = []
+  const kinds = new Set<string>()
   let odd = false
   for (let k = 0; k < opts.length; k++) {
     const x = opts[k]!
     const joined = /^--(?:git-dir|work-tree)=(.*)$/.exec(x)
-    if (joined) also.push(joined[1]!)
+    if (joined) { also.push(joined[1]!); kinds.add(x.slice(0, x.indexOf('='))) }
     else if (x === '-C') at.push(opts[++k] ?? '')
-    else if (x === '--git-dir' || x === '--work-tree') also.push(opts[++k] ?? '')
+    else if (x === '--git-dir' || x === '--work-tree') { also.push(opts[++k] ?? ''); kinds.add(x) }
     else if (x === '-c' || x === '--config-env') { if (treeConfig(opts[++k] ?? '')) odd = true }
     else if (x.startsWith('--config-env=')) { if (treeConfig(x.slice(13))) odd = true }
     else if (/^(--namespace|--super-prefix|--attr-source)$/.test(x)) k++
@@ -73,16 +94,16 @@ export function noteGit(opts: string[], sub: string, rest: string[]): void {
   const named = /^[A-Za-z][\w-]*$/.test(sub)
   // 하위 명령을 변수 · 치환으로 적었거나(git $SUB), 별명 · 작업 트리 설정을 끼웠으면 무엇을 어디서 할지 모른다
   if (!(odd || (sub !== '' && !named) || changesTree(sub, rest))) return
-  put({ sub: named ? sub : '?', at, also, unknown: odd || !named || ![...at, ...also].every(literalDir) })
+  put({ sub: named ? sub : '?', at, also, both: kinds.size === 2, unknown: odd || !named || ![...at, ...also].every(literalDir) })
 }
 
 /** gh 한 번 (a = gh 뒤의 낱말) */
 export function noteGh(a: string[]): void {
   // 하위 명령 앞에 옵션과 그 값이 올 수 있다(gh -R 주인/저장소 pr checkout 3): 이어진 두 낱말을 어디서든 찾는다
   const has = (one: string, two: string) => a.some((x, i) => x === one && a[i + 1] === two)
-  if (has('pr', 'checkout')) put({ sub: 'gh pr checkout', at: [], also: [], unknown: false })
-  if (has('repo', 'sync')) put({ sub: 'gh repo sync', at: [], also: [], unknown: false })
-  if (has('pr', 'merge') && a.some((x) => x === '--delete-branch' || /^-[a-zA-Z]*d/.test(x))) put({ sub: 'gh pr merge --delete-branch', at: [], also: [], unknown: false })
+  if (has('pr', 'checkout')) put({ sub: 'gh pr checkout', at: [], also: [], both: false, unknown: false })
+  if (has('repo', 'sync')) put({ sub: 'gh repo sync', at: [], also: [], both: false, unknown: false })
+  if (has('pr', 'merge') && a.some((x) => x === '--delete-branch' || /^-[a-zA-Z]*d/.test(x))) put({ sub: 'gh pr merge --delete-branch', at: [], also: [], both: false, unknown: false })
 }
 
 /** cd · chdir · pushd · popd 한 번 (a = 그 뒤의 낱말) */
@@ -101,7 +122,7 @@ const GITS_MAX = 64
 function put(g: TreeGit): void {
   if (!seen) return
   if (seen.gits.size >= GITS_MAX) { seen.lost = true; return }
-  seen.gits.set(JSON.stringify([g.sub, g.at, g.also, g.unknown]), g)
+  seen.gits.set(JSON.stringify([g.sub, g.at, g.also, g.both, g.unknown]), g)
 }
 
 /**

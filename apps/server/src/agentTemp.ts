@@ -17,10 +17,24 @@ const WILD = /[*?[\]{}()^#~]/
 /** 무늬가 든 경로 하나에서 따라가 볼 자리 수의 한도: 넘으면 밖으로 본다 */
 const PLACES_MAX = 300
 
-/** * 와 ? 만 든 무늬면 그 정규식, 다른 꼴이면 null (모든 이름에 맞을 수 있다고 본다) */
-function simpleGlob(seg: string): RegExp | null {
+/**
+ * * 와 ? 만 든 무늬면 이름이 맞는지 보는 함수, 다른 꼴이면 null (모든 이름에 맞을 수 있다고 본다).
+ * 정규식(.*)으로 바꾸지 않는다 (독립 검토: 별이 여럿이고 긴 이름이 맞지 않으면 되짚기로 시간이 기하급수로 늘어, 판정이 도는 서버가 멈췄다).
+ * 별 하나의 자리만 기억하며 한 번 훑는다: 걸리는 시간은 많아야 무늬 길이 × 이름 길이다
+ */
+export function simpleGlob(seg: string): ((name: string) => boolean) | null {
   if (!/^[\w.,@%+=:*?-]+$/.test(seg)) return null
-  return new RegExp(`^${seg.replace(/[.+]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`)
+  return (name) => {
+    let p = 0, n = 0, star = -1, mark = 0
+    while (n < name.length) {
+      if (seg[p] === '*') { star = p++; mark = n }
+      else if (p < seg.length && (seg[p] === '?' || seg[p] === name[n])) { p++; n++ }
+      else if (star >= 0) { p = star + 1; n = ++mark }
+      else return false
+    }
+    while (seg[p] === '*') p++
+    return p === seg.length
+  }
 }
 
 /** 링크를 따라간 자리가 임시 폴더(나 그 뿌리: cd /tmp, 맥에서는 /private/tmp)인가. 끊긴 링크는 어디인지 모른다: 아니다 */
@@ -36,11 +50,13 @@ function wildStays(segs: string[], from: number, base: string, left: { n: number
   if (wild < 0) return stays([base, ...segs.slice(from)].join('/'))
   const dir = realPlace([base, ...segs.slice(from, wild)].join('/') || '/')
   if (!dir || !realTempDir(dir)) return false
+  // ** 는 몇 층이든 내려간다(zsh · bash 의 globstar): 한 층씩 펼쳐서는 알 수 없다. 밖으로 본다 (독립 검토)
+  if (segs[wild]!.includes('**')) return false
   const last = wild === segs.length - 1
   let names: string[]
   try { names = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isSymbolicLink() || (!last && d.isDirectory())).map((d) => d.name) } catch { return true }
   const fits = simpleGlob(segs[wild]!)
-  for (const name of fits ? names.filter((n) => fits.test(n)) : names) {
+  for (const name of fits ? names.filter(fits) : names) {
     if (--left.n < 0) return false
     if (!wildStays(segs, wild + 1, `${dir}/${name}`, left)) return false
   }

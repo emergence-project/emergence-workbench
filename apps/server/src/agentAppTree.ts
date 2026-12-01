@@ -28,14 +28,18 @@ export function appTreeGit(appRoot: string, cwd: string, cmd: string): string | 
   if (!seen.gits.length) return undefined
   if (seen.lost) return seen.gits[0]!.sub
   const roots = [...new Set([path.resolve(appRoot), realPlace(path.resolve(appRoot)) ?? path.resolve(appRoot)].map(fold))]
-  // 글자로 푼 자리와 링크를 따라간 자리 어느 쪽이든 앱 폴더 안이면 안이다. 끊긴 링크(어디인지 모름)도 안으로 본다
-  const inApp = (abs: string) => { const at = realPlace(abs); return !at || roots.some((r) => isInside(r, fold(path.resolve(abs))) || isInside(r, fold(at))) }
+  // 글자로 푼 자리와 링크를 따라간 자리 어느 쪽이든 앱 폴더 안이면 안이다. 끊긴 링크(어디인지 모름)도 안으로 본다.
+  // 경로는 .. 를 풀지 않은 글 그대로 들고 다닌다 (독립 검토: 셸의 cd 는 .. 를 글자로 풀지만 git -C · --git-dir · cd -P 와 커널은 링크를 따라간 뒤 올라간다.
+  // 앱 폴더 안을 가리키는 링크 뒤의 .. 는 글자로는 밖, 실제로는 앱 폴더다). realPlace 가 풀기 전의 글을 실제 자리로 푼다
+  const inApp = (raw: string) => { const at = realPlace(raw); return !at || roots.some((r) => isInside(r, fold(path.resolve(raw))) || isInside(r, fold(at))) }
+  const under = (base: string, to: string) => { const p = home(to); return path.isAbsolute(p) ? p : `${base}/${p}` }
   // 그 git 이 돌 수 있는 폴더: 시작 폴더와, 줄 안의 cd 로 갈 수 있는 곳 (상대 경로는 앞의 어느 곳에서든)
   let starts = [path.resolve(cwd)]
-  for (const to of seen.cds) starts = [...new Set([...starts, ...starts.map((s) => path.resolve(s, home(to)))])]
+  for (const to of seen.cds) starts = [...new Set([...starts, ...starts.map((s) => under(s, to))])]
   const hit = seen.gits.find((g) => g.unknown || starts.some((s) => {
-    const at = g.at.reduce((dir, c) => path.resolve(dir, home(c)), s)
-    return inApp(at) || g.also.some((d) => inApp(path.resolve(at, home(d))))
+    const at = g.at.reduce(under, s)
+    // --git-dir 와 --work-tree 를 둘 다 적은 git 은 지금 폴더와 상관없다: 그 둘만 본다 (독립 검토)
+    return (!g.both && inApp(at)) || g.also.some((d) => inApp(under(at, d)))
   }))
   return hit?.sub
 }

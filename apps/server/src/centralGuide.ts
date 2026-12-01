@@ -33,7 +33,7 @@ export const CENTRAL_GIT: readonly GitGuideRow[] = [
   },
   {
     verdict: 'deny',
-    en: `Refused even with the user's permission: force pushes, git reset --hard, deleting main, and anything that changes the work tree or the checked-out branch of the running app's folder (git ${TREE_GIT.join(', ')}; gh ${TREE_GH.join(', gh ')}) from wherever you run it (your own folder, git -C <dir>, cd <dir> && …, or a folder the text does not name), because the app is served from that folder and updates itself there.`,
+    en: `Refused even with the user's permission: force pushes, git reset --hard, deleting main, and commands that change the work tree or the checked-out branch of the running app's folder (git ${TREE_GIT.join(', ')}; gh ${TREE_GH.join(', gh ')}), whether you run them in your own folder, aim at that folder with git -C <dir> or cd <dir> && …, or the text does not name the folder: the app is served from that folder and updates itself there. Do not reach the same result another way (an alias, a wrapper, a script, another tool): a form the check does not recognize is not refused, it asks the user, and you do not ask for it.`,
     examples: ['git push --force origin x', 'git push origin +x', 'git reset --hard', 'git branch -D main', 'git push origin --delete main', ...TREE_GIT.map(treeExample), 'gh pr checkout 3', 'gh repo sync', 'gh pr merge 3 --squash --delete-branch'],
   },
 ]
