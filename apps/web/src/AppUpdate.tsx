@@ -371,7 +371,7 @@ export function AppUpdate() {
         <div>
           <div className="set-name">{line}</div>
           <div className="set-desc">
-            {status ? `${t('지금 버전', 'Current version')} ${short(status.running)}${status.upstream ? ` · ${status.branch} ← ${status.upstream}` : ''}` : ''}
+            {status ? `${t('지금 커밋', 'Current commit')} ${short(status.running)}${status.upstream ? ` · ${status.branch} ← ${status.upstream}` : ''}` : ''}
             {status?.blocked && <div className="error-text">{status.blocked}</div>}
             {since && <div data-ui="업데이트 막힌 때">{status?.blockedLong && <><span className="turn-dot" role="img" aria-label={t('답할 것', 'To answer')} />{' '}</>}{since}</div>}
             {message && <div>{message}</div>}

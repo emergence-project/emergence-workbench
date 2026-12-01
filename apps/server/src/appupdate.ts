@@ -289,37 +289,17 @@ export const macSteps = (serviceLabel = 'com.research-workspace.app'): UpdateSte
 
 export interface AppInfo {
   /** 지금 도는 버전: 번호(1.11 꼴), 커밋과 그 날짜 */
-  version: { number: string; commit: string; date: string }
+  version: { pr?: number; commit: string; date: string }
   /** 앱 코드가 있는 폴더 */
   root: string
   branch: string | null
   /** 받는 곳 (GitHub 주소) */
   remote: string | null
   /** 업데이트 이력: 지금 버전까지 합쳐진 최근 변경, 최근 것부터 (피드백 올리기 커밋은 뺀다) */
-  history: { commit: string; version: string; time: string; title: string; pr?: number; aboutSame?: string }[]
+  history: { commit: string; time: string; title: string; pr?: number; aboutSame?: string }[]
 }
-
-/**
- * 버전 번호 (10/8 "앱 버젼관리에 넘버링을 두자. 1.11 이런식으로"): main에 합쳐진 변경 하나마다
- * 뒤 번호가 하나 오른다. 앞 번호는 아래 표의 커밋부터 바뀐다. 그 커밋이 그 앞 번호의 .0이다.
- * 앞 번호를 올리려면 표에 한 줄을 더한다. 표의 첫 커밋보다 앞선 변경은 0.n이다.
- */
-export const MAJOR_VERSIONS: { major: number; from: string }[] = [
-  { major: 1, from: 'aff30a5f22c0f53dedb61f4674285e9b6eeff602' }, // #314 (2026-10-07)
-]
 
 const isFeedbackUpload = (subject: string) => /^Add app feedback\b/.test(subject)
-
-/** 첫 부모를 따라 오래된 것부터 놓인 커밋들에 번호를 매긴다 */
-export function numberVersions(commits: string[], majors = MAJOR_VERSIONS): string[] {
-  let major = 0
-  let minor = 0
-  return commits.map((c, i) => {
-    const m = majors.find((x) => x.from.startsWith(c) || c.startsWith(x.from))
-    if (m) { major = m.major; minor = 0 } else if (i > 0) minor++
-    return `${major}.${minor}`
-  })
-}
 
 /** 커밋 제목에서 PR 번호와 내용: 합치기(squash)는 "제목 (#n)", 합치기 커밋은 "Merge pull request #n …" 다음 줄이 제목 */
 export function parseSubject(subject: string, body = ''): { title: string; pr?: number } {
@@ -363,15 +343,16 @@ export async function appInfo(root: string, running: string, limit = 20, pr?: nu
   const branch = await git(root, 'rev-parse', '--abbrev-ref', 'HEAD').catch(() => null)
   const url = await git(root, 'remote', 'get-url', 'origin').catch(() => '')
   const remote = url ? webRemote(url) : null
-  // 번호를 매기려면 처음부터 다 읽는다 (제목만. 몸말은 합치기 커밋의 PR 제목이 필요할 때만 따로 읽는다)
-  const log = await git(root, 'log', '--first-parent', '--date=format-local:%Y-%m-%d %H:%M', '--format=%H%x09%cd%x09%s', running).catch(() => '')
+  // 최근 400개의 제목만 읽는다 (몸말은 합치기 커밋의 PR 제목이 필요할 때만 따로 읽는다)
+  const log = await git(root, 'log', '--first-parent', '-n', '400', '--date=format-local:%Y-%m-%d %H:%M', '--format=%H%x09%cd%x09%s', running).catch(() => '')
   const commits = log.split('\n').filter(Boolean)
     .map((l) => { const [commit, time, ...rest] = l.split('\t'); return { commit: commit!, time: time!, subject: rest.join('\t') } })
     .filter((c) => !isFeedbackUpload(c.subject))
-    .reverse()
-  const numbers = numberVersions(commits.map((c) => c.commit))
-  const recent = commits.map((c, i) => ({ ...c, version: numbers[i]! })).reverse()
-  const now = recent.find((c) => c.commit.startsWith(running) || running.startsWith(c.commit))?.version ?? recent[0]?.version ?? ''
+  const recent = commits // 최근 것부터 (git log 차례)
+  // 버전 = 지금 도는 커밋의 업데이트 번호(PR). 세는 번호(1.580 꼴)는 12/1에 없앴다 (사용자 결정 「버전은 낱개 업데이트로」)
+  // 피드백 올리기 커밋은 이력에서 빠지므로, 지금 커밋이 그것이면 그 앞의 마지막 업데이트를 쓴다
+  const head = recent.find((c) => c.commit.startsWith(running) || running.startsWith(c.commit)) ?? recent[0]
+  const nowPr = head ? parseSubject(head.subject).pr : undefined
   if (pr) {
     const at = recent.findIndex((c) => parseSubject(c.subject).pr === pr || c.subject.startsWith(`Merge pull request #${pr} `))
     if (at >= limit) limit = Math.min(at + 1, 400)
@@ -385,7 +366,7 @@ export async function appInfo(root: string, running: string, limit = 20, pr?: nu
       ? await git(root, 'log', '--format=%B', `${c.commit}^1..${c.commit}^2`).catch(() => '')
       : await git(root, 'show', '-s', '--format=%B', c.commit).catch(() => '')
     const same = aboutSameNote(messages)
-    return { commit: c.commit.slice(0, 7), version: c.version, time: c.time, ...subject, ...(same !== null && { aboutSame: same }) }
+    return { commit: c.commit.slice(0, 7), time: c.time, ...subject, ...(same !== null && { aboutSame: same }) }
   }))
-  return { version: { number: now, commit: running.slice(0, 7), date }, root, branch, remote, history }
+  return { version: { ...(nowPr !== undefined && { pr: nowPr }), commit: running.slice(0, 7), date }, root, branch, remote, history }
 }

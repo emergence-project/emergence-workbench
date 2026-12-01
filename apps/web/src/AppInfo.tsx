@@ -35,7 +35,7 @@ export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number
       <dl className="props">
         <dt>{t('이름', 'Name')}</dt><dd>{t('Emergence Workbench (연구 작업대, 저장소 emergence-workbench)', 'Emergence Workbench (repository emergence-workbench)')}</dd>
         <dt>{t('하는 일', 'What it does')}</dt><dd>{t('여러 연구의 노트·유도·논문 읽기·할 일을 한 창에서 다루는 이 컴퓨터의 로컬 앱. 연구 파일과 git 저장소가 정본이고, 각자 자기 컴퓨터에서 씁니다', 'A local app on this computer that keeps notes, derivations, paper reading and to-dos for several projects in one window. Research files and git repositories are the source of truth, and everyone runs it on their own computer')}</dd>
-        <dt>{t('지금 버전', 'Current version')}</dt><dd>{info ? <>{info.version.number && <b>{info.version.number} · </b>}{info.version.date} · <code>{info.version.commit}</code>{info.branch && <span className="muted"> · {info.branch}</span>}</> : info === null && bundled ? <>{t('설치 파일로 깐 앱', 'Installed from an installer')} · {bundled.builtAt.slice(0, 10)} · <code>{bundled.commit.slice(0, 7)}</code></> : info === null ? <span className="muted">{t('개발용 예제 모드에서는 버전을 따로 보이지 않습니다', 'The version is not shown in sample mode')}</span> : '…'}</dd>
+        <dt>{t('지금 버전', 'Current version')}</dt><dd>{info ? <><span data-tip={t(`커밋 ${info.version.commit}`, `Commit ${info.version.commit}`)}>{info.version.pr ? <b>{t('업데이트', 'Update')} {pr(info.version.pr)}</b> : <code>{info.version.commit}</code>}</span> · {info.version.date}{info.branch && <span className="muted"> · {info.branch}</span>}</> : info === null && bundled ? <>{t('설치 파일로 깐 앱', 'Installed from an installer')} · {bundled.builtAt.slice(0, 10)} · <code>{bundled.commit.slice(0, 7)}</code></> : info === null ? <span className="muted">{t('개발용 예제 모드에서는 버전을 따로 보이지 않습니다', 'The version is not shown in sample mode')}</span> : '…'}</dd>
         {!bundled && <><dt>{t('버전 관리', 'Version control')}</dt><dd><span>{t('', 'The main branch of ')}{info?.remote ? <a className="a" href={info.remote} target="_blank" rel="noreferrer">{info.remote.replace(/^https:\/\//, '')}</a> : 'GitHub emergence-workbench'}{t('의 main이 정본입니다. ', ' is the source of truth. ')}<span className="muted">{t('새 버전이 main에 합쳐지면 이 컴퓨터는 아래 업데이트로 받습니다.', 'When a new version is merged into main, this computer gets it with the update below.')}</span></span></dd></>}
         {(folders?.app ?? info?.root) && <><dt>{t('앱 폴더', 'App folder')}</dt><dd data-tip={t('이 앱이 도는 폴더입니다. 자동 업데이트가 이 폴더를 바꾸므로 여기서는 고치지 않습니다', 'The folder this app runs from. Automatic updates land here, so nothing is edited in it')}><code>{folders?.app ?? info?.root}</code></dd></>}
         {folders?.app && <WorkFolderRow folders={folders} onEdit={() => setEditWork(true)} />}
@@ -49,8 +49,8 @@ export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number
           <h3 className="app-info-h" data-toc="3">{t('업데이트 이력', 'Update history')}</h3>
           {/* 줄마다 한 줄 높이, 넘치면 "…". 줄을 누르면 그 아래에 전문 (11/9 09:15 진행) */}
           <table className="app-history" data-ui="버전 이력">
-            <colgroup><col className="app-history-pr" /><col className="app-history-ver" /><col /><col className="app-history-about" /><col className="app-history-time" /></colgroup>
-            <thead><tr><th>PR</th><th>{t('버전', 'Version')}</th><th>{t('내용', 'Change')}</th><th>{t('소개', 'About')}</th><th>{t('일시', 'Date')}</th></tr></thead>
+            <colgroup><col className="app-history-pr" /><col /><col className="app-history-about" /><col className="app-history-time" /></colgroup>
+            <thead><tr><th>{t('업데이트', 'Update')}</th><th>{t('내용', 'Change')}</th><th>{t('소개', 'About')}</th><th>{t('일시', 'Date')}</th></tr></thead>
             <tbody>
               {info.history.map((h) => {
                 const on = !!h.pr && h.pr === focus
@@ -62,15 +62,14 @@ export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number
                       title={shown ? undefined : t('눌러 자세히 보기', 'Click for details')}
                       onClick={(e) => { if (!(e.target instanceof Element && e.target.closest('a'))) toggle() }}
                       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle() } }}>
-                      <td className="muted">{h.pr ? pr(h.pr) : <code>{h.commit}</code>}</td>
-                      <td className="app-history-num">{h.version}</td>
+                      <td className="muted" data-tip={h.pr ? t(`커밋 ${h.commit}`, `Commit ${h.commit}`) : undefined}>{h.pr ? pr(h.pr) : <code>{h.commit}</code>}</td>
                       <td>{h.title}</td>
                       <td><AboutCell pr={h.pr} same={h.aboutSame} /></td>
                       <td className="muted app-history-num">{h.time}</td>
                     </tr>
                     {shown && (
                       <tr className="app-history-more" data-ui="업데이트 자세히">
-                        <td colSpan={5}>
+                        <td colSpan={4}>
                           <div>{h.title}</div>
                           <div className="muted">{t('소개', 'About')}: <AboutCell pr={h.pr} same={h.aboutSame} /></div>
                         </td>

@@ -11,7 +11,7 @@
 .app-history-row.open td { border-bottom: 0; }
 .app-history-more td { padding: 0 var(--sp-3) var(--sp-2) 0; white-space: normal; display: table-cell; }
 .app-history-more td > div + div { margin-top: var(--sp-1); }
-.app-history-pr, .app-history-ver { width: calc(5ch + var(--sp-4)); }
+.app-history-pr { width: calc(8ch + var(--sp-4)); }
 .app-history-time { width: calc(16ch + var(--sp-4)); }
 .app-history tr:last-child td { border-bottom: 0; }
 .app-history td:first-child, .app-history-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
