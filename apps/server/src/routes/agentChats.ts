@@ -34,7 +34,8 @@ import { remoteServer } from '../serverRelay.js'
 import { claimedElsewhere, claimFeedback, releaseClaims } from '../feedbackClaims.js'
 import { hubOf } from '../deviceServer.js'
 import { agentAnswer } from '../ask.js'
-import { t } from '../i18n.js'
+import { t, HERE } from '../i18n.js'
+import { WorkbenchError } from '../workbench.js'
 import { setLocalChats } from './chatPlace.js'
 import { appVersionOf } from './appVersion.js'
 import { withVersionHead } from '../agentVersionHead.js'
@@ -206,7 +207,12 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   })
 
 
-  app.post('/api/agent-chats', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.create(parseBody(C.NewChatBody, req.body)) }))
+  app.post('/api/agent-chats', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    const b = parseBody(C.NewChatBody, req.body)
+    // 고른 계정이 이 컴퓨터(대화가 도는 곳)에 없으면 조용히 바꾸지 않고 알린다 (12/1)
+    if (!chats.hasAccount(b.agent ?? 'claude-code', b.account)) throw new WorkbenchError(404, t(`고른 계정이 ${HERE.ko}에 없습니다. 계정 목록을 다시 열어 고르세요.`, `The picked account is not on ${HERE.en}. Reopen the account list and pick again.`))
+    return { chat: chats.create(b) }
+  })
 
   app.get<{ Params: { id: string } }>('/api/agent-chats/:id', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.getAny(req.params.id) }))
   /** 다른 컴퓨터의 대화를 이 컴퓨터에서 이어 하기 (agentShare.ts) */
@@ -287,8 +293,10 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   registerAgentRoom(app, chats)
   // 계정 목록의 한도: 비었거나 오래된 계정만 뒤에서 채우고, 채우면 화면이 목록을 다시 받는다 (11/30)
   const fitted = (kind: 'claude' | 'codex') => ({ picked: () => chats.pickedAccounts(kind), sync: () => chats.syncAccounts() })
-  registerClaudeAccounts(app, accounts, !!runner, runner ? undefined : chats.usageReader(), () => broadcast({ type: 'agent-accounts', research: null }), fitted('claude'))
-  registerClaudeAccounts(app, codexAccounts, !!runner, undefined, undefined, fitted('codex'))
+  // 서버를 쓰는 맥은 계정 목록 · 대화 종류별 계정을 서버의 것으로 (12/1)
+  const relay = { remote: () => remoteServer(ctx.opts), fetch: ctx.opts.chatPlace?.fetch ?? fetch }
+  registerClaudeAccounts(app, accounts, !!runner, runner ? undefined : chats.usageReader(), () => broadcast({ type: 'agent-accounts', research: null }), fitted('claude'), relay)
+  registerClaudeAccounts(app, codexAccounts, !!runner, undefined, undefined, fitted('codex'), relay)
   // 켤 때 한 번: 12/1 전에 만든 대화와 꺼진 사이 바뀐 설정을 계정 규칙에 맞춘다
   chats.syncAccounts()
 

@@ -21,7 +21,7 @@ const TAB_KEY = 'rw-side-tab'
  * 단추는 「주 행동 하나 · 목록 · 목차」까지 늘 보이고, 그 밖의 행동과 「파일」 보기는 맨 끝 ⋯ 메뉴(아이콘 + 이름) 안에 둔다
  * (11/30 피드백 08:51 「버튼이 늘어나면 가운데 점 세 개 버튼으로 줄이기」, 시안 2절 안 B. 그 전에는 에이전트 머리줄에 단추 다섯).
  */
-export function SideTabs({ label, turn = 0, turnTip, show = true, files, home, tocMin = 2, list = true, actions, more = [], moreOn = false, children }: {
+export function SideTabs({ label, turn = 0, turnTip, show = true, files, home, tocMin = 2, list = true, actions, more = [], moreOn = false, swap, children }: {
   label: string; turn?: number; turnTip?: string
   /** 머리줄 왼쪽의 아이콘 단추: 이 장소의 홈으로 (이름이 상단바에 이미 있을 때, 11/28). 없으면 label을 이름으로 적는다 */
   home?: { icon: ReactNode; tip: string; onClick(): void }
@@ -39,6 +39,8 @@ export function SideTabs({ label, turn = 0, turnTip, show = true, files, home, t
   more?: MoreItem[]
   /** ⋯ 안의 것이 켜져 있다 (대상으로 거르는 중 등): 메뉴가 닫혀 있어도 ⋯에 불 */
   moreOn?: boolean
+  /** 잠깐 머리줄을 통째로 바꾼다 (에이전트 사이드바의 여러 개 고르기 「n개 고름 · 보관 · 취소」, 12/1). 같은 높이 · 아래 선, 부위 이름은 ui */
+  swap?: { ui: string; content: ReactNode }
   children?: ReactNode
 }) {
   const toc = useNoteToc()
@@ -64,6 +66,7 @@ export function SideTabs({ label, turn = 0, turnTip, show = true, files, home, t
   }, [repo])
   return (
     <>
+      {swap ? <div className="side-tabbar side-head side-head-swap" data-ui={swap.ui}>{swap.content}</div> :
       <div className="side-tabbar side-head" data-ui="왼쪽 사이드바 갈래">
         {home && <button className="icon-btn sm" data-ui="사이드바 홈" data-tip={home.tip} aria-label={home.tip} onClick={home.onClick}>{home.icon}</button>}
         {!home && <span className="side-head-name">{label}</span>}
@@ -78,7 +81,7 @@ export function SideTabs({ label, turn = 0, turnTip, show = true, files, home, t
             data-tip={hasToc ? t('목차', 'Contents') : t('이 화면에는 목차가 없습니다', 'This screen has no contents')} aria-label={t('목차', 'Contents')} onClick={() => pick('toc')}>{Icon.menu}</button>
         </div>
         {menu.length > 0 && <MoreMenu small items={menu} on={moreOn || tab === 'files'} ui="머리줄 더 보기" />}
-      </div>
+      </div>}
       {tab === 'files' ? <div className="side-toc-full side-files">{files}</div>
         : tab === 'toc' && toc && (list || hasToc) ? <TocList sections={toc.sections} current={toc.current} jump={toc.jump} /> : children}
     </>

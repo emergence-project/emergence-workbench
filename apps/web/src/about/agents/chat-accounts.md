@@ -10,6 +10,7 @@ code:
   - apps/web/src/ClaudeAccountsSettings.tsx
   - apps/web/src/AgentAccountRoles.tsx
   - apps/web/src/AgentPick.tsx
+  - apps/web/src/DeviceAccounts.tsx
 ---
 <!-- ko -->
 - **계정 더하기**(11/16): 설정 › 에이전트 › 계정의 **Claude 계정**에서 「계정 추가」로 이름을 넣으면 브라우저가 열리고, 그 계정으로 한 번 로그인하면 앱이 계정마다 따로 된 폴더에 로그인을 담아 다시 묻지 않습니다(코드가 보이면 그 줄에 넣습니다). 「이 컴퓨터」 줄은 이 컴퓨터의 Claude Code(터미널의 claude)에 로그인한 계정이고, 깔리지 않았으면 깔 명령을, 로그인이 없으면 로그인 방법을 보입니다.
@@ -25,17 +26,20 @@ code:
 - **중앙 새로 시작**: 새 중앙은 옛 중앙에서 직접 고른 계정만 잇고, 아니면 중앙의 계정을 따릅니다.
 - **지운 계정**: 계정을 빼면 그 계정을 쓰던 대화 종류는 기본 계정으로, 그 계정을 직접 골랐던 대화는 규칙의 다음 단계(대화 종류별 계정 → 이 컴퓨터)로 내려갑니다. 지운 계정 폴더에 있던 기록은 잇지 못해 새로 시작합니다.
 - **한도**: 계정 줄마다 **5시간 · 이번 주 한도**를 얼마 썼는지 막대와 %로, 이번 주 한도가 다시 차는 시각과 함께 보입니다. 80%를 넘으면 막대가 주의 색(노랑)입니다. 값은 그 계정으로 마지막에 돈 대화가 남긴 것(Claude는 대화 중 받은 한도 알림과 `/usage` 자료, Codex는 기록 파일)이라, 한 번도 돌지 않았거나 읽지 못하면 「한도: 아직 모름」입니다. 한도가 차도 다른 계정으로 저절로 넘어가지 않습니다.
+- **서버를 쓰는 맥 · 기기별 계정**(12/1 사용자 결정 「설정은 계정으로 로그인된 기기별 계정을 모아서 보고 다 같이 관리하는 중앙 통제실」): 대화는 대화가 도는 컴퓨터의 계정으로 돕니다. 서버로 정한 컴퓨터가 따로 있는 맥에서는 이 쪽 맨 위가 **서버의 Claude 계정 · Codex 계정**(한도 포함)이고, 대화 종류별 계정도 서버에 적힙니다. 서버 줄에는 더하기 · 로그인 · 빼기가 없습니다(로그인 브라우저가 서버에서 열리므로 서버에서 합니다). 그 아래 **이 맥의 계정**은 새 대화에서 「이 맥」을 고른 대화에만 쓰이고 여기서 더하고 로그인합니다. 서버에 닿지 않으면 이 맥 목록과 그 까닭이 보입니다. 맨 아래 **다른 기기의 계정**은 이 앱을 쓰는 다른 컴퓨터마다 그곳의 Claude · Codex 계정과 5시간 · 이번 주 한도이고(기기가 서버에 1분마다 보내는 알림에 실음, 서버가 없으면 개인 저장소의 마지막 값이라 한도는 「아직 모름」), 꺼진 기기는 흐리게 보입니다. 입력란의 계정 메뉴도 대화가 도는 컴퓨터의 계정만 보입니다. 새 대화에서 그 컴퓨터에 없는 계정을 고르면 전에는 조용히 대화 종류의 계정으로 돌았고, 지금은 「고른 계정이 없습니다」로 거절합니다.
 ### 지킬 것
 - 대화의 계정을 정하는 곳은 `accountOf` 하나입니다. 대화를 만들 때 종류의 계정을 복사해 굳히지 않습니다(12/1 전에는 그래서 설정을 바꿔도 열린 대화가 옛 계정으로 돌았고, 화면은 적용된 것처럼 보였습니다).
 - 에이전트를 여는 때에만 계정을 정합니다. 도는 차례의 환경은 바꾸지 않습니다.
 - 「이 컴퓨터」로 돌 때는 설정 폴더를 못 박지 않습니다(`CLAUDE_CONFIG_DIR`을 기본 폴더로 적으면 Claude Code가 로그인을 다른 곳에서 찾습니다).
 - 앱은 비밀번호 · 토큰을 읽거나 저장하지 않습니다. 계정 목록 응답에는 이름 · 요금제 · 한도 · 수만 싣습니다.
 - 대화 파일의 `account`는 지금 도는(기록 파일이 있는) 계정이고 `accountBy`가 직접 고름(`pick`) · 종류를 따름(`kind`)입니다. `accountBy`가 없는 옛 대화는 계정이 비었거나 그 종류의 계정과 같으면 따르는 것으로, 다르면 직접 고른 것으로 봅니다(다른 계정을 저절로 바꾸지 않습니다).
+- 계정의 한도는 기기 알림에만 싣고 개인 저장소의 device.yaml에는 적지 않습니다(한도가 바뀔 때마다 커밋이 생기지 않게). 이 칸을 모르는 옛 버전은 계약 검사 앞에서 버립니다(`knownOnly`).
 ### 결정
 - 2026-11-16 Claude 계정 여럿: 계정마다 한 번 로그인, 대화 종류마다 계정, 처음 더한 계정은 중앙 · 피드백에.
 - 2026-11-20 Codex 계정도 같은 방식, 새 대화에서도 계정을 고름.
 - 2026-12-01 더하기와 고르기를 설정 › 에이전트 › 계정 한 쪽에.
 - 2026-12-01 피드백 「대화 종류별 계정이 이미 열린 대화에 적용되지 않고 화면은 적용된 것처럼 보임」: 한 규칙(직접 고른 계정 → 대화 종류별 계정 → 이 컴퓨터), 고르지 않은 열린 대화는 다음 차례부터 따라감, 지금 도는 계정을 입력란에 늘 보임, 설정 줄에 직접 고른 대화 수.
+- 2026-12-01 피드백 「에이전트 관리 방침을 고치는 방식이 너무 많다」: 대화가 도는 컴퓨터의 값을 쓰고 화면도 그 값을 보임. 서버를 쓰는 맥은 서버의 계정 · 한도와 대화 종류별 계정, 이 맥의 계정, 다른 기기의 계정을 한 쪽에(시안 E8eUvtr1hE7hxxUf9vXzQz 4절).
 <!-- en -->
 - **Adding accounts** (11/16): under **Claude accounts** in Settings › Agents › Accounts, Add account with a name opens the browser; sign in once and the app keeps that sign-in in a folder of its own, so it does not ask again (if the browser shows a code, enter it on that row). The This computer row is the account signed in to Claude Code on this computer (claude in the terminal); if it is not installed it shows the install command, and if nobody is signed in it shows how to sign in.
   - **Codex accounts** work the same way (11/20): sign in with ChatGPT in the browser (no code); each account has its own folder and gets a copy of this computer's Codex settings (config.toml). The This computer row also has "Switch account".
@@ -50,14 +54,17 @@ code:
 - **Starting Central fresh**: the new Central keeps the old one's account only if it was picked there; otherwise it follows Central's account.
 - **Removed accounts**: removing an account moves the kinds that used it to the default account, and conversations that had picked it drop to the next step of the rule (the kind's account, then this computer). Records in the removed account's folder cannot be carried over, so those start a new session.
 - **Limits**: each account row shows how much of the **5-hour and weekly limits** is used as a bar and %, with when the weekly limit resets; above 80% the bar turns the caution color (yellow). The values are what the last conversation on that account left (Claude: limit notices received during a conversation and `/usage` data; Codex: its record files), so an account that never ran, or whose values cannot be read, shows "Limits: not known yet". A full limit never switches a conversation to another account by itself.
+- **A Mac that uses a server · accounts per device** (12/1 user decision "Settings should be a control room that gathers every device's signed-in accounts and manages them together"): a conversation runs on the accounts of the computer it runs on. On a Mac that uses another computer as the server, the top of this page is the **server's Claude and Codex accounts** (with limits), and the account per conversation kind is saved on the server. Server rows have no add, sign-in or remove (the sign-in browser opens on the server, so it is done there). Below them, **this Mac's accounts** are used only by conversations where "This Mac" was picked, and are added and signed in here. When the server is unreachable, this Mac's list shows with the reason. At the bottom, **Accounts on other devices** lists every other computer using this app with its Claude and Codex accounts and 5-hour and weekly limits (carried in the report each device sends the server every minute; without a server it is the personal repository's last copy, so limits are "not known yet"); devices that are off are dimmed. The account menu of the input box also lists only the accounts of the computer the conversation runs on. Picking, in a new conversation, an account that computer does not have used to fall back to the account of the kind silently; now it is refused with "The picked account is not on this Mac".
 ### Keep
 - `accountOf` is the one place that decides a conversation's account. The kind's account is not copied into a conversation when it is made (before 12/1 it was, so open conversations kept the old account after the setting changed while the screen looked as if it applied).
 - The account is decided only when the agent opens. The environment of a running turn is never changed.
 - Running on This computer never pins the settings folder (writing the default folder into `CLAUDE_CONFIG_DIR` makes Claude Code look for the sign-in elsewhere).
 - The app never reads or stores passwords or tokens. The account list reply carries only names, plans, limits and counts.
 - In a conversation file `account` is the account it runs on (where its record file is) and `accountBy` says picked (`pick`) or following the kind (`kind`). An older conversation without `accountBy` follows the kind if its account is empty or equals the kind's account, and counts as picked otherwise (a different account is never changed silently).
+- Account limits travel only in device reports, never in the personal repository's device.yaml (so a limit change does not make a commit). Older versions that do not know the field drop it before the contract check (`knownOnly`).
 ### Decisions
 - 2026-11-16 Several Claude accounts: one sign-in per account, an account per conversation kind, the first added account for Central and Feedback.
 - 2026-11-20 Codex accounts the same way, and picking an account in a new conversation too.
 - 2026-12-01 Adding and choosing on one page, Settings › Agents › Accounts.
 - 2026-12-01 Feedback "the per-kind account did not apply to conversations already open, while the screen looked as if it did": one rule (picked account → account per kind → this computer), open conversations without a pick follow from the next turn, the account in use always shows in the input box, and the settings row counts conversations on a picked account.
+- 2026-12-01 Feedback "too many ways to change how agents are managed": use the values of the computer the conversation runs on, and show those. A Mac that uses a server shows the server's accounts, limits and per-kind accounts, this Mac's accounts, and other devices' accounts on one page (mockup E8eUvtr1hE7hxxUf9vXzQz section 4).

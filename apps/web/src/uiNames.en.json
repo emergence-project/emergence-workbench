@@ -877,7 +877,7 @@
   "권한 실행": "Permission run",
   "권한 웹 보기": "Permission web",
   "권한 외부": "Permission outside",
-  "대화 고르기 툴바": "Picked conversations toolbar",
+  "대화 고르기 머리줄": "Conversation picking header",
   "대화 여러 개 고르기": "Pick several conversations",
   "답 쓰는 중": "Writing an answer",
   "답 멈추기": "Stop answer",
@@ -1282,7 +1282,7 @@
   "기록 선택 켜기": "Start selecting",
   "지식 지도 그림": "Knowledge map graph",
   "지식 지도 머리줄": "Knowledge map header",
-  "지식 지도 툴바": "Knowledge map toolbar",
+  "지식 지도 머리줄 행동": "Knowledge map header actions",
   "맞추기 비율": "Zoom ratio",
   "화면에 맞추기": "Fit to screen",
   "분야 색": "Field colors",
@@ -1388,5 +1388,6 @@
   "권한 서버": "Permissions server",
   "서버와 맞추기 묻기": "Ask to match the server",
   "서버와 맞춤": "Match the server",
-  "중앙 시작 권한": "Central starting permission"
+  "중앙 시작 권한": "Central starting permission",
+  "다른 기기의 계정": "Accounts on other devices"
 }

@@ -11,7 +11,8 @@ import { t, HERE } from './i18n'
 import { qk } from './queries'
 import { CopyButton, Row, when } from './SetupChecklist'
 import { AiKeyAccounts, AiPickRow } from './AiKeySettings'
-import { ClaudeAccountsSettings } from './ClaudeAccountsSettings'
+import { ClaudeAccountsSettings, useAgentAccounts } from './ClaudeAccountsSettings'
+import { DeviceAccounts } from './DeviceAccounts'
 import type { AgentSub } from './router'
 import { AgentPrefs } from './AgentPrefs'
 import { AgentAccountRoles } from './AgentAccountRoles'
@@ -50,14 +51,27 @@ export const AGENT_SUB_NAME: Record<AgentSub, () => string> = {
  */
 export function AgentSettings({ sub, onSaved }: { sub: AgentSub; onSaved(message: string): void }) {
   if (sub === 'connect') return <AgentConnections onSaved={onSaved} />
-  if (sub === 'accounts') return (<>
+  if (sub === 'accounts') return <AgentAccounts onSaved={onSaved} />
+  if (sub === 'permissions') return <AgentPrefs onSaved={onSaved} />
+  return <AgentAuto onSaved={onSaved} />
+}
+
+/**
+ * 설정 › 에이전트 › 계정 (12/1 사용자 결정 「기기별 계정을 모아서 보고 다 같이 관리하는 중앙 통제실」, 시안 E8eUvtr1hE7hxxUf9vXzQz 4절):
+ * 대화가 도는 컴퓨터의 계정(서버를 쓰는 맥이면 서버의 것) → 대화 종류별 계정 → (서버를 쓰는 맥이면) 이 맥의 계정 → 다른 기기의 계정 → 질문 답변용 키
+ */
+function AgentAccounts({ onSaved }: { onSaved(message: string): void }) {
+  const place = useAgentAccounts('claude').data?.place
+  const remote = !!place && !place.error
+  return (<>
     <ClaudeAccountsSettings onSaved={onSaved} />
     <ClaudeAccountsSettings kind="codex" onSaved={onSaved} />
     <AgentAccountRoles />
+    {remote && <ClaudeAccountsSettings here onSaved={onSaved} />}
+    {remote && <ClaudeAccountsSettings here kind="codex" onSaved={onSaved} />}
+    <DeviceAccounts skipServer={remote} />
     <AiKeyAccounts onSaved={onSaved} />
   </>)
-  if (sub === 'permissions') return <AgentPrefs onSaved={onSaved} />
-  return <AgentAuto onSaved={onSaved} />
 }
 
 /**
