@@ -1,6 +1,7 @@
 // 중앙 대화 새로 시작 (11/30 사용자 결정 「중앙 대화 새로 시작」): 넘길 요약 초안.
 // 에이전트에게 묻지 않고 앱이 이미 가진 자료(하위 대화 · 의도 장부 · 내 차례 · 중앙의 마지막 글)로 모은다: 늘 같은 모양으로 바로 나오고, 사용자가 창에서 고친다
-import { APP_RID, type CentralDecision, type CentralKid, type CentralState, type ChatItem } from '@rw/core/contract/agentChats'
+import { APP_RID, CENTRAL_RID, type CentralDecision, type CentralKid, type CentralState, type ChatItem } from '@rw/core/contract/agentChats'
+import type { Stored } from './agentChats.js'
 import { oneLine } from './agentCentralDigest.js'
 import { t } from './i18n.js'
 
@@ -66,4 +67,17 @@ export function freshDraft(s: FreshSource): string {
     '', t('## 하던 일', '## Work in progress'), ...(busy.length ? capped(busy.map((k) => `- 「${k.title}」 · ${stateName(k)}`)) : []),
     ...(s.last ? [t(`- 중앙의 마지막 글: ${oneLine(s.last, LINE)}`, `- Central's last message: ${oneLine(s.last, LINE)}`)] : busy.length ? [] : [none]),
   ].join('\n')
+}
+
+/** 보관했지만 물러나지 않은 옛 중앙 (12/1 전에는 중앙을 보관할 수 있었다): 그 하위 대화는 딸린 중앙이 없어 끝나거나 기다려도 중앙을 깨우지 않았다 */
+export const orphanCentrals = (chats: Iterable<Stored>): Stored[] => [...chats].filter((o) => o.rid === CENTRAL_RID && o.archived && !o.retired)
+
+/**
+ * 옛 중앙의 하위 대화와 자리를 기다리는 앱 고치기를 새 중앙(c)으로 옮기고 옛 중앙을 물러난 것으로 적는다.
+ * 새로 시작(11/30)과 12/1 옛 중앙 옮기기가 함께 쓴다. save = 바꾼 대화 저장 (하위 대화 · 새 중앙), 옮긴 하위 대화는 moved에
+ */
+export function adoptKids(chats: Iterable<Stored>, old: Stored, c: Stored, save: (k: Stored) => void, moved: Stored[] = []): void {
+  for (const k of chats) if (k.parent === old.id) { k.parent = c.id; moved.push(k); save(k) }
+  if (old.held?.length) { c.held = [...(c.held ?? []), ...old.held]; old.held = undefined; save(c) }
+  old.retired = c.id
 }

@@ -1,13 +1,14 @@
 // 중앙 대화 새로 시작 (11/30 사용자 결정, 피드백 10:38): 「이 대화」 › 모델 · 컨텍스트의 「새로 시작」 단추와 창, 중앙 입력란 위의 「길어졌어요」 띠.
+// 12/1 사용자 결정: 중앙은 보관하지 않고 대화창 정리는 이 「새로 시작」 하나로 한다(머리줄 ⋯ 메뉴의 보관 자리에도 「새로 시작」).
 // 넘길 요약 초안은 서버가 가진 자료로 모으고(centralFresh.ts), 사용자가 고친 뒤 확인하면 새 중앙을 열고 옛 중앙은 보관한다(지우지 않음)
 import { useEffect, useRef, useState } from 'react'
 import { draftMap } from './unsent'
 import { useQueryClient } from '@tanstack/react-query'
-import { agentChatsApi, type Chat } from './api'
+import { agentChatsApi, CENTRAL_RID, type Chat } from './api'
 import { askConfirm } from './askText'
 import { useCmdEnter } from './cmdEnter'
 import { Dialog } from './dialogs'
-import { errorOf } from './AgentChatParts'
+import { errorOf, useChatList } from './AgentChatParts'
 import { compactsOf, showLongBand } from './centralLong'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -35,8 +36,8 @@ export function FreshStartButton({ chat }: { chat: Chat }) {
   </>
 }
 
-/** 넘길 요약 창: 초안을 받아 고치고, 확인하면 새 중앙으로 간다 */
-function FreshDialog({ chat, onClose }: { chat: Chat; onClose(): void }) {
+/** 넘길 요약 창: 초안을 받아 고치고, 확인하면 새 중앙으로 간다. 대화 머리줄 ⋯ 메뉴의 「새로 시작」도 이 창을 연다 (12/1, AgentChatItems.tsx) */
+export function FreshDialog({ chat, onClose }: { chat: Chat; onClose(): void }) {
   const client = useQueryClient()
   const [draft, setDraft] = useState<{ id: string; text: string } | null>(null)
   const [text, setText] = useState('')
@@ -106,6 +107,23 @@ export function LongBand({ chat }: { chat: Chat }) {
         <button className="a" data-ui="컨텍스트 보기" onClick={look}>{t('컨텍스트 보기 ›', 'See context ›')}</button>
         <button className="icon-btn sm" data-ui="길어짐 띠 닫기" data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={hide}>{Icon.x}</button>
       </div>
+    </div>
+  )
+}
+
+/**
+ * 보관함의 옛 중앙 대화 (새로 시작으로 물러난 것, 12/1 전에 보관한 것): 읽기만 한다. 입력란 대신 이 줄과 지금 중앙으로 가는 단추 (12/1 사용자 결정).
+ * 다른 컴퓨터의 대화 줄(AgentForeign.tsx)과 같은 모양
+ */
+export function OldCentralBar() {
+  const now = useChatList().data?.chats.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
+  return (
+    <div className="ac-compose ac-foreign" data-ui="옛 중앙 대화">
+      <div className="ac-foreign-text">
+        <b>{t('옛 중앙 대화', 'Earlier central conversation')}</b>
+        <span className="muted">{t('새로 시작으로 물러난 대화라 읽기만 합니다. 하위 대화와 작업 현황은 지금 중앙에 있습니다.', 'Read-only: Central started fresh after this one. Sub-conversations and work status are in the current Central.')}</span>
+      </div>
+      <div className="ac-foreign-act"><button className="btn sm" data-ui="지금 중앙으로" onClick={() => go({ page: 'agent', id: now?.id ?? 'central' })}>{t('지금 중앙으로', 'Go to Central')}</button></div>
     </div>
   )
 }

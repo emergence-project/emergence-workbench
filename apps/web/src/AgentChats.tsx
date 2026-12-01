@@ -38,7 +38,7 @@ export { isLive, stateName, waitLine, USER_WAIT, ChatStateMark, Delta, costName,
 import { isLive, useChatList, useChat, useProjects, ChatGroups, rank, ChatLine, askNotify } from './AgentChatParts'
 export { TodoList, reviewOf } from './AgentChatItems'
 import { type Ask, TodoBar, ItemView, ChatHead, QueuedBar } from './AgentChatItems'
-import { LongBand } from './CentralFresh'
+import { LongBand, OldCentralBar } from './CentralFresh'
 import { AskDock } from './AgentAskDock'
 import { PlaceMark } from './PlaceMark'
 
@@ -170,12 +170,12 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
         {!!chat.tasks && chat.state !== 'running' && <li className="ac-note muted ac-working" data-ui="뒤에서 도는 명령" aria-live="polite"><StatusDot s="in-progress" name={t(`백그라운드 명령 ${chat.tasks}개가 도는 중 · 끝나면 이어서 합니다`, `${chat.tasks} background command${chat.tasks > 1 ? 's' : ''} running · continues when done`)} label /></li>}
         {canResume && <li className="ac-note"><button className="btn sm" data-ui="이어 하기" onClick={() => void resume()}>{t('이어 하기', 'Continue')}</button><span className="muted ac-hint">{t('같은 대화에서 멈춘 곳부터', 'From where it stopped, in the same conversation')}</span></li>}
       </ol><ChatQuoteMenu list={listRef} onQuote={(a) => setFill({ attach: [a], n: Date.now() })} />
-      {chat.machine ? <ForeignBar chat={chat} /> : <div className="ac-compose">
+      {chat.machine ? <ForeignBar chat={chat} /> : chat.rid === CENTRAL_RID && chat.archived ? <OldCentralBar /> : <div className="ac-compose">
         {behind && <button className="btn sm ac-latest" data-ui="최신으로" onClick={toEnd}>{Icon.down}{t('최신으로', 'Latest')}</button>}
         {showTodos && <TodoBar todos={chat.todos} />}
         <AskDock chat={chat} onError={setFail} />
         <QueuedBar chat={chat} onEdit={(f) => setFill({ ...f, n: Date.now() })} onError={setFail} />
-        {chat.rid === CENTRAL_RID && !chat.archived && <LongBand chat={chat} />}
+        {chat.rid === CENTRAL_RID && <LongBand chat={chat} />}
         <Composer rid={chat.rid} keep={chat.id} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
           placeholder={placeholder} fail={fail} fill={fill} room={debateComposer(chat) ?? room} />
         <div className="muted ac-keys">{/* 토론 입력란에는 권한 단추가 없다 */!chat.debate && t('⇧⇥ 권한 · ', '⇧⇥ permissions · ')}{t('⌘↵ 보내기', '⌘↵ send')}{live && t(' · Esc 멈추기', ' · Esc stop')}</div>

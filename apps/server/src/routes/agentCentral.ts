@@ -78,9 +78,9 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
     return chats.hold(b.id, b.on, b.reason)
   })
 
-  /** 다른 대화가 중앙에게 중재를 청한다 (central_help): 중앙을 깨운다 */
+  /** 다른 대화가 중앙에게 중재를 청한다 (central_help): 중앙을 깨운다. 중앙이 없으면 연다. 답은 받은 중앙의 상태 (12/1) */
   app.post('/api/agent-central/help', replies(C.CentralHelped), async (req): Promise<C.CentralHelped> => {
     const b = parseBody(C.CentralHelpBody, req.body)
-    return { central: chats.help(b.chat, b.text) }
+    return chats.help(b.chat, b.text)
   })
 }

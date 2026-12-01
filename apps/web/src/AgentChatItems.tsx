@@ -24,6 +24,7 @@ import { ATTACH_NAME, TRUST_NAME, type Fill } from './ChatComposer'
 import { contextName, tokensName } from './agentTokens'
 import { UsageCard } from './AgentUsageCard'
 import { ChatBasic } from './AgentChatInfo'
+import { FreshDialog } from './CentralFresh'
 import { errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions } from './AgentChatParts'
 import { ListArea } from './ListArea'
 import { CardActions, CardLabel, CardTurn, cardClass } from './Card'
@@ -408,6 +409,7 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
   const actions = useChatActions(chat.id)
   const [renaming, setRenaming] = useState(false)
   const [info, setInfo] = useState(false)
+  const [fresh, setFresh] = useState(false)
   const remove = async () => { if (await actions.remove()) onDeleted() }
   const archive = async (v: boolean) => {
     try {
@@ -447,13 +449,15 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
       {chat.rid === CENTRAL_RID && !compact && <CentralBoardButton narrowOnly={!!pane} />}{!compact && !chat.machine && <DebateEnd chat={chat} onError={onError} />}
       {!chat.machine && !onPane && <ReviewButton chat={chat} onError={onError} />}{tools}
       {compact && <button className={`icon-btn sm${info ? ' on' : ''}`} data-ui="대화 기본정보 단추" data-tip={t('이 대화의 기본정보', 'Basic info of this conversation')} aria-label={t('기본정보', 'Basic info')} aria-pressed={info} onClick={() => setInfo(!info)}>{Icon.info}</button>}
-      {!chat.machine && <HeadMore live={live} archived={!!chat.archived} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onRemove={() => void remove()} onRecord={onRecord} />}
+      {!chat.machine && <HeadMore live={live} archived={!!chat.archived} central={chat.rid === CENTRAL_RID} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onFresh={() => setFresh(true)} onRemove={() => void remove()} onRecord={onRecord} />}
     </div>
+    {fresh && <FreshDialog chat={chat} onClose={() => setFresh(false)} />}
     {compact && info && <div className="ac-head-info" data-ui="대화 기본정보 펼침"><ChatBasic chat={chat} /></div>}
   </>)
 }
 
-function HeadMore({ live, archived, onRename, onArchive, onRemove, onRecord }: { live: boolean; archived: boolean; onRename(): void; onArchive(v: boolean): void; onRemove(): void; onRecord?(): void }) {
+/** 대화 머리줄 ⋯. 중앙(central)은 보관 대신 「새로 시작」(12/1 사용자 결정 「중앙은 보관을 빼고 새로 시작 하나만」), 보관함의 옛 중앙은 꺼내지 않고 읽기 · 지우기만 */
+function HeadMore({ live, archived, central, onRename, onArchive, onFresh, onRemove, onRecord }: { live: boolean; archived: boolean; central: boolean; onRename(): void; onArchive(v: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
   useDismiss(open, box, () => setOpen(false))
@@ -464,7 +468,9 @@ function HeadMore({ live, archived, onRename, onArchive, onRemove, onRecord }: {
         <div className="menu ac-head-menu" role="menu" data-ui="대화 더 보기 항목">
           <button role="menuitem" data-ui="대화 제목 바꾸기" onClick={() => { setOpen(false); onRename() }}>{t('제목 바꾸기', 'Rename')}</button>
           {onRecord && <button role="menuitem" data-ui="기록으로 남기기" onClick={() => { setOpen(false); onRecord() }}>{t('기록으로 남기기', 'Keep as a record')}</button>}
-          <button role="menuitem" disabled={live && !archived} title={live ? t('도는 대화는 멈춘 뒤 보관합니다', 'Stop it before archiving') : undefined} onClick={() => { setOpen(false); onArchive(!archived) }}>{archived ? t('보관함에서 복원', 'Restore') : t('보관함에 넣기', 'Archive')}</button>
+          {central
+            ? !archived && <button role="menuitem" data-ui="중앙 새로 시작 메뉴" disabled={live} title={live ? t('중앙이 일하는 중이거나 답을 기다립니다. 차례가 끝난 뒤 새로 시작합니다', 'Central is working or waiting for an answer. Start fresh after the turn') : t('넘길 요약을 고친 뒤 새 중앙 대화로 이어 갑니다', 'Edit a summary to carry over, then continue in a new central conversation')} onClick={() => { setOpen(false); onFresh() }}>{t('새로 시작', 'Start fresh')}</button>
+            : <button role="menuitem" disabled={live && !archived} title={live ? t('도는 대화는 멈춘 뒤 보관합니다', 'Stop it before archiving') : undefined} onClick={() => { setOpen(false); onArchive(!archived) }}>{archived ? t('보관함에서 복원', 'Restore') : t('보관함에 넣기', 'Archive')}</button>}
           <button role="menuitem" className="danger" data-ui="대화 지우기" disabled={live || !archived} title={!archived ? t('보관함에 넣은 대화만 지웁니다', 'Only archived conversations can be deleted') : undefined} onClick={() => { setOpen(false); onRemove() }}>{t('삭제', 'Delete')}</button>
         </div>
       )}

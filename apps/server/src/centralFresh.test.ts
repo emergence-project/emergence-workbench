@@ -98,8 +98,9 @@ describe('중앙 새로 시작 API', () => {
     expect(state.kids.map((k: { id: string }) => k.id)).toEqual([kid.id])
     await idle(made.id)
 
-    // 물러난 옛 중앙을 보관함에서 꺼내도 중앙은 새 것 그대로, 하위 대화도 새 중앙 아래 (11/30 검토)
-    expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${old.id}/archive`, payload: { archived: false } })).statusCode).toBe(200)
+    // 물러난 옛 중앙은 보관함에서 꺼내지 않고 읽기만 한다 (12/1). 중앙은 새 것 그대로, 하위 대화도 새 중앙 아래 (11/30 검토)
+    expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${old.id}/archive`, payload: { archived: false } })).statusCode).toBe(409)
+    expect((await get(old.id)).items.length).toBeGreaterThan(0)
     const after = (await app.inject({ method: 'GET', url: '/api/agent-central' })).json()
     expect(after.id).toBe(made.id)
     expect(after.kids.map((k: { id: string }) => k.id)).toEqual([kid.id])
