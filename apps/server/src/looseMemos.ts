@@ -53,7 +53,8 @@ export function parseMemoFile(text: string, start = 0): Event[] {
     if (l.startsWith('## ')) {
       flush()
       const m = HEAD_RE.exec(l)
-      cur = m ? { date: m[1]!, time: m[2]!, action: m[3] as Action, id: m[4]!, body: '', order: start + out.length } : null
+      const action = ACTIONS.find((a) => a === m?.[3])
+      cur = m && action ? { date: m[1]!, time: m[2]!, action, id: m[4]!, body: '', order: start + out.length } : null
       continue
     }
     if (cur) lines.push(l)

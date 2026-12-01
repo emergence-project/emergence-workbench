@@ -46,7 +46,7 @@ export function DayMemos() {
       return true
     } catch (e) {
       if (e instanceof ConflictError) { void q.refetch(); flash(t('그새 다른 곳에서 메모가 바뀌었습니다. 다시 읽었으니 한 번 더 해 주세요', 'The memo changed elsewhere in the meantime. It has been reloaded; please try again'), undefined, { error: true }) }
-      else flash((e as Error).message, undefined, { error: true })
+      else flash(e instanceof Error ? e.message : String(e), undefined, { error: true })
       return false
     } finally { setBusy(false) }
   }
