@@ -2,9 +2,10 @@
 // 대화 목록 맨 위에 고정한 「중앙」 줄, 처음 말하는 화면, 중앙 오른쪽 칸의 작업 현황. 하위 대화는 보통 대화와 같은 화면으로 연다
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { agentChatsApi, CENTRAL_RID, type ChatEffort, type ChatMessageBody, type ChatRow } from './api'
+import { kindStart } from '@rw/core'
+import { agentChatsApi, CENTRAL_RID, CLAUDE_START_MODEL, type ChatEffort, type ChatMessageBody, type ChatRow } from './api'
 import { Composer } from './ChatComposer'
-import { useNewChatAccount } from './AgentPick'
+import { useNewChatAccount, useStartKinds } from './AgentPick'
 import { Icon } from './icons'
 import { ChatStateMark, stateName } from './AgentChats'
 import { asksMe, isUnseen, shownState } from './agentSeen'
@@ -56,7 +57,9 @@ export function CentralLine({ row, on, onOpen }: { row?: ChatRow; on: boolean; o
  */
 export function CentralStart() {
   const client = useQueryClient()
-  const [start, setStart] = useState<{ model: string; effort: ChatEffort }>({ model: 'opus', effort: 'medium' })
+  // 모델 · 노력: 입력란에서 바꾼 칸만 보내고(12/1 검토), 나머지는 서버가 대화 종류별 설정의 중앙 줄로 정한다 (사이드바 입력란 AgentSide.tsx와 같음)
+  const [start, setStart] = useState<{ model?: string; effort?: ChatEffort }>({})
+  const kinds = useStartKinds(), shown = kinds ? kindStart(kinds, 'central', 'claude-code') : undefined
   // 계정: 고르지 않으면 중앙의 계정(설정 › 대화 종류별 계정)을 따르고, 고른 것만 보낸다 (12/1: 전에는 고르지 않으면 「이 컴퓨터」로 보였다)
   const acc = useNewChatAccount('claude', 'central', (s) => setStart((o) => ({ ...o, ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }) })))
   const submit = async (m: ChatMessageBody) => {
@@ -72,7 +75,7 @@ export function CentralStart() {
       <h1 className="ac-h">{t('중앙', 'Central')}</h1>
       <div className="ac-new">
         <Composer rid={CENTRAL_RID} keep="new:central" agentFixed noTrust autoFocus
-          settings={{ trust: 'read', agent: 'claude', model: start.model, effort: start.effort, ...acc.shown }}
+          settings={{ trust: 'read', agent: 'claude', model: start.model ?? shown?.model ?? CLAUDE_START_MODEL, effort: start.effort ?? shown?.effort ?? 'medium', ...acc.shown }}
           onSettings={acc.onSettings}
           onSubmit={submit} placeholder={t('무엇이든 먼저 말하세요. 질문에는 바로 답하고, 앱 고치기 · 프로젝트 작성 · 피드백 처리는 하위 대화에 맡깁니다', 'Say anything first. Questions get answered here; app fixes, project writing and feedback go to sub-conversations')} />
       </div>

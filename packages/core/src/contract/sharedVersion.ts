@@ -7,7 +7,9 @@
  * (칸을 더해도 옛 버전이 그대로 읽고 쓸 수 있으면 올리지 않는다). 번호를 올린 PR이 합쳐지면 서버와 기기가
  * 모두 새 버전이 될 때까지 옛 쪽 기기는 읽기만 하므로, 올린 까닭을 PR 설명에 적는다
  */
-export const SHARED_CONTRACT = 1
+export const SHARED_CONTRACT = 2
+// 2 (12/1 대화 종류별 설정): 함께 쓰는 설정에 kinds(대화 종류마다 시작 권한 · 모델 · 노력)를 더했다. 옛 서버는 그 칸을 조용히 버려(normalizeAgentSettings)
+//   「서버와 맞춤」을 켠 맥의 고침이 저장된 것처럼 보이고 서버 대화에는 먹지 않는다. 계정 장부의 대화 종류에도 하위 · 기록을 더했다
 
 /** 번호를 모르는 쪽(이 칸이 생기기 전의 앱)은 1로 본다: 번호를 처음 넣은 버전과 그 전 버전은 모양이 같다 */
 export function contractOf(v: unknown): number {

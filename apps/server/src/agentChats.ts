@@ -17,8 +17,8 @@ import { APP_RID, CENTRAL_RID, startModel } from '@rw/core/contract/agentChats'
 import type { AppChecks, AppSubmitBody, AppSubmitted, AskAnswer, Attach, Chat, ChatItem, ChatMessageBody, ChatMode, ChatRow, ChatSettings, ImageIn, MockupAskBody, MockupAsked, MockupState, NewChatBody, WorkState } from '@rw/core/contract/agentChats'
 import { newPrRound, notStarted, type AppWork } from './appWorktree.js'
 export { appEnv } from './appWorktree.js'
-import { autoCustom, autoOf } from '@rw/core'
-import { startTrust } from './agentStartTrust.js'
+import { autoCustom, autoOf, convKindOf } from '@rw/core'
+import { startOf } from './agentStartTrust.js'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { nothingChanged, sinceText } from './agentAskRestore.js'
 import { interruptedPrompt } from './agentInterrupted.js'
@@ -93,8 +93,8 @@ export class AgentChats extends AgentChatsRun {
     if ((scope.kind === 'topic' || scope.kind === 'note') && !scope.target) throw new WorkbenchError(400, t('주제 · 노트 범위에는 대상이 필요합니다', 'A topic or note scope needs a target'))
     if (scope.target && (scope.target.includes('..') || path.isAbsolute(scope.target))) throw new WorkbenchError(400, t('범위 대상이 맞지 않음', 'Invalid scope target'))
     const at = now()
-    // 시작 권한: 직접 고른 것 > 설정 › 에이전트의 그 에이전트 값 > 코드 기본 (12/1, agentStartTrust.ts)
-    const st = startTrust(b, this.deps.settings?.())
+    // 시작 권한 · 모델 · 노력: 직접 고른 것 > 설정 › 대화 종류별 설정 > 코드 기본 (12/1, agentStartTrust.ts)
+    const st = startOf(b, convKindOf({ rid: b.rid, ...link }), this.deps.settings?.(), this.claudeModels && this.effortsFor)
     const c: Stored = {
       id: this.newChatId(new Date(at)),
       rid: b.rid,
@@ -105,8 +105,10 @@ export class AgentChats extends AgentChatsRun {
       state: 'idle',
       // 계획은 Claude만 (계획 카드 = ExitPlanMode). Codex · Gemini는 수동으로
       mode: st.mode === 'plan' && b.agent && b.agent !== 'claude-code' ? 'ask' : st.mode ?? 'edit',
-      model: startModel(b.agent ?? 'claude-code', b.model),
-      effort: b.effort ?? 'medium',
+      model: st.model,
+      effort: st.effort,
+      modeBy: st.modeBy,
+      modelBy: st.modelBy,
       claims: [],
       changed: [],
       todos: [],
@@ -218,6 +220,9 @@ export class AgentChats extends AgentChatsRun {
     const c = this.must(id)
     if (s.write) c.write = s.write
     if (s.mode) c.mode = s.mode === 'plan' && c.agent !== 'claude-code' ? 'ask' : s.mode
+    // 대화에서 바꾼 것은 직접 고른 것 (12/1, 다음 PR의 「좁힐 때 따라가기」가 이것으로 가른다)
+    if (s.write || s.mode) c.modeBy = 'pick'
+    if (s.model || s.effort) c.modelBy = 'pick'
     // 토글: 같이 보내면 그 값, 권한 이름만 바꾸면 그 이름의 기본값으로. 기본값과 같으면 두지 않는다
     if (s.auto) c.auto = s.auto
     else if (s.write || s.mode) delete c.auto

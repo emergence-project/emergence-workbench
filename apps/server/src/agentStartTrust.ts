@@ -1,24 +1,68 @@
-// 새 대화의 시작 권한 (12/1 사용자 결정 「설정 값이 모든 종류 대화의 기본, 그 대화에서 직접 고른 것만 예외」, 시안 E8eUvtr1hE7hxxUf9vXzQz 1 · 2절 A):
-// 직접 고름(만드는 쪽이 mode를 보냄: 입력란의 새 대화 · 중앙) > 설정 › 에이전트의 그 에이전트 값(하위 · 피드백 · 기록) > 코드 기본(고치기 자동 수락).
+// 새 대화의 시작 권한 · 모델 · 노력 (12/1 사용자 결정 「설정 값이 모든 종류 대화의 기본, 그 대화에서 직접 고른 것만 예외」,
+// 시안 「에이전트 설정 탭 넷」 2절 대화 종류별 설정): 직접 고름(만드는 쪽이 보낸 값: 입력란에서 사용자가 바꾼 칸) > 대화 종류의 값 > 기본 줄 > 코드 기본.
+// 대화 종류는 한 판별(convKindOf: 중앙 > 피드백 처리 > 기록 > 하위 > 앱 고치기 > 프로젝트). Codex · Gemini는 그 에이전트의 상한과 축마다 좁은 쪽(kindStart).
 // 만들 때 한 번만 정한다: 설정을 바꿔도 열린 대화의 권한은 그대로다(도는 대화의 권한이 저절로 넓어지지 않게).
-// 판정(agentPolicy.ts)은 바꾸지 않는다. 대화에 넣는 처음 값만 여기서 정한다.
-import type { AgentSettings } from '@rw/core'
-import type { NewChatBody } from '@rw/core/contract/agentChats'
+// 판정(agentPolicy.ts)은 바꾸지 않는다. 대화에 넣는 처음 값과 그 출처(modeBy · modelBy)만 여기서 정한다.
+import { andAuto, kindStart, presetAuto, type AgentSettings, type ConvKind } from '@rw/core'
+import { startModel } from '@rw/core/contract/agentChats'
+import type { ChatEffort, NewChatBody } from '@rw/core/contract/agentChats'
 
-type Start = Pick<NewChatBody, 'write' | 'mode' | 'auto'>
+type By = 'pick' | 'kind'
+export interface Start extends Pick<NewChatBody, 'write' | 'mode' | 'auto'> { modeBy: By; model: string; effort: ChatEffort; modelBy: By }
+
+/** 읽기만 대화의 mode: 계획은 승인할 것이 없어 고치기 자동 수락으로 (읽기만의 mode는 자동 허용 기본값만 가른다) */
+const readMode = (mode: string): NonNullable<NewChatBody['mode']> => (mode === 'ask' || mode === 'edit' || mode === 'auto' ? mode : 'edit')
+/**
+ * 읽기만 대화의 자동 허용: 읽기만의 기본값(presetAuto)보다 넓히지 않는다(main은 넣지 않았다). 주어진 값이 기본값보다 좁으면 그 좁은 값만 둔다
+ * (Codex 상한이 읽기를 묻게 한 경우 등, 12/1 검토)
+ */
+function readAuto(mode: NonNullable<NewChatBody['mode']>, given?: NewChatBody['auto']): { auto?: { read: boolean; run: boolean; web: boolean } } {
+  if (!given) return {}
+  const preset = presetAuto('read', mode)
+  const auto = andAuto(preset, { read: given.read ?? preset.read, run: given.run ?? preset.run, web: given.web ?? preset.web })
+  return auto.read !== preset.read || auto.run !== preset.run || auto.web !== preset.web ? { auto } : {}
+}
+const BASIC_EFFORTS: ChatEffort[] = ['low', 'medium', 'high']
 
 /**
- * 만들 때 쓸 write · mode · auto. b.mode가 있으면 직접 고른 것이라 그대로 둔다.
- * 없으면 설정의 그 에이전트 시작 권한: 「읽기만」이면 write를 read로, 아니면 그 권한을 mode로.
- * 만드는 쪽이 write를 read로 정한 대화(기록의 질문)는 넓히지 않는다: 자동 허용(읽기 · 실행 · 웹)도 그때는 넣지 않는다.
+ * 종류에서 온 노력이 그 모델이 받는 것인지 (12/1 검토, 화면 AgentPick.tsx effortsOf · fitEffort와 같은 규칙):
+ * 목록에 있는 모델은 그 모델의 노력, 없는 모델은 기본 셋. 받지 않으면 보통, 그것도 없으면 첫째. 목록을 모르면(아직 묻지 않음) 그대로
  */
-export function startTrust(b: NewChatBody, settings?: AgentSettings): Start {
-  if (b.mode !== undefined) return { ...(b.write && { write: b.write }), mode: b.mode, ...(b.auto && { auto: b.auto }) }
-  // 설정을 받지 않는 곳(시험 등)은 예전 기본: 고치기 자동 수락
-  if (!settings) return { ...(b.write && { write: b.write }), mode: 'edit' }
-  const pref = settings.per[b.agent ?? 'claude-code']
-  if (pref.trust === 'read') return { write: 'read', mode: 'edit' }
-  // 읽기만인 대화의 계획은 승인할 것이 없어 고치기 자동 수락으로
-  if (b.write === 'read') return { write: 'read', mode: pref.trust === 'plan' ? 'edit' : pref.trust }
-  return { write: b.write ?? 'notes', mode: pref.trust, ...(pref.auto && { auto: { ...pref.auto } }) }
+export function fitKindEffort(model: string, effort: ChatEffort, effortsFor?: (model: string) => ChatEffort[] | undefined): ChatEffort {
+  if (!effortsFor) return effort
+  const list = effortsFor(model) ?? BASIC_EFFORTS
+  return !list.length || list.includes(effort) ? effort : list.includes('medium') ? 'medium' : list[0]!
+}
+
+/**
+ * 만들 때 쓸 write · mode · auto와 model · effort, 그리고 그 출처.
+ * - 중앙: 시작 권한은 고정(읽기만 · 고치기 자동 수락, 요청 값은 무시). 모델 · 노력은 직접 고른 것 > 중앙 줄
+ * - 직접 고름: b.mode가 있거나, 기록이 아닌 대화에서 write를 read로 보냄(입력란의 「읽기만」). 읽기만의 mode는 종류의 값에서
+ * - 종류를 따름: kindStart의 한 벌. 만드는 쪽이 write를 read로 정한 기록의 질문은 넓히지 않는다(「질문은 늘 읽기만」)
+ * - write read인 대화에는 넓히는 자동 허용을 넣지 않는다(직접 고름이든 아니든, main과 같음). 종류의 자동 허용이 읽기만의 기본값보다 좁으면 그 좁은 값만 둔다
+ * effortsFor = 그 모델이 받는 노력 (실행기가 아는 모델 목록). settings가 없으면(시험 등) 예전 기본: 고치기 자동 수락, 모델은 그 에이전트의 처음 모델
+ */
+export function startOf(b: NewChatBody, kind: ConvKind, settings?: AgentSettings, effortsFor?: (model: string) => ChatEffort[] | undefined): Start {
+  const agent = b.agent ?? 'claude-code'
+  const ks = settings && kindStart(settings, kind, agent)
+  const modelBy: By = b.model !== undefined || b.effort !== undefined ? 'pick' : 'kind'
+  const model = startModel(agent, b.model ?? ks?.model)
+  const effort = b.effort ?? (ks?.effort ? fitKindEffort(model, ks.effort, effortsFor) : 'medium')
+  const m = { model, effort, modelBy }
+  // 중앙은 늘 읽기만 · 고치기 자동 수락(중앙 규칙, agentCentral.ts가 정한 값): 요청이 다른 값을 보내도 만들기에서 굳힌다 (12/1 검토)
+  if (kind === 'central') return { write: 'read', mode: 'edit', modeBy: 'kind', ...m }
+  const picked = b.mode !== undefined || (b.write === 'read' && kind !== 'record')
+  if (picked) {
+    if (b.write === 'read') {
+      const mode = b.mode ? readMode(b.mode) : readMode(ks?.mode ?? 'edit')
+      return { write: 'read', mode, ...readAuto(mode, b.auto), modeBy: 'pick', ...m }
+    }
+    return { ...(b.write && { write: b.write }), mode: b.mode ?? 'edit', ...(b.auto && { auto: b.auto }), modeBy: 'pick', ...m }
+  }
+  if (!ks) return { ...(b.write && { write: b.write }), mode: 'edit', modeBy: 'kind', ...m }
+  if (ks.write === 'read' || b.write === 'read') {
+    const mode = readMode(ks.mode)
+    return { write: 'read', mode, ...readAuto(mode, ks.auto ?? presetAuto(ks.write, ks.mode)), modeBy: 'kind', ...m }
+  }
+  return { write: b.write ?? 'notes', mode: ks.mode, ...(ks.auto && { auto: { ...ks.auto } }), modeBy: 'kind', ...m }
 }

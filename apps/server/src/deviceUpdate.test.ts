@@ -9,6 +9,7 @@ import { machineName } from './backup.js'
 import type { DeviceRecord } from './devices.js'
 import { DeviceHub, LIVE_MS, SERVER_FILE, UPDATE_HOLD_MS, beatFromOther, markUpdate, readServerConfig, replyFromServer, writeServerConfig } from './deviceServer.js'
 import { samplePhone } from './phone.js'
+import { SHARED_CONTRACT } from '@rw/core/contract/sharedVersion'
 import { CONTRACT_HEADER, readOnlyNote, sharedWrite } from './sharedContract.js'
 
 let tmp = ''
@@ -18,6 +19,8 @@ const rec = (name: string, extra: Partial<DeviceRecord> & Record<string, unknown
 const KEY = 'x-rw-device-key'
 const noSocket = () => ({ on: () => {}, close: () => {} })
 const T0 = Date.parse('2026-11-29T10:00:00Z')
+/** 지금 계약 번호 (12/1 대화 종류별 설정에서 2) */
+const N: number = SHARED_CONTRACT
 
 describe('허브: 지금 업데이트', () => {
   it('걸어 두면 다음 알림의 답에 한 번만 싣는다: 버전이 그대로여도 다시 싣지 않고, 전한 표시는 그다음 알림 때 사라진다', () => {
@@ -80,12 +83,12 @@ describe('API: 지금 업데이트', () => {
     const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone() })
     await app.inject({ method: 'POST', url: '/api/devices/server' })
     const secret = readServerConfig([backup])!.secret
-    const beat = (extra: Record<string, unknown> = {}) => app.inject({ method: 'POST', url: '/api/devices/beat', headers: { [KEY]: secret }, payload: { ...rec('laptop'), contract: 1, ...extra } })
+    const beat = (extra: Record<string, unknown> = {}) => app.inject({ method: 'POST', url: '/api/devices/beat', headers: { [KEY]: secret }, payload: { ...rec('laptop'), contract: N, ...extra } })
     const first = (await beat({ waiting: { chats: 2, since: '2026-11-29T09:50:00.000Z' } })).json()
-    expect(first).toMatchObject({ logout: false, contract: 1 })
+    expect(first).toMatchObject({ logout: false, contract: N })
     expect(first.update).toBeUndefined()
     const row = (j: { devices: { name: string }[] }) => j.devices.find((d) => d.name === 'laptop')
-    expect(row((await app.inject({ method: 'GET', url: '/api/devices' })).json())).toMatchObject({ contract: 1, waiting: { chats: 2 } })
+    expect(row((await app.inject({ method: 'GET', url: '/api/devices' })).json())).toMatchObject({ contract: N, waiting: { chats: 2 } })
     const asked = await app.inject({ method: 'POST', url: '/api/devices/laptop/update' })
     expect(asked.statusCode).toBe(200)
     expect(row(asked.json())).toMatchObject({ update: 'pending' })
@@ -128,7 +131,7 @@ describe('API: 지금 업데이트', () => {
     fs.writeFileSync(path.join(backup, SERVER_FILE), 'machine: far-server\nlabel: Far Server\nurl: https://far-server.example\nsecret: s3cret\nat: "2026-11-20T00:00:00Z"\n')
     const calls: { url: string; contract: string | null; body: Record<string, unknown> }[] = []
     let status = 200
-    let serverContract = 1
+    let serverContract = N
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
       calls.push({ url, contract: new Headers(init.headers).get(CONTRACT_HEADER), body: JSON.parse(String(init.body)) })
       if (status !== 200) return new Response(JSON.stringify({ message: 'Route not found', error: 'Not Found', statusCode: 404 }), { status })
@@ -145,7 +148,7 @@ describe('API: 지금 업데이트', () => {
     const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone(), deviceUpdateNow: async () => { ran++ }, chatPlace: { fetch: relay, socket: noSocket } })
     try {
       expect((await app.inject({ method: 'POST', url: '/api/devices/laptop/update' })).statusCode).toBe(200)
-      expect(calls).toEqual([{ url: 'https://far-server.example/api/devices/remote-update', contract: '1', body: { name: 'laptop' } }])
+      expect(calls).toEqual([{ url: 'https://far-server.example/api/devices/remote-update', contract: String(N), body: { name: 'laptop' } }])
       status = 404
       const old = await app.inject({ method: 'POST', url: '/api/devices/laptop/update' })
       expect(old.statusCode).toBe(502)
@@ -154,7 +157,7 @@ describe('API: 지금 업데이트', () => {
       // 1분 알림: 계약 번호를 싣고, 답의 「지금 업데이트」를 받아 업데이트한다
       calls.length = 0
       await vi.advanceTimersByTimeAsync(10_500)
-      expect(calls[0]).toMatchObject({ url: 'https://far-server.example/api/devices/beat', contract: '1', body: { contract: 1 } })
+      expect(calls[0]).toMatchObject({ url: 'https://far-server.example/api/devices/beat', contract: String(N), body: { contract: N } })
       expect(ran).toBe(1)
       // 서버 컴퓨터에 걸면 서버가 바로 한다: 「다음 알림 때」가 아니라 전했다고 보인다
       const toServer = await app.inject({ method: 'POST', url: '/api/devices/far-server/update' })
@@ -163,18 +166,18 @@ describe('API: 지금 업데이트', () => {
       // 계약 번호가 같으면 넘기고, 넘기는 요청에 번호를 붙인다
       expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json().readOnly).toBeUndefined()
       expect((await app.inject({ method: 'POST', url: '/api/agent-central/messages', payload: { text: '안녕' } })).statusCode).toBe(200)
-      expect(relayed).toEqual(['POST /api/agent-central/messages 1'])
+      expect(relayed).toEqual([`POST /api/agent-central/messages ${N}`])
       // 서버가 새 계약이 되면: 읽는 요청은 넘기고, 고치는 요청은 보내지 않고 이 컴퓨터를 업데이트하라고 알린다
-      serverContract = 2
+      serverContract = N + 1
       await vi.advanceTimersByTimeAsync(60_000)
-      expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json().readOnly).toEqual({ here: 1, server: 2, older: 'here' })
+      expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json().readOnly).toEqual({ here: N, server: N + 1, older: 'here' })
       relayed.length = 0
       expect((await app.inject({ method: 'GET', url: '/api/agent-central' })).statusCode).toBe(200)
       const refused = await app.inject({ method: 'POST', url: '/api/agent-central/messages', payload: { text: '안녕' } })
       expect(refused.statusCode).toBe(409)
       expect(refused.json().error).toContain('이 컴퓨터의 앱을 업데이트')
       expect(refused.json().error).toContain('Far Server')
-      expect(relayed).toEqual(['GET /api/agent-central 1'])
+      expect(relayed).toEqual([`GET /api/agent-central ${N}`])
       // 함께 쓰는 설정을 서버 문지기가 거절하면(409): 「서버에 닿지 않아 …」로 감싸지 않고 서버의 안내를 그대로 보인다
       refuse = '요청을 보낸 컴퓨터의 앱이 서버보다 옛 버전이라 읽기만 합니다'
       const saved = await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { minutes: 30 } })
@@ -218,7 +221,7 @@ describe('API: 지금 업데이트', () => {
   it('예제 모드: 맥북이 대화를 기다리는 중이고, 「지금 업데이트」를 눌러 볼 수 있다', async () => {
     const sb = buildApp({ configDir: path.join(mk(), 'config'), sandbox: true })
     const laptop = (j: { devices: { name: string }[] }) => j.devices.find((d) => d.name === 'laptop')
-    expect(laptop((await sb.inject({ method: 'GET', url: '/api/devices' })).json())).toMatchObject({ contract: 1, waiting: { chats: 2 }, build: { behind: 3 } })
+    expect(laptop((await sb.inject({ method: 'GET', url: '/api/devices' })).json())).toMatchObject({ contract: N, waiting: { chats: 2 }, build: { behind: 3 } })
     expect(laptop((await sb.inject({ method: 'POST', url: '/api/devices/laptop/update' })).json())).toMatchObject({ update: 'pending' })
     await sb.close()
   })
@@ -243,20 +246,22 @@ describe('계약 번호가 다르면 읽기만 (서버 쪽 문지기)', () => {
     expect(readOnlyNote({ here: 2, server: 1, older: 'server' }, 'server')).toContain('서버에 「지금 업데이트」')
   })
 
-  it('서버: 번호가 다른 컴퓨터의 고치는 요청은 409, 읽기와 기기 알림은 받는다. 번호가 없는 옛 앱은 지금 번호와 같다', async () => {
+  it('서버: 번호가 다른 컴퓨터의 고치는 요청은 409, 읽기와 기기 알림은 받는다. 번호가 없는 옛 앱은 1로 본다', async () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')
     writeServerConfig(backup, { machine: machineName(), url: 'https://me.example.ts.net' })
     const secret = readServerConfig([backup])!.secret
     const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
     const put = (contract?: string) => app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { [KEY]: secret, ...(contract && { [CONTRACT_HEADER]: contract }) }, payload: { minutes: 30 } })
-    expect((await put('1')).statusCode).toBe(200)
-    expect((await put()).statusCode).toBe(200)
-    const newer = await put('2')
+    expect((await put(String(N))).statusCode).toBe(200)
+    // 번호가 없는 옛 앱(1): 지금 번호가 1보다 크면 (12/1 대화 종류별 설정에서 2) 읽기만
+    expect((await put()).statusCode).toBe(N === 1 ? 200 : 409)
+    if (N > 1) expect((await put()).json().error).toContain('그 컴퓨터의 앱을 업데이트')
+    const newer = await put(String(N + 1))
     expect(newer.statusCode).toBe(409)
     expect(newer.json().error).toContain('서버에 「지금 업데이트」')
-    expect((await app.inject({ method: 'GET', url: '/api/settings/agents', headers: { [KEY]: secret, [CONTRACT_HEADER]: '2' } })).statusCode).toBe(200)
-    expect((await app.inject({ method: 'POST', url: '/api/devices/beat', headers: { [KEY]: secret, [CONTRACT_HEADER]: '2' }, payload: { ...rec('laptop'), contract: 2 } })).json()).toMatchObject({ logout: false, contract: 1 })
+    expect((await app.inject({ method: 'GET', url: '/api/settings/agents', headers: { [KEY]: secret, [CONTRACT_HEADER]: String(N + 1) } })).statusCode).toBe(200)
+    expect((await app.inject({ method: 'POST', url: '/api/devices/beat', headers: { [KEY]: secret, [CONTRACT_HEADER]: String(N + 1) }, payload: { ...rec('laptop'), contract: N + 1 } })).json()).toMatchObject({ logout: false, contract: N })
     // 이 컴퓨터의 창은 그대로 고친다
     expect((await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { minutes: 20 } })).statusCode).toBe(200)
     await app.close()

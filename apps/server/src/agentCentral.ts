@@ -154,13 +154,13 @@ export class CentralChats extends ReviewChats {
     return `${digestOf(kids, c.held?.length, seen)}${this.feedbackLine()}${this.reviewLine()}`
   }
 
-  /** 사용자가 중앙에게 말한다: 중앙이 없으면 연다 (Opus, 읽기만). 붙인 것 · 지금 화면 한 줄도 함께 */
+  /** 사용자가 중앙에게 말한다: 중앙이 없으면 연다 (읽기만, 모델 · 노력은 입력란에서 고른 것 > 대화 종류별 설정의 중앙 줄). 붙인 것 · 지금 화면 한 줄도 함께 */
   talk(body: string | CentralMessageBody): Chat {
     const { start, ...m } = typeof body === 'string' ? { text: body } : body
     const c = this.central()
     if (c) return this.send(c.id, m)
     const digest = `${digestOf([])}${this.feedbackLine()}${this.reviewLine()}`
-    const made = this.create({ rid: CENTRAL_RID, ...m, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', model: start?.model ?? 'opus', effort: start?.effort ?? 'medium', ...(start?.account && { account: start.account }) }, {}, `${CENTRAL_BRIEF}${memoBlock(this.memoText())}\n\n${digest}\n\n${promptOf(m.text, m.attach, { files: true })}`)
+    const made = this.create({ rid: CENTRAL_RID, ...m, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', ...(start?.model && { model: start.model }), ...(start?.effort && { effort: start.effort }), ...(start?.account && { account: start.account }) }, {}, `${CENTRAL_BRIEF}${memoBlock(this.memoText())}\n\n${digest}\n\n${promptOf(m.text, m.attach, { files: true })}`)
     this.memoSent.set(made.id, this.memoText())
     return made
   }
@@ -182,7 +182,7 @@ export class CentralChats extends ReviewChats {
     const old = this.central()
     if (!old || old.id !== from) throw new WorkbenchError(409, t('중앙 대화가 그사이 바뀌었습니다. 창을 닫고 다시 여세요', 'Central changed meanwhile. Close and reopen the dialog'))
     if (LIVE.has(old.state) || this.centralBusy()) throw new WorkbenchError(409, t('중앙이 일하는 중이거나 답을 기다립니다. 멈추거나 차례가 끝난 뒤 새로 시작하세요', 'Central is working or waiting for an answer. Stop it or wait for the turn to end'))
-    const made = this.create({ rid: CENTRAL_RID, text, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', model: old.model, effort: old.effort, ...(old.accountBy === 'pick' && { account: old.account ?? DEFAULT_ACCOUNT }) },
+    const made = this.create({ rid: CENTRAL_RID, text, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', ...(old.modelBy === 'pick' && { model: old.model, effort: old.effort }), ...(old.accountBy === 'pick' && { account: old.account ?? DEFAULT_ACCOUNT }) },
       {}, `${CENTRAL_BRIEF}${memoBlock(this.memoText())}\n\n${digestOf(this.kidsOf(old.id), old.held?.length)}${this.feedbackLine()}${this.reviewLine()}\n\n${promptOf(text)}`)
     this.memoSent.set(made.id, this.memoText())
     const c = this.must(made.id)

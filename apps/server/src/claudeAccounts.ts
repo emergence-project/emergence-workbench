@@ -23,7 +23,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
-import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChatsItems'
+import { convKindOf, kindVia, type KindChat } from '@rw/core'
 import { ACCOUNT_ROLES, DEFAULT_ACCOUNT, KIND_ACCOUNT, type AccountRole, type ClaudeAccountRow, type ClaudeAccounts as State } from '@rw/core/contract/claudeAccounts'
 import { claudeAccount, codexAccount, type Account } from './agentAccounts.js'
 import type { UsageRow } from '@rw/core/contract/agentChats'
@@ -167,10 +167,13 @@ export class ClaudeAccounts {
     return this.dirOf(id) ? id : undefined
   }
 
-  /** 그 대화 종류가 쓸 계정 id (이 컴퓨터면 undefined). 고르지 않았으면 기본 계정, 고른 계정이 지워졌으면 이 컴퓨터 */
-  forRole(role: AccountRole): string | undefined {
+  /**
+   * 그 대화 종류가 쓸 계정 id (이 컴퓨터면 undefined). 고르지 않았으면 via(하위 대화는 맡은 일, 기록은 프로젝트 대화, 12/1)의 계정, 그것도 없으면 기본 계정.
+   * 고른 계정이 지워졌으면 이 컴퓨터
+   */
+  forRole(role: AccountRole, via?: AccountRole): string | undefined {
     const v = this.read()
-    const id = v.roles[role] ?? v.base
+    const id = v.roles[role] ?? (via && v.roles[via]) ?? v.base
     return this.dirOf(id) ? id : undefined
   }
 
@@ -197,7 +200,8 @@ export class ClaudeAccounts {
       kind: this.kind,
       accounts: [row(DEFAULT_ACCOUNT, t('이 컴퓨터', 'This computer'), undefined), ...v.accounts.map((a) => row(a.id, a.name, this.dirOf(a.id), a))],
       base: this.base() ?? DEFAULT_ACCOUNT,
-      roles: Object.fromEntries(ACCOUNT_ROLES.map((r) => [r, this.forRole(r) ?? DEFAULT_ACCOUNT])),
+      roles: Object.fromEntries(ACCOUNT_ROLES.map((r) => [r, this.forRole(r, r === 'record' ? 'project' : undefined) ?? DEFAULT_ACCOUNT])),
+      unset: ACCOUNT_ROLES.filter((r) => v.roles[r] === undefined),
       cli: !!this.cli(),
     }
   }
@@ -335,9 +339,13 @@ export class ClaudeAccounts {
     return this.state()
   }
 
-  /** 대화 종류의 계정 · 기본 계정(base)을 고른다. 대화 종류는 고른 값을 그대로 적는다(이 컴퓨터도: 기본 계정을 따르지 않게) */
+  /**
+   * 대화 종류의 계정 · 기본 계정(base)을 고른다. 대화 종류는 고른 값을 그대로 적는다(이 컴퓨터도: 기본 계정을 따르지 않게).
+   * id kind = 고른 것을 지워 기본 계정(하위 · 기록은 맡은 일 · 프로젝트 대화)을 따름 (12/1)
+   */
   setRole(role: AccountRole | 'base', id: string): State {
     const v = this.read()
+    if (id === KIND_ACCOUNT && role !== 'base') { delete v.roles[role]; this.save(v); return this.state() }
     if (id !== DEFAULT_ACCOUNT && !v.accounts.some((a) => a.id === id)) throw new WorkbenchError(404, t('없는 계정입니다', 'No such account'))
     if (role === 'base') {
       if (id === DEFAULT_ACCOUNT) delete v.base
@@ -390,11 +398,13 @@ export function accountNameOf(book: AccountBook | undefined, c: { agent: string;
   return bookFor(book, c.agent)?.state().accounts.find((a) => a.id === (c.account ?? DEFAULT_ACCOUNT))?.name
 }
 
-/** 대화의 종류 (대화 종류별 계정의 줄): 피드백 처리 · 앱 고치기 · 중앙 · 프로젝트 */
-export const roleOf = (c: { rid: string; feedback?: string }): AccountRole => (c.feedback ? 'feedback' : c.rid === APP_RID ? 'app' : c.rid === CENTRAL_RID ? 'central' : 'project')
+/** 대화의 종류 (대화 종류별 설정의 줄, 12/1부터 시작 권한 · 모델과 같은 판별 convKindOf): 중앙 > 피드백 처리 > 기록 > 하위 > 앱 고치기 > 프로젝트 */
+export const roleOf = (c: KindChat): AccountRole => convKindOf(c)
+/** 그 대화의 종류 계정 (고르지 않은 하위 · 기록은 맡은 일 · 프로젝트 대화의 계정) */
+const kindAccount = (accounts: ClaudeAccounts, c: KindChat): string | undefined => { const role = roleOf(c); return accounts.forRole(role, kindVia(role, c)) }
 
 /** 계정 규칙이 보는 대화의 칸. account = 지금 도는(세션 파일이 있는) 계정, accountBy = 직접 골랐나 · 종류를 따르나 */
-interface Runs { agent: string; rid: string; feedback?: string; account?: string; accountBy?: 'pick' | 'kind'; sessionId?: string }
+interface Runs extends KindChat { agent: string; account?: string; accountBy?: 'pick' | 'kind'; sessionId?: string }
 
 /**
  * 대화가 돌 계정 — 한 규칙 (12/1 피드백 「대화 종류별 계정이 열린 대화에 적용되지 않음」):
@@ -405,7 +415,7 @@ interface Runs { agent: string; rid: string; feedback?: string; account?: string
 export function accountOf(book: AccountBook | undefined, c: Runs): { id?: string; by: 'pick' | 'kind' } | undefined {
   const accounts = bookFor(book, c.agent)
   if (!accounts) return undefined
-  const kind = accounts.forRole(roleOf(c))
+  const kind = kindAccount(accounts, c)
   const now = c.account === DEFAULT_ACCOUNT ? undefined : c.account
   const by = c.accountBy ?? (now && now !== kind ? 'pick' : 'kind')
   if (by === 'pick' && (!now || accounts.dirOf(now))) return { ...(now && { id: now }), by }
@@ -446,7 +456,7 @@ export function startAccount(c: Runs, picked: string | undefined, book: AccountB
 export function switchAccount(c: Runs & { state: string }, id: string, book: AccountBook | undefined): void {
   const accounts = bookFor(book, c.agent)
   const by = id === KIND_ACCOUNT ? 'kind' : 'pick'
-  const to = by === 'kind' ? accounts?.forRole(roleOf(c)) : id !== DEFAULT_ACCOUNT && accounts?.dirOf(id) ? id : undefined
+  const to = by === 'kind' ? accounts && kindAccount(accounts, c) : id !== DEFAULT_ACCOUNT && accounts?.dirOf(id) ? id : undefined
   if (by === 'pick' && id !== DEFAULT_ACCOUNT && !to) throw new WorkbenchError(404, t('없는 계정입니다', 'No such account'))
   if (!accounts) return
   const from = c.account === DEFAULT_ACCOUNT ? undefined : c.account

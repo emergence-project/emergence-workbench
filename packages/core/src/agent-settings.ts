@@ -7,6 +7,9 @@
  *   daily   = 하루 한 번 at 시각에 대기 중인 지시를 모아 한다
  * 맥의 Claude는 한 번에 하나씩 차례로 돈다 (여러 개가 함께 떠 메모리를 다 쓰지 않게).
  */
+import { CONV_KINDS, type ConvKind } from './agent-kinds.js'
+import { presetAuto, type ChatAutoValues } from './chat-auto.js'
+
 export const INSTRUCTION_MODES = ['manual', 'instant', 'daily'] as const
 export type InstructionMode = (typeof INSTRUCTION_MODES)[number]
 
@@ -63,6 +66,8 @@ export interface AgentSettings {
   helper: number
   per: Record<AgentPrefKind, AgentPref>
   review: ReviewMode
+  /** 대화 종류마다 새 대화의 시작 권한 · 모델 · 노력 (12/1, agent-kinds.ts). 서버 값 (서버와 맞춘 맥은 서버에 적힘) */
+  kinds: KindPrefs
   /** 이 맥의 값 (서버로 보내지 않는다) */
   sync?: ServerSync
 }
@@ -74,7 +79,7 @@ export const DEFAULT_AGENT_PREFS: Record<AgentPrefKind, AgentPref> = {
   gemini: { trust: 'ask', role: 'both' },
 }
 
-export const DEFAULT_AGENT_SETTINGS: AgentSettings = { instructions: 'manual', questions: 'manual', at: '09:00', feedback: 'manual', merge: 'green', minutes: 30, helper: 0, per: DEFAULT_AGENT_PREFS, review: 'off' }
+export const DEFAULT_AGENT_SETTINGS: AgentSettings = { instructions: 'manual', questions: 'manual', at: '09:00', feedback: 'manual', merge: 'green', minutes: 30, helper: 0, per: DEFAULT_AGENT_PREFS, review: 'off', kinds: defaultKinds(DEFAULT_AGENT_PREFS['claude-code'].trust) }
 
 /** 저장된 값이나 요청 값을 믿지 않고, 고를 수 있는 값만 남긴다 */
 export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): AgentSettings {
@@ -93,12 +98,101 @@ export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): A
     helper: FEEDBACK_HELPERS.find((h) => h === src.helper) ?? base.helper ?? 0,
     per: normalizePrefs(src.per, base.per),
     review: has(REVIEW_MODES, src.review) ? src.review : base.review,
+    // 대화 종류별 (12/1): 옛 설정(칸 없음)을 읽을 때는 모든 종류가 옛 Claude 시작 권한을 따른다 (넓어지는 대화가 없게)
+    // 저장된 kinds가 있으면 빈 바탕에서 읽는다(지운 칸을 처음 값으로 되살리지 않게, 12/1 검토). 옮기기 처음 값은 kinds 키가 아예 없을 때만
+    kinds: normalizeKinds(src.kinds, current?.kinds ?? (src.kinds && typeof src.kinds === 'object' ? emptyKinds : defaultKinds)(normalizePrefs(src.per, DEFAULT_AGENT_PREFS)['claude-code'].trust)),
     ...((v) => v && { sync: v })(has(SERVER_SYNCS, src.sync) ? src.sync : base.sync),
   }
 }
 
-const has = <T extends string>(list: readonly T[], v: unknown): v is T => (list as readonly unknown[]).includes(v)
+export const has = <T extends string>(list: readonly T[], v: unknown): v is T => (list as readonly unknown[]).includes(v)
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v)) : {})
+
+/**
+ * 대화 종류마다 새 대화의 시작 권한 · 모델 · 노력 (12/1 사용자 결정 「설정 값이 모든 종류 대화의 기본, 그 대화에서 직접 고른 것만 예외」,
+ * 시안 「에이전트 설정 탭 넷」 2절). 칸이 없으면 기본 줄을 따른다. 중앙의 시작 권한은 고정(중앙 규칙: 읽기만)이라 적지 않는다.
+ * 모델 · 노력은 Claude 기준 (Codex · Gemini 대화에는 쓰지 않는다). 노력은 그 줄의 모델을 고른 때만 둔다(기본 줄은 늘).
+ * 에이전트마다의 per[*].trust는 Codex · Gemini의 상한으로 남는다: 종류가 더 넓어도 그보다 넓게 시작하지 않는다 (kindStart)
+ */
+export const KIND_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
+export type KindEffort = (typeof KIND_EFFORTS)[number]
+export interface KindPref { trust?: AgentTrust; model?: string; effort?: KindEffort }
+export type KindRow = 'base' | ConvKind
+export const KIND_ROWS: readonly KindRow[] = ['base', ...CONV_KINDS]
+export type KindPrefs = Record<KindRow, KindPref> & { base: KindPref & { trust: AgentTrust } }
+/** 처음 값: 기본 줄 = 옛 Claude 시작 권한, 중앙 · 피드백은 Opus (그 전에 코드에 박혀 있던 값) */
+export function defaultKinds(trust: AgentTrust): KindPrefs {
+  return { base: { trust }, central: { model: 'opus' }, project: {}, sub: {}, feedback: { model: 'opus' }, app: {}, record: {} }
+}
+/** 저장된 kinds를 읽을 바탕: 기본 줄의 권한만 (그 칸이 깨졌을 때) */
+const emptyKinds = (trust: AgentTrust): KindPrefs => ({ base: { trust }, central: {}, project: {}, sub: {}, feedback: {}, app: {}, record: {} })
+/** 모델 이름 (contract의 ChatModel과 같은 꼴) */
+const MODEL = /^[a-z][a-z0-9._:/\-[\]]{0,79}$/i
+/** 바꾼 줄 · 칸만 와도 된다 (예: { project: { trust: 'ask' } }). null = 그 칸을 지워 기본 줄을 따름 (모델을 지우면 노력도) */
+function normalizeKinds(raw: unknown, base: KindPrefs): KindPrefs {
+  const src = rec(raw)
+  const one = (k: KindRow): KindPref => {
+    const b = base[k] ?? {}, v = rec(src[k])
+    const pick = <T>(key: string, ok: (x: unknown) => x is T, was: T | undefined): T | undefined => (v[key] === null ? undefined : ok(v[key]) ? v[key] : was)
+    const trust = k === 'central' ? undefined : pick('trust', (x): x is AgentTrust => has(AGENT_TRUSTS, x), b.trust)
+    const model = pick('model', (x): x is string => typeof x === 'string' && MODEL.test(x), b.model)
+    const effort = k === 'base' || model ? pick('effort', (x): x is KindEffort => has(KIND_EFFORTS, x), b.effort) : undefined
+    return { ...(trust && { trust }), ...(model && { model }), ...(effort && { effort }) }
+  }
+  const b = one('base')
+  return { base: { ...b, trust: b.trust ?? base.base.trust }, central: one('central'), project: one('project'), sub: one('sub'), feedback: one('feedback'), app: one('app'), record: one('record') }
+}
+
+/** 시작 권한 한 벌: 쓰기(write) · 맡기는 정도(mode) · 자동 허용(읽기 · 실행 · 웹). 권한 이름 하나가 이 셋을 정한다 */
+export type StartMode = 'ask' | 'plan' | 'edit' | 'auto'
+export interface StartPerm { write: 'read' | 'notes'; mode: StartMode; auto: ChatAutoValues }
+/** 권한 이름의 한 벌 (「읽기만」은 write read · mode 고치기 자동 수락, 자동 허용은 presetAuto). auto = 그 권한에 맞춰 고친 자동 허용 */
+export const permOf = (t: AgentTrust, auto?: ChatAutoValues): StartPerm => {
+  const write = t === 'read' ? 'read' : 'notes', mode = t === 'read' ? 'edit' : t
+  return { write, mode, auto: auto ?? presetAuto(write, mode) }
+}
+const MODE_ORDER: readonly StartMode[] = ['ask', 'plan', 'edit', 'auto']
+/**
+ * 두 한 벌을 축마다 좁은 쪽으로 (12/1 검토): 쓰기 read < notes, 맡기는 정도 ask < plan < edit < auto, 자동 허용은 칸마다 꺼짐 < 켜짐.
+ * 한 줄 순서(읽기만 < 묻기 < …)로 견주면 「읽기만」의 읽기 자동 허용이 「묻기」의 읽기 물음보다 넓어지는 일이 생긴다
+ */
+export function narrowest(a: StartPerm, b: StartPerm): StartPerm {
+  return {
+    write: a.write === 'read' || b.write === 'read' ? 'read' : 'notes',
+    mode: MODE_ORDER.indexOf(a.mode) <= MODE_ORDER.indexOf(b.mode) ? a.mode : b.mode,
+    auto: { read: a.auto.read && b.auto.read, run: a.auto.run && b.auto.run, web: a.auto.web && b.auto.web },
+  }
+}
+/** 자동 허용 칸마다 좁은 쪽 */
+export const andAuto = (a: ChatAutoValues, b: ChatAutoValues): ChatAutoValues => ({ read: a.read && b.read, run: a.run && b.run, web: a.web && b.web })
+/** 한 벌을 화면의 권한 이름으로 (write read면 「읽기만」) */
+export const trustOfPerm = (p: Pick<StartPerm, 'write' | 'mode'>): AgentTrust => (p.write === 'read' ? 'read' : p.mode)
+
+/**
+ * 그 종류의 새 대화가 시작할 값 (설정만 보고. 직접 고른 것은 만드는 쪽이 앞세운다, apps/server/src/agentStartTrust.ts).
+ * 권한: 그 줄 → 기본 줄의 이름. Claude는 그 이름이 Claude 에이전트 권한과 같으면 거기서 고친 자동 허용을 쓴다(그 권한에 맞춰 고친 값이라).
+ * Codex · Gemini는 그 에이전트의 상한(per[agent]: 권한 + 자동 허용)과 축마다 좁은 쪽(narrowest), 계획은 묻기로. 중앙은 고정 「읽기만」.
+ * auto는 권한 이름의 기본값과 다를 때만 싣는다. model · effort: Claude만 (그 줄의 모델을 골랐으면 그 줄, 아니면 기본 줄)
+ */
+export function kindStart(s: Pick<AgentSettings, 'kinds' | 'per'>, kind: ConvKind, agent: string): { trust: AgentTrust; write: 'read' | 'notes'; mode: StartMode; auto?: ChatAutoValues; model?: string; effort?: KindEffort } {
+  const row = s.kinds[kind] ?? {}, base = s.kinds.base
+  const name: AgentTrust = kind === 'central' ? 'read' : row.trust ?? base.trust
+  const claude = agent === 'claude-code'
+  const own = s.per['claude-code']
+  let p = permOf(name, claude && own?.trust === name ? own.auto : undefined)
+  if (!claude) {
+    const cap = s.per[agent === 'gemini' ? 'gemini' : 'codex'] ?? { trust: 'ask' }
+    p = narrowest(p, permOf(cap.trust, cap.auto))
+    if (p.mode === 'plan') p = { ...p, mode: 'ask' }
+  }
+  const preset = presetAuto(p.write, p.mode)
+  const custom = p.auto.read !== preset.read || p.auto.run !== preset.run || p.auto.web !== preset.web
+  const out = { trust: trustOfPerm(p), write: p.write, mode: p.mode, ...(custom && { auto: p.auto }) }
+  if (!claude) return out
+  const model = row.model ?? base.model
+  const effort = row.model ? row.effort ?? base.effort : base.effort
+  return { ...out, ...(model && { model }), ...(effort && { effort }) }
+}
 
 /** 바꾼 칸만 와도 된다 (예: { codex: { role: 'review' } }). 계획은 Claude만, 검토는 Codex만, Claude는 쓰기만. auto: null이면 권한 이름의 기본값으로 */
 function normalizePrefs(raw: unknown, base: Record<AgentPrefKind, AgentPref>): Record<AgentPrefKind, AgentPref> {

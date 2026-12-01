@@ -4,7 +4,8 @@
  */
 import { z } from 'zod'
 import { UI_OPTIONS, type UiSettings as UiSettingsType } from '../ui-settings.js'
-import { AGENT_PREF_KINDS, AGENT_ROLES, AGENT_TRUSTS, FEEDBACK_HELPERS, FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, REVIEW_MODES, SERVER_SYNCS, type AgentPrefKind, type AgentRole, type AgentTrust } from '../agent-settings.js'
+import { AGENT_PREF_KINDS, AGENT_ROLES, AGENT_TRUSTS, KIND_EFFORTS, FEEDBACK_HELPERS, FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, REVIEW_MODES, SERVER_SYNCS, type AgentPrefKind, type AgentRole, type AgentTrust, type KindEffort, type KindRow } from '../agent-settings.js'
+import { CONV_KINDS } from '../agent-kinds.js'
 import { SYNC_MODES } from '../sync-settings.js'
 
 type Key = keyof typeof UI_OPTIONS
@@ -32,6 +33,14 @@ export const SettingsBody = z.object({ ui: z.custom<Partial<UiSettingsType>>((v)
 
 /** GET · PUT /settings/agents (설정 › 에이전트) */
 const AgentPref = z.object({ trust: z.enum(AGENT_TRUSTS), auto: z.object({ read: z.boolean(), run: z.boolean(), web: z.boolean() }).strict().optional(), role: z.enum(AGENT_ROLES) }).strict()
+/** 대화 종류 한 줄의 시작 권한 · 모델 · 노력 (12/1). 없는 칸은 기본 줄을 따른다 */
+const KindPref = z.object({ trust: z.enum(AGENT_TRUSTS).optional(), model: z.string().optional(), effort: z.enum(KIND_EFFORTS).optional() }).strict()
+const KindPrefs = z.object({ base: KindPref.extend({ trust: z.enum(AGENT_TRUSTS) }), central: KindPref, project: KindPref, sub: KindPref, feedback: KindPref, app: KindPref, record: KindPref }).strict()
+/**
+ * 대화 종류마다 OS 격리 (보기만, 12/1): on = 격리 안에서 돎, off = 밖에서 돎(앱 고치기 · 중앙 · 피드백), follow = 맡은 일을 따름(하위 대화).
+ * ready = 이 컴퓨터가 격리를 띄울 수 있나, why = 못 띄우는 까닭. Claude 대화만이다 (Codex · Gemini는 판정만)
+ */
+export const Isolation = z.object({ ready: z.boolean(), why: z.string().optional(), kinds: z.record(z.enum(CONV_KINDS), z.enum(['on', 'off', 'follow'])) }).strict()
 export const AgentSettings = z.object({
   instructions: z.enum(INSTRUCTION_MODES),
   /** 질문을 언제 하나 (10/29, 지시와 따로) */
@@ -47,18 +56,24 @@ export const AgentSettings = z.object({
   per: z.record(z.enum(AGENT_PREF_KINDS), AgentPref),
   /** 저절로 검토 (11/9) */
   review: z.enum(REVIEW_MODES),
-  /** 서버와 맞추나 (12/1): on이면 per · review도 서버의 값, off면 이 맥 값, 없으면 아직 묻지 않음. 이 맥의 값 */
+  /** 대화 종류마다 새 대화의 시작 권한 · 모델 · 노력 (12/1, agent-settings.ts kindStart). 서버와 맞춘 맥은 서버의 값 */
+  kinds: KindPrefs,
+  /** 대화 종류마다 격리 (보기만, 대화가 도는 컴퓨터가 계산함) */
+  isolation: Isolation.optional(),
+  /** 서버와 맞추나 (12/1): on이면 per · review · kinds도 서버의 값, off면 이 맥 값, 없으면 아직 묻지 않음. 이 맥의 값 */
   sync: z.enum(SERVER_SYNCS).optional(),
   /**
    * 서버로 정한 컴퓨터가 따로 있으면 (11/20): 피드백 맡기기 · 합치기 · 한도는 그 서버의 값. error = 서버에 닿지 않음 (그때 그 칸은 이 맥의 값이고 바꿀 수 없다).
    * theirs = 서버의 시작 권한 · 자동 허용 · 하는 일 · 자동 검토 (12/1): 서버에서 도는 새 대화가 쓰는 값, 맞추지 않았을 때 다른지 보이는 데 쓴다
    */
-  place: z.object({ server: z.string(), error: z.string().optional(), theirs: z.object({ per: z.record(z.enum(AGENT_PREF_KINDS), AgentPref), review: z.enum(REVIEW_MODES) }).strict().optional() }).strict().optional(),
+  place: z.object({ server: z.string(), error: z.string().optional(), theirs: z.object({ per: z.record(z.enum(AGENT_PREF_KINDS), AgentPref), review: z.enum(REVIEW_MODES), kinds: KindPrefs.optional() }).strict().optional() }).strict().optional(),
 }).strict()
 /** 바꿀 것만 보낸다. 고를 수 없는 값은 서버(normalizeAgentSettings)가 무시한다 */
 /** per는 바꾼 에이전트 · 칸만, auto: null은 권한 이름의 기본값으로 (normalizePrefs) */
 type AgentPrefPatch = { trust?: AgentTrust; auto?: { read: boolean; run: boolean; web: boolean } | null; role?: AgentRole }
-export const AgentSettingsBody = z.custom<Partial<Omit<z.infer<typeof AgentSettings>, 'per' | 'place'>> & { per?: Partial<Record<AgentPrefKind, AgentPrefPatch>> }>((v) => !!v && typeof v === 'object' && !Array.isArray(v), { message: 'Expected an object' })
+/** kinds는 바꾼 줄 · 칸만, null은 그 칸을 지워 기본 줄을 따름 (normalizeKinds) */
+type KindPatch = { trust?: AgentTrust | null; model?: string | null; effort?: KindEffort | null }
+export const AgentSettingsBody = z.custom<Partial<Omit<z.infer<typeof AgentSettings>, 'per' | 'place' | 'kinds' | 'isolation'>> & { per?: Partial<Record<AgentPrefKind, AgentPrefPatch>>; kinds?: Partial<Record<KindRow, KindPatch>> }>((v) => !!v && typeof v === 'object' && !Array.isArray(v), { message: 'Expected an object' })
 
 /** GET · PUT /settings/sync (설정 › 동기화, 10/19). 지금 쓰는 값(저장 안 한 칸은 앱을 켤 때 정한 값)과, 이 앱에서 그 일을 하는지 */
 const SyncChoice = z.object({ mode: z.enum(SYNC_MODES), every: z.number().int().positive() }).strict()
@@ -72,6 +87,7 @@ export const SyncSettingsBody = z.custom<Partial<Record<'publish' | 'pull' | 'up
 export type SyncSettingsView = z.infer<typeof SyncSettingsView>
 export type SyncSettingsBody = z.input<typeof SyncSettingsBody>
 export type AgentSettings = z.infer<typeof AgentSettings>
+export type Isolation = z.infer<typeof Isolation>
 export type AgentSettingsBody = z.input<typeof AgentSettingsBody>
 export type SettingsView = z.infer<typeof SettingsView>
 export type SettingsBody = z.input<typeof SettingsBody>

@@ -2,12 +2,14 @@ import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
 import type { AskRunner } from './ask.js'
-import { DEFAULT_AGENT_PREFS, normalizeAgentSettings } from '@rw/core'
+import { DEFAULT_AGENT_PREFS, DEFAULT_AGENT_SETTINGS, normalizeAgentSettings } from '@rw/core'
 import { ClaudeQueue, dailyDue } from './instructions.js'
+import { isolationHere } from './agentIsolation.js'
 import { makeRepo, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
-const REST = { per: DEFAULT_AGENT_PREFS, review: 'off' }
+// 대화 종류별 설정 (12/1): 처음 값과 이 컴퓨터의 격리 칸 (보기만)
+const REST = { per: DEFAULT_AGENT_PREFS, review: 'off', kinds: DEFAULT_AGENT_SETTINGS.kinds, isolation: isolationHere() }
 
 /** 지시 처리 설정을 고른 앱과 그 연구의 기록 경로 */
 async function setup(name: string, mode: 'manual' | 'instant' | 'daily', ask: AskRunner) {
@@ -31,8 +33,21 @@ describe('설정 › 에이전트: 지시 처리', () => {
     expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { per: { codex: { role: 'review' } }, review: 'edits' } })).json()).toMatchObject({ per: { codex: { trust: 'ask', role: 'review' } }, review: 'edits' })
     await a.close()
     const b = buildApp({ configDir: dir })
-    expect((await b.inject({ method: 'GET', url: '/api/settings/agents' })).json()).toEqual({ instructions: 'daily', questions: 'manual', at: '21:00', feedback: 'manual', merge: 'green', minutes: 30, helper: 0, per: { ...DEFAULT_AGENT_PREFS, codex: { trust: 'ask', role: 'review' } }, review: 'edits' })
+    expect((await b.inject({ method: 'GET', url: '/api/settings/agents' })).json()).toEqual({ instructions: 'daily', questions: 'manual', at: '21:00', feedback: 'manual', merge: 'green', minutes: 30, helper: 0, per: { ...DEFAULT_AGENT_PREFS, codex: { trust: 'ask', role: 'review' } }, review: 'edits', kinds: DEFAULT_AGENT_SETTINGS.kinds, isolation: isolationHere() })
     await b.close()
+  })
+
+  it('에이전트(x-rw-agent)는 시작 권한 · 에이전트 권한(kinds · per)을 바꾸지 못한다: 403, 사용자 화면은 바꾼다 (12/1 검토)', async () => {
+    const a = buildApp({ configDir: path.join(tmp, 'config-agent-perm') })
+    const agent = { 'x-rw-agent': 'claude-code' }
+    for (const payload of [{ kinds: { project: { trust: 'auto' } } }, { per: { codex: { trust: 'auto' } } }]) {
+      const r = await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: agent, payload })
+      expect(r.statusCode).toBe(403)
+    }
+    expect((await a.inject({ method: 'GET', url: '/api/settings/agents' })).json().kinds.project).toEqual({})
+    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: agent, payload: { review: 'edits' } })).statusCode).toBe(200)
+    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { kinds: { project: { trust: 'ask' } } } })).json().kinds.project).toEqual({ trust: 'ask' })
+    await a.close()
   })
 
   it('질문과 지시는 따로 고르고, 질문 값이 없던 설정은 지시 값을 이어받는다', async () => {

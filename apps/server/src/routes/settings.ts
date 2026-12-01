@@ -17,7 +17,8 @@ import { errorLog, repeat } from '../scheduler.js'
 import { normalizeAgentSettings, SYNC_KINDS, type SyncChoice, type SyncKind } from '@rw/core'
 import { DEVICE_KEY_HEADER } from '../deviceServer.js'
 import { RestartHold } from '../restartHold.js'
-import { ServerRefused, askServer, pickFeedback, remoteServer, serverName, splitFeedback, unreachable } from '../serverRelay.js'
+import { isolationFrom, isolationHere } from '../agentIsolation.js'
+import { ServerRefused, askServer, mirrorBody, pickFeedback, remoteServer, sameShared, serverName, splitFeedback, unreachable } from '../serverRelay.js'
 
 export function registerSettings(app: FastifyInstance, ctx: RouteContext): void {
   const { registry, opts } = ctx
@@ -101,21 +102,30 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   const fromServer = async (lang?: string): Promise<C.AgentSettings> => {
     const local = registry.agents
     const cfg = remoteServer(opts)
-    if (!cfg) return local
+    if (!cfg) return { ...local, isolation: isolationHere() }
     const server = serverName(cfg)
     try {
-      const got = normalizeAgentSettings(await askServer(cfg, '/api/settings/agents', { lang }, relayFetch), local)
-      const theirs = { per: got.per, review: got.review }
-      // 서버와 맞춘 맥(12/1)은 시작 권한 · 자동 허용 · 하는 일 · 자동 검토도 서버의 값을 보인다. 맞추지 않았으면 이 맥 값과 함께 서버 값(theirs)을 보낸다
-      return { ...local, ...pickFeedback(got), ...(local.sync === 'on' && theirs), place: { server, theirs } }
+      const raw = await askServer(cfg, '/api/settings/agents', { lang }, relayFetch)
+      const got = normalizeAgentSettings(raw, local)
+      // 대화 종류별 값은 서버의 것만 (옛 서버라 칸이 없으면 그 서버의 에이전트 값에서 옮긴 값: 이 맥 값을 서버 값처럼 보이지 않게). 격리도 대화가 도는 서버의 것
+      // per · review도 이 맥 값을 바탕으로 깔지 않고 서버의 것만 (서버가 비운 자동 허용에 이 맥 값이 끼지 않게)
+      const fresh = normalizeAgentSettings(raw)
+      const theirs = { per: fresh.per, review: fresh.review, kinds: fresh.kinds }
+      const isolation = isolationFrom(raw) ?? isolationHere()
+      // 서버와 맞춘 맥(12/1)은 시작 권한 · 자동 허용 · 하는 일 · 자동 검토 · 대화 종류별 값도 서버의 값을 보인다. 맞추지 않았으면 이 맥 값과 함께 서버 값(theirs)을 보낸다.
+      // 맞춘 맥은 받은 서버 값을 이 맥 설정에도 그대로 적어 둔다 (12/1 재검토): 「이 맥」에서 도는 대화도 같은 값으로 시작하고, 서버에 닿지 않으면 마지막으로 맞춘 값이 남는다
+      if (local.sync === 'on' && !sameShared(local, theirs)) registry.setAgents(mirrorBody(theirs))
+      return { ...registry.agents, ...pickFeedback(got), ...(local.sync === 'on' && theirs), isolation, place: { server, theirs } }
     } catch (e) {
-      return { ...local, place: { server, error: unreachable(server, e) } }
+      return { ...local, isolation: isolationHere(), place: { server, error: unreachable(server, e) } }
     }
   }
   app.get('/api/settings/agents', replies(C.AgentSettings), async (req): Promise<C.AgentSettings> =>
-    req.headers[DEVICE_KEY_HEADER] !== undefined ? registry.agents : fromServer(langOf(req.headers['x-rw-lang'])))
+    req.headers[DEVICE_KEY_HEADER] !== undefined ? { ...registry.agents, isolation: isolationHere() } : fromServer(langOf(req.headers['x-rw-lang'])))
   app.put('/api/settings/agents', replies(C.AgentSettings), async (req): Promise<C.AgentSettings> => {
     const body = parseBody(C.AgentSettingsBody, req.body)
+    // 에이전트가 자기 시작 권한을 넓히지 못하게 (12/1 검토): MCP 입구가 붙이는 x-rw-agent가 있으면 권한 칸(per · kinds)은 바꾸지 않는다
+    if (req.headers['x-rw-agent'] !== undefined && (body.per !== undefined || body.kinds !== undefined)) throw new WorkbenchError(403, t('시작 권한 · 에이전트 권한은 사용자가 설정 화면에서 바꿉니다. 에이전트 도구로는 바꾸지 못합니다', 'Starting and agent permissions are changed by the user in Settings. An agent tool cannot change them'))
     const cfg = req.headers[DEVICE_KEY_HEADER] !== undefined ? null : remoteServer(opts)
     if (cfg) {
       const lang = langOf(req.headers['x-rw-lang'])
@@ -131,7 +141,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     const saved = registry.setAgents(body)
     // 「자동 처리」를 켜면 다음 1분을 기다리지 않고 쌓인 대기를 바로 맡긴다 (11/20 22:37 제안)
     if (saved.feedback === 'instant' && was !== 'instant') ctx.feedbackSaved?.()
-    return saved
+    return { ...saved, isolation: isolationHere() }
   })
 
 

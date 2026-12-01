@@ -17,6 +17,8 @@ export const ROLE: Record<AccountRole, () => [string, string]> = {
   feedback: () => [t('피드백 처리', 'Feedback'), t('피드백 하위 대화와 「에이전트에게 맡기기」', 'Feedback sub-conversations and Hand to agent')],
   app: () => [t('앱 고치기', 'App fixes'), t('앱을 고쳐 PR을 여는 대화', 'Conversations that fix the app and open a pull request')],
   project: () => [t('프로젝트 대화', 'Project conversations'), t('프로젝트 · 지식 라이브러리의 대화', 'Conversations in projects and the knowledge library')],
+  sub: () => [t('하위 대화', 'Sub-conversations'), t('중앙이 맡긴 앱 고치기 · 프로젝트 대화', 'App and project conversations that Central opens')],
+  record: () => [t('기록', 'Records'), t('기록의 지시 · 질문을 맡은 대화', 'Conversations that take an instruction or question from records')],
 }
 
 /** 계정 이름 (이 컴퓨터 계정은 「이 컴퓨터」, 요금제가 보이면 함께) */

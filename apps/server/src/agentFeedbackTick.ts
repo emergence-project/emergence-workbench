@@ -205,8 +205,8 @@ export class FeedbackChats extends SharedChats {
       return this.send(earlier.id, { text: feedbackAgainPrompt(e, reasons, merged) })
     }
     const p = handOffPlan(listAllFeedback(fb.dir), fb.dir, list, busyOf)
-    // 모델은 Opus로 정한다: 계정 기본값은 계정마다 달라 크레딧이 드는 모델로 풀린 적이 있다 (11/20, 중앙과 같게)
-    return this.create({ rid: APP_RID, text: p.text, title: p.title, model: 'opus', ...(p.images.length && { images: p.images }) }, { feedback: p.keys[0], bundle: p.keys, ...(parent && { parent }) })
+    // 모델 · 노력 · 시작 권한은 설정 › 대화 종류별 설정의 「피드백 처리」 줄 (12/1, 처음 값 Opus. 그 전에는 여기에 Opus로 박혀 있었다)
+    return this.create({ rid: APP_RID, text: p.text, title: p.title, ...(p.images.length && { images: p.images }) }, { feedback: p.keys[0], bundle: p.keys, ...(parent && { parent }) })
   }
 
   /**

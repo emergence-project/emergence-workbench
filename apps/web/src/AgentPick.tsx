@@ -2,14 +2,16 @@
 // 대화를 시작할 때 Claude · Codex · Gemini 중 하나를 고르고, 시작한 대화는 그 에이전트로 고정한다 (세션이 에이전트마다 따로라서)
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { agentChatsApi, api, APP_RID, CENTRAL_RID, CLAUDE_START_MODEL, type AccountRole, type AgentKind, type ChatEffort, type ChatModel, type ModelChoice } from './api'
+import { convKindOf, kindStart, kindVia, type ConvKind, type KindChat } from '@rw/core'
+import type { AgentSettings } from '@rw/core/contract/settings'
+import { agentChatsApi, api, APP_RID, CLAUDE_START_MODEL, type AccountRole, type AgentKind, type ChatEffort, type ChatModel, type ClaudeAccounts, type ModelChoice, type NewChatBody } from './api'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { AgentLogo } from './agentLogos'
 import { qk } from './queries'
 import { store } from './store'
 import { accountLabel, KIND_ACCOUNT, ROLE, useAgentAccounts } from './ClaudeAccountsSettings'
-import type { Settings } from './ChatComposer'
+import { settingsOf, type Settings } from './ChatComposer'
 
 export const AGENT_KINDS: AgentKind[] = ['claude-code', 'codex', 'gemini']
 export const AGENT_NAME: Record<AgentKind, string> = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini' }
@@ -151,33 +153,67 @@ export function AgentChoices({ agent, fixed, onPick }: { agent: string; fixed?: 
 export const agentSwitch = (a: AgentKind, trust: Settings['trust']): Partial<Settings> => ({ agent: a, model: a === 'claude-code' ? CLAUDE_START_MODEL : 'default', effort: 'medium', ...(a !== 'claude-code' && trust === 'plan' && { trust: 'ask' as const }) })
 
 const SETTINGS_KEY = 'rw-agent-settings'
+/** 새 대화의 처음 값이 쓰는 설정 (대화가 도는 컴퓨터의 값): 에이전트 상한(per)과 대화 종류별 값(kinds) */
+export function useStartKinds(): Pick<AgentSettings, 'per' | 'kinds'> | undefined {
+  const s = useAgentPrefs()
+  const theirs = s?.place?.theirs
+  return theirs ? { per: theirs.per, kinds: theirs.kinds ?? s.kinds } : s
+}
+/** 새 대화에서 사용자가 손댄 칸 (12/1): 이것만 보낸다 */
+export type Picked = Partial<Pick<Settings, 'trust' | 'model' | 'effort'>>
 /**
- * 새 대화의 설정 (권한 · 모델 · 생각 깊이 · 에이전트). 고른 값은 이 브라우저에 기억한다.
- * 고른 에이전트가 이 컴퓨터에 없으면 깔리고 로그인한 첫째로 (11/8: 설치 파일로 깐 앱에는 Claude가 없고 Codex만 있을 수 있다)
+ * 새 대화의 설정 (권한 · 모델 · 생각 깊이 · 에이전트). kind = 이 입력란이 여는 대화 종류 (프로젝트 대화 · 앱 고치기).
+ * 보이는 값은 설정 › 대화 종류별 설정의 그 종류 값이고(서버를 쓰면 서버의 값), 입력란에서 바꾼 칸만 직접 고른 것으로 보낸다(body).
+ * 12/1 전에는 설정 값을 입력란에 한 번 심고 늘 보내서 서버가 「직접 고름」을 가를 수 없었고, 모델 · 노력은 이 브라우저의 마지막 값이 셋째 출처였다.
+ * 에이전트만 이 브라우저에 기억한다. 고른 에이전트가 이 컴퓨터에 없으면 깔리고 로그인한 첫째로 (11/8: 설치 파일로 깐 앱에는 Claude가 없고 Codex만 있을 수 있다)
  */
-export function useChatSettings(): [Settings, (s: Partial<Settings>) => void] {
-  const [settings, setSettings] = useState<Settings>(() => { const v: Settings = { trust: 'auto', model: CLAUDE_START_MODEL, effort: 'medium', agent: 'claude-code', ...store.get<Partial<Settings>>(SETTINGS_KEY, {}) }; return v.model === 'default' && isClaude(v.agent) ? { ...v, model: CLAUDE_START_MODEL } : v })
-  const per = useStartPrefs()
-  const ready = readyAgent(settings.agent, useAgentKinds(), (a) => per?.[a]?.role === 'review')
-  // 새 대화의 권한은 그 에이전트의 시작 권한으로 시작한다 (설정 › 에이전트, 11/9). 입력란에서 바꾼 것은 이 새 대화에만
-  const seeded = useRef(false)
-  useEffect(() => { if (per && !seeded.current) { seeded.current = true; setSettings((v) => ({ ...v, trust: per[agentOf(v.agent)]?.trust ?? v.trust })) } }, [per])
-  const perNow = useRef(per)
-  perNow.current = per
-  useEffect(() => { const p = ready && perNow.current?.[ready]; if (ready) setSettings((v) => ({ ...v, ...agentSwitch(ready, v.trust), ...(p && { trust: p.trust }) })) }, [ready])
-  // Codex · Gemini도 「기본 모델」 대신 그 에이전트가 지금 쓰는 모델로 시작한다 (11/20). 목록을 받으면 바꾼다
-  const models = useModels(settings.agent)
-  useEffect(() => {
-    const now = settings.model === 'default' && models.find((m) => m.value === 'default')?.resolved
-    if (now && models.some((m) => m.value === now)) setSettings((v) => (v.model === 'default' ? { ...v, model: now } : v))
-  }, [models, settings.model])
-  const change = (s: Partial<Settings>) => { const v = { ...settings, ...s, ...(s.agent && s.agent !== settings.agent && per?.[agentOf(s.agent)] && { trust: per[agentOf(s.agent)]!.trust }) }; setSettings(v); store.set(SETTINGS_KEY, v) }
-  const pref = per?.[agentOf(settings.agent)]
-  return [{ ...settings, ...(pref?.auto && settings.trust === pref.trust && { auto: pref.auto }) }, change]
+export function useChatSettings(kind: ConvKind, here = false): [Settings, (s: Partial<Settings>) => void, Omit<NewChatBody, 'rid' | 'text'>] {
+  const [agent, setAgent] = useState<string>(() => store.get<Partial<Settings>>(SETTINGS_KEY, {}).agent ?? 'claude-code')
+  const [picked, setPicked] = useState<Picked>({})
+  // 보이는 값 = 그 대화가 도는 컴퓨터의 값: 서버에서 돌면 서버 값(theirs), 「이 맥」이면 이 맥 값(맞춘 맥은 서버 값과 같게 맞춰 둔다, routes/settings.ts)
+  const server = useStartKinds(), mine = useAgentPrefs()
+  const start = here ? mine : server
+  const per = start?.per
+  const ready = readyAgent(agent, useAgentKinds(), (a) => per?.[a]?.role === 'review')
+  const pickAgent = (a: string) => { setAgent(a); setPicked({}); store.set(SETTINGS_KEY, { agent: a }) }
+  useEffect(() => { if (ready) { setAgent(ready); setPicked({}) } }, [ready])
+  // Codex · Gemini는 「기본 모델」 대신 그 에이전트가 지금 쓰는 모델을 보인다 (11/20). 보내지는 않는다
+  const models = useModels(agent)
+  const resolved = models.find((m) => m.value === 'default')?.resolved
+  const ks = start && kindStart(start, kind, agent)
+  const claude = isClaude(agent)
+  const shown: Settings = {
+    agent,
+    trust: picked.trust ?? ks?.trust ?? (claude ? 'auto' : 'ask'),
+    model: picked.model ?? (claude ? ks?.model ?? CLAUDE_START_MODEL : resolved && models.some((m) => m.value === resolved) ? resolved : 'default'),
+    effort: picked.effort ?? ks?.effort ?? 'medium',
+  }
+  const pref = per?.[agentOf(agent)]
+  // 자동 허용: 고른 권한이면 그 에이전트 권한과 같을 때 거기서 고친 값(main과 같음), 아니면 종류의 한 벌. 「읽기만」에는 넓히는 자동 허용을 보내지 않는다 (12/1 검토)
+  const auto = picked.trust ? (picked.trust !== 'read' && pref?.auto && picked.trust === pref.trust ? pref.auto : undefined) : ks?.auto
+  const change = (s: Partial<Settings>) => {
+    if (s.agent && s.agent !== agent) return pickAgent(s.agent)
+    setPicked((p) => ({ ...p, ...(s.trust && { trust: s.trust }), ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }) }))
+  }
+  return [{ ...shown, ...(auto && { auto }) }, change, newChatBody({ picked, shown: { ...shown, ...(auto && { auto }) } })]
 }
 
-/** 대화의 종류 = 설정 › 대화 종류별 계정의 줄 (서버 claudeAccounts.ts roleOf와 같다) */
-export const accountRoleOf = (rid: string, feedback?: string): AccountRole => (feedback ? 'feedback' : rid === APP_RID ? 'app' : rid === CENTRAL_RID ? 'central' : 'project')
+/**
+ * 새 대화 요청에 실을 권한 · 모델 · 노력: 입력란에서 바꾼 칸만(나머지는 그 대화가 도는 컴퓨터가 종류 값으로). 「이 맥」(here) 대화도 같다:
+ * 그 대화는 이 맥 서버가 이 맥 값으로 정하고, 입력란도 이 맥 값을 보인다(useChatSettings, 12/1 재검토).
+ * 고른 「읽기만」에는 자동 허용을 싣지 않는다 (서버도 읽기만은 넓히지 않는다)
+ */
+export function newChatBody({ picked, shown }: { picked: Picked; shown: Settings }): Omit<NewChatBody, 'rid' | 'text'> {
+  return { ...(picked.trust && settingsOf(picked.trust)), ...(picked.trust && shown.auto && { auto: shown.auto }), ...(picked.model && { model: shown.model }), ...(picked.effort && { effort: shown.effort }), ...(!isClaude(shown.agent) && { agent: agentOf(shown.agent) }) }
+}
+
+/** 대화의 종류 = 설정 › 대화 종류별 설정의 줄 (서버 claudeAccounts.ts roleOf와 같은 convKindOf) */
+export const accountRoleOf = (c: KindChat): AccountRole => convKindOf(c)
+/** 그 종류가 쓰는 계정 (고르지 않은 하위 · 기록은 맡은 일 · 프로젝트 대화의 계정, 서버 claudeAccounts.ts kindAccount와 같다) */
+export const kindAccountOf = (book: ClaudeAccounts, role: AccountRole, rid: string): string => {
+  const via = book.unset?.includes(role) ? kindVia(role, { rid }) : undefined
+  return (via ? book.roles[via] : book.roles[role]) ?? book.base
+}
 
 /**
  * 새 대화의 계정 (11/20 "계정 변경도 할 수 있게"): 고르지 않으면 그 대화 종류의 계정(설정 › 에이전트)을 따르고,
@@ -187,7 +223,7 @@ export function useNewChatAccount(agent: string, role: AccountRole, change: (s: 
   const book = useAgentAccounts(agent === 'codex' ? 'codex' : 'claude').data
   const [acct, setAcct] = useState<{ agent: string; id: string }>()
   const picked = acct?.agent === agent ? acct.id : undefined
-  const account = picked ?? (book ? book.roles[role] ?? book.base : undefined)
+  const account = picked ?? (book ? kindAccountOf(book, role, role === 'app' ? APP_RID : '') : undefined)
   const onSettings = (s: Partial<Settings>) => { const { account: a, ...rest } = s; if (a) setAcct(a === KIND_ACCOUNT ? undefined : { agent, id: a }); if (Object.keys(rest).length) change(rest) }
   return { picked, shown: { ...(account && { account }), accountBy: picked ? 'pick' as const : 'kind' as const, accountRole: role }, onSettings }
 }
@@ -200,14 +236,14 @@ export function useComposerAccount(settings: Settings, rid: string) {
   const claude = useAgentAccounts('claude').data, codex = useAgentAccounts('codex').data
   const book = settings.agent === 'codex' ? codex : claude
   if (settings.account === undefined || !(isClaude(settings.agent) || settings.agent === 'codex') || !book || book.accounts.length < 2) return undefined
-  const role = settings.accountRole ?? accountRoleOf(rid)
+  const role = settings.accountRole ?? accountRoleOf({ rid })
   const nameOf = (id: string | undefined) => book.accounts.find((a) => a.id === id)?.name
   const follows = settings.accountBy !== 'pick'
   const name = nameOf(settings.account), roleName = ROLE[role]()[0]
   return {
     name, follows, id: settings.account, accounts: book.accounts.filter((a) => a.login),
     /** 「설정을 따름」 줄 아래 흐린 글: 어느 종류의 설정이고 그 계정이 무엇인지 */
-    kind: `${roleName} · ${nameOf(book.roles[role] ?? book.base) ?? ''}`,
+    kind: `${roleName} · ${nameOf(kindAccountOf(book, role, rid)) ?? ''}`,
     tip: name ? (follows ? t(` · 계정: ${name} (${roleName} 설정을 따름)`, ` · account: ${name} (follows the ${roleName} setting)`) : t(` · 계정: ${name} (이 대화에서 직접 고름)`, ` · account: ${name} (picked for this conversation)`)) : '',
   }
 }

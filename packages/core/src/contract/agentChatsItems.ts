@@ -239,6 +239,12 @@ export const ChatRow = z.object({
   account: z.string().optional(),
   /** 그 계정이 어디서 왔나 (12/1): pick = 이 대화에서 직접 고름, kind = 대화 종류별 계정을 따름(설정을 바꾸면 다음 차례부터 따라간다). 없으면 그 전에 만든 대화 */
   accountBy: z.enum(['pick', 'kind']).optional(),
+  /**
+   * 시작 권한(write · mode)과 모델 · 노력이 어디서 왔나 (12/1, accountBy와 같은 모양): pick = 만들 때나 그 뒤에 이 대화에서 직접 고름,
+   * kind = 만들 때 설정 › 대화 종류별 설정의 값을 받음. 없으면 그 전에 만든 대화
+   */
+  modeBy: z.enum(['pick', 'kind']).optional(),
+  modelBy: z.enum(['pick', 'kind']).optional(),
   /** 권한 토글을 하나씩 바꿨으면 그 값 (없으면 권한 이름의 기본값, 화면은 「직접 정함」) */
   auto: ChatAuto.optional(),
   /** 이 대화가 지금 고치는 중인 파일 (저장소 기준 경로). 다른 대화는 쓰지 못한다 */
