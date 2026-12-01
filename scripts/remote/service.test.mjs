@@ -75,7 +75,7 @@ describe('service.sh 등록', { skip: noZsh }, () => {
     assert.deepEqual(r.calls.filter((c) => c.startsWith('sleep')), ['sleep 1', 'sleep 2', 'sleep 3', 'sleep 4'])
     const plist = path.join(r.root, 'Library/LaunchAgents/com.research-workspace.app.plist')
     assert.match(r.stdout, /지금 앱이 꺼져 있습니다/)
-    assert.ok(r.stdout.includes(`  launchctl bootstrap gui/${process.getuid()} "${plist}"`), r.stdout)
+    assert.ok(r.stdout.includes(`  launchctl bootstrap gui/${os.userInfo().uid} "${plist}"`), r.stdout)
     assert.ok(r.stdout.includes(`/scripts/service.sh" start`), r.stdout)
     assert.ok(r.stdout.includes(`로그: ${path.join(r.root, 'Library/Logs/research-workspace.log')}`), r.stdout)
   })
