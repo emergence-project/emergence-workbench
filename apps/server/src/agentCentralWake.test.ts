@@ -235,6 +235,9 @@ describe('중앙을 저절로 깨우기', () => {
     await vi.waitFor(() => expect(chats.get(kid.id).items).toContainEqual(expect.objectContaining({ kind: 'text', text: 'planned' })))
     expect(chats.get(kid.id).items.find((i) => i.kind === 'ask')).toMatchObject({ answer: 'allow', mode: 'edit' })
     expect(chats.get(kid.id).items.find((i) => i.kind === 'ask')).not.toHaveProperty('by')
+    // 차례가 끝나 중앙을 깨운다: 그 차례까지 기다려야 정리한 폴더에 쓰지 않는다
+    await vi.waitFor(() => expect(centralPrompts().some((p) => p.includes(kid.id) && p.includes('ended its turn'))).toBe(true))
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     chats.stopAll()
   })
 

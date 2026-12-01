@@ -294,7 +294,7 @@ export class CentralChats extends ReviewChats {
   /** 모아 둔 깨우기를 중앙에게 보낸다. 중앙이 일하는 중이면 그 차례가 끝난 뒤에 (touch가 다시 부른다). 보냈으면 true */
   flushWakes(): boolean {
     const c = this.central()
-    if (!c || LIVE.has(c.state) || !loudWakes(this.w())) return false
+    if (!c || this.closing || LIVE.has(c.state) || !loudWakes(this.w())) return false // closing: stopAll 뒤 늦게 멈춘 대화
     const woke = this.wakeText()
     if (!woke) return false
     const brief = c.sessionId ? '' : `${CENTRAL_BRIEF}\n\n`
