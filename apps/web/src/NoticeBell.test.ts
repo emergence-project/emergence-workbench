@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatRow, FeedbackItem } from './api'
 import { isUnseenIn, type Seen } from './agentSeen'
+import type { RuleRow } from '@rw/core/contract/rules'
+import { emptyBanners, nextBanners } from './bannerQueue'
 import { NEED_FIRST, NEWS_FIRST, needCount, noticesOf, sectionsOf, unread, type Notice } from './NoticeBell'
 import { newSuggestions } from './network/Suggestions'
 
@@ -181,5 +183,35 @@ describe('막힌 자동 업데이트 (12/1 막힘 알림)', () => {
     const page = sectionsOf(list, { need: false, news: false })
     expect(page.need[0]!.key).toBe('update-blocked:2026-11-18T09:00:00Z')
     expect(page.needRest).toBeGreaterThan(0)
+  })
+})
+
+describe('다시 볼 날이 된 실험 · 규칙 (12/1 사용자 결정 「둘 다 해도 돼」)', () => {
+  const row = (id: string, kind: RuleRow['entry']['kind'], revisit?: RuleRow['revisit'], verdict: RuleRow['entry']['verdict'] = 'watch'): RuleRow => ({
+    entry: { id, rule: `${id} 한 줄`, where: 'w', kind, since: '2026-11-01', why: 'y', measure: null, gauge: 'g', review: '2026-11-20', verdict, note: 'n', ...(kind !== 'experiment' && { audience: 'fixes' as const, enforce: 'prompt' as const }) },
+    flags: [], ...(revisit && { revisit }),
+  })
+  const reviews = [row('exp-due', 'experiment', { at: '2026-11-20', due: true }), row('rule-ask', 'process', { at: '2026-11-20', due: true }, 'ask'), row('exp-later', 'experiment', { at: '2026-12-04', due: false }), row('exp-done', 'experiment')]
+  it('날이 된 줄만 새 소식 한 줄: 종류 실험 · 규칙, 곳은 앱 개발, 답할 것 수에 들지 않는다', () => {
+    const list = noticesOf({ reviews }, now)
+    expect(list.map((n) => [n.key, n.kind, n.need, n.place, n.text])).toEqual([
+      ['rule-review:exp-due:2026-11-20', 'experiment', false, '_app', '다시 볼 때가 됐습니다 · exp-due 한 줄'],
+      ['rule-review:rule-ask:2026-11-20', 'rule', false, '_app', '다시 볼 때가 됐습니다 · rule-ask 한 줄'],
+    ])
+    expect(needCount(list)).toBe(0)
+  })
+  it('읽으면(모두 읽음 포함) 빠지고, 「나중에」로 알릴 날이 바뀌면 열쇠가 바뀌어 다시 뜬다', () => {
+    const list = noticesOf({ reviews }, now)
+    expect(unread(list, list.map((n) => n.key))).toEqual([])
+    const later = noticesOf({ reviews: [row('exp-due', 'experiment', { at: '2026-11-19', due: true })] }, now)
+    expect(unread(later, list.map((n) => n.key)).map((n) => n.key)).toEqual(['rule-review:exp-due:2026-11-19'])
+  })
+  it('답하거나 아직 날이 아니면(서버가 revisit을 빼거나 due가 거짓) 없다', () => {
+    expect(noticesOf({ reviews: [row('exp-later', 'experiment', { at: '2026-12-04', due: false }), row('exp-done', 'experiment')] }, now)).toEqual([])
+  })
+  it('배너는 띄우지 않는다 (답할 것만 배너)', () => {
+    const first = nextBanners(emptyBanners(), [], { ready: true, inView: true, now })
+    const next = nextBanners(first, noticesOf({ reviews }, now), { ready: true, inView: true, now: now + 60_000 })
+    expect(next.banners).toEqual([])
   })
 })

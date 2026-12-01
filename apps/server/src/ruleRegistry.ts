@@ -1,10 +1,11 @@
 /**
  * 규칙과 실험의 목록 (docs/rules/registry.json, 2026-11-27 사용자 결정): 읽고, git 이력에서 잰 값과 알릴 것을 붙이고, 사용자 답을 적는다.
- * 소개 › 연구 화면(routes/rules.ts)과 pnpm agent:rules(scripts/agent-rules.mjs)가 같은 함수를 쓴다.
- * 사용자 답(결정을 기다리는 줄의 「진행」 · 「그대로」)은 소개 확인 기록처럼 피드백 폴더의 rules.yaml에 둔다(공개 앱 코드에 섞이지 않게).
+ * 소개 › 실험 화면(routes/rules.ts)과 pnpm agent:rules(scripts/agent-rules.mjs)가 같은 함수를 쓴다.
+ * 사용자 답(결정을 기다리는 줄의 「진행」 · 「그대로」, 다시 볼 날이 된 실험 줄의 「그대로」 · 「나중에」)은 소개 확인 기록처럼
+ * 피드백 폴더의 rules.yaml에 둔다(공개 앱 코드에 섞이지 않게).
  *
  *   codex-implements:
- *     answer: 진행        # 진행 = 제안대로(지우기 · 되돌리기 · 풀기), 그대로 = 두기
+ *     answer: 진행        # 진행 = 제안대로(지우기 · 되돌리기 · 풀기), 그대로 = 두기, 나중에 = 14일 뒤 다시 알림
  *     at: 2026-11-27T09:40
  */
 import fs from 'node:fs'
@@ -15,7 +16,9 @@ import { git } from './git.js'
 
 export const REGISTRY_FILE = 'docs/rules/registry.json'
 export const RULE_ANSWER_FILE = 'rules.yaml'
-const HEAD = '# 규칙 · 실험 가운데 결정을 기다리는 줄에 사용자가 누른 답 (소개 › 연구). 키는 docs/rules/registry.json의 id\n'
+const HEAD = '# 규칙 · 실험 가운데 결정을 기다리는 줄 · 다시 볼 날이 된 줄에 사용자가 누른 답 (소개 › 실험). 키는 docs/rules/registry.json의 id\n'
+/** 「나중에」로 미루면 다시 알릴 때까지의 날 수 (12/1 「2주 뒤 다시」) */
+export const LATER_DAYS = 14
 
 export interface Commit { body: string; files: string[] }
 
@@ -90,12 +93,43 @@ export function writeRuleAnswer(dir: string, id: string, answer: RuleAnswer['ans
   fs.writeFileSync(path.join(dir, RULE_ANSWER_FILE), doc.toString({ lineWidth: 0 }))
 }
 
-/** 화면의 줄: 목록 차례 그대로, 잰 값 · 알릴 것 · 답을 붙인다 */
+/** 다시 볼 날에 사용자 판단을 기다리는 줄: 실험(지켜봄 · 결정 필요)과 결정을 기다리는 규칙. 유지 · 보류 · 되돌림 · 없앰 · 완화는 이미 정한 것 (12/1) */
+export const reviewable = (e: RuleEntry) => e.verdict === 'ask' || (e.kind === 'experiment' && e.verdict === 'watch')
+
+const addDays = (day: string, n: number) => { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+
+/**
+ * 다시 알릴 날 (알림 종 「새 소식」, 12/1 사용자 결정 「다시 볼 날이 되면 새 소식에 한 줄」). 이번 다시 볼 날(review) 뒤에 한 답만 그날의 답으로 본다:
+ * 그대로 → 알리지 않음, 나중에 → 그 답의 14일 뒤. 결정을 기다리는 줄은 답이 있으면 에이전트가 반영할 때까지 알리지 않는다.
+ * 에이전트가 review를 옮기면 옛 답은 그날보다 앞이라 새 날에 다시 알린다
+ */
+export function revisitOf(e: RuleEntry, answer: RuleAnswer | undefined, today: string): RuleRow['revisit'] {
+  if (!reviewable(e)) return undefined
+  let at = e.review
+  if (answer) {
+    const day = answer.at.slice(0, 10)
+    if (e.verdict === 'ask' && answer.answer !== '나중에') return undefined
+    if (day >= e.review) {
+      if (answer.answer !== '나중에') return undefined
+      at = addDays(day, LATER_DAYS)
+    }
+  }
+  return { at, due: at <= today }
+}
+
+/** 답을 받을 수 있는가: 결정을 기다리는 줄은 진행 · 그대로, 다시 볼 날이 된 실험 줄은 그대로 · 나중에 */
+export function canAnswer(row: RuleRow, answer: RuleAnswer['answer']): boolean {
+  if (row.entry.verdict === 'ask') return answer !== '나중에'
+  return !!row.revisit?.due && answer !== '진행'
+}
+
+/** 화면의 줄: 목록 차례 그대로, 잰 값 · 알릴 것 · 답 · 다시 알릴 날을 붙인다 */
 export function rowsOf(rules: RuleEntry[], commits: Commit[], today: string, answers: Record<string, RuleAnswer> = {}): RuleRow[] {
   return rules.map((entry) => {
     const measured = measure(entry, commits)
     const answer = answers[entry.id]
-    return { entry, ...(measured && { measured }), flags: flagsOf(entry, measured, today), ...(answer && { answer }) }
+    const revisit = revisitOf(entry, answer, today)
+    return { entry, ...(measured && { measured }), flags: flagsOf(entry, measured, today), ...(answer && { answer }), ...(revisit && { revisit }) }
   })
 }
 

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
-import { flagsOf, measure, needsUser, parseLog, readRegistry, readRuleAnswers, rowsOf, writeRuleAnswer } from './ruleRegistry.js'
+import { canAnswer, flagsOf, measure, needsUser, parseLog, readRegistry, readRuleAnswers, revisitOf, rowsOf, writeRuleAnswer } from './ruleRegistry.js'
 import { tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -77,5 +77,52 @@ describe('규칙 · 실험 목록 (docs/rules/registry.json)', () => {
     expect(empty.json()).toMatchObject({ rows: [], answerable: false })
     expect((await shipped.inject({ method: 'PUT', url: '/api/rules/answer', payload: { id: 'x', answer: '진행' } })).statusCode).toBe(404)
     await shipped.close()
+  })
+
+  it('다시 볼 날 (12/1): 실험 · 결정을 기다리는 규칙만, 날이 되면 due, 그날 뒤의 답이 있으면 끝, 「나중에」는 14일 뒤', () => {
+    const exp = { ...base, id: 'e', rule: 'e', kind: 'experiment' as const, gauge: 'g', verdict: 'watch' as const, measure: null }
+    const at = (answer: '진행' | '그대로' | '나중에', day: string) => ({ answer, at: `${day}T10:00` })
+    // 날이 안 됨 · 됨
+    expect(revisitOf(exp, undefined, '2026-11-30')).toEqual({ at: '2026-12-01', due: false })
+    expect(revisitOf(exp, undefined, '2026-12-01')).toEqual({ at: '2026-12-01', due: true })
+    // 이미 정한 줄과 지켜보는 규칙은 알리지 않는다
+    for (const verdict of ['keep', 'hold', 'reverted'] as const) expect(revisitOf({ ...exp, verdict }, undefined, '2027-01-01')).toBeUndefined()
+    expect(revisitOf(rule, undefined, '2027-01-01')).toBeUndefined()
+    expect(revisitOf({ ...rule, verdict: 'ask' }, undefined, '2026-12-01')).toEqual({ at: '2026-12-01', due: true })
+    // 답함: 그날 뒤의 그대로면 끝. 결정을 기다리는 줄은 답이 있으면 끝
+    expect(revisitOf(exp, at('그대로', '2026-12-01'), '2026-12-03')).toBeUndefined()
+    expect(revisitOf({ ...rule, verdict: 'ask' }, at('진행', '2026-11-28'), '2026-12-03')).toBeUndefined()
+    // 다음 날짜로 미룸: 나중에 → 14일 뒤
+    expect(revisitOf(exp, at('나중에', '2026-12-02'), '2026-12-03')).toEqual({ at: '2026-12-16', due: false })
+    expect(revisitOf(exp, at('나중에', '2026-12-02'), '2026-12-16')).toEqual({ at: '2026-12-16', due: true })
+    // 에이전트가 review를 옮기면 옛 답은 그 날보다 앞이라 새 날에 다시 알린다
+    expect(revisitOf({ ...exp, review: '2027-01-30' }, at('그대로', '2026-12-01'), '2027-01-30')).toEqual({ at: '2027-01-30', due: true })
+    // 받는 답: 결정을 기다리는 줄은 진행 · 그대로, 날이 된 실험은 그대로 · 나중에
+    const [due] = rowsOf([exp], [], '2026-12-01')
+    const [early] = rowsOf([exp], [], '2026-11-30')
+    const [ask] = rowsOf([{ ...rule, verdict: 'ask' }], [], '2026-11-30')
+    expect([canAnswer(due!, '그대로'), canAnswer(due!, '나중에'), canAnswer(due!, '진행')]).toEqual([true, true, false])
+    expect(canAnswer(early!, '그대로')).toBe(false)
+    expect([canAnswer(ask!, '진행'), canAnswer(ask!, '그대로'), canAnswer(ask!, '나중에')]).toEqual([true, true, false])
+  })
+
+  it('API: 다시 볼 날이 된 실험 줄은 그대로 · 나중에를 받고, 나중에면 14일 뒤로 미룬다 (12/1)', async () => {
+    const root = path.join(tmp, 'rules-review-repo')
+    fs.mkdirSync(path.join(root, 'docs/rules'), { recursive: true })
+    const exp = { ...base, id: 'old-exp', rule: '옛 실험', kind: 'experiment', gauge: 'g', verdict: 'watch', measure: null, review: '2020-01-01' }
+    fs.writeFileSync(path.join(root, 'docs/rules/registry.json'), JSON.stringify({ about: 'a', rules: [exp, { ...exp, id: 'later-exp', review: '2999-01-01' }] }))
+    const app = buildApp({ configDir: path.join(tmp, 'config-rules-review'), feedbackDir: path.join(tmp, 'feedback-rules-review'), aboutRepo: { root, running: 'HEAD' } })
+    const rows = (await app.inject({ method: 'GET', url: '/api/rules' })).json().rows
+    expect(rows.map((r: { revisit?: { due: boolean } }) => r.revisit?.due)).toEqual([true, false])
+    const put = (id: string, answer: string) => app.inject({ method: 'PUT', url: '/api/rules/answer', payload: { id, answer } })
+    expect((await put('old-exp', '진행')).statusCode).toBe(400)
+    expect((await put('later-exp', '나중에')).statusCode).toBe(400)
+    const later = await put('old-exp', '나중에')
+    expect(later.statusCode).toBe(200)
+    const row = later.json().rows[0]
+    expect(row.answer.answer).toBe('나중에')
+    expect(row.revisit.due).toBe(false)
+    expect(row.revisit.at > row.answer.at.slice(0, 10)).toBe(true)
+    await app.close()
   })
 })

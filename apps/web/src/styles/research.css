@@ -1,4 +1,4 @@
-/* 소개 › 연구의 두 표 (ResearchTables.tsx, 2026-11-27 "추천대로"). 사용자 차례인 줄만 주황, 나머지 판정은 글자로만 */
+/* 소개 › 실험 · 에이전트 규칙의 두 표 (ResearchTables.tsx, 2026-11-27 "추천대로"). 사용자 차례인 줄만 주황, 나머지 판정은 글자로만 */
 .rt { display: grid; gap: var(--sp-2); min-width: 0; margin-bottom: var(--sp-3); }
 .rt-meta { color: var(--text-3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .rt-filters { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
@@ -18,7 +18,7 @@
 .rt-due { color: var(--text); }
 .rt-more { grid-column: 1 / -1; display: grid; gap: 2px; color: var(--text-2); font-size: var(--fs-sm); padding-bottom: var(--sp-1); min-width: 0; overflow-wrap: anywhere; }
 .rt-more b { color: var(--text); font-weight: var(--fw-strong); margin-right: var(--sp-1); }
-.rt-btns { grid-column: 1 / -1; display: flex; gap: var(--sp-2); }
+.rt-btns { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .rt-group-head { padding: var(--sp-2) var(--sp-3) var(--sp-1); border-top: 1px solid var(--line); color: var(--text-2); font-weight: var(--fw-strong); font-size: var(--fs-sm); }
 .rt-group-head + .rt-row { border-top: 0; }
 .rt-gone summary { cursor: pointer; color: var(--text-2); font-size: var(--fs-sm); }

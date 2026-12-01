@@ -236,7 +236,7 @@ export function aboutRailRoute(): Route {
   const c = queryClient.getQueryData<AboutChecks>(qk.aboutChecks)
   const part = c && ABOUT_PARTS.find((x) => uncheckedCount(x, c) > 0)
   if (part) return { page: 'about', part: part.id }
-  // 확인할 절이 없으면 결정을 기다리는 규칙 · 실험으로 (소개 › 연구)
+  // 확인할 절이 없으면 결정을 기다리는 규칙 · 실험으로 (소개 › 실험)
   const ask = queryClient.getQueryData<RulesView>(qk.rules)?.rows.find(needsUser)
   return ask ? { page: 'about', part: askPart(ask) } : { page: 'about' }
 }

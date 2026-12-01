@@ -12,7 +12,7 @@ export const PluginRow = z.object({
   name: Text,
   summary: Text,
   stage: z.enum(PLUGIN_STAGES),
-  /** 규칙 목록(소개 › 연구)의 그 줄 id */
+  /** 규칙 목록(소개 › 실험)의 그 줄 id */
   rule: z.string().optional(),
   installed: z.boolean(),
   /** 설치 상태를 마지막으로 바꾼 때. 바꾼 적이 없으면 없다(기본값) */

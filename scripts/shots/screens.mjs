@@ -173,6 +173,9 @@ export const DEFAULT_SCREENS = [
   ['notice-bell', '#/agent', '알림 목록', '알림 종'],
   // 막힌 자동 업데이트 (12/1 막힘 알림): 답할 것 맨 위 한 줄, 누르면 가는 설정 › 앱 기본정보의 까닭 · 파일 목록 (shots.mjs가 /api/app/status를 가로챔)
   ['notice-update-blocked', '#/agent', '알림 목록', '알림 종'],
+  // 다시 볼 날이 된 실험 (12/1 「둘 다 해도 돼」): 새 소식의 한 줄(종류 「실험」), 그 줄로 간 소개 › 실험의 펼친 줄(그대로 두기 · 나중에 다시). shots.mjs가 /api/rules를 가로채 토론 대화 줄만 날이 된 것으로
+  ['notice-review', '#/agent', '알림 목록', '알림 종'],
+  ['about-research-review', '#/agent', '[id="rule-debate-chat"]', ['알림 종', '[role="menuitem"]:has-text("다시 볼 때가 됐습니다")']],
   ['settings-update-blocked', '#/settings/update', '업데이트 막는 파일'],
   // 앱 폴더와 작업 폴더 (12/1 이슈 #880): 설정 › 앱 기본정보의 작업 폴더 줄과 연필로 여는 고치기 창 (예제는 지어낸 앱 폴더)
   ['settings-work-folder', '#/settings/update', '작업 폴더 창', '작업 폴더 수정'],
@@ -198,7 +201,7 @@ export const DEFAULT_SCREENS = [
   ['about-answers', '#/about/feedback/answers', '유형과 답'],
   // 소개 › 단축키와 파일 위치의 「다른 앱에 옮기기」 (11/19): 이식 안내서 docs/ports 목록과 소개 동기화
   ['about-ports', '#/about/reference/ports', '다른 앱에 옮기기'],
-  // 소개 › 연구 (11/27 "추천대로"): 연구 중인 기능과 실험 표 · 에이전트 규칙 표(대상 × 방식, 결정 필요 줄만 주황으로 펼침)
+  // 소개 › 실험 (11/27 "추천대로"): 실험 표 · 에이전트 규칙 표(대상 × 방식, 결정 필요 줄만 주황으로 펼침)
   ['about-research', '#/about/research', '실험과 판정'],
   ['about-rules', '#/about/rules', '규칙 목록'],
   // 기능 소개 절의 이식 안내서 줄 (11/19, 11/30부터 정보 칸의 「구현」 절. 오른쪽 칸을 열므로 칸 없이 찍는 소개 그림들 뒤에): 에이전트 대화 절 → docs/ports/agent-chat.md
