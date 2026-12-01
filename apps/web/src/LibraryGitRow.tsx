@@ -8,8 +8,8 @@ const SHOW_PATHS = 5
 
 /**
  * 설정 › 라이브러리 관리의 Git 줄 (12/1, #908 후속): git 저장소가 아니면 「git 저장소로 시작」.
- * 누르면 먼저 무엇이 커밋되고 무엇이 빠지는지(PDF 폴더 · 1MB 넘는 파일 · 안의 다른 저장소 · 비밀값으로 보이는 파일 · .DS_Store)를 줄 아래에 종류마다 한 줄씩 보이고,
- * 「시작」을 눌러야 만든다. 「시작」은 본 미리보기의 지문(hash)을 보내고, 그사이 라이브러리가 바뀌었으면 서버가 만들지 않아 미리보기를 다시 받아 보인다.
+ * 누르면 먼저 무엇이 커밋되고 무엇이 빠지는지(PDF 폴더 · 1MB 넘는 파일 · 안의 다른 저장소 · 비밀값으로 보이는 파일 · 맥이 남긴 파일)를 줄 아래에 종류마다 한 줄씩 보이고,
+ * 「시작」을 눌러야 만든다. 「시작」은 본 미리보기의 지문(hash: 담을 파일 이름과 빼는 것, 파일 내용은 아님)을 보내고, 그사이 그것이 바뀌었으면 서버가 만들지 않아 미리보기를 다시 받아 보인다.
  * 되돌릴 수 없는 지우기가 아니라 확인 창을 쓰지 않는다 (docs/design-system.md 4절 「확인」). 원격 · 올리기는 하지 않는다
  */
 export function LibraryGitRow({ loaded, repo, gitMissing, onStarted }: { loaded: boolean; repo: RepoInfo | null; gitMissing: boolean; onStarted(message: string): void }) {
@@ -46,10 +46,11 @@ export function LibraryGitRow({ loaded, repo, gitMissing, onStarted }: { loaded:
           {plan.big.length > 0 && <PlanGroup label={t(`1MB 넘는 파일 ${count(plan.big.length)}`, `${plural(plan.big.length, 'file')} over 1 MB`)} paths={plan.big} />}
           {plan.repos.length > 0 && <PlanGroup label={t(`안의 다른 저장소 ${count(plan.repos.length)}는 담지 않음`, `${plural(plan.repos.length, 'repository', 'repositories')} inside ${plan.repos.length === 1 ? 'is' : 'are'} not included`)} paths={plan.repos} />}
           {plan.secrets.length > 0 && <PlanGroup label={t(`비밀값으로 보이는 파일 ${count(plan.secrets.length)}`, `${plural(plan.secrets.length, 'file')} that ${plan.secrets.length === 1 ? 'looks' : 'look'} like secrets`)} paths={plan.secrets} />}
-          {plan.junk > 0 && <PlanGroup label={t(`.DS_Store ${count(plan.junk)}`, `${plural(plan.junk, '.DS_Store file')}`)} paths={[]} />}
+          {plan.junk > 0 && <PlanGroup label={t(`맥이 남긴 파일(.DS_Store · ._*) ${count(plan.junk)}`, `${plural(plan.junk, 'file')} left by macOS (.DS_Store, ._*)`)} paths={[]} />}
         </ul>
-        {plan.hidden.length > 0 && <ul className="library-git-groups">
-          <PlanGroup label={t(`함께 커밋하는 맨 위 숨김 항목 ${count(plan.hidden.length)}`, `${plural(plan.hidden.length, 'hidden top-level item')} committed too`)} paths={plan.hidden.map((h) => (h.name.endsWith('/') ? t(`${h.name} (파일 ${h.files}개)`, `${h.name} (${plural(h.files, 'file')})`) : h.name))} />
+        {(plan.hidden.length > 0 || plan.review.length > 0) && <ul className="library-git-groups">
+          {plan.review.length > 0 && <PlanGroup label={t(`커밋하지만 확인할 파일 ${count(plan.review.length)} (.key는 열쇠 파일일 수 있음)`, `${plural(plan.review.length, 'file')} committed but worth checking (.key may be a key file)`)} paths={plan.review} />}
+          {plan.hidden.length > 0 && <PlanGroup label={t(`함께 커밋하는 맨 위 숨김 항목 ${count(plan.hidden.length)}`, `${plural(plan.hidden.length, 'hidden top-level item')} committed too`)} paths={plan.hidden.map((h) => (h.name.endsWith('/') ? t(`${h.name} (파일 ${h.files}개)`, `${h.name} (${plural(h.files, 'file')})`) : h.name))} />}
         </ul>}
         <div className="set-desc">{t('원격에 올리지는 않습니다.', 'Nothing is pushed to a remote.')}</div>
       </>}

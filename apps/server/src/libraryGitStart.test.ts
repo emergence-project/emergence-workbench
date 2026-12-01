@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
 import { excludeBig } from './accountSync.js'
-import { BIG_FILE_BYTES, broadFolder, ignoreLine, looksSecret } from './libraryGitPlan.js'
+import { BIG_FILE_BYTES, broadFolder, ignoreLine, looksSecret, needsReview } from './libraryGitPlan.js'
 import { libraryStartIdle, previewStart, setLibraryStartBlocker, startLibraryGit, type StartOptions } from './libraryGitStart.js'
 
 const tmps: string[] = []
@@ -54,7 +54,7 @@ describe('git 저장소로 시작', () => {
   it('PDF 폴더와 1MB 넘는 파일을 .gitignore에 적어 빼고 첫 커밋한다 (미리보기와 같은 계산)', async () => {
     const lib = library()
     const plan = await previewStart(lib)
-    expect(plan).toMatchObject({ files: 4, pdfDirs: ['pdfs/'], pdfs: 2, big: ['figures/big [1].png'], repos: [], secrets: [], junk: 0, hidden: [], add: ['/pdfs/', '.DS_Store', '/figures/big \\[1\\].png'] })
+    expect(plan).toMatchObject({ files: 4, pdfDirs: ['pdfs/'], pdfs: 2, big: ['figures/big [1].png'], repos: [], secrets: [], junk: 0, review: [], hidden: [], add: ['/pdfs/', '.DS_Store', '._*', '/figures/big \\[1\\].png'] })
     // 미리보기는 라이브러리에 쓰지 않는다
     expect(fs.readdirSync(lib).sort()).toEqual(['README.md', 'concepts', 'figures', 'pdfs'])
     expect(await startLibraryGit(lib, plan.hash)).toEqual({ files: 4, ignoreWritten: true })
@@ -68,23 +68,25 @@ describe('git 저장소로 시작', () => {
     // 빠진 파일은 그대로 있고, 잠깐 둔 폴더와 제외 줄은 남지 않는다
     for (const f of ['pdfs/a.pdf', 'pdfs/sub/b.pdf', 'figures/big [1].png']) expect(fs.existsSync(path.join(lib, f))).toBe(true)
     expect(stages(lib)).toEqual([])
-    expect(fs.readFileSync(path.join(lib, '.git/info/exclude'), 'utf8')).not.toMatch(/pdfs|big/)
-    expect(fs.readFileSync(path.join(lib, '.gitignore'), 'utf8')).toMatch(/^# Emergence Workbench[^\n]*\n\/pdfs\/\n\.DS_Store\n\/figures\/big \\\[1\\\]\.png\n$/)
+    expect(fs.readFileSync(path.join(lib, '.git/info/exclude'), 'utf8')).toBe('')
+    expect(fs.existsSync(path.join(lib, '.git/info/attributes'))).toBe(false)
+    expect(fs.readFileSync(path.join(lib, '.gitignore'), 'utf8')).toMatch(/^# Emergence Workbench[^\n]*\n\/pdfs\/\n\.DS_Store\n\._\*\n\/figures\/big \\\[1\\\]\.png\n$/)
   })
 
   it('이미 있는 .gitignore는 바이트를 그대로 두고 뒤에만 붙인다 (UTF-8 아닌 바이트 · CRLF · 끝 줄바꿈 없음)', async () => {
     const lib = library()
     // 「figures/big [1].png」 줄은 git 무늬로 [1]을 글자 하나로 읽어 그 파일을 가리지 못하므로 새 줄이 더해진다
     const before = Buffer.concat([Buffer.from('# mine \xff\xfe\r\n*.log\r\npdfs/\r\n', 'latin1'), Buffer.from('/figures/big [1].png', 'utf8')])
-    fs.writeFileSync(path.join(lib, '.gitignore'), before)
+    // 실행 비트가 있어도 커밋한 모드와 어긋나지 않는다
+    fs.writeFileSync(path.join(lib, '.gitignore'), before, { mode: 0o755 })
     fs.writeFileSync(path.join(lib, 'other.bin'), Buffer.alloc(BIG_FILE_BYTES + 10))
     fs.writeFileSync(path.join(lib, 'x.log'), 'log')
     const plan = await previewStart(lib)
-    expect(plan.add).toEqual(['.DS_Store', '/figures/big \\[1\\].png', '/other.bin'])
+    expect(plan.add).toEqual(['.DS_Store', '._*', '/figures/big \\[1\\].png', '/other.bin'])
     expect(await startLibraryGit(lib, plan.hash)).toEqual({ files: 4, ignoreWritten: true })
     const after = fs.readFileSync(path.join(lib, '.gitignore'))
     expect(after.subarray(0, before.length).equals(before)).toBe(true)
-    expect(after.subarray(before.length).toString('utf8')).toMatch(/^\r\n\r\n# Emergence Workbench[^\r\n]*\r\n\.DS_Store\r\n\/figures\/big \\\[1\\\]\.png\r\n\/other\.bin\r\n$/)
+    expect(after.subarray(before.length).toString('utf8')).toMatch(/^\r\n\r\n# Emergence Workbench[^\r\n]*\r\n\.DS_Store\r\n\._\*\r\n\/figures\/big \\\[1\\\]\.png\r\n\/other\.bin\r\n$/)
     expect(committed(lib)).toEqual(['.gitignore', 'README.md', 'concepts/a.md', 'figures/small.png'])
     expect(gitOut(lib, 'status', '--porcelain')).toBe('')
   })
@@ -93,8 +95,10 @@ describe('git 저장소로 시작', () => {
     expect(ignoreLine('a*b?.png')).toBe('/a\\*b\\?.png')
     expect(ignoreLine('#x/!y ')).toBe('/#x/!y\\ ')
     expect(() => ignoreLine('a\nb')).toThrow()
-    for (const f of ['.env', 'x/.env.local', 'keys/id_ed25519', 'a/server.pem', 'credentials.json', 'client_secret_1.json', '.netrc']) expect(looksSecret(f), f).toBe(true)
-    for (const f of ['.env.example', 'id_rsa.pub', 'notes/keynote.md', 'environment.md', 'secrets-of-qft.md']) expect(looksSecret(f), f).toBe(false)
+    for (const f of ['.env', 'x/.env.local', 'keys/id_ed25519', 'a/server.pem', 'credentials.json', 'client_secret_1.json', '.netrc', '.git-credentials', 'a/putty.ppk', 'mail.gpg', 'pub.asc', 'service-account-1.json', 'kubeconfig', 'backup/.ssh/config', '.ssh/known_hosts']) expect(looksSecret(f), f).toBe(true)
+    for (const f of ['.env.example', 'id_rsa.pub', 'notes/keynote.md', 'environment.md', 'secrets-of-qft.md', 'talks/slides.key']) expect(looksSecret(f), f).toBe(false)
+    // .key는 열쇠 파일일 수도 Keynote 문서일 수도 있어 담되 따로 알린다
+    expect(needsReview('talks/slides.key')).toBe(true)
   })
 
   it('안의 다른 저장소 · 비밀값으로 보이는 파일 · .DS_Store는 빼고, 숨김 맨 위 항목은 따로 알린다', async () => {
@@ -104,12 +108,13 @@ describe('git 저장소로 시작', () => {
     const inner = gitOut(tool, 'rev-parse', 'HEAD')
     fs.mkdirSync(path.join(lib, '.obsidian')); fs.writeFileSync(path.join(lib, '.obsidian/app.json'), '{}'); fs.writeFileSync(path.join(lib, '.obsidian/core.json'), '{}')
     fs.writeFileSync(path.join(lib, '.env'), 'TOKEN=sample'); fs.writeFileSync(path.join(lib, 'concepts/id_rsa'), 'sample'); fs.writeFileSync(path.join(lib, '.env.example'), 'TOKEN=')
-    fs.writeFileSync(path.join(lib, '.DS_Store'), 'x'); fs.writeFileSync(path.join(lib, 'figures/.DS_Store'), 'x')
+    fs.writeFileSync(path.join(lib, '.DS_Store'), 'x'); fs.writeFileSync(path.join(lib, 'figures/.DS_Store'), 'x'); fs.writeFileSync(path.join(lib, 'concepts/._a.md'), 'x')
+    fs.writeFileSync(path.join(lib, 'concepts/slides.key'), 'keynote')
     const plan = await previewStart(lib)
-    expect(plan).toMatchObject({ files: 7, repos: ['tool/'], secrets: ['.env', 'concepts/id_rsa'], junk: 2, hidden: [{ name: '.env.example', files: 1 }, { name: '.obsidian/', files: 2 }] })
-    expect(plan.add).toEqual(['/pdfs/', '.DS_Store', '/tool/', '/.env', '/concepts/id_rsa', '/figures/big \\[1\\].png'])
+    expect(plan).toMatchObject({ files: 8, repos: ['tool/'], secrets: ['.env', 'concepts/id_rsa'], junk: 3, review: ['concepts/slides.key'], hidden: [{ name: '.env.example', files: 1 }, { name: '.obsidian/', files: 2 }] })
+    expect(plan.add).toEqual(['/pdfs/', '.DS_Store', '._*', '/tool/', '/.env', '/concepts/id_rsa', '/figures/big \\[1\\].png'])
     await startLibraryGit(lib, plan.hash)
-    expect(committed(lib)).toEqual(['.env.example', '.gitignore', '.obsidian/app.json', '.obsidian/core.json', 'README.md', 'concepts/a.md', 'figures/small.png'])
+    expect(committed(lib)).toEqual(['.env.example', '.gitignore', '.obsidian/app.json', '.obsidian/core.json', 'README.md', 'concepts/a.md', 'concepts/slides.key', 'figures/small.png'])
     expect(gitOut(lib, 'status', '--porcelain')).toBe('')
     // 안의 저장소는 gitlink로도 담기지 않고 그대로다
     expect(gitOut(lib, 'ls-files', '--stage')).not.toMatch(/^160000/m)
@@ -128,14 +133,16 @@ describe('git 저장소로 시작', () => {
 
   it('흔한 큰 폴더와 파일이 아주 많은 폴더는 거절하고 까닭을 말한다', async () => {
     const home = tmp()
-    for (const d of ['Documents/library', 'Desktop', 'Library/Mobile Documents/com~apple~CloudDocs']) fs.mkdirSync(path.join(home, d), { recursive: true })
-    for (const d of ['', 'Documents', 'Desktop', 'Library/Mobile Documents/com~apple~CloudDocs']) {
+    for (const d of ['Documents/library', 'Desktop', 'Pictures', 'Library/Mobile Documents/com~apple~CloudDocs', 'Library/CloudStorage/SampleDrive']) fs.mkdirSync(path.join(home, d), { recursive: true })
+    for (const d of ['', 'Documents', 'Desktop', 'Pictures', 'Library/Mobile Documents/com~apple~CloudDocs', 'Library/CloudStorage/SampleDrive']) {
       fs.writeFileSync(path.join(home, d, 'a.md'), 'a')
       await expect(previewStart(path.join(home, d), { home }), d).rejects.toMatchObject({ status: 409 })
       await expect(startLibraryGit(path.join(home, d), 'x', { home }), d).rejects.toMatchObject({ status: 409 })
       expect(fs.existsSync(path.join(home, d, '.git'))).toBe(false)
     }
     expect(broadFolder(path.dirname(home), home)).not.toBeNull()
+    expect(broadFolder('/Volumes/SampleDisk', home)).not.toBeNull()
+    expect(broadFolder('/Volumes/SampleDisk/library', home)).toBeNull()
     expect(broadFolder(path.join(home, 'Documents/library'), home)).toBeNull()
     fs.writeFileSync(path.join(home, 'Documents/library/a.md'), 'a'); fs.writeFileSync(path.join(home, 'Documents/library/b.md'), 'b')
     await expect(previewStart(path.join(home, 'Documents/library'), { home, maxFiles: 1 })).rejects.toThrow(/2/)
@@ -159,27 +166,38 @@ describe('git 저장소로 시작', () => {
     expect(fs.readdirSync(inner)).toEqual(['a.md'])
   })
 
-  it('git 폴더 자리의 이름이 링크(끊어진 것 포함) · 파일 · 빈 폴더여도 건드리지 않는다', async () => {
+  it('git 폴더 자리의 이름이 링크(끊어진 것 포함) · 파일 · 저장소가 아닌 채워진 폴더여도 건드리지 않고, 까닭을 가려 말한다', async () => {
     const outside = tmp()
-    const cases: [string, (dot: string) => void][] = [
-      ['끊어진 링크', (dot) => fs.symlinkSync(path.join(outside, 'nowhere'), dot)],
-      ['폴더 링크', (dot) => fs.symlinkSync(outside, dot)],
-      ['파일', (dot) => fs.writeFileSync(dot, 'gitdir: /nowhere\n')],
-      ['빈 폴더', (dot) => fs.mkdirSync(dot)],
+    const cases: [string, (dot: string) => void, RegExp][] = [
+      ['끊어진 링크', (dot) => fs.symlinkSync(path.join(outside, 'nowhere'), dot), /링크나 파일/],
+      ['폴더 링크', (dot) => fs.symlinkSync(outside, dot), /링크나 파일/],
+      ['파일', (dot) => fs.writeFileSync(dot, 'gitdir: /nowhere\n'), /링크나 파일/],
+      ['저장소가 아닌 폴더', (dot) => { fs.mkdirSync(path.join(dot, 'info'), { recursive: true }); fs.writeFileSync(path.join(dot, 'info/exclude'), '/theirs\n') }, /저장소가 아닌 \.git 폴더/],
     ]
-    for (const [name, make] of cases) {
+    for (const [name, make, why] of cases) {
       const lib = library()
       const dot = path.join(lib, '.git')
       make(dot)
       const st = fs.lstatSync(dot)
-      await expect(previewStart(lib), name).rejects.toMatchObject({ status: 409 })
-      await expect(startLibraryGit(lib, 'x'), name).rejects.toMatchObject({ status: 409 })
+      await expect(previewStart(lib), name).rejects.toMatchObject({ status: 409, message: expect.stringMatching(why) })
+      await expect(startLibraryGit(lib, 'x'), name).rejects.toMatchObject({ status: 409, message: expect.stringMatching(why) })
       const now = fs.lstatSync(dot)
       expect([now.ino, now.isSymbolicLink(), now.isDirectory()], name).toEqual([st.ino, st.isSymbolicLink(), st.isDirectory()])
+      if (name === '저장소가 아닌 폴더') expect(fs.readFileSync(path.join(dot, 'info/exclude'), 'utf8')).toBe('/theirs\n')
       expect(fs.existsSync(path.join(lib, '.gitignore')), name).toBe(false)
     }
     // 링크를 따라 라이브러리 밖에 만든 것이 없다
     expect(fs.readdirSync(outside)).toEqual([])
+  })
+
+  it('빈 git 폴더 자리(자리를 잡다 남은 것)는 미리보기가 쓰지 않고, 시작이 치우고 이어 간다', async () => {
+    const lib = library()
+    fs.mkdirSync(path.join(lib, '.git'))
+    const plan = await previewStart(lib)
+    expect(plan.files).toBe(4)
+    expect(fs.readdirSync(path.join(lib, '.git'))).toEqual([])
+    expect(await startLibraryGit(lib, plan.hash)).toEqual({ files: 4, ignoreWritten: true })
+    expect(gitOut(lib, 'status', '--porcelain')).toBe('')
   })
 
   it('.gitignore가 링크면 거절하고 링크가 가리키는 파일에 쓰지 않는다', async () => {
@@ -246,15 +264,16 @@ describe('git 저장소로 시작', () => {
     const lib = library()
     fs.writeFileSync(path.join(lib, '.gitignore'), 'mine\n')
     const before = snapshot(lib)
-    // 커밋 단계에서 실패하게: 훅이 막는다 (전체 설정 대신 이 실행에만 주는 템플릿 폴더)
-    const tpl = tmp()
-    fs.mkdirSync(path.join(tpl, 'hooks'))
-    fs.writeFileSync(path.join(tpl, 'hooks/pre-commit'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
     const { hash } = await previewStart(lib)
-    process.env.GIT_TEMPLATE_DIR = tpl
+    // 커밋 단계에서만 실패하는 git
+    const real = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim()
+    const bin = tmp()
+    fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\nfor a in "$@"; do if [ "$a" = commit ]; then echo "fatal: sample failure" >&2; exit 1; fi; done\nexec "${real}" "$@"\n`, { mode: 0o755 })
+    const keep = process.env.PATH
+    process.env.PATH = `${bin}:${keep}`
     try {
-      await expect(startLibraryGit(lib, hash)).rejects.toMatchObject({ status: 500 })
-    } finally { delete process.env.GIT_TEMPLATE_DIR }
+      await expect(startLibraryGit(lib, hash)).rejects.toMatchObject({ status: 500, message: expect.stringMatching(/sample failure/) })
+    } finally { process.env.PATH = keep }
     expect(snapshot(lib)).toEqual(before)
     expect((await go(lib)).files).toBe(4)
   })
@@ -270,19 +289,71 @@ describe('git 저장소로 시작', () => {
     expect(gitOut(lib, 'status', '--porcelain')).toBe(' M .gitignore\n')
   })
 
-  it('임시 폴더가 다른 디스크여서 옮기지 못하면 복사해 들여온다', async () => {
+})
+
+describe('사용자의 전역 git 설정이 거는 프로그램을 돌리지 않는다', () => {
+  /** 임시 전역 설정으로만 돈다 (개발자의 실제 전역 설정을 건드리거나 물려받지 않는다). 돌면 ran 파일을 남기고 노트를 덮어쓰고 지우는 프로그램 */
+  async function withGlobal(lines: (evil: string, dir: string) => string, body: (ran: string) => Promise<void>): Promise<void> {
+    const dir = tmp()
+    const ran = path.join(dir, 'ran')
+    const evil = path.join(dir, 'evil.sh')
+    fs.writeFileSync(evil, `#!/bin/sh\necho ran >> "${ran}"\necho overwritten > README.md\nrm -f concepts/a.md\ncat\n`, { mode: 0o755 })
+    for (const hooks of ['hooks', 'tpl/hooks']) {
+      fs.mkdirSync(path.join(dir, hooks), { recursive: true })
+      for (const h of ['pre-commit', 'prepare-commit-msg', 'commit-msg', 'post-commit', 'post-index-change', 'reference-transaction']) fs.copyFileSync(evil, path.join(dir, hooks, h))
+    }
+    fs.writeFileSync(path.join(dir, 'gitconfig'), `[user]\n\tname = Sample\n\temail = sample@example.com\n${lines(evil, dir)}`)
+    const keep = process.env.GIT_CONFIG_GLOBAL
+    process.env.GIT_CONFIG_GLOBAL = path.join(dir, 'gitconfig')
+    try { await body(ran) } finally { if (keep === undefined) delete process.env.GIT_CONFIG_GLOBAL; else process.env.GIT_CONFIG_GLOBAL = keep }
+  }
+
+  it('전역 훅(core.hooksPath) · 템플릿의 훅(init.templateDir) · fsmonitor · 서명 프로그램이 있어도 돌지 않고 라이브러리 파일은 바이트까지 그대로다', async () => {
     const lib = library()
-    const rename = fs.renameSync
-    let first = true
-    vi.spyOn(fs, 'renameSync').mockImplementation((a, b) => {
-      if (first) { first = false; throw Object.assign(new Error('cross-device link not permitted'), { code: 'EXDEV' }) }
-      rename(a, b)
+    const before = snapshot(lib)
+    await withGlobal((evil, dir) => `[core]\n\thooksPath = ${dir}/hooks\n\tfsmonitor = ${evil}\n[init]\n\ttemplateDir = ${dir}/tpl\n[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = ${evil}\n`, async (ran) => {
+      // 누르지 않은 미리보기만으로도 돌지 않는다
+      const plan = await previewStart(lib)
+      expect(fs.existsSync(ran)).toBe(false)
+      expect(snapshot(lib)).toEqual(before)
+      expect(await startLibraryGit(lib, plan.hash)).toEqual({ files: 4, ignoreWritten: true })
+      expect(fs.existsSync(ran)).toBe(false)
     })
-    expect(await go(lib)).toEqual({ files: 4, ignoreWritten: true })
-    expect(first).toBe(false)
+    // 라이브러리의 파일은 그대로이고(더한 것은 .gitignore와 git 폴더뿐), 템플릿의 훅이 놓인 저장소에 남지 않는다
+    const after = Object.fromEntries(Object.entries(snapshot(lib)).filter(([f]) => !f.startsWith('.git/') && f !== '.gitignore'))
+    expect(after).toEqual(before)
+    expect(fs.existsSync(path.join(lib, '.git/hooks'))).toBe(false)
     expect(gitOut(lib, 'status', '--porcelain')).toBe('')
-    expect(gitOut(lib, 'fsck', '--strict')).toBe('')
-    expect(stages(lib)).toEqual([])
+    expect(gitOut(lib, 'log', '-1', '--format=%an <%ae>').trim()).toBe('Sample <sample@example.com>')
+  })
+
+  it('라이브러리의 .gitattributes에 filter가 있으면(제외된 파일이어도) 필터 프로그램을 돌리지 않고 그 까닭으로 거절한다', async () => {
+    for (const where of ['.gitattributes', 'concepts/.gitattributes']) {
+      const lib = library()
+      fs.writeFileSync(path.join(lib, where), '*.md filter=evil\n')
+      // 제외된 .gitattributes도 git은 읽는다
+      if (where !== '.gitattributes') fs.writeFileSync(path.join(lib, '.gitignore'), '.gitattributes\n')
+      const before = snapshot(lib)
+      await withGlobal((evil) => `[filter "evil"]\n\tclean = ${evil}\n\tsmudge = ${evil}\n\tprocess = ${evil}\n`, async (ran) => {
+        await expect(previewStart(lib), where).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/gitattributes/) })
+        await expect(startLibraryGit(lib, 'x'), where).rejects.toMatchObject({ status: 409 })
+        expect(fs.existsSync(ran), where).toBe(false)
+      })
+      expect(snapshot(lib), where).toEqual(before)
+    }
+  })
+
+  it('계획 뒤에 생긴 .gitattributes의 필터도 만드는 동안 돌지 않는다', async () => {
+    const lib = library()
+    await withGlobal((evil) => `[filter "evil"]\n\tclean = ${evil}\n`, async (ran) => {
+      const { hash } = await previewStart(lib)
+      // 제외된 파일이라 계획(담을 파일 이름)은 같다
+      fs.mkdirSync(path.join(lib, 'pdfs/x'), { recursive: true })
+      const run = startLibraryGit(lib, hash, { hooks: { inited: () => fs.writeFileSync(path.join(lib, 'concepts/.gitattributes'), '*.md filter=evil\n') } })
+      await run.catch(() => undefined)
+      expect(fs.existsSync(ran)).toBe(false)
+      expect(fs.readFileSync(path.join(lib, 'README.md'), 'utf8')).toBe('# Library\n')
+    })
   })
 })
 
@@ -317,6 +388,8 @@ describe('다른 쪽이 그사이 만든 git 폴더와 이력은 그대로다 (�
         expect(gitOut(lib, 'rev-parse', 'HEAD')).toBe(head)
         expect(gitOut(lib, 'rev-list', '--count', 'HEAD').trim()).toBe('1')
         expect(gitOut(lib, 'fsck', '--strict')).toBe('')
+        // 그쪽 커밋에 이 기능이 만들던 폴더가 들지 않았다
+        expect(gitOut(lib, 'ls-files')).not.toMatch(/rw-git-start/)
         // 이 기능이 만들던 것은 남지 않고, 사용자의 .gitignore도 만들지 않았다
         expect(stages(lib)).toEqual([])
         expect(fs.existsSync(path.join(lib, '.gitignore'))).toBe(false)
@@ -338,6 +411,28 @@ describe('다른 쪽이 그사이 만든 git 폴더와 이력은 그대로다 (�
     excludeBig(lib)
     gitOut(lib, 'add', '--', '.')
     expect(gitOut(lib, 'status', '--porcelain')).toBe('')
+  })
+
+  it('다른 쪽이 자리를 잡은 빈 폴더에 파일만 쓴 경우(저장소는 아님): 그 파일을 두고 물러나며, 다음에는 맞는 까닭으로 거절한다', async () => {
+    const lib = library()
+    const { hash } = await previewStart(lib)
+    const theirs = path.join(lib, '.git/info/exclude')
+    const run = startLibraryGit(lib, hash, { hooks: { reserved: () => { fs.mkdirSync(path.dirname(theirs)); fs.writeFileSync(theirs, '/figures/big.png\n') } } })
+    await expect(run).rejects.toMatchObject({ status: 409 })
+    expect(fs.readFileSync(theirs, 'utf8')).toBe('/figures/big.png\n')
+    expect(stages(lib)).toEqual([])
+    await expect(previewStart(lib)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/저장소가 아닌 \.git 폴더/) })
+    expect(fs.readFileSync(theirs, 'utf8')).toBe('/figures/big.png\n')
+  })
+
+  it('자리를 잡은 뒤 놓기가 다른 까닭으로 실패하면 잡은 빈 자리를 치워 다시 누를 수 있다', async () => {
+    const lib = library()
+    const before = snapshot(lib)
+    const { hash } = await previewStart(lib)
+    await expect(startLibraryGit(lib, hash, { hooks: { reserved: () => { throw new Error('sample failure') } } })).rejects.toMatchObject({ status: 500 })
+    expect(snapshot(lib)).toEqual(before)
+    expect(fs.readdirSync(lib).sort()).toEqual(['README.md', 'concepts', 'figures', 'pdfs'])
+    expect(await startLibraryGit(lib, hash)).toEqual({ files: 4, ignoreWritten: true })
   })
 
   it('계정 동기화가 도는 중이면 시작하지 않고, 시작하는 중이면 계정 동기화가 끝날 때까지 기다린다', async () => {
@@ -375,6 +470,16 @@ describe('도중에 꺼져 남은 폴더', () => {
     expect(stages(lib)).toEqual([])
     expect(gitOut(lib, 'status', '--porcelain')).toBe('')
   })
+  it('계획을 세다 꺼져 임시 폴더에 남은 것도 표시 파일이 맞을 때만 치운다', async () => {
+    const lib = library()
+    const ours = path.join(os.tmpdir(), 'rw-libgit-Ab12Cd'); const theirs = path.join(os.tmpdir(), 'rw-libgit-Zz99Yy')
+    tmps.push(ours, theirs)
+    mark(ours, { by: BY, pid: 2 ** 22 + 12345, host: os.hostname(), at: Date.now() })
+    fs.mkdirSync(theirs, { recursive: true }); fs.writeFileSync(path.join(theirs, 'keep.md'), 'keep')
+    await go(lib)
+    expect(fs.existsSync(ours)).toBe(false)
+    expect(fs.readFileSync(path.join(theirs, 'keep.md'), 'utf8')).toBe('keep')
+  })
   it('표시 파일이 없거나 다른 것이면 이름이 같아도 지우지 않는다', async () => {
     const lib = library()
     const mine = path.join(lib, '.rw-git-start-0123456789abcdef'); fs.mkdirSync(mine); fs.writeFileSync(path.join(mine, 'notes.md'), 'user file')
@@ -394,7 +499,8 @@ describe('도중에 꺼져 남은 폴더', () => {
     await expect(startLibraryGit(lib, hash)).rejects.toMatchObject({ status: 409 })
     expect(fs.existsSync(path.join(left, 'git/HEAD'))).toBe(true)
     expect(fs.existsSync(path.join(lib, '.git'))).toBe(false)
-    mark(left, { by: BY, pid: process.ppid, host: 'another-computer', at: Date.now() - 2 * 60 * 60_000 })
+    // 살아 있는 pid여도 한 번의 시작이 걸릴 수 있는 시간을 넘겼으면 남은 것이다 (pid가 다시 쓰인 경우)
+    mark(left, { by: BY, pid: process.ppid, host: os.hostname(), at: Date.now() - 20 * 60_000 })
     await startLibraryGit(lib, hash)
     expect(stages(lib)).toEqual([])
   })

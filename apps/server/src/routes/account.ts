@@ -2,7 +2,7 @@
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/account'
 import { AccountSync } from '../accountSync.js'
-import { libraryStartIdle, setLibraryStartBlocker } from '../libraryGitStart.js'
+import { libraryStartBusy, libraryStartIdle, setLibraryStartBlocker } from '../libraryGitStart.js'
 import { appFile } from '../agentPaths.js'
 import { defaultCloneDir } from '../clone.js'
 import { replies } from '../contract.js'
@@ -29,7 +29,7 @@ export function registerAccount(app: FastifyInstance, ctx: RouteContext, runBack
     })
     : null
   // 「git 저장소로 시작」(libraryGitStart.ts)과 같은 라이브러리 폴더에 함께 git init하지 않게: 시작하는 중이면 기다렸다 돌고, 도는 동안에는 시작을 거절한다 (12/1)
-  const runSync = async () => { await libraryStartIdle(); await sync?.run() }
+  const runSync = async () => { while (libraryStartBusy()) await libraryStartIdle(); await sync?.run() }
   if (sync) {
     setLibraryStartBlocker(() => sync.view().running)
     app.addHook('onClose', async () => { setLibraryStartBlocker(null) })
