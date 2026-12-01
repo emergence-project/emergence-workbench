@@ -1,6 +1,7 @@
 // 서버 › 기기 (11/20 사용자 "클로드 기기관리처럼", 시안 1단계): 이 앱을 쓰는 컴퓨터마다 한 줄.
 // 컴퓨터마다 개인 저장소의 _settings/<컴퓨터>/device.yaml에 이름 · 마지막 맞춘 때 · 앱 버전 · 로그인한 계정 이름을 올리고, 다른 컴퓨터가 그것을 읽는다
 import { z } from 'zod'
+import { LimitWindow } from './claudeAccounts.js'
 
 /** 그 컴퓨터에 로그인한 계정. 이름과 요금제만 (이메일 · 열쇠는 올리지 않는다) */
 export const DeviceAccount = z.object({
@@ -8,6 +9,11 @@ export const DeviceAccount = z.object({
   /** GitHub 로그인 이름, 또는 더한 Claude · Codex 계정의 이름 */
   name: z.string().optional(),
   plan: z.string().optional(),
+  /**
+   * Claude · Codex 계정의 5시간 · 이번 주 한도 (12/1 「기기별 계정을 모아 보는 한 쪽」): 서버에 1분마다 보내는 알림에만 싣고 개인 저장소의 device.yaml에는 적지 않는다.
+   * 이 칸을 모르는 옛 버전은 계약 검사 앞에서 버린다 (knownOnly)
+   */
+  limits: z.object({ five: LimitWindow.optional(), week: LimitWindow.optional(), at: z.string() }).strict().optional(),
 }).strict()
 /** 컴퓨터가 올리는 기기 정보 (개인 저장소의 device.yaml, 서버에 1분마다 보내는 것) */
 export const DeviceRecord = z.object({

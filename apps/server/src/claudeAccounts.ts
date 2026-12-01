@@ -373,6 +373,14 @@ export class ClaudeAccounts {
 /** 에이전트마다 계정 목록 (Claude · Codex). 대화의 에이전트로 고른다 */
 export interface AccountBook { claude?: ClaudeAccounts; codex?: ClaudeAccounts }
 const bookFor = (book: AccountBook | undefined, agent: string) => (agent === 'claude-code' ? book?.claude : agent === 'codex' ? book?.codex : undefined)
+/**
+ * 새 대화에서 고른 계정이 이 컴퓨터에 있나 (12/1): 없으면 전에는 조용히 대화 종류의 계정으로 돌았다(서버를 쓰는 맥에서 그 맥에만 있는 계정을 고른 때).
+ * 계정이 없는 에이전트 · 이 컴퓨터(default) · 고르지 않음은 늘 있다
+ */
+export function knownAccount(book: AccountBook | undefined, agent: string, id: string | undefined): boolean {
+  const accounts = bookFor(book, agent)
+  return !accounts || !id || id === DEFAULT_ACCOUNT || !!accounts.dirOf(id)
+}
 
 /** 대화의 에이전트 프로세스에 더할 환경 (계정 폴더) */
 export const accountEnv = (book: AccountBook | undefined, c: { agent: string; account?: string }): Record<string, string> => bookFor(book, c.agent)?.env(c.account) ?? {}

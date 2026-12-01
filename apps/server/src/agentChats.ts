@@ -24,7 +24,7 @@ import { nothingChanged, sinceText } from './agentAskRestore.js'
 import { interruptedPrompt } from './agentInterrupted.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
-import { accountEnv, startAccount, switchAccount } from './claudeAccounts.js'
+import { accountEnv, knownAccount, startAccount, switchAccount } from './claudeAccounts.js'
 export type { AgentRunner, OneShot, RunEvent, RunInput, ToolDecision, Turn } from './agentRun.js'
 import type { AgentRunner } from './agentRun.js'
 export { Inbox } from './agentInbox.js'
@@ -544,6 +544,8 @@ export class AgentChats extends AgentChatsRun {
 
   /** 계정마다 사용량 묻기 (설정 › 계정 목록이 비었거나 오래된 한도를 채울 때, routes/claudeAccounts.ts) */
   usageReader(): AgentRunner['usage'] { return this.deps.runner.usage }
+  /** 새 대화에서 고른 계정이 이 컴퓨터에 있나 */
+  hasAccount(agent: string, id: string | undefined): boolean { return knownAccount(this.deps.accounts, agent, id) }
 
   /** 「기록으로 남기기」: 작은 모델이 대화를 읽고 기록 초안을 쓴다 (대화의 맥락에는 들지 않는다) */
   async recordDraft(id: string, place: string): Promise<{ text: string }> {

@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { api as settingsApi, claudeAccountsApi, codexAccountsApi, type AccountKind, type AccountRole, type ClaudeAccountRow, type ClaudeAccounts, type LimitWindow } from './api'
 import { isClaude, useAgentKinds } from './AgentPick'
 import { askConfirm } from './askText'
-import { t } from './i18n'
+import { t, HERE } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { ChatGptConnect } from './ChatGptConnect'
@@ -36,39 +36,50 @@ export const accountLabel = (a: ClaudeAccountRow) => a.plan ? `${a.name} · ${a.
 const API = { claude: claudeAccountsApi, codex: codexAccountsApi }
 const KEY = { claude: qk.claudeAccounts, codex: qk.codexAccounts }
 
-export function useAgentAccounts(kind: AccountKind, enabled = true) {
-  return useQuery({ queryKey: KEY[kind], queryFn: API[kind].get, enabled, refetchInterval: (q) => q.state.data?.accounts.some((a) => a.signing && !a.signing.error) ? 2000 : false })
+/**
+ * 계정 목록. 서버를 쓰는 맥은 서버의 목록(place가 붙음, 대화가 서버에서 돈다, 12/1), here면 이 맥의 목록
+ */
+export function useAgentAccounts(kind: AccountKind, enabled = true, here = false) {
+  return useQuery({ queryKey: here ? [...KEY[kind], 'here'] : KEY[kind], queryFn: () => API[kind].get(here), enabled, refetchInterval: (q) => q.state.data?.accounts.some((a) => a.signing && !a.signing.error) ? 2000 : false })
 }
 /**
  * 대화가 쓰는 계정 (대화 머리 둘째 줄 끝, 11/30 화면 결정 2c A). 대화에 계정이 없으면 이 컴퓨터 계정.
  * 계정이 없는 에이전트(Gemini) · 다른 컴퓨터에서 돈 대화 · 계정 목록을 못 읽음 · 지운 계정이면 없음(머리에서 숨김)
  */
-export function useChatAccount(c: { agent: string; account?: string; machine?: string }): ClaudeAccountRow | undefined {
+export function useChatAccount(c: { agent: string; account?: string; machine?: string; local?: boolean }): ClaudeAccountRow | undefined {
   const kind: AccountKind | undefined = isClaude(c.agent) ? 'claude' : c.agent === 'codex' ? 'codex' : undefined
   const on = !!kind && !c.machine
-  const q = useAgentAccounts(kind ?? 'claude', on)
+  // 「이 맥」에서 도는 대화는 이 맥의 계정 (서버를 쓰는 맥, 12/1)
+  const q = useAgentAccounts(kind ?? 'claude', on, !!c.local)
   return on ? q.data?.accounts.find((a) => a.id === (c.account ?? DEFAULT_ACCOUNT)) : undefined
 }
 export const useClaudeAccounts = () => useAgentAccounts('claude')
 
-export function ClaudeAccountsSettings({ onSaved, kind = 'claude' }: { onSaved(m: string): void; kind?: AccountKind }) {
+export function ClaudeAccountsSettings({ onSaved, kind = 'claude', here = false }: { onSaved(m: string): void; kind?: AccountKind; here?: boolean }) {
   const client = useQueryClient()
-  const q = useAgentAccounts(kind)
+  const q = useAgentAccounts(kind, true, here)
   const api = API[kind]
+  const key = here ? [...KEY[kind], 'here'] : KEY[kind]
   const [err, setErr] = useState<string | null>(null)
   const run = useMutation({
     mutationFn: (f: () => Promise<ClaudeAccounts>) => f(),
-    onSuccess: (v) => { setErr(null); client.setQueryData(KEY[kind], v) },
+    onSuccess: (v) => { setErr(null); client.setQueryData(key, v) },
     onError: (e: Error) => setErr(e.message),
   })
   const s = q.data
+  // 서버의 목록 (서버를 쓰는 맥, 12/1 시안 E8eUvtr1hE7hxxUf9vXzQz 4절): 보기와 대화 종류별 계정만, 더하기 · 로그인 · 빼기는 그 기기에서 (로그인 브라우저가 그 기기에서 열린다)
+  const remote = !!s?.place && !s.place.error
+  const name = kind === 'codex' ? 'Codex' : 'Claude'
   return (<>
-    <h3 className="set-h3">{kind === 'codex' ? t('Codex 계정', 'Codex accounts') : t('Claude 계정', 'Claude accounts')}</h3>
-    <p className="set-desc">{t('계정마다 한 번 로그인해 두면 다시 묻지 않습니다. 대화 종류마다 어느 계정으로 돌지는 아래 「대화 종류별 계정」에서 고르고, 대화 하나는 입력란 아래에서 바꿉니다. 한도는 그 계정으로 마지막에 돈 때의 값입니다.', 'Sign in once per account and it is remembered. Which account each kind of conversation uses is chosen in "Account per conversation kind" below; change one conversation under its input box. Limits are from the last time the account ran.')}</p>
+    <h3 className="set-h3">{here ? t(`${HERE.ko}의 ${name} 계정`, `${name} accounts on ${HERE.en}`) : remote ? t(`서버(${s.place!.server})의 ${name} 계정`, `${name} accounts on the server (${s.place!.server})`) : kind === 'codex' ? t('Codex 계정', 'Codex accounts') : t('Claude 계정', 'Claude accounts')}</h3>
+    <p className={s?.place?.error ? 'error-text' : 'set-desc'}>{s?.place?.error
+      ?? (here ? t(`${HERE.ko}에서 도는 대화(새 대화에서 「${HERE.ko}」를 고른 것)에만 쓰입니다.`, `Used only by conversations running on ${HERE.en} (a new conversation with "${HERE.En}" picked).`)
+      : remote ? t(`대화는 서버에서 돌아 서버의 계정과 한도를 씁니다. 계정 더하기 · 로그인 · 빼기는 서버에서 합니다.`, `Conversations run on the server and use its accounts and limits. Add, sign in or remove accounts on the server.`)
+      : t('계정마다 한 번 로그인해 두면 다시 묻지 않습니다. 대화 종류마다 어느 계정으로 돌지는 아래 「대화 종류별 계정」에서 고르고, 대화 하나는 입력란 아래에서 바꿉니다. 한도는 그 계정으로 마지막에 돈 때의 값입니다.', 'Sign in once per account and it is remembered. Which account each kind of conversation uses is chosen in "Account per conversation kind" below; change one conversation under its input box. Limits are from the last time the account ran.'))}</p>
     <div className="setup set-rows" data-ui={kind === 'codex' ? 'Codex 계정' : 'Claude 계정'}>
       {!s ? <p className="muted setup-row">{q.error?.message ?? t('읽는 중…', 'Reading…')}</p>
-        : s.accounts.map((a) => <AccountRow key={a.id} kind={kind} a={a} uses={s.accounts.length > 1 ? usesOf(s, a.id) : undefined} busy={run.isPending} onRun={(f) => run.mutate(f)} onSaved={onSaved} onError={setErr} />)}
-      {s && <AddAccount kind={kind} cli={s.cli} busy={run.isPending} onAdd={(name, type, limit) => run.mutate(() => api.add(name, type, limit))} />}
+        : s.accounts.map((a) => <AccountRow key={a.id} kind={kind} a={a} remote={remote} uses={s.accounts.length > 1 ? usesOf(s, a.id) : undefined} busy={run.isPending} onRun={(f) => run.mutate(f)} onSaved={onSaved} onError={setErr} />)}
+      {s && !remote && <AddAccount kind={kind} cli={s.cli} busy={run.isPending} onAdd={(name, type, limit) => run.mutate(() => api.add(name, type, limit))} />}
       {err && <p className="error-text setup-row">{err}</p>}
     </div>
   </>)
@@ -106,7 +117,7 @@ function Limits({ l }: { l: ClaudeAccountRow['limits'] }) {
   )
 }
 
-function AccountRow({ kind, a, uses, busy, onRun, onSaved, onError }: { kind: AccountKind; a: ClaudeAccountRow; uses?: string[]; busy: boolean; onRun(f: () => Promise<ClaudeAccounts>): void; onSaved(m: string): void; onError(m: string): void }) {
+function AccountRow({ kind, a, remote, uses, busy, onRun, onSaved, onError }: { kind: AccountKind; a: ClaudeAccountRow; remote: boolean; uses?: string[]; busy: boolean; onRun(f: () => Promise<ClaudeAccounts>): void; onSaved(m: string): void; onError(m: string): void }) {
   const [code, setCode] = useState('')
   const api = API[kind]
   const extra = a.id !== DEFAULT_ACCOUNT
@@ -119,17 +130,17 @@ function AccountRow({ kind, a, uses, busy, onRun, onSaved, onError }: { kind: Ac
     onSaved(t(`「${a.name}」 계정을 제거했습니다`, `Removed "${a.name}"`))
   }
   return (
-    <Row ok={a.login && !mismatch} optional={extra} name={a.name} sub={a.plan ?? (isConsole ? t('API 사용량 청구', 'API usage billing') : undefined)} ui={kind === 'codex' ? 'Codex 계정 줄' : 'Claude 계정 줄'}
-      action={extra ? <span className="setup-acts">
+    <Row ok={a.login && !mismatch} optional={extra} name={remote && !extra ? t('서버 컴퓨터', 'Server computer') : a.name} sub={a.plan ?? (isConsole ? t('API 사용량 청구', 'API usage billing') : undefined)} ui={kind === 'codex' ? 'Codex 계정 줄' : 'Claude 계정 줄'}
+      action={remote ? null : extra ? <span className="setup-acts">
         {(!a.login || mismatch || a.signing?.error) && !(a.signing && !a.signing.error) && <button className="btn" disabled={busy} onClick={() => onRun(() => api.login(a.id))}>{t('로그인', 'Sign in')}</button>}
         <button className="icon-btn" data-tip={t('계정 제거', 'Remove account')} aria-label={t('계정 제거', 'Remove account')} onClick={() => void remove()}>{Icon.trash}</button>
       </span> : <ThisComputerAction kind={kind} onSaved={onSaved} onError={onError} />}>
-      {a.email ?? (extra ? t('로그인하지 않았습니다.', 'Not signed in.') : <ThisComputerHint kind={kind} onSaved={onSaved} />)}
-      {!extra && a.email && <span className="muted">{kind === 'codex' ? t(' · 터미널의 codex와 같은 계정', ' · Same as codex in the terminal') : t(' · 터미널의 claude와 같은 계정', ' · Same as claude in the terminal')}</span>}
+      {a.email ?? (remote ? (a.login ? null : t('서버에서 로그인하지 않았습니다.', 'Not signed in on the server.')) : extra ? t('로그인하지 않았습니다.', 'Not signed in.') : <ThisComputerHint kind={kind} onSaved={onSaved} />)}
+      {!extra && !remote && a.email && <span className="muted">{kind === 'codex' ? t(' · 터미널의 codex와 같은 계정', ' · Same as codex in the terminal') : t(' · 터미널의 claude와 같은 계정', ' · Same as claude in the terminal')}</span>}
       {uses && <span className="muted acct-uses" data-ui="계정 쓰임">{uses.length ? t(`쓰임: ${uses.join(' · ')}`, `Used for: ${uses.join(' · ')}`) : t('쓰임: 없음', 'Used for: nothing')}</span>}
       {mismatch && <span className="error-text acct-mismatch" data-ui="콘솔 로그인 어긋남">{t('콘솔이 아니라 Claude 구독으로 로그인되었습니다. 「로그인」을 다시 누르고, 브라우저에서 크레딧이 있는 콘솔 조직을 고르세요.', 'Signed in with a Claude subscription, not the Console. Press Sign in again and pick the Console organization that has the credits in the browser.')}</span>}
-      {a.login && !mismatch && (a.spend ? <SpendBar s={a.spend} {...(a.type === 'console' && { onLimit: (limit: number | null) => onRun(() => api.setLimit(a.id, limit)) })} /> : <Limits l={a.limits} />)}
-      {a.signing && !a.signing.error && <span className="ac-acct-signing">
+      {a.login && !mismatch && (a.spend ? <SpendBar s={a.spend} {...(a.type === 'console' && !remote && { onLimit: (limit: number | null) => onRun(() => api.setLimit(a.id, limit)) })} /> : <Limits l={a.limits} />)}
+      {!remote && a.signing && !a.signing.error && <span className="ac-acct-signing">
         {' '}{t('브라우저에서 로그인하는 중입니다.', 'Signing in in the browser.')}
         {a.signing.url && <> <a className="a" href={a.signing.url} target="_blank" rel="noreferrer">{t('브라우저가 열리지 않았으면 여기', 'If no browser opened, here')}</a></>}
         {kind === 'claude' && <span className="ac-acct-code">

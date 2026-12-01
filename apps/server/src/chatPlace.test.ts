@@ -289,6 +289,40 @@ describe('대화를 서버에서', () => {
     await app.close()
   })
 
+  it('계정: 서버를 쓰는 맥은 서버의 계정 목록 · 대화 종류별 계정을 읽고 쓰고, ?here=1은 이 맥의 목록 (12/1)', async () => {
+    const dir = mk()
+    const backup = path.join(dir, 'backup')
+    writeServerConfig(backup, { machine: 'studio', label: 'Mac mini', url: 'https://studio.example.ts.net' })
+    const list = { kind: 'claude', accounts: [{ id: 'default', name: '이 컴퓨터', login: true, plan: 'Max' }, { id: 'a1b2c3', name: 'Pro', login: true, limits: { five: { used: 42 }, at: '2026-12-01T00:00:00.000Z' } }], base: 'default', roles: { central: 'a1b2c3' }, cli: true }
+    const calls: { method: string; url: string; body: unknown }[] = []
+    let up = true
+    const fake: typeof fetch = async (input, init) => {
+      if (!up) throw new Error('연결 거부')
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined
+      calls.push({ method: init?.method ?? 'GET', url: String(input), body })
+      return new Response(JSON.stringify(list), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
+    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    const got = (await app.inject({ method: 'GET', url: '/api/claude-accounts' })).json()
+    expect(got).toMatchObject({ place: { server: 'Mac mini' }, roles: { central: 'a1b2c3' } })
+    expect(got.accounts.map((a: { name: string }) => a.name)).toEqual(['이 컴퓨터', 'Pro'])
+    expect(calls.at(-1)).toMatchObject({ method: 'GET', url: 'https://studio.example.ts.net/api/claude-accounts' })
+    // 이 맥의 목록은 서버에 묻지 않는다
+    const n = calls.length
+    const here = (await app.inject({ method: 'GET', url: '/api/claude-accounts?here=1' })).json()
+    expect(here.place).toBeUndefined()
+    expect(calls.length).toBe(n)
+    // 대화 종류별 계정은 서버에
+    await app.inject({ method: 'POST', url: '/api/claude-accounts/roles', payload: { role: 'feedback', id: 'a1b2c3' } })
+    expect(calls.find((c) => c.method === 'POST')).toMatchObject({ url: 'https://studio.example.ts.net/api/claude-accounts/roles', body: { role: 'feedback', id: 'a1b2c3' } })
+    // 서버에 닿지 않으면 이 맥 목록과 그 까닭
+    up = false
+    const away = (await app.inject({ method: 'GET', url: '/api/claude-accounts' })).json()
+    expect(away.place.error).toContain('연결 거부')
+    expect((await app.inject({ method: 'POST', url: '/api/claude-accounts/roles', payload: { role: 'feedback', id: 'a1b2c3' } })).statusCode).toBe(503)
+    await app.close()
+  })
+
   it('피드백 자동 처리 설정: 서버에 닿지 않으면 그렇다고 보이고, 바꾸면 503', async () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')

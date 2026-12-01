@@ -252,6 +252,8 @@ export const DEFAULT_SCREENS = [
   ['settings-ai-pick', '#/settings/agents/connect', '질문에 답할 AI'],
   // 대화 종류별 계정 (12/1): 프로젝트 줄에 「대화 1개는 직접 고른 계정으로 돎」 (shots.mjs가 찍기 전에 끝난 대화의 계정을 고른다)
   ['settings-agent-account-roles', '#/settings/agents/accounts', '계정 고르기'],
+  // 다른 기기의 계정 (12/1 「기기별 계정을 모아 보는 한 쪽」): 기기마다 Claude · Codex 계정과 한도
+  ['settings-device-accounts', '#/settings/agents/accounts', '다른 기기의 계정'],
   // 대화의 계정 (12/1): 모델 단추에 지금 도는 계정, 메뉴의 계정에 「설정을 따름」과 직접 고른 계정
   ['agent-account', '#/agent/{done}', '계정 직접 고르기', ['모델 고르기']],
   // 중앙 메모 (11/16): 사용자가 정한 오래 갈 사실, 중앙이 새 대화를 열 때 읽는다 (예제는 설정 폴더의 메모)
