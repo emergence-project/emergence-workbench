@@ -31,7 +31,7 @@ import { digestOf, kidSig, oneLine } from './agentCentralDigest.js'
 import { crashesOf, lastCrash } from './agentCrash.js'
 import { moveHeld } from './agentHeld.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
-import { wakeTextOf, type Wake, type WakeState } from './agentCentralWake.js'
+import { loudWakes, wakeTextOf, type Wake, type WakeState } from './agentCentralWake.js'
 import { compactions, freshDraft } from './centralFresh.js'
 import { kidTurnEnded } from './agentKidReport.js' // 차례 끝: 보고가 없으면 깨우기 전에 한 번 다시 부탁 (11/30)
 export { criticalOf, kidOf } from './agentKid.js'
@@ -239,7 +239,7 @@ export class CentralChats extends ReviewChats {
     if (!central) return
     const ended = LIVE.has(was) && !LIVE.has(c.state)
     if (c.id === central.id) {
-      if (ended && w.events.size) this.wakeLater()
+      if (ended && loudWakes(w)) this.wakeLater()
       return
     }
     if (c.rid === APP_RID && ended && central.held?.length) queueMicrotask(() => void this.openHeld())
@@ -250,7 +250,8 @@ export class CentralChats extends ReviewChats {
     const mine = c.parent === central.id
     if ((!mine && !c.feedback) || c.archived) return
     const a = waitingCard(c) // 시안 카드가 열려 있으면 차례가 끝나도 「시안 기다림」으로 깨우고 보고를 부탁하지 않는다
-    if (a) this.note(c.id, { kind: 'ask' }, `ask:${a.id}`)
+    // 계획 승인 · 크리티컬 허락은 사용자만 답해 중앙이 할 일이 없다 (12/1 피드백): 깨우지 않고 다음 깨우기에 함께 싣는다
+    if (a) this.note(c.id, { kind: 'ask', ...(!a.mockup && (a.plan !== undefined || criticalOf(a, c)) && { quiet: true }) }, `ask:${a.id}`)
     else if (ended && mine) kidTurnEnded(c, { note: () => this.note(c.id, { kind: 'end' }, `end:${c.id}:${(c.trimmed ?? 0) + c.items.length}`), send: (m, p) => this.send(c.id, m, p), unread: () => !!this.sessions.get(c.id)?.inbox.size,
       save: () => { this.write(c); this.deps.notify(rowOf(c)) }, open: () => !this.closing && this.chats.get(c.id) === c })
   }
@@ -261,7 +262,7 @@ export class CentralChats extends ReviewChats {
     if (w.seen.has(sig)) return
     w.seen.add(sig)
     w.events.set(id, [...(w.events.get(id) ?? []).filter((x) => x.kind === 'help' || x.kind !== e.kind), e])
-    this.wakeLater()
+    if (!e.quiet) this.wakeLater()
   }
 
   /**
@@ -293,7 +294,7 @@ export class CentralChats extends ReviewChats {
   /** 모아 둔 깨우기를 중앙에게 보낸다. 중앙이 일하는 중이면 그 차례가 끝난 뒤에 (touch가 다시 부른다). 보냈으면 true */
   flushWakes(): boolean {
     const c = this.central()
-    if (!c || LIVE.has(c.state)) return false
+    if (!c || this.closing || LIVE.has(c.state) || !loudWakes(this.w())) return false // closing: stopAll 뒤 늦게 멈춘 대화
     const woke = this.wakeText()
     if (!woke) return false
     const brief = c.sessionId ? '' : `${CENTRAL_BRIEF}\n\n`
