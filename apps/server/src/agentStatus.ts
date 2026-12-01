@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { awaitsUserReview, STATUS_LABEL_KO, RESEARCH_TARGET, sameNoteFile, todoDue, type JournalEntry, frontMatter } from '@rw/core'
+import { awaitsUserReview, STATUS_LABEL_KO, RESEARCH_TARGET, type JournalEntry, frontMatter } from '@rw/core'
 import YAML from 'yaml'
 import type { EditList } from '@rw/core/contract/agentEdits'
 import { AgentEditStore, listEdits } from './agentEdits.js'

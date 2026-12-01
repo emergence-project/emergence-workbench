@@ -134,11 +134,6 @@ function locateHeader(lines: string[]): [number, number, BlockFormat] | null {
   return null
 }
 
-/** 맨 위 머리말을 찾을 수 있는지 (머리말이 너무 길면 못 찾는다: 고친 뒤 확인용) */
-export function hasBlockHeader(content: string): boolean {
-  return locateHeader(splitKeepEol(content)) !== null
-}
-
 const entryOf = (format: BlockFormat, line: string) => (format === 'md' ? MD_ENTRY : ENTRY).exec(stripEol(line))
 
 export function parseMetaValue(raw: string): string {

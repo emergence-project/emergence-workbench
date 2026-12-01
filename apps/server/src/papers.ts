@@ -46,7 +46,6 @@ export function migrateLibraryPaperNotes(lib: string | null | undefined): void {
 
 // 응답 모양은 API 계약(@rw/core/contract/papers)에 있다
 export type { PaperRow, PaperProject, PaperList, PaperBrief, PdfWhere, CloudKind } from '@rw/core/contract/papers'
-export type PaperKind = PaperRow['kind']
 
 const BOOK_TYPES = new Set(['book', 'inbook', 'incollection', 'booklet'])
 

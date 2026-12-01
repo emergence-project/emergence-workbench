@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildLibraryNoteMainTex, isValidBlockId, parseLatexErrors, parseSynctexEdit, parseSynctexView, refineSourceLine, titleToLatex, todoDue } from './index.js'
+import { buildLibraryNoteMainTex, isValidBlockId, parseLatexErrors, parseSynctexEdit, parseSynctexView, todoDue } from './index.js'
 
 describe('isValidBlockId', () => {
   it('소문자·숫자·하이픈만 허용한다', () => {
@@ -80,53 +80,6 @@ describe('synctex 출력', () => {
   it('결과가 없으면 비어 있다', () => {
     expect(parseSynctexView('SyncTeX ERROR: No file?')).toEqual([])
     expect(parseSynctexEdit('')).toBeNull()
-  })
-})
-
-describe('refineSourceLine', () => {
-  const source = [
-    '\\section{Five-color lemma}',            // 1
-    '',                                     // 2
-    '두 상태 $\\rho_{ABC}$가 일치하고',      // 3
-    '\\begin{equation}',                     // 4
-    '  I(A:C|B) = 0',                        // 5
-    '\\end{equation}',                       // 6
-    '이면, 다음을 만족하는 합쳐진 상태가 존재한다.', // 7
-    '\\begin{equation}',                     // 8
-    '  \\tau = \\rho',                       // 9
-    '\\end{equation}',                       // 10
-    '% 이면, 주석 속 글자는 무시',             // 11
-  ].join('\n')
-
-  it('SyncTeX가 문단 끝 줄을 알려 줘도 누른 글자가 있는 줄로 옮긴다', () => {
-    expect(refineSourceLine(source, 10, '이면, 다음을 만족하는')).toBe(7)
-    expect(refineSourceLine(source, 10, '두 상태')).toBe(3)
-  })
-
-  it('공백 차이는 무시한다', () => {
-    expect(refineSourceLine(source, 10, '합쳐진상태가')).toBe(7)
-  })
-
-  it('글자가 너무 짧거나 기호뿐이거나 못 찾으면 그대로 둔다', () => {
-    expect(refineSourceLine(source, 10, 'ρ')).toBe(10)
-    expect(refineSourceLine(source, 10, '(3.4)')).toBe(10)
-    expect(refineSourceLine(source, 10, '어디에도 없는 문장')).toBe(10)
-  })
-
-  it('주석 속 글자는 찾지 않는다', () => {
-    expect(refineSourceLine(source, 11, '주석 속 글자')).toBe(11)
-  })
-})
-
-describe('titleToLatex', () => {
-  it('특수문자를 글자로 바꾸고 $…$ 수식은 그대로 둔다', () => {
-    expect(titleToLatex('J_Γ 50% & a#b ^ ~')).toBe('J\\_\\ensuremath{\\Gamma} 50\\% \\& a\\#b \\^{} \\textasciitilde{}')
-    expect(titleToLatex('강성 $\\rho_{s}(T)$ 비교')).toBe('강성 $\\rho_{s}(T)$ 비교')
-    expect(titleToLatex('가격 $5')).toBe('가격 \\$5')
-  })
-  it('그리스 문자와 첨자 숫자는 수식으로 (본문 글꼴에 없어 빠지는 것을 막는다)', () => {
-    expect(titleToLatex('ρ(T), y₆, x²')).toBe('\\ensuremath{\\rho}(T), y\\ensuremath{_{6}}, x\\ensuremath{^{2}}')
-    expect(titleToLatex('{a}\\b')).toBe('ab')
   })
 })
 

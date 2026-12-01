@@ -1,7 +1,6 @@
 import { memo, useMemo } from 'react'
 import { Icon } from './icons'
 import type { TextPiece } from './pdfNav'
-import { store } from './store'
 
 /** 주석 중 앱이 읽는 칸 (쪽지 · 하이라이트 · 링크) */
 export interface Annotation { subtype?: string; rect?: number[]; contentsObj?: { str?: string }; titleObj?: { str?: string }; dest?: unknown; url?: string; unsafeUrl?: string }

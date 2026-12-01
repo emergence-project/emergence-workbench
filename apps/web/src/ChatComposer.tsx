@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { visibleBox, type Box } from './tipPlace'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type AttachKind, type ChatEffort, type ChatMessageBody, type ChatMode, type ChatModel, type ChatSettings, type ImageIn } from './api'
@@ -15,7 +15,6 @@ import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Pick
 import { captureScreen, cropShot } from './screenCapture'
 import { placeOf, screenLine } from './screenView'
 import { lastRecordSelection } from './RecordContext'
-import { uiShown } from './uiNames'
 import type { ComposerRoom } from './CentralRoom'
 import { AgentLogo } from './agentLogos'
 import { AccountChoices, AgentChoices, agentOf, agentSwitch, effortsOf, familyName, familyOf, fitEffort, isClaude, modelFamilies, modelName, pickFamily, useComposerAccount, useModels } from './AgentPick'

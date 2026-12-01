@@ -1,24 +1,9 @@
 import type { CommentEntry, NoteHighlight } from './api'
-import { findRecordRange, selectionAnchor, type RecordAnchor, type RecordRange } from './recordAnchors'
+import { findRecordRange, type RecordRange } from './recordAnchors'
 import { isUserTurnRecord } from './recordsPanelHelpers'
 
 /** 본문에 칠하는 기록: turn = 사용자 차례(주황)로 칠한다 */
 export type PaintedRecord = NoteHighlight & { turn?: true }
-
-/** The LaTeX editor exposes source line numbers with its selection text. */
-export function recordSelectionFromLines(source: string, selection: { from: number; start?: number; text: string } | null): RecordAnchor | undefined {
-  if (!selection?.text.trim()) return undefined
-  // CodeMirror stores line endings as LF; records use normalized anchors as well.
-  const normalized = source.replace(/\r\n?/g, '\n')
-  if (selection.start !== undefined) {
-    if (normalized.slice(selection.start, selection.start + selection.text.length) !== selection.text) return undefined
-    return selectionAnchor(normalized, selection.start, selection.start + selection.text.length) ?? undefined
-  }
-  const lineStart = normalized.split('\n').slice(0, selection.from - 1).reduce((offset, line) => offset + line.length + 1, 0)
-  const start = normalized.indexOf(selection.text, lineStart)
-  if (start < 0 || normalized.slice(lineStart, start).includes('\n')) return undefined
-  return selectionAnchor(normalized, start, start + selection.text.length) ?? undefined
-}
 
 /** Prefer the exact quote; an old unquoted anchor still reveals its current source line. */
 export function recordRevealRange(source: string, anchor: { quote?: string; line?: number; prefix?: string; suffix?: string; lost?: true }): RecordRange | null {

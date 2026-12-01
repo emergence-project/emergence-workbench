@@ -91,7 +91,6 @@ describe('중앙이 전한 말과 시안 카드', () => {
     return c
   }
   const users = (id: string) => chats.get(id).items.filter((i): i is Extract<ChatItem, { kind: 'user' }> => i.kind === 'user')
-  const lastCwd = () => seen.filter((s) => s.appChat).at(-1)!.cwd
   const centralPrompts = () => seen.filter((x) => x.central).map((x) => x.prompt)
   const cardLines = (id: string) => users(id).filter((u) => u.auto && u.text.startsWith('시안 카드에 답했습니다'))
   afterEach(async () => { release?.(); release = undefined; chats?.stopAll(); await new Promise((r) => setTimeout(r, 50)); for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); seen.length = 0; got.length = 0; messages.length = 0; inboxPrompts.length = 0; settings = { ...DEFAULT_AGENT_SETTINGS }; mockupTiming.deliverMs = 15_000 })

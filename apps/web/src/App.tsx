@@ -1,14 +1,13 @@
 import { LIBRARY_RID, RESEARCH_TARGET, sameNoteFile, type UiSettings } from '@rw/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, subscribeEvents, type Chat, type LibraryInfo, type ManuscriptInfo, type RecordFile, type ResearchListItem, type ResearchSummary, type Topic, type WorkbenchEvent } from './api'
+import { api, subscribeEvents, type Chat, type RecordFile, type ResearchListItem, type ResearchSummary, type WorkbenchEvent } from './api'
 import { useFeedbackNotify } from './feedbackNotify'
-import { AGENT_OPEN, AgentPanel, CENTRAL_PAGE, ChatTab, chatTitles, useAgentNotify } from './AgentChats'
+import { AGENT_OPEN, AgentPanel, CENTRAL_PAGE, ChatTab, useAgentNotify } from './AgentChats'
 import { AppUpdateRail, appUpdateEvent } from './AppUpdate'
 import { AgentSideBody, useTerminalAvailable } from './AgentSide'
 import { FeedbackMode } from './FeedbackMode'
 import { AskTextHost } from './askText'
-import { partOf } from './aboutContent'
 import { ProjectConceptTab } from './ProjectConceptTab'
 import { ConceptSidePanel } from './ConceptNotes'
 import { ConceptRecordsPanel } from './ConceptRecords'
@@ -23,8 +22,7 @@ import { ManuscriptPdfTab, PartTab } from './Manuscript'
 import { AgentEditsPage, Lazy, MapPage, prefetchLazyPages, TaskReport } from './lazyPages'
 import { NotesPage } from './NotesPage'
 import { NOTE_KIND_LABEL } from './NewNote'
-import { LOOSE_NOTES_LABEL, LOOSE_NOTES_UI, LOOSE_TOPIC_ID } from './noteKinds'
-import { provesOf, shortLabel } from './notes'
+import { provesOf } from './notes'
 import { StatementTab } from './StatementTab'
 import { DocTab, MaterialsNav } from './Materials'
 import { RepoFileTab } from './RepoFileTab'
@@ -32,7 +30,7 @@ import { commentsChanged, manuscriptTarget, OPEN_CONTEXT, targetOfTab } from './
 import { figuresMaybeChanged } from './figureEmbed'
 import { LibraryNote } from './Library'
 import { QuickMemo } from './memo'
-import { CLOSE_RIGHT, OPEN_RIGHT, rightHiddenNow, setRightMode, useRightMode, type RightMode } from './noteScreen'
+import { OPEN_RIGHT, rightHiddenNow, setRightMode, useRightMode, type RightMode } from './noteScreen'
 import { RightRail } from './RightRail'
 import { RecordsPanel } from './RecordsPanel'
 import { recordPdfTab, recordRoute } from './recordsPanelHelpers'
@@ -43,7 +41,7 @@ import { crumbsOf, msKeyOfPdfTab, tabTitle } from './appCrumbs'
 import { useAppKeys } from './appHooks'
 import { SideResize, useSideWidth } from './sideWidth'
 import { PageHeadingToc } from './pageToc'
-import { OverviewPage, partNumber } from './OverviewPage'
+import { OverviewPage } from './OverviewPage'
 import { AgentsPage, ProjectInfoPage, StatusPage } from './ProjectInfoPage'
 import { ChangesPage } from './ChangesPage'
 import { FilesPage } from './FilesPage'
@@ -61,13 +59,12 @@ import { useProjectData } from './projectData'
 import { batchInvalidation, invalidationKeys, qk, slowInvalidationKeys } from './queries'
 import { recordWrites } from './useRecordActions'
 import { noteOfRoute, ResearchNav } from './Sidebar'
-import { store } from './store'
 import { usePhone, usePhoneCloses, useGlobalRight, useLeftSide, useStoredFlag } from './phoneLayout'
 import { applyUi, cachedUi } from './ui'
 import { FLASH_EVENT, noteError, type FlashAction, type FlashMessage } from './flash'
 import { useProjectRemove } from './projectRemove'
 import { usePublishFailureFlash } from './RecordsPublish'
-import { hasVisibleManuscriptEditor, homeShown, isSection, manuscriptPdfTab, retargetNoteTabs, showBeside, tabKey, toggleSplit, useLayout, useWorkspaceDragging, workspaceVisibility, Workspace, type Tab, type TabRenderContext, type WorkspaceOpenRequest } from './Workspace'
+import { hasVisibleManuscriptEditor, homeShown, isSection, manuscriptPdfTab, retargetNoteTabs, showBeside, tabKey, useLayout, useWorkspaceDragging, Workspace, type Tab, type TabRenderContext, type WorkspaceOpenRequest } from './Workspace'
 import { t } from './i18n'
 import { CrashScreen } from './CrashScreen'
 import { usePickToFeedback } from './elementPicker'
@@ -93,8 +90,6 @@ export function App() {
   useEffect(() => setSearch(false), [route])
   const [dialog, setDialog] = useState<'register' | null>(null)
   const [ui, setUi] = useState<UiSettings>(cachedUi)
-  const [lastRid, setLastRid] = useState<string | null>(() => store.get('rw-last-research', null))
-  useEffect(() => { if (rid) { setLastRid(rid); store.set('rw-last-research', rid) } }, [rid])
   /**
    * 화면에 제목(h1)이 따로 없으면 제목줄의 마지막 위치를 그 화면의 제목으로 알린다 (에이전트·화면 읽기 프로그램용, 보이는 모양은 그대로).
    * 화면이 자료를 읽어 와 제목을 늦게 그리기도 해서, 그려진 것을 보고 정한다
@@ -126,9 +121,8 @@ export function App() {
     const ask = () => { setRightMode('records'); open() }
     // 노트의 고른 글 메뉴 「에이전트에게」 (ChatComposer.tsx의 sendToAgent): 오른쪽 사이드바의 에이전트 칸을 연다
     const agent = () => { setRightMode('agent'); openCtx() }
-    const close = () => { if (agentSideHere.current) setAgentSide(false); else if (globalRightHere.current) setGlobalRight(false); else setLayout((l) => (l.ctx ? { ...l, ctx: false } : l)) }
-    window.addEventListener(OPEN_CONTEXT, ask); window.addEventListener(OPEN_RIGHT, open); window.addEventListener(CLOSE_RIGHT, close); window.addEventListener(AGENT_OPEN, agent)
-    return () => { window.removeEventListener(OPEN_CONTEXT, ask); window.removeEventListener(OPEN_RIGHT, open); window.removeEventListener(CLOSE_RIGHT, close); window.removeEventListener(AGENT_OPEN, agent) }
+    window.addEventListener(OPEN_CONTEXT, ask); window.addEventListener(OPEN_RIGHT, open); window.addEventListener(AGENT_OPEN, agent)
+    return () => { window.removeEventListener(OPEN_CONTEXT, ask); window.removeEventListener(OPEN_RIGHT, open); window.removeEventListener(AGENT_OPEN, agent) }
   }, [setLayout, setGlobalRight, setAgentSide])
   const [sideOpen, setSideOpen, closeSides] = useLeftSide(route.page === 'agent')
   usePhoneCloses(usePhone(), JSON.stringify(route), () => { closeSides(); closeGlobalRight(); setAgentSide(false); setLayout((l) => (l.ctx ? { ...l, ctx: false } : l)) })

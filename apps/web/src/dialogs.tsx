@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { t } from './i18n'
 
 export function Dialog({ title, ui, children, onClose, footer, wide }: {

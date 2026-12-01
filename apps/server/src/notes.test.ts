@@ -4,7 +4,7 @@ import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import YAML from 'yaml'
 import { generateStatus } from './agentStatus.js'
-import { listNotes, noteLinks } from './noteList.js'
+import { noteLinks } from './noteList.js'
 import { invalidateProjects } from './projectReadCache.js'
 import { app, noteHash, R, repo, topicsHash, useSampleApp } from './testkit.js'
 

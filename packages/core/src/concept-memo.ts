@@ -1,4 +1,4 @@
-/* 개념노트 메모 파서 (화면 conceptMemo.ts와 옮기기 conceptMemoMigrate.ts가 함께 쓴다, 10/18) */
+/* 개념노트 메모 파서 (옮기기 conceptMemoMigrate.ts가 쓴다, 10/18) */
 
 /** 하이라이트 색 (contract/comments HIGHLIGHT_COLORS와 같은 값) */
 export type MemoPaintColor = 'yellow' | 'green' | 'blue' | 'pink'

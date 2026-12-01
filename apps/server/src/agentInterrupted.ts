@@ -65,9 +65,6 @@ export function interruptedCommands(items: readonly ChatItem[]): { tool: string;
   return out
 }
 
-/** 대화에 보이는 한 줄 (옅은 앱 줄) */
-export const interruptedLine = () => t('앱이 다시 켜지며 이 명령이 끊겼습니다 · 결과 모름', 'This command was cut off when the app restarted · result unknown')
-
 /**
  * 저절로 이어 가는 말에 붙이는 안내: 끊긴 명령의 결과를 모르니 먼저 지금 상태를 보고, 무언가를 바꾸는 명령은 그냥 다시 돌리지 않는다.
  * 새로 깨우는 길을 만들지 않고 resumeRestarted의 말에만 붙는다

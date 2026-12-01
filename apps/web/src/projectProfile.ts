@@ -1,6 +1,6 @@
 // 프로젝트 성격 · 분야 · 진행 상태 · 순서 (10/5 시안 "홈", "프로젝트 성격 · 분야"). 화면 이름은 이 파일에서만 정한다
 import type { JournalEntry } from '@rw/core'
-import type { ProjectKind, ProjectState, ResearchListItem, ResearchSummary } from './api'
+import type { ProjectKind, ProjectState, ResearchListItem } from './api'
 import { t, plural } from './i18n'
 
 export const PROJECT_KIND_LABEL: Record<ProjectKind, string> = { research: t('연구', 'Research'), work: t('업무', 'Work') }

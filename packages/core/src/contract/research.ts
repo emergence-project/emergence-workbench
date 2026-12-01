@@ -382,7 +382,6 @@ export const ProfileBody = z.object({
 })
 export const OrderBody = z.object({ ids: z.array(z.string()) })
 export const ContentBody = z.object({ content: z.string(), baseHash: z.string() })
-export const BaseHashBody = z.object({ baseHash: z.string().min(1) })
 /** 사람이 직접 남기는 일지 기록 (메모 · 할 일). target이 없으면 연구 전체 */
 export const JournalAddBody = z.object({ kind: z.enum(['memo']), text: z.string(), target: z.string().optional() })
 /** 할 일 끝냄(done) 또는 글 고치기(text). was·link: 읽을 때의 글과 연결 (그새 바뀌었으면 409) */
@@ -463,7 +462,6 @@ export type TopicList = z.infer<typeof TopicList>
 export type ProfileBody = z.input<typeof ProfileBody>
 export type OrderBody = z.input<typeof OrderBody>
 export type ContentBody = z.input<typeof ContentBody>
-export type BaseHashBody = z.input<typeof BaseHashBody>
 export type JournalAddBody = z.input<typeof JournalAddBody>
 export type JournalPatchBody = z.input<typeof JournalPatchBody>
 export type InfoBody = z.input<typeof InfoBody>

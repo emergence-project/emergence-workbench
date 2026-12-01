@@ -30,9 +30,6 @@ export function kidReport(items: ChatItem[]): string | undefined {
   return undefined
 }
 
-/** 앱의 보고 부탁 (agentKidReport.ts): 사용자 말이 아니다. 다른 모델에게 대화를 넘기는 글(검토 · 곁 질문 · 방 · 토론 · 이어 받기)에서 뺀다 */
-export const isNudge = (it: ChatItem): boolean => it.kind === 'user' && !!it.nudge
-
 /**
  * 이번 차례가 앱이 보고를 다시 부탁한 차례인가 (11/30 사용자 피드백): 마지막 사용자 말이 보고 부탁(nudge 표시, 파일에 남는다)이면.
  * 앱이 다시 켜져 멈춘 차례를 이은 말(resumed)은 건너뛰고 그 앞을 본다: 부탁한 차례를 이은 것도 부탁한 차례다

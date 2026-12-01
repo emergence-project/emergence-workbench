@@ -64,8 +64,7 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
       const ok = await act((w) => w.reply(file.target, last.id, text))
       return ok
     }
-    let id = ''
-    const ok = await act(async (w) => { id = (await w.add(file.target, { kind, title: file.title, ...(file.source && { source: file.source }), text, todo: todo.id })).entry.id })
+    const ok = await act(async (w) => { await w.add(file.target, { kind, title: file.title, ...(file.source && { source: file.source }), text, todo: todo.id }) })
     return ok
   }
   // 기록마다 에이전트 대화 (10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ): 일하는 중 줄 · 「대화 보기」. 대화는 이 맥의 앱 설정 폴더에 있다

@@ -36,6 +36,3 @@ export function forgetKept(scope: string): void {
   const prefix = `${scope}\u0000`
   for (const k of [...kept.keys()]) if (k.startsWith(prefix)) kept.delete(k)
 }
-
-/** 테스트용: 쥔 칸 수 */
-export const keptCount = () => kept.size

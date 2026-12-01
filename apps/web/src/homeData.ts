@@ -1,6 +1,6 @@
 import { stripDue, type JournalEntry } from '@rw/core'
 import type { ResearchListItem, ResearchSummary } from './api'
-import { isoDay, monthDay } from './format'
+import { monthDay } from './format'
 import { t } from './i18n'
 
 /** 홈이 연구마다 읽어 두는 것: 개괄 요약과 최근 1년 일지 */

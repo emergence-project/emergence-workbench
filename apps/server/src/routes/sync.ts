@@ -1,7 +1,5 @@
 // 연구 저장소와 GitHub (홈 카드의 최신 여부, 프로젝트 정보의 저장소 칸)
 import type { FastifyInstance } from 'fastify'
-import fs from 'node:fs'
-import path from 'node:path'
 import * as C from '@rw/core/contract/research'
 import * as F from '@rw/core/contract/feedback'
 import { replies } from '../contract.js'

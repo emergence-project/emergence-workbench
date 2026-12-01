@@ -10,7 +10,7 @@ import { useProjectInfo } from './projectQueries'
 import { qk } from './queries'
 import { useRepoFile } from './repoPaths'
 import { RepoFileBody } from './RepoFileTab'
-import { go, type Route } from './router'
+import { go } from './router'
 import { store } from './store'
 
 /**

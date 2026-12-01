@@ -11,7 +11,7 @@ import { BasicInfo, InfoActs, InfoFacts, lastChangeText, useLastChange } from '.
 import { go } from './router'
 import { figureListFilter, rememberFigureList, showFigure, takeFigureInfo } from './figureView'
 import { store } from './store'
-import { lang, plural, revealLabel, t } from './i18n'
+import { plural, revealLabel, t } from './i18n'
 import { LibraryLink } from './LibraryLink'
 import { SideTabs } from './SectionToc'
 import { draftMap, markTyped } from './unsent'
