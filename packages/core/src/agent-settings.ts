@@ -98,12 +98,12 @@ export const compactAtOf = (window: number, model?: number): number => Math.min(
 
 /** 바꾸기 몸의 limits: 칸이 null이면 지워 앱이 정하게, 없으면 지금 값을 둔다 */
 function normalizeLimits(raw: unknown, base: AgentLimits | undefined): AgentLimits | undefined {
-  const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const src: { chats?: unknown; compact?: unknown } = raw && typeof raw === 'object' ? raw : {}
   const out: AgentLimits = { ...base }
   if (src.chats === null) delete out.chats
   else if (typeof src.chats === 'number' && Number.isInteger(src.chats) && src.chats >= 1 && src.chats <= CHAT_PICK_MAX) out.chats = src.chats
   if (src.compact === null) delete out.compact
-  else if ((COMPACT_WINDOWS as readonly unknown[]).includes(src.compact)) out.compact = src.compact as number
+  else { const w = COMPACT_WINDOWS.find((x) => x === src.compact); if (w) out.compact = w }
   return Object.keys(out).length ? out : undefined
 }
 

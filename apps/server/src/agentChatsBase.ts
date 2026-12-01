@@ -240,9 +240,8 @@ export abstract class AgentChatsBase {
     }
   }
 
-  /** 동시에 도는 대화 수: 앱이 컴퓨터 크기로 정한 상한(deps.limit)을 설정 › 앱이 정하는 값이 낮춘 것 (12/2, 낮추기만) */
+  /** 동시에 도는 대화 수: 앱이 정한 상한(autoLimit, 화면의 「자동 (지금 N)」)을 설정 › 앱이 정하는 값이 낮춘 것 (12/2) */
   get limit(): number { return Math.min(this.deps.limit, this.deps.settings?.().limits?.chats ?? this.deps.limit) }
-  /** 앱이 컴퓨터 크기로 정한 상한 (설정 화면의 「자동 (지금 N)」) */
   get autoLimit(): number { return this.deps.limit }
 
   /** 고를 수 있는 모델 (실행기가 모르거나 못 물으면 빈 목록). agent = codex · gemini */

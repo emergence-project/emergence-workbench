@@ -1,5 +1,7 @@
 {
   "lines": {
+    "apps/server/src/agentChatsBase.ts": 602,
+    "apps/web/src/about/settings/parts.tsx": 603,
     "packages/core/src/chat-auto.ts": 605
   },
   "casts": {

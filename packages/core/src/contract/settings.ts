@@ -41,7 +41,7 @@ const KindPrefs = z.object({ base: KindPref.extend({ trust: z.enum(AGENT_TRUSTS)
  * ready = 이 컴퓨터가 격리를 띄울 수 있나, why = 못 띄우는 까닭. Claude 대화만이다 (Codex · Gemini는 판정만)
  */
 export const Isolation = z.object({ ready: z.boolean(), why: z.string().optional(), kinds: z.record(z.enum(CONV_KINDS), z.enum(['on', 'off', 'follow'])) }).strict()
-const Limits = z.object({ chats: z.number().int().min(1).max(CHAT_PICK_MAX).optional(), compact: z.custom<number>((v) => (COMPACT_WINDOWS as readonly unknown[]).includes(v), { message: 'Expected a compact window' }).optional() }).strict()
+const Limits = z.object({ chats: z.number().int().min(1).max(CHAT_PICK_MAX).optional(), compact: z.custom<number>((v) => COMPACT_WINDOWS.some((w) => w === v), { message: 'Expected a compact window' }).optional() }).strict()
 export const AgentSettings = z.object({
   instructions: z.enum(INSTRUCTION_MODES),
   /** 질문을 언제 하나 (10/29, 지시와 따로) */
