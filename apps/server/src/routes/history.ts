@@ -2,7 +2,7 @@
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/history'
 import { replies } from '../contract.js'
-import { fileHistory, fileVersions, lastChange } from '../fileHistory.js'
+import { fileChange, fileHistory, fileVersions, lastChange } from '../fileHistory.js'
 import { repoRelative } from '../repoFiles.js'
 import type { RouteContext } from './context.js'
 
@@ -15,6 +15,13 @@ export function registerHistory(app: FastifyInstance, ctx: RouteContext): void {
   app.get<{ Params: { rid: string }; Querystring: { path?: string } }>('/api/researches/:rid/history/last', replies(C.FileLastChange), async (req): Promise<C.FileLastChange> => {
     const root = ctx.repoPath(req.params.rid)
     return lastChange(root, repoRelative(root, req.query.path ?? ''))
+  })
+  // 이력 카드의 본문줄 (12/1): 커밋 하나가 바꾼 곳과 늘고 준 줄 수. 카드가 보일 때 그 커밋만 읽는다
+  app.get<{ Params: { rid: string }; Querystring: { path?: string; commit?: string } }>('/api/researches/:rid/history/change', replies(C.FileChange), async (req): Promise<C.FileChange> => {
+    const root = ctx.repoPath(req.params.rid)
+    const commit = req.query.commit ?? ''
+    if (!/^[0-9a-f]{7,40}$/i.test(commit)) return { added: 0, removed: 0, places: [], more: 0 }
+    return fileChange(root, repoRelative(root, req.query.path ?? ''), commit)
   })
   app.get<{ Params: { rid: string }; Querystring: { path?: string; to?: string; from?: string } }>('/api/researches/:rid/history/versions', replies(C.FileVersions), async (req): Promise<C.FileVersions> => {
     const root = ctx.repoPath(req.params.rid)

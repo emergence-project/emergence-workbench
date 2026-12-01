@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
 import { locate } from './pathsync.js'
-import type { FileCommit, FileHistory, FileLastChange, FileVersions } from '@rw/core/contract/history'
+import type { FileChange, FileChangePlace, FileCommit, FileHistory, FileLastChange, FileVersions } from '@rw/core/contract/history'
 
 const MAX = 200
 /** 에이전트로 보는 이름 · 메일 (agentCommit.ts의 NAMES와 메일 끝) */
@@ -146,4 +146,97 @@ export async function fileVersions(root: string, rel: string, to: string, from?:
   const parentPath = commits[commits.indexOf(older) + 1]?.path ?? older.path
   const [before, after] = await Promise.all([textAt(root, `${older.hash}^`, parentPath), textAt(root, newer.hash, newer.path)])
   return { before, after, found: true }
+}
+
+const NO_FILE_CHANGE: FileChange = { added: 0, removed: 0, places: [], more: 0 }
+const PLACES = 3
+const SNIP = 80
+
+/** 줄마다 그 줄이 든 절(head = 그 줄이 절 제목): 절 제목(Markdown #, LaTeX \section), 파일 머리의 속성(--- 사이), 첫 제목 앞. 코드 울타리 안의 #은 제목이 아니다 */
+function sectionsOf(text: string, tex: boolean): { where: FileChangePlace['where']; section: string; head?: true }[] {
+  const lines = text.split('\n')
+  const out: { where: FileChangePlace['where']; section: string; head?: true }[] = []
+  let now: { where: FileChangePlace['where']; section: string } = { where: 'top', section: '' }
+  const metaEnd = !tex && lines[0]?.trim() === '---' ? lines.findIndex((l, i) => i > 0 && l.trim() === '---') : -1
+  let fence = false
+  lines.forEach((l, i) => {
+    if (i <= metaEnd) { out.push({ where: 'meta', section: '' }); return }
+    if (!tex && /^\s*(```|~~~)/.test(l)) fence = !fence
+    const title = fence ? undefined : headingOf(l, tex)
+    if (title !== undefined) now = { where: 'section', section: title }
+    out.push(title !== undefined ? { ...now, head: true } : now)
+  })
+  return out
+}
+
+/** 절 제목 줄이면 그 제목, 아니면 undefined */
+function headingOf(line: string, tex: boolean): string | undefined {
+  const m = tex ? /\\(?:sub)*section\*?\{(.+)\}/.exec(line) : /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(line)
+  return m ? m[1]!.trim() : undefined
+}
+
+/** 카드에 보일 한 줄: 목록 · 인용 기호를 떼고 앞부분만 */
+const snippet = (line: string) => {
+  const chars = [...line.replace(/^\s*(?:[-*+]|\d+[.)]|>)\s+/, '').trim()]
+  return chars.length > SNIP ? `${chars.slice(0, SNIP).join('')}…` : chars.join('')
+}
+
+/**
+ * 커밋 하나의 diff(-U0)와 그 커밋 뒤의 글에서: 늘고 준 줄 수, 바뀐 곳을 절마다 한 줄로(파일 차례, 앞의 셋).
+ * 절은 덩어리에서 처음 더한 글 줄의 자리로 정한다(지우기만 했으면 지운 제목, 없으면 지운 자리). 한 절의 덩어리가 더하기뿐이면 add, 지우기뿐이면 del, 그 밖은 edit
+ */
+export function changedPlaces(diff: string, after: string, tex = false): FileChange {
+  const where = sectionsOf(after, tex)
+  const at = (line: number) => where[Math.min(Math.max(line, 1), where.length) - 1] ?? { where: 'top' as const, section: '' }
+  const places: FileChangePlace[] = []
+  let added = 0, removed = 0
+  let hunk: { start: number; plus: string[]; minus: string[] } | null = null
+  const close = () => {
+    if (!hunk) return
+    const { start, plus, minus } = hunk
+    hunk = null
+    if (!plus.length && !minus.length) return
+    const firstText = plus.findIndex((l) => l.trim())
+    const gone = minus.map((l) => headingOf(l, tex)).find((x) => x !== undefined)
+    const spot = plus.length ? at(start + Math.max(firstText, 0)) : gone !== undefined ? { where: 'section' as const, section: gone } : at(start)
+    const kind = !minus.length ? 'add' : !plus.length ? 'del' : 'edit'
+    // 보일 글은 제목이 아닌 첫 줄: 더한 줄은 그 줄의 자리로(코드 울타리 안의 #은 글이다), 지운 줄은 모양으로 가린다
+    const text = snippet(plus.length ? plus.find((l, i) => l.trim() && !at(start + i).head) ?? '' : minus.find((l) => l.trim() && headingOf(l, tex) === undefined) ?? '')
+    const same = places.find((p) => p.where === spot.where && p.section === spot.section)
+    if (same) { if (same.kind !== kind) same.kind = 'edit'; if (!same.text) same.text = text }
+    else places.push({ ...spot, kind, text })
+  }
+  for (const line of diff.split('\n')) {
+    const head = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line)
+    if (head) { close(); hunk = { start: Number(head[1]), plus: [], minus: [] }; continue }
+    if (line.startsWith('diff --git')) { close(); continue }
+    if (!hunk) continue
+    if (line.startsWith('+')) { added++; hunk.plus.push(line.slice(1)) }
+    else if (line.startsWith('-')) { removed++; hunk.minus.push(line.slice(1)) }
+  }
+  close()
+  return { added, removed, places: places.slice(0, PLACES), more: Math.max(0, places.length - PLACES) }
+}
+
+/** 지난 커밋은 바뀌지 않는다: 한 번 계산한 것은 둔다 (오래된 것부터 버림) */
+const changeCache = new Map<string, Promise<FileChange>>()
+const CHANGE_CACHE = 500
+
+/**
+ * 커밋 하나가 이 파일에서 바꾼 것 (12/1 이력 카드 본문줄). rel은 그 커밋 때의 경로(FileCommit.path).
+ * git 둘(그 커밋의 -U0 diff, 그 커밋 뒤의 글)만 읽는다. 목록의 모든 커밋이 아니라 화면에 보이는 카드만 부른다
+ */
+export function fileChange(root: string, rel: string, hash: string): Promise<FileChange> {
+  const key = `${root}\0${rel}\0${hash}`
+  const hit = changeCache.get(key)
+  if (hit) return hit
+  const o = { timeout: GIT_TIMEOUT.remote }
+  const job = Promise.all([
+    git(root, ['log', '-1', '--follow', '-p', '-U0', '--no-ext-diff', '--no-color', '--format=', hash, '--', rel], o),
+    textAt(root, hash, rel),
+  ]).then(([diff, after]) => changedPlaces(diff, after, /\.tex$/i.test(rel)))
+  changeCache.set(key, job)
+  if (changeCache.size > CHANGE_CACHE) changeCache.delete(changeCache.keys().next().value!)
+  // 읽지 못한 것(git 밖 · 시간 넘김)은 두지 않는다: 다음에 다시 읽는다
+  return job.catch(() => { changeCache.delete(key); return NO_FILE_CHANGE })
 }

@@ -12,7 +12,7 @@ import { chromium, webkit } from 'playwright-core'
 import { parseShotOptions, screenScheme, SHOTS_HELP } from './options.mjs'
 import { PHONE_SCREENS, selectScreens } from './screens.mjs'
 import { clearAgentEdits, seedAgentEdits, seedEditTalk } from './agent-edits.mjs'
-import { seedChanges } from './changes.mjs'
+import { seedChanges, seedNoteHistory } from './changes.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
 const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
@@ -114,6 +114,10 @@ try {
       // 앞에서 받아 둔 수(0)가 남지 않게 새로 연다
       await page.goto('about:blank')
       try { seedChanges(researches[0].path, path.join(sandbox, options.sample === 'subjects' ? 'subjects-config' : 'config'), rid) } catch (e) { problems.push(`${name}: 예제 git을 만들지 못함 (${e.message})`) }
+    }
+    // 노트 이력 (12/1): 예제 노트를 세 번 고쳐 커밋한다 (맨 끝 화면)
+    if (name === 'note-history') {
+      try { seedNoteHistory(researches[0].path, 'workbench/topics/kempe/list-coloring/note.md') } catch (e) { problems.push(`${name}: 예제 노트 이력을 만들지 못함 (${e.message})`) }
     }
     // 앞 화면(노트 고치기)과 주소가 같아 편집기가 남지 않게 새로 연다
     if (name === 'figure-zoom') await page.goto('about:blank')
@@ -525,6 +529,8 @@ try {
     if (name === 'knowledge-agent') await page.goto('about:blank')
     // 소개 정보 칸의 보기(기본정보 · 이력 · 수정)는 기억된다: 수정을 켠 그림 뒤에는 기본정보로 되돌려 폰 그림이 기본정보를 찍게 (11/30)
     if (name === 'about-fix') await page.evaluate(() => localStorage.removeItem('rw.aboutSideTab'))
+    // 노트 이력 보기도 기억된다: 뒤 화면이 정보 칸을 찍게 끈다
+    if (name === 'note-history') await page.evaluate(() => localStorage.removeItem('rw.noteHistory'))
     if (name === 'agent-side') { await page.evaluate(() => { localStorage.removeItem('rw-agent-side'); localStorage.removeItem('rw-agent-panel-all') }); await page.goto('about:blank') }
     console.log(`찍음 ${name}`)
   }

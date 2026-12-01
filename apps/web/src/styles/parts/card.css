@@ -78,6 +78,14 @@
 .kcard-opts b { display: inline-block; width: var(--card-ico); color: var(--text-3); font-weight: var(--fw-normal); font-size: var(--fs-xs); }
 /* 제안: 옛 글(지운 줄) → 새 글 */
 .kcard-old { color: var(--card-old-c); font-size: var(--fs-sm); text-decoration: line-through; }
+/* 이력 카드 (12/1 가-2b, 소개 이력 · 문서 편집 이력): 상단줄 = 바뀐 것의 제목 한 줄, 본문줄 = 바뀐 것 두세 줄(줄마다 한 줄로 줄임)과 딸린 줄, 하단줄 끝 = 번호 하나(고정폭) */
+.kcard-top > .kcard-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-side-fs); font-weight: var(--fw-strong); color: var(--text); }
+.kcard-chg { list-style: none; margin: 0; padding: 0; font-size: var(--fs-sm); color: var(--text-2); }
+.kcard-chg > li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kcard-chg > li > b { font-weight: var(--fw-medium); color: var(--text); margin-right: var(--sp-1); }
+.kcard-more { display: inline-block; margin-top: 2px; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
+button.kcard-more:hover { color: var(--text); }
+.kcard-num { font-family: "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
 /* 딸린 답: 글 바로 밑 「ㄴ」자 선. 접으면 한 줄(「답변 n ›」), 펼치면 같은 선 아래로 답이 이어진다 */
 .kcard-thread { position: relative; display: grid; gap: var(--sp-2); margin: var(--sp-2) 0 0 var(--sp-1); padding-left: var(--sp-4); font-size: var(--fs-sm); color: var(--text-2); }
 .kcard-thread::before { content: ''; position: absolute; left: 0; top: 0; width: 10px; height: 9px; border-left: 1.5px solid var(--card-thread-line); border-bottom: 1.5px solid var(--card-thread-line); border-bottom-left-radius: var(--r-xs); }

@@ -8,7 +8,7 @@ import { t } from './i18n'
  * - 하단줄: 쓴 이 · 시각 · 상태 글 · 딸린 것 ›. 행동 단추는 두지 않는다
  * 값은 tokens.css의 --card-*, 모양은 styles/parts/card.css의 .kcard (디자인 문서 3절 「카드 틀」)
  */
-export type CardKind = 'ask' | 'memo' | 'todo' | 'task' | 'permit' | 'plan' | 'suggest'
+export type CardKind = 'ask' | 'memo' | 'todo' | 'task' | 'permit' | 'plan' | 'suggest' | 'history'
 
 export interface CardLook {
   /** 본문줄의 종류별 값을 고른다 (data-kind) */
@@ -49,9 +49,9 @@ export function Card({ kind, link, on, float, line, pvLeft, wide, className, age
   </article>
 }
 
-/** 상단줄 ① 차례 점: 내 차례만. pale = 확인만(승인 한 번이면 끝남) */
-export function CardTurn({ pale = false, tip }: { pale?: boolean; tip?: string }) {
-  const name = pale ? t('확인만', 'Confirm only') : t('내 차례', 'Your turn')
+/** 상단줄 ① 차례 점: 내 차례만. pale = 확인만(승인 한 번이면 끝남). name = 점의 다른 이름(소개 이력의 「확인 전」) */
+export function CardTurn({ pale = false, tip, name: named }: { pale?: boolean; tip?: string; name?: string }) {
+  const name = named ?? (pale ? t('확인만', 'Confirm only') : t('내 차례', 'Your turn'))
   return <span className="kcard-turn" data-tip={tip ?? name}><span className={`turn-dot${pale ? ' pale' : ''}`} role="img" aria-label={name} /></span>
 }
 
@@ -76,4 +76,16 @@ export function CardAct({ icon, label, tip, className, ...rest }: Omit<ButtonHTM
 /** 본문줄의 딸린 답: 글 바로 밑 「ㄴ」자 선 */
 export function CardThread({ children, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return <div className="kcard-thread" {...rest}>{children}</div>
+}
+
+/** 상단줄 ② 표지 자리의 제목 한 줄 (이력 카드: 바뀐 것의 제목). 넘치면 말줄임, 전문은 툴팁 */
+export function CardTitle({ children }: { children: string }) {
+  return <span className="kcard-title" title={children}>{children}</span>
+}
+
+/** 하단줄 맨 끝의 번호 하나 (이력 카드, 12/1 「번호는 하나만」): PR이 있으면 #PR, 없으면 커밋 일곱 자. 다른 번호는 툴팁 */
+export function CardNum({ children, tip, href }: { children: string; tip?: string; href?: string }) {
+  return href
+    ? <a className="kcard-num a" href={href} title={tip} onClick={(e) => e.stopPropagation()}>{children}</a>
+    : <span className="kcard-num" title={tip}>{children}</span>
 }
