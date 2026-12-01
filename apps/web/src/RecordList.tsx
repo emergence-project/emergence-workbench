@@ -11,7 +11,7 @@ import { Icon } from './icons'
 import { askConfirm } from './askText'
 import { ListArea } from './ListArea'
 import { go } from './router'
-import { filterByStatus, filterRecords, hasNewAnswer, isTalkKind, isUserTurnRecord, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
+import { filterByStatus, filterRecords, hasNewAnswer, isAgentAskTurn, isTalkKind, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
 import { kindLabel, stateLabel } from './recordLabels'
 import { SayCard } from './Conversation'
 import { t } from './i18n'
@@ -157,7 +157,8 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
   const date = dateLabel ?? when.label
   const hasPlace = !c.lost && Boolean(c.line || c.page)
   // 쓴 이 (10/15): 정보 줄에 by가 없으면 사용자. 에이전트가 물은 질문이 대기면 사용자 차례(주황 점)
-  const turn = isUserTurnRecord(c)
+  // 상단줄 점은 에이전트가 물은 것만. 내 기록의 새 답은 딸린 답 줄의 점이 맡는다(둘 다 내 차례로 센다, 12/1)
+  const turn = isAgentAskTurn(c)
   const talk = isTalkKind(kind)
   const done = c.state === '끝냄'
   // 답하기 입력란은 상단줄 오른쪽 ↩로 연다 (11/28: 내 차례 카드도 접어 둔다). 적던 답이 있으면 열어 둔다
@@ -229,7 +230,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {journal && <span>{t('일지', 'Journal')}</span>}{c.split && <span className="tag">{t('나눔', 'Split')}</span>}
     {talk && !turn && (work || c.state) && <span>{work ? stateLabel(c.state ?? (c.answers.length ? '답함' : '대기')) : c.state === '대기' ? t('에이전트 대기', 'Waiting for agent') : stateLabel(c.state!)}</span>}
     {kind === '할 일' && !work && rid !== LIBRARY_RID && <button className="a" onClick={() => { chooseRecordFilter('할 일'); go({ page: 'records', rid }) }}>{t('할 일 목록', 'To-do list')} ›</button>}
-    {!!todoTalk?.lifted && <span data-ui="위로 올린 질문">{t(`에이전트 질문 ${todoTalk.lifted} · 위에서 답하기`, `${todoTalk.lifted} agent question(s) · answer above`)}</span>}
+    {!!todoTalk?.lifted && <span data-ui="위로 올린 질문">{t(`내 차례 ${todoTalk.lifted} · 위에서 답하기`, `${todoTalk.lifted} for you · answer above`)}</span>}
     {todoTalk && (todoTalk.records.length > 0 ? <span>{talkSummary(todoTalk.records)}</span>
       : <button className="a" data-ui="에이전트에게" aria-expanded={talkOpen} onClick={() => setTalkOpen((v) => !v)}>{t('에이전트에게', 'Ask the agent')} ›</button>)}
     {/* 이 기록의 대화가 노트를 고쳤으면 고친 곳을 이 자리에 펼친다 (10/28 정정: 페이지를 옮기지 않고, 넓게 볼 때만 수정 검토로) */}

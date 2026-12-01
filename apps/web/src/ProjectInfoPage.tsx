@@ -166,7 +166,7 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
   const turnRows: { key: string; dot: ReactNode; title: string; meta: string; open(): void; approve?(): void }[] = [
     ...turn.map((x) => ({ key: `t:${x.id}`, dot: <StatusDot s={TASK_DOT[x.state]} name={TASK_STATE_LABEL[x.state]} />, title: x.title, meta: taskLine(x), open: () => go({ page: 'task', rid, task: x.id }) })),
     ...flows.map((p) => ({ key: `f:${p.id}`, dot: <span className="turn-dot" aria-hidden />, title: p.title, meta: t('흐름 · 방향 보고 결정 대기', 'Flow · direction report awaits your decision'), open: () => go({ page: 'problems', rid, id: p.id }) })),
-    ...asks.map((r) => ({ key: `r:${r.file.target}:${r.entry.id}`, dot: <span className="turn-dot" aria-hidden />, title: recordLine(r.entry), meta: t('에이전트의 질문', 'Agent question'), open: () => go({ page: 'records', rid }) })),
+    ...asks.map((r) => ({ key: `r:${r.file.target}:${r.entry.id}`, dot: <span className="turn-dot" aria-hidden />, title: recordLine(r.entry), meta: r.entry.by ? t('에이전트의 질문', 'Agent question') : t('에이전트의 답', 'Agent answer'), open: () => go({ page: 'records', rid }) })),
     // 확인만 (11/23 turn-split ③): 종결 조건을 통과한 결과는 옅은 줄 끝에서 바로 승인한다
     ...judge.confirm.map((x) => ({ key: `c:${x.id}`, dot: <span className="turn-dot pale" aria-hidden />, title: x.title, meta: t('확인만 · 종결 조건 통과', 'Confirm only · end condition passed'), open: () => go({ page: 'task', rid, task: x.id }),
       approve: () => void sendJudgment(rid, x, 'approve', {}, (m) => flash(m), () => scan.refetch()) })),

@@ -13,11 +13,23 @@ export const COMMENTS_DIR = 'comments'
 export const COMMENT_KINDS: CommentKind[] = ['메모', '할 일', '질문', '지시', '하이라이트', '코멘트']
 /** 에이전트가 움직이는 기록: 질문은 답하고, 지시는 하고 답한다 (10/15). 상태는 대기 · 답함 · 끝냄 */
 export const isAgentKind = (kind: string) => kind === '질문' || kind === '지시'
+/** 앱이 대화 사이에 적은 한 줄(기다림 안내 등)의 이름: 답으로 세지 않는다 */
+const APP_ANSWER_BY = '앱'
+/** 사용자가 쓴 기록에 달린 마지막 글(앱의 안내 줄은 건너뜀)을 쓴 에이전트. 답이 없거나 마지막 글이 사용자의 것이면 undefined */
+export const lastAnsweringAgent = (c: Pick<CommentEntry, 'answers'>): string | undefined => {
+  const last = c.answers.filter((a) => a.by !== APP_ANSWER_BY).at(-1)
+  return last && last.by !== USER_ANSWER_BY ? last.by : undefined
+}
 /**
- * 사용자 차례인 기록 (10/15): 에이전트가 쓴(by) 질문 · 지시가 대기. 사용자가 이어 쓰면 답함이 된다.
- * 사용자가 쓴 질문 · 지시의 대기는 에이전트 차례다.
+ * 닫기 전까지 사용자 차례 (12/1 사용자 결정): 사용자가 쓴 기록의 마지막 글이 에이전트의 답이고 그 뒤로 사용자가 답하지도 닫지도(끝냄) 않았다.
+ * 읽음을 따로 적지 않는다. 화면의 recordsPanelHelpers.ts hasNewAnswer와 같은 규칙
  */
-export const isUserTurnRecord = (c: Pick<CommentEntry, 'kind' | 'by' | 'state'>) => isAgentKind(c.kind) && Boolean(c.by) && c.state === '대기'
+export const hasNewAnswer = (c: Pick<CommentEntry, 'by' | 'state' | 'answers'>) => !c.by && c.state !== '끝냄' && lastAnsweringAgent(c) !== undefined
+/**
+ * 사용자 차례인 기록: 에이전트가 쓴(by) 질문 · 지시가 대기(10/15. 사용자가 이어 쓰면 답함이 된다), 또는 사용자가 쓴 질문 · 지시에
+ * 에이전트가 답했고 아직 답하지도 닫지도 않은 것(12/1 hasNewAnswer). 사용자가 쓴 질문 · 지시의 대기는 에이전트 차례다.
+ */
+export const isUserTurnRecord = (c: Pick<CommentEntry, 'kind' | 'by' | 'state' | 'answers'>) => isAgentKind(c.kind) && (c.by ? c.state === '대기' : hasNewAnswer(c))
 
 // 응답 모양은 API 계약(@rw/core/contract/comments)에 있다
 

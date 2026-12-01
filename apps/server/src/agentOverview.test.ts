@@ -2,6 +2,7 @@
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { generateOverview, overviewRow } from './agentOverview.js'
+import { isUserTurnRecord, lastAnsweringAgent } from './comments.js'
 import { app, R, repo, useSampleApp } from './testkit.js'
 import { Workbench } from './workbench.js'
 
@@ -9,6 +10,46 @@ useSampleApp()
 const rid = R.split('/').pop()!
 
 describe('agent overview', () => {
+  it('내가 쓴 질문에 에이전트가 답하면 답하거나 닫기 전까지 사용자 차례다 (12/1 닫기 전까지 점)', async () => {
+    const count = async () => ((await app.inject({ method: 'GET', url: '/api/research-issues' })).json() as { records: Record<string, number> }).records[rid] ?? 0
+    const turnOf = async (id: string) => ((await app.inject({ method: 'GET', url: '/api/record-turns' })).json() as { turns: { rid: string; id: string; by: string }[] }).turns.find((x) => x.rid === rid && x.id === id)
+    const before = await count()
+    const ask = async (text: string) => ((await app.inject({ method: 'POST', url: `${R}/comments/project`, payload: { kind: '질문', title: '프로젝트', text } })).json() as { entry: { id: string } }).entry.id
+    const id = await ask('내가 묻는 것')
+    // 답이 없으면 에이전트 차례
+    expect(await count()).toBe(before)
+    expect(await turnOf(id)).toBeUndefined()
+    // 에이전트가 답하면 사용자 차례: 알림 종의 by는 답한 에이전트 (계약은 by: string 그대로)
+    await app.inject({ method: 'POST', url: `${R}/comments/project/${id}/answers`, payload: { by: 'codex', body: '답입니다' } })
+    expect(await count()).toBe(before + 1)
+    expect((await turnOf(id))?.by).toBe('codex')
+    // 내가 이어 쓰면 다시 에이전트 차례
+    await app.inject({ method: 'POST', url: `${R}/comments/project/${id}/reply`, payload: { text: '더 묻습니다' } })
+    expect(await count()).toBe(before)
+    expect(await turnOf(id)).toBeUndefined()
+    // 다시 답하면 사용자 차례, 닫으면 사라진다
+    await app.inject({ method: 'POST', url: `${R}/comments/project/${id}/answers`, payload: { by: 'claude', body: '둘째 답' } })
+    expect((await turnOf(id))?.by).toBe('claude')
+    const file = (await app.inject({ method: 'GET', url: `${R}/comments/project` })).json() as { hash: string }
+    const closed = await app.inject({ method: 'PATCH', url: `${R}/comments/project/${id}`, payload: { state: '끝냄', baseHash: file.hash } })
+    expect(closed.statusCode).toBe(200)
+    expect(await count()).toBe(before)
+    expect(await turnOf(id)).toBeUndefined()
+  })
+
+  it('차례 규칙: 에이전트가 물은 것은 대기일 때, 내가 쓴 것은 마지막 글이 에이전트의 답일 때', () => {
+    const said = (by: string) => ({ by, at: '2026-10-14 10:40', body: '글' })
+    expect(isUserTurnRecord({ kind: '질문', by: 'claude', state: '대기', answers: [] })).toBe(true)
+    expect(isUserTurnRecord({ kind: '질문', by: 'claude', state: '답함', answers: [said('사용자')] })).toBe(false)
+    expect(isUserTurnRecord({ kind: '질문', state: '대기', answers: [] })).toBe(false)
+    expect(isUserTurnRecord({ kind: '질문', state: '답함', answers: [said('claude'), said('앱')] })).toBe(true)
+    expect(isUserTurnRecord({ kind: '지시', state: '대기', answers: [said('claude'), said('사용자')] })).toBe(false)
+    expect(isUserTurnRecord({ kind: '질문', state: '끝냄', answers: [said('claude')] })).toBe(false)
+    expect(isUserTurnRecord({ kind: '메모', state: null, answers: [said('claude')] })).toBe(false)
+    expect(lastAnsweringAgent({ answers: [said('codex'), said('앱')] })).toBe('codex')
+    expect(lastAnsweringAgent({ answers: [said('codex'), said('사용자')] })).toBeUndefined()
+  })
+
   it('counts the user\'s turn exactly like Home and lists the agent\'s turn', async () => {
     await app.inject({ method: 'POST', url: `${R}/comments/project`, payload: { kind: '질문', title: '프로젝트', text: '답을 기다리는 질문' } })
     await app.inject({ method: 'POST', url: `${R}/comments/project`, payload: { kind: '질문', title: '프로젝트', text: '에이전트가 사용자에게 묻는 것', by: 'claude' } })
