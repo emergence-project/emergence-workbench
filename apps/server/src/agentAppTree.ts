@@ -1,0 +1,36 @@
+/**
+ * 중앙의 명령이 도는 앱의 폴더(앱 폴더)의 작업 트리 · 체크아웃한 가지를 바꾸는가 (12/1 중앙 판정 점검).
+ * 그런 git 과 그것이 도는 폴더는 core 가 글에서 찾고(chat-tree.ts 의 treeGits), 여기서는 그 폴더가 앱 폴더(나 그 안)인지를 실제 경로로 본다.
+ * 중앙이 어느 폴더에서 시작했든 본다: 작업 폴더를 나눈 컴퓨터(workFolder.ts)에서 `git -C <앱 폴더> checkout …` · `cd <앱 폴더> && git pull` 도 같다.
+ * 폴더를 글로 알 수 없으면(변수 · 치환 · cd - · pushd · GIT_DIR …) 앱 폴더일 수 있다고 본다. cd 의 차례는 따지지 않는다:
+ * 줄 안의 cd 가 가는 곳 어디서든 그 git 이 돌 수 있다고 본다 (다른 저장소에서 돌리려면 git -C <폴더> 로 적는다).
+ */
+import os from 'node:os'
+import path from 'node:path'
+import { treeGits } from '@rw/core'
+import { realPlace } from './agentPlaces.js'
+import { isInside } from './fsutil.js'
+
+/** ~ · ~/x 를 홈으로 */
+const home = (p: string) => p.replace(/^~(?=\/|$)/, os.homedir())
+
+/**
+ * cmd 가 appRoot 의 작업 트리 · 가지를 바꾸는 git(gh)을 돌리면 그 하위 명령 이름, 아니면 undefined. cwd = 명령이 시작하는 폴더.
+ * neverBypass(cmd) 가 걸리지 않는 줄에만 쓴다 (걸리는 줄은 treeGits 가 다 읽지 못한다)
+ */
+export function appTreeGit(appRoot: string, cwd: string, cmd: string): string | undefined {
+  const seen = treeGits(cmd)
+  if (!seen.gits.length) return undefined
+  if (seen.lost) return seen.gits[0]!.sub
+  const roots = [...new Set([path.resolve(appRoot), realPlace(path.resolve(appRoot)) ?? path.resolve(appRoot)])]
+  // 글자로 푼 자리와 링크를 따라간 자리 어느 쪽이든 앱 폴더 안이면 안이다. 끊긴 링크(어디인지 모름)도 안으로 본다
+  const inApp = (abs: string) => { const at = realPlace(abs); return !at || roots.some((r) => isInside(r, path.resolve(abs)) || isInside(r, at)) }
+  // 그 git 이 돌 수 있는 폴더: 시작 폴더와, 줄 안의 cd 로 갈 수 있는 곳 (상대 경로는 앞의 어느 곳에서든)
+  let starts = [path.resolve(cwd)]
+  for (const to of seen.cds) starts = [...new Set([...starts, ...starts.map((s) => path.resolve(s, home(to)))])]
+  const hit = seen.gits.find((g) => g.unknown || starts.some((s) => {
+    const at = g.at.reduce((dir, c) => path.resolve(dir, home(c)), s)
+    return inApp(at) || g.also.some((d) => inApp(path.resolve(at, home(d))))
+  }))
+  return hit?.sub
+}

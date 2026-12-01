@@ -136,8 +136,8 @@ export interface AgentChatsDeps {
   limit: number
   /** 상한 안에서 하나 더 시작해도 되는가 (남은 메모리, chatRoom. live = 일하는 수, fresh = 그 가운데 막 시작한 수). 없으면 상한까지 */
   room?: (live: number, fresh: number) => boolean
-  /** 프로젝트의 저장소와 이름 */
-  project: (rid: string) => { repo: string; title: string }
+  /** 프로젝트의 저장소와 이름. appRoot = 도는 앱의 저장소 폴더 (중앙 대화에만, 앱 저장소가 있는 컴퓨터에서만: 판정이 그 폴더를 바꾸는 git 을 막는다) */
+  project: (rid: string) => { repo: string; title: string; appRoot?: string }
   /** 묻지 않고 읽는 폴더 (공용 라이브러리 · 등록한 다른 프로젝트) */
   readable: () => string[]
   /** 에이전트가 처음부터 함께 보는 폴더 (공용 라이브러리) */

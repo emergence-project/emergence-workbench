@@ -1,0 +1,62 @@
+/**
+ * 중앙 대화에 주는 git · gh 안내 한 표 (12/1 중앙 판정 점검: 안내문은 checkout · merge · pull · stash · restore 를 「막힌다」고 적었는데
+ * 판정은 사용자에게 물었다. 허락하면 실사용 앱의 파일이 바뀐다). 안내문 두 곳(중앙의 첫 안내 centralBrief.ts, 막힌 도구에 돌려주는 말 agentPolicy.ts)의
+ * git 부분은 이 표에서 만든다. 줄마다 그 줄이 말하는 판정(verdict)과 보기 명령을 함께 적고, 시험(centralGuide.test.ts)이 보기를 실제 판정에 넣어
+ * 표와 판정이 어긋나면 실패한다. 작업 트리를 바꾸는 하위 명령 목록은 판정이 쓰는 목록(core 의 TREE_GIT · TREE_GH) 그대로다.
+ * 이 표는 안내일 뿐 판정이 아니다: 막는 것은 agentPolicy.ts 와 core 의 chat-*.ts 가 한다
+ */
+import { TREE_GH, TREE_GIT } from '@rw/core'
+
+export interface GitGuideRow {
+  /** 이 줄의 명령을 판정이 어떻게 하는가: allow 묻지 않고 돌림 · ask 사용자에게 물음 · deny 허락으로도 풀지 않음 */
+  verdict: 'allow' | 'ask' | 'deny'
+  /** 중앙에게 주는 말 */
+  en: string
+  /** 이 줄에 드는 명령의 보기 (앱 폴더에서 돌릴 때의 판정이 verdict 와 같아야 한다) */
+  examples: string[]
+}
+
+/** 하위 명령마다 작업 트리를 바꾸는 꼴의 보기 (그냥 `git <하위 명령> x` 로는 읽기만 하는 것들만 따로) */
+const TREE_FORM: Record<string, string> = { stash: 'git stash', submodule: 'git submodule update', bisect: 'git bisect start', 'sparse-checkout': 'git sparse-checkout set x', 'symbolic-ref': 'git symbolic-ref HEAD refs/heads/x', pull: 'git pull', clean: 'git clean -fd' }
+export const treeExample = (sub: string): string => TREE_FORM[sub] ?? `git ${sub} x`
+
+export const CENTRAL_GIT: readonly GitGuideRow[] = [
+  {
+    verdict: 'allow',
+    en: 'Git and gh changes also run directly: git add/commit -m/branch/fetch/tag, git push <remote> <branch> (name the branch; not main), gh pr create/edit/ready, gh pr merge --squash.',
+    examples: ['git add -A', 'git commit -m x', 'git branch x', 'git fetch origin', 'git tag v1', 'git push origin fix', 'git push -u origin claude/x', 'gh pr create --title t --body b', 'gh pr edit 3 --title t', 'gh pr ready 3', 'gh pr merge 3 --squash'],
+  },
+  {
+    verdict: 'ask',
+    en: 'Pushing straight to main (or a push that names no branch), gh pr comment, and deleting a branch other than main (git branch -D, git push <remote> --delete) ask the user first.',
+    examples: ['git push origin main', 'git push origin HEAD:main', 'git push', 'gh pr comment 3 --body ok', 'git branch -D old', 'git push origin --delete old'],
+  },
+  {
+    verdict: 'deny',
+    en: `Refused even with the user's permission: force pushes, git reset --hard, deleting main, and anything that changes the work tree or the checked-out branch of the running app's folder (git ${TREE_GIT.join(', ')}; gh ${TREE_GH.join(', gh ')}) from wherever you run it (your own folder, git -C <dir>, cd <dir> && …, or a folder the text does not name), because the app is served from that folder and updates itself there.`,
+    examples: ['git push --force origin x', 'git push origin +x', 'git reset --hard', 'git branch -D main', 'git push origin --delete main', ...TREE_GIT.map(treeExample), 'gh pr checkout 3', 'gh repo sync', 'gh pr merge 3 --squash --delete-branch'],
+  },
+]
+
+/** 안내문에 넣는 git 부분 (표의 줄을 차례로) */
+export const centralGitGuide = (): string => CENTRAL_GIT.map((r) => r.en).join(' ')
+/** 허락으로도 풀지 않는 줄만 (중앙의 첫 안내) */
+export const centralGitRefused = (): string => CENTRAL_GIT.filter((r) => r.verdict === 'deny').map((r) => r.en).join(' ')
+
+/**
+ * 중앙의 폴더 (12/1, 이슈 #880 「실사용 앱을 작업 폴더와 분리」): 중앙은 앱 폴더에서 시작하거나, 이 컴퓨터에 작업 폴더를 적었으면 거기서 시작한다(workFolder.ts).
+ * 어느 쪽이든 중앙은 그 폴더의 파일을 고치지 않는다
+ */
+export const CENTRAL_FOLDER = 'Your own folder is the running app\'s folder or, on a computer where the user set one, a separate work folder (a development checkout of the app): either way you do not change files in it.'
+
+/** 중앙이 쓰지 못하는 도구 · 명령에 돌려주는 말 (agentPolicy.ts 의 judgeCentral) */
+export const centralDenied = (mcp: string): string =>
+  `You are the central conversation: you read and orchestrate. Commands that only look at state run directly (ls, cat, grep, find (with -exec only for these read commands), which, ps, sysctl -n, vm_stat, top -l 1, git log/status/diff/show, git -C <dir> remote get-url, gh pr view/checks, gh run view --log, gh repo list/view, gh api GET without -f/-F unless -X GET, npm ls, python3 -I -c with read-only code that takes file names from sys.argv, python3 -I -m json.tool <file>), joined with |, && or ; and inside for … in …; do …; done loops over literal words or globs, without writing redirects (> file), heredocs, env-variable prefixes or command-running programs (xargs, sh -c, awk, sed). ${centralGitGuide()} ${CENTRAL_FOLDER} To change or run anything else, open a sub-conversation with ${mcp}chat_open (role app, project or feedback) or send to an existing one with ${mcp}chat_send.`
+
+/** 파일 쓰기를 막으며 돌려주는 말 (11/24: 파일 쓰기는 허락으로도 풀지 않는다) */
+export const centralNoWrites = (mcp: string): string =>
+  `Writing files (redirects, heredocs into files, cp/mv/tee, sed -i, scripts that write) is not available to the central conversation, not even with the user's permission, whichever folder you run in (the running app's folder or the user's work folder). Do not try another form of the same write and do not probe the guard. Open a sub-conversation with ${mcp}chat_open (role app for app code, project for research files) or send the work to an existing one with ${mcp}chat_send. Files under /tmp are fine for your own scratch notes.`
+
+/** 앱 폴더의 작업 트리 · 가지를 바꾸는 git 을 막으며 돌려주는 말 (12/1) */
+export const appTreeDenied = (sub: string, appRoot: string, mcp: string): string =>
+  `This command (${sub}) would change the work tree or the checked-out branch of the running app's folder (${appRoot}), or the text does not say which folder it runs in. It never runs from the central conversation, even with the user's permission: the app is served from that folder and updates itself there. Do not try it another way. For another repository, name it as a literal path with git -C <dir>; to change the app, open a sub-conversation with ${mcp}chat_open (role app).`
