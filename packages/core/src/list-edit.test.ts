@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bulletOnSpace, bulletsToMarkdown, listKey } from './list-edit.js'
+import { bulletOnSpace, bulletsToMarkdown, listKey, markdownToBullets } from './list-edit.js'
 
 /** "|"를 커서 자리로 쓴다 */
 const at = (s: string) => ({ value: s.replace('|', ''), pos: s.indexOf('|') })
@@ -53,5 +53,10 @@ describe('대화 입력란의 글머리 (11/30 피드백 「- 를 치면 글머�
   })
   it('보낼 때 • 를 마크다운 - 로 (들여쓰기 그대로, 글 가운데 • 는 그대로)', () => {
     expect(bulletsToMarkdown('• a\n  • b\n가 • 나')).toBe('- a\n  - b\n가 • 나')
+  })
+  it('입력란에 넣을 때 마크다운 - 를 • 로 (* · 번호 · 글 가운데 - 는 그대로, 되돌리면 같은 글)', () => {
+    const md = '머리\n- a\n  - b\n* c\n1. d\n가 - 나\n-2는 음수'
+    expect(markdownToBullets(md)).toBe('머리\n• a\n  • b\n* c\n1. d\n가 - 나\n-2는 음수')
+    expect(bulletsToMarkdown(markdownToBullets(md))).toBe(md)
   })
 })
