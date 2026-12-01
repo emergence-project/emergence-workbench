@@ -16,4 +16,6 @@ export const devicesApi = {
   update: (name: string) => req(`/api/devices/${enc(name)}/update`, send('POST', {})).then((r) => json<Devices>(r)),
   /** 걸어 둔 로그아웃 취소 */
   cancelLogout: (name: string) => req(`/api/devices/${enc(name)}/logout`, { method: 'DELETE' }).then((r) => json<Devices>(r)),
+  /** 다른 기기의 계정 하나 빼기 (12/2): 그 컴퓨터가 다음에 서버에 알릴 때 받아 뺀다. 서버 컴퓨터면 바로 */
+  removeAccount: (name: string, kind: 'claude' | 'codex', id: string) => req(`/api/devices/${enc(name)}/accounts/${kind}/${enc(id)}`, { method: 'DELETE' }).then((r) => json<Devices>(r)),
 }

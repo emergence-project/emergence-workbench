@@ -4,7 +4,7 @@ import * as C from '@rw/core/contract/claudeAccounts'
 import type { ClaudeAccounts } from '../claudeAccounts.js'
 import type { AgentRunner } from '../agentRun.js'
 import { knownOnly, parseBody, replies } from '../contract.js'
-import { setDeviceAccounts, setDeviceLogout } from '../devices.js'
+import { setDeviceAccounts, setDeviceLogout, setDeviceRemove } from '../devices.js'
 import { DEVICE_KEY_HEADER, type ServerConfig } from '../deviceServer.js'
 import { ServerRefused, askServer, serverName } from '../serverRelay.js'
 import { WorkbenchError } from '../workbench.js'
@@ -42,9 +42,11 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
   /** 계정 목록 · 대화 종류별 계정을 바꾼 뒤: 고르지 않은 쉬는 대화가 따라간다 (도는 차례는 다음 차례부터) */
   const fit = (s: C.ClaudeAccounts): C.ClaudeAccounts => { chats?.sync(); return shown(s) }
   // 서버 › 기기에 올릴 로그인한 계정 (이름 · 요금제만, devices.ts)
-  if (!sample) setDeviceAccounts(accounts.kind, () => accounts.state().accounts.filter((a) => a.login).map((a) => ({ kind: accounts.kind, ...(a.id !== C.DEFAULT_ACCOUNT && { name: a.name }), ...(a.plan && { plan: a.plan }), ...(a.limits && { limits: a.limits }) })))
+  if (!sample) setDeviceAccounts(accounts.kind, () => accounts.state().accounts.filter((a) => a.login).map((a) => ({ kind: accounts.kind, ...(a.id !== C.DEFAULT_ACCOUNT && { name: a.name, id: a.id }), ...(a.plan && { plan: a.plan }), ...(a.limits && { limits: a.limits }) })))
   // 기기 로그아웃: 더한 계정을 뺀다 (기본 계정은 이 컴퓨터의 Claude Code · Codex 로그인이라 둔다)
   if (!sample) setDeviceLogout(accounts.kind, () => { for (const a of accounts.state().accounts) if (a.id !== C.DEFAULT_ACCOUNT) accounts.remove(a.id); chats?.sync() })
+  // 다른 기기에서 건 계정 빼기 (12/2): 그 계정만. 없는 계정 · 기본 로그인은 그대로
+  if (!sample) setDeviceRemove(accounts.kind, (id) => { if (id !== C.DEFAULT_ACCOUNT && accounts.state().accounts.some((a) => a.id === id)) { accounts.remove(id); chats?.sync() } })
   const base = accounts.kind === 'codex' ? '/api/codex-accounts' : '/api/claude-accounts'
   /** 서버의 목록을 읽을 곳 (없으면 이 컴퓨터의 목록) */
   const remoteFor = (req: FastifyRequest): ServerConfig | null =>

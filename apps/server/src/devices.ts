@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import YAML from 'yaml'
-import type { Device, DeviceAccount } from '@rw/core/contract/devices'
+import type { Device, DeviceAccount, DeviceAccountRef } from '@rw/core/contract/devices'
 
 export type { DeviceRecord } from '@rw/core/contract/devices'
 import type { DeviceRecord } from '@rw/core/contract/devices'
@@ -20,6 +20,12 @@ export async function logoutDevice(): Promise<string[]> {
   const done: string[] = []
   for (const [k, fn] of logouts) { try { await fn(); done.push(k) } catch { /* 하나가 실패해도 나머지는 */ } }
   return done
+}
+/** 계정 하나 빼기 (12/2 「다른 기기 계정 빼기」): 다른 기기에서 건 것을 서버 알림의 답으로 받으면 부른다. 이 컴퓨터에 그 계정이 없으면 아무 일도 없다 */
+const removers = new Map<DeviceAccountRef['kind'], (id: string) => void>()
+export function setDeviceRemove(kind: DeviceAccountRef['kind'], fn: (id: string) => void): void { removers.set(kind, fn) }
+export function removeDeviceAccounts(refs: DeviceAccountRef[]): void {
+  for (const r of refs) { try { removers.get(r.kind)?.(r.id) } catch { /* 하나가 실패해도 나머지는. 남은 계정은 서버가 다음 답에 다시 보낸다 */ } }
 }
 const ORDER: DeviceAccount['kind'][] = ['github', 'claude', 'codex', 'google']
 export function deviceAccounts(): DeviceAccount[] {
@@ -85,8 +91,8 @@ function parseDevice(file: string, name?: string): DeviceRecord | null {
     const x = a && typeof a === 'object' ? Object.fromEntries(Object.entries(a)) : {}
     const kind = ORDER.find((k) => k === x.kind)
     if (!kind) return []
-    const n = str(x.name), p = str(x.plan)
-    return [{ kind, ...(n && { name: n }), ...(p && { plan: p }) }]
+    const n = str(x.name), p = str(x.plan), id = str(x.id)
+    return [{ kind, ...(n && { name: n }), ...(id && id.length <= 100 && { id }), ...(p && { plan: p }) }]
   })
   const l = str(o.label), ver = str(o.version), s = str(o.os)
   return { name: nm, ...(l && { label: l }), seen, ...(ver && { version: ver }), ...(s && { os: s }), accounts }

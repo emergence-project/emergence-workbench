@@ -261,6 +261,8 @@ export const DEFAULT_SCREENS = [
   ['settings-account-add', '#/settings/agents/accounts', '계정 추가 창', '계정 추가'],
   // 다른 기기의 줄 (12/1 「기기별 계정을 모아 보는 한 쪽」): 같은 표 아래쪽
   ['settings-device-accounts', '#/settings/agents/accounts', '다른 기기의 계정'],
+  // 다른 기기 계정 빼기 (12/2): 맥북의 더한 계정 휴지통 → 확인 창 (언제 빠지는지 · 무엇이 남는지)
+  ['settings-device-account-remove', '#/settings/agents/accounts', '확인 창', '다른 기기 계정 제거'],
   // 계정과 기기관리 › API 키 (옛 질문 답변용 키, 부위 이름은 그대로): 맨 위 「질문에 답할 AI」, 키 넣기는 창
   ['settings-ai-keys', '#/settings/agents/accounts', 'AI API 키'],
   ['settings-ai-key-dialog', '#/settings/agents/accounts', 'AI 키 넣기 창', ['[data-ui="Gemini API 키 줄"] [data-ui="키 넣기"]']],
