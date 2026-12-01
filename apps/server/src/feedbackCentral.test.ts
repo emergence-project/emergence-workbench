@@ -9,7 +9,10 @@ import { bundleFeedback } from './feedbackBundle.js'
 import { confirmedKeys, shareableDays, withoutUnconfirmed } from './feedbackHeld.js'
 import { relayStatus, sendToRelay } from './feedbackRelay.js'
 
-// 중앙 대화가 사용자의 말로 남긴 피드백 (11/30 사용자 결정): 서버만 「남긴 이: 중앙 대화」를 적고, 사용자 확인으로 시작하고, 확인 전에는 관리자에게 보내지 않는다
+// 중앙 대화가 사용자의 말로 남긴 피드백 (11/30 사용자 결정): 서버만 「남긴 이: 중앙 대화」를 적고, 사용자 확인으로 시작하고, 확인 전에는 관리자에게 보내지 않는다.
+// 12/1부터 중앙의 feedback_add는 카드를 열 뿐 파일에 쓰지 않는다(agentFeedbackCard.test.ts). 여기는 그 전에 남아 확인을 기다리는 옛 항목이 전처럼 움직이는지 본다:
+// 옛 항목은 서버의 쓰는 함수(appendFeedback의 by)로 만든다
+const leftByCentral = (dir: string, kind: '수정' | '질문' | '제안', target: string, text: string) => appendFeedback(dir, { kind, target, text }, new Date(), 'central')
 const tmp: string[] = []
 const mk = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'fbc-')); tmp.push(d); return d }
 afterEach(() => { for (const d of tmp.splice(0)) fs.rmSync(d, { recursive: true, force: true }) })
@@ -24,10 +27,10 @@ describe('중앙 대화가 남긴 피드백', () => {
     expect(plain.statusCode).toBe(200)
     expect(plain.json().entry.by).toBeUndefined()
     // 중앙 전용 길
-    const central = await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { kind: '질문', target: '계정', text: '한도가 왜 비어 있나요?' } })
-    expect(central.statusCode).toBe(200)
-    expect(central.json().entry).toMatchObject({ by: 'central', text: '한도가 왜 비어 있나요?' })
+    expect(leftByCentral(dir, '질문', '계정', '한도가 왜 비어 있나요?')).toMatchObject({ by: 'central', text: '한도가 왜 비어 있나요?' })
+    // 중앙의 길은 옛 유형을 받지 않고, 받는 유형도 파일에 쓰지 않는다 (카드를 열 중앙 대화가 없으면 409)
     expect((await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { kind: '버그', target: 'x', text: 'y' } })).statusCode).toBe(400)
+    expect((await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { kind: '질문', target: 'x', text: 'y' } })).statusCode).toBe(409)
     const md = dayFile(dir)
     expect(md).toContain('\\- 남긴 이: 중앙 대화\n글')
     expect(md.match(/^- 남긴 이: 중앙 대화$/gm)).toHaveLength(1)
@@ -44,7 +47,7 @@ describe('중앙 대화가 남긴 피드백', () => {
   it('사용자 차례(확인 필요)로 시작하고, 진행하면 유형대로 처리할 새 항목, 중단하면 끝', async () => {
     const dir = mk()
     const app = buildApp({ configDir: mk(), feedbackDir: dir })
-    await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { kind: '수정', target: '홈', text: '제목을 줄여 줘' } })
+    leftByCentral(dir, '수정', '홈', '제목을 줄여 줘')
     const item = () => listAllFeedback(dir)[0]!
     expect(item().status).toMatchObject({ state: '확인 필요', ask: CENTRAL_ASK })
     expect(feedbackBucket(item())).toBe('확인 필요')
@@ -74,7 +77,7 @@ describe('중앙 대화가 남긴 피드백', () => {
     const app = buildApp({ configDir: mk(), feedbackDir: dir })
     {
       await app.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '질문', target: '노트', text: '사용자가 직접' } })
-      await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { kind: '수정', target: '홈', text: '중앙이 옮긴 글' } })
+      leftByCentral(dir, '수정', '홈', '중앙이 옮긴 글')
       const days = () => Object.values(bundleFeedback(dir, '나').days).join('\n')
       expect(days()).toContain('사용자가 직접')
       expect(days()).not.toContain('중앙이 옮긴 글')
@@ -135,7 +138,7 @@ describe('중앙 대화가 남긴 피드백', () => {
   it('진행으로 확인하기 전에는 논의 · 중단 뒤에도 반려를 받지 않고, 에이전트는 논의에 답하는 것만 적는다', async () => {
     const dir = mk()
     const app = buildApp({ configDir: mk(), feedbackDir: dir })
-    const add = async (target: string) => (await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { kind: '제안', target, text: `${target} 글` } })).json().entry
+    const add = async (target: string) => leftByCentral(dir, '제안', target, `${target} 글`)
     await add('홈')
     await add('노트')
     const key = (target: string) => listAllFeedback(dir).find((e) => e.target === target)!.key

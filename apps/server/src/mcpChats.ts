@@ -153,22 +153,22 @@ export function registerChatTools(server: McpServer, o: {
       inputSchema: { key: z.string().describe('Feedback key as feedback_turns shows it (date time target, e.g. "2026-11-30 02:19 계정")') },
       annotations: ro,
     }, async ({ key }) => call(`/api/feedback/item?key=${encodeURIComponent(key)}`, (b: { entry: unknown }) => b.entry))
-    // 11/30 사용자 결정 (나, 검토자의 설계): 중앙 전용 길(POST /api/agent-central/feedback/add)로 남기면 서버가 원문에 「남긴 이: 중앙 대화」를 적고,
-    // 항목은 사용자 확인(확인 필요)으로 시작한다. 진행해야 에이전트 차례 · 관리자에게 보내기에 든다 (docs/feedback/README.md 3 · 6절)
+    // 12/1 사용자 결정 「올리기 전에 그 대화에서 카드로 묻기」: 이 도구는 피드백 파일에 쓰지 않는다. 중앙 대화에 카드를 열고, 사용자가 카드에서
+    // 올리기 · 수정하기 · 올리지 않기로 답한다 (agentFeedbackCard.ts). 올린 항목에는 서버가 「남긴 이: 중앙 대화」와 사용자의 확인을 함께 적는다
     server.registerTool('feedback_add', {
-      title: 'Leave app feedback',
-      description: `Leave one app feedback item for the user, only when the user asks you to (for example "피드백으로 남겨"). kind is one the user picks on the feedback screen: 수정 (fix it), 질문 (answer only), 제안 (judge, do not build); the old kinds 버그 · 기능 are refused. target = the screen part in the app's own names, outermost first, joined by " › " (e.g. "에이전트 › 대화 입력란"). text = the user's own words, one item per call. The app records that the central conversation left it (the text stays as you wrote it) and starts it on the user's turn: the feedback screen asks the user whether it is what they meant, and only after the user answers Proceed (진행) does a feedback agent handle it by its kind (Stop (중단) closes it). Do not open a feedback sub-conversation for it before that. It goes into the feedback file like one left in feedback mode (no picture).`,
+      title: 'Ask to leave app feedback',
+      description: `Propose one app feedback item, only when the user asks you to (for example "피드백으로 남겨"). This does not file anything: the app shows the user a card in this conversation with the kind, the screen part and the text, and the user answers it (file it · edit it and file · do not file). Only the user's press files it; you cannot answer the card, and you must not file it any other way (no API call, no shell, no sub-conversation). kind is one the user picks on the feedback screen: 수정 (fix it), 질문 (answer only), 제안 (judge, do not build); the old kinds 버그 · 기능 are refused. target = the screen part in the app's own names, outermost first, joined by " › " (e.g. "에이전트 › 대화 입력란"). text = the user's own words, one item per call. Once the user files it, it is an ordinary new item for a feedback agent (the app records that the central conversation left it); your next turn tells you what the user chose.`,
       inputSchema: {
         kind: z.enum(FEEDBACK_PICKABLE_KINDS).describe('수정 · 질문 · 제안 (the old kinds 버그 · 기능 are refused)'),
         target: z.string().min(1).describe('Screen part, outermost first, joined by " › "'),
         text: z.string().min(1).describe('The user\'s own words'),
       },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     }, async (a) => {
       const r = await post('/api/agent-central/feedback/add', a)
       if (!r.ok) return r.error
-      const e = z.object({ entry: z.object({ date: z.string(), time: z.string(), target: z.string(), n: z.number() }) }).parse(r.body).entry
-      return text(`Left feedback \`${e.date} ${e.time} ${e.target}${e.n > 1 ? ` #${e.n}` : ''}\` (${a.kind}), recorded as left by the central conversation. It waits for the user to confirm it on the feedback screen (Proceed or Stop).`)
+      const e = z.object({ card: z.string() }).parse(r.body)
+      return text(`Card ${e.card} is open in this conversation for the user (${a.kind} · ${a.target}). Nothing is filed yet: only the user's answer on the card files it. Do not ask again in text, do not open the same card again, and do not file it another way. Tell the user in one short line that the card waits for their answer.`)
     })
     server.registerTool('chat_open', {
       title: 'Open sub-conversation',

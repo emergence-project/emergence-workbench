@@ -55,6 +55,7 @@ function itemLine(i: ChatItem, last: boolean): string | undefined {
       const what = i.mockup ? `mockup ${i.mockup.options.join('/') || 'go'}` : i.plan ? 'plan' : i.tool
       return `card ${i.id} ${what} ${state}${i.critical && i.critical !== 'none' ? ` [critical: ${i.critical}]` : ''}: ${flat(i.summary, 200)}${i.note ? ` — note: ${flat(i.note, 200)}` : ''}`
     }
+    case 'feedback': return `feedback card ${i.id} (user only) ${i.answer ? (i.answer === 'filed' ? `filed as ${i.key ?? '?'}` : 'not filed') : 'WAITING'}: ${i.fb.kind} · ${flat(i.fb.target, 80)} · ${flat(i.fb.text, 200)}`
     case 'todos': return `todos ${i.todos.filter((x) => x.state === 'completed').length}/${i.todos.length}`
     case 'edit': return `edit ${i.file} +${i.added} −${i.removed}${i.via ? ' (by command)' : ''}`
     case 'blocked': return `blocked ${i.tool}: ${flat(i.reason, 200)}`

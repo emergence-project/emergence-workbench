@@ -282,7 +282,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   })
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/feedback/answer', replies(C.FeedbackAnswered), async (req): Promise<C.FeedbackAnswered> => chats.feedbackAnswer(req.params.id, parseBody(C.FeedbackAnswerBody, req.body)))
 
-  registerAgentCentral(app, chats)
+  registerAgentCentral(app, chats, ctx)
   registerChatOutside(app, chats, { sandbox: ctx.opts.sandbox })
   registerAgentRoom(app, chats)
   // 계정 목록의 한도: 비었거나 오래된 계정만 뒤에서 채우고, 채우면 화면이 목록을 다시 받는다 (11/30)

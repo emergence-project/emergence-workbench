@@ -9,7 +9,7 @@ import { agentTurns, centralUnconfirmed, feedbackBucket, userTurn } from '@rw/co
 import type { AgentRunner, RunEvent } from './agentChats.js'
 import { buildApp } from './app.js'
 import { sampleAppWork } from './appWorktree.js'
-import { addFeedbackComment, listAllFeedback, setFeedbackReview, writeFeedbackAnswer } from './feedback.js'
+import { addFeedbackComment, appendFeedback, listAllFeedback, setFeedbackReview, writeFeedbackAnswer } from './feedback.js'
 import { shareableDays } from './feedbackHeld.js'
 
 const tmp: string[] = []
@@ -41,10 +41,8 @@ function setup(duringShot?: () => Promise<unknown>) {
   const app = buildApp({ configDir: path.join(root, 'config'), agentRunner: runner, agentApp: { ...sampleAppWork(path.join(root, 'wt'), shots), shot: async () => { await duringShot?.(); return Buffer.from('PNG') } }, feedbackDir: dir })
   apps.push(app)
   const item = (target: string) => listAllFeedback(dir).find((e) => e.target === target)!
-  const central = async (target: string, kind = '수정') => {
-    const r = await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { kind, target, text: `${target} 글` } })
-    expect(r.statusCode, r.body).toBe(200)
-  }
+  // 확인 전인 옛 항목 (12/1부터 중앙의 feedback_add는 카드를 열 뿐 쓰지 않는다: agentFeedbackCard.test.ts). 서버의 쓰는 함수로 만든다
+  const central = async (target: string, kind: '수정' | '질문' | '제안' = '수정') => { appendFeedback(dir, { kind, target, text: `${target} 글` }, new Date(), 'central') }
   const mine = async (target: string) => { expect((await app.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '수정', target, text: `${target} 글` } })).statusCode).toBe(200) }
   /** 피드백 화면의 판정 */
   const screen = (target: string, verdict: string | null, note?: string, headers?: Record<string, string>) => {

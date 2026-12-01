@@ -3,12 +3,11 @@ import fs from 'node:fs'
 // 에이전트용 입구(MCP): 도구가 앱 서버 API를 거쳐 읽고, 서버가 꺼져 있으면 쓰지 않고 알린다
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { agentOf, claudeAccount, createMcpServer, INSTRUCTIONS, recordAuthor } from './mcp.js'
 import { app, R, repo, tmp, useSampleApp } from './testkit.js'
 import { buildApp } from './app.js'
 import { isResearchWrite } from './mcpToolKinds.js'
-import { CENTRAL_ASK } from '@rw/core'
 
 useSampleApp()
 
@@ -495,7 +494,7 @@ describe('MCP 입구 (읽기)', () => {
 
 describe('중앙 대화의 피드백 도구 (11/30)', () => {
   it('feedback_read는 한 항목을 잘림 없이 읽고, 새 피드백의 옛 유형은 서버가 400으로 막는다', async () => {
-    const fb = buildApp({ configDir: path.join(tmp, 'config-mcp-fb'), feedbackDir: path.join(tmp, 'feedback-mcp') })
+    const fb = buildApp({ configDir: path.join(tmp, 'config-mcp-fb'), feedbackDir: path.join(tmp, 'feedback-mcp'), agentRunner: async function* () { yield { type: 'session', id: 's1' }; yield { type: 'text', text: 'ok' }; yield { type: 'result', ok: true } } })
     const f = (async (input: string | URL, init?: RequestInit) => {
       const u = new URL(String(input))
       const res = await fb.inject({ method: init?.method === 'POST' ? 'POST' : 'GET', url: u.pathname + u.search, ...(init?.body !== undefined && { payload: String(init.body), headers: { 'content-type': 'application/json' } }) })
@@ -513,12 +512,23 @@ describe('중앙 대화의 피드백 도구 (11/30)', () => {
     const read = JSON.parse(textOf(await c.callTool({ name: 'feedback_read', arguments: { key: key! } })))
     expect(read).toMatchObject({ key, kind: '수정', target: '에이전트 › 대화 입력란', text: long })
     expect((await c.callTool({ name: 'feedback_read', arguments: { key: '2000-01-01 00:00 없음' } })).isError).toBe(true)
-    // feedback_add (11/30 사용자 결정): 수정 · 질문 · 제안만, 서버가 「남긴 이: 중앙 대화」를 적고 사용자 확인으로 시작한다
+    // feedback_add (12/1 사용자 결정): 피드백 파일에 쓰지 않고 중앙 대화에 카드를 연다. 사용자가 카드에서 올리기를 눌러야 적힌다 (agentFeedbackCard.test.ts)
+    const files = () => fs.readdirSync(path.join(tmp, 'feedback-mcp')).filter((x) => x.endsWith('.md')).map((x) => fs.readFileSync(path.join(tmp, 'feedback-mcp', x), 'utf8')).join('\n')
+    const before = files()
+    // 중앙 대화가 없으면 카드를 열 곳이 없다
+    expect((await c.callTool({ name: 'feedback_add', arguments: { kind: '질문', target: '계정', text: '한도가 왜 비어 있나요?' } })).isError).toBe(true)
+    const central = (await fb.inject({ method: 'POST', url: '/api/agent-central/messages', payload: { text: '안녕' } })).json().chat.id as string
+    await vi.waitFor(async () => expect((await fb.inject({ method: 'GET', url: `/api/agent-chats/${central}` })).json().chat.state).toBe('idle'))
     const left = textOf(await c.callTool({ name: 'feedback_add', arguments: { kind: '질문', target: '계정', text: '한도가 왜 비어 있나요?' } }))
-    const leftKey = /`([^`]+)`/.exec(left)?.[1]
-    expect(leftKey).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} 계정$/)
-    const one = JSON.parse(textOf(await c.callTool({ name: 'feedback_read', arguments: { key: leftKey! } })))
-    expect(one).toMatchObject({ kind: '질문', text: '한도가 왜 비어 있나요?', by: 'central', status: { state: '확인 필요', ask: CENTRAL_ASK } })
+    expect(left).toMatch(/^Card [0-9a-f]{12} is open in this conversation for the user \(질문 · 계정\)\. Nothing is filed yet/)
+    const card = (await fb.inject({ method: 'GET', url: `/api/agent-chats/${central}` })).json().chat.items.find((x: { kind: string }) => x.kind === 'feedback')
+    expect(card).toMatchObject({ fb: { kind: '질문', target: '계정', text: '한도가 왜 비어 있나요?' } })
+    expect(card.answer).toBeUndefined()
+    expect(files()).toBe(before)
+    // 이 MCP 입구로 온 요청(x-rw-agent)은 카드에 답하지 못한다: 중앙에게는 답하는 도구가 없고, 길을 직접 불러도 거절된다
+    expect((await fb.inject({ method: 'POST', url: `/api/agent-chats/${central}/feedback-card`, payload: { card: card.id, answer: 'file' }, headers: { 'x-rw-agent': 'claude-code' } })).statusCode).toBe(403)
+    expect(files()).toBe(before)
+    expect((await c.listTools()).tools.map((x) => x.name).filter((n) => /feedback/.test(n)).sort()).toEqual(['feedback_add', 'feedback_read', 'feedback_turns'])
     expect((await c.callTool({ name: 'feedback_add', arguments: { kind: '버그', target: 'x', text: 'y' } })).isError).toBe(true)
     // 판정 표: 연구 쓰기가 아니라 중앙이 부를 수 있다 (고위험 영역: 사용자가 합친다)
     expect(isResearchWrite('feedback_add')).toBe(false)

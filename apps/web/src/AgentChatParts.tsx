@@ -33,7 +33,7 @@ export const STATE_NAME: Record<ChatState, string> = {
 }
 /** 사용자 차례(허락 · 계획 승인 · 에이전트가 물음)는 이름 하나 (11/30 사용자 결정: 무엇을 기다리는지는 목록 줄 아래 「허락: …」 줄이 보인다) */
 export const USER_WAIT = () => t('사용자 대기', 'Waiting for you')
-const WAIT_HEAD: Record<NonNullable<ChatRow['waiting']>['kind'], () => string> = { ask: () => t('허락', 'Approve'), plan: () => t('계획', 'Plan'), mockup: () => t('시안', 'Mockup'), question: () => t('질문', 'Question') }
+const WAIT_HEAD: Record<NonNullable<ChatRow['waiting']>['kind'], () => string> = { ask: () => t('허락', 'Approve'), plan: () => t('계획', 'Plan'), mockup: () => t('시안', 'Mockup'), feedback: () => t('피드백', 'Feedback'), question: () => t('질문', 'Question') }
 /** 기다리는 카드의 첫 줄에 종류 머리를 붙인 한 줄: 「허락: git push …」 · 「계획: …」 · 「질문: …」 */
 export const waitLine = (w: ChatRow['waiting']) => (w ? `${WAIT_HEAD[w.kind]()}: ${w.text}` : '')
 /** 줄 선 대화는 「대기 n번째」 (11/20 시안 1절: 상태 이름 「일하는 중」→「작업 중」 · 「끝남」→「종료」 · 「줄 섬」→「대기」) */

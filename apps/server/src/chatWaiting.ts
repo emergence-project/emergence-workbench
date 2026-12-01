@@ -15,6 +15,12 @@ const firstLine = (s: string) => s.split('\n').map((l) => l.replace(/^\s*(#{1,6}
  * 허락은 명령 · 요약의 첫 줄, 계획은 첫 줄, 물음은 마지막 에이전트 글의 끝 문단(물음이 있는 곳)
  */
 export function waitingOf(items: readonly ChatItem[], { wait, asks }: { wait?: ChatRow['wait']; asks?: boolean }): ChatRow['waiting'] {
+  if (wait === 'feedback') {
+    // 피드백 카드 (12/1): 올리려는 글의 위치와 첫 줄
+    const it = [...items].reverse().find((x) => x.kind === 'feedback' && !x.answer)
+    const text = it?.kind === 'feedback' ? cut(oneLine(`${it.fb.target} · ${firstLine(it.fb.text)}`)) : ''
+    return text ? { kind: 'feedback', text } : undefined
+  }
   if (wait) {
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i]!

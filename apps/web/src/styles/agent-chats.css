@@ -485,3 +485,15 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-mockup-card .ac-mockups { margin-top: 0; flex-wrap: nowrap; overflow-x: auto; }
 .ac-mockup-card .ac-mockup { flex: none; max-width: 240px; }
 .ac-mockup-card .ac-mockup-pic img { max-height: 120px; }
+
+/* 피드백 카드 (12/1): 중앙이 남기려는 피드백을 허락 카드와 같은 모양으로. 유형 태그 · 위치 · 본문, 고치기 칸은 같은 카드 안 */
+.ac-fbcard-meta { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; color: var(--text-2); }
+.ac-fbcard-target { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-fbcard-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+a.ac-fbcard-done { color: inherit; text-decoration: none; }
+a.ac-fbcard-done:hover b { text-decoration: underline; }
+.ac-fbcard-form { display: flex; flex-direction: column; gap: var(--sp-2); }
+.ac-fbcard-field { display: flex; align-items: flex-start; gap: var(--sp-2); min-width: 0; }
+.ac-fbcard-field > span { flex: none; width: 3em; padding-top: var(--sp-1); color: var(--text-2); font-size: var(--fs-xs); }
+.ac-fbcard-field > input, .ac-fbcard-field > textarea { flex: 1; min-width: 0; box-sizing: border-box; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); }
+.ac-fbcard-field > textarea { resize: vertical; }

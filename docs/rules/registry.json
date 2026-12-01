@@ -431,6 +431,7 @@
           "apps/server/src/agentCentral.ts",
           "apps/server/src/agentCentralReview.ts",
           "apps/server/src/agentChatsBase.ts",
+          "apps/server/src/agentFeedbackCard.ts",
           "apps/server/src/agentPrompts.ts",
           "apps/server/src/app.ts",
           "apps/server/src/mcpChats.ts",

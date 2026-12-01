@@ -436,6 +436,49 @@ try {
     await page.goto(new URL(`#/agent/${id}`, base).href)
     assert.equal(await (await open()).inputValue(), '버튼을 왼쪽으로', 'The mockup instruction draft was lost after visiting another screen')
   })
+  // 피드백 카드 (12/1 「올리기 전에 그 대화에서 카드로 묻기」): 「수정하기」로 고치던 글은 다른 화면에 다녀와도 남고, 남아 있는 동안 저절로 하는 새로 고침을 미루며,
+  // 「올리기」는 고친 유형 · 위치 · 본문 그대로 보낸다. 카드를 여는 것만으로는 피드백에 아무것도 생기지 않는다
+  await caseOf('feedback-card-edit-draft-survives-leaving', async (page) => {
+    const count = async () => (await (await api.get('/api/feedback/all')).json()).entries.length
+    const before = await count()
+    const central = (await (await api.post('/api/agent-central/messages', { data: { text: '피드백 카드 사례' } })).json()).chat.id
+    await eventually(async () => (await (await api.get(`/api/agent-chats/${central}`)).json()).chat.state === 'idle', 'The sandbox central conversation did not finish')
+    const card = (await (await api.post('/api/agent-central/feedback/add', { data: { kind: '수정', target: '설정 › 에이전트 › 계정', text: '처음 글' } })).json()).card
+    assert(card, 'The central feedback tool did not open a card')
+    try {
+      assert.equal(await count(), before, 'Opening the card wrote a feedback item before the user answered')
+      const app = await appStatus(page)
+      const first = page.waitForResponse((r) => r.url().includes('/api/app/status'))
+      await page.goto(new URL(`#/agent/${central}`, base).href)
+      await first
+      await page.locator('[data-ui="피드백 수정하기 버튼"]').click()
+      const text = page.locator('[data-ui="피드백 카드 본문"]')
+      await text.fill('고친 글')
+      await page.locator('[data-ui="피드백 카드"]').getByRole('radio', { name: '질문', exact: true }).click()
+      // 다른 화면에 가 있는 동안: 서버가 새 버전으로 다시 켜져도 이 창은 고치던 글 때문에 저절로 새로 고치지 않는다
+      await page.goto(new URL('#/settings', base).href)
+      await page.locator('[data-ui="앱 업데이트"]').waitFor()
+      await app.hide()
+      await app.restart('eeeeeee5')
+      await eventually(async () => !(await app.same()) || await page.locator('[data-ui="새 버전 버튼"]').count() > 0, 'The restarted status was not read')
+      await delay(300)
+      assert.equal(await app.same(), true, 'The window reloaded itself over an edited feedback card')
+      await page.goto(new URL(`#/agent/${central}`, base).href)
+      assert.equal(await text.inputValue(), '고친 글', 'The edited feedback card text was lost after visiting another screen')
+      assert.equal(await page.locator('[data-ui="피드백 카드"]').getByRole('radio', { name: '질문', exact: true }).getAttribute('aria-checked'), 'true', 'The edited kind was lost after visiting another screen')
+      const sent = await catchWrites(page)
+      await page.locator('[data-ui="고친 피드백 올리기"]').click()
+      await eventually(() => sent.some((w) => w.path.endsWith('/feedback-card')), 'Filing the edited card did not call the card route')
+      assert.deepEqual(sent.find((w) => w.path.endsWith('/feedback-card')).body, { card, answer: 'file', edit: { kind: '질문', target: '설정 › 에이전트 › 계정', text: '고친 글' } })
+      // 보내기가 실패했다: 고치던 글과 카드는 그대로 남는다
+      await delay(200)
+      assert.equal(await text.inputValue(), '고친 글', 'The edited text was lost when filing failed')
+      assert.equal(await count(), before, 'A feedback item appeared although the user\'s press never reached the server')
+    } finally {
+      // 뒤 검사(알림 배너)가 답할 카드를 보지 않게 닫아 둔다 (올리지 않기)
+      await api.post(`/api/agent-chats/${central}/feedback-card`, { data: { card, answer: 'drop' } })
+    }
+  })
   await caseOf('ask-say-box-sends-after-korean-composition', async (page) => {
     const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '켐페 확인 계산을 차수 7까지 돌려 줘', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
     await eventually(async () => (await (await api.get(`/api/agent-chats/${id}`)).json()).chat.items.some((x) => x.kind === 'ask' && !x.answer), 'The sandbox conversation did not ask')

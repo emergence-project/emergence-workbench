@@ -543,7 +543,8 @@ export const rowOf = (c: Stored): ChatRow => {
     if (it.kind === 'edit') { added += it.added; removed += it.removed }
   }
   const card = waitCard(c)
-  const shownWait: ChatRow['wait'] = card && (card.mockup ? 'mockup' : card.plan !== undefined ? 'plan' : 'ask')
+  // 답하지 않은 피드백 카드(12/1, agentFeedbackCard.ts)도 사용자 차례다: 차례가 끝난 대화에서도, 보관하기 전까지. 허락 · 계획 · 시안 카드가 있으면 그쪽이 먼저
+  const shownWait: ChatRow['wait'] = card ? (card.mockup ? 'mockup' : card.plan !== undefined ? 'plan' : 'ask') : !c.archived && c.items.some((it) => it.kind === 'feedback' && !it.answer) ? 'feedback' : undefined
   const asks = c.state === 'idle' && !c.tasks && agentAsks(c.items)
   const waiting = shownWait || asks ? waitingOf(c.items, { wait: shownWait, asks }) : undefined
   return {

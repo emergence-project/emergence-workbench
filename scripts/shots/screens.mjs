@@ -167,6 +167,11 @@ export const DEFAULT_SCREENS = [
   ['agent-central-long', '#/agent/{central}', '중앙이 길어짐', '컨텍스트 보기'],
   ['agent-central-more', '#/agent/{central}', '토론 기록 칸 버튼', '사이드바 더 보기'],
   ['agent-central-changes', '#/agent/{central}', '[data-ui="작업 상태"]', '변경사항 칸 버튼'],
+  // 피드백 카드 (12/1 「올리기 전에 그 대화에서 카드로 묻기」): 중앙이 남기려는 피드백을 입력란 위 카드로 묻는 모습, 「수정하기」로 연 고치기 칸, 답한 뒤 접힌 한 줄.
+  // 중앙 대화 응답에 카드를 넣어 찍는다 (shots.mjs: 예제의 피드백 파일 · 알림 종 그림을 바꾸지 않게)
+  ['agent-feedback-card', '#/agent/{central}', '피드백 올리기 버튼'],
+  ['agent-feedback-card-edit', '#/agent/{central}', '피드백 카드 본문', '피드백 수정하기 버튼'],
+  ['agent-feedback-card-done', '#/agent/{central}', '올린 피드백 보기'],
   // 토론 (11/20): 단계 띠 · 이름을 가린 답 A · B · 입장 바꿈 · 정리, 오른쪽 토론 설정 (shots.mjs, {debate})
   ['agent-debate', '#/agent/{debate}', '토론 설정', '이 대화 칸 버튼'],
   ['agent-debate-work', '#/agent/{debate}', '토론 단계 목록', '작업 현황 칸 버튼'],
