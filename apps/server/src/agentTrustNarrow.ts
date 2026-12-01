@@ -1,12 +1,13 @@
 // 설정의 시작 권한을 좁히면 열린 대화도 따라 좁아진다 (12/1 사용자 결정 「설정을 바꾸면 열린 대화는 계정은 따라가고, 시작 권한은 좁아질 때만 따라감」).
-// 계정(claudeAccounts.ts syncAccount)과 같은 때: 쉬는 대화는 설정이 바뀐 즉시, 도는 차례는 다음 차례를 열 때 (도는 차례의 권한은 바꾸지 않는다).
-// - 대상: 그 대화의 권한을 직접 고르지 않은 대화(modeBy kind)만. 직접 고른 대화(pick) · modeBy가 없는 옛 대화 · 중앙 · 판정 대화(modeBy 없음)는 그대로.
-//   계획 승인을 기다리는 대화(답 없는 계획 카드)도 그대로 (승인한 뒤 다음 차례에 맞춘다).
-// - 축마다 낮은 쪽(@rw/core narrowest): write read < notes, mode ask < plan < edit < auto, 자동 허용 읽기 · 실행 · 웹은 꺼짐 < 켜짐.
-//   새 대화의 시작 값(agentStartTrust.ts startOf)과 지금 값을 견주어 더 좁은 축만 낮춘다. 넓어지는 축은 그대로 (절대 넓히지 않는다).
+// 낮추기는 「설정이 좁아졌을 때」에만 건다 (12/1 독립 검토): 설정을 저장할 때 이전 설정 → 새 설정에서 축마다 좁아진 칸만
+// 그 대화에 대기 중인 좁힘(narrowTo)으로 적어 두고, 쉬는 대화는 바로, 도는 대화는 다음 차례를 열 때 그 칸만 적용한다.
+// 설정이 바뀌지 않았으면 아무것도 하지 않는다 (대화 안에서 넓힌 것 · 계획 승인 때 고른 것을 「지금 값 > 설정」으로 되돌리지 않는다).
+// - 대상: 그 대화의 권한을 직접 고르지 않은 대화(modeBy kind)만. 직접 고른 대화(pick, 계획 승인 때 고른 mode 포함) · modeBy가 없는 옛 대화 · 중앙 · 판정 대화는 그대로.
+//   계획 승인을 기다리는 대화(답 없는 계획 카드)는 좁힘을 대기로 두고, 카드가 닫힌 뒤 차례를 열 때 적용한다.
+// - 축: write read < notes, mode ask < plan < edit < auto, 자동 허용 읽기 · 실행 · 웹은 꺼짐 < 켜짐. 적용은 늘 지금 값 이하로만 (절대 넓히지 않는다).
 // - 그 대화에서 사용자가 켠 것은 남긴다: 「늘」 허락(alwaysKeys)은 건드리지 않고, 카드의 「늘」 · 대화의 토글로 켠 자동 허용 칸 · 편집(kept)은 그 축을 낮추지 않는다.
-// 판정(agentPolicy.ts)은 바꾸지 않는다: 대화의 write · mode · auto 값만 낮춘다.
-import { autoCustom, autoOf, convKindOf, narrowest, trustOfPerm, type AgentSettings, type AgentTrust, type KindChat, type StartPerm } from '@rw/core'
+// 판정(agentPolicy.ts)은 바꾸지 않는다: 대화의 write · mode · auto 값만 낮춘다. 낮춘 대화의 열린 세션은 닫는다(옛 write · mode로 도는 차례가 없게, agentChatsRun.ts fitTrust).
+import { autoCustom, autoOf, convKindOf, trustOfPerm, type AgentSettings, type AgentTrust, type KindChat, type StartPerm } from '@rw/core'
 import type { ChatItem, ChatMode } from '@rw/core/contract/agentChats'
 import { startOf } from './agentStartTrust.js'
 import { t } from './i18n.js'
@@ -15,15 +16,25 @@ export const AUTO_CELLS = ['read', 'run', 'web'] as const
 export type AutoCell = (typeof AUTO_CELLS)[number]
 /** 그 대화에서 사용자가 켠 것: 자동 허용 칸, 또는 편집(「늘 편집」이 맡기는 정도를 편집 자동으로) */
 export type KeptCell = AutoCell | 'edit'
+/** 대기 중인 좁힘: 축마다 상한 (write는 읽기만으로, mode는 이 값 이하로, off의 자동 허용 칸은 끔) */
+export interface NarrowTo { write?: 'read'; mode?: ChatMode; off?: AutoCell[] }
+/** 대화가 갖는 칸 (agentChatsBase.ts Stored에 더함) */
+export interface TrustFields {
+  /** 그 대화에서 사용자가 켠 칸 (설정을 좁혀도 낮추지 않는다) */
+  kept?: KeptCell[]
+  /** 대기 중인 좁힘 (설정 저장 때 적고, 쉬는 때 · 차례를 열 때 적용하고 지운다) */
+  narrowTo?: NarrowTo
+  /** 낮췄다는 안내: 에이전트에게 가는 다음 말 앞에 한 번 */
+  trustNote?: string
+}
 
-export interface TrustChat extends KindChat {
+export interface TrustChat extends KindChat, TrustFields {
   agent: string
   write: 'read' | 'notes'
   mode: ChatMode
   auto?: { read?: boolean; run?: boolean; web?: boolean }
   modeBy?: 'pick' | 'kind'
   items: ChatItem[]
-  kept?: KeptCell[]
 }
 
 /** 그 대화에서 사용자가 켠 것을 적어 둔다 (카드의 「늘」 · 대화의 토글) */
@@ -37,6 +48,7 @@ export interface Narrowed { trust: AgentTrust; from: AgentTrust; off?: AutoCell[
 
 const ORDER: readonly ChatMode[] = ['ask', 'plan', 'edit', 'auto']
 const rank = (m: ChatMode) => ORDER.indexOf(m)
+const lower = (a: ChatMode, b: ChatMode): ChatMode => (rank(a) <= rank(b) ? a : b)
 
 /** 답 없는 계획 카드가 있는가 (계획 승인을 기다림) */
 export const planWaiting = (c: Pick<TrustChat, 'items'>): boolean => c.items.some((it) => it.kind === 'ask' && it.plan !== undefined && !it.answer)
@@ -44,11 +56,13 @@ export const planWaiting = (c: Pick<TrustChat, 'items'>): boolean => c.items.som
 /** 지금 값 한 벌 */
 export const permNow = (c: Pick<TrustChat, 'write' | 'mode' | 'auto'>): StartPerm => ({ write: c.write, mode: c.mode, auto: autoOf(c) })
 
-/** 이 대화를 지금 설정으로 새로 연다면 시작할 값. 대상이 아니면 undefined */
+/** 좁힘을 따르는 대화인가 */
+const follows = (c: TrustChat): boolean => c.modeBy === 'kind' && convKindOf(c) !== 'central'
+
+/** 이 대화를 그 설정으로 새로 연다면 시작할 값. 대상이 아니면 undefined */
 export function trustTarget(c: TrustChat, s: AgentSettings): StartPerm | undefined {
-  if (c.modeBy !== 'kind') return undefined
+  if (!follows(c)) return undefined
   const kind = convKindOf(c)
-  if (kind === 'central') return undefined
   const st = startOf({ rid: c.rid, text: '', ...(c.agent === 'claude-code' || c.agent === 'codex' || c.agent === 'gemini' ? { agent: c.agent } : {}) }, kind, s)
   const write = st.write ?? 'notes'
   // 계획은 Claude만 (만들 때와 같게, agentChats.ts create)
@@ -56,13 +70,30 @@ export function trustTarget(c: TrustChat, s: AgentSettings): StartPerm | undefin
   return { write, mode, auto: autoOf({ write, mode, ...(st.auto && { auto: st.auto }) }) }
 }
 
-/** 이 설정으로 낮출 값. 바뀔 것이 없거나 대상이 아니면 undefined. 결과는 축마다 지금 값보다 넓지 않다 */
-export function narrowedPerm(c: TrustChat, s: AgentSettings): StartPerm | undefined {
-  if (planWaiting(c)) return undefined
-  const target = trustTarget(c, s)
-  if (!target) return undefined
+/**
+ * 이번 설정 변경(prev → next) 뒤의 대기 중인 좁힘. 축마다: 이번에 좁아졌으면 새 목표 값을 상한으로 (이미 있던 상한과 낮은 쪽),
+ * 넓어졌으면 이미 있던 상한을 새 목표까지 푼다(대화의 값을 넓히지는 않는다: 상한일 뿐). 따르지 않는 대화면 지운다(undefined)
+ */
+export function pendingAfter(c: TrustChat, prev: AgentSettings, next: AgentSettings): NarrowTo | undefined {
+  const a = trustTarget(c, prev), b = trustTarget(c, next)
+  if (!a || !b) return undefined
+  const was = c.narrowTo ?? {}
+  const out: NarrowTo = {}
+  if (b.write === 'read' && (a.write === 'notes' || was.write === 'read')) out.write = 'read'
+  if (rank(b.mode) < rank(a.mode)) out.mode = was.mode ? lower(was.mode, b.mode) : b.mode
+  else if (was.mode && rank(b.mode) <= rank(was.mode)) out.mode = was.mode
+  else if (was.mode && b.mode !== 'auto') out.mode = b.mode // 넓어진 만큼 상한을 푼다 (자동이면 상한 없음)
+  const off = AUTO_CELLS.filter((k) => !b.auto[k] && (a.auto[k] || was.off?.includes(k)))
+  if (off.length) out.off = off
+  return out.write || out.mode || out.off ? out : undefined
+}
+
+/** 대기 중인 좁힘을 적용하면 될 값. 바뀔 것이 없으면 undefined. 결과는 축마다 지금 값보다 넓지 않다 */
+export function preview(c: TrustChat, to: NarrowTo | undefined = c.narrowTo): StartPerm | undefined {
+  if (!to || !follows(c)) return undefined
   const now = permNow(c)
-  const next = narrowest(now, target)
+  const next: StartPerm = { write: to.write ?? now.write, mode: to.mode ? lower(to.mode, now.mode) : now.mode, auto: { ...now.auto } }
+  for (const k of to.off ?? []) next.auto[k] = false
   // 읽기만 대화에는 계획이 없다(승인할 것이 없음), Codex · Gemini에도 없다: 더 좁은 묻기로
   if (next.mode === 'plan' && (next.write === 'read' || c.agent !== 'claude-code')) next.mode = 'ask'
   // 그 대화에서 사용자가 켠 것은 낮추지 않는다 (지금 값 그대로: 넓히지는 않는다)
@@ -79,9 +110,14 @@ export function narrowerSomewhere(a: StartPerm, b: StartPerm): boolean {
   return (a.write === 'read' && b.write === 'notes') || rank(a.mode) < rank(b.mode) || AUTO_CELLS.some((k) => !a.auto[k] && b.auto[k])
 }
 
-/** 대화의 값을 낮춘다 (쉬는 대화 · 차례를 여는 때에만 부른다). 바뀌었으면 무엇이 바뀌었는지 */
-export function narrowChat(c: TrustChat, s: AgentSettings): Narrowed | undefined {
-  const next = narrowedPerm(c, s)
+/**
+ * 대기 중인 좁힘을 적용한다 (쉬는 대화 · 차례를 여는 때에만 부른다). 계획 승인을 기다리면 대기로 둔다.
+ * 적용하든 대상이 아니든 대기는 지운다. 바뀌었으면 무엇이 바뀌었는지. auto는 새 write · mode와 한 벌로 적는다(기본값과 같으면 지움)
+ */
+export function applyNarrow(c: TrustChat): Narrowed | undefined {
+  if (!c.narrowTo || planWaiting(c)) return undefined
+  const next = preview(c)
+  delete c.narrowTo
   if (!next) return undefined
   const before = permNow(c)
   c.write = next.write
@@ -93,14 +129,16 @@ export function narrowChat(c: TrustChat, s: AgentSettings): Narrowed | undefined
 }
 
 /**
- * 도는 대화를 이번 설정 변경이 더 좁히는가 (설정 저장의 「열린 대화 n개가 다음 차례부터 좁아집니다」 셈):
- * 바꾸기 전 설정으로도 낮출 값이었으면 그것과 견주어, 이번에 더 좁아진 축이 있을 때만 센다 (같은 대화를 저장할 때마다 다시 세지 않게)
+ * 설정 저장 때 대화 하나: 대기 중인 좁힘을 고치고, 이번 변경으로 그 대화가 더 좁아지는지 (화면의 「열린 대화 n개가 다음 차례부터 좁아집니다」 셈).
+ * 이미 대기 중이던 좁힘보다 더 좁아질 때만 센다 (같은 값을 다시 저장해도 다시 세지 않게)
  */
-export function narrowsMore(c: TrustChat, s: AgentSettings, prev?: AgentSettings): boolean {
-  const next = narrowedPerm(c, s)
-  if (!next) return false
-  const was = (prev && narrowedPerm(c, prev)) ?? permNow(c)
-  return narrowerSomewhere(next, was)
+export function noteChange(c: TrustChat, prev: AgentSettings, next: AgentSettings): boolean {
+  const before = preview(c) ?? permNow(c)
+  const to = pendingAfter(c, prev, next)
+  if (to) c.narrowTo = to
+  else delete c.narrowTo
+  const after = preview(c)
+  return !!after && narrowerSomewhere(after, before)
 }
 
 const TRUST: Record<AgentTrust, () => string> = {

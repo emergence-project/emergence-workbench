@@ -15,7 +15,7 @@ import { askBase, matchOf } from './agentAskRestore.js'
 import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
 import { RISK_KEY, type MergeRisk } from './highRisk.js'
 import { appBriefFor, briefFor, CC_COMMAND, reviewPrompt } from './agentPrompts.js'
-import { keepOn, narrowChat, narrowNote, narrowsMore } from './agentTrustNarrow.js'
+import { applyNarrow, keepOn, narrowNote, noteChange } from './agentTrustNarrow.js'
 import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
 import { applyJob, askOnJob, endJobs } from './agentJobs.js'
@@ -55,7 +55,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
     this.fitAccount(c)
     // 시작 권한도 여는 때에만 맞춘다 (설정이 좁아졌으면 낮춤, agentTrustNarrow.ts). 낮췄다는 안내는 이 차례의 첫 말 앞에
     this.fitTrust(c)
-    if (!CC_COMMAND.test(prompt.trim())) prompt = this.takeTrustNote(c, prompt)
+    prompt = this.takeTrustNote(c, prompt)
     const session: Session = { inbox, key: keyOf(c), last: Date.now() }
     this.sessions.set(c.id, session)
     abort.signal.addEventListener('abort', () => this.close(session), { once: true })
@@ -200,7 +200,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
             ctx.planOk = true
             c.planOk = true
             // 승인하며 고른 맡기는 정도로 이어 간다 (수동 = 노트도 하나씩 묻기, 고치기 바로)
-            if (got.mode) { ctx.mode = got.mode; c.mode = got.mode }
+            if (got.mode) { ctx.mode = got.mode; c.mode = got.mode; c.modeBy = 'pick' } // 승인 때 고른 단계는 그 대화에서 직접 고른 것 (설정을 좁혀도 따라가지 않음)
           }
           ran(a === 'always' ? 'always' : 'once')
           // 고위험 PR: 사용자가 허락한 그 끝 커밋만 합친다 (appWorktree.ts merge의 관문이 이 값을 본다). 중앙의 답은 크리티컬이라 여기 오지 않지만 한 번 더 가린다
@@ -343,36 +343,46 @@ export abstract class AgentChatsRun extends AgentChatsBase {
   }
 
   /**
-   * 설정의 시작 권한이 좁아졌으면 이 대화도 따라 낮춘다 (12/1 「시작 권한은 좁아질 때만 열린 대화도 따라감」, agentTrustNarrow.ts).
-   * 쉬는 대화와 차례를 여는 때에만 부른다(도는 차례의 권한은 바꾸지 않는다). 낮췄으면 대화 기록에 옅은 줄, 에이전트에게 가는 다음 말에 안내. true = 바뀜
+   * 대기 중인 좁힘을 적용한다 (12/1 「시작 권한은 좁아질 때만 열린 대화도 따라감」, agentTrustNarrow.ts). 설정이 좁아졌을 때 적어 둔 칸만.
+   * 쉬는 대화와 차례를 여는 때에만 부른다(도는 차례의 권한은 바꾸지 않는다). 낮췄으면 대화 기록에 옅은 줄, 에이전트에게 가는 다음 말에 안내,
+   * 그리고 열린 에이전트를 닫는다: ctx는 열 때 write · mode가 굳으므로 옛 세션으로 도는 차례(스스로 이어 감 · 하위 에이전트 완료)가 없게. true = 바뀜
    */
   protected fitTrust(c: Stored): boolean {
-    const s = this.deps.settings?.()
-    const n = s && !c.archived ? narrowChat(c, s) : undefined
+    const n = applyNarrow(c)
     if (!n) return false
     c.items.push({ kind: 'narrowed', at: now(), ...n })
     c.trustNote = narrowNote(n)
+    const s = this.sessions.get(c.id)
+    if (s) this.close(s)
     return true
   }
-  /** 에이전트에게 가는 말 앞에 붙일 권한 안내 (한 번만) */
+  /** 에이전트에게 가는 말 앞에 붙일 권한 안내 (한 번만). 에이전트에게 넘기는 자리(run · pushNoted)에서만 꺼낸다: 보내다 실패해도 사라지지 않게 */
   protected takeTrustNote(c: Stored, prompt: string): string {
     const note = c.trustNote
-    if (!note) return prompt
+    if (!note || CC_COMMAND.test(prompt.trim())) return prompt
     delete c.trustNote
     return `${note}\n\n${prompt}`
   }
+  /** 열어 둔 에이전트에 지시를 넘긴다 (send). 닫혔으면 넘기지 않고 안내도 꺼내지 않는다 */
+  protected pushNoted(c: Stored, s: Session, p: Turn): boolean {
+    if (s.inbox.closed) return false
+    return s.inbox.push(c.trustNote ? { ...p, prompt: this.takeTrustNote(c, p.prompt) } : p)
+  }
   /**
-   * 설정이 바뀐 때 (설정 PUT · 서버 값 맞춤 · 앱을 켠 때): 쉬는 열린 대화는 바로 낮추고, 도는 대화는 다음 차례를 열 때(run · send).
-   * prev = 바꾸기 전 설정. 돌려주는 수 = 이번 변경으로 좁아지는(좁아질) 열린 대화 수 (화면의 「열린 대화 n개가 다음 차례부터 좁아집니다」)
+   * 설정이 바뀐 때 (설정 PUT · 서버 값 맞춤): prev → 지금 설정에서 좁아진 칸만 대화마다 대기 중인 좁힘으로 적고,
+   * 쉬는 대화(보관하지 않은)는 바로 적용한다. 도는 대화 · 보관한 대화는 다음 차례를 열 때(run · send).
+   * 돌려주는 수 = 이번 저장으로 좁아질 열린 대화 수 (화면의 「열린 대화 n개가 다음 차례부터 좁아집니다」)
    */
-  syncTrust(prev?: AgentSettings): number {
+  syncTrust(prev: AgentSettings): number {
     const s = this.deps.settings?.()
     if (!s) return 0
     let n = 0
     for (const c of this.chats.values()) {
-      if (c.archived) continue
-      if (this.settled(c)) { if (this.fitTrust(c)) { this.write(c); this.deps.notify(rowOf(c)); n++ } }
-      else if (narrowsMore(c, s, prev)) n++
+      const had = JSON.stringify(c.narrowTo ?? null)
+      if (noteChange(c, prev, s) && !c.archived) n++
+      const changed = had !== JSON.stringify(c.narrowTo ?? null)
+      if (!c.archived && this.settled(c) && this.fitTrust(c)) { this.write(c); this.deps.notify(rowOf(c)) }
+      else if (changed) this.write(c)
     }
     return n
   }
