@@ -1,6 +1,6 @@
 /**
  * 홈 「한 일 달력」의 날짜별 모아 보기 계약 (12/1 사용자 결정 「홈 한 일 달력에 모아 보기」). 서버 dayDigest.ts · routes/days.ts, 화면 api/days.ts · DayDigest.tsx.
- * 보이는 주의 날마다 한 일 · 피드백 · 기록 · 다시 볼 것을 한 목록으로. 읽기만 하고, 항목을 누르면 원래 자리로 간다(저장은 원래 자리).
+ * 보이는 주의 날마다 한 일 · 피드백 · 기록 · 메모 · 다시 볼 것을 한 목록으로. 읽기만 하고, 항목을 누르면 원래 자리로 간다(저장은 원래 자리).
  */
 import { z } from 'zod'
 import { RecordHit } from './search.js'
@@ -45,6 +45,15 @@ const RecordItem = z.object({
   hit: RecordHit,
 }).strict()
 
+/** 메모: 그날 쓴 어디에도 속하지 않는 메모 (홈 달력 아래 메모 목록의 그 줄, contract/memos.ts). 옮긴 것은 빼고, 끝낸 것은 넣는다 */
+const MemoItem = z.object({
+  type: z.literal('memo'),
+  time: z.string(),
+  id: z.string(),
+  text: z.string(),
+  done: z.boolean(),
+}).strict()
+
 /** 다시 볼 것: 그날이 다시 볼 날인 규칙 · 실험 줄 (소개 › 실험) */
 const ReviewItem = z.object({
   type: z.literal('review'),
@@ -54,10 +63,10 @@ const ReviewItem = z.object({
   kind: z.string(),
 }).strict()
 
-export const DayItem = z.discriminatedUnion('type', [WorkItem, UpdateItem, FeedbackItem, RecordItem, ReviewItem])
+export const DayItem = z.discriminatedUnion('type', [WorkItem, UpdateItem, FeedbackItem, RecordItem, MemoItem, ReviewItem])
 
 /** 종류별 수. 한 일 = 일지 기록 + 업데이트 */
-export const DayCounts = z.object({ work: z.number(), feedback: z.number(), records: z.number(), review: z.number() }).strict()
+export const DayCounts = z.object({ work: z.number(), feedback: z.number(), records: z.number(), memos: z.number(), review: z.number() }).strict()
 
 export const DayDigest = z.object({
   date: Day,

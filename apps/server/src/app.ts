@@ -30,7 +30,7 @@ import { registerCentralTidy } from './routes/centralTidy.js'
 import { registerSetup } from './routes/setup.js'
 import { noteAgentCall } from './agentSeen.js'
 import { registerFeedback } from './routes/feedback.js'
-import { listAllFeedback } from './feedback.js'
+import { appendFeedback, feedbackKey, listAllFeedback } from './feedback.js'
 import { registerAbout } from './routes/about.js'
 import { registerRules } from './routes/rules.js'
 import { registerPlugins } from './routes/plugins.js'
@@ -55,6 +55,8 @@ import { registerDevices } from './routes/devices.js'
 import { registerGoogle } from './routes/google.js'
 import { registerDeadlines } from './routes/deadlines.js'
 import { registerDays } from './routes/days.js'
+import { registerMemos } from './routes/memos.js'
+import { MEMO_DIR } from './looseMemos.js'
 import { registerTopics } from './routes/topics.js'
 import { registerBackup } from './routes/backup.js'
 import { registerLatexSetup } from './routes/latexSetup.js'
@@ -191,6 +193,11 @@ export const READ_ONLY_REQUESTS = new Set([
   'POST /api/feedback/comment',
   'PATCH /api/feedback/review',
   'POST /api/feedback/publish',
+  // 홈 메모 (12/1)는 피드백 폴더에만 쓴다
+  'POST /api/memos',
+  'PATCH /api/memos/:id',
+  'DELETE /api/memos/:id',
+  'POST /api/memos/:id/feedback',
   'POST /api/app/update',
   'POST /api/app/restart',
   'POST /api/devices/:name/update',
@@ -410,7 +417,18 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerDeadlines(app, ctx)
   // 홈 한 일 달력의 날짜별 모아 보기 (12/1): 피드백은 이음매인 여기서 읽어 넘긴다
   const feedbackDir = opts.feedbackDir
-  registerDays(app, ctx, feedbackDir ? () => listAllFeedback(feedbackDir) : undefined)
+  registerDays(app, ctx, feedbackDir ? () => listAllFeedback(feedbackDir) : undefined, feedbackDir ? path.join(feedbackDir, MEMO_DIR) : undefined)
+  // 그 아래의 어디에도 속하지 않는 메모 (12/1): 피드백 폴더 안에 두고, 「피드백 제안으로 옮기기」는 사용자가 남긴 피드백과 같은 길(POST /api/feedback)로 적는다
+  registerMemos(app, ctx, feedbackDir ? {
+    dir: feedbackDir,
+    written: () => ctx.feedbackWritten?.(),
+    toFeedback: (text) => {
+      const entry = appendFeedback(feedbackDir, { kind: '제안', target: '홈 › 한 일 달력 › 달력 메모', text, version: ctx.feedbackVersion?.() })
+      ctx.feedbackWritten?.()
+      ctx.feedbackSaved?.()
+      return `${feedbackKey(entry)}${entry.n > 1 ? ` #${entry.n}` : ''}`
+    },
+  } : undefined)
   registerSettings(app, ctx)
   registerAppFolders(app, ctx)
   registerAppVersion(app, ctx)

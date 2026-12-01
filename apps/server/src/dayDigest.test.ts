@@ -48,7 +48,7 @@ describe('날짜별 모아 보기 계산', () => {
       records: new Map(),
       review: new Map([['2026-12-01', [{ type: 'review', time: '', id: 'a', rule: '규칙', kind: 'experiment' }]]]),
     })
-    expect(d!.counts).toEqual({ work: 2, feedback: 1, records: 0, review: 1 })
+    expect(d!.counts).toEqual({ work: 2, feedback: 1, records: 0, memos: 0, review: 1 })
     expect(d!.items.map((i) => i.type)).toEqual(['review', 'update', 'feedback', 'work'])
   })
 
@@ -86,21 +86,23 @@ describe('GET /api/days', () => {
       const R = `/api/researches/${rid}`
       expect((await fb.inject({ method: 'POST', url: `${R}/comments/project`, payload: { kind: '메모', title: '프로젝트', text: '오늘 쓴 메모\n둘째 줄', src: 'user' } })).statusCode).toBe(200)
       expect((await fb.inject({ method: 'POST', url: `${R}/journal`, payload: { kind: 'memo', text: '일지 메모' } })).statusCode).toBe(200)
+      expect((await fb.inject({ method: 'POST', url: '/api/memos', payload: { text: '어디에도 속하지 않는 메모' } })).statusCode).toBe(200)
 
       const res = await fb.inject({ url: `/api/days?from=${today}&to=${today}&rids=${rid}` })
       expect(res.statusCode).toBe(200)
       const { days } = res.json() as DayDigests
       expect(days).toHaveLength(1)
-      expect(days[0]!.counts).toEqual({ work: 1, feedback: 1, records: 1, review: 1 })
+      expect(days[0]!.counts).toEqual({ work: 1, feedback: 1, records: 1, memos: 1, review: 1 })
       const byType = Object.fromEntries(days[0]!.items.map((i) => [i.type, i]))
       expect(byType.record).toMatchObject({ hit: { rid, target: 'project', kind: '메모', text: '오늘 쓴 메모' } })
       expect(byType.feedback).toMatchObject({ key: `${today} 12:07 홈 › 한 일 달력`, kind: '제안', text: '날짜별로 모아 보고 싶다' })
       expect(byType.work).toMatchObject({ rid, kind: 'memo', text: '일지 메모' })
       expect(byType.review).toMatchObject({ id: 'calendar-try', rule: '달력 모아 보기' })
+      expect(byType.memo).toMatchObject({ text: '어디에도 속하지 않는 메모', done: false })
 
       // 고르지 않은 프로젝트의 한 일 · 기록은 빠지고, 피드백 · 다시 볼 것은 남는다
       const other = (await fb.inject({ url: `/api/days?from=${today}&to=${today}&rids=none` })).json() as DayDigests
-      expect(other.days[0]!.counts).toEqual({ work: 0, feedback: 1, records: 0, review: 1 })
+      expect(other.days[0]!.counts).toEqual({ work: 0, feedback: 1, records: 0, memos: 1, review: 1 })
       // 날짜가 아니면 빈 목록
       expect((await fb.inject({ url: '/api/days?from=x&to=y' })).json()).toEqual({ days: [] })
     } finally {

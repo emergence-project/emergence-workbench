@@ -3,6 +3,7 @@ import { useEffect, useState, type MouseEvent } from 'react'
 import { dayDigests, googleApi, type GoogleEvent, type GoogleEvents } from './api'
 import { CALENDAR_HASH } from './CalendarFeedSettings'
 import { countsText, DayList } from './DayList'
+import { DayMemos } from './DayMemos'
 import { isoDay, monthDay } from './format'
 import { MarkIcon } from './marks'
 import { briefing, WEEK_DAYS, weekStartOf, type DayGroup, type Deadline } from './homeData'
@@ -20,8 +21,8 @@ export function gcalDay(events: GoogleEvent[], iso: string, weekFirst: string): 
 
 /**
  * 홈의 "한 일 달력": 한 주(일요일–토요일)를 일곱 칸으로. 칸에는 일정(구글 일정 · 앞으로의 날의 할 일 마감)과 그날의 수
- * (한 일 · 피드백 · 기록 · 다시 볼 것, 0인 종류는 적지 않음)만 무채색으로 두고, 칸을 누르면 달력 아래에 그날의 목록(DayList)이 나온다
- * (12/1 사용자 결정 「홈 한 일 달력에 모아 보기」, 누른 날은 선택 표시, 다시 누르면 접힘, 처음에는 오늘). "브리핑 복사"는 이 주의 한 일을 글로 복사한다.
+ * (한 일 · 피드백 · 기록 · 메모 · 다시 볼 것, 0인 종류는 적지 않음)만 무채색으로 두고, 칸을 누르면 달력 아래에 그날의 목록(DayList)이 나온다
+ * (12/1 사용자 결정 「홈 한 일 달력에 모아 보기」, 누른 날은 선택 표시, 다시 누르면 접힘, 처음에는 오늘). "브리핑 복사"는 이 주의 한 일을 글로 복사한다. 달력 아래에는 어디에도 속하지 않는 메모 목록(DayMemos)이 늘 있다.
  * 달력은 앱 자기 일정(한 일 · 마감)이 기본이고, 계정 › 구글 캘린더에 iCal 주소를 넣은 사람에게만 그 일정(읽기만)을 날마다 맨 위에 무채색으로 겹쳐 보인다 (11/30).
  */
 export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopied }: {
@@ -111,6 +112,8 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
           ? <span className="week-gnote" data-ui="캘린더 연결 바뀜">{t('구글 캘린더는 이제 비공개 주소로 봅니다', 'Google Calendar now uses a secret address')} · <a href={CALENDAR_HASH}>{t('주소 추가', 'Add address')}</a></span>
           : <span className="week-gnote"><a href={CALENDAR_HASH}>{t('구글 캘린더 연결', 'Connect Google Calendar')}</a></span>)}</div>
       {pickedDay && <DayList day={pickedDay} weekday={WEEK_DAYS[days.indexOf(pickedDay.date)] ?? ''} />}
+      {/* 그 아래 어디에도 속하지 않는 메모 (12/1): 주를 옮겨도 늘 같은 목록 */}
+      <DayMemos />
     </section>
   )
 }

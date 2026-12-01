@@ -1,0 +1,20 @@
+/* 홈 「한 일 달력」 아래의 메모 (DayMemos.tsx, 12/1). 그날 목록(.day-list, home.css)과 같은 틀에 줄 · 접힌 끝냄 · 여는 입력란 */
+.day-memos .day-list-h { align-items: center; }
+.day-memos .day-list-h .tag { font-weight: var(--fw-normal); }
+.day-memos .day-list-h .sp { flex: 1; }
+.day-memos .day-list-h .btn svg { width: 14px; height: 14px; }
+.memo-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--sp-2); align-items: center; padding: 2px 0 2px var(--sp-2); border-radius: var(--r-sm); font-size: var(--fs-sm); }
+.memo-row:hover { background: var(--bg-hover); }
+.memo-text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding: var(--sp-1) 0; }
+.memo-row.done .memo-text { color: var(--text-3); }
+.memo-row.flash-on { animation: memo-flash 1.6s ease-out; }
+@keyframes memo-flash { from { background: var(--hl-bg); } to { background: transparent; } }
+.memo-edit { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-1) var(--sp-2) var(--sp-2); }
+.memo-edit textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-2); resize: vertical; }
+.memo-edit textarea:focus { border-color: var(--line-strong); outline: none; }
+.memo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.memo-actions .sp { flex: 1; }
+.memo-actions .muted { font-size: var(--fs-xs); }
+.memo-done { margin: var(--sp-1) 0 0; }
+.memo-done > summary { cursor: pointer; padding: var(--sp-1) var(--sp-2); color: var(--text-3); font-size: var(--fs-xs); }
+.memo-done > summary:hover { color: var(--text); }

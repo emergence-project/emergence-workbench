@@ -22,13 +22,16 @@ import { revealInFinder } from '../materials.js'
 import { repoInfo } from '../gitsync.js'
 import os from 'node:os'
 
-/** 피드백 폴더 파일(날짜 파일 · status.yaml · reviews.yaml)의 이름 · 크기 · 고친 시각. 받기 전후가 다르면 새 기록이 들어온 것 */
+/** 피드백 폴더 파일(날짜 파일 · status.yaml · reviews.yaml)과 홈 메모(memos/, 12/1)의 이름 · 크기 · 고친 시각. 받기 전후가 다르면 새 기록이 들어온 것 */
 export function feedbackFingerprint(dir: string | undefined): string {
   if (!dir) return ''
-  try {
-    return fs.readdirSync(dir).filter((f) => /\.(md|yaml)$/.test(f)).sort()
-      .map((f) => { const s = fs.statSync(path.join(dir, f)); return `${f}:${s.size}:${s.mtimeMs}` }).join('|')
-  } catch { return '' }
+  const files = (sub: string) => {
+    try {
+      return fs.readdirSync(path.join(dir, sub)).filter((f) => /\.(md|yaml)$/.test(f)).sort()
+        .map((f) => { const s = fs.statSync(path.join(dir, sub, f)); return `${sub}${f}:${s.size}:${s.mtimeMs}` })
+    } catch { return [] }
+  }
+  return [...files(''), ...files('memos/')].join('|')
 }
 
 export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void {
