@@ -285,6 +285,9 @@ export const DEFAULT_SCREENS = [
   ['settings-agent-detail-claude', '#/settings/agents/permissions', '새 대화의 시작 권한', ['[data-ui="에이전트 목록으로"]', '[data-ui="대화 에이전트"]:has-text("Claude")']],
   // 에이전트 도구와 연결: 이 앱을 부르는 에이전트(MCP) · 터미널 세션(상태 알리기 스위치 하나 + 최근 세션)
   ['settings-agent-tools', '#/settings/agents/tools', '상태 알리기'],
+  // 대화가 쓰는 도구 (12/2): MCP 서버 표(앱 도구 고정 줄 + 예제 github) · 추가 창
+  ['settings-agent-mcp', '#/settings/agents/tools', '대화가 쓰는 도구'],
+  ['settings-agent-mcp-add', '#/settings/agents/tools', 'MCP 서버 추가 창', 'MCP 서버 추가'],
   // 설정 › 기능 (11/27 내장 플러그인, 11/28 목록과 상세 · 켜기 · 끄기)
   ['settings-features', '#/settings/features', '기능 줄'],
   ['settings-feature-detail', '#/settings/features/flow', '기능 상세'],

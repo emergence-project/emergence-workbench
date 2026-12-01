@@ -1,0 +1,133 @@
+/**
+ * 대화가 쓰는 바깥 MCP 서버 (설정 › 에이전트 › 에이전트 도구와 연결 › 대화가 쓰는 도구, 12/2 시안 「에이전트 설정 탭 넷」 4절).
+ * - 목록: 이 컴퓨터의 Claude Code 사용자 범위 MCP 서버(~/.claude.json mcpServers, agentExtras.ts userConnectors). 앱 대화는 전부터 이것을 붙였다.
+ * - 더하기 · 빼기: 그 파일을 앱이 직접 고치지 않고 `claude mcp add|remove --scope user`를 부른다 (Claude Code가 그 파일을 함께 쓰므로).
+ *   열쇠는 명령이면 환경 변수(-e), 주소면 머리(--header)로 넘겨 Claude Code의 설정에 남는다(이 컴퓨터에만). 앱은 열쇠를 따로 두지 않고 화면에는 이름만 보낸다.
+ * - 쓰는 대화: 이 컴퓨터의 앱 설정 폴더 agent-mcp.json. 없는 서버는 모든 대화(전과 같음). Claude 대화에만 붙는다(Codex · Gemini는 앱 도구만).
+ */
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { convKindOf, kindVia, type KindChat } from '@rw/core'
+import type { AgentMcpAddBody, AgentMcpServer, McpUse } from '@rw/core/contract/agentMcp'
+import { McpUse as McpUseSchema } from '@rw/core/contract/agentMcp'
+import { claudeEnv } from './ask.js'
+import { userConnectors } from './agentExtras.js'
+import { writeAtomic } from './fsutil.js'
+import { t } from './i18n.js'
+import { WorkbenchError } from './workbench.js'
+
+const USE_FILE = 'agent-mcp.json'
+
+/** 서버마다 쓰는 대화 (없는 서버 = 모든 대화) */
+export function mcpUseOf(configDir: string): Record<string, McpUse> {
+  let raw: unknown
+  try { raw = JSON.parse(fs.readFileSync(path.join(configDir, USE_FILE), 'utf8')) } catch { return {} }
+  const use = raw && typeof raw === 'object' && 'use' in raw ? raw.use : undefined
+  if (!use || typeof use !== 'object') return {}
+  const out: Record<string, McpUse> = {}
+  for (const [k, v] of Object.entries(use)) { const got = McpUseSchema.safeParse(v); if (got.success) out[k] = got.data }
+  return out
+}
+
+function writeUse(configDir: string, name: string, use: McpUse | null): void {
+  const all = mcpUseOf(configDir)
+  if (use === null || use === 'all') delete all[name]
+  else all[name] = use
+  fs.mkdirSync(configDir, { recursive: true })
+  writeAtomic(path.join(configDir, USE_FILE), `${JSON.stringify({ use: all }, null, 2)}\n`)
+}
+
+/** 이 대화가 이 서버를 쓰나: 하위 대화는 맡은 일(앱 고치기 · 프로젝트), 기록은 프로젝트 대화로 고른 것도 쓴다 */
+export function connectorAllowed(use: Record<string, McpUse>, name: string, chat: KindChat): boolean {
+  const u = use[name] ?? 'all'
+  if (u === 'all' || u === 'off') return u === 'all'
+  const kind = convKindOf(chat)
+  return u === kind || u === kindVia(kind, chat)
+}
+
+type Raw = Record<string, unknown>
+const names = (v: unknown): string[] => (v && typeof v === 'object' ? Object.keys(v) : [])
+
+/** 화면에 보낼 한 줄: 명령은 첫 낱말, 주소는 호스트, 열쇠는 이름만 */
+export function serverRow(name: string, c: Raw, use: McpUse): AgentMcpServer {
+  const url = typeof c.url === 'string' ? c.url : undefined
+  const type = c.type === 'http' || c.type === 'sse' ? c.type : url ? 'http' : 'stdio'
+  let where = typeof c.command === 'string' ? path.basename(c.command) : ''
+  if (url) { try { where = new URL(url).host } catch { where = '' } }
+  return { name, type, where, keys: [...names(c.env), ...names(c.headers)], use }
+}
+
+/** 명령 줄을 낱말로 (따옴표 안의 빈칸은 한 낱말). 셸을 거치지 않고 Claude Code에 인자로 넘긴다 */
+export function splitCommand(line: string): string[] {
+  const out: string[] = []
+  const re = /"([^"]*)"|'([^']*)'|(\S+)/g
+  for (let m = re.exec(line); m; m = re.exec(line)) out.push(m[1] ?? m[2] ?? m[3] ?? '')
+  return out
+}
+
+/** `claude mcp add`에 넘길 인자 */
+export function addArgs(b: AgentMcpAddBody & { keys: { name: string; value: string }[] }): string[] {
+  if (b.url) return ['mcp', 'add', '--scope', 'user', '--transport', 'http', b.name, b.url, ...b.keys.flatMap((k) => ['--header', `${k.name}: ${k.value}`])]
+  return ['mcp', 'add', '--scope', 'user', b.name, ...b.keys.flatMap((k) => ['-e', `${k.name}=${k.value}`]), '--', ...splitCommand(b.command ?? '')]
+}
+
+export interface McpStore {
+  list(): AgentMcpServer[]
+  canEdit(): boolean
+  add(b: AgentMcpAddBody & { keys: { name: string; value: string }[]; use: McpUse }): void
+  remove(name: string): void
+  setUse(name: string, use: McpUse): void
+  /** 대화에 붙일지 (agentRunner.ts가 서버마다 묻는다) */
+  allowed(name: string, chat: KindChat): boolean
+}
+
+/** 이 컴퓨터의 Claude Code 설정을 읽고 고치는 것. reserved = 앱 MCP의 이름(겹치면 뺌), cli = claude 실행 파일 */
+export function claudeMcpStore(configDir: string, reserved: string, cli: () => string | undefined): McpStore {
+  const run = (args: string[]) => {
+    const bin = cli()
+    if (!bin) throw new WorkbenchError(409, t('이 컴퓨터에 Claude Code가 없어 MCP 서버를 더하거나 빼지 못합니다', 'Claude Code is not on this computer, so MCP servers cannot be added or removed'))
+    const r = spawnSync(bin, args, { encoding: 'utf8', timeout: 20_000, env: claudeEnv(), windowsHide: true })
+    if (r.status !== 0) throw new WorkbenchError(400, (r.stderr || r.stdout || '').trim().split('\n').slice(-3).join(' ') || t('Claude Code가 받지 않았습니다', 'Claude Code did not accept it'))
+  }
+  const servers = () => userConnectors(reserved)
+  return {
+    list: () => { const use = mcpUseOf(configDir); return Object.entries(servers()).map(([n, c]) => serverRow(n, c, use[n] ?? 'all')) },
+    canEdit: () => !!cli(),
+    add: (b) => {
+      if (b.name === reserved || servers()[b.name]) throw new WorkbenchError(409, t(`같은 이름의 MCP 서버가 있습니다: ${b.name}`, `An MCP server with this name exists: ${b.name}`))
+      run(addArgs(b))
+      writeUse(configDir, b.name, b.use)
+    },
+    remove: (name) => {
+      if (!servers()[name]) throw new WorkbenchError(404, t(`MCP 서버가 없습니다: ${name}`, `No such MCP server: ${name}`))
+      run(['mcp', 'remove', '--scope', 'user', name])
+      writeUse(configDir, name, null)
+    },
+    setUse: (name, use) => {
+      if (!servers()[name]) throw new WorkbenchError(404, t(`MCP 서버가 없습니다: ${name}`, `No such MCP server: ${name}`))
+      writeUse(configDir, name, use)
+    },
+    allowed: (name, chat) => connectorAllowed(mcpUseOf(configDir), name, chat),
+  }
+}
+
+/** 예제 모드 · 시험: 이 컴퓨터의 실제 설정을 보지도 고치지도 않는다 (그림에 보일 서버 하나) */
+export function sampleMcpStore(): McpStore {
+  const rows = new Map<string, Raw>([['github', { command: 'npx', args: ['-y', '@modelcontextprotocol/server-github'], env: { GITHUB_TOKEN: 'x' } }]])
+  const use: Record<string, McpUse> = { github: 'app' }
+  const has = (name: string) => { if (!rows.has(name)) throw new WorkbenchError(404, t(`MCP 서버가 없습니다: ${name}`, `No such MCP server: ${name}`)) }
+  return {
+    list: () => [...rows].map(([n, c]) => serverRow(n, c, use[n] ?? 'all')),
+    canEdit: () => true,
+    add: (b) => {
+      if (rows.has(b.name)) throw new WorkbenchError(409, t(`같은 이름의 MCP 서버가 있습니다: ${b.name}`, `An MCP server with this name exists: ${b.name}`))
+      const keys = Object.fromEntries(b.keys.map((k) => [k.name, 'x']))
+      rows.set(b.name, b.url ? { type: 'http', url: b.url, headers: keys } : { command: splitCommand(b.command ?? '')[0] ?? '', env: keys })
+      use[b.name] = b.use
+    },
+    remove: (name) => { has(name); rows.delete(name); delete use[name] },
+    setUse: (name, u) => { has(name); use[name] = u },
+    allowed: (name, chat) => connectorAllowed(use, name, chat),
+  }
+}

@@ -26,6 +26,8 @@ export interface RunInput {
   appChat?: string; central?: boolean; chat?: string
   /** 자동 압축 창 (토큰, 설정 › 앱이 정하는 값, 12/2). 없으면 앱의 처음 값 (agentRunner.ts AUTO_COMPACT_WINDOW) */
   compactWindow?: number
+  /** 바깥 MCP 서버(~/.claude.json)를 이 대화에 붙일지 (설정 › 대화가 쓰는 도구, 12/2 agentMcp.ts). 없으면 모두 */
+  connectors?: (name: string) => boolean
   /** 에이전트 프로세스에 더할 환경 변수 (앱 고치기 대화: 화면 그림 포트 등) */
   env?: Record<string, string>
   /** 자동 요약 뒤 맥락에 다시 붙일 과제 · 결정 (agentAnchor.ts). 요약이 끝날 때 불러 그때의 대화 파일에서 만든다. 없으면 붙이지 않는다 */
