@@ -86,6 +86,8 @@ export function RecentChats({ onAll, line }: { onAll(): void; line(c: ChatRow): 
 
 /** 다른 앱의 보일 이름 (서버 appWorktree.ts otherApps의 name과 같게, 11/20). 목록에 없는 앱은 id 그대로 */
 const OTHER_APP_NAMES: Record<string, string> = { qcad: 'QuantumCAD' }
+/** 고칠 다른 앱의 이름 (scope.app) */
+export const otherAppName = (id: string) => OTHER_APP_NAMES[id] ?? id
 
 export function scopeName(s: ChatScope, topics?: { id: string; title: string }[]): string {
   if (s.kind === 'project') return s.also?.length ? t(`프로젝트 ${s.also.length + 1}개`, `${s.also.length + 1} projects`) : t('프로젝트 전체', 'Whole project')

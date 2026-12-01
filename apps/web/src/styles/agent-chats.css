@@ -377,6 +377,10 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-info-list dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 /* 값 옆 작은 바깥 단추 (11/30 안 A): PR → GitHub, 작업 폴더 → Finder · 터미널. 값은 줄여 쓰고 단추는 늘 보인다 */
 .ac-info-list dd.ac-info-out { display: flex; align-items: center; gap: 2px; }
+/* 담당 영역 (12/1): 고치는 곳(레일과 같은 표시 + 이름)이 한 줄씩 이어지고, 아래 옅은 줄이 읽기만 하는 곳 */
+.ac-info-area { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-2); }
+.ac-info-place { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.ac-info-sub { display: block; font-size: var(--fs-sm); }
 .ac-info-out > .a, .ac-info-out > .ac-file { min-width: 0; margin-right: var(--sp-1); }
 .ac-info-out .icon-btn { flex: none; color: var(--text-3); }
 .ac-info-out .icon-btn:hover { color: var(--text); }

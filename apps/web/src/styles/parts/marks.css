@@ -7,3 +7,7 @@
 .star-ico.on.on svg { fill: currentColor; } /* 표·버튼의 fill: none보다 앞서게 */
 .tree-name .star-ico, .nav .meta .star-ico { margin-right: 3px; }
 .tree-name .star-ico svg, .nav .meta .star-ico svg { width: 12px; height: 12px; }
+/* 대화가 열린 곳 (PlaceMark.tsx, 12/1): 레일의 프로젝트 머리글자 정사각형(.rail-proj)을 글자 줄 높이로 줄인 것, 지식 라이브러리는 레일의 지식 아이콘 */
+.place-mark { flex: none; width: 18px; height: 18px; border-radius: var(--r-xs); display: inline-grid; place-items: center; color: var(--on-color); font-size: var(--fs-2xs); font-weight: var(--fw-title); letter-spacing: .02em; line-height: 1; }
+.place-mark.ico { color: var(--text-2); }
+.place-mark.ico svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
