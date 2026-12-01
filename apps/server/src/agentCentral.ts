@@ -14,8 +14,8 @@
  */
 import { agentTurnReasons, agentTurns, userTurn } from '@rw/core'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
-import { APP_RID, CENTRAL_RID, type AppMerged, type CentralAnswerBody, type CentralFeedback, type CentralHeldOrder, type CentralMemo, type CentralPriorityBody, type CentralKid, type CentralOpenBody, type CentralOpened, type CentralState, type CentralFreshDraft, type CentralHelped, type Chat, type CentralMessageBody, type ChatMessageBody } from '@rw/core/contract/agentChats'
-import { APP_CHECKS, APP_SUBMIT, LIVE, handedAt, lastTouched, promptOf, rowOf, type AgentChatsDeps, type Stored } from './agentChats.js'
+import { APP_RID, CENTRAL_RID, type CentralAnswerBody, type CentralFeedback, type CentralHeldOrder, type CentralMemo, type CentralPriorityBody, type CentralKid, type CentralOpenBody, type CentralOpened, type CentralState, type CentralFreshDraft, type CentralHelped, type Chat, type CentralMessageBody, type ChatMessageBody } from '@rw/core/contract/agentChats'
+import { LIVE, handedAt, lastTouched, promptOf, rowOf, type AgentChatsDeps, type Stored } from './agentChats.js'
 import { endSummaryPrompt } from './agentPrompts.js'
 import { due, memoBlock, pack, readMemo, TIDY_SUMMARIES, writeMemo, type CentralMemoDeps } from './agentTidy.js'
 import { listAllFeedback } from './feedback.js'
@@ -23,6 +23,7 @@ import { bundlesOf, keysOf } from './feedbackGroups.js'
 import { isLiveClaim, readClaims } from './feedbackClaims.js'
 import { CentralBaseChats } from './agentCentralBase.js'
 import { appRoom, APP_LIVE_CAP, APP_LIVE_MIN, FRESH_MS, memLine, readMemory, roomRule, type Mem, type Room } from './appMemory.js'
+import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, type Critical } from './centralBrief.js'
@@ -286,6 +287,13 @@ export class CentralChats extends CentralBaseChats {
     this.note(c.id, { kind: 'review', text: found.join('\n'), ...(error && { log: error }) }, `review:${c.id}:${this.w().seen.size}`)
   }
 
+  /** 고위험 PR을 앱이 저절로 합치지 않았다 (agentFeedbackTick.ts, 12/1): 중앙이 독립 검토와 브리핑을 시작하게 깨운다 */
+  protected override riskHeld(c: Stored, risk: MergeRisk): void {
+    // log = 걸린 파일 없이 목록만 읽지 못함 (다른 글로 알린다, agentCentralWake.ts)
+    const unread = unreadOnly(risk)
+    this.note(c.id, { kind: 'risk', text: `#${risk.number}${unread ? '' : `: ${riskFilesLine(risk)}`}`, ...(unread && { log: 'unread' }) }, `risk:${c.id}:${unread ? 'unread:' : ''}${risk.head}`)
+  }
+
   private wakeLater(): void {
     const w = this.w()
     if (w.timer) clearTimeout(w.timer)
@@ -511,35 +519,6 @@ export class CentralChats extends CentralBaseChats {
     this.archive(id, true)
     this.w().events.delete(id)
     return kidOf(this.must(id))
-  }
-
-  /**
-   * 앱 고치기 대화: 자기 PR을 squash로 합친다 (에이전트의 app_merge, 11/19 "중앙은 깃 편집 권한").
-   * 마지막 커밋의 CI가 모두 통과했고 main과 부딪히지 않을 때만. 피드백 대화의 PR은 합치기 설정(tickFeedback)을 따른다.
-   * 하위 대화든 사용자가 연 대화든 같다. 허락 판정은 judge가 이미 했다
-   */
-  async appMerge(id: string): Promise<AppMerged> {
-    const c = this.must(id)
-    const w = this.workOf(c)
-    if (!w) throw new WorkbenchError(400, t('앱 고치기 대화가 아닙니다', 'Not an app conversation'))
-    if (!c.worktree || !c.branch) throw new WorkbenchError(409, t('작업 폴더를 아직 만들지 않았습니다', 'The work folder is not ready yet'))
-    if (c.feedback) throw new WorkbenchError(409, t('피드백 대화의 PR은 합치기 설정대로 앱이 합칩니다', 'Feedback pull requests are merged by the app per the merge setting'))
-    if (c.merged) throw new WorkbenchError(409, t('이 대화의 PR은 이미 합쳤습니다', 'This conversation\'s pull request is already merged'))
-    this.refuseHeld(c.id)
-    if (!c.pr) throw new WorkbenchError(409, t(`PR이 아직 없습니다. 먼저 ${APP_SUBMIT}로 올려 주세요`, `No pull request yet. Call ${APP_SUBMIT} first`))
-    const ck = await w.checks(c.worktree, c.branch)
-    if (!ck.done) throw new WorkbenchError(409, t(`CI가 아직 끝나지 않았습니다. ${APP_CHECKS}(wait)로 기다린 뒤 다시 부르세요`, `CI has not finished. Wait with ${APP_CHECKS} (wait) and call again`))
-    if (!ck.ok) throw new WorkbenchError(409, t(`CI가 실패해 합치지 않습니다. ${APP_CHECKS}로 기록을 읽고 고쳐 다시 올려 주세요`, `CI failed, so it was not merged. Read the log with ${APP_CHECKS}, fix and submit again`))
-    if (w.conflicted && (await w.conflicted(c.worktree, c.branch))) {
-      throw new WorkbenchError(409, t('PR이 main과 부딪혀 합치지 못했습니다. `git fetch origin main && git merge origin/main`으로 받아 풀고, 확인한 뒤 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Run `git fetch origin main && git merge origin/main`, resolve, check and submit again.'))
-    }
-    const m = await w.merge(c.worktree, c.branch)
-    c.merged = m.sha || 'merged'
-    // 합쳤어도 도는 앱은 다시 시작한 뒤에야 바뀐다 (11/29): 다른 앱을 고친 대화에는 그 말을 붙이지 않는다
-    c.items.push({ kind: 'text', at: new Date().toISOString(), text: c.scope.app ? t(`PR을 합쳤습니다(#${m.number}).`, `Merged PR #${m.number}.`)
-      : t(`PR을 합쳤습니다(#${m.number}). 아직 도는 앱에는 없습니다: 앱이 새 버전을 받아 쓰지 않는 틈에 다시 시작합니다.`, `Merged PR #${m.number}. It is not in the running app yet: the app picks up the new version and restarts when idle.`) })
-    this.touch(c)
-    return m
   }
 
   /** 이 앱을 고치는 앱 고치기 대화의 작업 사본 폴더 (버전 알림 routes/appVersion.ts). 다른 앱을 고치거나 아직 폴더가 없으면 undefined */

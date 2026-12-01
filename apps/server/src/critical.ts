@@ -22,6 +22,10 @@ export const CRITICAL = [
   { key: 'money', ko: '돈 · 계정', en: 'money or accounts', re: /billing|payment|subscri|password|credential|secret|api[ _-]?key|(access|auth|api|bearer|refresh|oauth)[ _-]?token|\b(GH|GITHUB|NPM)_TOKEN\b|\blogin\b|keychain|결제|구독|계정|비밀번호|(접근|인증) ?토큰/i },
 ] as const
 export type Critical = (typeof CRITICAL)[number]
+/** 카드가 크리티컬한 까닭: 목록의 한 줄이거나, 같은 열쇠에 그 카드만의 이름 */
+export interface CriticalWhy { key: Critical['key']; ko: string; en: string }
+/** 고위험 영역 PR의 app_merge 카드의 이름 (열쇠는 합치기) */
+export const RISK_MERGE_WHY: CriticalWhy = { key: 'merge', ko: '고위험 영역 PR 합치기', en: 'merging a pull request that touches a high-risk area' }
 
 const of = (key: Critical['key']) => CRITICAL.find((c) => c.key === key)!
 
@@ -56,8 +60,11 @@ export interface CardLike { tool: string; summary: string; does?: string | undef
  * 네트워크 · 시스템 프로그램은 외부로 내보내기, 합치기 · 다시 시작 · 지우기 · 돈 · 계정 · git 내부는 그 이름, 작업 폴더 밖 읽기 · 임시 폴더 쓰기 때문에만
  * 묻는 카드(none)는 중앙이 답한다(agentOutside.ts). 까닭이 없는 옛 「외부」 카드는 전처럼 외부로 내보내기다
  */
-export function criticalCard(a: CardLike, rid: string): Critical | undefined {
+export function criticalCard(a: CardLike, rid: string): CriticalWhy | undefined {
   if (a.does === 'delete') return of('delete')
+  // 고위험 영역 PR의 app_merge 카드 (12/1, highRisk.ts riskAsk): 까닭 칸은 합치기 그대로이고(계약의 까닭 목록을 늘리지 않는다) 이름만 따로 적는다.
+  // 다른 합치기 카드(git push origin main 등)의 이름은 그대로다
+  if (a.tool === 'app_merge' && a.critical === 'merge') return RISK_MERGE_WHY
   if (a.critical && a.critical !== 'none') return CRITICAL.find((x) => x.key === a.critical)
   // none 이어도 아래의 비밀 · 크리티컬 낱말은 그대로 본다 (11/30 검토: 폴더 밖 경로를 붙였다고 덜 크리티컬해지지 않게)
   if (a.does === 'outside' && a.critical !== 'none') return of('outside')

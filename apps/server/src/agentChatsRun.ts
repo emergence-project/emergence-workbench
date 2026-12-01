@@ -12,7 +12,8 @@ import { accountEnv, accountNameOf } from './claudeAccounts.js'
 import type { RunInput, ToolDecision, Turn } from './agentRun.js'
 import { Inbox } from './agentInbox.js'
 import { askBase, matchOf } from './agentAskRestore.js'
-import { describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
+import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
+import { RISK_KEY, type MergeRisk } from './highRisk.js'
 import { appBriefFor, briefFor, reviewPrompt } from './agentPrompts.js'
 import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
@@ -122,7 +123,20 @@ export abstract class AgentChatsRun extends AgentChatsBase {
       }
       const others = [...this.chats.values()].filter((o) => o.id !== c.id && o.rid === c.rid && LIVE.has(o.state))
       const canUseTool = async (tool: string, input: Record<string, unknown>, from?: { job?: string; call?: string }): Promise<ToolDecision> => {
+        // 고위험 PR의 합치기 (12/1, highRisk.ts): 판정 바로 앞에 PR이 바꾼 파일을 읽어 둔다. 파일 목록만 읽지 못하면 고위험처럼 사용자에게 묻고,
+        // PR의 끝 커밋도 읽지 못하면(gh 오류) 허락할 커밋이 없으니 카드 없이 돌려보낸다 (합치지 않는다, 잠시 뒤 다시 부르게)
+        let risk: MergeRisk | undefined
+        if (app?.risk && tool === `${MCP}${APP_MERGE}` && c.worktree && c.branch) {
+          try { risk = await app.risk(c.worktree, c.branch) } catch {
+            this.push(c, { kind: 'blocked', at: now(), tool: APP_MERGE, reason: t('PR을 읽지 못해 합치지 않았습니다 (잠시 뒤 다시)', 'Could not read the pull request, so nothing was merged (try again in a moment)'), ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }) })
+            return { allow: false, message: 'The app could not read this pull request from GitHub (gh failed), so it cannot tell whether it touches a high-risk area. Nothing was merged. Wait a moment and call app_merge again; if it keeps failing, tell the user.' }
+          }
+        }
+        ctx.mergeRisk = () => risk
         const v = judge(ctx, tool, input)
+        const risky = v.kind === 'ask' && v.key.startsWith(RISK_KEY)
+        // 새 카드를 띄우면 앞 카드의 허락은 버린다: 이 카드에서 거절하면 허락이 남지 않는다. 다시 켜기 전의 허락도 이 호출에는 쓰지 않고 버린다 (12/1 독립 검토)
+        if (risky) { delete c.riskOk; if (c.preAllowed?.match === matchOf(tool, input)) delete c.preAllowed }
         if (v.kind === 'allow') {
           if (v.claim) { claim(v.claim); edited(tool, input) }
           return { allow: true }
@@ -139,7 +153,8 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         }
         // 앱이 다시 켜지기 전에 물은 카드에 사용자가 허락한 호출: 글자까지 같은 것 하나만 묻지 않고 (11/28). 판정이 막는 일(deny)은 여기 오지 않는다
         const match = matchOf(tool, input)
-        if (c.preAllowed?.match === match && v.plan === undefined) {
+        // 고위험 PR의 합치기는 그 커밋의 카드에 한 답만 쓴다: 다시 켜기 전의 허락으로 넘기지 않고 다시 묻는다
+        if (c.preAllowed?.match === match && v.plan === undefined && !risky) {
           delete c.preAllowed
           ran('once'); this.touch(c)
           return { allow: true }
@@ -183,6 +198,8 @@ export abstract class AgentChatsRun extends AgentChatsBase {
             if (got.mode) { ctx.mode = got.mode; c.mode = got.mode }
           }
           ran(a === 'always' ? 'always' : 'once')
+          // 고위험 PR: 사용자가 허락한 그 끝 커밋만 합친다 (appWorktree.ts merge의 관문이 이 값을 본다). 중앙의 답은 크리티컬이라 여기 오지 않지만 한 번 더 가린다
+          if (risky && risk && !(it?.kind === 'ask' && it.by === 'central')) c.riskOk = risk.head
         }
         this.touch(c)
         // 중앙이 대신 답했으면(by = central, 답하기 전에 붙는다) 사용자의 말로 넘기지 않는다 (11/30)

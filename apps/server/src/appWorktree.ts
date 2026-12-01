@@ -15,6 +15,7 @@ import { promisify } from 'node:util'
 import { z } from 'zod'
 import { clean, keepMockups, keptMockups, pushed, restoreMockups, type Gh } from './appWorktreeTidy.js'
 import { git, GIT_TIMEOUT } from './git.js'
+import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -54,8 +55,13 @@ export interface AppWork {
   submit(dir: string, branch: string, o: { title: string; body: string }): Promise<AppPr>
   /** 그 브랜치 PR의 CI. 실패한 것이 있으면 실패 기록 끝부분 */
   checks(dir: string, branch: string): Promise<AppChecks>
-  /** 그 브랜치의 PR을 합친다 (squash, 제목 "<PR 제목> (#n)"). 합친 커밋을 돌려준다 */
-  merge(dir: string, branch: string): Promise<{ number: number; sha: string }>
+  /**
+   * 그 브랜치의 PR을 합친다 (squash, 제목 "<PR 제목> (#n)"). 합친 커밋을 돌려준다.
+   * 고위험 영역을 고친 PR은 riskOk(사용자가 허락 카드에서 허락한 끝 커밋)가 지금 끝 커밋일 때만 합친다 (12/1, highRisk.ts mergeGuard): 합치는 모든 길이 여기를 지난다
+   */
+  merge(dir: string, branch: string, o?: { riskOk?: string }): Promise<{ number: number; sha: string }>
+  /** 그 브랜치의 열린 PR이 사용자 승인이 있어야 합쳐지는 고위험 PR이면 그 까닭 (PR이 없거나 고위험이 아니면 없음). 묻는 카드와 알림이 쓴다 */
+  risk?(dir: string, branch: string): Promise<MergeRisk | undefined>
   /** 그 브랜치의 PR이 main과 부딪혀 합칠 수 없는지 (모르면 false) */
   conflicted?(dir: string, branch: string): Promise<boolean>
   /** 그 브랜치의 PR을 누가(사용자 · 다른 대화) 이미 합쳤으면 그 번호와 합친 커밋 (중앙이 하위 대화를 닫으려고). 아니면 없음 */
@@ -145,6 +151,8 @@ export interface AppProfile {
   selfHosted?: boolean
   /** 동시에 여는 그 앱의 대화 수 (일하는 중 · PR이 합쳐지지 않은 것). 러너가 하나인 앱은 적게 */
   maxChats?: number
+  /** 고친 PR을 사용자 승인 없이 합치지 않는 고위험 영역 (highRisk.ts). 없으면 그 앱에는 관문이 없다 */
+  highRisk?: readonly RiskArea[]
 }
 
 /** 그 파일이 CI 경로 안인가 (ciPaths 규칙, 뒤 줄이 이김) */
@@ -157,7 +165,7 @@ export function ciCovers(file: string, rules: string[]): boolean {
   }
   return hit
 }
-export const THIS_APP: AppProfile = { name: 'Emergence Workbench', checks: LOCAL_CHECKS, about: true, shotsWorkflow: 'ci.yml', ciPaths: ['**', '!*.md', '!docs/', 'fixtures/', 'templates/', 'apps/web/src/about/'] }
+export const THIS_APP: AppProfile = { name: 'Emergence Workbench', checks: LOCAL_CHECKS, about: true, shotsWorkflow: 'ci.yml', highRisk: HIGH_RISK_AREAS, ciPaths: ['**', '!*.md', '!docs/', 'fixtures/', 'templates/', 'apps/web/src/about/'] }
 
 /**
  * 다른 앱: id · 이름 · 옆의 폴더 이름. 그 폴더가 git 저장소일 때만 쓴다.
@@ -242,6 +250,10 @@ export function appWorktrees(root: string, base: string, rules?: string, profile
     await git(root, ['worktree', 'remove', '--force', dir]).catch(() => undefined)
     fs.rmSync(dir, { recursive: true, force: true })
     await git(root, ['worktree', 'prune']).catch(() => undefined)
+  }
+  const headOf = async (dir: string, number: number): Promise<{ title: string; head: string; risk?: MergeRisk }> => {
+    const v = JSON.parse(await ghRun(dir, ['pr', 'view', String(number), '--json', 'title,headRefOid'])) as { title: string; headRefOid: string }
+    return { title: v.title, head: v.headRefOid }
   }
   /** 치우는 중인 작업 폴더: 그 대화가 다시 시작하면 다 치운 뒤에 새로 만든다 */
   const tidying = new Map<string, Promise<unknown>>()
@@ -342,15 +354,22 @@ export function appWorktrees(root: string, base: string, rules?: string, profile
       if (run) log = tail(await ghRun(dir, ['run', 'view', run, '--log-failed']).catch((e: Error) => e.message))
       return { pr: pr.number, checks, done, ok, ...(log && { log }) }
     },
-    async merge(dir, branch) {
+    async merge(dir, branch, o) {
       const pr = await prOf(dir, branch)
       if (!pr) throw new WorkbenchError(409, t('합칠 PR이 없습니다', 'There is no PR to merge'))
-      const v = JSON.parse(await ghRun(dir, ['pr', 'view', String(pr.number), '--json', 'title,headRefOid'])) as { title: string; headRefOid: string }
+      // 합치는 순간의 PR이 바꾼 파일을 읽는다: 고위험 영역이면 사용자가 허락한 그 커밋만 (highRisk.ts, 12/1). 관문이 없는 앱은 전처럼 제목과 끝 커밋만 읽는다
+      const v = profile.highRisk ? await prRisk(ghRun, dir, pr.number, profile.highRisk) : await headOf(dir, pr.number)
+      mergeGuard(v.risk, o?.riskOk)
       // 확인한 뒤 누가 더 올렸으면 합치지 않는다 (--match-head-commit). 업데이트 이력은 커밋 제목을 읽으므로 한국어 제목 그대로
-      await ghRun(dir, ['pr', 'merge', String(pr.number), '--squash', '--subject', `${v.title} (#${pr.number})`, '--match-head-commit', v.headRefOid])
+      await ghRun(dir, ['pr', 'merge', String(pr.number), '--squash', '--subject', `${v.title} (#${pr.number})`, '--match-head-commit', v.head])
       await git(dir, ['push', 'origin', '--delete', branch]).catch(() => undefined)
       const m = JSON.parse(await ghRun(dir, ['pr', 'view', String(pr.number), '--json', 'mergeCommit'])) as { mergeCommit?: { oid?: string } | null }
       return { number: pr.number, sha: m.mergeCommit?.oid ?? '' }
+    },
+    async risk(dir, branch) {
+      if (!profile.highRisk) return undefined
+      const pr = await prOf(dir, branch)
+      return pr && (await prRisk(ghRun, dir, pr.number, profile.highRisk)).risk
     },
     async conflicted(dir, branch) {
       const pr = await prOf(dir, branch)

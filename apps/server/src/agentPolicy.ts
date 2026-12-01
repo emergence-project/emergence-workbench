@@ -16,6 +16,7 @@ import { SANDBOX_NET_TOOL } from './agentSandbox.js'
 import { withRealPlaces } from './agentTemp.js'
 import { appTreeDenied, centralDenied, centralNoWrites } from './centralGuide.js'
 import { exists, isInside } from './fsutil.js'
+import { mergeAsk, riskAsk, type MergeRisk } from './highRisk.js'
 import { t } from './i18n.js'
 import { isResearchWrite } from './mcpToolKinds.js'
 
@@ -63,6 +64,7 @@ export interface PolicyCtx {
   auto?: () => ChatAutoValues
   /** 「늘」로 허락한 실행 프로그램 열쇠 (run:<프로그램>) */
   always?: (key: string) => boolean
+  /** 이 대화의 PR이 고위험이면 그 까닭 (실행기가 app_merge 판정 앞에 PR에서 읽는다) */ mergeRisk?: () => MergeRisk | undefined
 }
 
 export type Verdict =
@@ -223,7 +225,8 @@ const appTreeVerdict = (sub: string, appRoot: string, cmd: string): Verdict => (
 /** 우회 묻기: 명령 · 까닭(Bash의 description) · 폴더를 보인다. 「늘」은 이 대화에서 바로 그 명령만 */
 function bypassAsk(ctx: PolicyCtx, cmd: string, reason: string): Verdict {
   const summary = [cmd, `${t('까닭', 'Why')}: ${clip(reason.trim() || t('(적지 않음)', '(not given)'), 600)}`, `${t('폴더', 'Folder')}: ${ctx.repo}`].join('\n')
-  return { kind: 'ask', summary, key: `bypass:${cmd}`, label: t(`우회 · ${clip(cmd, 80)}`, `Bypass · ${clip(cmd, 80)}`), bypass: cmd }
+  const label = t(`우회 · ${clip(cmd, 80)}`, `Bypass · ${clip(cmd, 80)}`) // PR 합치기는 「늘」 없이 크리티컬로 (12/1, highRisk.ts mergeAsk)
+  return mergeAsk<Extract<Verdict, { kind: 'ask' }>>({ kind: 'ask', summary, key: `bypass:${cmd}`, label, bypass: cmd })
 }
 
 /** 앱 고치기 대화의 도구 판정 (judge가 부른다) */
@@ -281,6 +284,7 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
     if (name === APP_MERGE) {
       if (ctx.write === 'read') return readOnly
       if (gated) return notYet
+      const risk = ctx.mergeRisk?.(); if (risk) return riskAsk(risk) // 고위험 PR (12/1, highRisk.ts): 어느 맡기는 정도든 사용자만 답하는 카드
       if (ctx.mode === 'ask') return { kind: 'ask', summary: t('PR 합치기 (squash)', 'Merge PR (squash)'), key: APP_MERGE, label: t('PR 합치기', 'Merge PR') }
       return { kind: 'allow' }
     }
