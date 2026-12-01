@@ -30,6 +30,7 @@ export function PermSteps() {
   const never = AGENT_ALWAYS_ASK.filter((r) => r.kind === 'never')
   const name = (r: (typeof never)[number]) => (lang === 'en' ? r.en : r.ko)
   const app = never.find((r) => r.where === 'app')
+  const box = never.find((r) => r.where === 'sandbox')
   return (<>
     <h3 className="set-h3">{t('권한 단계', 'Permission levels')}</h3>
     <p className="set-desc ag-steps-desc">{t('대화마다 권한 단계 하나를 고릅니다(Claude Code · Codex와 같은 방식). 대화 종류마다 처음 단계는 대화 기본 설정에서 고르고, 대화 안에서 바꾼 것은 그 대화에만 먹습니다.', 'Each conversation runs at one permission level, as in Claude Code and Codex. The starting level per conversation kind is set in Conversation defaults; a change inside a conversation applies to it only.')}</p>
@@ -64,6 +65,7 @@ export function PermSteps() {
     <p className="set-desc ag-steps-note" data-ui="허락해도 하지 않는 것">
       <b>{t('허락해도 하지 않는 것', 'Never, even when allowed')}</b>{t(' — 중앙 대화: ', ' — Central conversation: ')}{never.filter((r) => r.where === 'central').map(name).join(sep)}.
       {app && <>{t(' 앱 고치기 대화: ', ' App conversations: ')}{name(app)}({lang === 'en' ? app.exEn : app.exKo}).</>}
+      {box && <>{t(' 격리 안 대화(프로젝트 · 기록): ', ' Sandboxed conversations (project, record): ')}{name(box)}({lang === 'en' ? box.exEn : box.exKo}). {t('묻지 않고 막습니다.', 'Blocked without asking.')}</>}
     </p>
   </>)
 }

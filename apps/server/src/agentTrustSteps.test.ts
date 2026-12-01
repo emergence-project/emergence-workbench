@@ -1,8 +1,9 @@
 // 설정 › 에이전트 › 권한과 자동화 범위의 「권한 단계」 표(@rw/core trustSteps)가 실제 판정(agentPolicy judge)과 같은지 (12/1).
 // 표는 presetAuto · 모드에서 그리고, 이 시험은 그 표를 판정에 견준다: 판정이 바뀌면 여기서 걸려 표 · 설명을 함께 고친다
-import { AGENT_TRUSTS, permOf, trustSteps, type StepCell } from '@rw/core'
+import { AGENT_ALWAYS_ASK, AGENT_TRUSTS, permOf, trustSteps, type StepCell } from '@rw/core'
 import { describe, expect, it } from 'vitest'
 import { judge, MCP, type PolicyCtx } from './agentPolicy.js'
+import { SANDBOX_NET_TOOL } from './agentSandbox.js'
 
 const ctxOf = (trust: (typeof AGENT_TRUSTS)[number]): PolicyCtx => {
   const p = permOf(trust)
@@ -34,5 +35,12 @@ describe('권한 단계 표는 판정과 같다', () => {
   it('읽기 전용에서도 지우기는 막고 자동에서도 지우기는 묻는다', () => {
     expect(judge(ctxOf('read'), 'Bash', { command: 'rm a.md' }).kind).toBe('deny')
     expect(judge(ctxOf('auto'), 'Bash', { command: 'rm a.md' }).kind).toBe('ask')
+  })
+  it('「늘 묻는 것」의 격리 줄 (12/2): 내부 네트워크는 자동 · 웹 보기여도 매번 묻고, 이 컴퓨터는 묻지 않고 막는다', () => {
+    const ids = AGENT_ALWAYS_ASK.map((r) => `${r.kind}:${r.id}`)
+    expect(ids).toEqual(expect.arrayContaining(['ask:local-network', 'never:own-computer']))
+    const net = judge({ ...ctxOf('auto'), auto: () => ({ read: true, run: true, web: true }) }, SANDBOX_NET_TOOL, { host: '192.168.0.20' })
+    expect(net).toMatchObject({ kind: 'ask', once: true })
+    expect(judge(ctxOf('auto'), SANDBOX_NET_TOOL, { host: '127.0.0.1' }).kind).toBe('deny')
   })
 })
