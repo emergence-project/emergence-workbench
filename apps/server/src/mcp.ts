@@ -12,7 +12,7 @@ import { LIBRARY_RID, noteRecordTarget } from '@rw/core'
 import { recordRows } from './recordRows.js'
 import { registerTaskTools } from './mcpTasks.js'
 import { AppVersionReply } from '@rw/core/contract/app'
-import { registerChatTools } from './mcpChats.js'
+import { FEEDBACK_INSTRUCTION, registerChatTools } from './mcpChats.js'
 import { serverLine } from './mcpCentralRead.js'
 import { PluginsView } from '@rw/core/contract/plugins'
 import { installedPlugins, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
@@ -37,7 +37,7 @@ export const SAFETY = [
  * 도구를 더하거나 바꾸면 여기의 순서도 고친다 (mcp.test.ts가 여기 적은 이름이 모두 실제 도구인지 본다).
  * 설치된 플러그인(설정 › 기능)의 안내 줄이 가운데에 들어간다. INSTRUCTIONS는 모든 플러그인이 설치된 때
  */
-export const instructionsFor = (plugins: readonly ServerPlugin[]): string => [
+export const instructionsFor = (plugins: readonly ServerPlugin[], outside = false): string => [
   'Read projects, notes, records (and answer questions), delegated tasks and concept notes of Emergence Workbench through its app server.',
   'Start: rules (pass project to include that repository\'s own rules) → overview (every active project: the user\'s turn and your turn) → project_status for the project you work on (a short summary; fetch one section by name when needed) → changes_since for what changed since you last looked (other sessions, the other Mac, the user).',
   'Before changing a feature of the app, or when unsure how one works: about (with file, tool or section) gives the app\'s own description of it, the decisions behind it and its files.',
@@ -49,8 +49,7 @@ export const instructionsFor = (plugins: readonly ServerPlugin[]): string => [
   PROOFREAD_INSTRUCTION,
   'Delegated tasks: rules with part: "tasks" (once) → list_tasks → read_task → report_task with kind proposal when end-condition is empty (then stop), or kind result when the work is done. While working, checkpoint_task at milestones (one line: what happened, where, next). A to-do, handoff or proposal of new work: add_task.',
   'When you finish a piece of work: add_journal with one or two sentences on what you did and the files you touched.',
-  'App feedback, when the user asks: feedback_turns → feedback_read with take: true → handle by docs/feedback/agent.md → feedback_answer.',
-  ...plugins.flatMap((p) => (p.mcp ? [p.mcp.instructions] : [])),
+  ...(outside ? [FEEDBACK_INSTRUCTION] : []), ...plugins.flatMap((p) => (p.mcp ? [p.mcp.instructions] : [])),
   'Find a note: list_notes (status filter). Agent edits waiting for the user: list_edit_reviews.',
   'The user\'s turn (notes to review, task results to judge, agent edits) is for the user; never act on it for them.',
 ].join('\n')
@@ -134,7 +133,7 @@ export function claudeAccount(env: NodeJS.ProcessEnv = process.env, home = os.ho
 /** appChat = 앱 고치기 대화 안에서 열 때 그 대화 id (app_submit · app_merge · app_checks · feedback_answer를 더한다) */
 /** central = 중앙 대화 안에서 열 때 (chat_list · chat_open · chat_send · chat_close를 더한다, 11/16) */
 /** chat = 중앙이 아닌 앱 안 대화의 id (central_help를 더한다, 11/19) */
-export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: Fetch; appChat?: string; central?: boolean; chat?: string; account?: string; plugins?: readonly ServerPlugin[] } = {}): McpServer {
+export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: Fetch; appChat?: string; central?: boolean; chat?: string; outside?: boolean; account?: string; plugins?: readonly ServerPlugin[] } = {}): McpServer {
   // 설치된 플러그인만 도구와 안내를 낸다. 앱 서버 안의 대화는 이 컴퓨터의 설정을, 따로 뜬 입구(pnpm mcp)는 서버에 물은 것을 쓴다
   const plugins = opts.plugins ?? installedPlugins()
   const target = opts.baseUrl ? { url: opts.baseUrl, key: opts.key } : serverTarget()
@@ -154,7 +153,7 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     return r.ok ? json(shape(r.body as never)) : r.error
   }
   const server = new McpServer({ name: 'emergence-workbench', version: '0.1.0' }, {
-    instructions: instructionsFor(plugins),
+    instructions: instructionsFor(plugins, !!opts.outside),
   })
   const ro = { readOnlyHint: true, openWorldHint: false } as const
   const project = z.string().describe('Project id (from list_projects)')
@@ -491,9 +490,9 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
   return server
 }
 
-/** scripts/mcp.mjs (pnpm mcp)가 부른다: 표준 입출력으로 MCP를 연다 */
+/** scripts/mcp.mjs (pnpm mcp)가 부른다: 표준 입출력으로 MCP를 연다. outside = 앱 밖 입구 (피드백 맡기 · 처리 기록 도구는 여기만, 12/1) */
 export async function startStdio(): Promise<void> {
-  await createMcpServer({ plugins: await askInstalled() }).connect(new StdioServerTransport())
+  await createMcpServer({ plugins: await askInstalled(), outside: true }).connect(new StdioServerTransport())
 }
 
 /** 따로 뜬 입구: 앱 서버에 설치된 플러그인을 묻는다. 서버에 닿지 않으면 모두 설치된 것으로 본다 (부를 때 서버가 404로 알린다) */

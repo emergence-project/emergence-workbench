@@ -20,7 +20,7 @@ const Kid = z.object({ kid: z.object({ id: z.string(), title: z.string(), state:
 
 /** 이 대화가 무엇인지(opts)에 따라 도구를 더한다. post · call은 mcp.ts가 앱 서버로 보낸다 */
 export function registerChatTools(server: McpServer, o: {
-  opts: { appChat?: string; chat?: string; central?: boolean }
+  opts: { appChat?: string; chat?: string; central?: boolean; outside?: boolean }
   post: (url: string, payload: unknown) => Promise<Reply>
   get?: (url: string) => Promise<Reply>
   call: (url: string, shape?: (body: never) => unknown) => Promise<Text>
@@ -218,6 +218,9 @@ export function registerChatTools(server: McpServer, o: {
   }
 }
 
+/** 연결 안내의 피드백 줄: 피드백 도구가 있는 앱 밖 입구(pnpm mcp)에만 (12/1) */
+export const FEEDBACK_INSTRUCTION = 'App feedback, when the user asks: feedback_turns → feedback_read with take: true → handle by docs/feedback/agent.md → feedback_answer.'
+
 /** 앱 밖 에이전트가 피드백을 맡는 이름: pnpm agent:feedback --me의 기본값과 같게 (FEEDBACK_AGENT, 없으면 agent-<컴퓨터 이름>) */
 export const feedbackAgentName = (env: NodeJS.ProcessEnv = process.env, host = os.hostname()): string =>
   (env.FEEDBACK_AGENT?.trim() || `agent-${host}`).replace(/[^\w.@-]+/g, '-').slice(0, 60)
@@ -226,12 +229,13 @@ export const feedbackAgentName = (env: NodeJS.ProcessEnv = process.env, host = o
  * 피드백 도구 (12/1 사용자 결정 「자주 쓰는 피드백 일은 셸 명령 대신 MCP 도구로」: 짧은 정해진 출력, 사용법을 읽지 않음, 명령마다 묻지 않음).
  * - 중앙: feedback_turns · feedback_read (처리는 하위 대화에 맡긴다. 처리 기록 도구는 주지 않는다)
  * - 앱 고치기 대화(피드백 대화 포함): feedback_read (처리 기록은 위의 대화용 feedback_answer)
- * - 앱 밖 에이전트(pnpm mcp, 대화 id 없음): feedback_turns · feedback_read(take로 맡기) · feedback_answer(key와 맡는 이름으로, 적기 전에 다시 맡는다)
+ * - 앱 밖 에이전트(pnpm mcp, outside로 밝힌 입구만): feedback_turns · feedback_read(take로 맡기) · feedback_answer(key와 맡는 이름으로, 적기 전에 다시 맡는다)
  * 프로젝트 대화에는 주지 않는다. 맡기는 pnpm agent:feedback --me와 같은 handoff.yaml (agentFeedbackTick.ts takeFeedback)
  */
 function registerFeedbackTools(server: McpServer, o: Parameters<typeof registerChatTools>[1]): void {
   const { opts, post, call, ro } = o
-  const outside = !opts.appChat && !opts.chat && !opts.central
+  // 앱 밖 입구는 pnpm mcp(startStdio)가 밝힌 것만: id가 빠졌다고 앱 밖으로 보지 않는다 (ACP 입구는 central을 넘기지 않는다, 12/1 검토)
+  const outside = !!opts.outside && !opts.appChat && !opts.chat && !opts.central
   if (!outside && !opts.central && !opts.appChat) return
   const me = feedbackAgentName()
   const meArg = z.string().regex(/^[\w.@-]{1,60}$/).optional().describe(`Name you take items under in handoff.yaml (default ${me}, the same default as pnpm agent:feedback --me)`)

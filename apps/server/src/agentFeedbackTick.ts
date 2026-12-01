@@ -15,7 +15,7 @@ import { dropMockups } from './feedbackMockups.js'
 import { bundlesOf, handOffPlan, keysOf } from './feedbackGroups.js'
 import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
-import { claimedElsewhere, readClaims, writeClaim } from './feedbackClaims.js'
+import { claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedbackClaims.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -278,24 +278,45 @@ export class FeedbackChats extends SharedChats {
   async takeFeedback(key: string, me: string): Promise<AgentFeedbackTaken> {
     const fb = this.deps.feedback
     if (!fb) throw new WorkbenchError(400, t('피드백 폴더가 없습니다', 'There is no feedback folder'))
-    const e = listAllFeedback(fb.dir).find((x) => x.key === key)
-    if (!e) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
-    if (!agentTurns(e).length) throw new WorkbenchError(409, t('에이전트 차례가 아닌 피드백입니다', 'This feedback is not the agent\'s turn'))
-    const since = lastTouched(e)
-    const chat = [...this.chats.values()].find((c) => keysOf(c).includes(key) && handedAt(c) >= since)
-    if (chat) throw new WorkbenchError(409, t(`이 컴퓨터의 대화(「${chat.title}」)가 이 피드백을 맡았습니다`, `A conversation on this computer ("${chat.title}") handles this feedback`))
-    const other = claimedElsewhere(fb.dir, key, me, since)
-    if (other) throw new WorkbenchError(409, t(`다른 곳(${other})이 이 피드백을 맡았습니다`, `${other} has taken this feedback`))
+    const since = this.outsideTurn(fb.dir, key, me).since
     let shared = false
-    if (fb.claims) {
-      if (!(await fb.claims.claim(key, since, me))) {
+    if (fb.claims && !fb.claims.local) {
+      if (!(await fb.claims.claim(key, since, me).catch(() => false))) {
+        // 올리지 못했으면 이 이름으로 적어 둔 맡음을 되돌린다 (세 시간 동안 다른 곳을 막지 않게). 먼저 맡은 다른 이름은 그대로
+        releaseClaims(fb.dir, [key], me)
         const by = claimedElsewhere(fb.dir, key, me, since)
         throw new WorkbenchError(409, by ? t(`다른 곳(${by})이 먼저 맡았습니다`, `${by} took it first`) : t('맡음을 받거나 올리지 못했습니다. 잠시 뒤 다시 해 보세요', 'Could not pull or push the claim. Try again shortly'))
       }
       shared = true
     } else writeClaim(fb.dir, key, me)
+    // 받기를 기다리는 동안 들어온 것(다른 컴퓨터의 처리 · 사용자의 판정 · 이 컴퓨터의 대화)을 다시 본다 (12/1 검토)
+    try { this.outsideTurn(fb.dir, key, me) } catch (err) { releaseClaims(fb.dir, [key], me); throw err }
     const c = readClaims(fb.dir)[key]
     return { key, by: me, ...(c?.until && { until: c.until }), shared }
+  }
+
+  /** 앱 밖 에이전트가 이 항목을 맡거나 적어도 되는가: 지금 파일로 본다. 안 되면 던진다 */
+  private outsideTurn(dir: string, key: string, me: string): { e: FeedbackListItem; since: number } {
+    const e = listAllFeedback(dir).find((x) => x.key === key)
+    if (!e) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
+    if (!agentTurns(e).length) throw new WorkbenchError(409, t('에이전트 차례가 아닌 피드백입니다', 'This feedback is not the agent\'s turn'))
+    const since = lastTouched(e)
+    const chat = [...this.chats.values()].find((c) => keysOf(c).includes(key) && handedAt(c) >= since)
+    if (chat) throw new WorkbenchError(409, t(`이 컴퓨터의 대화(「${chat.title}」)가 이 피드백을 맡았습니다`, `A conversation on this computer ("${chat.title}") handles this feedback`))
+    const other = claimedElsewhere(dir, key, me, since)
+    if (other) throw new WorkbenchError(409, t(`다른 곳(${other})이 이 피드백을 맡았습니다`, `${other} has taken this feedback`))
+    return { e, since }
+  }
+
+  /** 피드백 화면의 「에이전트에게 맡기기」 앞에: 이번 차례에 다른 이름(다른 컴퓨터 · 앱 밖 에이전트)이 맡은 항목이면 그 이름 */
+  heldElsewhere(keys: string[], machine: string): { key: string; by: string } | null {
+    const fb = this.deps.feedback
+    if (!fb) return null
+    for (const e of listAllFeedback(fb.dir).filter((x) => keys.includes(x.key))) {
+      const by = claimedElsewhere(fb.dir, e.key, machine, lastTouched(e))
+      if (by) return { key: e.key, by }
+    }
+    return null
   }
 
   /**
@@ -306,8 +327,8 @@ export class FeedbackChats extends SharedChats {
     const fb = this.deps.feedback
     if (!fb) throw new WorkbenchError(400, t('피드백 폴더가 없습니다', 'There is no feedback folder'))
     await this.takeFeedback(b.key, b.me)
-    const e = listAllFeedback(fb.dir).find((x) => x.key === b.key)
-    if (!e) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
+    // 적기 바로 앞에서 다시 본다 (이 뒤로 기다림이 없다)
+    const { e } = this.outsideTurn(fb.dir, b.key, b.me)
     const held = unconfirmedAnswerError(e, b, Date.now())
     if (held) throw new WorkbenchError(400, held)
     const r = writeFeedbackAnswer(fb.dir, b.key, {

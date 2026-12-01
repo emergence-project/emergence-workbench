@@ -29,7 +29,7 @@ export const NOT_RESEARCH_WRITES: ReadonlySet<string> = new Set([
 export type ToolKind = 'read' | 'write' | 'unmarked'
 
 /** 대화 종류마다 나오는 도구가 달라, 모든 종류의 입구를 한 번씩 만들어 모은다 (도구를 부르지는 않는다) */
-const VARIANTS = [{}, { appChat: 'kinds' }, { central: true }, { chat: 'kinds' }] as const
+const VARIANTS = [{}, { outside: true }, { appChat: 'kinds' }, { central: true }, { chat: 'kinds' }] as const
 
 let table: ReadonlyMap<string, ToolKind> | undefined
 
