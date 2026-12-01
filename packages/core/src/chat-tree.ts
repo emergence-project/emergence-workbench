@@ -52,6 +52,8 @@ function changesTree(sub: string, rest: string[]): boolean {
 }
 /** 작업 트리의 자리나 하위 명령의 뜻을 바꾸는 설정 (-c · --config-env 의 값): core.worktree · core.bare · alias.* · 다른 설정 파일 끼우기 */
 const TREE_CONFIG = /^(alias\.|core\.(worktree|bare)\b|include(if)?\.)/i
+/** 그런 설정이거나, 이름 · 값을 변수 · 치환으로 적어 무엇인지 모르는 설정 */
+const treeConfig = (v: string) => TREE_CONFIG.test(v) || /[$`\uE000-\uE003]|SUBST/.test(v)
 
 /** git 한 번: opts = 하위 명령 앞의 옵션들, sub = 하위 명령, rest = 그 뒤 */
 export function noteGit(opts: string[], sub: string, rest: string[]): void {
@@ -64,8 +66,8 @@ export function noteGit(opts: string[], sub: string, rest: string[]): void {
     if (joined) also.push(joined[1]!)
     else if (x === '-C') at.push(opts[++k] ?? '')
     else if (x === '--git-dir' || x === '--work-tree') also.push(opts[++k] ?? '')
-    else if (x === '-c' || x === '--config-env') { const v = opts[++k] ?? ''; if (TREE_CONFIG.test(v) || !literalDir(v)) odd = true }
-    else if (x.startsWith('--config-env=')) { if (TREE_CONFIG.test(x.slice(13)) || !literalDir(x.slice(13))) odd = true }
+    else if (x === '-c' || x === '--config-env') { if (treeConfig(opts[++k] ?? '')) odd = true }
+    else if (x.startsWith('--config-env=')) { if (treeConfig(x.slice(13))) odd = true }
     else if (/^(--namespace|--super-prefix|--attr-source)$/.test(x)) k++
   }
   const named = /^[A-Za-z][\w-]*$/.test(sub)

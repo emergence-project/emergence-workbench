@@ -25,7 +25,11 @@ describe('작업 트리를 바꾸는 git 찾기', () => {
     for (const c of [
       'git status', 'git log -3', 'git stash list', 'git stash show -p', 'git submodule', 'git submodule status', 'git sparse-checkout list', 'git bisect log', 'git symbolic-ref HEAD', 'git symbolic-ref --short HEAD',
       'git add -A', 'git commit -m "git checkout main"', 'git push origin x', 'git branch -m a b', 'git fetch origin', 'git -c user.name=x commit -m y', "echo 'git checkout main'", 'grep -rn "git pull" docs',
+      'git -c "user.name=A (B)" commit -m y',
     ]) expect(treeGits(c).gits, c).toEqual([])
+    // 설정을 끼워도 폴더를 알면 그대로 읽고, 설정을 변수로 적으면 무엇인지 모른다
+    expect(treeGits('git -c user.name=x checkout main').gits).toEqual([{ sub: 'checkout', at: [], also: [], unknown: false }])
+    expect(treeGits('git -c "$K=$V" commit -m y').gits).toMatchObject([{ unknown: true }])
   })
   it('폴더나 하위 명령을 글로 알 수 없으면 unknown, 지금 폴더를 알 수 없으면 lost', () => {
     for (const c of ['git -C $X checkout main', 'git -C "$(pwd)" pull', 'git -C /w/a* stash', "git -C '' checkout main", 'git -C ~other/x checkout main', 'git $SUB main', 'git "$(echo checkout)" main',
