@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { feedbackSummary, feedbackWhen, hasFeedbackList, ISSUE_URL_MAX, issueDraftUrl, issuesDraftUrl } from './feedbackFormat'
+import { feedbackSummary, feedbackWhen, ISSUE_URL_MAX, issueDraftUrl, issuesDraftUrl } from './feedbackFormat'
 
 describe('feedbackSummary', () => {
   it('separates every list item, including nested and numbered items', () => {
@@ -18,13 +18,6 @@ describe('feedbackWhen', () => {
     expect(feedbackWhen('2026-10-04', '09:30', 2026)).toBe('10-04 09:30')
     expect(feedbackWhen('2025-10-04', '09:30', 2026)).toBe('2025-10-04 09:30')
     expect(feedbackWhen('2027-01-01', '00:00', 2026)).toBe('2027-01-01 00:00')
-  })
-})
-
-describe('hasFeedbackList', () => {
-  it('follows MemoText list syntax, including indented and numbered lists', () => {
-    for (const text of ['- 항목', '설명\n  * 하위', '1. 번호', '\t2) 번호']) expect(hasFeedbackList(text)).toBe(true)
-    for (const text of ['', '일반 문장', 'a - b', '-2는 음수', '*강조*', '-']) expect(hasFeedbackList(text)).toBe(false)
   })
 })
 
