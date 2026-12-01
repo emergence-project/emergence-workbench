@@ -115,6 +115,22 @@ describe('중앙 대화의 git · gh (12/1 「중앙은 읽고 나누고 전하�
     for (const c of ['git fetch origin main', 'git fetch --prune origin', 'git -C /x fetch origin', 'git log --oneline | head -5', 'git -C /x status --short', 'git worktree list', 'git branch -a', 'git tag -l', 'gh pr view 3', 'gh pr checks 3'])
       expect(stateOnlyCommand(c, w), c).toBe('ok')
   })
+  it('독립 검토: fetch 는 닫힌 목록이다. 로컬 가지 · 원격 추적 ref 를 덮어쓸 수 있는 꼴과 모르는 옵션은 묻는다', () => {
+    for (const c of [
+      'git fetch origin x --refmap=+refs/heads/x:refs/heads/victim', 'git fetch origin x --refmap +refs/heads/x:refs/heads/victim', 'git fetch . side --refmap=+refs/heads/side:refs/remotes/origin/main',
+      'git fetch origin --refm=+refs/heads/x:refs/heads/victim x', 'for f in +x:victim; do git fetch . $f; done', 'for f in x; do git fetch origin $f; done', 'for r in origin; do git fetch $r; done',
+      "echo '+x:victim' | git fetch . --stdin", 'git fetch . --stdin < refs.txt', 'git fetch origin --stdin', 'git fetch --stdi origin',
+      'git fetch .', 'git fetch . side', 'git fetch ./other main', 'git fetch ../other', 'git fetch /w/other main', 'git fetch https://example.com/o/r.git main', 'git fetch git@example.com:o/r.git',
+      'git fetch origin x:victim', 'git fetch origin +x', 'git fetch origin +refs/heads/x:refs/heads/victim', 'git fetch origin "refs/heads/*"', 'git fetch origin $(git rev-parse --abbrev-ref HEAD)',
+      'git fetch --update-head-ok origin', 'git fetch --update-head origin', 'git fetch -u origin', 'git fetch --multiple origin other', 'git fetch --force origin', 'git fetch -f origin', 'git fetch -qf origin',
+      'git fetch --upload-pack=sh origin', 'git fetch --prune-tags origin', 'git fetch --depth=1 origin', 'git fetch --unshallow', 'git fetch -o x origin', 'git fetch --output=x origin', 'git fetch -- origin',
+      'git fetch --recurse-submodules origin', 'git fetch -c a.b=c origin', 'git fetch --negotiation-tip=x origin', 'git fetch --set-upstream origin main', 'git fetch origin a..b', 'git fetch -4 origin',
+    ]) expect(stateOnlyCommand(c, w), c).toBe('no')
+    for (const c of [
+      'git fetch', 'git fetch origin', 'git fetch -q origin', 'git fetch -q origin 2>&1 | tail -1', 'git fetch --prune origin main', 'git fetch origin main claude/fix-1', 'git fetch --all --tags', 'git fetch --dry-run -v origin',
+      'git fetch origin refs/pull/12/head', 'git -C /x fetch origin', 'git --no-pager fetch upstream release/1.0', 'for d in /w/a /w/b; do git -C "$d" fetch origin; done',
+    ]) expect(stateOnlyCommand(c, w), c).toBe('ok')
+  })
   it('커밋 · 브랜치 · 푸시 · PR · 합치기는 목록에 없다 (11/19 「중앙은 깃 편집 권한」을 뺐다): 다른 저장소를 겨눠도', () => {
     for (const c of [
       'git add -A && git commit -m "고침"', 'git add -A', 'git commit -m x', 'git -C /x commit -m x', 'git branch fix-x', 'git branch -d old', 'git branch -m a b', 'git tag v1', 'git tag -a v1 -m x',

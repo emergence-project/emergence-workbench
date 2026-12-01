@@ -9,6 +9,9 @@
  *   끝 커밋이 origin 의 기본 가지에 있거나(원격에서 받은 ref), 그 커밋으로 끝난(또는 그 커밋을 품은) PR이 기본 가지에 합쳐졌다(squash 합치기: 커밋이 main 의 조상이 아니다).
  *   appWorktreeTidy.ts 의 pushed 와 같은 견주기이되 더 좁다: 닫히기만 한 PR(합쳐지지 않음)은 지우지 않는다.
  * - 하나라도 맞지 않거나 알 수 없으면(gh 를 못 씀 · 폴더가 없음 · 링크) 지우지 않고 까닭을 돌려준다. 「전부」 지우기는 없다: 이름을 받은 것만, 지우기 직전에 다시 확인하고 지운다.
+ * - 폴더와 함께 사라지는 것도 본다 (12/1 독립 검토: 무시된 폴더 안에 놓인 다른 작업 사본이 커밋 안 된 고침째 사라졌다): 그 폴더 안에 다른 작업 사본이나
+ *   다른 git 저장소(.git)가 있으면 지우지 않고, 무시된 파일은 다시 만들 수 있다고 알려진 것(REGENERABLE: node_modules · 빌드 산출물)만 있을 때에만 지운다.
+ * - origin 에서 받지 못하면 지우지 않는다 (낡은 origin/main 을 믿지 않는다). 미리보기는 마지막으로 받은 것과 견주어 보이고 그렇다고 알린다.
  * - git worktree remove 를 --force 없이 부른다: git 도 한 번 더 본다(바뀐 파일 · 잠금). 가지는 확인한 그 커밋에 그대로 있을 때만 지운다. 원격 가지는 손대지 않는다.
  * - 지운 것은 서버 로그와 답에 남긴다.
  */
@@ -16,7 +19,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
 import type { CentralPull, CentralTidy, TidyResult, TidyRow, TidyStop, TidyWhy } from '@rw/core/contract/centralTidy'
-import { appFolderTouch } from './agentAppTree.js'
+import { appFolderTouch, fold } from './agentAppTree.js'
 import { isInside } from './fsutil.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import type { RepoGh } from './repoStatus.js'
@@ -48,8 +51,33 @@ const quiet = (dir: string, args: string[]) => read(dir, args).catch(() => undef
 /** 큰 작업 사본을 훑는 읽기(status · ls-files): 짧은 한도에 걸려 「깨끗하지 않음」으로 잘못 읽히지 않게 길게 */
 const scan = (dir: string, args: string[]) => git(dir, args, { timeout: GIT_TIMEOUT.remote, env: { GIT_OPTIONAL_LOCKS: '0' } }).catch(() => undefined)
 const real = (p: string): string | undefined => { try { return fs.realpathSync(p) } catch { return undefined } }
-/** 두 폴더가 닿는가: 같거나 한쪽이 다른 쪽 안 */
-const touch = (a: string, b: string) => isInside(a, b) || isInside(b, a)
+/** 두 폴더가 닿는가: 같거나 한쪽이 다른 쪽 안. 대소문자 · 자모 합침을 가리지 않는 파일 시스템(맥 · 윈도우)에서는 접어서 본다 (agentAppTree.ts 의 fold) */
+const touch = (a: string, b: string) => isInside(fold(a), fold(b)) || isInside(fold(b), fold(a))
+/**
+ * 무시된 것 가운데 다시 만들 수 있다고 알려진 이름 (마지막 마디로 본다): 의존성과 빌드 산출물뿐인 좁은 목록이다.
+ * 여기 없는 무시된 파일(.env.local · .sandbox/ · shots/ · mockups/ · *.log …)이 하나라도 있으면 지우지 않는다
+ */
+const REGENERABLE = /^(node_modules|dist|dist-next|dist-old|\.build|\.vite|\.turbo|\.DS_Store|[^/]+\.tsbuildinfo)$/
+const lastName = (p: string) => p.replace(/\/+$/, '').split('/').pop() ?? ''
+/** 이름 몇 개만 (더 있으면 끝에 수를 적는다: 판정은 줄이기 전의 목록으로 한다) */
+const some = (names: string[], n = 8) => (names.length > n ? [...names.slice(0, n), `… +${names.length - n} more`] : names)
+/** dir 아래(깊이 4, 폴더 3000개까지)에 .git 이라는 이름이 있는가: 다시 만들 수 있는 폴더 안에 놓인 다른 저장소 · 작업 사본. 링크는 따라가지 않는다 */
+function holdsGit(dirs: string[]): boolean {
+  let left = 3000
+  const walk = (dir: string, depth: number): boolean => {
+    let entries: fs.Dirent[]
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { return false }
+    if (entries.some((e) => e.name === '.git')) return true
+    if (depth >= 4) return false
+    for (const e of entries) {
+      if (!e.isDirectory() || e.isSymbolicLink()) continue
+      if (--left < 0) return false
+      if (walk(path.join(dir, e.name), depth + 1)) return true
+    }
+    return false
+  }
+  return dirs.some((d) => { try { return fs.lstatSync(d).isDirectory() && walk(d, 1) } catch { return false } })
+}
 const lines = (s: string) => (s ? s.split('\n') : [])
 /** git 이 실패하며 한 말 */
 const errText = (e: unknown): string => (e && typeof e === 'object' && 'stderr' in e && typeof e.stderr === 'string' && e.stderr.trim() ? e.stderr : e instanceof Error ? e.message : String(e)).trim()
@@ -108,7 +136,7 @@ interface Seen { row: TidyRow; dir: string; head?: string }
 const Prs = z.array(z.object({ number: z.number(), state: z.string(), headRefOid: z.string(), baseRefName: z.string() }).passthrough())
 
 /** 작업 사본 하나를 본다: 지워도 되는가, 아니면 왜 */
-async function inspect(d: TidyDeps, r: Root, w: Listed): Promise<Seen> {
+async function inspect(d: TidyDeps, r: Root, w: Listed, all: readonly Listed[]): Promise<Seen> {
   const row: TidyRow = { name: path.basename(w.dir), ...(w.branch && { branch: w.branch }), removable: false }
   const no = (...why: TidyWhy[]): Seen => ({ row: { ...row, why }, dir: w.dir })
   let link: boolean
@@ -119,6 +147,8 @@ async function inspect(d: TidyDeps, r: Root, w: Listed): Promise<Seen> {
   if (r.inApp(w.dir) || r.inApp(at)) return no('in-app')
   if (protectedBy(d, at) || protectedBy(d, path.resolve(w.dir))) return no('in-research')
   if (isInside(at, r.root)) return no('holds-work-folder')
+  // 그 폴더 안에 놓인 다른 작업 사본은 폴더와 함께 사라진다 (git 은 무시된 폴더 안을 보지 않는다)
+  if (all.some((o) => o !== w && [path.resolve(o.dir), real(o.dir)].some((x) => x !== undefined && x !== at && isInside(fold(at), fold(x))))) return no('holds-work-copy')
   // 그 자리의 git 이 정말 이 저장소의 작업 사본인가 (다른 저장소가 그 자리에 놓였으면 손대지 않는다)
   const [top, commonRaw, gitDir, head] = lines((await quiet(at, ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir', '--absolute-git-dir', 'HEAD'])) ?? '')
   if (!top || real(top) !== at || !commonRaw || real(commonRaw) !== r.common || !gitDir || !head || !/^[0-9a-f]{40,64}$/.test(head)) return no('not-this-repo')
@@ -133,8 +163,12 @@ async function inspect(d: TidyDeps, r: Root, w: Listed): Promise<Seen> {
   const status = await scan(at, ['status', '--porcelain', '--untracked-files=normal', '--ignored=matching'])
   const changed = status === undefined ? undefined : lines(status).filter((l) => !l.startsWith('!! '))
   if (!changed || changed.length) { why.push('dirty'); row.dirty = changed?.length ?? 1 }
-  const ignored = lines(status ?? '').filter((l) => l.startsWith('!! ')).map((l) => l.slice(3))
-  if (ignored.length) row.ignored = ignored.slice(0, 8)
+  // 무시된 것은 「깨끗함」에 들지 않지만 폴더와 함께 사라진다: 다시 만들 수 있다고 알려진 것만 있을 때에만 지운다
+  const ignored = lines(status ?? '').filter((l) => l.startsWith('!! ')).map((l) => l.slice(3).replace(/^"(.*)"$/, '$1'))
+  const regen = ignored.filter((x) => REGENERABLE.test(lastName(x))), other = ignored.filter((x) => !REGENERABLE.test(lastName(x)))
+  if (regen.length) row.ignored = some(regen)
+  if (other.length) { why.push('ignored-files'); row.ignoredOther = some(other) }
+  if (holdsGit(regen.map((x) => path.join(at, x)))) why.push('holds-git')
   const flags = await scan(at, ['ls-files', '-v'])
   if (flags === undefined || /^[a-zS] /m.test(flags)) why.push('hidden-changes')
   // 올라갔고 합쳐졌는가
@@ -167,10 +201,9 @@ async function mergedPr(d: TidyDeps, r: Root, branch: string, head: string): Pro
 }
 
 /** 지울 수 있는 후보: 주 작업 사본(첫째)과 작업 폴더 자신, bare 는 뺀다 */
-async function candidates(r: Root): Promise<Listed[]> {
-  const all = parseList((await quiet(r.root, ['worktree', 'list', '--porcelain'])) ?? '')
-  return all.slice(1).filter((w) => !w.bare && real(w.dir) !== r.root && path.resolve(w.dir) !== r.root)
-}
+const listed = async (r: Root): Promise<Listed[]> => parseList((await quiet(r.root, ['worktree', 'list', '--porcelain'])) ?? '')
+const candidates = (r: Root, all: readonly Listed[]): Listed[] =>
+  all.slice(1).filter((w) => !w.bare && real(w.dir) !== r.root && path.resolve(w.dir) !== r.root)
 
 const fetchOrigin = (root: string) => git(root, ['fetch', 'origin'], { timeout: GIT_TIMEOUT.remote }).then(() => true, () => false)
 
@@ -182,14 +215,16 @@ export function tidy(d: TidyDeps, remove?: readonly string[], now = new Date()):
     if (typeof r === 'string') return { stop: r, at }
     const fetched = await fetchOrigin(r.root)
     const head = { repo: r.name, ...(r.base && { base: r.base }), fetched, at }
-    const list = await candidates(r)
+    const all = await listed(r)
+    const list = candidates(r, all)
     if (!remove) {
       const rows: TidyRow[] = []
-      for (const w of list.slice(0, MAX_ROWS)) rows.push((await inspect(d, r, w)).row)
+      for (const w of list.slice(0, MAX_ROWS)) rows.push((await inspect(d, r, w, all)).row)
       return { ...head, rows, ...(list.length > MAX_ROWS && { more: list.length - MAX_ROWS }) }
     }
+    // 받지 못했으면 지우지 않는다: 낡은 origin/main 과 견준 「합쳐짐」을 믿지 않는다
     const results: TidyResult[] = []
-    for (const name of [...new Set(remove)]) results.push(await removeOne(d, r, name))
+    for (const name of [...new Set(remove)]) results.push(fetched ? await removeOne(d, r, name) : { name, removed: false, why: ['fetch-failed'] })
     return { ...head, results }
   })
 }
@@ -199,11 +234,12 @@ async function removeOne(d: TidyDeps, r: Root, name: string): Promise<TidyResult
   const no = (...why: TidyWhy[]): TidyResult => ({ name, removed: false, why })
   // 이름은 경로를 만드는 데 쓰지 않는다: git 이 적어 둔 작업 사본의 폴더 이름과 글자 그대로 견주기만 한다
   if (/[/\\\0]/.test(name) || name === '.' || name === '..') return no('bad-name')
-  const hits = (await candidates(r)).filter((w) => path.basename(w.dir) === name)
+  const all = await listed(r)
+  const hits = candidates(r, all).filter((w) => path.basename(w.dir) === name)
   if (!hits.length) return no('unknown-name')
   if (hits.length > 1) return no('ambiguous-name')
   const w = hits[0]!
-  const seen = await inspect(d, r, w)
+  const seen = await inspect(d, r, w, all)
   const { removable, ...row } = seen.row
   if (!removable || !seen.head) return { ...row, removed: false }
   try {

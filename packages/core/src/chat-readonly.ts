@@ -118,12 +118,21 @@ const GH: Record<string, Rule> = {
  * `git -C <다른 저장소> commit · push` 가 어느 저장소에서든 묻지 않고 돌았다. 이제 그 꼴은 다른 모르는 명령처럼 서버가 정한다
  * (허락해도 막기 chat-bypass.ts · 앱 폴더의 작업 트리 chat-tree.ts · 나머지는 사용자에게 묻기). 합쳐진 작업 사본 치우기와 main 받기는 서버가 하는 정리 도구로 한다 (centralTidy.ts)
  */
-const GIT_FETCH: Record<string, Rule> = {
-  ...GIT,
-  // --upload-pack은 지정한 프로그램을 돌린다
-  // -f · --force 와 로컬 가지로 받는 refspec(x:main)은 이 폴더의 가지를 덮어쓴다. -u 는 지금 가지에도 받게 한다
-  fetch: (a) => !a.some((x) => longOpt('--upload-pack', '--force', '--update-head-ok')(x) || /^-[a-zA-Z]*[fu]/.test(x) || (!x.startsWith('-') && x.includes(':'))),
+/**
+ * 묻지 않는 fetch 는 닫힌 목록이다 (12/1 독립 검토: 막을 것을 적는 꼴이라 --refmap=+x:refs/heads/victim · --stdin · 반복 변수에 담은 +x:victim ·
+ * `.`(이 저장소에서 받기)로 로컬 가지와 원격 추적 ref 를 덮어쓰는 꼴이 지나갔다). 지나가는 것은 `git fetch [옵션] [<원격 이름> [<가지>…]]` 뿐이다:
+ * - 옵션은 아래에 글자 그대로 적은 것만 (줄임꼴 --refm · 값이 붙은 꼴 · 묶어 쓴 짧은 옵션은 모르는 옵션이다)
+ * - 원격은 이름만 (`.` · 경로 · 주소가 아니다), 가지는 이름만 (받는 곳을 적는 `:` · 강제 `+` · 무늬 · 변수 · 치환이 없다): 받는 곳은 그 원격의 설정대로다
+ */
+const FETCH_OPTS = /^(-q|--quiet|-v|--verbose|-p|--prune|-t|--tags|--no-tags|--all|--dry-run|--progress|--no-progress)$/
+const FETCH_REMOTE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
+const FETCH_REF = /^[A-Za-z0-9][A-Za-z0-9_./-]*$/
+const fetchRule: Rule = (a) => {
+  if (a.some((x) => x.includes('SUBST'))) return false
+  const pos = a.filter((x) => !x.startsWith('-'))
+  return a.every((x) => !x.startsWith('-') || FETCH_OPTS.test(x)) && pos.every((x, i) => (i === 0 ? FETCH_REMOTE : FETCH_REF).test(x) && !x.includes('..'))
 }
+const GIT_FETCH: Record<string, Rule> = { ...GIT, fetch: fetchRule }
 
 function gitRule(table: Record<string, Rule>): Rule {
   return (a) => {

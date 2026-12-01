@@ -27,6 +27,10 @@ const WHY: Record<TidyWhy, string> = {
   'in-app': 'it touches the running app\'s folder',
   'in-research': 'it touches a research repository or the knowledge library',
   'holds-work-folder': 'it contains the work folder',
+  'holds-work-copy': 'another work copy sits inside its folder and would go with it',
+  'holds-git': 'another git repository (.git) sits inside its ignored folders and would go with it',
+  'ignored-files': 'it has ignored files that are not known to be regenerable (only node_modules and build output are), and they would go with the folder',
+  'fetch-failed': 'fetching from origin failed, so nothing is removed against a stale origin/main (the preview still works)',
   'not-this-repo': 'the folder is not a work copy of this repository',
   locked: 'it is locked',
   'in-progress': 'a merge, rebase, cherry-pick or bisect is in progress',
@@ -48,18 +52,18 @@ const head = (r: Pick<TidyRow, 'name' | 'branch' | 'head'>) => `${r.name} · ${r
 /** 미리보기 · 지운 결과를 중앙이 읽을 글로 */
 export function tidyText(b: CentralTidy): string {
   if (b.stop) return `Nothing was removed: ${STOP[b.stop]}.`
-  const top = `Work folder ${b.repo}, compared with ${b.base ?? 'no default branch'}${b.fetched ? ' (fetched now)' : ' (fetch failed: compared with the last fetch)'}.`
+  const top = `Work folder ${b.repo}, compared with ${b.base ?? 'no default branch'}${b.fetched ? ' (fetched now)' : ' (fetch failed: compared with the last fetch; nothing can be removed until a fetch works)'}.`
   if (b.results) {
     const lines = b.results.map((r: TidyResult) => (r.removed
-      ? `- removed ${head(r)} (${how(r)})${r.branch ? (r.branchDeleted ? '; local branch deleted' : '; local branch kept (it moved or git refused)') : ''}`
-      : `- NOT removed ${head(r)}: ${why(r.why)}${r.dirty ? ` (${r.dirty} files)` : ''}${r.note ? ` — ${r.note}` : ''}`))
+      ? `- removed ${head(r)} (${how(r)})${r.branch ? (r.branchDeleted ? '; local branch deleted' : '; local branch kept (it moved or git refused)') : ''}${r.ignored?.length ? `; ignored files that went with the folder: ${r.ignored.join(', ')}` : ''}`
+      : `- NOT removed ${head(r)}: ${why(r.why)}${r.dirty ? ` (${r.dirty} files)` : ''}${r.ignoredOther?.length ? ` (ignored: ${r.ignoredOther.join(', ')})` : ''}${r.note ? ` — ${r.note}` : ''}`))
     return [top, ...lines, 'Remote branches were not touched. Tell the user what was removed and what was left, with the reason.'].join('\n')
   }
   const rows = b.rows ?? []
   if (!rows.length) return `${top}\nNo work copies besides the work folder itself.`
   const lines = rows.map((r) => (r.removable
     ? `- can go: ${head(r)} (${how(r)})${r.ignored?.length ? `; ignored files go with the folder: ${r.ignored.join(', ')}` : ''}`
-    : `- stays: ${head(r)}: ${why(r.why)}${r.dirty ? ` (${r.dirty} files)` : ''}`))
+    : `- stays: ${head(r)}: ${why(r.why)}${r.dirty ? ` (${r.dirty} files)` : ''}${r.ignoredOther?.length ? ` (ignored: ${r.ignoredOther.join(', ')})` : ''}`))
   return [top, ...lines, ...(b.more ? [`… ${b.more} more work copies not checked`] : []), `This was a preview; nothing was removed. To remove, call ${TIDY_TOOL} with remove: [names] for the ones marked "can go" that should go (each is verified again right before it is removed).`].join('\n')
 }
 
@@ -84,7 +88,7 @@ export function pullText(b: CentralPull): string {
 export function registerCentralTidyTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>): void {
   server.registerTool('repos_tidy', {
     title: 'Remove merged work copies',
-    description: 'Remove merged work copies (git worktrees) of the user\'s work folder together with their local branches, instead of git worktree remove / git branch -d in the shell. Without arguments it is a preview: every work copy with "can go" or "stays" and why. With remove: [names] the app removes only those names, and only the ones it verifies itself right then as clean (no changed or untracked files), pushed and merged into the default branch (its last commit is in origin/main, or the pull request ending in that commit was merged, squash merges included); anything else is left and the reason comes back. There is no "all": name each one. It writes only in the separate work folder, never in the running app\'s folder or a research repository, and never touches remote branches.',
+    description: 'Remove merged work copies (git worktrees) of the user\'s work folder together with their local branches, instead of git worktree remove / git branch -d in the shell. Without arguments it is a preview: every work copy with "can go" or "stays" and why. With remove: [names] the app removes only those names, and only the ones it verifies itself right then as clean (no changed or untracked files), pushed and merged into the default branch (its last commit is in origin/main, or the pull request ending in that commit was merged, squash merges included), whose folder holds no other work copy or repository and no ignored files besides node_modules and build output, and only after a fetch from origin worked; anything else is left and the reason comes back. There is no "all": name each one. It writes only in the separate work folder, never in the running app\'s folder or a research repository, and never touches remote branches.',
     inputSchema: { remove: z.array(z.string().min(1).max(200)).min(1).max(10).optional().describe('Folder names from the preview to remove (at most 10). Leave out for the preview') },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, async ({ remove }) => {

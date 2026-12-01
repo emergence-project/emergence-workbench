@@ -17,7 +17,7 @@ import { isInside } from './fsutil.js'
  * 같은 폴더를 다르게 적은 글을 하나로: 맥 · 윈도우의 파일 시스템은 대소문자와 한글 자모의 합침(NFC · NFD)을 가리지 않는다 (/W/APP 은 /w/app 이다).
  * 가리는 디스크에서는 다른 폴더가 같은 것으로 보일 수 있다: 그때는 막는 쪽으로 틀린다
  */
-const fold = (p: string) => (process.platform === 'darwin' || process.platform === 'win32' ? p.normalize('NFC').toLowerCase() : p)
+export const fold = (p: string) => (process.platform === 'darwin' || process.platform === 'win32' ? p.normalize('NFC').toLowerCase() : p)
 /** ~ · ~/x 를 홈으로 */
 const home = (p: string) => p.replace(/^~(?=\/|$)/, os.homedir())
 

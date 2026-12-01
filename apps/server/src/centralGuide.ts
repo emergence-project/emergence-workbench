@@ -27,16 +27,17 @@ export const treeExample = (sub: string): string => TREE_FORM[sub] ?? `git ${sub
 export const CENTRAL_GIT: readonly GitGuideRow[] = [
   {
     verdict: 'allow',
-    en: 'Of the git and gh commands that change something, only git fetch runs directly (not --force, not into a local branch).',
-    examples: ['git fetch origin', 'git fetch --prune origin main', 'git -C /w/other fetch origin'],
+    en: 'Of the git and gh commands that change something, only a plain git fetch runs directly: git fetch [<remote name> [<branch>…]] with -q, -v, --prune, --tags, --no-tags, --all, --dry-run at most.',
+    examples: ['git fetch', 'git fetch origin', 'git fetch --prune origin main', 'git -C /w/other fetch origin', 'git fetch --all --tags'],
   },
   {
     verdict: 'ask',
-    en: `You do not commit or push, in any repository: git add/commit/branch/tag/push, git worktree add/remove/prune, gh pr create/edit/ready/comment/merge and every other git or gh command that changes something ask the user each time, also with git -C <dir>. Do not use them for routine work. To remove merged work copies (worktrees) and their branches call ${TIDY_TOOL} (no arguments = preview of what can go and why not; remove: [names] removes only those the app verified as clean, pushed and merged); to bring the work folder's main up to date call ${PULL_TOOL} (fast-forward only). Everything else that changes a repository goes to the sub-conversation that owns it (chat_open or chat_send): when work in one project needs a change in another, that conversation asks you and you pass it on.`,
+    en: `Any other fetch asks (a refspec with : or +, --refmap, --stdin, --force, other options, fetching from . or a path or URL, a variable). You do not commit or push, in any repository: git add/commit/branch/tag/push, git worktree add/remove/prune, gh pr create/edit/ready/comment/merge and every other git or gh command that changes something ask the user each time, also with git -C <dir>. Do not use them for routine work. To remove merged work copies (worktrees) and their branches call ${TIDY_TOOL} (no arguments = preview of what can go and why not; remove: [names] removes only those the app verified as clean, pushed and merged); to bring the work folder's main up to date call ${PULL_TOOL} (fast-forward only). Everything else that changes a repository goes to the sub-conversation that owns it (chat_open or chat_send): when work in one project needs a change in another, that conversation asks you and you pass it on.`,
     examples: [
       'git add -A', 'git commit -m x', 'git -C /w/other commit -m x', 'git branch x', 'git branch -d old', 'git tag v1', 'git push origin fix', 'git push -u origin claude/x', 'git -C /w/other push origin fix',
       'git worktree remove ../x', 'git worktree prune', 'gh pr create --title t --body b', 'gh pr edit 3 --title t', 'gh pr ready 3', 'gh pr merge 3 --squash',
       'git push origin main', 'git push origin HEAD:main', 'git push', 'gh pr comment 3 --body ok', 'git branch -D old', 'git push origin --delete old',
+      'git fetch origin x:victim', 'git fetch origin x --refmap=+refs/heads/x:refs/heads/victim', 'git fetch . side', 'git fetch origin --stdin', 'git fetch --force origin', 'for f in +x:victim; do git fetch . $f; done',
     ],
   },
   {

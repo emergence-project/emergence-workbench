@@ -40,7 +40,7 @@ function world(): World {
   const seed = path.join(base, 'seed')
   execFileSync('git', ['clone', '-q', origin, seed], { env: { ...process.env, ...ENV }, stdio: 'ignore' })
   g(seed, 'checkout', '-q', '-b', 'main')
-  write(seed, '.gitignore', 'node_modules/\n')
+  write(seed, '.gitignore', 'node_modules/\ndist/\n.claude/\n.env.local\n*.secret\n')
   commit(seed, 'README.md')
   g(seed, 'push', '-q', 'origin', 'main')
   const clone = (name: string) => { const d = path.join(base, name); execFileSync('git', ['clone', '-q', origin, d], { env: { ...process.env, ...ENV }, stdio: 'ignore' }); return d }
@@ -213,6 +213,69 @@ describe('지우지 않는 경우: 하나라도 맞지 않으면 그대로 두�
   })
 })
 
+describe('독립 검토 (12/1): 폴더와 함께 사라지는 것 · 받지 못했을 때 · 대소문자', () => {
+  it('재현: 무시된 폴더 안에 놓인 다른 작업 사본(올리지 않은 커밋 + 커밋 안 된 파일)이 있으면 바깥 작업 사본을 지우지 않는다', async () => {
+    const outer = wt('outer')
+    const inner = wt('inner', path.join(outer, '.claude', 'worktrees', 'inner'))
+    commit(inner, 'unpushed.txt')
+    write(inner, 'wip.txt', '커밋 안 된 고침')
+    // 바깥은 git 이 보기에 깨끗하고(무시된 폴더 안은 보지 않는다) main 에 있는 커밋이다
+    expect(g(outer, 'status', '--porcelain')).toBe('')
+    await refused('outer', outer, 'holds-work-copy')
+    expect(fs.readFileSync(path.join(inner, 'wip.txt'), 'utf8')).toBe('커밋 안 된 고침')
+    expect(fs.existsSync(path.join(inner, 'unpushed.txt'))).toBe(true)
+    // 그 안의 것이 이 저장소의 작업 사본이 아니어도(다른 저장소 · 그냥 파일) 무시된 폴더는 다시 만들 수 있는 것이 아니다
+    const plain = wt('plain')
+    execFileSync('git', ['init', '-q', '-b', 'main', path.join(plain, '.claude', 'other')], { env: { ...process.env, ...ENV } })
+    write(path.join(plain, '.claude', 'other'), 'only-here.txt', '다른 저장소')
+    await refused('plain', plain, 'ignored-files')
+    expect((await row('plain')).ignoredOther).toEqual(['.claude/'])
+    expect(fs.existsSync(path.join(plain, '.claude', 'other', 'only-here.txt'))).toBe(true)
+  })
+  it('무시된 파일: 다시 만들 수 있다고 알려진 것(node_modules · dist)만 있으면 지우고, 그 밖의 것이 하나라도 있으면 이름을 답하고 지우지 않는다 (8개 넘게 있어도 판정에서 빠지지 않는다)', async () => {
+    const env = wt('with-env'), many = wt('many'), repoIn = wt('repo-in-deps'), ok = wt('only-deps')
+    write(env, 'node_modules/x/index.js', 'x')
+    write(env, '.env.local', 'KEY=1')
+    await refused('with-env', env, 'ignored-files')
+    expect(await row('with-env')).toMatchObject({ ignored: ['node_modules/'], ignoredOther: ['.env.local'] })
+    expect(tidyText(await tidy(w.deps))).toContain('(ignored: .env.local)')
+    // 앞의 8개가 모두 다시 만들 수 있는 것이어도 뒤에 숨은 하나를 놓치지 않는다
+    for (const d of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i']) write(many, `${d}/node_modules/x.js`, 'x')
+    write(many, 'z.secret', '숨은 것')
+    const m = await row('many')
+    expect(m.ignored).toHaveLength(9)
+    expect(m.ignored![8]).toBe('… +1 more')
+    await refused('many', many, 'ignored-files')
+    expect(fs.readFileSync(path.join(many, 'z.secret'), 'utf8')).toBe('숨은 것')
+    // 다시 만들 수 있는 폴더 안에 놓인 다른 저장소
+    execFileSync('git', ['init', '-q', '-b', 'main', path.join(repoIn, 'node_modules', 'pkg')], { env: { ...process.env, ...ENV } })
+    await refused('repo-in-deps', repoIn, 'holds-git')
+    write(ok, 'node_modules/x/index.js', 'x')
+    write(ok, 'dist/out.js', 'x')
+    expect(await one('only-deps')).toMatchObject({ removed: true, ignored: ['dist/', 'node_modules/'] })
+    expect(fs.existsSync(ok)).toBe(false)
+  })
+  it('재현: origin 에서 받지 못하면 지우지 않는다 (낡은 origin/main 을 믿지 않는다). 미리보기는 그렇다고 알리고, main 받기도 받지 않는다', async () => {
+    const a = wt('stale')
+    g(w.work, 'remote', 'set-url', 'origin', path.join(w.base, 'github.com', 'o', 'gone.git'))
+    const pre = await tidy(w.deps)
+    expect(pre.fetched).toBe(false)
+    expect(pre.rows!.find((r) => r.name === 'stale')).toMatchObject({ removable: true, how: 'in-default' })
+    expect(tidyText(pre)).toContain('nothing can be removed until a fetch works')
+    const r = await tidy(w.deps, ['stale'])
+    expect(r).toMatchObject({ fetched: false, results: [{ name: 'stale', removed: false, why: ['fetch-failed'] }] })
+    expect(kept(a, 'claude/stale')).toBe(true)
+    expect(w.log).toEqual([])
+    expect(await pullMain(w.deps)).toMatchObject({ pulled: false, why: 'fetch-failed' })
+  })
+  it.skipIf(process.platform !== 'darwin' && process.platform !== 'win32')('연구 저장소 보호는 대소문자를 가리지 않는다 (맥 · 윈도우의 파일 시스템처럼)', async () => {
+    const c = wt('in-research-case', path.join(w.research, 'in-research-case'))
+    w.deps = { ...w.deps, protect: [path.join(w.base, 'RESEARCH')] }
+    await refused('in-research-case', c, 'in-research')
+    expect(await tidy({ ...w.deps, protect: [w.work.toUpperCase()] })).toMatchObject({ stop: 'touches-research' })
+  })
+})
+
 describe('쓰는 곳은 따로 둔 작업 폴더뿐이다', () => {
   it('앱 저장소 없이 도는 앱 · 작업 폴더를 적지 않은 컴퓨터(중앙의 폴더가 앱 폴더) · 작업 폴더가 앱 폴더의 작업 사본 · 연구 저장소인 작업 폴더: 아무것도 하지 않는다', async () => {
     const inApp = path.join(w.base, 'app-wt')
@@ -279,6 +342,9 @@ describe('지우는 경우: 깨끗함 · 올라감 · 합쳐짐을 모두 확인
     expect(w.log).toHaveLength(3)
     expect(w.log[0]).toMatch(/removed work copy .*squashed \(branch claude\/squashed deleted at [0-9a-f]{40}, pr-merged #11\)/)
     expect(tidyText(done)).toContain('NOT removed keep · claude/keep')
+    // 함께 사라진 무시된 것의 이름도 답에 남는다
+    expect(done.results![0]!.ignored).toEqual(['node_modules/'])
+    expect(tidyText(done)).toMatch(/removed squashed .*; ignored files that went with the folder: node_modules\//)
     // 원격 가지는 손대지 않는다. 작업 폴더 · 앱 폴더도 그대로다
     expect(g(w.origin, 'branch', '--list', 'claude/pr-ahead')).toContain('claude/pr-ahead')
     expect(g(w.work, 'status', '--porcelain')).toBe('')

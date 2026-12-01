@@ -28,6 +28,8 @@ export const TIDY_WHYS = [
   'link',
   /** 앱 폴더에 닿는다 · 연구 저장소에 닿는다 · 작업 폴더를 품는다 */
   'in-app', 'in-research', 'holds-work-folder',
+  /** 그 폴더 안에 다른 작업 사본이 있다 · 다른 git 저장소(.git)가 있다: 함께 사라진다 */
+  'holds-work-copy', 'holds-git',
   /** 그 자리의 git 이 이 저장소의 작업 사본이 아니다 */
   'not-this-repo',
   'locked',
@@ -37,6 +39,8 @@ export const TIDY_WHYS = [
   'recent',
   /** 바뀐 · 추적 안 된 파일이 있다 */
   'dirty',
+  /** 다시 만들 수 있다고 알려진 것(node_modules · 빌드 산출물)이 아닌 무시된 파일이 있다: 폴더와 함께 사라진다 */
+  'ignored-files',
   /** 바뀐 것을 가리는 표시(assume-unchanged · skip-worktree)가 붙은 파일이 있다 */
   'hidden-changes',
   /** 기본 가지(main · master)를 체크아웃한 작업 사본 */
@@ -53,6 +57,8 @@ export const TIDY_WHYS = [
   'gh-failed',
   /** git 이 지우기를 거절했다 */
   'git-refused',
+  /** origin 에서 받지 못했다: 낡은 origin/main 을 믿고 지우지 않는다 */
+  'fetch-failed',
 ] as const
 
 export const TIDY_HOWS = ['in-default', 'pr-merged'] as const
@@ -60,12 +66,13 @@ export const TIDY_HOWS = ['in-default', 'pr-merged'] as const
 /**
  * 작업 사본 하나. name = 폴더 이름, head = 끝 커밋(7자), removable = 지워도 되는가(깨끗함 · 올라감 · 합쳐짐을 모두 확인),
  * how = 합쳐졌다고 본 근거(끝 커밋이 origin 의 기본 가지에 있음 · 그 커밋으로 끝난 PR이 기본 가지에 합쳐짐), dirty = 바뀐 · 새 파일 수,
- * ignored = 폴더와 함께 없어지는 무시된 파일 · 폴더 이름(몇 개만)
+ * ignored = 폴더와 함께 없어지는(지웠으면 없어진) 무시된 것 가운데 다시 만들 수 있다고 알려진 것(node_modules · 빌드 산출물)의 이름,
+ * ignoredOther = 그 밖의 무시된 파일 · 폴더 이름(하나라도 있으면 지우지 않는다). 둘 다 8개까지 적고 더 있으면 끝에 「… +N more」
  */
 export const TidyRow = z.object({
   name: z.string(), branch: z.string().optional(), head: z.string().optional(),
   removable: z.boolean(), how: z.enum(TIDY_HOWS).optional(), pr: z.number().int().optional(),
-  why: z.array(z.enum(TIDY_WHYS)).optional(), dirty: z.number().int().optional(), ignored: z.array(z.string()).optional(),
+  why: z.array(z.enum(TIDY_WHYS)).optional(), dirty: z.number().int().optional(), ignored: z.array(z.string()).optional(), ignoredOther: z.array(z.string()).optional(),
 }).strict()
 
 /** 지우라고 한 이름 하나의 결과. branchDeleted = 가지도 지웠는가, note = git 이 거절하며 한 말(줄여서) */
