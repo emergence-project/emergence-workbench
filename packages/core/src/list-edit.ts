@@ -71,3 +71,9 @@ export function bulletOnSpace(value: string, start: number, end: number): ListEd
 
 /** 보낼 때: 화면에서만 보이던 글머리 「• 」를 마크다운 「- 」로 되돌린다 (들여쓰기는 그대로) */
 export const bulletsToMarkdown = (text: string): string => text.replace(/^(\s*)• /gm, '$1- ')
+
+/**
+ * 입력란에 넣을 때: 저장된 마크다운 목록 「- 」를 글머리 「• 」로 보인다 (12/1 피드백 「- 가 바뀌지 않고 아랫줄에 반복」: 되살린 초안 · 고치기로 연 글도 친 글과 같게).
+ * 「* 」는 바꾸지 않는다: 보낼 때 「- 」로 돌아가 사용자가 쓴 기호가 바뀌므로. bulletsToMarkdown(markdownToBullets(x))는 x 그대로다(줄 맨 앞에 「• 」를 손으로 쓴 글만 빼고)
+ */
+export const markdownToBullets = (text: string): string => text.replace(/^(\s*)- /gm, '$1• ')

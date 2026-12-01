@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { SendArea } from './SendArea'
+import { ListArea } from './ListArea'
 import { api, type FeedbackItem } from './api'
 import { REPLY } from './feedbackTags'
 import { feedbackConversation } from './feedbackThread'
@@ -109,8 +109,8 @@ export function Decide({ e, name }: { e: FeedbackItem; name: string }) {
       {talk && (
         <div className="ac-composer ac-composer-sm">
           <div className="ac-input">
-            <SendArea autoFocus rows={2} value={text} placeholder={t('이 시안에서 이야기할 것', 'What to talk over in this mockup')} aria-label={t('이 시안에서 이야기할 것', 'What to talk over in this mockup')}
-              onChange={(ev) => setText(ev.target.value)} onSend={() => send('논의')} />
+            <ListArea autoFocus rows={2} value={text} placeholder={t('이 시안에서 이야기할 것', 'What to talk over in this mockup')} aria-label={t('이 시안에서 이야기할 것', 'What to talk over in this mockup')}
+              onText={setText} onSend={() => send('논의')} />
           </div>
           <div className="fbp-mockup-decide-row">
             {error && <span className="error-text">{error}</span>}

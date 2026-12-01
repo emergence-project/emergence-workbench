@@ -480,6 +480,37 @@ try {
     await eventually(() => sent.length > 0, '⌘↵ did not save the list record')
     assert.equal(sent[0].body.text, '- 하나\n  - 둘\n끝', 'The saved record was not a Markdown list')
   })
+  // 피드백 답 입력란도 같다 (12/1 피드백 「- 가 바뀌지 않고 아랫줄에 반복」): 접었다 다시 편 입력란(되살린 초안)도 「- 」가 아니라 「• 」로 보이고
+  // Enter가 다음 •를 잇는다. 보내는 글은 마크다운 「- 」
+  await caseOf('feedback-reply-bullets-survive-reopen', async (page) => {
+    const sent = await catchWrites(page)
+    await page.goto(`${base.href}#/feedback`)
+    const row = page.getByText('할 일 목록의 글자가 너무 작다.').first()
+    await row.click()
+    await page.locator('[data-ui="의견 남기기"]').click()
+    const box = page.locator('[data-ui="코멘트 입력란"] textarea').first()
+    await box.click()
+    await page.keyboard.type('- 하나')
+    assert.equal(await box.inputValue(), '• 하나', 'A leading "- " did not show as a bullet in the feedback reply')
+    await page.keyboard.press('Enter')
+    assert.equal(await box.inputValue(), '• 하나\n• ', 'Enter did not continue the bullet list in the feedback reply')
+    // 접었다 다시 펴면 적던 답이 되살아난다: 그 글도 • 로 보이고, Enter가 - 가 아니라 • 를 잇는다
+    await row.click()
+    await box.waitFor({ state: 'detached' })
+    await row.click()
+    const opinion = page.locator('[data-ui="의견 남기기"]')
+    if (await opinion.count()) await opinion.click()
+    await box.waitFor()
+    assert.equal(await box.inputValue(), '• 하나\n• ', 'The restored feedback reply showed "- " instead of bullets')
+    await box.evaluate((el) => { el.focus(); el.setSelectionRange(el.value.length, el.value.length) })
+    await page.keyboard.type('둘')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('셋')
+    assert.equal(await box.inputValue(), '• 하나\n• 둘\n• 셋', 'The restored feedback reply did not continue with bullets')
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter')
+    await eventually(() => sent.length > 0, '⌘↵ did not send the feedback reply')
+    assert.equal(sent[0].body.note, '- 하나\n- 둘\n- 셋', 'The sent feedback reply was not a Markdown list')
+  })
   // 조합 중 ⌘↵를 그 자리에서 바로 보내던 입력란 (11/26): 보내고 입력란을 비운 뒤에 조합이 끝나, 마지막 글자가 빈 입력란에 다시 들어가거나 한 번 더 보내질 수 있었다.
   // 조합이 끝난 뒤 한 번만 보내고, 보낸 뒤 입력란이 비어 있어야 한다
   await caseOf('memo-box-is-empty-after-korean-composition-send', async (page) => {

@@ -3,7 +3,7 @@ import { visibleBox, type Box } from './tipPlace'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type AttachKind, type ChatEffort, type ChatMessageBody, type ChatMode, type ChatModel, type ChatSettings, type ImageIn } from './api'
 import { useCmdEnter } from './cmdEnter'
-import { bulletsToMarkdown } from '@rw/core'
+import { bulletsToMarkdown, markdownToBullets } from '@rw/core'
 import { onListKey } from './listInput'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -244,7 +244,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   useEffect(() => setAutoOff(false), [autoKey])
   useEffect(() => {
     if (!fill) return
-    if (fill.text !== undefined) { setText(fill.text); setCaret(fill.text.length) }
+    // 빼 온 글의 「- 」 목록도 친 글처럼 「• 」로 (12/1, ListArea와 같게)
+    if (fill.text !== undefined) { setText(markdownToBullets(fill.text)); setCaret(fill.text.length) }
     // 기다리던 지시를 고칠 때 붙인 것 · 그림도 함께 돌아온다
     if (fill.attach?.length) setAttach((a) => [...a, ...fill.attach!.filter((x) => !a.some((y) => y.kind === x.kind && y.ref === x.ref && y.text === x.text))])
     if (fill.images?.length) setImages((xs) => [...xs, ...fill.images!.map((im, i) => ({ ...im, name: im.name || t(`그림 ${i + 1}`, `Image ${i + 1}`) }))].slice(0, 4))
