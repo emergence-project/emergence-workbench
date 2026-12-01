@@ -31,6 +31,14 @@ const presetOf = (trust: AgentTrust) => (trust === 'read' ? presetAuto('read', '
 export const autoCustomOf = (p: Pick<AgentPref, 'trust' | 'auto'>): boolean => { const d = presetOf(p.trust), a = p.auto; return !!a && AUTO_KEYS.some((k) => a[k] !== d[k]) }
 const account = (k: Kind | undefined) => [k?.email, k?.plan].filter(Boolean).join(' · ')
 
+/**
+ * 저장으로 시작 권한이 좁아지는 열린 대화가 있으면 한 번 알린다 (12/1 「시작 권한은 좁아질 때만 열린 대화도 따라감」, 서버 agentTrustNarrow.ts).
+ * 넓히면 서버가 수를 주지 않는다(새 대화부터)
+ */
+export function noteNarrowed(v: Pick<AgentSettings, 'narrowed'>, onSaved: (message: string) => void): void {
+  if (v.narrowed) onSaved(t(`열린 대화 ${v.narrowed}개가 다음 차례부터 좁아집니다`, `${v.narrowed} open conversation(s) narrow from their next turn`))
+}
+
 /** 설정 › 에이전트 › 권한과 자동화 범위의 「에이전트」: 에이전트마다 한 줄 (자동 검토는 같은 쪽 「자동으로 하는 일」로) */
 export function AgentPrefs({ onSaved }: { onSaved(message: string): void }) {
   const kinds = useAgentKinds()
@@ -42,7 +50,7 @@ export function AgentPrefs({ onSaved }: { onSaved(message: string): void }) {
   const [err, setErr] = useState<string | null>(null)
   const save = (patch: AgentSettingsBody) => {
     setErr(null)
-    api.saveAgentSettings(patch).then((v: AgentSettings) => client.setQueryData(qk.agentSettings, v)).catch((e) => setErr(msg(e)))
+    api.saveAgentSettings(patch).then((v: AgentSettings) => { client.setQueryData(qk.agentSettings, v); noteNarrowed(v, onSaved) }).catch((e) => setErr(msg(e)))
   }
   const k = open && kinds?.find((x) => x.id === open)
   return (<>

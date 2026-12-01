@@ -4,7 +4,7 @@ import path from 'node:path'
 import { CENTRAL_RID, type Reviewer } from '@rw/core/contract/agentChats'
 import type { Chat, ChatItem, ImageIn } from '@rw/core/contract/agentChats'
 import { appEnv, personalReadable } from './appWorktree.js'
-import { autoOf, reviewersOf } from '@rw/core'
+import { andAuto, autoOf, reviewersOf, type AgentSettings } from '@rw/core'
 import { fillReview, reviewerName, reviewerOf } from './agentReviewers.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -14,11 +14,12 @@ import { Inbox } from './agentInbox.js'
 import { askBase, matchOf } from './agentAskRestore.js'
 import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
 import { RISK_KEY, type MergeRisk } from './highRisk.js'
-import { appBriefFor, briefFor, reviewPrompt } from './agentPrompts.js'
+import { appBriefFor, briefFor, CC_COMMAND, reviewPrompt } from './agentPrompts.js'
+import { applyNarrow, keepOn, lowerMode, narrowNote, noteChange } from './agentTrustNarrow.js'
 import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
 import { applyJob, askOnJob, endJobs } from './agentJobs.js'
-import { AgentChatsBase, type Answer, keptPlan, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, wireOf } from './agentChatsBase.js'
+import { AgentChatsBase, type Answer, keptPlan, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, rowOf, wireOf } from './agentChatsBase.js'
 import { limitLeft } from './agentMockupAsk.js'
 import { apiLimitNotice } from './agentApiLimit.js'
 import { anchorOf } from './agentAnchor.js'
@@ -52,6 +53,9 @@ export abstract class AgentChatsRun extends AgentChatsBase {
     const inbox = new Inbox<Turn>()
     // 에이전트를 여는 때에만 계정을 정한다 (claudeAccounts.ts accountOf): 도는 차례의 계정은 바뀌지 않는다
     this.fitAccount(c)
+    // 시작 권한도 여는 때에만 맞춘다 (설정이 좁아졌으면 낮춤, agentTrustNarrow.ts). 낮췄다는 안내는 이 차례의 첫 말 앞에
+    this.fitTrust(c)
+    prompt = this.takeTrustNote(c, prompt)
     const session: Session = { inbox, key: keyOf(c), last: Date.now() }
     this.sessions.set(c.id, session)
     abort.signal.addEventListener('abort', () => this.close(session), { once: true })
@@ -104,7 +108,10 @@ export abstract class AgentChatsRun extends AgentChatsBase {
       const mode = c.mode
       // 실행기가 OS 격리를 걸었다고 알릴 때까지는 격리 밖으로 본다 (Codex · Gemini 실행기는 알리지 않는다)
       let sandboxed = false
-      const ctx: PolicyCtx = { rid: c.rid, write: c.write, mode, planOk: false, scope: c.scope, repo: p.repo, ...(p.appRoot && { appRoot: p.appRoot }), readable, sandboxed: () => sandboxed, claimedBy: (f, r) => this.claimedBy(c.id, f, r ?? c.rid), auto: () => autoOf({ write: c.write, mode: ctx.mode, ...(c.auto && { auto: c.auto }) }), always: (k) => !!c.alwaysKeys?.some((a) => a.key === k) }
+      // write · mode는 연 때의 값과 대화의 지금 값 가운데 좁은 쪽 (12/1 재검토: 차례 사이에 설정을 좁혀 대화 값을 낮췄는데 SDK가 가져간 지시로 같은 세션이 이어 가도
+      // 옛 값으로 돌지 않게. 넓히는 것은 다음 세션부터). auto도 대화의 한 벌(write · mode · auto)과 연 때 mode의 한 벌 가운데 좁은 쪽 (agentTrustNarrow.ts)
+      let opened = { write: c.write, mode }
+      const ctx: PolicyCtx = { rid: c.rid, get write() { return opened.write === 'read' || c.write === 'read' ? 'read' : 'notes' }, get mode() { return lowerMode(opened.mode, c.mode) }, set mode(v) { opened = { ...opened, mode: v } }, planOk: false, scope: c.scope, repo: p.repo, ...(p.appRoot && { appRoot: p.appRoot }), readable, sandboxed: () => sandboxed, claimedBy: (f, r) => this.claimedBy(c.id, f, r ?? c.rid), auto: () => andAuto(autoOf(c), autoOf({ write: c.write, mode: opened.mode, ...(c.auto && { auto: c.auto }) })), always: (k) => !!c.alwaysKeys?.some((a) => a.key === k) }
       const claim = (file?: string) => {
         if (!file) return
         if (!c.claims.includes(file)) c.claims.push(file)
@@ -185,6 +192,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         // 계획 카드의 「늘」은 이 차례만 (계획마다 다시 본다)
         // 「늘」: 토글이 있는 일은 그 토글을 켜고(편집은 편집 자동 수락으로), 실행은 프로그램마다 기억한다. 삭제 · 외부는 「늘」이 없다
         if (a === 'always' && v.plan === undefined && !v.once) {
+          if (v.turnOn) keepOn(c, [v.turnOn]) // 그 대화에서 사용자가 켠 것 (설정을 좁혀도 낮추지 않는다)
           if (v.turnOn === 'edit') { ctx.mode = 'edit'; c.mode = 'edit' }
           else if (v.turnOn) c.auto = { ...autoOf({ write: c.write, mode: ctx.mode, ...(c.auto && { auto: c.auto }) }), [v.turnOn]: true }
           else c.alwaysKeys = [...(c.alwaysKeys ?? []), { key: v.key, label: v.label }]
@@ -195,7 +203,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
             ctx.planOk = true
             c.planOk = true
             // 승인하며 고른 맡기는 정도로 이어 간다 (수동 = 노트도 하나씩 묻기, 고치기 바로)
-            if (got.mode) { ctx.mode = got.mode; c.mode = got.mode }
+            if (got.mode) { ctx.mode = got.mode; c.mode = got.mode; c.modeBy = 'pick' } // 승인 때 고른 단계는 그 대화에서 직접 고른 것 (설정을 좁혀도 따라가지 않음)
           }
           ran(a === 'always' ? 'always' : 'once')
           // 고위험 PR: 사용자가 허락한 그 끝 커밋만 합친다 (appWorktree.ts merge의 관문이 이 값을 본다). 중앙의 답은 크리티컬이라 여기 오지 않지만 한 번 더 가린다
@@ -337,6 +345,50 @@ export abstract class AgentChatsRun extends AgentChatsBase {
     }
   }
 
+  /**
+   * 대기 중인 좁힘을 적용한다 (12/1 「시작 권한은 좁아질 때만 열린 대화도 따라감」, agentTrustNarrow.ts). 설정이 좁아졌을 때 적어 둔 칸만.
+   * 쉬는 대화와 차례를 여는 때에만 부른다(도는 차례의 권한은 바꾸지 않는다). 낮췄으면 대화 기록에 옅은 줄, 에이전트에게 가는 다음 말에 안내,
+   * 그리고 열린 에이전트를 닫는다: ctx는 열 때 write · mode가 굳으므로 옛 세션으로 도는 차례(스스로 이어 감 · 하위 에이전트 완료)가 없게. true = 바뀜
+   */
+  protected fitTrust(c: Stored): boolean {
+    const n = applyNarrow(c)
+    if (!n) return false
+    c.items.push({ kind: 'narrowed', at: now(), ...n })
+    c.trustNote = narrowNote(n)
+    const s = this.sessions.get(c.id)
+    if (s) this.close(s)
+    return true
+  }
+  /** 에이전트에게 가는 말 앞에 붙일 권한 안내 (한 번만). 에이전트에게 넘기는 자리(run · pushNoted)에서만 꺼낸다: 보내다 실패해도 사라지지 않게 */
+  protected takeTrustNote(c: Stored, prompt: string): string {
+    const note = c.trustNote
+    if (!note || CC_COMMAND.test(prompt.trim())) return prompt
+    delete c.trustNote
+    return `${note}\n\n${prompt}`
+  }
+  /** 열어 둔 에이전트에 지시를 넘긴다 (send). 닫혔으면 넘기지 않고 안내도 꺼내지 않는다 */
+  protected pushNoted(c: Stored, s: Session, p: Turn): boolean {
+    if (s.inbox.closed) return false
+    return s.inbox.push(c.trustNote ? { ...p, prompt: this.takeTrustNote(c, p.prompt) } : p)
+  }
+  /**
+   * 설정이 바뀐 때 (설정 PUT · 서버 값 맞춤): prev → 지금 설정에서 좁아진 칸만 대화마다 대기 중인 좁힘으로 적고,
+   * 쉬는 대화(보관하지 않은)는 바로 적용한다. 도는 대화 · 보관한 대화는 다음 차례를 열 때(run · send).
+   * 돌려주는 수 = 이번 저장으로 좁아질 열린 대화 수 (화면의 「열린 대화 n개가 다음 차례부터 좁아집니다」)
+   */
+  syncTrust(prev: AgentSettings): number {
+    const s = this.deps.settings?.()
+    if (!s) return 0
+    let n = 0
+    for (const c of this.chats.values()) {
+      const had = JSON.stringify(c.narrowTo ?? null)
+      if (noteChange(c, prev, s) && !c.archived) n++
+      const changed = had !== JSON.stringify(c.narrowTo ?? null)
+      if (!c.archived && this.settled(c) && this.fitTrust(c)) { this.write(c); this.deps.notify(rowOf(c)) }
+      else if (changed) this.write(c)
+    }
+    return n
+  }
   /** 차례 하나가 잘 끝남: 쉬는 상태로 두고 에이전트는 열어 둔다. 설정을 바꿔 기다리는 지시가 있으면 닫고 다시 연다(finish) */
   protected turnEnd(c: Stored, s: Session, state: 'idle' | 'stopped' = 'idle'): void {
     c.state = state
@@ -352,6 +404,9 @@ export abstract class AgentChatsRun extends AgentChatsBase {
     const settings = this.deps.settings?.()
     const by = settings ? reviewersOf(settings.per) : []
     if (state === 'idle' && c.agent === 'claude-code' && settings?.review === 'edits' && by.length && c.items.slice(c.items.map((x) => x.kind).lastIndexOf('user')).some((x) => x.kind === 'edit')) try { this.review(c.id, true, by) } catch { /* 검토 중이거나 쓸 수 있는 검토자가 없으면 건너뜀 */ }
+    // 차례가 끝나 쉬게 된 대화: 도는 동안 좁아진 설정을 이제 맞춘다 (다음 차례는 새 값으로, send가 에이전트를 다시 연다)
+    // 읽지 않은 지시(inbox에 남음 · SDK가 가져갔지만 아직 읽지 않음)가 있으면 같은 세션에서 이어 돌므로 낮추지 않고 대기로 둔다
+    if (state === 'idle' && this.settled(c) && !s.inbox.size && !s.unread?.().length) this.fitTrust(c)
     this.touch(c)
     if ((c.pending ?? []).length) { this.close(s); return }
     this.idleLater(c, s)

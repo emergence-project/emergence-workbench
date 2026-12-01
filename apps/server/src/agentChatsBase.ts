@@ -23,8 +23,7 @@ import { waitingOf, feedbackCardWaiting } from './chatWaiting.js'
 import { endJobs, jobsWire, type StoredJob } from './agentJobs.js'
 import { interruptedCommands } from './agentInterrupted.js'
 import { relayPrompt } from './agentRelay.js'
-
-export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs'> & import('./highRisk.js').RiskMarks & {
+export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs'> & import('./highRisk.js').RiskMarks & import('./agentTrustNarrow.js').TrustFields & {
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
   jobs?: StoredJob[]
   sessionId?: string

@@ -216,6 +216,8 @@ describe('중앙을 저절로 깨우기', () => {
     const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '계획', task: '먼저 읽기' })
     expect(chats.get(kid.id).mode).toBe('auto')
     await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
+    // 첫 차례가 끝났다는 깨우기가 중앙에 닿고 중앙이 쉴 때까지 (느린 CI에서 그 깨우기가 아래 flushWakes에 남아 있던 흔들림, 12/1)
+    await vi.waitFor(() => expect(centralPrompts().some((p) => p.includes(kid.id) && p.includes('ended its turn'))).toBe(true))
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     chats.settings(kid.id, { mode: 'plan' })
     chats.sendKid(kid.id, '[plan]')

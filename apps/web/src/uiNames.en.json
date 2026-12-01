@@ -1442,5 +1442,6 @@
   "늘 묻는 것": "Always asks",
   "늘 묻는 일": "Always-ask row",
   "허락해도 하지 않는 것": "Never even when allowed",
-  "자동 허용 기본으로": "Allow without asking: use default"
+  "자동 허용 기본으로": "Allow without asking: use default",
+  "권한 좁힘": "Permission narrowed"
 }

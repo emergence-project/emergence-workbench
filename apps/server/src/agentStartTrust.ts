@@ -1,7 +1,7 @@
 // 새 대화의 시작 권한 · 모델 · 노력 (12/1 사용자 결정 「설정 값이 모든 종류 대화의 기본, 그 대화에서 직접 고른 것만 예외」,
 // 시안 「에이전트 설정 탭 넷」 2절 대화 종류별 설정): 직접 고름(만드는 쪽이 보낸 값: 입력란에서 사용자가 바꾼 칸) > 대화 종류의 값 > 기본 줄 > 코드 기본.
 // 대화 종류는 한 판별(convKindOf: 중앙 > 피드백 처리 > 기록 > 하위 > 앱 고치기 > 프로젝트). Codex · Gemini는 그 에이전트의 상한과 축마다 좁은 쪽(kindStart).
-// 만들 때 한 번만 정한다: 설정을 바꿔도 열린 대화의 권한은 그대로다(도는 대화의 권한이 저절로 넓어지지 않게).
+// 만들 때 정한다. 설정을 넓혀도 열린 대화의 권한은 그대로다(도는 대화의 권한이 저절로 넓어지지 않게). 좁히면 종류를 따르는 열린 대화도 좁아진다(agentTrustNarrow.ts, 12/1).
 // 판정(agentPolicy.ts)은 바꾸지 않는다. 대화에 넣는 처음 값과 그 출처(modeBy · modelBy)만 여기서 정한다.
 import { andAuto, kindStart, presetAuto, type AgentSettings, type ConvKind } from '@rw/core'
 import { startModel } from '@rw/core/contract/agentChats'
