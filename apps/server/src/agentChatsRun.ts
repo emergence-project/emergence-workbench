@@ -4,7 +4,7 @@ import path from 'node:path'
 import { CENTRAL_RID, type Reviewer } from '@rw/core/contract/agentChats'
 import type { Chat, ChatItem, ImageIn } from '@rw/core/contract/agentChats'
 import { appEnv, personalReadable } from './appWorktree.js'
-import { autoOf, reviewersOf, type AgentSettings } from '@rw/core'
+import { andAuto, autoOf, reviewersOf, type AgentSettings } from '@rw/core'
 import { fillReview, reviewerName, reviewerOf } from './agentReviewers.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -15,7 +15,7 @@ import { askBase, matchOf } from './agentAskRestore.js'
 import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
 import { RISK_KEY, type MergeRisk } from './highRisk.js'
 import { appBriefFor, briefFor, CC_COMMAND, reviewPrompt } from './agentPrompts.js'
-import { applyNarrow, keepOn, narrowNote, noteChange } from './agentTrustNarrow.js'
+import { applyNarrow, keepOn, lowerMode, narrowNote, noteChange } from './agentTrustNarrow.js'
 import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
 import { applyJob, askOnJob, endJobs } from './agentJobs.js'
@@ -108,7 +108,10 @@ export abstract class AgentChatsRun extends AgentChatsBase {
       const mode = c.mode
       // 실행기가 OS 격리를 걸었다고 알릴 때까지는 격리 밖으로 본다 (Codex · Gemini 실행기는 알리지 않는다)
       let sandboxed = false
-      const ctx: PolicyCtx = { rid: c.rid, write: c.write, mode, planOk: false, scope: c.scope, repo: p.repo, ...(p.appRoot && { appRoot: p.appRoot }), readable, sandboxed: () => sandboxed, claimedBy: (f, r) => this.claimedBy(c.id, f, r ?? c.rid), auto: () => autoOf({ write: c.write, mode: ctx.mode, ...(c.auto && { auto: c.auto }) }), always: (k) => !!c.alwaysKeys?.some((a) => a.key === k) }
+      // write · mode는 연 때의 값과 대화의 지금 값 가운데 좁은 쪽 (12/1 재검토: 차례 사이에 설정을 좁혀 대화 값을 낮췄는데 SDK가 가져간 지시로 같은 세션이 이어 가도
+      // 옛 값으로 돌지 않게. 넓히는 것은 다음 세션부터). auto도 대화의 한 벌(write · mode · auto)과 연 때 mode의 한 벌 가운데 좁은 쪽 (agentTrustNarrow.ts)
+      let opened = { write: c.write, mode }
+      const ctx: PolicyCtx = { rid: c.rid, get write() { return opened.write === 'read' || c.write === 'read' ? 'read' : 'notes' }, get mode() { return lowerMode(opened.mode, c.mode) }, set mode(v) { opened = { ...opened, mode: v } }, planOk: false, scope: c.scope, repo: p.repo, ...(p.appRoot && { appRoot: p.appRoot }), readable, sandboxed: () => sandboxed, claimedBy: (f, r) => this.claimedBy(c.id, f, r ?? c.rid), auto: () => andAuto(autoOf(c), autoOf({ write: c.write, mode: opened.mode, ...(c.auto && { auto: c.auto }) })), always: (k) => !!c.alwaysKeys?.some((a) => a.key === k) }
       const claim = (file?: string) => {
         if (!file) return
         if (!c.claims.includes(file)) c.claims.push(file)
@@ -402,7 +405,8 @@ export abstract class AgentChatsRun extends AgentChatsBase {
     const by = settings ? reviewersOf(settings.per) : []
     if (state === 'idle' && c.agent === 'claude-code' && settings?.review === 'edits' && by.length && c.items.slice(c.items.map((x) => x.kind).lastIndexOf('user')).some((x) => x.kind === 'edit')) try { this.review(c.id, true, by) } catch { /* 검토 중이거나 쓸 수 있는 검토자가 없으면 건너뜀 */ }
     // 차례가 끝나 쉬게 된 대화: 도는 동안 좁아진 설정을 이제 맞춘다 (다음 차례는 새 값으로, send가 에이전트를 다시 연다)
-    if (state === 'idle' && this.settled(c)) this.fitTrust(c)
+    // 읽지 않은 지시(inbox에 남음 · SDK가 가져갔지만 아직 읽지 않음)가 있으면 같은 세션에서 이어 돌므로 낮추지 않고 대기로 둔다
+    if (state === 'idle' && this.settled(c) && !s.inbox.size && !s.unread?.().length) this.fitTrust(c)
     this.touch(c)
     if ((c.pending ?? []).length) { this.close(s); return }
     this.idleLater(c, s)

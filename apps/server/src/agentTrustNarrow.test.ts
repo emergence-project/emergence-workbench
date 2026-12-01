@@ -213,8 +213,8 @@ function harness(start: AgentTrust, o: { notify?: () => void } = {}) {
     set: (t: AgentTrust) => { const prev = settings; settings = settingsOf(t); return h.chats.syncTrust(prev) },
     /** 설정만 바꾼다 (저장 경로를 거치지 않음: 앱을 껐다 켠 것과 같은) */
     quietly: (t: AgentTrust) => { settings = settingsOf(t) },
-    reopen: (edit: (id: string, c: Record<string, unknown>) => void) => {
-      h.chats.stopAll()
+    reopen: async (edit: (id: string, c: Record<string, unknown>) => void) => {
+      await h.settle()
       for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) {
         const file = path.join(dir, f), c: Record<string, unknown> = JSON.parse(fs.readFileSync(file, 'utf8'))
         edit(f.replace(/\.json$/, ''), c)
@@ -224,7 +224,15 @@ function harness(start: AgentTrust, o: { notify?: () => void } = {}) {
     },
     release: async () => { await vi.waitFor(() => expect(hold).toBeDefined()); hold!() },
     idle: (id: string) => vi.waitFor(() => expect(h.chats.get(id).state).toBe('idle')),
-    done: () => { h.chats.stopAll(); fs.rmSync(dir, { recursive: true, force: true }) },
+    /** 멈추고, 닫힌 세션이 남기는 늦은 쓰기(finish → touch)가 끝날 때까지 기다린다 (그 뒤에 파일을 고치거나 지워야 ENOENT · 덮어쓰기가 없다) */
+    settle: async () => {
+      h.chats.stopAll()
+      const writes = () => fs.readdirSync(dir).map((f) => `${f}:${fs.statSync(path.join(dir, f)).mtimeMs}`).join('|')
+      let last = ''
+      for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 25)); const now = writes(); if (now === last) break; last = now }
+    },
+    /** 폴더는 실행마다의 임시 폴더(test-tmp.mjs)가 끝에 통째로 지운다: 여기서 지우면 늦은 쓰기가 ENOENT로 실행을 실패시킨다 */
+    done: () => h.settle(),
   }
   return h
 }
@@ -253,19 +261,19 @@ describe('설정이 바뀐 때', () => {
     await vi.waitFor(() => expect(h.turns).toHaveLength(2))
     expect(h.turns[1]).not.toContain('좁아졌습니다')
     await h.idle(c.id)
-    h.done()
+    await h.done()
   })
 
   it('Claude 자동에서 실행 · 웹을 꺼 둔 대화를 편집 자동으로 좁혀도 실행 · 웹이 켜지지 않는다 (새 세션이 새 값으로 읽음)', async () => {
     const h = harness('auto')
     const c = h.chats.create({ rid: 'p', text: '설명해 줘', mode: 'auto', write: 'notes', auto: { read: true, run: false, web: false } })
     await h.idle(c.id)
-    h.reopen((id, x) => { if (id === c.id) x.modeBy = 'kind' })
+    await h.reopen((id, x) => { if (id === c.id) x.modeBy = 'kind' })
     h.set('edit')
     const now = h.chats.get(c.id)
     expect(now.mode).toBe('edit')
     expect(autoOf({ write: now.write, mode: now.mode, ...(now.auto && { auto: now.auto }) })).toEqual({ read: true, run: false, web: false })
-    h.done()
+    await h.done()
   })
 
   it('설정이 바뀌지 않으면 쉬는 대화 · 다음 차례 모두 그대로 (앱을 켜거나 설정을 저장 경로 밖에서 바꿔도)', async () => {
@@ -273,13 +281,13 @@ describe('설정이 바뀐 때', () => {
     const c = h.chats.create({ rid: 'p', text: '설명해 줘' })
     await h.idle(c.id)
     h.quietly('ask')
-    h.reopen(() => {})
+    await h.reopen(() => {})
     h.chats.send(c.id, { text: '더' })
     await vi.waitFor(() => expect(h.seen).toHaveLength(2))
     expect(h.seen[1]).toMatchObject({ mode: 'auto' })
     expect(h.chats.get(c.id).items.some((i) => i.kind === 'narrowed')).toBe(false)
     await h.idle(c.id)
-    h.done()
+    await h.done()
   })
 
   it('계획 승인 때 고른 단계는 직접 고른 것: 차례 끝 · 다음 지시 · 설정 좁힘에도 되돌리지 않는다', async () => {
@@ -296,7 +304,44 @@ describe('설정이 바뀐 때', () => {
     await h.idle(c.id)
     expect(h.chats.get(c.id)).toMatchObject({ mode: 'edit', modeBy: 'pick' })
     expect(h.chats.get(c.id).items.some((i) => i.kind === 'narrowed')).toBe(false)
-    h.done()
+    await h.done()
+  })
+
+  it('도는 중에 좁히고 그 차례에 보낸 지시(SDK가 가져갔지만 아직 읽지 않음)가 같은 세션에서 돌아도 판정이 넓어지지 않는다', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-narrow-mid-'))
+    // 자동 · 실행과 웹은 끔 (Claude 에이전트 값의 자동 허용): 종류를 따르는 대화가 이 값으로 시작한다
+    const wide = normalizeAgentSettings({ per: { 'claude-code': { trust: 'auto', auto: { read: true, run: false, web: false } } }, kinds: { base: { trust: 'auto' } } })
+    let settings = wide
+    let hold: (() => void) | undefined
+    const runner: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
+      yield { type: 'session', id: 's1' }
+      const taken: { prompt: string }[] = []
+      input.control?.({ interrupt: async () => false, unread: () => [...taken] })
+      await new Promise<void>((r) => { hold = r })
+      // 실제 SDK처럼 일하는 중에 받은 지시를 inbox에서 가져가 제 줄에 둔다 (이 차례에는 섞이지 않음)
+      const it = input.inbox![Symbol.asyncIterator]()
+      const got = await it.next()
+      if (!got.done) taken.push(got.value)
+      yield { type: 'result', ok: true }
+      // 가져간 지시로 같은 세션에서 새 차례: 웹 검색을 판정에 묻는다
+      taken.length = 0
+      yield { type: 'tool', tool: 'WebSearch', input: { query: 'x' } }
+      await input.canUseTool('WebSearch', { query: 'x' })
+      yield { type: 'result', ok: true }
+    }
+    const chats = new AgentChats({ dir, runner, limit: 3, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, settings: () => settings })
+    const c = chats.create({ rid: 'p', text: '오래 걸리는 일' })
+    expect(chats.get(c.id)).toMatchObject({ mode: 'auto', modeBy: 'kind', auto: { read: true, run: false, web: false } })
+    await vi.waitFor(() => expect(hold).toBeDefined())
+    const prev = settings
+    settings = settingsOf('edit')
+    expect(chats.syncTrust(prev)).toBe(1)
+    chats.send(c.id, { text: '웹에서 찾아 줘' })
+    hold!()
+    // 웹 검색은 허락되지 않고 묻는다 (넓어졌다면 묻지 않고 지나간다)
+    await vi.waitFor(() => expect(chats.get(c.id).items.some((i) => i.kind === 'ask' && i.tool === 'WebSearch')).toBe(true))
+    chats.stopAll()
+    await new Promise((r) => setTimeout(r, 100))
   })
 
   it('넓히면 열린 대화는 그대로 (새 대화부터)', async () => {
@@ -309,7 +354,7 @@ describe('설정이 바뀐 때', () => {
     const fresh = h.chats.create({ rid: 'p', text: '새 대화' })
     expect(fresh).toMatchObject({ mode: 'auto' })
     await h.idle(fresh.id)
-    h.done()
+    await h.done()
   })
 
   it('도는 차례는 바꾸지 않고 수만 센다. 차례가 끝나면 좁히고 다음 차례에 반영', async () => {
@@ -327,7 +372,7 @@ describe('설정이 바뀐 때', () => {
     await vi.waitFor(() => expect(h.seen).toHaveLength(2))
     expect(h.seen[1]).toMatchObject({ mode: 'edit' })
     await h.idle(c.id)
-    h.done()
+    await h.done()
   })
 
   it('보관한 대화는 저장 때 바로 적용하지 않고 세지도 않는다. 다시 열 때(send) 적용한다', async () => {
@@ -342,7 +387,7 @@ describe('설정이 바뀐 때', () => {
     await vi.waitFor(() => expect(h.seen).toHaveLength(2))
     expect(h.seen[1]).toMatchObject({ mode: 'ask' })
     await h.idle(c.id)
-    h.done()
+    await h.done()
   })
 
   it('보내다 던져도 안내는 사라지지 않는다: 에이전트에게 닿는 말에 꼭 한 번', async () => {
@@ -359,7 +404,7 @@ describe('설정이 바뀐 때', () => {
     await vi.waitFor(() => expect([...h.seen.map((x) => x.prompt), ...h.turns].join('\n')).toContain('다시'))
     await h.idle(c.id)
     expect([...h.seen.map((x) => x.prompt), ...h.turns].filter((x) => x.includes('「자동」에서 「묻기」로'))).toHaveLength(1)
-    h.done()
+    await h.done()
   })
 
   it('직접 고른 대화 · 옛 대화(modeBy 없음)는 그대로, 「늘」 허락은 남는다', async () => {
@@ -368,7 +413,7 @@ describe('설정이 바뀐 때', () => {
     const kind = h.chats.create({ rid: 'p', text: '종류' })
     const old = h.chats.create({ rid: 'p', text: '옛' })
     await vi.waitFor(() => expect([picked, kind, old].map((c) => h.chats.get(c.id).state)).toEqual(['idle', 'idle', 'idle']))
-    h.reopen((id, c) => {
+    await h.reopen((id, c) => {
       if (id === old.id) delete c.modeBy
       if (id === kind.id) c.alwaysKeys = [{ key: 'run:python', label: 'python' }]
     })
@@ -376,7 +421,7 @@ describe('설정이 바뀐 때', () => {
     expect(h.chats.get(picked.id)).toMatchObject({ mode: 'auto', modeBy: 'pick' })
     expect(h.chats.get(old.id)).toMatchObject({ mode: 'auto' })
     expect(h.chats.get(kind.id)).toMatchObject({ mode: 'ask', always: ['python'] })
-    h.done()
+    await h.done()
   })
 })
 
@@ -398,7 +443,6 @@ describe('설정 저장의 결과 (화면의 「열린 대화 n개가 다음 차
     const widen = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { kinds: { project: { trust: 'auto' } } } })).json()
     expect(widen.narrowed).toBeUndefined()
     await app.close()
-    fs.rmSync(tmp, { recursive: true, force: true })
   })
 
   it('서버를 쓰는 맥: 서버가 센 수를 그대로 알린다 (서버에서 도는 대화는 서버의 설정 변경이 좁힌다)', async () => {
@@ -417,6 +461,5 @@ describe('설정 저장의 결과 (화면의 「열린 대화 n개가 다음 차
     expect(puts.at(-1)).toMatchObject({ kinds: { project: { trust: 'ask' } } })
     expect(got.narrowed).toBe(2)
     await app.close()
-    fs.rmSync(tmp, { recursive: true, force: true })
   })
 })

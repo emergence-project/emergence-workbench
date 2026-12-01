@@ -282,8 +282,8 @@ export class AgentChats extends AgentChatsRun {
     if (LIVE.has(c.state)) throw new WorkbenchError(409, t('대화가 이미 다시 일하고 있습니다. 새 카드에 답해 주세요', 'The conversation is working again. Answer the new card'))
     const meta = c.askMeta?.[it.id]
     // 이어 가지 못하면(send가 던지면) 카드와 설정을 답하기 전으로 되돌린다
-    const was = { answer: it.answer, note: it.note, mode: it.mode, askMeta: c.askMeta, alwaysKeys: c.alwaysKeys, auto: c.auto, chatMode: c.mode, modeBy: c.modeBy, preAllowed: c.preAllowed }
-    const undo = () => { it.answer = was.answer; it.note = was.note; it.mode = was.mode; c.askMeta = was.askMeta; c.alwaysKeys = was.alwaysKeys; c.auto = was.auto; c.mode = was.chatMode; c.modeBy = was.modeBy; c.preAllowed = was.preAllowed }
+    const was = { answer: it.answer, note: it.note, mode: it.mode, askMeta: c.askMeta, alwaysKeys: c.alwaysKeys, auto: c.auto, chatMode: c.mode, modeBy: c.modeBy, narrowTo: c.narrowTo, preAllowed: c.preAllowed }
+    const undo = () => { it.answer = was.answer; it.note = was.note; it.mode = was.mode; c.askMeta = was.askMeta; c.alwaysKeys = was.alwaysKeys; c.auto = was.auto; c.mode = was.chatMode; c.modeBy = was.modeBy; c.narrowTo = was.narrowTo; c.preAllowed = was.preAllowed }
     if (c.askMeta) { const { [it.id]: _, ...rest } = c.askMeta; c.askMeta = Object.keys(rest).length ? rest : undefined }
     const plan = it.plan !== undefined
     // 바뀐 것이 있으면 「늘」은 받지 않고 한 번으로 (카드도 그때 「늘」을 숨긴다)

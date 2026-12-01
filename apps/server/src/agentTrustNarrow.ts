@@ -48,7 +48,9 @@ export interface Narrowed { trust: AgentTrust; from: AgentTrust; off?: AutoCell[
 
 const ORDER: readonly ChatMode[] = ['ask', 'plan', 'edit', 'auto']
 const rank = (m: ChatMode) => ORDER.indexOf(m)
-const lower = (a: ChatMode, b: ChatMode): ChatMode => (rank(a) <= rank(b) ? a : b)
+/** 맡기는 정도 둘 가운데 좁은 쪽 (ask < plan < edit < auto) */
+export const lowerMode = (a: ChatMode, b: ChatMode): ChatMode => (rank(a) <= rank(b) ? a : b)
+const lower = lowerMode
 
 /** 답 없는 계획 카드가 있는가 (계획 승인을 기다림) */
 export const planWaiting = (c: Pick<TrustChat, 'items'>): boolean => c.items.some((it) => it.kind === 'ask' && it.plan !== undefined && !it.answer)
