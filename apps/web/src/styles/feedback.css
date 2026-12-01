@@ -138,6 +138,8 @@ body.feedback-on .toast { bottom: 76px; }
 .fbp-entry .fbp-head { padding-right: calc(28px * 3 + var(--sp-1) * 2 + var(--sp-2)); }
 .fbp-edit.fbp-edit-icons { gap: var(--sp-1); margin-top: 0; }
 .fbp-entry .fbp-edit.fbp-edit-icons { position: absolute; top: var(--sp-2); right: var(--sp-3); }
+/* 글이 말풍선(.ac-me, 11/30)이어도 아이콘은 항목 머리줄 오른쪽 위에: .ac-me가 position: relative라 아이콘이 말풍선 안 글 위에 겹쳤다 (12/1 12:20 피드백) */
+.fbp-entry .fbp-text.ac-me { position: static; }
 .fbp-entry:has(.fbp-foldback) .fbp-edit.fbp-edit-icons { right: calc(var(--sp-3) + 28px + var(--sp-1)); }
 .fbp-head .sp { flex: 1; }
 .fbp-entry .fbp-head .fbp-foldback { position: absolute; top: var(--sp-2); right: var(--sp-3); margin: 0; }
