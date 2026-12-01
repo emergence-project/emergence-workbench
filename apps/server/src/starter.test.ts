@@ -4,7 +4,9 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { isLatexSafePath } from './fsutil.js'
 import { Registry } from './registry.js'
-import { prepareStarter, starterFolder } from './starter.js'
+import { execFileSync } from 'node:child_process'
+import { getFallbackIdentity, gitUsable, setFallbackIdentity } from './git.js'
+import { prepareStarter, starterFolder, startLibraryRepo } from './starter.js'
 import { onPath } from './routes/setup.js'
 
 const tmps: string[] = []
@@ -14,11 +16,11 @@ afterEach(() => { for (const d of tmps.splice(0)) fs.rmSync(d, { recursive: true
 const template = path.resolve(import.meta.dirname, '../../../templates/shared-library')
 
 describe('처음 켠 내려받은 앱', () => {
-  it('문서 폴더에 라이브러리와 PDF 폴더를 만들고 설정에 적는다', () => {
+  it('문서 폴더에 라이브러리와 PDF 폴더를 만들고 설정에 적는다', async () => {
     const home = tmp()
     fs.mkdirSync(path.join(home, 'Documents'))
     const reg = new Registry(path.join(home, 'config'))
-    const lib = prepareStarter(reg, template, home)
+    const lib = await prepareStarter(reg, template, home)
     const base = path.join(home, 'Documents', 'EmergenceWorkbench')
     expect(lib).toBe(path.join(base, 'library'))
     expect(fs.existsSync(path.join(base, 'library/preamble/base.tex'))).toBe(true)
@@ -26,25 +28,73 @@ describe('처음 켠 내려받은 앱', () => {
     expect(reg.pdfFolders).toEqual([path.join(base, 'papers')])
     expect(starterFolder(home)).toBe(base)
   })
-  it('라이브러리를 이미 정했거나 프로젝트가 있으면 건드리지 않는다', () => {
+  it('라이브러리를 이미 정했거나 프로젝트가 있으면 건드리지 않는다', async () => {
     const home = tmp()
     const reg = new Registry(path.join(home, 'config'))
     const mine = path.join(home, 'mine'); fs.mkdirSync(mine)
     reg.setLibrary(mine)
-    expect(prepareStarter(reg, template, home)).toBeNull()
+    expect(await prepareStarter(reg, template, home)).toBeNull()
     expect(fs.existsSync(path.join(home, 'EmergenceWorkbench'))).toBe(false)
   })
-  it('공백이 든 경로에는 만들지 않는다 (LaTeX가 읽지 못함)', () => {
+  it('공백이 든 경로에는 만들지 않는다 (LaTeX가 읽지 못함)', async () => {
     const home = path.join(tmp(), 'John Smith'); fs.mkdirSync(home)
-    expect(prepareStarter(new Registry(path.join(home, 'config')), template, home, 'darwin')).toBeNull()
+    expect(await prepareStarter(new Registry(path.join(home, 'config')), template, home, 'darwin')).toBeNull()
   })
-  it('윈도우에서 사용자 이름에 공백이 있으면 드라이브 바로 아래에 만든다', () => {
+  it('윈도우에서 사용자 이름에 공백이 있으면 드라이브 바로 아래에 만든다', async () => {
     const home = path.join(tmp(), 'John Smith'); fs.mkdirSync(path.join(home, 'Documents'), { recursive: true })
     const drive = tmp()
     const reg = new Registry(path.join(home, 'config'))
     expect(starterFolder(home, 'win32', drive)).toBe(path.join(drive, 'EmergenceWorkbench'))
-    expect(prepareStarter(reg, template, home, 'win32', drive)).toBe(path.join(drive, 'EmergenceWorkbench', 'library'))
+    expect(await prepareStarter(reg, template, home, 'win32', drive)).toBe(path.join(drive, 'EmergenceWorkbench', 'library'))
     expect(reg.pdfFolders).toEqual([path.join(drive, 'EmergenceWorkbench', 'papers')])
+  })
+})
+
+describe('처음 만드는 라이브러리는 git 저장소로 (12/1)', () => {
+  const git = (dir: string, ...a: string[]) => execFileSync('git', ['-C', dir, ...a]).toString().trim()
+  // git 전체 설정에 이름이 없는 컴퓨터(CI)에서도 커밋되게: 설치판이 켤 때 정하는 이름과 같은 길 (git.ts setFallbackIdentity)
+  const asApp = async <T>(fn: () => Promise<T>): Promise<T> => {
+    const was = getFallbackIdentity()
+    setFallbackIdentity({ name: 'workbench', email: 'workbench@localhost' })
+    try { return await fn() } finally { setFallbackIdentity(was) }
+  }
+  it('새로 만든 라이브러리는 git 저장소이고 첫 커밋에 틀의 파일이 있다', async () => {
+    const home = tmp()
+    const lib = (await asApp(() => prepareStarter(new Registry(path.join(home, 'config')), template, home)))!
+    expect(fs.existsSync(path.join(lib, '.git'))).toBe(true)
+    expect(git(lib, 'rev-list', '--count', 'HEAD')).toBe('1')
+    expect(git(lib, 'ls-files').split('\n')).toContain('preamble/base.tex')
+    expect(git(lib, 'status', '--porcelain')).toBe('')
+    expect(git(lib, 'log', '-1', '--format=%an <%ae>')).toBe('workbench <workbench@localhost>')
+  })
+  it('git을 찾지 못하면 git 없이 만든다 (실패하지 않는다)', async () => {
+    const home = tmp()
+    const lib = path.join(home, 'library')
+    fs.cpSync(template, lib, { recursive: true })
+    const empty = path.join(home, 'bin'); fs.mkdirSync(empty)
+    expect(await gitUsable(empty)).toBe(false)
+    expect(await startLibraryRepo(lib, empty)).toBe(false)
+    expect(fs.existsSync(path.join(lib, '.git'))).toBe(false)
+    expect(fs.existsSync(path.join(lib, 'preamble/base.tex'))).toBe(true)
+  })
+  it('이미 있는 라이브러리 폴더는 git 저장소로 바꾸지 않는다', async () => {
+    const home = tmp()
+    const lib = path.join(home, 'EmergenceWorkbench', 'library')
+    fs.mkdirSync(lib, { recursive: true }); fs.writeFileSync(path.join(lib, 'mine.md'), 'x\n')
+    expect(await asApp(() => prepareStarter(new Registry(path.join(home, 'config')), template, home))).toBe(lib)
+    expect(fs.existsSync(path.join(lib, '.git'))).toBe(false)
+  })
+  it('다른 저장소 안에 만든 폴더에는 저장소를 또 만들지 않는다', async () => {
+    const outer = tmp()
+    git(outer, 'init', '-q')
+    const lib = path.join(outer, 'library'); fs.cpSync(template, lib, { recursive: true })
+    expect(await startLibraryRepo(lib)).toBe(false)
+    expect(fs.existsSync(path.join(lib, '.git'))).toBe(false)
+  })
+  it('맥의 껍데기 git(/usr/bin/git)은 명령줄 도구가 있을 때만 쓴다', async () => {
+    const bin = tmp(); fs.writeFileSync(path.join(bin, 'git'), '', { mode: 0o755 })
+    expect(await gitUsable(bin, 'darwin')).toBe(true)
+    expect(await gitUsable('', 'darwin')).toBe(false)
   })
 })
 

@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { isLatexSafePath } from './fsutil.js'
+import { git, gitUsable, GIT_TIMEOUT } from './git.js'
 import type { Registry } from './registry.js'
 
 /**
@@ -25,15 +26,36 @@ export function starterFolder(home = os.homedir(), platform: NodeJS.Platform = p
   return path.join(drive.endsWith(path.sep) ? drive : drive + path.sep, 'EmergenceWorkbench')
 }
 
+/**
+ * 방금 만든 라이브러리 폴더를 git 저장소로 시작한다 (12/1): 첫 커밋에 틀의 파일을 담아, 그 뒤 사용자가 쓴 문단과 에이전트가 쓴 문단을 이력으로 가른다.
+ * git이 없거나(설치판은 git에 기대지 않는다, docs/release-contract.md) 어느 단계든 실패하면 그대로 둔다: 라이브러리는 git 없이도 쓰이고,
+ * 그때 에이전트의 고침은 주인을 모르는 문단이라 제안으로 간다. 커밋 이름은 git.ts가 주는 것(git 설정, 없으면 앱이 정한 이름)을 그대로 쓴다. git 저장소가 됐는가
+ */
+export async function startLibraryRepo(library: string, envPath?: string): Promise<boolean> {
+  try {
+    if (fs.existsSync(path.join(library, '.git')) || !await gitUsable(envPath)) return false
+    // 다른 저장소 안의 폴더면 그 안에 저장소를 또 만들지 않는다
+    if (await git(library, ['rev-parse', '--show-toplevel'], { timeout: GIT_TIMEOUT.read }).catch(() => '')) return false
+    await git(library, ['init', '--quiet', '-b', 'main'])
+    await git(library, ['add', '--', '.'])
+    await git(library, ['commit', '--quiet', '-m', 'Start from Emergence Workbench'])
+    return true
+  } catch { return fs.existsSync(path.join(library, '.git')) }
+}
+
 /** 처음 켠 때만 라이브러리 · PDF 폴더를 만들고 설정에 적는다. 만든 라이브러리 경로, 하지 않았으면 null */
-export function prepareStarter(registry: Registry, template: string, home = os.homedir(), platform: NodeJS.Platform = process.platform, drive?: string): string | null {
+export async function prepareStarter(registry: Registry, template: string, home = os.homedir(), platform: NodeJS.Platform = process.platform, drive?: string): Promise<string | null> {
   if (registry.librarySet !== undefined || registry.list().length > 0) return null
   const base = starterFolder(home, platform, drive)
   // 라이브러리 경로는 LaTeX가 읽으므로 공백 등이 있으면 쓸 수 없다: 그때는 설정 › 라이브러리 관리에서 고르게 둔다
   if (!isLatexSafePath(base, platform)) return null
   const library = path.join(base, 'library')
   const papers = path.join(base, 'papers')
-  if (!fs.existsSync(library)) fs.cpSync(template, library, { recursive: true })
+  // 이미 있는 폴더는 그대로 쓴다: 사용자 폴더에 .git을 몰래 만들지 않는다. 새로 만든 것만 git 저장소로 시작한다
+  if (!fs.existsSync(library)) {
+    fs.cpSync(template, library, { recursive: true })
+    await startLibraryRepo(library)
+  }
   fs.mkdirSync(papers, { recursive: true })
   registry.setLibrary(library)
   if (!registry.pdfFoldersSetByUser) registry.setPdfFolders([papers])

@@ -272,7 +272,7 @@ else if (bundled && process.env.RW_SANDBOX !== '1') {
 // 내려받은 앱을 처음 켰으면 라이브러리 · PDF 폴더를 문서 폴더에 만든다 (starter.ts). 저장소에서 돌리는 앱은 건드리지 않는다
 if (bundled && process.env.RW_SANDBOX !== '1') {
   try {
-    const lib = prepareStarter(new Registry(configDir), path.join(repoRoot, 'templates/shared-library'))
+    const lib = await prepareStarter(new Registry(configDir), path.join(repoRoot, 'templates/shared-library'))
     if (lib) console.log(`처음 켬: 라이브러리와 PDF 폴더를 만들었습니다 (${path.dirname(lib)})`)
   } catch (e) { console.warn(`처음 켤 때 라이브러리를 만들지 못했습니다: ${(e as Error).message}`) }
 }

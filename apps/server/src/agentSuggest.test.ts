@@ -29,7 +29,7 @@ describe('내 문단은 제안으로 (11/16 시안 2절 ②)', () => {
     expect((await humanBlocks(file()))!.has('아직 안 올린 글.')).toBe(true)
   })
 
-  it('git 밖이면 null (지금처럼 바로 고친다)', async () => {
+  it('git 밖이면 null: 주인을 모름 (쓰는 쪽이 모든 문단을 사람 것으로 본다)', async () => {
     const out = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-nogit-'))
     fs.writeFileSync(path.join(out, 'n.md'), 'a\n')
     expect(await humanBlocks(path.join(out, 'n.md'))).toBeNull()

@@ -79,7 +79,7 @@ async function computer(name: string, login = 'friend') {
   fs.mkdirSync(path.join(home, 'Documents'), { recursive: true })
   const configDir = path.join(home, 'config')
   const registry = new Registry(configDir)
-  prepareStarter(registry, TEMPLATE, home, process.platform)
+  await prepareStarter(registry, TEMPLATE, home, process.platform)
   const account = new GithubAccount(configDir, memorySecretStore(), fakeGitHub(login), () => undefined, async () => undefined)
   await account.start()
   await account.settled()

@@ -8,6 +8,10 @@ import { buildApp } from './app.js'
 import { bodyHash } from './conceptNotes.js'
 import { fixture } from './testkit.js'
 
+// 여기서는 에이전트가 쓴 문단의 검토(기준판 · 승인 · 되돌리기 · 묻기)를 본다: 문단은 모두 에이전트 것으로 둔다.
+// 누구의 문단인지 가르는 것(git 이력 · 주인을 모를 때)은 agentSuggest · conceptSuggest · ownerUnknown 시험이 본다
+vi.mock('./agentSuggest.js', async (orig) => ({ ...(await orig<typeof import('./agentSuggest.js')>()), humanBlocks: async () => new Set<string>() }))
+
 describe('문단 나누기와 비교', () => {
   it('조각을 이어 붙이면 원래 글과 같다', () => {
     const text = '# T\n\nOne\nline two\n\n\n- a\n\n- b\n\n```\nx\n\ny\n```\n\n$$\na\n\nb\n$$\n\n\\begin{align}\nx\n\ny\n\\end{align}\n\nlast'
