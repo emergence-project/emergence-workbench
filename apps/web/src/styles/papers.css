@@ -105,9 +105,8 @@
 .pl-ax-head .sp, .pl-ax-acts .sp { flex: 1; }
 /* 정보 칸 「연결」의 프로젝트 칩 (11/30: × · ＋ 추가는 연필을 켠 뒤에만) */
 .pl-rs-chips { display: inline-flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; }
-.pl-rs-chips .tag { display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-xs); padding: 1px 6px; margin: 0; }
-.pl-chip-x { color: var(--text-3); font-size: var(--fs-sm); line-height: 1; padding: 0 2px; }
-.pl-chip-x:hover { color: var(--text); }
+/* 프로젝트 이름은 알약 .tag.label, 빼기 ×는 태그 부품의 안 단추 (12/1 태그 통일: 자리별 글 크기 · 여백을 뺌) */
+.pl-rs-chips > .tag { margin: 0; }
 .pl-rs-body p { margin: 0; }
 
 /* 설정 › 논문 PDF 폴더 */

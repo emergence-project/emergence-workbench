@@ -382,7 +382,7 @@ export const DEFAULT_SCREENS = [
 export const PHONE_SCREENS = [
   // 폰으로 #/를 열면 내 차례로 간다 (10/31). 넷째 칸이 있으면 그것을 눌러 연 뒤 찍는다
   ['phone-turns', '#/', '내 차례'],
-  ['phone-sheet', '#/turns', '답 시트', '[data-ui="내 차례 카드"] .ph-card-main'],
+  ['phone-sheet', '#/turns', '답 시트', '[data-ui="내 차례 카드"] .kcard-body'],
   ['phone-projects', '#/projects', '폰 프로젝트 카드'],
   ['phone-topics', '#/projects/{rid}', '폰 주제'],
   ['phone-topic-notes', '#/projects/{rid}/t/kempe', '폰 노트'],

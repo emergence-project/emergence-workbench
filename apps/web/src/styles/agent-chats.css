@@ -212,7 +212,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-work h3 .muted { font-weight: var(--t-n-fw); color: var(--t-n-c); } /* 절 제목 옆 수 · 덧붙임은 보통 굵기 (11/30) */
 .ac-work-row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ac-work-row .ac-file { flex: 1; }
-.ac-work-row .tag, .ac-work-row .muted { flex: none; white-space: nowrap; font-size: var(--fs-xs); }
+.ac-work-row .tag, .ac-work-row .muted { flex: none; white-space: nowrap; }
+.ac-work-row .muted { font-size: var(--fs-xs); }
 .ac-work .a.ac-file { padding: 0; border: 0; background: none; cursor: pointer; }
 /* 작업 현황 「백그라운드 n」 (AgentJobs.tsx, 11/30 안 A): 줄마다 점 · 종류와 이름 · 걸린 시간 · 멈추기 ×, 둘째 줄은 옅은 글(허락 기다림의 도구 · 명령과 답하기, 명령 줄, 결과 한 줄) */
 .ac-job { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

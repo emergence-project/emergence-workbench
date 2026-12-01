@@ -148,7 +148,7 @@ export function PaperInfo({ paper, projects, ctx, opened, editing = false, onSav
   const chips = (
     <span className="pl-rs-chips">
       {paper.projects.map((id) => (
-        <span key={id} className="tag" title={paper.autoProjects.includes(id) ? t('이 프로젝트의 bib에 있어서 자동으로 이어졌습니다', 'Linked automatically because it is in this project\'s bib') : undefined}>
+        <span key={id} className="tag label" title={paper.autoProjects.includes(id) ? t('이 프로젝트의 bib에 있어서 자동으로 이어졌습니다', 'Linked automatically because it is in this project\'s bib') : undefined}>
           {ctx.projectTitle(id)}
           {editing && !paper.autoProjects.includes(id) && <button className="pl-chip-x" aria-label={t(`${ctx.projectTitle(id)} 제거`, `Remove ${ctx.projectTitle(id)}`)} onClick={() => void save(manual.filter((x) => x !== id))}>×</button>}
         </span>
