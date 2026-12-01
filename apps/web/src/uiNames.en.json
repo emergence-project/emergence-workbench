@@ -1443,5 +1443,8 @@
   "늘 묻는 일": "Always-ask row",
   "허락해도 하지 않는 것": "Never even when allowed",
   "자동 허용 기본으로": "Allow without asking: use default",
-  "권한 좁힘": "Permission narrowed"
+  "권한 좁힘": "Permission narrowed",
+  "앱이 정하는 값": "Values the app sets",
+  "동시 실행 수": "Conversations at once",
+  "자동 압축 기준": "Auto-compact at"
 }

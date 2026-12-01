@@ -17,6 +17,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { EXPLORE_AGENT, FILE_WRITE_TOOLS, MCP_NAME, type AgentRunner, type OneShot, type RunEvent, type RunInput, type Turn } from './agentChats.js'
 import { CHAT_EFFORTS, CLAUDE_START_MODEL, type ChatEffort, type ModelChoice } from '@rw/core/contract/agentChats'
+import { COMPACT_WINDOW, compactAtOf } from '@rw/core'
 import { defaultConfigDir } from './appKey.js'
 import { sandboxForRun } from './agentSandbox.js'
 import { claudeEnv, claudeExecutable } from './ask.js'
@@ -45,10 +46,9 @@ const inputOf = (u: Usage) => (u.input_tokens ?? 0) + (u.cache_read_input_tokens
  * 긴 대화 하나가 차례마다 앞 내용 전체(29만 토큰까지)를 다시 읽어 값이 커져서 (10/22) 1M 모델도 이쯤에서 줄인다.
  * 12만이면 Claude Code가 응답 몫을 남겨 9만 남짓에서 줄여, 그림 몇 장 본 대화도 금방 요약돼 20만으로 올린다 (11/23 사용자 결정).
  * 앞 내용은 캐시 읽기(기본 값의 0.05배)라 20만을 다 채워도 한 요청에 약 $0.04 (Opus 5.5).
+ * 12/2부터 설정 › 에이전트 › 권한과 자동화 범위 › 앱이 정하는 값에서 고른다 (RunInput.compactWindow, 처음 값 COMPACT_WINDOW)
  */
-export const AUTO_COMPACT_WINDOW = 200_000
-/** Claude Code는 응답 몫(약 2만)과 여유(약 1.3만)를 남기고 줄인다: 12만일 때 8.7만에서 줄었다 (11/23 대화 기록). 화면의 「요약하는 선」은 이만큼 뺀 값 */
-export const COMPACT_RESERVE = 33_000
+export const AUTO_COMPACT_WINDOW = COMPACT_WINDOW
 
 type Sdk = {
   type: string; uuid?: string; user_message_uuid?: string; user_message_uuids?: string[]; subtype?: string; session_id?: string; message?: { content?: unknown }; parent_tool_use_id?: string | null; is_error?: boolean
@@ -59,7 +59,7 @@ type Sdk = {
 
 /** SDK 메시지 하나를 대화 사건으로 (모르는 것은 버린다) */
 /** context = 이 차례 마지막 요청의 맥락 크기 (주 에이전트의 마지막 응답에서, 실행기가 세어 넘긴다) */
-export function eventsOf(m: Sdk, context?: number): RunEvent[] {
+export function eventsOf(m: Sdk, context?: number, compactWindow = AUTO_COMPACT_WINDOW): RunEvent[] {
   if (m.type === 'system' && m.subtype === 'init' && m.session_id) return [{ type: 'session', id: m.session_id }]
   if (m.type === 'system' && m.subtype === 'status') return [{ type: 'status', compacting: m.status === 'compacting' }]
   if (m.type === 'system' && m.subtype === 'compact_boundary' && m.compact_metadata) {
@@ -96,7 +96,7 @@ export function eventsOf(m: Sdk, context?: number): RunEvent[] {
       ...(typeof m.total_cost_usd === 'number' && { cost: m.total_cost_usd }),
       ...(typeof m.duration_ms === 'number' && { seconds: Math.round(m.duration_ms / 1000) }),
       ...(m.usage && { tokens: { in: inputOf(m.usage), out: m.usage.output_tokens ?? 0 } }),
-      ...(context && window && { context: { used: context, window, compactAt: Math.min(window, AUTO_COMPACT_WINDOW) - COMPACT_RESERVE } }),
+      ...(context && window && { context: { used: context, window, compactAt: compactAtOf(compactWindow, window) } }),
       ...(error && { error }),
     }]
   }
@@ -265,7 +265,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
           return d.allow ? { behavior: 'allow', updatedInput: toolInput } : { behavior: 'deny', message: d.message }
         },
         abortController,
-        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(), ...input.env },
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(), ...input.env },
         ...executable(),
       },
     })
@@ -295,7 +295,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         let seen: ReturnType<typeof jobs.see> = []
         try { seen = jobs.see(m) } catch { seen = [] }
         for (const j of seen) yield { type: 'job', ...j }
-        for (const e of eventsOf(msg, context)) {
+        for (const e of eventsOf(msg, context, input.compactWindow)) {
           yield e.type === 'result' && spent !== undefined ? { ...e, spent } : e
           if (e.type === 'result' && !input.inbox) done()
         }

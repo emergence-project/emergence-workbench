@@ -312,6 +312,15 @@ describe('대화를 서버에서', () => {
     const now = await mine()
     expect(now.kinds).toMatchObject({ base: { trust: 'edit' }, project: { trust: 'ask' }, app: { model: 'sonnet' }, central: {} })
     expect(now.per['claude-code']).toEqual({ trust: 'edit', role: 'write' })
+    // 앱이 정하는 값도 (12/2): 서버 값을 이 맥에 적고, 서버가 지우면 이 맥에서도 지운다. 앱이 정한 동시 실행 수는 서버의 것
+    server.limits = { chats: 2, compact: 300_000 }
+    server.chatCap = 6
+    const got = (await app.inject({ method: 'GET', url: '/api/settings/agents' })).json()
+    expect(got).toMatchObject({ limits: { chats: 2, compact: 300_000 }, chatCap: 6 })
+    expect((await mine()).limits).toEqual({ chats: 2, compact: 300_000 })
+    delete server.limits
+    await app.inject({ method: 'GET', url: '/api/settings/agents' })
+    expect((await mine()).limits).toBeUndefined()
     // 「이 맥」 새 대화는 이 맥 설정(registry)으로 startOf를 돈다: 서버 값으로 시작
     expect(startOf({ rid: 'p', text: 'x' }, 'project', normalizeAgentSettings(now))).toMatchObject({ write: 'notes', mode: 'ask' })
     // 서버에 닿지 않으면 마지막으로 맞춘 값이 남는다
