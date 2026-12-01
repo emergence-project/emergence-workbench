@@ -100,6 +100,8 @@ function ReadOnlyPath({ label, path }: { label: string; path: string }) {
 
 function GitState({ repo }: { repo: RepoInfo | null }) {
   if (!repo) return <>{t('Git 상태를 확인할 수 없습니다.', 'Couldn\'t check Git status.')}</>
+  // git 밖이면 누가 쓴 문단인지 알 수 없어 에이전트의 고침이 제안으로 온다 (12/1 #904). 다른 저장소 안(inside)이면 그 저장소의 이력으로 가른다
+  if (repo.state === 'none') return <>{t('Git 저장소가 아님 · 에이전트가 있던 문단을 고치면 제안으로 옵니다', 'Not a Git repository · Agent edits to existing paragraphs come as suggestions')}</>
   if (repo.state !== 'ok') return <>{t('Git 저장소가 아님', 'Not a Git repository')}</>
   const changed = (repo.dirty ?? 0) + (repo.untracked ?? 0)
   return <>Git · {repo.branch ?? t('브랜치 없음', 'No branch')} · {changed ? t(`커밋하지 않은 파일 ${changed}개`, `${plural(changed, 'uncommitted file')}`) : t('커밋하지 않은 파일 없음', 'No uncommitted files')}
