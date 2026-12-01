@@ -132,7 +132,8 @@ export function leading(all: string[]): { rest: string[]; env: boolean } {
  * 명령이 하는 일. inside(path, raw)는 그 절대 경로가 프로젝트나 등록한 폴더 안인지 (cwd는 프로젝트 폴더, raw = .. 를 풀기 전의 글).
  * 폴더 밖 경로를 건드리면 외부, 모르는 프로그램은 실행으로 본다. slashes: / 가 든 낱말도 본다 (서버가 실제 파일로, 11/27)
  */
-type Where = { cwd: string; inside(abs: string, raw?: string): boolean; home?: string; slashes?: boolean; exists?(abs: string): boolean }
+// seen: 줄의 판정은 가장 무거운 하나라, 조각(명령 하나 · 쓰는 돌려보내기 하나)마다 제 일을 따로 알린다 (chat-changes.ts)
+export type Where = { cwd: string; inside(abs: string, raw?: string): boolean; home?: string; slashes?: boolean; exists?(abs: string): boolean; seen?(k: ChatKind): void }
 
 /** 치환이 겹친 깊이의 한도: 넘으면 따라가지 않고 가장 무겁게 본다 */
 const DEPTH_MAX = 40
@@ -205,7 +206,7 @@ function kindCore(cmd: string, o: Where, depth: number, watch?: VarWatch): ChatK
   for (const seg of segments(sub.flat)) {
     const r = redirects(seg)
     // 쓰기 돌려보내기: > 파일 · 2> 파일 · &> 파일 (2>&1 · >/dev/null은 빼고)
-    for (const target of r.out) if (target !== '/dev/null') bump(touchesOutside(target, o) ? 'outside' : 'edit')
+    for (const target of r.out) if (target !== '/dev/null') { const k = touchesOutside(target, o) ? 'outside' : 'edit'; o.seen?.(k); bump(k) }
     // 읽어 들이는 돌려보내기도 폴더 밖이면 외부 (cat < /etc/passwd)
     for (const target of r.in) if (touchesOutside(target, o)) bump('outside')
     for (const q of qualifiers(seg)) {
@@ -252,24 +253,32 @@ function wordsKind(all: string[], o: Where, depth: number, outer: number): ChatK
   // 프로그램과 인자는 진짜 글로 본다 (가린 글자를 되돌려서). 경로만 가린 채로: 작은따옴표 안의 $HOME 은 글자다
   // 셸이 펼쳐 만들 수 있는 낱말(중괄호 · 기본값 · 빈 변수)로도 보고, 적힌 그대로도 본다: find . -{delete,print} · cat {/etc/passwd,}
   for (const ew of alternatives(w, depth === 0 && outer === 0)) {
+    // 이 명령 하나의 일 (own): 안에서 감싸 돌리는 명령은 제 일을 따로 알린다
+    const mine: ChatKind[] = []
+    const add = (k: ChatKind) => { mine.push(k) }
     // 프로그램과 인자는 진짜 글로 본다 (가린 글자를 되돌려서). 경로만 가린 채로: 작은따옴표 안의 $HOME 은 글자다
     const plain = ew.map(unmask)
     const prog = (plain[0] ?? '').split('/').pop()!
     const args = plain.slice(1)
-    bump(kindOf(prog, args))
+    add(kindOf(prog, args))
     // 다른 명령을 감싸 돌리는 것은 안의 명령도 본다: 실행을 자동 허용해도 삭제 · 외부는 묻게 (bash -c "rm -rf x" · find -exec rm · eval).
     // 낱말로 받은 안의 명령도 같은 길로: find -exec sh -c 'rm …' · xargs env rm · find -exec nice rm (11/25 검토)
     const inner = wrapped(prog, args)
-    if (depth > 5 && inner.length) bump('run')
-    else for (const x of inner) bump(typeof x === 'string' ? commandKind(x, o, outer + 1) : wordsKind(x, o, depth + 1, outer))
+    if (depth > 5 && inner.length) add('run')
+    else for (const x of inner) add(typeof x === 'string' ? commandKind(x, o, outer + 1) : wordsKind(x, o, depth + 1, outer))
     // 폴더 밖 경로 (읽기라도 폴더 밖이면 외부)
-    for (const v of pathWords(ew.slice(1), o.slashes)) if (touchesOutside(v, o)) bump('outside')
+    for (const v of pathWords(ew.slice(1), o.slashes)) if (touchesOutside(v, o)) add('outside')
     // 따옴표 친 빈칸이 든 중괄호도 펼쳐 본다 (11/26): cat {/etc/passwd,"a b"} 는 따옴표를 벗기면 빈칸이 든 낱말이라 펼치지 않았다
     // (코드를 받는 프로그램의 낱말은 빼고: awk '{print $1,/x/}' 의 /x/ 는 경로가 아니다. 많이 펼쳐진다고 밖으로 보지는 않는다: 따옴표 친 JSON이 흔하다)
     if (!CODE_ARG.test(prog)) for (const a of ew.slice(1)) if (a.includes('{') && /[\s"]/.test(a)) {
-      for (const piece of expandBraces([a], true)) { const v = pathPart(piece); if (piece !== a && looksLikePath(v) && touchesOutside(v, o)) bump('outside') }
+      for (const piece of expandBraces([a], true)) { const v = pathPart(piece); if (piece !== a && looksLikePath(v) && touchesOutside(v, o)) add('outside') }
     }
-    if (prog === 'cd' && ew[1] && touchesOutside(ew[1], o)) bump('outside')
+    if (prog === 'cd' && ew[1] && touchesOutside(ew[1], o)) add('outside')
+    // git -c k=v 는 편집 · 삭제인 하위 명령도 「실행」으로 올린다: 가려진 본래 일로 알린다
+    const own = mine.reduce<ChatKind>((a, b) => (WEIGHT[b] > WEIGHT[a] ? b : a), 'read')
+    const under = prog === 'git' && own === 'run' ? kindOf('git', gitArgs(args)) : own
+    o.seen?.(under === 'edit' ? under : own)
+    bump(own)
   }
   return worst
 }
