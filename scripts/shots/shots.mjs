@@ -125,6 +125,12 @@ try {
     // 중앙도: 작업 현황이 앞 화면에서 받아 둔 (하위 대화 없는) 상태로 남지 않게
     if (name === 'agent-app' || name === 'agent-central') await page.goto('about:blank')
     if (name === 'settings-phone') await fetch(`${base}api/phone/on`, { method: 'POST' })
+    if (name === 'home-memos') {
+      const res = await fetch(`${base}api/memos`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: options.lang === 'en' ? 'Ask about the room for the group meeting' : '그룹 미팅 장소 물어보기' }) })
+      if (!res.ok) problems.push(`${name}: 예제 메모를 넣지 못함 (${res.status})`)
+      // 앞 화면(home-calendar)이 받아 둔 목록이 남지 않게 새로 연다
+      await page.goto('about:blank')
+    }
     if (hash.includes('{chat}') && !chat) {
       // 허락을 기다리는 대화 하나 (예제 실행기가 "계산"을 보면 명령을 묻는다)
       const res = await fetch(`${base}api/agent-chats`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify({ rid, text: options.lang === 'en' ? 'Rerun the check computation in the Kempe note' : '켐페 노트의 확인 계산을 다시 돌려 줘', scope: { kind: 'project' }, mode: 'plan' }) })
@@ -528,6 +534,10 @@ try {
       await page.locator('[data-ui="구글 일정"]').first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 구글 일정이 보이지 않음`))
       await page.locator('[data-ui="한 일 달력"]').first().scrollIntoViewIfNeeded({ timeout: 10_000 })
         .catch(() => problems.push(`${name}: 한 일 달력까지 스크롤하지 못함`))
+    }
+    if (name === 'home-memos') {
+      await page.locator('[data-ui="달력 메모"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' }))
+        .catch(() => problems.push(`${name}: 달력 메모까지 내리지 못함`))
     }
     // Claude 계정 (11/16)은 설정 › 에이전트 › 계정에 있다 (12/1, 그 전에는 계정 화면)
     if (name === 'settings-claude-accounts') {

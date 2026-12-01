@@ -1,9 +1,10 @@
 // 홈 「한 일 달력」의 날짜별 모아 보기 (12/1 사용자 결정 「홈 한 일 달력에 모아 보기」, 계약 @rw/core/contract/days).
-// 보이는 주의 날마다 한 일(일지 · 합쳐진 업데이트) · 피드백 · 기록 · 다시 볼 것을 한 목록으로 모은다. 읽기만 하고 아무것도 쓰지 않는다:
+// 보이는 주의 날마다 한 일(일지 · 합쳐진 업데이트) · 피드백 · 기록 · 메모 · 다시 볼 것을 한 목록으로 모은다. 읽기만 하고 아무것도 쓰지 않는다:
 // 기록은 기록 파일 캐시(commentsRead.ts), 피드백은 피드백 읽기(listAllFeedback, app.ts가 넘김), 다시 볼 것은 규칙 목록(ruleRegistry.ts)에서 읽는다.
 import path from 'node:path'
 import { stripDue, type JournalEntry } from '@rw/core'
 import type { DayDigest, DayItem } from '@rw/core/contract/days'
+import type { Memo } from '@rw/core/contract/memos'
 import type { RuleEntry } from '@rw/core/contract/rules'
 import { parseSubject } from './appupdate.js'
 import { COMMENTS_DIR, cachedRecordFile, recordFileNames } from './commentsRead.js'
@@ -94,6 +95,16 @@ export function feedbackItems(all: FeedbackRow[], days: Set<string>): Map<string
   return out
 }
 
+/** 메모: 그날 쓴 어디에도 속하지 않는 메모 (looseMemos.ts, 옮긴 것은 목록에 없다) */
+export function memoItems(memos: Memo[], days: Set<string>): Map<string, DayItem[]> {
+  const out = new Map<string, DayItem[]>()
+  for (const m of memos) {
+    if (!days.has(m.date)) continue
+    out.set(m.date, [...(out.get(m.date) ?? []), { type: 'memo', time: m.time, id: m.id, text: oneLine(m.text), done: m.done }])
+  }
+  return out
+}
+
 /** 다시 볼 것: 그날이 다시 볼 날인 규칙 · 실험 줄 (되돌림 · 없앰처럼 이미 정한 줄도 날짜가 있으면 보인다: 읽기만 하는 모아 보기) */
 export function reviewItems(rules: RuleEntry[], days: Set<string>): Map<string, DayItem[]> {
   const out = new Map<string, DayItem[]>()
@@ -123,15 +134,16 @@ export async function mergedUpdates(root: string, running: string, from: string,
 }
 
 /** 날마다 모은 것을 한 주로: 종류별 수와 시각 차례 목록 (다시 볼 것은 시각이 없어 맨 앞) */
-export function digestDays(days: string[], parts: { work: Map<string, DayItem[]>; updates: UpdateLine[]; feedback: Map<string, DayItem[]>; records: Map<string, DayItem[]>; review: Map<string, DayItem[]> }): DayDigest[] {
+export function digestDays(days: string[], parts: { work: Map<string, DayItem[]>; updates: UpdateLine[]; feedback: Map<string, DayItem[]>; records: Map<string, DayItem[]>; memos?: Map<string, DayItem[]>; review: Map<string, DayItem[]> }): DayDigest[] {
   return days.map((date) => {
     const work = parts.work.get(date) ?? []
     const updates: DayItem[] = parts.updates.filter((u) => u.date === date)
       .map((u) => ({ type: 'update', time: u.time, commit: u.commit, title: u.title, ...(u.pr !== undefined && { pr: u.pr }) }))
     const feedback = parts.feedback.get(date) ?? []
     const records = parts.records.get(date) ?? []
+    const memos = parts.memos?.get(date) ?? []
     const review = parts.review.get(date) ?? []
-    const items = [...work, ...updates, ...feedback, ...records, ...review].sort((a, b) => a.time.localeCompare(b.time))
-    return { date, counts: { work: work.length + updates.length, feedback: feedback.length, records: records.length, review: review.length }, items }
+    const items = [...work, ...updates, ...feedback, ...records, ...memos, ...review].sort((a, b) => a.time.localeCompare(b.time))
+    return { date, counts: { work: work.length + updates.length, feedback: feedback.length, records: records.length, memos: memos.length, review: review.length }, items }
   })
 }
