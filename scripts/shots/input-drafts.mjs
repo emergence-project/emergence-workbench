@@ -519,6 +519,10 @@ try {
   // 작업 현황에서 하위 대화의 허락에 바로 답하기 (12/1): 줄 아래 카드의 답은 그 대화의 카드와 같은 길(그 대화의 /answer, 그 물음 id)로 가고,
   // 카드가 그려지며 초점을 가져가지 않아 누르지 않은 키(Enter · 1)로는 답이 가지 않는다.
   // 예제 대화(허락 카드에서 멈춘 것)를 중앙의 하위 대화인 것처럼 작업 현황에 올린다: 중앙 상태와 대화 응답만 바꾸고, view를 고친 뒤 서버 알림을 흉내 내 다시 받게 한다
+  /** 가로챈 요청의 서버 응답과 몸. 페이지가 닫혀 응답이 버려졌으면 null */
+  async function fetched(route) {
+    try { const res = await route.fetch(); return { res, body: await res.json() } } catch { return null }
+  }
   async function boardPage(page) {
     const central = (await (await api.post('/api/agent-central/messages', { data: { text: '작업 현황 사례' } })).json()).chat.id
     await eventually(async () => (await (await api.get(`/api/agent-chats/${central}`)).json()).chat.state === 'idle', 'The sandbox central conversation did not finish')
@@ -541,8 +545,10 @@ try {
     })
     await page.route(`${base.origin}/api/agent-central`, async (route) => {
       if (route.request().method() !== 'GET') return route.fallback()
-      const res = await route.fetch()
-      const body = await res.json()
+      // 사례가 끝나 페이지를 닫는 사이에 온 요청은 응답이 이미 버려져 읽을 수 없다: 그 요청은 그냥 둔다 (12/1, 앞 사례들과 이어서 돌 때 멈췄다)
+      const got = await fetched(route)
+      if (!got) return
+      const { res, body } = got
       const kids = view.kids.map((k) => ({ id: k.id, rid, title: k.title, state: 'waiting', wait: 'ask', ask: { id: askOf(k), critical: '외부로 내보내기' }, archived: false, updated: new Date().toISOString() }))
       return route.fulfill({ response: res, json: { ...body, kids: [...body.kids, ...kids] } })
     })
@@ -550,8 +556,9 @@ try {
       const id = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop() ?? '')
       const k = view.kids.find((x) => x.id === id)
       if (route.request().method() !== 'GET' || (!k && !(id === central && view.own))) return route.fallback()
-      const res = await route.fetch()
-      const body = await res.json()
+      const got = await fetched(route)
+      if (!got) return
+      const { res, body } = got
       const items = k
         ? body.chat.items.map((x) => (x.kind === 'ask' && x.id === k.ask ? { ...x, id: askOf(k), ...(view.summary[k.id] && { summary: view.summary[k.id] }) } : x))
         : [...body.chat.items, view.own]
