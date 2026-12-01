@@ -45,6 +45,12 @@ export interface AgentPref { trust: AgentTrust; auto?: { read: boolean; run: boo
 /** 저절로 검토: off = 「Codex 검토」를 누를 때만 · edits = Claude가 파일을 고친 차례가 끝날 때마다 */
 export const REVIEW_MODES = ['off', 'edits'] as const
 export type ReviewMode = (typeof REVIEW_MODES)[number]
+/**
+ * 서버를 쓰는 맥의 권한 설정을 서버와 맞추나 (12/1 사용자 결정 「다르면 맞추자고 묻고, 통일을 권함」, 시안 E8eUvtr1hE7hxxUf9vXzQz 3절):
+ * on = 시작 권한 · 자동 허용 · 하는 일 · 자동 검토가 서버 값이고 여기서 고치면 서버에 적힘, off = 이 맥 값(이 맥에서 도는 대화에만), 없음 = 아직 묻지 않음
+ */
+export const SERVER_SYNCS = ['on', 'off'] as const
+export type ServerSync = (typeof SERVER_SYNCS)[number]
 
 export interface AgentSettings {
   instructions: InstructionMode
@@ -57,6 +63,8 @@ export interface AgentSettings {
   helper: number
   per: Record<AgentPrefKind, AgentPref>
   review: ReviewMode
+  /** 이 맥의 값 (서버로 보내지 않는다) */
+  sync?: ServerSync
 }
 
 /** Claude는 자동(11/30 사용자 "스레드 기본 처리 권한은 자동으로", 그 전에는 편집 자동 수락), Codex · Gemini는 수동 (계획은 Claude만). 자동 허용은 권한 이름의 기본값. 설정 › 에이전트에서 저장한 값은 그대로 둔다 */
@@ -85,6 +93,7 @@ export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): A
     helper: FEEDBACK_HELPERS.find((h) => h === src.helper) ?? base.helper ?? 0,
     per: normalizePrefs(src.per, base.per),
     review: has(REVIEW_MODES, src.review) ? src.review : base.review,
+    ...((v) => v && { sync: v })(has(SERVER_SYNCS, src.sync) ? src.sync : base.sync),
   }
 }
 

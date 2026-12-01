@@ -1380,5 +1380,9 @@
   "콘솔 로그인 어긋남": "Console sign-in mismatch",
   "계정 종류": "Account kind",
   "콘솔 한도 점": "Console limit dot",
-  "대화 비용": "Conversation cost"
+  "대화 비용": "Conversation cost",
+  "권한 서버": "Permissions server",
+  "서버와 맞추기 묻기": "Ask to match the server",
+  "서버와 맞춤": "Match the server",
+  "중앙 시작 권한": "Central starting permission"
 }

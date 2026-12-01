@@ -104,8 +104,10 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     if (!cfg) return local
     const server = serverName(cfg)
     try {
-      const got = await askServer(cfg, '/api/settings/agents', { lang }, relayFetch)
-      return { ...local, ...pickFeedback(normalizeAgentSettings(got, local)), place: { server } }
+      const got = normalizeAgentSettings(await askServer(cfg, '/api/settings/agents', { lang }, relayFetch), local)
+      const theirs = { per: got.per, review: got.review }
+      // 서버와 맞춘 맥(12/1)은 시작 권한 · 자동 허용 · 하는 일 · 자동 검토도 서버의 값을 보인다. 맞추지 않았으면 이 맥 값과 함께 서버 값(theirs)을 보낸다
+      return { ...local, ...pickFeedback(got), ...(local.sync === 'on' && theirs), place: { server, theirs } }
     } catch (e) {
       return { ...local, place: { server, error: unreachable(server, e) } }
     }
@@ -117,7 +119,8 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     const cfg = req.headers[DEVICE_KEY_HEADER] !== undefined ? null : remoteServer(opts)
     if (cfg) {
       const lang = langOf(req.headers['x-rw-lang'])
-      const { shared, rest } = splitFeedback(body)
+      // 서버와 맞춤(sync)은 이 맥의 값: 같은 요청에서 켜면(「이 맥 값을 서버에」) 함께 온 per · review를 서버로 보낸다
+      const { shared, rest } = splitFeedback(body, (body.sync ?? registry.agents.sync) === 'on')
       if (Object.keys(shared).length) {
         try { await askServer(cfg, '/api/settings/agents', { method: 'PUT', body: shared, lang }, relayFetch) } catch (e) { throw new WorkbenchError(e instanceof ServerRefused ? 409 : 503, unreachable(serverName(cfg), e)) } // 409 = 계약 번호가 달라 읽기만 (서버의 안내 그대로)
       }

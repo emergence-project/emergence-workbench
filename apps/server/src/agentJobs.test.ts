@@ -131,7 +131,7 @@ describe('대화 API: 백그라운드 일', () => {
   afterAll(async () => { release(); await app.close() })
 
   it('하위 에이전트의 허락은 그 줄에 「허락 기다림」과 카드로, 답하면 끝남과 결과 한 줄. 도는 명령은 ×로 그 일만 멈춘다', async () => {
-    const res = await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: 'sample-research', text: '분석해 줘' } })
+    const res = await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: 'sample-research', text: '분석해 줘', mode: 'edit' } })
     expect(res.statusCode, res.body).toBe(200)
     const id: string = res.json().chat.id
     await vi.waitFor(async () => expect((await get(id)).state).toBe('waiting'))
