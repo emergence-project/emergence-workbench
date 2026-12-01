@@ -287,6 +287,12 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     return { chat }
   })
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/feedback/answer', replies(C.FeedbackAnswered), async (req): Promise<C.FeedbackAnswered> => chats.feedbackAnswer(req.params.id, parseBody(C.FeedbackAnswerBody, req.body)))
+  // 앱 밖 에이전트(pnpm mcp)의 피드백 맡기 · 처리 기록 (12/1 사용자 결정 「자주 쓰는 피드백 일은 MCP 도구로」): 대화에 묶이지 않고 key와 맡는 이름(me)으로
+  app.post('/api/agent-feedback/take', replies(C.AgentFeedbackTaken), async (req): Promise<C.AgentFeedbackTaken> => {
+    const b = parseBody(C.AgentFeedbackTakeBody, req.body)
+    return chats.takeFeedback(b.key, b.me)
+  })
+  app.post('/api/agent-feedback/answer', replies(C.FeedbackAnswered), async (req): Promise<C.FeedbackAnswered> => chats.agentFeedbackAnswer(parseBody(C.AgentFeedbackAnswerBody, req.body)))
 
   registerAgentCentral(app, chats, ctx)
   registerChatOutside(app, chats, { sandbox: ctx.opts.sandbox })

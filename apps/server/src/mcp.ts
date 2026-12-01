@@ -49,6 +49,7 @@ export const instructionsFor = (plugins: readonly ServerPlugin[]): string => [
   PROOFREAD_INSTRUCTION,
   'Delegated tasks: rules with part: "tasks" (once) → list_tasks → read_task → report_task with kind proposal when end-condition is empty (then stop), or kind result when the work is done. While working, checkpoint_task at milestones (one line: what happened, where, next). A to-do, handoff or proposal of new work: add_task.',
   'When you finish a piece of work: add_journal with one or two sentences on what you did and the files you touched.',
+  'App feedback, when the user asks: feedback_turns → feedback_read with take: true → handle by docs/feedback/agent.md → feedback_answer.',
   ...plugins.flatMap((p) => (p.mcp ? [p.mcp.instructions] : [])),
   'Find a note: list_notes (status filter). Agent edits waiting for the user: list_edit_reviews.',
   'The user\'s turn (notes to review, task results to judge, agent edits) is for the user; never act on it for them.',

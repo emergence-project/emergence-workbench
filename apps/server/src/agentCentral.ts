@@ -20,6 +20,7 @@ import { endSummaryPrompt } from './agentPrompts.js'
 import { due, memoBlock, pack, readMemo, TIDY_SUMMARIES, writeMemo, type CentralMemoDeps } from './agentTidy.js'
 import { listAllFeedback } from './feedback.js'
 import { bundlesOf, keysOf } from './feedbackGroups.js'
+import { isLiveClaim, readClaims } from './feedbackClaims.js'
 import { ReviewChats } from './agentCentralReview.js'
 import { appRoom, APP_LIVE_CAP, APP_LIVE_MIN, FRESH_MS, memLine, readMemory, roomRule, type Mem, type Room } from './appMemory.js'
 import { t } from './i18n.js'
@@ -451,10 +452,11 @@ export class CentralChats extends ReviewChats {
   feedbackTurns(): CentralFeedback {
     const fb = this.deps.feedback
     if (!fb) return { items: [] }
+    const claims = readClaims(fb.dir) // by = 이번 차례에 맡은 이름: 앱 밖 에이전트가 자기 맡음을 알아보게 (12/1)
     const rows = listAllFeedback(fb.dir).filter((e) => agentTurns(e).length).map((e) => {
-      const since = lastTouched(e)
+      const since = lastTouched(e), claim = claims[e.key], by = isLiveClaim(claim, since) ? claim.machine : undefined
       const chat = [...this.chats.values()].find((c) => keysOf(c).includes(e.key) && handedAt(c) >= since)
-      return { e, row: { key: e.key, ...(e.kind && { kind: e.kind }), target: e.target, text: e.text.replace(/\s+/g, ' ').trim().slice(0, 300), reasons: agentTurnReasons(e), taken: !!fb.claims?.taken(e.key, since), ...(chat && { chat: chat.id }) } }
+      return { e, row: { key: e.key, ...(e.kind && { kind: e.kind }), target: e.target, text: e.text.replace(/\s+/g, ' ').trim().slice(0, 300), reasons: agentTurnReasons(e), taken: !!fb.claims?.taken(e.key, since), ...(by && { by }), ...(chat && { chat: chat.id }) } }
     })
     // 맡을 수 있는 것을 묶는다 (feedbackGroups.ts): 같은 group끼리 한 대화에
     const group = new Map(bundlesOf(rows.filter((r) => !r.row.taken && !r.row.chat).map((r) => r.e)).flatMap((b, i) => b.items.map((e) => [e.key, i + 1] as const)))

@@ -6,7 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { agentTurnReasons, agentTurns, localDate, localTime } from '@rw/core'
-import { APP_RID, type Chat, type FeedbackAnswerBody, type FeedbackAnswered } from '@rw/core/contract/agentChats'
+import { APP_RID, type AgentFeedbackAnswerBody, type AgentFeedbackTaken, type Chat, type FeedbackAnswerBody, type FeedbackAnswered } from '@rw/core/contract/agentChats'
 import { LIVE, handedAt, lastTouched, type Stored } from './agentChats.js'
 import { SharedChats } from './agentShare.js'
 import { feedbackAgainPrompt } from './agentPrompts.js'
@@ -15,6 +15,7 @@ import { dropMockups } from './feedbackMockups.js'
 import { bundlesOf, handOffPlan, keysOf } from './feedbackGroups.js'
 import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
+import { claimedElsewhere, readClaims, writeClaim } from './feedbackClaims.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -267,6 +268,62 @@ export class FeedbackChats extends SharedChats {
     fb.written?.()
     this.touch(c)
     return { key, ...(r.state && { state: r.state }), ...(b.verdict && { verdict: b.verdict }), ...(pictures && { pictures }), replies: r.replies }
+  }
+
+  /**
+   * 앱 밖 에이전트(pnpm mcp)가 피드백 하나를 맡는다 (12/1 사용자 결정 「자주 쓰는 피드백 일은 MCP 도구로」, MCP feedback_read take).
+   * 맡기 규칙은 pnpm agent:feedback --me와 같다(docs/feedback/agent.md 0절): 에이전트 차례인 항목만, 이번 차례에 다른 이름이 맡았거나
+   * 이 컴퓨터의 대화가 맡았으면 거절. 개인 저장소가 있으면 받고 적고 올린 뒤 남은 쪽이 맡고(claimFeedback), 없으면 이 컴퓨터의 handoff.yaml에만 적는다
+   */
+  async takeFeedback(key: string, me: string): Promise<AgentFeedbackTaken> {
+    const fb = this.deps.feedback
+    if (!fb) throw new WorkbenchError(400, t('피드백 폴더가 없습니다', 'There is no feedback folder'))
+    const e = listAllFeedback(fb.dir).find((x) => x.key === key)
+    if (!e) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
+    if (!agentTurns(e).length) throw new WorkbenchError(409, t('에이전트 차례가 아닌 피드백입니다', 'This feedback is not the agent\'s turn'))
+    const since = lastTouched(e)
+    const chat = [...this.chats.values()].find((c) => keysOf(c).includes(key) && handedAt(c) >= since)
+    if (chat) throw new WorkbenchError(409, t(`이 컴퓨터의 대화(「${chat.title}」)가 이 피드백을 맡았습니다`, `A conversation on this computer ("${chat.title}") handles this feedback`))
+    const other = claimedElsewhere(fb.dir, key, me, since)
+    if (other) throw new WorkbenchError(409, t(`다른 곳(${other})이 이 피드백을 맡았습니다`, `${other} has taken this feedback`))
+    let shared = false
+    if (fb.claims) {
+      if (!(await fb.claims.claim(key, since, me))) {
+        const by = claimedElsewhere(fb.dir, key, me, since)
+        throw new WorkbenchError(409, by ? t(`다른 곳(${by})이 먼저 맡았습니다`, `${by} took it first`) : t('맡음을 받거나 올리지 못했습니다. 잠시 뒤 다시 해 보세요', 'Could not pull or push the claim. Try again shortly'))
+      }
+      shared = true
+    } else writeClaim(fb.dir, key, me)
+    const c = readClaims(fb.dir)[key]
+    return { key, by: me, ...(c?.until && { until: c.until }), shared }
+  }
+
+  /**
+   * 앱 밖 에이전트의 처리 기록 (MCP feedback_answer, 대화에 묶이지 않은 입구). 적기 직전에 맡기를 한 번 더 한다(규약 0절 3):
+   * 다른 곳이 맡았거나 에이전트 차례가 아니면 아무것도 적지 않는다. 쓰는 일은 대화의 길과 같은 writeFeedbackAnswer (확인 전 중앙 글의 문지기 포함)
+   */
+  async agentFeedbackAnswer(b: AgentFeedbackAnswerBody): Promise<FeedbackAnswered> {
+    const fb = this.deps.feedback
+    if (!fb) throw new WorkbenchError(400, t('피드백 폴더가 없습니다', 'There is no feedback folder'))
+    await this.takeFeedback(b.key, b.me)
+    const e = listAllFeedback(fb.dir).find((x) => x.key === b.key)
+    if (!e) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
+    const held = unconfirmedAnswerError(e, b, Date.now())
+    if (held) throw new WorkbenchError(400, held)
+    const r = writeFeedbackAnswer(fb.dir, b.key, {
+      ...(b.state && { state: b.state }),
+      ...(b.note && { note: b.note }),
+      ...(b.understood && { understood: b.understood }),
+      ...(b.cause && { cause: b.cause }),
+      ...(b.clean && { clean: b.clean }),
+      ...(b.ask && { ask: b.ask }),
+      ...(b.miss && { miss: b.miss }),
+      ...(b.lesson && { lesson: b.lesson }),
+      ...(b.state === '반영' && b.pr && { commit: `#${b.pr}` }),
+      ...(b.replies && { replies: b.replies }),
+    }, b.me)
+    fb.written?.()
+    return { key: b.key, ...(r.state && { state: r.state }), replies: r.replies }
   }
 
   /** 처리를 적는다. 적지 못하면(깨진 처리 기록 파일 등) 방금 적은 판정을 되돌려, 한 호출이 전부 되거나 전부 안 되게 한다 (사이에 기다림이 없어 다른 쓰기가 끼지 않는다) */
