@@ -20,6 +20,7 @@ import { applyJob, askOnJob, endJobs } from './agentJobs.js'
 import { AgentChatsBase, type Answer, keptPlan, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, wireOf } from './agentChatsBase.js'
 import { limitLeft } from './agentMockupAsk.js'
 import { apiLimitNotice } from './agentApiLimit.js'
+import { anchorOf } from './agentAnchor.js'
 
 /** 차례 하나 돌리기와 끝난 뒤 처리 (agentChats.ts에서 나눔) */
 export abstract class AgentChatsRun extends AgentChatsBase {
@@ -203,6 +204,8 @@ export abstract class AgentChatsRun extends AgentChatsBase {
           : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place }),
         write: c.write,
         ...(app ? { appChat: c.id } : c.rid === CENTRAL_RID && { central: true }), ...(c.rid !== CENTRAL_RID && { chat: c.id }), env,
+        // 자동 요약 뒤 과제 · 결정을 다시 붙인다 (12/1 피드백 「하위 대화」). 중앙은 오래 이어 가는 대화라 첫 지시가 과제가 아니어서 뺀다
+        ...(c.rid !== CENTRAL_RID && { anchor: () => anchorOf(c.items) }),
         canUseTool,
         signal: abort.signal,
         inbox,

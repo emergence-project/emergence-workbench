@@ -26,6 +26,8 @@ export interface RunInput {
   appChat?: string; central?: boolean; chat?: string
   /** 에이전트 프로세스에 더할 환경 변수 (앱 고치기 대화: 화면 그림 포트 등) */
   env?: Record<string, string>
+  /** 자동 요약 뒤 맥락에 다시 붙일 과제 · 결정 (agentAnchor.ts). 요약이 끝날 때 불러 그때의 대화 파일에서 만든다. 없으면 붙이지 않는다 */
+  anchor?: () => string | undefined
   /**
    * 이어서 보낼 지시 (Claude Code처럼 차례가 끝나도 에이전트를 열어 둔다). 실행기는 첫 지시 뒤 여기서 오는 지시를 그대로 넘기고,
    * 닫히면(앱이 오래 쉬거나 설정이 바뀜) 하던 차례를 끝낸 뒤 끝난다. 읽지 않고 끝내는 실행기(예제 · 시험)면 남은 지시를 앱이 다음 실행에 넘긴다
