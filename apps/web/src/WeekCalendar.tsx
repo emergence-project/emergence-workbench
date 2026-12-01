@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
-import { googleApi, type GoogleEvent, type GoogleEvents } from './api'
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState, type MouseEvent } from 'react'
+import { dayDigests, googleApi, type GoogleEvent, type GoogleEvents } from './api'
 import { CALENDAR_HASH } from './CalendarFeedSettings'
+import { countsText, DayList } from './DayList'
 import { isoDay, monthDay } from './format'
 import { MarkIcon } from './marks'
-import { briefing, markOf, WEEK_DAYS, weekStartOf, type DayGroup, type Deadline } from './homeData'
+import { briefing, WEEK_DAYS, weekStartOf, type DayGroup, type Deadline } from './homeData'
+import { qk } from './queries'
 import { go } from './router'
 import { t } from './i18n'
 
@@ -15,12 +18,10 @@ export function gcalDay(events: GoogleEvent[], iso: string, weekFirst: string): 
   return events.filter((e) => e.date <= iso && iso <= e.endDate).map((e) => ({ e, cont: iso !== (e.date < weekFirst ? weekFirst : e.date) }))
 }
 
-/** 한 칸에서 연구마다 보여 줄 기록 수 */
-const SHOWN = 3
-
 /**
- * 홈의 "한 일 달력": 한 주(일요일–토요일)를 일곱 칸으로. 오늘까지는 한 일(완료·메모·상태·블록 수정)을 연구별로,
- * 앞으로의 날에는 할 일 마감만 보여 준다. "브리핑 복사"는 이 주의 한 일을 글로 복사한다.
+ * 홈의 "한 일 달력": 한 주(일요일–토요일)를 일곱 칸으로. 칸에는 일정(구글 일정 · 앞으로의 날의 할 일 마감)과 그날의 수
+ * (한 일 · 피드백 · 기록 · 다시 볼 것, 0인 종류는 적지 않음)만 무채색으로 두고, 칸을 누르면 달력 아래에 그날의 목록(DayList)이 나온다
+ * (12/1 사용자 결정 「홈 한 일 달력에 모아 보기」, 누른 날은 선택 표시, 다시 누르면 접힘, 처음에는 오늘). "브리핑 복사"는 이 주의 한 일을 글로 복사한다.
  * 달력은 앱 자기 일정(한 일 · 마감)이 기본이고, 계정 › 구글 캘린더에 iCal 주소를 넣은 사람에게만 그 일정(읽기만)을 날마다 맨 위에 무채색으로 겹쳐 보인다 (11/30).
  */
 export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopied }: {
@@ -30,7 +31,10 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
   const [start, setStart] = useState(() => weekStartOf(now))
   const today = isoDay(now)
   const days = Array.from({ length: 7 }, (_, i) => isoDay(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)))
-  const shift = (n: number) => setStart(new Date(start.getFullYear(), start.getMonth(), start.getDate() + n * 7))
+  // 목록을 펼친 날: 처음에는 오늘, 같은 날을 다시 누르면 접힌다. 주를 옮기면 접는다 (이번 주로 오면 오늘)
+  const [picked, setPicked] = useState<string | null>(today)
+  const shift = (n: number) => { setStart(new Date(start.getFullYear(), start.getMonth(), start.getDate() + n * 7)); setPicked(null) }
+  const pick = (iso: string) => setPicked((p) => (p === iso ? null : iso))
   const dueOn = (iso: string) => deadlines.filter((d) => d.due === iso)
   // 겹쳐 볼 달력 일정 (iCal 주소, 11/30). 받기 전 · 받지 못함은 undefined: 달력 아래에 아무것도 보이지 않는다
   const [gcal, setGcal] = useState<GoogleEvents | undefined>(undefined)
@@ -40,6 +44,12 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
     googleApi.events(from, to).then((r) => { if (live) setGcal(r) }, () => { if (live) setGcal(undefined) })
     return () => { live = false }
   }, [from, to])
+  // 날짜별 수와 목록은 서버가 이 주만 센다 (routes/days.ts). 받기 전 · 받지 못함은 수 없이
+  const digests = useQuery({ queryKey: qk.daysOf(from, rids), queryFn: () => dayDigests(from, to, rids) }).data?.days
+  const digestOf = (iso: string) => digests?.find((d) => d.date === iso)
+  const pickedDay = picked ? digestOf(picked) : undefined
+  // 칸의 빈 곳이나 수를 눌러도 고른다 (안의 일정 링크 · 마감은 제 자리로 간다)
+  const onCell = (iso: string) => (e: MouseEvent) => { if (e.target instanceof Element && e.target.closest('a, button')) return; pick(iso) }
   const gcalOn = (iso: string) => gcalDay(gcal?.events ?? [], iso, days[0]!)
   const done = days.filter((d) => d <= today)
   const copy = () => {
@@ -55,7 +65,7 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
         <span className="muted today-sub">{monthDay(days[0]!)} – {monthDay(days[6]!)}</span>
         <span className="sp" />
         <button className="icon-btn" aria-label={t('지난주', 'Last week')} onClick={() => shift(-1)}>‹</button>
-        <button className="a" onClick={() => setStart(weekStartOf(now))}>{t('이번 주', 'This week')}</button>
+        <button className="a" onClick={() => { setStart(weekStartOf(now)); setPicked(today) }}>{t('이번 주', 'This week')}</button>
         <button className="icon-btn" aria-label={t('다음 주', 'Next week')} onClick={() => shift(1)}>›</button>
         <a className={`btn${deadlines.length ? '' : ' disabled'}`} data-ui="마감 내보내기" aria-disabled={!deadlines.length} download
           href={deadlines.length ? `/api/deadlines.ics?rids=${rids.map(encodeURIComponent).join(',')}` : undefined}
@@ -65,12 +75,11 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
       </div>
       <div className="week-grid" data-ui="주 칸">
         {days.map((iso, i) => {
-          const groups = iso <= today ? byDay.get(iso) ?? [] : []
           const dues = iso >= today ? dueOn(iso) : []
-          const count = groups.reduce((n, g) => n + g.events.length, 0)
+          const counts = digestOf(iso)?.counts
           return (
-            <div key={iso} className={`week-day${iso === today ? ' is-today' : ''}${iso > today ? ' future' : ''}`} data-ui="하루">
-              <div className="week-dh"><b>{WEEK_DAYS[i]}</b><span>{monthDay(iso)}</span>{count > 0 && <span className="cnt">{count}</span>}</div>
+            <div key={iso} className={`week-day${iso === today ? ' is-today' : ''}${iso > today ? ' future' : ''}${picked === iso ? ' on' : ''}`} data-ui="하루" onClick={onCell(iso)}>
+              <button className="week-dh" aria-pressed={picked === iso} onClick={() => pick(iso)} title={t('이날의 목록 보기', "Show this day's list")}><b>{WEEK_DAYS[i]}</b><span>{monthDay(iso)}</span></button>
               <div className="week-db">
                 {gcalOn(iso).map(({ e, cont }) => {
                   const body = cont
@@ -82,20 +91,13 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
                     ? <a key={e.id} className={`week-gcal${cont ? ' cont' : ''}`} data-ui="구글 일정" href={e.link} target="_blank" rel="noreferrer" title={tip}>{body}</a>
                     : <span key={e.id} className={`week-gcal${cont ? ' cont' : ''}`} data-ui="구글 일정" title={tip}>{body}</span>
                 })}
-                {groups.map((g) => (
-                  <button key={g.rid} className={`week-chip c${g.color}`} onClick={() => go({ page: 'log', rid: g.rid })}
-                    title={`${g.title}\n${g.events.map((e) => `${e.time} ${markOf(e.kind)} ${e.text}`).join('\n')}`}>
-                    <span className="week-rt">{g.title}</span>
-                    {g.events.slice(0, SHOWN).map((e) => <span key={e.key} className={`week-ev ev-${e.kind}`}><MarkIcon k={e.kind} />{e.text}</span>)}
-                    {g.events.length > SHOWN && <span className="muted week-more">{t(`외 ${g.events.length - SHOWN}개`, `+${g.events.length - SHOWN} more`)}</span>}
-                  </button>
-                ))}
                 {dues.map((d) => (
                   <button key={d.key} className={`week-chip is-due c${d.color}`} onClick={() => go({ page: 'log', rid: d.rid })} title={`${d.title} · ${t('마감', 'Due')} ${d.due}`}>
                     <span className="week-rt">{d.title}</span>
                     <span className="week-ev ev-due"><MarkIcon k="due" />{d.text}</span>
                   </button>
                 ))}
+                {counts && countsText(counts) && <span className="week-counts" data-ui="그날 수">{countsText(counts)}</span>}
               </div>
             </div>
           )
@@ -108,6 +110,7 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
           // 예전에 구글 계정 연결로 캘린더를 보던 사람: 이제는 주소를 넣어야 보인다
           ? <span className="week-gnote" data-ui="캘린더 연결 바뀜">{t('구글 캘린더는 이제 비공개 주소로 봅니다', 'Google Calendar now uses a secret address')} · <a href={CALENDAR_HASH}>{t('주소 추가', 'Add address')}</a></span>
           : <span className="week-gnote"><a href={CALENDAR_HASH}>{t('구글 캘린더 연결', 'Connect Google Calendar')}</a></span>)}</div>
+      {pickedDay && <DayList day={pickedDay} weekday={WEEK_DAYS[days.indexOf(pickedDay.date)] ?? ''} />}
     </section>
   )
 }

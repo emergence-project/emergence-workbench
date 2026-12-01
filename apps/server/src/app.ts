@@ -30,6 +30,7 @@ import { registerCentralTidy } from './routes/centralTidy.js'
 import { registerSetup } from './routes/setup.js'
 import { noteAgentCall } from './agentSeen.js'
 import { registerFeedback } from './routes/feedback.js'
+import { listAllFeedback } from './feedback.js'
 import { registerAbout } from './routes/about.js'
 import { registerRules } from './routes/rules.js'
 import { registerPlugins } from './routes/plugins.js'
@@ -53,6 +54,7 @@ import { registerRecordArchive } from './routes/recordArchive.js'
 import { registerDevices } from './routes/devices.js'
 import { registerGoogle } from './routes/google.js'
 import { registerDeadlines } from './routes/deadlines.js'
+import { registerDays } from './routes/days.js'
 import { registerTopics } from './routes/topics.js'
 import { registerBackup } from './routes/backup.js'
 import { registerLatexSetup } from './routes/latexSetup.js'
@@ -406,6 +408,9 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerApiIndex(app, ctx) // 맨 앞: 뒤에 등록되는 경로를 모아 GET /api로 보여 준다
   registerResearches(app, ctx)
   registerDeadlines(app, ctx)
+  // 홈 한 일 달력의 날짜별 모아 보기 (12/1): 피드백은 이음매인 여기서 읽어 넘긴다
+  const feedbackDir = opts.feedbackDir
+  registerDays(app, ctx, feedbackDir ? () => listAllFeedback(feedbackDir) : undefined)
   registerSettings(app, ctx)
   registerAppFolders(app, ctx)
   registerAppVersion(app, ctx)
