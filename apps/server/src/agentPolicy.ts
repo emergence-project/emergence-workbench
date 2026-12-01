@@ -422,8 +422,10 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
 function judgeCommand(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
   return loopbackFirst(ctx, cmd, summary, (c) => readFully(ctx, c, summary, commandCore(ctx, c, summary)))
 }
+/** 방금 쓴 임시 파일을 치우는 rm 을 빼고 볼지 (chat-cleanup.ts): 읽기 전용 대화에서는 빼지 않는다. 빼면 줄이 「실행」이 되어 편집 · 삭제 막기를 지나간다 (12/1 검토) */
+const fresh = (ctx: PolicyCtx) => (ctx.write === 'read' ? {} : { exists })
 function commandCore(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
-  const does = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: placer([ctx.repo, ...ctx.readable]), slashes: true, exists })
+  const does = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: placer([ctx.repo, ...ctx.readable]), slashes: true, ...fresh(ctx) })
   const auto = ctx.auto?.() ?? autoOf({ write: ctx.write, mode: ctx.mode })
   const what = clip(cmd, 80)
   const gated = ctx.mode === 'plan' && !ctx.planOk
@@ -497,7 +499,7 @@ function autoCore(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAut
   const secret = touchesSecret(bare)
   const secretAsk: Verdict = { kind: 'ask', summary, key: `secret:${cmd}`, label: t(`비밀 · ${what}`, `Secret · ${what}`), once: true }
   if (secret && touchesSecret(summary)) return secretAsk
-  const anywhere = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true, exists })
+  const anywhere = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true, ...fresh(ctx) })
   if (anywhere === 'delete') return once('delete', t('삭제', 'Delete'))
   const crit = commandCritical(bare)
   if (crit) return once('outside', t(crit.ko, crit.en), crit.key)

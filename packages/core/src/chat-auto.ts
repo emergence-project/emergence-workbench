@@ -151,7 +151,7 @@ export function commandKind(cmd0: string, o: Where, depth = 0): ChatKind {
   // cat 은 본문을 자료로 받는다(받는 줄에 | 가 있으면 본문이 다른 프로그램으로 가므로 빼지 않는다). python 은 코드로 받는다: 셸 글로 읽지 않고
   // 폴더 밖을 가리키는 글만 본다(codeTouchesOutside). 그 밖의 프로그램(sh · bash · tee · 묶음 …)과 확실하지 않은 꼴은 전처럼 본문도 읽는다.
   // 쓴 파일을 뒤에서 돌리는 것(cat > x.sh <<E … ; sh x.sh)은 쓰기 도구로 쓰고 돌리는 것과 같다: 파일의 내용은 여기서 보지 않는다
-  // 같은 줄이 새로 만든 파일만 치우는 rm 은 빼고 본다 (12/1, chat-cleanup.ts). exists(실제 파일)를 아는 서버만 준다
+  // 방금 쓴 임시 파일을 치우는 한 꼴의 줄에서만 그 rm 을 빼고 본다 (12/1, chat-cleanup.ts). exists(실제 파일)는 서버가, 고칠 수 있는 대화에만 준다
   let cmd = (depth === 0 && o.exists ? ownCleanupRemoved(cmd0, { cwd: o.cwd, exists: o.exists }) : null) ?? cmd0
   let code: ChatKind = 'read'
   for (let n = 0; depth === 0 && n < 20; n++) {
