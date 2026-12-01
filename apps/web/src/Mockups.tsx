@@ -1,6 +1,5 @@
 import { useQueries, useQueryClient } from '@tanstack/react-query'
-import { SendArea } from './SendArea'
-import { onListKey } from './listInput'
+import { ListArea } from './ListArea'
 import { useState } from 'react'
 import { agentChatsApi, mockupUrl } from './api'
 import { PictureGallery, type GalleryPicture } from './PictureGallery'
@@ -94,8 +93,7 @@ function MockupSay({ chat, name }: { chat: string; name: string }) {
   return (
     // 에이전트에게 보내는 입력란은 크든 작든 한 모양: 둥근 상자 안 글칸과 오른쪽 아래 둥근 ↑ 보내기 (11/29 사용자 결정)
     <div className="ac-composer ac-composer-sm fbp-mockup-decide" data-ui="시안 지시">
-      <div className="ac-input"><SendArea rows={2} value={text} placeholder={t('이 시안에서 고칠 것을 에이전트에게 말하세요', 'Tell the agent what to change in this mockup')} onChange={(ev) => setText(ev.target.value)}
-        onKeyDown={(ev) => onListKey(ev, setText)} onSend={send} /></div>
+      <div className="ac-input"><ListArea rows={2} value={text} placeholder={t('이 시안에서 고칠 것을 에이전트에게 말하세요', 'Tell the agent what to change in this mockup')} onText={setText} onSend={send} /></div>
       <div className="fbp-mockup-decide-row">
         {error && <span className="error-text">{error}</span>}
         <button type="button" className="ac-send" data-ui="시안 지시 보내기" disabled={busy || !text.trim()} data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} onClick={send}>{Icon.up}</button>

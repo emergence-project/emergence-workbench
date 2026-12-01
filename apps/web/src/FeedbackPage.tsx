@@ -1,11 +1,10 @@
 import { isCentralAsk, syncEveryLabel } from '@rw/core'
-import { SendArea } from './SendArea'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { api, FEEDBACK_EVENT, records, type FeedbackItem, type FeedbackPickableKind, type FeedbackState } from './api'
 import { uiShown } from './uiNames'
 import { Icon } from './icons'
 import { MemoText } from './memo'
-import { onListKey } from './listInput'
+import { ListArea } from './ListArea'
 import { ClaimLine, Compose, resultToApprove } from './FeedbackAnswer'
 import { askConfirm } from './askText'
 import { FeedbackFocus, FocusMissing, useFeedbackFocus, useFocusOpen, useIsFocus } from './feedbackFocus'
@@ -383,8 +382,8 @@ export function FeedbackText({ e, locked, bubble, onChanged }: { e: Pick<Feedbac
   }
   return (
     <div className="fbp-text">
-      <SendArea className="fbp-input" autoFocus value={draft} onChange={(ev) => setDraft(ev.target.value)} onSend={() => { if (draft.trim()) save(draft) }}
-        onKeyDown={(ev) => { if (ev.key === 'Escape') cancel(); else onListKey(ev, setDraft) }} />
+      <ListArea className="fbp-input" autoFocus value={draft} onText={setDraft} onSend={() => { if (draft.trim()) save(draft) }}
+        onKeyDown={(ev) => { if (ev.key === 'Escape') cancel() }} />
       <span className="fbp-edit on">
         <span className="segmented small fbp-kind" role="radiogroup" aria-label={t('유형', 'Type')} data-ui="피드백 유형 고르기">
           {PICKABLE.map((k) => <button key={k} type="button" role="radio" className={kind === k ? 'on' : ''} aria-checked={kind === k} onClick={() => setKind(k)}>{kindName(k)}</button>)}

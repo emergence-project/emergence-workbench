@@ -11,7 +11,7 @@ import { MemoText } from './memo'
 import { RepoPathContext } from './repoPaths'
 import { Icon } from './icons'
 import { askConfirm } from './askText'
-import { onListKey } from './listInput'
+import { ListArea } from './ListArea'
 import { go } from './router'
 import { filterByStatus, filterRecords, isTalkKind, isUserTurnRecord, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
 import { kindLabel, stateLabel } from './recordLabels'
@@ -221,8 +221,7 @@ export function RecordRow({ c, active, lead = false, hash, busy, asking: asking_
       {c.quote && <blockquote className="record-quote" style={c.color ? { borderColor: `var(--paint-${c.color})` } : undefined}>{c.quote}</blockquote>}
       {edit ? <SendBox className="record-edit" onSend={() => void save()} onKeyDown={(e) => { if (e.key === 'Escape') setEdit(null) }}>
         {conflict && <div className="record-conflict" role="alert"><p>{t('다른 곳에서 글을 고쳤습니다. 새 글을 확인한 뒤 적던 글로 저장할 수 있습니다.', 'The text was edited elsewhere. Review the new text, then you can save yours.')}</p><MemoText text={c.body} /><button className="btn sm" disabled={busy} onClick={() => setEdit({ ...edit, original: c.body, hash })}>{t('새 글 확인함', 'Reviewed new text')}</button></div>}
-        <textarea autoFocus aria-label={t('기록 수정', 'Edit record')} rows={3} value={edit.text} disabled={busy} onChange={(e) => setEdit({ ...edit, text: e.target.value })}
-          onKeyDown={(e) => onListKey(e, (text) => setEdit({ ...edit, text }))} />
+        <ListArea autoFocus aria-label={t('기록 수정', 'Edit record')} rows={3} value={edit.text} disabled={busy} onText={(text) => setEdit({ ...edit, text })} />
         <div className="record-edit-actions">
           {kindEditable && <div className="segmented small" role="group" aria-label={t('기록 종류', 'Record kind')} data-ui="기록 종류 바꾸기">{editKinds(kind).map((k) => <button key={k} type="button" className={editKind === k ? 'on' : ''} aria-pressed={editKind === k} disabled={busy} onClick={() => setEditKind(k)}>{kindLabel(k)}</button>)}</div>}
           <span className="sp" />
@@ -335,8 +334,7 @@ function TodoTalk({ records, busy, actions, onSend, onCancel }: { records: Comme
     </ul>}
     {waiting ? <p className="fbp-say-wait muted">{t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer')}</p>
       : <div className="ac-composer ac-composer-sm fbp-compose record-reply" data-ui="할 일 입력란">
-        <div className="ac-input"><textarea rows={2} value={text} disabled={busy} aria-label={label} placeholder={label} autoFocus={!records.length}
-          onChange={(e) => setText(e.target.value)} onKeyDown={(e) => onListKey(e, setText)} /></div>
+        <div className="ac-input"><ListArea rows={2} value={text} disabled={busy} aria-label={label} placeholder={label} autoFocus={!records.length} onText={setText} /></div>
         <div className="fbp-compose-row"><span className="sp" />
           {onCancel && <button className="btn sm" disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</button>}
           {/* 지시 버튼은 뺐다 (11/21 안 A): 맡길 일은 에이전트 입력란에서. 예전에 이은 지시는 위 대화에 그대로 보인다 */}
@@ -403,8 +401,7 @@ function RecordReply({ keep, busy, asked, onReply, onCancel }: { keep: string; b
   const sendKey = useCmdEnter(() => void send())
   const label = asked ? t('에이전트에게 답하기', 'Answer the agent') : t('이어서 묻거나 덧붙이기', 'Ask more or add to it')
   return <div className="ac-composer ac-composer-sm fbp-compose record-reply" data-ui="이어 쓰기" onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd}>
-    <div className="ac-input"><textarea rows={2} value={text} disabled={busy} aria-label={label} placeholder={label}
-      onChange={(e) => setText(e.target.value)} onKeyDown={(e) => onListKey(e, setText)} /></div>
+    <div className="ac-input"><ListArea rows={2} value={text} disabled={busy} aria-label={label} placeholder={label} onText={setText} /></div>
     <div className="fbp-compose-row"><span className="sp" />{onCancel && <button className="btn sm" disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</button>}<button className="btn primary sm" data-tip={t('답하기 (⌘↵)', 'Reply (⌘↵)')} disabled={busy || !text.trim()} onClick={() => void send()}>{t('답하기', 'Reply')}</button></div>
   </div>
 }

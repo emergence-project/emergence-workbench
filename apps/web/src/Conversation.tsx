@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { t } from './i18n'
 import { Icon } from './icons'
-import { onListKey } from './listInput'
-import { SendArea } from './SendArea'
+import { ListArea } from './ListArea'
 
 /**
  * 주고받은 기록의 글 하나와 아래 입력란 (10/14): 피드백 화면과 고침 검토의 바뀐 곳에서 묻기가 함께 쓴다.
@@ -47,15 +46,13 @@ export function ComposeBox({ value, onChange, placeholder, error, waiting, lead,
     el.style.height = `${el.scrollHeight}px`
   }, [value])
   if (waiting) return <div className="ac-composer ac-composer-sm fbp-compose" data-ui="코멘트 입력란"><span className="muted">{waiting}</span></div>
-  const field = { ref, rows: 2, value, placeholder, 'aria-label': placeholder, onChange: (ev: { target: { value: string } }) => onChange(ev.target.value) }
+  const field = { ref, rows: 2, value, placeholder, 'aria-label': placeholder, onText: onChange }
   return (
     <div className="fbp-compose-wrap">
       {lead}
       <div className="ac-composer ac-composer-sm fbp-compose" data-ui="코멘트 입력란">
         <div className="ac-input">
-          {send
-            ? <SendArea {...field} onKeyDown={(ev) => onListKey(ev, onChange)} onSend={() => { if (!send.disabled) send.onSend() }} />
-            : <textarea {...field} onKeyDown={(ev) => onListKey(ev, onChange)} />}
+          <ListArea {...field} onSend={send ? () => { if (!send.disabled) send.onSend() } : undefined} />
         </div>
         {send && (
           <div className="fbp-compose-row" data-ui="승인·반려">

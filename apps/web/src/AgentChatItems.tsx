@@ -25,6 +25,7 @@ import { contextName, tokensName } from './agentTokens'
 import { UsageCard } from './AgentUsageCard'
 import { ChatBasic } from './AgentChatInfo'
 import { errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions } from './AgentChatParts'
+import { ListArea } from './ListArea'
 
 // ---------- 대화 줄들 ----------
 // 생각 · 도구 묶음은 대화에 「과정 n」 한 줄로 접어 두고, 누르면 그 자리에서 펼친다 (WorkLog.tsx, 11/20)
@@ -64,7 +65,7 @@ function Choices({ choices, say, busy }: { choices: Choice[]; say?: { label: str
         <div className="ac-say-box" onCompositionEnd={sayKey.onCompositionEnd} onKeyDown={(e) => { // 칸 전체에서: 단추로 옮겨 간 뒤에도 (11/19 피드백 09:04). 한글을 친 직후의 ⌘↵는 조합이 끝난 뒤에 보낸다
           if (!sayKey.onKeyDown(e) && !e.nativeEvent.isComposing && e.key === 'Escape') { e.preventDefault(); setSaying(false) }
         }}>
-          <textarea rows={2} autoFocus value={note} placeholder={say.placeholder} aria-label={say.placeholder} onChange={(e) => setNote(e.target.value)} />
+          <ListArea rows={2} autoFocus value={note} placeholder={say.placeholder} aria-label={say.placeholder} onText={setNote} />
           <div className="ac-card-row"><span className="sp" /><button className="btn sm" onClick={() => setSaying(false)}>{t('취소', 'Cancel')}</button><button className="btn primary sm" data-ui="다르게 말하기 보내기" disabled={busy} onClick={() => say.send(note.trim())}>{t('보내기', 'Send')}</button></div>
         </div>
       )}

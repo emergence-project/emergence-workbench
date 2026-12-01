@@ -3,7 +3,7 @@ import { ConflictError, LIMITS, notesApi, TOPIC_COLORS, type Topic, type TopicCo
 import { charCount } from './cardParts'
 import { CardEditDialog } from './CardEditDialog'
 import { CardImageField, CardImagePicker } from './CardImagePicker'
-import { onListKey } from './listInput'
+import { ListArea } from './ListArea'
 import { noteKindLabel } from './noteKinds'
 import { TopicCardView } from './TopicCardView'
 import { eulReul, t } from './i18n'
@@ -116,8 +116,8 @@ export function TopicEditDialog({ rid, topic, hash, pc, project, onClose, onSave
       </label>
       <label className="td-f grow">
         <span className="td-lab"><span>{t('설명', 'Description')}</span><span className={`td-n${n.description > LIMITS.cardDescription ? ' over' : ''}`}>{n.description} / {LIMITS.cardDescription}</span></span>
-        <textarea className="td-in td-ta" rows={4} value={description} placeholder={t('예: 두 상태를 합치는 보조정리\n- 줄 앞에 "- "를 쓰면 글머리표 목록\n카드에는 앞 세 줄이 보입니다', 'Example: A lemma that merges two states\n- Start a line with "- " for a bulleted list\nThe card shows the first three lines')}
-          onChange={(e) => setDescription(e.target.value)} onKeyDown={(e) => { onListKey(e, setDescription) }} data-ui="주제 설명" />
+        <ListArea className="td-in td-ta" rows={4} value={description} placeholder={t('예: 두 상태를 합치는 보조정리\n- 줄 앞에 "- "를 쓰면 글머리표 목록\n카드에는 앞 세 줄이 보입니다', 'Example: A lemma that merges two states\n- Start a line with "- " for a bulleted list\nThe card shows the first three lines')}
+          onText={setDescription} data-ui="주제 설명" />
       </label>
       {error && <p className="td-err" role="alert">{error}</p>}
     </CardEditDialog>

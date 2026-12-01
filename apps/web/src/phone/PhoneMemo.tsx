@@ -8,6 +8,7 @@ import { qk } from '../queries'
 import type { Route } from '../router'
 import { recordWrites } from '../useRecordActions'
 import { Sheet } from './Sheet'
+import { ListArea } from '../ListArea'
 
 const KINDS = ['메모', '할 일', '질문'] as const
 type Kind = typeof KINDS[number]
@@ -65,7 +66,7 @@ function MemoSheet({ start, onClose }: { start?: string; onClose(): void }) {
       <div className="segmented ph-seg" role="radiogroup" aria-label={t('종류', 'Kind')}>
         {KINDS.map((k) => <button key={k} role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{KIND_NAME[k]()}</button>)}
       </div>
-      <textarea className="fbp-input ph-memo-text" rows={5} autoFocus value={text} onChange={(e) => setText(e.target.value)}
+      <ListArea className="fbp-input ph-memo-text" rows={5} autoFocus value={text} onText={setText}
         placeholder={kind === '질문' ? t('에이전트에게 물을 것', 'What to ask the agent') : kind === '할 일' ? t('할 일', 'To-do') : t('메모', 'Memo')} aria-label={KIND_NAME[kind]()} />
       <button className="btn primary ph-memo-save" disabled={busy || !project || !text.trim()} onClick={() => void save()}>{t('저장', 'Save')}</button>
     </Sheet>

@@ -6,6 +6,7 @@ import { agentChatsApi } from './api'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
+import { ListArea } from './ListArea'
 
 /** 서버의 한도 (agentCentral.ts MEMO_MAX) */
 const MEMO_MAX = 4000
@@ -33,7 +34,7 @@ export function CentralMemoSettings({ onSaved }: { onSaved(m: string): void }) {
             <button className="icon-btn" data-tip={t('메모 수정', 'Edit memo')} aria-label={t('메모 수정', 'Edit memo')} onClick={() => setText(m.text)}>{Icon.pencil}</button>
           </div>
           : <div className="ac-memo-edit">
-            <textarea className="input ac-memo-input" autoFocus rows={Math.min(14, Math.max(4, text.split('\n').length + 1))} maxLength={MEMO_MAX} value={text} aria-label={t('중앙 메모', 'Central memo')} placeholder={t('예: 그림 설명은 「전」 「후」로 쓴다', 'e.g. Captions use Before and After')} onChange={(e) => setText(e.target.value)} />
+            <ListArea className="input ac-memo-input" autoFocus rows={Math.min(14, Math.max(4, text.split('\n').length + 1))} maxLength={MEMO_MAX} value={text} aria-label={t('중앙 메모', 'Central memo')} placeholder={t('예: 그림 설명은 「전」 「후」로 쓴다', 'e.g. Captions use Before and After')} onText={setText} />
             <div className="setup-acts">
               {save.error && <span className="error-text">{save.error.message}</span>}
               <button className="btn" onClick={() => setText(null)}>{t('취소', 'Cancel')}</button>

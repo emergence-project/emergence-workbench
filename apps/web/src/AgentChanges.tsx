@@ -5,6 +5,7 @@ import { t } from './i18n'
 import { qk } from './queries'
 import { Delta, reviewOf } from './AgentChats'
 import { useUnsent } from './unsent'
+import { ListArea } from './ListArea'
 
 type Edit = Extract<ChatItem, { kind: 'edit' }>
 
@@ -92,8 +93,8 @@ export function Changes({ chat, onSaved }: { chat: Chat; onSaved(m: string): voi
                     {p.new && <div className="ac-diff-new"><span aria-hidden>+ </span>{p.new}</div>}
                   </button>
                   {notes[k]?.trim() && open !== k && <div className="ac-diff-note"><b>{t('나', 'Me')}</b> · {notes[k]}</div>}
-                  {open === k && <textarea className="ac-diff-input" rows={2} autoFocus value={notes[k] ?? ''} placeholder={t('이 고침에 코멘트', 'Comment on this change')} aria-label={t('코멘트', 'Comment')}
-                    onChange={(ev) => setNotes({ ...notes, [k]: ev.target.value })}
+                  {open === k && <ListArea className="ac-diff-input" rows={2} autoFocus value={notes[k] ?? ''} placeholder={t('이 고침에 코멘트', 'Comment on this change')} aria-label={t('코멘트', 'Comment')}
+                    onText={(v) => setNotes({ ...notes, [k]: v })}
                     onKeyDown={(ev) => { if (ev.key === 'Escape') { ev.preventDefault(); setOpen(null) } }} />}
                 </div>
               )

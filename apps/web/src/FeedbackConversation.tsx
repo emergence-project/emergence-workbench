@@ -1,9 +1,8 @@
-import { SendArea } from './SendArea'
 import { createContext, useContext, useState } from 'react'
 import { api, type FeedbackItem } from './api'
 import { Icon } from './icons'
 import { LinkText, MemoText } from './memo'
-import { onListKey } from './listInput'
+import { ListArea } from './ListArea'
 import { SayCard } from './Conversation'
 import { ApproveButton, resultToApprove } from './FeedbackAnswer'
 import { BeforeAfter, FeedbackMockups, HandlingPictures } from './FeedbackViewer'
@@ -134,8 +133,8 @@ function Say({ e, s, n, latestHandling, locked, undo }: { e: FeedbackItem; s: Th
       {editing
         ? (
           <div className="fbp-text">
-            <SendArea className="fbp-input" autoFocus value={draft} onChange={(ev) => setDraft(ev.target.value)} onSend={save}
-              onKeyDown={(ev) => { if (ev.key === 'Escape') setEditing(false); else onListKey(ev, setDraft) }} />
+            <ListArea className="fbp-input" autoFocus value={draft} onText={setDraft} onSend={save}
+              onKeyDown={(ev) => { if (ev.key === 'Escape') setEditing(false) }} />
             <span className="fbp-edit on">
               <button className="btn" onClick={() => setEditing(false)}>{t('취소', 'Cancel')}</button>
               <button className="btn primary tip-end" disabled={!draft.trim()} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={save}>{t('저장', 'Save')}</button>

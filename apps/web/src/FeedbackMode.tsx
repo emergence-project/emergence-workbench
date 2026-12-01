@@ -8,7 +8,7 @@ import { elementAttach, PickHighlight, PickSendMenu, usePickElement, type Picked
 import { sendToAgent } from './ChatChips'
 import { FeedbackText } from './FeedbackPage'
 import { go, parseRoute } from './router'
-import { onListKey } from './listInput'
+import { ListArea } from './ListArea'
 import { SendBox } from './SendArea'
 import { MemoText } from './memo'
 import { hasFeedbackList } from './feedbackFormat'
@@ -181,8 +181,8 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
           onSend={() => { if (kind && text.trim() && !busy) void save(kind) }}>
           <div className="fb-pop-head"><div className="fb-target">{targetName(pending.path)}</div><button className="icon-btn" data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={() => setPending(null)}>{Icon.x}</button></div>
           {pending.snippet && <div className="fb-snippet">“{pending.snippet}”</div>}
-          <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={t('무엇이 어떤지, 어떻게 되면 좋겠는지 (- 로 목록, Tab 들여쓰기 · ⌘↵ 저장)', 'What is wrong and how it should be (- for a list, Tab to indent · ⌘↵ to save)')}
-            onKeyDown={(e) => onListKey(e, setText)} />
+          <ListArea autoFocus value={text} onText={setText} placeholder={t('무엇이 어떤지, 어떻게 되면 좋겠는지 (- 로 목록, Tab 들여쓰기 · ⌘↵ 저장)', 'What is wrong and how it should be (- for a list, Tab to indent · ⌘↵ to save)')}
+            />
           {hasFeedbackList(text) && <div className="fb-preview" aria-label={t('피드백 미리보기', 'Feedback preview')}><MemoText text={text} /></div>}
           {error && <div className="error-text">{error}</div>}
           <div className="fb-actions">

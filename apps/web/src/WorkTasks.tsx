@@ -20,6 +20,7 @@ import {
 import { t } from './i18n'
 import { MarkIcon } from './marks'
 import { draftMap } from './unsent'
+import { ListArea } from './ListArea'
 
 /**
  * 기록 화면의 맡긴 일 (10/7 사용자 결정, 시안 v31. 10/21 작업 탭을 기록 안으로 합침): 브리핑 · 한 주 달력, 판단 카드, 맡긴 일 목록, 맡기기 창.
@@ -322,7 +323,7 @@ export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload
         {error && <div className="banner danger" role="alert">{error}</div>}
         {proposal ? <>
           <p className="muted tk-form-note">{draft.from?.title} · {t('에이전트가 제안한 종결 조건을 고칩니다. 승인하면 이 조건으로 시작합니다.', 'Edit the completion criteria the agent proposed. Approving starts the task with these criteria.')}</p>
-          <label className="field"><span>{t('종결 조건', 'Completion criteria')}</span><textarea autoFocus rows={4} value={end} onChange={(e) => setEnd(e.target.value)} /></label>
+          <label className="field"><span>{t('종결 조건', 'Completion criteria')}</span><ListArea autoFocus rows={4} value={end} onText={setEnd} /></label>
         </> : <>
           <label className="field"><span>{t('제목', 'Title')} <em>{t('보고서 제목과 파일 이름이 됩니다', 'Becomes the report title and file name')}</em></span><input autoFocus value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} /></label>
           <div className="tk-form-2">
@@ -333,13 +334,13 @@ export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload
                 {(['claude-code', 'codex'] as const).map((a) => <button key={a} type="button" role="radio" aria-checked={agent === a} className={agent === a ? 'on' : ''} onClick={() => setAgent(a)}>{agentName(a)}</button>)}
               </div></div>
           </div>
-          <label className="field"><span>{t('작업 내용', 'Task')}</span><textarea rows={3} value={task} onChange={(e) => setTask(e.target.value)} /></label>
+          <label className="field"><span>{t('작업 내용', 'Task')}</span><ListArea rows={3} value={task} onText={setTask} /></label>
           <div className="field"><span>{t('종결 조건', 'Completion criteria')} <em>{t('무엇과 대조해 어떤 기준이면 끝인지', 'What to compare against and when it counts as done')}</em></span>
             <div className="tk-radio" role="radiogroup" aria-label={t('종결 조건', 'Completion criteria')}>
               <label><input type="radio" name="tk-end" checked={endMode === 'agent'} onChange={() => setEndMode('agent')} /> {t('에이전트가 먼저 제안하고, 내가 승인한 뒤 시작', 'Agent proposes first; start after I approve')}</label>
               <label><input type="radio" name="tk-end" checked={endMode === 'self'} onChange={() => setEndMode('self')} /> {t('직접 적기', 'Write them myself')}</label>
             </div>
-            {endMode === 'self' && <textarea rows={2} value={end} aria-label={t('종결 조건', 'Completion criteria')} placeholder={t('예: legacy 결과와 모든 k에서 1e-8 이내로 같다', 'Example: matches the legacy result within 1e-8 at every k')} onChange={(e) => setEnd(e.target.value)} />}
+            {endMode === 'self' && <ListArea rows={2} value={end} aria-label={t('종결 조건', 'Completion criteria')} placeholder={t('예: legacy 결과와 모든 k에서 1e-8 이내로 같다', 'Example: matches the legacy result within 1e-8 at every k')} onText={setEnd} />}
           </div>
           <label className="field"><span>{t('참고 자료', 'References')} <em>{t('선택 · 에이전트가 먼저 읽을 노트 · 논문 · 폴더, 한 줄에 하나', 'Optional · notes, papers, or folders the agent reads first, one per line')}</em></span><textarea rows={2} value={refs} onChange={(e) => setRefs(e.target.value)} /></label>
           <label className="field"><span>{t('하지 말 것', "Don't")} <em>{t('선택', 'Optional')}</em></span><input value={avoid} placeholder={t('예: 공개 함수 이름은 바꾸지 않는다', 'Example: do not rename public functions')} onChange={(e) => setAvoid(e.target.value)} /></label>
