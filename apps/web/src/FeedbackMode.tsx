@@ -10,8 +10,6 @@ import { FeedbackText } from './FeedbackPage'
 import { go, parseRoute } from './router'
 import { ListArea } from './ListArea'
 import { SendBox } from './SendArea'
-import { MemoText } from './memo'
-import { hasFeedbackList } from './feedbackFormat'
 import { shown, t } from './i18n'
 import { newDraftId, readFeedbackDrafts, removeFeedbackDraft, saveFeedbackDraft, type FeedbackDraft } from './feedbackDraft'
 
@@ -183,7 +181,6 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
           {pending.snippet && <div className="fb-snippet">“{pending.snippet}”</div>}
           <ListArea autoFocus value={text} onText={setText} placeholder={t('무엇이 어떤지, 어떻게 되면 좋겠는지 (- 로 목록, Tab 들여쓰기 · ⌘↵ 저장)', 'What is wrong and how it should be (- for a list, Tab to indent · ⌘↵ to save)')}
             />
-          {hasFeedbackList(text) && <div className="fb-preview" aria-label={t('피드백 미리보기', 'Feedback preview')}><MemoText text={text} /></div>}
           {error && <div className="error-text">{error}</div>}
           <div className="fb-actions">
             <div className="segmented small fb-kind" role="radiogroup" aria-label={t('코멘트 유형', 'Comment type')}>
