@@ -4,6 +4,8 @@ import { z } from 'zod'
 
 /** 이 컴퓨터의 Claude Code에 로그인한 계정 id (터미널의 claude와 같다) */
 export const DEFAULT_ACCOUNT = 'default'
+/** 대화의 계정 고르기에서 「대화 종류의 계정을 따름」 (12/1): 계정 id가 아니라 직접 고른 것을 푸는 값 (계정 id는 default · a + 16진수 6자) */
+export const KIND_ACCOUNT = 'kind'
 /** 계정을 고르는 대화 종류: 중앙 · 피드백 처리 · 앱 고치기 · 프로젝트 대화 */
 export const ACCOUNT_ROLES = ['central', 'feedback', 'app', 'project'] as const
 
@@ -34,6 +36,8 @@ export const ClaudeAccounts = z.object({
   base: z.string(),
   /** 대화 종류마다 계정 id (고르지 않았으면 기본 계정을 따른 값) */
   roles: z.object({ central: z.string().optional(), feedback: z.string().optional(), app: z.string().optional(), project: z.string().optional() }).strict(),
+  /** 대화 종류마다, 그 종류의 계정과 다른 계정을 직접 골라 도는 열린(보관하지 않은) 대화 수 (12/1, 0이면 없음) */
+  picked: z.object({ central: z.number().optional(), feedback: z.number().optional(), app: z.number().optional(), project: z.number().optional() }).strict().optional(),
   /** Claude Code가 이 컴퓨터에 있나 (없으면 더하지 못함) */
   cli: z.boolean(),
 }).strict()

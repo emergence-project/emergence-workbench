@@ -286,8 +286,11 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   registerChatOutside(app, chats, { sandbox: ctx.opts.sandbox })
   registerAgentRoom(app, chats)
   // 계정 목록의 한도: 비었거나 오래된 계정만 뒤에서 채우고, 채우면 화면이 목록을 다시 받는다 (11/30)
-  registerClaudeAccounts(app, accounts, !!runner, runner ? undefined : chats.usageReader(), () => broadcast({ type: 'agent-accounts', research: null }))
-  registerClaudeAccounts(app, codexAccounts, !!runner)
+  const fitted = (kind: 'claude' | 'codex') => ({ picked: () => chats.pickedAccounts(kind), sync: () => chats.syncAccounts() })
+  registerClaudeAccounts(app, accounts, !!runner, runner ? undefined : chats.usageReader(), () => broadcast({ type: 'agent-accounts', research: null }), fitted('claude'))
+  registerClaudeAccounts(app, codexAccounts, !!runner, undefined, undefined, fitted('codex'))
+  // 켤 때 한 번: 12/1 전에 만든 대화와 꺼진 사이 바뀐 설정을 계정 규칙에 맞춘다
+  chats.syncAccounts()
 
   /** 지금 도는 대화와 잡은 파일: 화면 · 앱 밖 에이전트가 같은 것을 보고 피한다 */
   app.get('/api/agent-work', replies(C.WorkState), async (): Promise<C.WorkState> => chats.work())

@@ -49,6 +49,8 @@ export abstract class AgentChatsRun extends AgentChatsBase {
     const abort = new AbortController()
     this.aborts.set(c.id, abort)
     const inbox = new Inbox<Turn>()
+    // 에이전트를 여는 때에만 계정을 정한다 (claudeAccounts.ts accountOf): 도는 차례의 계정은 바뀌지 않는다
+    this.fitAccount(c)
     const session: Session = { inbox, key: keyOf(c), last: Date.now() }
     this.sessions.set(c.id, session)
     abort.signal.addEventListener('abort', () => this.close(session), { once: true })

@@ -168,6 +168,8 @@ try {
         }
       }
     }
+    // 직접 고른 계정으로 도는 대화 하나 (12/1): 끝난 프로젝트 대화를 예제의 Pro 계정으로 고르면 설정 › 대화 종류별 계정의 프로젝트 줄에 수가 붙는다
+    if (name === 'settings-agent-account-roles' && done) await fetch(`${base}api/agent-chats/${done}/settings`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ account: 'a5a3b1e' }) })
     if (hash.includes('{appchat}') && !appchat) {
       // 앱 고치기 대화 하나 (2단계): 예제 실행기가 파일 하나를 고치고, 앱 MCP가 하듯 PR 올리기를 부른다 (예제 작업 폴더는 정해 둔 PR #234)
       const res = await fetch(`${base}api/agent-chats`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify({ rid: '_app', text: options.lang === 'en' ? 'The export menu in the note toolbar is cut off at the right edge' : '노트 툴바의 내보내기 메뉴가 화면 오른쪽에서 잘린다', mode: 'edit' }) })

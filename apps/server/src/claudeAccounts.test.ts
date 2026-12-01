@@ -5,9 +5,11 @@ import path from 'node:path'
 import Fastify from 'fastify'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLimitsFile } from './agentLimits.js'
-import { accountEnv, accountForNew, ClaudeAccounts, loginUrl, moveCodexSession, moveSession, switchAccount } from './claudeAccounts.js'
+import { accountEnv, accountOf, ClaudeAccounts, loginUrl, moveCodexSession, moveSession, startAccount, switchAccount, syncAccount } from './claudeAccounts.js'
 import { registerClaudeAccounts, SCREEN_HEADER } from './routes/claudeAccounts.js'
 
+/** 계정 규칙이 보는 대화의 칸 */
+interface Chat { rid: string; agent: string; state: string; feedback?: string; account?: string; accountBy?: 'pick' | 'kind'; sessionId?: string }
 let tmp = ''
 const make = () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-acct-'))
@@ -208,15 +210,99 @@ describe('Claude 계정', () => {
     const a = make()
     const id = a.add('Pro').accounts[1]!.id
     a.setRole('app', id)
-    const base = { rid: 'r', agent: 'claude-code', app: false, central: false }
-    expect(accountForNew({ claude: a }, { ...base, central: true })).toBe(id)
-    expect(accountForNew({ claude: a }, { ...base, feedback: 'k' })).toBe(id)
-    expect(accountForNew({ claude: a }, { ...base, app: true })).toBe(id)
-    expect(accountForNew({ claude: a }, base)).toBeUndefined()
-    expect(accountForNew({ claude: a }, { ...base, agent: 'codex', central: true })).toBeUndefined()
+    const book = { claude: a }
+    const made = (o: { rid?: string; agent?: string; feedback?: string }, picked?: string) => { const c: Chat = { rid: 'r', agent: 'claude-code', state: 'idle', ...o }; startAccount(c, picked, book); return c }
+    expect(made({ rid: '_central' })).toMatchObject({ account: id, accountBy: 'kind' })
+    expect(made({ rid: '_app', feedback: 'k' })).toMatchObject({ account: id, accountBy: 'kind' })
+    expect(made({ rid: '_app' })).toMatchObject({ account: id, accountBy: 'kind' })
+    expect(made({})).toEqual({ rid: 'r', agent: 'claude-code', state: 'idle', accountBy: 'kind' })
+    expect(made({ agent: 'codex', rid: '_central' })).toEqual({ rid: '_central', agent: 'codex', state: 'idle' })
+    // 만들 때 고른 계정(이 컴퓨터도)은 직접 고른 것, 없는 계정은 종류를 따른다
+    expect(made({}, id)).toMatchObject({ account: id, accountBy: 'pick' })
+    expect(made({ rid: '_central' }, 'default')).toEqual({ rid: '_central', agent: 'claude-code', state: 'idle', accountBy: 'pick' })
+    expect(made({ rid: '_central' }, 'a000000')).toMatchObject({ account: id, accountBy: 'kind' })
     a.setRole('central', 'default')
-    expect(accountForNew({ claude: a }, { ...base, central: true })).toBeUndefined()
+    expect(made({ rid: '_central' })).toEqual({ rid: '_central', agent: 'claude-code', state: 'idle', accountBy: 'kind' })
     expect(() => a.setRole('central', 'a123456')).toThrow()
+  })
+
+  // 12/1 피드백 「대화 종류별 계정이 이미 열린 대화에 적용되지 않음」: 만들 때 복사해 굳히지 않고 한 규칙으로 정한다
+  it('한 규칙: 직접 고른 계정 → 대화 종류별 계정(없으면 기본 계정) → 이 컴퓨터', () => {
+    const a = make()
+    const pro = a.add('Pro').accounts[1]!.id, team = a.add('Team').accounts[2]!.id
+    const book = { claude: a }
+    // 처음 더한 계정이 중앙 · 피드백에. 프로젝트는 고르지 않아 이 컴퓨터
+    expect(accountOf(book, { rid: '_central', agent: 'claude-code' })).toEqual({ id: pro, by: 'kind' })
+    expect(accountOf(book, { rid: 'r', agent: 'claude-code' })).toEqual({ by: 'kind' })
+    // 종류에 없으면 기본 계정
+    a.setRole('base', team)
+    expect(accountOf(book, { rid: 'r', agent: 'claude-code' })).toEqual({ id: team, by: 'kind' })
+    // 직접 고른 계정이 종류보다 앞선다 (이 컴퓨터를 고른 것도)
+    expect(accountOf(book, { rid: '_central', agent: 'claude-code', account: team, accountBy: 'pick' })).toEqual({ id: team, by: 'pick' })
+    expect(accountOf(book, { rid: '_central', agent: 'claude-code', accountBy: 'pick' })).toEqual({ by: 'pick' })
+    // 종류를 따르는 대화는 적어 둔 계정이 아니라 지금 설정을 본다
+    a.setRole('central', team)
+    expect(accountOf(book, { rid: '_central', agent: 'claude-code', account: pro, accountBy: 'kind' })).toEqual({ id: team, by: 'kind' })
+    expect(accountOf(book, { rid: 'r', agent: 'gemini' })).toBeUndefined()
+  })
+
+  it('12/1 전에 만든 대화: 계정이 비었거나 종류의 계정과 같으면 종류를 따르고, 다른 계정이면 직접 고른 것으로 둔다', () => {
+    const a = make()
+    const pro = a.add('Pro').accounts[1]!.id, team = a.add('Team').accounts[2]!.id
+    const book = { claude: a }
+    // 피드백의 그 대화: 오래전에 연 중앙, 계정이 비어 「이 컴퓨터」로 돌았다 → 중앙의 계정으로
+    const old: Chat = { rid: '_central', agent: 'claude-code', state: 'idle' }
+    expect(syncAccount(old, book)).toBe(true)
+    expect(old).toMatchObject({ account: pro, accountBy: 'kind' })
+    expect(syncAccount(old, book)).toBe(false)
+    const same: Chat = { rid: '_central', agent: 'claude-code', state: 'idle', account: pro }
+    syncAccount(same, book)
+    expect(same).toMatchObject({ account: pro, accountBy: 'kind' })
+    const other: Chat = { rid: '_central', agent: 'claude-code', state: 'idle', account: team }
+    syncAccount(other, book)
+    expect(other).toMatchObject({ account: team, accountBy: 'pick' })
+  })
+
+  it('종류별 계정을 바꾸면 고르지 않은 대화가 따라가며 세션을 옮기고, 직접 고른 대화는 그대로다', () => {
+    const a = make()
+    const pro = a.add('Pro').accounts[1]!.id, team = a.add('Team').accounts[2]!.id
+    const book = { claude: a }
+    const from = path.join(a.dirOf(pro)!, 'projects', '-w')
+    fs.mkdirSync(from, { recursive: true })
+    fs.writeFileSync(path.join(from, 's1.jsonl'), '{}\n')
+    const follows: Chat = { rid: '_central', agent: 'claude-code', state: 'idle' }
+    startAccount(follows, undefined, book)
+    const pinned: Chat = { rid: '_central', agent: 'claude-code', state: 'idle' }
+    startAccount(pinned, pro, book)
+    follows.sessionId = pinned.sessionId = 's1'
+    a.setRole('central', team)
+    expect(syncAccount(follows, book)).toBe(true)
+    expect(follows).toMatchObject({ account: team, accountBy: 'kind', sessionId: 's1' })
+    expect(fs.existsSync(path.join(a.dirOf(team)!, 'projects', '-w', 's1.jsonl'))).toBe(true)
+    expect(syncAccount(pinned, book)).toBe(false)
+    expect(pinned).toMatchObject({ account: pro, accountBy: 'pick' })
+    // 직접 고른 것을 풀면(kind) 종류를 따른다. 같은 계정을 고르면 계정은 그대로이고 직접 고른 것으로만 적는다(일하는 중에도)
+    switchAccount(pinned, 'kind', book)
+    expect(pinned).toMatchObject({ account: team, accountBy: 'kind' })
+    switchAccount(Object.assign(pinned, { state: 'running' }), team, book)
+    expect(pinned).toMatchObject({ account: team, accountBy: 'pick' })
+    expect(() => switchAccount(pinned, 'kind', book)).not.toThrow()
+    expect(() => switchAccount(pinned, pro, book)).toThrow(/일하는 중/)
+  })
+
+  it('지워진 계정이 남은 대화는 규칙의 다음 단계로 내려가고, 그 계정에 있던 세션은 잇지 않는다', () => {
+    const a = make()
+    const pro = a.add('Pro').accounts[1]!.id, team = a.add('Team').accounts[2]!.id
+    const book = { claude: a }
+    const pinned: Chat = { rid: 'r', agent: 'claude-code', state: 'idle', account: team, accountBy: 'pick', sessionId: 's1' }
+    const central: Chat = { rid: '_central', agent: 'claude-code', state: 'idle', account: team, accountBy: 'pick', sessionId: 's2' }
+    a.remove(team)
+    // 프로젝트 대화: 종류도 기본 계정도 없어 이 컴퓨터. 중앙: 중앙의 계정
+    expect(syncAccount(pinned, book)).toBe(true)
+    expect(pinned).toEqual({ rid: 'r', agent: 'claude-code', state: 'idle', accountBy: 'kind' })
+    syncAccount(central, book)
+    expect(central).toEqual({ rid: '_central', agent: 'claude-code', state: 'idle', account: pro, accountBy: 'kind' })
+    expect(accountEnv(book, pinned)).toEqual({})
   })
 
   it('기본 계정: 고르지 않은 종류가 따르고, 이 컴퓨터를 고른 종류 · 대화는 이 컴퓨터 폴더로 못 박는다', () => {
@@ -248,16 +334,16 @@ describe('Claude 계정', () => {
     const from = path.join(tmp, 'home', '.claude', 'projects', '-w-app')
     fs.mkdirSync(from, { recursive: true })
     fs.writeFileSync(path.join(from, 's1.jsonl'), '{}\n')
-    const c: { account?: string; sessionId?: string; agent: string; state: string } = { sessionId: 's1', agent: 'claude-code', state: 'idle' }
+    const c: Chat = { rid: 'r', sessionId: 's1', agent: 'claude-code', state: 'idle' }
     switchAccount(c, id, { claude: a })
-    expect(c).toMatchObject({ account: id, sessionId: 's1' })
+    expect(c).toMatchObject({ account: id, accountBy: 'pick', sessionId: 's1' })
     expect(fs.existsSync(path.join(a.dirOf(id)!, 'projects', '-w-app', 's1.jsonl'))).toBe(true)
     expect(() => switchAccount({ ...c, state: 'running' }, 'default', { claude: a })).toThrow(/일하는 중/)
     // 세션 파일이 없으면 새 세션으로
-    const d = { sessionId: 'nope', agent: 'claude-code', state: 'idle', account: id }
+    const d: Chat = { rid: 'r', sessionId: 'nope', agent: 'claude-code', state: 'idle', account: id }
     switchAccount(d, 'default', { claude: a })
-    expect(d).toEqual({ agent: 'claude-code', state: 'idle' })
-    expect(() => switchAccount({ agent: 'codex', state: 'idle' }, id, { claude: a })).toThrow()
+    expect(d).toEqual({ rid: 'r', agent: 'claude-code', state: 'idle', accountBy: 'pick' })
+    expect(() => switchAccount({ rid: 'r', agent: 'codex', state: 'idle' }, id, { claude: a })).toThrow()
   })
 
   it('로그인 출력에서 주소를 찾는다', () => {
@@ -295,13 +381,13 @@ describe('Codex 계정 (11/20 시안 4절)', () => {
     // Codex 대화는 Codex 계정으로, 환경은 CODEX_HOME
     const book = { codex: a }
     a.setRole('project', id)
-    expect(accountForNew(book, { rid: 'r', agent: 'codex', app: false, central: false })).toBe(id)
-    expect(accountForNew(book, { rid: 'r', agent: 'claude-code', app: false, central: false })).toBeUndefined()
+    expect(accountOf(book, { rid: 'r', agent: 'codex' })).toEqual({ id, by: 'kind' })
+    expect(accountOf(book, { rid: 'r', agent: 'claude-code' })).toBeUndefined()
     expect(accountEnv(book, { agent: 'codex', account: id })).toEqual({ CODEX_HOME: dir })
     // 대화를 옮기면 rollout 파일을 같은 자리로
-    const c: { account?: string; sessionId?: string; agent: string; state: string } = { agent: 'codex', state: 'idle', account: id, sessionId: 's9' }
+    const c: Chat = { rid: 'r', agent: 'codex', state: 'idle', account: id, sessionId: 's9' }
     switchAccount(c, 'default', book)
-    expect(c).toEqual({ agent: 'codex', state: 'idle', sessionId: 's9' })
+    expect(c).toEqual({ rid: 'r', agent: 'codex', state: 'idle', sessionId: 's9', accountBy: 'pick' })
     expect(fs.existsSync(path.join(tmp, 'home', '.codex', 'sessions', '2026', '11', '20', 'rollout-2026-11-20T01-00-00-s9.jsonl'))).toBe(true)
     expect(moveCodexSession(dir, path.join(tmp, 'x'), 'nope')).toBe(false)
   })

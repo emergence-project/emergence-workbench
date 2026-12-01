@@ -28,7 +28,7 @@ import { ForeignBar } from './AgentForeign'
 import { PermTable } from './AgentPermTable'
 import { AppFixHint, ProjectPick, RecentChats } from './AgentProjectPick'
 import { ChatHerePick, useChatHere } from './ChatHere'
-import { agentOf, effortsOf, fitEffort, isClaude, useChatSettings, useNewChatAccount } from './AgentPick'
+import { accountRoleOf, agentOf, effortsOf, fitEffort, isClaude, useChatSettings, useNewChatAccount } from './AgentPick'
 import { isReviewCommand, ReviewPane, useReviewers } from './AgentReview'
 import { CENTRAL_PAGE, CentralBoard, CentralLine, CentralStart, ChatListError } from './CentralChat'
 import { hostWhoAt, RoomManage, RoomStrip, useComposerRoom, VerdictLog } from './CentralRoom'
@@ -101,15 +101,19 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
   }, [id, chat?.items, chat?.state, chat?.updated, chat?.rid, chat?.machine, !!onPane]) // eslint-disable-line react-hooks/exhaustive-deps -- 쓰는 중인 글(draft)만 바뀐 chat은 줄을 다시 그리지 않는다
   if (!chat) return <div className="empty center">{error ? (error as Error).message : t('불러오는 중…', 'Loading…')}</div>
   const live = isLive(chat.state)
-  const settings: Settings = { trust: trustOf(chat), model: chat.model, effort: chat.effort, agent: chat.agent, account: chat.account ?? 'default', ...(chat.rid !== APP_RID && autoCustom(chat) && !over.trust && { custom: true }), ...over }
+  const settings: Settings = { trust: trustOf(chat), model: chat.model, effort: chat.effort, agent: chat.agent, account: chat.account ?? 'default', accountBy: chat.accountBy ?? (chat.account ? 'pick' : 'kind'), accountRole: accountRoleOf(chat.rid, chat.feedback), ...(chat.rid !== APP_RID && autoCustom(chat) && !over.trust && { custom: true }), ...over }
   const change = (s: Partial<Settings>) => {
-    setOver((o) => ({ ...o, ...s }))
+    // 계정은 서버가 정한 값이 온 뒤에 보인다 (「설정을 따름」이 어느 계정인지는 서버가 안다)
+    const { account: _a, ...now } = s
+    setOver((o) => ({ ...o, ...now }))
     setFail(null)
     const q = saving.current
     q.n++
     q.chain = q.chain.then(async () => {
       try {
         client.setQueryData(qk.agentChat(id), await agentChatsApi.settings(id, { ...(s.trust && settingsOf(s.trust)), ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }), ...(s.account && { account: s.account }) }))
+        // 설정 › 대화 종류별 계정의 「직접 고른 계정으로 도는 대화」 수가 달라진다
+        if (s.account) { void client.invalidateQueries({ queryKey: qk.claudeAccounts }); void client.invalidateQueries({ queryKey: qk.codexAccounts }) }
       } catch (e) { setFail((e as Error).message) }
       if (--q.n === 0) setOver({})
     })
@@ -203,7 +207,7 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const target = app && apps.some((a) => a.id === appPick) ? appPick : ''
   // 고른 프로젝트만 고치고 다른 프로젝트 · 개념노트는 읽기만 (11/19 사용자 결정, '전체' 범위는 없앰). 함께 고칠 프로젝트는 also
   const [also, setAlso] = useState(() => store.get<string[]>('rw-agent-also', []))
-  const [settings, change] = useChatSettings(), here = useChatHere(), acc = useNewChatAccount(settings.agent, app, change)
+  const [settings, change] = useChatSettings(), here = useChatHere(), acc = useNewChatAccount(settings.agent, app ? 'app' : 'project', change)
   const more = fixed || app ? [] : also.filter((r) => r !== rid && projects?.some((p) => p.id === r)), scope: ChatScope = app ? { kind: 'app', ...(target && { app: target }) } : { kind: 'project', ...(more.length && { also: more }) }
   const start = async (m: ChatMessageBody) => {
     if (!rid) return false
@@ -221,7 +225,7 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const lead = <>{before}{!fixed && <ProjectPick picked={rid ? [rid, ...more] : []} projects={projects ?? []} appOk={appOk} apps={apps} appTarget={target} onAppTarget={(id) => { setAppPick(id); store.set('rw-agent-app', id) }} onPick={([r = '', ...rest]) => { setPick(r); store.set('rw-agent-project', r); setAlso(rest); store.set('rw-agent-also', rest) }} />}</>
   return (
     <div className="ac-new" data-ui="새 대화">
-      {rid && <Composer key={rid} rid={rid} keep={`new:${rid}`} lead={lead} auto={note ? { kind: 'note', ref: note.file, label: note.title } : undefined} settings={{ ...settings, ...(acc.account && { account: acc.account }) }} onSettings={acc.onSettings} onSubmit={start}
+      {rid && <Composer key={rid} rid={rid} keep={`new:${rid}`} lead={lead} auto={note ? { kind: 'note', ref: note.file, label: note.title } : undefined} settings={{ ...settings, ...acc.shown }} onSettings={acc.onSettings} onSubmit={start}
         placeholder={app ? t('고칠 것을 쓰세요 · 그림 붙여넣기', 'What should change in the app? · paste images') : t('맡길 일을 쓰세요 · / 명령 · @ 노트 붙이기 · 그림 붙여넣기', 'What should the agent do? · / commands · @ attach · paste images')} />}
       {rid && <ChatHerePick h={here} />}{app && <AppFixHint name={target && (apps.find((a) => a.id === target)?.name ?? target)} />}
     </div>

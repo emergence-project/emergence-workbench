@@ -2,13 +2,13 @@
 // 대화를 시작할 때 Claude · Codex · Gemini 중 하나를 고르고, 시작한 대화는 그 에이전트로 고정한다 (세션이 에이전트마다 따로라서)
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { agentChatsApi, api, CLAUDE_START_MODEL, type AgentKind, type ChatEffort, type ChatModel, type ModelChoice } from './api'
+import { agentChatsApi, api, APP_RID, CENTRAL_RID, CLAUDE_START_MODEL, type AccountRole, type AgentKind, type ChatEffort, type ChatModel, type ModelChoice } from './api'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { AgentLogo } from './agentLogos'
 import { qk } from './queries'
 import { store } from './store'
-import { useAgentAccounts } from './ClaudeAccountsSettings'
+import { accountLabel, KIND_ACCOUNT, ROLE, useAgentAccounts } from './ClaudeAccountsSettings'
 import type { Settings } from './ChatComposer'
 
 export const AGENT_KINDS: AgentKind[] = ['claude-code', 'codex', 'gemini']
@@ -168,15 +168,51 @@ export function useChatSettings(): [Settings, (s: Partial<Settings>) => void] {
   return [{ ...settings, ...(pref?.auto && settings.trust === pref.trust && { auto: pref.auto }) }, change]
 }
 
+/** 대화의 종류 = 설정 › 대화 종류별 계정의 줄 (서버 claudeAccounts.ts roleOf와 같다) */
+export const accountRoleOf = (rid: string, feedback?: string): AccountRole => (feedback ? 'feedback' : rid === APP_RID ? 'app' : rid === CENTRAL_RID ? 'central' : 'project')
+
 /**
- * 새 대화의 계정 (11/20 "계정 변경도 할 수 있게"): 고르지 않으면 그 대화 종류의 계정(설정 › 에이전트)으로 보이고,
- * 입력란 모델 메뉴의 계정에서 고른 것만 이 새 대화에 보낸다(picked). 나머지 설정은 change로
+ * 새 대화의 계정 (11/20 "계정 변경도 할 수 있게"): 고르지 않으면 그 대화 종류의 계정(설정 › 에이전트)을 따르고,
+ * 입력란 모델 메뉴의 계정에서 고른 것만 이 새 대화에 보낸다(picked). 「설정을 따름」을 고르면 고른 것을 푼다. 나머지 설정은 change로
  */
-export function useNewChatAccount(agent: string, app: boolean, change: (s: Partial<Settings>) => void) {
+export function useNewChatAccount(agent: string, role: AccountRole, change: (s: Partial<Settings>) => void) {
   const book = useAgentAccounts(agent === 'codex' ? 'codex' : 'claude').data
   const [acct, setAcct] = useState<{ agent: string; id: string }>()
   const picked = acct?.agent === agent ? acct.id : undefined
-  const account = picked ?? (book ? book.roles[app ? 'app' : 'project'] ?? book.base : undefined)
-  const onSettings = (s: Partial<Settings>) => { const { account: a, ...rest } = s; if (a) setAcct({ agent, id: a }); if (Object.keys(rest).length) change(rest) }
-  return { picked, account, onSettings }
+  const account = picked ?? (book ? book.roles[role] ?? book.base : undefined)
+  const onSettings = (s: Partial<Settings>) => { const { account: a, ...rest } = s; if (a) setAcct(a === KIND_ACCOUNT ? undefined : { agent, id: a }); if (Object.keys(rest).length) change(rest) }
+  return { picked, shown: { ...(account && { account }), accountBy: picked ? 'pick' as const : 'kind' as const, accountRole: role }, onSettings }
+}
+
+/**
+ * 입력란의 계정 (12/1 피드백 「지금 어떤 대화가 어떤 계정으로 도는지는 알아야」): 이 대화가 도는 계정의 이름(name, 모델 단추에 늘 보인다)과
+ * 그것이 직접 고른 것인지 대화 종류별 계정을 따른 것인지. 계정이 하나뿐이거나 계정이 없는 에이전트(Gemini)면 undefined
+ */
+export function useComposerAccount(settings: Settings, rid: string) {
+  const claude = useAgentAccounts('claude').data, codex = useAgentAccounts('codex').data
+  const book = settings.agent === 'codex' ? codex : claude
+  if (settings.account === undefined || !(isClaude(settings.agent) || settings.agent === 'codex') || !book || book.accounts.length < 2) return undefined
+  const role = settings.accountRole ?? accountRoleOf(rid)
+  const nameOf = (id: string | undefined) => book.accounts.find((a) => a.id === id)?.name
+  const follows = settings.accountBy !== 'pick'
+  const name = nameOf(settings.account), roleName = ROLE[role]()[0]
+  return {
+    name, follows, id: settings.account, accounts: book.accounts.filter((a) => a.login),
+    /** 「설정을 따름」 줄 아래 흐린 글: 어느 종류의 설정이고 그 계정이 무엇인지 */
+    kind: `${roleName} · ${nameOf(book.roles[role] ?? book.base) ?? ''}`,
+    tip: name ? (follows ? t(` · 계정: ${name} (${roleName} 설정을 따름)`, ` · account: ${name} (follows the ${roleName} setting)`) : t(` · 계정: ${name} (이 대화에서 직접 고름)`, ` · account: ${name} (picked for this conversation)`)) : '',
+  }
+}
+
+/** 모델 메뉴 아래 계정 고르기: 맨 위는 대화 종류별 계정을 따름, 그 아래는 이 대화만 쓸 계정. 다음 차례부터, 계정이 달라지면 일하는 중에는 서버가 막는다 */
+export function AccountChoices({ a, onPick }: { a: NonNullable<ReturnType<typeof useComposerAccount>>; onPick(id: string): void }) {
+  if (a.accounts.length < 2) return null
+  return <>
+    <div className="ac-pop-h">{t('계정', 'Account')}</div>
+    <button role="menuitemradio" aria-checked={a.follows} className={a.follows ? 'on' : ''} data-ui="계정 설정 따름" onClick={() => onPick(a.follows ? '' : KIND_ACCOUNT)}><span className="ac-pop-check" aria-hidden>{a.follows ? Icon.check : null}</span><span className="ac-pop-what"><span>{t('설정을 따름', 'Follow settings')}</span><span className="muted">{a.kind}</span></span></button>
+    {a.accounts.map((x) => {
+      const on = !a.follows && a.id === x.id
+      return <button key={x.id} role="menuitemradio" aria-checked={on} className={on ? 'on' : ''} data-ui="계정 직접 고르기" onClick={() => onPick(on ? '' : x.id)}><span className="ac-pop-check" aria-hidden>{on ? Icon.check : null}</span>{accountLabel(x)}</button>
+    })}
+  </>
 }

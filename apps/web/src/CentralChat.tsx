@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, CENTRAL_RID, type ChatEffort, type ChatMessageBody, type ChatRow } from './api'
 import { Composer } from './ChatComposer'
+import { useNewChatAccount } from './AgentPick'
 import { Icon } from './icons'
 import { ChatStateMark, stateName } from './AgentChats'
 import { asksMe, isUnseen, shownState } from './agentSeen'
@@ -54,10 +55,12 @@ export function CentralLine({ row, on, onOpen }: { row?: ChatRow; on: boolean; o
  */
 export function CentralStart() {
   const client = useQueryClient()
-  const [start, setStart] = useState<{ model: string; effort: ChatEffort; account?: string }>({ model: 'opus', effort: 'medium' })
+  const [start, setStart] = useState<{ model: string; effort: ChatEffort }>({ model: 'opus', effort: 'medium' })
+  // 계정: 고르지 않으면 중앙의 계정(설정 › 대화 종류별 계정)을 따르고, 고른 것만 보낸다 (12/1: 전에는 고르지 않으면 「이 컴퓨터」로 보였다)
+  const acc = useNewChatAccount('claude', 'central', (s) => setStart((o) => ({ ...o, ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }) })))
   const submit = async (m: ChatMessageBody) => {
     if (m.images?.length) throw new Error(t('중앙의 첫 말에는 그림을 붙일 수 없습니다. 연 뒤에 붙이세요', 'Images can be attached after Central opens'))
-    const c = await agentChatsApi.talk(m.text, screenLine(), start, m.attach)
+    const c = await agentChatsApi.talk(m.text, screenLine(), { ...start, ...(acc.picked && { account: acc.picked }) }, m.attach)
     client.setQueryData(qk.agentChat(c.id), c)
     void client.invalidateQueries({ queryKey: qk.agentChatLists })
     go({ page: 'agent', id: c.id })
@@ -68,8 +71,8 @@ export function CentralStart() {
       <h1 className="ac-h">{t('중앙', 'Central')}</h1>
       <div className="ac-new">
         <Composer rid={CENTRAL_RID} keep="new:central" agentFixed noTrust autoFocus
-          settings={{ trust: 'read', agent: 'claude', model: start.model, effort: start.effort, account: start.account ?? 'default' }}
-          onSettings={(s) => setStart((o) => ({ ...o, ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }), ...(s.account && { account: s.account }) }))}
+          settings={{ trust: 'read', agent: 'claude', model: start.model, effort: start.effort, ...acc.shown }}
+          onSettings={acc.onSettings}
           onSubmit={submit} placeholder={t('무엇이든 먼저 말하세요. 질문에는 바로 답하고, 앱 고치기 · 프로젝트 작성 · 피드백 처리는 하위 대화에 맡깁니다', 'Say anything first. Questions get answered here; app fixes, project writing and feedback go to sub-conversations')} />
       </div>
     </div></div>

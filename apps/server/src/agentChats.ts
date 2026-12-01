@@ -23,7 +23,7 @@ import { nothingChanged, sinceText } from './agentAskRestore.js'
 import { interruptedPrompt } from './agentInterrupted.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
-import { accountEnv, accountForNew, switchAccount } from './claudeAccounts.js'
+import { accountEnv, startAccount, switchAccount } from './claudeAccounts.js'
 export type { AgentRunner, OneShot, RunEvent, RunInput, ToolDecision, Turn } from './agentRun.js'
 import type { AgentRunner } from './agentRun.js'
 export { Inbox } from './agentInbox.js'
@@ -113,7 +113,7 @@ export class AgentChats extends AgentChatsRun {
       ...(link.feedback && { feedback: link.feedback }), ...(link.bundle && link.bundle.length > 1 && { bundle: [...link.bundle] }),
       ...(link.record && { record: { ...link.record } }), ...(link.parent && { parent: link.parent }), ...(link.urgent && { urgent: true }),
     }
-    const account = accountForNew(this.deps.accounts, { rid: b.rid, agent: c.agent, feedback: link.feedback, account: b.account, app, central: b.rid === CENTRAL_RID }); if (account) c.account = account
+    startAccount(c, b.account, this.deps.accounts)
     this.chats.set(c.id, c)
     // 중앙이 연 하위 대화의 첫 지시는 중앙의 말이다 (11/30 「중앙이 전함」, agentRelay.ts). 피드백 대화의 첫 지시는 앱이 쓴 피드백 안내라 빼고
     this.start(c, link.parent && !link.feedback ? { ...b, relayed: true } : b, prompt)
@@ -129,6 +129,8 @@ export class AgentChats extends AgentChatsRun {
     // /usage는 앱이 직접 받는다 (11/30): Claude Code가 낸 결과는 대화에 보이지 않아(local_command_output) 에이전트에게 보내지 않는다
     if (prompt === undefined && USAGE_COMMAND.test(m.text.trim()) && this.deps.accounts?.claude) return this.usage(id)
     const c = this.must(id), s = this.sessions.get(id)
+    // 쉬던 대화의 새 차례: 계정 규칙을 다시 맞춘다 (대화 종류별 계정이 그사이 바뀌었으면 아래 keyOf가 달라져 에이전트를 다시 연다, 12/1)
+    if (this.settled(c)) this.fitAccount(c)
     // 가지 않은 시안 카드의 답(멈춤으로 거둔 것 등)은 이 지시와 함께 꼭 한 번 (열어 둔 에이전트로 가는 길도, agentMockupAsk.ts). 명령은 앞에 붙이지 않고 따로 새 말로
     const base = promptFor(c, m, prompt), command = CC_COMMAND.test(base.trim()), left = command ? [] : takeMockupAnswers(c)
     if (command) deliverAfterCommand(c, this.mockupOps())
@@ -206,7 +208,7 @@ export class AgentChats extends AgentChatsRun {
     return this.send(id, { text: t('이어서 해 주세요.', 'Please continue.') })
   }
 
-  /** 읽기만 · 모드 · 모델 · 생각 깊이 (다음 차례부터) */
+  /** 읽기만 · 모드 · 모델 · 생각 깊이 · 계정 (다음 차례부터) */
   settings(id: string, s: ChatSettings): Chat {
     const c = this.must(id)
     if (s.write) c.write = s.write
