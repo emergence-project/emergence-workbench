@@ -156,7 +156,7 @@ export interface WriteRequest {
   agent?: string
   summary?: string
   /**
-   * 사람이 마지막에 쓴 문단 (git blame, agentSuggest.ts). 주면 그 문단을 바꾸는 곳은 쓰지 않고 제안으로 둔다.
+   * 사람이 마지막에 쓴 문단 (git blame, agentSuggest.ts). 주면 그 문단을 바꾸는 곳은 쓰지 않고 제안으로 둔다. 수정 검토가 기다리는 에이전트 문단은 빼고 본다 (pendingAgentBlocks).
    * null = 주인을 모름(git 밖 · 이력을 읽지 못함): 모든 문단을 사람 것으로 보되, 수정 검토가 아직 기다리는 에이전트 문단만 뺀다 (unknownOwnerBlocks).
    * 주지 않으면 가리지 않고 바로 쓴다
    */
@@ -187,13 +187,26 @@ export const agentsOf = (p: PendingEdit): string[] => p.agents ?? (p.agent ? [p.
  * git 없이도 에이전트 것임을 아는 문단 하나만 뺀다: 수정 검토 기록(기준판 → 지금 글)에서 에이전트가 쓴 뒤 사용자가 아직 승인하지도 다시 고치지도 않은 문단.
  * 승인한 문단은 기준판에 들어가 사람 것이 되고, 사용자가 다시 고친 문단(yours)도 사람 것이다
  */
-export function unknownOwnerBlocks(text: string, p?: Pick<PendingEdit, 'base' | 'yours'>): Set<string> {
+export function unknownOwnerBlocks(text: string, p?: Pick<PendingEdit, 'base' | 'after' | 'yours'>): Set<string> {
+  const agent = pendingAgentBlocks(text, p)
+  return new Set(splitBlocks(text).map((b) => b.trim()).filter((b) => b && !agent.has(b)))
+}
+
+/**
+ * 수정 검토 기록으로 에이전트 것임을 아는 문단 (12/1): 기준판 → 지금 글에서 에이전트가 쓴 뒤 사용자가 아직 승인하지도 다시 고치지도 않은 문단.
+ * git 밖(unknownOwnerBlocks)에서도, git 안에서 커밋하지 않은 고침이 있어 에이전트 글도 사람 줄로 보일 때(git blame은 커밋하지 않은 줄을 사람 것으로 본다)도 쓴다.
+ * 안전한 쪽으로: 기록에 에이전트가 마지막에 쓴 글(after)이 없으면(옛 기록) 사용자의 고침과 가를 수 없어 비우고, 같은 글이 그 밖에도 있으면 넣지 않는다
+ */
+export function pendingAgentBlocks(text: string, p?: Pick<PendingEdit, 'base' | 'after' | 'yours'>): Set<string> {
+  const agent = new Set<string>()
+  if (!p || p.after === undefined) return agent
   const cur = splitBlocks(text)
-  const mine = new Set(cur.map((b) => b.trim()).filter(Boolean))
-  if (!p) return mine
   const yours = new Set(p.yours ?? [])
-  for (const h of diffBlocks(splitBlocks(p.base), cur)) for (const b of cur.slice(h.c0, h.c1)) if (!yours.has(b.trim())) mine.delete(b.trim())
-  return mine
+  const inHunk = new Set<number>()
+  for (const h of diffBlocks(splitBlocks(p.base), cur)) for (let k = h.c0; k < h.c1; k++) if (!yours.has(cur[k]!.trim())) inHunk.add(k)
+  const elsewhere = new Set(cur.filter((_, k) => !inHunk.has(k)).map((b) => b.trim()))
+  for (const k of inHunk) { const b = cur[k]!.trim(); if (b && !elsewhere.has(b)) agent.add(b) }
+  return agent
 }
 
 export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteRequest): WriteResult {
@@ -212,7 +225,9 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
       'The user has reviewed this note. Ask the user in the conversation whether you may change it, and only after they agree send again with approved: true. The app has shown this attempt to the user.') }
   }
   const before = syncPending(store, key, st.text)
-  const mine = req.mine === null ? unknownOwnerBlocks(st.text, before) : req.mine
+  // git이 사람 것으로 본 문단에서도 수정 검토가 기다리는 에이전트 문단은 뺀다: 커밋하지 않은 고침이 있는 파일에서 에이전트가 자기 글을 다시 고치는 것까지 제안이 되지 않게 (12/1)
+  const agentOwn = req.mine ? pendingAgentBlocks(st.text, before) : undefined
+  const mine = req.mine === null ? unknownOwnerBlocks(st.text, before) : req.mine && agentOwn?.size ? new Set([...req.mine].filter((b) => !agentOwn.has(b))) : req.mine
   const hold = mine?.size ? holdHumanEdits(st.text, next, mine) : null
   if (hold?.held.length) {
     next = hold.applied

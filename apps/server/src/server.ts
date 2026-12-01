@@ -21,7 +21,7 @@ import { DEFAULT_AUTHORS } from '@rw/core'
 import { COMMON_RULES_FILE } from './agentRules.js'
 import { Registry } from './registry.js'
 import { prepareStarter } from './starter.js'
-import { setAppIdentity, setFallbackIdentity } from './git.js'
+import { gitUsable, setAppIdentity, setFallbackIdentity } from './git.js'
 import { serveStatic } from './static.js'
 import { writeServerInfo } from './appKey.js'
 
@@ -262,8 +262,10 @@ const backup = bundled && process.env.RW_SANDBOX !== '1'
 const ownIdentity = process.env.RW_SANDBOX === '1' ? undefined : new Registry(configDir).gitIdentity
 if (ownIdentity) setAppIdentity(ownIdentity)
 // 내려받은 앱: git 전체 설정에 이름 · 이메일이 없으면 이 컴퓨터의 사용자 이름으로 커밋한다 (git.ts setFallbackIdentity, 계정에서 바꿈)
+// git을 쓸 수 없는 컴퓨터(맥의 명령줄 도구 없음)에서는 git을 부르지 않는다: /usr/bin/git이 설치 창을 띄운다 (12/1, git.ts gitUsable). 그때도 이름은 정해 둔다
 else if (bundled && process.env.RW_SANDBOX !== '1') {
-  const global = (key: string) => { try { return execFileSync('git', ['config', '--global', key], { windowsHide: true }).toString().trim() } catch { return '' } }
+  const canGit = await gitUsable()
+  const global = (key: string) => { if (!canGit) return ''; try { return execFileSync('git', ['config', '--global', key], { windowsHide: true }).toString().trim() } catch { return '' } }
   if (!global('user.name') || !global('user.email')) {
     const user = (() => { try { return os.userInfo().username } catch { return '' } })() || 'workbench'
     setFallbackIdentity({ name: global('user.name') || user, email: global('user.email') || `${user.replace(/[^\w.-]/g, '') || 'workbench'}@localhost` })
