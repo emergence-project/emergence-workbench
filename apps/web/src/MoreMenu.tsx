@@ -5,6 +5,8 @@ import { useDismiss } from './useDismiss'
 
 export interface MoreItem {
   label: string
+  /** 이름이 같은 항목이 있을 수 있는 메뉴(대화 제목)의 열쇠. 없으면 이름 */
+  id?: string
   /** 체크 항목(필터 메뉴): 켜짐 · 꺼짐을 앞에 보이고, 눌러도 메뉴가 닫히지 않는다 */
   checked?: boolean
   /**
@@ -48,7 +50,7 @@ function SelectRow({ it }: { it: MoreItem & { select: NonNullable<MoreItem['sele
 function row(it: MoreItem, close: () => void): ReactNode {
   if (it.select) return <SelectRow key={it.label} it={{ ...it, select: it.select }} />
   const role = it.radio ? 'menuitemradio' : it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'
-  return <button key={it.label} type="button" role={role} aria-checked={it.checked} data-ui={it.ui} disabled={it.disabled}
+  return <button key={it.id ?? it.label} type="button" role={role} aria-checked={it.checked} data-ui={it.ui} disabled={it.disabled}
     className={`${it.divider ? 'divided' : ''}${it.danger ? ' danger' : ''}${it.sub ? ' sub' : ''}`} onClick={() => { if (it.checked === undefined || it.radio) close(); it.onClick() }}>
     {it.checked !== undefined && <span className="more-menu-check" aria-hidden>{it.checked ? Icon.check : null}</span>}
     {it.lead && <span className="more-menu-lead" aria-hidden>{it.lead}</span>}<span className="more-menu-label">{it.label}</span>{it.note && <span className="more-menu-note">{it.note}</span>}
