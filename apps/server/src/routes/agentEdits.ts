@@ -4,11 +4,11 @@ import * as C from '@rw/core/contract/agentEdits'
 import type { ErrorReply } from '@rw/core/contract/error'
 import { parseBody, replies } from '../contract.js'
 import path from 'node:path'
-import { parseNoteFixes } from '@rw/core'
-import { agentWrite, AgentEditStore, decide, listEdits, readTarget, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type TargetIo } from '../agentEdits.js'
+import { conceptRecordTarget, LIBRARY_RID, parseNoteFixes } from '@rw/core'
+import { agentWrite, AgentEditStore, decide, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type TargetIo } from '../agentEdits.js'
 import { cleanBeforeAgent, commitAgentWrite, commitTakenSuggestion } from '../agentCommit.js'
-import { decideSuggestion, humanBlocks, listSuggestions } from '../agentSuggest.js'
-import { appendAnswer, askPrompt, claudeRunner } from '../ask.js'
+import { decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
+import { answeredBy, appendAnswer, askPrompt, claudeRunner, questionRunner } from '../ask.js'
 import { addComment, commentSourceFile, readComments } from '../comments.js'
 import { readConceptMd } from '../conceptNotes.js'
 import { projectRules } from '../agentRules.js'
@@ -25,9 +25,13 @@ function parseTarget(v: unknown): EditTarget {
 }
 
 export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): void {
-  const { registry, wbOf, broadcast, repoPath, opts } = ctx
+  const { registry, wbOf, broadcast, repoPath, recordsRoot, opts } = ctx
   /** 지금 에이전트가 답을 쓰는 바뀐 곳 묻기 (같은 기록을 두 번 넘기지 않게) */
   const discussing = new Set<string>()
+  /** 의견을 받아 에이전트가 다시 쓰는 제안 (id), 마지막 다시 제안이 실패한 까닭 (id → 글). 저장하지 않는다: 앱을 다시 켜면 제안은 그대로 기다린다 */
+  const revising = new Set<string>()
+  const reviseFailed = new Map<string, string>()
+  const shown = (s: Suggestion): C.EditSuggestion => ({ ...s, ...(revising.has(s.id) && { revising: true }), ...(reviseFailed.has(s.id) && { reviseError: reviseFailed.get(s.id) }) })
   const io = (): TargetIo => ({ lib: registry.libraryPath, wbOf })
   const store = () => new AgentEditStore(AgentEditStore.fileFor(registry.configDir, registry.libraryPath))
   const targetFileOrNull = (tg: EditTarget): string => { try { return targetFile(io(), tg) } catch { return '' } }
@@ -58,7 +62,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   }
 
   /** 목록: 검토를 기다리는 노트(바뀐 곳 수)와 확인된 노트 쓰기 시도. scope = 프로젝트 id 또는 library */
-  app.get<{ Querystring: { scope?: string } }>('/api/agent-edits', replies(C.EditList), async (req): Promise<C.EditList> => listEdits(io(), store(), req.query.scope || undefined, true))
+  app.get<{ Querystring: { scope?: string } }>('/api/agent-edits', replies(C.EditList), async (req): Promise<C.EditList> => { const l = listEdits(io(), store(), req.query.scope || undefined, true); return { ...l, suggestions: l.suggestions.map(shown) } })
 
   /** 검토 하나: 기준판과 지금 글의 바뀐 곳. 바뀐 곳이 없으면 review: null */
   app.get<{ Querystring: { key?: string } }>('/api/agent-edits/review', replies(C.EditReviewOne), async (req): Promise<C.EditReviewOne> => {
@@ -147,7 +151,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   })
 
   /** 제안 목록 (11/16 시안 2절 ②). scope = 프로젝트 id · library(개념노트) · 노트 key */
-  app.get<{ Querystring: { scope?: string } }>('/api/agent-edits/suggestions', replies(C.EditSuggestions), async (req): Promise<C.EditSuggestions> => ({ suggestions: listSuggestions(store(), req.query.scope || undefined) }))
+  app.get<{ Querystring: { scope?: string } }>('/api/agent-edits/suggestions', replies(C.EditSuggestions), async (req): Promise<C.EditSuggestions> => ({ suggestions: listSuggestions(store(), req.query.scope || undefined).map(shown) }))
 
   /** 제안 받기 · 버리기. 받으면 파일에 쓰고, 쓰기 전에 깨끗했으면 내 이름 + 그 에이전트 Co-Authored-By로 커밋해 올린다 */
   app.post('/api/agent-edits/suggestions', replies(C.SuggestionDecided), async (req): Promise<C.SuggestionDecided> => {
@@ -156,10 +160,81 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const found = (s.read(true).suggestions ?? []).find((x) => x.id === b.id)
     const clean = b.take && found && opts.agentCommits !== false ? await cleanBeforeAgent(targetFileOrNull(found.target)) : null
     const r = decideSuggestion(io(), s, b.id, b.take)
+    reviseFailed.delete(b.id)
     if (r.hash && clean) void commitTakenSuggestion(clean, r.suggestion.by, r.suggestion.title).catch((e: unknown) => app.log.warn(e, '받은 제안 커밋 실패'))
     await notify(r.suggestion.target)
     return { ok: true, ...(r.hash && { hash: r.hash }) }
   })
+
+  /** 제안에 붙는 기록 자리: 개념노트는 라이브러리의 concept-<id>, 노트는 그 프로젝트의 노트 기록. 기록을 붙이지 않는 노트는 없음 */
+  const opinionPlace = (s: Suggestion): { rid: string; target: string; title: string; source: string } | undefined => {
+    if (s.target.kind === 'concept') return { rid: LIBRARY_RID, target: conceptRecordTarget(s.target.id), title: `개념노트 ${s.title}`, source: `concepts/${s.target.id}.md` }
+    const rec = recordOf(io(), s.target)
+    return rec && { rid: s.target.rid, ...rec }
+  }
+
+  /**
+   * 제안에 의견 보내기 (12/1 사용자 결정 「의견 보내기 → 그 제안을 만든 에이전트가 고쳐서 새 제안으로」): 의견을 그 문단을 인용한 질문 기록으로 남기고 바로 돌아온다
+   * (대화가 기록에 보인다). 그 뒤 에이전트가 의견을 읽고 같은 문단의 새 글을 답하면 그 제안의 글 · 이유 · 시각을 바꾼다(같은 id, 파일은 그대로).
+   * 쓰는 동안 목록의 그 제안에 revising이 붙고, 실패하면 reviseError와 기록의 앱 글로 까닭이 남는다(제안은 예전 글 그대로 기다린다).
+   * 바뀐 곳에서 묻기처럼 읽기만 하는 한 번짜리 실행이다: 제안을 만든 대화를 이어 가지는 않는다
+   */
+  app.post('/api/agent-edits/suggestions/opinion', replies(C.SuggestionOpinionSent), async (req): Promise<C.SuggestionOpinionSent> => {
+    const b = parseBody(C.SuggestionOpinionBody, req.body)
+    const text = b.text.trim()
+    if (!text) throw new WorkbenchError(400, t('의견을 적어 주세요', 'Write your comment'))
+    const s = (store().read(true).suggestions ?? []).find((x) => x.id === b.id)
+    if (!s) throw new WorkbenchError(404, t('그 제안이 없습니다. 다시 열어 주세요', 'That suggestion is gone. Open it again'))
+    if (revising.has(s.id)) throw new WorkbenchError(409, t('이 제안은 지금 다시 쓰는 중입니다. 끝난 뒤에 보내 주세요', 'This suggestion is being rewritten. Send again when it is done'))
+    const place = opinionPlace(s)
+    if (!place) throw new WorkbenchError(400, t('기록을 붙일 수 없는 노트라 의견을 보낼 수 없습니다', 'This note cannot hold records, so a comment cannot be sent'))
+    const root = recordsRoot(place.rid)
+    // 기록 파일에 쓰는 글은 한국어 그대로다 (읽는 코드가 한국어로 찾는다)
+    const body = s.after ? `${text}\n\n(이 문단을 다음 글로 바꾸자는 에이전트 제안에 대한 의견입니다.)\n${s.after}` : `${text}\n\n(이 문단을 지우자는 에이전트 제안에 대한 의견입니다.)`
+    const { entry } = addComment(root, place.target, { kind: '질문', title: place.title, source: place.source, text: body, ...(s.before && { quote: s.before }) })
+    revising.add(s.id)
+    reviseFailed.delete(s.id)
+    void reviseFromOpinion(s, { ...place, root }, entry.id, text)
+      .catch((e: unknown) => {
+        const why = e instanceof Error ? e.message : String(e)
+        reviseFailed.set(s.id, why)
+        app.log.warn(e, '의견을 받은 제안을 다시 쓰지 못함 (제안은 그대로)')
+        try { appendAnswer(root, place.target, entry.id, '앱', `다시 제안하지 못했습니다: ${why}`) } catch { /* 기록이 그사이 없어졌으면 둔다 */ }
+      })
+      .finally(() => { revising.delete(s.id); void notify(s.target) })
+    await notify(s.target)
+    return { ok: true, suggestion: shown(s), file: readComments(root, place.target) }
+  })
+
+  async function reviseFromOpinion(s: Suggestion, place: { rid: string; root: string; target: string }, id: string, text: string) {
+    const repo = repoPath(place.rid)
+    const f = readComments(place.root, place.target)
+    const source = commentSourceFile(place.root, f)
+    const file = source ? path.relative(repo, source) : s.target.kind === 'note' ? s.target.file : undefined
+    const prompt = [
+      askPrompt(f, id, { repo, ...(file && { file }), rules: projectRules(repo) }),
+      '',
+      t('이 글은 앱의 「수정 검토」에서 에이전트 제안 하나에 연구자가 남긴 의견입니다. 연구자가 쓴 문단이라 파일은 아직 그대로이고, 제안은 연구자가 승인해야 파일에 쓰입니다.', 'This is a comment the researcher left in the app\'s edit review on one agent suggestion. The researcher wrote the paragraph, so the file is unchanged; a suggestion is written only when the researcher approves it.'),
+      t(`지금 파일의 문단:\n${s.before}`, `Paragraph in the file now:\n${s.before}`),
+      t(`제안했던 글:\n${s.after || '(없음: 문단을 지우자는 제안)'}`, `Text suggested before:\n${s.after || '(none: the suggestion was to delete the paragraph)'}`),
+      ...(s.reason ? [t(`제안의 이유: ${s.reason}`, `Reason given: ${s.reason}`)] : []),
+      t('의견을 반영해 이 제안을 고쳐 다시 제안합니다. 무엇을 왜 바꿨는지 한두 줄 적고, 지금 파일의 그 문단을 ```before 블록에 그대로, 새로 제안하는 글을 바로 뒤 ```after 블록에 적습니다(반드시, 이 문단 하나만). 앱이 제안을 그 글로 바꿉니다. 파일은 고쳐지지 않습니다.',
+        'Revise the suggestion to reflect the comment and suggest again. Write a line or two on what you changed and why, then put that paragraph of the current file verbatim in a ```before block and the newly suggested text right after in an ```after block (required, this paragraph only). The app replaces the suggestion with that text. The file is not changed.'),
+    ].join('\n')
+    const answer = await (opts.ask ?? questionRunner(registry.configDir))({ cwd: repo, ...(source && { file: source }), prompt })
+    const by = opts.ask ? 'claude' : answeredBy(registry.configDir)
+    const next = revisedAfter(s, answer)
+    if (!next) {
+      appendAnswer(place.root, place.target, id, by, answer)
+      throw new WorkbenchError(502, t('답에 이 문단을 바꾼 새 글(before/after)이 없어 제안을 바꾸지 못했습니다', 'The answer had no new text (before/after) for this paragraph, so the suggestion was not replaced'))
+    }
+    const reason = (next.say || text).replace(/\s+/g, ' ').trim().slice(0, 300)
+    if (!reviseSuggestion(store(), s.id, { after: next.after, reason, by })) {
+      appendAnswer(place.root, place.target, id, '앱', '그사이 제안을 승인하거나 거절해 새 글로 바꾸지 않았습니다.')
+      return
+    }
+    appendAnswer(place.root, place.target, id, by, `${next.say ? `${next.say}\n\n` : ''}(제안을 새 글로 바꿨습니다. 수정 검토에서 승인하거나 거절합니다.)`)
+  }
 
   /** 확인된 노트 쓰기 시도를 지운다 (사용자가 보았음) */
   app.delete<{ Querystring: { key?: string } }>('/api/agent-edits/attempts', replies(C.EditOk), async (req): Promise<C.EditOk> => {

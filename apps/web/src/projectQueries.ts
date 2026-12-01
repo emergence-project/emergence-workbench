@@ -21,8 +21,8 @@ export function useRecords(rid: string, enabled = true) {
 }
 
 /** 에이전트 고침 검토 목록 (scope: 프로젝트 id 또는 library) */
-export function useAgentEdits(scope: string) {
-  return useQuery({ queryKey: qk.agentEdits(scope), queryFn: () => agentEditsApi.list(scope) })
+export function useAgentEdits(scope: string, enabled = true) {
+  return useQuery({ queryKey: qk.agentEdits(scope), queryFn: () => agentEditsApi.list(scope), enabled })
 }
 
 /** 맡긴 일과 그 파일의 진단. 받지 못하면 error (화면은 "맡긴 일이 없습니다" 대신 오류 글을 보인다) */

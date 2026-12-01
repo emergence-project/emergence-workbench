@@ -25,7 +25,7 @@ export function KnowledgeHome({ info, rightOpen = true, onChanged, onSaved }: { 
   const [opened, setOpened] = useState<ConceptRow[]>([])
   // 에이전트 고침 (10/8): 검토할 개념노트 · 확인된 개념노트 고치기 요청. 점검에 한 줄씩
   const editList = useAgentEdits('library').data
-  // 수정 검토 줄은 에이전트가 고친 개념노트와 내 문단에 대한 제안(받기 · 버리기를 기다리는 것, 12/1)을 함께 센다: 둘 다 같은 화면에서 정한다
+  // 수정 검토 줄은 에이전트가 고친 개념노트와 내 문단에 대한 제안(승인 · 거절을 기다리는 것, 12/1)을 함께 센다: 둘 다 같은 화면에서 정한다
   const edits = { reviews: (editList?.reviews.length ?? 0) + (editList?.suggestions.length ?? 0), attempts: editList?.attempts.length ?? 0 }
   const load = useCallback(() => {
     conceptsApi.brief(RECENT).then((b) => { setBrief(b); setError(null) }).catch((e: Error) => setError(e.message))
@@ -108,7 +108,7 @@ const CHECK: BriefRow[] = [
 ]
 /** 점검의 에이전트 고침 줄 (10/8): 고침 검토 화면(#/review?scope=library)을 연다 */
 const EDIT_ROWS: { key: 'reviews' | 'attempts'; label: string; name: string; tip: string }[] = [
-  { key: 'reviews', label: '고침 검토', name: t('수정 검토', 'Edits to review'), tip: t('에이전트가 고친 개념노트와 내 문단에 대한 제안. 변경사항마다 승인 · 되돌리기 · 수정, 제안은 받기 · 버리기', 'Concept notes an agent edited and suggestions on your paragraphs. Approve, revert or edit each change; take or discard each suggestion') },
+  { key: 'reviews', label: '고침 검토', name: t('수정 검토', 'Edits to review'), tip: t('에이전트가 고친 개념노트와 내 문단에 대한 제안. 변경사항마다 승인 · 되돌리기 · 수정, 제안은 승인 · 거절', 'Concept notes an agent edited and suggestions on your paragraphs. Approve, revert or edit each change; approve or reject each suggestion') },
   { key: 'attempts', label: '고치기 요청', name: t('수정 요청', 'Edit requests'), tip: t('확인한 개념노트를 에이전트가 고치려 함. 그 대화에서 허락하면 에이전트가 고칩니다', 'An agent wants to edit a reviewed concept note. It edits once you agree in that conversation') },
 ]
 /** 통계 (이상 종류, 에이전트가 공유 라이브러리 README 규칙대로 채운다) */

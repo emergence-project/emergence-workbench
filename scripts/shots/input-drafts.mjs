@@ -1158,39 +1158,50 @@ try {
     await eventually(() => left.length > 0, 'Did not go back once the draft was empty')
   })
 
-  // 제안의 의견 (12/1 「카드 통일」 › 제안): 본문의 「제안 n」 태그로 연 오른쪽 「수정 검토」 보기에서 적다 만 의견이 보기를 닫았다 열어도 남고,
-  // 보내면 그 문단을 인용한 질문 기록으로 간다(제안은 그대로). 받기는 그 제안의 id로 간다
+  // 제안의 의견 (12/1 「카드 통일」 › 제안, 「의견 보내기 → 다시 제안」): 본문의 「제안 n」 태그로 연 오른쪽 레일 「수정 검토」 칸에서 적다 만 의견이 다른 칸에 다녀와도 남고,
+  // 보내면 서버가 그 제안을 다시 쓰게 한다(기록은 서버가 남긴다). 쓰는 동안 「다시 제안 중…」이 보이고 승인이 막히며, 새 글이 오면 그 제안의 id로 승인이 간다
   await caseOf('suggestion-comment-draft-survives-closing-the-view', async (page) => {
     const sample = JSON.parse(await fs.readFile(new URL('../../fixtures/knowledge/agent-suggestions.json', import.meta.url), 'utf8'))
-    await page.route(/\/api\/agent-edits\?scope=library$/, (route) => route.fulfill({ json: { reviews: [], attempts: [], ...sample } }))
+    let list = sample.suggestions
+    await page.route(/\/api\/agent-edits\?scope=library$/, (route) => route.fulfill({ json: { reviews: [], attempts: [], suggestions: list } }))
     const sent = [], decided = []
-    await page.route(/\/api\/researches\/_library\/comments\/[^/?]+$/, (route) => {
-      if (route.request().method() !== 'POST') return route.fallback()
-      sent.push(route.request().postDataJSON())
-      return route.fulfill({ json: { entry: { id: 'c-test' } } })
+    await page.route(/\/api\/agent-edits\/suggestions\/opinion$/, (route) => {
+      const body = route.request().postDataJSON()
+      sent.push(body)
+      list = list.map((s) => (s.id === body.id ? { ...s, revising: true } : s))
+      return route.fulfill({ json: { ok: true, suggestion: list.find((s) => s.id === body.id), file: { target: 'concept-graph-coloring', title: '', hash: '', comments: [], highlights: [] } } })
     })
     await page.route(/\/api\/agent-edits\/suggestions$/, (route) => { decided.push(route.request().postDataJSON()); return route.fulfill({ json: { ok: true } }) })
     await page.goto(`${base.href}#/library/t/graphcoloring`)
     const tag = page.locator('[data-ui="제안 표시"]').filter({ visible: true }).first()
     await tag.click()
+    const rail = page.locator('[data-ui="오른쪽 레일"]')
+    assert.equal(await rail.locator('button[data-mode="review"]').getAttribute('aria-pressed'), 'true', 'The suggestion tag did not open the edit review pane of the right rail')
+    assert.equal((await rail.locator('button[data-mode="review"] .rail-count').innerText()).trim(), String(list.length), 'The rail does not count the waiting suggestions of this document')
     const pane = page.locator('[data-ui="제안 검토 칸"]')
     const card = pane.locator('[data-ui="제안"]').first()
     await card.locator('[data-ui="제안 의견"]').click()
     const draft = '수식은 그대로 두고 문장만 다듬어 주세요'
     await card.locator('[data-ui="제안 의견 칸"] textarea').fill(draft)
-    await page.locator('[data-ui="제안 검토 닫기"]').click()
-    await pane.waitFor({ state: 'detached' })
+    await rail.locator('button[data-mode="info"]').click()
+    await pane.waitFor({ state: 'hidden' })
     await tag.click()
-    assert.equal(await card.locator('[data-ui="제안 의견 칸"] textarea').inputValue(), draft, 'The comment draft was lost when the edit review view closed')
+    assert.equal(await card.locator('[data-ui="제안 의견 칸"] textarea').inputValue(), draft, 'The comment draft was lost when another pane was shown')
     await card.locator('[data-ui="제안 의견 칸"] button[aria-label="보내기"]').click()
-    await eventually(() => sent.length === 1, 'The comment was not sent as a record')
-    assert.equal(sent[0].kind, '질문')
-    assert(sent[0].text.startsWith(draft), 'The record does not start with the comment')
-    assert(sent[0].quote.startsWith('It is monotone'), 'The record does not quote the paragraph of the first suggestion in the note')
+    await eventually(() => sent.length === 1, 'The comment was not sent to the agent')
+    assert.deepEqual(sent[0], { id: 'sample-2', text: draft }, 'The comment did not go to the first suggestion in the note')
+    await card.locator('[data-ui="제안 다시 쓰는 중"]').waitFor()
     await card.locator('[data-ui="제안 의견 칸"]').waitFor({ state: 'detached' })
+    assert(await card.locator('[data-ui="제안 받기"]').isDisabled(), 'Approve stayed open while the agent rewrites the suggestion')
     assert.equal(decided.length, 0, 'Sending a comment decided the suggestion')
+    // 에이전트가 새 글로 바꿨다: 같은 제안이 새 글로 보이고 승인할 수 있다
+    list = list.map(({ revising, ...s }) => (s.id === 'sample-2' ? { ...s, after: 'It is monotone and bounded by six for planar graphs.', at: '2026-12-01T09:30:00.000Z' } : s))
+    await page.reload()
+    await tag.click()
+    await card.getByText('bounded by six for planar graphs').waitFor()
+    await card.locator('[data-ui="제안 다시 쓰는 중"]').waitFor({ state: 'detached' })
     await card.locator('[data-ui="제안 받기"]').click()
-    await eventually(() => decided.length === 1, 'Take was not sent')
+    await eventually(() => decided.length === 1, 'Approve was not sent')
     assert.deepEqual(decided[0], { id: 'sample-2', take: true })
   })
 } finally { await browser.close(); await api.dispose() }

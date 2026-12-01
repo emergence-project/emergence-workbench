@@ -228,7 +228,7 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
       p(`- **${r.title}** — \`${r.target.file}\` · 바뀐 곳 ${r.changes} · 에이전트 ${r.agents.join(', ') || '—'} · 첫 고침 ${localDate(first)} ${first.toTimeString().slice(0, 5)}`)
     }
     for (const a of editAttempts) if (a.target.kind === 'note') p(`- 허락 대기: **${a.title}** — \`${a.target.file}\` · 에이전트 ${a.agent || '—'}`)
-    // 사용자가 쓴 문단은 파일을 바꾸지 않고 제안으로 남는다 (11/16): 같은 문단을 또 고치지 말고 받기 · 버리기를 기다린다
+    // 사용자가 쓴 문단은 파일을 바꾸지 않고 제안으로 남는다 (11/16): 같은 문단을 또 고치지 말고 승인 · 거절을 기다린다
     for (const x of editSuggestions) if (x.target.kind === 'note') p(`- 제안(사용자 문단, 파일은 그대로): **${x.title}** — \`${x.target.file}\`${x.section ? ` · ${x.section}` : ''} · 에이전트 ${x.by || '—'}`)
     p('')
   }
