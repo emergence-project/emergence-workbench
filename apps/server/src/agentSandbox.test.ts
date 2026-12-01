@@ -3,7 +3,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { gitDirsOf, sandboxFor, sandboxForRun, type SandboxInput } from './agentSandbox.js'
+import { gitDirsOf, LOOPBACK_DENIED, ownComputer, sandboxFor, sandboxForRun, type SandboxInput } from './agentSandbox.js'
+import { setAppHosts } from './agentLoopback.js'
 import { judge, type PolicyCtx } from './agentPolicy.js'
 
 // 11/27 연구 대화의 OS 격리: 앱이 에이전트에 넘기는 설정 (실제 격리는 맥에서 시험했다, 설계 문서 4절)
@@ -12,7 +13,7 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
   beforeAll(() => { tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-sbx-'))) })
   afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
   const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, stdio: 'ignore' })
-  const base = (o: Partial<SandboxInput>): SandboxInput => ({ cwd: tmp, readable: [], app: false, central: false, readOnly: false, configDir: path.join(tmp, 'cfg'), home: '/h', env: {}, ...o })
+  const base = (o: Partial<SandboxInput>): SandboxInput => ({ cwd: tmp, readable: [], app: false, central: false, readOnly: false, configDir: path.join(tmp, 'cfg'), home: '/h', env: {}, appHosts: [], addresses: [], ...o })
 
   it('보통 저장소: git 의 훅 · 설정 · 자리 파일 · 함께 읽는 폴더는 쓰기를, 앱 설정 폴더 · 열쇠는 읽기를 막는다. 비밀 환경 변수는 명령에 주지 않는다', () => {
     const repo = path.join(tmp, 'repo'), lib = path.join(tmp, 'lib'), cfg = path.join(tmp, 'cfg')
@@ -73,6 +74,25 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
     expect(s.filesystem.denyRead).not.toContain(path.join(cfg, 'central'))
   })
 
+  it('이 컴퓨터로 가는 연결은 묻지 않고 막는다 (12/1): 루프백 · 이 컴퓨터의 주소 · 「폰에서 보기」 이름을 거절 목록에, 다른 네트워크 칸은 넣지 않는다', async () => {
+    const s = sandboxFor(base({}))!
+    expect(s.network).toEqual({ deniedDomains: ['127.0.0.1', 'localhost', '[::1]', '0.0.0.0', '[::]', '[::ffff:127.0.0.1]'] })
+    expect(LOOPBACK_DENIED).toEqual(s.network.deniedDomains)
+    // 읽기 전용 대화도 같다
+    expect(sandboxFor(base({ readOnly: true }))!.network.deniedDomains).toEqual(LOOPBACK_DENIED)
+    // 이 컴퓨터의 주소(IPv6 는 [] 로, %구역은 뗀 것)와 이름. 라이브러리가 받지 않는 꼴(무늬 · 포트 · 점 없는 이름 · 주소가 아닌 글)은 넣지 않는다 (넣으면 어떻게 되는지는 시험하지 않았다)
+    const more = sandboxFor(base({ addresses: ['192.168.0.7', 'fe80::1', '100.101.102.103', 'FD7A:115C:A1E0::1', 'not an address', '127.0.0.1'], appHosts: ['Mac.Tail1234.ts.net.', '*.ts.net', 'mac', 'a b.example', 'mac.example:443'] }))!
+    expect(more.network.deniedDomains).toEqual([...LOOPBACK_DENIED, '192.168.0.7', '[fe80::1]', '100.101.102.103', '[fd7a:115c:a1e0::1]', 'mac.tail1234.ts.net'])
+    // 주지 않으면 지금 이 컴퓨터의 주소와 서버가 아는 이름
+    setAppHosts(['mac.tail1234.ts.net'])
+    try {
+      const now = (await sandboxForRun({ cwd: tmp, extraDirs: [], write: 'notes' }, path.join(tmp, 'cfg')))!
+      expect(now.network.deniedDomains).toEqual(expect.arrayContaining([...LOOPBACK_DENIED, 'mac.tail1234.ts.net']))
+      for (const a of Object.values(os.networkInterfaces()).flat()) if (a?.family === 'IPv4') expect(now.network.deniedDomains).toContain(a.address)
+    } finally { setAppHosts([]) }
+    expect(Object.keys(s.network)).toEqual(['deniedDomains'])
+  })
+
   it('더한 계정: 명령마다 읽는 셸 스냅숏만 다시 연다', () => {
     const acc = path.join(tmp, 'cfg/claude-accounts/a1')
     const s = sandboxFor(base({ accountDir: acc }))!
@@ -93,12 +113,26 @@ describe('격리 안의 명령이 인터넷에 나갈 때 (SandboxNetworkAccess)
     expect(judge(ctx(always), 'SandboxNetworkAccess', { host: 'pypi.org' }).kind).toBe('allow')
     expect(judge(ctx(always), 'SandboxNetworkAccess', { host: 'evil.example' }).kind).toBe('ask')
   })
-  it('이 컴퓨터 · 내부 네트워크는 「웹 보기」 · 「늘」 · 자동 모드와 상관없이 매번 묻는다', () => {
-    for (const host of ['localhost', '127.0.0.1', '::1', '[::1]', '10.0.0.5', '192.168.1.2', '172.20.0.1', '169.254.169.254', 'app.localhost', 'printer.local', 'myserver', '0.0.0.0']) {
-      for (const c of [ctx(webOn), ctx({ mode: 'auto', ...webOn }), ctx({ ...webOn, always: () => true })]) {
-        expect(judge(c, 'SandboxNetworkAccess', { host }), host).toMatchObject({ kind: 'ask', once: true })
-      }
+  const every = () => [ctx(webOn), ctx(webOff), ctx({ mode: 'auto', ...webOn }), ctx({ ...webOn, always: () => true }), ctx({ write: 'read', ...webOn })]
+  it('내부 네트워크의 다른 기기는 「웹 보기」 · 「늘」 · 자동 모드와 상관없이 매번 묻는다', () => {
+    for (const host of ['10.0.0.5', '192.168.1.2', '172.20.0.1', '169.254.169.254', 'printer.local', 'myserver', '100.100.1.2', 'fd00::5']) {
+      for (const c of every()) expect(judge(c, 'SandboxNetworkAccess', { host }), host).toMatchObject({ kind: 'ask', once: true })
     }
     for (const host of ['pypi.org', '172.32.0.1', '11.0.0.1']) expect(judge(ctx(webOn), 'SandboxNetworkAccess', { host }).kind, host).toBe('allow')
+  })
+  it('이 컴퓨터는 묻지 않고 거절한다 (12/1): 허락하면 그 대화 내내 모든 포트가 열려서 사용자에게 「허락」을 내주지 않는다', () => {
+    const own = ['localhost', 'LOCALHOST', 'localhost.', '127.0.0.1', '127.0.0.2', '127.255.255.254', '127.1', '2130706433', '0x7f.0.0.1', '0177.0.0.1', '0x7f000001', '0.0.0.0', '0', '::1', '[::1]', '0:0:0:0:0:0:0:1', '::', '[::]',
+      '::ffff:127.0.0.1', '[::ffff:7f00:1]', '::127.0.0.1', 'app.localhost', 'a.b.localhost', os.hostname(), `${os.hostname().replace(/\.local$/i, '')}.local`]
+    for (const host of own.filter(Boolean)) for (const c of every()) expect(judge(c, 'SandboxNetworkAccess', { host }).kind, host).toBe('deny')
+    for (const a of Object.values(os.networkInterfaces()).flat()) if (a) expect(judge(ctx(webOn), 'SandboxNetworkAccess', { host: a.address }).kind, a.address).toBe('deny')
+    // 「폰에서 보기」 이름은 서버가 알게 된 뒤부터 (대화를 띄운 뒤에 켜도)
+    expect(judge(ctx(webOn), 'SandboxNetworkAccess', { host: 'mac.tail1234.ts.net' }).kind).toBe('allow')
+    setAppHosts(['Mac.Tail1234.ts.net'])
+    try { for (const c of every()) expect(judge(c, 'SandboxNetworkAccess', { host: 'mac.tail1234.ts.net.' }).kind).toBe('deny') } finally { setAppHosts([]) }
+  })
+  it('이 컴퓨터로 보는 꼴 (ownComputer): 주소 · 이름은 글로만 본다. 루프백으로 풀리는 바깥 이름은 보지 못한다 (라이브러리가 거절 목록의 주소로 막는다)', () => {
+    const o = { names: ['mac.tail1234.ts.net'], addresses: ['192.168.0.7', 'fe80::aede:48ff:fe00:1122%en0', '100.101.102.103'], hostname: 'Mac-Studio.local' }
+    for (const h of ['192.168.0.7', '100.101.102.103', 'fe80::aede:48ff:fe00:1122', '[FE80::AEDE:48FF:FE00:1122]', '::ffff:192.168.0.7', '3232235527', 'mac-studio.local', 'Mac-Studio', 'mac-studio.local.', 'MAC.tail1234.ts.net']) expect(ownComputer(h, o), h).toBe(true)
+    for (const h of ['192.168.0.8', '10.0.0.5', 'printer.local', 'mac-studio.example.com', 'other.tail1234.ts.net', 'localtest.me', 'localhost.example.com', 'notlocalhost', '128.0.0.1', '1.0.0.127', 'pypi.org', '']) expect(ownComputer(h, o), h).toBe(false)
   })
 })

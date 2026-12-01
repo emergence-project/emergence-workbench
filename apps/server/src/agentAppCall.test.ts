@@ -140,7 +140,7 @@ describe('중앙 대화', () => {
 })
 
 describe('연구 대화', () => {
-  it('격리 안(기본)에서는 판정을 바꾸지 않는다: 격리의 네트워크 묻기가 이 컴퓨터로의 접속을 따로 묻는다', () => {
+  it('격리 안(기본)에서는 이 묻기를 쓰지 않는다: 격리가 이 컴퓨터로의 접속을 묻지 않고 막는다 (agentSandbox.ts)', () => {
     expect(run(ctx.projAuto, CARD).kind).toBe('allow')
     for (const name of ['projEdit', 'projAsk'] as const) expect(run(ctx[name], CARD)).toMatchObject({ kind: 'ask', does: 'run', key: 'run:node' })
   })

@@ -343,6 +343,26 @@
       "note": "벽이 아니다: 글에 보이는 흔한 꼴만 잡는다. 스크립트 파일 안의 호출, 이름을 숨긴 한 줄 코드는 잡지 못한다(시험 「알려진 한계」). 실제 벽은 앱 고치기 · 중앙 대화의 OS 격리이고 따로 계획한다(12/1 사용자 결정 「좁게 합치고 벽은 OS 격리로」). 12/1에 잰 것: 이 맥의 앱 고치기 대화 38개의 셸 명령 1890개 가운데 한 줄 코드가 311개(16%, 대화마다 평균 8번, 열에 아홉은 파일만 읽고 고침)라 한 줄 코드를 모두 묻는 안은 뺐고, 지금 기준으로 느는 물음은 대화마다 평균 0.5번이다. 다시 볼 때: 「이 앱 서버 부르기」 · 「한 줄 코드의 네트워크 · 프로그램 호출」 허락 카드 수와 그 가운데 거절한 수, OS 격리가 들어왔는지. 완화는 사용자 허락이 있어야 한다"
     },
     {
+      "id": "sandbox-own-computer",
+      "rule": "OS 격리 안의 대화(연구 · 지식)의 명령은 이 컴퓨터(루프백 · 이 컴퓨터의 주소와 이름 · 「폰에서 보기」 이름)에 접속하지 못한다: 격리의 거절 목록이 묻지 않고 막고, 물음으로 온 꼴은 판정이 거절하며(사용자에게 허락을 내주지 않는다), curl이 루프백에 붙는 줄은 돌리기 전에 거절하고 대신 쓸 앱 도구를 알린다",
+      "where": "apps/server/src/agentSandbox.ts(LOOPBACK_DENIED · ownComputer · sandboxFor), apps/server/src/agentPolicy.ts(judgeNet), apps/server/src/agentLoopback.ts(loopbackFirst · boxedDenied), packages/core/src/chat-loopback.ts(curlsLoopback), apps/server/src/agentPrompts.ts(SANDBOX_BRIEF)",
+      "kind": "safety",
+      "audience": "uses",
+      "enforce": "code",
+      "since": "2026-12-01",
+      "why": "격리의 네트워크 물음에는 포트가 없고, 사용자가 「내부 네트워크 · 127.0.0.1」을 한 번 허락하면 라이브러리가 그 호스트를 대화 내내 허락해 이 컴퓨터의 모든 포트(이 앱의 서버, 「같은 컴퓨터」만 확인하는 터미널 길 포함)가 물음 없이 열렸다(12/1 시험). 그리고 11/30의 「읽기만 하는 curl은 묻지 않음」은 격리 안에서 판정을 지나간 뒤 실패해 에이전트가 헛된 시도에 토큰을 썼다",
+      "measure": {
+        "touch": [
+          "apps/server/src/agentSandbox.ts",
+          "apps/server/src/agentLoopback.ts",
+          "packages/core/src/chat-loopback.ts"
+        ]
+      },
+      "review": "2026-12-31",
+      "verdict": "keep",
+      "note": "벽은 격리의 거절 목록(프록시 길)과 Seatbelt(프록시 없는 길)이고, 판정의 거절은 그 벽에 부딪히기 전에 알려 주는 것이다(curl이 주소 자리에 루프백을 받는 꼴만 본다. 다른 프로그램 · 변수로 만든 주소는 전처럼 판정하고 격리가 막는다). 맥의 Claude Code 2.1.291 · 2.1.329에서 시험했다(docs/specs/2026-11-27-agent-sandbox.md 6절). 못 막는 것: 격리를 띄우지 못한 컴퓨터, 대화를 띄운 뒤 생긴 주소로 풀리는 이름. 다시 볼 때: 「격리 안의 명령은 이 컴퓨터에 접속하지 못합니다」 막힘 기록의 수와 그 뒤 같은 대화가 다른 꼴로 다시 시도한 수, 이 컴퓨터의 서비스(로컬 모델 서버 등)를 쓰려다 막힌 사용자 요청. 완화는 사용자 허락이 있어야 한다"
+    },
+    {
       "id": "command-permission",
       "rule": "앱 안 대화의 도구 · 명령은 허락 · 묻기 · 막기로 판정한다",
       "where": "packages/core/src/chat-*.ts, apps/server/src/agentPolicy.ts",

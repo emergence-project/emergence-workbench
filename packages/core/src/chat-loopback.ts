@@ -105,3 +105,23 @@ export function loopbackReadsReplaced(cmd: string, ok: (u: LoopbackUrl) => boole
   }
   return found ? out + cmd.slice(at) : null
 }
+
+/** curl 이 주소로 받는 낱말이 루프백인 꼴 (포트 · 길은 무엇이든). 0.0.0.0 도 이 컴퓨터다 */
+const LOOP_TARGET = /^(?:https?:\/\/)?(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(?::\d{1,5})?(?:[/?#].*)?$/i
+/** 값을 받지 않는 옵션 (그 뒤의 낱말은 주소 자리다). 모르는 옵션 뒤의 낱말은 그 옵션의 값일 수 있어 주소로 보지 않는다 */
+const BEFORE_URL = /^(?:-[sSfiIkvLNgq46]+|--(?:silent|show-error|fail|fail-with-body|include|head|insecure|verbose|location|compressed|no-buffer|globoff|ipv4|ipv6|no-progress-meter|url))$/
+
+/**
+ * 줄에 curl 이 이 컴퓨터의 루프백 주소로 붙는 조각이 있는가 (2026-12-01, OS 격리 안의 대화에서 돌리기 전에 거절하려고: 격리가 루프백을 막아 반드시 실패한다).
+ * 거절하는 데 쓰니 맞는 꼴만 본다: 위의 확실한 읽기 줄(loopbackReadsReplaced, 포트 · 길 무관)이거나, curl 조각의 주소 자리(맨 앞 · 옵션이 아닌 낱말 뒤 ·
+ * 값을 받지 않는 옵션 뒤)에 루프백 주소(localhost · 127.0.0.1 · [::1] · 0.0.0.0)가 선 꼴. -d localhost · -o localhost · -x localhost:8080 처럼
+ * 다른 옵션의 값으로 선 낱말, 변수 · 치환으로 만든 주소, curl 이 아닌 프로그램은 보지 않는다 (그 줄은 전처럼 판정한다)
+ */
+export function curlsLoopback(cmd: string): boolean {
+  if (loopbackReadsReplaced(cmd, () => true) !== null) return true
+  return segments(cmd).some((seg) => {
+    if (!/^curl\s/.test(seg)) return false
+    const w = words(redirects(seg).rest)
+    return w.some((a, i) => i > 0 && LOOP_TARGET.test(a) && (!w[i - 1]!.startsWith('-') || BEFORE_URL.test(w[i - 1]!)))
+  })
+}

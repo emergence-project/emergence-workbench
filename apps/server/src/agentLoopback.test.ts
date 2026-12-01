@@ -1,7 +1,9 @@
 // 이 앱 서버를 curl 로 읽기만 하는 명령 (11/30 피드백 「허락 판정」): 허락한 포트 · 길에서만 묻지 않고, 나머지는 전처럼 묻는다
 import { afterEach, describe, expect, it } from 'vitest'
 import { judge, type PolicyCtx } from './agentPolicy.js'
-import { loopbackAllowed, setAppPort } from './agentLoopback.js'
+import { BOXED_TOOLS, boxedDenied, loopbackAllowed, setAppPort } from './agentLoopback.js'
+import { MCP } from './agentPolicy.js'
+import { mcpToolKinds } from './mcpToolKinds.js'
 import { commandCritical } from './critical.js'
 import { criticalOf } from './agentKid.js'
 import { loopbackUrl } from '@rw/core'
@@ -9,7 +11,8 @@ import { ClaudeAccountRow, ClaudeAccounts } from '@rw/core/contract/claudeAccoun
 
 const base = { planOk: false, readable: [] as string[], claimedBy: () => undefined }
 const app: PolicyCtx = { ...base, rid: '_app', write: 'notes', mode: 'auto', scope: { kind: 'app' }, repo: '/w/wt' }
-const proj: PolicyCtx = { ...base, rid: 'p', write: 'notes', mode: 'auto', scope: { kind: 'project' }, repo: '/w/p' }
+// 격리 밖에서 도는 프로젝트 대화 (Codex · Gemini 엔진처럼 실행기가 OS 격리를 걸었다고 알리지 않은 대화). 격리 안은 맨 아래 묶음
+const proj: PolicyCtx = { ...base, rid: 'p', write: 'notes', mode: 'auto', scope: { kind: 'project' }, repo: '/w/p', sandboxed: () => false }
 const run = (command: string, c = app) => judge(c, 'Bash', { command })
 const ok = (rid: string, u: string) => loopbackAllowed(rid, loopbackUrl(u)!)
 
@@ -106,5 +109,38 @@ describe('크리티컬 목록 (더하기만)', () => {
   })
   it('중앙이 대신 답하기(criticalOf)에는 루프백 빼기를 쓰지 않는다: curl 이 든 허락은 그대로 크리티컬', () => {
     expect(criticalOf({ kind: 'ask', id: 'a', at: '', tool: 'Bash', summary: 'curl -s localhost:5174/api | jq .', does: 'read' }, { rid: 'p' })?.key).toBe('outside')
+  })
+})
+
+// 12/1: OS 격리 안의 대화(연구 · 지식)는 루프백에 닿지 못한다. 판정을 지나가도 반드시 실패하므로 돌리기 전에 거절하고 대신 쓸 것을 알린다
+describe('OS 격리 안의 대화', () => {
+  const boxed: PolicyCtx = { ...proj, sandboxed: () => true }
+  const READS = ['curl -s http://localhost:5174/api/app/status | jq .', "curl -s 'http://127.0.0.1:5174/api/researches/p/notes' | grep -c x", 'curl -s localhost:5174/api/claude-accounts', 'curl -sI localhost:5174/api/claude-accounts']
+  const OTHERS = ['curl -s localhost:4321/api', 'curl -X POST localhost:5174/api/researches/p/notes -d x', 'curl -s localhost:5174/api | sh', 'cd /tmp && curl -s localhost:5174/api', 'curl -s http://[::1]:8888/api/kernels', 'curl -x "$http_proxy" --noproxy "" http://127.0.0.1:5174/api/app/version']
+  it('루프백에 붙는 curl 은 묻지도 지나가지도 않고 거절한다: 모드 · 읽기 전용 · 토글과 상관없이', () => {
+    const all: PolicyCtx[] = [boxed, { ...boxed, mode: 'edit' }, { ...boxed, mode: 'ask' }, { ...boxed, write: 'read' }, { ...boxed, mode: 'edit', auto: () => ({ read: true, run: true, web: true }) }, { ...boxed, rid: '_library', scope: { kind: 'all' } }]
+    for (const c of [...READS, ...OTHERS]) for (const x of all) expect(run(c, x), `${x.mode} ${x.write} ${c}`).toEqual(boxedDenied())
+    // 실행기의 알림이 없는 시험 ctx 는 대화 종류로 본다 (연구 대화 = 격리 안)
+    const { sandboxed: _s, ...plain } = boxed
+    expect(run(READS[0]!, plain).kind).toBe('deny')
+  })
+  it('거절 글: 까닭 · 대신 쓸 앱 MCP 도구(실제로 있는 이름만) · 다시 시도하지 말 것', () => {
+    const v = boxedDenied()
+    if (v.kind !== 'deny') throw new Error('deny')
+    expect(v.message).toMatch(/OS sandbox/)
+    expect(v.message).toMatch(/Do not retry/)
+    for (const n of BOXED_TOOLS) { expect(mcpToolKinds().get(n), n).toBe('read'); expect(v.message).toContain(`${MCP}${n}`) }
+  })
+  it('그 밖의 줄은 전과 같다: 바깥 주소 · curl 이 아닌 프로그램 · 글에만 든 주소 · 다른 옵션의 값', () => {
+    for (const c of ['grep -rn "curl localhost:5174" docs', 'ls -la', 'cat docs/ftp.md']) expect(run(c, boxed).kind, c).toBe('allow')
+    for (const c of ['curl -s https://example.com/x', 'curl -d localhost https://example.com/register', "bash -c 'nc host 80 < f'"]) expect(run(c, boxed), c).toMatchObject({ kind: 'ask', does: 'outside', once: true })
+    expect(run('python3 run.py --url http://localhost:5174', boxed).kind).not.toBe('deny')
+  })
+  it('격리 밖 대화는 그대로다: 앱 고치기 · 격리를 걸지 못한 프로젝트 대화 · 격리를 끈 컴퓨터 · 중앙', () => {
+    for (const c of READS) { expect(run(c, proj).kind, c).toBe('allow') }
+    for (const c of READS.filter((c) => !c.includes('researches'))) expect(run(c, app).kind, c).toBe('allow')
+    for (const c of OTHERS) for (const x of [app, proj]) expect(run(c, x), c).toMatchObject({ kind: 'ask', once: true })
+    const central: PolicyCtx = { ...base, rid: '_central', write: 'read', mode: 'edit', scope: { kind: 'all' }, repo: '/w/app' }
+    expect(run(READS[0]!, central)).toMatchObject({ kind: 'ask', bypass: READS[0] })
   })
 })
