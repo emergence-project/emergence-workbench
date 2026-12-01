@@ -125,7 +125,7 @@ function MoreList<T>({ items, render, empty }: { items: T[]; render(x: T): React
   </>
 }
 
-/** 정보 갈래. 머리줄의 시계(이력 보기)가 켜져 있으면 Markdown 노트는 그 파일을 고친 커밋 목록 (11/16 시안 2절 ③′, 시계는 11/28에 툴바에서 머리줄로) */
+/** 정보 갈래. 머리줄의 시계(이력 보기)가 켜져 있으면 Markdown 노트는 그 파일을 고친 커밋 목록 (11/16 시안 2절 ③′, 시계는 11/28에 노트 머리줄에서 정보 머리줄로) */
 export function NoteInfo(props: Parameters<typeof NoteInfoBody>[0]) {
   const history = useNoteHistory()
   const md = props.row.file.endsWith('.md')

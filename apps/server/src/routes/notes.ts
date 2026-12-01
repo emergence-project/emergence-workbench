@@ -24,7 +24,7 @@ export function registerNotes(app: FastifyInstance, ctx: RouteContext): void {
     const ix = ctx.conceptIndex()
     return noteLinks(wbOf(req.params.rid), req.query.file, ix && { resolve: (n) => ix.resolve(n), rows: (ids) => ix.rows(ids) })
   })
-  /** 노트 파일을 Finder에서 보인다 (맥, 노트 도구 줄 ⋯ "Finder에서 보기"): { file } */
+  /** 노트 파일을 Finder에서 보인다 (맥, 노트 머리줄 ⋯ "Finder에서 보기"): { file } */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/notes/reveal', replies(C.NoteOk), async (req): Promise<C.NoteOk> => {
     const wb = wbOf(req.params.rid)
     const { file } = parseBody(C.NoteRevealBody, req.body)

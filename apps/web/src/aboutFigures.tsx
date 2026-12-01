@@ -7,7 +7,7 @@ import { TAG_NOTES } from './feedbackTags'
 
 /**
  * 이 앱 소개의 그림과 표 (10/8 사용자 "기호와 구조는 표와 그림으로도 보이게").
- * 글로만 설명하던 구조(글의 종류, 상태, 툴바, 지시와 피드백의 흐름, 파일 위치)를 실제 화면 부품으로 작게 그린다.
+ * 글로만 설명하던 구조(글의 종류, 상태, 머리줄, 지시와 피드백의 흐름, 파일 위치)를 실제 화면 부품으로 작게 그린다.
  * 기호는 화면이 쓰는 것(StatusDot, icons.tsx)을 그대로 쓰므로 화면이 바뀌면 그림도 함께 바뀐다.
  */
 
@@ -114,11 +114,11 @@ export function StatesTable() {
     <table className="about-sym-table about-states">
       <thead><tr><th>{t('대상', 'Item')}</th><th>{t('상태 (색 점과 이름)', 'Status (colored dot and name)')}</th><th>{t('사용자가 고르는 곳', 'Where you set it')}</th></tr></thead>
       <tbody>
-        <tr><td><b>{t('노트', 'Notes')}</b></td><td>{d('in-progress', IP)} {d('blocked', BL)} {d('stopped', DR)} {d('solved', SO)}</td><td className="muted">{t('노트 툴바 왼쪽의 상태. 멈춤·폐기는 다시 열 조건을 적음', 'Status at the left of the note toolbar. Blocked and Dropped get a reopen condition')}</td></tr>
+        <tr><td><b>{t('노트', 'Notes')}</b></td><td>{d('in-progress', IP)} {d('blocked', BL)} {d('stopped', DR)} {d('solved', SO)}</td><td className="muted">{t('노트 머리줄 왼쪽의 상태. 멈춤·폐기는 다시 열 조건을 적음', 'Status at the left of the note header row. Blocked and Dropped get a reopen condition')}</td></tr>
         <tr><td><b>{t('지시', 'Instructions')}</b></td><td>{d('in-progress', IP)} {d('blocked', t('판단 대기', 'Awaiting decision'))} {d('blocked', BL)} {d('stopped', DR)} {d('solved', SO)}</td><td className="muted">{t('기록 화면 맨 위의 지시 카드(반려 · 승인 · ⋯ 멈춤 · 폐기)', 'Instruction cards at the top of Records (Revise · Approve · ⋯ Blocked · Dropped)')}</td></tr>
         <tr><td><b>{t('프로젝트', 'Projects')}</b></td><td>{d('in-progress', IP)} {d('blocked', BL)} {d('solved', t('완료', 'Done'))}</td><td className="muted">{t('프로젝트 수정 창', 'Edit project dialog')}</td></tr>
         <tr><td><b>{t('진술', 'Statements')}</b></td><td><span className="about-state"><ProofMark p="solved" /> {t('증명 작업의 상태', 'status of the proof work')}</span> <span className="about-state"><ProofMark p="none" /> {t('증명 작업 없음', 'no proof work')}</span> <span className="about-state"><ProofMark p="given" /> {t('공리·정의', 'axiom or definition')}</span></td><td className="muted">{t('증명하는 노트의 상태를 따라감', 'Follows the status of the note that proves it')}</td></tr>
-        <tr><td><b>{t('개념노트', 'Concept notes')}</b></td><td><span className="about-state"><i className="mark-ico" aria-hidden>{Icon.check}</i> {t('확인함', 'Reviewed')}</span> <span className="about-state"><i className="mark-ico" aria-hidden>{Icon.unchecked}</i> {t('확인 전', 'Not reviewed')}</span> <span className="about-state muted">{t('미완성 · 잠김', 'Incomplete · Locked')}</span></td><td className="muted">{t('개념노트 툴바의 확인 (미완성은 앱이 붙임)', 'Review in the concept note toolbar (Incomplete is set by the app)')}</td></tr>
+        <tr><td><b>{t('개념노트', 'Concept notes')}</b></td><td><span className="about-state"><i className="mark-ico" aria-hidden>{Icon.check}</i> {t('확인함', 'Reviewed')}</span> <span className="about-state"><i className="mark-ico" aria-hidden>{Icon.unchecked}</i> {t('확인 전', 'Not reviewed')}</span> <span className="about-state muted">{t('미완성 · 잠김', 'Incomplete · Locked')}</span></td><td className="muted">{t('개념노트 머리줄의 확인 (미완성은 앱이 붙임)', 'Review in the concept note header row (Incomplete is set by the app)')}</td></tr>
         <tr><td><b>{t('소개 절', 'About sections')}</b></td><td><span className="about-state"><i className="mark-ico" aria-hidden>{Icon.check}</i> {t('확인함', 'Reviewed')}</span> <span className="about-state">{turn} {t('확인 전', 'Not reviewed')}</span> <span className="about-state muted">{t('반영 대기', 'Waiting to apply')}</span></td><td className="muted">{t('소개 오른쪽 「이력」 줄의 ✓(맞아요). 확인 전은 확인한 뒤 그 절을 고친 업데이트가 있으면 자동으로 붙고, 누르면 그 줄이 열림', '✓ (That is right) on a row of "History" on the right of About. Not reviewed appears on its own when an update changed the section after you reviewed it; click it to open that row')}</td></tr>
         <tr><td><b>{t('피드백', 'Feedback')}</b></td><td><span className="about-state">{turn} {t('확인 필요', 'Needs review')}</span> <span className="about-state muted">{t('대기 · 수정(반영 · 거절 · 확인 필요) · 질문(답변) · 제안(동의 · 나중에 · 거절)', 'Waiting · Fix (Applied · Declined · Needs review) · Question (Answered) · Suggestion (Agreed · Later · Declined)')}</span> <span className="about-state">{t('질문 · 반려 · 승인', 'Ask · Revise · Approve')} / {t('질문 · 중단 · 진행', 'Ask · Stop · Proceed')}</span></td><td className="muted">{t('피드백 화면 항목 아래 입력란의 버튼', 'Buttons under an item on the Feedback screen')}</td></tr>
       </tbody>
@@ -136,10 +136,10 @@ export function TurnFigure() {
   )
 }
 
-/** 노트 툴바: 왼쪽 무엇 · 가운데 보기 · 오른쪽 행동 (읽기와 고치기) */
+/** 노트 머리줄: 왼쪽 무엇 · 가운데 보기 · 오른쪽 행동 (읽기와 고치기) */
 export function NoteToolbarFigure() {
   return (
-    <figure className="about-fig about-tb" aria-label={t('노트 툴바: 왼쪽 상태, 가운데 보기, 오른쪽 저장 상태와 행동', 'Note toolbar: status on the left, view in the middle, save status and actions on the right')}>
+    <figure className="about-fig about-tb" aria-label={t('노트 머리줄: 왼쪽 상태, 가운데 보기, 오른쪽 저장 상태와 행동', 'Note header row: status on the left, view in the middle, save status and actions on the right')}>
       <div className="tb-zones muted"><span>{t('왼쪽 · 무엇', 'Left · what')}</span><span>{t('가운데 · 보기', 'Middle · view')}</span><span>{t('오른쪽 · 행동', 'Right · actions')}</span></div>
       <div className="tb-bar">
         <span className="tb-l"><StatusDot s="in-progress" label /></span>

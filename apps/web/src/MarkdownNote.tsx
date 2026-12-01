@@ -91,8 +91,8 @@ export function followLink(rid: string, e: React.MouseEvent): void {
 
 /**
  * 본문 읽기·고치기. text는 파일 전체, onSave는 파일 전체를 받는다 (머리말은 지금 파일의 것 그대로).
- * editing은 바깥이 가진다 (노트 도구 줄의 고치기).
- * view·onDraft를 주면 노트 도구 줄이 보기를 바꾸고 고칠 때마다 파일 전체를 받아 저절로 저장한다 (10/5 노트 도구 줄 "편집 완료").
+ * editing은 바깥이 가진다 (노트 머리줄의 고치기).
+ * view·onDraft를 주면 노트 머리줄이 보기를 바꾸고 고칠 때마다 파일 전체를 받아 저절로 저장한다 (10/5 노트 머리줄 "편집 완료").
  */
 export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCancel, empty, head, footer, file, target, view, onDraft, tocOwner }: {
   rid: string; text: string; rapi: ResearchApi; kind: 'note' | 'aux'; editing: boolean

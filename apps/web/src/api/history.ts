@@ -1,4 +1,4 @@
-// ---------- 파일 이력 (노트 툴바 시계, 서버 routes/history.ts) ----------
+// ---------- 파일 이력 (노트 머리줄 시계, 서버 routes/history.ts) ----------
 import { json, req } from './http'
 import type { FileHistory, FileLastChange, FileVersions } from '@rw/core/contract/history'
 

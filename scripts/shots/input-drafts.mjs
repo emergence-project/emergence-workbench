@@ -419,7 +419,7 @@ try {
   // 시안 지시 입력란의 초안은 크게 보기를 닫거나 다른 화면에 다녀와도 남는다 (11/30, #802 검토: 부품 안에만 있어 사라졌다)
   await caseOf('mockup-instruction-draft-survives-leaving', async (page) => {
     await catchWrites(page)
-    const id = (await (await api.post('/api/agent-chats', { data: { rid: '_app', text: '노트 툴바의 내보내기 메뉴가 화면 오른쪽에서 잘린다', mode: 'edit' } })).json()).chat.id
+    const id = (await (await api.post('/api/agent-chats', { data: { rid: '_app', text: '노트 머리줄의 내보내기 메뉴가 화면 오른쪽에서 잘린다', mode: 'edit' } })).json()).chat.id
     await eventually(async () => (await (await api.get(`/api/agent-chats/${id}`)).json()).chat.state === 'idle', 'The sandbox app conversation did not finish')
     const open = async () => {
       await page.locator('[data-ui="시안"] .ac-mockup-pic').first().click()

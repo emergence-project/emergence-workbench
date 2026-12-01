@@ -100,7 +100,7 @@ export function FeedbackPage({ focus }: { focus?: string } = {}) {
 
   const shown = useMemo(() => filterFeedback(entries ?? [], hiddenStates, hiddenTypes), [entries, hiddenStates, hiddenTypes])
   const groups = useMemo(() => (group === '시각' ? [] : groupFeedback(shown, group)), [shown, group])
-  // 내 차례: 결정 필요 먼저, 확인만은 그 아래 옅게. 확인만을 한꺼번에 승인은 툴바 오른쪽 행동
+  // 내 차례: 결정 필요 먼저, 확인만은 그 아래 옅게. 확인만을 한꺼번에 승인은 머리줄 오른쪽 행동
   const confirm = useFeedbackConfirm(shown)
   const filtered = hiddenStates.size > 0 || hiddenTypes.size > 0
   const mine = shown.filter((e) => isMyTurn(e)).length
@@ -437,7 +437,7 @@ function PublishButton() {
 
   const publish = async () => {
     setBusy(true)
-    // 결과는 화면 아래 알림으로 (11/20 시안 2절: 툴바에 글이 끼면 배치가 밀린다). 실패는 닫을 때까지 남기고 「다시 등록」
+    // 결과는 화면 아래 알림으로 (11/20 시안 2절: 머리줄에 글이 끼면 배치가 밀린다). 실패는 닫을 때까지 남기고 「다시 등록」
     try { flash((await records.publishFeedback()).message) } catch (e) { flash(e instanceof Error ? e.message : String(e), { label: t('다시 등록', 'Register again'), run: () => void publish() }, { error: true }) } finally {
       setBusy(false); void client.invalidateQueries({ queryKey: qk.feedback })
     }

@@ -44,7 +44,7 @@ body.feedback-on .toast { bottom: 76px; }
 .fbp-auto { margin-right: var(--sp-2); }
 .fbp-picks { display: flex; align-items: center; gap: var(--sp-4); }
 .fbp-filters { justify-self: start; justify-content: flex-start; flex-wrap: nowrap; }
-/* 툴바 왼쪽 수 (11/30 한 목록): 「피드백 n · 내 차례 n」, 내 차례만 주황. 바로 옆이 필터 깔때기 */
+/* 머리줄 왼쪽 수 (11/30 한 목록): 「피드백 n · 내 차례 n」, 내 차례만 주황. 바로 옆이 필터 깔때기 */
 .fbp-filters { gap: var(--sp-2); }
 .fbp-count { font-size: var(--fs-sm); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .fbp-count .turn { color: var(--s-blocked); font-weight: var(--fw-strong); }

@@ -18,7 +18,7 @@ const END_CHECK = { pass: tr('✓ 통과', '✓ Met'), fail: tr('! 미달', '! N
 /**
  * 맡긴 일의 보고서 (시안 v31): 작업 파일 자체를 읽는 화면.
  * 머리 표는 판단에 쓰는 줄만(맡긴 일(11/8: 무엇을 맡겼는지 접지 않고) · 종결 조건 · 검증, 11/30 8c). 프로젝트 · 주제 · 맡긴 날 · 결과 · 파일은 오른쪽 정보 칸(TaskInfo.tsx),
- * 상태 · 에이전트 · 시각은 툴바. 1 요약과 결론(사용자 확인 요청에 답하기),
+ * 상태 · 에이전트 · 시각은 머리줄. 1 요약과 결론(사용자 확인 요청에 답하기),
  * 2 근거, 3 남은 문제, 4 다음 지시(승인 · 고치기 · 빼기, 직접 적기). 접힌 절: 검증 상세, 맡길 때 적은 것.
  * 판단에 쓴 시간은 이 화면을 연 때부터 잰다(보이지 않음).
  */
@@ -65,7 +65,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
           <NoteAsk rid={rid} target={taskTarget(t.id, t.title)} source={t.body}>
           {sendBack && <SendBackRow onCancel={() => setSendBack(false)} onSend={(note) => { setSendBack(false); void judge('send-back', note) }} />}
           <h1 className="tk-rep-title">{t.title}</h1>
-          {/* 판단에 쓰는 줄만 (11/30 8c): 프로젝트 · 주제 · 맡긴 날 · 결과 · 파일은 오른쪽 정보 칸(TaskInfo.tsx), 상태 · 맡은 에이전트는 위 툴바 */}
+          {/* 판단에 쓰는 줄만 (11/30 8c): 프로젝트 · 주제 · 맡긴 날 · 결과 · 파일은 오른쪽 정보 칸(TaskInfo.tsx), 상태 · 맡은 에이전트는 위 머리줄 */}
           <dl className="tk-props" aria-label={tr('판단에 쓰는 것', 'For your decision')}>
             {t.task && <><dt>{tr('작업 내용', 'Task')}</dt><dd>{t.task}</dd></>}
             <dt>{tr('종결 조건', 'Completion criteria')}</dt><dd>{t.endCheck && <b className="tk-pass">{END_CHECK[t.endCheck]}</b>}{t.endCheck && t.endCondition && ' · '}

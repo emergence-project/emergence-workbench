@@ -86,7 +86,7 @@ export function MissingConcept({ name, info, rid, onChanged, renderNote }: {
   return (
     <div className="ws-doc note-screen cn-doc cn-missing" data-ui="없는 개념노트">
       <section className="pane">
-        {/* 보통 노트와 같은 툴바 자리 (제목이 같은 높이에 오게): 이 노트는 아직 고칠 것이 없어 비어 있다 */}
+        {/* 보통 노트와 같은 머리줄 자리 (제목이 같은 높이에 오게): 이 노트는 아직 고칠 것이 없어 비어 있다 */}
         <div className="note-toolbar" data-ui="머리줄"><div className="nt-row"><div className="nt-left" /></div></div>
         <div className="scroll kn-read">
           <div className="page-body cn-body">

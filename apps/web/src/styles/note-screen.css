@@ -1,4 +1,4 @@
-/* 노트 화면 (10/5 시안 "노트 화면"): 상단바 · 탭 줄 · 노트 도구 줄 · 본문 머리 · 왼쪽 사이드바 나무와 절 목차 · 오른쪽 사이드바 */
+/* 노트 화면 (10/5 시안 "노트 화면"): 상단바 · 탭 줄 · 노트 머리줄 · 본문 머리 · 왼쪽 사이드바 나무와 절 목차 · 오른쪽 사이드바 */
 
 /* ---------- 상단바: 왼쪽 버튼 · 가운데 위치 · 오른쪽 버튼 ---------- */
 .topbar .tb-left { flex: none; }
@@ -15,9 +15,9 @@
 .ws-tabs[draggable='true'] { cursor: grab; }
 .ws-tabs[draggable='true'] .ws-tab { cursor: pointer; }
 
-/* ---------- 노트 도구 줄 ---------- */
+/* ---------- 노트 머리줄 ---------- */
 .note-toolbar { flex: none; container: note-toolbar / inline-size; padding: 0 var(--sp-3); border-bottom: 1px solid var(--line); background: var(--bg); }
-/* 툴바 높이는 가운데 툴바 · 탭 바와 같은 --head-h (11/30, 아래 선 1px 포함). 줄이 넘치면 위아래 여백을 둔다 */
+/* 노트 머리줄 높이는 사이드바 머리줄 · 탭 바와 같은 --head-h (11/30, 아래 선 1px 포함). 줄이 넘치면 위아래 여백을 둔다 */
 .nt-row { display: flex; align-items: center; gap: var(--sp-2); row-gap: var(--sp-1); min-height: calc(var(--head-h) - 1px); }
 .nt-left { display: flex; align-items: center; gap: var(--sp-2); flex: 1; min-width: 0; }
 .nt-with-view { display: grid; } /* 칸 나눔은 .bar3, 여기서는 위 .nt-row의 flex만 덮는다 */
@@ -32,8 +32,8 @@
 .note-toolbar .nt-pdf { color: var(--s-caution); word-break: keep-all; }
 .note-toolbar .nt-pdf.bad { color: var(--danger); }
 .note-toolbar .nt-pdf::before { content: '· '; color: var(--text-3); }
-/* 툴바 아이콘은 다른 머리줄 · 툴바와 같은 테두리 없는 .icon-btn (11/30 결정 「노트 툴바 아이콘 테두리 없이」) */
-/* 컴파일 ▶은 툴바의 다른 단추와 같은 28px 정사각형 (11/30 툴바 36px, 그 전 32px) */
+/* 머리줄 아이콘은 다른 머리줄과 같은 테두리 없는 .icon-btn (11/30 결정 「노트 툴바 아이콘 테두리 없이」) */
+/* 컴파일 ▶은 머리줄의 다른 단추와 같은 28px 정사각형 (11/30 머리줄 36px, 그 전 32px) */
 .note-toolbar .nt-play { width: var(--input-h); height: var(--input-h); padding: 0; }
 .note-toolbar .nt-more { position: relative; display: inline-flex; }
 .note-toolbar .nt-menu { top: calc(100% + 4px); right: 0; min-width: 190px; }
