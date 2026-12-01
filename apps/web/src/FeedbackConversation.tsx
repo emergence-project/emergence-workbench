@@ -9,6 +9,7 @@ import { ApproveButton, resultToApprove } from './FeedbackAnswer'
 import { BeforeAfter, FeedbackMockups, HandlingPictures } from './FeedbackViewer'
 import { feedbackConversation, latestReply, lockedBefore, splitThread, summaryAt, summaryRows, tagKey, type ThreadStep } from './feedbackThread'
 import { stateOf } from './feedbackBuckets'
+import { confirmedInChat } from '@rw/core'
 import { plural, t } from './i18n'
 import { feedbackLabel as label, REPLY, TAG_NOTES } from './feedbackTags'
 import { href } from './router'
@@ -39,7 +40,9 @@ export function Summary({ e, onOpinion }: { e: FeedbackItem; onOpinion?(): void 
   if (!rows.length && !revised.length) return null
   return (
     <div className="fbp-summary" data-ui="처리 요약">
-      <div className="fbp-now-head"><span className="tag">{t('지금 처리', 'Current handling')}{summaryAt(st) ? ` · ${whenOf(summaryAt(st)!)}` : ''}</span></div>
+      <div className="fbp-now-head"><span className="tag">{t('지금 처리', 'Current handling')}{summaryAt(st) ? ` · ${whenOf(summaryAt(st)!)}` : ''}</span>{
+        // 대화에서 사용자와 함께 끝낸 처리 (12/1): 승인을 다시 묻지 않고 닫혀 있다는 것을 무채색 태그 하나로
+        confirmedInChat(e) && <span className="tag" data-ui="대화에서 확인함" title={t('이 처리를 한 대화에서 결과를 보고 끝내서, 승인을 다시 묻지 않고 닫았습니다. 다시 열려면 「의견 남기기」로 반려 · 진행 · 논의를 보냅니다', 'You saw the result and closed this in the conversation that handled it, so it was closed without asking you to approve again. To reopen it, use Leave a reply to send back, go ahead or discuss')}>{t('대화에서 확인함', 'Confirmed in chat')} · {whenOf(st.confirmed!)}</span>}</div>
       {rows.map((r) => (
         <div key={r.field} className="fbp-summary-row">
           <b>{FIELD_NAME[r.field]}</b><span className="fbp-summary-text"><MemoText text={r.text} /></span><span className="muted">{r.at ? whenOf(r.at) : ''}</span>

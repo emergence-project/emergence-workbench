@@ -224,6 +224,8 @@ body:has(.overlay, .quick) .fb-toggle:not(.on, :hover) { background: var(--bg); 
 /* 지금 처리 카드 안 배치와 의견 종류 (11/8 시안 N7ik 3절) */
 .fbp-now-head, .fbp-summary > .fbp-pictures, .fbp-now-version, .fbp-now-act { grid-column: 1 / -1; }
 .fbp-now-act { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
+/* 「지금 처리」 태그 옆의 「대화에서 확인함」 태그 (12/1) */
+.fbp-now-head { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .fbp-thread-cap { font-size: var(--fs-xs); }
 .fbp-opinion { align-self: flex-start; }
 /* 피드백 시안 (11/19 FeedbackMockups.tsx): 지금 처리 카드 · 대화 글 아래 작은 그림. 크게 본 채로 「이 시안으로 진행」 · 「논의」 */

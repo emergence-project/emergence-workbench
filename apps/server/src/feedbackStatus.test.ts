@@ -4,7 +4,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import YAML from 'yaml'
-import { adoptLocalFeedback, FEEDBACK_MISSES, FEEDBACK_STATES, listAllFeedback } from './feedback.js'
+import { agentTurns, feedbackBucket } from '@rw/core'
+import { adoptLocalFeedback, FEEDBACK_MISSES, FEEDBACK_STATES, listAllFeedback, setFeedbackReview, writeFeedbackAnswer } from './feedback.js'
 import { feedbackStatusWarnings } from './feedbackStatusCheck.js'
 
 // 처리 기록이 깨지면(합치다가 같은 키가 두 번 들어가는 등) 피드백 화면이 경고를 띄운다. 합치기 전에 잡는다.
@@ -72,6 +73,50 @@ describe('feedbackStatusWarnings', () => {
       'area(화면 부위)가 없는 항목 1개: a',
       expect.stringMatching(/^revised의 miss를 알아보지 못한 항목 1개 .*: b$/),
     ])
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+})
+
+describe('대화에서 사용자와 함께 끝낸 처리 (status.yaml confirmed, 12/1)', () => {
+  const md = '# 피드백 2026-10-01\n\n## 09:00 · 수정 · 홈\n\n글자가 작아\n\n## 10:00 · 수정 · 홈\n\n색이 옅어\n\n## 11:00 · 제안 · 홈\n\n버튼을 더하자\n'
+  const setup = (status: string) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fb-confirmed-'))
+    fs.writeFileSync(path.join(dir, '2026-10-01.md'), md)
+    fs.writeFileSync(path.join(dir, 'status.yaml'), status)
+    return dir
+  }
+  const now = new Date(2026, 9, 1, 12).getTime()
+
+  it('시각으로 적은 confirmed만 읽고, 그 항목은 승인을 다시 묻지 않는다. 처리 기록은 그대로 남는다', () => {
+    const dir = setup('"2026-10-01 09:00 홈":\n  state: 반영\n  area: 홈\n  commit: "#7"\n  note: 수정 완료 (#7)\n  handled_at: 2026-10-01T09:30\n  confirmed: 2026-10-01T09:40\n"2026-10-01 10:00 홈":\n  state: 반영\n  area: 홈\n  handled_at: 2026-10-01T10:30\n  confirmed: true\n')
+    const [a, b] = ['09:00', '10:00'].map((t) => listAllFeedback(dir).find((e) => e.time === t)!)
+    expect(a!.status).toMatchObject({ state: '반영', commit: '#7', note: '수정 완료 (#7)', confirmed: '2026-10-01T09:40' })
+    expect(feedbackBucket(a!, now)).toBe('완료')
+    expect(b!.status?.confirmed).toBeUndefined()
+    expect(feedbackBucket(b!, now)).toBe('확인 필요')
+    expect(feedbackStatusWarnings(dir)).toEqual([expect.stringMatching(/^confirmed\(대화에서 함께 끝냄\)를 세지 않는 항목 1개 .*: 2026-10-01 10:00 홈$/)])
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('묻는 답에 적은 confirmed는 세지 않고 알린다', () => {
+    const dir = setup('"2026-10-01 11:00 홈":\n  state: 동의\n  area: 홈\n  handled_at: 2026-10-01T11:30\n  confirmed: 2026-10-01T11:40\n')
+    expect(feedbackBucket(listAllFeedback(dir).find((e) => e.time === '11:00')!, now)).toBe('확인 필요')
+    expect(feedbackStatusWarnings(dir)).toHaveLength(1)
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('닫힌 항목도 사용자가 수정 요청으로 다시 열고, 앱이 대신 적는 처리(앱 안의 대화)는 confirmed를 적지 못하며 지난 confirmed를 지운다', () => {
+    const dir = setup('"2026-10-01 09:00 홈":\n  state: 반영\n  area: 홈\n  note: 수정 완료 (#7)\n  handled_at: 2026-10-01T09:30\n  confirmed: 2026-10-01T09:40\n')
+    const key = '2026-10-01 09:00 홈'
+    setFeedbackReview(dir, key, '반려', '다시 보니 덜 고쳤어', new Date(2026, 9, 1, 10))
+    const reopened = listAllFeedback(dir).find((e) => e.key === key)!
+    expect(feedbackBucket(reopened, now)).toBe('대기')
+    expect(agentTurns(reopened, now)).toEqual(['rework'])
+    writeFeedbackAnswer(dir, key, { state: '반영', note: '수정 완료 (#8)', ...{ confirmed: '2026-10-01T11:00' } }, 'claude', new Date(2026, 9, 1, 11))
+    const again = listAllFeedback(dir).find((e) => e.key === key)!
+    expect(again.status?.confirmed).toBeUndefined()
+    expect(fs.readFileSync(path.join(dir, 'status.yaml'), 'utf8')).not.toContain('confirmed')
+    expect(feedbackBucket(again, now)).toBe('확인 필요')
     fs.rmSync(dir, { recursive: true, force: true })
   })
 })
