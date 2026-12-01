@@ -21,7 +21,7 @@ describe('소개 두 언어', () => {
   it('색 표와 기호 표의 줄이 같다', () => {
     expect(COLOR_ROWS_EN.map((r) => [r.status, r.token])).toEqual(COLOR_ROWS_KO.map((r) => [r.status, r.token]))
     const rows = (g: ReturnType<typeof SYMBOL_GROUPS_KO>) => g.map((x) => x.rows.length)
-    expect(rows(SYMBOL_GROUPS_EN({ icons }))).toEqual(rows(SYMBOL_GROUPS_KO({ icons })))
+    expect(rows(SYMBOL_GROUPS_EN({ icons, logo: null }))).toEqual(rows(SYMBOL_GROUPS_KO({ icons, logo: null })))
   })
 })
 

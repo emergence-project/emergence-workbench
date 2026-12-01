@@ -1,0 +1,79 @@
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode, Ref } from 'react'
+import { t } from './i18n'
+
+/**
+ * 카드 틀 (12/1 사용자 결정 「카드 통일」): 자리 넷 — 미리보기 칸(여는 카드만) · 상단줄 · 본문줄 · 하단줄. 빈 줄은 그리지 않는다.
+ * - 상단줄: 이것은 무엇이고 지금 무엇을 할 수 있나. 늘 한 줄. 왼쪽 차례 점 · 표지 · 상태 태그 하나 · 덧붙임, 오른쪽 주요 행동 둘까지와 끝 자리 ⋯
+ * - 본문줄: 무슨 내용인가. 종류(kind)마다 모양이 다르다
+ * - 하단줄: 쓴 이 · 시각 · 상태 글 · 딸린 것 ›. 행동 단추는 두지 않는다
+ * 값은 tokens.css의 --card-*, 모양은 styles/parts/card.css의 .kcard (디자인 문서 3절 「카드 틀」)
+ */
+export type CardKind = 'ask' | 'memo' | 'todo' | 'task' | 'permit' | 'plan' | 'suggest'
+
+export interface CardLook {
+  /** 본문줄의 종류별 값을 고른다 (data-kind) */
+  kind?: CardKind
+  /** 누르면 열리는 카드: 가리키면 진한 테두리 + 그림자 */
+  link?: boolean
+  /** 고름 · 펼침: 바탕 --bg-hover */
+  on?: boolean
+  /** 떠 있는 카드: 그림자 */
+  float?: boolean
+  /** 접힌 한 줄 */
+  line?: boolean
+  /** 미리보기 칸을 왼쪽에 (프로젝트 · 사람) */
+  pvLeft?: boolean
+  /** 넓은 화면: 주요 행동을 아이콘 + 이름으로 */
+  wide?: boolean
+  className?: string
+}
+
+/** 카드 틀의 클래스 이름. article이 아닌 요소(접힌 한 줄의 button)에 틀을 입힐 때 쓴다 */
+export function cardClass({ link, on, float, line, pvLeft, wide, className }: CardLook): string {
+  return ['kcard', link && 'is-link', on && 'is-on', float && 'is-float', line && 'is-line', pvLeft && 'pv-left', wide && 'is-wide', className].filter(Boolean).join(' ')
+}
+
+const filled = (x: ReactNode) => x !== null && x !== undefined && x !== false && x !== ''
+
+export function Card({ kind, link, on, float, line, pvLeft, wide, className, agent, preview, top, bottom, children, ref, ...rest }: CardLook & Omit<HTMLAttributes<HTMLElement>, 'className'> & {
+  /** 검토 카드: 테두리를 그 에이전트 색으로 (data-agent) */
+  agent?: string
+  preview?: ReactNode; top?: ReactNode; bottom?: ReactNode
+  ref?: Ref<HTMLElement>
+}) {
+  return <article ref={ref} className={cardClass({ link, on, float, line, pvLeft, wide, className })} data-kind={kind} data-agent={agent} {...rest}>
+    {filled(preview) && <div className="kcard-pv">{preview}</div>}
+    {filled(top) && <div className="kcard-top">{top}</div>}
+    {filled(children) && <div className="kcard-body">{children}</div>}
+    {filled(bottom) && <div className="kcard-bot">{bottom}</div>}
+  </article>
+}
+
+/** 상단줄 ① 차례 점: 내 차례만. pale = 확인만(승인 한 번이면 끝남) */
+export function CardTurn({ pale = false, tip }: { pale?: boolean; tip?: string }) {
+  const name = pale ? t('확인만', 'Confirm only') : t('내 차례', 'Your turn')
+  return <span className="kcard-turn" data-tip={tip ?? name}><span className={`turn-dot${pale ? ' pale' : ''}`} role="img" aria-label={name} /></span>
+}
+
+/** 상단줄 ② 표지: 종류 아이콘 + 이름 */
+export function CardLabel({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
+  return <span className="kcard-label">{icon && <span className="kcard-ico" aria-hidden>{icon}</span>}<span className="kcard-name">{children}</span></span>
+}
+
+/** 상단줄 오른쪽: 주요 행동 둘까지와 끝 자리 하나(⋯ · 별 · ×) */
+export function CardActions({ children, ...rest }: HTMLAttributes<HTMLDivElement>) {
+  return <div className="kcard-act" {...rest}>{children}</div>
+}
+
+/**
+ * 주요 행동 단추 (하면 내 차례가 끝나는 것: 답하기 · 끝내기 · 의견 보내기 · 승인). 채우지 않은 모양만.
+ * 좁은 카드는 아이콘만(이름은 툴팁), 넓은 카드(.is-wide)는 아이콘 + 이름
+ */
+export function CardAct({ icon, label, tip, className, ...rest }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & { icon: ReactNode; label: string; tip?: string }) {
+  return <button type="button" className={`icon-btn sm kcard-do${className ? ` ${className}` : ''}`} data-tip={tip ?? label} aria-label={label} {...rest}>{icon}<span className="kcard-do-name">{label}</span></button>
+}
+
+/** 본문줄의 딸린 답: 글 바로 밑 「ㄴ」자 선 */
+export function CardThread({ children, ...rest }: HTMLAttributes<HTMLDivElement>) {
+  return <div className="kcard-thread" {...rest}>{children}</div>
+}

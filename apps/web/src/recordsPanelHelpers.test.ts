@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CommentEntry } from './api/comments'
+import { hasNewAnswer, isAgentAskTurn } from './recordsPanelHelpers'
 import { inSideKinds, flatRecords, todoTalks, recordRuns, classifiedRecordCount, filterRecords, recordDate, recordPdfTab, recordRoute, rebaseRecordEdit, isUserTurnRecord, filterByStatus, sortRecords, recordWhen, wideKindOf } from './recordsPanelHelpers'
 import { normalizeRightMode } from './noteScreen'
 const entry = (kind: CommentEntry['kind'], rest: Partial<CommentEntry> = {}): CommentEntry => ({ id: 'c-20261006-1200', kind, body: 'text', where: '전체', rects: [], state: null, answers: [], ...rest })
@@ -118,13 +119,37 @@ describe('sidebar records', () => {
   })
 })
 
+describe('닫기 전까지 점 (12/1): 내 기록의 새 답', () => {
+  const said = (by: string) => ({ by, at: '2026-10-14 10:40', body: '글' })
+  it('마지막 글이 에이전트의 답이고 닫지 않았으면 점', () => {
+    expect(hasNewAnswer({ state: '답함', answers: [said('claude')] })).toBe(true)
+    expect(hasNewAnswer({ state: '답함', answers: [said('claude'), said('앱')] })).toBe(true)
+  })
+  it('내가 답했거나 닫았거나 답이 없으면 점이 없다', () => {
+    expect(hasNewAnswer({ state: '대기', answers: [said('claude'), said('사용자')] })).toBe(false)
+    expect(hasNewAnswer({ state: '끝냄', answers: [said('claude')] })).toBe(false)
+    expect(hasNewAnswer({ state: '대기', answers: [] })).toBe(false)
+  })
+  it('에이전트가 물은 질문은 상단줄의 차례 점이 맡는다 (점 둘을 두지 않는다)', () => {
+    expect(hasNewAnswer({ by: 'claude', state: '대기', answers: [said('사용자'), said('claude')] })).toBe(false)
+  })
+})
+
 describe('user turn records (10/15)', () => {
   it('is an agent-written question or instruction still waiting', () => {
-    expect(isUserTurnRecord({ kind: '질문', by: 'claude', state: '대기' })).toBe(true)
-    expect(isUserTurnRecord({ kind: '지시', by: 'codex', state: '대기' })).toBe(true)
-    expect(isUserTurnRecord({ kind: '질문', state: '대기' })).toBe(false)
-    expect(isUserTurnRecord({ kind: '질문', by: 'claude', state: '답함' })).toBe(false)
-    expect(isUserTurnRecord({ kind: '메모', by: 'claude', state: null })).toBe(false)
+    expect(isUserTurnRecord({ kind: '질문', by: 'claude', state: '대기', answers: [] })).toBe(true)
+    expect(isUserTurnRecord({ kind: '지시', by: 'codex', state: '대기', answers: [] })).toBe(true)
+    expect(isUserTurnRecord({ kind: '질문', state: '대기', answers: [] })).toBe(false)
+    expect(isUserTurnRecord({ kind: '질문', by: 'claude', state: '답함', answers: [] })).toBe(false)
+    expect(isUserTurnRecord({ kind: '메모', by: 'claude', state: null, answers: [] })).toBe(false)
+  })
+  it('내 질문 · 지시에 에이전트가 답했고 닫지 않았으면 내 차례로 센다 (12/1). 상단줄 점은 에이전트가 물은 것만', () => {
+    const answered = { kind: '질문' as const, state: '답함' as const, answers: [{ by: 'claude', at: '2026-10-14 10:40', body: '답' }] }
+    expect(isUserTurnRecord(answered)).toBe(true)
+    expect(isAgentAskTurn(answered)).toBe(false)
+    expect(isUserTurnRecord({ ...answered, state: '끝냄' })).toBe(false)
+    expect(isUserTurnRecord({ ...answered, kind: '메모' })).toBe(false)
+    expect(isAgentAskTurn({ kind: '질문', by: 'claude', state: '대기' })).toBe(true)
   })
 })
 

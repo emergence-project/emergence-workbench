@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
 /**
- * 기록 줄의 대화 접기 (10/28 피드백 20:57, 시안 X2E8KyUrpZJjk7XbCBov3x 3절): 답이 둘 이상이면 마지막 답만 보이고 앞의 답은 「앞 답 N개」로 접는다.
+ * 기록 카드의 딸린 답 펼침 (10/28 피드백 20:57 「대화 접기」 → 12/1 「카드 통일」): 딸린 답은 「답변 n ›」 한 줄로 접혀 있고, 누르면 그 아래로 펼친다.
  * 펼친 기록은 기록마다 이 브라우저에 기억한다. 오른쪽 사이드바와 기록 탭이 같은 값을 쓴다.
  */
 const KEY = 'rw-record-open'
@@ -20,11 +20,6 @@ function write(next: string[]): void {
   cache = next.slice(-MAX)
   try { localStorage.setItem(KEY, JSON.stringify(cache)) } catch { /* 기억하지 못해도 이번 화면에서는 펼친다 */ }
   for (const l of listeners) l()
-}
-
-/** 접을 앞 답의 수: 답이 하나 이하이거나 펼쳤으면 0 */
-export function foldedCount(answers: number, open: boolean): number {
-  return open || answers < 2 ? 0 : answers - 1
 }
 
 export function recordOpenKey(rid: string, target: string, id: string): string {

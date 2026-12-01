@@ -1,5 +1,6 @@
 // 완료 기록 보관 (11/23 사용자 결정 "보관으로 옮기고"): 기록 목록의 「완료 n」 아래 접힌 줄 「보관 n」.
 // 90일 지난 완료 기록을 보관으로 옮기고(지우지 않는다), 보관한 것을 읽고, 하나씩 꺼낸다. 옮긴 뒤에는 알림의 「되돌리기」
+import { Card, CardActions } from './Card'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ArchiveMove } from '@rw/core/contract/comments'
@@ -77,12 +78,12 @@ export function RecordArchive({ rid, target, onChanged }: { rid: string; target?
           <button className="btn sm" disabled={busy} onClick={() => void tidy()}>{t('보관으로 옮기기', 'Move to archive')}</button>
         </div>}
         {files.map((f) => f.comments.map((c) => (
-          <article key={`${f.target}:${c.id}`} className="record-row done record-archive-row" data-ui="보관한 기록 줄" data-record-key={`${f.target}:${c.id}`}>
-            <div className="record-archive-head"><span className="muted">{kindLabel(c.kind === '코멘트' || c.kind === '하이라이트' ? '메모' : c.kind)} · {recordDate(c.id)}{!target && ` · ${f.title}`}</span>
-              <button className="a" disabled={busy} onClick={() => void restore([{ target: f.target, ids: [c.id] }])}>{t('꺼내기', 'Take out')}</button></div>
+          <Card key={`${f.target}:${c.id}`} className="record-row done record-archive-row" data-ui="보관한 기록 줄" data-record-key={`${f.target}:${c.id}`}
+            top={<><span className="kcard-m">{kindLabel(c.kind === '코멘트' || c.kind === '하이라이트' ? '메모' : c.kind)} · {recordDate(c.id)}{!target && ` · ${f.title}`}</span>
+              <CardActions><button className="a" disabled={busy} onClick={() => void restore([{ target: f.target, ids: [c.id] }])}>{t('꺼내기', 'Take out')}</button></CardActions></>}>
             <div className="record-archive-body">{c.body}</div>
             {c.answers.map((a, i) => <div key={i} className="record-archive-answer"><span className="muted">{t('답', 'Answer')} · {a.by} · {a.at}</span><div>{a.body}</div></div>)}
-          </article>
+          </Card>
         )))}
       </>}
     </details>

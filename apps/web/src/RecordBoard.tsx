@@ -5,7 +5,8 @@ import { flash } from './flash'
 import { t } from './i18n'
 import { askConfirm } from './askText'
 import { MoreMenu, type MoreItem } from './MoreMenu'
-import { RecordList, type RecordPlaceOf } from './RecordList'
+import { RECORD_KIND_ICON, RecordList, type RecordPlaceOf } from './RecordList'
+import { cardClass, CardLabel } from './Card'
 import { useRecordActions, type RecordWrites } from './useRecordActions'
 import { flatRecords, isDoneRecord, isUserTurnRecord, recordKind, recordRuns, recordWhen, SIDE_KINDS, sideKindOf, wideKindOf, type RecordAt, type SideKind, type SideOrder } from './recordsPanelHelpers'
 import { kindLabel } from './recordLabels'
@@ -117,8 +118,6 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   // 「내 차례 n」은 왼쪽 사이드바 "기록"의 주황 수와 같게: 에이전트가 물은 기록 + 판단할 맡긴 일 (검토 문서는 맨 위에 보이기만)
   const turns = turnRows.length + (more?.turns.length ?? 0)
   const openCount = flat.open.length + (more ? more.turns.length + (more.confirm?.count ?? 0) + more.rest.length : 0) + (above?.count ?? 0)
-  // 답하기 주 버튼은 목록 맨 위 내 차례 카드 하나만 (11/29 사용자 결정)
-  const lead = turnRows[0]
   const pick = picked ? {
     has: (file: RecordFile) => (c: CommentEntry) => picked.has(pickKey(file.target, c.id)),
     toggle: (file: RecordFile) => (c: CommentEntry) => setPicked((current) => {
@@ -128,7 +127,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
     }),
   } : null
   const runs = (rows: RecordAt[]) => recordRuns(rows).map((run) =>
-    <RecordList key={`${run.file.target}|${run.items[0]!.id}`} rid={rid} file={run.file} filter="전체" items={run.items} work={wide} showSource={showSource} placeOf={placeOf} onGo={(c) => onOpen(run.file, c)} lead={lead && lead.file.target === run.file.target ? lead.c.id : null}
+    <RecordList key={`${run.file.target}|${run.items[0]!.id}`} rid={rid} file={run.file} filter="전체" items={run.items} work={wide} showSource={showSource} placeOf={placeOf} onGo={(c) => onOpen(run.file, c)}
       pick={pick ? { has: pick.has(run.file), toggle: pick.toggle(run.file) } : undefined} liftTurns />)
   const list = (rows: RecordAt[]) => <div className="record-flat">{runs(rows)}</div>
   /** 이어진 기록은 한 덩어리로, 기록이 아닌 줄은 그 자리에 */
@@ -234,11 +233,12 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
           const r = it.r, k = pickKey(r.file.target, r.c.id)
           if (pick || unfolded.has(k)) return <div key={k}>{list([r])}</div>
           const kind = sideKindOf(r.c), at = recordWhen(r.c.id)
-          return <button key={k} type="button" className="record-line" data-ui="한 줄 기록" data-ui-item={r.c.body.slice(0, 20)} data-tip={t('펼치기', 'Expand')}
+          return <button key={k} type="button" className={cardClass({ line: true, link: true, className: 'record-line' })} data-ui="한 줄 기록" data-ui-item={r.c.body.slice(0, 20)} data-tip={t('펼치기', 'Expand')}
             onClick={() => setUnfolded((v) => new Set(v).add(k))}>
-            <span className="record-marker" aria-hidden>{recordKind(r.c) === '지시' ? Icon.send : kind === '질문' ? Icon.ask : kind === '할 일' ? Icon.check : Icon.memo}</span>
-            <span className="record-line-text">{r.c.body.replace(/\s+/g, ' ')}</span>
-            <span className="record-line-when" title={at.title}>{at.label}</span>
+            <span className="kcard-top">
+              <CardLabel icon={RECORD_KIND_ICON[recordKind(r.c) === '지시' ? '지시' : kind ?? '메모']}>{r.c.body.replace(/\s+/g, ' ')}</CardLabel>
+              <span className="kcard-m kcard-fixed kcard-when" title={at.title}>{at.label}</span>
+            </span>
           </button>
         })}
       </details>}

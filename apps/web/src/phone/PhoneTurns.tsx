@@ -10,6 +10,7 @@ import { recordKind, recordRoute } from '../recordsPanelHelpers'
 import { feedbackKindName, REPLY } from '../feedbackTags'
 import { go, type Route } from '../router'
 import { agentName, taskLine } from '../taskView'
+import { AgentTag } from '../NameTag'
 import { recordLine } from '../workRecords'
 import { sendJudgment, TaskCard } from '../WorkTasks'
 import { qk } from '../queries'
@@ -84,11 +85,11 @@ function TurnCard({ x, onOpen, busy, act }: { x: TurnItem; onOpen(): void; busy:
       : <><button className="btn" disabled={busy} onClick={onOpen}>{REPLY['코멘트']}</button><button className="btn" disabled={busy} onClick={onOpen}>{REPLY['반려']}</button><button className="btn primary" disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '승인'))}>{REPLY['승인']}</button></>
   } else if (x.kind === 'record' || x.kind === 'library') {
     const { entry } = x.rec
-    meta = <><Chip rid={x.rid} name={x.project} />{entry.by && <span className="ph-agent">{agentName(entry.by)}</span>}<span>{kindLabel(recordKind(entry))}</span></>
+    meta = <><Chip rid={x.rid} name={x.project} />{entry.by && <span className="ph-agent"><AgentTag by={entry.by} /></span>}<span>{kindLabel(recordKind(entry))}</span></>
     title = recordLine(entry) || t('(빈 기록)', '(empty)')
     body = x.rec.file.target === 'project' ? undefined : x.rec.file.title
   } else if (x.kind === 'task') {
-    meta = <><Chip rid={x.rid} name={x.project} /><span className="ph-agent">{agentName(x.task.agent)}</span><span>{taskLine(x.task)}</span></>
+    meta = <><Chip rid={x.rid} name={x.project} /><span className="ph-agent"><AgentTag by={x.task.agent} /></span><span>{taskLine(x.task)}</span></>
     title = x.task.title
     body = x.task.conclusion
   } else if (x.kind === 'flow') {

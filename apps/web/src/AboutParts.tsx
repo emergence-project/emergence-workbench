@@ -5,6 +5,7 @@ import type { AboutCheck } from './api'
 import { FileTreeFigure } from './aboutFigures'
 import { lang, t } from './i18n'
 import { Icon } from './icons'
+import { AgentLogo } from './agentLogos'
 import { ProofMark, StatusDot } from './StatusDot'
 import { go, href } from './router'
 import * as portingGuides from './about/reference/porting-guides'
@@ -97,7 +98,7 @@ export function SymbolTable({ id }: { id: string }) {
       </tbody>
     </table>
   )
-  const groups = SYMBOL_GROUPS({ icons: Icon })
+  const groups = SYMBOL_GROUPS({ icons: Icon, logo: <span className="name-tag"><AgentLogo agent="claude-code" /></span> })
   const rows = id === 'actions' ? groups[0]!.rows : id === 'marks' ? groups[1]!.rows : id === 'screens' ? screenIcons() : null
   if (!rows) return null
   return (

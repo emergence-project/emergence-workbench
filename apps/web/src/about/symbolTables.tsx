@@ -29,7 +29,7 @@ export const COLOR_ROWS_KO: ColorRow[] = [
   { token: '--banner-bg', color: '노랑', name: '예제 모드', meaning: '개발용 예제 연구를 보고 있음', where: '맨 위 배너' },
 ]
 
-export const SYMBOL_GROUPS_KO = (g: { icons: Record<'pencil' | 'trash' | 'play' | 'share' | 'update' | 'comment' | 'approve' | 'sendBack' | 'memo' | 'feedback' | 'panelLeft' | 'more' | 'reopen' | 'search' | 'server' | 'plus' | 'x' | 'up' | 'down' | 'todo' | 'ask' | 'send' | 'spark' | 'star' | 'check' | 'unchecked' | 'flag' | 'swap' | 'claude' | 'compose' | 'widen' | 'external', ReactNode> }): { title: string; note: string; rows: SymbolRow[] }[] => [
+export const SYMBOL_GROUPS_KO = (g: { icons: Record<'pencil' | 'trash' | 'play' | 'share' | 'update' | 'comment' | 'approve' | 'sendBack' | 'memo' | 'feedback' | 'panelLeft' | 'more' | 'reopen' | 'search' | 'server' | 'plus' | 'x' | 'up' | 'down' | 'todo' | 'ask' | 'send' | 'spark' | 'star' | 'check' | 'unchecked' | 'flag' | 'swap' | 'compose' | 'widen' | 'external', ReactNode>; logo: ReactNode }): { title: string; note: string; rows: SymbolRow[] }[] => [
   {
     title: '행동', note: '늘 무채색입니다. 한 행동에 이름 하나·기호 하나.',
     rows: [
@@ -43,7 +43,7 @@ export const SYMBOL_GROUPS_KO = (g: { icons: Record<'pencil' | 'trash' | 'play' 
       { mark: g.icons.update, name: '받기', meaning: '새 버전을 받아 앱을 다시 시작 (흔한 다운로드 기호, 주황 점과 함께)', where: '레일 아래, 새 버전이 있을 때' },
       { mark: g.icons.comment, name: '코멘트 · 기록', meaning: '연구 내용(노트·PDF)에 말 남기기. 말풍선은 기록 묶음의 그림입니다', where: '오른쪽 레일, 왼쪽 사이드바 기록, 기록 탭' },
       { mark: g.icons.memo, name: '메모', meaning: '기록 종류: 프로젝트나 노트 옆에 적어 두는 것 (M 키)', where: '기록 줄 맨 앞, 기록 종류 고르기, 달력' },
-      { mark: g.icons.todo, name: '할 일', meaning: '기록 종류: 할 것. 줄에서는 눌러서 끝내는 체크 상자', where: '기록 줄 맨 앞, 기록 종류 고르기' },
+      { mark: g.icons.todo, name: '할 일', meaning: '기록 종류: 할 것. 목록 모양(12/1, 그 전에는 빈 체크 상자). 끝내기는 카드 상단줄 오른쪽 ✓', where: '기록 카드 상단줄의 이름 앞, 입력란의 할 일 칩' },
       { mark: g.icons.ask, name: '질문', meaning: '기록 종류: 묻는 것 (말풍선 안 ?)', where: '기록 줄 맨 앞, 기록 종류 고르기' },
       { mark: g.icons.send, name: '지시', meaning: '기록 종류: 에이전트에게 보내는 일 (종이비행기)', where: '기록 줄 맨 앞, 기록 종류 고르기' },
       { mark: g.icons.feedback, name: '피드백', meaning: '앱 화면의 이 자리에 남긴 말 (피드백 모드, 피드백 모아 보기)', where: '상단바, 레일' },
@@ -56,8 +56,9 @@ export const SYMBOL_GROUPS_KO = (g: { icons: Record<'pencil' | 'trash' | 'play' 
       { mark: g.icons.search, name: '검색', meaning: '앱 전체에서 이름으로 찾기 (/ 키)', where: '상단바 오른쪽' },
       { mark: g.icons.widen, name: '넓게 보기', meaning: '좁은 칸에서 보던 것을 앱 안의 넓은 화면으로 열기. 앱 안에서 가는 곳은 보통 대상 이름을 누릅니다', where: '오른쪽 사이드바의 에이전트 대화 · 기록 칸 머리줄, 대화의 고친 곳 (11/30)' },
       { mark: g.icons.external, name: '앱 밖으로', meaning: '브라우저나 다른 앱에서 열기 (상자 밖으로 나가는 화살표). 앱 안에서 가는 곳에는 쓰지 않습니다', where: '대화 기본정보의 PR 옆, 웹 주소 링크 끝 (11/30)' },
-      { mark: g.icons.approve, name: '승인', meaning: '결과가 맞음', where: '기록 화면의 지시 카드' },
-      { mark: g.icons.sendBack, name: '반려', meaning: '맞지 않아 다시 하도록 돌려보냄 (지우지 않음)', where: '기록 화면의 지시 카드' },
+      { mark: g.icons.approve, name: '승인', meaning: '결과가 맞음', where: '기록 화면의 지시 카드 상단줄 오른쪽 (의견 보내기 다음)' },
+      { mark: g.icons.comment, name: '의견 보내기', meaning: '결과 · 제안을 그대로 받지 않고 고칠 것 · 물을 것을 적어 돌려보냄 (12/1, 판단 카드의 행동 쌍 「의견 보내기 · 승인」)', where: '기록 화면의 지시 카드 상단줄 오른쪽' },
+      { mark: g.icons.sendBack, name: '반려', meaning: '맞지 않아 다시 하도록 돌려보냄 (지우지 않음). 지시 카드에서는 12/1부터 「의견 보내기」', where: '작업 보고서 머리줄, 폰의 판단 카드' },
       { mark: <><span className="star-ico on">{g.icons.star}</span> <span className="star-ico">{g.icons.star}</span></>, name: '즐겨찾기', meaning: '먼저 보이게 하기 (찬 별) / 풀기 (빈 별)', where: '카드, 주제, 사람' },
     ],
   },
@@ -73,8 +74,8 @@ export const SYMBOL_GROUPS_KO = (g: { icons: Record<'pencil' | 'trash' | 'play' 
       { mark: g.icons.swap, name: '상태 바꿈', meaning: '상태가 바뀐 기록', where: '홈 달력, 기록 달력' },
       { mark: '→ ›', name: '열기·옮기기', meaning: '그 화면으로 가기', where: '링크' },
       { mark: '∎', name: '증명 끝', meaning: '증명이 끝나는 곳', where: '개념노트 본문' },
-      { mark: g.icons.claude, name: '쓴 이 Claude', meaning: 'Claude가 쓴 기록 · 답 (이름 앞 회색 표시, 누르지 않음). 다른 에이전트는 이름만', where: '기록 줄 위 줄, 기록 대화, 오른쪽 사이드바 · PDF 코멘트의 "답 · 쓴 이"' },
-      { mark: <span className="turn-dot" />, name: '내 차례 (에이전트가 물은 기록)', meaning: '에이전트가 물어 내 답을 기다림 (주황 점과 테두리, 노트 본문은 주황 칠)', where: '기록 줄, 노트 본문' },
+      { mark: g.logo, name: '쓴 이 · 맡은 이 (이름 태그)', meaning: '에이전트는 회사 로고 + 이름(모델 이름은 가리키면 나옵니다), 사용자는 계정 사진 + 「나」 (12/1, 그 전에는 Claude만 회색 표시). 누르지 않음', where: '기록 카드 · 지시 카드의 하단줄, 딸린 답, 작업 보고서, 수정 검토, 문서 편집 이력, 흐름' },
+      { mark: <span className="turn-dot" />, name: '내 차례 (에이전트가 물은 기록)', meaning: '에이전트가 물어 내 답을 기다림 (주황 점, 노트 본문은 주황 칠)', where: '기록 줄, 노트 본문' },
       { mark: '2', name: '사용자 차례 수', meaning: '사용자가 볼 것이 몇 개인지 (주황 알약 하나의 모양)', where: '레일, 왼쪽 사이드바 기록 · 수정 검토, 피드백 필터, 기록 화면 위 줄의 「내 차례 n」, 라이브러리 점검' },
     ],
   },
@@ -98,7 +99,7 @@ export const COLOR_ROWS_EN: ColorRow[] = [
   { token: '--banner-bg', color: 'Yellow', name: 'Sample mode', meaning: 'You are looking at the sample research for development', where: 'Banner at the very top' },
 ]
 
-export const SYMBOL_GROUPS_EN = (g: { icons: Record<'pencil' | 'trash' | 'play' | 'share' | 'update' | 'comment' | 'approve' | 'sendBack' | 'memo' | 'feedback' | 'panelLeft' | 'more' | 'reopen' | 'search' | 'server' | 'plus' | 'x' | 'up' | 'down' | 'todo' | 'ask' | 'send' | 'spark' | 'star' | 'check' | 'unchecked' | 'flag' | 'swap' | 'claude' | 'compose' | 'widen' | 'external', ReactNode> }): { title: string; note: string; rows: SymbolRow[] }[] => [
+export const SYMBOL_GROUPS_EN = (g: { icons: Record<'pencil' | 'trash' | 'play' | 'share' | 'update' | 'comment' | 'approve' | 'sendBack' | 'memo' | 'feedback' | 'panelLeft' | 'more' | 'reopen' | 'search' | 'server' | 'plus' | 'x' | 'up' | 'down' | 'todo' | 'ask' | 'send' | 'spark' | 'star' | 'check' | 'unchecked' | 'flag' | 'swap' | 'compose' | 'widen' | 'external', ReactNode>; logo: ReactNode }): { title: string; note: string; rows: SymbolRow[] }[] => [
   {
     title: 'Actions', note: 'Always neutral. One name and one symbol per action.',
     rows: [
@@ -112,7 +113,7 @@ export const SYMBOL_GROUPS_EN = (g: { icons: Record<'pencil' | 'trash' | 'play' 
       { mark: g.icons.update, name: 'Download', meaning: 'Get the new version and restart the app (the usual download symbol, with an orange dot)', where: 'Bottom of the rail, when a new version is out' },
       { mark: g.icons.comment, name: 'Comment · Records', meaning: 'Leave a remark on research content (notes, PDFs). The speech bubble is the picture for records as a whole', where: 'Right rail, Records in the left sidebar, Records tab' },
       { mark: g.icons.memo, name: 'Memo', meaning: 'Record kind: something jotted next to a project or note (M key)', where: 'Start of a record row, record kind picker, calendar' },
-      { mark: g.icons.todo, name: 'To-do', meaning: 'Record kind: something to do. In the row it is a checkbox you click to finish', where: 'Start of a record row, record kind picker' },
+      { mark: g.icons.todo, name: 'To-do', meaning: 'Record kind: something to do. A list shape (12/1; an empty checkbox before). Finish it with the check at the right of the card\'s top row', where: 'Before the name in a record card\'s top row, the to-do chip of the input' },
       { mark: g.icons.ask, name: 'Question', meaning: 'Record kind: something you ask (? in a speech bubble)', where: 'Start of a record row, record kind picker' },
       { mark: g.icons.send, name: 'Instruction', meaning: 'Record kind: work sent to an agent (paper plane)', where: 'Start of a record row, record kind picker' },
       { mark: g.icons.feedback, name: 'Feedback', meaning: 'A remark left on this spot of the app screen (feedback mode, feedback overview)', where: 'Top bar, rail' },
@@ -125,8 +126,9 @@ export const SYMBOL_GROUPS_EN = (g: { icons: Record<'pencil' | 'trash' | 'play' 
       { mark: g.icons.search, name: 'Search', meaning: 'Find by name across the whole app (/ key)', where: 'Right of the top bar' },
       { mark: g.icons.widen, name: 'Open wide', meaning: 'Open what a narrow pane shows on a wider screen inside the app. To go somewhere inside the app you usually click its name', where: 'Header of the agent conversation and Records panes in the right sidebar, a conversation\'s edits (11/30)' },
       { mark: g.icons.external, name: 'Leave the app', meaning: 'Open in the browser or another app (an arrow leaving a box). Never used for places inside the app', where: 'Next to the PR in a conversation\'s basic info, at the end of web links (11/30)' },
-      { mark: g.icons.approve, name: 'Approve', meaning: 'The result is right', where: 'Instruction cards in Records' },
-      { mark: g.icons.sendBack, name: 'Revise', meaning: 'Not right; send it back to be done again (not deleted)', where: 'Instruction cards in Records' },
+      { mark: g.icons.approve, name: 'Approve', meaning: 'The result is right', where: 'Top row of instruction cards in Records (after Send comment)' },
+      { mark: g.icons.comment, name: 'Send comment', meaning: 'Do not take the result or proposal as is: write what to change or ask and send it back (12/1, the pair "Send comment · Approve" on decision cards)', where: 'Top row of instruction cards in Records' },
+      { mark: g.icons.sendBack, name: 'Revise', meaning: 'Not right; send it back to be done again (not deleted). On instruction cards it is "Send comment" since 12/1', where: 'Header of a task report, decision cards on the phone' },
       { mark: <><span className="star-ico on">{g.icons.star}</span> <span className="star-ico">{g.icons.star}</span></>, name: 'Favorite', meaning: 'Show first (filled star) / unset (empty star)', where: 'Cards, topics, people' },
     ],
   },
@@ -142,7 +144,7 @@ export const SYMBOL_GROUPS_EN = (g: { icons: Record<'pencil' | 'trash' | 'play' 
       { mark: g.icons.swap, name: 'Status changed', meaning: 'A record that a status changed', where: 'Home calendar, Records calendar' },
       { mark: '→ ›', name: 'Open/go', meaning: 'Go to that screen', where: 'Links' },
       { mark: '∎', name: 'End of proof', meaning: 'Where a proof ends', where: 'Concept note body' },
-      { mark: g.icons.claude, name: 'Written by Claude', meaning: 'A record or answer Claude wrote (grey mark before the name, not clickable). Other agents show the name only', where: 'Top line of a record row, record conversation, "Answer · author" in the right sidebar and PDF comments' },
+      { mark: g.logo, name: 'Author and assignee (name tag)', meaning: 'An agent shows its company logo + name (hover for the model name); you show your account picture + "Me" (12/1; before, only Claude had a grey mark). Not clickable', where: 'Bottom row of record and instruction cards, hanging answers, task reports, change review, note history, flows' },
       { mark: <span className="turn-dot" />, name: 'Your turn (agent question)', meaning: 'An agent asked and waits for your answer (orange dot and border; orange paint in the note body)', where: 'Record rows, note body' },
       { mark: '2', name: 'Your-turn count', meaning: 'How many things you need to look at (always one orange pill shape)', where: 'Rail, Records and Edit review in the left sidebar, feedback filter, "Your turn n" in the top row of Records, library Check' },
     ],

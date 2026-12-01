@@ -58,6 +58,18 @@
   --shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 20px rgba(0,0,0,.06);
   /* 카드 (10/5 주제·노트 카드): 카드 바탕, 주제 카드 미리보기 바탕색 다섯(정해 둔 색만, 고치기 창에서 고름), 기본 = 프로젝트 색을 이만큼 섞은 옅은 색 */
   --card-bg: #fcfcfb;
+  /* 카드 틀 (12/1 「카드 통일」, 부품 Card.tsx · styles/parts/card.css의 .kcard): 미리보기 · 상단줄 · 본문줄 · 하단줄이 함께 쓰는 값.
+     다른 토큰을 가리키는 이름이라 다크 값은 따로 없다(가리키는 토큰이 다크에서 바뀐다) */
+  --card-r: var(--r-md); --card-pad-y: var(--sp-2); --card-pad-x: var(--sp-3); --card-gap: var(--sp-1); --card-row-h: var(--input-h-sm); --card-line: var(--line);
+  --card-ico: 14px; --card-tag-ico: 12px;
+  /* 본문줄은 종류마다 다르다: 질문(물음 굵기 · 인용 선) · 메모 · 할 일 · 지시(항목 이름) · 허락과 계획(코드 상자) · 제안(옛 글) · 딸린 답(「ㄴ」자 선) */
+  --card-ask-fw: var(--fw-medium); --card-quote-line: var(--line-strong);
+  --card-memo-c: var(--text-2); --card-memo-fs: var(--fs-sm);
+  --card-todo-fw: var(--fw-strong);
+  --card-kv-key-c: var(--text-3);
+  --card-code-bg: var(--bg-sunken); --card-code-r: var(--r-sm);
+  --card-old-c: var(--text-3);
+  --card-thread-line: var(--line-strong);
   --tc-violet: #ede7fb; --tc-blue: #e3eefb; --tc-teal: #e0f2ef; --tc-orange: #fbefe0; --tc-gray: #efefee;
   --tc-mix: 14%;
   /* 주제·노트 카드와 프로젝트 첫 화면: 카드 크기는 촘촘함과 무관하게 고정 */

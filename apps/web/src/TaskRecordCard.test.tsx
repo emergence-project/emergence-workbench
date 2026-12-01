@@ -14,22 +14,28 @@ const render = (x: Task, turn: TaskTurn = null, titles: Record<string, string> =
 describe('지시 카드 (11/30 안 A: 맡긴 일을 기록 종류 지시로)', () => {
   it('기록 카드와 같은 틀: 종류 「지시」와 무채색 상태 태그', () => {
     const html = render(task({ state: 'working' }))
-    expect(html).toContain('class="record-row record-row-work task-card"')
-    expect(html).toContain('<span class="record-kind">지시</span>')
+    expect(html).toContain('class="kcard is-link is-wide record-row task-card"')
+    expect(html).toContain('data-kind="task"')
+    expect(html).toContain('<span class="kcard-name">지시</span>')
     expect(html).toMatch(/class="tag task-card-state"[^>]*>진행</)
     expect(html).not.toContain('turn-dot')
   })
 
-  it('판단을 기다리면 주황 점과 주황 테두리, 아래에 반려 · 승인', () => {
+  it('판단을 기다리면 주황 점, 상단줄 오른쪽에 의견 보내기 · 승인 (12/1 카드 통일: 채운 단추 없음)', () => {
     const html = render(task({ endCondition: '모든 k에서 같다', endCheck: 'fail', conclusion: '하나가 다르다', resultAt: '2026-10-20 23:20' }), 'decide')
     expect(html).toContain('task-card turn')
     expect(html).toContain('class="turn-dot"')
     expect(html).toContain('data-ui="수정 요청"')
     expect(html).toContain('data-ui="승인"')
     expect(html.indexOf('data-ui="수정 요청"')).toBeLessThan(html.indexOf('data-ui="승인"'))
+    expect(html).toContain('의견 보내기')
+    expect(html).not.toContain('반려')
+    expect(html).not.toContain('primary')
+    // 행동은 상단줄에: 본문 · 하단줄보다 앞
+    expect(html.indexOf('data-ui="승인"')).toBeLessThan(html.indexOf('kcard-body'))
   })
 
-  it('확인만은 옅은 점, 테두리는 주황이 아니다', () => {
+  it('확인만은 옅은 점', () => {
     const html = render(task({ endCheck: 'pass' }), 'confirm')
     expect(html).toContain('turn-dot pale')
     expect(html).not.toContain('task-card turn')
@@ -51,12 +57,20 @@ describe('지시 카드 (11/30 안 A: 맡긴 일을 기록 종류 지시로)', (
     const html = render(task({ state: 'proposed', proposal: { endCondition: ['하나', '둘'], reason: '까닭 글' } }), 'decide')
     expect(html).toContain('종결 조건 제안')
     expect(html).toContain('<li>하나</li>')
-    expect(html).toContain('data-ui="고쳐서 승인"')
+    // 고쳐서 승인은 ⋯ 안 (닫힌 메뉴는 그리지 않는다): 겉에는 의견 보내기 · 승인만
+    expect(html).not.toContain('data-ui="고쳐서 승인"')
+    expect(html).toContain('data-ui="더 보기 메뉴"')
+  })
+
+  it('하단줄: 맡은 에이전트는 로고 + 이름', () => {
+    const html = render(task({ state: 'working' }))
+    expect(html).toMatch(/class="kcard-bot">.*class="name-tag"[^>]*><svg class="ag-logo cc"/)
+    expect(html).toContain('Claude Code')
   })
 
   it('끝난 지시는 한 줄 카드로 접혀 있다', () => {
     const html = renderToStaticMarkup(<TaskDoneLine task={task({ state: 'done' })}><span>카드</span></TaskDoneLine>)
-    expect(html).toContain('class="record-line"')
+    expect(html).toContain('class="kcard is-link is-line record-line"')
     expect(html).not.toContain('카드</span>')
   })
 })

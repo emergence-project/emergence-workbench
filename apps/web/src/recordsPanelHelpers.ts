@@ -12,8 +12,22 @@ export const recordKind = (c: Pick<CommentEntry, 'kind'>) => c.kind === '코멘�
 export const USER_ANSWER_BY = '사용자'
 /** 에이전트가 하거나 답하는 종류: 이어 쓰기가 있다 */
 export const isTalkKind = (kind: string) => kind === '질문' || kind === '지시'
-/** 사용자 차례 (10/15): 에이전트가 쓴(by) 질문 · 지시가 대기. 서버 comments.ts isUserTurnRecord와 같은 규칙 */
-export const isUserTurnRecord = (c: Pick<CommentEntry, 'kind' | 'by' | 'state'>) => isTalkKind(c.kind) && Boolean(c.by) && c.state === '대기'
+/** 에이전트가 물어 내 답을 기다리는 기록 (10/15): 에이전트가 쓴(by) 질문 · 지시가 대기. 카드 상단줄의 차례 점은 이것에만 붙는다 */
+export const isAgentAskTurn = (c: Pick<CommentEntry, 'kind' | 'by' | 'state'>) => isTalkKind(c.kind) && Boolean(c.by) && c.state === '대기'
+/**
+ * 사용자 차례: 에이전트가 물은 것(isAgentAskTurn), 또는 내가 쓴 질문 · 지시에 에이전트가 답했고 아직 답하지도 닫지도 않은 것(12/1 hasNewAnswer).
+ * 목록의 「내 차례 n」 · 맨 위 정렬 · 레일과 사이드바의 주황 수가 이 규칙을 쓴다. 서버 commentsRead.ts isUserTurnRecord와 같은 규칙
+ */
+export const isUserTurnRecord = (c: Pick<CommentEntry, 'kind' | 'by' | 'state' | 'answers'>) => isTalkKind(c.kind) && (c.by ? c.state === '대기' : hasNewAnswer(c))
+/**
+ * 닫기 전까지 점 (12/1 사용자 결정): 내가 쓴 기록에 달린 마지막 글이 에이전트의 답이고 그 뒤로 내가 답하지 않았고 닫지도(끝냄) 않았다.
+ * 읽음을 따로 적지 않는다: 펼쳐 봐도 그대로이고, 답하거나 닫으면 사라진다. 앱이 적은 줄(기다림 안내)은 건너뛴다.
+ * 질문 · 지시면 사용자 차례로 센다(isUserTurnRecord). 서버 commentsRead.ts hasNewAnswer와 같은 규칙
+ */
+export const hasNewAnswer = (c: Pick<CommentEntry, 'by' | 'state' | 'answers'>) => {
+  const last = c.answers.filter((a) => a.by !== '앱').at(-1)
+  return !c.by && c.state !== '끝냄' && !!last && last.by !== USER_ANSWER_BY
+}
 export const filterRecords = (items: CommentEntry[], filter: PanelFilter) => items.filter((c) => c.kind !== '하이라이트' && (filter === '전체' || recordKind(c) === filter))
 /** Count source records actually classified, excluding changed or removed entries and newly split items. */
 export function classifiedRecordCount(before: CommentEntry[], after: CommentEntry[]): number {
@@ -66,7 +80,7 @@ export type StatusFilter = '진행 중' | '완료'
 export const isDoneRecord = (c: Pick<CommentEntry, 'state' | 'kind' | 'by'>) => c.state === '끝냄' || (isTalkKind(c.kind) && Boolean(c.by) && c.state === '답함')
 export const filterByStatus = (items: CommentEntry[], status: StatusFilter) => items.filter((c) => isDoneRecord(c) === (status === '완료'))
 /** 순서 (10/18, 11/28): 내 차례가 맨 위, 다음은 위에 고정한 것, 나머지는 최근 것이 위 (기록 id가 c-날짜-시각이라 글자 순이 시간 순) */
-type Sortable = Pick<CommentEntry, 'id' | 'kind' | 'by' | 'state' | 'pinned'> & Partial<Pick<CommentEntry, 'body' | 'quote'>>
+type Sortable = Pick<CommentEntry, 'id' | 'kind' | 'by' | 'state' | 'pinned' | 'answers'> & Partial<Pick<CommentEntry, 'body' | 'quote'>>
 const byTime = (a: Sortable, b: Sortable, newest: boolean) => a.id === b.id ? 0 : (a.id < b.id) === newest ? 1 : -1
 const byDue = (a: Sortable, b: Sortable) => {
   const todo = (c: Sortable) => c.kind === '할 일'
