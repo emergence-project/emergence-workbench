@@ -12,6 +12,8 @@ import { WorkbenchError, ConflictError } from '../workbench.js'
 import { setProjectConcept } from '../projectConcepts.js'
 import { checkCitations, citedKeys } from '../libraryBib.js'
 import { repoInfo } from '../gitsync.js'
+import { gitUsable } from '../git.js'
+import { previewStart, startLibraryGit } from '../libraryGitStart.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
 
@@ -23,7 +25,20 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
   /** 공유 라이브러리: 위치와 고를 수 있는 서식 */
   app.get('/api/library', replies(C.LibraryInfo), async (): Promise<C.LibraryInfo> => ctx.libraryReads.library())
   /** 라이브러리 폴더의 Git 상태 (지식 첫 화면의 "라이브러리 정보"): 마지막 커밋 · 올리지 않은 커밋 · 고친 파일. 받아오기·올리기는 하지 않는다 */
-  app.get('/api/library/repo', replies(C.LibraryRepo), async (): Promise<C.LibraryRepo> => ({ repo: registry.libraryPath && fs.existsSync(registry.libraryPath) ? await repoInfo(registry.libraryPath) : null }))
+  // git을 쓸 수 없는 컴퓨터(맥의 명령줄 도구 없음)에서는 git을 부르지 않는다: /usr/bin/git이 설치 창을 띄운다 (12/1, git.ts gitUsable)
+  app.get('/api/library/repo', replies(C.LibraryRepo), async (): Promise<C.LibraryRepo> => {
+    if (!registry.libraryPath || !fs.existsSync(registry.libraryPath)) return { repo: null }
+    if (!await gitUsable()) return { repo: { state: 'none' }, gitMissing: true }
+    return { repo: await repoInfo(registry.libraryPath) }
+  })
+  /** 「git 저장소로 시작」 미리보기: 무엇이 커밋되고 무엇이 빠지는지. 라이브러리에는 쓰지 않는다 (12/1) */
+  app.get('/api/library/repo/start', replies(C.LibraryGitPlan), async (): Promise<C.LibraryGitPlan> => previewStart(registry.libraryPath))
+  /** 「git 저장소로 시작」: 사용자가 누를 때만. 로컬 저장소와 첫 커밋까지 (원격 · 올리기 없음). 예제 모드는 만들지 않는다 */
+  app.post('/api/library/repo/start', replies(C.LibraryGitPlan), async (req): Promise<C.LibraryGitPlan> => {
+    parseBody(C.StartLibraryGitBody, req.body ?? {})
+    if (ctx.opts.sandbox) throw new WorkbenchError(409, t('개발용 예제 모드에서는 git 저장소를 만들지 않습니다.', 'Sample mode does not make a Git repository.'))
+    return startLibraryGit(registry.libraryPath)
+  })
   /** 프로젝트 전체를 개념노트에 잇거나 끊는다 (research.yaml의 concepts:). 노트 없이 메인 노트만 있는 프로젝트용 */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/concepts', replies(C.ProjectConcepts), async (req): Promise<C.ProjectConcepts> => {
     const b = parseBody(C.LinkConceptBody, req.body)

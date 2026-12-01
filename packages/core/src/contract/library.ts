@@ -56,8 +56,15 @@ export const LibraryInfo = z.object({
   usedBy: z.record(z.string(), z.array(LibraryUse)),
   study: z.string().nullable(),
 }).strict()
-/** GET /library/repo: 라이브러리 폴더의 Git 상태 (폴더가 없으면 null) */
-export const LibraryRepo = z.object({ repo: RepoInfo.nullable() }).strict()
+/** GET /library/repo: 라이브러리 폴더의 Git 상태 (폴더가 없으면 null). gitMissing: 이 컴퓨터에서 git을 쓸 수 없어 git을 부르지 않았다 (12/1) */
+export const LibraryRepo = z.object({ repo: RepoInfo.nullable(), gitMissing: z.boolean().optional() }).strict()
+/**
+ * GET · POST /library/repo/start: 「git 저장소로 시작」의 미리보기와 결과 (12/1). files: 첫 커밋에 드는 파일 수,
+ * pdfs: 빼는 pdfs/ 안 파일 수, big: 빼는 1MB 넘는 파일, add: .gitignore에 더하는 줄
+ */
+export const LibraryGitPlan = z.object({ files: z.number(), pdfs: z.number(), big: z.array(z.string()), add: z.array(z.string()) }).strict()
+/** POST /library/repo/start 몸: 없음 */
+export const StartLibraryGitBody = z.object({}).strict()
 /** GET /library/notes/:kind/:id */
 export const LibraryNoteText = z.object({ content: z.string(), hash: z.string() }).strict()
 /** PUT /library/notes/:kind/:id (바뀌었으면 409와 currentHash) */
@@ -95,6 +102,7 @@ export type LibraryNote = z.infer<typeof LibraryNote>
 export type LibraryPreamble = z.infer<typeof LibraryPreamble>
 export type LibraryInfo = z.infer<typeof LibraryInfo>
 export type LibraryRepo = z.infer<typeof LibraryRepo>
+export type LibraryGitPlan = z.infer<typeof LibraryGitPlan>
 export type LibraryNoteText = z.infer<typeof LibraryNoteText>
 export type LibraryNoteSaved = z.infer<typeof LibraryNoteSaved>
 export type LibraryCompiled = z.infer<typeof LibraryCompiled>

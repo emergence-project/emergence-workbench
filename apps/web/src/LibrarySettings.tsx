@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, conceptsApi, figuresApi, type FigureBrief, type LibraryInfo, type RepoInfo } from './api'
+import { LibraryGitRow } from './LibraryGitRow'
 import { PdfFolderSettings } from './PdfFolderSettings'
 import { plural, t } from './i18n'
 import { LibraryLink } from './LibraryLink'
@@ -16,19 +17,21 @@ export const LIBRARY_SECTIONS = [
 export function LibrarySettings({ onSaved, section }: { onSaved(message: string): void; section?: string }) {
   const [info, setInfo] = useState<LibraryInfo | null>(null)
   const [repo, setRepo] = useState<RepoInfo | null>(null)
+  const [gitMissing, setGitMissing] = useState(false)
   const [figures, setFigures] = useState<FigureBrief | null>(null)
   const [conceptTotal, setConceptTotal] = useState<number>()
   const [errors, setErrors] = useState<string[]>([])
   const [loaded, setLoaded] = useState(false)
   const [foldersLoaded, setFoldersLoaded] = useState(false)
   const onFoldersReady = useCallback(() => setFoldersLoaded(true), [])
+  const reloadRepo = useCallback(() => conceptsApi.libraryRepoState().then((r) => { setRepo(r.repo); setGitMissing(!!r.gitMissing) }, () => setRepo(null)), [])
   useEffect(() => {
     let active = true
     // KnowledgeList의 라이브러리 정보와 같은 색인 집계: 빈 노트 포함, 옛 LaTeX 노트 제외.
-    void Promise.allSettled([api.library(), conceptsApi.libraryRepo(), figuresApi.brief(1), conceptsApi.list({ showEmpty: true, limit: 1 })]).then(([library, git, brief, concepts]) => {
+    void Promise.allSettled([api.library(), conceptsApi.libraryRepoState(), figuresApi.brief(1), conceptsApi.list({ showEmpty: true, limit: 1 })]).then(([library, git, brief, concepts]) => {
       if (!active) return
       if (library.status === 'fulfilled') setInfo(library.value)
-      if (git.status === 'fulfilled') setRepo(git.value)
+      if (git.status === 'fulfilled') { setRepo(git.value.repo); setGitMissing(!!git.value.gitMissing) }
       if (brief.status === 'fulfilled') setFigures(brief.value)
       if (concepts.status === 'fulfilled') setConceptTotal(concepts.value.total)
       setErrors([library, git, brief, concepts].flatMap((r, i) => r.status === 'rejected'
@@ -54,7 +57,7 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
               : !loaded ? t('라이브러리를 읽는 중…', 'Reading the library…') : info ? t('라이브러리 폴더가 연결되지 않았습니다.', 'No library folder is linked.') : t('라이브러리 경로를 확인할 수 없습니다.', 'Couldn\'t find the library path.')}>
             <span className="nowrap tip-end" data-tip={t('앱 설정 파일 config.yaml의 library:', 'library: in the app settings file config.yaml')}><LibraryLink /></span>
           </SetRow>
-          {info?.path && <SetRow ui="라이브러리 Git 상태" name="Git" desc={!loaded ? t('Git 상태를 확인하는 중…', 'Checking Git status…') : <GitState repo={repo} />} />}
+          {info?.path && <LibraryGitRow loaded={loaded} repo={repo} gitMissing={gitMissing} onStarted={(message) => { onSaved(message); void reloadRepo() }} />}
         </div>
       </section>
 
@@ -96,14 +99,4 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
 
 function ReadOnlyPath({ label, path }: { label: string; path: string }) {
   return <div className="library-path-row mono" aria-label={label} title={path}>{path}</div>
-}
-
-function GitState({ repo }: { repo: RepoInfo | null }) {
-  if (!repo) return <>{t('Git 상태를 확인할 수 없습니다.', 'Couldn\'t check Git status.')}</>
-  // git 밖이면 누가 쓴 문단인지 알 수 없어 에이전트의 고침이 제안으로 온다 (12/1 #904). 다른 저장소 안(inside)이면 그 저장소의 이력으로 가른다
-  if (repo.state === 'none') return <>{t('Git 저장소가 아님 · 에이전트가 있던 문단을 고치면 제안으로 옵니다', 'Not a Git repository · Agent edits to existing paragraphs come as suggestions')}</>
-  if (repo.state !== 'ok') return <>{t('Git 저장소가 아님', 'Not a Git repository')}</>
-  const changed = (repo.dirty ?? 0) + (repo.untracked ?? 0)
-  return <>Git · {repo.branch ?? t('브랜치 없음', 'No branch')} · {changed ? t(`커밋하지 않은 파일 ${changed}개`, `${plural(changed, 'uncommitted file')}`) : t('커밋하지 않은 파일 없음', 'No uncommitted files')}
-    {repo.upstream ? t(` · 올릴 커밋 ${repo.ahead ?? '?'}개 · 받을 커밋 ${repo.behind ?? '?'}개`, ` · ${repo.ahead ?? '?'} to push · ${repo.behind ?? '?'} to pull`) : t(' · 원격 추적 브랜치 없음', ' · No remote tracking branch')}</>
 }

@@ -13,6 +13,7 @@ import { t } from '../i18n.js'
 import type { RouteContext } from './context.js'
 import { SYNC_RECHECK_MS, syncDelayMs } from '../syncTiming.js'
 import { repeat } from '../scheduler.js'
+import { gitUsable } from '../git.js'
 
 /** workbench/를 올릴 때 빼는 것: 컴파일 폴더와 앱이 저절로 쓰는 요약 (Workbench.scaffold와 같은 줄) */
 
@@ -76,8 +77,11 @@ export function registerSync(app: FastifyInstance, ctx: RouteContext): void {
     let running = false
     const tick = async () => {
       if (running) return
+      // git을 쓸 수 없는 컴퓨터(맥의 명령줄 도구 없음)에서는 저절로 git을 부르지 않는다: /usr/bin/git이 설치 창을 띄운다 (12/1, git.ts gitUsable).
+      // 오류 알림 없이 넘어가고, 다음 차례에 다시 본다(그사이 git을 깔면 앱을 다시 켜지 않아도 받기 시작)
       running = true
       try {
+        if (!await gitUsable()) return
         // 진행 중인 프로젝트만 (10/20 사용자 결정: 저절로 도는 일은 멈춤 · 완료 프로젝트에 손대지 않는다). 받기 버튼은 그대로 된다
         for (const r of registry.list().filter((x) => x.state === 'active')) {
           try {
