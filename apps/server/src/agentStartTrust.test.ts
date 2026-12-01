@@ -123,6 +123,13 @@ describe('옛 설정 옮기기: 권한이 넓어지는 대화가 없다 (쓰기 
   })
 })
 
+describe('중앙 대화는 늘 읽기만 · 고치기 자동 수락 (12/1 재검토)', () => {
+  it('중앙 rid로 쓰기 · 자동을 보내도 만들기에서 굳힌다 (판정 코드가 아니라 처음 값에서)', () => {
+    expect(startOf({ rid: '_central', text: 'x', write: 'notes', mode: 'auto', auto: { read: true, run: true, web: true } }, 'central', DEFAULT_AGENT_SETTINGS)).toEqual({ write: 'read', mode: 'edit', modeBy: 'kind', model: 'opus', effort: 'medium', modelBy: 'kind' })
+    expect(startOf({ rid: '_central', text: 'x', write: 'notes' }, 'central')).toMatchObject({ write: 'read', mode: 'edit' })
+  })
+})
+
 describe('읽기만에는 넓히는 자동 허용을 넣지 않는다 (직접 고름이든 아니든)', () => {
   it('입력란에서 고른 읽기만에 자동 허용이 와도 넣지 않는다', () => {
     const st = startOf({ ...BODY.project, write: 'read', auto: { read: true, run: true, web: true } }, 'project', DEFAULT_AGENT_SETTINGS)

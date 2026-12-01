@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { convKindOf, kindStart, kindVia, type ConvKind, type KindChat } from '@rw/core'
 import type { AgentSettings } from '@rw/core/contract/settings'
-import { agentChatsApi, api, APP_RID, CLAUDE_START_MODEL, type AccountRole, type AgentKind, type ChatEffort, type ChatModel, type ChatMode, type ClaudeAccounts, type ModelChoice, type NewChatBody } from './api'
+import { agentChatsApi, api, APP_RID, CLAUDE_START_MODEL, type AccountRole, type AgentKind, type ChatEffort, type ChatModel, type ClaudeAccounts, type ModelChoice, type NewChatBody } from './api'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { AgentLogo } from './agentLogos'
@@ -170,7 +170,9 @@ export type Picked = Partial<Pick<Settings, 'trust' | 'model' | 'effort'>>
 export function useChatSettings(kind: ConvKind, here = false): [Settings, (s: Partial<Settings>) => void, Omit<NewChatBody, 'rid' | 'text'>] {
   const [agent, setAgent] = useState<string>(() => store.get<Partial<Settings>>(SETTINGS_KEY, {}).agent ?? 'claude-code')
   const [picked, setPicked] = useState<Picked>({})
-  const start = useStartKinds()
+  // 보이는 값 = 그 대화가 도는 컴퓨터의 값: 서버에서 돌면 서버 값(theirs), 「이 맥」이면 이 맥 값(맞춘 맥은 서버 값과 같게 맞춰 둔다, routes/settings.ts)
+  const server = useStartKinds(), mine = useAgentPrefs()
+  const start = here ? mine : server
   const per = start?.per
   const ready = readyAgent(agent, useAgentKinds(), (a) => per?.[a]?.role === 'review')
   const pickAgent = (a: string) => { setAgent(a); setPicked({}); store.set(SETTINGS_KEY, { agent: a }) }
@@ -193,19 +195,16 @@ export function useChatSettings(kind: ConvKind, here = false): [Settings, (s: Pa
     if (s.agent && s.agent !== agent) return pickAgent(s.agent)
     setPicked((p) => ({ ...p, ...(s.trust && { trust: s.trust }), ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }) }))
   }
-  return [{ ...shown, ...(auto && { auto }) }, change, newChatBody({ picked, here, ks, shown: { ...shown, ...(auto && { auto }) } })]
+  return [{ ...shown, ...(auto && { auto }) }, change, newChatBody({ picked, shown: { ...shown, ...(auto && { auto }) } })]
 }
 
 /**
- * 새 대화 요청에 실을 권한 · 모델 · 노력: 입력란에서 바꾼 칸만(나머지는 서버가 종류 값으로).
- * 「이 맥」(here)에서 도는 대화는 서버의 종류 값이 아니라 이 맥 설정으로 정해지므로, 보인 값을 그대로 보낸다 (12/1 검토: 보이는 값 = 쓰이는 값).
- * 「읽기만」을 고르면 자동 허용을 싣지 않는다 (서버도 읽기만은 넓히지 않는다)
+ * 새 대화 요청에 실을 권한 · 모델 · 노력: 입력란에서 바꾼 칸만(나머지는 그 대화가 도는 컴퓨터가 종류 값으로). 「이 맥」(here) 대화도 같다:
+ * 그 대화는 이 맥 서버가 이 맥 값으로 정하고, 입력란도 이 맥 값을 보인다(useChatSettings, 12/1 재검토).
+ * 고른 「읽기만」에는 자동 허용을 싣지 않는다 (서버도 읽기만은 넓히지 않는다)
  */
-export function newChatBody({ picked, here, ks, shown }: { picked: Picked; here: boolean; ks?: { write: 'read' | 'notes'; mode: ChatMode }; shown: Settings }): Omit<NewChatBody, 'rid' | 'text'> {
-  const perm = picked.trust ? settingsOf(picked.trust) : here && ks ? { write: ks.write, mode: ks.mode } : {}
-  // 고른 「읽기만」이면 자동 허용은 없다(useChatSettings). here의 읽기만에 실린 좁은 자동 허용은 서버가 읽기만의 기본값보다 넓히지 않고 받는다
-  const auto = shown.auto && (picked.trust || here) ? { auto: shown.auto } : {}
-  return { ...perm, ...auto, ...((picked.model || here) && { model: shown.model }), ...((picked.effort || here) && { effort: shown.effort }), ...(!isClaude(shown.agent) && { agent: agentOf(shown.agent) }) }
+export function newChatBody({ picked, shown }: { picked: Picked; shown: Settings }): Omit<NewChatBody, 'rid' | 'text'> {
+  return { ...(picked.trust && settingsOf(picked.trust)), ...(picked.trust && shown.auto && { auto: shown.auto }), ...(picked.model && { model: shown.model }), ...(picked.effort && { effort: shown.effort }), ...(!isClaude(shown.agent) && { agent: agentOf(shown.agent) }) }
 }
 
 /** 대화의 종류 = 설정 › 대화 종류별 설정의 줄 (서버 claudeAccounts.ts roleOf와 같은 convKindOf) */

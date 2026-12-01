@@ -1,7 +1,7 @@
 // 서버로 정한 컴퓨터 (설정 › 기기 관리): 이 컴퓨터가 서버가 아니면 그 서버를 돌려준다.
 // 대화를 서버에서 돌리기(routes/chatPlace.ts)와 피드백 자동 처리를 서버 한 곳에서 (11/20 「피드백 자동 처리 설정은 동기화」)가 함께 쓴다
 import { machineName } from './backup.js'
-import type { AgentSettings } from '@rw/core'
+import { AGENT_PREF_KINDS, KIND_ROWS, type AgentSettings } from '@rw/core'
 import { DEVICE_KEY_HEADER, readServerConfig, type ServerConfig } from './deviceServer.js'
 import { t } from './i18n.js'
 import { contractHeader } from './sharedContract.js'
@@ -57,3 +57,15 @@ export function splitFeedback<T extends object>(body: T, synced = false): { shar
 
 export const unreachable = (server: string, e: unknown): string => e instanceof ServerRefused ? e.message :
   t(`서버(${server})에 닿지 않아 피드백 자동 처리 설정을 읽거나 바꾸지 못했습니다: ${e instanceof Error ? e.message : String(e)}`, `Could not reach the server (${server}) to read or change feedback handling: ${e instanceof Error ? e.message : String(e)}`)
+
+/** 맞춘 맥이 서버와 함께 쓰는 칸(per · review · kinds)이 서버 값과 같은가 */
+export const sameShared = (a: Pick<AgentSettings, 'per' | 'review' | 'kinds'>, b: Pick<AgentSettings, 'per' | 'review' | 'kinds'>): boolean =>
+  JSON.stringify([a.per, a.review, a.kinds]) === JSON.stringify([b.per, b.review, b.kinds])
+/** 서버 값을 이 맥 설정에 그대로 적는 바꾸기 몸 (없는 칸은 null로 지워 이 맥에만 남은 값이 없게) */
+export function mirrorBody(v: Pick<AgentSettings, 'per' | 'review' | 'kinds'>): Record<string, unknown> {
+  return {
+    review: v.review,
+    per: Object.fromEntries(AGENT_PREF_KINDS.map((k) => [k, { trust: v.per[k].trust, role: v.per[k].role, auto: v.per[k].auto ?? null }])),
+    kinds: Object.fromEntries(KIND_ROWS.map((r) => [r, { trust: v.kinds[r].trust ?? null, model: v.kinds[r].model ?? null, effort: v.kinds[r].effort ?? null }])),
+  }
+}

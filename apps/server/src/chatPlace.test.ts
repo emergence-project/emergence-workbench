@@ -7,6 +7,8 @@ import { buildApp } from './app.js'
 import { machineName } from './backup.js'
 import { readServerConfig, writeServerConfig } from './deviceServer.js'
 import { isChatPath, mergeLists, relayed, setLocalChats } from './routes/chatPlace.js'
+import { normalizeAgentSettings } from '@rw/core'
+import { startOf } from './agentStartTrust.js'
 
 let tmp = ''
 afterEach(() => { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
@@ -281,11 +283,41 @@ describe('대화를 서버에서', () => {
     expect((await get()).per['claude-code'].trust).toBe('plan')
     await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { per: { 'claude-code': { trust: 'ask' } } } })
     expect(calls.at(-2)).toMatchObject({ method: 'PUT', body: { per: { 'claude-code': { trust: 'ask' } } } })
-    // 따로 두기: 이 맥 값으로 돌아간다 (서버 값은 theirs로만)
+    // 따로 두기: 이 맥 값으로 돌아간다 (서버 값은 theirs로만). 맞춘 동안 이 맥 설정도 서버 값으로 맞춰 두었으므로 마지막 서버 값에서 시작한다 (12/1 재검토)
     s = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { sync: 'off' } })).json()
     expect(s.sync).toBe('off')
-    expect(s.per['claude-code'].trust).toBe('auto')
+    expect(s.per['claude-code'].trust).toBe('ask')
     expect(s.place.theirs.per['claude-code'].trust).toBe('ask')
+    await app.close()
+  })
+
+  it('맞춘 맥은 받은 서버 값(per · review · kinds)을 이 맥 설정에도 적어 둔다: 「이 맥」 새 대화가 서버 값으로 시작하고, 서버에 닿지 않아도 마지막 값이 남는다 (12/1 재검토)', async () => {
+    const dir = mk()
+    const backup = path.join(dir, 'backup')
+    writeServerConfig(backup, { machine: 'studio', label: 'Mac Studio', url: 'https://studio.example.ts.net' })
+    const server: Record<string, unknown> = { instructions: 'manual', questions: 'manual', at: '09:00', feedback: 'manual', merge: 'green', minutes: 30, per: { 'claude-code': { trust: 'auto', role: 'write', auto: { read: true, run: false, web: false } } }, review: 'off', kinds: { base: { trust: 'auto' }, project: { trust: 'auto' } } }
+    let down = false
+    const fake: typeof fetch = async () => { if (down) throw new Error('연결 거부'); return new Response(JSON.stringify(server), { status: 200, headers: { 'content-type': 'application/json' } }) }
+    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    // 이 맥 값: 프로젝트 대화는 묻기, 그리고 서버와 맞춤을 켠다
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { sync: 'off', kinds: { project: { trust: 'ask' } } } })
+    const mine = async () => (await app.inject({ method: 'GET', url: '/api/settings/agents', headers: { 'x-rw-device-key': 'k' } })).json()
+    expect((await mine()).kinds.project).toEqual({ trust: 'ask' })
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { sync: 'on' } })
+    expect((await mine()).kinds.project).toEqual({ trust: 'auto' })
+    // 서버에서 바뀐 값: GET 하면 이 맥 설정도 따라 바뀐다 (서버가 비운 자동 허용 · 모델도 이 맥에서 지운다)
+    server.kinds = { base: { trust: 'edit' }, project: { trust: 'ask' }, app: { model: 'sonnet' } }
+    server.per = { 'claude-code': { trust: 'edit', role: 'write' } }
+    await app.inject({ method: 'GET', url: '/api/settings/agents' })
+    const now = await mine()
+    expect(now.kinds).toMatchObject({ base: { trust: 'edit' }, project: { trust: 'ask' }, app: { model: 'sonnet' }, central: {} })
+    expect(now.per['claude-code']).toEqual({ trust: 'edit', role: 'write' })
+    // 「이 맥」 새 대화는 이 맥 설정(registry)으로 startOf를 돈다: 서버 값으로 시작
+    expect(startOf({ rid: 'p', text: 'x' }, 'project', normalizeAgentSettings(now))).toMatchObject({ write: 'notes', mode: 'ask' })
+    // 서버에 닿지 않으면 마지막으로 맞춘 값이 남는다
+    down = true
+    expect((await app.inject({ method: 'GET', url: '/api/settings/agents' })).json().kinds.project).toEqual({ trust: 'ask' })
+    expect((await mine()).kinds.base).toEqual({ trust: 'edit' })
     await app.close()
   })
 

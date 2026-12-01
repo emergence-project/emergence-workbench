@@ -36,7 +36,7 @@ export function fitKindEffort(model: string, effort: ChatEffort, effortsFor?: (m
 
 /**
  * 만들 때 쓸 write · mode · auto와 model · effort, 그리고 그 출처.
- * - 중앙: 시작 권한은 고정(만드는 쪽이 정한 읽기만 · 고치기, agentCentral.ts). 모델 · 노력은 직접 고른 것 > 중앙 줄
+ * - 중앙: 시작 권한은 고정(읽기만 · 고치기 자동 수락, 요청 값은 무시). 모델 · 노력은 직접 고른 것 > 중앙 줄
  * - 직접 고름: b.mode가 있거나, 기록이 아닌 대화에서 write를 read로 보냄(입력란의 「읽기만」). 읽기만의 mode는 종류의 값에서
  * - 종류를 따름: kindStart의 한 벌. 만드는 쪽이 write를 read로 정한 기록의 질문은 넓히지 않는다(「질문은 늘 읽기만」)
  * - write read인 대화에는 넓히는 자동 허용을 넣지 않는다(직접 고름이든 아니든, main과 같음). 종류의 자동 허용이 읽기만의 기본값보다 좁으면 그 좁은 값만 둔다
@@ -49,7 +49,8 @@ export function startOf(b: NewChatBody, kind: ConvKind, settings?: AgentSettings
   const model = startModel(agent, b.model ?? ks?.model)
   const effort = b.effort ?? (ks?.effort ? fitKindEffort(model, ks.effort, effortsFor) : 'medium')
   const m = { model, effort, modelBy }
-  if (kind === 'central') return { write: b.write ?? 'read', mode: b.mode ?? 'edit', modeBy: 'kind', ...m }
+  // 중앙은 늘 읽기만 · 고치기 자동 수락(중앙 규칙, agentCentral.ts가 정한 값): 요청이 다른 값을 보내도 만들기에서 굳힌다 (12/1 검토)
+  if (kind === 'central') return { write: 'read', mode: 'edit', modeBy: 'kind', ...m }
   const picked = b.mode !== undefined || (b.write === 'read' && kind !== 'record')
   if (picked) {
     if (b.write === 'read') {
