@@ -16,6 +16,7 @@ import { qk } from './queries'
 import { go, type Route } from './router'
 import { editNotes } from './editNotes'
 import { agentName } from './taskView'
+import { AgentTag } from './NameTag'
 import { chooseRecordFilter, chooseRecordPlace } from './workRecords'
 import { openChatInSidebar } from './agentPanelOpen'
 import { noteToc, openRight } from './noteScreen'
@@ -70,7 +71,7 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
                     <button className="a ae-title" onClick={() => openTargetOf(a.target)}>{a.title}</button>
                     <span className="ae-where">{whereOf(a.target)}</span>
                     {a.summary && <span className="ae-sum" title={a.summary}>{a.summary}</span>}
-                    <span className="ae-when">{a.agent ? `${agentName(a.agent)} · ${when(a.at)}` : when(a.at)}</span>
+                    <span className="ae-when">{a.agent && <><AgentTag by={a.agent} /> · </>}{when(a.at)}</span>
                     <button className="icon-btn" data-tip={t('목록에서 제거', 'Remove from list')} aria-label={t(`목록에서 제거 — ${a.title}`, `Remove from list: ${a.title}`)} onClick={() => void dismiss(a)}>{Icon.x}</button>
                   </li>
                 ))}
@@ -334,7 +335,7 @@ function HunkRow({ h, onGoto, picked, expanded, busy, render, raw, talks, talkin
           </>}
         </div>
         {/* 이유는 「후」 글이 아니라 이 바뀐 곳 전체에 대한 것이라 전 · 후 · 검토를 가로지르는 줄로 (10/30 17:01, 시안 5절) */}
-        {editing === null && h.reason && <p className="ae-reason" role="cell" data-ui="고친 이유">{t('이유', 'Why')} · {h.reason.by ? `${agentName(h.reason.by)} · ` : ''}{h.reason.reason}</p>}
+        {editing === null && h.reason && <p className="ae-reason" role="cell" data-ui="고친 이유">{t('이유', 'Why')} · {h.reason.by && <><AgentTag by={h.reason.by} /> · </>}{h.reason.reason}</p>}
       </div>
       {talks && talking && <Talk h={h} talks={talks} busy={busy} onAct={onAct} onAsk={onAsk} />}
       {expanded && h.next && <div className="ae-ctx" role="row"><div><HunkText text={h.next} render={render} /></div></div>}
@@ -406,7 +407,7 @@ function Talk({ h, talks, busy, onAct, onAsk }: { h: EditHunk; talks: CommentEnt
                     // 기록 탭에서 이어 쓴 글 (10/15)
                     ? <SayCard key={i} me ui="사용자 글" name={t('사용자', 'User')} when={talkWhen(a.at)}><MemoText text={a.body} /></SayCard>
                   : (
-                    <SayCard key={i} me={false} ui="에이전트 글" name={`${t('에이전트', 'Agent')} (${agentName(a.by)})`} tag={c.edit === '수정' ? t('다시 고침', 'Revised') : t('답만 함', 'Answered only')} when={talkWhen(a.at)}>
+                    <SayCard key={i} me={false} ui="에이전트 글" name={<AgentTag by={a.by} />} tag={c.edit === '수정' ? t('다시 고침', 'Revised') : t('답만 함', 'Answered only')} when={talkWhen(a.at)}>
                       <MemoText text={answerText(a.body)} />
                     </SayCard>
                   ))}

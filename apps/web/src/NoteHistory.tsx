@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fileHistory, fileVersions, type AgentKind, type FileCommit } from './api'
-import { AgentLogo } from './agentLogos'
+import { fileHistory, fileVersions, type FileCommit } from './api'
+import { AgentTag, UserTag } from './NameTag'
 import { paintHistory } from './historyPaint'
 import type { RenderOptions } from './ObsidianMarkdown'
 import { renderNote } from './noteRender'
@@ -45,17 +45,12 @@ export function setNoteHistory(on: boolean) {
 export const pickedFor = (s: HistoryState, key: string) => (s.on && s.key === key ? s.picked : [])
 const pick = (key: string, picked: string[]) => set({ ...state, key, picked })
 
-const AGENT_KIND: Record<string, AgentKind> = { claude: 'claude-code', 'claude code': 'claude-code', codex: 'codex', gemini: 'gemini' }
-const kindOf = (name: string): AgentKind | undefined => AGENT_KIND[name.trim().toLowerCase()]
-
 /** 11/9 21:14 */
 const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 
 function Who({ c }: { c: FileCommit }) {
-  return <span className="nh-who">{c.authors.map((a) => {
-    const kind = a.agent ? kindOf(a.name) : undefined
-    return <span key={a.name} className={`nh-author${a.agent ? ' ag' : ''}`}>{kind && <AgentLogo agent={kind} />}{a.agent ? a.name : t('나', 'Me')}</span>
-  })}</span>
+  // 이름 태그 (12/1): 에이전트는 이름의 앞부분으로 알아봐 로고 + 이름(모델 이름은 툴팁), 사용자는 계정 사진 + 「나」
+  return <span className="nh-who">{c.authors.map((a) => <span key={a.name} className={`nh-author${a.agent ? ' ag' : ''}`}>{a.agent ? <AgentTag by={a.name} /> : <UserTag />}</span>)}</span>
 }
 
 const useCommits = (rid: string, file: string) => useQuery({ queryKey: ['file-history', rid, file], queryFn: () => fileHistory(rid, file), staleTime: 30_000 })

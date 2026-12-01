@@ -43,6 +43,10 @@ export const withChange = (people: PersonView[], person: PersonView, change: Par
  */
 export function useMe(people: PersonView[] | undefined): PersonView | undefined {
   const { data: email } = useQuery({ queryKey: qk.googleStatus, queryFn: googleApi.status, select: (s) => s.email ?? null, ...FRESH })
+  return meOf(people, email)
+}
+/** 사람 목록과 구글 계정 이메일에서 본인을 고른다 (useMe와 이름 태그 UserTag가 같은 판정을 쓴다) */
+export function meOf(people: PersonView[] | undefined, email: string | null | undefined): PersonView | undefined {
   if (!people) return undefined
   const mail = email?.toLowerCase()
   return (mail && people.find((p) => p.author && [p.email, ...p.emails].some((m) => m?.toLowerCase() === mail))) || people.find((p) => p.author)

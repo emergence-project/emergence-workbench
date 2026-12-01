@@ -7,7 +7,8 @@ import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { go } from './router'
 import { StatusDot } from './StatusDot'
 import { answerNoteSaveTicket, answerQuestionKeys, beginAnswerNoteSave, editAnswerNote, finishAnswerNoteSave, mergeAnswerNotes, unassignedAnswerNotes, type AnswerNoteDrafts } from './taskAnswerNotes'
-import { agentName, askOptionLabel, askOptions, cardAsks, cardConclusion, splitReport, TASK_DOT, TASK_STATE_LABEL, taskTiming } from './taskView'
+import { askOptionLabel, askOptions, cardAsks, cardConclusion, splitReport, TASK_DOT, TASK_STATE_LABEL, taskTiming } from './taskView'
+import { AgentTag } from './NameTag'
 import { agentAction, copyAgentPrompt, JudgeButtons, sendJudgment, SendBackRow, TaskDialog, TaskMoreMenu, useTasks, type TaskDraft } from './WorkTasks'
 import { t as tr } from './i18n'
 import { NoteAsk, taskTarget } from './Comments'
@@ -51,7 +52,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
       <section className="pane">
         <div className="pane-head tk-rep-head" data-ui="머리줄">
           <span className="tk-state"><StatusDot s={TASK_DOT[t.state]} name={TASK_STATE_LABEL[t.state]} />{TASK_STATE_LABEL[t.state]}</span>
-          <span className="muted crumb" title={timing.tip}>{agentName(t.agent)} · {timing.text}</span>
+          <span className="muted crumb" title={timing.tip}><AgentTag by={t.agent} /> · {timing.text}</span>
           <span className="sp" />
           {canJudge && <JudgeButtons approveTip={t.state === 'proposed' ? tr('승인: 이 종결 조건으로 시작', 'Approve: start with these criteria') : tr('승인', 'Approve')} onApprove={() => void judge('approve')} onSendBack={() => setSendBack(true)} />}
           {t.state !== 'stopped' && <TaskMoreMenu items={[

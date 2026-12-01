@@ -8,6 +8,7 @@ import type { FlashAction } from './flash'
 import { isoDay, monthDay } from './format'
 import { WEEK_DAYS, weekStartOf } from './homeData'
 import { Icon } from './icons'
+import { AgentTag } from './NameTag'
 import { useDismiss } from './useDismiss'
 import { useTaskScan } from './projectQueries'
 import { qk } from './queries'
@@ -95,7 +96,7 @@ export function SendBackRow({ onSend, onCancel }: { onSend(note: string): void; 
     <form className="tk-return" data-ui="수정 요청 입력란" onSubmit={(e) => { e.preventDefault(); if (note.trim()) onSend(note.trim()) }}>
       <input autoFocus value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') onCancel() }}
         placeholder={t('무엇을 고칠지 한 줄 (그만둘 일이면 "하지 마")', 'What to change, in one line ("don\'t do it" to stop the task)')} aria-label={t('수정할 내용', 'What to revise')} />
-      <button className="btn" type="submit" disabled={!note.trim()}>{t('반려', 'Revise')}</button>
+      <button className="btn" type="submit" disabled={!note.trim()}>{t('보내기', 'Send')}</button>
       <button className="icon-btn" type="button" data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={onCancel}>{Icon.x}</button>
     </form>
   )
@@ -150,7 +151,7 @@ export function TaskCard({ rid, task: tk, open, onToggle, onSaved, reload, onEdi
       {needsJudgment(tk) ? <JudgeFaceRow task={tk} open={open} onToggle={onToggle} /> : <button className="tk-row" aria-expanded={open} onClick={onToggle}>
         <StatusDot s={TASK_DOT[tk.state]} name={TASK_STATE_LABEL[tk.state]} />
         <span className="tk-title">{tk.title}</span>
-        <span className="tk-meta"><span>{agentName(tk.agent)}</span><span title={timing.tip}>{timing.text}</span></span>
+        <span className="tk-meta"><span><AgentTag by={tk.agent} /></span><span title={timing.tip}>{timing.text}</span></span>
         <span className="tk-chev" aria-hidden />
       </button>}
       {open && <div className="tk-open">

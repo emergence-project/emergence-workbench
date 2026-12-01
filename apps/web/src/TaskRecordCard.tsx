@@ -4,10 +4,12 @@ import type { FlashAction } from './flash'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { kindLabel } from './recordLabels'
-import { MoreMenu } from './MoreMenu'
+import { MoreMenu, type MoreItem } from './MoreMenu'
+import { Card, CardActions, CardAct, cardClass, CardLabel, CardTurn } from './Card'
+import { AgentTag } from './NameTag'
 import { go } from './router'
 import { monthDay } from './format'
-import { agentName, endCheckOf, judgeFace, needsJudgment, openAsks, startedNext, TASK_STATE_LABEL, taskNow, taskTiming } from './taskView'
+import { endCheckOf, judgeFace, needsJudgment, openAsks, startedNext, TASK_STATE_LABEL, taskNow, taskTiming } from './taskView'
 import { SendBackRow, sendJudgment } from './WorkTasks'
 
 type Saved = (message: string, action?: FlashAction) => void
@@ -20,8 +22,9 @@ const firstLine = (s: string) => s.split('\n').find((x) => x.trim())?.trim() ?? 
 
 /**
  * 지시 카드 (11/30 사용자 결정 「안 A」: 프로젝트의 것을 기록과 흐름 둘로, 맡긴 일은 기록 종류 「지시」로 합침).
- * 종결 조건이 있는 지시(작업 파일 workbench/tasks/*.md, 형식은 그대로)를 기록 카드와 같은 모양으로 보인다:
- * 왼쪽 위 차례 점 · 종류 · 상태 태그(무채색), 가운데 제목과 있는 것만 종결 조건 · 검증 · 결과 · 다음, 아래 오른쪽 반려 · 승인.
+ * 종결 조건이 있는 지시(작업 파일 workbench/tasks/*.md, 형식은 그대로)를 기록 카드와 같은 틀(Card.tsx, 12/1 「카드 통일」)로 보인다:
+ * 상단줄 왼쪽 차례 점 · 종류 · 상태 태그(무채색), 오른쪽 의견 보내기 · 승인 · ⋯(고쳐서 승인 · 멈춤 · 폐기), 본문줄 제목과 있는 것만 종결 조건 · 검증 · 결과 · 다음,
+ * 하단줄 맡은 에이전트(로고 + 이름) · 기다린 시간 · 주제 · 보고서 ›.
  * 판단은 판단 카드와 같은 sendJudgment(POST …/tasks/:id/judge)로 보낸다. 카드를 누르면 보고서 탭
  */
 export function TaskRecordCard({ rid, task: tk, turn, titleOf, onSaved, reload, onEditProposal }: {
@@ -73,44 +76,38 @@ export function TaskRecordCard({ rid, task: tk, turn, titleOf, onSaved, reload, 
   const timing = taskTiming(tk)
   const face = deciding ? judgeFace(tk) : null
   const when = face ? face.wait : closed ? monthDay((tk.resultAt ?? tk.created).slice(0, 10)) : timing.text
+  const more: MoreItem[] = deciding ? [
+    ...(proposed ? [{ label: t('고쳐서 승인', 'Edit and approve'), ui: '고쳐서 승인', onClick: () => onEditProposal(tk) }] : []),
+    { label: t('멈춤으로 두기', 'Set to blocked'), ui: '지시 멈춤', divider: proposed, onClick: () => void judge('pause') },
+    { label: t('폐기', 'Drop'), ui: '지시 폐기', onClick: () => void judge('discard') },
+  ] : []
   return (
-    <article className={`record-row record-row-work task-card${turn === 'decide' ? ' turn' : ''}${closed ? ' done' : ''}`} data-ui="지시 카드" data-ui-item={tk.id}
-      onClick={(e) => { if (e.target instanceof Element && !e.target.closest('button, a, input, textarea, summary, form')) report() }}>
-      <div className="record-row-head">
-        {turn && <span className="record-turn" data-tip={turn === 'confirm' ? t('확인만: 승인 한 번이면 끝납니다', 'Confirm only: one approval finishes it') : t('내 차례', 'Your turn')}>
-          <span className={`turn-dot${turn === 'confirm' ? ' pale' : ''}`} role="img" aria-label={turn === 'confirm' ? t('확인만', 'Confirm only') : t('내 차례', 'Your turn')} /></span>}
-        <span className="record-marker" aria-hidden>{Icon.send}</span>
-        <span className="record-kind">{kindLabel('지시')}</span>
+    <Card kind="task" link wide className={`record-row task-card${turn === 'decide' ? ' turn' : ''}${closed ? ' done' : ''}`} data-ui="지시 카드" data-ui-item={tk.id}
+      onClick={(e) => { if (e.target instanceof Element && !e.target.closest('button, a, input, textarea, summary, form')) report() }}
+      top={<>
+        {turn && <CardTurn pale={turn === 'confirm'} tip={turn === 'confirm' ? t('확인만: 승인 한 번이면 끝납니다', 'Confirm only: one approval finishes it') : undefined} />}
+        <CardLabel icon={Icon.send}>{kindLabel('지시')}</CardLabel>
         <span className="tag task-card-state" data-ui="지시 상태" title={tk.file}>{TASK_STATE_LABEL[tk.state]}</span>
-        {deciding && <div className="record-actions hover-actions" data-ui="고치기·지우기">
-          <MoreMenu small items={[
-            { label: t('멈춤으로 두기', 'Set to blocked'), ui: '지시 멈춤', onClick: () => void judge('pause') },
-            { label: t('폐기', 'Drop'), ui: '지시 폐기', onClick: () => void judge('discard') },
-          ]} />
-        </div>}
-      </div>
-      <div className="record-content">
-        <div className="record-body task-card-title">{tk.title}</div>
-        {rows.length > 0 && <dl className="task-card-kv">
-          {rows.map((r) => <div key={r.key} className="task-card-row" data-ui={r.ui}><dt>{r.label}</dt><dd>{r.value}</dd></div>)}
-        </dl>}
-        <div className="record-meta">
-          <span className="record-meta-left">
-            <span className="record-by">{agentName(tk.agent)}</span>
-            <span className="record-when" title={face?.waitTip ?? timing.tip}>{when}</span>
-            {face?.first && <span className="task-card-first">{t('먼저', 'First')}</span>}
-            {tk.topic && <span>{tk.topic}</span>}
-            {!hasResult && !(deciding && asks.length) && <button className="a" data-ui="보고서 열기" onClick={report}>{t('보고서', 'Report')} ›</button>}
-          </span>
-          {deciding && <span className="record-meta-right">
-            {proposed && <button className="btn sm" data-ui="고쳐서 승인" onClick={() => onEditProposal(tk)}>{Icon.pencil}<span>{t('고쳐서 승인', 'Edit and approve')}</span></button>}
-            <button className="btn sm" data-ui="수정 요청" onClick={() => setSendBack(true)}>{Icon.sendBack}<span>{t('반려', 'Revise')}</span></button>
-            <button className="btn sm" data-ui="승인" title={proposed ? t('승인: 이 종결 조건으로 시작', 'Approve: start with these completion criteria') : undefined} onClick={() => void judge('approve')}>{Icon.approve}<span>{t('승인', 'Approve')}</span></button>
-          </span>}
-        </div>
-        {sendBack && <SendBackRow onCancel={() => setSendBack(false)} onSend={(note) => { setSendBack(false); void judge('send-back', note) }} />}
-      </div>
-    </article>
+        {/* 판단 카드의 행동 쌍은 어디서나 「의견 보내기 · 승인」(12/1, 그 전 「반려 · 승인」). 고쳐서 승인 · 멈춤 · 폐기는 ⋯ 안 */}
+        {deciding && <CardActions data-ui="고치기·지우기">
+          <CardAct icon={Icon.comment} label={t('의견 보내기', 'Send comment')} data-ui="수정 요청" onClick={() => setSendBack(true)} />
+          <CardAct icon={Icon.approve} label={t('승인', 'Approve')} data-ui="승인" tip={proposed ? t('승인: 이 종결 조건으로 시작', 'Approve: start with these completion criteria') : undefined} onClick={() => void judge('approve')} />
+          <MoreMenu small items={more} />
+        </CardActions>}
+      </>}
+      bottom={<>
+        <span className="record-by"><AgentTag by={tk.agent} /></span>
+        <span className="kcard-when" title={face?.waitTip ?? timing.tip}>{when}</span>
+        {face?.first && <span className="task-card-first">{t('먼저', 'First')}</span>}
+        {tk.topic && <span>{tk.topic}</span>}
+        {!hasResult && !(deciding && asks.length) && <button className="a" data-ui="보고서 열기" onClick={report}>{t('보고서', 'Report')} ›</button>}
+      </>}>
+      <div className="kcard-title task-card-title">{tk.title}</div>
+      {rows.length > 0 && <dl className="kcard-kv task-card-kv">
+        {rows.map((r) => <div key={r.key} className="task-card-row" data-ui={r.ui}><dt>{r.label}</dt><dd>{r.value}</dd></div>)}
+      </dl>}
+      {sendBack && <SendBackRow onCancel={() => setSendBack(false)} onSend={(note) => { setSendBack(false); void judge('send-back', note) }} />}
+    </Card>
   )
 }
 
@@ -118,9 +115,10 @@ export function TaskRecordCard({ rid, task: tk, turn, titleOf, onSaved, reload, 
 export function TaskDoneLine({ task: tk, children }: { task: Task; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   if (open) return <>{children}</>
-  return <button type="button" className="record-line" data-ui="한 줄 맡긴 일" data-ui-item={tk.id} data-tip={`${TASK_STATE_LABEL[tk.state]} · ${t('펼치기', 'Expand')}`} onClick={() => setOpen(true)}>
-    <span className="record-marker" aria-hidden>{Icon.send}</span>
-    <span className="record-line-text">{tk.title}</span>
-    <span className="record-line-when">{monthDay((tk.resultAt ?? tk.created).slice(0, 10))}</span>
+  return <button type="button" className={cardClass({ line: true, link: true, className: 'record-line' })} data-ui="한 줄 맡긴 일" data-ui-item={tk.id} data-tip={`${TASK_STATE_LABEL[tk.state]} · ${t('펼치기', 'Expand')}`} onClick={() => setOpen(true)}>
+    <span className="kcard-top">
+      <CardLabel icon={Icon.send}>{tk.title}</CardLabel>
+      <span className="kcard-m kcard-fixed kcard-when">{monthDay((tk.resultAt ?? tk.created).slice(0, 10))}</span>
+    </span>
   </button>
 }

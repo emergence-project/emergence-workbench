@@ -12,3 +12,96 @@
 .add-card { border: 1px dashed var(--line-strong); background: transparent; color: var(--text-2); font-size: var(--fs-sm); cursor: pointer; }
 .add-card:hover, .add-card.hover { border-color: var(--text-3); color: var(--text); box-shadow: none; }
 .add-card.hover { background: var(--bg-hover); }
+
+/* ── 카드 틀 (12/1 사용자 결정 「카드 통일」, Card.tsx, 값은 tokens.css의 --card-*) ──
+ * 자리 넷: 미리보기 칸(.kcard-pv, 여는 카드만) · 상단줄(.kcard-top) · 본문줄(.kcard-body) · 하단줄(.kcard-bot). 빈 줄은 그리지 않는다.
+ * 옛 .card(큰 상자)는 카드를 하나씩 이 틀로 옮기는 동안 그대로 둔다 */
+.kcard { box-sizing: border-box; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--card-gap); padding: var(--card-pad-y) var(--card-pad-x); border: 1px solid var(--card-line); border-radius: var(--card-r); background: var(--card-bg); color: var(--text); font: inherit; text-align: left; }
+/* 변형: 가리킴(누르면 열리는 카드만) · 고름 · 떠 있음 · 접힌 한 줄 · 미리보기 왼쪽 · 검토 카드의 에이전트 색 테두리 */
+.kcard.is-link { cursor: pointer; }
+.kcard.is-link:hover { border-color: var(--line-strong); box-shadow: var(--shadow); }
+.kcard.is-link:focus-visible { outline: 2px solid var(--focus-line); outline-offset: 1px; }
+.kcard.is-on { background: var(--bg-hover); }
+.kcard.is-float { box-shadow: var(--shadow); }
+.kcard.is-line { padding: var(--sp-1) var(--sp-2); }
+.kcard.pv-left { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--card-pad-x); }
+.kcard.pv-left > .kcard-pv { grid-row: 1 / span 3; margin: calc(-1 * var(--card-pad-y)) 0 calc(-1 * var(--card-pad-y)) calc(-1 * var(--card-pad-x)); border-bottom: 0; border-right: 1px solid var(--card-line); border-radius: var(--card-r) 0 0 var(--card-r); }
+.kcard[data-agent="claude-code"] { border-color: var(--ag-cc); }
+.kcard[data-agent="codex"] { border-color: var(--ag-cx); }
+.kcard[data-agent="gemini"] { border-color: var(--ag-gm); }
+.kcard-pv { margin: calc(-1 * var(--card-pad-y)) calc(-1 * var(--card-pad-x)) 0; border-bottom: 1px solid var(--card-line); border-radius: var(--card-r) var(--card-r) 0 0; background: var(--bg-side); overflow: hidden; }
+/* 상단줄 · 하단줄: 어느 카드나 같은 양식 */
+.kcard-top, .kcard-bot { display: flex; align-items: center; min-width: 0; min-height: var(--card-row-h); }
+.kcard-top { gap: var(--sp-2); font-size: var(--t-side-fs); }
+.kcard-top > * { flex: none; }
+.kcard-turn { display: inline-flex; align-items: center; }
+.kcard-label { display: inline-flex; align-items: center; gap: var(--sp-1); white-space: nowrap; }
+.kcard-name { font-size: var(--t-side-fs); font-weight: var(--t-side-fw); color: var(--t-side-c); }
+.kcard-ico { display: inline-flex; width: var(--card-ico); height: var(--card-ico); color: var(--text-2); }
+.kcard-ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.kcard-top .tag { padding: 0 var(--sp-1); font-size: var(--fs-2xs); white-space: nowrap; }
+/* 덧붙임 (붙은 곳 링크 · 고정됨): 자리가 모자라면 먼저 줄인다 */
+.kcard-top > .kcard-m { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: var(--t-meta-fs); font-weight: var(--t-meta-fw); color: var(--t-meta-c); }
+.kcard-top > .kcard-m.kcard-fixed { flex: none; }
+.kcard-top > button.kcard-m, .kcard-top > a.kcard-m { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; }
+.kcard-top > button.kcard-m:hover, .kcard-top > a.kcard-m:hover { color: var(--text); text-decoration-color: currentColor; }
+.kcard-act { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
+.kcard-act .icon-btn { color: var(--text-3); }
+.kcard-act .icon-btn:hover:not(:disabled) { color: var(--text); }
+/* 주요 행동: 좁은 카드는 아이콘만, 넓은 카드는 아이콘 + 이름 (채우지 않은 모양) */
+.kcard-do-name { display: none; }
+.kcard.is-wide .kcard-do { width: auto; display: inline-flex; align-items: center; gap: var(--sp-1); padding: 0 6px; border: 1px solid var(--line-strong); color: var(--text); font-size: var(--fs-xs); white-space: nowrap; }
+.kcard.is-wide .kcard-do-name { display: inline; }
+.kcard.is-wide .kcard-do[data-tip]:hover::after, .kcard.is-wide .kcard-do[data-tip]:focus-visible::after { content: none; }
+.kcard-bot { flex-wrap: wrap; gap: 0 var(--sp-1); font-size: var(--t-meta-fs); font-weight: var(--t-meta-fw); color: var(--t-meta-c); }
+.kcard-bot > * { flex: none; white-space: nowrap; max-width: 100%; }
+.kcard-bot > * + *::before { content: '·'; display: inline-block; margin-right: var(--sp-1); color: var(--t-meta-c); text-decoration: none; }
+.kcard-bot .a { font-size: inherit; color: var(--text-2); }
+.kcard-bot .tag { padding: 0 var(--sp-1); font-size: var(--fs-2xs); }
+.kcard-when { font-variant-numeric: tabular-nums; }
+/* 본문줄: 종류마다 다르다 (data-kind) */
+.kcard-body { min-width: 0; font-size: var(--t-body-fs); line-height: 1.55; overflow-wrap: anywhere; }
+.kcard-quote { margin: 0 0 var(--sp-1); padding-left: var(--sp-2); border-left: 2px solid var(--card-quote-line); color: var(--text-3); font-size: var(--fs-sm); white-space: pre-wrap; max-height: 4.5em; overflow: auto; }
+.kcard[data-kind="ask"] .kcard-text.is-asked { font-weight: var(--card-ask-fw); }
+.kcard[data-kind="memo"] .kcard-text { color: var(--card-memo-c); font-size: var(--card-memo-fs); line-height: 1.6; }
+.kcard[data-kind="todo"] .kcard-text { font-weight: var(--card-todo-fw); }
+.kcard[data-kind="task"] .kcard-title { font-weight: var(--fw-strong); }
+.kcard-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--sp-3); margin: var(--sp-1) 0 0; font-size: var(--fs-sm); }
+.kcard-kv > div { display: contents; }
+.kcard-kv dt { color: var(--card-kv-key-c); white-space: nowrap; }
+.kcard-kv dd { margin: 0; min-width: 0; }
+/* 허락 · 계획: 회색 코드 상자와 위아래 번호 목록(바탕 없음, 가리킨 줄만) */
+.kcard-code { padding: var(--sp-1) var(--sp-2); border-radius: var(--card-code-r); background: var(--card-code-bg); font-family: "SF Mono", Menlo, Consolas, monospace; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kcard-opts { display: grid; margin-top: var(--sp-1); font-size: var(--fs-sm); }
+.kcard-opts > * { margin: 0 calc(-1 * var(--sp-2)); padding: 3px var(--sp-2); border-radius: var(--r-sm); text-align: left; }
+.kcard-opts > *:hover { background: var(--bg-hover); }
+.kcard-opts b { display: inline-block; width: var(--card-ico); color: var(--text-3); font-weight: var(--fw-normal); font-size: var(--fs-xs); }
+/* 제안: 옛 글(지운 줄) → 새 글 */
+.kcard-old { color: var(--card-old-c); font-size: var(--fs-sm); text-decoration: line-through; }
+/* 딸린 답: 글 바로 밑 「ㄴ」자 선. 접으면 한 줄(「답변 n ›」), 펼치면 같은 선 아래로 답이 이어진다 */
+.kcard-thread { position: relative; display: grid; gap: var(--sp-2); margin: var(--sp-2) 0 0 var(--sp-1); padding-left: var(--sp-4); font-size: var(--fs-sm); color: var(--text-2); }
+.kcard-thread::before { content: ''; position: absolute; left: 0; top: 0; width: 10px; height: 9px; border-left: 1.5px solid var(--card-thread-line); border-bottom: 1.5px solid var(--card-thread-line); border-bottom-left-radius: var(--r-xs); }
+.kcard-thread-line { display: inline-flex; align-items: center; gap: var(--sp-1); justify-self: start; min-height: 1.55em; font-size: inherit; color: var(--text-2); }
+button.kcard-thread-line:hover { color: var(--text); }
+.kcard-thread-line.is-wait { color: var(--text-3); }
+.kcard-thread-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
+.kcard-thread-head .a { font-size: inherit; color: var(--text-3); }
+.kcard-thread-say { min-width: 0; }
+/* 고치는 중: 입력란 상자 안에 글 칸, 아래 줄 오른쪽에 취소 · 저장(채우지 않은 단추) */
+.kcard-edit { display: grid; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); }
+.kcard-edit textarea { display: block; width: 100%; box-sizing: border-box; padding: 0; border: 0; outline: 0; font: inherit; line-height: 1.5; color: var(--text); background: transparent; resize: vertical; }
+.kcard-edit:focus-within { border-color: var(--text-3); }
+.kcard-edit-row { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.kcard-edit-row .sp { flex: 1; }
+.kcard-edit-row .t-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kcard-edit-row .btn { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; }
+.kcard-edit-row .btn svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+/* 상단줄 표지 자리의 종류 고르기 (고치는 중): 아이콘 + 이름 */
+.kcard-top .segmented button { display: inline-flex; align-items: center; gap: 3px; }
+.kcard-top .segmented svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 이름 태그 (12/1, NameTag.tsx): 에이전트는 로고 + 이름(모델 이름은 툴팁), 사용자는 계정 사진 + 「나」. 그림은 12px */
+.name-tag { display: inline-flex; align-items: center; gap: var(--sp-1); white-space: nowrap; vertical-align: middle; }
+.name-tag .ag-logo, .name-tag-face { width: var(--card-tag-ico); height: var(--card-tag-ico); flex: none; }
+.name-tag-face { display: inline-grid; place-items: center; border-radius: 50%; overflow: hidden; background: var(--bg-sunken); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-2); font-size: calc(var(--fs-2xs) * .7); font-weight: var(--fw-strong); line-height: 1; }
+.name-tag-face img { width: 100%; height: 100%; object-fit: cover; }
