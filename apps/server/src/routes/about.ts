@@ -14,7 +14,7 @@ export function registerAbout(app: FastifyInstance, ctx: RouteContext): void {
   // PR 날짜 · 제목은 앱이 도는 동안 바뀌지 않는다(새 버전은 다시 시작한 뒤): 한 번만 읽는다
   let info: ReturnType<typeof prInfo> | null = null
   const repo = opts.aboutRepo ?? opts.appRepo
-  const infoOnce = () => (info ??= repo ? prInfo(repo.root, repo.running) : Promise.resolve({ prDates: {}, prTitles: {} }))
+  const infoOnce = (): ReturnType<typeof prInfo> => (info ??= repo ? prInfo(repo.root, repo.running) : Promise.resolve({ prDates: {}, prTitles: {}, prCommits: {} }))
 
   app.get('/api/about/checks', replies(C.AboutChecks), async (): Promise<C.AboutChecks> => {
     const dir = opts.feedbackDir
@@ -26,7 +26,7 @@ export function registerAbout(app: FastifyInstance, ctx: RouteContext): void {
   app.get('/api/about/changes', replies(C.AboutChanges), async (req): Promise<C.AboutChanges> => {
     const { pr } = parseBody(C.AboutChangesQuery, req.query)
     if (!repo) return { pr, sentences: [], summary: [] }
-    if (!changes.has(pr)) changes.set(pr, prChanges(repo.root, repo.running, pr))
+    if (!changes.has(pr)) changes.set(pr, infoOnce().then((i) => prChanges(repo.root, repo.running, pr, i.prCommits[pr])))
     return { pr, ...(await changes.get(pr)!) }
   })
   app.put('/api/about/checks', replies(C.AboutChecks), async (req): Promise<C.AboutChecks> => {

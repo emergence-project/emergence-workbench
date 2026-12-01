@@ -242,6 +242,46 @@ describe('대화를 서버에서', () => {
     await app.close()
   })
 
+  it('권한 설정: 서버와 맞추기 전에는 이 맥 값과 서버 값(theirs)을 함께, 맞추면 서버 값을 보이고 고치면 서버에 적는다 (12/1)', async () => {
+    const dir = mk()
+    const backup = path.join(dir, 'backup')
+    writeServerConfig(backup, { machine: 'studio', label: 'Mac Studio', url: 'https://studio.example.ts.net' })
+    let server: Record<string, unknown> = { instructions: 'manual', questions: 'manual', at: '09:00', feedback: 'manual', merge: 'green', minutes: 30, per: { 'claude-code': { trust: 'ask', role: 'write' } }, review: 'off' }
+    const calls: { method: string; body: unknown }[] = []
+    const fake: typeof fetch = async (_input, init) => {
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined
+      calls.push({ method: init?.method ?? 'GET', body })
+      if (init?.method === 'PUT') server = { ...server, ...body, per: { ...(server.per as object), ...body.per } }
+      return new Response(JSON.stringify(server), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
+    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    const get = async () => (await app.inject({ method: 'GET', url: '/api/settings/agents' })).json()
+    // 아직 묻지 않음: 이 맥 값(자동) + 서버 값(묻기)
+    let s = await get()
+    expect(s.sync).toBeUndefined()
+    expect(s.per['claude-code'].trust).toBe('auto')
+    expect(s.place.theirs).toMatchObject({ per: { 'claude-code': { trust: 'ask' } }, review: 'off' })
+    // 맞추지 않은 맥의 자동 검토는 이 맥에 둔다
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { review: 'edits' } })
+    expect(calls.filter((c) => c.method === 'PUT')).toEqual([])
+    // 「이 맥 값을 서버에」: 맞춤을 켜며 보낸 per · review가 서버로 간다
+    s = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { sync: 'on', review: 'edits', per: { 'claude-code': { trust: 'auto', role: 'write', auto: null } } } })).json()
+    expect(calls.at(-2)).toMatchObject({ method: 'PUT', body: { review: 'edits', per: { 'claude-code': { trust: 'auto' } } } })
+    expect((calls.at(-2)!.body as object)).not.toHaveProperty('sync')
+    expect(s).toMatchObject({ sync: 'on', review: 'edits', per: { 'claude-code': { trust: 'auto' } } })
+    // 맞춘 뒤: 서버에서 바뀐 값이 보이고, 고치면 서버에 적힌다
+    server = { ...server, per: { 'claude-code': { trust: 'plan', role: 'write' } } }
+    expect((await get()).per['claude-code'].trust).toBe('plan')
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { per: { 'claude-code': { trust: 'ask' } } } })
+    expect(calls.at(-2)).toMatchObject({ method: 'PUT', body: { per: { 'claude-code': { trust: 'ask' } } } })
+    // 따로 두기: 이 맥 값으로 돌아간다 (서버 값은 theirs로만)
+    s = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { sync: 'off' } })).json()
+    expect(s.sync).toBe('off')
+    expect(s.per['claude-code'].trust).toBe('auto')
+    expect(s.place.theirs.per['claude-code'].trust).toBe('ask')
+    await app.close()
+  })
+
   it('피드백 자동 처리 설정: 서버에 닿지 않으면 그렇다고 보이고, 바꾸면 503', async () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')

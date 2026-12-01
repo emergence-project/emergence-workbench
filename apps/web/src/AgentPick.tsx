@@ -44,6 +44,14 @@ export function useModels(agent?: string): ModelChoice[] {
 export function useAgentPrefs() {
   return useQuery({ queryKey: qk.agentSettings, queryFn: api.agentSettings, staleTime: 5 * 60_000 }).data
 }
+/**
+ * 새 대화의 처음 값으로 쓸 에이전트마다 설정 (12/1 규칙 「대화가 도는 컴퓨터의 값」): 서버를 쓰는 맥이면 서버의 값(서버와 맞추지 않았어도).
+ * 서버에 닿지 않으면 이 맥의 값
+ */
+export function useStartPrefs() {
+  const s = useAgentPrefs()
+  return s?.place?.theirs?.per ?? s?.per
+}
 /** 이 맥에서 대화를 맡길 수 있는 에이전트 */
 export function useAgentKinds() {
   return useQuery({ queryKey: qk.agentKinds, queryFn: agentChatsApi.agents, staleTime: 5 * 60_000 }).data
@@ -118,7 +126,7 @@ export const effortsOf = (value: ChatModel, list: ModelChoice[]): ChatEffort[] =
  */
 export function AgentChoices({ agent, fixed, onPick }: { agent: string; fixed?: boolean; onPick(a: AgentKind): void }) {
   const kinds = useAgentKinds()
-  const per = useAgentPrefs()?.per
+  const per = useStartPrefs()
   const now = agentOf(agent)
   const shown = fixed ? [now] : AGENT_KINDS
   return <>
@@ -149,7 +157,7 @@ const SETTINGS_KEY = 'rw-agent-settings'
  */
 export function useChatSettings(): [Settings, (s: Partial<Settings>) => void] {
   const [settings, setSettings] = useState<Settings>(() => { const v: Settings = { trust: 'auto', model: CLAUDE_START_MODEL, effort: 'medium', agent: 'claude-code', ...store.get<Partial<Settings>>(SETTINGS_KEY, {}) }; return v.model === 'default' && isClaude(v.agent) ? { ...v, model: CLAUDE_START_MODEL } : v })
-  const per = useAgentPrefs()?.per
+  const per = useStartPrefs()
   const ready = readyAgent(settings.agent, useAgentKinds(), (a) => per?.[a]?.role === 'review')
   // 새 대화의 권한은 그 에이전트의 시작 권한으로 시작한다 (설정 › 에이전트, 11/9). 입력란에서 바꾼 것은 이 새 대화에만
   const seeded = useRef(false)

@@ -39,6 +39,31 @@ export const FileLastChange = z.object({
   uncommitted: z.boolean(),
 }).strict()
 
+/**
+ * 커밋 하나가 이 파일에서 바꾼 것 (12/1 이력 카드의 본문줄): 늘고 준 줄 수와 바뀐 곳(절마다 한 줄, 앞의 셋).
+ * 목록을 읽을 때 모든 커밋을 견주지 않고, 카드가 화면에 보일 때 그 커밋만 읽는다 (GET …/history/change?path=&commit=)
+ */
+export const FileChangePlace = z.object({
+  /** meta = 파일 머리의 속성(--- 사이), top = 첫 절 제목 앞, section = 절 */
+  where: z.enum(['meta', 'top', 'section']),
+  /** 절 제목 (section일 때만 글이 있다) */
+  section: z.string(),
+  /** 그 절에서 한 일: 더하기만 · 지우기만 · 고침 */
+  kind: z.enum(['add', 'del', 'edit']),
+  /** 바뀐 첫 줄의 앞부분 (지우기만 했으면 지운 줄). 제목만 바뀌었으면 빈 글 */
+  text: z.string(),
+}).strict()
+
+export const FileChange = z.object({
+  added: z.number().int(),
+  removed: z.number().int(),
+  places: z.array(FileChangePlace),
+  /** places에 싣지 않은 바뀐 곳의 수 */
+  more: z.number().int(),
+}).strict()
+
+export type FileChange = z.infer<typeof FileChange>
+export type FileChangePlace = z.infer<typeof FileChangePlace>
 export type FileCommit = z.infer<typeof FileCommit>
 export type FileLastChange = z.infer<typeof FileLastChange>
 export type FileHistory = z.infer<typeof FileHistory>

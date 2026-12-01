@@ -1,6 +1,8 @@
-import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fileHistory, fileVersions, type FileCommit } from './api'
+import { fileChange, fileHistory, fileVersions, type FileChangePlace, type FileCommit } from './api'
+import { Card, CardNum, CardTitle } from './Card'
+import { useSeen } from './DocCard'
 import { AgentTag, UserTag } from './NameTag'
 import { paintHistory } from './historyPaint'
 import type { RenderOptions } from './ObsidianMarkdown'
@@ -12,7 +14,8 @@ import { Icon } from './icons'
 /**
  * 노트 이력 보기 (11/8 15:16 논의 → 11/16 「시안은 다 추천대로」, 시안 N7ik 2절 ③′, Overleaf 방식).
  * 오른쪽 사이드바 「정보」 머리줄의 시계로 켜고 끈다(기본 끔. 11/28에 노트 머리줄에서 옮김). 켜면 오른쪽 사이드바 「정보」가 이 노트 파일을 고친 커밋 목록이 된다:
- * 줄마다 날짜 · 고친 이(작성자와 Co-Authored-By) · 커밋 메시지 · 번호, 최근이 위. 하나를 고르면 그 커밋의 git diff를,
+ * 커밋마다 이력 카드 하나(12/1 카드 통일 가-2b, 소개 이력과 같은 틀): 상단줄 커밋 제목(끝의 PR 번호는 뺌), 본문줄 바뀐 절 두세 줄과 늘고 준 줄 수,
+ * 하단줄 고친 이(작성자와 Co-Authored-By) · 시각 · 커밋 일곱 자. 최근이 위. 지난 일이라 고치기 · 승인은 없고 카드 전체가 고르기다. 하나를 고르면 그 커밋의 git diff를,
  * Shift를 누르고 하나 더 고르면 그 사이 diff 전체를 본문에 겹친다: 더한 글은 밑줄 바탕, 지운 글은 줄 그음.
  * 에이전트가 고친 곳은 진행 색을 옅게, 내가 고친 곳은 회색. 재료는 git 기록뿐이다(#419부터 에이전트 저장은 에이전트 이름으로 커밋).
  */
@@ -55,6 +58,50 @@ function Who({ c }: { c: FileCommit }) {
 
 const useCommits = (rid: string, file: string) => useQuery({ queryKey: ['file-history', rid, file], queryFn: () => fileHistory(rid, file), staleTime: 30_000 })
 
+/** 커밋 제목 끝의 PR 번호 「(#12)」를 뗀다: 제목은 상단줄에, 번호는 하단줄 번호의 툴팁에 */
+export function commitTitle(subject: string): { title: string; pr?: number } {
+  const m = /^(.*?)\s*\(#(\d+)\)\s*$/s.exec(subject)
+  return m && m[1] ? { title: m[1], pr: Number(m[2]) } : { title: subject }
+}
+
+/** 바뀐 곳 한 줄: 절 이름(속성 · 첫 부분) + 한 일 + 바뀐 첫 줄 */
+export function placeLine(p: FileChangePlace): { name: string; what: string } {
+  const name = p.where === 'meta' ? t('속성', 'Properties') : p.where === 'top' ? t('첫 부분', 'Top') : p.section
+  const did = p.kind === 'add' ? t('더함', 'Added') : p.kind === 'del' ? t('지움', 'Removed') : t('고침', 'Changed')
+  return { name, what: p.text ? `${did} · ${p.text}` : did }
+}
+
+/**
+ * 커밋 하나의 이력 카드. 본문줄(바뀐 절 두세 줄 · +n −n)은 카드가 화면 가까이 올 때 그 커밋만 읽는다:
+ * 목록을 열 때 커밋 200개를 모두 견주지 않는다. 지난 커밋은 바뀌지 않으니 한 번 읽은 것은 둔다
+ */
+function CommitCard({ rid, c, on, onChoose }: { rid: string; c: FileCommit; on: boolean; onChoose(add: boolean): void }) {
+  const ref = useRef<HTMLElement>(null)
+  const seen = useSeen(ref)
+  const change = useQuery({ queryKey: ['file-change', rid, c.path, c.hash], queryFn: () => fileChange(rid, c.path, c.hash), enabled: seen, staleTime: Infinity }).data
+  const { title, pr } = commitTitle(c.subject)
+  const body: ReactNode = change && (change.places.length > 0 || change.added + change.removed > 0) && <>
+    {change.places.length > 0 && <ul className="kcard-chg" data-ui="바뀐 곳 요약">
+      {change.places.map((p, i) => { const l = placeLine(p); return <li key={i} title={`${l.name} · ${l.what}`}><b>{l.name}</b>{l.what}</li> })}
+      {change.more > 0 && <li>{t(`외 ${change.more}곳`, `and ${change.more} more`)}</li>}
+    </ul>}
+    <span className="kcard-more" title={t(`더한 줄 ${change.added} · 지운 줄 ${change.removed}`, `${change.added} lines added · ${change.removed} removed`)}>+{change.added} −{change.removed}</span>
+  </>
+  return (
+    <Card ref={ref} kind="history" link on={on} className="nh-card" role="button" tabIndex={0} aria-pressed={on} data-ui="이력 커밋" data-ui-item={c.short}
+      title={t('누르면 이 커밋의 변경사항을 본문에 겹칩니다. Shift를 누르고 하나 더 고르면 그 사이 전체', 'Click to overlay this commit on the text. Shift-click another to see everything between the two')}
+      onClick={(e) => onChoose(e.shiftKey)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onChoose(e.shiftKey) } }}
+      top={<CardTitle>{title || t('(메시지 없음)', '(no message)')}</CardTitle>}
+      bottom={<>
+        {c.authors.map((a) => (a.agent ? <AgentTag key={a.name} by={a.name} /> : <UserTag key={a.name} />))}
+        <span className="kcard-when">{when(c.at)}</span>
+        <CardNum tip={[t(`커밋 ${c.hash}`, `Commit ${c.hash}`), pr !== undefined && `#${pr}`].filter(Boolean).join(' · ')}>{c.hash.slice(0, 7)}</CardNum>
+      </>}>
+      {body}
+    </Card>
+  )
+}
+
 /** 오른쪽 사이드바: 커밋 목록 (최근이 위) */
 export function NoteHistorySide({ rid, file }: { rid: string; file: string }) {
   const h = useNoteHistory()
@@ -72,19 +119,9 @@ export function NoteHistorySide({ rid, file }: { rid: string; file: string }) {
       {q.isLoading && <p className="muted">{t('불러오는 중…', 'Loading…')}</p>}
       {q.error && <p className="muted">{t('이력을 읽지 못했습니다', 'Could not read the history')}: {(q.error).message}</p>}
       {q.data && !commits.length && <p className="muted">{t('이 노트를 고친 커밋이 아직 없습니다. 저장한 고침은 올라간 뒤 여기에 보입니다.', 'No commit has changed this note yet. Saved edits show here once they are committed.')}</p>}
-      <ul className="nh-list">
-        {commits.map((c) => {
-          const on = picked.includes(c.hash)
-          return (
-            <li key={c.hash} className={`nh-row${on ? ' on' : ''}`} role="button" tabIndex={0} aria-pressed={on} data-ui="이력 커밋" data-ui-item={c.short}
-              title={t('누르면 이 커밋의 변경사항을 본문에 겹칩니다. Shift를 누르고 하나 더 고르면 그 사이 전체', 'Click to overlay this commit on the text. Shift-click another to see everything between the two')}
-              onClick={(e) => choose(c.hash, e.shiftKey)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(c.hash, e.shiftKey) } }}>
-              <span className="nh-line1"><b className="nh-when">{when(c.at)}</b><Who c={c} /></span>
-              <span className="nh-line2">{c.subject || t('(메시지 없음)', '(no message)')} <span className="muted mono">· {c.short}</span></span>
-            </li>
-          )
-        })}
-      </ul>
+      <div className="nh-list" role="list">
+        {commits.map((c) => <CommitCard key={c.hash} rid={rid} c={c} on={picked.includes(c.hash)} onChoose={(add) => choose(c.hash, add)} />)}
+      </div>
       <p className="muted small nh-tip">{t('커밋 하나를 고르면 그 커밋의 변경사항을, Shift를 누르고 하나 더 고르면 두 커밋 사이 전체를 본문에 겹칩니다. 앱을 거치지 않고 파일을 고친 에이전트는 "나"로 보일 수 있습니다.', 'Choose one commit to overlay its changes on the text; Shift-click another to see everything between the two. Agents that changed the file outside the app may show as "Me".')}</p>
     </div>
   )

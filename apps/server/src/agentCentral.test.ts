@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { APP_RID } from '@rw/core/contract/agentChats'
+import { DEFAULT_AGENT_SETTINGS } from '@rw/core'
 import { CENTRAL_BRIEF, CentralChats, criticalOf } from './agentCentral.js'
 import { digestOf, KID_REPORT_MAX, kidReport, kidSig, lastReport } from './agentCentralDigest.js'
 import { judge, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput } from './agentChats.js'
@@ -102,7 +103,7 @@ describe('중앙과 하위 대화', () => {
   const make = () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-central-'))
     dirs.push(dir)
-    const chats = new CentralChats({ dir, runner: fake, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(dir, 'wt')) })
+    const chats = new CentralChats({ dir, runner: fake, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(dir, 'wt')), settings: () => DEFAULT_AGENT_SETTINGS })
     chats.memory = async () => ({ free: 0.9, total: 32 * GB })
     return chats
   }
@@ -142,6 +143,23 @@ describe('중앙과 하위 대화', () => {
     const p2 = seen.filter((s) => s.central).at(-1)!.prompt
     expect(p2).toContain(`${kid.id} · "그림 안 보임" · done with its turn · unchanged`)
     expect(p2).not.toContain('받음: 앱 그림이 안 보여')
+    chats.stopAll()
+  })
+
+  it('하위 대화는 설정 › 에이전트의 시작 권한으로 열고, 중앙은 중앙 규칙(읽기만) 그대로 (12/1)', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-central-trust-'))
+    dirs.push(dir)
+    const settings = { ...DEFAULT_AGENT_SETTINGS, per: { ...DEFAULT_AGENT_SETTINGS.per, 'claude-code': { trust: 'ask' as const, role: 'write' as const } } }
+    const chats = new CentralChats({ dir, runner: fake, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(dir, 'wt')), settings: () => settings })
+    chats.memory = async () => ({ free: 0.9, total: 32 * GB })
+    const c = chats.talk('노트 다듬어 줘')
+    expect(chats.get(c.id)).toMatchObject({ write: 'read', mode: 'edit' })
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '2절', task: '다듬어 줘' })
+    expect(chats.get(kid.id)).toMatchObject({ write: 'notes', mode: 'ask' })
+    const app = await chats.openKid({ role: 'app', title: '그림', task: '고쳐 줘' })
+    expect(chats.get(app.id)).toMatchObject({ write: 'notes', mode: 'ask' })
+    await vi.waitFor(() => expect(chats.get(kid.id).state).not.toBe('running'))
     chats.stopAll()
   })
 

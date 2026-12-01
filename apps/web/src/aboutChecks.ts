@@ -51,7 +51,7 @@ export function checkRecord(sections: Record<string, AboutCheck>, part: AboutPar
   return out
 }
 
-const EMPTY: AboutChecks = { enabled: false, exists: false, sections: {}, prDates: {}, prTitles: {} }
+const EMPTY: AboutChecks = { enabled: false, exists: false, sections: {}, prDates: {}, prTitles: {}, prCommits: {} }
 
 /** 기록 읽기 (사이드바 · 쪽 · 레일의 수가 한 요청을 나눠 쓴다) */
 export function useAboutChecks(): AboutChecks {

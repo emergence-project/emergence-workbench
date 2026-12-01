@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Card, CardAct, CardActions, CardNum, CardTitle, CardTurn } from './Card'
+import { useSeen } from './DocCard'
 import { SendArea } from './SendArea'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AboutPart } from './aboutContent'
 import { sectionAnchor } from './aboutContent'
 import { checkKey, checkRecord, lastPr, okDate, prsSince, putAboutChecks, useAboutChecks } from './aboutChecks'
-import { aboutChanges, api, setAboutCheck, type AboutChecks } from './api'
+import { aboutChanges, api, setAboutCheck, type AboutChanges, type AboutChecks } from './api'
 import { sentNotes, sentTarget, type SentNote } from './aboutSent'
 import { shown, t } from './i18n'
 import { Icon } from './icons'
@@ -14,11 +16,24 @@ import { qk } from './queries'
 
 /**
  * 소개 오른쪽 사이드바 (11/20 시안 2 · 3절, 「시안대로 구현하자」): 기본정보(AboutInfo.tsx, 11/30)와 보기 「이력 · 수정」. 11/24부터 앱 오른쪽 사이드바의 정보 갈래 (에이전트 갈래와 한 칸).
- * 이력은 (절, 업데이트)마다 카드 하나: 첫 줄 #번호 · 날짜 · 절과 오른쪽 승인 · 의견 보내기(11/30, 피드백 화면과 같은 이름. 그 전 맞아요 · 고칠 점, 11/20 전 「답하기」), 다음 줄 제목 전문 (11/20 시안 3절 안 C: 표가 좁아
- * 이력을 두 칸의 오른쪽 칸에 띄운다). 카드를 누르면 본문이 그 절로 가고 그 업데이트가 바꾼 문장에 하이라이트가 붙으며, 카드 아래에 바꾼 것 요약이 펼쳐진다.
+ * 이력은 (절, 업데이트)마다 이력 카드 하나 (12/1 카드 통일 가-2b, 문서 편집 이력과 같은 틀 Card.tsx):
+ * 상단줄 = 확인 전 점 · 업데이트 제목 한 줄 · 오른쪽 의견 보내기 · 승인(아이콘), 본문줄 = 바꾼 것 두세 줄과 「전후 보기 ›」, 하단줄 = 날짜 · 절 · (승인함) · 번호 하나(#PR, 커밋은 툴팁).
+ * 카드나 「전후 보기 ›」를 누르면 본문이 그 절로 가고 그 업데이트가 바꾼 문장에 하이라이트가 붙으며, 본문줄이 요약 전체(전 · 후)로 펼쳐진다.
+ * 그 전(11/20 시안 3절 안 C – 11/30)에는 첫 줄에 #번호 · 날짜 · 절과 글 단추 승인 · 의견 보내기, 다음 줄에 제목 전문이었다.
  * 예전(11/16–11/19)에는 본문 위 「이 쪽의 확인 항목」 상자와 업데이트마다 한 줄인 목록이 같은 업데이트를 두 번 보였다.
  */
 export interface HistoryRow { n: number; sec: number; date: string; title: string; ok?: string; todo: boolean; ask?: string }
+
+/** 요약의 머리 줄 (커밋 본문의 전 · 후, 서버가 Before · After를 바꿔 둔다): 목록 줄이 아니라 작은 머리말로 */
+const isHead = (l: string) => l === '전' || l === '후'
+
+/** 접힌 카드의 본문줄: 요약에서 「후」 아래 줄(없으면 머리말을 뺀 줄)의 앞 셋. 제목과 같은 줄은 뺀다 */
+export function briefLines(summary: string[], title: string, max = 3): string[] {
+  const lines = summary.filter((l) => !l.endsWith(title) && !title.endsWith(l))
+  const after = lines.lastIndexOf('후')
+  const from = after >= 0 && lines.slice(after + 1).some((l) => !isHead(l)) ? lines.slice(after + 1) : lines
+  return from.filter((l) => !isHead(l)).slice(0, max)
+}
 
 /** 이 쪽의 이력 줄: (절, 업데이트)마다 한 줄. 최근이 위, 같은 업데이트는 절 차례 */
 export function historyRows(part: AboutPart, checks: Pick<AboutChecks, 'enabled' | 'exists' | 'sections' | 'prDates' | 'prTitles'>): HistoryRow[] {
@@ -77,7 +92,7 @@ function HistoryTable({ part, picked, onPick }: { part: AboutPart; picked: Picke
   const all = useQuery({ queryKey: qk.feedbackAll, queryFn: () => api.feedbackAll(), enabled: checks.enabled })
   const client = useQueryClient()
   const notesOf = (r: HistoryRow) => sentNotes(all.data?.entries ?? [], sentTarget(part.ui ?? part.title, secs[r.sec]!.ui ?? secs[r.sec]!.title), r.n)
-  const on = useRef<HTMLLIElement>(null)
+  const on = useRef<HTMLElement>(null)
   useEffect(() => { on.current?.scrollIntoView({ block: 'nearest' }) }, [picked?.n, picked?.sec])
   if (!rows.length) return <p className="muted">{t('이 쪽을 고친 업데이트가 아직 없습니다', 'No update has changed this page yet')}</p>
   const confirm = async (r: HistoryRow) => {
@@ -111,39 +126,65 @@ function HistoryTable({ part, picked, onPick }: { part: AboutPart; picked: Picke
       <ol className="about-hist" data-ui="이력 표">
         {rows.map((r) => {
           const open = picked?.n === r.n && picked.sec === r.sec
-          const canFix = checks.enabled && r.ok === undefined
           const whole: FixAt = { n: r.n, sec: r.sec }
-          const toggle = (at: FixAt) => setDraft(draft && fixKey(draft) === fixKey(at) ? null : at)
           const notes = notesOf(r)
-          const sent = new Set(notes.flatMap((s) => (s.line ? [s.line] : [])))
           return (
-            <li key={`${r.n}-${r.sec}`} ref={open ? on : undefined} className={`about-hist-row${open ? ' on' : ''}`} data-ui="고친 업데이트" data-ui-item={`#${r.n}`}
-              tabIndex={0} aria-expanded={open} onClick={() => pick(r)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(r) } }}>
-              <div className="about-hist-top">
-                {/* 확인 전 카드는 옅은 주황 점 (11/30 시안 H-2: 카드의 옅은 주황 바탕을 뺌) */}
-                {r.todo && <span className="turn-dot pale" role="img" aria-label={t('확인 전', 'Not reviewed')} title={t('확인 전', 'Not reviewed')} />}
-                <a className="a about-hist-pr" href={href({ page: 'settings', part: 'update', pr: r.n })} onClick={(e) => e.stopPropagation()}
-                  title={t('이 업데이트를 설정 › 업데이트 이력에서 봅니다', 'See this update in Settings › Update history')}>#{r.n}</a>
-                <span className="muted">{[shortDate(r.date), secs[r.sec]!.title].filter(Boolean).join(' · ')}</span>
-                <span className="sp" />
-                <span className="about-hist-act" onClick={(e) => e.stopPropagation()}>
-                  {r.ok !== undefined ? <span className="about-hist-ok" data-ui="확인함"><i className="mark-ico" aria-hidden>{Icon.check}</i>{t(`승인함 ${shortDate(r.ok)}`, `Approved ${shortDate(r.ok)}`)}</span>
-                    : checks.enabled && <>
-                      <button className="btn sm" data-ui="맞아요" data-tip={t('이 업데이트가 맞다고 승인 (확인함으로)', 'Approve this update (mark it reviewed)')} onClick={() => void confirm(r)}>{Icon.check} {t('승인', 'Approve')}</button>
-                      <button className="btn sm" data-ui="고칠 점" aria-expanded={draft !== null && fixKey(draft) === fixKey(whole)} data-tip={t('이 업데이트에 의견을 카드 아래에 적어 피드백으로', 'Write a comment on this update below the card, sent as feedback')} onClick={() => toggle(whole)}>{Icon.comment} {t('의견 보내기', 'Comment')}</button>
-                    </>}
-                </span>
-              </div>
-              <div className="about-hist-what">{r.title}</div>
-              {r.ask && <div className="about-hist-ask"><span className="turn-dot" aria-hidden />{r.ask}</div>}
-              {open && <div className="about-hist-more"><ChangeSummary n={r.n} title={r.title} fix={canFix ? { draft, sent, toggle, send: (at, v) => send(r, at, v), sec: r.sec } : undefined} /></div>}
-              {notes.length > 0 && <SentNotes notes={notes} />}
-              {draft && fixKey(draft) === fixKey(whole) && <FixBox label={r.ask ?? t('이 업데이트에 대한 의견', 'Your comment on this update')} onSend={(v) => send(r, whole, v)} onClose={() => setDraft(null)} />}
+            <li key={`${r.n}-${r.sec}`}>
+              <HistoryCard r={r} section={secs[r.sec]!.title} commit={checks.prCommits[r.n]} open={open} cardRef={open ? on : undefined} enabled={checks.enabled} draft={draft} notes={notes}
+                onPick={() => pick(r)} onConfirm={() => void confirm(r)} onToggle={(at) => setDraft(draft && fixKey(draft) === fixKey(at) ? null : at)}
+                onSend={(at, v) => send(r, at, v)} onClose={() => setDraft(null)} whole={whole} />
             </li>
           )
         })}
       </ol>
     </>
+  )
+}
+
+/**
+ * 이력 카드 하나. 접힌 본문줄의 두세 줄(커밋 본문의 요약)은 카드가 화면 가까이 올 때 그 업데이트만 읽는다(서버가 한 번 읽은 것을 둔다):
+ * 쪽을 열 때 모든 업데이트를 읽지 않는다
+ */
+function HistoryCard({ r, section, commit, open, cardRef, enabled, draft, notes, whole, onPick, onConfirm, onToggle, onSend, onClose }: {
+  r: HistoryRow; section: string; commit?: string; open: boolean; cardRef?: React.RefObject<HTMLElement | null>; enabled: boolean; draft: FixAt | null; notes: SentNote[]; whole: FixAt
+  onPick(): void; onConfirm(): void; onToggle(at: FixAt): void; onSend(at: FixAt, text: string): Promise<void>; onClose(): void
+}) {
+  const own = useRef<HTMLElement>(null)
+  const ref = cardRef ?? own
+  const seen = useSeen(ref)
+  const q = useAboutChanges(seen || open ? r.n : undefined)
+  const canFix = enabled && r.ok === undefined
+  const brief = briefLines(q.data?.summary ?? [], r.title)
+  const sent = new Set(notes.flatMap((s) => (s.line ? [s.line] : [])))
+  const writing = draft !== null && fixKey(draft) === fixKey(whole)
+  const title = r.title || t(`업데이트 #${r.n}`, `Update #${r.n}`)
+  return (
+    <Card ref={ref} kind="history" link on={open} className="about-hist-card" data-ui="고친 업데이트" data-ui-item={`#${r.n}`} tabIndex={0} aria-expanded={open}
+      onClick={onPick} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onPick() } }}
+      top={<>
+        {/* 확인 전 카드는 옅은 주황 고리 (11/30 시안 H-2) */}
+        {r.todo && <CardTurn pale name={t('확인 전', 'Not reviewed')} />}
+        <CardTitle>{title}</CardTitle>
+        {canFix && <CardActions onClick={(e) => e.stopPropagation()}>
+          <CardAct icon={Icon.comment} label={t('의견 보내기', 'Send comment')} data-ui="고칠 점" aria-expanded={writing} tip={t('의견 보내기: 카드 아래에 적어 피드백으로', 'Send comment: write it below the card, sent as feedback')} onClick={() => onToggle(whole)} />
+          <CardAct icon={Icon.approve} label={t('승인', 'Approve')} data-ui="맞아요" tip={t('승인: 이 업데이트가 맞음 (확인함으로)', 'Approve: this update is right (mark it reviewed)')} onClick={onConfirm} />
+        </CardActions>}
+      </>}
+      bottom={<>
+        {shortDate(r.date) && <span className="kcard-when">{shortDate(r.date)}</span>}
+        <span>{section}</span>
+        {r.ok !== undefined && <span data-ui="확인함">{t(`승인함 ${shortDate(r.ok)}`, `Approved ${shortDate(r.ok)}`)}</span>}
+        <CardNum href={href({ page: 'settings', part: 'update', pr: r.n })}
+          tip={[t('이 업데이트를 설정 › 업데이트 이력에서 봅니다', 'See this update in Settings › Update history'), commit && t(`커밋 ${commit.slice(0, 7)}`, `Commit ${commit.slice(0, 7)}`)].filter(Boolean).join(' · ')}>{`#${r.n}`}</CardNum>
+      </>}>
+      {r.ask && <div className="about-hist-ask"><span className="turn-dot" aria-hidden />{r.ask}</div>}
+      {open
+        ? <div className="about-hist-more"><ChangeSummary data={q.data} n={r.n} title={r.title} fix={canFix ? { draft, sent, toggle: onToggle, send: onSend, sec: r.sec } : undefined} /></div>
+        : brief.length > 0 && <ul className="kcard-chg" data-ui="바뀐 것 요약">{brief.map((l, i) => <li key={i} title={l}>{l}</li>)}</ul>}
+      <button type="button" className="kcard-more" data-ui="전후 보기" aria-expanded={open} onClick={(e) => { e.stopPropagation(); onPick() }}>{open ? t('접기 ‹', 'Fold ‹') : t('전후 보기 ›', 'Before and after ›')}</button>
+      {notes.length > 0 && <SentNotes notes={notes} />}
+      {writing && <FixBox label={r.ask ?? t('이 업데이트에 대한 의견', 'Your comment on this update')} onSend={(v) => onSend(whole, v)} onClose={onClose} />}
+    </Card>
   )
 }
 
@@ -154,6 +195,7 @@ interface FixProps { draft: FixAt | null; sent: ReadonlySet<string>; toggle(at: 
 
 /**
  * 창 대신 그 자리 바로 아래에 펼치는 고칠 점 칸 (11/20 피드백 「문장 단위로 … 바로 아래에 펼쳐지면서」, 시안 about-hist-inline-comment).
+ * 상자는 기록 카드의 답 입력란과 같은 작은 입력란 .ac-composer.ac-composer-sm (12/1 가-2b).
  * ⌘↵ 보내기 · Esc 닫기. 카드를 누르면 접히므로 칸 안의 누름은 카드로 올리지 않는다.
  */
 function FixBox({ quote, label, onSend, onClose }: { quote?: string; label: string; onSend(v: string): Promise<void>; onClose(): void }) {
@@ -161,16 +203,13 @@ function FixBox({ quote, label, onSend, onClose }: { quote?: string; label: stri
   const [busy, setBusy] = useState(false)
   const go = async () => { if (!v.trim() || busy) return; setBusy(true); try { await onSend(v.trim()) } finally { setBusy(false) } }
   return (
-    <div className="about-hist-box" data-ui="고칠 점 칸" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      {quote && <div className="about-hist-quote">{quote}</div>}
-      <SendArea rows={2} autoFocus aria-label={label} placeholder={quote ? t('이 문장에 의견', 'Comment on this sentence') : label} value={v} onChange={(e) => setV(e.target.value)} onSend={() => void go()}
-        onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose() } }} />
-      <div className="about-hist-box-bar">
-        <span className="muted">{t('⌘↵ 보내기 · Esc 닫기', '⌘↵ send · Esc close')}</span>
-        <span className="sp" />
-        <button className="btn sm" onClick={onClose}>{t('취소', 'Cancel')}</button>
-        <button className="btn sm primary" disabled={!v.trim() || busy} onClick={() => void go()}>{t('보내기', 'Send')}</button>
-      </div>
+    <div className="ac-composer ac-composer-sm fbp-compose record-reply about-hist-box" data-ui="고칠 점 칸" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      {quote && <div className="kcard-quote">{quote}</div>}
+      <div className="ac-input"><SendArea rows={2} autoFocus aria-label={label} placeholder={quote ? t('이 문장에 의견', 'Comment on this sentence') : label} value={v} onChange={(e) => setV(e.target.value)} onSend={() => void go()}
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose() } }} /></div>
+      {/* 카드 안 단추는 채우지 않은 모양 (12/1) */}
+      <div className="fbp-compose-row"><span className="sp" /><button className="btn sm" data-tip={t('취소 (Esc)', 'Cancel (Esc)')} onClick={onClose}>{t('취소', 'Cancel')}</button>
+        <button className="btn sm" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} disabled={!v.trim() || busy} onClick={() => void go()}>{t('보내기', 'Send')}</button></div>
     </div>
   )
 }
@@ -195,13 +234,9 @@ function SentNotes({ notes }: { notes: SentNote[] }) {
   )
 }
 
-/** 요약의 머리 줄 (커밋 본문의 전 · 후, 서버가 Before · After를 바꿔 둔다): 목록 줄이 아니라 작은 머리말로 */
-const isHead = (l: string) => l === '전' || l === '후'
-
 /** 줄 아래에 펼치는 것: 커밋에 적은 바꾼 것 요약. 확인하지 않은 업데이트면 줄마다 💬로 그 문장 바로 아래에 의견을 적는다 */
-function ChangeSummary({ n, title, fix }: { n: number; title: string; fix?: FixProps }) {
-  const q = useAboutChanges(n)
-  const lines = (q.data?.summary ?? []).filter((l) => !l.endsWith(title) && !title.endsWith(l))
+function ChangeSummary({ data, n, title, fix }: { data?: AboutChanges; n: number; title: string; fix?: FixProps }) {
+  const lines = (data?.summary ?? []).filter((l) => !l.endsWith(title) && !title.endsWith(l))
   // 머리말(전 · 후)마다 목록을 끊는다
   const groups: { head?: string; items: string[] }[] = []
   for (const l of lines) {
@@ -234,7 +269,7 @@ function ChangeSummary({ n, title, fix }: { n: number; title: string; fix?: FixP
           })}</ul>}
         </div>
       ))}
-      {q.data && !q.data.sentences.length && <p className="muted">{t('이 업데이트는 소개 글의 문장을 바꾸지 않았습니다 (그림 · 표 모양 · 업데이트 번호만)', 'This update did not change sentences of the text (only figures, table shape or update numbers)')}</p>}
+      {data && !data.sentences.length && <p className="muted">{t('이 업데이트는 소개 글의 문장을 바꾸지 않았습니다 (그림 · 표 모양 · 업데이트 번호만)', 'This update did not change sentences of the text (only figures, table shape or update numbers)')}</p>}
     </div>
   )
 }

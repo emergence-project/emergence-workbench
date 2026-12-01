@@ -18,6 +18,7 @@ import type { AppChecks, AppSubmitBody, AppSubmitted, AskAnswer, Attach, Chat, C
 import { newPrRound, notStarted, type AppWork } from './appWorktree.js'
 export { appEnv } from './appWorktree.js'
 import { autoCustom, autoOf } from '@rw/core'
+import { startTrust } from './agentStartTrust.js'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { nothingChanged, sinceText } from './agentAskRestore.js'
 import { interruptedPrompt } from './agentInterrupted.js'
@@ -92,16 +93,18 @@ export class AgentChats extends AgentChatsRun {
     if ((scope.kind === 'topic' || scope.kind === 'note') && !scope.target) throw new WorkbenchError(400, t('주제 · 노트 범위에는 대상이 필요합니다', 'A topic or note scope needs a target'))
     if (scope.target && (scope.target.includes('..') || path.isAbsolute(scope.target))) throw new WorkbenchError(400, t('범위 대상이 맞지 않음', 'Invalid scope target'))
     const at = now()
+    // 시작 권한: 직접 고른 것 > 설정 › 에이전트의 그 에이전트 값 > 코드 기본 (12/1, agentStartTrust.ts)
+    const st = startTrust(b, this.deps.settings?.())
     const c: Stored = {
       id: this.newChatId(new Date(at)),
       rid: b.rid,
       title: (b.title || b.text.split('\n')[0]!).trim().slice(0, 60),
       agent: b.agent ?? 'claude-code',
       scope,
-      write: b.write ?? 'notes',
+      write: st.write ?? 'notes',
       state: 'idle',
       // 계획은 Claude만 (계획 카드 = ExitPlanMode). Codex · Gemini는 수동으로
-      mode: b.mode === 'plan' && b.agent && b.agent !== 'claude-code' ? 'ask' : b.mode ?? 'edit',
+      mode: st.mode === 'plan' && b.agent && b.agent !== 'claude-code' ? 'ask' : st.mode ?? 'edit',
       model: startModel(b.agent ?? 'claude-code', b.model),
       effort: b.effort ?? 'medium',
       claims: [],
@@ -113,6 +116,8 @@ export class AgentChats extends AgentChatsRun {
       ...(link.feedback && { feedback: link.feedback }), ...(link.bundle && link.bundle.length > 1 && { bundle: [...link.bundle] }),
       ...(link.record && { record: { ...link.record } }), ...(link.parent && { parent: link.parent }), ...(link.urgent && { urgent: true }),
     }
+    // 자동 허용(읽기 · 실행 · 웹)은 권한 이름의 기본값과 다를 때만 적어 둔다 (12/1 전에는 만들 때 받은 값을 버렸다)
+    if (st.auto && autoCustom({ write: c.write, mode: c.mode, auto: st.auto })) c.auto = { ...st.auto }
     startAccount(c, b.account, this.deps.accounts)
     this.chats.set(c.id, c)
     // 중앙이 연 하위 대화의 첫 지시는 중앙의 말이다 (11/30 「중앙이 전함」, agentRelay.ts). 피드백 대화의 첫 지시는 앱이 쓴 피드백 안내라 빼고
@@ -452,7 +457,7 @@ export class AgentChats extends AgentChatsRun {
     if (c && c.recordSent === o.count) return null
     if (!c) {
       // 대화에는 기록 글만 보이고, 에이전트는 지침까지 받는다
-      const made = this.create({ rid, text: o.shown, title: o.title, write: o.kind === '질문' ? 'read' : 'notes', mode: 'edit', ...(o.agent && { agent: o.agent }) }, { record }, o.first)
+      const made = this.create({ rid, text: o.shown, title: o.title, write: o.kind === '질문' ? 'read' : 'notes', ...(o.agent && { agent: o.agent }) }, { record }, o.first)
       const s = this.must(made.id)
       s.recordSent = o.count
       s.recordTurn = true

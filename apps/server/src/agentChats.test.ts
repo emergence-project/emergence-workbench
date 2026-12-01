@@ -353,7 +353,7 @@ describe('대화 API', () => {
   })
 
   it('셸 명령은 허락 카드를 띄우고 사용자가 답할 때까지 기다린다. 「늘」은 같은 명령을 다시 묻지 않는다', async () => {
-    const c = await create({ text: 'bash please' })
+    const c = await create({ text: 'bash please', mode: 'edit' }) // 시작 권한을 안 보내면 설정 값(자동)이라 고치기 자동 수락을 직접 고른다 (12/1)
     await settle(c.id, 'waiting')
     const ask = (await get(c.id)).items.find((i: { kind: string }) => i.kind === 'ask')
     expect(ask).toMatchObject({ tool: 'Bash', summary: 'python run.py', does: 'run' })
@@ -389,9 +389,9 @@ describe('대화 API', () => {
   })
 
   it('동시에 limit개까지 돌고 넘치면 줄을 서며, 멈추면 다음이 돈다. 도는 대화는 지우지 못한다', async () => {
-    const a = await create({ text: 'wait' })
-    const b = await create({ text: 'wait' })
-    const b2 = await create({ text: 'wait' })
+    const a = await create({ text: 'wait', mode: 'edit' })
+    const b = await create({ text: 'wait', mode: 'edit' })
+    const b2 = await create({ text: 'wait', mode: 'edit' })
     const c = await create({ text: '요약' })
     await settle(c.id, 'queued')
     expect((await app.inject({ method: 'DELETE', url: `/api/agent-chats/${a.id}` })).statusCode).toBe(409)
@@ -407,7 +407,7 @@ describe('대화 API', () => {
   })
 
   it('줄 선 대화를 멈추면 자리가 비지 않았으니 다음 줄 선 대화는 그대로 기다린다', async () => {
-    const running = [await create({ text: 'wait' }), await create({ text: 'wait' }), await create({ text: 'wait' })]
+    const running = [await create({ text: 'wait', mode: 'edit' }), await create({ text: 'wait' }), await create({ text: 'wait' })]
     const c = await create({ text: '요약' })
     const d = await create({ text: '요약' })
     await settle(d.id, 'queued')
@@ -422,7 +422,7 @@ describe('대화 API', () => {
   })
 
   it('멈춰서 읽지 못한 지시는 남았다가 이어 하기와 함께 읽고, 답하지 못한 카드는 「멈춤」으로 닫힌다', async () => {
-    const c = await create({ text: 'wait' })
+    const c = await create({ text: 'wait', mode: 'edit' })
     await settle(c.id, 'running')
     await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '이것도 해 줘' } })
     await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/stop` })
@@ -436,7 +436,7 @@ describe('대화 API', () => {
     expect(seen.at(-1)!.prompt).toContain('이어서 해 주세요')
     expect((await get(c.id)).items.some((i: { queued?: boolean }) => i.queued)).toBe(false)
     // 허락 카드를 기다리다 멈추면 거절이 아니라 닫힘
-    const b = await create({ text: 'bash once' })
+    const b = await create({ text: 'bash once', mode: 'edit' })
     await settle(b.id, 'waiting')
     await app.inject({ method: 'POST', url: `/api/agent-chats/${b.id}/stop` })
     await settle(b.id, 'stopped')
@@ -488,7 +488,7 @@ describe('대화 API', () => {
   })
 
   it('기다리는 지시는 뺄 수 있고, 끝난 대화는 보관함에 넣고 꺼낸다 (도는 대화는 보관하지 않는다)', async () => {
-    const c = await create({ text: 'wait' })
+    const c = await create({ text: 'wait', mode: 'edit' })
     await settle(c.id, 'running')
     expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/archive`, payload: { archived: true } })).statusCode).toBe(409)
     // 모델을 바꾸면 에이전트를 다시 열어야 하니 다음 차례까지 기다린다(줄 선 지시)
@@ -590,7 +590,7 @@ describe('대화 API', () => {
   })
 
   it('그림 파일 이름을 보내면 지시에 이름이 남는다 (「그림 1」이 이름처럼 읽히지 않게)', async () => {
-    const c = await create({ text: 'wait' })
+    const c = await create({ text: 'wait', mode: 'edit' })
     await settle(c.id, 'running')
     const q = await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '이름', images: [{ type: 'image/png', data: 'aGk=', name: '스크린샷.png' }] } })
     expect(q.statusCode, q.body).toBe(200)
@@ -598,7 +598,7 @@ describe('대화 API', () => {
   })
 
   it('일하는 중에 보낸 지시는 다음 차례에 읽고, 모드 · 모델은 다음 차례부터 바뀐다. 그림 · 붙인 것은 에이전트에게 간다', async () => {
-    const c = await create({ text: 'wait' })
+    const c = await create({ text: 'wait', mode: 'edit' })
     await settle(c.id, 'running')
     const img = { type: 'image/png', data: 'aGk=' }
     const q = await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '이것도', attach: [{ kind: 'note', ref: 'workbench/notes/a/note.md', label: 'A' }], images: [img] } })
@@ -633,7 +633,7 @@ describe('대화 API', () => {
   })
 
   it('늘 허락한 것은 대화에 보이고 뺄 수 있다', async () => {
-    const c = await create({ text: 'bash once' })
+    const c = await create({ text: 'bash once', mode: 'edit' })
     await settle(c.id, 'waiting')
     const ask = (await get(c.id)).items.find((i: { kind: string }) => i.kind === 'ask')
     await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/answer`, payload: { ask: ask.id, answer: 'always' } })

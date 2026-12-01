@@ -34,3 +34,32 @@ export function seedChanges(repo, configDir, rid) {
   const file = path.join(configDir, 'changes-seen.json')
   fs.writeFileSync(file, `${JSON.stringify({ 'claude-code:sample-account': { [rid]: ago(30) }, codex: { [rid]: ago(20) } }, null, 1)}\n`)
 }
+
+/**
+ * 노트 이력 화면(note-history)을 찍으려고 노트 하나를 세 번 고쳐 커밋한다: 내가 문단 하나, 나와 에이전트가 두 절(제목 끝에 PR 번호), 내가 새 절.
+ * 앞 화면이 예제를 git으로 만들지 않았으면(그 화면만 찍을 때) 여기서 만든다. 변경사항 화면보다 뒤에서 부른다
+ */
+export function seedNoteHistory(repo, rel) {
+  const git = (args, env = {}) => execFileSync('git', ['-C', repo, ...args], { env: { ...process.env, ...env }, stdio: 'pipe' })
+  const who = { GIT_AUTHOR_NAME: 'Ada E. Example', GIT_AUTHOR_EMAIL: 'sample@example.org', GIT_COMMITTER_NAME: 'Ada E. Example', GIT_COMMITTER_EMAIL: 'sample@example.org' }
+  const commit = (msg, when) => { git(['add', '-A']); git(['commit', '-q', '--allow-empty', '-m', msg], { ...who, GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when }) }
+  if (!fs.existsSync(path.join(repo, '.git'))) { git(['init', '-q', '-b', 'main']); commit('예제 연구', ago(24 * 20)) }
+  const file = path.join(repo, rel)
+  /** n번째 절 제목(## ) 아래 첫 글 줄을 바꾸거나(to), 그 절 끝에 줄을 더한다(add) */
+  const edit = (n, to, add) => {
+    const lines = fs.readFileSync(file, 'utf8').split('\n')
+    const heads = lines.flatMap((l, i) => (/^##\s/.test(l) ? [i] : []))
+    const at = heads[n] ?? lines.length - 1
+    const end = heads[n + 1] ?? lines.length
+    if (to !== undefined) { const i = lines.findIndex((l, k) => k > at && k < end && l.trim()); if (i > 0) lines[i] = to }
+    if (add !== undefined) lines.splice(end, 0, add, '')
+    fs.writeFileSync(file, lines.join('\n'))
+  }
+  edit(0, '목록 색칠 조건을 Kempe 사슬 논증의 가정으로 쓸 수 있는지 확인한다.', undefined)
+  commit('목표 문단을 한 문장으로 줄임', ago(24 * 9))
+  edit(2, undefined, '- 바깥 면: 길이 5 이하인 경우만 먼저 본다.')
+  edit(3, '1. 원문의 정리 번호와 쪽수, 가정, 목록의 정의를 이 노트에 옮겨 적는다.', undefined)
+  commit('멈춘 근거에 바깥 면 조건을 더하고 다시 열 조건을 고침 (#12)\n\nCo-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>', ago(24 * 6))
+  fs.appendFileSync(file, '\n## 확인 결과\n\n길이 5인 바깥 면에서는 조건이 그대로 성립한다. 길이 6은 아직 보지 않았다.\n')
+  commit('확인 결과 절을 더함', ago(24 * 4))
+}
