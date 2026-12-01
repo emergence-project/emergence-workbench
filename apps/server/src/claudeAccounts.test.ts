@@ -25,7 +25,7 @@ describe('Claude 계정', () => {
     const s = a.add('Pro')
     const id = s.accounts[1]!.id
     expect(id).toMatch(/^a[0-9a-f]{6}$/)
-    expect(s.roles).toEqual({ central: id, feedback: id, app: 'default', project: 'default' })
+    expect(s.roles).toEqual({ central: id, feedback: id, app: 'default', project: 'default', sub: 'default', record: 'default' })
     expect(s.base).toBe('default')
     expect(a.env(id)).toEqual({ CLAUDE_CONFIG_DIR: path.join(tmp, 'config', 'claude-accounts', id) })
     expect(a.env('default')).toEqual({})
@@ -47,7 +47,7 @@ describe('Claude 계정', () => {
     setLimitsFile(undefined)
     expect(asked).toEqual([a.dirOf(id)])
     expect(rows).toEqual([
-      { name: expect.any(String), roles: ['app', 'project'] },
+      { name: expect.any(String), roles: ['app', 'project', 'sub', 'record'] },
       { name: 'Pro', roles: ['central', 'feedback'], here: true, limits: expect.objectContaining({ five: { used: 30 }, week: { used: 60 } }) },
     ])
   })
@@ -246,6 +246,31 @@ describe('Claude 계정', () => {
     expect(accountOf(book, { rid: 'r', agent: 'gemini' })).toBeUndefined()
   })
 
+  // 12/1 대화 종류별 설정: 하위 · 기록 줄. 고르지 않으면 이 PR 전과 같은 계정(맡은 일 · 프로젝트 대화의 계정)으로 돈다
+  it('하위 · 기록: 고르지 않으면 맡은 일 · 프로젝트 대화의 계정, 고르면 그 계정, 「따름」으로 고른 것을 푼다', () => {
+    const a = make()
+    const pro = a.add('Pro').accounts[1]!.id, team = a.add('Team').accounts[2]!.id
+    const book = { claude: a }
+    a.setRole('app', pro)
+    a.setRole('project', team)
+    const appKid = { rid: '_app', parent: 'c1', agent: 'claude-code' }, projectKid = { rid: 'r', parent: 'c1', agent: 'claude-code' }
+    const record = { rid: 'r', record: { target: 'records', id: 'x' }, agent: 'claude-code' }
+    expect(accountOf(book, appKid)).toEqual({ id: pro, by: 'kind' })
+    expect(accountOf(book, projectKid)).toEqual({ id: team, by: 'kind' })
+    expect(accountOf(book, record)).toEqual({ id: team, by: 'kind' })
+    // 피드백은 하위여도 피드백 줄 (처음 더한 계정)
+    expect(accountOf(book, { rid: '_app', parent: 'c1', feedback: 'f', agent: 'claude-code' })).toEqual({ id: pro, by: 'kind' })
+    expect(a.state()).toMatchObject({ roles: { record: team }, unset: ['sub', 'record'] })
+    a.setRole('sub', team)
+    a.setRole('record', pro)
+    expect(accountOf(book, appKid)).toEqual({ id: team, by: 'kind' })
+    expect(accountOf(book, record)).toEqual({ id: pro, by: 'kind' })
+    expect(a.state().unset).toEqual([])
+    a.setRole('record', 'kind')
+    expect(accountOf(book, record)).toEqual({ id: team, by: 'kind' })
+    expect(() => a.setRole('base', 'kind')).toThrow()
+  })
+
   it('12/1 전에 만든 대화: 계정이 비었거나 종류의 계정과 같으면 종류를 따르고, 다른 계정이면 직접 고른 것으로 둔다', () => {
     const a = make()
     const pro = a.add('Pro').accounts[1]!.id, team = a.add('Team').accounts[2]!.id
@@ -311,7 +336,7 @@ describe('Claude 계정', () => {
     a.setRole('app', 'default')
     const s = a.setRole('base', id)
     expect(s.base).toBe(id)
-    expect(s.roles).toEqual({ central: id, feedback: id, app: 'default', project: id })
+    expect(s.roles).toEqual({ central: id, feedback: id, app: 'default', project: id, sub: id, record: id })
     expect(a.env(undefined)).toEqual({ CLAUDE_CONFIG_DIR: path.join(tmp, 'home', '.claude') })
     expect(a.remove(id).base).toBe('default')
     expect(a.env(undefined)).toEqual({})
@@ -323,7 +348,7 @@ describe('Claude 계정', () => {
     const dir = a.dirOf(id)!
     const s = a.remove(id)
     expect(s.accounts.map((x) => x.id)).toEqual(['default'])
-    expect(s.roles).toEqual({ central: 'default', feedback: 'default', app: 'default', project: 'default' })
+    expect(s.roles).toEqual({ central: 'default', feedback: 'default', app: 'default', project: 'default', sub: 'default', record: 'default' })
     expect(fs.existsSync(dir)).toBe(false)
     expect(() => a.remove('default')).toThrow()
   })

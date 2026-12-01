@@ -146,10 +146,10 @@ describe('중앙과 하위 대화', () => {
     chats.stopAll()
   })
 
-  it('하위 대화는 설정 › 에이전트의 시작 권한으로 열고, 중앙은 중앙 규칙(읽기만) 그대로 (12/1)', async () => {
+  it('하위 대화는 설정 › 대화 종류별 설정의 시작 권한으로 열고, 중앙은 중앙 규칙(읽기만) 그대로 (12/1)', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-central-trust-'))
     dirs.push(dir)
-    const settings = { ...DEFAULT_AGENT_SETTINGS, per: { ...DEFAULT_AGENT_SETTINGS.per, 'claude-code': { trust: 'ask' as const, role: 'write' as const } } }
+    const settings = { ...DEFAULT_AGENT_SETTINGS, kinds: { ...DEFAULT_AGENT_SETTINGS.kinds, sub: { trust: 'ask' as const } } }
     const chats = new CentralChats({ dir, runner: fake, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(dir, 'wt')), settings: () => settings })
     chats.memory = async () => ({ free: 0.9, total: 32 * GB })
     const c = chats.talk('노트 다듬어 줘')

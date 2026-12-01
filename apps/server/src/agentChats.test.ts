@@ -687,7 +687,7 @@ describe('쓰는 중인 글 · 생각 · 곁 질문', () => {
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     const runs = seen.length
     chats.send(c.id, { text: ' /usage ' })
-    await vi.waitFor(() => expect(chats.get(c.id).items.find((i) => i.kind === 'usage')).toMatchObject({ rows: [{ roles: ['central', 'feedback', 'app', 'project'], here: true }] }))
+    await vi.waitFor(() => expect(chats.get(c.id).items.find((i) => i.kind === 'usage')).toMatchObject({ rows: [{ roles: ['central', 'feedback', 'app', 'project', 'sub', 'record'], here: true }] }))
     expect(seen.length).toBe(runs)
     expect(chats.get(c.id).items.some((i) => i.kind === 'user' && i.text.includes('/usage'))).toBe(false)
     chats.stopAll()

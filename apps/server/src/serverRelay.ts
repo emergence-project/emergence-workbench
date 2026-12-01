@@ -42,8 +42,8 @@ export async function askServer(cfg: ServerConfig, path: string, init: { method?
 
 /** 서버의 값 하나를 쓰는 설정 › 에이전트의 칸: 피드백을 언제 맡기나 · 언제 합치나 · 한 차례 한도 */
 export const FEEDBACK_KEYS = ['feedback', 'merge', 'minutes'] as const
-/** 서버와 맞추면(sync: on, 12/1) 함께 서버의 값을 쓰는 칸: 시작 권한 · 자동 허용 · 하는 일(per) · 자동 검토 */
-export const SYNCED_KEYS = ['per', 'review'] as const
+/** 서버와 맞추면(sync: on, 12/1) 함께 서버의 값을 쓰는 칸: 에이전트 상한 · 자동 허용 · 하는 일(per) · 자동 검토 · 대화 종류별 시작 권한 · 모델 · 노력(kinds) */
+export const SYNCED_KEYS = ['per', 'review', 'kinds'] as const
 type FeedbackPart = Pick<AgentSettings, (typeof FEEDBACK_KEYS)[number]>
 export const pickFeedback = (s: AgentSettings): FeedbackPart => ({ feedback: s.feedback, merge: s.merge, minutes: s.minutes })
 /** 바꿀 값을 서버로 보낼 것(shared)과 이 맥에 둘 것(rest)으로 나눈다. synced = 서버와 맞춘 맥이면 per · review도 서버로 */

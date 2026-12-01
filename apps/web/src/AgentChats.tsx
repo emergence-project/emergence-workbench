@@ -101,7 +101,7 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
   }, [id, chat?.items, chat?.state, chat?.updated, chat?.rid, chat?.machine, !!onPane]) // eslint-disable-line react-hooks/exhaustive-deps -- 쓰는 중인 글(draft)만 바뀐 chat은 줄을 다시 그리지 않는다
   if (!chat) return <div className="empty center">{error ? (error as Error).message : t('불러오는 중…', 'Loading…')}</div>
   const live = isLive(chat.state)
-  const settings: Settings = { trust: trustOf(chat), model: chat.model, effort: chat.effort, agent: chat.agent, account: chat.account ?? 'default', accountBy: chat.accountBy ?? (chat.account ? 'pick' : 'kind'), accountRole: accountRoleOf(chat.rid, chat.feedback), ...(chat.rid !== APP_RID && autoCustom(chat) && !over.trust && { custom: true }), ...over }
+  const settings: Settings = { trust: trustOf(chat), model: chat.model, effort: chat.effort, agent: chat.agent, account: chat.account ?? 'default', accountBy: chat.accountBy ?? (chat.account ? 'pick' : 'kind'), accountRole: accountRoleOf(chat), ...(chat.rid !== APP_RID && autoCustom(chat) && !over.trust && { custom: true }), ...over }
   const change = (s: Partial<Settings>) => {
     // 계정은 서버가 정한 값이 온 뒤에 보인다 (「설정을 따름」이 어느 계정인지는 서버가 안다)
     const { account: _a, ...now } = s
@@ -207,12 +207,13 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const target = app && apps.some((a) => a.id === appPick) ? appPick : ''
   // 고른 프로젝트만 고치고 다른 프로젝트 · 개념노트는 읽기만 (11/19 사용자 결정, '전체' 범위는 없앰). 함께 고칠 프로젝트는 also
   const [also, setAlso] = useState(() => store.get<string[]>('rw-agent-also', []))
-  const [settings, change] = useChatSettings(), here = useChatHere(), acc = useNewChatAccount(settings.agent, app ? 'app' : 'project', change)
+  const [settings, change, picked] = useChatSettings(app ? 'app' : 'project'), here = useChatHere(), acc = useNewChatAccount(settings.agent, app ? 'app' : 'project', change)
   const more = fixed || app ? [] : also.filter((r) => r !== rid && projects?.some((p) => p.id === r)), scope: ChatScope = app ? { kind: 'app', ...(target && { app: target }) } : { kind: 'project', ...(more.length && { also: more }) }
   const start = async (m: ChatMessageBody) => {
     if (!rid) return false
     askNotify()
-    const c = await agentChatsApi.create({ rid, ...m, ...(here.here && { here: true }), scope, ...settingsOf(settings.trust), model: settings.model, effort: settings.effort, ...(settings.auto && { auto: settings.auto }), ...(acc.picked && { account: acc.picked }), ...(!isClaude(settings.agent) && { agent: agentOf(settings.agent) }) })
+    // 입력란에서 바꾼 칸만 보낸다 (12/1): 나머지는 서버가 대화 종류별 설정에서 정한다 (agentStartTrust.ts)
+    const c = await agentChatsApi.create({ rid, ...m, ...(here.here && { here: true }), scope, ...picked, ...(acc.picked && { account: acc.picked }) })
     void client.invalidateQueries({ queryKey: qk.agentChats })
     onCreated(c)
     return true

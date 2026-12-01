@@ -6,8 +6,11 @@ import { z } from 'zod'
 export const DEFAULT_ACCOUNT = 'default'
 /** 대화의 계정 고르기에서 「대화 종류의 계정을 따름」 (12/1): 계정 id가 아니라 직접 고른 것을 푸는 값 (계정 id는 default · a + 16진수 6자) */
 export const KIND_ACCOUNT = 'kind'
-/** 계정을 고르는 대화 종류: 중앙 · 피드백 처리 · 앱 고치기 · 프로젝트 대화 */
-export const ACCOUNT_ROLES = ['central', 'feedback', 'app', 'project'] as const
+/**
+ * 계정을 고르는 대화 종류: 중앙 · 피드백 처리 · 앱 고치기 · 프로젝트 대화 · 하위 대화 · 기록 (하위 · 기록은 12/1, agent-kinds.ts convKindOf).
+ * 고르지 않은 하위 대화는 맡은 일(앱 고치기 · 프로젝트)의 계정, 기록은 프로젝트 대화의 계정, 그것도 없으면 기본 계정 (kindVia)
+ */
+export const ACCOUNT_ROLES = ['central', 'feedback', 'app', 'project', 'sub', 'record'] as const
 
 export const LimitWindow = z.object({ used: z.number(), resetsAt: z.string().optional() }).strict()
 export const ClaudeAccountRow = z.object({
@@ -35,9 +38,11 @@ export const ClaudeAccounts = z.object({
   /** 기본 계정 id (11/16 사용자 "기본으로 설정하는 계정은 별도 설정"): 고르지 않은 대화 종류와 그 밖의 Claude 일(제목 짓기 · 묻기 등)이 쓴다. default = 이 컴퓨터 */
   base: z.string(),
   /** 대화 종류마다 계정 id (고르지 않았으면 기본 계정을 따른 값) */
-  roles: z.object({ central: z.string().optional(), feedback: z.string().optional(), app: z.string().optional(), project: z.string().optional() }).strict(),
+  roles: z.object({ central: z.string().optional(), feedback: z.string().optional(), app: z.string().optional(), project: z.string().optional(), sub: z.string().optional(), record: z.string().optional() }).strict(),
+  /** 고르지 않아 기본 계정(하위 · 기록은 먼저 맡은 일 · 프로젝트 대화)을 따르는 종류 (12/1). roles의 그 칸은 따른 값이다 */
+  unset: z.array(z.enum(ACCOUNT_ROLES)).optional(),
   /** 대화 종류마다, 그 종류의 계정과 다른 계정을 직접 골라 도는 열린(보관하지 않은) 대화 수 (12/1, 0이면 없음) */
-  picked: z.object({ central: z.number().optional(), feedback: z.number().optional(), app: z.number().optional(), project: z.number().optional() }).strict().optional(),
+  picked: z.object({ central: z.number().optional(), feedback: z.number().optional(), app: z.number().optional(), project: z.number().optional(), sub: z.number().optional(), record: z.number().optional() }).strict().optional(),
   /** Claude Code가 이 컴퓨터에 있나 (없으면 더하지 못함) */
   cli: z.boolean(),
   /**

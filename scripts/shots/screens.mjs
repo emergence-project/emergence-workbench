@@ -262,8 +262,9 @@ export const DEFAULT_SCREENS = [
   // 계정과 기기관리 › API 키 (옛 질문 답변용 키, 부위 이름은 그대로): 맨 위 「질문에 답할 AI」, 키 넣기는 창
   ['settings-ai-keys', '#/settings/agents/accounts', 'AI API 키'],
   ['settings-ai-key-dialog', '#/settings/agents/accounts', 'AI 키 넣기 창', ['[data-ui="Gemini API 키 줄"] [data-ui="키 넣기"]']],
-  // 대화 기본 설정: 정하는 차례 · 대화 종류별 계정 표 (프로젝트 칸에 「대화 1개는 직접 고른 계정으로 돎」, shots.mjs가 찍기 전에 끝난 대화의 계정을 고른다) · 중앙
-  ['settings-agent-account-roles', '#/settings/agents/conversation', '대화 종류별 계정'],
+  // 대화 기본 설정: 정하는 차례 · 대화 종류별 설정 표 하나 (12/1: 줄 = 기본 · 중앙 · 프로젝트 · 하위 · 피드백 · 앱 고치기 · 기록, 칸 = 계정 · 시작 권한 · 모델 · 노력 · 격리 · 직접 고른 대화.
+  // 프로젝트 줄에 「1개 ›」, shots.mjs가 찍기 전에 끝난 대화의 계정을 고른다) · 중앙
+  ['settings-agent-account-roles', '#/settings/agents/conversation', '대화 종류별 설정'],
   // 대화의 계정 (12/1): 모델 단추에 지금 도는 계정, 메뉴의 계정에 「설정을 따름」과 직접 고른 계정
   ['agent-account', '#/agent/{done}', '계정 직접 고르기', ['모델 고르기']],
   // 중앙 메모 (11/16): 사용자가 정한 오래 갈 사실, 중앙이 새 대화를 열 때 읽는다 (예제는 설정 폴더의 메모). 아래 줄은 소개 「중앙이 하는 것과 남기는 것」 링크
@@ -272,8 +273,8 @@ export const DEFAULT_SCREENS = [
   ['settings-agent-permissions', '#/settings/agents/permissions', '대화 에이전트 묶음'],
   // 에이전트 자세히 (11/9): Codex 줄을 눌러 들어간 모양 (계정 · 시작 권한 · 자동 허용 · 하는 일)
   ['settings-agent-detail', '#/settings/agents/permissions', '에이전트 자세히', ['[data-ui="대화 에이전트"]:nth-of-type(2)']],
-  // Claude 자세히 (12/1): 시작 권한이 모든 종류 대화의 기본이고, 중앙은 고정 줄. 앞 그림이 연 Codex 자세히에서 목록으로 돌아가 Claude를 연다
-  ['settings-agent-detail-claude', '#/settings/agents/permissions', '중앙 시작 권한', ['[data-ui="에이전트 목록으로"]', '[data-ui="대화 에이전트"]:has-text("Claude")']],
+  // Claude 자세히 (12/1): 시작 권한은 대화 기본 설정의 표로 가는 링크 (Codex · Gemini는 권한 상한). 앞 그림이 연 Codex 자세히에서 목록으로 돌아가 Claude를 연다
+  ['settings-agent-detail-claude', '#/settings/agents/permissions', '새 대화의 시작 권한', ['[data-ui="에이전트 목록으로"]', '[data-ui="대화 에이전트"]:has-text("Claude")']],
   // 에이전트 도구와 연결: 이 앱을 부르는 에이전트(MCP) · 터미널 세션(상태 알리기 스위치 하나 + 최근 세션)
   ['settings-agent-tools', '#/settings/agents/tools', '상태 알리기'],
   // 설정 › 기능 (11/27 내장 플러그인, 11/28 목록과 상세 · 켜기 · 끄기)

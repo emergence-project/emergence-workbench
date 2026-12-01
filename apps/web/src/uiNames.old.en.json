@@ -104,5 +104,9 @@
   "제안 검토 닫기": "Close suggestion review",
   "계정에서 연결": "Connect in Agents › Accounts",
   "Claude Code 상태 알리기": "Claude Code status reports",
-  "Codex 상태 알리기": "Codex status reports"
+  "Codex 상태 알리기": "Codex status reports",
+  "대화 종류별 계정": "Conversation accounts card",
+  "기본 계정": "Default account",
+  "대화 종류 계정": "Conversation kind account",
+  "중앙 시작 권한": "Central starting permission"
 }

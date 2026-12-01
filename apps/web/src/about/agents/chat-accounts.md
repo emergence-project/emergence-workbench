@@ -11,6 +11,8 @@ code:
   - apps/web/src/AgentAccountTable.tsx
   - apps/web/src/AgentAccountAdd.tsx
   - apps/web/src/AgentAccountRoles.tsx
+  - apps/web/src/AgentKindTable.tsx
+  - packages/core/src/agent-kinds.ts
   - apps/web/src/AgentPick.tsx
 ---
 <!-- ko -->
@@ -18,12 +20,12 @@ code:
   - **Codex 계정**도 같은 모양입니다(11/20): 브라우저에서 ChatGPT로 로그인하고(코드 없음), 계정마다 따로 된 폴더를 쓰며 이 컴퓨터 Codex의 설정(config.toml)을 복사해 둡니다. 「이 컴퓨터」 줄에는 「다른 계정으로」도 있습니다.
 - **한 규칙**(12/1): 대화가 도는 계정은 차례를 열 때마다 이 차례로 정합니다.
   - ① 그 대화에서 **직접 고른 계정**(「이 컴퓨터」를 고른 것도)
-  - ② 없으면 **대화 종류별 계정**(설정 › 에이전트 › 대화 기본 설정의 표. 중앙 · 피드백 처리 · 앱 고치기 · 프로젝트 대화마다 하나, 고르지 않은 종류는 **기본 계정**)
+  - ② 없으면 **대화 종류별 계정**(설정 › 에이전트 › 대화 기본 설정의 표. 중앙 · 프로젝트 대화 · 하위 대화 · 피드백 처리 · 앱 고치기 · 기록마다 하나, 고르지 않은 종류는 **기본 계정**. 다만 고르지 않은 하위 대화는 맡은 일(앱 고치기 · 프로젝트 대화)의 계정, 기록은 프로젝트 대화의 계정을 먼저 따릅니다: 12/1 전에 하위 · 기록 대화가 쓰던 계정 그대로. 대화의 종류는 시작 권한 · 모델과 같은 한 판별 `convKindOf`로 정합니다)
   - ③ 그것도 없으면 **이 컴퓨터**. 처음 추가한 계정은 중앙과 피드백 처리에 쓰고, 기본 계정은 처음에는 이 컴퓨터입니다. 기본 계정은 그 밖의 Claude 일(제목 짓기 · 묻기 등)도 씁니다.
 - **고르지 않은 열린 대화는 설정을 따라갑니다**(12/1): 대화 종류별 계정을 바꾸면, 계정을 직접 고르지 않은 열린 대화가 **다음 차례부터** 그 계정으로 돕니다(쉬는 대화는 표시가 바로 바뀝니다). 도는 차례의 계정은 중간에 바뀌지 않고, 뒤에서 명령이 도는 대화는 그 명령이 끝난 뒤의 차례부터입니다. 계정이 바뀌면 그 대화의 기록 파일을 새 계정 폴더로 옮겨 앞 내용을 잇습니다.
 - **지금 도는 계정**: 계정이 둘 이상이면 입력란의 모델 단추에 「Opus · Pro」처럼 계정 이름이 늘 붙습니다(좁은 패널 · 폰에서는 모델 이름이 숨고 로고 옆에 계정 이름만 남습니다). 「이 대화」 기본정보의 계정 칸에도 있습니다.
 - **이 대화만 바꾸기**: 모델 메뉴 아래 **계정**의 맨 위 줄 「설정을 따름」(그 아래 흐린 글 「중앙 · Pro」)은 대화 종류별 계정을 따르는 것이고, 그 아래 계정을 누르면 이 대화에서 직접 고른 것입니다. 체크가 어느 쪽인지 보입니다. 직접 고른 대화는 설정을 바꿔도 그대로이고, 「설정을 따름」을 누르면 다시 따라갑니다. 계정이 달라지는 선택은 일하는 중에는 막습니다. 새 대화 · 중앙 시작도 같습니다: 고르지 않으면 그 종류의 계정으로 보이고 그 설정을 따릅니다.
-- **설정의 줄**: 대화 종류별 계정의 줄에는, 그 종류인데 다른 계정을 직접 골라 도는 열린(보관하지 않은) 대화가 있으면 「대화 1개는 직접 고른 계정으로 돎」이 무채색으로 붙습니다. 계정 줄에는 「쓰임: 기본 · 중앙」처럼 어디에 쓰이는지만 보입니다.
+- **설정의 줄**: 대화 종류별 설정 표의 **직접 고름** 칸에, 그 종류인데 다른 계정이나 시작 권한을 직접 골라 도는 열린(보관하지 않은) 대화 수가 「1개 ›」로 붙고 누르면 그 대화들이 링크로 펼쳐집니다. 종류 줄의 계정 고르기 맨 위 「기본을 따름」(하위는 「맡은 일을 따름」, 기록은 「프로젝트를 따름」)은 고른 것을 풉니다. 계정 줄에는 「쓰임: 기본 · 중앙」처럼 어디에 쓰이는지만 보입니다.
 - **중앙 새로 시작**: 새 중앙은 옛 중앙에서 직접 고른 계정만 잇고, 아니면 중앙의 계정을 따릅니다.
 - **지운 계정**: 계정을 빼면 그 계정을 쓰던 대화 종류는 기본 계정으로, 그 계정을 직접 골랐던 대화는 규칙의 다음 단계(대화 종류별 계정 → 이 컴퓨터)로 내려갑니다. 지운 계정 폴더에 있던 기록은 잇지 못해 새로 시작합니다.
 - **한도**: 계정 줄마다 **5시간 · 이번 주 한도**를 얼마 썼는지 막대와 %로, 이번 주 한도가 다시 차는 시각과 함께 보입니다. 80%를 넘으면 막대가 주의 색(노랑)입니다. 값은 그 계정으로 마지막에 돈 대화가 남긴 것(Claude는 대화 중 받은 한도 알림과 `/usage` 자료, Codex는 기록 파일)이라, 한 번도 돌지 않았거나 읽지 못하면 「한도: 아직 모름」입니다. 한도가 차도 다른 계정으로 저절로 넘어가지 않습니다.
@@ -36,6 +38,7 @@ code:
 - 대화 파일의 `account`는 지금 도는(기록 파일이 있는) 계정이고 `accountBy`가 직접 고름(`pick`) · 종류를 따름(`kind`)입니다. `accountBy`가 없는 옛 대화는 계정이 비었거나 그 종류의 계정과 같으면 따르는 것으로, 다르면 직접 고른 것으로 봅니다(다른 계정을 저절로 바꾸지 않습니다).
 - 계정의 한도는 기기 알림에만 싣고 개인 저장소의 device.yaml에는 적지 않습니다(한도가 바뀔 때마다 커밋이 생기지 않게). 이 칸을 모르는 옛 버전은 계약 검사 앞에서 버립니다(`knownOnly`).
 ### 결정
+- 2026-12-01 시안 「에이전트 설정 탭 넷」 2절: 대화 종류별 설정을 표 하나로(계정 · 시작 권한 · 모델 · 노력 · 격리 · 직접 고름), 하위 대화 · 기록 줄을 더하고 종류 판별을 하나로.
 - 2026-11-16 Claude 계정 여럿: 계정마다 한 번 로그인, 대화 종류마다 계정, 처음 더한 계정은 중앙 · 피드백에.
 - 2026-11-20 Codex 계정도 같은 방식, 새 대화에서도 계정을 고름.
 - 2026-12-01 더하기와 고르기를 설정 › 에이전트 › 계정 한 쪽에. 같은 날 시안 「에이전트 설정 탭 넷」으로 더하기는 계정과 기기관리의 표 하나, 고르기는 대화 기본 설정으로 다시 나눔.
@@ -46,12 +49,12 @@ code:
   - **Codex accounts** work the same way (11/20): sign in with ChatGPT in the browser (no code); each account has its own folder and gets a copy of this computer's Codex settings (config.toml). The This computer row also has "Switch account".
 - **One rule** (12/1): each time a turn opens, the account a conversation runs on is decided in this order.
   - ① the account **picked in that conversation** (picking This computer counts)
-  - ② else the **account per conversation kind** (the table in Settings › Agents › Conversation defaults: one each for Central, Feedback, App fixes and Project conversations; a kind you did not choose uses the **Default account**)
+  - ② else the **account per conversation kind** (the table in Settings › Agents › Conversation defaults: one each for Central, Project conversations, Sub-conversations, Feedback, App fixes and Records; a kind you did not choose uses the **Default account**, except that a sub-conversation first follows the account of its task (app or project) and Records first follows Project conversations, the accounts they used before 12/1. The kind is decided by `convKindOf`, the same function as for starting permission and model)
   - ③ else **this computer**. The first account you add is used for Central and Feedback, and the default account starts as this computer. The default account also runs other Claude work (titles, questions).
 - **Open conversations you did not pick for follow the setting** (12/1): when you change the account of a kind, open conversations without a picked account run on it **from their next turn** (an idle conversation shows the change at once). A running turn never changes account mid-turn, and a conversation with a command still running in the background follows from the turn after that command ends. When the account changes, the conversation's record file is copied into the new account's folder so it carries on.
 - **The account in use**: with two or more accounts, the model button of the input box always carries the account name, like "Opus · Pro" (a narrow panel or a phone hides the model name and keeps the account name next to the logo). It is also in the Account field of This conversation's basics.
 - **Changing one conversation**: under **Account** in the model menu, the top row "Follow settings" (with a muted "Central · Pro" under it) means the conversation follows the account of its kind, and the accounts below it are a pick for this conversation only. The check mark shows which one applies. A picked conversation stays put when the setting changes; "Follow settings" makes it follow again. A choice that changes the account is refused while the conversation is working. A new conversation and starting Central work the same way: unpicked, they show the account of that kind and follow it.
-- **The settings rows**: a row under Account per conversation kind adds a neutral line such as "1 conversation runs on an account picked for it" when open (not archived) conversations of that kind run on a different, picked account. Account rows only show where each is used, like "Used for: Default · Central".
+- **The settings rows**: the **Picked** column of the table counts open (not archived) conversations of that kind that run on a different account or starting permission picked in the conversation ("1 ›"); clicking it lists them as links. "Default" at the top of a kind row's account picker ("Its task" for Sub-conversations, "Project" for Records) clears the pick. Account rows only show where each is used, like "Used for: Default · Central".
 - **Starting Central fresh**: the new Central keeps the old one's account only if it was picked there; otherwise it follows Central's account.
 - **Removed accounts**: removing an account moves the kinds that used it to the default account, and conversations that had picked it drop to the next step of the rule (the kind's account, then this computer). Records in the removed account's folder cannot be carried over, so those start a new session.
 - **Limits**: each account row shows how much of the **5-hour and weekly limits** is used as a bar and %, with when the weekly limit resets; above 80% the bar turns the caution color (yellow). The values are what the last conversation on that account left (Claude: limit notices received during a conversation and `/usage` data; Codex: its record files), so an account that never ran, or whose values cannot be read, shows "Limits: not known yet". A full limit never switches a conversation to another account by itself.
@@ -64,6 +67,7 @@ code:
 - In a conversation file `account` is the account it runs on (where its record file is) and `accountBy` says picked (`pick`) or following the kind (`kind`). An older conversation without `accountBy` follows the kind if its account is empty or equals the kind's account, and counts as picked otherwise (a different account is never changed silently).
 - Account limits travel only in device reports, never in the personal repository's device.yaml (so a limit change does not make a commit). Older versions that do not know the field drop it before the contract check (`knownOnly`).
 ### Decisions
+- 2026-12-01 Mockup "four agent settings tabs" section 2: settings per conversation kind as one table (account, starting permission, model, effort, isolation, picked), with Sub-conversations and Records rows and one kind function.
 - 2026-11-16 Several Claude accounts: one sign-in per account, an account per conversation kind, the first added account for Central and Feedback.
 - 2026-11-20 Codex accounts the same way, and picking an account in a new conversation too.
 - 2026-12-01 Adding and choosing on one page, Settings › Agents › Accounts. The same day the mockup "four agent settings tabs" split them again: adding is one table in Agent accounts and devices, choosing is in Conversation defaults.

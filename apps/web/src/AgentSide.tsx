@@ -3,9 +3,10 @@
 // 대화를 누르면 이 사이드바 안에서 연다(페이지를 옮기지 않음). 프로젝트 화면은 원래의 오른쪽 사이드바 에이전트 탭을 쓰고, 그 목록 맨 위에도 「중앙」이 있다
 import { useEffect, useState, type ReactNode } from 'react'
 import { Composer, PopButton } from './ChatComposer'
-import { useNewChatAccount } from './AgentPick'
+import { useNewChatAccount, useStartKinds } from './AgentPick'
+import { kindStart } from '@rw/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { agentChatsApi, CENTRAL_RID, devicesApi, type ChatEffort, type ChatMessageBody } from './api'
+import { agentChatsApi, CENTRAL_RID, CLAUDE_START_MODEL, devicesApi, type ChatEffort, type ChatMessageBody } from './api'
 import { readOnlyText, serverSkew } from './DeviceList'
 import { ChatLine, NewChat, PanelChat, rank, useChatList } from './AgentChats'
 import { CENTRAL_PAGE, CentralLine, ChatListError } from './CentralChat'
@@ -152,7 +153,9 @@ function TalkToCentral({ onOpened }: { onOpened(id: string): void }) {
   const [dest, setDest] = useState<SideDest>(() => store.get<SideDest>(DEST_KEY, 'central'))
   const pickDest = (d: SideDest) => { setDest(d); store.set(DEST_KEY, d) }
   const central = useChatList().data?.chats.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
-  const [start, setStart] = useState<{ model: string; effort: ChatEffort }>({ model: 'opus', effort: 'medium' })
+  // 중앙을 열 때의 모델 · 노력: 입력란에서 바꾼 칸만 보내고(12/1), 나머지는 서버가 대화 종류별 설정의 중앙 줄로 정한다
+  const [start, setStart] = useState<{ model?: string; effort?: ChatEffort }>({})
+  const kinds = useStartKinds(), shownStart = kinds ? kindStart(kinds, 'central', 'claude-code') : undefined
   const acc = useNewChatAccount('claude', 'central', (v) => setStart((o) => ({ ...o, ...(v.model && { model: v.model }), ...(v.effort && { effort: v.effort }) })))
   const chip = (
     <PopButton ui="보낼 곳" tip={t('보낼 곳', 'Send to')} pill label={<span className="ac-dest-text">{dest === 'central' ? t('중앙', 'Central') : t('새 대화', 'New chat')} ▾</span>}>
@@ -176,7 +179,7 @@ function TalkToCentral({ onOpened }: { onOpened(id: string): void }) {
   return (
     <div className="ac-side-talk" data-ui="중앙에게 말하기">
       <Composer rid={CENTRAL_RID} keep="side:central" agentFixed noTrust lead={chip}
-        settings={central ? { trust: 'read', agent: 'claude', model: central.model, effort: central.effort, account: central.account ?? 'default', accountBy: central.accountBy ?? (central.account ? 'pick' : 'kind') } : { trust: 'read', agent: 'claude', model: start.model, effort: start.effort, ...acc.shown }}
+        settings={central ? { trust: 'read', agent: 'claude', model: central.model, effort: central.effort, account: central.account ?? 'default', accountBy: central.accountBy ?? (central.account ? 'pick' : 'kind') } : { trust: 'read', agent: 'claude', model: start.model ?? shownStart?.model ?? CLAUDE_START_MODEL, effort: start.effort ?? shownStart?.effort ?? 'medium', ...acc.shown }}
         onSettings={(v) => { if (central) void agentChatsApi.settings(central.id, { ...(v.model && { model: v.model }), ...(v.effort && { effort: v.effort }), ...(v.account && { account: v.account }) }).then((c) => client.setQueryData(qk.agentChat(c.id), c), () => undefined); else acc.onSettings(v) }}
         onSubmit={submit} placeholder={t('중앙에게 말하기 · 붙여넣기 · 그림', 'Talk to Central · paste · images')} />
     </div>

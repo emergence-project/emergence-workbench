@@ -180,7 +180,7 @@ try {
         }
       }
     }
-    // 직접 고른 계정으로 도는 대화 하나 (12/1): 끝난 프로젝트 대화를 예제의 Pro 계정으로 고르면 설정 › 대화 종류별 계정의 프로젝트 줄에 수가 붙는다
+    // 직접 고른 계정으로 도는 대화 하나 (12/1): 끝난 프로젝트 대화를 예제의 Pro 계정으로 고르면 설정 › 대화 종류별 설정의 프로젝트 줄에 「1개 ›」가 붙는다
     if (name === 'settings-agent-account-roles' && done) await fetch(`${base}api/agent-chats/${done}/settings`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ account: 'a5a3b1e' }) })
     if (hash.includes('{appchat}') && !appchat) {
       // 앱 고치기 대화 하나 (2단계): 예제 실행기가 파일 하나를 고치고, 앱 MCP가 하듯 PR 올리기를 부른다 (예제 작업 폴더는 정해 둔 PR #234)
@@ -551,10 +551,10 @@ try {
       await page.locator('[data-ui="기기별 계정"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' }))
         .catch(() => problems.push(`${name}: 기기별 계정까지 내리지 못함`))
     }
-    // 대화 종류별 계정 (11/20): 설정 › 에이전트 › 대화 기본 설정 (12/1)
+    // 대화 종류별 설정 (11/20 계정, 12/1 표 하나): 설정 › 에이전트 › 대화 기본 설정
     if (name === 'settings-agent-account-roles') {
-      await page.locator('[data-ui="계정 고르기"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
-        .catch(() => problems.push(`${name}: 계정 고르기까지 내리지 못함`))
+      await page.locator('[data-ui="대화 종류별 설정"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        .catch(() => problems.push(`${name}: 대화 종류별 설정까지 내리지 못함`))
     }
     if (name === 'settings-central-memo') {
       await page.locator('[data-ui="중앙 메모"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))

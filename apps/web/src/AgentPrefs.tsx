@@ -97,22 +97,18 @@ function AgentDetail({ k, pref, locked, onBack, save, onSaved }: { k: Kind; pref
         {k.id !== 'gemini' ? <a className="a" data-ui="계정에서 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('에이전트 계정과 기기관리에서 관리 ›', 'Manage in Agent accounts and devices ›')}</a>
           : !k.installed && k.install ? <CopyButton text={k.install} onSaved={onSaved} /> : null}
       </div>
-      <div className="set-row" data-ui="새 대화의 시작 권한">
+      {/* 12/1 대화 종류별 설정: Claude의 시작 권한은 대화 기본 설정의 표(기본 줄과 같은 값), Codex · Gemini는 여기서 상한 */}
+      {k.id === 'claude-code' ? <SetRow ui="새 대화의 시작 권한" name={t('시작 권한', 'Starting permission')} desc={t(`대화 종류마다 대화 기본 설정에서 고릅니다. 지금 기본: ${TRUST_NAME[pref.trust]}.`, `Chosen per conversation kind in Conversation defaults. Default now: ${TRUST_NAME[pref.trust]}.`)}>
+        <a className="a solo nowrap" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('대화 기본 설정 ›', 'Conversation defaults ›')}</a>
+      </SetRow>
+      : <div className="set-row" data-ui="권한 상한">
         <div>
-          <div className="set-name">{t('시작 권한', 'Starting permission')}</div>
-          {/* 12/1 사용자 결정 「설정 값이 모든 종류 대화의 기본」(시안 E8eUvtr1hE7hxxUf9vXzQz 1 · 2절 A): 중앙만 중앙 규칙, 열린 대화는 그대로 */}
-          <div className="set-desc">{t('새 대화 · 하위 · 피드백 · 기록 대화가 이 권한으로 시작합니다. 대화에서 바꾼 것은 그 대화에만, 여기서 바꾸면 새로 만드는 대화부터.', 'New, sub, feedback and record conversations start with this. A change inside a chat applies to that chat only; a change here applies to conversations made from now on.')}</div>
+          <div className="set-name">{t('권한 상한', 'Permission limit')}</div>
+          <div className="set-desc">{t('대화 종류의 시작 권한이 더 넓어도 이보다 넓게 시작하지 않습니다. 대화에서 직접 고른 것은 그대로입니다.', 'Conversations never start wider than this, whatever the kind says. What you pick in a chat stays.')}</div>
         </div>
-        <select className="rs-select set-select" value={pref.trust} disabled={locked} aria-label={t('새 대화의 시작 권한', 'Starting permission')} onChange={(e) => { const v = trustsOf(k.id).find((x) => x === e.target.value); if (v) save({ trust: v, auto: null }) }}>
+        <select className="rs-select set-select" value={pref.trust} disabled={locked} aria-label={t('권한 상한', 'Permission limit')} onChange={(e) => { const v = trustsOf(k.id).find((x) => x === e.target.value); if (v) save({ trust: v, auto: null }) }}>
           {trustsOf(k.id).map((v) => <option key={v} value={v}>{TRUST_NAME[v]}</option>)}
         </select>
-      </div>
-      {k.id === 'claude-code' && <div className="set-row" data-ui="중앙 시작 권한">
-        <div>
-          <div className="set-name">{t('중앙', 'Central')}</div>
-          <div className="set-desc">{t('중앙 규칙을 따릅니다: 읽기만, 고칠 일은 하위 대화에 맡깁니다.', 'Follows the central rules: read only, edits go to sub-conversations.')}</div>
-        </div>
-        <span className="muted">{t('고정', 'Fixed')}</span>
       </div>}
       {/* 읽기 · 실행 · 웹 보기는 누르면 바로 적용되는 켬 · 끔이라 스위치 (11/29 결정 안 A. 그 전에는 체크 상자) */}
       <SetRow ui="자동 허용" name={t('자동 허용', 'Allow without asking')} desc={t('켠 것은 묻지 않고 합니다.', 'What is on runs without asking.')}>

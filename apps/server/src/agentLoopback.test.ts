@@ -50,7 +50,8 @@ describe('명령 판정', () => {
   it('계정 목록 응답의 칸은 정해 둔 것뿐이다: 칸이 늘면 묻지 않고 읽혀도 되는지 다시 본다 (토큰 · 키를 더하지 않는다)', () => {
     // 12/1 picked: 대화 종류마다 다른 계정을 직접 골라 도는 열린 대화 수 (수만. 대화 제목 · id는 싣지 않는다)
     // 12/1 place: 서버를 쓰는 맥이 읽은 서버의 목록이면 서버 이름과 닿지 못한 까닭만
-    expect(Object.keys(ClaudeAccounts.shape).sort()).toEqual(['accounts', 'base', 'cli', 'kind', 'picked', 'place', 'roles'])
+    // 12/1 unset: 고르지 않아 기본을 따르는 대화 종류의 이름만
+    expect(Object.keys(ClaudeAccounts.shape).sort()).toEqual(['accounts', 'base', 'cli', 'kind', 'picked', 'place', 'roles', 'unset'])
     expect(Object.keys(ClaudeAccounts.shape.place.unwrap().shape).sort()).toEqual(['error', 'server'])
     // 11/30 콘솔 계정: type(더한 종류) · billing(구독 · 콘솔) · spend(이번 달 추정 달러 · 적은 한도). 키 · 토큰 · 조직 id는 싣지 않는다
     expect(Object.keys(ClaudeAccountRow.shape).sort()).toEqual(['billing', 'email', 'id', 'limits', 'login', 'name', 'plan', 'signing', 'spend', 'type'])
