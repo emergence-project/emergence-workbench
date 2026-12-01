@@ -11,6 +11,8 @@ import { feedbackAgentName } from './mcpChats.js'
 import { tmp, useSampleApp } from './testkit.js'
 import { buildApp } from './app.js'
 import { sampleAppWork } from './appWorktree.js'
+import { judge, type PolicyCtx } from './agentChats.js'
+import { isResearchWrite } from './mcpToolKinds.js'
 
 useSampleApp()
 
@@ -99,6 +101,15 @@ describe('앱 밖 에이전트의 피드백 도구 (12/1)', () => {
     expect(textOf(busy)).toMatch(/^409 /)
     expect(status()[k2]).toBeUndefined()
     await fb.close()
+  })
+
+  it('앱 안 대화의 판정은 전과 같다: 중앙 · 읽기 전용 대화도 feedback_read는 부르고, 중앙은 처리 기록을 적지 못한다', () => {
+    // 앱 밖 입구의 feedback_read가 고치는 표시라 성격 표가 write로 묶어도 연구 쓰기가 아니다 (mcpToolKinds.ts NOT_RESEARCH_WRITES)
+    expect(isResearchWrite('feedback_read')).toBe(false)
+    const ctx = (rid: string): PolicyCtx => ({ rid, write: 'read', mode: 'edit', planOk: false, scope: { kind: 'all' }, repo: '/w/app', readable: [], claimedBy: () => undefined })
+    expect(judge(ctx('_central'), 'mcp__workbench__feedback_read', { key: 'k' }).kind).toBe('allow')
+    expect(judge(ctx('_central'), 'mcp__workbench__feedback_turns', {}).kind).toBe('allow')
+    expect(judge(ctx('_central'), 'mcp__workbench__feedback_answer', {}).kind).toBe('deny')
   })
 
   it('맡는 이름의 기본값은 pnpm agent:feedback과 같다', () => {
