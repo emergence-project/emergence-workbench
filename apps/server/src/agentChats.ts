@@ -79,7 +79,7 @@ export class AgentChats extends AgentChatsRun {
     return { running, background }
   }
 
-  create(b: NewChatBody, link: { feedback?: string; bundle?: string[]; record?: { target: string; id: string }; parent?: string; urgent?: boolean } = {}, prompt?: string): Chat {
+  create(b: NewChatBody, link: { feedback?: string; bundle?: string[]; record?: { target: string; id: string }; parent?: string; urgent?: boolean; typed?: boolean } = {}, prompt?: string): Chat {
     const app = b.rid === APP_RID
     if (app && !this.deps.app) throw new WorkbenchError(404, t(`${HERE.ko}에는 앱 저장소가 없어 앱 고치기 대화를 열 수 없습니다`, `No app repository on ${HERE.en}, so app conversations are not available`))
     const other = app ? b.scope?.app : undefined
@@ -123,7 +123,7 @@ export class AgentChats extends AgentChatsRun {
     startAccount(c, b.account, this.deps.accounts)
     this.chats.set(c.id, c)
     // 중앙이 연 하위 대화의 첫 지시는 중앙의 말이다 (11/30 「중앙이 전함」, agentRelay.ts). 피드백 대화의 첫 지시는 앱이 쓴 피드백 안내라 빼고
-    this.start(c, link.parent && !link.feedback ? { ...b, relayed: true } : b, prompt)
+    this.start(c, link.parent && !link.feedback ? { ...b, relayed: true } : link.typed ? { ...b, typed: true } : b, prompt)
     return wireOf(c)
   }
 
@@ -141,11 +141,11 @@ export class AgentChats extends AgentChatsRun {
     // 가지 않은 시안 카드의 답(멈춤으로 거둔 것 등)은 이 지시와 함께 꼭 한 번 (열어 둔 에이전트로 가는 길도, agentMockupAsk.ts). 명령은 앞에 붙이지 않고 따로 새 말로
     const base = promptFor(c, m, prompt), command = CC_COMMAND.test(base.trim()), left = command ? [] : takeMockupAnswers(c)
     if (command) deliverAfterCommand(c, this.mockupOps())
-    const p = { prompt: left.length ? [...left, base].join('\n\n') : base, ...(m.images?.length && { images: m.images }) }
-    // 다시 시작을 기다리는 중 (11/29 결정 12): 쉬던 에이전트에 넘기면 새 차례가 시작되어 기다림이 늘어난다.
-    // 에이전트를 닫아 이 지시를 줄 선 차례로 저장한다 (아래 「닫히면 이 지시로 다시 연다」 길 → begin이 줄을 세움 → 다시 켜진 뒤 시작).
-    // 뒤에서 명령이 도는 대화는 닫으면 그 계산이 끊기므로 평소처럼 넘긴다 (그 대화는 어차피 기다리는 중이다)
-    const held = !!s && !LIVE.has(c.state) && !!this.deps.holding?.() && !(c.live && (c.tasks ?? 0) > 0)
+    const p = { prompt: left.length ? [...left, base].join('\n\n') : base, ...(m.images?.length && { images: m.images }), ...(m.typed && { typed: m.typed }) }
+    // 다시 시작을 기다리는 중 (11/29 결정 12): 쉬던 에이전트에 넘기면 새 차례가 시작되어 기다림이 늘어난다. 에이전트를 닫아 이 지시를 줄 선 차례로
+    // 저장한다 (아래 「닫히면 이 지시로 다시 연다」 길 → begin이 줄을 세움). 줄 세우지 않는 말(중앙 · 입력란, holdsBack)과
+    // 뒤에서 명령이 도는 대화(닫으면 그 계산이 끊긴다)는 평소처럼 넘긴다
+    const held = !!s && !LIVE.has(c.state) && this.holdsBack(c, !!m.typed) && !(c.live && (c.tasks ?? 0) > 0)
     if (s && !held && s.key === keyOf(c) && !(c.pending ?? []).length && s.inbox.push(p)) {
       if (s.idle) { clearTimeout(s.idle); s.idle = undefined }
       s.last = Date.now()
@@ -168,6 +168,10 @@ export class AgentChats extends AgentChatsRun {
     if (LIVE.has(c.state)) {
       c.pending = [...(c.pending ?? []), p]
       this.push(c, userItem(m, true))
+      // 다시 시작 기다림에 줄 선 대화에 입력란에서 보냈다 (12/1): 자리가 있으면 줄 선 차례와 이 말을 함께 바로 시작한다 (finish → begin)
+      const at = m.typed && this.deps.holding?.() === true && (this.unlimited(c) || this.canStart(false)) ? this.queue.findIndex((q) => q.id === c.id) : -1
+      const [q] = at >= 0 ? this.queue.splice(at, 1) : []
+      if (q) { c.pending.unshift({ prompt: q.prompt, ...(q.images && { images: q.images }) }); delete c.turn; this.finish(c, 'idle') }
       return wireOf(c)
     }
     this.start(c, m, p.prompt)
@@ -209,10 +213,10 @@ export class AgentChats extends AgentChatsRun {
   }
 
   /** 오류 · 멈춤 · 앱 재시작 뒤 이어 하기 (같은 세션에 "이어서" 한 마디, 기다리던 지시가 있으면 그것과 함께) */
-  resume(id: string): Chat {
+  resume(id: string, typed = false): Chat { // typed = 화면에서 누름 (holdsBack)
     const c = this.must(id)
     if (LIVE.has(c.state)) throw new WorkbenchError(409, t('이미 일하는 중입니다', 'It is already working'))
-    return this.send(id, { text: t('이어서 해 주세요.', 'Please continue.') })
+    return this.send(id, { text: t('이어서 해 주세요.', 'Please continue.'), ...(typed && { typed: true as const }) })
   }
 
   /** 읽기만 · 모드 · 모델 · 생각 깊이 · 계정 (다음 차례부터) */

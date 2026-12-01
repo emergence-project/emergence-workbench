@@ -47,6 +47,8 @@ export class RestartHold {
   }
   /** 기다리는 중인가 (다시 시작을 걸어 프로세스가 끝나기를 기다리는 동안도) */
   get active(): boolean { return this.since !== null || this.restarting }
+  /** 다시 시작을 걸었나 (closing 뒤 end 전): 이때는 중앙 · 사용자가 보낸 말도 줄 세운다 (agentChatsBase.ts holdsBack) */
+  get called(): boolean { return this.restarting }
   /** 다시 시작을 걸었다: 프로세스가 끝날 때까지 새 차례를 줄 세운다 (그 틈에 시작한 차례는 끊긴 채 남는다). end가 푼다 */
   closing(): void { this.restarting = true }
   /**
