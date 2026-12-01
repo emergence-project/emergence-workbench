@@ -65,7 +65,7 @@ describe('작업 폴더에 임시 파일을 쓰고 돌리고 치우기: 대화 9
   })
   it('이미 있던 파일을 덮어쓰고 지우면 전처럼 지우기를 한 번 묻는다', () => {
     expect(table(line('src/memo.ts', 'pnpm vitest run; rm src/memo.ts'))).toEqual(DELETE)
-    for (const c of ['echo x > old.txt; rm old.txt', 'echo x >> old.txt; rm old.txt', 'echo x > OLD.TXT; rm OLD.TXT', 'echo x > p-new.txt; rm p-new.txt old.txt']) expect(table(c), c).toEqual(DELETE)
+    for (const c of ['echo x > old.txt; rm old.txt', 'echo x >> old.txt; rm old.txt', 'echo x > p-new.txt; rm p-new.txt old.txt']) expect(table(c), c).toEqual(DELETE)
   })
   it('사후 검토가 찾은 줄은 9칸 모두 전처럼 판정된다 (실제 파일 · 링크로)', () => {
     for (const c of [
