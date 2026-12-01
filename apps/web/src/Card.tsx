@@ -78,9 +78,12 @@ export function CardThread({ children, ...rest }: HTMLAttributes<HTMLDivElement>
   return <div className="kcard-thread" {...rest}>{children}</div>
 }
 
-/** 상단줄 ② 표지 자리의 제목 한 줄 (이력 카드: 바뀐 것의 제목). 넘치면 말줄임, 전문은 툴팁 */
-export function CardTitle({ children }: { children: string }) {
-  return <span className="kcard-title" title={children}>{children}</span>
+/**
+ * 상단줄 ② 표지 자리의 제목 (이력 카드: 바뀐 것의 제목). 접힌 카드는 한 줄로 넘치면 말줄임, 전문은 툴팁.
+ * full: 펼친 카드(「전후 보기 ›」)는 제목 전문을 여러 줄로 (12/1 사용자 결정)
+ */
+export function CardTitle({ children, full }: { children: string; full?: boolean }) {
+  return full ? <span className="kcard-title is-full">{children}</span> : <span className="kcard-title" title={children}>{children}</span>
 }
 
 /** 하단줄 맨 끝의 번호 하나 (이력 카드, 12/1 「번호는 하나만」): PR이 있으면 #PR, 없으면 커밋 일곱 자. 다른 번호는 툴팁 */

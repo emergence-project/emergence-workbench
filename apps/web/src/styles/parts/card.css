@@ -80,6 +80,8 @@
 .kcard-old { color: var(--card-old-c); font-size: var(--fs-sm); text-decoration: line-through; }
 /* 이력 카드 (12/1 가-2b, 소개 이력 · 문서 편집 이력): 상단줄 = 바뀐 것의 제목 한 줄, 본문줄 = 바뀐 것 두세 줄(줄마다 한 줄로 줄임)과 딸린 줄, 하단줄 끝 = 번호 하나(고정폭) */
 .kcard-top > .kcard-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-side-fs); font-weight: var(--fw-strong); color: var(--text); }
+.kcard-top > .kcard-title.is-full { white-space: normal; overflow-wrap: anywhere; }
+.kcard-top:has(> .kcard-title.is-full) { align-items: flex-start; }
 .kcard-chg { list-style: none; margin: 0; padding: 0; font-size: var(--fs-sm); color: var(--text-2); }
 .kcard-chg > li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kcard-chg > li > b { font-weight: var(--fw-medium); color: var(--text); margin-right: var(--sp-1); }
