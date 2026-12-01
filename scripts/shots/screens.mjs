@@ -141,7 +141,7 @@ export const DEFAULT_SCREENS = [
   ['agent-ask-dock', '#/agent/{done}', '답할 카드'],
   // 새 대화의 프로젝트 고르기 (11/8 14:16 제안): 입력란 아래 알약 버튼의 메뉴(찾기 · 여럿 고르는 프로젝트 목록 · 고칠 곳 안내, 11/19)
   ['agent-new', '#/agent', '대화 프로젝트 고르기 항목', ['대화 프로젝트 고르기']],
-  // 권한 메뉴 (11/26): Claude의 모드 메뉴와 같은 이름 · 순서 (자동 · 수동 · 편집 자동 수락 · 계획, 그다음 읽기 전용)
+  // 권한 메뉴 (11/26): Claude의 모드 메뉴와 같은 순서 (자동 · 묻기 · 편집 자동 · 계획, 그다음 읽기 전용. 이름은 12/1 「단계 하나를 고르게」로 바꿈)
   ['agent-trust', '#/agent', '맡기는 정도 항목', ['맡기는 정도']],
   // 사이드바를 닫은 에이전트 화면 (같은 제안 안 A): 새 대화 아래 최근 대화 (shots.mjs가 찍기 전에 닫고 뒤에 되돌린다)
   ['agent-recent', '#/agent', '최근 대화'],
@@ -269,11 +269,15 @@ export const DEFAULT_SCREENS = [
   ['agent-account', '#/agent/{done}', '계정 직접 고르기', ['모델 고르기']],
   // 중앙 메모 (11/16): 사용자가 정한 오래 갈 사실, 중앙이 새 대화를 열 때 읽는다 (예제는 설정 폴더의 메모). 아래 줄은 소개 「중앙이 하는 것과 남기는 것」 링크
   ['settings-central-memo', '#/settings/agents/conversation', '중앙 메모'],
-  // 권한과 자동화 범위: 에이전트 목록 (그 전 권한 쪽, 모양 그대로) · 저절로 하는 일(질문 · 지시 처리, 자동 검토, 앱 피드백) · 알림
-  ['settings-agent-permissions', '#/settings/agents/permissions', '대화 에이전트 묶음'],
-  // 에이전트 자세히 (11/9): Codex 줄을 눌러 들어간 모양 (계정 · 시작 권한 · 자동 허용 · 하는 일)
+  // 권한과 자동화 범위 (12/1 「단계 하나를 고르게」): 권한 단계 표(읽기만) · 늘 묻는 것 · 에이전트 목록 · 자동으로 하는 일(질문 · 지시 처리, 자동 검토와 검토자, 앱 피드백) · 알림
+  ['settings-agent-permissions', '#/settings/agents/permissions', '권한 단계'],
+  ['settings-agent-always-ask', '#/settings/agents/permissions', '늘 묻는 것'],
+  ['settings-agent-list', '#/settings/agents/permissions', '대화 에이전트 묶음'],
+  // 자동 검토 줄: 검토자 ▾ + 스위치. 예제 맥에는 Codex · Gemini가 없어 「검토할 다른 에이전트가 없어 나에게 묻습니다」
+  ['settings-agent-auto-review', '#/settings/agents/permissions', '자동 검토'],
+  // 에이전트 자세히 (11/9): Codex 줄을 눌러 들어간 모양 (계정 · 상한. 12/1부터 자동 허용 스위치 · 하는 일 없음)
   ['settings-agent-detail', '#/settings/agents/permissions', '에이전트 자세히', ['[data-ui="대화 에이전트"]:nth-of-type(2)']],
-  // Claude 자세히 (12/1): 시작 권한은 대화 기본 설정의 표로 가는 링크 (Codex · Gemini는 권한 상한). 앞 그림이 연 Codex 자세히에서 목록으로 돌아가 Claude를 연다
+  // Claude 자세히 (12/1): 시작 권한은 대화 기본 설정의 표로 가는 링크 (Codex · Gemini는 상한). 앞 그림이 연 Codex 자세히에서 목록으로 돌아가 Claude를 연다
   ['settings-agent-detail-claude', '#/settings/agents/permissions', '새 대화의 시작 권한', ['[data-ui="에이전트 목록으로"]', '[data-ui="대화 에이전트"]:has-text("Claude")']],
   // 에이전트 도구와 연결: 이 앱을 부르는 에이전트(MCP) · 터미널 세션(상태 알리기 스위치 하나 + 최근 세션)
   ['settings-agent-tools', '#/settings/agents/tools', '상태 알리기'],
@@ -399,6 +403,8 @@ export const PHONE_SCREENS = [
   ['phone-task-report', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '다음 지시'],
   // 노트의 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보와 노트만의 절이 폰 폭에서도 한 줄씩
   ['phone-note-info', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
+  // 권한과 자동화 범위의 권한 단계 표 (12/1): 폰 폭에서는 줄마다 카드로 접히고 칸 이름을 앞에 붙인다
+  ['phone-agent-permissions', '#/settings/agents/permissions', '권한 단계'],
   // 메모 시트는 주소만 바꿔서는 닫히지 않아 뒤 화면을 덮는다: 맨 끝에 둔다
   ['phone-memo', '#/projects/{rid}', '폰 메모 시트', '[data-ui="폰 메모 버튼"]'],
 ]

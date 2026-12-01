@@ -36,7 +36,7 @@ describe('작업 현황의 허락 답하기', () => {
   it('그 대화의 카드가 「이 대화에서 늘」을 주는 물음이면 여기서도 준다', () => {
     const html = render(chatOf([edit]), 'a2')
     expect(choices(html)).toEqual(['허락 버튼', '늘 허락 버튼', '다르게 말하기'])
-    expect(html).toContain('네, 편집은 늘 (편집 자동 수락)')
+    expect(html).toContain('네, 편집은 늘 (편집 자동)')
   })
 
   it('선택지는 그 대화의 허락 카드가 그리는 것과 글자까지 같다 (같은 부품)', () => {

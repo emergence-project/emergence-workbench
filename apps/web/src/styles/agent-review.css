@@ -17,7 +17,6 @@
 .ap-sum { font-size: var(--fs-sm); white-space: nowrap; }
 .ap-go { display: inline-flex; color: var(--text-3); }
 .ap-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--line); }
-.ap-autos { display: flex; gap: var(--sp-3); flex: none; }
 .ap-hint { font-size: var(--fs-sm); flex: none; }
 /* 사이드바 「검토」 칸 (AgentReview.tsx의 ReviewPane) */
 .ac-review-pick { align-items: center; }

@@ -46,14 +46,6 @@ export function useModels(agent?: string): ModelChoice[] {
 export function useAgentPrefs() {
   return useQuery({ queryKey: qk.agentSettings, queryFn: api.agentSettings, staleTime: 5 * 60_000 }).data
 }
-/**
- * 새 대화의 처음 값으로 쓸 에이전트마다 설정 (12/1 규칙 「대화가 도는 컴퓨터의 값」): 서버를 쓰는 맥이면 서버의 값(서버와 맞추지 않았어도).
- * 서버에 닿지 않으면 이 맥의 값
- */
-export function useStartPrefs() {
-  const s = useAgentPrefs()
-  return s?.place?.theirs?.per ?? s?.per
-}
 /** 이 맥에서 대화를 맡길 수 있는 에이전트 */
 export function useAgentKinds() {
   return useQuery({ queryKey: qk.agentKinds, queryFn: agentChatsApi.agents, staleTime: 5 * 60_000 }).data
@@ -62,11 +54,10 @@ export function useAgentKinds() {
  * 고른 에이전트를 바꿔야 하면 바꿀 에이전트: 고른 것이 이 컴퓨터에 없을 때만, 깔리고 로그인한 첫째(로그인을 모르면 깔린 첫째).
  * 목록을 아직 못 받았거나 바꿀 것이 없으면 undefined
  */
-export function readyAgent(now: string, kinds: { id: AgentKind; installed: boolean; login?: boolean }[] | undefined, reviewOnly: (a: AgentKind) => boolean = () => false): AgentKind | undefined {
+export function readyAgent(now: string, kinds: { id: AgentKind; installed: boolean; login?: boolean }[] | undefined): AgentKind | undefined {
   if (!kinds) return undefined
-  const usable = kinds.filter((k) => !reviewOnly(k.id))
-  if (usable.find((k) => k.id === agentOf(now))?.installed !== false && !reviewOnly(agentOf(now))) return undefined
-  const pick = usable.find((k) => k.installed && k.login !== false) ?? usable.find((k) => k.installed)
+  if (kinds.find((k) => k.id === agentOf(now))?.installed !== false) return undefined
+  const pick = kinds.find((k) => k.installed && k.login !== false) ?? kinds.find((k) => k.installed)
   return pick && pick.id !== agentOf(now) ? pick.id : undefined
 }
 /** 모델 이름: 기본은 실제로 도는 모델을 붙여 "기본 (Opus 5.5)", 목록에 없는 id는 그대로 */
@@ -124,11 +115,10 @@ export const effortsOf = (value: ChatModel, list: ModelChoice[]): ChatEffort[] =
 
 /**
  * 모델 메뉴 맨 위의 에이전트 줄. fixed = 이미 시작한 대화 (바꾸지 못하고 새 대화에서 고른다).
- * 깔리지 않은 에이전트는 흐리게 「설치 안 됨」 (설정 › 에이전트에 깔 명령)
+ * 깔리지 않은 에이전트는 흐리게 「설치 안 됨」 (설정 › 에이전트에 깔 명령). 검토자로 고른 에이전트도 고를 수 있다 (12/1, 그 전에는 하는 일 「검토」면 흐리게 「검토만」)
  */
 export function AgentChoices({ agent, fixed, onPick }: { agent: string; fixed?: boolean; onPick(a: AgentKind): void }) {
   const kinds = useAgentKinds()
-  const per = useStartPrefs()
   const now = agentOf(agent)
   const shown = fixed ? [now] : AGENT_KINDS
   return <>
@@ -136,12 +126,10 @@ export function AgentChoices({ agent, fixed, onPick }: { agent: string; fixed?: 
     {shown.map((a) => {
       const k = kinds?.find((x) => x.id === a)
       const missing = !!k && !k.installed
-      // 설정 › 에이전트에서 하는 일을 「검토」로 둔 에이전트는 새 대화를 맡지 않는다 (11/9)
-      const review = !fixed && per?.[a]?.role === 'review'
       return (
-        <button key={a} role="menuitemradio" aria-checked={now === a} className={now === a ? 'on' : ''} disabled={missing || review || (fixed && now !== a)} data-ui="에이전트 고르기" onClick={() => onPick(a)}>
+        <button key={a} role="menuitemradio" aria-checked={now === a} className={now === a ? 'on' : ''} disabled={missing || (fixed && now !== a)} data-ui="에이전트 고르기" onClick={() => onPick(a)}>
           <span className="ac-pop-check" aria-hidden>{now === a ? Icon.check : null}</span><AgentChip agent={a} />
-          {missing ? <span className="muted ac-key">{t('설치 안 됨', 'Not installed')}</span> : review && <span className="muted ac-key">{t('검토만', 'Review only')}</span>}
+          {missing && <span className="muted ac-key">{t('설치 안 됨', 'Not installed')}</span>}
         </button>
       )
     })}
@@ -174,7 +162,7 @@ export function useChatSettings(kind: ConvKind, here = false): [Settings, (s: Pa
   const server = useStartKinds(), mine = useAgentPrefs()
   const start = here ? mine : server
   const per = start?.per
-  const ready = readyAgent(agent, useAgentKinds(), (a) => per?.[a]?.role === 'review')
+  const ready = readyAgent(agent, useAgentKinds())
   const pickAgent = (a: string) => { setAgent(a); setPicked({}); store.set(SETTINGS_KEY, { agent: a }) }
   useEffect(() => { if (ready) { setAgent(ready); setPicked({}) } }, [ready])
   // Codex · Gemini는 「기본 모델」 대신 그 에이전트가 지금 쓰는 모델을 보인다 (11/20). 보내지는 않는다

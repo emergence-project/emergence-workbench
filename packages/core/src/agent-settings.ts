@@ -45,6 +45,13 @@ export type AgentRole = (typeof AGENT_ROLES)[number]
 export const AGENT_PREF_KINDS = ['claude-code', 'codex', 'gemini'] as const
 export type AgentPrefKind = (typeof AGENT_PREF_KINDS)[number]
 export interface AgentPref { trust: AgentTrust; auto?: { read: boolean; run: boolean; web: boolean }; role: AgentRole }
+/**
+ * 자동 검토의 검토자 (12/1 「에이전트가 맡는 일」을 자동 검토의 「검토자」로 접음): Codex · Gemini 가운데 하는 일(role)이 검토 · 둘 다인 것.
+ * role은 값 모양 그대로 두고 「검토자인가」로만 읽는다 (write = 검토하지 않음). 새 대화는 role과 상관없이 깔려 있으면 고를 수 있다
+ */
+export const REVIEW_AGENTS = ['codex', 'gemini'] as const
+export type ReviewAgent = (typeof REVIEW_AGENTS)[number]
+export const reviewersOf = (per: Partial<Record<AgentPrefKind, Pick<AgentPref, 'role'>>> | undefined): ReviewAgent[] => REVIEW_AGENTS.filter((a) => (per?.[a]?.role ?? 'both') !== 'write')
 /** 저절로 검토: off = 「Codex 검토」를 누를 때만 · edits = Claude가 파일을 고친 차례가 끝날 때마다 */
 export const REVIEW_MODES = ['off', 'edits'] as const
 export type ReviewMode = (typeof REVIEW_MODES)[number]

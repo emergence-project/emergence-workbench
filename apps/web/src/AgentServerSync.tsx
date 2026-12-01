@@ -1,5 +1,5 @@
 // 서버를 쓰는 맥의 설정 › 에이전트 (12/1 사용자 결정 「다르면 맞추자고 묻고, 통일을 권함」, 시안 E8eUvtr1hE7hxxUf9vXzQz 3절):
-// 대화는 서버에서 돌아 서버의 시작 권한 · 자동 허용 · 하는 일 · 자동 검토를 쓴다. 이 맥 값이 서버와 다르면 한 번 묻고(서버 값으로 맞추기 · 이 맥 값을 서버에 · 따로 두기),
+// 대화는 서버에서 돌아 서버의 시작 권한 · 자동 허용 · 하는 일(12/1부터 화면은 자동 검토의 검토자) · 자동 검토를 쓴다. 이 맥 값이 서버와 다르면 한 번 묻고(서버 값으로 맞추기 · 이 맥 값을 서버에 · 따로 두기),
 // 맞춘 뒤에는 화면이 서버 값을 보이고 고치면 서버에 적힌다. 따로 두어도 「서버와 맞춤」 스위치로 언제든 맞춘다.
 // 묻는 줄과 스위치는 대화 기본 설정 › 대화 종류별 설정 맨 위의 서버 띠에, 권한과 자동화 범위에는 누구의 값인지 한 줄만 (12/1 시안 「에이전트 설정 탭 넷」)
 import { AGENT_PREF_KINDS, KIND_ROWS, type AgentPrefKind } from '@rw/core'
@@ -34,7 +34,7 @@ export function ServerSyncLine({ s, children }: { s: AgentSettings; children?: R
   return (
     <p className={place.error && s.sync === 'on' ? 'error-text' : 'set-desc'} data-ui="권한 서버">
       {place.error && s.sync === 'on' ? place.error
-        : s.sync === 'on' ? t(`권한 상한 · 자동 허용 · 하는 일 · 자동 검토는 서버(${place.server})의 값입니다. 여기서 고치면 서버에 적힙니다.`, `Permission limit, Allow without asking, Role and Automatic review are the server's (${place.server}). Changes here are saved on the server.`)
+        : s.sync === 'on' ? t(`상한 · 자동 허용 · 자동 검토와 검토자는 서버(${place.server})의 값입니다. 여기서 고치면 서버에 적힙니다.`, `Limits, Allow without asking, Automatic review and the reviewer are the server's (${place.server}). Changes here are saved on the server.`)
         : t(`${HERE.ko}의 값입니다. 서버(${place.server})에서 도는 대화는 서버의 값을 씁니다.`, `These are the values of ${HERE.en}. Conversations running on the server (${place.server}) use the server's.`)}
       {children}
     </p>

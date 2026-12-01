@@ -82,6 +82,26 @@ describe('Codex 검토', () => {
     fs.rmSync(dir, { recursive: true, force: true })
   })
 
+  it('저절로 검토의 검토자는 하는 일이 검토 · 둘 다인 에이전트, 없으면 검토 카드 없이 사용자 차례로 (12/1)', async () => {
+    const ask = vi.fn(async () => '고칠 것 없음')
+    const gemini: AgentRunner = async function* (): AsyncIterable<RunEvent> { yield { type: 'text', text: '볼 것: 축' }; yield { type: 'result', ok: true } }
+    const run = async (per: Partial<AgentSettings['per']>) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-review-'))
+      const settings = { ...DEFAULT_AGENT_SETTINGS, review: 'edits' as const, per: { ...DEFAULT_AGENT_SETTINGS.per, ...per } }
+      const chats = new AgentChats({ dir, runner, others: { gemini }, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, settings: () => settings, review: ask })
+      const c = chats.create({ rid: 'p', text: 'fix 부호' })
+      await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+      await vi.waitFor(() => expect(chats.get(c.id).items.filter((i) => i.kind === 'review').every((i) => i.kind === 'review' && (i.text !== undefined || i.error))).toBe(true))
+      const by = chats.get(c.id).items.flatMap((i) => (i.kind === 'review' ? [i.by] : []))
+      chats.stopAll()
+      fs.rmSync(dir, { recursive: true, force: true })
+      return by
+    }
+    expect(await run({ codex: { trust: 'ask', role: 'write' }, gemini: { trust: 'ask', role: 'both' } })).toEqual(['gemini'])
+    expect(await run({ codex: { trust: 'ask', role: 'review' }, gemini: { trust: 'ask', role: 'write' } })).toEqual(['codex'])
+    expect(await run({ codex: { trust: 'ask', role: 'write' }, gemini: { trust: 'ask', role: 'write' } })).toEqual([])
+  })
+
   it('검토에 넘기는 글: 지난 검토 뒤에 고친 곳만, 요청 첫째 · 마지막과 마지막 답', () => {
     const edit = (old: string): ChatItem => ({ kind: 'edit', at: '', file: 'n.md', parts: [{ old, new: `${old}!` }], added: 1, removed: 1 })
     const items: ChatItem[] = [

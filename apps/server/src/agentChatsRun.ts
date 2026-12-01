@@ -4,7 +4,7 @@ import path from 'node:path'
 import { CENTRAL_RID, type Reviewer } from '@rw/core/contract/agentChats'
 import type { Chat, ChatItem, ImageIn } from '@rw/core/contract/agentChats'
 import { appEnv, personalReadable } from './appWorktree.js'
-import { autoOf } from '@rw/core'
+import { autoOf, reviewersOf } from '@rw/core'
 import { fillReview, reviewerName, reviewerOf } from './agentReviewers.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -330,8 +330,11 @@ export abstract class AgentChatsRun extends AgentChatsBase {
       c.recordTurn = false
       if (state === 'idle') this.writeRecordAnswer(c)
     }
-    // 저절로 검토 (설정 › 에이전트): Claude가 이번 차례에 파일을 고쳤으면
-    if (state === 'idle' && c.agent === 'claude-code' && this.deps.review && this.deps.settings?.().review === 'edits' && c.items.slice(c.items.map((x) => x.kind).lastIndexOf('user')).some((x) => x.kind === 'edit')) try { this.review(c.id, true) } catch { /* 검토 중이면 건너뜀 */ }
+    // 저절로 검토 (설정 › 에이전트 › 권한과 자동화 범위): Claude가 이번 차례에 파일을 고쳤으면 「검토자」로 고른 에이전트(role이 검토 · 둘 다)가 검토한다 (12/1, 그 전에는 Codex만).
+    // 검토자가 없거나 이 컴퓨터에서 쓸 수 없으면 건너뛰고, 끝난 차례는 여느 때처럼 사용자 차례로 남는다 (12/1 사용자 결정 「다른 에이전트가 없으면 나에게 묻는다」)
+    const settings = this.deps.settings?.()
+    const by = settings ? reviewersOf(settings.per) : []
+    if (state === 'idle' && c.agent === 'claude-code' && settings?.review === 'edits' && by.length && c.items.slice(c.items.map((x) => x.kind).lastIndexOf('user')).some((x) => x.kind === 'edit')) try { this.review(c.id, true, by) } catch { /* 검토 중이거나 쓸 수 있는 검토자가 없으면 건너뜀 */ }
     this.touch(c)
     if ((c.pending ?? []).length) { this.close(s); return }
     this.idleLater(c, s)
