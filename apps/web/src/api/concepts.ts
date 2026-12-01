@@ -2,9 +2,11 @@
 import type { ConceptBib, ConceptBrief, ConceptSearch, ConceptLinks, ConceptList, ConceptMacros, ConceptMd, ConceptMemo, ConceptMemoBody, ConceptResolved, ConceptRows, ConceptSources, ConceptSubjects, ConceptUsage, ConceptBodyBody, ConceptFlagBody, ConceptReviewBody, ConceptCheck, ConceptIssue, ConceptSort, ConceptMissing, ConceptRelinkBody, ConceptRelinked, ConceptRelinkUndoBody, ConceptRelinkUndone } from '@rw/core/contract/concepts'
 import { enc, json, req, send } from './http'
 import type { FileLastChange } from '@rw/core/contract/history'
-import type { RepoInfo } from './research'
+import type { LibraryGitPlan, LibraryGitStarted, LibraryRepo } from '@rw/core/contract/library'
 
 export type { CheckState, ConceptMd, ConceptSource, ConceptSources, ConceptRow, ConceptIssue, ConceptCheck, ConceptSort, ConceptTableRow, ConceptMemo, ConceptUse, IdCount, ConceptBrief, ConceptMissing, ConceptSimilar, ConceptLinker } from '@rw/core/contract/concepts'
+
+export type { LibraryGitPlan } from '@rw/core/contract/library'
 
 export const conceptsApi = {
   read: (id: string) => req(`/api/concepts/${enc(id)}`).then((r) => json<ConceptMd>(r)),
@@ -32,7 +34,12 @@ export const conceptsApi = {
   /** 지식 첫 화면: 최근 고친 노트 · 점검 · 통계 (서버 conceptBrief.ts, 색인에서) */
   brief: (recent = 8) => req(`/api/concepts/brief?recent=${recent}`).then((r) => json<ConceptBrief>(r)),
   /** 라이브러리 폴더의 Git 상태 (받아오기·올리기는 하지 않는다) */
-  libraryRepo: () => req('/api/library/repo').then((r) => json<{ repo: RepoInfo | null }>(r)).then((r) => r.repo),
+  libraryRepo: () => req('/api/library/repo').then((r) => json<LibraryRepo>(r)).then((r) => r.repo),
+  /** 같은 것과 git을 쓸 수 없는 컴퓨터인지 (설정 › 라이브러리 관리의 Git 줄) */
+  libraryRepoState: () => req('/api/library/repo').then((r) => json<LibraryRepo>(r)),
+  /** 「git 저장소로 시작」: 미리보기(무엇이 커밋되고 무엇이 빠지는지)와 만들기 (12/1) */
+  libraryGitPlan: () => req('/api/library/repo/start').then((r) => json<LibraryGitPlan>(r)),
+  startLibraryGit: (hash: string) => req('/api/library/repo/start', send('POST', { hash })).then((r) => json<LibraryGitStarted>(r)),
   /** 본문에서 찾기 (지식 첫 화면 찾기 칸): 낱말이 모두 든 노트와 그 줄 */
   search: (q: string, limit = 5) => req(`/api/concepts/search?q=${enc(q)}&limit=${limit}`).then((r) => json<ConceptSearch>(r)).then((r) => r.items),
   links: (id: string) => req(`/api/concepts/${enc(id)}/links`).then((r) => json<ConceptLinks>(r)),

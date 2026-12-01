@@ -2,6 +2,7 @@
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/account'
 import { AccountSync } from '../accountSync.js'
+import { libraryStartBusy, libraryStartIdle, setLibraryStartBlocker } from '../libraryGitStart.js'
 import { appFile } from '../agentPaths.js'
 import { defaultCloneDir } from '../clone.js'
 import { replies } from '../contract.js'
@@ -27,10 +28,14 @@ export function registerAccount(app: FastifyInstance, ctx: RouteContext, runBack
       changed: () => ctx.broadcast({ type: 'account', research: null }),
     })
     : null
+  // 「git 저장소로 시작」(libraryGitStart.ts)과 같은 라이브러리 폴더에 함께 git init하지 않게: 시작하는 중이면 기다렸다 돌고, 도는 동안에는 시작을 거절한다 (12/1)
+  const runSync = async () => { while (libraryStartBusy()) await libraryStartIdle(); await sync?.run() }
   if (sync) {
+    setLibraryStartBlocker(() => sync.view().running)
+    app.addHook('onClose', async () => { setLibraryStartBlocker(null) })
     // 로그인하면 바로, 그다음은 2분마다 (켤 때는 30초 뒤: 저장한 로그인을 읽은 뒤)
-    account.onChange(() => { if (account.account) void sync.run() })
-    repeat(app, { first: 30_000, every: ACCOUNT_SYNC_MS, run: () => sync.run() })
+    account.onChange(() => { if (account.account) void runSync() })
+    repeat(app, { first: 30_000, every: ACCOUNT_SYNC_MS, run: runSync })
   }
   const view = (): C.AccountView => ({ ...account.view(), sync: sync?.view() ?? null })
 
@@ -43,7 +48,7 @@ export function registerAccount(app: FastifyInstance, ctx: RouteContext, runBack
   app.post('/api/account/sync', replies(C.AccountView), async (): Promise<C.AccountView> => {
     if (!sync) throw new WorkbenchError(404, t('설치판에서 로그인했을 때만 계정과 동기화합니다', 'Only the installed app syncs with the account after signing in'))
     if (!account.account) throw new WorkbenchError(400, t('먼저 GitHub로 로그인해 주세요', 'Sign in with GitHub first'))
-    await sync.run()
+    await runSync()
     return view()
   })
 }

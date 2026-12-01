@@ -28,6 +28,8 @@ export interface GitOptions {
   maxBuffer?: number
   /** 표준 입력으로 줄 글 (hash-object --stdin-paths 등) */
   input?: string
+  /** 이 호출에만 서버 환경에서 빼고 넘길 변수 (libraryGitPlan.ts: 서버 환경의 GIT_DIR 등이 다른 저장소를 가리키지 않게) */
+  unsetEnv?: string[]
 }
 
 /**
@@ -66,7 +68,7 @@ const authEnv = (): Record<string, string> => githubHeader
 const run = (args: string[], o: GitOptions) => ({
   timeout: o.timeout ?? GIT_TIMEOUT.remote,
   maxBuffer: o.maxBuffer ?? 64 * MB,
-  env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...identityEnv(), ...authEnv(), ...o.env },
+  env: { ...(o.unsetEnv ? Object.fromEntries(Object.entries(process.env).filter(([k]) => !o.unsetEnv?.includes(k))) : process.env), GIT_TERMINAL_PROMPT: '0', ...identityEnv(), ...authEnv(), ...o.env },
   args,
 })
 
@@ -95,12 +97,19 @@ export async function gitBuffer(root: string, args: string[], o: GitOptions = {}
 /**
  * 이 컴퓨터에서 git을 부를 수 있는가 (12/1 처음 만드는 라이브러리를 git 저장소로). 없어도 되는 일(새 폴더의 git init)을 하기 전에 본다.
  * 맥의 /usr/bin/git은 명령줄 도구가 없으면 설치 창을 띄우는 껍데기라 부르지 않고, 창을 띄우지 않는 xcode-select -p로 도구가 있는지 본다.
- * PATH의 다른 git(Homebrew 등)이 먼저면 그것을 쓴다
+ * PATH의 다른 git(Homebrew 등)이 먼저면 그것을 쓴다.
+ * xcode-select의 답은 30초 쥔다 (기록을 쓸 때마다 · 첫 화면마다 프로세스를 띄우지 않게). 시간 한도를 넘기면 전에 본 답을 쓴다:
+ * 한 번 느렸다고 실제 저장소를 「git 없음」으로 보이지 않게
  */
+let xcodeTools: { at: number; ok: boolean } | null = null
+const XCODE_TOOLS_MS = 30_000
 export async function gitUsable(envPath = process.env.PATH ?? process.env.Path ?? '', platform: NodeJS.Platform = process.platform): Promise<boolean> {
   const names = platform === 'win32' ? ['git.exe', 'git.cmd', 'git'] : ['git']
   const found = envPath.split(platform === 'win32' ? ';' : ':').filter(Boolean).flatMap((d) => names.map((n) => path.join(d, n))).find((f) => { try { return fs.statSync(f).isFile() } catch { return false } })
   if (!found) return false
   if (platform !== 'darwin' || found !== '/usr/bin/git') return true
-  return exec('/usr/bin/xcode-select', ['-p'], { timeout: GIT_TIMEOUT.read }).then(() => true, () => false)
+  if (xcodeTools && Date.now() - xcodeTools.at < XCODE_TOOLS_MS) return xcodeTools.ok
+  const ok = await exec('/usr/bin/xcode-select', ['-p'], { timeout: GIT_TIMEOUT.read }).then(() => true, (e: { killed?: boolean }) => (e.killed && xcodeTools ? xcodeTools.ok : false))
+  xcodeTools = { at: Date.now(), ok }
+  return ok
 }

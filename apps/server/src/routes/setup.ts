@@ -15,7 +15,7 @@ import { otherMachineLibraries, otherMachineProjects } from '../backup.js'
 import { adoptOtherProfiles } from '../profileSync.js'
 import { cloneInto, defaultCloneDir, parseGitHubRepo } from '../clone.js'
 import { githubIdentity, realIO } from '../githubRepos.js'
-import { getFallbackIdentity, git, gitRun, GIT_TIMEOUT, hasAppIdentity, setAppIdentity } from '../git.js'
+import { getFallbackIdentity, git, gitRun, gitUsable, GIT_TIMEOUT, hasAppIdentity, setAppIdentity } from '../git.js'
 import { remoteOf, sameRepo } from './google.js'
 import { githubRepoOf, isPublicOnGitHub, personalRemote } from '../personalRepo.js'
 import { WorkbenchError } from '../workbench.js'
@@ -63,7 +63,9 @@ export function agentInstalled(cmd: string, home = os.homedir(), envPath = proce
   return null
 }
 
+// git을 쓸 수 없는 컴퓨터(맥의 명령줄 도구 없음)에서는 git을 부르지 않는다: 첫 화면이 여는 GET /api/setup에서 /usr/bin/git이 설치 창을 띄운다 (12/1, git.ts gitUsable)
 const gitGlobal = async (key: string): Promise<string> => {
+  if (!await gitUsable()) return ''
   try { return (await gitRun(['config', '--global', '--get', key], { timeout: GIT_TIMEOUT.read })).trim() } catch { return '' }
 }
 
@@ -140,7 +142,7 @@ export function registerSetup(app: FastifyInstance, ctx: RouteContext): void {
     let active = false
     // 설치판은 개인 저장소 사본 대신 백업 사본이 맞춘다 (계정으로 맞추기, server.ts)
     const copy = opts.personalDir ?? (opts.bundled ? opts.backup?.dir : undefined)
-    if (remote && copy) {
+    if (remote && copy && await gitUsable()) {
       try { active = (await git(copy, ['remote', 'get-url', 'origin'], { timeout: GIT_TIMEOUT.read })) === remote } catch { /* 사본이 없으면 아직 받지 않은 것 */ }
     }
     const gitNow = await gitIdentity()

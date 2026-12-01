@@ -13,6 +13,7 @@ import { WorkbenchError } from '../workbench.js'
 import { t } from '../i18n.js'
 import { syncDelayMs } from '../syncTiming.js'
 import { repeat } from '../scheduler.js'
+import { gitUsable } from '../git.js'
 import type { RouteContext } from './context.js'
 
 /** 안 올린 기록을 다시 올려 보는 간격 (자동 올리기일 때) */
@@ -80,6 +81,8 @@ export function registerRecordsPublish(app: FastifyInstance, ctx: RouteContext):
   const recordTimers = new Map<string, NodeJS.Timeout>()
   /** 안 올린 기록이 있으면 올린다 (git 저장소가 아니거나 GitHub 브랜치를 추적하지 않으면 올리지 않는다) */
   const publishPending = async (rid: string) => {
+    // git을 쓸 수 없는 컴퓨터(맥의 명령줄 도구 없음)에서는 저절로 git을 부르지 않는다: /usr/bin/git이 설치 창을 띄운다 (12/1, git.ts gitUsable). 오류 알림 없이 넘어간다
+    if (!await gitUsable()) return
     let r: { top: string; paths: string[] }
     try {
       r = await researchRecords(rid, true)
@@ -129,7 +132,7 @@ export function registerRecordsPublish(app: FastifyInstance, ctx: RouteContext):
   app.addHook('onClose', async () => { for (const tm of recordTimers.values()) clearTimeout(tm) })
 
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/records/unpublished', replies(C.UnpublishedFiles), async (req): Promise<C.UnpublishedFiles> => {
-    const r = await researchRecords(req.params.rid).catch(() => null)
+    const r = await gitUsable() ? await researchRecords(req.params.rid).catch(() => null) : null
     return { files: r ? await pendingPaths(r.top, r.paths) : [] }
   })
   /** 기록 저절로 올리기가 켜졌는지와 마지막 결과 (기록 탭 맨 위 줄과 실패 알림이 읽는다) */

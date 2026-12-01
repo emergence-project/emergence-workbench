@@ -56,8 +56,21 @@ export const LibraryInfo = z.object({
   usedBy: z.record(z.string(), z.array(LibraryUse)),
   study: z.string().nullable(),
 }).strict()
-/** GET /library/repo: 라이브러리 폴더의 Git 상태 (폴더가 없으면 null) */
-export const LibraryRepo = z.object({ repo: RepoInfo.nullable() }).strict()
+/** GET /library/repo: 라이브러리 폴더의 Git 상태 (폴더가 없으면 null). gitMissing: 이 컴퓨터에서 git을 쓸 수 없어 git을 부르지 않았다 (12/1) */
+export const LibraryRepo = z.object({ repo: RepoInfo.nullable(), gitMissing: z.boolean().optional() }).strict()
+/**
+ * GET /library/repo/start: 「git 저장소로 시작」의 미리보기 (12/1). hash: 계획의 지문(담을 파일 이름 · 빼는 것 · 더할 줄. 파일 내용은 들지 않는다. 「시작」이 그대로 보낸다), files: 첫 커밋에 드는 파일 수,
+ * 빼는 것은 pdfDirs(라이브러리 안 PDF 폴더)와 그 안 파일 수 pdfs · big(1MB 넘는 파일) · repos(안의 다른 git 저장소) · secrets(비밀값으로 보이는 이름) · junk(.DS_Store · ._* 수),
+ * review: 담지만 확인할 파일(.key), hidden: 함께 커밋하는 맨 위 숨김 항목, add: .gitignore에 더하는 줄
+ */
+export const LibraryGitPlan = z.object({
+  hash: z.string(), files: z.number(), pdfDirs: z.array(z.string()), pdfs: z.number(), big: z.array(z.string()), repos: z.array(z.string()), secrets: z.array(z.string()),
+  junk: z.number(), review: z.array(z.string()), hidden: z.array(z.object({ name: z.string(), files: z.number() }).strict()), add: z.array(z.string()),
+}).strict()
+/** POST /library/repo/start 몸: 사용자가 본 미리보기의 hash. 지금 계획과 다르면 409 */
+export const StartLibraryGitBody = z.object({ hash: z.string().min(1) }).strict()
+/** POST /library/repo/start: 커밋한 파일 수. ignoreWritten이 거짓이면 그사이 .gitignore가 바뀌어 고치지 않았다 (빼는 줄은 git 폴더의 info/exclude에 남음) */
+export const LibraryGitStarted = z.object({ files: z.number(), ignoreWritten: z.boolean() }).strict()
 /** GET /library/notes/:kind/:id */
 export const LibraryNoteText = z.object({ content: z.string(), hash: z.string() }).strict()
 /** PUT /library/notes/:kind/:id (바뀌었으면 409와 currentHash) */
@@ -95,6 +108,8 @@ export type LibraryNote = z.infer<typeof LibraryNote>
 export type LibraryPreamble = z.infer<typeof LibraryPreamble>
 export type LibraryInfo = z.infer<typeof LibraryInfo>
 export type LibraryRepo = z.infer<typeof LibraryRepo>
+export type LibraryGitPlan = z.infer<typeof LibraryGitPlan>
+export type LibraryGitStarted = z.infer<typeof LibraryGitStarted>
 export type LibraryNoteText = z.infer<typeof LibraryNoteText>
 export type LibraryNoteSaved = z.infer<typeof LibraryNoteSaved>
 export type LibraryCompiled = z.infer<typeof LibraryCompiled>

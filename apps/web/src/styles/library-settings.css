@@ -14,3 +14,11 @@
 /* 좁은 라이브러리 정보 칸에서도 연결하기가 말줄임에 가려지지 않는다. */
 .kh-store-sub:has(> .a) { white-space: normal; }
 .kh-store-sub > .a { white-space: nowrap; }
+/* 「git 저장소로 시작」 미리보기: Git 줄 아래 펼침 (LibraryGitRow.tsx, 12/1) */
+.library-git-plan { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); min-width: 0; }
+.library-git-count { font-size: var(--fs-sm); }
+.library-git-groups { margin: 0; padding-left: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); min-width: 0; }
+.library-git-groups > li { min-width: 0; }
+.library-git-paths { margin: 0; padding-left: var(--sp-4); font-size: var(--fs-xs); color: var(--text-2); list-style: none; min-width: 0; }
+.library-git-paths li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.library-git-actions { display: flex; gap: var(--sp-2); }
