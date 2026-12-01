@@ -357,6 +357,34 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, ...(!doneShot && { asks: true, waiting: { kind: 'question', text: `${en ? 'File as feedback?' : '피드백으로 올릴까요?'} · ${fb.target} · ${fb.text}` } }), items: [...body.chat.items, ...cards] } } : body })
       })
     }
+    if (name === 'agent-central-ask' && central) {
+      // 작업 현황의 허락 답하기 (12/1): 하위 대화 둘이 허락 카드에서 멈춘 것처럼 중앙 상태(/api/agent-central)와 그 두 대화의 응답만 바꾼다
+      await page.goto('about:blank') // 앞 화면과 같은 주소라 새 문서로 열어야 다시 받는다
+      const at = new Date().toISOString()
+      const en = options.lang === 'en'
+      // 프로젝트 대화의 노트 고치기(「늘」을 주는 물음)와 앱 고치기 대화의 푸시(꼭 매번 묻는 물음: 「늘」 없음). why = 중앙이 사용자에게 남기는 까닭
+      const asks = {
+        [kidplan]: { ask: { kind: 'ask', at, id: 'shot-kid-edit', tool: 'mcp__workbench__edit_note', summary: 'workbench/topics/kempe/list-coloring/note.md', does: 'edit' }, why: en ? 'changing research or concept notes' : '연구 노트 · 개념 노트 변경 확정' },
+        [kidapp]: { ask: { kind: 'ask', at, id: 'shot-kid-push', tool: 'Bash', summary: 'git push origin claude/export-menu', does: 'outside', once: true, critical: 'outside' }, why: en ? 'sending something outside' : '외부로 내보내기' },
+      }
+      await page.route(/\/api\/agent-central$/, async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        const kids = body?.kids?.map((k) => { const x = asks[k.id]; return x ? { ...k, state: 'waiting', wait: 'ask', ask: { id: x.ask.id, critical: x.why } } : k })
+        return route.fulfill({ response: res, json: kids ? { ...body, kids } : body })
+      })
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        const hit = Object.entries(asks).find(([k]) => url.pathname.endsWith(`/${encodeURIComponent(k)}`))?.[1]
+        if (route.request().method() !== 'GET' || !hit) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        // 그 대화가 실제로 기다리던 계획 · 시안 카드는 답한 것으로 두고 허락 카드 하나만 남긴다
+        const items = body?.chat?.items.map((x) => (x.kind === 'ask' && !x.answer ? { ...x, answer: 'allow' } : x))
+        return route.fulfill({ response: res, json: items ? { ...body, chat: { ...body.chat, state: 'waiting', wait: 'ask', items: [...items, hit.ask] } } : body })
+      })
+    }
     if (name === 'agent-central-long' && central) {
       // 중앙이 길어졌다는 띠 (11/30 「중앙 대화 새로 시작」): 앞 내용을 두 번 요약했고 컨텍스트가 142k / 167k인 것처럼 중앙 대화 응답만 바꾼다
       await page.goto('about:blank') // 바로 앞 agent-central-fresh와 같은 주소라 새 문서로 열어야 대화를 다시 받는다
@@ -545,7 +573,7 @@ try {
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
-    if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long' || name.includes('agent-feedback-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }

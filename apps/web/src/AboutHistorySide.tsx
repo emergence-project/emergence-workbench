@@ -164,7 +164,7 @@ function HistoryCard({ r, section, commit, open, cardRef, enabled, draft, notes,
       top={<>
         {/* 확인 전 카드는 옅은 주황 고리 (11/30 시안 H-2) */}
         {r.todo && <CardTurn pale name={t('확인 전', 'Not reviewed')} />}
-        <CardTitle>{title}</CardTitle>
+        <CardTitle full={open}>{title}</CardTitle>
         {canFix && <CardActions onClick={(e) => e.stopPropagation()}>
           <CardAct icon={Icon.comment} label={t('의견 보내기', 'Send comment')} data-ui="고칠 점" aria-expanded={writing} tip={t('의견 보내기: 카드 아래에 적어 피드백으로', 'Send comment: write it below the card, sent as feedback')} onClick={() => onToggle(whole)} />
           <CardAct icon={Icon.approve} label={t('승인', 'Approve')} data-ui="맞아요" tip={t('승인: 이 업데이트가 맞음 (확인함으로)', 'Approve: this update is right (mark it reviewed)')} onClick={onConfirm} />
