@@ -1,0 +1,176 @@
+// 중앙에 청하기(central_help)와 중앙 보관 빼기 (12/1 사용자 결정):
+// (가) 중앙이 없으면 거절하지 않고 새 중앙을 열어 요청을 넘김 · (나) 보낼 때 중앙의 상태를 돌려줌 · 중앙은 보관하지 않고 「새로 시작」 하나 · 옛 중앙에 남은 하위 대화 옮기기
+import { DEFAULT_AGENT_SETTINGS } from '@rw/core'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CENTRAL_BRIEF, CentralChats } from './agentCentral.js'
+import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
+import { HELP_FAILED, helpReply } from './centralHelp.js'
+
+describe('중앙에 청하기와 중앙 보관 빼기', () => {
+  const dirs: string[] = []
+  const made: CentralChats[] = []
+  const seen: RunInput[] = []
+  const holding = { on: false }
+  let release: (() => void) | undefined
+  // [hold] = release까지 일하는 중
+  const fake: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
+    seen.push(input)
+    yield { type: 'session', id: `s${seen.length}` }
+    if (input.prompt.includes('[hold]')) await new Promise<void>((r) => { release = r })
+    yield { type: 'text', text: `받음: ${input.prompt.split('\n').at(-1)}` }
+    yield { type: 'result', ok: true }
+  }
+  const make = (dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-help-'))) => {
+    if (!dirs.includes(dir)) dirs.push(dir)
+    const chats: CentralChats = new CentralChats({ dir, runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, settings: () => DEFAULT_AGENT_SETTINGS, holding: () => holding.on })
+    chats.wakeMs = 5
+    made.push(chats)
+    return { chats, dir }
+  }
+  const centralPrompts = () => seen.filter((s) => s.central).map((s) => s.prompt)
+  const idle = (chats: CentralChats, id: string) => vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
+  /** 12/1 전에는 중앙을 보관할 수 있었다: 그때 보관한 옛 중앙을 파일에 그대로 만든다 (물러나지 않음) */
+  const archiveOld = (dir: string, id: string) => {
+    const f = path.join(dir, `${id}.json`)
+    fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f, 'utf8')), archived: true }))
+  }
+  afterEach(() => { release?.(); for (const c of made.splice(0)) c.stopAll(); for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); seen.length = 0; release = undefined; holding.on = false })
+
+  it('(가) 중앙을 한 번도 열지 않았으면 거절하지 않고 새 중앙을 열어 그 요청을 첫 말로 넘긴다', async () => {
+    const { chats } = make()
+    const other = chats.create({ rid: 'chiral', text: '혼자 하는 일' })
+    await idle(chats, other.id)
+    const r = chats.help(other.id, '다른 프로젝트의 3절도 고쳐야 함')
+    expect(r).toMatchObject({ opened: true, mine: false, ahead: 0, together: 0 })
+    const c = chats.get(r.central)
+    expect(c.rid).toBe('_central')
+    expect(c.items[0]).toMatchObject({ kind: 'user', auto: true })
+    const p = centralPrompts()[0]!
+    expect(p).toContain(CENTRAL_BRIEF.split('\n')[0])
+    expect(p).toContain('asks you to mediate')
+    expect(p).toContain('다른 프로젝트의 3절도 고쳐야 함')
+    await idle(chats, c.id)
+    expect(centralPrompts()).toHaveLength(1) // 같은 요청으로 두 번 깨우지 않는다
+    // 두 번째 요청은 그 중앙이 받는다
+    expect(chats.help(other.id, '하나 더')).toMatchObject({ central: c.id, state: 'idle' })
+    expect(chats.help(other.id, '하나 더').opened).toBeUndefined()
+    chats.stopAll()
+  })
+
+  it('(가) 옛 중앙을 보관해 중앙이 없으면, 새 중앙을 열고 요청한 하위 대화를 새 중앙에 딸린다', async () => {
+    const first = make()
+    const old = first.chats.talk('시작')
+    await idle(first.chats, old.id)
+    const kid = await first.chats.openKid({ role: 'project', project: 'chiral', title: '2절', task: '다듬어' })
+    await idle(first.chats, kid.id)
+    first.chats.stopAll()
+    archiveOld(first.dir, old.id)
+    seen.length = 0
+
+    const { chats } = make(first.dir)
+    expect(chats.centralState().id).toBeUndefined() // 중앙이 없다
+    const r = chats.help(kid.id, '앱 버그: 그림이 안 보임')
+    expect(r).toMatchObject({ opened: true, mine: true })
+    expect(chats.get(kid.id).parent).toBe(r.central)
+    expect(chats.centralState().kids.map((k) => k.id)).toEqual([kid.id])
+    const p = centralPrompts()[0]!
+    expect(p).toContain('앱 버그: 그림이 안 보임')
+    expect(p.slice(p.indexOf('[Automatic wake-up'))).not.toContain('not your sub-conversation') // 옮긴 뒤에는 새 중앙의 하위 대화라 chat_send가 닿는다
+    expect(p).toContain(`${kid.id} · chiral · "2절"`) // 첫 요약에 옮긴 하위 대화
+    // 옛 중앙은 지우지 않고 물러난 것으로 남는다 (읽기만, 꺼내지 않음)
+    expect(chats.get(old.id).archived).toBe(true)
+    expect(() => chats.archive(old.id, false)).toThrow(/꺼내지|restore/)
+    expect(() => chats.send(old.id, { text: '옛 중앙에' })).toThrow(/읽기만|read-only/)
+    // 차례가 끝나면 새 중앙이 깬다 (예전에는 딸린 중앙이 없어 깨지 않았다)
+    await idle(chats, r.central)
+    chats.sendKid(kid.id, '마저 해')
+    await vi.waitFor(() => expect(centralPrompts().some((x) => x.includes('ended its turn'))).toBe(true))
+    chats.stopAll()
+  })
+
+  it('(나) 중앙의 상태를 돌려준다: 쉼 · 일하는 중 · 앞에 있는 말 · 같은 깨우기 · 다시 시작 기다림', async () => {
+    const { chats } = make()
+    const c = chats.talk('시작')
+    await idle(chats, c.id)
+    const a = await chats.openKid({ role: 'project', project: 'chiral', title: '가', task: '하나' })
+    const b = await chats.openKid({ role: 'project', project: 'chiral', title: '나', task: '둘' })
+    await idle(chats, a.id); await idle(chats, b.id)
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    await new Promise((r) => setTimeout(r, 30))
+    await idle(chats, c.id)
+
+    expect(chats.help(a.id, '쉬는 중앙에')).toMatchObject({ central: c.id, state: 'idle', ahead: 0, together: 0, mine: true })
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    await new Promise((r) => setTimeout(r, 30))
+    await idle(chats, c.id)
+
+    // 중앙이 일하는 중: 그 차례가 끝난 뒤에 읽는다. 다른 대화의 요청이 같은 깨우기에 실린다
+    chats.talk('[hold] 기다려')
+    await vi.waitFor(() => expect(release).toBeDefined())
+    chats.help(b.id, '먼저 온 것')
+    const r = chats.help(a.id, '일하는 중앙에')
+    expect(r).toMatchObject({ state: 'working', together: 1, mine: true })
+    expect(r.restart).toBeUndefined()
+    holding.on = true
+    expect(chats.help(a.id, '다시 시작 기다림')).toMatchObject({ restart: true })
+    holding.on = false
+    release!()
+    await vi.waitFor(() => expect(centralPrompts().some((x) => x.includes('일하는 중앙에') && x.includes('먼저 온 것'))).toBe(true))
+    chats.stopAll()
+  })
+
+  it('도구 글: 상태 · 앞에 있는 것 · 다시 보내지 말 것을 한 번에 알린다', () => {
+    const idle = helpReply({ central: 'c1', state: 'idle', ahead: 0, together: 0, mine: true })
+    expect(idle).toContain('Received by the central conversation (c1)')
+    expect(idle).toContain('woken with your request in a few seconds')
+    expect(idle).toContain('Nothing is ahead of it')
+    expect(idle).toContain('comes to this conversation as a message')
+    expect(idle).toContain('Do not send this request again')
+    const busy = helpReply({ central: 'c1', state: 'queued', ahead: 2, together: 1, restart: true, mine: false })
+    expect(busy).toContain('It is queued')
+    expect(busy).toContain('waiting to restart for a new version')
+    expect(busy).toContain('2 messages from the user are ahead of it')
+    expect(busy).toContain('1 other conversation comes')
+    expect(busy).toContain('cannot message it')
+    expect(helpReply({ central: 'c2', opened: true, state: 'idle', ahead: 0, together: 0, mine: false })).toContain('opened a new one (c2)')
+    expect(HELP_FAILED).toContain('Do not call central_help again')
+  })
+
+  it('중앙은 보관하지 않는다 (「새로 시작」을 쓰라고 알림). 하위 대화는 그대로 보관한다', async () => {
+    const { chats } = make()
+    const c = chats.talk('시작')
+    await idle(chats, c.id)
+    expect(() => chats.archive(c.id, true)).toThrow(/새로 시작|Start fresh/)
+    expect(chats.get(c.id).archived).toBe(false)
+    const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '2절', task: '다듬어' })
+    await idle(chats, kid.id)
+    expect(chats.archive(kid.id, true).archived).toBe(true)
+    chats.stopAll()
+  })
+
+  it('앱을 켤 때 12/1 전에 보관한 옛 중앙에 남은 하위 대화와 기다리는 앱 고치기를 지금 중앙으로 옮긴다', async () => {
+    const first = make()
+    const old = first.chats.talk('옛 중앙')
+    await idle(first.chats, old.id)
+    const kid = await first.chats.openKid({ role: 'project', project: 'chiral', title: '2절', task: '다듬어' })
+    await idle(first.chats, kid.id)
+    first.chats.stopAll()
+    archiveOld(first.dir, old.id)
+    const f = path.join(first.dir, `${old.id}.json`)
+    fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f, 'utf8')), held: [{ role: 'app', title: '앱 멈춤', task: '고쳐' }] }))
+    const second = make(first.dir)
+    const now = second.chats.talk('새 중앙') // 사용자가 다시 말해 새 중앙이 열렸다
+    await idle(second.chats, now.id)
+    expect(second.chats.get(kid.id).parent).toBe(now.id)
+    expect(second.chats.centralState().held?.map((h) => h.title)).toEqual(['앱 멈춤'])
+    second.chats.stopAll()
+    // 다시 켜도 그대로 (옛 중앙은 물러난 것으로 적혀 다시 옮기지 않는다)
+    const third = make(first.dir)
+    expect(third.chats.centralState().id).toBe(now.id)
+    expect(third.chats.centralState().kids.map((k) => k.id)).toEqual([kid.id])
+    third.chats.stopAll()
+  })
+})

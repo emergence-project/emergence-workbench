@@ -321,10 +321,15 @@ export const CentralAnswerBody = z.object({ id: z.string(), ask: z.string(), ans
 export const CentralKidOne = z.object({ kid: CentralKid }).strict()
 /**
  * POST /agent-central/help: 대화가 중앙에게 중재를 청한다 (central_help, 11/19 사용자 "대화중에 다른 영역 · 앱 버그가 발생하면 중앙에 중재를 요청").
- * 고칠 수 없는 다른 프로젝트 · 개념노트의 일이나 앱 버그. 중앙 대화가 없으면 409
+ * 고칠 수 없는 다른 프로젝트 · 개념노트의 일이나 앱 버그. 중앙 대화가 없으면 새 중앙을 열고 그 요청을 첫 말로 넘긴다 (12/1 사용자 결정 (가)).
+ * 답에는 받은 중앙의 상태를 싣는다 (12/1 (나)): opened = 이 요청으로 새로 엶, state = 쉼(idle, 곧 깨움) · 일하는 중(working) · 사용자 답 기다림(waiting) · 줄 섬(queued),
+ * ahead = 그 요청 앞에 있는 사용자의 말 수, together = 같은 깨우기에 함께 실린 다른 대화 수, restart = 새 버전으로 다시 시작하기를 기다리는 중, mine = 요청한 대화가 그 중앙의 하위 대화(중앙이 답을 보낼 수 있음)
  */
 export const CentralHelpBody = z.object({ chat: z.string(), text: z.string().trim().min(1).max(4000) }).strict()
-export const CentralHelped = z.object({ central: z.string() }).strict()
+export const CentralHelped = z.object({
+  central: z.string(), opened: z.boolean().optional(), state: z.enum(['idle', 'working', 'waiting', 'queued']),
+  ahead: z.number().int().nonnegative(), together: z.number().int().nonnegative(), restart: z.boolean().optional(), mine: z.boolean(),
+}).strict()
 /** POST /agent-central/open: 연 하위 대화, 또는 앱 고치기 자리가 차서 기다리게 둔 순서 (held, 1부터. 자리가 나면 앱이 연다) */
 export const CentralOpened = z.object({ kid: CentralKid.optional(), held: z.number().optional() }).strict()
 /** GET /agent-central/feedback: 에이전트 차례인 피드백 (pnpm agent:feedback --peek와 같은 계산). taken = 다른 컴퓨터 · 클라우드 루틴이 맡음, chat = 이미 맡은 이 앱의 대화, group = 한 대화에 묶어 맡길 묶음 번호 (맡을 수 있는 것만, 11/19) */

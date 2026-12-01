@@ -12,6 +12,8 @@ import { registerReviewTools } from './mcpReview.js'
 import { mockupAnswerText } from './agentMockupText.js'
 import { allChats, registerCentralReadTools } from './mcpCentralRead.js'
 import { registerCentralTidyTools } from './mcpCentralTidy.js'
+import { CentralHelped } from '@rw/core/contract/agentChats'
+import { HELP_FAILED, helpReply } from './centralHelp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
@@ -115,12 +117,13 @@ export function registerChatTools(server: McpServer, o: {
     const chat = opts.chat
     server.registerTool('central_help', {
       title: 'Ask the central conversation',
-      description: 'Ask the central conversation to mediate when the work needs something this conversation cannot do: a change in a project it may not change or in a concept note (those are read-only here), or a bug in the app itself. Say what should change, where and why, in a few lines. The central conversation is woken right away and opens the conversation that owns it or asks the user. Keep doing the rest of your own work.',
+      description: 'Ask the central conversation to mediate when the work needs something this conversation cannot do: a change in a project it may not change or in a concept note (those are read-only here), or a bug in the app itself. Say what should change, where and why, in a few lines. Call it once per request. If there is no central conversation, the app opens one with your request. The reply says whether the central conversation got it, whether it is idle (woken in a few seconds), working or waiting for the user, and what is ahead of your request. The central conversation opens the conversation that owns the work or asks the user; it answers in this conversation only if this is one of its sub-conversations. Do not send the same request again and do not wait for an answer: keep doing the rest of your own work.',
       inputSchema: { text: z.string().max(4000).describe('What should change, where and why') },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, async ({ text: s }) => {
       const r = await post('/api/agent-central/help', { chat, text: s })
-      return r.ok ? text('Sent to the central conversation. Continue with your own work; it handles this.') : r.error
+      // 12/1 사용자 결정 (나): 받은 중앙의 상태를 함께 돌려준다 (centralHelp.ts). 못 보냈으면 같은 요청을 되풀이하지 않게 한 줄 더
+      return r.ok ? text(helpReply(CentralHelped.parse(r.body))) : { ...r.error, content: [...r.error.content, { type: 'text', text: HELP_FAILED }] }
     })
   }
 

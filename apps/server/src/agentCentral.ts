@@ -14,29 +14,30 @@
  */
 import { agentTurnReasons, agentTurns, userTurn } from '@rw/core'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
-import { APP_RID, CENTRAL_RID, type AppMerged, type CentralAnswerBody, type CentralFeedback, type CentralHeldOrder, type CentralMemo, type CentralPriorityBody, type CentralKid, type CentralOpenBody, type CentralOpened, type CentralState, type CentralFreshDraft, type Chat, type CentralMessageBody, type ChatMessageBody } from '@rw/core/contract/agentChats'
+import { APP_RID, CENTRAL_RID, type AppMerged, type CentralAnswerBody, type CentralFeedback, type CentralHeldOrder, type CentralMemo, type CentralPriorityBody, type CentralKid, type CentralOpenBody, type CentralOpened, type CentralState, type CentralFreshDraft, type CentralHelped, type Chat, type CentralMessageBody, type ChatMessageBody } from '@rw/core/contract/agentChats'
 import { APP_CHECKS, APP_SUBMIT, LIVE, handedAt, lastTouched, promptOf, rowOf, type AgentChatsDeps, type Stored } from './agentChats.js'
 import { endSummaryPrompt } from './agentPrompts.js'
 import { due, memoBlock, pack, readMemo, TIDY_SUMMARIES, writeMemo, type CentralMemoDeps } from './agentTidy.js'
 import { listAllFeedback } from './feedback.js'
 import { bundlesOf, keysOf } from './feedbackGroups.js'
 import { isLiveClaim, readClaims } from './feedbackClaims.js'
-import { ReviewChats } from './agentCentralReview.js'
+import { CentralBaseChats } from './agentCentralBase.js'
 import { appRoom, APP_LIVE_CAP, APP_LIVE_MIN, FRESH_MS, memLine, readMemory, roomRule, type Mem, type Room } from './appMemory.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, type Critical } from './centralBrief.js'
 export { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, type Critical } from './centralBrief.js'
 import { digestOf, kidSig, oneLine } from './agentCentralDigest.js'
-import { crashesOf, lastCrash } from './agentCrash.js'
+import { lastCrash } from './agentCrash.js'
 import { moveHeld } from './agentHeld.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
 import { loudWakes, wakeTextOf, type Wake, type WakeState } from './agentCentralWake.js'
 import { compactions, freshDraft } from './centralFresh.js'
+import { helpStatus } from './centralHelp.js'
 import { kidTurnEnded } from './agentKidReport.js' // 차례 끝: 보고가 없으면 깨우기 전에 한 번 다시 부탁 (11/30)
 export { criticalOf, kidOf } from './agentKid.js'
 
-export class CentralChats extends ReviewChats {
+export class CentralChats extends CentralBaseChats {
   /** 하위 대화가 바뀐 뒤 중앙을 깨우기까지 모으는 시간 (시험은 줄인다) */
   wakeMs = 10_000
   /** 남은 메모리 읽기 (시험은 값을 넣는다) */
@@ -54,14 +55,6 @@ export class CentralChats extends ReviewChats {
     return (this.wakeState ??= { prev: new Map(), events: new Map(), seen: new Set(), auto: false, sends: new Map(), digested: new Map() })
   }
 
-  /** 중앙 대화 (보관하지 않고 새로 시작으로 물러나지 않은 것 가운데 가장 최근). 물러난 옛 중앙을 보관함에서 꺼내도 중앙이 둘이 되지 않는다 (11/30 검토) */
-  protected central(): Stored | undefined {
-    return [...this.chats.values()].filter((c) => c.rid === CENTRAL_RID && !c.archived && !c.retired).sort((a, b) => b.updated.localeCompare(a.updated))[0]
-  }
-
-  /** 중앙 말고 다른 데서 도는 일이 있는가 (방 사람이 답하는 중 등, agentRoom.ts가 덮어 씀). 있으면 새로 시작하지 않는다 */
-  protected centralBusy(): boolean { return false }
-
   centralState(): CentralState {
     const c = this.central()
     const apps = this.otherApps, more = apps.length ? { apps } : {}
@@ -72,14 +65,6 @@ export class CentralChats extends ReviewChats {
     const feedback = this.userFeedback().filter((f) => !owned.has(f.key))
     const crashed = this.crashedOthers(c.id)
     return { id: c.id, kids, app: this.app, ...more, ...(held.length && { held }), ...(feedback.length && { feedback }), ...(crashed.length && { crashed }) }
-  }
-
-  /** 중앙의 하위 대화가 아닌 대화 가운데 비정상 종료로 멈춘 것 (작업 현황의 「내 차례」, 11/20) */
-  private crashedOthers(central: string): NonNullable<CentralState['crashed']> {
-    return [...this.chats.values()].filter((k) => k.id !== central && k.parent !== central && !k.archived && k.state === 'error').flatMap((k) => {
-      const x = lastCrash(k.items)
-      return x ? [{ id: k.id, rid: k.rid, title: k.title, at: x.at, text: oneLine(x.text, 160), count: crashesOf(k.items).length }] : []
-    })
   }
 
   private fbCache?: { at: number; items: NonNullable<CentralState['feedback']> }
@@ -116,7 +101,7 @@ export class CentralChats extends ReviewChats {
     return n
   }
 
-  /** 보관함에 넣으면 바로 요약 · 압축한다 (사용자가 넣든, 중앙이 닫든, 저절로든) */
+  /** 보관함에 넣으면 바로 요약 · 압축한다 (사용자가 넣든, 중앙이 닫든, 저절로든). 중앙은 보관하지 않는다 (agentCentralBase.ts) */
   override archive(id: string, archived: boolean): Chat {
     const out = super.archive(id, archived), c = this.chats.get(id)
     if (archived && c) void this.tidyOne(c, { summaries: 1 }).catch(() => undefined)
@@ -143,10 +128,6 @@ export class CentralChats extends ReviewChats {
     } finally { this.tidying.delete(c.id) }
   }
 
-  private kidsOf(parent: string): CentralKid[] {
-    return [...this.chats.values()].filter((k) => k.parent === parent).sort((a, b) => b.updated.localeCompare(a.updated)).map(kidOf)
-  }
-
   /** 중앙에게 보낼 하위 대화 요약. 지난번에 넘긴 것과 같은 대화는 한 줄로. 세션이 새로 열리면(앱을 다시 켬 등) 모두 자세히 */
   private digest(c: Stored): string {
     const kids = this.kidsOf(c.id), all = this.w().digested, seen = c.sessionId ? all.get(c.id) : undefined
@@ -159,10 +140,18 @@ export class CentralChats extends ReviewChats {
     const { start, ...m } = typeof body === 'string' ? { text: body } : body
     const c = this.central()
     if (c) return this.send(c.id, m)
-    const digest = `${digestOf([])}${this.feedbackLine()}${this.reviewLine()}`
-    const made = this.create({ rid: CENTRAL_RID, ...m, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', ...(start?.model && { model: start.model }), ...(start?.effort && { effort: start.effort }), ...(start?.account && { account: start.account }) }, {}, `${CENTRAL_BRIEF}${memoBlock(this.memoText())}\n\n${digest}\n\n${promptOf(m.text, m.attach, { files: true })}`)
+    return this.get(this.openCentral(m, start, promptOf(m.text, m.attach, { files: true })).id)
+  }
+
+  /** 중앙을 연다 (talk · 중앙이 없을 때의 help). 12/1 전에 보관한 옛 중앙에 남은 하위 대화 · 기다리는 앱 고치기는 첫 요약에 싣고 새 중앙으로 옮긴다 */
+  private openCentral(m: ChatMessageBody, start: CentralMessageBody['start'], tail: string): Stored {
+    const olds = this.orphans()
+    const digest = `${digestOf(olds.flatMap((o) => this.kidsOf(o.id)), olds.reduce((n, o) => n + (o.held?.length ?? 0), 0))}${this.feedbackLine()}${this.reviewLine()}`
+    const made = this.create({ rid: CENTRAL_RID, ...m, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', ...(start?.model && { model: start.model }), ...(start?.effort && { effort: start.effort }), ...(start?.account && { account: start.account }) }, {}, `${CENTRAL_BRIEF}${memoBlock(this.memoText())}\n\n${digest}\n\n${tail}`)
     this.memoSent.set(made.id, this.memoText())
-    return made
+    const c = this.must(made.id)
+    this.adoptOrphans(c)
+    return c
   }
 
   /** 중앙 새로 시작의 요약 초안 (11/30): 앱이 가진 자료로 모은다(centralFresh.ts). 사용자가 창에서 고쳐 freshStart로 보낸다 */
@@ -190,9 +179,7 @@ export class CentralChats extends ReviewChats {
     const moved: Stored[] = []
     const held = old.held
     try {
-      for (const k of this.chats.values()) if (k.parent === old.id) { k.parent = c.id; moved.push(k); this.write(k); this.deps.notify(rowOf(k)) }
-      if (held?.length) { c.held = held; old.held = undefined; this.write(c) }
-      old.retired = c.id
+      this.adopt(old, c, moved)
       this.archive(old.id, true)
     } catch (e) {
       for (const k of moved) { k.parent = old.id; try { this.write(k); this.deps.notify(rowOf(k)) } catch { /* 다음 저장에서 */ } }
@@ -209,6 +196,7 @@ export class CentralChats extends ReviewChats {
    */
   override send(id: string, m: ChatMessageBody, prompt?: string): Chat {
     const c = this.must(id)
+    if (c.rid === CENTRAL_RID && c.retired) throw new WorkbenchError(409, t('옛 중앙 대화는 읽기만 합니다. 지금 중앙에 말하세요', 'An earlier Central is read-only. Talk to the current Central'))
     if (c.rid === CENTRAL_RID && prompt === undefined) {
       const w = this.w()
       const woke = this.wakeText()
@@ -266,17 +254,31 @@ export class CentralChats extends ReviewChats {
   }
 
   /**
-   * 대화가 중앙에게 중재를 청한다 (central_help, 11/19): 고칠 수 없는 다른 프로젝트 · 개념노트의 일이나 앱 버그.
-   * 그 대화가 일하는 중이어도 바로 알린다. 중앙 대화가 없으면 409 (에이전트는 사용자에게 말한다)
+   * 대화가 중앙에게 중재를 청한다 (central_help, 11/19): 고칠 수 없는 다른 프로젝트 · 개념노트의 일이나 앱 버그. 그 대화가 일하는 중이어도 바로 알린다.
+   * 중앙이 없으면(한 번도 열지 않음 · 옛 중앙을 보관함) 거절하지 않고 새 중앙을 열어 그 요청을 첫 말로 넘긴다 (12/1 사용자 결정 (가)).
+   * 답에는 받은 중앙의 상태를 싣는다 (12/1 (나), centralHelp.ts)
    */
-  help(id: string, text: string): string {
+  help(id: string, text: string): CentralHelped {
     const k = this.must(id)
-    const c = this.central()
-    if (!c) throw new WorkbenchError(409, t('중앙 대화가 아직 없습니다. 사용자에게 직접 말하세요', 'There is no central conversation yet. Tell the user instead'))
-    if (k.id === c.id) throw new WorkbenchError(400, t('중앙 대화 자신은 중재를 청하지 않습니다', 'The central conversation does not ask itself'))
+    if (k.rid === CENTRAL_RID) throw new WorkbenchError(400, t('중앙 대화 자신은 중재를 청하지 않습니다', 'The central conversation does not ask itself'))
     const w = this.w()
     this.note(id, { kind: 'help', text }, `help:${id}:${w.seen.size}:${text}`)
-    return c.id
+    const together = [...w.events].filter(([x, evs]) => x !== id && evs.some((e) => !e.quiet)).length
+    const now = this.central()
+    const c = now ?? this.openOnHelp(k, text)
+    return helpStatus(c, { opened: !now, mine: k.parent === c.id, restart: !!this.deps.holding?.(), together: now ? together : 0 })
+  }
+
+  /** 중앙이 없을 때의 중재 요청: 「중앙 열기」(openCentral)로 열고, 모아 둔 깨우기를 첫 말(자동 알림)로 싣는다. 요청한 대화가 옛 중앙의 하위 대화였으면 그 중앙의 것으로 글을 만든다(옮긴 뒤 새 중앙의 하위 대화) */
+  private openOnHelp(k: Stored, text: string): Stored {
+    const was = this.orphans().find((o) => o.id === k.parent)
+    const woke = wakeTextOf(this.w(), this.chats, was) ?? { ko: `${t('자동 알림', 'Automatic')} · 「${k.title}」 ${t('중재 요청', 'asks to mediate')}`, en: `[Automatic wake-up from the app, not written by the user.]\n- ${k.id} · "${k.title}" asks you to mediate: ${text}` }
+    const c = this.openCentral({ text: woke.ko }, undefined, woke.en)
+    const first = c.items.find((it) => it.kind === 'user')
+    if (first?.kind === 'user') first.auto = true
+    this.w().auto = true
+    this.touch(c)
+    return c
   }
 
   /** 깊은 검토가 끝났다 (agentCentralReview.ts): 확인된 것 · 보류로 거절한 합치기 · 실패만 중앙을 깨운다 */
@@ -544,21 +546,6 @@ export class CentralChats extends ReviewChats {
   appWorkDir(id: string): string | undefined {
     const c = this.chats.get(id)
     return c && this.workOf(c) && !c.scope.app ? c.worktree : undefined
-  }
-
-  private kidOfCentral(id: string): Stored {
-    const k = this.must(id)
-    const c = this.central()
-    if (!c || k.parent !== c.id) throw new WorkbenchError(400, t('중앙이 연 하위 대화가 아닙니다', 'Not a sub-conversation of the central conversation'))
-    return k
-  }
-
-  /** chat_answer가 답할 수 있는 대화: 중앙이 연 하위 대화나 피드백 대화 */
-  private answerable(id: string): Stored {
-    const k = this.must(id)
-    const c = this.central()
-    if (!c || (k.parent !== c.id && !k.feedback) || k.id === c.id) throw new WorkbenchError(400, t('중앙이 연 하위 대화나 피드백 대화가 아닙니다', 'Neither a sub-conversation of the central conversation nor a feedback conversation'))
-    return k
   }
 
   override stopAll(): void {

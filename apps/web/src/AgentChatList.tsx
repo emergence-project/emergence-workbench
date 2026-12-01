@@ -38,6 +38,8 @@ export function AgentSide({ id }: { id?: string }) {
   const listQuery = useChatList()
   const listed = listQuery.data
   const list = useMemo(() => (listed?.chats ?? []).filter((c) => c.rid !== CENTRAL_RID), [listed])
+  // 보관함의 옛 중앙 (새로 시작으로 물러난 것, 12/1 전에 보관한 것): 보관함 「전체」에 「중앙」 묶음으로 읽기만 (꺼내지 않음, 12/1)
+  const oldCentrals = useMemo(() => (listed?.chats ?? []).filter((c) => c.rid === CENTRAL_RID && c.archived && !c.machine), [listed])
   const projects = useProjects()
   const [target, setTargetState] = useState<string>(() => store.get<string>(TARGET_KEY, ALL))
   const setTarget = (v: string) => { setTargetState(v); store.set(TARGET_KEY, v) }
@@ -56,7 +58,8 @@ export function AgentSide({ id }: { id?: string }) {
   const at = targets.includes(target) ? target : ALL
   const inTarget = (c: ChatRow) => at === ALL || c.rid === at
   const shown = list.filter((c) => c.archived === archive && inTarget(c))
-  const archived = list.filter((c) => c.archived && inTarget(c)).length
+  const olds = at === ALL ? oldCentrals : []
+  const archived = list.filter((c) => c.archived && inTarget(c)).length + olds.length
 
   const newChat = () => { if (at === ALL || at === LIBRARY_RID || (at === APP_RID && !listed?.app)) go({ page: 'agent' }); else newChatIn(at) }
 
@@ -78,7 +81,7 @@ export function AgentSide({ id }: { id?: string }) {
   }, [picking])
   const pickOf = (c: ChatRow) => picking ? {
     on: picked.includes(c.id),
-    disabled: c.machine ? t('다른 컴퓨터의 대화는 그 컴퓨터에서 고칩니다', 'Change it on the computer where it ran') : !archive && isLive(c.state) ? t('도는 대화는 멈춘 뒤 보관합니다', 'Stop it before archiving') : undefined,
+    disabled: c.machine ? t('다른 컴퓨터의 대화는 그 컴퓨터에서 고칩니다', 'Change it on the computer where it ran') : c.rid === CENTRAL_RID ? t('옛 중앙 대화는 꺼내지 않습니다. 지우려면 그 대화의 ⋯에서', 'An earlier Central is not restored. Delete it from its ⋯ menu') : !archive && isLive(c.state) ? t('도는 대화는 멈춘 뒤 보관합니다', 'Stop it before archiving') : undefined,
     toggle: () => setPicked(picked.includes(c.id) ? picked.filter((x) => x !== c.id) : [...picked, c.id]),
   } : undefined
   const line = (c: ChatRow) => <ChatLine key={c.id} c={c} on={c.id === id} actions pick={pickOf(c)} where={at === ALL ? targetName(c.rid, projects) : undefined} onOpen={() => go({ page: 'agent', id: c.id })} />
@@ -104,7 +107,7 @@ export function AgentSide({ id }: { id?: string }) {
   const byState = (s: State) => shown.filter((c) => stateOf(c) === s).sort(s === 'queued' ? (a, b) => (a.queue ?? 99) - (b.queue ?? 99) : (a, b) => b.updated.localeCompare(a.updated))
   // 보관함은 대상마다 묶는다 (11/20 시안 1절 「보관함을 연 때」)
   const newest = (a: ChatRow, b: ChatRow) => b.updated.localeCompare(a.updated)
-  const archiveGroups = [...targets.filter((r) => r !== ALL).map((r) => [`archive:${r}`, targetName(r, projects), shown.filter((c) => c.rid === r && !c.machine).sort(newest)] as const),
+  const archiveGroups = [...(archive && olds.length ? [['archive:_central', t('중앙', 'Central'), [...olds].sort(newest)] as const] : []), ...targets.filter((r) => r !== ALL).map((r) => [`archive:${r}`, targetName(r, projects), shown.filter((c) => c.rid === r && !c.machine).sort(newest)] as const),
     ...[...new Set(shown.map((c) => c.machine).filter((m): m is string => !!m))].sort().map((m) => [`machine:${m}`, t(`${m}에서`, `On ${m}`), shown.filter((c) => c.machine === m).sort(newest)] as const)].filter(([, , cs]) => cs.length)
 
   const atName = targetName(at, projects)

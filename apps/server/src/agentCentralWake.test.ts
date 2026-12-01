@@ -139,7 +139,7 @@ describe('중앙을 저절로 깨우기', () => {
     const { chats, c } = await make(5)
     const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '2절', task: '[hold] 다듬어' })
     await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('running'))
-    expect(chats.help(kid.id, '다른 프로젝트의 3절도 고쳐야 함')).toBe(c.id)
+    expect(chats.help(kid.id, '다른 프로젝트의 3절도 고쳐야 함')).toMatchObject({ central: c.id, mine: true })
     await vi.waitFor(() => expect(centralPrompts()).toHaveLength(2))
     const p = centralPrompts()[1]!
     expect(p).toContain('asks you to mediate')
