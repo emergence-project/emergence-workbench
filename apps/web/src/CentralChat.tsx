@@ -181,7 +181,9 @@ export function CentralBoardButton({ narrowOnly }: { narrowOnly: boolean }) {
   const { counts } = useBoard()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
-  useDismiss(open, box, () => setOpen(false))
+  // 줄 아래 허락 카드의 「아니요」 할 말을 적는 중이면 바깥을 눌러도 · Esc에도 닫지 않는다 (12/1 검토: 닫히면 적던 글이 사라졌다). 버튼을 다시 누르면 닫힌다
+  const typing = () => [...(box.current?.querySelectorAll('.cb-ask textarea') ?? [])].some((el) => el instanceof HTMLTextAreaElement && el.value.trim() !== '')
+  useDismiss(open, box, () => { if (!typing()) setOpen(false) })
   return (
     <span className={`cb-pop-wrap${narrowOnly ? ' narrow-only' : ''}`} ref={box}>
       <button className={`btn sm${open ? ' on' : ''}`} data-ui="작업 현황 버튼" aria-expanded={open} onClick={() => setOpen(!open)}>

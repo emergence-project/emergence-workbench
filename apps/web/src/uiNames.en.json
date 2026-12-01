@@ -1355,6 +1355,7 @@
   "사이드바 더 보기": "Sidebar more menu",
   "작업 현황 답할 카드": "Work status: cards to answer",
   "작업 현황 허락 답하기": "Work status: answer the permission",
+  "작업 현황 허락 오류": "Work status: could not load the permission",
   "작업 현황 줄 열기": "Work status row: open the conversation",
   "작업 현황 할 일": "Work status: to-dos",
   "작업 현황 뒤에서 도는 명령": "Work status: background commands",

@@ -5,14 +5,19 @@
  * 그 대화에서 답할 때와 같은 코드다. 새 판정이나 새 길을 만들지 않는다. 「늘」의 범위도 그 하위 대화다(답은 그 대화의 id로 간다).
  * 카드는 줄이 가리키는 물음 id로만 찾는다: 그 사이 답했거나 다른 물음으로 바뀌었으면 그리지 않고, 낡은 답은 서버가 409로 거절한다.
  * 계획 · 시안 카드는 여기서 답하지 않는다(그 대화에서 그림 · 계획을 보고 답한다).
+ * 줄이 이미 주황 점과 「사용자 결정 기다림」을 보이므로 카드의 점 · 제목은 CSS로 숨기고(central.css) 하는 일 태그 · 도구 · 명령 · 선택지만 보인다.
  */
 import { useEffect, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { AskCard, askPending } from './AgentChatItems'
 import { useChat } from './AgentChatParts'
 import { flash } from './flash'
+import { t } from './i18n'
+import { qk } from './queries'
 
 export function BoardAsk({ chat: id, ask }: { chat: string; ask: string }) {
-  const chat = useChat(id).data
+  const client = useQueryClient()
+  const q = useChat(id), chat = q.data
   const it = chat?.items.find((x) => askPending(x) && x.id === ask && x.plan === undefined && !x.mockup)
   const box = useRef<HTMLDivElement>(null)
   const shown = it && askPending(it) ? it.id : undefined
@@ -22,6 +27,20 @@ export function BoardAsk({ chat: id, ask }: { chat: string; ask: string }) {
     const a = document.activeElement
     if (shown && a instanceof HTMLElement && box.current?.contains(a)) a.blur()
   }, [shown])
-  if (!chat || !it || !askPending(it)) return null
-  return <div className="cb-ask" ref={box} data-ui="작업 현황 허락 답하기"><AskCard key={it.id} chat={chat} it={it} onError={(m) => flash(m, undefined, { error: true })} dock /></div>
+  // 답이 가서 카드가 사라지면(그 대화의 응답에 답이 적혀 옴) 작업 현황을 바로 다시 받는다: 서버 알림을 기다리지 않고 줄이 내 차례에서 빠지게
+  const was = useRef(shown)
+  useEffect(() => {
+    if (was.current && was.current !== shown) void client.invalidateQueries({ queryKey: qk.agentCentral })
+    was.current = shown
+  }, [shown, client])
+  // 답이 거절되면(이미 답했거나 물음이 바뀜: 409 등) 까닭을 알리고 그 대화와 작업 현황을 다시 받아 낡은 카드가 남지 않게 한다
+  const failed = (m: string) => {
+    flash(m, undefined, { error: true })
+    void client.invalidateQueries({ queryKey: qk.agentChat(id) })
+    void client.invalidateQueries({ queryKey: qk.agentCentral })
+  }
+  // 그 대화를 받지 못했으면 까닭 한 줄 (받는 중에는 비워 둔다): 줄 제목으로 그 대화에 가서 답할 수 있다
+  if (!chat) return q.error ? <div className="cb-ask muted ac-hint" data-ui="작업 현황 허락 오류">{t(`물은 것을 불러오지 못했습니다: ${q.error.message}`, `Could not load what it asked: ${q.error.message}`)}</div> : null
+  if (!it || !askPending(it)) return null
+  return <div className="cb-ask" ref={box} data-ui="작업 현황 허락 답하기"><AskCard key={it.id} chat={chat} it={it} onError={failed} dock /></div>
 }

@@ -106,5 +106,6 @@ button.cb-row:hover { background: var(--bg-hover); }
 .cb-row-ask { display: flex; flex-direction: column; }
 .cb-ask { margin: 0 0 var(--sp-2) calc(10px + var(--sp-2) + var(--sp-1)); min-width: 0; }
 .cb-ask > .ac-card { box-shadow: none; max-height: none; }
-/* 좁은 칸: 긴 도구 이름은 말줄임 (카드 밖으로 넘치지 않게) */
+/* 줄이 이미 주황 점과 「사용자 결정 기다림」을 보인다: 카드의 점 · 제목은 숨기고 하는 일 태그 · 도구만 (12/1 검토). 좁은 칸에서 긴 도구 이름은 말줄임 */
+.cb-ask .kcard-top > .kcard-turn, .cb-ask .kcard-top > .kcard-label { display: none; }
 .cb-ask .kcard-top > .ac-tool { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
