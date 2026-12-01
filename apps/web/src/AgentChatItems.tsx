@@ -30,6 +30,9 @@ import { ListArea } from './ListArea'
 import { CardActions, CardLabel, CardTurn, cardClass } from './Card'
 import { FeedbackCard, FeedbackCardSpot, feedbackCardPending } from './AgentFeedbackCard'
 
+/** 자동 허용 칸 이름 (권한 좁힘 줄) */
+const AUTO_NAME: Record<'read' | 'run' | 'web', string> = { read: t('읽기', 'Read'), run: t('실행', 'Run'), web: t('웹 보기', 'Web') }
+
 // ---------- 대화 줄들 ----------
 // 생각 · 도구 묶음은 대화에 「과정 n」 한 줄로 접어 두고, 누르면 그 자리에서 펼친다 (WorkLog.tsx, 11/20)
 
@@ -372,6 +375,13 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'usage': return <UsageCard it={it} title={when} />
     case 'review': return <ReviewCard chat={chat} it={it} onPass={onPass} onError={onError} />
     case 'member': return it.stage ? <DebateMember it={it} /> : <MemberItem it={it} />; case 'room': return <RoomItem it={it} />; case 'debate': return <DebateLine it={it} />
+    // 설정을 좁혀 이 대화의 권한도 좁힘 (12/1, 서버 agentTrustNarrow.ts): 옅은 한 줄
+    case 'narrowed': return (
+      <li className="ac-note muted" data-ui="권한 좁힘" title={when}>
+        {it.trust !== it.from ? t(`설정이 바뀌어 이 대화의 권한을 「${TRUST_NAME[it.trust]}」로 좁혔습니다`, `Settings changed: this conversation's permission narrowed to "${TRUST_NAME[it.trust]}"`) : t('설정이 바뀌어 이 대화의 권한을 좁혔습니다', 'Settings changed: this conversation\'s permission narrowed')}
+        {it.off?.length ? ` · ${t('자동 허용 끔', 'Auto-allow off')}: ${it.off.map((k) => AUTO_NAME[k]).join(' · ')}` : ''}
+      </li>
+    )
     case 'compact': return (
       <li className="ac-note muted" data-ui="앞 내용 요약" title={when}>
         {it.auto ? t('앞 내용을 요약해 이어 갑니다', 'Summarized earlier messages to keep going') : t('앞 내용을 요약했습니다', 'Summarized earlier messages')}

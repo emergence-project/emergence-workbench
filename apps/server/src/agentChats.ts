@@ -19,6 +19,7 @@ import { newPrRound, notStarted, type AppWork } from './appWorktree.js'
 export { appEnv } from './appWorktree.js'
 import { autoCustom, autoOf, convKindOf } from '@rw/core'
 import { startOf } from './agentStartTrust.js'
+import { AUTO_CELLS, keepOn } from './agentTrustNarrow.js'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { nothingChanged, sinceText } from './agentAskRestore.js'
 import { interruptedPrompt } from './agentInterrupted.js'
@@ -137,9 +138,10 @@ export class AgentChats extends AgentChatsRun {
     if (prompt === undefined && USAGE_COMMAND.test(m.text.trim()) && this.deps.accounts?.claude) return this.usage(id)
     const c = this.must(id), s = this.sessions.get(id)
     // 쉬던 대화의 새 차례: 계정 규칙을 다시 맞춘다 (대화 종류별 계정이 그사이 바뀌었으면 아래 keyOf가 달라져 에이전트를 다시 연다, 12/1)
-    if (this.settled(c)) this.fitAccount(c)
+    if (this.settled(c)) { this.fitAccount(c); this.fitTrust(c) } // 시작 권한도 같은 때 (좁아졌으면 낮춤: write · mode가 바뀌면 keyOf가 달라져 다시 연다)
     // 가지 않은 시안 카드의 답(멈춤으로 거둔 것 등)은 이 지시와 함께 꼭 한 번 (열어 둔 에이전트로 가는 길도, agentMockupAsk.ts). 명령은 앞에 붙이지 않고 따로 새 말로
-    const base = promptFor(c, m, prompt), command = CC_COMMAND.test(base.trim()), left = command ? [] : takeMockupAnswers(c)
+    const said = promptFor(c, m, prompt), command = CC_COMMAND.test(said.trim()), left = command ? [] : takeMockupAnswers(c)
+    const base = command ? said : this.takeTrustNote(c, said) // 권한을 낮춘 안내도 이 말 앞에 한 번 (명령이면 다음 말로)
     if (command) deliverAfterCommand(c, this.mockupOps())
     const p = { prompt: left.length ? [...left, base].join('\n\n') : base, ...(m.images?.length && { images: m.images }), ...(m.typed && { typed: m.typed }) }
     // 다시 시작을 기다리는 중 (11/29 결정 12): 쉬던 에이전트에 넘기면 새 차례가 시작되어 기다림이 늘어난다. 에이전트를 닫아 이 지시를 줄 선 차례로
@@ -227,6 +229,8 @@ export class AgentChats extends AgentChatsRun {
     // 대화에서 바꾼 것은 직접 고른 것 (12/1, 다음 PR의 「좁힐 때 따라가기」가 이것으로 가른다)
     if (s.write || s.mode) c.modeBy = 'pick'
     if (s.model || s.effort) c.modelBy = 'pick'
+    // 토글만 바꾸면 권한은 종류를 따르는 채로 두되, 켠 칸은 그 대화에서 사용자가 켠 것 (설정을 좁혀도 낮추지 않는다, agentTrustNarrow.ts)
+    if (s.auto && !s.write && !s.mode) keepOn(c, AUTO_CELLS.filter((k) => s.auto![k] && !autoOf(c)[k]))
     // 토글: 같이 보내면 그 값, 권한 이름만 바꾸면 그 이름의 기본값으로. 기본값과 같으면 두지 않는다
     if (s.auto) c.auto = s.auto
     else if (s.write || s.mode) delete c.auto
@@ -289,6 +293,7 @@ export class AgentChats extends AgentChatsRun {
     if (answer === 'deny' && more.note) it.note = clip(more.note, 2000)
     if (answer !== 'deny' && plan && more.mode) it.mode = more.mode
     if (answer === 'always' && meta) {
+      if (meta.turnOn) keepOn(c, [meta.turnOn])
       if (meta.turnOn === 'edit') c.mode = 'edit'
       else if (meta.turnOn) c.auto = { ...autoOf({ write: c.write, mode: c.mode, ...(c.auto && { auto: c.auto }) }), [meta.turnOn]: true }
       else c.alwaysKeys = [...(c.alwaysKeys ?? []), { key: meta.key, label: meta.label }]

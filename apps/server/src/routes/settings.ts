@@ -99,7 +99,12 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   // 서버가 아닌 맥은 서버에 읽고 쓰고, 닿지 않으면 그렇다고 보인다 (이 맥의 값으로 대신 맡지 않는다)
   const relayFetch = opts.chatPlace?.fetch ?? fetch
   const langOf = (h: unknown) => (typeof h === 'string' ? h : undefined)
-  const fromServer = async (lang?: string): Promise<C.AgentSettings> => {
+  /**
+   * 이 컴퓨터의 시작 권한이 바뀐 뒤: 이 컴퓨터에서 도는 열린 대화를 맞춘다 (좁아진 축만, agentTrustNarrow.ts). prev = 바꾸기 전 설정.
+   * 돌려주는 수 = 이번 변경으로 좁아지는 열린 대화 수
+   */
+  const narrowOpen = (prev: typeof registry.agents): number => ctx.agentChats?.syncTrust(prev) ?? 0
+  const fromServer = async (lang?: string, counted?: { n: number }): Promise<C.AgentSettings> => {
     const local = registry.agents
     const cfg = remoteServer(opts)
     if (!cfg) return { ...local, isolation: isolationHere() }
@@ -114,7 +119,12 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       const isolation = isolationFrom(raw) ?? isolationHere()
       // 서버와 맞춘 맥(12/1)은 시작 권한 · 자동 허용 · 하는 일 · 자동 검토 · 대화 종류별 값도 서버의 값을 보인다. 맞추지 않았으면 이 맥 값과 함께 서버 값(theirs)을 보낸다.
       // 맞춘 맥은 받은 서버 값을 이 맥 설정에도 그대로 적어 둔다 (12/1 재검토): 「이 맥」에서 도는 대화도 같은 값으로 시작하고, 서버에 닿지 않으면 마지막으로 맞춘 값이 남는다
-      if (local.sync === 'on' && !sameShared(local, theirs)) registry.setAgents(mirrorBody(theirs))
+      if (local.sync === 'on' && !sameShared(local, theirs)) {
+        registry.setAgents(mirrorBody(theirs))
+        // 「이 맥」에서 도는 열린 대화도 맞춘 값으로 좁힌다 (넓어진 축은 그대로)
+        const n = narrowOpen(local)
+        if (counted) counted.n += n
+      }
       return { ...registry.agents, ...pickFeedback(got), ...(local.sync === 'on' && theirs), isolation, place: { server, theirs } }
     } catch (e) {
       return { ...local, isolation: isolationHere(), place: { server, error: unreachable(server, e) } }
@@ -131,17 +141,26 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       const lang = langOf(req.headers['x-rw-lang'])
       // 서버와 맞춤(sync)은 이 맥의 값: 같은 요청에서 켜면(「이 맥 값을 서버에」) 함께 온 per · review를 서버로 보낸다
       const { shared, rest } = splitFeedback(body, (body.sync ?? registry.agents.sync) === 'on')
+      // 좁아지는 열린 대화 수: 서버에서 도는 대화는 서버가 센 수, 이 맥에서 도는 대화는 이 맥이 센 수
+      const counted = { n: 0 }
       if (Object.keys(shared).length) {
-        try { await askServer(cfg, '/api/settings/agents', { method: 'PUT', body: shared, lang }, relayFetch) } catch (e) { throw new WorkbenchError(e instanceof ServerRefused ? 409 : 503, unreachable(serverName(cfg), e)) } // 409 = 계약 번호가 달라 읽기만 (서버의 안내 그대로)
+        let raw: unknown
+        try { raw = await askServer(cfg, '/api/settings/agents', { method: 'PUT', body: shared, lang }, relayFetch) } catch (e) { throw new WorkbenchError(e instanceof ServerRefused ? 409 : 503, unreachable(serverName(cfg), e)) } // 409 = 계약 번호가 달라 읽기만 (서버의 안내 그대로)
+        const theirs = raw && typeof raw === 'object' && 'narrowed' in raw ? raw.narrowed : undefined
+        if (typeof theirs === 'number' && Number.isInteger(theirs) && theirs > 0) counted.n += theirs
       }
-      if (Object.keys(rest).length) registry.setAgents(rest)
-      return fromServer(lang)
+      if (Object.keys(rest).length) { const prev = registry.agents; registry.setAgents(rest); counted.n += narrowOpen(prev) }
+      const got = await fromServer(lang, counted)
+      return counted.n ? { ...got, narrowed: counted.n } : got
     }
     const was = registry.agents.feedback
+    const prev = registry.agents
     const saved = registry.setAgents(body)
     // 「자동 처리」를 켜면 다음 1분을 기다리지 않고 쌓인 대기를 바로 맡긴다 (11/20 22:37 제안)
     if (saved.feedback === 'instant' && was !== 'instant') ctx.feedbackSaved?.()
-    return { ...saved, isolation: isolationHere() }
+    // 시작 권한이 좁아졌으면 열린 대화도 따라 좁힌다 (쉬는 대화는 바로, 도는 대화는 다음 차례부터)
+    const narrowed = narrowOpen(prev)
+    return { ...registry.agents, isolation: isolationHere(), ...(narrowed && { narrowed }) }
   })
 
 

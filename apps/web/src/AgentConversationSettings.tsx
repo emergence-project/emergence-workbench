@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { api } from './api'
 import { useAgentPrefs } from './AgentPick'
 import { AgentKindTable } from './AgentKindTable'
-import { locked } from './AgentPrefs'
+import { locked, noteNarrowed } from './AgentPrefs'
 import { ServerBand } from './AgentServerSync'
 import { CentralMemoSettings } from './CentralMemoSettings'
 import { t } from './i18n'
@@ -18,13 +18,13 @@ export function AgentConversationPage({ onSaved }: { onSaved(message: string): v
   const [err, setErr] = useState<string | null>(null)
   const save = (patch: AgentSettingsBody) => {
     setErr(null)
-    api.saveAgentSettings(patch).then((v: AgentSettings) => client.setQueryData(qk.agentSettings, v)).catch((e: Error) => setErr(e.message))
+    api.saveAgentSettings(patch).then((v: AgentSettings) => { client.setQueryData(qk.agentSettings, v); noteNarrowed(v, onSaved) }).catch((e: Error) => setErr(e.message))
   }
   return (<>
     <h3 className="set-h3">{t('정하는 차례', 'Which value wins')}</h3>
     <p className="set-desc ag-order" data-ui="정하는 차례">
       <b>{t('그 대화에서 직접 고름', 'Picked in that conversation')}</b> &gt; <b>{t('대화 종류', 'Conversation kind')}</b> &gt; <b>{t('기본', 'Default')}</b>.{' '}
-      {t('계정은 열린 대화도 다음 차례부터 따라가고, 시작 권한은 새 대화부터 먹습니다.', 'Accounts apply to open conversations from their next turn; starting permissions apply to new conversations.')}
+      {t('계정은 열린 대화도 다음 차례부터 따라가고, 시작 권한은 좁힐 때만 열린 대화도 따라갑니다(넓히면 새 대화부터).', 'Accounts apply to open conversations from their next turn. Starting permissions follow in open conversations only when narrowed (widening applies to new conversations).')}
     </p>
     <h3 className="set-h3">{t('대화 종류별 설정', 'Settings per conversation kind')}</h3>
     {err && <p className="error-text">{err}</p>}

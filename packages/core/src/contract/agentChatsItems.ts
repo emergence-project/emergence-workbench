@@ -181,6 +181,11 @@ export const ChatItem = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('interrupted'), at: z.string(), tool: z.string(), command: z.string() }).strict(),
   /** crash = Claude Code 프로세스가 비정상으로 끝남 (사용자가 멈춘 것 밖, 11/20). 같은 대화의 이력으로 세어 중앙에게 알린다 */
   z.object({ kind: z.literal('error'), at: z.string(), text: z.string(), crash: z.boolean().optional() }).strict(),
+  /**
+   * 설정의 시작 권한을 좁혀 이 대화의 권한도 좁힘 (12/1 사용자 결정 「시작 권한은 좁아질 때만 열린 대화도 따라감」, 서버 agentTrustNarrow.ts).
+   * trust · from = 좁힌 뒤 · 전의 권한 이름, off = 꺼진 자동 허용 칸. 화면은 옅은 한 줄로
+   */
+  z.object({ kind: z.literal('narrowed'), at: z.string(), trust: z.enum(['read', 'ask', 'plan', 'edit', 'auto']), from: z.enum(['read', 'ask', 'plan', 'edit', 'auto']), off: z.array(z.enum(['read', 'run', 'web'])).optional() }).strict(),
   /** 앞 내용을 요약해 이어 감 (Claude Code의 맥락 줄이기). auto = 맥락이 커져 저절로, before · after = 줄이기 전후 맥락 토큰 */
   z.object({ kind: z.literal('compact'), at: z.string(), auto: z.boolean(), before: z.number(), after: z.number().optional() }).strict(),
   /** 에이전트가 생각한 것의 요약 (Claude Code의 생각 보기, 접어서 보인다) */
