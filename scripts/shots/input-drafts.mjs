@@ -442,8 +442,10 @@ try {
   async function boardPage(page) {
     const central = (await (await api.post('/api/agent-central/messages', { data: { text: '작업 현황 사례' } })).json()).chat.id
     await eventually(async () => (await (await api.get(`/api/agent-chats/${central}`)).json()).chat.state === 'idle', 'The sandbox central conversation did not finish')
+    const made = /** @type {string[]} */ ([])
     const kidOf = async () => {
       const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '켐페 확인 계산을 차수 7까지 돌려 줘', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
+      made.push(id)
       let ask = ''
       await eventually(async () => { ask = (await (await api.get(`/api/agent-chats/${id}`)).json()).chat.items.find((x) => x.kind === 'ask' && !x.answer)?.id ?? ''; return !!ask }, 'The sandbox conversation did not ask')
       return { id, ask }
@@ -479,10 +481,13 @@ try {
     const notify = (id) => page.evaluate(([r, i]) => /** @type {any} */ (window).__events.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: 'agent-chat', research: r, id: i }) })), [rid, id])
     const toBody = () => page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur() })
     const active = () => page.evaluate(() => (document.activeElement === document.body ? 'body' : document.activeElement?.closest('[data-ui="작업 현황 허락 답하기"]') ? 'board-card' : document.activeElement?.tagName ?? ''))
-    return { central, kidOf, view, notify, toBody, active }
+    /** 허락 카드에서 멈춘 예제 대화를 멈춰 둔다: 기다리는 대화가 쌓이면 뒤 사례의 대화가 줄을 서서 묻지 못한다 */
+    const cleanup = async () => { for (const id of made) await api.post(`/api/agent-chats/${id}/stop`, { data: {} }) }
+    return { central, kidOf, view, notify, toBody, active, cleanup }
   }
   await caseOf('central-board-answers-kid-permission', async (page) => {
     const b = await boardPage(page)
+    try {
     const [k1, k2] = [{ ...(await b.kidOf()), title: '켐페 확인 계산' }, { ...(await b.kidOf()), title: '둘째 확인 계산' }]
     const sent = await catchWrites(page)
     const answers = () => sent.filter((w) => w.path.endsWith('/answer'))
@@ -550,11 +555,13 @@ try {
     // 줄 제목을 누르면 전처럼 그 대화로 간다
     await page.locator('[data-ui="작업 현황 줄 열기"]').filter({ hasText: k1.title }).click()
     await eventually(() => page.url().includes(`#/agent/${encodeURIComponent(k1.id)}`) || page.url().includes(`#/agent/${k1.id}`), 'The row title did not open the conversation')
+    } finally { await b.cleanup() }
   })
   // 작업 현황이 팝오버로 뜰 때(좁은 폭 · 칸을 닫음): 「아니요」 할 말을 적는 중에는 바깥을 눌러도 닫히지 않아 적던 글이 남고, 긴 명령은 카드 안에서 줄을 바꾼다
   await caseOf('central-board-popover-keeps-decline-note', async (page) => {
     await page.setViewportSize({ width: 800, height: 760 })
     const b = await boardPage(page)
+    try {
     const k1 = { ...(await b.kidOf()), title: '켐페 확인 계산' }
     b.view.kids = [k1]
     b.view.summary[k1.id] = 'git push --set-upstream origin claude/kempe-note-section-2-recoloring-argument-with-a-long-branch-name && gh pr create --fill --draft'
@@ -580,6 +587,7 @@ try {
     await note.fill('')
     await outside()
     await eventually(async () => await pop.count() === 0, 'The popover no longer closes on an outside click')
+    } finally { await b.cleanup() }
   })
   await caseOf('ask-say-box-sends-after-korean-composition', async (page) => {
     const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '켐페 확인 계산을 차수 7까지 돌려 줘', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
