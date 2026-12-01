@@ -16,6 +16,7 @@ import { relativeTime } from './format'
 import { qk } from './queries'
 import { go } from './router'
 import { useDismiss } from './useDismiss'
+import { BoardAsk } from './CentralBoardAsk'
 
 /** 중앙 대화가 아직 없을 때 여는 화면의 주소 id (#/agent/central) */
 export const CENTRAL_PAGE = 'central'
@@ -138,6 +139,13 @@ export function CentralBoard({ onPick, titled = true }: { onPick?(): void; title
         {r.stalled !== undefined && <span className="cb-stall">{t(`정체 · ${r.stalled}분 그대로`, `Stalled · ${r.stalled} min unchanged`)}</span>}
       </span>
     </>
+    // 허락을 기다리는 줄 (12/1): 줄을 누르면 전처럼 그 대화로 가고, 줄 아래에 그 대화의 허락 카드가 펼쳐져 여기서 바로 답한다
+    if (open && r.id && r.ask) return (
+      <div key={r.key} className="cb-row-ask" data-ui="작업 현황 줄" data-ui-item={r.title}>
+        <button className="cb-row" data-ui="작업 현황 줄 열기" onClick={open}>{body}</button>
+        <BoardAsk chat={r.id} ask={r.ask} />
+      </div>
+    )
     return open
       ? <button key={r.key} className="cb-row" data-ui="작업 현황 줄" data-ui-item={r.title} onClick={open}>{body}</button>
       : <div key={r.key} className="cb-row" data-ui="작업 현황 줄" data-ui-item={r.title}>{body}</div>
@@ -173,7 +181,9 @@ export function CentralBoardButton({ narrowOnly }: { narrowOnly: boolean }) {
   const { counts } = useBoard()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
-  useDismiss(open, box, () => setOpen(false))
+  // 줄 아래 허락 카드의 「아니요」 할 말을 적는 중이면 바깥을 눌러도 · Esc에도 닫지 않는다 (12/1 검토: 닫히면 적던 글이 사라졌다). 버튼을 다시 누르면 닫힌다
+  const typing = () => [...(box.current?.querySelectorAll('.cb-ask textarea') ?? [])].some((el) => el instanceof HTMLTextAreaElement && el.value.trim() !== '')
+  useDismiss(open, box, () => { if (!typing()) setOpen(false) })
   return (
     <span className={`cb-pop-wrap${narrowOnly ? ' narrow-only' : ''}`} ref={box}>
       <button className={`btn sm${open ? ' on' : ''}`} data-ui="작업 현황 버튼" aria-expanded={open} onClick={() => setOpen(!open)}>

@@ -23,6 +23,8 @@ export type BoardRow = {
   feedback?: boolean
   /** 앱이 보고를 한 번 다시 부탁했는데도 보고 없이 끝남 (11/30): 무채색 태그 「보고 없음」 (사용자가 정할 일이 아니라 주황이 아니다) */
   noReport?: boolean
+  /** 내 차례 줄이 기다리는 허락 카드의 id (12/1): 줄 아래에 그 대화의 허락 카드를 펼쳐 바로 답한다 (CentralBoardAsk.tsx). 계획 · 시안 카드는 아니다 */
+  ask?: string
 }
 
 /** 이 단계에서 이만큼(분) 움직임이 없으면 정체: 진행 중 20분 · CI 기다림 30분 · 합칠 준비와 중앙이 답할 허락 10분. 사용자 결정(계획 · 시안 · 크리티컬)은 정체로 치지 않는다 */
@@ -67,7 +69,10 @@ export function boardRows(s: Pick<CentralState, 'kids' | 'held' | 'feedback' | '
   fb.slice(0, FEEDBACK_MAX).forEach((f) => rows.push({ key: `fb:${f.key}`, title: f.text, stage: t('사용자 결정 기다림', 'Waits for your decision'), mark: 'user', group: 'turn', at: f.at, extras: [], feedback: true }))
   const order: BoardGroup[] = ['turn', 'doing', 'ready', 'done']
   rows.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || (a.group === 'done' ? (b.at ?? '').localeCompare(a.at ?? '') : (a.at ?? '').localeCompare(b.at ?? '')))
-  return { rows, moreFeedback: Math.max(0, fb.length - FEEDBACK_MAX) }
+  // 허락을 기다리는 내 차례 줄(사용자 결정 · 정체로 올라온 중앙 몫 · 다시 켠 뒤 남은 카드)에는 그 물음의 id를 단다: 줄 아래에서 바로 답한다 (12/1)
+  const asks = new Map(s.kids.flatMap((k) => (k.wait === 'ask' && k.ask && !k.archived && !k.merged ? [[k.id, k.ask.id] as const] : [])))
+  const withAsk = rows.map((r) => { const ask = r.group === 'turn' && r.id ? asks.get(r.id) : undefined; return ask ? { ...r, ask } : r })
+  return { rows: withAsk, moreFeedback: Math.max(0, fb.length - FEEDBACK_MAX) }
 }
 
 /**

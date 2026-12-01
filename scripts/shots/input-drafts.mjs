@@ -436,6 +436,159 @@ try {
     await page.goto(new URL(`#/agent/${id}`, base).href)
     assert.equal(await (await open()).inputValue(), '버튼을 왼쪽으로', 'The mockup instruction draft was lost after visiting another screen')
   })
+  // 작업 현황에서 하위 대화의 허락에 바로 답하기 (12/1): 줄 아래 카드의 답은 그 대화의 카드와 같은 길(그 대화의 /answer, 그 물음 id)로 가고,
+  // 카드가 그려지며 초점을 가져가지 않아 누르지 않은 키(Enter · 1)로는 답이 가지 않는다.
+  // 예제 대화(허락 카드에서 멈춘 것)를 중앙의 하위 대화인 것처럼 작업 현황에 올린다: 중앙 상태와 대화 응답만 바꾸고, view를 고친 뒤 서버 알림을 흉내 내 다시 받게 한다
+  async function boardPage(page) {
+    const central = (await (await api.post('/api/agent-central/messages', { data: { text: '작업 현황 사례' } })).json()).chat.id
+    await eventually(async () => (await (await api.get(`/api/agent-chats/${central}`)).json()).chat.state === 'idle', 'The sandbox central conversation did not finish')
+    const made = /** @type {string[]} */ ([])
+    const kidOf = async () => {
+      const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '켐페 확인 계산을 차수 7까지 돌려 줘', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
+      made.push(id)
+      let ask = ''
+      await eventually(async () => { ask = (await (await api.get(`/api/agent-chats/${id}`)).json()).chat.items.find((x) => x.kind === 'ask' && !x.answer)?.id ?? ''; return !!ask }, 'The sandbox conversation did not ask')
+      return { id, ask }
+    }
+    /** kids = 작업 현황에 올릴 하위 대화, rename = 그 대화의 물음 id를 바꿔 보이기, summary = 물은 명령 바꿔 보이기, own = 중앙 자신의 답할 카드 */
+    const view = { kids: /** @type {{ id: string, ask: string, title: string }[]} */ ([]), rename: /** @type {Record<string, string>} */ ({}), summary: /** @type {Record<string, string>} */ ({}), own: /** @type {object | null} */ (null) }
+    const askOf = (k) => view.rename[k.id] ?? k.ask
+    await page.addInitScript(() => {
+      const Native = window.WebSocket
+      window.WebSocket = class extends Native {
+        constructor(...args) { super(.../** @type {[string]} */ (args)); /** @type {any} */ (window).__events = this }
+      }
+    })
+    await page.route(`${base.origin}/api/agent-central`, async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      const res = await route.fetch()
+      const body = await res.json()
+      const kids = view.kids.map((k) => ({ id: k.id, rid, title: k.title, state: 'waiting', wait: 'ask', ask: { id: askOf(k), critical: '외부로 내보내기' }, archived: false, updated: new Date().toISOString() }))
+      return route.fulfill({ response: res, json: { ...body, kids: [...body.kids, ...kids] } })
+    })
+    await page.route(new RegExp(`/api/agent-chats/[^/]+$`), async (route) => {
+      const id = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop() ?? '')
+      const k = view.kids.find((x) => x.id === id)
+      if (route.request().method() !== 'GET' || (!k && !(id === central && view.own))) return route.fallback()
+      const res = await route.fetch()
+      const body = await res.json()
+      const items = k
+        ? body.chat.items.map((x) => (x.kind === 'ask' && x.id === k.ask ? { ...x, id: askOf(k), ...(view.summary[k.id] && { summary: view.summary[k.id] }) } : x))
+        : [...body.chat.items, view.own]
+      return route.fulfill({ response: res, json: { ...body, chat: { ...body.chat, ...(!k && { state: 'waiting', wait: 'ask' }), items } } })
+    })
+    /** 서버의 대화 알림: 화면이 작업 현황과 그 대화를 다시 받는다 */
+    const notify = (id) => page.evaluate(([r, i]) => /** @type {any} */ (window).__events.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: 'agent-chat', research: r, id: i }) })), [rid, id])
+    const toBody = () => page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur() })
+    const active = () => page.evaluate(() => (document.activeElement === document.body ? 'body' : document.activeElement?.closest('[data-ui="작업 현황 허락 답하기"]') ? 'board-card' : document.activeElement?.tagName ?? ''))
+    /** 허락 카드에서 멈춘 예제 대화를 멈춰 둔다: 기다리는 대화가 쌓이면 뒤 사례의 대화가 줄을 서서 묻지 못한다 */
+    const cleanup = async () => { for (const id of made) await api.post(`/api/agent-chats/${id}/stop`, { data: {} }) }
+    return { central, kidOf, view, notify, toBody, active, cleanup }
+  }
+  await caseOf('central-board-answers-kid-permission', async (page) => {
+    const b = await boardPage(page)
+    try {
+    const [k1, k2] = [{ ...(await b.kidOf()), title: '켐페 확인 계산' }, { ...(await b.kidOf()), title: '둘째 확인 계산' }]
+    const sent = await catchWrites(page)
+    const answers = () => sent.filter((w) => w.path.endsWith('/answer'))
+    await page.goto(new URL(`#/agent/${b.central}`, base).href)
+    const pane = page.locator('[data-ui="작업 현황 칸 버튼"]')
+    if (await pane.getAttribute('aria-pressed') !== 'true') await pane.click()
+    await page.locator('[data-ui="작업 현황"]').first().waitFor()
+    const cards = page.locator('[data-ui="작업 현황 허락 답하기"]')
+    const keys = async (...ks) => { for (const k of ks) await page.keyboard.press(k); await delay(200) }
+    // 1) 초점이 어디에도 없을 때(body) 카드가 뜬다: 허락 카드는 이때 첫 답에 초점을 주려 한다. 그 초점을 거두는 길을 시험한다
+    await b.toBody()
+    assert.equal(await b.active(), 'body', 'The test did not start with the focus on body')
+    b.view.kids = [k1]
+    await b.notify(b.central)
+    await eventually(async () => await cards.count() === 1, 'The board did not show the permission card')
+    await delay(200)
+    assert.equal(await b.active(), 'body', 'The board card took the keyboard focus when it appeared')
+    await keys('Enter', '1')
+    assert.equal(answers().length, 0, 'A key the user did not aim at the card answered the permission')
+    // 2) 입력란에 치는 중에 둘째 줄의 카드가 늦게 뜬다: Enter는 답이 되지 않고 글자는 입력란에 남는다
+    const box = page.locator('[data-ui="에이전트 입력란"] textarea').first()
+    await box.click()
+    await page.keyboard.type('적는 중')
+    b.view.kids = [k1, k2]
+    await b.notify(b.central)
+    await eventually(async () => await cards.count() === 2, 'The second row did not show its card')
+    await delay(200)
+    await keys('Enter')
+    assert.equal(answers().length, 0, 'Enter typed in the input answered a permission that appeared meanwhile')
+    assert.match(await box.inputValue(), /^적는 중/, 'The text typed in the input was lost when a card appeared')
+    await box.fill('')
+    // 3) 허락 줄 둘: 초점이 body여도 키로는 어느 쪽에도 답이 가지 않고, 누른 카드의 답은 그 대화 · 그 물음으로만 간다
+    await b.toBody()
+    await keys('Enter', '1', '2')
+    assert.equal(answers().length, 0, 'A key answered one of two permission cards nobody clicked')
+    await cards.nth(await cards.nth(0).evaluate((el, title) => !!el.closest('[data-ui="작업 현황 줄"]')?.textContent?.includes(title), k2.title) ? 0 : 1).locator('[data-ui="허락 버튼"]').click()
+    await eventually(() => answers().length === 1, 'Allowing on the second row did not send an answer')
+    assert.deepEqual(answers()[0], { path: `/api/agent-chats/${k2.id}/answer`, body: { ask: k2.ask, answer: 'allow' } })
+    // 4) 같은 줄에서 물음이 다른 것으로 바뀌어 카드가 다시 그려진다: 다시 그려질 때도 초점을 가져가지 않고, 답은 새 물음 id로 간다
+    b.view.kids = [k1]
+    b.view.rename[k1.id] = 'renamed-ask'
+    await b.toBody()
+    await b.notify(k1.id)
+    await b.notify(b.central)
+    await eventually(async () => await cards.count() === 1, 'The board did not settle on the re-asked card')
+    await delay(400)
+    assert.equal(await b.active(), 'body', 'The re-drawn board card took the keyboard focus')
+    await keys('Enter', '1')
+    assert.equal(answers().length, 1, 'A key answered the re-asked permission')
+    await cards.locator('[data-ui="다르게 말하기"]').click()
+    await cards.locator('.ac-say-box textarea').fill('푸시는 내일')
+    await cards.locator('[data-ui="다르게 말하기 보내기"]').click()
+    await eventually(() => answers().length === 2, 'Declining on the board did not send an answer')
+    assert.deepEqual(answers()[1], { path: `/api/agent-chats/${k1.id}/answer`, body: { ask: 'renamed-ask', answer: 'deny', note: '푸시는 내일' } })
+    // 5) 중앙 자신의 답할 카드와 함께: 입력란 위 카드는 제 초점을 갖지만(그 대화의 카드), 줄 아래 카드는 갖지 않는다. 키로 가는 답은 하위 대화로 가지 않는다
+    b.view.own = { kind: 'ask', at: new Date().toISOString(), id: 'central-own', tool: 'Bash', summary: 'ls', does: 'run' }
+    await b.toBody()
+    await b.notify(b.central)
+    await page.locator('[data-ui="답할 카드"]').waitFor()
+    await delay(300)
+    assert.notEqual(await b.active(), 'board-card', 'The board card holds the focus next to Central\'s own card')
+    const before = answers().length
+    await keys('1')
+    for (const w of answers().slice(before)) assert.deepEqual([w.path, w.body.ask], [`/api/agent-chats/${b.central}/answer`, 'central-own'], 'A key meant for Central\'s own card answered a sub-conversation')
+    // 줄 제목을 누르면 전처럼 그 대화로 간다
+    await page.locator('[data-ui="작업 현황 줄 열기"]').filter({ hasText: k1.title }).click()
+    await eventually(() => page.url().includes(`#/agent/${encodeURIComponent(k1.id)}`) || page.url().includes(`#/agent/${k1.id}`), 'The row title did not open the conversation')
+    } finally { await b.cleanup() }
+  })
+  // 작업 현황이 팝오버로 뜰 때(좁은 폭 · 칸을 닫음): 「아니요」 할 말을 적는 중에는 바깥을 눌러도 닫히지 않아 적던 글이 남고, 긴 명령은 카드 안에서 줄을 바꾼다
+  await caseOf('central-board-popover-keeps-decline-note', async (page) => {
+    await page.setViewportSize({ width: 800, height: 760 })
+    const b = await boardPage(page)
+    try {
+    const k1 = { ...(await b.kidOf()), title: '켐페 확인 계산' }
+    b.view.kids = [k1]
+    b.view.summary[k1.id] = 'git push --set-upstream origin claude/kempe-note-section-2-recoloring-argument-with-a-long-branch-name && gh pr create --fill --draft'
+    await catchWrites(page)
+    await page.goto(new URL(`#/agent/${b.central}`, base).href)
+    await page.locator('[data-ui="작업 현황 버튼"]').filter({ visible: true }).first().click()
+    const pop = page.locator('[data-ui="작업 현황 팝오버"]')
+    const card = pop.locator('[data-ui="작업 현황 허락 답하기"]')
+    await card.waitFor()
+    assert.equal(await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true, 'The long command overflows the card in the popover')
+    assert.equal(await pop.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true, 'The card overflows the popover sideways')
+    // 팝오버 바깥 누르기 (다른 단추를 건드리지 않게 문서에 바로 보낸다)
+    const outside = () => page.evaluate(() => { document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })) })
+    await card.locator('[data-ui="다르게 말하기"]').click()
+    const note = card.locator('.ac-say-box textarea')
+    await note.fill('푸시는 내일 아침에')
+    await page.screenshot({ path: `${out}/central-board-popover.png` })
+    await outside()
+    await delay(200)
+    assert.equal(await pop.count(), 1, 'Clicking outside closed the popover over a typed decline note')
+    assert.equal(await note.inputValue(), '푸시는 내일 아침에', 'The decline note was lost when clicking outside')
+    // 적던 글을 비우면 전처럼 바깥을 눌러 닫는다
+    await note.fill('')
+    await outside()
+    await eventually(async () => await pop.count() === 0, 'The popover no longer closes on an outside click')
+    } finally { await b.cleanup() }
+  })
   await caseOf('ask-say-box-sends-after-korean-composition', async (page) => {
     const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '켐페 확인 계산을 차수 7까지 돌려 줘', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
     await eventually(async () => (await (await api.get(`/api/agent-chats/${id}`)).json()).chat.items.some((x) => x.kind === 'ask' && !x.answer), 'The sandbox conversation did not ask')
