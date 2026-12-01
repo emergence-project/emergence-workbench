@@ -178,7 +178,7 @@ export function TaskFlowFigure() {
       ]} />
       <div className="about-verdicts">
         <span>{Icon.approve}<b>{t('승인', 'Approve')}</b><span className="muted">→ <StatusDot s="solved" label /></span></span>
-        <span>{Icon.sendBack}<b>{t('반려', 'Revise')}</b><span className="muted">{t('고칠 것 한 줄', 'one line on what to fix')} → <StatusDot s="in-progress" label /></span></span>
+        <span>{Icon.comment}<b>{t('의견 보내기', 'Send comment')}</b><span className="muted">{t('고칠 것 한 줄', 'one line on what to fix')} → <StatusDot s="in-progress" label /></span></span>
         <span>{Icon.more}<b>{t('멈춤으로 두기 · 폐기', 'Leave as blocked · Drop')}</b><span className="muted">→ <StatusDot s="blocked" label /> · <StatusDot s="stopped" label /></span></span>
       </div>
       <figcaption className="muted">{t('주황 단계가 사용자 차례입니다. 승인은 사용자만 하고, 판단에 쓴 시간은 일지에 남습니다. 규칙:', 'Orange steps are your turn. Only you approve, and the time spent deciding is kept in the journal. Rules:')} {c('docs/agent-delegated-work.md')}</figcaption>

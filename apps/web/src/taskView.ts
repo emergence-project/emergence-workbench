@@ -103,7 +103,7 @@ export function taskLine(t: Task): string {
     case 'proposed': return tr('종결 조건 승인 대기', 'Awaiting criteria approval')
     case 'result': return t.endCheck === 'pass' ? tr('종결 조건 통과', 'Criteria met') : t.endCheck === 'fail' ? tr('종결 조건 미달', 'Criteria not met') : tr('결과 도착', 'Result in')
     case 'working':
-      if (last?.verdict === 'send-back' && !(t.checkpointAt && last.at && t.checkpointAt > last.at)) return `${tr('반려', 'Revise')}: ${last.note ?? ''}`
+      if (last?.verdict === 'send-back' && !(t.checkpointAt && last.at && t.checkpointAt > last.at)) return `${tr('보낸 의견', 'Your comment')}: ${last.note ?? ''}`
       // 지금 상태 한 줄 (10/30): 에이전트가 고비마다 덮어쓴다
       if (t.checkpoint) return `${tr('지금', 'Now')}: ${t.checkpoint}`
       return t.endCondition ? `${tr('종결', 'Done when')}: ${t.endCondition}` : tr('종결 조건 제안을 기다림', 'Waiting for proposed criteria')
@@ -151,11 +151,11 @@ export function endCheckOf(t: Pick<Task, 'endCheck'>): { text: string; tone: 'ok
     : { text: tr('종결 조건 모름', 'Criteria unknown'), tone: 'bad' }
 }
 
-/** 지시 카드의 「지금」 (11/30 안 A): 진행 · 멈춤인 일에서 에이전트가 덮어쓴 지금 상태 한 줄, 또는 그 뒤로 새 소식이 없는 반려의 말. 없으면 null */
+/** 지시 카드의 「지금」 (11/30 안 A): 진행 · 멈춤인 일에서 에이전트가 덮어쓴 지금 상태 한 줄, 또는 그 뒤로 새 소식이 없는 보낸 의견(값 send-back, 12/1 전 화면 이름 「반려」). 없으면 null */
 export function taskNow(t: Task): string | null {
   if (t.state !== 'working' && t.state !== 'paused') return null
   const last = t.judged.at(-1)
-  if (t.state === 'working' && last?.verdict === 'send-back' && !(t.checkpointAt && last.at && t.checkpointAt > last.at)) return `${tr('반려', 'Revise')}: ${last.note ?? ''}`
+  if (t.state === 'working' && last?.verdict === 'send-back' && !(t.checkpointAt && last.at && t.checkpointAt > last.at)) return `${tr('보낸 의견', 'Your comment')}: ${last.note ?? ''}`
   return t.checkpoint ?? null
 }
 
