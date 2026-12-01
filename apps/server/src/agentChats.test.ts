@@ -648,6 +648,8 @@ describe('대화 API', () => {
     expect((await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: 'nope', text: 'x' } })).statusCode).toBe(404)
     expect((await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid, text: 'x', scope: { kind: 'topic' } } })).statusCode).toBe(400)
     expect((await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid, text: 'x', scope: { kind: 'note', target: '../x' } } })).statusCode).toBe(400)
+    // 이 컴퓨터에 없는 계정을 고르면 조용히 바꾸지 않고 거절한다 (12/1)
+    expect((await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid, text: 'x', account: 'a0f0f0f' } })).statusCode).toBe(404)
   })
 })
 

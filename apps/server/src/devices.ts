@@ -57,7 +57,9 @@ export const devicePath = (machine: string) => `_settings/${machine}/device.yaml
 /** 시각만 바뀌었으면 이만큼 지나야 다시 쓴다 (맞추기마다 커밋이 생기지 않게. 맞추기는 1시간마다) */
 const REFRESH_MS = 50 * 60_000
 /** 백업 사본에 기기 정보를 쓴다. 바뀐 것이 있거나 마지막 시각이 오래됐을 때만 쓰고 true */
-export function writeDevice(dir: string, rec: DeviceRecord, now = new Date()): boolean {
+export function writeDevice(dir: string, full: DeviceRecord, now = new Date()): boolean {
+  // 한도는 서버에 보내는 알림에만 (12/1): 개인 저장소에 적으면 한도가 바뀔 때마다 커밋이 생긴다
+  const rec: DeviceRecord = { ...full, accounts: full.accounts.map(({ limits: _l, ...a }) => a) }
   const file = path.join(dir, devicePath(rec.name))
   const old = parseDevice(file)
   if (old) {
