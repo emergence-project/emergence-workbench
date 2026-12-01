@@ -6,7 +6,7 @@ import * as C from '@rw/core/contract/devices'
 import { SHARED_CONTRACT, contractOf } from '@rw/core/contract/sharedVersion'
 import { knownOnly, parseBody, replies } from '../contract.js'
 import { machineName } from '../backup.js'
-import { logoutDevice, otherDevices, removeDeviceAccounts, setDeviceAccounts, setDeviceLogout, thisDevice } from '../devices.js'
+import { deviceAdded, logoutDevice, otherDevices, removeDeviceAccountNow, removeDeviceAccounts, setDeviceAccounts, setDeviceLogout, thisDevice } from '../devices.js'
 import { BEAT_MS, DEVICE_KEY_HEADER, beatFromOther, deviceKeyOk, hubOf, markLogout, markRemove, markUpdate, mergeDevices, readServerConfig, replyFromServer, writeServerConfig, type ServerConfig } from '../deviceServer.js'
 import { deviceBuild } from '../deviceBuild.js'
 import { t } from '../i18n.js'
@@ -165,9 +165,9 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     const got = C.DeviceAccountRef.safeParse({ kind: req.params.kind, id: req.params.id })
     if (!got.success) throw new WorkbenchError(400, t('뺄 수 있는 계정은 앱으로 더한 Claude · Codex 계정입니다', 'Only Claude and Codex accounts added in the app can be removed'))
     const ref = got.data, name = req.params.name
-    if (opts.sandbox) { if (name !== 'studio') sampleRemoving.set(name, [...(sampleRemoving.get(name) ?? []).filter((r) => r.id !== ref.id), ref]); return view() }
+    if (opts.sandbox) { if (name !== 'studio') sampleRemoving.set(name, [...(sampleRemoving.get(name) ?? []).filter((r) => !(r.kind === ref.kind && r.id === ref.id)), ref]); return view() }
     const me = machineName()
-    if (name === me) { removeDeviceAccounts([ref]); return view() }
+    if (name === me) { removeNow(ref); return view() }
     const cfg = config()
     if (!cfg) throw new WorkbenchError(409, t('서버로 정한 컴퓨터가 없습니다. 먼저 한 컴퓨터를 서버로 정해 주세요', 'No computer is set as the server yet'))
     if (cfg.machine === me) hub.requestRemove(name, ref)
@@ -187,6 +187,11 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     else { await callServer(cfg, '/api/devices/remote-logout-cancel', { name }, t('서버 컴퓨터의 앱이 옛 버전이라 취소하지 못했습니다. 서버 컴퓨터의 앱을 업데이트한 뒤 다시 눌러 주세요', 'The app on the server computer is too old to cancel this. Update the app there, then try again')); if (reach) reach = { ...reach, devices: markLogout(reach.devices, name, false) } }
     return view()
   })
+
+  /** 이 컴퓨터의 계정을 바로 뺀다: 실패는 그대로 알리고 (성공으로 보이지 않게, 12/2 검토), 없는 계정은 404 */
+  const removeNow = (ref: C.DeviceAccountRef) => {
+    if (!removeDeviceAccountNow(ref)) throw new WorkbenchError(404, t('그 기기에 그 계정이 없습니다. 이미 빠졌을 수 있습니다', 'That account is not on that device. It may already be removed'))
+  }
 
   // ── 서버 쪽: 다른 컴퓨터가 열쇠를 붙여 부르는 곳 ──
   const checkKey = (req: FastifyRequest): void => {
@@ -223,7 +228,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   app.post('/api/devices/remote-remove', replies(C.DeviceOk), async (req): Promise<C.DeviceOk> => {
     checkKey(req)
     const { name, ...ref } = parseBody(C.DeviceRemoveBody, knownOnly(C.DeviceRemoveBody, req.body))
-    if (name === machineName()) removeDeviceAccounts([ref])
+    if (name === machineName()) removeNow(ref)
     else hub.requestRemove(name, ref)
     return { ok: true }
   })
@@ -259,7 +264,8 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
           // 피드백 돕기 (11/23 안 A): 켜 두었으면 자리 · 도는 수를 함께 알리고, 서버가 맡긴 피드백을 답으로 받아 이 맥에서 시작한다
           const helper = ctx.feedbackHelp?.info()
           const waiting = waitingNow()
-          const res = replyFromServer(await callServer(cfg, '/api/devices/beat', { ...deviceForBackup(ctx), ...(helper && { helper }), contract: SHARED_CONTRACT, ...(waiting && { waiting }) }))
+          const added = deviceAdded()
+          const res = replyFromServer(await callServer(cfg, '/api/devices/beat', { ...deviceForBackup(ctx), ...(helper && { helper }), contract: SHARED_CONTRACT, ...(waiting && { waiting }), ...(added && { added }) }))
           reach = { at: new Date().toISOString(), devices: res.devices }
           // 서버의 계약 번호 (없으면 번호가 생기기 전의 앱 = 1): 다르면 이 컴퓨터는 서버의 상태를 읽기만 한다 (routes/chatPlace.ts)
           ctx.serverContract = contractOf(res.contract)

@@ -46,7 +46,7 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
   // 기기 로그아웃: 더한 계정을 뺀다 (기본 계정은 이 컴퓨터의 Claude Code · Codex 로그인이라 둔다)
   if (!sample) setDeviceLogout(accounts.kind, () => { for (const a of accounts.state().accounts) if (a.id !== C.DEFAULT_ACCOUNT) accounts.remove(a.id); chats?.sync() })
   // 다른 기기에서 건 계정 빼기 (12/2): 그 계정만. 없는 계정 · 기본 로그인은 그대로
-  if (!sample) setDeviceRemove(accounts.kind, (id) => { if (id !== C.DEFAULT_ACCOUNT && accounts.state().accounts.some((a) => a.id === id)) { accounts.remove(id); chats?.sync() } })
+  if (!sample) setDeviceRemove(accounts.kind, { ids: () => accounts.state().accounts.map((a) => a.id).filter((id) => id !== C.DEFAULT_ACCOUNT), remove: (id) => { accounts.remove(id); chats?.sync() } })
   const base = accounts.kind === 'codex' ? '/api/codex-accounts' : '/api/claude-accounts'
   /** 서버의 목록을 읽을 곳 (없으면 이 컴퓨터의 목록) */
   const remoteFor = (req: FastifyRequest): ServerConfig | null =>

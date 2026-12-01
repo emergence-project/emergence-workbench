@@ -44,6 +44,11 @@ export const DeviceBeat = DeviceRecord.extend({
   /** 함께 쓰는 상태의 계약 번호 (contract/sharedVersion.ts, 11/29). 이 칸이 없는 알림은 그 전 버전의 앱이다 */
   contract: z.number().int().min(1).max(9999).optional(),
   waiting: DeviceWaiting.optional(),
+  /**
+   * 앱으로 더한 Claude · Codex 계정 전부 (로그인이 풀린 것도, 12/2 검토): 서버가 걸어 둔 계정 빼기가 끝났는지 이것으로 본다.
+   * accounts에는 로그인한 계정만 있어, 로그인이 풀린 계정을 빠진 것으로 잘못 보지 않게. 이 칸이 없는 알림(옛 버전 · 읽지 못함)으로는 끝났다고 보지 않는다
+   */
+  added: z.array(DeviceAccountRef).max(60).optional(),
 }).strict()
 /** 앱 버전을 읽는 말로 (서버 deviceBuild.ts): 마지막 업데이트 번호 · 시각, 이 컴퓨터보다 몇 개 뒤 · 앞 */
 export const DeviceBuild = z.object({ pr: z.number().int().optional(), at: z.string().max(40), behind: z.number().int(), ahead: z.number().int() }).strict()

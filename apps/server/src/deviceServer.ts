@@ -9,6 +9,8 @@ import * as C from '@rw/core/contract/devices'
 import type { Device, DeviceBeat, DeviceBeatReply } from '@rw/core/contract/devices'
 import { knownOnly } from './contract.js'
 import { writeAtomic } from './fsutil.js'
+import { t } from './i18n.js'
+import { WorkbenchError } from './workbench.js'
 
 export interface ServerConfig { machine: string; label?: string; url: string; secret: string; at: string }
 export const SERVER_FILE = '_settings/server.yaml'
@@ -116,7 +118,8 @@ export class DeviceHub {
     try { writeAtomic(this.file, `${JSON.stringify(Object.fromEntries(this.logouts), null, 2)}\n`) } catch { /* 쓰지 못해도 켜져 있는 동안은 메모리의 것으로 전한다 */ }
   }
   beat(beat: DeviceBeat, now = Date.now()): { logout: boolean; feedback: string[]; drop: string[]; update: boolean; remove: C.DeviceAccountRef[] } {
-    const { helper, ...rec } = beat
+    // added는 빼기가 끝났는지 볼 때만 쓰고 기기 줄에는 싣지 않는다
+    const { helper, added: _added, ...rec } = beat
     const was = this.helpers.get(rec.name)
     let feedback: string[] = []
     if (helper) {
@@ -141,16 +144,17 @@ export class DeviceHub {
     const logout = !!held && !done
     const drop = [...(this.drops.get(rec.name) ?? [])]
     this.drops.delete(rec.name)
-    return { logout, feedback, drop, update: this.updateFor(rec.name, now), remove: this.removeFor(rec.name, rec.accounts) }
+    return { logout, feedback, drop, update: this.updateFor(rec.name, now), remove: this.removeFor(rec.name, beat.added) }
   }
   /**
    * 이 알림의 답에 실을 계정 빼기 (12/2). 로그아웃과 같은 방식: 한 번 보낸 뒤의 알림에 그 계정이 없으면 전해진 것이라 지우고, 그대로면 다시 보낸다 (빼기는 여러 번 받아도 같다).
-   * 계정은 kind와 id로 가린다. 화면은 id를 알린 계정(이 기능을 아는 버전)에만 빼기를 보인다
+   * 계정은 kind와 id로 가리고, 빠졌는지는 그 기기가 알린 「더한 계정 전부」(added)로 본다: 로그인한 계정만 실리는 accounts로 보면 로그인이 풀린 계정을 빠진 것으로 잘못 본다 (12/2 검토).
+   * added가 없는 알림(옛 버전 · 읽지 못함)으로는 끝났다고 보지 않고 다시 보낸다. 화면은 id를 알린 계정(이 기능을 아는 버전)에만 빼기를 보인다
    */
-  private removeFor(name: string, accounts: DeviceBeat['accounts']): C.DeviceAccountRef[] {
+  private removeFor(name: string, added: C.DeviceAccountRef[] | undefined): C.DeviceAccountRef[] {
     const held = this.removals.get(name)
     if (!held) return []
-    const there = (r: HeldRemove) => accounts.some((a) => a.kind === r.kind && a.id === r.id)
+    const there = (r: HeldRemove) => !added || added.some((a) => a.kind === r.kind && a.id === r.id)
     const left = held.filter((r) => !r.sent || there(r))
     const changed = left.length !== held.length || left.some((r) => !r.sent)
     for (const r of left) r.sent = true
@@ -162,6 +166,8 @@ export class DeviceHub {
   /** 다른 컴퓨터의 계정 하나를 빼도록 걸어 둔다: 그 컴퓨터가 다음에 알릴 때 답으로 받아 뺀다 (꺼져 있으면 켜진 뒤). 같은 계정을 두 번 걸어도 하나 */
   requestRemove(name: string, ref: C.DeviceAccountRef, now = Date.now()): void {
     const held = (this.removals.get(name) ?? []).filter((r) => !(r.kind === ref.kind && r.id === ref.id))
+    // 답의 remove는 30개까지 (계약): 넘게 걸면 그 기기가 답 전체를 읽지 못한다
+    if (held.length >= 30) throw new WorkbenchError(409, t('그 기기에 걸어 둔 계정 빼기가 너무 많습니다. 그 기기가 알릴 때까지 기다려 주세요', 'Too many account removals are queued for that device. Wait until it checks in'))
     this.removals.set(name, [...held, { ...ref, at: new Date(now).toISOString() }])
     this.saveRemovals()
   }
