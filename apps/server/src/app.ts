@@ -26,6 +26,7 @@ import { registerSettings } from './routes/settings.js'
 import { registerAppFolders } from './routes/appFolders.js'
 import { registerAppVersion } from './routes/appVersion.js'
 import { registerCentralRepos } from './routes/centralRepos.js'
+import { registerCentralTidy } from './routes/centralTidy.js'
 import { registerSetup } from './routes/setup.js'
 import { noteAgentCall } from './agentSeen.js'
 import { registerFeedback } from './routes/feedback.js'
@@ -409,6 +410,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerAppFolders(app, ctx)
   registerAppVersion(app, ctx)
   registerCentralRepos(app, ctx)
+  registerCentralTidy(app, ctx)
   registerSetup(app, ctx)
   registerCommonRules(app, ctx)
   registerFeedback(app, ctx)

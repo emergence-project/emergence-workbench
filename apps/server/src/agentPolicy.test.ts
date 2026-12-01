@@ -14,9 +14,13 @@ describe('중앙 대화의 명령', () => {
     const v = bash('cat ~/.ssh/config')
     expect(v.kind === 'ask' && v.once).toBe(true)
   })
-  it('git · gh 커밋 · 푸시 · PR · squash 합치기는 묻지 않는다 (11/19)', () => {
-    for (const c of ['git add -A && git commit -m x', 'git push -u origin fix', 'gh pr create --title t --body b', 'gh pr merge 3 --squash']) expect(bash(c).kind, c).toBe('allow')
-    // main에 바로 올리기와 PR 코멘트는 허락 카드로 (11/20)
+  it('git · gh 커밋 · 푸시 · PR · 합치기는 묻는다 (12/1 「중앙은 읽고 나누고 전하기만」: 11/19의 묻지 않기를 뺐다). 받기(fetch)는 묻지 않는다', () => {
+    for (const c of ['git add -A && git commit -m x', 'git push -u origin fix', 'gh pr create --title t --body b', 'gh pr merge 3 --squash', 'git -C /other push origin fix']) {
+      const v = bash(c)
+      expect(v.kind === 'ask' && v.bypass, c).toBe(c)
+    }
+    expect(bash('git fetch origin').kind).toBe('allow')
+    // main에 바로 올리기와 PR 코멘트는 전처럼 허락 카드로 (11/20)
     for (const c of ['git push origin HEAD:main', 'git push origin main', 'git push', 'gh pr comment 3 --body ok']) expect(bash(c).kind, c).toBe('ask')
   })
   it('목록에 없는 명령은 막지 않고 명령 · 까닭 · 폴더를 보이며 묻는다 (11/20 우회)', () => {
@@ -59,7 +63,10 @@ describe('중앙 대화의 명령', () => {
     const v = judge(ctx, 'Write', { file_path: '/w/app/a.ts', content: 'x' })
     expect(v.kind === 'deny' && v.message).toContain('chat_open')
     expect(v.kind === 'deny' && v.message).toContain('git log/status/diff')
-    expect(v.kind === 'deny' && v.message).toContain('--squash')
+    // 정리 도구와 하위 대화를 가리킨다 (12/1: 셸의 git 쓰기는 안내에서도 뺐다)
+    expect(v.kind === 'deny' && v.message).toContain('repos_tidy')
+    expect(v.kind === 'deny' && v.message).toContain('repos_pull')
+    expect(v.kind === 'deny' && v.message).not.toContain('Git and gh changes also run directly')
   })
 })
 

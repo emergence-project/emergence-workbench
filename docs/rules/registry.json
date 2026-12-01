@@ -726,6 +726,21 @@
       "note": "12/1 합침(#892). 다시 볼 때 `sed -n 줄,줄p 파일` 꼴만 허락하는 규칙을 더 넣을지 정한다. 판정 코드 자체의 규칙은 command-permission 줄"
     },
     {
+      "id": "central-no-git-writes",
+      "rule": "중앙 대화의 셸에서 git · gh 쓰기(커밋 · 브랜치 · 푸시 · PR · 합치기)는 묻는다. 합쳐진 작업 사본 치우기와 main 받기는 서버가 확인하고 대신 하는 정리 도구(repos_tidy · repos_pull)로 한다",
+      "where": "apps/server/src/agentPolicy.ts · packages/core/src/chat-readonly.ts · apps/server/src/centralTidy.ts (중앙 대화)",
+      "kind": "process",
+      "audience": "uses",
+      "enforce": "code",
+      "since": "2026-12-01",
+      "why": "12/1 사용자 결정 「중앙은 읽고 나누고 전하기만」: 중앙은 읽기 명령은 묻는데 `git -C <다른 저장소> commit · push`는 어느 저장소에서든 묻지 않고 돌렸다 (11/19 「중앙은 깃 편집 권한」을 바꿈)",
+      "measure": null,
+      "gauge": "중앙의 git · gh 쓰기 허락 카드 수와 정리 도구가 지우지 않고 돌려준 까닭의 종류 (12/1 조사와 같은 방법으로)",
+      "review": "2026-12-15",
+      "verdict": "watch",
+      "note": "막지 않고 묻는다(드문 일이고, 하위 대화를 열 수 없을 때의 길 하나를 남김). 정리 도구는 따로 둔 작업 폴더에만 쓴다: 작업 폴더를 두지 않은 컴퓨터에서는 아무것도 하지 않는다. 판정 코드 자체의 규칙은 command-permission 줄"
+    },
+    {
       "id": "central-os-isolation",
       "rule": "중앙 대화도 OS 격리 안에서 돌릴지",
       "where": "설계만 (아직 만들지 않음)",

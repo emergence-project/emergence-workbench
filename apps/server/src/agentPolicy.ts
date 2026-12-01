@@ -160,8 +160,10 @@ export const APP_OWNED = /\bgit(?:\s+(?:-[Cc]\s+\S+|-(?![Cc](?:\s|$))-?[A-Za-z0-
 /**
  * 중앙 대화 (11/16 "중앙 에이전트"): 읽기와 하위 대화 열기 · 보내기 · 닫기만. 고치기 · 명령 · 기록 쓰기는 막고,
  * 하위 대화(chat_open)에 맡기라고 돌려준다. 상태만 보는 명령(11/18, stateOnlyCommand)은 묻지 않고 돌리고,
- * 비밀이 든 곳을 보면 한 번 묻는다. git · gh로 커밋 · 브랜치 · 푸시 · PR 만들기 · squash 합치기(11/19 "중앙은 깃 편집 권한")도
- * 묻지 않는다. 강제 푸시 · reset --hard · main 지우기 같은 되돌리기 어려운 것과, 도는 앱의 폴더(앱 폴더)의 작업 트리 · 체크아웃한 가지를
+ * 비밀이 든 곳을 보면 한 번 묻는다. git fetch 도 묻지 않는다. git · gh로 커밋 · 브랜치 · 푸시 · PR 만들기 · 합치기는 11/19 "중앙은 깃 편집 권한"으로
+ * 묻지 않았으나 12/1 사용자 결정 「중앙은 읽고 나누고 전하기만」으로 뺐다(`git -C <다른 저장소> push` 가 묻지 않고 돌았다): 이제 다른 모르는 명령처럼 묻는다(우회).
+ * 막지 않고 묻는 까닭: 드문 일이고, 하위 대화를 열 수 없을 때 사용자가 보고 허락하는 길 하나는 남긴다. 합쳐진 작업 사본 치우기 · main 받기는
+ * 서버가 확인하고 하는 정리 도구(repos_tidy · repos_pull, centralTidy.ts)로, 고칠 일은 하위 대화로 한다. 강제 푸시 · reset --hard · main 지우기 같은 되돌리기 어려운 것과, 도는 앱의 폴더(앱 폴더)의 작업 트리 · 체크아웃한 가지를
  * 바꾸는 checkout · merge · pull · stash 등(12/1: 중앙이 어느 폴더에 있든, agentAppTree.ts)은 허락으로도 풀지 않는다. 중앙이 띄운 보조 에이전트도 같은 판정을 거친다.
  * 그 밖(웹 등)은 보통 규칙대로. undefined = 보통 규칙으로.
  * 우회 (11/20 "언제나 막기보다 사용자 허락으로 푸는 길"): 목록에 없는 명령은 막지 않고 명령 · 까닭 · 폴더를 보이며 묻는다.
@@ -171,7 +173,7 @@ function judgeCentral(ctx: PolicyCtx, tool: string, input: Record<string, unknow
   const name = tool.startsWith(MCP) ? tool.slice(MCP.length) : ''
   if (tool === 'Bash') {
     const cmd = str(input.command)
-    const seen = stateOnlyCommand(cmd, { gitWrites: true })
+    const seen = stateOnlyCommand(cmd, { fetch: true })
     if (seen === 'ok') return { kind: 'allow' }
     if (seen === 'sensitive') return { kind: 'ask', summary: clip(cmd), key: `Bash:${cmd}`, label: t(`비밀이 든 곳 읽기 · ${clip(cmd, 80)}`, `Read secrets · ${clip(cmd, 80)}`), does: 'read', once: true }
     const never = neverBypass(cmd)
@@ -187,7 +189,7 @@ function judgeCentral(ctx: PolicyCtx, tool: string, input: Record<string, unknow
   if (!writes) return name ? { kind: 'allow' } : undefined
   return {
     kind: 'deny',
-    reason: t('중앙 대화는 파일을 고치거나 명령을 돌리지 않고 하위 대화에 맡깁니다 (상태 보기와 git · gh 커밋 · 푸시 · PR · 합치기는 됩니다)', 'The central conversation does not edit files or run commands; it hands work to a sub-conversation (looking at state and git/gh commit, push, PR and merge are fine)'),
+    reason: t('중앙 대화는 파일을 고치거나 명령을 돌리지 않고 하위 대화에 맡깁니다 (상태 보기와 정리 도구는 됩니다)', 'The central conversation does not edit files or run commands; it hands work to a sub-conversation (looking at state and the tidy tools are fine)'),
     message: centralDenied(MCP),
   }
 }

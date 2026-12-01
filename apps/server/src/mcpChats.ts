@@ -10,6 +10,7 @@ import { registerArchiveTool, registerRoomTools } from './mcpRoom.js'
 import { registerReviewTools } from './mcpReview.js'
 import { mockupAnswerText } from './agentMockupText.js'
 import { allChats, registerCentralReadTools } from './mcpCentralRead.js'
+import { registerCentralTidyTools } from './mcpCentralTidy.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
@@ -222,5 +223,7 @@ export function registerChatTools(server: McpServer, o: {
     registerRoomTools(server, post); registerArchiveTool(server, post); registerReviewTools(server, post)
     // 12/1: 대화 내용 · 저장소 상태를 셸(curl · git 반복문) 없이 읽는다. 중앙에게만 (다른 대화가 다른 프로젝트의 대화를 읽지 않게)
     if (get) registerCentralReadTools(server, get, ro)
+    // 12/1: 합쳐진 작업 사본 치우기 · main 받기는 서버가 확인하고 대신 한다 (중앙의 셸에서는 git 쓰기를 뺐다)
+    registerCentralTidyTools(server, post)
   }
 }

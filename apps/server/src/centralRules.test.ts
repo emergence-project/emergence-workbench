@@ -51,8 +51,9 @@ describe('중앙의 표', () => {
     // 중앙이 깨어나 「묻거나 약속하고 끝남」에 답하는 줄 · 일반 허락 줄 · 화면 줄이 같은 글을 쓴다
     expect(CENTRAL_BRIEF).toContain(`answer from the user's words with chat_send, or leave it to the user. Except ${MOCKUP_GO}.`)
     for (const key of ['answer', 'cards', 'screen']) expect(CENTRAL_RULES.find((r) => r.key === key)!.who.en).toContain(MOCKUP_GO)
-    // 첫 줄의 squash 합치기도 표를 따른다
-    expect(CENTRAL_BRIEF).toContain('squash-merge them (merge only as the table below allows)')
+    // 중앙은 직접 합치지 않는다 (12/1): 첫 줄에 git 쓰기가 없고, 합치기 줄은 하위 대화의 app_merge 만 가리킨다
+    expect(CENTRAL_BRIEF).not.toContain('squash-merge them')
+    expect(CENTRAL_RULES.find((r) => r.key === 'merge')!.who.en).toContain('you do not merge yourself')
   })
 
   it('「새 말이 이긴다」는 크리티컬과 승인 전달 줄에는 듣지 않는다', () => {
