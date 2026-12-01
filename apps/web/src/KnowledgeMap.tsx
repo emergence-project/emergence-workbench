@@ -122,7 +122,7 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
               </div>
             )}
           </div>
-          <div className="kn-map-act" data-ui="지식 지도 툴바">
+          <div className="kn-map-act" data-ui="지식 지도 머리줄 행동">
             <button className="icon-btn kn-zoom-step" data-ui="축소" aria-label={tl('축소', 'Zoom out')} title={tl('축소', 'Zoom out')} disabled={zoom.atMin} onClick={() => graph.current?.zoomOut()}>{Icon.minus}</button>
             <button className="zoom-pct" data-ui="맞추기 비율" title={tl('화면에 맞추기 (100%)', 'Fit to screen (100%)')} onClick={() => graph.current?.fit()}>{zoom.pct}%</button>
             <button className="icon-btn kn-zoom-step" data-ui="확대" aria-label={tl('확대', 'Zoom in')} title={tl('확대', 'Zoom in')} disabled={zoom.atMax} onClick={() => graph.current?.zoomIn()}>{Icon.plus}</button>
