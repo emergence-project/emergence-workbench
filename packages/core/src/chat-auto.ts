@@ -132,8 +132,8 @@ export function leading(all: string[]): { rest: string[]; env: boolean } {
  * 명령이 하는 일. inside(path, raw)는 그 절대 경로가 프로젝트나 등록한 폴더 안인지 (cwd는 프로젝트 폴더, raw = .. 를 풀기 전의 글).
  * 폴더 밖 경로를 건드리면 외부, 모르는 프로그램은 실행으로 본다. slashes: / 가 든 낱말도 본다 (서버가 실제 파일로, 11/27)
  */
-// seen: 줄의 판정은 가장 무거운 하나라, 조각(명령 하나 · 쓰는 돌려보내기 하나)마다 제 일을 따로 알린다 (chat-changes.ts)
-export type Where = { cwd: string; inside(abs: string, raw?: string): boolean; home?: string; slashes?: boolean; exists?(abs: string): boolean; seen?(k: ChatKind): void }
+// seen: 줄의 판정은 가장 무거운 하나라, 조각마다 제 일을 따로 알린다 (chat-changes.ts). part = 쓰는 돌려보내기의 받는 곳, 또는 명령 하나의 [프로그램, …인자]
+export type Where = { cwd: string; inside(abs: string, raw?: string): boolean; home?: string; slashes?: boolean; exists?(abs: string): boolean; seen?(k: ChatKind, part: string | string[]): void }
 
 /** 치환이 겹친 깊이의 한도: 넘으면 따라가지 않고 가장 무겁게 본다 */
 const DEPTH_MAX = 40
@@ -206,7 +206,7 @@ function kindCore(cmd: string, o: Where, depth: number, watch?: VarWatch): ChatK
   for (const seg of segments(sub.flat)) {
     const r = redirects(seg)
     // 쓰기 돌려보내기: > 파일 · 2> 파일 · &> 파일 (2>&1 · >/dev/null은 빼고)
-    for (const target of r.out) if (target !== '/dev/null') { const k = touchesOutside(target, o) ? 'outside' : 'edit'; o.seen?.(k); bump(k) }
+    for (const target of r.out) if (target !== '/dev/null') { const k = touchesOutside(target, o) ? 'outside' : 'edit'; o.seen?.(k, target); bump(k) }
     // 읽어 들이는 돌려보내기도 폴더 밖이면 외부 (cat < /etc/passwd)
     for (const target of r.in) if (touchesOutside(target, o)) bump('outside')
     for (const q of qualifiers(seg)) {
@@ -253,7 +253,8 @@ function wordsKind(all: string[], o: Where, depth: number, outer: number): ChatK
   // 프로그램과 인자는 진짜 글로 본다 (가린 글자를 되돌려서). 경로만 가린 채로: 작은따옴표 안의 $HOME 은 글자다
   // 셸이 펼쳐 만들 수 있는 낱말(중괄호 · 기본값 · 빈 변수)로도 보고, 적힌 그대로도 본다: find . -{delete,print} · cat {/etc/passwd,}
   for (const ew of alternatives(w, depth === 0 && outer === 0)) {
-    // 이 명령 하나의 일 (own): 안에서 감싸 돌리는 명령은 제 일을 따로 알린다
+    // 이 명령 하나의 일 (own): 안에서 감싸 돌리는 명령(under)은 제 일을 따로 알린다
+    let under: ChatKind = 'read'
     const mine: ChatKind[] = []
     const add = (k: ChatKind) => { mine.push(k) }
     // 프로그램과 인자는 진짜 글로 본다 (가린 글자를 되돌려서). 경로만 가린 채로: 작은따옴표 안의 $HOME 은 글자다
@@ -265,7 +266,7 @@ function wordsKind(all: string[], o: Where, depth: number, outer: number): ChatK
     // 낱말로 받은 안의 명령도 같은 길로: find -exec sh -c 'rm …' · xargs env rm · find -exec nice rm (11/25 검토)
     const inner = wrapped(prog, args)
     if (depth > 5 && inner.length) add('run')
-    else for (const x of inner) add(typeof x === 'string' ? commandKind(x, o, outer + 1) : wordsKind(x, o, depth + 1, outer))
+    else for (const x of inner) { const k = typeof x === 'string' ? commandKind(x, o, outer + 1) : wordsKind(x, o, depth + 1, outer); if (WEIGHT[k] > WEIGHT[under]) under = k }
     // 폴더 밖 경로 (읽기라도 폴더 밖이면 외부)
     for (const v of pathWords(ew.slice(1), o.slashes)) if (touchesOutside(v, o)) add('outside')
     // 따옴표 친 빈칸이 든 중괄호도 펼쳐 본다 (11/26): cat {/etc/passwd,"a b"} 는 따옴표를 벗기면 빈칸이 든 낱말이라 펼치지 않았다
@@ -274,11 +275,9 @@ function wordsKind(all: string[], o: Where, depth: number, outer: number): ChatK
       for (const piece of expandBraces([a], true)) { const v = pathPart(piece); if (piece !== a && looksLikePath(v) && touchesOutside(v, o)) add('outside') }
     }
     if (prog === 'cd' && ew[1] && touchesOutside(ew[1], o)) add('outside')
-    // git -c k=v 는 편집 · 삭제인 하위 명령도 「실행」으로 올린다: 가려진 본래 일로 알린다
     const own = mine.reduce<ChatKind>((a, b) => (WEIGHT[b] > WEIGHT[a] ? b : a), 'read')
-    const under = prog === 'git' && own === 'run' ? kindOf('git', gitArgs(args)) : own
-    o.seen?.(under === 'edit' ? under : own)
-    bump(own)
+    o.seen?.(own, [prog, ...args])
+    bump(own); bump(under)
   }
   return worst
 }
@@ -423,15 +422,16 @@ function gitArgs(args: string[]): string[] {
   return args.slice(i)
 }
 
-function kindOf(prog: string, args: string[]): ChatKind {
+/** plain: 다른 프로그램을 돌려서 「실행」으로 올리는 쓰임(find -exec · git -c · sort --compress-program …)을 빼고 본, 그 명령이 파일에 하는 일 */
+export function kindOf(prog: string, args: string[], plain = false): ChatKind {
   if (prog === 'git') {
     // -C <폴더> · -c k=v 의 값은 하위 명령이 아니다: 건너뛰고 찾는다 (git -C . clean -fdx)
     const bare = gitArgs(args)
     if (bare.length !== args.length) {
-      const k = kindOf('git', bare)
+      const k = kindOf('git', bare, plain)
       // -c k=v 는 pager · 편집기 같은 프로그램을 바꿔 돌릴 수 있다: 읽는 하위 명령이어도 실행으로
       const config = args.slice(0, args.length - bare.length).some((a) => a === '-c' || a.startsWith('--config-env'))
-      return config && WEIGHT[k] < WEIGHT.run ? 'run' : k
+      return config && !plain && WEIGHT[k] < WEIGHT.run ? 'run' : k
     }
     const sub = args.find((a) => !a.startsWith('-')) ?? ''
     if (GIT_OUTSIDE.has(sub)) return 'outside'
@@ -459,7 +459,7 @@ function kindOf(prog: string, args: string[]): ChatKind {
     if (sub === 'config' && !rest.some((a) => /^(--get|--get-all|--get-regexp|--list|-l|--show-origin|--show-scope)$/.test(a)) && (named.length > 1 || rest.some((a) => /^--(unset|add|replace-all|remove-section|rename-section|edit)|^-e$/.test(a)))) return 'edit'
     if (sub === 'remote' && /^(remove|rm|rename|set-head|set-branches|prune|update)$/.test(named[0] ?? '')) return 'edit'
     // 다른 프로그램을 돌리는 옵션: grep -O<명령> · --ext-diff
-    if (rest.some((a) => /^--(open-files-in-pager|ext-diff)(=|$)/.test(a)) || (sub === 'grep' && rest.some((a) => /^-[a-zA-Z]*O/.test(a)))) return 'run'
+    if (!plain && (rest.some((a) => /^--(open-files-in-pager|ext-diff)(=|$)/.test(a)) || (sub === 'grep' && rest.some((a) => /^-[a-zA-Z]*O/.test(a))))) return 'run'
     if (rest.some((a) => /^--output(=|$)/.test(a))) return 'edit'
     if (sub === 'reflog' && /^(expire|delete)$/.test(named[0] ?? '')) return 'delete'
     if (GIT_READ.has(sub)) return 'read'
@@ -474,16 +474,17 @@ function kindOf(prog: string, args: string[]): ChatKind {
   // 주소 · 깃발에 붙여 쓴 파일 이름(1wout · s/x/y/wout)은 스크립트를 읽어서 본다 (sedWrites, 11/26). 앞의 정규식 판정에 더한다
   if (prog === 'sed') return args.some((a) => /^-[a-zA-Z]*i/.test(a) || /^--in-place/.test(a)) || (sedScripts(args).some((x) => /(^|[;{}\n])\s*w\s*[^\s;]|[^A-Za-z\s][gpIiM\d]*\s*w\s+\S/.test(x)) || sedScripts(args, true).some(sedWrites)) ? 'edit' : 'read'
   // awk의 system() · 명령으로 잇기(| · getline) · 파일 쓰기는 실행으로. print … | 명령 은 문자열 밖의 | 만 (printf "%s|%s" 는 아니다)
+  if (plain && prog === 'awk' && args.some((x) => /print[^;}|]*>>?\s*"/.test(x))) return 'edit'
   if (prog === 'awk') return args.some((a) => /system\s*\(|getline|\|\s*"|"\s*\||print[^;}|]*>/.test(a) || /print[^;}\n]*\|/.test(a.replace(/"(?:\\.|[^"\\])*"/g, '""'))) ? 'run' : 'read'
   if (prog === 'find') {
     if (args.includes('-delete')) return 'delete'
-    if (args.some((a) => /^-(exec|execdir|ok|okdir)$/.test(a))) return 'run'
+    if (!plain && args.some((a) => /^-(exec|execdir|ok|okdir)$/.test(a))) return 'run'
     return args.some((a) => /^-(fprint|fprint0|fprintf|fls)$/.test(a)) ? 'edit' : 'read'
   }
   if ((prog === 'fd' || prog === 'fdfind') && args.some((a) => FD_EXEC.test(a))) return 'run'
   // rg --pre는 파일마다 그 명령을 돌린다
   if (prog === 'rg' && args.some((a) => /^--(pre|hostname-bin)(=|$)/.test(a))) return 'run'
-  if (prog === 'sort' && args.some((a) => /^--compress-program/.test(a))) return 'run'
+  if (!plain && prog === 'sort' && args.some((a) => /^--compress-program/.test(a))) return 'run'
   if (prog === 'sort' && (shortHas('o') || args.some((a) => /^--output(=|$)/.test(a)))) return 'edit'
   if (prog === 'tree' && args.some((a) => /^-[a-zA-Z]*[oR]/.test(a))) return 'edit'
   // uniq [입력 [출력]]: 둘째 이름은 쓸 파일이다. 입력을 뜻하는 - 와 -- 뒤의 낱말도 이름으로 센다 (uniq - out · uniq -- -a out, 11/26 검토)
@@ -492,7 +493,7 @@ function kindOf(prog: string, args: string[]): ChatKind {
   if (prog === 'xxd' && (shortHas('r') || args.filter((a, n) => !a.startsWith('-') && !/^-[lscgon]$/.test(args[n - 1] ?? '')).length > 1)) return 'edit'
   if (prog === 'yq' && (shortHas('i') || args.some((a) => /^--inplace/.test(a)))) return 'edit'
   if (prog === 'pdftotext' && positional.length > 0 && positional[positional.length - 1] !== '-' && !args.includes('-')) return 'edit'
-  if (prog === 'xargs') { const inner = xargsCommand(args); return inner.length ? kindOf(inner[0]!.split('/').pop()!, inner.slice(1)) : 'read' }
+  if (prog === 'xargs') { const inner = xargsCommand(args); return inner.length ? kindOf(inner[0]!.split('/').pop()!, inner.slice(1), plain) : 'read' }
   if (READS.has(prog)) return 'read'
   if (EDITS.has(prog)) return 'edit'
   if (DELETES.has(prog)) return 'delete'

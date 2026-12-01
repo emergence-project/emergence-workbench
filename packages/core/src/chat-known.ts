@@ -383,15 +383,18 @@ function track(all: string[], vars: Map<string, string[]>, groupVars: Map<string
 
 /** 히어독의 본문을 자료로 받는 프로그램: 본문을 셸 글로 읽지 않는다 (코드를 받는 python · node · perl 은 인라인 코드라 읽지 않는다) */
 const DATA_RECEIVERS = /^(cat|tee|python3?|node|perl|git|gh|jq|wc|head|tail|grep|sort|uniq|cut|diff|patch|base64)$/
+/** 받은 글을 셸 명령으로 돌리거나 다른 명령을 돌리는 프로그램 (본문이 명령일 수 있다) */
+const RUNS_TEXT = /^(sh|bash|zsh|dash|ksh|fish|csh|tcsh|ash|busybox|eval|source|\.|exec|command|builtin|ssh|sudo|su|doas|docker|podman|kubectl|xargs|parallel|env|at|batch|make|script|expect|osascript|watch|nohup|time|nice|timeout)$/
 /** | 로 본문을 받아도 읽기만 하는 프로그램 (chat-shell.ts certainHeredoc 의 READERS와 같다) */
 const PIPE_READERS = /^(tail|head|grep|wc|uniq|cut|cat|tee)$/
 
 /**
  * 자료를 주는 히어독의 본문을 뺀 글 (설계 5.2 "자료를 주는 히어독은 읽은 것"): 커밋 메시지 · 메모의 따옴표와 괄호가 치환의 짝을 어긋나게 하지 않게.
  * 받는 프로그램이 DATA_RECEIVERS 이고, 받는 줄의 | 뒤가 읽기만 하는 것이고, 본문이 펼쳐지지 않을 때(구분자를 따옴표로 쌌거나 본문에 $ ` \\ 가 없다)만 뺀다.
+ * notShell: 받는 프로그램을 가리지 않고(셸 · 명령을 돌리는 것만 빼고), 구분자를 따옴표로 싼 본문만 뺀다 (node · sqlite3 · ruby 가 받는 코드 · 질의).
  * << 를 잘못 짚어 본문이 아닌 줄을 빼도 이 검사가 덜 물을 뿐, 판정(commandKind)은 원래 글을 그대로 읽으므로 지금보다 가벼워지지 않는다
  */
-export function dataHeredocsRemoved(cmd: string): string {
+export function dataHeredocsRemoved(cmd: string, notShell = false): string {
   // 아주 긴 글은 빼지 않는다 (본문 찾기가 길이의 제곱만큼 걸린다): 덜 빼면 더 묻을 뿐이다
   if (!cmd.includes('<<') || cmd.length > 100_000) return cmd
   // 앞에서부터 하나씩: 앞의 본문을 뺀 글로 다음 << 앞을 읽는다 (한 명령에 히어독이 여럿일 때)
@@ -402,7 +405,7 @@ export function dataHeredocsRemoved(cmd: string): string {
     const m = re.exec(out)
     if (!m) return out
     const [whole, nl, head, op, quote, , tail, body, indent] = m
-    const rep = dataHeredoc(out.slice(0, m.index + nl!.length + head!.length), nl!, head!, op!, quote!, tail!, body!, indent!)
+    const rep = dataHeredoc(out.slice(0, m.index + nl!.length + head!.length), nl!, head!, op!, quote!, tail!, body!, indent!, notShell)
     if (rep === undefined) { from = m.index + whole!.length; continue }
     out = out.slice(0, m.index) + rep + out.slice(m.index + whole!.length)
     from = m.index + rep.length
@@ -410,7 +413,7 @@ export function dataHeredocsRemoved(cmd: string): string {
 }
 
 /** 히어독 하나: 자료로만 쓰이면 본문을 뺀 받는 줄, 아니면 undefined */
-function dataHeredoc(before: string, nl: string, head: string, op: string, quote: string, tail: string, body: string, indent: string): string | undefined {
+function dataHeredoc(before: string, nl: string, head: string, op: string, quote: string, tail: string, body: string, indent: string, notShell: boolean): string | undefined {
   if (head.includes('<<') || tail.includes('<<')) return undefined
   // << 가 진짜인지 틀림없을 때만: 글 처음부터 차례로 읽어 따옴표 · 주석 안이 아니고 역슬래시 뒤가 아니다 (cat # <<E · cat "<<E" · 앞 줄에서 연 따옴표 안, 11/26 검토).
   // 셈 (( · $(( 의 << (비트 밀기) · ${…} 안 · <<< 도 아니다
@@ -418,8 +421,10 @@ function dataHeredoc(before: string, nl: string, head: string, op: string, quote
   if (indent && (op !== '<<-' || /[^\t]/.test(indent))) return undefined
   if (!quote && /[$`\\]/.test(body)) return undefined
   const receiver = head.split(/&&|\|\||[;&|(`]|\$\(/).pop()!.trim()
-  const prog = (words(receiver.replace(/^[({!\s]+/, ''))[0] ?? '').split('/').pop()!
-  if (!DATA_RECEIVERS.test(prog)) return undefined
+  const line = words(receiver.replace(/^[({!\s]+/, ''))
+  const prog = (line[0] ?? '').split('/').pop()!
+  // notShell (12/2, chat-changes.ts): 구분자를 따옴표로 싼 본문을 셸이 아닌 프로그램이 받으면 뺀다. 받는 줄에 셸 · 다른 명령을 돌리는 낱말이 하나라도 있으면 빼지 않는다
+  if (notShell ? !quote || !/^[\w.+-]+$/.test(prog) || line.some((x) => RUNS_TEXT.test(x.split('/').pop()!)) : !DATA_RECEIVERS.test(prog)) return undefined
   const pipes = [...tail.matchAll(/(?<!\|)\|(?!\|)&?[ \t]*([^ \t|&;)]*)/g)]
   if (!pipes.every((p) => PIPE_READERS.test(p[1]!))) return undefined
   // 받는 줄의 << 구분자는 </dev/null 로: 끝 줄(구분자)이 명령으로 읽히지 않게 본문과 함께 뺀다

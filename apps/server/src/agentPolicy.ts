@@ -436,7 +436,7 @@ function commandCore(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
   if (ctx.mode === 'auto' && ctx.write !== 'read') return autoCore(ctx, cmd, summary)
   // 읽기 전용: 새 자리와 주고받는 git 가운데 저장소를 바꾸는 것(설정 쓰기 · 원격 정하기 · 받기)은 그 git 때문에 밖이 되어도 전처럼 막는다 (11/27 검토)
   // 편집 · 삭제 조각이 든 줄도 막는다: 줄의 판정은 가장 무거운 하나라 실행 · 웹 보기 · 외부에 가려진다 (12/2: 실행 토글로 `echo x >> a; node b.js` 가 지나갔다)
-  if (ctx.write === 'read' && (changes || (does === 'outside' && GIT_REPO_WRITE.test(cmd) && commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true }) === 'outside'))) return { kind: 'deny', reason: t('읽기만 하는 대화라 고치지 않습니다', 'This conversation is read-only'), message: 'This conversation is read-only: do not change, move or delete files. Tell the user what you would change instead.' }
+  if (ctx.write === 'read' && (changes() || (does === 'outside' && GIT_REPO_WRITE.test(cmd) && commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true }) === 'outside'))) return { kind: 'deny', reason: t('읽기만 하는 대화라 고치지 않습니다', 'This conversation is read-only'), message: 'This conversation is read-only: do not change, move or delete files. Tell the user what you would change instead.' }
   if (does === 'read') {
     if (auto.read) return { kind: 'allow' }
     return { kind: 'ask', summary, key: 'read', label: t('읽기', 'Read'), does, turnOn: 'read' }
