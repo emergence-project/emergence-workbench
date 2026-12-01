@@ -44,6 +44,8 @@ export interface RunInput {
    * from.call = 그 도구 호출의 id (tool 사건의 id와 같다): 카드 · 막은 일이 어느 단계 줄의 것인지 (판정에는 쓰지 않는다, agentInterrupted.ts)
    */
   canUseTool: (tool: string, input: Record<string, unknown>, from?: { job?: string; call?: string }) => Promise<ToolDecision>
+  /** 실행기가 이 차례의 명령에 OS 격리를 걸었는지 알린다 (agentSandbox.ts). 부르지 않는 실행기(Codex · Gemini의 ACP)의 대화는 격리 밖으로 본다 (판정: agentLoopback appCallOf) */
+  onSandbox?: (on: boolean) => void
   signal: AbortSignal
 }
 

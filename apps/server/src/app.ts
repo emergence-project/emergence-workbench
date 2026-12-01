@@ -4,7 +4,7 @@ import chokidar, { type FSWatcher } from 'chokidar'
 import websocket from '@fastify/websocket'
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { ErrorReply } from '@rw/core/contract/error'
-import { setAppPort } from './agentLoopback.js'
+import { setAppHosts, setAppPort } from './agentLoopback.js'
 import { isUnreachable, unreachableMessage } from './netError.js'
 import type { UpdateSteps } from './appupdate.js'
 import type { AskRunner } from './ask.js'
@@ -461,7 +461,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 계정으로 맞추기(설치판)는 백업(계정 저장소와 맞추기)을 부른다
   const runBackup = registerBackup(app, ctx)
   registerAccount(app, ctx, runBackup)
-  const seePhone = (st: { on: boolean; host: string | null; login: string | null }) => { phoneSeen = st.on ? { host: st.host, login: st.login } : { host: null, login: null } }
+  const seePhone = (st: { on: boolean; host: string | null; login: string | null }) => { setAppHosts(st.host ? [st.host] : []); phoneSeen = st.on ? { host: st.host, login: st.login } : { host: null, login: null } }
   registerPhone(app, phone, seePhone)
   // serve 설정은 tailscaled가 기억하므로, 시작할 때 한 번 읽어 폰에서 오는 요청을 받을 준비를 한다
   if (opts.port) void phone.status(opts.port).then(seePhone).catch(() => {})

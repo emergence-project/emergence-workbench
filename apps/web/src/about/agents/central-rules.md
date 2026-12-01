@@ -12,6 +12,8 @@ code:
   - apps/server/src/agentCentralReview.ts
   - apps/server/src/agentMockupAsk.ts
   - apps/server/src/agentKid.ts
+  - apps/server/src/agentLoopback.ts
+  - packages/core/src/chat-appcall.ts
   - apps/server/src/agentMockupChats.ts
   - apps/server/src/agentRelay.ts
   - apps/server/src/mcpCentralRead.ts
@@ -63,6 +65,7 @@ mcp: [chat_open, chat_answer, chat_send, mockup_ask, chat_read, repos_status, re
 - 앱이 중앙의 피드백을 파일에 쓰는 길은 카드의 「올리기」 하나입니다. `feedback_add`가 다시 직접 쓰게 하거나, 중앙에게 카드에 답하는 도구를 주지 않습니다. 중앙의 셸이 curl로 피드백 API를 부르는 명령은 다른 모르는 명령처럼 명령을 보이며 묻고(막지는 않습니다), 피드백 파일을 직접 쓰는 명령 · 고치기 도구는 막힙니다. 남은 것(12/1 검토, 전부터 있던 것): 앱은 화면의 누름과 에이전트의 요청을 MCP 입구의 표시가 없음으로만 가릅니다. 그래서 격리 밖에서 도는 대화(앱 고치기 · 중앙)의 셸이 curl이 아닌 프로그램(node · python · 스크립트)으로 이 컴퓨터의 앱 API를 부르면 화면의 누름으로 읽힙니다(피드백 화면의 확인 · 피드백 남기기도 같습니다). 이 벽은 아직 없습니다.
 - 표는 안내일 뿐입니다. 사용자 승인 없이 고위험 PR을 합치지 못하게 막는 코드는 아직 없습니다(판정 파일은 고위험 영역). 계획 · 시안 카드는 막습니다: 중앙의 `chat_answer`가 409로 거절됩니다.
 - 시안 카드에 답하기 전에 화면 파일을 고치지 못하게 막지는 않습니다(안내만, 11/30 시안 C의 막기는 하지 않음).
+- 하위 대화의 명령이 이 앱 서버를 부르는 것이 글에 보이면(12/1: 이 컴퓨터의 주소와 앱 포트 · API 길 · curl 류 프로그램 · 네트워크나 다른 프로그램을 부르는 낱말이 보이는 한 줄 코드) 그 허락은 크리티컬(외부로 내보내기)이라 중앙의 `chat_answer`가 409로 거절됩니다. 앱 API를 셸로 부르면 사용자가 누른 것으로 읽히기 때문입니다. 이 물음을 중앙이 답하는 쪽으로 풀지 않습니다(사용자 결정이 필요합니다). 벽이 아닙니다: 글에 보이는 흔한 꼴만 잡고, 스크립트 파일 안의 호출과 이름을 숨긴 한 줄 코드는 잡지 못합니다. 실제 벽은 앱 고치기 · 중앙 대화의 OS 격리이고 따로 계획합니다(소개 › 에이전트가 앱을 고치는 길의 허락).
 ### 결정
 - 2026-11-30 중앙의 안내 · 크리티컬 목록 · 의도 장부가 서로 달라 중앙이 그때그때 다르게 움직였다. 표 하나로 모으고 안내를 표에서 만든다. 계획 승인은 중앙에 둔다.
 - 2026-11-30 피드백은 한 건에 대화 하나(예전 안내의 「묶음 하나에 대화 하나」를 지움).
@@ -109,6 +112,7 @@ mcp: [chat_open, chat_answer, chat_send, mockup_ask, chat_read, repos_status, re
 - A row or example added to the git table must be what the check answers (the test checks). The list of subcommands that change the work tree is the very list the check uses.
 - The table only instructs. No code yet blocks merging a high-risk pull request without your approval (the permission files are a high-risk area). Plan and mockup cards are enforced: Central's `chat_answer` is refused with 409.
 - Nothing blocks editing screen files before the mockup card is answered (instructions only; option C of the 11/30 mockups, blocking, is not done).
+- When a sub-conversation's command visibly calls this app's server (12/1: an address of this computer or the app's port, an API path, a curl-like program, one-line code showing a word for calling the network or another program), that permission is critical (sending outside) and Central's `chat_answer` is refused with 409, because an app API called from the shell reads like your click. Do not loosen this so that Central answers it without a decision from you. It is not a wall: it catches only common forms visible in the text, not a call inside a script file or one-line code that hides the names. The real wall is an OS sandbox for app-fixing and Central conversations, planned separately (About › How agents fix the app, permissions).
 ### Decisions
 - 2026-11-30 Central's instructions, the critical list and the intent ledger disagreed, so Central behaved differently each time. One table, and the instructions are built from it. Plan approval stays with Central.
 - 2026-11-30 Feedback: one conversation per item (the old "one conversation per group" line is gone).
