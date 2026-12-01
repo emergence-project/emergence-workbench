@@ -155,6 +155,8 @@ export interface WriteRequest {
   approved?: boolean
   agent?: string
   summary?: string
+  /** 앱 안 에이전트 대화에서 온 쓰기면 그 대화 id: 생긴 제안에 적는다 */
+  chat?: string
   /**
    * 사람이 마지막에 쓴 문단 (git blame, agentSuggest.ts). 주면 그 문단을 바꾸는 곳은 쓰지 않고 제안으로 둔다. 수정 검토가 기다리는 에이전트 문단은 빼고 본다 (pendingAgentBlocks).
    * null = 주인을 모름(git 밖 · 이력을 읽지 못함): 모든 문단을 사람 것으로 보되, 수정 검토가 아직 기다리는 에이전트 문단만 뺀다 (unknownOwnerBlocks).
@@ -233,8 +235,11 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
     next = hold.applied
     const reasonOf = (after: string) => req.edits.find((e) => e.reason?.trim() && after && (after.includes(e.new.trim()) || e.new.includes(after)))?.reason?.replace(/\s+/g, ' ').trim().slice(0, 300)
     store.update((d) => {
-      d.suggestions = [...(d.suggestions ?? []).filter((x) => !(x.key === key && hold.held.some((h) => h.before === x.before))),
-        ...hold.held.map((h, k) => { const reason = reasonOf(h.after); return { id: `${Date.now().toString(36)}-${k}`, key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now } })]
+      // 같은 문단에 다시 온 제안은 앞의 것을 갈음하되 id는 그대로 둔다 (12/1: 의견을 받은 대화가 같은 도구로 다시 써도 같은 카드가 새 글로 바뀐다)
+      const same = (x: Suggestion) => x.key === key && hold.held.some((h) => h.before === x.before)
+      const was = (d.suggestions ?? []).filter(same)
+      d.suggestions = [...(d.suggestions ?? []).filter((x) => !same(x)),
+        ...hold.held.map((h, k) => { const reason = reasonOf(h.after); return { id: was.find((x) => x.before === h.before)?.id ?? `${Date.now().toString(36)}-${k}`, key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
     })
   }
   const suggested = hold?.held.length ? { suggested: hold.held.length } : {}

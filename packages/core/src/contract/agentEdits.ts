@@ -33,17 +33,19 @@ export const EditReview = z.object({
 /** 제안 (11/16 시안 2절 ②): 사람이 쓴 문단(before)을 에이전트가 바꾸려는 글(after, ''면 지움). 받기 전에는 파일이 그대로다 */
 /**
  * revising · reviseError (12/1 「의견 보내기 → 다시 제안」): 의견을 받아 에이전트가 이 제안을 고쳐 쓰는 중인지, 마지막 다시 제안이 왜 실패했는지.
- * 서버가 목록을 줄 때 붙이는 값이고 저장하지 않는다 (앱을 다시 켜면 사라진다)
+ * 서버가 목록을 줄 때 붙이는 값이고 저장하지 않는다 (앱을 다시 켜면 사라진다).
+ * chat (12/1 「다시 제안은 그 제안을 만든 대화로」): 이 제안을 만든 앱 안 에이전트 대화의 id (저장한다. 앱 밖 에이전트나 예전 제안은 없음).
+ * reviseChat: 의견을 그 대화에 보냈을 때 그 대화 (카드의 「대화 보기」). 없이 revising이면 원래 대화가 없어 한 번짜리 실행이 고치는 중
  */
-export const EditSuggestion = z.object({ id: z.string(), key: z.string(), target: EditTarget, title: z.string(), before: z.string(), after: z.string(), section: z.string().optional(), reason: z.string().optional(), by: z.string().optional(), at: z.string(), revising: z.boolean().optional(), reviseError: z.string().optional() }).strict()
+export const EditSuggestion = z.object({ id: z.string(), key: z.string(), target: EditTarget, title: z.string(), before: z.string(), after: z.string(), section: z.string().optional(), reason: z.string().optional(), by: z.string().optional(), at: z.string(), chat: z.string().optional(), revising: z.boolean().optional(), reviseError: z.string().optional(), reviseChat: z.object({ id: z.string(), rid: z.string() }).strict().optional() }).strict()
 /** GET /agent-edits */
 export const EditList = z.object({ reviews: z.array(EditReviewRow), attempts: z.array(EditAttempt), suggestions: z.array(EditSuggestion) }).strict()
 /** GET /agent-edits/suggestions?scope= (프로젝트 id 또는 노트 key) */
 export const EditSuggestions = z.object({ suggestions: z.array(EditSuggestion) }).strict()
 /** POST /agent-edits/suggestions: 받았으면 새 hash */
 export const SuggestionDecided = z.object({ ok: z.literal(true), hash: z.string().optional() }).strict()
-/** POST /agent-edits/suggestions/opinion: 의견을 그 문단의 질문 기록으로 남긴 뒤의 제안(revising)과 기록 파일. 새 제안 글은 나중에 온다 */
-export const SuggestionOpinionSent = z.object({ ok: z.literal(true), suggestion: EditSuggestion, file: CommentFile }).strict()
+/** POST /agent-edits/suggestions/opinion: 의견을 받은 뒤의 제안(revising). 새 제안 글은 나중에 온다. file = 원래 대화가 없어 의견을 그 문단의 질문 기록으로 남겼을 때 그 기록 파일 (대화로 보냈으면 없음) */
+export const SuggestionOpinionSent = z.object({ ok: z.literal(true), suggestion: EditSuggestion, file: CommentFile.optional() }).strict()
 /** GET · POST /agent-edits/review. 바뀐 곳이 없으면 null */
 export const EditReviewOne = z.object({ review: EditReview.nullable() }).strict()
 /** POST /agent-edits/write (확인된 노트를 허락 없이 쓰면 428) */
@@ -75,6 +77,8 @@ export const WriteBody = z.object({
   approved: z.boolean().optional(),
   agent: z.string().optional(),
   summary: z.string().optional(),
+  /** 앱 안 에이전트 대화에서 온 쓰기면 그 대화 id (앱 MCP가 붙인다). 제안이 생기면 함께 적어 의견을 그 대화로 보낸다 */
+  chat: z.string().max(200).optional(),
 })
 
 export type EditTarget = z.infer<typeof EditTarget>

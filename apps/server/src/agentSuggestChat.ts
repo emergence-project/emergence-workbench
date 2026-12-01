@@ -1,0 +1,39 @@
+// 제안에 보낸 의견을 그 제안을 만든 에이전트 대화로 (12/1 사용자 결정 「다시 제안은 그 제안을 만든 에이전트 대화로 보내게」).
+// 그 전(#925)에는 읽기만 하는 한 번짜리 실행이 새 글을 썼다: 제안을 만든 에이전트(예: Codex)와 그 맥락에 닿지 않고 쓴 이가 바뀌었다.
+// 이제 의견은 그 대화의 새 지시로 가고(입력란으로 보낸 것과 같은 길: 일하는 중이면 다음 차례에 읽는다), 그 에이전트가 같은 도구(edit_note · edit_concept)로
+// 같은 문단을 다시 쓰면 같은 제안(id)이 새 글로 바뀐다 (agentEdits.ts agentWrite). 대화가 없으면 한 번짜리 실행이 그대로 맡는다 (routes/agentEdits.ts)
+import type { Chat } from '@rw/core/contract/agentChats'
+import { LIVE, type AgentChats } from './agentChats.js'
+import type { Suggestion } from './agentSuggest.js'
+import { t } from './i18n.js'
+
+/** 의견을 받을 대화: 제안에 적힌 대화가 이 컴퓨터에 있고, 보관하지 않았고, 노트를 고칠 수 있을 때만. 아니면 null (한 번짜리 실행으로) */
+export function opinionChat(chats: AgentChats | undefined, s: Pick<Suggestion, 'chat'>): { id: string; rid: string } | null {
+  if (!s.chat || !chats) return null
+  const c = chats.list().find((x) => x.id === s.chat)
+  return c && !c.archived && c.write !== 'read' ? { id: c.id, rid: c.rid } : null
+}
+
+/** 대화에 보일 글(shown)과 에이전트에게 넘길 글(prompt). 넘기는 글은 도구 안내처럼 영어다 */
+export function opinionMessage(s: Suggestion, text: string): { shown: string; prompt: string } {
+  const where = s.target.kind === 'concept' ? `concept note ${s.target.id} (read_concept, then edit_concept)` : `note ${s.target.file} in project ${s.target.rid} (read_note, then edit_note)`
+  const prompt = [
+    'The user left a comment on a suggestion you made in this conversation (the app\'s edit review). The paragraph is the user\'s own, so the file is unchanged: your text waits as a suggestion until the user approves it.',
+    `Suggestion ${s.id} on ${where}.`,
+    `Paragraph in the file now:\n${s.before}`,
+    `Text you suggested:\n${s.after || '(none: you suggested deleting the paragraph)'}`,
+    ...(s.reason ? [`Reason you gave: ${s.reason}`] : []),
+    `The user's comment:\n${text}`,
+    'Revise the suggestion to reflect the comment: read the note again (keep the hash) and call the edit tool with old = that paragraph exactly as it is in the file and new = your revised text, with a one-line reason. The app replaces this same suggestion with the new text; the file is still not changed until the user approves. Change only this paragraph. If you think the suggestion should stay as it is, do not call the tool: say why in one or two lines.',
+  ].join('\n\n')
+  const at = `${s.title}${s.section ? ` › ${s.section}` : ''}`
+  return { shown: t(`제안에 대한 의견 (${at}): ${text}`, `Comment on a suggestion (${at}): ${text}`).slice(0, 20000), prompt }
+}
+
+/** 대화가 이만큼 잠잠하고 쉬는 중이면 차례가 끝난 것으로 본다 (차례 사이의 짧은 쉼을 끝으로 잘못 보지 않게) */
+export const OPINION_QUIET_MS = 1500
+
+/** 그 대화가 받은 지시를 다 읽고 쉬는가: 일하는 중 · 허락을 기다림 · 줄 선 것이 아니고, 다음 차례에 읽을 지시도 없다 */
+export function turnOver(c: Pick<Chat, 'state' | 'items'>): boolean {
+  return !LIVE.has(c.state) && !c.items.some((it) => it.kind === 'user' && it.queued)
+}
