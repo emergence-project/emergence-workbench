@@ -28,6 +28,8 @@ export interface GitOptions {
   maxBuffer?: number
   /** 표준 입력으로 줄 글 (hash-object --stdin-paths 등) */
   input?: string
+  /** 이 호출에만 서버 환경에서 빼고 넘길 변수 (libraryGitPlan.ts: 서버 환경의 GIT_DIR 등이 다른 저장소를 가리키지 않게) */
+  unsetEnv?: string[]
 }
 
 /**
@@ -66,7 +68,7 @@ const authEnv = (): Record<string, string> => githubHeader
 const run = (args: string[], o: GitOptions) => ({
   timeout: o.timeout ?? GIT_TIMEOUT.remote,
   maxBuffer: o.maxBuffer ?? 64 * MB,
-  env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...identityEnv(), ...authEnv(), ...o.env },
+  env: { ...(o.unsetEnv ? Object.fromEntries(Object.entries(process.env).filter(([k]) => !o.unsetEnv?.includes(k))) : process.env), GIT_TERMINAL_PROMPT: '0', ...identityEnv(), ...authEnv(), ...o.env },
   args,
 })
 

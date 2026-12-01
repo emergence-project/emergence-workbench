@@ -19,7 +19,8 @@ export const MAX_COMMIT_FILES = 20_000
 const PDF_DIR = 'pdfs'
 /** 맥이 남기는 파일: 틀(templates/shared-library/.gitignore)과 같은 .DS_Store 줄, 그리고 다른 디스크에 생기는 AppleDouble ._* */
 const JUNK = ['.DS_Store', '._*']
-const isJunk = (f: string) => { const n = f.slice(f.lastIndexOf('/') + 1); return n === '.DS_Store' || n.startsWith('._') }
+/** 경로의 어느 마디든 (._로 시작하는 폴더 안의 것도 .gitignore의 ._* 줄이 뺀다) */
+const isJunk = (f: string) => f.split('/').some((n) => n === '.DS_Store' || n.startsWith('._'))
 export const IGNORE_HEADER = '# Emergence Workbench: left out of git when the repository was started'
 const BIG_BUFFER = 256 * 1024 * 1024
 /** 이 기능이 라이브러리 안에 잠깐 두는 폴더의 이름 꼴 (libraryGitStart.ts) */
@@ -31,18 +32,21 @@ export const MARK_FILE = 'rw-library-git-start.json'
 export const MARK_BY = 'emergence-workbench library git start'
 /** 이 서버 프로세스의 id (표시 파일에 적는다: pid가 다시 쓰여도 가린다) */
 export const SERVER_ID = randomBytes(8).toString('hex')
-export function writeMark(dir: string): void {
-  fs.writeFileSync(path.join(dir, MARK_FILE), JSON.stringify({ by: MARK_BY, pid: process.pid, server: SERVER_ID, host: os.hostname(), at: Date.now() }) + '\n', { flag: 'wx' })
+/** reserved: 이 폴더의 주인이 라이브러리의 git 폴더 자리를 빈 폴더로 잡았다(잡으려 한다)는 기록 */
+export function writeMark(dir: string, reserved = false): void {
+  fs.writeFileSync(path.join(dir, MARK_FILE), JSON.stringify({ by: MARK_BY, pid: process.pid, server: SERVER_ID, host: os.hostname(), at: Date.now(), ...(reserved && { reserved: true }) }) + '\n', { flag: 'wx' })
 }
 /** 지금 이 서버가 쓰는 임시 폴더 (남은 것으로 보고 치우지 않게) */
 export const activeScratch = new Set<string>()
 
 /**
- * 이 기능의 모든 git 호출 앞에 붙인다: 훅(전역 core.hooksPath) · fsmonitor 프로그램 · 서명 프로그램 · 전역 속성 파일 · 뒤에서 도는 gc를 끈다.
+ * 이 기능의 모든 git 호출 앞에 붙인다: 훅(전역 core.hooksPath) · fsmonitor 프로그램 · 서명 프로그램 · 전역 속성 파일 · 뒤에서 도는 gc와 maintenance를 끈다.
  * 이름 · 이메일은 전역 설정에서 오므로 전역 설정을 통째로 끄지는 않는다. init은 --template= 로 템플릿의 훅을 받지 않는다
  */
-export const SAFE = ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', '-c', 'commit.gpgsign=false', '-c', 'core.attributesFile=/dev/null', '-c', 'gc.auto=0']
-export const safeGit = (args: string[], o: GitOptions = {}): Promise<string> => gitRun([...SAFE, ...args], o)
+export const SAFE = ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', '-c', 'commit.gpgsign=false', '-c', 'core.attributesFile=/dev/null', '-c', 'gc.auto=0', '-c', 'maintenance.auto=false']
+/** 서버 환경에 있어도 이 기능의 git에는 넘기지 않는 변수: 다른 저장소 · 색인 · 객체 폴더를 가리킨다 */
+const UNSET_ENV = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES']
+export const safeGit = (args: string[], o: GitOptions = {}): Promise<string> => gitRun([...SAFE, ...args], { ...o, unsetEnv: UNSET_ENV })
 
 export interface PlanOptions {
   /** 설정의 PDF 폴더 (절대 경로). 라이브러리 안의 것은 뺀다 */
@@ -209,9 +213,9 @@ export async function planFor(lib: string, o: PlanOptions = {}): Promise<FullPla
   let pdfs = 0; let junk = 0
   for (const f of list) {
     if (inPdf(f)) pdfs++
+    else if (isJunk(f)) junk++
     // git은 안의 다른 저장소를 「폴더/」 한 줄로 낸다: 그대로 담으면 내용 없는 gitlink가 된다
     else if (f.endsWith('/')) repos.push(f)
-    else if (isJunk(f)) junk++
     else if (looksSecret(f)) secrets.push(f)
     else if ((fs.lstatSync(path.join(lib, f), { throwIfNoEntry: false })?.size ?? 0) > BIG_FILE_BYTES) big.push(f)
     else { kept.push(f); if (needsReview(f)) review.push(f) }
