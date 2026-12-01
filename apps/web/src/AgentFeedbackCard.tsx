@@ -5,7 +5,7 @@
  * 답한 카드는 한 줄로 접힌다: 올렸으면 누르면 피드백 화면의 그 항목으로.
  * 「올리기」를 누르기 전에는 피드백 파일에 아무것도 없다.
  */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, type Chat, type ChatItem } from './api'
 import { useCmdEnter } from './cmdEnter'
@@ -25,8 +25,17 @@ const KINDS = ['수정', '질문', '제안'] as const
 /** 아직 답할 피드백 카드 */
 export const feedbackCardPending = (it: ChatItem): it is FeedbackCardItem => it.kind === 'feedback' && !it.answer
 
-/** 고치던 글 (카드마다): 다른 화면에 다녀와도 남고, 남아 있는 동안 저절로 하는 새로 고침을 미룬다 (unsent.ts) */
+/** 고치던 글 (대화 · 카드마다): 다른 화면에 다녀와도 남고, 남아 있는 동안 저절로 하는 새로 고침을 미룬다 (unsent.ts) */
 const drafts = draftMap<Draft>()
+const keyOf = (chat: string, card: string) => `${chat}|${card}`
+/**
+ * 이 대화에서 더는 답할 카드가 아닌 것(다른 창에서 답함 · 새 중앙으로 옮겨짐 · 대화에서 없어짐)의 초안을 지운다 (12/1 검토):
+ * 남아 있으면 이 창의 저절로 새로 고침이 끝없이 미뤄진다. 입력란 위 답할 카드(AgentAskDock.tsx)가 대화를 받을 때마다 부른다
+ */
+export function pruneFeedbackDrafts(chat: Pick<Chat, 'id' | 'items'>): void {
+  const open = new Set(chat.items.filter(feedbackCardPending).map((it) => keyOf(chat.id, it.id)))
+  for (const k of [...drafts.keys()]) if (k.startsWith(`${chat.id}|`) && !open.has(k)) drafts.delete(k)
+}
 
 /** 흐름 속 답할 카드의 자리: 한 줄, 누르면 입력란 위 카드로 */
 export function FeedbackCardSpot({ it }: { it: FeedbackCardItem }) {
@@ -44,13 +53,17 @@ export function FeedbackCardSpot({ it }: { it: FeedbackCardItem }) {
 export function FeedbackCard({ chat, it, onError, dock, pager }: { chat: Chat; it: FeedbackCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
-  const [draft, setDraftState] = useState<Draft | undefined>(() => drafts.get(it.id))
-  const setDraft = (d: Draft | undefined) => { setDraftState(d); if (d) drafts.set(it.id, d); else drafts.delete(it.id) }
+  const key = keyOf(chat.id, it.id)
+  const [draft, setDraftState] = useState<Draft | undefined>(() => (it.answer ? undefined : drafts.get(key)))
+  const setDraft = (d: Draft | undefined) => { setDraftState(d); if (d) drafts.set(key, d); else drafts.delete(key) }
+  // 답한 카드를 그릴 때 그 카드의 초안을 지운다 (다른 창에서 답했어도)
+  const answered = !!it.answer
+  useEffect(() => { if (answered) drafts.delete(key) }, [answered, key])
   const answer = async (a: 'file' | 'drop', edit?: Draft) => {
     setBusy(true)
     try {
       client.setQueryData(qk.agentChat(chat.id), await agentChatsApi.feedbackCard(chat.id, it.id, a, edit))
-      drafts.delete(it.id)
+      drafts.delete(key)
       if (a === 'file') void client.invalidateQueries({ queryKey: qk.feedback })
     } catch (e) { onError(errorOf(e)) } finally { setBusy(false) }
   }

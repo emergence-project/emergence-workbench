@@ -354,7 +354,7 @@ try {
         if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(central)}`)) return route.fallback()
         const res = await route.fetch()
         const body = await res.json().catch(() => null)
-        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, ...(!doneShot && { wait: 'feedback', waiting: { kind: 'feedback', text: `${fb.target} · ${fb.text}` } }), items: [...body.chat.items, ...cards] } } : body })
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, ...(!doneShot && { asks: true, waiting: { kind: 'question', text: `${en ? 'File as feedback?' : '피드백으로 올릴까요?'} · ${fb.target} · ${fb.text}` } }), items: [...body.chat.items, ...cards] } } : body })
       })
     }
     if (name === 'agent-central-long' && central) {

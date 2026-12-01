@@ -8,7 +8,7 @@ import type { Chat } from './api'
 import type { Ask } from './AgentChatItems'
 import { t } from './i18n'
 import { AskCard, askPending, ASK_FOCUS, MockupCard, PlanCard } from './AgentChatItems'
-import { FeedbackCard, feedbackCardPending, type FeedbackCardItem } from './AgentFeedbackCard'
+import { FeedbackCard, feedbackCardPending, pruneFeedbackDrafts, type FeedbackCardItem } from './AgentFeedbackCard'
 
 export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): void }) {
   const pending = chat.items.filter((x): x is Ask | FeedbackCardItem => askPending(x) || feedbackCardPending(x))
@@ -19,6 +19,8 @@ export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): voi
     return () => window.removeEventListener(ASK_FOCUS, on)
   }, [])
   useEffect(() => setAt(null), [chat.id])
+  // 더는 답할 카드가 아닌 피드백 카드의 초안을 지운다 (다른 창에서 답함 등)
+  useEffect(() => pruneFeedbackDrafts(chat), [chat])
   if (!pending.length) return null
   // 고른 카드에 답해 목록에서 빠지면 다음(없으면 첫) 카드
   const i = Math.max(0, pending.findIndex((x) => x.id === at))

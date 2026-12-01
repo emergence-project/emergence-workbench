@@ -474,6 +474,12 @@ try {
       await delay(200)
       assert.equal(await text.inputValue(), '고친 글', 'The edited text was lost when filing failed')
       assert.equal(await count(), before, 'A feedback item appeared although the user\'s press never reached the server')
+      // 다른 창에서 그 카드에 답했다(올리지 않기): 이 창의 카드는 접히고, 남은 초안이 저절로 하는 새로 고침을 더는 붙들지 않는다
+      await api.post(`/api/agent-chats/${central}/feedback-card`, { data: { card, answer: 'drop' } })
+      await eventually(async () => await text.count() === 0, 'The card answered in another window stayed open here')
+      await app.hide()
+      await app.swap('fffffff6')
+      await eventually(async () => !(await app.same()), 'A draft of an already answered card still held the reload')
     } finally {
       // 뒤 검사(알림 배너)가 답할 카드를 보지 않게 닫아 둔다 (올리지 않기)
       await api.post(`/api/agent-chats/${central}/feedback-card`, { data: { card, answer: 'drop' } })

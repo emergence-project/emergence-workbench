@@ -19,7 +19,7 @@ import { promptFor } from './agentPrompts.js'
 import { unpack } from './agentTidy.js'
 import { lastTouched } from './feedbackClaims.js'
 import { feedbackCloudTimezone } from './feedbackCloud.js'
-import { waitingOf } from './chatWaiting.js'
+import { waitingOf, feedbackCardWaiting } from './chatWaiting.js'
 import { endJobs, jobsWire, type StoredJob } from './agentJobs.js'
 import { interruptedCommands } from './agentInterrupted.js'
 import { relayPrompt } from './agentRelay.js'
@@ -315,7 +315,13 @@ export abstract class AgentChatsBase {
   }
 
   protected write(c: Stored): void {
-    if (c.items.length > MAX_ITEMS) c.trimmed = (c.trimmed ?? 0) + c.items.splice(0, c.items.length - MAX_ITEMS).length
+    if (c.items.length > MAX_ITEMS) {
+      // 답 없는 피드백 카드는 잘라 내지 않는다 (12/1 검토: 사용자가 답하기 전에 카드가 사라졌다). 카드는 대화마다 몇 개뿐이다(agentFeedbackCard.ts OPEN_CARDS_MAX)
+      const cut = c.items.splice(0, c.items.length - MAX_ITEMS)
+      const kept = cut.filter((it) => it.kind === 'feedback' && !it.answer)
+      if (kept.length) c.items.unshift(...kept)
+      if (cut.length > kept.length) c.trimmed = (c.trimmed ?? 0) + cut.length - kept.length
+    }
     fs.writeFileSync(this.fileOf(c.id), JSON.stringify({ ...c, draft: undefined }, null, 1))
   }
 
@@ -543,10 +549,12 @@ export const rowOf = (c: Stored): ChatRow => {
     if (it.kind === 'edit') { added += it.added; removed += it.removed }
   }
   const card = waitCard(c)
-  // 답하지 않은 피드백 카드(12/1, agentFeedbackCard.ts)도 사용자 차례다: 차례가 끝난 대화에서도, 보관하기 전까지. 허락 · 계획 · 시안 카드가 있으면 그쪽이 먼저
-  const shownWait: ChatRow['wait'] = card ? (card.mockup ? 'mockup' : card.plan !== undefined ? 'plan' : 'ask') : !c.archived && c.items.some((it) => it.kind === 'feedback' && !it.answer) ? 'feedback' : undefined
-  const asks = c.state === 'idle' && !c.tasks && agentAsks(c.items)
-  const waiting = shownWait || asks ? waitingOf(c.items, { wait: shownWait, asks }) : undefined
+  const shownWait: ChatRow['wait'] = card && (card.mockup ? 'mockup' : card.plan !== undefined ? 'plan' : 'ask')
+  // 답하지 않은 피드백 카드(12/1, agentFeedbackCard.ts)도 사용자 차례다: 차례가 돌지 않는 대화(끝남 · 멈춤 · 오류)에서, 보관하기 전까지.
+  // 새 wait 값을 만들지 않고 「에이전트가 묻고 끝냄」(asks)과 question 한 줄로 알린다: 옛 버전 기기가 모르는 값에 깨지지 않고, 멈춘 대화의 「이어 하기」도 그대로다
+  const card2 = !shownWait && !c.archived && !LIVE.has(c.state) ? feedbackCardWaiting(c.items) : undefined
+  const asks = !!card2 || (c.state === 'idle' && !c.tasks && agentAsks(c.items))
+  const waiting = card2 ?? (shownWait || asks ? waitingOf(c.items, { wait: shownWait, asks }) : undefined)
   return {
     id: c.id, rid: c.rid, title: c.title, agent: c.agent, scope: c.scope, write: c.write, state: c.state,
     mode: c.mode, model: c.model, effort: c.effort, ...(c.account && { account: c.account }), ...(c.accountBy && { accountBy: c.accountBy }), ...(c.auto && { auto: { ...c.auto } }), claims: [...c.claims], changed: [...c.changed], added, removed,

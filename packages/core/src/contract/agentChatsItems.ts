@@ -153,6 +153,7 @@ export const ChatItem = z.discriminatedUnion('kind', [
   /**
    * 피드백 카드 (12/1 사용자 결정 「중앙이 피드백을 올리기 전에 그 대화에서 카드로 묻기」, 서버 agentFeedbackCard.ts): 중앙 대화가 feedback_add로 남기려는 글.
    * 허락 카드(ask)가 아니다: 차례가 끝나도 · 멈춰도 · 앱이 다시 켜져도 닫히지 않고, 사용자가 화면에서 답할 때만 닫힌다(중앙의 도구는 답하지 못한다).
+   * 답하기 전에는 목록 줄(ChatRow)에 새 값을 싣지 않고 있는 칸으로 알린다: asks = true와 waiting { kind: question } (옛 버전 기기의 화면 · 목록 합치기가 모르는 값에 깨지지 않게, 서버 agentChatsBase.ts rowOf).
    * answer가 없으면 기다리는 중이고 피드백 파일에는 아무것도 없다. filed = 사용자가 「올리기」를 누름(key = 올라간 항목의 키, edited = 고쳐서 올림, fb는 올라간 글), dropped = 올리지 않음
    */
   z.object({ kind: z.literal('feedback'), at: z.string(), id: z.string(), fb: FeedbackCardText, answer: z.enum(['filed', 'dropped']).optional(), answeredAt: z.string().optional(), key: z.string().optional(), edited: z.boolean().optional() }).strict(),
@@ -250,12 +251,12 @@ export const ChatRow = z.object({
   added: z.number(),
   removed: z.number(),
   /** 사용자 차례일 때 무엇을 기다리는지: 계획 승인 · 허락 · 시안 (다른 컴퓨터에 올리는 줄에서는 뺀다: 옛 버전이 모르는 값으로 대화를 통째로 못 읽지 않게, agentShare.ts) */
-  wait: z.enum(['plan', 'ask', 'mockup', 'feedback']).optional(),
+  wait: z.enum(['plan', 'ask', 'mockup']).optional(),
   /**
    * 사용자 차례인 대화가 기다리는 것의 첫 줄 (11/30 화면 결정 5 C: 목록 줄 아래 옅은 한 줄): ask = 허락 카드의 명령 · 요약, plan = 계획의 첫 줄,
    * question = 에이전트가 묻고 끝낸 글의 끝 문단. 상태 이름은 그대로 두고 무엇을 해야 하는지만 보인다
    */
-  waiting: z.object({ kind: z.enum(['ask', 'plan', 'mockup', 'feedback', 'question']), text: z.string() }).strict().optional(),
+  waiting: z.object({ kind: z.enum(['ask', 'plan', 'mockup', 'question']), text: z.string() }).strict().optional(),
   /** 보관함에 넣은 대화 (목록에서 숨김, 지우지 않음) */
   archived: z.boolean(),
   /** 앱 고치기 대화: 작업 폴더의 브랜치와 연 PR */

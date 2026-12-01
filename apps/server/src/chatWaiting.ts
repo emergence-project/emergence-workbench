@@ -15,12 +15,6 @@ const firstLine = (s: string) => s.split('\n').map((l) => l.replace(/^\s*(#{1,6}
  * 허락은 명령 · 요약의 첫 줄, 계획은 첫 줄, 물음은 마지막 에이전트 글의 끝 문단(물음이 있는 곳)
  */
 export function waitingOf(items: readonly ChatItem[], { wait, asks }: { wait?: ChatRow['wait']; asks?: boolean }): ChatRow['waiting'] {
-  if (wait === 'feedback') {
-    // 피드백 카드 (12/1): 올리려는 글의 위치와 첫 줄
-    const it = [...items].reverse().find((x) => x.kind === 'feedback' && !x.answer)
-    const text = it?.kind === 'feedback' ? cut(oneLine(`${it.fb.target} · ${firstLine(it.fb.text)}`)) : ''
-    return text ? { kind: 'feedback', text } : undefined
-  }
   if (wait) {
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i]!
@@ -39,6 +33,19 @@ export function waitingOf(items: readonly ChatItem[], { wait, asks }: { wait?: C
     const paras = it.text.trim().split(/\n\s*\n/)
     const text = cut(oneLine(paras[paras.length - 1] ?? ''))
     return text ? { kind: 'question', text } : undefined
+  }
+  return undefined
+}
+
+/**
+ * 답하지 않은 피드백 카드(12/1, agentFeedbackCard.ts)가 있는 대화의 한 줄: 종류는 있는 값 question을 쓴다.
+ * 새 종류를 만들면 옛 버전 기기의 화면이 그 머리 이름을 찾다 깨지고, 넘겨받은 목록의 합치기(routes/chatPlace.ts의 strict 읽기)가 실패한다
+ */
+export function feedbackCardWaiting(items: readonly ChatItem[]): ChatRow['waiting'] {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i]!
+    if (it.kind !== 'feedback' || it.answer) continue
+    return { kind: 'question', text: cut(oneLine(`피드백으로 올릴까요? · ${it.fb.target} · ${firstLine(it.fb.text)}`)) }
   }
   return undefined
 }

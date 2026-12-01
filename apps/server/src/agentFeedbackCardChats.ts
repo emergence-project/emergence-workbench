@@ -5,7 +5,7 @@
 import type { Chat, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardText } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
 import { wireOf } from './agentChatsBase.js'
-import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, type FeedbackCard } from './agentFeedbackCard.js'
+import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, type FeedbackCard } from './agentFeedbackCard.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -30,6 +30,23 @@ export class FeedbackCardChats extends CentralChats {
     const card = answerFeedbackCard(c, b, fb && { dir: fb.dir, ...(version && { version }) })
     this.touch(c)
     return { chat: wireOf(c), card }
+  }
+
+  /**
+   * 중앙 새로 시작 (12/1 검토): 답 없는 피드백 카드를 새 중앙으로 옮긴다. 옛 중앙은 보관되어 카드가 보이지 않게 되고, 답 소식도 새 중앙이 들어야 한다.
+   * 옮기지 못해도 새로 시작은 그대로 둔다(카드는 옛 중앙에 남아 보관함에서 답할 수 있다)
+   */
+  override freshStart(from: string, text: string): Chat {
+    const made = super.freshStart(from, text)
+    // 옛 중앙은 보관되며 줄이 압축될 수 있다: must로 풀어 읽는다
+    const old = this.chats.has(from) ? this.must(from) : undefined, c = this.chats.get(made.id)
+    const open = old && c && old !== c ? openFeedbackCards(old.items) : []
+    if (!old || !c || !open.length) return made
+    old.items = old.items.filter((it) => !open.some((x) => x === it))
+    c.items.push(...open)
+    this.touch(old)
+    this.touch(c)
+    return wireOf(c)
   }
 
   /** 중앙의 요약 앞에 붙는 줄에 카드 소식을 더한다: 기다리는 카드와, 사용자가 답한 카드를 한 번씩 (중앙이 올라갔는지 모른 채 말하지 않게) */

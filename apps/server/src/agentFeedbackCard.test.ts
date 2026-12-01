@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { agentTurns, centralUnconfirmed, feedbackBucket } from '@rw/core'
 import { FEEDBACK_CARD_KINDS, type Chat, type ChatItem } from '@rw/core/contract/agentChats'
 import { FEEDBACK_PICKABLE_KINDS } from '@rw/core/contract/feedback'
-import { judge, type AgentRunner, type PolicyCtx, type RunEvent } from './agentChats.js'
+import { judge, rowOf, type AgentRunner, type PolicyCtx, type RunEvent } from './agentChats.js'
 import { feedbackCardNote, OPEN_CARDS_MAX } from './agentFeedbackCard.js'
 import { buildApp } from './app.js'
 import { listAllFeedback } from './feedback.js'
@@ -64,7 +64,9 @@ describe('피드백 카드: 올리기 전에는 쓰지 않는다', () => {
     expect(listAllFeedback(s.dir)).toEqual([])
     // 차례가 끝난 대화여도 답할 것으로 보인다 (대화 목록 · 알림 종이 이 줄을 읽는다)
     const row = (await s.app.inject({ method: 'GET', url: '/api/agent-chats' })).json().chats.find((c: { id: string }) => c.id === s.central)
-    expect(row).toMatchObject({ state: 'idle', wait: 'feedback', waiting: { kind: 'feedback', text: '설정 › 에이전트 › 계정 · 열린 대화는 옛 계정으로 돈다' } })
+    // 새 계약 값을 줄에 싣지 않는다 (옛 버전 기기가 모르는 값에 깨지지 않게): 있는 칸 asks와 question 한 줄로
+    expect(row).toMatchObject({ state: 'idle', asks: true, waiting: { kind: 'question', text: '피드백으로 올릴까요? · 설정 › 에이전트 › 계정 · 열린 대화는 옛 계정으로 돈다' } })
+    expect(row.wait).toBeUndefined()
   })
 
   it('올리지 않기: 파일에 아무것도 없고 카드는 닫힌다', async () => {
@@ -73,7 +75,7 @@ describe('피드백 카드: 올리기 전에는 쓰지 않는다', () => {
     expect((await s.answer(card, 'drop')).statusCode).toBe(200)
     expect((await s.cards())[0]).toMatchObject({ answer: 'dropped' })
     expect(s.dayFiles()).toEqual([])
-    expect((await s.chatOf(s.central)).wait).toBeUndefined()
+    expect(await s.chatOf(s.central)).not.toHaveProperty('waiting')
     // 닫은 카드는 다시 올리지 못한다
     expect((await s.answer(card, 'file')).statusCode).toBe(409)
     expect(s.dayFiles()).toEqual([])
@@ -125,7 +127,10 @@ describe('피드백 카드: 올리기 전에는 쓰지 않는다', () => {
   })
 })
 
-describe('피드백 카드: 답하는 것은 사용자의 누름뿐', () => {
+// 여기서 보는 것은 셋뿐이다: MCP 입구의 표시가 붙은 요청, 허락 카드의 길, 중앙 대화의 셸 · 고치기 도구.
+// 화면과 에이전트를 가르는 것은 그 표시가 없음뿐이라, 표시 없이 루프백을 부르는 프로세스(하위 대화의 셸에서 node · python · 스크립트)는 화면의 누름으로 읽힌다.
+// 그 길은 이 시험이 보지 않는다 (main의 PUT /api/feedback/review · POST /api/feedback도 같다. PR #914 「남은 위험」)
+describe('피드백 카드: MCP 입구 · 허락 카드의 길 · 중앙의 셸로는 답하지 못한다', () => {
   it('MCP 입구의 표시(x-rw-agent)가 붙은 요청은 올리지도 닫지도 못한다', async () => {
     const s = await setup()
     const card = (await s.ask('홈')).json().card as string
@@ -145,14 +150,14 @@ describe('피드백 카드: 답하는 것은 사용자의 누름뿐', () => {
     expect((await s.cards())[0]!.answer).toBeUndefined()
   })
 
-  it('중앙의 셸: 피드백 API를 부르는 명령은 사용자에게 묻고, 피드백 파일을 직접 쓰는 명령 · 고치기 도구는 막힌다', () => {
+  it('중앙 대화의 셸만: curl로 피드백 API를 부르는 명령은 사용자에게 묻고(막지 않음), 피드백 파일을 직접 쓰는 명령 · 고치기 도구는 막힌다', () => {
     const ctx: PolicyCtx = { rid: '_central', write: 'read', mode: 'edit', planOk: false, scope: { kind: 'all' }, repo: '/w/app', readable: [], claimedBy: () => undefined }
     const posts = [
       `curl -s -X POST http://127.0.0.1:5174/api/feedback -H 'content-type: application/json' -d '{"kind":"수정","target":"홈","text":"글"}'`,
       `curl -s -X POST http://127.0.0.1:5174/api/agent-chats/c1/feedback-card -H 'content-type: application/json' -d '{"card":"abc","answer":"file"}'`,
       `curl -s -X PUT http://127.0.0.1:5174/api/feedback/review -H 'content-type: application/json' -d '{"key":"k","verdict":"진행"}'`,
     ]
-    // 묻는 카드는 명령을 그대로 보이고 사용자가 답한다 (묻지 않고 지나가지 않는다)
+    // 묻는 카드는 명령을 그대로 보이고 사용자가 답한다 (묻지 않고 지나가지 않는다). 중앙 대화의 판정만 본다: 하위 대화의 셸은 보지 않는다
     for (const command of posts) expect(judge(ctx, 'Bash', { command }).kind, command).toBe('ask')
     const writes = [
       `printf '## 09:00 · 수정 · 홈\\n\\n글\\n' >> ~/.config/research-workspace/personal/feedback/2026-12-01.md`,
@@ -185,7 +190,9 @@ describe('피드백 카드: 답할 때까지 남는다', () => {
     })()
     const chat = (await again.inject({ method: 'GET', url: `/api/agent-chats/${s.central}` })).json().chat as Chat
     expect(chat.items.find((it) => it.kind === 'feedback')).toMatchObject({ id: card })
-    expect(chat.wait).toBe('feedback')
+    // 멈춘 중앙: 답할 것으로 보이되(asks) 허락을 기다리는 것(wait)은 아니다 (「이어 하기」가 사라지지 않는다)
+    expect(chat.asks).toBe(true)
+    expect(chat.wait).toBeUndefined()
     expect(s.dayFiles()).toEqual([])
     expect((await again.inject({ method: 'POST', url: `/api/agent-chats/${s.central}/feedback-card`, payload: { card, answer: 'file' } })).statusCode).toBe(200)
     expect(listAllFeedback(s.dir)).toHaveLength(1)
@@ -210,6 +217,75 @@ describe('피드백 카드: 답할 때까지 남는다', () => {
     expect((await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { kind: '수정', target: '홈', text: '글' } })).statusCode).toBe(409)
     expect((await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { kind: '버그', target: '홈', text: '글' } })).statusCode).toBe(400)
     expect(fs.readdirSync(dir)).toEqual([])
+  })
+})
+
+describe('피드백 카드: 위치와 사라짐', () => {
+  it('위치 끝이 「 #숫자」면 카드를 열 때도 고쳐 올릴 때도 거절한다 (항목 키가 다른 항목과 겹치지 않게)', async () => {
+    const s = await setup()
+    expect((await s.ask('홈 #2')).statusCode).toBe(400)
+    expect(await s.cards()).toHaveLength(0)
+    const card = (await s.ask('홈 #둘')).json().card as string
+    expect((await s.answer(card, 'file', { kind: '수정', target: '홈 › 달력 #12', text: '글' })).statusCode).toBe(400)
+    expect((await s.cards())[0]!.answer).toBeUndefined()
+    expect(s.dayFiles()).toEqual([])
+    expect((await s.answer(card, 'file', { kind: '수정', target: '홈 › 달력 #12 뒤', text: '글' })).statusCode).toBe(200)
+  })
+
+  it('중앙을 새로 시작하면 답 없는 카드는 새 중앙으로 옮겨 가고, 답한 카드는 옛 중앙에 남는다', async () => {
+    const s = await setup()
+    const dropped = (await s.ask('닫을 것')).json().card as string
+    expect((await s.answer(dropped, 'drop')).statusCode).toBe(200)
+    const card = (await s.ask('홈')).json().card as string
+    const fresh = await s.app.inject({ method: 'POST', url: '/api/agent-central/fresh', payload: { from: s.central, text: '넘길 요약' } })
+    expect(fresh.statusCode, fresh.body).toBe(200)
+    const next = fresh.json().chat.id as string
+    expect(next).not.toBe(s.central)
+    const cardsOf = async (id: string) => (await s.chatOf(id)).items.filter((it): it is Card => it.kind === 'feedback').map((it) => it.id)
+    expect(await cardsOf(next)).toEqual([card])
+    expect(await cardsOf(s.central)).toEqual([dropped])
+    expect(s.dayFiles()).toEqual([])
+    // 새 중앙에서 답한다
+    await s.idle(next)
+    expect((await s.answer(card, 'file', undefined, undefined, next)).statusCode).toBe(200)
+    expect(listAllFeedback(s.dir)).toHaveLength(1)
+  })
+
+  it('대화가 길어 앞이 잘려도 답 없는 카드는 남는다', async () => {
+    const s = await setup()
+    const card = (await s.ask('홈')).json().card as string
+    await s.app.close()
+    apps.length = 0
+    // 저장된 중앙 대화에 줄을 많이 끼워 넣는다: 카드가 맨 앞, 그 뒤로 한도(400)를 넘는 글
+    const file = path.join(s.root, 'config', 'agent-chats', `${s.central}.json`)
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+    const first = saved.items.find((it: ChatItem) => it.kind === 'feedback')
+    const filler = Array.from({ length: 450 }, (_, i) => ({ kind: 'text', at: first.at, text: `줄 ${i}` }))
+    saved.items = [first, { kind: 'feedback', at: first.at, id: 'answered1', fb: first.fb, answer: 'dropped', answeredAt: first.at }, ...filler]
+    fs.writeFileSync(file, JSON.stringify(saved))
+    const app = buildApp({ configDir: path.join(s.root, 'config'), agentRunner: runner, feedbackDir: s.dir })
+    apps.push(app)
+    // 다시 저장되게 카드 하나를 더 연다
+    expect((await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { kind: '수정', target: '둘째', text: '글' } })).statusCode).toBe(200)
+    const chat = (await app.inject({ method: 'GET', url: `/api/agent-chats/${s.central}` })).json().chat as Chat
+    const ids = chat.items.filter((it): it is Card => it.kind === 'feedback').map((it) => it.id)
+    expect(ids).toContain(card)
+    expect(ids).not.toContain('answered1')
+    expect(chat.trimmed).toBeGreaterThan(40)
+    expect(chat.items.length).toBeLessThanOrEqual(401)
+    expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${s.central}/feedback-card`, payload: { card, answer: 'file' } })).statusCode).toBe(200)
+    expect(listAllFeedback(s.dir)).toHaveLength(1)
+  })
+
+  it('목록 줄: 차례가 도는 중앙 · 보관한 대화는 답할 것으로 세지 않고, 멈춤 · 오류인 중앙은 세되 허락 기다림(wait)은 아니다', async () => {
+    const s = await setup()
+    await s.ask('홈')
+    const saved = JSON.parse(fs.readFileSync(path.join(s.root, 'config', 'agent-chats', `${s.central}.json`), 'utf8'))
+    const row = (o: object) => rowOf({ ...saved, ...o })
+    for (const state of ['idle', 'stopped', 'error']) expect(row({ state }), state).toMatchObject({ asks: true, waiting: { kind: 'question' } })
+    for (const state of ['idle', 'stopped', 'error']) expect(row({ state }).wait, state).toBeUndefined()
+    for (const state of ['running', 'queued']) { expect(row({ state }).asks, state).toBeUndefined(); expect(row({ state }).waiting, state).toBeUndefined() }
+    expect(row({ state: 'idle', archived: true }).asks).toBeUndefined()
   })
 })
 

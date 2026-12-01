@@ -10,7 +10,7 @@
  * - 올린 항목은 「남긴 이: 중앙 대화」(by: central)와 사용자의 확인(reviews.yaml의 진행)을 함께 적는다: 사용자가 피드백 화면에서 진행을 누른 것과
  *   같은 모양이라 차례 계산 · 관리자에게 보내기 · 다른 컴퓨터(옛 버전)가 모두 「확인된 중앙 대화의 글 = 새 항목」으로 읽는다(규약 6절 0).
  *   확인을 적지 못하면 항목은 확인 전으로 남아 전처럼 피드백 화면이 묻는다(확인 없이 처리되는 쪽으로는 가지 않는다).
- * - 카드는 허락 카드(ask)가 아니라서 차례 끝 · 멈춤 · 다시 켜짐이 닫지 않는다. 답하기 전에는 대화 목록 · 알림 종에 사용자 차례로 보인다(rowOf의 wait: feedback).
+ * - 카드는 허락 카드(ask)가 아니라서 차례 끝 · 멈춤 · 다시 켜짐이 닫지 않는다. 답하기 전에는 대화 목록 · 알림 종에 사용자 차례로 보인다(rowOf의 asks와 question 한 줄: 새 계약 값을 줄에 싣지 않는다).
  */
 import crypto from 'node:crypto'
 import type { ChatItem, FeedbackCardAnswerBody, FeedbackCardText } from '@rw/core/contract/agentChats'
@@ -29,6 +29,14 @@ const isCard = (it: ChatItem): it is FeedbackCard => it.kind === 'feedback'
 export const openFeedbackCards = (items: readonly ChatItem[]): FeedbackCard[] => items.filter((it): it is FeedbackCard => isCard(it) && !it.answer)
 
 const tidy = (b: FeedbackCardText): FeedbackCardText => ({ kind: b.kind, target: b.target.replace(/\s+/g, ' ').trim().slice(0, 200), text: b.text.replace(/\r\n/g, '\n').trim().slice(0, 4000) })
+/**
+ * 위치 끝이 「 #숫자」인 글은 받지 않는다 (12/1 검토): 항목 키는 「날짜 시각 위치」이고 같은 분 · 같은 위치의 둘째부터 「 #2」가 붙으므로,
+ * 그런 위치의 첫 항목 키가 다른 항목의 둘째 키와 겹친다(카드가 가리키는 항목 · 확인이 엉뚱한 항목에 붙는다)
+ */
+const KEY_LIKE = /\s#\d+$/
+function checkTarget(target: string): void {
+  if (KEY_LIKE.test(target)) throw new WorkbenchError(400, t('위치는 「 #숫자」로 끝날 수 없습니다 (항목 번호와 겹칩니다)', 'The screen part cannot end with " #number" (it collides with item numbering)'))
+}
 const same = (a: FeedbackCardText, b: FeedbackCardText) => a.kind === b.kind && a.target === b.target && a.text === b.text
 
 /**
@@ -39,6 +47,7 @@ export function openFeedbackCard(c: Stored, b: FeedbackCardText): { card: Feedba
   const fb = tidy(b)
   if (!fb.text) throw new WorkbenchError(400, t('내용이 필요함', 'text is required'))
   if (!fb.target) throw new WorkbenchError(400, t('위치가 필요함', 'target is required'))
+  checkTarget(fb.target)
   const open = openFeedbackCards(c.items)
   const dup = open.find((x) => same(x.fb, fb))
   if (dup) return { card: dup, opened: false }
@@ -63,6 +72,7 @@ export function answerFeedbackCard(c: Stored, b: FeedbackCardAnswerBody, fb: { d
   if (!fb) throw new WorkbenchError(404, t('피드백 폴더가 설정되지 않았음', 'No feedback folder is set'))
   const text = b.edit ? tidy(b.edit) : card.fb
   if (!text.text || !text.target) throw new WorkbenchError(400, t('위치와 내용이 필요함', 'target and text are required'))
+  checkTarget(text.target)
   // 적기 전에 답한 것으로 둔다: 적는 중에 같은 카드의 둘째 누름이 와도 위에서 409 (적기가 던지면 되돌린다)
   card.answer = 'filed'
   let entry: ReturnType<typeof appendFeedback>
