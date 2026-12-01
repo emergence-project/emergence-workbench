@@ -1,12 +1,12 @@
 import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type FeedbackItem } from '../api'
 import { ApproveButton, Compose } from '../FeedbackAnswer'
+import { projectColor } from '../format'
 import { Card, CardActions, CardLabel, cardClass, CardTurn, type CardKind } from '../Card'
 import { eulReul, t } from '../i18n'
 import { kindLabel } from '../recordLabels'
 import { Icon } from '../icons'
-import { MoreMenu, type MoreItem } from '../MoreMenu'
 import { RECORD_KIND_ICON, RecordList } from '../RecordList'
 import { recordKind, recordRoute } from '../recordsPanelHelpers'
 import { feedbackKindName, REPLY } from '../feedbackTags'
@@ -14,7 +14,7 @@ import { go, type Route } from '../router'
 import { agentName, TASK_STATE_LABEL, taskLine } from '../taskView'
 import { AgentTag } from '../NameTag'
 import { recordLine } from '../workRecords'
-import { sendJudgment, TaskCard } from '../WorkTasks'
+import { SendBackRow, sendJudgment, TaskCard } from '../WorkTasks'
 import { qk } from '../queries'
 import { ApproveConfirmAll, approveEach } from '../TurnGroup'
 import { Sheet } from './Sheet'
@@ -52,7 +52,7 @@ export function PhoneTurns({ onSaved }: { onSaved(m: string): void }) {
       {failed.length > 0 && <div className="banner danger" role="alert">{t(`${failed.join(' · ')}${eulReul(failed[failed.length - 1]!)} 읽지 못해 그 차례가 빠져 있습니다. 잠시 뒤 다시 열어 보세요.`, `Could not read ${failed.join(', ')}, so those turns are missing. Open this again in a moment.`)}</div>}
       {/* 묶음 머리 없이 한 목록 (11/30 사용자 결정, 맥과 같다. 11/23~11/29는 결정 필요 · 확인만 두 머리, 그 전에는 종류마다 머리 셋): 결정 필요 카드가 종류 차례로, 그 아래 확인만 줄 */}
       {items.length > 0 && <section className="ph-group" data-ui="내 차례 묶음">
-        {TURN_GROUPS.flatMap((g) => decide.filter((x) => x.kind === g)).map((x) => <TurnCard key={x.key} x={x} onOpen={() => setOpen(x.key)} busy={busy === x.key} act={(send) => act(x.key, send)} />)}
+        {TURN_GROUPS.flatMap((g) => decide.filter((x) => x.kind === g)).map((x) => <TurnCard key={x.key} x={x} onOpen={() => setOpen(x.key)} busy={busy === x.key} act={(send) => act(x.key, send)} onSaved={onSaved} />)}
         {confirm.map((x) => <ConfirmLine key={x.key} x={x} onOpen={() => setOpen(x.key)} busy={busy === x.key} onApprove={() => act(x.key, () => approve(x))} />)}
       </section>}
       {!items.length && <p className="empty ph-empty">{loading ? t('불러오는 중…', 'Loading…') : t('지금 내 차례인 것이 없습니다. 피드백의 답, 에이전트의 질문, 지시의 결과, 흐름의 방향 보고가 오면 여기에 보입니다.', 'Nothing is waiting for you. Feedback answers, agent questions, instruction results and flow direction reports show up here.')}</p>}
@@ -70,7 +70,12 @@ const feedbackTitle = (e: FeedbackItem) => (e.status?.clean || e.text).split('\n
 const feedbackHead = (e: FeedbackItem) => (e.status?.note ?? '').split('\n')[0]!.trim()
 
 /** 프로젝트 이름: 사용자가 지은 이름이라 알약(라벨), 하단줄에 (12/1 카드 통일 「태그」) */
-const Project = ({ name }: { name: string }) => <span className="ph-project"><span className="tag label">{name}</span></span>
+/** 프로젝트 이름: 사용자가 지은 이름이라 알약(라벨), 하단줄에 (12/1 카드 통일 「태그」). 앞의 색 띠는 레일 머리글자와 같은 프로젝트 색 (12/1 사용자 답) */
+function Project({ rid, name }: { rid: string; name: string }) {
+  const color = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches.find((r) => r.id === rid)?.color
+  const style: Record<string, string> = { '--pc': projectColor(rid, color) }
+  return <span className="ph-project"><span className="tag label" style={style}><span className="ph-pc" aria-hidden />{name}</span></span>
+}
 
 /** 기록 종류 → 본문줄 모양 (카드 틀 data-kind) */
 const CARD_KIND: Record<string, CardKind> = { 질문: 'ask', 메모: 'memo', '할 일': 'todo', 지시: 'task' }
@@ -78,17 +83,20 @@ const CARD_KIND: Record<string, CardKind> = { 질문: 'ask', 메모: 'memo', '�
 /** 카드 전체가 시트 · 화면을 연다. 안의 단추 · 메뉴를 누르면 열지 않는다 */
 const opens = (open: () => void) => ({
   role: 'button', tabIndex: 0,
-  onClick: (ev: MouseEvent) => { if (!(ev.target instanceof Element && ev.target.closest('button, a, [role="menu"]'))) open() },
+  onClick: (ev: MouseEvent) => { if (!(ev.target instanceof Element && ev.target.closest('button, a, input, textarea, form, [role="menu"]'))) open() },
   onKeyDown: (ev: KeyboardEvent) => { if (ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); open() } },
 })
 
 /**
  * 결정 필요 카드 (12/1 「카드 통일」 다 판단 카드, 폰 변형): 카드 틀 그대로 상단줄 [차례 점][종류][상태 태그] … ⋯, 본문줄 종류마다(제목 · 글),
- * 하단줄 쓴 이 · 시각 · 곳. 폰은 판단 단추를 상단줄 아이콘 대신 카드 아래 전체 폭 줄에(누르기 쉽게, 시안 6절 「폰」), 채우지 않은 모양으로 둘까지.
- * 글이 필요한 답은 시트에서. 피드백의 결정을 묻는 답: 질문(시트) · 진행, 중단은 ⋯ 안
+ * 하단줄 쓴 이 · 시각 · 곳. 폰은 판단 단추를 상단줄 아이콘 대신 하단줄 아래 전체 폭 줄에(누르기 쉽게, 시안 6절 「폰」), 채우지 않은 모양으로.
+ * 글이 필요한 답은 시트에서. 피드백의 결정을 묻는 답: 질문(시트) · 중단 · 진행, 지시: 의견 보내기(카드 안 입력란) · 승인 (12/1 사용자 답)
  */
-function TurnCard({ x, onOpen, busy, act }: { x: TurnItem; onOpen(): void; busy: boolean; act(send: () => Promise<unknown>): void }) {
-  let label: ReactNode, state: ReactNode = null, body: ReactNode, bottom: ReactNode, kind: CardKind | undefined, buttons: ReactNode = null, more: MoreItem[] = []
+function TurnCard({ x, onOpen, busy, act, onSaved }: { x: TurnItem; onOpen(): void; busy: boolean; act(send: () => Promise<unknown>): void; onSaved(m: string): void }) {
+  const client = useQueryClient()
+  // 지시의 의견 보내기: 카드 안 한 줄 입력란 (시트의 지시 카드와 같은 부품 · 같은 판단 보내기)
+  const [sendBack, setSendBack] = useState(false)
+  let label: ReactNode, state: ReactNode = null, body: ReactNode, bottom: ReactNode, kind: CardKind | undefined, buttons: ReactNode = null
   if (x.kind === 'feedback') {
     const e = x.item
     const text = e.status?.ask ?? feedbackHead(e)
@@ -96,12 +104,13 @@ function TurnCard({ x, onOpen, busy, act }: { x: TurnItem; onOpen(): void; busy:
     state = e.kind && <span className="tag line">{feedbackKindName(e.kind)}</span>
     body = <><div className="kcard-title">{feedbackTitle(e)}</div>{text && <div className="ph-body">{text}</div>}</>
     bottom = <span className="kcard-when">{e.date.slice(5).replace('-', '/')}</span>
-    // 결정을 묻는 답만 카드에 온다(결과를 알린 답은 아래 확인만 줄). 글 없이 끝나는 진행 · 중단만 카드에서 바로
+    // 결정을 묻는 답만 카드에 온다(결과를 알린 답은 아래 확인만 줄). 질문은 시트에서, 글 없이 끝나는 중단 · 진행은 카드에서 바로.
+    // 피드백 답의 종류는 지난 결정이라 셋 다 늘 보인다 (12/1 사용자 답, 채우지 않은 모양)
     buttons = <>
       <button className="btn" disabled={busy} onClick={onOpen}>{REPLY['코멘트']}</button>
+      <button className="btn" disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '중단'))}>{REPLY['중단']}</button>
       <button className="btn" disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '진행'))}>{REPLY['진행']}</button>
     </>
-    more = [{ label: REPLY['중단']!, disabled: busy, onClick: () => act(() => api.reviewFeedback(e.key, '중단')) }]
   } else if (x.kind === 'record' || x.kind === 'library') {
     const { entry, file } = x.rec
     const k = recordKind(entry)
@@ -109,32 +118,41 @@ function TurnCard({ x, onOpen, busy, act }: { x: TurnItem; onOpen(): void; busy:
     label = <CardLabel icon={RECORD_KIND_ICON[k]}>{kindLabel(k)}</CardLabel>
     if (file.target !== 'project') state = <span className="kcard-m">{file.title}</span>
     body = <div className={`kcard-text${k === '질문' ? ' is-asked' : ''}`}>{recordLine(entry) || t('(빈 기록)', '(empty)')}</div>
-    bottom = <>{entry.by && <span className="record-by"><AgentTag by={entry.by} /></span>}<Project name={x.project} /></>
+    bottom = <>{entry.by && <span className="record-by"><AgentTag by={entry.by} /></span>}<Project rid={x.rid} name={x.project} /></>
   } else if (x.kind === 'task') {
     kind = 'task'
     label = <CardLabel icon={Icon.send}>{t('지시', 'Instruction')}</CardLabel>
     state = <span className="tag">{TASK_STATE_LABEL[x.task.state]}</span>
     body = <><div className="kcard-title">{x.task.title}</div>{x.task.conclusion && <div className="ph-body">{x.task.conclusion}</div>}</>
-    bottom = <><span className="record-by"><AgentTag by={x.task.agent} /></span><span className="kcard-fill">{taskLine(x.task)}</span><Project name={x.project} /></>
+    bottom = <><span className="record-by"><AgentTag by={x.task.agent} /></span><span className="kcard-fill">{taskLine(x.task)}</span><Project rid={x.rid} name={x.project} /></>
+    // 판단 카드의 행동 쌍 「의견 보내기 · 승인」 (12/1 사용자 답): 시트의 지시 카드와 같은 판단 보내기(sendJudgment). 카드를 누르면 지금처럼 시트에서 보고서를 읽는다
+    const { rid, task } = x
+    const judge = (verdict: 'approve' | 'send-back', note?: string) => act(() => sendJudgment(rid, task, verdict, note === undefined ? {} : { note }, onSaved, () => client.invalidateQueries({ queryKey: qk.tasks(rid) })))
+    buttons = sendBack
+      ? <SendBackRow onCancel={() => setSendBack(false)} onSend={(note) => { setSendBack(false); judge('send-back', note) }} />
+      : <>
+        <button className="btn" data-ui="수정 요청" disabled={busy} onClick={() => setSendBack(true)}>{t('의견 보내기', 'Send comment')}</button>
+        <button className="btn" data-ui="승인" disabled={busy} onClick={() => judge('approve')}>{t('승인', 'Approve')}</button>
+      </>
   } else if (x.kind === 'flow') {
     label = <CardLabel icon={Icon.branch}>{t('흐름', 'Flow')}</CardLabel>
     body = <><div className="kcard-title">{t(`결정을 기다리는 흐름 ${x.n}개`, `${x.n} flow(s) awaiting your decision`)}</div>
       <div className="ph-body">{t('방향 보고를 보고 계속 · 좁히기 · 종료를 정합니다.', 'Read the direction report and decide to continue, narrow or close.')}</div></>
-    bottom = <Project name={x.project} />
+    bottom = <Project rid={x.rid} name={x.project} />
   } else {
     label = <CardLabel icon={Icon.review}>{t('수정 검토', 'Edit review')}</CardLabel>
     body = <><div className="kcard-title">{t(`에이전트가 고친 노트 ${x.n}개`, `${x.n} notes edited by agents`)}</div>
       <div className="ph-body">{t('맥에서 변경사항을 보고 받거나 되돌립니다.', 'Review the changes and keep or undo them.')}</div></>
-    bottom = <Project name={x.project} />
+    bottom = <Project rid={x.rid} name={x.project} />
   }
   const open = x.kind === 'edits' ? () => go({ page: 'edits', rid: x.rid }) : x.kind === 'flow' ? () => go({ page: 'problems', rid: x.rid }) : onOpen
   // 판단 단추 줄이 하단줄 아래에 하나 더 있어 Card 대신 틀의 클래스(cardClass)로 그린다: 자리 · 값은 같다
   return (
     <article className={cardClass({ link: true, className: 'ph-card' })} data-kind={kind} data-ui="내 차례 카드" {...opens(open)}>
-      <div className="kcard-top"><CardTurn />{label}{state}{more.length > 0 && <CardActions><MoreMenu small items={more} /></CardActions>}</div>
+      <div className="kcard-top"><CardTurn />{label}{state}</div>
       <div className="kcard-body">{body}</div>
       <div className="kcard-bot">{bottom}</div>
-      {buttons && <div className="ph-btns">{buttons}</div>}
+      {buttons && <div className={`ph-btns${sendBack ? ' is-form' : ''}`}>{buttons}</div>}
     </article>
   )
 }
@@ -175,14 +193,14 @@ function TurnSheet({ x, onClose, onSaved }: { x: TurnItem; onClose(): void; onSa
     const { file, entry } = x.rec
     head = entry.by ? t(`${agentName(entry.by)}의 ${kindLabel(recordKind(entry))}`, `${kindLabel(recordKind(entry))} from ${agentName(entry.by)}`) : kindLabel(recordKind(entry))
     inner = <>
-      <div className="ph-meta"><Project name={x.project} />{file.target === 'project' ? t('이 프로젝트', 'This project') : file.title}</div>
+      <div className="ph-meta"><Project rid={x.rid} name={x.project} />{file.target === 'project' ? t('이 프로젝트', 'This project') : file.title}</div>
       <RecordList rid={x.rid} file={file} filter={recordKind(entry) === '지시' ? '지시' : '질문'} items={[entry]} work
         onGo={() => { const r = x.kind === 'library' ? libraryRoute(file.target) : recordRoute(x.rid, file, () => undefined); if (r) go(r) }} />
     </>
   } else if (x.kind === 'task') {
     head = x.task.title
     inner = <>
-      <div className="ph-meta"><Project name={x.project} />{t('지시', 'Instruction')}</div>
+      <div className="ph-meta"><Project rid={x.rid} name={x.project} />{t('지시', 'Instruction')}</div>
       <TaskCard rid={x.rid} task={x.task} open onToggle={onClose} onSaved={onSaved} reload={() => undefined}
         onEditProposal={() => go({ page: 'records', rid: x.rid })} />
     </>

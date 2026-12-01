@@ -93,6 +93,11 @@
 .ph-card .kcard-body > .kcard-title { font-weight: var(--fw-strong); overflow-wrap: anywhere; }
 .ph-body { font-size: var(--fs-sm); color: var(--text-2); line-height: 1.45; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ph-project > .tag { margin-right: 0; }
+/* 프로젝트 알약 앞의 색 띠: 레일 머리글자와 같은 프로젝트 색 (12/1 사용자 답, 옛 칩의 왼쪽 색 줄) */
+.ph-pc { flex: none; width: 3px; height: 10px; background: var(--pc); }
+/* 지시의 의견 보내기 입력란: 단추 줄 자리를 한 줄 입력란이 차지한다 */
+.ph-btns.is-form { display: block; }
+.ph-btns .tk-return .btn { height: var(--input-h-lg); }
 .ph-btns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-2); margin-top: var(--sp-1); }
 .ph-btns .btn, .ph-confirm-row .btn { height: var(--input-h-xl); justify-content: center; }
 .ph-empty { padding: var(--sp-5) var(--sp-2); }
