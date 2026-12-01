@@ -99,7 +99,7 @@ export function DayMemos() {
       </div>
     </li>
     : <li key={m.id} id={`memo-${m.id}`} className={`memo-row${m.done ? ' done' : ''}`} data-ui="메모 줄">
-      <span className="memo-text" title={m.text}>{m.text}</span>
+      <span className="day-memo-text" title={m.text}>{m.text}</span>
       <span className="day-time" title={`${m.date} ${m.time}`}>{monthDay(m.date)}</span>
       <MoreMenu small items={items(m)} tip={t('메모 메뉴', 'Memo menu')} ui="메모 메뉴" disabled={busy} />
     </li>
