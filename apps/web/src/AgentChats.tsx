@@ -40,6 +40,7 @@ export { TodoList, reviewOf } from './AgentChatItems'
 import { type Ask, TodoBar, ItemView, ChatHead, QueuedBar } from './AgentChatItems'
 import { LongBand } from './CentralFresh'
 import { AskDock } from './AgentAskDock'
+import { PlaceMark } from './PlaceMark'
 
 /**
  * 에이전트 대화 (10/21 "프로젝트 관리 먼저", 같은 날 "에이전트 창 구조 다시" · "코덱스와 Claude 앱 더 참고"):
@@ -337,7 +338,7 @@ export function newChatIn(rid: string): void {
 
 // ---------- 오른쪽 사이드바의 에이전트 탭 패널 ----------
 
-/** 지금 프로젝트의 대화. 머리줄(11/28): 「에이전트 대화」와 대화 목록 · 나란히 · 넓게 보기. 연 대화는 그 아래 둘째 줄(제목, 묶음과 상태 · 시각)에 보이고 프로젝트마다 기억한다 */
+/** 지금 프로젝트의 대화. 머리줄(11/28): 대화가 열린 곳의 표시(12/1) · 「에이전트 대화」와 대화 목록 · 나란히 · 넓게 보기. 연 대화는 그 아래 둘째 줄(제목, 묶음과 상태 · 시각)에 보이고 프로젝트마다 기억한다 */
 export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarget }: {
   rid: string
   note?: { file: string; title: string }
@@ -366,13 +367,15 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
   // 머리줄 (11/28 틀): 왼쪽 이름, 오른쪽에 대화 목록(보기 버튼이라 목록을 볼 때 불) · 변경사항 · 터미널, 나머지(나란히 · 넓게 보기)는 ⋯ 안
   const opened = useChat(current ?? '', !!current).data
   const [added, removed] = (opened?.items ?? []).reduce(([x, y], i) => (i.kind === 'edit' ? [x + i.added, y + i.removed] : [x, y]), [0, 0])
-  const canTerm = useTerminalAvailable() && !!terminal
+  const canTerm = useTerminalAvailable() && !!terminal, projects = useProjects()
   const more: MoreItem[] = [
     ...(onBeside ? [{ label: t('노트 옆 패널에 나란히', 'Side by side with the note'), ui: '대화 자리', disabled: !current, note: current ? undefined : t('대화를 먼저 여세요', 'Open a conversation first'), onClick: () => { if (current) onBeside(current) } }] : []),
     { label: t('에이전트 화면에서 넓게 보기', 'Open wide in the agent page'), ui: '넓게 보기', onClick: () => go(current ? { page: 'agent', id: current } : { page: 'agent' }) },
   ]
   const head = (
     <div className="rs-head rs-name ac-panel-head" data-ui="오른쪽 사이드바 머리줄">
+      {/* 이름 앞에 대화가 열린 곳 (12/1 피드백): 연 대화의 곳, 목록이면 이 패널의 곳. 중앙처럼 레일에 표시가 없는 곳은 없음 */}
+      <PlaceMark rid={opened?.rid ?? rid} projects={projects} />
       <span className="rs-name-t">{t('에이전트 대화', 'Agent chat')}</span>
       <button className={`icon-btn sm${current ? '' : ' on'}`} data-ui="대화 목록으로" aria-pressed={!current} disabled={!current}
         data-tip={rid === LIBRARY_RID ? t('지식의 대화 목록', 'Knowledge conversations') : t('이 프로젝트의 대화 목록', 'Conversations in this project')} aria-label={t('대화 목록', 'Conversations')} onClick={() => setOpen(null)}>{Icon.list}</button>

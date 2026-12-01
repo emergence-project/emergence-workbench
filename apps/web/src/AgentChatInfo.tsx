@@ -1,12 +1,13 @@
 import { useRef, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
-import { agentChatsApi, api, APP_RID, CENTRAL_RID, type Chat, type ChatItem } from './api'
+import { agentChatsApi, api, APP_RID, CENTRAL_RID, DEBATE_RID, type Chat, type ChatItem } from './api'
 import { relativeTime } from './format'
 import { go } from './router'
 import { inBackground } from './agentSeen'
 import { useChatAccount } from './ClaudeAccountsSettings'
-import { chatGroupName, projectName, stateName, useProjects } from './AgentChatParts'
+import { chatGroupName, stateName, useProjects } from './AgentChatParts'
+import { PlaceMark, placeName } from './PlaceMark'
 import { onWindows, revealLabel, t } from './i18n'
 import { flash } from './flash'
 import { useTerminalAvailable } from './TerminalPane'
@@ -16,7 +17,7 @@ import { SideTabs, useTakeSection, type PaneTab, type SideTab, type useSideColum
 import { CONTEXT_SECTION, FreshStartButton } from './CentralFresh'
 import { compactsOf } from './centralLong'
 import { secondsName } from './WorkLog'
-import { scopeName } from './AgentProjectPick'
+import { otherAppName, scopeName } from './AgentProjectPick'
 import { AgentChip, effortsOf, familyName, familyOf, isClaude, useModels } from './AgentPick'
 import { paneTabIn, paneTabsFor } from './agentPaneTab'
 import { EFFORT_NAME, effortLabel } from './ChatComposer'
@@ -29,21 +30,20 @@ const COMPACT_HINT = 0.8
 
 /**
  * 「이 대화」 칸 맨 위 「기본정보」 (11/30 시안 chat-screen 1절 안 C: 대화 머리의 둘째 줄을 여기로, 문서 정보 칸과 같은 양식):
- * 종류(프로젝트 · 앱 수정 · 중앙 · 지식과 범위, 중앙의 하위 대화면 「중앙의 하위 대화 ›」) · 상태 · PR · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더
+ * 담당 영역(12/1 피드백: 에이전트가 고칠 수 있는 곳과 읽기만 하는 곳) · 종류(직접 연 대화 · 기록의 질문 · 지시 · 중앙, 중앙의 하위 대화면 「중앙의 하위 대화 ›」) · 상태 · PR · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더
  */
 export function ChatBasic({ chat }: { chat: Chat }) {
   const projects = useProjects()
   const topics = useQuery({ queryKey: qk.topics(chat.rid), queryFn: () => api.research(chat.rid).topics(), enabled: chat.scope.kind === 'topic' }).data
   const account = useChatAccount(chat)
-  const project = projectName(chat.rid, projects)
-  const plain = chat.rid === CENTRAL_RID || chat.rid === APP_RID || chat.rid === LIBRARY_RID
   // 바깥 단추(Finder · 터미널)는 이 컴퓨터에서 연 화면 · 이 컴퓨터의 대화만 (터미널 칸과 같은 가림)
   const here = useTerminalAvailable() && !chat.machine
   return (
     <section className="ac-info" data-ui="이 대화 기본정보">
       <h3>{t('기본정보', 'Basic info')}</h3>
       <dl className="ac-info-list">
-        <dt>{t('종류', 'Kind')}</dt><dd>{plain ? (chat.rid === CENTRAL_RID ? t('중앙', 'Central') : project) : <button className="a" data-ui="대화 프로젝트" onClick={() => go({ page: 'overview', rid: chat.rid })}>{project}</button>} · {chatGroupName(chat)} · {scopeName(chat.scope, topics)}
+        <ChatArea chat={chat} projects={projects} topics={topics} />
+        <dt>{t('종류', 'Kind')}</dt><dd>{chat.rid === CENTRAL_RID ? t('중앙', 'Central') : chatGroupName(chat)}
           {chat.parent && <> · <button className="a" data-ui="중앙 작업 현황으로" data-tip={t('중앙의 작업 현황에서 다른 맡긴 일과 함께 보기', 'See it with the other handed-off work in Central')} onClick={() => go({ page: 'agent', id: chat.parent })}>{t('중앙의 하위 대화 ›', 'Central sub-conversation ›')}</button></>}</dd>
         <dt>{t('상태', 'State')}</dt><dd>{stateName(chat)} · {relativeTime(Date.parse(chat.updated))}{inBackground(chat) && <span data-ui="대화 백그라운드 명령"> · {t(`백그라운드 명령 ${chat.tasks}개`, `${chat.tasks} background command${chat.tasks! > 1 ? 's' : ''}`)}</span>}{chat.archived && <span className="muted"> · {t('보관함', 'Archived')}</span>}</dd>
         {chat.pr && <><dt>PR</dt><dd className="ac-info-out"><a className="a" data-ui="대화 PR" href={chat.pr.url} target="_blank" rel="noreferrer">#{chat.pr.number}</a>
@@ -59,6 +59,29 @@ export function ChatBasic({ chat }: { chat: Chat }) {
     </section>
   )
 }
+/**
+ * 담당 영역 (12/1 피드백 「정보에도 에이전트가 담당하는 권한을 가진 영역을」): 고칠 수 있는 곳을 레일과 같은 표시와 이름으로, 그 아래에 읽기만 하는 곳.
+ * 서버의 판정(agentPolicy.ts changeable · inScope, agentPrompts.ts의 범위 안내)과 같은 말: 이 프로젝트와 함께 고를 프로젝트(also)만 고치고, 주제 · 노트 범위면 그 폴더만, 그 밖은 읽기만.
+ * 중앙 · 토론은 참가와 권한 칸이 따로 있어 두지 않는다
+ */
+function ChatArea({ chat, projects, topics }: { chat: Chat; projects?: { id: string; title: string }[]; topics?: { id: string; title: string }[] }) {
+  if (chat.rid === CENTRAL_RID || chat.rid === DEBATE_RID) return null
+  const s = chat.scope
+  const place = (rid: string) => (
+    <span key={rid} className="ac-info-place"><PlaceMark rid={rid} projects={projects} tip={false} />
+      {rid === LIBRARY_RID ? placeName(rid) : <button className="a" data-ui="대화 프로젝트" onClick={() => go({ page: 'overview', rid })}>{placeName(rid, projects)}</button>}</span>
+  )
+  const app = chat.rid === APP_RID
+  const where = app ? <span>{s.app ? t(`${otherAppName(s.app)} 저장소`, `${otherAppName(s.app)} repository`) : t('이 앱의 저장소', 'This app\'s repository')}</span>
+    : <>{[chat.rid, ...(s.kind === 'project' ? s.also ?? [] : [])].map(place)}{(s.kind === 'topic' || s.kind === 'note') && <span className="muted">{scopeName(s, topics)}</span>}{s.kind === 'all' && <span className="muted">{t('모든 프로젝트 · 지식 라이브러리', 'Every project and the knowledge library')}</span>}</>
+  const rest = app ? t('작업 폴더에서만 고칩니다 · 연구 프로젝트는 읽기만', 'Edits only in its work folder · research projects are read-only')
+    : chat.rid === LIBRARY_RID ? t('개념노트를 고칩니다 · 연구 프로젝트는 읽기만', 'Edits concept notes · research projects are read-only')
+      : s.kind === 'all' ? t('이 프로젝트 밖은 고칠 때마다 묻습니다', 'Asks each time before changing outside this project')
+        : s.kind === 'project' ? t('다른 프로젝트와 개념노트는 읽기만', 'Other projects and concept notes are read-only')
+          : t('이 범위 밖은 읽기만 (다른 프로젝트 · 개념노트 포함)', 'Read-only outside this scope (other projects and concept notes too)')
+  return <><dt>{t('담당 영역', 'Works in')}</dt><dd data-ui="대화 담당 영역"><span className="ac-info-area">{where}</span><span className="muted ac-info-sub">{rest}</span></dd></>
+}
+
 /** 터미널에서 이어 하기는 맥만 (osascript로 터미널 앱을 연다) */
 const onMac = !onWindows && typeof navigator !== 'undefined' && /Mac/.test(navigator.userAgent)
 const outside = (run: () => Promise<unknown>) => { run().catch((e: unknown) => flash(e instanceof Error ? e.message : String(e), undefined, { error: true })) }
