@@ -14,6 +14,7 @@ import { checkCitations, citedKeys } from '../libraryBib.js'
 import { repoInfo } from '../gitsync.js'
 import { gitUsable } from '../git.js'
 import { previewStart, startLibraryGit } from '../libraryGitStart.js'
+import { sameComputer } from '../hostGuard.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
 
@@ -32,12 +33,16 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
     return { repo: await repoInfo(registry.libraryPath) }
   })
   /** 「git 저장소로 시작」 미리보기: 무엇이 커밋되고 무엇이 빠지는지. 라이브러리에는 쓰지 않는다 (12/1) */
-  app.get('/api/library/repo/start', replies(C.LibraryGitPlan), async (): Promise<C.LibraryGitPlan> => previewStart(registry.libraryPath))
-  /** 「git 저장소로 시작」: 사용자가 누를 때만. 로컬 저장소와 첫 커밋까지 (원격 · 올리기 없음). 예제 모드는 만들지 않는다 */
-  app.post('/api/library/repo/start', replies(C.LibraryGitPlan), async (req): Promise<C.LibraryGitPlan> => {
-    parseBody(C.StartLibraryGitBody, req.body ?? {})
+  app.get('/api/library/repo/start', replies(C.LibraryGitPlan), async (): Promise<C.LibraryGitPlan> => previewStart(registry.libraryPath, { pdfFolders: registry.pdfFoldersSet }))
+  /**
+   * 「git 저장소로 시작」: 사용자가 누를 때만. 로컬 저장소와 첫 커밋까지 (원격 · 올리기 없음). 예제 모드는 만들지 않는다.
+   * 이 컴퓨터의 화면에서 온 요청만 받고(다른 기기 · 프록시를 거친 요청은 아님), 사용자가 본 미리보기의 hash가 지금 계획과 같을 때만 만든다
+   */
+  app.post('/api/library/repo/start', replies(C.LibraryGitStarted), async (req): Promise<C.LibraryGitStarted> => {
+    const { hash } = parseBody(C.StartLibraryGitBody, req.body)
     if (ctx.opts.sandbox) throw new WorkbenchError(409, t('개발용 예제 모드에서는 git 저장소를 만들지 않습니다.', 'Sample mode does not make a Git repository.'))
-    return startLibraryGit(registry.libraryPath)
+    if (!sameComputer({ headers: req.headers, remoteAddress: req.socket?.remoteAddress })) throw new WorkbenchError(403, t('git 저장소로 시작하기는 라이브러리가 있는 컴퓨터의 화면에서만 합니다.', 'Starting the Git repository is done only from the screen of the computer that holds the library.'))
+    return startLibraryGit(registry.libraryPath, hash, { pdfFolders: registry.pdfFoldersSet })
   })
   /** 프로젝트 전체를 개념노트에 잇거나 끊는다 (research.yaml의 concepts:). 노트 없이 메인 노트만 있는 프로젝트용 */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/concepts', replies(C.ProjectConcepts), async (req): Promise<C.ProjectConcepts> => {
