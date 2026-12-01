@@ -6,7 +6,7 @@ import { InfoOrAgent } from './AgentSide'
 import { SideTabs } from './SectionToc'
 import { openRight, publishToc, rightModeNow, useRightMode } from './noteScreen'
 import { ABOUT_PARTS, type AboutPart, type AboutSection, partOf, sectionAnchor } from './aboutContent'
-import { checkKey, checkState, lastPr, prsSince, useAboutChecks, type AboutCheckState } from './aboutChecks'
+import { checkKey, checkRecord, checkState, lastPr, prsSince, useAboutChecks, type AboutCheckState } from './aboutChecks'
 import type { AboutCheck, AboutChecks, RulesView } from './api'
 import { askPart, needsUser, useRuleAsks } from './ResearchTables'
 import { queryClient, qk } from './queries'
@@ -64,7 +64,7 @@ export function AboutPage({ part, anchor, rightOpen, onSaved }: { part?: string;
       const d = e instanceof CustomEvent ? e.detail : undefined
       const x = ABOUT_PARTS.find((y) => y.id === d?.part)
       if (!x?.sections) return
-      const todo = (i: number) => prsSince(x.sections![i]!, checks.sections[checkKey(x, sectionAnchor(x.sections![i]!, i))])
+      const todo = (i: number) => prsSince(x.sections![i]!, checkRecord(checks.sections, x, x.sections![i]!, sectionAnchor(x.sections![i]!, i)))
       const i = typeof d.sec === 'number' ? d.sec : x.sections.findIndex((_, j) => todo(j).length > 0)
       const ns = i >= 0 ? todo(i) : []
       if (!ns.length) return
@@ -82,7 +82,7 @@ export function AboutPage({ part, anchor, rightOpen, onSaved }: { part?: string;
   const showTab = (v: SideTab) => { setTab(v); keepTab(v); if (v !== 'history') setPicked(null) }
   // 기본정보의 「이력 ›」: 확인 전인 절이면 「확인 전 ›」처럼 그 절의 최근 확인 전 줄을 고르고, 아니면 이력 보기만 켠다
   const historyHere = () => {
-    if (sec && prsSince(sec, checks.sections[checkKey(p, sectionAnchor(sec, at))]).length) openReview(p.id, at)
+    if (sec && prsSince(sec, checkRecord(checks.sections, p, sec, sectionAnchor(sec, at))).length) openReview(p.id, at)
     else showTab('history')
   }
   // 줄을 고르면 그 절로 간다
@@ -223,7 +223,7 @@ function AboutHeadCount({ checks, current }: { checks: AboutChecks; current: Abo
 interface SectionCheck { sec: AboutSection; i: number; key: string; state: AboutCheckState; rec?: AboutCheck }
 const sectionChecks = (x: AboutPart, c: AboutChecks): SectionCheck[] => c.enabled ? (x.sections ?? []).map((sec, i) => {
   const key = checkKey(x, sectionAnchor(sec, i))
-  const rec = c.sections[key]
+  const rec = checkRecord(c.sections, x, sec, sectionAnchor(sec, i))
   return { sec, i, key, rec, state: checkState(sec, rec, c.exists) }
 }) : []
 
@@ -282,7 +282,7 @@ function Sections({ part, at, history }: { part: AboutPart; at: number; history:
       {part.sections!.map((sec, i) => {
         if (i !== at) return null
         const key = checkKey(part, sectionAnchor(sec, i))
-        const rec = checks.sections[key]
+        const rec = checkRecord(checks.sections, part, sec, sectionAnchor(sec, i))
         const check: SectionCheckView = { key, rec, prs: sec.prs ?? [], dates: checks.prDates, enabled: checks.enabled, history, state: checks.enabled ? checkState(sec, rec, checks.exists) : 'checked' }
         return (
         <Section key={sec.title} name={sec.title} ui={sec.ui ?? sec.title} id={sectionAnchor(sec, i)} check={check} onReview={() => openReview(part.id, i)}>

@@ -15,7 +15,7 @@ export const ko: AboutSection = {
 }
 
 export const en: AboutSection = {
-  title: 'Work calendar',
+  title: 'Activity calendar',
   figure: <HomeMarksTable />,
   items: [
     { text: <>Shows one week (Sun to Sat); move between weeks with ‹ · This week · ›. Past days show finished to-dos, note edits, status changes and memos; future days show only deadlines ⚑. The calendar inside the work journal on the Records screen uses the same symbols.</> },
