@@ -12,7 +12,7 @@ import { appCallAsk, appCallMark, loopbackFirst } from './agentLoopback.js'
 import { placer } from './agentPlaces.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
 import { commandCritical } from './critical.js'
-import { ownComputer, SANDBOX_NET_TOOL } from './agentSandbox.js'
+import { ownComputer, ownComputerDenied, SANDBOX_NET_TOOL } from './agentSandbox.js'
 import { withRealPlaces } from './agentTemp.js'
 import { appTreeDenied, centralDenied, centralNoWrites } from './centralGuide.js'
 import { exists, isInside } from './fsutil.js'
@@ -306,15 +306,12 @@ function judgeWeb(ctx: PolicyCtx, tool: string, summary: string): Verdict {
 
 /**
  * 격리 안의 명령이 새 호스트로 나가려 할 때 (11/27, agentSandbox.ts): 「웹 보기」 토글을 따르고, 꺼져 있으면 호스트마다 묻는다(「늘」은 그 호스트만).
- * 명령 자체는 판정이 이미 허락했다 (pip install · curl …): 여기서는 어디로 나가는지만 본다.
- * 이 컴퓨터(루프백 · 이 컴퓨터의 주소와 이름 · 「폰에서 보기」 이름)는 묻지 않고 거절한다 (12/1): 물음에는 포트가 없고, 한 번 허락하면 라이브러리가
- * 그 호스트를 대화 내내 허락해 모든 포트(앱 서버 · 「같은 컴퓨터」만 확인하는 터미널 길)가 열린다. 흔한 꼴은 격리의 거절 목록이 먼저 막아 여기 오지 않는다
+ * 명령은 판정이 이미 허락했다: 어디로 나가는지만 본다. 이 컴퓨터는 거절(12/1, 한 번 허락하면 모든 포트가 열림), 내부 네트워크의 다른 기기는 매번 묻는다
  */
 function judgeNet(ctx: PolicyCtx, raw: string): Verdict {
   const host = raw.toLowerCase()
   const key = `net:${host}`
-  if (ownComputer(host)) return { kind: 'deny', reason: t(`격리 안의 명령은 이 컴퓨터에 접속하지 못합니다 · ${host}`, `Commands in the sandbox cannot connect to this computer · ${host}`), message: `Blocked: sandboxed commands cannot connect to this computer (${host}), on any port, and the user cannot allow it. Do not retry with another address, name, port or proxy; use the workbench MCP tools to read app data, or tell the user what you need.` }
-  // 내부 네트워크의 다른 기기는 토글 · 「늘」과 상관없이 매번 묻는다 (별도 검토: 자동 모드에서 앱 API 를 불렀다)
+  if (ownComputer(host)) return ownComputerDenied(host)
   if (LOCAL_HOST.test(host)) return { kind: 'ask', summary: t(`명령이 이 컴퓨터 · 내부 네트워크에 접속 · ${host}`, `A command connects to this computer or the local network · ${host}`), key, label: t(`내부 네트워크 · ${host}`, `Local network · ${host}`), does: 'outside', once: true }
   if (autoNow(ctx).web || ctx.always?.(key)) return { kind: 'allow' }
   return { kind: 'ask', summary: t(`명령이 인터넷에 접속 · ${host}`, `A command connects to the internet · ${host}`), key, label: t(`인터넷 · ${host}`, `Internet · ${host}`), does: 'web' }

@@ -16,9 +16,11 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import type { SandboxSettings } from '@anthropic-ai/claude-agent-sdk'
+import type { Verdict } from './agentPolicy.js'
 import type { RunInput } from './agentRun.js'
 import { appHostNames } from './agentLoopback.js'
 import { isInside } from './fsutil.js'
+import { t } from './i18n.js'
 import { git } from './git.js'
 
 export const SANDBOX_NET_TOOL = 'SandboxNetworkAccess'
@@ -72,6 +74,16 @@ export function ownComputer(raw: string, o: { names?: string[]; addresses?: stri
   const short = name.replace(/\.local$/, '')
   if (name && (h === name || h === short || h === `${short}.local`)) return true
   return (o.names ?? appHostNames()).some((n) => canonHost(n) === h)
+}
+
+/** 이 컴퓨터(ownComputer)로 나가는 네트워크 물음의 거절 (judgeNet) */
+export function ownComputerDenied(host: string): Verdict {
+  return {
+    kind: 'deny',
+    reason: t(`격리 안의 명령은 이 컴퓨터에 접속하지 못합니다 · ${host}`, `Commands in the sandbox cannot connect to this computer · ${host}`),
+    message: `Blocked: sandboxed commands cannot connect to this computer (${host}), on any port, and the user cannot allow it. `
+      + 'Do not retry with another address, name, port or proxy; use the workbench MCP tools to read app data, or tell the user what you need.',
+  }
 }
 
 /** 명령이 볼 수 없게 할 환경 변수 (에이전트 프로세스는 서버의 환경을 물려받는다) */
