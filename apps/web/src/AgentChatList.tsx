@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { LIBRARY_RID } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type ChatRow } from './api'
 import { ChatLine, isLive, newChatIn, projectName, useBulkChats, useChatList, useProjects } from './AgentChats'
@@ -14,7 +14,7 @@ import { store } from './store'
 
 /**
  * 에이전트 화면 사이드바의 대화 목록 (11/20 시안 1절 추천안, 피드백 09:23 · 00:30):
- * 맨 위 머리줄(11/29 사용자 결정 안 A: 다른 사이드바와 같은 부품)에 「에이전트」와 오른쪽 필터(깔때기: 대상 메뉴 전체 · 앱 개발 · 프로젝트마다 · 지식, 수 함께) · 여러 개 고르기 · 새 대화,
+ * 맨 위 머리줄(11/29 사용자 결정 안 A: 다른 사이드바와 같은 부품)에 「에이전트」와 새 대화 · 목록 · 목차 · ⋯(대상 · 여러 개 고르기). 고르는 동안은 머리줄이 「n개 고름 · 보관 · 취소」(12/1),
  * 그 아래 중앙, 그 아래는 「다음에 누가 움직여야 하나」로 묶은 상태 묶음(내 차례 · 작업 중 · 대기 · 종료, 머리에 수와 접기. 종료는 처음에 접힘. 빈 묶음은 숨김, 11/29),
  * 맨 아래에 붙은 보관함 아이콘(다시 누르면 닫힘). 예전(10/22–11/19)의 걸러 보기 칸(내 차례 · 일하는 중 · 모두)과 「＋ 새 대화」 줄, 11/20–11/29의 「☰ 대상」 줄은 없앴다.
  */
@@ -65,6 +65,17 @@ export function AgentSide({ id }: { id?: string }) {
   const [picked, setPicked] = useState<string[]>([])
   const bulk = useBulkChats()
   const stopPicking = () => { setPicking(false); setPicked([]) }
+  // 고르는 동안 Esc는 그만두기 (입력란 · 열린 메뉴가 먼저 받은 Esc는 건드리지 않는다)
+  useEffect(() => {
+    if (!picking) return
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target instanceof HTMLElement ? e.target : null
+      if (e.key !== 'Escape' || e.defaultPrevented || el?.closest('input, textarea, [contenteditable="true"], [role="menu"]')) return
+      setPicking(false); setPicked([])
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [picking])
   const pickOf = (c: ChatRow) => picking ? {
     on: picked.includes(c.id),
     disabled: c.machine ? t('다른 컴퓨터의 대화는 그 컴퓨터에서 고칩니다', 'Change it on the computer where it ran') : !archive && isLive(c.state) ? t('도는 대화는 멈춘 뒤 보관합니다', 'Stop it before archiving') : undefined,
@@ -108,24 +119,27 @@ export function AgentSide({ id }: { id?: string }) {
     ...(shown.length && !picking ? [{ label: archive ? t('여러 개 복원 · 삭제', 'Restore or delete several') : t('여러 개 보관', 'Archive several'), lead: Icon.pick, divider: true, ui: '대화 여러 개 고르기', onClick: () => setPicking(true) }] : []),
   ]
   const states = STATES.filter((s) => byState(s).length)
+  // 여러 개 고르기 (12/1 사용자 결정): 고르는 동안 머리줄이 「n개 고름 · 보관 · 취소」(보관함은 복원 · 삭제)로 바뀌고, 끝나면 원래 머리줄로. 예전에는 목록 위에 따로 뜬 줄이었다
+  const pickHead = !!shown.length && picking ? {
+    ui: '대화 고르기 머리줄',
+    content: <>
+      <span className="side-head-name ac-pick-n">{t(`${picked.length}개 고름`, `${picked.length} picked`)}</span>
+      <span className="sp" />
+      {archive
+        ? <>
+          <button className="btn sm" disabled={!picked.length || bulk.busy} onClick={() => void bulk.archive(picked, false).then(stopPicking)}>{t('복원', 'Restore')}</button>
+          <button className="btn sm danger" data-ui="대화 지우기" disabled={!picked.length || bulk.busy} onClick={() => void bulk.remove(picked).then((ok) => { if (ok) { if (id && picked.includes(id)) go({ page: 'agent' }); stopPicking() } })}>{t('삭제', 'Delete')}</button>
+        </>
+        : <button className="btn sm" disabled={!picked.length || bulk.busy} onClick={() => void bulk.archive(picked, true).then(stopPicking)}>{t('보관', 'Archive')}</button>}
+      <button className="btn sm" onClick={stopPicking}>{t('취소', 'Cancel')}</button>
+    </>,
+  } : undefined
 
   return (
-    <SideTabs label={t('에이전트', 'Agents')} actions={actions} more={more} moreOn={at !== ALL}>
+    <SideTabs label={t('에이전트', 'Agents')} actions={actions} more={more} moreOn={at !== ALL} swap={pickHead}>
       <div className="set-side ac-list" data-ui="대화 목록">
         {(listed?.app || listed?.chats.some((c) => c.rid === CENTRAL_RID)) && <CentralLine row={listed?.chats.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)} on={id === CENTRAL_PAGE || listed?.chats.some((c) => c.id === id && c.rid === CENTRAL_RID) === true} />}
         {archive && <div className="ac-archive-h" data-ui="보관함 머리">{t('보관함', 'Archive')} {archived}</div>}
-        {!!shown.length && picking && (
-          <div className="ac-pickbar" data-ui="대화 고르기 툴바">
-            <b>{t(`${picked.length}개 고름`, `${picked.length} picked`)}</b>
-            <span className="sp" />
-            {archive
-              ? <>
-                <button className="btn sm" disabled={!picked.length || bulk.busy} onClick={() => void bulk.archive(picked, false).then(stopPicking)}>{t('복원', 'Restore')}</button>
-                <button className="btn sm danger" data-ui="대화 지우기" disabled={!picked.length || bulk.busy} onClick={() => void bulk.remove(picked).then((ok) => { if (ok) { if (id && picked.includes(id)) go({ page: 'agent' }); stopPicking() } })}>{t('삭제', 'Delete')}</button>
-              </>
-              : <button className="btn sm" disabled={!picked.length || bulk.busy} onClick={() => void bulk.archive(picked, true).then(stopPicking)}>{t('보관', 'Archive')}</button>}
-            <button className="btn sm" onClick={stopPicking}>{t('취소', 'Cancel')}</button>
-          </div>)}
         {/* 목록을 받지 못했으면 빈 묶음("답할 대화가 없습니다") 대신 이유를 보인다 (11/21) */}
         {listQuery.error && !listed ? <div className="empty">{t(`대화 목록을 불러오지 못했습니다: ${listQuery.error.message}`, `Could not load conversations: ${listQuery.error.message}`)}</div>
           : archive

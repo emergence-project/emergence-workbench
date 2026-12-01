@@ -401,9 +401,10 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-perm-what .muted, .ac-perm-ctl .muted { font-size: var(--fs-xs); }
 .ac-perm .ac-hint { margin-top: var(--sp-1); }
 
-/* 여러 개 고르기 (10/28 시안 4절): 줄 앞 네모, 위에 고른 대화의 행동 줄 */
-.ac-pickbar { display: flex; align-items: center; gap: var(--sp-1); margin: var(--sp-1) var(--sp-1) 0; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-md); background: var(--bg-hover); font-size: var(--fs-xs); }
-.ac-pickbar .sp { flex: 1; }
+/* 여러 개 고르기 (10/28 시안 4절): 줄 앞 네모 */
+/* 고르는 동안은 왼쪽 사이드바 머리줄이 「n개 고름 · 보관 · 취소」로 바뀐다 (12/1, SideTabs swap). 높이 · 아래 선은 머리줄 그대로, 좁으면 이름만 줄이고 단추는 줄 바꾸지 않는다 */
+.ac-pick-n { min-width: 0; }
+.side-head-swap .btn { flex: none; white-space: nowrap; }
 .ac-pick { flex: none; width: 13px; height: 13px; border: 1.4px solid var(--line-strong); border-radius: 3px; box-sizing: border-box; }
 .ac-pick.on { background: var(--text-2); border-color: var(--text-2); }
 /* 묶음 칸 (10/31 시안 3절): 일부만 골랐으면 가운데 가로줄 */
@@ -412,7 +413,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-group-pick { flex: none; display: inline-flex; align-items: center; padding: var(--sp-1); border: 0; background: none; cursor: pointer; }
 .ac-group-pick:disabled { cursor: default; opacity: 0.4; }
 .ac-line.picked { background: var(--bg-hover); }
-.ac-pickbar .btn.danger { color: var(--danger); }
 /* 대화 묶음 (10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ 2절): 기록의 질문 · 지시 | 직접 연 대화. 기록 대화가 없으면 머리를 두지 않는다 */
 /* 절 이름은 항목과 같은 크기, 굵게 (두 사이드바의 글꼴 단계, 11/28) */
 .ac-sub-h { font-size: var(--t-side-fs); font-weight: var(--t-side-fw); color: var(--t-side-c); padding: var(--sp-2) var(--sp-2) var(--sp-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -130,6 +130,8 @@ export const DEFAULT_SCREENS = [
   ['agent-unseen', '#/agent/{chat}', '대화 목록'],
   // 보관함을 연 사이드바 (11/19 피드백 09:23): 맨 아래 상자 아이콘이 눌린 모양, 위는 「보관함 n」 제목만 (shots.mjs가 끝난 대화 하나를 보관했다가 되돌린다)
   ['agent-archive', '#/agent/{done}', '대화 목록'],
+  // 대화 여러 개 고르기 (12/1 사용자 결정): 사이드바 머리줄 ⋯의 「여러 개 보관」을 누르고 고를 수 있는 첫 대화를 고른 모습. 고르는 동안 머리줄이 「n개 고름 · 보관 · 취소」로 바뀐다
+  ['agent-pick-several', '#/agent/{done}', '대화 목록', ['머리줄 더 보기', '대화 여러 개 고르기', '[data-ui="대화 줄"]:not([disabled])']],
   // 백그라운드 명령이 도는 대화 (11/20 피드백 23:34): 끝난 대화에 명령 2개를 붙여(shots.mjs가 응답을 바꾼다) 머리 「작업 중 · 백그라운드 명령 2개」 · 목록 작업 중 묶음 · 끝 줄
   ['agent-background', '#/agent/{done}', '[data-ui="에이전트 대화"]'],
   ['agent-ask-dock', '#/agent/{done}', '답할 카드'],
