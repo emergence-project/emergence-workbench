@@ -1,0 +1,200 @@
+// 중앙 대화의 읽기 도구 (12/1): chat_read · chat_list all · repos_status · app_version의 서버 줄. 중앙에게만 붙고, 답은 줄이고 비밀은 가린다
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { describe, expect, it } from 'vitest'
+import type { Chat } from '@rw/core/contract/agentChats'
+import { CENTRAL_BRIEF, CENTRAL_READS } from './centralBrief.js'
+import { createMcpServer } from './mcp.js'
+import { chatDigest, maskSecrets, reposText } from './mcpCentralRead.js'
+import { isResearchWrite, mcpToolKinds } from './mcpToolKinds.js'
+import { ciOf, parseWorktrees, repoState, type RepoGh } from './repoStatus.js'
+import { app, tmp, useSampleApp } from './testkit.js'
+
+useSampleApp()
+
+const READS = ['chat_read', 'repos_status']
+const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } })
+const textOf = (r: Awaited<ReturnType<Client['callTool']>>) => (r.content as { type: string; text: string }[])[0]!.text
+
+async function connect(opts: Parameters<typeof createMcpServer>[0]): Promise<Client> {
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  await createMcpServer({ baseUrl: 'http://127.0.0.1:5174', ...opts }).connect(a)
+  const c = new Client({ name: 'test', version: '0' })
+  await c.connect(b)
+  return c
+}
+
+const at = (min: number) => new Date(Date.UTC(2026, 11, 1, 9, min)).toISOString()
+const NOW = new Date(Date.UTC(2026, 11, 1, 10, 0))
+const chat = (over: Partial<Chat> = {}): Chat => ({
+  id: '2026-12-01-1a2b3c4d', rid: '_app', title: '고치기', agent: 'claude-code', scope: { kind: 'app' }, write: 'notes', state: 'waiting', mode: 'edit', model: 'opus', effort: 'medium',
+  claims: [], changed: ['apps/web/src/A.tsx'], added: 3, removed: 1, wait: 'ask', archived: false, branch: 'claude/app-1a2b3c4d', pr: { number: 12, url: 'u' }, parent: '2026-11-30-cccccccc',
+  created: at(0), updated: at(50), always: [], todos: [{ text: '고치기', state: 'completed' }, { text: '검사', state: 'in_progress' }],
+  items: [
+    { kind: 'user', at: at(1), text: '버튼을 고쳐 주세요', relayed: true },
+    ...Array.from({ length: 5 }, (_, n) => ({ kind: 'step' as const, at: at(2 + n), tool: n % 2 ? 'Read' : 'Bash', summary: `읽기 ${n}` })),
+    { kind: 'think', at: at(8), text: '생각' },
+    { kind: 'text', at: at(9), text: `이메일 someone@example.com, 열쇠 sk-ant-${'a1'.repeat(20)} 와 api_key=abcd1234efgh5678 를 봤습니다. ${'긴 글 '.repeat(800)}` },
+    { kind: 'result', at: at(10), ok: true, seconds: 180, spent: 0.42, cost: 1.5, context: { used: 47_000, window: 200_000 } },
+    { kind: 'ask', at: at(11), id: 'k1', tool: 'Bash', summary: 'gh pr merge 12 --squash', critical: 'merge' },
+  ],
+  ...over,
+})
+
+describe('중앙의 읽기 도구는 중앙에게만 (12/1)', () => {
+  it('chat_read · repos_status는 중앙 입구에만 붙고, 다른 대화 · 앱 고치기 · 바깥 입구에는 없다. 둘 다 읽기 표시라 묻지 않는다', async () => {
+    const names = async (opts: Parameters<typeof createMcpServer>[0]) => new Set((await (await connect(opts)).listTools()).tools.map((t) => t.name))
+    const central = await names({ central: true, chat: 'c0' })
+    for (const n of READS) expect(central, n).toContain(n)
+    for (const opts of [{}, { appChat: 'c-1' }, { chat: 'c-2' }]) for (const n of READS) expect((await names(opts)).has(n), `${JSON.stringify(opts)} ${n}`).toBe(false)
+    for (const n of READS) {
+      expect(mcpToolKinds().get(n)).toBe('read')
+      expect(isResearchWrite(n)).toBe(false)
+    }
+  })
+
+  it('중앙 안내문에 읽기 세 줄이 들어가고, 거기 적은 도구 이름은 모두 중앙의 실제 도구다', async () => {
+    for (const l of CENTRAL_READS) expect(CENTRAL_BRIEF).toContain(l)
+    expect(CENTRAL_READS.join('\n')).toMatch(/curl[\s\S]*sed -n/)
+    const tools = new Set((await (await connect({ central: true, chat: 'c0' })).listTools()).tools.map((t) => t.name))
+    for (const w of CENTRAL_READS.join(' ').match(/\b[a-z]+_[a-z]+\b/g) ?? []) expect(tools, w).toContain(w)
+  })
+})
+
+describe('chat_read', () => {
+  it('머리(상태 · 기다리는 카드 전문 · PR · 할 일 · 맥락)와 마지막 항목을 줄여 보이고, 이메일 · 열쇠를 가린다', () => {
+    const out = chatDigest(chat(), 10, NOW)
+    expect(out).toContain('state waiting (waits on ask)')
+    expect(out).toContain('branch claude/app-1a2b3c4d · PR #12')
+    expect(out).toContain('todos 1/2 done; now: 검사')
+    expect(out).toContain('context 47k / 200k tokens · cost so far $1.50')
+    expect(out).toContain('open card k1 [critical: merge] Bash: gh pr merge 12 --squash')
+    // 도구 줄 다섯은 한 줄로, 생각은 빼고
+    expect(out).toContain('tools ×5 (Bash 3, Read 2); last: 읽기 4')
+    expect(out).not.toContain('생각')
+    expect(out).toContain('central (relayed): 버튼을 고쳐 주세요')
+    // 마지막 에이전트 글도 2,000자에서 자른다
+    expect(out).toMatch(/\(\+\d+ chars\)/)
+    expect(out).not.toContain('someone@example.com')
+    expect(out).not.toMatch(/sk-ant-a1/)
+    expect(out).not.toContain('abcd1234efgh5678')
+    expect(out).toContain('<email>')
+    // last: 묶음 수만큼, 0이면 머리만
+    expect(chatDigest(chat(), 2, NOW)).toContain('--- last 2 of 5 entries (3 older not shown)')
+    expect(chatDigest(chat(), 0, NOW)).not.toContain('--- last')
+  })
+
+  it('비밀 가림은 날짜 · 커밋 해시 · 대화 id를 둔다', () => {
+    const s = 'feedback key: 2026-11-30 02:19 계정 · commit 4c0340b8e2 · 2026-12-01-1a2b3c4d · token=ghp_abcdefghijklmnopqrstuvwxyz0123'
+    const m = maskSecrets(s)
+    expect(m).toContain('key: 2026-11-30 02:19')
+    expect(m).toContain('4c0340b8e2')
+    expect(m).toContain('2026-12-01-1a2b3c4d')
+    expect(m).not.toContain('ghp_')
+    expect(maskSecrets('Authorization: Bearer abcdef0123456789xyz')).toBe('Authorization: Bearer <secret>')
+  })
+
+  it('도구는 GET /api/agent-chats/:id만 부르고, chat_list all은 모든 대화를 한 줄씩 (보관은 빼고)', async () => {
+    const urls: string[] = []
+    const rows = [chat(), chat({ id: '2026-11-01-dddddddd', title: '옛 대화', archived: true }), chat({ id: '2026-11-29-eeeeeeee', rid: 'p1', title: '노트', machine: 'mini', parent: undefined })]
+    const f = (async (input: string | URL) => {
+      const u = new URL(String(input))
+      urls.push(u.pathname)
+      if (u.pathname === '/api/agent-chats') return json({ chats: rows.map(({ items: _i, always: _a, todos: _t, ...r }) => r), limit: 6, app: true, handOff: true })
+      return json({ chat: chat() })
+    }) as typeof fetch
+    const c = await connect({ central: true, chat: 'c0', fetch: f })
+    const one = textOf(await c.callTool({ name: 'chat_read', arguments: { id: '2026-12-01-1a2b3c4d', last: 3 } }))
+    expect(one).toContain('--- last 3 of 5 entries')
+    const all = textOf(await c.callTool({ name: 'chat_list', arguments: { all: true } }))
+    expect(all).toMatch(/^2 conversations \(archived left out\)/)
+    expect(all).toContain('2026-11-29-eeeeeeee · p1 · "노트" · waiting/ask · on mini')
+    expect(all).not.toContain('옛 대화')
+    expect(textOf(await c.callTool({ name: 'chat_list', arguments: { all: true, archived: true } }))).toContain('옛 대화')
+    expect(urls).toEqual(['/api/agent-chats/2026-12-01-1a2b3c4d', '/api/agent-chats', '/api/agent-chats'])
+    // 모르는 모양이면 판이 다르다고
+    const odd = await connect({ central: true, chat: 'c0', fetch: (async () => json({ chat: { id: 1 } })) as typeof fetch })
+    expect(textOf(await odd.callTool({ name: 'chat_read', arguments: { id: 'x' } }))).toContain('different versions')
+  })
+})
+
+describe('repos_status', () => {
+  const run = (dir: string, ...args: string[]) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).toString().trim()
+
+  it('worktree 목록 · CI 묶음 읽기', () => {
+    const out = 'worktree /a/app\nHEAD 1111111\nbranch refs/heads/main\n\nworktree /a/w/one\nHEAD 2222222abc\nbranch refs/heads/claude/app-1\n\nworktree /a/w/gone\nHEAD 3333333abc\ndetached\nprunable gitdir file points to non-existent location\n'
+    expect(parseWorktrees(out)).toEqual([{ dir: '/a/w/one', branch: 'claude/app-1', missing: false }, { dir: '/a/w/gone', branch: '(detached 3333333)', missing: true }])
+    expect(ciOf([])).toBe('none')
+    expect(ciOf([{ status: 'COMPLETED', conclusion: 'SUCCESS' }, { state: 'SUCCESS' }])).toBe('passed')
+    expect(ciOf([{ status: 'IN_PROGRESS', conclusion: null }, { status: 'COMPLETED', conclusion: 'SUCCESS' }])).toBe('pending')
+    expect(ciOf([{ status: 'IN_PROGRESS' }, { status: 'COMPLETED', conclusion: 'FAILURE' }])).toBe('failed')
+  })
+
+  it('실제 git 저장소: 브랜치 · 남은 고침 · 앞섬/뒤처짐 · 작업 사본 · 합쳐짐, 받기 없이. GitHub 저장소만 gh로 열린 PR과 CI', async () => {
+    const root = fs.mkdtempSync(path.join(tmp, 'repos-'))
+    const origin = path.join(root, 'origin.git')
+    const clone = path.join(root, 'clone')
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin])
+    execFileSync('git', ['clone', '-q', origin, clone], { stdio: 'pipe' })
+    run(clone, 'commit', '-q', '--allow-empty', '-m', 'a')
+    run(clone, 'push', '-q', 'origin', 'main')
+    run(clone, 'commit', '-q', '--allow-empty', '-m', 'b')
+    fs.writeFileSync(path.join(clone, 'x.txt'), 'x')
+    run(clone, 'worktree', 'add', '-q', '-b', 'claude/app-new', path.join(root, 'wt-new'), 'origin/main')
+    run(path.join(root, 'wt-new'), 'commit', '-q', '--allow-empty', '-m', 'c')
+    run(clone, 'worktree', 'add', '-q', '-b', 'claude/app-done', path.join(root, 'wt-done'), 'origin/main')
+    const before = run(clone, 'for-each-ref')
+    const calls: string[][] = []
+    const gh: RepoGh = async (_dir, args) => { calls.push(args); throw new Error('no gh') }
+    const s = await repoState({ kind: 'app', dir: clone }, gh)
+    expect(s).toMatchObject({ kind: 'app', name: 'clone', branch: 'main', dirty: 1, upstream: 'origin/main', ahead: 1, behind: 0, noPrs: 'not-github' })
+    expect([...s.worktrees].sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+      { name: 'wt-done', branch: 'claude/app-done', dirty: 0, ahead: 0, merged: true },
+      { name: 'wt-new', branch: 'claude/app-new', dirty: 0, ahead: 1 },
+    ])
+    // GitHub가 아니면 gh를 부르지 않고, 읽기만 했다 (ref가 그대로)
+    expect(calls).toEqual([])
+    expect(run(clone, 'for-each-ref')).toBe(before)
+    // GitHub 저장소: 열린 PR과 CI, 합쳐진 PR의 브랜치는 합쳐짐
+    run(clone, 'remote', 'set-url', 'origin', 'https://github.com/example/repo.git')
+    const fake: RepoGh = async (_dir, args) => {
+      calls.push(args)
+      return JSON.stringify(args.includes('open')
+        ? [{ number: 7, headRefName: 'claude/app-x', title: '열린 PR', isDraft: false, statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'FAILURE' }] }]
+        : [{ headRefName: 'claude/app-new' }])
+    }
+    const g = await repoState({ kind: 'app', dir: clone }, fake)
+    expect(g.prs).toEqual([{ number: 7, branch: 'claude/app-x', title: '열린 PR', ci: 'failed' }])
+    expect(g.worktrees.find((w) => w.name === 'wt-new')).toMatchObject({ merged: true })
+    expect(calls.every((a) => a[0] === 'pr' && a[1] === 'list')).toBe(true)
+    const shown = reposText({ repos: [g], at: NOW.toISOString() }, NOW)
+    expect(shown).toContain('[app] clone: main · 1 uncommitted · 1 ahead 0 behind origin/main')
+    expect(shown).toContain('  - wt-new · claude/app-new · clean · 1 ahead of origin/main · merged')
+    expect(shown).toContain('  open PRs: #7 claude/app-x CI failed "열린 PR"')
+    expect(shown).not.toContain(root)
+    // gh가 실패하면 그 칸만 모름
+    expect((await repoState({ kind: 'app', dir: clone }, gh)).noPrs).toBe('gh-failed')
+    expect(await repoState({ kind: 'project', dir: path.join(root, 'none'), id: 'p' }, gh)).toMatchObject({ error: 'folder missing', id: 'p' })
+  })
+
+  it('GET /api/agent-central/repos는 등록한 연구 저장소를 이름만으로 답하고, /api/app/server는 켜진 때 · pid를 답한다 (계약 검사)', async () => {
+    const r = (await app.inject({ method: 'GET', url: '/api/agent-central/repos' })).json() as { repos: { kind: string; name: string; id?: string }[] }
+    expect(r.repos).toContainEqual(expect.objectContaining({ kind: 'project', name: 'sample-research', id: 'sample-research' }))
+    expect(JSON.stringify(r)).not.toContain(tmp)
+    const s = (await app.inject({ method: 'GET', url: '/api/app/server' })).json() as { started: string; pid: number }
+    expect(s.pid).toBe(process.pid)
+    expect(Date.parse(s.started)).toBeLessThanOrEqual(Date.now())
+    // MCP app_version의 둘째 줄
+    const f = (async (input: string | URL) => {
+      const u = new URL(String(input))
+      return new Response((await app.inject({ method: 'GET', url: u.pathname + u.search })).body, { status: 200, headers: { 'content-type': 'application/json' } })
+    }) as typeof fetch
+    const v = textOf(await (await connect({ central: true, chat: 'c0', fetch: f })).callTool({ name: 'app_version', arguments: {} }))
+    expect(v).toMatch(new RegExp(`Server: started .* pid ${process.pid}, port 5174\\.`))
+    const repos = textOf(await (await connect({ central: true, chat: 'c0', fetch: f })).callTool({ name: 'repos_status', arguments: {} }))
+    expect(repos).toContain('[project] sample-research')
+  })
+})

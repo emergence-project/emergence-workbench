@@ -31,7 +31,13 @@ export async function appVersionOf(app: FastifyInstance, ctx: Ctx, work?: string
   return { ...v, line: versionLine(v) }
 }
 
+/** 이 서버가 켜진 때 (모듈을 읽은 때 = 서버 프로세스가 시작한 때) */
+const STARTED = new Date().toISOString()
+
 export function registerAppVersion(app: FastifyInstance, ctx: RouteContext): void {
+  /** 서버가 켜진 때와 프로세스 번호 (MCP app_version, 12/1): 중앙이 lsof · ps를 돌리지 않게 */
+  app.get('/api/app/server', replies(A.AppServer), async (): Promise<A.AppServer> => ({ started: STARTED, pid: process.pid }))
+
   /** chat = 묻는 앱 고치기 대화의 id (그 작업 사본의 커밋을 함께 답한다), central=1 = 중앙 대화 (앱 저장소 자신이 작업 폴더다) */
   app.get<{ Querystring: { chat?: string; central?: string } }>('/api/app/version', replies(A.AppVersionReply), async (req): Promise<A.AppVersionReply> => {
     const repo = ctx.opts.appRepo

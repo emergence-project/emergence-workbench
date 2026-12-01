@@ -25,6 +25,7 @@ import { registerResearches } from './routes/researches.js'
 import { registerSettings } from './routes/settings.js'
 import { registerAppFolders } from './routes/appFolders.js'
 import { registerAppVersion } from './routes/appVersion.js'
+import { registerCentralRepos } from './routes/centralRepos.js'
 import { registerSetup } from './routes/setup.js'
 import { noteAgentCall } from './agentSeen.js'
 import { registerFeedback } from './routes/feedback.js'
@@ -407,6 +408,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerSettings(app, ctx)
   registerAppFolders(app, ctx)
   registerAppVersion(app, ctx)
+  registerCentralRepos(app, ctx)
   registerSetup(app, ctx)
   registerCommonRules(app, ctx)
   registerFeedback(app, ctx)

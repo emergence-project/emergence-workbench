@@ -9,6 +9,7 @@ import { mergedNote } from './appVersion.js'
 import { registerArchiveTool, registerRoomTools } from './mcpRoom.js'
 import { registerReviewTools } from './mcpReview.js'
 import { mockupAnswerText } from './agentMockupText.js'
+import { allChats, registerCentralReadTools } from './mcpCentralRead.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
@@ -131,10 +132,13 @@ export function registerChatTools(server: McpServer, o: {
     }
     server.registerTool('chat_list', {
       title: 'Sub-conversations',
-      description: 'Your sub-conversations, and apps = the other apps whose repositories are on this computer (open an app conversation for one with chat_open app). Each: id, project (_app = an app conversation, app = which other app if not this one), title, state, wait (ask = a permission card; plan / mockup = a card only the user answers), pull request, report (with reported: true its own report section from the last turn, whole: what changed, where, decision, what is left; otherwise its last agent text, cut) and, for closed ones, the summary. Check it before opening a new one.',
-      inputSchema: {},
+      description: 'Your sub-conversations, and apps = the other apps whose repositories are on this computer (open an app conversation for one with chat_open app). Each: id, project (_app = an app conversation, app = which other app if not this one), title, state, wait (ask = a permission card; plan / mockup = a card only the user answers), pull request, report (with reported: true its own report section from the last turn, whole: what changed, where, decision, what is left; otherwise its last agent text, cut) and, for closed ones, the summary. Check it before opening a new one. all: true lists every conversation instead (yours and the others, on this computer and synced from other computers), one line each; read one with chat_read.',
+      inputSchema: {
+        all: z.boolean().optional().describe('Every conversation, not only yours (one line each)'),
+        archived: z.boolean().optional().describe('With all: include archived ones'),
+      },
       annotations: ro,
-    }, async () => call('/api/agent-central', (b: { kids: unknown[]; apps?: unknown[] }) => (b.apps?.length ? { kids: b.kids, apps: b.apps } : b.kids)))
+    }, async ({ all, archived }) => (all && get ? allChats(get, !!archived) : call('/api/agent-central', (b: { kids: unknown[]; apps?: unknown[] }) => (b.apps?.length ? { kids: b.kids, apps: b.apps } : b.kids))))
     server.registerTool('feedback_turns', {
       title: 'Feedback for the agent',
       description: 'App feedback items that are the agent\'s turn now (new items, revise requests, unanswered comments): key, kind, screen part (target), text, reasons, taken (another computer or the cloud routine claimed it: skip), chat (a conversation here already handles it), group (items with the same group go to one conversation: fixes on the same screen, or questions · suggestions). Use it when the user asks to handle new feedback, then open one feedback sub-conversation per group with chat_open (feedbacks = the keys of that group).',
@@ -216,5 +220,7 @@ export function registerChatTools(server: McpServer, o: {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     }, async (a) => kidCall('/api/agent-central/close', a, 'Closed'))
     registerRoomTools(server, post); registerArchiveTool(server, post); registerReviewTools(server, post)
+    // 12/1: 대화 내용 · 저장소 상태를 셸(curl · git 반복문) 없이 읽는다. 중앙에게만 (다른 대화가 다른 프로젝트의 대화를 읽지 않게)
+    if (get) registerCentralReadTools(server, get, ro)
   }
 }

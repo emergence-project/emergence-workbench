@@ -120,7 +120,8 @@ describe('MCP 입구 (읽기)', () => {
     const c = new Client({ name: 'test', version: '0' })
     await c.connect(b)
     await c.callTool({ name: 'app_version', arguments: {} })
-    expect(urls).toEqual(['/api/app/version', '/api/app/version?chat=c-1'])
+    // 서버가 켜진 때는 따로 묻는다 (12/1, 답 모양이 다르면 그 줄만 뺀다)
+    expect(urls).toEqual(['/api/app/version', '/api/app/server', '/api/app/version?chat=c-1', '/api/app/server'])
     // 앱 저장소가 없는 모드(테스트 앱)에서는 견줄 버전이 없다고 답한다
     expect(textOf(await (await connect()).callTool({ name: 'app_version', arguments: {} }))).toContain('without an app repository')
   })

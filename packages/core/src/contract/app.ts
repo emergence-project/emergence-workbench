@@ -140,6 +140,12 @@ export const AppVersion = z.object({
   /** 차례 머리에 붙는 한 줄 (영어: 에이전트가 읽는다) */
   line: z.string(),
 }).strict()
+/**
+ * GET /app/server: 이 서버가 켜진 때와 프로세스 번호 (MCP app_version의 둘째 줄, 12/1). 중앙이 lsof · ps로 서버를 찾던 것을 대신한다.
+ * 버전 답(AppVersionReply)에 넣지 않고 따로 둔다: 옛 입구가 모르는 칸으로 버전 답을 통째로 못 읽지 않게
+ */
+export const AppServer = z.object({ started: z.string(), pid: z.number().int() }).strict()
+export type AppServer = z.infer<typeof AppServer>
 /** 앱 저장소 없이 깐 설치판 · 예제 모드는 enabled: false (도는 앱이 곧 묶인 판이다) */
 export const AppVersionReply = z.union([
   z.object({ enabled: z.literal(false), bundled: BundledBuild.optional() }).strict(),
