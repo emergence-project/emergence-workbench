@@ -33,7 +33,7 @@ export function trustSteps(trust: AgentTrust): TrustSteps {
 
 /**
  * 「늘 묻는 것」 한 줄. kind: ask = 가장 넓은 단계(자동)에서도 한 번씩 묻는 것 · never = 허락해도 하지 않는 것.
- * 나중에 「격리가 막는 것」(OS 격리)을 같은 모양으로 옆에 둘 수 있게 종류 칸을 둔다 (아직 줄은 넣지 않음).
+ * 「격리가 막는 것」(OS 격리, 12/2 #934)은 never에 where: 'sandbox'로 둔다 (격리 안에서 도는 대화: 프로젝트 · 기록, 하위는 맡은 일을 따름).
  * group = 화면에서 한 줄로 묶는 차례 (같은 수끼리 한 줄). where = 그 대화 종류에서만 (없으면 모든 대화)
  */
 export type AlwaysAskKind = 'ask' | 'never'
@@ -41,7 +41,7 @@ export interface AlwaysAskRow {
   id: string
   kind: AlwaysAskKind
   group: number
-  where?: 'central' | 'app'
+  where?: 'central' | 'app' | 'sandbox'
   ko: string
   en: string
   /** 예 (짧게) */
@@ -60,6 +60,8 @@ const ASK: AlwaysAskRow[] = [
   { id: 'outside-folder', kind: 'ask', group: 3, ko: '작업 폴더 밖', en: 'Outside the work folder', exKo: '폴더 밖을 고치거나 거기서 돌리기', exEn: 'changing or running outside the folder' },
   { id: 'git', kind: 'ask', group: 3, ko: 'git 내부', en: 'Git internals', exKo: '.git 아래 훅 · 설정', exEn: 'hooks and settings under .git' },
   { id: 'unread', kind: 'ask', group: 4, ko: '끝까지 읽지 못한 명령', en: 'Commands the app could not read through', exKo: '앱이 무엇을 하는지 가리지 못한 명령', exEn: 'commands the app could not work out' },
+  // 격리 안 대화의 네트워크 물음 (agentPolicy.ts judgeNet LOCAL_HOST): 「웹 보기」와 상관없이 매번 묻고 「늘 허락」이 없다 (12/2)
+  { id: 'local-network', kind: 'ask', group: 5, ko: '내부 네트워크 접속', en: 'Local network', exKo: '집 · 회사 망의 다른 기기(격리 안 대화)', exEn: 'other devices on your home or office network (sandboxed conversations)' },
 ]
 
 /** 중앙 대화가 허락해도 하지 않는 것 (agentPolicy.ts judgeCentral의 NEVER와 도는 앱 폴더): 키가 판정의 NeverBypass와 짝이라 새 키가 생기면 형 검사가 잡는다 */
@@ -78,6 +80,8 @@ export const AGENT_ALWAYS_ASK: readonly AlwaysAskRow[] = [
   ...ASK,
   ...Object.entries(CENTRAL_NEVER).map(([id, [ko, en]]): AlwaysAskRow => ({ id, kind: 'never', group: 0, where: 'central', ko, en, exKo: '', exEn: '' })),
   { id: 'app-owned', kind: 'never', group: 0, where: 'app', ko: APP_NEVER[0], en: APP_NEVER[1], exKo: APP_NEVER[2], exEn: APP_NEVER[3] },
+  // 격리 안 대화의 명령은 이 컴퓨터로 나가지 못한다: 묻지 않고 막고 허락할 수도 없다 (12/2 #934, agentSandbox.ts deniedDomains · ownComputerDenied)
+  { id: 'own-computer', kind: 'never', group: 0, where: 'sandbox', ko: '이 컴퓨터 접속', en: 'Connecting to this computer', exKo: 'localhost · 이 앱 서버 · 이 컴퓨터의 주소, 어느 포트든', exEn: 'localhost, this app\'s server, this computer\'s addresses, on any port' },
 ]
 
 /** 화면의 줄 묶음: 같은 group끼리 이름 · 예를 이어 한 줄로 */

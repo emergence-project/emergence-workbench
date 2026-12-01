@@ -15,7 +15,7 @@ describe('권한 단계 표', () => {
     expect(stepTexts('auto').ask).toEqual(['아래 「늘 묻는 것」만'])
   })
   it('늘 묻는 것은 한 곳의 자료에서 (종류 칸: 묻기 · 허락해도 하지 않음)', () => {
-    expect(AGENT_ALWAYS_ASK.filter((r) => r.kind === 'ask').map((r) => r.id)).toEqual(['delete', 'outside', 'merge', 'restart', 'money', 'secret', 'outside-folder', 'git', 'unread'])
+    expect(AGENT_ALWAYS_ASK.filter((r) => r.kind === 'ask').map((r) => r.id)).toEqual(['delete', 'outside', 'merge', 'restart', 'money', 'secret', 'outside-folder', 'git', 'unread', 'local-network'])
     expect(AGENT_ALWAYS_ASK.filter((r) => r.kind === 'never' && r.where === 'central').map((r) => r.id)).toContain('force-push')
   })
   it('자동 허용을 직접 정한 값만 「직접 정함」 (권한 이름의 기본값과 같으면 아님)', () => {
