@@ -44,16 +44,23 @@ const centralWaiting = (e: CentralPart) => fromCentral(e) && !e.review && (!e.st
 /** 다시 처리하게 하는 답: 수정(자료 값 반려) · 진행(10/9) · 논의(11/8, 고치지 않고 시안 · 물음으로 답한다) */
 export const sendsBack = (v: FeedbackVerdict | string) => v === '반려' || v === '진행' || v === '논의'
 
-/** 다시 처리해서 사용자가 새 답을 승인·반려할 차례: 최신이 반려(진행)이고 에이전트가 그것을 다시 처리했다 (status.yaml rework = 그 답의 시각) */
+/**
+ * 그 답(반려 · 진행 · 논의)을 에이전트가 다시 처리했다: rework가 그 답의 시각이거나, 처리 시각(handled_at)이 그 답보다 뒤다.
+ * 뒤의 것은 rework를 다른 값으로 적은 처리(12/1: 논의 12:18 뒤 18:10에 rework 17:40으로 적어 반영된 항목이 계속 대기로 셈)도 그 답을 받은 것으로 본다.
+ * 같은 분은 세지 않는다(처리 바로 뒤에 보낸 반려를 놓치지 않게).
+ */
+const answeredBack = (e: Pick<FeedbackItem, 'status' | 'review'>) =>
+  !!e.review && !!e.status && (e.status.rework === e.review.at || (!!e.status.handled_at && e.status.handled_at > e.review.at))
+/** 다시 처리해서 사용자가 새 답을 승인·반려할 차례: 최신이 반려(진행)이고 에이전트가 그것을 다시 처리했다 (answeredBack) */
 export const reworked = (e: Pick<FeedbackItem, 'status' | 'review'>) =>
-  !!e.review && sendsBack(e.review.verdict) && !!e.status?.rework && e.status.rework === e.review.at
+  !!e.review && sendsBack(e.review.verdict) && answeredBack(e)
 
 /**
- * 반려한 처리는 에이전트가 다시 처리할 때(status.yaml rework = 반려 시각)까지 대기로 본다.
+ * 반려한 처리는 에이전트가 다시 처리할 때(answeredBack)까지 대기로 본다.
  * 다시 처리한 뒤에 그 수정 요청 글을 고쳤으면(edited가 처리 시각 handled_at보다 뒤) 다시 대기다.
  */
 const reopened = (e: Pick<FeedbackItem, 'status' | 'review'>) => !!e.review && sendsBack(e.review.verdict)
-  && (e.status?.rework !== e.review.at || (!!e.review.edited && (!e.status?.handled_at || e.review.edited > e.status.handled_at)))
+  && (!answeredBack(e) || (!!e.review.edited && (!e.status?.handled_at || e.review.edited > e.status.handled_at)))
 /** 답을 기다리는 코멘트: 그 코멘트에 단 답(status.yaml replies의 to)이 없거나, 답한 뒤에 고쳤다 */
 export const unansweredComments = (e: Pick<FeedbackItem, 'comments' | 'status'>) =>
   (e.comments ?? []).filter((c) => !(e.status?.replies ?? []).some((r) => r.to === c.at && (!c.edited || r.at >= c.edited)))
@@ -134,7 +141,7 @@ export function agentTurns(item: FeedbackItem, now = Date.now()): AgentTurn[] {
   if (feedbackBucket(e, now) !== '대기') return []
   const out: AgentTurn[] = []
   if (unansweredComments(e).length) out.push('comment')
-  if (reopened(e)) out.push(e.status?.rework === e.review!.at ? 'edited' : e.review!.verdict === '진행' ? 'proceed' : e.review!.verdict === '논의' ? 'discuss' : 'rework')
+  if (reopened(e)) out.push(answeredBack(e) ? 'edited' : e.review!.verdict === '진행' ? 'proceed' : e.review!.verdict === '논의' ? 'discuss' : 'rework')
   else if (!e.status) out.push('new')
   else if (e.status.state === '보류' && !e.status.ask) out.push('hold')
   return out
