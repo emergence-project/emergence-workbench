@@ -11,6 +11,11 @@ import { treeGits } from '@rw/core'
 import { realPlace } from './agentPlaces.js'
 import { isInside } from './fsutil.js'
 
+/**
+ * 같은 폴더를 다르게 적은 글을 하나로: 맥 · 윈도우의 파일 시스템은 대소문자와 한글 자모의 합침(NFC · NFD)을 가리지 않는다 (/W/APP 은 /w/app 이다).
+ * 가리는 디스크에서는 다른 폴더가 같은 것으로 보일 수 있다: 그때는 막는 쪽으로 틀린다
+ */
+const fold = (p: string) => (process.platform === 'darwin' || process.platform === 'win32' ? p.normalize('NFC').toLowerCase() : p)
 /** ~ · ~/x 를 홈으로 */
 const home = (p: string) => p.replace(/^~(?=\/|$)/, os.homedir())
 
@@ -22,9 +27,9 @@ export function appTreeGit(appRoot: string, cwd: string, cmd: string): string | 
   const seen = treeGits(cmd)
   if (!seen.gits.length) return undefined
   if (seen.lost) return seen.gits[0]!.sub
-  const roots = [...new Set([path.resolve(appRoot), realPlace(path.resolve(appRoot)) ?? path.resolve(appRoot)])]
+  const roots = [...new Set([path.resolve(appRoot), realPlace(path.resolve(appRoot)) ?? path.resolve(appRoot)].map(fold))]
   // 글자로 푼 자리와 링크를 따라간 자리 어느 쪽이든 앱 폴더 안이면 안이다. 끊긴 링크(어디인지 모름)도 안으로 본다
-  const inApp = (abs: string) => { const at = realPlace(abs); return !at || roots.some((r) => isInside(r, path.resolve(abs)) || isInside(r, at)) }
+  const inApp = (abs: string) => { const at = realPlace(abs); return !at || roots.some((r) => isInside(r, fold(path.resolve(abs))) || isInside(r, fold(at))) }
   // 그 git 이 돌 수 있는 폴더: 시작 폴더와, 줄 안의 cd 로 갈 수 있는 곳 (상대 경로는 앞의 어느 곳에서든)
   let starts = [path.resolve(cwd)]
   for (const to of seen.cds) starts = [...new Set([...starts, ...starts.map((s) => path.resolve(s, home(to)))])]

@@ -119,7 +119,10 @@ describe('결함 3: 안내문은 막힌다고 적고 판정은 물었다', () =>
       'git -C $X checkout main', 'git -C "$(pwd)" checkout main', 'cd $X && git checkout main', 'cd - && git checkout main', 'pushd /w/app && git pull', 'cd app && git checkout main',
       'GIT_DIR=/w/app/.git git checkout main', 'GIT_WORK_TREE=/w/app git checkout main', 'env -C /w/app git checkout main', 'git -c core.worktree=/w/app checkout main',
       'git -c alias.x=checkout x main', 'git $SUB main', 's=checkout; git $s main', 'ls | xargs -I{} git -C {} checkout main', 'find /w -name .git -execdir git checkout main \\;',
+      'HOME=/w; git -C ~/app checkout main', 'export HOME=/w && cd ~/app && git pull',
     ]) expect(never(split, c), c).toBe(true)
+    // 맥 · 윈도우는 대소문자를 가리지 않는다: 다르게 적어도 앱 폴더다
+    if (process.platform === 'darwin' || process.platform === 'win32') expect(never(split, 'git -C /W/App checkout main')).toBe(true)
   })
   it('지금 동작 그대로: 작업 폴더 · 다른 저장소에서의 같은 명령은 우회로 묻고, 앱 저장소 없이 도는 앱도 그렇다', () => {
     for (const c of [...TREE, 'git -C . checkout main', 'cd ./sub && git checkout main', 'git -C /other checkout main', 'git -C /w/work pull']) expect(bash(split, c), c).toMatchObject({ kind: 'ask', bypass: c })

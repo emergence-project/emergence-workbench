@@ -102,8 +102,11 @@ function put(g: TreeGit): void {
   seen.gits.set(JSON.stringify([g.sub, g.at, g.also, g.unknown]), g)
 }
 
-/** 글 어디에 있든 지금 폴더 · 저장소 자리를 바꾸는 것: git 의 환경 변수(GIT_DIR · GIT_WORK_TREE · GIT_CONFIG_* …), CDPATH · 저절로 cd(zsh), 폴더를 바꿔 돌리는 옵션 */
-const LOST = /\bGIT_[A-Z_]+|CDPATH|cdpath|auto_?cd|AUTO_?CD|--chdir|\benv\b[^;&|\n]*\s-[A-Za-z]*C/
+/**
+ * 글 어디에 있든 지금 폴더 · 저장소 자리를 바꾸는 것: git 의 환경 변수(GIT_DIR · GIT_WORK_TREE · GIT_CONFIG_* …), CDPATH · 저절로 cd(zsh), 폴더를 바꿔 돌리는 옵션,
+ * 그리고 HOME 을 값 읽기($HOME) 말고 다른 꼴로 적은 것(HOME=… · export · read · unset: ~ 가 가리키는 곳이 바뀐다)
+ */
+const LOST = /\bGIT_[A-Z_]+|CDPATH|cdpath|auto_?cd|AUTO_?CD|--chdir|\benv\b[^;&|\n]*\s-[A-Za-z]*C|(?<![$\w{])HOME\b/
 
 /** run 이 글을 읽는 동안 만난 것을 모은다 (cmd = 그 글: 글 어디에 있든 자리를 바꾸는 것을 먼저 본다) */
 export function watchTree(cmd: string, run: () => void): TreeSeen {
