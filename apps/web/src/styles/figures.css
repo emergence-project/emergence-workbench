@@ -13,12 +13,8 @@
 
 /* 카드 */
 .fg-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-3); padding: var(--sp-4); align-items: stretch; }
-.fg-card { display: flex; flex-direction: column; gap: 2px; padding: 0 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); text-align: left; cursor: pointer; overflow: hidden; }
-.fg-card.on { border-color: var(--text); }
-.fg-card-name { padding: 0 var(--sp-3); font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fg-card-meta { display: flex; align-items: center; gap: var(--sp-1); padding: 0 var(--sp-3); font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fg-card-scope { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.fg-kind { flex: none; font-size: var(--fs-2xs); border: 1px solid var(--line-strong); border-radius: var(--r-xs); padding: 0 var(--sp-1); color: var(--text-2); }
+/* 그림 카드 (12/1 카드 틀 .kcard): 미리보기 칸에 그림(흰 종이), 상단줄 이름, 하단줄 형식 · 곳 · 쓰는 노트. 고른 카드는 틀의 바탕 */
+.fg-card .kcard-pv > .fg-pv { margin: 0; border-bottom: 0; }
 
 /* 미리보기: 그림 원본 색 그대로, 늘 흰 바탕 (다크 모드에서도 원본이 보이게) */
 .fg-pv { display: flex; align-items: center; justify-content: center; height: 140px; padding: var(--sp-3); margin-bottom: var(--sp-2); background: var(--paper); border-bottom: 1px solid var(--line); overflow: hidden; }

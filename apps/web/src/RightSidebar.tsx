@@ -207,7 +207,7 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
   const topicsField = (
     <div className="rs-chips" title={t('첫 번째 주제가 주 주제입니다', 'The first topic is the main topic')}>
       {row.topics.map((id, i) => (
-        <span key={id} className="tag rs-topic" data-ui="주제 이름표" data-ui-item={titleOfTopic(id)}>
+        <span key={id} className="tag label line rs-topic" data-ui="주제 이름표" data-ui-item={titleOfTopic(id)}>
           <button type="button" className="a" title={t('주제 화면으로', 'Go to topic')} onClick={() => go({ page: 'topic', rid, tid: id })}>{titleOfTopic(id)}</button>
           {editing && i > 0 && <button className="x" title={t('위로 — 앞에 두면 주 주제', 'Move up. The first one is the main topic')} aria-label={t(`위로: ${titleOfTopic(id)}`, `Move up: ${titleOfTopic(id)}`)} onClick={() => moveUp(i)}>↑</button>}
           {editing && <button className="x" title={t('제거', 'Remove')} aria-label={t(`제거: ${titleOfTopic(id)}`, `Remove: ${titleOfTopic(id)}`)} onClick={() => void patch({ topics: row.topics.filter((x) => x !== id) }, t(`주제에서 뺐습니다: ${titleOfTopic(id)}`, `Removed from topic: ${titleOfTopic(id)}`))}>×</button>}

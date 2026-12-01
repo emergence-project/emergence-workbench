@@ -62,7 +62,7 @@
 .tk-m.bad { color: var(--text-2); font-weight: var(--fw-medium); }
 .tk-q { grid-area: q; min-width: 0; font-size: var(--fs-xs); color: var(--text-2); background: var(--bg-side); border-left: 3px solid var(--line-strong); border-radius: 0 var(--r-sm) var(--r-sm) 0; padding: 2px var(--sp-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tk-topic { grid-area: tp; min-width: 0; display: flex; }
-.tk-chip { font-size: var(--fs-xs); color: var(--text-2); background: var(--bg-sunken); border-radius: var(--r-sm); padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-topic .tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tk-six + .tk-open { padding-left: var(--sp-4); }
 .tk-act { grid-area: act; justify-self: end; font-size: var(--fs-xs); font-weight: var(--fw-strong); border-radius: var(--r-sm); padding: 1px var(--sp-2); white-space: nowrap; background: var(--bg-sunken); color: var(--text-2); }
 .tk-open { display: flex; flex-direction: column; gap: var(--sp-2); padding: 0 var(--sp-4) var(--sp-3) calc(var(--sp-4) + 26px); font-size: var(--fs-sm); }

@@ -2,6 +2,7 @@ import { parseCardFigureRef } from '@rw/core'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { figuresApi, LIBRARY_SCOPE } from './api'
+import { cardClass } from './Card'
 import { CardImage } from './CardImage'
 import { cardImageFigures, cardImageFileError } from './cardImagePickerData'
 import { isDialogHostDisplayed } from './dialogVisibility'
@@ -131,10 +132,10 @@ export function CardImagePicker({ rid, project, pc, value, onChange, onClose }: 
               {!data && !error && <p className="cip-help" role="status">{t('그림을 읽는 중…', 'Loading figures…')}</p>}
               {data && !rows.length && <p className="cip-help">{query ? t('맞는 그림이 없습니다.', 'No matching figures.') : t('아직 그림이 없습니다. 이 컴퓨터에서 그림을 골라 주세요.', 'No figures yet. Choose one from this computer.')}</p>}
               <div className="cip-grid">
-                {rows.slice(0, limit).map((fig) => <button type="button" key={fig.id} className={`fg-card card-link${value === `figure:${fig.id}` ? ' on' : ''}`} aria-pressed={value === `figure:${fig.id}`} title={fig.name} data-ui="카드 그림 항목" data-ui-item={fig.name} onClick={() => choose(`figure:${fig.id}`)}>
-                  <FigurePreview fig={fig} />
-                  <span className="fg-card-name">{fig.name}</span>
-                  <span className="fg-card-meta"><span className="fg-kind mono">{fig.kind}</span><span>{fig.scope === LIBRARY_SCOPE ? t('공용', 'Shared') : t('이 프로젝트', 'This project')}</span></span>
+                {rows.slice(0, limit).map((fig) => <button type="button" key={fig.id} className={cardClass({ link: true, on: value === `figure:${fig.id}`, className: 'fg-card' })} aria-pressed={value === `figure:${fig.id}`} title={fig.name} data-ui="카드 그림 항목" data-ui-item={fig.name} onClick={() => choose(`figure:${fig.id}`)}>
+                  <span className="kcard-pv"><FigurePreview fig={fig} /></span>
+                  <span className="kcard-top"><span className="kcard-title">{fig.name}</span></span>
+                  <span className="kcard-bot"><span className="mono">{fig.kind}</span><span>{fig.scope === LIBRARY_SCOPE ? t('공용', 'Shared') : t('이 프로젝트', 'This project')}</span></span>
                 </button>)}
               </div>
               {rows.length > limit && <button type="button" className="btn" onClick={() => setLimit((n) => n + 6)}>{t(`그림 ${rows.length - limit}개 더 보기`, `Show ${plural(rows.length - limit, 'more figure')}`)}</button>}

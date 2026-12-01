@@ -4,13 +4,9 @@
 /* 카드 안의 긴 한 줄(프로젝트 이름)이 칸을 넓히지 않게 */
 .lh-cards > * { min-width: 0; }
 .lh-h-link { color: inherit; font: inherit; }
-.lh-card { width: 100%; min-height: var(--lib-card-min-h); gap: 0; padding: 0; border-radius: var(--r-md); background: var(--card-bg); overflow: hidden; }
+.lh-card { width: 100%; min-height: var(--lib-card-min-h); align-content: start; }
 .lh-card .pl-cover, .lh-card .fg-pv { flex: none; width: 100%; height: var(--lib-cover-h); box-sizing: border-box; aspect-ratio: auto; margin: 0; border: 0; border-radius: 0; }
 .lh-card .pl-cover-text { display: flex; align-items: center; justify-content: center; text-align: center; font-size: var(--fs-sm); font-weight: var(--fw-normal); }
-.lh-card-text { display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; padding: var(--sp-2) 10px; }
-.lh-card-title, .lh-card-meta { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lh-card-title { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text); }
-.lh-card-meta { min-height: 1lh; font-size: var(--fs-xs); color: var(--text-3); }
 .lh-add.card { width: 100%; min-height: var(--lib-card-min-h); border-radius: var(--r-md); gap: var(--sp-1); }
 .lh-add .muted { font-size: var(--fs-xs); }
 

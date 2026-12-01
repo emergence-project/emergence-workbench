@@ -60,7 +60,7 @@ export function ProjectProfileFields({ kind, fields, state, all, onChange }: {
         </div>
       </dd>
       <dt>{t('분야', 'Field')}</dt>
-      <dd><FieldTags tags={fields} used={used} tagClassName="pc-field" onChange={(next, message) => onChange({ fields: next }, message)} /></dd>
+      <dd><FieldTags tags={fields} used={used} tagClassName="tag label" onChange={(next, message) => onChange({ fields: next }, message)} /></dd>
       {state && <>
         <dt>{t('진행 상태', 'Status')}</dt>
         <dd>

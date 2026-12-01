@@ -4,9 +4,7 @@
 .kl-main .lib-head-right > .btn { height: var(--input-h); }
 .kl-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); }
 .kl-tags:empty { display: none; }
-.kl-tags .tag { display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 100%; white-space: nowrap; }
 .kl-tags .tag > span { overflow: hidden; text-overflow: ellipsis; }
-.kl-tags .tag button { flex: none; color: var(--text-2); padding: 0 var(--sp-1); }
 .kl-scroll { flex: 1; min-height: 0; }
 .kl-table .kl-date .pl-sort { padding-inline: var(--sp-1); }
 .kl-table .pl-tr:not(.pl-th) { cursor: pointer; }

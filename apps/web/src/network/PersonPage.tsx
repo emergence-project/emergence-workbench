@@ -69,7 +69,7 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
               : <span className="muted">{t('없음', 'None')}</span>}
           </dd>
           {person.homepage && <><dt>{t('홈페이지', 'Homepage')}</dt><dd><a className="a solo" href={person.homepage} target="_blank" rel="noreferrer">{person.homepage.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></dd></>}
-          <dt>{t('주 연구 분야', 'Main research field')}</dt><dd className="net-tags">{person.tags.length ? person.tags.map((tag) => <span key={tag} className="pc-field">{tag}</span>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
+          <dt>{t('주 연구 분야', 'Main research field')}</dt><dd className="net-tags">{person.tags.length ? person.tags.map((tag) => <span key={tag} className="tag label">{tag}</span>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
           {person.note && <><dt>{t('메모', 'Memo')}</dt><dd>{person.note}</dd></>}
           {person.aliases.length > 0 && <><dt>{t('다른 이름', 'Other names')}</dt><dd>{person.aliases.join(', ')}</dd></>}
           <dt>{t('찾아보기', 'Look up')}</dt>

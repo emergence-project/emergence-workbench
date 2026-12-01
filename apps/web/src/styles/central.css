@@ -26,7 +26,6 @@ button.cb-row:hover { background: var(--bg-hover); }
 .cb-time { font-size: var(--fs-2xs); color: var(--text-3); white-space: nowrap; }
 .cb-time.stalled { color: var(--s-caution); }
 .cb-sub { grid-column: 2 / 4; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-1); font-size: var(--fs-2xs); color: var(--text-3); min-width: 0; }
-.cb-sub .tag { font-size: var(--fs-2xs); padding: 0 var(--sp-1); }
 .cb-stage.turn { color: var(--s-blocked); font-weight: var(--fw-strong); }
 .cb-stall { padding: 0 var(--sp-1); border: 1px solid var(--s-caution); border-radius: var(--r-pill); color: var(--s-caution); }
 /* 상태 표시: 점 = 그 자리에 있음, 고리 = 남이(CI · 자리) 기다림. 파랑 진행 · 청록 합침 · 주황 사용자 · 회색 멈춤 */

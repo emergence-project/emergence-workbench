@@ -54,7 +54,7 @@ export function KnowledgeHome({ info, rightOpen = true, onChanged, onSaved }: { 
                 <DocCard key={r.id} ui="최근 노트 줄" item={r.title} onOpen={() => openConcept(r.id)}
                   preview={{ key: `concept:${r.id}:${r.at ?? 0}`, load: () => conceptsApi.read(r.id).then((d) => d.body) }}
                   title={r.title} titleTip={r.title} metaTip={r.subject || undefined}
-                  meta={<>{r.subject && <span className="doc-card-fill">{lastSubject(r.subject)}</span>}<span>{t(`${r.subject ? '· ' : ''}${r.at ? `${dayOf(r.at)} ` : ''}${r.kind === 'opened' ? '열었음' : '고침'}`, `${r.subject ? '· ' : ''}${r.kind === 'opened' ? 'Opened' : 'Edited'}${r.at ? ` ${dayOf(r.at).toLowerCase()}` : ''}`)}</span></>} />
+                  meta={<>{r.subject && <span className="kcard-fill">{lastSubject(r.subject)}</span>}<span>{t(`${r.at ? `${dayOf(r.at)} ` : ''}${r.kind === 'opened' ? '열었음' : '고침'}`, `${r.kind === 'opened' ? 'Opened' : 'Edited'}${r.at ? ` ${dayOf(r.at).toLowerCase()}` : ''}`)}</span></>} />
               ))}
             </div>
             {brief && recent.length === 0 && <p className="empty kh-empty">{t('아직 개념노트가 없습니다. 위 "개념노트 만들기"로 더합니다.', 'No concept notes yet. Add one with "New concept note" above.')}</p>}

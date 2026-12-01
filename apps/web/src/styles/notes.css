@@ -14,5 +14,5 @@
 .notes-row .muted { font-size: var(--fs-xs); flex: none; }
 .notes-proof { display: inline-flex; justify-content: center; width: var(--sp-4); flex: none; }
 .notes-kind { min-width: 4em; width: 4em; flex: none; font-size: var(--fs-xs); white-space: nowrap; }
-.notes-sec .note-cards > .kc-new { width: 100%; min-height: calc(var(--sp-5) * 5); aspect-ratio: auto; border-radius: var(--r-lg); }
+.notes-sec .note-cards > .kc-new { width: 100%; min-height: calc(var(--sp-5) * 5); aspect-ratio: auto; border-radius: var(--card-r); }
 .notes-head .mini-select { max-width: none; }

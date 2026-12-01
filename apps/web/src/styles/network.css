@@ -20,11 +20,10 @@
 .net-group { margin-bottom: var(--sp-4); }
 .net-group-h { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-2); margin: 0 0 var(--sp-2); }
 .net-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-2); }
-.net-card { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); text-align: left; cursor: pointer; color: inherit; font: inherit; min-width: 0; }
-.net-card:hover { background: var(--bg-hover); }
-.net-card-body { display: flex; flex-direction: column; min-width: 0; }
-.net-card-name { display: flex; align-items: center; gap: var(--sp-1); font-weight: var(--fw-strong); }
-.net-card-sub { font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 사람 카드 (12/1 카드 틀 .kcard.pv-left): 왼쪽 칸에 사진, 상단줄 이름 · 끝 자리 ☆(또는 ×), 본문줄 소속 · 주 분야 */
+.net-card > .kcard-pv { display: grid; place-items: center; padding: 0 var(--sp-2); }
+.net-card > .kcard-body { display: flex; flex-direction: column; min-width: 0; }
+.net-card-sub { display: block; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 저자 순서 (10/4 15:38): 첫 화면은 순서만, 고치기는 사람 페이지에서 */
 .author-rows { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-lg); }
@@ -36,9 +35,6 @@
 .net-author-sec { margin-bottom: var(--sp-6); }
 
 /* 사람 카드 즐겨찾기와 저자 순서 줄 (10/4 16:19) */
-.net-card-wrap { position: relative; display: flex; min-width: 0; }
-.net-card-wrap > .net-card { flex: 1; padding-right: var(--sp-6); }
-.net-star { position: absolute; top: var(--sp-1); right: var(--sp-1); color: var(--text-3); } /* 크기는 .icon-btn.sm (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
 .net-star.on { color: var(--text-2); }
 .net-authors { margin-top: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-2); }
 .net-authors-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-sm); }
@@ -113,15 +109,9 @@
 .net-pick-menu button.on { background: var(--bg-hover); font-weight: var(--fw-normal); }
 .net-pick-name { color: var(--text); }
 .net-pick-path { font-size: var(--fs-2xs); }
-/* 사람 카드의 빼기 × (노트 저자 목록, 10/4 20:53): 즐겨찾기 자리에, 가리킬 때만 */
-.net-card-actions { position: absolute; top: var(--sp-1); right: var(--sp-1); }
 .net-author-sec .net-group + .net-group { margin-top: var(--sp-4); }
 .net-facts dd .net-aff, .net-facts dd .net-aff2 { display: block; font-size: var(--fs-sm); }
 .net-facts dd .net-aff { color: var(--text); }
-.net-card-wrap:is(:hover, :focus-within) .hover-actions { opacity: 1; }
-.net-card-name { min-width: 0; }
-.net-card-n { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.net-card-name .tag { flex: none; }
 /* 노트 저자는 내 프로필 카드 안 맨 아래 (10/4 20:51 반려) */
 .net-profile-authors { margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
 .net-sub-head { display: flex; align-items: baseline; gap: var(--sp-2); margin-bottom: var(--sp-2); font-size: var(--fs-sm); }

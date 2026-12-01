@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { PaperTitle, titleText } from './PaperTitle'
 import { DocCard, type DocPreview } from './DocCard'
+import { CardTurn } from './Card'
 import { InfoOrAgent } from './AgentSide'
 import { figuresApi, LIBRARY_SCOPE, papersApi, type FigureBrief, type LibraryInfo, type PaperBrief, type PaperPick, type PaperRecommend, type PaperRow } from './api'
 import { FIGURES_CHANGED } from './figureEmbed'
@@ -175,10 +176,11 @@ export function PapersHome({ info, rightOpen, onSaved }: { info: LibraryInfo | n
                 {opened.map((p) => (
                   <DocCard key={p.key} ui="최근 확인한 논문 줄" item={p.key} onOpen={() => showPaper(p.key)} preview={paperPreview(p)}
                     title={<PaperTitle title={p.title} />} titleTip={titleText(p.title)} metaTip={[p.authors.join(', '), p.year, p.opened && t(`${relativeTime(p.opened)} 열었음`, `Opened ${relativeTime(p.opened)}`)].filter(Boolean).join(' · ')}
+                    turn={p.answered > 0 && <CardTurn tip={t(`답이 온 질문 ${p.answered}`, `${p.answered} answered`)} />}
                     meta={p.answered > 0
-                      // 사용자 차례(답이 온 질문)는 좁아도 잘리지 않게 연도 · 연 때 대신
-                      ? <><span className="doc-card-turn">{t(`답이 온 질문 ${p.answered}`, `${p.answered} answered`)}</span><span className="doc-card-fill">· {firstAuthor(p.authors)}</span></>
-                      : <><span className="doc-card-fill">{firstAuthor(p.authors)}</span>{p.year && <span>{p.authors.length ? '· ' : ''}{p.year}</span>}</>} />
+                      // 사용자 차례(답이 온 질문)는 상단줄 맨 앞 점, 수는 하단줄 글. 좁아도 잘리지 않게 연도 · 연 때 대신
+                      ? <><span>{t(`답이 온 질문 ${p.answered}`, `${p.answered} answered`)}</span>{p.authors.length > 0 && <span className="kcard-fill">{firstAuthor(p.authors)}</span>}</>
+                      : <>{p.authors.length > 0 && <span className="kcard-fill">{firstAuthor(p.authors)}</span>}{p.year && <span>{p.year}</span>}</>} />
                 ))}
               </div>}
             </section>

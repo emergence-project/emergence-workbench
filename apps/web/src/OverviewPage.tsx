@@ -279,7 +279,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
                     <dt>{t('성격', 'Kind')}</dt>
                     <dd>{PROJECT_KIND_LABEL[listed.kind]}{listed.state !== 'active' && <span className="ov-state"><ProjectStateDot state={listed.state} label /></span>}</dd>
                     <dt>{t('분야', 'Field')}</dt>
-                    <dd>{listed.fields.length ? listed.fields.map((f) => <span key={f} className="pc-field">{f}</span>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
+                    <dd>{listed.fields.length ? listed.fields.map((f) => <span key={f} className="tag label">{f}</span>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
                   </dl>
                 )}
 
@@ -453,7 +453,7 @@ function ProjectCards({ rid, rapi, notes, project, pc, onChanged, onSaved }: {
         <div className="ov-head">
           <h2 className="land-h">{t('주제', 'Topics')}</h2>
           {(data?.loose.notes ?? 0) > 0 && (
-            <button className="ov-loose" data-ui="노트들 묶음" title={t('주제가 없는 노트 — 노트들 화면으로', 'Notes without a topic: open their page')} onClick={() => go({ page: 'topic', rid, tid: LOOSE_TOPIC_ID })}>
+            <button className="tag label line ov-loose" data-ui="노트들 묶음" title={t('주제가 없는 노트 — 노트들 화면으로', 'Notes without a topic: open their page')} onClick={() => go({ page: 'topic', rid, tid: LOOSE_TOPIC_ID })}>
               {LOOSE_NOTES_LABEL} {data!.loose.notes}</button>
           )}
           <span className="sp" />

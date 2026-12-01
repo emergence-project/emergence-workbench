@@ -128,7 +128,7 @@ function JudgeFaceRow({ task: tk, open, onToggle }: { task: Task; open: boolean;
         {f.issues > 0 && <span className="tk-m">{t(`남은 문제 ${f.issues}`, `Open issues ${f.issues}`)}</span>}
       </span>
       {f.ask && <span className={`tk-q${f.ask.prop ? ' prop' : ''}`}>{f.ask.text}{f.ask.more > 0 && <span className="tk-m"> {t(`외 ${f.ask.more}`, `+${f.ask.more}`)}</span>}</span>}
-      <span className="tk-topic">{f.topic && <span className="tk-chip">{f.topic}</span>}</span>
+      <span className="tk-topic">{f.topic && <span className="tag label line">{f.topic}</span>}</span>
       <span className={`tk-act ${f.act.kind}`}>{f.act.label}</span>
     </button>
   )

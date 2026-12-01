@@ -45,16 +45,13 @@
 .tpl-group-name { display: flex; align-items: baseline; gap: var(--sp-2); margin-bottom: var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); }
 .tpl-group-name code { font-weight: var(--fw-strong); }
 .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-3); }
-.tpl-card { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); text-align: left; cursor: pointer; font: inherit; color: var(--text); min-width: 0; }
-.tpl-card:hover { border-color: var(--line-strong); box-shadow: var(--shadow); }
-.tpl-card.on { background: var(--bg-hover); border-color: var(--line-strong); }
-.tpl-thumb { position: relative; display: grid; place-items: center; aspect-ratio: 1 / 1; overflow: hidden; background: var(--bg-sunken); border: 1px solid var(--line); border-radius: var(--r-sm); }
+/* 서식 카드 (12/1 카드 틀 .kcard): 미리보기 칸에 첫 쪽, 상단줄 이름 · 내보내기 기본, 본문줄 태그 */
+.tpl-card { align-content: start; }
+.tpl-thumb { position: relative; display: grid; place-items: center; aspect-ratio: 1 / 1; overflow: hidden; background: var(--bg-sunken); }
 .tpl-thumb canvas { position: absolute; top: 0; left: 0; width: 100%; height: auto; }
 .tpl-thumb canvas.hidden { display: none; }
 .tpl-thumb-note { padding: var(--sp-3); font-size: var(--fs-xs); text-align: center; }
-.tpl-card-name { font-weight: var(--fw-medium); font-size: var(--fs-sm); padding: 0 var(--sp-1); }
-.tpl-card-tags { display: flex; flex-wrap: wrap; gap: var(--sp-1); padding: 0 var(--sp-1) var(--sp-1); min-height: 1.4em; }
-.tpl-card-tags .tag { margin-right: 0; }
+.tpl-card-tags { display: flex; flex-wrap: wrap; row-gap: var(--tag-gap); }
 .tpl-detail { margin-top: var(--sp-5); padding: var(--sp-4); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--bg); display: flex; flex-direction: column; gap: var(--sp-4); scroll-margin-top: var(--sp-4); }
 .tpl-detail-head { display: flex; align-items: center; gap: var(--sp-2); }
 .tpl-detail-head h2 { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-title); }

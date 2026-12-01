@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { setupApi, type ProjectState, type SetupView } from './api'
+import { Card, CardActions, CardLabel } from './Card'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { PROJECT_STATE_DOT, PROJECT_STATE_LABEL } from './projectProfile'
@@ -99,21 +100,21 @@ export function ElsewhereHomeCard({ setup }: { setup?: SetupView }) {
   if (!items.length || hidden === keyOf(items)) return null
   const hide = () => { const k = keyOf(items); setHidden(k); try { localStorage.setItem(HIDE_KEY, k) } catch { /* 숨김을 기억하지 못할 뿐 */ } }
   const shown = items.slice(0, 4)
+  // 카드 틀 (12/1 「카드 통일」 라 알림 카드): 열지 않으니 가리켜도 그림자 없음. 상단줄 이름 … 모두 받기(채우지 않은 단추) · 닫기 ×, 본문줄 설명과 줄, 하단줄 더 보기 링크
   return (
-    <div className="setup-home elsewhere-home card" data-ui="다른 컴퓨터의 프로젝트 카드">
-      <div className="elsewhere-top">
-        <span className="set-name">{t(`다른 컴퓨터의 프로젝트 ${items.length}개`, `${items.length} projects on your other computers`)}</span>
-        <button className="icon-btn" data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={hide}>{Icon.x}</button>
-      </div>
-      <span className="setup-desc">{t(`이 컴퓨터에 아직 등록하지 않았습니다. ${summary(items)}`, `Not registered on this computer yet. ${summary(items)}`)}</span>
+    <Card className="setup-home elsewhere-home" data-ui="다른 컴퓨터의 프로젝트 카드"
+      top={<>
+        <CardLabel>{t(`다른 컴퓨터의 프로젝트 ${items.length}개`, `${items.length} projects on your other computers`)}</CardLabel>
+        <CardActions>
+          <button className="btn sm" disabled={!!busy} onClick={() => void fetchAll(items)}>{busy === '*' ? t('받는 중…', 'Downloading…') : allLabel(items)}</button>
+          <button className="icon-btn sm" data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={hide}>{Icon.x}</button>
+        </CardActions>
+      </>}
+      bottom={items.length > shown.length && <button className="a" onClick={() => go({ page: 'account' })}>{t(`${items.length - shown.length}개 더 보기`, `${items.length - shown.length} more`)}</button>}>
+      <p className="setup-desc">{t(`이 컴퓨터에 아직 등록하지 않았습니다. ${summary(items)}`, `Not registered on this computer yet. ${summary(items)}`)}</p>
       <div className="set-rows elsewhere-list">
         {shown.map((p) => <ProjectRow key={p.folder} p={p} busy={busy} error={errors[p.folder]} onFetch={() => void fetch(p)} />)}
       </div>
-      <div className="elsewhere-foot">
-        {items.length > shown.length && <button className="a" onClick={() => go({ page: 'account' })}>{t(`${items.length - shown.length}개 더 보기`, `${items.length - shown.length} more`)}</button>}
-        <span className="sp" />
-        <button className="btn primary" disabled={!!busy} onClick={() => void fetchAll(items)}>{busy === '*' ? t('받는 중…', 'Downloading…') : allLabel(items)}</button>
-      </div>
-    </div>
+    </Card>
   )
 }

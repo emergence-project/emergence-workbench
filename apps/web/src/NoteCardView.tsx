@@ -38,8 +38,8 @@ export function NoteCardView({ rid, row, topicTitle, onOpen, onStar }: {
       metaTip={tip}
       meta={<>
         <span className="kc-state"><span className={`g ${row.status}`} role="img" aria-label={statusLabel(row.status)} /><span className="g-name">{statusLabel(row.status)}</span></span>
-        <span className="doc-card-fill" title={row.kindAuto ? t('폴더에서 정한 성격입니다', 'Kind set from the folder') : undefined}>· {noteKindLabel(row.kind)}</span>
-        <span>· {cardTime(row.mtime)}</span>
+        <span className="kcard-fill" title={row.kindAuto ? t('폴더에서 정한 성격입니다', 'Kind set from the folder') : undefined}>{noteKindLabel(row.kind)}</span>
+        <span className="kcard-when">{cardTime(row.mtime)}</span>
       </>} />
   )
 }

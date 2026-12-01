@@ -1,6 +1,7 @@
 import { useQueries, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import { api, changesApi, type ChangesCount, type ProjectState, type RepoSync, type ResearchListItem } from './api'
+import { Card, CardActions } from './Card'
 import { CardImage } from './CardImage'
 import { cardTime, TagLine } from './cardParts'
 import { SetupHomeCard } from './SetupChecklist'
@@ -240,7 +241,7 @@ function ProjectRow(p: ProjectRowData) {
         <span className="hp-desc" data-ui="한 줄 설명" title={p.question}><b>{PROJECT_KIND_LABEL[r.kind]}</b>{p.question && <> · {p.question}</>}</span>
         {p.error && <span className="error-text">{p.error}</span>}
       </span>
-      <span className="hp-fields"><TagLine tags={r.fields.map((f) => ({ key: f, label: f, cls: 'pc-field' }))} /></span>
+      <span className="hp-fields"><TagLine tags={r.fields.map((f) => ({ key: f, label: f, cls: 'tag label' }))} /></span>
       <span className="hp-time">{p.last ? cardTime(p.last) : ''}</span>
     </div>
   )
@@ -258,30 +259,32 @@ type ProjectCardProps = (ProjectRowData & { preview?: false }) | (
 
 export function ProjectCard(p: ProjectCardProps) {
   const { r } = p
-  const tags = [
-    { key: '__kind', label: PROJECT_KIND_LABEL[r.kind], cls: 'kc-kind' },
-    ...r.fields.map((f) => ({ key: f, label: f, cls: 'pc-field' })),
-  ]
+  const fields = r.fields.map((f) => ({ key: f, label: f, cls: 'tag label' }))
+  const mark = <Attention mark={p.mark ?? null} issues={p.issues ?? 0} tasks={p.tasks ?? 0} edits={p.edits ?? 0} records={p.records ?? 0} problems={p.problems ?? 0} sync={p.sync ?? null} onUpdate={p.preview ? undefined : p.onUpdate} />
+  // 카드 틀 (12/1 「카드 통일」 가 여는 카드, 미리보기 왼쪽): 왼쪽 프로젝트 색 칸과 그림(끌어 순서 바꾸기) · 상단줄 [확인 필요 점] 이름 [성격] … [업데이트] ·
+  // 본문줄 한 줄 설명과 분야 태그 · 하단줄 최근 시각(또는 변경사항 수) · 진행 상태
   return (
-    <div className={`pcard${r.available ? '' : ' off'}${p.preview ? ' preview' : ''}${!p.preview && p.dragging ? ' dragging' : ''}${!p.preview && p.over ? ' over' : ''}`} data-ui={p.preview ? '프로젝트 카드 미리보기' : '프로젝트 카드'} data-ui-item={r.title}
-      style={{ ['--pc' as string]: (p.preview && p.pc) || projectColor(r.id) }} {...(p.preview ? {} : { ...linkProps(r), ...p.dropTarget })}>
-      <span className="pcard-band" title={p.preview ? undefined : DRAG_TIP} {...(p.preview ? {} : p.drag)}>
+    <Card link={r.available && !p.preview} pvLeft className={`pcard${r.available ? '' : ' off'}${p.preview ? ' preview' : ''}${!p.preview && p.dragging ? ' dragging' : ''}${!p.preview && p.over ? ' over' : ''}`} data-ui={p.preview ? '프로젝트 카드 미리보기' : '프로젝트 카드'} data-ui-item={r.title}
+      style={{ ['--pc' as string]: (p.preview && p.pc) || projectColor(r.id) }} {...(p.preview ? {} : { ...linkProps(r), ...p.dropTarget })}
+      preview={<span className="pcard-band" title={p.preview ? undefined : DRAG_TIP} {...(p.preview ? {} : p.drag)}>
         {p.image && <CardImage image={p.image} legacyUrl={api.imageUrl(r.id, p.image)} />}
-      </span>
-      <span className="pcard-body">
-        <span className="pcard-title" data-ui="프로젝트 이름" title={r.path.replace(/^\/Users\/[^/]+/, '~')}>{r.title}</span>
-        <span className="pcard-desc" data-ui="한 줄 설명" title={p.question}>{p.question || ' '}</span>
-        <TagLine tags={tags} />
-        {p.error && <span className="error-text">{p.error}</span>}
-        <span className="pcard-foot">
-          {!p.preview && p.changes?.count
-            ? <span className="kc-time" data-ui="변경사항 수" title={t('내가 마지막으로 본 뒤 변경사항 (프로젝트 정보 › 변경사항)', 'Changed since you last looked (Project info › Changes)')}><b>{t(`변경사항 ${p.changes.count}`, `Changes ${p.changes.count}`)}</b>{p.changes.last && ` · ${cardTime(Date.parse(p.changes.last))}`}</span>
-            : <span className="kc-time">{p.last ? t(`최근 ${cardTime(p.last)}`, `Last ${cardTime(p.last)}`) : ''}</span>}
-          {r.state !== 'active' && <span className="kc-state"><ProjectStateDot state={r.state} /></span>}
-          <span className="pcard-mark"><Attention mark={p.mark ?? null} issues={p.issues ?? 0} tasks={p.tasks ?? 0} edits={p.edits ?? 0} records={p.records ?? 0} problems={p.problems ?? 0} sync={p.sync ?? null} onUpdate={p.preview ? undefined : p.onUpdate} /></span>
-        </span>
-      </span>
-    </div>
+      </span>}
+      top={<>
+        {p.mark === 'check' && mark}
+        <span className="kcard-title pcard-title" data-ui="프로젝트 이름" title={r.path.replace(/^\/Users\/[^/]+/, '~')}>{r.title}</span>
+        <span className="tag line">{PROJECT_KIND_LABEL[r.kind]}</span>
+        {p.mark && p.mark !== 'check' && <CardActions>{mark}</CardActions>}
+      </>}
+      bottom={<>
+        {!p.preview && p.changes?.count
+          ? <span data-ui="변경사항 수" title={t('내가 마지막으로 본 뒤 변경사항 (프로젝트 정보 › 변경사항)', 'Changed since you last looked (Project info › Changes)')}><b>{t(`변경사항 ${p.changes.count}`, `Changes ${p.changes.count}`)}</b>{p.changes.last && ` · ${cardTime(Date.parse(p.changes.last))}`}</span>
+          : p.last ? <span className="kcard-when">{t(`최근 ${cardTime(p.last)}`, `Last ${cardTime(p.last)}`)}</span> : null}
+        {r.state !== 'active' && <span className="kc-state"><ProjectStateDot state={r.state} /></span>}
+      </>}>
+      <span className="pcard-desc" data-ui="한 줄 설명" title={p.question}>{p.question || ' '}</span>
+      {fields.length > 0 && <TagLine tags={fields} />}
+      {p.error && <span className="error-text">{p.error}</span>}
+    </Card>
   )
 }
 

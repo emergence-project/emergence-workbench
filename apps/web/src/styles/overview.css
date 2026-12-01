@@ -119,12 +119,6 @@ button.t:hover { text-decoration: underline; }
 
 /* ---------- 첫 화면 연구 내용: 메인 노트 하나 = 카드 하나 (2026-10-03 피드백) ---------- */
 .note-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-3); }
-.note-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 120px; padding: var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); text-align: left; }
-.note-card .nc-title { font-size: var(--fs-md); font-weight: var(--fw-strong); line-height: 1.35; }
-.note-card .nc-path { font-size: var(--fs-xs); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.note-card .nc-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-2); }
-.note-card .counts { display: inline-flex; gap: var(--sp-2); font-variant-numeric: tabular-nums; }
-.note-card .none { color: var(--text-3); }
 
 /* ---------- 첫 화면 왼쪽: 주제 섹션 · 노트 섹션 (10/5 시안 "프로젝트 첫 화면", OverviewPage ProjectCards) ---------- */
 .ov-sec { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
@@ -136,8 +130,6 @@ button.t:hover { text-decoration: underline; }
 /* 노트의 고른 기간: 제목 옆 옅은 글 (기간 · 정렬은 ⇅ 메뉴, 11/29) */
 .ov-period { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .ov-star-note { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
-.ov-loose { font-size: var(--fs-xs); color: var(--text-2); border: 1px solid var(--line-strong); border-radius: var(--r-pill); padding: 1px 10px; white-space: nowrap; }
-.ov-loose:hover { color: var(--text); background: var(--bg-hover); }
 .ov-empty { padding: 0; }
 .ov-sec .note-trash { margin-top: var(--sp-2); }
 

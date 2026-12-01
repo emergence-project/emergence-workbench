@@ -1,4 +1,5 @@
 import { networkApi, type PersonView } from '../api'
+import { Card, CardActions } from '../Card'
 import { Icon } from '../icons'
 import { go } from '../router'
 import { t } from '../i18n'
@@ -14,29 +15,32 @@ export function PersonCard({ p, people, isMe, sub, badge, onRemove }: { p: Perso
     try { await networkApi.savePeople(addedOf(withChange(people, p, { star: !p.star }))); announce() } catch { /* 다음에 다시 */ }
   }
   const line = sub ?? subOf(p)
+  const open = () => go({ page: 'network', person: p.id })
+  // 카드 틀 (12/1 「카드 통일」 가 여는 카드, 미리보기 왼쪽): 사진 · 상단줄 이름 [나 · 배지] … ☆(또는 저자에서 빼기 ×) · 본문줄 소속과 주 분야
   return (
-    <div className="net-card-wrap">
-      <button className="net-card" data-ui="사람 카드" data-ui-item={p.name} onClick={() => go({ page: 'network', person: p.id })}>
-        <Avatar name={p.name} person={p} />
-        <span className="net-card-body">
-          <span className="net-card-name"><span className="net-card-n">{p.name}</span>{isMe && <span className="tag">{t('나', 'Me')}</span>}{badge && <span className="tag">{badge}</span>}</span>
-          {line && <span className="muted net-card-sub">{line}</span>}
-          {/* 10/4 19:07 "주 분야를 먼저 띄우고, 나머지 분야는 +2": 첫 이름표만, 나머지는 수로 (가리키면 이름이 뜬다) */}
-          {p.tags.length > 0 && (
-            <span className="net-card-tags">
-              <span className="pc-field">{p.tags[0]}</span>
-              {p.tags.length > 1 && <span className="net-more" title={p.tags.slice(1).join(' · ')} aria-label={t(`다른 분야 ${p.tags.slice(1).join(', ')}`, `Other fields: ${p.tags.slice(1).join(', ')}`)}>+{p.tags.length - 1}</span>}
-            </span>
-          )}
+    <Card link pvLeft className="net-card" role="link" tabIndex={0} data-ui="사람 카드" data-ui-item={p.name} onClick={open}
+      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open() } }}
+      preview={<Avatar name={p.name} person={p} />}
+      top={<>
+        <span className="kcard-title net-card-n" title={p.name}>{p.name}</span>
+        {isMe && <span className="tag">{t('나', 'Me')}</span>}
+        {badge && <span className="tag">{badge}</span>}
+        {(onRemove || !isMe) && <CardActions onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          {onRemove
+            ? <button className="icon-btn sm" data-ui="저자에서 빼기" title={t('제거 — 노트 저자에서만 빠지고, 네트워킹의 사람은 그대로 남습니다', 'Remove from note authors only. The person stays in Networking')} aria-label={t('노트 저자에서 제거', 'Remove from note authors')} onClick={onRemove}>{Icon.x}</button>
+            : <button className={`icon-btn sm net-star${p.star ? ' on' : ''}`} data-ui="즐겨찾기" aria-pressed={p.star} title={p.star ? t('즐겨찾기 제거', 'Remove from favorites') : t('즐겨찾기 (맨 앞에 둡니다)', 'Favorite (keeps it first)')} onClick={() => void toggleStar()}>
+              <StarIcon on={p.star} />
+            </button>}
+        </CardActions>}
+      </>}>
+      {line && <span className="muted net-card-sub">{line}</span>}
+      {/* 10/4 19:07 "주 분야를 먼저 띄우고, 나머지 분야는 +2": 첫 태그만, 나머지는 수로 (가리키면 이름이 뜬다) */}
+      {p.tags.length > 0 && (
+        <span className="net-card-tags">
+          <span className="tag label">{p.tags[0]}</span>
+          {p.tags.length > 1 && <span className="net-more" title={p.tags.slice(1).join(' · ')} aria-label={t(`다른 분야 ${p.tags.slice(1).join(', ')}`, `Other fields: ${p.tags.slice(1).join(', ')}`)}>+{p.tags.length - 1}</span>}
         </span>
-      </button>
-      {onRemove
-        ? <span className="hover-actions net-card-actions"><button className="icon-btn sm" data-ui="저자에서 빼기" title={t('제거 — 노트 저자에서만 빠지고, 네트워킹의 사람은 그대로 남습니다', 'Remove from note authors only. The person stays in Networking')} aria-label={t('노트 저자에서 제거', 'Remove from note authors')} onClick={onRemove}>{Icon.x}</button></span>
-        : !isMe && (
-          <button className={`icon-btn sm net-star${p.star ? ' on' : ''}`} data-ui="즐겨찾기" aria-pressed={p.star} title={p.star ? t('즐겨찾기 제거', 'Remove from favorites') : t('즐겨찾기 (맨 앞에 둡니다)', 'Favorite (keeps it first)')} onClick={() => void toggleStar()}>
-            <StarIcon on={p.star} />
-          </button>
-        )}
-    </div>
+      )}
+    </Card>
   )
 }

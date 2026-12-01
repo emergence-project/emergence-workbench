@@ -3,6 +3,7 @@ import { subjectsApi, matchesSubject } from './api/subjects'
 import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react'
 import { figuresApi, LIBRARY_SCOPE, type FigureList, type FigureRow } from './api'
 import { FIGURES_CHANGED, forgetFigures, useFigureList, useFigureListState } from './figureEmbed'
+import { cardClass } from './Card'
 import { FigurePreview } from './FigurePreview'
 import { Icon } from './icons'
 import { InfoSection, routeOfNote } from './RightSidebar'
@@ -312,23 +313,16 @@ function FigureView({ open, data, error, strip, listLabel, rightOpen, onSaved }:
   )
 }
 
-/** 그림 카드 (목록의 카드 보기와 첫 화면 "최근 더한 그림"이 함께 쓴다) */
+/**
+ * 그림 카드 (목록의 카드 보기와 첫 화면 "최근 더한 그림"이 함께 쓴다). 카드 틀 (12/1 「카드 통일」 가 여는 카드):
+ * 미리보기 칸 · 상단줄 이름 · 하단줄 형식 · 곳 · 쓰는 노트. 누르면 고르고, 고른 카드는 바탕(--bg-hover). compact = 첫 화면 칸(미리보기 높이만 다름)
+ */
 export function FigureCard({ fig: f, scope, on, onClick, compact = false }: { fig: FigureRow; scope: string; on?: boolean; onClick(): void; compact?: boolean }) {
-  if (compact) return (
-    <button className={`fg-card card-link lh-card${on ? ' on' : ''}`} data-ui="그림 카드" data-ui-item={f.name} onClick={onClick}>
-      <FigurePreview fig={f} />
-      <span className="lh-card-text">
-        <span className="lh-card-title" title={f.name}>{f.name}</span>
-        <span className="lh-card-meta" title={`${f.kind} · ${scope} · ${t('노트', 'Notes')} ${f.uses.length}`}>{f.kind} · {scope} · {t('노트', 'Notes')} {f.uses.length}</span>
-      </span>
-    </button>
-  )
   return (
-    <button className={`fg-card card-link${on ? ' on' : ''}`} data-ui="그림 카드" data-ui-item={f.name} onClick={onClick}>
-      <FigurePreview fig={f} />
-      <span className="fg-card-name">{f.name}</span>
-      <span className="fg-card-meta"><span className="fg-kind mono">{f.kind}</span><span className="fg-card-scope">{scope}</span></span>
-      <span className="fg-card-meta">{usesLabel(f.uses.length)}</span>
+    <button className={cardClass({ link: true, on, className: `fg-card${compact ? ' lh-card' : ''}` })} data-ui="그림 카드" data-ui-item={f.name} onClick={onClick}>
+      <span className="kcard-pv"><FigurePreview fig={f} /></span>
+      <span className="kcard-top"><span className="kcard-title" title={f.name}>{f.name}</span></span>
+      <span className="kcard-bot" title={`${f.kind} · ${scope} · ${usesLabel(f.uses.length)}`}><span className="mono">{f.kind}</span><span className="kcard-fill">{scope}</span><span>{usesLabel(f.uses.length)}</span></span>
     </button>
   )
 }
@@ -439,7 +433,7 @@ function FigureInfo({ fig, data, editing, busy, name, desc, onName, onDesc, onSa
     <div className={`rs-scroll note-info fg-rs-body${editing ? ' editing' : ''}`}>
       <BasicInfo
         name={editing ? <input id="fg-name" className="fg-rs-input" aria-label={t('이름', 'Name')} value={name} disabled={busy} onChange={(e) => onName(e.target.value)} /> : fig.name}
-        kind={<span className="fg-kind mono">{fig.kind}</span>}
+        kind={<span className="tag line mono">{fig.kind}</span>}
         state={fig.broken && t('그림으로 못 바꾼 tikz', 'tikz that failed to render')}
         file={<>
           <span className="mono" title={fig.path}>{fig.file}</span>

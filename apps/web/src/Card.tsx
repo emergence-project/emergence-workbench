@@ -35,17 +35,19 @@ export function cardClass({ link, on, float, line, pvLeft, wide, className }: Ca
 
 const filled = (x: ReactNode) => x !== null && x !== undefined && x !== false && x !== ''
 
-export function Card({ kind, link, on, float, line, pvLeft, wide, className, agent, preview, top, bottom, children, ref, ...rest }: CardLook & Omit<HTMLAttributes<HTMLElement>, 'className'> & {
+export function Card({ kind, link, on, float, line, pvLeft, wide, className, agent, preview, top, bottom, bottomTip, children, ref, ...rest }: CardLook & Omit<HTMLAttributes<HTMLElement>, 'className'> & {
   /** 검토 카드: 테두리를 그 에이전트 색으로 (data-agent) */
   agent?: string
   preview?: ReactNode; top?: ReactNode; bottom?: ReactNode
+  /** 하단줄에 마우스를 올리면 보이는 글 (줄여 보인 속성의 전부) */
+  bottomTip?: string
   ref?: Ref<HTMLElement>
 }) {
   return <article ref={ref} className={cardClass({ link, on, float, line, pvLeft, wide, className })} data-kind={kind} data-agent={agent} {...rest}>
     {filled(preview) && <div className="kcard-pv">{preview}</div>}
     {filled(top) && <div className="kcard-top">{top}</div>}
     {filled(children) && <div className="kcard-body">{children}</div>}
-    {filled(bottom) && <div className="kcard-bot">{bottom}</div>}
+    {filled(bottom) && <div className="kcard-bot" title={bottomTip}>{bottom}</div>}
   </article>
 }
 

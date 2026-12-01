@@ -72,6 +72,16 @@
      다른 토큰을 가리키는 이름이라 다크 값은 가리키는 토큰이 바꾼다 */
   --diff-del-bg: var(--paint-pink); --diff-del-c: var(--danger); --diff-add-bg: var(--paint-green); --diff-add-c: var(--s-solved);
   --card-thread-line: var(--line-strong);
+  /* 태그 (12/1 사용자 결정 「알약/네모칩을 상황과 의미로」, 부품 .tag · .tag.label, styles/base.css). 가르는 물음: 사용자가 새로 지어 붙일 수 있는 말인가?
+     아니요 → 네모 칩(속성: 상태 · 종류 · 성격 · 블록 종류), 예 → 알약(라벨: 분야 · 묶음 · 곳 · 고른 것). 높이 · 글 · 칠 단계는 같고 모서리만 다르다. 색은 쓰지 않는다.
+     다른 토큰을 가리키는 이름이라 다크 값은 따로 없다 */
+  --tag-h: 18px; --tag-fs: var(--fs-2xs); --tag-fw: var(--fw-medium); --tag-gap: var(--sp-1);
+  --tag-r-attr: var(--r-xs); --tag-px-attr: 5px;
+  --tag-r-label: var(--r-pill); --tag-px: 7px;
+  --tag-fill-bg: var(--bg-sunken); --tag-fill-c: var(--text-2);
+  --tag-line-bd: var(--line-strong); --tag-line-c: var(--text-2);
+  --tag-strong-bg: var(--text-2); --tag-strong-c: var(--bg);
+  --tag-hover-bg: var(--bg-hover); --tag-x-c: var(--text-3);
   --tc-violet: #ede7fb; --tc-blue: #e3eefb; --tc-teal: #e0f2ef; --tc-orange: #fbefe0; --tc-gray: #efefee;
   --tc-mix: 14%;
   /* 주제·노트 카드와 프로젝트 첫 화면: 카드 크기는 촘촘함과 무관하게 고정 */

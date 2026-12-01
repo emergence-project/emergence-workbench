@@ -44,8 +44,7 @@
 .pdf-highlight { position: absolute; background: var(--hl-bg); outline: 1.5px solid var(--focus-line); border-radius: 3px; pointer-events: none; }
 
 /* 노트: 진술 종류 표시와 증명 상태 */
-.kind-chip { display: inline-block; flex: none; font-size: var(--fs-2xs); font-weight: var(--fw-title); color: var(--bg); border-radius: var(--r-xs); padding: 0 6px; line-height: 17px; vertical-align: 1px; }
-.kind-chip.deriv { background: var(--s-progress); }
+/* 진술 종류 태그는 .tag 의 진하기 단계 (notes.ts kindTagClass, 12/1) */
 .kind-dot { flex: none; width: 7px; height: 7px; border-radius: 2px; display: inline-block; }
 .proof-mark { flex: none; font-size: var(--fs-xs); color: var(--text-3); }
 .dep-chip { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); border: 1px solid var(--line-strong); border-radius: var(--r-pill); padding: 0 var(--sp-2); margin: 1px var(--sp-1) 1px 0; color: var(--text-2); background: var(--bg); white-space: nowrap; }

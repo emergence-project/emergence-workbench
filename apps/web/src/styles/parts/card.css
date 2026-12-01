@@ -39,7 +39,6 @@
 .kcard-name { font-size: var(--t-side-fs); font-weight: var(--t-side-fw); color: var(--t-side-c); }
 .kcard-ico { display: inline-flex; width: var(--card-ico); height: var(--card-ico); color: var(--text-2); }
 .kcard-ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.kcard-top .tag { padding: 0 var(--sp-1); font-size: var(--fs-2xs); white-space: nowrap; }
 /* 덧붙임 (붙은 곳 링크 · 고정됨): 자리가 모자라면 먼저 줄인다 */
 .kcard-top > .kcard-m { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: var(--t-meta-fs); font-weight: var(--t-meta-fw); color: var(--t-meta-c); }
 .kcard-top > .kcard-m.kcard-fixed { flex: none; }
@@ -57,8 +56,10 @@
 .kcard-bot > * { flex: none; white-space: nowrap; max-width: 100%; }
 .kcard-bot > * + *::before { content: '·'; display: inline-block; margin-right: var(--sp-1); color: var(--t-meta-c); text-decoration: none; }
 .kcard-bot .a { font-size: inherit; color: var(--text-2); }
-.kcard-bot .tag { padding: 0 var(--sp-1); font-size: var(--fs-2xs); }
 .kcard-when { font-variant-numeric: tabular-nums; }
+/* 여는 카드(미리보기 칸이 있는 카드)의 하단줄은 늘 한 줄: 덜 중요한 칸(.kcard-fill)부터 …로 줄인다 */
+.kcard-pv ~ .kcard-bot { flex-wrap: nowrap; overflow: hidden; }
+.kcard-bot > .kcard-fill { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* 본문줄: 종류마다 다르다 (data-kind) */
 .kcard-body { min-width: 0; font-size: var(--t-body-fs); line-height: 1.55; overflow-wrap: anywhere; }
 .kcard-quote { margin: 0 0 var(--sp-1); padding-left: var(--sp-2); border-left: 2px solid var(--card-quote-line); color: var(--text-3); font-size: var(--fs-sm); white-space: pre-wrap; max-height: 4.5em; overflow: auto; }

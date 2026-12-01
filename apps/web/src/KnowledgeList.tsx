@@ -144,7 +144,7 @@ export function KnowledgeList({ info, filters, rightOpen, onChanged, onSaved }: 
             <div className="lib-head-right"><ColumnMenu layout={layout} hidden={hidden} onChange={changeLayout} /></div>
           </div>
           <div className="kl-tags" data-ui="거르기 이름표">
-            {tags.map((tag) => <span className="tag" key={tag.key} title={tag.key === 'subjectPrefix' ? filters.subjectPrefix : undefined}>
+            {tags.map((tag) => <span className="tag label" key={tag.key} title={tag.key === 'subjectPrefix' ? filters.subjectPrefix : undefined}>
               <span>{tag.text}</span><button data-tip={t('제거', 'Remove')} aria-label={t(`필터 제거 — ${tag.text}`, `Remove filter: ${tag.text}`)} onClick={() => remove(tag.key)}>×</button>
             </span>)}
           </div>

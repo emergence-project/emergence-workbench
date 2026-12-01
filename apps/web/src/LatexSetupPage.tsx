@@ -1,6 +1,7 @@
 import type { LatexTemplate } from '@rw/core'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { latexApi, type LatexSetupView } from './api'
+import { cardClass } from './Card'
 import { Icon } from './icons'
 import { LatexMacros } from './LatexMacros'
 import { loadPdfjs } from './pdfjs'
@@ -83,13 +84,16 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
                   <div className="tpl-group-name"><code>{cls}</code><span className="muted">{list.length}</span></div>
                   <div className="tpl-grid">
                     {list.map((x) => (
-                      <button key={x.id} className={`tpl-card${x.id === sel ? ' on' : ''}`} data-ui="서식 카드" aria-expanded={x.id === sel} title={t('누르면 이 서식의 설정이 열립니다', 'Click to open this template\'s settings')} onClick={() => setSel(x.id === sel ? null : x.id)}>
-                        <TemplateThumb id={x.id} version={JSON.stringify(x)} />
-                        <span className="tpl-card-name">{stored(x.name)}</span>
-                        <span className="tpl-card-tags">
+                      // 카드 틀 (12/1 「카드 통일」 가 여는 카드): 미리보기 칸 첫 쪽 · 상단줄 이름 + 「내보내기 기본」(속성, 네모) · 본문줄 사용자가 붙인 태그(라벨, 알약). 누르면 고르고 아래 칸이 열림
+                      <button key={x.id} className={cardClass({ link: true, on: x.id === sel, className: 'tpl-card' })} data-ui="서식 카드" aria-expanded={x.id === sel} title={t('누르면 이 서식의 설정이 열립니다', 'Click to open this template\'s settings')} onClick={() => setSel(x.id === sel ? null : x.id)}>
+                        <span className="kcard-pv"><TemplateThumb id={x.id} version={JSON.stringify(x)} /></span>
+                        <span className="kcard-top">
+                          <span className="kcard-title">{stored(x.name)}</span>
                           {x.id === defaultTemplate && <span className="tag">{t('내보내기 기본', 'Default for export')}</span>}
-                          {(x.tags ?? []).map((g) => <span key={g} className="tag">{stored(g)}</span>)}
                         </span>
+                        {(x.tags ?? []).length > 0 && <span className="kcard-body tpl-card-tags">
+                          {(x.tags ?? []).map((g) => <span key={g} className="tag label">{stored(g)}</span>)}
+                        </span>}
                       </button>
                     ))}
                   </div>

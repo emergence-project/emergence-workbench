@@ -9,8 +9,7 @@
 .pe-add:disabled { opacity: .5; cursor: default; }
 .pe-ta { min-height: 0; }
 /* 미리보기는 누르지 않는 카드 */
-.pe-card { width: 100%; box-sizing: border-box; cursor: default; }
-.pe-card:hover { background: var(--bg); }
+.pe-card { width: 100%; }
 .pe-corr { grid-column: 1 / -1; font-size: var(--fs-sm); }
 .person-dialog fieldset.td-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .pe-ac button { display: block; }

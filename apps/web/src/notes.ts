@@ -17,6 +17,10 @@ export const KIND_LABEL: Record<string, string> = {
 export const KIND_COLOR: Record<string, string> = {
   axiom: 'var(--text-3)', definition: 'var(--text-3)', lemma: 'var(--text-2)', proposition: 'var(--text-2)', corollary: 'var(--text-2)', theorem: 'var(--text)', statement: 'var(--text-3)',
 }
+/** 블록 종류 태그 (12/1 태그 「네모와 알약」): 진하기로 위계 — 정리는 진한 칠, 명제 · 보조정리 · 따름정리는 진한 테두리, 공리 · 정의 · 진술은 테두리만 */
+export function kindTagClass(kind: string): string {
+  return kind === 'theorem' ? 'tag strong' : kind === 'lemma' || kind === 'proposition' || kind === 'corollary' ? 'tag strong mid' : 'tag line'
+}
 /** 증명 대상이 아닌 종류 */
 export const isGiven = (s: Statement) => s.kind === 'axiom' || s.kind === 'definition'
 
