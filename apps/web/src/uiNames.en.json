@@ -716,7 +716,6 @@
   "Claude Code 연결": "Claude Code connection",
   "Codex 연결": "Codex connection",
   "질문에 답할 AI": "AI for questions",
-  "계정에서 연결": "Connect in Agents › Accounts",
   "TeX": "TeX",
   "파일 쪽": "Files page",
   "파일 찾기": "Find file",
@@ -917,8 +916,6 @@
   "workbench 올리기 안내": "Workbench upload notice",
   "커밋하고 올리기": "Commit and upload",
   "상태 알리기": "Status reports",
-  "Claude Code 상태 알리기": "Claude Code status reports",
-  "Codex 상태 알리기": "Codex status reports",
   "밖에서 도는 에이전트": "Terminal sessions",
   "밖 세션": "Outside session",
   "목차 단추": "Contents button",
@@ -1424,5 +1421,12 @@
   "서버와 맞추기 묻기": "Ask to match the server",
   "서버와 맞춤": "Match the server",
   "중앙 시작 권한": "Central starting permission",
-  "다른 기기의 계정": "Accounts on other devices"
+  "다른 기기의 계정": "Accounts on other devices",
+  "종류 카드": "Kind cards",
+  "기기별 계정": "Accounts per device",
+  "터미널에서 로그인": "Sign in in terminal",
+  "정하는 차례": "Which value wins",
+  "상태 알리기 스위치": "Status reports switch",
+  "서버 띠": "Server band",
+  "중앙 규칙 링크": "Central rules link"
 }

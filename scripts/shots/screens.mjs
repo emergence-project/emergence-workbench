@@ -252,29 +252,30 @@ export const DEFAULT_SCREENS = [
   // 달력 이름 수정 창 (11/30): 달력 줄의 연필. 주소는 그대로
   ['settings-google-calendar-rename', '#/account', '달력 이름 수정 창', '달력 이름 수정'],
   ['latex', '#/settings/latex', '서식 카드'],
-  // 설정 › 에이전트는 하위 쪽 넷 (12/1): 연결 · 계정 · 권한 · 자동으로 하는 일. 옛 주소 #/settings/agents는 연결로 열린다
-  // 자동으로 하는 일 (10/16): 지시를 맥의 Claude가 언제 하는지
-  ['settings-agents', '#/settings/agents/auto', '지시 처리'],
-  // 계정 › Claude 계정 (11/16): 기본 · 더한 Pro 계정과 쓰임, 같은 쪽 아래에 대화 종류별 계정 (예제는 server.ts가 Pro 계정 하나를 넣는다)
-  ['settings-claude-accounts', '#/settings/agents/accounts', 'Claude 계정'],
-  // 계정 › 질문 답변용 키 (옛 계정 › AI API 키, 부위 이름은 그대로)
-  ['settings-ai-keys', '#/settings/agents/accounts', 'AI API 키'],
-  // 연결: MCP 줄과 「질문에 답할 AI」 줄
-  ['settings-ai-pick', '#/settings/agents/connect', '질문에 답할 AI'],
-  // 대화 종류별 계정 (12/1): 프로젝트 줄에 「대화 1개는 직접 고른 계정으로 돎」 (shots.mjs가 찍기 전에 끝난 대화의 계정을 고른다)
-  ['settings-agent-account-roles', '#/settings/agents/accounts', '계정 고르기'],
-  // 다른 기기의 계정 (12/1 「기기별 계정을 모아 보는 한 쪽」): 기기마다 Claude · Codex 계정과 한도
+  // 설정 › 에이전트는 하위 쪽 넷 (12/1 시안 「에이전트 설정 탭 넷」): 계정과 기기관리 · 대화 기본 설정 · 권한과 자동화 범위 · 도구와 연결. 옛 주소 #/settings/agents는 계정으로 열린다
+  // 계정과 기기관리 › 기기별 계정: 표 하나(계정 | 기기 | 역할 | 관리), 줄 하나 = 한 기기의 계정 하나 (예제는 server.ts가 Pro · 콘솔 계정을 넣는다)
+  ['settings-claude-accounts', '#/settings/agents/accounts', '기기별 계정'],
+  // 「＋ 계정 추가」 창: 종류 카드 셋 · 이름 · 안내 상자
+  ['settings-account-add', '#/settings/agents/accounts', '계정 추가 창', '계정 추가'],
+  // 다른 기기의 줄 (12/1 「기기별 계정을 모아 보는 한 쪽」): 같은 표 아래쪽
   ['settings-device-accounts', '#/settings/agents/accounts', '다른 기기의 계정'],
+  // 계정과 기기관리 › API 키 (옛 질문 답변용 키, 부위 이름은 그대로): 맨 위 「질문에 답할 AI」, 키 넣기는 창
+  ['settings-ai-keys', '#/settings/agents/accounts', 'AI API 키'],
+  ['settings-ai-key-dialog', '#/settings/agents/accounts', 'AI 키 넣기 창', ['[data-ui="Gemini API 키 줄"] [data-ui="키 넣기"]']],
+  // 대화 기본 설정: 정하는 차례 · 대화 종류별 계정 표 (프로젝트 칸에 「대화 1개는 직접 고른 계정으로 돎」, shots.mjs가 찍기 전에 끝난 대화의 계정을 고른다) · 중앙
+  ['settings-agent-account-roles', '#/settings/agents/conversation', '대화 종류별 계정'],
   // 대화의 계정 (12/1): 모델 단추에 지금 도는 계정, 메뉴의 계정에 「설정을 따름」과 직접 고른 계정
   ['agent-account', '#/agent/{done}', '계정 직접 고르기', ['모델 고르기']],
-  // 중앙 메모 (11/16): 사용자가 정한 오래 갈 사실, 중앙이 새 대화를 열 때 읽는다 (예제는 설정 폴더의 메모)
-  ['settings-central-memo', '#/settings/agents/auto', '중앙 메모'],
-  // 권한: 대화를 맡는 에이전트 목록과 자동 검토
+  // 중앙 메모 (11/16): 사용자가 정한 오래 갈 사실, 중앙이 새 대화를 열 때 읽는다 (예제는 설정 폴더의 메모). 아래 줄은 소개 「중앙이 하는 것과 남기는 것」 링크
+  ['settings-central-memo', '#/settings/agents/conversation', '중앙 메모'],
+  // 권한과 자동화 범위: 에이전트 목록 (그 전 권한 쪽, 모양 그대로) · 저절로 하는 일(질문 · 지시 처리, 자동 검토, 앱 피드백) · 알림
   ['settings-agent-permissions', '#/settings/agents/permissions', '대화 에이전트 묶음'],
-  // 권한 › 에이전트 자세히 (11/9): Codex 줄을 눌러 들어간 모양 (계정 · 시작 권한 · 자동 허용 · 하는 일)
+  // 에이전트 자세히 (11/9): Codex 줄을 눌러 들어간 모양 (계정 · 시작 권한 · 자동 허용 · 하는 일)
   ['settings-agent-detail', '#/settings/agents/permissions', '에이전트 자세히', ['[data-ui="대화 에이전트"]:nth-of-type(2)']],
   // Claude 자세히 (12/1): 시작 권한이 모든 종류 대화의 기본이고, 중앙은 고정 줄. 앞 그림이 연 Codex 자세히에서 목록으로 돌아가 Claude를 연다
   ['settings-agent-detail-claude', '#/settings/agents/permissions', '중앙 시작 권한', ['[data-ui="에이전트 목록으로"]', '[data-ui="대화 에이전트"]:has-text("Claude")']],
+  // 에이전트 도구와 연결: 이 앱을 부르는 에이전트(MCP) · 터미널 세션(상태 알리기 스위치 하나 + 최근 세션)
+  ['settings-agent-tools', '#/settings/agents/tools', '상태 알리기'],
   // 설정 › 기능 (11/27 내장 플러그인, 11/28 목록과 상세 · 켜기 · 끄기)
   ['settings-features', '#/settings/features', '기능 줄'],
   ['settings-feature-detail', '#/settings/features/flow', '기능 상세'],

@@ -139,7 +139,7 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
         </Row>
         {/* 줄마다 자세한 것(등록 명령 · 부른 때)은 설정 › 에이전트 › 연결 (10/21 사용자 "설정에서 에이전트 탭으로 빼자"). 여기는 몇 개 연결됐는지와 그리로 가는 링크만 (12/1: 같은 일을 두 곳에 두지 않는다) */}
         <Row ok={connected > 0} optional name={t('에이전트 연결', 'Agent connection')} sub={`${connected} / ${AGENT_ROWS}`} ui="에이전트 연결"
-          action={<a className="a solo nowrap" href={href({ page: 'settings', part: 'agents', sub: 'connect' })}>{t('설정 › 에이전트에서 연결 ›', 'Connect in Settings › Agents ›')}</a>}>
+          action={<a className="a solo nowrap" href={href({ page: 'settings', part: 'agents', sub: 'tools' })}>{t('설정 › 에이전트에서 연결 ›', 'Connect in Settings › Agents ›')}</a>}>
           {connected ? t(`${s!.agents.filter((a) => a.registered || a.at).map((a) => a.name).join(' · ')} 연결됨.`, `${s!.agents.filter((a) => a.registered || a.at).map((a) => a.name).join(', ')} connected.`) : t('아직 연결 안 됨.', 'Not connected yet.')}
         </Row>
         {last}

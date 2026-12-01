@@ -99,6 +99,7 @@ import './styles/knowledge-map.css'
 import './styles/agent-usage.css'
 import './styles/server-link.css'
 import './styles/day-memos.css'
+import './styles/agent-settings.css'
 
 applyUi(cachedUi())
 phoneStart()

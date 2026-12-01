@@ -17,7 +17,8 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/r/<연구>/w/<파일>    원고의 장·부록 (research.yaml sources.manuscript)
  *   #/about[/<쪽>]        이 앱 소개 (쪽마다 한 주제: 한눈에, 홈, 프로젝트, 노트 …)
  *   #/settings[/<부분>[/<PR>]] 설정 (update/<PR>: 업데이트 이력의 그 줄, features/<id>: 그 기능의 상세) (왼쪽 사이드바로 부분을 고른다. latex = LaTeX 서식, 예전 #/latex도 여기로)
- *   #/settings/agents/<하위> 설정 › 에이전트의 하위 쪽 (12/1: connect 연결 · accounts 계정 · permissions 권한 · auto 자동으로 하는 일). 옛 주소 #/settings/agents는 연결로
+ *   #/settings/agents/<하위> 설정 › 에이전트의 하위 쪽 (12/1 시안 「에이전트 설정 탭 넷」: accounts 계정과 기기관리 · conversation 대화 기본 설정 · permissions 권한과 자동화 범위 · tools 도구와 연결).
+ *   옛 주소 #/settings/agents는 계정으로, 옛 하위 connect는 도구로, auto는 권한으로
  *   #/network             네트워킹 (저자와 소속, 더한 사람)
  *   #/network/<사람>       사람 한 명의 페이지 (노트 참고 문헌에 있는 그 사람의 논문)
  *   #/feedback            피드백 모아 보기
@@ -46,7 +47,7 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
 export type Route =
   | { page: 'home' }
   | { page: 'about'; part?: string; anchor?: string }
-  | { page: 'settings'; part?: string; /** 업데이트 이력에서 보일 PR (소개 절의 "업데이트 #n") */ pr?: number; /** 설정 › 기능에서 연 기능의 id (상세 화면) */ item?: string; /** 설정 › 에이전트의 하위 쪽 (12/1). 없으면 연결 */ sub?: AgentSub }
+  | { page: 'settings'; part?: string; /** 업데이트 이력에서 보일 PR (소개 절의 "업데이트 #n") */ pr?: number; /** 설정 › 기능에서 연 기능의 id (상세 화면) */ item?: string; /** 설정 › 에이전트의 하위 쪽 (12/1). 없으면 계정 */ sub?: AgentSub }
   | { page: 'network'; person?: string }
   | { page: 'feedback'; key?: string }
   /** part 'calendar': 계정 › 구글 › 구글 캘린더 줄로 (한 일 달력의 「구글 캘린더 연결」, 11/30) */
@@ -92,8 +93,10 @@ export type Route =
   | { page: 'topic'; rid: string; tid: string }
   | { page: 'task'; rid: string; task: string }
 
-/** 설정 › 에이전트의 하위 쪽 (12/1 사용자 결정 「에이전트 탭의 하위 탭/목차에서 관리」: 연결 · 계정 · 권한 · 자동으로 하는 일) */
-export const AGENT_SUBS = ['connect', 'accounts', 'permissions', 'auto'] as const
+/** 설정 › 에이전트의 하위 쪽 (12/1 사용자 결정 「에이전트 탭의 하위 탭/목차에서 관리」, 같은 날 시안 「에이전트 설정 탭 넷」으로 다시 나눔) */
+export const AGENT_SUBS = ['accounts', 'conversation', 'permissions', 'tools'] as const
+/** 옛 하위 이름 (12/1 첫 판): 연결은 도구와 연결로, 자동으로 하는 일은 권한과 자동화 범위로 */
+const OLD_AGENT_SUB: Record<string, AgentSub> = { connect: 'tools', auto: 'permissions' }
 export type AgentSub = (typeof AGENT_SUBS)[number]
 
 /** 흐름 화면의 보기: 차트(질문에서 시도가 갈라지는 나무) · 목록 */
@@ -144,8 +147,8 @@ export function parseRoute(hash: string): Route {
   // 계정은 설정 밖 한 페이지 (11/19). 옛 주소 설정 › 계정도 여기로
   // 기기 관리는 설정 안의 한 부분 (11/20 사용자 "설정에서 관리", "기기 관리로 하자"). 옛 이름 서버의 주소도 여기로
   if (parts[0] === 'server' || (parts[0] === 'settings' && parts[1] === 'server')) return { page: 'settings', part: 'devices' }
-  // 설정 › 에이전트는 하위 쪽 넷 (12/1). 하위가 없는 옛 주소 · 모르는 하위는 첫 쪽(연결)으로
-  if (parts[0] === 'settings' && parts[1] === 'agents') return { page: 'settings', part: 'agents', sub: AGENT_SUBS.find((x) => x === parts[2]) ?? 'connect' }
+  // 설정 › 에이전트는 하위 쪽 넷 (12/1). 옛 하위는 옮긴 쪽으로, 하위가 없는 옛 주소 · 모르는 하위는 첫 쪽(계정)으로
+  if (parts[0] === 'settings' && parts[1] === 'agents') return { page: 'settings', part: 'agents', sub: AGENT_SUBS.find((x) => x === parts[2]) ?? OLD_AGENT_SUB[parts[2] ?? ''] ?? 'accounts' }
   if (parts[0] === 'account' || (parts[0] === 'settings' && parts[1] === 'google')) return parts[0] === 'account' && parts[1] === 'calendar' ? { page: 'account', part: 'calendar' } : { page: 'account' }
   if (parts[0] === 'settings') return parts[1] ? { page: 'settings', part: parts[1], ...(Number(parts[2]) > 0 && { pr: Number(parts[2]) }), ...(parts[1] === 'features' && parts[2] && { item: parts[2] }) } : { page: 'settings' }
   if (parts[0] === 'latex') return { page: 'settings', part: 'latex' }
