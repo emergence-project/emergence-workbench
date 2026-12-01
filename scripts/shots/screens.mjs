@@ -255,8 +255,8 @@ export const DEFAULT_SCREENS = [
   ['settings-agent-permissions', '#/settings/agents/permissions', '대화 에이전트 묶음'],
   // 권한 › 에이전트 자세히 (11/9): Codex 줄을 눌러 들어간 모양 (계정 · 시작 권한 · 자동 허용 · 하는 일)
   ['settings-agent-detail', '#/settings/agents/permissions', '에이전트 자세히', ['[data-ui="대화 에이전트"]:nth-of-type(2)']],
-  // Claude 자세히 (12/1): 시작 권한이 모든 종류 대화의 기본이고, 중앙은 고정 줄
-  ['settings-agent-detail-claude', '#/settings/agents/permissions', '중앙 시작 권한', ['[data-ui="대화 에이전트"]:has-text("Claude")']],
+  // Claude 자세히 (12/1): 시작 권한이 모든 종류 대화의 기본이고, 중앙은 고정 줄. 앞 그림이 연 Codex 자세히에서 목록으로 돌아가 Claude를 연다
+  ['settings-agent-detail-claude', '#/settings/agents/permissions', '중앙 시작 권한', ['[data-ui="에이전트 목록으로"]', '[data-ui="대화 에이전트"]:has-text("Claude")']],
   // 설정 › 기능 (11/27 내장 플러그인, 11/28 목록과 상세 · 켜기 · 끄기)
   ['settings-features', '#/settings/features', '기능 줄'],
   ['settings-feature-detail', '#/settings/features/flow', '기능 상세'],

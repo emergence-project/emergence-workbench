@@ -1,5 +1,6 @@
 // 중앙을 저절로 깨우기 (11/18): 하위 대화가 끝나거나 · 허락을 기다리거나 · CI가 실패하거나 · PR이 합쳐지면 앱이 중앙을 깨우고,
 // 중앙은 크리티컬하지 않은 허락에 스스로 답한다 (사용자 "허락이 크리티컬한 것이 아니면 자동이면 좋을 것 같아")
+import { DEFAULT_AGENT_SETTINGS } from '@rw/core'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -56,7 +57,7 @@ describe('중앙을 저절로 깨우기', () => {
   const make = async (wakeMs: number, app: AppWork = sampleAppWork(path.join(os.tmpdir(), 'rw-wake-wt'))) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-wake-'))
     dirs.push(dir)
-    const chats = new CentralChats({ dir, runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app })
+    const chats = new CentralChats({ dir, runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app, settings: () => DEFAULT_AGENT_SETTINGS })
     chats.wakeMs = wakeMs
     chats.memory = async () => mem
     const c = chats.talk('시작')
