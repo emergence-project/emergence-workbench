@@ -15,7 +15,7 @@ import { commandCritical } from './critical.js'
 import { SANDBOX_NET_TOOL } from './agentSandbox.js'
 import { withRealPlaces } from './agentTemp.js'
 import { appTreeDenied, centralDenied, centralNoWrites } from './centralGuide.js'
-import { isInside } from './fsutil.js'
+import { exists, isInside } from './fsutil.js'
 import { t } from './i18n.js'
 import { isResearchWrite } from './mcpToolKinds.js'
 
@@ -423,7 +423,7 @@ function judgeCommand(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
   return loopbackFirst(ctx, cmd, summary, (c) => readFully(ctx, c, summary, commandCore(ctx, c, summary)))
 }
 function commandCore(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
-  const does = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: placer([ctx.repo, ...ctx.readable]), slashes: true })
+  const does = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: placer([ctx.repo, ...ctx.readable]), slashes: true, exists })
   const auto = ctx.auto?.() ?? autoOf({ write: ctx.write, mode: ctx.mode })
   const what = clip(cmd, 80)
   const gated = ctx.mode === 'plan' && !ctx.planOk
@@ -497,7 +497,7 @@ function autoCore(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAut
   const secret = touchesSecret(bare)
   const secretAsk: Verdict = { kind: 'ask', summary, key: `secret:${cmd}`, label: t(`비밀 · ${what}`, `Secret · ${what}`), once: true }
   if (secret && touchesSecret(summary)) return secretAsk
-  const anywhere = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true })
+  const anywhere = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true, exists })
   if (anywhere === 'delete') return once('delete', t('삭제', 'Delete'))
   const crit = commandCritical(bare)
   if (crit) return once('outside', t(crit.ko, crit.en), crit.key)
