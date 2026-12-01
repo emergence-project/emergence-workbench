@@ -26,8 +26,23 @@ done
 # 서비스(serve.sh)와 같은 순서로 찾는다: Homebrew의 node@22가 먼저
 export PATH="/opt/homebrew/opt/node@22/bin:/usr/local/opt/node@22/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 
-DONE=() SKIP=() WARN=()
-step() { print -P "%B$1%b" }
+DONE=() SKIP=() WARN=() NOW="" FINISHED=0 SERVICE=1
+step() { NOW="$1"; print -P "%B$1%b" }
+summary() {
+  for d in $DONE; do echo "  ✓ $d"; done
+  for d in $SKIP; do echo "  – $d"; done
+  for d in $WARN; do echo "  ! $d"; done
+}
+# 어느 단계에서 멈추면(set -e) 조용히 끝나지 않고, 된 것과 멈춘 단계를 알린다
+stopped() {
+  local code=$?
+  [ $FINISHED = 1 ] && return
+  echo
+  echo "설치가 「$NOW」 단계에서 멈췄습니다 (끝 코드 $code). 위 출력이 까닭입니다."
+  summary
+  echo "  ✗ $NOW 이후 단계는 하지 않았습니다. 까닭을 고친 뒤 zsh scripts/install.sh 를 다시 실행하세요(된 것은 건너뜁니다)."
+}
+trap stopped EXIT
 
 # 1. 준비물
 step "1. 준비물"
@@ -50,12 +65,25 @@ step "2. 의존성"
 step "3. 백그라운드 서비스"
 WAS="$(zsh "$REPO/scripts/service.sh" where)"
 if [ -n "$WAS" ] && [ -d "$WAS" ] && [ "$(cd "$WAS" && pwd -P)" = "$(cd "$REPO" && pwd -P)" ]; then
-  zsh "$REPO/scripts/service.sh" restart; DONE+=("서비스 다시 시작")
+  DO=restart DID="서비스 다시 시작"
 elif [ -n "$WAS" ]; then
-  zsh "$REPO/scripts/service.sh" install; DONE+=("서비스를 이 폴더로 옮김 (전: $WAS)")
-  MOVED="$WAS"
+  DO=install DID="서비스를 이 폴더로 옮김 (전: $WAS)" MOVED="$WAS"
 else
-  zsh "$REPO/scripts/service.sh" install; DONE+=("서비스 등록")
+  DO=install DID="서비스 등록"
+fi
+# 서비스 단계가 실패해도 여기서 끝내지 않는다: 옛 서비스를 내린 뒤라 앱이 꺼진 채일 수 있으니 잠깐 쉬고 한 번 더 켜 보고,
+# 그래도 안 되면 뒤 단계(앱 · Dock · 에이전트)를 마친 뒤 다시 켜는 명령과 함께 알린다 (12/1: 등록 실패로 앱이 꺼진 채 뒤 단계도 건너뜀)
+if zsh "$REPO/scripts/service.sh" $DO; then
+  DONE+=("$DID")
+else
+  echo "서비스 단계가 실패했습니다. 5초 뒤 한 번 더 켭니다."
+  sleep 5
+  if zsh "$REPO/scripts/service.sh" start; then
+    DONE+=("$DID (다시 켜서 됨)")
+  else
+    SERVICE=0
+    WARN+=("서비스가 꺼져 있습니다: 몇 초 뒤 zsh \"$REPO/scripts/service.sh\" start 로 켜세요. 상태는 zsh \"$REPO/scripts/service.sh\" status, 로그는 ~/Library/Logs/research-workspace.log")
+  fi
 fi
 # 앱 폴더 경로에 빈칸이 있으면 알린다 (에이전트 등록 명령 · LaTeX 경로가 빈칸에서 깨지기 쉽다)
 [[ "$REPO" == *" "* ]] && WARN+=("앱 폴더 경로에 빈칸이 있습니다: 빈칸 없는 경로(예: ~/.local/share/research-workspace/app)를 권합니다")
@@ -123,11 +151,11 @@ else
   SKIP+=("에이전트 (--no-agents)")
 fi
 
+FINISHED=1
 echo
-echo "설치를 마쳤습니다: http://127.0.0.1:5174"
-for d in $DONE; do echo "  ✓ $d"; done
-for d in $SKIP; do echo "  – $d"; done
-for d in $WARN; do echo "  ! $d"; done
+if [ $SERVICE = 1 ]; then echo "설치를 마쳤습니다: http://127.0.0.1:5174"
+else echo "설치를 마쳤지만 서비스가 꺼져 있어 앱이 열리지 않습니다. 아래 ! 줄의 명령으로 켜세요."; fi
+summary
 echo "남은 준비(GitHub 로그인 · 커밋 이름 · 첫 프로젝트)는 앱의 설정 › 계정 › 시작 준비에 있습니다."
 echo "에이전트는 새로 연 세션부터 이 앱을 부릅니다."
 if [ -n "$MOVED" ]; then
@@ -135,4 +163,5 @@ if [ -n "$MOVED" ]; then
   echo "  옛 폴더는 지우지 않았습니다. 거기서 코드를 고친다면 설정 › 앱 기본정보의 작업 폴더에 그 경로를 적으세요."
   echo "  Claude 앱(데스크톱)을 연결해 두었다면 설정 › 에이전트 › 연결에서 다시 연결하세요. 차례: docs/mac-setup.ko.md 「앱 폴더와 작업 폴더」"
 fi
+[ $SERVICE = 1 ] || exit 1
 open "$APP"
