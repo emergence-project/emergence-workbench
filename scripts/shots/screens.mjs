@@ -156,6 +156,9 @@ export const DEFAULT_SCREENS = [
   // 중앙 대화 (11/16 "중앙 에이전트"): 처음 말하는 화면, 그리고 하위 대화 둘(앱 고치기 · 프로젝트 작성)을 연 중앙 (shots.mjs, {central})
   ['agent-central-start', '#/agent/central', '중앙 시작'],
   ['agent-central', '#/agent/{central}', '작업 현황', '작업 현황 칸 버튼'],
+  // 작업 현황에서 하위 대화의 허락에 바로 답하기 (12/1 안 A): 내 차례 줄 아래에 그 대화의 허락 카드(명령 · 네 · 늘 · 아니요). 꼭 매번 묻는 것(푸시)에는 「늘」이 없다.
+  // 하위 대화 둘이 허락을 기다리는 것처럼 중앙 상태와 그 대화의 응답만 바꾼다 (shots.mjs)
+  ['agent-central-ask', '#/agent/{central}', '작업 현황 허락 답하기', '+작업 현황 칸 버튼'],
   // 중앙이 연 하위 대화 (11/30 사용자 결정 시안 C-B-B): 중앙이 전한 말(왼쪽 같은 말풍선 「중앙이 전함」)과 사용자만 답하는 시안 카드 · 계획 카드
   ['agent-kid-mockup', '#/agent/{kidapp}', '시안 카드'],
   ['agent-kid-plan', '#/agent/{kidplan}', '중앙이 전함'],

@@ -101,3 +101,12 @@ button.cb-row:hover { background: var(--bg-hover); }
 .acct-spend-edit .input { width: 88px; }
 .acct-mismatch { display: block; margin-top: var(--sp-1); font-size: var(--fs-xs); }
 .ac-acct-add .acct-add-limit { flex: 0 1 160px; }
+
+/* 작업 현황의 허락 답하기 (12/1): 내 차례 줄 아래에 그 대화의 허락 카드를 테두리 없이 펼친다 (줄의 글 자리에 맞춰 들여 쓴다) */
+.cb-row-ask { display: flex; flex-direction: column; }
+.cb-ask { margin: 0 0 var(--sp-2) calc(10px + var(--sp-2) + var(--sp-1)); min-width: 0; }
+.cb-ask > .ac-card { padding: var(--sp-2); border-color: var(--line); box-shadow: none; max-height: none; }
+/* 줄이 이미 주황 점과 「사용자 결정 기다림」을 보이므로 카드의 점 · 제목은 빼고 하는 일 태그와 도구만. 좁은 칸에서 태그가 한 글자씩 꺾이지 않게 도구 이름을 말줄임 */
+.cb-ask .ac-card-head > .turn-dot, .cb-ask .ac-card-head > b { display: none; }
+.cb-ask .ac-card-head > .tag { flex: none; white-space: nowrap; }
+.cb-ask .ac-card-head > .ac-tool { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

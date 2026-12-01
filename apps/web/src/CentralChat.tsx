@@ -16,6 +16,7 @@ import { relativeTime } from './format'
 import { qk } from './queries'
 import { go } from './router'
 import { useDismiss } from './useDismiss'
+import { BoardAsk } from './CentralBoardAsk'
 
 /** 중앙 대화가 아직 없을 때 여는 화면의 주소 id (#/agent/central) */
 export const CENTRAL_PAGE = 'central'
@@ -138,6 +139,13 @@ export function CentralBoard({ onPick, titled = true }: { onPick?(): void; title
         {r.stalled !== undefined && <span className="cb-stall">{t(`정체 · ${r.stalled}분 그대로`, `Stalled · ${r.stalled} min unchanged`)}</span>}
       </span>
     </>
+    // 허락을 기다리는 줄 (12/1): 줄을 누르면 전처럼 그 대화로 가고, 줄 아래에 그 대화의 허락 카드가 펼쳐져 여기서 바로 답한다
+    if (open && r.id && r.ask) return (
+      <div key={r.key} className="cb-row-ask" data-ui="작업 현황 줄" data-ui-item={r.title}>
+        <button className="cb-row" data-ui="작업 현황 줄 열기" onClick={open}>{body}</button>
+        <BoardAsk chat={r.id} ask={r.ask} />
+      </div>
+    )
     return open
       ? <button key={r.key} className="cb-row" data-ui="작업 현황 줄" data-ui-item={r.title} onClick={open}>{body}</button>
       : <div key={r.key} className="cb-row" data-ui="작업 현황 줄" data-ui-item={r.title}>{body}</div>

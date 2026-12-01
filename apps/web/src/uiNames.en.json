@@ -1378,5 +1378,7 @@
   "콘솔 로그인 어긋남": "Console sign-in mismatch",
   "계정 종류": "Account kind",
   "콘솔 한도 점": "Console limit dot",
-  "대화 비용": "Conversation cost"
+  "대화 비용": "Conversation cost",
+  "작업 현황 허락 답하기": "Work status: answer the permission",
+  "작업 현황 줄 열기": "Work status row: open the conversation"
 }

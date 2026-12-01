@@ -436,6 +436,45 @@ try {
     await page.goto(new URL(`#/agent/${id}`, base).href)
     assert.equal(await (await open()).inputValue(), '버튼을 왼쪽으로', 'The mockup instruction draft was lost after visiting another screen')
   })
+  // 작업 현황에서 하위 대화의 허락에 바로 답하기 (12/1): 줄 아래 카드의 답은 그 대화의 카드와 같은 길(그 대화의 /answer, 그 물음 id)로 가고,
+  // 카드가 그려지며 초점을 가져가지 않아 누르지 않은 키(Enter · 1)로는 답이 가지 않는다. 「아니요」의 할 말도 그 길로 간다
+  await caseOf('central-board-answers-kid-permission', async (page) => {
+    const central = (await (await api.post('/api/agent-central/messages', { data: { text: '작업 현황 사례' } })).json()).chat.id
+    await eventually(async () => (await (await api.get(`/api/agent-chats/${central}`)).json()).chat.state === 'idle', 'The sandbox central conversation did not finish')
+    // 허락 카드에서 멈춘 예제 대화를 중앙의 하위 대화인 것처럼 작업 현황에 올린다 (중앙 상태 응답만 바꾼다)
+    const kid = (await (await api.post('/api/agent-chats', { data: { rid, text: '켐페 확인 계산을 차수 7까지 돌려 줘', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
+    let ask = ''
+    await eventually(async () => { ask = (await (await api.get(`/api/agent-chats/${kid}`)).json()).chat.items.find((x) => x.kind === 'ask' && !x.answer)?.id ?? ''; return !!ask }, 'The sandbox conversation did not ask')
+    await page.route(`${base.origin}/api/agent-central`, async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      const res = await route.fetch()
+      const body = await res.json()
+      return route.fulfill({ response: res, json: { ...body, kids: [...body.kids, { id: kid, rid, title: '켐페 확인 계산', state: 'waiting', wait: 'ask', ask: { id: ask, critical: '외부로 내보내기' }, archived: false, updated: new Date().toISOString() }] } })
+    })
+    const sent = await catchWrites(page)
+    await page.goto(new URL(`#/agent/${central}`, base).href)
+    const pane = page.locator('[data-ui="작업 현황 칸 버튼"]')
+    if (await pane.getAttribute('aria-pressed') !== 'true') await pane.click()
+    const card = page.locator('[data-ui="작업 현황 허락 답하기"]')
+    await card.waitFor()
+    await delay(200)
+    assert.equal(await card.evaluate((el) => el.contains(document.activeElement)), false, 'The board card took the keyboard focus when it appeared')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('1')
+    await delay(200)
+    assert.equal(sent.length, 0, 'A key the user did not aim at the card answered the permission')
+    await card.locator('[data-ui="다르게 말하기"]').click()
+    await card.locator('.ac-say-box textarea').fill('푸시는 내일')
+    await card.locator('[data-ui="다르게 말하기 보내기"]').click()
+    await eventually(() => sent.length > 0, 'Declining on the board did not send an answer')
+    assert.deepEqual(sent[0], { path: `/api/agent-chats/${kid}/answer`, body: { ask, answer: 'deny', note: '푸시는 내일' } })
+    await card.locator('[data-ui="허락 버튼"]').click()
+    await eventually(() => sent.length > 1, 'Allowing on the board did not send an answer')
+    assert.deepEqual(sent[1], { path: `/api/agent-chats/${kid}/answer`, body: { ask, answer: 'allow' } })
+    // 줄 제목을 누르면 전처럼 그 대화로 간다
+    await page.locator('[data-ui="작업 현황 줄 열기"]').filter({ hasText: '켐페 확인 계산' }).click()
+    await eventually(() => page.url().includes(`#/agent/${encodeURIComponent(kid)}`) || page.url().includes(`#/agent/${kid}`), 'The row title did not open the conversation')
+  })
   await caseOf('ask-say-box-sends-after-korean-composition', async (page) => {
     const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '켐페 확인 계산을 차수 7까지 돌려 줘', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
     await eventually(async () => (await (await api.get(`/api/agent-chats/${id}`)).json()).chat.items.some((x) => x.kind === 'ask' && !x.answer), 'The sandbox conversation did not ask')
