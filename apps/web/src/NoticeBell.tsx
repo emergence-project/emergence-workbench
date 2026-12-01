@@ -46,6 +46,8 @@ export interface Notice {
   act?: { icon: ReactNode; tip: string; disabled?: boolean; run(): void }
   /** 읽어도 끝날 때까지 남는 소식 (반영 대기: 다시 켜지면 빠진다). 읽으면 점만 회색 고리로 */
   stay?: boolean
+  /** 답할 것 맨 위에 고정 (12/1 사용자 결정: 막힌 자동 업데이트). 시각이 오래돼도 「n개 더 보기」 아래로 내려가지 않는다. 목록 줄에 압정 */
+  pin?: boolean
 }
 
 const KIND_NAME: Record<Kind, string> = {
@@ -95,12 +97,13 @@ export interface NoticeSources {
   stuck?: StuckUpdate
 }
 
-/** 알림 목록: 답할 것 먼저(새것이 위, 때를 모르는 것은 그 아래), 그 다음 지난 7일의 소식(새것이 위). 순수 함수: 테스트에서 부른다 */
+/** 알림 목록: 답할 것 먼저(고정한 것이 맨 위, 그 다음 새것이 위, 때를 모르는 것은 그 아래), 그 다음 지난 7일의 소식(새것이 위). 순수 함수: 테스트에서 부른다 */
 export function noticesOf({ chats = [], feedback = [], errors = [], records = [], tidy = [], issues, unseen = () => false, counts = [], update, stuck }: NoticeSources, now = Date.now()): Notice[] {
   const need: Notice[] = []
   const news: Notice[] = []
   // 자동 업데이트가 막힌 채 오래됨 (12/1 막힘 알림): 사용자가 그 파일을 치워야 풀리므로 답할 것. 열쇠는 처음 막힌 때라 글의 「n일째」가 바뀌어도 배너는 한 번이다
-  if (stuck) need.push({ key: `update-blocked:${stuck.since}`, kind: 'update', need: true, at: stuck.since, place: APP_SELF, text: stuck.text, open: () => go({ page: 'settings', part: 'update' }) })
+  // 시각이 처음 막힌 때라 새것부터 놓으면 아래로 밀리므로 맨 위에 고정한다 (12/1 사용자 결정 「맨 위에 고정」)
+  if (stuck) need.push({ key: `update-blocked:${stuck.since}`, kind: 'update', need: true, pin: true, at: stuck.since, place: APP_SELF, text: stuck.text, open: () => go({ page: 'settings', part: 'update' }) })
   // 합친 PR이 아직 도는 앱에 없음 (11/30 결정 4 A): 답할 것이 아니라 소식(수에 세지 않음), 다시 켜지면 빠진다. 7일이 지나도 남는다
   if (update) news.push({
     key: `update:${update.head}`, kind: 'update', need: false, stay: true, place: APP_SELF, text: pendingText(update.prs),
@@ -138,7 +141,8 @@ export function noticesOf({ chats = [], feedback = [], errors = [], records = []
   }
   for (const e of errors) news.push({ key: `error:${e.at}`, kind: 'error', need: false, at: e.at, text: e.text })
   const newest = (a: Notice, b: Notice) => ms(b.at) - ms(a.at)
-  return [...need.sort(newest), ...news.filter((n) => n.stay || !n.at || now - ms(n.at) < WEEK).sort(newest)]
+  const pinned = (a: Notice, b: Notice) => Number(!!b.pin) - Number(!!a.pin) || newest(a, b)
+  return [...need.sort(pinned), ...news.filter((n) => n.stay || !n.at || now - ms(n.at) < WEEK).sort(newest)]
 }
 
 /** 목록에 보일 알림: 답할 것은 끝날 때까지, 소식은 읽기 전까지 (11/23 피드백 "읽기만 하면 되는 알림은 읽고 나서 사라져야") */
@@ -222,11 +226,12 @@ export function NoticeBell() {
   const mark = (items: Notice[]) => { for (const n of items) n.read?.(); const next = [...new Set([...seen, ...items.map((n) => n.key)])].slice(-1000); store.set(SEEN, next); setSeen(next) }
   const page = sectionsOf(list, more)
   const label = count ? t(`알림 · 답할 것 ${count}`, `Notifications, ${count} to answer`) : unreadNews.length ? t(`알림 · 새 소식 ${unreadNews.length}`, `Notifications, ${unreadNews.length} new`) : t('알림', 'Notifications')
-  /** 곳 · 종류 · 시각, 그 아래 글: 목록의 줄과 배너가 같이 쓴다 */
-  const line = (n: Notice) => <>
+  /** 곳 · 종류 · 시각, 그 아래 글: 목록의 줄과 배너가 같이 쓴다. 고정 압정은 목록에서만 (배너는 한 장씩이라 차례가 없다) */
+  const line = (n: Notice, inList = false) => <>
     <span className="tb-bell-kind">
       {n.place && <span className="tb-bell-where">{placeIcon(n.place)}<span>{placeName(n.place)}</span></span>}
       <span className={`tag${n.kind === 'error' ? ' error-text' : ''}`}>{KIND_NAME[n.kind]}</span>
+      {inList && n.pin && <span className="tb-bell-pi" role="img" data-tip={t('맨 위에 고정', 'Pinned to the top')} aria-label={t('맨 위에 고정', 'Pinned to the top')}>{Icon.pin}</span>}
       {n.at && <span className="tb-bell-at">{clock(n.at)}</span>}
     </span>
     <span className="tb-bell-text" title={n.text}>{n.text}</span>
@@ -237,7 +242,7 @@ export function NoticeBell() {
       <button key={n.key} role="menuitem" className={`tb-bell-item${n.need ? ' need' : fresh(n) ? ' unread' : ''}${n.act ? ' has-act' : ''}`}
         onClick={() => { if (!n.need) mark([n]); if (n.open) { setOpen(false); n.open() } }}>
         {n.need ? <span className="turn-dot" role="img" aria-label={t('답할 것', 'To answer')} /> : <span className="tb-bell-dot" role="img" aria-label={fresh(n) ? t('새 소식', 'New') : t('읽은 소식', 'Read')} />}
-        {line(n)}
+        {line(n, true)}
       </button>
     )
     if (!n.act) return item

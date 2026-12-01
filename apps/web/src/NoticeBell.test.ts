@@ -172,4 +172,14 @@ describe('막힌 자동 업데이트 (12/1 막힘 알림)', () => {
     const later = noticesOf({ stuck: { ...stuck, text: stuck.text.replace('2일째', '3일째') } }, now)
     expect(later[0]!.key).toBe(noticesOf({ stuck }, now)[0]!.key)
   })
+  it('답할 것 맨 위에 고정: 처음 막힌 때가 오래돼도 새 답할 것 · 때를 모르는 수보다 위라 「n개 더 보기」에 숨지 않는다 (12/1 사용자 결정)', () => {
+    const chats = Array.from({ length: NEED_FIRST + 2 }, (_, i) => chat(`ask${i}`, 'waiting', { updated: `2026-11-20T1${i}:00:00Z` }))
+    const list = noticesOf({ stuck, chats, issues: { tasks: { p: 2 }, edits: {}, problems: {} } }, now)
+    expect(list[0]).toMatchObject({ key: 'update-blocked:2026-11-18T09:00:00Z', pin: true })
+    // 나머지 답할 것은 예전 차례 그대로: 새것이 위, 때를 모르는 것은 그 아래
+    expect(list.slice(1).map((n) => n.key)).toEqual(noticesOf({ chats, issues: { tasks: { p: 2 }, edits: {}, problems: {} } }, now).map((n) => n.key))
+    const page = sectionsOf(list, { need: false, news: false })
+    expect(page.need[0]!.key).toBe('update-blocked:2026-11-18T09:00:00Z')
+    expect(page.needRest).toBeGreaterThan(0)
+  })
 })
