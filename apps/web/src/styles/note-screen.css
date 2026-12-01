@@ -1,4 +1,4 @@
-/* 노트 화면 (10/5 시안 "노트 화면"): 상단바 · 탭 줄 · 노트 도구 줄 · 본문 머리 · 왼쪽 사이드바 나무와 절 목차 · 오른쪽 사이드바 */
+/* 노트 화면 (10/5 시안 "노트 화면"): 상단바 · 탭 줄 · 노트 머리줄 · 본문 머리 · 왼쪽 사이드바 나무와 절 목차 · 오른쪽 사이드바 */
 
 /* ---------- 상단바: 왼쪽 버튼 · 가운데 위치 · 오른쪽 버튼 ---------- */
 .topbar .tb-left { flex: none; }
@@ -15,9 +15,9 @@
 .ws-tabs[draggable='true'] { cursor: grab; }
 .ws-tabs[draggable='true'] .ws-tab { cursor: pointer; }
 
-/* ---------- 노트 도구 줄 ---------- */
+/* ---------- 노트 머리줄 ---------- */
 .note-toolbar { flex: none; container: note-toolbar / inline-size; padding: 0 var(--sp-3); border-bottom: 1px solid var(--line); background: var(--bg); }
-/* 머리줄 높이는 가운데 머리줄 · 탭 바와 같은 --head-h (11/30, 아래 선 1px 포함). 줄이 넘치면 위아래 여백을 둔다 */
+/* 노트 머리줄 높이는 사이드바 머리줄 · 탭 바와 같은 --head-h (11/30, 아래 선 1px 포함). 줄이 넘치면 위아래 여백을 둔다 */
 .nt-row { display: flex; align-items: center; gap: var(--sp-2); row-gap: var(--sp-1); min-height: calc(var(--head-h) - 1px); }
 .nt-left { display: flex; align-items: center; gap: var(--sp-2); flex: 1; min-width: 0; }
 .nt-with-view { display: grid; } /* 칸 나눔은 .bar3, 여기서는 위 .nt-row의 flex만 덮는다 */

@@ -149,7 +149,7 @@ function ResearchNoteStatus({ row, rapi, onSaved, onChanged }: Pick<PartProps, '
 
 /**
  * Markdown + KaTeX 연구노트·계산 노트 (10/4 결정): 개념노트처럼 읽기가 기본이고 고치기로 편집기를 연다.
- * 고치는 동안 저절로 저장하고 "편집 완료"(Esc)으로 마친다 (10/5 노트 도구 줄). 저장은 원고 장과 같은 안전장치 (읽은 뒤 바깥에서 바뀌었으면 덮어쓰지 않는다).
+ * 고치는 동안 저절로 저장하고 "편집 완료"(Esc)으로 마친다 (10/5 노트 머리줄). 저장은 원고 장과 같은 안전장치 (읽은 뒤 바깥에서 바뀌었으면 덮어쓰지 않는다).
  */
 function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryChanged, onShowPdf, row, tocOwner, onChanged, bus }: PartProps) {
   const key = msKey(rid, info?.key)

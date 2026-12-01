@@ -252,7 +252,7 @@ function ExportOptionsForm({ c, title = t('내보내기 설정', 'Export setting
   )
 }
 
-/** 바깥(노트 도구 줄의 ⋯ 메뉴)이 여닫는 상자 */
+/** 바깥(노트 머리줄의 ⋯ 메뉴)이 여닫는 상자 */
 export interface PopoverControl { open: boolean; setOpen(v: boolean): void }
 function usePopover(control?: PopoverControl) {
   const [ownOpen, setOwnOpen] = useState(false)

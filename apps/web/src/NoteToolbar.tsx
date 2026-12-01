@@ -5,7 +5,7 @@ import { Icon } from './icons'
 import { t } from './i18n'
 
 /**
- * 노트 도구 줄 (10/5 시안 "노트 도구 줄"): 연구노트 · 계산 노트 · 보조 노트가 같은 줄을 쓴다.
+ * 노트 머리줄 (10/5 시안 "노트 도구 줄"): 연구노트 · 계산 노트 · 보조 노트가 같은 줄을 쓴다.
  * - 읽을 때: 왼쪽 노트 상태, 오른쪽 저장 상태 · 고치기(연필) · 컴파일 ▶ · ⋯ (기록과 이력은 오른쪽 레일 · 정보 머리줄이 연다, 11/28)
  * - 고칠 때: 왼쪽 제목 · 상태, 가운데 보기 전환(Markdown 노트), 오른쪽 저장 상태 · "편집 완료"
  * ⋯에는 컴파일에 딸린 설정과 드문 일(서식 고르기 · PDF 보기 · 내보내기 · 파일 다시 읽기 · Finder에서 보기 · 지우기)을 둔다.
@@ -28,7 +28,7 @@ function useSaveLabel(save: ToolbarSave, at?: number | null) {
   return SAVE_LABEL[save] + (save === 'saved' && at ? ` · ${relativeTime(at)}` : '')
 }
 
-/** 노트 도구 줄에 넘기는 것. 노트 화면 틀(NoteScreen)도 이 모양으로 받는다 */
+/** 노트 머리줄에 넘기는 것. 노트 화면 틀(NoteScreen)도 이 모양으로 받는다 */
 export interface NoteToolbarProps {
   /** 피드백 부위 이름 (개념노트는 예전 이름 "머리줄"을 그대로 쓴다) */
   ui?: string

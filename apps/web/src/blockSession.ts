@@ -121,7 +121,7 @@ export function manuscriptPdfLabel(status: ManuscriptPdfStatus): string {
   return t('현재 원고의 PDF', 'PDF of the current manuscript')
 }
 
-/** 노트 도구 줄에 붙이는 짧은 PDF 알림 (C3 "PDF 이전 결과 표시"를 노트 화면에도). 지금 원고의 PDF이거나 PDF가 없으면 null */
+/** 노트 머리줄에 붙이는 짧은 PDF 알림 (C3 "PDF 이전 결과 표시"를 노트 화면에도). 지금 원고의 PDF이거나 PDF가 없으면 null */
 export function pdfShortNote(status: Pick<ManuscriptPdfStatus, 'hasPdf' | 'pdfState' | 'pdfErrors' | 'lastCompile'> | undefined): string | null {
   if (!status?.hasPdf || status.pdfState === 'missing') return null
   if (status.pdfErrors) return t('PDF에 오류가 있습니다', 'The PDF has errors')
