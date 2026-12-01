@@ -278,6 +278,34 @@ describe('MCP 입구 (읽기)', () => {
     expect(t).not.toContain('# Common research rules')
   })
 
+  it('rules는 노트 교정 지침을 이름과 크기만 적었다가 part: "proofread"로 준다 (화면 말을 따라 한국어 · 영어)', async () => {
+    const c = await connect()
+    const list = textOf(await c.callTool({ name: 'rules', arguments: {} }))
+    expect(list).toMatch(/- part: "proofread" · .* · \d+\.\dKB/)
+    expect(list).not.toContain('# 노트 교정')
+    const ko = textOf(await c.callTool({ name: 'rules', arguments: { part: 'proofread' } }))
+    expect(ko).toMatch(/^# 노트 교정/)
+    const lang = process.env.RW_LANG
+    process.env.RW_LANG = 'en'
+    let en: string
+    try { en = textOf(await c.callTool({ name: 'rules', arguments: { part: 'proofread' } })) } finally { process.env.RW_LANG = lang }
+    expect(en).toMatch(/^# Note proofreading/)
+    // 두 판 모두: 고침은 앱 도구로 · 판단은 질문 기록으로 · 끝에 보고 · 하지 않을 것. 적은 도구는 모두 실제 도구
+    const tools = new Set((await c.listTools()).tools.map((x) => x.name))
+    for (const doc of [ko, en]) {
+      for (const name of ['read_note', 'read_concept', 'read_records', 'search_library', 'edit_note', 'edit_concept', 'add_record']) {
+        expect(doc).toContain(`\`${name}\``)
+        expect(tools.has(name)).toBe(true)
+      }
+      expect(doc).toContain('git diff @{upstream}')
+      expect(doc).toContain('## 보고')
+      expect(doc).toContain('approved: true')
+      expect(doc).toContain('concept-<id>')
+    }
+    // 연결할 때의 안내에도 한 줄
+    expect(INSTRUCTIONS).toContain('part: "proofread"')
+  })
+
   it('rules에 project를 주면 그 연구 저장소의 AGENTS.md · CLAUDE.md와 개념노트 규칙도 모아 준다', async () => {
     const files = [{ file: 'AGENTS.md', text: '# AGENTS.md\n\n- Plan first.' }]
     const fake = (async (input: string | URL) => {

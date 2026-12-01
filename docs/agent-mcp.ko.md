@@ -38,7 +38,7 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 
 | 도구 | 하는 일 | 부르는 API |
 | --- | --- | --- |
-| `rules` | 일하기 전에 읽을 규칙: 안전 규칙, 연구 공통 규칙(모든 연구 저장소에 통하는 한 파일, 개인 저장소 사본에 `rules/research.md`가 있을 때), `project`를 주면 그 연구 저장소의 `AGENTS.md` · `CLAUDE.md`. 일부 일에만 필요한 긴 규칙은 이름과 크기만 적고, `part`로 하나를 받는다: `tasks`(맡긴 일 규칙, `docs/agent-delegated-work.md`), `concepts`(공유 라이브러리 README의 개념노트 절). 먼저 읽는다 | `GET /api/rules/common`, (앱 폴더의 문서), `GET /api/concepts/rules`, `GET …/:rid/agent-rules` |
+| `rules` | 일하기 전에 읽을 규칙: 안전 규칙, 연구 공통 규칙(모든 연구 저장소에 통하는 한 파일, 개인 저장소 사본에 `rules/research.md`가 있을 때), `project`를 주면 그 연구 저장소의 `AGENTS.md` · `CLAUDE.md`. 일부 일에만 필요한 긴 규칙은 이름과 크기만 적고, `part`로 하나를 받는다: `tasks`(맡긴 일 규칙, `docs/agent-delegated-work.md`), `concepts`(공유 라이브러리 README의 개념노트 절), `proofread`(사용자가 맡긴 노트 · 개념노트 교정의 지침, `docs/note-proofread.ko.md`. 앱의 말이 영어면 `docs/note-proofread.md`. 대화 입력란의 `/교정` 명령이 에이전트에게 이 지침을 읽게 한다). 먼저 읽는다 | `GET /api/rules/common`, (앱 폴더의 문서), `GET /api/concepts/rules`, `GET …/:rid/agent-rules` |
 | `about` | 앱 소개: 기능마다 무엇을 하고 왜 그렇게 했고 어느 파일로 되어 있는지의 정본. 물음 없이 부르면 절마다 한 줄, `section`(`project/edits` 또는 쪽) · `file`(앱 저장소 경로) · `tool`(MCP 도구 이름)을 주면 맞는 절 전문. `.md`로 옮긴 절(`apps/web/src/about/<쪽>/<절>.md`)만 나온다. 셸에서는 `pnpm agent:about` | `GET /api/about/guide` |
 | `list_projects` | 등록한 프로젝트: id · 제목 · 저장소 경로 · 진행 상태 | `GET /api/researches` |
 | `overview` | 진행 중인 모든 프로젝트를 한 표로: 사용자 차례(확인할 노트 · 판단할 맡긴 일 · 에이전트 고침, 홈의 "확인 필요"와 같은 수), 에이전트 차례(답 없는 질문 · 진행 중 맡긴 일 · 할 일), 저장소 동기화, 최근 기록. 어디서 일할지 고를 때 | `GET /api/agent-overview` |

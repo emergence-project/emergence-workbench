@@ -5,7 +5,6 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
@@ -19,9 +18,8 @@ import { installedPlugins, SERVER_PLUGINS, type ServerPlugin } from './plugins/i
 import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
 import { changesText } from './mcpChanges.js'
+import { moreRules, PART_HELP, proofreadDoc, PROOFREAD_INSTRUCTION, RULE_PARTS, tasksDoc } from './mcpRuleDocs.js'
 
-const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
-const RULES_FILE = path.join(APP_ROOT, 'docs/agent-delegated-work.md')
 
 /** 모든 도구가 지키는 것. rules 도구가 맡긴 일 규칙과 함께 돌려준다 (도구 이름·설명은 영어, 2026-10-08) */
 export const SAFETY = [
@@ -47,6 +45,7 @@ export const instructionsFor = (plugins: readonly ServerPlugin[]): string => [
   'Answer the user\'s questions: list_records with unanswered: true → read_note for the context → answer_record (result first, a few lines).',
   'Ask the user to check something (for example a part of a note you wrote): add_record with kind 질문 and the quoted text; when the user has answered, list_records with replied: true shows it → act on it → answer_record closes it.',
   'Change a note: read_note (keep the hash) → edit_note with baseHash. Concept note: rules with part: "concepts" (once) → search_library → read_concept → edit_concept.',
+  PROOFREAD_INSTRUCTION,
   'Delegated tasks: rules with part: "tasks" (once) → list_tasks → read_task → report_task with kind proposal when end-condition is empty (then stop), or kind result when the work is done. While working, checkpoint_task at milestones (one line: what happened, where, next). A to-do, handoff or proposal of new work: add_task.',
   'When you finish a piece of work: add_journal with one or two sentences on what you did and the files you touched.',
   ...plugins.flatMap((p) => (p.mcp ? [p.mcp.instructions] : [])),
@@ -162,14 +161,13 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
 
   server.registerTool('rules', {
     title: 'Rules',
-    description: 'What to read before starting work: safety rules, the common research rules (one file for every research repository, when set up) and, with project, that research repository\'s own AGENTS.md / CLAUDE.md. The longer rules for delegated tasks and for concept notes are listed with their size; read one with part: "tasks" or part: "concepts" only when your work touches it.',
+    description: 'What to read before starting work: safety rules, the common research rules (one file for every research repository, when set up) and, with project, that research repository\'s own AGENTS.md / CLAUDE.md. The longer rules (delegated tasks, concept notes, proofreading a note) are listed with their size; read one with part: "tasks", "concepts" or "proofread" only when your work touches it.',
     inputSchema: {
       project: z.string().optional().describe('Project id (from list_projects) to include its repository rules'),
-      part: z.enum(['tasks', 'concepts']).optional().describe('Only this rule document: tasks = delegated-task rules (docs/agent-delegated-work.md), concepts = concept-note rules of the shared library'),
+      part: z.enum(RULE_PARTS).optional().describe(PART_HELP),
     },
     annotations: ro,
   }, async ({ project: rid, part }) => {
-    const tasksDoc = () => (fs.existsSync(RULES_FILE) ? fs.readFileSync(RULES_FILE, 'utf8') : '(delegated-task rules document not found)')
     // 개념노트 규칙은 앱 서버가 읽는다 (서버가 꺼져 있으면 그렇다고 적는다)
     const conceptsDoc = async () => {
       const concepts = await get(base, f, '/api/concepts/rules')
@@ -178,6 +176,7 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     }
     if (part === 'tasks') return text(tasksDoc())
     if (part === 'concepts') return text(await conceptsDoc())
+    if (part === 'proofread') return text(proofreadDoc())
     const parts = [`# Safety rules\n\n${SAFETY}`]
     // 연구 공통 규칙 (R1): 개인 저장소 사본에 있을 때만. 모든 일에 통하므로 늘 싣는다
     const common = await get(base, f, '/api/rules/common')
@@ -191,11 +190,8 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
         ? files.map((x) => `# Project rules (${x.file})\n\n${x.text}${x.truncated ? '\n\n(truncated)' : ''}`).join('\n\n')
         : '# Project rules\n\n(this repository has no AGENTS.md or CLAUDE.md)')
     }
-    // 맡긴 일 · 개념노트 규칙은 길어서(각 8–9KB) 그 일을 할 때만 읽게 이름과 크기만 (10/15)
-    const size = (s: string) => `${(Buffer.byteLength(s) / 1024).toFixed(1)}KB`
-    parts.push(['# More rules (read only when your work touches them)', '',
-      `- part: "tasks" · delegated tasks (workbench/tasks/*.md: end condition, result format, approval) · ${size(tasksDoc())}`,
-      `- part: "concepts" · concept notes in the shared library (sources, format, what not to invent) · ${size(await conceptsDoc())}`].join('\n'))
+    // 맡긴 일 · 개념노트 · 노트 교정 규칙은 길어서(각 수 KB) 그 일을 할 때만 읽게 이름과 크기만 (10/15, mcpRuleDocs.ts)
+    parts.push(moreRules(await conceptsDoc()))
     return text(parts.join('\n\n'))
   })
 
