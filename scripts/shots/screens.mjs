@@ -178,6 +178,8 @@ export const DEFAULT_SCREENS = [
   ['agent-central-long', '#/agent/{central}', '중앙이 길어짐', '컨텍스트 보기'],
   ['agent-central-more', '#/agent/{central}', '토론 기록 칸 버튼', '사이드바 더 보기'],
   ['agent-central-changes', '#/agent/{central}', '[data-ui="작업 상태"]', '변경사항 칸 버튼'],
+  // 검토 카드의 받을 대화 고르기 (12/1): 넘기기 옆 ▾ 메뉴에 이 대화(기본) · 다른 열린 대화 · 중앙. 중앙이 생긴 뒤에 찍고, 카드까지 내린 뒤 메뉴를 연다 (shots.mjs)
+  ['agent-review-pass', '#/agent/{done}', '검토 카드'],
   // 피드백 카드 (12/1 「올리기 전에 그 대화에서 카드로 묻기」): 중앙이 남기려는 피드백을 입력란 위 카드로 묻는 모습, 「수정하기」로 연 고치기 칸, 답한 뒤 접힌 한 줄.
   // 중앙 대화 응답에 카드를 넣어 찍는다 (shots.mjs: 예제의 피드백 파일 · 알림 종 그림을 바꾸지 않게)
   ['agent-feedback-card', '#/agent/{central}', '피드백 올리기 버튼'],

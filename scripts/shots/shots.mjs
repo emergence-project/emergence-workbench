@@ -494,6 +494,11 @@ try {
     // 이식 안내서 (11/19) · 설정 › 에이전트 › 계정 › 질문 답변용 키 (11/20, 12/1 옮김) · 계정 › 에이전트 계정 줄 (12/1): 화면 아래쪽에 있어 그 부위가 화면 가운데 오게 내린다
     // 검토 카드 (agent-review) · 질문에 답할 AI (settings-ai-pick): 앞 화면과 주소가 같아, 그 부위가 가운데 오게 내려야 제 상태가 찍힌다
     if (name === 'project-records-done' || name === 'about-ports' || name === 'about-port-link' || name === 'settings-ai-keys' || name === 'settings-device-accounts' || name === 'settings-account-agents' || name === 'settings-central-memo' || name === 'settings-google' || name === 'agent-review' || name === 'agent-ask-done' || name === 'settings-ai-pick') await page.locator(String(uiSel)).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: ${uiSel}까지 내리지 못함`))
+    // 받을 대화 고르기 (12/1): 메뉴는 버튼이 움직이면 닫히므로, 검토 카드를 가운데로 내린 뒤에 ▾를 누른다
+    if (name.endsWith('agent-review-pass')) {
+      const pick = page.locator('[data-ui="검토 카드"] [data-ui="받을 대화 고르기"]').filter({ visible: true }).first()
+      await pick.evaluate((el) => el.scrollIntoView({ block: 'center' })).then(() => pick.click({ timeout: 10_000 })).then(() => page.locator('[data-ui="받을 대화"]').waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 받을 대화 메뉴를 열지 못함`))
+    }
     if (name === 'project') {
       await page.locator('[data-ui="최근 손댄 노트"] [data-ui="노트 카드"]').filter({ visible: true }).first().waitFor({ timeout: 10_000 })
         .catch(() => problems.push(`${name}: 노트 자료가 아직 없음`))
@@ -580,6 +585,8 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'review' || name === 'review-talk' || name === 'feedback-mode-pane') await clearAgentEdits(base)
+    // 열린 메뉴가 뒤 화면에 남지 않게 새 문서로
+    if (name.endsWith('agent-review-pass')) await page.goto('about:blank')
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로

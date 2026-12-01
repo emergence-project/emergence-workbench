@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isReviewCommand, reviewLines } from './AgentReview'
+import { isReviewCommand, passTargets, reviewLines } from './AgentReview'
 import { readyAgent } from './AgentPick'
 
 describe('Codex 검토 (11/9)', () => {
@@ -17,5 +17,27 @@ describe('Codex 검토 (11/9)', () => {
     const kinds = [{ id: 'claude-code' as const, installed: true }, { id: 'codex' as const, installed: true, login: true }]
     expect(readyAgent('codex', kinds, (a) => a === 'codex')).toBe('claude-code')
     expect(readyAgent('codex', kinds)).toBeUndefined()
+  })
+})
+
+describe('검토 카드의 받을 대화 고르기 (12/1)', () => {
+  const row = (id: string, rid: string, updated: string, more: object = {}) => ({ id, rid, title: id, agent: 'claude', updated, ...more })
+  const self = row('me', 'p1', '2026-12-01T03:00:00Z')
+  const rows = [
+    self, row('old', 'p1', '2026-12-01T01:00:00Z'), row('new', 'p1', '2026-12-01T02:00:00Z'), row('other', 'p2', '2026-12-01T04:00:00Z'),
+    row('central', '_central', '2026-12-01T00:00:00Z'), row('app', '_app', '2026-12-01T05:00:00Z'), row('kept', 'p1', '2026-12-01T06:00:00Z', { archived: true }), row('far', 'p1', '2026-12-01T07:00:00Z', { machine: '다른 맥' }),
+  ]
+  const isProject = (rid: string) => rid === 'p1' || rid === 'p2'
+  const ids = (xs: { id: string; def: boolean }[]) => xs.map((x) => (x.def ? `${x.id}*` : x.id))
+  it('처음 값은 이 대화이고, 같은 프로젝트 · 다른 프로젝트 · 중앙 차례로 열린 대화만 보인다', () => {
+    expect(ids(passTargets(rows, self, true, isProject))).toEqual(['me*', 'new', 'old', 'other', 'central'])
+  })
+  it('이 대화가 받을 수 없으면 같은 프로젝트의 가장 최근 대화, 그것도 없으면 중앙이 처음 값', () => {
+    expect(ids(passTargets(rows, self, false, isProject))).toEqual(['new*', 'old', 'other', 'central'])
+    expect(ids(passTargets(rows.filter((c) => c.rid !== 'p1'), self, false, isProject))).toEqual(['other', 'central*'])
+    expect(ids(passTargets([self], self, false, isProject))).toEqual([])
+  })
+  it('목록이 길면 최근 것만 두고 중앙은 늘 끝에 둔다', () => {
+    expect(ids(passTargets(rows, self, true, isProject, 2))).toEqual(['me*', 'new', 'central'])
   })
 })

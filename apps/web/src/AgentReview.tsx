@@ -2,9 +2,10 @@
 // 사이드바 「검토」 칸 · 입력란 /codex: 읽기만 하는 에이전트가 고친 곳 · 요청 · 마지막 답을 읽고 카드를 붙인다.
 // 11/23 사용자 결정 "여러 에이전트에게 동시 검토, 호출한 에이전트 각각이 독립 검토": 고른 검토자(Codex · Gemini) 각각이 같은 글을 따로 읽고 카드를 하나씩 붙인다.
 // 카드의 「Claude에게 넘기기」는 검토 글을 입력란에 넣는다(보내기 전에 고칠 수 있다). 에이전트끼리 저절로 주고받지 않는다
-import { useQueryClient } from '@tanstack/react-query'
+// 12/1 사용자 결정 「받을 대화 고르기 ▾」: 넘기기 옆 ▾로 검토 글을 받을 대화를 고른다 (처음 값 이 대화, 없으면 같은 프로젝트의 대화, 없으면 중앙)
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import { agentChatsApi, type Chat, type ChatItem, type Reviewer } from './api'
+import { agentChatsApi, api, CENTRAL_RID, type Chat, type ChatItem, type ChatRow, type Reviewer } from './api'
 import { AGENT_NAME, AgentChip, isClaude, useAgentKinds, useAgentPrefs } from './AgentPick'
 import { AgentLogo } from './agentLogos'
 import { Icon } from './icons'
@@ -13,7 +14,9 @@ import { t } from './i18n'
 import { qk } from './queries'
 import { store } from './store'
 import { CardAct, CardActions, CardLabel, cardClass } from './Card'
-import { AgentTag } from './NameTag'
+import { AgentTag, agentFace } from './NameTag'
+import { fillDraft } from './ChatComposer'
+import { go } from './router'
 
 type Review = Extract<ChatItem, { kind: 'review' }>
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -54,6 +57,25 @@ export function reviewLines(text: string): { level: 'fix' | 'look' | 'none' | 'o
 
 /** 「Claude에게 넘기기」로 입력란에 넣는 글 */
 export const passText = (text: string, by = 'Codex') => t(`${by}가 검토했습니다. 맞는 것은 고치고, 아니면 왜 아닌지 알려 줘.\n\n${text}`, `${by} reviewed the work. Fix what is right, and tell me why for anything you disagree with.\n\n${text}`)
+
+/** 검토 글을 받을 수 있는 대화 하나. def = 처음 값 */
+export interface PassTarget { id: string; rid: string; title: string; agent: string; def: boolean }
+type PassRow = Pick<ChatRow, 'id' | 'rid' | 'title' | 'agent' | 'updated'> & Partial<Pick<ChatRow, 'archived' | 'machine' | 'local'>>
+/**
+ * 받을 대화 목록 (12/1 「받을 대화 고르기」): 이 대화(self, 입력란이 있을 때) → 같은 프로젝트의 열린 대화 → 다른 프로젝트의 열린 대화(최근 것 먼저, 모두 max개까지) → 중앙.
+ * 열린 대화 = 보관하지 않았고 이 컴퓨터에서 이어 쓸 수 있는 프로젝트 대화 (앱 고치기 · 토론 · 지식 대화는 넣지 않는다: isProject).
+ * 처음 값: 이 대화, 없으면 같은 프로젝트의 가장 최근 대화, 없으면 중앙
+ */
+export function passTargets(rows: readonly PassRow[], self: PassRow, canSelf: boolean, isProject: (rid: string) => boolean, max = 8): PassTarget[] {
+  const open = rows.filter((c) => c.id !== self.id && !c.archived && !c.machine).sort((a, b) => b.updated.localeCompare(a.updated))
+  const central = open.find((c) => c.rid === CENTRAL_RID && !c.local)
+  const chats = open.filter((c) => isProject(c.rid))
+  const same = chats.filter((c) => c.rid === self.rid)
+  const list = [...(canSelf ? [self] : []), ...same, ...chats.filter((c) => c.rid !== self.rid)].slice(0, max)
+  const def = canSelf || same.length ? list[0] : central ?? list[0]
+  return [...list, ...(central ? [central] : [])].map((c) => ({ id: c.id, rid: c.rid, title: c.title, agent: c.agent, def: c === def }))
+}
+const short = (s: string, n = 28) => ([...s].length > n ? `${[...s].slice(0, n).join('')}…` : s)
 
 /** 고른 검토자 각각에게 검토를 맡긴다 (이미 읽는 중인 검토자는 서버가 건너뛴다) */
 function useRun(chat: Chat, onError: (m: string) => void) {
@@ -125,7 +147,8 @@ export function ReviewPane({ chat, onError }: { chat: Chat; onError(m: string): 
 /**
  * 대화 안의 검토 카드 (12/1 「카드 통일」 가-2a, Card.tsx의 카드 틀): 테두리는 검토한 에이전트 색(data-agent).
  * 상단줄 [로고 + 이름][검토][덧붙임: 고친 n곳 · 요청] … [넘기기 아이콘][⋯(다시 검토)], 본문줄 고칠 것 / 볼 것, 하단줄 걸린 시간 · 안내 글.
- * 넘기기는 지금처럼 검토 글을 이 대화의 입력란에 넣는다(받을 대화 고르기는 다음 묶음)
+ * 넘기기는 검토 글을 받을 대화의 입력란에 넣는다: 처음 값은 이 대화(누르면 지금처럼 이 입력란에), 옆 ▾ 「받을 대화 고르기」에서 다른 열린 대화 · 중앙을 고르면
+ * 그 대화의 보내지 않은 글 뒤에 붙이고 그 대화를 연다 (보내지는 않는다. 고른 것은 이 카드에서만, 저장하지 않음)
  */
 export function ReviewCard({ chat, it, onPass, onError }: { chat: Chat; it: Review; onPass?(text: string): void; onError(m: string): void }) {
   const { run } = useRun(chat, onError)
@@ -135,7 +158,25 @@ export function ReviewCard({ chat, it, onPass, onError }: { chat: Chat; it: Revi
   const last = [...chat.items].reverse().find((i) => i.kind === 'review' && i.by === it.by) === it
   const lines = it.text ? reviewLines(it.text) : []
   const text = it.text
-  const pass = !pending && last && !!text && !!onPass && !lines.every((l) => l.level === 'none')
+  const passable = !pending && last && !!text && !lines.every((l) => l.level === 'none')
+  // 받을 대화 (12/1): 대화 목록 · 프로젝트 이름은 넘길 수 있는 카드에서만 받는다 (다른 화면이 받아 둔 것을 함께 쓴다)
+  const rows = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list(), enabled: passable }).data?.chats
+  const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches(), enabled: passable }).data?.researches
+  const [picked, setPicked] = useState<string>()
+  const targets = passable ? passTargets(rows ?? [], chat, !!onPass, (rid) => !!projects?.some((p) => p.id === rid)) : []
+  const to = targets.find((x) => x.id === picked) ?? targets.find((x) => x.def)
+  const pass = passable && !!to
+  const here = to?.id === chat.id
+  const place = (x: PassTarget) => (x.rid === CENTRAL_RID ? t('중앙', 'Central') : short(projects?.find((p) => p.id === x.rid)?.title ?? x.rid, 20))
+  // 이름은 다른 곳의 에이전트 이름과 같게 (Claude · Codex · Gemini)
+  const who = (agent: string) => { const f = agentFace(agent); return f.kind ? AGENT_NAME[f.kind] : f.name }
+  const toName = to ? who(to.agent) : ''
+  const hand = () => {
+    if (!to || !text) return
+    if (here && onPass) return onPass(passText(text, name))
+    fillDraft(to.id, passText(text, name))
+    go({ page: 'agent', id: to.id })
+  }
   const by = it.by
   const again = !pending && last && isReviewer(by)
   const saw = it.edits ? t(`고친 ${it.edits}곳 · 요청 · 마지막 답을 봄`, `${it.edits} change${it.edits > 1 ? 's' : ''} · request · latest answer`) : t('요청 · 마지막 답을 봄', 'request · latest answer')
@@ -146,7 +187,12 @@ export function ReviewCard({ chat, it, onPass, onError }: { chat: Chat; it: Revi
         <CardLabel>{t('검토', 'Review')}</CardLabel>
         <span className="kcard-m" title={saw}>{it.edits ? t(`고친 ${it.edits}곳 · 요청`, `${it.edits} change${it.edits > 1 ? 's' : ''} · request`) : t('요청', 'request')}{it.auto && t(' · 자동', ' · automatic')}</span>
         {(pass || again) && <CardActions>
-          {pass && text && onPass && <CardAct icon={Icon.send} label={t('Claude에게 넘기기', 'Pass to Claude')} tip={t('Claude에게 넘기기: 검토 글을 입력란에 넣습니다', 'Pass to Claude: puts the review into the input')} data-ui="Claude에게 넘기기" onClick={() => onPass(passText(text, name))} />}
+          {pass && to && <CardAct icon={Icon.send} label={t(`${toName}에게 넘기기`, `Pass to ${toName}`)} data-ui="Claude에게 넘기기" onClick={hand}
+            tip={here ? t(`${toName}에게 넘기기: 검토 글을 입력란에 넣습니다`, `Pass to ${toName}: puts the review into the input`) : t(`${toName}에게 넘기기: 검토 글을 「${short(to.title)}」의 입력란에 넣고 그 대화를 엽니다`, `Pass to ${toName}: puts the review into the input of "${short(to.title)}" and opens it`)} />}
+          {pass && targets.length > 1 && <MoreMenu small icon={Icon.caret} ui="받을 대화 고르기" tip={t('받을 대화 고르기', 'Choose the conversation')} items={targets.map((x): MoreItem => ({
+            id: x.id, label: short(x.title), lead: <AgentTag by={who(x.agent)} />, note: [x.title !== place(x) && place(x), x.id === chat.id && t('이 대화', 'this one'), x.def && t('기본', 'default')].filter(Boolean).join(' · ') || undefined,
+            checked: x.id === to.id, radio: { group: t('받을 대화', 'Receiving conversation'), ui: '받을 대화' }, onClick: () => setPicked(x.id),
+          }))} />}
           {again && isReviewer(by) && <MoreMenu small items={[{ label: t('다시 검토', 'Review again'), ui: '다시 검토', onClick: () => void run([by]) }]} />}
         </CardActions>}
       </div>
@@ -159,7 +205,7 @@ export function ReviewCard({ chat, it, onPass, onError }: { chat: Chat; it: Revi
       </div>
       {(it.seconds !== undefined || pass) && <div className="kcard-bot">
         {it.seconds !== undefined && <span className="kcard-when">{t(`${it.seconds}초`, `${it.seconds}s`)}</span>}
-        {pass && <span>{t('넘기기 전에는 Claude가 보지 않음', 'Claude does not see it until you pass it')}</span>}
+        {pass && to && <span>{here ? t(`넘기기 전에는 ${toName}가 보지 않음`, `${toName} does not see it until you pass it`) : t(`받을 대화: 「${short(to.title)}」 (${place(to)}) · 넘기기 전에는 보지 않음`, `To: "${short(to.title)}" (${place(to)}) · not seen until you pass it`)}</span>}
       </div>}
     </li>
   )

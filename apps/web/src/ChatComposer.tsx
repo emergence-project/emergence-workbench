@@ -183,6 +183,16 @@ export function PopButton({ label, ui, tip, children, wide, down, icon, pill }: 
  */
 /** 보내지 않은 글: 다른 화면을 보고 와도 남게 입력란마다(대화 · 새 대화의 프로젝트) 하나, 보내면 지운다 (화면을 새로 열면 없어진다) */
 const unsent = draftMap<string>()
+const FILL_DRAFT = 'rw:chat-fill-draft'
+/**
+ * 다른 대화의 입력란에 글을 넣는다 (검토 카드의 받을 대화 고르기, 12/1). keep = 그 입력란의 이름(대화 id).
+ * 그 대화에 보내지 않은 글이 있으면 지우지 않고 뒤에 붙이고, 입력란이 떠 있으면 바로 보인다. 보내지는 않는다
+ */
+export function fillDraft(keep: string, text: string) {
+  const had = unsent.get(keep)?.trim()
+  unsent.set(keep, `${had ? `${had}\n\n` : ''}${markdownToBullets(text)}`)
+  window.dispatchEvent(new CustomEvent(FILL_DRAFT, { detail: keep }))
+}
 
 export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, placeholder, fail: outerFail, fill, autoFocus, agentFixed, lead, room, noTrust, keep }: {
   rid: string
@@ -217,6 +227,11 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     if (!keep) return
     if (text.trim()) unsent.set(keep, text); else unsent.delete(keep)
   }, [keep, text])
+  useEffect(() => {
+    const take = (e: Event) => { const v = keep && e instanceof CustomEvent && e.detail === keep ? unsent.get(keep) : undefined; if (v !== undefined) { setText(v); setCaret(v.length) } }
+    window.addEventListener(FILL_DRAFT, take)
+    return () => window.removeEventListener(FILL_DRAFT, take)
+  }, [keep])
   const [attach, setAttach] = useState<Attach[]>([])
   // of = 이 그림이 딸린 첨부(화면 요소)의 열쇠: 그 첨부와 한 칩으로 보인다 (11/30 시안 1절 안 B)
   const [images, setImages] = useState<(ImageIn & { name: string; of?: string })[]>([])

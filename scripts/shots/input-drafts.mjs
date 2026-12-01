@@ -367,6 +367,37 @@ try {
     assert.equal(await page.locator('[data-ui="코멘트 보내기"]').isDisabled(), true)
     assert.equal(await page.locator('[data-ui="에이전트"] .ac-chat').count(), 1, 'The previous conversation stayed on screen')
   })
+  // 검토 카드의 받을 대화 고르기 (12/1): 다른 대화를 골라 넘기면 그 대화에 쓰던 글을 지우지 않고 뒤에 붙이고, 보내지는 않는다
+  await caseOf('review-pass-keeps-the-other-draft', async (page) => {
+    const made = async (text) => {
+      const id = (await (await api.post('/api/agent-chats', { data: { rid, text, scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
+      await eventually(async () => {
+        const c = (await (await api.get(`/api/agent-chats/${id}`)).json()).chat
+        const ask = c.items.find((x) => x.kind === 'ask' && !x.answer)
+        if (ask) await api.post(`/api/agent-chats/${id}/answer`, { data: { ask: ask.id, answer: 'allow' } })
+        return !ask && c.state === 'idle'
+      }, 'The sandbox conversation did not finish')
+      return id
+    }
+    const from = await made('켐페 확인 계산을 차수 8까지 돌려 줘'), to = await made('켐페 확인 계산을 차수 9까지 돌려 줘')
+    await api.post(`/api/agent-chats/${from}/review`, { data: {} })
+    await eventually(async () => (await (await api.get(`/api/agent-chats/${from}`)).json()).chat.items.some((x) => x.kind === 'review' && x.text), 'The sandbox review did not finish')
+    const sent = await catchWrites(page)
+    const box = page.locator('[data-ui="에이전트"] .ac-chat textarea').first()
+    await page.goto(`${base.href}#/agent/${encodeURIComponent(to)}`)
+    await box.fill('받을 대화에 쓰던 글')
+    await page.goto(`${base.href}#/agent/${encodeURIComponent(from)}`)
+    const card = page.locator('[data-ui="검토 카드"]').last()
+    await card.locator('[data-ui="받을 대화 고르기"]').click()
+    const rows = page.locator('[data-ui="받을 대화"] [role="menuitemradio"]')
+    assert.equal(await rows.first().getAttribute('aria-checked'), 'true', 'The conversation of the review was not the preselected default')
+    await rows.filter({ hasText: '차수 9까지' }).click()
+    await card.locator('[data-ui="Claude에게 넘기기"]').click()
+    await page.waitForURL((u) => u.hash.includes(encodeURIComponent(to)))
+    await eventually(async () => (await box.inputValue()).startsWith('받을 대화에 쓰던 글\n\n'), 'The draft of the receiving conversation was replaced')
+    assert.match(await box.inputValue(), /Codex.*검토/, 'The review did not reach the receiving conversation')
+    assert.deepEqual(sent.filter((w) => /\/(messages|side|review)$/.test(w.path)), [], 'Passing a review sent something by itself')
+  })
   // 한글을 친 직후 ⌘↵: 조합 중이라고 키를 버리면 보내지지 않는다. 조합이 끝난 글까지 넣어 보낸다
   await caseOf('central-talk-sends-after-korean-composition', async (page) => {
     const sent = await catchWrites(page)
