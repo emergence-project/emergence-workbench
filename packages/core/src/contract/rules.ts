@@ -1,6 +1,6 @@
 /**
  * 규칙과 실험의 목록 (docs/rules/registry.json, 2026-11-27 사용자 결정 "규칙은 늘 의심하고 꼭 필요한지 확인" · "실험은 해 보고 별로면 기록 남기고 되돌린다").
- * 서버 ruleRegistry.ts가 읽고 git 이력에서 잰 값을 붙이며, 화면은 소개 › 연구에서 보인다(ResearchTables.tsx). pnpm agent:rules도 같은 계산을 쓴다.
+ * 서버 ruleRegistry.ts가 읽고 git 이력에서 잰 값을 붙이며, 화면은 소개 › 실험에서 보인다(ResearchTables.tsx). pnpm agent:rules도 같은 계산을 쓴다.
  */
 import { z } from 'zod'
 
@@ -53,8 +53,12 @@ export const RuleRegistry = z.object({ about: z.string(), rules: z.array(RuleEnt
     }
   })
 
-/** 사용자가 결정을 기다리는 줄(verdict ask)에 누른 답 (피드백 폴더 rules.yaml) */
-export const RuleAnswer = z.object({ answer: z.enum(['진행', '그대로']), at: z.string() }).strict()
+/**
+ * 사용자가 누른 답 (피드백 폴더 rules.yaml). 결정을 기다리는 줄(verdict ask)에는 진행 · 그대로,
+ * 다시 볼 날이 된 실험 줄에는 그대로 · 나중에(14일 뒤 다시 알림, 12/1 사용자 결정 「다시 볼 날이 되면 새 소식」)
+ */
+export const RuleAnswerKind = z.enum(['진행', '그대로', '나중에'])
+export const RuleAnswer = z.object({ answer: RuleAnswerKind, at: z.string() }).strict()
 export type RuleAnswer = z.infer<typeof RuleAnswer>
 
 /** 화면에 보이는 한 줄: 목록 + 잰 값 + 알릴 것 + 사용자 답 */
@@ -65,6 +69,11 @@ export const RuleRow = z.object({
   /** 다시 볼 날이 지남 · 의례 줄이 25% 넘음 */
   flags: z.array(z.string()),
   answer: RuleAnswer.optional(),
+  /**
+   * 다시 볼 날에 사용자 판단을 기다리는 줄(실험의 지켜봄 · 결정 필요, 규칙의 결정 필요)이고 이번 날에 아직 답하지 않았으면: 알릴 날과 그날이 됐는지.
+   * 「나중에」로 미루면 알릴 날이 그 답의 14일 뒤. 알림 종 「새 소식」이 due인 줄을 한 줄씩 보인다 (12/1)
+   */
+  revisit: z.object({ at: Day, due: z.boolean() }).strict().optional(),
 }).strict()
 export type RuleRow = z.infer<typeof RuleRow>
 
@@ -78,4 +87,4 @@ export const RulesView = z.object({
 }).strict()
 export type RulesView = z.infer<typeof RulesView>
 
-export const RuleAnswerBody = z.object({ id: z.string().regex(/^[a-z0-9-]+$/), answer: z.enum(['진행', '그대로']) }).strict()
+export const RuleAnswerBody = z.object({ id: z.string().regex(/^[a-z0-9-]+$/), answer: RuleAnswerKind }).strict()

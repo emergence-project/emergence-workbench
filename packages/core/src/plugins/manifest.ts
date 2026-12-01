@@ -50,7 +50,7 @@ export interface PluginManifest {
   /** 필요한 앱 버전 (없으면 아무 버전) */
   minApp?: string
   stage: PluginStage
-  /** docs/rules/registry.json의 그 줄 id (소개 › 연구의 그 줄. 설정 › 기능은 읽지 않는다) */
+  /** docs/rules/registry.json의 그 줄 id (소개 › 실험의 그 줄. 설정 › 기능은 읽지 않는다) */
   rule?: string
   /** 설치 상태를 적은 적이 없을 때 설치돼 있는지 */
   installedByDefault: boolean

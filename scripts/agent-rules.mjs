@@ -1,6 +1,6 @@
 // pnpm agent:rules [--days 30] [--today YYYY-MM-DD] [--answers <피드백 폴더>] — 규칙과 실험을 다시 볼 때인지 알린다
 // (2026-11-27 사용자 결정 "규칙은 늘 의심하고 꼭 필요한지 확인" · "실험은 해 보고 별로면 기록 남기고 되돌린다").
-// 목록은 docs/rules/registry.json, 절차는 docs/rules/README.md, 화면은 소개 › 연구. 계산은 화면과 같은 apps/server/src/ruleRegistry.ts.
+// 목록은 docs/rules/registry.json, 절차는 docs/rules/README.md, 화면은 소개 › 실험. 계산은 화면과 같은 apps/server/src/ruleRegistry.ts.
 // git 이력만 읽고 파일은 고치지 않는다. --answers를 주면(맥: ~/.config/research-workspace/personal/feedback) 사용자가 화면에서 누른 답도 보인다.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -47,7 +47,9 @@ const flagged = rows.filter((r) => r.flags.length)
 if (!flagged.length) console.log('다시 볼 규칙 · 실험 없음')
 for (const r of flagged) console.log(`- ${r.entry.id} (${tag(r.entry)}): ${r.flags.join(' · ')}`)
 const asks = rows.filter((r) => r.entry.verdict === 'ask')
-for (const r of asks) console.log(`? ${r.entry.id}: ${r.answer ? `사용자 답 「${r.answer.answer}」 (${r.answer.at}) — 그대로 반영하는 PR을 올린다` : '사용자 결정 기다림 (소개 › 연구, 알림 「답할 것」)'}`)
+for (const r of asks) console.log(`? ${r.entry.id}: ${r.answer ? `사용자 답 「${r.answer.answer}」 (${r.answer.at}) — 그대로 반영하는 PR을 올린다` : '사용자 결정 기다림 (소개 › 실험, 알림 「답할 것」)'}`)
+// 다시 볼 날이 된 지켜보는 실험에 사용자가 화면에서 답한 것 (12/1): 그대로 → review를 옮기는 PR, 나중에 → 그 날(14일 뒤)까지 기다림
+for (const r of rows) if (r.entry.verdict !== 'ask' && r.answer && r.answer.at.slice(0, 10) >= r.entry.review) console.log(`? ${r.entry.id}: 사용자 답 「${r.answer.answer}」 (${r.answer.at}) — ${r.answer.answer === '나중에' ? `${r.revisit?.at ?? ''}에 다시 알린다` : '다시 볼 날(review)을 옮기는 PR을 올린다'}`)
 if (!answersDir && asks.some(needsUser)) console.log('  (사용자 답은 --answers <피드백 폴더>로 함께 본다)')
 const prompts = rows.filter((r) => r.entry.enforce === 'prompt' && r.entry.toCode)
 if (prompts.length) console.log(`글로만 지키는 규칙 ${prompts.length}개는 코드로 옮길 길이 적혀 있다: ${prompts.map((r) => r.entry.id).join(', ')}`)

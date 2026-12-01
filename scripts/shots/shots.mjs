@@ -355,6 +355,18 @@ try {
       await page.goto('about:blank')
       await page.route(`${base}api/app/status*`, (route) => route.fulfill({ json: { enabled: true, status } }))
     }
+    if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'notice-review' || name === 'about-research-review') {
+      // 다시 볼 날 (12/1): 목록의 실제 날짜와 상관없이 같은 그림이 되게 /api/rules의 다시 알릴 날을 가로챈다. 알림 그림은 날이 된 줄 없이, 다시 볼 날 그림은 토론 대화 줄 하나만
+      const review = name === 'notice-review' || name === 'about-research-review'
+      await page.goto('about:blank')
+      await page.route(`${base}api/rules`, async (route) => {
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        if (!body?.rows) return route.fulfill({ response: res, json: body })
+        const rows = body.rows.map(({ revisit: _, ...r }) => (review && r.entry.id === 'debate-chat' ? { ...r, revisit: { at: '2026-11-30', due: true } } : r))
+        return route.fulfill({ response: res, json: { ...body, rows, answerable: true } })
+      })
+    }
     if (name === 'notice-update-blocked' || name === 'settings-update-blocked') {
       // 막힌 자동 업데이트 (12/1 막힘 알림): 받을 것이 있는데 고친 파일이 이틀 넘게 막고 있는 상태를 가로채 보인다
       const files = ['docs/specs/draft-plugin.md', 'apps/web/src/Draft.tsx', 'apps/web/src/styles/draft.css', 'docs/notes.md', 'scripts/try.mjs']
@@ -505,7 +517,7 @@ try {
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
-    if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }
     if (name === 'agent-archive') { if (done) await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: false }) }); await page.evaluate(() => localStorage.removeItem('rw-agent-filter')); await page.goto('about:blank') }
     if (name === 'knowledge-agent') await page.goto('about:blank')

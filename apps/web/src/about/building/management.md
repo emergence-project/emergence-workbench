@@ -13,7 +13,7 @@ summary:
 - **소개와 함께.** 화면 · 동작을 바꾼 PR은 같은 PR에서 소개의 그 절을 고칩니다. 소개가 정본이고 `docs/`는 자세한 설명입니다.
 - **공개 저장소의 경계.** PR · 커밋 · 이슈 글과 공개 파일에 실제 연구 이름 · 사람 이름 · 개인 이메일 · 로컬 경로를 쓰지 않습니다. 바깥 사람의 의견은 Issues · Discussions로, 코드는 fork PR로 받고, 답은 관리자 승인 뒤에 게시합니다.
 - **내려받는 앱 (11/27).** 설치 파일 · dmg에 드는 것은 `docs/release-contract.md`의 계약을 지킵니다. 관문이 막으면 검사를 끄거나 우회하지 않고 막힌 까닭을 고칩니다. 무엇을 지키는지는 [저장소 · 서버 · 계정](#/about/building/repositories)의 「공개」.
-- **규칙은 늘 의심합니다.** 에이전트 규칙과 실험 기능은 [에이전트 규칙](#/about/rules)과 [연구 중인 기능](#/about/research)에 근거 · 다시 볼 날과 함께 적고, 효과가 없으면 이유를 남기고 풉니다.
+- **규칙은 늘 의심합니다.** 에이전트 규칙과 실험 기능은 [에이전트 규칙](#/about/rules)과 [실험](#/about/research)에 근거 · 다시 볼 날과 함께 적고, 효과가 없으면 이유를 남기고 풉니다.
 
 <!-- en -->
 - **How a change lands.** Work on a `claude/…` or `codex/…` branch and open a PR. When CI (type check, tests, build, screenshots, browser checks) is green on the last commit, an agent merges. On the Mac the app is restarted after a merge.
@@ -22,4 +22,4 @@ summary:
 - **With the About.** A PR that changes a screen or behavior updates that About section in the same PR. The About is the source of truth; `docs/` holds the details.
 - **The public boundary.** No real research names, people's names, personal emails or local paths in PRs, commits, issues or public files. Outside opinions come through Issues and Discussions, code through fork PRs, and replies are posted only after the maintainer approves.
 - **Downloadable builds (11/27).** What goes into an installer or dmg follows the contract in `docs/release-contract.md`. When the gate blocks a build, fix the cause instead of turning the check off or working around it. What it guards is under "Public" in [Repositories, servers and accounts](#/about/building/repositories).
-- **Rules are always in doubt.** Agent rules and experiments are listed with their reason and review date in [Agent rules](#/about/rules) and [Features under research](#/about/research), and are lifted with a recorded reason when they do not help.
+- **Rules are always in doubt.** Agent rules and experiments are listed with their reason and review date in [Agent rules](#/about/rules) and [Experiments](#/about/research), and are lifted with a recorded reason when they do not help.

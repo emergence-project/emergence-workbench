@@ -2,10 +2,12 @@
 // 알림은 두 가지다. 「답할 것」은 답하거나 정해야 끝난다(읽어도 남고, 며칠이 지나도 남는다). 「소식」은 열어 보거나 7일이 지나면 끝나 목록에서 빠진다.
 // 한 목록에 답할 것 먼저, 굵은 줄, 그 아래 소식을 새것부터. 줄마다 곳(프로젝트 · 지식 라이브러리 · 앱 개발)과 종류를 적고, 곳은 고르기 상자 「전체」로 거른다.
 // 종의 수는 답할 것만 센다(레일의 주황 수와 같은 뜻). 읽지 않은 소식만 있으면 무채색 점. 줄을 누르면 그 화면으로 가서 처리한다(목록 안에서 답하거나 승인하지 않는다: 실수 막기)
+// 다시 볼 날이 된 실험 · 규칙 줄(12/1 사용자 결정 「둘 다 해도 돼」)은 소식이다: 주황에 들지 않고 배너도 없으며, 읽으면 빠진다(실험 단계는 날짜로 조르지 않는다, 11/29)
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID, userTurn } from '@rw/core'
 import type { RecordTidy, RecordTurn } from '@rw/core/contract/comments'
+import type { RuleRow } from '@rw/core/contract/rules'
 import { api, APP_RID, CENTRAL_RID, type ChatRow, type FeedbackItem, type ProjectIssues } from './api'
 import { useChatList, stateName, waitLine } from './AgentChats'
 import { asksMe, isUnseen, useSeen } from './agentSeen'
@@ -18,13 +20,14 @@ import { go } from './router'
 import { NOTICE_ERRORS as ERRORS } from './flash'
 import { NoticeBanners } from './NoticeBanners'
 import { APP_SELF, FIGURES, NETWORK, PAPERS, useNoticeCounts } from './noticeCounts'
+import { openRule, useRuleReviews } from './ResearchTables'
 import { pendingText, restartFromNotice, usePendingRestart, useStuckUpdate, type PendingRestart } from './AppUpdate'
 import type { StuckUpdate } from './updateStuck'
 import { store } from './store'
 import { useDismiss } from './useDismiss'
 
 /** 종류 = 처리하러 가는 화면. 질문 · 지시는 기록, 대화는 에이전트 대화 */
-type Kind = 'question' | 'order' | 'task' | 'edit' | 'flow' | 'chat' | 'feedback' | 'update' | 'error' | 'check' | 'repo' | 'about' | 'person' | 'answer' | 'archive'
+type Kind = 'question' | 'order' | 'task' | 'edit' | 'flow' | 'chat' | 'feedback' | 'update' | 'error' | 'check' | 'repo' | 'about' | 'person' | 'answer' | 'archive' | 'experiment' | 'rule'
 export interface Notice {
   key: string; kind: Kind; text: string
   /** 답할 것인가 (아니면 소식) */
@@ -54,6 +57,7 @@ const KIND_NAME: Record<Kind, string> = {
   question: t('질문', 'Question'), order: t('지시', 'Instruction'), task: t('지시 결과', 'Instruction result'), edit: t('수정 검토', 'Edit review'), flow: t('흐름', 'Flow'),
   chat: t('대화', 'Conversation'), feedback: t('피드백', 'Feedback'), update: t('업데이트', 'Update'), error: t('오류', 'Error'),
   check: t('점검', 'Check'), repo: t('저장소', 'Repository'), about: t('소개', 'About'), person: t('추천', 'Suggestion'), answer: t('답', 'Answer'), archive: t('보관', 'Archive'),
+  experiment: t('실험', 'Experiment'), rule: t('규칙', 'Rule'),
 }
 /** 프로젝트가 아닌 곳의 기호: 레일의 그 화면 아이콘 */
 const PLACE_ICON: Record<string, ReactNode> = { [APP_SELF]: Icon.update, [APP_RID]: Icon.feedback, [LIBRARY_RID]: Icon.library, [PAPERS]: Icon.papers, [FIGURES]: Icon.figures, [NETWORK]: Icon.network }
@@ -95,10 +99,12 @@ export interface NoticeSources {
   update?: PendingRestart & { at?: string }
   /** 받을 것이 있는데 막힌 채로 오래 있는 자동 업데이트 (updateStuck.ts) */
   stuck?: StuckUpdate
+  /** 다시 볼 날이 된 실험 · 규칙 줄 (서버가 revisit.due로 고른 것, 12/1) */
+  reviews?: RuleRow[]
 }
 
 /** 알림 목록: 답할 것 먼저(고정한 것이 맨 위, 그 다음 새것이 위, 때를 모르는 것은 그 아래), 그 다음 지난 7일의 소식(새것이 위). 순수 함수: 테스트에서 부른다 */
-export function noticesOf({ chats = [], feedback = [], errors = [], records = [], tidy = [], issues, unseen = () => false, counts = [], update, stuck }: NoticeSources, now = Date.now()): Notice[] {
+export function noticesOf({ chats = [], feedback = [], errors = [], records = [], tidy = [], issues, unseen = () => false, counts = [], update, stuck, reviews = [] }: NoticeSources, now = Date.now()): Notice[] {
   const need: Notice[] = []
   const news: Notice[] = []
   // 자동 업데이트가 막힌 채 오래됨 (12/1 막힘 알림): 사용자가 그 파일을 치워야 풀리므로 답할 것. 열쇠는 처음 막힌 때라 글의 「n일째」가 바뀌어도 배너는 한 번이다
@@ -140,6 +146,11 @@ export function noticesOf({ chats = [], feedback = [], errors = [], records = []
     ;(turn === 'answer' ? need : news).push({ key: `feedback:${e.key}:${at}`, kind: 'feedback', need: turn === 'answer', at, place: APP_RID, group: `feedback:${e.key}`, text: feedbackSummary(e.status?.clean ?? e.text), open: () => go({ page: 'feedback', key: e.key }) })
   }
   for (const e of errors) news.push({ key: `error:${e.at}`, kind: 'error', need: false, at: e.at, text: e.text })
+  // 다시 볼 날이 된 실험 · 규칙 (12/1): 소식. 열쇠에 알릴 날이 들어 있어, 읽은 줄은 「나중에」로 미뤄 날이 바뀔 때만 다시 뜬다
+  for (const r of reviews) if (r.revisit?.due) news.push({
+    key: `rule-review:${r.entry.id}:${r.revisit.at}`, kind: r.entry.kind === 'experiment' ? 'experiment' : 'rule', need: false, at: `${r.revisit.at}T00:00`, place: APP_RID,
+    text: t(`다시 볼 때가 됐습니다 · ${r.entry.rule}`, `Time to revisit · ${r.entry.rule}`), open: () => openRule(r),
+  })
   const newest = (a: Notice, b: Notice) => ms(b.at) - ms(a.at)
   const pinned = (a: Notice, b: Notice) => Number(!!b.pin) - Number(!!a.pin) || newest(a, b)
   return [...need.sort(pinned), ...news.filter((n) => n.stay || !n.at || now - ms(n.at) < WEEK).sort(newest)]
@@ -195,6 +206,7 @@ export function NoticeBell() {
   const update = useMemo(() => pending && { ...pending, at: readyAt(pending.head) }, [pending?.head, pending?.prs.join(), pending?.waiting, pending?.until, pending?.busy]) // eslint-disable-line react-hooks/exhaustive-deps
   const stuckNow = useStuckUpdate()
   const stuck = useMemo(() => stuckNow ?? undefined, [stuckNow?.since, stuckNow?.text]) // eslint-disable-line react-hooks/exhaustive-deps
+  const reviews = useRuleReviews()
   const [errorsTick, setErrorsTick] = useState(0)
   useEffect(() => { const on = () => setErrorsTick((n) => n + 1); window.addEventListener(ERRORS, on); return () => window.removeEventListener(ERRORS, on) }, [])
   const [seen, setSeen] = useState<string[]>(() => [...store.get<string[]>(SEEN, []), ...store.get<string[]>(OLD_SHIPPED_SEEN, []).map((id) => `shipped:${id}`)])
@@ -206,7 +218,7 @@ export function NoticeBell() {
   // 대화를 열어 보면(본 기록이 바뀌면) 그 알림이 빠진다
   const agentSeen = useSeen()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const every = useMemo(() => noticesOf({ chats, feedback: fb, errors: store.get(ERRORS, []), records, tidy, issues, counts, update: update ?? undefined, stuck, unseen: isUnseen }), [chats, fb, records, tidy, issues, counts, update, stuck, errorsTick, agentSeen])
+  const every = useMemo(() => noticesOf({ chats, feedback: fb, errors: store.get(ERRORS, []), records, tidy, issues, counts, update: update ?? undefined, stuck, reviews, unseen: isUnseen }), [chats, fb, records, tidy, issues, counts, update, stuck, reviews, errorsTick, agentSeen])
   // 읽은 소식은 목록에서 빠진다
   const all = useMemo(() => unread(every, seen), [every, seen])
   const placeName = (id: string) => (id === APP_SELF ? t('앱', 'App') : id === APP_RID ? t('앱 개발', 'App development') : id === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : id === PAPERS ? t('논문 라이브러리', 'Paper library') : id === FIGURES ? t('그림 라이브러리', 'Figure library') : id === NETWORK ? t('네트워킹', 'Networking') : projects?.find((p) => p.id === id)?.title ?? id)

@@ -1,14 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import type { RuleAnswer } from '@rw/core/contract/rules'
 import { answerRule, rulesView, type RuleEntry, type RuleRow, type RulesView } from './api'
 import { flash } from './flash'
 import { t } from './i18n'
 import { qk, queryClient } from './queries'
+import { go } from './router'
 
 /**
- * 소개 › 연구의 두 표 (2026-11-27 사용자 결정 "추천대로"): 연구 중인 기능과 실험 · 에이전트 규칙.
+ * 소개 › 실험 · 에이전트 규칙의 두 표 (2026-11-27 사용자 결정 "추천대로", 12/1 쪽 이름 「연구」 → 「실험」).
  * 정본은 저장소의 docs/rules/registry.json 하나이고, 서버가 git 이력에서 잰 값과 사용자 답(피드백 폴더 rules.yaml)을 붙여 준다.
  * 사용자 차례(판정 「결정 필요」에 답이 없는 줄)만 주황이고 펼쳐져 있다. 유지 · 완화 · 지켜봄 · 보류는 글자로만 둔다.
+ * 다시 볼 날이 된 실험 줄(서버 revisit.due, 12/1)도 펼쳐져 「그대로 두기」 · 「나중에 다시」를 고른다. 주황은 아니고 알림 종의 「새 소식」에 한 줄이 뜬다.
  */
 
 const VERDICT: Record<RuleEntry['verdict'], string> = {
@@ -29,6 +32,21 @@ export function useRuleAsks(): RuleRow[] {
 }
 /** 결정을 기다리는 줄이 있는 소개 쪽 (실험은 research, 규칙은 rules) */
 export const askPart = (r: RuleRow) => (r.entry.kind === 'experiment' ? 'research' : 'rules')
+/** 다시 볼 날이 된 줄 (알림 종 「새 소식」, 12/1): 답을 적을 수 있을 때만. 내려받은 앱(목록 없음)은 빈 목록 */
+const NONE: RuleRow[] = []
+export function useRuleReviews(): RuleRow[] {
+  const v = useRulesView().data
+  return useMemo(() => (v?.answerable ? v.rows.filter((r) => r.revisit?.due) : NONE), [v])
+}
+
+/** 알림에서 그 줄로 가기: 소개의 그 쪽을 열고, 줄을 펼쳐 화면 가운데로 */
+const FOCUS = 'rw-rule-focus'
+let wanted: string | null = null
+export function openRule(r: RuleRow) {
+  wanted = r.entry.id
+  go({ page: 'about', part: askPart(r) })
+  window.dispatchEvent(new CustomEvent(FOCUS, { detail: r.entry.id }))
+}
 
 const day = (d: string) => d.slice(5).replace('-', '/')
 const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10) }
@@ -46,11 +64,14 @@ function Verdict({ row }: { row: RuleRow }) {
 
 const WHEN_REVISITED = t('다시 정할 때', 'When revisited')
 
-function Review({ e }: { e: RuleEntry }) {
+function Review({ row }: { row: RuleRow }) {
+  const e = row.entry
   if (e.verdict === 'hold') return <span className="muted">{WHEN_REVISITED}</span>
   if (GONE.has(e.verdict)) return <span className="muted">—</span>
-  const due = e.review <= today()
-  return <span className={due ? 'rt-due' : ''}>{day(e.review)}{due && ` ${t('지남', 'due')}`}</span>
+  // 「나중에」로 미룬 줄은 다시 알릴 날
+  const at = row.revisit?.at ?? e.review
+  const due = at <= today()
+  return <span className={due ? 'rt-due' : ''}>{day(at)}{due && ` ${t('지남', 'due')}`}</span>
 }
 
 /** 잰 것: 의례 줄의 비율 · 지키는 파일을 고친 커밋 수 (git 이력), 없으면 판단 기준(실험) */
@@ -61,14 +82,29 @@ function measured(r: RuleRow): string {
   return r.entry.gauge ?? '—'
 }
 
+const ANSWER_NAME: Record<RuleAnswer['answer'], string> = { 진행: t('진행', 'Proceed'), 그대로: t('그대로 두기', 'Leave as is'), 나중에: t('나중에 다시', 'Later') }
+/** 지금의 답: 결정을 기다리는 줄은 답이 있으면, 다른 줄은 이번 다시 볼 날 뒤에 한 답만 (서버 revisitOf와 같은 뜻) */
+const currentAnswer = (r: RuleRow) => (r.answer && (r.entry.verdict === 'ask' || r.answer.at.slice(0, 10) >= r.entry.review) ? r.answer : undefined)
+
 function Answer({ row }: { row: RuleRow }) {
   const [busy, setBusy] = useState(false)
-  if (row.answer) return <div className="rt-more"><span><b>{t('답', 'Answer')}</b> {row.answer.answer === '진행' ? t('진행', 'Proceed') : t('그대로 두기', 'Leave as is')} · {row.answer.at.replace('T', ' ')} · {t('에이전트가 다음 규칙 점검에서 반영합니다', 'An agent applies it at the next rules review')}</span></div>
-  if (row.entry.verdict !== 'ask') return null
-  const send = async (a: '진행' | '그대로') => {
+  const ask = row.entry.verdict === 'ask'
+  // 다시 볼 날이 된 실험 줄 (12/1): 「나중에」로 미룬 날이 다시 와도 여기
+  const review = !ask && !!row.revisit?.due
+  const answer = currentAnswer(row)
+  if (answer && !review) return <div className="rt-more"><span><b>{t('답', 'Answer')}</b> {ANSWER_NAME[answer.answer]} · {answer.at.replace('T', ' ')} · {answer.answer === '나중에' && row.revisit ? t(`${day(row.revisit.at)}에 다시 알립니다`, `You will be reminded on ${day(row.revisit.at)}`) : t('에이전트가 다음 규칙 점검에서 반영합니다', 'An agent applies it at the next rules review')}</span></div>
+  if (!ask && !review) return null
+  const send = async (a: RuleAnswer['answer']) => {
     setBusy(true)
     try { queryClient.setQueryData<RulesView>(qk.rules, await answerRule(row.entry.id, a)) } catch (e) { flash(e instanceof Error ? e.message : String(e), undefined, { error: true }) } finally { setBusy(false) }
   }
+  if (review) return (
+    <div className="rt-btns">
+      <button className="btn" data-ui="규칙 그대로 두기" disabled={busy} onClick={() => void send('그대로')}>{t('그대로 두기', 'Leave as is')}</button>
+      <button className="btn" data-ui="규칙 나중에 다시" data-tip={t('2주 뒤에 다시 알립니다', 'Reminds you again in two weeks')} disabled={busy} onClick={() => void send('나중에')}>{t('나중에 다시', 'Later')}</button>
+      <span className="muted">{t('그만두려면 에이전트에게 말해 주세요', 'To stop it, tell an agent')}</span>
+    </div>
+  )
   return (
     <div className="rt-btns">
       <button className="btn primary" data-ui="규칙 진행" disabled={busy} onClick={() => void send('진행')}>{t('진행', 'Proceed')}</button>
@@ -98,15 +134,29 @@ function More({ row }: { row: RuleRow }) {
 }
 
 function Row({ row, cols }: { row: RuleRow; cols: 'rule' | 'exp' }) {
-  const [open, setOpen] = useState(needsUser(row))
   const e = row.entry
+  const [open, setOpen] = useState(needsUser(row) || !!row.revisit?.due || wanted === e.id)
+  const box = useRef<HTMLDivElement>(null)
+  // 알림에서 이 줄로 왔으면 펼치고 화면 가운데로 (쪽이 그려진 뒤)
+  useEffect(() => {
+    const show = (id: unknown) => {
+      if (id !== e.id) return
+      wanted = null
+      setOpen(true)
+      window.setTimeout(() => box.current?.scrollIntoView({ block: 'center' }), 50)
+    }
+    show(wanted)
+    const on = (ev: Event) => { if (ev instanceof CustomEvent) show(ev.detail) }
+    window.addEventListener(FOCUS, on)
+    return () => window.removeEventListener(FOCUS, on)
+  }, [e.id])
   return (
-    <div className="rt-row" id={`rule-${e.id}`}>
+    <div className="rt-row" id={`rule-${e.id}`} ref={box}>
       <button className="rt-name" aria-expanded={open} onClick={() => setOpen(!open)}>{e.rule}</button>
       {cols === 'rule' ? <span className="tag">{ENFORCE[e.enforce ?? 'prompt']}</span> : <span className="num">{day(e.since)}</span>}
       <Verdict row={row} />
       <span className="num rt-cut">{measured(row)}</span>
-      <span className="num"><Review e={e} /></span>
+      <span className="num"><Review row={row} /></span>
       {open && <More row={row} />}
     </div>
   )
@@ -115,7 +165,7 @@ function Row({ row, cols }: { row: RuleRow; cols: 'rule' | 'exp' }) {
 function Head({ cols }: { cols: 'rule' | 'exp' }) {
   return (
     <div className="rt-row head">
-      <span>{cols === 'rule' ? t('규칙', 'Rule') : t('연구 · 실험', 'Feature or experiment')}</span>
+      <span>{cols === 'rule' ? t('규칙', 'Rule') : t('실험', 'Experiment')}</span>
       <span>{cols === 'rule' ? t('방식', 'How') : t('시작', 'Since')}</span>
       <span>{t('판정', 'Verdict')}</span>
       <span>{cols === 'rule' ? t('잰 것', 'Measured') : t('잴 것', 'Gauge')}</span>
@@ -143,7 +193,7 @@ function useRows(): { v?: RulesView; error?: string } {
   return { v: q.data, error: q.error ? String(q.error) : undefined }
 }
 
-/** 소개 › 연구 › 연구 중인 기능과 실험 */
+/** 소개 › 실험 */
 export function ExperimentsTable() {
   const { v, error } = useRows()
   if (error) return <p className="error-text">{error}</p>
@@ -165,7 +215,7 @@ type Who = 'all' | 'uses' | 'fixes'
 type How = 'all' | 'prompt' | 'code'
 const hits = (x: string | undefined, want: string) => want === 'all' || x === want || x === 'both'
 
-/** 소개 › 연구 › 에이전트 규칙: 대상 × 방식 */
+/** 소개 › 에이전트 규칙: 대상 × 방식 */
 export function RulesTable() {
   const { v, error } = useRows()
   const [who, setWho] = useState<Who>('all')

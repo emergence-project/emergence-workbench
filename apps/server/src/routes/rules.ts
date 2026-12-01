@@ -1,12 +1,12 @@
-// 규칙과 실험 (소개 › 연구, 2026-11-27 사용자 결정 "추천대로"): docs/rules/registry.json에 git 이력에서 잰 값과 사용자 답을 붙여 돌려준다.
-// 결정을 기다리는 줄(verdict ask)의 「진행」 · 「그대로」는 피드백 폴더 rules.yaml에 적는다(소개 확인 기록처럼 저절로 올린다).
+// 규칙과 실험 (소개 › 실험, 2026-11-27 사용자 결정 "추천대로"): docs/rules/registry.json에 git 이력에서 잰 값과 사용자 답을 붙여 돌려준다.
+// 결정을 기다리는 줄(verdict ask)의 「진행」 · 「그대로」와 다시 볼 날이 된 실험 줄의 「그대로」 · 「나중에」(12/1)는 피드백 폴더 rules.yaml에 적는다(소개 확인 기록처럼 저절로 올린다).
 import fs from 'node:fs'
 import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/rules'
 import { appFile } from '../agentPaths.js'
 import { parseBody, replies } from '../contract.js'
-import { REGISTRY_FILE, readRegistry, readRuleAnswers, recentCommits, rowsOf, writeRuleAnswer } from '../ruleRegistry.js'
+import { REGISTRY_FILE, canAnswer, readRegistry, readRuleAnswers, recentCommits, rowsOf, writeRuleAnswer } from '../ruleRegistry.js'
 import { WorkbenchError } from '../workbench.js'
 import { t } from '../i18n.js'
 import type { RouteContext } from './context.js'
@@ -35,7 +35,8 @@ export function registerRules(app: FastifyInstance, ctx: RouteContext): void {
     const b = parseBody(C.RuleAnswerBody, req.body)
     const entry = fs.existsSync(path.join(root, REGISTRY_FILE)) ? readRegistry(root).rules.find((r) => r.id === b.id) : undefined
     if (!entry) throw new WorkbenchError(404, t(`그런 규칙 · 실험이 없음: ${b.id}`, `No such rule or experiment: ${b.id}`))
-    if (entry.verdict !== 'ask') throw new WorkbenchError(400, t('결정을 기다리는 줄이 아닙니다', 'This row is not waiting for a decision'))
+    const [row] = rowsOf([entry], [], today(), readRuleAnswers(dir))
+    if (!row || !canAnswer(row, b.answer)) throw new WorkbenchError(400, t('이 답을 받는 줄이 아닙니다 (결정을 기다리는 줄은 진행 · 그대로, 다시 볼 날이 된 실험은 그대로 · 나중에)', 'This row does not take that answer (a row waiting for a decision takes Proceed or Leave as is; an experiment due for review takes Leave as is or Later)'))
     writeRuleAnswer(dir, b.id, b.answer)
     ctx.feedbackWritten?.()
     return view()
