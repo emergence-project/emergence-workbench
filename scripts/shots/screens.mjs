@@ -74,9 +74,11 @@ export const DEFAULT_SCREENS = [
   // 개념노트 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보와 개념노트만의 절(다크), 연필을 켜 확인 고르기 · 잠그기가 열린 모습. 앞 화면(knowledge-edit)의 편집기가 남지 않게 다른 주소 뒤에
   ['dark-knowledge-note', '#/library/t/planargraph', '문서 정보'],
   ['knowledge-info-edit', '#/library/t/planargraph', '고치기 잠금', '+정보 고치기'],
-  // 개념노트의 내 문단에 대한 제안 (12/1 「개념노트 초안 검토」 시안 ③): 본문의 그 문단 밑 카드, 지식의 수정 검토에 모인 카드, 첫 화면 점검의 수정 검토 줄 (다크는 --theme dark로).
+  // 개념노트의 내 문단에 대한 제안 (12/1 「개념노트 초안 검토」 시안 ③): 본문에는 고칠 문단의 하이라이트와 「제안 n」 태그(12/1 「카드 통일」, 그 전에는 문단 밑 카드),
+  // 태그를 누르면 오른쪽 사이드바의 「수정 검토」 보기에 판단 카드, 지식의 수정 검토에 모인 카드, 첫 화면 점검의 수정 검토 줄 (다크는 --theme dark로).
   // 제안은 이 컴퓨터의 설정 폴더에 있어 예제 파일로 넣지 못하므로 목록 응답을 가로채 보인다 (fixtures/knowledge/agent-suggestions.json, shots.mjs)
-  ['knowledge-suggestion', '#/library/t/graphcoloring', '제안'],
+  ['knowledge-suggestion', '#/library/t/graphcoloring', '제안 표시'],
+  ['knowledge-suggestion-pane', '#/library/t/graphcoloring', '제안', '제안 표시'],
   ['knowledge-suggestion-review', '#/review', '내 문단 제안'],
   ['knowledge-suggestion-check', '#/library', '점검 줄'],
   // 공부 (11/10, 안 A): 지식 사이드바의 「공부」 아래 책 · 강의 하나, 그 고치기 창

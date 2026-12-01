@@ -1097,6 +1097,42 @@ try {
     await back.click()
     await eventually(() => left.length > 0, 'Did not go back once the draft was empty')
   })
+
+  // 제안의 의견 (12/1 「카드 통일」 › 제안): 본문의 「제안 n」 태그로 연 오른쪽 「수정 검토」 보기에서 적다 만 의견이 보기를 닫았다 열어도 남고,
+  // 보내면 그 문단을 인용한 질문 기록으로 간다(제안은 그대로). 받기는 그 제안의 id로 간다
+  await caseOf('suggestion-comment-draft-survives-closing-the-view', async (page) => {
+    const sample = JSON.parse(await fs.readFile(new URL('../../fixtures/knowledge/agent-suggestions.json', import.meta.url), 'utf8'))
+    await page.route(/\/api\/agent-edits\?scope=library$/, (route) => route.fulfill({ json: { reviews: [], attempts: [], ...sample } }))
+    const sent = [], decided = []
+    await page.route(/\/api\/researches\/_library\/comments\/[^/?]+$/, (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      sent.push(route.request().postDataJSON())
+      return route.fulfill({ json: { entry: { id: 'c-test' } } })
+    })
+    await page.route(/\/api\/agent-edits\/suggestions$/, (route) => { decided.push(route.request().postDataJSON()); return route.fulfill({ json: { ok: true } }) })
+    await page.goto(`${base.href}#/library/t/graphcoloring`)
+    const tag = page.locator('[data-ui="제안 표시"]').filter({ visible: true }).first()
+    await tag.click()
+    const pane = page.locator('[data-ui="제안 검토 칸"]')
+    const card = pane.locator('[data-ui="제안"]').first()
+    await card.locator('[data-ui="제안 의견"]').click()
+    const draft = '수식은 그대로 두고 문장만 다듬어 주세요'
+    await card.locator('[data-ui="제안 의견 칸"] textarea').fill(draft)
+    await page.locator('[data-ui="제안 검토 닫기"]').click()
+    await pane.waitFor({ state: 'detached' })
+    await tag.click()
+    assert.equal(await card.locator('[data-ui="제안 의견 칸"] textarea').inputValue(), draft, 'The comment draft was lost when the edit review view closed')
+    await card.locator('[data-ui="제안 의견 칸"] button[aria-label="보내기"]').click()
+    await eventually(() => sent.length === 1, 'The comment was not sent as a record')
+    assert.equal(sent[0].kind, '질문')
+    assert(sent[0].text.startsWith(draft), 'The record does not start with the comment')
+    assert(sent[0].quote.startsWith('It is monotone'), 'The record does not quote the paragraph of the first suggestion in the note')
+    await card.locator('[data-ui="제안 의견 칸"]').waitFor({ state: 'detached' })
+    assert.equal(decided.length, 0, 'Sending a comment decided the suggestion')
+    await card.locator('[data-ui="제안 받기"]').click()
+    await eventually(() => decided.length === 1, 'Take was not sent')
+    assert.deepEqual(decided[0], { id: 'sample-2', take: true })
+  })
 } finally { await browser.close(); await api.dispose() }
 await fs.writeFile(`${out}/results.json`, JSON.stringify({ base: base.href, checks }, null, 2))
 assert(checks.length, 'No selected test case')

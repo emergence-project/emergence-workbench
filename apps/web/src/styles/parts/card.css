@@ -76,8 +76,17 @@
 .kcard-opts > * { margin: 0 calc(-1 * var(--sp-2)); padding: 3px var(--sp-2); border-radius: var(--r-sm); text-align: left; }
 .kcard-opts > *:hover { background: var(--bg-hover); }
 .kcard-opts b { display: inline-block; width: var(--card-ico); color: var(--text-3); font-weight: var(--fw-normal); font-size: var(--fs-xs); }
-/* 제안: 옛 글(지운 줄) → 새 글 */
-.kcard-old { color: var(--card-old-c); font-size: var(--fs-sm); text-decoration: line-through; }
+/* 제안: 바뀐 줄 둘. − 바꿀 글(분홍 칠 · 빨강 기호), + 새 글(초록 칠 · 청록 기호). 글은 노트 본문처럼 그린다(수식 포함) */
+.kcard-diff { display: grid; gap: 2px; }
+.kcard-diff-del, .kcard-diff-add { display: grid; grid-template-columns: var(--card-ico) minmax(0, 1fr); column-gap: var(--sp-1); padding: 2px var(--sp-2) 2px var(--sp-1); border-radius: var(--r-xs); }
+.kcard-diff-del { background: var(--diff-del-bg); }
+.kcard-diff-add { background: var(--diff-add-bg); }
+.kcard-diff-sign { text-align: center; font-family: "SF Mono", Menlo, Consolas, monospace; font-weight: var(--fw-strong); user-select: none; }
+.kcard-diff-del > .kcard-diff-sign { color: var(--diff-del-c); }
+.kcard-diff-add > .kcard-diff-sign { color: var(--diff-add-c); }
+.kcard-diff .ob-md { min-width: 0; font-size: inherit; line-height: inherit; }
+.kcard-diff .ob-md > :first-child { margin-top: 0; }
+.kcard-diff .ob-md > :last-child { margin-bottom: 0; }
 /* 이력 카드 (12/1 가-2b, 소개 이력 · 문서 편집 이력): 상단줄 = 바뀐 것의 제목 한 줄, 본문줄 = 바뀐 것 두세 줄(줄마다 한 줄로 줄임)과 딸린 줄, 하단줄 끝 = 번호 하나(고정폭) */
 .kcard-top > .kcard-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-side-fs); font-weight: var(--fw-strong); color: var(--text); }
 .kcard-top > .kcard-title.is-full { white-space: normal; overflow-wrap: anywhere; }

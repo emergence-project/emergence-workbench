@@ -389,8 +389,8 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
           <h1 className="h-title">{m.title}</h1>
           </header>
           <ConceptRecords note={note} shown={shownBody}><ObsidianMarkdown text={shownBody} options={options} /></ConceptRecords>
-          {/* 내 문단에 대한 에이전트 제안: 그 문단 밑의 카드 (연구노트와 같은 부품, 12/1) */}
-          <ConceptSuggestions id={id} body={bodyEl} options={options} />
+          {/* 내 문단에 대한 에이전트 제안: 고칠 문단의 하이라이트와 「제안 n」 태그 (연구노트와 같은 부품, 12/1) */}
+          <ConceptSuggestions id={id} body={bodyEl} />
           <ConceptSourcesList srcs={srcs} />
         </div>}
         {side === 'inline' && rightOpen && <aside className="cn-side-col"><RevealSide /><RightSidebar ownSlots={false} info={<div className="rs-pad"><ConceptSidePanel id={id} info={info} rid={rid} project={project} doc={doc} onChanged={onChanged} onSaved={onSaved} /></div>}

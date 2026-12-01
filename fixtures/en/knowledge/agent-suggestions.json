@@ -13,6 +13,20 @@
    "reason": "Rewritten as a full sentence",
    "by": "claude",
    "at": "2026-12-01T09:00:00.000Z"
+  },
+  {
+   "id": "sample-2",
+   "key": "concept:graph-coloring",
+   "target": {
+    "kind": "concept",
+    "id": "graph-coloring"
+   },
+   "title": "Graph coloring",
+   "before": "It is monotone, $\\chi(H) \\le \\chi(G)$ for subgraphs, and equals one exactly for graphs with no edges. Counting with the [[Euler formula]] bounds $\\chi$ for planar graphs.",
+   "after": "It is monotone, $\\chi(H) \\le \\chi(G)$ for subgraphs, and equals one exactly for graphs with no edges. Counting edges with the [[Euler formula]] bounds $\\chi$ by six for planar graphs.",
+   "reason": "States the bound",
+   "by": "claude",
+   "at": "2026-12-01T09:05:00.000Z"
   }
  ]
 }

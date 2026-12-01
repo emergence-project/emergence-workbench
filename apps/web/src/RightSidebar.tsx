@@ -12,6 +12,8 @@ import { PluginInfoSections } from './plugins'
 import { headWriterOf, setInfoEditing, setInfoLeave, toggleInfoEditing, useInfoEditing, useInfoTools, useInfoToolsOwner, useRecordsWide, useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { go, type Route } from './router'
 import { StatusDot } from './StatusDot'
+import { SuggestionReviewPane, useReviewCards } from './SuggestionReview'
+import { closeSuggestionReview } from './suggestionView'
 import { store } from './store'
 import { josa, t } from './i18n'
 import { SideTerminalClose, TerminalPane, useTerminalAvailable } from './TerminalPane'
@@ -42,16 +44,21 @@ export function RightSidebar({ info, records, agent, terminalRid, ownSlots = tru
   const history = useNoteHistory()
   const editing = useInfoEditing()
   const recordsWide = useRecordsWide()
+  // 「수정 검토」 보기 (12/1): 본문의 제안(칠한 곳 · 「제안 n」 태그)을 누르면 정보 칸 자리에 그 문서의 제안이 판단 카드로 보인다. ×로 정보로 돌아간다
+  const review = useReviewCards()
+  const reviewing = mode === 'info' && review.cards.length > 0
   return (
     <div className="rs" data-ui="오른쪽 사이드바">
-      {(mode === 'info' || mode === 'records') && <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{mode === 'info' ? t('정보', 'Info') : t('기록', 'Records')}</span>
-        {mode === 'info' && tools.history && <HistoryButton on={history.on} onChange={setNoteHistory} />}
-        {mode === 'info' && tools.edit && !(tools.history && history.on) && <button className={`icon-btn${editing ? ' on' : ''}`} data-ui="정보 고치기" aria-pressed={editing}
+      {(mode === 'info' || mode === 'records') && <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{reviewing ? <>{t('수정 검토', 'Edit review')} <span className="tag">{review.cards.length}</span></> : mode === 'info' ? t('정보', 'Info') : t('기록', 'Records')}</span>
+        {reviewing && <button className="icon-btn" data-ui="제안 검토 닫기" data-tip={t('닫기 — 정보로', 'Close: back to Info')} aria-label={t('수정 검토 닫기', 'Close edit review')} onClick={closeSuggestionReview}>{Icon.x}</button>}
+        {mode === 'info' && !reviewing && tools.history && <HistoryButton on={history.on} onChange={setNoteHistory} />}
+        {mode === 'info' && !reviewing && tools.edit && !(tools.history && history.on) && <button className={`icon-btn${editing ? ' on' : ''}`} data-ui="정보 고치기" aria-pressed={editing}
           data-tip={editing ? t('편집 완료', 'Done editing') : t('수정 — 정보', 'Edit info')} aria-label={t('수정 — 정보', 'Edit info')} onClick={() => void toggleInfoEditing()}>{Icon.pencil}</button>}
         {/* 넓게 보기: 이 칸의 전체 화면(기록 화면)을 왼쪽에서 연다. 지식 라이브러리에는 기록 화면이 없다 */}
         {mode === 'records' && recordsWide && <button className="icon-btn" data-ui="모두 보기" data-tip={t('기록 화면에서 넓게 보기', 'Open wide in Records')} aria-label={t('넓게 보기', 'Open wide')} onClick={recordsWide}>{Icon.widen}</button>}
       </div>}
-      {mode === 'info' && <div className="rs-scroll">{info}</div>}
+      {reviewing && <SuggestionReviewPane {...review} />}
+      {mode === 'info' && <div className="rs-scroll" hidden={reviewing}>{info}</div>}
       <div className="rs-col" hidden={mode !== 'records'}>{records}</div>
       {mode === 'agent' && agent && <div className="rs-col">{agent}</div>}
       {terminal && (termOpened || mode === 'terminal') && <div className="rs-col" hidden={mode !== 'terminal'}><TerminalPane key={terminalRid} rid={terminalRid} attach tools={<SideTerminalClose />} /></div>}

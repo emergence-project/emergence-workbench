@@ -1,32 +1,23 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { agentEditsApi, type AgentKind, type EditSuggestion } from './api'
-import { AgentLogo } from './agentLogos'
+import type { EditSuggestion } from './api'
 import { useConceptRender } from './ConceptNotes'
-import { paintHistory } from './historyPaint'
-import type { RenderOptions } from './ObsidianMarkdown'
-import { renderNote } from './noteRender'
 import { useAgentEdits } from './projectQueries'
-import { qk } from './queries'
-import { mostlyRewritten, placeKey, shownHas } from './suggestionText'
-import { agentName } from './taskView'
+import { LIBRARY_SCOPE, SuggestionCard } from './SuggestionReview'
+import { openSuggestionReview, publishReviewDoc, retractReviewDoc, useSuggestionReview, type ReviewDoc } from './suggestionView'
+import { placeKey, shownHas } from './suggestionText'
 import { t } from './i18n'
 
 /**
  * 내 문단에 대한 에이전트 고침은 제안으로 (11/8 15:16 논의 → 11/16 「시안은 다 추천대로」, 시안 N7ik 2절 ②).
- * 내가 마지막에 쓴 문단(git 기록)은 에이전트가 바로 바꾸지 못하고 제안으로 남는다. 노트 파일은 그대로이고,
- * 읽는 본문에서 그 문단 바로 아래에 줄 그은 글 · 새 글로 겹쳐 보인다. 「받기」를 눌러야 파일에 쓴다(내 이름 + 에이전트 Co-Authored-By로 커밋).
- * 수정 검토 화면에도 같은 카드가 모인다.
- * 개념노트도 같다 (12/1 「개념노트 초안 검토」 시안 ③): 본문의 그 문단 밑과 지식의 수정 검토(#/review)에 같은 카드. 제안의 범위(scope)는 프로젝트 id 또는 library
+ * 내가 마지막에 쓴 문단(git 기록)은 에이전트가 바로 바꾸지 못하고 제안으로 남는다. 노트 파일은 그대로이고, 「받기」를 눌러야 파일에 쓴다.
+ * 읽는 본문에는 고칠 곳의 하이라이트와 「제안 n」 태그만 둔다 (12/1 사용자 결정 「카드 통일」 › 제안은 칠하기만. 그 전에는 문단 밑에 카드가 끼어 본문이 길어졌다).
+ * 칠한 곳이나 태그를 누르면 오른쪽 사이드바의 「수정 검토」 보기가 켜지고 그 제안의 판단 카드(SuggestionReview.tsx)로 간다.
+ * 수정 검토 화면에도 같은 카드가 모인다. 개념노트도 같다 (12/1 「개념노트 초안 검토」): 제안의 범위(scope)는 프로젝트 id 또는 library
  */
 
-const NAME: Record<string, string> = { claude: 'Claude', 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini' }
-const KIND: Record<string, AgentKind> = { claude: 'claude-code', 'claude-code': 'claude-code', codex: 'codex', gemini: 'gemini' }
 /** 옛 배치(notes/)와 주제 폴더 경로가 섞여도 노트 폴더 이름으로 맞춘다 */
 const folder = (f: string) => f.split('/').slice(-2).join('/')
-/** 개념노트 제안의 범위 (GET /api/agent-edits?scope=library) */
-const LIBRARY_SCOPE = 'library'
 
 export function useNoteSuggestions(rid: string, file: string | undefined): EditSuggestion[] {
   const all = useAgentEdits(rid).data?.suggestions
@@ -40,52 +31,6 @@ export function useConceptSuggestions(id: string): EditSuggestion[] {
   return useMemo(() => (all ?? []).filter((s) => s.target.kind === 'concept' && s.target.id === id), [all, id])
 }
 
-/** 제안 카드 하나: 머리(에이전트 · 내 문단 · 이유), 겹쳐 칠한 글, 받기 · 버리기 */
-export function SuggestionCard({ s, rid, options, where }: { s: EditSuggestion; rid: string; options: RenderOptions; where?: boolean }) {
-  const client = useQueryClient()
-  const [busy, setBusy] = useState(false)
-  const [fail, setFail] = useState<string | null>(null)
-  const beforeRef = useRef<HTMLDivElement>(null)
-  const afterRef = useRef<HTMLDivElement>(null)
-  const beforeHtml = useMemo(() => renderNote(s.before, options), [s.before, options])
-  const afterHtml = useMemo(() => renderNote(s.after, options), [s.after, options])
-  // 새로 쓴 글(같은 낱말이 절반도 안 됨)은 겹쳐 칠하지 않고 바꿀 글 전체를 줄 그어 위에, 새 글을 아래에 (12/1 시안 ③)
-  const whole = useMemo(() => mostlyRewritten(s.before, s.after), [s.before, s.after])
-  useLayoutEffect(() => {
-    if (!beforeRef.current || !afterRef.current) return
-    afterRef.current.innerHTML = afterHtml
-    if (whole) return
-    try { paintHistory(beforeRef.current, afterRef.current, 'nh-ins ag', 'nh-del') } catch { afterRef.current.innerHTML = afterHtml }
-  }, [beforeHtml, afterHtml, whole])
-  const decide = async (take: boolean) => {
-    setBusy(true); setFail(null)
-    try {
-      await agentEditsApi.decideSuggestion(s.id, take)
-      // 개념노트의 제안은 어느 화면에서 받든 라이브러리 범위의 목록이다 (프로젝트 탭에서 연 개념노트 포함)
-      void client.invalidateQueries({ queryKey: qk.agentEdits(s.target.kind === 'concept' ? LIBRARY_SCOPE : rid) })
-    } catch (e) { setFail(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
-  }
-  const kind = s.by ? KIND[s.by.toLowerCase()] : undefined
-  return (
-    <div className="ns-card" data-ui="제안" data-ui-item={s.section ?? s.title}>
-      <div className="ns-head">
-        {kind && <AgentLogo agent={kind} />}
-        <b>{s.by ? NAME[s.by.toLowerCase()] ?? agentName(s.by) : t('에이전트', 'Agent')}</b>
-        <span className="ns-tag">{t('제안 · 내 문단', 'Suggestion · your paragraph')}</span>
-        {where && <span className="muted ns-where" title={s.target.kind === 'note' ? s.target.file : ''}>{s.title}{s.section ? ` › ${s.section}` : ''}</span>}
-        <span className="sp" />
-        <button className="btn sm" disabled={busy} data-ui="제안 버리기" onClick={() => void decide(false)}>{t('버리기', 'Discard')}</button>
-        <button className="btn sm primary" disabled={busy} data-ui="제안 받기" title={t('노트 파일에 씁니다', 'Writes it into the note file')} onClick={() => void decide(true)}>{t('받기', 'Take')}</button>
-      </div>
-      {s.reason && <p className="ns-reason">{t('이유', 'Why')} · {s.reason}</p>}
-      <div ref={beforeRef} className={whole ? 'ob-md ns-text ns-old' : 'ob-md'} hidden={!whole} dangerouslySetInnerHTML={{ __html: beforeHtml }} />
-      <div ref={afterRef} className="ob-md ns-text" />
-      {!s.after && <p className="muted ns-none">{t('이 문단을 지우자는 제안', 'Suggests removing this paragraph')}</p>}
-      {fail && <p className="error-text">{fail}</p>}
-    </div>
-  )
-}
-
 /** 수정 검토 화면의 절: 그 프로젝트의 제안 모두. rid가 없으면 지식의 수정 검토(개념노트의 제안) */
 export function SuggestionsSection({ list, rid }: { list: EditSuggestion[]; rid?: string }) {
   const options = useConceptRender(rid)
@@ -94,45 +39,111 @@ export function SuggestionsSection({ list, rid }: { list: EditSuggestion[]; rid?
     <section className="ae-sec" data-ui="내 문단 제안">
       <h2 className="ae-h">{t('내 문단에 대한 제안', 'Suggestions on your paragraphs')} <span className="rail-count">{list.length}</span></h2>
       <p className="muted ae-hint">{t('내가 쓴 문단이라 에이전트가 파일을 바꾸지 않았습니다. 받기를 눌러야 노트에 씁니다.', 'You wrote these paragraphs, so the agent did not change the file. Take writes it into the note.')}</p>
-      {list.map((s) => <SuggestionCard key={s.id} s={s} rid={rid ?? LIBRARY_SCOPE} options={options} where />)}
+      {list.map((s) => <SuggestionCard key={s.id} s={s} rid={rid ?? LIBRARY_SCOPE} options={options} where wide />)}
     </section>
   )
 }
 
-/**
- * 읽는 본문에서 제안마다 그 문단 바로 아래에 카드를 둔다(못 찾으면 본문 맨 위). body = 본문을 그린 요소
- */
-export function NoteSuggestions({ rid, file, body, options }: { rid: string; file: string; body: React.RefObject<HTMLElement | null>; options: RenderOptions }) {
-  return <PlacedSuggestions list={useNoteSuggestions(rid, file)} rid={rid} body={body} options={options} />
+/** 읽는 본문에서 제안마다 고칠 문단을 칠하고 그 뒤에 「제안 n」 태그를 둔다(문단을 못 찾으면 본문 맨 위에 태그만). body = 본문을 그린 요소 */
+export function NoteSuggestions({ rid, file, body }: { rid: string; file: string; body: React.RefObject<HTMLElement | null> }) {
+  return <PlacedSuggestions list={useNoteSuggestions(rid, file)} scope={rid} body={body} />
 }
 
-/** 개념노트 본문의 제안 카드 (읽을 때만 부른다: 고치는 중에는 편집기가 본문을 가진다). body = 본문을 그린 요소 */
-export function ConceptSuggestions({ id, body, options }: { id: string; body: React.RefObject<HTMLElement | null>; options: RenderOptions }) {
-  return <PlacedSuggestions list={useConceptSuggestions(id)} rid={LIBRARY_SCOPE} body={body} options={options} />
+/** 개념노트 본문의 제안 표시 (읽을 때만 부른다: 고치는 중에는 편집기가 본문을 가진다). body = 본문을 그린 요소 */
+export function ConceptSuggestions({ id, body }: { id: string; body: React.RefObject<HTMLElement | null> }) {
+  return <PlacedSuggestions list={useConceptSuggestions(id)} scope={LIBRARY_SCOPE} body={body} />
 }
 
-function PlacedSuggestions({ list, rid, body, options }: { list: EditSuggestion[]; rid: string; body: React.RefObject<HTMLElement | null>; options: RenderOptions }) {
-  // 제안마다 자리 표시 하나(그대로 둔다). 본문은 수식 · 그림을 그리며 다시 쓰여 끼운 자리가 빠질 수 있어, 빠지면 다시 끼운다
-  const hosts = useMemo(() => new Map(list.map((s) => { const h = document.createElement('div'); h.className = 'ns-host'; return [s.id, h] as const })), [list])
+/** 글 줄로 된 문단: 안의 글을 줄 따라 칠한다. 그 밖의 덩어리(목록 · 인용 · 코드 · 표 · 수식)는 덩어리째 칠하고 태그를 그 아래 줄에 둔다 */
+const TEXT_BLOCK = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'])
+const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
+
+function PlacedSuggestions({ list, scope, body }: { list: EditSuggestion[]; scope: string; body: React.RefObject<HTMLElement | null> }) {
+  // 제안마다 태그 자리 하나(그대로 둔다). 본문은 수식 · 그림을 그리며 다시 쓰여 끼운 자리가 빠질 수 있어, 빠지면 다시 끼운다
+  const hosts = useMemo(() => new Map(list.map((s) => { const h = document.createElement('span'); h.className = 'ns-host'; return [s.id, h] as const })), [list])
+  /** 본문에 놓인 차례 (「제안 n」의 n). 문단을 못 찾은 제안이 맨 앞 */
+  const [order, setOrder] = useState<string[]>(() => list.map((s) => s.id))
+  /** 다시 끼운 횟수: 고른 제안의 표시를 다시 단다 */
+  const [placed, setPlaced] = useState(0)
+  const review = useSuggestionReview()
+  const doc = useRef<ReviewDoc>({ scope, order })
+  doc.current = { scope, order }
   // 본문 요소의 ref는 이 컴포넌트의 레이아웃 효과보다 늦게 붙으므로(부모) 그린 뒤의 효과에서 끼운다
   useEffect(() => {
     const el = body.current
     if (!el || !hosts.size) return
     const place = () => {
       const root = el.querySelector('.ob-md') ?? el
+      const blocks = [...root.children].filter((c) => !c.classList.contains('ns-host'))
+      const at = new Map<string, number>()
+      let moved = false
       for (const s of list) {
         const host = hosts.get(s.id)!
-        if (host.isConnected && root.contains(host)) continue
+        if (host.isConnected && root.contains(host)) {
+          const block = host.classList.contains('is-line') ? host.previousElementSibling : host.parentElement
+          at.set(s.id, block ? blocks.indexOf(block) : -1)
+          continue
+        }
+        moved = true
         const key = placeKey(s.before)
-        const at = key ? [...root.children].find((c) => !c.classList.contains('ns-host') && shownHas(c.textContent ?? '', key)) : undefined
-        if (at) at.after(host)
-        else root.prepend(host)
+        const block = key ? blocks.find((c) => !(c instanceof HTMLElement && c.querySelector(':scope > [data-ns-id]')) && !(c instanceof HTMLElement && c.dataset.nsId) && shownHas(c.textContent ?? '', key)) : undefined
+        at.set(s.id, block ? blocks.indexOf(block) : -1)
+        if (block instanceof HTMLElement && TEXT_BLOCK.has(block.tagName)) {
+          const hl = document.createElement('span')
+          hl.className = 'ns-hl'
+          hl.dataset.nsId = s.id
+          hl.append(...block.childNodes)
+          host.classList.remove('is-line')
+          block.append(hl, host)
+        } else if (block instanceof HTMLElement) {
+          block.classList.add('ns-hl-block')
+          block.dataset.nsId = s.id
+          host.classList.add('is-line')
+          block.after(host)
+        } else {
+          host.classList.add('is-line')
+          root.prepend(host)
+        }
       }
+      const next = list.map((s, i) => [s.id, at.get(s.id) ?? -1, i] as const).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0])
+      setOrder((prev) => (sameList(prev, next) ? prev : next))
+      if (moved) setPlaced((n) => n + 1)
     }
     place()
     const watch = new MutationObserver(place)
     watch.observe(el, { childList: true, subtree: true })
-    return () => { watch.disconnect(); hosts.forEach((h) => h.remove()) }
+    // 칠한 곳을 누르면 수정 검토 보기로. 링크 · 인용 · 기록 하이라이트를 눌렀거나 글을 끌어 고르는 중이면 그 일을 둔다
+    const press = (e: MouseEvent) => {
+      const hit = e.target instanceof Element ? e.target : null
+      const mark = hit?.closest<HTMLElement>('[data-ns-id]')
+      if (!hit || !mark || !el.contains(mark) || hit.closest('a, button, .ob-link, .ob-cite, [data-record-id]')) return
+      if (window.getSelection()?.isCollapsed === false) return
+      openSuggestionReview(doc.current, mark.dataset.nsId!)
+    }
+    el.addEventListener('click', press)
+    return () => {
+      watch.disconnect()
+      el.removeEventListener('click', press)
+      hosts.forEach((h) => h.remove())
+      el.querySelectorAll<HTMLElement>('.ns-hl').forEach((hl) => hl.replaceWith(...hl.childNodes))
+      el.querySelectorAll<HTMLElement>('.ns-hl-block').forEach((b) => { b.classList.remove('ns-hl-block', 'on'); delete b.dataset.nsId })
+    }
   }, [hosts, list, body])
-  return <>{list.map((s) => createPortal(<SuggestionCard s={s} rid={rid} options={options} />, hosts.get(s.id)!, s.id))}</>
+  // 오른쪽 칸이 같은 차례로 카드를 보이게 알린다. 본문이 내려가면(다른 문서 · 고치기) 보기를 끈다
+  useEffect(() => { if (order.length) publishReviewDoc({ scope, order }) }, [scope, order])
+  useEffect(() => () => retractReviewDoc(doc.current), [])
+  // 오른쪽 칸에서 보고 있는 제안은 본문의 칠을 진하게
+  const focus = review.on ? review.focus : null
+  useEffect(() => {
+    const el = body.current
+    if (!el) return
+    el.querySelectorAll<HTMLElement>('[data-ns-id]').forEach((m) => m.classList.toggle('on', m.dataset.nsId === focus))
+  }, [focus, placed, body])
+  return <>{list.map((s) => {
+    const n = order.indexOf(s.id) + 1
+    const label = t(`제안 ${n}`, `Suggestion ${n}`)
+    // 태그의 글은 CSS(data-label)로 그린다: 본문의 글(기록 하이라이트가 자리를 찾는 글)에 섞이지 않게
+    return createPortal(<button type="button" className={`tag ns-tag${focus === s.id ? ' on' : ''}`} data-ui="제안 표시" data-ui-item={s.section ?? s.title} data-label={label} aria-label={t(`${label}: 수정 검토에서 보기`, `${label}: open in edit review`)}
+      title={s.reason} onClick={(e) => { e.stopPropagation(); openSuggestionReview(doc.current, s.id) }} />, hosts.get(s.id)!, s.id)
+  })}</>
 }
