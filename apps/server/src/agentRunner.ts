@@ -12,6 +12,7 @@
  * - 글은 쓰는 대로 조각(delta)으로 넘기고(includePartialMessages), 생각은 요약을 받아(summarized) 대화에 접어 보인다.
  * - 곁 질문(side)은 따로 작은 모델(SIDE_MODEL)을 도구 없이 한 번 띄워 답한다. 하던 대화의 세션 · 맥락에 들지 않는다.
  * - 맥락이 AUTO_COMPACT_WINDOW에 가까워지면 Claude Code가 앞 내용을 요약해 이어 간다(자동 맥락 줄이기). /compact · /context 같은 명령도 그대로 넘긴다.
+ *   요약이 끝나면 대화의 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙인다(input.anchor, agentAnchor.ts, 중앙 대화는 빼고).
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { EXPLORE_AGENT, FILE_WRITE_TOOLS, MCP_NAME, type AgentRunner, type OneShot, type RunEvent, type RunInput, type Turn } from './agentChats.js'
@@ -248,7 +249,11 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         effort: input.effort,
         includePartialMessages: true,
         // 앱 고치기 대화 (11/27 실험 about-hook): 읽거나 고친 파일을 구현으로 적은 소개 절의 요약 · 지킬 것을 한 번씩 건넨다
-        ...(input.appChat && { hooks: { PostToolUse: [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }] } }),
+        // 요약 뒤 (12/1): 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙인다 (agentAnchor.ts)
+        ...((input.appChat || input.anchor) && { hooks: {
+          ...(input.appChat && { PostToolUse: [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }] }),
+          ...(input.anchor && { SessionStart: [{ matcher: 'compact', hooks: [anchorHook(input.anchor)] }] }),
+        } }),
         // 하위 에이전트 안에서 물은 허락은 그 백그라운드 일에 잇는다 (agentJobs.ts)
         canUseTool: async (tool, toolInput, o) => {
           // 일 찾기는 보여 주기만을 위한 것: 여기서 오류가 나도 허락 판정은 그대로 간다
@@ -300,6 +305,16 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
       q.close()
     }
   }, { models: modelLister(), side: sideAnswer, usage: usageOf })
+}
+
+/** 요약 뒤 훅: 요약이 끝나 새로 시작할 때(source compact) 과제 · 결정을 맥락에 덧붙인다. 만들다 오류가 나도 대화는 그대로 */
+export function anchorHook(anchor: () => string | undefined): HookCallback {
+  return async (h) => {
+    if (h.hook_event_name !== 'SessionStart' || h.source !== 'compact') return {}
+    let context: string | undefined
+    try { context = anchor() } catch { context = undefined }
+    return context ? { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: context } } : {}
+  }
 }
 
 /** 소개 훅: 파일 경로를 받는 도구 뒤에 관련 절을 덧붙인다. 소개를 못 읽어도 대화는 그대로 */
