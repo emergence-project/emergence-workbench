@@ -25,6 +25,7 @@ export { publishFeedback, unpublishedFeedback, changedEntries, PublishError, fee
  *   칩이 너무 작다
  *
  * 중앙 대화가 사용자의 말로 남긴 항목(MCP feedback_add, 11/30)은 정보 줄 끝에 `- 남긴 이: 중앙 대화`가 붙는다 (by: central).
+ * 12/1부터 그 항목은 사용자가 중앙 대화의 카드에서 「올리기」를 누른 때에만 적힌다 (agentFeedbackCard.ts, 확인도 함께).
  * 이 줄은 서버만 적는다(appendFeedback의 by): 사용자 · 에이전트의 글 속 같은 꼴의 줄은 아래 escapeFeedbackText가 글로 남긴다
  */
 /** 피드백 모드는 등록 전에 수정 · 질문 · 제안을 고른다 (10/9: 질문을 요청으로 읽는 일을 막으려고). 처리할 때 status.yaml의 kind에 종류를 적을 수 있다. 디자인 · 버그 · 기능은 이전 기록, 미분류는 10/9 전 기록과 소개의 피드백 */

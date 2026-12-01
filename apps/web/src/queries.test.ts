@@ -4,8 +4,8 @@ import { batchInvalidation, invalidationKeys, qk, slowInvalidationKeys } from '.
 
 describe('파일 알림 → 다시 받을 자료', () => {
   it('알림이 바꾸는 자료만 고른다 (일지 한 줄에 프로젝트 자료 전체를 다시 받지 않는다)', () => {
-    expect(invalidationKeys({ type: 'journal', research: 'p', date: '2026-10-16' })).toEqual([['project', 'p', 'journal'], qk.recordsUnpublished('p'), qk.status('p'), qk.changes('p')])
-    expect(invalidationKeys({ type: 'comments', research: 'p', target: 'project' })).toEqual([qk.summary('p'), qk.records('p'), qk.recordsUnpublished('p'), ['network', 'person'], qk.researchIssues, qk.status('p'), qk.changes('p')])
+    expect(invalidationKeys({ type: 'journal', research: 'p', date: '2026-10-16' })).toEqual([['project', 'p', 'journal'], qk.recordsUnpublished('p'), qk.days, qk.status('p'), qk.changes('p')])
+    expect(invalidationKeys({ type: 'comments', research: 'p', target: 'project' })).toEqual([qk.summary('p'), qk.records('p'), qk.recordsUnpublished('p'), ['network', 'person'], qk.researchIssues, qk.days, qk.status('p'), qk.changes('p')])
     expect(invalidationKeys({ type: 'note', research: 'p', file: 'workbench/notes/a/note.md', hash: null })).toEqual([qk.notes('p'), qk.topics('p'), qk.manuscripts('p'), qk.library, qk.agentEdits('p'), qk.records('p'), qk.repoFiles('p'), qk.researchIssues, qk.status('p'), qk.changes('p')])
     expect(invalidationKeys({ type: 'library', research: null, part: 'concepts', file: 'concepts/x.md' })).toEqual([qk.library, qk.agentEdits('library')])
     expect(invalidationKeys({ type: 'library', research: null, part: 'papers', file: 'papers.yaml' })).toEqual([qk.library, qk.papers])
@@ -87,6 +87,6 @@ describe('알림 모으기', () => {
 
 describe('피드백 받기 알림 (11/4)', () => {
   it('개인 저장소에서 새 처리 기록을 받으면 피드백 자료를 모두 다시 받는다', () => {
-    expect(invalidationKeys({ type: 'feedback', research: null })).toEqual([qk.feedback])
+    expect(invalidationKeys({ type: 'feedback', research: null })).toEqual([qk.feedback, qk.days])
   })
 })

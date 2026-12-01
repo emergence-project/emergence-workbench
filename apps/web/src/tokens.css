@@ -68,7 +68,9 @@
   --card-todo-fw: var(--fw-strong);
   --card-kv-key-c: var(--text-3);
   --card-code-bg: var(--bg-sunken); --card-code-r: var(--r-sm);
-  --card-old-c: var(--text-3);
+  /* 제안 카드의 바뀐 줄 (12/1): − 바꿀 글은 분홍 칠 · 빨강 기호, + 새 글은 초록 칠 · 청록 기호. 「빨강은 오류 · 지우기에만」의 예외(지운 줄의 − 기호에만).
+     다른 토큰을 가리키는 이름이라 다크 값은 가리키는 토큰이 바꾼다 */
+  --diff-del-bg: var(--paint-pink); --diff-del-c: var(--danger); --diff-add-bg: var(--paint-green); --diff-add-c: var(--s-solved);
   --card-thread-line: var(--line-strong);
   --tc-violet: #ede7fb; --tc-blue: #e3eefb; --tc-teal: #e0f2ef; --tc-orange: #fbefe0; --tc-gray: #efefee;
   --tc-mix: 14%;

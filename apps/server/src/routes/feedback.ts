@@ -277,17 +277,6 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     ctx.feedbackSaved?.()
     return { entry }
   })
-  /**
-   * 중앙 대화가 사용자의 말로 남기기 (MCP feedback_add, 11/30 사용자 결정): 「남긴 이: 중앙 대화」는 이 길에서 서버만 적는다.
-   * 위 POST /api/feedback은 몸에 무엇이 와도 적지 않고, 글 속 같은 줄은 글로 남는다(escapeFeedbackText). 항목은 사용자 확인(확인 필요)으로 시작한다
-   */
-  app.post('/api/agent-central/feedback/add', replies(C.FeedbackAdded), async (req): Promise<C.FeedbackAdded> => {
-    if (!opts.feedbackDir) throw new WorkbenchError(404, t('피드백 폴더가 설정되지 않았음', 'No feedback folder is set'))
-    const b = parseBody(C.CentralFeedbackBody, req.body)
-    if (!b.text.trim()) throw new WorkbenchError(400, t('내용이 필요함', 'text is required'))
-    const entry = appendFeedback(opts.feedbackDir, { ...b, version: appVersion() }, new Date(), 'central')
-    scheduleAutoPublish()
-    ctx.feedbackSaved?.()
-    return { entry }
-  })
+  // 중앙 대화의 feedback_add(POST /api/agent-central/feedback/add)는 이제 여기서 쓰지 않는다 (12/1): 중앙 대화에 카드를 열고, 사용자가 카드에서 올리기를 눌러야 적힌다 (routes/agentCentral.ts)
+  ctx.feedbackVersion = appVersion
 }

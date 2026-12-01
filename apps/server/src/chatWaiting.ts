@@ -36,3 +36,16 @@ export function waitingOf(items: readonly ChatItem[], { wait, asks }: { wait?: C
   }
   return undefined
 }
+
+/**
+ * 답하지 않은 피드백 카드(12/1, agentFeedbackCard.ts)가 있는 대화의 한 줄: 종류는 있는 값 question을 쓴다.
+ * 새 종류를 만들면 옛 버전 기기의 화면이 그 머리 이름을 찾다 깨지고, 넘겨받은 목록의 합치기(routes/chatPlace.ts의 strict 읽기)가 실패한다
+ */
+export function feedbackCardWaiting(items: readonly ChatItem[]): ChatRow['waiting'] {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i]!
+    if (it.kind !== 'feedback' || it.answer) continue
+    return { kind: 'question', text: cut(oneLine(`피드백으로 올릴까요? · ${it.fb.target} · ${firstLine(it.fb.text)}`)) }
+  }
+  return undefined
+}

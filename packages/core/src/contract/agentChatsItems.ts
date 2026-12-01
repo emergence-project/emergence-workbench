@@ -120,6 +120,11 @@ export type AskSince = z.infer<typeof AskSince>
 export const MockupCard = z.object({ files: z.array(z.string()), options: z.array(z.string()), q: z.string().optional() }).strict()
 export type MockupCard = z.infer<typeof MockupCard>
 
+/** 피드백 카드의 글: 유형 · 위치 · 본문 (피드백 모드에서 남기는 것과 같은 칸). 유형은 contract/feedback.ts의 FEEDBACK_PICKABLE_KINDS와 같다 (피드백의 울타리 밖이라 여기 다시 적는다. 시험이 견준다) */
+export const FEEDBACK_CARD_KINDS = ['수정', '질문', '제안'] as const
+export const FeedbackCardText = z.object({ kind: z.enum(FEEDBACK_CARD_KINDS), target: z.string(), text: z.string() }).strict()
+export type FeedbackCardText = z.infer<typeof FeedbackCardText>
+
 export const ChatItem = z.discriminatedUnion('kind', [
   /**
    * queued = 일하는 중에 보내 다음 차례에 읽을 지시, auto = 사용자가 아니라 앱이 보낸 말: 중앙 대화를 깨운 알림 (하위 대화가 끝남 · CI 실패 · PR 합쳐짐, 11/18), 하위 대화에 보고를 한 번 다시 부탁함 (11/30). 화면은 흐린 한 줄로.
@@ -145,6 +150,13 @@ export const ChatItem = z.discriminatedUnion('kind', [
   // replaced = 더 뒤의 계획 카드가 대신해 답 없이 닫힌 계획 카드(expired와 함께, 계획 카드는 하나만 답할 수 있다, 11/30)
   // mockup이 있으면 시안 카드 (mockup_ask, 11/30 사용자 결정): 사용자만 답하고(중앙의 chat_answer는 거절), choice = 고른 안의 번호(0부터, 허락일 때), answeredAt = 답한 때, delivered = 그 답이 에이전트에게 갔음(도구의 답이나 새 말로, 꼭 한 번)
   z.object({ kind: z.literal('ask'), at: z.string(), id: z.string(), tool: z.string(), summary: z.string(), plan: z.string().optional(), mockup: MockupCard.optional(), choice: z.number().int().optional(), answeredAt: z.string().optional(), delivered: z.boolean().optional(), answer: z.enum(ASK_ANSWERS).optional(), note: z.string().optional(), mode: z.enum(CHAT_MODES).optional(), expired: z.boolean().optional(), replaced: z.literal(true).optional(), does: z.enum(CHAT_KINDS).optional(), once: z.boolean().optional(), critical: z.enum(ASK_CRITICAL).optional(), by: z.literal('central').optional(), restored: z.object({ at: z.string() }).strict().optional(), since: AskSince.optional(), sub: z.boolean().optional(), call: z.string().optional() }).strict(),
+  /**
+   * 피드백 카드 (12/1 사용자 결정 「중앙이 피드백을 올리기 전에 그 대화에서 카드로 묻기」, 서버 agentFeedbackCard.ts): 중앙 대화가 feedback_add로 남기려는 글.
+   * 허락 카드(ask)가 아니다: 차례가 끝나도 · 멈춰도 · 앱이 다시 켜져도 닫히지 않고, 사용자가 화면에서 답할 때만 닫힌다(중앙의 도구는 답하지 못한다).
+   * 답하기 전에는 목록 줄(ChatRow)에 새 값을 싣지 않고 있는 칸으로 알린다: asks = true와 waiting { kind: question } (옛 버전 기기의 화면 · 목록 합치기가 모르는 값에 깨지지 않게, 서버 agentChatsBase.ts rowOf).
+   * answer가 없으면 기다리는 중이고 피드백 파일에는 아무것도 없다. filed = 사용자가 「올리기」를 누름(key = 올라간 항목의 키, edited = 고쳐서 올림, fb는 올라간 글), dropped = 올리지 않음
+   */
+  z.object({ kind: z.literal('feedback'), at: z.string(), id: z.string(), fb: FeedbackCardText, answer: z.enum(['filed', 'dropped']).optional(), answeredAt: z.string().optional(), key: z.string().optional(), edited: z.boolean().optional() }).strict(),
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**

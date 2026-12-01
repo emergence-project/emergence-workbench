@@ -146,7 +146,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
       {head}
       <div className="page-body cn-body md-note-body">
         {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start}><NoteMarkdown text={body} options={options} asset={asset} /></NoteAsk> : <p className="muted">{empty ?? t('아직 본문이 없습니다. 수정을 눌러 적습니다.', 'No text yet. Click Edit to write.')}</p>}
-        {file && <NoteSuggestions rid={rid} file={file} body={scroller} options={options} />}
+        {file && <NoteSuggestions rid={rid} file={file} body={scroller} />}
         {footer}
       </div>
     </div>

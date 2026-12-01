@@ -42,10 +42,12 @@ export function useRuleReviews(): RuleRow[] {
 /** 알림에서 그 줄로 가기: 소개의 그 쪽을 열고, 줄을 펼쳐 화면 가운데로 */
 const FOCUS = 'rw-rule-focus'
 let wanted: string | null = null
-export function openRule(r: RuleRow) {
-  wanted = r.entry.id
-  go({ page: 'about', part: askPart(r) })
-  window.dispatchEvent(new CustomEvent(FOCUS, { detail: r.entry.id }))
+export function openRule(r: RuleRow) { openRuleEntry(r.entry) }
+/** 줄의 id · 갈래만으로 (홈 한 일 달력의 「다시 볼 것」, 12/1) */
+export function openRuleEntry(e: { id: string; kind: string }) {
+  wanted = e.id
+  go({ page: 'about', part: e.kind === 'experiment' ? 'research' : 'rules' })
+  window.dispatchEvent(new CustomEvent(FOCUS, { detail: e.id }))
 }
 
 const day = (d: string) => d.slice(5).replace('-', '/')

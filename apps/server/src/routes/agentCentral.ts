@@ -1,15 +1,34 @@
 // 중앙 대화 (11/16 "중앙 에이전트"): 화면은 중앙 상태 · 말하기, 중앙 에이전트는 앱 MCP(chat_*)로 하위 대화를 열고 · 보내고 · 닫는다
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
-import type { CentralChats } from '../agentCentral.js'
+import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
 import { parseBody, replies } from '../contract.js'
+import { t } from '../i18n.js'
+import { WorkbenchError } from '../workbench.js'
+import type { RouteContext } from './context.js'
 
-export function registerAgentCentral(app: FastifyInstance, chats: CentralChats): void {
+export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardChats, ctx: Pick<RouteContext, 'feedbackWritten' | 'feedbackSaved' | 'feedbackVersion'>): void {
   /** 중앙 대화 id와 하위 대화 (화면 · chat_list) */
   app.get('/api/agent-central', replies(C.CentralState), async (): Promise<C.CentralState> => chats.centralState())
 
   /** 에이전트 차례인 피드백 (feedback_turns) */
   app.get('/api/agent-central/feedback', replies(C.CentralFeedback), async (): Promise<C.CentralFeedback> => chats.feedbackTurns())
+
+  /**
+   * 중앙 대화가 피드백을 남기려 한다 (MCP feedback_add). 12/1 사용자 결정으로 이 길은 피드백 파일에 쓰지 않는다: 중앙 대화에 카드를 열 뿐이고,
+   * 누가 불러도(다른 대화 · 셸) 결과는 사용자에게 묻는 카드 하나다 (agentFeedbackCard.ts)
+   */
+  app.post('/api/agent-central/feedback/add', replies(C.FeedbackCardAsked), async (req): Promise<C.FeedbackCardAsked> => chats.feedbackCardAsk(parseBody(C.FeedbackCardAskBody, req.body)))
+  /**
+   * 사용자가 피드백 카드에 답한다 (대화 화면의 카드만 부른다). 「올리기」면 이때 처음 피드백 파일에 적힌다.
+   * MCP 입구가 붙이는 x-rw-agent가 있으면 화면이 아니다 (피드백 화면의 확인 PUT /api/feedback/review와 같은 판단): 에이전트의 도구가 사용자 대신 올리지 못한다
+   */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/feedback-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('피드백 카드는 사용자가 그 대화의 카드에서 직접 답합니다. 에이전트 도구로는 답하지 못합니다', 'Only the user answers a feedback card, on the card in that conversation. An agent tool cannot answer it'))
+    const { chat, card } = chats.feedbackCardAnswer(req.params.id, parseBody(C.FeedbackCardAnswerBody, req.body), ctx.feedbackVersion?.())
+    if (card.answer === 'filed') { ctx.feedbackWritten?.(); ctx.feedbackSaved?.() }
+    return { chat }
+  })
 
   /** 중앙 메모 (설정 › 에이전트, memo_write): 사용자가 정한 오래 갈 사실 */
   app.get('/api/agent-central/memo', replies(C.CentralMemo), async (): Promise<C.CentralMemo> => chats.memo())

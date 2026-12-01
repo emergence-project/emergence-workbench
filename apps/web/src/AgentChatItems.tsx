@@ -27,6 +27,7 @@ import { ChatBasic } from './AgentChatInfo'
 import { errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions } from './AgentChatParts'
 import { ListArea } from './ListArea'
 import { CardActions, CardLabel, CardTurn, cardClass } from './Card'
+import { FeedbackCard, FeedbackCardSpot, feedbackCardPending } from './AgentFeedbackCard'
 
 // ---------- 대화 줄들 ----------
 // 생각 · 도구 묶음은 대화에 「과정 n」 한 줄로 접어 두고, 누르면 그 자리에서 펼친다 (WorkLog.tsx, 11/20)
@@ -40,7 +41,7 @@ interface Choice { label: string; ui: string; run(): void }
  * 어디서나 위아래 번호 목록이다(12/1 「카드 통일」: 넓어도 나란한 단추로 두지 않는다). 칸마다 깔린 바탕은 없고, 가리키거나 키보드로 고른 줄에만 바탕.
  * 마지막 답(아니요, …)은 그 자리에 할 말 칸을 연다
  */
-function Choices({ choices, say, busy }: { choices: Choice[]; say?: { label: string; placeholder: string; send(note: string): void }; busy: boolean }) {
+export function Choices({ choices, say, busy }: { choices: Choice[]; say?: { label: string; placeholder: string; send(note: string): void }; busy: boolean }) {
   const [saying, setSaying] = useState(false)
   const [note, setNote] = useState('')
   const first = useRef<HTMLButtonElement>(null)
@@ -132,7 +133,7 @@ interface CardProps { chat: Chat; it: Ask; onError(m: string): void; dock?: bool
  * 허락 · 계획 · 시안 카드의 틀 (12/1 「카드 통일」 가-2a, Card.tsx의 카드 틀): 상단줄 [차례 점][이름][하는 일 태그][도구] … 끝 자리, 본문줄 회색 상자와 번호 목록.
  * 대화 줄에서는 li, 입력란 위에서는 div라 Card(article) 대신 같은 클래스를 입힌다. 기다릴 때도 테두리는 무채색이고 차례는 점만, 답한 뒤에는 접힌 한 줄(is-line)
  */
-function AskFrame({ dock, kind, done, ui, className, top, children }: { dock?: boolean; kind: 'permit' | 'plan'; done: boolean; ui: string; className: string; top: ReactNode; children?: ReactNode }) {
+export function AskFrame({ dock, kind, done, ui, className, top, children }: { dock?: boolean; kind: 'permit' | 'plan'; done: boolean; ui: string; className: string; top: ReactNode; children?: ReactNode }) {
   const Tag = dock ? 'div' : 'li'
   return (
     <Tag className={cardClass({ line: done, float: dock, className: `ac-card ${className}${done ? ' done' : ' wait'}` })} data-kind={kind} data-ui={ui}>
@@ -347,6 +348,8 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'text': return <li className={`ac-text${it.sub ? ' sub' : ''}`} data-ui="에이전트 글" title={when}>{who && <HostWho votes={who} />}{it.sub && <span className="muted ac-hint">{t('하위 에이전트', 'Subagent')}</span>}<MemoText text={it.text} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></li>
     // 답할 카드는 입력란 위(AgentAskDock.tsx)에서 답하고, 이 자리에는 한 줄만 (11/30 시안 2절 안 A)
     case 'ask': return docked && askPending(it) ? <AskSpot it={it} /> : it.mockup ? <MockupCard chat={chat} it={it} onError={onError} /> : it.plan !== undefined ? <PlanCard chat={chat} it={it} onError={onError} /> : <AskCard chat={chat} it={it} onError={onError} />
+    // 피드백 카드 (12/1): 답하기 전에는 입력란 위에서 답하고 이 자리에는 한 줄, 답한 뒤에는 접힌 한 줄
+    case 'feedback': return docked && feedbackCardPending(it) ? <FeedbackCardSpot it={it} /> : <FeedbackCard chat={chat} it={it} onError={onError} />
     case 'todos': return null
     case 'edit': return <EditLine chat={chat} it={it} onChanges={onChanges} />
     case 'blocked': return <li className="ac-note" data-ui="막은 일"><span className="ac-tool mono">{it.tool}</span><span>{t('막음', 'Blocked')} · {it.reason}</span></li>

@@ -34,6 +34,11 @@ export function relayed(v: unknown): WorkbenchEvent | null {
 }
 /** 넘길 때 함께 보내는 머리 */
 const PASS_HEADERS = ['content-type', 'x-rw-lang', 'accept']
+/**
+ * 사용자가 화면에서 눌러야만 하는 길 (피드백 카드에 답하기, 12/1 routes/agentCentral.ts): 그 라우트는 MCP 입구의 표시(x-rw-agent)가 붙은 요청을 거절한다.
+ * 넘길 때는 그 표시가 떨어지므로(PASS_HEADERS) 서버는 화면의 요청으로 본다: 표시가 붙어 온 요청은 넘기지 않고 여기서 거절한다
+ */
+const SCREEN_ONLY = /^\/api\/agent-chats\/[^/]+\/feedback-card$/
 
 export const isChatPath = (url: string): boolean => {
   const p = url.split('?')[0] ?? ''
@@ -108,6 +113,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
 
   app.addHook('preHandler', async (req: FastifyRequest, reply: FastifyReply) => {
     if (!isChatPath(req.url)) return
+    if (req.headers['x-rw-agent'] !== undefined && SCREEN_ONLY.test(req.url.split('?')[0] ?? '')) return reply.status(403).send({ error: t('피드백 카드는 사용자가 그 대화의 카드에서 직접 답합니다. 에이전트 도구로는 답하지 못합니다', 'Only the user answers a feedback card, on the card in that conversation. An agent tool cannot answer it') })
     // 서버에 온 요청(다른 컴퓨터가 넘긴 것)은 다시 넘기지 않는다
     if (req.headers[DEVICE_KEY_HEADER] !== undefined) return
     const cfg = remote()
