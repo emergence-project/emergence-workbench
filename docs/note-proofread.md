@@ -32,7 +32,7 @@ A request about one sentence or one paragraph comes as a record the user left at
 - Project note: `edit_note`. Concept note: `edit_concept`. baseHash is the hash from reading.
 - One edit (one entry of `edits`) per paragraph, each with a one-line `reason` (such as "subject and verb do not agree") so the user rarely needs to ask. Put "Note proofreading" as the one-line `summary`.
 - Copy into `old` exactly the part you change and leave every other character alone.
-- The app does not write paragraphs the user wrote: it keeps your edit as a suggestion under that paragraph (the tool's answer says how many). Paragraphs an agent wrote change at once and go to the edit review. Leave both as they are: do not send them again or change the text another way.
+- The app does not write paragraphs the user wrote: it keeps your edit as a suggestion (shown in the note as a highlight and a tag on that paragraph) (the tool's answer says how many). Paragraphs an agent wrote change at once and go to the edit review. Leave both as they are: do not send them again or change the text another way.
 
 **Things to judge** (items 2, 3 and 4, and those of item 5 where you cannot tell which form is right) are not changed; leave a question record.
 

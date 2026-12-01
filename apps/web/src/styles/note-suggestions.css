@@ -1,18 +1,24 @@
-/* 내 문단에 대한 에이전트 제안 (11/16 시안 N7ik 2절 ②, NoteSuggestions.tsx): 그 문단 바로 아래 카드, 겹쳐 칠하기는 이력 보기의 nh-ins · nh-del */
-.ns-host { margin: var(--sp-2) 0 var(--sp-4); }
-.ns-card { border: 1px solid var(--line); border-left: 3px solid var(--s-progress); border-radius: var(--r-sm); padding: var(--sp-2) var(--sp-3); background: var(--bg-side); font-size: var(--fs-sm); }
-.ae-sec .ns-card + .ns-card { margin-top: var(--sp-3); }
-.ns-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
-.ns-head .sp { flex: 1; }
-.ns-head .ag-logo { width: 14px; height: 14px; }
-.ns-tag { font-size: var(--fs-xs); color: var(--text-3); }
-.ns-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ns-reason { margin: var(--sp-1) 0 0; color: var(--text-2); }
-.ns-text { margin-top: var(--sp-2); font-size: var(--fs-md); }
-.ns-text > :first-child { margin-top: 0; }
-.ns-text > :last-child { margin-bottom: 0; }
-/* 새로 쓴 제안 (12/1): 바꿀 글 전체를 줄 그어 위에, 새 글은 그 아래에 그대로. 색 · 줄은 이력 보기의 지운 글(.nh-del)과 같다 */
-.ns-old { color: var(--text-3); text-decoration: line-through; }
-.ns-old .katex { opacity: .8; }
-.ns-old + .ns-text { margin-top: var(--sp-1); }
-.ns-none { margin: var(--sp-1) 0 0; }
+/* 내 문단에 대한 에이전트 제안 (NoteSuggestions.tsx · SuggestionReview.tsx, 12/1 「카드 통일」 › 제안: 본문에는 하이라이트, 자세히는 수정 검토 칸의 판단 카드).
+ * 본문: 고칠 문단의 칠(.ns-hl, 글 줄을 따라) + 그 뒤 「제안 n」 태그(.tag.ns-tag). 목록 · 인용 · 코드처럼 글 줄이 아닌 덩어리는 덩어리째 칠하고(.ns-hl-block) 태그를 아래 줄에.
+ * 카드는 카드 틀(.kcard, parts/card.css)이고 여기에는 제안만의 자리만 둔다 */
+.ns-hl { background: var(--hl-bg); border-radius: var(--r-xs); padding: 1px 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; cursor: pointer; }
+.ns-hl-block { background: var(--hl-bg); border-radius: var(--r-xs); cursor: pointer; }
+/* 오른쪽 칸에서 보고 있는 제안: 칠 아래에 줄 (여러 줄 문단은 테두리가 줄마다 어긋나서 밑줄로) */
+.ns-hl.on, .ns-hl-block.on { box-shadow: inset 0 -2px 0 var(--text-2); }
+.ns-host { display: inline; }
+.ns-host.is-line { display: block; margin: var(--sp-1) 0 var(--sp-3); }
+/* 태그의 글은 data-label로 그린다: 본문의 글에 섞이지 않는다(기록 하이라이트의 자리 찾기 · 글 고르기) */
+.ns-tag { margin: 0 0 0 var(--sp-1); font-family: inherit; line-height: 1.5; vertical-align: middle; white-space: nowrap; cursor: pointer; user-select: none; }
+.ns-host.is-line > .ns-tag { margin-left: 0; }
+.ns-tag::after { content: attr(data-label); }
+.ns-tag:hover, .ns-tag.on { border-color: var(--line-strong); color: var(--text); }
+.ns-tag:focus-visible { outline: 2px solid var(--focus-line); outline-offset: 1px; }
+/* 오른쪽 사이드바의 「수정 검토」 보기: 판단 카드를 차례대로 */
+.ns-pane { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); }
+.ns-pane > .ns-card { flex: none; }
+.rs-name-t > .tag { margin: 0 0 0 var(--sp-1); vertical-align: middle; }
+/* 하단줄의 이유: 길면 줄을 바꾼다 (쓴 이 · 시각은 한 줄) */
+.kcard-bot > .ns-why { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.ns-none { margin: 0; font-size: var(--fs-sm); }
+.ns-opinion { margin-top: var(--sp-2); }
+.ns-sent { margin: var(--sp-1) 0 0; }

@@ -15,7 +15,7 @@ import { clearAgentEdits, seedAgentEdits, seedEditTalk } from './agent-edits.mjs
 import { seedChanges, seedNoteHistory } from './changes.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
-const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
+const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion', 'knowledge-suggestion-pane', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
 const conceptSuggestions = (lang) => JSON.parse(fs.readFileSync(new URL(`../../fixtures/${lang === 'en' ? 'en/' : ''}knowledge/agent-suggestions.json`, import.meta.url), 'utf8'))
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
