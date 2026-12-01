@@ -41,6 +41,10 @@ import { appVersionOf } from './appVersion.js'
 import { withVersionHead } from '../agentVersionHead.js'
 import { startRoot } from '../workFolder.js'
 import type { RouteContext } from './context.js'
+import type { SendBody } from '../agentChatsBase.js'
+
+/** 화면의 입력란에서 사용자가 직접 보낸 말 (다시 시작 기다림에 줄 서지 않는다, agentChatsBase.ts holdsBack) */
+const typedBody = (m: C.ChatMessageBody): SendBody => ({ ...m, typed: true })
 
 /** 동시에 도는 대화 수: 예제 · 시험 (맥에서는 컴퓨터 크기와 남은 메모리로, appMemory.ts의 chatCap · chatRoom, 11/19) */
 export const CHAT_LIMIT = 3
@@ -136,8 +140,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     // Codex 검토 (11/9): 묻기와 같은 codex exec, 읽기 전용. 예제 · 시험은 실행기의 것
     ...(runner ? runner.review && { review: runner.review } : { review: (o: OneShot) => codexAsk(registry.configDir, o.cwd, o.prompt, undefined, o) }),
     ...(inApp && { inApp }),
-    // 다시 시작을 기다리는 동안 새 차례는 줄을 선다 (routes/settings.ts가 기다림을 시작 · 끝낸다)
-    holding: () => !!ctx.restartHold?.queues(),
+    // 다시 시작을 기다리는 동안 저절로 여는 새 차례는 줄을 선다 (routes/settings.ts가 기다림을 시작 · 끝낸다). 다시 시작을 건 뒤에는 모두
+    holding: () => (!ctx.restartHold?.queues() ? false : ctx.restartHold.called ? 'closing' : true),
     recordAnswer: (rid, rec, text, edits) => {
       const changed = edits.length ? [t('고친 곳 (아래 「고친 곳 검토」에서 승인. 내가 쓴 문단은 제안으로 남아, 받아야 노트에 씁니다):', 'Changed (approve under "Review changes" below; paragraphs you wrote stay as suggestions until you take them):'), ...edits.map((e) => `- ${e.file} +${e.added} −${e.removed}`)].join('\n') : ''
       agentAnswer(ctx.recordsRoot(rid), rec.target, rec.id, 'claude', [text, changed].filter(Boolean).join('\n\n'))
@@ -217,7 +221,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     const b = parseBody(C.NewChatBody, req.body)
     // 고른 계정이 이 컴퓨터(대화가 도는 곳)에 없으면 조용히 바꾸지 않고 알린다 (12/1)
     if (!chats.hasAccount(b.agent ?? 'claude-code', b.account)) throw new WorkbenchError(404, t(`고른 계정이 ${HERE.ko}에 없습니다. 계정 목록을 다시 열어 고르세요.`, `The picked account is not on ${HERE.en}. Reopen the account list and pick again.`))
-    return { chat: chats.create(b) }
+    return { chat: chats.create(b, { typed: true }) }
   })
 
   app.get<{ Params: { id: string } }>('/api/agent-chats/:id', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.getAny(req.params.id) }))
@@ -229,7 +233,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   /** 검토 (11/9 Codex, 11/23 여럿 동시): 고른 에이전트마다 읽기만 하며 고친 곳을 따로 보고 카드를 하나씩 붙인다 */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/review', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.review(req.params.id, false, parseBody(C.ReviewBody, req.body ?? {}).by) }))
 
-  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/messages', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.send(req.params.id, parseBody(C.ChatMessageBody, req.body)) }))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/messages', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.send(req.params.id, typedBody(parseBody(C.ChatMessageBody, req.body))) }))
 
   /** 모드 · 모델 · 생각 깊이 (다음 차례부터) */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/settings', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.settings(req.params.id, parseBody(C.ChatSettings, req.body)) }))
@@ -252,7 +256,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/rewind', replies(C.Rewound), async (req): Promise<C.Rewound> => chats.rewind(req.params.id, parseBody(C.RewindBody, req.body).point))
 
   /** 오류 · 멈춤 · 앱 재시작 뒤 이어 하기 */
-  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/resume', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.resume(req.params.id) }))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/resume', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.resume(req.params.id, true) }))
 
   /** 제목 바꾸기 */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/title', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.rename(req.params.id, parseBody(C.TitleBody, req.body).title) }))

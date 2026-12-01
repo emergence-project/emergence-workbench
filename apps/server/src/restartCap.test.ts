@@ -65,10 +65,22 @@ function runnerOf(seen: string[], gate: Promise<void>): AgentRunner {
 }
 type App = ReturnType<typeof buildApp>
 const chatOf = async (a: App, id: string) => (await a.inject({ method: 'GET', url: `/api/agent-chats/${id}` })).json().chat
+/** 사용자가 입력란에서 연 대화 (다시 시작 기다림에 줄 서지 않는다, 12/1) */
 const newChat = async (a: App, text: string, more: Record<string, unknown> = {}) => { const r = await a.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: '_app', text, ...more } }); expect(r.statusCode, r.body).toBe(200); return r.json().chat.id as string }
+/** 중앙이 쉬는 중이 되도록 연다 (기다림을 걸기 전에) */
+const openCentral = async (a: App) => {
+  const r = await a.inject({ method: 'POST', url: '/api/agent-central/messages', payload: { text: '중앙 시작' } })
+  expect(r.statusCode, r.body).toBe(200)
+  const id = r.json().chat.id as string
+  await vi.waitFor(async () => expect((await chatOf(a, id)).state).toBe('idle'))
+  return id
+}
+/** 앱이 저절로 여는 차례: 중앙이 연 하위 대화 (기다리는 동안 줄을 선다). 중앙은 openCentral로 먼저 연다 */
+const autoChat = async (a: App, text: string) => { const r = await a.inject({ method: 'POST', url: '/api/agent-central/open', payload: { role: 'app', title: text, task: text } }); expect(r.statusCode, r.body).toBe(200); return r.json().kid.id as string }
 
 describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
-  it('기다리는 동안 새 대화와 쉬던 대화에 보낸 지시는 줄을 서고, 20분이 지나면 도는 차례를 더 기다리지 않고 다시 시작한다. 다시 켜진 뒤 줄 선 지시가 그대로 시작한다', async () => {
+  // 12/1 피드백 「중앙 대화가 막힌다」: 전에는 사용자가 보낸 말과 중앙도 줄을 서서, PR이 잇달아 합쳐진 날 중앙이 내내 막혔다
+  it('기다리는 동안 앱이 저절로 여는 차례는 줄을 서고, 사용자가 입력란에서 보낸 말과 중앙은 바로 시작한다. 20분이 지나면 도는 차례를 더 기다리지 않고 다시 시작하고, 다시 켜진 뒤 줄 선 지시가 그대로 시작한다', async () => {
     const repo = preparedRepo()
     const calls: string[] = [], seen: string[] = []
     let release!: () => void
@@ -79,6 +91,7 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
     // 쉬는 대화 하나(에이전트는 열려 있다)와 오래 도는 대화 하나
     const idle = await newChat(app, '먼저 끝나는 일')
     await vi.waitFor(async () => expect((await chatOf(app, idle)).state).toBe('idle'))
+    const central = await openCentral(app)
     const long = await newChat(app, '오래 걸리는 일')
     await vi.waitFor(async () => expect((await chatOf(app, long)).state).toBe('running'))
 
@@ -90,14 +103,18 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
     const now = Date.now()
     expect(Date.parse(status.waitingUntil) - now).toBeLessThanOrEqual(RESTART_HOLD_MS)
 
-    // 기다리는 동안: 새 대화도, 쉬던 대화에 보낸 지시도 시작하지 않고 줄을 선다
+    // 기다리는 동안: 앱이 저절로 여는 차례(중앙이 연 하위 대화)는 시작하지 않고 줄을 선다
+    const auto = await autoChat(app, '기다리는 중에 중앙이 연 대화')
+    expect((await chatOf(app, auto)).state).toBe('queued')
+    // 사용자가 입력란에서 연 새 대화 · 쉬던 대화에 보낸 지시 · 중앙에게 한 말은 바로 시작한다
     const fresh = await newChat(app, '기다리는 중에 연 대화')
-    expect((await chatOf(app, fresh)).state).toBe('queued')
+    expect((await chatOf(app, fresh)).state).not.toBe('queued')
     expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${idle}/messages`, payload: { text: '쉬던 대화에 보낸 글' } })).statusCode).toBe(200)
-    await vi.waitFor(async () => expect((await chatOf(app, idle)).state).toBe('queued'))
     expect((await app.inject({ method: 'POST', url: '/api/agent-central/messages', payload: { text: '중앙에게 한 말' } })).statusCode).toBe(200)
-    expect(seen.some((p) => p.includes('기다리는 중에 연 대화') || p.includes('쉬던 대화에 보낸 글') || p.includes('중앙에게 한 말'))).toBe(false)
-    // 줄 선 대화는 다시 시작이 기다리는 대화로 세지 않는다
+    await vi.waitFor(() => { for (const text of ['기다리는 중에 연 대화', '쉬던 대화에 보낸 글', '중앙에게 한 말']) expect(seen.some((p) => p.includes(text)), text).toBe(true) })
+    for (const id of [fresh, idle, central]) await vi.waitFor(async () => expect((await chatOf(app, id)).state).toBe('idle'))
+    expect((await chatOf(app, auto)).state).toBe('queued')
+    // 줄 선 대화는 다시 시작이 기다리는 대화로 세지 않는다. 바로 시작한 차례는 끝났다
     expect((await app.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingAgents).toBe(1)
 
     // 상한 전: 도는 차례가 있어 다시 시작하지 않는다
@@ -116,8 +133,8 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
     const again: string[] = []
     const app2 = buildApp({ ...opts(), agentRunner: runnerOf(again, Promise.resolve()) })
     try {
-      await vi.waitFor(() => {
-        for (const text of ['기다리는 중에 연 대화', '쉬던 대화에 보낸 글', '중앙에게 한 말']) expect(again.some((p) => p.includes(text)), text).toBe(true)
+      await vi.waitFor(async () => {
+        expect((await chatOf(app2, auto)).state, '줄 선 차례').toBe('idle')
         expect(again.some((p) => p.includes('오래 걸리는 일')), '돌던 대화 이어 가기').toBe(true)
       }, { timeout: 15_000, interval: 200 })
     } finally { await app2.close() }
@@ -131,11 +148,12 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
     // 서비스로 돌지 않아 다시 시작하지 못하는 앱
     const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls, false) }, agentApp: sampleAppWork(path.join(tmp, 'wt')), agentRunner: runnerOf(seen, gate) })
     try {
+      await openCentral(app)
       const long = await newChat(app, '오래 걸리는 일')
       await vi.waitFor(async () => expect((await chatOf(app, long)).state).toBe('running'))
       vi.useFakeTimers({ toFake: ['setInterval'] })
       expect((await app.inject({ method: 'POST', url: '/api/app/restart' })).statusCode).toBe(409)
-      const fresh = await newChat(app, '기다리는 중에 연 대화')
+      const fresh = await autoChat(app, '기다리는 중에 연 대화')
       expect((await chatOf(app, fresh)).state).toBe('queued')
       release()
       await vi.waitFor(async () => expect((await chatOf(app, long)).state).toBe('idle'))
@@ -173,11 +191,12 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
     const gate = new Promise<void>((r) => { release = r })
     const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, agentApp: sampleAppWork(path.join(tmp, 'wt')), agentRunner: runnerOf(seen, gate) })
     try {
+      await openCentral(app)
       const long = await newChat(app, '오래 걸리는 일')
       await vi.waitFor(async () => expect((await chatOf(app, long)).state).toBe('running'))
       vi.useFakeTimers({ toFake: ['setInterval'] })
       expect((await app.inject({ method: 'POST', url: '/api/app/restart' })).statusCode).toBe(409)
-      const queued = await newChat(app, '기다리는 중에 연 대화')
+      const queued = await autoChat(app, '기다리는 중에 연 대화')
       expect((await chatOf(app, queued)).state).toBe('queued')
       repo.more()
       await vi.advanceTimersByTimeAsync(10_000)
@@ -258,17 +277,52 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
     const calls: string[] = [], seen: string[] = []
     const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, agentApp: sampleAppWork(path.join(tmp, 'wt')), agentRunner: runnerOf(seen, Promise.resolve()), restartGraceMs: 400 })
     try {
+      const central = await openCentral(app)
+      const before = seen.length
       // 「지금 다시 시작」: 서비스가 이 프로세스를 끝내기까지 1초쯤 걸린다 (시험의 대역은 끝내지 않는다)
       expect((await app.inject({ method: 'POST', url: '/api/app/restart', payload: { force: true } })).json()).toEqual({ restarting: true })
       expect(calls).toEqual(['restart'])
+      // 이 틈에는 사용자가 입력란에서 연 대화도, 중앙에게 한 말도 줄을 선다 (곧 끊길 차례다)
       const gap = await newChat(app, '그 틈에 연 대화')
       expect((await chatOf(app, gap)).state).toBe('queued')
-      expect(seen).toEqual([])
+      expect((await app.inject({ method: 'POST', url: '/api/agent-central/messages', payload: { text: '그 틈에 중앙에게 한 말' } })).statusCode).toBe(200)
+      await vi.waitFor(async () => expect((await chatOf(app, central)).state).toBe('queued'))
+      expect(seen.length).toBe(before)
       // 한참 뒤에도 살아 있다: 다시 시작이 되지 않은 것이라 줄을 푼다
-      await vi.waitFor(() => expect(seen.some((p) => p.includes('그 틈에 연 대화'))).toBe(true), { timeout: 5_000 })
+      await vi.waitFor(() => { for (const text of ['그 틈에 연 대화', '그 틈에 중앙에게 한 말']) expect(seen.some((p) => p.includes(text)), text).toBe(true) }, { timeout: 5_000 })
       await vi.waitFor(async () => expect((await chatOf(app, gap)).state).toBe('idle'))
     } finally { await app.close() }
   }, 20_000)
+
+  // 12/1 피드백 「중앙 대화가 막힌다」: 줄 선 대화에 사용자가 직접 말하면 그 말까지 줄에 묶여 보낸 말이 가지 않는 것처럼 보였다
+  it('기다리는 동안 줄 선 대화에 사용자가 입력란에서 보내면 줄 선 차례와 그 말을 함께 바로 시작한다', async () => {
+    const repo = preparedRepo()
+    const calls: string[] = [], seen: string[] = []
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, agentApp: sampleAppWork(path.join(tmp, 'wt')), agentRunner: runnerOf(seen, gate) })
+    try {
+      await openCentral(app)
+      const long = await newChat(app, '오래 걸리는 일')
+      await vi.waitFor(async () => expect((await chatOf(app, long)).state).toBe('running'))
+      vi.useFakeTimers({ toFake: ['setInterval'] })
+      expect((await app.inject({ method: 'POST', url: '/api/app/restart' })).statusCode).toBe(409)
+      const kid = await autoChat(app, '중앙이 맡긴 일')
+      expect((await chatOf(app, kid)).state).toBe('queued')
+      const sent = await app.inject({ method: 'POST', url: `/api/agent-chats/${kid}/messages`, payload: { text: '내가 덧붙인 말' } })
+      expect(sent.statusCode, sent.body).toBe(200)
+      // 보내자마자 줄에서 나와 줄 선 차례와 그 말이 한 차례로 넘어간다
+      expect(sent.json().chat.state).toBe('running')
+      await vi.waitFor(() => expect(seen.some((p) => p.includes('중앙이 맡긴 일') && p.includes('내가 덧붙인 말'))).toBe(true))
+      // 보낸 말은 사라지지 않고 「기다리는 지시」로 남지 않는다 (그 뒤 앱이 저절로 보낸 말 · 보고 부탁은 다시 줄을 설 수 있다)
+      const items = (await chatOf(app, kid)).items as { kind: string; text?: string; queued?: boolean }[]
+      const mine = items.filter((it) => it.kind === 'user' && it.text === '내가 덧붙인 말')
+      expect(mine).toHaveLength(1)
+      expect(mine[0]!.queued).toBeUndefined()
+      expect(calls).toEqual([])
+      release()
+    } finally { vi.useRealTimers(); await app.close() }
+  }, 30_000)
 
   // 11/29 검토: 차례가 도는 중이면서 뒤에서 계산도 도는 대화가 차례로만 세어져 상한 뒤 끊겼다
   it('뒤에서 계산이 도는 대화는 차례가 돌든 아니든 상한 뒤에도 기다린다. 상한이 지나 계산만 기다리는 동안에는 새 차례를 줄 세우지 않는다', async () => {
@@ -278,12 +332,13 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
     const gate = new Promise<void>((r) => { release = r })
     const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, agentApp: sampleAppWork(path.join(tmp, 'wt')), agentRunner: runnerOf(seen, gate) })
     try {
+      await openCentral(app)
       const calc = await newChat(app, '오래 걸리는 계산')
       await vi.waitFor(async () => expect((await chatOf(app, calc)).tasks).toBe(1))
       expect((await chatOf(app, calc)).state).toBe('running')
       vi.useFakeTimers({ toFake: ['setInterval'] })
       expect((await app.inject({ method: 'POST', url: '/api/app/restart' })).statusCode).toBe(409)
-      const waited = await newChat(app, '상한 전에 연 대화')
+      const waited = await autoChat(app, '상한 전에 연 대화')
       expect((await chatOf(app, waited)).state).toBe('queued')
       const now = Date.now()
       vi.spyOn(Date, 'now').mockReturnValue(now + RESTART_HOLD_MS + 1000)
@@ -293,7 +348,7 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
       expect((await app.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingAgents).toBe(1)
       // 줄 섰던 대화가 시작하고, 새 대화도 줄을 서지 않는다
       await vi.waitFor(() => expect(seen.some((p) => p.includes('상한 전에 연 대화'))).toBe(true))
-      const late = await newChat(app, '상한 뒤에 연 대화')
+      const late = await autoChat(app, '상한 뒤에 연 대화')
       expect((await chatOf(app, late)).state).not.toBe('queued')
       // 계산이 끝나면 다시 시작한다
       release()
@@ -319,12 +374,13 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
     try {
       const card = (await chatOf(app, asking)).items.find((it: { kind: string; answer?: string }) => it.kind === 'ask' && !it.answer)
       expect(card, '남은 카드').toBeTruthy()
+      await openCentral(app)
       const long = await newChat(app, '오래 걸리는 일')
       await vi.waitFor(async () => expect((await chatOf(app, long)).state).toBe('running'))
       vi.useFakeTimers({ toFake: ['setInterval'] })
       expect((await app.inject({ method: 'POST', url: '/api/app/restart' })).statusCode).toBe(409)
       // 줄 선 대화를 멈춘다
-      const dropped = await newChat(app, '멈출 대화')
+      const dropped = await autoChat(app, '멈출 대화')
       expect((await chatOf(app, dropped)).state).toBe('queued')
       expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${dropped}/stop`, payload: {} })).json().chat.state).toBe('stopped')
       // 남은 카드에 답한다: 이어 가는 차례는 줄을 서고, 답은 카드에 남는다

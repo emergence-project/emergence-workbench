@@ -247,7 +247,8 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
    * - 차례가 도는 대화는 기다리되 기다리기 시작한 때부터 20분까지만 (restartHold.ts. 그 뒤엔 다시 켜고 같은 세션으로 이어 간다, agentChats.ts resumeRestarted)
    * - 뒤에서 명령(수치 계산 등)이 도는 대화는 한도 없이 기다린다 (다시 켜면 그 계산이 에이전트와 함께 끝나 결과를 잃는다)
    * - 허락 · 계획 카드를 기다리는 대화는 세지 않는다 (다시 켜도 카드가 남는다. 11/20 "미루자"를 바꿈)
-   * 기다리는 동안 새 차례는 시작하지 않고 줄을 선다 (routes/agentChats.ts의 holding): 도는 차례가 줄기만 해야 기다림이 끝난다
+   * 기다리는 동안 앱이 저절로 여는 새 차례는 시작하지 않고 줄을 선다 (routes/agentChats.ts의 holding): 도는 차례가 줄어야 기다림이 끝난다.
+   * 중앙과 사용자가 입력란에서 보낸 말은 줄 서지 않는다 (12/1, agentChatsBase.ts holdsBack): 그 차례도 세지만 상한이 있어 다시 시작이 끝없이 밀리지 않는다
    */
   const hold = (ctx.restartHold ??= new RestartHold())
   function agentsWorking(): number {

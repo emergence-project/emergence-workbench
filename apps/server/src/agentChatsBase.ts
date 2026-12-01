@@ -31,7 +31,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 늘 허락한 것: 판정 열쇠와 보일 이름 */
   alwaysKeys?: { key: string; label: string }[]
   /** 일하는 중에 받은 지시 (다음 차례에 함께 읽는다) */
-  pending?: { prompt: string; images?: ImageIn[] }[]
+  pending?: { prompt: string; images?: ImageIn[]; typed?: true }[]
   /** 이번 차례의 계획을 승인했는지 */
   planOk?: boolean
   archived?: boolean
@@ -161,10 +161,10 @@ export interface AgentChatsDeps {
   /** 합친 커밋이 지금 도는 앱에 들어 있는가 (모르면 undefined) */
   inApp?: (sha: string) => Promise<boolean | undefined>
   /**
-   * 새 버전이 준비돼 다시 시작을 기다리는 중인가 (restartHold.ts, 11/29 결정 12). 이 동안 새 차례는 시작하지 않고 줄을 세운다
-   * (중앙 · 급한 대화도): 도는 차례가 늘지 않아야 기다림이 끝난다. 줄 선 차례는 파일에 남아 다시 켜진 뒤 시작한다
+   * 새 버전이 준비돼 다시 시작을 기다리는 중인가 (restartHold.ts, 11/29 결정 12. closing = 다시 시작을 건 뒤). 이 동안 새 차례는 시작하지 않고
+   * 줄을 세운다(줄 서지 않는 차례는 holdsBack): 도는 차례가 늘지 않아야 기다림이 끝난다. 줄 선 차례는 파일에 남아 다시 켜진 뒤 시작한다
    */
-  holding?: () => boolean
+  holding?: () => boolean | 'closing'
   /** 기록 대화의 차례가 잘 끝나면 마지막 답 글과 이번 차례에 고친 곳을 그 기록에 적는다 (routes/comments.ts) */
   recordAnswer?: (rid: string, record: { target: string; id: string }, text: string, edits: { file: string; added: number; removed: number }[]) => void
   /** 다른 에이전트의 검토 (11/9): 읽기만 하는 Codex에게 묻는다 (codexCli.ts의 codexAsk). 없으면 검토를 쓸 수 없다 */
@@ -180,7 +180,7 @@ export abstract class AgentChatsBase {
   protected readonly aborts = new Map<string, AbortController>()
   protected readonly asks = new Map<string, (a: Answer) => void>()
   /** 줄 선 대화의 지시 (순서대로) */
-  protected readonly queue: { id: string; prompt: string; images?: ImageIn[] }[] = []
+  protected readonly queue: { id: string; prompt: string; images?: ImageIn[]; typed?: true }[] = []
   /** 열어 둔 에이전트 */
   protected readonly sessions = new Map<string, Session>()
   protected readonly draftTimers = new Map<string, NodeJS.Timeout>()
@@ -432,20 +432,25 @@ export abstract class AgentChatsBase {
   /** 차례를 시작한 때 (막 시작한 대화는 메모리를 덜 쓴 것으로 보고 appMemory.ts의 PER_CHAT_GB를 미리 뺀다) */
   protected readonly startedAt = new Map<string, number>()
 
-  /** 하나 더 시작해도 되는가: 상한(limit) 안에서 남은 메모리(room) */
-  protected canStart(): boolean {
-    if (this.deps.holding?.()) return false
+  /** 다시 시작 기다림에 줄 세우나 (12/1 「중앙 대화가 막힌다」): 중앙 · 급한 대화와 사용자가 입력란에서 보낸 말(typed)은 기다리는 동안에도 바로 시작한다.
+   * 그 차례도 다시 시작이 기다리지만 기다림은 처음부터 20분까지다(restartHold.ts). 다시 시작을 건 뒤(closing)에는 모두 줄 선다 (곧 끊길 차례) */
+  protected holdsBack(c: Stored, typed = false): boolean { const h = this.deps.holding?.(); return !!h && (h === 'closing' || !(typed || this.unlimited(c))) }
+
+  /** 하나 더 시작해도 되는가: 상한(limit) 안에서 남은 메모리(room). hold = 다시 시작을 기다리는 동안에는 아니다 */
+  protected canStart(hold = true): boolean {
+    if (hold && this.deps.holding?.()) return false
     const live = this.counted()
     return live.length < this.deps.limit && (!this.deps.room || this.deps.room(live.length, live.filter((c) => Date.now() - (this.startedAt.get(c.id) ?? 0) < FRESH_MS).length))
   }
 
   /** 줄 선 대화를 자리가 나는 만큼 시작한다 (메모리가 풀리면 routes/agentChats.ts가 몇 초마다 부른다). 시작한 수 */
   drain(): number {
-    let n = 0
-    // 다시 시작을 기다리느라 줄 선 중앙 · 급한 대화는 자리와 상관없이 시작한다 (평소에는 줄을 서지 않는 대화다)
-    if (!this.deps.holding?.()) for (const q of this.queue.filter((x) => { const c = this.chats.get(x.id); return !!c && this.unlimited(c) })) {
-      this.queue.splice(this.queue.indexOf(q), 1)
+    let n = 0, h = this.deps.holding?.()
+    // 다시 시작을 걸어 줄 선 중앙 · 급한 대화는 자리와 상관없이, 기다리는 중에 사용자가 입력란에서 보낸 차례는 자리가 나는 만큼 시작한다
+    if (h !== 'closing') for (const q of this.queue.filter((x) => { const c = this.chats.get(x.id); return !!c && (this.unlimited(c) || !!h && !!x.typed) })) {
       const c = this.chats.get(q.id)
+      if (c && !this.unlimited(c) && !this.canStart(false)) continue
+      this.queue.splice(this.queue.indexOf(q), 1)
       if (c) { delete c.turn; void this.run(c, q.prompt, q.images); n++ }
     }
     for (; this.queue.length && this.canStart(); n++) this.next()
@@ -457,14 +462,15 @@ export abstract class AgentChatsBase {
     const pending = c.pending?.splice(0) ?? []
     for (const it of c.items) if (it.kind === 'user' && it.queued) delete it.queued
     c.items.push(userItem(m, false, pending.length ? undefined : this.point(c)))
-    this.begin(c, [...pending.map((p) => p.prompt), promptFor(c, m, prompt)].join('\n\n'), [...pending.flatMap((p) => p.images ?? []), ...(m.images ?? [])].slice(0, 4))
+    this.begin(c, [...pending.map((p) => p.prompt), promptFor(c, m, prompt)].join('\n\n'), [...pending.flatMap((p) => p.images ?? []), ...(m.images ?? [])].slice(0, 4), !!m.typed || pending.some((p) => p.typed))
   }
 
-  protected begin(c: Stored, prompt: string, images?: ImageIn[]): void {
-    if (this.deps.holding?.() || (!this.unlimited(c) && (this.queue.length || !this.canStart()))) {
+  protected begin(c: Stored, prompt: string, images?: ImageIn[], typed = false): void {
+    // 다시 시작 기다림을 건너뛰는 차례(typed: 사용자가 입력란에서 보낸 지시)는 기다림에 줄 선 차례 뒤에 서지 않고 자리만 본다
+    if (this.holdsBack(c, typed) || (!this.unlimited(c) && (this.deps.holding?.() ? !this.canStart(false) : this.queue.length || !this.canStart()))) {
       c.state = 'queued'
       c.turn = { prompt, ...(images?.length && { images }) }
-      this.queue.push({ id: c.id, ...c.turn })
+      this.queue.push({ id: c.id, ...c.turn, ...(typed && { typed: true as const }) })
       this.touch(c)
       this.drain()
       return
@@ -481,7 +487,7 @@ export abstract class AgentChatsBase {
       c.pending = []
       for (const it of c.items) if (it.kind === 'user' && it.queued) delete it.queued
       this.touch(c)
-      this.begin(c, pending.map((p) => p.prompt).join('\n\n'), pending.flatMap((p) => p.images ?? []).slice(0, 4))
+      this.begin(c, pending.map((p) => p.prompt).join('\n\n'), pending.flatMap((p) => p.images ?? []).slice(0, 4), pending.some((p) => p.typed))
       return
     }
     this.touch(c)
@@ -510,8 +516,8 @@ export abstract class AgentChatsBase {
 }
 
 /** mid = 일하는 중에 보내 그 차례에 섞여 읽힌 지시 (agentInterrupted.ts가 건너뛴다) */
-/** 지시 한 줄의 글: relayed = 중앙이 하위 대화에 보낸 말 (서버 안에서만 붙인다. 화면이 보내는 몸은 계약이 막는다, agentRelay.ts) */
-export type SendBody = ChatMessageBody & { relayed?: true }
+/** 지시 한 줄의 글: relayed = 중앙이 하위 대화에 보낸 말, typed = 사용자가 입력란에서 보낸 말 (holdsBack). 둘 다 서버(라우트)만 붙인다 (agentRelay.ts) */
+export type SendBody = ChatMessageBody & { relayed?: true; typed?: true }
 export const userItem = (m: SendBody, queued?: boolean, point?: string, mid?: boolean): ChatItem => ({
   kind: 'user', at: now(), text: m.text, ...(point && { point }), ...(m.relayed && { relayed: true }),
   ...(m.attach?.length && { attach: m.attach.map((a) => ({ ...a, ...(a.text && { text: clip(a.text, 600) }) })) }),
