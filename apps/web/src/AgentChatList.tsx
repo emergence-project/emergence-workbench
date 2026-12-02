@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { LIBRARY_RID } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type ChatRow } from './api'
-import { ChatLine, isLive, newChatIn, projectName, useBulkChats, useChatList, useProjects } from './AgentChats'
+import { ChatLine, isLive, newChatIn, useBulkChats, useChatList, useProjects } from './AgentChats'
 import { GroupPick } from './AgentGroupPick'
 import { inBackground, myTurn } from './agentSeen'
 import { CENTRAL_PAGE, CentralLine } from './CentralChat'
 import { t } from './i18n'
 import { Icon } from './icons'
 import type { MoreItem } from './MoreMenu'
+import { chatPlaceName } from './PlaceMark'
 import { go } from './router'
 import { SideTabs } from './SectionToc'
 import { store } from './store'
@@ -31,8 +32,8 @@ const FOLD_KEY = 'rw-agent-fold-state'
 /** 보관함을 열었는지 (예전 걸러 보기 값과 같은 열쇠: 'archived'면 연 것) */
 const ARCHIVE_KEY = 'rw-agent-filter'
 
-/** 대상 이름: 앱 고치기 대화는 「앱 개발」, 개념노트 기록은 「지식」 */
-const targetName = (rid: string, projects?: { id: string; title: string }[]) => (rid === ALL ? t('전체', 'All') : rid === APP_RID ? t('앱 개발', 'App development') : rid === LIBRARY_RID ? t('지식', 'Knowledge') : projectName(rid, projects))
+/** 대상 이름: 앱 고치기 대화는 「앱 개발」, 개념노트 기록은 「지식」 (대화 줄 표지의 툴팁과 같은 이름, PlaceMark.tsx) */
+const targetName = (rid: string, projects?: { id: string; title: string }[]) => (rid === ALL ? t('전체', 'All') : chatPlaceName(rid, projects))
 
 export function AgentSide({ id }: { id?: string }) {
   const listQuery = useChatList()
@@ -84,7 +85,7 @@ export function AgentSide({ id }: { id?: string }) {
     disabled: c.machine ? t('다른 컴퓨터의 대화는 그 컴퓨터에서 고칩니다', 'Change it on the computer where it ran') : c.rid === CENTRAL_RID ? t('옛 중앙 대화는 꺼내지 않습니다. 지우려면 그 대화의 ⋯에서', 'An earlier Central is not restored. Delete it from its ⋯ menu') : !archive && isLive(c.state) ? t('도는 대화는 멈춘 뒤 보관합니다', 'Stop it before archiving') : undefined,
     toggle: () => setPicked(picked.includes(c.id) ? picked.filter((x) => x !== c.id) : [...picked, c.id]),
   } : undefined
-  const line = (c: ChatRow) => <ChatLine key={c.id} c={c} on={c.id === id} actions pick={pickOf(c)} where={at === ALL ? targetName(c.rid, projects) : undefined} onOpen={() => go({ page: 'agent', id: c.id })} />
+  const line = (c: ChatRow) => <ChatLine key={c.id} c={c} on={c.id === id} actions pick={pickOf(c)} onOpen={() => go({ page: 'agent', id: c.id })} />
 
   /** 접는 묶음 하나: 머리(접기 › · 이름 · 수), 고르는 중이면 묶음 전체 고르기 */
   const group = (key: string, name: string, chats: ChatRow[], ui: string) => {
