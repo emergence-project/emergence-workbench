@@ -1,4 +1,4 @@
-// 작업물 정보 칸 (12/2 「작업물 · Outputs」): 오른쪽 사이드바 › 정보. 고른 작업물의 미리보기 · 상태 · 판 · 근거로 쓰는 곳 · 폴더에서 보기
+// 작업물 정보 칸 (12/2 「작업물 · Outputs」): 오른쪽 사이드바 › 정보. 고른 작업물의 미리보기 · 상태 · 판 · 근거 사용처 · 폴더에서 보기
 import { outputsApi, type OutputRow } from './api'
 import { Icon } from './icons'
 import { t } from './i18n'
@@ -12,7 +12,7 @@ export function OutputInfo({ rid }: { rid: string }) {
   const list = useOutputs(rid).data?.outputs
   const id = usePickedOutput(rid)
   const o = list?.find((x) => x.id === id)
-  if (!o) return <div className="out-info empty" data-ui="작업물 정보"><p className="muted">{t('작업물을 고르면 판과 근거로 쓰는 곳이 여기 보입니다.', 'Pick an output to see its versions and where it is used.')}</p></div>
+  if (!o) return <div className="out-info empty" data-ui="작업물 정보"><p className="muted">{t('작업물을 고르면 판과 근거 사용처가 여기 보입니다.', 'Pick an output to see its versions and where it is used.')}</p></div>
   return <OutputDetail key={o.id} rid={rid} o={o} />
 }
 
@@ -50,7 +50,7 @@ function OutputDetail({ rid, o }: { rid: string; o: OutputRow }) {
         </div>)}
       </div>
       <p className="out-hint">{o.outsideGit ? t('10MB가 넘는 파일은 폴더에서 고쳐도 새 판으로 세지 않습니다', 'Edits to files over 10 MB are not counted as new versions') : t('폴더에서 고쳐 저장하면 「나」의 새 판이 됩니다. 기다림인 파일을 고치면 확인함으로 셉니다', 'Edit and save it in the folder and it becomes a new version by you. Editing a waiting file counts as checked')}</p>
-      <h4>{t('근거로 쓰는 곳', 'Used as evidence in')}</h4>
+      <h4>{t('근거 사용처', 'Used as evidence in')}</h4>
       {used ? <div className="out-cite" data-ui="작업물 근거">{o.uses.map((u) => {
         const to = () => {
           if (u.kind === 'note') go({ page: 'part', rid, file: u.ref })
