@@ -118,5 +118,9 @@
   "처리한 피드백 접기": "Collapse handled feedback",
   "피드백 한 줄": "Feedback line",
   "태그 표 보기": "See all tags",
-  "피드백 상태 거르기": "Feedback status filter item"
+  "피드백 상태 거르기": "Feedback status filter item",
+  "목록에서 제거 창": "Remove from list dialog",
+  "제목 확인 입력란": "Title confirmation field",
+  "기록 대화 묶음": "Record conversations group",
+  "직접 연 대화 묶음": "Opened conversations group"
 }

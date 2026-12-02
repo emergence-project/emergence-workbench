@@ -58,7 +58,7 @@ function useAgentAccountAlert() {
 
 /**
  * 연결 절 맨 아래의 「에이전트 계정」 줄 (12/1): 계정 수 요약과 설정 › 에이전트 › 계정으로 가는 링크.
- * 레일 계정 단추에 점이 뜨는 까닭이 에이전트 계정이면 같은 점(빨강 로그인 풀림 · 주황 콘솔 한도 80%)과 그 말을 이 줄에 보여 설정으로 이어지게 한다
+ * 레일 계정 단추에 점이 뜨는 까닭이 에이전트 계정이면 같은 점(빨강 로그인 풀림 · 회색 콘솔 한도 80%)과 그 말을 이 줄에 보여 설정으로 이어지게 한다
  */
 function AgentAccountsRow() {
   const { claude, codex, broken, spendy } = useAgentAccountAlert()
@@ -70,7 +70,7 @@ function AgentAccountsRow() {
       action={<a className="a solo nowrap" data-ui="에이전트 계정 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('설정 › 에이전트에서 관리 ›', 'Manage in Settings › Agents ›')}</a>}>
       {loaded ? count : t('읽는 중…', 'Reading…')}
       {broken ? <span className="acct-alert"><span className="acct-dot" data-ui="계정 끊김 점" aria-hidden />{t('로그인이 풀린 계정이 있습니다', 'An account is signed out')}</span>
-        : spendy && <span className="acct-alert"><span className="acct-dot turn" data-ui="콘솔 한도 점" aria-hidden />{t('월 한도의 80%를 넘은 콘솔 계정이 있습니다', 'A Console account is past 80% of its monthly limit')}</span>}
+        : spendy && <span className="acct-alert"><span className="acct-dot spend" data-ui="콘솔 한도 점" aria-hidden />{t('월 한도의 80%를 넘은 콘솔 계정이 있습니다', 'A Console account is past 80% of its monthly limit')}</span>}
     </Row>
   )
 }
@@ -90,7 +90,7 @@ export function AccountRailIcon() {
   return (
     <span className="rail-account">
       {gh?.avatar ? <img src={gh.avatar} alt="" /> : <span className="rail-account-letters">{letters || '?'}</span>}
-      {broken ? <span className="rail-account-dot" data-ui="계정 끊김 점" /> : alert.spendy && <span className="rail-account-dot turn" data-ui="콘솔 한도 점" />}
+      {broken ? <span className="rail-account-dot" data-ui="계정 끊김 점" /> : alert.spendy && <span className="rail-account-dot spend" data-ui="콘솔 한도 점" />}
     </span>
   )
 }

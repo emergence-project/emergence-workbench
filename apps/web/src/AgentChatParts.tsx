@@ -1,5 +1,5 @@
 /** 에이전트 대화 화면의 바탕 부품: 상태 이름 · 목록 줄 · 대화 자료 받기 · 알림 (AgentChats.tsx에서 나눔) */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, DEBATE_RID, type ChatItem, type ChatRow, type ChatState } from './api'
@@ -81,19 +81,11 @@ export const useProjects = () => useQuery({ queryKey: qk.researches, queryFn: ()
 /** 대화 목록 · 머리에 보일 프로젝트 이름 (앱 고치기 대화는 「앱」) */
 export const projectName = (rid: string, projects?: { id: string; title: string }[]) => (rid === APP_RID ? t('앱', 'App') : rid === CENTRAL_RID ? t('중앙', 'Central') : rid === DEBATE_RID ? t('토론', 'Debate') : rid === LIBRARY_RID ? t('지식', 'Knowledge') : projects?.find((p) => p.id === rid)?.title ?? rid)
 
-/** 대화의 묶음 (10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ 2절): 기록의 질문 · 지시가 연 대화와 직접 연 대화를 섞지 않는다 */
+/**
+ * 대화의 종류 이름 (「이 대화」 기본정보의 종류 칸): 기록의 질문 · 지시가 연 대화와 직접 연 대화.
+ * 오른쪽 사이드바 대화 목록은 12/2부터 이 종류로 묶지 않고 하나의 목록이다(디자인 기준 「목록은 묶음 없이 하나」, 예외는 상태 묶음뿐)
+ */
 export const chatGroupName = (c: Pick<ChatRow, 'record'>) => c.record ? t('기록의 질문 · 지시', 'Record questions and instructions') : t('직접 연 대화', 'Conversations you opened')
-export function ChatGroups({ chats, line }: { chats: ChatRow[]; line(c: ChatRow): ReactNode }) {
-  const [records, direct] = [chats.filter((c) => c.record), chats.filter((c) => !c.record)]
-  // 기록 대화가 없으면 묶음 머리 없이 예전 목록 그대로
-  if (!records.length) return <>{direct.map(line)}</>
-  return <>
-    <div className="ac-sub-h" data-ui="기록 대화 묶음">{chatGroupName({ record: { target: '', id: '' } })} <span className="n">{records.length}</span></div>
-    {records.map(line)}
-    {!!direct.length && <div className="ac-sub-h" data-ui="직접 연 대화 묶음">{chatGroupName({})} <span className="n">{direct.length}</span></div>}
-    {direct.map(line)}
-  </>
-}
 export const rank = (c: ChatRow) => (myTurn(c) ? 0 : isLive(c.state) || inBackground(c) ? 1 : 2)
 
 /** 목록 한 줄: 상태 점 · 이름, 아래 줄에 무엇을 기다리는지(상태) · +n −n · 시각 */

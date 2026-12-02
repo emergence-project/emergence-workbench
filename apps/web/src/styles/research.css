@@ -19,8 +19,6 @@
 .rt-more { grid-column: 1 / -1; display: grid; gap: 2px; color: var(--text-2); font-size: var(--fs-sm); padding-bottom: var(--sp-1); min-width: 0; overflow-wrap: anywhere; }
 .rt-more b { color: var(--text); font-weight: var(--fw-strong); margin-right: var(--sp-1); }
 .rt-btns { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
-.rt-group-head { padding: var(--sp-2) var(--sp-3) var(--sp-1); border-top: 1px solid var(--line); color: var(--text-2); font-weight: var(--fw-strong); font-size: var(--fs-sm); }
-.rt-group-head + .rt-row { border-top: 0; }
 .rt-gone summary { cursor: pointer; color: var(--text-2); font-size: var(--fs-sm); }
 .rt-gone-row { color: var(--text-2); font-size: var(--fs-sm); padding: var(--sp-1) 0 0 var(--sp-3); }
 /* 좁은 폭: 이름 · 판정만 한 줄, 나머지는 펼쳐서 */

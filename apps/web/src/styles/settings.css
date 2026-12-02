@@ -34,7 +34,7 @@
 /* 계정 › 연결 › 에이전트 계정 줄의 점 (12/1): 레일 계정 단추와 같은 뜻 — 빨강 로그인 풀림, 주황(.turn) 콘솔 한도 80% */
 .acct-alert { margin-left: var(--sp-2); white-space: nowrap; }
 .acct-dot { display: inline-block; width: 8px; height: 8px; margin-right: var(--sp-1); border-radius: 50%; background: var(--danger); vertical-align: middle; }
-.acct-dot.turn { background: var(--s-blocked); }
+.acct-dot.spend { background: var(--text-3); } /* 콘솔 한도 80%: 무채색 (12/2) */
 .setup-ready { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg-sunken); }
 .setup-left { color: var(--s-blocked); }
 /* 다 됐으면 청록 점 + 무채색 글자 (11/29 사용자 결정 「색 경계」: 상태 색은 점에만) */

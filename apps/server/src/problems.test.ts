@@ -337,6 +337,8 @@ describe('flows: question, claims and attempts (workbench/problems/)', () => {
     expect(a).toMatchObject({ used: 0, confirm: 1 })
     expect(a.claims[0]).toMatchObject({ id: '1', state: 'candidate', unconfirmed: true, when: '2026-10-12' })
     expect((await ok('GET', P)).problems.find((x: { id: string }) => x.id === id).confirm).toBe(1)
+    // 레일 프로젝트 수(research-issues)도 사이드바 흐름 줄처럼 확인할 지난 일을 센다 (flowTurns 한 계산, 12/2)
+    expect((await ok('GET', '/api/research-issues')).problems['sample-research']).toBe(1)
     expect(YAML.parse(fs.readFileSync(file(id, 'a.yaml'), 'utf8'))).toMatchObject({ origin: 'past', when: '2026-10-12', claim: '1' })
     expect((await ok('GET', `${P}/${id}/brief`)).markdown).toContain('확인 대기 지난 일')
     // 에이전트는 성립 · 폐기를 정하지도, 확인하지도 못한다 (다른 에이전트도)

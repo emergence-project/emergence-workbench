@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties,
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { problemsApi, PROBLEM_LIMIT_STEP, type Attempt, type ClaimSide, type DirectionReport, type ProblemDoc, type ProblemRow, type ProblemState, type ProblemStop } from './api/problems'
 import { type ProjectKind } from './api'
+import { flowTurns } from '@rw/core/plugins/flow'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { ATTEMPT_DOT, AttemptRow, CandidateInput, errorOf, when, who } from './ProblemAttempt'
@@ -37,10 +38,9 @@ const STOP_TEXT: Record<ProblemStop, string> = {
 export function useProblems(rid: string, enabled = true) {
   return useQuery({ queryKey: qk.problems(rid), queryFn: () => problemsApi(rid).list(), enabled })
 }
-/** 사용자 차례: 방향 보고가 결정을 기다리는 흐름 수 */
+/** 사용자 차례: 흐름마다 방향 보고의 결정과 확인할 지난 일 (레일 프로젝트 수와 같은 계산 flowTurns, 12/2) */
 export const problemTurns = (rows: ProblemRow[] | undefined) => rows?.reduce((n, p) => n + turnsOf(p), 0) ?? 0
-/** 흐름 하나의 사용자 차례: 방향 보고의 결정과, 확인할 지난 일 */
-const turnsOf = (p: ProblemRow) => (p.waiting ? 1 : 0) + (p.confirm ?? 0)
+const turnsOf = flowTurns
 const turnsSaid = (p: ProblemRow) => [p.waiting && STOP_TEXT.decision, p.confirm && t(`확인할 지난 일 ${p.confirm}`, `${p.confirm} past records to check`)].filter(Boolean).join(' · ')
 
 /** 고른 보기는 이 브라우저에 남긴다. 주소에 보기가 있으면(보기를 고른 뒤, 찍는 화면) 그것이 앞선다 */

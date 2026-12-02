@@ -1,6 +1,6 @@
 // 콘솔 계정(API 사용량 청구)의 이번 달 추정 지출 막대 (11/30 API 키 1단계, 시안 「정한 방향」).
 // 개인 콘솔 계정은 쓴 돈을 API로 읽을 수 없어서, 대화마다 SDK가 준 추정 비용을 더한 값(서버 agentSpend.ts)을 사용자가 적은 월 한도와 견준다.
-// 설정 › 에이전트 › 계정의 콘솔 계정 줄과, 그 계정으로 도는 대화의 「이 대화」 기본정보에 같은 막대가 보인다. 80%를 넘으면 막대는 주의 색, 레일의 계정 단추에 주황 점(AccountPage.tsx).
+// 설정 › 에이전트 › 계정의 콘솔 계정 줄과, 그 계정으로 도는 대화의 「이 대화」 기본정보에 같은 막대가 보인다. 80%를 넘으면 막대는 주의 색, 레일의 계정 단추에 회색 점(AccountPage.tsx, 12/2 주황은 사용자 차례에만).
 // 정확한 값은 콘솔이라 「콘솔에서 보기」를 둔다
 import { useState } from 'react'
 import type { ClaudeAccountRow } from './api'
@@ -15,7 +15,7 @@ const HIGH = 80
 
 /** 한도 대비 % (한도를 적지 않았으면 undefined) */
 export const spendPct = (s: Spend | undefined): number | undefined => (s?.limit ? (s.usd / s.limit) * 100 : undefined)
-/** 콘솔 계정이 적은 한도의 80%를 넘었나 (레일 계정 단추의 주황 점) */
+/** 콘솔 계정이 적은 한도의 80%를 넘었나 (레일 계정 단추의 회색 점) */
 export const spendHigh = (a: ClaudeAccountRow): boolean => (spendPct(a.spend) ?? 0) > HIGH
 /** 12.40 · 500: 정수면 소수점 없이 */
 const usd = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2))
