@@ -16,7 +16,7 @@ GitHub 없이 앱을 쓰는 사람(설치 파일로 깐 친구 등)의 피드백
 3. **코드 붙이기:** 만든 Worker › **Edit code** › 원래 코드를 지우고 `feedback-worker.js` 내용을 붙여 넣고 Deploy.
 4. **값 넣기:** Worker › Settings › Variables and Secrets › Add:
    - `GITHUB_TOKEN` (종류 Secret): 1번의 키
-   - `REPO` (Text): 개인 저장소, 예 `owner/research-workspace-backup`
+   - `REPO` (Text): 개인 저장소, 예 `owner/my-private-records`
    - (고르기) `INVITE_CODE` (Secret): 넣으면 이 코드를 아는 앱만 보낼 수 있다. 지금 앱은 코드를 보내지 않으므로 비워 둔다.
 5. **주소 알리기:** Worker 주소(`https://workbench-feedback.<계정>.workers.dev`)를 에이전트에게 주면
    `FEEDBACK_RELAY_URL`(apps/server/src/feedbackRelay.ts)에 넣고 새 설치 파일을 만든다. 주소를 브라우저로 열어

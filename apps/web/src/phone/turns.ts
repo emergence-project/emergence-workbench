@@ -35,7 +35,9 @@ export function useTurns(): { items: TurnItem[]; loading: boolean; projects: Res
   const issues = useQuery({ queryKey: qk.researchIssues, queryFn: () => api.researchIssues(), enabled: projects.length > 0 })
   const records = useQueries({ queries: projects.map((r) => ({ queryKey: qk.records(r.id), queryFn: () => commentsApi(r.id).records() })) })
   const tasks = useQueries({ queries: projects.map((r) => ({ queryKey: qk.tasks(r.id), queryFn: () => tasksApi(r.id).scan() })) })
-  const library = useQuery({ queryKey: qk.records(LIBRARY_RID), queryFn: () => commentsApi(LIBRARY_RID).records() })
+  // 라이브러리를 정하지 않은 새 설치에서는 묻지 않는다 (12/2 깨끗한 설치 점검: 404를 「읽지 못함」 오류로 띄웠다)
+  const libraryPath = useQuery({ queryKey: qk.library, queryFn: () => api.library() }).data?.path
+  const library = useQuery({ queryKey: qk.records(LIBRARY_RID), queryFn: () => commentsApi(LIBRARY_RID).records(), enabled: !!libraryPath })
 
   const items: TurnItem[] = []
   for (const e of feedback.data?.enabled ? feedback.data.entries : []) {
