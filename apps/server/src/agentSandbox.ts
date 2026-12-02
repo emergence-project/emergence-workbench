@@ -98,11 +98,11 @@ export function ownComputerDenied(host: string): Verdict {
 const SECRET_VARS = [...new Set(['RW_KEY', 'GITHUB_TOKEN', 'GH_TOKEN', 'ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'HF_TOKEN', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN',
   // 앱이 아는 다른 에이전트의 로그인 (agentKinds.ts): 손 목록에서 빠지지 않게 거기서 가져온다 (12/2 검토)
   ...Object.values(ACP_AGENTS).flatMap((a) => a.loginEnv)])]
-/** 홈에서 읽기를 막을 곳 (열쇠 · 로그인) */
-const HOME_SECRETS = [...new Set(['.ssh', '.gnupg', '.aws', '.config/gh', '.netrc', '.git-credentials', '.docker/config.json', '.kube', '.claude/.credentials.json', 'Library/Keychains', ...Object.values(ACP_AGENTS).flatMap((a) => a.loginFiles)])]
+/** 홈에서 읽기를 막을 곳 (열쇠 · 로그인). .claude.json: 기본 계정의 Claude Code 설정, MCP 서버의 env 토큰을 품을 수 있다 (12/2 Opus 재검토) */
+const HOME_SECRETS = [...new Set(['.ssh', '.gnupg', '.aws', '.config/gh', '.netrc', '.git-credentials', '.docker/config.json', '.kube', '.claude/.credentials.json', '.claude.json', 'Library/Keychains', ...Object.values(ACP_AGENTS).flatMap((a) => a.loginFiles)])]
 
-/** Claude Code 계정 폴더를 통째로 막은 뒤 다시 여는 곳: 명령마다 읽는 셸 환경 (PATH 등). 이 대화의 세션 폴더는 따로 연다 */
-const CLAUDE_OPEN = ['shell-snapshots', 'session-env']
+/** Claude Code 계정 폴더를 통째로 막은 뒤 다시 여는 곳: 명령마다 읽는 셸 환경 (PATH 등). 이 대화의 세션 폴더 · session-env/<세션>은 따로 연다 */
+const CLAUDE_OPEN = ['shell-snapshots']
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** Claude Code가 작업 폴더를 기록 폴더 이름으로 바꾸는 꼴 (영숫자 밖은 -). 200자를 넘으면 해시를 붙이므로 그때는 열지 않는다 (읽기가 막힐 뿐) */
 export const projectSlug = (cwd: string): string | undefined => { const s = cwd.replace(/[^a-zA-Z0-9]/g, '-'); return s.length <= 200 ? s : undefined }
@@ -186,7 +186,7 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
   // (tool-results · 하위 에이전트)만 다시 연다. Claude Code는 로그인과 대화 기록을 한 폴더에 두고 나누는 설정이 없다. 더한 계정 · 기본 계정 모두 같게
   const claudeDir = real(o.accountDir || env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'))
   const denyRead = [...new Set([...config, ...HOME_SECRETS.map((p) => path.join(home, p)), claudeDir])]
-  const own = o.session && SESSION_ID.test(o.session) ? sessionDirs(claudeDir, o.cwd, o.session) : []
+  const own = o.session && SESSION_ID.test(o.session) ? [...sessionDirs(claudeDir, o.cwd, o.session), path.join(claudeDir, 'session-env', o.session)] : []
   const allowRead = [...CLAUDE_OPEN.map((d) => path.join(claudeDir, d)), ...own]
   return {
     enabled: true,

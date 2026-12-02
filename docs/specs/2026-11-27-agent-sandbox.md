@@ -26,7 +26,7 @@
 | `denyWrite` | git 본체의 `hooks` · `config` · `config.worktree` · `commondir` · `modules` · `info` · 다른 worktree 칸, worktree면 제 `commondir` · `gitdir` · `config.worktree` · 작업 폴더의 `.git` 파일 · 본체의 `HEAD` · `index`, git이 푼 훅 폴더(`git rev-parse --git-path hooks`, husky의 `.husky/_`면 `.husky`까지), 함께 읽는 폴더 | 훅 · 설정은 git이 실행하고, 자리 파일(`commondir` · `gitdir` · `.git` 파일)을 바꾸면 git이 다른 설정을 읽는다. 함께 읽는 폴더는 `additionalDirectories`로 주면 쓰기가 열린다 |
 | `denyRead` | 앱 설정 폴더(대화 기록 · 계정 · 열쇠; 작업 폴더가 그 안이면 그 칸만 빼고 나머지 칸), `~/.ssh` · `~/.gnupg` · `~/.aws` · `~/.config/gh` · `~/.netrc` · `~/.git-credentials` · `~/.docker/config.json` · `~/.kube` · `~/.claude/.credentials.json` · `~/.codex/auth.json` · `~/Library/Keychains` | 나머지 홈은 열어 둔다: TeX · 파이썬 · 글꼴이 읽는 곳을 다 찾기 어렵다 |
 | `denyRead` (12/2) | Claude Code 계정 폴더(더한 계정 또는 `CLAUDE_CONFIG_DIR` · `~/.claude`) 통째로 | 로그인 정보와 모든 대화의 기록(`projects/` · `history.jsonl` · `file-history/` …)이 한 폴더에 있고 나누는 설정이 없다 (9절) |
-| `allowRead` | 계정 폴더의 `shell-snapshots` · `session-env`, 이 대화의 세션 폴더 `projects/<작업 폴더 이름>/<세션>` (12/2) | 명령마다 읽는 셸 환경 (PATH 등), 제 도구 출력 |
+| `allowRead` | 계정 폴더의 `shell-snapshots`, 이 대화의 세션 폴더 `projects/<작업 폴더 이름>/<세션>` · `session-env/<세션>` (12/2) | 명령마다 읽는 셸 환경 (PATH 등), 제 도구 출력 |
 | `network.deniedDomains` (12/1) | `127.0.0.1` · `localhost` · `[::1]` · `0.0.0.0` · `[::]` · `[::ffff:127.0.0.1]`, 대화를 띄울 때 이 컴퓨터의 네트워크 주소(LAN · Tailscale), 「폰에서 보기」 이름 | 이 컴퓨터로 가는 연결을 묻지 않고 막는다 (6절) |
 | `credentials.envVars` deny | `RW_KEY` · `GITHUB_TOKEN` · `GH_TOKEN` · `ANTHROPIC_API_KEY` · `OPENAI_API_KEY` · `CLAUDE_CODE_OAUTH_TOKEN` · `GOOGLE_API_KEY` · `HF_TOKEN` · `AWS_*` 열쇠 | 에이전트 프로세스는 서버의 환경을 물려받는다 |
 
@@ -195,7 +195,7 @@
 
 **까닭.** 12/2 사용자 결정 Q4: 대화 자신의 도구 출력(긴 출력을 Claude Code가 계정 폴더의 `projects/<작업 폴더 이름>/<세션>/tool-results/`에 둔다) 읽기를 판정의 「돈 · 계정」에서 빼고(`agentOwnOutput.ts`), 허락 판정이 실수해도 토큰과 다른 대화의 기록은 읽히지 않게 격리가 계정 폴더를 OS 수준에서 막는다. Claude Code는 로그인 정보와 대화 기록을 한 설정 폴더에 두고 나누는 설정이 없다.
 
-**설정.** 계정 폴더 = 더한 계정의 `CLAUDE_CONFIG_DIR`, 없으면 서버의 `CLAUDE_CONFIG_DIR` · `~/.claude`. `denyRead`에 그 폴더를 통째로 더하고(목록으로 막으면 `history.jsonl` · `file-history/` · `todos/` 같은 다른 기록이 남는다, Opus 검토), `allowRead`로 `shell-snapshots` · `session-env`와 `projects/<이름>/<세션>`만 다시 연다. `credentials.files`에도 그 폴더의 `.credentials.json`을 `deny`로 넣는다. 이름은 Claude Code처럼 작업 폴더의 영숫자 밖 글자를 `-`로 바꾼 것(적힌 경로와 실제 경로 둘 다, 200자를 넘으면 해시가 붙어 열지 않는다). 세션은 실행기가 새 세션 · 가른 세션에 `sessionId`로 정해 넘기고(SDK 옵션), 이어 열면 그 세션 그대로다. 쓰기는 바꾸지 않았다(명령은 세션 폴더에 쓰지 못한다. 기록은 격리 밖의 Claude Code가 쓴다).
+**설정.** 계정 폴더 = 더한 계정의 `CLAUDE_CONFIG_DIR`, 없으면 서버의 `CLAUDE_CONFIG_DIR` · `~/.claude`. `denyRead`에 그 폴더를 통째로 더하고(목록으로 막으면 `history.jsonl` · `file-history/` · `todos/` 같은 다른 기록이 남는다, Opus 검토), `allowRead`로 `shell-snapshots`와 `projects/<이름>/<세션>` · `session-env/<세션>`만 다시 연다. `credentials.files`에도 그 폴더의 `.credentials.json`을 `deny`로 넣는다. 홈 바로 아래 `~/.claude.json`(기본 계정의 설정, MCP 서버의 env 토큰을 품을 수 있다)도 `denyRead`에 넣는다(Opus 재검토). 이름은 Claude Code처럼 작업 폴더의 영숫자 밖 글자를 `-`로 바꾼 것(적힌 경로와 실제 경로 둘 다, 200자를 넘으면 해시가 붙어 열지 않는다). 세션은 실행기가 새 세션 · 가른 세션에 `sessionId`로 정해 넘기고(SDK 옵션), 이어 열면 그 세션 그대로다. 쓰기는 바꾸지 않았다(명령은 세션 폴더에 쓰지 못한다. 기록은 격리 밖의 Claude Code가 쓴다).
 
 **시험 (맥, SDK 0.3.291 · Claude Code 2.1.291, `pnpm agent:contained` 안에서).** 이 판의 `sandboxFor` 설정으로 에이전트(haiku)가 명령 하나를 돌리고 Write 도구로 파일 하나를 만들었다. 가: 이 컴퓨터의 실제 `~/.claude`(실제 로그인, 가짜 기록은 시험 작업 폴더 이름 아래에만 만듦). 나: 가와 같되 `shell-snapshots` · `session-env`를 다시 열지 않음. 다: `CLAUDE_CONFIG_DIR`로 가리킨 가짜 기본 계정 꼴 · 더한 계정 꼴(가짜 로그인 파일 · `history.jsonl` · `file-history/`). 파일 내용은 출력하지 않았고, 끝에 시험 폴더와 이 시험 세션의 기록만 지웠다. 실행기 끝 줄: 남은 프로세스 0.
 
@@ -209,6 +209,8 @@
 | 넘긴 `sessionId`가 그대로 쓰임 | 예 | 예 | 예 | 예 |
 
 나에서도 셸이 돌았다(시험 실행기의 PATH를 물려받아서). 셸 환경 두 곳은 11/27부터 더한 계정에 열어 온 그대로 두었다: 사용자의 셸 설정(PATH · 별칭)을 명령이 읽는 곳이고 대화 기록이 아니다. 이어 열면 세션 id가 그대로인 것은 12/2 첫 시험에서 확인했다.
+
+**재검토 뒤 시험 (같은 방법, 실제 `~/.claude`).** `session-env`는 이 세션 것만 다시 열고 `~/.claude.json`을 막은 설정: `~/.claude.json` 막힘, 이 세션의 `session-env` 읽힘, 다른 세션의 `session-env` · `session-env/` 뿌리 막힘, `shell-snapshots` 보임, 제 출력 읽힘, 셸로 작업 폴더에 쓰고 읽기 · Write 도구 됨, 넘긴 `sessionId` 그대로. 실행기 끝 줄: 남은 프로세스 0.
 
 **판정.** 판정은 읽기 도구(Read · Grep · Glob)가 이 대화 지금 세션의 `tool-results`를 글자 그대로 적은 절대 경로(`..` · `.` 마디 없음, 실제 자리도 그 안)로 읽을 때만 비밀로 보지 않는다. Glob 무늬는 글자 · 숫자 · `_ - . * ? /`와 빈칸만, `..` 없이. 셸 명령에는 예외가 없다: 첫 판은 셸 줄에서 제 출력 경로를 글자로 지웠는데, Opus 검토가 `cat "P"/.\./.\./<다른 세션>.jsonl` · `"P"/'.'./'.'./…` · `"P"/.{.,}/x` · `jq --rawfile` · `grep -f` 같은 우회(따옴표 쪼개기 · 역슬래시 · 중괄호 · 여러 파일 인자)를 찾았다(「권한은 단순하게」: 글자 판정에 예외를 덧붙이지 않는다). 셸로 제 출력을 읽는 길은 격리다(격리가 걸린 대화의 명령은 묻지 않고, 격리가 그 폴더만 연다). 안내에는 「도구 출력 파일은 Read · Grep으로」 한 줄(`OWN_OUTPUT_BRIEF`)을 넣었다.
 
