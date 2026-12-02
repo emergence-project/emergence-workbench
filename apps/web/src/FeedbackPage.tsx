@@ -10,7 +10,7 @@ import { railCount } from './feedbackBuckets'
 import { filterFeedback, firstPick, inTurn, sortFeedback, TYPE_KEYS, typeKey, type Sort, type SortCol, type TurnPick, type TypeKey } from './feedbackListFilter'
 import { ROW_STATES, rowState, type ChatNow, type RowState } from './feedbackRowState'
 import { MoreMenu, type MoreItem } from './MoreMenu'
-import { t } from './i18n'
+import { plural, t } from './i18n'
 import { feedbackKindName as kindName } from './feedbackTags'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { qk } from './queries'
@@ -149,7 +149,7 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
 }
 
 const STATE_NAME: Record<RowState['state'], string> = {
-  '진행 승인': t('진행 승인', 'Go-ahead'), '반영 확인': t('반영 확인', 'Check result'), '답 확인': t('답 확인', 'Check answer'), '답 필요': t('답 필요', 'Answer needed'),
+  '진행 승인': t('진행 승인', 'Approve to build'), '반영 확인': t('반영 확인', 'Check result'), '답 확인': t('답 확인', 'Check answer'), '답 필요': t('답 필요', 'Needs your answer'),
   '만드는 중': t('만드는 중', 'Building'), '에이전트 차례': t('에이전트 차례', 'Agent\'s turn'), 끝남: t('끝남', 'Done'),
 }
 const COLS: { col: SortCol | null; name: string }[] = [
@@ -244,7 +244,7 @@ export function FeedbackRailCount() {
   if (!turn && !unregistered) return null
   const why = [
     turn ? t(`확인 필요 — 결정 ${n!.ask} · 확인 ${n!.confirm}`, `Needs review: decide ${n!.ask} · confirm ${n!.confirm}`) : '',
-    unregistered ? t(`등록할 피드백 ${unregistered} (피드백 화면 오른쪽 위 "피드백 등록")`, `${unregistered} feedback item(s) to register ("Register feedback" at the top right of the feedback page)`) : '',
+    unregistered ? t(`등록할 피드백 ${unregistered} (피드백 화면 오른쪽 위 "피드백 등록")`, `${plural(unregistered, 'feedback item')} to register ("Register feedback" at the top right of the feedback page)`) : '',
   ].filter(Boolean).join('\n')
   if (!turn) return <span className="rail-count dot" data-ui="등록할 피드백 표시" role="img" aria-label={why} title={why} />
   return <span className={`rail-count${n!.ask ? '' : ' pale'}`} data-ui="내 차례 수" title={`${t('피드백', 'Feedback')}\n${why}`}>{n!.ask || n!.confirm}</span>

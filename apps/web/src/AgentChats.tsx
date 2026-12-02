@@ -379,7 +379,7 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
     <div className="rs-head rs-name ac-panel-head" data-ui="오른쪽 사이드바 머리줄">
       {/* 이름 앞에 대화가 열린 곳 (12/1 피드백): 연 대화의 곳, 목록이면 이 패널의 곳. 중앙처럼 레일에 표시가 없는 곳은 없음 */}
       <PlaceMark rid={opened?.rid ?? rid} projects={projects} />
-      <span className="rs-name-t">{t('에이전트 대화', 'Agent chat')}</span>
+      <span className="rs-name-t">{t('에이전트 대화', 'Agent conversation')}</span>
       <button className={`icon-btn sm${current ? '' : ' on'}`} data-ui="대화 목록으로" aria-pressed={!current} disabled={!current}
         data-tip={rid === LIBRARY_RID ? t('지식의 대화 목록', 'Knowledge conversations') : t('이 프로젝트의 대화 목록', 'Conversations in this project')} aria-label={t('대화 목록', 'Conversations')} onClick={() => setOpen(null)}>{Icon.list}</button>
       <button className="icon-btn sm ac-panel-changes" data-ui="패널 변경사항" disabled={!current || !opened?.changed.length}

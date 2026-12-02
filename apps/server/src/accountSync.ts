@@ -23,7 +23,7 @@ import { git as gitAt, gitBuffer, GIT_TIMEOUT } from './git.js'
 import type { GithubAccount } from './githubAccount.js'
 import { autoPull } from './gitsync.js'
 import { assertPrivateRemote, assertPrivateUrl } from './personalRepo.js'
-import { t } from './i18n.js'
+import { plural, t } from './i18n.js'
 import { ensureWorkbenchIgnore, publishPaths } from './pathsync.js'
 import type { Registry } from './registry.js'
 import { WorkbenchError } from './workbench.js'
@@ -176,7 +176,7 @@ export class AccountSync {
       await step(t('다른 컴퓨터의 프로젝트', 'Projects on other computers'), async () => {
         if (!foundHome && !fs.existsSync(path.join(this.d.backupDir, '_settings'))) await this.d.runBackup()
         const got = await this.restore(owned)
-        if (got.length) notes.push(t(`다른 컴퓨터의 프로젝트 ${got.length}개를 받았습니다: ${got.join(', ')}`, `Downloaded ${got.length} project(s) from other computers: ${got.join(', ')}`))
+        if (got.length) notes.push(t(`다른 컴퓨터의 프로젝트 ${got.length}개를 받았습니다: ${got.join(', ')}`, `Downloaded ${plural(got.length, 'project')} from other computers: ${got.join(', ')}`))
         writeAtomic(this.savedFile, JSON.stringify({ restored: [...saved.restored, login] }, null, 2) + '\n')
       })
     }

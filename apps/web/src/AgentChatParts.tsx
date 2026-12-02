@@ -5,7 +5,7 @@ import { LIBRARY_RID } from '@rw/core'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, DEBATE_RID, type ChatItem, type ChatRow, type ChatState } from './api'
 import { askConfirm } from './askText'
 import { relativeTime } from './format'
-import { HERE, t } from './i18n'
+import { HERE, plural, t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { go } from './router'
@@ -26,20 +26,20 @@ export const isLive = (s: ChatState) => LIVE.has(s)
 
 export const STATE_NAME: Record<ChatState, string> = {
   running: t('작업 중', 'Working'),
-  waiting: t('사용자 대기', 'Waiting for you'),
+  waiting: t('사용자 대기', 'Your turn'),
   queued: t('대기', 'Queued'),
   idle: t('종료', 'Done'),
   stopped: t('중지', 'Stopped'),
   error: t('오류', 'Error'),
 }
 /** 사용자 차례(허락 · 계획 승인 · 에이전트가 물음)는 이름 하나 (11/30 사용자 결정: 무엇을 기다리는지는 목록 줄 아래 「허락: …」 줄이 보인다) */
-export const USER_WAIT = () => t('사용자 대기', 'Waiting for you')
+export const USER_WAIT = () => t('사용자 대기', 'Your turn')
 const WAIT_HEAD: Record<NonNullable<ChatRow['waiting']>['kind'], () => string> = { ask: () => t('허락', 'Approve'), plan: () => t('계획', 'Plan'), mockup: () => t('시안', 'Mockup'), question: () => t('질문', 'Question') }
 /** 기다리는 카드의 첫 줄에 종류 머리를 붙인 한 줄: 「허락: git push …」 · 「계획: …」 · 「질문: …」 */
 export const waitLine = (w: ChatRow['waiting']) => (w ? `${WAIT_HEAD[w.kind]()}: ${w.text}` : '')
 /** 줄 선 대화는 「대기 n번째」 (11/20 시안 1절: 상태 이름 「일하는 중」→「작업 중」 · 「끝남」→「종료」 · 「줄 섬」→「대기」) */
 /** 차례를 마치고 사용자 답을 기다리는 피드백 대화 (12/2 「피드백 하나에 대화 하나 · 쉼」, 서버 core feedbackRests): 자리를 차지하지 않고, 답이 오면 같은 대화가 이어 받는다 */
-export const REST_NAME = () => t('쉼', 'Resting')
+export const REST_NAME = () => t('쉼', 'Idle')
 export const stateName = (c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'queue' | 'tasks' | 'asks' | 'archived' | 'feedback'>>) => (c.wait || asksMe(c) ? USER_WAIT() : c.state === 'queued' && c.queue ? t(`대기 ${c.queue}번째`, `Queued #${c.queue}`) : inBackground(c) ? t(`작업 중 · 백그라운드 명령 ${c.tasks}개`, `Working · ${c.tasks} background command${c.tasks! > 1 ? 's' : ''}`) : c.state === 'idle' && c.feedback && !c.archived ? REST_NAME() : STATE_NAME[c.state])
 
 /** 대화 상태: 작업 중은 진행 점, 사용자 차례(허락 · 계획)는 주황 점, 오류는 위험 색 글자, 나머지는 옅은 이름 */
@@ -92,7 +92,7 @@ export const rank = (c: ChatRow) => (myTurn(c) ? 0 : isLive(c.state) || inBackgr
 
 /** 줄의 상태 점: 사용자 차례 · 열어 보지 않은 끝은 주황 점, 그 밖은 ChatStateMark (작업 중 파랑 · 오류 빨강, 종료 · 대기는 없음) */
 export function ChatLineDot({ c }: { c: ChatRow }) {
-  return asksMe(c) ? <span className="turn-dot" role="img" aria-label={USER_WAIT()} title={t('사용자 대기: 에이전트가 묻고 답을 기다리는 대화', 'Waiting for you: the agent asked and waits for your answer')} />
+  return asksMe(c) ? <span className="turn-dot" role="img" aria-label={USER_WAIT()} title={t('사용자 대기: 에이전트가 묻고 답을 기다리는 대화', 'Your turn: the agent asked and waits for your answer')} />
     : isUnseen(c) ? <span className="turn-dot" role="img" aria-label={t('확인하지 않음', 'Not checked')} title={t('끝났는데 아직 열어 보지 않은 대화', 'Finished and not opened yet')} />
     : <ChatStateMark state={shownState(c)} name={stateName(c)} />
 }
@@ -235,6 +235,6 @@ export function AgentRailCount() {
   // 알림 종과 같은 셈 (11/27 결정): 답할 것(허락 · 계획을 기다림, 에이전트가 묻고 끝냄)만 주황 수, 끝났는데 열어 보지 않은 대화 · 오류는 파랑 점(소식)
   const n = shown.filter((c) => c.state === 'waiting' || c.wait || asksMe(c)).length
   const news = shown.filter((c) => c.state !== 'waiting' && !c.wait && !asksMe(c) && (c.state === 'error' || isUnseen(c))).length
-  if (n) return <span className="rail-count" title={t(`답할 대화 ${n}개 (허락 · 계획을 기다리거나 에이전트가 물음)`, `${n} conversation(s) to answer (waiting for approval or a plan, or the agent asked)`)}>{n}</span>
-  return news ? <span className="rail-new" role="img" aria-label={t(`새 소식이 있는 대화 ${news}개`, `${news} conversation(s) with news`)} title={t(`새 소식이 있는 대화 ${news}개 (끝났는데 열어 보지 않음 · 오류)`, `${news} conversation(s) with news (finished and not opened, or stopped with an error)`)} /> : null
+  if (n) return <span className="rail-count" title={t(`답할 대화 ${n}개 (허락 · 계획을 기다리거나 에이전트가 물음)`, `${plural(n, 'conversation')} to answer (waiting for approval or a plan, or the agent asked)`)}>{n}</span>
+  return news ? <span className="rail-new" role="img" aria-label={t(`새 소식이 있는 대화 ${news}개`, `${plural(news, 'conversation')} with news`)} title={t(`새 소식이 있는 대화 ${news}개 (끝났는데 열어 보지 않음 · 오류)`, `${plural(news, 'conversation')} with news (finished and not opened, or stopped with an error)`)} /> : null
 }

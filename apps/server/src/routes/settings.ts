@@ -217,7 +217,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       // 다시 시작할 것이 준비됐을 때만 기다린다 (빌드가 준비되지 않았는데 기다리면 끝나지 않는다)
       if (!busy || r.status.head === r.status.running || !r.status.prepared || !repo.steps.canRestart()) return r
       restartAfterAgents()
-      return { ...r, message: t(`새 버전을 받아 두었습니다. 일하는 에이전트 대화(뒤에서 도는 계산 포함) ${busy}개가 끝나면 다시 시작합니다`, `The new version is ready. It restarts once the ${busy} agent conversation(s) that are working (including background runs) finish`) }
+      return { ...r, message: t(`새 버전을 받아 두었습니다. 일하는 에이전트 대화(뒤에서 도는 계산 포함) ${busy}개가 끝나면 다시 시작합니다`, `The new version is ready. It restarts when ${busy === 1 ? 'the running agent conversation finishes' : `the ${busy} running agent conversations finish`} (including background runs)`) }
     } catch (e) {
       // 서비스 로그(pnpm service:logs)에 남겨 맥에서 이유를 찾을 수 있게 한다
       console.error(`app update failed: ${(e as Error).message}`)
@@ -256,7 +256,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     if (updating) return { restarting: false, reason: t('업데이트 중입니다', 'Updating') }
     if (inflight > 0 && !force) return { restarting: false, reason: t('처리 중인 일이 있습니다', 'Work is in progress') }
     const busy = force ? 0 : agentsWorking()
-    if (busy) return { restarting: false, reason: t(`일하는 에이전트 대화(뒤에서 도는 계산 포함) ${busy}개가 끝나면 다시 시작합니다`, `Restarts once the ${busy} agent conversation(s) that are working (including background runs) finish`) }
+    if (busy) return { restarting: false, reason: t(`일하는 에이전트 대화(뒤에서 도는 계산 포함) ${busy}개가 끝나면 다시 시작합니다`, `Restarts when ${busy === 1 ? 'the running agent conversation finishes' : `the ${busy} running agent conversations finish`} (including background runs)`) }
     const status = await appStatus(repo.root, repo.running)
     if (!status.prepared) return { restarting: false, reason: notReady(status) }
     const restarting = repo.steps.restart()
@@ -361,7 +361,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       // 쉴 때 다시 시작(화면이 저절로 부름): 일하는 대화가 있고 켜진 지 얼마 안 됐으면 기다림을 아직 시작하지 않는다 (A1). 이미 기다리는 중이면 그대로 둔다
       const until = hold.active ? null : busyGapUntil()
       if (until !== null) throw new WorkbenchError(409, t(`일하는 에이전트 대화가 있어 ${hhmm(until)} 뒤에 다시 시작합니다`, `Agent conversations are working; restarts after ${hhmm(until)}`))
-      restartAfterAgents(); throw new WorkbenchError(409, t(`일하는 에이전트 대화(뒤에서 도는 계산 포함) ${agentsWorking()}개가 끝나면 저절로 다시 시작합니다`, `Restarts by itself once the ${agentsWorking()} agent conversation(s) that are working (including background runs) finish`))
+      restartAfterAgents(); throw new WorkbenchError(409, t(`일하는 에이전트 대화(뒤에서 도는 계산 포함) ${agentsWorking()}개가 끝나면 저절로 다시 시작합니다`, `Restarts by itself when ${agentsWorking() === 1 ? 'the running agent conversation finishes' : `the ${agentsWorking()} running agent conversations finish`} (including background runs)`))
     }
     const r = await restartIfReady(force || !canRestart)
     if (!r.restarting) throw new WorkbenchError(409, r.reason ?? t('다시 시작하지 못했습니다', 'Could not restart'))

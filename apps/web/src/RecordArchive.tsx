@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ArchiveMove } from '@rw/core/contract/comments'
 import { commentsApi } from './api'
 import { flash } from './flash'
-import { t } from './i18n'
+import { plural, t } from './i18n'
 import { qk } from './queries'
 import { kindLabel } from './recordLabels'
 import { recordDate } from './recordsPanelHelpers'
@@ -63,18 +63,18 @@ export function RecordArchive({ rid, target, onChanged }: { rid: string; target?
       onChanged()
     }
   }
-  const restore = (moves: ArchiveMove[]) => done(async () => { const r = await commentsApi(rid).restoreArchive(moves); flash(t(`기록 ${r.restored}개를 꺼냈습니다`, `Took ${r.restored} record(s) out of the archive`)) })
+  const restore = (moves: ArchiveMove[]) => done(async () => { const r = await commentsApi(rid).restoreArchive(moves); flash(t(`기록 ${r.restored}개를 꺼냈습니다`, `Took ${plural(r.restored, 'record')} out of the archive`)) })
   const tidy = () => done(async () => {
     const { moved } = await commentsApi(rid).archiveOld()
     const n = moved.reduce((sum, m) => sum + m.ids.length, 0)
-    flash(t(`완료 기록 ${n}개를 보관으로 옮겼습니다`, `Moved ${n} done record(s) to the archive`), n ? { label: t('되돌리기', 'Undo'), run: () => void restore(moved) } : undefined)
+    flash(t(`완료 기록 ${n}개를 보관으로 옮겼습니다`, `Moved ${plural(n, 'done record')} to the archive`), n ? { label: t('되돌리기', 'Undo'), run: () => void restore(moved) } : undefined)
   })
   return (
     <details ref={box} className="record-done-fold record-archive" data-ui="보관한 기록" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>{t('보관', 'Archive')} <span className="n">{count}</span>{data.ready > 0 && <span className="record-archive-ready"> · {t(`옮길 수 있는 기록 ${data.ready}`, `${data.ready} ready to move`)}</span>}</summary>
       {open && <>
         {data.ready > 0 && <div className="record-archive-tidy">
-          <span className="muted">{t(`쓴 지 ${data.days}일 지난 완료 기록 ${data.ready}개 (이 프로젝트 전체). 지우지 않고 보관으로 옮깁니다.`, `${data.ready} done record(s) written more than ${data.days} days ago (whole project). They are moved to the archive, not deleted.`)}</span>
+          <span className="muted">{t(`쓴 지 ${data.days}일 지난 완료 기록 ${data.ready}개 (이 프로젝트 전체). 지우지 않고 보관으로 옮깁니다.`, `${plural(data.ready, 'done record')} written more than ${data.days} days ago (whole project). They are moved to the archive, not deleted.`)}</span>
           <button className="btn sm" disabled={busy} onClick={() => void tidy()}>{t('보관으로 옮기기', 'Move to archive')}</button>
         </div>}
         {files.map((f) => f.comments.map((c) => (

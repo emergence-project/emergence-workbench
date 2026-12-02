@@ -6,7 +6,7 @@ import { outputsApi, type OutputRow, type OutputStored } from './api'
 import { Dialog } from './dialogs'
 import { flash } from './flash'
 import { qk } from './queries'
-import { t } from './i18n'
+import { plural, t } from './i18n'
 import { bytes } from './outputsView'
 import type { MoreItem } from './MoreMenu'
 import { askPromote } from './OutputPromote'
@@ -37,7 +37,7 @@ export function useOutputActions(rid: string) {
     remove: async (list: OutputRow[]) => {
       let n = 0
       try { for (const o of list) { await api.remove(o.id, o.hash); n++ } } catch (e) { fail(e) }
-      if (n) flash(t(`작업물 ${n}개를 삭제했습니다`, `Deleted ${n} output(s)`))
+      if (n) flash(t(`작업물 ${n}개를 삭제했습니다`, `Deleted ${plural(n, 'output')}`))
       await reload()
     },
   }
@@ -65,7 +65,7 @@ export function OutputDeleteDialog({ list, onDone, onDelete }: { list: OutputRow
   const ok = list.filter((o) => !o.uses.length), used = list.filter((o) => o.uses.length > 0)
   const close = () => { if (!busy) onDone() }
   return (
-    <Dialog title={t(`파일 ${ok.length}개를 삭제할까요?`, `Delete ${ok.length} file(s)?`)} ui="작업물 삭제" onClose={close}
+    <Dialog title={t(`파일 ${ok.length}개를 삭제할까요?`, `Delete ${plural(ok.length, 'file')}?`)} ui="작업물 삭제" onClose={close}
       footer={<>
         <button className="btn" onClick={close} disabled={busy}>{t('취소', 'Cancel')}</button>
         <button className="btn danger" disabled={busy || !ok.length} onClick={() => { setBusy(true); void onDelete(ok).finally(() => { setBusy(false); onDone() }) }}>{t('삭제', 'Delete')}</button>

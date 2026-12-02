@@ -184,7 +184,7 @@ export function ConceptSide({ info, route }: { info: LibraryInfo | null; route: 
       </div>
       {error && <div className="empty space-empty">{t('목록을 읽지 못했습니다', 'Could not read the list')}: {error}</div>}
       {!subjects && !error && <div className="cn-loading">{t('목록을 모으는 중…', 'Gathering the list…')}</div>}
-      {subjects && total === 0 && <div className="empty space-empty">{noteCount ? t('빈 노트를 뺀 분류가 없습니다.', 'No subjects apart from empty notes.') : t('개념노트가 아직 없습니다. 첫 화면의 "개념노트 만들기"로 더합니다.', 'No concept notes yet. Add one with "New concept note" on the first screen.')}</div>}
+      {subjects && total === 0 && <div className="empty space-empty">{noteCount ? t('빈 노트를 뺀 분류가 없습니다.', 'No subjects yet. Empty notes are hidden.') : t('개념노트가 아직 없습니다. 첫 화면의 "개념노트 만들기"로 더합니다.', 'No concept notes yet. Add one with "New concept note" on the first screen.')}</div>}
       {subjects && total > 0 && <div className="side-label">{t('분류', 'Subjects')}<span className="side-label-n">{total}</span></div>}
       <SubjectGroups nodes={tree} reveal={(idModel ? current?.subjects?.[0] : current?.subject) ?? (route.page === 'library' && route.list ? route.subjectPrefix : undefined)} />
       {legacy.length > 0 && (

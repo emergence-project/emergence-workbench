@@ -13,7 +13,7 @@ import { useChatList, stateName, waitLine } from './AgentChats'
 import { asksMe, isUnseen, useSeen } from './agentSeen'
 import { feedbackSummary } from './feedbackFormat'
 import { projectColor } from './format'
-import { t } from './i18n'
+import { plural, t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { go } from './router'
@@ -125,9 +125,9 @@ export function noticesOf({ chats = [], feedback = [], errors = [], records = []
       open: () => go(r.rid === LIBRARY_RID ? (concept ? { page: 'library', topic: concept } : { page: 'library' }) : { page: 'records', rid: r.rid }) })
   }
   const counted: [Kind, Record<string, number> | undefined, (n: number) => string, (rid: string) => void][] = [
-    ['task', issues?.tasks, (n) => t(`판단을 기다리는 지시 ${n}개`, `${n} instruction(s) awaiting your decision`), (rid) => go({ page: 'records', rid })],
-    ['edit', issues?.edits, (n) => t(`검토할 노트 수정 ${n}개`, `${n} note edit(s) to review`), (rid) => go({ page: 'edits', rid })],
-    ['flow', issues?.problems, (n) => t(`결정을 기다리는 흐름 ${n}개`, `${n} flow(s) awaiting your decision`), (rid) => go({ page: 'problems', rid })],
+    ['task', issues?.tasks, (n) => t(`판단을 기다리는 지시 ${n}개`, `${plural(n, 'instruction')} awaiting your decision`), (rid) => go({ page: 'records', rid })],
+    ['edit', issues?.edits, (n) => t(`검토할 노트 수정 ${n}개`, `${plural(n, 'note edit')} to review`), (rid) => go({ page: 'edits', rid })],
+    ['flow', issues?.problems, (n) => t(`결정을 기다리는 흐름 ${n}개`, `${plural(n, 'flow')} awaiting your decision`), (rid) => go({ page: 'problems', rid })],
   ]
   for (const [kind, by, text, open] of counted) for (const [rid, n] of Object.entries(by ?? {})) if (n > 0) need.push({ key: `${kind}:${rid}`, kind, need: true, place: rid, n, text: text(n), open: () => open(rid) })
   for (const x of tidy) news.push({ key: `archive:${x.rid}:${x.ready}`, kind: 'archive', need: false, place: x.rid, n: x.ready, text: t(`완료 기록 ${x.done}개 · ${x.ready}개를 보관으로 옮길 수 있음`, `${x.done} done records · ${x.ready} can move to the archive`), open: () => go({ page: 'records', rid: x.rid }) })
@@ -207,7 +207,7 @@ export function NoticeBell() {
   // 검수가 올린 에이전트 제안 (12/2): 올린 것이 있을 때만 한 줄. 사용자가 받거나 거절할 것이라 답할 것
   const proposalsOn = usePluginOn()('proposals')
   const raised = raisedCount(useProposals(proposalsOn).data)
-  const counts = useMemo(() => raised > 0 ? [...counts0, { kind: 'feedback' as const, need: true, place: APP_RID, n: raised, text: t(`검수가 올린 에이전트 제안 ${raised}건`, `${raised} agent proposal(s) raised by the screening`), open: () => go({ page: 'feedback', proposals: true }) }] : counts0, [counts0, raised])
+  const counts = useMemo(() => raised > 0 ? [...counts0, { kind: 'feedback' as const, need: true, place: APP_RID, n: raised, text: t(`검수가 올린 에이전트 제안 ${raised}건`, `${plural(raised, 'agent proposal')} raised by the screening`), open: () => go({ page: 'feedback', proposals: true }) }] : counts0, [counts0, raised])
   const pending = usePendingRestart()
   const update = useMemo(() => pending && { ...pending, at: readyAt(pending.head) }, [pending?.head, pending?.prs.join(), pending?.waiting, pending?.until, pending?.busy]) // eslint-disable-line react-hooks/exhaustive-deps
   const stuckNow = useStuckUpdate()
@@ -227,7 +227,7 @@ export function NoticeBell() {
   const every = useMemo(() => noticesOf({ chats, feedback: fb, errors: store.get(ERRORS, []), records, tidy, issues, counts, update: update ?? undefined, stuck, reviews, unseen: isUnseen }), [chats, fb, records, tidy, issues, counts, update, stuck, reviews, errorsTick, agentSeen])
   // 읽은 소식은 목록에서 빠진다
   const all = useMemo(() => unread(every, seen), [every, seen])
-  const placeName = (id: string) => (id === APP_SELF ? t('앱', 'App') : id === APP_RID ? t('앱 개발', 'App development') : id === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : id === PAPERS ? t('논문 라이브러리', 'Paper library') : id === FIGURES ? t('그림 라이브러리', 'Figure library') : id === NETWORK ? t('네트워킹', 'Networking') : projects?.find((p) => p.id === id)?.title ?? id)
+  const placeName = (id: string) => (id === APP_SELF ? t('앱', 'App') : id === APP_RID ? t('앱 개발', 'App fixes') : id === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : id === PAPERS ? t('논문 라이브러리', 'Paper library') : id === FIGURES ? t('그림 라이브러리', 'Figure library') : id === NETWORK ? t('네트워킹', 'Networking') : projects?.find((p) => p.id === id)?.title ?? id)
   const placeIcon = (id: string) => (PLACE_ICON[id] ? <span className="tb-bell-pi" aria-hidden>{PLACE_ICON[id]}</span> : <i className="tb-bell-pc" style={{ background: projectColor(id) }} aria-hidden />)
   // 읽지 않은 소식 (끝날 때까지 남는 소식은 읽은 뒤에도 목록에 남지만 새것은 아니다)
   const fresh = (n: Notice) => !n.need && !seen.includes(n.key)
@@ -291,7 +291,7 @@ export function NoticeBell() {
               {places.map((p) => <option key={p.id} value={p.id}>{placeName(p.id)}{p.need ? ` (${p.need})` : p.fresh ? ' •' : ''}</option>)}
             </select>}
           </div>
-          {!list.length && <div className="muted tb-bell-none">{t('답할 것도, 새 소식도 없습니다', 'Nothing to answer and no new news')}</div>}
+          {!list.length && <div className="muted tb-bell-none">{t('답할 것도, 새 소식도 없습니다', 'Nothing to answer, nothing new')}</div>}
           {page.need.length > 0 && <div className="tb-bell-sec"><span><span className="turn-dot" aria-hidden />{t(`답할 것 ${page.needCount}`, `${page.needCount} to answer`)}</span></div>}
           {page.need.map(row)}
           {page.needRest > 0 && <button className="a tb-bell-more" onClick={() => setMore({ ...more, need: true })}>{t(`${page.needRest}개 더 보기`, `Show ${page.needRest} more`)}</button>}

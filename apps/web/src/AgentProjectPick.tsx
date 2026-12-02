@@ -55,7 +55,7 @@ function PickMenu({ picked, projects, appOk, apps = [], appTarget, onPick, onApp
       return <button key={p.id} role="menuitemcheckbox" aria-checked={on} className={on ? 'on' : ''} onClick={() => toggle(p.id)}>{check(on)}{p.title}</button>
     })}
     {!shown.length && <div className="muted ac-pop-h">{t('맞는 프로젝트가 없습니다', 'No matching project')}</div>}
-    {appOk && !q && <button role="menuitemradio" aria-checked={app && !appTarget} className={app && !appTarget ? 'on' : ''} onClick={() => onApp()}>{check(app && !appTarget)}{t('워크벤치 전체: 앱 수정', 'Whole workbench: fix the app')}</button>}
+    {appOk && !q && <button role="menuitemradio" aria-checked={app && !appTarget} className={app && !appTarget ? 'on' : ''} onClick={() => onApp()}>{check(app && !appTarget)}{t('워크벤치 전체: 앱 수정', 'Fix the app (whole workbench)')}</button>}
     {appOk && !q && apps.map((a) => {
       const on = app && appTarget === a.id
       return <button key={a.id} role="menuitemradio" aria-checked={on} className={on ? 'on' : ''} data-ui="다른 앱 수정" onClick={() => onApp(a.id)}>{check(on)}{t(`${a.name}: 앱 수정`, `${a.name}: fix the app`)}</button>

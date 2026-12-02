@@ -147,13 +147,13 @@ export function PickSendMenu({ at, first, chat, onChoose, onCancel }: { at: { x:
     window.addEventListener('pointerdown', outside, true)
     return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('pointerdown', outside, true) }
   }, [])
-  const name: Record<PickDest, string> = { chat: t('열린 대화에 붙이기', 'Attach to the open chat'), feedback: t('피드백으로 남기기', 'Leave as feedback') }
+  const name: Record<PickDest, string> = { chat: t('열린 대화에 붙이기', 'Attach to the open conversation'), feedback: t('피드백으로 남기기', 'Leave as feedback') }
   const keyOf: Record<PickDest, string> = { chat: first === 'chat' ? '↵' : '', feedback: first === 'feedback' ? '↵ · F' : 'F' }
   return createPortal(
     <div ref={box} className="menu pick-send" data-picker-ui data-feedback-ui role="menu" data-ui="보낼 곳 메뉴" style={{ left: Math.max(8, Math.min(at.x + 8, innerWidth - 248)), top: Math.max(8, Math.min(at.y + 8, innerHeight - 120)) }}>
       <div className="pick-send-h muted">{t('이 부위를', 'Send this part')}</div>
       {order.map((d) => (
-        <button key={d} role="menuitem" disabled={d === 'chat' && !chat} data-tip={d === 'chat' && !chat ? t('이 화면에는 붙일 대화 입력란이 없습니다', 'No chat input on this screen') : undefined} onClick={() => pick(d)}>
+        <button key={d} role="menuitem" disabled={d === 'chat' && !chat} data-tip={d === 'chat' && !chat ? t('이 화면에는 붙일 대화 입력란이 없습니다', 'No conversation input on this screen') : undefined} onClick={() => pick(d)}>
           {d === 'chat' ? Icon.comment : Icon.feedback}<span>{name[d]}</span><span className="muted pick-send-k">{keyOf[d]}</span>
         </button>
       ))}

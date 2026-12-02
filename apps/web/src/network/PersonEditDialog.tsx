@@ -78,7 +78,7 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
       forgetKept(scope)
       onSaved(t('프로필을 저장했습니다', 'Profile saved'))
       onDone(personId(name))
-    } catch (e) { setMessage(t(`저장하지 못했습니다 — ${(e as Error).message}`, `Couldn't save: ${(e as Error).message}`)); setBusy(false) }
+    } catch (e) { setMessage(t(`저장하지 못했습니다 — ${(e as Error).message}`, `Could not save: ${(e as Error).message}`)); setBusy(false) }
   }
 
   const sub = affiliations[0] || d.note.trim()

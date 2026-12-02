@@ -18,7 +18,7 @@ export function NoteAuthors({ person, people, onSaved }: { person: PersonView; p
     id: personId(a.name), name: a.name, aliases: [], author: true, affiliations: a.affiliations, orgs: [], tags: [], emails: [], added: false, star: false,
   }
   const saveAuthors = async (next: Author[], message: string) => {
-    try { const v = await latexApi.saveAuthors(next); queryClient.setQueryData(qk.latexSetup, v); announce(); onSaved(message) } catch (e) { onSaved(t(`저장하지 못했습니다 — ${(e as Error).message}`, `Couldn't save: ${(e as Error).message}`)) }
+    try { const v = await latexApi.saveAuthors(next); queryClient.setQueryData(qk.latexSetup, v); announce(); onSaved(message) } catch (e) { onSaved(t(`저장하지 못했습니다 — ${(e as Error).message}`, `Could not save: ${(e as Error).message}`)) }
   }
   const add = async () => {
     const name = (await askText({ title: t('노트 저자 추가', 'Add note author'), label: t('이름', 'Name'), hint: t('네트워킹에 있는 사람이면 그 이름을 그대로 적습니다. 소속·이메일은 그 사람 페이지에서 적습니다.', 'For someone in Networking, type their name exactly. Add affiliation and email on their person page.'), ok: t('추가', 'Add') }))?.replace(/\s+/g, ' ').trim()

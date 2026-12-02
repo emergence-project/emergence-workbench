@@ -77,7 +77,7 @@ export function FeatureSettings({ item }: { item?: string }) {
         {later && f.q.data?.groupRoom === false && ['group-room', 'debate'].map((id) => <LaterRow key={id} id={id} name={pick(LATER_TEXT[id]!.name!)} />)}
       </div>
       {later && <p className="set-desc feat-foot">{t('추후 배포 예정인 기능은 이 판에서 켤 수 없습니다. 무엇인지는 ', 'Features marked as coming later cannot be turned on in this build. See what they are in ')}<a className="a" href={href({ page: 'about', part: 'research' })}>{t('소개 › 실험', 'About › Experiments')}</a>{t('에서 봅니다.', '.')}</p>}
-      <p className="set-desc feat-foot">{t('끌 수 없는 기본 기능(에이전트 대화, 기록, 지식 라이브러리 등)은 ', 'Built-in features that cannot be turned off (agent chat, records, the knowledge library and so on) are described in ')}<a className="a" href={href({ page: 'about', part: 'layout' })}>{t('소개 › 앱의 구성', 'About › Layout')}</a>{t('에서 봅니다.', '.')}</p>
+      <p className="set-desc feat-foot">{t('끌 수 없는 기본 기능(에이전트 대화, 기록, 지식 라이브러리 등)은 ', 'Built-in features that cannot be turned off (agent conversations, records, the knowledge library and so on) are described in ')}<a className="a" href={href({ page: 'about', part: 'layout' })}>{t('소개 › 앱의 구성', 'About › Layout')}</a>{t('에서 봅니다.', '.')}</p>
     </>
   )
 }

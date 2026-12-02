@@ -79,7 +79,7 @@ export function useReposDiffCount(): number {
 }
 export function ReposRailCount() {
   const n = useReposDiffCount()
-  return n ? <span className="rail-count" title={t(`GitHub와 다른 프로젝트 ${n}개`, `${n} project(s) differ from GitHub`)}>{n}</span> : null
+  return n ? <span className="rail-count" title={t(`GitHub와 다른 프로젝트 ${n}개`, `${plural(n, 'project')} out of sync with GitHub`)}>{n}</span> : null
 }
 
 /**
@@ -98,7 +98,7 @@ function PersonalRows() {
   const ba = repoBehindAhead(repo)
   const changes = ok ? (repo.dirty ?? 0) + (repo.untracked ?? 0) : 0
   const failed = error ?? lastPull?.error ?? null
-  const compare = failed ? <span><span className="turn-dot" aria-hidden /> {t('받지 못함', "Couldn't pull")}</span>
+  const compare = failed ? <span><span className="turn-dot" aria-hidden /> {t('받지 못함', "Could not pull")}</span>
     : !ok || !ba ? <span className="muted">—</span>
       : !ba.ahead && !ba.behind ? <span><span className="repo-ok">✓</span> {t('같음', 'Same')}</span>
         : <span><span className="turn-dot" aria-hidden /> {ba.behind > 0 && `↓${ba.behind}`}{ba.behind > 0 && ba.ahead > 0 && ' '}{ba.ahead > 0 && `↑${ba.ahead}`}</span>
@@ -111,7 +111,7 @@ function PersonalRows() {
       <tr className="repos-group-h"><td colSpan={6}>{t('앱', 'App')}</td></tr>
       <tr data-ui="저장소 줄" data-ui-item="개인 저장소">
         <td className="repos-name"><span title={t('피드백과 처리 기록 · 공통 규칙이 든 비공개 저장소. 피드백 화면은 여기서 받은 기록을 보입니다', 'The private repository with feedback, handling records and common rules. The feedback screen shows what is pulled here')}>{t('개인 저장소 · 피드백 · 공통 규칙', 'Personal repository · feedback · common rules')}</span>
-          {failed && <div className="repo-err">! {t(`받지 못했습니다: ${failed}`, `Couldn't pull: ${failed}`)}</div>}</td>
+          {failed && <div className="repo-err">! {t(`받지 못했습니다: ${failed}`, `Could not pull: ${failed}`)}</div>}</td>
         <td>{ok && repo.branch ? <code>{repo.branch}</code> : <span className="muted">—</span>}</td>
         <td title={failed ? t('그래서 피드백 화면의 처리 기록이 늦게 보일 수 있습니다', 'So handling records on the feedback screen can show up late') : undefined}>{compare}</td>
         <td>{changes > 0 ? t(`${changes}개`, plural(changes, 'change')) : <span className="muted">{t('없음', 'None')}</span>}</td>

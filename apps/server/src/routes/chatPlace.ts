@@ -164,7 +164,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
       const name = cfg.label ?? cfg.machine
-      return reply.status(503).send({ error: t(`서버(${name})에 닿지 않습니다. 서버가 켜져 있고 Tailscale이 이어졌는지 보세요. 설정 › 고급 › 여러 기기로 쓰기에서 대화를 이 컴퓨터에서 돌리게 바꿀 수도 있습니다`, `Cannot reach the server (${name}). Check that it is on and Tailscale is connected, or run chats on this computer in Settings › Advanced › Use on several devices`) })
+      return reply.status(503).send({ error: t(`서버(${name})에 닿지 않습니다. 서버가 켜져 있고 Tailscale이 이어졌는지 보세요. 설정 › 고급 › 여러 기기로 쓰기에서 대화를 이 컴퓨터에서 돌리게 바꿀 수도 있습니다`, `Cannot reach the server (${name}). Check that it is on and Tailscale is connected, or run conversations on this computer in Settings › Advanced › Use on several devices`) })
     }
   })
 

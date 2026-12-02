@@ -52,7 +52,7 @@ export function NewPapersSection({ person, onSaved }: { person: PersonView; onSa
         {d && <span className="count">{[how, t('최근 90일 · 하루 한 번', 'last 90 days · once a day'), d.checkedAt ? cardTime(d.checkedAt) : null].filter(Boolean).join(' · ')}</span>}
       </div>
       {error ? <p className="muted">{error.message}</p> : !d ? <p className="muted">{t('찾는 중…', 'Searching…')}</p> : <>
-        {d.error && <p className="muted">{t(`이번에는 찾지 못했습니다 (${d.error}). 지난 결과입니다.`, `Couldn't search this time (${d.error}). Showing the last result.`)}</p>}
+        {d.error && <p className="muted">{t(`이번에는 찾지 못했습니다 (${d.error}). 지난 결과입니다.`, `Could not search this time (${d.error}). Showing the last result.`)}</p>}
         {d.papers.length === 0
           ? <p className="muted">{!d.live && d.checkedAt === null ? t('개발용 예제 모드에서는 바깥에서 찾지 않습니다.', 'Sample mode does not search online.') : t('최근 90일 안에 새 논문이 없습니다.', 'No new papers in the last 90 days.')}</p>
           : <ul className="net-new-list">

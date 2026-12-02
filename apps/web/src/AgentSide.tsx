@@ -69,7 +69,7 @@ function ChatPlaceNote() {
   if (!p?.remote) return null
   const name = p.server?.label ?? p.server?.machine ?? ''
   return <>
-    <p className={`ac-place${p.error ? ' error-text' : ''}`} data-ui="대화 서버">{p.error ? t(`서버(${name})에 닿지 않습니다`, `Cannot reach the server (${name})`) : t(`대화는 ${name}에서 돕니다`, `Chats run on ${name}`)}</p>
+    <p className={`ac-place${p.error ? ' error-text' : ''}`} data-ui="대화 서버">{p.error ? t(`서버(${name})에 닿지 않습니다`, `Cannot reach the server (${name})`) : t(`대화는 ${name}에서 돕니다`, `Conversations run on ${name}`)}</p>
     {/* 읽기만이면 그 줄이 버전이 다르다는 것과 할 일을 함께 말하므로 버전 줄은 숨긴다 */}
     {!p.error && !p.readOnly && <ServerSkewNote />}
     {/* 계약 번호가 달라 읽기만 (11/29 결정 14): 보내면 거절되니 어느 쪽을 업데이트할지 먼저 알린다 */}
@@ -81,7 +81,7 @@ function ChatPlaceNote() {
 function ServerSkewNote() {
   const skew = serverSkew(useQuery({ queryKey: qk.devices, queryFn: devicesApi.get, refetchInterval: 60_000 }).data?.devices)
   if (!skew) return null
-  return <p className="ac-place ac-skew" data-ui="서버 버전 다름">{t(`${skew.name}의 앱(${skew.server})이 이 컴퓨터(${skew.here})와 다릅니다: ${skew.gap}. 대화 화면이 맞지 않으면 두 컴퓨터를 새 버전으로 다시 시작하세요`, `The app on ${skew.name} (${skew.server}) differs from this computer (${skew.here}): ${skew.gap}. If chat screens look wrong, restart both on the new version`)}</p>
+  return <p className="ac-place ac-skew" data-ui="서버 버전 다름">{t(`${skew.name}의 앱(${skew.server})이 이 컴퓨터(${skew.here})와 다릅니다: ${skew.gap}. 대화 화면이 맞지 않으면 두 컴퓨터를 새 버전으로 다시 시작하세요`, `The app on ${skew.name} (${skew.server}) differs from this computer (${skew.here}): ${skew.gap}. If conversation screens look wrong, restart both on the new version`)}</p>
 }
 
 /** 프로젝트 밖 화면의 터미널: rid의 폴더(중앙은 앱 저장소, 못 찾으면 홈)에서 연다. rid를 아직 모르면(대화 목록을 받는 중) 기다린다.
@@ -158,8 +158,8 @@ function TalkToCentral({ onOpened }: { onOpened(id: string): void }) {
   const kinds = useStartKinds(), shownStart = kinds ? kindStart(kinds, 'central', 'claude-code') : undefined
   const acc = useNewChatAccount('claude', 'central', (v) => setStart((o) => ({ ...o, ...(v.model && { model: v.model }), ...(v.effort && { effort: v.effort }) })))
   const chip = (
-    <PopButton ui="보낼 곳" tip={t('보낼 곳', 'Send to')} pill label={<span className="ac-dest-text">{dest === 'central' ? t('중앙', 'Central') : t('새 대화', 'New chat')} ▾</span>}>
-      {(close) => ([['central', t('중앙에게', 'To Central'), t('질문 · 앱 고치기 · 프로젝트 작성을 한곳에서', 'Questions, app fixes and project writing in one place')], ['new', t('이 화면에서 새 대화', 'New chat from here'), t('중앙을 거치지 않고 고른 프로젝트에서 바로', 'Straight in the chosen project, without Central')]] as const).map(([d, name, hint]) => (
+    <PopButton ui="보낼 곳" tip={t('보낼 곳', 'Send to')} pill label={<span className="ac-dest-text">{dest === 'central' ? t('중앙', 'Central') : t('새 대화', 'New conversation')} ▾</span>}>
+      {(close) => ([['central', t('중앙에게', 'Send to Central'), t('질문 · 앱 고치기 · 프로젝트 작성을 한곳에서', 'Questions, app fixes and project writing in one place')], ['new', t('이 화면에서 새 대화', 'New conversation from here'), t('중앙을 거치지 않고 고른 프로젝트에서 바로', 'Straight in the chosen project, without Central')]] as const).map(([d, name, hint]) => (
         <button key={d} role="menuitemradio" aria-checked={dest === d} className={`ac-pop-item${dest === d ? ' on' : ''}`} onClick={() => { close(); pickDest(d) }}>
           <span className="ac-pop-check" aria-hidden>{dest === d ? Icon.check : null}</span>
           <span className="ac-pop-what"><span>{name}</span><span className="muted">{hint}</span></span>

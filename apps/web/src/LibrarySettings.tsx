@@ -35,7 +35,7 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
       if (brief.status === 'fulfilled') setFigures(brief.value)
       if (concepts.status === 'fulfilled') setConceptTotal(concepts.value.total)
       setErrors([library, git, brief, concepts].flatMap((r, i) => r.status === 'rejected'
-        ? [t(`${['라이브러리', 'Git 상태', '그림 수', '개념노트 수'][i]}를 읽지 못했습니다: ${String(r.reason instanceof Error ? r.reason.message : r.reason)}`, `Couldn't read ${['library', 'Git status', 'figure count', 'concept note count'][i]}: ${String(r.reason instanceof Error ? r.reason.message : r.reason)}`)] : []))
+        ? [t(`${['라이브러리', 'Git 상태', '그림 수', '개념노트 수'][i]}를 읽지 못했습니다: ${String(r.reason instanceof Error ? r.reason.message : r.reason)}`, `Could not read ${['library', 'Git status', 'figure count', 'concept note count'][i]}: ${String(r.reason instanceof Error ? r.reason.message : r.reason)}`)] : []))
       setLoaded(true)
     })
     return () => { active = false }
@@ -54,7 +54,7 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
         <div className="set-rows">
           <SetRow ui="라이브러리 경로" name={t('경로', 'Path')}
             desc={info?.path ? <ReadOnlyPath label={t('라이브러리 경로', 'Library path')} path={info.path} />
-              : !loaded ? t('라이브러리를 읽는 중…', 'Reading the library…') : info ? t('라이브러리 폴더가 연결되지 않았습니다.', 'No library folder is linked.') : t('라이브러리 경로를 확인할 수 없습니다.', 'Couldn\'t find the library path.')}>
+              : !loaded ? t('라이브러리를 읽는 중…', 'Reading the library…') : info ? t('라이브러리 폴더가 연결되지 않았습니다.', 'No library folder is linked.') : t('라이브러리 경로를 확인할 수 없습니다.', 'Could not find the library path.')}>
             <span className="nowrap tip-end" data-tip={t('앱 설정 파일 config.yaml의 library:', 'library: in the app settings file config.yaml')}><LibraryLink /></span>
           </SetRow>
           {info?.path && <LibraryGitRow loaded={loaded} repo={repo} gitMissing={gitMissing} onStarted={(message) => { onSaved(message); void reloadRepo() }} />}

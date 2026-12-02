@@ -128,7 +128,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     const name = req.params.name
     if (opts.sandbox) { if (name !== 'studio') sampleUpdating.add(name); return view() }
     const me = machineName()
-    if (name === me) throw new WorkbenchError(400, t('이 컴퓨터는 설정 › 앱 기본정보에서 업데이트합니다', 'Update this computer under Settings › App'))
+    if (name === me) throw new WorkbenchError(400, t('이 컴퓨터는 설정 › 앱 기본정보에서 업데이트합니다', 'Update this computer under Settings › About this app'))
     const cfg = config()
     if (!cfg) throw new WorkbenchError(409, t('서버로 정한 컴퓨터가 없습니다. 먼저 한 컴퓨터를 서버로 정해 주세요', 'No computer is set as the server yet'))
     if (cfg.machine === me) hub.requestUpdate(name)

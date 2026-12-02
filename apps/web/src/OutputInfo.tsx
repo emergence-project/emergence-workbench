@@ -57,7 +57,7 @@ function OutputDetail({ rid, o }: { rid: string; o: OutputRow }) {
           else if (u.kind === 'attempt') { const [flow, attempt] = u.ref.split('/'); go({ page: 'problems', rid, id: flow, ...(attempt && { attempt }) }) }
         }
         return <button key={`${u.kind}:${u.ref}`} className="tag label line" title={u.ref} onClick={to}>{u.label}</button>
-      })}</div> : <p className="out-hint">{t('노트 본문이나 흐름 시도의 files가 workbench/outputs/<폴더>/<파일>을 가리키면 쓰임이 됩니다', 'It becomes used when a note body or a flow attempt\'s files points to workbench/outputs/<folder>/<file>')}</p>}
+      })}</div> : <p className="out-hint">{t('노트 본문이나 흐름 시도의 files가 workbench/outputs/<폴더>/<파일>을 가리키면 쓰임이 됩니다', 'Marked as used when a note or a flow attempt points to workbench/outputs/<folder>/<file>')}</p>}
       {used && <p className="out-hint">{t('근거로 쓰이는 동안은 보관 · 삭제할 수 없습니다', 'While used as evidence it cannot be archived or deleted')}</p>}
       <div className="out-btns">
         <button className="btn" data-ui="작업물 폴더에서 보기" onClick={() => void a.reveal(o)}>{t('폴더에서 보기', 'Show in folder')}</button>

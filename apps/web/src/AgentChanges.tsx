@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, APP_RID, type Chat, type ChatItem, type ChatMessageBody } from './api'
-import { t } from './i18n'
+import { plural, t } from './i18n'
 import { qk } from './queries'
 import { Delta, reviewOf } from './AgentChats'
 import { useUnsent } from './unsent'
@@ -67,7 +67,7 @@ export function Changes({ chat, onSaved }: { chat: Chat; onSaved(m: string): voi
   return (
     <section className="ac-changes" data-ui="바뀐 곳">
       <div className="ac-work-row ac-change-all">
-        <span className="muted">{t(`파일 ${files.length}`, `${files.length} file(s)`)}</span>
+        <span className="muted">{t(`파일 ${files.length}`, `${plural(files.length, 'file')}`)}</span>
         <span className="sp" />
         <button className="a" data-ui="바뀐 곳 모두 펼치기" onClick={() => setOpened(files, !allOpen)}>{allOpen ? t('모두 접기', 'Collapse all') : t('모두 펼치기', 'Expand all')}</button>
       </div>
@@ -105,7 +105,7 @@ export function Changes({ chat, onSaved }: { chat: Chat; onSaved(m: string): voi
       })}
       {fail && <span className="error-text ac-hint">{fail}</span>}
       <div className="ac-card-row">
-        <span className="muted ac-hint">{ready.length ? t(`코멘트 ${ready.length}개`, `${ready.length} comment(s)`) : t('문단을 누르면 코멘트를 답니다', 'Click a change to comment')}</span>
+        <span className="muted ac-hint">{ready.length ? t(`코멘트 ${ready.length}개`, `${plural(ready.length, 'comment')}`) : t('문단을 누르면 코멘트를 답니다', 'Click a change to comment')}</span>
         <span className="sp" />
         <button className="btn primary sm" data-ui="코멘트 보내기" disabled={!ready.length || busy} onClick={() => void send()}>{t('에이전트에게 보내기', 'Send to the agent')}</button>
       </div>

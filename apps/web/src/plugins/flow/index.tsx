@@ -8,7 +8,7 @@ import type { WebPlugin } from '..'
 import { ProblemsPage, problemTurns, useProblems } from '../../Problems'
 import { flowName } from '../../projectProfile'
 import { Icon } from '../../icons'
-import { t } from '../../i18n'
+import { plural, t } from '../../i18n'
 import { go } from '../../router'
 
 export const flowWeb: WebPlugin = {
@@ -28,6 +28,6 @@ export const flowWeb: WebPlugin = {
   },
   SidebarRow: ({ rid, route, kind, count }) => (
     <button className={`nav side-row${route.page === 'problems' ? ' on' : ''}`} aria-current={route.page === 'problems' ? 'page' : undefined} data-ui="흐름 블록" title={`${flowName(kind)}: ${t('메시지를 쓰고 시작한 질문과 그 아래에서 해 본 방법들', 'questions you started with a message, and the methods tried under them')}`} onClick={() => go({ page: 'problems', rid })}>
-      <span className="q-ico" aria-hidden>{Icon.branch}</span><span className="label">{t('흐름', 'Flow')}</span>{count ? <span className="rail-count" title={t(`결정을 기다리는 방향 보고 ${count}개`, `${count} direction report(s) waiting for your decision`)}>{count}</span> : null}</button>
+      <span className="q-ico" aria-hidden>{Icon.branch}</span><span className="label">{t('흐름', 'Flow')}</span>{count ? <span className="rail-count" title={t(`결정을 기다리는 방향 보고 ${count}개`, `${plural(count, 'direction report')} waiting for your decision`)}>{count}</span> : null}</button>
   ),
 }

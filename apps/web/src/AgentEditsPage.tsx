@@ -8,7 +8,7 @@ import { agentChatsApi, agentEditsApi, commentsApi, ConflictError, type CommentE
 import { ComposeBox, SayCard } from './Conversation'
 import { talksOf, talkTurn, talkWhen } from './editTalk'
 import { MemoText } from './memo'
-import { t } from './i18n'
+import { plural, t } from './i18n'
 import { Icon } from './icons'
 import { useAgentEdits, useTopicsOverview } from './projectQueries'
 import { LOOSE_NOTES_LABEL } from './noteKinds'
@@ -429,7 +429,7 @@ function Talk({ h, talks, busy, onAct, onAsk }: { h: EditHunk; talks: CommentEnt
 /** 수정의 답은 before/after 고침을 빼고 설명만 (고친 글은 위 후 칸에 보인다) */
 function answerText(body: string): string {
   const { text, fixes } = splitNoteFixes(body)
-  return fixes.length ? `${text.trim()}\n\n${t(`(고침 ${fixes.length}곳은 위 후 칸에 반영)`, `(${fixes.length} change(s) shown in the After column above)`)}`.trim() : body
+  return fixes.length ? `${text.trim()}\n\n${t(`(고침 ${fixes.length}곳은 위 후 칸에 반영)`, `(${plural(fixes.length, 'change')} shown in the After column above)`)}`.trim() : body
 }
 
 const when = (iso: string) => iso.slice(5, 16).replace('-', '/').replace('T', ' ')

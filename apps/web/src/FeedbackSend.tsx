@@ -72,7 +72,7 @@ export function FeedbackMore({ list }: { list: FeedbackItem[] }) {
   }
   const send = () => run(async () => {
     const r = await api.exportFeedback()
-    return t(`${r.count}개를 파일로 만들었습니다: ${r.file} — 카카오톡이나 메일로 관리자에게 보내 주세요`, `Saved ${r.count} items to ${r.file}. Send this file to the app's maintainer by chat or email`)
+    return t(`${r.count}개를 파일로 만들었습니다: ${r.file} — 카카오톡이나 메일로 관리자에게 보내 주세요`, `Saved ${r.count} items to ${r.file}. Send this file to the app's maintainer by message or email`)
   })
   const take = (file: File) => run(async () => {
     let body: unknown

@@ -11,7 +11,7 @@ import { api, type AgentKind } from './api'
 import { AgentLogo } from './agentLogos'
 import { AGENT_NAME, useAgentKinds, useAgentPrefs } from './AgentPick'
 import { TRUST_NAME } from './ChatComposer'
-import { t, HERE } from './i18n'
+import { HERE, plural, t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { href } from './router'
@@ -36,7 +36,7 @@ const account = (k: Kind | undefined) => [k?.email, k?.plan].filter(Boolean).joi
  * 넓히면 서버가 수를 주지 않는다(새 대화부터)
  */
 export function noteNarrowed(v: Pick<AgentSettings, 'narrowed'>, onSaved: (message: string) => void): void {
-  if (v.narrowed) onSaved(t(`열린 대화 ${v.narrowed}개가 다음 차례부터 좁아집니다`, `${v.narrowed} open conversation(s) narrow from their next turn`))
+  if (v.narrowed) onSaved(t(`열린 대화 ${v.narrowed}개가 다음 차례부터 좁아집니다`, `Narrows ${plural(v.narrowed, 'open conversation')} from the next turn`))
 }
 
 /** 설정 › 에이전트 › 권한과 자동화 범위의 「에이전트」: 에이전트마다 한 줄 (자동 검토는 같은 쪽 「자동으로 하는 일」로) */

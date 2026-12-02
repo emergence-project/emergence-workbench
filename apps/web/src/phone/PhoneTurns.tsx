@@ -4,7 +4,7 @@ import { api, type FeedbackItem } from '../api'
 import { ApproveButton, Compose } from '../FeedbackAnswer'
 import { projectColor } from '../format'
 import { Card, CardActions, CardLabel, cardClass, CardTurn, type CardKind } from '../Card'
-import { eulReul, t } from '../i18n'
+import { eulReul, plural, t } from '../i18n'
 import { kindLabel } from '../recordLabels'
 import { Icon } from '../icons'
 import { RECORD_KIND_ICON, RecordList } from '../RecordList'
@@ -136,7 +136,7 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: TurnItem; onOpen(): vo
       </>
   } else if (x.kind === 'flow') {
     label = <CardLabel icon={Icon.branch}>{t('흐름', 'Flow')}</CardLabel>
-    body = <><div className="kcard-title">{t(`결정을 기다리는 흐름 ${x.n}개`, `${x.n} flow(s) awaiting your decision`)}</div>
+    body = <><div className="kcard-title">{t(`결정을 기다리는 흐름 ${x.n}개`, `${plural(x.n, 'flow')} awaiting your decision`)}</div>
       <div className="ph-body">{t('방향 보고를 보고 계속 · 좁히기 · 종료를 정합니다.', 'Read the direction report and decide to continue, narrow or close.')}</div></>
     bottom = <Project rid={x.rid} name={x.project} />
   } else {

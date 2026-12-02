@@ -31,7 +31,7 @@ export function useChatHere() {
 export function ChatPlaceChip({ h }: { h: ReturnType<typeof useChatHere> }) {
   if (!h.show) return null
   // 서버를 고를 수 없는 까닭 (닿지 않음 · 읽기만): 서버 항목의 설명과 단추 툴팁에 적는다
-  const why = h.readOnly ? t(`${h.readOnly}. 그동안 새 대화는 ${HERE.ko}에서 돌립니다`, `${h.readOnly}. Until then new chats run on ${HERE.en}`)
+  const why = h.readOnly ? t(`${h.readOnly}. 그동안 새 대화는 ${HERE.ko}에서 돌립니다`, `${h.readOnly}. Until then new conversations run on ${HERE.en}`)
     : h.down ? t(`서버(${h.server})에 닿지 않아 ${HERE.ko}에서 돌립니다`, `Cannot reach the server (${h.server}), so it runs on ${HERE.en}`) : null
   const name = h.here ? t(HERE.ko, HERE.En) : t('서버', 'Server')
   const items: [boolean, string, string][] = [
@@ -39,7 +39,7 @@ export function ChatPlaceChip({ h }: { h: ReturnType<typeof useChatHere> }) {
     [true, t(HERE.ko, HERE.En), t(`${HERE.ko}의 계정 · 폴더로, ${HERE.ko}에서만 이어 씁니다`, `Uses the accounts and folders of ${HERE.en}; continue it on ${HERE.en} only`)],
   ]
   return (
-    <PopButton ui="대화 도는 곳 고르기" wide tip={why ?? t(`대화 도는 곳: ${name}`, `Where the chat runs: ${name}`)}
+    <PopButton ui="대화 도는 곳 고르기" wide tip={why ?? t(`대화 도는 곳: ${name}`, `Where the conversation runs: ${name}`)}
       label={<><span className="ac-pop-ico" aria-hidden>{Icon.server}</span><span className={`ac-pop-text${why ? ' error-text' : ''}`}>{name} ▾</span></>}>
       {(close) => items.map(([v, label, desc]) => {
         const on = h.here === v

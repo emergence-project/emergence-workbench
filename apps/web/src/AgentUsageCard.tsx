@@ -14,7 +14,7 @@ export function UsageCard({ it, title }: { it: UsageItem; title?: string }) {
       {it.rows ? it.rows.map((r, i) => (
         <div key={i} className="ac-usage-row">
           <div className="ac-usage-name">
-            <span>{r.plan ? `${r.name} · ${r.plan}` : r.name}{r.here && <span className="tag">{t('이 대화', 'This chat')}</span>}</span>
+            <span>{r.plan ? `${r.name} · ${r.plan}` : r.name}{r.here && <span className="tag">{t('이 대화', 'This conversation')}</span>}</span>
             {r.roles.length > 0 && <span className="muted">{r.roles.map((x) => ROLE[x]()[0]).join(' · ')}</span>}
           </div>
           {r.limits && (r.limits.five || r.limits.week) ? (
@@ -26,7 +26,7 @@ export function UsageCard({ it, title }: { it: UsageItem; title?: string }) {
           ) : <div className="muted">{t('아직 모름 — 로그인하지 않았거나 Claude Code가 답하지 않았습니다', 'Not known yet — not logged in, or Claude Code did not answer')}</div>}
         </div>
       )) : it.error ? <span className="error-text">! {it.error}</span> : <span className="muted">{t('읽는 중…', 'Reading…')}</span>}
-      {it.rows && <a className="a ac-usage-more" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('대화 종류마다 계정 고르기는 설정 › 에이전트 › 대화 기본 설정', 'Pick the account for each kind of chat in Settings › Agents › Conversation defaults')}</a>}
+      {it.rows && <a className="a ac-usage-more" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('대화 종류마다 계정 고르기는 설정 › 에이전트 › 대화 기본 설정', 'Pick the account for each kind of conversation in Settings › Agents › Conversation defaults')}</a>}
     </li>
   )
 }

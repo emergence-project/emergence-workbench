@@ -34,7 +34,7 @@ export function AppLinkProvider({ feedback, children }: { feedback: boolean; chi
 function Link({ p, tips, children }: { p: Exclude<AppLinkPart, { kind: 'text' }>; tips: Map<string, string>; children: ReactNode }) {
   if (p.kind === 'pr') return <a className="a" data-ui="PR 링크" href={p.url} target="_blank" rel="noreferrer" title={t(`PR #${p.n} (GitHub)`, `PR #${p.n} (GitHub)`)}>{children}</a>
   const [to, tip] = p.kind === 'agent'
-    ? [href({ page: 'agent', id: p.id }), `${t('대화', 'Chat')} ${p.id}${tips.get(p.id) ? ` · ${tips.get(p.id)}` : ''}`]
+    ? [href({ page: 'agent', id: p.id }), `${t('대화', 'Conversation')} ${p.id}${tips.get(p.id) ? ` · ${tips.get(p.id)}` : ''}`]
     : [href({ page: 'feedback', key: p.key }), `${t('피드백', 'Feedback')} ${p.key}${tips.get(p.key) ? ` · ${tips.get(p.key)}` : ''}`]
   return <a className="a memo-link app-link" data-ui={p.kind === 'agent' ? '대화 링크' : '피드백 링크'} href={to} title={tip}><LinkMark kind={p.kind} />{children}</a>
 }
@@ -66,7 +66,7 @@ const ROUTE_NAME: Partial<Record<Route['page'], string>> = {
   overview: t('첫 화면', 'Start'), records: t('기록', 'Records'), todo: t('기록', 'Records'), log: t('기록', 'Records'), task: t('지시', 'Instruction'),
   file: t('파일', 'File'), doc: t('자료', 'Materials'), part: t('원고', 'Manuscript'), notes: t('원고', 'Manuscript'), topic: t('주제', 'Topic'),
   concept: t('개념노트', 'Concept note'), paper: t('문헌노트', 'Literature note'), problems: t('흐름', 'Flow'), edits: t('수정 검토', 'Edit review'),
-  statement: t('진술', 'Statement'), info: t('프로젝트 정보', 'Project info'), agent: t('에이전트 대화', 'Agent chat'), feedback: t('피드백', 'Feedback'),
+  statement: t('진술', 'Statement'), info: t('프로젝트 정보', 'Project info'), agent: t('에이전트 대화', 'Agent conversation'), feedback: t('피드백', 'Feedback'),
   about: t('소개', 'About'), settings: t('설정', 'Settings'), review: t('수정 검토', 'Edit review'), library: t('지식', 'Knowledge'),
 }
 

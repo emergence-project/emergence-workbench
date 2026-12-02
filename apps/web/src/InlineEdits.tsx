@@ -7,7 +7,7 @@ import { SuggestionCard } from './SuggestionReview'
 import { ObsidianMarkdown, type RenderOptions } from './ObsidianMarkdown'
 import { useAgentEdits } from './projectQueries'
 import { qk } from './queries'
-import { t } from './i18n'
+import { plural, t } from './i18n'
 import { Icon } from './icons'
 import { go } from './router'
 
@@ -28,7 +28,7 @@ export function InlineEdits({ rid, files, cards = true }: { rid: string; files: 
   if (!reviews) return <p className="muted ie-empty">…</p>
   if (held.length) return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} k={r.key} title={r.title} rid={rid} />)}{cards
     ? held.map((s) => <SuggestionCard key={s.id} s={s} rid={rid} options={options} />)
-    : <p className="muted ie-held" data-ui="기록 안 제안 안내">{t(`내 문단에 대한 제안 ${held.length}개가 기다립니다.`, `${held.length} suggestion(s) on your paragraphs are waiting.`)} <button type="button" className="a" onClick={() => go({ page: 'edits', rid })}>{t('수정 검토에서 보기', 'Open in edit review')} ›</button></p>}</div>
+    : <p className="muted ie-held" data-ui="기록 안 제안 안내">{t(`내 문단에 대한 제안 ${held.length}개가 기다립니다.`, `Waiting: ${plural(held.length, 'suggestion')} on your paragraphs.`)} <button type="button" className="a" onClick={() => go({ page: 'edits', rid })}>{t('수정 검토에서 보기', 'Open in edit review')} ›</button></p>}</div>
   if (!rows.length) return <p className="muted ie-empty">{t('검토할 고친 곳이 없습니다 (모두 승인했거나 되돌림).', 'No changes left to review (all approved or reverted).')}</p>
   return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} k={r.key} title={r.title} rid={rid} />)}</div>
 }
