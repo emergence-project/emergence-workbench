@@ -455,8 +455,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-mockup figcaption { display: flex; gap: var(--sp-2); align-items: baseline; font-size: var(--fs-xs); min-width: 0; }
 .ac-mockup-name { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 새 대화를 돌릴 곳 (서버 | 이 맥, 11/20) */
-.ac-here-pick { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); font-size: var(--fs-sm); flex-wrap: wrap; }
-.ac-here-pick .muted { min-width: 0; }
 
 /* 앱이 다시 켜진 뒤의 허락 · 계획 카드 (11/28): 시각 줄 + 오른쪽 태그, 노란 태그에서 이어져 펼쳐지는 상자 */
 .ac-restored-wrap { display: flex; flex-direction: column; }

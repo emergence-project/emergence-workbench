@@ -5,6 +5,7 @@ import { Card, CardActions, CardLabel } from './Card'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { PROJECT_STATE_DOT, PROJECT_STATE_LABEL } from './projectProfile'
+import { useMultiDevice } from './multiDevice'
 import { qk } from './queries'
 import { go } from './router'
 import { StatusDot } from './StatusDot'
@@ -15,6 +16,7 @@ type Item = SetupView['elsewhere'][number]
  * 다른 컴퓨터의 프로젝트 (10/21 사용자 "새 컴퓨터에 원래 프로젝트가 나와야, 최소한 받을지 물어야" → 결정 "목록을 보이고 묻기").
  * 개인 저장소에 올린 다른 컴퓨터의 목록 중 이 컴퓨터에 없는 것. 프로젝트마다 받기(이미 받을 곳에 있으면 등록), 모두 받기.
  * 계정 › 시작 준비에 늘, 홈에는 카드로(닫으면 목록이 바뀔 때까지 숨김).
+ * 여러 기기로 쓰기가 꺼진 맥(12/2, 새 설치의 기본)에는 둘 다 보이지 않는다.
  */
 export function useElsewhere() {
   const client = useQueryClient()
@@ -71,8 +73,9 @@ function ProjectRow({ p, busy, error, onFetch }: { p: Item; busy: string | null;
 /** 계정 › 시작 준비의 절 */
 export function ElsewhereSection({ setup }: { setup?: SetupView }) {
   const { busy, errors, fetch, fetchAll } = useElsewhere()
+  const multi = useMultiDevice()
   const items = setup?.elsewhere ?? []
-  if (!items.length) return null
+  if (!multi || !items.length) return null
   const machines = [...new Set(items.map((p) => p.machine))].join(' · ')
   return (
     <>
@@ -96,8 +99,9 @@ const readHidden = () => { try { return localStorage.getItem(HIDE_KEY) ?? '' } c
 export function ElsewhereHomeCard({ setup }: { setup?: SetupView }) {
   const { busy, errors, fetch, fetchAll } = useElsewhere()
   const [hidden, setHidden] = useState(readHidden)
+  const multi = useMultiDevice()
   const items = setup?.elsewhere ?? []
-  if (!items.length || hidden === keyOf(items)) return null
+  if (!multi || !items.length || hidden === keyOf(items)) return null
   const hide = () => { const k = keyOf(items); setHidden(k); try { localStorage.setItem(HIDE_KEY, k) } catch { /* 숨김을 기억하지 못할 뿐 */ } }
   const shown = items.slice(0, 4)
   // 카드 틀 (12/1 「카드 통일」 라 알림 카드): 열지 않으니 가리켜도 그림자 없음. 상단줄 이름 … 모두 받기(채우지 않은 단추) · 닫기 ×, 본문줄 설명과 줄, 하단줄 더 보기 링크
