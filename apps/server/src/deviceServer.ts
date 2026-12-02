@@ -181,6 +181,8 @@ export class DeviceHub {
   }
   /** 다른 컴퓨터에 계정 일을 걸어 둔다 (12/2 「다른 기기에 로그인하기」): 그 컴퓨터가 다음에 알릴 때 답으로 한 번 받는다 */
   queueJob(name: string, job: C.DeviceAccountJob, now = Date.now()): void {
+    // 서버에 알린 적 없는 이름 (보일 이름을 잘못 넘김 · 서버를 다시 켠 뒤 아직 알리지 않은 기기): 아무도 받지 못하니 걸지 않는다 (검토)
+    if (!this.beats.has(name)) throw new WorkbenchError(409, t('그 기기가 아직 서버에 알리지 않았습니다. 그 기기를 켜고 1분 뒤 다시 눌러 주세요', 'That device has not checked in with the server yet. Turn it on and try again in a minute'))
     const held = this.pendingJobs(name, now)
     if (held.length >= 10) throw new WorkbenchError(409, t('그 기기에 걸어 둔 계정 일이 너무 많습니다. 그 기기가 알릴 때까지 기다려 주세요', 'Too many account requests are queued for that device. Wait until it checks in'))
     this.jobs.set(name, [...(this.jobs.get(name) ?? []).filter((j) => now - j.at < JOB_HOLD_MS), { job, at: now }])

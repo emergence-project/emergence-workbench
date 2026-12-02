@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DeviceAccountJob } from '@rw/core/contract/devices'
 import { buildApp } from './app.js'
 import { deviceAuthOf } from './claudeAccounts.js'
-import { devicePath, setDeviceJobs, writeDevice, type DeviceRecord } from './devices.js'
+import { devicePath, otherDevices, setDeviceJobs, writeDevice, type DeviceRecord } from './devices.js'
 import { DeviceHub, JOB_HOLD_MS, SERVER_FILE, markJob, readServerConfig, replyFromServer } from './deviceServer.js'
 import { samplePhone } from './phone.js'
 
@@ -31,6 +31,9 @@ describe('허브: 계정 일', () => {
     expect(hub.live(T0 + 10_000)[0]!.jobs).toBeUndefined()
     hub.queueJob('laptop', ADD, T0)
     expect(hub.beat(rec(), T0 + JOB_HOLD_MS).jobs).toEqual([])
+    // 서버에 알린 적 없는 이름(보일 이름을 잘못 넘김 등)에는 걸지 않는다
+    expect(() => hub.queueJob('MacBook Pro', ADD, T0)).toThrow('아직 서버에 알리지 않았습니다')
+    hub.beat(rec({ name: 'mini' }), T0)
     for (let i = 0; i < 10; i++) hub.queueJob('mini', ADD, T0)
     expect(() => hub.queueJob('mini', ADD, T0)).toThrow('너무 많습니다')
   })
@@ -48,6 +51,9 @@ describe('허브: 계정 일', () => {
     const out = 'Follow these steps\n1. Open this link\n   \x1b[94mhttps://auth.openai.com/codex/device\x1b[0m\n2. Enter this one-time code \x1b[90m(expires in 15 minutes)\x1b[0m\n   \x1b[94mWXYZ-98765\x1b[0m\n'
     expect(deviceAuthOf(out)).toEqual({ url: 'https://auth.openai.com/codex/device', userCode: 'WXYZ-98765' })
     expect(deviceAuthOf('Follow these steps')).toEqual({})
+    // 조각으로 온 출력: 뒤가 끝나지 않은 주소 · 코드는 아직 잡지 않는다
+    expect(deviceAuthOf('   https://auth.openai.com/codex/dev')).toEqual({})
+    expect(deviceAuthOf('   https://auth.openai.com/codex/device\n   WXYZ-98')).toEqual({ url: 'https://auth.openai.com/codex/device' })
   })
 
   it('로그인 주소 · 코드는 개인 저장소의 device.yaml에 적지 않는다', () => {
@@ -55,6 +61,8 @@ describe('허브: 계정 일', () => {
     writeDevice(dir, rec({ accounts: [{ kind: 'claude', name: '연구실', id: 'a1', off: true, signing: { url: 'https://claude.ai/oauth/authorize?x' } }] }))
     const saved = YAML.parse(fs.readFileSync(path.join(dir, devicePath('laptop')), 'utf8'))
     expect(saved.accounts[0]).toEqual({ kind: 'claude', name: '연구실', id: 'a1', off: true })
+    // 다시 읽어도 로그인 안 됨은 남는다 (서버가 본 값이 없는 기기)
+    expect(otherDevices(dir, 'studio')[0]!.accounts[0]).toMatchObject({ id: 'a1', off: true })
   })
 })
 
@@ -84,7 +92,7 @@ describe('API: 계정 일', () => {
     } finally { await app.close() }
   })
 
-  it('서버가 아닌 맥: 열쇠로 서버에 걸고, 그 뒤 5초마다 알린다. 받은 일을 하고, 실패하면 까닭을 다음 알림에 싣는다', async () => {
+  it('서버가 아닌 맥: 열쇠로 서버에 걸고 바로 한 번, 그 뒤 5초마다 알린다. 받은 일을 하고, 실패하면 까닭을 다음 알림에 싣는다', async () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')
     fs.mkdirSync(path.join(backup, '_settings'), { recursive: true })
@@ -95,22 +103,22 @@ describe('API: 계정 일', () => {
       calls.push({ url, key: new Headers(init.headers).get('x-rw-device-key'), body: JSON.parse(String(init.body)) })
       return new Response(JSON.stringify(url.endsWith('/beat') ? reply : { ok: true }), { status: 200 })
     })
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
     const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone() })
     const ran: string[] = []
     setDeviceJobs('codex', { busy: () => false, run: (j) => { ran.push(j.op) } })
     setDeviceJobs('claude', { busy: () => false, run: () => { throw new Error('그 기기에 그 계정이 없습니다') } })
     try {
       expect((await app.inject({ method: 'POST', url: '/api/devices/laptop/account-jobs', payload: ADD })).statusCode).toBe(200)
-      expect(calls).toEqual([{ url: 'https://far-server.example/api/devices/remote-account', key: 's3cret', body: { name: 'laptop', job: ADD } }])
-      calls.length = 0
-      await vi.advanceTimersByTimeAsync(10_500)
-      expect(calls.map((c) => c.url)).toEqual(['https://far-server.example/api/devices/beat'])
+      await vi.advanceTimersByTimeAsync(0)
+      expect(calls[0]).toEqual({ url: 'https://far-server.example/api/devices/remote-account', key: 's3cret', body: { name: 'laptop', job: ADD } })
+      // 걸린 60초(처음 10초) 타이머를 기다리지 않고 바로 알린다
+      expect(calls.map((c) => c.url)).toEqual(['https://far-server.example/api/devices/remote-account', 'https://far-server.example/api/devices/beat'])
       expect(ran).toEqual(['add'])
       reply = { devices: [], logout: false }
-      await vi.advanceTimersByTimeAsync(5_500)
-      expect(calls).toHaveLength(2)
-      expect(calls[1]!.body.jobError).toBe('그 기기에 그 계정이 없습니다')
+      await vi.advanceTimersByTimeAsync(5_100)
+      expect(calls).toHaveLength(3)
+      expect(calls[2]!.body.jobError).toBe('그 기기에 그 계정이 없습니다')
     } finally { await app.close() }
   })
 

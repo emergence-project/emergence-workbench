@@ -52,7 +52,7 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
     busy: () => accounts.signingNow(),
     run: (job) => {
       if (job.op === 'add') { accounts.add(job.name, job.type, undefined, true); chats?.sync(); return }
-      if (job.id === C.DEFAULT_ACCOUNT || !accounts.state().accounts.some((a) => a.id === job.id)) throw new WorkbenchError(404, t('그 기기에 그 계정이 없습니다', 'That account is not on that device'))
+      if (job.id === C.DEFAULT_ACCOUNT || !accounts.state().accounts.some((a) => a.id === job.id)) throw new WorkbenchError(409, t('그 기기에 그 계정이 없습니다', 'That account is not on that device'))
       if (job.op === 'login') accounts.login(job.id, true)
       else accounts.code(job.id, job.code)
     },

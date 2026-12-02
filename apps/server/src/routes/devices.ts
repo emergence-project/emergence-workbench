@@ -207,6 +207,10 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   let watchUntil = 0
   /** 받은 계정 일이 실패한 까닭: 10분 동안 알림에 싣는다 */
   let jobFail: { msg: string; at: number } | null = null
+  /** 이 컴퓨터에서 바로 (화면 · 서버 자신이 대상): 실패는 409로 알린다 (404면 요청한 맥이 「서버 앱이 옛 버전」으로 읽는다, 검토) */
+  const runHere = (job: C.DeviceAccountJob) => {
+    try { runDeviceJob(job) } catch (e) { throw new WorkbenchError(409, e instanceof Error ? e.message : String(e)) }
+  }
   const runJobs = (jobs: C.DeviceAccountJob[]) => {
     for (const j of jobs) {
       try { runDeviceJob(j); jobFail = null } catch (e) { jobFail = { msg: (e instanceof Error ? e.message : String(e)).slice(0, 300), at: Date.now() } }
@@ -223,14 +227,14 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     const name = req.params.name
     if (opts.sandbox) { sampleJob(name, job); return view() }
     const me = machineName()
-    if (name === me) { runDeviceJob(job); return view() }
+    if (name === me) { runHere(job); return view() }
     const cfg = config()
     if (!cfg) throw new WorkbenchError(409, t('서버로 정한 컴퓨터가 없습니다. 먼저 한 컴퓨터를 서버로 정해 주세요', 'No computer is set as the server yet'))
     if (cfg.machine === me) hub.queueJob(name, job)
     else {
       await callServer(cfg, '/api/devices/remote-account', { name, job }, t('서버 컴퓨터의 앱이 옛 버전이라 전하지 못했습니다. 서버 컴퓨터의 앱을 업데이트한 뒤 다시 눌러 주세요', 'The app on the server computer is too old to pass this on. Update the app there, then try again'))
       if (name !== cfg.machine && reach) reach = { ...reach, devices: markJob(reach.devices, name) }
-      watchUntil = Date.now() + 10 * 60_000
+      watch()
     }
     return view()
   })
@@ -276,7 +280,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   app.post('/api/devices/remote-account', replies(C.DeviceOk), async (req): Promise<C.DeviceOk> => {
     checkKey(req)
     const { name, job } = parseBody(C.DeviceJobBody, knownOnly(C.DeviceJobBody, req.body))
-    if (name === machineName()) runDeviceJob(job)
+    if (name === machineName()) runHere(job)
     else hub.queueJob(name, job)
     return { ok: true }
   })
@@ -307,15 +311,36 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     }
     return j
   }
+  const log = errorLog('기기 알리기')
   if (!opts.sandbox) {
-    const log = errorLog('기기 알리기')
     repeat(app, {
       first: 10_000,
-      // 이 컴퓨터에서 로그인 중이거나, 이 화면이 다른 기기에 계정 일을 건 뒤 10분은 5초마다 (12/2 「다른 기기에 로그인하기」: 한 단계가 1분씩 걸리지 않게)
-      every: () => { const c = config(); return c && c.machine !== machineName() ? (deviceSigning() || Date.now() < watchUntil ? FAST_BEAT_MS : BEAT_MS) : null },
-      run: async () => {
+      // 이 컴퓨터에서 로그인 중이면 5초마다 (12/2 「다른 기기에 로그인하기」: 한 단계가 1분씩 걸리지 않게). 화면이 일을 건 맥은 watch가 따로 5초마다 부른다
+      every: () => { const c = config(); return c && c.machine !== machineName() ? (deviceSigning() ? FAST_BEAT_MS : BEAT_MS) : null },
+      run: () => beatOnce(),
+    })
+  }
+  /** 서버에 한 번 알린다. 겹쳐 돌지 않는다 (정기 알림과 화면이 일을 건 뒤의 빠른 알림이 함께 부른다) */
+  let beating: Promise<void> | null = null
+  function beatOnce(): Promise<void> {
+    return (beating ??= beatBody().finally(() => { beating = null }))
+  }
+  /** 화면이 다른 기기에 계정 일을 건 뒤: 바로 한 번, 그 뒤 10분 동안 5초마다 알려 그 기기의 로그인 주소를 빨리 받아 온다 (검토: 걸린 60초 타이머를 기다리지 않게) */
+  let watchTimer: NodeJS.Timeout | null = null
+  function watch(): void {
+    watchUntil = Date.now() + 10 * 60_000
+    void beatOnce()
+    if (watchTimer) return
+    watchTimer = setInterval(() => {
+      if (Date.now() > watchUntil) { if (watchTimer) clearInterval(watchTimer); watchTimer = null; return }
+      void beatOnce()
+    }, FAST_BEAT_MS)
+    watchTimer.unref()
+  }
+  app.addHook('onClose', async () => { if (watchTimer) clearInterval(watchTimer) })
+  async function beatBody(): Promise<void> {
         const cfg = config()
-        if (!cfg || cfg.machine === machineName()) return
+        if (opts.sandbox || !cfg || cfg.machine === machineName()) return
         try {
           // 피드백 돕기 (11/23 안 A): 켜 두었으면 자리 · 도는 수를 함께 알리고, 서버가 맡긴 피드백을 답으로 받아 이 맥에서 시작한다
           const helper = ctx.feedbackHelp?.info()
@@ -341,8 +366,6 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
           reach = { at: new Date().toISOString(), devices: [], error: e instanceof Error ? e.message : String(e) }
           log.fail(e)
         }
-      },
-    })
   }
 }
 

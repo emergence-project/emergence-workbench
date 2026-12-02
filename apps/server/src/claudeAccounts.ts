@@ -117,8 +117,9 @@ const plain = (out: string) => out.replace(/\x1b\[[0-9;]*m/g, '')
 /** `codex login --device-auth`의 출력에서 로그인 주소와 한 번 쓰는 코드 (12/2 「다른 기기에 로그인하기」) */
 export function deviceAuthOf(out: string): { url?: string; userCode?: string } {
   const s = plain(out)
-  const url = s.match(/https:\/\/auth\.openai\.com\/\S+/)?.[0]
-  const userCode = s.match(/\b[A-Z0-9]{4}-[A-Z0-9]{4,6}\b/)?.[0]
+  // 뒤에 빈칸 · 줄바꿈이 온 것만: 출력이 조각으로 와도 잘린 값을 잡지 않게 (검토)
+  const url = s.match(/(https:\/\/auth\.openai\.com\/\S+)\s/)?.[1]
+  const userCode = s.match(/\b([A-Z0-9]{4}-[A-Z0-9]{4,6})\s/)?.[1]
   return { ...(url && { url }), ...(userCode && { userCode }) }
 }
 
@@ -321,7 +322,7 @@ export class ClaudeAccounts {
     let out = ''
     const take = (b: Buffer) => {
       out += b.toString()
-      if (args.includes('--device-auth')) { const d = deviceAuthOf(out); s.url ??= d.url; s.userCode ??= d.userCode } else s.url ??= loginUrl(out)
+      if (args.includes('--device-auth')) { const d = deviceAuthOf(out); s.url = d.url ?? s.url; s.userCode = d.userCode ?? s.userCode } else s.url ??= loginUrl(out)
     }
     proc.stdout?.on('data', take)
     proc.stderr?.on('data', take)

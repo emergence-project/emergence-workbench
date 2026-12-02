@@ -6,7 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api as settingsApi, devicesApi, type AccountKind, type ClaudeAccountRow, type ClaudeAccounts, type Device, type DeviceAccount, type Devices } from './api'
-import { RemoteLoginButton, RemoteSignRow, accountJob } from './AgentAccountRemote'
+import { RemoteLoginButton, RemoteSignRow, accountJob, watchingJobs } from './AgentAccountRemote'
 import { AddAccountDialog } from './AgentAccountAdd'
 import { useAgentKinds } from './AgentPick'
 import { AgentLogo } from './agentLogos'
@@ -171,7 +171,7 @@ function AccountRow({ kind, a, device, server, mine, uses, link, busy, onRun, on
           </span>}
       </td>
     </tr>
-    {!mine && remote && a.signing && <tr className="ag-extra"><td colSpan={4}><RemoteSignRow device={device} kind={kind} id={a.id} signing={a.signing} onDone={remote.done} onSaved={onSaved} onError={onError} /></td></tr>}
+    {!mine && remote && a.signing && <tr className="ag-extra"><td colSpan={4}><RemoteSignRow target={remote.name} device={device} kind={kind} id={a.id} signing={a.signing} onDone={remote.done} onSaved={onSaved} onError={onError} /></td></tr>}
     {mine && (signing || mismatch || a.signing?.error || base) && <ExtraRow kind={kind} a={a} base={base} mismatch={mismatch} signing={!!signing} code={code} setCode={setCode} busy={busy} onRun={onRun} onSaved={onSaved} />}
   </>)
 }
@@ -261,12 +261,12 @@ function OtherDevices({ skipServer, onSaved }: { skipServer: boolean; onSaved(m:
   const data = useDevices()
   // 서버가 없으면 걸어 둘 곳이 없어 빼기를 보이지 않는다
   const relay = !!data?.server
-  const others = (data?.devices ?? []).filter((d) => !d.this && !(skipServer && d.server) && (d.accounts.some(isAgent) || d.jobs || d.jobError))
+  const others = (data?.devices ?? []).filter((d) => !d.this && !(skipServer && d.server) && (d.accounts.some(isAgent) || d.jobs || (d.online && d.jobError)))
   if (!others.length) return null
   const done = (v?: Devices) => { setErr(null); if (v) client.setQueryData(qk.devices, v) }
   return (
     <tbody data-ui="다른 기기의 계정">
-      {others.flatMap((d: Device) => [...(d.jobs || d.jobError ? [
+      {others.flatMap((d: Device) => [...(d.jobs || (d.online && d.jobError) ? [
         <tr key={`${d.name}-jobs`} className="ag-extra" data-ui="다른 기기 계정 일"><td colSpan={4}>
           {d.jobs ? <span className="muted">{t(`${d.label ?? d.name}가 받는 중입니다 (켜져 있으면 1분 안).`, `Waiting for ${d.label ?? d.name} to take it (within a minute when on).`)}</span>
             : <span className="error-text">{t(`${d.label ?? d.name}: `, `${d.label ?? d.name}: `)}{d.jobError}</span>}
@@ -280,12 +280,12 @@ function OtherDevices({ skipServer, onSaved }: { skipServer: boolean; onSaved(m:
             ? (d.removing?.some((r) => r.kind === a.kind && r.id === a.id)
               ? <span className="muted" data-ui="계정 빼는 중">{t('빼는 중 · 그 기기가 다음에 알릴 때', 'Removing · when that device next checks in')}</span>
               : <span className="setup-acts">
-                {(a.off || a.signing?.error) && !(a.signing && !a.signing.error) && <RemoteLoginButton device={d.name} kind={a.kind} id={a.id} onDone={done} onError={setErr} />}
+                {d.online && (a.off || a.signing?.error) && !(a.signing && !a.signing.error) && <RemoteLoginButton device={d.name} kind={a.kind} id={a.id} onDone={done} onError={setErr} />}
                 <RemoveOther name={a.name ?? a.id} device={d.label ?? d.name} online={d.online} onRemove={() => devicesApi.removeAccount(d.name, a.kind, a.id ?? '').then((v) => { client.setQueryData(qk.devices, v) })} onSaved={onSaved} onError={setErr} />
               </span>)
             : <span className="muted">{t('그 기기에서', 'On that device')}</span>}</td>
         </tr>,
-        ...(a.id && a.signing ? [<tr key={`${d.name}-${i}-sign`} className="ag-extra"><td colSpan={4}><RemoteSignRow device={d.label ?? d.name} kind={a.kind} id={a.id} signing={a.signing} onDone={done} onSaved={onSaved} onError={setErr} /></td></tr>] : []),
+        ...(a.id && a.signing ? [<tr key={`${d.name}-${i}-sign`} className="ag-extra"><td colSpan={4}><RemoteSignRow target={d.name} device={d.label ?? d.name} kind={a.kind} id={a.id} signing={a.signing} onDone={done} onSaved={onSaved} onError={setErr} /></td></tr>] : []),
       ])])}
       {err && <tr><td colSpan={4} className="error-text">{err}</td></tr>}
     </tbody>
@@ -295,7 +295,7 @@ function OtherDevices({ skipServer, onSaved }: { skipServer: boolean; onSaved(m:
 /** 기기 목록 (서버 줄 · 다른 기기 줄이 함께 쓴다) */
 function useDevices(on = true) {
   // 다른 기기에 로그인을 건 동안(그 기기가 받는 중 · 로그인 중)은 3초마다 (12/2)
-  return useQuery({ queryKey: qk.devices, queryFn: devicesApi.get, enabled: on, refetchInterval: (q) => q.state.data?.devices.some((d) => d.jobs || d.accounts.some((a) => a.signing && !a.signing.error)) ? 3000 : 60_000 }).data
+  return useQuery({ queryKey: qk.devices, queryFn: devicesApi.get, enabled: on, refetchInterval: (q) => watchingJobs() || q.state.data?.devices.some((d) => d.jobs || d.accounts.some((a) => a.signing && !a.signing.error)) ? 3000 : 60_000 }).data
 }
 
 /**

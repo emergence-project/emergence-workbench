@@ -120,7 +120,7 @@ function parseDevice(file: string, name?: string): DeviceRecord | null {
     const kind = ORDER.find((k) => k === x.kind)
     if (!kind) return []
     const n = str(x.name), p = str(x.plan), id = str(x.id)
-    return [{ kind, ...(n && { name: n }), ...(id && id.length <= 100 && { id }), ...(p && { plan: p }) }]
+    return [{ kind, ...(n && { name: n }), ...(id && id.length <= 100 && { id }), ...(p && { plan: p }), ...(x.off === true && { off: true as const }) }]
   })
   const l = str(o.label), ver = str(o.version), s = str(o.os)
   return { name: nm, ...(l && { label: l }), seen, ...(ver && { version: ver }), ...(s && { os: s }), accounts }

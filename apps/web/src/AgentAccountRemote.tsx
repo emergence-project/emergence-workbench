@@ -8,8 +8,14 @@ import { t } from './i18n'
 /** 로그인 중 상태 (다른 기기의 알림 · 서버의 계정 목록이 함께 쓰는 모양) */
 export interface RemoteSigning { url?: string; userCode?: string; error?: string }
 
-/** 계정 일 하나를 건다 (이 컴퓨터 · 서버 · 다른 기기). 서버가 없으면 서버가 오류로 알린다 */
-export const accountJob = (device: string, job: DeviceAccountJob): Promise<Devices> => devicesApi.accountJob(device, job)
+/** 계정 일을 건 뒤 이때까지 기기 목록을 3초마다 받는다: 일이 전해진 순간 「받는 중」이 사라지고 주소는 그다음 알림에 실려, 그 사이 60초 간격으로 떨어지지 않게 (검토) */
+let watchUntil = 0
+export const watchingJobs = (): boolean => Date.now() < watchUntil
+/** 계정 일 하나를 건다 (이 컴퓨터 · 서버 · 다른 기기). device = 기기 이름 (보일 이름 아님). 서버가 없으면 서버가 오류로 알린다 */
+export const accountJob = (device: string, job: DeviceAccountJob): Promise<Devices> => {
+  watchUntil = Date.now() + 10 * 60_000
+  return devicesApi.accountJob(device, job)
+}
 
 /** 다른 기기 · 서버 줄의 「로그인」 단추: 그 기기에 다시 로그인을 건다 */
 export function RemoteLoginButton({ device, kind, id, onDone, onError }: { device: string; kind: AccountKind; id: string; onDone(v?: Devices): void; onError(m: string): void }) {
@@ -25,18 +31,21 @@ export function RemoteLoginButton({ device, kind, id, onDone, onError }: { devic
  * 줄 아래 한 줄: 그 기기의 로그인 단계. 주소가 오기 전에는 기다림, 오면 「이 주소를 열어 로그인」과
  * Codex는 넣을 코드(복사), Claude는 브라우저가 준 코드를 넣는 칸. 오류면 그 까닭
  */
-export function RemoteSignRow({ device, kind, id, signing, onDone, onSaved, onError }: {
-  device: string; kind: AccountKind; id: string; signing: RemoteSigning
+export function RemoteSignRow({ target, device, kind, id, signing, onDone, onSaved, onError }: {
+  /** 코드를 보낼 기기 이름 (device는 보일 이름) */
+  target: string; device: string; kind: AccountKind; id: string; signing: RemoteSigning
   onDone(v?: Devices): void; onSaved(m: string): void; onError(m: string): void
 }) {
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const send = async () => {
     setBusy(true)
-    try { onDone(await accountJob(device, { op: 'code', kind, id, code: code.trim() })); setCode(''); onSaved(t(`코드를 ${device}에 보냈습니다. 그 기기가 받으면 로그인됩니다`, `Sent the code to ${device}. It signs in when that device takes it`)) }
+    try { onDone(await accountJob(target, { op: 'code', kind, id, code: code.trim() })); setCode(''); onSaved(t(`코드를 ${device}에 보냈습니다. 그 기기가 받으면 로그인됩니다`, `Sent the code to ${device}. It signs in when that device takes it`)) }
     catch (e) { onError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
   if (signing.error) return <span className="error-text" data-ui="다른 기기 로그인 오류">{t(`${device}에서 로그인하지 못했습니다: `, `Sign-in on ${device} failed: `)}{signing.error}</span>
+  // Codex를 그 기기에서 직접 연 브라우저 로그인은 그 기기의 localhost로 돌아오는 주소라 여기서 열면 안 된다: 코드가 있는 기기 코드 로그인만 (검토)
+  if (kind === 'codex' && signing.url && !signing.userCode) return <span className="muted">{t(`${device}에서 로그인하는 중입니다.`, `Signing in on ${device}.`)}</span>
   if (!signing.url) return <span className="muted" data-ui="다른 기기 로그인 기다림">{t(`${device}가 로그인을 여는 중입니다. 로그인 주소가 곧 여기에 보입니다.`, `${device} is starting the sign-in. The sign-in link shows here shortly.`)}</span>
   return (
     <span className="ac-acct-signing" data-ui="다른 기기 로그인 단계">
