@@ -2,7 +2,7 @@
 id: outputs
 title: { ko: 작업물, en: Outputs }
 summary:
-  ko: 작업물은 노트와 원고를 뺀 파일입니다. 대화가 만든 계산 결과 · 데이터 · 그림 · 보고서 · 시안을 건네면 자료 › 작업물에 정사각 카드로 모이고, 판 · 건넨 대화 · 근거로 쓰는 곳이 함께 보입니다.
+  ko: 작업물은 노트와 원고를 뺀 파일입니다. 대화가 만든 계산 결과 · 데이터 · 그림 · 보고서 · 시안을 건네면 자료 › 작업물에 정사각 카드로 모이고, 판 · 건넨 대화 · 근거 사용처이 함께 보입니다.
   en: Outputs are files other than notes and manuscripts. When a conversation hands over a computed result, data, a figure, a report or a mockup, it lands in Materials › Outputs as a square card with its versions, the conversation that made it, and where it is used as evidence.
 code:
   - apps/web/src/OutputsPage.tsx
