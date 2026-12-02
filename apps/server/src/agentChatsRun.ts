@@ -4,7 +4,7 @@ import path from 'node:path'
 import { CENTRAL_RID, type Reviewer } from '@rw/core/contract/agentChats'
 import type { Chat, ChatItem, ImageIn } from '@rw/core/contract/agentChats'
 import { appEnv, personalReadable } from './appWorktree.js'
-import { andAuto, autoOf, reviewersOf, type AgentSettings } from '@rw/core'
+import { andAuto, autoOf, compactWindowOf, reviewersOf, type AgentSettings } from '@rw/core'
 import { fillReview, reviewerName, reviewerOf } from './agentReviewers.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -226,7 +226,8 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         mode,
         model: c.model,
         effort: c.effort,
-        ...((w) => w && { compactWindow: w })(this.deps.settings?.().limits?.compact),
+        // 자동 압축 창은 대화 종류로 (12/2): 중앙 대화 · 그 밖의 대화 (프로젝트 · 하위 · 앱 고치기 · 피드백 등)
+        compactWindow: compactWindowOf(this.deps.settings?.().limits, c.rid === CENTRAL_RID),
         sessionId: c.sessionId,
         cwd: p.repo,
         extraDirs: app ? [] : this.deps.extraDirs(),

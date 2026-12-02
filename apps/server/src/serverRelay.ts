@@ -61,12 +61,12 @@ export const unreachable = (server: string, e: unknown): string => e instanceof 
 
 /** 맞춘 맥이 서버와 함께 쓰는 칸(per · review · kinds · limits)이 서버 값과 같은가 */
 export const sameShared = (a: Shared, b: Shared): boolean =>
-  JSON.stringify([a.per, a.review, a.kinds, a.limits?.chats, a.limits?.compact]) === JSON.stringify([b.per, b.review, b.kinds, b.limits?.chats, b.limits?.compact])
+  JSON.stringify([a.per, a.review, a.kinds, a.limits?.chats, a.limits?.compactCentral, a.limits?.compactOther]) === JSON.stringify([b.per, b.review, b.kinds, b.limits?.chats, b.limits?.compactCentral, b.limits?.compactOther])
 /** 서버 값을 이 맥 설정에 그대로 적는 바꾸기 몸 (없는 칸은 null로 지워 이 맥에만 남은 값이 없게) */
 export function mirrorBody(v: Shared): Record<string, unknown> {
   return {
     review: v.review,
-    limits: { chats: v.limits?.chats ?? null, compact: v.limits?.compact ?? null },
+    limits: { chats: v.limits?.chats ?? null, compactCentral: v.limits?.compactCentral ?? null, compactOther: v.limits?.compactOther ?? null },
     per: Object.fromEntries(AGENT_PREF_KINDS.map((k) => [k, { trust: v.per[k].trust, role: v.per[k].role, auto: v.per[k].auto ?? null }])),
     kinds: Object.fromEntries(KIND_ROWS.map((r) => [r, { trust: v.kinds[r].trust ?? null, model: v.kinds[r].model ?? null, effort: v.kinds[r].effort ?? null }])),
   }

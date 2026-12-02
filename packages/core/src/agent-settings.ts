@@ -83,27 +83,46 @@ export interface AgentSettings {
 
 /**
  * 앱이 정하는 값 (12/2, 시안 「에이전트 설정 탭 넷」 3절, 결정 8 C 「앱이 정하는 값도 고칠 수 있게」).
- * chats = 동시에 도는 대화 수 (앱이 컴퓨터 크기로 정한 상한보다 낮추기만, 서버 appMemory.ts chatCap). compact = 자동 압축 창 (토큰, Claude Code의 CLAUDE_CODE_AUTO_COMPACT_WINDOW)
+ * chats = 동시에 도는 대화 수 (앱이 컴퓨터 크기로 정한 상한보다 낮추기만, 서버 appMemory.ts chatCap).
+ * compactCentral · compactOther = 자동 압축 창 (토큰, Claude Code의 CLAUDE_CODE_AUTO_COMPACT_WINDOW): 중앙 대화 · 그 밖의 대화 (12/2 사용자 결정 「대화 종류별로 나눔」).
+ * 12/2 첫 판의 한 값 compact는 읽을 때 두 칸으로 옮긴다 (normalizeLimits)
  */
-export interface AgentLimits { chats?: number; compact?: number }
+export interface AgentLimits { chats?: number; compactCentral?: number; compactOther?: number }
 /** 동시 실행 수로 고를 수 있는 가장 큰 값 (서버 appMemory.ts CHAT_MAX와 같다) */
 export const CHAT_PICK_MAX = 8
-/** 자동 압축 창: 고를 수 있는 값과 처음 값 (11/23 사용자 결정 20만). 10만보다 작으면 Claude Code가 받지 않는다 */
+/** 자동 압축 창: 고를 수 있는 값. 10만보다 작으면 Claude Code가 받지 않는다 */
 export const COMPACT_WINDOWS = [100_000, 150_000, 200_000, 300_000, 500_000] as const
-export const COMPACT_WINDOW = 200_000
-/** Claude Code는 응답 몫(약 2만)과 여유(약 1.3만)를 남기고 줄인다: 12만일 때 8.7만에서 줄었다 (11/23 대화 기록). 화면의 「요약하는 선」은 창에서 이만큼 뺀 값 */
+/**
+ * 자동 압축 창의 처음 값 (12/2 사용자 결정): 중앙 15만 · 그 밖의 대화 30만. 잰 값이 아니라 판단이다:
+ * 중앙은 일이 자주 바뀌어 일찍 줄이고, 한 가지 일을 길게 하는 대화는 앞 맥락을 오래 둔다 (그 전에는 모든 대화가 20만, 11/23)
+ */
+export const COMPACT_DEFAULTS = { central: 150_000, other: 300_000 } as const
+/** 이 대화가 쓰는 자동 압축 창 (설정에 없으면 처음 값) */
+export const compactWindowOf = (limits: AgentLimits | undefined, central: boolean): number =>
+  (central ? limits?.compactCentral : limits?.compactOther) ?? COMPACT_DEFAULTS[central ? 'central' : 'other']
+/** Claude Code는 응답 몫(약 2만)과 여유(약 1.3만)를 남기고 줄인다: 12만일 때 8.7만에서 줄었다 (11/23 대화 기록). 차례 끝 줄 · 「이 대화」 막대가 재는 선은 창에서 이만큼 뺀 값 */
 export const COMPACT_RESERVE = 33_000
 /** 창 크기 → 실제로 요약하는 맥락 크기 (모델의 창이 더 작으면 그 창에서) */
 export const compactAtOf = (window: number, model?: number): number => Math.min(model ?? window, window) - COMPACT_RESERVE
 
-/** 바꾸기 몸의 limits: 칸이 null이면 지워 앱이 정하게, 없으면 지금 값을 둔다 */
+const compactPick = (v: unknown): number | undefined => COMPACT_WINDOWS.find((x) => x === v)
+
+/**
+ * 바꾸기 몸 · 저장된 값의 limits: 칸이 null이면 지워 앱이 정하게, 없으면 지금 값을 둔다.
+ * 옛 한 값 compact(12/2 첫 판, 또는 옛 버전의 맥 · 서버가 보낸 것)는 두 칸 모두의 값이다: 사용자가 직접 고른 값을 두 줄 모두 그대로 쓴다.
+ * 고르지 않았으면 compact가 없으므로 새 처음 값(중앙 15만 · 그 밖 30만)이 된다
+ */
 function normalizeLimits(raw: unknown, base: AgentLimits | undefined): AgentLimits | undefined {
-  const src: { chats?: unknown; compact?: unknown } = raw && typeof raw === 'object' ? raw : {}
+  const src: { chats?: unknown; compact?: unknown; compactCentral?: unknown; compactOther?: unknown } = raw && typeof raw === 'object' ? raw : {}
   const out: AgentLimits = { ...base }
   if (src.chats === null) delete out.chats
   else if (typeof src.chats === 'number' && Number.isInteger(src.chats) && src.chats >= 1 && src.chats <= CHAT_PICK_MAX) out.chats = src.chats
-  if (src.compact === null) delete out.compact
-  else { const w = COMPACT_WINDOWS.find((x) => x === src.compact); if (w) out.compact = w }
+  if (src.compact === null) { delete out.compactCentral; delete out.compactOther }
+  else { const w = compactPick(src.compact); if (w) { out.compactCentral = w; out.compactOther = w } }
+  for (const k of ['compactCentral', 'compactOther'] as const) {
+    if (src[k] === null) delete out[k]
+    else { const w = compactPick(src[k]); if (w) out[k] = w }
+  }
   return Object.keys(out).length ? out : undefined
 }
 
