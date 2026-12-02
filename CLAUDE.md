@@ -19,7 +19,7 @@ PR마다 GitHub Actions CI(`.github/workflows/ci.yml`: type-check·test·build)�
 
 **고위험 영역 (2026-11-27 사용자 결정 "고위험 PR은 사용자가 합치기", 2026-11-30 바꿈 "독립 검토 뒤 브리핑하고 합치기"):** 다음을 고친 PR은 CI가 초록이어도 곧바로 합치지 않는다. 에이전트가 (1) 마지막 커밋에서 CI 초록, (2) 바꾼 코드와 요구만 받은 Fable(`claude-fable-5-2`)의 독립 검토, (3) 권한 · 명령 판정 코드면 main과 나란히 견준 판정 차이를 갖추고, 그 결과를 PR 설명에 적는다. 그다음 사용자에게 짧게 브리핑한다(무엇을 바꿨나 · 검토가 찾은 것과 고친 것 · 남은 위험 · 하지 않은 시험). 사용자가 승인하면 에이전트가 합친다. PR 양식의 `High-risk area:` 줄에 해당 영역을 적는다.
 
-- 권한 · 명령 판정: `packages/core/src/chat-*.ts`, `apps/server/src/agentPolicy.ts`
+- 권한 · 명령 판정: `packages/core/src/chat-*.ts`, `apps/server/src/agentPolicy.ts`, 판정에서 나눈 크리티컬 목록 · 앱 서버 부르기 · 격리 설정 `apps/server/src/critical.ts`, `apps/server/src/agentLoopback.ts`, `apps/server/src/agentSandbox.ts` (12/2 사용자 결정: 판정이 부르는 나머지 파일은 넣지 않음)
 - 파일이나 브랜치를 저절로 지우는 코드: `agentTidy.ts`, `appWorktreeTidy.ts`와 그런 일을 새로 하는 코드
 - 두 컴퓨터의 파일을 합치는 코드: `feedbackMerge.ts`, `gitsync.ts`, `gitSyncState.ts`
 - 비밀값: `secretStore.ts`

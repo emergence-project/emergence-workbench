@@ -25,14 +25,16 @@ export interface RiskArea {
 }
 
 export const HIGH_RISK_AREAS: readonly RiskArea[] = [
-  { key: 'judge', ko: '권한 · 명령 판정', en: 'permission and command judging', paths: ['packages/core/src/chat-*.ts', 'apps/server/src/agentPolicy.ts'] },
+  // 판정에서 나눈 크리티컬 목록 · 앱 서버 부르기 · 격리 설정은 12/2 사용자 결정으로 CLAUDE.md 목록에 들어와 이 줄로 옮겼다
+  { key: 'judge', ko: '권한 · 명령 판정', en: 'permission and command judging',
+    paths: ['packages/core/src/chat-*.ts', 'apps/server/src/agentPolicy.ts', 'apps/server/src/critical.ts', 'apps/server/src/agentLoopback.ts', 'apps/server/src/agentSandbox.ts'] },
   { key: 'delete', ko: '파일이나 브랜치를 저절로 지우는 코드', en: 'code that deletes files or branches by itself', paths: ['agentTidy.ts', 'appWorktreeTidy.ts'], also: 'and new code that does so' },
   { key: 'sync', ko: '두 컴퓨터의 파일을 합치는 코드', en: 'code that merges files between two computers', paths: ['feedbackMerge.ts', 'gitsync.ts', 'gitSyncState.ts'] },
   { key: 'secret', ko: '비밀값', en: 'secrets', paths: ['secretStore.ts'] },
   { key: 'ci', ko: 'CI와 검사 스크립트', en: 'CI and check scripts', paths: ['.github/', 'scripts/ci/'] },
-  // 판정에서 나눈 파일(크리티컬 목록 · 이 앱 서버 부르기 · 「외부」 카드의 까닭) · 격리 설정. CLAUDE.md 목록은 사용자가 정한다: 여기서는 더 막기만 한다
-  { key: 'split', ko: '판정에서 나눈 파일 · 격리 설정', en: 'files split from the judging code and the sandbox settings', extra: true,
-    paths: ['apps/server/src/critical.ts', 'apps/server/src/agentLoopback.ts', 'apps/server/src/agentOutside.ts', 'apps/server/src/agentSandbox.ts'] },
+  // 판정에서 나눈 파일 가운데 CLAUDE.md 목록에 없는 것(「외부」 카드의 까닭). CLAUDE.md 목록은 사용자가 정한다: 여기서는 더 막기만 한다
+  { key: 'split', ko: '판정에서 나눈 파일', en: 'files split from the judging code', extra: true,
+    paths: ['apps/server/src/agentOutside.ts'] },
   // 이 관문과 관문을 거는 곳 (12/1 독립 검토: 빠져 있으면 관문을 떼어 내는 PR이 고위험으로 잡히지 않아 저절로 합쳐진다): 합치기(appWorktree.ts merge) ·
   // 허락을 적는 곳(agentChatsRun.ts) · app_merge(agentCentralReview.ts) · 자동 길(agentFeedbackTick.ts) · 그것을 못박는 시험
   { key: 'gate', ko: '합치기 관문과 관문을 거는 곳 · 그 시험', en: 'the merge gate, the code that applies it, and its tests', extra: true,
