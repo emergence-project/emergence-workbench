@@ -10,7 +10,7 @@ import { Icon } from './icons'
 import { qk } from './queries'
 import { href } from './router'
 import { useDismiss } from './useDismiss'
-import { attachKey, ChipPeek, useInbox } from './ChatChips'
+import { attachKey, ChipPeek, ImageCard, useInbox } from './ChatChips'
 import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Picked, type PickToFeedback } from './elementPicker'
 import { captureScreen, cropShot } from './screenCapture'
 import { placeOf, screenLine } from './screenView'
@@ -421,7 +421,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
             const im = images.find((x) => x.of === k)
             return chip(`a:${k}`, ATTACH_NAME[a.kind], a.label, a.text ?? a.ref, im, () => { setAttach((xs) => xs.filter((x) => attachKey(x) !== k)); setImages((xs) => xs.filter((x) => x.of !== k)) })
           })}
-          {images.map((im, i) => (im.of && attach.some((a) => attachKey(a) === im.of) ? null : chip(`i:${i}`, t('그림', 'Image'), im.name, im.name, im, () => setImages((xs) => xs.filter((_, j) => j !== i)))))}
+          {images.map((im, i) => (im.of && attach.some((a) => attachKey(a) === im.of) ? null : <ImageCard key={`i:${i}`} im={im} open={openChip === `i:${i}`} onOpen={() => setOpenChip(openChip === `i:${i}` ? null : `i:${i}`)} onRemove={() => setImages((xs) => xs.filter((_, j) => j !== i))} />))}
           {openChip && <ChipPeek id={openChip} auto={auto} attach={attach} images={images} onDropImage={(of) => setImages((xs) => xs.filter((x) => x.of !== of))}
             onRemove={() => { const id = openChip; setOpenChip(null); if (id === 'auto') setAutoOff(true); else if (id.startsWith('a:')) { const k = id.slice(2); setAttach((xs) => xs.filter((x) => attachKey(x) !== k)); setImages((xs) => xs.filter((x) => x.of !== k)) } else setImages((xs) => xs.filter((_, j) => j !== Number(id.slice(2)))) }} />}
         </div>
