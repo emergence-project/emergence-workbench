@@ -78,16 +78,33 @@ describe('보고서 명세 (12/2 PR1b)', () => {
     // 사용자는 범위와 정한 것만 고쳤다
     const mine = { ...d, keep: '파일 형식\n칸 모양', decided: '서버에만 캐시' }
     // 같은 판이면 그대로
-    expect(draftEdit(mine, reportView(old), '2026-10-04T16:20')).toEqual({ edit: { scope: { change: ['읽기 캐시'], keep: ['파일 형식', '칸 모양'] }, decided: '서버에만 캐시' }, conflicts: [] })
+    expect(draftEdit(mine, reportView(old))).toEqual({ edit: { scope: { change: ['읽기 캐시'], keep: ['파일 형식', '칸 모양'] }, decided: '서버에만 캐시' }, conflicts: [] })
     // 그 사이 에이전트가 새 판에서 제목 · 완료 조건을 바꿨다: 손대지 않은 그 칸은 옛 값으로 되돌리지 않는다
     const next = base({ status: { ...old.status!, handled_at: '2026-10-04T17:00', understood: '0.3초 안에 연다', done_when: [{ text: '0.3초 안에 열린다.' }], revised: [{ at: '2026-10-04T16:50' }] } })
-    expect(draftEdit(mine, reportView(next), '2026-10-04T17:00')).toEqual({ edit: { scope: { change: ['읽기 캐시'], keep: ['파일 형식', '칸 모양'] }, decided: '서버에만 캐시' }, conflicts: [] })
+    expect(draftEdit(mine, reportView(next))).toEqual({ edit: { scope: { change: ['읽기 캐시'], keep: ['파일 형식', '칸 모양'] }, decided: '서버에만 캐시' }, conflicts: [] })
     // 새 판이 범위도 바꿨으면 범위는 충돌로 막고, 나머지는 보낸다
     const clash = base({ status: { ...next.status!, scope: { change: ['읽기 캐시', '쓰기'], keep: ['파일 형식'] } } })
-    expect(draftEdit(mine, reportView(clash), '2026-10-04T17:00')).toEqual({ edit: { decided: '서버에만 캐시' }, conflicts: ['scope'] })
+    expect(draftEdit(mine, reportView(clash))).toEqual({ edit: { decided: '서버에만 캐시' }, conflicts: ['scope'] })
     // 새 판이 이미 같은 값이면 보내지 않고 충돌도 아니다
     const same = base({ status: { ...next.status!, scope: { change: ['읽기 캐시'], keep: ['파일 형식', '칸 모양'] } } })
-    expect(draftEdit(mine, reportView(same), '2026-10-04T17:00')).toEqual({ edit: { decided: '서버에만 캐시' }, conflicts: [] })
+    expect(draftEdit(mine, reportView(same))).toEqual({ edit: { decided: '서버에만 캐시' }, conflicts: [] })
+  })
+
+  it('같은 판이어도 다른 탭 · 컴퓨터가 그 사이 고친 칸은 덮지 않는다 (12/2 재검토)', () => {
+    const old = base()
+    const d = draftOf(reportView(old), '2026-10-04T16:20')
+    const mine = { ...d, title: '내 제목', decided: '서버에만 캐시' }
+    const other = base({ comments: [{ at: '2026-10-04T16:40', note: '보고서를 고침 — 제목', edit: { title: '다른 곳의 제목' } }] })
+    expect(draftEdit(mine, reportView(other))).toEqual({ edit: { decided: '서버에만 캐시' }, conflicts: ['title'] })
+  })
+
+  it('지금 판을 부른 고침은 답이 없고 같은 분이어도 다시 겹치지 않는다 (12/2 재검토)', () => {
+    const e = base({
+      status: { ...base().status!, handled_at: '2026-10-04T16:50', understood: '반영한 제목', revised: [{ at: '2026-10-04T16:50', understood: '기록 칸을 빨리 연다' }] },
+      comments: [{ at: '2026-10-04T16:50', note: '보고서를 고침 — 제목', edit: { title: '반영한 제목' } }],
+    })
+    expect(pendingEdits(e)).toEqual([])
+    expect(reportView(e).mine.size).toBe(0)
   })
 
   it('빈 완료 조건 · 빈 범위는 보내지 않는다', () => {

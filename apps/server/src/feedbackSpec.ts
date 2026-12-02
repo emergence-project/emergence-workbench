@@ -5,6 +5,7 @@
  */
 import { FeedbackReportEdit, type FeedbackDoneWhen, type FeedbackItem, type FeedbackScope } from '@rw/core/contract/feedback'
 import { stamp } from '@rw/core'
+import { t } from './i18n.js'
 
 const isRec = (r: unknown): r is Record<string, unknown> => !!r && typeof r === 'object' && !Array.isArray(r)
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
@@ -71,6 +72,11 @@ export function carrySpec(raw: Record<string, unknown> | undefined, sent: Feedba
  * 보낸 완료 조건에 새 app(✓) 표시가 있는가: 지금 판의 같은 글 줄에 이미 있던 같은 시각은 새 표시가 아니다
  * (명세만 보내기는 완료 조건을 통째로 바꾸므로, 다른 줄을 고치려면 있던 ✓도 함께 보낸다)
  */
+/** state와 함께 온 app(✓)을 거절하는 글 (아니면 null). 부작용(시안 복사 · 그림 · 판정 · 맡기) 앞에서 먼저 본다 (12/2 재검토) */
+export function appWithStateError(a: { state?: unknown; done_when?: readonly DoneWhenIn[] }): string | null {
+  return a.state && a.done_when?.some((d) => d.app) ? t('새 처리와 함께 보낸 완료 조건에는 app(✓)을 달 수 없습니다: 새 처리는 아직 앱에 들어 있지 않습니다. 앱에 들어간 뒤 state 없이 완료 조건만 보내세요', 'Done-when lines sent with a new handling cannot carry app (✓): a new handling is not in the app yet. Once it is in the app, send done_when alone, without state') : null
+}
+
 export function freshAppMarks(old: readonly FeedbackDoneWhen[] | undefined, sent: readonly DoneWhenIn[] | undefined): boolean {
   return (sent ?? []).some((d) => !!d.app && !(typeof d.app === 'string' && (old ?? []).some((o) => o.text === d.text.trim() && o.app === d.app)))
 }
@@ -88,12 +94,16 @@ export function readReportEdit(v: unknown): FeedbackReportEdit | undefined {
 }
 
 /**
- * 새 처리가 지금 판을 revised로 옮길 때의 at: 그 새 판을 부른 마지막 사용자 글(판정 · 코멘트)의 시각, 없으면 지난 처리 시각.
- * 같은 분의 글도 센다(시각이 분까지라 처리와 같은 분에 쓴 글을 놓치지 않게, 화면 pendingEdits와 같은 기준)
+ * 새 처리가 지금 판을 revised로 옮길 때의 at: 그 새 판을 부른 마지막 사용자 글(판정 · 코멘트)의 시각.
+ * 같은 분의 글도 센다(시각이 분까지라 처리와 같은 분에 쓴 글을 놓치지 않게, 화면 pendingEdits와 같은 기준).
+ * 이미 판을 부른 시각(used: rework · 지난 revised[].at)은 다시 쓰지 않는다: 같은 반려가 두 판에 짝지어 교훈에 두 번 세지 않게 (12/2 재검토).
+ * 남는 글이 없으면 지난 처리 시각, 그것도 쓴 시각이거나 판정 시각과 같으면 지금 시각 (끝내 겹치면 초를 붙인다)
  */
-export function newVersionAt(e: Pick<FeedbackItem, 'review' | 'comments'>, handledAt: string | undefined, now: string): string {
+export function newVersionAt(e: Pick<FeedbackItem, 'review' | 'comments'>, handledAt: string | undefined, now: string, used: readonly string[] = []): string {
   const after = handledAt ?? ''
-  const said = [...(e.review ? [e.review.at, ...(e.review.history ?? []).map((h) => h.at)] : []), ...(e.comments ?? []).map((c) => c.at)]
-    .filter((at) => at >= after).sort()
-  return said.at(-1) ?? handledAt ?? now
+  const verdicts = e.review ? [e.review.at, ...(e.review.history ?? []).map((h) => h.at)] : []
+  const said = [...verdicts, ...(e.comments ?? []).map((c) => c.at)].filter((at) => at >= after && !used.includes(at)).sort()
+  if (said.length) return said.at(-1)!
+  const free = (at: string | undefined) => !!at && !used.includes(at) && !verdicts.includes(at)
+  return [handledAt, now].find(free) ?? [`${now}:01`, `${now}:02`, `${now}:03`].find(free) ?? `${now}:59`
 }

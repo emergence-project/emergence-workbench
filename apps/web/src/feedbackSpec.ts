@@ -25,7 +25,9 @@ export const isLegacy = (st: Status | undefined): boolean => !!st && !st.done_wh
 export function pendingEdits(e: Pick<FeedbackItem, 'status' | 'comments'>): (FeedbackComment & { edit: FeedbackReportEdit })[] {
   const st = e.status
   const after = st?.handled_at ?? ''
-  return (e.comments ?? []).flatMap((c) => (c.edit && c.at >= after && !(st?.replies ?? []).some((r) => r.to === c.at) ? [{ ...c, edit: c.edit }] : []))
+  // 지금 판을 부른 글(revised 마지막 at)은 이미 반영된 것이다: 에이전트가 답하지 않았고 같은 분이어도 다시 겹치지 않는다 (서버 newVersionAt과 같은 기준, 12/2 재검토)
+  const called = st?.revised?.at(-1)?.at
+  return (e.comments ?? []).flatMap((c) => (c.edit && c.at >= after && c.at !== called && !(st?.replies ?? []).some((r) => r.to === c.at) ? [{ ...c, edit: c.edit }] : []))
 }
 
 export interface DoneLine extends FeedbackDoneWhen { mine?: boolean }
@@ -132,12 +134,12 @@ export const draftChanged = (d: ReportDraft): boolean => Object.keys(editOf(d.or
 export type EditField = keyof FeedbackReportEdit
 const EDIT_FIELDS: readonly EditField[] = ['title', 'done_when', 'scope', 'decided']
 /**
- * 저장할 고침: 시작한 판에서 바뀐 칸만. 지금 판(now, base = 그 처리 시각)이 시작한 판과 다르면, 바뀐 칸 가운데 새 판에서도 바뀐 칸은 충돌로 돌려준다
- * (보내지 않고 화면이 그 칸을 짚는다). 새 판과 이미 같은 값인 칸은 보내지 않는다
+ * 저장할 고침: 시작한 값(orig)에서 바뀐 칸만. 지금 보고서 값(now: 새 판이든, 같은 판에 다른 탭 · 컴퓨터가 고친 것을 겹친 값이든)과 견주어
+ * 바뀐 칸 가운데 그쪽에서도 바뀐 칸은 충돌로 돌려준다(보내지 않고 화면이 그 칸을 짚는다). 지금 값과 이미 같은 칸은 보내지 않는다.
+ * 판(base)과 상관없이 늘 견준다 (12/2 재검토: 같은 판이면 건너뛰어 다른 곳의 고침을 덮었다)
  */
-export function draftEdit(d: ReportDraft, now: ReportView, base: string | undefined): { edit: FeedbackReportEdit; conflicts: EditField[] } {
+export function draftEdit(d: ReportDraft, now: ReportView): { edit: FeedbackReportEdit; conflicts: EditField[] } {
   const mine = editOf(d.orig, d)
-  if (d.base === base) return { edit: mine, conflicts: [] }
   const cur = fieldsOf(now)
   const there = editOf(d.orig, cur)
   const differs = editOf(cur, d)

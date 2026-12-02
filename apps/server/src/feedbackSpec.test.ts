@@ -1,7 +1,7 @@
 // 보고서를 작업 명세로 (12/2 PR1b): 처리 기록의 명세 칸(완료 조건 · 범위 · 대상 · 확인 방법)과 사용자가 고친 보고서(코멘트 edit)
 import fs from 'node:fs'
 import path from 'node:path'
-import { agentTurns } from '@rw/core'
+import { agentTurns, feedbackLessons } from '@rw/core'
 import { describe, expect, it } from 'vitest'
 import YAML from 'yaml'
 import { buildApp } from './app.js'
@@ -140,6 +140,21 @@ describe('사용자가 고친 보고서 (코멘트 edit)', () => {
     // 이어받는 완료 조건은 통과 표시를 떼고 글만
     expect(st.done_when).toEqual(SPEC.done_when.map((d) => ({ text: d.text })))
     expect(agentTurns(item(dir))).toEqual([])
+  })
+
+  it('한 번 판을 부른 시각은 다시 쓰지 않는다: 같은 분의 반려 뒤 사용자 글 없이 다시 적어도 반려가 두 판에 짝지어지지 않는다 (12/2 재검토)', () => {
+    const dir = folder('spec-used-at')
+    writeFeedbackAnswer(dir, KEY, { state: '반영', note: '수정 완료 (#1)', commit: '#1' }, 'claude', new Date(2026, 9, 4, 14, 0))
+    // 대화에서 반려와 새 처리를 한 호출로: 반려 시각 = 새 처리 시각 (같은 분)
+    setFeedbackReview(dir, KEY, '반려', '덜 고쳤다', new Date(2026, 9, 4, 15, 0))
+    writeFeedbackAnswer(dir, KEY, { state: '반영', note: '수정 완료 (#2)', commit: '#2', miss: '덜 고침' }, 'claude', new Date(2026, 9, 4, 15, 0, 30))
+    writeFeedbackAnswer(dir, KEY, { state: '반영', note: '수정 완료 (#3)', commit: '#3' }, 'claude', new Date(2026, 9, 4, 15, 10))
+    const at = (statusOf(dir)[KEY]!.revised as { at: string }[]).map((r) => r.at)
+    expect(at).toHaveLength(2)
+    expect(at[0]).toBe('2026-10-04T15:00')
+    expect(at[1]).not.toBe('2026-10-04T15:00')
+    expect(new Set(at).size).toBe(2)
+    expect(feedbackLessons([item(dir)], new Date(2026, 9, 5).getTime()).reworks).toBe(1)
   })
 
   it('답을 먼저 보내고 처리를 나중에 적어도 새 판이다. 같은 분에 고친 것도 센다', () => {

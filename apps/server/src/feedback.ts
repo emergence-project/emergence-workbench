@@ -7,7 +7,7 @@ import { importedDayFiles } from './feedbackBundle.js'
 import { CENTRAL_LINE, dayBlocks, META_LABELS } from './feedbackDay.js'
 import { t } from './i18n.js'
 import { readMockups, readReplies, readRevisions } from './feedbackMockups.js'
-import { carrySpec, freshAppMarks, hasSpec, newVersionAt, readReportEdit, readSpec, specToWrite, type SpecIn } from './feedbackSpec.js'
+import { appWithStateError, carrySpec, freshAppMarks, hasSpec, newVersionAt, readReportEdit, readSpec, specToWrite, type SpecIn } from './feedbackSpec.js'
 import { unconfirmedAnswerError } from './feedbackGate.js'
 import { agentTurns, asksUser, stamp as coreStamp, withCentralAsk } from '@rw/core'
 import { FEEDBACK_KINDS, FEEDBACK_STATES, FEEDBACK_VERDICTS, type FeedbackComment, type FeedbackEntry, type FeedbackItem as FeedbackListItem, type FeedbackKind, type FeedbackMiss, type FeedbackPickableKind, type FeedbackReview, type FeedbackState, type FeedbackStatus, type FeedbackVerdict, type FeedbackVerdictEntry } from '@rw/core/contract/feedback'
@@ -439,13 +439,15 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
   return editYamlFile(dir, STATUS_FILE, (doc) => {
     const raw = ((doc.toJS() ?? {}) as Record<string, Record<string, unknown> | undefined>)[key]
     if (a.state) {
-      if (a.done_when?.some((d) => d.app)) throw new Error(t('새 처리와 함께 보낸 완료 조건에는 app(✓)을 달 수 없습니다: 새 처리는 아직 앱에 들어 있지 않습니다. 앱에 들어간 뒤 state 없이 완료 조건만 보내세요', 'Done-when lines sent with a new handling cannot carry app (✓): a new handling is not in the app yet. Once it is in the app, send done_when alone, without state'))
+      const appBad = appWithStateError(a)
+      if (appBad) throw new Error(appBad)
       const back = item.review && agentTurns(item, now.getTime()).some((x) => x === 'rework' || x === 'proceed' || x === 'discuss') ? item.review.at : undefined // 논의도 다시 처리: 안 옮기면 앞 처리가 덮여 사라진다 (11/20)
       const revised = Array.isArray(raw?.revised) ? [...(raw!.revised as unknown[])] : []
       // 지난 처리가 있으면 새 처리는 언제나 새 판이다 (12/2 검토): 지금 판을 revised로 옮긴다. at = 다시 처리(반려 · 진행 · 논의)면 그 답의 시각,
       // 아니면 그 새 판을 부른 마지막 사용자 글(고친 보고서 · 코멘트 · 판정)의 시각, 없으면 지난 처리 시각. rework는 다시 처리에만 적는다
       if (raw?.state) {
-        const moved = back ?? newVersionAt(item, raw.handled_at != null ? String(raw.handled_at) : undefined, at)
+        const used = [...(raw.rework != null ? [String(raw.rework)] : []), ...revised.flatMap((r) => (r && typeof r === 'object' && 'at' in r && r.at != null ? [String(r.at)] : []))]
+        const moved = back ?? newVersionAt(item, raw.handled_at != null ? String(raw.handled_at) : undefined, at, used)
         const keep = (k: string) => (raw[k] != null && raw[k] !== '' ? { [k]: String(raw[k]) } : {})
         revised.push({ at: moved, ...keep('understood'), ...keep('cause'), ...keep('note'), ...keep('commit'), ...keep('handled_at'), ...keep('by'), ...(Array.isArray(raw.pictures) && { pictures: raw.pictures }), ...(Array.isArray(raw.mockups) && { mockups: raw.mockups }), ...readSpec(raw), ...(a.miss && { miss: a.miss }), ...(a.lesson && { lesson: a.lesson }) })
       }

@@ -19,7 +19,7 @@ import { claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedb
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
-import { freshAppMarks, pickSpec } from './feedbackSpec.js'
+import { appWithStateError, freshAppMarks, pickSpec } from './feedbackSpec.js'
 
 const now = () => new Date().toISOString()
 /** 바뀐 파일 목록을 읽지 못했을 때 알리기 전에 조용히 다시 읽는 횟수 (1분마다 한 번) */
@@ -287,6 +287,9 @@ export class FeedbackChats extends SharedChats {
       return e
     }
     const e = check()
+    // state와 함께 온 app(✓)은 시안 복사 · 그림 · 판정을 쓰기 전에 거절한다 (12/2 재검토)
+    const appBad = appWithStateError(b)
+    if (appBad) throw new WorkbenchError(400, appBad)
     // 명세만 보내며 새 app(✓)을 달면: 이 대화의 PR이 지금 처리의 결과이고, 합쳐져 지금 도는 앱에 들어 있음을 앱이 확인한 때만 받는다 (12/2 검토)
     const appChecked = !b.state && freshAppMarks(e.status?.done_when, b.done_when) ? await this.appHasPr(c, e.status?.commit) : false
     let pictures: string[] | undefined
@@ -395,6 +398,9 @@ export class FeedbackChats extends SharedChats {
   async agentFeedbackAnswer(b: AgentFeedbackAnswerBody): Promise<FeedbackAnswered> {
     const fb = this.deps.feedback
     if (!fb) throw new WorkbenchError(400, t('피드백 폴더가 없습니다', 'There is no feedback folder'))
+    // 맡기(handoff.yaml · 올리기) 전에 거절한다 (12/2 재검토)
+    const appBad = appWithStateError(b)
+    if (appBad) throw new WorkbenchError(400, appBad)
     await this.takeFeedback(b.key, b.me)
     // 적기 바로 앞에서 다시 본다 (이 뒤로 기다림이 없다)
     const { e } = this.outsideTurn(fb.dir, b.key, b.me)

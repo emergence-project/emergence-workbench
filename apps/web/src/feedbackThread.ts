@@ -60,18 +60,27 @@ const handlingsOf = (st: NonNullable<FeedbackItem['status']>): Handling[] =>
 function revisedThread(st: NonNullable<FeedbackItem['status']>, verdicts: Verdict[]): ThreadStep[] {
   const revised = st.revised!
   const handlings = handlingsOf(st)
-  const step = (k: number): ThreadStep => {
+  const step = (k: number, again: boolean): ThreadStep => {
     const h = handlings[k]!
-    return { who: 'Claude', kind: k ? '다시 처리' : '처리', ...(h.note && { note: h.note }), ...(h.commit && { commit: h.commit }), ...(k > 0 && { changes: changesOf(handlings[k - 1]!, h) }), ...meta(h) }
+    return { who: 'Claude', kind: again ? '다시 처리' : '처리', ...(h.note && { note: h.note }), ...(h.commit && { commit: h.commit }), ...(k > 0 && { changes: changesOf(handlings[k - 1]!, h) }), ...meta(h) }
   }
-  const out: ThreadStep[] = [step(0)]
-  let next = 1
-  for (const v of verdicts) {
-    out.push(mine(v))
-    if (next < handlings.length && sendsBack(v.verdict) && v.at === revised[next - 1]!.at) out.push(step(next++))
+  // 판 k(1부터)를 부른 시각 = revised[k-1].at. 그 시각의 돌려보낸 답(반려 · 진행 · 논의)과 at으로 짝짓는다 (12/2 재검토: 차례로 짝지으면
+  // 코멘트 · 고친 보고서로 생긴 판이 끼었을 때 뒤 반려가 짝을 잃고 처리가 끝에 몰렸다)
+  const pairOf = new Map<number, number>()
+  const taken = new Set<number>()
+  for (let k = 1; k < handlings.length; k++) {
+    const j = verdicts.findIndex((v, n) => !taken.has(n) && sendsBack(v.verdict) && v.at === revised[k - 1]!.at)
+    if (j >= 0) { pairOf.set(k, j); taken.add(j) }
   }
-  // 기록이 어긋나도(반려 기록이 없는 다시 처리) 처리 글은 잃지 않는다
-  while (next < handlings.length) out.push(step(next++))
+  // 짝 있는 판은 그 답 바로 뒤에 「다시 처리」로, 짝 없는 판은 처리 시각 차례로 「처리」로 끼운다 (시각이 없으면 끝)
+  const END = '\uffff'
+  const events: { at: string; seq: number; s: ThreadStep }[] = verdicts.map((v, n) => ({ at: v.at, seq: 2 * n, s: mine(v) }))
+  for (let k = 1; k < handlings.length; k++) {
+    const j = pairOf.get(k)
+    events.push(j !== undefined ? { at: verdicts[j]!.at, seq: 2 * j + 1, s: step(k, true) } : { at: handlings[k]!.handled_at ?? END, seq: 2 * verdicts.length + k, s: step(k, false) })
+  }
+  events.sort((a, b) => a.at.localeCompare(b.at) || a.seq - b.seq)
+  const out: ThreadStep[] = [step(0, false), ...events.map((x) => x.s)]
   const last = out.at(-1)
   if (last?.who === '나' && sendsBack(last.kind)) out.push({ who: 'Claude', kind: '대기' })
   return out

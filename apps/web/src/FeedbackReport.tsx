@@ -149,10 +149,10 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
     if (!draft || saving) return
     // 지금 파일의 판(보던 판이 아니라 가장 새 판)에 견준다: 시작한 판에서 바뀐 칸만 보내고, 새 판에서도 바뀐 칸은 막는다 (12/2 검토)
     const base = e.status?.handled_at
-    const { edit, conflicts: clash } = draftEdit(draft, reportView(e), base)
+    const { edit, conflicts: clash } = draftEdit(draft, reportView(e))
     setConflicts(new Set(clash))
     if (clash.length) {
-      setEditError(t(`새 판에서도 바뀐 칸이라 저장하지 않았습니다: ${clash.map(editFieldName).join(' · ')}. 취소하고 새 판에서 다시 고쳐 주세요`, `Not saved: the new version also changed ${clash.map(editFieldName).join(', ')}. Cancel and edit the new version`))
+      setEditError(t(`새 판이나 다른 곳의 고침에서도 바뀐 칸이라 저장하지 않았습니다: ${clash.map(editFieldName).join(' · ')}. 취소하고 다시 열어 고쳐 주세요`, `Not saved: a new version or an edit made elsewhere also changed ${clash.map(editFieldName).join(', ')}. Cancel and edit it again`))
       return
     }
     const bad = editProblem(edit)

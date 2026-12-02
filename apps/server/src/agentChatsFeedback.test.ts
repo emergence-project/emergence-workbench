@@ -11,6 +11,7 @@ import { DeviceHub } from './deviceServer.js'
 import { DEFAULT_AGENT_SETTINGS, agentTurns, type AgentSettings } from '@rw/core'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 import { addFeedbackComment, appendFeedback, listAllFeedback, writeFeedbackAnswer } from './feedback.js'
+import { readClaims } from './feedbackClaims.js'
 import { writeFeedbackCloud } from './feedbackCloud.js'
 
 const FIX = path.resolve(import.meta.dirname, '../../../fixtures/sandbox-feedback')
@@ -291,7 +292,13 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     const c = chats.list().find((x) => x.feedback === REWORK && x.merged)!
     const pr = chats.get(c.id).pr!.number
     await chats.feedbackAnswer(c.id, { state: '반영', note: `수정 완료 (#${pr})`, done_when: [{ text: '목차가 보인다.', pr: true }] })
-    await expect(chats.feedbackAnswer(c.id, { state: '반영', note: '수정 완료', done_when: [{ text: '목차가 보인다.', app: true }] })).rejects.toThrow(/app/)
+    // state와 함께 온 app은 판정 · 시안 같은 부작용을 쓰기 전에 거절한다
+    const before = listAllFeedback(fb).find((e) => e.key === REWORK)!.review
+    await expect(chats.feedbackAnswer(c.id, { verdict: '반려', verdictNote: '다시', state: '반영', note: '수정 완료', done_when: [{ text: '목차가 보인다.', app: true }] })).rejects.toThrow(/app/)
+    expect(listAllFeedback(fb).find((e) => e.key === REWORK)!.review).toEqual(before)
+    // 앱 밖 길도 맡기(handoff.yaml) 전에 거절한다
+    await expect(chats.agentFeedbackAnswer({ key: REWORK, me: 'outside', state: '반영', note: '수정 완료', done_when: [{ text: '목차가 보인다.', app: true }] })).rejects.toThrow(/app/)
+    expect(readClaims(fb)[REWORK]?.machine).not.toBe('outside')
     inApp = false
     await expect(chats.feedbackAnswer(c.id, { done_when: [{ text: '목차가 보인다.', pr: true, app: true }] })).rejects.toThrow(new RegExp(`#${pr}`))
     inApp = undefined
