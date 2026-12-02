@@ -254,7 +254,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     const ims = got.flatMap((g) => (g.im ? [{ ...g.im, of: attachKey(g.a) }] : []))
     if (ims.length) setImages((xs) => [...xs, ...ims].slice(0, 4))
     box.current?.focus()
-  })
+  }, root)
   const autoKey = auto ? `${auto.kind}:${auto.ref}` : ''
   useEffect(() => setAutoOff(false), [autoKey])
   useEffect(() => {

@@ -6,6 +6,7 @@ import { uiShown } from './uiNames'
 import { captureScreen, cropShot, loadCapture } from './screenCapture'
 import { elementAttach, PickHighlight, PickSendMenu, usePickElement, type Picked, type PickToFeedback } from './elementPicker'
 import { sendToAgent } from './ChatChips'
+import { chatTarget, openChats } from './openChats'
 import { FeedbackText } from './FeedbackPage'
 import { go, parseRoute } from './router'
 import { ListArea } from './ListArea'
@@ -20,8 +21,8 @@ import { newDraftId, readFeedbackDrafts, removeFeedbackDraft, saveFeedbackDraft,
  */
 interface Entry { date: string; time: string; kind: FeedbackKind; target: string; text: string; n: number; snippet?: string }
 
-/** 이 화면의 프로젝트 (붙일 에이전트 입력란이 있는 곳). 없으면 피드백 모드의 「열린 대화에 붙이기」는 흐리다 */
-const projectOf = (hash: string): string | undefined => { const r = parseRoute(hash); return 'rid' in r && typeof r.rid === 'string' ? r.rid : undefined }
+/** 「열린 대화에 붙이기」가 붙일 입력란의 rid: 이 화면의 프로젝트, 프로젝트 밖 화면이면 보이는 대화 입력란(12/2). 없으면 흐리다 */
+const chatOf = (hash: string): string | undefined => { const r = parseRoute(hash); return chatTarget('rid' in r && typeof r.rid === 'string' ? r.rid : undefined, openChats()) }
 
 /** initial: 대화 입력란의 화면 고르기에서 「피드백으로 남기기」를 고른 부위 (그 부위의 창으로 바로 연다, 11/30 시안 2절 안 A) */
 export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; onSaved(message: string): void; initial?: PickToFeedback }) {
@@ -65,12 +66,12 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
     setText(old?.text ?? ''); setKind(old?.kind ?? null); setError(null)
   }
   useEffect(() => { if (initial) openAt(initial) }, [initial])
-  // 고른 부위와 보낼 곳 메뉴 (11/30 시안 2절 안 A): 첫 줄은 「피드백으로 남기기」, 「열린 대화에 붙이기」는 이 화면의 프로젝트 입력란으로
+  // 고른 부위와 보낼 곳 메뉴 (11/30 시안 2절 안 A): 첫 줄은 「피드백으로 남기기」, 「열린 대화에 붙이기」는 이 화면의 프로젝트 입력란(프로젝트 밖 화면이면 열린 대화의 입력란)으로
   const [sendAt, setSendAt] = useState<Picked | null>(null)
   const sendAtRef = useRef(sendAt)
   sendAtRef.current = sendAt
   const toChat = async (p: Picked) => {
-    const rid = projectOf(location.hash)
+    const rid = chatOf(location.hash)
     if (!rid) return
     const shot = await captureScreen()
     const im = shot && await cropShot(shot, p.rect)
@@ -170,7 +171,7 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
       </div>
 
       {!pending && <PickHighlight hover={hover} />}
-      {sendAt && <PickSendMenu at={sendAt} first="feedback" chat={!!projectOf(location.hash)} onCancel={() => setSendAt(null)}
+      {sendAt && <PickSendMenu at={sendAt} first="feedback" chat={!!chatOf(location.hash)} onCancel={() => setSendAt(null)}
         onChoose={(d) => { const p = sendAt; setSendAt(null); if (d === 'feedback') openAt(p); else void toChat(p) }} />}
 
       {pending && pop && (
