@@ -191,12 +191,14 @@ export function fillDraft(keep: string, text: string) {
   window.dispatchEvent(new CustomEvent(FILL_DRAFT, { detail: keep }))
 }
 
-export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, placeholder, fail: outerFail, fill, autoFocus, agentFixed, lead, room, noTrust, keep }: {
+export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, placeholder, fail: outerFail, fill, autoFocus, agentFixed, lead, place, room, noTrust, keep }: {
   rid: string
   /** 보내지 않은 글을 둘 이름 (없으면 두지 않는다) */
   keep?: string
   /** 아래 줄 ＋ 다음에 둘 것 (새 대화의 프로젝트 고르기) */
   lead?: ReactNode
+  /** 모델 고르기 바로 앞에 둘 것 (새 대화의 「대화 도는 곳」 단추, 12/2 ChatHere.tsx) */
+  place?: ReactNode
   auto?: Attach
   settings: Settings
   onSettings(s: Partial<Settings>): void
@@ -491,6 +493,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
           data-tip={settings.custom ? t('직접 정한 권한입니다. 세부 패널 「이 대화의 권한」에서 봅니다', 'Custom permissions; see "Permissions here" in the detail pane') : (rid === APP_RID ? APP_HINT : rid === CENTRAL_RID ? CENTRAL_HINT : TRUST_HINT)[settings.trust]}>{Icon.help}</a>
         </>}
         {/* 모델과 생각 깊이는 따로 (11/9 11:07): 왼쪽에서 모델을 고르고, 그 모델이 받는 깊이를 오른쪽에서 */}
+        {place}
         <span className="ac-compose-model">
         <PopButton ui="모델 고르기" tip={t(`에이전트 · 모델: ${familyName(settings.model, models)}`, `Agent · model: ${familyName(settings.model, models)}`) + (account?.tip ?? '')} label={<><AgentLogo agent={agentOf(settings.agent)} /><span className="ac-pop-text">{familyName(settings.model, models)}</span>{account?.name && <span className="ac-pop-acct muted" data-ui="입력란 계정">{account.name}</span>}<span className="ac-pop-text">▾</span></>}>
           {(close) => <>

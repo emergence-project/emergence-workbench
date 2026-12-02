@@ -90,8 +90,17 @@ try {
   let kidapp = ''
   let kidplan = ''
   let debate = ''
+  // 여러 기기로 쓰기 (12/2): 예제는 옛 설치처럼 켜져 있고, 이름이 -solo로 끝나는 화면만 끈 채(새 설치의 혼자 쓰기) 찍는다
+  let soloNow = false
   for (const [name, hash, ui, click] of SCREENS) {
     current = name
+    const solo = name.endsWith('-solo')
+    if (solo !== soloNow) {
+      const r = await fetch(`${base}api/multi-device`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: !solo }) })
+      if (!r.ok) problems.push(`${name}: 여러 기기로 쓰기를 바꾸지 못함 (${r.status})`)
+      soloNow = solo
+      await page.goto('about:blank')
+    }
     if (name === 'dark-topic') {
       await page.evaluate((id) => {
         localStorage.removeItem(`rw-ws-${id}`)
@@ -272,6 +281,21 @@ try {
         const body = await res.json().catch(() => null)
         if (!body?.agents) return route.fulfill({ response: res })
         return route.fulfill({ response: res, json: { agents: body.agents.map((a) => (a.id === 'codex' ? { ...a, installed: true, login: true } : a)) } })
+      })
+    }
+    // 새 대화의 「대화 도는 곳」 단추 (12/2 시안 c1): 예제는 이 컴퓨터가 서버라 단추가 없어, 서버가 다른 맥(Mac Studio)인 것처럼 답만 바꾼다
+    if (name === 'agent-new-place' || name === 'agent-panel-place') {
+      await page.goto('about:blank')
+      await page.route(/\/api\/chat-place$/, (route) => route.fulfill({ json: { server: { machine: 'studio', label: 'Mac Studio', this: false }, remote: true, live: true, checked: true, open: false } }))
+    }
+    // 공개판의 설정 › 기능 (12/2 시안 b1): 예제는 관리자 앱이라, 켤 수 없는 실험이 꺼진 공개판처럼 답만 바꾼다
+    if (name === 'settings-features-public') {
+      await page.goto('about:blank')
+      await page.route(/\/api\/plugins$/, async (route) => {
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        if (!body?.plugins) return route.fulfill({ response: res })
+        return route.fulfill({ response: res, json: { ...body, later: true, groupRoom: false, plugins: body.plugins.map((p) => ({ ...p, installed: false })) } })
       })
     }
     if (name === 'agent-background' && done) {
@@ -549,7 +573,7 @@ try {
         .catch(() => problems.push(`${name}: 달력 메모까지 내리지 못함`))
     }
     // 기기별 계정 표 (12/1 시안 「에이전트 설정 탭 넷」)는 설정 › 에이전트 › 계정과 기기관리 맨 위
-    if (name === 'settings-claude-accounts') {
+    if (name === 'settings-claude-accounts' || name === 'settings-claude-accounts-solo') {
       await page.locator('[data-ui="기기별 계정"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' }))
         .catch(() => problems.push(`${name}: 기기별 계정까지 내리지 못함`))
     }
@@ -593,6 +617,7 @@ try {
     if (name.endsWith('agent-review-pass')) await page.goto('about:blank')
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
+    if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)

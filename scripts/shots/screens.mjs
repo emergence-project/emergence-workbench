@@ -158,11 +158,14 @@ export const DEFAULT_SCREENS = [
   ['agent-new', '#/agent', '대화 프로젝트 고르기 항목', ['대화 프로젝트 고르기']],
   // 권한 메뉴 (11/26): Claude의 모드 메뉴와 같은 순서 (자동 · 묻기 · 편집 자동 · 계획, 그다음 읽기 전용. 이름은 12/1 「단계 하나를 고르게」로 바꿈)
   ['agent-trust', '#/agent', '맡기는 정도 항목', ['맡기는 정도']],
+  // 「대화 도는 곳」 (12/2 시안 c1): 여러 기기로 쓰기를 켜고 서버가 다른 맥이면 입력란 아이콘 줄의 모델 앞 단추 (답만 바꿔 찍는다). 좁은 패널은 아이콘만
+  ['agent-new-place', '#/agent', '대화 도는 곳 고르기 항목', ['대화 도는 곳 고르기']],
   // 사이드바를 닫은 에이전트 화면 (같은 제안 안 A): 새 대화 아래 최근 대화 (shots.mjs가 찍기 전에 닫고 뒤에 되돌린다)
   ['agent-recent', '#/agent', '최근 대화'],
   ['agent-panel', '#/r/{rid}', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   // 에이전트 고르기 (10/30 Codex · Gemini): 새 대화의 모델 메뉴 맨 위 에이전트 줄 (예제 맥에는 Codex · Gemini가 없어 「설치 안 됨」)
   ['agent-pick', '#/r/{rid}', '모델 고르기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '모델 고르기']],
+  ['agent-panel-place', '#/r/{rid}', '대화 도는 곳 고르기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '대화 도는 곳 고르기']],
   // 입력란 ＋ 메뉴 (12/2 Claude 데스크톱처럼 단순하게: 그림 · 노트 · 파일 · 명령 · 지금 화면 · 고른 글 추가): 고른 글이 없어 「고른 글 추가」는 흐리다
   ['agent-attach', '#/r/{rid}', '붙이기 버튼 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '붙이기 버튼']],
   // 그림 파일을 끌고 들어온 입력란 (12/2): 놓을 곳 표시. shots.mjs가 끌기 사건을 보낸다
@@ -260,6 +263,11 @@ export const DEFAULT_SCREENS = [
   ['about-check-history', '#/about/principles', '이력 표', ['+맥락 칸 켜고 끄기', '+이력 보기', '[data-ui="이력 표"] [data-ui="전후 보기"]', '[data-ui="이력 표"] [data-ui="고칠 점"]']],
   ['about-fix', '#/about', '소개 고치기', ['[data-ui="소개 사이드바 갈래"] button:is([aria-label="수정"], [aria-label="Edit"])', '[data-ui="정의"] .about-lead']],
   ['settings', '#/settings', '설정'],
+  // 혼자 쓰기 (12/2 공개 배포 준비, 새 설치의 기본): 이름이 -solo로 끝나면 「여러 기기로 쓰기」를 끈 채 찍는다 (shots.mjs). 설정 목록에 기기 관리 · 폰에서 보기 없이 고급 › 여러 기기로 쓰기
+  ['settings-solo', '#/settings', '설정'],
+  ['settings-devices-solo', '#/settings/devices', '여러 기기로 쓰기'],
+  ['settings-claude-accounts-solo', '#/settings/agents/accounts', '기기별 계정'],
+  ['settings-accounts-solo', '#/account', '시작 준비 요약'],
   // 계정 (10/21): 시작 준비 (꼭 할 것) · 연결. 왼쪽 사이드바는 머리줄 「계정」과 목차 (12/1)
   ['settings-accounts', '#/account', '시작 준비 요약'],
   // 계정 › 연결 맨 아래 「에이전트 계정」 줄 (12/1): 계정 수 요약과 설정 › 에이전트 › 계정으로 가는 링크
@@ -315,6 +323,8 @@ export const DEFAULT_SCREENS = [
   ['settings-agent-mcp-add', '#/settings/agents/tools', 'MCP 서버 추가 창', 'MCP 서버 추가'],
   // 설정 › 기능 (11/27 내장 플러그인, 11/28 목록과 상세 · 켜기 · 끄기)
   ['settings-features', '#/settings/features', '기능 줄'],
+  // 공개판 (12/2 시안 b1): 켤 수 없는 실험 넷이 「추후 배포 예정」 흐린 줄로 (예제는 관리자 앱이라 답만 바꿔 찍는다)
+  ['settings-features-public', '#/settings/features', '추후 배포 예정 기능 줄'],
   ['settings-feature-detail', '#/settings/features/flow', '기능 상세'],
   // 폰에서 보기 (10/30): 예제 모드의 가짜 Tailscale을 켜 둔 화면(주소 · QR)
   ['settings-phone', '#/settings/phone', '폰 주소'],

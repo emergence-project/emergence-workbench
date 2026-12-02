@@ -139,6 +139,11 @@ export const groupRoomOn = (states: PluginStates): boolean => states[GROUP_ROOM]
  * 적은 것(설정 › 기능에서 켜고 끈 것)은 그대로 따른다. 파일에는 쓰지 않는다: 옛 설치의 설정 파일을 바꾸지 않는다
  */
 export const ON_BEFORE_NEW_INSTALL = ['flow', 'proposals', GROUP_ROOM] as const
+/**
+ * 공개판에서 켤 수 없는 실험 (12/2 Q3 「추후 배포 예정」): 위와 같은 넷. 공개판(피드백을 관리자 중계로 보내는 앱, admin이 아님)의 설정 › 기능은 이것을 흐린 줄로만 보이고 켜는 단추를 두지 않으며,
+ * 서버도 켜기를 받지 않는다. 이미 켜져 있던 것(옛 설치)은 그대로 두고 끌 수만 있다
+ */
+export const LATER_IN_PUBLIC: readonly string[] = ON_BEFORE_NEW_INSTALL
 /** 옛 설치에서 켜진 것으로 본 줄의 때 (설정 › 기능에는 보이지 않는다: 그 화면은 적은 것의 때만 보인다) */
 export const OLD_INSTALL_AT = '2026-12-02T00:00:00.000Z'
 export function withInstallDefaults(saved: PluginStates, newInstall: boolean): PluginStates {

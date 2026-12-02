@@ -30,8 +30,8 @@ export function readOnlyNote(gap: ContractGap, side: 'here' | 'server', name?: s
     ? t(`이 컴퓨터의 앱이 ${sv}보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 이 컴퓨터의 앱을 업데이트해 주세요 (설정 › 앱 기본정보)`, `This computer's app is older than ${sv}, so chats and settings on the server are read-only here. Update the app on this computer (Settings › App)`)
     : t('요청을 보낸 컴퓨터의 앱이 서버보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 그 컴퓨터의 앱을 업데이트해 주세요 (설정 › 앱 기본정보)', 'The computer that sent this runs an older app than the server, so chats and settings on the server are read-only there. Update the app on that computer (Settings › App)')
   return side === 'here'
-    ? t(`${sv}의 앱이 이 컴퓨터보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 설정 › 기기 관리에서 서버에 「지금 업데이트」를 보내 주세요`, `The app on ${sv} is older than this computer's, so chats and settings on the server are read-only here. Send "Update now" to the server in Settings › Devices`)
-    : t('서버의 앱이 요청을 보낸 컴퓨터보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 설정 › 기기 관리에서 서버에 「지금 업데이트」를 보내 주세요', 'The server runs an older app than the computer that sent this, so chats and settings on the server are read-only there. Send "Update now" to the server in Settings › Devices')
+    ? t(`${sv}의 앱이 이 컴퓨터보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 설정 › 고급 › 여러 기기로 쓰기에서 서버에 「지금 업데이트」를 보내 주세요`, `The app on ${sv} is older than this computer's, so chats and settings on the server are read-only here. Send "Update now" to the server in Settings › Advanced › Use on several devices`)
+    : t('서버의 앱이 요청을 보낸 컴퓨터보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 설정 › 고급 › 여러 기기로 쓰기에서 서버에 「지금 업데이트」를 보내 주세요', 'The server runs an older app than the computer that sent this, so chats and settings on the server are read-only there. Send "Update now" to the server in Settings › Advanced › Use on several devices')
 }
 
 /**

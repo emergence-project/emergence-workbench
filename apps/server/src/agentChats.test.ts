@@ -436,6 +436,17 @@ describe('대화 API', () => {
     await settle(b.id)
   })
 
+  it('자동 압축 기준 (12/2): 프로젝트 대화는 「그 밖의 대화」의 %를 모델 창(처음은 100만)에 곱해 넘긴다', async () => {
+    const c = await create({ text: '요약' })
+    await settle(c.id)
+    expect(seen.at(-1)!.compactWindow).toBe(333_000)
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { compactOtherPct: 50, compactCentralPct: 10 } } })
+    const d = await create({ text: '요약' })
+    await settle(d.id)
+    expect(seen.at(-1)!.compactWindow).toBe(533_000)
+    await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { compactOtherPct: null, compactCentralPct: null } } })
+  })
+
   it('대화가 쓰는 MCP 서버 (12/2): 예제 목록 · 고친 쓰는 대화가 다음 차례의 붙이기에 먹고, 에이전트는 바꾸지 못한다', async () => {
     const list = (await app.inject({ method: 'GET', url: '/api/mcp-servers' })).json()
     expect(list).toMatchObject({ canEdit: true, servers: [{ name: 'github', type: 'stdio', where: 'npx', keys: ['GITHUB_TOKEN'], use: 'app' }] })

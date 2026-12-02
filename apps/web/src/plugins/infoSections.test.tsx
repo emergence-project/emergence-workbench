@@ -25,6 +25,7 @@ const demo: WebPlugin = {
 const frame = (f: PluginInfoFrame): ReactNode => <section data-key={f.key}><h2>{f.title}</h2>{f.more}{f.body}</section>
 const row = (installed: boolean): PluginsView => ({
   plugins: [{ id: 'demo', name: manifest.name, summary: manifest.summary, stage: 'experiment', installed, requires: [], requiredBy: [], keeps: [], version: '0.1.0', reads: [], writes: [], places: [], settings: [], tools: [] }],
+  later: false, groupRoom: false,
 })
 /** 서버가 알린 켜짐 상태로 그린다 */
 const html = (installed: boolean, plugins: readonly WebPlugin[] = [demo]) => {
