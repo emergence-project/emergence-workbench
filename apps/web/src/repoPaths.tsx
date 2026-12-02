@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api, type RepoFile } from './api'
 import { qk } from './queries'
@@ -42,15 +42,16 @@ export function movedNote(f: Pick<RepoFile, 'status' | 'at'>): string | null {
   return f.status === 'moved' ? t(`옮김${when}`, `Moved${when}`) : f.status === 'deleted' ? t(`지움${when}`, `Deleted${when}`) : null
 }
 
-export function CodeText({ text }: { text: string }) {
+/** label: [이름](경로) 링크의 이름 (없으면 경로를 코드로). 경로가 아니거나 찾지 못하면 이름만 */
+export function CodeText({ text, label }: { text: string; label?: ReactNode }) {
   const ctx = useContext(RepoPathContext)
-  if (!ctx || !looksLikeRepoPath(text)) return <code className="memo-code">{text}</code>
-  return <RepoPathLink rid={ctx.rid} path={text} from={ctx.from} />
+  if (!ctx || !looksLikeRepoPath(text)) return label ? <>{label}</> : <code className="memo-code">{text}</code>
+  return <RepoPathLink rid={ctx.rid} path={text} from={ctx.from} label={label} />
 }
 
-function RepoPathLink({ rid, path, from }: { rid: string; path: string; from?: RecordRef }) {
+function RepoPathLink({ rid, path, from, label }: { rid: string; path: string; from?: RecordRef; label?: ReactNode }) {
   const { data } = useRepoFile(rid, path)
-  if (!data || data.status === 'missing') return <code className="memo-code" title={data ? t('저장소에 없는 파일', 'File not in the repository') : undefined}>{path}</code>
+  if (!data || data.status === 'missing') return label ? <span title={data ? t('저장소에 없는 파일', 'File not in the repository') : path}>{label}</span> : <code className="memo-code" title={data ? t('저장소에 없는 파일', 'File not in the repository') : undefined}>{path}</code>
   const note = movedNote(data)
   const tip = data.status === 'moved' ? t(`옮긴 파일 · 지금 자리 ${data.path}`, `Moved · now at ${data.path}`)
     : data.status === 'deleted' ? t('지운 파일 · 삭제 전 판을 엽니다', 'Deleted file · opens the last version')
@@ -60,7 +61,7 @@ function RepoPathLink({ rid, path, from }: { rid: string; path: string; from?: R
       e.stopPropagation()
       if (from) opened.set(`${rid}|${data.asked}`, from)
       go({ page: 'file', rid, path: data.asked })
-    }}><code className="memo-code">{path}</code></button>
+    }}>{label ?? <code className="memo-code">{path}</code>}</button>
     {note && <span className="memo-path-note">{note}</span>}
   </>
 }

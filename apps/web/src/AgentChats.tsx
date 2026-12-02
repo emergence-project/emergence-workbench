@@ -38,6 +38,8 @@ export { isLive, stateName, waitLine, USER_WAIT, ChatStateMark, Delta, costName,
 import { isLive, useChatList, useChat, useProjects, rank, ChatLine, askNotify } from './AgentChatParts'
 export { TodoList, reviewOf } from './AgentChatItems'
 import { TodoBar, ItemView, ChatHead, QueuedBar } from './AgentChatItems'
+import { AnswerView } from './AgentAnswer'
+import { RepoPathContext } from './repoPaths'
 import { LongBand, OldCentralBar } from './CentralFresh'
 import { AskDock } from './AgentAskDock'
 import { PlaceMark } from './PlaceMark'
@@ -98,7 +100,8 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
     if (!chat) return null
     const { blocks, log } = chatLog(chat.items), running = isLive(chat.state)
     const onChanges = onPane ? () => act.current.changes?.() : undefined
-    return blocks.map((b, i) => b.kind === 'proc' ? <ProcLine key={i} from={b.from} to={b.to} log={log} live={running && i === blocks.length - 1} /> : <ItemView key={i} chat={chat} it={b.item} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} docked={!chat.machine} onError={setFail} onChanges={onChanges} onRewind={(p) => act.current.rewind(p)} onPass={(text) => setFill({ text, n: Date.now() })} />)
+    return blocks.map((b, i) => b.kind === 'proc' ? <ProcLine key={i} from={b.from} to={b.to} log={log} live={running && i === blocks.length - 1} />
+      : b.kind === 'answer' ? <AnswerView key={i} chat={chat} b={b} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} /> : <ItemView key={i} chat={chat} it={b.item} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} docked={!chat.machine} onError={setFail} onChanges={onChanges} onRewind={(p) => act.current.rewind(p)} onPass={(text) => setFill({ text, n: Date.now() })} />)
   }, [id, chat?.items, chat?.state, chat?.updated, chat?.rid, chat?.machine, !!onPane]) // eslint-disable-line react-hooks/exhaustive-deps -- 쓰는 중인 글(draft)만 바뀐 chat은 줄을 다시 그리지 않는다
   if (!chat) return <div className="empty center">{error ? (error as Error).message : t('불러오는 중…', 'Loading…')}</div>
   const live = isLive(chat.state)
@@ -159,7 +162,7 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
   const openChanges = onChanges ?? (onPane ? () => { if (!pane) onPane() } : undefined)
   act.current = { rewind: (p) => void rewind(p), changes: openChanges }
   return (
-    <AppLinkProvider feedback={chat.rid === CENTRAL_RID || chat.rid === APP_RID}><div className="ac-chat" data-ui="에이전트 대화">
+    <AppLinkProvider feedback={chat.rid === CENTRAL_RID || chat.rid === APP_RID}><RepoPathContext.Provider value={chat.rid === CENTRAL_RID || chat.rid === APP_RID ? null : { rid: chat.rid }}><div className="ac-chat" data-ui="에이전트 대화">
       {head && <ChatHead chat={chat} pane={pane} onPane={onPane} tools={tools} onBack={onBack} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}{head && chat.rid === CENTRAL_RID && <RoomStrip />}{head && <DebateStrip chat={chat} />}
       {chat.record && <RecordBanner rid={chat.rid} record={chat.record} />}
       <ol ref={listRef} className="ac-items" data-ui="대화 줄들" role="log" onScroll={onScroll}>
@@ -180,7 +183,7 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
           placeholder={placeholder} fail={fail} fill={fill} room={debateComposer(chat) ?? room} />
         <div className="muted ac-keys">{/* 토론 입력란에는 권한 단추가 없다 */!chat.debate && t('⇧⇥ 권한 · ', '⇧⇥ permissions · ')}{t('⌘↵ 보내기', '⌘↵ send')}{live && t(' · Esc 멈추기', ' · Esc stop')}</div>
       </div>}
-    </div></AppLinkProvider>
+    </div></RepoPathContext.Provider></AppLinkProvider>
   )
 }
 

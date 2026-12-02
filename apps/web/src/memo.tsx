@@ -1,4 +1,4 @@
-import { JOURNAL_LABEL, parseMemo, RESEARCH_TARGET, type Inline, type JournalEntry } from '@rw/core'
+import { JOURNAL_LABEL, parseInline, parseMemo, RESEARCH_TARGET, type Inline, type JournalEntry, type MemoBlock } from '@rw/core'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
@@ -14,7 +14,7 @@ import { isNoteTarget, journalTargetRoute, type NoteOf } from './journalTargets'
 import { shown, t } from './i18n'
 import { RepoPathContext } from './repoPaths'
 import { textLinks } from './textLinks'
-import { AppLinkCode, AppLinkText } from './AppLinkText'
+import { AppLinkCode, AppLinkText, MdLink } from './AppLinkText'
 import { draftMap } from './unsent'
 export { isNoteTarget } from './journalTargets'
 export { AppLinkProvider } from './AppLinkText'
@@ -32,6 +32,7 @@ function InlineText({ parts }: { parts: Inline[] }) {
       case 'math': return <span key={i} className={p.display ? 'memo-math-block' : undefined} dangerouslySetInnerHTML={{ __html: katex.renderToString(p.tex, { throwOnError: false, displayMode: !!p.display }) }} />
       case 'bold': return <strong key={i}>{p.text}</strong>
       case 'code': return <AppLinkCode key={i} text={p.text} />
+      case 'link': return <MdLink key={i} to={p.href} name={p.text.replace(/`/g, '')}><InlineText parts={parseInline(p.text)} /></MdLink>
       default: return <span key={i}><LinkText text={p.text} /></span>
     }
   })}</>
@@ -40,30 +41,37 @@ function InlineText({ parts }: { parts: Inline[] }) {
 /** 같은 이름의 줄 단추를 가려 부르게 이름 뒤에 붙이는 글 (도구·화면 읽기 프로그램용) */
 const short = (t: string) => { const x = t.replace(/\s+/g, ' ').trim(); return x.length > 40 ? `${x.slice(0, 40)}…` : x }
 
-/** 메모 본문: 제목(#)·목록(-, *, 1.)·굵게·코드·코드 블록·수식·표를 그린다 */
+/** 칸이 이만큼 넘는 표는 칸 안에서 줄을 바꾸지 않고 옆으로 넘긴다 (한 칸이 몇 글자 폭이 되지 않게) */
+const MANY_COLUMNS = 6
+
+function MemoBlockView({ b }: { b: MemoBlock }) {
+  switch (b.kind) {
+    case 'math': return <div className="memo-math-block" dangerouslySetInnerHTML={{ __html: katex.renderToString(b.tex, { throwOnError: false, displayMode: true }) }} />
+    case 'pre': return <CodeBlock lang={b.lang} text={b.text} />
+    // 짧은 글 속 제목이라 h1은 쓰지 않고 h3부터 (# · ## → h3, ### → h4, 그 밑은 h5)
+    case 'heading': { const H = b.level <= 2 ? 'h3' : b.level === 3 ? 'h4' : 'h5'; return <H className="memo-h"><InlineText parts={b.inline} /></H> }
+    case 'para': return <p>{b.lines.map((line, j) => <span key={j}>{j > 0 && <br />}<InlineText parts={line} /></span>)}</p>
+    // 인용 (12/2 피드백): 노트 화면(.ob-md blockquote)과 같은 왼쪽 선
+    case 'quote': return <blockquote className="memo-quote">{b.blocks.map((x, j) => <MemoBlockView key={j} b={x} />)}</blockquote>
+    // 넓은 표는 칸 안에서 줄을 바꿔 폭 안에 넣는다 (12/2 피드백). 칸이 아주 많은 표만 옆으로 넘긴다
+    case 'table': return (
+      <div className="memo-table-wrap"><table className={`memo-table${b.head.length > MANY_COLUMNS ? ' many' : ''}`}>
+        <thead><tr>{b.head.map((cell, j) => <th key={j} style={{ textAlign: b.align[j] ?? undefined }}><InlineText parts={cell} /></th>)}</tr></thead>
+        <tbody>{b.rows.map((row, r) => <tr key={r}>{row.map((cell, j) => <td key={j} style={{ textAlign: b.align[j] ?? undefined }}><InlineText parts={cell} /></td>)}</tr>)}</tbody>
+      </table></div>
+    )
+    case 'list': {
+      // 번호는 항목마다 value로 준다 (하위 항목이 섞여도, 첫 번호가 1이 아니어도 적은 차례대로)
+      const Tag = b.items.some((it) => it.ordered) ? 'ol' : 'ul'
+      return <Tag>{b.items.map((it, j) => <li key={j} value={it.num} style={{ marginLeft: `calc(var(--sp-4) * ${it.depth})`, listStyleType: it.ordered ? undefined : it.depth === 0 ? 'disc' : it.depth === 1 ? 'circle' : 'square' }}><InlineText parts={it.inline} /></li>)}</Tag>
+    }
+  }
+}
+
+/** 메모 본문: 제목(#)·목록(-, *, 1.)·굵게·코드·코드 블록·수식·표·인용(>)·링크를 그린다 */
 export function MemoText({ text }: { text: string }) {
   const blocks = useMemo(() => parseMemo(text), [text])
-  return (
-    <div className="memo-text">
-      {blocks.map((b, i) => b.kind === 'math'
-        ? <div key={i} className="memo-math-block" dangerouslySetInnerHTML={{ __html: katex.renderToString(b.tex, { throwOnError: false, displayMode: true }) }} />
-        : b.kind === 'pre' ? <CodeBlock key={i} lang={b.lang} text={b.text} />
-        // 짧은 글 속 제목이라 h1은 쓰지 않고 h3부터 (# · ## → h3, ### → h4, 그 밑은 h5)
-        : b.kind === 'heading' ? (() => { const H = b.level <= 2 ? 'h3' : b.level === 3 ? 'h4' : 'h5'; return <H key={i} className="memo-h"><InlineText parts={b.inline} /></H> })()
-        : b.kind === 'para'
-        ? <p key={i}>{b.lines.map((line, j) => <span key={j}>{j > 0 && <br />}<InlineText parts={line} /></span>)}</p>
-        : b.kind === 'table'
-        ? <div key={i} className="memo-table-wrap"><table className="memo-table">
-          <thead><tr>{b.head.map((cell, j) => <th key={j} style={{ textAlign: b.align[j] ?? undefined }}><InlineText parts={cell} /></th>)}</tr></thead>
-          <tbody>{b.rows.map((row, r) => <tr key={r}>{row.map((cell, j) => <td key={j} style={{ textAlign: b.align[j] ?? undefined }}><InlineText parts={cell} /></td>)}</tr>)}</tbody>
-        </table></div>
-        : (() => {
-          // 번호는 항목마다 value로 준다 (하위 항목이 섞여도, 첫 번호가 1이 아니어도 적은 차례대로)
-          const Tag = b.items.some((it) => it.ordered) ? 'ol' : 'ul'
-          return <Tag key={i}>{b.items.map((it, j) => <li key={j} value={it.num} style={{ marginLeft: `calc(var(--sp-4) * ${it.depth})`, listStyleType: it.ordered ? undefined : it.depth === 0 ? 'disc' : it.depth === 1 ? 'circle' : 'square' }}><InlineText parts={it.inline} /></li>)}</Tag>
-        })())}
-    </div>
-  )
+  return <div className="memo-text">{blocks.map((b, i) => <MemoBlockView key={i} b={b} />)}</div>
 }
 
 /** 메모 입력칸. 빠른 메모 창과 메모 탭이 함께 쓴다 */

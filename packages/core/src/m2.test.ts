@@ -237,6 +237,20 @@ describe('메모 마크다운', () => {
     expect(parseMemo('#1 이슈\n####### 일곱').map((b) => b.kind)).toEqual(['para'])
     expect(parseInline('`` a`b `` 와 `c`')).toEqual([{ kind: 'code', text: 'a`b' }, { kind: 'text', text: ' 와 ' }, { kind: 'code', text: 'c' }])
   })
+  it('인용: 이어진 > 줄을 한 덩어리로 읽고 안은 다시 읽는다 (12/2 피드백)', () => {
+    expect(parseMemo('앞\n> 차수 5인 꼭짓점\n> - 목록\n뒤')).toEqual([
+      { kind: 'para', lines: [[{ kind: 'text', text: '앞' }]] },
+      { kind: 'quote', blocks: [{ kind: 'para', lines: [[{ kind: 'text', text: '차수 5인 꼭짓점' }]] }, { kind: 'list', ordered: false, items: [{ depth: 0, ordered: false, inline: [{ kind: 'text', text: '목록' }] }] }] },
+      { kind: 'para', lines: [[{ kind: 'text', text: '뒤' }]] },
+    ])
+    expect(parseMemo('```\n> 코드 안\n```')).toEqual([{ kind: 'pre', lang: '', text: '> 코드 안' }])
+  })
+  it('링크: [이름](#/…) · 웹 주소 · 상대 경로만, 그 밖은 글 그대로 (12/2 피드백)', () => {
+    expect(parseInline('정리표: [이동표](#/r/demo/task/x) 끝')).toEqual([{ kind: 'text', text: '정리표: ' }, { kind: 'link', text: '이동표', href: '#/r/demo/task/x' }, { kind: 'text', text: ' 끝' }])
+    expect(parseInline('[`a.md`](workbench/a.md)')).toEqual([{ kind: 'link', text: '`a.md`', href: 'workbench/a.md' }])
+    expect(parseInline('[x](https://example.com/a)')).toEqual([{ kind: 'link', text: 'x', href: 'https://example.com/a' }])
+    expect(parseInline('[x](javascript:alert)')).toEqual([{ kind: 'text', text: '[x](javascript:alert)' }])
+  })
 })
 
 describe('Markdown 보조 노트 머리말', () => {

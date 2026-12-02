@@ -6,8 +6,8 @@ import { appLinkIndex, appLinks, repoOfPr, type AppLinkIndex, type AppLinkPart }
 import { feedbackSummary } from './feedbackFormat'
 import { t } from './i18n'
 import { qk } from './queries'
-import { CodeText } from './repoPaths'
-import { href } from './router'
+import { CodeText, looksLikeRepoPath } from './repoPaths'
+import { href, parseRoute, type Route } from './router'
 
 /**
  * 에이전트 대화 글 속 대화 id · 피드백 키 · PR 번호를 앱 안 링크로 (11/19 "링크를 주고, 앱 안에서 바로 볼 수 있어야").
@@ -56,4 +56,36 @@ export function AppLinkCode({ text }: { text: string }) {
   if (!ctx || !only || only.kind === 'text') return <CodeText text={text} />
   const title = shownAs(only, ctx.tips)
   return <Link p={only} tips={ctx.tips}>{title ?? <code className="memo-code">{text}</code>}</Link>
+}
+
+/** 앱 안 링크 툴팁에 쓰는 화면 이름 (상단바 위치 표시의 이름과 같게. 그 표는 화면 목록을 불러 와 여기서 쓰지 않는다) */
+const ROUTE_NAME: Partial<Record<Route['page'], string>> = {
+  overview: t('첫 화면', 'Start'), records: t('기록', 'Records'), todo: t('기록', 'Records'), log: t('기록', 'Records'), task: t('지시', 'Instruction'),
+  file: t('파일', 'File'), doc: t('자료', 'Materials'), part: t('원고', 'Manuscript'), notes: t('원고', 'Manuscript'), topic: t('주제', 'Topic'),
+  concept: t('개념노트', 'Concept note'), paper: t('문헌노트', 'Literature note'), problems: t('흐름', 'Flow'), edits: t('수정 검토', 'Edit review'),
+  statement: t('진술', 'Statement'), info: t('프로젝트 정보', 'Project info'), agent: t('에이전트 대화', 'Agent chat'), feedback: t('피드백', 'Feedback'),
+  about: t('소개', 'About'), settings: t('설정', 'Settings'), review: t('수정 검토', 'Edit review'), library: t('지식', 'Knowledge'),
+}
+
+/** 앱 안 링크의 툴팁: 「프로젝트 › 화면 › 이름 · 앱 안에서 열기」 (12/2 피드백 15:38 답 본문) */
+export function appRouteTip(route: Route, name: string, project?: string): string {
+  const page = ROUTE_NAME[route.page]
+  const where = [project, page, name !== page && name].filter(Boolean).join(' › ')
+  return `${where} · ${t('앱 안에서 열기', 'Opens in the app')}`
+}
+
+/**
+ * 글 속 [이름](주소) 링크 (12/2 피드백 15:38 답 본문): #/… 는 새 창이 아니라 앱 안에서 그 화면으로(툴팁에 갈 곳),
+ * 웹 주소는 새 창, 저장소 경로는 기록 화면처럼 파일을 여는 링크. 그 밖의 주소는 이름만
+ */
+export function MdLink({ to, name, children }: { to: string; name: string; children: ReactNode }) {
+  const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches(), enabled: to.startsWith('#/') }).data?.researches
+  if (to.startsWith('#/')) {
+    const route = parseRoute(to)
+    const rid = 'rid' in route ? route.rid : undefined
+    const project = rid ? projects?.find((p) => p.id === rid)?.title : undefined
+    return <a className="a memo-link" data-ui="앱 안 링크" href={href(route)} data-tip={appRouteTip(route, name, project)}>{children}</a>
+  }
+  if (/^https?:\/\//.test(to)) return <a className="a memo-link" href={to} target="_blank" rel="noreferrer noopener" title={to}>{children}</a>
+  return looksLikeRepoPath(to) ? <CodeText text={to.replace(/^\.\//, '')} label={children} /> : <>{children}</>
 }
