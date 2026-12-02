@@ -1,5 +1,5 @@
 // 에이전트 실행기의 입출력 (실제는 agentRunner.ts의 Claude Agent SDK, 테스트는 가짜). agentChats.ts에서 옮김 (11/20, 구조 래칫)
-import type { ChatEffort, ChatMode, ChatModel, ChatWrite, ImageIn, ModelChoice } from '@rw/core/contract/agentChats'
+import type { ChatEffort, ChatMode, ChatModel, ChatWrite, ContextBreakdown, ImageIn, ModelChoice } from '@rw/core/contract/agentChats'
 import type { Inbox } from './agentInbox.js'
 import type { Limits } from './agentLimits.js'
 import type { JobPatch } from './agentJobs.js'
@@ -61,7 +61,7 @@ export type RunEvent =
   | { type: 'tool'; tool: string; input: Record<string, unknown>; sub?: boolean; id?: string }
   /** 도구 호출 하나의 결과가 돌아옴 (성공 · 실패 · 거절 모두). 앱이 다시 켜질 때 결과 없이 끊긴 명령을 가린다 (agentInterrupted.ts) */
   | { type: 'toolDone'; id: string }
-  | { type: 'result'; ok: boolean; cost?: number; spent?: number; seconds?: number; error?: string; tokens?: { in: number; out: number }; context?: { used: number; window: number; compactAt?: number } }
+  | { type: 'result'; ok: boolean; cost?: number; spent?: number; seconds?: number; error?: string; tokens?: { in: number; out: number }; context?: { used: number; window: number; compactAt?: number }; breakdown?: ContextBreakdown }
   /** 앞 내용을 요약함 (자동 · /compact) */
   | { type: 'compact'; auto: boolean; before: number; after?: number }
   /** 요약하는 중 */

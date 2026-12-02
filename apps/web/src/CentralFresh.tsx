@@ -90,7 +90,7 @@ export function FreshDialog({ chat, onClose }: { chat: Chat; onClose(): void }) 
 }
 
 /**
- * 중앙 입력란 위 띠 (요약 2번 이상이거나 시작한 지 하루가 넘으면): 무채색 점 · 「이 대화가 길어졌어요 · 요약 n번」 · 「컨텍스트 보기 ›」 · ×.
+ * 중앙 입력란 위 띠 (압축 2번 이상이거나 시작한 지 하루가 넘으면): 무채색 점 · 「이 대화가 길어졌어요 · 압축 n번」 · 「컨텍스트 보기 ›」 · ×.
  * 닫으면 그 대화에서는 다시 보이지 않는다(이 브라우저가 기억)
  */
 export function LongBand({ chat }: { chat: Chat }) {
@@ -103,7 +103,7 @@ export function LongBand({ chat }: { chat: Chat }) {
     <div className="ac-bar" data-ui="중앙이 길어짐">
       <div className="ac-bar-line ac-long">
         <i className="ac-long-dot" aria-hidden />
-        <span className="ac-bar-text">{n ? t(`이 대화가 길어졌어요 · 요약 ${n}번`, `This conversation got long · summarized ${n} time${n > 1 ? 's' : ''}`) : t('이 대화가 길어졌어요 · 하루가 넘었어요', 'This conversation got long · over a day old')}</span>
+        <span className="ac-bar-text">{n ? t(`이 대화가 길어졌어요 · 압축 ${n}번`, `This conversation got long · compacted ${n} time${n > 1 ? 's' : ''}`) : t('이 대화가 길어졌어요 · 하루가 넘었어요', 'This conversation got long · over a day old')}</span>
         <button className="a" data-ui="컨텍스트 보기" onClick={look}>{t('컨텍스트 보기 ›', 'See context ›')}</button>
         <button className="icon-btn sm" data-ui="길어짐 띠 닫기" data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={hide}>{Icon.x}</button>
       </div>
