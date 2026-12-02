@@ -24,7 +24,7 @@ export interface RunInput {
   write: ChatWrite
   /** 앱 고치기 대화: 그 대화 id (앱 MCP에 app_submit · app_checks를 붙이고, 파일 고치기 도구와 명령을 연다). central = 중앙 대화 (chat_* 도구). chat = 중앙이 아닌 대화의 id (central_help로 중앙에게 중재를 청한다, 11/19) */
   appChat?: string; central?: boolean; chat?: string
-  /** 자동 압축 창 (토큰, 설정 › 앱이 정하는 값, 12/2). 없으면 앱의 처음 값 (agentRunner.ts AUTO_COMPACT_WINDOW) */
+  /** 자동 압축 창 (토큰, CLAUDE_CODE_AUTO_COMPACT_WINDOW로 넘김. 설정 › 앱이 정하는 값의 %에서 agentCompact.ts가 계산, 12/2). 없으면 앱의 처음 값 (agentRunner.ts AUTO_COMPACT_WINDOW) */
   compactWindow?: number
   /** 바깥 MCP 서버(~/.claude.json)를 이 대화에 붙일지 (설정 › 대화가 쓰는 도구, 12/2 agentMcp.ts). 없으면 모두 */
   connectors?: (name: string) => boolean

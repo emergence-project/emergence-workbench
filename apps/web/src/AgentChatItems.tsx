@@ -330,6 +330,12 @@ function AttachChips({ attach, images, names }: { attach?: Attach[]; images?: nu
   )
 }
 
+type ResultItem = Extract<ChatItem, { kind: 'result' }>
+/** 차례 끝 줄의 툴팁: 컨텍스트 · 처리한 토큰 · 비용 */
+export const resultTip = (it: ResultItem) => [it.context && t('지금 에이전트가 들고 있는 앞 내용의 크기 / 요약하는 선', 'Earlier conversation the agent holds / where it is summarized'), it.tokens && t(`이번 차례에 처리한 토큰 ${tokensName(it.tokens.in + it.tokens.out)} (요청마다 앞 내용을 다시 읽은 몫까지 더한 값)`, `Tokens processed this turn ${tokensName(it.tokens.in + it.tokens.out)} (counts the earlier conversation re-read on every request)`), it.spent !== undefined ? costName(it.spent) : it.cost && costName(it.cost)].filter(Boolean).join('\n') || undefined
+/** 차례 끝 줄의 글: ✓ 이번 차례 끝 · 시간 · 컨텍스트. bare = 답 말풍선 아래 줄이라 ✓ 없이 (12/2 시안 E) */
+export const resultLine = (it: ResultItem, bare = false) => `${it.ok ? `${bare ? '' : '✓ '}${t('이번 차례 끝', 'Turn done')}` : t('이번 차례 실패', 'Turn failed')}${it.seconds !== undefined ? ` · ${secondsName(it.seconds)}` : ''}${it.context ? ` · ${t('컨텍스트', 'Context')} ${contextName(it.context)}` : it.tokens ? ` · ${t('토큰', 'Tokens')} ${tokensName(it.tokens.in + it.tokens.out)}` : ''}`
+
 export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, onPass }: { chat: Chat; it: Exclude<ChatItem, { kind: 'step' | 'think' }>; who?: ReturnType<typeof hostWhoAt>; docked?: boolean; onError(m: string): void; onChanges?(): void; onRewind?(point: string): void; onPass?(text: string): void }) {
   const when = new Date(it.at).toLocaleString()
   switch (it.kind) {
@@ -358,11 +364,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'edit': return <EditLine chat={chat} it={it} onChanges={onChanges} />
     case 'blocked': return <li className="ac-note" data-ui="막은 일"><span className="ac-tool mono">{it.tool}</span><span>{t('막음', 'Blocked')} · {it.reason}</span></li>
     case 'bypass': return <li className="ac-note" data-ui="우회 실행" title={when}><span className="ac-tool mono">Bash</span><span>{it.how === 'once' ? t('허락으로 우회 (한 번)', 'Bypassed with permission (once)') : t('허락으로 우회 (이 대화에서 늘)', 'Bypassed with permission (always in this chat)')} · <code>{it.command}</code></span></li>
-    case 'result': return (
-      <li className="ac-note muted" data-ui="차례 끝" title={[it.context && t('지금 에이전트가 들고 있는 앞 내용의 크기 / 요약하는 선', 'Earlier conversation the agent holds / where it is summarized'), it.tokens && t(`이번 차례에 처리한 토큰 ${tokensName(it.tokens.in + it.tokens.out)} (요청마다 앞 내용을 다시 읽은 몫까지 더한 값)`, `Tokens processed this turn ${tokensName(it.tokens.in + it.tokens.out)} (counts the earlier conversation re-read on every request)`), it.spent !== undefined ? costName(it.spent) : it.cost && costName(it.cost)].filter(Boolean).join('\n') || undefined}>
-        {it.ok ? `✓ ${t('이번 차례 끝', 'Turn done')}` : t('이번 차례 실패', 'Turn failed')}{it.seconds !== undefined && ` · ${secondsName(it.seconds)}`}{it.context ? ` · ${t('컨텍스트', 'Context')} ${contextName(it.context)}` : it.tokens && ` · ${t('토큰', 'Tokens')} ${tokensName(it.tokens.in + it.tokens.out)}`}
-      </li>
-    )
+    case 'result': return <li className="ac-note muted" data-ui="차례 끝" title={resultTip(it)}>{resultLine(it)}</li>
     case 'error': return <li className="ac-note error-text" data-ui="대화 오류">! {it.text}</li>
     // 앱이 다시 켜지며 결과 없이 끊긴 명령: 오류가 아니라 옅은 앱 줄 (11/30, 서버 agentInterrupted.ts)
     case 'interrupted': return <li className="ac-note muted" data-ui="끊긴 명령" title={when}><span className="ac-tool mono">{it.tool}</span><span>{t('앱이 다시 켜지며 이 명령이 끊겼습니다 · 결과 모름', 'This command was cut off when the app restarted · result unknown')} · <code>{it.command}</code></span></li>

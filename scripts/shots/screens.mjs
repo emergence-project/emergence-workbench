@@ -140,6 +140,11 @@ export const DEFAULT_SCREENS = [
   ['agent-review', '#/agent/{done}', '검토 카드', '이 대화 칸 버튼'],
   // 답한 계획 · 허락 카드 (12/1 「카드 통일」 가-2a): 카드 틀의 접힌 한 줄(.is-line). 끝난 대화 위쪽의 답한 카드가 보이게 내린다 (shots.mjs)
   ['agent-ask-done', '#/agent/{done}', '.ac-card.done'],
+  // 에이전트 답 말풍선 (12/2 사용자 결정 시안 E 안 A 「테두리 카드」): 끝난 차례의 마지막 도구 뒤 글 하나의 카드(인용 · 표 · 저장소 경로 · 앱 안 링크), 아래 줄에 늘 보이는 「복사」와 차례 끝.
+  // 과정을 펼치면 마지막 도구 앞 글이 「중간 보고」로 로그 줄 아래에 있다. 다크 · 오른쪽 사이드바 패널 · 폰 폭도 찍는다
+  ['agent-answer', '#/agent/{done}', '에이전트 답'],
+  ['agent-answer-steps', '#/agent/{done}', '중간 보고', '과정 표시'],
+  ['dark-agent-answer', '#/agent/{done}', '에이전트 답'],
   // 확인하지 않은 대화 (11/16 피드백): 본 기록을 비우고 계획 대화를 열어, 끝난 두 대화의 줄 앞 주황 점 · 「내 차례 3」 · 레일 배지 (shots.mjs가 비운다)
   ['agent-unseen', '#/agent/{chat}', '대화 목록'],
   // 보관함을 연 사이드바 (11/19 피드백 09:23): 맨 아래 상자 아이콘이 눌린 모양, 위는 「보관함 n」 제목만 (shots.mjs가 끝난 대화 하나를 보관했다가 되돌린다)
@@ -153,12 +158,15 @@ export const DEFAULT_SCREENS = [
   ['agent-new', '#/agent', '대화 프로젝트 고르기 항목', ['대화 프로젝트 고르기']],
   // 권한 메뉴 (11/26): Claude의 모드 메뉴와 같은 순서 (자동 · 묻기 · 편집 자동 · 계획, 그다음 읽기 전용. 이름은 12/1 「단계 하나를 고르게」로 바꿈)
   ['agent-trust', '#/agent', '맡기는 정도 항목', ['맡기는 정도']],
+  // 「대화 도는 곳」 (12/2 시안 c1): 여러 기기로 쓰기를 켜고 서버가 다른 맥이면 입력란 아이콘 줄의 모델 앞 단추 (답만 바꿔 찍는다). 좁은 패널은 아이콘만
+  ['agent-new-place', '#/agent', '대화 도는 곳 고르기 항목', ['대화 도는 곳 고르기']],
   // 사이드바를 닫은 에이전트 화면 (같은 제안 안 A): 새 대화 아래 최근 대화 (shots.mjs가 찍기 전에 닫고 뒤에 되돌린다)
   ['agent-recent', '#/agent', '최근 대화'],
   ['agent-panel', '#/r/{rid}', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   // 에이전트 고르기 (10/30 Codex · Gemini): 새 대화의 모델 메뉴 맨 위 에이전트 줄 (예제 맥에는 Codex · Gemini가 없어 「설치 안 됨」)
   ['agent-pick', '#/r/{rid}', '모델 고르기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '모델 고르기']],
   // 입력란 ＋ 메뉴 (11/19 지금 화면 · 고른 글 붙이기): 고른 글이 없어 「고른 글 붙이기」는 흐리다
+  ['agent-panel-place', '#/r/{rid}', '대화 도는 곳 고르기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '대화 도는 곳 고르기']],
   ['agent-attach', '#/r/{rid}', '붙이기 버튼 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '붙이기 버튼']],
   // 화면 요소 하나 = 칩 하나(작은 그림 + 이름), 칩을 누르면 위에 그림 · 경로 · 전문 (11/30 시안 1절 안 B)
   // 화면 고르기(입력란의 핀 아이콘) → 고른 자리 옆 보낼 곳 메뉴 (11/30 시안 2절 안 A)
@@ -168,6 +176,7 @@ export const DEFAULT_SCREENS = [
   ['note-select', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '고른 글 질문'],
   // 나란히 (#233): 끝난 대화를 연 패널의 머리줄에서 노트 옆 칸의 탭으로. 작업 화면 아래 자리는 11/28에 없앰
   ['agent-panel-chat', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
+  ['agent-panel-answer', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 패널"] [data-ui="에이전트 답"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   // 사이드바 대화의 검토 (11/30 화면 결정 2b A): 머리의 검토 아이콘을 누른 작은 메뉴(검토자 체크 · 검토하기 · 지난 검토 n)
   ['agent-panel-review', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '더 보기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="대화 헤더"] [data-ui="검토 버튼"]']],
   ['agent-beside', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="오른쪽 사이드바 머리줄"] [data-ui="더 보기 메뉴"]', '대화 자리']],
@@ -252,6 +261,11 @@ export const DEFAULT_SCREENS = [
   ['about-check-history', '#/about/principles', '이력 표', ['+맥락 칸 켜고 끄기', '+이력 보기', '[data-ui="이력 표"] [data-ui="전후 보기"]', '[data-ui="이력 표"] [data-ui="고칠 점"]']],
   ['about-fix', '#/about', '소개 고치기', ['[data-ui="소개 사이드바 갈래"] button:is([aria-label="수정"], [aria-label="Edit"])', '[data-ui="정의"] .about-lead']],
   ['settings', '#/settings', '설정'],
+  // 혼자 쓰기 (12/2 공개 배포 준비, 새 설치의 기본): 이름이 -solo로 끝나면 「여러 기기로 쓰기」를 끈 채 찍는다 (shots.mjs). 설정 목록에 기기 관리 · 폰에서 보기 없이 고급 › 여러 기기로 쓰기
+  ['settings-solo', '#/settings', '설정'],
+  ['settings-devices-solo', '#/settings/devices', '여러 기기로 쓰기'],
+  ['settings-claude-accounts-solo', '#/settings/agents/accounts', '기기별 계정'],
+  ['settings-accounts-solo', '#/account', '시작 준비 요약'],
   // 시작하기 (12/2): 처음 켰을 때의 세 단계 줄 카드 (지금 단계 주황 점). 단계마다의 안내 카드와 끝 화면은 pnpm test:browser의 first-run이 shots/first-run/에 찍는다
   ['start', '#/start', '시작하기 단계'],
   // 계정 (10/21): 시작 준비 (꼭 할 것) · 연결. 왼쪽 사이드바는 머리줄 「계정」과 목차 (12/1)
@@ -309,6 +323,8 @@ export const DEFAULT_SCREENS = [
   ['settings-agent-mcp-add', '#/settings/agents/tools', 'MCP 서버 추가 창', 'MCP 서버 추가'],
   // 설정 › 기능 (11/27 내장 플러그인, 11/28 목록과 상세 · 켜기 · 끄기)
   ['settings-features', '#/settings/features', '기능 줄'],
+  // 공개판 (12/2 시안 b1): 켤 수 없는 실험 넷이 「추후 배포 예정」 흐린 줄로 (예제는 관리자 앱이라 답만 바꿔 찍는다)
+  ['settings-features-public', '#/settings/features', '추후 배포 예정 기능 줄'],
   ['settings-feature-detail', '#/settings/features/flow', '기능 상세'],
   // 폰에서 보기 (10/30): 예제 모드의 가짜 Tailscale을 켜 둔 화면(주소 · QR)
   ['settings-phone', '#/settings/phone', '폰 주소'],
@@ -415,6 +431,7 @@ export const PHONE_SCREENS = [
   ['phone-tasks', '#/projects/{rid}/tasks', '폰 프로젝트 보기'],
   ['phone-chats', '#/agent', '폰 대화 목록'],
   ['phone-chat', '#/agent/{done}', '지시 보내기'],
+  ['phone-answer', '#/agent/{done}', '에이전트 답'],
   ['phone-project', '#/r/{rid}', '작업 화면'],
   ['phone-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 본문'],
   ['phone-feedback', '#/feedback', '피드백 표'],

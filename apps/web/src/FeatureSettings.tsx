@@ -1,3 +1,4 @@
+import { LATER_IN_PUBLIC } from '@rw/core'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { pluginsCalls, type PluginRow } from './api'
 import { flash } from './flash'
@@ -13,9 +14,21 @@ import { go, href } from './router'
  * 켜짐 상태는 이 컴퓨터의 config.yaml `plugins:`에만 적고, 끄기는 등록을 건너뛸 뿐 연구 파일을 지우지 않는다.
  * 되돌릴 수 있으므로 확인 창 없이 바꾸고, 알림의 「되돌리기」로 돌린다.
  * 실험 단계는 태그만 보인다(2026-11-29 사용자 결정 "실험 단계인 기능은 내가 판단한다, 태그로 적어 두기만"): 실험 · 베타, 안정이면 태그 없음. 날짜와 알림은 두지 않는다.
+ * 공개판(관리자 앱이 아님, 12/2 Q3 · 시안 b1): 켤 수 없는 실험(흐름 · 에이전트 제안 · 단체방 · 토론)이 꺼져 있으면 한 목록 안의 흐린 줄로 두고,
+ * 「실험」 자리에 무채색 태그 「추후 배포 예정」, 스위치 · 화살표 없음. 아래 글에 이 판에서 켤 수 없다는 것과 소개 › 실험 링크. 이미 켜진 것(옛 설치)은 지금 줄 그대로 끌 수 있다.
+ * 단체방 · 토론은 아직 플러그인이 아니라 줄 내용은 여기 적는다(LATER_TEXT).
  */
 
 const pick = (x: { ko: string; en: string }) => (lang === 'ko' ? x.ko : x.en)
+/** 「추후 배포 예정」 줄의 한 줄 설명 (시안 b1). 단체방 · 토론은 이름도 */
+const LATER_TEXT: Record<string, { name?: { ko: string; en: string }; desc: { ko: string; en: string } }> = {
+  flow: { desc: { ko: '질문 하나 아래에 주장과 그 근거인 시도를 쌓는 연구 흐름', en: 'A research flow that stacks claims under one question, each grounded by attempts' } },
+  proposals: { desc: { ko: '에이전트가 일하다 본 버그 · 낭비를 보고하고, 검수 대화가 걸러 올립니다', en: 'Agents report bugs and waste they meet while working; a reviewing chat filters them' } },
+  'group-room': { name: { ko: '단체방', en: 'Group room' }, desc: { ko: '중앙에 여러 에이전트를 불러 함께 말하는 방', en: 'A room in Central where several agents talk together' } },
+  debate: { name: { ko: '토론', en: 'Debate' }, desc: { ko: '두 에이전트가 각자 답하고 서로 비판한 뒤 정리해 중앙에 적습니다', en: 'Two agents answer, critique each other, and Central gets the summary' } },
+}
+/** 공개판에서 켤 수 없어 흐린 줄로 보일 플러그인: 꺼져 있는 LATER_IN_PUBLIC (켜진 옛 설치는 끌 수 있게 지금 줄 그대로) */
+const heldBack = (later: boolean | undefined, p: PluginRow) => !!later && LATER_IN_PUBLIC.includes(p.id) && !p.installed
 /** 단계 태그: 실험 · 베타. 안정이면 태그가 없다 */
 const StageTag = ({ p }: { p: PluginRow }) => (p.stage === 'stable' ? null : <span className="tag feat-stage">{p.stage === 'experiment' ? t('실험', 'Experiment') : t('베타', 'Beta')}</span>)
 /** 켜고 끈 때를 월/일로. 바꾼 적이 없으면 없다 */
@@ -43,13 +56,14 @@ export function FeatureSettings({ item }: { item?: string }) {
   const f = useFeatures()
   if (f.q.isError) return <p className="set-desc">{t('기능 목록을 읽지 못했습니다.', 'Could not read the feature list.')}</p>
   const open = item ? f.rows.find((p) => p.id === item) : undefined
-  const sw = (p: PluginRow) => <Switch p={p} locked={f.lockedBy(p).length > 0} busy={f.change.isPending} onChange={(installed) => f.change.mutate({ id: p.id, installed })} />
+  const later = f.q.data?.later
+  const sw = (p: PluginRow) => heldBack(later, p) ? null : <Switch p={p} locked={f.lockedBy(p).length > 0} busy={f.change.isPending} onChange={(installed) => f.change.mutate({ id: p.id, installed })} />
   if (item && f.q.data) {
     // 목록으로 돌아가는 길은 사이드바의 「기능」 줄과 상단바의 뒤로 (11/28 사용자 결정: 본문에 돌아가기 링크를 두지 않는다)
     return (
       <>
         {open
-          ? <FeatureDetail p={open} lockedBy={f.lockedBy(open)} toggle={sw(open)} />
+          ? <FeatureDetail p={open} lockedBy={f.lockedBy(open)} toggle={sw(open)} held={heldBack(later, open)} />
           : <p className="set-desc">{t('없는 기능입니다.', 'No such feature.')}</p>}
       </>
     )
@@ -58,10 +72,28 @@ export function FeatureSettings({ item }: { item?: string }) {
     <>
       <p className="set-desc feat-lead">{t('이 컴퓨터에서 쓸 기능을 켜고 끕니다. 꺼도 연구 파일은 남습니다.', 'Turn features on or off for this computer. Research files stay.')}</p>
       <div className="set-rows">
-        {f.rows.map((p) => <FeatureRow key={p.id} p={p} lockedBy={f.lockedBy(p)} toggle={sw(p)} />)}
+        {f.rows.map((p) => heldBack(later, p) ? <LaterRow key={p.id} id={p.id} name={pick(p.name)} /> : <FeatureRow key={p.id} p={p} lockedBy={f.lockedBy(p)} toggle={sw(p)} />)}
+        {/* 단체방 · 토론: 아직 플러그인이 아니라 공개판에서 꺼져 있을 때만 줄로 (관리자 앱은 지금처럼 줄이 없다) */}
+        {later && f.q.data?.groupRoom === false && ['group-room', 'debate'].map((id) => <LaterRow key={id} id={id} name={pick(LATER_TEXT[id]!.name!)} />)}
       </div>
+      {later && <p className="set-desc feat-foot">{t('추후 배포 예정인 기능은 이 판에서 켤 수 없습니다. 무엇인지는 ', 'Features marked as coming later cannot be turned on in this build. See what they are in ')}<a className="a" href={href({ page: 'about', part: 'research' })}>{t('소개 › 실험', 'About › Experiments')}</a>{t('에서 봅니다.', '.')}</p>}
       <p className="set-desc feat-foot">{t('끌 수 없는 기본 기능(에이전트 대화, 기록, 지식 라이브러리 등)은 ', 'Built-in features that cannot be turned off (agent chat, records, the knowledge library and so on) are described in ')}<a className="a" href={href({ page: 'about', part: 'layout' })}>{t('소개 › 앱의 구성', 'About › Layout')}</a>{t('에서 봅니다.', '.')}</p>
     </>
+  )
+}
+
+const LATER_TAG = () => t('추후 배포 예정', 'Coming later')
+
+/** 공개판에서 켤 수 없는 실험의 흐린 줄 (시안 b1): 이름 · 무채색 태그 · 한 줄 설명. 누르지 않는다 */
+function LaterRow({ id, name }: { id: string; name: string }) {
+  const desc = LATER_TEXT[id]?.desc
+  return (
+    <div className="set-row feat-row later" data-ui="추후 배포 예정 기능 줄" data-ui-item={id}>
+      <div className="feat-main">
+        <div className="set-name"><span className="feat-name">{name}</span><span className="tag feat-stage">{LATER_TAG()}</span></div>
+        {desc && <div className="set-desc">{pick(desc)}</div>}
+      </div>
+    </div>
   )
 }
 
@@ -99,7 +131,8 @@ function FeatureRow({ p, lockedBy, toggle }: { p: PluginRow; lockedBy: string[];
   )
 }
 
-function FeatureDetail({ p, lockedBy, toggle }: { p: PluginRow; lockedBy: string[]; toggle: React.ReactNode }) {
+/** held = 공개판에서 켤 수 없음: 단계 태그 자리에 「추후 배포 예정」, 스위치 없음 */
+function FeatureDetail({ p, lockedBy, toggle, held }: { p: PluginRow; lockedBy: string[]; toggle: React.ReactNode; held?: boolean }) {
   const at = when(p.at)
   const places = p.places.map((x) => pick(x.label))
   const reads = p.reads.map(pick)
@@ -108,7 +141,7 @@ function FeatureDetail({ p, lockedBy, toggle }: { p: PluginRow; lockedBy: string
     <div className="feat-detail" data-ui="기능 상세" data-ui-item={p.id}>
       <div className="feat-head">
         <h3 className="feat-title">{pick(p.name)}</h3>
-        <StageTag p={p} />
+        {held ? <span className="tag feat-stage">{LATER_TAG()}</span> : <StageTag p={p} />}
         <span className="sp" />
         <span className="feat-onoff">{p.installed ? t('켜짐', 'On') : t('꺼짐', 'Off')}</span>
         {toggle}

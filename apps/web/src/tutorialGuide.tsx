@@ -193,7 +193,7 @@ function LoginGuide({ route }: { route: Route }) {
   if (!(route.page === 'settings' && route.part === 'agents')) return null
   const missing = claude && !claude.installed && !claude.bundled
   return <>
-    <GuideMark selectors={['[data-ui="터미널에서 로그인"]', 'tbody[data-ui="Claude 계정"] .btn', '[data-ui="기기별 계정"]']} tip={t('여기를 누르세요', 'Press here')} />
+    <GuideMark selectors={['[data-ui="터미널에서 로그인"]', '[data-ui="기기별 계정"]']} tip={t('여기를 누르세요', 'Press here')} />
     <GuideCard at={0} title={t('Claude 로그인', 'Sign in to Claude')} onSkip={skip} actions={<button className="btn" onClick={back}>{t('시작하기로', 'Back to First steps')}</button>}>
       {missing
         ? t('이 맥에 Claude Code가 없습니다. 표의 복사 단추로 깔 명령을 복사해 터미널에서 돌린 뒤 로그인하세요. 로그인되면 자동으로 다음 단계로 넘어갑니다.', 'Claude Code is not on this Mac. Copy the install command from the table, run it in a terminal, then sign in. Once you are signed in, the next step opens by itself.')

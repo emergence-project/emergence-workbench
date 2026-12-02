@@ -83,6 +83,7 @@ import { registerCommonRules } from './routes/commonRules.js'
 import { allowedRequest, extraHosts, fileResponseHeaders } from './hostGuard.js'
 import { phoneRequestOk, samplePhone, tailscalePhone, type Phone } from './phone.js'
 import { registerPhone } from './routes/phone.js'
+import { registerMultiDevice } from './routes/multiDevice.js'
 import { Google } from './google.js'
 import { CalendarFeeds } from './calendarFeeds.js'
 import type { RepoIO } from './githubRepos.js'
@@ -468,6 +469,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerAccount(app, ctx, runBackup)
   const seePhone = (st: { on: boolean; host: string | null; login: string | null }) => { setAppHosts(st.host ? [st.host] : []); phoneSeen = st.on ? { host: st.host, login: st.login } : { host: null, login: null } }
   registerPhone(app, phone, seePhone)
+  registerMultiDevice(app, ctx, () => phoneSeen.host !== null)
   // serve 설정은 tailscaled가 기억하므로, 시작할 때 한 번 읽어 폰에서 오는 요청을 받을 준비를 한다
   if (opts.port) void phone.status(opts.port).then(seePhone).catch(() => {})
   registerLatexSetup(app, ctx)

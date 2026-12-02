@@ -11,8 +11,9 @@ import { AgentConversationPage } from './AgentConversationSettings'
 import { AgentPermissionsPage } from './AgentAutoSettings'
 
 /** 설정 › 에이전트의 하위 쪽 이름 (왼쪽 목록의 하위 줄과 그 쪽의 제목이 함께 쓴다) */
-export const AGENT_SUB_NAME: Record<AgentSub, () => string> = {
-  accounts: () => t('에이전트 계정과 기기관리', 'Agent accounts and devices'),
+/** 하위 쪽 이름. multi = 여러 기기로 쓰기가 켜져 있음 (12/2: 꺼져 있으면 기기 이야기가 없어 「에이전트 계정」) */
+export const AGENT_SUB_NAME: Record<AgentSub, (multi?: boolean) => string> = {
+  accounts: (multi) => multi ? t('에이전트 계정과 기기관리', 'Agent accounts and devices') : t('에이전트 계정', 'Agent accounts'),
   conversation: () => t('대화 기본 설정', 'Conversation defaults'),
   permissions: () => t('권한과 자동화 범위', 'Permissions and automation'),
   tools: () => t('에이전트 도구와 연결', 'Agent tools and connections'),

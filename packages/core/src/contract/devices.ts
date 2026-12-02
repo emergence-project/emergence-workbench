@@ -179,3 +179,18 @@ export const ChatPlace = z.object({
 export type ChatPlace = z.infer<typeof ChatPlace>
 /** PUT /api/chat-place/open */
 export const ChatPlaceOpenBody = z.object({ on: z.boolean() }).strict()
+
+/**
+ * 설정 › 고급 › 「여러 기기로 쓰기」 (12/2 공개 배포 준비): 꺼져 있으면 서버 맥 · 폰에서 보기 · 기기 관리 · 다른 기기의 계정 · 다른 컴퓨터의 프로젝트 ·
+ * 새 대화의 「대화 도는 곳」 · 상단바 서버 표시가 화면에 보이지 않는다. 이 컴퓨터의 config.yaml `multiDevice:` (서버 routes/multiDevice.ts)
+ */
+export const MultiDevice = z.object({
+  on: z.boolean(),
+  /** 끌 수 없는 까닭: server = 서버를 정해 두었다(대화 · 기기 알림이 서버로 간다), phone = 폰에서 보기가 켜져 있다 */
+  locked: z.enum(['server', 'phone']).optional(),
+  /** 서버로 정한 컴퓨터의 이름 (정해 두었을 때) */
+  server: z.string().optional(),
+}).strict()
+export type MultiDevice = z.infer<typeof MultiDevice>
+/** PUT /api/multi-device */
+export const MultiDeviceBody = z.object({ on: z.boolean() }).strict()

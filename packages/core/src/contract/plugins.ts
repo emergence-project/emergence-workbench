@@ -35,8 +35,11 @@ export const PluginRow = z.object({
   tools: z.array(z.object({ name: z.string(), summary: z.string(), readOnly: z.boolean() }).strict()),
 }).strict()
 
-/** GET /plugins, PUT /plugins/:id */
-export const PluginsView = z.object({ plugins: z.array(PluginRow) }).strict()
+/**
+ * GET /plugins, PUT /plugins/:id. later = 이 판에서 켤 수 없는 실험이 있다(공개판, 12/2 「추후 배포 예정」): 설정 › 기능이 LATER_IN_PUBLIC의 꺼진 줄을 흐리게 보인다.
+ * groupRoom = 단체방 · 토론이 켜져 있는가 (아직 플러그인이 아니라 plugins에 줄이 없다)
+ */
+export const PluginsView = z.object({ plugins: z.array(PluginRow), later: z.boolean(), groupRoom: z.boolean() }).strict()
 
 // ---------- 요청 ----------
 export const PluginBody = z.object({ installed: z.boolean() }).strict()

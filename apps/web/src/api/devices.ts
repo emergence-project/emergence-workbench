@@ -1,8 +1,8 @@
 // ---------- 서버 › 기기 (11/20 시안 1단계): 이 앱을 쓰는 컴퓨터 목록 (서버 routes/devices.ts · devices.ts) ----------
-import type { ChatPlace, DeviceAccountJob, Devices } from '@rw/core/contract/devices'
+import type { ChatPlace, DeviceAccountJob, Devices, MultiDevice } from '@rw/core/contract/devices'
 import { enc, json, req, send } from './http'
 
-export type { ChatPlace, Device, DeviceAccount, DeviceAccountJob, Devices, DeviceServer } from '@rw/core/contract/devices'
+export type { ChatPlace, MultiDevice, Device, DeviceAccount, DeviceAccountJob, Devices, DeviceServer } from '@rw/core/contract/devices'
 export const devicesApi = {
   get: () => req('/api/devices').then((r) => json<Devices>(r)),
   /** 이 컴퓨터를 서버로 (2단계) */
@@ -11,6 +11,9 @@ export const devicesApi = {
   chatPlace: () => req('/api/chat-place').then((r) => json<ChatPlace>(r)),
   /** 「닿으면 서버 화면으로 열기」 (1단계, 11/30): 이 컴퓨터 설정 */
   setOpenServer: (on: boolean) => req('/api/chat-place/open', send('PUT', { on })).then((r) => json<ChatPlace>(r)),
+  /** 설정 › 고급 › 「여러 기기로 쓰기」 (12/2): 꺼져 있으면 여러 기기 칸을 감춘다 (multiDevice.ts) */
+  multiDevice: () => req('/api/multi-device').then((r) => json<MultiDevice>(r)),
+  setMultiDevice: (on: boolean) => req('/api/multi-device', send('PUT', { on })).then((r) => json<MultiDevice>(r)),
   logout: (name: string) => req(`/api/devices/${enc(name)}/logout`, send('POST', {})).then((r) => json<Devices>(r)),
   /** 다른 기기에 「지금 업데이트」 (11/29): 그 컴퓨터가 다음에 서버에 알릴 때 받아, 대화를 기다리지 않고 새 버전으로 다시 시작한다 */
   update: (name: string) => req(`/api/devices/${enc(name)}/update`, send('POST', {})).then((r) => json<Devices>(r)),

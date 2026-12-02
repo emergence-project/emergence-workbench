@@ -90,8 +90,17 @@ try {
   let kidapp = ''
   let kidplan = ''
   let debate = ''
+  // 여러 기기로 쓰기 (12/2): 예제는 옛 설치처럼 켜져 있고, 이름이 -solo로 끝나는 화면만 끈 채(새 설치의 혼자 쓰기) 찍는다
+  let soloNow = false
   for (const [name, hash, ui, click] of SCREENS) {
     current = name
+    const solo = name.endsWith('-solo')
+    if (solo !== soloNow) {
+      const r = await fetch(`${base}api/multi-device`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: !solo }) })
+      if (!r.ok) problems.push(`${name}: 여러 기기로 쓰기를 바꾸지 못함 (${r.status})`)
+      soloNow = solo
+      await page.goto('about:blank')
+    }
     if (name === 'dark-topic') {
       await page.evaluate((id) => {
         localStorage.removeItem(`rw-ws-${id}`)
@@ -255,7 +264,7 @@ try {
         if (!r.ok) problems.push(`${name}: 처리 기록을 적지 못함 (${r.status})`)
       }
     }
-    if (name === 'agent-beside' || name === 'agent-panel-chat' || name === 'agent-panel-review') {
+    if (name === 'agent-beside' || name === 'agent-panel-chat' || name === 'agent-panel-answer' || name === 'agent-panel-review') {
       // 나란히: 새 문서로 열어 패널을 닫힌 채 시작하고, 끝난 대화를 연 채로
       await page.goto('about:blank')
       await page.goto(base)
@@ -272,6 +281,21 @@ try {
         const body = await res.json().catch(() => null)
         if (!body?.agents) return route.fulfill({ response: res })
         return route.fulfill({ response: res, json: { agents: body.agents.map((a) => (a.id === 'codex' ? { ...a, installed: true, login: true } : a)) } })
+      })
+    }
+    // 새 대화의 「대화 도는 곳」 단추 (12/2 시안 c1): 예제는 이 컴퓨터가 서버라 단추가 없어, 서버가 다른 맥(Mac Studio)인 것처럼 답만 바꾼다
+    if (name === 'agent-new-place' || name === 'agent-panel-place') {
+      await page.goto('about:blank')
+      await page.route(/\/api\/chat-place$/, (route) => route.fulfill({ json: { server: { machine: 'studio', label: 'Mac Studio', this: false }, remote: true, live: true, checked: true, open: false } }))
+    }
+    // 공개판의 설정 › 기능 (12/2 시안 b1): 예제는 관리자 앱이라, 켤 수 없는 실험이 꺼진 공개판처럼 답만 바꾼다
+    if (name === 'settings-features-public') {
+      await page.goto('about:blank')
+      await page.route(/\/api\/plugins$/, async (route) => {
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        if (!body?.plugins) return route.fulfill({ response: res })
+        return route.fulfill({ response: res, json: { ...body, later: true, groupRoom: false, plugins: body.plugins.map((p) => ({ ...p, installed: false })) } })
       })
     }
     if (name === 'agent-background' && done) {
@@ -495,7 +519,7 @@ try {
     if (name === 'review-talk') await page.locator('[data-ui="바뀐 곳"]').filter({ has: page.locator('[data-ui="고친 이유"]') }).first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 대화까지 내리지 못함`))
     // 이식 안내서 (11/19) · 설정 › 에이전트 › 계정 › 질문 답변용 키 (11/20, 12/1 옮김) · 계정 › 에이전트 계정 줄 (12/1): 화면 아래쪽에 있어 그 부위가 화면 가운데 오게 내린다
     // 검토 카드 (agent-review) · 질문에 답할 AI (settings-ai-pick): 앞 화면과 주소가 같아, 그 부위가 가운데 오게 내려야 제 상태가 찍힌다
-    if (name === 'project-records-done' || name === 'about-ports' || name === 'about-port-link' || name === 'settings-ai-keys' || name === 'settings-device-accounts' || name === 'settings-device-account-login' || name === 'settings-account-agents' || name === 'settings-central-memo' || name === 'settings-google' || name === 'agent-review' || name === 'agent-ask-done' || name === 'settings-ai-pick' || name === 'settings-agent-always-ask' || name === 'settings-agent-list' || name === 'settings-agent-auto-review' || name === 'settings-agent-limits' || name === 'settings-agent-mcp') await page.locator(String(uiSel)).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: ${uiSel}까지 내리지 못함`))
+    if (name === 'project-records-done' || name === 'about-ports' || name === 'about-port-link' || name === 'settings-ai-keys' || name === 'settings-device-accounts' || name === 'settings-device-account-login' || name === 'settings-account-agents' || name === 'settings-central-memo' || name === 'settings-google' || name === 'agent-review' || name === 'agent-ask-done' || name === 'agent-answer' || name === 'agent-answer-steps' || name === 'dark-agent-answer' || name === 'agent-panel-answer' || name === 'settings-ai-pick' || name === 'settings-agent-always-ask' || name === 'settings-agent-list' || name === 'settings-agent-auto-review' || name === 'settings-agent-limits' || name === 'settings-agent-mcp') await page.locator(String(uiSel)).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: ${uiSel}까지 내리지 못함`))
     // 받을 대화 고르기 (12/1): 메뉴는 버튼이 움직이면 닫히므로, 검토 카드를 가운데로 내린 뒤에 ▾를 누른다
     if (name.endsWith('agent-review-pass')) {
       const pick = page.locator('[data-ui="검토 카드"] [data-ui="받을 대화 고르기"]').filter({ visible: true }).first()
@@ -547,7 +571,7 @@ try {
         .catch(() => problems.push(`${name}: 달력 메모까지 내리지 못함`))
     }
     // 기기별 계정 표 (12/1 시안 「에이전트 설정 탭 넷」)는 설정 › 에이전트 › 계정과 기기관리 맨 위
-    if (name === 'settings-claude-accounts') {
+    if (name === 'settings-claude-accounts' || name === 'settings-claude-accounts-solo') {
       await page.locator('[data-ui="기기별 계정"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' }))
         .catch(() => problems.push(`${name}: 기기별 계정까지 내리지 못함`))
     }
@@ -582,7 +606,7 @@ try {
     // 피드백 모드를 켠 채 다음 화면으로 가면 누르기가 모두 피드백 창을 연다: 창을 닫고 모드를 끈다
     if (name === 'feedback-mode-pane') { await page.keyboard.press('Escape'); await page.keyboard.press('Escape') }
     // 패널 자리와 나란히 연 탭을 되돌려 뒤 화면이 같게
-    if (name === 'agent-beside' || name === 'agent-panel-chat' || name === 'agent-panel-review') {
+    if (name === 'agent-beside' || name === 'agent-panel-chat' || name === 'agent-panel-answer' || name === 'agent-panel-review') {
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem(`rw-ws-${rid}`) }, rid)
       await page.goto('about:blank')
     }
@@ -591,6 +615,7 @@ try {
     if (name.endsWith('agent-review-pass')) await page.goto('about:blank')
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
+    if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
@@ -618,6 +643,8 @@ try {
       await phone.waitForLoadState('networkidle')
       if (click) await phone.locator(click).filter({ visible: true }).first().click({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${click} 없음`))
       await phone.locator(`[data-ui="${ui}"]`).filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${ui} 없음`))
+      // 답 말풍선 (12/2 시안 E): 대화는 맨 아래(검토 카드)에서 열리니 말풍선까지 올린다
+      if (name === 'phone-answer') await phone.locator('[data-ui="에이전트 답"]').filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 답 말풍선까지 올리지 못함`))
       if (await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) problems.push(`${name}: 화면이 옆으로 넘친다`)
       await phone.screenshot({ path: path.join(out, `${name}.png`) })
       console.log(`찍음 ${name}`)

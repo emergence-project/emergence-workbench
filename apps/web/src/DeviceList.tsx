@@ -145,7 +145,7 @@ export function readOnlyText(p: Pick<ChatPlace, 'readOnly' | 'server'> | undefin
   if (onDevices && p.readOnly.older === 'server') return t(`${name}의 앱이 이 기기보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 아래 ${name} 줄에서 「지금 업데이트」를 보내세요`, `The app on ${name} is older than this device's, so chats and settings on the server are read-only here. Send "Update now" from the ${name} row below`)
   return p.readOnly.older === 'here'
     ? t(`이 기기의 앱이 ${name}보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 설정 › 앱 기본정보에서 이 기기를 업데이트하세요`, `This device's app is older than ${name}, so chats and settings on the server are read-only here. Update this device under Settings › App`)
-    : t(`${name}의 앱이 이 기기보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 설정 › 기기 관리의 ${name} 줄에서 「지금 업데이트」를 보내세요`, `The app on ${name} is older than this device's, so chats and settings on the server are read-only here. Send "Update now" from the ${name} row in Settings › Devices`)
+    : t(`${name}의 앱이 이 기기보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 설정 › 고급 › 여러 기기로 쓰기의 ${name} 줄에서 「지금 업데이트」를 보내세요`, `The app on ${name} is older than this device's, so chats and settings on the server are read-only here. Send "Update now" from the ${name} row in Settings › Advanced › Use on several devices`)
 }
 /** 서버 컴퓨터의 앱 버전이 이 기기와 다르면 그 둘 */
 export function serverSkew(devices: Device[] | undefined): { name: string; server: string; here: string; gap: string } | null {

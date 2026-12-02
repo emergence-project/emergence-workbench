@@ -42,3 +42,7 @@
 @media (max-width: 720px) {
   .feat-fact { grid-template-columns: 1fr; gap: var(--sp-1); }
 }
+/* 공개판의 「추후 배포 예정」 줄 (12/2 시안 b1): 이름 · 설명 흐리게, 누르지 않음 */
+.feat-row.later { cursor: default; }
+.feat-row.later:hover { background: none; }
+.feat-row.later .feat-name, .feat-row.later .set-desc { color: var(--text-3); }
