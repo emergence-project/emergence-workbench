@@ -7,8 +7,9 @@ import type { PaneTab } from './WorkAside'
  */
 export const MAIN_TABS: PaneTab[] = ['info', 'work', 'changes']
 
-export function paneTabsFor(o: { central: boolean; debate: boolean }): { main: PaneTab[]; more: PaneTab[]; off: PaneTab[] } {
-  return { main: MAIN_TABS, more: o.central ? ['log'] : [], off: o.debate ? ['changes'] : [] }
+/** room = 단체방 · 토론이 켜져 있다 (12/2 새 설치는 꺼짐: 중앙의 ⋯에 토론 기록이 없다) */
+export function paneTabsFor(o: { central: boolean; debate: boolean; room?: boolean }): { main: PaneTab[]; more: PaneTab[]; off: PaneTab[] } {
+  return { main: MAIN_TABS, more: o.central && o.room !== false ? ['log'] : [], off: o.debate ? ['changes'] : [] }
 }
 
 /** 기억한 칸(한 키로 모든 대화가 함께 쓴다)이 이 대화에 없거나 흐리면 「이 대화」 칸. 옛 「검토」 칸은 변경사항 안으로 옮겼다. null은 터미널을 연 것이라 그대로 */

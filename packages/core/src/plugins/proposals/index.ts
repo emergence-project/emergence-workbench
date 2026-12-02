@@ -12,7 +12,7 @@ export const PROPOSALS_MANIFEST: PluginManifest = {
   minApp: '0.1.0',
   stage: 'experiment',
   rule: 'agent-proposals',
-  installedByDefault: true,
+  installedByDefault: false,
   keeps: ['feedback/reports/', 'feedback/screening/', 'feedback/report-answers/'],
   reads: [{ ko: '피드백 폴더의 보고 · 검수 · 답 파일', en: 'Report, screening and answer files in the feedback folder' }],
   writes: [

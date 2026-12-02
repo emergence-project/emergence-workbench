@@ -18,7 +18,7 @@ const plugins: ServerPlugin[] = [
 ]
 
 describe('내장 플러그인 API', () => {
-  it('흐름은 기본으로 설치돼 있고, 제거하면 그 API가 다시 시작 없이 막히며 MCP 안내 · 도구에서도 빠진다', async () => {
+  it('옛 설치(새 설치 표식 없음)에서 흐름은 켜져 있고, 제거하면 그 API가 다시 시작 없이 막히며 MCP 안내 · 도구에서도 빠진다', async () => {
     expect(SERVER_PLUGINS.map((p) => p.manifest.id)).toEqual(['flow', 'proposals'])
     const app = buildApp({ configDir: path.join(tmp, 'flow') })
     const list = (await app.inject({ method: 'GET', url: '/api/plugins' })).json()

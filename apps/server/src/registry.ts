@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { identityOf } from './meSync.js'
-import { BUILTIN_TEMPLATES, DEFAULT_TEMPLATE_ID, newTemplateId, normalizeAuthors, normalizePeople, normalizeTemplate, normalizeTemplates, normalizeUi, normalizeAgentSettings, normalizeSyncSettings, normalizePluginStates, type PluginStates, type AgentSettings, type SyncSettings, type Author, type LatexTemplate, type Person, type UiSettings } from '@rw/core'
+import { BUILTIN_TEMPLATES, DEFAULT_TEMPLATE_ID, newTemplateId, normalizeAuthors, normalizePeople, normalizeTemplate, normalizeTemplates, normalizeUi, normalizeAgentSettings, normalizeSyncSettings, normalizePluginStates, withInstallDefaults, type PluginStates, type AgentSettings, type SyncSettings, type Author, type LatexTemplate, type Person, type UiSettings } from '@rw/core'
 import { isLatexSafePath } from './fsutil.js'
 import { readYaml, writeYaml } from './yamlFile.js'
 import { describeTex, findRepoPreambles, listLibraryPreambles } from './library.js'
@@ -10,7 +10,7 @@ import { Workbench, WorkbenchError } from './workbench.js'
 import { t as tl } from './i18n.js'
 import { PROJECT_COLORS, type ProjectColor, type ProjectKind, type ProjectState, type RemovedProject, type ResearchListItem } from '@rw/core/contract/research'
 export { type AppConfig, type Inspection, MAX_TAGS, MAX_TAG_LENGTH, normalizeTags, PROJECT_KINDS, PROJECT_STATES, LEGACY_WORK_TAG, MAX_FIELD_LENGTH, type ProjectProfile } from './registryConfig.js'
-import { CONFIG_KEYS, type AppConfig, type Inspection, MAX_TAGS, normalizeTags, PROJECT_KINDS, PROJECT_STATES, LEGACY_WORK_TAG, MAX_FIELD_LENGTH, type RegisteredResearch, type RemovedResearch, REMOVED_KEEP, type ProjectProfile, slug, uniqueId, withLanguage } from './registryConfig.js'
+import { CONFIG_HEADER, CONFIG_KEYS, type AppConfig, type Inspection, MAX_TAGS, normalizeTags, PROJECT_KINDS, PROJECT_STATES, LEGACY_WORK_TAG, MAX_FIELD_LENGTH, type RegisteredResearch, type RemovedResearch, REMOVED_KEEP, type ProjectProfile, slug, uniqueId, withLanguage } from './registryConfig.js'
 
 export type { ProjectKind, ProjectState, ResearchListItem } from '@rw/core/contract/research'
 export function profileOf(r: RegisteredResearch): ProjectProfile {
@@ -156,8 +156,11 @@ export class Registry {
     return this.config.sync
   }
 
-  /** 설정 › 기능: 이 컴퓨터의 내장 플러그인 설치 상태 (routes/plugins.ts가 계산하고 여기서는 저장만) */
-  get plugins(): PluginStates { return this.config.plugins ?? {} }
+  /** 설정 › 기능의 설치 상태(저장은 routes/plugins.ts가 계산). 표식 firstRun이 없는 옛 설치는 적지 않은 실험이 켜짐 (12/2, 단체방 · 토론은 group-room) */
+  get plugins(): PluginStates { return withInstallDefaults(this.pluginsSaved, this.newInstall) }
+  /** 설정 파일에 적힌 것만 (「언제 바꿨나」와, 바꾼 줄만 더해 저장할 때) */
+  get pluginsSaved(): PluginStates { return this.config.plugins ?? {} }
+  get newInstall(): boolean { return !!this.config.firstRun } // 12/2부터 처음 켠 설치 (실험이 처음에 꺼져 있다)
   setPlugins(states: PluginStates): PluginStates {
     this.config.plugins = normalizePluginStates(states)
     if (!Object.keys(this.config.plugins).length) delete this.config.plugins
@@ -276,11 +279,11 @@ export class Registry {
     // 예전 설정의 latex:(서식 하나)는 PRL 서식으로 옮긴다
     const latexTemplates = normalizeTemplates(raw.latexTemplates, raw.latex, raw.latexBuiltins)
     const latexBuiltins = BUILTIN_TEMPLATES.map((t) => t.id)
-    return { engine, library, ...(study && { study }), ...(reviews && { reviews }), ...(pdfFolders.length && { pdfFolders }), ...(personalRepo && { personalRepo }), ...(gitIdentity && { gitIdentity }), ...(removedResearches.length && { removedResearches }), ...(meAt && { meAt }), ...(peopleAt && { peopleAt }), researches, ui: normalizeUi(withLanguage(raw.ui, researches.length > 0)), agents: normalizeAgentSettings(raw.agents), sync: normalizeSyncSettings(raw.sync), ...pluginsOf(raw.plugins), ...(raw.openServer === true && { openServer: true }), ...(typeof raw.workFolder === 'string' && path.isAbsolute(raw.workFolder) && { workFolder: raw.workFolder }), latexTemplates, latexDefault: defaultOf(latexTemplates, raw.latexDefault), latexBuiltins, authors: normalizeAuthors(raw.authors, []), people: normalizePeople(raw.people) }
+    return { engine, library, ...(study && { study }), ...(reviews && { reviews }), ...(pdfFolders.length && { pdfFolders }), ...(personalRepo && { personalRepo }), ...(gitIdentity && { gitIdentity }), ...(removedResearches.length && { removedResearches }), ...(meAt && { meAt }), ...(peopleAt && { peopleAt }), researches, ui: normalizeUi(withLanguage(raw.ui, researches.length > 0)), agents: normalizeAgentSettings(raw.agents), sync: normalizeSyncSettings(raw.sync), ...pluginsOf(raw.plugins), ...(raw.openServer === true && { openServer: true }), ...(typeof raw.workFolder === 'string' && path.isAbsolute(raw.workFolder) && { workFolder: raw.workFolder }), ...(typeof raw.firstRun === 'string' && Number.isFinite(Date.parse(raw.firstRun)) && { firstRun: raw.firstRun }), latexTemplates, latexDefault: defaultOf(latexTemplates, raw.latexDefault), latexBuiltins, authors: normalizeAuthors(raw.authors, []), people: normalizePeople(raw.people) }
   }
 
   private save(): void {
-    writeYaml(this.file, { ...this.unknownKeys(), ...this.config }, { header: '# research-workspace 앱 설정 — 이 컴퓨터에만 해당한다.\n' })
+    writeYaml(this.file, { ...this.unknownKeys(), ...this.config }, { header: CONFIG_HEADER })
     for (const f of this.saveListeners) f()
   }
 

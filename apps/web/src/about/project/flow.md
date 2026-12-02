@@ -20,7 +20,7 @@ mcp: [problems, problem_brief, problem_read, problem_propose, problem_prepare, c
 prs: [424, 427, 428, 429, 430, 431, 432, 434, 435, 439, 440]
 ---
 <!-- ko -->
-- **보류 중**(11/27): 흐름은 실제 연구에서 아직 쓰이지 않아 연구 단계 기능으로 멈춰 두었습니다. 이 컴퓨터마다 설정 › 기능에서 켜고 끄는 내장 플러그인이고, 켜진 채로 깔리는 기본 확장입니다(12/2). 아래는 지금 구현입니다.
+- **보류 중**(11/27): 흐름은 실제 연구에서 아직 쓰이지 않아 연구 단계 기능으로 멈춰 두었습니다. 이 컴퓨터마다 설정 › 기능에서 켜고 끄는 내장 플러그인이고, 새 설치에서는 꺼진 채로 깔립니다(12/2 공개 배포 준비. 그 전부터 쓰던 맥은 켜진 그대로). 아래는 지금 구현입니다.
 
 - 왼쪽 사이드바 "흐름". 새 일을 하는 자리입니다(11/11). **흐름** 하나는 예 · 아니오로 답할 수 있는 질문 하나에서 시작하고, 그 아래에 판단할 수 있는 **주장**이 나무로 달리며, 주장마다 해 본 방법인 **시도**가 근거로 붙어 판정과 방향 결정까지 이어집니다(11/13 "점 = 주장, 시도는 근거"). 흐름 하나가 폴더 하나(`workbench/problems/<흐름>/`), 주장 하나와 시도 하나가 각각 파일 하나입니다. 긴 이름은 프로젝트 성격을 따라 "연구 흐름" 또는 "업무 흐름"이고, 목록 머리 왼쪽의 수(「흐름 4」)를 가리키면 보입니다. 화면 이름은 상단바와 탭에 있어 큰 제목을 따로 두지 않습니다(11/29). 점과 선으로 그리던 옛 흐름 차트와 그 판단 화면은 11/11에 없앴고, 차트의 모양만 11/12에 지금의 흐름을 그리는 보기로 되살렸습니다(아래 "차트와 목록"). 옛 점 파일(`workbench/flow/`)은 저장소에 그대로 있고 앱은 읽지 않습니다.
 
@@ -57,7 +57,7 @@ prs: [424, 427, 428, 429, 430, 431, 432, 434, 435, 439, 440]
 - 흐름은 첫 내장 플러그인입니다(11/27): 설정 › 기능에서 이 컴퓨터에서 제거하면 사이드바 줄 · 내 차례 수 · 이 화면 · API · 에이전트 MCP 도구가 다시 시작 없이 빠지고, `workbench/problems/`의 파일은 그대로 남아 다시 설치하면 돌아옵니다.
 
 <!-- en -->
-- **On hold** (11/27): Flow has not been used in real research yet, so it is paused as a research-stage feature. It is a built-in plugin you turn on or off per computer in Settings › Features, and a default extension that comes turned on (12/2); what follows is the current implementation.
+- **On hold** (11/27): Flow has not been used in real research yet, so it is paused as a research-stage feature. It is a built-in plugin you turn on or off per computer in Settings › Features, and on a new install it comes turned off (12/2, preparing the public release; a Mac already in use keeps it on); what follows is the current implementation.
 
 - "Flow" in the left sidebar. This is where new work happens (11/11). A **flow** starts from one question with a yes or no answer; **claims** that can be judged hang under it as a tree, and each claim carries the **attempts** (methods tried) as its grounds, leading to verdicts and a decision on direction (11/13 "a dot is a claim, attempts are its grounds"). One flow is one folder (`workbench/problems/<flow>/`); each claim and each attempt is one file. The long name follows the kind of project, "Research flow" or "Workflow", and shows when you point at the count at the left of the list header ("Flows 4"). The screen name is in the top bar and the tab, so there is no separate big title (11/29). The older flow chart of dots and lines and its judgment screen were removed on 11/11; only the look of the chart came back on 11/12 as a view of the present flows (see "Chart and list" below). The old dot files (`workbench/flow/`) stay in the repository and the app no longer reads them.
 

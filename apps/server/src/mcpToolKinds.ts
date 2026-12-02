@@ -39,7 +39,7 @@ export function mcpToolKinds(): ReadonlyMap<string, ToolKind> {
   if (table) return table
   const kinds = new Map<string, ToolKind>()
   for (const v of VARIANTS) {
-    const server = createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', plugins: SERVER_PLUGINS, ...v })
+    const server = createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', plugins: SERVER_PLUGINS, groupRoom: true, ...v })
     // SDK가 등록한 도구를 이름으로 쥐는 칸: 공개 목록 API(tools/list)는 연결한 뒤에만 쓸 수 있다
     const registered: unknown = Reflect.get(server, '_registeredTools')
     if (!registered || typeof registered !== 'object') throw new Error('MCP SDK: registered tools are not readable')

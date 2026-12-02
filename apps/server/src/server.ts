@@ -20,6 +20,7 @@ import { FEEDBACK_RELAY_URL } from './feedbackRelay.js'
 import { DEFAULT_AUTHORS } from '@rw/core'
 import { COMMON_RULES_FILE } from './agentRules.js'
 import { Registry } from './registry.js'
+import { markFirstRun } from './registryConfig.js'
 import { prepareStarter } from './starter.js'
 import { gitUsable, setAppIdentity, setFallbackIdentity } from './git.js'
 import { serveStatic } from './static.js'
@@ -55,6 +56,9 @@ function resolveConfigDir(): string {
 }
 
 const configDir = resolveConfigDir()
+// 새 설치 표식 (12/2 공개 배포 준비): 이 컴퓨터에서 처음 켜면 실험 기능(흐름 · 에이전트 제안 · 단체방 · 토론)을 처음에 꺼 둔다.
+// 설정 파일이나 대화가 이미 있는 맥은 그대로. 예제 모드는 지금 그림(실험 켜짐)을 지키려고 표식을 적지 않는다
+if (process.env.RW_SANDBOX !== '1' && markFirstRun(configDir)) console.log(`새 설치: 설정 파일을 만들었습니다 (${configDir}). 실험 기능은 처음에 꺼져 있습니다`)
 
 /** 예제의 원본(fixtures/ · templates/shared-library) 내용 도장. 경로와 내용만 보므로 다시 받아도(checkout) 같다 */
 function fixtureStamp(): string {

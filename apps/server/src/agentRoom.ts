@@ -103,7 +103,8 @@ export class RoomChats extends FeedbackCardChats {
     return { ...structuredClone(this.saved), asking: [...this.asking.keys()], log: { total: log.length, flipped: log.filter((x) => x.flipped).length, recent: log.slice(0, 20) } }
   }
 
-  override centralState(): CentralState { return { ...super.centralState(), room: this.roomState() } }
+  /** 단체방이 꺼져 있으면(12/2 새 설치) 방을 보내지 않는다: 화면의 방 사람 줄 · 참가와 권한 · 판정 기록 · @ 메뉴 · /토론이 모두 이것을 읽는다 */
+  override centralState(): CentralState { const base = super.centralState(); return this.groupRoom() ? { ...base, room: this.roomState() } : base }
 
   /** 방 소식을 중앙 대화에 남기고(있으면) 저장한다 */
   private changed(it: Omit<Extract<ChatItem, { kind: 'room' }>, 'kind' | 'at'>): RoomState {
@@ -218,6 +219,7 @@ export class RoomChats extends FeedbackCardChats {
 
   /** 방장이 아직 못 본 방 사람의 답 · 방 소식 (agentCentral.ts의 send가 다음 차례 앞에 붙인다) */
   protected override roomNote(c: Stored): string {
+    if (!this.groupRoom()) return ''
     // 줄 번호는 잘라 낸 줄까지 센다: 대화가 길어 앞을 잘라 내면(400줄) 그냥 센 자리는 늘 끝이라 방 사람의 답이 방장에게 가지 않았다
     const cut = c.trimmed ?? 0, first = !this.fed.has(c.id)
     // 앱이 다시 켜진 뒤 처음: 방장의 마지막 글 뒤의 것만 (그 앞의 답은 방장이 이미 봤다. 처음부터 다시 붙이면 토큰만 쓴다)
@@ -239,7 +241,8 @@ export class RoomChats extends FeedbackCardChats {
   /** 받는 이 (그냥 → 방장, @이름 → 그 사람, @모두 → 모두, 방장은 마지막) */
   override send(id: string, m: ChatMessageBody, prompt?: string): Chat {
     const c = this.must(id)
-    if (c.rid !== CENTRAL_RID || prompt !== undefined) return super.send(id, m, prompt)
+    // 단체방이 꺼져 있으면 @이름도 방장(중앙)에게 그대로 간다
+    if (c.rid !== CENTRAL_RID || prompt !== undefined || !this.groupRoom()) return super.send(id, m, prompt)
     const r = routeOf(m.text, this.saved)
     if (!r.others.length) return super.send(id, m)
     // 사용자의 말을 먼저 남기고, 부른 사람이 차례로 답한 뒤 방장에게 (방장의 차례가 그 말을 다시 남기면 이 자리로 옮긴다)
