@@ -12,6 +12,9 @@
         "touch": [
           "packages/core/src/chat-",
           "apps/server/src/agentPolicy.ts",
+          "apps/server/src/critical.ts",
+          "apps/server/src/agentLoopback.ts",
+          "apps/server/src/agentSandbox.ts",
           "agentTidy.ts",
           "appWorktreeTidy.ts",
           "feedbackMerge.ts",
