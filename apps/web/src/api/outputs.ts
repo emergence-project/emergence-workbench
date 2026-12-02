@@ -1,0 +1,20 @@
+// ---------- 작업물 (서버 routes/outputs.ts, 12/2 「작업물 · Outputs」) ----------
+import type { OutputList, OutputOk, OutputOne, OutputStored } from '@rw/core/contract/outputs'
+import { enc, json, req, send } from './http'
+
+export type { OutputKind, OutputList, OutputRow, OutputState, OutputStored, OutputUse, OutputVersion } from '@rw/core/contract/outputs'
+
+export function outputsApi(rid: string) {
+  const base = `/api/researches/${enc(rid)}/outputs`
+  return {
+    list: () => req(base).then((r) => json<OutputList>(r)),
+    /** 판 하나의 파일 주소 (없으면 지금 판). at: 캐시 깨기 (판의 시각) */
+    fileUrl: (id: string, v?: number, at?: string) => `${base}/${enc(id)}/file${v || at ? `?${[v && `v=${v}`, at && `t=${enc(at)}`].filter(Boolean).join('&')}` : ''}`,
+    /** 상태(확인함 · 보관 · 되돌리기)와 설명 */
+    patch: (id: string, baseHash: string, patch: { state?: OutputStored; description?: string }) => req(`${base}/${enc(id)}`, send('PATCH', { baseHash, ...patch })).then((r) => json<OutputOne>(r)),
+    /** 삭제 (확인 창에서만) */
+    remove: (id: string, baseHash: string) => req(`${base}/${enc(id)}`, send('DELETE', { baseHash })).then((r) => json<OutputOk>(r)),
+    reveal: (id: string) => req(`${base}/${enc(id)}/reveal`, send('POST', {})).then((r) => json<OutputOk>(r)),
+    open: (id: string, v?: number) => req(`${base}/${enc(id)}/open`, send('POST', v ? { v } : {})).then((r) => json<OutputOk>(r)),
+  }
+}

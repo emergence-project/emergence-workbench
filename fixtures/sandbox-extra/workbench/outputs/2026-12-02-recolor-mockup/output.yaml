@@ -1,0 +1,13 @@
+format: 1
+name: 다시 칠하기 화면.html
+kind: mockup
+chat: chat-recolor-ui
+state: waiting
+created: 2026-12-02T09:10
+versions:
+  - n: 1
+    at: 2026-12-02T09:10
+    by: chat-recolor-ui
+    title: 다시 칠하기 화면 시안
+    agent: claude-code
+    size: 491

@@ -371,6 +371,12 @@ export const DEFAULT_SCREENS = [
   // 프로젝트 사이드바 참고 자료 (5단계): 맨 위 "논문 N편"이 논문 라이브러리로, 라이브러리에 없는 PDF와 파일만 남는다
   ['materials', '#/r/{rid}/notes', '논문 라이브러리로', '재료'],
   // 맡긴 일 보고서의 정보 칸 (11/30 「화면 결정 모음」 8c): 오른쪽 레일의 정보 버튼으로 연 기본정보(종류 · 파일 · 고친 때)와 보고서 절(프로젝트 · 주제 · 맡긴 날 · 결과), 다크.
+  // 작업물 (12/2 「작업물 · Outputs」): 정사각 카드 격자(기다림 먼저) · 접힌 보관 · 정리해도 될 것, 보고서를 고른 정보 칸(판 · 근거), 고르기 줄, 삭제 확인 창. 파일은 fixtures/sandbox-extra/workbench/outputs 고른 작업물이 오른쪽 칸을 열어 두므로 배치를 비우는 dark-topic 앞에 둔다
+  ['outputs', '#/r/{rid}/outputs', '작업물 카드'],
+  ['outputs-info', '#/r/{rid}/outputs', '작업물 판', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(3)'],
+  ['outputs-pick', '#/r/{rid}/outputs', '작업물 여럿 선택', ['작업물 선택', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(4)', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(3)']],
+  // 삭제 확인 창: 앞 화면(outputs-pick)이 고른 두 개(하나는 쓰임)를 그대로 두고 「삭제」를 누른다 (같은 주소라 고른 것이 남는다)
+  ['outputs-delete', '#/r/{rid}/outputs', '작업물 삭제 창', '선택 삭제'],
   // 오른쪽 칸을 연 채로 남으므로 배치를 비우는 dark-topic 바로 앞에 둔다
   ['task-report-info', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
   ['dark-task-report-info', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],

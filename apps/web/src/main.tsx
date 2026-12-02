@@ -102,6 +102,7 @@ import './styles/day-memos.css'
 import './styles/agent-settings.css'
 import './styles/feedback-proposals.css'
 import './styles/tutorial.css'
+import './styles/outputs.css'
 
 applyUi(cachedUi())
 phoneStart()

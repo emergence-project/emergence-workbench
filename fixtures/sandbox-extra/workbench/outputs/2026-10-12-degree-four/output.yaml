@@ -1,0 +1,14 @@
+format: 1
+name: 차수 4 확인 기록.txt
+kind: data
+chat: chat-degree-four
+state: archived
+archived: 2026-10-20T10:00
+created: 2026-10-12T14:00
+versions:
+  - n: 1
+    at: 2026-10-12T14:00
+    by: chat-degree-four
+    title: 차수 4 확인
+    agent: claude-code
+    size: 84

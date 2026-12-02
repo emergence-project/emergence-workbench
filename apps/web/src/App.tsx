@@ -37,6 +37,8 @@ import { RecordsPanel } from './RecordsPanel'
 import { recordPdfTab, recordRoute } from './recordsPanelHelpers'
 import { NoteInfo, RightSidebar } from './RightSidebar'
 import { TaskInfo } from './TaskInfo'
+import { OutputsPage } from './OutputsPage'
+import { OutputInfo } from './OutputInfo'
 import { TopBar } from './TopBar'
 import { crumbsOf, msKeyOfPdfTab, tabTitle } from './appCrumbs'
 import { useAppKeys } from './appHooks'
@@ -256,7 +258,9 @@ export function App() {
   // 열린 것에 정보가 없으면(주제 · 프로젝트 첫 화면 · PDF 등) 정보 칸 버튼을 보이지 않는다 (11/28 틀 「빈 칸을 열어 두지 않는다」)
   const focusPane = layout.panes[layout.split ? layout.focus : 0], focusTab = homeShown(layout, route.page) ? undefined : focusPane?.tabs.find((x) => tabKey(x) === focusPane.active)
   // 맡긴 일 보고서도 정보 칸이 있다 (11/30 8c, TaskInfo.tsx)
-  const infoHere = focusTab?.k === 'part' ? notes.some((n) => n.file === focusTab.file) : focusTab?.k === 'task' || (focusTab?.k === 'concept' && library?.notes.find((n) => n.kind === 'concept' && n.id === focusTab.id)?.format === 'md')
+  // 작업물 화면은 고른 작업물의 정보 (12/2 「작업물 · Outputs」)
+  const outputsHere = homeShown(layout, route.page) && route.page === 'outputs'
+  const infoHere = outputsHere || (focusTab?.k === 'part' ? notes.some((n) => n.file === focusTab.file) : focusTab?.k === 'task' || (focusTab?.k === 'concept' && library?.notes.find((n) => n.kind === 'concept' && n.id === focusTab.id)?.format === 'md'))
   const rightFallback: RightMode[] = agentSideAble ? ['agent'] : globalPage ? ['info', 'agent'] : infoHere ? ['agent', 'info', 'records'] : ['agent', 'records']
   const pickRight = (m: RightMode, on: boolean) => {
     if (on) { toggleRight(); return }
@@ -378,6 +382,7 @@ export function App() {
       case 'status': return <StatusPage key="status" rid={rid} rapi={rapi} />
       case 'changes': return <ChangesPage key="changes" rid={rid} />
       // 저장소와 파일은 한 쪽이다(10/28 시안 1-2절). 예전 주소 #/…/files도 같은 쪽
+      case 'outputs': return <OutputsPage key="outputs" rid={rid} />
       case 'repo': case 'files': return <FilesPage key="repo" rid={rid} rapi={rapi} root={summary.root} version={version} />
       case 'info': return (
         <ProjectInfoPage rid={rid} rapi={rapi} summary={summary} notes={notes} manuscripts={manuscripts}
@@ -486,6 +491,7 @@ export function App() {
               const info = cmd ? <div className="cn-ctx"><ConceptSidePanel key={cmd} id={cmd} info={library} rid={rid} project={summary.research.title} slot onChanged={libraryChanged} onSaved={flash} /></div>
                 : row ? <NoteInfo key={row.file} rid={rid} row={row} topics={topics} proves={provesOf({ statements: summary.statements, notes }, row.id)} projectKind={current?.kind ?? 'research'} version={version}
                   onChanged={() => { notesChanged(); changed() }} onSaved={flash} />
+                  : outputsHere ? <OutputInfo key={rid} rid={rid} />
                   : t?.k === 'task' ? <TaskInfo key={t.task} rid={rid} id={t.task} project={current?.title ?? summary.research.title} topics={topics} />
                   : null
               // 개념노트의 기록은 라이브러리 기록 파일 (workbench/comments/concept-<id>.md, 10/18): 프로젝트 기록과 같은 패널

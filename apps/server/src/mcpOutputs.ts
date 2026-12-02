@@ -1,0 +1,54 @@
+// 에이전트용 입구(mcp.ts)의 작업물 도구 (12/2 「작업물 · Outputs」): list_outputs · add_output.
+// 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다. 형식은 docs/repo-format.md §17
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { z } from 'zod'
+import { OUTPUT_KINDS, OutputOne } from '@rw/core/contract/outputs'
+import { pick, type Text } from './mcp.js'
+
+type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
+type Hints = { readonly readOnlyHint: boolean; readonly openWorldHint: false; readonly destructiveHint?: false; readonly idempotentHint?: false }
+
+const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
+const enc = encodeURIComponent
+
+export function registerOutputTools(server: McpServer, o: {
+  project: z.ZodString
+  call: (url: string, shape: (body: never) => unknown) => Promise<Text>
+  write: (url: string, payload: unknown) => Promise<Reply>
+  ro: Hints
+  writeOnce: Hints
+  /** 이 입구가 붙은 앱 안 대화 (없으면 대화 밖: 에이전트 이름으로 판을 묶는다) */
+  chat?: string | undefined
+}): void {
+  const { project, call, write, ro, writeOnce } = o
+  server.registerTool('list_outputs', {
+    title: 'List outputs',
+    description: 'Outputs of a project (workbench/outputs/<date>-<name>/: files made here other than notes and manuscripts, i.e. results, data, figures, reports, mockups): id, file name, kind, state (waiting = the user has not looked yet, checked, used = a note or a flow attempt points to it, archived), versions, and where it is used. Point to one as evidence by its path workbench/outputs/<id>/<file>.',
+    inputSchema: { project },
+    annotations: ro,
+  }, async ({ project: rid }) => call(`/api/researches/${enc(rid)}/outputs`, (b: { outputs: (Record<string, unknown> & { versions: unknown[]; uses: { label: string }[] })[] }) => ({
+    outputs: b.outputs.map((x) => ({ ...pick(x, ['id', 'folder', 'name', 'kind', 'state', 'description', 'size', 'outsideGit', 'updated']), versions: x.versions.length, uses: x.uses.map((u) => u.label) })),
+  })))
+
+  server.registerTool('add_output', {
+    title: 'Hand over a file as an output',
+    description: 'Hand a file you made for the user (a computed result, data, a figure, a report, a mockup) to the project\'s Outputs, instead of leaving only its path in the conversation. The app moves it to workbench/outputs/<date>-<name>/ (copies it when the file is tracked by git), writes output.yaml and shows it to the user as waiting. Handing the same name again from this conversation adds a new version. Files over 10 MB stay out of git (this computer only). Notes and manuscripts are not outputs: write those with new_note / edit_note. path: a file in the project repository or in the temporary folder.',
+    inputSchema: {
+      project,
+      path: z.string().min(1).describe('The file: absolute, or relative to the repository root'),
+      name: z.string().max(120).optional().describe('File name in Outputs (default: the current name). The same name from this conversation makes a new version'),
+      description: z.string().max(500).optional().describe('One or two sentences: what it is and how it was made'),
+      kind: z.enum(OUTPUT_KINDS).optional().describe('figure, data, report, mockup or other (default: from the extension)'),
+      note: z.string().max(200).optional().describe('One line for this version (what changed)'),
+    },
+    annotations: writeOnce,
+  }, async ({ project: rid, ...body }) => {
+    const r = await write(`/api/researches/${enc(rid)}/outputs`, { ...body, ...(o.chat && { chat: o.chat }) })
+    if (!r.ok) return r.error
+    const parsed = OutputOne.safeParse(r.body)
+    if (!parsed.success) return text('Handed over, but the reply had an unexpected shape. Check list_outputs.')
+    const out = parsed.data.output
+    const v = out.versions.length
+    return text(`Handed over as ${out.folder}${out.name}${v > 1 ? ` (version ${v})` : ''}.${out.outsideGit ? ' Over 10 MB: kept out of git, on this computer only.' : ''} The user sees it in Outputs as waiting. Point to it as evidence with workbench/outputs/${out.id}/${out.name}.`)
+  })
+}

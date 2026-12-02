@@ -1,0 +1,25 @@
+format: 1
+name: 2절 유도 점검 보고.md
+description: 2절 식 (3)의 유도를 한 줄씩 따라가며 빠진 가정을 찾은 보고
+kind: report
+chat: chat-kempe-sec2
+state: checked
+created: 2026-11-30T15:42
+versions:
+  - n: 1
+    at: 2026-11-30T15:42
+    by: chat-kempe-sec2
+    title: 켐페 노트 2절 다듬기
+    agent: claude-code
+    size: 122
+  - n: 2
+    at: 2026-11-30T16:05
+    by: chat-kempe-sec2
+    title: 켐페 노트 2절 다듬기
+    agent: claude-code
+    note: 세 번째 근거를 더함
+    size: 273
+  - n: 3
+    at: 2026-12-01T10:20
+    by: me
+    size: 334

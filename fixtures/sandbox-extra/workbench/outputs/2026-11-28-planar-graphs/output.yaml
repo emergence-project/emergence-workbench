@@ -1,0 +1,14 @@
+format: 1
+name: 평면 그래프 318개.csv
+description: 예제로 모은 평면 그래프의 꼭짓점 · 변 · 쓴 색 수
+kind: data
+chat: chat-graphs
+state: checked
+created: 2026-11-28T11:02
+versions:
+  - n: 1
+    at: 2026-11-28T11:02
+    by: chat-graphs
+    title: 예제 그래프 모으기
+    agent: codex
+    size: 125

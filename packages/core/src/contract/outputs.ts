@@ -1,0 +1,132 @@
+/**
+ * 작업물 API의 계약 (12/2 사용자 결정 「작업물 · Outputs」, 서버 routes/outputs.ts · 화면 api/outputs.ts).
+ * 작업물 = 노트와 원고를 뺀, 여기서 만든 파일(계산 결과 · 데이터 · 그림 · 보고서 · 시안). 폴더는 workbench/outputs/<날짜>-<이름>/.
+ * 파일 형식은 docs/repo-format.md §17, 여기는 앱 서버와 화면 사이의 모양이다.
+ */
+import { z } from 'zod'
+
+/** 종류: 그림 · 데이터 · 보고서 · 시안 · 그 밖의 파일 (output.yaml에 없으면 확장자로 정한다) */
+export const OUTPUT_KINDS = ['figure', 'data', 'report', 'mockup', 'other'] as const
+/** 파일에 적는 상태. 「쓰임」은 적지 않고 근거에서 계산한다 */
+export const OUTPUT_STORED = ['waiting', 'checked', 'archived'] as const
+/** 화면에 보이는 상태: 근거로 쓰이면 쓰임 */
+export const OUTPUT_STATES = ['waiting', 'checked', 'used', 'archived'] as const
+/** 미리보기 모양: 그림 · 글 · 표 · 화면(html) · 없음 */
+export const OUTPUT_PREVIEWS = ['image', 'text', 'table', 'html', 'none'] as const
+
+/** 판 하나 (1부터). by = 'me'(사용자) 또는 건넨 대화 id(대화 밖 에이전트는 그 이름) */
+export const OutputVersion = z.object({
+  n: z.number(),
+  at: z.string(),
+  by: z.string(),
+  /** 건넨 대화의 이름 (건넬 때 적어 둔 것) */
+  title: z.string().optional(),
+  /** 건넨 에이전트 (claude-code · codex …) */
+  agent: z.string().optional(),
+  note: z.string().optional(),
+  size: z.number(),
+  /** 이 판의 파일이 이 컴퓨터에 남아 있다 (10MB가 넘는 파일의 지금 판은 사본을 두지 않는다) */
+  kept: z.boolean(),
+}).strict()
+
+/** 근거로 쓰는 곳 하나: 노트(본문에 경로) · 흐름의 시도(files) · 라이브러리 그림(figures.yaml from) */
+export const OutputUse = z.object({
+  kind: z.enum(['note', 'attempt', 'figure']),
+  label: z.string(),
+  /** 노트: 본문 파일 · 시도: <흐름>/<글자> · 그림: 그림 id */
+  ref: z.string(),
+}).strict()
+
+export const OutputRow = z.object({
+  /** 폴더 이름 <YYYY-MM-DD>-<이름> */
+  id: z.string(),
+  /** 저장소 기준 폴더 (끝에 /) */
+  folder: z.string(),
+  /** 지금 판의 파일 이름 */
+  name: z.string(),
+  description: z.string().optional(),
+  kind: z.enum(OUTPUT_KINDS),
+  /** 확장자 (점 없이, 소문자) */
+  ext: z.string(),
+  state: z.enum(OUTPUT_STATES),
+  stored: z.enum(OUTPUT_STORED),
+  /** 지금 판의 크기 · 모든 판의 크기 */
+  size: z.number(),
+  total: z.number(),
+  /** 10MB가 넘어 git에 올리지 않음 (이 컴퓨터에만 있음) */
+  outsideGit: z.boolean(),
+  /** 지금 판의 파일이 없음 (폴더에서 지우거나 이름을 바꿈) */
+  missing: z.literal(true).optional(),
+  /** 판 (오래된 것부터) */
+  versions: z.array(OutputVersion),
+  uses: z.array(OutputUse),
+  created: z.string(),
+  /** 마지막 판의 시각 */
+  updated: z.string(),
+  archived: z.string().optional(),
+  /** 처음 건넨 대화 */
+  chat: z.string().optional(),
+  preview: z.enum(OUTPUT_PREVIEWS),
+  /** 글 · 표 미리보기의 앞부분 */
+  text: z.string().optional(),
+  /** output.yaml의 hash (고칠 때 baseHash로) */
+  hash: z.string(),
+}).strict()
+
+/** GET /researches/:rid/outputs */
+export const OutputList = z.object({
+  outputs: z.array(OutputRow),
+  /** 모든 작업물의 모든 판 크기 */
+  size: z.number(),
+  /** 정리해도 될 것: 보관한 지 TIDY_DAYS일이 넘고 근거로 쓰이지 않음 (알림만, 앱은 지우지 않는다) */
+  tidy: z.object({ ids: z.array(z.string()), size: z.number(), days: z.number() }).strict(),
+  /** 읽지 못한 폴더 */
+  diagnostics: z.array(z.object({ id: z.string(), error: z.string() }).strict()).optional(),
+}).strict()
+/** 고치기 · 건네기의 답 */
+export const OutputOne = z.object({ output: OutputRow }).strict()
+export const OutputOk = z.object({ ok: z.literal(true) }).strict()
+
+// ---------- 요청 ----------
+
+/** PATCH /researches/:rid/outputs/:oid: 상태(사용자만) · 설명 */
+export const OutputPatchBody = z.object({
+  baseHash: z.string(),
+  state: z.enum(OUTPUT_STORED).optional(),
+  description: z.string().max(500).optional(),
+})
+/** DELETE /researches/:rid/outputs/:oid (사용자만, 근거로 쓰이면 거절) */
+export const OutputDeleteBody = z.object({ baseHash: z.string() })
+/** POST /researches/:rid/outputs/:oid/open: 판 하나를 이 컴퓨터의 기본 앱으로 (없으면 지금 판) */
+export const OutputOpenBody = z.object({ v: z.number().int().positive().optional() })
+/**
+ * POST /researches/:rid/outputs: 대화가 만든 파일을 작업물로 건넨다 (MCP add_output).
+ * path = 저장소 안 또는 임시 폴더의 파일. 같은 대화가 같은 이름을 다시 건네면 새 판이 된다
+ */
+export const OutputAddBody = z.object({
+  path: z.string().min(1),
+  /** 작업물의 파일 이름 (없으면 원래 이름) */
+  name: z.string().max(120).optional(),
+  description: z.string().max(500).optional(),
+  kind: z.enum(OUTPUT_KINDS).optional(),
+  /** 이 판의 한 줄 */
+  note: z.string().max(200).optional(),
+  /** 건네는 대화 id와 이름 (MCP 입구가 채운다) */
+  chat: z.string().max(80).optional(),
+  chatTitle: z.string().max(200).optional(),
+})
+
+export type OutputKind = (typeof OUTPUT_KINDS)[number]
+export type OutputStored = (typeof OUTPUT_STORED)[number]
+export type OutputState = (typeof OUTPUT_STATES)[number]
+export type OutputPreview = (typeof OUTPUT_PREVIEWS)[number]
+export type OutputVersion = z.infer<typeof OutputVersion>
+export type OutputUse = z.infer<typeof OutputUse>
+export type OutputRow = z.infer<typeof OutputRow>
+export type OutputList = z.infer<typeof OutputList>
+export type OutputOne = z.infer<typeof OutputOne>
+export type OutputOk = z.infer<typeof OutputOk>
+export type OutputPatchBody = z.input<typeof OutputPatchBody>
+export type OutputDeleteBody = z.input<typeof OutputDeleteBody>
+export type OutputOpenBody = z.input<typeof OutputOpenBody>
+export type OutputAddBody = z.input<typeof OutputAddBody>

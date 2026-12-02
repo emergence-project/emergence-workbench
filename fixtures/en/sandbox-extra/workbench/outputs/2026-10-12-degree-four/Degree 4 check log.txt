@@ -1,0 +1,1 @@
+Checked 1,204 vertices of degree 4. All were coloured within four colours.

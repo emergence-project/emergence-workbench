@@ -1,0 +1,73 @@
+// 작업물 (12/2 사용자 결정 「작업물 · Outputs」, docs/repo-format.md §17): 프로젝트 › 자료 › 작업물 화면과 에이전트의 건네기(MCP add_output)
+import os from 'node:os'
+import path from 'node:path'
+import fs from 'node:fs'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
+import * as C from '@rw/core/contract/outputs'
+import { parseBody, replies } from '../contract.js'
+import { git, GIT_TIMEOUT } from '../git.js'
+import { contentTypeOf, openWithSystem, revealInFinder } from '../materials.js'
+import { addOutput, deleteOutput, listOutputs, outputFile, patchOutput, readOutput } from '../outputs.js'
+import { WorkbenchError } from '../workbench.js'
+import type { RouteContext } from './context.js'
+import { t } from '../i18n.js'
+
+/** 부른 쪽: MCP 입구가 붙이는 에이전트 이름(x-rw-agent), 없으면 화면의 사용자 */
+const agentOf = (req: FastifyRequest): string | null => { const v = req.headers['x-rw-agent']; return typeof v === 'string' && v.trim() ? v.trim() : null }
+/** 글 미리보기 · 열기에서 브라우저가 글로 그릴 확장자 */
+const PLAIN = /\.(md|txt|tex|csv|tsv|json|jsonl|bib|py|js|ts|log)$/i
+
+export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
+  const { wbOf } = ctx
+  /** 프로젝트의 작업물 (최근 판부터) · 모든 판 크기 · 정리해도 될 것 */
+  app.get<{ Params: { rid: string } }>('/api/researches/:rid/outputs', replies(C.OutputList), async (req): Promise<C.OutputList> => listOutputs(wbOf(req.params.rid)))
+  /** 작업물 하나 */
+  app.get<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid', replies(C.OutputOne), async (req): Promise<C.OutputOne> => ({ output: readOutput(wbOf(req.params.rid), req.params.oid) }))
+  /** 판 하나의 파일 (?v=판, 없으면 지금 판): 미리보기 · 보기. 스크립트는 돌지 않게 */
+  app.get<{ Params: { rid: string; oid: string }; Querystring: { v?: string } }>('/api/researches/:rid/outputs/:oid/file', async (req, reply) => {
+    const v = req.query.v === undefined ? undefined : Number(req.query.v)
+    if (v !== undefined && !(Number.isInteger(v) && v > 0)) throw new WorkbenchError(400, t('판 번호가 올바르지 않음', 'Invalid version number'))
+    const file = outputFile(wbOf(req.params.rid), req.params.oid, v)
+    reply.header('cache-control', 'no-cache')
+    reply.header('content-security-policy', "script-src 'none'; sandbox")
+    return reply.type(PLAIN.test(file) ? 'text/plain; charset=utf-8' : contentTypeOf(file)).send(fs.createReadStream(file))
+  })
+  /** 상태(확인함 · 보관 · 되돌리기, 사용자만) · 설명: { baseHash, state?, description? } */
+  app.patch<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid', replies(C.OutputOne), async (req): Promise<C.OutputOne> => {
+    const b = parseBody(C.OutputPatchBody, req.body)
+    return { output: patchOutput(wbOf(req.params.rid), req.params.oid, b, agentOf(req) === null) }
+  })
+  /** 삭제 (사용자가 확인 창에서 누를 때만, 근거로 쓰이면 거절): { baseHash } */
+  app.delete<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid', replies(C.OutputOk), async (req): Promise<C.OutputOk> => {
+    const b = parseBody(C.OutputDeleteBody, req.body)
+    deleteOutput(wbOf(req.params.rid), req.params.oid, b.baseHash, agentOf(req) === null)
+    return { ok: true }
+  })
+  /** 폴더에서 보기 (맥 Finder · 윈도우 탐색기): 지금 판의 파일을 고른 채로 */
+  app.post<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid/reveal', replies(C.OutputOk), async (req): Promise<C.OutputOk> => {
+    const wb = wbOf(req.params.rid)
+    const o = readOutput(wb, req.params.oid)
+    await revealInFinder(o.missing ? path.join(wb.repo, o.folder) : outputFile(wb, o.id))
+    return { ok: true }
+  })
+  /** 판 하나를 이 컴퓨터의 기본 앱으로 열기: { v? } */
+  app.post<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid/open', replies(C.OutputOk), async (req): Promise<C.OutputOk> => {
+    const b = parseBody(C.OutputOpenBody, req.body ?? {})
+    await openWithSystem(outputFile(wbOf(req.params.rid), req.params.oid, b.v))
+    return { ok: true }
+  })
+  /**
+   * 건네기 (MCP add_output): 대화가 만든 파일을 workbench/outputs/<날짜>-<이름>/으로 옮기고 output.yaml을 쓴다.
+   * 같은 대화가 같은 이름을 다시 건네면 새 판. 대화 이름은 이 컴퓨터의 대화 목록에서 채운다
+   */
+  app.post<{ Params: { rid: string } }>('/api/researches/:rid/outputs', replies(C.OutputOne), async (req): Promise<C.OutputOne> => {
+    const b = parseBody(C.OutputAddBody, req.body)
+    const wb = wbOf(req.params.rid)
+    const chatTitle = b.chatTitle ?? (b.chat ? ctx.agentChats?.list().find((c) => c.id === b.chat)?.title : undefined)
+    const output = await addOutput(wb, { ...b, ...(chatTitle && { chatTitle }) }, agentOf(req) ?? 'user', {
+      tracked: async (rel) => { try { return (await git(wb.repo, ['ls-files', '--error-unmatch', '--', rel], { timeout: GIT_TIMEOUT.read })) !== '' } catch { return false } },
+      tmpRoots: [os.tmpdir(), '/tmp'],
+    })
+    return { output }
+  })
+}

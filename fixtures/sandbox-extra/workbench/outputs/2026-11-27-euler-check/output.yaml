@@ -1,0 +1,19 @@
+format: 1
+name: 오일러 식 점검 그림.svg
+kind: figure
+chat: chat-euler
+state: checked
+created: 2026-11-27T09:30
+versions:
+  - n: 1
+    at: 2026-11-27T09:30
+    by: chat-euler
+    title: 오일러 식 다시 확인
+    agent: claude-code
+    size: 640
+  - n: 2
+    at: 2026-11-27T09:52
+    by: chat-euler
+    title: 오일러 식 다시 확인
+    agent: claude-code
+    size: 640

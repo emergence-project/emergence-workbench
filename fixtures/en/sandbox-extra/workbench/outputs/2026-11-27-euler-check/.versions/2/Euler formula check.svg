@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" width="240" height="200">
+<rect width="240" height="200" fill="#ffffff"/>
+<text x="16" y="24" font-family="sans-serif" font-size="13" fill="#333">Euler formula check</text>
+<g stroke="#555" stroke-width="1.5" fill="none"><path d="M60 160 L120 50 L180 160 Z M60 160 L120 120 L180 160 M120 50 L120 120"/></g>
+<g fill="#6b8fb5"><circle cx="60" cy="160" r="6"/><circle cx="120" cy="50" r="6"/><circle cx="180" cy="160" r="6"/><circle cx="120" cy="120" r="6"/></g>
+<text x="16" y="190" font-family="sans-serif" font-size="11" fill="#555">V − E + F = 4 − 6 + 4 = 2</text>
+</svg>
