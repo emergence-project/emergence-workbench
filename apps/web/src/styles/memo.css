@@ -93,3 +93,6 @@ button.memo-chip.on:hover { border-color: transparent; }
 .memo-item .mi-actions.icons { position: absolute; top: var(--sp-2); right: var(--sp-2); }
 .memo-item .mi-text { padding-right: 52px; }
 .memo-text .memo-link { overflow-wrap: anywhere; font-weight: inherit; text-decoration: underline; text-decoration-color: var(--line-strong); }
+/* 앱 안 링크(피드백 · 대화 · 화면 · 파일) 앞의 갈 곳 기호 (linkMark.tsx, 12/2 피드백 19:13): 코드 글씨와 가르는 옅은 기호, 밑줄은 글에만 */
+.link-mark { color: var(--text-3); margin-right: 2px; }
+.app-link:hover .link-mark, .memo-path:hover .link-mark { color: inherit; }

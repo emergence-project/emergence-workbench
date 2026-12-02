@@ -6,10 +6,9 @@
 .file-tab .file-image img { max-width: 100%; }
 .file-tab .file-cut { padding: 0 var(--sp-4) var(--sp-4); font-size: var(--fs-xs); }
 
-/* 기록 글 속 경로 링크: 무채색 코드 글자에 밑줄만, 옮김 · 지움은 옆에 옅게 */
-.memo-path { padding: 0; border: 0; background: none; cursor: pointer; color: inherit; font: inherit; text-align: left; }
-.memo-path .memo-code { text-decoration: underline; text-decoration-color: var(--text-3); text-underline-offset: 2px; }
-.memo-path:hover .memo-code, .memo-path:focus-visible .memo-code { border-color: var(--text-3); }
+/* 기록 글 속 경로 링크: 코드 글씨가 아니라 파일 기호(.link-mark) + 무채색 밑줄 글 (12/2 피드백 19:13), 옮김 · 지움은 옆에 옅게 */
+.memo-path { padding: 0; border: 0; background: none; cursor: pointer; color: var(--text-2); font: inherit; text-align: left; overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.memo-path:hover, .memo-path:focus-visible { color: var(--text); text-decoration-color: currentColor; }
 .memo-path-note { margin-left: var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 /* 코드 · 글 파일: 줄 번호와 문법 색 (CodeView.tsx, 파일 탭과 프로젝트 정보 › 파일) */
 .code-view { min-height: 100%; background: var(--code-bg); }

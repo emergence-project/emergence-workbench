@@ -12,7 +12,7 @@ import { askConfirm } from './askText'
 import { journalDeletePrompt, journalEntryActions } from './journalActions'
 import { isNoteTarget, journalTargetRoute, type NoteOf } from './journalTargets'
 import { shown, t } from './i18n'
-import { RepoPathContext } from './repoPaths'
+import { looksLikeRepoPath, RepoPathContext } from './repoPaths'
 import { textLinks } from './textLinks'
 import { AppLinkCode, AppLinkText, MdLink } from './AppLinkText'
 import { draftMap } from './unsent'
@@ -32,7 +32,8 @@ function InlineText({ parts }: { parts: Inline[] }) {
       case 'math': return <span key={i} className={p.display ? 'memo-math-block' : undefined} dangerouslySetInnerHTML={{ __html: katex.renderToString(p.tex, { throwOnError: false, displayMode: !!p.display }) }} />
       case 'bold': return <strong key={i}>{p.text}</strong>
       case 'code': return <AppLinkCode key={i} text={p.text} />
-      case 'link': return <MdLink key={i} to={p.href} name={p.text.replace(/`/g, '')}><InlineText parts={parseInline(p.text)} /></MdLink>
+      // 앱 안 링크 · 저장소 경로 링크의 이름은 코드 글씨로 그리지 않는다 (기호 + 밑줄 글로 코드와 가름, 12/2 피드백 19:13)
+      case 'link': { const name = p.text.replace(/`/g, ''); return <MdLink key={i} to={p.href} name={name}>{p.href.startsWith('#/') || looksLikeRepoPath(p.href) ? name : <InlineText parts={parseInline(p.text)} />}</MdLink> }
       default: return <span key={i}><LinkText text={p.text} /></span>
     }
   })}</>

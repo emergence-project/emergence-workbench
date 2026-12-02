@@ -123,6 +123,8 @@ export const Icon = {
    *  앱 안에서 가는 것은 대상 이름 `.a`, 앱 안에서 넓게 보는 것은 `widen` */
   external: <svg viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5L11 13" /><path d="M17.5 13.5v5a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5V8A1.5 1.5 0 0 1 6 6.5h5" /></svg>,
   /** 노트에서 이 자리로: 글 줄을 가리키는 화살표 (수정 검토의 바뀐 곳, 10/19) */
+  /** 글 속 앱 안 링크(#/…)의 갈 곳 표시 → (12/2, linkMark.tsx). 열기 · 이동 */
+  goto: <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>,
   gotoSpot: <svg viewBox="0 0 24 24"><path d="M3.5 12h9M9.5 8l4 4-4 4" /><path d="M16.5 6.5h4M16.5 12h4M16.5 17.5h4" /></svg>,
   /** AGENTS.md: 로봇 (에이전트가 읽는 규칙, 10/16) */
   bot: <svg viewBox="0 0 24 24"><path d="M12 8V4.5H8.5" /><rect x="4.5" y="8" width="15" height="11.5" rx="2" /><path d="M2.5 13.5h2M19.5 13.5h2M9.5 12.5v2M14.5 12.5v2" /></svg>,
