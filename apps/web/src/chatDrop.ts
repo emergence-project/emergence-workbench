@@ -17,11 +17,12 @@ export const DROP_ZONE = '.ac-chat, .ac-panel, .ac-start'
 export const hasFiles = (dt: { types?: ArrayLike<string> | null } | null | undefined): boolean =>
   !!dt?.types && Array.from(dt.types).includes('Files')
 
+const TYPE: Record<string, ImageIn['type'] | undefined> = { 'image/png': 'image/png', 'image/jpeg': 'image/jpeg', 'image/gif': 'image/gif', 'image/webp': 'image/webp' }
 // Finder에서 끌어 온 파일은 종류(type)가 비어 올 때가 있어 확장자로도 본다
-const EXT_TYPE: Record<string, ImageIn['type']> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }
+const EXT_TYPE: Record<string, ImageIn['type'] | undefined> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }
 /** 붙일 수 있는 그림의 종류 (png · jpeg · gif · webp), 아니면 없음 */
 export const imageType = (f: { type: string; name: string }): ImageIn['type'] | undefined =>
-  /^image\/(png|jpeg|gif|webp)$/.test(f.type) ? f.type as ImageIn['type'] : f.type ? undefined : EXT_TYPE[f.name.split('.').pop()?.toLowerCase() ?? '']
+  f.type ? TYPE[f.type] : EXT_TYPE[f.name.split('.').pop()?.toLowerCase() ?? '']
 
 /** 글을 고치는 칸(노트 편집기 등)은 파일 놓기를 스스로 처리하니 건드리지 않는다 */
 const editable = (t: EventTarget | null) => typeof Element !== 'undefined' && t instanceof Element && !!t.closest('[contenteditable="true"], .cm-editor')
@@ -31,10 +32,11 @@ const editable = (t: EventTarget | null) => typeof Element !== 'undefined' && t 
  * 놓을 자리(입력란 · 자료 · 논문 · 그림 등)가 먼저 받으면(preventDefault) 그대로 두고, 아무도 받지 않은 파일만
  * 「놓을 수 없음」(dropEffect none)으로 보이고 놓아도 아무 일이 없다
  */
+const isDrag = (e: Event): e is DragEvent => 'dataTransfer' in e
+
 export function guardFileDrops(target: EventTarget = window): () => void {
-  const stop = (e: Event) => {
-    const d = e as DragEvent
-    if (d.defaultPrevented || !hasFiles(d.dataTransfer) || editable(d.target)) return
+  const stop = (d: Event) => {
+    if (!isDrag(d) || d.defaultPrevented || !hasFiles(d.dataTransfer) || editable(d.target)) return
     d.preventDefault()
     if (d.type !== 'drop' && d.dataTransfer) d.dataTransfer.dropEffect = 'none'
   }
