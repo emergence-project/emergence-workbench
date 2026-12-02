@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import YAML from 'yaml'
-import type { Device, DeviceAccount } from '@rw/core/contract/devices'
+import type { Device, DeviceAccount, DeviceAccountRef } from '@rw/core/contract/devices'
 
 export type { DeviceRecord } from '@rw/core/contract/devices'
 import type { DeviceRecord } from '@rw/core/contract/devices'
@@ -20,6 +20,27 @@ export async function logoutDevice(): Promise<string[]> {
   const done: string[] = []
   for (const [k, fn] of logouts) { try { await fn(); done.push(k) } catch { /* 하나가 실패해도 나머지는 */ } }
   return done
+}
+/** 계정 하나 빼기 (12/2 「다른 기기 계정 빼기」): 다른 기기에서 건 것을 서버 알림의 답으로 받으면 부른다. 이 컴퓨터에 그 계정이 없으면 아무 일도 없다 */
+interface Remover { ids(): string[]; remove(id: string): void }
+const removers = new Map<DeviceAccountRef['kind'], Remover>()
+export function setDeviceRemove(kind: DeviceAccountRef['kind'], r: Remover): void { removers.set(kind, r) }
+/** 서버 알림의 답으로 받은 것: 하나가 실패해도 나머지는. 남은 계정은 서버가 다음 답에 다시 보낸다. 없는 계정은 건너뛴다 */
+export function removeDeviceAccounts(refs: DeviceAccountRef[]): void {
+  for (const r of refs) { try { const m = removers.get(r.kind); if (m?.ids().includes(r.id)) m.remove(r.id) } catch { /* 위 */ } }
+}
+/** 이 컴퓨터에서 바로 뺀다 (화면 · 서버 자신이 대상): 실패는 그대로 던지고, 없는 계정이면 false */
+export function removeDeviceAccountNow(r: DeviceAccountRef): boolean {
+  const m = removers.get(r.kind)
+  if (!m?.ids().includes(r.id)) return false
+  m.remove(r.id)
+  return true
+}
+/** 앱으로 더한 계정 전부 (로그인이 풀린 것도). 하나라도 읽지 못하면 undefined: 서버가 빼기가 끝났다고 잘못 보지 않게 */
+export function deviceAdded(): DeviceAccountRef[] | undefined {
+  const out: DeviceAccountRef[] = []
+  for (const [kind, m] of removers) { try { out.push(...m.ids().map((id) => ({ kind, id }))) } catch { return undefined } }
+  return out
 }
 const ORDER: DeviceAccount['kind'][] = ['github', 'claude', 'codex', 'google']
 export function deviceAccounts(): DeviceAccount[] {
@@ -85,8 +106,8 @@ function parseDevice(file: string, name?: string): DeviceRecord | null {
     const x = a && typeof a === 'object' ? Object.fromEntries(Object.entries(a)) : {}
     const kind = ORDER.find((k) => k === x.kind)
     if (!kind) return []
-    const n = str(x.name), p = str(x.plan)
-    return [{ kind, ...(n && { name: n }), ...(p && { plan: p }) }]
+    const n = str(x.name), p = str(x.plan), id = str(x.id)
+    return [{ kind, ...(n && { name: n }), ...(id && id.length <= 100 && { id }), ...(p && { plan: p }) }]
   })
   const l = str(o.label), ver = str(o.version), s = str(o.os)
   return { name: nm, ...(l && { label: l }), seen, ...(ver && { version: ver }), ...(s && { os: s }), accounts }

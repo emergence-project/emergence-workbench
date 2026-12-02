@@ -8,6 +8,8 @@ export const DeviceAccount = z.object({
   kind: z.enum(['github', 'claude', 'codex', 'google']),
   /** GitHub 로그인 이름, 또는 더한 Claude · Codex 계정의 이름 */
   name: z.string().optional(),
+  /** 앱으로 더한 Claude · Codex 계정의 번호 (12/2: 다른 기기에서 이 계정을 뺄 때 가리킨다). 기기 기본 로그인에는 없다. 이 칸을 모르는 옛 버전은 버린다 (knownOnly) */
+  id: z.string().max(100).optional(),
   plan: z.string().optional(),
   /**
    * Claude · Codex 계정의 5시간 · 이번 주 한도 (12/1 「기기별 계정을 모아 보는 한 쪽」): 서버에 1분마다 보내는 알림에만 싣고 개인 저장소의 device.yaml에는 적지 않는다.
@@ -32,6 +34,8 @@ export const DeviceRecord = z.object({
  * slots = 한 번에 맡는 수, busy = 지금 그 맥에서 도는 피드백 대화 수
  */
 export const DeviceHelper = z.object({ slots: z.number().int().min(1).max(3), busy: z.number().int().min(0).max(50) }).strict()
+/** 다른 기기에서 뺄 계정 하나 (12/2 「다른 기기 계정 빼기」): 앱으로 더한 Claude · Codex 계정만 */
+export const DeviceAccountRef = z.object({ kind: z.enum(['claude', 'codex']), id: z.string().min(1).max(100) }).strict()
 /** 새 버전을 받아 두고 다시 시작을 미루는 중 (11/29 0½단계): 기다리는 에이전트 대화 수와 언제부터 */
 export const DeviceWaiting = z.object({ chats: z.number().int().min(0).max(999), since: z.string().max(40) }).strict()
 /** 서버에 1분마다 보내는 알림: 기기 정보 + 피드백 돕기 (keys = 그 맥에서 도는 피드백 대화가 맡은 항목: 그 맥이 꺼지면 서버가 맡음을 푼다) */
@@ -40,6 +44,11 @@ export const DeviceBeat = DeviceRecord.extend({
   /** 함께 쓰는 상태의 계약 번호 (contract/sharedVersion.ts, 11/29). 이 칸이 없는 알림은 그 전 버전의 앱이다 */
   contract: z.number().int().min(1).max(9999).optional(),
   waiting: DeviceWaiting.optional(),
+  /**
+   * 앱으로 더한 Claude · Codex 계정 전부 (로그인이 풀린 것도, 12/2 검토): 서버가 걸어 둔 계정 빼기가 끝났는지 이것으로 본다.
+   * accounts에는 로그인한 계정만 있어, 로그인이 풀린 계정을 빠진 것으로 잘못 보지 않게. 이 칸이 없는 알림(옛 버전 · 읽지 못함)으로는 끝났다고 보지 않는다
+   */
+  added: z.array(DeviceAccountRef).max(60).optional(),
 }).strict()
 /** 앱 버전을 읽는 말로 (서버 deviceBuild.ts): 마지막 업데이트 번호 · 시각, 이 컴퓨터보다 몇 개 뒤 · 앞 */
 export const DeviceBuild = z.object({ pr: z.number().int().optional(), at: z.string().max(40), behind: z.number().int(), ahead: z.number().int() }).strict()
@@ -67,6 +76,8 @@ export const Device = DeviceRecord.extend({
    * sent = 알림의 답으로 한 번 전했다 (다시 전하지 않는다. 그 컴퓨터의 다음 알림 때 이 표시도 사라진다)
    */
   update: z.enum(['pending', 'sent']).optional(),
+  /** 걸어 두었고 그 컴퓨터에서 아직 빠지지 않은 계정 (12/2). 그 컴퓨터가 다음에 알릴 때 받아 뺀다 */
+  removing: z.array(DeviceAccountRef).max(30).optional(),
 }).strict()
 /** 서버 (11/20 2단계): 개인 저장소의 _settings/server.yaml에 적힌 컴퓨터. 다른 컴퓨터는 Tailscale 주소로 1분마다 알린다 */
 export const DeviceServer = z.object({
@@ -93,13 +104,18 @@ export const DeviceBeatReply = z.object({
   devices: z.array(Device), logout: z.boolean(), feedback: z.array(z.string()).optional(), drop: z.array(z.string()).optional(),
   /** 「지금 업데이트」(11/29): 받은 컴퓨터는 새 버전을 받아 대화를 기다리지 않고 다시 시작한다. 한 번만 실어 보낸다. 이 칸을 모르는 옛 버전은 버린다 */
   update: z.boolean().optional(),
+  /** 이 컴퓨터에서 뺄 계정 (12/2): 받은 컴퓨터가 그 계정을 로그아웃하고 로그인 폴더를 지운다. 빠진 것을 서버가 볼 때까지 다시 보낸다. 이 칸을 모르는 옛 버전은 버린다 */
+  remove: z.array(DeviceAccountRef).max(30).optional(),
   /** 서버의 계약 번호: 이 컴퓨터와 다르면 이 컴퓨터는 서버의 상태를 읽기만 한다 */
   contract: z.number().int().optional(),
 }).strict()
 export const DeviceLogoutBody = z.object({ name: z.string().min(1).max(100) }).strict()
+/** 다른 기기의 계정 빼기를 서버에 전한다 (서버가 아닌 맥 → 서버) */
+export const DeviceRemoveBody = z.object({ name: z.string().min(1).max(100), kind: z.enum(['claude', 'codex']), id: z.string().min(1).max(100) }).strict()
 export const DeviceOk = z.object({ ok: z.literal(true) }).strict()
 
 export type DeviceAccount = z.infer<typeof DeviceAccount>
+export type DeviceAccountRef = z.infer<typeof DeviceAccountRef>
 export type Device = z.infer<typeof Device>
 export type DeviceBuild = z.infer<typeof DeviceBuild>
 export type Devices = z.infer<typeof Devices>

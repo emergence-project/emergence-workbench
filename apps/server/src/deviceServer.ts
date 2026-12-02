@@ -9,6 +9,8 @@ import * as C from '@rw/core/contract/devices'
 import type { Device, DeviceBeat, DeviceBeatReply } from '@rw/core/contract/devices'
 import { knownOnly } from './contract.js'
 import { writeAtomic } from './fsutil.js'
+import { t } from './i18n.js'
+import { WorkbenchError } from './workbench.js'
 
 export interface ServerConfig { machine: string; label?: string; url: string; secret: string; at: string }
 export const SERVER_FILE = '_settings/server.yaml'
@@ -66,6 +68,24 @@ function readLogouts(file: string | undefined): Map<string, HeldLogout> {
   for (const [name, h] of Object.entries(v)) if (isRecord(h) && typeof h.at === 'string') out.set(name, { at: h.at, ...(h.sent === true && { sent: true }) })
   return out
 }
+/** 걸어 둔 계정 빼기를 두는 파일 (12/2): { 컴퓨터: [{ kind, id, at, sent? }] } */
+export const REMOVALS_FILE = 'device-removals.json'
+interface HeldRemove { kind: 'claude' | 'codex'; id: string; at: string; sent?: boolean }
+function readRemovals(file: string | undefined): Map<string, HeldRemove[]> {
+  const out = new Map<string, HeldRemove[]>()
+  if (!file) return out
+  let v: unknown
+  try { v = JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return out }
+  if (!isRecord(v)) return out
+  for (const [name, list] of Object.entries(v)) {
+    const ok = (Array.isArray(list) ? list : []).flatMap((h: unknown): HeldRemove[] => {
+      const r = isRecord(h) ? C.DeviceAccountRef.safeParse({ kind: h.kind, id: h.id }) : null
+      return r?.success && isRecord(h) && typeof h.at === 'string' ? [{ ...r.data, at: h.at, ...(h.sent === true && { sent: true }) }] : []
+    })
+    if (ok.length) out.set(name, ok)
+  }
+  return out
+}
 /** 로그아웃이 빼는 계정(GitHub · 구글 · 더한 Claude · Codex 계정 = 이름이 붙은 것)이 하나도 없는가. 기본 Claude Code · Codex 로그인은 남는다 */
 const signedOut = (accounts: DeviceBeat['accounts']): boolean => accounts.every((a) => a.kind !== 'github' && a.kind !== 'google' && !a.name)
 
@@ -79,6 +99,7 @@ const signedOut = (accounts: DeviceBeat['accounts']): boolean => accounts.every(
 export class DeviceHub {
   private beats = new Map<string, { rec: Device; at: number }>()
   private logouts: Map<string, HeldLogout>
+  private removals: Map<string, HeldRemove[]>
   private updates = new Map<string, HeldUpdate>()
   private helpers = new Map<string, Helper>()
   /** 서버가 맡음을 푼 항목: 그 맥이 다시 알리면 멈추라고 보낸다 */
@@ -87,13 +108,18 @@ export class DeviceHub {
   private orphans = new Map<string, string[]>()
   /** 답으로 보냈지만 다음 알림에 돌고 있지 않던 항목 (unstarted가 한 번 돌려준다) */
   private idle: string[] = []
-  constructor(private readonly file?: string) { this.logouts = readLogouts(file) }
+  constructor(private readonly file?: string, private readonly removalsFile?: string) { this.logouts = readLogouts(file); this.removals = readRemovals(removalsFile) }
+  private saveRemovals(): void {
+    if (!this.removalsFile) return
+    try { writeAtomic(this.removalsFile, `${JSON.stringify(Object.fromEntries(this.removals), null, 2)}\n`) } catch { /* 로그아웃과 같다: 켜져 있는 동안은 메모리의 것으로 전한다 */ }
+  }
   private saveLogouts(): void {
     if (!this.file) return
     try { writeAtomic(this.file, `${JSON.stringify(Object.fromEntries(this.logouts), null, 2)}\n`) } catch { /* 쓰지 못해도 켜져 있는 동안은 메모리의 것으로 전한다 */ }
   }
-  beat(beat: DeviceBeat, now = Date.now()): { logout: boolean; feedback: string[]; drop: string[]; update: boolean } {
-    const { helper, ...rec } = beat
+  beat(beat: DeviceBeat, now = Date.now()): { logout: boolean; feedback: string[]; drop: string[]; update: boolean; remove: C.DeviceAccountRef[] } {
+    // added는 빼기가 끝났는지 볼 때만 쓰고 기기 줄에는 싣지 않는다
+    const { helper, added: _added, ...rec } = beat
     const was = this.helpers.get(rec.name)
     let feedback: string[] = []
     if (helper) {
@@ -118,8 +144,35 @@ export class DeviceHub {
     const logout = !!held && !done
     const drop = [...(this.drops.get(rec.name) ?? [])]
     this.drops.delete(rec.name)
-    return { logout, feedback, drop, update: this.updateFor(rec.name, now) }
+    return { logout, feedback, drop, update: this.updateFor(rec.name, now), remove: this.removeFor(rec.name, beat.added) }
   }
+  /**
+   * 이 알림의 답에 실을 계정 빼기 (12/2). 로그아웃과 같은 방식: 한 번 보낸 뒤의 알림에 그 계정이 없으면 전해진 것이라 지우고, 그대로면 다시 보낸다 (빼기는 여러 번 받아도 같다).
+   * 계정은 kind와 id로 가리고, 빠졌는지는 그 기기가 알린 「더한 계정 전부」(added)로 본다: 로그인한 계정만 실리는 accounts로 보면 로그인이 풀린 계정을 빠진 것으로 잘못 본다 (12/2 검토).
+   * added가 없는 알림(옛 버전 · 읽지 못함)으로는 끝났다고 보지 않고 다시 보낸다. 화면은 id를 알린 계정(이 기능을 아는 버전)에만 빼기를 보인다
+   */
+  private removeFor(name: string, added: C.DeviceAccountRef[] | undefined): C.DeviceAccountRef[] {
+    const held = this.removals.get(name)
+    if (!held) return []
+    const there = (r: HeldRemove) => !added || added.some((a) => a.kind === r.kind && a.id === r.id)
+    const left = held.filter((r) => !r.sent || there(r))
+    const changed = left.length !== held.length || left.some((r) => !r.sent)
+    for (const r of left) r.sent = true
+    if (left.length) this.removals.set(name, left)
+    else this.removals.delete(name)
+    if (changed) this.saveRemovals()
+    return left.map(({ kind, id }) => ({ kind, id }))
+  }
+  /** 다른 컴퓨터의 계정 하나를 빼도록 걸어 둔다: 그 컴퓨터가 다음에 알릴 때 답으로 받아 뺀다 (꺼져 있으면 켜진 뒤). 같은 계정을 두 번 걸어도 하나 */
+  requestRemove(name: string, ref: C.DeviceAccountRef, now = Date.now()): void {
+    const held = (this.removals.get(name) ?? []).filter((r) => !(r.kind === ref.kind && r.id === ref.id))
+    // 답의 remove는 30개까지 (계약): 넘게 걸면 그 기기가 답 전체를 읽지 못한다
+    if (held.length >= 30) throw new WorkbenchError(409, t('그 기기에 걸어 둔 계정 빼기가 너무 많습니다. 그 기기가 알릴 때까지 기다려 주세요', 'Too many account removals are queued for that device. Wait until it checks in'))
+    this.removals.set(name, [...held, { ...ref, at: new Date(now).toISOString() }])
+    this.saveRemovals()
+  }
+  /** 걸어 두었고 아직 빠지지 않은 계정 (기기 줄의 「빼는 중」) */
+  removing(name: string): C.DeviceAccountRef[] { return (this.removals.get(name) ?? []).map(({ kind, id }) => ({ kind, id })) }
   /** 이 알림의 답에 「지금 업데이트」를 실을까: 걸어 둔 것을 한 번만 싣고, 전한 뒤의 다음 알림에서 표시를 지운다 */
   private updateFor(name: string, now: number): boolean {
     const u = this.updates.get(name)
@@ -147,7 +200,7 @@ export class DeviceHub {
   }
   /** 서버가 본 기기들 (켜짐: 3분 안에 알림) */
   live(now = Date.now()): Device[] {
-    return [...this.beats.values()].map(({ rec, at }) => ({ ...rec, this: false, online: now - at < LIVE_MS, live: true, ...(this.logouts.has(rec.name) && { logout: true }), ...((u) => u && { update: u })(this.updating(rec.name, now)) }))
+    return [...this.beats.values()].map(({ rec, at }) => ({ ...rec, this: false, online: now - at < LIVE_MS, live: true, ...(this.logouts.has(rec.name) && { logout: true }), ...((r) => r.length && { removing: r })(this.removing(rec.name)), ...((u) => u && { update: u })(this.updating(rec.name, now)) }))
   }
   /** 자리가 남은 돕는 맥 (켜져 있고 가장 많이 남은 것). 없으면 undefined */
   free(now = Date.now()): string | undefined {
@@ -197,18 +250,18 @@ export function replyFromServer(reply: unknown): DeviceBeatReply {
 }
 
 /** 기기 관리와 피드백 돕기가 함께 쓰는 하나 */
-export const hubOf = (ctx: { deviceHub?: DeviceHub; opts: { configDir: string } }): DeviceHub => (ctx.deviceHub ??= new DeviceHub(path.join(ctx.opts.configDir, LOGOUTS_FILE)))
+export const hubOf = (ctx: { deviceHub?: DeviceHub; opts: { configDir: string } }): DeviceHub => (ctx.deviceHub ??= new DeviceHub(path.join(ctx.opts.configDir, LOGOUTS_FILE), path.join(ctx.opts.configDir, REMOVALS_FILE)))
 
 /**
  * 기기 목록을 합친다: 이 컴퓨터 + (서버가 본 기기 | 개인 저장소의 마지막 값). 서버가 본 것이 앞선다.
  * 이 컴퓨터는 맨 위, 나머지는 켜진 것 · 최근 것부터
  */
-export function mergeDevices(me: Device, seen: Device[], repo: Device[], server: string | null, pending: (name: string) => boolean = () => false): Device[] {
+export function mergeDevices(me: Device, seen: Device[], repo: Device[], server: string | null, pending: (name: string) => boolean = () => false, removing: (name: string) => C.DeviceAccountRef[] = () => []): Device[] {
   const by = new Map<string, Device>()
   for (const d of repo) by.set(d.name, d)
   for (const d of seen) if (d.name !== me.name) by.set(d.name, { ...d, this: false })
   const rest = [...by.values()].filter((d) => d.name !== me.name)
-    .map((d) => ({ ...d, ...(d.name === server && { server: true }), ...(pending(d.name) && { logout: true }) }))
+    .map((d) => ({ ...d, ...(d.name === server && { server: true }), ...(pending(d.name) && { logout: true }), ...((r) => r.length && { removing: r })(removing(d.name)) }))
     .sort((a, b) => Number(b.online) - Number(a.online) || Date.parse(b.seen) - Date.parse(a.seen))
   return [{ ...me, ...(me.name === server && { server: true }) }, ...rest]
 }
@@ -220,6 +273,11 @@ export function markLogout(devices: Device[], name: string, on: boolean): Device
     const { logout: _was, ...rest } = d
     return on ? { ...rest, logout: true } : rest
   })
+}
+
+/** 서버가 아닌 컴퓨터에서 계정 빼기를 건 뒤: 서버에서 받아 둔 목록에 바로 적는다 (markLogout과 같은 까닭) */
+export function markRemove(devices: Device[], name: string, ref: C.DeviceAccountRef): Device[] {
+  return devices.map((d) => (d.name === name ? { ...d, removing: [...(d.removing ?? []).filter((r) => !(r.kind === ref.kind && r.id === ref.id)), ref] } : d))
 }
 
 /** 서버가 아닌 컴퓨터에서 「지금 업데이트」를 건 뒤: 서버에서 받아 둔 목록에 바로 적는다 (markLogout과 같은 까닭). 서버 자신이 대상이면 서버가 바로 하므로 sent */

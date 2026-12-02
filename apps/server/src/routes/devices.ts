@@ -6,8 +6,8 @@ import * as C from '@rw/core/contract/devices'
 import { SHARED_CONTRACT, contractOf } from '@rw/core/contract/sharedVersion'
 import { knownOnly, parseBody, replies } from '../contract.js'
 import { machineName } from '../backup.js'
-import { logoutDevice, otherDevices, setDeviceAccounts, setDeviceLogout, thisDevice } from '../devices.js'
-import { BEAT_MS, DEVICE_KEY_HEADER, beatFromOther, deviceKeyOk, hubOf, markLogout, markUpdate, mergeDevices, readServerConfig, replyFromServer, writeServerConfig, type ServerConfig } from '../deviceServer.js'
+import { deviceAdded, logoutDevice, otherDevices, removeDeviceAccountNow, removeDeviceAccounts, setDeviceAccounts, setDeviceLogout, thisDevice } from '../devices.js'
+import { BEAT_MS, DEVICE_KEY_HEADER, beatFromOther, deviceKeyOk, hubOf, markLogout, markRemove, markUpdate, mergeDevices, readServerConfig, replyFromServer, writeServerConfig, type ServerConfig } from '../deviceServer.js'
 import { deviceBuild } from '../deviceBuild.js'
 import { t } from '../i18n.js'
 import type { PhoneStatus } from '@rw/core/contract/phone'
@@ -32,9 +32,9 @@ function sampleDevices(now: Date): C.Device[] {
   const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString()
   const gh = { kind: 'github' as const, name: 'researcher' }
   return [
-    { name: 'studio', label: 'Mac Studio', this: true, online: true, seen: ago(0), version: '1a19a27', contract: SHARED_CONTRACT, build: { pr: 622, at: '2026-11-21T07:58:00+09:00', behind: 0, ahead: 0 }, os: 'macOS 26.1', accounts: [gh, { kind: 'claude', plan: 'Max' }, { kind: 'claude', name: '답변용', plan: 'Pro' }, { kind: 'codex', plan: 'Plus' }, { kind: 'google' }] },
+    { name: 'studio', label: 'Mac Studio', this: true, online: true, seen: ago(0), version: '1a19a27', contract: SHARED_CONTRACT, build: { pr: 622, at: '2026-11-21T07:58:00+09:00', behind: 0, ahead: 0 }, os: 'macOS 26.1', accounts: [gh, { kind: 'claude', plan: 'Max' }, { kind: 'claude', name: '답변용', id: 'answer', plan: 'Pro' }, { kind: 'codex', plan: 'Plus' }, { kind: 'google' }] },
     // 새 버전을 받아 두고 일하는 대화 둘을 기다리는 맥북: 「대화 2개를 기다리는 중」과 「지금 업데이트」가 보인다 (11/29)
-    { name: 'laptop', label: 'MacBook Pro', this: false, online: true, live: true, seen: ago(1), version: 'b7e04c2', contract: SHARED_CONTRACT, waiting: { chats: 2, since: ago(12) }, build: { pr: 619, at: '2026-11-21T07:20:00+09:00', behind: 3, ahead: 0 }, os: 'macOS 26.1', accounts: [gh, { kind: 'claude', plan: 'Pro', limits: { five: { used: 18 }, week: { used: 47 }, at: ago(5) } }], helper: { slots: 1, busy: 1 } },
+    { name: 'laptop', label: 'MacBook Pro', this: false, online: true, live: true, seen: ago(1), version: 'b7e04c2', contract: SHARED_CONTRACT, waiting: { chats: 2, since: ago(12) }, build: { pr: 619, at: '2026-11-21T07:20:00+09:00', behind: 3, ahead: 0 }, os: 'macOS 26.1', accounts: [gh, { kind: 'claude', plan: 'Pro', limits: { five: { used: 18 }, week: { used: 47 }, at: ago(5) } }, { kind: 'claude', name: '연구실', id: 'lab', plan: 'Pro', limits: { five: { used: 41 }, at: ago(5) } }], helper: { slots: 1, busy: 1 } },
     { name: 'mini', label: 'Mac mini', this: false, online: false, seen: ago(60 * 19), version: 'dc65a0e', build: { pr: 610, at: '2026-11-21T06:45:00+09:00', behind: 12, ahead: 0 }, os: 'macOS 15.6', accounts: [gh, { kind: 'claude', plan: 'Max' }, { kind: 'codex', plan: 'Plus' }] },
   ]
 }
@@ -51,6 +51,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   let sampleServer: string | null = 'studio'
   const samplePending = new Set<string>()
   const sampleUpdating = new Set<string>()
+  const sampleRemoving = new Map<string, C.DeviceAccountRef[]>()
 
   const dirs = () => [opts.backup?.dir, opts.personalDir]
   const config = (): ServerConfig | null => readServerConfig(dirs())
@@ -60,7 +61,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   const view = async (): Promise<C.Devices> => {
     const now = new Date()
     if (opts.sandbox) {
-      const devices = sampleDevices(now).map((d) => ({ ...d, ...(d.name === sampleServer && { server: true }), ...(samplePending.has(d.name) && { logout: true }), ...(sampleUpdating.has(d.name) && { update: 'pending' as const }) }))
+      const devices = sampleDevices(now).map((d) => ({ ...d, ...(d.name === sampleServer && { server: true }), ...(samplePending.has(d.name) && { logout: true }), ...(sampleUpdating.has(d.name) && { update: 'pending' as const }), ...(sampleRemoving.has(d.name) && { removing: sampleRemoving.get(d.name) }) }))
       const label = devices.find((d) => d.name === sampleServer)?.label
       return { shared: true, devices, server: sampleServer ? { machine: sampleServer, ...(label && { label }), this: sampleServer === 'studio' } : null }
     }
@@ -71,7 +72,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     const amServer = cfg?.machine === me
     const seen = amServer ? hub.live(now.getTime()) : (reach?.devices ?? [])
     const waiting = waitingNow()
-    const devices = mergeDevices({ ...deviceForBackup(ctx), this: true, online: true, contract: SHARED_CONTRACT, ...(waiting && { waiting }) }, seen, repo, cfg?.machine ?? null, (n) => amServer && hub.pending(n))
+    const devices = mergeDevices({ ...deviceForBackup(ctx), this: true, online: true, contract: SHARED_CONTRACT, ...(waiting && { waiting }) }, seen, repo, cfg?.machine ?? null, (n) => amServer && hub.pending(n), (n) => (amServer ? hub.removing(n) : []))
     const server: C.DeviceServer | null = cfg
       ? { machine: cfg.machine, ...(cfg.label && { label: cfg.label }), this: amServer, ...(!amServer && reach && (reach.error ? { error: reach.error } : { reached: reach.at })) }
       : null
@@ -155,6 +156,27 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     else { await callServer(cfg, '/api/devices/remote-logout', { name }); if (reach) reach = { ...reach, devices: markLogout(reach.devices, name, true) } }
     return view()
   })
+  /**
+   * 다른 기기의 계정 하나 빼기 (12/2 「다른 기기 계정 빼기」): 이 컴퓨터면 바로, 다른 컴퓨터면 서버에 걸어 두고 그 컴퓨터가 다음에 알릴 때 받아 뺀다 (로그아웃과 같은 길).
+   * 앱으로 더한 Claude · Codex 계정만 (기기 기본 로그인은 그 기기의 터미널에서). 에이전트는 부르지 못한다
+   */
+  app.delete<{ Params: { name: string; kind: string; id: string } }>('/api/devices/:name/accounts/:kind/:id', replies(C.Devices), async (req): Promise<C.Devices> => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('다른 기기의 계정은 사용자가 설정 화면에서 뺍니다. 에이전트 도구로는 빼지 못합니다', 'Accounts on other devices are removed by the user in Settings. An agent tool cannot remove them'))
+    const got = C.DeviceAccountRef.safeParse({ kind: req.params.kind, id: req.params.id })
+    if (!got.success) throw new WorkbenchError(400, t('뺄 수 있는 계정은 앱으로 더한 Claude · Codex 계정입니다', 'Only Claude and Codex accounts added in the app can be removed'))
+    const ref = got.data, name = req.params.name
+    if (opts.sandbox) { if (name !== 'studio') sampleRemoving.set(name, [...(sampleRemoving.get(name) ?? []).filter((r) => !(r.kind === ref.kind && r.id === ref.id)), ref]); return view() }
+    const me = machineName()
+    if (name === me) { removeNow(ref); return view() }
+    const cfg = config()
+    if (!cfg) throw new WorkbenchError(409, t('서버로 정한 컴퓨터가 없습니다. 먼저 한 컴퓨터를 서버로 정해 주세요', 'No computer is set as the server yet'))
+    if (cfg.machine === me) hub.requestRemove(name, ref)
+    else {
+      await callServer(cfg, '/api/devices/remote-remove', { name, ...ref }, t('서버 컴퓨터의 앱이 옛 버전이라 계정 빼기를 전하지 못했습니다. 서버 컴퓨터의 앱을 업데이트한 뒤 다시 눌러 주세요', 'The app on the server computer is too old to pass this on. Update the app there, then try again'))
+      if (reach) reach = { ...reach, devices: markRemove(reach.devices, name, ref) }
+    }
+    return view()
+  })
   /** 걸어 둔 로그아웃 취소 (11/26): 그 컴퓨터가 아직 받지 않았으면 없던 일이 된다. 걸려 있지 않아도 오류가 아니다 (두 창에서 함께 누름) */
   app.delete<{ Params: { name: string } }>('/api/devices/:name/logout', replies(C.Devices), async (req): Promise<C.Devices> => {
     const name = req.params.name
@@ -166,6 +188,11 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     return view()
   })
 
+  /** 이 컴퓨터의 계정을 바로 뺀다: 실패는 그대로 알리고 (성공으로 보이지 않게, 12/2 검토), 없는 계정은 404 */
+  const removeNow = (ref: C.DeviceAccountRef) => {
+    if (!removeDeviceAccountNow(ref)) throw new WorkbenchError(404, t('그 기기에 그 계정이 없습니다. 이미 빠졌을 수 있습니다', 'That account is not on that device. It may already be removed'))
+  }
+
   // ── 서버 쪽: 다른 컴퓨터가 열쇠를 붙여 부르는 곳 ──
   const checkKey = (req: FastifyRequest): void => {
     const cfg = config()
@@ -176,11 +203,11 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   app.post('/api/devices/beat', replies(C.DeviceBeatReply), async (req): Promise<C.DeviceBeatReply> => {
     checkKey(req)
     const rec = parseBody(C.DeviceBeat, beatFromOther(req.body))
-    const { logout, feedback, drop, update } = hub.beat(rec)
+    const { logout, feedback, drop, update, remove } = hub.beat(rec)
     const waiting = waitingNow()
     const me = { ...deviceForBackup(ctx), this: false, online: true, live: true, server: true, contract: SHARED_CONTRACT, ...(waiting && { waiting }) }
     // 서버 자신은 맨 앞의 지금 값 하나만: 「이 기기를 서버로」 때 한 번 넣은 낡은 줄이 뒤에 또 실리면 받는 쪽이 그것으로 덮어 서버가 꺼진 것으로 보인다
-    return { devices: [me, ...hub.live().filter((d) => d.name !== rec.name && d.name !== me.name)], logout, ...(feedback.length && { feedback }), ...(drop.length && { drop }), ...(update && { update }), contract: SHARED_CONTRACT }
+    return { devices: [me, ...hub.live().filter((d) => d.name !== rec.name && d.name !== me.name)], logout, ...(feedback.length && { feedback }), ...(drop.length && { drop }), ...(update && { update }), ...(remove.length && { remove }), contract: SHARED_CONTRACT }
   })
   // 「지금 업데이트」도 따로 둔다 (로그아웃 취소와 같은 까닭). 서버 자신이 대상이면 답을 보낸 뒤 바로 한다
   app.post('/api/devices/remote-update', replies(C.DeviceOk), async (req): Promise<C.DeviceOk> => {
@@ -195,6 +222,14 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     const { name } = parseBody(C.DeviceLogoutBody, knownOnly(C.DeviceLogoutBody, req.body))
     if (name === machineName()) await logoutDevice()
     else hub.requestLogout(name)
+    return { ok: true }
+  })
+  // 계정 빼기 (12/2): 서버 자신이 대상이면 바로 뺀다
+  app.post('/api/devices/remote-remove', replies(C.DeviceOk), async (req): Promise<C.DeviceOk> => {
+    checkKey(req)
+    const { name, ...ref } = parseBody(C.DeviceRemoveBody, knownOnly(C.DeviceRemoveBody, req.body))
+    if (name === machineName()) removeNow(ref)
+    else hub.requestRemove(name, ref)
     return { ok: true }
   })
   // 취소는 따로 둔다: 같은 주소에 칸을 더하면 옛 버전의 서버가 그 칸을 버리고 로그아웃을 건다
@@ -229,7 +264,8 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
           // 피드백 돕기 (11/23 안 A): 켜 두었으면 자리 · 도는 수를 함께 알리고, 서버가 맡긴 피드백을 답으로 받아 이 맥에서 시작한다
           const helper = ctx.feedbackHelp?.info()
           const waiting = waitingNow()
-          const res = replyFromServer(await callServer(cfg, '/api/devices/beat', { ...deviceForBackup(ctx), ...(helper && { helper }), contract: SHARED_CONTRACT, ...(waiting && { waiting }) }))
+          const added = deviceAdded()
+          const res = replyFromServer(await callServer(cfg, '/api/devices/beat', { ...deviceForBackup(ctx), ...(helper && { helper }), contract: SHARED_CONTRACT, ...(waiting && { waiting }), ...(added && { added }) }))
           reach = { at: new Date().toISOString(), devices: res.devices }
           // 서버의 계약 번호 (없으면 번호가 생기기 전의 앱 = 1): 다르면 이 컴퓨터는 서버의 상태를 읽기만 한다 (routes/chatPlace.ts)
           ctx.serverContract = contractOf(res.contract)
@@ -237,6 +273,8 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
           if (res.drop?.length) ctx.feedbackHelp?.drop(res.drop)
           if (res.feedback?.length) void ctx.feedbackHelp?.start(res.feedback).catch((e) => log.fail(e))
           if (res.logout) await logoutDevice()
+          // 다른 기기에서 뺀 이 컴퓨터의 계정 (12/2): 뺀 뒤의 다음 알림에 그 계정이 없으면 서버가 표시를 지운다
+          if (res.remove?.length) removeDeviceAccounts(res.remove)
           // 서버에서 누른 「지금 업데이트」: 이 알림을 다 처리한 뒤에 (다시 시작하면 여기서 끊긴다)
           if (res.update) runUpdate()
         } catch (e) {
