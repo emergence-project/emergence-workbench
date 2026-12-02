@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import YAML from 'yaml'
-import { git as gitAt, gitRun, GIT_TIMEOUT } from './git.js'
+import { execFile } from 'node:child_process'
+import { appGithubToken, git as gitAt, gitRun, GIT_TIMEOUT } from './git.js'
 import { withRepoLock } from './repoLock.js'
 import { feedbackMergeFor } from './feedbackMerge.js'
 import { t } from './i18n.js'
@@ -126,33 +127,120 @@ export function githubRepoOf(url: string): string | null {
   return m ? `${m[1]}/${m[2]}` : null
 }
 
-type GithubFetch = (url: string) => Promise<Response>
-let githubFetch: GithubFetch = (url) => fetch(url, { headers: { 'user-agent': 'Emergence Workbench', accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(10_000) })
+/** GitHub API를 부른다. token이 있으면 그 사용자로 (비공개 저장소도 읽힌다) */
+type GithubFetch = (url: string, token?: string | null) => Promise<Response>
+let githubFetch: GithubFetch = (url, token) => fetch(url, {
+  headers: { 'user-agent': 'Emergence Workbench', accept: 'application/vnd.github+json', ...(token && { authorization: `Bearer ${token}` }) },
+  signal: AbortSignal.timeout(10_000),
+})
 /** 테스트가 바깥 연결 대신 쓴다 */
 export function useGithubFetch(f: GithubFetch): void { githubFetch = f; publicCache.clear() }
-const publicCache = new Map<string, { at: number; open: boolean }>()
 
 /**
- * 개인 저장소에 올리기 전에 그 저장소가 공개가 아닌지 본다 (보안 검토 L4, 10/19).
- * 로그인 없이 GitHub API로 읽히면 공개 저장소다: 피드백 · 앱 설정 · workbench 백업이 공개로 나가지 않게 올리지 않는다.
- * 404(비공개거나 없음) · 네트워크 실패 · GitHub가 아닌 주소는 막지 않는다(올리기 자체가 알아서 실패한다). 한 시간 기억한다.
+ * 공개 여부를 물을 때 쓰는 이 사용자의 GitHub 열쇠: 앱 안 GitHub 로그인(git.ts), 없으면 `gh auth token`. 없으면 null(로그인 없이 묻는다).
+ * 열쇠는 api.github.com에만 보내고 기억하지 않는다(gh 것은 10분)
  */
-export async function assertPrivateRemote(dir: string): Promise<void> {
-  const origin = await originOf(dir)
-  const repo = origin && githubRepoOf(origin)
-  if (repo && await isPublicOnGitHub(repo)) throw new PersonalRepoPublicError(repo)
+type TokenSource = () => Promise<string | null>
+let ghToken: { at: number; value: string | null } | null = null
+const defaultToken: TokenSource = async () => {
+  const app = appGithubToken()
+  if (app) return app
+  if (ghToken && Date.now() - ghToken.at < 10 * 60_000) return ghToken.value
+  const value = await new Promise<string | null>((resolve) => {
+    execFile('gh', ['auth', 'token', '--hostname', 'github.com'], { timeout: 5_000, env: { ...process.env, GH_PROMPT_DISABLED: '1' }, windowsHide: true },
+      (e, out) => resolve(e ? null : (String(out).trim() || null)))
+  })
+  ghToken = { at: Date.now(), value }
+  return value
+}
+let githubToken: TokenSource = defaultToken
+/** 테스트가 이 컴퓨터의 gh 로그인 대신 쓴다 */
+export function useGithubToken(f: TokenSource | null): void { githubToken = f ?? defaultToken; ghToken = null; publicCache.clear() }
+
+/** 공개 여부: hidden = 로그인 없이는 읽히지 않음(비공개), open = 공개, unknown = 확인하지 못함(까닭) */
+export type Visibility = { kind: 'hidden' } | { kind: 'open' } | { kind: 'unknown'; why: string }
+const publicCache = new Map<string, { until: number; v: Visibility }>()
+
+/**
+ * owner/name이 GitHub에서 공개인지 (보안 검토 L4 10/19, 12/2 닫힌 쪽으로).
+ * 1) 이 사용자의 열쇠가 있으면 그것으로 읽어 private 칸을 본다(비공개 저장소가 비공개로 읽힌다).
+ * 2) 열쇠가 없거나 그 열쇠로 읽지 못하면 로그인 없이 읽는다: 읽히면 공개, 404면 로그인 없이는 보이지 않으니 공개가 아니다.
+ * 3) 그 밖(네트워크 실패 · 횟수 제한 403/429 · 5xx · 모르는 답)은 확인하지 못한 것(unknown)이고, 올리는 쪽은 올리지 않는다.
+ * 확인한 답은 기억한다(열쇠로 본 비공개 · 공개 한 시간, 로그인 없이 본 404는 10분). 확인하지 못한 것은 기억하지 않는다.
+ */
+export async function githubVisibility(repo: string): Promise<Visibility> {
+  const cached = publicCache.get(repo)
+  if (cached && Date.now() < cached.until) return cached.v
+  const keep = (v: Visibility, ms: number): Visibility => { publicCache.set(repo, { until: Date.now() + ms, v }); return v }
+  const url = `https://api.github.com/repos/${repo}`
+  const privateOf = async (res: Response) => { try { const b: unknown = await res.json(); return b && typeof b === 'object' && 'private' in b && typeof b.private === 'boolean' ? b.private : null } catch { return null } }
+  const token = await githubToken().catch(() => null)
+  if (token) {
+    try {
+      const res = await githubFetch(url, token)
+      if (res.ok) {
+        const p = await privateOf(res)
+        if (p !== null) return keep(p ? { kind: 'hidden' } : { kind: 'open' }, 60 * 60_000)
+      }
+    } catch { /* 로그인 없이 다시 본다 */ }
+  }
+  let res: Response
+  try { res = await githubFetch(url, null) } catch (e) {
+    return { kind: 'unknown', why: t(`GitHub에 닿지 못했습니다 (${e instanceof Error ? e.message : String(e)})`, `could not reach GitHub (${e instanceof Error ? e.message : String(e)})`) }
+  }
+  if (res.ok) {
+    const p = await privateOf(res)
+    if (p === false) return keep({ kind: 'open' }, 60 * 60_000)
+    if (p === true) return keep({ kind: 'hidden' }, 60 * 60_000)
+    return { kind: 'unknown', why: t('GitHub의 답을 읽지 못했습니다', 'could not read the answer from GitHub') }
+  }
+  if (res.status === 404) return keep({ kind: 'hidden' }, 10 * 60_000)
+  if (res.status === 403 || res.status === 429) return { kind: 'unknown', why: t(`GitHub가 묻는 횟수를 막았습니다 (${res.status}). GitHub에 로그인하면(계정 › GitHub로 로그인, 또는 gh auth login) 막히지 않습니다`, `GitHub limited the requests (${res.status}). Signing in to GitHub (Account › Sign in with GitHub, or gh auth login) avoids the limit`) }
+  return { kind: 'unknown', why: t(`GitHub가 ${res.status}로 답했습니다`, `GitHub answered ${res.status}`) }
 }
 
-/** owner/name이 로그인 없이 GitHub API로 읽히면(공개) true. 404 · 네트워크 실패는 false. 한 시간 기억한다 */
+/** owner/name이 공개로 확인되면 true (확인하지 못하면 false: 저장소 정하기에서 공개를 거르는 데만 쓴다. 올리기는 githubVisibility로 닫힌 쪽을 본다) */
 export async function isPublicOnGitHub(repo: string): Promise<boolean> {
-  const cached = publicCache.get(repo)
-  if (cached && Date.now() - cached.at < 60 * 60_000) return cached.open
-  try {
-    const res = await githubFetch(`https://api.github.com/repos/${repo}`)
-    const open = res.ok && (await res.json() as { private?: boolean }).private === false
-    publicCache.set(repo, { at: Date.now(), open })
-    return open
-  } catch { return false }
+  return (await githubVisibility(repo)).kind === 'open'
+}
+
+const otherHostWarned = new Set<string>()
+/**
+ * 개인 저장소 · 계정 저장소에 올리기 전에 그 저장소가 공개가 아닌지 본다 (보안 검토 L4, 12/2 닫힌 쪽으로).
+ * GitHub 주소는 공개가 아님을 확인해야 올린다: 공개면 PersonalRepoPublicError, 확인하지 못하면 PersonalRepoUncheckedError.
+ * GitHub가 아닌 주소(다른 git 서버 · 이 컴퓨터의 폴더)는 공개 여부를 알 수 없어 그대로 올리고, 그렇다고 한 번 알린다(돌려주는 글).
+ * 원격이 없으면 null (올리기 자체가 실패한다)
+ */
+export async function assertPrivateUrl(url: string): Promise<string | null> {
+  const repo = githubRepoOf(url)
+  if (!repo) {
+    const note = t(`${hostOf(url)}는 GitHub가 아니라 공개 여부를 확인하지 않고 올립니다`, `${hostOf(url)} is not GitHub, so it is pushed without checking whether it is public`)
+    if (!otherHostWarned.has(url)) { otherHostWarned.add(url); console.warn(note) }
+    return note
+  }
+  const v = await githubVisibility(repo)
+  if (v.kind === 'open') throw new PersonalRepoPublicError(repo)
+  if (v.kind === 'unknown') throw new PersonalRepoUncheckedError(repo, v.why)
+  return null
+}
+
+export async function assertPrivateRemote(dir: string): Promise<string | null> {
+  const origin = await originOf(dir)
+  return origin ? assertPrivateUrl(origin) : null
+}
+
+/** 알릴 때 쓰는 원격의 자리 (주소면 호스트, 아니면 그대로. 주소의 로그인 정보는 빼고) */
+function hostOf(url: string): string {
+  const scp = /^[\w.-]+@([\w.-]+):/.exec(url)
+  if (scp) return scp[1]!
+  try { return new URL(url).host || url } catch { return url }
+}
+
+export class PersonalRepoUncheckedError extends Error {
+  constructor(readonly repo: string, why: string) {
+    super(t(`개인 저장소(${repo})가 GitHub에서 비공개인지 확인하지 못해 올리지 않았습니다: ${why}. 다음 맞추기에서 다시 확인합니다.`,
+      `The personal repository (${repo}) was not pushed because it could not be confirmed private on GitHub: ${why}. It is checked again at the next sync.`))
+  }
 }
 
 export class PersonalRepoPublicError extends Error {

@@ -15,6 +15,7 @@ import { autoPull } from './gitsync.js'
 import { Registry } from './registry.js'
 import { remoteOf } from './routes/google.js'
 import { memorySecretStore } from './secretStore.js'
+import { useGithubFetch } from './personalRepo.js'
 import { prepareStarter } from './starter.js'
 
 const TEMPLATE = path.resolve(import.meta.dirname, '../../../templates/shared-library')
@@ -193,6 +194,31 @@ describe('AccountSync', () => {
     expect(c.sync.view().error).toBeNull()
     expect(await remoteOf(first.path)).toBe('https://github.com/other/Same-2.git')
   }, 30_000)
+
+  it('does not adopt an existing library repository that is public, and does not push to it later (12/2)', async () => {
+    // 같은 이름의 라이브러리 저장소가 계정에 이미 있고 공개다 (사용자가 만들었거나 공개로 바꿈)
+    const lib = bare('openfriend', LIBRARY_REPO)
+    fs.mkdirSync(lib, { recursive: true })
+    execFileSync('git', ['init', '--quiet', '--bare', '-b', 'main', lib])
+    const asked: string[] = []
+    useGithubFetch(async (url) => { asked.push(url); return url.endsWith(`/openfriend/${LIBRARY_REPO}`) ? Response.json({ private: false }) : new Response('', { status: 404 }) })
+    try {
+      const e = await computer('computer-e', 'openfriend')
+      fs.mkdirSync(path.join(e.library, 'concepts'), { recursive: true })
+      fs.writeFileSync(path.join(e.library, 'concepts', 'secret.md'), '# Not for the public\n')
+      await e.sync.run()
+      expect(e.sync.view().error).toMatch(/openfriend\/emergence-workbench-library.*공개/)
+      expect(asked.some((u) => u.endsWith(`/repos/openfriend/${LIBRARY_REPO}`))).toBe(true)
+      // 이어 쓰지 않았다: 원격을 걸지 않았고, 공개 저장소에는 아무것도 올라가지 않았다
+      expect(await remoteOf(e.library)).toBeNull()
+      expect(execFileSync('git', ['--git-dir', lib, 'rev-parse', '--all']).toString().trim()).toBe('')
+      // 확인하지 못해도(GitHub에 닿지 못함) 이어 쓰지 않는다
+      useGithubFetch(async () => { throw new Error('offline') })
+      await e.sync.run()
+      expect(e.sync.view().error).toMatch(/확인하지 못해/)
+      expect(await remoteOf(e.library)).toBeNull()
+    } finally { useGithubFetch(async () => new Response('', { status: 404 })) }
+  })
 
   it('does nothing while signed out', async () => {
     const d = await computer('computer-d', 'nobody')

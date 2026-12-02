@@ -10,6 +10,8 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     globalSetup: ['../../scripts/ci/test-tmp.mjs'],
+    // GitHub 공개 여부를 바깥에 묻지 않게 (src/testSetup.ts)
+    setupFiles: ['./src/testSetup.ts'],
     env: { RW_LANG: 'ko', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'push.negotiate', GIT_CONFIG_VALUE_0: 'false' },
     testTimeout: 20_000,
     hookTimeout: 20_000,
