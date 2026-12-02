@@ -15,6 +15,9 @@ export const RuleAudience = z.enum(['uses', 'fixes', 'both'])
 /** 어떻게: 글(지시문으로 주고 지키기를 기대함) · 코드(앱 · 검사가 막음) · 둘 다 */
 export const RuleEnforce = z.enum(['prompt', 'code', 'both'])
 
+/** 영어 화면에 보일 글 (12/2 영어 화면 점검): 한국어 칸과 같은 이름. 없으면 한국어를 보인다 */
+export const RuleEnglish = z.object({ rule: z.string().min(1), why: z.string().min(1), where: z.string().min(1), gauge: z.string().optional(), note: z.string().min(1), toCode: z.string().optional() }).strict()
+
 export const RuleEntry = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   rule: z.string().min(1),
@@ -35,6 +38,7 @@ export const RuleEntry = z.object({
   /** 글로만 지키는 규칙을 코드로 옮길 길 */
   toCode: z.string().optional(),
   note: z.string().min(1),
+  en: RuleEnglish.optional(),
 }).strict().superRefine((r, ctx) => {
   // 규칙은 누구에게 · 어떻게를 적고, 실험은 판단 기준(gauge)을 적는다
   if (r.kind !== 'experiment' && (!r.audience || !r.enforce)) ctx.addIssue({ code: 'custom', message: `${r.id}: 규칙은 audience · enforce를 적는다` })

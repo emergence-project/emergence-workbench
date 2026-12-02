@@ -18,6 +18,7 @@ import { calledAgent, LIBRARY_RID } from '@rw/core'
 import { chooseRecordFilter, chooseRecordPlace } from './workRecords'
 import { recordDrafts, attachRecordDraft, type ComposerDraft } from './recordDrafts'
 import { t } from './i18n'
+import { recordTitleLabel } from './recordLabels'
 import { uiShown } from './uiNames'
 import { RecordPointer, type PointedPart } from './RecordPointer'
 import { useRecords } from './projectQueries'
@@ -177,7 +178,7 @@ export function RecordComposer({ rid, target }: { rid: string; target: CommentTa
   // @로 에이전트를 부른 메모는 보내는 것이라 「보내기」, 그 밖은 「저장」 (10/28 피드백 22:18, 11/21 안 A3)
   const sends = draft.kind === '메모' && !!calledAgent(draft.text)
   const todo = draft.kind === '할 일'
-  const where = target.target === 'project' ? t('이 프로젝트', 'This project') : target.title
+  const where = target.target === 'project' ? t('이 프로젝트', 'This project') : recordTitleLabel(target.title)
   return <div className="record-composer" data-ui="적기 칸" onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd}>
     {pointing && <RecordPointer onPick={pick} onCancel={cancelPointing} />}
     {a.part && <div className="record-attached"><span title={a.part}>{t('가리킨 곳', 'Pointed at')} · {uiShown(a.part)}{a.partText && ` “${a.partText}”`}</span><button className="icon-btn sm" aria-label={t('가리킨 곳 제거', 'Remove pointed part')} title={t('제거', 'Remove')} disabled={busy} onClick={() => setDraft({ ...draft, attachment: { ...a, part: undefined, partText: undefined } })}>×</button></div>}

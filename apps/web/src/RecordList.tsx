@@ -12,7 +12,7 @@ import { askConfirm } from './askText'
 import { ListArea } from './ListArea'
 import { go } from './router'
 import { filterByStatus, filterRecords, hasNewAnswer, isAgentAskTurn, isTalkKind, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
-import { kindLabel, stateLabel } from './recordLabels'
+import { kindLabel, recordTitleLabel, stateLabel } from './recordLabels'
 import { SayCard } from './Conversation'
 import { t } from './i18n'
 import { uiShown } from './uiNames'
@@ -210,7 +210,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {/* 어디 (붙은 곳): 누르면 그 노트 · 화면을 열고 본문의 그 자리로 간다. 프로젝트에 붙은 기록은 갈 곳이 없어 기록 탭에서만 이름을 적는다 */}
     {showSource && file.target === 'project' && !hasPlace ? work && <span className="kcard-m">{t('이 프로젝트', 'This project')}</span>
       : (showSource || hasPlace) && <button className="kcard-m record-goto" title={goTip} onClick={onGo}>
-        {[showSource && (file.target === 'project' ? t('이 프로젝트', 'This project') : file.title), hasPlace && (place?.label ?? (c.page ? t(`${c.page}쪽`, `p. ${c.page}`) : t(`${c.line}줄`, `line ${c.line}`)))].filter(Boolean).join(' · ')}</button>}
+        {[showSource && (file.target === 'project' ? t('이 프로젝트', 'This project') : recordTitleLabel(file.title)), hasPlace && (place?.label ?? (c.page ? t(`${c.page}쪽`, `p. ${c.page}`) : t(`${c.line}줄`, `line ${c.line}`)))].filter(Boolean).join(' · ')}</button>}
     {/* 오른쪽: 차례를 끝내는 행동 둘까지와 ⋯. 여럿 선택 · 고치는 중에는 숨긴다 */}
     {!onPick && !edit && <CardActions data-ui="고치기·지우기">
       {canReply && !replying && <CardAct icon={Icon.reply} label={t('답하기', 'Reply')} data-ui="답하기" disabled={busy} onClick={() => setReplying(true)} />}

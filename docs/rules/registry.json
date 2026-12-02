@@ -30,7 +30,14 @@
       "note": "11/30 바꿈: 사용자가 합치기 단추를 누르는 일이 병목이라 합치기는 에이전트가, 사용자는 브리핑을 보고 승인만. 독립 검토(Fable)를 필수로 더함. 다시 볼 때 브리핑에서 사용자가 막은 수와 검토가 찾은 문제 수를 본다. 12/1: 허락 판정을 고친 피드백 PR을 앱이 검토 · 브리핑 없이 저절로 합쳤다(규칙이 글에만 있었다). 앱 안의 합치기는 코드로 막음: 고위험 PR은 저절로 합치지 않고, app_merge가 사용자만 답하는 허락 카드를 열어 허락한 커밋만 합친다. 독립 검토 · 브리핑을 실제로 했는지와 앱 밖의 합치기(이 저장소에서 직접 일하는 에이전트의 gh pr merge)는 여전히 글로 지킨다",
       "audience": "fixes",
       "enforce": "both",
-      "toCode": "독립 검토 결과(chat_review)가 그 커밋에 있을 때만 허락 카드를 열게. 저장소 쪽은 고위험 경로에 CODEOWNERS · 브랜치 보호"
+      "toCode": "독립 검토 결과(chat_review)가 그 커밋에 있을 때만 허락 카드를 열게. 저장소 쪽은 고위험 경로에 CODEOWNERS · 브랜치 보호",
+      "en": {
+        "rule": "A PR that changes a high-risk area (permission verdicts, automatic deletion, merging files between two computers, secrets, CI) needs green CI and an independent Fable review (plus a comparison with main for permission verdicts); the agent then briefs the user and merges once the user approves",
+        "why": "11/25 review: the last 60 PRs were merged without human review, and some of them widened permissions",
+        "where": "CLAUDE.md, how changes land; apps/server/src/highRisk.ts (the app's merge gate: the list, reading a PR's changed files, the app_merge permission card)",
+        "note": "Changed 11/30: having the user press the merge button was a bottleneck, so the agent merges and the user only approves after reading the briefing. An independent review (Fable) is now required. At review, look at how many merges the user blocked after a briefing and how many problems the review found. 12/1: the app merged a feedback PR that changed the permission verdict on its own, with no review or briefing (the rule existed only in text). Merging inside the app is now blocked in code: high-risk PRs are never merged automatically, and app_merge opens a permission card only the user can answer and merges only the approved commit. Whether the independent review and briefing actually happened, and merges outside the app (gh pr merge by agents working directly in this repository), are still enforced only in text",
+        "toCode": "Open the permission card only when an independent review result (chat_review) exists for that commit. On the repository side, CODEOWNERS and branch protection for high-risk paths"
+      }
     },
     {
       "id": "ci-green-merge",
@@ -44,7 +51,13 @@
       "verdict": "keep",
       "note": "널리 쓰는 방식. 11/19–11/26 CI 400번 중 실패 35번, 그중 실제 버그를 잡은 것이 있다",
       "audience": "fixes",
-      "enforce": "both"
+      "enforce": "both",
+      "en": {
+        "rule": "When CI is green on the last commit, the agent merges",
+        "why": "Only build on what passed the checks",
+        "where": "CLAUDE.md, how changes land",
+        "note": "A widely used practice. 11/19–11/26: 35 failures out of 400 CI runs, some of which caught real bugs"
+      }
     },
     {
       "id": "one-open-pr",
@@ -58,7 +71,13 @@
       "verdict": "relaxed",
       "note": "11/27 완화: 11월 PR 398개 중 335개(84%)가 다른 PR이 열려 있을 때 만들어졌고 185개는 셋 넘게 열려 있었다. 그동안 되돌린 PR은 0개다. 지켜지지 않았고 나빠진 것도 없어 '같은 파일을 고치는 열린 PR이 있으면 먼저 알린다'로 바꿨다",
       "audience": "fixes",
-      "enforce": "both"
+      "enforce": "both",
+      "en": {
+        "rule": "Only one open PR at a time",
+        "why": "To make finding causes and reverting easier during the experiment period",
+        "where": "CLAUDE.md, how changes land",
+        "note": "Relaxed 11/27: of 398 PRs in November, 335 (84%) were opened while another PR was open, and 185 while more than three were open. No PR was reverted in that time. It wasn't followed and nothing got worse, so it became \"if an open PR changes the same files, say so first\""
+      }
     },
     {
       "id": "about-sync",
@@ -74,7 +93,13 @@
       "verdict": "relaxed",
       "note": "11/27 완화(사용자 결정 '알림으로 + 앱이 절을 짚어 줌', 사용자가 합친 PR): 커밋 784개 중 312개, 최근 30일 41%가 '그대로' 줄을 썼고 상당수는 정해진 말이었다. 검사는 줄이 있는지만 봐서 소개가 틀린 일(#749)을 막지 못했다. 이제 git 이력에서 그 화면 파일과 함께 고쳐진 소개 절을 짚어 app_submit 답과 CI 경고로 보인다. PR 번호 조각 검사는 막는 그대로. 다시 볼 때: '그대로' 줄 비율이 줄었는지, 소개가 화면과 어긋난 피드백이 늘었는지",
       "audience": "fixes",
-      "enforce": "code"
+      "enforce": "code",
+      "en": {
+        "rule": "A PR that changes a screen checks the About sections: the check doesn't block, it points to the About sections that have been changed together with that screen file",
+        "why": "The About is the app's single source of truth (goals, decisions, implementation; user definition 11/27), so it must not drift from the implementation",
+        "where": "CLAUDE.md, how changes land; scripts/ci/check-about.mjs",
+        "note": "Relaxed 11/27 (user decision \"notify, and the app points to the section\"; PR merged by the user): 312 of 784 commits, and 41% in the last 30 days, used the \"unchanged\" line, many of them as boilerplate. The check only looked for the line, so it didn't stop the About from being wrong (#749). Now it finds in git history the About sections changed together with that screen file and shows them in the app_submit reply and as a CI warning. The PR number fragment check still blocks. At review: whether the share of \"unchanged\" lines dropped, and whether feedback about the About not matching the screen increased"
+      }
     },
     {
       "id": "ports-sync",
@@ -92,7 +117,13 @@
       "verdict": "relaxed",
       "note": "11/27 완화(사용자가 합친 PR): PR마다 맞추는 검사를 빼고 옮길 때 맞춘다. 근거: 11/19부터 커밋 234개 중 74개에 '그대로' 줄, 안내서로 옮긴 일 0번. 짝 · 경로 검사는 둔다",
       "audience": "fixes",
-      "enforce": "code"
+      "enforce": "code",
+      "en": {
+        "rule": "A PR that changes a port guide's code: files also updates the guide and the About section, or writes \"Port guide: unchanged\"",
+        "why": "To keep guides in line with the code",
+        "where": "CLAUDE.md, port guides; scripts/ci/check-ports.mjs",
+        "note": "Relaxed 11/27 (PR merged by the user): dropped the per-PR sync check; guides are synced when a feature is actually ported. Basis: since 11/19, 74 of 234 commits had the \"unchanged\" line and nothing was ported with a guide. The pairing and path checks stay"
+      }
     },
     {
       "id": "ratchet-lines",
@@ -106,7 +137,13 @@
       "verdict": "relaxed",
       "note": "600이라는 수에 근거가 없다는 분석에 따라 '나눌지 검토' 신호로 바꿨다(#755, 다른 대화가 맡음)",
       "audience": "fixes",
-      "enforce": "code"
+      "enforce": "code",
+      "en": {
+        "rule": "Files over 600 lines cannot grow",
+        "why": "To prevent large files",
+        "where": "scripts/ci/check-ratchet.mjs",
+        "note": "After an analysis found the number 600 has no basis, it became a \"consider splitting\" signal (#755, handled by another conversation)"
+      }
     },
     {
       "id": "ratchet-casts",
@@ -120,7 +157,13 @@
       "verdict": "relaxed",
       "note": "전체 단언 796 → 615개(−23%)라 유지하되, 11/27부터 저장소 전체 합으로 센다. 파일을 나눠 옮긴 단언이 실패하던 것(최근 실패 19건 중 2건)을 없앴다",
       "audience": "fixes",
-      "enforce": "code"
+      "enforce": "code",
+      "en": {
+        "rule": "The number of type assertions (as T, @ts-ignore) per file cannot grow",
+        "why": "So places that bypass type checking don't increase",
+        "where": "scripts/ci/check-ratchet.mjs",
+        "note": "Total assertions went from 796 to 615 (−23%), so it stays, but since 11/27 it counts the repository-wide total. This removed failures when assertions moved with a file split (2 of the last 19 failures)"
+      }
     },
     {
       "id": "design-check",
@@ -134,7 +177,13 @@
       "verdict": "keep",
       "note": "기계가 잡으니 에이전트는 130KB 문서를 다 읽지 않아도 된다. 최근 실패 19건 중 1건",
       "audience": "fixes",
-      "enforce": "code"
+      "enforce": "code",
+      "en": {
+        "rule": "Colors, type, and corner radii use only tokens.css variables; symbols and button labels follow the set table",
+        "why": "To keep one look across screens",
+        "where": "docs/design-system.md, scripts/ci/check-design.mjs",
+        "note": "The machine catches it, so agents don't need to read the whole 130KB document. 1 of the last 19 failures"
+      }
     },
     {
       "id": "wording-check",
@@ -148,7 +197,13 @@
       "verdict": "keep",
       "note": "기계가 잡는다. 최근 실패 19건 중 1건",
       "audience": "fixes",
-      "enforce": "code"
+      "enforce": "code",
+      "en": {
+        "rule": "Screen text uses the set short wording",
+        "why": "To keep the terms the user chose",
+        "where": "scripts/ci/check-wording.mjs",
+        "note": "The machine catches it. 1 of the last 19 failures"
+      }
     },
     {
       "id": "case-check",
@@ -162,7 +217,13 @@
       "verdict": "keep",
       "note": "11/26 파일 나누기에서 실제로 한 번 잡았다(FeedbackThread.tsx ↔ feedbackThread.ts)",
       "audience": "fixes",
-      "enforce": "code"
+      "enforce": "code",
+      "en": {
+        "rule": "Don't create file names that differ only in case",
+        "why": "The Mac file system doesn't distinguish case",
+        "where": "scripts/ci/check-case.mjs",
+        "note": "It caught a real one during the 11/26 file split (FeedbackThread.tsx ↔ feedbackThread.ts)"
+      }
     },
     {
       "id": "shots-count-test",
@@ -180,7 +241,13 @@
       "verdict": "relaxed",
       "note": "화면을 하나 더할 때마다 실패해 숫자만 고쳤다(20번 고침, 최근 CI 실패 19건 중 7건). 걸러 낸 것은 없다. 11/27 숫자를 빼고 '어두운 그림 둘 · 화면 이름이 겹치지 않음 · CI 명령이 기본 범위를 고름'만 본다",
       "audience": "fixes",
-      "enforce": "code"
+      "enforce": "code",
+      "en": {
+        "rule": "The number of screenshots must be exactly N (scripts/shots/options.test.mjs)",
+        "why": "So the range CI captures doesn't change silently",
+        "where": "scripts/shots/options.test.mjs",
+        "note": "It failed every time a screen was added, and only the number got edited (20 edits, 7 of the last 19 CI failures). It caught nothing. Since 11/27 it drops the number and checks only: two dark shots, no duplicate screen names, and the CI command picks the default range"
+      }
     },
     {
       "id": "pr-not-done",
@@ -195,7 +262,14 @@
       "note": "새로 생겨 자료 없음. 앱이 PR 본문을 만들 때 채우면 에이전트가 외울 것이 준다",
       "audience": "fixes",
       "enforce": "prompt",
-      "toCode": "app_submit이 PR 본문에 두 줄이 있는지 보기"
+      "toCode": "app_submit이 PR 본문에 두 줄이 있는지 보기",
+      "en": {
+        "rule": "PR descriptions include \"Not done:\" and \"High-risk area:\"",
+        "why": "To surface work not done, and PRs that need an independent review and user approval to merge",
+        "where": "CLAUDE.md, .github/pull_request_template.md",
+        "note": "New, no data yet. If the app fills these in when it writes the PR body, agents have less to remember",
+        "toCode": "app_submit checks that the PR body has both lines"
+      }
     },
     {
       "id": "branch-name",
@@ -209,7 +283,13 @@
       "verdict": "keep",
       "note": "기계가 잡고 비용이 없다",
       "audience": "fixes",
-      "enforce": "code"
+      "enforce": "code",
+      "en": {
+        "rule": "Branch names are claude/… or codex/…",
+        "why": "To tell who made a branch",
+        "where": ".github/workflows/ci.yml",
+        "note": "The machine catches it at no cost"
+      }
     },
     {
       "id": "korean-pr-title",
@@ -224,7 +304,14 @@
       "note": "이유가 앱 동작에 있다",
       "audience": "fixes",
       "enforce": "prompt",
-      "toCode": "app_submit이 제목에 한글이 있는지 보기"
+      "toCode": "app_submit이 제목에 한글이 있는지 보기",
+      "en": {
+        "rule": "A PR title is one line in Korean that the user reads",
+        "why": "Settings › Update history shows commit titles",
+        "where": "CLAUDE.md; personal rules (title when merging)",
+        "note": "The reason lies in how the app works",
+        "toCode": "app_submit checks that the title contains Korean characters"
+      }
     },
     {
       "id": "feedback-first-line",
@@ -239,7 +326,14 @@
       "note": "앱이 state로 첫 줄을 채워 주면 규칙을 없앨 수 있다",
       "audience": "fixes",
       "enforce": "prompt",
-      "toCode": "앱이 state로 답의 첫 줄을 채우기"
+      "toCode": "앱이 state로 답의 첫 줄을 채우기",
+      "en": {
+        "rule": "The first line of a feedback reply is one of the set phrases (Fixed, Needs checking, Answer, Agree, Later, Declined)",
+        "why": "The feedback screen tells reply kinds apart by the first line (feedbackAnswerKind)",
+        "where": "Personal rule 13",
+        "note": "If the app fills the first line from the state, the rule can go",
+        "toCode": "The app fills the reply's first line from the state"
+      }
     },
     {
       "id": "codex-implements",
@@ -253,7 +347,13 @@
       "verdict": "removed",
       "note": "11/27 사용자 \"지우자\": 개인 규칙 3절에서 지움. 근거: 11/19–11/26 CI 400번 중 codex/ 브랜치는 0번, 앱 안 대화(claude/app-…)와 클라우드 대화가 다 구현한다. Codex는 검토 쪽으로 남는다",
       "audience": "fixes",
-      "enforce": "prompt"
+      "enforce": "prompt",
+      "en": {
+        "rule": "By default Codex on the Mac implements on codex/… branches, and cloud conversations implement only when asked",
+        "why": "10/6 way of working",
+        "where": "Personal rules section 3",
+        "note": "11/27 the user said \"remove it\": removed from personal rules section 3. Basis: of 400 CI runs 11/19–11/26, codex/ branches had 0; in-app conversations (claude/app-…) and cloud conversations do all the implementing. Codex stays on the review side"
+      }
     },
     {
       "id": "contained-runs",
@@ -267,7 +367,13 @@
       "verdict": "keep",
       "note": "실제 사고에서 나온 규칙. 완화는 사용자 허락이 있어야 한다",
       "audience": "fixes",
-      "enforce": "both"
+      "enforce": "both",
+      "en": {
+        "rule": "Verification that actually runs generated shell commands goes only through pnpm agent:contained",
+        "why": "On 11/26 leftover processes filled 364GB",
+        "where": "CLAUDE.md",
+        "note": "A rule from a real incident. Relaxing it needs the user's permission"
+      }
     },
     {
       "id": "public-privacy",
@@ -282,7 +388,14 @@
       "note": "완화는 사용자 허락이 있어야 한다",
       "audience": "fixes",
       "enforce": "prompt",
-      "toCode": "공개 파일에서 이메일 · 로컬 경로를 찾는 검사"
+      "toCode": "공개 파일에서 이메일 · 로컬 경로를 찾는 검사",
+      "en": {
+        "rule": "Don't write real project names, people's names, personal emails, or local paths in the public repository",
+        "why": "The repository is public",
+        "where": "CLAUDE.md",
+        "note": "Relaxing it needs the user's permission",
+        "toCode": "A check that finds emails and local paths in public files"
+      }
     },
     {
       "id": "research-no-fabrication",
@@ -296,7 +409,13 @@
       "measure": null,
       "review": "2027-01-27",
       "verdict": "keep",
-      "note": "잰 적 없음. 어긴 것은 사용자가 노트를 읽다가 찾는다. 「추정」 표시가 있는 문장 수를 세는 것부터 해 볼 수 있다"
+      "note": "잰 적 없음. 어긴 것은 사용자가 노트를 읽다가 찾는다. 「추정」 표시가 있는 문장 수를 세는 것부터 해 볼 수 있다",
+      "en": {
+        "rule": "Don't make up content without grounds, and mark anything unverified as \"presumed\"",
+        "why": "Research records should hold only what passed judgment and verification",
+        "where": "Research common rule 3 (Settings › Common rules)",
+        "note": "Never measured. Violations are found by the user while reading notes. A first step could be counting sentences marked \"presumed\""
+      }
     },
     {
       "id": "research-user-approves",
@@ -310,7 +429,13 @@
       "measure": null,
       "review": "2027-01-27",
       "verdict": "keep",
-      "note": "흐름의 승인 · 기각 칸은 agent:check가 막는다(코드). 노트의 「확정」은 글로만 지킨다. 완화는 사용자 허락이 있어야 한다"
+      "note": "흐름의 승인 · 기각 칸은 agent:check가 막는다(코드). 노트의 「확정」은 글로만 지킨다. 완화는 사용자 허락이 있어야 한다",
+      "en": {
+        "rule": "Only the user approves. Automatic checks and matching numbers don't replace the user's review",
+        "why": "So things an agent judged correct on its own don't pile up",
+        "where": "Research common rule 5, problem-human in agent:check",
+        "note": "agent:check blocks the approve and reject fields of a flow (code). \"Confirmed\" on notes is enforced only in text. Relaxing it needs the user's permission"
+      }
     },
     {
       "id": "research-ask-outside",
@@ -324,7 +449,13 @@
       "measure": null,
       "review": "2027-01-27",
       "verdict": "keep",
-      "note": "앱 안 대화에서는 허락 판정이 묻기 · 막기로 지킨다(코드). 앱 밖 에이전트는 글로만 지킨다. 완화는 사용자 허락이 있어야 한다"
+      "note": "앱 안 대화에서는 허락 판정이 묻기 · 막기로 지킨다(코드). 앱 밖 에이전트는 글로만 지킨다. 완화는 사용자 허락이 있어야 한다",
+      "en": {
+        "rule": "Ask permission before changing files outside workbench/, moving or deleting, or changing what the user has confirmed",
+        "why": "So manuscripts and what the user confirmed aren't lost",
+        "where": "Research common rule 7, apps/server/src/agentPolicy.ts",
+        "note": "In in-app conversations the permission verdict enforces it by asking or blocking (code). Agents outside the app follow it only in text. Relaxing it needs the user's permission"
+      }
     },
     {
       "id": "app-call-ask",
@@ -343,7 +474,13 @@
       },
       "review": "2027-01-15",
       "verdict": "keep",
-      "note": "벽이 아니다: 글에 보이는 흔한 꼴만 잡는다. 스크립트 파일 안의 호출, 이름을 숨긴 한 줄 코드는 잡지 못한다(시험 「알려진 한계」). 실제 벽은 앱 고치기 · 중앙 대화의 OS 격리이고 따로 계획한다(12/1 사용자 결정 「좁게 합치고 벽은 OS 격리로」). 12/1에 잰 것: 이 맥의 앱 고치기 대화 38개의 셸 명령 1890개 가운데 한 줄 코드가 311개(16%, 대화마다 평균 8번, 열에 아홉은 파일만 읽고 고침)라 한 줄 코드를 모두 묻는 안은 뺐고, 지금 기준으로 느는 물음은 대화마다 평균 0.5번이다. 다시 볼 때: 「이 앱 서버 부르기」 · 「한 줄 코드의 네트워크 · 프로그램 호출」 허락 카드 수와 그 가운데 거절한 수, OS 격리가 들어왔는지. 완화는 사용자 허락이 있어야 한다"
+      "note": "벽이 아니다: 글에 보이는 흔한 꼴만 잡는다. 스크립트 파일 안의 호출, 이름을 숨긴 한 줄 코드는 잡지 못한다(시험 「알려진 한계」). 실제 벽은 앱 고치기 · 중앙 대화의 OS 격리이고 따로 계획한다(12/1 사용자 결정 「좁게 합치고 벽은 OS 격리로」). 12/1에 잰 것: 이 맥의 앱 고치기 대화 38개의 셸 명령 1890개 가운데 한 줄 코드가 311개(16%, 대화마다 평균 8번, 열에 아홉은 파일만 읽고 고침)라 한 줄 코드를 모두 묻는 안은 뺐고, 지금 기준으로 느는 물음은 대화마다 평균 0.5번이다. 다시 볼 때: 「이 앱 서버 부르기」 · 「한 줄 코드의 네트워크 · 프로그램 호출」 허락 카드 수와 그 가운데 거절한 수, OS 격리가 들어왔는지. 완화는 사용자 허락이 있어야 한다",
+      "en": {
+        "rule": "When a shell command in a conversation outside the sandbox (App fixes, Central, Codex and Gemini engines) visibly calls this app's server (a one-liner showing this computer's address, the app port, an API path, a curl-like program, or words that call the network or other programs), the user is asked as with curl, and Central can't answer in the user's place",
+        "why": "The server tells screen clicks from agent requests only by the MCP entry's header. A conversation outside the sandbox that called the app API with node -e or python -c was read as the user's click, so it could upload feedback, confirm, or answer another conversation's permission prompts in the user's place",
+        "where": "packages/core/src/chat-appcall.ts (appCall), apps/server/src/agentLoopback.ts (appCallOf, appCallAsk, loopbackFirst), apps/server/src/agentPolicy.ts (where it is called)",
+        "note": "Not a wall: it catches only common forms visible in the text. It misses calls inside script files and one-liners that hide names (test \"Known limits\"). The real wall is OS sandboxing for App fixes and Central conversations, planned separately (12/1 user decision \"merge narrowly, build the wall with OS sandboxing\"). Measured 12/1: of 1890 shell commands in 38 App fixes conversations on this Mac, 311 (16%) were one-liners (8 per conversation on average, nine in ten only reading or editing files), so asking about every one-liner was ruled out; with the current criteria the extra questions average 0.5 per conversation. At review: the number of \"call this app's server\" and \"network or program call in a one-liner\" permission cards and how many were declined, and whether OS sandboxing has landed. Relaxing it needs the user's permission"
+      }
     },
     {
       "id": "sandbox-own-computer",
@@ -363,7 +500,13 @@
       },
       "review": "2026-12-31",
       "verdict": "keep",
-      "note": "벽은 격리의 거절 목록(프록시 길)과 Seatbelt(프록시 없는 길)이고, 판정의 거절은 그 벽에 부딪히기 전에 알려 주는 것이다(curl이 주소 자리에 루프백을 받는 꼴만 본다. 다른 프로그램 · 변수로 만든 주소는 전처럼 판정하고 격리가 막는다). 맥의 Claude Code 2.1.291 · 2.1.329에서 시험했다(docs/specs/2026-11-27-agent-sandbox.md 6절). 못 막는 것: 격리를 띄우지 못한 컴퓨터, 대화를 띄운 뒤 생긴 주소로 풀리는 이름. 다시 볼 때: 「격리 안의 명령은 이 컴퓨터에 접속하지 못합니다」 막힘 기록의 수와 그 뒤 같은 대화가 다른 꼴로 다시 시도한 수, 이 컴퓨터의 서비스(로컬 모델 서버 등)를 쓰려다 막힌 사용자 요청. 완화는 사용자 허락이 있어야 한다"
+      "note": "벽은 격리의 거절 목록(프록시 길)과 Seatbelt(프록시 없는 길)이고, 판정의 거절은 그 벽에 부딪히기 전에 알려 주는 것이다(curl이 주소 자리에 루프백을 받는 꼴만 본다. 다른 프로그램 · 변수로 만든 주소는 전처럼 판정하고 격리가 막는다). 맥의 Claude Code 2.1.291 · 2.1.329에서 시험했다(docs/specs/2026-11-27-agent-sandbox.md 6절). 못 막는 것: 격리를 띄우지 못한 컴퓨터, 대화를 띄운 뒤 생긴 주소로 풀리는 이름. 다시 볼 때: 「격리 안의 명령은 이 컴퓨터에 접속하지 못합니다」 막힘 기록의 수와 그 뒤 같은 대화가 다른 꼴로 다시 시도한 수, 이 컴퓨터의 서비스(로컬 모델 서버 등)를 쓰려다 막힌 사용자 요청. 완화는 사용자 허락이 있어야 한다",
+      "en": {
+        "rule": "Commands in conversations inside the OS sandbox (research, knowledge) can't connect to this computer (loopback, this computer's addresses and names, the \"View on phone\" name): the sandbox deny list blocks them without asking, forms that arrive as a question are declined by the verdict (the user is not offered a permission), and a curl line aimed at loopback is declined before it runs, with a pointer to the app tool to use instead",
+        "why": "Sandbox network prompts have no port, and once the user allowed \"internal network · 127.0.0.1\", the library allowed that host for the rest of the conversation, so every port on this computer opened without asking (including this app's server and the terminal path that only checks \"same computer\") (12/1 test). Also, the 11/30 \"don't ask for read-only curl\" let commands pass the verdict and then fail inside the sandbox, so agents spent tokens on futile attempts",
+        "where": "apps/server/src/agentSandbox.ts (LOOPBACK_DENIED, ownComputer, sandboxFor), apps/server/src/agentPolicy.ts (judgeNet), apps/server/src/agentLoopback.ts (loopbackFirst, boxedDenied), packages/core/src/chat-loopback.ts (curlsLoopback), apps/server/src/agentPrompts.ts (SANDBOX_BRIEF)",
+        "note": "The wall is the sandbox deny list (proxy path) and Seatbelt (paths without the proxy); the verdict's decline only reports it before the command hits that wall (it looks only at curl taking loopback as the address; other programs and addresses built from variables are judged as before and the sandbox blocks them). Tested on the Mac with Claude Code 2.1.291 and 2.1.329 (docs/specs/2026-11-27-agent-sandbox.md section 6). Not covered: computers where the sandbox couldn't start, and names that resolve to addresses created after the conversation started. At review: the number of \"Commands in the sandbox can't connect to this computer\" block records and how often the same conversation then retried in another form, and user requests blocked when trying to use a service on this computer (such as a local model server). Relaxing it needs the user's permission"
+      }
     },
     {
       "id": "command-permission",
@@ -377,7 +520,13 @@
       "measure": null,
       "review": "2027-01-27",
       "verdict": "keep",
-      "note": "고위험 영역이라 고친 PR은 독립 검토와 브리핑 뒤 사용자 승인으로 합친다. 막은 · 물은 횟수는 대화 기록에서 셀 수 있다(아직 세지 않음). 12/1 조사로 중앙 대화의 물은 횟수를 처음 셌다: 명령 197개 중 100개가 물음, 그중 80개가 읽기만 (줄이는 실험은 central-read-tools 줄)"
+      "note": "고위험 영역이라 고친 PR은 독립 검토와 브리핑 뒤 사용자 승인으로 합친다. 막은 · 물은 횟수는 대화 기록에서 셀 수 있다(아직 세지 않음). 12/1 조사로 중앙 대화의 물은 횟수를 처음 셌다: 명령 197개 중 100개가 물음, 그중 80개가 읽기만 (줄이는 실험은 central-read-tools 줄)",
+      "en": {
+        "rule": "Tools and commands in in-app conversations are judged as allow, ask, or block",
+        "why": "So agents don't delete things on the user's computer or send them out without asking",
+        "where": "packages/core/src/chat-*.ts, apps/server/src/agentPolicy.ts",
+        "note": "It is a high-risk area, so PRs that change it are merged on user approval after an independent review and briefing. Block and ask counts can be taken from conversation records (not counted yet). The 12/1 investigation counted Central's asks for the first time: 100 of 197 commands asked, 80 of them read-only (the experiment to reduce this is the central-read-tools entry)"
+      }
     },
     {
       "id": "base-hash",
@@ -391,7 +540,13 @@
       "measure": null,
       "review": "2027-01-27",
       "verdict": "keep",
-      "note": "완화는 사용자 허락이 있어야 한다"
+      "note": "완화는 사용자 허락이 있어야 한다",
+      "en": {
+        "rule": "Don't overwrite a file that changed after it was read (send the hash received when reading; if it differs, 409)",
+        "why": "So no content is lost when two computers or several agents edit the same note",
+        "where": "apps/server/src/workbench.ts ConflictError",
+        "note": "Relaxing it needs the user's permission"
+      }
     },
     {
       "id": "mcp-first",
@@ -406,7 +561,14 @@
       "review": "2026-12-27",
       "verdict": "watch",
       "note": "앱 밖 에이전트는 글로만 따른다. 파일을 바로 고친 커밋 비율을 재 볼 수 있다",
-      "toCode": "앱 안 대화는 파일 쓰기 도구를 막고 MCP만 열기 (일부는 이미 그렇다)"
+      "toCode": "앱 안 대화는 파일 쓰기 도구를 막고 MCP만 열기 (일부는 이미 그렇다)",
+      "en": {
+        "rule": "Read and change the research repository through the app's MCP or API rather than editing files directly",
+        "why": "The app handles format, conflicts, and records, so agents have less to remember",
+        "where": "Research common rules 1 and 9, docs/agent-mcp.md",
+        "note": "Agents outside the app follow it only in text. The share of commits that edit files directly could be measured",
+        "toCode": "Block file-writing tools in in-app conversations and open only MCP (partly done already)"
+      }
     },
     {
       "id": "agent-check",
@@ -420,7 +582,13 @@
       "measure": null,
       "review": "2026-12-27",
       "verdict": "watch",
-      "note": "검사는 코드지만 돌리는 것은 글로 맡긴다. 연구 저장소 CI(research-check)가 같은 검사를 돌리면 글을 뺄 수 있다"
+      "note": "검사는 코드지만 돌리는 것은 글로 맡긴다. 연구 저장소 CI(research-check)가 같은 검사를 돌리면 글을 뺄 수 있다",
+      "en": {
+        "rule": "After editing files directly, run pnpm agent:check to check the format and blocked changes",
+        "why": "So edits that bypass the app still have the right format",
+        "where": "docs/repo-format.md §15",
+        "note": "The check is code, but running it is left to text. If the research repository's CI (research-check) runs the same check, the text can go"
+      }
     },
     {
       "id": "experiment-fence",
@@ -438,7 +606,13 @@
       },
       "review": "2026-12-27",
       "verdict": "watch",
-      "note": "새로 둠. 이음매를 늘리라는 실패가 진짜 새 연결을 잡았는지, 목록 숫자만 고친 커밋이 몇인지 본다. 11/29: 다시 볼 날이 지나면 실패하던 부분과 7일 전 알림을 뺌(사용자 결정 \"실험 단계는 태그만\"). 11/30: 실험이 아닌 줄도 code가 있으면 보게 넓힘(피드백 울타리, 결정 9 A · 플러그인 틀 9.5)"
+      "note": "새로 둠. 이음매를 늘리라는 실패가 진짜 새 연결을 잡았는지, 목록 숫자만 고친 커밋이 몇인지 본다. 11/29: 다시 볼 날이 지나면 실패하던 부분과 7일 전 알림을 뺌(사용자 결정 \"실험 단계는 태그만\"). 11/30: 실험이 아닌 줄도 code가 있으면 보게 넓힘(피드백 울타리, 결정 9 A · 플러그인 틀 9.5)",
+      "en": {
+        "rule": "Files of experimental features and of the default extension that can be switched off (feedback) are called only from the seams listed in registry.json",
+        "why": "So turning off or removing experimental features (flows etc.) and the default extension (feedback) comes with one list of places to change (11/27 user decision, widened to feedback 11/30)",
+        "where": "scripts/ci/check-experiments.mjs (pnpm test)",
+        "note": "New. Watch whether failures asking to add a seam caught real new connections, and how many commits only edited the list. 11/29: removed the failure after the review date and the 7-day notice (user decision \"the experiment stage is just a tag\"). 11/30: widened to check non-experiment entries that have code (the feedback fence, decision 9 A, plugin framework 9.5)"
+      }
     },
     {
       "id": "feedback-fence",
@@ -503,6 +677,13 @@
           "packages/core/src/index.ts",
           "scripts/agent-reports.mjs"
         ]
+      },
+      "en": {
+        "rule": "Feedback files (collecting, viewing together, handling) are called only from the seams listed in registry.json. Pointing at screen elements belongs to the core",
+        "why": "Pointing was set as core and feedback as a default extension that can be switched off (11/28 decision, plugin framework design 3.7 and 9.5), so that when app development ends and feedback is turned off (frozen) there is one list of places to change and no new connections creep in",
+        "where": "scripts/ci/check-experiments.mjs (pnpm test), docs/rules/README.md \"Feedback: seams and connections the check doesn't count\"",
+        "gauge": "Change in the number of seams (26 at the start), whether failures asking to add a seam caught real new connections, number of commits that only edited the list",
+        "note": "New 11/30 (decision 9 A). The initial seams simply list where the current code calls feedback files (no code was moved). Actually making it switchable, and whether to move it to the registry, will be decided separately after showing the list to the user"
       }
     },
     {
@@ -527,7 +708,14 @@
       "gauge": "앱 고치기 PR 가운데 소개와 어긋나 다시 고친 수, 소개 절을 같은 PR에서 고친 비율",
       "review": "2026-12-27",
       "verdict": "watch",
-      "note": "11/27 시작: .md로 옮긴 절만 건넨다. 건넨 글이 대화를 길게만 하고 고침이 나아지지 않으면 훅을 되돌린다"
+      "note": "11/27 시작: .md로 옮긴 절만 건넨다. 건넨 글이 대화를 길게만 하고 고침이 나아지지 않으면 훅을 되돌린다",
+      "en": {
+        "rule": "About handoff: the app attaches About section summaries and must-keeps for the files an App fixes conversation reads or changes (also MCP about and pnpm agent:about)",
+        "why": "The About is the app's source of truth, so agents read its description before changing a feature and the About and the implementation stay in line",
+        "where": "apps/server/src/aboutGuide.ts, agentRunner.ts aboutHook",
+        "gauge": "Number of App fixes PRs reworked for not matching the About, share of PRs that update the About section in the same PR",
+        "note": "Started 11/27: only sections moved to .md are handed over. If the added text only makes conversations longer without improving fixes, the hook is reverted"
+      }
     },
     {
       "id": "group-room",
@@ -540,7 +728,14 @@
       "gauge": "단체방을 쓴 판정 수와, 단체방 뒤 판정이 뒤집힌 비율 (판정 기록이 쌓이면)",
       "review": "2026-12-20",
       "verdict": "watch",
-      "note": "11/20 설계: 단체방은 틀리면 비싼 때만. 연구로는 토론이 자기 일관성보다 낫다는 근거가 약하다. 뒤집힘 기록으로 실제 도움이 되는지 본다"
+      "note": "11/20 설계: 단체방은 틀리면 비싼 때만. 연구로는 토론이 자기 일관성보다 낫다는 근거가 약하다. 뒤집힘 기록으로 실제 도움이 되는지 본다",
+      "en": {
+        "rule": "Agent group room: ask several agents about a costly verdict and the host collects the answers (independent or debate)",
+        "why": "So that in verdicts that are costly to get wrong, other agents catch one agent's mistakes",
+        "where": "Central conversation (#514, #527)",
+        "gauge": "Number of verdicts that used a group room, and the share reversed afterward (once verdict records build up)",
+        "note": "11/20 design: group rooms only when mistakes are costly. Research gives weak evidence that debate beats self-consistency. Reversal records will show whether it actually helps"
+      }
     },
     {
       "id": "debate-chat",
@@ -553,7 +748,14 @@
       "gauge": "맥에서 실제 Codex로 토론할 때 고른 모델 · 생각 깊이가 적용되는지 (한 번 확인), 쓴 횟수",
       "review": "2026-12-05",
       "verdict": "watch",
-      "note": "합쳤고 아직 맥에서 실제로 확인하지 않았다"
+      "note": "합쳤고 아직 맥에서 실제로 확인하지 않았다",
+      "en": {
+        "rule": "Debate conversation: opened with /debate; each answers, they critique each other, revise their answers, and a summary follows",
+        "why": "So several models refine the answer to one question by critiquing each other",
+        "where": "Central conversation (#549)",
+        "gauge": "Whether the chosen model and thinking depth apply in a real Codex debate on the Mac (check once), number of uses",
+        "note": "Merged, not yet checked on the Mac"
+      }
     },
     {
       "id": "agent-proposals",
@@ -583,7 +785,14 @@
       },
       "review": "2027-01-02",
       "verdict": "watch",
-      "note": "12/2 새로 둠. 12/2 화면: 피드백 › 「에이전트 제안」 갈래"
+      "note": "12/2 새로 둠. 12/2 화면: 피드백 › 「에이전트 제안」 갈래",
+      "en": {
+        "rule": "Agent proposals: app agents report, in a set form, bugs, token waste, work environment and design problems they hit while working, and tools or features they needed (2 per conversation, 5 per day for Central); a screening conversation collects and filters them (up to 5 forwarded) and sends them to the user. The reporting side reads the screening results (12/2)",
+        "why": "User feedback alone doesn't reveal app problems agents hit while working (bugs, token waste, work environment). But treating them the same as user feedback would let slop add to your turn (12/2 user decision)",
+        "where": "Settings › Features › Agent proposals (plugin proposals), MCP feedback_report, feedback_report_results, feedback_reports, feedback_screen, docs/feedback/README.md section 9",
+        "gauge": "Share forwarded and accepted out of reports, number of accepted proposals that ended in a PR, number the user revived (over-filtered by screening), cost of one screening conversation",
+        "note": "New 12/2. 12/2 screen: the \"Agent proposals\" section under Feedback"
+      }
     },
     {
       "id": "flow",
@@ -619,7 +828,14 @@
       },
       "review": "2027-01-27",
       "verdict": "hold",
-      "note": "11/13–11/27 실제 연구에서 연 흐름 0개. 11/27 사용자 결정: 흐름은 연구가 더 필요해 보류. 버그만 고친다"
+      "note": "11/13–11/27 실제 연구에서 연 흐름 0개. 11/27 사용자 결정: 흐름은 연구가 더 필요해 보류. 버그만 고친다",
+      "en": {
+        "rule": "Flow: a yes/no question › claims that can be judged › attempts as grounds",
+        "why": "To see past and future work in one picture, and keep only what passed judgment and verification",
+        "where": "Project screen › Flow (#427, #440)",
+        "gauge": "Number of flows opened in real research, and where use got stuck",
+        "note": "11/13–11/27: 0 flows opened in real research. 11/27 user decision: flows need more research, so they are on hold. Only bugs get fixed"
+      }
     },
     {
       "id": "old-flow-dots",
@@ -632,7 +848,14 @@
       "gauge": "사용자가 직접 찍은 점의 비율",
       "review": "2026-11-11",
       "verdict": "reverted",
-      "note": "11/11 되돌림: 점 대부분을 에이전트가 스스로 쓰고 고쳐 사용자의 실제 연구 흔적이 아니었다. 지금의 흐름(질문 › 주장 › 시도)으로 바꿨다"
+      "note": "11/11 되돌림: 점 대부분을 에이전트가 스스로 쓰고 고쳐 사용자의 실제 연구 흔적이 아니었다. 지금의 흐름(질문 › 주장 › 시도)으로 바꿨다",
+      "en": {
+        "rule": "Old flow dots: dots placed next to notes draw the flow of the research",
+        "why": "To see at a glance how far the research has come",
+        "where": "Formerly workbench/flow/ (#91)",
+        "gauge": "Share of dots the user placed directly",
+        "note": "Reverted 11/11: agents wrote and edited most dots themselves, so they weren't traces of the user's actual research. Replaced by the current flow (question › claim › attempt)"
+      }
     },
     {
       "id": "release-contract",
@@ -654,7 +877,13 @@
       },
       "review": "2026-12-27",
       "verdict": "watch",
-      "note": "관문은 기계가 판정한다(릴리스 일이 통과한 파일만 붙인다). 글로 남는 것은 \"관문을 끄거나 우회하지 않는다\"뿐이다. 첫 서명 릴리스와 그 뒤 릴리스에서 관문이 막은 것(진짜 문제)과 헛걸음(검사 탓 실패)을 센다"
+      "note": "관문은 기계가 판정한다(릴리스 일이 통과한 파일만 붙인다). 글로 남는 것은 \"관문을 끄거나 우회하지 않는다\"뿐이다. 첫 서명 릴리스와 그 뒤 릴리스에서 관문이 막은 것(진짜 문제)과 헛걸음(검사 탓 실패)을 센다",
+      "en": {
+        "rule": "The downloadable app keeps the contract in docs/release-contract.md, and releases attach only files that pass the gate (release-gate.mjs). Mac dmg files only if notarized",
+        "why": "11/27 review: the Mac app was a window that launched the repository folder, so there was no Mac download, and the built app had a broken signature that recipients' Macs blocked. The server in a hand-made release didn't know its version number. Things that worked only on the build machine shipped as is",
+        "where": "CLAUDE.md, how changes land; .github/workflows/desktop.yml, scripts/ci/release-gate.mjs",
+        "note": "The machine judges the gate (the release job attaches only passing files). All that remains in text is \"don't turn off or bypass the gate\". For the first signed release and those after, count what the gate blocked (real problems) and false alarms (failures caused by the check)"
+      }
     },
     {
       "id": "extension-slots",
@@ -669,7 +898,14 @@
       "review": "2027-01-27",
       "verdict": "watch",
       "note": "지금 확장은 흐름 하나라 자료가 없다. 둘째 확장(단체방 · 토론)을 뗄 때 확장을 모두 제거한 그림과 견주는 검사로 옮기고(toCode), 그 뒤 확장 PR이 본체 화면을 바꾼 횟수를 센다",
-      "toCode": "확장을 모두 제거하고 찍은 그림과 본체 화면을 견주는 검사"
+      "toCode": "확장을 모두 제거하고 찍은 그림과 본체 화면을 견주는 검사",
+      "en": {
+        "rule": "A new feature that doesn't meet the core criteria is built as an extension (plugins/<id>/) from the start. Extensions appear only in set slots in a set form, don't add new rail buttons, and extension PRs don't mix in core design changes",
+        "why": "So the base design doesn't change much as extensions grow (11/28 user decision)",
+        "where": "About › How it's built › Core and extensions, docs/design-system.md section 6 Extension slots",
+        "note": "There is only one extension now (flow), so no data. When the second extension (group room, debate) is split off, move to a check that compares against shots with all extensions removed (toCode), then count how often extension PRs changed core screens",
+        "toCode": "A check comparing core screens with shots taken with all extensions removed"
+      }
     },
     {
       "id": "one-list-order",
@@ -690,7 +926,15 @@
       "review": "2026-12-29",
       "verdict": "watch",
       "note": "새로 생겨 자료 없음. 오른쪽 기록 칸 · 기록 화면은 RecordBoard.tsx 하나를 써서 코드가 지킨다. 에이전트 대화 목록은 11/29 결정 3(안 A)으로 상태 묶음을 두고 빈 묶음만 숨긴다",
-      "toCode": "check-design.mjs가 목록 화면 파일에서 .segmented 차례 고르기와 묶음 머리 클래스를 잡기"
+      "toCode": "check-design.mjs가 목록 화면 파일에서 .segmented 차례 고르기와 묶음 머리 클래스를 잡기",
+      "en": {
+        "rule": "Lists are a single list without groups, in the same order as the record panel on the right (your turn → pinned → the rest → collapsed done). Only the status groups in the agent conversation list are an exception",
+        "why": "Only the wide records screen had three layers (order picker, kind row, source list), unlike the right panel (11/29 user decision \"the records screen is one list too\", option B)",
+        "where": "CLAUDE.md, screen standards; docs/design-system.md record panel second row and records screen; apps/web/src/RecordBoard.tsx",
+        "gauge": "PRs that changed list screens and added group headers or an order picker row (number reverted in review or feedback)",
+        "note": "New, no data yet. The right record panel and the records screen both use RecordBoard.tsx, so the code enforces it. The agent conversation list keeps status groups per 11/29 decision 3 (option A) and hides only empty groups",
+        "toCode": "check-design.mjs catches .segmented order pickers and group header classes in list screen files"
+      }
     },
     {
       "id": "kind-filter-menu",
@@ -705,7 +949,14 @@
       "gauge": "새 목록 화면에 종류 버튼 줄을 둔 PR 수",
       "review": "2026-12-29",
       "verdict": "watch",
-      "note": "새로 생겨 자료 없음. 피드백 답의 종류 · 논문 찾는 곳은 쓸 때마다 고르는 값이라 세그먼트 예외로 남는다(11/29)"
+      "note": "새로 생겨 자료 없음. 피드백 답의 종류 · 논문 찾는 곳은 쓸 때마다 고르는 값이라 세그먼트 예외로 남는다(11/29)",
+      "en": {
+        "rule": "Filtering by kind is a checked item in the filter menu (funnel), not a button row",
+        "why": "The 10/31 \"record kinds as a button row\" survived only on the wide records screen, so it looked different from the right panel (11/29 user decision, option B)",
+        "where": "CLAUDE.md, screen standards; docs/design-system.md select box and record panel second row; About › Screen standards › Screen rules",
+        "gauge": "Number of PRs that put a kind button row on a new list screen",
+        "note": "New, no data yet. Feedback reply kind and paper search source are values chosen on each use, so they stay as segmented exceptions (11/29)"
+      }
     },
     {
       "id": "turn-orange-one-shape",
@@ -726,7 +977,15 @@
       "review": "2026-12-29",
       "verdict": "watch",
       "note": "새로 생겨 자료 없음. 화면 파일에 주황 바탕을 새로 선언하지 않는다는 것은 10/17부터 문서에 있었지만 검사가 없어, 소개 · 피드백 화면 CSS에 color-mix로 섞은 옅은 주황 바탕이 다시 생겼다",
-      "toCode": "check-design.mjs가 styles/parts 밖의 화면 CSS에서 --s-blocked를 섞은 바탕(background: color-mix(… var(--s-blocked) …))을 잡기"
+      "toCode": "check-design.mjs가 styles/parts 밖의 화면 CSS에서 --s-blocked를 섞은 바탕(background: color-mix(… var(--s-blocked) …))을 잡기",
+      "en": {
+        "rule": "Your turn has one orange shape, the count (.rail-count) and the dot (.turn-dot); status tags are neutral (an orange dot before the tag when it's your turn)",
+        "why": "Pale orange pill backgrounds appeared separately on the About's \"Check n\" and on feedback status tags, giving orange three shapes (11/29 user decision, option B)",
+        "where": "CLAUDE.md, screen standards; docs/design-system.md section 2 Your turn; styles/parts/turn.css",
+        "gauge": "Number of PRs that declared new orange pill backgrounds or dots in screen files",
+        "note": "New, no data yet. The doc has said since 10/17 not to declare new orange backgrounds in screen files, but with no check, pale orange backgrounds mixed with color-mix came back in the About and feedback screen CSS",
+        "toCode": "check-design.mjs catches backgrounds mixing --s-blocked (background: color-mix(… var(--s-blocked) …)) in screen CSS outside styles/parts"
+      }
     },
     {
       "id": "head-names-pane",
@@ -747,7 +1006,15 @@
       "review": "2026-12-29",
       "verdict": "watch",
       "note": "새로 생겨 자료 없음. 11/28 · 11/29에 소개 · 라이브러리 · 네트워킹 · 에이전트 화면의 사이드바에 머리줄을 둔 뒤의 규칙이다",
-      "toCode": "pnpm shots 화면마다 사이드바 맨 위에 .side-head · .rs-head가 있는지 보기"
+      "toCode": "pnpm shots 화면마다 사이드바 맨 위에 .side-head · .rs-head가 있는지 보기",
+      "en": {
+        "rule": "The header row at the top of a sidebar or panel names the current pane; other panes open from view buttons on the right",
+        "why": "Only the two sidebars on the agent screen had no header row or an unlabeled icon row, so the current pane wasn't shown in words (11/29 user decisions 3 and 8, option A; 11/28 layout principle)",
+        "where": "CLAUDE.md, screen standards; docs/design-system.md sidebar header row and agent conversations",
+        "gauge": "Number of new sidebars or panels with a pane picker row or unlabeled icon row and no header row",
+        "note": "New, no data yet. The rule that followed adding header rows to the sidebars of the About, library, networking, and agent screens on 11/28 and 11/29",
+        "toCode": "Check that each pnpm shots screen has .side-head or .rs-head at the top of the sidebar"
+      }
     },
     {
       "id": "settings-row-card",
@@ -768,7 +1035,15 @@
       "review": "2026-12-29",
       "verdict": "watch",
       "note": "새로 생겨 자료 없음. 「저장」을 눌러야 적용되는 창 안의 켬 · 끔(잠그기 등)만 체크 상자로 남는다",
-      "toCode": "check-design.mjs가 설정 화면 파일의 input type=checkbox · 「켜기 · 끄기」 버튼을 잡기"
+      "toCode": "check-design.mjs가 설정 화면 파일의 input type=checkbox · 「켜기 · 끄기」 버튼을 잡기",
+      "en": {
+        "rule": "On/off settings that apply immediately are switches; Settings sections are row cards of \"name + one-line description + value\", and long explanations go in About › Settings",
+        "why": "Settings mixed three section shapes and three on/off controls (switch, checkbox, button) (11/29 user decision \"one shape for settings sections and on/off controls\", option A)",
+        "where": "CLAUDE.md, screen standards; docs/design-system.md switch and standard settings section shape; apps/web/src/SetRow.tsx",
+        "gauge": "PRs changing Settings screens that added on/off controls or multi-line descriptions outside SetRow and Switch",
+        "note": "New, no data yet. Only on/off options in dialogs that apply on \"Save\" (such as locking) stay checkboxes",
+        "toCode": "check-design.mjs catches input type=checkbox and \"Turn on / Turn off\" buttons in Settings screen files"
+      }
     },
     {
       "id": "central-rules-table",
@@ -787,7 +1062,14 @@
       "gauge": "중앙이 표와 다르게 움직였다는 피드백 수 (허락 · 합치기 · 승인 전달 · 새 대화 열기)",
       "review": "2026-12-30",
       "verdict": "watch",
-      "note": "새로 생겨 자료 없음. 표는 안내일 뿐이고 막는 것은 판정(agentPolicy.ts · critical.ts)이다. 고위험 PR은 11/30 바뀐 규칙(#874)대로 독립 검토 · PR 설명 · 사용자 브리핑 뒤 사용자가 승인하면 합친다(표의 합치기 줄, HIGH_RISK는 CLAUDE.md 목록과 같게 시험이 본다). 승인 없이 합치는 것을 막는 코드는 아직 없다"
+      "note": "새로 생겨 자료 없음. 표는 안내일 뿐이고 막는 것은 판정(agentPolicy.ts · critical.ts)이다. 고위험 PR은 11/30 바뀐 규칙(#874)대로 독립 검토 · PR 설명 · 사용자 브리핑 뒤 사용자가 승인하면 합친다(표의 합치기 줄, HIGH_RISK는 CLAUDE.md 목록과 같게 시험이 본다). 승인 없이 합치는 것을 막는 코드는 아직 없다",
+      "en": {
+        "rule": "What Central does by itself and what it leaves to the user live in one table (centralRules.ts), and that part of the Central and sub-conversation briefs is generated from the table",
+        "why": "Central's brief, the critical list, and the intent ledger disagreed, so Central behaved differently each time (11/30 user feedback)",
+        "where": "apps/server/src/centralRules.ts, centralBrief.ts, agentPrompts.ts",
+        "gauge": "Feedback that Central acted differently from the table (permissions, merges, passing on approvals, opening new conversations)",
+        "note": "New, no data yet. The table is only guidance; the verdict (agentPolicy.ts, critical.ts) does the blocking. High-risk PRs are merged per the rule changed 11/30 (#874): independent review, PR description, briefing to the user, then merge on user approval (the table's merge row; a test checks that HIGH_RISK matches the CLAUDE.md list). No code yet blocks merging without approval"
+      }
     },
     {
       "id": "central-read-tools",
@@ -800,7 +1082,14 @@
       "gauge": "중앙의 허락 물음 수를 12/1 조사와 같은 방법으로 다시 세어 줄었는지",
       "review": "2026-12-15",
       "verdict": "watch",
-      "note": "12/1 합침(#892). 다시 볼 때 `sed -n 줄,줄p 파일` 꼴만 허락하는 규칙을 더 넣을지 정한다. 판정 코드 자체의 규칙은 command-permission 줄"
+      "note": "12/1 합침(#892). 다시 볼 때 `sed -n 줄,줄p 파일` 꼴만 허락하는 규칙을 더 넣을지 정한다. 판정 코드 자체의 규칙은 command-permission 줄",
+      "en": {
+        "rule": "Give Central read tools (chat_read, repos_status) so read-only checks don't ask for permission",
+        "why": "12/1 investigation: of 197 commands Central ran, 100 asked for permission, and 80 of those were read-only",
+        "where": "#892 (Central conversation)",
+        "gauge": "Whether Central's permission questions went down, recounted the same way as the 12/1 investigation",
+        "note": "Merged 12/1 (#892). At review, decide whether to add a rule that allows only the `sed -n N,Mp file` form. Rules for the verdict code itself are in the command-permission entry"
+      }
     },
     {
       "id": "central-no-git-writes",
@@ -815,7 +1104,14 @@
       "gauge": "중앙의 git · gh 쓰기 허락 카드 수와 정리 도구가 지우지 않고 돌려준 까닭의 종류 (12/1 조사와 같은 방법으로)",
       "review": "2026-12-15",
       "verdict": "watch",
-      "note": "막지 않고 묻는다(드문 일이고, 하위 대화를 열 수 없을 때의 길 하나를 남김). 정리 도구는 따로 둔 작업 폴더에만 쓴다: 작업 폴더를 두지 않은 컴퓨터에서는 아무것도 하지 않는다. 판정 코드 자체의 규칙은 command-permission 줄"
+      "note": "막지 않고 묻는다(드문 일이고, 하위 대화를 열 수 없을 때의 길 하나를 남김). 정리 도구는 따로 둔 작업 폴더에만 쓴다: 작업 폴더를 두지 않은 컴퓨터에서는 아무것도 하지 않는다. 판정 코드 자체의 규칙은 command-permission 줄",
+      "en": {
+        "rule": "In Central's shell, git and gh writes (commit, branch, push, PR, merge) ask first. Cleaning up merged working copies and pulling main go through tidy tools the server checks and runs on its behalf (repos_tidy, repos_pull)",
+        "why": "12/1 user decision \"Central only reads, splits, and relays\": Central asked about read commands yet ran `git -C <other repo> commit` and `push` in any repository without asking (replaces 11/19 \"Central has git edit permission\")",
+        "where": "apps/server/src/agentPolicy.ts, packages/core/src/chat-readonly.ts, apps/server/src/centralTidy.ts (Central conversation)",
+        "gauge": "Number of permission cards for Central's git and gh writes, and the kinds of reasons the tidy tools gave for not deleting (counted the same way as the 12/1 investigation)",
+        "note": "It asks rather than blocks (it's rare, and this leaves one path for when a sub-conversation can't be opened). The tidy tools write only to the separate working folder: on computers without one they do nothing. Rules for the verdict code itself are in the command-permission entry"
+      }
     },
     {
       "id": "central-os-isolation",
@@ -828,7 +1124,14 @@
       "gauge": "격리 안에서 중앙이 막혀 다시 시도한 횟수(gh · fetch · ps), gh_read를 쓴 횟수, 사용자가 허락했는데 격리가 막은 명령의 수",
       "review": "2026-12-15",
       "verdict": "watch",
-      "note": "12/2 만듦. 판정은 가볍게 하지 않았다(격리 안에서 반드시 실패하는 gh · 루프백 curl · git fetch만 돌리기 전에 거절). 다시 볼 때: 격리가 막아 주니 중앙의 읽기 판정을 넓혀 물음을 줄일지, 허락해도 격리가 막는 쓰기 물음을 거절로 바꿀지"
+      "note": "12/2 만듦. 판정은 가볍게 하지 않았다(격리 안에서 반드시 실패하는 gh · 루프백 curl · git fetch만 돌리기 전에 거절). 다시 볼 때: 격리가 막아 주니 중앙의 읽기 판정을 넓혀 물음을 줄일지, 허락해도 격리가 막는 쓰기 물음을 거절로 바꿀지",
+      "en": {
+        "rule": "Central's commands also run inside the OS sandbox (it can't write to the working folder either; gh reads go through the server tool gh_read)",
+        "why": "12/2 user decision \"block mainly what must never happen and keep it simple, rather than narrowing permissions\": to build the wall with OS sandboxing instead of verdicts on command text",
+        "where": "apps/server/src/agentSandbox.ts, centralGh.ts (design: docs/specs/2026-11-27-agent-sandbox.md section 7)",
+        "gauge": "Times Central retried after being blocked in the sandbox (gh, fetch, ps), times gh_read was used, number of commands the user allowed but the sandbox blocked",
+        "note": "Built 12/2. The verdict was not loosened (only gh, loopback curl, and git fetch, which always fail inside the sandbox, are declined before running). At review: since the sandbox blocks, whether to widen Central's read verdict to cut questions, and whether to turn write questions that the sandbox blocks even when allowed into declines"
+      }
     },
     {
       "id": "app-folder-split",
@@ -841,7 +1144,14 @@
       "gauge": "옮긴 컴퓨터에서 자동 업데이트가 막히지 않았는지, 중앙 대화가 끊기지 않고 이어졌는지",
       "review": "2026-12-05",
       "verdict": "watch",
-      "note": "12/1 한 대에서 시작했다. 문제가 없으면 다른 컴퓨터로 넓힌다"
+      "note": "12/1 한 대에서 시작했다. 문제가 없으면 다른 컴퓨터로 넓힌다",
+      "en": {
+        "rule": "Run the live app from a folder separate from the working folder (the app folder)",
+        "why": "The live app ran straight from the working folder that people and agents edit, so one unsaved edit stopped automatic updates (#880)",
+        "where": "#887 (public issue #880), the working folder in Settings › App info",
+        "gauge": "Whether automatic updates stayed unblocked on computers that moved, and whether the Central conversation continued without breaks",
+        "note": "Started on one computer 12/1. If there are no problems, extend to other computers"
+      }
     },
     {
       "id": "update-blocked-notice",
@@ -854,7 +1164,14 @@
       "gauge": "3시간이 이르거나 늦지 않은지, 알림이 실제로 막힘을 일찍 드러냈는지",
       "review": "2026-12-15",
       "verdict": "watch",
-      "note": "알리기만 하고 파일은 건드리지 않는다"
+      "note": "알리기만 하고 파일은 건드리지 않는다",
+      "en": {
+        "rule": "If automatic updates are blocked for more than 3 hours, a notice goes at the top of \"To answer\" in the notice bell",
+        "why": "A stopped automatic update showed only in logs and a tooltip, so nobody noticed it had stopped for two days on one computer (#880)",
+        "where": "#884, #889 (notice bell, Settings › App info)",
+        "gauge": "Whether 3 hours is neither too early nor too late, and whether the notice actually surfaced blocks early",
+        "note": "It only notifies and doesn't touch files"
+      }
     },
     {
       "id": "central-feedback-old-version",
@@ -867,7 +1184,14 @@
       "gauge": "함께 쓰는 컴퓨터가 모두 #886 뒤 버전이 됐는지",
       "review": "2026-12-08",
       "verdict": "watch",
-      "note": "모두 새 버전이면 틈이 닫힌다. 아니면 확인 전 항목을 그 컴퓨터에만 두는 방어를 만들지 정한다"
+      "note": "모두 새 버전이면 틈이 닫힌다. 아니면 확인 전 항목을 그 컴퓨터에만 두는 방어를 만들지 정한다",
+      "en": {
+        "rule": "A gap where unconfirmed feedback left by Central can leak out through computers on an old version",
+        "why": "Versions after #886 don't process or send feedback left by Central until the user confirms it, but computers running earlier versions don't know this promise",
+        "where": "#839, #886 (known limit)",
+        "gauge": "Whether all shared computers are on a version after #886",
+        "note": "The gap closes once every computer is on the new version. Otherwise, decide whether to build a defense that keeps unconfirmed items only on that computer"
+      }
     },
     {
       "id": "note-proofread",
@@ -880,7 +1204,14 @@
       "gauge": "써 본 횟수와 제안을 받아들인 비율, 지침을 사용자가 고치는 화면이 필요한지",
       "review": "2026-12-15",
       "verdict": "watch",
-      "note": "12/1 합침. 지침은 앱 저장소의 문서라 지금은 사용자가 화면에서 고치지 못한다"
+      "note": "12/1 합침. 지침은 앱 저장소의 문서라 지금은 사용자가 화면에서 고치지 못한다",
+      "en": {
+        "rule": "Note proofreading: hand off proofreading of a note or concept note with /proofread in the conversation input (proofreading guide)",
+        "why": "Each time proofreading was handed off, what to check and how to deliver it had to be spelled out",
+        "where": "#890",
+        "gauge": "Times used and share of suggestions accepted, and whether a screen for the user to edit the guide is needed",
+        "note": "Merged 12/1. The guide is a document in the app repository, so for now the user can't edit it on screen"
+      }
     },
     {
       "id": "doc-card-preview-scale",
@@ -893,7 +1224,14 @@
       "gauge": "글자가 너무 작거나 크지 않은지 (사용자 판단)",
       "review": "2026-12-08",
       "verdict": "watch",
-      "note": "비율은 값 하나(0.6)라 바꾸기 쉽다"
+      "note": "비율은 값 하나(0.6)라 바꾸기 쉽다",
+      "en": {
+        "rule": "Document card previews show the rendered look scaled down to 0.6×",
+        "why": "The preview was the plain source text, unlike how the document looks when opened (user feedback)",
+        "where": "#881",
+        "gauge": "Whether the text is too small or too large (the user's judgment)",
+        "note": "The ratio is a single value (0.6), so it's easy to change"
+      }
     },
     {
       "id": "central-small-writes",
@@ -906,7 +1244,14 @@
       "gauge": "한 파일 20줄 이하인 하위 대화의 수가 늘었는지",
       "review": "2026-12-15",
       "verdict": "watch",
-      "note": "늘었으면 하위 대화를 열 때 모델 · 노력을 고르게 한다"
+      "note": "늘었으면 하위 대화를 열 때 모델 · 노력을 고르게 한다",
+      "en": {
+        "rule": "Central delegates instead of writing directly: the cost of small write tasks",
+        "why": "12/1 investigation: of 13 sub-conversations Central opened in 7 days, 0 were small writes of 20 lines or fewer in one file. Opening sub-conversations even for small tasks could get costly, so this is being watched",
+        "where": "Central rules table (central-rules-table entry)",
+        "gauge": "Whether the number of sub-conversations for 20 lines or fewer in one file grew",
+        "note": "If it grows, let Central choose the model and effort when opening sub-conversations"
+      }
     },
     {
       "id": "sandboxed-allow",
@@ -919,7 +1264,14 @@
       "gauge": "격리 안 대화의 명령 물음 카드 수(0이어야 한다), 「operation not permitted」 뒤 같은 대화가 다른 꼴로 다시 시도한 수, 격리 안 대화가 묻지 않고 푸시 · 설치한 일 가운데 사용자가 되돌린 수",
       "review": "2026-12-16",
       "verdict": "watch",
-      "note": "격리를 띄우지 못한 컴퓨터(sandboxReady가 거짓) · 앱 고치기 · Codex · Gemini 대화는 전의 판정 그대로다. 강제 아닌 git push · 설치는 이제 묻지 않는다(새 인터넷 주소는 격리가 「웹 보기」대로 묻는다). 되돌림이 생기면 그 꼴만 거절 목록에 더할지 사용자에게 묻는다"
+      "note": "격리를 띄우지 못한 컴퓨터(sandboxReady가 거짓) · 앱 고치기 · Codex · Gemini 대화는 전의 판정 그대로다. 강제 아닌 git push · 설치는 이제 묻지 않는다(새 인터넷 주소는 격리가 「웹 보기」대로 묻는다). 되돌림이 생기면 그 꼴만 거절 목록에 더할지 사용자에게 묻는다",
+      "en": {
+        "rule": "Commands in conversations actually running under the OS sandbox (Claude research, knowledge, Central) don't ask: only the four absolute bans (minus rm -rf outside the temp folder, which the sandbox blocks) and lines that always fail inside the sandbox (loopback curl, Central's gh and git fetch) are declined; before plan approval only reads go unasked; modes, toggles, and \"always\" don't apply to these commands. When the sandbox is expected to start, commands fail if it can't (failIfUnavailable)",
+        "why": "12/2 user decisions \"only minimal, essential safeguards; no more security than typical agent apps\" and \"same as typical apps\": the wall is the OS sandbox, and like Claude Code (sandbox plus auto-allow inside it) and Codex (workspace-write sandbox), commands inside it aren't asked about. Long verdict rules and guidance only spend tokens",
+        "where": "apps/server/src/agentSandbox.ts (boxedBash, sandboxBrief), apps/server/src/agentPolicy.ts (judgeTool), apps/server/src/agentIsolation.ts (sandboxReady), design: docs/specs/2026-11-27-agent-sandbox.md section 8",
+        "gauge": "Number of command question cards in sandboxed conversations (should be 0), times the same conversation retried in another form after \"operation not permitted\", and pushes or installs made without asking in sandboxed conversations that the user reverted",
+        "note": "Computers that couldn't start the sandbox (sandboxReady is false) and App fixes, Codex, and Gemini conversations keep the old verdict. Non-forced git push and installs no longer ask (new internet addresses are asked about by the sandbox, following the \"Web\" setting). If something has to be reverted, ask the user whether to add just that form to the deny list"
+      }
     }
   ]
 }

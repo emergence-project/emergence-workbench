@@ -82,7 +82,7 @@ function checkTodoTarget(target: string): void {
 
 /** Prepare without writing so a classification batch is validated before any record changes. */
 function prepareComment(target: string, input: AppComment, now: Date, before: string, options: { storedAnchors?: boolean } = {}) {
-  if (input.kind !== '자동' && !COMMENT_KINDS.includes(input.kind)) throw new WorkbenchError(400, t('종류는 메모·할 일·질문·지시·하이라이트·자동', 'kind must be 메모, 할 일, 질문, 지시, 하이라이트, or 자동'))
+  if (input.kind !== '자동' && !COMMENT_KINDS.includes(input.kind)) throw new WorkbenchError(400, t('종류는 메모·할 일·질문·지시·하이라이트·자동', 'The kind must be memo (메모), to-do (할 일), question (질문), instruction (지시), highlight (하이라이트) or auto (자동)'))
   const kind = input.kind === '코멘트' || input.kind === '자동' ? '메모' : input.kind
   const text = typeof input.text === 'string' ? input.text.trim() : ''
   // 첫 본문 줄의 Markdown 인용을 고른 글 인용으로 오해하지 않게 한다(답변용 guardBody는 그대로).
@@ -323,10 +323,10 @@ function replaceBody(lines: string[], id: string, body: string): string[] {
 /** journal: false면 할 일을 끝내도 일지에 "완료"를 쓰지 않는다 (옛 메모를 옮길 때처럼 오늘 끝낸 일이 아닐 때) */
 export function updateComment(root: string, target: string, id: string, change: CommentChange, baseHash: string, { journal = true }: { journal?: boolean } = {}): CommentFile {
   const { state, color, text, kind, pinned } = change
-  if (kind !== undefined && !CHANGEABLE_KINDS.includes(kind)) throw new WorkbenchError(400, t('종류는 메모 · 할 일 · 질문 · 지시로 바꿀 수 있음', 'The kind can be changed to 메모, 할 일, 질문 or 지시'))
+  if (kind !== undefined && !CHANGEABLE_KINDS.includes(kind)) throw new WorkbenchError(400, t('종류는 메모 · 할 일 · 질문 · 지시로 바꿀 수 있음', 'The kind can be changed to memo (메모), to-do (할 일), question (질문) or instruction (지시)'))
   if (kind !== undefined && state !== undefined) throw new WorkbenchError(400, t('종류와 상태를 함께 바꾸지 않음', 'Change the kind and the state separately'))
   if (state === undefined && color === undefined && text === undefined && kind === undefined && pinned === undefined) throw new WorkbenchError(400, t('상태나 색, 글이 필요함', 'A state, color, or text is required'))
-  if (state !== undefined && !COMMENT_STATES.includes(state)) throw new WorkbenchError(400, t('상태는 대기·답함·끝냄', 'state must be 대기, 답함, or 끝냄'))
+  if (state !== undefined && !COMMENT_STATES.includes(state)) throw new WorkbenchError(400, t('상태는 대기·답함·끝냄', 'The state must be waiting (대기), answered (답함) or done (끝냄)'))
   if (color !== undefined && !HIGHLIGHT_COLORS.includes(color)) throw new WorkbenchError(400, t(`색은 ${HIGHLIGHT_COLORS.join(' · ')}`, `The color must be one of ${HIGHLIGHT_COLORS.join(' · ')}`))
   if (text !== undefined && (typeof text !== 'string' || text.length > 20_000)) throw new WorkbenchError(400, t('글은 20,000자 이내여야 함', 'Text must be 20,000 characters or fewer'))
   const result = rewrite(root, target, baseHash, (lines) => {
@@ -338,7 +338,7 @@ export function updateComment(root: string, target: string, id: string, change: 
     }
     // 메모도 완료할 수 있다 (11/21 안 A3): 끝냄만 적고, 다시 열면(대기) 상태 줄을 지워 표시 없는 메모로 돌아간다
     const memo = entry.kind === '메모' || entry.kind === '코멘트'
-    if (state !== undefined && (!isAgentKind(entry.kind) && entry.kind !== '할 일' && !memo || (entry.kind === '할 일' || memo) && state === '답함')) throw new WorkbenchError(400, t('질문·지시는 대기·답함·끝냄, 할 일·메모는 대기·끝냄으로 바꿀 수 있음', 'A question or instruction can be set to 대기, 답함, or 끝냄; a to-do or memo to 대기 or 끝냄'))
+    if (state !== undefined && (!isAgentKind(entry.kind) && entry.kind !== '할 일' && !memo || (entry.kind === '할 일' || memo) && state === '답함')) throw new WorkbenchError(400, t('질문·지시는 대기·답함·끝냄, 할 일·메모는 대기·끝냄으로 바꿀 수 있음', 'A question or instruction can be set to waiting (대기), answered (답함) or done (끝냄); a to-do or memo to waiting (대기) or done (끝냄)'))
     let out = [...lines]
     const cr = lines[s]!.endsWith('\r') ? '\r' : ''
     if (kind !== undefined && kind !== entry.kind) {
@@ -402,7 +402,7 @@ export function setCommentState(root: string, target: string, id: string, state:
 export function deleteComment(root: string, target: string, id: string, baseHash: string): CommentFile {
   return rewrite(root, target, baseHash, (lines) => {
     const [s, e] = sectionOf(lines, id)
-    if (lines.slice(s, e).some((l) => ANSWER_RE.test(l.replace(/\r$/, '')))) throw new WorkbenchError(409, t('답이 달린 코멘트는 지우지 않습니다. 끝냄으로 바꾸세요', 'Comments with answers are not deleted. Set them to 끝냄 instead'))
+    if (lines.slice(s, e).some((l) => ANSWER_RE.test(l.replace(/\r$/, '')))) throw new WorkbenchError(409, t('답이 달린 코멘트는 지우지 않습니다. 끝냄으로 바꾸세요', 'Comments with answers are not deleted. Mark them done instead'))
     const out = [...lines]
     out.splice(s, e - s)
     return out

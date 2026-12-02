@@ -149,7 +149,7 @@ export class DebateChats extends RoomChats {
     // 단체방 · 토론이 꺼져 있으면(12/2 새 설치) /토론은 보통 말로 중앙에게 간다
     if (c.rid === CENTRAL_RID && prompt === undefined && this.groupRoom() && OPEN.test(m.text)) {
       const q = m.text.replace(OPEN, '').replace(/(^|\s)@\S+/g, ' ').replace(/[ \t]+/g, ' ').trim()
-      if (!q) throw new WorkbenchError(400, t('/토론 뒤에 물음을 적어 주세요', 'Write the question after /토론'))
+      if (!q) throw new WorkbenchError(400, t('/토론 뒤에 물음을 적어 주세요', 'Write the question after /debate'))
       const agents = mentionsOf(m.text).filter((a): a is AgentKind => a !== 'all')
       const mine: ChatItem = { kind: 'user', at: now(), text: m.text }
       c.items.push(mine)

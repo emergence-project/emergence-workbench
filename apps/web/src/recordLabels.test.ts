@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { kindLabel, stateLabel } from './recordLabels'
+import { journalTextLabel, kindLabel, recordTitleLabel, stateLabel } from './recordLabels'
 
 const screen = vi.hoisted(() => ({ lang: 'ko' as 'ko' | 'en' }))
 vi.mock('./i18n', () => ({ t: (ko: string, en: string) => (screen.lang === 'ko' ? ko : en) }))
@@ -24,5 +24,16 @@ describe('기록 종류·상태 이름', () => {
     expect(stateLabel('답함')).toBe('Answered')
     // 모르는 값은 그대로
     expect(kindLabel('새 종류')).toBe('새 종류')
+  })
+
+  it('기록 대상 이름과 일지 줄의 앞말은 영어 화면에서만 바뀐다', () => {
+    expect(recordTitleLabel('노트 Extending')).toBe('노트 Extending')
+    expect(journalTextLabel('에이전트 고침 되돌림 · claude · "a…"')).toBe('에이전트 고침 되돌림 · claude · "a…"')
+    screen.lang = 'en'
+    expect(recordTitleLabel('노트 Extending')).toBe('Note: Extending')
+    expect(recordTitleLabel('개념노트 Planar graph')).toBe('Concept note: Planar graph')
+    expect(recordTitleLabel('원고 PDF')).toBe('Manuscript PDF')
+    expect(recordTitleLabel('노트북 정리')).toBe('노트북 정리')
+    expect(journalTextLabel('에이전트 고침 되돌림 · claude · "a…"')).toBe('Reverted an agent edit · claude · "a…"')
   })
 })

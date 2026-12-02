@@ -7,6 +7,7 @@ import type { DayDigest, DayItem } from '@rw/core/contract/days'
 import type { Memo } from '@rw/core/contract/memos'
 import type { RuleEntry } from '@rw/core/contract/rules'
 import { parseSubject } from './appupdate.js'
+import { t } from './i18n.js'
 import { COMMENTS_DIR, cachedRecordFile, recordFileNames } from './commentsRead.js'
 import { git } from './git.js'
 import { ARCHIVE_DIR } from './recordArchive.js'
@@ -111,7 +112,7 @@ export function reviewItems(rules: RuleEntry[], days: Set<string>): Map<string, 
   for (const r of rules) {
     if (!days.has(r.review)) continue
     const list = out.get(r.review) ?? []
-    list.push({ type: 'review', time: '', id: r.id, rule: r.rule, kind: r.kind })
+    list.push({ type: 'review', time: '', id: r.id, rule: t(r.rule, r.en?.rule ?? r.rule), kind: r.kind })
     out.set(r.review, list)
   }
   return out
