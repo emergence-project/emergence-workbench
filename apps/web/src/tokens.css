@@ -100,6 +100,9 @@
   --card-picker-preview-height: 96px;
   --card-picker-thumb-width: 36px;
   --card-picker-border: 1px;
+  /* 에이전트 대화의 답 말풍선 · 중앙이 전한 말의 최대 폭 (12/2 시안 E): 메신저처럼 오른쪽에 빈 자리를 둔다. 좁은 곳(폰 · 오른쪽 사이드바 패널)은 덜 비운다 (라이트·다크 공용) */
+  --chat-bubble-max: 85%;
+  --chat-bubble-max-narrow: 94%;
   /* 겹침 순서 (위로 갈수록 앞): 툴팁 < 메뉴 < 빠른 메모 < 창 · 떠 있는 메뉴 < 창 위의 창 · 피드백 버튼 < 알림 < 피드백 모드.
      부품 안의 작은 겹침(1–9)은 숫자로 둔다 */
   --z-tooltip: 30; --z-menu: 40; --z-quick: 45; --z-overlay: 50; --z-overlay-top: 51; --z-toast: 60; --z-feedback: 70;
