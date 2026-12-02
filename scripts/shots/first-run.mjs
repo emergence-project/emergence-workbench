@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { chromium, request } from 'playwright-core'
+
+// 시작하기 (12/2 공개 배포 준비, Tutorial.tsx · tutorialGuide.tsx): 시작하기 쪽에서 세 단계를 실제 화면으로 따라가 「준비됐습니다」까지 간다.
+//   ① Claude 로그인: 이 맥의 로그인 상태(/api/agent-chats/agents)를 가로채 처음에는 로그인 안 됨 → 설정의 로그인 자리 + 안내 카드 → 로그인됨으로 바꾸면 저절로 돌아온다
+//   ② 폴더 고르기: 노트가 없는 임시 폴더(git 아님)를 등록 창 「이 컴퓨터 폴더」로 등록 → 예제 노트가 생기고 돌아온다
+//   ③ 질문: 예제 노트에서 글을 골라 질문 → @claude로 보내기 → 예제 모드의 정해진 에이전트(agentSample.ts)가 답한다 → 답이 펼쳐져 보이고 마치기
+//   끝: 「준비됐습니다」와 「<폴더> 열기」 · 「홈으로」. 건너뛰기와 설정 › 앱 기본정보의 다시 보기도 본다.
+// 단계마다 그림을 shots/first-run/에 남긴다(CI 산출물 shots에 들어간다). 실패한 사례는 그 순간의 그림을 <사례>-fail.png로.
+// pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/first-run.mjs <url> [그림 폴더]
+assert(process.argv[2], 'Usage: node scripts/shots/first-run.mjs <loopback-sandbox-url> [output-directory]')
+const base = new URL(process.argv[2])
+assert(['http:', 'https:'].includes(base.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname))
+assert.equal(base.pathname, '/')
+const out = path.resolve(process.argv[3] ?? 'shots/first-run')
+await fs.mkdir(out, { recursive: true })
+const api = await request.newContext({ baseURL: base.href })
+assert.equal((await (await api.get('/api/researches')).json()).sandbox, true, 'Requires a sandbox server')
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+let failed = false
+const temps = []
+
+async function caseOf(name, run) {
+  if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
+  const context = await browser.newContext({ viewport: { width: 1200, height: 760 }, reducedMotion: 'reduce' })
+  const page = await context.newPage()
+  page.setDefaultTimeout(15000)
+  await page.addInitScript(() => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  // 시작하기를 처음 상태로 (지난 사례 · 지난 실행의 진행을 지운다)
+  assert.equal((await api.put('/api/tutorial', { data: { state: 'open' } })).status(), 200)
+  try { await run(page); assert.deepEqual(errors, [], 'Application threw during the browser regression'); console.log(`PASS ${name}`) }
+  catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}-fail.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
+  finally { await context.close().catch(() => {}) }
+}
+
+/** 이 맥의 Claude 로그인 상태를 흉내 낸다. 돌려준 함수로 로그인됨으로 바꾼다 */
+async function fakeLogin(page, login) {
+  let now = login
+  await page.route(`${base.origin}/api/agent-chats/agents`, async (route) => {
+    const res = await route.fetch()
+    const body = await res.json()
+    const agents = body.agents.map((a) => a.id === 'claude-code' ? { ...a, installed: true, login: now, ...(now ? { email: 'name@example.com', plan: 'Max' } : {}) } : a)
+    await route.fulfill({ response: res, json: { ...body, agents } })
+  })
+  return () => { now = true }
+}
+const row = (page, ui) => page.locator(`[data-ui="${ui}"]`)
+const shot = (page, name) => page.screenshot({ path: `${out}/${name}.png` })
+
+await caseOf('walk-to-end', async (page) => {
+  const signIn = await fakeLogin(page, false)
+  await page.goto(`${base.href}#/start`)
+  await row(page, '시작하기 단계').waitFor()
+  // 세 단계가 늘 보이고, 지금 단계(①)만 주황 점 · 주 버튼
+  assert.equal(await page.locator('[data-ui="시작하기 단계"] .setup-row').count(), 3)
+  await row(page, 'Claude 로그인 단계').locator('.g.blocked').waitFor()
+  assert.equal(await page.locator('[data-ui="시작하기 단계 버튼"]').count(), 1)
+  await page.locator('[data-ui="시작하기 단계 버튼"]:not(:disabled)').waitFor()
+  await shot(page, '1-start')
+
+  // ① 설정의 로그인 자리로 가서 안내 카드. 로그인되면 저절로 돌아온다
+  await page.locator('[data-ui="시작하기 단계 버튼"]').click()
+  await page.waitForURL((u) => u.hash.startsWith('#/settings/agents'))
+  await page.locator('[data-ui="안내 카드"]', { hasText: 'Claude 로그인' }).waitFor()
+  await page.locator('.guide-mark').waitFor()
+  await shot(page, '2-login-guide')
+  signIn()
+  await page.waitForURL((u) => u.hash === '#/start', { timeout: 15000 })
+  await row(page, 'Claude 로그인 단계').locator('.g.solved').waitFor()
+  await row(page, 'Claude 로그인 단계').getByText('name@example.com').waitFor()
+  await row(page, '폴더 고르기 단계').locator('.g.blocked').waitFor()
+
+  // ② 등록 창이 「이 컴퓨터 폴더」로 열리고, 노트가 없는 폴더를 등록하면 예제 노트가 생긴다
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'rw-first-run-'))
+  temps.push(dir)
+  await fs.writeFile(path.join(dir, 'README.md'), '# 내 폴더\n')
+  await page.locator('[data-ui="시작하기 단계 버튼"]').click()
+  const dialog = page.locator('[data-ui="연구 등록 창"]')
+  await dialog.waitFor()
+  await dialog.locator('[role="radio"][aria-checked="true"]', { hasText: '이 컴퓨터 폴더' }).waitFor()
+  await page.locator('[data-ui="안내 카드"]', { hasText: '폴더 고르기' }).waitFor()
+  await dialog.locator('input.mono').fill(dir)
+  await dialog.locator('input.mono').press('Enter')
+  const add = dialog.locator('.dialog-foot .btn.primary:not(:disabled)', { hasText: '등록' })
+  await add.waitFor()
+  await shot(page, '3-folder-guide')
+  await add.click()
+  await page.waitForURL((u) => u.hash === '#/start')
+  await row(page, '폴더 고르기 단계').locator('.g.solved').waitFor()
+  await row(page, '폴더 고르기 단계').getByText('예제 노트를 만들었습니다').waitFor()
+  const notes = await fs.readdir(path.join(dir, 'workbench/notes'))
+  assert.equal(notes.length, 1, 'Exactly one sample note is made')
+  assert.deepEqual((await fs.readdir(dir)).sort(), ['README.md', 'workbench'], 'Nothing outside workbench/ is touched')
+
+  // ③ 노트에서 글을 골라 질문 → 보내기 → 에이전트(예제)의 답이 펼쳐져 보인다
+  await page.locator('[data-ui="시작하기 단계 버튼"]').click()
+  await page.waitForURL((u) => u.hash.includes('/w/'))
+  await page.locator('[data-ui="안내 카드"]', { hasText: '질문 남기기' }).waitFor()
+  // 사람처럼 문장 일부를 끌어 고른다
+  const para = page.locator('.note-ask p', { hasText: '삼각형의 세 내각' }).filter({ visible: true }).first()
+  const box = await para.boundingBox()
+  assert(box, 'The sample sentence is on screen')
+  await page.mouse.move(box.x + 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + Math.min(240, box.width - 4), box.y + box.height / 2, { steps: 8 })
+  await page.mouse.up()
+  await page.locator('[data-ui="고른 글 질문"]').waitFor()
+  await shot(page, '4-ask-select')
+  await page.locator('[data-ui="고른 글 질문"]').click()
+  const composer = page.locator('[data-ui="적기 칸"]').filter({ has: page.locator('.record-attached') }).first()
+  await composer.waitFor()
+  const input = composer.locator('textarea').first()
+  assert.match(await input.inputValue(), /@claude/, 'The question input starts with @claude')
+  await input.press('End')
+  await input.pressSequentially('구면에서도 그럴까?')
+  await page.locator('.guide-tip', { hasText: '눌러 보내기' }).waitFor()
+  await shot(page, '5-ask-send')
+  await composer.locator('.record-composer-actions .btn.primary').click()
+  // 에이전트가 받았다 → 답 (예제 에이전트는 몇 초 안에 답한다. 받은 카드가 너무 빨리 지나가면 건너뛴다)
+  await page.locator('[data-ui="안내 카드"]', { hasText: /에이전트가 받았습니다|답이 왔습니다/ }).waitFor()
+  if (await page.locator('[data-ui="안내 카드"]', { hasText: '에이전트가 받았습니다' }).count()) await shot(page, '6-ask-wait')
+  const finish = page.locator('[data-ui="시작하기 마치기"]')
+  await finish.waitFor({ timeout: 60000 })
+  await page.locator('[data-ui="기록 줄"] [data-ui="에이전트 글"]').filter({ visible: true }).first().waitFor()
+  await shot(page, '7-ask-answer')
+  await finish.click()
+
+  // 끝: 준비됐습니다
+  await page.waitForURL((u) => u.hash === '#/start')
+  await page.locator('main[data-ui="시작하기"] h1.h-title', { hasText: '준비됐습니다' }).waitFor()
+  assert.equal(await page.locator('[data-ui="시작하기 단계"] .g.solved').count(), 3)
+  await page.locator('[data-ui="시작하기 프로젝트 열기"]', { hasText: path.basename(dir) }).waitFor()
+  await page.locator('[data-ui="시작하기 홈으로"]').waitFor()
+  assert.equal(await page.locator('[data-ui="시작하기 건너뛰기"]').count(), 0)
+  await shot(page, '8-end')
+  assert.equal((await (await api.get('/api/tutorial')).json()).state, 'done')
+
+  // 설정 › 앱 기본정보의 다시 보기: 진행을 지우고 처음부터 (로그인은 이 맥의 상태라 그대로 됨)
+  await page.goto(`${base.href}#/settings/update`)
+  await page.locator('[data-ui="시작하기 다시 보기"]').click()
+  await page.waitForURL((u) => u.hash === '#/start')
+  await row(page, '폴더 고르기 단계').locator('.g.blocked').waitFor()
+  await page.locator('main[data-ui="시작하기"] h1.h-title', { hasText: '시작하기' }).waitFor()
+  // 등록한 임시 폴더는 목록에서 뺀다 (예제 설정에만 남는 기록)
+  const real = await fs.realpath(dir)
+  const list = (await (await api.get('/api/researches')).json()).researches
+  for (const r of list.filter((x) => x.path === dir || x.path === real)) await api.delete(`/api/researches/${encodeURIComponent(r.id)}`)
+})
+
+await caseOf('skip-and-replay', async (page) => {
+  await fakeLogin(page, true)
+  await page.goto(`${base.href}#/start`)
+  await row(page, '폴더 고르기 단계').locator('.g.blocked').waitFor()
+  await page.locator('[data-ui="시작하기 건너뛰기"]').click()
+  await page.waitForURL((u) => u.hash === '#/' || u.hash === '')
+  assert.equal((await (await api.get('/api/tutorial')).json()).state, 'skipped')
+  await page.goto(`${base.href}#/start`)
+  await page.locator('[data-ui="시작하기 다시 보기"]', { hasText: '처음부터 다시 보기' }).click()
+  await page.locator('[data-ui="시작하기 건너뛰기"]').waitFor()
+  assert.equal((await (await api.get('/api/tutorial')).json()).state, 'open')
+})
+
+await browser.close()
+for (const d of temps) await fs.rm(d, { recursive: true, force: true })
+process.exit(failed ? 1 : 0)

@@ -1,0 +1,19 @@
+/*
+ * 안내 카드와 「여기」 표시 (12/2 시작하기, tutorialGuide.tsx, 디자인 문서 3절).
+ * 안내 카드: 실제 화면 위 가운데 패널 아래에 뜨는 흰 카드(창 위에도). 머리 「시작하기 n / 3」 · 단계 점 · 건너뛰기, 굵은 제목, 설명, 오른쪽 아래 행동.
+ * 「여기」 표시: 누를 곳을 두르는 입력란 초점 색(--focus-line) 테두리와 그 위 작은 이름(툴팁 모양). 누르는 것을 막지 않는다.
+ */
+.guide-card { position: fixed; z-index: var(--z-toast); bottom: var(--sp-5); width: min(520px, calc(100vw - 2 * var(--sp-4))); transform: translateX(-50%);
+  display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4); background: var(--bg); color: var(--text);
+  border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
+.guide-head { display: flex; align-items: center; gap: var(--sp-2); color: var(--text-2); font-size: var(--fs-sm); }
+.guide-head .sp { flex: 1; }
+.guide-dots { display: inline-flex; gap: var(--sp-1); }
+.guide-dots .g { margin: 0; }
+.guide-title { display: flex; align-items: center; gap: var(--sp-2); font-weight: var(--fw-strong); font-size: var(--fs-md); }
+.guide-text { color: var(--text-2); font-size: var(--fs-sm); margin: 0; }
+.guide-acts { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-1); }
+.guide-acts:empty { display: none; }
+.guide-mark { position: fixed; z-index: var(--z-toast); pointer-events: none; border: 2px solid var(--focus-line); border-radius: var(--r-sm); }
+.guide-tip { position: absolute; bottom: calc(100% + 4px); right: 0; background: var(--text); color: var(--bg); font-size: var(--fs-xs); padding: 2px var(--sp-2); border-radius: var(--r-sm); white-space: nowrap; }
+@media (max-width: 640px) { .guide-card { bottom: var(--sp-3); } }

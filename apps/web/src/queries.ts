@@ -110,6 +110,8 @@ export const qk = {
   researchIssues: ['research-issues'] as const,
   /** 설정 › 기능: 이 컴퓨터의 플러그인 설치 상태 (plugins/index.tsx) */
   plugins: ['plugins'] as const,
+  /** 시작하기의 진행 (Tutorial.tsx · tutorialGuide.tsx) */
+  tutorial: ['tutorial'] as const,
   /** 답을 기다리는 에이전트 기록 (알림 종). researchIssues 아래 키라 그 키를 다시 받을 때 함께 받는다 */
   recordTurns: ['research-issues', 'record-turns'] as const,
   /** 연구 공통 규칙 (설정 › 공통 규칙, 개인 저장소 사본. 프로젝트 알림과 상관없다) */

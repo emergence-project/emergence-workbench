@@ -8,7 +8,7 @@ import type { ProjectKind, ResearchListItem } from './api'
 import { locale, pickFolderLabel, t } from './i18n'
 import { go } from './router'
 
-type Way = 'new' | 'github' | 'folder'
+export type Way = 'new' | 'github' | 'folder'
 
 /** 저장소를 고친 때: 올해면 "어제", "9/21", 해가 다르면 "2025. 12. 1." */
 function updatedLabel(iso: string): string {
@@ -40,8 +40,14 @@ function RepoRow({ r, picked, onPick }: { r: GitHubRepoItem; picked: boolean; on
  * 세 길: 새로 만들기(저장소 없이 시작, 10/30 "누구나 쓰는 공개 앱") · GitHub에서(이 컴퓨터의 GitHub 로그인으로 내 저장소 목록 → 받아 와서 등록) · 이 컴퓨터 폴더(경로).
  * GitHub · 폴더는 마지막이 같다: 경로 검사 → (workbench가 없으면 만들지 확인) → 등록. 새로 만들기는 서버가 폴더 · git · workbench/를 한 번에 만든다
  */
-export function RegisterDialog({ sandbox, all, onClose, onRegistered }: { sandbox?: boolean; all: ResearchListItem[]; onClose(): void; onRegistered(id: string): void }) {
-  const [way, setWay] = useState<Way>('new')
+export function RegisterDialog({ sandbox, all, onClose, onRegistered, start = 'new', tutorial }: {
+  sandbox?: boolean; all: ResearchListItem[]; onClose(): void; onRegistered(id: string): void
+  /** 처음 고른 길 (시작하기 ②는 「이 컴퓨터 폴더」, 12/2) */
+  start?: Way
+  /** 시작하기 ②에서 연 창: workbench/ 만들기를 미리 켜 두고, 이미 등록한 폴더면 그 프로젝트로 이어 간다 */
+  tutorial?: boolean
+}) {
+  const [way, setWay] = useState<Way>(start)
   const [path, setPath] = useState('')
   const [ins, setIns] = useState<Inspection | null>(null)
   const [create, setCreate] = useState(false)
@@ -83,7 +89,7 @@ export function RegisterDialog({ sandbox, all, onClose, onRegistered }: { sandbo
       if (!res.ok) return setError(body.error)
       setIns(body)
       setTitle(body.suggestedTitle)
-      setCreate(false)
+      setCreate(!!tutorial && !body.hasWorkbench)
       setRepoPicked(body.repoPreambles ?? [])
     } catch (e) {
       setError((e as Error).message)
@@ -163,7 +169,11 @@ export function RegisterDialog({ sandbox, all, onClose, onRegistered }: { sandbo
   const canClone = !cloning && !!cloneSource && !!parent.trim()
   /** 한글 조합을 끝내는 Enter는 보내지 않는다 (조합 중 Enter가 두 번 들어오는 브라우저가 있다) */
   const enter = (e: React.KeyboardEvent, ok: boolean, run: () => void) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && ok) run() }
-  const primary = ins
+  // 시작하기 ②: 이미 등록한 폴더면 그 프로젝트로 (다시 보기에서 쓰던 폴더를 고를 때)
+  const reuse = tutorial ? ins?.alreadyRegistered : null
+  const primary = reuse
+    ? <button className="btn primary" onClick={() => onRegistered(reuse)}>{t('이 프로젝트로 하기', 'Use this project')}</button>
+    : ins
     ? <button className="btn primary" disabled={!canRegister} onClick={() => void register()}>{t('등록', 'Add')}</button>
     : way === 'new'
       ? <button className="btn primary" disabled={!canMake} onClick={() => void make()}>{making ? t('만드는 중…', 'Creating…') : t('만들기', 'Create')}</button>

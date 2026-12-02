@@ -26,6 +26,12 @@ export function recordOpenKey(rid: string, target: string, id: string): string {
   return `${rid}:${target}:${id}`
 }
 
+/** 펼침을 밖에서 정한다 (시작하기 ③: 첫 답을 펼친 채 보인다, 12/2) */
+export function setRecordOpen(key: string, open: boolean): void {
+  const rest = read().filter((k) => k !== key)
+  if (open !== read().includes(key)) write(open ? [...rest, key] : rest)
+}
+
 export function useRecordOpen(key: string): [boolean, (open: boolean) => void] {
   const open = useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l) } }, () => read().includes(key))
   const set = useCallback((v: boolean) => {
