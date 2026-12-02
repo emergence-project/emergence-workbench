@@ -284,7 +284,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     try {
       for await (const m of q) {
         const msg = m as Parameters<typeof eventsOf>[0] & { message?: { usage?: Usage } }
-        // 계정마다 한도 (11/20 시안 4절): 이 계정 폴더의 값으로 적어 둔다 (설정 › 계정)
+        // 계정마다 한도 (11/20 시안 4절): 이 계정 폴더의 값으로 적어 둔다 (설정 › 에이전트 › 에이전트 계정과 기기관리)
         if (msg.type === 'rate_limit_event') noteClaudeLimit(input.env?.CLAUDE_CONFIG_DIR, msg.rate_limit_info)
         // 콘솔 계정의 이번 달 추정 지출 (11/30): 이 계정 폴더의 값에 이 세션이 늘린 만큼 더한다 (agentSpend.ts)
         // 더한 몫은 차례 끝 기록에 spent로 남는다 (화면의 대화 비용 합 · 차례 툴팁). 이어 연 · 되돌려 가른 세션은 이어 연 세션의 값에서 센다

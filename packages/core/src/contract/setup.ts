@@ -1,5 +1,5 @@
 /**
- * 시작 준비 API의 계약 (설정 › 계정과 홈의 "시작 준비" 카드, 서버 routes/setup.ts · 화면 api/setup.ts).
+ * 시작 준비 API의 계약 (계정 화면과 홈의 "시작 준비" 카드, 서버 routes/setup.ts · 화면 api/setup.ts).
  * 공개 저장소에서 앱을 받은 사람이 쓸 준비를 한 화면에서 마치게 한다 (10/20 15:35 피드백, 10/21 시안).
  * GitHub · 구글 연결은 각자의 API(github-repos · google/status)가 알려 준다.
  */

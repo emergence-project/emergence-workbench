@@ -20,7 +20,7 @@ export const GoogleStatus = z.object({
   synced: z.boolean(),
   /** 직접 만든 클라이언트의 ID (공용 클라이언트 ID는 보내지 않는다) */
   clientId: z.string().optional(),
-  /** 로그인이 만료되었거나 끊김 (설정 › 계정에서 다시 연결) */
+  /** 로그인이 만료되었거나 끊김 (계정 화면에서 다시 연결) */
   expired: z.literal(true).optional(),
   lastPush: z.object({ at: z.string(), error: z.string().optional() }).strict().nullable().optional(),
 }).strict()

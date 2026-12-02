@@ -1,5 +1,5 @@
 // /usage 카드 (11/30 사용자 승인 시안): 앱이 직접 받아 Claude 계정마다 5시간 · 주간 사용량, 다시 차는 때, 맡은 대화 종류를 보인다.
-// 읽은 때의 값을 그대로 남긴다. 막대 · 시각 모양은 설정 › 계정과 같다(ClaudeAccountsSettings의 LimitBar · when)
+// 읽은 때의 값을 그대로 남긴다. 막대 · 시각 모양은 설정 › 에이전트 › 에이전트 계정과 기기관리와 같다(ClaudeAccountsSettings의 LimitBar · when)
 import type { ChatItem } from './api'
 import { LimitBar, ROLE, when } from './ClaudeAccountsSettings'
 import { t } from './i18n'

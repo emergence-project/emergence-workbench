@@ -157,7 +157,7 @@ export function invalidationKeys(e: WorkbenchEvent): QueryKey[] {
   // 개인 저장소에서 새 처리 기록을 받으면 피드백 화면 · 레일의 수 (11/4: 앱을 다시 시작해야 보였다)
   if (e.type === 'feedback') return [qk.feedback, qk.days]
   if (e.type === 'account') return [qk.account, qk.setup, qk.githubRepos]
-  // 계정 목록의 한도를 뒤에서 채움 (11/30): 설정 › 계정 · 대화 종류별 계정이 다시 받는다
+  // 계정 목록의 한도를 뒤에서 채움 (11/30): 설정 › 에이전트 › 에이전트 계정과 기기관리 · 대화 종류별 계정이 다시 받는다
   if (e.type === 'agent-accounts') return [qk.claudeAccounts, qk.codexAccounts]
   // 앱 업데이트 상태는 AppUpdate.tsx가 따로 다시 확인한다 (App.tsx)
   if (e.type === 'app') return []

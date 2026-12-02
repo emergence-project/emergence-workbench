@@ -36,7 +36,7 @@ describe('Claude 계정', () => {
     expect(a.state().accounts[1]).toMatchObject({ name: 'Pro', email: 'p@example.com', login: true })
   })
 
-  // /usage (11/30): 로그인한 계정만 그 계정 폴더로 사용량을 묻고, 읽은 한도를 남겨 설정 › 계정 막대도 채운다
+  // /usage (11/30): 로그인한 계정만 그 계정 폴더로 사용량을 묻고, 읽은 한도를 남겨 설정 › 에이전트 › 에이전트 계정과 기기관리의 막대도 채운다
   it('사용량: 로그인한 계정 폴더마다 묻고, 맡은 대화 종류 · 이 대화 계정을 붙인다', async () => {
     const a = make()
     setLimitsFile(path.join(tmp, 'agent-limits.json'))
