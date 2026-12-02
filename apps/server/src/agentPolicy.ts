@@ -67,6 +67,7 @@ export interface PolicyCtx {
   /** 「늘」로 허락한 실행 프로그램 열쇠 (run:<프로그램>) */
   always?: (key: string) => boolean
   /** 이 대화의 PR이 고위험이면 그 까닭 (실행기가 app_merge 판정 앞에 PR에서 읽는다) */ mergeRisk?: () => MergeRisk | undefined
+  /** 읽기 도구에서 비밀로 보지 않을 이 대화 자신의 도구 출력 (12/2, agentOwnOutput.ts) */ own?: { path: (at: string, pattern: string) => boolean }
 }
 
 export type Verdict =
@@ -169,8 +170,8 @@ export const APP_OWNED = /\bgit(?:\s+(?:-[Cc]\s+\S+|-(?![Cc](?:\s|$))-?[A-Za-z0-
  * 비밀이 든 곳을 보면 한 번 묻는다. git fetch 도 묻지 않는다. git · gh로 커밋 · 브랜치 · 푸시 · PR 만들기 · 합치기는 11/19 "중앙은 깃 편집 권한"으로
  * 묻지 않았으나 12/1 사용자 결정 「중앙은 읽고 나누고 전하기만」으로 뺐다(`git -C <다른 저장소> push` 가 묻지 않고 돌았다): 이제 다른 모르는 명령처럼 묻는다(우회).
  * 막지 않고 묻는 까닭: 드문 일이고, 하위 대화를 열 수 없을 때 사용자가 보고 허락하는 길 하나는 남긴다. 합쳐진 작업 사본 치우기 · main 받기는
- * 서버가 확인하고 하는 정리 도구(repos_tidy · repos_pull, centralTidy.ts)로, 고칠 일은 하위 대화로 한다. 강제 푸시 · reset --hard · main 지우기 같은 되돌리기 어려운 것과, 도는 앱의 폴더(앱 폴더)의 작업 트리 · 체크아웃한 가지를
- * 바꾸는 checkout · merge · pull · stash 등(12/1: 중앙이 어느 폴더에 있든, agentAppTree.ts)은 허락으로도 풀지 않는다. 중앙이 띄운 보조 에이전트도 같은 판정을 거친다.
+ * 서버가 확인하고 하는 정리 도구(repos_tidy · repos_pull, centralTidy.ts)로, 고칠 일은 하위 대화로 한다. 강제 푸시 · reset --hard · main 지우기 같은 되돌리기 어려운 것과, 도는 앱의 폴더(앱 폴더)의 작업 트리 · 체크아웃한
+ * 가지를 바꾸는 checkout · merge · pull · stash 등(12/1: 중앙이 어느 폴더에 있든, agentAppTree.ts)은 허락으로도 풀지 않는다. 중앙이 띄운 보조 에이전트도 같은 판정을 거친다.
  * 그 밖(웹 등)은 보통 규칙대로. undefined = 보통 규칙으로.
  * 우회 (11/20 "언제나 막기보다 사용자 허락으로 푸는 길"): 목록에 없는 명령은 막지 않고 명령 · 까닭 · 폴더를 보이며 묻는다.
  * 허락은 한 번, 또는 이 대화에서 바로 그 명령만 늘. 자동 허락 · 시간 초과 기본값은 없고, neverBypass와 임시 폴더 밖 파일 쓰기(writesFiles, 11/24)는 허락해도 막는다
@@ -328,9 +329,9 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
     const wild = pat.split('/').findIndex((seg) => /[*?[{]/.test(seg))
     const fixed = wild < 0 ? pat : pat.split('/').slice(0, wild).join('/') || (path.isAbsolute(pat) ? '/' : '')
     const abs = ok(base) && fixed && !ok(path.resolve(base, fixed)) ? path.resolve(base, fixed) : base
-    // 자동 모드 (11/23): 어디든 읽되, 비밀이 든 곳(열쇠 · 앱 개인 설정 · 대화 기록)은 한 번 묻는다
+    // 자동 모드 (11/23): 어디든 읽되, 비밀이 든 곳(열쇠 · 앱 개인 설정 · 대화 기록)은 한 번 묻는다. 이 대화 자신의 도구 출력은 빼고 (12/2, agentOwnOutput.ts)
     if (ctx.mode === 'auto' && ctx.write !== 'read') {
-      if (touchesSecret(abs) || touchesSecret(pat)) return { kind: 'ask', summary: t(`비밀이 든 곳 읽기: ${abs}`, `Read a place that holds secrets: ${abs}`), key: `${tool}:${abs}`, label: t(`읽기 · ${abs}`, `Read · ${abs}`), once: true }
+      if ((touchesSecret(abs) && !(abs === base && ctx.own?.path(rawBase, pat))) || touchesSecret(pat)) return { kind: 'ask', summary: t(`비밀이 든 곳 읽기: ${abs}`, `Read a place that holds secrets: ${abs}`), key: `${tool}:${abs}`, label: t(`읽기 · ${abs}`, `Read · ${abs}`), once: true }
       if (autoNow(ctx).read) return { kind: 'allow' }
     }
     if (ok(abs)) return { kind: 'allow' }

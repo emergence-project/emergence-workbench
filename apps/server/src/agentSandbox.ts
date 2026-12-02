@@ -3,7 +3,8 @@
  * 판정이 놓친 명령도 폴더 밖을 쓰거나 비밀을 읽지 못하게 하는 벽은 OS가 한다: 에이전트 라이브러리의 sandbox 옵션 (맥 Seatbelt · 리눅스 bwrap · 윈도우 다른 사용자).
  * - 쓰기: 대화의 작업 폴더(cwd)와 임시 폴더만 (읽기 전용 대화 · 중앙 대화는 작업 폴더와 그 git 폴더도 막는다). git 의 훅 · 설정과 git 이 따라가는 자리 파일(commondir · gitdir · .git 파일),
  *   함께 읽는 폴더(additionalDirectories로 주면 쓰기가 열린다)는 막는다. 작업 폴더가 git worktree면 커밋이 쓰는 본체의 objects · refs · logs 만 연다
- * - 읽기: 앱 설정 폴더(대화 기록 · 계정 · 열쇠), 열쇠 · 로그인 파일은 막는다. 나머지는 열려 있다 (TeX · 파이썬 · 글꼴이 읽는 곳)
+ * - 읽기: 앱 설정 폴더(대화 기록 · 계정 · 열쇠), 열쇠 · 로그인 파일, Claude Code 계정 폴더의 로그인 파일과 대화 기록(projects/, 이 대화의 세션 폴더만 다시 엶, 12/2)은 막는다.
+ *   나머지는 열려 있다 (TeX · 파이썬 · 글꼴이 읽는 곳)
  * - 네트워크: 새 호스트마다 앱에 묻는다(canUseTool 'SandboxNetworkAccess' {host}, 판정이 「웹 보기」와 같이 본다).
  *   이 컴퓨터(루프백 · 「폰에서 보기」 이름)는 묻지 않고 막는다 (12/1, network.deniedDomains · ownComputer): 물음에는 포트가 없고, 한 번 허락하면
  *   라이브러리가 그 대화 내내 그 호스트의 모든 포트(앱 서버 · 터미널 길 포함)를 열어 두기 때문이다
@@ -97,8 +98,18 @@ export function ownComputerDenied(host: string): Verdict {
 const SECRET_VARS = [...new Set(['RW_KEY', 'GITHUB_TOKEN', 'GH_TOKEN', 'ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'HF_TOKEN', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN',
   // 앱이 아는 다른 에이전트의 로그인 (agentKinds.ts): 손 목록에서 빠지지 않게 거기서 가져온다 (12/2 검토)
   ...Object.values(ACP_AGENTS).flatMap((a) => a.loginEnv)])]
-/** 홈에서 읽기를 막을 곳 (열쇠 · 로그인) */
-const HOME_SECRETS = [...new Set(['.ssh', '.gnupg', '.aws', '.config/gh', '.netrc', '.git-credentials', '.docker/config.json', '.kube', '.claude/.credentials.json', 'Library/Keychains', ...Object.values(ACP_AGENTS).flatMap((a) => a.loginFiles)])]
+/** 홈에서 읽기를 막을 곳 (열쇠 · 로그인). .claude.json: 기본 계정의 Claude Code 설정, MCP 서버의 env 토큰을 품을 수 있다 (12/2 Opus 재검토) */
+const HOME_SECRETS = [...new Set(['.ssh', '.gnupg', '.aws', '.config/gh', '.netrc', '.git-credentials', '.docker/config.json', '.kube', '.claude/.credentials.json', '.claude.json', 'Library/Keychains', ...Object.values(ACP_AGENTS).flatMap((a) => a.loginFiles)])]
+
+/** Claude Code 계정 폴더를 통째로 막은 뒤 다시 여는 곳: 명령마다 읽는 셸 환경 (PATH 등). 이 대화의 세션 폴더 · session-env/<세션>은 따로 연다 */
+const CLAUDE_OPEN = ['shell-snapshots']
+const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** Claude Code가 작업 폴더를 기록 폴더 이름으로 바꾸는 꼴 (영숫자 밖은 -). 200자를 넘으면 해시를 붙이므로 그때는 열지 않는다 (읽기가 막힐 뿐) */
+export const projectSlug = (cwd: string): string | undefined => { const s = cwd.replace(/[^a-zA-Z0-9]/g, '-'); return s.length <= 200 ? s : undefined }
+/** 이 대화의 세션 폴더: 작업 폴더를 적힌 대로 · 실제 자리로 둘 다 (맥의 /var → /private/var) */
+function sessionDirs(claudeDir: string, cwd: string, session: string): string[] {
+  return [...new Set([cwd, real(cwd)].map(projectSlug).filter((s): s is string => !!s))].map((s) => path.join(claudeDir, 'projects', s, session))
+}
 
 /**
  * cwd 의 git 폴더들: 보통은 cwd/.git, worktree 면 .git 파일이 가리키는 폴더와 그 본체(commondir). 없으면 빈 값
@@ -130,8 +141,10 @@ export interface SandboxInput {
   configDir: string
   /** git 이 실제로 쓰는 훅 폴더 (git rev-parse --git-path hooks). core.hooksPath · include 를 git 이 푼 값 */
   hooksDir?: string
-  /** 더한 계정의 CLAUDE_CONFIG_DIR: 명령마다 읽는 셸 스냅숏만 다시 연다 */
+  /** 더한 계정의 CLAUDE_CONFIG_DIR: 명령마다 읽는 셸 스냅숏만 다시 연다. 없으면 이 컴퓨터의 계정 폴더(CLAUDE_CONFIG_DIR · ~/.claude) */
   accountDir?: string
+  /** 이 대화의 세션 id (실행기가 시작 전에 정한다): 그 세션의 기록 폴더(도구 출력)만 읽기를 다시 연다 */
+  session?: string
   home?: string
   env?: NodeJS.ProcessEnv
   /** 이 컴퓨터를 가리키는 바깥 이름 (「폰에서 보기」의 Tailscale 이름). 없으면 서버가 지금 아는 이름 */
@@ -169,9 +182,12 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
   const denyWrite = [...new Set([...(o.readOnly ? [cwd] : []), ...git, ...hooks, ...o.readable.map(real).filter((d) => !isUnder(d, cwd))])]
   // 작업 폴더가 앱 설정 폴더 안이면(그런 대화는 없어야 하지만) 그 폴더를 품은 칸만 빼고 나머지 칸을 막는다
   const config = isUnder(cwd, configDir) ? ls(configDir).map((n) => path.join(configDir, n)).filter((d) => !isUnder(cwd, d)) : [configDir]
-  const denyRead = [...config, ...HOME_SECRETS.map((p) => path.join(home, p))]
-  const account = o.accountDir && real(o.accountDir)
-  const allowRead = account ? ['shell-snapshots', 'session-env'].map((d) => path.join(account, d)) : []
+  // Claude Code 계정 폴더 (12/2): 통째로 막고(로그인 파일 · 모든 대화의 기록 · history.jsonl · file-history …), 셸 환경과 이 대화의 세션 폴더
+  // (tool-results · 하위 에이전트)만 다시 연다. Claude Code는 로그인과 대화 기록을 한 폴더에 두고 나누는 설정이 없다. 더한 계정 · 기본 계정 모두 같게
+  const claudeDir = real(o.accountDir || env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'))
+  const denyRead = [...new Set([...config, ...HOME_SECRETS.map((p) => path.join(home, p)), claudeDir])]
+  const own = o.session && SESSION_ID.test(o.session) ? [...sessionDirs(claudeDir, o.cwd, o.session), path.join(claudeDir, 'session-env', o.session)] : []
+  const allowRead = [...CLAUDE_OPEN.map((d) => path.join(claudeDir, d)), ...own]
   return {
     enabled: true,
     // 격리를 띄울 수 있다고 보면 못 띄울 때 명령을 격리 없이 돌리지 않고 실패하게 한다(12/2 검토): 앱이 그 대화의 명령을 묻지 않으므로(boxedBash).
@@ -179,8 +195,8 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
     failIfUnavailable: o.ready ?? sandboxReady(env).ready,
     autoAllowBashIfSandboxed: false,
     allowUnsandboxedCommands: false,
-    filesystem: { allowWrite, denyWrite, denyRead, ...(allowRead.length && { allowRead }) },
-    credentials: { envVars: SECRET_VARS.map((name) => ({ name, mode: 'deny' as const })) },
+    filesystem: { allowWrite, denyWrite, denyRead, allowRead },
+    credentials: { envVars: SECRET_VARS.map((name) => ({ name, mode: 'deny' as const })), files: [{ path: path.join(claudeDir, '.credentials.json'), mode: 'deny' as const }] },
     // 이 컴퓨터로 가는 연결은 묻지 않고 막는다: 루프백, 이 컴퓨터의 네트워크 주소(그 주소로 풀리는 이름도 막힌다), 「폰에서 보기」 이름.
     // 대화를 띄울 때의 주소 · 이름으로 정해진다. 그 뒤에 바뀐 주소 · 켠 이름은 물음에서 판정이 거절한다 (ownComputer)
     network: { deniedDomains: [...new Set([
@@ -195,10 +211,10 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
 const isUnder = (a: string, b: string) => isInside(path.resolve(b), path.resolve(a))
 
 /** 실행기가 부르는 것: git 에게 실제 훅 폴더를 묻고(include · 홈 설정의 hooksPath 까지 git 이 푼다), 대화의 계정 폴더 · 읽기 전용을 넘긴다 */
-export async function sandboxForRun(input: Pick<RunInput, 'cwd' | 'extraDirs' | 'appChat' | 'central' | 'write' | 'env'>, configDir: string): Promise<SandboxPlan | undefined> {
+export async function sandboxForRun(input: Pick<RunInput, 'cwd' | 'extraDirs' | 'appChat' | 'central' | 'write' | 'env'>, configDir: string, session?: string): Promise<SandboxPlan | undefined> {
   if (input.appChat) return undefined
   const hooksDir = await git(input.cwd, ['rev-parse', '--path-format=absolute', '--git-path', 'hooks']).catch(() => '')
-  return sandboxFor({ cwd: input.cwd, readable: input.extraDirs, app: false, central: !!input.central, readOnly: input.write === 'read', configDir, ...(hooksDir && { hooksDir }), ...(input.env?.CLAUDE_CONFIG_DIR && { accountDir: input.env.CLAUDE_CONFIG_DIR }) })
+  return sandboxFor({ cwd: input.cwd, readable: input.extraDirs, app: false, central: !!input.central, readOnly: input.write === 'read', configDir, ...(hooksDir && { hooksDir }), ...(input.env?.CLAUDE_CONFIG_DIR && { accountDir: input.env.CLAUDE_CONFIG_DIR }), ...(session && { session }) })
 }
 
 const NEVER: Record<NeverBypass, [string, string]> = {
