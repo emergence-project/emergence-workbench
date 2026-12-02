@@ -287,6 +287,20 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     expect(chats.list().find((c) => c.id === id)!.archived).toBeFalsy()
   })
 
+  it('완료 조건의 app(✓)은 명세만 보낼 때, 이 대화의 PR이 합쳐져 지금 도는 앱에 들어 있을 때만 받는다 (12/2 검토)', async () => {
+    const c = chats.list().find((x) => x.feedback === REWORK && x.merged)!
+    const pr = chats.get(c.id).pr!.number
+    await chats.feedbackAnswer(c.id, { state: '반영', note: `수정 완료 (#${pr})`, done_when: [{ text: '목차가 보인다.', pr: true }] })
+    await expect(chats.feedbackAnswer(c.id, { state: '반영', note: '수정 완료', done_when: [{ text: '목차가 보인다.', app: true }] })).rejects.toThrow(/app/)
+    inApp = false
+    await expect(chats.feedbackAnswer(c.id, { done_when: [{ text: '목차가 보인다.', pr: true, app: true }] })).rejects.toThrow(new RegExp(`#${pr}`))
+    inApp = undefined
+    await expect(chats.feedbackAnswer(c.id, { done_when: [{ text: '목차가 보인다.', pr: true, app: true }] })).rejects.toThrow(/app/)
+    inApp = true
+    await chats.feedbackAnswer(c.id, { done_when: [{ text: '목차가 보인다.', pr: true, app: true }] })
+    expect(listAllFeedback(fb).find((e) => e.key === REWORK)!.status!.done_when).toEqual([{ text: '목차가 보인다.', pr: true, app: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/) }])
+  })
+
   it('앱 고치기 대화는 사용자가 PR을 합치고 앱에 들어오면 저절로 보관하고, 꺼내면 다시 넣지 않는다', async () => {
     const id = chats.create({ rid: '_app', text: '메뉴가 잘린다' }).id
     await idle(id)

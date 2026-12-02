@@ -7,7 +7,7 @@ import { importedDayFiles } from './feedbackBundle.js'
 import { CENTRAL_LINE, dayBlocks, META_LABELS } from './feedbackDay.js'
 import { t } from './i18n.js'
 import { readMockups, readReplies, readRevisions } from './feedbackMockups.js'
-import { carrySpec, hasSpec, pendingEditAt, readReportEdit, readSpec, specToWrite, type SpecIn } from './feedbackSpec.js'
+import { carrySpec, freshAppMarks, hasSpec, newVersionAt, readReportEdit, readSpec, specToWrite, type SpecIn } from './feedbackSpec.js'
 import { unconfirmedAnswerError } from './feedbackGate.js'
 import { agentTurns, asksUser, stamp as coreStamp, withCentralAsk } from '@rw/core'
 import { FEEDBACK_KINDS, FEEDBACK_STATES, FEEDBACK_VERDICTS, type FeedbackComment, type FeedbackEntry, type FeedbackItem as FeedbackListItem, type FeedbackKind, type FeedbackMiss, type FeedbackPickableKind, type FeedbackReview, type FeedbackState, type FeedbackStatus, type FeedbackVerdict, type FeedbackVerdictEntry } from '@rw/core/contract/feedback'
@@ -232,9 +232,11 @@ const stamp = (now: Date) => coreStamp('t', now)
 /** 코멘트를 하나 더한다 (승인·반려는 그대로). edit = 사용자가 보고서를 고친 값 (12/2 PR1b, feedbackSpec.ts) */
 export function addFeedbackComment(dir: string, key: string, note: string, now = new Date(), edit?: FeedbackComment['edit']): FeedbackComment {
   const comment: FeedbackComment = { at: stamp(now), note: note.trim(), ...(edit && { edit }) }
+  // 있던 코멘트는 파일의 노드 그대로 두고 덧붙이기만 한다 (12/2 검토): 읽은 값으로 다시 쓰면 이 버전이 모르는 칸(다른 컴퓨터의 새 버전이 더한 edit 칸 등)이 지워진다
   return editReviewFile(dir, (doc) => {
-    const before = readFeedbackComments(dir).get(key) ?? []
-    doc.setIn([key, 'comments'], doc.createNode([...before, comment]))
+    const list = doc.getIn([key, 'comments'], true)
+    if (YAML.isSeq(list)) list.add(doc.createNode(comment))
+    else doc.setIn([key, 'comments'], doc.createNode([comment]))
     return comment
   })
 }
@@ -284,10 +286,14 @@ export function readFeedbackReviews(dir: string): Map<string, FeedbackReview> {
  */
 export function setFeedbackReview(dir: string, key: string, verdict: FeedbackVerdict | null, note?: string, now = new Date()): FeedbackReview | null {
   const before = readFeedbackReviews(dir).get(key)
-  const comments = readFeedbackComments(dir).get(key)
-  // 코멘트는 승인·반려를 바꾸거나 되돌려도 그대로 남긴다
+  // 코멘트는 승인·반려를 바꾸거나 되돌려도 그대로 남긴다: 파일의 코멘트 노드를 그대로 옮겨 단다 (읽은 값으로 다시 쓰면 모르는 칸이 지워진다, 12/2 검토)
   const write = (review: FeedbackReview | null) => editReviewFile(dir, (doc) => {
-    if (review || comments) doc.set(key, doc.createNode({ ...review, ...(comments && { comments }) })); else doc.delete(key)
+    const comments = doc.getIn([key, 'comments'], true)
+    const keep = YAML.isSeq(comments) && comments.items.length > 0
+    if (review || keep) {
+      doc.set(key, doc.createNode({ ...review }))
+      if (keep) doc.setIn([key, 'comments'], comments)
+    } else doc.delete(key)
     return review
   })
   if (verdict === null) {
@@ -410,6 +416,11 @@ export interface FeedbackAnswer extends SpecIn {
   /** 붙인 시안 (feedback/ 기준, feedbackMockups.ts). state가 없으면 지금 처리에 더한다 */
   mockups?: string[]
   replies?: { to: string; note: string; mockups?: string[] }[]
+  /**
+   * 명세만 보낼 때 새 app(✓) 표시를 받아도 되는가: 부르는 쪽이 그 처리의 PR이 지금 도는 앱에 들어 있음을 확인했을 때만 true (agentFeedbackTick.ts).
+   * 아니면 새 app 표시는 거절한다. state와 함께 온 app은 언제나 거절한다(새 처리는 아직 앱에 들어 있을 수 없다)
+   */
+  appChecked?: boolean
 }
 
 /**
@@ -428,16 +439,18 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
   return editYamlFile(dir, STATUS_FILE, (doc) => {
     const raw = ((doc.toJS() ?? {}) as Record<string, Record<string, unknown> | undefined>)[key]
     if (a.state) {
+      if (a.done_when?.some((d) => d.app)) throw new Error(t('새 처리와 함께 보낸 완료 조건에는 app(✓)을 달 수 없습니다: 새 처리는 아직 앱에 들어 있지 않습니다. 앱에 들어간 뒤 state 없이 완료 조건만 보내세요', 'Done-when lines sent with a new handling cannot carry app (✓): a new handling is not in the app yet. Once it is in the app, send done_when alone, without state'))
       const back = item.review && agentTurns(item, now.getTime()).some((x) => x === 'rework' || x === 'proceed' || x === 'discuss') ? item.review.at : undefined // 논의도 다시 처리: 안 옮기면 앞 처리가 덮여 사라진다 (11/20)
       const revised = Array.isArray(raw?.revised) ? [...(raw!.revised as unknown[])] : []
-      // 사용자가 고친 보고서(edit 코멘트)를 받아 적는 새 처리도 새 판이다: 지금 판을 그 코멘트의 시각으로 옮긴다 (rework는 적지 않는다, 12/2 PR1b)
-      const moved = back ?? pendingEditAt(item)
-      if (moved && raw?.state) {
+      // 지난 처리가 있으면 새 처리는 언제나 새 판이다 (12/2 검토): 지금 판을 revised로 옮긴다. at = 다시 처리(반려 · 진행 · 논의)면 그 답의 시각,
+      // 아니면 그 새 판을 부른 마지막 사용자 글(고친 보고서 · 코멘트 · 판정)의 시각, 없으면 지난 처리 시각. rework는 다시 처리에만 적는다
+      if (raw?.state) {
+        const moved = back ?? newVersionAt(item, raw.handled_at != null ? String(raw.handled_at) : undefined, at)
         const keep = (k: string) => (raw[k] != null && raw[k] !== '' ? { [k]: String(raw[k]) } : {})
         revised.push({ at: moved, ...keep('understood'), ...keep('cause'), ...keep('note'), ...keep('commit'), ...keep('handled_at'), ...keep('by'), ...(Array.isArray(raw.pictures) && { pictures: raw.pictures }), ...(Array.isArray(raw.mockups) && { mockups: raw.mockups }), ...readSpec(raw), ...(a.miss && { miss: a.miss }), ...(a.lesson && { lesson: a.lesson }) })
       }
-      // 명세 칸: 보낸 칸이 앞서고, 보내지 않은 칸은 그 전 판에서 잇는다 (다시 처리면 통과 표시는 떼고 글만)
-      const spec = carrySpec(raw ?? undefined, specToWrite(a, now), !!back)
+      // 명세 칸: 보낸 칸이 앞서고, 보내지 않은 칸은 그 전 판에서 잇는다 (이어받는 완료 조건은 통과 표시를 떼고 글만)
+      const spec = carrySpec(raw ?? undefined, specToWrite(a, now))
       const next: Record<string, unknown> = {
         state: a.state,
         ...(raw?.theme != null && { theme: raw.theme }),
@@ -462,6 +475,7 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
     } else {
       if (a.mockups?.length && !raw?.state) throw new Error(t('시안을 붙일 처리가 아직 없습니다. state와 함께 보내세요', 'There is no handling to attach mockups to yet. Send them with a state'))
       if (hasSpec(a) && !raw?.state) throw new Error(t('명세(완료 조건 · 범위 · 대상 · 확인 방법)를 붙일 처리가 아직 없습니다. state와 함께 보내세요', 'There is no handling to attach spec fields (done_when, scope, target, verify) to yet. Send them with a state'))
+      if (!a.appChecked && freshAppMarks(item.status?.done_when, a.done_when)) throw new Error(t('완료 조건의 app(✓)은 앱이 그 처리의 PR이 지금 도는 앱에 들어 있음을 확인할 수 있을 때만 받습니다 (앱 안 피드백 대화에서, PR을 합친 뒤 앱이 업데이트되면). 있던 ✓는 그 시각 그대로 보내면 됩니다', 'A done-when app (✓) is taken only when the app can check that the PR of this handling is in the running app (in the app\'s feedback conversation, after the PR is merged and the app updated). Send an existing ✓ with its time unchanged'))
       if (a.mockups?.length) doc.setIn([key, 'mockups'], doc.createNode([...(Array.isArray(raw!.mockups) ? raw!.mockups : []), ...a.mockups]))
       // 명세 칸만: 지금 판을 고친다 (판 번호 · 처리 시각은 그대로. 예: PR이 앱에 들어가 앱에서 확인한 완료 조건에 app을 단다)
       for (const [k, v] of Object.entries(specToWrite(a, now))) doc.setIn([key, k], doc.createNode(v))

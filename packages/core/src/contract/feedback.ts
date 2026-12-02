@@ -123,12 +123,16 @@ export const FeedbackVerdictEntry = z.object({ verdict: z.enum(FEEDBACK_VERDICTS
 export const FeedbackReview = FeedbackVerdictEntry.extend({ history: z.array(FeedbackVerdictEntry).optional() }).strict()
 /**
  * 사용자가 보고서를 고친 것 (12/2 PR1b): 처리 기록은 에이전트만 쓰므로 사용자 답 파일의 코멘트 한 줄에 고친 값만 적는다(규약 5절).
- * 답 없는 코멘트라 에이전트 차례가 되고(6절 1), 에이전트가 다음 판에 반영한 뒤 그 코멘트에 답한다. 칸마다 고친 뒤의 값 전체
+ * 답 없는 코멘트라 에이전트 차례가 되고(6절 1), 에이전트가 다음 판에 반영한 뒤 그 코멘트에 답한다. 칸마다 고친 뒤의 값 전체.
+ * 빈 값 (12/2 검토): 완료 조건은 한 줄 이상, 범위는 바꾼다 · 바꾸지 않는다 중 한 줄 이상이어야 한다(빈 목록은 거절).
+ * decided: ''는 「정한 것을 지움」이다. 제목 · 완료 조건 · 범위의 줄은 한 줄 글이라 줄바꿈을 받지 않는다(정한 것은 여러 줄)
  */
+const oneLine = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\r\n]*$/, 'one line, no line break')
 export const FeedbackReportEdit = z.object({
-  title: z.string().trim().min(1).max(500).optional(),
-  done_when: z.array(z.string().trim().min(1).max(500)).max(20).optional(),
-  scope: z.object({ change: z.array(z.string().trim().min(1).max(300)).max(20), keep: z.array(z.string().trim().min(1).max(300)).max(20) }).strict().optional(),
+  title: oneLine(500).optional(),
+  done_when: z.array(oneLine(500)).min(1).max(20).optional(),
+  scope: z.object({ change: z.array(oneLine(300)).max(20), keep: z.array(oneLine(300)).max(20) }).strict()
+    .refine((x) => x.change.length + x.keep.length > 0, 'scope needs at least one line').optional(),
   decided: z.string().trim().max(2000).optional(),
 }).strict()
 /** 코멘트 한 번 (reviews.yaml comments): 승인·반려를 바꾸지 않는 말. edit = 보고서를 고친 코멘트 */
@@ -240,8 +244,8 @@ export const EditFeedbackBody = z.object({ date: z.string(), time: z.string(), t
 /** 승인·반려·진행·중단·논의 (verdict: null이면 마지막 것을 취소) */
 export const FeedbackReviewBody = z.object({ key: z.string(), verdict: z.enum(FEEDBACK_VERDICTS).nullable(), note: z.string().optional() })
 export const FeedbackCommentBody = z.object({ key: z.string(), note: z.string() })
-/** POST /feedback/report-edit: 보고서 고치기. base = 고치기 시작할 때 본 판의 처리 시각(handled_at): 그 사이 새 판이 생겼으면 409 */
-export const FeedbackReportEditBody = z.object({ key: z.string(), base: z.string().optional(), edit: FeedbackReportEdit }).strict()
+/** POST /feedback/report-edit: 보고서 고치기. base(필수) = 고친 값을 견준 판의 처리 시각(handled_at): 그 사이 새 판이 생겼으면 409 */
+export const FeedbackReportEditBody = z.object({ key: z.string(), base: z.string().min(1), edit: FeedbackReportEdit }).strict()
 /** 내가 쓴 글(수정 요청 · 승인 · 코멘트) 고치기: at으로 찾는다 */
 export const FeedbackNoteBody = z.object({ key: z.string(), at: z.string(), note: z.string() })
 

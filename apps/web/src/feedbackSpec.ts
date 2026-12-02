@@ -18,11 +18,14 @@ export const versionOf = (st: Status | undefined): number => (st ? (st.revised?.
 /** 옛 양식: 완료 조건 · 범위가 둘 다 없는 처리 기록 (12/2 전 기록) */
 export const isLegacy = (st: Status | undefined): boolean => !!st && !st.done_when?.length && !st.scope
 
-/** 지금 판 뒤에 사용자가 고친 것, 오래된 것부터 (답이 달렸으면 에이전트가 받아 처리한 것) */
+/**
+ * 지금 판 뒤에 사용자가 고친 것, 오래된 것부터 (답이 달렸으면 에이전트가 받아 처리한 것).
+ * 시각이 분까지라 처리와 같은 분에 고친 것도 센다 (서버 newVersionAt과 같은 기준, 12/2 검토)
+ */
 export function pendingEdits(e: Pick<FeedbackItem, 'status' | 'comments'>): (FeedbackComment & { edit: FeedbackReportEdit })[] {
   const st = e.status
   const after = st?.handled_at ?? ''
-  return (e.comments ?? []).flatMap((c) => (c.edit && c.at > after && !(st?.replies ?? []).some((r) => r.to === c.at) ? [{ ...c, edit: c.edit }] : []))
+  return (e.comments ?? []).flatMap((c) => (c.edit && c.at >= after && !(st?.replies ?? []).some((r) => r.to === c.at) ? [{ ...c, edit: c.edit }] : []))
 }
 
 export interface DoneLine extends FeedbackDoneWhen { mine?: boolean }
@@ -61,10 +64,10 @@ export function reportView(e: Pick<FeedbackItem, 'status' | 'comments' | 'text'>
   return { ...v, ...(last?.edit?.decided && { decided: { text: last.edit.decided, at: last.at } }), mine }
 }
 
-/** 그 시각에 보이던 판: 처리 시각이 그 시각보다 앞선 판 가운데 마지막 (없으면 지금 판) */
+/** 그 시각에 보이던 판: 처리 시각이 그 시각과 같거나 앞선 판 가운데 마지막 (없으면 지금 판. 같은 분은 그 판 뒤로 본다) */
 function versionAt(st: Status, at: string): Version {
   const all: Version[] = [...(st.revised ?? []), st]
-  return [...all].reverse().find((v) => !!v.handled_at && v.handled_at < at) ?? st
+  return [...all].reverse().find((v) => !!v.handled_at && v.handled_at <= at) ?? st
 }
 
 export interface EditChange { field: keyof FeedbackReportEdit; n?: number; from: string; to: string }
@@ -80,7 +83,7 @@ export function editChanges(e: Pick<FeedbackItem, 'status' | 'comments' | 'text'
   for (const p of e.comments ?? []) {
     if (p.at >= c.at || !p.edit) continue
     if (p.edit.decided !== undefined) decided = p.edit.decided
-    if (p.at > (ver.handled_at ?? '')) before = apply(before, p.edit)
+    if (p.at >= (ver.handled_at ?? '')) before = apply(before, p.edit)
   }
   const out: EditChange[] = []
   const ed = c.edit
@@ -98,20 +101,58 @@ export function editChanges(e: Pick<FeedbackItem, 'status' | 'comments' | 'text'
 }
 
 /** 고치는 동안의 글: 범위는 한 줄에 하나 */
-export interface ReportDraft { title: string; done: string[]; change: string; keep: string; decided: string }
-export const draftOf = (v: ReportView): ReportDraft => ({
+export interface ReportFields { title: string; done: string[]; change: string; keep: string; decided: string }
+/**
+ * 고치다 만 보고서: 고친 글과, 고치기 시작한 판(base = 그 판의 처리 시각)과 그때의 값(orig).
+ * 저장할 때는 orig 대비 바뀐 칸만 보낸다: 그 사이 새 판이 와도 손대지 않은 칸을 옛 값으로 되돌리지 않게 (12/2 검토)
+ */
+export interface ReportDraft extends ReportFields { base?: string; orig: ReportFields }
+export const fieldsOf = (v: ReportView): ReportFields => ({
   title: v.title, done: v.done.map((d) => d.text), change: v.scope?.change.join('\n') ?? '', keep: v.scope?.keep.join('\n') ?? '', decided: v.decided?.text ?? '',
 })
+export const draftOf = (v: ReportView, base: string | undefined): ReportDraft => {
+  const f = fieldsOf(v)
+  return { ...f, base, orig: f }
+}
 const splitLines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean)
-/** 고친 칸만 (빈 객체면 바뀐 것이 없다) */
-export function editOf(v: ReportView, d: ReportDraft): FeedbackReportEdit {
-  const before = draftOf(v)
+/** before 대비 고친 칸만 (빈 객체면 바뀐 것이 없다) */
+export function editOf(before: ReportFields, d: ReportFields): FeedbackReportEdit {
   const done = d.done.map((x) => x.trim()).filter(Boolean)
   const scope = { change: splitLines(d.change), keep: splitLines(d.keep) }
   return {
-    ...(d.title.trim() && d.title.trim() !== before.title && { title: d.title.trim() }),
-    ...(done.join('\n') !== before.done.join('\n') && { done_when: done }),
+    ...(d.title.trim() && d.title.trim() !== before.title.trim() && { title: d.title.trim() }),
+    ...(done.join('\n') !== before.done.map((x) => x.trim()).filter(Boolean).join('\n') && { done_when: done }),
     ...((scope.change.join('\n') !== splitLines(before.change).join('\n') || scope.keep.join('\n') !== splitLines(before.keep).join('\n')) && { scope }),
     ...(d.decided.trim() !== before.decided.trim() && { decided: d.decided.trim() }),
   }
+}
+/** 고치다 만 보고서에 바뀐 것이 있는가 */
+export const draftChanged = (d: ReportDraft): boolean => Object.keys(editOf(d.orig, d)).length > 0
+
+export type EditField = keyof FeedbackReportEdit
+const EDIT_FIELDS: readonly EditField[] = ['title', 'done_when', 'scope', 'decided']
+/**
+ * 저장할 고침: 시작한 판에서 바뀐 칸만. 지금 판(now, base = 그 처리 시각)이 시작한 판과 다르면, 바뀐 칸 가운데 새 판에서도 바뀐 칸은 충돌로 돌려준다
+ * (보내지 않고 화면이 그 칸을 짚는다). 새 판과 이미 같은 값인 칸은 보내지 않는다
+ */
+export function draftEdit(d: ReportDraft, now: ReportView, base: string | undefined): { edit: FeedbackReportEdit; conflicts: EditField[] } {
+  const mine = editOf(d.orig, d)
+  if (d.base === base) return { edit: mine, conflicts: [] }
+  const cur = fieldsOf(now)
+  const there = editOf(d.orig, cur)
+  const differs = editOf(cur, d)
+  const edit: FeedbackReportEdit = {}
+  const conflicts: EditField[] = []
+  for (const k of EDIT_FIELDS) {
+    if (mine[k] === undefined || !(k in differs)) continue
+    if (k in there) conflicts.push(k)
+    else Object.assign(edit, { [k]: mine[k] })
+  }
+  return { edit, conflicts }
+}
+/** 서버가 받지 않는 빈 값 (규약 5절): 완료 조건은 한 줄 이상, 범위는 두 쪽 중 한 줄 이상. 문제가 없으면 null */
+export function editProblem(edit: FeedbackReportEdit): EditField | null {
+  if (edit.done_when && !edit.done_when.length) return 'done_when'
+  if (edit.scope && !edit.scope.change.length && !edit.scope.keep.length) return 'scope'
+  return null
 }

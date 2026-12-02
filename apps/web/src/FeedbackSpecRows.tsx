@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { FeedbackItem } from './api'
 import type { ChatRow } from './api/agentChats'
 import { sayName, whenOf } from './FeedbackConversation'
-import { type ReportDraft, type ReportView } from './feedbackSpec'
+import { type EditField, type ReportDraft, type ReportView } from './feedbackSpec'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { LinkText, MemoText } from './memo'
@@ -37,6 +37,13 @@ export function EdField({ value, onChange, single, onEnter, label, className = '
     }} />
 }
 
+/** 고친 칸의 이름 (충돌 · 빈 값 알림) */
+export const editFieldName = (f: EditField): string =>
+  ({ title: t('제목', 'Title'), done_when: t('완료 조건', 'Done when'), scope: t('범위', 'Scope'), decided: t('정한 것', 'Decided') })[f]
+
+/** 저장하지 못한 칸 표시: 새 판에서도 바뀌었거나 빈 값 */
+export const Clash = () => <span className="error-text fbp-clash" data-ui="고친 칸 충돌">{t('저장하지 못한 칸', 'Not saved')}</span>
+
 /** 사용자의 결정(진행 · 논의 · 중단)과 그 말: 정한 것 줄에 시각과 인용으로 */
 function decisions(e: FeedbackItem): { at: string; text: string }[] {
   const all = e.review ? [...(e.review.history ?? []), e.review] : []
@@ -44,7 +51,7 @@ function decisions(e: FeedbackItem): { at: string; text: string }[] {
 }
 
 /** 완료 조건 · 범위 · 정한 것 줄 (보는 때와 고치는 때가 같은 표) */
-export function SpecRows({ e, view, draft, setDraft }: { e: FeedbackItem; view: ReportView; draft: ReportDraft | null; setDraft(d: ReportDraft): void }) {
+export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackItem; view: ReportView; draft: ReportDraft | null; setDraft(d: ReportDraft): void; conflicts?: ReadonlySet<EditField> }) {
   // 더한 조건 줄로 글자 자리를 옮긴다 (줄 열쇠가 차례라 새로 그려지는 칸이 더한 칸이 아닐 수 있다)
   const [focus, setFocus] = useState(-1)
   const list = useRef<HTMLOListElement>(null)
@@ -80,6 +87,7 @@ export function SpecRows({ e, view, draft, setDraft }: { e: FeedbackItem; view: 
           {ed && <li className="fbp-done-add"><button type="button" className="a" data-ui="조건 추가" onClick={() => setDone([...ed.done, ''], ed.done.length)}>＋ {t('조건 추가', 'Add a condition')}</button></li>}
         </ol>
         {!ed && view.mine.has('done_when') && <MineMark />}
+        {ed && conflicts?.has('done_when') && <Clash />}
       </Row>
     )}
     {(view.scope || ed) && (
@@ -99,6 +107,7 @@ export function SpecRows({ e, view, draft, setDraft }: { e: FeedbackItem; view: 
           </tr></tbody>
         </table>
         {!ed && view.mine.has('scope') && <MineMark />}
+        {ed && conflicts?.has('scope') && <Clash />}
       </Row>
     )}
     {(said.length > 0 || view.decided || ed) && (
@@ -108,6 +117,7 @@ export function SpecRows({ e, view, draft, setDraft }: { e: FeedbackItem; view: 
           ? <EdField value={ed.decided} label={t('정한 것', 'Decided')} onChange={(v) => setDraft({ ...ed, decided: v })} />
           : view.decided && <div className="fbp-said"><span className="muted">{whenOf(view.decided.at)}</span> <MemoText text={view.decided.text} /></div>}
         {!ed && view.mine.has('decided') && <MineMark />}
+        {ed && conflicts?.has('decided') && <Clash />}
       </Row>
     )}
   </>

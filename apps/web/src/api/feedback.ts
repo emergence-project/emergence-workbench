@@ -22,9 +22,9 @@ export const feedbackCalls = {
   /** 코멘트 남기기 (처리는 그대로) */
   commentFeedback: (key: string, note: string) =>
     req('/api/feedback/comment', send('POST', { key, note } satisfies FeedbackCommentBody)).then((r) => json<FeedbackCommented>(r)).then((r) => { feedbackChanged(); return r }),
-  /** 보고서 고치기 (12/2 PR1b): 사용자 답의 코멘트(edit)로 적는다. base = 고치기 시작할 때 본 판의 처리 시각 (그 사이 새 판이면 409) */
-  editFeedbackReport: (key: string, base: string | undefined, edit: FeedbackReportEdit) =>
-    req('/api/feedback/report-edit', send('POST', { key, ...(base && { base }), edit } satisfies FeedbackReportEditBody)).then((r) => json<FeedbackCommented>(r)).then((r) => { feedbackChanged(); return r }),
+  /** 보고서 고치기 (12/2 PR1b): 사용자 답의 코멘트(edit)로 적는다. base = 고친 값을 견준 판의 처리 시각 (그 사이 새 판이면 409) */
+  editFeedbackReport: (key: string, base: string, edit: FeedbackReportEdit) =>
+    req('/api/feedback/report-edit', send('POST', { key, base, edit } satisfies FeedbackReportEditBody)).then((r) => json<FeedbackCommented>(r)).then((r) => { feedbackChanged(); return r }),
   /** 내가 쓴 글(수정 요청 · 승인 · 코멘트) 고치기 */
   editFeedbackNote: (key: string, at: string, note: string) =>
     req('/api/feedback/review', send('PATCH', { key, at, note } satisfies FeedbackNoteBody)).then((r) => json<FeedbackOk>(r)).then((r) => { feedbackChanged(); return r }),

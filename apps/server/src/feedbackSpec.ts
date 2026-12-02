@@ -58,13 +58,21 @@ export const pickSpec = (b: SpecIn): SpecIn => ({
 })
 
 /**
- * 다시 처리할 때 그 전 판의 명세를 새 판으로 이어 준다 (새로 보낸 칸이 앞선다). 다시 처리(반려 · 진행 · 논의)면
- * 완료 조건의 통과 표시(pr · app)는 떼고 글만 잇는다: 돌려받은 판의 확인은 새 판의 확인이 아니다
+ * 새 처리(새 판)를 적을 때 그 전 판의 명세를 잇는다 (새로 보낸 칸이 앞선다). 이어받는 완료 조건의 통과 표시(pr · app)는 언제나 떼고 글만 잇는다:
+ * 지난 판의 확인은 새 판의 확인이 아니다. 표시를 이어 가려면 state 없이 명세만 보낸다 (검토 12/2)
  */
-export function carrySpec(raw: Record<string, unknown> | undefined, sent: FeedbackSpec, reworked: boolean): FeedbackSpec {
+export function carrySpec(raw: Record<string, unknown> | undefined, sent: FeedbackSpec): FeedbackSpec {
   const old = raw ? readSpec(raw) : {}
-  const done = sent.done_when ?? (reworked ? old.done_when?.map((d) => ({ text: d.text })) : old.done_when)
+  const done = sent.done_when ?? old.done_when?.map((d) => ({ text: d.text }))
   return { ...old, ...sent, ...(done && { done_when: done }) }
+}
+
+/**
+ * 보낸 완료 조건에 새 app(✓) 표시가 있는가: 지금 판의 같은 글 줄에 이미 있던 같은 시각은 새 표시가 아니다
+ * (명세만 보내기는 완료 조건을 통째로 바꾸므로, 다른 줄을 고치려면 있던 ✓도 함께 보낸다)
+ */
+export function freshAppMarks(old: readonly FeedbackDoneWhen[] | undefined, sent: readonly DoneWhenIn[] | undefined): boolean {
+  return (sent ?? []).some((d) => !!d.app && !(typeof d.app === 'string' && (old ?? []).some((o) => o.text === d.text.trim() && o.app === d.app)))
 }
 
 const FIELD_NAME = [['title', '제목'], ['done_when', '완료 조건'], ['scope', '범위'], ['decided', '정한 것']] as const
@@ -80,10 +88,12 @@ export function readReportEdit(v: unknown): FeedbackReportEdit | undefined {
 }
 
 /**
- * 사용자가 지금 판 뒤에 보고서를 고쳤고 아직 답이 없으면 그 마지막 코멘트의 시각 (없으면 undefined).
- * 에이전트가 그 고침을 받아 새 처리를 적으면 지금 판을 revised로 옮겨(at = 이 시각) 판 번호가 하나 는다
+ * 새 처리가 지금 판을 revised로 옮길 때의 at: 그 새 판을 부른 마지막 사용자 글(판정 · 코멘트)의 시각, 없으면 지난 처리 시각.
+ * 같은 분의 글도 센다(시각이 분까지라 처리와 같은 분에 쓴 글을 놓치지 않게, 화면 pendingEdits와 같은 기준)
  */
-export function pendingEditAt(e: Pick<FeedbackItem, 'status' | 'comments'>): string | undefined {
-  const after = e.status?.handled_at ?? ''
-  return (e.comments ?? []).filter((c) => c.edit && c.at > after && !(e.status?.replies ?? []).some((r) => r.to === c.at)).at(-1)?.at
+export function newVersionAt(e: Pick<FeedbackItem, 'review' | 'comments'>, handledAt: string | undefined, now: string): string {
+  const after = handledAt ?? ''
+  const said = [...(e.review ? [e.review.at, ...(e.review.history ?? []).map((h) => h.at)] : []), ...(e.comments ?? []).map((c) => c.at)]
+    .filter((at) => at >= after).sort()
+  return said.at(-1) ?? handledAt ?? now
 }

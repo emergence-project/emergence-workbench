@@ -18,6 +18,7 @@ import { CLAIM_TTL_MS, isLiveClaim, lastTouched, readClaims, releaseClaims } fro
 import { exportFeedback, importFeedback } from '../feedbackBundle.js'
 import { MOCKUP_FILE, mockupType } from '../feedbackMockups.js'
 import { reportEditNote } from '../feedbackSpec.js'
+import { feedbackBucket } from '@rw/core'
 import { grantRelayConsent, relayConsented, relayStatus, sendToRelay, senderId } from '../feedbackRelay.js'
 import { revealInFinder } from '../materials.js'
 import { repoInfo } from '../gitsync.js'
@@ -232,7 +233,7 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
   })
   /**
    * 보고서 고치기 (12/2 PR1b): 처리 기록은 에이전트만 쓰므로 사용자 답 파일의 코멘트 한 줄(edit)로 적는다. 답 없는 코멘트라 에이전트 차례가 되고
-   * 에이전트가 다음 판에 반영한다. base = 고치기 시작할 때 본 판의 처리 시각: 그 사이 새 판이 생겼으면 적지 않는다(409)
+   * 에이전트가 다음 판에 반영한다. base(필수) = 고친 값을 견준 판의 처리 시각: 그 사이 새 판이 생겼으면 적지 않는다(409). 끝난 항목은 거절
    */
   app.post('/api/feedback/report-edit', replies(C.FeedbackCommented), async (req): Promise<C.FeedbackCommented> => {
     if (!opts.feedbackDir) throw new WorkbenchError(404, t('피드백 폴더가 설정되지 않았음', 'No feedback folder is set'))
@@ -241,7 +242,9 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     const e = listAllFeedback(opts.feedbackDir).find((x) => x.key === b.key)
     if (!e) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
     if (!e.status?.handled_at) throw new WorkbenchError(400, t('아직 고칠 보고서가 없습니다', 'There is no report to edit yet'))
-    if (b.base !== undefined && b.base !== e.status.handled_at) throw new WorkbenchError(409, t('새 판이 생겨 다시 열어 고쳐 주세요', 'A new version came in. Open it again and edit that one'))
+    // 끝난 항목(승인 · 중단)은 고치지 않는다: 다시 열려면 의견을 보낸다 (화면의 연필도 끝남에는 없다)
+    if (feedbackBucket(e) === '완료') throw new WorkbenchError(400, t('끝난 피드백의 보고서는 고칠 수 없습니다. 다시 열려면 의견을 보내세요', 'A finished item\'s report cannot be edited. Send a reply to reopen it'))
+    if (b.base !== e.status.handled_at) throw new WorkbenchError(409, t('새 판이 생겨 다시 열어 고쳐 주세요', 'A new version came in. Open it again and edit that one'))
     const comment = addFeedbackComment(opts.feedbackDir, b.key, reportEditNote(b.edit), new Date(), b.edit)
     scheduleAutoPublish()
     ctx.feedbackSaved?.()

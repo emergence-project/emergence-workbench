@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedbackItem } from './api'
-import { draftOf, editChanges, editOf, isLegacy, pendingEdits, reportView, versionOf } from './feedbackSpec'
+import { draftEdit, draftOf, editChanges, editOf, editProblem, isLegacy, pendingEdits, reportView, versionOf } from './feedbackSpec'
 
 const base = (over: Partial<FeedbackItem> = {}): FeedbackItem => ({
   date: '2026-10-04', time: '16:00', kind: '수정', target: '기록 칸', text: '기록 칸이 느리다', n: 1, key: 'k',
@@ -57,12 +57,42 @@ describe('보고서 명세 (12/2 PR1b)', () => {
 
   it('고치는 글에서 바뀐 칸만 보낸다 (범위는 한 줄에 하나, 빈 줄은 뺀다)', () => {
     const v = reportView(base())
-    const d = draftOf(v)
-    expect(editOf(v, d)).toEqual({})
-    expect(editOf(v, { ...d, done: [...d.done, '  ', '새 조건'], keep: '파일 형식\n\n칸 모양\n' })).toEqual({
+    const d = draftOf(v, '2026-10-04T16:20')
+    expect(editOf(d.orig, d)).toEqual({})
+    expect(editOf(d.orig, { ...d, done: [...d.done, '  ', '새 조건'], keep: '파일 형식\n\n칸 모양\n' })).toEqual({
       done_when: ['한 번만 읽는다.', '0.3초 안에 열린다.', '새 조건'],
       scope: { change: ['읽기 캐시'], keep: ['파일 형식', '칸 모양'] },
     })
-    expect(editOf(v, { ...d, title: '  ' })).toEqual({})
+    expect(editOf(d.orig, { ...d, title: '  ' })).toEqual({})
+  })
+
+  it('처리와 같은 분에 고친 것도 겹친다 (서버의 새 판 시각과 같은 기준)', () => {
+    const e = base({ comments: [{ at: '2026-10-04T16:20', note: '보고서를 고침 — 제목', edit: { title: '같은 분' } }] })
+    expect(pendingEdits(e).map((c) => c.at)).toEqual(['2026-10-04T16:20'])
+    expect(reportView(e).title).toBe('같은 분')
+  })
+
+  it('옛 판에서 시작한 초안을 새 판 위에 저장하면 손댄 칸만 보내고, 새 판에서도 바뀐 칸은 충돌', () => {
+    const old = base()
+    const d = draftOf(reportView(old), '2026-10-04T16:20')
+    // 사용자는 범위와 정한 것만 고쳤다
+    const mine = { ...d, keep: '파일 형식\n칸 모양', decided: '서버에만 캐시' }
+    // 같은 판이면 그대로
+    expect(draftEdit(mine, reportView(old), '2026-10-04T16:20')).toEqual({ edit: { scope: { change: ['읽기 캐시'], keep: ['파일 형식', '칸 모양'] }, decided: '서버에만 캐시' }, conflicts: [] })
+    // 그 사이 에이전트가 새 판에서 제목 · 완료 조건을 바꿨다: 손대지 않은 그 칸은 옛 값으로 되돌리지 않는다
+    const next = base({ status: { ...old.status!, handled_at: '2026-10-04T17:00', understood: '0.3초 안에 연다', done_when: [{ text: '0.3초 안에 열린다.' }], revised: [{ at: '2026-10-04T16:50' }] } })
+    expect(draftEdit(mine, reportView(next), '2026-10-04T17:00')).toEqual({ edit: { scope: { change: ['읽기 캐시'], keep: ['파일 형식', '칸 모양'] }, decided: '서버에만 캐시' }, conflicts: [] })
+    // 새 판이 범위도 바꿨으면 범위는 충돌로 막고, 나머지는 보낸다
+    const clash = base({ status: { ...next.status!, scope: { change: ['읽기 캐시', '쓰기'], keep: ['파일 형식'] } } })
+    expect(draftEdit(mine, reportView(clash), '2026-10-04T17:00')).toEqual({ edit: { decided: '서버에만 캐시' }, conflicts: ['scope'] })
+    // 새 판이 이미 같은 값이면 보내지 않고 충돌도 아니다
+    const same = base({ status: { ...next.status!, scope: { change: ['읽기 캐시'], keep: ['파일 형식', '칸 모양'] } } })
+    expect(draftEdit(mine, reportView(same), '2026-10-04T17:00')).toEqual({ edit: { decided: '서버에만 캐시' }, conflicts: [] })
+  })
+
+  it('빈 완료 조건 · 빈 범위는 보내지 않는다', () => {
+    expect(editProblem({ done_when: [] })).toBe('done_when')
+    expect(editProblem({ scope: { change: [], keep: [] } })).toBe('scope')
+    expect(editProblem({ decided: '' })).toBeNull()
   })
 })

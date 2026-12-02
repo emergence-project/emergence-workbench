@@ -9,8 +9,8 @@ import { TalkChatHead, useFeedbackTalkChat } from './FeedbackChat'
 import { FeedbackTalk, FIELD_NAME, InApp, whenOf } from './FeedbackConversation'
 import { BeforeAfter, HandlingPictures } from './FeedbackViewer'
 import { feedbackWhen } from './feedbackFormat'
-import { ChatNow, EdField, LegacyNote, MineMark, NewVersion, Row, SpecRows, WorkInfo } from './FeedbackSpecRows'
-import { draftOf, editOf, isLegacy, reportView, versionOf, type ReportDraft } from './feedbackSpec'
+import { ChatNow, Clash, EdField, editFieldName, LegacyNote, MineMark, NewVersion, Row, SpecRows, WorkInfo } from './FeedbackSpecRows'
+import { draftChanged, draftEdit, draftOf, editProblem, isLegacy, reportView, versionOf, type EditField, type ReportDraft } from './feedbackSpec'
 import { useCmdEnter } from './cmdEnter'
 import { draftMap } from './unsent'
 import { GATE_STAGES, LEAD_ASK, primaryOf, STAGES, stageOf, type RowState } from './feedbackRowState'
@@ -137,18 +137,29 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
   const [draft, setDraftNow] = useState<ReportDraft | null>(() => reportDrafts.get(e.key) ?? null)
   const setDraft = (d: ReportDraft | null) => {
     setDraftNow(d)
-    if (d && Object.keys(editOf(view, d)).length) reportDrafts.set(e.key, d); else reportDrafts.delete(e.key)
+    if (d && draftChanged(d)) reportDrafts.set(e.key, d); else reportDrafts.delete(e.key)
   }
   const [saving, setSaving] = useState(false)
   const [editError, setEditError] = useState<string | null>(null)
+  // 새 판에서도 바뀐 칸 (저장하지 않고 짚는다)
+  const [conflicts, setConflicts] = useState<ReadonlySet<EditField>>(new Set())
   const canEdit = !!st?.handled_at && row.state !== '끝남' && !isCentralAsk(st) && !centralUnconfirmed(e)
+  const stopEdit = () => { setDraft(null); setEditError(null); setConflicts(new Set()) }
   const save = () => {
     if (!draft || saving) return
-    const edit = editOf(view, draft)
-    if (!Object.keys(edit).length) { setDraft(null); return }
-    if (stale) { setEditError(t('새 판이 생겨 다시 열어 고쳐 주세요', 'A new version came in. Open it again and edit that one')); return }
+    // 지금 파일의 판(보던 판이 아니라 가장 새 판)에 견준다: 시작한 판에서 바뀐 칸만 보내고, 새 판에서도 바뀐 칸은 막는다 (12/2 검토)
+    const base = e.status?.handled_at
+    const { edit, conflicts: clash } = draftEdit(draft, reportView(e), base)
+    setConflicts(new Set(clash))
+    if (clash.length) {
+      setEditError(t(`새 판에서도 바뀐 칸이라 저장하지 않았습니다: ${clash.map(editFieldName).join(' · ')}. 취소하고 새 판에서 다시 고쳐 주세요`, `Not saved: the new version also changed ${clash.map(editFieldName).join(', ')}. Cancel and edit the new version`))
+      return
+    }
+    const bad = editProblem(edit)
+    if (bad) { setConflicts(new Set([bad])); setEditError(bad === 'done_when' ? t('완료 조건을 한 줄 이상 적어 주세요', 'Write at least one done-when line') : t('범위를 한 줄 이상 적어 주세요', 'Write at least one scope line')); return }
+    if (!Object.keys(edit).length || !base) { stopEdit(); return }
     setSaving(true)
-    api.editFeedbackReport(e.key, st?.handled_at, edit).then(() => { setDraft(null); setEditError(null) }, (err: Error) => setEditError(err.message)).finally(() => setSaving(false))
+    api.editFeedbackReport(e.key, base, edit).then(stopEdit, (err: Error) => setEditError(err.message)).finally(() => setSaving(false))
   }
   const cmdEnter = useCmdEnter(save)
   const reply = () => {
@@ -169,13 +180,13 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
           <span className="sp" />
           <AgentLine e={e} />
           {canEdit && <button type="button" className={`icon-btn fbp-rep-edit${editing ? ' on' : ''}`} data-ui="보고서 수정" data-tip={t('수정', 'Edit')} aria-label={t('보고서 수정', 'Edit the report')} aria-pressed={editing}
-            onClick={() => { setEditError(null); setDraft(editing ? null : draftOf(view)) }}>{Icon.pencil}</button>}
+            onClick={() => { if (editing) stopEdit(); else { setEditError(null); setConflicts(new Set()); setDraft(draftOf(view, st?.handled_at)) } }}>{Icon.pencil}</button>}
           <button type="button" className="icon-btn fbp-foldback" data-ui="접기" data-tip={t('접기', 'Collapse')} aria-label={t('접기', 'Collapse')} onClick={onFold}>{Icon.fold}</button>
         </div>
         {stale && <NewVersion n={versionOf(e.status)} at={cur} onShow={() => setSeen(cur)} />}
         <StageLine e={e} row={row} />
         {draft
-          ? <h3 className="fbp-rep-title"><EdTitle draft={draft} setDraft={setDraft} /></h3>
+          ? <h3 className="fbp-rep-title"><EdTitle draft={draft} setDraft={setDraft} />{conflicts.has('title') && <Clash />}</h3>
           : <h3 className="fbp-rep-title">{view.title}{view.mine.has('title') && <MineMark />}</h3>}
         {editing
           ? <p className="fbp-edit-hint" data-ui="고치는 중 안내">{t('고치는 중 · 밑줄 친 곳을 눌러 고칩니다. 흐린 칸은 고칠 수 없습니다.', 'Editing · Click an underlined part to edit it. Dimmed parts cannot be edited.')}</p>
@@ -183,7 +194,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
         <dl className="fbp-rep-table" data-ui="처리 요약">
           <Row name={t('원문', 'Original')} ui="피드백 원문" locked={editing}><Original e={e} /></Row>
           {st?.cause && <Row name={t('원인', 'Cause')} locked={editing}><MemoText text={st.cause} /></Row>}
-          <SpecRows e={vis} view={view} draft={draft} setDraft={setDraft} />
+          <SpecRows e={vis} view={view} draft={draft} setDraft={setDraft} conflicts={conflicts} />
           {st?.note && <Row name={t('처리', 'Handling')} locked={editing}><MemoText text={st.note} /></Row>}
           {ask && <Row name={t('열린 물음', 'Open question')} ui="물음" locked={editing}><MemoText text={ask} /></Row>}
           {isCentralAsk(st) && <Row name={t('열린 물음', 'Open question')} ui="물음">{st!.ask}</Row>}
@@ -210,7 +221,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
               <span className="muted">{t('저장하면 대화에 「보고서를 고침」으로 남고, 에이전트가 다음 판에 반영합니다.', 'Saving leaves 「Edited the report」 in the conversation, and the agent puts it in the next version.')}</span>
               {editError && <span className="error-text" role="alert">{editError}</span>}
               <span className="sp" />
-              <button type="button" className="a" onClick={() => { setDraft(null); setEditError(null) }}>{t('취소', 'Cancel')}</button>
+              <button type="button" className="a" onClick={stopEdit}>{t('취소', 'Cancel')}</button>
               <button type="button" className="btn primary tip-end" data-ui="보고서 저장" disabled={saving} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={save}>{t('저장', 'Save')}</button>
             </div>
           )

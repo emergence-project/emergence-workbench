@@ -176,6 +176,7 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-more { display: grid; gap: var(--sp-2); margin-top: var(--sp-2); }
 .fbp-more b { display: block; font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-3); }
 .fbp-mine { display: inline-block; margin-left: var(--sp-2); font-size: var(--fs-2xs); font-weight: var(--fw-normal); color: var(--text-3); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 6px; vertical-align: 2px; white-space: nowrap; }
+.fbp-clash { display: inline-block; margin-left: var(--sp-2); font-size: var(--fs-2xs); font-weight: var(--fw-normal); white-space: nowrap; }
 .fbp-legacy { font-size: var(--fs-xs); color: var(--text-3); background: var(--bg-side); border: 1px dashed var(--line-strong); border-radius: var(--r-sm); padding: var(--sp-2) var(--sp-3); }
 .fbp-newver { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-2); background: var(--bg-side); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-3); }
 .fbp-newver .a { font-size: inherit; }
