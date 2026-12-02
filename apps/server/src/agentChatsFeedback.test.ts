@@ -513,3 +513,60 @@ describe('자동 처리: 쌓인 대기를 한 번에 맡기기 (11/20 22:37 제�
     expect(chats.list()).toHaveLength(0)
   })
 })
+
+describe('앱 밖 처리의 완료 조건 app(✓) (12/2 사용자 결정 「바깥에서도 ✓」)', () => {
+  let tmp: string
+  let fb: string
+  let chats: FeedbackChats
+  const inApp = new Set<number>()
+  let unknown = false
+  const runner: AgentRunner = async function* (): AsyncIterable<RunEvent> { yield { type: 'result', ok: true } as RunEvent }
+  const lines = () => listAllFeedback(fb).find((e) => e.key === NEW)!.status!.done_when
+
+  beforeAll(() => {
+    tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-fbout-'))
+    fb = path.join(tmp, 'feedback')
+    fs.cpSync(FIX, fb, { recursive: true })
+    chats = new FeedbackChats({
+      dir: path.join(tmp, 'chats'), runner, limit: 2,
+      project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
+      feedback: { dir: fb }, settings: () => ({ ...DEFAULT_AGENT_SETTINGS }),
+      prInApp: async (n) => (unknown ? undefined : inApp.has(n)),
+    })
+    writeFeedbackAnswer(fb, NEW, { state: '반영', note: '수정 완료 (#500)', commit: '#500', done_when: [{ text: '본문이 보인다.', pr: true }, { text: '좁은 폭에서도 보인다.' }] }, 'outside')
+  })
+  afterAll(() => {
+    chats.stopAll()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+
+  it('반영 뒤(사용자 차례)에도 그 PR이 지금 도는 앱에 들어 있으면 맡지 않고 ✓만 단다', async () => {
+    expect(agentTurns(listAllFeedback(fb).find((e) => e.key === NEW)!)).toEqual([])
+    const marked = [{ text: '본문이 보인다.', pr: true, app: true as const }, { text: '좁은 폭에서도 보인다.' }]
+    await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: marked })).rejects.toThrow(/#500/)
+    unknown = true
+    await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: marked })).rejects.toThrow(/app/)
+    unknown = false
+    inApp.add(500)
+    // 글 · pr 표시를 바꾸거나 다른 칸을 함께 보내면 받지 않는다
+    await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다!', pr: true, app: true }, { text: '좁은 폭에서도 보인다.' }] })).rejects.toThrow(/app/)
+    await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다.', pr: true, app: true }] })).rejects.toThrow(/app/)
+    await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다.', pr: true, app: true }, { text: '좁은 폭에서도 보인다.', pr: true }] })).rejects.toThrow(/app/)
+    await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', target: '본문', done_when: marked })).rejects.toThrow(/app/)
+    expect(lines()).toEqual([{ text: '본문이 보인다.', pr: true }, { text: '좁은 폭에서도 보인다.' }])
+    await chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: marked })
+    const at = lines()![0]!.app!
+    expect(at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
+    expect(readClaims(fb)[NEW]).toBeUndefined()
+    expect(listAllFeedback(fb).find((e) => e.key === NEW)!.status!.state).toBe('반영')
+    // 있던 ✓는 그 시각 그대로 보내야 하고, 두 번째 줄에 새 ✓를 더한다
+    await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다.', pr: true }, { text: '좁은 폭에서도 보인다.', app: true }] })).rejects.toThrow(/app/)
+    await chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다.', pr: true, app: at }, { text: '좁은 폭에서도 보인다.', app: true }] })
+    expect(lines()).toEqual([{ text: '본문이 보인다.', pr: true, app: at }, { text: '좁은 폭에서도 보인다.', app: expect.stringMatching(/T\d{2}:\d{2}$/) }])
+  })
+
+  it('처리 결과가 PR 번호가 아니면 ✓를 받지 않는다', async () => {
+    writeFeedbackAnswer(fb, NEW, { state: '반영', note: '수정 완료', commit: 'abc1234', done_when: [{ text: '본문이 보인다.' }] }, 'outside')
+    await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다.', app: true }] })).rejects.toThrow(/abc1234/)
+  })
+})
