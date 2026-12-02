@@ -69,6 +69,7 @@ import { registerLearn } from './routes/learn.js'
 import { registerNotes } from './routes/notes.js'
 import { registerPapers } from './routes/papers.js'
 import { registerFigures } from './routes/figures.js'
+import { registerOutputs } from './routes/outputs.js'
 import { registerTasks } from './routes/tasks.js'
 import { registerChanges } from './routes/changes.js'
 import { registerAgentEdits } from './routes/agentEdits.js'
@@ -480,6 +481,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerNotes(app, ctx)
   registerPapers(app, ctx)
   registerFigures(app, ctx)
+  registerOutputs(app, ctx)
   registerTasks(app, ctx)
   registerChanges(app, ctx)
   registerAgentEdits(app, ctx)

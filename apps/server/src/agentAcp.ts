@@ -95,7 +95,7 @@ export class AcpConnection {
 /** 앱 MCP 도구 (HTTP 입구가 따로 판단하므로 에이전트가 물어도 그대로 허락한다) */
 /** 도구 호출이 끝난 상태 (ACP tool_call_update의 status) */
 const DONE = new Set(['completed', 'failed'])
-const WORKBENCH_TOOLS = new Set(['add_journal', 'add_record', 'add_task', 'answer_record', 'app_checks', 'app_merge', 'app_submit', 'attempt_add', 'attempt_report', 'attempt_start', 'attempt_verdict', 'changes_since', 'chat_title', 'checkpoint_task', 'direction_report', 'edit_concept', 'edit_note', 'feedback_answer', 'list_edit_reviews', 'list_notes', 'list_projects', 'list_records', 'list_tasks', 'overview', 'problem_brief', 'problem_prepare', 'problem_propose', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_records', 'read_task', 'report_task', 'rules', 'search_library'])
+const WORKBENCH_TOOLS = new Set(['add_journal', 'add_output', 'list_outputs', 'add_record', 'add_task', 'answer_record', 'app_checks', 'app_merge', 'app_submit', 'attempt_add', 'attempt_report', 'attempt_start', 'attempt_verdict', 'changes_since', 'chat_title', 'checkpoint_task', 'direction_report', 'edit_concept', 'edit_note', 'feedback_answer', 'list_edit_reviews', 'list_notes', 'list_projects', 'list_records', 'list_tasks', 'overview', 'problem_brief', 'problem_prepare', 'problem_propose', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_records', 'read_task', 'report_task', 'rules', 'search_library'])
 
 /** 도구 부르기 하나: 앱 MCP면 mcp, 판단 없이 둘 것(생각 · 모드 바꾸기)이면 free */
 export type AcpCall = { tool: string; input: Json; mcp?: boolean; free?: boolean }

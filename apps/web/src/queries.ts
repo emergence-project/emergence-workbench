@@ -29,6 +29,8 @@ export const qk = {
   /** 프로젝트 정보: research.yaml sources · 작업 목록 · 검토 문서 */
   info: (rid: string) => ['project', rid, 'info'] as const,
   materials: (rid: string) => ['project', rid, 'materials'] as const,
+  /** 작업물 (workbench/outputs/, 12/2) */
+  outputs: (rid: string) => ['project', rid, 'outputs'] as const,
   /** 기록 글 속 저장소 경로 하나 (찾기만 · 내용까지) */
   repoFile: (rid: string, path: string, body: boolean) => ['project', rid, 'file', path, body] as const,
   /** 기록 글 속 저장소 경로 전부: 노트 · 블록 · sources 파일이 바뀌면 다시 찾는다 */
@@ -192,7 +194,7 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
     // research.yaml(제목 · 주제 · 원고 선언 …)이 바뀌면 그 프로젝트의 모든 자료와 프로젝트 목록
     case 'research': return [qk.project(rid), qk.researches, qk.agentEdits(rid), qk.researchIssues]
     // 노트 파일: 노트 목록 · 주제 카드 수 · 원고(노트도 원고일 수 있다) · 라이브러리의 "쓰는 곳" · 고침 검토
-    case 'note': return [qk.notes(rid), qk.topics(rid), qk.manuscripts(rid), qk.library, qk.agentEdits(rid), qk.records(rid), qk.repoFiles(rid), qk.researchIssues]
+    case 'note': return [qk.notes(rid), qk.topics(rid), qk.manuscripts(rid), qk.library, qk.agentEdits(rid), qk.records(rid), qk.repoFiles(rid), qk.researchIssues, qk.outputs(rid)]
     case 'statement': return [qk.summary(rid)]
     // 기록: 요약의 할 일과 기록 모음, 안 올린 기록 (일지도 올리는 기록이다)
     // 사람 페이지의 "나오는 곳"이 기록에서 이름을 찾는다
@@ -202,7 +204,9 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
     // 프로젝트 bib는 네트워킹의 등록 추천과 사람 페이지(참고 문헌의 논문 · 나오는 곳)가 읽는다
     case 'sources': return [qk.manuscripts(rid), qk.materials(rid), qk.info(rid), qk.repoFiles(rid), qk.peopleSuggestions, PERSON_PAGES]
     case 'tasks': return [qk.tasks(rid), qk.researchIssues]
-    case 'problems': return [qk.problems(rid), qk.researchIssues]
+    case 'problems': return [qk.problems(rid), qk.researchIssues, qk.outputs(rid)]
+    // 작업물 폴더: 건넨 판 · 폴더에서 고친 것 (쓰임은 노트 · 시도에서 계산하므로 그쪽 알림에도 다시 받는다)
+    case 'outputs': return [qk.outputs(rid)]
     case 'records-publish': return [qk.recordsPublish(rid)]
     case 'preamble': return []
   }

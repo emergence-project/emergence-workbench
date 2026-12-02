@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest'
+import type { OutputRow } from './api'
+import { bytes, deletable, filterOutputs, NO_FILTER, sortOutputs, splitArchived, stateCounts, whenShort } from './outputsView'
+import { tableOf } from './OutputPreview'
+
+const row = (id: string, x: Partial<OutputRow> = {}): OutputRow => ({
+  id, folder: `workbench/outputs/${id}/`, name: `${id}.md`, kind: 'report', ext: 'md', state: 'checked', stored: 'checked', size: 10, total: 10, outsideGit: false,
+  versions: [{ n: 1, at: '2026-12-01T10:00', by: 'chat-a', size: 10, kept: true }], uses: [], created: '2026-12-01T10:00', updated: '2026-12-01T10:00', preview: 'text', hash: 'h', ...x,
+})
+
+describe('작업물 화면 계산', () => {
+  it('기다림이 먼저, 그다음 최근 판부터 · 이름 · 크기', () => {
+    const list = [row('a', { updated: '2026-12-01T09:00' }), row('b', { updated: '2026-12-02T09:00', total: 1 }), row('c', { state: 'waiting', updated: '2026-11-01T09:00', total: 5 })]
+    expect(sortOutputs(list, 'recent').map((o) => o.id)).toEqual(['c', 'b', 'a'])
+    expect(sortOutputs(list, 'name').map((o) => o.id)).toEqual(['c', 'a', 'b'])
+    expect(sortOutputs(list, 'size').map((o) => o.id)).toEqual(['c', 'a', 'b'])
+  })
+  it('거르기 · 보관 나누기 · 상태 수', () => {
+    const list = [row('a', { kind: 'figure' }), row('b', { state: 'archived' }), row('c', { state: 'used', uses: [{ kind: 'note', label: 'n', ref: 'x' }] })]
+    expect(filterOutputs(list, { ...NO_FILTER, kinds: ['figure'] }).map((o) => o.id)).toEqual(['a'])
+    expect(filterOutputs(list, { kinds: [], states: ['used', 'archived'] }).map((o) => o.id)).toEqual(['b', 'c'])
+    expect(splitArchived(list).archived.map((o) => o.id)).toEqual(['b'])
+    expect(stateCounts(list)).toEqual({ waiting: 0, used: 1, checked: 1, archived: 1 })
+    const d = deletable(list, new Set(['a', 'c']))
+    expect([d.ok.map((o) => o.id), d.used.map((o) => o.id)]).toEqual([['a'], ['c']])
+  })
+  it('크기와 시각의 짧은 글', () => {
+    expect([bytes(900), bytes(6 * 1024), bytes(1.1 * 1024 * 1024), bytes(1.3 * 1024 ** 3)]).toEqual(['900B', '6KB', '1.1MB', '1.3GB'])
+    expect(whenShort('2026-12-02T15:48', new Date(2026, 11, 2, 18))).toBe('15:48')
+    expect(whenShort('2026-12-01T15:48', new Date(2026, 11, 2, 18))).toBe('12/1')
+  })
+  it('표 미리보기는 따옴표 안 쉼표를 나누지 않는다', () => {
+    expect(tableOf('id,name\n1,"a, b"\n\n2,c', 'csv')).toEqual([['id', 'name'], ['1', 'a, b'], ['2', 'c']])
+    expect(tableOf('x\ty', 'tsv')).toEqual([['x', 'y']])
+  })
+})

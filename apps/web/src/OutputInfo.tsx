@@ -1,0 +1,67 @@
+// 작업물 정보 칸 (12/2 「작업물 · Outputs」): 오른쪽 사이드바 › 정보. 고른 작업물의 미리보기 · 상태 · 판 · 근거로 쓰는 곳 · 폴더에서 보기
+import { outputsApi, type OutputRow } from './api'
+import { Icon } from './icons'
+import { t } from './i18n'
+import { go } from './router'
+import { OutputPreview, VersionWho } from './OutputPreview'
+import { askDelete, useOutputActions } from './outputActions'
+import { bytes, KIND_LABEL, STATE_LABEL, STATE_TIP, useOutputs, usePickedOutput, whenLong } from './outputsView'
+
+export function OutputInfo({ rid }: { rid: string }) {
+  const list = useOutputs(rid).data?.outputs
+  const id = usePickedOutput(rid)
+  const o = list?.find((x) => x.id === id)
+  if (!o) return <div className="out-info empty" data-ui="작업물 정보"><p className="muted">{t('작업물을 고르면 판과 근거로 쓰는 곳이 여기 보입니다.', 'Pick an output to see its versions and where it is used.')}</p></div>
+  return <OutputDetail key={o.id} rid={rid} o={o} />
+}
+
+function OutputDetail({ rid, o }: { rid: string; o: OutputRow }) {
+  const a = useOutputActions(rid)
+  const used = o.uses.length > 0
+  const versions = [...o.versions].reverse()
+  return (
+    <div className="out-info" data-ui="작업물 정보">
+      <div className="out-info-pv"><OutputPreview rid={rid} o={o} big /></div>
+      <div className="out-info-name">
+        <span className="nm" title={o.name}>{o.name}</span>
+        <button className={`icon-btn sm${used ? ' dim' : ''}`} data-ui="작업물 정보 삭제" disabled={used}
+          data-tip={used ? t('삭제 — 근거로 쓰여 지금은 삭제할 수 없음', 'Delete: used as evidence, cannot delete now') : t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} onClick={() => askDelete([o.id])}>{Icon.trash}</button>
+      </div>
+      {o.description && <p className="out-info-desc">{o.description}</p>}
+      <div className="out-kv">
+        <span className="k">{t('상태', 'State')}</span><span title={STATE_TIP[o.state]()}>{STATE_LABEL[o.state]()}
+          {o.state === 'waiting' && <button className="a out-kv-act" onClick={() => void a.check([o])}>{t('확인함으로', 'Mark checked')}</button>}
+          {o.state === 'archived' && <button className="a out-kv-act" onClick={() => void a.unarchive([o])}>{t('보관에서 꺼내기', 'Unarchive')}</button>}</span>
+        <span className="k">{t('종류', 'Kind')}</span><span>{KIND_LABEL[o.kind]()}{o.ext ? ` · ${o.ext.toUpperCase()}` : ''}</span>
+        <span className="k">{t('크기', 'Size')}</span><span>{bytes(o.size)}{o.total > o.size ? t(` (모든 판 ${bytes(o.total)})`, ` (all versions ${bytes(o.total)})`) : ''} · {o.outsideGit ? t('git 밖 · 이 컴퓨터에만', 'outside git, this computer only') : t('git에 올림', 'in git')}</span>
+        <span className="k">{t('폴더', 'Folder')}</span><span className="mono">{o.folder}</span>
+      </div>
+      <h4>{t('판', 'Versions')} <span className="muted">{o.versions.length}</span></h4>
+      <div className="out-vers" data-ui="작업물 판">
+        {versions.map((v, i) => <div key={v.n} className={`v${i === 0 ? ' on' : ''}`} title={v.note}>
+          <span className="n">{t(`판 ${v.n}`, `v${v.n}`)}</span>
+          <span className="who"><VersionWho v={v} /></span>
+          <span className="when">{whenLong(v.at)}</span>
+          <span className="sp" />
+          {i === 0 ? <span className="end muted">{t('지금', 'Current')}</span>
+            : v.kept ? <a className="end a" href={outputsApi(rid).fileUrl(o.id, v.n)} target="_blank" rel="noreferrer">{t('보기', 'View')}</a>
+              : <span className="end muted" title={t('10MB가 넘는 판은 사본을 두지 않았습니다', 'No copy kept of versions over 10 MB')}>{t('사본 없음', 'No copy')}</span>}
+        </div>)}
+      </div>
+      <p className="out-hint">{o.outsideGit ? t('10MB가 넘는 파일은 폴더에서 고쳐도 새 판으로 세지 않습니다', 'Edits to files over 10 MB are not counted as new versions') : t('폴더에서 고쳐 저장하면 「나」의 새 판이 됩니다. 기다림인 파일을 고치면 확인함으로 셉니다', 'Edit and save it in the folder and it becomes a new version by you. Editing a waiting file counts as checked')}</p>
+      <h4>{t('근거로 쓰는 곳', 'Used as evidence in')}</h4>
+      {used ? <div className="out-cite" data-ui="작업물 근거">{o.uses.map((u) => {
+        const to = () => {
+          if (u.kind === 'note') go({ page: 'part', rid, file: u.ref })
+          else if (u.kind === 'attempt') { const [flow, attempt] = u.ref.split('/'); go({ page: 'problems', rid, id: flow, ...(attempt && { attempt }) }) }
+        }
+        return <button key={`${u.kind}:${u.ref}`} className="tag label line" title={u.ref} onClick={to}>{u.label}</button>
+      })}</div> : <p className="out-hint">{t('노트 본문이나 흐름 시도의 files가 workbench/outputs/<폴더>/<파일>을 가리키면 쓰임이 됩니다', 'It becomes used when a note body or a flow attempt\'s files points to workbench/outputs/<folder>/<file>')}</p>}
+      {used && <p className="out-hint">{t('근거로 쓰이는 동안은 보관 · 삭제할 수 없습니다', 'While used as evidence it cannot be archived or deleted')}</p>}
+      <div className="out-btns">
+        <button className="btn" data-ui="작업물 폴더에서 보기" onClick={() => void a.reveal(o)}>{Icon.reveal}{t('폴더에서 보기', 'Show in folder')}</button>
+        {!o.missing && <button className="btn" data-ui="작업물 열기" onClick={() => void a.open(o)}>{t('열기', 'Open')}</button>}
+      </div>
+    </div>
+  )
+}

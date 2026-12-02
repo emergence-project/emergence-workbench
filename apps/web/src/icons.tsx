@@ -154,6 +154,8 @@ export const Icon = {
   /** 답하기 · 의견 보내기: 돌아가는 화살표 (11/28 기록 카드의 오른쪽 아래) */
   reply: <svg viewBox="0 0 24 24"><path d="M9.5 7L5 11.5 9.5 16" /><path d="M5 11.5h9a5 5 0 0 1 5 5V18" /></svg>,
   pick: <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg>,
+  /** 작업물 (12/2 「작업물 · Outputs」): 상자. 대화가 건넨 결과 · 데이터 · 그림 · 보고서 */
+  outputs: <svg viewBox="0 0 24 24"><path d="M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7z" /><path d="M4.5 7.7L12 12l7.5-4.3M12 12v8.5" /></svg>,
   archive: <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="4" rx="1" /><path d="M5 8.5v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-10M10 12.5h4" /></svg>,
   /** 대화 입력란 ＋ 메뉴 (12/2): 명령 고르기(네모 안 /) · 지금 화면 추가(창) · 고른 글 추가(따옴표) */
   command: <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M14 8l-4 8" /></svg>,

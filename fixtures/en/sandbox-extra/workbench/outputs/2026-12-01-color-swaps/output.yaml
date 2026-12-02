@@ -1,0 +1,22 @@
+format: 1
+name: Recolouring count figure.svg
+description: Bar chart of how many chain swaps each degree needed over 318 planar graphs
+kind: figure
+chat: chat-kempe-run
+state: waiting
+created: 2026-12-01T15:20
+versions:
+  - n: 1
+    at: 2026-12-01T15:20
+    by: chat-kempe-run
+    title: Run the Kempe check up to degree 5
+    agent: claude-code
+    note: Up to degree 4
+    size: 1391
+  - n: 2
+    at: 2026-12-01T15:48
+    by: chat-kempe-run
+    title: Run the Kempe check up to degree 5
+    agent: claude-code
+    note: Redone as the mean of 318
+    size: 1405

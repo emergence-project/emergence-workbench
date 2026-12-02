@@ -36,6 +36,11 @@ export const DEFAULT_SCREENS = [
   // 저장소 쪽 (10/28: 저장소와 파일을 합침, 나무는 왼쪽 사이드바 목차 탭). info-repo는 「자세히」를 펼친 모습
   ['info-repo', '#/r/{rid}/repo', '저장소 정보', '[data-ui="저장소 상태 줄"] > .btn'],
   ['info-files', '#/r/{rid}/files', '파일 나무'],
+  // 작업물 (12/2 「작업물 · Outputs」): 정사각 카드 격자(기다림 먼저) · 접힌 보관 · 정리해도 될 것, 보고서를 고른 정보 칸(판 · 근거), 고르기 줄, 삭제 확인 창. 파일은 fixtures/sandbox-extra/workbench/outputs
+  ['outputs', '#/r/{rid}/outputs', '작업물 카드'],
+  ['outputs-info', '#/r/{rid}/outputs', '작업물 판', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(3)'],
+  ['outputs-pick', '#/r/{rid}/outputs', '작업물 여럿 선택', ['작업물 선택', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(4)', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(3)']],
+  ['outputs-delete', '#/r/{rid}/outputs', '작업물 삭제 창', ['작업물 선택', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(4)', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(3)', '선택 삭제']],
   ['map', '#/r/{rid}/map', '지도'],
   ['log', '#/r/{rid}/log', '기록'],
   // 맡기기 창, 지시 목록, 날짜를 누른 달력(내 차례), 보고서

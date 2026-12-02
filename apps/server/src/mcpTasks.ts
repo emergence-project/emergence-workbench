@@ -2,6 +2,7 @@
 // mcp.ts에서 떼어 냄 (10/30, 구조 래칫). 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
+import { registerOutputTools } from './mcpOutputs.js'
 import * as C from '@rw/core/contract/tasks'
 import { pick, type Text } from './mcp.js'
 
@@ -23,8 +24,12 @@ export function registerTaskTools(server: McpServer, o: {
   write: (url: string, payload: unknown) => Promise<Reply>
   ro: Hints
   writeOnce: Hints
+  /** 이 입구가 붙은 앱 안 대화: 작업물 건네기(add_output)가 판을 그 대화로 묶는다 */
+  chat?: string | undefined
 }): void {
   const { project, call, write, ro, writeOnce } = o
+  // 작업물 도구 (12/2, mcpOutputs.ts): 맡긴 일처럼 대화가 일한 결과를 앱에 남기는 도구라 여기서 함께 건다
+  registerOutputTools(server, o)
   server.registerTool('list_tasks', {
     title: 'List delegated tasks',
     description: 'Delegated tasks (workbench/tasks/*.md; one file per task, which is also its report): id, title, state (working, proposed, result, done, paused, stopped), agent, conclusion.',

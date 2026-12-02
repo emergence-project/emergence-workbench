@@ -1,0 +1,22 @@
+format: 1
+name: 색 바꾸기 횟수 그림.svg
+description: 평면 그래프 318개에서 차수마다 사슬을 몇 번 바꿨는지 센 막대그림
+kind: figure
+chat: chat-kempe-run
+state: waiting
+created: 2026-12-01T15:20
+versions:
+  - n: 1
+    at: 2026-12-01T15:20
+    by: chat-kempe-run
+    title: 켐페 확인 계산을 차수 5까지 돌려 줘
+    agent: claude-code
+    note: 차수 4까지
+    size: 1403
+  - n: 2
+    at: 2026-12-01T15:48
+    by: chat-kempe-run
+    title: 켐페 확인 계산을 차수 5까지 돌려 줘
+    agent: claude-code
+    note: 318개 평균으로 다시
+    size: 1419

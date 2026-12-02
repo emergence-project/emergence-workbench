@@ -13,6 +13,7 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/r/<연구>/log        기록
  *   #/r/<연구>/k/<작업>    맡긴 일의 보고서 (workbench/tasks/<작업>.md)
  *   #/r/<연구>/m/<파일>    자료 (materials/의 PDF·그림)
+ *   #/r/<연구>/outputs     작업물 (workbench/outputs/, 12/2: 대화가 건넨 결과 · 데이터 · 그림 · 보고서)
  *   #/r/<연구>/f/<경로>    저장소 파일 읽기 (기록 글 속 경로를 눌러 연다. 옮긴 · 지운 파일도, 10/19)
  *   #/r/<연구>/w/<파일>    원고의 장·부록 (research.yaml sources.manuscript)
  *   #/about[/<쪽>]        이 앱 소개 (쪽마다 한 주제: 한눈에, 홈, 프로젝트, 노트 …)
@@ -86,6 +87,7 @@ export type Route =
   | { page: 'changes'; rid: string }
   | { page: 'repo'; rid: string }
   | { page: 'files'; rid: string }
+  | { page: 'outputs'; rid: string }
   | { page: 'notes'; rid: string }
   | { page: 'concepts'; rid: string }
   | { page: 'papers'; rid: string }
@@ -133,6 +135,7 @@ export function parseRoute(hash: string): Route {
     if (parts[2] === 'changes') return { page: 'changes', rid: parts[1] }
     if (parts[2] === 'repo') return { page: 'repo', rid: parts[1] }
     if (parts[2] === 'files') return { page: 'files', rid: parts[1] }
+    if (parts[2] === 'outputs') return { page: 'outputs', rid: parts[1] }
     if (parts[2] === 'notes') return { page: 'notes', rid: parts[1] }
     if (parts[2] === 'concepts') return { page: 'concepts', rid: parts[1] }
     if (parts[2] === 'papers') return { page: 'papers', rid: parts[1] }
@@ -261,6 +264,7 @@ export function href(r: Route): string {
     case 'changes': return `#/r/${e(r.rid)}/changes`
     case 'repo': return `#/r/${e(r.rid)}/repo`
     case 'files': return `#/r/${e(r.rid)}/files`
+    case 'outputs': return `#/r/${e(r.rid)}/outputs`
     case 'notes': return `#/r/${e(r.rid)}/notes`
     case 'concepts': return `#/r/${e(r.rid)}/concepts`
     case 'papers': return `#/r/${e(r.rid)}/papers`

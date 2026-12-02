@@ -1,0 +1,79 @@
+// 작업물에 하는 일 (12/2 「작업물 · Outputs」): 확인함 · 보관 · 꺼내기 · 폴더에서 보기 · 열기 · 삭제 확인 창.
+// 앱은 아무것도 저절로 지우지 않는다: 삭제는 사용자가 이 확인 창에서 누를 때만, 근거로 쓰이는 것은 서버도 거절한다
+import { useState, useSyncExternalStore } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { outputsApi, type OutputRow, type OutputStored } from './api'
+import { Dialog } from './dialogs'
+import { flash } from './flash'
+import { qk } from './queries'
+import { t } from './i18n'
+import { bytes } from './outputsView'
+import type { MoreItem } from './MoreMenu'
+
+// ---------- 삭제를 물을 것 (카드 메뉴 · 선택 줄 · 정보 칸이 열고, 작업물 화면이 창을 그린다) ----------
+let asking: string[] | null = null
+const listeners = new Set<() => void>()
+export function askDelete(ids: string[] | null) { asking = ids; listeners.forEach((f) => f()) }
+const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f) } }
+export const useAskingDelete = () => useSyncExternalStore(subscribe, () => asking)
+
+export function useOutputActions(rid: string) {
+  const client = useQueryClient()
+  const api = outputsApi(rid)
+  const reload = () => client.invalidateQueries({ queryKey: qk.outputs(rid) })
+  const fail = (e: unknown) => flash(e instanceof Error ? e.message : String(e), undefined, { error: true })
+  const setState = async (list: OutputRow[], state: OutputStored) => {
+    try { for (const o of list) await api.patch(o.id, o.hash, { state }) } catch (e) { fail(e) }
+    await reload()
+  }
+  return {
+    reload,
+    check: (list: OutputRow[]) => setState(list.filter((o) => o.state === 'waiting'), 'checked'),
+    archive: (list: OutputRow[]) => setState(list.filter((o) => o.state !== 'archived' && !o.uses.length), 'archived'),
+    unarchive: (list: OutputRow[]) => setState(list.filter((o) => o.state === 'archived'), 'checked'),
+    reveal: (o: OutputRow) => api.reveal(o.id).catch(fail),
+    open: (o: OutputRow, v?: number) => api.open(o.id, v).catch(fail),
+    remove: async (list: OutputRow[]) => {
+      let n = 0
+      try { for (const o of list) { await api.remove(o.id, o.hash); n++ } } catch (e) { fail(e) }
+      if (n) flash(t(`작업물 ${n}개를 삭제했습니다`, `Deleted ${n} output(s)`))
+      await reload()
+    },
+  }
+}
+
+/** 카드 ⋯ 메뉴 (정보 칸의 단추와 같은 일) */
+export function outputMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>): MoreItem[] {
+  return [
+    ...(o.state === 'waiting' ? [{ label: t('확인함으로', 'Mark checked'), ui: '작업물 확인함', onClick: () => void a.check([o]) }] : []),
+    o.state === 'archived'
+      ? { label: t('보관에서 꺼내기', 'Unarchive'), ui: '작업물 꺼내기', onClick: () => void a.unarchive([o]) }
+      : { label: t('보관', 'Archive'), ui: '작업물 보관', disabled: o.uses.length > 0, desc: o.uses.length ? t('근거로 쓰이는 동안은 보관하지 않습니다', 'Not while it is used as evidence') : undefined, onClick: () => void a.archive([o]) },
+    { label: t('폴더에서 보기', 'Show in folder'), ui: '작업물 폴더에서 보기', divider: true, onClick: () => void a.reveal(o) },
+    { label: t('기본 앱으로 열기', 'Open in the default app'), ui: '작업물 열기', disabled: !!o.missing, onClick: () => void a.open(o) },
+    { label: t('삭제', 'Delete'), ui: '작업물 삭제', danger: true, divider: true, disabled: o.uses.length > 0, desc: o.uses.length ? t('근거로 쓰이는 동안은 삭제할 수 없습니다', 'Cannot delete while it is used as evidence') : undefined, onClick: () => askDelete([o.id]) },
+  ]
+}
+
+const versionsText = (o: OutputRow) => (o.versions.length > 1 ? t(`판 ${o.versions.map((v) => v.n).join(' · ')} 모두`, `all versions (${o.versions.map((v) => v.n).join(', ')})`) : t('판 1', 'version 1'))
+
+/** 삭제 확인 창: 무엇이 사라지고 무엇이 남는지 적는다 (CLAUDE.md 화면 기준 「확인은 되돌릴 수 없는 지우기만, 무엇이 남는지 적어서」) */
+export function OutputDeleteDialog({ list, onDone, onDelete }: { list: OutputRow[]; onDone(): void; onDelete(ok: OutputRow[]): Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  const ok = list.filter((o) => !o.uses.length), used = list.filter((o) => o.uses.length > 0)
+  const close = () => { if (!busy) onDone() }
+  return (
+    <Dialog title={t(`파일 ${ok.length}개를 삭제할까요?`, `Delete ${ok.length} file(s)?`)} ui="작업물 삭제" onClose={close}
+      footer={<>
+        <button className="btn" onClick={close} disabled={busy}>{t('취소', 'Cancel')}</button>
+        <button className="btn danger" disabled={busy || !ok.length} onClick={() => { setBusy(true); void onDelete(ok).finally(() => { setBusy(false); onDone() }) }}>{t('삭제', 'Delete')}</button>
+      </>}>
+      <div className="out-del" data-ui="작업물 삭제 내용">
+        <ul className="out-del-list">{ok.map((o) => <li key={o.id}><b>{o.name}</b><span className="muted">{versionsText(o)} · {bytes(o.total)}</span></li>)}</ul>
+        <p>{t('이 컴퓨터와 저장소에서 그 폴더(workbench/outputs/ 안)가 사라지고, 앱에서는 되살릴 수 없습니다. git에 올렸던 판은 저장소의 지난 커밋에만 남습니다.', 'Its folder (inside workbench/outputs/) is removed from this computer and the repository, and the app cannot bring it back. Versions that were in git remain only in earlier commits.')}</p>
+        <p><b>{t('남는 것', 'What stays')}</b> · {t('건넨 대화와 그 글은 그대로입니다.', 'The conversation that handed it over, and its messages, stay as they are.')}</p>
+        {used.length > 0 && <p><b>{t('삭제하지 않는 것', 'Not deleted')}</b> · {used.map((o) => `「${o.name}」`).join(', ')}{t('은 근거로 쓰이고 있어 그대로 둡니다. 근거에서 빼면 삭제할 수 있습니다.', ': used as evidence, so it stays. Remove it from the evidence to delete it.')}</p>}
+      </div>
+    </Dialog>
+  )
+}
