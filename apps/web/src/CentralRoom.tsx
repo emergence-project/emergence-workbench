@@ -228,11 +228,11 @@ export function useComposerRoom(on: boolean): ComposerRoom | undefined {
   if (!on || !room) return undefined
   const others = room.members.filter((m) => m.agent !== room.host)
   return {
-    people: [...room.members.map((m) => ({ label: ROOM_NAME[m.agent], meta: `${m.agent === room.host ? `${t('방장', 'Host')} · ` : ''}${PERM_NAME[m.perm]}` })), ...(others.length ? [{ label: t('모두', 'all'), aka: t('all', '모두'), meta: t('방 전체 · 방장이 마지막에 정리 · @all도 같음', 'Everyone · host sums up last · same as @모두') }] : [])],
+    people: [...room.members.map((m) => ({ label: ROOM_NAME[m.agent], meta: `${m.agent === room.host ? `${t('방장', 'Host')} · ` : ''}${PERM_NAME[m.perm]}` })), ...(others.length ? [{ label: t('모두', 'all'), aka: t('all', '모두'), meta: t('방 전체 · 방장이 마지막에 정리 · @all도 같음', 'Everyone · host sums up last') }] : [])],
     commands: [{ cmd: t('/토론', '/debate'), label: t('여럿이 서로 비판하며 답 찾기 · 따로 연 대화에서 네 단계로 (/토론 물음 @Codex @Gemini)', 'Several agents critique each other in four steps, in a separate conversation (/debate question @Codex @Gemini)'), text: t('/토론 ', '/debate ') }],
     hint: (text) => {
       const r = routeOf(text, room)
-      return <span className="room-to" data-ui="받는 이">{t('받는 이', 'To')}{r.others.map((a) => <Who key={a} agent={a} />)}{r.host && <Who agent={room.host} host />}{r.others.length >= 2 && <span data-tip={t('서로의 답을 보지 않고 동시에 답합니다. 서로 비판하게 하려면 /토론', 'They answer at once without seeing each other. For critique, use /토론')}>· {t('각자 답', 'answer alone')}</span>}</span>
+      return <span className="room-to" data-ui="받는 이">{t('받는 이', 'To')}{r.others.map((a) => <Who key={a} agent={a} />)}{r.host && <Who agent={room.host} host />}{r.others.length >= 2 && <span data-tip={t('서로의 답을 보지 않고 동시에 답합니다. 서로 비판하게 하려면 /토론', 'They answer at once without seeing each other. For critique, use /debate')}>· {t('각자 답', 'answer alone')}</span>}</span>
     },
   }
 }

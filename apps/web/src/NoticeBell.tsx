@@ -20,7 +20,7 @@ import { go } from './router'
 import { NOTICE_ERRORS as ERRORS } from './flash'
 import { NoticeBanners } from './NoticeBanners'
 import { APP_SELF, FIGURES, NETWORK, PAPERS, useNoticeCounts } from './noticeCounts'
-import { openRule, useRuleReviews } from './ResearchTables'
+import { openRule, ruleShown, useRuleReviews } from './ResearchTables'
 import { pendingText, restartFromNotice, usePendingRestart, useStuckUpdate, type PendingRestart } from './AppUpdate'
 import type { StuckUpdate } from './updateStuck'
 import { store } from './store'
@@ -137,8 +137,8 @@ export function noticesOf({ chats = [], feedback = [], errors = [], records = []
     const place = c.rid === CENTRAL_RID ? undefined : c.rid
     if (c.shipped && c.pr) news.push({ key: `shipped:${c.id}`, kind: 'update', need: false, at: c.updated, place: APP_RID, text: `#${c.pr.number} ${c.title}`, open: () => go({ page: 'feedback', ...(c.feedback && { key: c.feedback }) }) })
     else if (c.archived) continue
-    else if (c.state === 'waiting' || c.wait || asksMe(c)) need.push({ key: `agent:${c.id}:${c.updated}`, kind: 'chat', need: true, at: c.updated, place, group: `agent:${c.id}`, text: `「${c.title}」 ${[stateName(c), waitLine(c.waiting)].filter(Boolean).join(' · ')}`, open: () => go({ page: 'agent', id: c.id }) })
-    else if (c.state === 'error' || unseen(c)) news.push({ key: `agent:${c.id}:${c.updated}`, kind: 'chat', need: false, at: c.updated, place, text: `「${c.title}」 ${c.state === 'idle' ? t('종료 · 아직 열어 보지 않음', 'Done · not opened yet') : stateName(c)}`, open: () => go({ page: 'agent', id: c.id }) })
+    else if (c.state === 'waiting' || c.wait || asksMe(c)) need.push({ key: `agent:${c.id}:${c.updated}`, kind: 'chat', need: true, at: c.updated, place, group: `agent:${c.id}`, text: `${t(`「${c.title}」`, `"${c.title}"`)} ${[stateName(c), waitLine(c.waiting)].filter(Boolean).join(' · ')}`, open: () => go({ page: 'agent', id: c.id }) })
+    else if (c.state === 'error' || unseen(c)) news.push({ key: `agent:${c.id}:${c.updated}`, kind: 'chat', need: false, at: c.updated, place, text: `${t(`「${c.title}」`, `"${c.title}"`)} ${c.state === 'idle' ? t('종료 · 아직 열어 보지 않음', 'Done · not opened yet') : stateName(c)}`, open: () => go({ page: 'agent', id: c.id }) })
   }
   for (const e of feedback) {
     // 결정을 묻는 답만 답할 것. 결과를 알린 답(확인만)은 소식: 종의 수가 레일 · 피드백 화면의 「결정」 수와 같다 (11/23 결정 필요 · 확인만)
@@ -151,7 +151,7 @@ export function noticesOf({ chats = [], feedback = [], errors = [], records = []
   // 다시 볼 날이 된 실험 · 규칙 (12/1): 소식. 열쇠에 알릴 날이 들어 있어, 읽은 줄은 「나중에」로 미뤄 날이 바뀔 때만 다시 뜬다
   for (const r of reviews) if (r.revisit?.due) news.push({
     key: `rule-review:${r.entry.id}:${r.revisit.at}`, kind: r.entry.kind === 'experiment' ? 'experiment' : 'rule', need: false, at: `${r.revisit.at}T00:00`, place: APP_RID,
-    text: t(`다시 볼 때가 됐습니다 · ${r.entry.rule}`, `Time to revisit · ${r.entry.rule}`), open: () => openRule(r),
+    text: t(`다시 볼 때가 됐습니다 · ${r.entry.rule}`, `Time to revisit · ${ruleShown(r.entry).rule}`), open: () => openRule(r),
   })
   const newest = (a: Notice, b: Notice) => ms(b.at) - ms(a.at)
   const pinned = (a: Notice, b: Notice) => Number(!!b.pin) - Number(!!a.pin) || newest(a, b)

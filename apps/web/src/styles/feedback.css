@@ -62,6 +62,8 @@ body.feedback-on .toast { bottom: 76px; }
 .fbp-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-sm); }
 .fbp-table col.c-when { width: 104px; } .fbp-table col.c-who { width: 92px; } .fbp-table col.c-state { width: 132px; }
 .fbp-table col.c-kind { width: 56px; } .fbp-table col.c-spot { width: 160px; } .fbp-table col.c-open { width: 40px; }
+/* 에이전트 제안 표: 영어 머리(Importance · Urgency · Screening)와 값은 56px에 들지 않는다. 한국어 폭은 그대로 */
+:lang(en) .fbp-table col.c-type { width: 80px; } :lang(en) .fbp-table col.c-level { width: 96px; } :lang(en) .fbp-table col.c-urgency { width: 84px; } :lang(en) .fbp-table col.c-screen { width: 112px; }
 .fbp-table th { text-align: left; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-3); padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--line-strong); white-space: nowrap; }
 .fbp-sort { font-size: inherit; font-weight: inherit; color: inherit; }
 .fbp-sort.on { color: var(--text); }
@@ -91,7 +93,7 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-table .fbp-empty-row > td { border-bottom: 0; }
 /* 좁은 폭: 피드백 열이 한 글자씩 끊기지 않게 덜 중요한 열부터 접는다 (펼치면 다 보인다). 폭 0으로 접어 펼친 줄(colspan 7)이 빈 열에 폭을 나눠 주지 않게 */
 @container (max-width: 760px) { .fbp-table col.c-spot { width: 0; } }
-@container (max-width: 600px) { .fbp-table col.c-who, .fbp-table col.c-kind { width: 0; } .fbp-table col.c-state { width: 100px; } }
+@container (max-width: 600px) { .fbp-table col.c-who, .fbp-table col.c-kind, :lang(en) .fbp-table col.c-kind { width: 0; } .fbp-table col.c-state { width: 100px; } }
 @container (max-width: 420px) { .fbp-table col.c-when { width: 84px; } .fbp-table col.c-state { width: 92px; } .fbp-table col.c-open { width: 32px; } .fbp-st-x { display: none; } }
 /* 접은 열의 칸: 글이 폭 0 칸에서 세로로 쌓여 줄 높이를 늘리지 않게 내용을 숨긴다 */
 @container (max-width: 760px) { .fbp-table tr:not(.fbp-row-open) > :nth-child(6) { padding: 0; border-bottom-width: 0; font-size: 0; visibility: hidden; } .fbp-table tr:not(.fbp-row-open) > :nth-child(6) > * { display: none; } }

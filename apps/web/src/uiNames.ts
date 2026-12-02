@@ -13,6 +13,14 @@ import old from './uiNames.old.en.json'
 const EN: Record<string, string> = { ...old, ...table }
 
 /**
+ * Names made from content rather than code (About page and section titles, aboutContent.tsx): the Korean title is the
+ * part name, the English title is its English name. Names already in the tables win.
+ */
+export function addUiNames(names: Record<string, string>): void {
+  for (const [ko, en] of Object.entries(names)) if (!(ko in EN) && ko !== en) EN[ko] = en
+}
+
+/**
  * Korean names that changed after the part was named (docs/design-system.md §5 term table, the same old names
  * check-design.mjs blocks in screen text). The stored data-ui keeps the old name; the screen shows the new one,
  * so feedback mode and the feedback list say "레일", not "왼쪽 띠" (10/11 12:37 feedback).

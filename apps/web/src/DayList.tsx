@@ -3,7 +3,7 @@ import type { DayCounts, DayDigest, DayItem } from './api'
 import { monthDay } from './format'
 import { shown, t } from './i18n'
 import { MarkIcon } from './marks'
-import { kindLabel } from './recordLabels'
+import { journalTextLabel, kindLabel, recordTitleLabel } from './recordLabels'
 import { openRuleEntry } from './ResearchTables'
 import { go } from './router'
 import { openRecord } from './openRecord'
@@ -35,12 +35,12 @@ const LABEL: Record<DayItem['type'], () => string> = {
 /** 한 줄의 글 · 어디 · 여는 곳 */
 function rowOf(i: DayItem): { text: ReactNode; where: string; open(): void } {
   switch (i.type) {
-    case 'work': return { text: <><MarkIcon k={i.kind} />{i.text}</>, where: i.project, open: () => go({ page: 'log', rid: i.rid }) }
+    case 'work': return { text: <><MarkIcon k={i.kind} />{journalTextLabel(i.text)}</>, where: i.project, open: () => go({ page: 'log', rid: i.rid }) }
     case 'update': return { text: i.title, where: i.pr ? t(`업데이트 #${i.pr}`, `Update #${i.pr}`) : t('업데이트', 'Update'), open: () => go({ page: 'settings', part: 'update', ...(i.pr && { pr: i.pr }) }) }
     case 'feedback': return { text: i.text, where: `${shown(i.kind)} · ${uiShown(i.target)}`, open: () => go({ page: 'feedback', key: i.key }) }
     case 'record': {
       const h = i.hit
-      return { text: h.text || t('(빈 기록)', '(empty record)'), where: [kindLabel(h.kind), h.project, h.target === 'project' ? undefined : h.place].filter(Boolean).join(' · '), open: () => openRecord(h) }
+      return { text: h.text || t('(빈 기록)', '(empty record)'), where: [kindLabel(h.kind), h.project, h.target === 'project' ? undefined : recordTitleLabel(h.place)].filter(Boolean).join(' · '), open: () => openRecord(h) }
     }
     // 메모는 달력 아래 메모 목록의 그 줄로 (끝낸 것은 접힌 「끝냄」을 연다)
     case 'memo': return { text: i.text, where: i.done ? t('끝냄', 'Done') : '', open: () => showMemo(i.id) }

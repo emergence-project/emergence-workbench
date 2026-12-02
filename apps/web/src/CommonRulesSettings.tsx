@@ -14,8 +14,8 @@ import type { BlockStatus } from '@rw/core'
  * 저장이 곧 사용자 확인이라 서버가 상태를 확정과 오늘 날짜로 적고, 그 파일만 개인 저장소에 올린다.
  */
 
-/** 파일이 없을 때 만들기가 여는 빈 틀 (서버 routes/commonRules.ts의 COMMON_RULES_TEMPLATE와 같다) */
-const TEMPLATE = '# 연구 공통 규칙\n\n## 시작할 때\n\n## 내용\n\n## 고칠 때\n\n## 기록을 두는 곳\n\n## 말\n'
+/** 파일이 없을 때 만들기가 여는 빈 틀: 지금 규칙의 절 다섯. 영어 화면이면 영어 틀 (12/2, 이미 있는 파일은 그대로) */
+const TEMPLATE = t('# 연구 공통 규칙\n\n## 시작할 때\n\n## 내용\n\n## 고칠 때\n\n## 기록을 두는 곳\n\n## 말\n', '# Common research rules\n\n## When you start\n\n## Content\n\n## When you edit\n\n## Where records go\n\n## Language\n')
 
 const STATE: Record<string, [BlockStatus, string]> = {
   accepted: ['solved', t('확정', 'Accepted')],

@@ -20,6 +20,7 @@ import * as symbols from './about/symbols'
 import { COLOR_ROWS_EN, COLOR_ROWS_KO, SYMBOL_GROUPS_EN, SYMBOL_GROUPS_KO } from './about/symbolTables'
 import type { AboutPart, AboutSection, ColorRow } from './about/types'
 import { lang } from './i18n'
+import { addUiNames } from './uiNames'
 
 export type { AboutItem, AboutPart, AboutSection, ColorRow, SymbolRow } from './about/types'
 export { COLOR_ROWS_EN, COLOR_ROWS_KO, SYMBOL_GROUPS_EN, SYMBOL_GROUPS_KO }
@@ -77,6 +78,8 @@ const withUi = (en: AboutPart[]): AboutPart[] => en.map((p, i) => {
 })
 
 export const ABOUT_PARTS: AboutPart[] = lang === 'ko' ? ABOUT_PARTS_KO : withUi(ABOUT_PARTS_EN)
+// 피드백의 부위 이름 「소개 › 원칙 › 디자인 원칙」은 쪽 · 절의 한국어 제목이다: 영어 화면은 그 쪽 · 절의 영어 제목으로 보인다 (12/2)
+if (lang === 'en') addUiNames(Object.fromEntries(ABOUT_PARTS.flatMap((p) => [[p.ui ?? p.title, p.title], ...(p.sections ?? []).map((s) => [s.ui ?? s.title, s.title])])))
 export const COLOR_ROWS: ColorRow[] = lang === 'ko' ? COLOR_ROWS_KO : COLOR_ROWS_EN
 export const SYMBOL_GROUPS: typeof SYMBOL_GROUPS_KO = lang === 'ko' ? SYMBOL_GROUPS_KO : SYMBOL_GROUPS_EN
 

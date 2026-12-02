@@ -14,6 +14,8 @@ import type { FeedbackItem, FeedbackState, FeedbackStatus, FeedbackVerdict, Feed
  * 다른 사람에게서 받은 항목(source)은 보낸 쪽이 진행으로 확인한 뒤에만 오므로 묻지 않는다 (서버 feedbackBundle.ts가 확인 전 글을 보내지 않는다)
  */
 export const CENTRAL_ASK = '중앙 대화가 남긴 글입니다. 말씀하신 뜻과 맞나요? 맞으면 진행(고칠 말은 진행에 적어 주세요), 아니면 중단으로 알려 주세요.'
+/** 그 물음의 영어 (화면이 영어일 때 보일 말. 파일 · 비교에는 위 한국어를 쓴다) */
+export const CENTRAL_ASK_EN = 'The central conversation wrote this. Does it match what you meant? If so, choose Proceed (add any corrections there); if not, choose Stop.'
 /** 그 물음을 붙인 쪽 (status.by): 에이전트가 아니라 앱이다. 처리 기록 파일에는 적지 않는다 */
 export const CENTRAL_ASK_BY = 'app'
 const CENTRAL_ASK_STATUS: FeedbackStatus = { state: '확인 필요', ask: CENTRAL_ASK, by: CENTRAL_ASK_BY }

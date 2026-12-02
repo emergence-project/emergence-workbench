@@ -15,3 +15,23 @@ const STATE_KO: Record<string, string> = { 끝냄: '완료' }
 
 export const kindLabel = (k: string) => t(k, KIND_EN[k] ?? k)
 export const stateLabel = (s: string) => t(STATE_KO[s] ?? s, STATE_EN[s] ?? s)
+
+/**
+ * 기록 파일 머리의 대상 이름(commentStore.ts · 서버가 「노트 제목」처럼 한국어 앞말을 붙여 적는다)을 보일 때만 영어로.
+ * 파일에는 한국어 그대로 둔다 (2026-12-02 영어 화면 점검)
+ */
+const TITLE_EN: [string, string][] = [
+  ['원고 PDF', 'Manuscript PDF'], ['맡긴 일', 'Delegated task'], ['개념노트', 'Concept note'], ['노트', 'Note'],
+  ['논문', 'Paper'], ['주제', 'Topic'], ['자료', 'Source'], ['진술', 'Statement'],
+]
+export const recordTitleLabel = (title: string): string => {
+  const hit = TITLE_EN.find(([ko]) => title === ko || title.startsWith(`${ko} `))
+  return hit ? t(title, title === hit[0] ? hit[1] : `${hit[1]}:${title.slice(hit[0].length)}`) : title
+}
+
+/** 앱이 일지에 적는 상태 줄의 앞말 (agentEdits.ts). 일지 파일은 한국어 그대로, 보일 때만 영어로 */
+const JOURNAL_EN: [string, string][] = [['에이전트 고침 되돌림 · ', 'Reverted an agent edit · ']]
+export const journalTextLabel = (text: string): string => {
+  const hit = JOURNAL_EN.find(([ko]) => text.startsWith(ko))
+  return hit ? t(text, `${hit[1]}${text.slice(hit[0].length)}`) : text
+}

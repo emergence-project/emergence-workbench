@@ -20,9 +20,6 @@ import { t } from '../i18n.js'
 
 const MESSAGE = 'Update common research rules'
 
-/** 파일이 없을 때 "만들기"가 여는 빈 틀: 지금 규칙의 절 다섯 */
-export const COMMON_RULES_TEMPLATE = '# 연구 공통 규칙\n\n## 시작할 때\n\n## 내용\n\n## 고칠 때\n\n## 기록을 두는 곳\n\n## 말\n'
-
 /** 머리말을 뗀 본문과 머리말 값 몇 개 */
 export function readCommonRules(text: string): Pick<C.CommonRulesView, 'status' | 'updated' | 'count' | 'sections' | 'body'> {
   const f = frontMatter(text)
