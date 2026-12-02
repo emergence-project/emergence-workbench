@@ -22,6 +22,7 @@ import { writeAtomic } from './fsutil.js'
 import { git as gitAt, gitBuffer, GIT_TIMEOUT } from './git.js'
 import type { GithubAccount } from './githubAccount.js'
 import { autoPull } from './gitsync.js'
+import { assertPrivateRemote, assertPrivateUrl } from './personalRepo.js'
 import { t } from './i18n.js'
 import { ensureWorkbenchIgnore, publishPaths } from './pathsync.js'
 import type { Registry } from './registry.js'
@@ -208,6 +209,8 @@ export class AccountSync {
     if (remote) {
       if (!owned(remote)) return []
       const big = excludeBig(dir)
+      // 계정의 라이브러리 · 논문 저장소가 공개로 바뀌었으면 올리지 않는다 (12/2 보안 검토, 확인하지 못해도 올리지 않음)
+      await assertPrivateRemote(dir)
       await publish(dir, await entries(dir), FAR)
       return big
     }
@@ -215,6 +218,9 @@ export class AccountSync {
     const top = await git(dir, ['rev-parse', '--show-toplevel']).catch(() => '')
     if (top && fs.realpathSync.native(top) !== fs.realpathSync.native(dir)) return []
     const found = await this.d.account.repoUrl(repo)
+    // 이미 있는 같은 이름의 저장소(다른 컴퓨터가 만들었거나 사용자가 만든 것)는 비공개로 확인한 뒤에만 이어 쓴다 (12/2 보안 검토):
+    // 공개 저장소면 이 컴퓨터의 라이브러리 · 논문을 그리로 올리지 않는다
+    if (found) await assertPrivateUrl(found)
     // 큰 파일을 빼는 목록(.git/info/exclude)이 git add보다 먼저 있어야 한다
     if (!fs.existsSync(path.join(dir, '.git'))) await git(dir, ['init', '--quiet', '-b', 'main'])
     const big = excludeBig(dir)
