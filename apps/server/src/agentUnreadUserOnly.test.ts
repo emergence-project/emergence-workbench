@@ -36,6 +36,24 @@ describe('판정: 읽지 못한 명령의 카드에 사용자만 답하는 까�
   })
 })
 
+describe('넓힘 (12/2): 다른 갈래의 묻기도 줄을 읽지 못했으면 사용자만', () => {
+  const projAsk: PolicyCtx = { ...projAuto, mode: 'edit', auto: () => ({ read: true, run: false, web: false }) }
+  const appAsk: PolicyCtx = { ...appAuto, mode: 'ask' }
+  it('실행 토글이 꺼진 「실행」 카드 · 앱 고치기 수동의 「명령」 카드도 읽지 못한 명령 카드가 된다', () => {
+    for (const c of [UNREAD, 'eval "ls -la"', '$cmd ls']) {
+      for (const ctx of [projAsk, appAsk]) expect(judge(ctx, 'Bash', { command: c }), `${ctx.mode} ${c}`).toMatchObject({ kind: 'ask', key: `unread:${c}`, once: true, critical: 'outside' })
+    }
+  })
+  it('읽을 수 있는 줄 · 모르는 프로그램뿐인 줄의 묻기는 그대로다', () => {
+    expect(judge(projAsk, 'Bash', { command: 'node a.js' })).not.toHaveProperty('critical')
+    expect(judge(appAsk, 'Bash', { command: 'ls -la' })).toMatchObject({ kind: 'ask', key: 'Bash:ls -la' })
+  })
+  it('줄의 낱말로 더 구체적인 까닭이 있으면 그 이름을 지킨다', () => {
+    const card: Ask = { kind: 'ask', at: '', id: 'a', tool: 'Bash', summary: 'eval "git push origin main"', does: 'run', once: true, critical: 'outside' }
+    expect(criticalOf(card, { rid: '_app' })?.ko).not.toBe('읽지 못한 명령')
+  })
+})
+
 describe('중앙의 chat_answer', () => {
   const dirs: string[] = []
   afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }) })

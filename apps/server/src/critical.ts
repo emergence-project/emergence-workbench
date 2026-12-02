@@ -67,8 +67,8 @@ export function criticalCard(a: CardLike, rid: string): CriticalWhy | undefined 
   // 고위험 영역 PR의 app_merge 카드 (12/1, highRisk.ts riskAsk): 까닭 칸은 합치기 그대로이고(계약의 까닭 목록을 늘리지 않는다) 이름만 따로 적는다.
   // 다른 합치기 카드(git push origin main 등)의 이름은 그대로다
   if (a.tool === 'app_merge' && a.critical === 'merge') return RISK_MERGE_WHY
-  // 읽지 못한 명령 (12/2): 실행 카드 가운데 「늘」 없이 크리티컬인 것은 이것뿐이다 (다른 외부 카드는 does가 outside)
-  if (a.does === 'run' && a.once && a.critical === 'outside') return UNREAD_WHY
+  // 읽지 못한 명령 (12/2): 실행 카드 가운데 「늘」 없이 크리티컬인 것은 이것뿐이다 (다른 외부 카드는 does가 outside). 줄의 낱말로 더 구체적인 까닭(main에 푸시 등)이 있으면 그 이름
+  if (a.does === 'run' && a.once && a.critical === 'outside') return criticalCard({ ...a, critical: undefined }, rid) ?? UNREAD_WHY
   if (a.critical && a.critical !== 'none') return CRITICAL.find((x) => x.key === a.critical)
   // none 이어도 아래의 비밀 · 크리티컬 낱말은 그대로 본다 (11/30 검토: 폴더 밖 경로를 붙였다고 덜 크리티컬해지지 않게)
   if (a.does === 'outside' && a.critical !== 'none') return of('outside')
