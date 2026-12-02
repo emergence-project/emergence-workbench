@@ -12,21 +12,6 @@
 .mat-ico { flex: none; width: 12px; text-align: center; color: var(--text-3); font-size: var(--fs-xs); }
 .mat-act { flex: none; font-size: var(--fs-xs); color: var(--text-2); padding: 0 var(--sp-1); border-radius: var(--r-xs); }
 .mat-act:hover { background: var(--bg-hover); }
-.fbp-theme { font-size: var(--fs-xs); color: var(--text-3); }
-.fbp-raw { font-size: var(--fs-xs); margin-top: 2px; }
-.fbp-groupby { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-4); font-size: var(--fs-sm); flex-wrap: wrap; }
-.fbp-group + .fbp-group { margin-top: var(--sp-5); }
-.fbp-counts { font-size: var(--fs-xs); margin-left: auto; }
-.fbp-short { display: flex; align-items: baseline; gap: var(--sp-2); width: 100%; text-align: left; padding: 7px var(--sp-4); border-top: 1px solid var(--line); font-size: var(--fs-sm); min-width: 0; }
-.fbp-list > .fbp-short:first-child { border-top: 0; }
-.fbp-short:hover { background: var(--bg-hover); }
-.fbp-short-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
-.fbp-short-when { flex: none; font-size: var(--fs-xs); }
-.fbp-fold { border-top: 1px solid var(--line); }
-.fbp-list > .fbp-fold:first-child { border-top: 0; }
-.fbp-fold > summary { cursor: pointer; padding: 7px var(--sp-4); font-size: var(--fs-sm); color: var(--text-2); }
-.fbp-fold > summary:hover { background: var(--bg-hover); }
-.fbp-foldback { margin-left: auto; flex: none; }
 
 /* 사이드바 원고 */
 .part-open { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px var(--sp-4); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); background: var(--bg-side); }

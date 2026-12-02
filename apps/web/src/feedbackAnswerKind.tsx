@@ -1,13 +1,12 @@
-import { stateOf, needsAnswer } from './feedbackBuckets'
+import { stateOf } from './feedbackBuckets'
 import type { FeedbackItem, FeedbackState } from './api'
-import { feedbackStateName as stateName } from './feedbackTags'
 import { t } from './i18n'
 
 /**
  * 답의 갈래 (11/8 20:38 논의 → 11/16 「시안은 다 추천대로」, 시안 N7ik 3절).
  * 답이 무엇에 대한 것인가로 셋: 구현(이미 고친 것) · 사실(지금 앱이 어떤지) · 계획(만들지 정하는 것).
  * 답이 오가는 중이거나 끝난 것은 갈래 없이 진행 상황(대기 · 끝남). 저장 칸은 그대로이고, 처리 상태와 처리 첫 줄에서 읽는다.
- * 표에서는 갈래 · 상태 · 결론을 제목 있는 칸 셋으로 나눈다(11/13 코멘트).
+ * 12/2부터 표는 갈래 칸 없이 「내가 할 일」 상태 하나(feedbackRowState.ts)이고, 여기서는 결론(PR 번호 등)을 읽는다.
  */
 export type AnswerKind = '구현' | '사실' | '계획' | '진행 상황'
 
@@ -44,31 +43,4 @@ export function answerParts(e: FeedbackItem): AnswerParts {
   // 옛 상태 보류는 「계획 · 확인 필요」로 (기록은 그대로)
   const state = st === '보류' ? '확인 필요' : st
   return { kind, state, result: resultOf(st, e.status?.note, e.status?.commit) }
-}
-
-const KIND_NAME: Record<string, string> = { 구현: t('구현', 'Built'), 사실: t('사실', 'Fact'), 계획: t('계획', 'Plan'), '진행 상황': t('진행 상황', 'In progress'), 끝남: t('끝남', 'Done') }
-export const answerKindName = (k: AnswerKind | FeedbackState | '대기' | '끝남') => k === '구현' || k === '사실' || k === '계획' || k === '진행 상황' || k === '끝남' ? KIND_NAME[k]! : stateName(k)
-
-/** 표 머리의 세 칸 */
-export const AnswerHeads = () => <><th>{t('갈래', 'Kind')}</th><th>{t('상태', 'Status')}</th><th>{t('결론', 'Result')}</th></>
-
-/** 표 줄의 세 칸. 상태는 늘 무채색 태그이고, 계획 중 내가 고를 것(동의 · 확인 필요)에만 태그 앞에 주황 점(내 차례) (11/29 사용자 결정: 옅은 주황 바탕 알약을 없앰) */
-/** confirm: 확인 필요 한 목록의 확인만 줄 (11/30): 상태 앞에 옅은 고리 점 */
-export function AnswerCells({ e, confirm = false }: { e: FeedbackItem; confirm?: boolean }) {
-  const a = answerParts(e)
-  const turn = a.kind === '계획' && needsAnswer(e)
-  return <>
-    <td className="fbp-cell">{a.kind === '진행 상황' ? <span className="muted">—</span> : answerKindName(a.kind)}</td>
-    <td className="fbp-cell-state" title={a.tip}>{turn || confirm
-      // 점과 태그를 한 묶음으로: 칸이 좁으면 태그 이름만 「…」로 줄고 점은 남는다 (영어 이름이 길다)
-      ? <span className="fbp-turn-state"><span className={`turn-dot fbp-turn-dot${turn ? '' : ' pale'}`} role="img" aria-label={turn ? t('내 차례', 'Your turn') : t('확인만', 'Confirm only')} /><span className="tag fbp-state">{answerKindName(a.state)}</span></span>
-      : <span className="tag fbp-state">{answerKindName(a.state)}</span>}</td>
-    <td className="fbp-cell">{a.result || <span className="muted">—</span>}</td>
-  </>
-}
-
-/** 펼친 카드 머리의 결론 (11/8 20:38 → 11/20 진행 「추천대로」): 상태 옆에 표의 결론 칸과 같은 말 */
-export function AnswerResult({ e }: { e: FeedbackItem }) {
-  const r = answerParts(e).result
-  return r ? <span className="fbp-result" data-ui="결론">{r}</span> : null
 }

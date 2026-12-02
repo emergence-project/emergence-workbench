@@ -7,11 +7,9 @@ import { t } from './i18n'
 import { REPLY, REPLY_MEANING } from './feedbackTags'
 import { Icon } from './icons'
 import { draftMap } from './unsent'
+import { MoreMenu } from './MoreMenu'
 
 // 피드백 항목에 답하는 부품 (11/8 처리와 대화 나누기, 시안 N7ik 3절): 지금 처리 카드의 승인 · 전후 그림, 대화 아래 입력란. 피드백 화면과 폰 내 차례가 함께 쓴다
-
-/** 사용자가 아직 손대지 않은 결과 답(묻는 답 · 끝난 것 빼고): 대화를 접고 카드의 「승인」 · 「의견 남기기」만 보인다 (11/9 시안 N7ik 3절) */
-export const resultToApprove = (e: FeedbackItem) => answerable(e) && !asksUser(e)
 
 /** 결과를 알린 답이나 묻는 답에 사용자가 답할 수 있는 때 (승인 · 중단으로 끝났거나 관리자 차례면 아니다) */
 export const answerable = (e: FeedbackItem) => {
@@ -62,7 +60,14 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
 type Opinion = '코멘트' | '반려' | '진행' | '중단' | '논의'
 const NEEDS_TEXT: Opinion[] = ['반려', '논의', '코멘트']
 const unsentAnswers = draftMap<string>()
-export function Compose({ e, focus, prefix, approve }: { e: FeedbackItem; focus?: boolean; prefix?: string; approve?: boolean }) {
+/** 피드백 화면 입력란의 작은 고르기 (12/2 시안 3절): 줄마다 이름 + 한 줄 설명. 저장 값 반려는 「수정」으로 보인다 */
+const PILL_NAME: Record<Opinion, string> = { 진행: t('진행', 'Proceed'), 코멘트: t('질문', 'Ask'), 논의: t('논의', 'Discuss'), 반려: t('수정', 'Revise'), 중단: t('중단', 'Stop') }
+const PILL_DESC: Record<Opinion, string> = {
+  진행: t('이어서 더 하기', 'go on with more'), 코멘트: t('궁금한 것 묻기 · 처리는 그대로', 'just ask, nothing changes'),
+  논의: t('고치기 전에 시안 · 물음', 'mockup or question before any change'), 반려: t('결과가 틀렸다', 'the result is wrong'), 중단: t('여기서 멈추기', 'stop here'),
+}
+/** pill: 피드백 화면의 한 줄 입력란. 종류 고르기는 상자 안 왼쪽 아래 작은 알약(위로 열리는 메뉴), 아니면(크게 보기 · 폰) 상자 위 세그먼트 */
+export function Compose({ e, focus, prefix, approve, pill }: { e: FeedbackItem; focus?: boolean; prefix?: string; approve?: boolean; pill?: boolean }) {
   // 적던 답은 다른 항목 · 다른 화면을 보고 와도 남는다 (보내면 지움, 앱을 다시 열면 없음)
   const draft = prefix ? `${e.key}\n${prefix}` : e.key
   const [text, setText] = useState(() => unsentAnswers.get(draft) ?? '')
@@ -85,11 +90,16 @@ export function Compose({ e, focus, prefix, approve }: { e: FeedbackItem; focus?
   }
   // 관리자 차례(처리 전 · 코멘트에 답하기 전 · 다시 처리하기 전)에는 입력란을 두지 않는다 (10/10 13:02)
   const hint = NEEDS_TEXT.includes(choice) ? `${REPLY_MEANING[choice]}: ${t('적어 주세요', 'write it here')}` : `${REPLY_MEANING[choice]} · ${t('덧붙일 말 (선택)', 'anything to add (optional)')}`
+  const pick = choices.length > 1 && pill && (
+    <MoreMenu pop up align="start" ui="의견 종류" tip={t('의견 종류', 'Kind of reply')} chip={{ label: PILL_NAME[choice], className: 'small' }}
+      items={choices.map((c) => ({ label: PILL_NAME[c], desc: PILL_DESC[c], checked: c === choice, radio: { group: t('의견 종류', 'Kind of reply') }, onClick: () => setPicked(c) }))} />
+  )
   return (
-    <ComposeBox value={text} onChange={setText} placeholder={hint} error={error} focus={focus} start={approve && <ApproveButton e={e} inline />}
+    <ComposeBox value={text} onChange={setText} placeholder={pill ? t(`${PILL_NAME[choice]} · ${NEEDS_TEXT.includes(choice) ? '적어 주세요' : '덧붙일 말 (선택)'}`, `${PILL_NAME[choice]} · ${NEEDS_TEXT.includes(choice) ? 'write it here' : 'anything to add (optional)'}`) : hint}
+      error={error} focus={focus} rows={pill ? 1 : undefined} start={pick || (approve && <ApproveButton e={e} inline />)}
       send={{ onSend: send, disabled: busy || !canSend, tip: canSend ? undefined : t('글을 적어야 보낼 수 있습니다', 'Write something to send this') }}
-      waiting={feedbackBucket(e) === '대기' ? t('관리자의 답을 기다립니다', 'Waiting for the maintainer to answer') : undefined}
-      lead={choices.length > 1 && (
+      waiting={feedbackBucket(e) === '대기' ? (pill ? t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer') : t('관리자의 답을 기다립니다', 'Waiting for the maintainer to answer')) : undefined}
+      lead={!pill && choices.length > 1 && (
         <div className="segmented fbp-opinion" role="radiogroup" data-ui="의견 종류" aria-label={t('의견 종류', 'Kind of reply')}>
           {choices.map((c) => <button key={c} type="button" role="radio" aria-checked={c === choice} className={c === choice ? 'on' : ''} title={REPLY_MEANING[c]} onClick={() => setPicked(c)}>{REPLY[c]}</button>)}
         </div>

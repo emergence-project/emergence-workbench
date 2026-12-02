@@ -93,14 +93,15 @@ export const DEFAULT_SCREENS = [
   ['review-talk', '#/r/{rid}/edits', '고침 대화', '묻기 버튼'],
   // 피드백 모드로 고침 대화를 누른 모습 (11/23 15:21): 위치가 「작업 화면 › 패널 › …」(예전에는 사이드바로 보였다)
   ['feedback-mode-pane', '#/r/{rid}/edits', '[data-feedback-ui].fb-pop', ['묻기 버튼', '[data-feedback-ui].fb-toggle', '![data-ui="고침 대화"]', '[data-ui="보낼 곳 메뉴"] [role="menuitem"]']],
-  // 확인 필요: 반려한 것을 다시 처리한 항목을 펼쳐 주고받은 기록과 승인·반려를 찍는다 (fixtures/sandbox-feedback)
+  // 피드백 (12/2 「이대로 만들기」): 처음은 차례 칩 「내 차례」. 맨 위 내 차례 항목을 펼쳐 보고서와 대화를 찍는다 (fixtures/sandbox-feedback).
+  // 같은 주소의 다음 화면들은 앞 화면의 차례 칩 · 펼친 줄을 이어받으니, 다른 차례의 줄을 누를 때는 칩에서 그 차례를 먼저 고른다 (모두 1 · 내 차례 2 · 에이전트 차례 3 · 끝남 4)
   ['feedback', '#/feedback', '주고받은 기록', ['[data-ui="피드백 줄"]:not([data-ui-item^="2026-11-30 09:12"])']],
   // 중앙 대화가 사용자의 말로 남긴 항목 (11/30): 「중앙 대화가 남김」 태그와 앱이 묻는 확인 물음, 진행 · 논의 · 중단 입력란
   ['feedback-central', '#/feedback', '물음', ['[data-ui="피드백 줄"][data-ui-item^="2026-11-30 09:12"]']],
-  // 대화에서 사용자와 함께 끝낸 처리 (12/1): 처리 카드에 「대화에서 확인함」 태그, 승인 없이 「의견 남기기」만
-  ['feedback-confirmed', '#/feedback', '대화에서 확인함', ['[data-ui="끝난 피드백"]', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:10"]']],
+  // 대화에서 사용자와 함께 끝낸 처리 (12/1): 보고서 머리에 「대화에서 확인함」 태그, 주 버튼 없이 「의견 보내기」만. 끝남은 차례 칩에서 고른다
+  ['feedback-confirmed', '#/feedback', '대화에서 확인함', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(4)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:10"]']],
   // 전후 그림 크게 보기 (10/13): 그림이 있는 항목을 펼쳐 전 그림을 누른 모습. 11/23부터 시안과 한 창: 위 줄에 전 · 후 · 시안, 오른쪽에 대화와 답 칸
-  ['feedback-gallery', '#/feedback', '전후 그림', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 09:30"]', '[data-ui="전후 그림"] button']],
+  ['feedback-gallery', '#/feedback', '전후 그림', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 09:30"]', '[data-ui="전후 그림"] button']],
   // 고친 이력을 편 모습 (11/30 피드백 「외부 링크도 정상작동하게」): 지난 처리 글의 주소(https://…)가 링크로 보인다.
   // 앞 화면(feedback-gallery)이 펼쳐 둔 항목에서 크게 보기만 닫고(shots.mjs의 Escape) 이어 간다: 줄을 다시 누르면 접힌다
   ['feedback-revised', '#/feedback', '고친 이력', '[data-ui="고친 이력"] > summary'],
@@ -209,7 +210,7 @@ export const DEFAULT_SCREENS = [
   // 자기 오른쪽 사이드바가 있는 지식 첫 화면: 사이드바 맨 위 「정보 | 에이전트」에서 에이전트
   ['knowledge-agent', '#/library', '에이전트 사이드바', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   // 피드백 맡기기 (2단계 나): 수정 요청이 온 항목을 앱 고치기 대화에 맡겨 처리한 뒤, 그 항목의 진행 줄 (shots.mjs가 맡기고 처리 기록을 적는다)
-  ['feedback-agent', '#/feedback', '에이전트 진행', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 10:15"]']],
+  ['feedback-agent', '#/feedback', '에이전트 진행', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 10:15"]']],
   ['about', '#/about', '소개'],
   // 피드백 대화의 태그 표 (10/14): 태그 설명 줄 끝 ?가 여는 절 (10/15부터 기호와 의미 쪽)
   ['about-tags', '#/about/symbols/tags', '대화 태그'],

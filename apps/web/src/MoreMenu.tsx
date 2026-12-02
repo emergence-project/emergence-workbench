@@ -18,6 +18,8 @@ export interface MoreItem {
   lead?: ReactNode
   /** 항목 오른쪽의 옅은 글 (수 등) */
   note?: string
+  /** 이름 바로 뒤의 한 줄 설명 (팝업 메뉴의 고르기: 피드백 답 종류, 12/2) */
+  desc?: string
   /** 이 항목 위에 구분선 */
   divider?: boolean
   /** 바로 앞 체크 항목에 딸린 항목 (넓은 기록 화면 필터의 지시 › 종결 조건 있음, 11/30): 들여 쓴다 */
@@ -46,14 +48,19 @@ function SelectRow({ it }: { it: MoreItem & { select: NonNullable<MoreItem['sele
   </label>
 }
 
+/** 팝업 메뉴(pop)의 고름 표시: 하나 고르기는 동그라미, 체크 항목은 네모 (12/2 피드백 시안) */
+const popMark = (it: MoreItem) => it.radio
+  ? <span className={`pop-menu-radio${it.checked ? ' on' : ''}`} aria-hidden />
+  : <span className={`pop-menu-box${it.checked ? ' on' : ''}`} aria-hidden>{it.checked ? Icon.check : null}</span>
+
 /** 메뉴의 한 줄 */
-function row(it: MoreItem, close: () => void): ReactNode {
+function row(it: MoreItem, close: () => void, pop: boolean): ReactNode {
   if (it.select) return <SelectRow key={it.label} it={{ ...it, select: it.select }} />
   const role = it.radio ? 'menuitemradio' : it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'
   return <button key={it.id ?? it.label} type="button" role={role} aria-checked={it.checked} data-ui={it.ui} disabled={it.disabled}
-    className={`${it.divider ? 'divided' : ''}${it.danger ? ' danger' : ''}${it.sub ? ' sub' : ''}`} onClick={() => { if (it.checked === undefined || it.radio) close(); it.onClick() }}>
-    {it.checked !== undefined && <span className="more-menu-check" aria-hidden>{it.checked ? Icon.check : null}</span>}
-    {it.lead && <span className="more-menu-lead" aria-hidden>{it.lead}</span>}<span className="more-menu-label">{it.label}</span>{it.note && <span className="more-menu-note">{it.note}</span>}
+    className={`${it.divider ? 'divided' : ''}${it.danger ? ' danger' : ''}${it.sub ? ' sub' : ''}${pop && it.checked ? ' on' : ''}`} onClick={() => { if (it.checked === undefined || it.radio) close(); it.onClick() }}>
+    {it.checked !== undefined && (pop ? popMark(it) : <span className="more-menu-check" aria-hidden>{it.checked ? Icon.check : null}</span>)}
+    {it.lead && <span className="more-menu-lead" aria-hidden>{it.lead}</span>}<span className="more-menu-label">{it.label}</span>{it.desc && <span className="pop-menu-desc">{it.desc}</span>}{it.note && <span className="more-menu-note">{it.note}</span>}
   </button>
 }
 
@@ -72,12 +79,23 @@ export function runs(items: readonly MoreItem[]): { radio?: MoreItem['radio']; i
  * 버튼 하나와 그 아래 메뉴 (11/28 「카드의 그 밖의 행동은 ⋯ 안」, 둘째 줄의 필터 · 정렬).
  * 메뉴는 창 기준 자리에 띄워 좁은 사이드바 · 스크롤 칸에 잘리지 않고, 아래에 자리가 없으면 위로 연다.
  */
-export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'), ui = '더 보기 메뉴', small = false, on = false, disabled = false, align = 'end' }: {
+export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'), ui = '더 보기 메뉴', small = false, on = false, disabled = false, align = 'end', pop = false, chip, title, up = false }: {
   items: MoreItem[]; icon?: ReactNode; tip?: string; ui?: string; small?: boolean
   /** 메뉴가 닫혀 있어도 불을 켠다 (필터가 걸려 있을 때) */
   on?: boolean; disabled?: boolean
   /** 메뉴를 버튼의 어느 끝에 맞출지: end(오른쪽 끝, 처음 값) · start(왼쪽 끝: 머리줄 왼쪽 구역의 버튼이 레일 쪽으로 넘치지 않게, 11/30) */
   align?: 'start' | 'end'
+  /**
+   * 팝업 메뉴 모양 (12/2 피드백 시안, 디자인 문서 3절 「팝업 메뉴」): 둥근 카드 · 옅은 그림자 · 넉넉한 줄 · 오른쪽 회색 수,
+   * 체크 항목은 네모, 하나 고르기는 동그라미. 끄면(처음 값) 지금까지의 메뉴 모양 그대로
+   */
+  pop?: boolean
+  /** 아이콘 대신 글자 단추(알약 칩): 그 안의 글과 끝의 ▾ (피드백 머리줄의 차례 칩 · 입력란의 답 종류) */
+  chip?: { label: ReactNode; className?: string }
+  /** 메뉴 맨 위 옅은 머리말 */
+  title?: string
+  /** 늘 위로 연다 (입력란 아래 줄의 고르기) */
+  up?: boolean
 }) {
   const [at, setAt] = useState<{ right?: number; left?: number; top?: number; bottom?: number } | null>(null)
   const box = useRef<HTMLSpanElement>(null)
@@ -101,14 +119,17 @@ export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'
     const r = box.current!.getBoundingClientRect()
     const height = items.length * 32 + 12
     const side = align === 'start' ? { left: Math.max(4, r.left) } : { right: Math.max(4, window.innerWidth - r.right) }
-    setAt(r.bottom + height + 8 > window.innerHeight && r.top > height ? { ...side, bottom: window.innerHeight - r.top + 4 } : { ...side, top: r.bottom + 4 })
+    setAt(up || (r.bottom + height + 8 > window.innerHeight && r.top > height) ? { ...side, bottom: window.innerHeight - r.top + 4 } : { ...side, top: r.bottom + 4 })
   }
   return <span className="more-menu" ref={box}>
-    <button type="button" className={`icon-btn${small ? ' sm' : ''}${at || on ? ' on' : ''} tip-end`} data-ui={ui} data-tip={tip} aria-label={tip} aria-haspopup="menu" aria-expanded={at !== null} disabled={disabled} onClick={toggle}>{icon}</button>
-    {at && <div className="menu more-menu-pop" role="menu" data-ui="더 보기 항목" style={at}>
+    {chip
+      ? <button type="button" className={`pop-chip${chip.className ? ` ${chip.className}` : ''}${at || on ? ' on' : ''}`} data-ui={ui} title={tip} aria-label={tip} aria-haspopup="menu" aria-expanded={at !== null} disabled={disabled} onClick={toggle}>{chip.label}<span className="pop-chip-caret" aria-hidden>{Icon.caret}</span></button>
+      : <button type="button" className={`icon-btn${small ? ' sm' : ''}${at || on ? ' on' : ''} tip-end`} data-ui={ui} data-tip={tip} aria-label={tip} aria-haspopup="menu" aria-expanded={at !== null} disabled={disabled} onClick={toggle}>{icon}</button>}
+    {at && <div className={`menu more-menu-pop${pop ? ' pop-menu' : ''}`} role="menu" data-ui="더 보기 항목" style={at}>
+      {title && <div className="pop-menu-title">{title}</div>}
       {runs(items).map((run) => run.radio
-        ? <div key={`group:${run.radio.group}`} role="group" aria-label={run.radio.group} data-ui={run.radio.ui}>{run.items.map((it) => row(it, close))}</div>
-        : run.items.map((it) => row(it, close)))}
+        ? <div key={`group:${run.radio.group}`} role="group" aria-label={run.radio.group} data-ui={run.radio.ui}>{run.items.map((it) => row(it, close, pop))}</div>
+        : run.items.map((it) => row(it, close, pop)))}
     </div>}
   </span>
 }

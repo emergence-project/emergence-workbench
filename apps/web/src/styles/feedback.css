@@ -32,163 +32,178 @@ body.element-picking [data-picker-ui], body.element-picking [data-picker-ui] * {
 .fb-draft-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
 body.feedback-on .toast { bottom: 76px; }
 
-/* 피드백 모아 보기 */
+/* 피드백 모아 보기 (12/2 사용자 결정 「이대로 만들기」, 시안 feedback-redesign) */
+/* 머리줄 세 구역: 왼쪽 「피드백 n」 · 차례 칩 · 유형 깔때기, 가운데 갈래 자리(PR3까지 빈칸), 오른쪽 자동 처리 · 보내기 · ⋯ */
 .fbp-toolbar { height: auto; min-height: var(--head-h); white-space: nowrap; }
-/* 오른쪽 행동이 길어도(자동 처리 · 보내기 · 가져오기 · 올리기 결과 · 등록) 가운데 「보기」를 덮지 않게: 양옆이 남는 폭에 들어가면 가운데는 그대로 가운데, 넘치면 그 칸이 늘고 가운데가 비켜난다. 올리기 결과 글은 좁은 폭에서 두 줄로 접고, 1100px 아래에서는 줄을 바꾼다 (11/20 02:36 피드백) */
 .fbp-toolbar.bar3 { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); column-gap: var(--sp-4); }
 .fbp-pick { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .fbp-pick .mini-select { max-width: none; }
-.fbp-toolbar .fbp-groupby { margin: 0; flex-wrap: nowrap; font-size: var(--fs-xs); }
 .fbp-tools { display: flex; justify-self: end; justify-content: flex-end; align-items: center; gap: var(--sp-2); min-width: 0; }
-.fbp-auto { margin-right: var(--sp-2); }
-.fbp-picks { display: flex; align-items: center; gap: var(--sp-4); }
+.fbp-auto { margin-right: var(--sp-1); }
+.fbp-picks { display: flex; align-items: center; gap: var(--sp-2); }
 .fbp-filters { justify-self: start; justify-content: flex-start; flex-wrap: nowrap; }
-/* 머리줄 왼쪽 수 (11/30 한 목록): 「피드백 n · 내 차례 n」, 내 차례만 주황. 바로 옆이 필터 깔때기 */
-.fbp-filters { gap: var(--sp-2); }
 .fbp-count { font-size: var(--fs-sm); color: var(--text-2); font-variant-numeric: tabular-nums; }
-.fbp-count .turn { color: var(--s-blocked); font-weight: var(--fw-strong); }
+/* 차례 칩 「● 내 차례 4 ▾」: 내 차례의 수만 주황 */
+.fbp-chip-n { font-weight: var(--fw-strong); color: var(--text); font-variant-numeric: tabular-nums; }
+.fbp-chip-n.mine { color: var(--s-blocked); }
+/* 차례 메뉴 이름 앞의 점: 에이전트 차례 파랑, 끝남 회색 고리 (내 차례는 .turn-dot) */
+.fbp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; }
+.fbp-dot.agent { background: var(--s-progress); }
+.fbp-dot.done { border: 1.5px solid var(--s-stopped); }
 @media (max-width: 1100px) {
   .fbp-toolbar { display: flex; flex-wrap: wrap; column-gap: var(--sp-4); row-gap: var(--sp-2); padding-block: var(--sp-1); }
+  .fbp-branch:empty { display: none; }
   .fbp-tools { margin-left: auto; }
 }
-.fbp-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
-.fbp-entry { padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); }
-.fbp-entry:first-child { border-top: 0; }
-.fbp-head { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
-.fbp-target { color: var(--text-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fbp-target[data-tip] { overflow: visible; text-align: left; }
-.fbp-target-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 상태는 보통 태그 .tag (11/30 사용자 결정 안 A: 따로 둔 알약 모양을 없앰). 여기는 줄지 않게만 */
-.fbp-state { flex: none; white-space: nowrap; }
+
+/* 표 한 장: 시각 · 남긴 이 · 상태 · 유형 · 피드백 · 부위 · › */
+.page-body.fbp-wide { max-width: 1120px; }
+.fbp-table-box { container-type: inline-size; }
+.fbp-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-sm); }
+.fbp-table col.c-when { width: 104px; } .fbp-table col.c-who { width: 92px; } .fbp-table col.c-state { width: 132px; }
+.fbp-table col.c-kind { width: 56px; } .fbp-table col.c-spot { width: 160px; } .fbp-table col.c-open { width: 40px; }
+.fbp-table th { text-align: left; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-3); padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--line-strong); white-space: nowrap; }
+.fbp-sort { font-size: inherit; font-weight: inherit; color: inherit; }
+.fbp-sort.on { color: var(--text); }
+.fbp-table td { padding: 7px var(--sp-2); border-bottom: 1px solid var(--line); vertical-align: baseline; }
+.fbp-row { cursor: pointer; }
+.fbp-row:hover, .fbp-row.on { background: var(--bg-hover); }
+/* 에이전트 차례 · 끝남 줄은 한 단계 흐리게 (사용자가 할 일이 없다) */
+.fbp-row.fbp-row-quiet .fbp-cell-text { color: var(--text-2); }
+.fbp-when { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
+.fbp-cell, .fbp-cell-text, .fbp-cell-state { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fbp-cell { font-size: var(--fs-xs); color: var(--text-2); }
+.fbp-cell-text { color: var(--text); }
+.fbp-cell-open { text-align: center; }
+/* 줄을 펼치는 › (키보드 · 에이전트용): 펼치면 아래로 돈다 */
+.fbp-open svg { transition: transform .1s; }
+.fbp-open[aria-expanded="true"] svg { transform: rotate(90deg); }
+/* 상태: 사용자 차례는 주황 점 + 이름(진하게), 에이전트 차례는 점 없이 흐리게, 뒤에 흐린 #PR */
+.fbp-st { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; }
+.fbp-st.mine { color: var(--text); font-weight: var(--fw-medium); }
+.fbp-st.agent, .fbp-st.done { color: var(--text-3); }
+.fbp-st-x { color: var(--text-3); font-weight: var(--fw-normal); margin-left: 2px; }
+/* 부위: 그 자리로 가는 링크 (밑줄) */
+.fbp-spot { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); text-align: left; }
+button.fbp-spot { text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--line-strong); }
+button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor; }
+.fbp-empty { padding: var(--sp-6) 0; text-align: center; color: var(--text-3); font-size: var(--fs-sm); }
+.fbp-table .fbp-empty-row > td { border-bottom: 0; }
+/* 좁은 폭: 피드백 열이 한 글자씩 끊기지 않게 덜 중요한 열부터 접는다 (펼치면 다 보인다). 폭 0으로 접어 펼친 줄(colspan 7)이 빈 열에 폭을 나눠 주지 않게 */
+@container (max-width: 760px) { .fbp-table col.c-spot { width: 0; } }
+@container (max-width: 600px) { .fbp-table col.c-who, .fbp-table col.c-kind { width: 0; } .fbp-table col.c-state { width: 100px; } }
+@container (max-width: 420px) { .fbp-table col.c-when { width: 84px; } .fbp-table col.c-state { width: 92px; } .fbp-table col.c-open { width: 32px; } .fbp-st-x { display: none; } }
+/* 접은 열의 칸: 글이 폭 0 칸에서 세로로 쌓여 줄 높이를 늘리지 않게 내용을 숨긴다 */
+@container (max-width: 760px) { .fbp-table tr:not(.fbp-row-open) > :nth-child(6) { padding: 0; border-bottom-width: 0; font-size: 0; visibility: hidden; } .fbp-table tr:not(.fbp-row-open) > :nth-child(6) > * { display: none; } }
+@container (max-width: 600px) { .fbp-table tr:not(.fbp-row-open) > :is(:nth-child(2), :nth-child(4)) { padding: 0; border-bottom-width: 0; font-size: 0; visibility: hidden; } .fbp-table tr:not(.fbp-row-open) > :is(:nth-child(2), :nth-child(4)) > * { display: none; } }
+/* 펼친 줄은 표 바탕과 같은 --bg (말풍선 .ac-me가 --bg-sunken이라 움푹한 바탕 위에서는 보이지 않는다) */
+.fbp-row-open > td { padding: var(--sp-2) 0 var(--sp-4); background: var(--bg); }
+
+/* 펼친 항목 = 보고서 한 장 + 대화 (한 칸, 폭과 상관없이 나누지 않는다) */
+.fbp-entry { display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-sm); max-width: 860px; }
+.fbp-rep { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4) var(--sp-5); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); }
+.fbp-rep-head { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.fbp-rep-head > .tag { flex: none; }
+.fbp-rep-head .sp { flex: 1; }
+.fbp-rep-meta { min-width: 0; font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fbp-rep-meta .fbp-spot { font-size: inherit; display: inline; }
+.fbp-rep-head .fbp-hand { flex: none; }
+.fbp-rep-head:is(:hover, :focus-within) .fbp-hand.hover-actions { opacity: 1; }
+.fbp-foldback { flex: none; }
+/* 단계 줄: 지난 단계 ✓, 지금 굵게, 지금이 사용자 차례면 주황 ●, 두 승인 자리는 점선 밑줄 */
+.fbp-stages { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) 6px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-xs); color: var(--text-3); }
+.fbp-stages li + li::before { content: "›"; display: inline-block; margin-right: 6px; color: var(--line-strong); text-decoration: none; }
+.fbp-stages li.st-done { color: var(--text-2); }
+.fbp-stages li.st-done::after { content: " ✓"; color: var(--s-solved); }
+.fbp-stages li.st-now { color: var(--text); font-weight: var(--fw-strong); }
+.fbp-stages li.st-now.st-mine { color: var(--s-blocked); }
+.fbp-stages li .turn-dot { margin-right: 5px; vertical-align: 1px; }
+.fbp-stages li.st-gate:not(.st-now):not(.st-done) { text-decoration: underline dotted; text-underline-offset: 3px; }
+.fbp-rep-title { margin: var(--sp-1) 0 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); color: var(--text); overflow-wrap: anywhere; }
+.fbp-lead { margin: 0; color: var(--text-2); }
+.fbp-lead b { color: var(--s-blocked); font-weight: var(--fw-strong); margin-right: var(--sp-1); }
+/* 보고서 표: 줄마다 선, 왼쪽 회색 이름 칸 */
+.fbp-rep-table { display: grid; grid-template-columns: 104px minmax(0, 1fr); margin: var(--sp-1) 0 0; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.fbp-rep-row { display: contents; }
+.fbp-rep-row > dt, .fbp-rep-row > dd { margin: 0; padding: var(--sp-2) var(--sp-3); border-top: 1px solid var(--line); }
+.fbp-rep-row:first-child > dt, .fbp-rep-row:first-child > dd { border-top: 0; }
+.fbp-rep-row > dt { background: var(--bg-side); color: var(--text-3); font-size: var(--fs-sm); }
+.fbp-rep-cell { position: relative; min-width: 0; color: var(--text); overflow-wrap: anywhere; }
+.fbp-rep-cell .memo-text p { margin: 0; }
+/* 원문 칸의 고치기 · 지우기: 칸 오른쪽 위, 가리키면 보인다 */
+.fbp-rep-cell .fbp-text:has(.fbp-edit-icons) { padding-right: calc(22px * 2 + var(--sp-2)); }
+.fbp-rep-cell .fbp-edit.fbp-edit-icons { position: absolute; top: 6px; right: var(--sp-2); gap: 2px; margin: 0; }
+.fbp-rep-cell:is(:hover, :focus-within) .hover-actions { opacity: 1; }
+.fbp-raw { font-size: var(--fs-xs); margin-top: 2px; }
+.fbp-figs:empty { display: none; }
+/* 그림 · 시안은 작은 그림(220px)으로 늘어놓고, 누르면 크게 본다 */
+.fbp-figs .fbp-pictures { grid-template-columns: repeat(auto-fill, minmax(0, 220px)); }
+.fbp-figs .fbp-pictures img { height: 138px; object-fit: cover; object-position: top left; }
+.fbp-figs .ac-mockup { max-width: 220px; }
+.fbp-figs .ac-mockup-pic img { width: 220px; height: 138px; max-height: none; object-fit: cover; object-position: top left; }
 .fbp-text { color: var(--text); overflow-wrap: anywhere; }
-/* 교정문 · 원문 말풍선과 그 아래 「원문 보기」를 오른쪽에 (11/30 사용자 결정 안 A) */
-.fbp-origin { display: flex; flex-direction: column; align-items: flex-end; }
-.fbp-merged-count { flex: none; font-size: var(--fs-xs); }
+/* 행동 줄: 왼쪽 한 줄 안내, 오른쪽 의견 보내기 · 주 버튼 */
+.fbp-foot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-1); }
+.fbp-foot .sp { flex: 1; }
+.fbp-foot-hint { font-size: var(--fs-xs); min-width: 0; }
+/* 이전 판 */
+.fbp-earlier { padding-top: var(--sp-2); border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-3); }
+.fbp-earlier > summary { cursor: pointer; }
+.fbp-earlier[open] > summary { margin-bottom: var(--sp-2); }
+.fbp-old { display: flex; flex-direction: column; gap: var(--sp-1); margin-bottom: var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); }
+.fbp-old .fbp-rep-table { margin: 0; }
 .fbp-merged { font-size: var(--fs-sm); color: var(--text-2); }
 .fbp-merged > summary { cursor: pointer; font-size: var(--fs-xs); color: var(--text-3); }
 .fbp-merged-one { display: flex; flex-direction: column; gap: 2px; padding: 6px 0 0 var(--sp-3); border-left: 2px solid var(--line); margin-top: 6px; }
 .fbp-merged-one > .muted { font-size: var(--fs-xs); }
-/* 시각 보기의 표 (10/4 피드백). 칸이 많아 본문 폭을 넓힌다 (10/9) */
-.page-body.fbp-wide { max-width: 1120px; }
-.fbp-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-sm); }
-.fbp-table th { text-align: left; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-3); padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--line-strong); }
-.fbp-table th:nth-child(1) { width: calc(var(--fs-xs) * 7 + var(--sp-4)); } .fbp-table th:nth-child(2), .fbp-table th:nth-child(3), .fbp-table th:nth-child(4) { width: calc(var(--fs-xs) * 2 + var(--sp-5)); } .fbp-table th:nth-child(5) { width: calc(var(--fs-xs) * 4 + var(--sp-4)); } .fbp-table th:nth-child(6) { width: calc(var(--fs-xs) * 5 + var(--sp-3)); } .fbp-table th:nth-child(7) { width: calc(var(--fs-xs) * 5 + var(--sp-4)); }
-/* 태그는 글자를 가운데에 (10/9) */
-.fbp-head .tag, .fbp-short .tag { min-width: calc(var(--fs-2xs) * 2 + 12px); text-align: center; box-sizing: border-box; margin-right: 0; }
-/* 짧은 칸(요소 · 유형 · 갈래 · 상태 · 결론 · 확인)은 가운데 맞춤 (10/9) */
-.fbp-table th:nth-child(n+2):nth-child(-n+7), .fbp-table td:nth-child(n+2):nth-child(-n+7) { text-align: center; }
-.fbp-table th:nth-child(9), .fbp-table th:nth-child(10) { width: 88px; } .fbp-table th:nth-child(11), .fbp-table th:nth-child(12) { width: 80px; white-space: nowrap; }
-.fbp-table td:nth-child(n+9) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 좁은 폭: 피드백 열이 한 글자씩 끊기거나 사라지지 않게, 덜 중요한 열부터 숨긴다 (줄을 펼치면 다 보인다).
-   display: none 대신 폭 0으로 접는다: 펼친 줄(colspan 12)이 빈 열에 폭을 나눠 주지 않게 */
-.fbp-table-box { container-type: inline-size; }
-.fbp-table th { white-space: nowrap; }
-/* 확인만 표(.act)의 행동 열(반려 · 승인)은 늘 내용 폭이다: 정하지 않으면 피드백 열과 남은 폭을 반씩 나눠, 좁을 때 단추가 잘렸다 (11/29).
-   그 폭만큼 다른 열을 한 단계 먼저 접어 피드백 열이 행동 열이 없을 때보다 좁아지지 않게 한다 (폰 폭은 단추를 세로로 쌓아 phone.css에서 좁힌다) */
-.fbp-table.act th:nth-child(13) { width: calc(var(--fs-sm) * 4 + var(--sp-3) + var(--sp-4) + 2px); }
-/* 행동 칸은 단추라 말줄임표를 그리지 않는다 (단추는 칸 안에 들어가는데 글자 폭이 2px 넘쳐 「..」가 붙었다, 11/29) */
-.fbp-table.act td:nth-child(13) { overflow: visible; text-overflow: clip; }
-@container (max-width: 900px) { .fbp-table :is(th, td):nth-child(11) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
-@container (max-width: 800px) { .fbp-table :is(th, td):nth-child(9) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
-@container (max-width: 680px) { .fbp-table :is(th, td):is(:nth-child(2), :nth-child(7)) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
-@container (max-width: 540px) { .fbp-table :is(th, td):is(:nth-child(6), :nth-child(10), :nth-child(12)) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
-@container (max-width: 380px) { .fbp-table :is(th, td):nth-child(3) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
-@container (max-width: 1000px) { .fbp-table.act :is(th, td):nth-child(11) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
-@container (max-width: 900px) { .fbp-table.act :is(th, td):nth-child(9) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
-@container (max-width: 800px) { .fbp-table.act :is(th, td):is(:nth-child(2), :nth-child(7)) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
-@container (max-width: 680px) { .fbp-table.act :is(th, td):is(:nth-child(6), :nth-child(10), :nth-child(12)) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
-@container (max-width: 540px) { .fbp-table.act :is(th, td):is(:nth-child(3), :nth-child(4)) { width: 0; padding: 0; border-bottom-width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; } }
-/* 갈래 칸은 540px 아래에서 접는다 (11/30 한 목록: 결정 필요 줄도 행동 칸과 한 표라 피드백 칸이 좁아져 단어가 끊겼다) */
-.fbp-result { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-2); white-space: nowrap; }
-/* 내 차례인 상태: 태그는 무채색 그대로, 앞에 주황 점 (.turn-dot, 여기에는 자리만. 11/29).
-   점과 태그는 한 줄 묶음이고, 칸이 좁으면 태그 이름만 줄인다. 상태 열(5)은 점이 있는 표에서만 점과 틈(8px + --sp-1 = --sp-3)만큼 넓다 */
-.fbp-table .fbp-turn-state, .fbp-table .fbp-turn-state * { white-space: nowrap; overflow-wrap: normal; }
-.fbp-table .fbp-turn-state { display: inline-flex; align-items: baseline; gap: var(--sp-1); max-width: 100%; vertical-align: baseline; }
-.fbp-table .fbp-turn-state .turn-dot { align-self: center; }
-.fbp-table .fbp-turn-state .fbp-state { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.fbp-table:has(.fbp-turn-dot) th:nth-child(5) { width: calc(var(--fs-xs) * 4 + var(--sp-4) + var(--sp-3)); }
-.fbp-table td { padding: 6px var(--sp-2); border-bottom: 1px solid var(--line); vertical-align: baseline; }
-.fbp-row { cursor: pointer; }
-.fbp-row:hover, .fbp-row.on { background: var(--bg-hover); }
-/* 맨 아래 접힌 「끝남 n」 한 줄 (11/30, 기록 칸의 접힌 완료와 같은 자리): 누르면 끝난 줄이 그 아래에 펼쳐진다 */
-.fbp-table .fbp-done-row > td { padding: 0; }
-.fbp-done-fold { display: flex; align-items: center; gap: var(--sp-1); width: 100%; padding: var(--sp-2); border: 0; background: none; font: inherit; font-size: var(--fs-sm); color: var(--text-2); text-align: left; cursor: pointer; }
-.fbp-done-fold:hover { color: var(--text); }
-.fbp-done-fold .n { color: var(--text-3); }
-.fbp-done-chev { display: inline-block; width: var(--sp-4); text-align: center; color: var(--text-3); }
-.fbp-done-chev.open { transform: rotate(90deg); }
-.fbp-when { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
-/* 줄을 펼치는 단추 (키보드·에이전트용). 모양은 글자 그대로, 누르면 줄의 onClick이 받는다 */
-.fbp-open { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: inherit; }
-.fbp-cell, .fbp-cell-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fbp-cell { font-size: var(--fs-xs); color: var(--text-2); }
-.fbp-cell-text { color: var(--text); }
-/* 확인 필요 한 목록의 확인만 줄 (11/30): 피드백 글도 한 단계 흐리게 (.turn-pale-row, styles/parts/turn.css) */
-.fbp-row.turn-pale-row .fbp-cell-text { color: var(--text-2); }
-.fbp-cell-state, .fbp-row .fbp-state { white-space: nowrap; }
-/* Longer English labels ("Applied · Request changes") stay inside their column */
-.fbp-cell-state { overflow: hidden; text-overflow: ellipsis; }
-/* 펼친 항목은 에이전트 대화와 같은 --bg 바탕 (11/30 안 A): 내 말풍선 .ac-me가 --bg-sunken이라 움푹한 바탕 위에서는 보이지 않았다 */
-.fbp-row-open > td { padding: 0; background: var(--bg); }
-.fbp-row-open .fbp-entry { border-top: 0; }
-/* 피드백 글 고치기·지우기: 항목 오른쪽 위 아이콘 (10/4 15:54) */
-.fbp-entry { position: relative; }
-/* 오른쪽 위 아이콘은 고치기 · 지우기 · 접기 순서, 같은 크기 · 같은 간격 (10/10 13:03; 접기는 오른쪽 끝, 10/4 20:43) */
-.fbp-entry .fbp-head { padding-right: calc(28px * 3 + var(--sp-1) * 2 + var(--sp-2)); }
-.fbp-edit.fbp-edit-icons { gap: var(--sp-1); margin-top: 0; }
-.fbp-entry .fbp-edit.fbp-edit-icons { position: absolute; top: var(--sp-2); right: var(--sp-3); }
-/* 글이 말풍선(.ac-me, 11/30)이어도 아이콘은 항목 머리줄 오른쪽 위에: .ac-me가 position: relative라 아이콘이 말풍선 안 글 위에 겹쳤다 (12/1 12:20 피드백) */
-.fbp-entry .fbp-text.ac-me { position: static; }
-.fbp-entry:has(.fbp-foldback) .fbp-edit.fbp-edit-icons { right: calc(var(--sp-3) + 28px + var(--sp-1)); }
-.fbp-head .sp { flex: 1; }
-.fbp-entry .fbp-head .fbp-foldback { position: absolute; top: var(--sp-2); right: var(--sp-3); margin: 0; }
-/* 고치기·지우기 아이콘이 없는 항목은 접기 자리만 비운다 */
-.fbp-entry:not(:has(.fbp-edit-icons)) .fbp-head { padding-right: calc(28px + var(--sp-2)); }
-.fbp-entry:not(:has(.fbp-edit-icons, .fbp-foldback)) .fbp-head { padding-right: 0; }
-/* 주고받은 기록: 처리 → 반려 → 다시 처리 → 승인 (10/4 18:11 "반려한 지적을 댓글처럼") */
-.fbp-thread { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
-/* 대화 글은 에이전트 대화와 같은 부품 (11/30 사용자 결정 안 A): 사용자는 오른쪽 말풍선 .ac-me, 관리자 · 에이전트는 상자 없는 .ac-text.
-   색 · 모서리 · 글자는 그 부품(agent-chats.css)이 정하고, 여기는 머리 줄과 본문을 위아래로 놓기만 한다 */
-.fbp-say { display: flex; flex-direction: column; gap: 2px; }
-.fbp-say-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2); font-size: var(--fs-xs); }
-.fbp-say-head b { color: var(--text); font-weight: var(--fw-strong); }
-/* 10/8 11:28 대화 형식: 앞의 주고받음은 접고, 다시 처리마다 고친 칸을 보인다 */
-.fbp-thread-box { display: flex; flex-direction: column; gap: var(--sp-2); }
-.fbp-earlier > summary { cursor: pointer; font-size: var(--fs-xs); color: var(--text-3); }
-.fbp-earlier[open] > summary { margin-bottom: var(--sp-2); }
+/* 폰 폭: 보고서 표는 이름 위 · 글 아래 */
+@container (max-width: 540px) {
+  .fbp-rep { padding: var(--sp-3); }
+  .fbp-rep-head { flex-wrap: wrap; }
+  .fbp-rep-meta { white-space: normal; }
+  .fbp-rep-table { grid-template-columns: minmax(0, 1fr); }
+  .fbp-rep-row > dd { border-top: 0; padding-top: 0; }
+  .fbp-rep-row > dt { background: none; padding-bottom: 2px; }
+}
+
+/* 대화: 보고서 아래 한 줄기. 머리 「대화」 + 오른쪽 맡은 대화 링크 */
+.fbp-talk-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin-top: var(--sp-3); font-size: var(--fs-xs); color: var(--text-3); }
+.fbp-talk-head > b { font-weight: var(--fw-strong); }
+.fbp-talk-head .sp { flex: 1; }
+.fbp-talk-head .a { font-size: inherit; }
+.fbt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.fbt-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-bottom: var(--sp-2); }
+.fbt-item.me { align-items: flex-end; }
+.fbt-who { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-2xs); color: var(--text-3); }
+.fbt-who .a { font-size: inherit; }
+.fbt-bub { max-width: 75%; overflow-wrap: anywhere; }
+.fbt-item.me .fbt-bub.ac-me { border-top-right-radius: var(--r-xs); }
+.fbt-bub-ag { padding: var(--sp-2) var(--sp-3); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-lg); border-top-left-radius: var(--r-xs); color: var(--text); }
+.fbt-bub .memo-text p { margin: 0; }
+.fbt-tag { float: left; margin: 2px var(--sp-1) 0 0; }
+.fbt-item .kcard-thread { margin-top: 0; }
+.fbt-item.me .kcard-thread { align-self: flex-end; }
+.fbt-older { align-self: center; font-size: var(--fs-xs); margin-bottom: var(--sp-1); }
+.fbt-older .a { font-size: inherit; }
+.fbt-wait { font-size: var(--fs-xs); }
+.fbt-edit { align-self: stretch; }
+@container (max-width: 540px) { .fbt-bub { max-width: 90%; } }
 
 /* 찾아간 부위를 잠깐 칠한다 (feedbackJump.ts) */
 .ui-jump { outline: 2px solid var(--focus-line); outline-offset: 2px; background-color: var(--focus); transition: background-color .3s; animation: ui-jump-fade 2.4s ease-out forwards; }
 @keyframes ui-jump-fade { 0%, 60% { outline-color: var(--focus-line); } 100% { outline-color: transparent; } }
-/* 머리줄의 이름표·시각은 줄지 않게 (10/5 10:36 "미분류 글자가 줄이 넘어갔어"): 한글은 글자마다 끊길 수 있어, 긴 부위 이름이 있으면 "미분류"가 두 줄로 갈렸다. 줄어드는 것은 부위 이름(말줄임)뿐 */
-.fbp-head > .tag, .fbp-head > .muted, .fbp-head > .fbp-theme { flex: none; white-space: nowrap; }
 /* 피드백 모드 버튼은 창(대화 상자·빠른 메모·검색)의 어두운 막 위에 둔다 (10/5 10:57 "팝업 창에서 코멘트를 달 수 없다") */
 .fb-toggle { position: relative; z-index: var(--z-overlay-top); }
 body:has(.overlay, .quick) .fb-toggle:not(.on, :hover) { background: var(--bg); }
 
-/* 대화 화면 (10/8 시안): 처리 요약 · 대화 · 아래 입력란 */
-/* 이름 칸은 가장 긴 이름에 맞춘다 (영어 "Understood request"가 80px를 넘어 글과 겹쳤다, 10/8 18:32). 줄은 칸을 나눠 쓰도록 display: contents */
-/* 지금 처리 카드 (11/8 시안 N7ik 3절): 보통 카드처럼 1px --line · --r-lg (11/30 사용자 결정 안 A: 진한 테두리를 없앰) */
-.fbp-summary { display: grid; grid-template-columns: minmax(80px, max-content) minmax(0, 1fr) max-content; gap: var(--sp-1) var(--sp-2); align-items: baseline; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); color: var(--text-2); }
-.fbp-summary-row { display: contents; }
-.fbp-summary > .fbp-earlier { grid-column: 1 / -1; }
-.fbp-summary-row > b { color: var(--text-3); font-weight: var(--fw-medium); font-size: var(--fs-xs); white-space: nowrap; }
-.fbp-summary-row > .muted { font-size: var(--fs-xs); white-space: nowrap; }
-.fbp-summary-text .memo-text p { margin: 0; }
-.fbp-summary-old { display: grid; grid-template-columns: minmax(80px, max-content) minmax(0, 1fr) max-content; gap: 2px var(--sp-2); align-items: baseline; padding: var(--sp-1) 0; border-top: 1px solid var(--line); font-size: var(--fs-xs); }
-.fbp-summary-old > .muted { grid-column: 1 / -1; }
-/* 좁은 표 안: 이름과 시각을 한 줄에, 글은 그 아래 온 폭으로 (값 칸이 낱말마다 끊겼다) */
-@container (max-width: 540px) {
-  .fbp-summary, .fbp-summary-old { grid-template-columns: minmax(0, 1fr) max-content; grid-auto-flow: row dense; }
-  .fbp-summary-row > b { grid-column: 1; }
-  .fbp-summary-row > .fbp-summary-text { grid-column: 1 / -1; }
-  .fbp-summary-row > :last-child:not(.fbp-summary-text) { grid-column: 2; }
-}
-.fbp-summary .fbp-earlier[open] > summary { margin-bottom: 0; }
+/* 대화 글 (Conversation.tsx SayCard: 수정 검토 · 기록 · 제안이 쓴다): 사용자는 오른쪽 말풍선 .ac-me, 상대는 상자 없는 .ac-text. 여기는 머리 줄과 본문을 위아래로 놓기만 한다 */
+.fbp-thread { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.fbp-say { display: flex; flex-direction: column; gap: 2px; }
+.fbp-say-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2); font-size: var(--fs-xs); }
+.fbp-say-head b { color: var(--text); font-weight: var(--fw-strong); }
 .fbp-say-head .sp { flex: 1; }
 .fbp-say-when { white-space: nowrap; }
-.fbp-say-head .fbp-say-edit { align-self: center; color: var(--text-3); }
-.fbp-say-version { font-size: var(--fs-xs); }
+.fbp-say-edit { color: var(--text-3); }
 .fbp-say-wait { font-size: var(--fs-xs); }
 .fbp-pictures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); margin-top: var(--sp-1); }
 .fbp-pictures figure { margin: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -196,7 +211,7 @@ body:has(.overlay, .quick) .fb-toggle:not(.on, :hover) { background: var(--bg); 
 .fbp-pictures figcaption { font-size: var(--fs-xs); }
 .fbp-picture { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 /* 답 입력란 (Conversation.tsx ComposeBox): 상자는 에이전트 대화의 작은 입력란 .ac-composer.ac-composer-sm (11/30 사용자 결정 안 A).
-   여기는 글칸이 글에 맞춰 늘어나는 높이 한도와 아래 줄(승인 · 오류 · 둥근 ↑) 배치만 */
+   여기는 글칸이 글에 맞춰 늘어나는 높이 한도와 아래 줄(종류 고르기 · 오류 · 둥근 ↑) 배치만 */
 .fbp-compose .ac-input textarea { resize: none; max-height: 50vh; overflow-y: auto; }
 .fbp-compose > .muted { padding: 2px; font-size: var(--fs-sm); }
 .fbp-compose-wrap { display: flex; flex-direction: column; gap: var(--sp-2); }
@@ -204,11 +219,6 @@ body:has(.overlay, .quick) .fb-toggle:not(.on, :hover) { background: var(--bg); 
 .fbp-compose-row .sp { flex: 1; }
 .fb-pop-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-2); }
 .fb-actions .fb-kind { margin-right: auto; }
-
-/* 대화 머리 태그의 설명: 대화 아래 각주 (10/11 12:38) */
-.fbp-notes-k { display: inline-flex; align-items: center; gap: 2px; }
-.fbp-notes { margin: var(--sp-1) 0 0; padding-top: var(--sp-2); border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
-.fbp-note { position: relative; cursor: help; }
 /* 피드백 글 고치기: 유형 고르기는 왼쪽, 취소 · 저장은 오른쪽 (10/11 12:39) */
 .fbp-edit.on .fbp-kind { margin-right: auto; }
 
@@ -222,22 +232,16 @@ body:has(.overlay, .quick) .fb-toggle:not(.on, :hover) { background: var(--bg); 
 .fbi-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fbi-cut { font-size: var(--fs-sm); }
 .fbp-file-note { font-size: var(--fs-sm); max-width: 360px; overflow-wrap: anywhere; }
-/* 지금 처리 카드 안 배치와 의견 종류 (11/8 시안 N7ik 3절) */
-.fbp-now-head, .fbp-summary > .fbp-pictures, .fbp-now-version, .fbp-now-act { grid-column: 1 / -1; }
+/* 폰 · 크게 보기의 처리 승인 (FeedbackAnswer ApproveButton) */
 .fbp-now-act { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
-/* 「지금 처리」 태그 옆의 「대화에서 확인함」 태그 (12/1) */
-.fbp-now-head { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
-.fbp-thread-cap { font-size: var(--fs-xs); }
 .fbp-opinion { align-self: flex-start; }
-/* 피드백 시안 (11/19 FeedbackMockups.tsx): 지금 처리 카드 · 대화 글 아래 작은 그림. 크게 본 채로 「이 시안으로 진행」 · 「논의」 */
-.fbp-summary > .fbp-mockups { grid-column: 1 / -1; }
+/* 피드백 시안 (11/19 FeedbackMockups.tsx): 보고서 · 대화 글 아래 작은 그림. 크게 본 채로 「이 시안으로 진행」 · 「논의」 */
 .fbp-mockup-decide { display: flex; flex-direction: column; gap: var(--sp-1); }
 .fbp-mockup-decide-row { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
 /* 크게 본 시안 오른쪽 칸의 주고받은 대화 (11/23 피드백: 크게 보기가 아래 대화를 덮어 논의할 때 이력이 안 보였다) */
 .fbp-mockup-thread { display: flex; flex-direction: column; gap: var(--sp-1); min-height: 0; overflow: auto; margin-bottom: var(--sp-2); }
 .fbp-mockup-thread-cap { font-size: var(--fs-xs); }
 .fbp-mockup-thread ol { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
-/* 사용자 말(원문 포함)은 오른쪽 말풍선 .ac-me (11/30 안 A), 관리자 글은 하나하나 왼쪽 말풍선 .ac-relayed > .ac-me.relayed (11/30 피드백, 에이전트 대화의 「중앙이 전함」과 같은 부품) */
 .fbp-mockup-thread-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1); font-size: var(--fs-xs); }
 .fbp-mockup-thread-head b { color: var(--text); font-weight: var(--fw-strong); }
 .fbp-mockup-thread .memo-text { margin-top: 2px; overflow-wrap: anywhere; }

@@ -1,5 +1,7 @@
-// 피드백 화면 머리줄의 버튼들: 자동 처리 스위치, GitHub 이슈로 보내기, 피드백 파일로 보내기 · 가져오기 (FeedbackPage.tsx에서 나눔)
+// 피드백 화면 머리줄 오른쪽: 자동 처리 스위치, ⋯ 메뉴(피드백 파일로 보내기 · 가져오기, GitHub 이슈로 보내기), 관리자에게 보내기 (FeedbackPage.tsx에서 나눔)
 import { useRef, useState } from 'react'
+import { flash } from './flash'
+import { MoreMenu, type MoreItem } from './MoreMenu'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type FeedbackItem } from './api'
 import { Dialog } from './dialogs'
@@ -18,62 +20,55 @@ const kindOf = (e: FeedbackItem): string => e.status?.kind ?? e.kind
 
 /**
  * 모아서 GitHub 이슈로 보내기 (10/22 사용자: 항목마다 보내지 않고 등록해 두었다가 한 번에).
- * 앱 폴더가 공개 저장소를 가리켜 새 이슈 주소가 있을 때만 보인다. 지금 거른 목록에서 고르면 이슈 초안 하나를 새 창에 연다(보내기는 GitHub에서)
+ * 앱 폴더가 공개 저장소를 가리켜 새 이슈 주소가 있을 때만 ⋯ 메뉴에 있다(12/2). 지금 거른 목록에서 고르면 이슈 초안 하나를 새 창에 연다(보내기는 GitHub에서)
  */
-export function IssueButton({ list }: { list: FeedbackItem[] }) {
-  const state = useQuery({ queryKey: FEEDBACK_STATE, queryFn: () => api.feedbackState() })
-  const [open, setOpen] = useState(false)
+function IssueDialog({ list, base, onClose }: { list: FeedbackItem[]; base: string; onClose(): void }) {
   const [picked, setPicked] = useState<Set<string>>(new Set())
-  const base = state.data?.issues
-  if (!base) return null
   const rows = [...list].sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`) || b.n - a.n)
   const chosen = rows.filter((e) => picked.has(keyOf(e))).reverse()
   const draft = chosen.length ? issuesDraftUrl(base, chosen.map((e) => ({
     date: e.date, time: e.time, kind: kindName(kindOf(e)), text: e.status?.clean ?? e.text, area: uiShown(e.target), route: e.route, version: e.version,
   })), `${navigator.platform} · ${innerWidth}×${innerHeight}`) : null
   const toggle = (k: string) => setPicked((p) => { const n = new Set(p); if (n.has(k)) n.delete(k); else n.add(k); return n })
-  const close = () => setOpen(false)
-  return <>
-    <button className="btn" data-ui="GitHub 이슈로 보내기" title={t('지금 목록에서 골라 GitHub 이슈 하나로 보냅니다', 'Pick from this list and send them as one GitHub issue')} onClick={() => { setPicked(new Set()); setOpen(true) }}>{t('GitHub 이슈로 보내기', 'Send as GitHub issue')}</button>
-    {open && <Dialog title={t('GitHub 이슈로 보내기', 'Send as GitHub issue')} ui="GitHub 이슈로 보내기" wide onClose={close}
-      footer={<>
-        {draft && draft.included < chosen.length && <span className="muted fbi-cut">{t(`주소가 길어 앞의 ${draft.included}개만 넣습니다`, `Only the first ${draft.included} fit in the address`)}</span>}
-        <span className="sp" />
-        <button className="btn" onClick={close}>{t('취소', 'Cancel')}</button>
-        <button className="btn primary" disabled={!draft} onClick={() => { if (draft) window.open(draft.url, '_blank', 'noopener'); close() }}>{t(`이슈 초안 열기 · ${chosen.length}`, `Open issue draft · ${chosen.length}`)}</button>
-      </>}>
-      <p className="muted fbi-help">{t('고른 피드백을 공개 저장소의 버그 양식 하나에 차례로 적어 새 창에 엽니다. 그림은 넣지 않으니 필요하면 GitHub에서 붙이세요.', 'The picked feedback is written in order into one bug form of the public repository, opened in a new window. Pictures are not included; attach them on GitHub if needed.')}</p>
-      <div className="fbi-all">
-        <button className="a" onClick={() => setPicked(picked.size === rows.length ? new Set() : new Set(rows.map(keyOf)))}>{picked.size === rows.length ? t('선택 해제', 'Unpick all') : t('모두 고르기', 'Pick all')}</button>
-        <span className="muted">{t(`${rows.length}개 중 ${picked.size}개`, `${picked.size} of ${rows.length}`)}</span>
-      </div>
-      <ul className="fbi-list" data-ui="보낼 피드백 목록">
-        {rows.map((e) => { const k = keyOf(e); return (
-          <li key={k}><label className="fbi-row">
-            <input type="checkbox" checked={picked.has(k)} onChange={() => toggle(k)} />
-            <span className="mono muted">{feedbackWhen(e.date, e.time)}</span>
-            <span className="fbi-text">{feedbackSummary(e.status?.clean ?? e.text)}</span>
-          </label></li>
-        ) })}
-      </ul>
-    </Dialog>}
-  </>
+  return <Dialog title={t('GitHub 이슈로 보내기', 'Send as GitHub issue')} ui="GitHub 이슈로 보내기" wide onClose={onClose}
+    footer={<>
+      {draft && draft.included < chosen.length && <span className="muted fbi-cut">{t(`주소가 길어 앞의 ${draft.included}개만 넣습니다`, `Only the first ${draft.included} fit in the address`)}</span>}
+      <span className="sp" />
+      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
+      <button className="btn primary" disabled={!draft} onClick={() => { if (draft) window.open(draft.url, '_blank', 'noopener'); onClose() }}>{t(`이슈 초안 열기 · ${chosen.length}`, `Open issue draft · ${chosen.length}`)}</button>
+    </>}>
+    <p className="muted fbi-help">{t('고른 피드백을 공개 저장소의 버그 양식 하나에 차례로 적어 새 창에 엽니다. 그림은 넣지 않으니 필요하면 GitHub에서 붙이세요.', 'The picked feedback is written in order into one bug form of the public repository, opened in a new window. Pictures are not included; attach them on GitHub if needed.')}</p>
+    <div className="fbi-all">
+      <button className="a" onClick={() => setPicked(picked.size === rows.length ? new Set() : new Set(rows.map(keyOf)))}>{picked.size === rows.length ? t('선택 해제', 'Unpick all') : t('모두 고르기', 'Pick all')}</button>
+      <span className="muted">{t(`${rows.length}개 중 ${picked.size}개`, `${picked.size} of ${rows.length}`)}</span>
+    </div>
+    <ul className="fbi-list" data-ui="보낼 피드백 목록">
+      {rows.map((e) => { const k = keyOf(e); return (
+        <li key={k}><label className="fbi-row">
+          <input type="checkbox" checked={picked.has(k)} onChange={() => toggle(k)} />
+          <span className="mono muted">{feedbackWhen(e.date, e.time)}</span>
+          <span className="fbi-text">{feedbackSummary(e.status?.clean ?? e.text)}</span>
+        </label></li>
+      ) })}
+    </ul>
+  </Dialog>
 }
 
 /**
+ * 머리줄 오른쪽 ⋯ 메뉴 (12/2 시안 1절): 피드백 파일로 보내기 · 가져오기, GitHub 이슈로 보내기, 보내는 이름 넣기.
  * 피드백 파일로 주고받기 (11/8 "친구의 피드백도 관리자인 나는 볼 수 있게"): GitHub 없이 쓰는 사람은 남긴 피드백을 한 파일로 만들어 카카오톡 · 메일로 보내고,
- * 관리자(피드백을 GitHub에 등록하는 앱)는 그 파일을 가져와 이 목록에서 함께 본다. 받은 항목에는 보낸 사람 이름 태그가 붙는다
+ * 관리자(피드백을 GitHub에 등록하는 앱)는 그 파일을 가져와 이 목록에서 함께 본다. 받은 항목은 남긴 이 칸에 보낸 사람 이름이 보인다. 결과는 화면 아래 알림으로
  */
-export function FeedbackFileButtons() {
+export function FeedbackMore({ list }: { list: FeedbackItem[] }) {
   const client = useQueryClient()
   const state = useQuery({ queryKey: FEEDBACK_STATE, queryFn: () => api.feedbackState() })
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<{ text: string; error: boolean } | null>(null)
-  if (!state.data?.enabled) return null
+  const [issue, setIssue] = useState(false)
+  const s = state.data
   const run = async (work: () => Promise<string>) => {
-    setBusy(true); setNote(null)
-    try { setNote({ text: await work(), error: false }) } catch (e) { setNote({ text: e instanceof Error ? e.message : String(e), error: true }) } finally { setBusy(false) }
+    setBusy(true)
+    try { flash(await work()) } catch (e) { flash(e instanceof Error ? e.message : String(e), undefined, { error: true }) } finally { setBusy(false) }
   }
   const send = () => run(async () => {
     const r = await api.exportFeedback()
@@ -86,24 +81,44 @@ export function FeedbackFileButtons() {
     void client.invalidateQueries({ queryKey: qk.feedback })
     return t(`${r.from}의 피드백 ${r.count}개를 가져왔습니다`, `Imported ${r.count} feedback items from ${r.from}`)
   })
+  const items: MoreItem[] = []
+  if (s?.enabled) {
+    if (s.publishable) items.push({ label: busy ? t('가져오는 중…', 'Importing…') : t('피드백 파일 가져오기', 'Import feedback file'), ui: '피드백 가져오기', disabled: busy, onClick: () => input.current?.click() })
+    else if (!s.relay || s.relay.error) items.push({ label: busy ? t('만드는 중…', 'Saving…') : t('피드백 파일로 보내기', 'Send as file'), ui: '피드백 파일로 보내기', disabled: busy, onClick: () => void send() })
+    // 내 이름도 GitHub 로그인도 없으면 컴퓨터 사용자 이름(윈도우는 흔히 USER)으로 가니, 이름을 넣으라고 알린다 (11/9)
+    if (s.relay && !s.relay.named) items.push({ label: t(`보내는 이름: ${s.relay.from}`, `Sending as: ${s.relay.from}`), desc: t('계정에서 내 이름 넣기', 'Add your name in Account'), ui: '보내는 이름', onClick: () => go({ page: 'account' }) })
+  }
+  if (s?.issues) items.push({ label: t('GitHub 이슈로 보내기', 'Send as GitHub issue'), ui: 'GitHub 이슈로 보내기', divider: items.length > 0, onClick: () => setIssue(true) })
+  if (!items.length) return null
   return <>
-    {note && <span className={`fbp-file-note ${note.error ? 'error-text' : 'muted'}`} data-ui="피드백 파일 결과">{note.text}</span>}
-    {/* 내 이름도 GitHub 로그인도 없으면 컴퓨터 사용자 이름(윈도우는 흔히 USER)으로 가니, 이름을 넣으라고 알린다 (11/9) */}
-    {state.data.relay && !state.data.relay.named && <span className="fbp-file-note muted" data-ui="보내는 이름">{t(`보내는 이름: ${state.data.relay.from}`, `Sending as: ${state.data.relay.from}`)} · <button className="a" onClick={() => go({ page: 'account' })}>{t('계정에서 내 이름 넣기', 'Add your name in Account')}</button></span>}
-    {state.data.relay && <button className={`btn${state.data.relay.pending ? ' primary' : ''}`} data-ui="관리자에게 보내기" disabled={busy || !state.data.relay.pending}
-      title={!state.data.relay.pending ? t('남긴 피드백을 모두 관리자에게 보냈습니다', 'All your feedback has been sent to the maintainer')
-        : state.data.relay.auto ? t('남긴 피드백은 잠시 뒤 자동으로 관리자에게 갑니다. 지금 바로 보내려면 누르세요', 'Feedback goes to the maintainer automatically shortly after you leave it. Click to send now')
+    <input ref={input} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void take(f) }} />
+    <MoreMenu pop items={items} ui="피드백 더 보기" />
+    {issue && s?.issues && <IssueDialog list={list} base={s.issues} onClose={() => setIssue(false)} />}
+  </>
+}
+
+/**
+ * 「관리자에게 보내기 · n」 (11/27): 중계로 보내는 컴퓨터에서, 보낼 것이 있으면 머리줄 오른쪽에 (⋯ 안에 숨기지 않는다: 수가 보여야 한다)
+ */
+export function RelayButton() {
+  const client = useQueryClient()
+  const state = useQuery({ queryKey: FEEDBACK_STATE, queryFn: () => api.feedbackState() })
+  const [busy, setBusy] = useState(false)
+  const relay = state.data?.enabled ? state.data.relay : null
+  if (!relay) return null
+  const send = () => {
+    setBusy(true)
+    api.relayFeedback().then((r) => { void client.invalidateQueries({ queryKey: qk.feedback }); flash(r.message) }, (e: Error) => flash(e.message, undefined, { error: true })).finally(() => setBusy(false))
+  }
+  return <>
+    {relay.error && <span className="fbp-file-note error-text" data-ui="피드백 파일 결과">{relay.error}</span>}
+    <button className={`btn${relay.pending ? ' primary' : ''}`} data-ui="관리자에게 보내기" disabled={busy || !relay.pending}
+      title={!relay.pending ? t('남긴 피드백을 모두 관리자에게 보냈습니다', 'All your feedback has been sent to the maintainer')
+        : relay.auto ? t('남긴 피드백은 잠시 뒤 자동으로 관리자에게 갑니다. 지금 바로 보내려면 누르세요', 'Feedback goes to the maintainer automatically shortly after you leave it. Click to send now')
           : t('누르면 남긴 피드백(글 · 그림)과 보내는 이름이 관리자의 서버로 갑니다. 누르기 전에는 아무것도 보내지 않고, 한 번 보낸 뒤로는 설정 › 동기화의 기록 올리기 주기에 따라 자동으로 보냅니다(수동이면 이 버튼으로만)', 'Click to send your feedback (text and pictures) and the sending name to the maintainer\'s server. Nothing is sent before you click; after the first time, new feedback is sent automatically on the Push records interval in Settings › Sync (with Manual, only with this button)')}
-      onClick={() => void run(async () => { const r = await api.relayFeedback(); void client.invalidateQueries({ queryKey: qk.feedback }); return r.message })}>
-      {busy ? t('보내는 중…', 'Sending…') : state.data.relay.pending ? `${t('관리자에게 보내기', 'Send to maintainer')} · ${state.data.relay.pending}` : t('모두 보냄', 'All sent')}
-    </button>}
-    {!note && state.data.relay?.error && <span className="fbp-file-note error-text" data-ui="피드백 파일 결과">{state.data.relay.error}</span>}
-    {state.data.publishable
-      ? <>
-        <input ref={input} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void take(f) }} />
-        <button className="btn" data-ui="피드백 가져오기" disabled={busy} title={t('다른 사람이 보낸 피드백 파일(.json)을 가져와 이 목록에 함께 보입니다', 'Import a feedback file (.json) someone sent you and show it in this list')} onClick={() => input.current?.click()}>{busy ? t('가져오는 중…', 'Importing…') : t('피드백 가져오기', 'Import feedback')}</button>
-      </>
-      : (!state.data.relay || state.data.relay.error) && <button className="btn" data-ui="피드백 파일로 보내기" disabled={busy} title={t('남긴 피드백과 그림을 파일 하나로 만들어 내려받기 폴더에 둡니다. 그 파일을 관리자에게 보내면 관리자의 피드백 화면에 보입니다', 'Saves your feedback and pictures as one file in Downloads. Send it to the maintainer and it appears on their feedback screen')} onClick={() => void send()}>{busy ? t('만드는 중…', 'Saving…') : t('피드백 파일로 보내기', 'Send as file')}</button>}
+      onClick={send}>
+      {busy ? t('보내는 중…', 'Sending…') : relay.pending ? `${t('관리자에게 보내기', 'Send to maintainer')} · ${relay.pending}` : t('모두 보냄', 'All sent')}
+    </button>
   </>
 }
 

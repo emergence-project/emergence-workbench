@@ -1,13 +1,11 @@
 import type { FeedbackItem } from './api'
-import { answerParts } from './feedbackAnswerKind'
 import { feedbackBucket } from './feedbackBuckets'
 import { userTurn } from '@rw/core'
 
 /**
- * 피드백 화면의 한 목록 (11/30 사용자 결정 「사용자에게 요청하는 상태와 피드백의 상태를 구분」, 시안 안 B):
- * 차례 고르기(확인 필요 · 대기 · 완료 · 전체)를 없애고, 기록 칸과 같은 차례로 놓는다:
- * 내 차례(결정 필요 → 확인만) → 에이전트 차례(대기) → 접힌 끝남(완료).
- * 처리 상태(표의 「상태」 칸과 같은 말)와 유형(수정 · 질문 · 제안)은 필터 메뉴(깔때기)의 체크 항목이다.
+ * 피드백 화면의 한 목록 (11/30 사용자 결정 「사용자에게 요청하는 상태와 피드백의 상태를 구분」 → 12/2 「이대로 만들기」):
+ * 머리줄의 차례 칩(모두 · 내 차례 · 에이전트 차례 · 끝남)이 하나를 고르고, 깔때기는 유형(수정 · 질문 · 제안) 체크다.
+ * 정렬하지 않았으면 차례(내 차례 → 에이전트 차례 → 끝남), 그 안에서 최근 것부터. 표 머리를 누르면 그 열로 정렬한다.
  */
 
 /** 차례: 0 결정 필요 · 1 확인만 · 2 에이전트 차례 · 3 끝남 */
@@ -21,10 +19,15 @@ export function turnRank(e: FeedbackItem, now = Date.now()): TurnRank {
 export const isDone = (e: FeedbackItem, now = Date.now()) => turnRank(e, now) === 3
 export const isMyTurn = (e: FeedbackItem, now = Date.now()) => turnRank(e, now) <= 1
 
-/** 처리 상태: 표의 상태 칸과 같은 값 (대기 · 반영 · 답변 · 동의 · 확인 필요(「질의」) · 나중에 · 거절 · 끝남) */
-export type StateKey = ReturnType<typeof answerParts>['state']
-export const STATE_ORDER: StateKey[] = ['대기', '확인 필요', '동의', '반영', '답변', '나중에', '거절', '끝남']
-export const stateKey = (e: FeedbackItem): StateKey => answerParts(e).state
+/** 차례 칩의 값: 모두(끝남 빼고) · 내 차례 · 에이전트 차례 · 끝남 */
+export type TurnPick = 'all' | 'mine' | 'agent' | 'done'
+export const TURN_PICKS: TurnPick[] = ['all', 'mine', 'agent', 'done']
+export function inTurn(e: FeedbackItem, pick: TurnPick, now = Date.now()): boolean {
+  const r = turnRank(e, now)
+  return pick === 'all' ? r < 3 : pick === 'mine' ? r <= 1 : pick === 'agent' ? r === 2 : r === 3
+}
+/** 처음 고른 차례: 내 차례가 있으면 내 차례, 없으면 모두 (시안처럼 답할 것부터 보인다) */
+export const firstPick = (list: readonly FeedbackItem[], now = Date.now()): TurnPick => (list.some((e) => isMyTurn(e, now)) ? 'mine' : 'all')
 
 /** 유형: 사용자가 고른 수정 · 질문 · 제안. 그 전(10/9 전)의 항목이나 고르지 않은 것은 「없음」 */
 export const TYPE_KEYS = ['수정', '질문', '제안'] as const
@@ -35,16 +38,32 @@ export function typeKey(e: FeedbackItem): TypeKey {
   return isType(k) ? k : '없음'
 }
 
-/** 숨긴 상태 · 유형을 빼고 남긴 목록 */
-export function filterFeedback(list: readonly FeedbackItem[], hiddenStates: ReadonlySet<string>, hiddenTypes: ReadonlySet<string>): FeedbackItem[] {
-  return list.filter((e) => !hiddenStates.has(stateKey(e)) && !hiddenTypes.has(typeKey(e)))
+/** 고른 차례에 들고 숨긴 유형이 아닌 것 */
+export function filterFeedback(list: readonly FeedbackItem[], pick: TurnPick, hiddenTypes: ReadonlySet<string>, now = Date.now()): FeedbackItem[] {
+  return list.filter((e) => inTurn(e, pick, now) && !hiddenTypes.has(typeKey(e)))
 }
+
+const when = (e: FeedbackItem) => `${e.date} ${e.time}`
+const byTime = (a: FeedbackItem, b: FeedbackItem) => when(a).localeCompare(when(b)) || a.n - b.n
 
 /** 차례대로, 차례 안에서는 시각 순 (newest: 최근 것 먼저) */
 export function byTurn(list: readonly FeedbackItem[], newest: boolean, now = Date.now()): FeedbackItem[] {
   const rank = new Map(list.map((e) => [e, turnRank(e, now)]))
+  return [...list].sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0) || (newest ? -byTime(a, b) : byTime(a, b)))
+}
+
+/** 표 머리로 고르는 정렬 열. 값은 그 열에 보이는 글(남긴 이 · 상태 · 유형 · 부위)이다 */
+export type SortCol = 'when' | 'who' | 'state' | 'type' | 'spot'
+export interface Sort { col: SortCol; desc: boolean }
+/**
+ * 정렬: sort가 없으면 차례 순서(최근 것부터). 있으면 그 열로만, 같으면 최근 것부터.
+ * value(e, col)가 그 열의 글을 준다 (상태는 차례 순서 번호처럼 정한 차례가 있으면 그 번호를 문자로 준다)
+ */
+export function sortFeedback(list: readonly FeedbackItem[], sort: Sort | null, value: (e: FeedbackItem, col: SortCol) => string, now = Date.now()): FeedbackItem[] {
+  if (!sort) return byTurn(list, true, now)
+  const dir = sort.desc ? -1 : 1
   return [...list].sort((a, b) => {
-    const d = `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`) || a.n - b.n
-    return (rank.get(a) ?? 0) - (rank.get(b) ?? 0) || (newest ? -d : d)
+    const d = sort.col === 'when' ? byTime(a, b) : value(a, sort.col).localeCompare(value(b, sort.col))
+    return dir * d || -byTime(a, b)
   })
 }

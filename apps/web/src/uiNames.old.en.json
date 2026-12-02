@@ -109,5 +109,14 @@
   "기본 계정": "Default account",
   "대화 종류 계정": "Conversation kind account",
   "중앙 시작 권한": "Central starting permission",
-  "하는 일": "Role"
+  "하는 일": "Role",
+  "끝난 피드백": "Done feedback",
+  "피드백 묶음": "Feedback section",
+  "중앙 대화가 남김": "Left by Central",
+  "맡은 대화": "Agent conversation",
+  "태그 설명": "Tag notes",
+  "처리한 피드백 접기": "Collapse handled feedback",
+  "피드백 한 줄": "Feedback line",
+  "태그 표 보기": "See all tags",
+  "피드백 상태 거르기": "Feedback status filter item"
 }
