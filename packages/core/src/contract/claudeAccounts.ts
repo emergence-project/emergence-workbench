@@ -29,7 +29,7 @@ export const ClaudeAccountRow = z.object({
   /** 5시간 · 이번 주 한도를 얼마 썼나 (%, 다시 차는 시각). 그 에이전트가 남긴 마지막 사용 정보에서, 못 읽으면 없음 (11/20 시안 4절) */
   limits: z.object({ five: LimitWindow.optional(), week: LimitWindow.optional(), at: z.string() }).strict().optional(),
   /** 로그인 중: 브라우저에서 열 주소 (열리지 않았을 때), 코드를 붙여 넣을 수 있음 */
-  signing: z.object({ url: z.string().optional(), error: z.string().optional() }).strict().optional(),
+  signing: z.object({ url: z.string().optional(), error: z.string().optional(), /** 다른 기기에서 건 Codex 로그인(--device-auth)의 한 번 쓰는 코드 (12/2): 로그인 페이지에 넣는다 */ userCode: z.string().optional() }).strict().optional(),
 }).strict()
 export const ClaudeAccounts = z.object({
   /** 어느 에이전트의 계정인가 (11/20: Codex도 계정 여럿) */

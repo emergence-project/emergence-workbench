@@ -4,7 +4,7 @@ import * as C from '@rw/core/contract/claudeAccounts'
 import type { ClaudeAccounts } from '../claudeAccounts.js'
 import type { AgentRunner } from '../agentRun.js'
 import { knownOnly, parseBody, replies } from '../contract.js'
-import { setDeviceAccounts, setDeviceLogout, setDeviceRemove } from '../devices.js'
+import { setDeviceAccounts, setDeviceJobs, setDeviceLogout, setDeviceRemove } from '../devices.js'
 import { DEVICE_KEY_HEADER, type ServerConfig } from '../deviceServer.js'
 import { ServerRefused, askServer, serverName } from '../serverRelay.js'
 import { WorkbenchError } from '../workbench.js'
@@ -42,7 +42,21 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
   /** 계정 목록 · 대화 종류별 계정을 바꾼 뒤: 고르지 않은 쉬는 대화가 따라간다 (도는 차례는 다음 차례부터) */
   const fit = (s: C.ClaudeAccounts): C.ClaudeAccounts => { chats?.sync(); return shown(s) }
   // 서버 › 기기에 올릴 로그인한 계정 (이름 · 요금제만, devices.ts)
-  if (!sample) setDeviceAccounts(accounts.kind, () => accounts.state().accounts.filter((a) => a.login).map((a) => ({ kind: accounts.kind, ...(a.id !== C.DEFAULT_ACCOUNT && { name: a.name, id: a.id }), ...(a.plan && { plan: a.plan }), ...(a.limits && { limits: a.limits }) })))
+  // 앱으로 더한 계정은 로그인이 풀려도 싣는다 (12/2 「다른 기기에 로그인하기」: 다른 기기 화면에서 다시 로그인을 건다). 로그인 중이면 주소 · 코드도
+  if (!sample) setDeviceAccounts(accounts.kind, () => accounts.state().accounts.filter((a) => a.login || a.id !== C.DEFAULT_ACCOUNT).map((a) => ({
+    kind: accounts.kind, ...(a.id !== C.DEFAULT_ACCOUNT && { name: a.name, id: a.id }), ...(a.plan && { plan: a.plan }), ...(a.limits && { limits: a.limits }),
+    ...(!a.login && { off: true as const }), ...(a.signing && { signing: { ...(a.signing.url && { url: a.signing.url.slice(0, 2000) }), ...(a.signing.userCode && { userCode: a.signing.userCode.slice(0, 40) }), ...(a.signing.error && { error: a.signing.error.slice(0, 300) }) } }),
+  })))
+  // 다른 기기 화면에서 건 계정 일 (12/2): 더하기 · 로그인은 다른 곳에서 로그인하는 방식(remote)으로. 기본 계정은 그 기기의 터미널에서
+  if (!sample) setDeviceJobs(accounts.kind, {
+    busy: () => accounts.signingNow(),
+    run: (job) => {
+      if (job.op === 'add') { accounts.add(job.name, job.type, undefined, true); chats?.sync(); return }
+      if (job.id === C.DEFAULT_ACCOUNT || !accounts.state().accounts.some((a) => a.id === job.id)) throw new WorkbenchError(409, t('그 기기에 그 계정이 없습니다', 'That account is not on that device'))
+      if (job.op === 'login') accounts.login(job.id, true)
+      else accounts.code(job.id, job.code)
+    },
+  })
   // 기기 로그아웃: 더한 계정을 뺀다 (기본 계정은 이 컴퓨터의 Claude Code · Codex 로그인이라 둔다)
   if (!sample) setDeviceLogout(accounts.kind, () => { for (const a of accounts.state().accounts) if (a.id !== C.DEFAULT_ACCOUNT) accounts.remove(a.id); chats?.sync() })
   // 다른 기기에서 건 계정 빼기 (12/2): 그 계정만. 없는 계정 · 기본 로그인은 그대로

@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import YAML from 'yaml'
-import type { Device, DeviceAccount, DeviceAccountRef } from '@rw/core/contract/devices'
+import type { Device, DeviceAccount, DeviceAccountJob, DeviceAccountRef } from '@rw/core/contract/devices'
 
 export type { DeviceRecord } from '@rw/core/contract/devices'
 import type { DeviceRecord } from '@rw/core/contract/devices'
@@ -42,6 +42,18 @@ export function deviceAdded(): DeviceAccountRef[] | undefined {
   for (const [kind, m] of removers) { try { out.push(...m.ids().map((id) => ({ kind, id }))) } catch { return undefined } }
   return out
 }
+/** 계정 일 (12/2 「다른 기기에 로그인하기」): 다른 기기 화면에서 건 더하기 · 로그인 · 코드를 이 컴퓨터에서 한다. busy = 로그인 중 */
+interface JobRunner { run(job: DeviceAccountJob): void; busy(): boolean }
+const jobRunners = new Map<DeviceAccountJob['kind'], JobRunner>()
+export function setDeviceJobs(kind: DeviceAccountJob['kind'], r: JobRunner): void { jobRunners.set(kind, r) }
+/** 계정 일 하나를 한다. 할 곳이 없거나 실패하면 던진다 */
+export function runDeviceJob(job: DeviceAccountJob): void {
+  const r = jobRunners.get(job.kind)
+  if (!r) throw new Error(job.kind === 'codex' ? 'Codex 계정을 다루지 못하는 컴퓨터입니다' : 'Claude 계정을 다루지 못하는 컴퓨터입니다')
+  r.run(job)
+}
+/** 이 컴퓨터에서 로그인 중인 계정이 있나 (서버에 더 자주 알린다) */
+export const deviceSigning = (): boolean => [...jobRunners.values()].some((r) => { try { return r.busy() } catch { return false } })
 const ORDER: DeviceAccount['kind'][] = ['github', 'claude', 'codex', 'google']
 export function deviceAccounts(): DeviceAccount[] {
   const out: DeviceAccount[] = []
@@ -80,7 +92,8 @@ const REFRESH_MS = 50 * 60_000
 /** 백업 사본에 기기 정보를 쓴다. 바뀐 것이 있거나 마지막 시각이 오래됐을 때만 쓰고 true */
 export function writeDevice(dir: string, full: DeviceRecord, now = new Date()): boolean {
   // 한도는 서버에 보내는 알림에만 (12/1): 개인 저장소에 적으면 한도가 바뀔 때마다 커밋이 생긴다
-  const rec: DeviceRecord = { ...full, accounts: full.accounts.map(({ limits: _l, ...a }) => a) }
+  // 로그인 중 상태(주소 · 코드)도 알림에만 (12/2): 개인 저장소에 남기지 않는다
+  const rec: DeviceRecord = { ...full, accounts: full.accounts.map(({ limits: _l, signing: _s, ...a }) => a) }
   const file = path.join(dir, devicePath(rec.name))
   const old = parseDevice(file)
   if (old) {
@@ -107,7 +120,7 @@ function parseDevice(file: string, name?: string): DeviceRecord | null {
     const kind = ORDER.find((k) => k === x.kind)
     if (!kind) return []
     const n = str(x.name), p = str(x.plan), id = str(x.id)
-    return [{ kind, ...(n && { name: n }), ...(id && id.length <= 100 && { id }), ...(p && { plan: p }) }]
+    return [{ kind, ...(n && { name: n }), ...(id && id.length <= 100 && { id }), ...(p && { plan: p }), ...(x.off === true && { off: true as const }) }]
   })
   const l = str(o.label), ver = str(o.version), s = str(o.os)
   return { name: nm, ...(l && { label: l }), seen, ...(ver && { version: ver }), ...(s && { os: s }), accounts }

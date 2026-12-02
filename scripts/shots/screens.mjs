@@ -263,6 +263,8 @@ export const DEFAULT_SCREENS = [
   ['settings-device-accounts', '#/settings/agents/accounts', '다른 기기의 계정'],
   // 다른 기기 계정 빼기 (12/2): 맥북의 더한 계정 휴지통 → 확인 창 (언제 빠지는지 · 무엇이 남는지)
   ['settings-device-account-remove', '#/settings/agents/accounts', '확인 창', '다른 기기 계정 제거'],
+  // 다른 기기에 로그인하기 (12/2): 맥북의 로그인이 풀린 Codex 계정 「로그인」 → 그 줄 아래 로그인 주소와 한 번 쓰는 코드
+  ['settings-device-account-login', '#/settings/agents/accounts', '다른 기기 로그인 단계', '다른 기기 로그인'],
   // 계정과 기기관리 › API 키 (옛 질문 답변용 키, 부위 이름은 그대로): 맨 위 「질문에 답할 AI」, 키 넣기는 창
   ['settings-ai-keys', '#/settings/agents/accounts', 'AI API 키'],
   ['settings-ai-key-dialog', '#/settings/agents/accounts', 'AI 키 넣기 창', ['[data-ui="Gemini API 키 줄"] [data-ui="키 넣기"]']],
