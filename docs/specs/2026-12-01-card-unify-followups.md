@@ -49,6 +49,6 @@
 | 12 | 제안 카드에서 본문의 그 문단으로 가는 길 | 지금은 본문 → 카드만 있음 | #920 |
 | 13 | 「다시 제안 중」 · 실패 까닭이 앱을 다시 켜면 사라짐 | 서버 메모리에만 있음. 남길 곳을 정하되 연구 저장소 파일 형식은 바꾸지 않는다 | #925 · #928 |
 | 14 | 다시 제안을 실제 Codex · Claude 대화로 끝까지 시험 | 지금은 가짜 실행기 시험만. 「대화가 바꾸지 않고 끝남」 판정(1.5초 잠잠함)이 실제로 맞는지 본다 | #928 |
-| 15 | 문서 정리 | `apps/server/src/mcp.ts` 도구 설명의 「under the paragraph」, 래칫 600줄에 닿은 `apps/web/src/about/agents/agent-conversations.tsx`, `CLAUDE.md`의 shots 화면 수 「178개」 | #920 · #924 |
+| 15 | 문서 정리 | `apps/server/src/mcp.ts` 도구 설명의 「under the paragraph」, 래칫 600줄에 닿은 `apps/web/src/about/agents/agent-conversations.tsx`, `CLAUDE.md`의 shots 화면 수 「178개」 | #920 · #924 — 끝: #963 |
 | 16 | 피드백 도구 빈 곳 | 맡음 풀기 도구(`pnpm agent:feedback --release`에 해당)가 없음, 피드백 대화에 `feedback_turns`가 없음 | #926 |
 | 17 | 기록을 고칠 때 인용 떼기 · 그림 · 파일 붙이기 | 기록 파일 형식을 먼저 정해야 한다(`docs/repo-format.md`). 형식은 사용자 결정이라 2절처럼 먼저 묻는다 | — |
