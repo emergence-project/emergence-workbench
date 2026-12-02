@@ -34,8 +34,8 @@ import { CENTRAL_PAGE, CentralBoard, CentralLine, CentralStart, ChatListError } 
 import { hostWhoAt, RoomManage, RoomStrip, useComposerRoom, VerdictLog } from './CentralRoom'
 import { DebatePanel, DebateStrip, debateComposer } from './Debate'
 import { APP_HINT, ChatQuoteMenu, Composer, CUSTOM_NAME, settingsOf, sideQuestion, TRUST_NAME, trustOf, type Fill, type Settings } from './ChatComposer'
-export { isLive, stateName, waitLine, USER_WAIT, ChatStateMark, Delta, costName, useChatList, chatTitles, useChat, useProjects, projectName, chatGroupName, ChatGroups, rank, ChatLine, useBulkChats, notifyOn, setNotifyOn, notifyPermission, askNotify, notifyWhy, useAgentNotify, AgentRailCount } from './AgentChatParts'
-import { isLive, useChatList, useChat, useProjects, ChatGroups, rank, ChatLine, askNotify } from './AgentChatParts'
+export { isLive, stateName, waitLine, USER_WAIT, ChatStateMark, Delta, costName, useChatList, chatTitles, useChat, useProjects, projectName, chatGroupName, rank, ChatLine, useBulkChats, notifyOn, setNotifyOn, notifyPermission, askNotify, notifyWhy, useAgentNotify, AgentRailCount } from './AgentChatParts'
+import { isLive, useChatList, useChat, useProjects, rank, ChatLine, askNotify } from './AgentChatParts'
 export { TodoList, reviewOf } from './AgentChatItems'
 import { TodoBar, ItemView, ChatHead, QueuedBar } from './AgentChatItems'
 import { LongBand, OldCentralBar } from './CentralFresh'
@@ -398,7 +398,7 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
       {head}
       {/* 새 대화의 범위 · 입력란은 연 대화의 입력란처럼 패널 아래에 고정하고, 대화 목록은 그 위에서 스크롤 (10/27 17:06 피드백) */}
       <div className="rs-scroll ac-panel-list"><div className="ac-panel-chats">
-        <div className="set-side"><ChatListError rid={rid} /><CentralLine row={centralRow} on={false} onOpen={centralRow ? setOpen : undefined} /><ChatGroups chats={sorted} line={(c) => <ChatLine key={c.id} c={c} on={false} onOpen={() => setOpen(c.id)} />} /></div>
+        <div className="set-side"><ChatListError rid={rid} /><CentralLine row={centralRow} on={false} onOpen={centralRow ? setOpen : undefined} />{sorted.map((c) => <ChatLine key={c.id} c={c} on={false} onOpen={() => setOpen(c.id)} />)}</div>
       </div></div>
       <div className="ac-compose ac-new-dock"><NewChat rid={rid} note={note} onCreated={(c) => setOpen(c.id)} /></div>
     </div>

@@ -123,6 +123,7 @@ function More({ row }: { row: RuleRow }) {
     <>
       <div className="rt-more">
         <span><b>{t('이유', 'Why')}</b> {day(e.since)} · {e.why}</span>
+        {e.audience && <span><b>{t('대상', 'For')}</b> {AUDIENCE[e.audience]}</span>}
         <span><b>{t('어디', 'Where')}</b> {e.where}</span>
         {m && <span><b>{t('잰 것', 'Measured')}</b> {t(`최근 커밋 ${m.commits}개`, `${m.commits} recent commits`)}{m.attest !== undefined && t(` 가운데 ${m.attest}개가 이 규칙 때문에 줄을 씀`, `, ${m.attest} wrote a line because of this rule`)}{m.touch !== undefined && t(` · 지키는 파일을 고친 커밋 ${m.touch}개`, ` · ${m.touch} touched the guarded files`)}</span>}
         {e.gauge && <span><b>{t('잴 것', 'Gauge')}</b> {e.gauge}</span>}
@@ -234,9 +235,8 @@ export function RulesTable() {
       {opts.map(([k, label]) => <button key={k} role="radio" aria-checked={cur === k} className={cur === k ? 'on' : ''} onClick={() => set(k)}>{label}</button>)}
     </div>
   )
-  const groups = (['fixes', 'uses', 'both'] as const).map((a) => ({ a, rows: shown.filter((r) => r.entry.audience === a) })).filter((g) => g.rows.length)
-  // 사용자 차례인 줄은 묶음 안에서 맨 위
-  const order = (rows: RuleRow[]) => [...rows.filter(needsUser), ...rows.filter((r) => !needsUser(r))]
+  // 묶음 없이 하나의 목록 (12/2, 디자인 기준 「목록은 묶음 없이 하나」: 전에는 대상별 묶음). 사용자 차례인 줄이 맨 위, 대상은 대상 필터와 펼친 줄의 「대상」으로 본다
+  const rows = [...shown.filter(needsUser), ...shown.filter((r) => !needsUser(r))]
   return (
     <div className="rt" data-ui="규칙 표">
       <div className="rt-meta">{t(`규칙 ${live.length} · 글 ${n((r) => r.entry.enforce === 'prompt')} · 코드 ${n((r) => r.entry.enforce !== 'prompt')} · 최근 ${v.days}일 커밋 ${v.commits}`, `${live.length} rules · written ${n((r) => r.entry.enforce === 'prompt')} · code ${n((r) => r.entry.enforce !== 'prompt')} · ${v.commits} commits in ${v.days} days`)}</div>
@@ -246,12 +246,7 @@ export function RulesTable() {
       </div>
       <div className="rt-tbl">
         <Head cols="rule" />
-        {groups.map((g) => (
-          <div key={g.a} className="rt-group">
-            <div className="rt-group-head">{AUDIENCE[g.a]} · {g.rows.length}</div>
-            {order(g.rows).map((r) => <Row key={r.entry.id} row={r} cols="rule" />)}
-          </div>
-        ))}
+        {rows.map((r) => <Row key={r.entry.id} row={r} cols="rule" />)}
       </div>
       <Gone rows={rules.filter((r) => GONE.has(r.entry.verdict))} />
     </div>

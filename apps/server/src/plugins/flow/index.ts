@@ -4,7 +4,7 @@
  * 흐름 파일(problem*.ts · mcpProblems.ts · routes/problems.ts)은 아직 제자리에 있고, 본체 가운데 이 파일만 그것들을 부른다.
  */
 import type { ServerPlugin } from '../index.js'
-import { FLOW_MANIFEST } from '@rw/core/plugins/flow'
+import { FLOW_MANIFEST, flowTurns } from '@rw/core/plugins/flow'
 import { registerProblems } from '../../routes/problems.js'
 import { PROBLEM_INSTRUCTIONS, registerProblemTools } from '../../mcpProblems.js'
 import { problemStatusSection } from '../../problemBrief.js'
@@ -16,7 +16,7 @@ export const flowPlugin: ServerPlugin = {
   routes: registerProblems,
   mcp: { instructions: PROBLEM_INSTRUCTIONS, register: registerProblemTools },
   statusSection: problemStatusSection,
-  userTurns: (wb) => ({ problems: scanProblems(wb).problems.filter((p) => p.waiting).length }),
+  userTurns: (wb) => ({ problems: scanProblems(wb).problems.reduce((n, p) => n + flowTurns(p), 0) }), // 사이드바 흐름 줄과 같은 계산
   // 흐름과 시도 (§16): 읽지 못한 파일은 화면 · 이어받기 요약에서 빠지므로 오류
   repoChecks: (wb) => scanProblems(wb).diagnostics.map(({ file, message }) => ({ level: 'error' as const, file, line: 1, message })),
   changeChecks: { levels: PROBLEM_CHECKS, checker: problemChecker },

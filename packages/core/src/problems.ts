@@ -65,3 +65,9 @@ export const evidencePaths = (files: string[]): string[] => [...new Set(files.fi
 export const attemptTrailer = (flow: string, label: string): string => `Attempt: ${flow}/${label.toLowerCase()}`
 export const hasAttemptTrailer = (message: string, flow: string, label: string): boolean =>
   new RegExp(`^Attempt:\\s*${flow.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/${label.toLowerCase()}\\s*$`, 'im').test(message)
+
+/**
+ * 흐름 하나의 사용자 차례 수: 방향 보고의 결정(waiting) 하나와 확인할 지난 일(confirm).
+ * 레일 프로젝트 버튼의 수(서버 research-issues)와 사이드바 흐름 줄 · 흐름 목록의 수가 이 한 계산을 쓴다 (12/2, 전에는 레일이 결정만 셌다)
+ */
+export const flowTurns = (p: { waiting: boolean; confirm?: number }): number => (p.waiting ? 1 : 0) + (p.confirm ?? 0)
