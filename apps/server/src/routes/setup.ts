@@ -17,7 +17,7 @@ import { cloneInto, defaultCloneDir, parseGitHubRepo } from '../clone.js'
 import { githubIdentity, realIO } from '../githubRepos.js'
 import { getFallbackIdentity, git, gitRun, gitUsable, GIT_TIMEOUT, hasAppIdentity, setAppIdentity } from '../git.js'
 import { remoteOf, sameRepo } from './google.js'
-import { githubRepoOf, isPublicOnGitHub, personalRemote } from '../personalRepo.js'
+import { githubRepoOf, githubVisibility, personalRemote } from '../personalRepo.js'
 import { WorkbenchError } from '../workbench.js'
 import { HERE, t } from '../i18n.js'
 import type { RouteContext } from './context.js'
@@ -265,8 +265,10 @@ export function registerSetup(app: FastifyInstance, ctx: RouteContext): void {
     if (remote) {
       const repo = githubRepoOf(remote)
       if (!repo) throw new WorkbenchError(400, t('GitHub 저장소 주소가 아닙니다 (예: https://github.com/이름/저장소)', 'Not a GitHub repository address (for example https://github.com/name/repo)'))
-      // 피드백 · 설정 백업이 공개로 나가지 않게 (personalRepo.ts의 올리기 전 확인과 같은 것)
-      if (await isPublicOnGitHub(repo)) throw new WorkbenchError(400, t(`${repo}는 공개 저장소입니다. 비공개 저장소를 적어 주세요.`, `${repo} is a public repository. Enter a private one.`))
+      // 피드백 · 설정 백업이 공개로 나가지 않게 (personalRepo.ts의 올리기 전 확인과 같은 것: 확인하지 못해도 정하지 않는다)
+      const v = await githubVisibility(repo)
+      if (v.kind === 'open') throw new WorkbenchError(400, t(`${repo}는 공개 저장소입니다. 비공개 저장소를 적어 주세요.`, `${repo} is a public repository. Enter a private one.`))
+      if (v.kind === 'unknown') throw new WorkbenchError(400, t(`${repo}가 비공개인지 확인하지 못했습니다: ${v.why}. 잠시 뒤 다시 정해 주세요.`, `Could not confirm that ${repo} is private: ${v.why}. Try again in a moment.`))
     }
     registry.setPersonalRepo(remote)
     return restartForPersonal(await view())

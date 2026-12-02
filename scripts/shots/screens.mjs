@@ -282,6 +282,8 @@ export const DEFAULT_SCREENS = [
   ['settings-account-agents', '#/account', '에이전트 계정 줄'],
   // 설정 › 기기 관리 (11/20): 이 앱을 쓰는 컴퓨터 목록 (예제는 지어낸 기기 셋)
   ['settings-devices', '#/settings/devices', '기기 목록'],
+  // 설정 › 동기화 (12/2 공개 배포 「알림만」): 칸마다 자동 스위치와 간격. 앱 업데이트 줄은 새 설치면 처음에 꺼져 있다(알리기만)
+  ['settings-sync', '#/settings/sync', '동기화'],
   // 앱 안 GitHub 로그인 (11/8): 「GitHub로 로그인」을 누르면 코드와 GitHub 쪽 링크가 보인다 (예제 모드는 가짜 GitHub)
   ['settings-github-login', '#/account', 'GitHub 로그인 코드', 'GitHub로 로그인'],
   // 계정 › 구글 (11/30): 예제는 가짜 구글에 연결된 모양. RW_GOOGLE_CLIENT_ID · _SECRET(지어낸 값)을 주고 찍으면 공용 클라이언트가 든 앱을 처음 켠 모양(「구글에 연결」 + 접힌 고급 설정)

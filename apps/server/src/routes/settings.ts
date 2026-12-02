@@ -12,7 +12,7 @@ import { installCodexAcp } from '../codexAcp.js'
 import { codexStatus, installCodex, loginCodex, switchCodex } from '../codexCli.js'
 import { releaseChecker } from '../releaseCheck.js'
 import { t } from '../i18n.js'
-import { SYNC_RECHECK_MS, syncDelayMs } from '../syncTiming.js'
+import { SYNC_RECHECK_MS, syncDefaultMode, syncDelayMs } from '../syncTiming.js'
 import { errorLog, repeat } from '../scheduler.js'
 import { normalizeAgentSettings, SYNC_KINDS, type SyncChoice, type SyncKind } from '@rw/core'
 import { DEVICE_KEY_HEADER } from '../deviceServer.js'
@@ -33,7 +33,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   }
   const syncView = (): C.SyncSettingsView => {
     const saved = ctx.registry.sync
-    const pick = (k: SyncKind): SyncChoice => saved[k] ?? { mode: 'auto', every: Math.max(1, Math.round((syncBase[k] ?? ({ publish: 30_000, pull: 600_000, update: 600_000 })[k]) / 1000)) }
+    const pick = (k: SyncKind): SyncChoice => saved[k] ?? { mode: syncDefaultMode(ctx.registry, k), every: Math.max(1, Math.round((syncBase[k] ?? ({ publish: 30_000, pull: 600_000, update: 600_000 })[k]) / 1000)) }
     return {
       publish: pick('publish'), pull: pick('pull'), update: pick('update'),
       available: {

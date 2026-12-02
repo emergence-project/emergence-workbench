@@ -6,7 +6,7 @@ import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import YAML from 'yaml'
 import { publishFeedback } from './feedback.js'
-import { assertPrivateRemote, ensurePersonalClone, githubRepoOf, personalRemote, pullPersonal, useGithubFetch } from './personalRepo.js'
+import { assertPrivateRemote, ensurePersonalClone, githubRepoOf, githubVisibility, personalRemote, pullPersonal, useGithubFetch, useGithubToken } from './personalRepo.js'
 import { Registry } from './registry.js'
 
 let tmp: string
@@ -139,18 +139,60 @@ describe('개인 저장소가 공개인지 (보안 검토 L4)', () => {
     expect(githubRepoOf('git@github.com:a/b.git')).toBe('a/b')
     expect(githubRepoOf('/tmp/remote.git')).toBeNull()
   })
-  it('로그인 없이 읽히는(공개) 저장소면 막고, 404 · 네트워크 실패 · GitHub가 아닌 주소는 지나간다', async () => {
+  it('공개로 읽히면 막고, 로그인 없이 404(보이지 않음)면 올린다', async () => {
     execFileSync('git', ['-C', dir, 'init', '-q'])
     execFileSync('git', ['-C', dir, 'remote', 'add', 'origin', 'https://github.com/someone/notes.git'])
+    useGithubToken(async () => null)
     useGithubFetch(async () => Response.json({ private: false }))
-    await expect(assertPrivateRemote(dir)).rejects.toThrow(/someone\/notes/)
+    await expect(assertPrivateRemote(dir)).rejects.toThrow(/someone\/notes.*공개/)
     useGithubFetch(async () => new Response('', { status: 404 }))
-    await expect(assertPrivateRemote(dir)).resolves.toBeUndefined()
-    useGithubFetch(async () => { throw new Error('offline') })
-    await expect(assertPrivateRemote(dir)).resolves.toBeUndefined()
+    await expect(assertPrivateRemote(dir)).resolves.toBeNull()
+  })
+
+  it('비공개인지 확인하지 못하면(네트워크 · 횟수 제한 · 5xx · 모르는 답) 올리지 않고 까닭을 알린다 (12/2 닫힌 쪽으로)', async () => {
+    useGithubToken(async () => null)
+    const answers: Array<[() => Promise<Response>, RegExp]> = [
+      [async () => { throw new Error('offline') }, /확인하지 못해.*offline/],
+      [async () => new Response('{"message":"API rate limit exceeded"}', { status: 403 }), /확인하지 못해.*403.*로그인/],
+      [async () => new Response('', { status: 429 }), /확인하지 못해.*429/],
+      [async () => new Response('', { status: 502 }), /확인하지 못해.*502/],
+      [async () => Response.json({ name: 'notes' }), /확인하지 못해/],
+    ]
+    for (const [answer, why] of answers) {
+      useGithubFetch(answer)
+      await expect(assertPrivateRemote(dir)).rejects.toThrow(why)
+    }
+    // 확인하지 못한 답은 기억하지 않는다: 다음 맞추기에서 다시 묻는다
+    useGithubFetch(async () => new Response('', { status: 404 }))
+    await expect(assertPrivateRemote(dir)).resolves.toBeNull()
+  })
+
+  it('이 사용자의 GitHub 열쇠가 있으면 그것으로 private 칸을 읽고, 그 열쇠로 못 읽으면 로그인 없이 다시 본다', async () => {
+    const seen: Array<string | null | undefined> = []
+    useGithubToken(async () => 'gho_me')
+    useGithubFetch(async (_url, token) => { seen.push(token); return Response.json({ private: true }) })
+    expect(await githubVisibility('someone/notes')).toEqual({ kind: 'hidden' })
+    expect(seen).toEqual(['gho_me'])
+    useGithubFetch(async (_url, token) => (token ? Response.json({ private: false }) : new Response('', { status: 404 })))
+    await expect(assertPrivateRemote(dir)).rejects.toThrow(/공개/)
+    // 열쇠가 막혔으면(401) 로그인 없이: 404면 공개가 아니다
+    seen.length = 0
+    useGithubFetch(async (_url, token) => { seen.push(token); return new Response('', { status: token ? 401 : 404 }) })
+    await expect(assertPrivateRemote(dir)).resolves.toBeNull()
+    expect(seen).toEqual(['gho_me', null])
+    useGithubToken(async () => null)
+  })
+
+  it('GitHub가 아닌 주소는 공개 여부를 묻지 않고 올리며 그렇다고 알린다', async () => {
+    execFileSync('git', ['-C', dir, 'remote', 'set-url', 'origin', 'https://user:secret@git.example.org/me/notes.git'])
+    let asked = false
+    useGithubFetch(async () => { asked = true; return Response.json({ private: false }) })
+    const note = await assertPrivateRemote(dir)
+    expect(note).toContain('git.example.org')
+    expect(note).not.toContain('secret')
+    expect(asked).toBe(false)
     execFileSync('git', ['-C', dir, 'remote', 'set-url', 'origin', '/tmp/elsewhere.git'])
-    useGithubFetch(async () => Response.json({ private: false }))
-    await expect(assertPrivateRemote(dir)).resolves.toBeUndefined()
+    await expect(assertPrivateRemote(dir)).resolves.toContain('/tmp/elsewhere.git')
     void origin
   })
 })
