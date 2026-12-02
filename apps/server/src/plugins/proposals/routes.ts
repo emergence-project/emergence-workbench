@@ -119,7 +119,16 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
   app.post('/api/proposals/screen', replies(C.ScreenSaved), async (req): Promise<C.ScreenSaved> => {
     const b = parseBody(C.ScreenBody, req.body)
     if (!isScreener(b.chat)) throw new WorkbenchError(403, t('판정은 앱이 연 검수 대화만 합니다', 'Only the screening conversation the app opened can judge'))
-    const r = screenReports(dir(), b.chat, b.items)
+    const d = dir()
+    // 다시 판정은 사용자가 이 검수 대화에 판정 뒤로 글을 쓴 뒤에만 (12/2 피드백 「검수 대화」). 판정 시각은 이 컴퓨터의 시각(오프셋 없음)이라 Date.parse가 그대로 읽는다
+    const told = (at: string): boolean => {
+      const since = Date.parse(at)
+      try { return ctx.agentChats?.get(b.chat).items.some((it) => it.kind === 'user' && Date.parse(it.at) > since) ?? false } catch { return false }
+    }
+    // 반영이 끝난 피드백에는 합치지 않는다 (같은 12/2 피드백: 닫힌 항목에 합쳐 사용자에게 다시 오지 않았다)
+    const now = Date.now()
+    const closed = new Set(listAllFeedback(d).filter((e) => feedbackBucket(e, now) === '완료').map((e) => e.key))
+    const r = screenReports(d, b.chat, b.items, new Date(), { told, closed: (key) => closed.has(key) })
     saved()
     return r
   })
