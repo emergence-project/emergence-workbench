@@ -229,6 +229,9 @@ export const DEFAULT_SCREENS = [
   ['about-layout', '#/about/project/screen-layout', '화면의 짜임'],
   // 소개 › 구성과 용어 쪽의 용어 절: 글의 짜임 그림에 흐름 · 맡긴 일, 용어에 흐름 · 주장 · 시도 (11/19, 11/27 정의와 원칙에서 옮김)
   ['about-principles', '#/about/layout/project', '정의'],
+  // 소개 목록은 탭처럼 연 쪽의 절만 펼치고, 목차는 연 절 문서의 이름표 줄 · 지킬 것 · 결정 (12/2 사용자 결정 「소개 목록」). 목차 보기는 기억되므로 다른 절을 연 목록으로 돌린다
+  ['about-toc', '#/about/layout/project', '목차', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(2)'],
+  ['about-list', '#/about/layout/structure', '소개 목록', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(1)'],
   // 피드백 유형과 답 (10/21): 답의 첫 줄에 쓰는 말 표
   ['about-answers', '#/about/feedback/answers', '유형과 답'],
   // 소개 › 단축키와 파일 위치의 「다른 앱에 옮기기」 (11/19): 이식 안내서 docs/ports 목록과 소개 동기화
