@@ -10,6 +10,8 @@ export const HEADING = new RegExp(`^## (\\d{2}:\\d{2}) · (${FEEDBACK_KINDS.join
 export const META_LINE = new RegExp(`^- (${META_LABELS.join('|')}): (.*)$`)
 /** 중앙 대화가 남긴 항목의 정보 줄 (서버만 적는다) */
 export const CENTRAL_LINE = '- 남긴 이: 중앙 대화'
+/** 중앙이 아닌 앱 안 대화가 사용자의 말로 남긴 항목 (12/2, 그 대화의 피드백 카드로 사용자가 올림). 차례 · 보내기는 중앙 대화의 글과 같게 다룬다 */
+export const CHAT_LINE = '- 남긴 이: 대화'
 /** 사용자가 받은 에이전트 제안의 정보 줄 (서버만 적는다, 12/2): `- 남긴 이: 에이전트 제안 <보고 id>` */
 export const reportLine = (id: string) => `- 남긴 이: 에이전트 제안 ${id}`
 const REPORT_BY = /^에이전트 제안 (r-[a-z0-9-]+)$/
@@ -27,8 +29,10 @@ export interface DayBlock {
   metaEnd: number
   /** 본문 줄 (정보 줄을 뺀 나머지, 빈 줄 포함) */
   body: string[]
-  /** 중앙 대화가 남긴 항목인가 (정보 줄 `- 남긴 이: 중앙 대화`) */
+  /** 앱의 대화가 사용자의 말로 남긴 항목인가 (정보 줄 `- 남긴 이: 중앙 대화` · `- 남긴 이: 대화`) */
   central: boolean
+  /** 그 가운데 중앙이 아닌 대화가 남긴 것 (`- 남긴 이: 대화`) */
+  chat?: boolean
   /** 사용자가 받은 에이전트 제안이면 그 보고 id (정보 줄 `- 남긴 이: 에이전트 제안 <id>`) */
   report?: string
 }
@@ -54,7 +58,7 @@ export function dayBlocks(md: string): DayBlock[] {
     // 정보 줄 사이에 끼었던 빈 줄은 본문 앞의 빈 줄로 남는다 (본문은 읽을 때 trim)
     const kind = FEEDBACK_KINDS.find((k) => k === h[2])!
     const report = meta.map((x) => (x.label === '남긴 이' ? REPORT_BY.exec(x.value.trim())?.[1] : undefined)).find(Boolean)
-    out.push({ start: i, end, time: h[1]!, kind, target: h[3]!, meta, metaEnd, body, central: meta.some((x) => x.label === '남긴 이' && x.value.trim() === '중앙 대화'), ...(report && { report }) })
+    out.push({ start: i, end, time: h[1]!, kind, target: h[3]!, meta, metaEnd, body, central: meta.some((x) => x.label === '남긴 이' && (x.value.trim() === '중앙 대화' || x.value.trim() === '대화')), ...(meta.some((x) => x.label === '남긴 이' && x.value.trim() === '대화') && { chat: true }), ...(report && { report }) })
     i = end - 1
   }
   return out

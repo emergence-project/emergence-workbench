@@ -130,6 +130,29 @@ export function registerChatTools(server: McpServer, o: {
 
   registerFeedbackTools(server, o)
 
+  // 피드백 카드 (12/1 중앙, 12/2 사용자 「대화에서 명시적으로 요청한 것은 에이전트 제안이 아니라 대화에서 바로 피드백 카드로」): 앱 안 모든 대화.
+  // 카드는 그 대화에 열리고 사용자가 올리기를 눌러야 적힌다 (agentFeedbackCard.ts). 앱 밖 입구는 카드를 볼 곳이 없어 주지 않는다
+  if (opts.central || opts.appChat || opts.chat) {
+    const chat = opts.central ? undefined : opts.appChat ?? opts.chat
+    // 12/1 사용자 결정 「올리기 전에 그 대화에서 카드로 묻기」: 이 도구는 피드백 파일에 쓰지 않는다. 중앙 대화에 카드를 열고, 사용자가 카드에서
+    // 올리기 · 수정하기 · 올리지 않기로 답한다 (agentFeedbackCard.ts). 올린 항목에는 서버가 「남긴 이: 중앙 대화」와 사용자의 확인을 함께 적는다
+    server.registerTool('feedback_add', {
+      title: 'Ask to leave app feedback',
+      description: `Propose one app feedback item, only when the user asks you to (for example "피드백으로 남겨"). Use this, not feedback_report, for what the user asks: feedback_report is only for problems you find yourself. This does not file anything: the app shows the user a card in this conversation with the kind, the screen part and the text, and the user answers it (file it · edit it and file · do not file). Only the user's press files it; you cannot answer the card, and you must not file it any other way (no API call, no shell, no sub-conversation, no feedback_report). kind is one the user picks on the feedback screen: 수정 (fix it), 질문 (answer only), 제안 (judge, do not build); the old kinds 버그 · 기능 are refused. target = the screen part in the app's own names, outermost first, joined by " › " (e.g. "에이전트 › 대화 입력란"). text = the user's own words, one item per call. Once the user files it, it is an ordinary new item for a feedback agent (the app records which conversation left it); your next turn tells you what the user chose.`,
+      inputSchema: {
+        kind: z.enum(FEEDBACK_PICKABLE_KINDS).describe('수정 · 질문 · 제안 (the old kinds 버그 · 기능 are refused)'),
+        target: z.string().min(1).describe('Screen part, outermost first, joined by " › "'),
+        text: z.string().min(1).describe('The user\'s own words'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    }, async (a) => {
+      const r = await post('/api/agent-central/feedback/add', { ...a, ...(chat && { chat }) })
+      if (!r.ok) return r.error
+      const e = z.object({ card: z.string() }).parse(r.body)
+      return text(`Card ${e.card} is open in this conversation for the user (${a.kind} · ${a.target}). Nothing is filed yet: only the user's answer on the card files it. Do not ask again in text, do not open the same card again, and do not file it another way. Tell the user in one short line that the card waits for their answer.`)
+    })
+  }
+
   // 중앙 대화에서만 (11/16 "중앙 에이전트"): 하위 대화 열기 · 이어 보내기 · 닫기 · 목록
   if (opts.central) {
     const APP_HELD = 'not enough free memory for another app conversation, so the app holds it and opens it by itself when memory frees or one ends. Do not open it again.'
@@ -147,23 +170,6 @@ export function registerChatTools(server: McpServer, o: {
       },
       annotations: ro,
     }, async ({ all, archived }) => (all && get ? allChats(get, !!archived) : call('/api/agent-central', (b: { kids: unknown[]; apps?: unknown[] }) => (b.apps?.length ? { kids: b.kids, apps: b.apps } : b.kids))))
-    // 12/1 사용자 결정 「올리기 전에 그 대화에서 카드로 묻기」: 이 도구는 피드백 파일에 쓰지 않는다. 중앙 대화에 카드를 열고, 사용자가 카드에서
-    // 올리기 · 수정하기 · 올리지 않기로 답한다 (agentFeedbackCard.ts). 올린 항목에는 서버가 「남긴 이: 중앙 대화」와 사용자의 확인을 함께 적는다
-    server.registerTool('feedback_add', {
-      title: 'Ask to leave app feedback',
-      description: `Propose one app feedback item, only when the user asks you to (for example "피드백으로 남겨"). This does not file anything: the app shows the user a card in this conversation with the kind, the screen part and the text, and the user answers it (file it · edit it and file · do not file). Only the user's press files it; you cannot answer the card, and you must not file it any other way (no API call, no shell, no sub-conversation). kind is one the user picks on the feedback screen: 수정 (fix it), 질문 (answer only), 제안 (judge, do not build); the old kinds 버그 · 기능 are refused. target = the screen part in the app's own names, outermost first, joined by " › " (e.g. "에이전트 › 대화 입력란"). text = the user's own words, one item per call. Once the user files it, it is an ordinary new item for a feedback agent (the app records that the central conversation left it); your next turn tells you what the user chose.`,
-      inputSchema: {
-        kind: z.enum(FEEDBACK_PICKABLE_KINDS).describe('수정 · 질문 · 제안 (the old kinds 버그 · 기능 are refused)'),
-        target: z.string().min(1).describe('Screen part, outermost first, joined by " › "'),
-        text: z.string().min(1).describe('The user\'s own words'),
-      },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    }, async (a) => {
-      const r = await post('/api/agent-central/feedback/add', a)
-      if (!r.ok) return r.error
-      const e = z.object({ card: z.string() }).parse(r.body)
-      return text(`Card ${e.card} is open in this conversation for the user (${a.kind} · ${a.target}). Nothing is filed yet: only the user's answer on the card files it. Do not ask again in text, do not open the same card again, and do not file it another way. Tell the user in one short line that the card waits for their answer.`)
-    })
     server.registerTool('chat_open', {
       title: 'Open sub-conversation',
       description: 'Hand work to a new sub-conversation. role app = fix or build in the app repository (own work folder and pull request; pass app = an id from chat_list apps, e.g. qcad, to fix that other app instead of this one; opened while memory is free, otherwise held and opened by the app when memory frees; urgent: true opens one at once for an app bug or a stuck app). role project = write or edit in one research project (pass project; edits go to the user\'s edit review). role feedback = handle app feedback (pass feedback = one key: one sub-conversation per feedback item; refused if another computer or the cloud routine claimed it). task = the user\'s words verbatim plus the context needed. For role app pass files = the repository files you expect it to change: the app refuses when an open conversation or a pull request merged in the last 3 days changed them (ask the user, then call again with overlapOk: true), and adds the About sections and ledger entries for them to its first message. It starts working right away.',

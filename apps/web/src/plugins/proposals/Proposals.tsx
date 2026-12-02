@@ -11,6 +11,8 @@ import { t } from '../../i18n'
 import { Icon } from '../../icons'
 import { MemoText } from '../../memo'
 import { MoreMenu, type MoreItem } from '../../MoreMenu'
+import { groupMockups, MockupThumbs, mockupUrl } from '../../FeedbackMockups'
+import { PictureGallery, type GalleryPicture } from '../../PictureGallery'
 import { go } from '../../router'
 import { PROPOSALS_KEY, proposalsApi, type Report, type Reports } from './api'
 
@@ -29,14 +31,19 @@ export function useProposals(enabled = true) {
 export const raisedCount = (d: Reports | undefined) => d?.reports.filter((r) => r.state === '올림').length ?? 0
 
 /** 「에이전트 제안」 갈래 한 장: 머리줄(branches = 가운데 갈래 단추)과 표 */
-export function ProposalsPage({ branches }: { branches: ReactNode }) {
+/** focus = 주소가 가리키는 보고 id (#/feedback/proposals/<id>): 그 보고가 든 칩을 고르고 펼친다 */
+export function ProposalsPage({ branches, focus }: { branches: ReactNode; focus?: string }) {
   const q = useProposals()
   const list = useMemo(() => q.data?.reports ?? [], [q.data])
   const count = (p: ReportState) => list.filter((r) => r.state === p).length
   const [picked, setPicked] = useState<ReportState | null>(null)
   const pick = picked ?? (count('올림') ? '올림' : '대기')
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
-  const [open, setOpen] = useState<string | null>(null)
+  const [open, setOpen] = useState<string | null>(focus ?? null)
+  useEffect(() => {
+    const r = focus ? list.find((x) => x.id === focus) : undefined
+    if (r) { setPicked(r.state); setOpen(r.id) }
+  }, [focus, list])
   const client = useQueryClient()
   const screen = useMutation({
     mutationFn: proposalsApi.screenNow,
@@ -176,6 +183,7 @@ function ReportCard({ r, onFold }: { r: Report; onFold(): void }) {
           {r.impact && <Row name={t('영향', 'Impact')}><MemoText text={r.impact} /></Row>}
           {r.proposal && <Row name={t('제안', 'Proposal')}><MemoText text={r.proposal} /></Row>}
           {(r.files?.length || r.target) && <Row name={t('관련', 'Related')}>{r.target && <span>{r.target}</span>}{r.files?.map((f) => <code key={f} className="fbx-file">{f}</code>)}</Row>}
+          {r.pictures?.length ? <Row name={t('그림', 'Pictures')} ui="보고 그림"><ReportPictures paths={r.pictures} /></Row> : null}
           <Row name={t('검수', 'Screening')} ui="검수 칸">{r.screen ? <ol className="fbx-list">{r.screen.reasons.map((x, i) => <li key={i}>{x}</li>)}</ol> : <span className="muted">{t(`아직입니다. 다음 검수 때 봅니다`, 'Not yet. The next screening looks at it')}</span>}</Row>
         </dl>
         <div className="fbp-foot">
@@ -195,6 +203,17 @@ function ReportCard({ r, onFold }: { r: Report; onFold(): void }) {
         send={{ onSend: sendNote, disabled: a.isPending || !note.trim(), tip: note.trim() ? undefined : t('글을 적어야 보낼 수 있습니다', 'Write something to send this') }} />
     </article>
   )
+}
+
+/** 보고에 붙은 그림 · 시안 (같은 이름의 그림과 html은 한 시안): 작은 그림, 누르면 크게 */
+function ReportPictures({ paths }: { paths: string[] }) {
+  const [big, setBig] = useState<number | null>(null)
+  const ms = groupMockups(paths)
+  const shown: GalleryPicture[] = ms.filter((m) => m.pic).map((m) => ({ src: mockupUrl(m.pic ?? ''), label: m.name, tab: m.name, alt: m.name, ...(m.html && { html: mockupUrl(m.html) }) }))
+  return <>
+    <MockupThumbs ms={ms} onOpen={setBig} />
+    {big !== null && <PictureGallery pictures={shown} start={big} onClose={() => setBig(null)} />}
+  </>
 }
 
 interface Say { key: string; me: boolean; who: string; at: string; text: ReactNode; tag?: string; changes?: string[] }

@@ -8,7 +8,8 @@ import { agentTurns, centralUnconfirmed, feedbackBucket } from '@rw/core'
 import { FEEDBACK_CARD_KINDS, type Chat, type ChatItem } from '@rw/core/contract/agentChats'
 import { FEEDBACK_PICKABLE_KINDS } from '@rw/core/contract/feedback'
 import { judge, rowOf, type AgentRunner, type PolicyCtx, type RunEvent } from './agentChats.js'
-import { feedbackCardNote, OPEN_CARDS_MAX } from './agentFeedbackCard.js'
+import { answerFeedbackCard, feedbackCardNote, OPEN_CARDS_MAX, openFeedbackCard } from './agentFeedbackCard.js'
+import type { Stored } from './agentChatsBase.js'
 import { buildApp } from './app.js'
 import { listAllFeedback } from './feedback.js'
 import { shareableDays } from './feedbackHeld.js'
@@ -100,6 +101,19 @@ describe('피드백 카드: 올리기 전에는 쓰지 않는다', () => {
     // 두 번 눌러도 항목은 하나
     expect((await s.answer(card, 'file')).statusCode).toBe(409)
     expect(listAllFeedback(s.dir)).toHaveLength(1)
+  })
+
+  it('중앙이 아닌 대화의 카드로 올린 항목은 남긴 이 「대화」다 (12/2 사용자 「대화에서 명시적으로 요청한 것은 바로 피드백 카드로」)', () => {
+    const dir = path.join(mk(), 'feedback')
+    fs.mkdirSync(dir, { recursive: true })
+    const c = { rid: 'sample-research', items: [] as ChatItem[] } as unknown as Stored
+    const { card } = openFeedbackCard(c, { kind: '수정', target: '피드백 › 표', text: '열 이름이 잘린다' })
+    expect(fs.readdirSync(dir)).toEqual([])
+    answerFeedbackCard(c, { card: card.id, answer: 'file' }, { dir })
+    const [e] = listAllFeedback(dir)
+    expect(e).toMatchObject({ target: '피드백 › 표', by: 'chat', review: { verdict: '진행' } })
+    expect(fs.readFileSync(path.join(dir, fs.readdirSync(dir).find((f) => f.endsWith('.md'))!), 'utf8')).toContain('- 남긴 이: 대화\n')
+    expect(agentTurns(e!)).toEqual(['new'])
   })
 
   it('수정하기: 고친 유형 · 위치 · 본문 그대로 올라간다', async () => {

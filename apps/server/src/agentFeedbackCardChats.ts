@@ -13,12 +13,15 @@ export class FeedbackCardChats extends CentralChats {
   // 부모 생성자가 요약을 만들 수 있어 필드 초기값 대신 처음 쓸 때 만든다
   private cardsTold?: Set<string>
 
-  /** 중앙의 feedback_add: 피드백 파일에 쓰지 않고 중앙 대화에 카드를 연다. 누가 이 길을 부르든 결과는 사용자에게 묻는 카드뿐이다 */
-  feedbackCardAsk(b: FeedbackCardText): FeedbackCardAsked {
+  /**
+   * feedback_add: 피드백 파일에 쓰지 않고 그 대화에 카드를 연다. 누가 이 길을 부르든 결과는 사용자에게 묻는 카드뿐이다.
+   * chat = 중앙이 아닌 앱 안 대화(12/2 사용자 「대화에서 명시적으로 요청한 것은 바로 피드백 카드로」), 없으면 중앙 대화
+   */
+  feedbackCardAsk(b: FeedbackCardText & { chat?: string }): FeedbackCardAsked {
     if (!this.deps.feedback) throw new WorkbenchError(404, t('피드백 폴더가 설정되지 않았음', 'No feedback folder is set'))
-    const c = this.central()
+    const c = b.chat ? this.must(b.chat) : this.central()
     if (!c) throw new WorkbenchError(409, t('중앙 대화가 없습니다', 'There is no central conversation'))
-    const { card, opened } = openFeedbackCard(c, b)
+    const { card, opened } = openFeedbackCard(c, { kind: b.kind, target: b.target, text: b.text })
     if (opened) this.touch(c)
     return { card: card.id, chat: c.id }
   }

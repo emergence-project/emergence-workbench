@@ -25,7 +25,7 @@ import { uiShown } from './uiNames'
 /** 종류는 에이전트가 처리하며 가린다 (status.yaml의 kind). 아직이면 날짜 파일의 종류 */
 export const kindOf = (e: FeedbackItem): string => e.status?.kind ?? e.kind
 /** 남긴 이: 나 · 중앙 대화 · 에이전트(받은 에이전트 제안, 12/2) · 다른 사람(피드백 파일 · 미리보기 댓글로 받은 것은 보낸 이름) */
-export const whoOf = (e: FeedbackItem): string => (e.source ? shown(e.sender ?? e.source) : e.by === 'central' ? t('중앙 대화', 'Central') : e.by === 'agent' ? t('에이전트', 'Agent') : t('나', 'Me'))
+export const whoOf = (e: FeedbackItem): string => (e.source ? shown(e.sender ?? e.source) : e.by === 'central' ? t('중앙 대화', 'Central') : e.by === 'chat' ? t('대화', 'Conversation') : e.by === 'agent' ? t('에이전트', 'Agent') : t('나', 'Me'))
 
 const STAGE_NAME: Record<typeof STAGES[number], string> = {
   보고서: t('보고서', 'Report'), '진행 승인': t('진행 승인', 'Go-ahead'), '만드는 중': t('만드는 중', 'Building'), '앱에 반영': t('앱에 반영', 'In the app'), '반영 확인': t('반영 확인', 'Check result'),

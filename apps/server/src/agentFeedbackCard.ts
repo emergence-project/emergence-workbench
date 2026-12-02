@@ -13,7 +13,7 @@
  * - 카드는 허락 카드(ask)가 아니라서 차례 끝 · 멈춤 · 다시 켜짐이 닫지 않는다. 답하기 전에는 대화 목록 · 알림 종에 사용자 차례로 보인다(rowOf의 asks와 question 한 줄: 새 계약 값을 줄에 싣지 않는다).
  */
 import crypto from 'node:crypto'
-import type { ChatItem, FeedbackCardAnswerBody, FeedbackCardText } from '@rw/core/contract/agentChats'
+import { CENTRAL_RID, type ChatItem, type FeedbackCardAnswerBody, type FeedbackCardText } from '@rw/core/contract/agentChats'
 import { now, type Stored } from './agentChatsBase.js'
 import { appendFeedback, feedbackKey, setFeedbackReview } from './feedback.js'
 import { t } from './i18n.js'
@@ -62,6 +62,7 @@ export function openFeedbackCard(c: Stored, b: FeedbackCardText): { card: Feedba
  * drop = 올리지 않기: 파일에는 아무것도 없다. 이미 답한 카드는 409 (두 번 눌러도 항목이 둘이 되지 않는다). 부르는 쪽이 저장한다
  */
 export function answerFeedbackCard(c: Stored, b: FeedbackCardAnswerBody, fb: { dir: string; version?: string } | undefined, at = new Date()): FeedbackCard {
+  // 중앙이 아닌 대화의 카드(12/2)는 남긴 이 「대화」
   const card = c.items.find((it): it is FeedbackCard => isCard(it) && it.id === b.card)
   if (!card || card.answer) throw new WorkbenchError(409, t('이미 답했거나 없는 피드백 카드입니다', 'This feedback card was already answered or does not exist'))
   if (b.answer === 'drop') {
@@ -76,7 +77,7 @@ export function answerFeedbackCard(c: Stored, b: FeedbackCardAnswerBody, fb: { d
   // 적기 전에 답한 것으로 둔다: 적는 중에 같은 카드의 둘째 누름이 와도 위에서 409 (적기가 던지면 되돌린다)
   card.answer = 'filed'
   let entry: ReturnType<typeof appendFeedback>
-  try { entry = appendFeedback(fb.dir, { ...text, ...(fb.version && { version: fb.version }) }, at, 'central') } catch (e) { delete card.answer; throw e }
+  try { entry = appendFeedback(fb.dir, { ...text, ...(fb.version && { version: fb.version }) }, at, c.rid === CENTRAL_RID ? 'central' : 'chat') } catch (e) { delete card.answer; throw e }
   const key = `${feedbackKey(entry)}${entry.n > 1 ? ` #${entry.n}` : ''}`
   card.answeredAt = at.toISOString()
   card.key = key

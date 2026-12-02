@@ -18,7 +18,8 @@ export const CENTRAL_ASK = '중앙 대화가 남긴 글입니다. 말씀하신 �
 export const CENTRAL_ASK_BY = 'app'
 const CENTRAL_ASK_STATUS: FeedbackStatus = { state: '확인 필요', ask: CENTRAL_ASK, by: CENTRAL_ASK_BY }
 type CentralPart = Pick<FeedbackItem, 'by' | 'source' | 'status' | 'review'>
-const fromCentral = (e: Pick<FeedbackItem, 'by' | 'source'>) => e.by === 'central' && !e.source
+/** 앱의 대화(중앙 · 그 밖의 대화, 12/2)가 사용자의 말로 남긴 글: 사용자의 확인(진행)이 있어야 새 항목 */
+const fromCentral = (e: Pick<FeedbackItem, 'by' | 'source'>) => (e.by === 'central' || e.by === 'chat') && !e.source
 /** 처리 기록의 물음이 에이전트가 아니라 앱이 붙인 확인 물음인가 (화면이 「앱이 묻는 것」으로 보인다) */
 export const isCentralAsk = (st: FeedbackStatus | undefined) => !!st && st.by === CENTRAL_ASK_BY && st.ask === CENTRAL_ASK && !st.handled_at
 /** 그 글을 사용자가 진행으로 확인했나 (첫 답이든 논의 뒤든 진행이 한 번이라도). 확인 전에는 관리자에게 보내지 않는다 */
