@@ -5,8 +5,8 @@ export const PROPOSALS_MANIFEST: PluginManifest = {
   id: 'proposals',
   name: { ko: '에이전트 제안', en: 'Agent proposals' },
   summary: {
-    ko: '에이전트가 일하다 본 버그 · 토큰 낭비 · 작업 환경 · 디자인 문제를 정해진 양식으로 보고하고, 검수 대화가 모아 걸러 사용자에게 올립니다',
-    en: 'Agents report bugs, token waste, work environment and design problems they meet in a fixed form; a screening conversation filters them before they reach you',
+    ko: '에이전트가 일하다 겪은 버그 · 토큰 낭비 · 작업 환경 · 디자인 문제와 필요했던 도구 · 기능을 정해진 양식으로 보고하고, 검수 대화가 모아 걸러 사용자에게 올립니다',
+    en: 'Agents report bugs, token waste, work environment and design problems they meet, and tools or features they needed, in a fixed form; a screening conversation filters them before they reach you',
   },
   version: '0.1.0',
   minApp: '0.1.0',

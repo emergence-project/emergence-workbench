@@ -15,9 +15,12 @@ import { listDecisions } from '../projectFolders.js'
 import { cardFigureRef } from '../figures.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
+import { LIBRARY_RID } from '@rw/core'
+import { libraryStatus } from '../libraryStatus.js'
 
 export function registerProject(app: FastifyInstance, ctx: RouteContext): void {
   const { wbOf, registry } = ctx
+  // 지식 라이브러리(_library)는 연구 프로젝트가 아니지만 지식 화면의 대화가 안내대로 rules · project_status를 부른다 (12/2 피드백): 라이브러리 폴더의 규칙과 짧은 현황으로 답한다
   /** 프로젝트 자체 작업 목록·검토 대기 문서·정본 위치 (research.yaml의 sources:) */
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/project', replies(C.ProjectInfo), async (req): Promise<C.ProjectInfo> => {
     const wb = wbOf(req.params.rid)
@@ -49,6 +52,7 @@ export function registerProject(app: FastifyInstance, ctx: RouteContext): void {
    * ?section=<절 이름>(그 절만)으로 필요한 만큼만 읽는다 (10/15 에이전트가 읽는 양 줄이기)
    */
   app.get<{ Params: { rid: string }; Querystring: { view?: string; section?: string } }>('/api/researches/:rid/agent-status', replies(C.AgentStatusPreview), async (req): Promise<C.AgentStatusPreview> => {
+    if (req.params.rid === LIBRARY_RID) return { markdown: libraryStatus(ctx.repoPath(LIBRARY_RID), ctx.recordsRoot(LIBRARY_RID)) }
     const full = await statusFor(registry, req.params.rid)
     const { section, view } = req.query
     if (section) {
@@ -60,6 +64,7 @@ export function registerProject(app: FastifyInstance, ctx: RouteContext): void {
   })
   /** 이 연구 저장소의 에이전트 규칙: 맨 위 AGENTS.md · CLAUDE.md (MCP rules 도구가 모아 준다) */
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/agent-rules', replies(C.AgentRules), async (req): Promise<C.AgentRules> => {
+    if (req.params.rid === LIBRARY_RID) return { files: projectRules(ctx.repoPath(LIBRARY_RID)), decisions: [] }
     const wb = wbOf(req.params.rid)
     return { files: projectRules(path.dirname(wb.root)), decisions: listDecisions(wb) }
   })

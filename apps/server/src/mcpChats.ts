@@ -10,7 +10,7 @@ import { mergedNote } from './appVersion.js'
 import { registerArchiveTool, registerRoomTools } from './mcpRoom.js'
 import { registerReviewTools } from './mcpReview.js'
 import { mockupAnswerText } from './agentMockupText.js'
-import { allChats, registerCentralReadTools } from './mcpCentralRead.js'
+import { allChats, registerCentralReadTools, registerChatReadTool } from './mcpCentralRead.js'
 import { registerCentralTidyTools } from './mcpCentralTidy.js'
 import { CentralHelped } from '@rw/core/contract/agentChats'
 import { HELP_FAILED, helpReply } from './centralHelp.js'
@@ -111,6 +111,16 @@ export function registerChatTools(server: McpServer, o: {
       const b = z.object({ state: z.string().optional(), verdict: z.string().optional(), pictures: z.array(z.string()).optional(), replies: z.number() }).parse(r.body)
       return text(`Recorded${b.verdict ? ` the user's ${b.verdict}` : ''}${b.state ? ` ${b.state}` : ''}${b.pictures ? ` with pictures ${b.pictures.join(', ')}` : ''}${b.replies ? `, ${b.replies} replies` : ''}. The feedback screen shows it now.`)
     })
+    // 12/2 (12/1 21:57 피드백 「허락 카드」 ①): 앱 고치기 · 피드백 대화도 다른 대화를 셸(curl) 없이 읽는다. 연구 프로젝트 대화에는 주지 않는다
+    if (get) {
+      server.registerTool('chat_list', {
+        title: 'Every conversation',
+        description: 'Every conversation on this computer and synced from other computers (app, feedback, central and project conversations), newest first, one line each: id, project (_app = an app conversation, _central = central), title, state, pull request, how long ago. Read one with chat_read. Use these instead of calling the app API with curl.',
+        inputSchema: { archived: z.boolean().optional().describe('Include archived ones') },
+        annotations: ro,
+      }, async ({ archived }) => allChats(get, !!archived))
+      registerChatReadTool(server, get, ro)
+    }
   }
 
   // 중앙이 아닌 앱 안 대화 (11/19 사용자 "대화중에 다른 영역 · 앱 버그가 발생하면 중앙에 중재를 요청"): 고칠 수 없는 곳의 일을 중앙에게 넘긴다

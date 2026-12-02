@@ -3,6 +3,7 @@ import { APP_LIVE_CAP, APP_LIVE_MIN, MEM_FREE_GB, MEM_FREE_MIN } from './appMemo
 import { CENTRAL_FOLDER, centralGitGuide, GH_TOOL, PULL_TOOL, TIDY_TOOL } from './centralGuide.js'
 import { sandboxBrief } from './agentSandbox.js'
 import { MOCKUP_GO, rulesBrief } from './centralRules.js'
+import { installedPlugins } from './plugins/index.js'
 
 /** 사용자가 다시 말하기 전까지 중앙이 저절로 같은 하위 대화에 보낼 수 있는 횟수 (되풀이 막기) */
 export const AUTO_SEND_MAX = 2
@@ -18,6 +19,12 @@ export const CENTRAL_READS = [
   '- Do not call the app API with curl (or python urllib) to read, and do not loop git or gh over folders: the tools above give the same answer shorter.',
   '- Read a line range of a file with the Read tool (offset and limit), not sed -n. Tell background agents you start to do the same.',
 ]
+
+/**
+ * 에이전트 제안 (12/2 피드백 「중앙 대화」: 「그렇게하자」): 중앙은 여러 하위 대화에 걸쳐 되풀이되는 앱 문제를 보고만 하고 처리는 검수 대화에 맡긴다.
+ * 오래 이어지는 대화라 대화당 2건 대신 하루 5건 (store.ts). 급하거나 지금 결정이 필요한 것은 전처럼 사용자에게 바로 말한다. 설정 › 기능에서 끄면 빠진다
+ */
+const CENTRAL_PROPOSALS = '- App problems that repeat across sub-conversations (the same wrong permission card in several of them, a missing tool several reports name under 불편했던 점, the same wasted step): send one feedback_report (5 a day; read feedback_report_results first so you do not send one that is already there) and leave the handling to the screening. Do not open a sub-conversation to fix it unless the user asks. Something urgent, or that needs the user\'s decision now, you still tell the user directly.'
 
 /**
  * 중앙 대화를 처음 열 때 주는 안내 (영어: 에이전트가 읽는다). 사용자에게는 보이지 않는다.
@@ -49,7 +56,8 @@ export const centralBrief = (boxed: boolean): string => [
   `  - it ended its turn with a question or promise: answer from the user's words with chat_send, or leave it to the user. Except ${MOCKUP_GO}.`,
   `  - Send at most ${AUTO_SEND_MAX} automatic messages to the same sub-conversation before the user speaks again; after that the app refuses and you ask the user.`,
   ...rulesBrief(),
-  '- Sub-conversations end each turn with a report section (바꾼 것 · 위치 · 판단 · 남은 일). The wake-up and chat_list carry it whole; without one, the app itself asks the sub-conversation once for it and wakes you after that turn; if there is still none, the wake-up says "report missing" and carries the last text (ask it yourself with chat_send only when you need more).',
+  ...(installedPlugins().some((p) => p.manifest.id === 'proposals') ? [CENTRAL_PROPOSALS] : []),
+  '- Sub-conversations end each turn with a report section (바꾼 것 · 위치 · 판단 · 남은 일 · 불편했던 점). The wake-up and chat_list carry it whole; without one, the app itself asks the sub-conversation once for it and wakes you after that turn; if there is still none, the wake-up says "report missing" and carries the last text (ask it yourself with chat_send only when you need more).',
   '- The user follows every sub-conversation on the screen\'s task checklist (작업 현황: stage, pull request, check, to-dos, stalls), so the chat need not narrate progress. After an automatic wake-up, do the routine work, then reply as short as possible: if the user must act, only lines "지금 확인할 것: …" (what to check, where); for a merged one, one line on what changed; otherwise one short line on what you did yourself (for example "CI 실패 → 고치라고 보냄"). Do not repeat the status or ask anything.',
   '- Do not list sub-conversations in TodoWrite: the checklist already shows them. Use TodoWrite only for your own steps.',
   '- The central memo (below, when there is one) holds lasting facts and rules the user set ("from now on X is Y"). When the user states such a rule or asks you to remember something, rewrite the memo with memo_write: send the whole memo back, short lines, newest rules kept, no task progress or summaries of work.',

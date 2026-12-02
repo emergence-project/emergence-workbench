@@ -3,11 +3,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { mergeJournalText } from '@rw/core'
+import { resultsText } from '@rw/core/plugins/proposals'
 import type { ReportBody } from '@rw/core/contract/proposals'
 import { buildApp } from '../../app.js'
 import { listAllFeedback, listFeedback } from '../../feedback.js'
 import { feedbackMergeFor } from '../../feedbackMerge.js'
-import { tmp, useSampleApp } from '../../testkit.js'
+import { repo, tmp, useSampleApp } from '../../testkit.js'
+import type { AgentRunner } from '../../agentChats.js'
 import { addReport, answerReport, listReports, screenReports } from './store.js'
 import { queueText, screenDue, screenPrompt, SCREENS_PER_DAY, type ScreenRun } from './screen.js'
 
@@ -57,7 +59,46 @@ describe('보고 쓰기', () => {
     expect(addReport(dir, body({ chat: 'c-2' }), at(10, 3)).left).toBe(1)
   })
 
-  it('API는 필수 칸이 빠지거나 종류가 넷이 아니면 거절한다', async () => {
+  // 12/2 피드백 「에이전트 제안」 #1 · #2 · 「피드백 제출」: 기능 제안도 받는다(분야 「도구 · 기능 필요」), 모델은 앱이 붙인다
+  it('분야 「도구 · 기능 필요」를 받고, 보고한 대화의 모델을 적는다', () => {
+    const dir = fresh()
+    addReport(dir, body({ kind: '도구 · 기능 필요', type: '제안', what: '하위 대화에 다른 대화를 읽는 도구가 없다', evidence: [{ kind: '도구 기록', text: 'curl 127.0.0.1 → 바깥으로 보냄으로 막힘' }] }), at(10), undefined, 'claude-opus-5-5')
+    const md = fs.readFileSync(path.join(dir, 'reports', '2026-12-02.md'), 'utf8')
+    expect(md).toContain('- 분야: 도구 · 기능 필요')
+    expect(md).toContain('- 모델: claude-opus-5-5')
+    expect(listReports(dir)[0]).toMatchObject({ kind: '도구 · 기능 필요', type: '제안', model: 'claude-opus-5-5' })
+  })
+
+  // 12/2 피드백 「중앙 대화」: 중앙은 오래 이어지는 대화라 대화당 2건 대신 하루 5건
+  it('중앙 대화(chat central)는 하루 5건까지, 다음 날 다시 센다', () => {
+    const dir = fresh()
+    for (let i = 0; i < 5; i++) expect(addReport(dir, body({ chat: 'central' }), at(10, i))).toMatchObject({ left: 4 - i, per: 'day' })
+    expect(() => addReport(dir, body({ chat: 'central' }), at(11))).toThrow(/오늘/)
+    expect(addReport(dir, body({ chat: 'central' }), new Date(2026, 11, 3, 9))).toMatchObject({ left: 4, per: 'day' })
+    expect(addReport(dir, body(), at(12))).toMatchObject({ left: 1, per: 'chat' })
+  })
+
+  // 12/2 피드백 「에이전트 제안」 #3: 보고한 쪽(과 다음 대화)이 검수 결과를 본다
+  it('검수 결과 글: 상태 · 판정과 까닭 · 사용자의 답, mine이면 그 대화 것만', () => {
+    const dir = fresh()
+    const a = addReport(dir, body({ chat: 'c-a', what: '허락 카드가 같은 읽기를 거듭 묻는다' }), at(10)).id
+    const b = addReport(dir, body({ chat: 'c-b', kind: '도구 · 기능 필요', type: '제안', what: '설정을 하나 더 두자' }), at(10, 1)).id
+    addReport(dir, body({ chat: 'c-a', what: '아직 검수 전' }), at(10, 2))
+    screenReports(dir, 'screen-1', [{ id: a, verdict: '올림', reasons: ['재현됨'] }, { id: b, verdict: '거름', reasons: ['겪은 불편의 근거가 없음'], criterion: 4 }], at(22))
+    answerReport(dir, a, { answer: '받음' }, at(22, 30))
+    const all = resultsText(listReports(dir), { chat: 'c-a' })
+    expect(all).toMatch(/^Reports from every conversation: 3/)
+    expect(all).toContain('state: 받음 (the user accepted it as feedback)')
+    expect(all).toContain('user: 받음 → feedback 2026-12-02 22:30')
+    expect(all).toContain('screening: 거름 (criterion 4) — 1. 겪은 불편의 근거가 없음')
+    expect(all).toContain('대기 (waiting for screening)')
+    expect(all).toMatch(/this conversation[\s\S]*this conversation/)
+    const mine = resultsText(listReports(dir), { chat: 'c-a', mine: true })
+    expect(mine).toMatch(/^Reports from this conversation: 2/)
+    expect(mine).not.toContain('설정을 하나 더 두자')
+  })
+
+  it('API는 필수 칸이 빠지거나 분야가 정한 다섯이 아니면 거절한다', async () => {
     const dir = fresh()
     const app = buildApp({ configDir: path.join(tmp, 'config-prop-api'), feedbackDir: dir })
     const post = (p: object) => app.inject({ method: 'POST', url: '/api/proposals/reports', payload: p })
@@ -240,7 +281,7 @@ describe('검수를 여는 조건', () => {
 })
 
 describe('MCP 도구', () => {
-  const connect = async (app: ReturnType<typeof buildApp>, o: { appChat?: string; screen?: boolean; outside?: boolean }) => {
+  const connect = async (app: ReturnType<typeof buildApp>, o: { appChat?: string; screen?: boolean; outside?: boolean; central?: boolean }) => {
     const { Client } = await import('@modelcontextprotocol/sdk/client/index.js')
     const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js')
     const { createMcpServer } = await import('../../mcp.js')
@@ -276,13 +317,39 @@ describe('MCP 도구', () => {
     const outside = await connect(app, { outside: true })
     expect(textOf(await outside.callTool({ name: 'feedback_report', arguments: args }))).toMatch(/is kept/)
     expect(listReports(dir).find((r) => r.chat.startsWith('outside-'))).toBeTruthy()
-    // 검수 대화는 보고하지 않는다, 대화 id가 없는 연결(중앙)에는 보고 도구가 없다
+    // 지난 보고의 검수 결과를 읽는다 (12/2 피드백 「에이전트 제안」 #3)
+    const results = textOf(await chat.callTool({ name: 'feedback_report_results', arguments: { mine: true } }))
+    expect(results).toMatch(/^Reports from this conversation: 2/)
+    expect(results).toContain('state: 대기 (waiting for screening)')
+    // 중앙도 보고한다: 대화 칸은 central, 하루 5건 (12/2 피드백 「중앙 대화」)
+    const central = await connect(app, { central: true })
+    expect(central.getInstructions()).toContain('the central conversation 5 a day')
+    expect(textOf(await central.callTool({ name: 'feedback_report', arguments: args }))).toMatch(/is kept.*4 more today/)
+    expect(listReports(dir).find((r) => r.chat === 'central')).toBeTruthy()
+    // 검수 대화는 보고하지 않는다, 대화가 정해지지 않은 연결에는 보고 도구가 없다
     const screen = await connect(app, { appChat: 'chat-8', screen: true })
     const sn = (await screen.listTools()).tools.map((t) => t.name)
     expect(sn).toEqual(expect.arrayContaining(['feedback_reports', 'feedback_screen']))
     expect(sn).not.toContain('feedback_report')
+    expect(sn).not.toContain('feedback_report_results')
     expect(screen.getInstructions()).not.toContain('feedback_report')
     expect((await (await connect(app, {})).listTools()).tools.map((t) => t.name)).not.toContain('feedback_report')
+    await app.close()
+  })
+
+  // 12/2 피드백 「피드백 제출」: 에이전트가 적지 않아도 보고한 대화의 모델이 붙는다
+  it('앱 안 대화가 보낸 보고에는 그 대화의 모델이 적힌다', async () => {
+    const dir = fresh()
+    const fake: AgentRunner = async function* () { yield { type: 'session', id: 's-1' }; yield { type: 'text', text: '끝' } }
+    const app = buildApp({ configDir: path.join(tmp, 'config-prop-model'), feedbackDir: dir, agentRunner: fake })
+    expect((await app.inject({ method: 'POST', url: '/api/researches', payload: { path: repo } })).statusCode).toBe(200)
+    const made = await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: 'sample-research', text: '요약해 줘' } })
+    expect(made.statusCode, made.body).toBe(200)
+    const { id, model } = made.json().chat as { id: string; model: string }
+    const c = await connect(app, { appChat: id })
+    const args = { kind: '도구 · 기능 필요', type: '제안', what: '다른 대화를 읽는 도구가 없다', evidence: [{ kind: '도구 기록', text: 'curl이 막힘' }], importance: '중간', urgency: '이번 주' }
+    expect(textOf(await c.callTool({ name: 'feedback_report', arguments: args }))).toMatch(/is kept/)
+    expect(listReports(dir)[0]).toMatchObject({ chat: id, model, kind: '도구 · 기능 필요' })
     await app.close()
   })
 })

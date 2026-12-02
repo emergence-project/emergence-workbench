@@ -557,8 +557,8 @@
     },
     {
       "id": "agent-proposals",
-      "rule": "에이전트 제안: 앱의 에이전트가 일하다 본 버그 · 토큰 낭비 · 작업 환경 · 디자인 문제를 정해진 양식으로 보고하고(대화당 2건), 검수 대화가 모아 걸러(올림 5건까지) 사용자에게 올린다",
-      "where": "설정 › 기능 › 에이전트 제안 (플러그인 proposals), MCP feedback_report · feedback_reports · feedback_screen, docs/feedback/README.md 9절",
+      "rule": "에이전트 제안: 앱의 에이전트가 일하다 겪은 버그 · 토큰 낭비 · 작업 환경 · 디자인 문제와 필요했던 도구 · 기능을 정해진 양식으로 보고하고(대화당 2건, 중앙은 하루 5건), 검수 대화가 모아 걸러(올림 5건까지) 사용자에게 올린다. 보고한 쪽은 검수 결과를 읽는다(12/2)",
+      "where": "설정 › 기능 › 에이전트 제안 (플러그인 proposals), MCP feedback_report · feedback_report_results · feedback_reports · feedback_screen, docs/feedback/README.md 9절",
       "kind": "experiment",
       "since": "2026-12-02",
       "why": "사용자 피드백만으로는 에이전트가 일하며 겪는 앱 문제(버그 · 토큰 낭비 · 작업 환경)가 드러나지 않는다. 그렇다고 사용자 피드백과 같게 두면 slop이 사용자 차례를 늘린다 (12/2 사용자 결정)",
