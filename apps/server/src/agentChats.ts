@@ -555,7 +555,7 @@ export class AgentChats extends AgentChatsRun {
     return wireOf(c)
   }
 
-  /** 계정마다 사용량 묻기 (설정 › 계정 목록이 비었거나 오래된 한도를 채울 때, routes/claudeAccounts.ts) */
+  /** 계정마다 사용량 묻기 (설정 › 에이전트 › 에이전트 계정과 기기관리의 목록이 비었거나 오래된 한도를 채울 때, routes/claudeAccounts.ts) */
   usageReader(): AgentRunner['usage'] { return this.deps.runner.usage }
   /** 새 대화에서 고른 계정이 이 컴퓨터에 있나 */
   hasAccount(agent: string, id: string | undefined): boolean { return knownAccount(this.deps.accounts, agent, id) }
