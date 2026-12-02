@@ -1511,5 +1511,18 @@
   "제안 유형 거르기": "Filter proposal type",
   "제안 모두 보기": "Show all proposals",
   "보고 그림": "Report pictures",
-  "최근에 뺀 프로젝트": "Recently removed projects"
+  "최근에 뺀 프로젝트": "Recently removed projects",
+  "시작하기": "First steps",
+  "시작하기 건너뛰기": "Skip first steps",
+  "시작하기 단계": "First steps list",
+  "시작하기 단계 버튼": "First steps step button",
+  "Claude 로그인 단계": "Sign in to Claude step",
+  "폴더 고르기 단계": "Choose a folder step",
+  "질문 남기기 단계": "Leave a question step",
+  "시작하기 다시 보기": "See first steps again",
+  "시작하기 프로젝트 열기": "First steps open project",
+  "시작하기 홈으로": "First steps go to Home",
+  "시작하기 마치기": "Finish first steps",
+  "안내 카드": "Guide card",
+  "여기 표시": "Here outline"
 }

@@ -6,13 +6,14 @@ import type { AgentSettings, SyncSettings, Author, LatexTemplate, Person, Plugin
 import type { TexDefinitions } from './library.js'
 import type { Engine } from './latex.js'
 import type { ProjectColor, ProjectKind, ProjectState } from '@rw/core/contract/research'
+import { TutorialSaved } from '@rw/core/contract/tutorial'
 
 /**
  * 이 컴퓨터에만 있는 앱 설정 (~/.config/research-workspace/config.yaml).
  * 연구 저장소 경로는 기기마다 다르므로 git 저장소가 아니라 여기에 둔다.
  */
 /** load()가 읽어 AppConfig로 옮기는 키. latex는 예전 서식 하나(latexTemplates로 옮김). 이 밖의 키는 저장할 때 그대로 둔다 */
-export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins', 'openServer', 'workFolder', 'removedResearches', 'firstRun', 'multiDevice'])
+export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins', 'openServer', 'workFolder', 'removedResearches', 'firstRun', 'multiDevice', 'tutorial'])
 
 export interface AppConfig {
   engine: Engine
@@ -46,6 +47,8 @@ export interface AppConfig {
    * 없으면 그 전부터 쓰던 설치라 적지 않은 실험을 켜진 것으로 본다(@rw/core withInstallDefaults)
    */
   firstRun?: string
+  /** 시작하기의 진행 (12/2 공개 배포 준비 PR C, tutorial.ts): 마침 · 건너뜀, 고른 프로젝트 · 노트, ③을 시작한 때. 없으면 아직 시작하지 않음 */
+  tutorial?: TutorialSaved
   /**
    * 설정 › 고급 › 「여러 기기로 쓰기」 (12/2 공개 배포 준비): 사용자가 켜고 끈 값. 없으면 새 설치(firstRun)는 끔, 옛 설치는 켬.
    * 서버를 정해 두었거나 폰에서 보기가 켜져 있으면 이 값과 상관없이 켜져 있다 (multiDevice.ts)
@@ -150,6 +153,12 @@ export function withLanguage(ui: unknown, existing: boolean): unknown {
   if (!existing) return ui
   if (!ui || typeof ui !== 'object') return { language: 'ko' }
   return 'language' in ui ? ui : { ...ui, language: 'ko' }
+}
+
+/** config.yaml `tutorial:` 읽기: 모양이 맞지 않으면 없는 것으로 (손으로 고친 값 때문에 앱이 서지 않게) */
+export function tutorialOf(raw: unknown): { tutorial?: TutorialSaved } {
+  const r = TutorialSaved.safeParse(raw)
+  return r.success && Object.keys(r.data).length ? { tutorial: r.data } : {}
 }
 
 export const CONFIG_HEADER = '# research-workspace 앱 설정 — 이 컴퓨터에만 해당한다.\n'

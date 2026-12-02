@@ -25,6 +25,7 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/feedback/<키>       그 피드백 항목을 펼쳐 처리 기록 · 답까지 (키는 "날짜 시각 대상")
  *   #/feedback/proposals  에이전트 제안 갈래 (12/2, 알림 종의 줄이 연다). #/feedback/proposals/<보고 id>는 그 보고를 펼친다
  *   #/agent[/<대화>]       에이전트 대화 (모든 프로젝트, 10/21)
+ *   #/start               시작하기 (12/2 공개 배포 준비: 처음 켰을 때의 세 단계, 설정 › 앱 기본정보 「다시 보기」)
  *   #/turns               내 차례 (폰의 첫 화면, 10/31: 모든 프로젝트의 피드백 답 · 에이전트 질문 · 맡긴 일 결과 · 흐름 결정 · 수정 검토)
  *   #/review[?key=]       개념노트의 에이전트 고침 검토 (key = concept:<id>, 그 노트를 연 채). scope=<연구>는 그 프로젝트의 고침 검토 탭으로 간다
  *   #/papers              논문 라이브러리 첫 화면 (최근 더한 논문 · 점검 · 통계)
@@ -56,6 +57,8 @@ export type Route =
   /** 에이전트 대화 (10/21). id가 없으면 새 대화 */
   | { page: 'agent'; id?: string }
   | { page: 'turns' }
+  /** 시작하기 (12/2): ① Claude 로그인 ② 폴더 고르기 ③ 질문 남기기 */
+  | { page: 'start' }
   | { page: 'repos' }
   /** 폰의 프로젝트 탭 (10/31): 목록 · 프로젝트 안(주제 · 기록 · 맡긴 일) · 주제의 노트 */
   | { page: 'projects'; /** rid가 아닌 이름: 'rid' 있는 화면은 프로젝트 작업 화면으로 본다 (App.tsx) */ project?: string; view?: 'records' | 'tasks'; tid?: string }
@@ -158,6 +161,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'feedback' && parts[1] === 'proposals') return { page: 'feedback', proposals: true, ...(parts[2] && { report: parts[2] }) }
   if (parts[0] === 'feedback') return parts[1] ? { page: 'feedback', key: parts.slice(1).join('/') } : { page: 'feedback' }
   if (parts[0] === 'turns') return { page: 'turns' }
+  if (parts[0] === 'start') return { page: 'start' }
   if (parts[0] === 'repos') return { page: 'repos' }
   if (parts[0] === 'projects') {
     if (!parts[1]) return { page: 'projects' }
@@ -214,6 +218,7 @@ export function href(r: Route): string {
     case 'feedback': return r.proposals ? `#/feedback/proposals${r.report ? '/' + e(r.report) : ''}` : `#/feedback${r.key ? '/' + e(r.key) : ''}`
     case 'account': return `#/account${r.part ? `/${r.part}` : ''}`
     case 'turns': return '#/turns'
+    case 'start': return '#/start'
     case 'repos': return '#/repos'
     case 'projects': return `#/projects${r.project ? `/${e(r.project)}${r.tid ? `/t/${e(r.tid)}` : r.view ? `/${r.view}` : ''}` : ''}`
     case 'agent': return `#/agent${r.id ? `/${e(r.id)}` : ''}`

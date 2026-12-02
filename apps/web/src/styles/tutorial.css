@@ -1,0 +1,15 @@
+/*
+ * 시작하기 쪽 (#/start, Tutorial.tsx, 12/2). 단계 줄은 설정 › 계정 「시작 준비」와 같은 줄 카드(.set-rows · .setup-row, settings.css)를 쓴다.
+ * 지금 단계는 주황 점 · 마친 단계는 청록 점(상태 색은 점에만), 남은 단계는 글자를 옅게.
+ */
+.tut-page { max-width: 640px; }
+.tut-row .set-name { display: flex; align-items: baseline; gap: var(--sp-2); }
+.tut-n { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.tut-row.is-later .set-name, .tut-row.is-later .setup-desc { color: var(--text-3); }
+.tut-hint { display: block; margin-top: var(--sp-1); color: var(--text-3); font-size: var(--fs-xs); }
+.tut-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.tut-next .set-h3 { margin-top: 0; }
+.tut-next ul { margin: 0; padding-left: var(--sp-5); color: var(--text-2); font-size: var(--fs-sm); display: flex; flex-direction: column; gap: var(--sp-1); }
+.tut-foot { margin: 0; font-size: var(--fs-sm); }
+/* 설정 › 앱 기본정보의 「시작하기 · 다시 보기」 줄 */
+.tut-replay .btn { margin-left: auto; }
