@@ -411,7 +411,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
  * 읽기 · 실행은 토글이 켜져 있으면 묻지 않고, 편집은 맡기는 정도(편집 자동 수락)가, 삭제 · 외부는 늘 한 번씩 묻는다
  */
 function judgeCommand(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
-  return loopbackFirst(ctx, cmd, summary, (c) => readFully(ctx, c, summary, commandCore(ctx, c, summary)))
+  return unreadUserOnly(loopbackFirst(ctx, cmd, summary, (c) => readFully(ctx, c, summary, commandCore(ctx, c, summary))))
 }
 /** 방금 쓴 임시 파일을 치우는 rm 을 빼고 볼지 (chat-cleanup.ts): 읽기 전용 대화에서는 빼지 않는다. 빼면 줄이 「실행」이 되어 편집 · 삭제 막기를 지나간다 (12/1 검토) */
 const fresh = (ctx: PolicyCtx) => (ctx.write === 'read' ? {} : { exists })
@@ -476,7 +476,7 @@ const FROZEN_INSTALL = /^\s*pnpm\s+(install|i)(\s+--[\w-]+)*\s*$/
  * 읽기 전용 · 계획 승인 전은 부르기 전에 걸렀다. on = 읽기 · 실행을 묻지 않을지 (기본은 이 대화의 토글, 앱 고치기의 편집 자동 수락은 늘 켬)
  */
 function judgeAuto(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAutoValues, 'read' | 'run'> = autoNow(ctx)): Verdict {
-  return loopbackFirst(ctx, cmd, summary, (c) => readFully(ctx, c, summary, autoCore(ctx, c, summary, on)))
+  return unreadUserOnly(loopbackFirst(ctx, cmd, summary, (c) => readFully(ctx, c, summary, autoCore(ctx, c, summary, on))))
 }
 function autoCore(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAutoValues, 'read' | 'run'> = autoNow(ctx)): Verdict {
   const what = clip(cmd, 80)
@@ -529,6 +529,11 @@ function readFully(ctx: PolicyCtx, cmd: string, summary: string, v: Verdict): Ve
   const [ko, en] = unreadLabel(why)
   return { kind: 'ask', summary, key: `unread:${cmd}`, label: t(`읽지 못한 명령 · ${ko}`, `Unread command · ${en}`), does: 'run', once: true }
 }
+/**
+ * 읽지 못한 명령의 카드는 사용자만 답한다 (12/2 사용자 결정 C2): 「사용자만 답하는 카드」 장치(크리티컬 까닭)를 그대로 써서 중앙의 chat_answer가 409로 거절된다.
+ * 까닭 열쇠는 외부로 내보내기(못 읽은 긴 줄 · 너무 깊은 감싸기와 같이), 이름은 critical.ts UNREAD_WHY. 이 앱 서버를 부르는 줄로 이미 바뀐 카드는 그대로다
+ */
+const unreadUserOnly = (v: Verdict): Verdict => (v.kind === 'ask' && v.key.startsWith('unread:') && !v.critical ? { ...v, critical: 'outside' } : v)
 function unreadLabel(why: Exclude<Unread, { why: 'prog' }>): [string, string] {
   switch (why.why) {
     case 'var-prog': return ['변수로 정한 프로그램', 'program from a variable']

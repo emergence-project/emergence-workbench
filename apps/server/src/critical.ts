@@ -26,6 +26,8 @@ export type Critical = (typeof CRITICAL)[number]
 export interface CriticalWhy { key: Critical['key']; ko: string; en: string }
 /** 고위험 영역 PR의 app_merge 카드의 이름 (열쇠는 합치기) */
 export const RISK_MERGE_WHY: CriticalWhy = { key: 'merge', ko: '고위험 영역 PR 합치기', en: 'merging a pull request that touches a high-risk area' }
+/** 읽지 못한 명령의 카드 (12/2 C2, agentPolicy.ts unreadUserOnly): 까닭 칸은 외부로 내보내기 그대로이고 이름만 따로 적는다 */
+export const UNREAD_WHY: CriticalWhy = { key: 'outside', ko: '읽지 못한 명령', en: 'a command the app could not read' }
 
 const of = (key: Critical['key']) => CRITICAL.find((c) => c.key === key)!
 
@@ -53,7 +55,7 @@ export function commandCritical(cmd: string, depth = 0): Critical | undefined {
 }
 
 /** 허락 카드에서 크리티컬 판정이 보는 칸 (저장된 카드 · 판정이 막 만든 물음 둘 다) */
-export interface CardLike { tool: string; summary: string; does?: string | undefined; critical?: string | undefined }
+export interface CardLike { tool: string; summary: string; does?: string | undefined; once?: boolean | undefined; critical?: string | undefined }
 /**
  * 그 허락이 크리티컬하면 그 까닭 (CRITICAL 가운데 하나). 중앙의 chat_answer 거르기(agentKid criticalOf)와 판정(agentLoopback appCallAsk)이 같은 함수를 쓴다.
  * 연구 프로젝트에서 고치기는 노트 변경이라 크리티컬. 「외부」 카드는 판정이 적은 까닭(critical)을 따른다 (11/30 사용자 결정 「네트워크만 크리티컬」):
@@ -65,6 +67,8 @@ export function criticalCard(a: CardLike, rid: string): CriticalWhy | undefined 
   // 고위험 영역 PR의 app_merge 카드 (12/1, highRisk.ts riskAsk): 까닭 칸은 합치기 그대로이고(계약의 까닭 목록을 늘리지 않는다) 이름만 따로 적는다.
   // 다른 합치기 카드(git push origin main 등)의 이름은 그대로다
   if (a.tool === 'app_merge' && a.critical === 'merge') return RISK_MERGE_WHY
+  // 읽지 못한 명령 (12/2): 실행 카드 가운데 「늘」 없이 크리티컬인 것은 이것뿐이다 (다른 외부 카드는 does가 outside)
+  if (a.does === 'run' && a.once && a.critical === 'outside') return UNREAD_WHY
   if (a.critical && a.critical !== 'none') return CRITICAL.find((x) => x.key === a.critical)
   // none 이어도 아래의 비밀 · 크리티컬 낱말은 그대로 본다 (11/30 검토: 폴더 밖 경로를 붙였다고 덜 크리티컬해지지 않게)
   if (a.does === 'outside' && a.critical !== 'none') return of('outside')
