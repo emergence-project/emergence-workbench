@@ -111,7 +111,6 @@ export const DEFAULT_SCREENS = [
   ['feedback-building', '#/feedback', '완료 조건', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 15:00"]', '[data-ui="보고서를 고친 글"] .kcard-thread-line']],
   // 옛 양식 (완료 조건 · 범위가 없는 처리 기록): 표 아래 점선 상자
   ['feedback-legacy', '#/feedback', '옛 양식', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]']],
-  ['dark-feedback-building', '#/feedback', '완료 조건', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 15:00"]']],
   // 에이전트 대화 (10/21): 예제 실행기(agentSample.ts)가 계획 승인을 묻는 대화(계획 먼저)를 찍기 전에 만든다 (shots.mjs, {chat}). 오른쪽 사이드바 자리의 패널은 상단바 반짝이
   ['agent', '#/agent/{chat}', '계획 카드'],
   // 오른쪽 사이드바 세 칸 (11/30 「구조 통일」): 보통 대화의 작업 현황 (할 일 단계 · 답할 카드)
