@@ -497,6 +497,7 @@
           "apps/web/src/main.tsx",
           "apps/web/src/phone/PhoneTurns.tsx",
           "apps/web/src/phone/turns.ts",
+          "apps/web/src/plugins/proposals/Proposals.tsx",
           "apps/web/src/uiNames.ts",
           "packages/core/src/contract/agentChats.ts",
           "packages/core/src/index.ts",

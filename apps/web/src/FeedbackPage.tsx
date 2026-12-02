@@ -48,7 +48,8 @@ function useChatNow(): (e: FeedbackItem) => ChatNow | undefined {
   }, [list.data])
 }
 
-export function FeedbackPage({ focus }: { focus?: string } = {}) {
+/** proposals = 에이전트 제안 갈래로 연다 (#/feedback/proposals, 빈 글이 아니면 그 보고를 펼친다) */
+export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?: string } = {}) {
   const client = useQueryClient()
   // 피드백은 프로젝트 파일이 아니라 프로젝트 알림과 상관없다: 화면을 열 때와 피드백을 남기거나 고칠 때(FEEDBACK_EVENT) 다시 읽는다
   const all = useQuery({ queryKey: qk.feedbackAll, queryFn: () => api.feedbackAll(), refetchOnMount: 'always' })
@@ -64,7 +65,8 @@ export function FeedbackPage({ focus }: { focus?: string } = {}) {
   const [open, setOpen] = useState<string | null>(null)
   // 가운데 갈래 (12/2 시안): 사용자 피드백 | 에이전트 제안. 에이전트 제안(플러그인 proposals)이 꺼져 있으면 갈래 단추가 없다
   const proposalsOn = usePluginOn()('proposals')
-  const [branch, setBranch] = useState<'user' | 'agent'>('user')
+  const [branch, setBranch] = useState<'user' | 'agent'>(proposals !== undefined ? 'agent' : 'user')
+  useEffect(() => { if (proposals !== undefined) setBranch('agent') }, [proposals])
   const raised = raisedCount(useProposals(proposalsOn).data)
   const branches = proposalsOn
     ? <div className="segmented small fbp-branch" role="radiogroup" data-ui="피드백 갈래">
@@ -106,7 +108,7 @@ export function FeedbackPage({ focus }: { focus?: string } = {}) {
     { label: t('모두 보기', 'Show all'), divider: true, ui: '피드백 유형 모두 보기', disabled: hiddenTypes.size === 0, onClick: () => setHiddenTypes(new Set()) },
   ]
 
-  if (branch === 'agent' && proposalsOn) return <ProposalsPage branches={branches} />
+  if (branch === 'agent' && proposalsOn) return <ProposalsPage branches={branches} focus={proposals || undefined} />
   return (
     <Account.Provider value={user}><FeedbackFocus.Provider value={focus}>
     <main className="stage full" data-ui="피드백">

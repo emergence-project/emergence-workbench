@@ -20,7 +20,9 @@ code:
 - **비용과 실패:** 하루 3번까지, 도는 검수가 있으면 겹쳐 열지 않고, 대기 수로 여는 검수는 앞 검수 1시간 뒤부터, 검수가 오류로 끝나면 1시간 쉽니다. 다른 컴퓨터를 서버로 쓰면 이 컴퓨터는 저절로 열지 않습니다.
 - **끄기:** 설정 › 기능 › 에이전트 제안(실험). 끄면 도구 · 지시 한 줄 · 정기 검수가 빠지고, 쌓인 파일은 남습니다.
 - **파일:** 피드백 폴더의 `reports/` · `screening/` · `report-answers/` 날짜 파일에 덧붙이기만 합니다. 두 컴퓨터가 따로 써도 피드백 날짜 파일과 같은 항목 단위로 합쳐집니다. 형식은 `docs/feedback/README.md` 9절, 서버 없이 보기는 `pnpm agent:reports <피드백 폴더>`.
-- **아직:** 보고에 그림 · 시안을 붙여 보고서에 보이는 것은 다음 업데이트입니다(지금은 근거에 그림 경로만).
+- **그림 · 시안:** 앱 고치기 대화는 작업 폴더 `mockups/`의 그림 · 시안(`pnpm shots` 그림을 옮겨 둔 것도)을 보고에 붙이고, 보고서 「그림」 줄에 작은 그림으로 보입니다. 누르면 크게 봅니다.
+- **사용자가 청한 피드백:** 대화에서 「피드백으로 남겨」처럼 직접 말한 것은 제안이 아니라 그 대화의 피드백 카드로 올라오고, 사용자가 카드에서 올립니다(남긴 이 「대화」). 의견은 검수 대화에 바로 보내지 않고 쌓았다가 다음 검수가 모아 읽습니다.
+- **알림 종:** 「검수가 올린 에이전트 제안 n건」 줄을 누르면 피드백 화면의 에이전트 제안 갈래가 열립니다(`#/feedback/proposals`).
 ### 지킬 것
 - 받기 전의 보고를 사용자 피드백과 같은 목록 · 수에 넣지 않습니다.
 - 검수는 보고한 대화가 아닌 검수 대화만 하고, 받기 · 거절 · 복원은 사용자만 합니다(에이전트 도구로는 못 합니다).
@@ -37,7 +39,9 @@ code:
 - **Cost and failure:** at most three a day; never two at once; one opened by the waiting count only an hour after the previous; an hour's pause after one ends in an error. When another computer is the server, this one does not open it by itself.
 - **Turning it off:** Settings › Features › Agent proposals (experiment). Off removes the tools, the one brief line and the daily screening; the files stay.
 - **Files:** appended to dated files in `reports/`, `screening/` and `report-answers/` of the feedback folder, merged entry by entry between computers like the feedback day files. Format: `docs/feedback/README.md` §9; without the server, `pnpm agent:reports <feedback folder>`.
-- **Not yet:** attaching pictures or mockups to a report (for now only a picture path in the evidence).
+- **Pictures and mockups:** an app conversation attaches pictures or mockups from `mockups/` of its work folder (a `pnpm shots` picture copied there too); they show as thumbnails in the report's Pictures row and open larger.
+- **Feedback you ask for:** what you ask for in a conversation ("leave this as feedback") is not a proposal: it comes as a feedback card in that conversation and you file it (left by "Conversation"). Replies are not sent to the screening at once; the next screening reads them together.
+- **Bell:** the line "n agent proposals raised by the screening" opens the Agent proposals branch (`#/feedback/proposals`).
 ### Keep
 - Reports before acceptance never go into the user feedback list or counts.
 - Only the screening conversation judges, and only you accept, reject or restore (agent tools cannot).

@@ -44,6 +44,8 @@ export const ReportBody = z.object({
   proposal: line(600).optional(),
   files: z.array(line(300)).max(12).optional(),
   target: line(200).optional(),
+  /** 그림 · 시안: 보고한 대화의 작업 폴더 mockups/의 이름 (그림과 같은 이름의 .html은 한 시안). 앱이 피드백 그림 폴더로 옮겨 적는다 (12/2) */
+  pictures: z.array(line(200)).max(6).optional(),
   /** 보고한 대화 (앱이 채운다: 앱 안 대화 id, 앱 밖이면 MCP 연결마다 만든 이름) */
   chat: z.string().trim().min(1).max(80),
   /** 보고한 에이전트 (claude-code · codex …, MCP가 채운다) */
@@ -90,6 +92,8 @@ export const Report = z.object({
   /** 보고한 값 */
   importance: z.enum(REPORT_LEVELS), urgency: z.enum(REPORT_URGENCIES),
   impact: z.string().optional(), proposal: z.string().optional(), files: z.array(z.string()).optional(), target: z.string().optional(),
+  /** 옮겨 적은 그림 · 시안 경로 (feedback/ 기준, pictures/…) */
+  pictures: z.array(z.string()).optional(),
   state: z.enum(REPORT_STATES),
   /** 보류: 검수가 근거를 확인하지 못해 다음 검수로 미룸 (검수 칸은 대기) */
   held: z.boolean().optional(),

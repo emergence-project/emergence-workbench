@@ -20,6 +20,7 @@ export const REPORT_DESCRIPTION = [
   '2. You have evidence: steps that reproduce it, a measured value, a picture, or a tool record.',
   '3. The problem is in the app, not in the task you do.',
   'Do not report a new feature, a new screen or a new setting. Do not report an idea without evidence.',
+  'Do not use this tool for feedback that the user asks you to leave. For that, use feedback_add: it opens a card in the conversation and the user files it.',
   'Design problems include: a color, font size, weight or radius that is not a variable in apps/web/src/tokens.css; a value that exists for light but not for dark (or the reverse); a part, symbol, button name or term that does not match docs/design-system.md, or two that conflict (for example two symbols for one action); overlap or clipping. A line that scripts/ci/check-design.mjs reports is a tool record. A problem that the check does not find (for example text that overlaps in dark mode) is the most useful to report; give a picture from pnpm shots when you can.',
   'Type: 수정 when something is wrong and must be fixed, 제안 when it is an improvement that the user decides on, 질문 when you must ask what the user intends.',
   `Each conversation can send ${REPORTS_PER_CHAT} reports. After you send it, continue your work. Do not wait for an answer.`,
@@ -44,6 +45,7 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
       proposal: z.string().max(600).optional().describe('What to change, in one or two sentences'),
       files: z.array(z.string().max(300)).max(12).optional().describe('Related repository files'),
       target: z.string().max(200).optional().describe('Screen part, outermost first, joined by " › "'),
+      pictures: z.array(z.string().max(200)).max(6).optional().describe('Only in an app conversation: names of pictures or mockups in mockups/ of the work folder (a screenshot from pnpm shots copied there, or a mockup with its .html). The app attaches them to the report'),
     },
     annotations: deps.writeOnce,
   }, async (a) => {

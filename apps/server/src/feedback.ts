@@ -4,7 +4,7 @@ import path from 'node:path'
 import YAML from 'yaml'
 import { localDate, localTime, writeAtomic } from './fsutil.js'
 import { importedDayFiles } from './feedbackBundle.js'
-import { CENTRAL_LINE, dayBlocks, META_LABELS, reportLine } from './feedbackDay.js'
+import { CENTRAL_LINE, CHAT_LINE, dayBlocks, META_LABELS, reportLine } from './feedbackDay.js'
 import { t } from './i18n.js'
 import { readMockups, readReplies, readRevisions } from './feedbackMockups.js'
 import { appWithStateError, carrySpec, freshAppMarks, hasSpec, newVersionAt, readReportEdit, readSpec, specToWrite, type SpecIn } from './feedbackSpec.js'
@@ -71,7 +71,7 @@ export const unescapeFeedbackText = (text: string) => text.split('\n').map((l) =
  * by = central이면 중앙 대화가 남긴 항목 (서버의 중앙 대화 길만 준다. 요청 몸의 칸으로는 받지 않는다).
  * by = { report }면 사용자가 받은 에이전트 제안 (12/2, plugins/proposals/store.ts만 준다): 남긴 이는 에이전트
  */
-export function appendFeedback(dir: string, input: FeedbackInput, now = new Date(), by?: 'central' | { report: string }): FeedbackEntry & { n: number } {
+export function appendFeedback(dir: string, input: FeedbackInput, now = new Date(), by?: 'central' | 'chat' | { report: string }): FeedbackEntry & { n: number } {
   const entry: FeedbackEntry = {
     kind: input.kind,
     target: oneLine(input.target, 200) || '(부위 없음)',
@@ -84,7 +84,7 @@ export function appendFeedback(dir: string, input: FeedbackInput, now = new Date
     version: input.version ? oneLine(input.version, 40) : undefined,
     date: localDate(now),
     time: localTime(now),
-    ...(by === 'central' && { by }),
+    ...((by === 'central' || by === 'chat') && { by }),
     ...(typeof by === 'object' && { by: 'agent' as const, report: by.report }),
   }
   const file = path.join(dir, `${entry.date}.md`)
@@ -111,6 +111,7 @@ export function appendFeedback(dir: string, input: FeedbackInput, now = new Date
     entry.version && `- 앱 버전: ${entry.version}`,
     entry.picture && `- 그림: ${entry.picture}`,
     entry.by === 'central' && CENTRAL_LINE,
+    entry.by === 'chat' && CHAT_LINE,
     entry.by === 'agent' && entry.report && reportLine(entry.report),
   ].filter(Boolean)
   const block = [`## ${entry.time} · ${entry.kind} · ${entry.target}`, ...meta, '', escapeFeedbackText(entry.text), ''].join('\n')
@@ -136,7 +137,7 @@ export function parseFeedback(md: string, date: string): FeedbackEntry[] {
       else if (label === '그림') cur.picture = value
       else if (label === '창') cur.viewport = value
     }
-    if (b.central) cur.by = 'central'
+    if (b.central) cur.by = b.chat ? 'chat' : 'central'
     else if (b.report) { cur.by = 'agent'; cur.report = b.report }
     return cur
   })

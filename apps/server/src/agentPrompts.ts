@@ -115,7 +115,7 @@ function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; p
  * 에이전트 제안 (12/2 사용자 결정 「앱의 에이전트도 동작하다가 개선점을 언제든 제시」, plugins/proposals): 앱이 여는 대화가 일하다 본 앱 문제를
  * 근거와 함께 한 번 보고하고 하던 일을 잇게. 설정 › 기능에서 끄면 빠진다. 검수 대화에는 넣지 않는다
  */
-export const PROPOSAL_BRIEF = 'When you meet a bug, token waste, a work-environment problem or a design problem in the app itself and you have evidence, send one feedback_report and continue your work. Do not report new feature ideas.'
+export const PROPOSAL_BRIEF = 'When you meet a bug, token waste, a work-environment problem or a design problem in the app itself and you have evidence, send one feedback_report and continue your work. Do not report new feature ideas. When the user asks you to leave feedback, use feedback_add (a card the user files) instead.'
 const proposalsOn = () => installedPlugins().some((p) => p.manifest.id === 'proposals')
 
 /** 격리 설정은 넣었지만 이 컴퓨터가 격리를 띄우지 못하는 대화에 알리는 한 줄 (12/1): 루프백 curl 은 판정이 돌리기 전에 거절한다(agentLoopback) */

@@ -12,6 +12,7 @@ import {
 import type { Report, ReportAnswerBody, ReportBody, ScreenItem } from '@rw/core/contract/proposals'
 import { writeAtomic } from '../../fsutil.js'
 import { appendFeedback } from '../../feedback.js'
+import { copyMockups } from '../../feedbackMockups.js'
 import { t } from '../../i18n.js'
 import { WorkbenchError } from '../../workbench.js'
 
@@ -41,13 +42,15 @@ function append(dir: string, date: string, block: string): void {
   writeAtomic(file, `${before.trim() ? `${before.replace(/\n*$/, '\n')}\n` : ''}${block.replace(/\n*$/, '\n')}`)
 }
 
-/** 보고 하나 (feedback_report). 한 대화 2건까지 */
-export function addReport(fbDir: string, b: ReportBody, now = new Date()): { id: string; left: number } {
+/** 보고 하나 (feedback_report). 한 대화 2건까지. worktree = 보고한 대화의 작업 폴더 (그림 · 시안을 mockups/에서 옮긴다) */
+export function addReport(fbDir: string, b: ReportBody, now = new Date(), worktree?: string): { id: string; left: number } {
   const sent = reportsOf(listReports(fbDir), b.chat)
   if (sent >= REPORTS_PER_CHAT) throw new WorkbenchError(409, t(`이 대화는 보고를 이미 ${REPORTS_PER_CHAT}건 보냈습니다. 더 보내지 말고 하던 일을 계속하세요`, `This conversation already sent ${REPORTS_PER_CHAT} reports. Do not send more; carry on with your work`))
+  if (b.pictures?.length && !worktree) throw new WorkbenchError(409, t('작업 폴더가 없는 대화라 그림 · 시안을 붙일 수 없습니다. 앱 고치기 대화에서 보내거나 근거에 그림 경로만 적으세요', 'This conversation has no work folder to take pictures from. Send it from an app conversation, or give only the picture path in the evidence'))
+  const pictures = b.pictures?.length ? copyMockups(worktree!, fbDir, b.pictures, now) : undefined
   const when = stampOf(now)
   const id = reportIdOf(when, nonce())
-  append(path.join(fbDir, REPORT_DIR), when.date, reportBlock(id, when, b))
+  append(path.join(fbDir, REPORT_DIR), when.date, reportBlock(id, when, { ...b, ...(pictures && { pictures }) }))
   return { id, left: REPORTS_PER_CHAT - sent - 1 }
 }
 

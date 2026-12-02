@@ -47,7 +47,8 @@ export const AskAnswerBody = z.object({ ask: z.string().min(1), answer: z.enum(A
  * POST /agent-central/feedback/add (중앙의 feedback_add): 피드백 파일에 쓰지 않고 중앙 대화에 카드를 연다. card = 카드 id, chat = 중앙 대화 id
  * POST /agent-chats/:id/feedback-card (화면만): 사용자가 카드에 답한다. file = 올리기(edit가 있으면 고친 글 그대로), drop = 올리지 않기
  */
-export const FeedbackCardAskBody = z.object({ kind: FeedbackCardText.shape.kind, target: z.string(), text: z.string() })
+/** chat = 카드를 열 대화 (중앙이 아닌 앱 안 대화, 12/2). 없으면 중앙 대화 */
+export const FeedbackCardAskBody = z.object({ kind: FeedbackCardText.shape.kind, target: z.string(), text: z.string(), chat: z.string().optional() })
 export const FeedbackCardAsked = z.object({ card: z.string(), chat: z.string() }).strict()
 export const FeedbackCardAnswerBody = z.object({
   card: z.string().min(1),

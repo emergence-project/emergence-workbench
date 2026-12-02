@@ -88,6 +88,7 @@ export function reportBlock(id: string, when: { date: string; time: string }, b:
     b.proposal && `- 제안: ${oneLine(b.proposal)}`,
     b.files?.length && `- 관련 파일: ${b.files.map((f) => oneLine(f, 300)).join(' · ')}`,
     b.target && `- 부위: ${oneLine(b.target, 200)}`,
+    b.pictures?.length && `- 그림: ${b.pictures.map((x) => oneLine(x, 300)).join(' · ')}`,
     `- 대화: ${oneLine(b.chat, 80)}`,
     b.by && `- 보낸 이: ${oneLine(b.by, 40)}`,
     '- 근거:',
@@ -142,11 +143,12 @@ export function replayReports(reports: Entry[], screens: Entry[], answers: Entry
     const what = r.fields.get('무엇')
     if (!kind || !importance || !urgency || !what) continue
     const files = r.fields.get('관련 파일')?.split(' · ').map((s) => s.trim()).filter(Boolean)
+    const pictures = r.fields.get('그림')?.split(' · ').map((s) => s.trim()).filter((s) => /^pictures\//.test(s))
     const rep: Report = {
       id: r.id, at: at(r), chat: r.fields.get('대화') ?? '', ...(r.fields.get('보낸 이') && { by: r.fields.get('보낸 이') }),
       kind, type, what, evidence: r.evidence, importance, urgency,
       ...(r.fields.get('영향') && { impact: r.fields.get('영향') }), ...(r.fields.get('제안') && { proposal: r.fields.get('제안') }),
-      ...(files?.length && { files }), ...(r.fields.get('부위') && { target: r.fields.get('부위') }),
+      ...(files?.length && { files }), ...(r.fields.get('부위') && { target: r.fields.get('부위') }), ...(pictures?.length && { pictures }),
       state: '대기',
     }
     type Ev = { kind: 's'; e: Entry } | { kind: 'a'; e: Entry }

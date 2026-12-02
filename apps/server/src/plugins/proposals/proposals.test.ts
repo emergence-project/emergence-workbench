@@ -36,6 +36,19 @@ describe('보고 쓰기', () => {
     expect(listAllFeedback(dir)).toEqual([])
   })
 
+  it('그림 · 시안은 작업 폴더 mockups/에서 피드백 그림 폴더로 옮겨 붙는다 (작업 폴더가 없으면 거절)', () => {
+    const dir = fresh()
+    const work = fresh()
+    fs.mkdirSync(path.join(work, 'mockups'))
+    fs.writeFileSync(path.join(work, 'mockups', 'table-cut.png'), 'png')
+    fs.writeFileSync(path.join(work, 'mockups', 'table-cut.html'), '<p>x</p>')
+    expect(() => addReport(dir, body({ pictures: ['table-cut'] }), at(10))).toThrow(/작업 폴더/)
+    addReport(dir, body({ chat: 'c-pic', pictures: ['table-cut'] }), at(10, 5), work)
+    const [r] = listReports(dir)
+    expect(r!.pictures).toHaveLength(2)
+    for (const p of r!.pictures!) { expect(p).toMatch(/^pictures\/.*table-cut\.(png|html)$/); expect(fs.existsSync(path.join(dir, p))).toBe(true) }
+  })
+
   it('한 대화는 2건까지', () => {
     const dir = fresh()
     addReport(dir, body(), at(10))

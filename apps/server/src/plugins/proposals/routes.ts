@@ -68,7 +68,7 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
 
   app.post('/api/proposals/reports', replies(C.ReportSaved), async (req): Promise<C.ReportSaved> => {
     const b = parseBody(C.ReportBody, req.body)
-    const r = addReport(dir(), b)
+    const r = addReport(dir(), b, new Date(), ctx.appWorkDir?.(b.chat))
     saved()
     return r
   })

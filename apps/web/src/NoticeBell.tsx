@@ -207,7 +207,7 @@ export function NoticeBell() {
   // 검수가 올린 에이전트 제안 (12/2): 올린 것이 있을 때만 한 줄. 사용자가 받거나 거절할 것이라 답할 것
   const proposalsOn = usePluginOn()('proposals')
   const raised = raisedCount(useProposals(proposalsOn).data)
-  const counts = useMemo(() => raised > 0 ? [...counts0, { kind: 'feedback' as const, need: true, place: APP_RID, n: raised, text: t(`검수가 올린 에이전트 제안 ${raised}건`, `${raised} agent proposal(s) raised by the screening`), open: () => go({ page: 'feedback' }) }] : counts0, [counts0, raised])
+  const counts = useMemo(() => raised > 0 ? [...counts0, { kind: 'feedback' as const, need: true, place: APP_RID, n: raised, text: t(`검수가 올린 에이전트 제안 ${raised}건`, `${raised} agent proposal(s) raised by the screening`), open: () => go({ page: 'feedback', proposals: true }) }] : counts0, [counts0, raised])
   const pending = usePendingRestart()
   const update = useMemo(() => pending && { ...pending, at: readyAt(pending.head) }, [pending?.head, pending?.prs.join(), pending?.waiting, pending?.until, pending?.busy]) // eslint-disable-line react-hooks/exhaustive-deps
   const stuckNow = useStuckUpdate()
