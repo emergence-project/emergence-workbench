@@ -3,6 +3,7 @@ import { githubRepos, newProject, pickFolder, req, type GitHubRepoItem, type Git
 import { Dialog, PreamblePicker, type Inspection, type LibraryPreamble } from './dialogs'
 import { relativeTime } from './format'
 import { ProjectProfileFields } from './ProjectProfileFields'
+import { RecentlyRemoved } from './projectRemove'
 import type { ProjectKind, ResearchListItem } from './api'
 import { locale, pickFolderLabel, t } from './i18n'
 import { go } from './router'
@@ -260,6 +261,8 @@ export function RegisterDialog({ sandbox, all, onClose, onRegistered }: { sandbo
         </>}
       </>}
       {error && <p className="error-text">{error}</p>}
+      {/* 등록 길을 고르는 첫 화면 맨 아래: 다시 등록하기 전에 뺀 것을 설정째 되돌릴 수 있게 (12/2) */}
+      {!ins && <RecentlyRemoved onRestored={onRegistered} />}
     </Dialog>
   )
 }

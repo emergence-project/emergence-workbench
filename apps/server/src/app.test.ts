@@ -135,6 +135,60 @@ describe('연구 등록', () => {
     expect((await one.inject({ method: 'POST', url: '/api/researches/b/restore' })).statusCode).toBe(404)
     await one.close()
   })
+
+  it('뺀 줄은 설정에 남아 앱을 다시 켠 뒤에도 되돌린다', async () => {
+    const dir = path.join(tmp, 'config-restore-reopen')
+    fs.mkdirSync(dir)
+    const b = makeRepo('reopen-b')
+    fs.writeFileSync(path.join(dir, 'config.yaml'), `researches:\n  - id: a\n    path: ${repo}\n  - id: b\n    path: ${b}\n    kind: work\n    fields: [물리]\n    color: violet\n  - id: c\n    path: ${repo}\n`)
+    const one = buildApp({ configDir: dir })
+    expect((await one.inject({ method: 'GET', url: '/api/research-removed' })).json()).toEqual({ removed: [] })
+    expect((await one.inject({ method: 'DELETE', url: '/api/researches/b' })).statusCode).toBe(200)
+    await one.close()
+    const two = buildApp({ configDir: dir }) // 다시 켠 앱
+    const removed = (await two.inject({ method: 'GET', url: '/api/research-removed' })).json().removed
+    expect(removed).toMatchObject([{ id: 'b', path: b, missing: false }])
+    const back = await two.inject({ method: 'POST', url: '/api/researches/b/restore' })
+    expect(back.statusCode).toBe(200)
+    expect(back.json()).toMatchObject({ id: 'b', kind: 'work', fields: ['물리'], color: 'violet' })
+    expect((await two.inject({ method: 'GET', url: '/api/researches' })).json().researches.map((r: { id: string }) => r.id)).toEqual(['a', 'b', 'c'])
+    expect((await two.inject({ method: 'GET', url: '/api/research-removed' })).json()).toEqual({ removed: [] })
+    expect(fs.readFileSync(path.join(dir, 'config.yaml'), 'utf8')).not.toContain('removedResearches')
+    await two.close()
+  })
+
+  it('뺀 줄은 최근 10개만 남고, 같은 폴더를 다시 등록하면 지워진다', async () => {
+    const dir = path.join(tmp, 'config-restore-keep')
+    fs.mkdirSync(dir)
+    const repos = Array.from({ length: 12 }, (_, i) => makeRepo(`keep-${i}`))
+    fs.writeFileSync(path.join(dir, 'config.yaml'), `researches:\n${repos.map((p, i) => `  - id: p${i}\n    path: ${p}\n`).join('')}`)
+    const one = buildApp({ configDir: dir })
+    for (let i = 0; i < 12; i++) expect((await one.inject({ method: 'DELETE', url: `/api/researches/p${i}` })).statusCode).toBe(200)
+    const removed = (await one.inject({ method: 'GET', url: '/api/research-removed' })).json().removed.map((r: { id: string }) => r.id)
+    expect(removed).toEqual(['p11', 'p10', 'p9', 'p8', 'p7', 'p6', 'p5', 'p4', 'p3', 'p2']) // 새것부터, 오래된 둘은 버림
+    expect((await one.inject({ method: 'POST', url: '/api/researches/p0/restore' })).statusCode).toBe(404)
+    const again = await one.inject({ method: 'POST', url: '/api/researches', payload: { path: fs.realpathSync(repos[11]!) } })
+    expect(again.statusCode).toBe(200)
+    expect((await one.inject({ method: 'GET', url: '/api/research-removed' })).json().removed.map((r: { id: string }) => r.id)).not.toContain('p11')
+    await one.close()
+  })
+
+  it('폴더가 사라졌으면 되돌리지 않고 까닭을 알리며, 줄은 남긴다', async () => {
+    const dir = path.join(tmp, 'config-restore-gone')
+    fs.mkdirSync(dir)
+    const gone = makeRepo('gone-b')
+    fs.writeFileSync(path.join(dir, 'config.yaml'), `researches:\n  - id: a\n    path: ${repo}\n  - id: g\n    path: ${gone}\n`)
+    const one = buildApp({ configDir: dir })
+    expect((await one.inject({ method: 'DELETE', url: '/api/researches/g' })).statusCode).toBe(200)
+    fs.rmSync(gone, { recursive: true, force: true })
+    expect((await one.inject({ method: 'GET', url: '/api/research-removed' })).json().removed).toMatchObject([{ id: 'g', missing: true }])
+    const res = await one.inject({ method: 'POST', url: '/api/researches/g/restore' })
+    expect(res.statusCode).toBe(409)
+    expect(res.json().error).toMatch(/폴더를 찾을 수 없어|folder is missing/)
+    expect((await one.inject({ method: 'GET', url: '/api/researches' })).json().researches.map((r: { id: string }) => r.id)).toEqual(['a'])
+    expect((await one.inject({ method: 'GET', url: '/api/research-removed' })).json().removed).toHaveLength(1)
+    await one.close()
+  })
 })
 
 describe('노트 저장', () => {

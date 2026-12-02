@@ -1,9 +1,11 @@
 // 프로젝트를 목록에서 제거 (11/9 친구 피드백 17:13 "프로젝트 삭제"):
 // 프로젝트 정보 아래 칸에서 바로 제거한다(12/2 확인 창을 뺌). 폴더 · GitHub 저장소는 그대로 두고,
-// 알림의 「되돌리기」가 설정(성격 · 분야 · 색 · 순서)째 되돌린다.
-import { useEffect, useRef } from 'react'
-import { api } from './api'
+// 알림의 「되돌리기」가 설정(성격 · 분야 · 색 · 순서)째 되돌린다. 뺀 줄은 이 컴퓨터의 설정에 최근 10개까지 남아(12/2),
+// 알림이 사라지거나 앱을 다시 켠 뒤에도 등록 창 아래 「최근에 목록에서 뺀 프로젝트」에서 되돌린다.
+import { useEffect, useRef, useState } from 'react'
+import { api, type RemovedProject } from './api'
 import { flash } from './flash'
+import { relativeTime } from './format'
 import { go, type Route } from './router'
 import { t } from './i18n'
 
@@ -50,5 +52,43 @@ export function ProjectRemoveSection({ id, title }: Removed) {
         <button className="btn danger" data-ui="목록에서 제거 버튼" onClick={() => removeProject({ id, title })}>{t('목록에서 제거', 'Remove from list')}</button>
       </div>
     </section>
+  )
+}
+
+/**
+ * 등록 창 아래 「최근에 목록에서 뺀 프로젝트」 (12/2 사용자: 되돌리기를 앱을 다시 켠 뒤에도).
+ * 뺀 것이 없으면 아무것도 그리지 않는다. 되돌리면 등록한 것처럼 그 프로젝트를 연다(onRestored)
+ */
+export function RecentlyRemoved({ onRestored }: { onRestored(id: string): void }) {
+  const [list, setList] = useState<RemovedProject[]>([])
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => { api.removedProjects().then((r) => setList(r.removed), () => undefined) }, [])
+  if (!list.length) return null
+  const restore = (r: RemovedProject) => {
+    setBusy(r.id); setError(null)
+    api.restoreProject(r.id).then((item) => {
+      flash(t(`「${r.title}」을(를) 되돌렸습니다`, `Restored "${r.title}"`))
+      onRestored(item.id)
+    }, (e: Error) => setError(e.message)).finally(() => setBusy(null))
+  }
+  return (
+    <div className="reg-removed" data-ui="최근에 뺀 프로젝트">
+      <span className="muted">{t('최근에 목록에서 뺀 프로젝트', 'Recently removed from the list')}</span>
+      <ul className="repo-list">
+        {list.map((r) => (
+          <li key={r.id} className="repo-row reg-removed-row" data-ui-item={r.id}>
+            <span className="repo-main">
+              <span className="repo-name">{r.title}</span>
+              {r.missing && <span className="soon">{t('폴더 없음', 'Folder missing')}</span>}
+              <span className="repo-when">{relativeTime(Date.parse(r.removedAt))}</span>
+            </span>
+            <span className="repo-desc mono">{r.path}</span>
+            <button type="button" className="btn sm" data-ui="되돌리기 버튼" disabled={busy !== null} onClick={() => restore(r)}>{t('되돌리기', 'Undo')}</button>
+          </li>
+        ))}
+      </ul>
+      {error && <p className="error-text">{error}</p>}
+    </div>
   )
 }

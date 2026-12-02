@@ -86,6 +86,10 @@ export const Engine = z.enum(['xelatex', 'lualatex', 'pdflatex'])
 /** GET /researches */
 /** admin: 피드백을 직접 받는 관리자 앱(중계 서버로 보내지 않는 앱, 11/13 "관리자가 아니면 비활성화") */
 export const ResearchList = z.object({ engine: Engine, sandbox: z.boolean(), admin: z.boolean(), researches: z.array(ResearchListItem) }).strict()
+/** 최근에 목록에서 뺀 프로젝트 한 줄 (12/2, 이 컴퓨터의 설정에 최근 것만). missing: 폴더나 workbench/를 찾을 수 없음 */
+export const RemovedProject = z.object({ id: z.string(), path: z.string(), title: z.string(), removedAt: z.string(), missing: z.boolean() }).strict()
+/** GET /researches/removed: 새것부터 */
+export const RemovedProjects = z.object({ removed: z.array(RemovedProject) }).strict()
 /** PUT /researches/order */
 export const ResearchOrder = z.object({ researches: z.array(ResearchListItem) }).strict()
 /** 프로젝트마다 확인할 것의 수: counts = notes(확인이 필요한 노트) + tasks(판단할 맡긴 일) + edits(에이전트 고침 검토 · 고치기 요청) */
@@ -406,6 +410,8 @@ export type ProjectColor = (typeof PROJECT_COLORS)[number]
 export type ResearchListItem = z.infer<typeof ResearchListItem>
 export type ResearchList = z.infer<typeof ResearchList>
 export type ResearchOrder = z.infer<typeof ResearchOrder>
+export type RemovedProject = z.infer<typeof RemovedProject>
+export type RemovedProjects = z.infer<typeof RemovedProjects>
 export type ProjectIssues = z.infer<typeof ProjectIssues>
 export type Statement = z.infer<typeof Statement>
 export type NoteKind = (typeof NOTE_KINDS)[number]

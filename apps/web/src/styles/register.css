@@ -28,3 +28,9 @@
 .reg-pathrow { display: flex; gap: var(--sp-2); align-items: center; }
 .reg-pathrow input { flex: 1; min-width: 0; }
 .reg-pathrow .btn { flex: none; white-space: nowrap; }
+
+/* 등록 창 아래 「최근에 목록에서 뺀 프로젝트」 (projectRemove.tsx RecentlyRemoved, 12/2) */
+.reg-removed { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); }
+.reg-removed .repo-list { margin: 0; padding: 0; list-style: none; max-height: 180px; }
+.reg-removed-row .btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.reg-removed-row:hover { background: none; }
