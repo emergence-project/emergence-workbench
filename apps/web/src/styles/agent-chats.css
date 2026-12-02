@@ -192,6 +192,17 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-pop-what { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .ac-pop-what .muted { font-size: var(--fs-xs); white-space: normal; }
 .ac-key { margin-left: auto; font-size: var(--fs-xs); }
+/* ＋ 메뉴 (12/2): 아이콘 · 이름 · 있으면 단축키 한 줄씩 */
+.ac-pop-menu button.ac-add-item { align-items: center; padding-right: var(--sp-3); }
+.ac-add-ico { flex: none; display: inline-flex; color: var(--text-2); }
+.ac-add-ico svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ac-add-item:disabled .ac-add-ico { color: var(--text-3); }
+.ac-add-name { white-space: nowrap; }
+/* 그림 끌어 놓기 (12/2, chatDrop.ts): 대화 칸에 그림을 끌고 들어오면 입력란 전체가 놓을 곳으로 보인다 */
+.ac-composer.drop { border-color: var(--primary); }
+.ac-drop-hint { position: absolute; inset: 0; z-index: var(--z-menu); display: flex; align-items: center; justify-content: center; gap: var(--sp-2); border: 2px dashed var(--primary); border-radius: var(--r-lg); background: color-mix(in srgb, var(--primary) 8%, var(--bg)); color: var(--text); font-size: var(--fs-sm); pointer-events: none; }
+.ac-drop-ico { display: inline-flex; color: var(--primary); }
+.ac-drop-ico svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .ac-send { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r-pill); background: var(--primary); color: var(--on-primary); cursor: pointer; }
 .ac-send:disabled { background: var(--bg-sunken); color: var(--text-3); cursor: default; }
 .ac-send svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }

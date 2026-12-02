@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { visibleBox, type Box } from './tipPlace'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type AttachKind, type ChatEffort, type ChatMessageBody, type ChatMode, type ChatModel, type ChatSettings, type ImageIn } from './api'
@@ -19,6 +19,7 @@ import type { ComposerRoom } from './CentralRoom'
 import { AgentLogo } from './agentLogos'
 import { AccountChoices, AgentChoices, agentOf, agentSwitch, effortsOf, familyName, familyOf, fitEffort, isClaude, modelFamilies, modelName, pickFamily, useComposerAccount, useModels } from './AgentPick'
 import { draftMap } from './unsent'
+import { imageType, useFileDrop } from './chatDrop'
 
 /**
  * 에이전트 입력란 (AgentChats.tsx의 대화 · 새 대화 · 패널이 함께 쓴다): / 명령 · @ 붙이기 · 그림,
@@ -125,10 +126,6 @@ export function menuAt(text: string, caret: number): Menu | null {
 }
 
 const MAX_IMAGE = 5 * 1024 * 1024
-// Finder에서 끌어 온 파일은 종류(type)가 비어 올 때가 있어 확장자로도 본다
-const EXT_TYPE: Record<string, ImageIn['type']> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }
-const imageType = (f: { type: string; name: string }): ImageIn['type'] | undefined =>
-  /^image\/(png|jpeg|gif|webp)$/.test(f.type) ? f.type as ImageIn['type'] : f.type ? undefined : EXT_TYPE[f.name.split('.').pop()?.toLowerCase() ?? '']
 function readImage(f: File): Promise<ImageIn & { name: string }> {
   return new Promise((resolve, reject) => {
     const r = new FileReader()
@@ -247,6 +244,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const [picking, setPicking] = useState(false)
   // 고른 부위와 보낼 곳 메뉴 (11/30 시안 2절 안 A): 첫 줄은 「열린 대화에 붙이기」
   const [sendAt, setSendAt] = useState<Picked | null>(null)
+  const root = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
   const file = useRef<HTMLInputElement>(null)
   useInbox(rid, (got) => {
@@ -343,13 +341,11 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     const files = [...e.clipboardData.files]
     if (files.some((f) => f.type.startsWith('image/'))) { e.preventDefault(); void addImages(files) }
   }
-  const onDrop = (e: DragEvent) => {
-    const files = [...e.dataTransfer.files]
-    if (!files.length) return
-    e.preventDefault()
+  // 끌어 놓기 (12/2): 입력란이 든 대화 칸 어디에 놓아도 붙이기 · 붙여넣기와 같은 길(addImages)로 (chatDrop.ts)
+  const dropping = useFileDrop(root, (files) => {
     // 그림이 아닌 파일은 조용히 사라지지 않게 알린다
     void addImages(files).then((ok) => { if (!ok) setFail(research ? t('그림만 끌어 놓을 수 있습니다. 노트 · 파일은 @로 붙이세요', 'Only images can be dropped. Attach notes and files with @') : t('그림만 끌어 놓을 수 있습니다', 'Only images can be dropped')) })
-  }
+  })
 
   const all = [...(auto && !autoOff ? [auto] : []), ...attach]
   const submit = async (value = text) => {
@@ -413,7 +409,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     </span>
   )
   return (
-    <div className="ac-composer" data-ui="에이전트 입력란" onKeyDown={(e) => { if (e.target !== box.current) sendKey.onKeyDown(e) }} onDrop={onDrop} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}>
+    <div ref={root} className={`ac-composer${dropping ? ' drop' : ''}`} data-ui="에이전트 입력란" onKeyDown={(e) => { if (e.target !== box.current) sendKey.onKeyDown(e) }}>
+      {dropping && <div className="ac-drop-hint" data-ui="그림 놓을 곳" aria-hidden><span className="ac-drop-ico">{Icon.image}</span>{t('놓으면 그림을 붙입니다', 'Drop to attach images')}</div>}
       {(all.length > 0 || images.length > 0) && (
         <div className="ac-chips" ref={chips}>
           {auto && !autoOff && chip('auto', ATTACH_NAME[auto.kind], auto.label, auto.ref, undefined, () => setAutoOff(true))}
@@ -454,21 +451,26 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         else window.dispatchEvent(new CustomEvent<PickToFeedback>(PICK_TO_FEEDBACK, { detail: { path: p.path, snippet: p.snippet, x: p.x, y: p.y, route: location.hash || '#/' } }))
       }} />}
       <div className="ac-compose-row">
-        <PopButton ui="붙이기 버튼" tip={t('붙이기 · 명령 · 그림', 'Attach · commands · images')} label={<span className="ac-pop-ico">{Icon.plus}</span>}>
-          {(close) => <>
-            <button role="menuitem" onClick={() => { close(); startToken('@') }}>{t('노트 · 주제 · 파일 · 커넥터 붙이기', 'Attach a note, topic, file or connector')}<span className="muted mono ac-key">@</span></button>
-            <button role="menuitem" onClick={() => { close(); startToken('/') }}>{t('명령 · 스킬', 'Commands and skills')}<span className="muted mono ac-key">/</span></button>
-            <button role="menuitem" onClick={() => { close(); file.current?.click() }}>{t('그림 고르기', 'Choose images')}<span className="muted ac-key">{t('붙여넣기도', 'or paste')}</span></button>
-            <button role="menuitem" onClick={() => { close(); setPicking(true) }}>{t('화면 고르기', 'Pick on screen')}<span className="muted ac-key">{t('그림도', 'with image')}</span></button>
-            <button role="menuitem" onClick={() => { close(); addAttach({ kind: 'screen', ref: (location.hash || '#/').slice(0, 400), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }) }}>{t('지금 화면 붙이기', 'Attach current screen')}</button>
-            {(() => {
-              // 마지막으로 고른 글 (노트 · 보고서와 그 밖의 모든 화면, 선택이 풀리거나 그 화면이 닫혀도 남는다, RecordContext). 없으면 흐리게
-              const sel = lastRecordSelection()
-              const where = sel && `${!sel.rid || sel.rid === rid ? '' : `${sel.rid}:`}${sel.target}${sel.line ? `:${sel.line}` : ''}`
-              return <button role="menuitem" disabled={!sel} data-tip={sel ? undefined : t('화면에서 글을 고르면 붙일 수 있습니다', 'Select some text on a screen first')}
-                onClick={() => { close(); if (sel) addAttach({ kind: 'selection', ref: where!.slice(0, 400), label: sel.quote.replace(/\s+/g, ' ').slice(0, 40), text: sel.quote.slice(0, 4000) }) }}>{t('고른 글 붙이기', 'Attach selected text')}</button>
-            })()}
-          </>}
+        {/* ＋ 메뉴 (12/2 사용자 「Claude 데스크톱처럼 단순하게」): 아이콘 · 「…추가」 이름 · 있는 단축키만. 화면 고르기는 바로 옆 핀 단추 하나로 */}
+        <PopButton ui="붙이기 버튼" tip={t('추가 — 그림 · 노트 · 명령', 'Add images, notes, commands')} label={<span className="ac-pop-ico">{Icon.plus}</span>}>
+          {(close) => {
+            // 마지막으로 고른 글 (노트 · 보고서와 그 밖의 모든 화면, 선택이 풀리거나 그 화면이 닫혀도 남는다, RecordContext). 없으면 흐리게
+            const sel = lastRecordSelection()
+            const where = sel && `${!sel.rid || sel.rid === rid ? '' : `${sel.rid}:`}${sel.target}${sel.line ? `:${sel.line}` : ''}`
+            const item = (ico: ReactNode, name: string, run: () => void, key?: string, off?: string) => (
+              <button role="menuitem" className="ac-add-item" disabled={!!off} data-tip={off} onClick={() => { close(); run() }}>
+                <span className="ac-add-ico" aria-hidden>{ico}</span><span className="ac-add-name">{name}</span>{key && <span className="muted mono ac-key">{key}</span>}
+              </button>
+            )
+            return <>
+              {item(Icon.image, t('그림 추가', 'Add images'), () => file.current?.click())}
+              {item(Icon.pdf, research ? t('노트 · 파일 추가', 'Add notes or files') : t('커넥터 추가', 'Add a connector'), () => startToken('@'), '@')}
+              {item(Icon.command, t('명령 고르기', 'Pick a command'), () => startToken('/'), '/')}
+              {item(Icon.screen, t('지금 화면 추가', 'Add current screen'), () => addAttach({ kind: 'screen', ref: (location.hash || '#/').slice(0, 400), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }))}
+              {item(Icon.quote, t('고른 글 추가', 'Add selected text'), () => { if (sel) addAttach({ kind: 'selection', ref: where!.slice(0, 400), label: sel.quote.replace(/\s+/g, ' ').slice(0, 40), text: sel.quote.slice(0, 4000) }) },
+                undefined, sel ? undefined : t('화면에서 글을 고르면 추가할 수 있습니다', 'Select some text on a screen first'))}
+            </>
+          }}
         </PopButton>
         {/* 화면 고르기: 피드백 모드와 같은 핀 아이콘 하나 (11/30 시안 2절 안 A · 댓글 「대화에서 화면 요소 고르기는 지금 지도 아이콘으로」) */}
         <button type="button" className="ac-pop-btn ac-screen-pick" data-ui="화면 고르기" data-tip={t('화면 고르기 — 화면 한 곳을 골라 붙이기', 'Pick on screen: attach a part of the screen')} aria-label={t('화면 고르기', 'Pick on screen')} onClick={() => setPicking(true)}><span className="ac-pop-ico">{Icon.feedback}</span></button>

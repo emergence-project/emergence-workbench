@@ -88,7 +88,7 @@
     "apps/web/src/CardEditDialog.tsx": 2,
     "apps/web/src/CardImagePicker.tsx": 3,
     "apps/web/src/cardParts.tsx": 2,
-    "apps/web/src/ChatComposer.tsx": 2,
+    "apps/web/src/ChatComposer.tsx": 1,
     "apps/web/src/Comments.tsx": 2,
     "apps/web/src/CommonRulesSettings.tsx": 1,
     "apps/web/src/ConceptEditor.tsx": 1,
