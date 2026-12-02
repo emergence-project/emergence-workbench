@@ -47,7 +47,7 @@ code:
 | server | `apps/server/src/agentChats.ts` (`appSubmit` · `appChecks`) · `agentCentral.ts` (`appMerge`) | 도구 셋의 몸통. 앞 PR을 합친 대화가 이어서 올리면 새 PR이므로 합침 · 반영됨 · 지난 CI 기억을 지운다(`newPrRound`, 11/26). 합치기는 CI · 충돌을 다시 보고 거절할 까닭을 돌려준다 |
 | server | `apps/server/src/agentFeedbackTick.ts` | 1분마다: CI 빨강이면 다시 보내기(두 번), 설정대로 합치기, 사용자가 손으로 합친 PR 알아채기(`prMerged`: 앱 고치기 대화와, PR을 올린 피드백 대화. 그 PR 번호로만 묻는다), 반영됨 표시, 끝난 대화 보관, 끝난 대화의 작업 폴더 치우기(`tidyWorktrees`, 10분마다: 일하지 않고 에이전트도 닫힌 대화만), 저절로 맡기기(자리가 남는 만큼 한 번에, 저장 · 자동 켜기 바로 뒤에도. 서버로 정한 컴퓨터가 따로 있으면 맡지 않는다: `serverRelay.ts`. 서버의 자리가 차면 피드백 돕기를 켠 맥에 맡긴다: `DeviceHub.free` · `assign`, 11/23. 묶음 하나가 그 맥의 대화 하나로 한 알림에 하나씩 가고 자리는 대화 수로 센다. 보낸 항목이 다음 알림에 돌고 있지 않으면 `unstarted`로 받아 맡긴 것으로 기억한 표시를 지운다, 11/26). 중앙이 깊은 검토로 보류한 PR(`held`)은 합치지 않는다(11/23, `agentCentralReview.ts`) |
 | server | `apps/server/src/feedbackClaims.ts` | 맡음 표시(`feedback/handoff.yaml`) 쓰기 · 읽기 · 세 시간 뒤 풀기 |
-| server | `apps/server/src/feedbackGroups.ts` | 같은 화면의 수정끼리, 질문 · 제안끼리 묶어 한 대화에(5개까지) |
+| server | `apps/server/src/feedbackGroups.ts` | 피드백 하나를 맡길 때의 첫 지시 · 제목 · 그림, 옛 묶음 대화의 키 읽기(`keysOf`). 피드백 하나에 대화 하나(12/2) |
 | core | `packages/core/src/agent-settings.ts` | 설정 값: 맡기기(끔 · 누를 때 · 자동) · 합치기(CI 초록이면 · 승인한 뒤 · 늘 내가) · 한 차례 한도 |
 | server | `apps/server/src/appupdate.ts` | 합친 새 버전 받기 · 빌드, 화면만 바뀌면 바꿔 끼우기, 아니면 다시 시작 |
 

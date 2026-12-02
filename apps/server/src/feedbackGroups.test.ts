@@ -1,53 +1,42 @@
-// 피드백 묶어 맡기기 (11/19 "둘 다 묶기"): 같은 화면의 수정끼리, 질문 · 제안끼리 한 대화에
+// 피드백 하나에 대화 하나 · 쉼 (12/2 사용자 결정, 11/19의 묶어 맡기기를 없앰)
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { agentTurns } from '@rw/core'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_AGENT_SETTINGS, agentTurns, feedbackRests } from '@rw/core'
+import { CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
 import { sampleAppWork } from './appWorktree.js'
-import { listAllFeedback, type FeedbackListItem } from './feedback.js'
-import { BUNDLE_MAX, bundlesOf, keysOf, needsCode, screenOf } from './feedbackGroups.js'
+import { listAllFeedback } from './feedback.js'
+import { keysOf } from './feedbackGroups.js'
 
 const FIX = path.resolve(import.meta.dirname, '../../../fixtures/sandbox-feedback')
-const item = (time: string, kind: string, target: string, extra: Partial<FeedbackListItem> = {}): FeedbackListItem =>
-  ({ key: `2026-11-19 ${time} ${target}`, date: '2026-11-19', time, kind, target, text: target, n: 1, ...extra }) as FeedbackListItem
 
-describe('묶기', () => {
-  it('수정은 같은 화면끼리, 질문 · 제안은 모두 한 묶음으로, 오래 기다린 것이 든 묶음부터', () => {
-    const b = bundlesOf([
-      item('10:00', '질문', '홈 › 할 일'),
-      item('09:00', '수정', '피드백 › 머리줄'),
-      item('09:30', '수정', '홈 › 프로젝트 카드'),
-      item('11:00', '수정', '피드백 › 표'),
-      item('12:00', '제안', '노트 화면 › 툴바'),
-    ])
-    expect(b.map((x) => [x.code, x.screen ?? '', x.items.map((e) => e.time)])).toEqual([
-      [true, '피드백', ['09:00', '11:00']],
-      [true, '홈', ['09:30']],
-      [false, '', ['10:00', '12:00']],
-    ])
+describe('쉼 · 옛 묶음', () => {
+  it('사용자를 기다리는 피드백 대화만 쉰다', () => {
+    expect(feedbackRests({ feedback: 'a', state: 'idle' })).toBe(true)
+    expect(feedbackRests({ feedback: 'a', state: 'waiting' })).toBe(true)
+    expect(feedbackRests({ feedback: 'a', state: 'running' })).toBe(false)
+    expect(feedbackRests({ feedback: 'a', state: 'queued' })).toBe(false)
+    expect(feedbackRests({ feedback: 'a', state: 'error' })).toBe(false)
+    expect(feedbackRests({ feedback: 'a', state: 'idle', archived: true })).toBe(false)
+    expect(feedbackRests({ state: 'waiting' })).toBe(false)
   })
-  it('진행한 제안은 고치는 쪽, 한 묶음은 BUNDLE_MAX개까지', () => {
-    expect(needsCode(item('09:00', '제안', 'a', { review: { verdict: '진행', at: '2026-11-19T10:00' } } as Partial<FeedbackListItem>))).toBe(true)
-    expect(needsCode(item('09:00', '제안', 'a'))).toBe(false)
-    expect(screenOf(item('09:00', '수정', '노트 화면 › 본문'))).toBe('노트 화면')
-    const many = Array.from({ length: BUNDLE_MAX + 2 }, (_, i) => item(`09:0${i}`, '질문', `홈 › ${i}`))
-    expect(bundlesOf(many).map((x) => x.items.length)).toEqual([BUNDLE_MAX, 2])
+  it('옛 묶음 대화의 키는 그대로 읽는다', () => {
     expect(keysOf({ feedback: 'a' })).toEqual(['a'])
     expect(keysOf({ feedback: 'a', bundle: ['a', 'b'] })).toEqual(['a', 'b'])
   })
 })
 
-describe('묶어 맡기기 API', () => {
+describe('맡기기 API', () => {
   let tmp: string
   let fb: string
   let app: ReturnType<typeof buildApp>
   const seen: RunInput[] = []
   const runner: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
     seen.push(input)
-    yield { type: 'session', id: 's1' }
+    yield { type: 'session', id: `s${seen.length}` }
     yield { type: 'result', ok: true }
   }
   beforeAll(() => {
@@ -61,24 +50,64 @@ describe('묶어 맡기기 API', () => {
     fs.rmSync(tmp, { recursive: true, force: true })
   })
 
-  it('여러 키를 한 대화에 맡기고, 처리 기록은 key로 항목을 고른다', async () => {
+  it('여러 키를 맡기면 키마다 대화 하나를 열고, 다시 맡기면 쉬던 같은 대화가 이어 받는다', async () => {
     const keys = listAllFeedback(fb).filter((e) => agentTurns(e).length).slice(0, 2).map((e) => e.key)
     expect(keys).toHaveLength(2)
     const res = await app.inject({ method: 'POST', url: '/api/feedback/hand-off', payload: { keys } })
     expect(res.statusCode, res.body).toBe(200)
     const chat = res.json().chat
-    expect(chat).toMatchObject({ feedback: keys[0], bundle: keys })
-    expect(chat.title).toMatch(/^피드백 2개 · /)
-    await vi.waitFor(async () => expect((await app.inject({ method: 'GET', url: `/api/agent-chats/${chat.id}` })).json().chat.state).toBe('idle'))
-    for (const k of keys) expect(seen.at(-1)!.prompt).toContain(`- key: ${k}`)
-    expect(seen.at(-1)!.brief).toContain('pass key')
-    // 묶음은 key가 있어야 하고, 맡지 않은 키는 거절
-    const answer = (payload: object) => app.inject({ method: 'POST', url: `/api/agent-chats/${chat.id}/feedback/answer`, payload })
-    expect((await answer({ state: '답변', note: '답변: 있음' })).statusCode).toBe(400)
-    expect((await answer({ key: 'nope', state: '답변', note: '답변: 있음' })).statusCode).toBe(400)
-    const r = await answer({ key: keys[1], state: '답변', note: '답변: 있음\n그렇습니다.' })
+    expect(chat.feedback).toBe(keys[0])
+    expect(chat.bundle).toBeUndefined()
+    expect(chat.title).toMatch(/^피드백 · /)
+    const list = async () => (await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().chats as { id: string; feedback?: string; bundle?: string[]; state: string }[]
+    await vi.waitFor(async () => expect((await list()).filter((c) => c.feedback && c.state === 'idle')).toHaveLength(2))
+    const mine = (await list()).filter((c) => c.feedback)
+    expect(mine.map((c) => c.feedback).sort()).toEqual([...keys].sort())
+    expect(mine.every((c) => !c.bundle && feedbackRests(c))).toBe(true)
+    // 처음 지시는 그 항목 하나만
+    const first = seen.find((s) => s.prompt.includes(`- key: ${keys[0]}`))!
+    expect(first.prompt).not.toContain(`- key: ${keys[1]}`)
+    // 같은 키를 다시 맡기면 새 대화를 열지 않고 쉬던 대화에 이어 보낸다
+    const again = await app.inject({ method: 'POST', url: '/api/feedback/hand-off', payload: { key: keys[0] } })
+    expect(again.statusCode, again.body).toBe(200)
+    expect(again.json().chat.id).toBe(chat.id)
+    expect((await list()).filter((c) => c.feedback)).toHaveLength(2)
+    // 한 대화가 한 항목만 맡으므로 처리 기록에 key가 없어도 된다
+    await vi.waitFor(async () => expect((await list()).find((c) => c.id === chat.id)!.state).toBe('idle'))
+    const r = await app.inject({ method: 'POST', url: `/api/agent-chats/${chat.id}/feedback/answer`, payload: { state: '답변', note: '답변: 있음\n그렇습니다.' } })
     expect(r.statusCode, r.body).toBe(200)
-    expect(r.json().key).toBe(keys[1])
-    expect(listAllFeedback(fb).find((e) => e.key === keys[1])!.status!.state).toBe('답변')
+    expect(listAllFeedback(fb).find((e) => e.key === keys[0])!.status!.state).toBe('답변')
+  })
+})
+
+describe('쉼은 자리를 차지하지 않는다', () => {
+  const dirs: string[] = []
+  afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }) })
+  it('허락 카드를 기다리는 피드백 대화가 있어도 한도 1에서 다음 피드백 대화가 바로 돈다', async () => {
+    const release: (() => void)[] = []
+    let askKey = ''
+    const runner: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
+      yield { type: 'session', id: 's' }
+      if (askKey && input.prompt.includes(`- key: ${askKey}`)) await input.canUseTool('Bash', { command: 'curl -X POST https://example.com -d x' })
+      else await new Promise<void>((r) => release.push(r))
+      yield { type: 'result', ok: true }
+    }
+    const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-fbrest-'))
+    dirs.push(dir)
+    const fb = path.join(dir, 'feedback')
+    fs.cpSync(FIX, fb, { recursive: true })
+    const chats = new CentralChats({
+      dir: path.join(dir, 'chats'), runner, limit: 1, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {},
+      app: sampleAppWork(path.join(dir, 'wt')), settings: () => DEFAULT_AGENT_SETTINGS, feedback: { dir: fb },
+    })
+    chats.memory = async () => ({ free: 0.9, total: 32 * 1024 ** 3 })
+    const keys = listAllFeedback(fb).filter((e) => agentTurns(e).length).slice(0, 2).map((e) => e.key)
+    askKey = keys[0]!
+    const a = chats.handOff(keys[0]!)
+    await vi.waitFor(() => expect(chats.get(a.id).state).toBe('waiting'))
+    expect(feedbackRests(chats.get(a.id))).toBe(true)
+    const b = chats.handOff(keys[1]!)
+    expect(chats.get(b.id).state).toBe('running')
+    for (const r of release.splice(0)) r()
   })
 })

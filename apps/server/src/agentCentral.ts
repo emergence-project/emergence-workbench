@@ -19,7 +19,7 @@ import { LIVE, handedAt, lastTouched, promptOf, rowOf, type AgentChatsDeps, type
 import { endSummaryPrompt } from './agentPrompts.js'
 import { due, memoBlock, pack, readMemo, TIDY_SUMMARIES, writeMemo, type CentralMemoDeps } from './agentTidy.js'
 import { listAllFeedback } from './feedback.js'
-import { bundlesOf, keysOf } from './feedbackGroups.js'
+import { keysOf } from './feedbackGroups.js'
 import { isLiveClaim, readClaims } from './feedbackClaims.js'
 import { CentralBaseChats } from './agentCentralBase.js'
 import { appRoom, APP_LIVE_CAP, APP_LIVE_MIN, FRESH_MS, memLine, readMemory, roomRule, type Mem, type Room } from './appMemory.js'
@@ -439,15 +439,17 @@ export class CentralChats extends CentralBaseChats {
       if (b.project === APP_RID || b.project === CENTRAL_RID) throw new WorkbenchError(400, t('연구 프로젝트 id가 아닙니다', 'Not a research project id'))
       return kidOf(this.must(this.create({ rid: b.project, text: b.task, title: b.title, scope: { kind: 'project' }, write: 'notes' }, { parent: c.id }).id))
     }
-    // 피드백: 다른 컴퓨터 · 클라우드 루틴이 이번 차례에 맡았으면 열지 않고, 맡기를 적어 올린 뒤에 연다. 여러 키면 한 대화에 묶는다 (11/19 "둘 다 묶기")
-    const keys = b.feedbacks?.length ? b.feedbacks : b.feedback ? [b.feedback] : []
-    if (!keys.length) throw new WorkbenchError(400, t('피드백 처리에는 feedback(피드백 키) 또는 feedbacks가 필요합니다', 'role feedback needs feedback (a key) or feedbacks'))
+    // 피드백: 다른 컴퓨터 · 클라우드 루틴이 이번 차례에 맡았으면 열지 않고, 맡기를 적어 올린 뒤에 연다.
+    // 피드백 하나에 대화 하나 (12/2 사용자 결정, 11/19의 묶기를 없앰): 여러 키(feedbacks, 옛 중앙)는 받지 않고 하나씩 열게 한다
+    if ((b.feedbacks?.length ?? 0) > 1) throw new WorkbenchError(400, t('피드백 하나에 대화 하나입니다. feedbacks 대신 feedback에 키 하나를 주고 항목마다 chat_open을 부르세요', 'One conversation per feedback item: pass one key in feedback and call chat_open once per item, not feedbacks'))
+    const keys = b.feedback ? [b.feedback] : b.feedbacks?.length ? b.feedbacks : []
+    if (!keys.length) throw new WorkbenchError(400, t('피드백 처리에는 feedback(피드백 키)이 필요합니다', 'role feedback needs feedback (a key)'))
     const fb = this.deps.feedback, claims = fb?.claims
     for (const e of fb && claims ? listAllFeedback(fb.dir).filter((x) => keys.includes(x.key)) : []) {
       const since = lastTouched(e)
       if (claims?.taken(e.key, since) || !(await claims?.claim(e.key, since).catch(() => false))) throw new WorkbenchError(409, t(`다른 컴퓨터나 클라우드 루틴이 이 피드백(${e.key})을 맡았습니다`, `Another computer or the cloud routine has claimed this feedback (${e.key})`))
     }
-    const kid = this.handOff(keys, c.id)
+    const kid = this.handOff(keys[0]!, c.id)
     if (b.task.trim()) this.relay(kid.id, b.task) // 중앙의 말이 더 있으면 이어 보낸다 (피드백 안내는 handOff가 만든다)
     return kidOf(this.must(kid.id))
   }
@@ -469,9 +471,8 @@ export class CentralChats extends CentralBaseChats {
       const chat = [...this.chats.values()].find((c) => keysOf(c).includes(e.key) && handedAt(c) >= since)
       return { e, row: { key: e.key, ...(e.kind && { kind: e.kind }), target: e.target, text: e.text.replace(/\s+/g, ' ').trim().slice(0, 300), reasons: agentTurnReasons(e), taken: !!fb.claims?.taken(e.key, since), ...(by && { by }), ...(chat && { chat: chat.id }) } }
     })
-    // 맡을 수 있는 것을 묶는다 (feedbackGroups.ts): 같은 group끼리 한 대화에
-    const group = new Map(bundlesOf(rows.filter((r) => !r.row.taken && !r.row.chat).map((r) => r.e)).flatMap((b, i) => b.items.map((e) => [e.key, i + 1] as const)))
-    return { items: rows.map((r) => ({ ...r.row, ...(group.has(r.e.key) && { group: group.get(r.e.key) }) })) }
+    // 묶음 번호(group)는 12/2부터 적지 않는다: 피드백 하나에 대화 하나
+    return { items: rows.map((r) => r.row) }
   }
 
   /** 중앙이 하위 대화에 이어 보낸다 (chat_send). 저절로 깨어난 차례에는 사용자가 다시 말할 때까지 AUTO_SEND_MAX번까지 */
