@@ -22,10 +22,6 @@
 /* 묶음 없이 한 목록 (11/28): 순서가 뜻을 전한다 (내 차례, 고정, 나머지, 접힌 완료) */
 .record-flat { display: flex; flex-direction: column; gap: var(--sp-2); }
 /* 기록 화면(왼쪽)의 대상별 묶음 */
-.record-group { display: flex; flex-direction: column; gap: var(--sp-2); }
-.record-group + .record-group { margin-top: var(--sp-4); }
-.record-group-title { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-2); min-width: 0; }
-.record-group-title .a { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .records-empty { padding: 0; margin: var(--sp-2) 0; }
 /* 자리를 잃은 하이라이트의 고른 글 (기록 카드의 인용은 카드 틀의 .kcard-quote) */
 .record-quote { margin: 0 0 var(--sp-1); padding-left: var(--sp-2); border-left: 3px solid var(--line-strong); color: var(--text-3); font-size: var(--fs-xs); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 4.5em; overflow: auto; }

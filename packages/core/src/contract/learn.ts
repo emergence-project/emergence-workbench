@@ -43,8 +43,6 @@ export const NewLearnBody = z.object({
   from: LearnFrom.strip().optional(),
   concept: z.string().optional(),
 })
-/** 빈 값이거나 없으면 연결을 푼다 */
-export const LearnConceptBody = z.object({ concept: z.string().optional() })
 
 export type LearnFrom = z.infer<typeof LearnFrom>
 export type LearnItem = z.infer<typeof LearnItem>
@@ -52,4 +50,3 @@ export type LearnList = z.infer<typeof LearnList>
 export type LearnAdded = z.infer<typeof LearnAdded>
 export type LearnDrafted = z.infer<typeof LearnDrafted>
 export type NewLearnBody = z.input<typeof NewLearnBody>
-export type LearnConceptBody = z.input<typeof LearnConceptBody>

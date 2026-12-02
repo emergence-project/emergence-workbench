@@ -37,44 +37,18 @@
 .pdf-pop { position: absolute; top: calc(var(--head-h) + var(--sp-2)); left: 50%; transform: translateX(-50%); z-index: 7; width: min(460px, calc(100% - 24px)); max-height: calc(100% - 70px); overflow: auto; background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
 .pdf-pop.composer.question { border-top: 3px solid var(--line-strong); }
 .pdf-pop-head { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); }
-.pdf-pop-head .sp, .cmt-actions .sp { flex: 1; }
+.pdf-pop-head .sp { flex: 1; }
 .pdf-pop textarea { width: 100%; border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 6px var(--sp-2); background: var(--bg); color: var(--text); font: var(--fs-md)/1.5 -apple-system, "Apple SD Gothic Neo", sans-serif; resize: vertical; }
-.cmt-actions { display: flex; align-items: center; gap: var(--sp-2); }
-.cmt-actions .mono { font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.pdf-pop .cmt-list { padding: 0; }
 
 /* 코멘트 목록 (맥락 칸·PDF 위) */
-.ctx-comments { flex: 0 1 auto; max-height: 55%; display: flex; flex-direction: column; min-height: 0; border-bottom: 1px solid var(--line); }
-.ctx-comments .cmt-list { overflow: auto; }
-.cmt-list { padding: var(--sp-2) var(--sp-4) var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
-.cmt-empty { padding: var(--sp-2) var(--sp-4) var(--sp-3); }
 .cmt { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px var(--sp-2); font-size: var(--fs-sm); background: var(--bg); }
 .cmt.question { border-left: 3px solid var(--line-strong); }
 .cmt.comment { border-left: 3px solid var(--focus-line); }
 .cmt.on { background: color-mix(in srgb, var(--focus) 55%, var(--bg)); }
 .cmt.done { opacity: .6; }
-.cmt-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) 6px; }
-.cmt-meta, .cmt-head-actions { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; max-width: 100%; }
-.cmt-head-actions { margin-left: auto; }
-.cmt-kind, .cmt-head-actions > button { flex: none; white-space: nowrap; }
-.cmt-where, .cmt-head-actions > .cmt-ask { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cmt-head-actions > .cmt-ask { display: block; }
-.cmt-kind { font-weight: var(--fw-strong); font-size: var(--fs-xs); }
-.cmt-where { font-size: var(--fs-xs); color: var(--text-2); }
-.cmt-where:disabled { color: var(--text-3); }
-.cmt-quote { margin: var(--sp-1) 0; padding: 2px var(--sp-2); border-left: 2px solid var(--line-strong); color: var(--text-2); font-size: var(--fs-sm); cursor: pointer; max-height: 7.5em; overflow: hidden; }
-.cmt-body { white-space: pre-wrap; overflow-wrap: anywhere; }
-.cmt-answer { margin-top: 6px; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); background: var(--bg-sunken); }
-.cmt-answer-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-1); font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-2); margin-bottom: 2px; }
-.cmt-answer-head > span { flex: none; white-space: nowrap; }
-.cmt-answer-head > .cmt-answer-by { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
 /* 에이전트 함 (맥락 칸 아래) */
 .agent-inbox { flex: none; max-height: 35%; overflow: auto; border-top: 1px solid var(--line); }
-.inbox-item { display: flex; flex-direction: column; gap: 1px; width: calc(100% - 2 * var(--sp-3)); margin: var(--sp-1) var(--sp-3); text-align: left; padding: 5px var(--sp-2); border-radius: var(--r-sm); font-size: var(--fs-sm); border-left: 3px solid var(--line-strong); }
-.inbox-item:hover { background: var(--bg-hover); }
-.inbox-where { font-size: var(--fs-xs); color: var(--text-3); }
-.inbox-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 확대해 칸보다 넓어져도 왼쪽이 잘리지 않게: 가운데 맞춤을 여백으로 */
 .pdf-shell > .pdf-area { align-items: flex-start; }
 .pdf-shell .pdf-page { margin-inline: auto; }
@@ -118,13 +92,3 @@
 .pdf-back:hover { background: var(--bg-hover); }
 @container (max-width: 400px) { .pdf-tools [data-ui="목차 단추"] { display: none; } .pdf-find input { width: 110px; } }
 
-/* 읽기 정리 (10/30): 고른 곳마다 하이라이트 · 메모 · 질문 한 묶음, 쓰는 칸은 메모와 질문 두 칸 */
-.rd-group { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px var(--sp-2) var(--sp-2); background: var(--bg); display: flex; flex-direction: column; gap: var(--sp-1); }
-.rd-group.on { border-color: var(--line-strong); }
-.rd-head { display: flex; align-items: center; gap: var(--sp-1); }
-.rd-head .sp { flex: 1; }
-.rd-quote { border-left-width: 3px; border-radius: 2px; max-height: 6em; }
-.rd-group .cmt { border: 0; border-left: 2px solid var(--line-strong); border-radius: 0; padding: 2px var(--sp-2); }
-.rd-group .cmt.comment { border-left-color: var(--line-strong); }
-.rd-only { font-size: var(--fs-xs); padding-left: var(--sp-2); }
-.cmt-field-label { font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-2); }

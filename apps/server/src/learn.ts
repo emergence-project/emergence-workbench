@@ -108,10 +108,6 @@ export function addLearn(lib: string | undefined, input: NewLearn, now = new Dat
   return { item: item!, list }
 }
 
-export function removeLearn(lib: string | undefined, id: string): LearnList {
-  return editLearn(lib, (items) => { items.items.splice(nodeOf(items, id), 1) })
-}
-
 export function setLearnConcept(lib: string | undefined, id: string, concept: string | undefined): LearnList {
   return editLearn(lib, (items) => {
     const node = items.items[nodeOf(items, id)] as YAML.YAMLMap

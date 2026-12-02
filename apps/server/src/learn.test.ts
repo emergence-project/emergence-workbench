@@ -8,7 +8,7 @@ import { buildApp } from './app.js'
 import type { AskRunner } from './ask.js'
 import { readConceptMd } from './conceptNotes.js'
 import { readComments } from './comments.js'
-import { addLearn, LEARN_FILE, parseDraft, readLearn, removeLearn, setLearnConcept } from './learn.js'
+import { addLearn, LEARN_FILE, parseDraft, readLearn, setLearnConcept } from './learn.js'
 
 const fixtures = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../fixtures/knowledge')
 
@@ -35,8 +35,6 @@ describe('공부할 것 (모름 → 개념노트 초안)', () => {
     const b = addLearn(lib, { term: 'Chromatic gap' }, at).item
     expect(b.id).toBe('l-20261004-2215-2')
     expect(readLearn(lib).items.map((i) => i.term)).toEqual(['Euler characteristic', 'Kempe swap', 'Chromatic gap'])
-    removeLearn(lib, 'l-outside')
-    expect(readLearn(lib).items.map((i) => i.id)).toEqual([a.id, b.id])
     expect(() => addLearn(lib, { term: '   ' })).toThrow(/비어/)
   })
 
@@ -54,17 +52,15 @@ describe('공부할 것 (모름 → 개념노트 초안)', () => {
       '',
     ].join('\n')
     fs.writeFileSync(file, before)
-    const a = addLearn(lib, { term: 'Discharging' }, new Date(2026, 9, 10, 3, 0)).item
+    addLearn(lib, { term: 'Discharging' }, new Date(2026, 9, 10, 3, 0))
     setLearnConcept(lib, 'l-keep', 'kempe-chain')
     let text = fs.readFileSync(file, 'utf8')
     for (const kept of ['# 손으로 남긴 주석', 'owner: 사람', '# 이 줄 주석', 'priority: high', '아이디 없이 에이전트가 더함', 'concept: kempe-chain', 'term: Discharging']) expect(text).toContain(kept)
-    removeLearn(lib, a.id)
     setLearnConcept(lib, 'l-keep', undefined)
     text = fs.readFileSync(file, 'utf8')
-    expect(text).not.toContain('Discharging')
     expect(text).not.toContain('concept:')
     expect(text).toContain('priority: high')
-    expect(() => removeLearn(lib, 'l-none')).toThrow(/없음/)
+    expect(() => setLearnConcept(lib, 'l-none', 'x')).toThrow(/없음/)
     expect(fs.readFileSync(file, 'utf8')).toBe(text)
     fs.writeFileSync(file, '# 주석만 남은 파일\n')
     addLearn(lib, { term: 'Planar dual' })
@@ -97,7 +93,7 @@ describe('공부할 것 (모름 → 개념노트 초안)', () => {
     const res = await a.inject({ method: 'POST', url: `/api/learn/${id}/draft` })
     expect(res.statusCode).toBe(200)
     expect(res.json()).toMatchObject({ concept: 'reducible-configuration', existed: false, drafting: [] })
-    expect((await a.inject({ url: '/api/learn' })).json().items.some((i: { id: string }) => i.id === id)).toBe(true)
+    expect(readLearn(lib).items.some((i) => i.id === id)).toBe(true)
     expect(calls[0]!.cwd).toBe(fs.realpathSync(lib))
     expect(calls[0]!.prompt).toContain('- 모르는 말: reducible configuration')
     expect(calls[0]!.prompt).toContain('- 고른 글: "Kempe reducible"')
@@ -119,10 +115,6 @@ describe('공부할 것 (모름 → 개념노트 초안)', () => {
     const id2 = (await a.inject({ method: 'POST', url: '/api/learn', payload: { term: 'PG' } })).json().item.id as string
     const r2 = await a.inject({ method: 'POST', url: `/api/learn/${id2}/draft` })
     expect(r2.json()).toMatchObject({ concept: 'planar-graph', existed: true })
-    // 잇기를 풀고, 없는 노트에는 잇지 않는다
-    expect((await a.inject({ method: 'POST', url: `/api/learn/${id2}/concept`, payload: { concept: '' } })).json().items.find((i: { id: string }) => i.id === id2).concept).toBeUndefined()
-    expect((await a.inject({ method: 'POST', url: `/api/learn/${id2}/concept`, payload: { concept: 'nope' } })).statusCode).toBe(404)
-    expect((await a.inject({ method: 'DELETE', url: `/api/learn/${id2}` })).json().items.map((i: { id: string }) => i.id)).not.toContain(id2)
     await a.close()
   })
 })

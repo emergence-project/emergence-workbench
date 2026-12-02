@@ -66,11 +66,6 @@ describe('figures', () => {
     const svg = await app.inject({ method: 'GET', url: '/api/figures/file?id=library%2Fdisk.svg' })
     expect(svg.headers['content-type']).toBe('image/svg+xml')
     expect(svg.body).toContain('r="3"')
-    const projectFirst = await app.inject({ method: 'GET', url: '/api/figures/embed?name=disk&rid=sample-research' })
-    expect(projectFirst.headers.location).toBe('/api/figures/file?id=sample-research%2Fdisk.svg')
-    const shared = await app.inject({ method: 'GET', url: '/api/figures/embed?name=disk' })
-    expect(shared.headers.location).toBe('/api/figures/file?id=library%2Fdisk.svg')
-    expect((await app.inject({ method: 'GET', url: '/api/figures/embed?name=nope' })).statusCode).toBe(404)
     expect((await app.inject({ method: 'GET', url: '/api/figures/file?id=library%2F..%2Fsecret.svg' })).statusCode).toBe(404)
     expect((await app.inject({ method: 'GET', url: '/api/figures/file?id=nope%2Fdisk.svg' })).statusCode).toBe(404)
 

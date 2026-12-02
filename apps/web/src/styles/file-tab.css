@@ -1,7 +1,6 @@
 /* 저장소 파일 읽기 탭 (RepoFileTab.tsx, 10/19): 기록 글 속 경로를 눌러 연다. 읽기만 */
 .ws-doc.file-tab { flex-direction: column; }
 .file-tab .file-notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); margin: var(--sp-2) var(--sp-4) 0; padding: var(--sp-2) var(--sp-3); background: var(--bg-side); border: 1px solid var(--line); border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--text-2); overflow-wrap: anywhere; }
-.file-tab .file-text { margin: 0; padding: var(--sp-4); font: var(--editor-size)/1.6 var(--editor-font); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
 .file-tab .file-frame { width: 100%; height: 100%; border: 0; display: block; }
 .file-tab .file-image { display: grid; place-items: center; padding: var(--sp-4); }
 .file-tab .file-image img { max-width: 100%; }

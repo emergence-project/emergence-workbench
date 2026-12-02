@@ -18,17 +18,15 @@
 }
 .landing-cols > .now { contain: size; min-height: var(--landing-work-min-height); overflow: hidden; }
 @container (max-width: 760px) { .landing-cols { grid-template-columns: minmax(0, 1fr); } .landing-cols > .now { contain: none; min-height: 0; } }
-.main-chapters, .main-empty { min-width: 0; }
+.main-empty { min-width: 0; }
 .chapters { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
 .chapter-wrap + .chapter-wrap .chapter, .chapter-wrap + .chapter.loose { border-top: 1px solid var(--line); }
-.chapter-sub { padding: var(--sp-1) var(--sp-3); background: var(--bg-sunken); border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-3); }
 .chapter { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--sp-2); align-items: center; width: 100%; text-align: left; padding: 9px var(--sp-3); }
 .chapter:hover { background: var(--bg-hover); }
 .chapter .num { color: var(--text-3); text-align: right; font-variant-numeric: tabular-nums; }
 .chapter .t { min-width: 0; }
 .chapter .open { font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; }
 .chapter .open b { color: var(--text); font-variant-numeric: tabular-nums; }
-.chapter .open .bl { color: var(--s-blocked); font-weight: var(--fw-strong); }
 .chapter .none { font-size: var(--fs-xs); color: var(--text-3); }
 .chapter.loose { color: var(--text-2); }
 .chapter .counts { display: inline-flex; gap: var(--sp-2); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -37,7 +35,6 @@
 .aux:hover { background: var(--bg-hover); color: var(--text); }
 .aux .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aux.blocked .t { color: var(--text); }
-.main-chapters .hint { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); }
 .main-empty { display: flex; flex-direction: column; gap: var(--sp-3); align-items: flex-start; }
 .main-empty p { margin: 0; color: var(--text-2); max-width: 60ch; }
 .main-pick { display: flex; flex-direction: column; gap: var(--sp-3); width: 100%; }
@@ -72,9 +69,6 @@ button.t:hover { text-decoration: underline; }
 .landing-desc p.muted { color: var(--text-3); }
 .main-notes { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 .land-h { font-size: var(--fs-lg); margin: 0; font-weight: var(--fw-title); }
-.main-chapters .sec-head { display: flex; align-items: baseline; gap: var(--sp-3); margin-bottom: var(--sp-2); min-width: 0; }
-.main-chapters .sec-head h3 { font-size: var(--fs-md); margin: 0; font-weight: var(--fw-strong); }
-.main-chapters .sec-head .count { font-size: var(--fs-xs); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .main-notes .hint { margin: 0; font-size: var(--fs-xs); }
 .now .sec-head { display: flex; align-items: baseline; gap: var(--sp-3); }
 .now-all { margin-left: auto; font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -100,16 +94,10 @@ button.t:hover { text-decoration: underline; }
 .now-row .now-tag { margin: 0; white-space: nowrap; min-width: calc(var(--fs-2xs) * 4 + 12px); text-align: center; box-sizing: border-box; }
 .now .sec-head h2 .count { font-size: var(--fs-xs); color: var(--text-3); font-weight: var(--fw-normal); }
 .now .sec-head h2 .a { font: inherit; color: inherit; }
-.now-note { margin: 2px 0 var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
 .checklist { list-style: none; margin: 0 0 var(--sp-3); padding: 0; display: flex; flex-direction: column; }
-.check-it { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--sp-2); align-items: baseline; padding: 6px 0; }
-.check-it + .check-it { border-top: 1px solid var(--line); }
-.check-it .mi-icon { position: relative; top: 2px; }
-.check-it .t { min-width: 0; overflow-wrap: anywhere; }
-.check-it .t .a { margin-left: 6px; font-size: var(--fs-xs); }
 /* 마감은 상자 없이 글자만, 지난 마감은 주황 글자로 가볍게 (10/19 사용자 댓글. 빨강은 오류 · 지우기에만이라 주황) */
-.now-row .due, .check-it .due { margin-left: 0; padding: 0; background: none; font-size: var(--fs-xs); color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.now-row .due.late, .check-it .due.late { color: var(--s-blocked); }
+.now-row .due { margin-left: 0; padding: 0; background: none; font-size: var(--fs-xs); color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.now-row .due.late { color: var(--s-blocked); }
 /* 첫 화면만 보일 때(열린 탭이 없을 때)는 빈 탭 줄을 숨긴다 */
 
 /* 제목·설명을 누르면 프로젝트 정보로 (10/3) */
@@ -129,7 +117,6 @@ button.t:hover { text-decoration: underline; }
 .ov-head .segmented button { white-space: nowrap; }
 /* 노트의 고른 기간: 제목 옆 옅은 글 (기간 · 정렬은 ⇅ 메뉴, 11/29) */
 .ov-period { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
-.ov-star-note { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .ov-empty { padding: 0; }
 .ov-sec .note-trash { margin-top: var(--sp-2); }
 

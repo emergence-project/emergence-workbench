@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
-import { createConceptMd, inlineCites, listConceptMd, parseMacros, readConceptMd, setConceptChecked, setConceptLocked, splitFrontmatter, unfinishedReasons } from './conceptNotes.js'
+import { createConceptMd, inlineCites, listConceptMd, parseMacros, readConceptMd, setConceptLocked, setConceptReview, splitFrontmatter, unfinishedReasons } from './conceptNotes.js'
 import { buildKnowledge } from './knowledge.js'
 import { listLibraryNotes } from './libraryNotes.js'
 import { readComments } from './comments.js'
@@ -64,7 +64,7 @@ describe('Markdown 개념노트', () => {
   it('확인함·잠금은 머리말만 고치고 본문 바이트는 그대로 둔다', () => {
     const file = path.join(lib, 'concepts', 'discharging-method.md')
     const before = splitFrontmatter(fs.readFileSync(file, 'utf8')).body
-    let n = setConceptChecked(lib, 'discharging-method', true, readConceptMd(lib, 'discharging-method').hash)
+    let n = setConceptReview(lib, 'discharging-method', 'ok', readConceptMd(lib, 'discharging-method').hash)
     expect(n.checked).toBe('ok')
     n = setConceptLocked(lib, 'discharging-method', true, n.hash)
     expect(n.meta.locked).toBe(true)
@@ -75,7 +75,7 @@ describe('Markdown 개념노트', () => {
     fs.writeFileSync(file, raw.replace('is negative', 'is negative (below zero)'))
     expect(readConceptMd(lib, 'discharging-method').checked).toBe('changed')
     // 끄기
-    n = setConceptChecked(lib, 'discharging-method', false, readConceptMd(lib, 'discharging-method').hash)
+    n = setConceptReview(lib, 'discharging-method', 'none', readConceptMd(lib, 'discharging-method').hash)
     n = setConceptLocked(lib, 'discharging-method', false, n.hash)
     expect(n).toMatchObject({ checked: 'none', meta: { locked: false } })
     expect(fs.readFileSync(file, 'utf8')).not.toMatch(/checked|locked/)
@@ -85,7 +85,7 @@ describe('Markdown 개념노트', () => {
     const old = readConceptMd(lib, 'graph-coloring').hash
     const file = path.join(lib, 'concepts', 'graph-coloring.md')
     fs.appendFileSync(file, '\nMore.\n')
-    expect(() => setConceptChecked(lib, 'graph-coloring', true, old)).toThrow(/바뀌어/)
+    expect(() => setConceptReview(lib, 'graph-coloring', 'ok', old)).toThrow(/바뀌어/)
   })
 
   it('기호 모음: \\newcommand·\\DeclareMathOperator를 KaTeX macros로', () => {
@@ -131,15 +131,15 @@ describe('개념노트 API', () => {
     expect((await app.inject({ method: 'POST', url: '/api/library/concepts', payload: { title: 'Kempe recoloring' } })).json().id).toBe('kempe-recoloring-2')
   })
 
-  it('읽기, 기호 모음, 확인함', async () => {
+  it('읽기, 기호 모음, 사용자 확인', async () => {
     const r = await app.inject({ url: '/api/concepts/planar-graph' })
     expect(r.statusCode).toBe(200)
     expect(r.json()).toMatchObject({ id: 'planar-graph', checked: 'ok' })
     const m = await app.inject({ url: '/api/concepts/macros' })
     expect(m.json().macros['\\Kempe']).toBe('K^{#1}_{#2#3}')
-    const off = await app.inject({ method: 'POST', url: '/api/concepts/planar-graph/checked', payload: { on: false, baseHash: r.json().hash } })
+    const off = await app.inject({ method: 'POST', url: '/api/concepts/planar-graph/review', payload: { choice: 'none', baseHash: r.json().hash } })
     expect(off.json().checked).toBe('none')
-    const stale = await app.inject({ method: 'POST', url: '/api/concepts/planar-graph/checked', payload: { on: true, baseHash: r.json().hash } })
+    const stale = await app.inject({ method: 'POST', url: '/api/concepts/planar-graph/review', payload: { choice: 'ok', baseHash: r.json().hash } })
     expect(stale.statusCode).toBe(409)
     // 사용자 확인 고르기: 검토 예정 ↔ 확인함은 하나만 남는다
     const todo = (await app.inject({ method: 'POST', url: '/api/concepts/planar-graph/review', payload: { choice: 'todo', baseHash: off.json().hash } })).json()
@@ -215,33 +215,22 @@ describe('개념노트 API', () => {
     expect(fs.statSync(file).mtimeMs).toBe(beforeStat.mtimeMs)
   })
 
-  it('메모: 본문 밖 파일에 쓰고, 비우면 지운다. 노트 목록에는 들어가지 않는다', async () => {
+  it('옛 메모 파일 읽기: 없으면 빈 값, 노트 목록에는 들어가지 않는다', async () => {
     const lib = path.join(tmp, 'library')
     const empty = (await app.inject({ url: '/api/concepts/planar-graph/memo' })).json()
     expect(empty).toMatchObject({ text: '', exists: false })
-    const body = fs.readFileSync(path.join(lib, 'concepts/planar-graph.md'), 'utf8')
-    const put = await app.inject({ method: 'PUT', url: '/api/concepts/planar-graph/memo', payload: { text: '- [ ] Kempe 바꾸기 증명 붙이기\n열린 질문', baseHash: empty.hash } })
-    expect(put.json()).toMatchObject({ text: '- [ ] Kempe 바꾸기 증명 붙이기\n열린 질문\n', exists: true })
-    expect(fs.readFileSync(path.join(lib, 'concepts/planar-graph.memo.md'), 'utf8')).toBe('- [ ] Kempe 바꾸기 증명 붙이기\n열린 질문\n')
-    // 본문은 그대로, 노트 목록·라이브러리 목록에 메모 파일이 따로 나오지 않는다
-    expect(fs.readFileSync(path.join(lib, 'concepts/planar-graph.md'), 'utf8')).toBe(body)
+    fs.writeFileSync(path.join(lib, 'concepts/planar-graph.memo.md'), '- [ ] Kempe 바꾸기 증명 붙이기\n')
+    expect((await app.inject({ url: '/api/concepts/planar-graph/memo' })).json()).toMatchObject({ text: '- [ ] Kempe 바꾸기 증명 붙이기\n', exists: true })
     expect(listConceptMd(lib).map((n) => n.id)).not.toContain('planar-graph.memo')
-    // 바깥에서 바뀐 메모는 덮지 않는다
-    const stale = await app.inject({ method: 'PUT', url: '/api/concepts/planar-graph/memo', payload: { text: 'x', baseHash: empty.hash } })
-    expect(stale.statusCode).toBe(409)
-    const cleared = await app.inject({ method: 'PUT', url: '/api/concepts/planar-graph/memo', payload: { text: '  ', baseHash: put.json().hash } })
-    expect(cleared.json().exists).toBe(false)
-    expect(fs.existsSync(path.join(lib, 'concepts/planar-graph.memo.md'))).toBe(false)
     expect((await app.inject({ url: '/api/concepts/nope/memo' })).statusCode).toBe(404)
+    fs.rmSync(path.join(lib, 'concepts/planar-graph.memo.md'))
   })
 
-  it('메모: 다른 편집기가 CRLF로 저장해도 줄은 \\n으로 주고, 그 hash로 고칠 수 있다', async () => {
+  it('옛 메모 파일 읽기: 다른 편집기가 CRLF로 저장해도 줄은 \\n으로 준다', async () => {
     const lib = path.join(tmp, 'library')
     fs.writeFileSync(path.join(lib, 'concepts/planar-graph.memo.md'), '> 인용\r\n<!-- rw: {} -->\r\n메모\r\n')
     const got = (await app.inject({ url: '/api/concepts/planar-graph/memo' })).json()
     expect(got.text).toBe('> 인용\n<!-- rw: {} -->\n메모\n')
-    const put = await app.inject({ method: 'PUT', url: '/api/concepts/planar-graph/memo', payload: { text: got.text + '더함', baseHash: got.hash } })
-    expect(put.statusCode).toBe(200)
     fs.rmSync(path.join(lib, 'concepts/planar-graph.memo.md'))
   })
 })

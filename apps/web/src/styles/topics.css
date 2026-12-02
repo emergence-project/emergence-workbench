@@ -9,9 +9,8 @@
 
 /* 사이드바: 연구노트 줄 밑의 목차 */
 .side-toc { display: flex; flex-direction: column; margin: 2px 0 var(--sp-1) var(--sp-5); padding-left: var(--sp-2); border-left: 1px solid var(--line); min-width: 0; }
-.side-toc .toc-head, .side-toc .toc-row { display: flex; align-items: baseline; gap: var(--sp-2); width: 100%; min-width: 0; padding: 3px var(--sp-2); border-radius: var(--r-xs); text-align: left; font-size: var(--fs-xs); color: var(--text-2); }
-.side-toc .toc-head { font-weight: var(--fw-strong); color: var(--text); }
-.side-toc .toc-head:hover, .side-toc .toc-row:hover { background: var(--bg-hover); }
+.side-toc .toc-row { display: flex; align-items: baseline; gap: var(--sp-2); width: 100%; min-width: 0; padding: 3px var(--sp-2); border-radius: var(--r-xs); text-align: left; font-size: var(--fs-xs); color: var(--text-2); }
+.side-toc .toc-row:hover { background: var(--bg-hover); }
 .side-toc .on { background: var(--bg-hover); color: var(--text); }
 .side-toc .num { flex: none; min-width: 1.2em; text-align: right; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .side-toc .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -20,12 +19,9 @@
 .topic-star { position: absolute; top: var(--sp-2); right: var(--sp-2); width: var(--sp-6); height: var(--sp-6); border-radius: var(--r-sm); font-size: var(--fs-lg); color: var(--text-3); line-height: 1; }
 .topic-star:hover { background: var(--bg-hover); color: var(--text); }
 .topic-star.on { color: var(--text); }
-.topic-star-mark { color: var(--text-2); }
 .topic-rest + .topic-rest { margin-top: var(--sp-3); }
 
 /* 원고 카드 (12/1 카드 틀 .kcard): 본문줄은 주 파일 한 줄. 복사 · 내보내기 · 목록에서 제거는 상단줄 끝 ⋯ 안 */
 .ms-card-file { display: block; font-size: var(--fs-xs); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note-trash { margin-top: var(--sp-3); font-size: var(--fs-sm); }
 .note-trash li { display: flex; gap: var(--sp-2); align-items: baseline; }
-.tr-toggle { align-self: flex-start; font-size: var(--fs-xs); }
-.nc-resume { font-size: var(--fs-xs); }

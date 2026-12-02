@@ -74,7 +74,7 @@
 | 화면 제목 | `.t-page` | xl · 제목 · `--text` | 노트 · 보고서 · 화면 맨 위 |
 | 절 제목 | `.t-sec` | lg · 제목 · `--text` | 가운데 화면의 절 |
 | 칸 절 제목 | `.t-side` | sm · 강조 · `--text` | 사이드바 · 패널 · 카드의 절 (`.side-label` · `.rs-label` · `.ac-work h3` · `.kh-side-h` · `.ac-sub-h` · 중앙 `.side-sec-h h3`) |
-| 묶음 이름 | `.t-group` | xs · 강조 · `--text-2` | 목록 안의 묶음 머리 (`.ac-side-h`) |
+| 묶음 이름 | `.t-group` | xs · 강조 · `--text-2` | 목록 안의 묶음 머리 |
 | 본문 | `.t-body` | md · 보통 · `--text` | 글 · 표 · 목록 줄 |
 | 보조 글 | `.t-meta` | xs · 보통 · `--text-3` | 시각 · 설명 · 힌트 |
 | 제목 옆 수 | `.t-n` | 제목 크기 · 보통 · `--text-3` | 모든 제목 옆 수 · 덧붙임 (`.side-label-n` · `.rs-n`) |
@@ -409,7 +409,7 @@
 | --- | --- | --- |
 | 머리줄 이름 | 한 단계 크게(`--fs-md`), `--fw-title` | `.side-head-name` · `.rs-name-t` |
 | 절 이름과 맨 위 줄 | 항목과 같은 크기(`--fs-sm`), `--fw-strong` | `.side-label` · `.rs-label` · `.ac-sub-h` |
-| 항목 | 보통 굵기(고른 것만 굵게) | `.nav` · `.rs-value` |
+| 항목 | 보통 굵기(고른 것만 굵게) | `.nav` |
 | 덧붙임 글 | 한 단계 작게(`--fs-xs`), `--text-3` | `.meta` · `.side-label-n` · `.muted` |
 
 절 이름은 그 아래 항목보다 작아지지 않는다.

@@ -31,8 +31,6 @@
 .ac-text.sub { padding-left: var(--sp-4); border-left: 2px solid var(--line); }
 .ac-chips { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; min-width: 0; }
 .ac-chips .tag { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.ac-steps { display: flex; flex-direction: column; gap: 2px; }
 .ac-steps-toggle { align-self: flex-start; font-size: var(--fs-xs); color: var(--text-2); }
 .ac-step { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; font-size: var(--fs-xs); color: var(--text-3); }
 .ac-step.sub { padding-left: var(--sp-4); }
@@ -46,8 +44,6 @@
 .ac-proc-now { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; font-size: var(--fs-xs); color: var(--text-3); }
 .ac-proc.hit { animation: ac-proc-flash 1.6s ease-out; }
 @keyframes ac-proc-flash { from { background: var(--hl-bg); } to { background: transparent; } }
-.ac-log { flex: none; }
-.ac-log .side-sec-h { display: flex; align-items: baseline; gap: var(--sp-2); }
 .ac-log-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); max-height: 38vh; overflow-y: auto; overscroll-behavior: contain; }
 .ac-log-list.inline { max-height: none; overflow: visible; padding-left: var(--sp-3); border-left: 2px solid var(--line); }
 .ac-log-line { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 2px var(--sp-1); border-radius: var(--r-sm); font-size: var(--fs-xs); }
@@ -273,7 +269,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 
 /* 사이드바 목록: 이름과 상태 점, 아래 줄에 상태 · 바뀐 파일 · 시각 */
 /* 절 머리(워크벤치 전체 · 프로젝트 · 지식)는 위에 선을 긋고 진하고 굵게: 줄 아래 상태 글(옅고 작음)과 갈린다 (11/19 피드백) */
-.ac-side-h { margin-top: var(--sp-2); border-top: 1px solid var(--line); font-size: var(--t-group-fs); font-weight: var(--t-group-fw); color: var(--t-group-c); padding: var(--sp-3) var(--sp-2) var(--sp-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-line { flex-direction: column; align-items: stretch; gap: 1px; height: auto; padding-top: var(--sp-1); padding-bottom: var(--sp-1); }
 .ac-line-top { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ac-line .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -301,7 +296,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-panel-head { min-height: var(--input-h); display: flex; align-items: center; gap: var(--sp-1); }
 .ac-panel-head .sp { flex: 1; }
 .ac-panel-list { padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
-.ac-panel-list .ac-side-h { padding-left: 0; }
 .ac-panel-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .ac-panel .ac-head { padding: 0 var(--sp-2); }
 .ac-panel .ac-items { padding: var(--sp-2); }

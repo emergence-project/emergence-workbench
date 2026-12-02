@@ -307,10 +307,8 @@ describe('라이브러리 노트 (개념·문헌)와 Study', () => {
     fs.writeFileSync(path.join(proj, 'refs.bib'), '@article{st20, title={Coloring rules}, author={Sample, B. and Tester, T.}, year={2020}, eprint={0000.00002}}\n')
     const id = (await a.inject({ method: 'POST', url: '/api/researches', payload: { path: proj } })).json().id
 
-    const st = (await a.inject({ method: 'GET', url: '/api/study' })).json()
-    expect(st.notes).toEqual([{ path: 'Concept-Space/Mathematics/Graphs/Kempe Recoloring.md', title: 'Kempe Recoloring', subject: 'Mathematics › Graphs', size: expect.any(Number) }])
     expect((await a.inject({ method: 'GET', url: `/api/study/note?path=${encodeURIComponent('README.md')}` })).statusCode).toBe(400)
-    expect((await a.inject({ method: 'GET', url: `/api/study/note?path=${encodeURIComponent(st.notes[0].path)}` })).json()).toMatchObject({ title: 'Kempe Recoloring' })
+    expect((await a.inject({ method: 'GET', url: `/api/study/note?path=${encodeURIComponent('Concept-Space/Mathematics/Graphs/Kempe Recoloring.md')}` })).json()).toMatchObject({ title: 'Kempe Recoloring' })
     // 라이브러리 폴더가 git 저장소가 아니어도 Git 상태 칸은 온다
     expect((await a.inject({ method: 'GET', url: '/api/library/repo' })).json().repo).toMatchObject({ state: expect.any(String) })
 

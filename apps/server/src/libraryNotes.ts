@@ -1,4 +1,4 @@
-import type { LibraryKind, LibraryNote, StudyNote } from '@rw/core/contract/library'
+import type { LibraryKind, LibraryNote } from '@rw/core/contract/library'
 import fs from 'node:fs'
 import { fileCache } from './readCache.js'
 import path from 'node:path'
@@ -18,7 +18,7 @@ import { t } from './i18n.js'
  * 머리말 형식은 블록과 같다. 프로젝트의 작업노트는 머리말 concepts: [id, …]로 개념노트에 기댄다.
  */
 // 응답 모양은 API 계약(@rw/core/contract/library)에 있다
-export type { LibraryKind, LibraryNote, StudyNote } from '@rw/core/contract/library'
+export type { LibraryKind, LibraryNote } from '@rw/core/contract/library'
 const DIR: Record<LibraryKind, string> = { concept: 'concepts', paper: 'papers' }
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 
@@ -149,27 +149,6 @@ export function createPaper(lib: string | undefined, e: { key: string; title?: s
 // ---------- Study (Obsidian vault, 읽기만) ----------
 
 const STUDY_SPACE = 'Concept-Space'
-
-export function listStudy(study: string | undefined): StudyNote[] {
-  if (!study) return []
-  const root = path.join(study, STUDY_SPACE)
-  if (!fs.existsSync(root)) return []
-  const out: StudyNote[] = []
-  const walk = (dir: string) => {
-    for (const n of fs.readdirSync(dir)) {
-      if (n.startsWith('.') || n.startsWith('_')) continue
-      const p = path.join(dir, n)
-      const st = fs.statSync(p)
-      if (st.isDirectory()) walk(p)
-      else if (n.endsWith('.md')) {
-        const rel = path.relative(study, p)
-        out.push({ path: rel, title: n.slice(0, -3), subject: rel.split(path.sep).slice(1, -1).join(' › '), size: st.size })
-      }
-    }
-  }
-  walk(root)
-  return out.sort((a, b) => a.path.localeCompare(b.path))
-}
 
 /** Study 노트 하나 (Concept-Space 안만). frontmatter는 떼고 본문만 */
 export function readStudy(study: string | undefined, rel: string): { title: string; text: string } {

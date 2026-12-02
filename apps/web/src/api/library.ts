@@ -1,11 +1,11 @@
 // ---------- 라이브러리 (개념노트·문헌노트·Study, 서버 libraryNotes.ts) ----------
 import type {
   ConceptCreated, LibraryCompiled, LibraryInfo, LibraryKind, LibraryNoteSaved, LibraryNoteText, LibraryPaperCreated, NewConceptBody, ProjectConcepts,
-  StudyList, StudyText,
+  StudyText,
 } from '@rw/core/contract/library'
 import { ConflictError, enc, json, req, send } from './http'
 
-export type { LibraryKind, LibraryNote, LibraryUse, LibraryInfo, LibraryPreamble, StudyNote } from '@rw/core/contract/library'
+export type { LibraryKind, LibraryNote, LibraryUse, LibraryInfo, LibraryPreamble } from '@rw/core/contract/library'
 
 export const libraryCalls = {
   library: () => req('/api/library').then((r) => json<LibraryInfo>(r)),
@@ -23,6 +23,5 @@ export const libraryCalls = {
   /** 프로젝트 전체를 개념노트에 잇거나 끊는다 (research.yaml의 concepts:) */
   linkConcept: (rid: string, id: string, on: boolean) => req(`/api/researches/${enc(rid)}/concepts`, send('POST', { id, on })).then((r) => json<ProjectConcepts>(r)),
   createPaper: (rid: string, key: string) => req('/api/library/papers', send('POST', { rid, key })).then((r) => json<LibraryPaperCreated>(r)),
-  study: () => req('/api/study').then((r) => json<StudyList>(r)),
   studyNote: (path: string) => req(`/api/study/note?path=${enc(path)}`).then((r) => json<StudyText>(r)),
 }

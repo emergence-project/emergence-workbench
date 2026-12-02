@@ -38,10 +38,6 @@
 
 /* ---------- 지식 화면 · 지식 지도 (Library.tsx · KnowledgeMap.tsx) ---------- */
 .kn-page { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.kn-bar { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); }
-.kn-bar .muted { font-size: var(--fs-xs); }
-.kn-st.reviewed { color: var(--text); }
-.kn-src { color: var(--text-3); }
 .kn-read { flex: 1; }
 .kn-read .ob-link { cursor: pointer; }
 .dep-chip.on { background: var(--bg-hover); color: var(--text); font-weight: var(--fw-strong); } /* 선택 표시 (11/30 시안 H-1) */

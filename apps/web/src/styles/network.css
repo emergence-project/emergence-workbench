@@ -1,9 +1,5 @@
 /* 네트워킹: 사이드바의 사람 목록과 사람 페이지 (10/4 피드백) */
 .net-add .label { color: var(--text-3); }
-.net-head { margin-bottom: var(--sp-5); }
-.net-head .h-title { margin-bottom: var(--sp-1); }
-.net-head p { margin: 0 0 var(--sp-1); }
-.net-tools { display: flex; gap: var(--sp-3); margin-top: var(--sp-2); font-size: var(--fs-sm); }
 .net-papers { margin: 0; padding-left: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-3); }
 .net-title { font-weight: var(--fw-strong); }
 .net-meta { font-size: var(--fs-sm); margin-top: 2px; }
@@ -14,8 +10,6 @@
 .net-avatar.big { width: 44px; height: 44px; font-size: var(--fs-md); }
 .nav.net-me { gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .nav.net-me .net-avatar { width: 22px; height: 22px; }
-.net-head-row { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-1); }
-.net-head-row .h-title { margin: 0; }
 .net-tags { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .net-group { margin-bottom: var(--sp-4); }
 .net-group-h { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-2); margin: 0 0 var(--sp-2); }
@@ -26,19 +20,10 @@
 .net-card-sub { display: block; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 저자 순서 (10/4 15:38): 첫 화면은 순서만, 고치기는 사람 페이지에서 */
-.author-rows { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-lg); }
-.author-row { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); }
-.author-row + .author-row { border-top: 1px solid var(--line); }
-.author-row .author-n { margin-bottom: 0; }
-.author-row > * { flex-shrink: 0; white-space: nowrap; }
-.author-row > .author-row-aff { flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: var(--fs-sm); }
 .net-author-sec { margin-bottom: var(--sp-6); }
 
 /* 사람 카드 즐겨찾기와 저자 순서 줄 (10/4 16:19) */
 .net-star.on { color: var(--text-2); }
-.net-authors { margin-top: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-2); }
-.net-authors-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-sm); }
-.net-authors-line .sp { flex: 1; }
 /* 나는 사람들 칸 위에 따로 (10/4 16:52) */
 .net-me { margin-bottom: var(--sp-4); }
 /* 연구 분야 이름표 (10/4 17:05) */
@@ -50,10 +35,6 @@
 
 /* 사람 카드의 분야: 첫 이름표 + 나머지 수 (10/4 19:07) */
 .net-more { font-size: var(--fs-2xs); color: var(--text-3); align-self: center; cursor: default; }
-
-/* 노트 저자 한 줄: 나 카드 아래, 고르기는 내 페이지에서 (10/4 19:08) */
-.net-me .net-authors-line { margin-top: var(--sp-2); }
-.net-go { margin-left: auto; }
 
 /* 등록 추천 카드 (10/4 19:08, 12/1부터 사람 카드와 같은 카드 틀 .kcard.pv-left .net-card): 사진 · 이름 … ＋ 더하기와 × 빼기 · 편 수와 최근 논문 */
 .net-suggest { margin-top: var(--sp-5); }
@@ -88,10 +69,7 @@
 .net-facts dd { margin: 0; min-width: 0; }
 .net-facts .tag-edit { margin: 0; }
 .net-inline { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
-.net-edit { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: var(--sp-4); }
-.net-edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
-.net-edit-hint { font-size: var(--fs-xs); margin: 0; }
-@media (max-width: 640px) { .net-edit-grid { grid-template-columns: 1fr; } .net-facts { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .net-facts { grid-template-columns: 1fr; } }
 
 /* 분야 더하기: 찾는 칸이 먼저 (10/4 18:53 "전체를 펼치면 찾기가 힘들어") */
 .net-pick { position: relative; display: inline-block; }

@@ -1,10 +1,10 @@
 // ---------- 개념노트 (Markdown, shared-library/concepts/*.md, 서버 conceptNotes.ts) ----------
-import type { ConceptBib, ConceptBrief, ConceptSearch, ConceptLinks, ConceptList, ConceptMacros, ConceptMd, ConceptMemo, ConceptMemoBody, ConceptResolved, ConceptRows, ConceptSources, ConceptSubjects, ConceptUsage, ConceptBodyBody, ConceptFlagBody, ConceptReviewBody, ConceptCheck, ConceptIssue, ConceptSort, ConceptMissing, ConceptRelinkBody, ConceptRelinked, ConceptRelinkUndoBody, ConceptRelinkUndone } from '@rw/core/contract/concepts'
+import type { ConceptBib, ConceptBrief, ConceptSearch, ConceptLinks, ConceptList, ConceptMacros, ConceptMd, ConceptResolved, ConceptRows, ConceptSources, ConceptSubjects, ConceptUsage, ConceptBodyBody, ConceptFlagBody, ConceptReviewBody, ConceptCheck, ConceptIssue, ConceptSort, ConceptMissing, ConceptRelinkBody, ConceptRelinked, ConceptRelinkUndoBody, ConceptRelinkUndone } from '@rw/core/contract/concepts'
 import { enc, json, req, send } from './http'
 import type { FileLastChange } from '@rw/core/contract/history'
 import type { LibraryGitPlan, LibraryGitStarted, LibraryRepo } from '@rw/core/contract/library'
 
-export type { CheckState, ConceptMd, ConceptSource, ConceptSources, ConceptRow, ConceptIssue, ConceptCheck, ConceptSort, ConceptTableRow, ConceptMemo, ConceptUse, IdCount, ConceptBrief, ConceptMissing, ConceptSimilar, ConceptLinker } from '@rw/core/contract/concepts'
+export type { CheckState, ConceptMd, ConceptSource, ConceptSources, ConceptRow, ConceptIssue, ConceptCheck, ConceptSort, ConceptTableRow, ConceptUse, IdCount, ConceptBrief, ConceptMissing, ConceptSimilar, ConceptLinker } from '@rw/core/contract/concepts'
 
 export type { LibraryGitPlan } from '@rw/core/contract/library'
 
@@ -12,14 +12,10 @@ export const conceptsApi = {
   read: (id: string) => req(`/api/concepts/${enc(id)}`).then((r) => json<ConceptMd>(r)),
   sources: (id: string) => req(`/api/concepts/${enc(id)}/sources`).then((r) => json<ConceptSources>(r)),
   macros: () => req('/api/concepts/macros').then((r) => json<ConceptMacros>(r)),
-  setChecked: (id: string, on: boolean, baseHash: string) => req(`/api/concepts/${enc(id)}/checked`, send('POST', { on, baseHash } satisfies ConceptFlagBody)).then((r) => json<ConceptMd>(r)),
   setLocked: (id: string, on: boolean, baseHash: string) => req(`/api/concepts/${enc(id)}/locked`, send('POST', { on, baseHash } satisfies ConceptFlagBody)).then((r) => json<ConceptMd>(r)),
   /** 사용자 확인 고르기: 표시 없음 · 검토 예정 · 확인함 */
   setReview: (id: string, choice: 'none' | 'todo' | 'ok', baseHash: string) => req(`/api/concepts/${enc(id)}/review`, send('POST', { choice, baseHash } satisfies ConceptReviewBody)).then((r) => json<ConceptMd>(r)),
   assetUrl: (name: string) => `/api/concepts/asset?name=${enc(name)}`,
-  /** 본문 밖 메모 (concepts/<id>.memo.md): 할 일·코멘트·작업 지침 */
-  memo: (id: string) => req(`/api/concepts/${enc(id)}/memo`).then((r) => json<ConceptMemo>(r)),
-  saveMemo: (id: string, text: string, baseHash: string) => req(`/api/concepts/${enc(id)}/memo`, send('PUT', { text, baseHash } satisfies ConceptMemoBody)).then((r) => json<ConceptMemo>(r)),
   /** 색인에서 한 쪽씩 (노트가 수만 개여도 전체를 받지 않는다) */
   list: (q: ConceptListQuery) => req(`/api/concepts/list?${listQs(q)}`).then((r) => json<ConceptList>(r)),
   subjects: (q: ConceptListQuery) => req(`/api/concepts/subjects?${listQs(q)}`).then((r) => json<ConceptSubjects>(r)).then((r) => r.subjects),

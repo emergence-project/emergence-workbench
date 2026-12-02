@@ -26,7 +26,6 @@
 .week-rt { font-size: var(--fs-2xs); font-weight: var(--fw-strong); color: var(--text-2); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .week-ev { font-size: var(--fs-xs); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .week-ev i { font-style: normal; display: inline-block; width: 13px; color: var(--text-3); }
-.week-ev.ev-done i { color: var(--text-2); }
 .week-ev.ev-due { color: var(--text); }
 .week-ev.ev-due i { color: var(--s-blocked); }
 .week-legend { font-size: var(--fs-xs); color: var(--text-3); }

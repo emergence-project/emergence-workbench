@@ -7,7 +7,7 @@ import path from 'node:path'
 import { compileLibraryNote } from '../latex.js'
 import { listLibraryPreambles } from '../library.js'
 import { contentTypeOf, listMaterials } from '../materials.js'
-import { createConcept, createPaper, findStudyAsset, libraryNoteFile, listStudy, readLibraryNote, readStudy, writeLibraryNote } from '../libraryNotes.js'
+import { createConcept, createPaper, findStudyAsset, libraryNoteFile, readLibraryNote, readStudy, writeLibraryNote } from '../libraryNotes.js'
 import { WorkbenchError, ConflictError } from '../workbench.js'
 import { setProjectConcept } from '../projectConcepts.js'
 import { checkCitations, citedKeys } from '../libraryBib.js'
@@ -94,8 +94,7 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
     if (!e) throw new WorkbenchError(404, t(`bib에 없는 키: ${key}`, `Key not in bib: ${key}`))
     return createPaper(registry.libraryPath, e)
   })
-  /** Study vault (읽기만): Concept-Space 노트 목록과 본문 */
-  app.get('/api/study', replies(C.StudyList), async (): Promise<C.StudyList> => ({ path: registry.studyPath ?? null, notes: listStudy(registry.studyPath) }))
+  /** Study vault (읽기만): Concept-Space 노트 본문 */
   app.get<{ Querystring: { path: string } }>('/api/study/note', replies(C.StudyText), async (req): Promise<C.StudyText> => readStudy(registry.studyPath, String(req.query.path ?? '')))
   /** Study 노트의 ![[그림]] — 이름으로 찾아 내보낸다 (그림만, 읽기만) */
   app.get<{ Querystring: { name: string } }>('/api/study/asset', async (req, reply) => {

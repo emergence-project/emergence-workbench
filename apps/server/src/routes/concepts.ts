@@ -12,7 +12,7 @@ import { conceptSources } from '../conceptSources.js'
 import { conceptUsage } from '../conceptUsage.js'
 import { missingConcept, relinkConcepts, undoRelink } from '../conceptRelink.js'
 import { lastChange } from '../fileHistory.js'
-import { conceptAsset, inlineCites, noteFile, writeConceptBody, readConceptMd, readConceptMemo, readMacros, setConceptChecked, setConceptLocked, setConceptReview, writeConceptMemo } from '../conceptNotes.js'
+import { conceptAsset, inlineCites, noteFile, writeConceptBody, readConceptMd, readConceptMemo, readMacros, setConceptLocked, setConceptReview } from '../conceptNotes.js'
 import { contentTypeOf } from '../materials.js'
 import { libraryBibEntries } from '../papers.js'
 import { WorkbenchError } from '../workbench.js'
@@ -119,22 +119,17 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
   app.get<{ Params: { id: string } }>('/api/concepts/:id/sources', replies(C.ConceptSources), async (req): Promise<C.ConceptSources> => sourcesOf(req.params.id))
   /** 쓰는 곳과 인용: 이 개념을 쓰는 프로젝트마다, 개념노트의 출처를 그 프로젝트 bib도 갖고 있는지 */
   app.get<{ Params: { id: string } }>('/api/concepts/:id/usage', replies(C.ConceptUsage), async (req): Promise<C.ConceptUsage> => ({ uses: conceptUsage(registry, req.params.id, sourcesOf(req.params.id).sources) }))
-  /** "확인함" 켜기·끄기, 고치기 잠금 켜기·끄기. 머리말만 고치고 본문은 그대로 */
-  const flag = (set: typeof setConceptChecked) => async (req: { params: { id: string }; body?: unknown }): Promise<C.ConceptMd> => {
+  /** 고치기 잠금 켜기·끄기. 머리말만 고치고 본문은 그대로 */
+  const flag = (set: typeof setConceptLocked) => async (req: { params: { id: string }; body?: unknown }): Promise<C.ConceptMd> => {
     const { on, baseHash } = parseBody(C.ConceptFlagBody, req.body)
     return set(registry.libraryPath, req.params.id, on, baseHash)
   }
-  app.post<{ Params: { id: string } }>('/api/concepts/:id/checked', replies(C.ConceptMd), flag(setConceptChecked))
   app.post<{ Params: { id: string } }>('/api/concepts/:id/locked', replies(C.ConceptMd), flag(setConceptLocked))
   /** 사용자 확인 고르기: 표시 없음 · 검토 예정 · 확인함 */
   app.post<{ Params: { id: string } }>('/api/concepts/:id/review', replies(C.ConceptMd), async (req): Promise<C.ConceptMd> => {
     const { choice, baseHash } = parseBody(C.ConceptReviewBody, req.body)
     return setConceptReview(registry.libraryPath, req.params.id, choice, baseHash)
   })
-  /** 메모: 본문 밖의 할 일·코멘트·작업 지침 (concepts/<id>.memo.md). 노트가 잠겨도 고칠 수 있다 */
+  /** 메모: 본문 밖의 옛 메모 파일(concepts/<id>.memo.md) 읽기. 안전 검사(scripts/safety/check-repo.mjs)가 저장 · 복원 비교에 쓴다 */
   app.get<{ Params: { id: string } }>('/api/concepts/:id/memo', replies(C.ConceptMemo), async (req): Promise<C.ConceptMemo> => readConceptMemo(registry.libraryPath, req.params.id))
-  app.put<{ Params: { id: string } }>('/api/concepts/:id/memo', replies(C.ConceptMemo), async (req): Promise<C.ConceptMemo> => {
-    const { text, baseHash } = parseBody(C.ConceptMemoBody, req.body)
-    return writeConceptMemo(registry.libraryPath, req.params.id, text, baseHash)
-  })
 }

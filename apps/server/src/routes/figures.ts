@@ -8,11 +8,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import * as H from '@rw/core/contract/history'
 import { lastChangeOf, yamlEntryLines } from '../fileHistory.js'
-import { addFigure, FIGURES_META, figureFile, listFigureSources, resolveFigure, setFigureMeta, tikzSvg } from '../figures.js'
+import { addFigure, FIGURES_META, figureFile, setFigureMeta, tikzSvg } from '../figures.js'
 import { openWithSystem, revealInFinder } from '../materials.js'
-import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
-import { t } from '../i18n.js'
 
 const TYPES = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', pdf: 'application/pdf' } as const
 
@@ -42,13 +40,6 @@ export function registerFigures(app: FastifyInstance, ctx: RouteContext): void {
       finally { ctx.libraryReads.invalidateFigures() }
     }
     return reply.type(TYPES[kind]).send(fs.createReadStream(abs))
-  })
-  /** 노트의 ![[이름]]: 그 프로젝트(rid) 전용 그림 먼저, 그다음 공용 */
-  app.get<{ Querystring: { name?: string; rid?: string } }>('/api/figures/embed', async (req, reply) => {
-    const name = (req.query.name ?? '').trim()
-    const fig = resolveFigure(listFigureSources(registry), name, req.query.rid || undefined)
-    if (!fig) throw new WorkbenchError(404, t(`없는 그림: ${name}`, `No such figure: ${name}`))
-    return reply.redirect(`/api/figures/file?id=${encodeURIComponent(fig.id)}`)
   })
   /** 끌어다 놓은 그림 (application/octet-stream, ?name=파일 이름, ?scope=library 또는 프로젝트 id) */
   app.put<{ Querystring: { name?: string; scope?: string }; Body: Buffer }>('/api/figures/upload', { bodyLimit: 50 * 1024 * 1024, ...replies(C.FigureAdded) }, async (req): Promise<C.FigureAdded> =>

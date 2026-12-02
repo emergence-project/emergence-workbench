@@ -204,8 +204,6 @@
 .about-tags th:nth-child(2) { width: 6em; }
 .about-tags td:first-child, .about-tags td:nth-child(2) { white-space: nowrap; }
 /* 절 제목 옆 "업데이트 #n" (10/15 소개와 업데이트 1대1): 마지막으로 고친 업데이트로 가는 링크 */
-/* 기호 표 안의 묶음 머리 줄 */
-.about-sym-table .about-sym-group td { color: var(--text-2); font-size: var(--fs-sm); padding-top: var(--sp-3); }
 
 /* 절 확인 (11/11 안 C′): 오른쪽 사이드바 정보 칸의 이력 보기. 절 머리 오른쪽에 확인 전 · 반영 대기(둘 다 무채색 처리 상태 태그, 11/29) · 이력 보기에서만 확인함 */
 .about-tools .crumb b { font-weight: var(--fw-medium); }
