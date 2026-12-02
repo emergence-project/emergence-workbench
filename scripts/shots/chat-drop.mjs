@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { chromium, request } from 'playwright-core'
+
+// 에이전트 입력란에 그림 파일 끌어 놓기 (12/2 「그림 파일 드롭이 안 된다」, chatDrop.ts): 끌고 들어오면 입력란이 놓을 곳으로 보이고,
+// 놓으면 붙여넣기 · 「그림 추가」와 같은 그림 칩(작은 그림)이 붙는다. 입력란이 든 대화 칸 어디에 놓아도 붙고, 그 밖에 놓으면 아무 일이 없다(창이 그 파일로 넘어가지 않음).
+// 끌기는 브라우저의 실제 끌어 놓기 처리를 거치게 CDP Input.dispatchDragEvent로 파일 경로를 실어 보낸다(합성 DOM 사건은 dragenter · 놓을 자리 판단을 건너뛴다).
+// 쓰기 요청은 모두 막는다. 대화 하나만 예제 서버 API로 만든다(input-drafts.mjs의 대화 사례와 같게).
+// pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/chat-drop.mjs <url> [그림 폴더]
+assert(process.argv[2], 'Usage: node scripts/shots/chat-drop.mjs <loopback-sandbox-url> [output-directory]')
+const base = new URL(process.argv[2])
+assert(['http:', 'https:'].includes(base.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname))
+assert.equal(base.pathname, '/')
+const out = path.resolve(process.argv[3] ?? 'shots/chat-drop')
+await fs.mkdir(out, { recursive: true })
+const api = await request.newContext({ baseURL: base.href })
+const registry = await (await api.get('/api/researches')).json()
+assert.equal(registry.sandbox, true, 'Requires a sandbox server')
+const rid = registry.researches[0].id
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+// 끌어 올 파일: 1×1 PNG 하나와 글 파일 하나 (실행마다 임시 폴더, 끝나면 지운다)
+const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'rw-chat-drop-'))
+const png = path.join(tmp, 'drop-shot.png')
+await fs.writeFile(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'))
+const txt = path.join(tmp, 'notes.txt')
+await fs.writeFile(txt, 'not an image')
+let failed = false
+
+async function caseOf(name, run) {
+  if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
+  const context = await browser.newContext({ viewport: { width: 1200, height: 760 }, reducedMotion: 'reduce' })
+  const page = await context.newPage()
+  page.setDefaultTimeout(10000)
+  await page.addInitScript(() => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route(`${base.origin}/api/**`, (route) => ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
+    ? route.fallback() : route.fulfill({ status: 405, json: { error: 'Unexpected mutation blocked by read-only browser test' } }))
+  try { await run(page, context); assert.deepEqual(errors, [], 'Application threw during the browser regression'); console.log(`PASS ${name}`) }
+  catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
+  finally { await context.close().catch(() => {}) }
+}
+
+/** (x, y)로 파일을 끌고 들어와 두 번 움직인 뒤 hold면 멈추고, 아니면 놓는다. 놓기 전 모습을 보려면 hold */
+async function dragFile(page, context, file, at, { hold = false } = {}) {
+  const cdp = await context.newCDPSession(page)
+  const data = { items: [], files: [file], dragOperationsMask: 1 }
+  for (const type of ['dragEnter', 'dragOver', 'dragOver']) await cdp.send('Input.dispatchDragEvent', { type, ...at, data })
+  if (hold) return () => cdp.send('Input.dispatchDragEvent', { type: 'drop', ...at, data })
+  await cdp.send('Input.dispatchDragEvent', { type: 'drop', ...at, data })
+  return undefined
+}
+const middle = async (locator) => { const b = await locator.boundingBox(); assert(b, 'The drop target is not on screen'); return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
+const composer = (page) => page.locator('[data-ui="에이전트 입력란"]').first()
+
+await caseOf('drop-png-on-input', async (page, context) => {
+  await page.goto(new URL('#/agent', base).href)
+  const box = composer(page)
+  await box.locator('textarea').waitFor()
+  const drop = await dragFile(page, context, png, await middle(box.locator('textarea')), { hold: true })
+  // 끄는 동안 입력란이 놓을 곳으로 보인다
+  await box.locator('[data-ui="그림 놓을 곳"]').waitFor()
+  await drop?.()
+  await box.locator('.ac-chip-thumb').waitFor()
+  assert.equal(await box.locator('[data-ui="그림 놓을 곳"]').count(), 0, 'The drop target stayed after the drop')
+  assert.match(await box.locator('[data-ui="첨부 칩"]').innerText(), /drop-shot\.png/, 'The chip does not name the dropped file')
+  assert.equal(await box.locator('textarea').inputValue(), '', 'The file was dropped into the text instead of attached')
+})
+
+await caseOf('drop-png-on-conversation', async (page, context) => {
+  // 대화 줄 위(입력란 밖)에 놓아도 그 대화의 입력란에 붙는다
+  const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '끌어 놓기 사례', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
+  await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+  const box = composer(page)
+  await box.locator('textarea').waitFor()
+  await dragFile(page, context, png, await middle(page.locator('[data-ui="대화 줄들"]')))
+  await box.locator('.ac-chip-thumb').waitFor()
+  assert.equal(page.url(), new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+})
+
+await caseOf('drop-outside-does-nothing', async (page, context) => {
+  // 대화 칸 밖(대화 목록)에 놓으면 붙지도, 창이 그 파일로 넘어가지도 않는다
+  await page.goto(new URL('#/agent', base).href)
+  const box = composer(page)
+  await box.locator('textarea').waitFor()
+  const before = page.url()
+  await dragFile(page, context, png, await middle(page.locator('.ac-list').first()))
+  await page.waitForTimeout(300)
+  assert.equal(page.url(), before, 'The window left the app for the dropped file')
+  assert.equal(await box.locator('[data-ui="첨부 칩"]').count(), 0, 'A drop outside the conversation attached the file')
+  assert.equal(await box.locator('[data-ui="그림 놓을 곳"]').count(), 0)
+})
+
+await caseOf('drop-text-file-says-why', async (page, context) => {
+  await page.goto(new URL('#/agent', base).href)
+  const box = composer(page)
+  await box.locator('textarea').waitFor()
+  await dragFile(page, context, txt, await middle(box.locator('textarea')))
+  await page.locator('.ac-hint.error-text', { hasText: '그림만 끌어 놓을 수 있습니다' }).waitFor()
+  assert.equal(await box.locator('[data-ui="첨부 칩"]').count(), 0)
+})
+
+await browser.close()
+await fs.rm(tmp, { recursive: true, force: true })
+process.exit(failed ? 1 : 0)

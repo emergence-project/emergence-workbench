@@ -9,6 +9,7 @@ import { applyUi, cachedUi } from './ui'
 import { phoneStart } from './phoneLayout'
 import { watchPageSelection } from './RecordContext'
 import { watchTips } from './tipPlace'
+import { guardFileDrops } from './chatDrop'
 import './i18n'
 import './tokens.css'
 // 화면별 스타일. 순서가 곧 우선순위다: 새 화면은 자기 파일을 만들어 맨 아래에 한 줄 더한다
@@ -106,6 +107,8 @@ applyUi(cachedUi())
 phoneStart()
 watchPageSelection()
 watchTips()
+// 받는 곳이 없는 자리에 놓은 파일로 창이 넘어가지 않게 (12/2)
+guardFileDrops()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
