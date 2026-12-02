@@ -19,6 +19,11 @@ describe('자동 압축 기준', () => {
     // 창이 20만인 모델: 50%는 13.3만 창(10만에서 요약), 10%는 Claude Code가 받는 가장 작은 값 10만
     expect(compactWindowFor(50, 200_000)).toBe(133_000)
     expect(compactWindowFor(10, 200_000)).toBe(100_000)
+    // 잘린 창의 실제 요약 자리 (화면의 「약 n 토큰에서」가 쓰는 값): 20만 창 모델의 15%는 3만이 아니라 6.7만에서
+    expect(compactWindowFor(15, 200_000)).toBe(100_000)
+    expect(compactAtOf(compactWindowFor(15, 200_000), 200_000)).toBe(67_000)
+    // 100만 창에서는 잘리지 않아 모든 고르기가 정확히 그 %
+    for (const p of COMPACT_PCTS) expect(compactAtOf(compactWindowFor(p), 1_000_000)).toBe(p * 10_000)
     // 모델 창보다 크지 않다
     for (const p of COMPACT_PCTS) expect(compactWindowFor(p, 120_000)).toBeLessThanOrEqual(120_000)
   })

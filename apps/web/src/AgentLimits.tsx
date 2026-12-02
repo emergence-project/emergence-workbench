@@ -1,7 +1,7 @@
 // 설정 › 에이전트 › 권한과 자동화 범위 › 앱이 정하는 값 (12/2, 시안 「에이전트 설정 탭 넷」 3절, 결정 8 C 「앱이 정하는 값도 고칠 수 있게」).
 // 동시 실행 수(앱이 컴퓨터 크기로 정한 상한보다 낮추기만) · 자동 압축 기준(Claude 대화가 모델 창의 이 %만큼 차면 앞 내용을 요약, 중앙 대화 · 그 밖의 대화 두 줄, 12/2 시안 i-pct).
 // 값은 설정의 limits, 서버와 맞춘 맥은 서버의 값
-import { CHAT_PICK_MAX, COMPACT_DEFAULTS, COMPACT_PCTS, MODEL_WINDOW_GUESS, compactPctOf, type AgentLimits } from '@rw/core'
+import { CHAT_PICK_MAX, COMPACT_DEFAULTS, COMPACT_PCTS, MODEL_WINDOW_GUESS, compactAtOf, compactPctOf, compactWindowFor, type AgentLimits } from '@rw/core'
 import type { AgentSettingsBody } from '@rw/core/contract/settings'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -50,7 +50,8 @@ export function AgentLimits() {
 function CompactRow({ central, limits, off, save }: { central: boolean; limits?: AgentLimits; off: boolean; save: (patch: AgentSettingsBody) => void }) {
   const pct = compactPctOf(limits, central)
   const first = COMPACT_DEFAULTS[central ? 'central' : 'other']
-  const at = Math.round((pct / 100) * MODEL_WINDOW_GUESS)
+  // 실제로 요약하는 자리: Claude Code가 받는 창의 범위(10만 ~ 모델 창)로 자른 뒤의 값 (지금 모델 100만에서는 % 그대로)
+  const at = compactAtOf(compactWindowFor(pct, MODEL_WINDOW_GUESS), MODEL_WINDOW_GUESS)
   const name = central ? t('자동 압축 기준 · 중앙 대화', 'Auto-compact · Central') : t('자동 압축 기준 · 그 밖의 대화', 'Auto-compact · Other conversations')
   const desc = central
     ? t(`중앙 대화가 모델 창의 이만큼 차면 앞 내용을 요약해 이어 갑니다. 지금 모델(창 100만)이면 약 ${at / 10_000}만 토큰에서.`, `Central summarizes earlier turns and goes on when its context fills this share of the model window. With the current models (1M window) that is about ${at / 1000}k tokens.`)
