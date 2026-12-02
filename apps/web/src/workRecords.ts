@@ -1,7 +1,7 @@
 import type { CommentEntry, RecordFile } from './api/comments'
 import { isUserTurnRecord, type RecordAt } from './recordsPanelHelpers'
 import { t } from './i18n'
-import type { RecordFilter } from './recordLabels'
+import { recordTitleLabel, type RecordFilter } from './recordLabels'
 
 export type { RecordFilter } from './recordLabels'
 
@@ -91,7 +91,7 @@ export interface RecordPlace { target: string; title: string; kind: PlaceKind; c
 export function placesOf({ open, done }: { open: RecordAt[]; done: RecordAt[] }): RecordPlace[] {
   const by = new Map<string, RecordPlace>()
   for (const [rows, isOpen] of [[open, true], [done, false]] as const) for (const { file, c } of rows) {
-    const p = by.get(file.target) ?? { target: file.target, title: file.target === 'project' ? t('이 프로젝트', 'This project') : file.title, kind: placeKind(file.target), count: 0, turn: 0, latest: '' }
+    const p = by.get(file.target) ?? { target: file.target, title: file.target === 'project' ? t('이 프로젝트', 'This project') : recordTitleLabel(file.title), kind: placeKind(file.target), count: 0, turn: 0, latest: '' }
     if (isOpen) { p.count++; if (isUserTurnRecord(c)) p.turn++ }
     const stamp = writtenAt({ entry: c }).stamp
     if (stamp > p.latest) p.latest = stamp

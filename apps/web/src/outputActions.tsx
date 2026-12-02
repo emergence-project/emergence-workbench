@@ -74,7 +74,7 @@ export function OutputDeleteDialog({ list, onDone, onDelete }: { list: OutputRow
         <ul className="out-del-list">{ok.map((o) => <li key={o.id}><b>{o.name}</b><span className="muted">{versionsText(o)} · {bytes(o.total)}</span></li>)}</ul>
         <p>{t('이 컴퓨터와 저장소에서 그 폴더(workbench/outputs/ 안)가 사라지고, 앱에서는 되살릴 수 없습니다. git에 올렸던 판은 저장소의 지난 커밋에만 남습니다.', 'Its folder (inside workbench/outputs/) is removed from this computer and the repository, and the app cannot bring it back. Versions that were in git remain only in earlier commits.')}</p>
         <p><b>{t('남는 것', 'What stays')}</b> · {t('건넨 대화와 그 글은 그대로입니다.', 'The conversation that handed it over, and its messages, stay as they are.')}</p>
-        {used.length > 0 && <p><b>{t('삭제하지 않는 것', 'Not deleted')}</b> · {used.map((o) => `「${o.name}」`).join(', ')}{t('은 근거로 쓰이고 있어 그대로 둡니다. 근거에서 빼면 삭제할 수 있습니다.', ': used as evidence, so it stays. Remove it from the evidence to delete it.')}</p>}
+        {used.length > 0 && <p><b>{t('삭제하지 않는 것', 'Not deleted')}</b> · {used.map((o) => t(`「${o.name}」`, `"${o.name}"`)).join(', ')}{t('은 근거로 쓰이고 있어 그대로 둡니다. 근거에서 빼면 삭제할 수 있습니다.', ': used as evidence, so it stays. Remove it from the evidence to delete it.')}</p>}
       </div>
     </Dialog>
   )

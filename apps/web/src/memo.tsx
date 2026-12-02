@@ -12,6 +12,7 @@ import { askConfirm } from './askText'
 import { journalDeletePrompt, journalEntryActions } from './journalActions'
 import { isNoteTarget, journalTargetRoute, type NoteOf } from './journalTargets'
 import { shown, t } from './i18n'
+import { journalTextLabel } from './recordLabels'
 import { looksLikeRepoPath, RepoPathContext } from './repoPaths'
 import { textLinks } from './textLinks'
 import { AppLinkCode, AppLinkText, MdLink } from './AppLinkText'
@@ -202,7 +203,7 @@ function MemoItem({ e, rid, noteOf, onToggle, onEdit, onDelete, hideTodoKind }: 
       <SendBox onSend={() => { if (draft !== null) save() }} onKeyDown={(ev) => { if (draft !== null && ev.key === 'Escape') setDraft(null) }}>
         {draft !== null
           ? <ListArea className="mi-edit" autoFocus value={draft} rows={Math.min(8, draft.split('\n').length + 1)} onText={setDraft} />
-          : <div className="mi-text"><MemoText text={e.text} /></div>}
+          : <div className="mi-text"><MemoText text={journalTextLabel(e.text)} /></div>}
         <div className="mi-meta" data-ui="시각·붙은 곳">
           <span>
             {e.time} · {e.target === RESEARCH_TARGET ? t('이 프로젝트', 'This project') : <button type="button" className="a" onClick={() => openTarget(rid, e.target, noteOf)}>{targetTitle(e.target, noteOf)}</button>}

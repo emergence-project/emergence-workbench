@@ -10,7 +10,7 @@ import { resultsForQuery, type QueryResults } from './queryResults'
 import { josa, t } from './i18n'
 import { aboutIndex, definitionsFirst } from './aboutSearch'
 import { openRecord } from './openRecord'
-import { kindLabel } from './recordLabels'
+import { kindLabel, recordTitleLabel } from './recordLabels'
 
 /** 결과 한 줄. 누르면 to로 가거나 run을 한다 (기록은 그 자리를 열고 그 기록을 보인다) */
 interface Hit { key: string; title: string; kind: string; where?: string; icon: ReactNode; to?: Route; run?(): void; record?: boolean }
@@ -43,7 +43,7 @@ const RECORD_ICON: Record<string, ReactNode> = { 메모: Icon.memo, 코멘트: I
 const recordHit = (r: RecordHit): Hit => ({ record: true,
   key: `record:${r.rid}:${r.target}:${r.id}`, title: r.text || t('(빈 기록)', '(empty record)'), icon: RECORD_ICON[r.kind] ?? Icon.comment,
   kind: r.archived ? t(`${kindLabel(r.kind)} · 보관`, `${kindLabel(r.kind)} · Archived`) : kindLabel(r.kind),
-  where: [r.rid === LIBRARY_RID ? t('지식', 'Knowledge') : r.project, r.target === 'project' ? undefined : r.place].filter(Boolean).join(' › ') || undefined,
+  where: [r.rid === LIBRARY_RID ? t('지식', 'Knowledge') : r.project, r.target === 'project' ? undefined : recordTitleLabel(r.place)].filter(Boolean).join(' › ') || undefined,
   run: () => openRecord(r),
 })
 

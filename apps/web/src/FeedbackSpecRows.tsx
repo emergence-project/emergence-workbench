@@ -49,7 +49,7 @@ function decisions(e: FeedbackItem): { at: string; text: string }[] {
   const all = e.review ? [...(e.review.history ?? []), e.review] : []
   const confirm = centralConfirmation(e)
   return all.filter((v) => v.verdict === '진행' || v.verdict === '논의' || v.verdict === '중단')
-    .map((v) => ({ at: v.at, text: `${v === confirm ? confirmName() : sayName(v.verdict)}${v.note ? ` 「${v.note.split('\n')[0]}」` : ''}` }))
+    .map((v) => ({ at: v.at, text: `${v === confirm ? confirmName() : sayName(v.verdict)}${v.note ? ` ${t(`「${v.note.split('\n')[0]}」`, `"${v.note.split('\n')[0]}"`)}` : ''}` }))
 }
 
 /** 완료 조건 · 범위 · 정한 것 줄 (보는 때와 고치는 때가 같은 표) */

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { RuleAnswer } from '@rw/core/contract/rules'
 import { answerRule, rulesView, type RuleEntry, type RuleRow, type RulesView } from './api'
 import { flash } from './flash'
-import { t } from './i18n'
+import { lang, t } from './i18n'
 import { qk, queryClient } from './queries'
 import { go } from './router'
 
@@ -21,6 +21,13 @@ const VERDICT: Record<RuleEntry['verdict'], string> = {
 const AUDIENCE: Record<NonNullable<RuleEntry['audience']>, string> = { uses: t('앱을 쓰는 에이전트', 'Agents using the app'), fixes: t('앱을 고치는 에이전트', 'Agents fixing the app'), both: t('둘 다', 'Both') }
 const ENFORCE: Record<NonNullable<RuleEntry['enforce']>, string> = { prompt: t('글', 'Written'), code: t('코드', 'Code'), both: t('글과 코드', 'Both') }
 const GONE = new Set<RuleEntry['verdict']>(['removed', 'reverted'])
+
+/** 보일 글: 영어 화면이면 목록의 영어 칸(registry.json의 en, 12/2). 없으면 한국어 그대로 */
+export const ruleShown = (e: RuleEntry): RuleEntry => (lang === 'en' && e.en ? { ...e, ...e.en } : e)
+/** 서버가 붙인 알릴 것(ruleRegistry.ts flagsOf)의 영어 */
+const flagShown = (f: string): string => t(f, f
+  .replace(/^다시 볼 날\((.+)\)이 지났습니다$/, 'The review date ($1) has passed')
+  .replace(/^커밋 (\d+)개 중 (\d+)개\((\d+)%\)가 이 규칙 때문에 줄을 썼습니다$/, '$2 of $1 commits ($3%) wrote a line because of this rule'))
 
 export const useRulesView = () => useQuery({ queryKey: qk.rules, queryFn: rulesView, staleTime: 60_000 })
 /** 사용자가 정할 줄: 판정이 결정 필요인데 아직 답이 없는 것 (서버 needsUser와 같다) */
@@ -81,7 +88,7 @@ function measured(r: RuleRow): string {
   const m = r.measured
   if (m?.attest !== undefined && m.commits) return t(`줄 ${Math.round((100 * m.attest) / m.commits)}%`, `lines ${Math.round((100 * m.attest) / m.commits)}%`)
   if (m?.touch !== undefined) return t(`고친 커밋 ${m.touch}`, `${m.touch} commits`)
-  return r.entry.gauge ?? '—'
+  return ruleShown(r.entry).gauge ?? '—'
 }
 
 const ANSWER_NAME: Record<RuleAnswer['answer'], string> = { 진행: t('진행', 'Proceed'), 그대로: t('그대로 두기', 'Leave as is'), 나중에: t('나중에 다시', 'Later') }
@@ -117,7 +124,7 @@ function Answer({ row }: { row: RuleRow }) {
 
 /** 펼친 줄: 왜 · 어디 · 잰 것 · 메모 · 코드로 옮길 길 · 답 */
 function More({ row }: { row: RuleRow }) {
-  const e = row.entry
+  const e = ruleShown(row.entry)
   const m = row.measured
   return (
     <>
@@ -129,7 +136,7 @@ function More({ row }: { row: RuleRow }) {
         {e.gauge && <span><b>{t('잴 것', 'Gauge')}</b> {e.gauge}</span>}
         <span><b>{t('메모', 'Note')}</b> {e.note}</span>
         {e.toCode && <span><b>{t('코드로 옮길 길', 'Way to move it into code')}</b> {e.toCode}</span>}
-        {row.flags.map((f) => <span key={f} className="rt-due">{f}</span>)}
+        {row.flags.map((f) => <span key={f} className="rt-due">{flagShown(f)}</span>)}
       </div>
       <Answer row={row} />
     </>
@@ -155,7 +162,7 @@ function Row({ row, cols }: { row: RuleRow; cols: 'rule' | 'exp' }) {
   }, [e.id])
   return (
     <div className="rt-row" id={`rule-${e.id}`} ref={box}>
-      <button className="rt-name" aria-expanded={open} onClick={() => setOpen(!open)}>{e.rule}</button>
+      <button className="rt-name" aria-expanded={open} onClick={() => setOpen(!open)}>{ruleShown(e).rule}</button>
       {cols === 'rule' ? <span className="tag">{ENFORCE[e.enforce ?? 'prompt']}</span> : <span className="num">{day(e.since)}</span>}
       <Verdict row={row} />
       <span className="num rt-cut">{measured(row)}</span>
@@ -183,7 +190,7 @@ function Gone({ rows }: { rows: RuleRow[] }) {
   return (
     <details className="rt-gone">
       <summary>{t(`되돌리거나 없앤 것 ${rows.length}`, `Reverted or removed: ${rows.length}`)}</summary>
-      {rows.map((r) => <div key={r.entry.id} className="rt-gone-row"><b>{r.entry.rule}</b> · {VERDICT[r.entry.verdict]} {day(r.entry.review)} · {r.entry.note}</div>)}
+      {rows.map((r) => <div key={r.entry.id} className="rt-gone-row"><b>{ruleShown(r.entry).rule}</b> · {VERDICT[r.entry.verdict]} {day(r.entry.review)} · {ruleShown(r.entry).note}</div>)}
     </details>
   )
 }

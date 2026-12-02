@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { userTurn } from '@rw/core'
+import { CENTRAL_ASK_EN, isCentralAsk, userTurn } from '@rw/core'
 import { api, type FeedbackItem } from './api'
 import { notifyPermission } from './AgentChats'
 import { appInView } from './bannerQueue'
@@ -29,7 +29,7 @@ export function newTurns(before: Set<string> | null, entries: FeedbackItem[], no
 /** 알림 글: 묻는 것이 있으면 그것, 없으면 처리 첫 줄이나 교정한 원문 */
 export function turnBody(e: FeedbackItem): string {
   const s = e.status
-  const line = (s?.ask || s?.note?.split('\n')[0] || s?.clean || e.text).replace(/\s+/g, ' ')
+  const line = ((isCentralAsk(s) ? t(s!.ask!, CENTRAL_ASK_EN) : s?.ask) || s?.note?.split('\n')[0] || s?.clean || e.text).replace(/\s+/g, ' ')
   return `${feedbackLabel(s?.state ?? '대기')} · ${line.slice(0, 140)}`
 }
 

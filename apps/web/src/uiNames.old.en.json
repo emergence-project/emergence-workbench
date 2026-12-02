@@ -123,5 +123,9 @@
   "제목 확인 입력란": "Title confirmation field",
   "기록 대화 묶음": "Record conversations group",
   "직접 연 대화 묶음": "Opened conversations group",
-  "자동 압축 기준": "Auto-compact at"
+  "자동 압축 기준": "Auto-compact at",
+  "기록 칸": "Records sidebar",
+  "목록": "List",
+  "컴파일": "Compile",
+  "이력": "History"
 }

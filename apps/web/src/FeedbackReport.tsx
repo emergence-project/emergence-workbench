@@ -1,5 +1,5 @@
 // 피드백 표에서 펼친 항목 = 보고서 한 장 + 대화 (12/2 사용자 결정 「이대로 만들기」, 시안 feedback-redesign 3절). 폭과 상관없이 한 칸
-import { centralUnconfirmed, confirmedInChat, isCentralAsk } from '@rw/core'
+import { CENTRAL_ASK_EN, centralUnconfirmed, confirmedInChat, isCentralAsk } from '@rw/core'
 import { useRef, useState } from 'react'
 import { api, type FeedbackItem, type FeedbackPickableKind } from './api'
 import { askConfirm } from './askText'
@@ -197,7 +197,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
           <SpecRows e={vis} view={view} draft={draft} setDraft={setDraft} conflicts={conflicts} />
           {st?.note && <Row name={t('처리', 'Handling')} locked={editing}><MemoText text={st.note} /></Row>}
           {ask && <Row name={t('열린 물음', 'Open question')} ui="물음" locked={editing}><MemoText text={ask} /></Row>}
-          {isCentralAsk(st) && <Row name={t('열린 물음', 'Open question')} ui="물음">{st!.ask}</Row>}
+          {isCentralAsk(st) && <Row name={t('열린 물음', 'Open question')} ui="물음">{t(st!.ask!, CENTRAL_ASK_EN)}</Row>}
           {st?.commit && <Row name={t('결과', 'Result')} locked={editing}><span className="mono">{st.version ?? st.commit}</span><InApp e={e} /></Row>}
           {st && <WorkInfo st={st} locked={editing} />}
         </dl>
@@ -218,7 +218,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
         {editing
           ? (
             <div className="fbp-edit-bar" data-ui="보고서 수정 줄">
-              <span className="muted">{t('저장하면 대화에 「보고서를 고침」으로 남고, 에이전트가 다음 판에 반영합니다.', 'Saving leaves 「Edited the report」 in the conversation, and the agent puts it in the next version.')}</span>
+              <span className="muted">{t('저장하면 대화에 「보고서를 고침」으로 남고, 에이전트가 다음 판에 반영합니다.', 'Saving leaves "Edited the report" in the conversation, and the agent puts it in the next version.')}</span>
               {editError && <span className="error-text" role="alert">{editError}</span>}
               <span className="sp" />
               <button type="button" className="a" onClick={stopEdit}>{t('취소', 'Cancel')}</button>

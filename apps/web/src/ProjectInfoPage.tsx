@@ -10,6 +10,7 @@ import { Icon } from './icons'
 import { ProjectEditDialog } from './ProjectEditDialog'
 import { PROJECT_KIND_LABEL } from './projectProfile'
 import { locale, plural, t } from './i18n'
+import { journalTextLabel } from './recordLabels'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { splitStatus, statusBody } from './statusBody'
 import { useAgentStatus, useJournal, useRecords, useTaskScan, useTopicsOverview } from './projectQueries'
@@ -224,7 +225,7 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
         <h2>{t('최근 기록', 'Recent journal')} <span className="muted">{t(`${RECENT_DAYS}일`, `${RECENT_DAYS} days`)}</span><button className="a info-more" onClick={() => go({ page: 'log', rid })}>{t('작업 일지 ›', 'Journal ›')}</button></h2>
         {!loaded && !entries.length ? <p className="muted">{t('읽는 중…', 'Loading…')}</p> : journalError && !entries.length ? <p className="muted">{t(`일지를 읽지 못했습니다: ${journalError}`, `Could not read the journal: ${journalError}`)}</p> : !recent.length ? <p className="muted">{t('최근 기록이 없습니다', 'No recent entries')}</p> : (
           <ul className="info-list">
-            {recent.map((e) => <li key={`${e.date}-${e.index}`} className="info-row static"><span className="info-row-title">{e.text.split('\n')[0]}</span><span className="muted info-row-meta">{monthDay(e.date, true)} {e.time}</span></li>)}
+            {recent.map((e) => <li key={`${e.date}-${e.index}`} className="info-row static"><span className="info-row-title">{journalTextLabel(e.text.split('\n')[0]!)}</span><span className="muted info-row-meta">{monthDay(e.date, true)} {e.time}</span></li>)}
           </ul>
         )}
       </section>
