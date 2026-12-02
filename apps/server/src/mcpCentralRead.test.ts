@@ -7,15 +7,18 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { describe, expect, it } from 'vitest'
 import type { Chat } from '@rw/core/contract/agentChats'
 import { CENTRAL_BRIEF, CENTRAL_READS } from './centralBrief.js'
+import { GH_TOOL } from './centralGuide.js'
 import { createMcpServer } from './mcp.js'
 import { chatDigest, maskSecrets, reposText } from './mcpCentralRead.js'
 import { isResearchWrite, mcpToolKinds } from './mcpToolKinds.js'
-import { ciOf, parseWorktrees, repoState, type RepoGh } from './repoStatus.js'
+import { ciOf, parseWorktrees, repoState, type RepoGh, type RepoTarget } from './repoStatus.js'
+import { centralGh, ghArgs, ghTarget } from './centralGh.js'
+import { CentralGhQuery, GH_READS } from '@rw/core/contract/centralRepos'
 import { app, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
 
-const READS = ['chat_read', 'repos_status']
+const READS = ['chat_read', 'repos_status', 'gh_read']
 const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } })
 const textOf = (r: Awaited<ReturnType<Client['callTool']>>) => (r.content as { type: string; text: string }[])[0]!.text
 
@@ -49,6 +52,7 @@ describe('중앙의 읽기 도구는 중앙에게만 (12/1)', () => {
     const names = async (opts: Parameters<typeof createMcpServer>[0]) => new Set((await (await connect(opts)).listTools()).tools.map((t) => t.name))
     const central = await names({ central: true, chat: 'c0' })
     for (const n of READS) expect(central, n).toContain(n)
+    expect(READS).toContain(GH_TOOL) // 판정의 거절 글 · 안내가 적는 이름 (centralGuide.ts)
     for (const opts of [{}, { appChat: 'c-1' }, { chat: 'c-2' }]) for (const n of READS) expect((await names(opts)).has(n), `${JSON.stringify(opts)} ${n}`).toBe(false)
     for (const n of READS) {
       expect(mcpToolKinds().get(n)).toBe('read')
@@ -196,5 +200,77 @@ describe('repos_status', () => {
     expect(v).toMatch(new RegExp(`Server: started .* pid ${process.pid}, port 5174\\.`))
     const repos = textOf(await (await connect({ central: true, chat: 'c0', fetch: f })).callTool({ name: 'repos_status', arguments: {} }))
     expect(repos).toContain('[project] sample-research')
+  })
+})
+
+describe('gh_read (12/2): 중앙의 셸은 OS 격리 안이라 gh 읽기를 서버가 대신 돌린다', () => {
+  const run = (dir: string, ...args: string[]) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe' }).toString().trim()
+  const repoAt = (name: string, url: string) => { const d = fs.mkdtempSync(path.join(tmp, `${name}-`)); execFileSync('git', ['init', '-q', '-b', 'main', d]); run(d, 'remote', 'add', 'origin', url); return d }
+
+  it('허락 목록: 하위 명령은 일곱 가지 읽기뿐이고 인자는 서버가 짠다. 바꾸는 gh · 옵션 · 다른 낱말은 계약이 받지 않는다', () => {
+    const seen = new Set<string>()
+    for (const what of GH_READS) {
+      const a = ghArgs({ what, number: 7, branch: 'claude/x' })
+      expect(Array.isArray(a), what).toBe(true)
+      if (Array.isArray(a)) seen.add(a.slice(0, 2).join(' '))
+    }
+    expect([...seen].sort()).toEqual(['pr checks', 'pr list', 'pr view', 'repo view', 'run list', 'run view'])
+    expect(ghArgs({ what: 'pr-view', number: 7 })).toEqual(['pr', 'view', '7'])
+    expect(ghArgs({ what: 'pr-checks', branch: 'claude/x' })).toEqual(['pr', 'checks', 'claude/x'])
+    expect(ghArgs({ what: 'pr-list', branch: 'claude/x' })).toEqual(['pr', 'list', '--state', 'open', '--limit', '30', '--head', 'claude/x'])
+    expect(ghArgs({ what: 'run-log', number: 9 })).toEqual(['run', 'view', '9', '--log-failed'])
+    for (const what of ['pr-view', 'pr-checks', 'run-view', 'run-log'] as const) expect(typeof ghArgs({ what }), what).toBe('string')
+    // run-* 는 가지 이름을 실행 id 자리에 넣지 않는다
+    expect(typeof ghArgs({ what: 'run-view', branch: 'main' })).toBe('string')
+    const bad = [
+      { what: 'pr-merge', number: 1 }, { what: 'pr-comment', number: 1 }, { what: 'api' }, { what: 'pr-view', number: 1, body: 'x' }, { what: 'pr-view', number: 1, args: ['--web'] },
+      { what: 'pr-view', branch: '--web' }, { what: 'pr-view', branch: '-R other/repo' }, { what: 'pr-view', branch: 'a b' }, { what: 'pr-view', branch: 'x;rm' }, { what: 'pr-view', branch: '$(x)' },
+      { what: 'pr-view', number: -1 }, { what: 'pr-view', number: 1.5 }, { what: 'pr-view', number: '1 --web' }, { what: 'pr-view', repo: '' }, {},
+    ]
+    for (const b of bad) expect(CentralGhQuery.safeParse(b).success, JSON.stringify(b)).toBe(false)
+  })
+
+  it('저장소는 앱이 아는 것만: 이름(app · work · 프로젝트 id)으로 고르고 경로는 받지 않는다. GitHub 저장소가 아니면 gh 를 부르지 않는다', async () => {
+    const work = repoAt('gh-work', 'https://github.com/example/app.git'), proj = repoAt('gh-proj', 'https://github.com/example/proj.git'), local = repoAt('gh-local', '/somewhere/else.git')
+    const targets: RepoTarget[] = [{ kind: 'app', dir: work }, { kind: 'work', dir: work }, { kind: 'project', dir: proj, id: 'p1' }, { kind: 'project', dir: local, id: 'p2' }]
+    expect(ghTarget(targets)?.kind).toBe('work')
+    expect(ghTarget(targets.slice(0, 1))?.kind).toBe('app')
+    expect(ghTarget(targets, 'p1')?.dir).toBe(proj)
+    for (const name of [proj, '..', '/etc', 'project', 'library', 'nope']) expect(ghTarget(targets, name), name).toBeUndefined()
+    const calls: { dir: string; args: string[] }[] = []
+    const gh: RepoGh = async (dir, args) => { calls.push({ dir, args }); return 'title:\tPR\n' }
+    expect(await centralGh(targets, { what: 'pr-view', number: 3, repo: 'p1' }, gh)).toEqual({ ok: true, repo: path.basename(proj), text: 'title:\tPR' })
+    expect(calls).toEqual([{ dir: proj, args: ['pr', 'view', '3'] }])
+    expect(await centralGh(targets, { what: 'pr-list', repo: 'p2' }, gh)).toMatchObject({ ok: false, text: 'This repository is not on GitHub.' })
+    expect(await centralGh(targets, { what: 'pr-list', repo: '/etc' }, gh)).toMatchObject({ ok: false })
+    expect(await centralGh(targets, { what: 'pr-view' }, gh)).toMatchObject({ ok: false, text: expect.stringContaining('needs number') })
+    expect(calls).toHaveLength(1)
+    // 검사 실패로 0이 아니게 끝나도 표가 있으면 답이다. gh 가 없으면 그 까닭. 긴 로그는 끝을 남긴다
+    const failing: RepoGh = async () => { throw Object.assign(new Error('exit 1'), { stdout: 'test\tfail\t1m\n', stderr: '' }) }
+    expect(await centralGh(targets, { what: 'pr-checks', number: 3 }, failing)).toMatchObject({ ok: true, text: 'test\tfail\t1m' })
+    const none: RepoGh = async () => { throw new Error('spawn gh ENOENT') }
+    expect(await centralGh(targets, { what: 'pr-checks', number: 3 }, none)).toMatchObject({ ok: false, text: expect.stringContaining('not available') })
+    const long: RepoGh = async () => `${'a'.repeat(20_000)}END`
+    const log = await centralGh(targets, { what: 'run-log', number: 9 }, long)
+    expect(log.text.endsWith('END')).toBe(true)
+    expect(log).toMatchObject({ cut: 8_003 })
+    expect((await centralGh(targets, { what: 'run-view', number: 9 }, long)).text.endsWith('END')).toBe(false)
+  })
+
+  it('GET /api/agent-central/gh 는 계약을 지키고(모르는 칸 · 바꾸는 명령은 400), MCP gh_read 는 답에서 비밀을 가린다', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/agent-central/gh?what=pr-merge&number=1' })).statusCode).toBe(400)
+    expect((await app.inject({ method: 'GET', url: '/api/agent-central/gh?what=pr-view&number=1&args=--web' })).statusCode).toBe(400)
+    // 예제 저장소는 GitHub 저장소가 아니다: gh 를 부르지 않고 까닭을 답한다
+    const r = await app.inject({ method: 'GET', url: '/api/agent-central/gh?what=pr-list&repo=sample-research' })
+    expect(r.statusCode).toBe(200)
+    expect(r.json()).toMatchObject({ ok: false })
+    expect(JSON.stringify(r.json())).not.toContain(tmp)
+    const asked: string[] = []
+    const f = (async (input: string | URL) => { asked.push(String(input)); return json({ ok: true, repo: 'app', text: `title: x\ntoken ghp_${'a1'.repeat(12)} someone@example.com` }) }) as typeof fetch
+    const shown = textOf(await (await connect({ central: true, chat: 'c0', fetch: f })).callTool({ name: 'gh_read', arguments: { what: 'pr-view', number: 3 } }))
+    expect(asked.map((u) => new URL(u).pathname + new URL(u).search)).toEqual(['/api/agent-central/gh?what=pr-view&number=3'])
+    expect(shown).toContain('[app] title: x')
+    expect(shown).toContain('<secret>')
+    expect(shown).not.toContain('someone@example.com')
   })
 })

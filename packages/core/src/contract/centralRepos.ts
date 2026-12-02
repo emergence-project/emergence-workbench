@@ -35,6 +35,23 @@ export const RepoState = z.object({
 
 export const CentralRepos = z.object({ repos: z.array(RepoState), at: z.string() }).strict()
 
+/**
+ * 중앙 대화의 gh 읽기 (GET /agent-central/gh, MCP gh_read, 12/2): 중앙의 셸은 OS 격리 안이라 gh 가 돌지 않아, 서버가 정해 둔 읽기만 대신 돌린다.
+ * what = 허락 목록의 하나, repo = repos_status 가 보이는 저장소(app · work · 프로젝트 id, 없으면 작업 폴더 · 앱 폴더),
+ * number = PR 번호(pr-*) · 실행 id(run-*, 주소의 글이라 숫자로 바꿔 읽는다), branch = 가지 이름(-로 시작하지 않는 글자 · 숫자 · . _ / -)
+ */
+export const GH_READS = ['pr-list', 'pr-view', 'pr-checks', 'run-list', 'run-view', 'run-log', 'repo-view'] as const
+export const CentralGhQuery = z.object({
+  what: z.enum(GH_READS),
+  repo: z.string().min(1).max(100).optional(),
+  number: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+  branch: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/).optional(),
+}).strict()
+/** ok = gh 가 답했다(검사 실패 · 진행 중으로 0이 아닌 끝도 답이다). repo = 저장소 폴더 이름, cut = 잘라 낸 글자 수 */
+export const CentralGh = z.object({ ok: z.boolean(), repo: z.string().optional(), text: z.string(), cut: z.number().int().optional() }).strict()
+
+export type CentralGhQuery = z.infer<typeof CentralGhQuery>
+export type CentralGh = z.infer<typeof CentralGh>
 export type RepoWorktree = z.infer<typeof RepoWorktree>
 export type RepoPr = z.infer<typeof RepoPr>
 export type RepoState = z.infer<typeof RepoState>

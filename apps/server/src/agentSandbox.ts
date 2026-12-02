@@ -1,15 +1,16 @@
 /**
  * 연구 · 지식 대화의 OS 격리 (2026-11-27, 설계 docs/specs/2026-11-27-agent-sandbox.md). 명령 판정(agentPolicy)은 명령 글을 읽어 묻고,
  * 판정이 놓친 명령도 폴더 밖을 쓰거나 비밀을 읽지 못하게 하는 벽은 OS가 한다: 에이전트 라이브러리의 sandbox 옵션 (맥 Seatbelt · 리눅스 bwrap · 윈도우 다른 사용자).
- * - 쓰기: 대화의 작업 폴더(cwd)와 임시 폴더만 (읽기 전용 대화는 작업 폴더도 막는다). git 의 훅 · 설정과 git 이 따라가는 자리 파일(commondir · gitdir · .git 파일),
+ * - 쓰기: 대화의 작업 폴더(cwd)와 임시 폴더만 (읽기 전용 대화 · 중앙 대화는 작업 폴더와 그 git 폴더도 막는다). git 의 훅 · 설정과 git 이 따라가는 자리 파일(commondir · gitdir · .git 파일),
  *   함께 읽는 폴더(additionalDirectories로 주면 쓰기가 열린다)는 막는다. 작업 폴더가 git worktree면 커밋이 쓰는 본체의 objects · refs · logs 만 연다
  * - 읽기: 앱 설정 폴더(대화 기록 · 계정 · 열쇠), 열쇠 · 로그인 파일은 막는다. 나머지는 열려 있다 (TeX · 파이썬 · 글꼴이 읽는 곳)
  * - 네트워크: 새 호스트마다 앱에 묻는다(canUseTool 'SandboxNetworkAccess' {host}, 판정이 「웹 보기」와 같이 본다).
  *   이 컴퓨터(루프백 · 「폰에서 보기」 이름)는 묻지 않고 막는다 (12/1, network.deniedDomains · ownComputer): 물음에는 포트가 없고, 한 번 허락하면
  *   라이브러리가 그 대화 내내 그 호스트의 모든 포트(앱 서버 · 터미널 길 포함)를 열어 두기 때문이다
  * - 판정은 그대로 명령마다 본다(autoAllowBashIfSandboxed: false). 에이전트가 격리를 끄고 돌리는 길은 닫는다
- * 앱 고치기 대화와 중앙 대화는 아직 넣지 않는다: 화면 그림 서버 · pnpm · gh가 격리 안에서 막히고(11/26 시험), 중앙은 gh 로 PR 을 다루며
- * 작업 폴더가 앱 설정 폴더 안이나 앱 저장소다 (별도 검토)
+ * 중앙 대화도 넣는다 (12/2 사용자 결정 「절대 안 되는 것은 OS 격리로, 판정은 단순하게」, 설계 7절): 읽기 전용 대화처럼 작업 폴더도 쓰지 못한다.
+ * gh 는 격리 안에서 로그인 파일을 읽지 못해 돌지 않으니 서버가 대신 읽어 준다 (MCP gh_read, centralGh.ts)
+ * 앱 고치기 대화는 아직 넣지 않는다: 화면 그림 서버 · pnpm · gh가 격리 안에서 막힌다 (11/26 시험)
  */
 import fs from 'node:fs'
 import net from 'node:net'
@@ -118,7 +119,7 @@ export interface SandboxInput {
   readable: string[]
   app: boolean
   central: boolean
-  /** 읽기 전용 대화면 작업 폴더도 쓰지 못한다 */
+  /** 읽기 전용 대화와 중앙 대화는 작업 폴더도 쓰지 못한다 */
   readOnly: boolean
   configDir: string
   /** git 이 실제로 쓰는 훅 폴더 (git rev-parse --git-path hooks). core.hooksPath · include 를 git 이 푼 값 */
@@ -134,11 +135,12 @@ export interface SandboxInput {
 }
 
 /**
- * 대화 하나의 격리 설정. 앱 고치기 · 중앙 대화이거나 RW_AGENT_SANDBOX=0 이면 넣지 않는다(undefined)
+ * 대화 하나의 격리 설정. 앱 고치기 대화이거나 RW_AGENT_SANDBOX=0 이면 넣지 않는다(undefined)
  */
-export function sandboxFor(o: SandboxInput): SandboxPlan | undefined {
+export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
+  const o = { ...input, readOnly: input.readOnly || input.central }
   const env = o.env ?? process.env
-  if (o.app || o.central || env.RW_AGENT_SANDBOX === '0') return undefined
+  if (o.app || env.RW_AGENT_SANDBOX === '0') return undefined
   const home = o.home ?? os.homedir()
   const cwd = real(o.cwd), configDir = real(o.configDir)
   const { gitDir, commonDir } = gitDirsOf(cwd)
@@ -151,6 +153,8 @@ export function sandboxFor(o: SandboxInput): SandboxPlan | undefined {
     ...ls(path.join(commonDir, 'worktrees')).map((w) => path.join(commonDir, 'worktrees', w)).filter((w) => w !== gitDir),
     // worktree: 라이브러리(CLI)가 본체의 git 폴더를 통째로 열어 두므로(11/27 시험), 본체 작업 폴더의 HEAD · index 도 막는다
     ...(worktree ? ['commondir', 'gitdir', 'config.worktree'].map((f) => path.join(gitDir!, f)).concat(path.join(cwd, '.git'), path.join(commonDir, 'HEAD'), path.join(commonDir, 'index')) : []),
+    // 읽기 전용 · 중앙: 그렇게 열린 제 git 폴더와 본체도 통째로 막는다 (12/2 시험: 작업 폴더는 막혔는데 두 곳에는 써졌다)
+    ...(worktree && o.readOnly ? [gitDir!, commonDir] : []),
   ] : []
   // husky 는 .husky/_ 의 훅이 .husky/<이름> 을 돌린다: 그 위 폴더까지
   const hooks = o.hooksDir ? [real(o.hooksDir), ...(path.basename(o.hooksDir) === '_' ? [real(path.dirname(o.hooksDir))] : [])] : []
@@ -182,7 +186,7 @@ const isUnder = (a: string, b: string) => isInside(path.resolve(b), path.resolve
 
 /** 실행기가 부르는 것: git 에게 실제 훅 폴더를 묻고(include · 홈 설정의 hooksPath 까지 git 이 푼다), 대화의 계정 폴더 · 읽기 전용을 넘긴다 */
 export async function sandboxForRun(input: Pick<RunInput, 'cwd' | 'extraDirs' | 'appChat' | 'central' | 'write' | 'env'>, configDir: string): Promise<SandboxPlan | undefined> {
-  if (input.appChat || input.central) return undefined
+  if (input.appChat) return undefined
   const hooksDir = await git(input.cwd, ['rev-parse', '--path-format=absolute', '--git-path', 'hooks']).catch(() => '')
-  return sandboxFor({ cwd: input.cwd, readable: input.extraDirs, app: false, central: false, readOnly: input.write === 'read', configDir, ...(hooksDir && { hooksDir }), ...(input.env?.CLAUDE_CONFIG_DIR && { accountDir: input.env.CLAUDE_CONFIG_DIR }) })
+  return sandboxFor({ cwd: input.cwd, readable: input.extraDirs, app: false, central: !!input.central, readOnly: input.write === 'read', configDir, ...(hooksDir && { hooksDir }), ...(input.env?.CLAUDE_CONFIG_DIR && { accountDir: input.env.CLAUDE_CONFIG_DIR }) })
 }

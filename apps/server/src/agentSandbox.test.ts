@@ -57,12 +57,42 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
     expect(s.filesystem.allowWrite).toEqual([])
   })
 
-  it('앱 고치기 · 중앙 대화와 RW_AGENT_SANDBOX=0 에는 넣지 않는다', async () => {
+  it('앱 고치기 대화와 RW_AGENT_SANDBOX=0 에는 넣지 않는다', async () => {
     expect(sandboxFor(base({ app: true }))).toBeUndefined()
-    expect(sandboxFor(base({ central: true }))).toBeUndefined()
     expect(sandboxFor(base({ env: { RW_AGENT_SANDBOX: '0' } }))).toBeUndefined()
+    expect(sandboxFor(base({ central: true, env: { RW_AGENT_SANDBOX: '0' } }))).toBeUndefined()
     expect(await sandboxForRun({ cwd: tmp, extraDirs: [], write: 'notes', appChat: 'c1' }, '/c')).toBeUndefined()
-    expect(await sandboxForRun({ cwd: tmp, extraDirs: [], write: 'read', central: true }, '/c')).toBeUndefined()
+  })
+
+  it('중앙 대화도 격리 안이다 (12/2): 읽기 전용 대화와 같은 설정이라 작업 폴더를 쓰지 못하고, 열쇠 · 앱 설정 · 이 컴퓨터로 가는 연결이 막힌다', async () => {
+    const repo = path.join(tmp, 'central-repo'), lib = path.join(tmp, 'central-lib'), cfg = path.join(tmp, 'cfg')
+    fs.mkdirSync(repo); fs.mkdirSync(lib); git(repo, 'init', '-q')
+    const c = sandboxFor(base({ cwd: repo, readable: [lib], central: true }))!
+    expect(c).toEqual(sandboxFor(base({ cwd: repo, readable: [lib], readOnly: true })))
+    expect(c).toMatchObject({ enabled: true, autoAllowBashIfSandboxed: false, allowUnsandboxedCommands: false })
+    expect(c.filesystem.allowWrite).toEqual([])
+    expect(c.filesystem.denyWrite).toEqual(expect.arrayContaining([repo, lib]))
+    expect(c.filesystem.denyRead).toEqual(expect.arrayContaining([cfg, '/h/.config/gh', '/h/.ssh']))
+    expect(c.network.deniedDomains).toEqual(LOOPBACK_DENIED)
+    // 실행기: 중앙은 쓰기 값(notes)과 상관없이 작업 폴더를 막는다
+    const run = await sandboxForRun({ cwd: repo, extraDirs: [lib], write: 'notes', central: true }, cfg)
+    expect(run?.filesystem.denyWrite).toEqual(expect.arrayContaining([repo, lib]))
+    expect(run?.filesystem.allowWrite).toEqual([])
+  })
+
+  it('읽기 전용 · 중앙 대화의 작업 폴더가 git worktree 면 제 git 폴더와 본체도 통째로 쓰지 못한다 (12/2 시험: 라이브러리가 열어 둔 두 곳에 써졌다)', () => {
+    const main = path.join(tmp, 'ro-main'), wt = path.join(tmp, 'ro-wt')
+    fs.mkdirSync(main); git(main, 'init', '-q'); git(main, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'a'); git(main, 'worktree', 'add', '-q', wt)
+    const { gitDir, commonDir } = gitDirsOf(wt)
+    for (const o of [{ central: true }, { readOnly: true }]) {
+      const s = sandboxFor(base({ cwd: wt, ...o }))!
+      expect(s.filesystem.allowWrite).toEqual([])
+      expect(s.filesystem.denyWrite).toEqual(expect.arrayContaining([wt, gitDir!, commonDir!]))
+    }
+    // 고치는 대화는 전과 같다: 커밋이 쓰는 곳은 열려 있다
+    const w = sandboxFor(base({ cwd: wt }))!
+    expect(w.filesystem.denyWrite).not.toContain(commonDir)
+    expect(w.filesystem.allowWrite).toContain(gitDir)
   })
 
   it('작업 폴더가 앱 설정 폴더 안이어도 설정 폴더를 통째로 열지 않는다: 그 폴더를 품은 칸만 빼고 나머지 칸(열쇠 · 계정 · 대화 기록)은 막는다', () => {

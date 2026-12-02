@@ -127,7 +127,7 @@ export function briefFor(o: { rid: string; title: string; scope: ChatScope; writ
     // 늘 묻는 것 (12/1, 설정 › 권한과 자동화 범위와 같은 자료): 막힐 시도로 토큰을 쓰지 않게 미리 알린다
     ...(o.write === 'read' ? [] : [alwaysAskBrief()]),
   ]
-  // Claude 연구 · 지식 대화의 명령은 OS 격리 안에서 돈다 (agentSandbox.ts, 중앙 · Codex · Gemini 는 아니다): 이 컴퓨터에 닿지 못하니 앱 API 를 curl 로 읽으려다 실패하지 않게 미리 알린다 (12/1)
+  // Claude 연구 · 지식 대화의 명령은 OS 격리 안에서 돈다 (agentSandbox.ts, Codex · Gemini 는 아니다. 중앙도 격리 안이지만 제 안내 centralGuide.ts 가 알린다): 이 컴퓨터에 닿지 못하니 앱 API 를 curl 로 읽으려다 실패하지 않게 미리 알린다 (12/1)
   if (claude && o.rid !== CENTRAL_RID && process.env.RW_AGENT_SANDBOX !== '0') lines.push(SANDBOX_BRIEF)
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps: the user sees the list live. `)
