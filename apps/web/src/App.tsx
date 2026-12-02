@@ -8,6 +8,7 @@ import { AppUpdateRail, appUpdateEvent } from './AppUpdate'
 import { AgentSideBody, useTerminalAvailable } from './AgentSide'
 import { FeedbackMode } from './FeedbackMode'
 import { AskTextHost } from './askText'
+import { TutorialHost } from './tutorialGuide'
 import { ProjectConceptTab } from './ProjectConceptTab'
 import { ConceptSidePanel } from './ConceptNotes'
 import { ConceptRecordsPanel } from './ConceptRecords'
@@ -519,6 +520,7 @@ export function App() {
       {feedback && <FeedbackMode onClose={closeFeedback} onSaved={flash} initial={feedbackAt} />}
       {search && <SearchOverlay rid={rid} onClose={closeSearch} />}
       <AskTextHost />
+      <TutorialHost />
       <div className={`toast${toast ? ' show' : ''}${toast?.error ? ' error' : ''}`} role={toast?.error ? 'alert' : 'status'} data-feedback-ui>
         {toast?.message}
         {toast?.action && <> · <button type="button" className="a toast-action" data-ui="되돌리기 버튼" onClick={() => {

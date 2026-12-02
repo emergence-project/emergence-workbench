@@ -266,6 +266,8 @@ export const DEFAULT_SCREENS = [
   ['settings-devices-solo', '#/settings/devices', '여러 기기로 쓰기'],
   ['settings-claude-accounts-solo', '#/settings/agents/accounts', '기기별 계정'],
   ['settings-accounts-solo', '#/account', '시작 준비 요약'],
+  // 시작하기 (12/2): 처음 켰을 때의 세 단계 줄 카드 (지금 단계 주황 점). 단계마다의 안내 카드와 끝 화면은 pnpm test:browser의 first-run이 shots/first-run/에 찍는다
+  ['start', '#/start', '시작하기 단계'],
   // 계정 (10/21): 시작 준비 (꼭 할 것) · 연결. 왼쪽 사이드바는 머리줄 「계정」과 목차 (12/1)
   ['settings-accounts', '#/account', '시작 준비 요약'],
   // 계정 › 연결 맨 아래 「에이전트 계정」 줄 (12/1): 계정 수 요약과 설정 › 에이전트 › 계정으로 가는 링크

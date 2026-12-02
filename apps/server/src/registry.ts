@@ -10,7 +10,7 @@ import { Workbench, WorkbenchError } from './workbench.js'
 import { t as tl } from './i18n.js'
 import { PROJECT_COLORS, type ProjectColor, type ProjectKind, type ProjectState, type RemovedProject, type ResearchListItem } from '@rw/core/contract/research'
 export { type AppConfig, type Inspection, MAX_TAGS, MAX_TAG_LENGTH, normalizeTags, PROJECT_KINDS, PROJECT_STATES, LEGACY_WORK_TAG, MAX_FIELD_LENGTH, type ProjectProfile } from './registryConfig.js'
-import { CONFIG_HEADER, CONFIG_KEYS, type AppConfig, type Inspection, MAX_TAGS, normalizeTags, PROJECT_KINDS, PROJECT_STATES, LEGACY_WORK_TAG, MAX_FIELD_LENGTH, type RegisteredResearch, type RemovedResearch, REMOVED_KEEP, type ProjectProfile, slug, uniqueId, withLanguage } from './registryConfig.js'
+import { CONFIG_HEADER, CONFIG_KEYS, type AppConfig, type Inspection, MAX_TAGS, normalizeTags, PROJECT_KINDS, PROJECT_STATES, LEGACY_WORK_TAG, MAX_FIELD_LENGTH, type RegisteredResearch, type RemovedResearch, REMOVED_KEEP, type ProjectProfile, slug, tutorialOf, uniqueId, withLanguage } from './registryConfig.js'
 
 export type { ProjectKind, ProjectState, ResearchListItem } from '@rw/core/contract/research'
 export function profileOf(r: RegisteredResearch): ProjectProfile {
@@ -32,6 +32,8 @@ function defaultOf(list: LatexTemplate[], id: unknown): string {
   if (typeof id === 'string' && list.some((t) => t.id === id)) return id
   return list.some((t) => t.id === DEFAULT_TEMPLATE_ID) ? DEFAULT_TEMPLATE_ID : (list[0] ?? BUILTIN_TEMPLATES[0]!).id
 }
+
+type TutorialSaved = NonNullable<AppConfig['tutorial']>
 
 export class Registry {
   private readonly file: string
@@ -161,6 +163,9 @@ export class Registry {
   /** 설정 파일에 적힌 것만 (「언제 바꿨나」와, 바꾼 줄만 더해 저장할 때) */
   get pluginsSaved(): PluginStates { return this.config.plugins ?? {} }
   get newInstall(): boolean { return !!this.config.firstRun } // 12/2부터 처음 켠 설치 (실험이 처음에 꺼져 있다)
+  /** 시작하기의 진행 (12/2, tutorial.ts가 읽고 쓴다). 빈 것을 주면 지운다 */
+  get tutorial(): TutorialSaved { return this.config.tutorial ?? {} }
+  setTutorial(next: TutorialSaved): void { if (Object.keys(next).length) this.config.tutorial = next; else delete this.config.tutorial; this.save() }
   setPlugins(states: PluginStates): PluginStates {
     this.config.plugins = normalizePluginStates(states)
     if (!Object.keys(this.config.plugins).length) delete this.config.plugins
@@ -286,7 +291,7 @@ export class Registry {
     // 예전 설정의 latex:(서식 하나)는 PRL 서식으로 옮긴다
     const latexTemplates = normalizeTemplates(raw.latexTemplates, raw.latex, raw.latexBuiltins)
     const latexBuiltins = BUILTIN_TEMPLATES.map((t) => t.id)
-    return { engine, library, ...(study && { study }), ...(reviews && { reviews }), ...(pdfFolders.length && { pdfFolders }), ...(personalRepo && { personalRepo }), ...(gitIdentity && { gitIdentity }), ...(removedResearches.length && { removedResearches }), ...(meAt && { meAt }), ...(peopleAt && { peopleAt }), researches, ui: normalizeUi(withLanguage(raw.ui, researches.length > 0)), agents: normalizeAgentSettings(raw.agents), sync: normalizeSyncSettings(raw.sync), ...pluginsOf(raw.plugins), ...(raw.openServer === true && { openServer: true }), ...(typeof raw.multiDevice === 'boolean' && { multiDevice: raw.multiDevice }), ...(typeof raw.workFolder === 'string' && path.isAbsolute(raw.workFolder) && { workFolder: raw.workFolder }), ...(typeof raw.firstRun === 'string' && Number.isFinite(Date.parse(raw.firstRun)) && { firstRun: raw.firstRun }), latexTemplates, latexDefault: defaultOf(latexTemplates, raw.latexDefault), latexBuiltins, authors: normalizeAuthors(raw.authors, []), people: normalizePeople(raw.people) }
+    return { engine, library, ...(study && { study }), ...(reviews && { reviews }), ...(pdfFolders.length && { pdfFolders }), ...(personalRepo && { personalRepo }), ...(gitIdentity && { gitIdentity }), ...(removedResearches.length && { removedResearches }), ...(meAt && { meAt }), ...(peopleAt && { peopleAt }), researches, ui: normalizeUi(withLanguage(raw.ui, researches.length > 0)), agents: normalizeAgentSettings(raw.agents), sync: normalizeSyncSettings(raw.sync), ...pluginsOf(raw.plugins), ...(raw.openServer === true && { openServer: true }), ...(typeof raw.multiDevice === 'boolean' && { multiDevice: raw.multiDevice }), ...(typeof raw.workFolder === 'string' && path.isAbsolute(raw.workFolder) && { workFolder: raw.workFolder }), ...(typeof raw.firstRun === 'string' && Number.isFinite(Date.parse(raw.firstRun)) && { firstRun: raw.firstRun }), ...tutorialOf(raw.tutorial), latexTemplates, latexDefault: defaultOf(latexTemplates, raw.latexDefault), latexBuiltins, authors: normalizeAuthors(raw.authors, []), people: normalizePeople(raw.people) }
   }
 
   private save(): void {
