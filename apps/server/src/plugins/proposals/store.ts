@@ -61,6 +61,7 @@ export function screenReports(fbDir: string, chat: string, items: ScreenItem[], 
     if (seen.has(s.id)) problems.push(t(`${s.id}: 같은 보고를 두 번 판정했습니다`, `${s.id}: judged twice`))
     seen.add(s.id)
     if (!r) { problems.push(t(`${s.id}: 그런 보고가 없습니다`, `${s.id}: no such report`)); continue }
+    if (r.chat === chat) problems.push(t(`${s.id}: 이 대화가 보낸 보고는 이 대화가 판정하지 않습니다`, `${s.id}: a conversation does not judge its own report`))
     if (r.state !== '대기') problems.push(t(`${s.id}: 검수 대기가 아닙니다 (${r.state})`, `${s.id}: not waiting for screening (${r.state})`))
     if (s.verdict === '거름' && !s.criterion) problems.push(t(`${s.id}: 거름에는 걸린 기준 번호(criterion 1–5)가 필요합니다`, `${s.id}: drop needs the criterion number (1–5)`))
     if (s.verdict === '합침' && !s.into) problems.push(t(`${s.id}: 합침에는 합칠 곳(into: 보고 id 또는 피드백 키)이 필요합니다`, `${s.id}: merge needs into (a report id or feedback key)`))
@@ -83,6 +84,7 @@ export function answerReport(fbDir: string, id: string, b: ReportAnswerBody, now
   if (!r) throw new WorkbenchError(404, t('그런 보고가 없습니다. 다른 컴퓨터에서 아직 받지 않았을 수 있습니다', 'No such report. It may not have arrived from another computer yet'))
   const can: Record<ReportAnswerBody['answer'], readonly Report['state'][]> = { 받음: ['대기', '올림'], 거절: ['대기', '올림'], 되살림: ['거름'], 의견: ['대기', '올림', '받음', '거름'] }
   if (!can[b.answer].includes(r.state)) throw new WorkbenchError(409, t(`${r.state} 상태의 보고에는 ${b.answer}을 할 수 없습니다`, `Cannot ${b.answer} a report that is ${r.state}`))
+  if (b.answer === '되살림' && r.rejected) throw new WorkbenchError(409, t('사용자가 거절한 보고는 되살리지 않습니다', 'A report you rejected is not restored'))
   if (b.answer === '의견' && !b.note?.trim()) throw new WorkbenchError(400, t('의견 글이 필요합니다', 'The note is required'))
   const when = stampOf(now)
   let key: string | undefined

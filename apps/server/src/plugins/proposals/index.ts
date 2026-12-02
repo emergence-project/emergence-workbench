@@ -10,5 +10,5 @@ import { PROPOSALS_INSTRUCTIONS, registerProposalTools } from './mcp.js'
 export const proposalsPlugin: ServerPlugin = {
   manifest: PROPOSALS_MANIFEST,
   routes: registerProposals,
-  mcp: { instructions: PROPOSALS_INSTRUCTIONS, register: registerProposalTools },
+  mcp: { instructions: PROPOSALS_INSTRUCTIONS, register: registerProposalTools, perChat: true },
 }

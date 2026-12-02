@@ -3,7 +3,7 @@
 // 대화 종류는 한 판별(convKindOf: 중앙 > 피드백 처리 > 기록 > 하위 > 앱 고치기 > 프로젝트). Codex · Gemini는 그 에이전트의 상한과 축마다 좁은 쪽(kindStart).
 // 만들 때 정한다. 설정을 넓혀도 열린 대화의 권한은 그대로다(도는 대화의 권한이 저절로 넓어지지 않게). 좁히면 종류를 따르는 열린 대화도 좁아진다(agentTrustNarrow.ts, 12/1).
 // 판정(agentPolicy.ts)은 바꾸지 않는다. 대화에 넣는 처음 값과 그 출처(modeBy · modelBy)만 여기서 정한다.
-import { andAuto, kindStart, presetAuto, type AgentSettings, type ConvKind } from '@rw/core'
+import { andAuto, kindStart, presetAuto, SCREEN_MODEL, type AgentSettings, type ConvKind } from '@rw/core'
 import { startModel } from '@rw/core/contract/agentChats'
 import type { ChatEffort, NewChatBody } from '@rw/core/contract/agentChats'
 
@@ -46,11 +46,14 @@ export function startOf(b: NewChatBody, kind: ConvKind, settings?: AgentSettings
   const agent = b.agent ?? 'claude-code'
   const ks = settings && kindStart(settings, kind, agent)
   const modelBy: By = b.model !== undefined || b.effort !== undefined ? 'pick' : 'kind'
-  const model = startModel(agent, b.model ?? ks?.model)
+  // 피드백 검수(12/2)는 그 줄에 모델이 없으면 Fable (기본 줄을 따르지 않는다: 보고한 대화와 다른 눈)
+  const model = startModel(agent, b.model ?? (kind === 'screen' && agent === 'claude-code' ? settings?.kinds.screen?.model ?? SCREEN_MODEL : ks?.model))
   const effort = b.effort ?? (ks?.effort ? fitKindEffort(model, ks.effort, effortsFor) : 'medium')
   const m = { model, effort, modelBy }
   // 중앙은 늘 읽기만 · 고치기 자동 수락(중앙 규칙, agentCentral.ts가 정한 값): 요청이 다른 값을 보내도 만들기에서 굳힌다 (12/1 검토)
   if (kind === 'central') return { write: 'read', mode: 'edit', modeBy: 'kind', ...m }
+  // 피드백 검수(12/2)도 늘 읽기만: 앱이 혼자 여는 대화라 설정 줄 · 요청 값으로 넓히지 않는다 (12/2 검토)
+  if (kind === 'screen') { const mode = readMode(ks?.mode ?? 'edit'); return { write: 'read', mode, ...readAuto(mode, ks?.auto), modeBy: 'kind', ...m } }
   const picked = b.mode !== undefined || (b.write === 'read' && kind !== 'record')
   if (picked) {
     if (b.write === 'read') {

@@ -10,6 +10,8 @@ import type { Report } from '@rw/core/contract/proposals'
 export const SCREENS_PER_DAY = 3
 /** 대기 수로 다시 열기 · 오류 뒤 쉬는 때 */
 export const SCREEN_GAP_MS = 60 * 60_000
+/** 이만큼 보류한 보고는 저절로 여는 검수의 까닭이 되지 않는다 */
+export const HOLD_MAX = 2
 
 export interface ScreenRun { id: string; state: string; created: string; live: boolean }
 
@@ -17,7 +19,8 @@ export interface ScreenRun { id: string; state: string; created: string; live: b
 export function screenDue(o: { reports: Report[]; runs: ScreenRun[]; now: Date; manual?: boolean; elsewhere?: boolean }): { open: boolean; why: string } {
   const { reports, runs, now } = o
   if (runs.some((r) => r.live)) return { open: false, why: 'running' }
-  const pending = toScreen(reports)
+  // 두 번 보류한 보고는 저절로 다시 열지 않는다 (같은 보고로 매일 검수가 열리지 않게). 「지금 검수」와 다른 보고의 검수에서는 다시 본다
+  const pending = toScreen(reports).filter((r) => o.manual || (r.holds ?? 0) < HOLD_MAX)
   if (!pending.length) return { open: false, why: 'empty' }
   const today = localDate(now)
   const todays = runs.filter((r) => localDate(new Date(r.created)) === today)
@@ -41,7 +44,7 @@ export function screenPrompt(n: number): string {
     '',
     '차례:',
     '1. feedback_reports로 검수할 보고, 기준, 사용자가 되살린 것과 거절한 것, 지금 피드백 목록을 읽는다.',
-    '2. 보고마다 근거를 직접 확인한다(코드 읽기, 재현). 열린 PR과 겹치는지는 `gh pr list`로 본다.',
+    '2. 보고마다 근거를 직접 확인한다: 파일 읽기(Read · Grep)로만 본다. 이 대화는 읽기만이라 명령은 막힌다. 다시 시도하지 않는다. 겹침은 feedback_reports의 보고 · 피드백 목록으로 본다.',
     `3. feedback_screen으로 판정한다. 올림은 이번 검수에 ${RAISE_MAX}건까지다. 판정마다 근거 한 줄(reason)을 적는다.`,
     '4. 끝나면 이 대화에 짧게 적는다: 올린 것, 거른 것과 걸린 기준, 보류한 것과 까닭.',
     '',

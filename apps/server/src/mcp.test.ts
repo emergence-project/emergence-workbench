@@ -52,7 +52,7 @@ describe('MCP 입구 (읽기)', () => {
 
   it('쓰기 도구는 edit_note · new_note · edit_concept · answer_record · add_record, 맡긴 일 add_task · report_task · checkpoint_task, 일지 add_journal, 흐름의 problem_propose · problem_prepare · claim_add · attempt_* · direction_report · problem_exception, 변경사항 기준을 옮기는 changes_since뿐이다 (피드백 도구는 앱 밖 입구 outside에만: mcpFeedback.test.ts)', async () => {
     const { tools } = await (await connect()).listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'add_journal', 'add_record', 'add_task', 'answer_record', 'app_version', 'attempt_add', 'attempt_record', 'attempt_report', 'attempt_start', 'attempt_verdict', 'changes_since', 'checkpoint_task', 'claim_add', 'direction_report', 'edit_concept', 'edit_note', 'feedback_report', 'list_edit_reviews', 'list_notes', 'list_projects', 'list_records', 'list_tasks', 'new_note', 'overview', 'problem_brief', 'problem_exception', 'problem_exceptions', 'problem_prepare', 'problem_propose', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_records', 'read_task', 'report_task', 'rules', 'search_library'])
+    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'add_journal', 'add_record', 'add_task', 'answer_record', 'app_version', 'attempt_add', 'attempt_record', 'attempt_report', 'attempt_start', 'attempt_verdict', 'changes_since', 'checkpoint_task', 'claim_add', 'direction_report', 'edit_concept', 'edit_note', 'list_edit_reviews', 'list_notes', 'list_projects', 'list_records', 'list_tasks', 'new_note', 'overview', 'problem_brief', 'problem_exception', 'problem_exceptions', 'problem_prepare', 'problem_propose', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_records', 'read_task', 'report_task', 'rules', 'search_library'])
     for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(!['edit_note', 'new_note', 'edit_concept', 'answer_record', 'add_record', 'add_task', 'report_task', 'checkpoint_task', 'add_journal', 'changes_since', 'problem_propose', 'problem_prepare', 'claim_add', 'attempt_add', 'attempt_record', 'attempt_start', 'attempt_report', 'attempt_verdict', 'direction_report', 'problem_exception', 'feedback_report'].includes(t.name))
   })
 
@@ -531,7 +531,7 @@ describe('중앙 대화의 피드백 도구 (11/30)', () => {
     // 이 MCP 입구로 온 요청(x-rw-agent)은 카드에 답하지 못한다: 중앙에게는 답하는 도구가 없고, 길을 직접 불러도 거절된다
     expect((await fb.inject({ method: 'POST', url: `/api/agent-chats/${central}/feedback-card`, payload: { card: card.id, answer: 'file' }, headers: { 'x-rw-agent': 'claude-code' } })).statusCode).toBe(403)
     expect(files()).toBe(before)
-    expect((await c.listTools()).tools.map((x) => x.name).filter((n) => /feedback/.test(n)).sort()).toEqual(['feedback_add', 'feedback_read', 'feedback_report', 'feedback_turns'])
+    expect((await c.listTools()).tools.map((x) => x.name).filter((n) => /feedback/.test(n)).sort()).toEqual(['feedback_add', 'feedback_read', 'feedback_turns'])
     expect((await c.callTool({ name: 'feedback_add', arguments: { kind: '버그', target: 'x', text: 'y' } })).isError).toBe(true)
     // 판정 표: 연구 쓰기가 아니라 중앙이 부를 수 있다 (고위험 영역: 사용자가 합친다)
     expect(isResearchWrite('feedback_add')).toBe(false)

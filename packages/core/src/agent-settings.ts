@@ -166,7 +166,7 @@ export function defaultKinds(trust: AgentTrust): KindPrefs {
   return { base: { trust }, central: { model: 'opus' }, project: {}, sub: {}, feedback: { model: 'opus' }, screen: { trust: 'read', model: SCREEN_MODEL }, app: {}, record: {} }
 }
 /** 저장된 kinds를 읽을 바탕: 기본 줄의 권한만 (그 칸이 깨졌을 때) */
-const emptyKinds = (trust: AgentTrust): KindPrefs => ({ base: { trust }, central: {}, project: {}, sub: {}, feedback: {}, screen: {}, app: {}, record: {} })
+const emptyKinds = (trust: AgentTrust): KindPrefs => ({ base: { trust }, central: {}, project: {}, sub: {}, feedback: {}, screen: { trust: 'read', model: SCREEN_MODEL }, app: {}, record: {} })
 /** 모델 이름 (contract의 ChatModel과 같은 꼴) */
 const MODEL = /^[a-z][a-z0-9._:/\-[\]]{0,79}$/i
 /** 바꾼 줄 · 칸만 와도 된다 (예: { project: { trust: 'ask' } }). null = 그 칸을 지워 기본 줄을 따름 (모델을 지우면 노력도) */

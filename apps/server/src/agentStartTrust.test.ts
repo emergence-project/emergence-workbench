@@ -116,6 +116,13 @@ describe('옛 설정 옮기기: 권한이 넓어지는 대화가 없다 (쓰기 
     const s = old('read', 'ask')
     expect(startOf(codex(BODY.project), 'project', s)).toMatchObject({ write: 'read', mode: 'ask', auto: { read: false, run: false, web: false } })
   })
+  it('피드백 검수는 저장된 kinds가 있어도, 줄 · 요청이 넓혀도 늘 읽기만이고 모델은 Fable (12/2 검토)', () => {
+    const saved = normalizeAgentSettings({ per: { 'claude-code': { trust: 'auto' } }, kinds: { base: { trust: 'auto', model: 'sonnet' }, central: { model: 'opus' } } })
+    expect(startOf(BODY.screen, 'screen', saved)).toMatchObject({ write: 'read', model: 'claude-fable-5-2' })
+    const widened = normalizeAgentSettings({ kinds: { base: { trust: 'auto' }, screen: { trust: 'auto', model: 'opus' } } })
+    expect(startOf({ ...BODY.screen, write: 'notes', mode: 'auto' }, 'screen', widened)).toMatchObject({ write: 'read', model: 'opus' })
+    expect(startOf(codex(BODY.screen), 'screen', widened).write).toBe('read')
+  })
   it('중앙 · 피드백은 Opus로, 다른 줄은 기본을 따르는 처음 값', () => {
     expect(old('ask').kinds).toEqual({ base: { trust: 'ask' }, central: { model: 'opus' }, project: {}, sub: {}, feedback: { model: 'opus' }, screen: { trust: 'read', model: 'claude-fable-5-2' }, app: {}, record: {} })
   })

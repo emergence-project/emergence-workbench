@@ -33,7 +33,8 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
   }
   // 검수 대화들 (대화 목록의 screen 줄)
   const runs = (): ScreenRun[] => (ctx.agentChats?.list(APP_RID) ?? []).filter((c) => c.screen).map((c) => ({ id: c.id, state: c.state, created: c.created, live: LIVE.has(c.state) }))
-  const isScreener = (chat: string) => runs().some((r) => r.id === chat)
+  // 판정은 지금 도는 검수 대화만 (끝난 검수 대화의 id로는 쓰지 못한다, 12/2 검토)
+  const isScreener = (chat: string) => runs().some((r) => r.id === chat && r.live)
   const saved = () => { ctx.feedbackWritten?.(); ctx.broadcast({ type: 'feedback', research: null }) }
 
   const view = (): C.Reports => {

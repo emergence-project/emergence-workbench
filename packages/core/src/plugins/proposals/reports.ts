@@ -153,8 +153,7 @@ export function replayReports(reports: Entry[], screens: Entry[], answers: Entry
           ...(imp && { importance: imp }), ...(urg && { urgency: urg }),
         }
         rep.state = verdict === '올림' ? '올림' : verdict === '보류' ? '대기' : '거름'
-        if (verdict === '보류') rep.held = true
-        else delete rep.held
+        if (verdict === '보류') { rep.held = true; rep.holds = (rep.holds ?? 0) + 1 } else delete rep.held
         continue
       }
       const answer = pick(REPORT_ANSWERS, ev.e.action)
@@ -162,8 +161,8 @@ export function replayReports(reports: Entry[], screens: Entry[], answers: Entry
       const key = ev.e.fields.get('피드백'), note = ev.e.fields.get('말')
       answered.push({ at: at(ev.e), answer, ...(note && { note }), ...(key && { key }) })
       if (answer === '받음') { rep.state = '받음'; if (key) rep.key = key; delete rep.held }
-      else if (answer === '거절') { rep.state = '거름'; delete rep.held }
-      else if (answer === '되살림') { rep.state = '올림'; rep.restored = true; delete rep.held }
+      else if (answer === '거절') { rep.state = '거름'; rep.rejected = true; delete rep.held }
+      else if (answer === '되살림') { rep.state = '올림'; rep.restored = true; delete rep.held; delete rep.rejected }
     }
     if (answered.length) rep.answers = answered
     out.push(rep)

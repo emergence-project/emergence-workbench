@@ -88,6 +88,10 @@ export const Report = z.object({
   state: z.enum(REPORT_STATES),
   /** 보류: 검수가 근거를 확인하지 못해 다음 검수로 미룸 (검수 칸은 대기) */
   held: z.boolean().optional(),
+  /** 보류된 횟수 */
+  holds: z.number().optional(),
+  /** 사용자가 거절함 (거름 칸이지만 되살리지 않는다) */
+  rejected: z.boolean().optional(),
   /** 마지막 검수 (되살림 전의 것도) */
   screen: Screened.optional(),
   /** 사용자의 답들 (오래된 것부터) */

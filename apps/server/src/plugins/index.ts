@@ -31,7 +31,7 @@ export interface McpDeps {
   ro: Hints
   writeOnce: Hints
   /** 이 연결이 어느 대화인지 (12/2 에이전트 제안): id = 앱 안 대화 id, 중앙은 central, 앱 밖 입구는 연결마다 만든 이름. agent = 연결한 에이전트 이름 */
-  conn?: { appChat?: string; chat?: string; central?: boolean; outside?: boolean; screen?: boolean; id: string; agent: () => string }
+  conn?: { appChat?: string; chat?: string; central?: boolean; outside?: boolean; screen?: boolean; id?: string; agent: () => string }
 }
 
 /** 바뀐 것 검사(agentChanges.ts)에 더하는 규칙. 파일 보호라 설치 상태와 상관없이 늘 돈다 */
@@ -51,7 +51,7 @@ export interface ServerPlugin {
   /** API. 늘 등록하고, 제거돼 있으면 앞의 문이 404로 막는다(다시 시작 없이 켜고 끈다) */
   routes?: (app: FastifyInstance, ctx: RouteContext) => void
   /** MCP 도구와 연결할 때 주는 안내 한 줄 */
-  mcp?: { instructions: string; register: (server: McpServer, deps: McpDeps) => void }
+  mcp?: { instructions: string; register: (server: McpServer, deps: McpDeps) => void; /** 대화가 정해진 연결에만 안내한다 (conn.id가 있을 때만 도구를 내는 플러그인) */ perChat?: true }
   /** 에이전트 현황(STATUS.md · project_status · pnpm agent:status)의 절 */
   statusSection?: (wb: Workbench) => string[]
   /** 홈 · 개요의 사용자 차례 수 */
@@ -62,10 +62,11 @@ export interface ServerPlugin {
 }
 
 export type McpConn = NonNullable<McpDeps['conn']>
-/** 연결이 어느 대화인지 (screen = 에이전트 제안을 검수하는 대화, 12/2). 앱 밖 입구는 연결마다 만든 이름: 「대화당 보고 2건」이 그 이름으로 센다 */
+/** 연결이 어느 대화인지 (screen = 에이전트 제안을 검수하는 대화, 12/2). 앱 밖 입구는 연결마다 만든 이름: 「대화당 보고 2건」이 그 이름으로 센다. 대화 id가 없는 앱 안 연결(중앙)은 id 없음: 보고 도구를 주지 않는다 */
 export function connOf(o: { appChat?: string; chat?: string; central?: boolean; outside?: boolean; screen?: boolean }, agent: () => string): McpConn {
   const flags = { ...(o.appChat && { appChat: o.appChat }), ...(o.chat && { chat: o.chat }), ...(o.central && { central: true }), ...(o.outside && { outside: true }), ...(o.screen && { screen: true }) }
-  return { ...flags, id: o.appChat ?? o.chat ?? (o.central ? 'central' : `outside-${crypto.randomBytes(4).toString('hex')}`), agent }
+  const id = o.appChat ?? o.chat ?? (o.outside ? `outside-${crypto.randomBytes(4).toString('hex')}` : undefined)
+  return { ...flags, ...(id && { id }), agent }
 }
 
 /** 앱에 함께 들어 있는 플러그인 */

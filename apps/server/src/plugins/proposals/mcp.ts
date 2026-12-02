@@ -26,8 +26,9 @@ export const REPORT_DESCRIPTION = [
 
 export function registerProposalTools(server: McpServer, deps: McpDeps): void {
   const conn = deps.conn
-  if (!conn) return
-  server.registerTool('feedback_report', {
+  if (!conn?.id) return
+  // 검수 대화는 보고하지 않는다 (보고한 쪽이 아닌 쪽이 검수, 12/2 검토)
+  if (!conn.screen) server.registerTool('feedback_report', {
     title: 'Report an app problem',
     description: REPORT_DESCRIPTION,
     inputSchema: {
@@ -43,7 +44,7 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
     },
     annotations: deps.writeOnce,
   }, async (a) => {
-    const r = await deps.write('/api/proposals/reports', { ...a, chat: conn.id, by: conn.agent() })
+    const r = await deps.write('/api/proposals/reports', { ...a, chat: conn.id!, by: conn.agent() })
     if (!r.ok) return r.error
     const b = z.object({ id: z.string(), left: z.number() }).parse(r.body)
     return text(`Report ${b.id} is kept. The screening checks it later. You can send ${b.left} more in this conversation. Continue your work.`)
@@ -55,7 +56,7 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
     inputSchema: {},
     annotations: deps.ro,
   }, async () => {
-    const r = await deps.read(`/api/proposals/queue?chat=${encodeURIComponent(conn.id)}`)
+    const r = await deps.read(`/api/proposals/queue?chat=${encodeURIComponent(conn.id!)}`)
     if (!r.ok) return r.error
     return text(z.object({ text: z.string() }).parse(r.body).text)
   })
@@ -83,7 +84,7 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
     },
     annotations: deps.writeOnce,
   }, async (a) => {
-    const r = await deps.write('/api/proposals/screen', { chat: conn.id, items: a.items })
+    const r = await deps.write('/api/proposals/screen', { chat: conn.id!, items: a.items })
     if (!r.ok) return r.error
     const b = z.object({ saved: z.number(), raised: z.number() }).parse(r.body)
     return text(`Recorded ${b.saved} verdicts (${b.raised} raised). The feedback screen shows them now.`)

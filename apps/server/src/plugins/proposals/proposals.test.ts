@@ -117,6 +117,12 @@ describe('검수와 사용자의 답', () => {
     expect(() => answerReport(dir, id, { answer: '받음' }, at(22, 31))).toThrow(/할 수 없습니다/)
   })
 
+  it('검수 대화는 자기가 보낸 보고를 판정하지 않는다', () => {
+    const dir = fresh()
+    const { id } = addReport(dir, body({ chat: 'screen-1' }), at(10))
+    expect(() => screenReports(dir, 'screen-1', [{ id, verdict: '올림', reason: 'x' }], at(22))).toThrow(/판정하지 않습니다/)
+  })
+
   it('거절 · 되살리기 · 의견, 되살린 것은 다음 검수의 글에 남는다', () => {
     const dir = fresh()
     const a = addReport(dir, body({ chat: 'a', what: '보고 A' }), at(10)).id
@@ -124,7 +130,9 @@ describe('검수와 사용자의 답', () => {
     screenReports(dir, 's', [{ id: a, verdict: '거름', reason: '효과가 작다', criterion: 5 }, { id: b, verdict: '올림', reason: '재현됨' }], at(22))
     expect(() => answerReport(dir, a, { answer: '받음' }, at(22, 10))).toThrow()
     expect(answerReport(dir, a, { answer: '되살림' }, at(22, 10))).toMatchObject({ state: '올림', restored: true })
-    expect(answerReport(dir, b, { answer: '거절', note: '이미 알고 있다' }, at(22, 11)).state).toBe('거름')
+    expect(answerReport(dir, b, { answer: '거절', note: '이미 알고 있다' }, at(22, 11))).toMatchObject({ state: '거름', rejected: true })
+    // 사용자가 거절한 것은 되살리지 않는다 (검수의 거름만 되살린다)
+    expect(() => answerReport(dir, b, { answer: '되살림' }, at(22, 11, 30))).toThrow(/거절한/)
     expect(() => answerReport(dir, b, { answer: '의견' }, at(22, 12))).toThrow(/의견 글/)
     expect(answerReport(dir, b, { answer: '의견', note: '다음엔 그림을 붙여 주세요' }, at(22, 12)).answers?.map((x) => x.answer)).toEqual(['거절', '의견'])
     const q = queueText({ reports: listReports(dir), feedback: [] })
@@ -178,7 +186,18 @@ describe('검수를 여는 조건', () => {
     expect(screenDue({ reports: one, runs: [run({ state: 'error', created: at(21, 30).toISOString() })], now: at(22), manual: true }).open).toBe(true)
     expect(screenDue({ reports: one, runs: [], now: at(22), elsewhere: true }).why).toBe('elsewhere')
   })
-  it('검수 지시에 기준 다섯과 올림 상한이 있다', () => {
+  it('두 번 보류한 보고만 남으면 저절로 열지 않는다 (지금 검수는 연다)', () => {
+    const dir = fresh()
+    const { id } = addReport(dir, body(), at(9))
+    screenReports(dir, 's1', [{ id, verdict: '보류', reason: '재현 못 함' }], at(9, 30))
+    expect(screenDue({ reports: reportsOf(dir), runs: [], now: at(22) }).open).toBe(true)
+    screenReports(dir, 's2', [{ id, verdict: '보류', reason: '재현 못 함' }], at(10))
+    expect(listReports(dir)[0]).toMatchObject({ holds: 2, held: true })
+    expect(screenDue({ reports: reportsOf(dir), runs: [], now: at(22) }).why).toBe('empty')
+    expect(screenDue({ reports: reportsOf(dir), runs: [], now: at(22), manual: true }).open).toBe(true)
+  })
+  it('검수 지시에 기준 다섯과 올림 상한이 있고, 명령은 쓰지 않게 한다', () => {
+    expect(screenPrompt(1)).not.toMatch(/gh pr/)
     const p = screenPrompt(3)
     expect(p).toContain('feedback_reports')
     expect(p).toContain('feedback_screen')
@@ -212,6 +231,7 @@ describe('MCP 도구', () => {
     const names = (await chat.listTools()).tools.map((t) => t.name)
     expect(names).toContain('feedback_report')
     expect(names).not.toContain('feedback_screen')
+    expect(chat.getInstructions()).toContain('feedback_report')
     const args = { kind: '토큰 낭비', what: '같은 파일을 세 번 읽는다', evidence: [{ kind: '도구 기록', text: 'Read 3회, 같은 경로' }], importance: '낮음', urgency: '언젠가' }
     expect(textOf(await chat.callTool({ name: 'feedback_report', arguments: args }))).toMatch(/is kept.*1 more/)
     expect(listReports(dir)[0]).toMatchObject({ chat: 'chat-7', by: 'claude-code', kind: '토큰 낭비' })
@@ -223,8 +243,13 @@ describe('MCP 도구', () => {
     const outside = await connect(app, { outside: true })
     expect(textOf(await outside.callTool({ name: 'feedback_report', arguments: args }))).toMatch(/is kept/)
     expect(listReports(dir).find((r) => r.chat.startsWith('outside-'))).toBeTruthy()
+    // 검수 대화는 보고하지 않는다, 대화 id가 없는 연결(중앙)에는 보고 도구가 없다
     const screen = await connect(app, { appChat: 'chat-8', screen: true })
-    expect((await screen.listTools()).tools.map((t) => t.name)).toEqual(expect.arrayContaining(['feedback_reports', 'feedback_screen', 'feedback_report']))
+    const sn = (await screen.listTools()).tools.map((t) => t.name)
+    expect(sn).toEqual(expect.arrayContaining(['feedback_reports', 'feedback_screen']))
+    expect(sn).not.toContain('feedback_report')
+    expect(screen.getInstructions()).not.toContain('feedback_report')
+    expect((await (await connect(app, {})).listTools()).tools.map((t) => t.name)).not.toContain('feedback_report')
     await app.close()
   })
 })
