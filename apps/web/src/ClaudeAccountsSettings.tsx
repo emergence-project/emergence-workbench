@@ -69,12 +69,20 @@ export function LimitBar({ name, w }: { name: string; w: LimitWindow }) {
 /** 다시 차는 시각: 11/24 09:00 (24시간, 브라우저 언어와 상관없이) */
 export const when = (iso: string) => { const d = new Date(iso); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}` }
 
-/** 5시간 · 이번 주 한도 (그 계정으로 마지막에 돈 때의 값). 못 읽으면 「아직 모름」 */
-export function Limits({ l }: { l: ClaudeAccountRow['limits'] }) {
+/**
+ * 이번 주 값은 있는데 5시간 값이 없는 Claude 계정 (12/2 피드백 「5시간 막대가 왜 없나」: 계정에 따라 Claude의 /usage가 five_hour를 null로 준다).
+ * 막대를 숨기지 않고 그 자리에 흐린 한 줄을 둔다: 앱이 숨긴 것이 아니라 Claude 쪽에서 오지 않은 값이다
+ */
+export const fiveMissing = (l: ClaudeAccountRow['limits'], kind: string = 'claude') => kind === 'claude' && !!l?.week && !l.five
+export const fiveMissingText = () => t('5시간 — Claude가 알려 주지 않음', '5 hours — not reported by Claude')
+
+/** 5시간 · 이번 주 한도 (그 계정으로 마지막에 돈 때의 값). 못 읽으면 「아직 모름」. kind = 그 계정의 에이전트 (Claude만 빈 5시간 자리를 알린다) */
+export function Limits({ l, kind = 'claude' }: { l: ClaudeAccountRow['limits']; kind?: AccountKind }) {
   if (!l || (!l.five && !l.week)) return <span className="acct-limits muted" data-ui="한도">{t('한도: 아직 모름', 'Limits: not known yet')}</span>
   return (
     <span className="acct-limits" data-ui="한도">
       {l.five && <LimitBar name={t('5시간', '5 hours')} w={l.five} />}
+      {fiveMissing(l, kind) && <span className="acct-limit muted" data-ui="알리지 않은 한도">{fiveMissingText()}</span>}
       {l.week && <LimitBar name={t('이번 주', 'This week')} w={l.week} />}
       {l.week?.resetsAt && <span className="muted acct-limit-reset">{t(`이번 주 한도는 ${when(l.week.resetsAt)}에 다시 참`, `Weekly limit resets ${when(l.week.resetsAt)}`)}</span>}
     </span>

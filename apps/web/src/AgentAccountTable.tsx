@@ -159,7 +159,7 @@ function AccountRow({ kind, a, device, solo, server, mine, uses, link, busy, onR
       <AccountCell kind={kind} name={name} plan={a.plan ?? (isConsole ? t('콘솔', 'Console') : undefined)} sub={sub} />
       <td>
         {!solo && <DeviceName name={device} on={a.login && !mismatch} server={server} />}
-        {a.login && !mismatch && (a.spend ? <SpendBar s={a.spend} {...(a.type === 'console' && mine && { onLimit: (limit: number | null) => onRun(() => api.setLimit(a.id, limit)) })} /> : <Limits l={a.limits} />)}
+        {a.login && !mismatch && (a.spend ? <SpendBar s={a.spend} {...(a.type === 'console' && mine && { onLimit: (limit: number | null) => onRun(() => api.setLimit(a.id, limit)) })} /> : <Limits l={a.limits} kind={kind} />)}
       </td>
       <td>
         <span className="ag-cell-sub" data-ui="계정 쓰임">{uses.length ? uses.join(' · ') : t('쓰임 없음', 'Not used')}</span>
@@ -282,7 +282,7 @@ function OtherDevices({ skipServer, onSaved }: { skipServer: boolean; onSaved(m:
       ] : []), ...d.accounts.filter(isAgent).flatMap((a, i) => [
         <tr key={`${d.name}-${i}`} className={d.online ? undefined : 'off'} data-ui="기기 계정" data-ui-item={d.label ?? d.name}>
           <AccountCell kind={a.kind} name={a.name ?? t('기본 로그인', 'Default sign-in')} plan={a.plan} sub={a.off && !a.signing ? t('로그인하지 않았습니다', 'Not signed in') : undefined} />
-          <td><DeviceName name={d.label ?? d.name} on={d.online && !a.off} server={d.server} />{!d.online && <span className="ag-cell-sub">{t('꺼짐 · 마지막 값', 'Off · last known')}</span>}<Limits l={a.limits} /></td>
+          <td><DeviceName name={d.label ?? d.name} on={d.online && !a.off} server={d.server} />{!d.online && <span className="ag-cell-sub">{t('꺼짐 · 마지막 값', 'Off · last known')}</span>}<Limits l={a.limits} kind={a.kind} /></td>
           <td><span className="ag-cell-sub">—</span></td>
           <td className="ag-manage">{a.id && relay
             ? (d.removing?.some((r) => r.kind === a.kind && r.id === a.id)
