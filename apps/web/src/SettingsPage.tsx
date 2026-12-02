@@ -85,6 +85,7 @@ const SET_TOC = 'settings-side'
  * 목차는 가운데 쪽의 절 제목(앱 기본정보 · 업데이트 · 업데이트 이력처럼, 다른 화면과 같은 pageToc.tsx가 읽는다, 11/30)이고, 기능 쪽만 기능 이름(누르면 그 기능)이다.
  * 「에이전트」 아래에는 하위 줄 넷(계정 · 대화 기본 설정 · 권한과 자동화 범위 · 도구와 연결)을 들여 쓴다 (12/1 사용자 결정. 프로젝트 사이드바의 「프로젝트 정보 › 현황 · 변경사항 · 규칙」과 같은 부품 .tree-notes · .nav.tree-note).
  * 「에이전트」를 누르면 첫 하위 줄(계정)이 열린다. 맨 아래 「고급」도 같은 모양으로 「여러 기기로 쓰기」 · 「폰에서 보기」(켰을 때만)를 들여 쓴다 (12/2).
+ * 하위 줄은 지금 연 묶음만 펼치고, 다른 묶음은 › 로 접는다 (12/2 피드백 19:15 「지금 열리는 창이 아니면 기본은 접어두자」, 소개 목록 #978과 같은 규칙).
  */
 export function SettingsSide({ part, item, sub }: { part?: string; item?: string; sub?: AgentSub }) {
   const multi = useMultiDevice()
@@ -97,21 +98,27 @@ export function SettingsSide({ part, item, sub }: { part?: string; item?: string
     publishToc(rows.length ? { owner: SET_TOC, sections: rows.map((r) => ({ title: r.title, level: 2 })), current: rows.findIndex((r) => r.on), jump: (i) => rows[i]?.open() } : null, SET_TOC)
   }, [rows])
   useEffect(() => () => publishToc(null, SET_TOC), [])
-  /** 하위 줄을 가진 묶음: 고른 표시는 하위 줄에만 (프로젝트 정보 줄과 같게, 두 줄이 함께 켜지지 않는다). 묶음 이름을 누르면 첫 하위 줄 */
-  const group = (key: string, label: string, first: () => void, subs: { key: string; label: string; on: boolean; open(): void }[]) => (
-    <div key={key} className="set-side-group">
-      <button className="nav" aria-expanded data-ui="설정 줄" data-ui-item={label} onClick={first}>
-        <span className="label">{label}</span>
-      </button>
-      <div className="tree-notes side-sub">
-        {subs.map((x) => (
-          <button key={x.key} className={`nav tree-note${x.on ? ' on' : ''}`} aria-current={x.on ? 'page' : undefined} data-ui="설정 하위 줄" data-ui-item={x.label} onClick={x.open}>
-            <span className="label">{x.label}</span>
-          </button>
-        ))}
+  /**
+   * 하위 줄을 가진 묶음: 고른 표시는 하위 줄에만 (프로젝트 정보 줄과 같게, 두 줄이 함께 켜지지 않는다). 묶음 이름을 누르면 첫 하위 줄.
+   * 하위 줄은 지금 연 묶음일 때만 펼친다(접힌 묶음은 오른쪽 ›, 펼치면 아래로)
+   */
+  const group = (key: string, label: string, first: () => void, subs: { key: string; label: string; on: boolean; open(): void }[]) => {
+    const open = subs.some((x) => x.on)
+    return (
+      <div key={key} className="set-side-group">
+        <button className="nav" aria-expanded={open} data-ui="설정 줄" data-ui-item={label} onClick={first}>
+          <span className="label">{label}</span><span className="tree-chev" aria-hidden><span>›</span></span>
+        </button>
+        {open && <div className="tree-notes side-sub">
+          {subs.map((x) => (
+            <button key={x.key} className={`nav tree-note${x.on ? ' on' : ''}`} aria-current={x.on ? 'page' : undefined} data-ui="설정 하위 줄" data-ui-item={x.label} onClick={x.open}>
+              <span className="label">{x.label}</span>
+            </button>
+          ))}
+        </div>}
       </div>
-    </div>
-  )
+    )
+  }
   return (
     <SideTabs label={t('설정', 'Settings')}>
       <div className="set-side" data-ui="설정 목록">

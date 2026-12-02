@@ -4,9 +4,9 @@ import os from 'node:os'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const sdk = vi.hoisted(() => ({ extra: {} as Record<string, unknown>, asked: 0, messages: [] as unknown[] }))
+const sdk = vi.hoisted(() => ({ extra: {} as Record<string, unknown>, asked: 0, messages: [] as unknown[], options: undefined as Record<string, unknown> | undefined }))
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
-  query: () => ({
+  query: (o: { options?: Record<string, unknown> }) => (sdk.options = o.options, {
     ...sdk.extra,
     async *[Symbol.asyncIterator]() { for (const m of sdk.messages) yield m },
     setMaxThinkingTokens: async () => undefined,
@@ -19,7 +19,7 @@ vi.mock('./agentSandbox.js', () => ({ sandboxForRun: async () => undefined }))
 vi.mock('./agentExtras.js', () => ({ userConnectors: () => ({}), skillsPluginDir: () => null }))
 vi.mock('./agentSpend.js', () => ({ noteClaudeSpend: () => undefined }))
 
-const { claudeAgentRunner } = await import('./agentRunner.js')
+const { claudeAgentRunner, SEARCH_TOOLS_ON } = await import('./agentRunner.js')
 
 const turn = [
   { type: 'system', subtype: 'init', session_id: 's1' },
@@ -66,5 +66,16 @@ describe('차례 끝 항목별 몫', () => {
     sdk.messages = [turn[0], { type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: '## Context Usage' }] }, context_usage: slash }, ...turn.slice(1)]
     const r = await runOnce()
     expect(r).toMatchObject({ breakdown: { total: 40_000, window: 150_000, parts: [{ key: 'messages', kind: 'used', tokens: 20_000 }] } })
+  })
+})
+
+// 12/2 피드백 19:17: 이 판의 Claude Code는 Grep · Glob을 기본으로 주지 않아 중앙 안내(Read/Grep/Glob)와 달랐다
+describe('찾기 도구', () => {
+  it('Grep · Glob은 있을 수 없는 자리로 좁힌 규칙으로만 켠다 (이름만 적으면 어디서든 묻지 않고 허락된다)', async () => {
+    sdk.messages = turn
+    await runOnce()
+    expect(sdk.options?.allowedTools).toEqual(SEARCH_TOOLS_ON)
+    expect(SEARCH_TOOLS_ON.map((r) => r.split('(')[0])).toEqual(['Grep', 'Glob'])
+    for (const r of SEARCH_TOOLS_ON) expect(r).toMatch(/^\w+\(\/\/rw-tool-switch-no-such-dir\/\*\*\)$/)
   })
 })

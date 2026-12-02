@@ -15,7 +15,7 @@ import { accountOf, roleOf, syncAccount, type AccountBook } from './claudeAccoun
 import type { AgentRunner, OneShot, Turn } from './agentRun.js'
 import { Inbox } from './agentInbox.js'
 import { clip } from './agentPolicy.js'
-import { promptFor } from './agentPrompts.js'
+import { promptFor, turnOf } from './agentPrompts.js'
 import { unpack } from './agentTidy.js'
 import { lastTouched } from './feedbackClaims.js'
 import { feedbackCloudTimezone } from './feedbackCloud.js'
@@ -457,11 +457,11 @@ export abstract class AgentChatsBase {
   }
 
   protected start(c: Stored, m: SendBody, prompt?: string): void {
-    // 멈추거나 실패해 읽지 못한 지시가 있으면 먼저 읽는다
-    const pending = c.pending?.splice(0) ?? []
-    for (const it of c.items) if (it.kind === 'user' && it.queued) delete it.queued
-    c.items.push(userItem(m, false, pending.length ? undefined : this.point(c)))
-    this.begin(c, [...pending.map((p) => p.prompt), promptFor(c, m, prompt)].join('\n\n'), [...pending.flatMap((p) => p.images ?? []), ...(m.images ?? [])].slice(0, 4), !!m.typed || pending.some((p) => p.typed))
+    // 멈추거나 실패해 읽지 못한 지시가 있으면 먼저 읽는다. 명령(/compact)은 홀로 한 차례라 그 뒤의 것은 다음 차례에 (turnOf)
+    const pending = c.pending?.splice(0) ?? [], n = turnOf([...pending, { prompt: promptFor(c, m, prompt), images: m.images, typed: m.typed }])
+    if (n.rest.length) c.pending = n.rest; else for (const it of c.items) if (it.kind === 'user' && it.queued) delete it.queued
+    c.items.push(userItem(m, !!n.rest.length, pending.length || n.rest.length ? undefined : this.point(c)))
+    this.begin(c, n.prompt, n.images, !!m.typed || n.typed)
   }
 
   protected begin(c: Stored, prompt: string, images?: ImageIn[], typed = false): void {
@@ -483,10 +483,11 @@ export abstract class AgentChatsBase {
     const pending = c.pending ?? []
     // 일하는 중에 받은 지시: 차례가 잘 끝났으면 이어서 읽는다. 멈추거나 실패하면 "다음에 보냄"에 남아 다음 지시 · 이어 하기와 함께 읽는다
     if (state === 'idle' && pending.length) {
-      c.pending = []
-      for (const it of c.items) if (it.kind === 'user' && it.queued) delete it.queued
+      const n = turnOf(pending) // 명령(/compact)은 홀로 한 차례: 남은 지시는 그 차례가 끝나면 다시 여기로
+      c.pending = n.rest
+      if (!n.rest.length) for (const it of c.items) if (it.kind === 'user' && it.queued) delete it.queued
       this.touch(c)
-      this.begin(c, pending.map((p) => p.prompt).join('\n\n'), pending.flatMap((p) => p.images ?? []).slice(0, 4), pending.some((p) => p.typed))
+      this.begin(c, n.prompt, n.images, n.typed)
       return
     }
     this.touch(c)

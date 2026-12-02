@@ -45,6 +45,7 @@ import { withVersionHead } from '../agentVersionHead.js'
 import { startRoot } from '../workFolder.js'
 import type { RouteContext } from './context.js'
 import type { SendBody } from '../agentChatsBase.js'
+import { refuseCommand } from '../agentPrompts.js'
 
 /** 화면의 입력란에서 사용자가 직접 보낸 말 (다시 시작 기다림에 줄 서지 않는다, agentChatsBase.ts holdsBack) */
 const typedBody = (m: C.ChatMessageBody): SendBody => ({ ...m, typed: true })
@@ -247,7 +248,12 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   /** 검토 (11/9 Codex, 11/23 여럿 동시): 고른 에이전트마다 읽기만 하며 고친 곳을 따로 보고 카드를 하나씩 붙인다 */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/review', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.review(req.params.id, false, parseBody(C.ReviewBody, req.body ?? {}).by) }))
 
-  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/messages', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.send(req.params.id, typedBody(parseBody(C.ChatMessageBody, req.body))) }))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/messages', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    const m = parseBody(C.ChatMessageBody, req.body)
+    // 입력란의 /compact · /context: Codex · Gemini 대화에는 보내지 않고 입력란에 까닭을 (12/2 피드백 19:24)
+    refuseCommand(chats.get(req.params.id).agent, m.text)
+    return { chat: chats.send(req.params.id, typedBody(m)) }
+  })
 
   /** 모드 · 모델 · 생각 깊이 (다음 차례부터) */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/settings', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.settings(req.params.id, parseBody(C.ChatSettings, req.body)) }))
