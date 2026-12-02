@@ -1,9 +1,9 @@
 // 보고서를 작업 명세로 (12/2 PR1b, 시안 feedback-redesign 3절): 완료 조건 · 범위 · 정한 것 · 작업 정보 줄, 고치기, 새 판 알림, 옛 양식. FeedbackReport.tsx가 길어 나눴다 (순수 계산은 feedbackSpec.ts)
-import { feedbackRests } from '@rw/core'
+import { centralConfirmation, feedbackRests } from '@rw/core'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { FeedbackItem } from './api'
 import type { ChatRow } from './api/agentChats'
-import { sayName, whenOf } from './FeedbackConversation'
+import { confirmName, sayName, whenOf } from './FeedbackConversation'
 import { type EditField, type ReportDraft, type ReportView } from './feedbackSpec'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -44,10 +44,12 @@ export const editFieldName = (f: EditField): string =>
 /** 저장하지 못한 칸 표시: 새 판에서도 바뀌었거나 빈 값 */
 export const Clash = () => <span className="error-text fbp-clash" data-ui="고친 칸 충돌">{t('저장하지 못한 칸', 'Not saved')}</span>
 
-/** 사용자의 결정(진행 · 논의 · 중단)과 그 말: 정한 것 줄에 시각과 인용으로 */
+/** 사용자의 결정(진행 · 논의 · 중단)과 그 말: 정한 것 줄에 시각과 인용으로. 앱의 대화가 남긴 글의 첫 진행은 「글 확인」(만들라는 승인이 아님, 12/2) */
 function decisions(e: FeedbackItem): { at: string; text: string }[] {
   const all = e.review ? [...(e.review.history ?? []), e.review] : []
-  return all.filter((v) => v.verdict === '진행' || v.verdict === '논의' || v.verdict === '중단').map((v) => ({ at: v.at, text: `${sayName(v.verdict)}${v.note ? ` 「${v.note.split('\n')[0]}」` : ''}` }))
+  const confirm = centralConfirmation(e)
+  return all.filter((v) => v.verdict === '진행' || v.verdict === '논의' || v.verdict === '중단')
+    .map((v) => ({ at: v.at, text: `${v === confirm ? confirmName() : sayName(v.verdict)}${v.note ? ` 「${v.note.split('\n')[0]}」` : ''}` }))
 }
 
 /** 완료 조건 · 범위 · 정한 것 줄 (보는 때와 고치는 때가 같은 표) */

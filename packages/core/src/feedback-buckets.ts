@@ -1,4 +1,4 @@
-import type { FeedbackItem, FeedbackState, FeedbackStatus, FeedbackVerdict } from './contract/feedback.js'
+import type { FeedbackItem, FeedbackState, FeedbackStatus, FeedbackVerdict, FeedbackVerdictEntry } from './contract/feedback.js'
 
 /**
  * 피드백 항목이 누구 차례인지 (피드백 화면 · 왼쪽 띠 · pnpm agent:feedback이 같은 규칙을 쓴다).
@@ -29,6 +29,15 @@ export const centralConfirmed = (e: Pick<FeedbackItem, 'review'>) =>
 export const centralUnconfirmed = (e: Pick<FeedbackItem, 'by' | 'source' | 'review'>) => fromCentral(e) && !centralConfirmed(e)
 /** 사용자가 진행으로 확인만 했고 그 뒤 답이 없다 */
 const confirmedOnly = (e: CentralPart) => fromCentral(e) && !!e.review && !e.review.history?.length && e.review.verdict === '진행'
+/**
+ * 앱의 대화가 남긴 글에 사용자의 첫 답이 진행이면 그 진행(카드의 「올리기」 · 확인 물음의 진행)은 글 확인이지 만들라는 승인이 아니다 (12/2 피드백 「단계 줄」).
+ * 그 답(review 또는 history의 첫 것)을 돌려준다. 화면의 단계 줄 · 정한 것이 이것으로 진행 승인과 가른다(차례 계산은 view가 같은 규칙으로 뗀다)
+ */
+export function centralConfirmation(e: Pick<FeedbackItem, 'by' | 'source' | 'review'>): FeedbackVerdictEntry | undefined {
+  if (!fromCentral(e) || !e.review) return undefined
+  const first = e.review.history?.[0] ?? e.review
+  return first.verdict === '진행' ? first : undefined
+}
 
 /** 중앙 대화가 남긴 글에 처리 기록이 없으면 앱의 확인 물음을 붙인다 (서버 목록과 차례 계산이 같이 쓴다). 진행으로 확인한 뒤에는 붙이지 않는다 */
 export function withCentralAsk<T extends CentralPart>(e: T): T {

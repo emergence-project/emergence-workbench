@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CENTRAL_ASK } from '@rw/core'
+import { CENTRAL_ASK, centralConfirmation } from '@rw/core'
 import type { FeedbackItem } from './api'
 import { primaryOf, rowState, stageOf } from './feedbackRowState'
 
@@ -47,6 +47,24 @@ describe('보고서의 단계 줄 (12/2 시안 3절, 지금 있는 기록으로 
     expect(stage(entry('진행 받음', { status: { state: '동의', handled_at: AT }, review: { verdict: '진행', at: '2026-10-31T11:30' } }))).toEqual({ now: 2, mine: false })
     expect(stage(entry('반영', { status: { state: '반영', handled_at: AT } }))).toEqual({ now: 4, mine: true })
     expect(stage(entry('끝', { status: { state: '반영', handled_at: AT }, review: { verdict: '승인', at: '2026-10-31T11:30' } }))).toEqual({ now: 5, mine: false })
+  })
+  it('앱의 대화가 카드로 올린 글의 진행은 글 확인이라 만드는 중이 아니다 (12/2 피드백 「단계 줄」)', () => {
+    const filed = { by: 'central' as const, review: { verdict: '진행' as const, at: '2026-10-31T11:30' } }
+    // 제안 · 수정 모두 사용자가 직접 남긴 새 항목처럼 보고서 (수정은 진행 승인 없이 만드는 유형: 맡은 대화가 일하면 만드는 중)
+    expect(stage(entry('제안 카드', { ...filed, kind: '제안' }))).toEqual({ now: 0, mine: false })
+    expect(stage(entry('수정 카드', { ...filed, kind: '수정' }))).toEqual({ now: 0, mine: false })
+    expect(stage(entry('그 밖 대화 카드', { ...filed, by: 'chat', kind: '제안' }))).toEqual({ now: 0, mine: false })
+    expect(stage(entry('수정 카드 일함', { ...filed, kind: '수정' }), true)).toEqual({ now: 2, mine: false })
+    // 질문은 여전히 단계 줄이 없다
+    expect(stage(entry('질문 카드', { ...filed, kind: '질문' }))).toBeNull()
+    // 에이전트가 동의로 답한 뒤 사용자가 진행을 누르면 그때가 진행 승인: 만드는 중
+    const approved = entry('동의 뒤 진행', { by: 'central', kind: '제안', status: { state: '동의', handled_at: AT }, review: { verdict: '진행', at: '2026-10-31T11:40', history: [{ verdict: '진행', at: '2026-10-31T10:00' }] } })
+    expect(stage(approved)).toEqual({ now: 2, mine: false })
+    // 사용자가 직접 남긴 글의 진행은 그대로 진행 승인
+    expect(stage(entry('내 글 진행', { kind: '제안', status: { state: '동의', handled_at: AT }, review: { verdict: '진행', at: '2026-10-31T11:30' } }))).toEqual({ now: 2, mine: false })
+    // 받은 항목(source)은 보낸 쪽이 확인한 것이라 글 확인으로 보지 않는다
+    expect(centralConfirmation({ by: 'central', source: 'other', review: { verdict: '진행', at: '2026-10-31T11:30' } })).toBeUndefined()
+    expect(centralConfirmation({ by: 'central', review: { verdict: '논의', at: '2026-10-31T11:30' } })).toBeUndefined()
   })
   it('사실을 묻고 답한 항목은 단계 줄이 없다', () => {
     expect(stage(entry('질문', { kind: '질문' }))).toBeNull()

@@ -1,4 +1,4 @@
-import { isCentralAsk } from '@rw/core'
+import { centralConfirmation, isCentralAsk } from '@rw/core'
 import type { FeedbackItem } from './api'
 import { resultOf } from './feedbackAnswerKind'
 import { stateOf, userTurn } from './feedbackBuckets'
@@ -55,7 +55,8 @@ export interface Stage {
 
 /**
  * 지금 있는 기록으로 단계를 셈한다 (새 저장 칸 없이, 12/2 PR1a):
- * 처리 전 · 보고서를 다시 쓰는 중 = 보고서, 계획을 묻는 답 = 진행 승인, 맡은 대화가 일하는 중 · 진행 · 반려를 받은 에이전트 차례 = 만드는 중,
+ * 처리 전 · 보고서를 다시 쓰는 중 = 보고서, 계획을 묻는 답 = 진행 승인, 맡은 대화가 일하는 중 · 진행 · 반려를 받은 에이전트 차례 = 만드는 중
+ * (앱의 대화가 남긴 글의 첫 진행은 글 확인이라 세지 않는다. 수정 유형은 사용자가 직접 남긴 수정처럼 진행 승인 없이 만든다, 규약 6절 0),
  * 반영 = 반영 확인(앱에 반영은 지난 단계), 끝남 = 모두 지남.
  * 사실을 묻고 답한 항목(질문 유형, 답변 · 거절 · 나중에)은 만들지 않으니 단계 줄이 없다(null).
  */
@@ -67,8 +68,10 @@ export function stageOf(e: FeedbackItem, row: RowState): Stage | null {
   if (row.state === '반영 확인') return { now: 4, mine: true }
   if (row.state === '만드는 중') return { now: 2, mine: false }
   if (row.state === '끝남') return { now: 5, mine: false }
-  // 에이전트 차례: 진행 · 반려를 받았으면 만드는 중, 그 밖(새 항목 · 논의 · 질문에 답하기)은 보고서
-  const back = e.review && (e.review.verdict === '진행' || e.review.verdict === '반려')
+  // 에이전트 차례: 진행 · 반려를 받았으면 만드는 중, 그 밖(새 항목 · 논의 · 질문에 답하기)은 보고서.
+  // 앱의 대화가 남긴 글의 첫 진행(카드의 「올리기」)은 글 확인일 뿐이라 진행 승인이 아니다: 사용자가 직접 남긴 새 항목처럼 보고서 (12/2 피드백 「단계 줄」)
+  const confirmedOnly = !!centralConfirmation(e) && !e.review?.history?.length
+  const back = e.review && !confirmedOnly && (e.review.verdict === '진행' || e.review.verdict === '반려')
   return { now: back ? 2 : 0, mine: false }
 }
 
