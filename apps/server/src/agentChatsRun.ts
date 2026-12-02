@@ -16,6 +16,7 @@ import { ownOutputs } from './agentOwnOutput.js'
 import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
 import { RISK_KEY, type MergeRisk } from './highRisk.js'
 import { appBriefFor, briefFor, CC_COMMAND, reviewPrompt } from './agentPrompts.js'
+import { nameByAgent, needsTitle, TITLE_BRIEF } from './agentChatTitle.js'
 import { applyNarrow, keepOn, lowerMode, narrowNote, noteChange } from './agentTrustNarrow.js'
 import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
@@ -30,6 +31,15 @@ import { sandboxReady } from './agentIsolation.js'
 
 /** 차례 하나 돌리기와 끝난 뒤 처리 (agentChats.ts에서 나눔) */
 export abstract class AgentChatsRun extends AgentChatsBase {
+  /** 에이전트가 첫 답을 마치며 짓는 제목 (chat_title, 12/2 agentChatTitle.ts): 첫 줄 제목일 때 한 번만, 사용자가 바꾼 제목 · 준 제목은 그대로 */
+  nameByAgent(id: string, title: string): Chat {
+    const c = this.must(id)
+    if (nameByAgent(c, title)) this.touch(c)
+    return wireOf(c)
+  }
+  /** 아직 첫 줄 제목이라 에이전트가 지을 차례인가 (그때만 chat_title 도구를 준다) */
+  naming(id: string): boolean { const c = this.chats.get(id); return !!c && needsTitle(c) }
+
   /** 다른 에이전트의 검토 (agentReviewers.ts): 고른 검토자마다 따로 읽기만 하며 묻고 카드를 하나씩 붙인다. 읽는 중인 검토자는 건너뛴다 */
   review(id: string, auto = false, by: readonly Reviewer[] = ['codex']): Chat {
     const c = this.must(id)
@@ -236,9 +246,10 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         sessionId: c.sessionId,
         cwd: p.repo,
         extraDirs: app ? [] : this.deps.extraDirs(),
-        brief: app
+        brief: (app
           ? appBriefFor({ branch: c.branch ?? '', write: c.write, mode, rules: app.rules, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent, place, ...(c.screen && { screen: true }) })
-          : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready }),
+          : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready }))
+          + (needsTitle(c) ? `\n${TITLE_BRIEF}` : ''), // 첫 줄 제목이면 첫 답 끝에 한 번 짓기 (12/2, agentChatTitle.ts)
         write: c.write,
         ...(app ? { appChat: c.id } : c.rid === CENTRAL_RID && { central: true }), ...(c.rid !== CENTRAL_RID && { chat: c.id }), env,
         // 자동 요약 뒤 과제 · 결정을 다시 붙인다 (12/1 피드백 「하위 대화」). 중앙은 오래 이어 가는 대화라 첫 지시가 과제가 아니어서 뺀다

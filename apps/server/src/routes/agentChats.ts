@@ -100,7 +100,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   } : undefined
   // 에이전트 제안을 검수하는 대화(12/2, plugins/proposals)에는 검수 도구를 더한다
   const screening = (id?: string) => { try { return !!id && !!ctx.agentChats?.get(id).screen } catch { return false } }
-  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, central, chat, screen: screening(appChat) })
+  // 아직 첫 줄 제목인 대화에는 제목 짓기 도구를 더한다 (12/2, agentChatTitle.ts). Codex · Gemini의 HTTP 입구는 부를 때마다 다시 만들어 지은 뒤에는 빠진다
+  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, central, chat, naming: !!chat && !!ctx.agentChats?.naming(chat), screen: screening(appChat) })
   // Codex · Gemini (10/30, ACP): 대화마다 앱 MCP를 HTTP 입구로 연다 (agentMcpHttp.ts)
   const chatMcp = registerChatMcp(app, mcpFor)
   // 중앙 대화의 작업 폴더 (11/16): 앱 저장소가 있으면 그것을 읽기로, 없으면 설정 폴더 안 빈 폴더.
@@ -272,7 +273,11 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/resume', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.resume(req.params.id, true) }))
 
   /** 제목 바꾸기 */
-  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/title', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.rename(req.params.id, parseBody(C.TitleBody, req.body).title) }))
+  // 에이전트(MCP 입구의 x-rw-agent, 도구 chat_title)는 첫 줄 제목을 한 번만 짓고 사용자가 바꾼 제목은 덮지 않는다 (12/2, agentChatTitle.ts)
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/title', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    const title = parseBody(C.TitleBody, req.body).title
+    return { chat: req.headers['x-rw-agent'] !== undefined ? chats.nameByAgent(req.params.id, title) : chats.rename(req.params.id, title) }
+  })
 
   /** 기록으로 남기기: 대화에서 기록 초안 (화면이 적기 칸에 띄우고 사용자가 고쳐 저장한다) */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/record-draft', replies(C.RecordDraft), async (req): Promise<C.RecordDraft> => chats.recordDraft(req.params.id, parseBody(C.RecordDraftBody, req.body).place))

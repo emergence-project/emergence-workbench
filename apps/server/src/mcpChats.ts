@@ -15,6 +15,7 @@ import { allChats, registerCentralReadTools, registerChatReadTool } from './mcpC
 import { registerCentralTidyTools } from './mcpCentralTidy.js'
 import { CentralHelped } from '@rw/core/contract/agentChats'
 import { HELP_FAILED, helpReply } from './centralHelp.js'
+import { cleanTitle, TITLE_RULE, TITLE_TOOL } from './agentChatTitle.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
@@ -24,7 +25,7 @@ const Kid = z.object({ kid: z.object({ id: z.string(), title: z.string(), state:
 /** 이 대화가 무엇인지(opts)에 따라 도구를 더한다. post · call은 mcp.ts가 앱 서버로 보낸다 */
 export function registerChatTools(server: McpServer, o: {
   /** groupRoom = 단체방 · 토론 도구를 낸다(없으면 이 컴퓨터의 설정), plugins = 켜진 플러그인 (12/2: 꺼진 실험은 도구 · 설명 어디에도 보이지 않게) */
-  opts: { appChat?: string; chat?: string; central?: boolean; outside?: boolean; groupRoom?: boolean; plugins?: readonly ServerPlugin[] }
+  opts: { appChat?: string; chat?: string; central?: boolean; naming?: boolean; outside?: boolean; groupRoom?: boolean; plugins?: readonly ServerPlugin[] }
   post: (url: string, payload: unknown) => Promise<Reply>
   get?: (url: string) => Promise<Reply>
   call: (url: string, shape?: (body: never) => unknown) => Promise<Text>
@@ -142,6 +143,22 @@ export function registerChatTools(server: McpServer, o: {
     })
   }
 
+  // 대화 제목 (12/2, agentChatTitle.ts): 아직 첫 줄 제목인 대화에만. 첫 답을 마칠 때 한 번 짓는다 (안내는 TITLE_BRIEF)
+  if (opts.chat && !opts.central && opts.naming) {
+    const chat = encodeURIComponent(opts.chat)
+    server.registerTool('chat_title', {
+      title: 'Name this conversation',
+      description: `Name this conversation once, when you finish your first answer: ${TITLE_RULE}. The app shows it in the conversation list instead of the first line of the user's message. It names a conversation only once and never replaces a title the user set; do not call it again.`,
+      inputSchema: { title: z.string().min(1).max(60).describe('The title, about 20 Korean characters') },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    }, async ({ title }) => {
+      const r = await post(`/api/agent-chats/${chat}/title`, { title })
+      if (!r.ok) return r.error
+      const got = z.object({ chat: z.object({ title: z.string() }).passthrough() }).parse(r.body).chat.title
+      return text(got === cleanTitle(title) ? `Named this conversation 「${got}」. Do not mention it in your answer.` : `The title stays 「${got}」 (the user set it, or it was already named). Do not call ${TITLE_TOOL} again.`)
+    })
+  }
+
   registerFeedbackTools(server, o)
 
   // 피드백 카드 (12/1 중앙, 12/2 사용자 「대화에서 명시적으로 요청한 것은 에이전트 제안이 아니라 대화에서 바로 피드백 카드로」): 앱 안 모든 대화.
@@ -189,7 +206,7 @@ export function registerChatTools(server: McpServer, o: {
       description: 'Hand work to a new sub-conversation. role app = fix or build in the app repository (own work folder and pull request; pass app = an id from chat_list apps, e.g. qcad, to fix that other app instead of this one; opened while memory is free, otherwise held and opened by the app when memory frees; urgent: true opens one at once for an app bug or a stuck app). role project = write or edit in one research project (pass project; edits go to the user\'s edit review). role feedback = handle app feedback (pass feedback = one key: one sub-conversation per feedback item; refused if another computer or the cloud routine claimed it). task = the user\'s words verbatim plus the context needed. For role app pass files = the repository files you expect it to change: the app refuses when an open conversation or a pull request merged in the last 3 days changed them (ask the user, then call again with overlapOk: true), and adds the About sections and ledger entries for them to its first message. It starts working right away.',
       inputSchema: {
         role: z.enum(['app', 'project', 'feedback']),
-        title: z.string().max(60).describe('Short Korean title the user sees'),
+        title: z.string().max(60).describe(`The title the user sees in the conversation list: ${TITLE_RULE}`),
         task: z.string().describe('What to do: the user\'s own words verbatim, then needed context'),
         project: z.string().optional().describe('Project id for role project (from list_projects)'), feedback: z.string().optional().describe('One feedback key for role feedback'),
         urgent: z.boolean().optional().describe('role app only, and only when the app itself is broken or stuck (an app bug, the app not responding): opens at once whatever the memory and queue, one at a time'),

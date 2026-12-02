@@ -100,7 +100,7 @@ export class AgentChats extends AgentChatsRun {
     const c: Stored = {
       id: this.newChatId(new Date(at)),
       rid: b.rid,
-      title: (b.title || b.text.split('\n')[0]!).trim().slice(0, 60),
+      title: (b.title || b.text.split('\n')[0]!).trim().slice(0, 60), ...(!b.title && { titleBy: 'line' as const }), // 첫 줄 제목 (agentChatTitle.ts)
       agent: b.agent ?? 'claude-code',
       scope,
       write: st.write ?? 'notes',
@@ -366,12 +366,12 @@ export class AgentChats extends AgentChatsRun {
     return { chat: wireOf(c), text: it.text, ...(it.attach?.length && { attach: it.attach.map((a) => ({ ...a })) }), ...(files !== undefined && { files }) }
   }
 
-  /** 제목 바꾸기 (10/28 피드백 21:19). 처음 제목은 첫 말에서 정해진다 */
+  /** 제목 바꾸기 (10/28 피드백 21:19). 처음 제목은 첫 말에서 정해지고, 사용자가 바꾼 제목은 에이전트가 덮지 않는다 (12/2) */
   rename(id: string, title: string): Chat {
     const c = this.must(id)
     const next = title.replace(/\s+/g, ' ').trim().slice(0, 60)
     if (!next) throw new WorkbenchError(400, t('제목이 비었습니다', 'The title is empty'))
-    c.title = next
+    c.title = next; c.titleBy = 'user'
     this.touch(c)
     return wireOf(c)
   }
