@@ -73,6 +73,19 @@ describe('feedbackThread', () => {
     const again = { ...one, review: { verdict: '반려' as const, at: 'T9', history: [{ verdict: '반려' as const, at: 'T1' }] } }
     expect(feedbackThread(again).map((s) => s.kind)).toEqual(['처리', '반려', '다시 처리', '반려', '대기'])
   })
+
+  it('판정과 짝 없는 판(코멘트 · 고친 보고서로 생긴 판)이 끼어도 뒤 반려는 at으로 짝을 찾는다 (12/2 재검토)', () => {
+    const e = {
+      status: {
+        state: '반영' as const, note: '셋째', handled_at: '2026-10-04T17:00', rework: '2026-10-04T16:30',
+        revised: [{ at: '2026-10-04T15:30', note: '첫째', handled_at: '2026-10-04T15:00' }, { at: '2026-10-04T16:30', note: '둘째', handled_at: '2026-10-04T16:00' }],
+      },
+      review: { verdict: '반려' as const, at: '2026-10-04T16:30' },
+    }
+    const steps = feedbackThread(e)
+    expect(steps.map((s) => s.kind)).toEqual(['처리', '처리', '반려', '다시 처리'])
+    expect(steps.map((s) => ('note' in s ? s.note : undefined))).toEqual(['첫째', '둘째', undefined, '셋째'])
+  })
 })
 
 describe('feedbackConversation (10/8 대화 화면)', () => {

@@ -8,6 +8,7 @@ import YAML from 'yaml'
 import { keptMockups } from './appWorktreeTidy.js'
 import { editYamlFile, STATUS_FILE } from './feedback.js'
 import { WorkbenchError } from './workbench.js'
+import { readSpec } from './feedbackSpec.js'
 
 /**
  * 피드백 처리 · 답에 붙인 시안 (11/19 "피드백에서 시안을 제대로 볼 수 없어서 결정하지 않은 것"):
@@ -63,6 +64,7 @@ export function readRevisions(v: unknown): FeedbackRevision[] | undefined {
       ...(lesson && { lesson: lesson.trim() }),
       ...withPictures(r.pictures),
       ...withMockups(r.mockups),
+      ...readSpec(r),
     }
   })
   return out.length ? out : undefined

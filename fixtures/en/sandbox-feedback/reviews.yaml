@@ -21,3 +21,17 @@
   comments:
     - at: 2026-10-04T12:40
       note: Can I widen the PDF column?
+2026-10-04 15:00 노트 화면 › 툴바:
+  verdict: 진행
+  at: 2026-10-04T15:20
+  note: One line in the ⋯ menu, not a button.
+  comments:
+    - at: 2026-10-04T15:40
+      note: 보고서를 고침 — 완료 조건
+      edit:
+        done_when:
+          - The ⋯ menu has Export › Markdown.
+          - Clicking it puts <note name>.md in the Downloads folder.
+          - The file text is the note body. Math stays as $…$, picture links stay relative.
+          - While the note is being edited, it exports the saved text.
+          - Slashes and colons in the file name become -.

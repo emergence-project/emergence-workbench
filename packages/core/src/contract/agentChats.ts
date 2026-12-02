@@ -121,6 +121,18 @@ const ANSWER_STATES = ['반영', '거절', '확인 필요', '답변', '동의', 
  * state가 있으면 새 처리에, 없으면 지금 처리에 붙는다. replies[].mockups는 그 답에.
  */
 const MockupNames = z.array(z.string().regex(/^[\w.-]+$/).max(120)).max(12)
+/**
+ * 보고서의 명세 칸 (12/2 PR1b, 규약 4절): done_when = 완료 조건(확인 가능한 문장 한 줄씩. pr = PR에서 통과, app = 지금 앱에 들어가 앱에서 확인함:
+ * true면 앱이 지금 시각을 적는다), scope = 바꾼다 · 바꾸지 않는다, target = 대상(화면 주소 · data-ui · 파일), verify = 확인 방법.
+ * state와 함께면 새 판에, state 없이 보내면 지금 판의 그 칸만 고친다(판 번호는 그대로)
+ */
+const SpecArgs = {
+  done_when: z.array(z.object({ text: z.string().trim().min(1).max(500), pr: z.boolean().optional(), app: z.union([z.literal(true), z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)]).optional() }).strict()).max(20).optional(),
+  scope: z.object({ change: z.array(z.string().trim().min(1).max(300)).max(20), keep: z.array(z.string().trim().min(1).max(300)).max(20) }).strict().optional(),
+  target: z.string().trim().min(1).max(1000).optional(),
+  verify: z.string().trim().min(1).max(1000).optional(),
+}
+const specSent = (b: { done_when?: unknown; scope?: unknown; target?: unknown; verify?: unknown }) => !!(b.done_when || b.scope || b.target || b.verify)
 export const FeedbackAnswerBody = z.object({
   /** 묶어 맡긴 대화에서 어느 항목의 기록인지 (하나만 맡았으면 없어도 됨) */
   key: z.string().optional(),
@@ -139,7 +151,8 @@ export const FeedbackAnswerBody = z.object({
   dropMockups: MockupNames.optional(),
   verdict: z.enum(FEEDBACK_VERDICTS).optional(),
   verdictNote: z.string().trim().max(4000).optional(),
-}).strict().refine((b) => b.state ? !!b.note : !!b.replies?.length || !!b.mockups?.length || !!b.dropMockups?.length || !!b.verdict, { message: 'state needs note; without state send replies, mockups, dropMockups or verdict' })
+  ...SpecArgs,
+}).strict().refine((b) => b.state ? !!b.note : !!b.replies?.length || !!b.mockups?.length || !!b.dropMockups?.length || !!b.verdict || specSent(b), { message: 'state needs note; without state send replies, mockups, dropMockups, verdict or spec fields (done_when, scope, target, verify)' })
 export const FeedbackAnswered = z.object({ key: z.string(), state: z.string().optional(), verdict: z.string().optional(), pictures: z.array(z.string()).optional(), replies: z.number() }).strict()
 /**
  * 앱 밖 에이전트(pnpm mcp로 붙은 터미널 세션 등)의 피드백 처리 (12/1 사용자 결정 「자주 쓰는 피드백 일은 셸 명령 대신 MCP 도구로」).
@@ -163,7 +176,8 @@ export const AgentFeedbackAnswerBody = z.object({
   /** 고친 PR 번호: state 반영이면 commit "#n"으로 적는다 */
   pr: z.number().int().positive().optional(),
   replies: z.array(z.object({ to: z.string().min(1), note: z.string().trim().min(1).max(4000) }).strict()).max(20).optional(),
-}).strict().refine((b) => b.state ? !!b.note : !!b.replies?.length, { message: 'state needs note; without state send replies' })
+  ...SpecArgs,
+}).strict().refine((b) => b.state ? !!b.note : !!b.replies?.length || specSent(b), { message: 'state needs note; without state send replies or spec fields (done_when, scope, target, verify)' })
 export type AgentFeedbackTakeBody = z.infer<typeof AgentFeedbackTakeBody>
 export type AgentFeedbackTaken = z.infer<typeof AgentFeedbackTaken>
 export type AgentFeedbackAnswerBody = z.infer<typeof AgentFeedbackAnswerBody>

@@ -78,10 +78,20 @@
   area: Notes
   kind: 제안
   clean: A button to export a note as a Markdown file would be nice.
-  understood: Download a note as a .md file from the note toolbar.
-  note: Do it (small). One line in the ⋯ menu at the right of the toolbar. Will build once approved.
+  understood: Download a note as a Markdown file from the ⋯ menu in the note header row.
+  note: Agree (small). One line in the ⋯ menu at the right of the toolbar. Will build once you go ahead.
   handled_at: 2026-10-04T15:10
   by: claude
+  done_when:
+    - { text: "The ⋯ menu has Export › Markdown.", pr: true }
+    - { text: "Clicking it puts <note name>.md in the Downloads folder.", pr: true }
+    - text: The file text is the note body. Math stays as $…$.
+    - text: While the note is being edited, it exports the saved text.
+  scope:
+    change: [One line in the note ⋯ menu, One download route]
+    keep: [Note file format, Concept notes, Manuscript export]
+  target: "Screen #/r/<id>/notes note view › header row › ⋯ (data-ui 더 보기 메뉴) · files apps/web/src/NoteView.tsx, apps/server/src/routes/notes.ts"
+  verify: "web test (the menu line is there) · server test (file equals body) · pnpm shots note ⋯ menu picture"
 2026-10-04 15:20 지식 › 지식 보기 › 지도:
   state: 나중에
   area: Knowledge
@@ -91,3 +101,22 @@
   note: Later (large). Knowledge map work is paused during the trial period. Revisit after it ends.
   handled_at: 2026-10-04T15:30
   by: claude
+2026-10-04 16:00 기록 칸:
+  state: 확인 필요
+  area: Records
+  kind: 수정
+  clean: The records panel takes too long to open.
+  understood: The server reads the records file once when the panel opens, so it opens within 0.3 seconds.
+  cause: Each time the panel opens, the server reads the same records file three times.
+  note: Needs your call. I plan to read the records file once. Go ahead and I build it.
+  handled_at: 2026-10-04T16:20
+  by: claude
+  done_when:
+    - text: Opening the records panel once reads the records file once on the server.
+    - text: The panel opens within 0.3 seconds in the large sample project.
+    - text: After editing a record, the panel shows the new text within 1 second.
+  scope:
+    change: [Records file read cache, Read path of the three panel parts]
+    keep: [Records file format, Panel layout, Record search]
+  target: "Screen #/r/<id> right sidebar › Records (data-ui 기록 칸) · files apps/web/src/RecordBoard.tsx, apps/server/src/commentsRead.ts"
+  verify: "server test commentsRead.test.ts (one read) · pnpm test:browser record edit case"
