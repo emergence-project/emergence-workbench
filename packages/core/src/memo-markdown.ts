@@ -8,6 +8,8 @@
  *   | 머리 | 머리 |       표 (GFM: 머리 줄 다음에 |---|:--:| 줄. 에이전트 대화의 답, 11/18 피드백)
  *   # 제목 · ## 제목 …   제목 (# 여섯 개까지. 에이전트 대화의 답, 11/19 피드백)
  *   ``코드 ` 든 코드``  백틱이 든 코드는 백틱 둘로 감싼다
+ *   > 인용              인용 (이어진 > 줄을 한 덩어리로, 안은 다시 이 규칙으로 읽는다. 에이전트 대화의 답, 12/2 피드백)
+ *   [이름](주소)        링크: 주소가 #/…(앱 안 화면) · http(s)://… · 상대 경로(저장소 파일)일 때만 (12/2 피드백)
  * 그 밖의 줄은 문단이며, 문단 안 줄바꿈은 그대로 둔다.
  */
 
@@ -16,6 +18,8 @@ export type Inline =
   | { kind: 'bold'; text: string }
   | { kind: 'code'; text: string }
   | { kind: 'math'; tex: string; display?: boolean }
+  /** [이름](주소): href는 #/… · http(s)://… · 상대 경로 (그 밖의 주소는 글 그대로 둔다) */
+  | { kind: 'link'; text: string; href: string }
 
 export type MemoBlock =
   | { kind: 'para'; lines: Inline[][] }
@@ -24,6 +28,7 @@ export type MemoBlock =
   | { kind: 'pre'; lang: string; text: string }
   | { kind: 'table'; align: TableAlign[]; head: Inline[][]; rows: Inline[][][] }
   | { kind: 'heading'; level: number; inline: Inline[] }
+  | { kind: 'quote'; blocks: MemoBlock[] }
 
 /** 목록 항목. 하위 항목은 바깥 목록과 종류가 달라도 같은 목록에 든다. num은 번호 항목이 보일 번호 (첫 항목의 번호부터 하나씩) */
 export type ListItem = { depth: number; inline: Inline[]; ordered: boolean; num?: number }
@@ -34,10 +39,13 @@ const BULLET = /^(\s*)[-*]\s+(.*)$/
 const NUMBER = /^(\s*)\d+[.)]\s+(.*)$/
 // 닫는 #은 떼어 낸다 (## 제목 ##)
 const HEADING = /^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/
+const QUOTE = /^ {0,3}> ?(.*)$/
+/** 링크로 받는 주소: 앱 안 화면(#/…), 웹 주소, 상대 경로(콜론 없는 파일 경로) */
+const LINK_HREF = /^(#\/\S*|https?:\/\/\S+|[^:\s]+)$/
 
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = []
-  const re = /(\$\$[^$\n]+\$\$)|(\\\[.+?\\\])|(\\\(.+?\\\))|(\$[^$\n]+\$)|(``[^\n]+?``|`[^`\n]+`)|(\*\*[^*\n]+\*\*)/g
+  const re = /(\$\$[^$\n]+\$\$)|(\\\[.+?\\\])|(\\\(.+?\\\))|(\$[^$\n]+\$)|(``[^\n]+?``|`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\[[^\]\n]+\]\([^()\s]+\))/g
   let last = 0
   for (const m of text.matchAll(re)) {
     if (m.index! > last) out.push({ kind: 'text', text: text.slice(last, m.index) })
@@ -46,7 +54,13 @@ export function parseInline(text: string): Inline[] {
     else if (m[3]) out.push({ kind: 'math', tex: tok.slice(2, -2) })
     else if (m[4]) out.push({ kind: 'math', tex: tok.slice(1, -1) })
     else if (m[5]) out.push({ kind: 'code', text: tok.startsWith('``') ? tok.slice(2, -2).trim() : tok.slice(1, -1) })
-    else out.push({ kind: 'bold', text: tok.slice(2, -2) })
+    else if (m[6]) out.push({ kind: 'bold', text: tok.slice(2, -2) })
+    else {
+      const cut = tok.indexOf('](')
+      const href = tok.slice(cut + 2, -1)
+      if (LINK_HREF.test(href)) out.push({ kind: 'link', text: tok.slice(1, cut), href })
+      else out.push({ kind: 'text', text: tok })
+    }
     last = m.index! + tok.length
   }
   if (last < text.length) out.push({ kind: 'text', text: text.slice(last) })
@@ -126,6 +140,14 @@ export function parseMemo(text: string): MemoBlock[] {
     const open = /^\s*(\$\$|\\\[)(.*)$/.exec(raw)
     if (open && !(open[1] === '$$' ? open[2]!.includes('$$') : open[2]!.includes('\\]'))) {
       math = { close: open[1] === '$$' ? '$$' : '\\]', lines: [open[2]!] }
+      continue
+    }
+    const quote = QUOTE.exec(raw)
+    if (quote) {
+      // 이어진 > 줄을 모아 안을 다시 읽는다 (인용 안의 목록 · 표 · 코드도)
+      const inner = [quote[1]!]
+      for (let q = QUOTE.exec(lines[i + 1] ?? ''); i + 1 < lines.length && q; q = QUOTE.exec(lines[i + 1] ?? '')) { inner.push(q[1]!); i++ }
+      blocks.push({ kind: 'quote', blocks: parseMemo(inner.join('\n')) })
       continue
     }
     const table = readTable(lines, i)

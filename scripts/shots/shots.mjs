@@ -255,7 +255,7 @@ try {
         if (!r.ok) problems.push(`${name}: 처리 기록을 적지 못함 (${r.status})`)
       }
     }
-    if (name === 'agent-beside' || name === 'agent-panel-chat' || name === 'agent-panel-review') {
+    if (name === 'agent-beside' || name === 'agent-panel-chat' || name === 'agent-panel-answer' || name === 'agent-panel-review') {
       // 나란히: 새 문서로 열어 패널을 닫힌 채 시작하고, 끝난 대화를 연 채로
       await page.goto('about:blank')
       await page.goto(base)
@@ -497,7 +497,7 @@ try {
     if (name === 'review-talk') await page.locator('[data-ui="바뀐 곳"]').filter({ has: page.locator('[data-ui="고친 이유"]') }).first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 대화까지 내리지 못함`))
     // 이식 안내서 (11/19) · 설정 › 에이전트 › 계정 › 질문 답변용 키 (11/20, 12/1 옮김) · 계정 › 에이전트 계정 줄 (12/1): 화면 아래쪽에 있어 그 부위가 화면 가운데 오게 내린다
     // 검토 카드 (agent-review) · 질문에 답할 AI (settings-ai-pick): 앞 화면과 주소가 같아, 그 부위가 가운데 오게 내려야 제 상태가 찍힌다
-    if (name === 'project-records-done' || name === 'about-ports' || name === 'about-port-link' || name === 'settings-ai-keys' || name === 'settings-device-accounts' || name === 'settings-device-account-login' || name === 'settings-account-agents' || name === 'settings-central-memo' || name === 'settings-google' || name === 'agent-review' || name === 'agent-ask-done' || name === 'settings-ai-pick' || name === 'settings-agent-always-ask' || name === 'settings-agent-list' || name === 'settings-agent-auto-review' || name === 'settings-agent-limits' || name === 'settings-agent-mcp') await page.locator(String(uiSel)).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: ${uiSel}까지 내리지 못함`))
+    if (name === 'project-records-done' || name === 'about-ports' || name === 'about-port-link' || name === 'settings-ai-keys' || name === 'settings-device-accounts' || name === 'settings-device-account-login' || name === 'settings-account-agents' || name === 'settings-central-memo' || name === 'settings-google' || name === 'agent-review' || name === 'agent-ask-done' || name === 'agent-answer' || name === 'agent-answer-steps' || name === 'dark-agent-answer' || name === 'agent-panel-answer' || name === 'settings-ai-pick' || name === 'settings-agent-always-ask' || name === 'settings-agent-list' || name === 'settings-agent-auto-review' || name === 'settings-agent-limits' || name === 'settings-agent-mcp') await page.locator(String(uiSel)).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: ${uiSel}까지 내리지 못함`))
     // 받을 대화 고르기 (12/1): 메뉴는 버튼이 움직이면 닫히므로, 검토 카드를 가운데로 내린 뒤에 ▾를 누른다
     if (name.endsWith('agent-review-pass')) {
       const pick = page.locator('[data-ui="검토 카드"] [data-ui="받을 대화 고르기"]').filter({ visible: true }).first()
@@ -584,7 +584,7 @@ try {
     // 피드백 모드를 켠 채 다음 화면으로 가면 누르기가 모두 피드백 창을 연다: 창을 닫고 모드를 끈다
     if (name === 'feedback-mode-pane') { await page.keyboard.press('Escape'); await page.keyboard.press('Escape') }
     // 패널 자리와 나란히 연 탭을 되돌려 뒤 화면이 같게
-    if (name === 'agent-beside' || name === 'agent-panel-chat' || name === 'agent-panel-review') {
+    if (name === 'agent-beside' || name === 'agent-panel-chat' || name === 'agent-panel-answer' || name === 'agent-panel-review') {
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem(`rw-ws-${rid}`) }, rid)
       await page.goto('about:blank')
     }
@@ -621,6 +621,8 @@ try {
       await phone.waitForLoadState('networkidle')
       if (click) await phone.locator(click).filter({ visible: true }).first().click({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${click} 없음`))
       await phone.locator(`[data-ui="${ui}"]`).filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${ui} 없음`))
+      // 답 말풍선 (12/2 시안 E): 대화는 맨 아래(검토 카드)에서 열리니 말풍선까지 올린다
+      if (name === 'phone-answer') await phone.locator('[data-ui="에이전트 답"]').filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 답 말풍선까지 올리지 못함`))
       if (await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) problems.push(`${name}: 화면이 옆으로 넘친다`)
       await phone.screenshot({ path: path.join(out, `${name}.png`) })
       console.log(`찍음 ${name}`)

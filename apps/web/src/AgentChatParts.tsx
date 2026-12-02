@@ -61,10 +61,11 @@ export const costName = (usd: number, billed = false) => billed
   ? t(`API로 청구됨 · 약 $${usd.toFixed(2)} (추정, 정확한 값은 콘솔)`, `Billed to the API · about $${usd.toFixed(2)} (estimate; the Console has the exact amount)`)
   : t(`API 가격으로 약 $${usd.toFixed(2)} (구독 로그인이면 청구되지 않음)`, `About $${usd.toFixed(2)} at API prices (not billed on a subscription login)`)
 
-/** 글 복사 (내 지시 · 에이전트 글 · 계획). 누르면 잠깐 체크 */
-export function CopyButton({ text }: { text: string }) {
+/** 글 복사 (내 지시 · 에이전트 글 · 계획). 누르면 잠깐 체크. labeled = 답 말풍선 아래 줄의 늘 보이는 「복사」(아이콘 + 글, 폰에서도, 12/2 시안 E) */
+export function CopyButton({ text, labeled = false }: { text: string; labeled?: boolean }) {
   const [done, setDone] = useState(false)
   const copy = () => void navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500) }, () => undefined)
+  if (labeled) return <button className="a ac-answer-copy" data-ui="글 복사" aria-label={t('답 복사 (Markdown)', 'Copy answer (Markdown)')} onClick={copy}>{done ? Icon.check : Icon.copy}{done ? t('복사했습니다', 'Copied') : t('복사', 'Copy')}</button>
   return <button className="icon-btn sm ac-copy" data-ui="글 복사" data-tip={done ? t('복사했습니다', 'Copied') : t('복사', 'Copy')} aria-label={t('복사', 'Copy')} onClick={copy}>{done ? Icon.check : Icon.copy}</button>
 }
 

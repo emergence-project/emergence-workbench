@@ -53,8 +53,14 @@ button.memo-chip.on:hover { border-color: transparent; }
 .memo-text .memo-table-wrap { overflow-x: auto; margin: 6px 0; }
 .memo-text .memo-table-wrap:first-child { margin-top: 0; }
 .memo-text .memo-table-wrap:last-child { margin-bottom: 0; }
+/* > 인용 (12/2 피드백 15:38): 노트 화면(.ob-md blockquote)과 같은 왼쪽 선 · 글 색 */
+.memo-text .memo-quote { margin: 6px 0; padding: 2px var(--sp-3); border-left: 3px solid var(--line-strong); color: var(--text-2); }
+.memo-text .memo-quote:first-child { margin-top: 0; }
+.memo-text .memo-quote:last-child { margin-bottom: 0; }
 .memo-table { border-collapse: collapse; font-size: var(--fs-sm); border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); }
-.memo-table th, .memo-table td { padding: var(--sp-1) var(--sp-2); text-align: left; vertical-align: top; overflow-wrap: normal; }
+/* 넓은 표는 칸 안에서 줄을 바꿔 폭 안에 넣는다 (12/2 피드백 15:38: 옆으로 숨은 칸이 없게). 칸이 아주 많은 표(.many, memo.tsx MANY_COLUMNS)만 지금처럼 옆으로 넘긴다 */
+.memo-table th, .memo-table td { padding: var(--sp-1) var(--sp-2); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.memo-table.many th, .memo-table.many td { overflow-wrap: normal; min-width: 5em; }
 .memo-table th { font-weight: var(--fw-strong); border-bottom: 1px solid var(--line-strong); }
 .memo-table tbody tr + tr td { border-top: 1px solid var(--line); }
 .memo-code { font: var(--fs-sm) "SF Mono", Menlo, monospace; background: var(--bg-sunken); border: 1px solid var(--line); border-radius: var(--r-xs); padding: 0 var(--sp-1); }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { commentMessage } from './AgentChanges'
 import { effortsOf, notifyWhy, fitEffort, modelName } from './AgentChats'
 import { tokensName } from './agentTokens'
-import { chatLog, procName, procSummary, stepsSummary } from './WorkLog'
+import { answerText, chatLog, procName, procSummary, stepsSummary } from './WorkLog'
 import { fitMenu, menuAt, nextTrust, sideQuestion, trustOf } from './ChatComposer'
 import { familyName, familyOf, modelFamilies, pickFamily, readyAgent } from './AgentPick'
 
@@ -111,6 +111,35 @@ describe('에이전트 입력란', () => {
     expect(blocks.map((b) => (b.kind === 'proc' ? `${b.from}-${b.to}` : b.item.kind))).toEqual(['user', '1-4', 'text'])
     expect(procName(1, 4)).toBe('과정 1–4')
     expect(procSummary(log)).toBe('8초 동안 일함 · 읽기 3번')
+  })
+  it('끝난 차례: 마지막 도구 뒤 글은 답 말풍선 하나(차례 끝 줄을 품음), 그 앞 글은 과정 안 중간 보고 (12/2 시안 E)', () => {
+    const at = (s: number) => `2026-12-02T15:46:${String(s).padStart(2, '0')}Z`
+    const step = (s: number) => ({ kind: 'step' as const, at: at(s), tool: 'Bash', summary: `b${s}` })
+    const items = [
+      { kind: 'user' as const, at: at(0), text: '돌려 줘' },
+      step(1),
+      { kind: 'text' as const, at: at(2), text: '차수 4까지는 같습니다' },
+      step(3),
+      { kind: 'text' as const, at: at(4), text: '하위 글', sub: true },
+      step(5),
+      { kind: 'text' as const, at: at(6), text: '맞습니다.' },
+      { kind: 'text' as const, at: at(7), text: '| a | b |\n|---|---|\n| 1 | 2 |' },
+      { kind: 'result' as const, at: at(8), ok: true, seconds: 8 },
+      { kind: 'user' as const, at: at(9), text: '하나 더' },
+      step(10),
+      { kind: 'text' as const, at: at(11), text: '도는 중' },
+    ]
+    const { blocks, log } = chatLog(items)
+    expect(blocks.map((b) => b.kind)).toEqual(['one', 'proc', 'answer', 'one', 'proc', 'one'])
+    const answer = blocks[2]!
+    if (answer.kind !== 'answer') throw new Error('answer')
+    expect(answerText(answer)).toBe('맞습니다.\n\n| a | b |\n|---|---|\n| 1 | 2 |')
+    expect(answer.result).toMatchObject({ kind: 'result', ok: true })
+    expect(blocks[1]).toMatchObject({ kind: 'proc', from: 1, to: 3 })
+    expect(log.map((e) => [e.n, e.kind, e.notes?.map((x) => x.text)])).toEqual([[1, 'steps', ['차수 4까지는 같습니다']], [2, 'steps', ['하위 글']], [3, 'steps', undefined], [4, 'steps', undefined]])
+    expect(procSummary(log.slice(0, 3))).toBe('5초 동안 일함 · 도구 3번 · 중간 보고 1')
+    // 아직 도는 차례의 글은 말풍선 없이 지금처럼
+    expect(blocks[5]).toMatchObject({ kind: 'one', item: { kind: 'text', text: '도는 중' } })
   })
 })
 
