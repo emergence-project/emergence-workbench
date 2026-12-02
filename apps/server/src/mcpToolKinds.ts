@@ -16,6 +16,7 @@ import { SERVER_PLUGINS } from './plugins/index.js'
  * - feedback_add: 중앙 대화가 사용자의 말로 앱 피드백 한 항목을 남기려 한다 (11/30). 12/1부터 파일에 쓰지 않고 중앙 대화에 카드를 연다: 사용자가 카드에서 올리기를 눌러야 적힌다 (agentFeedbackCard.ts)
  * - feedback_read: 중앙 · 앱 대화에서는 읽기만 하고, 앱 밖 에이전트(pnpm mcp)에게는 take로 피드백 하나를 맡는다(handoff.yaml, 12/1). 연구 파일을 고치지 않는다
  *   (앱 밖 입구의 고치는 표시가 표를 write로 바꿔도 앱 안 대화의 판정이 전과 같게)
+ * - feedback_report · feedback_screen: 에이전트 제안의 보고 · 검수 판정 (12/2, plugins/proposals). 피드백 폴더의 보고 · 검수 파일에만 덧붙인다: 연구 파일을 고치지 않는다
  * - repos_tidy · repos_pull: 중앙 대화의 정리 도구 (합쳐진 작업 사본 치우기 · main 받기, 12/1). 서버가 확인하고 대신 한다(centralTidy.ts): 연구 파일을 고치지 않는다
  * - 나머지: 중앙 대화가 대화를 열고 맡기고 정리하는 도구 (judgeCentral), central_help는 중앙에 묻기
  */
@@ -23,13 +24,13 @@ export const NOT_RESEARCH_WRITES: ReadonlySet<string> = new Set([
   'changes_since', 'app_submit', 'app_merge', 'feedback_answer', 'feedback_read', 'mockup_ask',
   'chat_open', 'chat_send', 'memo_write', 'chat_answer', 'chat_close', 'chat_archive', 'chat_unarchive', 'chat_priority', 'chat_review',
   'room_ask', 'room_invite', 'room_remove', 'debate_open', 'pr_hold', 'decision_add', 'central_help', 'feedback_add',
-  'repos_tidy', 'repos_pull',
+  'repos_tidy', 'repos_pull', 'feedback_report', 'feedback_screen',
 ])
 
 export type ToolKind = 'read' | 'write' | 'unmarked'
 
 /** 대화 종류마다 나오는 도구가 달라, 모든 종류의 입구를 한 번씩 만들어 모은다 (도구를 부르지는 않는다) */
-const VARIANTS = [{}, { outside: true }, { appChat: 'kinds' }, { central: true }, { chat: 'kinds' }] as const
+const VARIANTS = [{}, { outside: true }, { appChat: 'kinds' }, { appChat: 'kinds', screen: true }, { central: true }, { chat: 'kinds' }] as const
 
 let table: ReadonlyMap<string, ToolKind> | undefined
 

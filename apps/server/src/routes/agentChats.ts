@@ -98,7 +98,9 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     taken: (key: string, since: number) => claimedElsewhere(fbDir, key, machineName(), since) !== null,
     claim: async (key: string, since: number, machine?: string) => claimedElsewhere(fbDir, key, machine ?? machineName(), since) === null,
   } : undefined
-  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, central, chat })
+  // 에이전트 제안을 검수하는 대화(12/2, plugins/proposals)에는 검수 도구를 더한다
+  const screening = (id?: string) => { try { return !!id && !!ctx.agentChats?.get(id).screen } catch { return false } }
+  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, central, chat, screen: screening(appChat) })
   // Codex · Gemini (10/30, ACP): 대화마다 앱 MCP를 HTTP 입구로 연다 (agentMcpHttp.ts)
   const chatMcp = registerChatMcp(app, mcpFor)
   // 중앙 대화의 작업 폴더 (11/16): 앱 저장소가 있으면 그것을 읽기로, 없으면 설정 폴더 안 빈 폴더.

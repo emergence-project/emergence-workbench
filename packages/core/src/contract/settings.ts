@@ -35,7 +35,7 @@ export const SettingsBody = z.object({ ui: z.custom<Partial<UiSettingsType>>((v)
 const AgentPref = z.object({ trust: z.enum(AGENT_TRUSTS), auto: z.object({ read: z.boolean(), run: z.boolean(), web: z.boolean() }).strict().optional(), role: z.enum(AGENT_ROLES) }).strict()
 /** 대화 종류 한 줄의 시작 권한 · 모델 · 노력 (12/1). 없는 칸은 기본 줄을 따른다 */
 const KindPref = z.object({ trust: z.enum(AGENT_TRUSTS).optional(), model: z.string().optional(), effort: z.enum(KIND_EFFORTS).optional() }).strict()
-const KindPrefs = z.object({ base: KindPref.extend({ trust: z.enum(AGENT_TRUSTS) }), central: KindPref, project: KindPref, sub: KindPref, feedback: KindPref, app: KindPref, record: KindPref }).strict()
+const KindPrefs = z.object({ base: KindPref.extend({ trust: z.enum(AGENT_TRUSTS) }), central: KindPref, project: KindPref, sub: KindPref, feedback: KindPref, screen: KindPref, app: KindPref, record: KindPref }).strict()
 /**
  * 대화 종류마다 OS 격리 (보기만, 12/1): on = 격리 안에서 돎, off = 밖에서 돎(앱 고치기 · 중앙 · 피드백), follow = 맡은 일을 따름(하위 대화).
  * ready = 이 컴퓨터가 격리를 띄울 수 있나, why = 못 띄우는 까닭. Claude 대화만이다 (Codex · Gemini는 판정만)

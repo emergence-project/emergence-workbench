@@ -1,0 +1,98 @@
+// 에이전트 제안의 검수 (12/2 사용자 결정 「불필요한 기능을 slop으로 제시하지 않도록 모아서 단체로 점검하는 검수자」).
+// 보고한 대화가 아닌 검수 대화(대화 종류 「피드백 검수」, 기본 읽기만 · Fable)를 앱이 연다: 하루 한 번 22:00, 또는 검수 전 보고가 8건이면.
+// 기다리는 보고가 없으면 열지 않는다. 비용 · 실패: 하루 3번까지, 도는 검수가 있으면 겹쳐 열지 않고, 대기 수로 연 검수는 앞 검수 1시간 뒤부터,
+// 검수가 오류로 끝났으면 1시간 쉰다. 다른 컴퓨터가 서버면 저절로 열지 않는다(「지금 검수」는 된다)
+import { localDate } from '@rw/core'
+import { RAISE_MAX, SCREEN_AT, SCREEN_CRITERIA, SCREEN_WAITING, toScreen, unscreened, levelOf } from '@rw/core/plugins/proposals'
+import type { Report } from '@rw/core/contract/proposals'
+
+/** 하루에 여는 검수 대화 수 (「지금 검수」 포함) */
+export const SCREENS_PER_DAY = 3
+/** 대기 수로 다시 열기 · 오류 뒤 쉬는 때 */
+export const SCREEN_GAP_MS = 60 * 60_000
+
+export interface ScreenRun { id: string; state: string; created: string; live: boolean }
+
+/** 지금 검수 대화를 열지와 그 까닭. manual = 「지금 검수」 */
+export function screenDue(o: { reports: Report[]; runs: ScreenRun[]; now: Date; manual?: boolean; elsewhere?: boolean }): { open: boolean; why: string } {
+  const { reports, runs, now } = o
+  if (runs.some((r) => r.live)) return { open: false, why: 'running' }
+  const pending = toScreen(reports)
+  if (!pending.length) return { open: false, why: 'empty' }
+  const today = localDate(now)
+  const todays = runs.filter((r) => localDate(new Date(r.created)) === today)
+  if (todays.length >= SCREENS_PER_DAY) return { open: false, why: 'limit' }
+  if (o.manual) return { open: true, why: 'manual' }
+  if (o.elsewhere) return { open: false, why: 'elsewhere' }
+  const last = runs.map((r) => Date.parse(r.created)).filter((n) => !Number.isNaN(n)).sort((a, b) => b - a)[0]
+  const lastRun = runs.find((r) => Date.parse(r.created) === last)
+  if (last !== undefined && lastRun?.state === 'error' && now.getTime() - last < SCREEN_GAP_MS) return { open: false, why: 'failed' }
+  const [h, m] = SCREEN_AT.split(':').map(Number)
+  const at = new Date(now); at.setHours(h!, m!, 0, 0)
+  if (now >= at && (last === undefined || last < at.getTime())) return { open: true, why: 'daily' }
+  if (unscreened(reports).length >= SCREEN_WAITING && (last === undefined || now.getTime() - last >= SCREEN_GAP_MS)) return { open: true, why: 'waiting' }
+  return { open: false, why: 'not-due' }
+}
+
+/** 검수 대화의 첫 지시 (앱이 쓴다) */
+export function screenPrompt(n: number): string {
+  return [
+    `피드백 검수: 에이전트 제안 ${n}건을 검수한다. 너는 검수자다. 보고한 대화가 아니다. 파일을 고치지 않고 PR을 열지 않는다.`,
+    '',
+    '차례:',
+    '1. feedback_reports로 검수할 보고, 기준, 사용자가 되살린 것과 거절한 것, 지금 피드백 목록을 읽는다.',
+    '2. 보고마다 근거를 직접 확인한다(코드 읽기, 재현). 열린 PR과 겹치는지는 `gh pr list`로 본다.',
+    `3. feedback_screen으로 판정한다. 올림은 이번 검수에 ${RAISE_MAX}건까지다. 판정마다 근거 한 줄(reason)을 적는다.`,
+    '4. 끝나면 이 대화에 짧게 적는다: 올린 것, 거른 것과 걸린 기준, 보류한 것과 까닭.',
+    '',
+    '기준:',
+    ...SCREEN_CRITERIA.map((c) => `${c.n}. ${c.ko}`),
+    '',
+    '사용자가 되살린 보고는 사용자가 그 거름에 동의하지 않은 것이다. 비슷한 보고를 같은 까닭으로 거르지 않는다.',
+    '중요도 · 긴급은 근거에 맞게 다시 매긴다(importance · urgency). 확신이 없으면 올리지 말고 보류한다.',
+  ].join('\n')
+}
+
+/** feedback_reports가 돌려주는 글: 검수자가 판단에 쓰는 것만 짧게 */
+export function queueText(o: { reports: Report[]; feedback: { key: string; text: string; done: boolean }[] }): string {
+  const pending = toScreen(o.reports)
+  const one = (r: Report) => {
+    const { importance, urgency } = levelOf(r)
+    return [
+      `## ${r.id} · ${r.kind} · 중요도 ${importance} · 긴급 ${urgency}${r.held ? ' · 지난 검수에서 보류' : ''}`,
+      `무엇: ${r.what}`,
+      '근거:', ...r.evidence.map((e, i) => `  ${i + 1}. [${e.kind}] ${e.text}`),
+      ...(r.impact ? [`영향: ${r.impact}`] : []), ...(r.proposal ? [`제안: ${r.proposal}`] : []),
+      ...(r.files?.length ? [`관련 파일: ${r.files.join(' · ')}`] : []), ...(r.target ? [`부위: ${r.target}`] : []),
+      ...(r.held && r.screen ? [`보류 까닭: ${r.screen.reason}`] : []),
+      `보낸 때: ${r.at} · 대화 ${r.chat}`,
+    ].join('\n')
+  }
+  const restored = o.reports.filter((r) => r.restored).slice(0, 10)
+  const rejected = o.reports.filter((r) => r.answers?.some((a) => a.answer === '거절')).slice(0, 10)
+  const notes = o.reports.flatMap((r) => (r.answers ?? []).filter((a) => a.answer === '의견').map((a) => ({ r, a }))).slice(0, 10)
+  const others = o.reports.filter((r) => r.state !== '대기').slice(0, 30)
+  const fb = o.feedback.filter((f) => !f.done).slice(0, 40)
+  return [
+    `# 검수할 보고 ${pending.length}건 (올림은 ${RAISE_MAX}건까지)`,
+    ...(pending.length ? pending.map(one) : ['없음']),
+    '',
+    '# 기준',
+    ...SCREEN_CRITERIA.map((c) => `${c.n}. ${c.ko}`),
+    '',
+    '# 사용자가 되살린 것 (거름에 동의하지 않음: 비슷한 것을 같은 까닭으로 거르지 않는다)',
+    ...(restored.length ? restored.map((r) => `- ${r.what} · 거른 까닭: ${r.screen?.reason ?? '-'}`) : ['없음']),
+    '',
+    '# 사용자가 거절한 것 (비슷한 것은 기준 3으로 거른다)',
+    ...(rejected.length ? rejected.map((r) => `- ${r.what}${r.answers?.find((a) => a.answer === '거절')?.note ? ` · ${r.answers.find((a) => a.answer === '거절')!.note}` : ''}`) : ['없음']),
+    '',
+    '# 사용자의 의견',
+    ...(notes.length ? notes.map(({ r, a }) => `- ${r.id} (${r.what}): ${a.note}`) : ['없음']),
+    '',
+    '# 이미 있는 보고 (겹침 확인: 합침의 into에 id)',
+    ...(others.length ? others.map((r) => `- ${r.id} · ${r.state} · ${r.what}`) : ['없음']),
+    '',
+    '# 끝나지 않은 피드백 (겹침 확인: 합침의 into에 키)',
+    ...(fb.length ? fb.map((f) => `- ${f.key}: ${f.text}`) : ['없음']),
+  ].join('\n')
+}

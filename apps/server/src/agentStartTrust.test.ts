@@ -11,6 +11,7 @@ const BODY: Record<ConvKind, NewChatBody> = {
   project: { rid: 'p', text: 'x', scope: { kind: 'project' } },
   sub: { rid: 'p', text: 'x', scope: { kind: 'project' }, write: 'notes' },
   feedback: { rid: '_app', text: 'x' },
+  screen: { rid: '_app', text: 'x' },
   app: { rid: '_app', text: 'x' },
   record: { rid: 'p', text: 'x', write: 'notes' },
 }
@@ -24,6 +25,8 @@ describe('시작 권한 · 모델 · 노력의 표', () => {
     const got = Object.fromEntries(CONV_KINDS.map((k) => [k, startOf(BODY[k], k, DEFAULT_AGENT_SETTINGS)]))
     expect(got.central).toEqual({ write: 'read', mode: 'edit', modeBy: 'kind', model: 'opus', effort: 'medium', modelBy: 'kind' })
     for (const k of ['project', 'sub', 'feedback', 'app', 'record'] as const) expect(got[k], k).toMatchObject({ write: 'notes', mode: 'auto', modeBy: 'kind', model: 'opus', effort: 'medium', modelBy: 'kind' })
+    // 피드백 검수(12/2)는 읽기만 · Fable
+    expect(got.screen).toMatchObject({ write: 'read', modeBy: 'kind', model: 'claude-fable-5-2', modelBy: 'kind' })
   })
   it('종류 값 > 기본 줄: 고르지 않은 종류는 기본 줄을 따른다', () => {
     const s = withKinds({ base: { trust: 'edit', model: 'sonnet', effort: 'low' }, project: { trust: 'ask' }, app: { model: 'haiku', effort: 'high' } })
@@ -96,8 +99,11 @@ describe('옛 설정 옮기기: 권한이 넓어지는 대화가 없다 (쓰기 
     for (const cx of ['read', 'ask', 'edit', 'auto']) for (const ca of AUTOS) for (const cxa of AUTOS) {
       const s = normalizeAgentSettings({ per: { 'claude-code': { trust: claude, ...(ca && { auto: ca }) }, codex: { trust: cx, ...(cxa && { auto: cxa }) } } })
       expect(s.kinds.base.trust).toBe(claude)
+      // 피드백 검수(12/2)는 main에 없던 종류라 견줄 값이 없다: 늘 읽기만인지만 본다 (앱이 혼자 여는 대화라 읽기 자동 허용은 그 종류의 몫)
+      expect(startOf(BODY.screen, 'screen', s).write).toBe('read')
+      expect(startOf(codex(BODY.screen), 'screen', s).write).toBe('read')
       for (const k of CONV_KINDS) {
-        if (k === 'central') continue
+        if (k === 'central' || k === 'screen') continue
         const what = `${k} · Claude ${claude} ${JSON.stringify(ca)} · Codex ${cx} ${JSON.stringify(cxa)}`
         noWider(startOf(BODY[k], k, s), mainStart(BODY[k], s.per), `${what} · Claude`)
         noWider(startOf(codex(BODY[k]), k, s), mainStart(codex(BODY[k]), s.per), `${what} · Codex`)
@@ -111,7 +117,7 @@ describe('옛 설정 옮기기: 권한이 넓어지는 대화가 없다 (쓰기 
     expect(startOf(codex(BODY.project), 'project', s)).toMatchObject({ write: 'read', mode: 'ask', auto: { read: false, run: false, web: false } })
   })
   it('중앙 · 피드백은 Opus로, 다른 줄은 기본을 따르는 처음 값', () => {
-    expect(old('ask').kinds).toEqual({ base: { trust: 'ask' }, central: { model: 'opus' }, project: {}, sub: {}, feedback: { model: 'opus' }, app: {}, record: {} })
+    expect(old('ask').kinds).toEqual({ base: { trust: 'ask' }, central: { model: 'opus' }, project: {}, sub: {}, feedback: { model: 'opus' }, screen: { trust: 'read', model: 'claude-fable-5-2' }, app: {}, record: {} })
   })
   it('저장한 kinds를 다시 읽어도 지운 칸(중앙 · 피드백의 모델)을 Opus로 되살리지 않는다', () => {
     const saved = normalizeAgentSettings({ kinds: { central: { model: null }, feedback: { model: null } } }, old('auto'))

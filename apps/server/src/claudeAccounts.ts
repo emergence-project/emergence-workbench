@@ -23,7 +23,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
-import { convKindOf, kindVia, type KindChat } from '@rw/core'
+import { accountKindOf, convKindOf, kindVia, type KindChat } from '@rw/core'
 import { ACCOUNT_ROLES, DEFAULT_ACCOUNT, KIND_ACCOUNT, type AccountRole, type ClaudeAccountRow, type ClaudeAccounts as State } from '@rw/core/contract/claudeAccounts'
 import { claudeAccount, codexAccount, type Account } from './agentAccounts.js'
 import type { UsageRow } from '@rw/core/contract/agentChats'
@@ -420,7 +420,7 @@ export function accountNameOf(book: AccountBook | undefined, c: { agent: string;
 }
 
 /** 대화의 종류 (대화 종류별 설정의 줄, 12/1부터 시작 권한 · 모델과 같은 판별 convKindOf): 중앙 > 피드백 처리 > 기록 > 하위 > 앱 고치기 > 프로젝트 */
-export const roleOf = (c: KindChat): AccountRole => convKindOf(c)
+export const roleOf = (c: KindChat): AccountRole => accountKindOf(convKindOf(c))
 /** 그 대화의 종류 계정 (고르지 않은 하위 · 기록은 맡은 일 · 프로젝트 대화의 계정) */
 const kindAccount = (accounts: ClaudeAccounts, c: KindChat): string | undefined => { const role = roleOf(c); return accounts.forRole(role, kindVia(role, c)) }
 

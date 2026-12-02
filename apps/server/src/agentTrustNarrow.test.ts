@@ -20,8 +20,8 @@ const settingsOf = (trust: AgentTrust, kind?: ConvKind): AgentSettings => normal
   per: { 'claude-code': { trust }, codex: { trust: 'auto' }, gemini: { trust: 'auto' } },
   kinds: { base: { trust }, ...(kind && kind !== 'central' && { [kind]: { trust } }) },
 })
-const LINK: Record<ConvKind, Pick<TrustChat, 'rid' | 'feedback' | 'record' | 'parent'>> = {
-  central: { rid: '_central' }, project: { rid: 'p' }, sub: { rid: 'p', parent: 'up' }, feedback: { rid: '_app', feedback: 'f' }, app: { rid: '_app' }, record: { rid: 'p', record: { target: 't', id: '1' } },
+const LINK: Record<ConvKind, Pick<TrustChat, 'rid' | 'feedback' | 'record' | 'parent' | 'screen'>> = {
+  central: { rid: '_central' }, project: { rid: 'p' }, sub: { rid: 'p', parent: 'up' }, feedback: { rid: '_app', feedback: 'f' }, screen: { rid: '_app', screen: true }, app: { rid: '_app' }, record: { rid: 'p', record: { target: 't', id: '1' } },
 }
 const AGENTS = ['claude-code', 'codex', 'gemini'] as const
 /** 그 설정으로 만든 대화 (agentChats.ts create와 같은 값). by = 권한의 출처 (undefined = 12/1 전 옛 대화) */

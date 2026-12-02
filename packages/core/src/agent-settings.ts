@@ -114,6 +114,8 @@ export const DEFAULT_AGENT_PREFS: Record<AgentPrefKind, AgentPref> = {
   gemini: { trust: 'ask', role: 'both' },
 }
 
+/** 피드백 검수(12/2, 에이전트 제안) 대화의 처음 모델 (defaultKinds) */
+export const SCREEN_MODEL = 'claude-fable-5-2'
 export const DEFAULT_AGENT_SETTINGS: AgentSettings = { instructions: 'manual', questions: 'manual', at: '09:00', feedback: 'manual', merge: 'green', minutes: 30, helper: 0, per: DEFAULT_AGENT_PREFS, review: 'off', kinds: defaultKinds(DEFAULT_AGENT_PREFS['claude-code'].trust) }
 
 /** 저장된 값이나 요청 값을 믿지 않고, 고를 수 있는 값만 남긴다 */
@@ -156,12 +158,15 @@ export interface KindPref { trust?: AgentTrust; model?: string; effort?: KindEff
 export type KindRow = 'base' | ConvKind
 export const KIND_ROWS: readonly KindRow[] = ['base', ...CONV_KINDS]
 export type KindPrefs = Record<KindRow, KindPref> & { base: KindPref & { trust: AgentTrust } }
-/** 처음 값: 기본 줄 = 옛 Claude 시작 권한, 중앙 · 피드백은 Opus (그 전에 코드에 박혀 있던 값) */
+/**
+ * 처음 값: 기본 줄 = 옛 Claude 시작 권한, 중앙 · 피드백은 Opus (그 전에 코드에 박혀 있던 값).
+ * 피드백 검수(12/2, 에이전트 제안)는 읽기만 · Fable: 보고한 대화와 다른 눈으로 모아 거른다
+ */
 export function defaultKinds(trust: AgentTrust): KindPrefs {
-  return { base: { trust }, central: { model: 'opus' }, project: {}, sub: {}, feedback: { model: 'opus' }, app: {}, record: {} }
+  return { base: { trust }, central: { model: 'opus' }, project: {}, sub: {}, feedback: { model: 'opus' }, screen: { trust: 'read', model: SCREEN_MODEL }, app: {}, record: {} }
 }
 /** 저장된 kinds를 읽을 바탕: 기본 줄의 권한만 (그 칸이 깨졌을 때) */
-const emptyKinds = (trust: AgentTrust): KindPrefs => ({ base: { trust }, central: {}, project: {}, sub: {}, feedback: {}, app: {}, record: {} })
+const emptyKinds = (trust: AgentTrust): KindPrefs => ({ base: { trust }, central: {}, project: {}, sub: {}, feedback: {}, screen: {}, app: {}, record: {} })
 /** 모델 이름 (contract의 ChatModel과 같은 꼴) */
 const MODEL = /^[a-z][a-z0-9._:/\-[\]]{0,79}$/i
 /** 바꾼 줄 · 칸만 와도 된다 (예: { project: { trust: 'ask' } }). null = 그 칸을 지워 기본 줄을 따름 (모델을 지우면 노력도) */
@@ -176,7 +181,7 @@ function normalizeKinds(raw: unknown, base: KindPrefs): KindPrefs {
     return { ...(trust && { trust }), ...(model && { model }), ...(effort && { effort }) }
   }
   const b = one('base')
-  return { base: { ...b, trust: b.trust ?? base.base.trust }, central: one('central'), project: one('project'), sub: one('sub'), feedback: one('feedback'), app: one('app'), record: one('record') }
+  return { base: { ...b, trust: b.trust ?? base.base.trust }, central: one('central'), project: one('project'), sub: one('sub'), feedback: one('feedback'), screen: one('screen'), app: one('app'), record: one('record') }
 }
 
 /** 시작 권한 한 벌: 쓰기(write) · 맡기는 정도(mode) · 자동 허용(읽기 · 실행 · 웹). 권한 이름 하나가 이 셋을 정한다 */

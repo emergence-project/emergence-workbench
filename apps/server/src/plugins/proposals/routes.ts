@@ -1,0 +1,113 @@
+// 에이전트 제안의 API (12/2, 계약 @rw/core/contract/proposals). 플러그인이 꺼져 있으면 등록부가 404로 막는다
+//  GET  /api/proposals/reports            보고 목록 · 검수 일정 (화면)
+//  POST /api/proposals/reports            보고 하나 (MCP feedback_report)
+//  GET  /api/proposals/queue?chat=…       검수할 것 (MCP feedback_reports, 검수 대화만)
+//  POST /api/proposals/screen             판정 (MCP feedback_screen, 검수 대화만)
+//  POST /api/proposals/reports/:id/answer 받기 · 거절 · 되살리기 · 의견 (화면)
+//  POST /api/proposals/screen-now         지금 검수 (화면)
+// 검수 대화는 하루 한 번 22:00 또는 검수 전 보고 8건이면 앱이 연다 (screen.ts screenDue, 10분마다 본다)
+import type { FastifyInstance } from 'fastify'
+import { feedbackBucket, pluginInstalled } from '@rw/core'
+import { PROPOSALS_MANIFEST, SCREEN_AT, unscreened } from '@rw/core/plugins/proposals'
+import * as C from '@rw/core/contract/proposals'
+import { APP_RID } from '@rw/core/contract/agentChats'
+import { parseBody, replies } from '../../contract.js'
+import { listAllFeedback } from '../../feedback.js'
+import { t } from '../../i18n.js'
+import { repeat } from '../../scheduler.js'
+import { remoteServer } from '../../serverRelay.js'
+import { WorkbenchError } from '../../workbench.js'
+import type { RouteContext } from '../../routes/context.js'
+import { addReport, answerReport, listReports, screenReports } from './store.js'
+import { queueText, screenDue, screenPrompt, type ScreenRun } from './screen.js'
+
+const pad = (n: number) => String(n).padStart(2, '0')
+/** 도는 대화의 상태 (agentChatsBase.ts LIVE와 같다: 그 파일을 가져오면 mcp.ts와 서로 부르게 된다) */
+const LIVE = new Set(['running', 'waiting', 'queued'])
+
+export function registerProposals(app: FastifyInstance, ctx: RouteContext): void {
+  const dir = (): string => {
+    const d = ctx.opts.feedbackDir
+    if (!d) throw new WorkbenchError(404, t('보고를 둘 피드백 폴더가 없습니다', 'There is no feedback folder to keep reports in'))
+    return d
+  }
+  // 검수 대화들 (대화 목록의 screen 줄)
+  const runs = (): ScreenRun[] => (ctx.agentChats?.list(APP_RID) ?? []).filter((c) => c.screen).map((c) => ({ id: c.id, state: c.state, created: c.created, live: LIVE.has(c.state) }))
+  const isScreener = (chat: string) => runs().some((r) => r.id === chat)
+  const saved = () => { ctx.feedbackWritten?.(); ctx.broadcast({ type: 'feedback', research: null }) }
+
+  const view = (): C.Reports => {
+    const d = ctx.opts.feedbackDir
+    const reports = d ? listReports(d) : []
+    const running = runs().find((r) => r.live)?.id
+    return { on: !!d, reports, waiting: unscreened(reports).length, next: SCREEN_AT, ...(running && { running }) }
+  }
+
+  /** 검수 대화를 연다 (조건이 맞으면). 연 대화 id, 아니면 까닭 */
+  const open = (manual: boolean, now = new Date()): C.ScreenStarted => {
+    const d = ctx.opts.feedbackDir
+    const chats = ctx.agentChats
+    if (!d || !chats || !ctx.opts.appRepo) return { reason: t('이 컴퓨터에는 피드백 폴더나 앱 저장소가 없어 검수 대화를 열 수 없습니다', 'No feedback folder or app repository on this computer, so no screening conversation') }
+    const reports = listReports(d)
+    const due = screenDue({ reports, runs: runs(), now, manual, elsewhere: !!remoteServer(ctx.opts) })
+    if (!due.open) {
+      const why: Record<string, string> = {
+        running: t('검수 대화가 이미 도는 중입니다', 'A screening conversation is already running'),
+        empty: t('검수할 보고가 없습니다', 'No reports to screen'),
+        limit: t('오늘은 검수를 세 번 했습니다. 내일 다시 엽니다', 'Screened three times today. It opens again tomorrow'),
+      }
+      return { reason: why[due.why] ?? due.why }
+    }
+    const n = reports.filter((r) => r.state === '대기').length
+    const c = chats.create({ rid: APP_RID, text: screenPrompt(n), title: t(`피드백 검수 ${pad(now.getMonth() + 1)}/${pad(now.getDate())}`, `Feedback screening ${pad(now.getMonth() + 1)}/${pad(now.getDate())}`) }, { screen: true })
+    return { chat: c.id }
+  }
+
+  app.get('/api/proposals/reports', replies(C.Reports), async (): Promise<C.Reports> => view())
+
+  app.post('/api/proposals/reports', replies(C.ReportSaved), async (req): Promise<C.ReportSaved> => {
+    const b = parseBody(C.ReportBody, req.body)
+    const r = addReport(dir(), b)
+    saved()
+    return r
+  })
+
+  app.get<{ Querystring: { chat?: string } }>('/api/proposals/queue', replies(C.ScreenQueue), async (req): Promise<C.ScreenQueue> => {
+    const chat = String(req.query.chat ?? '')
+    if (!isScreener(chat)) throw new WorkbenchError(403, t('검수 대화만 읽습니다', 'Only the screening conversation reads this'))
+    const d = dir()
+    const now = Date.now()
+    const feedback = listAllFeedback(d).map((e) => ({ key: e.key, text: e.text.replace(/\s+/g, ' ').slice(0, 140), done: feedbackBucket(e, now) === '완료' }))
+    return { text: queueText({ reports: listReports(d), feedback }) }
+  })
+
+  app.post('/api/proposals/screen', replies(C.ScreenSaved), async (req): Promise<C.ScreenSaved> => {
+    const b = parseBody(C.ScreenBody, req.body)
+    if (!isScreener(b.chat)) throw new WorkbenchError(403, t('판정은 앱이 연 검수 대화만 합니다', 'Only the screening conversation the app opened can judge'))
+    const r = screenReports(dir(), b.chat, b.items)
+    saved()
+    return r
+  })
+
+  app.post<{ Params: { id: string } }>('/api/proposals/reports/:id/answer', replies(C.ReportAnswered), async (req): Promise<C.ReportAnswered> => {
+    // 에이전트는 사용자의 답을 적지 못한다 (MCP 입구는 x-rw-agent를 붙인다)
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('받기 · 거절 · 되살리기는 사용자가 화면에서 합니다', 'Accepting, rejecting and restoring are done by the user on the screen'))
+    const b = parseBody(C.ReportAnswerBody, req.body)
+    const report = answerReport(dir(), req.params.id, b, new Date(), ctx.feedbackVersion?.())
+    saved()
+    if (b.answer === '받음') ctx.feedbackSaved?.()
+    return { report }
+  })
+
+  app.post('/api/proposals/screen-now', replies(C.ScreenStarted), async (req): Promise<C.ScreenStarted> => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('검수는 사용자나 앱이 엽니다', 'Screening is opened by the user or the app'))
+    return open(true)
+  })
+
+  // 정기 검수: 10분마다 조건을 본다 (꺼져 있으면 열지 않는다)
+  repeat(app, {
+    first: 3 * 60_000,
+    every: 10 * 60_000,
+    run: async () => { if (pluginInstalled(PROPOSALS_MANIFEST, ctx.registry.plugins)) open(false) },
+  })
+}

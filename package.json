@@ -15,6 +15,7 @@
     "agent:status": "node scripts/agent-status.mjs",
     "agent:check": "node scripts/agent-check.mjs",
     "agent:feedback": "node scripts/agent-feedback.mjs",
+    "agent:reports": "node scripts/agent-reports.mjs",
     "agent:records": "node scripts/agent-records.mjs",
     "agent:answer": "node scripts/agent-answer.mjs",
     "agent:problem": "node scripts/agent-problem.mjs",

@@ -3,7 +3,7 @@
 // 칸 = 계정(Claude · Codex) · 시작 권한 · 모델 · 노력 · 격리(보기만) · 직접 고른 대화.
 // 12/1 사용자 결정 「설정 값이 모든 종류 대화의 기본, 그 대화에서 직접 고른 것만 예외」: 값은 새 대화가 만들 때 받는다(서버 agentStartTrust.ts).
 // 모델 · 노력은 Claude 기준(Codex · Gemini 대화에는 쓰지 않음), 시작 권한은 Codex · Gemini의 에이전트 상한(권한과 자동화 범위)보다 넓게 시작하지 않는다
-import { CONV_KINDS, convKindOf, kindStart, type AgentTrust, type ConvKind, type KindRow } from '@rw/core'
+import { accountKindOf, CONV_KINDS, convKindOf, kindStart, type AgentTrust, type ConvKind, type KindRow } from '@rw/core'
 import type { AgentSettings, AgentSettingsBody } from '@rw/core/contract/settings'
 import { Fragment, useState } from 'react'
 import { ACCOUNT_NAME, RolePick, useAccountBooks } from './AgentAccountRoles'
@@ -44,7 +44,7 @@ export function pickedChats<C extends Pick<ChatRow, 'rid' | 'agent' | 'archived'
     if (c.archived) continue
     const kind = convKindOf(c)
     const book = c.agent === 'claude-code' ? books.claude : c.agent === 'codex' ? books.codex : undefined
-    const account = c.accountBy === 'pick' && !!book && (c.account ?? 'default') !== kindAccountOf(book, kind, c.rid)
+    const account = c.accountBy === 'pick' && !!book && (c.account ?? 'default') !== kindAccountOf(book, accountKindOf(kind), c.rid)
     const trust = c.modeBy === 'pick' && kind !== 'central' && trustOf(c) !== kindStart(c.local ? s : server, kind, c.agent).trust
     if (account || trust) (out[kind] ??= []).push(c)
   }

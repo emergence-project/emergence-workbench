@@ -4,7 +4,7 @@ import path from 'node:path'
 import YAML from 'yaml'
 import { localDate, localTime, writeAtomic } from './fsutil.js'
 import { importedDayFiles } from './feedbackBundle.js'
-import { CENTRAL_LINE, dayBlocks, META_LABELS } from './feedbackDay.js'
+import { CENTRAL_LINE, dayBlocks, META_LABELS, reportLine } from './feedbackDay.js'
 import { t } from './i18n.js'
 import { readMockups, readReplies, readRevisions } from './feedbackMockups.js'
 import { unconfirmedAnswerError } from './feedbackGate.js'
@@ -66,8 +66,11 @@ const TO_UNESCAPE = new RegExp(`^\\\\(\\\\*${LOOKS_LIKE_FILE})`)
 export const escapeFeedbackText = (text: string) => text.split('\n').map((l) => l.replace(TO_ESCAPE, '\\$1')).join('\n')
 export const unescapeFeedbackText = (text: string) => text.split('\n').map((l) => l.replace(TO_UNESCAPE, '$1')).join('\n')
 
-/** by = central이면 중앙 대화가 남긴 항목 (서버의 중앙 대화 길만 준다. 요청 몸의 칸으로는 받지 않는다) */
-export function appendFeedback(dir: string, input: FeedbackInput, now = new Date(), by?: 'central'): FeedbackEntry & { n: number } {
+/**
+ * by = central이면 중앙 대화가 남긴 항목 (서버의 중앙 대화 길만 준다. 요청 몸의 칸으로는 받지 않는다).
+ * by = { report }면 사용자가 받은 에이전트 제안 (12/2, plugins/proposals/store.ts만 준다): 남긴 이는 에이전트
+ */
+export function appendFeedback(dir: string, input: FeedbackInput, now = new Date(), by?: 'central' | { report: string }): FeedbackEntry & { n: number } {
   const entry: FeedbackEntry = {
     kind: input.kind,
     target: oneLine(input.target, 200) || '(부위 없음)',
@@ -80,7 +83,8 @@ export function appendFeedback(dir: string, input: FeedbackInput, now = new Date
     version: input.version ? oneLine(input.version, 40) : undefined,
     date: localDate(now),
     time: localTime(now),
-    ...(by && { by }),
+    ...(by === 'central' && { by }),
+    ...(typeof by === 'object' && { by: 'agent' as const, report: by.report }),
   }
   const file = path.join(dir, `${entry.date}.md`)
   const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : `# 피드백 ${entry.date}\n`
@@ -106,6 +110,7 @@ export function appendFeedback(dir: string, input: FeedbackInput, now = new Date
     entry.version && `- 앱 버전: ${entry.version}`,
     entry.picture && `- 그림: ${entry.picture}`,
     entry.by === 'central' && CENTRAL_LINE,
+    entry.by === 'agent' && entry.report && reportLine(entry.report),
   ].filter(Boolean)
   const block = [`## ${entry.time} · ${entry.kind} · ${entry.target}`, ...meta, '', escapeFeedbackText(entry.text), ''].join('\n')
   writeAtomic(file, `${before.endsWith('\n') ? before : `${before}\n`}\n${block}`)
@@ -131,6 +136,7 @@ export function parseFeedback(md: string, date: string): FeedbackEntry[] {
       else if (label === '창') cur.viewport = value
     }
     if (b.central) cur.by = 'central'
+    else if (b.report) { cur.by = 'agent'; cur.report = b.report }
     return cur
   })
 }

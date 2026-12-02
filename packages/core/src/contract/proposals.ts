@@ -1,0 +1,125 @@
+/**
+ * 에이전트 제안과 검수의 API 계약 (12/2 사용자 결정 「피드백에 저자 항목을 추가하자 … 검수자도 두자」, docs/feedback/README.md 9절).
+ * 서버 apps/server/src/plugins/proposals/ · 화면은 import type으로 타입만. 규칙(차례 · 상태)은 core plugins/proposals/reports.ts
+ */
+import { z } from 'zod'
+
+/** 보고의 종류: 넷만 (새 기능 아이디어는 받지 않는다) */
+export const REPORT_KINDS = ['버그', '토큰 낭비', '작업 환경', '디자인'] as const
+export const REPORT_LEVELS = ['높음', '중간', '낮음'] as const
+export const REPORT_URGENCIES = ['지금', '이번 주', '언젠가'] as const
+/** 근거의 종류: 재현 차례 · 측정값 · 그림 · 도구 기록 */
+export const EVIDENCE_KINDS = ['재현', '측정', '그림', '도구 기록'] as const
+/** 검수 판정: 올림(사용자에게) · 합침(같은 지적이 이미 있음) · 거름(기준에 걸림) · 보류(근거를 확인하지 못함, 다음 검수가 다시 본다) */
+export const SCREEN_VERDICTS = ['올림', '합침', '거름', '보류'] as const
+/** 사용자의 답: 받음(피드백 항목으로) · 거절 · 되살림(거른 것을 올림으로) · 의견(검수 대화에 남기는 말) */
+export const REPORT_ANSWERS = ['받음', '거절', '되살림', '의견'] as const
+/** 화면의 검수 칸 */
+export const REPORT_STATES = ['대기', '올림', '받음', '거름'] as const
+
+export type ReportKind = (typeof REPORT_KINDS)[number]
+export type ReportLevel = (typeof REPORT_LEVELS)[number]
+export type ReportUrgency = (typeof REPORT_URGENCIES)[number]
+export type EvidenceKind = (typeof EVIDENCE_KINDS)[number]
+export type ScreenVerdict = (typeof SCREEN_VERDICTS)[number]
+export type ReportAnswer = (typeof REPORT_ANSWERS)[number]
+export type ReportState = (typeof REPORT_STATES)[number]
+
+const line = (max: number) => z.string().trim().min(1).max(max)
+export const Evidence = z.object({ kind: z.enum(EVIDENCE_KINDS), text: line(600) }).strict()
+export type Evidence = z.infer<typeof Evidence>
+
+/** POST /api/proposals/reports: 에이전트의 보고 (MCP feedback_report). 빠진 필수 칸은 계약이 거절한다 */
+export const ReportBody = z.object({
+  kind: z.enum(REPORT_KINDS),
+  what: line(300),
+  evidence: z.array(Evidence).min(1).max(8),
+  importance: z.enum(REPORT_LEVELS),
+  urgency: z.enum(REPORT_URGENCIES),
+  impact: line(600).optional(),
+  proposal: line(600).optional(),
+  files: z.array(line(300)).max(12).optional(),
+  target: line(200).optional(),
+  /** 보고한 대화 (앱이 채운다: 앱 안 대화 id, 앱 밖이면 MCP 연결마다 만든 이름) */
+  chat: z.string().trim().min(1).max(80),
+  /** 보고한 에이전트 (claude-code · codex …, MCP가 채운다) */
+  by: z.string().trim().min(1).max(40).optional(),
+}).strict()
+export type ReportBody = z.infer<typeof ReportBody>
+
+/** 검수 판정 하나 (MCP feedback_screen) */
+export const ScreenItem = z.object({
+  id: z.string().min(1).max(60),
+  verdict: z.enum(SCREEN_VERDICTS),
+  /** 판정 근거 한 줄 (보고서의 「검수」 칸) */
+  reason: line(400),
+  /** 거름이면 걸린 기준 번호(1–5) */
+  criterion: z.number().int().min(1).max(5).optional(),
+  /** 합침이면 같은 지적: 보고 id 또는 피드백 키 */
+  into: line(200).optional(),
+  /** 다시 매긴 중요도 · 긴급 */
+  importance: z.enum(REPORT_LEVELS).optional(),
+  urgency: z.enum(REPORT_URGENCIES).optional(),
+}).strict()
+export type ScreenItem = z.infer<typeof ScreenItem>
+export const ScreenBody = z.object({ chat: z.string().min(1).max(80), items: z.array(ScreenItem).min(1).max(30) }).strict()
+export type ScreenBody = z.infer<typeof ScreenBody>
+
+/** POST /api/proposals/reports/:id/answer: 사용자의 답 (화면만) */
+export const ReportAnswerBody = z.object({ answer: z.enum(REPORT_ANSWERS), note: z.string().trim().max(2000).optional() }).strict()
+export type ReportAnswerBody = z.infer<typeof ReportAnswerBody>
+
+const Screened = z.object({
+  at: z.string(), verdict: z.enum(SCREEN_VERDICTS), reason: z.string(), chat: z.string(),
+  criterion: z.number().optional(), into: z.string().optional(),
+  importance: z.enum(REPORT_LEVELS).optional(), urgency: z.enum(REPORT_URGENCIES).optional(),
+}).strict()
+export type Screened = z.infer<typeof Screened>
+const Answered = z.object({ at: z.string(), answer: z.enum(REPORT_ANSWERS), note: z.string().optional(), key: z.string().optional() }).strict()
+export type Answered = z.infer<typeof Answered>
+
+/** 보고 하나와 지금 상태 */
+export const Report = z.object({
+  id: z.string(), at: z.string(), chat: z.string(), by: z.string().optional(),
+  kind: z.enum(REPORT_KINDS), what: z.string(), evidence: z.array(Evidence),
+  /** 보고한 값 */
+  importance: z.enum(REPORT_LEVELS), urgency: z.enum(REPORT_URGENCIES),
+  impact: z.string().optional(), proposal: z.string().optional(), files: z.array(z.string()).optional(), target: z.string().optional(),
+  state: z.enum(REPORT_STATES),
+  /** 보류: 검수가 근거를 확인하지 못해 다음 검수로 미룸 (검수 칸은 대기) */
+  held: z.boolean().optional(),
+  /** 마지막 검수 (되살림 전의 것도) */
+  screen: Screened.optional(),
+  /** 사용자의 답들 (오래된 것부터) */
+  answers: z.array(Answered).optional(),
+  /** 받은 피드백 항목의 키 */
+  key: z.string().optional(),
+  /** 사용자가 되살렸다 (검수가 다음부터 참고) */
+  restored: z.boolean().optional(),
+}).strict()
+export type Report = z.infer<typeof Report>
+
+/** GET /api/proposals/reports: 보고 목록(새것부터)과 검수 일정 */
+export const Reports = z.object({
+  on: z.boolean(),
+  reports: z.array(Report),
+  /** 검수를 한 번도 받지 않은 보고 수 */
+  waiting: z.number(),
+  /** 다음 정기 검수 시각 (HH:MM) */
+  next: z.string(),
+  /** 지금 도는 검수 대화 id */
+  running: z.string().optional(),
+}).strict()
+export type Reports = z.infer<typeof Reports>
+export const ReportSaved = z.object({ id: z.string(), left: z.number() }).strict()
+export type ReportSaved = z.infer<typeof ReportSaved>
+export const ScreenSaved = z.object({ saved: z.number(), raised: z.number() }).strict()
+export type ScreenSaved = z.infer<typeof ScreenSaved>
+export const ReportAnswered = z.object({ report: Report }).strict()
+export type ReportAnswered = z.infer<typeof ReportAnswered>
+/** POST /api/proposals/screen-now: 검수 대화를 연다 */
+export const ScreenStarted = z.object({ chat: z.string().optional(), reason: z.string().optional() }).strict()
+export type ScreenStarted = z.infer<typeof ScreenStarted>
+/** GET /api/proposals/queue: 검수 대화가 읽는 글 (MCP feedback_reports) */
+export const ScreenQueue = z.object({ text: z.string() }).strict()
+export type ScreenQueue = z.infer<typeof ScreenQueue>

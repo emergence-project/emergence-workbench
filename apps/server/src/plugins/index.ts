@@ -6,6 +6,7 @@
  * 설치 상태: 서버 안에서는 app.ts가 이 컴퓨터의 config.yaml을 읽어 setPluginStates로 알려 준다.
  * 설정 파일이 없는 곳(클라우드의 pnpm agent:status 등)에서는 이름표의 기본값을 쓴다.
  */
+import crypto from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { z } from 'zod'
@@ -18,6 +19,7 @@ import type { UserTurn } from '../agentOverview.js'
 import { WorkbenchError } from '../workbench.js'
 import { t } from '../i18n.js'
 import { flowPlugin } from './flow/index.js'
+import { proposalsPlugin } from './proposals/index.js'
 
 export type McpReply = { ok: true; body: unknown } | { ok: false; error: Text }
 type Hints = { readonly readOnlyHint: boolean; readonly openWorldHint: false; readonly destructiveHint?: false; readonly idempotentHint?: false }
@@ -28,6 +30,8 @@ export interface McpDeps {
   write: (url: string, payload: unknown, method?: 'POST' | 'PATCH') => Promise<McpReply>
   ro: Hints
   writeOnce: Hints
+  /** 이 연결이 어느 대화인지 (12/2 에이전트 제안): id = 앱 안 대화 id, 중앙은 central, 앱 밖 입구는 연결마다 만든 이름. agent = 연결한 에이전트 이름 */
+  conn?: { appChat?: string; chat?: string; central?: boolean; outside?: boolean; screen?: boolean; id: string; agent: () => string }
 }
 
 /** 바뀐 것 검사(agentChanges.ts)에 더하는 규칙. 파일 보호라 설치 상태와 상관없이 늘 돈다 */
@@ -57,8 +61,15 @@ export interface ServerPlugin {
   changeChecks?: ChangeCheckPart
 }
 
+export type McpConn = NonNullable<McpDeps['conn']>
+/** 연결이 어느 대화인지 (screen = 에이전트 제안을 검수하는 대화, 12/2). 앱 밖 입구는 연결마다 만든 이름: 「대화당 보고 2건」이 그 이름으로 센다 */
+export function connOf(o: { appChat?: string; chat?: string; central?: boolean; outside?: boolean; screen?: boolean }, agent: () => string): McpConn {
+  const flags = { ...(o.appChat && { appChat: o.appChat }), ...(o.chat && { chat: o.chat }), ...(o.central && { central: true }), ...(o.outside && { outside: true }), ...(o.screen && { screen: true }) }
+  return { ...flags, id: o.appChat ?? o.chat ?? (o.central ? 'central' : `outside-${crypto.randomBytes(4).toString('hex')}`), agent }
+}
+
 /** 앱에 함께 들어 있는 플러그인 */
-export const SERVER_PLUGINS: readonly ServerPlugin[] = [flowPlugin]
+export const SERVER_PLUGINS: readonly ServerPlugin[] = [flowPlugin, proposalsPlugin]
 
 let list: readonly ServerPlugin[] = SERVER_PLUGINS
 let states: PluginStates = statesFromEnv()
