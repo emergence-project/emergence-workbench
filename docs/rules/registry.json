@@ -876,7 +876,7 @@
     },
     {
       "id": "sandboxed-allow",
-      "rule": "OS 격리가 실제로 걸린 대화(Claude 연구 · 지식 · 중앙)의 명령은 묻지 않는다: 절대 금지 목록 · 계획 승인 전의 바꾸는 명령 · 격리 안에서 반드시 실패하는 줄(루프백 curl, 중앙의 gh · git fetch)만 거절하고, 모드 · 토글 · 「늘」은 그 명령에 듣지 않는다",
+      "rule": "OS 격리가 실제로 걸린 대화(Claude 연구 · 지식 · 중앙)의 명령은 묻지 않는다: 절대 금지 넷(임시 폴더 밖 rm -rf 는 격리가 막으니 뺀다) · 격리 안에서 반드시 실패하는 줄(루프백 curl, 중앙의 gh · git fetch)만 거절하고, 계획 승인 전에는 읽기만 묻지 않으며, 모드 · 토글 · 「늘」은 그 명령에 듣지 않는다. 격리를 띄울 수 있다고 보면 못 띄울 때 명령이 실패한다(failIfUnavailable)",
       "where": "apps/server/src/agentSandbox.ts(boxedBash · sandboxBrief), apps/server/src/agentPolicy.ts(judgeTool), apps/server/src/agentIsolation.ts(sandboxReady), 설계 docs/specs/2026-11-27-agent-sandbox.md 8절",
       "kind": "experiment",
       "since": "2026-12-02",

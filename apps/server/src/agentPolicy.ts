@@ -56,7 +56,7 @@ export interface PolicyCtx {
   appRoot?: string
   /** OS 격리가 이 대화의 명령에 실제로 걸렸는지 (실행기가 알린다, agentLoopback appCallOf). 없으면(시험) 대화 종류와 RW_AGENT_SANDBOX 로 본다 */
   sandboxed?: () => boolean
-  /** 이 컴퓨터가 격리를 실제로 띄울 수 있는지 (agentIsolation sandboxReady). sandboxed 와 함께 참일 때만 격리 안의 짧은 판정(boxedBash) */
+  /** 실행기가 격리를 못 띄우면 명령이 실패하게 넘겼는지 (failIfUnavailable, agentSandbox sandboxFor). sandboxed 와 함께 참일 때만 격리 안의 짧은 판정(boxedBash) */
   sandboxUp?: () => boolean
   /** 묻지 않고 읽는 다른 폴더 (공용 라이브러리 · 등록한 다른 프로젝트) */
   readable: string[]

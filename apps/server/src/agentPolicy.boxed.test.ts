@@ -17,18 +17,20 @@ const ctxOf = (o: { rid?: string; write?: ChatWrite; mode?: ChatMode; auto?: Cha
 const off: ChatAutoValues = { read: false, run: false, web: false }
 const bash = (ctx: PolicyCtx, command: string) => judge(ctx, 'Bash', { command })
 
-const NEVER = ['git push --force origin x', 'git reset --hard', 'git branch -D main', 'rm -rf /Users/someone/Documents', 'sed -i s/a/b/ workbench/notes/a.md']
-const FREE = ['ls -la', 'cat README.md', 'python3 run.py', 'pnpm test', 'echo x > out.txt', 'mv a.txt b.txt', 'rm notes/old.txt', 'git push origin fix', 'pip install numpy', 'curl -sO https://example.org/data.csv', 'X=1; $X', 'eval "$(cat x)"', 'echo x > .git/hooks/pre-commit', 'gh pr view 3']
+const NEVER = ['git push --force origin x', 'git reset --hard', 'git branch -D main', 'sed -i s/a/b/ workbench/notes/a.md', 'rm -rf build; git push --force origin x']
+const FREE = ['ls -la', 'cat README.md', 'python3 run.py', 'pnpm test', 'echo x > out.txt', 'mv a.txt b.txt', 'rm notes/old.txt', 'git push origin fix', 'pip install numpy', 'curl -sO https://example.org/data.csv', 'X=1; $X', 'eval "$(cat x)"', 'echo x > .git/hooks/pre-commit', 'gh pr view 3', 'rm -rf build', 'find . -name "*.o" -delete']
 
 describe('격리가 걸린 연구 · 지식 대화', () => {
   const all = (['p', LIBRARY_RID] as const).flatMap((rid) => (['notes', 'read'] as const).flatMap((write) => (['ask', 'edit', 'auto'] as const).flatMap((mode) => [undefined, off].map((auto) => ({ ...ctxOf({ rid, write, mode, ...(auto && { auto }) }), ...up })))))
   it('(가) 허락으로도 풀지 않는 목록은 거절한다', () => {
     for (const ctx of all) for (const c of NEVER) expect(bash(ctx, c), `${ctx.rid} ${ctx.write} ${ctx.mode} ${c}`).toMatchObject({ kind: 'deny', message: expect.stringContaining('this conversation, even with') })
   })
-  it('(나) 계획 승인 전에는 바꾸는 명령(편집 · 삭제 · 외부)을 막고, 읽기 · 실행은 돌린다. 승인 뒤에는 돌린다', () => {
+  it('(나) 계획 승인 전에는 읽기만 묻지 않고, 그 밖(실행 포함)은 격리 밖과 같은 보통 판정이다. 승인 뒤에는 돌린다', () => {
     const plan = { ...ctxOf({ mode: 'plan' }), ...up }
-    for (const c of ['echo x > out.txt', 'rm notes/old.txt', 'git push origin fix', 'curl -sO https://example.org/data.csv']) expect(bash(plan, c), c).toMatchObject({ kind: 'deny', reason: expect.stringContaining('계획') })
-    for (const c of ['ls -la', 'python3 run.py']) expect(bash(plan, c).kind, c).toBe('allow')
+    const { sandboxed: _s, sandboxUp: _u, ...plain } = plan
+    for (const c of ['echo x > out.txt', 'rm notes/old.txt', 'git push origin fix', 'python3 run.py', "perl -i -pe s/a/b/ a.txt", 'node -e "require(\'fs\').writeFileSync(\'a\', \'x\')"', 'tar xzf a.tgz']) expect(bash(plan, c), c).toEqual(bash(plain, c))
+    for (const c of ['echo x > out.txt', 'rm notes/old.txt']) expect(bash(plan, c).kind, c).toBe('deny')
+    for (const c of ['ls -la', 'cat README.md', 'git log -3']) expect(bash(plan, c).kind, c).toBe('allow')
     for (const c of FREE) expect(bash({ ...plan, planOk: true }, c).kind, c).toBe('allow')
   })
   it('(다) 그 밖은 모드 · 토글 · 읽기 전용과 상관없이 묻지 않는다', () => {

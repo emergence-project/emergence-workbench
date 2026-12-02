@@ -18,10 +18,12 @@ import os from 'node:os'
 import path from 'node:path'
 import type { SandboxSettings } from '@anthropic-ai/claude-agent-sdk'
 import { CENTRAL_RID } from '@rw/core/contract/agentChats'
-import { commandKind, curlsLoopback, neverBypass, type NeverBypass } from '@rw/core'
-import { PLAN_TOOL, type PolicyCtx, type Verdict } from './agentPolicy.js'
+import { commandKind, curlsLoopback, neverBypassBoxed, type NeverBypass } from '@rw/core'
+import type { PolicyCtx, Verdict } from './agentPolicy.js'
 import type { RunInput } from './agentRun.js'
 import { appHostNames, boxedDenied, centralBoxed } from './agentLoopback.js'
+import { ACP_AGENTS } from './agentKinds.js'
+import { sandboxReady } from './agentIsolation.js'
 import { isInside } from './fsutil.js'
 import { t } from './i18n.js'
 import { git } from './git.js'
@@ -92,9 +94,11 @@ export function ownComputerDenied(host: string): Verdict {
 }
 
 /** 명령이 볼 수 없게 할 환경 변수 (에이전트 프로세스는 서버의 환경을 물려받는다) */
-const SECRET_VARS = ['RW_KEY', 'GITHUB_TOKEN', 'GH_TOKEN', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'GOOGLE_API_KEY', 'HF_TOKEN', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN']
+const SECRET_VARS = [...new Set(['RW_KEY', 'GITHUB_TOKEN', 'GH_TOKEN', 'ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'HF_TOKEN', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN',
+  // 앱이 아는 다른 에이전트의 로그인 (agentKinds.ts): 손 목록에서 빠지지 않게 거기서 가져온다 (12/2 검토)
+  ...Object.values(ACP_AGENTS).flatMap((a) => a.loginEnv)])]
 /** 홈에서 읽기를 막을 곳 (열쇠 · 로그인) */
-const HOME_SECRETS = ['.ssh', '.gnupg', '.aws', '.config/gh', '.netrc', '.git-credentials', '.docker/config.json', '.kube', '.claude/.credentials.json', '.codex/auth.json', 'Library/Keychains']
+const HOME_SECRETS = [...new Set(['.ssh', '.gnupg', '.aws', '.config/gh', '.netrc', '.git-credentials', '.docker/config.json', '.kube', '.claude/.credentials.json', 'Library/Keychains', ...Object.values(ACP_AGENTS).flatMap((a) => a.loginFiles)])]
 
 /**
  * cwd 의 git 폴더들: 보통은 cwd/.git, worktree 면 .git 파일이 가리키는 폴더와 그 본체(commondir). 없으면 빈 값
@@ -134,6 +138,8 @@ export interface SandboxInput {
   appHosts?: string[]
   /** 이 컴퓨터의 네트워크 주소. 없으면 지금의 주소 */
   addresses?: string[]
+  /** 이 컴퓨터가 격리를 띄울 수 있나 (없으면 sandboxReady). 참이면 못 띄울 때 명령이 실패하고(failIfUnavailable), 앱은 그 명령을 묻지 않는다(boxedBash) */
+  ready?: boolean
 }
 
 /**
@@ -168,7 +174,9 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
   const allowRead = account ? ['shell-snapshots', 'session-env'].map((d) => path.join(account, d)) : []
   return {
     enabled: true,
-    failIfUnavailable: false,
+    // 격리를 띄울 수 있다고 보면 못 띄울 때 명령을 격리 없이 돌리지 않고 실패하게 한다(12/2 검토): 앱이 그 대화의 명령을 묻지 않으므로(boxedBash).
+    // 이 값이 실행기의 알림(onSandbox 의 둘째 값)이 되어 boxedBash 를 쓸지 정한다. 띄울 수 없는 컴퓨터는 전처럼 격리 없이 보통 판정으로
+    failIfUnavailable: o.ready ?? sandboxReady(env).ready,
     autoAllowBashIfSandboxed: false,
     allowUnsandboxedCommands: false,
     filesystem: { allowWrite, denyWrite, denyRead, ...(allowRead.length && { allowRead }) },
@@ -210,24 +218,20 @@ export function neverVerdict(why: NeverBypass, who = 'the central conversation')
   }
 }
 
-/** 바꾸는 명령 (계획 승인 전에 막는 것) */
-const CHANGES = new Set(['edit', 'delete', 'outside'])
-
 /**
  * OS 격리가 실제로 걸린 대화의 Bash (12/2 사용자 결정 「최소 · 필수 안전장치만, 일반 앱과 같게」, 설계 docs/specs/2026-11-27-agent-sandbox.md 8절).
- * 벽은 격리다: 묻지 않고 돌리고 넷만 거절한다. 격리 안에서 반드시 실패하는 줄(중앙의 gh · git fetch · 루프백 curl, 헛된 시도를 줄이는 알림),
- * 허락으로도 풀지 않는 목록(neverBypass), 계획 승인 전의 바꾸는 명령. 모드 · 토글 · 「늘」은 듣지 않고, 새 인터넷 호스트는 격리가 따로 묻는다(judgeNet).
- * 실행기가 격리를 넣었다고 알리고(sandboxed) 이 컴퓨터가 격리를 띄울 수 있을 때(sandboxUp, agentIsolation sandboxReady)만. 아니면 undefined: 보통 판정
+ * 벽은 격리다: 묻지 않고 돌리고 둘만 거절한다. 격리 안에서 반드시 실패하는 줄(중앙의 gh · git fetch · 루프백 curl, 헛된 시도를 줄이는 알림),
+ * 허락으로도 풀지 않는 목록(neverBypassBoxed: 격리가 막는 임시 폴더 밖 rm -rf 는 뺀다). 계획 승인 전에는 읽기만 여기서 허락하고 나머지는 보통 판정으로 넘긴다.
+ * 모드 · 토글 · 「늘」은 듣지 않고, 새 인터넷 호스트는 격리가 따로 묻는다(judgeNet).
+ * 실행기가 격리를 넣었고(sandboxed) 못 띄우면 명령이 실패하게 넘겼다고(failIfUnavailable, sandboxUp) 알렸을 때만. 아니면 undefined: 보통 판정
  */
 export function boxedBash(ctx: PolicyCtx, cmd: string): Verdict | undefined {
   if (ctx.scope.kind === 'app' || !ctx.sandboxed?.() || !ctx.sandboxUp?.()) return undefined
   const fails = ctx.rid === CENTRAL_RID ? centralBoxed(ctx, 'Bash', { command: cmd }) : curlsLoopback(cmd) ? boxedDenied() : undefined
   if (fails) return fails
-  const never = neverBypass(cmd)
+  const never = neverBypassBoxed(cmd)
   if (never) return neverVerdict(never, 'this conversation')
-  if (ctx.mode === 'plan' && !ctx.planOk && CHANGES.has(commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true }))) {
-    return { kind: 'deny', reason: t('계획을 승인하기 전이라 고치지 않습니다', 'Not changed before the plan is approved'), message: `Plan first: do not change anything yet. When your plan is ready, call ${PLAN_TOOL} with the plan; the user approves it in the app, then you can make the changes.` }
-  }
+  if (ctx.mode === 'plan' && !ctx.planOk && commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true }) !== 'read') return undefined
   return { kind: 'allow' }
 }
 
@@ -237,6 +241,6 @@ export function boxedBash(ctx: PolicyCtx, cmd: string): Verdict | undefined {
  */
 export function sandboxBrief(o: { readOnly?: boolean; central?: boolean } = {}): string {
   const where = o.central || o.readOnly ? 'temp folders only' : 'the work folder and temp folders'
-  // 절대 금지는 NEVER 표의 다섯을 짧게
-  return `Shell commands run without asking in an OS sandbox: writes only to ${where}; no keys, app settings or connections to this computer (app data: workbench MCP tools); a new internet host asks the user. If blocked ("operation not permitted"), tell the user; do not retry another way. Never, even if allowed: force push, git reset --hard, deleting main, rm -rf outside temp, writing workbench/.`
+  // 절대 금지는 NEVER 표 가운데 격리 안에서 듣는 넷을 짧게 (임시 폴더 밖 rm -rf 는 격리가 막는다)
+  return `Shell commands run without asking in an OS sandbox: writes only to ${where}; no keys, app settings or connections to this computer (app data: workbench MCP tools); a new internet host asks the user when Web is off. If blocked ("operation not permitted"), tell the user; do not retry another way. Never, even if allowed: force push, git reset --hard, deleting main, writing workbench/.`
 }

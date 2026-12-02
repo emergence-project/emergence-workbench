@@ -56,7 +56,7 @@ export function PermSteps() {
       <a className="a" data-ui="시작 단계 링크" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('시작 단계는 대화 기본 설정 ›', 'Starting level in Conversation defaults ›')}</a>
     </p>
     <h3 className="set-h3">{t('늘 묻는 것', 'Always asks')}</h3>
-    <p className="set-desc ag-steps-desc">{t('가장 넓은 「자동」에서도 한 번씩 묻습니다. 바꿀 수 없습니다. 격리 안 대화의 명령은 묻지 않습니다(새 인터넷 주소만 묻습니다).', 'Asked once each time even at the widest level, Auto. Cannot be changed. Commands in sandboxed conversations do not ask (only a new internet host does).')}</p>
+    <p className="set-desc ag-steps-desc">{t('가장 넓은 「자동」에서도 한 번씩 묻습니다. 바꿀 수 없습니다. 격리 안 대화의 명령은 묻지 않습니다(「웹 보기」가 꺼져 있으면 새 인터넷 주소는 묻습니다).', 'Asked once each time even at the widest level, Auto. Cannot be changed. Commands in sandboxed conversations do not ask (a new internet host asks when Web is off).')}</p>
     <div className="set-rows" data-ui="늘 묻는 것">
       {alwaysAskGroups(lang === 'en' ? 'en' : 'ko').map((g) => (
         <SetRow key={g.name} ui="늘 묻는 일" item={g.name} name={g.name} desc={g.ex}><span className="muted ag-always">{t('늘 물음', 'Always asks')}</span></SetRow>
