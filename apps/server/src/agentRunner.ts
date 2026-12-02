@@ -190,6 +190,13 @@ export async function usageOf(env: Record<string, string>): Promise<Limits | und
   } catch { return undefined }
 }
 
+/**
+ * Grep · Glob 켜기 (12/2 피드백 19:17): 이 판(SDK 0.3.291, Claude Code 2.1.291)의 기본 도구에는 Grep · Glob이 없고 Bash의 grep · find로 찾게 한다.
+ * SDK 안내대로 allowedTools에 적어야 생기는데, 이름만 적으면 어디서든 묻지 않고 허락된다. 그래서 있을 수 없는 자리 하나로 좁힌 규칙만 적어 도구만 켠다:
+ * 허락은 Read와 같다(작업 폴더 안은 Claude Code가, 밖은 앱의 canUseTool이 정한다)
+ */
+export const SEARCH_TOOLS_ON = ['Grep(//rw-tool-switch-no-such-dir/**)', 'Glob(//rw-tool-switch-no-such-dir/**)']
+
 /** 탐색을 맡는 하위 에이전트의 모델 (작고 빠른 것) */
 export const EXPLORE_MODEL = 'haiku'
 /** 읽기만 하는 앱 MCP 도구 (하위 에이전트도 같은 허락 규칙을 거친다) */
@@ -247,6 +254,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         mcpServers: { ...Object.fromEntries(Object.entries(userConnectors(MCP_NAME)).filter(([n]) => input.connectors?.(n) ?? true)) as Record<string, McpServerConfig>, [MCP_NAME]: { type: 'sdk', name: MCP_NAME, instance: mcpFor(input.appChat, input.central, input.chat) } },
         ...(() => { const dir = skillsPluginDir(); return dir ? { plugins: [{ type: 'local' as const, path: dir }], skills: 'all' as const } : {} })(),
         disallowedTools: input.appChat ? [] : [...FILE_WRITE_TOOLS],
+        allowedTools: SEARCH_TOOLS_ON,
         systemPrompt: { type: 'preset', preset: 'claude_code', append: input.brief },
         // 계획 먼저: SDK의 계획 모드로 시작하고, ExitPlanMode(계획 카드)를 허락하면 SDK가 보통 모드로 돌아온다. 고치기 허락은 늘 앱이 정한다
         permissionMode: input.mode === 'plan' && input.write !== 'read' ? 'plan' : 'default',

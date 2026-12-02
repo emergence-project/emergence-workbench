@@ -10,6 +10,7 @@ import { alwaysAskBrief } from '@rw/core'
 import { APP_CHECKS, APP_MERGE, APP_SUBMIT, clip, EXPLORE_AGENT, FEEDBACK_ANSWER, HELP_TOOL, PLAN_TOOL, scopeDir } from './agentPolicy.js'
 import type { FeedbackListItem } from './feedback.js'
 import { t } from './i18n.js'
+import { WorkbenchError } from './workbench.js'
 import { kidRules, MOCKUP_WAIT, RISK_MERGE } from './centralRules.js'
 import { RELAY_BRIEF, relayTag, speaker } from './agentRelay.js'
 import { uiFileOf } from './agentUiFiles.js'
@@ -158,6 +159,21 @@ export function briefFor(o: { rid: string; title: string; scope: ChatScope; writ
 
 /** 입력란에서 그대로 Claude Code에 넘기는 명령 (맥락 줄이기 · 맥락 보기) */
 export const CC_COMMAND = /^\/(compact|context)(\s|$)/
+// 입력란의 명령을 명령으로 넘기기 (12/2 피드백 19:24: 중앙에서 /compact가 글로 갔다). Claude Code는 말 전체가 명령일 때만 명령으로 읽는다:
+// 다른 지시와 이어 붙이거나 앞에 무엇을 붙이면 에이전트에게 글로 간다
+type Queued = { prompt: string; images?: ImageIn[]; typed?: true }
+
+/** 줄 선 지시 가운데 이번 차례에 함께 넘길 앞쪽: 명령은 홀로 한 차례, 그 앞의 지시들은 함께. rest = 그 차례가 끝난 뒤에 넘길 것 */
+export function turnOf(queued: readonly Queued[]): { prompt: string; images: ImageIn[]; typed: boolean; rest: Queued[] } {
+  const i = queued.findIndex((p) => CC_COMMAND.test(p.prompt.trim()))
+  const now = i < 0 ? [...queued] : queued.slice(0, Math.max(1, i))
+  return { prompt: now.map((p) => p.prompt).join('\n\n'), images: now.flatMap((p) => p.images ?? []).slice(0, 4), typed: now.some((p) => p.typed), rest: queued.slice(now.length) }
+}
+
+/** Codex · Gemini는 이 명령을 모른다: 보내지 않고 입력란에 까닭을 돌려준다 (입력란이 보낸 말만, routes/agentChats.ts) */
+export function refuseCommand(agent: string, text: string): void {
+  if (agent !== 'claude-code' && CC_COMMAND.test(text.trim())) throw new WorkbenchError(400, t('/compact · /context는 Claude 대화에서만 됩니다. 이 대화의 에이전트에게는 보내지 않았습니다', '/compact and /context work only in Claude conversations. Not sent to this agent'))
+}
 
 /** 지시와 붙인 것을 에이전트에게 줄 글로 (붙인 것은 이름과 읽을 방법만, 고른 글은 그대로) */
 /** files: 화면 요소에 그 요소를 그리는 소스 파일:줄을 붙인다 (앱 고치기 · 중앙 대화, 11/30) */
@@ -195,7 +211,9 @@ function elementLines(a: Attach, files?: boolean): string {
 export function promptFor(c: { rid?: string; view?: string; carry?: string }, m: { text: string; attach?: Attach[]; view?: string }, prompt?: string): string {
   let base = prompt ?? promptOf(m.text, m.attach, { files: c.rid === APP_RID || c.rid === CENTRAL_RID })
   if (c.carry && !CC_COMMAND.test(base.trim())) { base = `${c.carry}\n\n${base}`; delete c.carry }
-  if (!m.view || m.view === c.view || CC_COMMAND.test(base.trim())) return base
+  // 명령은 글 그대로(앞뒤 빈칸 없이, turnOf)
+  if (CC_COMMAND.test(base.trim())) return base.trim()
+  if (!m.view || m.view === c.view) return base
   c.view = m.view
   return `${base}\n\nUser's screen now: ${m.view}`
 }
