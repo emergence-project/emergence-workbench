@@ -43,7 +43,7 @@ export function KnowledgeHome({ info, rightOpen = true, onChanged, onSaved }: { 
     <main className="kn-page kh-page" data-ui="지식 첫 화면">
       <div className={`kh-layout${rightOpen ? '' : ' no-right'}`}>
         <div className="scroll kh-main">
-          {error && <div className="banner danger">{t(`첫 화면 숫자를 읽지 못했습니다: ${error}`, `Couldn't read the counts for this page: ${error}`)}</div>}
+          {error && <div className="banner danger">{t(`첫 화면 숫자를 읽지 못했습니다: ${error}`, `Could not read the counts for this page: ${error}`)}</div>}
           <div className="kh-find"><KnowledgeFind /></div>
           <section className="kh-sec" data-ui="최근 노트">
             <h2 className="kh-h"><button className="a lh-h-link" onClick={() => showKnowledgeList({}, true)}>{t('최근 노트', 'Recent notes')}</button></h2>
@@ -168,7 +168,7 @@ export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { l
       learnApi.draft(item.id).then((r) => {
         onChanged(); onDrafted()
         onSaved(r.existed ? t(`"${item.term}"${josa(item.term, '은')} 이미 있는 개념노트에 이었습니다`, `"${item.term}" was linked to an existing concept note`) : t(`"${item.term}" 초안을 썼습니다 — 점검 › 초안 검토`, `Drafted "${item.term}": Check › Drafts to review`))
-      }).catch((e: Error) => onSaved(t(`초안을 쓰지 못했습니다: ${e.message}`, `Couldn't write the draft: ${e.message}`)))
+      }).catch((e: Error) => onSaved(t(`초안을 쓰지 못했습니다: ${e.message}`, `Could not write the draft: ${e.message}`)))
     } catch (e) { onSaved((e as Error).message) } finally { setBusy(false) }
   }
 

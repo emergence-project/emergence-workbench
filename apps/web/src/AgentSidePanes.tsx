@@ -91,7 +91,7 @@ export function KidChanges({ chat }: { chat: Chat }) {
         <button key={c.id} className="ac-kid-change" data-ui="하위 대화 변경 줄" onClick={() => go({ page: 'agent', id: c.id })}>
           <span className="ac-kid-title" title={c.title}>{c.title}</span>
           <span className="ac-kid-sub">
-            <span>{c.rid === APP_RID ? t('앱 수정', 'App fix') : stateName(c)}</span>
+            <span>{c.rid === APP_RID ? t('앱 수정', 'App fixes') : stateName(c)}</span>
             {c.pr && <span>· PR #{c.pr.number}</span>}
             {(c.added > 0 || c.removed > 0) && <>· <Delta added={c.added} removed={c.removed} /></>}
           </span>

@@ -227,7 +227,7 @@ function ReportCard({ r, onFold }: { r: Report; onFold(): void }) {
       <div className="fbp-talk-head" data-ui="대화 머리"><b>{t('대화', 'Conversation')}</b></div>
       <Talk r={r} />
       <ComposeBox value={note} onChange={setNote} rows={1} focus={focus} placeholder={t('의견 · 고칠 점 (다음 검수가 읽습니다)', 'A note or what to change (the next screening reads it)')}
-        send={{ onSend: sendNote, disabled: a.isPending || !note.trim(), tip: note.trim() ? undefined : t('글을 적어야 보낼 수 있습니다', 'Write something to send this') }} />
+        send={{ onSend: sendNote, disabled: a.isPending || !note.trim(), tip: note.trim() ? undefined : t('글을 적어야 보낼 수 있습니다', 'Write a reply to send') }} />
     </article>
   )
 }

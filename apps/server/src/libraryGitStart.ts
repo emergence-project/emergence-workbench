@@ -77,7 +77,7 @@ async function checkStartable(library: string | undefined, home: string | undefi
   // 다른 저장소 안인지: 「저장소가 아님」이라는 답일 때만 밖으로 본다 (시간 초과 · safe.directory 같은 오류를 밖으로 읽지 않는다)
   const outside = await gitIn(lib, ['rev-parse', '--show-toplevel'], { timeout: GIT_TIMEOUT.read, env: { LC_ALL: 'C', LANGUAGE: 'C' } }).then(() => false, (e: unknown) => {
     if (/not a git repository/i.test(String(errorField(e, 'stderr') ?? ''))) return true
-    throw refuse(`다른 git 저장소 안인지 확인하지 못해 시작하지 않습니다: ${reasonOf(e, [lib])}`, `Couldn't check whether the folder is inside another Git repository, so nothing is started: ${reasonOf(e, [lib])}`)
+    throw refuse(`다른 git 저장소 안인지 확인하지 못해 시작하지 않습니다: ${reasonOf(e, [lib])}`, `Could not check whether the folder is inside another Git repository, so nothing is started: ${reasonOf(e, [lib])}`)
   })
   if (!outside) throw refuse('다른 git 저장소 안의 폴더라 저장소를 따로 만들지 않습니다.', 'The folder is inside another Git repository, so no separate repository is made.')
   return { lib, reserved: !!dot }
@@ -234,7 +234,7 @@ export async function previewStart(library: string | undefined, o: PlanOptions =
     return shownPlan(await planFor((await checkStartable(library, o.home)).lib, o))
   } catch (e) {
     if (e instanceof WorkbenchError) throw e
-    throw new WorkbenchError(500, t(`커밋할 파일을 세지 못했습니다: ${reasonOf(e, [library ?? '', os.tmpdir()])}`, `Couldn't count the files to commit: ${reasonOf(e, [library ?? '', os.tmpdir()])}`))
+    throw new WorkbenchError(500, t(`커밋할 파일을 세지 못했습니다: ${reasonOf(e, [library ?? '', os.tmpdir()])}`, `Could not count the files to commit: ${reasonOf(e, [library ?? '', os.tmpdir()])}`))
   }
 }
 
@@ -332,7 +332,7 @@ export async function startLibraryGit(library: string | undefined, hash: string,
   } catch (e) {
     if (e instanceof WorkbenchError) throw e
     if (e instanceof Taken) throw refuse('시작하는 사이에 라이브러리에 다른 .git이 생겨 그대로 두었습니다. 이 앱이 만들던 것만 치웠습니다.', 'Another .git appeared in the library meanwhile and was left as it is. Only what this app was making was removed.')
-    throw new WorkbenchError(500, t(`git 저장소로 시작하지 못했습니다: ${reasonOf(e, [stage, lib, library ?? ''])}`, `Couldn't start the Git repository: ${reasonOf(e, [stage, lib, library ?? ''])}`))
+    throw new WorkbenchError(500, t(`git 저장소로 시작하지 못했습니다: ${reasonOf(e, [stage, lib, library ?? ''])}`, `Could not start the Git repository: ${reasonOf(e, [stage, lib, library ?? ''])}`))
   } finally {
     // 남으면 다음에 누를 때 표시 파일로 알아보고 치운다 (sweepStale)
     try { if (stage) cleanUp(lib, stage, placed) } catch { /* 위와 같다 */ }

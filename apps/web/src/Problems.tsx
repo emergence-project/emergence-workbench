@@ -184,7 +184,7 @@ function ProblemView({ rid, id, view, views, at, onSaved }: { rid: string; id: s
       <span className="pb-head-acts">
       <button className="icon-btn" data-ui="흐름 수정" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} disabled={p.state === 'closed'} onClick={() => setOpen({ k: 'edit' })}>{Icon.pencil}</button>
       {!started && <button className="icon-btn" data-ui="흐름 삭제" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={busy}
-        onClick={() => void run(async () => { await api.remove(p.id, p.hash); go({ page: 'problems', rid }) }, t('삭제했습니다 (problems/.trash/에 남습니다)', 'Deleted (kept in problems/.trash/)'))}>{Icon.trash}</button>}
+        onClick={() => void run(async () => { await api.remove(p.id, p.hash); go({ page: 'problems', rid }) }, t('삭제했습니다 (problems/.trash/에 남습니다)', 'Deleted (kept in the flow trash)'))}>{Icon.trash}</button>}
       {p.state === 'open' && !pending && <button className="btn" data-ui="흐름 종료" onClick={() => setOpen({ k: 'close' })}>{t('종료', 'Close')}</button>}
       {!started && <button className="btn primary" data-ui="흐름 시작" disabled={busy || !ready} title={ready ? t('시작하면 에이전트가 이 흐름에서 시도합니다', 'Once started, agents work on attempts in this flow') : t('메시지와 독자를 쓰면 시작할 수 있습니다', 'Write the message and the reader to start')}
         onClick={() => void run(() => api.open(p.id, p.hash), t('시작했습니다', 'Started'))}>{t('시작', 'Start')}</button>}
@@ -227,7 +227,7 @@ function ProblemView({ rid, id, view, views, at, onSaved }: { rid: string; id: s
     {started && <Exceptions rid={rid} problem={p.id} />}
 
     {open?.k === 'close' && <CloseDialog rid={rid} problem={p} note={open.note} onClose={() => setOpen(null)}
-      onDone={(q) => saved(q.state === 'closed' ? t('종료했습니다', 'Closed') : t('종료하지 않았습니다. 수정 · 기각한 주장을 돌려보냈습니다', 'Not closed. The claims you sent back or rejected were returned'))()} />}
+      onDone={(q) => saved(q.state === 'closed' ? t('종료했습니다', 'Closed') : t('종료하지 않았습니다. 수정 · 기각한 주장을 돌려보냈습니다', 'Not closed. Claims you sent back or rejected are open again.'))()} />}
     {open?.k === 'record' && <RecordDialog rid={rid} problem={p} under={open.under} onClose={() => setOpen(null)} onDone={saved(t('한 일을 적었습니다', 'Past work added'))} />}
     {open?.k === 'verdict' && <VerdictDialog rid={rid} problem={p} attempt={open.attempt} result={open.result} onClose={() => setOpen(null)} onDone={saved(t('판정을 적었습니다', 'Verdict saved'))} />}
   </>

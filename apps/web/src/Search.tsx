@@ -208,11 +208,11 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
                 })}
               </div>
             ))}
-          {records.status === 'error' && <p className="empty sr-empty">{t('기록을 찾지 못했습니다. 찾을 말을 다시 적어 주세요', 'Couldn\'t search records. Try typing again')}</p>}
+          {records.status === 'error' && <p className="empty sr-empty">{t('기록을 찾지 못했습니다. 찾을 말을 다시 적어 주세요', 'Could not search records. Try typing again')}</p>}
           {records.status === 'pending' && concepts.status !== 'pending' && !flat.length && <p className="empty sr-empty">{t('기록 찾는 중…', 'Searching records…')}</p>}
           {concepts.status === 'pending' && <p className="empty sr-empty">{t('개념노트 찾는 중…', 'Searching concept notes…')}</p>}
-          {concepts.status === 'error' && <p className="empty sr-empty">{t('개념노트를 찾지 못했습니다. 찾을 말을 다시 적어 주세요', 'Couldn\'t search concept notes. Try typing again')}</p>}
-          {failed && <p className="empty sr-empty">{t('프로젝트 노트 목록을 읽지 못했습니다. 개념노트와 화면만 찾습니다', 'Couldn\'t read project notes. Searching only concept notes and screens')}</p>}
+          {concepts.status === 'error' && <p className="empty sr-empty">{t('개념노트를 찾지 못했습니다. 찾을 말을 다시 적어 주세요', 'Could not search concept notes. Try typing again')}</p>}
+          {failed && <p className="empty sr-empty">{t('프로젝트 노트 목록을 읽지 못했습니다. 개념노트와 화면만 찾습니다', 'Could not read project notes. Searching only concept notes and screens')}</p>}
         </div>
         <div className="sr-foot"><span><kbd>↑</kbd><kbd>↓</kbd> {t('고르기', 'Select')}</span><span><kbd>Enter</kbd> {t('열기', 'Open')}</span><span><kbd>Esc</kbd> {t('닫기', 'Close')}</span><span><kbd>/</kbd> {t('어디서나 검색 열기', 'Open search anywhere')}</span></div>
       </div>

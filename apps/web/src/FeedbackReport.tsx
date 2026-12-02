@@ -28,7 +28,7 @@ export const kindOf = (e: FeedbackItem): string => e.status?.kind ?? e.kind
 export const whoOf = (e: FeedbackItem): string => (e.source ? shown(e.sender ?? e.source) : e.by === 'central' ? t('중앙 대화', 'Central') : e.by === 'chat' ? t('대화', 'Conversation') : e.by === 'agent' ? t('에이전트', 'Agent') : t('나', 'Me'))
 
 const STAGE_NAME: Record<typeof STAGES[number], string> = {
-  보고서: t('보고서', 'Report'), '진행 승인': t('진행 승인', 'Go-ahead'), '만드는 중': t('만드는 중', 'Building'), '앱에 반영': t('앱에 반영', 'In the app'), '반영 확인': t('반영 확인', 'Check result'),
+  보고서: t('보고서', 'Report'), '진행 승인': t('진행 승인', 'Approve to build'), '만드는 중': t('만드는 중', 'Building'), '앱에 반영': t('앱에 반영', 'In the app'), '반영 확인': t('반영 확인', 'Check result'),
 }
 /** 단계 줄: 지난 단계 ✓, 지금 굵게(사용자 차례면 주황 ●), 두 승인 자리는 점선 밑줄 */
 function StageLine({ e, row }: { e: FeedbackItem; row: RowState }) {
@@ -175,8 +175,8 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
         onKeyDown={editing ? (ev) => { cmdEnter.onKeyDown(ev) } : undefined} onCompositionEnd={editing ? cmdEnter.onCompositionEnd : undefined}>
         <div className="fbp-rep-head">
           <span className="tag">{kindName(kindOf(e))}</span>
-          <span className="muted fbp-rep-meta">{[`${t('남긴 이', 'By')} ${whoOf(e)}`, feedbackWhen(e.date, e.time), e.version && `${t('남긴 버전', 'Left in')} ${e.version}`, st?.handled_at && t(`보고서 ${n}판 ${whenOf(st.handled_at)}`, `Report v${n} ${whenOf(st.handled_at)}`)].filter(Boolean).join(' · ')} · <Spot e={e} /></span>
-          {confirmedInChat(e) && st?.confirmed && <span className="tag" data-ui="대화에서 확인함" title={t('이 처리를 한 대화에서 결과를 보고 끝내서, 승인을 다시 묻지 않고 닫았습니다. 다시 열려면 의견을 보냅니다', 'You saw the result and closed this in the conversation that handled it, so it was closed without asking you to approve again. Send a reply to reopen it')}>{t('대화에서 확인함', 'Confirmed in chat')} · {whenOf(st.confirmed)}</span>}
+          <span className="muted fbp-rep-meta">{[`${t('남긴 이', 'By')} ${whoOf(e)}`, feedbackWhen(e.date, e.time), e.version && `${t('남긴 버전', 'Version')} ${e.version}`, st?.handled_at && t(`보고서 ${n}판 ${whenOf(st.handled_at)}`, `Report v${n} ${whenOf(st.handled_at)}`)].filter(Boolean).join(' · ')} · <Spot e={e} /></span>
+          {confirmedInChat(e) && st?.confirmed && <span className="tag" data-ui="대화에서 확인함" title={t('이 처리를 한 대화에서 결과를 보고 끝내서, 승인을 다시 묻지 않고 닫았습니다. 다시 열려면 의견을 보냅니다', 'You saw the result and closed this in the conversation that handled it, so it was closed without asking you to approve again. Send a reply to reopen it')}>{t('대화에서 확인함', 'Confirmed in conversation')} · {whenOf(st.confirmed)}</span>}
           <span className="sp" />
           <AgentLine e={e} />
           {canEdit && <button type="button" className={`icon-btn fbp-rep-edit${editing ? ' on' : ''}`} data-ui="보고서 수정" data-tip={t('수정', 'Edit')} aria-label={t('보고서 수정', 'Edit the report')} aria-pressed={editing}

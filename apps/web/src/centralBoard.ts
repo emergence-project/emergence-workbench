@@ -47,7 +47,7 @@ function kidRow(k: Kid, now: number): BoardRow | undefined {
   if (k.wait === 'mockup') return { ...base, stage: t('시안 기다림 (사용자)', 'Waits for your mockup choice'), mark: 'user', group: 'turn', extras }
   const wait = t('허락', 'permission')
   if (k.state === 'waiting' && (!k.ask || k.ask.critical))
-    return { ...base, stage: t('사용자 결정 기다림', 'Waits for your decision'), mark: 'user', group: 'turn', extras: [...extras, k.ask?.critical ? `${wait} · ${k.ask.critical}` : wait] }
+    return { ...base, stage: t('사용자 결정 기다림', 'Your turn'), mark: 'user', group: 'turn', extras: [...extras, k.ask?.critical ? `${wait} · ${k.ask.critical}` : wait] }
   if (k.state === 'waiting') return { ...base, stage: t(`${wait} 기다림 (중앙이 답함)`, `Waits for ${wait} (Central answers)`), mark: 'user', group: 'doing', stalled: stall(STALL_MIN.ask), extras }
   if (k.state === 'error') return { ...base, stage: k.crashes ? t('비정상 종료', 'Crashed') : t('오류', 'Error'), mark: 'error', group: 'turn', extras: k.crashes && k.crashes > 1 ? [...extras, t(`${k.crashes}번째`, `${k.crashes} times`)] : extras }
   if (k.state === 'running' || k.state === 'queued') return { ...base, stage: k.state === 'queued' ? t('대기', 'Queued') : t('진행 중', 'Working'), mark: 'run', group: 'doing', stalled: stall(STALL_MIN.run), extras }
@@ -66,7 +66,7 @@ export function boardRows(s: Pick<CentralState, 'kids' | 'held' | 'feedback' | '
   // 하위 대화가 아닌 대화의 비정상 종료 (11/20): 내 차례에
   for (const x of s.crashed ?? []) rows.push({ key: `crash:${x.id}`, id: x.id, title: x.title, stage: t('비정상 종료', 'Crashed'), mark: 'error', group: 'turn', at: x.at, extras: x.count > 1 ? [t(`${x.count}번째`, `${x.count} times`)] : [] })
   const fb = s.feedback ?? []
-  fb.slice(0, FEEDBACK_MAX).forEach((f) => rows.push({ key: `fb:${f.key}`, title: f.text, stage: t('사용자 결정 기다림', 'Waits for your decision'), mark: 'user', group: 'turn', at: f.at, extras: [], feedback: true }))
+  fb.slice(0, FEEDBACK_MAX).forEach((f) => rows.push({ key: `fb:${f.key}`, title: f.text, stage: t('사용자 결정 기다림', 'Your turn'), mark: 'user', group: 'turn', at: f.at, extras: [], feedback: true }))
   const order: BoardGroup[] = ['turn', 'doing', 'ready', 'done']
   rows.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || (a.group === 'done' ? (b.at ?? '').localeCompare(a.at ?? '') : (a.at ?? '').localeCompare(b.at ?? '')))
   // 허락을 기다리는 내 차례 줄(사용자 결정 · 정체로 올라온 중앙 몫 · 다시 켠 뒤 남은 카드)에는 그 물음의 id를 단다: 줄 아래에서 바로 답한다 (12/1)

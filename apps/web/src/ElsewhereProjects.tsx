@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { setupApi, type ProjectState, type SetupView } from './api'
 import { Card, CardActions, CardLabel } from './Card'
 import { Icon } from './icons'
-import { t } from './i18n'
+import { plural, t } from './i18n'
 import { PROJECT_STATE_DOT, PROJECT_STATE_LABEL } from './projectProfile'
 import { useMultiDevice } from './multiDevice'
 import { qk } from './queries'
@@ -50,7 +50,7 @@ const allLabel = (items: Item[]) => {
 const summary = (items: Item[]) => {
   const { register, download } = countOf(items)
   return [register && t(`${register}개는 이 컴퓨터에 받아 둔 폴더가 있어 등록만 하면 됩니다`, `${register} already have a folder on this computer and only need registering`),
-    download && t(`${download}개는 받아야 합니다`, `${download} need downloading`)].filter(Boolean).join(t(', ', ', ')) + '.'
+    download && t(`${download}개는 받아야 합니다`, `${download} to download`)].filter(Boolean).join(t(', ', ', ')) + '.'
 }
 
 function ProjectRow({ p, busy, error, onFetch }: { p: Item; busy: string | null; error?: string; onFetch(): void }) {
@@ -108,7 +108,7 @@ export function ElsewhereHomeCard({ setup }: { setup?: SetupView }) {
   return (
     <Card className="setup-home elsewhere-home" data-ui="다른 컴퓨터의 프로젝트 카드"
       top={<>
-        <CardLabel>{t(`다른 컴퓨터의 프로젝트 ${items.length}개`, `${items.length} projects on your other computers`)}</CardLabel>
+        <CardLabel>{t(`다른 컴퓨터의 프로젝트 ${items.length}개`, `${plural(items.length, 'project')} on your other computers`)}</CardLabel>
         <CardActions>
           <button className="btn sm" disabled={!!busy} onClick={() => void fetchAll(items)}>{busy === '*' ? t('받는 중…', 'Downloading…') : allLabel(items)}</button>
           <button className="icon-btn sm" data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={hide}>{Icon.x}</button>

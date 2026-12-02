@@ -156,6 +156,6 @@ export const NewVersion = ({ n, at, onShow }: { n: number; at?: string; onShow()
 /** 맡은 대화의 지금: 쉼(내 답을 기다림) · 일하는 중 (12/2 「피드백 하나에 대화 하나 · 쉼」, core feedbackRests) */
 export function ChatNow({ chat, live }: { chat: ChatRow | null; live: boolean }) {
   if (!chat) return null
-  const now = live ? t('일하는 중', 'Working') : feedbackRests(chat) ? t('쉼 · 내 답 기다림', 'Resting · waiting for you') : null
+  const now = live ? t('일하는 중', 'Working') : feedbackRests(chat) ? t('쉼 · 내 답 기다림', 'Idle · your turn') : null
   return <span className="muted fbp-chat-now" data-ui="맡은 대화 상태">{t('맡은 대화', 'Conversation')} 「{chat.title}」{now && ` · ${now}`}</span>
 }

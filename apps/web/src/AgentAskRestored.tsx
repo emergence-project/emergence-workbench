@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ChatItem } from './api'
-import { t } from './i18n'
+import { plural, t } from './i18n'
 
 type Ask = Extract<ChatItem, { kind: 'ask' }>
 type Since = NonNullable<Ask['since']>
@@ -59,8 +59,8 @@ export function RestoredLine({ it }: { it: Ask }) {
               )}
             </li>
           )}
-          {s.commits > 0 && <li>{t(`이 브랜치가 커밋 ${s.commits}개만큼 움직임`, `This branch moved by ${s.commits} commit(s)`)}</li>}
-          {s.main > 0 && <li>{t(`main에 새 커밋 ${s.main}개`, `${s.main} new commit(s) on main`)}</li>}
+          {s.commits > 0 && <li>{t(`이 브랜치가 커밋 ${s.commits}개만큼 움직임`, `This branch moved by ${plural(s.commits, 'commit')}`)}</li>}
+          {s.main > 0 && <li>{t(`main에 새 커밋 ${s.main}개`, `${plural(s.main, 'new commit')} on main`)}</li>}
           {s.ci && <li>{t(`CI: ${ciName(s.ci.from)} → ${ciName(s.ci.to)}`, `CI: ${ciName(s.ci.from)} → ${ciName(s.ci.to)}`)}</li>}
         </ul>
       )}

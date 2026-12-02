@@ -203,7 +203,7 @@ export function pendingRestart(s: AppStatus | null, phase: Phase = 'idle', now =
   if (n === 0) r.waiting = t('곧 다시 켭니다', 'Restarting shortly')
   else if (ok && at.getTime() <= now) r.waiting = t(`뒤에서 도는 계산 ${n}개가 끝나면 다시 켭니다`, `Restarts once ${plural(n, 'background run')} finish`)
   else {
-    r.waiting = t(`일하는 대화 ${n}개가 끝나면 다시 켭니다`, `Restarts once ${plural(n, 'working conversation')} finish`)
+    r.waiting = t(`일하는 대화 ${n}개가 끝나면 다시 켭니다`, n === 1 ? 'Restarts when the running conversation finishes' : `Restarts when ${n} running conversations finish`)
     if (ok) r.until = t(`늦어도 ${hm(at)}`, `By ${hm(at)} at the latest`)
   }
   return r
@@ -335,7 +335,7 @@ export const waitingLine = (n: number, until?: string, now = Date.now()) => {
   if (n > 0 && ok && at.getTime() <= now) return t(`업데이트 대기 중 (뒤에서 도는 계산 ${n}개가 끝나면 다시 시작)`, `Update waiting (restarts once ${plural(n, 'background run')} finish)`)
   const by = ok ? `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : null
   return n > 0
-    ? t(`업데이트 대기 중 (일하는 대화 ${n}개 끝나면 다시 시작${by ? `, 늦어도 ${by}` : ''})`, `Update waiting (restarts once ${plural(n, 'working conversation')} finish${by ? `, by ${by} at the latest` : ''})`)
+    ? t(`업데이트 대기 중 (일하는 대화 ${n}개 끝나면 다시 시작${by ? `, 늦어도 ${by}` : ''})`, `Update waiting (restarts when ${n === 1 ? 'the running conversation finishes' : `${n} running conversations finish`}${by ? `, by ${by} at the latest` : ''})`)
     : t('업데이트 대기 중 (곧 다시 시작)', 'Update waiting (restarting shortly)')
 }
 

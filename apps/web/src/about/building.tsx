@@ -16,7 +16,7 @@ export const ko: AboutPart = {
 }
 
 export const en: AboutPart = {
-  id: 'building', title: 'How it is built',
+  id: 'building', title: 'Building the app',
   sub: 'Which repositories and servers the app and its records live in, what it is built with and why, how changes land, and what is core and what is an extension.',
   sections: [repos.en, stack.en, policy.en, split.en],
 }

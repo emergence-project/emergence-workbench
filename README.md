@@ -37,7 +37,7 @@ Open <http://127.0.0.1:5174> in your browser. `Ctrl-C` in the terminal stops the
 
 The app starts empty: it reads your settings from `~/.config/research-workspace/` (created on first run) and touches nothing else until you point it at a folder.
 
-1. **Getting started.** The Account page (the account button low on the left rail; Home shows a Getting started card while something is left) lists three steps: the name and email for commits, your name and affiliation, and a first project.
+1. **Getting started.** The Account page (the account button at the bottom of the left rail; Home shows a Getting started card while something is left) lists three steps: the name and email for commits, your name and affiliation, and a first project.
 2. **A first project.** "＋ Register project" on Home starts a new research repository, clones one from GitHub, or registers a folder already on this Mac. The app adds `workbench/` and leaves the rest of the repository as it is.
 3. **Agents.** Settings › Agents › Agent accounts and devices shows whether Claude is signed in on this Mac ("Not signed in" means: run `claude` in a terminal and `/login`, or use ＋ Add account). Then open a note, select a passage and leave a question, or start a conversation on the Agents screen.
 

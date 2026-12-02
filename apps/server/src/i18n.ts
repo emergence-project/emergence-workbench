@@ -37,3 +37,6 @@ export const t = (ko: string, en: string): string => (currentLang() === 'ko' ? k
 export const HERE = process.platform === 'darwin'
   ? { ko: '이 맥', en: 'this Mac', En: 'This Mac' }
   : { ko: '이 컴퓨터', en: 'this computer', En: 'This computer' }
+
+/** English count with a noun: `plural(2, 'project')` → "2 projects" (same as the screen's plural in apps/web/src/i18n.ts) */
+export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`

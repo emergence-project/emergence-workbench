@@ -151,7 +151,7 @@ const NAV_GROUPS: { title: string; parts: string[] }[] = [
   // 11/27 사용자 "용어와 개념을 화면과 함께 먼저, 원칙과 규칙은 그다음": 화면과 용어 › 화면들 › 원칙 › 에이전트 · 피드백
   { title: t('시작', 'Start'), parts: ['intro', 'layout'] },
   { title: t('화면', 'Screens'), parts: ['home', 'project', 'notes', 'knowledge', 'reading', 'network', 'settings'] },
-  { title: t('일하는 방식', 'How work flows'), parts: ['principles', 'agents', 'feedback'] },
+  { title: t('일하는 방식', 'How we work'), parts: ['principles', 'agents', 'feedback'] },
   { title: t('앱 개발', 'App development'), parts: ['building', 'research', 'rules'] },
   { title: t('기준과 참고', 'Standards and reference'), parts: ['design', 'symbols', 'reference', 'next'] },
 ]

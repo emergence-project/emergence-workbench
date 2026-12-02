@@ -19,8 +19,8 @@ function PhoneChats() {
   const [writing, setWriting] = useState(false)
   return (
     <main className="stage full ph-turns ph-chats" data-ui="폰 대화 목록">
-      <div className="ph-head"><h1>{t('대화', 'Chats')}</h1><span className="sp" />
-        <button className="btn primary" data-ui="폰 새 대화" onClick={() => setWriting(true)}>{t('＋ 새 대화', '＋ New chat')}</button></div>
+      <div className="ph-head"><h1>{t('대화', 'Conversations')}</h1><span className="sp" />
+        <button className="btn primary" data-ui="폰 새 대화" onClick={() => setWriting(true)}>{t('＋ 새 대화', '＋ New conversation')}</button></div>
       <AgentSide />
       {writing && <Sheet head={t('새 대화', 'New conversation')} onClose={() => setWriting(false)}>
         <NewChat onCreated={(c) => { setWriting(false); go({ page: 'agent', id: c.id }) }} />

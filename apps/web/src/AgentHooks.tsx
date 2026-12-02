@@ -13,7 +13,7 @@ import { useAgentKinds } from './AgentPick'
 const DOT: Record<HookSession['state'], BlockStatus> = { working: 'in-progress', waiting: 'blocked', done: 'solved' }
 const STATE: Record<HookSession['state'], () => string> = {
   working: () => t('작업 중', 'Working'),
-  waiting: () => t('나를 기다림', 'Waiting for you'),
+  waiting: () => t('나를 기다림', 'Your turn'),
   done: () => t('차례 끝남', 'Turn done'),
 }
 const AGENT: Record<HookSession['agent'], string> = { 'claude-code': 'Claude Code', codex: 'Codex' }

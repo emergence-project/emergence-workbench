@@ -126,7 +126,7 @@ function PhotoPicker({ person, onSaved }: { person: PersonView; onSaved(m: strin
       await networkApi.savePhoto(person.id, canvas.toDataURL('image/jpeg', 0.85))
       announce()
       onSaved(t('사진을 바꿨습니다', 'Photo changed'))
-    } catch (e) { onSaved(t(`사진을 넣지 못했습니다 — ${(e as Error).message}`, `Couldn't set the photo: ${(e as Error).message}`)) }
+    } catch (e) { onSaved(t(`사진을 넣지 못했습니다 — ${(e as Error).message}`, `Could not set the photo: ${(e as Error).message}`)) }
   }
   return (
     <label className="net-photo" data-ui="사진 바꾸기" title={t(`사진 바꾸기 — ${HERE.ko}의 사진 파일을 고릅니다`, `Change photo: pick an image file on ${HERE.en}`)}>

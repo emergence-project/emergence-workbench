@@ -82,7 +82,7 @@ export function ScreenLayoutFigure() {
           </div>
         </div>
       </div>
-      <figcaption className="muted">{t('왼쪽 레일은 에이전트 · 저장소 · 프로젝트 머리글자 · 라이브러리(지식 · 논문 · 그림) · 네트워킹으로 가는 버튼이고(아래쪽에 피드백 · 소개 · 설정), 홈은 상단바 왼쪽 끝에 있습니다. 오른쪽 레일은 오른쪽 사이드바의 칸(에이전트 대화 · 정보 · 기록)을 고릅니다. 두 사이드바는 맨 위가 머리줄이고 상단바 양 끝 버튼(⌘\\ · ⌥⌘\\)으로 여닫으며, 옆 패널은 두 패널을 켰을 때만 보입니다', 'The left rail has buttons for Agents, Repositories, project initials, the libraries (Knowledge · Papers · Figures) and Networking (Feedback, About and Settings sit at its bottom); Home is at the left end of the top bar. The right rail picks the right sidebar\'s slot (agent chat · info · records). Both sidebars start with a header row and open and close with the buttons at both ends of the top bar (⌘\\ · ⌥⌘\\); the side pane shows only with Two panes on')}</figcaption>
+      <figcaption className="muted">{t('왼쪽 레일은 에이전트 · 저장소 · 프로젝트 머리글자 · 라이브러리(지식 · 논문 · 그림) · 네트워킹으로 가는 버튼이고(아래쪽에 피드백 · 소개 · 설정), 홈은 상단바 왼쪽 끝에 있습니다. 오른쪽 레일은 오른쪽 사이드바의 칸(에이전트 대화 · 정보 · 기록)을 고릅니다. 두 사이드바는 맨 위가 머리줄이고 상단바 양 끝 버튼(⌘\\ · ⌥⌘\\)으로 여닫으며, 옆 패널은 두 패널을 켰을 때만 보입니다', 'The left rail has buttons for Agents, Repositories, project initials, the libraries (Knowledge · Papers · Figures) and Networking (Feedback, About and Settings sit at its bottom); Home is at the left end of the top bar. The right rail picks the right sidebar\'s slot (agent conversation · info · records). Both sidebars start with a header row and open and close with the buttons at both ends of the top bar (⌘\\ · ⌥⌘\\); the side pane shows only with Two panes on')}</figcaption>
     </figure>
   )
 }
@@ -195,7 +195,7 @@ export function FeedbackFlowFigure() {
         { title: t('처리', 'Handle'), sub: <>{t('Claude가 고치고', 'Claude fixes it and writes in')} {c('feedback/status.yaml')}{t('에 이해한 요구 · 원인 · 처리를 적음', ' the understood request · cause · handling')}</> },
         { title: t('반영', 'Ship'), sub: t('검사(CI)를 통과하면 합침. 맥에서 업데이트를 누르면 앱에 들어옴', 'Merged once checks (CI) pass. Pressing Update on the Mac brings it into the app') },
         { title: <>{turn} {t('확인', 'Review')}</>, sub: t('결과는 승인 · 반려, 물음은 진행 · 중단', 'Approve or revise results; proceed or stop on questions'), turn: true },
-        { title: t('소개로', 'Into About'), sub: t('승인된 내용은 이 소개의 설명이 되고 원문은 지움', 'Approved content becomes a description on this page and the original is deleted') },
+        { title: t('소개로', 'Move into About'), sub: t('승인된 내용은 이 소개의 설명이 되고 원문은 지움', 'Approved content becomes a description on this page and the original is deleted') },
       ]} />
     </figure>
   )
@@ -347,10 +347,10 @@ export function ScreenAreasFigure() {
       </div>
       <a className="m-main" data-ui="주 패널" href={toPart('project')}><b>{t('주 패널 (왼쪽)', 'Main pane (left)')}</b><span>{t('고른 노트·화면. 위에 탭 바, 그 오른쪽 끝에 두 패널 단추', 'The chosen note or screen. Tab bar on top, with the Two panes button at its right end')}</span></a>
       <a className="m-other" data-ui="옆 패널" href={toPart('reading')}><b>{t('옆 패널 (오른쪽)', 'Side pane (right)')}</b><span>{t('노트의 PDF, 함께 볼 논문·진술', 'The note\'s PDF, papers and statements to view alongside')}</span></a>
-      <a className="m-ctx" data-ui="오른쪽 사이드바" href={toPart('notes')}><b>{t('오른쪽 사이드바', 'Right sidebar')}</b><span>{t('오른쪽 레일이 고른 칸 하나: 에이전트 대화 · 정보 · 기록', 'The one view the right rail picks: agent chat · info · records')}</span></a>
+      <a className="m-ctx" data-ui="오른쪽 사이드바" href={toPart('notes')}><b>{t('오른쪽 사이드바', 'Right sidebar')}</b><span>{t('오른쪽 레일이 고른 칸 하나: 에이전트 대화 · 정보 · 기록', 'The one view the right rail picks: agent conversation · info · records')}</span></a>
       <div className="m-rail" data-ui="오른쪽 레일">
         <b>{t('오른쪽 레일', 'Right rail')}</b>
-        <a href={toPart('agents')}>{t('대화', 'Chat')}</a>
+        <a href={toPart('agents')}>{t('대화', 'Conversation')}</a>
         <a href={toPart('notes')}>{t('정보', 'Info')}</a>
         <a href={toPart('project')}>{t('기록', 'Records')}</a>
       </div>

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Card, CardActions, CardTurn } from './Card'
 import { MoreMenu, type MoreItem } from './MoreMenu'
 import { Icon } from './icons'
-import { t } from './i18n'
+import { plural, t } from './i18n'
 import { go } from './router'
 import { openRight } from './noteScreen'
 import { OutputPreview, VersionWho } from './OutputPreview'
@@ -19,7 +19,7 @@ export function OutputsRow({ rid, on }: { rid: string; on: boolean }) {
   const waiting = useOutputs(rid).data?.outputs.filter((o) => o.state === 'waiting').length ?? 0
   return <button className={`nav side-row${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} data-ui="작업물 블록" title={t('대화가 건넨 결과 · 데이터 · 그림 · 보고서 (노트와 원고를 뺀 파일)', 'Results, data, figures and reports handed over by conversations (files other than notes and manuscripts)')} onClick={() => go({ page: 'outputs', rid })}>
     <span className="q-ico" aria-hidden>{Icon.outputs}</span><span className="label">{t('작업물', 'Outputs')}</span>
-    {waiting > 0 && <span className="rail-count" title={t(`아직 보지 않은 작업물 ${waiting}개`, `${waiting} output(s) not looked at yet`)}>{waiting}</span>}</button>
+    {waiting > 0 && <span className="rail-count" title={t(`아직 보지 않은 작업물 ${waiting}개`, `${plural(waiting, 'output')} not looked at yet`)}>{waiting}</span>}</button>
 }
 
 function OutputCard({ rid, o, on, picking, chosen, menu, onPick }: { rid: string; o: OutputRow; on: boolean; picking: boolean; chosen: boolean; menu: MoreItem[]; onPick(): void }) {

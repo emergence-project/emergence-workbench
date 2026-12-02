@@ -128,7 +128,7 @@ export function TerminalPane({ rid, attach: canAttach = false, title = false, to
         </span>
         {note && <span className="term-note">{note}</span>}
         <span className="sp" />
-        {rid && canAttach && <button className="btn sm" data-ui="터미널 출력 대화에 붙이기" disabled={!picked} title={t('고른 출력을 이 프로젝트의 에이전트 입력란에 붙입니다', 'Attach the selected output to this project\'s agent input')} onClick={attach}>{t('대화에 붙이기', 'Attach to chat')}</button>}
+        {rid && canAttach && <button className="btn sm" data-ui="터미널 출력 대화에 붙이기" disabled={!picked} title={t('고른 출력을 이 프로젝트의 에이전트 입력란에 붙입니다', 'Attach the selected output to this project\'s agent input')} onClick={attach}>{t('대화에 붙이기', 'Attach to conversation')}</button>}
         {tools}
       </div>
       <div className="term-screen" ref={box} hidden={ended} />

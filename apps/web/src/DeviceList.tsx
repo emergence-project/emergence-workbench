@@ -4,7 +4,7 @@ import { agentChatsApi } from './api/agentChats'
 import { api, devicesApi, type ChatPlace, type Device, type DeviceAccount, type Devices, type DeviceServer } from './api'
 import { askConfirm } from './askText'
 import { relativeTime } from './format'
-import { t } from './i18n'
+import { plural, t } from './i18n'
 import { qk } from './queries'
 import { Switch } from './SetRow'
 
@@ -110,8 +110,8 @@ export function versionName(d: Pick<Device, 'version' | 'build'>): string {
 /** 이 기기와 얼마나 다른가: "업데이트 12개 남음" · "3개 앞섬". 모르면 "버전 다름" */
 export function versionGap(d: Pick<Device, 'build'>): string {
   const b = d.build
-  if (b && b.behind > 0 && b.ahead === 0) return t(`업데이트 ${b.behind}개 남음`, `${b.behind} update(s) behind`)
-  if (b && b.ahead > 0 && b.behind === 0) return t(`업데이트 ${b.ahead}개 앞섬`, `${b.ahead} update(s) ahead`)
+  if (b && b.behind > 0 && b.ahead === 0) return t(`업데이트 ${b.behind}개 남음`, `${plural(b.behind, 'update')} behind`)
+  if (b && b.ahead > 0 && b.behind === 0) return t(`업데이트 ${b.ahead}개 앞섬`, `${plural(b.ahead, 'update')} ahead`)
   return t('버전 다름', 'Different version')
 }
 /**
@@ -126,7 +126,7 @@ export function canUpdateNow(d: Pick<Device, 'this' | 'online' | 'contract' | 'u
 /** 기기 줄의 「대화 n개를 기다리는 중 · 언제부터」. 기다리는 대화가 0이면(막 끝남) 곧 다시 시작한다 (AppUpdate.tsx의 대기 줄과 같은 꼴) */
 export function waitingText(w: NonNullable<Device['waiting']>): string {
   return w.chats > 0
-    ? t(`대화 ${w.chats}개를 기다리는 중 · ${relativeTime(Date.parse(w.since))}부터`, `Waiting for ${w.chats} conversation(s) · since ${relativeTime(Date.parse(w.since))}`)
+    ? t(`대화 ${w.chats}개를 기다리는 중 · ${relativeTime(Date.parse(w.since))}부터`, `Waiting for ${plural(w.chats, 'conversation')} · since ${relativeTime(Date.parse(w.since))}`)
     : t('곧 다시 시작', 'Restarting shortly')
 }
 /** 「지금 업데이트」가 무엇을 끊는지 (AppUpdate.tsx 「지금 다시 시작」과 같은 말). server = 대상이 서버 컴퓨터 (알림을 기다리지 않고 바로 한다) */
@@ -142,10 +142,10 @@ export function readOnlyText(p: Pick<ChatPlace, 'readOnly' | 'server'> | undefin
   if (!p?.readOnly) return null
   const name = p.server?.label ?? p.server?.machine ?? t('서버', 'the server')
   // 기기 관리 화면에서는 그 줄이 바로 아래에 있다
-  if (onDevices && p.readOnly.older === 'server') return t(`${name}의 앱이 이 기기보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 아래 ${name} 줄에서 「지금 업데이트」를 보내세요`, `The app on ${name} is older than this device's, so chats and settings on the server are read-only here. Send "Update now" from the ${name} row below`)
+  if (onDevices && p.readOnly.older === 'server') return t(`${name}의 앱이 이 기기보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 아래 ${name} 줄에서 「지금 업데이트」를 보내세요`, `The app on ${name} is older than this device's, so conversations and settings on the server are read-only here. Send "Update now" from the ${name} row below`)
   return p.readOnly.older === 'here'
-    ? t(`이 기기의 앱이 ${name}보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 설정 › 앱 기본정보에서 이 기기를 업데이트하세요`, `This device's app is older than ${name}, so chats and settings on the server are read-only here. Update this device under Settings › App`)
-    : t(`${name}의 앱이 이 기기보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 설정 › 고급 › 여러 기기로 쓰기의 ${name} 줄에서 「지금 업데이트」를 보내세요`, `The app on ${name} is older than this device's, so chats and settings on the server are read-only here. Send "Update now" from the ${name} row in Settings › Advanced › Use on several devices`)
+    ? t(`이 기기의 앱이 ${name}보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 설정 › 앱 기본정보에서 이 기기를 업데이트하세요`, `This device's app is older than ${name}, so conversations and settings on the server are read-only here. Update this device under Settings › About this app`)
+    : t(`${name}의 앱이 이 기기보다 옛 버전이라 서버의 대화 · 설정을 읽기만 합니다. 설정 › 고급 › 여러 기기로 쓰기의 ${name} 줄에서 「지금 업데이트」를 보내세요`, `The app on ${name} is older than this device's, so conversations and settings on the server are read-only here. Send "Update now" from the ${name} row in Settings › Advanced › Use on several devices`)
 }
 /** 서버 컴퓨터의 앱 버전이 이 기기와 다르면 그 둘 */
 export function serverSkew(devices: Device[] | undefined): { name: string; server: string; here: string; gap: string } | null {

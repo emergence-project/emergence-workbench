@@ -113,7 +113,7 @@ export function AgentKindTable({ s, save, locked }: { s: AgentSettings; save(p: 
                     </select>}
                 </td>
                 <td data-label={t('격리', 'Isolation')}><IsolationCell r={r} iso={iso} /></td>
-                <td data-label={kidsPicked.length ? t('직접 고른 대화', 'Picked in chat') : undefined}>
+                <td data-label={kidsPicked.length ? t('직접 고른 대화', 'Picked in the conversation') : undefined}>
                   {kidsPicked.length > 0 && r !== 'base' && <button className="a" data-ui="직접 고른 대화 수" aria-expanded={open === r} onClick={() => setOpen(open === r ? null : r)}>{t(`${kidsPicked.length}개 ›`, `${kidsPicked.length} ›`)}</button>}
                 </td>
               </tr>

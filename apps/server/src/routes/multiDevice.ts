@@ -23,7 +23,7 @@ export function registerMultiDevice(app: FastifyInstance, ctx: RouteContext, pho
     const { on } = parseBody(C.MultiDeviceBody, req.body)
     const now = view()
     if (!on && now.locked) throw new WorkbenchError(409, now.locked === 'server'
-      ? t(`서버(${now.server})를 정해 두어 끌 수 없습니다. 대화와 기기 알림이 그 서버로 갑니다`, `A server (${now.server}) is set, so this cannot be turned off. Chats and device check-ins go to that server`)
+      ? t(`서버(${now.server})를 정해 두어 끌 수 없습니다. 대화와 기기 알림이 그 서버로 갑니다`, `A server (${now.server}) is set, so this cannot be turned off. Conversations and device check-ins go to that server`)
       : t('폰에서 보기가 켜져 있어 끌 수 없습니다. 폰에서 보기를 먼저 끄세요', 'On your phone is on, so this cannot be turned off. Turn that off first'))
     ctx.registry.setMultiDevice(on)
     return view()

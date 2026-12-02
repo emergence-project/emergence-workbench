@@ -25,7 +25,7 @@ export function PlaceMark({ rid, projects, tip = true }: { rid: string; projects
 
 /** 대화 목록의 대상 이름 (표지의 툴팁 · 대상 메뉴): 앱 고치기 대화는 「앱 개발」, 개념노트 기록은 「지식」 */
 export function chatPlaceName(rid: string, projects?: { id: string; title: string }[]): string {
-  return rid === APP_RID ? t('앱 개발', 'App development') : rid === LIBRARY_RID ? t('지식', 'Knowledge') : rid === CENTRAL_RID ? t('중앙', 'Central') : rid === DEBATE_RID ? t('토론', 'Debate') : projects?.find((p) => p.id === rid)?.title ?? rid
+  return rid === APP_RID ? t('앱 개발', 'App fixes') : rid === LIBRARY_RID ? t('지식', 'Knowledge') : rid === CENTRAL_RID ? t('중앙', 'Central') : rid === DEBATE_RID ? t('토론', 'Debate') : projects?.find((p) => p.id === rid)?.title ?? rid
 }
 
 /**
