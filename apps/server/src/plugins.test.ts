@@ -19,10 +19,10 @@ const plugins: ServerPlugin[] = [
 
 describe('내장 플러그인 API', () => {
   it('흐름은 기본으로 설치돼 있고, 제거하면 그 API가 다시 시작 없이 막히며 MCP 안내 · 도구에서도 빠진다', async () => {
-    expect(SERVER_PLUGINS.map((p) => p.manifest.id)).toEqual(['flow'])
+    expect(SERVER_PLUGINS.map((p) => p.manifest.id)).toEqual(['flow', 'proposals'])
     const app = buildApp({ configDir: path.join(tmp, 'flow') })
     const list = (await app.inject({ method: 'GET', url: '/api/plugins' })).json()
-    expect(list.plugins).toMatchObject([{ id: 'flow', installed: true, stage: 'experiment', rule: 'flow', keeps: ['workbench/problems/'] }])
+    expect(list.plugins).toMatchObject([{ id: 'flow', installed: true, stage: 'experiment', rule: 'flow', keeps: ['workbench/problems/'] }, { id: 'proposals', installed: true, stage: 'experiment', rule: 'agent-proposals' }])
     const problems = () => app.inject({ method: 'GET', url: '/api/researches/nope/problems' })
     expect((await problems()).json().error).toMatch(/등록되지 않은 프로젝트|not registered/)
     expect(instructionsFor(installedPlugins())).toMatch(/problem_brief/)
@@ -30,7 +30,7 @@ describe('내장 플러그인 API', () => {
     const off = await problems()
     expect(off.statusCode).toBe(404)
     expect(off.json().error).toMatch(/제거|removed/)
-    expect(installedPlugins()).toEqual([])
+    expect(installedPlugins().map((p) => p.manifest.id)).toEqual(['proposals'])
     expect(instructionsFor(installedPlugins())).not.toMatch(/problem_brief/)
     await app.inject({ method: 'PUT', url: '/api/plugins/flow', payload: { installed: true } })
     expect((await problems()).json().error).toMatch(/등록되지 않은 프로젝트|not registered/)

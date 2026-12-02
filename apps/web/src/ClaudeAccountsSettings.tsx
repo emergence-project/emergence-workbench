@@ -2,6 +2,7 @@
 // 화면은 설정 › 에이전트 › 계정과 기기관리의 기기별 계정 표(AgentAccountTable.tsx, 12/1 시안 「에이전트 설정 탭 넷」)와 대화 기본 설정의 대화 종류별 계정(AgentAccountRoles.tsx)
 import { useQuery } from '@tanstack/react-query'
 import { claudeAccountsApi, codexAccountsApi, type AccountKind, type AccountRole, type ClaudeAccountRow, type ClaudeAccounts, type LimitWindow } from './api'
+import type { ConvKind } from '@rw/core'
 import { isClaude } from './AgentPick'
 import { t } from './i18n'
 import { qk } from './queries'
@@ -12,13 +13,14 @@ export const DEFAULT_ACCOUNT = 'default'
 export const KIND_ACCOUNT = 'kind'
 export const ACCOUNT_ROLES: readonly AccountRole[] = ['central', 'feedback', 'app', 'project']
 
-export const ROLE: Record<AccountRole, () => [string, string]> = {
+export const ROLE: Record<ConvKind, () => [string, string]> = {
   central: () => [t('중앙', 'Central'), t('맨 위 「중앙」 대화: 묻는 말에 답하고 하위 대화를 엽니다', 'The Central conversation at the top: answers and opens sub-conversations')],
   feedback: () => [t('피드백 처리', 'Feedback'), t('피드백 하위 대화와 「에이전트에게 맡기기」', 'Feedback sub-conversations and Hand to agent')],
   app: () => [t('앱 고치기', 'App fixes'), t('앱을 고쳐 PR을 여는 대화', 'Conversations that fix the app and open a pull request')],
   project: () => [t('프로젝트 대화', 'Project conversations'), t('프로젝트 · 지식 라이브러리의 대화', 'Conversations in projects and the knowledge library')],
   sub: () => [t('하위 대화', 'Sub-conversations'), t('중앙이 맡긴 앱 고치기 · 프로젝트 대화', 'App and project conversations that Central opens')],
   record: () => [t('기록', 'Records'), t('기록의 지시 · 질문을 맡은 대화', 'Conversations that take an instruction or question from records')],
+  screen: () => [t('피드백 검수', 'Feedback screening'), t('에이전트 제안을 모아 거르는 대화 (하루 한 번, 읽기만)', 'The conversation that screens agent proposals (once a day, read only)')],
 }
 
 /** 계정 이름 (이 컴퓨터 계정은 「이 컴퓨터」, 요금제가 보이면 함께) */

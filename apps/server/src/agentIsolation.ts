@@ -8,7 +8,7 @@ import { Isolation } from '@rw/core/contract/settings'
 import { t } from './i18n.js'
 
 /** on = 격리 안, off = 밖, follow = 맡은 일을 따름 (하위 대화: 앱 고치기면 밖, 프로젝트면 안) */
-export const KIND_ISOLATION: Record<ConvKind, 'on' | 'off' | 'follow'> = { central: 'on', project: 'on', sub: 'follow', feedback: 'off', app: 'off', record: 'on' }
+export const KIND_ISOLATION: Record<ConvKind, 'on' | 'off' | 'follow'> = { central: 'on', project: 'on', sub: 'follow', feedback: 'off', screen: 'off', app: 'off', record: 'on' }
 
 const onPath = (bin: string, env: NodeJS.ProcessEnv) => (env.PATH ?? '').split(path.delimiter).some((d) => d && fs.existsSync(path.join(d, bin)))
 

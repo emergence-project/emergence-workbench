@@ -2,7 +2,7 @@
 // 대화를 시작할 때 Claude · Codex · Gemini 중 하나를 고르고, 시작한 대화는 그 에이전트로 고정한다 (세션이 에이전트마다 따로라서)
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { convKindOf, kindStart, kindVia, type ConvKind, type KindChat } from '@rw/core'
+import { accountKindOf, convKindOf, kindStart, kindVia, type ConvKind, type KindChat } from '@rw/core'
 import type { AgentSettings } from '@rw/core/contract/settings'
 import { agentChatsApi, api, APP_RID, CLAUDE_START_MODEL, type AccountRole, type AgentKind, type ChatEffort, type ChatModel, type ClaudeAccounts, type ModelChoice, type NewChatBody } from './api'
 import { t } from './i18n'
@@ -196,7 +196,7 @@ export function newChatBody({ picked, shown }: { picked: Picked; shown: Settings
 }
 
 /** 대화의 종류 = 설정 › 대화 종류별 설정의 줄 (서버 claudeAccounts.ts roleOf와 같은 convKindOf) */
-export const accountRoleOf = (c: KindChat): AccountRole => convKindOf(c)
+export const accountRoleOf = (c: KindChat): AccountRole => accountKindOf(convKindOf(c))
 /** 그 종류가 쓰는 계정 (고르지 않은 하위 · 기록은 맡은 일 · 프로젝트 대화의 계정, 서버 claudeAccounts.ts kindAccount와 같다) */
 export const kindAccountOf = (book: ClaudeAccounts, role: AccountRole, rid: string): string => {
   const via = book.unset?.includes(role) ? kindVia(role, { rid }) : undefined

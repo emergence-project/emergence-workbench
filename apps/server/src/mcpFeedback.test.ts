@@ -54,7 +54,7 @@ describe('앱 밖 에이전트의 피드백 도구 (12/1)', () => {
     const { fb, c, add, status, claims } = await setup('mcp-out')
     const names = (await c.listTools()).tools.map((x) => x.name).filter((n) => /feedback/.test(n)).sort()
     // 피드백을 남기는 카드(feedback_add)는 중앙에만
-    expect(names).toEqual(['feedback_answer', 'feedback_read', 'feedback_turns'])
+    expect(names).toEqual(['feedback_answer', 'feedback_read', 'feedback_report', 'feedback_turns'])
     expect(c.getInstructions()).toContain('feedback_turns → feedback_read with take: true')
     const key = await add('질문', '달력의 점은 무슨 뜻인가요?')
     const turns = JSON.parse(textOf(await c.callTool({ name: 'feedback_turns', arguments: {} }))) as { key: string; reasons: string[]; by?: string; group?: number }[]

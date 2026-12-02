@@ -13,6 +13,7 @@ import { t } from './i18n.js'
 import { kidRules, MOCKUP_WAIT, RISK_MERGE } from './centralRules.js'
 import { RELAY_BRIEF, relayTag, speaker } from './agentRelay.js'
 import { uiFileOf } from './agentUiFiles.js'
+import { installedPlugins } from './plugins/index.js'
 import { sandboxBrief } from './agentSandbox.js'
 
 // ---------- 안내 (대화를 열 때 한 번, 짧게) ----------
@@ -45,7 +46,7 @@ export function placeBrief(p: ChatPlace): string {
 }
 
 /** 앱 고치기 대화의 안내 */
-export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMode; rules?: string; feedback?: boolean; agent?: string; parent?: boolean; other?: { name: string; brief?: string[] }; place?: ChatPlace }): string {
+export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMode; rules?: string; feedback?: boolean; agent?: string; parent?: boolean; other?: { name: string; brief?: string[] }; place?: ChatPlace; screen?: boolean }): string {
   const claude = !o.agent || o.agent === 'claude-code'
   if (o.other) return otherAppBrief(o, o.other, claude)
   const lines = [
@@ -73,6 +74,7 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
     'The app\'s About pages are its source of truth: before changing a feature, read its section with `pnpm agent:about <file you will change>` (or `pnpm agent:about` for the list). When you read or edit a file, the app adds the summary of the About section that covers it.',
     'Update tests and docs that the change touches (about sections, uiNames.en.json, design-system.md) as CLAUDE.md says; app_submit adds the PR number to the about sections you changed.',
     'Research projects are read-only here: do not change notes, records, tasks or problems.',
+    ...(!o.screen && proposalsOn() ? [PROPOSAL_BRIEF] : []),
   ]
   if (o.feedback) lines.push(
     `This conversation handles the app feedback item(s) in the first message (several items come bundled: handle them one by one, and pass key to ${FEEDBACK_ANSWER} for each). Follow docs/feedback/agent.md and the personal rules for its kind: fix only a 수정, answer a 질문 without changing that code, judge a 제안 without building it. Its picture (the screen at the moment the user left it) is attached to the first message, and its spot is the data-ui name: find it with \`grep -rn 'data-ui="<spot>"' apps/web/src\`.`,
@@ -109,6 +111,13 @@ function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; p
   return lines.join('\n')
 }
 
+/**
+ * 에이전트 제안 (12/2 사용자 결정 「앱의 에이전트도 동작하다가 개선점을 언제든 제시」, plugins/proposals): 앱이 여는 대화가 일하다 본 앱 문제를
+ * 근거와 함께 한 번 보고하고 하던 일을 잇게. 설정 › 기능에서 끄면 빠진다. 검수 대화에는 넣지 않는다
+ */
+export const PROPOSAL_BRIEF = 'When you meet a bug, token waste, a work-environment problem or a design problem in the app itself and you have evidence, send one feedback_report and continue your work. Do not report new feature ideas.'
+const proposalsOn = () => installedPlugins().some((p) => p.manifest.id === 'proposals')
+
 /** 격리 설정은 넣었지만 이 컴퓨터가 격리를 띄우지 못하는 대화에 알리는 한 줄 (12/1): 루프백 curl 은 판정이 돌리기 전에 거절한다(agentLoopback) */
 export const SANDBOX_BRIEF = 'Shell commands here run inside an OS sandbox that cannot connect to this computer (localhost, 127.0.0.1, any port; the user cannot allow it): do not curl the app\'s own API or other local services, and do not retry in another form. Read app data with the workbench MCP tools.'
 
@@ -137,6 +146,7 @@ export function briefFor(o: { rid: string; title: string; scope: ChatScope; writ
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps: the user sees the list live. `)
   if (claude) lines.push(`To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`)
   if (o.parent) lines.push('The central conversation opened this one and is woken by the app when your turn ends. Finish the work in this turn.', REPORT_BRIEF, RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
+  if (proposalsOn()) lines.push(PROPOSAL_BRIEF)
   const busy = o.others.filter((c) => c.claims.length)
   if (busy.length) lines.push(`Other conversations are changing these files now; do not change them: ${busy.map((c) => `${c.title}: ${c.claims.join(', ')}`).join('; ')}.`)
   lines.push('Write to the user in Korean, briefly: result first. Write math as $…$ inside a sentence and $$…$$ on its own lines; the conversation renders them.')

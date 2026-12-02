@@ -4,7 +4,7 @@
 // 12/1 대화 종류별 설정: 하위 · 기록 줄을 더하고, 종류 줄에는 「따름」을 두어 고른 것을 푼다(하위는 맡은 일, 기록은 프로젝트 대화, 나머지는 기본 계정을 따름)
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import type { KindRow } from '@rw/core'
+import { accountKindOf, type KindRow } from '@rw/core'
 import { claudeAccountsApi, codexAccountsApi, type AccountKind, type ClaudeAccounts } from './api'
 import { accountLabel, KIND_ACCOUNT, useAgentAccounts } from './ClaudeAccountsSettings'
 import { t } from './i18n'
@@ -25,7 +25,7 @@ export function useAccountBooks() {
   const codex = useAgentAccounts('codex').data
   const [err, setErr] = useState<string | null>(null)
   const run = useMutation({
-    mutationFn: ({ kind, role, id }: { kind: AccountKind; role: KindRow; id: string }) => API[kind].setRole(role, id),
+    mutationFn: ({ kind, role, id }: { kind: AccountKind; role: KindRow; id: string }) => API[kind].setRole(role === 'base' ? role : accountKindOf(role), id),
     onSuccess: (v) => { setErr(null); client.setQueryData(KEY[v.kind], v) },
     onError: (e: Error) => setErr(e.message),
   })
@@ -38,7 +38,10 @@ export function useAccountBooks() {
  * 계정 고르기 한 칸: 계정이 하나면 이름만, 둘 이상이면 고르기 상자 (표 안이라 버튼 묶음 대신, 12/1 시안).
  * 종류 줄은 맨 위에 「따름」이 있고, 고르지 않았으면 그것이 골라져 있다
  */
-export function RolePick({ s, role, name, pick }: { s: ClaudeAccounts; role: KindRow; name: string; pick(id: string): void }) {
+export function RolePick({ s, role: row, name, pick }: { s: ClaudeAccounts; role: KindRow; name: string; pick(id: string): void }) {
+  // 피드백 검수(12/2)는 앱 고치기의 계정을 쓴다 (계정을 따로 고르지 않는다, core accountKindOf)
+  if (row === 'screen') return <span className="muted" data-ui="계정 고르기">{t('앱 고치기를 따름', 'App fixes')}</span>
+  const role = row === 'base' ? row : accountKindOf(row)
   if (s.accounts.length < 2) return <span className="muted" data-ui="계정 고르기">{s.accounts[0]?.name ?? t('이 컴퓨터', 'This computer')}</span>
   const follows = role !== 'base' && !!s.unset?.includes(role)
   const on = role === 'base' ? s.base : follows ? KIND_ACCOUNT : s.roles[role] ?? s.base

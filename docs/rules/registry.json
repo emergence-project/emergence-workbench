@@ -478,6 +478,8 @@
           "apps/server/src/app.ts",
           "apps/server/src/mcpChats.ts",
           "apps/server/src/personalRepo.ts",
+          "apps/server/src/plugins/proposals/routes.ts",
+          "apps/server/src/plugins/proposals/store.ts",
           "apps/server/src/routes/agentChats.ts",
           "apps/server/src/routes/recordsPublish.ts",
           "apps/server/src/routes/sync.ts",
@@ -497,7 +499,8 @@
           "apps/web/src/phone/turns.ts",
           "apps/web/src/uiNames.ts",
           "packages/core/src/contract/agentChats.ts",
-          "packages/core/src/index.ts"
+          "packages/core/src/index.ts",
+          "scripts/agent-reports.mjs"
         ]
       }
     },
@@ -550,6 +553,30 @@
       "review": "2026-12-05",
       "verdict": "watch",
       "note": "합쳤고 아직 맥에서 실제로 확인하지 않았다"
+    },
+    {
+      "id": "agent-proposals",
+      "rule": "에이전트 제안: 앱의 에이전트가 일하다 본 버그 · 토큰 낭비 · 작업 환경 · 디자인 문제를 정해진 양식으로 보고하고(대화당 2건), 검수 대화가 모아 걸러(올림 5건까지) 사용자에게 올린다",
+      "where": "설정 › 기능 › 에이전트 제안 (플러그인 proposals), MCP feedback_report · feedback_reports · feedback_screen, docs/feedback/README.md 9절",
+      "kind": "experiment",
+      "since": "2026-12-02",
+      "why": "사용자 피드백만으로는 에이전트가 일하며 겪는 앱 문제(버그 · 토큰 낭비 · 작업 환경)가 드러나지 않는다. 그렇다고 사용자 피드백과 같게 두면 slop이 사용자 차례를 늘린다 (12/2 사용자 결정)",
+      "measure": null,
+      "gauge": "보고 수 대비 올림 · 받음 비율, 받은 제안이 PR로 끝난 수, 사용자가 되살린 수(검수가 지나치게 거른 것), 검수 대화 한 번의 비용",
+      "code": {
+        "owns": [
+          "apps/server/src/plugins/proposals/*",
+          "packages/core/src/plugins/proposals/*",
+          "packages/core/src/contract/proposals.ts",
+          "scripts/agent-reports.mjs"
+        ],
+        "seams": [
+          "apps/server/src/plugins/index.ts"
+        ]
+      },
+      "review": "2027-01-02",
+      "verdict": "watch",
+      "note": "12/2 새로 둠. 화면(피드백 › 에이전트 제안 갈래)은 다음 PR"
     },
     {
       "id": "flow",
