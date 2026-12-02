@@ -169,6 +169,9 @@ describe('검수와 사용자의 답', () => {
     expect(q).toContain('- 보고 A · 거른 까닭: 효과가 작다')
     expect(q).toContain('- 보고 B · 이미 알고 있다')
     expect(q).toContain('다음엔 그림을 붙여 주세요')
+    // 열린 PR (기준 ② 겹침): 목록 · 읽지 못함 · 묻지 않음
+    expect(queueText({ reports: [], feedback: [], prs: [{ number: 12, title: '허락 카드 폰 폭' }] })).toContain('- #12 허락 카드 폰 폭')
+    expect(queueText({ reports: [], feedback: [], prs: null })).toContain('읽지 못함')
   })
 
   it('두 컴퓨터가 같은 날 덧붙인 보고 · 판정은 항목 단위로 합쳐진다 (합치기 코드는 그대로)', () => {

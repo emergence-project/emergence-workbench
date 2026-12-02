@@ -44,7 +44,7 @@ export function screenPrompt(n: number): string {
     '',
     '차례:',
     '1. feedback_reports로 검수할 보고, 기준, 사용자가 되살린 것과 거절한 것, 지금 피드백 목록을 읽는다.',
-    '2. 보고마다 근거를 직접 확인한다: 파일 읽기(Read · Grep)로만 본다. 이 대화는 읽기만이라 명령은 막힌다. 다시 시도하지 않는다. 겹침은 feedback_reports의 보고 · 피드백 목록으로 본다.',
+    '2. 보고마다 근거를 직접 확인한다: 파일 읽기(Read · Grep)로만 본다. 이 대화는 읽기만이라 명령은 막힌다. 다시 시도하지 않는다. 겹침은 feedback_reports의 보고 · 피드백 · 열린 PR 목록으로 본다.',
     `3. feedback_screen으로 판정한다. 올림은 이번 검수에 ${RAISE_MAX}건까지다. 판정마다 근거를 번호 목록(reasons, 한 줄에 한 사실, 다섯 줄까지)으로 적는다. 유형(수정 · 제안 · 질문)이 맞지 않으면 다시 매긴다(type).`,
     '4. 끝나면 이 대화에 짧게 적는다: 올린 것, 거른 것과 걸린 기준, 보류한 것과 까닭.',
     '',
@@ -57,7 +57,8 @@ export function screenPrompt(n: number): string {
 }
 
 /** feedback_reports가 돌려주는 글: 검수자가 판단에 쓰는 것만 짧게 */
-export function queueText(o: { reports: Report[]; feedback: { key: string; text: string; done: boolean }[] }): string {
+/** prs = 앱 저장소의 열린 PR (null = 읽지 못함: 검수자에게 그렇다고 알린다) */
+export function queueText(o: { reports: Report[]; feedback: { key: string; text: string; done: boolean }[]; prs?: { number: number; title: string }[] | null }): string {
   const pending = toScreen(o.reports)
   const one = (r: Report) => {
     const { importance, urgency, type } = levelOf(r)
@@ -97,5 +98,8 @@ export function queueText(o: { reports: Report[]; feedback: { key: string; text:
     '',
     '# 끝나지 않은 피드백 (겹침 확인: 합침의 into에 키)',
     ...(fb.length ? fb.map((f) => `- ${f.key}: ${f.text}`) : ['없음']),
+    '',
+    '# 열린 PR (겹침 확인: 이미 고치는 중이면 합침, into에 #번호)',
+    ...(o.prs === undefined ? ['확인하지 않음'] : o.prs === null ? ['읽지 못함 (겹침은 위 목록으로만 본다)'] : o.prs.length ? o.prs.slice(0, 40).map((p) => `- #${p.number} ${p.title}`) : ['없음']),
   ].join('\n')
 }
