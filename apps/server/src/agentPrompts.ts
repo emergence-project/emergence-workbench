@@ -59,7 +59,7 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
     o.write === 'read'
       ? 'This conversation is read-only: do not change files. Tell the user what you would change.'
       : 'Edit files directly inside this folder (the user sees each change; files changed by commands show up from git diff at the end of your turn) and run commands here. Start with `pnpm install --frozen-lockfile --prefer-offline` if node_modules is missing. Read large files in parts instead of whole.',
-    ...(claude ? [`To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`,
+    ...(claude ? [OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`,
       'This conversation stays open between turns: a long command can run in the background (run_in_background) and you continue when it finishes, even after your turn ends. Never sleep to wait.'] : []),
     // 시안 (11/19): 대화 화면이 mockups/ 경로를 찾아 그림과 새 창 링크로 보인다 (routes/agentMockups.ts, 화면 Mockups.tsx)
     'Put screen mockups in mockups/ of this folder (not committed) as <name>.png, plus <name>.html with its css and pictures inline if you made one, and write their absolute path (…/agent-worktrees/<this folder>/mockups/<name>.png) in your text and report: the app shows the picture under that text and links the html.',
@@ -100,7 +100,7 @@ function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; p
     o.write === 'read'
       ? 'This conversation is read-only: do not change files. Tell the user what you would change.'
       : 'Edit files directly inside this folder (the user sees each change; files changed by commands show up from git diff at the end of your turn) and run commands here. Read large files in parts instead of whole.',
-    ...(claude ? [`To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`,
+    ...(claude ? [OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`,
       'This conversation stays open between turns: a long command can run in the background (run_in_background) and you continue when it finishes, even after your turn ends. Never sleep to wait.'] : []),
     `Do not push, open or merge PRs with git or gh yourself and do not touch the running app: when the change is ready, call ${APP_SUBMIT} with a one-line Korean PR title and a body that follows the repository's PR template; the app runs quick checks, commits, pushes this conversation's own branch and opens or updates its pull request. Call ${APP_CHECKS} with wait (minutes) to wait for CI; if a check fails, read the log, fix and call ${APP_SUBMIT} again. If the app says the branch conflicts with main, run \`git fetch origin main && git merge origin/main\`, resolve, check again and submit.`,
     `When every check is green, call ${APP_MERGE} to squash-merge your own pull request, unless the user asked to look at it before merging. The app refuses while CI is not green or the branch conflicts with main.`,
@@ -119,6 +119,8 @@ function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; p
 export const PROPOSAL_BRIEF = 'Help the app improve itself: when something in the app gets in your way (a bug, token waste, a work-environment or design problem, or a tool or feature you needed) and you have evidence from your own work, send one feedback_report and continue your work; a feature proposal is welcome when it comes from a problem you met. When your report section names a 불편했던 점 in the app, send it with feedback_report too, unless feedback_report_results shows it is already there. When the user asks you to leave feedback, use feedback_add (a card the user files) instead.'
 const proposalsOn = () => installedPlugins().some((p) => p.manifest.id === 'proposals')
 
+/** 제 도구 출력은 읽기 도구로 (12/2, agentOwnOutput.ts): 판정은 읽기 도구만 비밀에서 뺀다 */
+export const OWN_OUTPUT_BRIEF = 'Read saved tool output files (…/tool-results/…) with Read or Grep, not shell commands.'
 /** 격리 설정은 넣었지만 이 컴퓨터가 격리를 띄우지 못하는 대화에 알리는 한 줄 (12/1): 루프백 curl 은 판정이 돌리기 전에 거절한다(agentLoopback) */
 export const SANDBOX_BRIEF = 'Shell commands here run inside an OS sandbox that cannot connect to this computer (localhost, 127.0.0.1, any port; the user cannot allow it): do not curl the app\'s own API or other local services, and do not retry in another form. Read app data with the workbench MCP tools.'
 
@@ -145,7 +147,7 @@ export function briefFor(o: { rid: string; title: string; scope: ChatScope; writ
   else if (claude && o.rid !== CENTRAL_RID && process.env.RW_AGENT_SANDBOX !== '0') lines.push(SANDBOX_BRIEF)
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps: the user sees the list live. `)
-  if (claude) lines.push(`To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`)
+  if (claude) lines.push(OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`)
   if (o.parent) lines.push('The central conversation opened this one and is woken by the app when your turn ends. Finish the work in this turn.', REPORT_BRIEF, RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
   if (proposalsOn()) lines.push(PROPOSAL_BRIEF)
   const busy = o.others.filter((c) => c.claims.length)

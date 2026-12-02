@@ -264,11 +264,12 @@ export interface SectionCheckView { key: string; rec?: AboutCheck; prs: number[]
 /** 2026-11-03 → 11/3 */
 const shortDate = (d?: string) => { const m = d && /^\d{4}-(\d{2})-(\d{2})/.exec(d); return m ? `${Number(m[1])}/${Number(m[2])}` : '' }
 
-export function Section({ name, ui, id, check, onReview, children }: { name: string; ui: string; id?: string; check?: SectionCheckView; onReview?: () => void; children: ReactNode }) {
+/** noToc: 절 하나씩 여는 쪽의 절 제목은 왼쪽 목록에 있으니 목차(pageToc.tsx)에서 뺀다 (12/2) */
+export function Section({ name, ui, id, check, onReview, noToc, children }: { name: string; ui: string; id?: string; check?: SectionCheckView; onReview?: () => void; noToc?: boolean; children: ReactNode }) {
   const checked = check?.rec?.checked !== undefined && check.state === 'checked'
   return (
     <section data-ui={ui} id={id && `about-${id}`}>
-      <div className="sec-head">
+      <div className="sec-head" {...(noToc && { 'data-toc-off': '' })}>
         <h2>{name}</h2><span className="sp" />
         {check?.state === 'unchecked' && <button type="button" className="about-unsure" data-ui="확인 전" data-tip={t('이력에서 확인하기', 'Review in History')} onClick={onReview}>{t('확인 전 ›', 'Not reviewed ›')}</button>}
         {check?.state === 'pending' && <span className="tag about-pending" data-ui="반영 대기" title={t('고쳐 보낸 글을 아직 반영하지 않았습니다', 'The text you sent has not been applied yet')}>{t('반영 대기', 'Waiting to apply')}</span>}
