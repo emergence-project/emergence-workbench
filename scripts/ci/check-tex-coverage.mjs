@@ -58,10 +58,18 @@ export function texCoverageGaps(repoRoot = root, patterns) {
   return requiredTexPaths(repoRoot).filter((file) => !paths.some((pattern) => matchesTexPath(file, pattern)))
 }
 
+// Literal (no wildcard) paths must name a file that exists, so a deleted test does not linger in tex.yml.
+export function texStalePaths(repoRoot = root, patterns) {
+  const paths = patterns ?? YAML.parse(fs.readFileSync(path.join(repoRoot, '.github/workflows/tex.yml'), 'utf8')).on?.pull_request?.paths
+  if (!Array.isArray(paths)) throw new Error('tex.yml must have a positive pull_request.paths list')
+  return paths.filter((p) => typeof p === 'string' && !p.includes('*') && !fs.existsSync(path.join(repoRoot, p)))
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const gaps = texCoverageGaps()
-  if (gaps.length) {
-    console.error(`TeX 검사 대상 누락 (${gaps.length}개):\n${gaps.map((file) => `  - ${file}`).join('\n')}`)
-    process.exitCode = 1
-  } else console.log('TeX 검사 대상 누락 없음')
+  const stale = texStalePaths()
+  if (gaps.length) console.error(`TeX 검사 대상 누락 (${gaps.length}개):\n${gaps.map((file) => `  - ${file}`).join('\n')}`)
+  if (stale.length) console.error(`tex.yml에 없는 파일 (${stale.length}개):\n${stale.map((file) => `  - ${file}`).join('\n')}`)
+  if (gaps.length || stale.length) process.exitCode = 1
+  else console.log('TeX 검사 대상 누락 없음')
 }

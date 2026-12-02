@@ -6,7 +6,7 @@ How:
 
 Not done: (이번에 하지 않은 것, 없으면 없음)
 
-High-risk area: none (CLAUDE.md "고위험 영역"에 드는 파일을 고쳤으면 무엇인지. 그러면 사용자가 합친다)
+High-risk area: none (CLAUDE.md "고위험 영역"에 드는 파일을 고쳤으면 무엇인지. 그러면 독립 검토와 브리핑 뒤 사용자 승인으로 합친다)
 
 Fixes #
 
