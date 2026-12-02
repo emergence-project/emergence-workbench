@@ -5,7 +5,7 @@ import path from 'node:path'
 import { chromium, request } from 'playwright-core'
 
 // 에이전트 입력란에 그림 파일 끌어 놓기 (12/2 「그림 파일 드롭이 안 된다」, chatDrop.ts): 끌고 들어오면 입력란이 놓을 곳으로 보이고,
-// 놓으면 붙여넣기 · 「그림 추가」와 같은 그림 칩(작은 그림)이 붙는다. 입력란이 든 대화 칸 어디에 놓아도 붙고, 그 밖에 놓으면 아무 일이 없다(창이 그 파일로 넘어가지 않음).
+// 놓으면 붙여넣기 · 「그림 추가」와 같은 그림 카드(정사각 작은 그림, 12/2)가 붙는다. 입력란이 든 대화 칸 어디에 놓아도 붙고, 그 밖에 놓으면 아무 일이 없다(창이 그 파일로 넘어가지 않음).
 // 끌기는 브라우저의 실제 끌어 놓기 처리를 거치게 CDP Input.dispatchDragEvent로 파일 경로를 실어 보낸다(합성 DOM 사건은 dragenter · 놓을 자리 판단을 건너뛴다).
 // 쓰기 요청은 모두 막는다. 대화 하나만 예제 서버 API로 만든다(input-drafts.mjs의 대화 사례와 같게).
 // pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/chat-drop.mjs <url> [그림 폴더]
@@ -63,9 +63,11 @@ await caseOf('drop-png-on-input', async (page, context) => {
   // 끄는 동안 입력란이 놓을 곳으로 보인다
   await box.locator('[data-ui="그림 놓을 곳"]').waitFor()
   await drop?.()
-  await box.locator('.ac-chip-thumb').waitFor()
+  await box.locator('[data-ui="첨부 칩"] img').waitFor()
   assert.equal(await box.locator('[data-ui="그림 놓을 곳"]').count(), 0, 'The drop target stayed after the drop')
-  assert.match(await box.locator('[data-ui="첨부 칩"]').innerText(), /drop-shot\.png/, 'The chip does not name the dropped file')
+  // 그림 첨부는 작은 그림 카드이고 이름은 툴팁 · 읽기 이름에 있다 (12/2 「그림 첨부가 너무 작다」)
+  assert.match(await box.locator('[data-ui="첨부 칩"] .ac-thumb-open').getAttribute('aria-label') ?? '', /drop-shot\.png/, 'The image card does not name the dropped file')
+  assert((await box.locator('[data-ui="첨부 칩"] img').boundingBox())?.height >= 48, 'The image card is too small to see')
   assert.equal(await box.locator('textarea').inputValue(), '', 'The file was dropped into the text instead of attached')
 })
 
@@ -76,7 +78,7 @@ await caseOf('drop-png-on-conversation', async (page, context) => {
   const box = composer(page)
   await box.locator('textarea').waitFor()
   await dragFile(page, context, png, await middle(page.locator('[data-ui="대화 줄들"]')))
-  await box.locator('.ac-chip-thumb').waitFor()
+  await box.locator('[data-ui="첨부 칩"] img').waitFor()
   assert.equal(page.url(), new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
 })
 

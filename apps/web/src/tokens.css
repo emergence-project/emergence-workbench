@@ -105,6 +105,9 @@
   --card-picker-preview-height: 96px;
   --card-picker-thumb-width: 36px;
   --card-picker-border: 1px;
+  /* 대화 입력란의 그림 첨부 카드 (12/2 피드백 「그림 첨부가 너무 작다」): 정사각 그림 한 변 · 오른쪽 위 × 단추 (라이트·다크 공용) */
+  --attach-thumb: 60px;
+  --attach-thumb-x: 18px;
   /* 에이전트 대화의 답 말풍선 · 중앙이 전한 말의 최대 폭 (12/2 시안 E): 메신저처럼 오른쪽에 빈 자리를 둔다. 좁은 곳(폰 · 오른쪽 사이드바 패널)은 덜 비운다 (라이트·다크 공용) */
   --chat-bubble-max: 85%;
   --chat-bubble-max-narrow: 94%;

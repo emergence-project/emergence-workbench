@@ -2,6 +2,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import type { Attach, ImageIn } from './api'
 import { ATTACH_NAME } from './ChatComposer'
+import { Icon } from './icons'
 import { t } from './i18n'
 import { uiShown } from './uiNames'
 
@@ -26,6 +27,18 @@ export function ChipPeek({ id, auto, attach, images, onDropImage, onRemove }: {
         <button type="button" className="a" onClick={onRemove}>{t('첨부 제거', 'Remove attachment')}</button>
       </div>
     </div>
+  )
+}
+
+/** 그림만 붙인 첨부는 작은 그림 카드 (12/2 피드백 18:59 「그림 첨부가 너무 작다」, Claude 데스크톱처럼): 정사각 그림, 이름은 툴팁, × 는 오른쪽 위. 누르면 칩처럼 위에 펼쳐 보기(ChipPeek) */
+export function ImageCard({ im, open, onOpen, onRemove }: { im: ImageIn & { name: string }; open: boolean; onOpen(): void; onRemove(): void }) {
+  return (
+    <span className={`ac-thumb${open ? ' on' : ''}`} data-ui="첨부 칩">
+      <button type="button" className="ac-thumb-open tip-wrap" data-tip={im.name} aria-label={t(`그림 · ${im.name}`, `Image · ${im.name}`)} aria-expanded={open} onClick={onOpen}>
+        <img src={`data:${im.type};base64,${im.data}`} alt="" />
+      </button>
+      <button type="button" className="ac-thumb-x" aria-label={t('제거', 'Remove')} onClick={onRemove}>{Icon.x}</button>
+    </span>
   )
 }
 

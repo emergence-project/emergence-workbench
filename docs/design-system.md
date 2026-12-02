@@ -92,6 +92,7 @@
 - 프로젝트 수정 창: `--project-dialog-width` 760px(전체), `--project-preview-width` 280px(입력·미리보기 칸의 최소 폭). 좁으면 한 열로 놓는다.
 - 분류 고르기 메뉴(라이트·다크 공용): `--subject-menu-width` 320px, 창이 좁으면 화면 안으로 줄인다.
 - 대화 말풍선 폭(라이트·다크 공용, 12/2): `--chat-bubble-max` 85%(에이전트 답 카드 · 중앙이 넣은 말의 최대 폭, 오른쪽을 비움), `--chat-bubble-max-narrow` 94%(오른쪽 사이드바 패널 · 폰 폭).
+- 대화 입력란의 그림 첨부 카드(라이트·다크 공용, 12/2): `--attach-thumb` 60px(정사각 그림 한 변), `--attach-thumb-x` 18px(오른쪽 위 둥근 × 단추).
 - 카드 그림 고르기(라이트·다크 공용): `--card-picker-width` 520px(창), `--card-picker-column` 136px(격자 최소 폭), `--card-picker-preview-height` 96px(그림 높이), `--card-picker-thumb-width` 36px(선택값 그림 폭), `--card-picker-border` 1px(테두리), `--z-card-picker` 51(수정 창 위).
 - 논문 표 폭(라이트·다크 공용): `--pl-col-title` 200px(제목 최소 폭), `--pl-col-authors` 170px, `--pl-col-year` 64px, `--pl-col-venue` 190px, `--pl-col-arxiv` 100px, `--pl-col-projects` 150px, `--pl-col-pdf` 80px, `--pl-col-comments` 100px, `--pl-col-opened` 100px, `--pl-col-kind` 64px, `--pl-col-key` 150px. 사용자가 끌어 정한 폭은 저장한 값을 쓴다.
 - 지식 표 폭(라이트·다크 공용): 제목 최소 폭은 `--pl-col-title` 200px를 공유하고 남은 폭을 채운다. `--kl-col-subject` 144px, `--kl-col-projects` 128px, `--kl-col-num` 56px(출처·링크), `--kl-col-issues` 112px, `--kl-col-date` 64px(MM-DD), `--kl-col-aliases` 160px, `--kl-col-checked` 120px. 기본 일곱 열의 최소 폭 합계는 760px.
