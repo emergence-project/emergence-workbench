@@ -19,7 +19,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { SandboxSettings } from '@anthropic-ai/claude-agent-sdk'
 import { CENTRAL_RID } from '@rw/core/contract/agentChats'
-import { commandKind, curlsLoopback, neverBypassBoxed, type NeverBypass } from '@rw/core'
+import { commandKind, curlsLoopback, HOME_SECRETS, neverBypassBoxed, type NeverBypass } from '@rw/core'
 import type { PolicyCtx, Verdict } from './agentPolicy.js'
 import type { RunInput } from './agentRun.js'
 import { appHostNames, boxedDenied, centralBoxed } from './agentLoopback.js'
@@ -98,8 +98,11 @@ export function ownComputerDenied(host: string): Verdict {
 const SECRET_VARS = [...new Set(['RW_KEY', 'GITHUB_TOKEN', 'GH_TOKEN', 'ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'HF_TOKEN', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN',
   // 앱이 아는 다른 에이전트의 로그인 (agentKinds.ts): 손 목록에서 빠지지 않게 거기서 가져온다 (12/2 검토)
   ...Object.values(ACP_AGENTS).flatMap((a) => a.loginEnv)])]
-/** 홈에서 읽기를 막을 곳 (열쇠 · 로그인). .claude.json: 기본 계정의 Claude Code 설정, MCP 서버의 env 토큰을 품을 수 있다 (12/2 Opus 재검토) */
-const HOME_SECRETS = [...new Set(['.ssh', '.gnupg', '.aws', '.config/gh', '.netrc', '.git-credentials', '.docker/config.json', '.kube', '.claude/.credentials.json', '.claude.json', 'Library/Keychains', ...Object.values(ACP_AGENTS).flatMap((a) => a.loginFiles)])]
+/**
+ * 홈에서 읽기를 막을 곳: 판정과 함께 쓰는 목록(core HOME_SECRETS: 열쇠 · 로그인 · 셸 기록 · 브라우저 프로필)과 앱이 아는 다른 에이전트의 로그인 파일.
+ * .claude.json: 기본 계정의 Claude Code 설정, MCP 서버의 env 토큰을 품을 수 있다 (12/2 Opus 재검토)
+ */
+const READ_DENIED = [...new Set([...HOME_SECRETS, ...Object.values(ACP_AGENTS).flatMap((a) => a.loginFiles)])]
 
 /** Claude Code 계정 폴더를 통째로 막은 뒤 다시 여는 곳: 명령마다 읽는 셸 환경 (PATH 등). 이 대화의 세션 폴더 · session-env/<세션>은 따로 연다 */
 const CLAUDE_OPEN = ['shell-snapshots']
@@ -185,7 +188,7 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
   // Claude Code 계정 폴더 (12/2): 통째로 막고(로그인 파일 · 모든 대화의 기록 · history.jsonl · file-history …), 셸 환경과 이 대화의 세션 폴더
   // (tool-results · 하위 에이전트)만 다시 연다. Claude Code는 로그인과 대화 기록을 한 폴더에 두고 나누는 설정이 없다. 더한 계정 · 기본 계정 모두 같게
   const claudeDir = real(o.accountDir || env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'))
-  const denyRead = [...new Set([...config, ...HOME_SECRETS.map((p) => path.join(home, p)), claudeDir])]
+  const denyRead = [...new Set([...config, ...READ_DENIED.map((p) => path.join(home, p)), claudeDir])]
   const own = o.session && SESSION_ID.test(o.session) ? [...sessionDirs(claudeDir, o.cwd, o.session), path.join(claudeDir, 'session-env', o.session)] : []
   const allowRead = [...CLAUDE_OPEN.map((d) => path.join(claudeDir, d)), ...own]
   return {
