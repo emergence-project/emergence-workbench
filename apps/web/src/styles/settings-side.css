@@ -3,3 +3,6 @@
 /* 「에이전트」와 그 하위 줄 넷 (12/1): 하위 줄은 프로젝트 사이드바의 .tree-notes · .nav.tree-note 그대로 */
 .set-side-group { display: flex; flex-direction: column; gap: 1px; }
 .set-side-group > .nav { width: 100%; }
+/* 하위 줄은 지금 연 묶음만 펼친다 (12/2 피드백 19:15): 접힌 묶음 줄 오른쪽의 ›, 펼치면 아래로. 모양은 프로젝트 사이드바 「참고 자료」 줄의 .side-row .tree-chev */
+.set-side-group > .nav .tree-chev { width: auto; height: auto; }
+.set-side-group > .nav[aria-expanded='true'] .tree-chev span { transform: rotate(90deg); }
