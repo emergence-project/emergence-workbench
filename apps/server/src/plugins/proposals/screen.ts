@@ -45,7 +45,7 @@ export function screenPrompt(n: number): string {
     '차례:',
     '1. feedback_reports로 검수할 보고, 기준, 사용자가 되살린 것과 거절한 것, 지금 피드백 목록을 읽는다.',
     '2. 보고마다 근거를 직접 확인한다: 파일 읽기(Read · Grep)로만 본다. 이 대화는 읽기만이라 명령은 막힌다. 다시 시도하지 않는다. 겹침은 feedback_reports의 보고 · 피드백 목록으로 본다.',
-    `3. feedback_screen으로 판정한다. 올림은 이번 검수에 ${RAISE_MAX}건까지다. 판정마다 근거 한 줄(reason)을 적는다.`,
+    `3. feedback_screen으로 판정한다. 올림은 이번 검수에 ${RAISE_MAX}건까지다. 판정마다 근거를 번호 목록(reasons, 한 줄에 한 사실, 다섯 줄까지)으로 적는다. 유형(수정 · 제안 · 질문)이 맞지 않으면 다시 매긴다(type).`,
     '4. 끝나면 이 대화에 짧게 적는다: 올린 것, 거른 것과 걸린 기준, 보류한 것과 까닭.',
     '',
     '기준:',
@@ -60,14 +60,14 @@ export function screenPrompt(n: number): string {
 export function queueText(o: { reports: Report[]; feedback: { key: string; text: string; done: boolean }[] }): string {
   const pending = toScreen(o.reports)
   const one = (r: Report) => {
-    const { importance, urgency } = levelOf(r)
+    const { importance, urgency, type } = levelOf(r)
     return [
-      `## ${r.id} · ${r.kind} · 중요도 ${importance} · 긴급 ${urgency}${r.held ? ' · 지난 검수에서 보류' : ''}`,
+      `## ${r.id} · ${r.kind} · ${type} · 중요도 ${importance} · 긴급 ${urgency}${r.held ? ' · 지난 검수에서 보류' : ''}`,
       `무엇: ${r.what}`,
       '근거:', ...r.evidence.map((e, i) => `  ${i + 1}. [${e.kind}] ${e.text}`),
       ...(r.impact ? [`영향: ${r.impact}`] : []), ...(r.proposal ? [`제안: ${r.proposal}`] : []),
       ...(r.files?.length ? [`관련 파일: ${r.files.join(' · ')}`] : []), ...(r.target ? [`부위: ${r.target}`] : []),
-      ...(r.held && r.screen ? [`보류 까닭: ${r.screen.reason}`] : []),
+      ...(r.held && r.screen ? [`보류 까닭: ${r.screen.reasons.join(' · ')}`] : []),
       `보낸 때: ${r.at} · 대화 ${r.chat}`,
     ].join('\n')
   }
@@ -84,7 +84,7 @@ export function queueText(o: { reports: Report[]; feedback: { key: string; text:
     ...SCREEN_CRITERIA.map((c) => `${c.n}. ${c.ko}`),
     '',
     '# 사용자가 되살린 것 (거름에 동의하지 않음: 비슷한 것을 같은 까닭으로 거르지 않는다)',
-    ...(restored.length ? restored.map((r) => `- ${r.what} · 거른 까닭: ${r.screen?.reason ?? '-'}`) : ['없음']),
+    ...(restored.length ? restored.map((r) => `- ${r.what} · 거른 까닭: ${r.screen?.reasons.join(' · ') || '-'}`) : ['없음']),
     '',
     '# 사용자가 거절한 것 (비슷한 것은 기준 3으로 거른다)',
     ...(rejected.length ? rejected.map((r) => `- ${r.what}${r.answers?.find((a) => a.answer === '거절')?.note ? ` · ${r.answers.find((a) => a.answer === '거절')!.note}` : ''}`) : ['없음']),

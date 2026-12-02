@@ -14,7 +14,7 @@ import { queueText, screenDue, screenPrompt, SCREENS_PER_DAY, type ScreenRun } f
 useSampleApp()
 
 const body = (o: Partial<ReportBody> = {}): ReportBody => ({
-  kind: '버그', what: '저장 실패 알림이 두 번 뜬다', evidence: [{ kind: '재현', text: '노트를 고치고 서버를 끈 뒤 저장한다' }],
+  kind: '버그', type: '수정', what: '저장 실패 알림이 두 번 뜬다', evidence: [{ kind: '재현', text: '노트를 고치고 서버를 끈 뒤 저장한다' }],
   importance: '중간', urgency: '이번 주', chat: 'c-1', by: 'claude-code', ...o,
 })
 let n = 0
@@ -30,6 +30,7 @@ describe('보고 쓰기', () => {
     expect(md).toContain(`## 2026-12-02 10:00:00 · 보고 · ${r.id}`)
     expect(md).toContain('- 영향: 사용자가 같은 글을 두 번 본다 둘째 줄') // 값은 한 줄
     expect(md).toContain('  1. [재현] 노트를 고치고 서버를 끈 뒤 저장한다')
+    expect(md).toContain('- 분야: 버그\n- 유형: 수정')
     const [rep] = listReports(dir)
     expect(rep).toMatchObject({ id: r.id, state: '대기', kind: '버그', files: ['apps/web/src/autosave.ts'], target: '노트 › 본문', chat: 'c-1', by: 'claude-code' })
     expect(listAllFeedback(dir)).toEqual([])
@@ -52,12 +53,14 @@ describe('보고 쓰기', () => {
     expect((await post(noEvidence)).statusCode).toBe(400)
     expect((await post({ ...body({ chat: 'c-x' }), evidence: [] })).statusCode).toBe(400)
     expect((await post({ ...body({ chat: 'c-x' }), kind: '기능' })).statusCode).toBe(400)
+    const { type: _t, ...noType } = body({ chat: 'c-x' })
+    expect((await post(noType)).statusCode).toBe(400)
     const { importance: _i, ...noImportance } = body({ chat: 'c-x' })
     expect((await post(noImportance)).statusCode).toBe(400)
     const list = (await app.inject({ method: 'GET', url: '/api/proposals/reports' })).json()
     expect(list).toMatchObject({ on: true, waiting: 1, next: '22:00' })
     // 검수 대화가 아니면 판정 · 검수 목록을 쓰지 못한다
-    expect((await app.inject({ method: 'POST', url: '/api/proposals/screen', payload: { chat: 'c-1', items: [{ id: list.reports[0].id, verdict: '올림', reason: 'x' }] } })).statusCode).toBe(403)
+    expect((await app.inject({ method: 'POST', url: '/api/proposals/screen', payload: { chat: 'c-1', items: [{ id: list.reports[0].id, verdict: '올림', reasons: ['x'] }] } })).statusCode).toBe(403)
     expect((await app.inject({ method: 'GET', url: '/api/proposals/queue?chat=c-1' })).statusCode).toBe(403)
     // 에이전트는 사용자의 답을 적지 못한다
     expect((await app.inject({ method: 'POST', url: `/api/proposals/reports/${list.reports[0].id}/answer`, headers: { 'x-rw-agent': 'claude-code' }, payload: { answer: '받음' } })).statusCode).toBe(403)
@@ -70,10 +73,10 @@ describe('검수와 사용자의 답', () => {
     const dir = fresh()
     const ids = ['a', 'b', 'c', 'd'].map((c, i) => addReport(dir, body({ chat: c }), at(10, i)).id)
     expect(screenReports(dir, 'screen-1', [
-      { id: ids[0]!, verdict: '올림', reason: '재현됨', importance: '높음' },
-      { id: ids[1]!, verdict: '합침', reason: '같은 지적', into: '2026-12-01 09:00 노트' },
-      { id: ids[2]!, verdict: '거름', reason: '새 설정을 늘림', criterion: 4 },
-      { id: ids[3]!, verdict: '보류', reason: '재현하지 못함' },
+      { id: ids[0]!, verdict: '올림', reasons: ['재현됨'], importance: '높음' },
+      { id: ids[1]!, verdict: '합침', reasons: ['같은 지적'], into: '2026-12-01 09:00 노트' },
+      { id: ids[2]!, verdict: '거름', reasons: ['새 설정을 늘림'], criterion: 4 },
+      { id: ids[3]!, verdict: '보류', reasons: ['재현하지 못함'] },
     ], at(22))).toEqual({ saved: 4, raised: 1 })
     const by = new Map(listReports(dir).map((r) => [r.id, r]))
     expect(by.get(ids[0]!)).toMatchObject({ state: '올림', screen: { verdict: '올림', importance: '높음', chat: 'screen-1' } })
@@ -81,33 +84,47 @@ describe('검수와 사용자의 답', () => {
     expect(by.get(ids[2]!)).toMatchObject({ state: '거름', screen: { criterion: 4 } })
     expect(by.get(ids[3]!)).toMatchObject({ state: '대기', held: true })
     // 검수 대기가 아닌 보고는 다시 판정하지 않는다 (보류만 다시 본다)
-    expect(() => screenReports(dir, 'screen-2', [{ id: ids[0]!, verdict: '거름', reason: 'x', criterion: 5 }], at(23))).toThrow(/검수 대기가 아닙니다/)
-    expect(screenReports(dir, 'screen-2', [{ id: ids[3]!, verdict: '올림', reason: '재현됨' }], at(23)).raised).toBe(1)
+    expect(() => screenReports(dir, 'screen-2', [{ id: ids[0]!, verdict: '거름', reasons: ['x'], criterion: 5 }], at(23))).toThrow(/검수 대기가 아닙니다/)
+    expect(screenReports(dir, 'screen-2', [{ id: ids[3]!, verdict: '올림', reasons: ['재현됨'] }], at(23)).raised).toBe(1)
+  })
+
+  it('검수 까닭은 번호 목록으로 적히고, 처음 판의 꼴(종류 · 까닭 한 줄)도 읽는다', () => {
+    const dir = fresh()
+    const { id } = addReport(dir, body(), at(10))
+    screenReports(dir, 's', [{ id, verdict: '거름', reasons: ['재현되지 않음', '도구 기록 2개에서 수가 맞음'], criterion: 1 }], at(22))
+    expect(fs.readFileSync(path.join(dir, 'screening', '2026-12-02.md'), 'utf8')).toContain('- 까닭:\n  1. 재현되지 않음\n  2. 도구 기록 2개에서 수가 맞음')
+    expect(listReports(dir)[0]!.screen?.reasons).toEqual(['재현되지 않음', '도구 기록 2개에서 수가 맞음'])
+    const old = fresh()
+    fs.mkdirSync(path.join(old, 'reports')); fs.mkdirSync(path.join(old, 'screening'))
+    fs.writeFileSync(path.join(old, 'reports', '2026-12-02.md'), '## 2026-12-02 10:00:00 · 보고 · r-20261202-100000-aa\n- 종류: 디자인\n- 무엇: x\n- 중요도: 낮음\n- 긴급: 언젠가\n- 대화: c\n- 근거:\n  1. [그림] shots/a.png\n')
+    fs.writeFileSync(path.join(old, 'screening', '2026-12-02.md'), '## 2026-12-02 22:00:00 · 올림 · r-20261202-100000-aa · bb\n- 까닭: 재현됨\n- 검수 대화: s\n')
+    expect(listReports(old)[0]).toMatchObject({ kind: '디자인', type: '제안', evidence: [{ kind: '그림', text: 'shots/a.png' }], state: '올림', screen: { reasons: ['재현됨'] } })
   })
 
   it('하나라도 틀리면 아무것도 쓰지 않고, 올림은 한 검수에 5건까지', () => {
     const dir = fresh()
     const ids = [...'abcdefg'].map((c, i) => addReport(dir, body({ chat: c }), at(10, i)).id)
-    expect(() => screenReports(dir, 's', [{ id: ids[0]!, verdict: '올림', reason: 'x' }, { id: ids[1]!, verdict: '거름', reason: 'x' }], at(22))).toThrow(/기준 번호/)
-    expect(() => screenReports(dir, 's', [{ id: ids[0]!, verdict: '합침', reason: 'x' }], at(22))).toThrow(/합칠 곳/)
-    expect(() => screenReports(dir, 's', [{ id: 'r-20260101-000000-zz', verdict: '올림', reason: 'x' }], at(22))).toThrow(/없습니다/)
+    expect(() => screenReports(dir, 's', [{ id: ids[0]!, verdict: '올림', reasons: ['x'] }, { id: ids[1]!, verdict: '거름', reasons: ['x'] }], at(22))).toThrow(/기준 번호/)
+    expect(() => screenReports(dir, 's', [{ id: ids[0]!, verdict: '합침', reasons: ['x'] }], at(22))).toThrow(/합칠 곳/)
+    expect(() => screenReports(dir, 's', [{ id: 'r-20260101-000000-zz', verdict: '올림', reasons: ['x'] }], at(22))).toThrow(/없습니다/)
     expect(fs.existsSync(path.join(dir, 'screening'))).toBe(false)
-    expect(() => screenReports(dir, 's', ids.slice(0, 6).map((id) => ({ id, verdict: '올림' as const, reason: 'x' })), at(22))).toThrow(/5건/)
-    screenReports(dir, 's', ids.slice(0, 4).map((id) => ({ id, verdict: '올림' as const, reason: 'x' })), at(22))
-    expect(() => screenReports(dir, 's', ids.slice(4, 6).map((id) => ({ id, verdict: '올림' as const, reason: 'x' })), at(22, 5))).toThrow(/이미 4건/)
+    expect(() => screenReports(dir, 's', ids.slice(0, 6).map((id) => ({ id, verdict: '올림' as const, reasons: ['x'] })), at(22))).toThrow(/5건/)
+    screenReports(dir, 's', ids.slice(0, 4).map((id) => ({ id, verdict: '올림' as const, reasons: ['x'] })), at(22))
+    expect(() => screenReports(dir, 's', ids.slice(4, 6).map((id) => ({ id, verdict: '올림' as const, reasons: ['x'] })), at(22, 5))).toThrow(/이미 4건/)
   })
 
   it('받기: 원문 날짜 파일에 항목 하나 (남긴 이 에이전트), 그 키를 적는다', () => {
     const dir = fresh()
-    const { id } = addReport(dir, body({ kind: '디자인', target: '피드백 › 표', proposal: '열 이름을 줄인다' }), at(10))
-    screenReports(dir, 's', [{ id, verdict: '올림', reason: '재현됨', urgency: '지금' }], at(22))
+    const { id } = addReport(dir, body({ kind: '디자인', type: '제안', target: '피드백 › 표', proposal: '열 이름을 줄인다' }), at(10))
+    // 검수가 유형을 질문으로 다시 매기면 받은 피드백도 질문이다
+    screenReports(dir, 's', [{ id, verdict: '올림', reasons: ['재현됨', '사용자 의도를 먼저 물어야 한다'], urgency: '지금', type: '질문' }], at(22))
     const r = answerReport(dir, id, { answer: '받음' }, at(22, 30), 'abc1234')
     expect(r.state).toBe('받음')
     const [e] = listFeedback(dir, '2026-12-02')
-    expect(e).toMatchObject({ kind: '제안', target: '피드백 › 표', by: 'agent', report: id, version: 'abc1234' })
+    expect(e).toMatchObject({ kind: '질문', target: '피드백 › 표', by: 'agent', report: id, version: 'abc1234' })
     expect(e!.text).toContain('[에이전트 제안 · 디자인 · 중요도 중간 · 긴급 지금] 저장 실패 알림이 두 번 뜬다')
     expect(e!.text).toContain('1. [재현] 노트를 고치고 서버를 끈 뒤 저장한다')
-    expect(e!.text).toContain('검수: 올림 · 재현됨')
+    expect(e!.text).toContain('검수 (올림):\n1. 재현됨\n2. 사용자 의도를 먼저 물어야 한다')
     expect(r.key).toBe(`2026-12-02 ${e!.time} 피드백 › 표`)
     expect(fs.readFileSync(path.join(dir, '2026-12-02.md'), 'utf8')).toContain(`- 남긴 이: 에이전트 제안 ${id}`)
     // 받은 항목은 새 항목처럼 에이전트 차례 (중앙 대화의 확인 물음을 쓰지 않는다)
@@ -120,14 +137,14 @@ describe('검수와 사용자의 답', () => {
   it('검수 대화는 자기가 보낸 보고를 판정하지 않는다', () => {
     const dir = fresh()
     const { id } = addReport(dir, body({ chat: 'screen-1' }), at(10))
-    expect(() => screenReports(dir, 'screen-1', [{ id, verdict: '올림', reason: 'x' }], at(22))).toThrow(/판정하지 않습니다/)
+    expect(() => screenReports(dir, 'screen-1', [{ id, verdict: '올림', reasons: ['x'] }], at(22))).toThrow(/판정하지 않습니다/)
   })
 
   it('거절 · 되살리기 · 의견, 되살린 것은 다음 검수의 글에 남는다', () => {
     const dir = fresh()
     const a = addReport(dir, body({ chat: 'a', what: '보고 A' }), at(10)).id
     const b = addReport(dir, body({ chat: 'b', what: '보고 B' }), at(10, 1)).id
-    screenReports(dir, 's', [{ id: a, verdict: '거름', reason: '효과가 작다', criterion: 5 }, { id: b, verdict: '올림', reason: '재현됨' }], at(22))
+    screenReports(dir, 's', [{ id: a, verdict: '거름', reasons: ['효과가 작다'], criterion: 5 }, { id: b, verdict: '올림', reasons: ['재현됨'] }], at(22))
     expect(() => answerReport(dir, a, { answer: '받음' }, at(22, 10))).toThrow()
     expect(answerReport(dir, a, { answer: '되살림' }, at(22, 10))).toMatchObject({ state: '올림', restored: true })
     expect(answerReport(dir, b, { answer: '거절', note: '이미 알고 있다' }, at(22, 11))).toMatchObject({ state: '거름', rejected: true })
@@ -189,9 +206,9 @@ describe('검수를 여는 조건', () => {
   it('두 번 보류한 보고만 남으면 저절로 열지 않는다 (지금 검수는 연다)', () => {
     const dir = fresh()
     const { id } = addReport(dir, body(), at(9))
-    screenReports(dir, 's1', [{ id, verdict: '보류', reason: '재현 못 함' }], at(9, 30))
+    screenReports(dir, 's1', [{ id, verdict: '보류', reasons: ['재현 못 함'] }], at(9, 30))
     expect(screenDue({ reports: reportsOf(dir), runs: [], now: at(22) }).open).toBe(true)
-    screenReports(dir, 's2', [{ id, verdict: '보류', reason: '재현 못 함' }], at(10))
+    screenReports(dir, 's2', [{ id, verdict: '보류', reasons: ['재현 못 함'] }], at(10))
     expect(listReports(dir)[0]).toMatchObject({ holds: 2, held: true })
     expect(screenDue({ reports: reportsOf(dir), runs: [], now: at(22) }).why).toBe('empty')
     expect(screenDue({ reports: reportsOf(dir), runs: [], now: at(22), manual: true }).open).toBe(true)
@@ -232,7 +249,7 @@ describe('MCP 도구', () => {
     expect(names).toContain('feedback_report')
     expect(names).not.toContain('feedback_screen')
     expect(chat.getInstructions()).toContain('feedback_report')
-    const args = { kind: '토큰 낭비', what: '같은 파일을 세 번 읽는다', evidence: [{ kind: '도구 기록', text: 'Read 3회, 같은 경로' }], importance: '낮음', urgency: '언젠가' }
+    const args = { kind: '토큰 낭비', type: '수정', what: '같은 파일을 세 번 읽는다', evidence: [{ kind: '도구 기록', text: 'Read 3회, 같은 경로' }], importance: '낮음', urgency: '언젠가' }
     expect(textOf(await chat.callTool({ name: 'feedback_report', arguments: args }))).toMatch(/is kept.*1 more/)
     expect(listReports(dir)[0]).toMatchObject({ chat: 'chat-7', by: 'claude-code', kind: '토큰 낭비' })
     await chat.callTool({ name: 'feedback_report', arguments: args })

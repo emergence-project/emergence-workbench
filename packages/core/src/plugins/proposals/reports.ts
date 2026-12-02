@@ -9,7 +9,7 @@
  *  - report-answers/YYYY-MM-DD.md 사용자의 받기 · 거절 · 되살리기 · 의견 (앱만)
  * 값은 모두 한 줄이라(적을 때 줄바꿈을 공백으로) 글 속 줄이 새 항목 머리로 읽히지 않는다.
  */
-import { EVIDENCE_KINDS, REPORT_ANSWERS, REPORT_KINDS, REPORT_LEVELS, REPORT_URGENCIES, SCREEN_VERDICTS, type Answered, type Evidence, type Report, type ReportAnswer, type ReportBody, type ReportKind, type ReportLevel, type ReportUrgency, type ScreenItem, type Screened, type ScreenVerdict } from '../../contract/proposals.js'
+import { EVIDENCE_KINDS, REPORT_ANSWERS, REPORT_KINDS, REPORT_LEVELS, REPORT_TYPES, REPORT_URGENCIES, SCREEN_VERDICTS, type Answered, type Evidence, type Report, type ReportAnswer, type ReportBody, type ReportLevel, type ReportType, type ReportUrgency, type ScreenItem, type Screened } from '../../contract/proposals.js'
 
 export const REPORT_DIR = 'reports'
 export const SCREEN_DIR = 'screening'
@@ -33,33 +33,40 @@ export const SCREEN_CRITERIA: readonly { n: number; ko: string; en: string }[] =
 const HEAD = /^## (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) · ([^·]+?) · (r-[a-z0-9-]+)(?: · [a-z0-9]+)?$/
 const FIELD = /^- ([^:]+): (.*)$/
 const EVIDENCE_LINE = /^\s+\d+\. \[([^\]]+)\] (.*)$/
+/** 번호 목록 한 줄 (근거는 위의 [종류]가 붙고, 검수 까닭은 붙지 않는다) */
+const LIST_LINE = /^\s+\d+\. (.*)$/
 export const REPORT_ID = /^r-\d{8}-\d{6}-[a-z0-9]+$/
 
 /** 한 줄 값: 줄바꿈 · 연속 공백을 공백 하나로 */
 export const oneLine = (s: string, max = 600) => s.replace(/\s+/g, ' ').trim().slice(0, max)
 
-interface Entry { date: string; time: string; action: string; id: string; fields: Map<string, string>; evidence: Evidence[]; order: number }
+interface Entry { date: string; time: string; action: string; id: string; fields: Map<string, string>; evidence: Evidence[]; reasons: string[]; order: number }
 
 /** 파일 하나를 항목으로 (머리 줄이 이 꼴이 아닌 항목은 건너뛴다) */
 export function parseReportFile(text: string, start = 0): Entry[] {
   const out: Entry[] = []
   let cur: Entry | null = null
+  /** 지금 읽는 번호 목록의 칸 (`- 근거:` · `- 까닭:` 다음 줄들) */
+  let list: string | undefined
   for (const l of text.replace(/\r\n/g, '\n').split('\n')) {
     if (l.startsWith('## ')) {
       if (cur) out.push(cur)
       const m = HEAD.exec(l)
-      cur = m ? { date: m[1]!, time: m[2]!, action: m[3]!.trim(), id: m[4]!, fields: new Map(), evidence: [], order: start + out.length } : null
+      cur = m ? { date: m[1]!, time: m[2]!, action: m[3]!.trim(), id: m[4]!, fields: new Map(), evidence: [], reasons: [], order: start + out.length } : null
+      list = undefined
       continue
     }
     if (!cur) continue
     const e = EVIDENCE_LINE.exec(l)
-    if (e) {
+    if (e && list === '근거') {
       const kind = EVIDENCE_KINDS.find((k) => k === e[1])
       if (kind) cur.evidence.push({ kind, text: e[2]!.trim() })
       continue
     }
-    const f = FIELD.exec(l)
-    if (f) cur.fields.set(f[1]!.trim(), f[2]!.trim())
+    const n = LIST_LINE.exec(l)
+    if (n && list === '까닭') { cur.reasons.push(n[1]!.trim()); continue }
+    const f = FIELD.exec(l) ?? /^- ([^:]+):$/.exec(l)
+    if (f) { const label = f[1]!.trim(), value = (f[2] ?? '').trim(); list = value ? undefined : label; if (value) cur.fields.set(label, value) }
   }
   if (cur) out.push(cur)
   return out
@@ -72,7 +79,8 @@ const at = (e: Pick<Entry, 'date' | 'time'>) => `${e.date}T${e.time}`
 export function reportBlock(id: string, when: { date: string; time: string }, b: ReportBody): string {
   const lines = [
     `## ${when.date} ${when.time} · 보고 · ${id}`,
-    `- 종류: ${b.kind}`,
+    `- 분야: ${b.kind}`,
+    `- 유형: ${b.type}`,
     `- 무엇: ${oneLine(b.what, 300)}`,
     `- 중요도: ${b.importance}`,
     `- 긴급: ${b.urgency}`,
@@ -92,7 +100,9 @@ export function reportBlock(id: string, when: { date: string; time: string }, b:
 export function screenBlock(when: { date: string; time: string }, nonce: string, chat: string, s: ScreenItem): string {
   return [
     `## ${when.date} ${when.time} · ${s.verdict} · ${s.id} · ${nonce}`,
-    `- 까닭: ${oneLine(s.reason, 400)}`,
+    '- 까닭:',
+    ...s.reasons.map((x, i) => `  ${i + 1}. ${oneLine(x, 300)}`),
+    s.type && `- 유형: ${s.type}`,
     s.criterion && `- 기준: ${s.criterion}`,
     s.into && `- 합칠 곳: ${oneLine(s.into, 200)}`,
     s.importance && `- 중요도: ${s.importance}`,
@@ -124,7 +134,9 @@ export function replayReports(reports: Entry[], screens: Entry[], answers: Entry
   const sm = byId(screens), am = byId(answers)
   for (const r of reports) {
     if (r.action !== '보고' || out.some((x) => x.id === r.id)) continue
-    const kind = pick(REPORT_KINDS, r.fields.get('종류'))
+    // 12/2 처음 판은 「종류」였다 (분야로 바꿈): 둘 다 읽는다
+    const kind = pick(REPORT_KINDS, r.fields.get('분야') ?? r.fields.get('종류'))
+    const type: ReportType = pick(REPORT_TYPES, r.fields.get('유형')) ?? feedbackKindOf(kind ?? '버그')
     const importance = pick(REPORT_LEVELS, r.fields.get('중요도'))
     const urgency = pick(REPORT_URGENCIES, r.fields.get('긴급'))
     const what = r.fields.get('무엇')
@@ -132,7 +144,7 @@ export function replayReports(reports: Entry[], screens: Entry[], answers: Entry
     const files = r.fields.get('관련 파일')?.split(' · ').map((s) => s.trim()).filter(Boolean)
     const rep: Report = {
       id: r.id, at: at(r), chat: r.fields.get('대화') ?? '', ...(r.fields.get('보낸 이') && { by: r.fields.get('보낸 이') }),
-      kind, what, evidence: r.evidence, importance, urgency,
+      kind, type, what, evidence: r.evidence, importance, urgency,
       ...(r.fields.get('영향') && { impact: r.fields.get('영향') }), ...(r.fields.get('제안') && { proposal: r.fields.get('제안') }),
       ...(files?.length && { files }), ...(r.fields.get('부위') && { target: r.fields.get('부위') }),
       state: '대기',
@@ -146,11 +158,11 @@ export function replayReports(reports: Entry[], screens: Entry[], answers: Entry
         const verdict = pick(SCREEN_VERDICTS, ev.e.action)
         if (!verdict || rep.state === '받음') continue
         const crit = Number(ev.e.fields.get('기준'))
-        const imp = pick(REPORT_LEVELS, ev.e.fields.get('중요도')), urg = pick(REPORT_URGENCIES, ev.e.fields.get('긴급'))
+        const imp = pick(REPORT_LEVELS, ev.e.fields.get('중요도')), urg = pick(REPORT_URGENCIES, ev.e.fields.get('긴급')), typ = pick(REPORT_TYPES, ev.e.fields.get('유형'))
         rep.screen = {
-          at: at(ev.e), verdict, reason: ev.e.fields.get('까닭') ?? '', chat: ev.e.fields.get('검수 대화') ?? '',
+          at: at(ev.e), verdict, reasons: ev.e.reasons.length ? ev.e.reasons : ev.e.fields.get('까닭') ? [ev.e.fields.get('까닭')!] : [], chat: ev.e.fields.get('검수 대화') ?? '',
           ...(crit >= 1 && crit <= 5 && { criterion: crit }), ...(ev.e.fields.get('합칠 곳') && { into: ev.e.fields.get('합칠 곳') }),
-          ...(imp && { importance: imp }), ...(urg && { urgency: urg }),
+          ...(imp && { importance: imp }), ...(urg && { urgency: urg }), ...(typ && { type: typ }),
         }
         rep.state = verdict === '올림' ? '올림' : verdict === '보류' ? '대기' : '거름'
         if (verdict === '보류') { rep.held = true; rep.holds = (rep.holds ?? 0) + 1 } else delete rep.held
@@ -177,10 +189,10 @@ export const toScreen = (list: Report[]) => list.filter((r) => r.state === '대�
 /** 한 대화가 보낸 보고 수 */
 export const reportsOf = (list: Report[], chat: string) => list.filter((r) => r.chat === chat).length
 /** 지금 중요도 · 긴급 (검수가 다시 매겼으면 그 값) */
-export const levelOf = (r: Report): { importance: ReportLevel; urgency: ReportUrgency } => ({ importance: r.screen?.importance ?? r.importance, urgency: r.screen?.urgency ?? r.urgency })
+export const levelOf = (r: Report): { importance: ReportLevel; urgency: ReportUrgency; type: ReportType } => ({ importance: r.screen?.importance ?? r.importance, urgency: r.screen?.urgency ?? r.urgency, type: r.screen?.type ?? r.type })
 
-/** 받은 보고가 될 피드백 유형: 디자인은 제안(만들기 전에 사용자가 진행), 나머지는 수정 */
-export const feedbackKindOf = (k: ReportKind): '수정' | '제안' => (k === '디자인' ? '제안' : '수정')
+/** 유형이 없던 처음 판(12/2)의 보고가 받을 유형: 디자인은 제안, 나머지는 수정. 지금은 보고의 유형(검수가 다시 매겼으면 그 값)을 그대로 쓴다 */
+const feedbackKindOf = (k: string): ReportType => (k === '디자인' ? '제안' : '수정')
 
 /** 받은 보고의 피드백 글: 보고서 양식을 그대로 (문제 · 근거 · 영향 · 제안 · 관련 파일 · 검수) */
 export function reportFeedbackText(r: Report): string {
@@ -193,7 +205,7 @@ export function reportFeedbackText(r: Report): string {
     ...(r.impact ? ['', `영향: ${r.impact}`] : []),
     ...(r.proposal ? ['', `제안: ${r.proposal}`] : []),
     ...(r.files?.length ? ['', `관련 파일: ${r.files.join(' · ')}`] : []),
-    ...(r.screen ? ['', `검수: ${r.screen.verdict} · ${r.screen.reason}`] : []),
+    ...(r.screen ? ['', `검수 (${r.screen.verdict}):`, ...r.screen.reasons.map((x, i) => `${i + 1}. ${x}`)] : []),
   ].join('\n')
 }
 

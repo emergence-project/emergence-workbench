@@ -1,0 +1,10 @@
+/* 피드백 › 에이전트 제안 갈래 (12/2, plugins/proposals/Proposals.tsx). 표 · 보고서 · 대화는 feedback.css의 부품을 그대로 쓰고, 여기는 그 밖의 것만 */
+.fbp-toolbar .fbp-branch.segmented .turn-dot { margin-right: var(--sp-1); }
+.fbx-next { font-size: var(--fs-xs); white-space: nowrap; }
+.fbx-state { display: inline-flex; align-items: center; gap: var(--sp-2); flex: none; font-size: var(--fs-xs); white-space: nowrap; }
+.fbx-why { margin-top: 2px; font-size: var(--fs-xs); color: var(--text-3); white-space: normal; }
+.fbx-group td { padding: var(--sp-3) var(--sp-2) var(--sp-1); font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-2); border-bottom: 1px solid var(--line); }
+.fbx-list { margin: 0; padding-left: 1.2em; }
+.fbx-list li + li { margin-top: 2px; }
+.fbx-file { margin-left: var(--sp-2); font-size: var(--fs-xs); }
+.fbx-meta { margin-top: var(--sp-2); font-size: var(--fs-xs); }
