@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { gitDirsOf, LOOPBACK_DENIED, ownComputer, projectSlug, sandboxFor, sandboxForRun, type SandboxInput } from './agentSandbox.js'
 import { setAppHosts } from './agentLoopback.js'
 import { ACP_AGENTS } from './agentKinds.js'
+import { HOME_SECRETS, touchesSecret } from '@rw/core'
 import { sandboxReady } from './agentIsolation.js'
 import { judge, type PolicyCtx } from './agentPolicy.js'
 
@@ -37,6 +38,15 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
       expect(s.credentials?.envVars?.map((v) => (v as { name: string }).name)).toEqual(expect.arrayContaining(a.loginEnv))
     }
     expect(s.filesystem.denyRead).toEqual(expect.arrayContaining(['/h/.gemini/oauth_creds.json', '/h/.codex/auth.json']))
+    // 12/2 공개 전 보안 검토: 판정과 함께 쓰는 목록(core HOME_SECRETS) 전부. 꾸러미 · 클라우드 토큰, 셸 기록, 브라우저 프로필 · 쿠키
+    expect(s.filesystem.denyRead).toEqual(expect.arrayContaining(HOME_SECRETS.map((p) => `/h/${p}`)))
+    // 격리가 막는 홈의 파일은 판정(읽기 도구 · 격리 밖 명령)도 한 번 묻는다: 다른 에이전트의 로그인 파일까지 (Opus 검토)
+    for (const d of s.filesystem.denyRead.filter((p) => p.startsWith('/h/') && p !== '/h/.claude')) expect(touchesSecret(d), d).toBe(true)
+    expect(s.filesystem.denyRead).toEqual(expect.arrayContaining(['/h/.npmrc', '/h/.pypirc', '/h/.config/gcloud', '/h/.azure', '/h/.cargo/credentials.toml', '/h/.vault-token',
+      '/h/.config/op', '/h/.zsh_history', '/h/.bash_history', '/h/.zsh_sessions', '/h/Library/Application Support/Google/Chrome', '/h/Library/Application Support/Firefox',
+      '/h/Library/Safari', '/h/Library/Containers/com.apple.Safari', '/h/Library/Cookies', '/h/.docker/config.json', '/h/.netrc', '/h/.git-credentials', '/h/.kube']))
+    // 보통 일에 쓰는 곳은 열어 둔다: 셸 설정 · git 설정 · 꾸러미 캐시 · 홈 Library 자체
+    for (const p of ['/h/.zshrc', '/h/.gitconfig', '/h/.npm', '/h/Library', '/h/Library/pnpm', '/h/Library/Application Support', '/h/.cargo', '/h/.config']) expect(s.filesystem.denyRead).not.toContain(p)
     expect(s.failIfUnavailable).toBe(false)
     expect(sandboxFor(base({ ready: true }))!.failIfUnavailable).toBe(true)
     // 정하지 않으면 이 컴퓨터의 sandboxReady 와 같다 (boxedBash 를 쓰는 조건과 한 값)

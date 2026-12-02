@@ -393,8 +393,26 @@ const CD_INSIDE = /(?:^|[\s;&|(])(?:cd|pushd)(?:\s+--)?\s+["']?(?:[^\s;&|'"]*\/)
 const RELATIVE_TOKEN_DIR = /^(?:\.\/)?(?:\.codex|\.gemini|codex-accounts)(?:\/|$)/
 const cdIntoTokenDir = (words: string[], text: string) =>
   (CD_HOME.test(text) && words.some((w) => RELATIVE_TOKEN_DIR.test(w))) || (CD_INSIDE.test(text) && words.some((w) => /(?:^|\/)\.\.(?:\/|$)/.test(w)))
+/**
+ * 홈 아래 열쇠 · 로그인 · 셸 기록 · 브라우저 프로필이 든 곳 (홈 기준 경로). 목록 하나를 OS 격리의 읽기 거절(agentSandbox.ts)과
+ * 아래 SECRET(읽기 도구 · 격리 밖 명령이 한 번 묻는다)이 함께 쓴다. 12/2 공개 전 보안 검토: 꾸러미 · 클라우드 토큰, 셸 기록, 브라우저 쿠키를 더했다
+ */
+export const HOME_SECRETS: readonly string[] = [
+  '.ssh', '.gnupg', '.aws', '.config/gh', '.netrc', '.git-credentials', '.docker/config.json', '.kube', '.claude/.credentials.json', '.claude.json', '.claude.json.backup', 'Library/Keychains',
+  '.npmrc', '.pypirc', '.cargo/credentials', '.cargo/credentials.toml', '.config/gcloud', '.azure', '.vault-token', '.config/op',
+  '.zsh_history', '.bash_history', '.zsh_sessions', '.python_history', '.local/share/fish/fish_history',
+  'Library/Application Support/Google/Chrome', 'Library/Application Support/Google/Chrome Canary', 'Library/Application Support/BraveSoftware',
+  'Library/Application Support/Microsoft Edge', 'Library/Application Support/Arc', 'Library/Application Support/Firefox',
+  'Library/Safari', 'Library/Containers/com.apple.Safari', 'Library/Cookies',
+]
+/**
+ * HOME_SECRETS 를 어디서든 (~/ · $HOME/ · 절대 경로 · 프로젝트 안: 프로젝트의 .npmrc 도 토큰을 품을 수 있다) 낱말 경계로.
+ * 빈칸은 \ 로 적어도 같고, 맥 디스크처럼 대소문자를 가리지 않으며, 뒤에 붙은 무늬 · 확장자(.npmrc* · .zsh_history.bak)도 본다
+ */
+const HOME_SECRET = new RegExp(String.raw`(?:^|[\/\s'"\x60=])(?:${HOME_SECRETS.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, String.raw`\\? `)).join('|')})(?=$|[\/\s'"\x60;|&()<>,.*?[{])`, 'i')
+const SECRET_PATTERN = new RegExp(String.raw`(^|\/)\.(ssh|aws|gnupg|netrc|docker|kube)(\/|$)|\.config\/gh(\/|$)|Keychains|credentials|(^|\/)\.env(\.|$)|id_(rsa|ed25519|ecdsa|dsa)|${AGENT_TOKEN}`)
 /** 비밀이 든 곳 (열쇠 · 토큰 · 환경 파일): 읽기라도 한 번 묻는다 */
-const SECRET = new RegExp(String.raw`(^|\/)\.(ssh|aws|gnupg|netrc|docker|kube)(\/|$)|\.config\/gh(\/|$)|Keychains|credentials|(^|\/)\.env(\.|$)|id_(rsa|ed25519|ecdsa|dsa)|${AGENT_TOKEN}`)
+const SECRET = { test: (s: string) => SECRET_PATTERN.test(s) || HOME_SECRET.test(s) }
 /** 앱의 개인 설정 · 대화 기록 폴더, 더한 Claude · Codex 계정의 로그인 폴더 · 비밀 폴더(11/30), 키체인 꺼내기: 자동 모드에서도 읽기 전에 한 번 묻는다 (11/23) */
 const APP_SECRET = /research-workspace\/(personal\/_(settings|chats)(?=\/|$|[\s'"`;|&)])|server\.json|ai-key\.json|google[\w.-]*\.(json|yaml)|agent-hooks\/endpoint\.env|(?:claude|codex)-accounts(?=\/|$|[\s'"`;|&)])|secrets(?=\/|$|[\s'"`;|&)]))|\bsecurity\s+(find|dump|export)-/
 /** 열쇠가 든 환경 변수를 펼치는 글: echo $GITHUB_TOKEN 은 열쇠를 대화에 적는다 (11/25 검토) */
