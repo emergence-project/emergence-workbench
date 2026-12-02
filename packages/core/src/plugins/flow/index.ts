@@ -9,7 +9,7 @@ export const FLOW_MANIFEST: PluginManifest = {
   minApp: '0.1.0',
   stage: 'experiment',
   rule: 'flow',
-  installedByDefault: true,
+  installedByDefault: false,
   keeps: ['workbench/problems/'],
   reads: [{ ko: '연구 저장소의 흐름 폴더와 git 이력', en: "The research repository's flow folder and git history" }],
   writes: [{ ko: '연구 저장소의 흐름 폴더 workbench/problems/', en: "The research repository's flow folder workbench/problems/" }],

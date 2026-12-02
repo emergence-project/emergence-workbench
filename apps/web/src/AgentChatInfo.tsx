@@ -20,6 +20,7 @@ import { secondsName } from './WorkLog'
 import { otherAppName, scopeName } from './AgentProjectPick'
 import { AgentChip, effortsOf, familyName, familyOf, isClaude, useModels } from './AgentPick'
 import { paneTabIn, paneTabsFor } from './agentPaneTab'
+import { useRoom } from './CentralRoom'
 import { EFFORT_NAME, effortLabel } from './ChatComposer'
 import { costName, useChat } from './AgentChats'
 import { SpendBar } from './ConsoleSpend'
@@ -129,7 +130,9 @@ export function ChatUsage({ chat }: { chat: Chat }) {
 /** 이 대화의 오른쪽 사이드바 칸과 지금 보일 칸. 머리줄(ChatSideTabs)과 본문(WorkColumn)이 같은 값을 쓴다:
  *  기억한 칸은 모든 대화가 함께 쓰는 한 키라, 이 대화에 없거나 흐린 칸(토론 대화의 변경사항 등)이면 「이 대화」로 */
 export function usePaneTab(chat: Chat | undefined, want: PaneTab | null) {
-  const tabs = paneTabsFor({ central: chat?.rid === CENTRAL_RID, debate: !!chat?.debate })
+  // 단체방 · 토론이 꺼져 있으면(12/2 새 설치) 서버가 중앙 상태에 방을 보내지 않는다: 토론 기록 칸도 없다
+  const room = !!useRoom()
+  const tabs = paneTabsFor({ central: chat?.rid === CENTRAL_RID, debate: !!chat?.debate, room })
   return { tabs, tab: chat ? paneTabIn(want, tabs) : want }
 }
 

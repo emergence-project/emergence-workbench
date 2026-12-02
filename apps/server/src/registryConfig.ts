@@ -1,4 +1,7 @@
 /** 앱 설정의 모양 · 태그와 프로젝트 성격 값 · 이름 만들기 (registry.ts에서 나눔) */
+import fs from 'node:fs'
+import path from 'node:path'
+import { writeYaml } from './yamlFile.js'
 import type { AgentSettings, SyncSettings, Author, LatexTemplate, Person, PluginStates, UiSettings } from '@rw/core'
 import type { TexDefinitions } from './library.js'
 import type { Engine } from './latex.js'
@@ -9,7 +12,7 @@ import type { ProjectColor, ProjectKind, ProjectState } from '@rw/core/contract/
  * 연구 저장소 경로는 기기마다 다르므로 git 저장소가 아니라 여기에 둔다.
  */
 /** load()가 읽어 AppConfig로 옮기는 키. latex는 예전 서식 하나(latexTemplates로 옮김). 이 밖의 키는 저장할 때 그대로 둔다 */
-export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins', 'openServer', 'workFolder', 'removedResearches'])
+export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins', 'openServer', 'workFolder', 'removedResearches', 'firstRun'])
 
 export interface AppConfig {
   engine: Engine
@@ -38,6 +41,11 @@ export interface AppConfig {
   sync: Partial<SyncSettings>
   /** 설정 › 기능에서 설치 · 제거한 내장 플러그인 (11/27, 컴퓨터마다). 없는 id는 이름표의 기본값 */
   plugins?: PluginStates
+  /**
+   * 새 설치 표식 (12/2 공개 배포 준비): 이 컴퓨터에서 앱을 처음 켜 설정 파일을 만든 때(markFirstRun). 있으면 실험 기능(흐름 · 에이전트 제안 · 단체방 · 토론)이 처음에 꺼져 있다.
+   * 없으면 그 전부터 쓰던 설치라 적지 않은 실험을 켜진 것으로 본다(@rw/core withInstallDefaults)
+   */
+  firstRun?: string
   /** 설정 › 기기 관리 「닿으면 서버 화면으로 열기」 (1단계, 11/30, 이 컴퓨터의 역할). 없으면 끔 */
   openServer?: true
   /** 설정 › 앱 기본정보 「작업 폴더」 (12/1, 이슈 #880): 이 컴퓨터에서 앱 코드를 고치는 개발용 checkout. 앱 폴더(서버가 도는 clone)와 따로 두면 중앙 대화 · 앱 터미널이 여기서 시작한다 (workFolder.ts). 없으면 앱 폴더 */
@@ -137,4 +145,17 @@ export function withLanguage(ui: unknown, existing: boolean): unknown {
   if (!existing) return ui
   if (!ui || typeof ui !== 'object') return { language: 'ko' }
   return 'language' in ui ? ui : { ...ui, language: 'ko' }
+}
+
+export const CONFIG_HEADER = '# research-workspace 앱 설정 — 이 컴퓨터에만 해당한다.\n'
+
+/**
+ * 새 설치 표식을 적는다 (12/2 공개 배포 준비): 이 컴퓨터에 설정 파일도 에이전트 대화 폴더도 없으면(앱을 처음 켬) firstRun만 적은 설정 파일을 만든다.
+ * 하나라도 있으면 그 전부터 쓰던 설치라 아무것도 쓰지 않는다(실험 기능이 지금처럼 켜져 있다). 실사용 서버가 켤 때 한 번 부른다(server.ts, 예제 모드는 빼고). 만들었으면 true
+ */
+export function markFirstRun(configDir: string, now = new Date()): boolean {
+  if (fs.existsSync(path.join(configDir, 'config.yaml')) || fs.existsSync(path.join(configDir, 'agent-chats'))) return false
+  fs.mkdirSync(configDir, { recursive: true })
+  writeYaml(path.join(configDir, 'config.yaml'), { firstRun: now.toISOString() }, { header: CONFIG_HEADER })
+  return true
 }

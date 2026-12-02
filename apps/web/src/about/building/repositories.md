@@ -37,6 +37,7 @@ figure: RepoMapFigure
   - 공개 글과 파일에는 실제 연구 이름 · 사람 이름 · 개인 이메일 · 로컬 경로를 쓰지 않습니다. 바깥 의견은 Issues · Discussions, 코드는 fork PR로 받고, 답은 관리자 승인 뒤에 게시합니다.
   - 내려받는 앱은 `docs/release-contract.md`의 계약을 지킵니다. 저장소 폴더 · 개발 도구 · 만든 기계의 경로 · 관리자의 서버나 계정에 기대지 않고, 관리자에게 무엇이든 보내는 기능은 사용자가 켜기 전에는 꺼 둡니다(`PRIVACY.md`). 릴리스에는 깨끗한 CI 기계에서 관문(`scripts/ci/release-gate.mjs`)을 통과한 파일만 붙고, 맥 dmg는 공증된 것만 붙습니다.
   - 업데이트: 설치판은 최신 릴리스를 확인해 자기 OS · 칩의 설치 파일을 안내하고, 저장소에서 돌리는 앱은 main을 받아 빌드합니다.
+  - 공개 배포 (12/2 사용자 결정): 첫 공개는 소스와 README입니다. 맥에서는 GitHub에서 받아(`git clone`) `pnpm install` · `pnpm start`로 켜고, 늘 켜 두려면 `zsh scripts/install.sh`를 씁니다(README · `docs/mac-setup.md`). 서명 · 공증한 맥 dmg는 Apple 개발자 계정을 마련한 뒤에 냅니다. 그때까지 릴리스에는 윈도우 설치 파일만 붙습니다. 내기 전 점검(12/2)은 지금 파일의 실명 · 실제 주소 · 개인 저장소 이름을 예제로 바꾸었고, git 기록에만 남은 것은 다시 쓰지 않고 관리자가 정합니다.
 
 <!-- en -->
 - **Repositories.** Every record is a plain text file a person can read, and git keeps the history, so nothing depends on the app.
@@ -66,3 +67,4 @@ figure: RepoMapFigure
   - Public text and files never carry real research names, people's names, personal emails or local paths. Outside comments come through Issues and Discussions, code through fork PRs, and replies are posted after the maintainer approves.
   - Downloadable builds follow the contract in `docs/release-contract.md`: they do not rely on the source folder, developer tools, paths of the build machine, or the maintainer's servers or accounts, and anything that sends data to the maintainer stays off until the user turns it on (`PRIVACY.md`). Only files that passed the gate (`scripts/ci/release-gate.mjs`) on a clean CI machine are attached to a release, and only notarized Mac dmgs.
   - Updates: the installed app checks the latest release and offers the installer for its OS and chip; an app running from the repository pulls main and builds.
+  - Public release (user decision, 12/2): the first release is the source and the README. On a Mac you clone it from GitHub, run `pnpm install` and `pnpm start`, and `zsh scripts/install.sh` keeps it running (README, `docs/mac-setup.md`). A signed and notarized Mac dmg comes after an Apple Developer account is in place; until then only the Windows installer is attached to releases. The pre-release check (12/2) replaced real names, real addresses and private repository names in the current files with examples; what remains only in git history is not rewritten and is left to the maintainer.

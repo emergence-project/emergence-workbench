@@ -1,76 +1,100 @@
 # Emergence Workbench
 
-**A trustworthy workbench where researchers and AI agents work together. Build up knowledge and evidence, and turn it into new discoveries.**
+**A workbench where a researcher and AI agents work side by side. Build up knowledge and evidence, and turn it into new discoveries.**
 
 [한국어](#한국어)
 
-Emergence Workbench is a local research app for people who run several research projects at once. Notes, derivations, papers, figures, manuscripts, to-dos and logs live in one window, while every record stays a plain file in your own git repositories, where coding agents such as Claude Code and Codex can read it and pick up the work.
+Emergence Workbench is an app that runs on your own Mac. It keeps a researcher's notes, derivations, papers, figures, manuscripts, to-dos and logs in one window, and lets coding agents (Claude Code, and optionally Codex) work on the same material: you leave a question next to a paragraph, hand over a task, or open a conversation, and the agent answers, edits or reports back where you can see and approve it.
+
+Everything stays a plain file in your own git repositories (Markdown, LaTeX, YAML). The app adds a `workbench/` folder to each research repository and never keeps anything only inside itself, so your work is readable without the app and every change has a git history.
 
 ![Home](docs/images/home.png)
 
+## What you need
+
+- **A Mac** running macOS (Apple silicon or Intel). One Mac is enough: the features for using several computers together (a home server over Tailscale, device management) are optional, and you can leave them alone.
+- **A Claude account** (a Claude Pro or Max subscription, or an Anthropic Console account) for the agent conversations. The app brings the Claude Code engine it runs with, and uses the Claude Code sign-in of this Mac: if you use [Claude Code](https://claude.com/claude-code) already, there is nothing to do; otherwise install it and sign in once (`claude`, then `/login`), or add an account inside the app (Settings › Agents › Agent accounts and devices › ＋ Add account).
+- **git**: `xcode-select --install` installs it with the Xcode Command Line Tools if `git --version` does not answer.
+- **Node.js 22** (22.x exactly; the repository's `engines` field) and **pnpm**. With [Homebrew](https://brew.sh): `brew install node@22 pnpm`, then put Node 22 first on your `PATH` as Homebrew suggests (`node -v` should print v22).
+- Optional: **TeX** (MacTeX or TinyTeX with `latexmk` and `xelatex`) to compile notes and manuscripts to PDF, and **Codex** for a second agent.
+
+## Install and run
+
+```sh
+git clone https://github.com/emergence-project/emergence-workbench.git
+cd emergence-workbench
+pnpm install
+pnpm start          # builds the screen, then serves the app at http://127.0.0.1:5174
+```
+
+Open <http://127.0.0.1:5174> in your browser. `Ctrl-C` in the terminal stops the app. If port 5174 is taken, `RW_PORT=5180 pnpm start` uses another one.
+
+**Keep it running (optional).** `zsh scripts/install.sh` turns the same folder into an everyday app: a background service that starts when you log in, an app icon (Applications, Spotlight, Dock), and the app's MCP entry registered with Claude Code and Codex. It can run again any time and skips what is done. Details, updating and removing: [docs/mac-setup.md](docs/mac-setup.md).
+
+**A downloadable Mac app** is not published yet. It will come as a signed and notarized dmg once the Apple Developer account for signing is in place; until then, install from source as above. Windows has an unsigned installer: see [Windows](#windows).
+
+## The first run
+
+The app starts empty: it reads your settings from `~/.config/research-workspace/` (created on first run) and touches nothing else until you point it at a folder.
+
+1. **Getting started.** The Account page (the account button low on the left rail; Home shows a Getting started card while something is left) lists three steps: the name and email for commits, your name and affiliation, and a first project.
+2. **A first project.** "＋ Register project" on Home starts a new research repository, clones one from GitHub, or registers a folder already on this Mac. The app adds `workbench/` and leaves the rest of the repository as it is.
+3. **Agents.** Settings › Agents › Agent accounts and devices shows whether Claude is signed in on this Mac ("Not signed in" means: run `claude` in a terminal and `/login`, or use ＋ Add account). Then open a note, select a passage and leave a question, or start a conversation on the Agents screen.
+
+Nothing is sent to the maintainers unless you press **Send to maintainer** on the Feedback screen ([PRIVACY.md](PRIVACY.md)). The screen follows your browser language (English or Korean); change it in Settings › Display › Language.
+
+## Try it with sample data
+
+```sh
+pnpm install
+pnpm dev:en     # sample mode in English: screen at http://localhost:5173
+pnpm dev        # the same with the Korean sample
+```
+
+Sample mode copies a sample project and a sample library into `.sandbox/` (`.sandbox-en/` for English) and never touches your real settings or repositories.
+
 ## What it does
 
-- **Projects, topics and notes.** Each research repository keeps its own structure. The app adds a `workbench/` folder for research notes (Markdown + KaTeX or LaTeX), topics, statements, logs and to-dos, and reads the manuscript, task list and bibliography the repository already has.
-- **Shared library.** Concept notes, papers and figures that every project uses live in one separate library repository, with `[@key]` citations into a shared `references.bib`.
+- **Projects, topics and notes.** Each research repository keeps its own structure; the app reads the manuscript, task list and bibliography already there and keeps research notes (Markdown + KaTeX, or LaTeX), topics, records and logs in `workbench/`.
+- **Shared library.** Concept notes, papers and figures that every project uses live in one library repository, with `[@key]` citations into a shared `references.bib`.
 - **Read and ask.** Read a PDF or a note, select a passage, leave a comment or a question, and an agent answers next to it.
-- **Delegated work.** Hand a task to an agent, then approve or ask for changes on its report in the Work tab.
-- **Safe with agents.** Writes check the file hash they read first, so the app never overwrites a change made outside it. Everything the screen does is also a JSON API (`GET /api` lists the routes).
+- **Delegated work.** Hand a task to an agent and approve or send back its report; the decision is kept in the project log.
+- **Safe with agents.** Every write checks the hash it read first, so neither you nor an agent silently overwrites the other, and a file you did not change keeps its bytes (`pnpm safety:check` proves it on copies of your repositories). Agents come in through an MCP entry point that uses the same API as the screen ([docs/agent-mcp.md](docs/agent-mcp.md)).
 - **LaTeX.** Compile notes and manuscripts with shared templates (article, PRL, PRB, beamer), with SyncTeX jumps between source and PDF.
 
 ![A research note next to the statement it works on](docs/images/research-note.png)
 
-## Why another research app
-
-- **Your files stay the source of truth.** Notes are Markdown or LaTeX, records are YAML and plain text, and all of it sits in your own git repositories. The app adds a `workbench/` folder and an index it can rebuild; nothing lives only inside the app.
-- **Agents come in through a safe door.** Claude Code and Codex read projects, notes and tasks through an MCP entry point ([docs/agent-mcp.md](docs/agent-mcp.md)) that uses the same API as the screen. Edits send the hash they read, so neither you nor an agent silently overwrites the other.
-- **Manuscripts are never rewritten behind your back.** Saving a file you did not change leaves its bytes alone, and `pnpm safety:check` runs the real API against copies of your repositories to prove it.
-- **You stay the one who decides.** Agents report; you approve or ask for changes in the Work tab, and the decision is kept in the project log.
-
-## Try it with sample data
-
-You need Node 22 and pnpm. TeX Live (latexmk, xelatex, synctex) is only needed for compiling.
-
-```sh
-pnpm install
-pnpm dev:en     # sample mode in English: server :8130, screen http://localhost:5173
-pnpm dev        # the same with the Korean sample
-```
-
-Sample mode (`RW_SANDBOX=1`) copies a sample research project and a sample library into `.sandbox/` (`.sandbox-en/` for the English sample) and never touches your real config or repositories.
-
 ## Windows
 
-Download [`EmergenceWorkbench_x64-setup.exe`](https://github.com/emergence-project/emergence-workbench/releases/latest/download/EmergenceWorkbench_x64-setup.exe) from the [latest release](https://github.com/emergence-project/emergence-workbench/releases/latest) (the two Source code files are not needed). It carries everything it needs; steps and the "Windows protected your PC" prompt are in [docs/install-windows.md](docs/install-windows.md).
+Download [`EmergenceWorkbench_x64-setup.exe`](https://github.com/emergence-project/emergence-workbench/releases/latest/download/EmergenceWorkbench_x64-setup.exe) from the [latest release](https://github.com/emergence-project/emergence-workbench/releases/latest) (the two Source code files are not needed). It carries everything it needs; the steps and the "Windows protected your PC" prompt are in [docs/install-windows.md](docs/install-windows.md).
 
-## Use it for real (macOS)
+## Documentation
 
-```sh
-zsh scripts/install.sh  # once: app icon (Applications, Spotlight, Desktop, Dock), background service, Claude Code / Codex registration
-pnpm service:restart    # rebuild and restart after an update (in the app folder the service runs from)
-```
+| Document | What it covers |
+| --- | --- |
+| [docs/mac-setup.md](docs/mac-setup.md) | Running it every day on a Mac: service, app icon, updates, app folder and work folder |
+| [docs/agent-mcp.md](docs/agent-mcp.md) | The MCP entry point Claude Code and Codex use, and its tools |
+| [docs/repo-format.md](docs/repo-format.md) | The files the app reads and writes in research and library repositories |
+| [docs/release-contract.md](docs/release-contract.md) | What every downloadable build must satisfy |
+| [docs/design-system.md](docs/design-system.md) | Screen reference for contributors |
+| [PRIVACY.md](PRIVACY.md) · [SECURITY.md](SECURITY.md) | What leaves your computer and when · reporting vulnerabilities |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Questions in Discussions, bugs and requests in Issues, code through a fork |
 
-The installer installs Node 22 and pnpm with Homebrew when they are missing, and can be run again any time: it skips what is done and fixes paths if you moved the app folder. If you edit the app's code on that Mac, you can run the app from a separate clone that nobody edits and keep your checkout as the work folder (Settings › About this app; steps in the setup guide). Setup details (service, app icon, Dock, development) are in [docs/mac-setup.md](docs/mac-setup.md). The MCP entry point Claude Code and Codex use is described in [docs/agent-mcp.md](docs/agent-mcp.md). The app settings live in `~/.config/research-workspace/config.yaml`. Your private records (app feedback, settings backup, workbench folders that no research repository tracks) go to a personal private repository, set on the Account page (the account button in the rail) (saved as `personalRepo:` in that file; the app refuses public repositories, `apps/server/src/personalRepo.ts`). The same screen lists what is left to get started: GitHub sign-in, the git name and email on commits, your name and affiliation, a first project, and the one-line agent command. Without it, feedback stays on this computer and nothing is uploaded.
-
-The interface is in English and Korean. It follows your browser language at first; change it in Settings › Display › Language.
+The app also explains itself: the About screen (the ⓘ button on the rail) describes every screen, the decisions behind it and the files that implement it.
 
 ## Repository layout
 
 | Folder | What it holds |
 | --- | --- |
-| `apps/server` | Local server: projects, notes, library, compile, file watching, JSON API |
-| `apps/web` | The screen (React, CodeMirror, pdf.js) |
-| `packages/core` | Pure functions shared by both |
-| `fixtures/` | Sample data for `pnpm dev` and tests |
+| `apps/server` | Local server: projects, notes, library, compile, file watching, JSON API, agent conversations |
+| `apps/web` | The screen (React, CodeMirror, pdf.js) and the About pages |
+| `packages/core` | Pure functions and API contracts shared by both |
+| `desktop/` | The desktop window (Tauri) |
+| `fixtures/` | Invented sample data for `pnpm dev` and tests |
 | `templates/` | Starting templates for a shared library and LaTeX formats |
-| `docs/` | Design system and working rules for agents; `docs/ports/` guides for building a feature (feedback, agent chat, PDF comments) in another app |
+| `docs/` | Formats, setup, design system and working rules; `docs/ports/` guides for building a feature in another app |
 
-Agents working on this repository start from [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md). The screen reference is [docs/design-system.md](docs/design-system.md).
-
-Questions go to Discussions, bugs and requests to Issues, and code changes to a pull request from a fork: see [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Privacy and security
-
-The app runs on your computer, collects no usage data, and sends nothing to its maintainers unless you click **Send to maintainer** on the feedback screen. What leaves your computer, and when, is listed in [PRIVACY.md](PRIVACY.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+Agents working on this repository start from [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md).
 
 ## License
 
@@ -80,26 +104,64 @@ The app runs on your computer, collects no usage data, and sends nothing to its 
 
 ## 한국어
 
-**연구자와 AI 에이전트가 함께 일하는 신뢰할 수 있는 작업대. 지식과 근거를 쌓아 새로운 발견으로.**
+**연구자와 AI 에이전트가 함께 일하는 작업대. 지식과 근거를 쌓아 새로운 발견으로.**
 
-Emergence Workbench(연구 작업대)는 여러 연구를 함께 진행하는 연구자를 위한 로컬 앱입니다. 노트·유도·논문·그림·원고·할 일·일지를 한 창에서 다루고, 모든 기록은 내 git 저장소에 평범한 파일로 남아 Claude Code·Codex 같은 코딩 에이전트가 읽고 이어받습니다.
+Emergence Workbench(연구 작업대)는 내 맥에서 도는 앱입니다. 연구자의 노트 · 유도 · 논문 · 그림 · 원고 · 할 일 · 일지를 한 창에서 다루고, 코딩 에이전트(Claude Code, 원하면 Codex)가 같은 자료로 함께 일합니다. 문단 옆에 질문을 남기거나, 일을 맡기거나, 대화를 열면 에이전트가 답하고 고치고 보고하며, 나는 그것을 보고 승인합니다.
 
-- **프로젝트 › 주제 › 노트.** 연구 저장소의 구조는 그대로 두고 `workbench/` 폴더만 더합니다. 원고·작업 목록·참고문헌은 저장소에 있는 것을 그대로 읽습니다.
-- **공유 라이브러리.** 개념노트·논문·그림은 모든 프로젝트가 함께 쓰는 별도 저장소에 둡니다.
+모든 것은 내 git 저장소의 평범한 파일(Markdown · LaTeX · YAML)로 남습니다. 앱은 연구 저장소마다 `workbench/` 폴더만 더하고 앱 안에만 두는 것이 없어서, 앱 없이도 읽히고 모든 변경에 git 이력이 남습니다.
+
+### 필요한 것
+
+- **맥** (macOS, 애플 실리콘 · 인텔). 맥 한 대면 됩니다. 여러 컴퓨터를 함께 쓰는 기능(Tailscale로 잇는 집 서버, 기기 관리)은 선택이고 건드리지 않아도 됩니다.
+- **Claude 계정** (Claude Pro · Max 구독 또는 Anthropic Console 계정): 에이전트 대화에 씁니다. 앱은 돌릴 Claude Code 엔진을 함께 받고, 이 맥의 Claude Code 로그인을 씁니다. [Claude Code](https://claude.com/claude-code)를 이미 쓰고 있으면 할 일이 없고, 아니면 깔고 한 번 로그인하거나(`claude` 실행 뒤 `/login`), 앱 안에서 계정을 더합니다(설정 › 에이전트 › 에이전트 계정과 기기관리 › ＋ 계정 추가).
+- **git**: `git --version`이 답하지 않으면 `xcode-select --install`(Xcode 명령줄 도구)로 깝니다.
+- **Node.js 22**(22.x만, 저장소의 `engines`)와 **pnpm**. [Homebrew](https://brew.sh)가 있으면 `brew install node@22 pnpm` 뒤 Homebrew가 알려 주는 대로 Node 22를 `PATH` 앞에 둡니다(`node -v`가 v22).
+- 선택: PDF 컴파일용 **TeX**(MacTeX 또는 TinyTeX, `latexmk` · `xelatex`), 두 번째 에이전트 **Codex**.
+
+### 설치와 실행
+
+```sh
+git clone https://github.com/emergence-project/emergence-workbench.git
+cd emergence-workbench
+pnpm install
+pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을 켭니다
+```
+
+브라우저에서 <http://127.0.0.1:5174> 를 엽니다. 터미널에서 `Ctrl-C`로 끕니다. 5174 포트를 이미 쓰고 있으면 `RW_PORT=5180 pnpm start`처럼 다른 포트로 켭니다.
+
+**늘 켜 두기(선택):** `zsh scripts/install.sh`를 한 번 실행하면 같은 폴더가 늘 쓰는 앱이 됩니다. 로그인하면 켜지는 백그라운드 서비스, 앱 아이콘(응용 프로그램 · Spotlight · Dock), Claude Code · Codex에 앱의 MCP 입구 등록까지 합니다. 다시 실행해도 되고 된 것은 건너뜁니다. 자세한 것과 업데이트 · 지우기는 [docs/mac-setup.ko.md](docs/mac-setup.ko.md).
+
+**내려받는 맥 앱**은 아직 내지 않습니다. 서명에 쓸 Apple 개발자 계정을 마련한 뒤 서명 · 공증한 dmg로 냅니다. 그때까지는 위처럼 소스에서 설치합니다. 윈도우는 서명하지 않은 설치 파일이 있습니다(아래).
+
+### 처음 켜면
+
+앱은 빈 상태로 시작합니다. 설정은 `~/.config/research-workspace/`(처음 켤 때 생김)에서 읽고, 내가 폴더를 알려 주기 전에는 다른 곳을 건드리지 않습니다.
+
+1. **시작 준비.** 계정 화면(왼쪽 레일 아래 계정 단추. 남은 것이 있으면 홈에도 시작 준비 카드)에 세 단계가 있습니다: 커밋에 적힐 이름 · 이메일, 내 이름 · 소속, 첫 프로젝트.
+2. **첫 프로젝트.** 홈의 「＋ 프로젝트 등록」에서 새 연구 저장소를 만들거나, GitHub에서 받거나, 이 맥에 있는 폴더를 등록합니다. 앱은 `workbench/`만 더하고 나머지는 그대로 둡니다.
+3. **에이전트.** 설정 › 에이전트 › 에이전트 계정과 기기관리에서 이 맥의 Claude 로그인을 확인합니다(「로그인하지 않았습니다」면 터미널에서 `claude`를 열고 `/login`, 또는 ＋ 계정 추가). 그다음 노트를 열어 글을 골라 질문을 남기거나, 에이전트 화면에서 대화를 시작합니다.
+
+피드백 화면의 「관리자에게 보내기」를 누르기 전에는 관리자에게 아무것도 가지 않습니다([PRIVACY.md](PRIVACY.md#한국어)). 화면은 브라우저 언어(한국어 · 영어)를 따르고, 설정 › 화면 › 언어에서 바꿉니다.
+
+### 예제로 써 보기
+
+`pnpm install` 뒤 `pnpm dev`(영어 예제는 `pnpm dev:en`)를 실행하고 http://localhost:5173 을 엽니다. 예제 연구와 예제 라이브러리를 `.sandbox/`에 복사해 쓰므로 실제 설정과 저장소는 건드리지 않습니다.
+
+### 하는 일
+
+- **프로젝트 › 주제 › 노트.** 연구 저장소의 구조는 그대로 두고, 원고 · 작업 목록 · 참고문헌은 있는 것을 읽으며, 연구노트(Markdown + KaTeX 또는 LaTeX) · 주제 · 기록 · 일지는 `workbench/`에 둡니다.
+- **공유 라이브러리.** 개념노트 · 논문 · 그림은 모든 프로젝트가 함께 쓰는 라이브러리 저장소 하나에 둡니다.
 - **읽으며 묻기.** PDF나 노트에서 글을 골라 코멘트나 질문을 남기면 에이전트가 그 옆에 답합니다.
-- **맡긴 일.** 에이전트에게 일을 맡기고, 작업 탭에서 보고서를 승인하거나 수정 요청합니다.
-- **에이전트와 안전하게.** 읽을 때 받은 hash를 확인하고 쓰므로 바깥에서 고친 내용을 덮어쓰지 않습니다. 화면이 하는 일은 모두 JSON API로도 할 수 있습니다(`GET /api`).
+- **맡긴 일.** 에이전트에게 일을 맡기고 보고서를 승인하거나 돌려보냅니다. 결정은 프로젝트 일지에 남습니다.
+- **에이전트와 안전하게.** 읽을 때 받은 hash를 확인하고 쓰므로 나도 에이전트도 서로의 고침을 모르게 덮어쓰지 않고, 고치지 않은 파일은 바이트가 그대로입니다(`pnpm safety:check`). 에이전트는 화면과 같은 API를 쓰는 MCP 입구([docs/agent-mcp.ko.md](docs/agent-mcp.ko.md))로 들어옵니다.
+- **LaTeX.** 공용 서식(article · PRL · PRB · beamer)으로 노트와 원고를 컴파일하고 SyncTeX로 원문과 PDF를 오갑니다.
 
-**다른 점:** 모든 기록은 내 git 저장소의 평범한 파일(Markdown·LaTeX·YAML)이고, 에이전트는 화면과 같은 API를 쓰는 MCP 입구([docs/agent-mcp.ko.md](docs/agent-mcp.ko.md))로 들어와 hash를 확인하고 씁니다. 고치지 않은 원고는 저장해도 바이트가 그대로이고(`pnpm safety:check`로 확인), 에이전트의 보고는 내가 작업 탭에서 승인합니다.
+### 윈도우
 
-**예제로 써 보기:** `pnpm install` 뒤 `pnpm dev`(영어 예제는 `pnpm dev:en`)를 실행하고 http://localhost:5173 을 엽니다. 예제 연구와 예제 라이브러리를 `.sandbox/`에 복사해 쓰므로 실제 설정과 저장소는 건드리지 않습니다.
+[최신 릴리스](https://github.com/emergence-project/emergence-workbench/releases/latest)의 [`EmergenceWorkbench_x64-setup.exe`](https://github.com/emergence-project/emergence-workbench/releases/latest/download/EmergenceWorkbench_x64-setup.exe)를 받아 설치합니다(Source code 두 개는 받지 않아도 됩니다). 필요한 것을 모두 품고 있습니다. 순서와 "PC 보호" 창은 [docs/install-windows.ko.md](docs/install-windows.ko.md)에 있습니다.
 
-**윈도우:** [최신 릴리스](https://github.com/emergence-project/emergence-workbench/releases/latest)의 [`EmergenceWorkbench_x64-setup.exe`](https://github.com/emergence-project/emergence-workbench/releases/latest/download/EmergenceWorkbench_x64-setup.exe)를 받아 설치합니다(Source code 두 개는 받지 않아도 됩니다). 필요한 것을 모두 품고 있습니다. 순서와 "PC 보호" 창은 [docs/install-windows.ko.md](docs/install-windows.ko.md)에 있습니다.
+### 문서
 
-**맥에서 실사용:** 앱 폴더에서 `zsh scripts/install.sh`를 한 번 실행하면 앱 아이콘(응용 프로그램 · Spotlight · 바탕화면 · Dock), 백그라운드 서비스(http://127.0.0.1:5174), Claude Code · Codex 등록까지 마칩니다. 다시 실행해도 되고(된 것은 건너뜀), 손으로 고친 뒤에는 앱 폴더에서 `pnpm service:restart`를 실행합니다. 앱 코드를 고치는 맥에서는 실사용 앱을 아무도 고치지 않는 별도 clone(앱 폴더)에서 돌리고 고치는 폴더를 작업 폴더로 둘 수 있습니다(설정 › 앱 기본정보, 차례는 설정 문서). 자세한 설정은 [docs/mac-setup.ko.md](docs/mac-setup.ko.md)에 있습니다. 설정은 `~/.config/research-workspace/config.yaml`에 있습니다. 피드백·설정 백업 같은 개인 기록은 계정 화면(레일의 계정 단추)에서 정한(그 파일의 `personalRepo:`) 비공개 개인 저장소에 올라갑니다. 같은 화면이 시작 준비(GitHub 로그인, 커밋 이름·이메일, 내 이름·소속, 첫 프로젝트, 에이전트 연결 명령)에서 남은 것을 보여 줍니다. 정하지 않으면 이 컴퓨터에만 남고 아무것도 올리지 않습니다.
-
-화면은 영어와 한국어를 지원합니다. 브라우저 언어를 따르고, 설정 › 화면 › 언어에서 바꿀 수 있습니다.
-
-개인정보: 앱은 내 컴퓨터에서 돌고 사용 기록을 모으지 않습니다. 밖으로 나가는 것은 [PRIVACY.md](PRIVACY.md#한국어)에, 취약점 알리기는 [SECURITY.md](SECURITY.md#한국어)에 있습니다.
+[맥에서 늘 쓰기](docs/mac-setup.ko.md) · [에이전트 MCP 입구](docs/agent-mcp.ko.md) · [파일 형식](docs/repo-format.md) · [내려받는 앱의 계약](docs/release-contract.md#한국어) · [화면 기준](docs/design-system.md) · [개인정보](PRIVACY.md#한국어) · [보안](SECURITY.md#한국어) · [기여](CONTRIBUTING.md#한국어). 앱의 소개 화면(레일의 ⓘ 단추)이 화면마다 무엇을 하고 왜 그렇게 정했고 어느 파일로 되어 있는지를 적습니다.
 
 라이선스: [MIT](LICENSE).

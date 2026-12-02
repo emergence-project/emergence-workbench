@@ -23,9 +23,9 @@ function run({ active }) {
     encoding: 'utf8',
     env: {
       ...process.env,
-      TAILSCALE_BIN: exe(root, 'tailscale', 'printf "100.100.41.27\\n"'),
+      TAILSCALE_BIN: exe(root, 'tailscale', 'printf "100.101.102.103\\n"'),
       IFCONFIG_BIN: exe(root, 'ifconfig', active
-        ? 'printf "utun5: flags=8051<UP,RUNNING>\\n\\tinet 100.100.41.27 netmask 0xffffffff\\n"'
+        ? 'printf "utun5: flags=8051<UP,RUNNING>\\n\\tinet 100.101.102.103 netmask 0xffffffff\\n"'
         : 'printf "en0: flags=8863<UP,RUNNING>\\n\\tinet 192.0.2.10 netmask 0xffffff00\\n"'),
       CODE_SERVER_BIN: exe(root, 'code-server', `printf "%s\\n" "$@" > "${log}"`),
       IPAD_CODE_SERVER_PORT: '18080',
@@ -53,6 +53,6 @@ describe('ipad-code-server', { skip: noZsh }, () => {
     const { result, log } = run({ active: true })
     assert.equal(result.status, 0)
     assert.deepEqual(fs.readFileSync(log, 'utf8').split('\n'),
-      ['--bind-addr', '100.100.41.27:18080', '--auth', 'password', '/tmp/workspace', ''])
+      ['--bind-addr', '100.101.102.103:18080', '--auth', 'password', '/tmp/workspace', ''])
   })
 })

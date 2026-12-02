@@ -126,6 +126,27 @@ export function changePlugin(list: readonly PluginManifest[], states: PluginStat
   return { ok: true, states: next, changed }
 }
 
+/**
+ * 단체방 · 토론 (실험, 중앙 대화): 아직 플러그인으로 떼지 않았다(12/5 토론 점검 뒤 계획). 켜짐 상태는 플러그인과 같은 config.yaml `plugins:`에
+ * 이 id로 적는다: 뗀 뒤에도 그 상태가 그대로 이어진다. 설정 › 기능에는 아직 줄이 없고, 적은 것이 없으면 꺼짐이다(새 설치 표식이 없는 옛 설치는 아래로 켜짐)
+ */
+export const GROUP_ROOM = 'group-room'
+export const groupRoomOn = (states: PluginStates): boolean => states[GROUP_ROOM]?.installed ?? false
+
+/**
+ * 새 설치에서 처음에 꺼 두는 실험 (2026-12-02 공개 배포 준비 Q3): 흐름 · 에이전트 제안 플러그인과 단체방 · 토론.
+ * 그 전에 만든 설정(새 설치 표식 firstRun이 없는 config.yaml)은 이것들이 기본으로 켜져 있던 때의 것이라, 적지 않은 것을 켜진 것으로 본다.
+ * 적은 것(설정 › 기능에서 켜고 끈 것)은 그대로 따른다. 파일에는 쓰지 않는다: 옛 설치의 설정 파일을 바꾸지 않는다
+ */
+export const ON_BEFORE_NEW_INSTALL = ['flow', 'proposals', GROUP_ROOM] as const
+/** 옛 설치에서 켜진 것으로 본 줄의 때 (설정 › 기능에는 보이지 않는다: 그 화면은 적은 것의 때만 보인다) */
+export const OLD_INSTALL_AT = '2026-12-02T00:00:00.000Z'
+export function withInstallDefaults(saved: PluginStates, newInstall: boolean): PluginStates {
+  if (newInstall) return saved
+  const old = Object.fromEntries(ON_BEFORE_NEW_INSTALL.filter((id) => !saved[id]).map((id) => [id, { installed: true, at: OLD_INSTALL_AT }]))
+  return { ...old, ...saved }
+}
+
 /** 지금 설치된 플러그인 가운데 id를 필요로 하는 것 */
 export function requiredBy(list: readonly PluginManifest[], states: PluginStates, id: string): string[] {
   return list.filter((m) => m.id !== id && (m.requires ?? []).includes(id) && pluginInstalled(m, states)).map((m) => m.id)

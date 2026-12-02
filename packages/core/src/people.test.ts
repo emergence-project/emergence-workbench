@@ -44,7 +44,7 @@ describe('네트워킹의 사람', () => {
       'Example, Ada E. and Sample, Bea and Tester, Theo',
       'Sample, Bea and Example, Ada E.',
       'Bea Sample and Tester, T. and others',
-      'Zou, Yijian and {Sample}, Bea',
+      'Quill, Rowan and {Sample}, Bea',
       'Example, Ada E.',
     ]
     const s = suggestPeople(authors, [{ name: 'Ada E. Example' }])

@@ -134,7 +134,7 @@ export function claudeAccount(env: NodeJS.ProcessEnv = process.env, home = os.ho
 /** appChat = 앱 고치기 대화 안에서 열 때 그 대화 id (app_submit · app_merge · app_checks · feedback_answer를 더한다) */
 /** central = 중앙 대화 안에서 열 때 (chat_list · chat_open · chat_send · chat_close를 더한다, 11/16) */
 /** chat = 중앙이 아닌 앱 안 대화의 id (central_help를 더한다, 11/19) */
-export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: Fetch; appChat?: string; central?: boolean; chat?: string; outside?: boolean; screen?: boolean; account?: string; plugins?: readonly ServerPlugin[] } = {}): McpServer {
+export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: Fetch; appChat?: string; central?: boolean; chat?: string; outside?: boolean; screen?: boolean; account?: string; plugins?: readonly ServerPlugin[]; groupRoom?: boolean } = {}): McpServer {
   // 설치된 플러그인만 도구와 안내를 낸다. 앱 서버 안의 대화는 이 컴퓨터의 설정을, 따로 뜬 입구(pnpm mcp)는 서버에 물은 것을 쓴다
   const plugins = opts.plugins ?? installedPlugins()
   const target = opts.baseUrl ? { url: opts.baseUrl, key: opts.key } : serverTarget()
@@ -486,7 +486,7 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     annotations: w,
   }, async ({ id, ...a }) => write({ kind: 'concept', id }, a))
 
-  registerChatTools(server, { opts, post: (url, payload) => post(base, f, url, payload), get: (url) => get(base, f, url), call, ro })
+  registerChatTools(server, { opts: { ...opts, plugins }, post: (url, payload) => post(base, f, url, payload), get: (url) => get(base, f, url), call, ro })
 
   return server
 }

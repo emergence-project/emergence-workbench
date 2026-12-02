@@ -10,7 +10,7 @@ import crypto from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { z } from 'zod'
-import { normalizePluginStates, pluginInstalled, type PluginManifest, type PluginStates } from '@rw/core'
+import { groupRoomOn, normalizePluginStates, pluginInstalled, withInstallDefaults, type PluginManifest, type PluginStates } from '@rw/core'
 import type { RouteContext } from '../routes/context.js'
 import type { Workbench } from '../workbench.js'
 import type { Text } from '../mcp.js'
@@ -79,11 +79,14 @@ export const SERVER_PLUGINS: readonly ServerPlugin[] = [flowPlugin, proposalsPlu
 let list: readonly ServerPlugin[] = SERVER_PLUGINS
 let states: PluginStates = statesFromEnv()
 /**
- * 서버 없이 도는 pnpm agent:status · agent:check의 설치 상태. 스크립트가 이 컴퓨터 config.yaml의 `plugins:`를 RW_PLUGINS(JSON)로 넘긴다
- * (tsImport가 모듈을 따로 불러와 setPluginStates가 닿지 않는다). 없으면 이름표의 기본값. 서버는 켤 때 setPluginStates로 덮는다
+ * 서버 없이 도는 pnpm agent:status · agent:check의 설치 상태. 스크립트가 이 컴퓨터 설정(Registry.plugins)을 RW_PLUGINS(JSON)로 넘긴다
+ * (tsImport가 모듈을 따로 불러와 setPluginStates가 닿지 않는다). 서버는 켤 때 setPluginStates로 덮는다.
+ * 설정을 모르면(설정 폴더가 없는 클라우드 등) 새 설치 표식이 없는 옛 설치처럼 본다 (12/2): 그 전에 켜져 있던 실험이 그대로 켜져 있다
  */
 function statesFromEnv(): PluginStates {
-  try { return normalizePluginStates(JSON.parse(process.env.RW_PLUGINS ?? '{}')) } catch { return {} }
+  const raw = process.env.RW_PLUGINS
+  if (raw === undefined) return withInstallDefaults({}, false)
+  try { return normalizePluginStates(JSON.parse(raw)) } catch { return {} }
 }
 /** app.ts가 켤 때와 설정 › 기능에서 바꿀 때 부른다 */
 export function setPluginStates(next: PluginStates, plugins: readonly ServerPlugin[] = SERVER_PLUGINS): void { states = next; list = plugins }
@@ -95,6 +98,8 @@ export function isPluginOn(plugins: readonly ServerPlugin[], s: PluginStates, id
 }
 /** 지금 설치된 플러그인 (화면 · 현황 · 도구에 보이는 것) */
 export const installedPlugins = (): readonly ServerPlugin[] => list.filter((p) => pluginInstalled(p.manifest, states))
+/** 단체방 · 토론(아직 플러그인이 아님, group-room)이 이 컴퓨터에서 켜져 있는가: 중앙의 방 도구 · 안내를 낼지 (12/2) */
+export const groupRoomNow = (): boolean => groupRoomOn(states)
 /** 모든 플러그인 (파일 보호 검사처럼 제거해도 도는 것) */
 export const allPlugins = (): readonly ServerPlugin[] => list
 

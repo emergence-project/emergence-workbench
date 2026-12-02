@@ -5,7 +5,7 @@
 //
 // Settings (Worker › Settings › Variables and Secrets):
 //   GITHUB_TOKEN  secret: fine-grained token, one repository, Contents: Read and write
-//   REPO          owner/name of the private repository, e.g. someone/research-workspace-backup
+//   REPO          owner/name of the private repository, e.g. someone/my-private-records
 //   BRANCH        optional, default main
 //   DIR           optional, default feedback
 //   INVITE_CODE   optional: when set, apps must send the same code (header x-feedback-code)

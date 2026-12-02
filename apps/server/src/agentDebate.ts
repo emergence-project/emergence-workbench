@@ -110,6 +110,7 @@ export class DebateChats extends RoomChats {
 
   /** 토론 열기: agents가 없으면 방장 말고 방 사람 모두. 둘 이상이어야 서로 비판한다 */
   openDebate(q: string, by: 'user' | 'host', agents?: AgentKind[], attach?: ChatMessageBody['attach']): Chat {
+    if (!this.groupRoom()) throw new WorkbenchError(404, t('단체방 · 토론이 꺼져 있습니다', 'Group room and debate are off'))
     const who = [...new Set(agents?.length ? agents : this.saved.members.filter((m) => m.agent !== this.saved.host).map((m) => m.agent))]
     if (who.length < 2) throw new WorkbenchError(400, t('토론에는 참가자가 둘 이상 필요합니다. @Codex @Gemini처럼 부르거나 방에 초대하세요', 'A debate needs at least two participants. Call them like @Codex @Gemini or invite them to the room'))
     if (who.length > LABELS.length) throw new WorkbenchError(400, t(`토론에는 ${LABELS.length}명까지 둡니다`, `A debate holds at most ${LABELS.length}`))
@@ -145,7 +146,8 @@ export class DebateChats extends RoomChats {
   override send(id: string, m: ChatMessageBody, prompt?: string): Chat {
     const c = this.must(id)
     if (isDebate(c)) return this.more(c, m)
-    if (c.rid === CENTRAL_RID && prompt === undefined && OPEN.test(m.text)) {
+    // 단체방 · 토론이 꺼져 있으면(12/2 새 설치) /토론은 보통 말로 중앙에게 간다
+    if (c.rid === CENTRAL_RID && prompt === undefined && this.groupRoom() && OPEN.test(m.text)) {
       const q = m.text.replace(OPEN, '').replace(/(^|\s)@\S+/g, ' ').replace(/[ \t]+/g, ' ').trim()
       if (!q) throw new WorkbenchError(400, t('/토론 뒤에 물음을 적어 주세요', 'Write the question after /토론'))
       const agents = mentionsOf(m.text).filter((a): a is AgentKind => a !== 'all')
