@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type KeyboardEvent, type Ref, type TextareaHTMLAttributes } from 'react'
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type Ref, type TextareaHTMLAttributes } from 'react'
 import { bulletsToMarkdown, markdownToBullets } from '@rw/core'
 import { onListKey } from './listInput'
 import { SendArea } from './SendArea'
@@ -25,14 +25,31 @@ export function useListText(value: string, setValue: (v: string) => void) {
 
 type AreaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'> & { ref?: Ref<HTMLTextAreaElement> }
 
+/** 입력란 높이를 글에 맞춘다 (CSS의 min-height · max-height 안에서). 상자 크기 계산(border-box · content-box) 둘 다 */
+function fitHeight(el: HTMLTextAreaElement): void {
+  const cs = getComputedStyle(el)
+  const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)
+  const border = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
+  el.style.height = 'auto'
+  el.style.height = `${cs.boxSizing === 'border-box' ? el.scrollHeight + border : el.scrollHeight - pad}px`
+}
+
 /**
  * 목록 쓰기를 하는 여러 줄 입력란. value · onText는 마크다운. onKeyDown(Esc 닫기 등)이 먼저 받고, 막지 않았으면 목록 쓰기.
- * onSend를 주면 ⌘↵로 보내는 SendArea로 그린다
+ * onSend를 주면 ⌘↵로 보내는 SendArea로 그린다.
+ * grow: 높이를 글에 맞춘다 (12/2 피드백 「편집할 때 itemize/enumerate가 깨진다」: 저장된 글을 고치기로 열면 세 줄 상자에 갇혀 번호 · 글머리 목록이 보이지 않았다)
  */
-export function ListArea({ value, onText, onKeyDown, onSend, ...rest }: AreaProps & { value: string; onText(v: string): void; onSend?(): void }) {
+export function ListArea({ value, onText, onKeyDown, onSend, grow, ref, ...rest }: AreaProps & { value: string; onText(v: string): void; onSend?(): void; grow?: boolean }) {
   const list = useListText(value, onText)
+  const own = useRef<HTMLTextAreaElement | null>(null)
+  useLayoutEffect(() => { if (grow && own.current) fitHeight(own.current) }, [grow, list.value])
+  const setRef = (el: HTMLTextAreaElement | null) => {
+    own.current = el
+    if (typeof ref === 'function') ref(el)
+    else if (ref) ref.current = el
+  }
   const key = (e: KeyboardEvent<HTMLTextAreaElement>) => { onKeyDown?.(e); if (!e.defaultPrevented) list.onKeyDown(e) }
   return onSend
-    ? <SendArea {...rest} value={list.value} onChange={list.onChange} onKeyDown={key} onSend={onSend} />
-    : <textarea {...rest} value={list.value} onChange={list.onChange} onKeyDown={key} />
+    ? <SendArea {...rest} ref={setRef} value={list.value} onChange={list.onChange} onKeyDown={key} onSend={onSend} />
+    : <textarea {...rest} ref={setRef} value={list.value} onChange={list.onChange} onKeyDown={key} />
 }

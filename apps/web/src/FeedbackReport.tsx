@@ -301,7 +301,7 @@ export function FeedbackText({ e, locked, bubble, onChanged }: { e: Pick<Feedbac
   }
   return (
     <div className="fbp-text">
-      <ListArea className="fbp-input" autoFocus value={draft} onText={setDraft} onSend={() => { if (draft.trim()) save(draft) }}
+      <ListArea className="fbp-input" grow autoFocus value={draft} onText={setDraft} onSend={() => { if (draft.trim()) save(draft) }}
         onKeyDown={(ev) => { if (ev.key === 'Escape') cancel() }} />
       <span className="fbp-edit on">
         <span className="segmented small fbp-kind" role="radiogroup" aria-label={t('유형', 'Type')} data-ui="피드백 유형 고르기">

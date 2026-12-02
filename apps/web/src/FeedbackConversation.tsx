@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
+import { centralConfirmation } from '@rw/core'
 import { api, type FeedbackItem } from './api'
 import { Icon } from './icons'
 import { LinkText, MemoText } from './memo'
@@ -14,6 +15,8 @@ import { feedbackLabel as label, REPLY } from './feedbackTags'
 export const verdictName = (v: string) => REPLY[v] ?? label(v)
 /** 내 답의 태그: 저장 값 「반려」는 화면에서 「수정」(결과가 틀렸다, 12/2 시안 3절) */
 export const sayName = (v: string) => (v === '반려' ? t('수정', 'Revise') : verdictName(v))
+/** 앱의 대화가 남긴 글을 사용자가 카드의 「올리기」 · 확인 물음의 진행으로 맞다고 한 답의 이름: 만들라는 승인(진행)과 가른다 (12/2) */
+export const confirmName = () => t('글 확인', 'Text confirmed')
 /** 피드백을 남기는 사람의 GitHub 계정: 대화에 "나 (계정)"으로 */
 export const Account = createContext<string | null>(null)
 /** 반영 커밋 옆: 지금 앱에 들어 있는지 (10/4 피드백 "반영했는지 어떻게 봐?"). 모르면 아무것도 안 붙인다 */
@@ -49,6 +52,7 @@ function bubblesOf(e: FeedbackItem, steps: ThreadStep[], lines: ChatLine[], user
   let last = 0
   const lastHandling = steps.map((s) => s.kind === '처리' || s.kind === '다시 처리').lastIndexOf(true)
   const latest = e.status && latestReply(e.status)
+  const confirm = centralConfirmation(e)
   steps.forEach((s, i) => {
     if (s.kind === '대기') return
     const at = 'at' in s ? s.at : undefined
@@ -61,7 +65,7 @@ function bubblesOf(e: FeedbackItem, steps: ThreadStep[], lines: ChatLine[], user
         out.push({ time: last, at, me: true, ui: '보고서를 고친 글', name, tag: t('수정', 'Revise'), text: t('보고서를 고침', 'Edited the report'), changes: editChanges(e, c).map(changeOf), step: { s, i } })
         return
       }
-      out.push({ time: last, at, me: true, ui: '사용자 글', name, tag: sayName(s.kind), text: s.note && <MemoText text={s.note} />, changes: [], step: { s, i } })
+      out.push({ time: last, at, me: true, ui: '사용자 글', name, tag: s.kind === '진행' && at && at === confirm?.at ? confirmName() : sayName(s.kind), text: s.note && <MemoText text={s.note} />, changes: [], step: { s, i } })
       return
     }
     const handling = s.kind === '처리' || s.kind === '다시 처리'
@@ -168,7 +172,7 @@ function Say({ e, b, locked, undo }: { e: FeedbackItem; b: Bubble; locked: boole
       {editing
         ? (
           <div className="fbp-text fbt-edit">
-            <ListArea className="fbp-input" autoFocus value={draft} onText={setDraft} onSend={save}
+            <ListArea className="fbp-input" grow autoFocus value={draft} onText={setDraft} onSend={save}
               onKeyDown={(ev) => { if (ev.key === 'Escape') setEditing(false) }} />
             <span className="fbp-edit on">
               <button className="btn" onClick={() => setEditing(false)}>{t('취소', 'Cancel')}</button>

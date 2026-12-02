@@ -783,6 +783,37 @@ try {
     assert.equal(sent[0].body.base, '2026-10-04T16:20', 'The report edit did not carry the version it was made on')
     assert.deepEqual(sent[0].body.edit, { done_when: ['기록 칸을 한 번 열 때 서버가 기록 파일을 한 번만 읽는다.', '예제 큰 프로젝트에서 칸이 0.3초 안에 열린다.', '기록을 고치면 칸이 1초 안에 새 글을 보인다. 더끝'] }, 'The report edit did not send only the changed field with the composed text')
   })
+  // 피드백 원문 고치기 (12/2 피드백 「편집할 때 itemize/enumerate 환경이 깨진다」): 번호 목록과 들여쓴 글머리 목록이 있는 원문을 연필로 열면
+  // 입력란이 세 줄 상자에 갇혀 목록이 보이지 않았다. 입력란은 글 전체를 보이고(높이가 글에 맞음), 들여쓰기 · 줄바꿈은 그대로이며,
+  // 고치지 않고 저장하면 원문 그대로, 끝에 덧붙이면 그만큼만 바뀐 마크다운을 보낸다
+  await caseOf('feedback-original-edit-keeps-nested-lists', async (page) => {
+    const text = '이름 규칙을 두자.\n\n(맞춘 안)\n1. 제목 규칙 — 지금은 첫 메시지 첫 줄을 60자로 잘라 제목으로 쓴다.\n   - 명사구, 20자 안팎. 물음표 같은 말끝 없음.\n   - 첫 답을 마칠 때 한 번 짓는다.\n2. 대화 줄 앞에 대상 표지.\n   - 프로젝트는 레일과 같은 표지.\n2는 시안을 먼저 보이고 기다린다'
+    await page.route(`${base.origin}/api/feedback/all`, async (route) => {
+      const res = await route.fetch()
+      const body = await res.json()
+      await route.fulfill({ response: res, json: { ...body, entries: body.entries.map((e) => (e.date === '2026-10-04' && e.time === '13:05' ? { ...e, text } : e)) } })
+    })
+    const sent = await catchWrites(page)
+    await page.goto(`${base.href}#/feedback`)
+    await page.locator('[data-ui="피드백 차례"]').click()
+    await page.getByRole('menuitemradio', { name: /^모두/ }).click()
+    await page.locator('tr[data-ui="피드백 줄"][data-ui-item^="2026-10-04 13:05"]').click()
+    await page.getByRole('button', { name: '수정: 2026-10-04 13:05 피드백', exact: true }).click()
+    const box = page.locator('[data-ui="피드백 원문"] textarea.fbp-input')
+    // 저장 단추는 툴팁(⌘↵)이 뜨면 이름이 길어진다
+    const save = page.locator('[data-ui="피드백 원문"]').getByRole('button', { name: /^저장/ })
+    assert.equal(await box.inputValue(), text.replace(/^(\s*)- /gm, '$1• '), 'The edit box did not show the original text with its numbered and indented lists')
+    const fits = await box.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)
+    assert(fits, 'The edit box hid part of the original (the lists were cut off in a small scrolling box)')
+    await save.click()
+    await eventually(() => sent.length > 0, 'Save did not send the original text')
+    assert.equal(sent[0].body.text, text, 'Saving without a change did not keep the lists and their indentation as they were')
+    await box.evaluate((el) => { el.focus(); el.setSelectionRange(el.value.length, el.value.length) })
+    await page.keyboard.type(' 끝')
+    await save.click()
+    await eventually(() => sent.length > 1, 'Save did not send the edited text')
+    assert.equal(sent[1].body.text, `${text} 끝`, 'Saving an edit changed the lists of the original')
+  })
   // 조합 중 ⌘↵를 그 자리에서 바로 보내던 입력란 (11/26): 보내고 입력란을 비운 뒤에 조합이 끝나, 마지막 글자가 빈 입력란에 다시 들어가거나 한 번 더 보내질 수 있었다.
   // 조합이 끝난 뒤 한 번만 보내고, 보낸 뒤 입력란이 비어 있어야 한다
   await caseOf('memo-box-is-empty-after-korean-composition-send', async (page) => {
