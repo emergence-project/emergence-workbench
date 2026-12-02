@@ -6,6 +6,8 @@
 //  POST /api/proposals/reports/:id/answer 받기 · 거절 · 되살리기 · 의견 (화면)
 //  POST /api/proposals/screen-now         지금 검수 (화면)
 // 검수 대화는 하루 한 번 22:00 또는 검수 전 보고 8건이면 앱이 연다 (screen.ts screenDue, 10분마다 본다)
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import type { FastifyInstance } from 'fastify'
 import { feedbackBucket, pluginInstalled } from '@rw/core'
 import { PROPOSALS_MANIFEST, SCREEN_AT, unscreened } from '@rw/core/plugins/proposals'
@@ -22,6 +24,9 @@ import { addReport, answerReport, listReports, screenReports } from './store.js'
 import { queueText, screenDue, screenPrompt, type ScreenRun } from './screen.js'
 
 const pad = (n: number) => String(n).padStart(2, '0')
+const exec = promisify(execFile)
+/** 열린 PR 목록을 다시 묻는 간격 (검수 한 번에 여러 번 읽어도 gh를 한 번만) */
+const PRS_MS = 5 * 60_000
 /** 도는 대화의 상태 (agentChatsBase.ts LIVE와 같다: 그 파일을 가져오면 mcp.ts와 서로 부르게 된다) */
 const LIVE = new Set(['running', 'waiting', 'queued'])
 
@@ -32,6 +37,21 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
     return d
   }
   // 검수 대화들 (대화 목록의 screen 줄)
+  // 앱 저장소의 열린 PR (검수 기준 ② 겹침, 12/2): gh를 정해 둔 인자로만, 셸 없이. 읽지 못하면 null
+  let prsCache: { at: number; prs: { number: number; title: string }[] | null } | undefined
+  const openPrs = async (): Promise<{ number: number; title: string }[] | null> => {
+    const root = ctx.opts.appRepo?.root
+    if (!root) return null
+    if (prsCache && Date.now() - prsCache.at < PRS_MS) return prsCache.prs
+    let prs: { number: number; title: string }[] | null = null
+    try {
+      const r = await exec('gh', ['pr', 'list', '--state', 'open', '--limit', '50', '--json', 'number,title'], { cwd: root, timeout: 20_000, env: { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' } })
+      const v: unknown = JSON.parse(r.stdout)
+      prs = Array.isArray(v) ? v.filter((x): x is { number: number; title: string } => !!x && typeof x.number === 'number' && typeof x.title === 'string').map((x) => ({ number: x.number, title: x.title.slice(0, 160) })) : null
+    } catch { prs = null }
+    prsCache = { at: Date.now(), prs }
+    return prs
+  }
   const runs = (): ScreenRun[] => (ctx.agentChats?.list(APP_RID) ?? []).filter((c) => c.screen).map((c) => ({ id: c.id, state: c.state, created: c.created, live: LIVE.has(c.state) }))
   // 판정은 지금 도는 검수 대화만 (끝난 검수 대화의 id로는 쓰지 못한다, 12/2 검토)
   const isScreener = (chat: string) => runs().some((r) => r.id === chat && r.live)
@@ -79,7 +99,7 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
     const d = dir()
     const now = Date.now()
     const feedback = listAllFeedback(d).map((e) => ({ key: e.key, text: e.text.replace(/\s+/g, ' ').slice(0, 140), done: feedbackBucket(e, now) === '완료' }))
-    return { text: queueText({ reports: listReports(d), feedback }) }
+    return { text: queueText({ reports: listReports(d), feedback, prs: await openPrs() }) }
   })
 
   app.post('/api/proposals/screen', replies(C.ScreenSaved), async (req): Promise<C.ScreenSaved> => {
