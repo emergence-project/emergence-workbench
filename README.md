@@ -41,7 +41,7 @@ The app starts empty: it reads your settings from `~/.config/research-workspace/
 2. **A first project.** "＋ Register project" on Home starts a new research repository, clones one from GitHub, or registers a folder already on this Mac. The app adds `workbench/` and leaves the rest of the repository as it is.
 3. **Agents.** Settings › Agents › Agent accounts and devices shows whether Claude is signed in on this Mac ("Not signed in" means: run `claude` in a terminal and `/login`, or use ＋ Add account). Then open a note, select a passage and leave a question, or start a conversation on the Agents screen.
 
-Nothing is sent to the maintainers unless you press **Send to maintainer** on the Feedback screen ([PRIVACY.md](PRIVACY.md)). The screen follows your browser language (English or Korean); change it in Settings › Display › Language.
+Nothing is sent to the maintainers unless you press **Send to maintainer** on the Feedback screen ([PRIVACY.md](PRIVACY.md)). A new install starts in English; change it to Korean (or to follow the system) in Settings › Display › Language.
 
 ## Try it with sample data
 
@@ -141,7 +141,7 @@ pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을
 2. **첫 프로젝트.** 홈의 「＋ 프로젝트 등록」에서 새 연구 저장소를 만들거나, GitHub에서 받거나, 이 맥에 있는 폴더를 등록합니다. 앱은 `workbench/`만 더하고 나머지는 그대로 둡니다.
 3. **에이전트.** 설정 › 에이전트 › 에이전트 계정과 기기관리에서 이 맥의 Claude 로그인을 확인합니다(「로그인하지 않았습니다」면 터미널에서 `claude`를 열고 `/login`, 또는 ＋ 계정 추가). 그다음 노트를 열어 글을 골라 질문을 남기거나, 에이전트 화면에서 대화를 시작합니다.
 
-피드백 화면의 「관리자에게 보내기」를 누르기 전에는 관리자에게 아무것도 가지 않습니다([PRIVACY.md](PRIVACY.md#한국어)). 화면은 브라우저 언어(한국어 · 영어)를 따르고, 설정 › 화면 › 언어에서 바꿉니다.
+피드백 화면의 「관리자에게 보내기」를 누르기 전에는 관리자에게 아무것도 가지 않습니다([PRIVACY.md](PRIVACY.md#한국어)). 새로 설치한 앱은 영어로 시작하고, 설정 › 화면 › 언어에서 한국어(또는 시스템 따름)로 바꿉니다.
 
 ### 예제로 써 보기
 

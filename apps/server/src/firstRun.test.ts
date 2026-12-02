@@ -55,6 +55,52 @@ describe('새 설치 판별', () => {
   })
 })
 
+// 배포판은 영어로 시작한다 (2026-12-02 사용자 결정 「배포 버전은 영어를 기본으로 하자」): 새 설치는 언어를 적지 않았으면 English.
+// 옛 설치(표식 없음)는 지금 그대로: 프로젝트가 있으면 한국어, 없으면 시스템 따름. 적은 값은 늘 그대로
+describe('새 설치의 화면 언어', () => {
+  const write = (d: string, text: string) => { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'config.yaml'), text) }
+  const project = (d: string) => { const p = path.join(d, 'proj'); fs.mkdirSync(p, { recursive: true }); return p }
+
+  it('새 설치는 영어로 시작하고(설정 › 화면 › 언어도 English), 프로젝트를 더해도 그대로다', async () => {
+    const d = dir('lang-fresh')
+    markFirstRun(d)
+    expect(new Registry(d).ui.language).toBe('en')
+    const app = buildApp({ configDir: d })
+    expect((await app.inject({ method: 'GET', url: '/api/settings' })).json().ui.language).toBe('en')
+    await app.close()
+    write(d, `${config(d)}researches:\n  - id: p\n    path: ${project(d)}\n`)
+    expect(new Registry(d).ui.language).toBe('en')
+  })
+
+  it('새 설치에서 고른 언어(한국어 · 시스템 따름)는 그대로 따른다', () => {
+    const d = dir('lang-fresh-chosen')
+    markFirstRun(d)
+    const r = new Registry(d)
+    expect(r.setUi({ language: 'ko' }).language).toBe('ko')
+    expect(new Registry(d).ui.language).toBe('ko')
+    r.setUi({ language: 'system' })
+    expect(new Registry(d).ui.language).toBe('system')
+  })
+
+  it('옛 설치는 지금 그대로: 언어를 적지 않았으면 프로젝트가 없을 때 시스템 따름, 있을 때 한국어. 파일은 바꾸지 않는다', () => {
+    const none = dir('lang-old-empty')
+    write(none, 'researches: []\n')
+    expect(markFirstRun(none)).toBe(false)
+    expect(new Registry(none).ui.language).toBe('system')
+    expect(config(none)).toBe('researches: []\n')
+
+    const used = dir('lang-old-used')
+    const before = `researches:\n  - id: p\n    path: ${project(used)}\n`
+    write(used, before)
+    expect(new Registry(used).ui.language).toBe('ko')
+    expect(config(used)).toBe(before)
+
+    const chosen = dir('lang-old-en')
+    write(chosen, 'ui:\n  language: en\n')
+    expect(new Registry(chosen).ui.language).toBe('en')
+  })
+})
+
 describe('새 설치에서 꺼진 실험은 흔적이 없다', () => {
   it('설정 › 기능 · 흐름 API · 중앙 방 · 토론 API · MCP 도구와 안내에서 빠지고, 켜면 돌아온다', async () => {
     const d = dir('fresh-app')
