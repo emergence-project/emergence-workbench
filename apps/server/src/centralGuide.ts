@@ -29,7 +29,7 @@ export const treeExample = (sub: string): string => TREE_FORM[sub] ?? `git ${sub
 export const CENTRAL_GIT: readonly GitGuideRow[] = [
   {
     verdict: 'allow',
-    en: `Your shell normally runs inside an OS sandbox: it cannot write any folder, run gh or connect to this computer. Read GitHub (pull requests, checks, workflow runs, failed logs) with ${GH_TOOL}. A plain git fetch (a remote name and branch names, no refspec, no unusual options) runs without asking only on a computer without the sandbox; in the sandbox it is refused.`,
+    en: `Your shell normally runs inside an OS sandbox: it cannot write any folder, run gh or connect to this computer. Read GitHub (pull requests, checks, workflow runs, failed logs) with ${GH_TOOL}. A plain git fetch (a remote name and branch names, no refspec, no unusual options) runs without asking only in a conversation started without the sandbox; when the sandbox is set it is refused.`,
     examples: ['git fetch', 'git fetch origin', 'git fetch --prune origin main', 'git -C /w/other fetch origin', 'git fetch --all --tags'],
   },
   {
