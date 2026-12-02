@@ -4,7 +4,7 @@
  */
 import { z } from 'zod'
 import { UI_OPTIONS, type UiSettings as UiSettingsType } from '../ui-settings.js'
-import { AGENT_PREF_KINDS, AGENT_ROLES, AGENT_TRUSTS, CHAT_PICK_MAX, COMPACT_WINDOWS, KIND_EFFORTS, FEEDBACK_HELPERS, FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, REVIEW_MODES, SERVER_SYNCS, type AgentPrefKind, type AgentRole, type AgentTrust, type KindEffort, type KindRow } from '../agent-settings.js'
+import { AGENT_PREF_KINDS, AGENT_ROLES, AGENT_TRUSTS, CHAT_PICK_MAX, COMPACT_PCTS, KIND_EFFORTS, FEEDBACK_HELPERS, FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, REVIEW_MODES, SERVER_SYNCS, type AgentPrefKind, type AgentRole, type AgentTrust, type KindEffort, type KindRow } from '../agent-settings.js'
 import { CONV_KINDS } from '../agent-kinds.js'
 import { SYNC_MODES } from '../sync-settings.js'
 
@@ -41,7 +41,9 @@ const KindPrefs = z.object({ base: KindPref.extend({ trust: z.enum(AGENT_TRUSTS)
  * ready = 이 컴퓨터가 격리를 띄울 수 있나, why = 못 띄우는 까닭. Claude 대화만이다 (Codex · Gemini는 판정만)
  */
 export const Isolation = z.object({ ready: z.boolean(), why: z.string().optional(), kinds: z.record(z.enum(CONV_KINDS), z.enum(['on', 'off', 'follow'])) }).strict()
-const Limits = z.object({ chats: z.number().int().min(1).max(CHAT_PICK_MAX).optional(), compact: z.custom<number>((v) => COMPACT_WINDOWS.some((w) => w === v), { message: 'Expected a compact window' }).optional() }).strict()
+const CompactPct = z.custom<number>((v) => COMPACT_PCTS.some((p) => p === v), { message: 'Expected a compact percent' })
+/** 자동 압축 기준 (12/2): 모델 창 전체의 %, 중앙 대화 · 그 밖의 대화. 옛 토큰 창 한 값 compact는 읽을 때 두 칸으로 옮겨져 응답에는 없다 */
+const Limits = z.object({ chats: z.number().int().min(1).max(CHAT_PICK_MAX).optional(), compactCentralPct: CompactPct.optional(), compactOtherPct: CompactPct.optional() }).strict()
 export const AgentSettings = z.object({
   instructions: z.enum(INSTRUCTION_MODES),
   /** 질문을 언제 하나 (10/29, 지시와 따로) */
@@ -59,7 +61,7 @@ export const AgentSettings = z.object({
   review: z.enum(REVIEW_MODES),
   /** 대화 종류마다 새 대화의 시작 권한 · 모델 · 노력 (12/1, agent-settings.ts kindStart). 서버와 맞춘 맥은 서버의 값 */
   kinds: KindPrefs,
-  /** 앱이 정하는 값 (12/2): 동시 실행 수 · 자동 압축 창. 없는 칸은 앱이 정함. 서버와 맞춘 맥은 서버의 값 */
+  /** 앱이 정하는 값 (12/2): 동시 실행 수 · 자동 압축 기준(모델 창의 %, 중앙 · 그 밖). 없는 칸은 앱이 정함. 서버와 맞춘 맥은 서버의 값 */
   limits: Limits.optional(),
   /** 앱이 정한 동시 실행 수 (보기만, 대화가 도는 컴퓨터가 크기로 계산함, 서버 appMemory.ts chatCap) */
   chatCap: z.number().int().positive().optional(),
@@ -80,8 +82,8 @@ export const AgentSettings = z.object({
 type AgentPrefPatch = { trust?: AgentTrust; auto?: { read: boolean; run: boolean; web: boolean } | null; role?: AgentRole }
 /** kinds는 바꾼 줄 · 칸만, null은 그 칸을 지워 기본 줄을 따름 (normalizeKinds) */
 type KindPatch = { trust?: AgentTrust | null; model?: string | null; effort?: KindEffort | null }
-/** limits는 바꾼 칸만, null은 지워 앱이 정함 */
-type LimitsPatch = { chats?: number | null; compact?: number | null }
+/** limits는 바꾼 칸만, null은 지워 앱이 정함. compact는 옛 버전의 토큰 창 한 값(두 칸 모두의 %로 옮겨짐) */
+type LimitsPatch = { chats?: number | null; compactCentralPct?: number | null; compactOtherPct?: number | null; compact?: number | null }
 export const AgentSettingsBody = z.custom<Partial<Omit<z.infer<typeof AgentSettings>, 'per' | 'place' | 'kinds' | 'isolation' | 'limits' | 'chatCap'>> & { per?: Partial<Record<AgentPrefKind, AgentPrefPatch>>; kinds?: Partial<Record<KindRow, KindPatch>>; limits?: LimitsPatch }>((v) => !!v && typeof v === 'object' && !Array.isArray(v), { message: 'Expected an object' })
 
 /** GET · PUT /settings/sync (설정 › 동기화, 10/19). 지금 쓰는 값(저장 안 한 칸은 앱을 켤 때 정한 값)과, 이 앱에서 그 일을 하는지 */

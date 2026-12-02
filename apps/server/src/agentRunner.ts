@@ -17,7 +17,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { EXPLORE_AGENT, FILE_WRITE_TOOLS, MCP_NAME, type AgentRunner, type OneShot, type RunEvent, type RunInput, type Turn } from './agentChats.js'
 import { CHAT_EFFORTS, CLAUDE_START_MODEL, type ChatEffort, type ModelChoice } from '@rw/core/contract/agentChats'
-import { COMPACT_WINDOW, compactAtOf } from '@rw/core'
+import { COMPACT_DEFAULTS, compactAtOf, compactWindowFor } from '@rw/core'
 import { defaultConfigDir } from './appKey.js'
 import { sandboxForRun } from './agentSandbox.js'
 import { claudeEnv, claudeExecutable } from './ask.js'
@@ -46,9 +46,10 @@ const inputOf = (u: Usage) => (u.input_tokens ?? 0) + (u.cache_read_input_tokens
  * 긴 대화 하나가 차례마다 앞 내용 전체(29만 토큰까지)를 다시 읽어 값이 커져서 (10/22) 1M 모델도 이쯤에서 줄인다.
  * 12만이면 Claude Code가 응답 몫을 남겨 9만 남짓에서 줄여, 그림 몇 장 본 대화도 금방 요약돼 20만으로 올린다 (11/23 사용자 결정).
  * 앞 내용은 캐시 읽기(기본 값의 0.05배)라 20만을 다 채워도 한 요청에 약 $0.04 (Opus 5.5).
- * 12/2부터 설정 › 에이전트 › 권한과 자동화 범위 › 앱이 정하는 값에서 고른다 (RunInput.compactWindow, 처음 값 COMPACT_WINDOW)
+ * 12/2부터 설정 › 에이전트 › 권한과 자동화 범위 › 앱이 정하는 값에서 대화 종류별(중앙 · 그 밖) 모델 창의 %로 고른다 (RunInput.compactWindow, agentCompact.ts).
+ * 대화가 값을 넘기지 않으면 그 밖의 대화의 처음 값(30%, 100만 창이면 33.3만)
  */
-export const AUTO_COMPACT_WINDOW = COMPACT_WINDOW
+export const AUTO_COMPACT_WINDOW: number = compactWindowFor(COMPACT_DEFAULTS.other)
 
 type Sdk = {
   type: string; uuid?: string; user_message_uuid?: string; user_message_uuids?: string[]; subtype?: string; session_id?: string; message?: { content?: unknown }; parent_tool_use_id?: string | null; is_error?: boolean
