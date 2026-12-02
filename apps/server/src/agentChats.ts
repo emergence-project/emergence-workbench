@@ -142,13 +142,13 @@ export class AgentChats extends AgentChatsRun {
     if (this.settled(c)) { this.fitAccount(c); this.fitTrust(c) } // 시작 권한도 같은 때 (좁아졌으면 낮춤: write · mode가 바뀌면 keyOf가 달라져 다시 연다)
     // 가지 않은 시안 카드의 답(멈춤으로 거둔 것 등)은 이 지시와 함께 꼭 한 번 (열어 둔 에이전트로 가는 길도, agentMockupAsk.ts). 명령은 앞에 붙이지 않고 따로 새 말로
     const base = promptFor(c, m, prompt), command = CC_COMMAND.test(base.trim()), left = command ? [] : takeMockupAnswers(c)
-    if (command) deliverAfterCommand(c, this.mockupOps())
+    if (command) { deliverAfterCommand(c, this.mockupOps()); delete m.images } // 명령은 그림 없이 글 그대로
     const p = { prompt: left.length ? [...left, base].join('\n\n') : base, ...(m.images?.length && { images: m.images }), ...(m.typed && { typed: m.typed }) }
     // 다시 시작을 기다리는 중 (11/29 결정 12): 쉬던 에이전트에 넘기면 새 차례가 시작되어 기다림이 늘어난다. 에이전트를 닫아 이 지시를 줄 선 차례로
     // 저장한다 (아래 「닫히면 이 지시로 다시 연다」 길 → begin이 줄을 세움). 줄 세우지 않는 말(중앙 · 입력란, holdsBack)과
     // 뒤에서 명령이 도는 대화(닫으면 그 계산이 끊긴다)는 평소처럼 넘긴다
     const held = !!s && !LIVE.has(c.state) && this.holdsBack(c, !!m.typed) && !(c.live && (c.tasks ?? 0) > 0)
-    if (s && !held && s.key === keyOf(c) && !(c.pending ?? []).length && this.pushNoted(c, s, p)) {
+    if (s && !held && !(command && LIVE.has(c.state)) && s.key === keyOf(c) && !(c.pending ?? []).length && this.pushNoted(c, s, p)) {
       if (s.idle) { clearTimeout(s.idle); s.idle = undefined }
       s.last = Date.now()
       // 쉬던 에이전트에 보낸 지시는 새 차례를 연다: 되돌릴 자리 (일하는 중에 섞여 읽힌 지시는 아니다)

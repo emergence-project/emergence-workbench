@@ -16,7 +16,7 @@ import { agentTurnReasons, agentTurns, userTurn } from '@rw/core'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { APP_RID, CENTRAL_RID, type CentralAnswerBody, type CentralFeedback, type CentralHeldOrder, type CentralMemo, type CentralPriorityBody, type CentralKid, type CentralOpenBody, type CentralOpened, type CentralState, type CentralFreshDraft, type CentralHelped, type Chat, type CentralMessageBody, type ChatMessageBody } from '@rw/core/contract/agentChats'
 import { LIVE, handedAt, lastTouched, promptOf, rowOf, type AgentChatsDeps, type Stored } from './agentChats.js'
-import { endSummaryPrompt } from './agentPrompts.js'
+import { CC_COMMAND, endSummaryPrompt } from './agentPrompts.js'
 import { due, memoBlock, pack, readMemo, TIDY_SUMMARIES, writeMemo, type CentralMemoDeps } from './agentTidy.js'
 import { listAllFeedback } from './feedback.js'
 import { keysOf } from './feedbackGroups.js'
@@ -38,6 +38,9 @@ import { compactions, freshDraft } from './centralFresh.js'
 import { helpStatus } from './centralHelp.js'
 import { kidTurnEnded } from './agentKidReport.js' // 차례 끝: 보고가 없으면 깨우기 전에 한 번 다시 부탁 (11/30)
 export { criticalOf, kidOf } from './agentKid.js'
+
+/** 아직 세션이 없는 중앙에 /compact · /context */
+const NOTHING_YET = () => t('중앙 대화에 아직 앞 내용이 없습니다. 먼저 말을 보내세요', 'Central has no earlier turns yet. Send a message first')
 
 export class CentralChats extends CentralBaseChats {
   /** 하위 대화가 바뀐 뒤 중앙을 깨우기까지 모으는 시간 (시험은 줄인다) */
@@ -142,6 +145,7 @@ export class CentralChats extends CentralBaseChats {
     const { start, ...m } = typeof body === 'string' ? { text: body } : body
     const c = this.central()
     if (c) return this.send(c.id, m)
+    if (CC_COMMAND.test(m.text.trim())) throw new WorkbenchError(409, NOTHING_YET())
     return this.get(this.openCentral(m, start, promptOf(m.text, m.attach, { files: true })).id)
   }
 
@@ -199,6 +203,12 @@ export class CentralChats extends CentralBaseChats {
   override send(id: string, m: ChatMessageBody, prompt?: string): Chat {
     const c = this.must(id)
     if (c.rid === CENTRAL_RID && c.retired) throw new WorkbenchError(409, t('옛 중앙 대화는 읽기만 합니다. 지금 중앙에 말하세요', 'An earlier Central is read-only. Talk to the current Central'))
+    // Claude Code 명령(/compact · /context, 「지금 압축」)은 그대로 넘긴다 (12/2 피드백 19:24): 요약 · 안내를 앞에 붙이면 명령이 아니게 되어
+    // 에이전트에게 글로 갔다. 깨우기 · 요약은 다음 말에 그대로 붙는다
+    if (c.rid === CENTRAL_RID && prompt === undefined && CC_COMMAND.test(m.text.trim())) {
+      if (!c.sessionId) throw new WorkbenchError(409, NOTHING_YET())
+      return super.send(id, m)
+    }
     if (c.rid === CENTRAL_RID && prompt === undefined) {
       const w = this.w()
       const woke = this.wakeText()
