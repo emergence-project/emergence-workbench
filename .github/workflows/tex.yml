@@ -31,9 +31,7 @@ on:
       - apps/server/src/routes/library.ts
       # TeX가 있어야 도는 테스트 (testkit.ts의 hasLatex)
       - apps/server/src/app.test.ts
-      - apps/server/src/backup.test.ts
       - apps/server/src/bodyOnly.test.ts
-      - apps/server/src/blockCompile.test.ts
       - apps/server/src/latexSetup.test.ts
       - apps/server/src/markdownNotes.test.ts
       - apps/server/src/noteExport.test.ts

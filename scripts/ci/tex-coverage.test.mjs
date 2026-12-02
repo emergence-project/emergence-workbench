@@ -5,7 +5,7 @@ import os from 'node:os'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
-import { matchesTexPath, requiredTexPaths, texCoverageGaps } from './check-tex-coverage.mjs'
+import { matchesTexPath, requiredTexPaths, texCoverageGaps, texStalePaths } from './check-tex-coverage.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const YAML = createRequire(path.join(root, 'apps/server/package.json'))('yaml')
@@ -39,6 +39,11 @@ test('the checker catches a removed compile-choice trigger and accepts current c
   assert.deepEqual(texCoverageGaps(root, paths.filter((p) => p !== 'apps/server/src/routes/latexChoice.ts')), ['apps/server/src/routes/latexChoice.ts'])
 })
 
+test('literal tex.yml paths name files that exist', () => {
+  assert.deepEqual(texStalePaths(root), [])
+  assert.deepEqual(texStalePaths(root, [...paths, 'apps/server/src/goneCompile.test.ts']), ['apps/server/src/goneCompile.test.ts'])
+})
+
 test('invalid workflow patterns fail instead of silently passing coverage', () => {
   assert.throws(() => texCoverageGaps(root, ['!apps/server/**']), /positive/)
   assert.throws(() => texCoverageGaps(root, 0), /positive/)
@@ -56,7 +61,7 @@ test('the checker runs on supported Node 22 versions without path.matchesGlob', 
 })
 
 test('workflow coverage assertions do not require path.matchesGlob', () => {
-  withoutNativeGlob(() => assert.equal(covered('apps/server/src/blockCompile.test.ts'), true))
+  withoutNativeGlob(() => assert.equal(covered('apps/server/src/app.test.ts'), true))
 })
 
 test('the checker catches removal of the block parser and its regression coverage', () => {
