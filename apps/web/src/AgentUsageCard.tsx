@@ -1,7 +1,7 @@
 // /usage 카드 (11/30 사용자 승인 시안): 앱이 직접 받아 Claude 계정마다 5시간 · 주간 사용량, 다시 차는 때, 맡은 대화 종류를 보인다.
 // 읽은 때의 값을 그대로 남긴다. 막대 · 시각 모양은 설정 › 에이전트 › 에이전트 계정과 기기관리와 같다(ClaudeAccountsSettings의 LimitBar · when)
 import type { ChatItem } from './api'
-import { LimitBar, ROLE, when } from './ClaudeAccountsSettings'
+import { LimitBar, ROLE, fiveMissing, fiveMissingText, when } from './ClaudeAccountsSettings'
 import { t } from './i18n'
 import { href } from './router'
 
@@ -20,6 +20,7 @@ export function UsageCard({ it, title }: { it: UsageItem; title?: string }) {
           {r.limits && (r.limits.five || r.limits.week) ? (
             <div className="ac-usage-limits">
               {r.limits.five && <Line name={t('5시간', '5 hours')} w={r.limits.five} />}
+              {fiveMissing(r.limits) && <div className="ac-usage-line muted" data-ui="알리지 않은 한도">{fiveMissingText()}</div>}
               {r.limits.week && <Line name={t('이번 주', 'This week')} w={r.limits.week} />}
             </div>
           ) : <div className="muted">{t('아직 모름 — 로그인하지 않았거나 Claude Code가 답하지 않았습니다', 'Not known yet — not logged in, or Claude Code did not answer')}</div>}

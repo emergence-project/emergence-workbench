@@ -33,11 +33,14 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
     { five: { used: 34, resetsAt: '2026-10-21T14:00:00.000Z' }, week: { used: 62, resetsAt: '2026-10-24T00:00:00.000Z' }, at: '2026-10-21T10:00:00.000Z' },
     { five: { used: 86, resetsAt: '2026-10-21T13:00:00.000Z' }, week: { used: 41, resetsAt: '2026-10-25T00:00:00.000Z' }, at: '2026-10-21T10:00:00.000Z' },
   ]
+  // Claude의 기기 기본 로그인은 이번 주 값만 (12/2: 계정에 따라 Claude의 /usage가 five_hour를 null로 준다. 화면은 5시간 자리에 「Claude가 알려 주지 않음」)
+  const WEEK_ONLY: C.ClaudeAccountRow['limits'] = { week: { used: 62, resetsAt: '2026-10-24T00:00:00.000Z' }, at: '2026-10-21T10:00:00.000Z' }
+  const limitsOf = (kind: string | undefined, i: number) => kind === 'claude' && !i ? WEEK_ONLY : LIMITS[i]
   // 콘솔 계정 예 (11/30): 이번 달 추정 12.40달러 / 적은 한도
   const shown = (s0: C.ClaudeAccounts): C.ClaudeAccounts => { const picked = chats?.picked(), s = picked && Object.keys(picked).length ? { ...s0, picked } : s0; return sample
     ? { ...s, accounts: s.accounts.map(({ email: _e, plan: _p, limits: _l, billing: _b, spend, ...a }, i) => a.type === 'console'
       ? { ...a, login: true, email: 'console@example.com', billing: 'console' as const, spend: { month: '2026-10', usd: 12.4, ...(spend?.limit !== undefined && { limit: spend.limit }) } }
-      : { ...a, login: true, email: i ? `name${i + 1}@example.com` : 'name@example.com', plan: s.kind === 'codex' ? 'Plus' : i ? 'Pro' : 'Max', ...(LIMITS[i] && { limits: LIMITS[i] }) }) }
+      : { ...a, login: true, email: i ? `name${i + 1}@example.com` : 'name@example.com', plan: s.kind === 'codex' ? 'Plus' : i ? 'Pro' : 'Max', ...(limitsOf(s.kind, i) && { limits: limitsOf(s.kind, i) }) }) }
     : s }
   /** 계정 목록 · 대화 종류별 계정을 바꾼 뒤: 고르지 않은 쉬는 대화가 따라간다 (도는 차례는 다음 차례부터) */
   const fit = (s: C.ClaudeAccounts): C.ClaudeAccounts => { chats?.sync(); return shown(s) }
