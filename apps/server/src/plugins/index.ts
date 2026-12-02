@@ -18,6 +18,7 @@ import type { WorkbenchDiagnostic } from '../agentCheck.js'
 import type { UserTurn } from '../agentOverview.js'
 import { WorkbenchError } from '../workbench.js'
 import { t } from '../i18n.js'
+import { CENTRAL_REPORTER } from '@rw/core/contract/proposals'
 import { flowPlugin } from './flow/index.js'
 import { proposalsPlugin } from './proposals/index.js'
 
@@ -62,10 +63,13 @@ export interface ServerPlugin {
 }
 
 export type McpConn = NonNullable<McpDeps['conn']>
-/** 연결이 어느 대화인지 (screen = 에이전트 제안을 검수하는 대화, 12/2). 앱 밖 입구는 연결마다 만든 이름: 「대화당 보고 2건」이 그 이름으로 센다. 대화 id가 없는 앱 안 연결(중앙)은 id 없음: 보고 도구를 주지 않는다 */
+/**
+ * 연결이 어느 대화인지 (screen = 에이전트 제안을 검수하는 대화, 12/2). 앱 밖 입구는 연결마다 만든 이름: 「대화당 보고 2건」이 그 이름으로 센다.
+ * 중앙은 이름 central (12/2 피드백 「중앙 대화」: 중앙에도 보고 도구를 주고 하루 한도로 센다). 대화가 정해지지 않은 연결은 id 없음: 보고 도구를 주지 않는다
+ */
 export function connOf(o: { appChat?: string; chat?: string; central?: boolean; outside?: boolean; screen?: boolean }, agent: () => string): McpConn {
   const flags = { ...(o.appChat && { appChat: o.appChat }), ...(o.chat && { chat: o.chat }), ...(o.central && { central: true }), ...(o.outside && { outside: true }), ...(o.screen && { screen: true }) }
-  const id = o.appChat ?? o.chat ?? (o.outside ? `outside-${crypto.randomBytes(4).toString('hex')}` : undefined)
+  const id = o.appChat ?? o.chat ?? (o.central ? CENTRAL_REPORTER : o.outside ? `outside-${crypto.randomBytes(4).toString('hex')}` : undefined)
   return { ...flags, ...(id && { id }), agent }
 }
 

@@ -20,9 +20,10 @@ import { sandboxBrief } from './agentSandbox.js'
 
 /**
  * 중앙이 연 하위 대화가 차례 끝에 남기는 보고 (11/19 사용자 "하위대화가 너에게 요약해서 보고하는게 좋지 않겠냐").
- * 앱이 마지막 글의 「## 보고」 절을 읽어 중앙의 깨우기 · chat_list에 그대로 싣는다(agentCentralDigest.ts kidReport, KID_REPORT_MAX자까지)
+ * 앱이 마지막 글의 「## 보고」 절을 읽어 중앙의 깨우기 · chat_list에 그대로 싣는다(agentCentralDigest.ts kidReport, KID_REPORT_MAX자까지).
+ * 「불편했던 점」 줄 (12/2 피드백 「에이전트 대화 › 보고」): 일을 마칠 때 되돌아보게. 「마주치면 보고」만으로는 허락 오판정을 여러 번 겪어도 보고가 나오지 않았다
  */
-export const REPORT_BRIEF = 'End every turn with a report for the central conversation: a last section headed exactly "## 보고", in Korean, with these lines: "- 바꾼 것:" what changed, on the screen or in behavior (or what you found); "- 위치:" pull request number, main files, feedback record; "- 판단:" the decision or answer in one line (없음 if none); "- 남은 일:" what is left and what the user must do (없음 if nothing). Keep it under 1500 characters; the app hands it to the central conversation as it is.'
+export const REPORT_BRIEF = 'End every turn with a report for the central conversation: a last section headed exactly "## 보고", in Korean, with these lines: "- 바꾼 것:" what changed, on the screen or in behavior (or what you found); "- 위치:" pull request number, main files, feedback record; "- 판단:" the decision or answer in one line (없음 if none); "- 남은 일:" what is left and what the user must do (없음 if nothing); "- 불편했던 점:" what got in your way in the app while you worked, for example a missing tool, a wrong permission card or a wasted step (없음 if nothing). Keep it under 1500 characters; the app hands it to the central conversation as it is.'
 
 /**
  * 보고 없이 쉬며 끝난 하위 대화에 앱이 한 번 보내는 부탁 (11/30 사용자 피드백: 보고가 없으면 중앙은 마지막 줄만 본다).
@@ -30,7 +31,7 @@ export const REPORT_BRIEF = 'End every turn with a report for the central conver
  */
 export const REPORT_NUDGE = ['[Automatic message from the app, not from the user or the central conversation.] Your turn ended without the report section, so the central conversation saw only your last line.',
   'Do not redo or continue the work. Reply now with only the report, in Korean, in exactly this form (the heading line alone, then the four lines):',
-  '## 보고', '- 바꾼 것: …', '- 위치: …', '- 판단: …', '- 남은 일: …'].join('\n')
+  '## 보고', '- 바꾼 것: …', '- 위치: …', '- 판단: …', '- 남은 일: …', '- 불편했던 점: …'].join('\n')
 
 /**
  * 하위 대화가 도는 자리 (11/30 피드백 「하위 대화」: 서버 주소 · 작업 폴더 · 계정을 몰라 찾느라 차례를 썼다).
@@ -115,7 +116,7 @@ function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; p
  * 에이전트 제안 (12/2 사용자 결정 「앱의 에이전트도 동작하다가 개선점을 언제든 제시」, plugins/proposals): 앱이 여는 대화가 일하다 본 앱 문제를
  * 근거와 함께 한 번 보고하고 하던 일을 잇게. 설정 › 기능에서 끄면 빠진다. 검수 대화에는 넣지 않는다
  */
-export const PROPOSAL_BRIEF = 'When you meet a bug, token waste, a work-environment problem or a design problem in the app itself and you have evidence, send one feedback_report and continue your work. Do not report new feature ideas. When the user asks you to leave feedback, use feedback_add (a card the user files) instead.'
+export const PROPOSAL_BRIEF = 'Help the app improve itself: when something in the app gets in your way (a bug, token waste, a work-environment or design problem, or a tool or feature you needed) and you have evidence from your own work, send one feedback_report and continue your work; a feature proposal is welcome when it comes from a problem you met. When your report section names a 불편했던 점 in the app, send it with feedback_report too, unless feedback_report_results shows it is already there. When the user asks you to leave feedback, use feedback_add (a card the user files) instead.'
 const proposalsOn = () => installedPlugins().some((p) => p.manifest.id === 'proposals')
 
 /** 격리 설정은 넣었지만 이 컴퓨터가 격리를 띄우지 못하는 대화에 알리는 한 줄 (12/1): 루프백 curl 은 판정이 돌리기 전에 거절한다(agentLoopback) */

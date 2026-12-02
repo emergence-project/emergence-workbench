@@ -531,7 +531,8 @@ describe('중앙 대화의 피드백 도구 (11/30)', () => {
     // 이 MCP 입구로 온 요청(x-rw-agent)은 카드에 답하지 못한다: 중앙에게는 답하는 도구가 없고, 길을 직접 불러도 거절된다
     expect((await fb.inject({ method: 'POST', url: `/api/agent-chats/${central}/feedback-card`, payload: { card: card.id, answer: 'file' }, headers: { 'x-rw-agent': 'claude-code' } })).statusCode).toBe(403)
     expect(files()).toBe(before)
-    expect((await c.listTools()).tools.map((x) => x.name).filter((n) => /feedback/.test(n)).sort()).toEqual(['feedback_add', 'feedback_read', 'feedback_turns'])
+    // 에이전트 제안의 보고 · 결과 읽기도 중앙에 (12/2 피드백 「중앙 대화」: 되풀이되는 문제를 보고만, 하루 5건)
+    expect((await c.listTools()).tools.map((x) => x.name).filter((n) => /feedback/.test(n)).sort()).toEqual(['feedback_add', 'feedback_read', 'feedback_report', 'feedback_report_results', 'feedback_turns'])
     expect((await c.callTool({ name: 'feedback_add', arguments: { kind: '버그', target: 'x', text: 'y' } })).isError).toBe(true)
     // 판정 표: 연구 쓰기가 아니라 중앙이 부를 수 있다 (고위험 영역: 사용자가 합친다)
     expect(isResearchWrite('feedback_add')).toBe(false)

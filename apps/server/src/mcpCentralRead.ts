@@ -1,6 +1,6 @@
 // 중앙 대화의 읽기 도구 (12/1 「중앙이 읽기 명령에 허락을 묻는 문제」 1단계): 중앙이 curl로 앱 API를 읽고 셸 반복문으로 git · gh를 훑느라
 // 읽기마다 허락 카드를 띄우던 것을 셸 없는 도구로. chat_read = 대화 하나의 상태와 최근 항목(줄여서), repos_status = 저장소 · 작업 사본 · 열린 PR.
-// 중앙 대화만 받는다(mcpChats.ts의 opts.central). 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다. 답의 열쇠 · 토큰 · 이메일은 가린다
+// 중앙 대화만 받는다(mcpChats.ts의 opts.central). chat_read와 chat_list all은 앱 고치기 · 피드백 대화도 받는다(12/2, registerChatReadTool). 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다. 답의 열쇠 · 토큰 · 이메일은 가린다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { ChatList, ChatOne, type Chat, type ChatItem, type ChatRow } from '@rw/core/contract/agentChats'
@@ -182,9 +182,27 @@ export function registerCentralReadTools(server: McpServer, get: (url: string) =
     if (!b.success) return text(SHAPE)
     return text(maskSecrets(`${b.data.ok ? '' : 'Not read: '}${b.data.repo ? `[${b.data.repo}] ` : ''}${b.data.text}${b.data.cut ? `\n… (${b.data.cut} characters cut)` : ''}`))
   })
+  registerChatReadTool(server, get, ro)
+  server.registerTool('repos_status', {
+    title: 'Repositories and work copies',
+    description: 'One table instead of git/gh loops in the shell: for the app folder, the work folder, each registered research repository and the knowledge library: branch, uncommitted files, ahead/behind its upstream (against the last fetch; this does not fetch), and its work copies (worktrees: folder name, branch, uncommitted files, commits ahead of origin/main, merged), plus open pull requests with their CI (only when gh is logged in; otherwise that line says unknown). Folders are shown by name only.',
+    annotations: ro,
+  }, async () => {
+    const r = await get('/api/agent-central/repos')
+    if (!r.ok) return r.error
+    const b = CentralRepos.safeParse(r.body)
+    return text(b.success ? reposText(b.data) : SHAPE)
+  })
+}
+
+/**
+ * chat_read: 대화 하나 (중앙, 12/2부터 앱 고치기 · 피드백 대화도: 하위 대화가 다른 대화를 읽으려고 앱 서버에 curl을 쓰다
+ * 「바깥으로 보냄」으로 막혔다, 12/1 21:57 피드백 「허락 카드」 ①). 연구 프로젝트 대화에는 주지 않는다(다른 프로젝트의 대화를 읽지 않게)
+ */
+export function registerChatReadTool(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
   server.registerTool('chat_read', {
     title: 'Read one conversation',
-    description: 'Read one conversation instead of calling the app API with curl: its state, what it waits on (open permission, plan and mockup cards in full), branch, pull request, to-dos, context use, background jobs, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). Works for your sub-conversations and any other conversation on this computer or synced from another (ids from chat_list, chat_list all: true). last: 0 gives the head only. Long text is cut; keys, tokens and emails are hidden.',
+    description: 'Read one conversation instead of calling the app API with curl: its state, what it waits on (open permission, plan and mockup cards in full), branch, pull request, to-dos, context use, background jobs, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). Works for any conversation on this computer or synced from another (ids from chat_list all: true; in the central conversation also its sub-conversations from chat_list). last: 0 gives the head only. Long text is cut; keys, tokens and emails are hidden.',
     inputSchema: {
       id: z.string().describe('Conversation id (e.g. 2026-12-01-1a2b3c4d)'),
       last: z.number().int().min(0).max(40).optional().describe('How many last entries (default 10, at most 40; 0 = head only)'),
@@ -195,16 +213,6 @@ export function registerCentralReadTools(server: McpServer, get: (url: string) =
     if (!r.ok) return r.error
     const b = ChatOne.safeParse(r.body)
     return text(b.success ? chatDigest(b.data.chat, last ?? 10) : SHAPE)
-  })
-  server.registerTool('repos_status', {
-    title: 'Repositories and work copies',
-    description: 'One table instead of git/gh loops in the shell: for the app folder, the work folder, each registered research repository and the knowledge library: branch, uncommitted files, ahead/behind its upstream (against the last fetch; this does not fetch), and its work copies (worktrees: folder name, branch, uncommitted files, commits ahead of origin/main, merged), plus open pull requests with their CI (only when gh is logged in; otherwise that line says unknown). Folders are shown by name only.',
-    annotations: ro,
-  }, async () => {
-    const r = await get('/api/agent-central/repos')
-    if (!r.ok) return r.error
-    const b = CentralRepos.safeParse(r.body)
-    return text(b.success ? reposText(b.data) : SHAPE)
   })
 }
 

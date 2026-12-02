@@ -16,6 +16,8 @@ export const SCREEN_DIR = 'screening'
 export const ANSWER_DIR = 'report-answers'
 /** 한 대화가 보낼 수 있는 보고 수 */
 export const REPORTS_PER_CHAT = 2
+/** 중앙 대화가 하루에 보낼 수 있는 보고 수 (중앙은 오래 이어지는 대화라 대화당 대신 하루로 센다, 12/2 피드백 「중앙 대화」) */
+export const CENTRAL_REPORTS_PER_DAY = 5
 /** 검수 한 번에 올릴 수 있는 수 */
 export const RAISE_MAX = 5
 /** 정기 검수 시각, 그리고 기다리지 않고 검수하는 대기 수 */
@@ -75,8 +77,8 @@ export function parseReportFile(text: string, start = 0): Entry[] {
 const pick = <T extends string>(list: readonly T[], v: string | undefined): T | undefined => list.find((x) => x === v)
 const at = (e: Pick<Entry, 'date' | 'time'>) => `${e.date}T${e.time}`
 
-/** 보고 항목 글 (머리 줄 포함) */
-export function reportBlock(id: string, when: { date: string; time: string }, b: ReportBody): string {
+/** 보고 항목 글 (머리 줄 포함). model = 보고한 대화의 모델 (앱이 붙인다) */
+export function reportBlock(id: string, when: { date: string; time: string }, b: ReportBody & { model?: string }): string {
   const lines = [
     `## ${when.date} ${when.time} · 보고 · ${id}`,
     `- 분야: ${b.kind}`,
@@ -91,6 +93,7 @@ export function reportBlock(id: string, when: { date: string; time: string }, b:
     b.pictures?.length && `- 그림: ${b.pictures.map((x) => oneLine(x, 300)).join(' · ')}`,
     `- 대화: ${oneLine(b.chat, 80)}`,
     b.by && `- 보낸 이: ${oneLine(b.by, 40)}`,
+    b.model && `- 모델: ${oneLine(b.model, 80)}`,
     '- 근거:',
     ...b.evidence.map((e, i) => `  ${i + 1}. [${e.kind}] ${oneLine(e.text)}`),
   ]
@@ -145,7 +148,7 @@ export function replayReports(reports: Entry[], screens: Entry[], answers: Entry
     const files = r.fields.get('관련 파일')?.split(' · ').map((s) => s.trim()).filter(Boolean)
     const pictures = r.fields.get('그림')?.split(' · ').map((s) => s.trim()).filter((s) => /^pictures\//.test(s))
     const rep: Report = {
-      id: r.id, at: at(r), chat: r.fields.get('대화') ?? '', ...(r.fields.get('보낸 이') && { by: r.fields.get('보낸 이') }),
+      id: r.id, at: at(r), chat: r.fields.get('대화') ?? '', ...(r.fields.get('보낸 이') && { by: r.fields.get('보낸 이') }), ...(r.fields.get('모델') && { model: r.fields.get('모델') }),
       kind, type, what, evidence: r.evidence, importance, urgency,
       ...(r.fields.get('영향') && { impact: r.fields.get('영향') }), ...(r.fields.get('제안') && { proposal: r.fields.get('제안') }),
       ...(files?.length && { files }), ...(r.fields.get('부위') && { target: r.fields.get('부위') }), ...(pictures?.length && { pictures }),
@@ -188,10 +191,35 @@ export function replayReports(reports: Entry[], screens: Entry[], answers: Entry
 export const unscreened = (list: Report[]) => list.filter((r) => r.state === '대기' && !r.screen)
 /** 검수가 볼 것: 검수 전 + 보류 */
 export const toScreen = (list: Report[]) => list.filter((r) => r.state === '대기')
-/** 한 대화가 보낸 보고 수 */
-export const reportsOf = (list: Report[], chat: string) => list.filter((r) => r.chat === chat).length
+/** 한 대화가 보낸 보고 수. day(YYYY-MM-DD)를 주면 그날 보낸 것만 (중앙) */
+export const reportsOf = (list: Report[], chat: string, day?: string) => list.filter((r) => r.chat === chat && (!day || r.at.startsWith(day))).length
 /** 지금 중요도 · 긴급 (검수가 다시 매겼으면 그 값) */
 export const levelOf = (r: Report): { importance: ReportLevel; urgency: ReportUrgency; type: ReportType } => ({ importance: r.screen?.importance ?? r.importance, urgency: r.screen?.urgency ?? r.urgency, type: r.screen?.type ?? r.type })
+
+/**
+ * 보고한 쪽이 읽는 검수 결과 (MCP feedback_report_results, 12/2 피드백 「에이전트 제안」 #3: 보내고 끝이라 어떤 보고가 쓸모 있었는지 배우지 못하고
+ * 같은 문제를 여러 대화가 거듭 보냈다). 새것부터: 상태 · 검수 판정과 까닭 · 사용자의 받기 · 거절 · 되살림 · 의견. chat = 부른 대화 (mine이면 그 대화 것만)
+ */
+export function resultsText(list: Report[], o: { chat?: string; mine?: boolean; max?: number } = {}): string {
+  const max = o.max ?? 20
+  const rows = o.mine ? list.filter((r) => r.chat === o.chat) : list
+  const state = (r: Report) => r.state === '대기' ? (r.held ? '대기 (held: the screening could not check it yet)' : '대기 (waiting for screening)')
+    : r.state === '올림' ? `올림 (raised to the user${r.restored ? ', restored by the user' : ''})` : r.state === '받음' ? '받음 (the user accepted it as feedback)'
+      : r.rejected ? '거름 (the user rejected it)' : '거름 (dropped or merged by the screening)'
+  const one = (r: Report) => {
+    const { type, importance, urgency } = levelOf(r)
+    const out = [`- ${r.id} · ${r.at.replace('T', ' ').slice(0, 16)} · ${r.kind} · ${type} · ${importance}/${urgency}${o.chat && r.chat === o.chat ? ' · this conversation' : ''}`, `  what: ${r.what}`, `  state: ${state(r)}`]
+    if (r.screen) out.push(`  screening: ${r.screen.verdict}${r.screen.criterion ? ` (criterion ${r.screen.criterion})` : ''}${r.screen.into ? ` into ${r.screen.into}` : ''} — ${r.screen.reasons.map((x, i) => `${i + 1}. ${x}`).join(' ')}`)
+    for (const a of r.answers ?? []) out.push(`  user: ${a.answer}${a.key ? ` → feedback ${a.key}` : ''}${a.note ? ` — ${oneLine(a.note, 300)}` : ''}`)
+    return out.join('\n')
+  }
+  const head = o.mine ? `Reports from this conversation: ${rows.length}` : `Reports from every conversation: ${rows.length}${rows.length > max ? ` (newest ${max} shown)` : ''}`
+  return [
+    head,
+    'Before you send a report, check that the same problem is not here. Learn from the verdicts: 거름 with criterion 4 = a feature or setting without evidence of a problem; criterion 1 = the evidence could not be reproduced; 합침 = already reported or already being fixed.',
+    ...(rows.length ? rows.slice(0, max).map(one) : ['(none)']),
+  ].join('\n')
+}
 
 /** 유형이 없던 처음 판(12/2)의 보고가 받을 유형: 디자인은 제안, 나머지는 수정. 지금은 보고의 유형(검수가 다시 매겼으면 그 값)을 그대로 쓴다 */
 const feedbackKindOf = (k: string): ReportType => (k === '디자인' ? '제안' : '수정')

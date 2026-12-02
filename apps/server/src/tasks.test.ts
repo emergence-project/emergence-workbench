@@ -34,14 +34,20 @@ describe('맡기기', () => {
     expect(t).toMatchObject({ file: `workbench/tasks/${t.id}.md`, title: 'Coloring count 재계산', topic: 'model', agent: 'codex', state: 'working', task: 'legacy와 대조한다', references: ['legacy/solver.py'], avoid: '공개 함수 이름은 그대로', asks: [], issues: [], next: [] })
     expect(t.endCondition).toBeUndefined()
     expect(t.body).toContain('## 요약과 결론')
-    // 한글만 있는 제목은 task, 같은 이름은 -2
+    // 한글만 있는 제목은 task-<제목의 짧은 해시> (12/2: 모두 task로 정해져 구분하지 못했다), 같은 이름은 -2
     const a = (await make({ title: '유한온도 순서', task: '판정' })).json().task
     const b = (await make({ title: '유한온도 순서', task: '판정', endCondition: '세 크기에서 같다' })).json().task
-    expect(a.id).toMatch(/-task$/)
-    expect(b.id).toMatch(/-task-2$/)
+    const c = (await make({ title: '이론 노트 분류 다시 잡기', task: '판정' })).json().task
+    expect(a.id).toMatch(/^\d{4}-\d{2}-\d{2}-task-[0-9a-f]{6}$/)
+    expect(b.id).toBe(`${a.id}-2`)
+    expect(c.id).toMatch(/-task-[0-9a-f]{6}$/)
+    expect(c.id).not.toBe(a.id)
     expect(b).toMatchObject({ agent: 'claude-code', endCondition: '세 크기에서 같다' })
+    // 영어 낱말(slug)을 주면 그것으로
+    const d = (await make({ title: '이론 노트 분류 다시 잡기', task: '판정', slug: 'Regroup theory notes!' })).json().task
+    expect(d.id).toMatch(/^\d{4}-\d{2}-\d{2}-regroup-theory-notes$/)
     const list = (await app.inject({ method: 'GET', url: `${R}/tasks` })).json().tasks
-    expect(list.map((x: { id: string }) => x.id).sort()).toEqual([t.id, a.id, b.id].sort())
+    expect(list.map((x: { id: string }) => x.id).sort()).toEqual([t.id, a.id, b.id, c.id, d.id].sort())
     // 빈 제목·내용, 이상한 주제 id는 거절
     expect((await make({ title: ' ', task: 'x' })).statusCode).toBe(400)
     expect((await make({ title: 'x', task: '' })).statusCode).toBe(400)

@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { levelOf } from '@rw/core/plugins/proposals'
-import { REPORT_KINDS, REPORT_TYPES, type ReportAnswer, type ReportState } from '@rw/core/contract/proposals'
+import { CENTRAL_REPORTER, REPORT_KINDS, REPORT_TYPES, type ReportAnswer, type ReportState } from '@rw/core/contract/proposals'
 import { ComposeBox } from '../../Conversation'
 import { flash } from '../../flash'
 import { t } from '../../i18n'
@@ -195,7 +195,7 @@ function ReportCard({ r, onFold }: { r: Report; onFold(): void }) {
           <button type="button" className="btn" data-ui="의견 남기기" onClick={() => setFocus(true)}>{t('의견 보내기', 'Send a reply')}</button>
           {open && <button type="button" className="btn primary" data-ui="제안 받기" disabled={a.isPending} title={t('이 보고를 피드백 항목으로 옮깁니다', 'Move this report to feedback')} onClick={() => a.mutate({ answer: '받음' })}>{t('승인 · 피드백으로', 'Accept · to feedback')}</button>}
         </div>
-        <div className="muted fbx-meta">{[t(`보고한 대화 ${r.chat}`, `Reported in ${r.chat}`), r.by, t(`보고 ${when(r.at)}`, `Reported ${when(r.at)}`)].filter(Boolean).join(' · ')}</div>
+        <div className="muted fbx-meta">{[t(`보고한 대화 ${chatName(r.chat)}`, `Reported in ${chatName(r.chat)}`), r.by, r.model, t(`보고 ${when(r.at)}`, `Reported ${when(r.at)}`)].filter(Boolean).join(' · ')}</div>
       </section>
       <div className="fbp-talk-head" data-ui="대화 머리"><b>{t('대화', 'Conversation')}</b></div>
       <Talk r={r} />
@@ -216,11 +216,14 @@ function ReportPictures({ paths }: { paths: string[] }) {
   </>
 }
 
+/** 보고한 대화의 이름: 중앙은 대화 id 대신 central로 적힌다 (12/2) */
+const chatName = (chat: string) => (chat === CENTRAL_REPORTER ? t('중앙 대화', 'the central conversation') : chat)
+
 interface Say { key: string; me: boolean; who: string; at: string; text: ReactNode; tag?: string; changes?: string[] }
 
 /** 대화: 에이전트가 먼저(보고), 검수 말풍선, 내 답. 상태가 바뀐 것은 말풍선 밖 「ㄴ」 줄 */
 function Talk({ r }: { r: Report }) {
-  const says: Say[] = [{ key: 'report', me: false, who: t(`${r.by ?? 'Claude'} · ${r.chat}에서`, `${r.by ?? 'Claude'} · in ${r.chat}`), at: r.at, text: t(`앱 문제를 보고했습니다: ${r.what}`, `Reported an app problem: ${r.what}`) }]
+  const says: Say[] = [{ key: 'report', me: false, who: t(`${r.by ?? 'Claude'} · ${chatName(r.chat)}에서`, `${r.by ?? 'Claude'} · in ${chatName(r.chat)}`), at: r.at, text: t(`앱 문제를 보고했습니다: ${r.what}`, `Reported an app problem: ${r.what}`) }]
   if (r.screen) says.push({ key: 'screen', me: false, who: t('검수', 'Screening'), at: r.screen.at, text: r.screen.reasons.join(' '), changes: [t(`상태 — 검수 대기 → ${r.screen.verdict}`, `Status — waiting → ${r.screen.verdict}`), t(`검수 — 근거 ${r.screen.reasons.length}줄을 적음`, `Screening — wrote ${r.screen.reasons.length} lines`)] })
   for (const [i, x] of (r.answers ?? []).entries()) says.push({ key: `a${i}`, me: true, who: t('나', 'Me'), at: x.at, tag: ANSWER_NAME[x.answer], text: x.note ?? (x.answer === '받음' ? t('피드백으로 옮김', 'Moved to feedback') : x.answer === '되살림' ? t('거른 것을 되살림', 'Restored') : t('거절함', 'Rejected')) })
   says.sort((a, b) => a.at.localeCompare(b.at))

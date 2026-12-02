@@ -85,6 +85,8 @@ export const NewTaskBody = z.object({
   agent: optionalText,
   references: z.array(z.string()).optional(),
   avoid: optionalText,
+  /** 파일 이름에 쓸 영어 낱말 (12/2 피드백: 한국어 제목은 이름을 만들지 못해 <날짜>-task로만 정해졌다). 없으면 제목에서, 제목에 영문이 없으면 task-<짧은 해시> */
+  slug: optionalText,
 })
 export const JudgeBody = z.object({
   verdict: z.enum(VERDICTS),

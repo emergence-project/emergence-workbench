@@ -44,7 +44,7 @@ export function registerTaskTools(server: McpServer, o: {
 
   server.registerTool('add_task', {
     title: 'Add a task (to-do, handoff, proposal)',
-    description: 'Create a task file workbench/tasks/<date>-<name>.md through the app (one task per file; the user sees it in the task tab). Use it for a to-do, a handoff to a later session or a proposal instead of writing the file. Leave endCondition empty when it is not settled: the agent who takes the task proposes it first (report_task kind proposal).',
+    description: 'Create a task file workbench/tasks/<date>-<name>.md through the app (one task per file; the user sees it in the task tab). Use it for a to-do, a handoff to a later session or a proposal instead of writing the file. <name> comes from slug, else from the English words of the title; a title with no English words gets task-<short hash>. Leave endCondition empty when it is not settled: the agent who takes the task proposes it first (report_task kind proposal).',
     inputSchema: {
       project,
       title: z.string().trim().min(1).describe('Task name, up to 80 characters'),
@@ -54,6 +54,7 @@ export function registerTaskTools(server: McpServer, o: {
       agent: z.string().optional().describe('claude-code or codex (default claude-code)'),
       references: z.array(z.string()).optional().describe('Notes, papers or folders to read first'),
       avoid: z.string().optional().describe('What not to do'),
+      slug: z.string().max(60).optional().describe('A few English words for the file name (e.g. "regroup theory notes"), useful when the title is Korean'),
     },
     annotations: writeOnce,
   }, async ({ project: rid, ...body }) => {

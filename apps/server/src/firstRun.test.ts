@@ -72,10 +72,12 @@ describe('새 설치에서 꺼진 실험은 흔적이 없다', () => {
     expect(instructionsFor(installedPlugins(), false, true)).not.toMatch(/problem_brief|feedback_report/)
     const tools = toolsOf({ central: true })
     expect(tools).toContain('chat_open')
-    expect(tools.filter((x) => /^room_|^debate_|^problem|^feedback_report$/.test(x))).toEqual([])
+    expect(tools.filter((x) => /^room_|^debate_|^problem|^feedback_report/.test(x))).toEqual([])
+    // 12/2 (#976): 중앙의 feedback_report(하루 5) · feedback_report_results와 중앙 안내의 「되풀이되는 불편」 절도 제안이 꺼지면 없다
+    expect(toolsOf({ appChat: 'c1', chat: 'c1' }).filter((x) => /^feedback_report/.test(x))).toEqual([])
     const add = Reflect.get(Reflect.get(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', central: true }), '_registeredTools') as object, 'feedback_add') as { description?: string }
     expect(add.description).not.toMatch(/feedback_report/)
-    expect(centralBrief(false, false)).not.toMatch(/room_ask|debate_open|\/토론/)
+    expect(centralBrief(false, false)).not.toMatch(/room_ask|debate_open|\/토론|feedback_report/)
 
     // 설정 › 기능에서 흐름을 켜면 그 줄만 파일에 적힌다
     expect((await app.inject({ method: 'PUT', url: '/api/plugins/flow', payload: { installed: true } })).json().plugins[0]).toMatchObject({ id: 'flow', installed: true })
@@ -94,7 +96,9 @@ describe('새 설치에서 꺼진 실험은 흔적이 없다', () => {
     expect((await app.inject({ method: 'GET', url: '/api/agent-room' })).statusCode).toBe(200)
     expect(toolsOf({ central: true })).toEqual(expect.arrayContaining(['room_ask', 'debate_open', 'problem_brief']))
     expect(toolsOf({ chat: 'c1' })).toContain('feedback_report')
+    expect(toolsOf({ central: true })).toEqual(expect.arrayContaining(['feedback_report', 'feedback_report_results']))
     expect(centralBrief(false)).toMatch(/room_ask/)
+    expect(centralBrief(false)).toMatch(/feedback_report_results/)
     await app.inject({ method: 'PUT', url: '/api/plugins/proposals', payload: { installed: false } })
     expect(config(d)).toMatch(/plugins:\n {2}proposals:\n {4}installed: false/)
     expect(config(d)).not.toMatch(/flow:|group-room/)

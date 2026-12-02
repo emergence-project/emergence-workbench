@@ -103,3 +103,37 @@ describe('지식 라이브러리 기록의 에이전트 대화', () => {
     expect(seen[0]!.prompt).toContain('edit_concept')
   })
 })
+
+// 12/2 피드백 「지식 라이브러리 프로젝트」: 지식 화면의 대화가 안내대로 rules · project_status를 _library로 불렀다가 404를 받았다
+describe('지식 라이브러리의 에이전트 규칙 · 현황', () => {
+  let tmp: string
+  let app: ReturnType<typeof buildApp>
+  beforeAll(() => {
+    tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-libstatus-'))
+    const lib = path.join(tmp, 'library')
+    fs.mkdirSync(path.join(lib, 'concepts'), { recursive: true })
+    fs.writeFileSync(path.join(lib, 'concepts', 'planar-graph.md'), '---\ntitle: Planar graph\n---\n\nA graph is planar.\n')
+    fs.writeFileSync(path.join(lib, 'AGENTS.md'), '# Library rules\n\nKeep one concept per file.\n')
+    fs.mkdirSync(path.join(tmp, 'config'), { recursive: true })
+    fs.writeFileSync(path.join(tmp, 'config', 'config.yaml'), `library: ${lib}\nresearches: []\n`)
+    app = buildApp({ configDir: path.join(tmp, 'config') })
+  })
+  afterAll(async () => {
+    await app.close()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+
+  it('라이브러리 폴더의 AGENTS.md와 짧은 현황(답할 질문 포함)으로 답한다', async () => {
+    await app.inject({ method: 'POST', url: `/api/researches/${LIBRARY_RID}/comments/concept-planar-graph`, payload: { kind: '질문', title: '개념노트 Planar graph', source: 'concepts/planar-graph.md', text: 'Is K5 planar?' } })
+    const rules = await app.inject({ method: 'GET', url: `/api/researches/${LIBRARY_RID}/agent-rules` })
+    expect(rules.statusCode).toBe(200)
+    expect(rules.json()).toMatchObject({ files: [{ file: 'AGENTS.md' }], decisions: [] })
+    const status = await app.inject({ method: 'GET', url: `/api/researches/${LIBRARY_RID}/agent-status?view=summary` })
+    expect(status.statusCode).toBe(200)
+    const md: string = status.json().markdown
+    expect(md).toContain('# 지식 라이브러리 (project _library')
+    expect(md).toContain('답할 질문 1')
+    expect(md).toContain('Is K5 planar?')
+    expect(md).not.toContain(tmp)
+  })
+})

@@ -6,10 +6,10 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import {
-  ANSWER_DIR, answerBlock, levelOf, parseReportFile, RAISE_MAX, REPORT_DIR, REPORT_ID, reportBlock, reportFeedbackText, reportIdOf, reportsOf,
+  ANSWER_DIR, answerBlock, CENTRAL_REPORTS_PER_DAY, levelOf, parseReportFile, RAISE_MAX, REPORT_DIR, REPORT_ID, reportBlock, reportFeedbackText, reportIdOf, reportsOf,
   REPORTS_PER_CHAT, replayReports, SCREEN_DIR, screenBlock, stampOf,
 } from '@rw/core/plugins/proposals'
-import type { Report, ReportAnswerBody, ReportBody, ScreenItem } from '@rw/core/contract/proposals'
+import { CENTRAL_REPORTER, type Report, type ReportAnswerBody, type ReportBody, type ReportSaved, type ScreenItem } from '@rw/core/contract/proposals'
 import { writeAtomic } from '../../fsutil.js'
 import { appendFeedback } from '../../feedback.js'
 import { copyMockups } from '../../feedbackMockups.js'
@@ -42,16 +42,23 @@ function append(dir: string, date: string, block: string): void {
   writeAtomic(file, `${before.trim() ? `${before.replace(/\n*$/, '\n')}\n` : ''}${block.replace(/\n*$/, '\n')}`)
 }
 
-/** 보고 하나 (feedback_report). 한 대화 2건까지. worktree = 보고한 대화의 작업 폴더 (그림 · 시안을 mockups/에서 옮긴다) */
-export function addReport(fbDir: string, b: ReportBody, now = new Date(), worktree?: string): { id: string; left: number } {
-  const sent = reportsOf(listReports(fbDir), b.chat)
-  if (sent >= REPORTS_PER_CHAT) throw new WorkbenchError(409, t(`이 대화는 보고를 이미 ${REPORTS_PER_CHAT}건 보냈습니다. 더 보내지 말고 하던 일을 계속하세요`, `This conversation already sent ${REPORTS_PER_CHAT} reports. Do not send more; carry on with your work`))
+/**
+ * 보고 하나 (feedback_report). 한 대화 2건까지, 중앙 대화(chat = central)는 하루 5건까지(12/2 피드백 「중앙 대화」).
+ * worktree = 보고한 대화의 작업 폴더 (그림 · 시안을 mockups/에서 옮긴다). model = 보고한 대화의 모델 (앱이 붙인다, 12/2 피드백 「피드백 제출」)
+ */
+export function addReport(fbDir: string, b: ReportBody, now = new Date(), worktree?: string, model?: string): ReportSaved {
+  const central = b.chat === CENTRAL_REPORTER
+  const when = stampOf(now)
+  const max = central ? CENTRAL_REPORTS_PER_DAY : REPORTS_PER_CHAT
+  const sent = reportsOf(listReports(fbDir), b.chat, central ? when.date : undefined)
+  if (sent >= max) throw new WorkbenchError(409, central
+    ? t(`중앙 대화는 오늘 보고를 이미 ${max}건 보냈습니다. 내일 다시 보내거나, 급하면 사용자에게 바로 말하세요`, `The central conversation already sent ${max} reports today. Send more tomorrow, or tell the user directly if it is urgent`)
+    : t(`이 대화는 보고를 이미 ${max}건 보냈습니다. 더 보내지 말고 하던 일을 계속하세요`, `This conversation already sent ${max} reports. Do not send more; carry on with your work`))
   if (b.pictures?.length && !worktree) throw new WorkbenchError(409, t('작업 폴더가 없는 대화라 그림 · 시안을 붙일 수 없습니다. 앱 고치기 대화에서 보내거나 근거에 그림 경로만 적으세요', 'This conversation has no work folder to take pictures from. Send it from an app conversation, or give only the picture path in the evidence'))
   const pictures = b.pictures?.length ? copyMockups(worktree!, fbDir, b.pictures, now) : undefined
-  const when = stampOf(now)
   const id = reportIdOf(when, nonce())
-  append(path.join(fbDir, REPORT_DIR), when.date, reportBlock(id, when, { ...b, ...(pictures && { pictures }) }))
-  return { id, left: REPORTS_PER_CHAT - sent - 1 }
+  append(path.join(fbDir, REPORT_DIR), when.date, reportBlock(id, when, { ...b, ...(pictures && { pictures }), ...(model && { model }) }))
+  return { id, left: max - sent - 1, per: central ? 'day' : 'chat' }
 }
 
 /** 검수 판정 (feedback_screen, 검수 대화만). 하나라도 맞지 않으면 아무것도 쓰지 않는다 */

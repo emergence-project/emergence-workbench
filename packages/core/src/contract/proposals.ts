@@ -4,8 +4,11 @@
  */
 import { z } from 'zod'
 
-/** 보고의 분야: 넷만 (새 기능 아이디어는 받지 않는다). 화면 이름 「분야」(12/2: 「유형」과 헷갈리지 않게) */
-export const REPORT_KINDS = ['버그', '토큰 낭비', '작업 환경', '디자인'] as const
+/**
+ * 보고의 분야. 화면 이름 「분야」(12/2: 「유형」과 헷갈리지 않게).
+ * 「도구 · 기능 필요」(12/2 사용자 「에이전트를 통한 앱의 자기 개선」): 일하다 실제로 겪은 불편을 근거로 붙인 도구 · 기능 제안. 거르는 일은 검수 기준 ④가 한다
+ */
+export const REPORT_KINDS = ['버그', '토큰 낭비', '작업 환경', '디자인', '도구 · 기능 필요'] as const
 /** 보고의 유형: 사용자 피드백의 유형과 같은 셋. 받으면 그 유형의 피드백이 된다 (수정 = 고치라는 권고, 제안 = 개선 · 개발 제안, 질문 = 사용자 의도를 묻는 것) */
 export const REPORT_TYPES = ['수정', '제안', '질문'] as const
 export const REPORT_LEVELS = ['높음', '중간', '낮음'] as const
@@ -52,6 +55,8 @@ export const ReportBody = z.object({
   by: z.string().trim().min(1).max(40).optional(),
 }).strict()
 export type ReportBody = z.infer<typeof ReportBody>
+/** 중앙 대화가 보낸 보고의 대화 칸 (중앙은 대화 id 대신 이 이름으로 하루 한도를 센다, 12/2 피드백 「중앙 대화」) */
+export const CENTRAL_REPORTER = 'central'
 
 /** 검수 판정 하나 (MCP feedback_screen) */
 export const ScreenItem = z.object({
@@ -88,6 +93,8 @@ export type Answered = z.infer<typeof Answered>
 /** 보고 하나와 지금 상태 */
 export const Report = z.object({
   id: z.string(), at: z.string(), chat: z.string(), by: z.string().optional(),
+  /** 보고한 대화의 모델 (앱이 대화 설정에서 붙인다. 앱 밖 입구는 없음, 12/2) */
+  model: z.string().optional(),
   kind: z.enum(REPORT_KINDS), type: z.enum(REPORT_TYPES), what: z.string(), evidence: z.array(Evidence),
   /** 보고한 값 */
   importance: z.enum(REPORT_LEVELS), urgency: z.enum(REPORT_URGENCIES),
@@ -124,7 +131,7 @@ export const Reports = z.object({
   running: z.string().optional(),
 }).strict()
 export type Reports = z.infer<typeof Reports>
-export const ReportSaved = z.object({ id: z.string(), left: z.number() }).strict()
+export const ReportSaved = z.object({ id: z.string(), left: z.number(), /** 한도를 세는 단위: chat = 이 대화, day = 오늘(중앙) */ per: z.enum(['chat', 'day']).optional() }).strict()
 export type ReportSaved = z.infer<typeof ReportSaved>
 export const ScreenSaved = z.object({ saved: z.number(), raised: z.number() }).strict()
 export type ScreenSaved = z.infer<typeof ScreenSaved>

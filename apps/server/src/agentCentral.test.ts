@@ -128,7 +128,7 @@ describe('중앙과 하위 대화', () => {
     await vi.waitFor(() => expect(chats.centralState().kids[0]?.noReport).toBe(true))
     expect(seen.at(-1)!.appChat).toBe(kid.id)
     expect(chats.centralState().kids.map((k) => k.id)).toEqual([kid.id])
-    expect(chats.centralState().kids[0]!.report).toBe('받음: - 남은 일: …')
+    expect(chats.centralState().kids[0]!.report).toBe('받음: - 불편했던 점: …')
 
     chats.talk('어떻게 됐어?')
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))

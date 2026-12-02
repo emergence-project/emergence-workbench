@@ -12,7 +12,7 @@ import type { FastifyInstance } from 'fastify'
 import { feedbackBucket, pluginInstalled } from '@rw/core'
 import { PROPOSALS_MANIFEST, SCREEN_AT, unscreened } from '@rw/core/plugins/proposals'
 import * as C from '@rw/core/contract/proposals'
-import { APP_RID } from '@rw/core/contract/agentChats'
+import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChats'
 import { parseBody, replies } from '../../contract.js'
 import { listAllFeedback } from '../../feedback.js'
 import { t } from '../../i18n.js'
@@ -86,9 +86,23 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
 
   app.get('/api/proposals/reports', replies(C.Reports), async (): Promise<C.Reports> => view())
 
+  /**
+   * 보고한 대화의 모델 (12/2 피드백 「피드백 제출」: 어느 모델이 쓴 보고인지 에이전트가 적지 않아도 남게). 앱 안 대화는 그 대화 설정의 모델,
+   * 중앙은 지금 도는 중앙 대화의 모델. 앱 밖 입구는 모른다(없음)
+   */
+  const modelOf = (chat: string): string | undefined => {
+    const chats = ctx.agentChats
+    if (!chats) return undefined
+    if (chat === C.CENTRAL_REPORTER) {
+      const all = chats.list(CENTRAL_RID)
+      return (all.find((c) => LIVE.has(c.state)) ?? [...all].sort((a, b) => b.updated.localeCompare(a.updated))[0])?.model
+    }
+    try { return chats.get(chat).model } catch { return undefined }
+  }
+
   app.post('/api/proposals/reports', replies(C.ReportSaved), async (req): Promise<C.ReportSaved> => {
     const b = parseBody(C.ReportBody, req.body)
-    const r = addReport(dir(), b, new Date(), ctx.appWorkDir?.(b.chat))
+    const r = addReport(dir(), b, new Date(), ctx.appWorkDir?.(b.chat), modelOf(b.chat))
     saved()
     return r
   })
