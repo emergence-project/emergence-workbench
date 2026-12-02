@@ -6,13 +6,13 @@ import crypto from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
 import { CENTRAL_RID, type ChatMode, type ChatScope, type ChatWrite } from '@rw/core/contract/agentChats'
-import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadWhy, type ChatAutoValues, type Unread, type ChatKind, type NeverBypass } from '@rw/core'
+import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadWhy, type ChatAutoValues, type Unread, type ChatKind } from '@rw/core'
 import { appTreeGit } from './agentAppTree.js'
 import { appCallAsk, appCallMark, centralBoxed, loopbackFirst } from './agentLoopback.js'
 import { placer } from './agentPlaces.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
 import { commandCritical } from './critical.js'
-import { ownComputer, ownComputerDenied, SANDBOX_NET_TOOL } from './agentSandbox.js'
+import { boxedBash, neverVerdict, ownComputer, ownComputerDenied, SANDBOX_NET_TOOL } from './agentSandbox.js'
 import { withRealPlaces } from './agentTemp.js'
 import { appTreeDenied, centralDenied, centralNoWrites } from './centralGuide.js'
 import { exists, isInside } from './fsutil.js'
@@ -56,6 +56,8 @@ export interface PolicyCtx {
   appRoot?: string
   /** OS 격리가 이 대화의 명령에 실제로 걸렸는지 (실행기가 알린다, agentLoopback appCallOf). 없으면(시험) 대화 종류와 RW_AGENT_SANDBOX 로 본다 */
   sandboxed?: () => boolean
+  /** 이 컴퓨터가 격리를 실제로 띄울 수 있는지 (agentIsolation sandboxReady). sandboxed 와 함께 참일 때만 격리 안의 짧은 판정(boxedBash) */
+  sandboxUp?: () => boolean
   /** 묻지 않고 읽는 다른 폴더 (공용 라이브러리 · 등록한 다른 프로젝트) */
   readable: string[]
   /** 다른 대화가 잡은 파일이면 그 대화 이름 */
@@ -204,22 +206,6 @@ const centralWrites: Verdict = {
   message: centralNoWrites(MCP),
 }
 
-const NEVER: Record<NeverBypass, [string, string]> = {
-  'force-push': ['강제 푸시', 'force push'],
-  'reset-hard': ['git reset --hard', 'git reset --hard'],
-  'delete-main': ['main 브랜치 지우기', 'deleting the main branch'],
-  'rm-outside-temp': ['임시 폴더 밖 rm -rf', 'rm -rf outside temp folders'],
-  'workbench-write': ['연구 저장소 workbench/ 쓰기', 'writing under workbench/ of a research repository'],
-}
-function neverVerdict(why: NeverBypass): Verdict {
-  const [ko, en] = NEVER[why]
-  return {
-    kind: 'deny',
-    reason: t(`허락으로도 풀 수 없는 명령입니다: ${ko}`, `Not allowed even with permission: ${en}`),
-    message: `This command never runs from the central conversation, even with the user's permission (${en}). Do not try it another way: tell the user what should be done, or hand it to a sub-conversation whose own rules apply.`,
-  }
-}
-
 const appTreeVerdict = (sub: string, appRoot: string, cmd: string): Verdict => ({ kind: 'deny', reason: t(`허락으로도 풀 수 없는 명령입니다: 도는 앱의 폴더를 바꾸는 git (${sub})`, `Not allowed even with permission: git that changes the running app's folder (${sub})`), message: appTreeDenied(sub, appRoot, MCP, cmd) })
 
 /** 우회 묻기: 명령 · 까닭(Bash의 description) · 폴더를 보인다. 「늘」은 이 대화에서 바로 그 명령만 */
@@ -351,6 +337,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
     return { kind: 'ask', summary: t(`등록한 폴더 밖 읽기: ${abs}`, `Read outside registered folders: ${abs}`), key: `${tool}:${abs}`, label: t(`읽기 · ${abs}`, `Read · ${abs}`) }
   }
   if (ctx.scope.kind === 'app') return judgeApp(ctx, tool, input)
+  const boxed = tool === 'Bash' ? boxedBash(ctx, str(input.command)) : undefined; if (boxed) return boxed // 격리가 걸린 대화의 명령 (12/2)
   if (ctx.rid === CENTRAL_RID) { const v = centralBoxed(ctx, tool, input) ?? judgeCentral(ctx, tool, input); if (v) return v }
   if ((FILE_WRITE_TOOLS as readonly string[]).includes(tool)) {
     return {

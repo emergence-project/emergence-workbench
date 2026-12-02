@@ -13,6 +13,7 @@ import { t } from './i18n.js'
 import { kidRules, MOCKUP_WAIT, RISK_MERGE } from './centralRules.js'
 import { RELAY_BRIEF, relayTag, speaker } from './agentRelay.js'
 import { uiFileOf } from './agentUiFiles.js'
+import { sandboxBrief } from './agentSandbox.js'
 
 // ---------- 안내 (대화를 열 때 한 번, 짧게) ----------
 
@@ -108,11 +109,13 @@ function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; p
   return lines.join('\n')
 }
 
-/** 격리 안의 대화에 미리 알리는 한 줄 (막힌 뒤 다른 꼴로 다시 해 보며 토큰을 쓰지 않게) */
+/** 격리 설정은 넣었지만 이 컴퓨터가 격리를 띄우지 못하는 대화에 알리는 한 줄 (12/1): 루프백 curl 은 판정이 돌리기 전에 거절한다(agentLoopback) */
 export const SANDBOX_BRIEF = 'Shell commands here run inside an OS sandbox that cannot connect to this computer (localhost, 127.0.0.1, any port; the user cannot allow it): do not curl the app\'s own API or other local services, and do not retry in another form. Read app data with the workbench MCP tools.'
 
-export function briefFor(o: { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace }): string {
+/** boxed = 이 컴퓨터가 OS 격리를 띄울 수 있다(agentIsolation sandboxReady): Claude 연구 · 지식 대화의 명령은 격리 안에서 묻지 않고 돈다 (12/2, agentSandbox boxedBash) */
+export function briefFor(o: { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean }): string {
   const claude = !o.agent || o.agent === 'claude-code'
+  const boxed = claude && o.rid !== CENTRAL_RID && !!o.boxed
   const also = o.scope.kind === 'project' ? o.scope.also ?? [] : []
   const scope = o.scope.kind === 'project' ? (also.length ? `the whole project, and also the projects ${also.join(', ')} (pass project to the workbench tools)` : 'the whole project') : o.scope.kind === 'all' ? 'every registered project and the knowledge library (this conversation belongs to this project)' : `${o.scope.kind} ${o.scope.target} (folder ${scopeDir(o.scope)})`
   // 고른 프로젝트만 고치고, 그 밖의 프로젝트 · 개념노트 · 앱 버그는 중앙 대화에 넘긴다 (11/19 사용자 결정)
@@ -121,14 +124,15 @@ export function briefFor(o: { rid: string; title: string; scope: ChatScope; writ
     `You are working inside Emergence Workbench on the project "${o.title}" (project id ${o.rid}). The current folder is its repository.`,
     `Scope: ${scope}. ${o.scope.kind === 'all' ? 'Read any project when the work needs it. Changing another project or a concept note asks the user each time; change only what the work needs there.' : `Read outside the scope only when the work needs it. ${outside}`}`,
     o.write === 'read'
-      ? 'This conversation is read-only: do not change notes, records or files. Commands that change files are blocked; reading and running commands follow the user\'s permission switches (the app may ask).'
-      : 'Change notes only with the workbench MCP tool edit_note (read_note first, pass its hash as baseHash); the user reviews each changed paragraph. Records: add_record / answer_record. Editing files directly is blocked; prefer edit_note over shell edits so the user can review them. Commands follow the user\'s permission switches: deleting and anything outside the project folders (git push, installs, downloads) always asks.',
+      ? `This conversation is read-only: do not change notes, records or files.${boxed ? '' : ' Commands that change files are blocked; reading and running commands follow the user\'s permission switches (the app may ask).'}`
+      : `Change notes only with the workbench MCP tool edit_note (read_note first, pass its hash as baseHash); the user reviews each changed paragraph. Records: add_record / answer_record. Editing files directly is blocked; prefer edit_note over shell edits so the user can review them.${boxed ? '' : ' Commands follow the user\'s permission switches: deleting and anything outside the project folders (git push, installs, downloads) always asks.'}`,
     `Start with the workbench MCP tools: rules (project ${o.rid}) and project_status; keep reads short and read more only when needed.`,
     // 늘 묻는 것 (12/1, 설정 › 권한과 자동화 범위와 같은 자료): 막힐 시도로 토큰을 쓰지 않게 미리 알린다
-    ...(o.write === 'read' ? [] : [alwaysAskBrief()]),
+    ...(o.write === 'read' || boxed ? [] : [alwaysAskBrief()]),
   ]
-  // Claude 연구 · 지식 대화의 명령은 OS 격리 안에서 돈다 (agentSandbox.ts, Codex · Gemini 는 아니다. 중앙도 격리 안이지만 제 안내 centralGuide.ts 가 알린다): 이 컴퓨터에 닿지 못하니 앱 API 를 curl 로 읽으려다 실패하지 않게 미리 알린다 (12/1)
-  if (claude && o.rid !== CENTRAL_RID && process.env.RW_AGENT_SANDBOX !== '0') lines.push(SANDBOX_BRIEF)
+  // 격리가 걸린 Claude 연구 · 지식 대화 (12/2, agentSandbox.ts): 묻지 않고 돈다 · 막히면 다시 하지 말 것 · 절대 금지를 한 줄로. 중앙은 제 안내(centralBrief.ts)가 알린다
+  if (boxed) lines.push(sandboxBrief({ readOnly: o.write === 'read' }))
+  else if (claude && o.rid !== CENTRAL_RID && process.env.RW_AGENT_SANDBOX !== '0') lines.push(SANDBOX_BRIEF)
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps: the user sees the list live. `)
   if (claude) lines.push(`To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`)

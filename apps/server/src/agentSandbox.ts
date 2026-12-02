@@ -7,7 +7,7 @@
  * - 네트워크: 새 호스트마다 앱에 묻는다(canUseTool 'SandboxNetworkAccess' {host}, 판정이 「웹 보기」와 같이 본다).
  *   이 컴퓨터(루프백 · 「폰에서 보기」 이름)는 묻지 않고 막는다 (12/1, network.deniedDomains · ownComputer): 물음에는 포트가 없고, 한 번 허락하면
  *   라이브러리가 그 대화 내내 그 호스트의 모든 포트(앱 서버 · 터미널 길 포함)를 열어 두기 때문이다
- * - 판정은 그대로 명령마다 본다(autoAllowBashIfSandboxed: false). 에이전트가 격리를 끄고 돌리는 길은 닫는다
+ * - 판정은 명령마다 본다(autoAllowBashIfSandboxed: false: 절대 금지 목록을 거절하려고). 격리가 실제로 걸린 대화의 명령은 거의 묻지 않는다(12/2, boxedBash). 에이전트가 격리를 끄고 돌리는 길은 닫는다
  * 중앙 대화도 넣는다 (12/2 사용자 결정 「절대 안 되는 것은 OS 격리로, 판정은 단순하게」, 설계 7절): 읽기 전용 대화처럼 작업 폴더도 쓰지 못한다.
  * gh 는 격리 안에서 로그인 파일을 읽지 못해 돌지 않으니 서버가 대신 읽어 준다 (MCP gh_read, centralGh.ts)
  * 앱 고치기 대화는 아직 넣지 않는다: 화면 그림 서버 · pnpm · gh가 격리 안에서 막힌다 (11/26 시험)
@@ -17,9 +17,11 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import type { SandboxSettings } from '@anthropic-ai/claude-agent-sdk'
-import type { Verdict } from './agentPolicy.js'
+import { CENTRAL_RID } from '@rw/core/contract/agentChats'
+import { commandKind, curlsLoopback, neverBypass, type NeverBypass } from '@rw/core'
+import { PLAN_TOOL, type PolicyCtx, type Verdict } from './agentPolicy.js'
 import type { RunInput } from './agentRun.js'
-import { appHostNames } from './agentLoopback.js'
+import { appHostNames, boxedDenied, centralBoxed } from './agentLoopback.js'
 import { isInside } from './fsutil.js'
 import { t } from './i18n.js'
 import { git } from './git.js'
@@ -189,4 +191,52 @@ export async function sandboxForRun(input: Pick<RunInput, 'cwd' | 'extraDirs' | 
   if (input.appChat) return undefined
   const hooksDir = await git(input.cwd, ['rev-parse', '--path-format=absolute', '--git-path', 'hooks']).catch(() => '')
   return sandboxFor({ cwd: input.cwd, readable: input.extraDirs, app: false, central: !!input.central, readOnly: input.write === 'read', configDir, ...(hooksDir && { hooksDir }), ...(input.env?.CLAUDE_CONFIG_DIR && { accountDir: input.env.CLAUDE_CONFIG_DIR }) })
+}
+
+const NEVER: Record<NeverBypass, [string, string]> = {
+  'force-push': ['강제 푸시', 'force push'],
+  'reset-hard': ['git reset --hard', 'git reset --hard'],
+  'delete-main': ['main 브랜치 지우기', 'deleting the main branch'],
+  'rm-outside-temp': ['임시 폴더 밖 rm -rf', 'rm -rf outside temp folders'],
+  'workbench-write': ['연구 저장소 workbench/ 쓰기', 'writing under workbench/ of a research repository'],
+}
+/** 허락으로도 풀지 않는 명령의 거절 (agentPolicy 의 중앙 판정과 boxedBash) */
+export function neverVerdict(why: NeverBypass, who = 'the central conversation'): Verdict {
+  const [ko, en] = NEVER[why]
+  return {
+    kind: 'deny',
+    reason: t(`허락으로도 풀 수 없는 명령입니다: ${ko}`, `Not allowed even with permission: ${en}`),
+    message: `This command never runs from ${who}, even with the user's permission (${en}). Do not try it another way: tell the user what should be done, or hand it to a sub-conversation whose own rules apply.`,
+  }
+}
+
+/** 바꾸는 명령 (계획 승인 전에 막는 것) */
+const CHANGES = new Set(['edit', 'delete', 'outside'])
+
+/**
+ * OS 격리가 실제로 걸린 대화의 Bash (12/2 사용자 결정 「최소 · 필수 안전장치만, 일반 앱과 같게」, 설계 docs/specs/2026-11-27-agent-sandbox.md 8절).
+ * 벽은 격리다: 묻지 않고 돌리고 넷만 거절한다. 격리 안에서 반드시 실패하는 줄(중앙의 gh · git fetch · 루프백 curl, 헛된 시도를 줄이는 알림),
+ * 허락으로도 풀지 않는 목록(neverBypass), 계획 승인 전의 바꾸는 명령. 모드 · 토글 · 「늘」은 듣지 않고, 새 인터넷 호스트는 격리가 따로 묻는다(judgeNet).
+ * 실행기가 격리를 넣었다고 알리고(sandboxed) 이 컴퓨터가 격리를 띄울 수 있을 때(sandboxUp, agentIsolation sandboxReady)만. 아니면 undefined: 보통 판정
+ */
+export function boxedBash(ctx: PolicyCtx, cmd: string): Verdict | undefined {
+  if (ctx.scope.kind === 'app' || !ctx.sandboxed?.() || !ctx.sandboxUp?.()) return undefined
+  const fails = ctx.rid === CENTRAL_RID ? centralBoxed(ctx, 'Bash', { command: cmd }) : curlsLoopback(cmd) ? boxedDenied() : undefined
+  if (fails) return fails
+  const never = neverBypass(cmd)
+  if (never) return neverVerdict(never, 'this conversation')
+  if (ctx.mode === 'plan' && !ctx.planOk && CHANGES.has(commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true }))) {
+    return { kind: 'deny', reason: t('계획을 승인하기 전이라 고치지 않습니다', 'Not changed before the plan is approved'), message: `Plan first: do not change anything yet. When your plan is ready, call ${PLAN_TOOL} with the plan; the user approves it in the app, then you can make the changes.` }
+  }
+  return { kind: 'allow' }
+}
+
+/**
+ * 격리가 걸린 대화의 첫 안내 한 줄 (12/2): 묻지 않고 돈다 · 쓸 수 있는 곳 · 못 하는 것 · 막히면 다시 하지 말 것 · 절대 금지.
+ * 격리가 막는 것을 늘어놓지 않는다 (막히면 operation not permitted 로 안다)
+ */
+export function sandboxBrief(o: { readOnly?: boolean; central?: boolean } = {}): string {
+  const where = o.central || o.readOnly ? 'temp folders only' : 'the work folder and temp folders'
+  // 절대 금지는 NEVER 표의 다섯을 짧게
+  return `Shell commands run without asking in an OS sandbox: writes only to ${where}; no keys, app settings or connections to this computer (app data: workbench MCP tools); a new internet host asks the user. If blocked ("operation not permitted"), tell the user; do not retry another way. Never, even if allowed: force push, git reset --hard, deleting main, rm -rf outside temp, writing workbench/.`
 }
