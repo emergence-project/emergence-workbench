@@ -197,6 +197,10 @@ export const DEFAULT_SCREENS = [
   ['agent-central-fresh', '#/agent/{central}', '[data-ui="넘길 요약"]:not([disabled])', ['이 대화 칸 버튼', '중앙 새로 시작']],
   // 중앙이 길어졌다는 띠 (11/30): 요약 2번 · 142k / 167k인 것처럼 중앙 응답을 바꾸고(shots.mjs), 띠의 「컨텍스트 보기 ›」로 「이 대화」의 모델 · 컨텍스트를 연 모습
   ['agent-central-long', '#/agent/{central}', '중앙이 길어짐', '컨텍스트 보기'],
+  // 컨텍스트 항목별 (12/2 사용자 결정, 시안 J 안 a): 끝난 Claude 대화의 「이 대화」 › 모델 · 컨텍스트, MCP 도구 펼침 (예제 실행기의 항목별 몫, shots.mjs가 내리고 펼침)
+  ['agent-context', '#/agent/{done}', '컨텍스트 항목별', '+이 대화 칸 버튼'],
+  // Codex 대화는 쓴 양 / 창과 막대 하나만 (ACP usage_update뿐). 같은 대화를 Codex 대화처럼 바꿔 찍는다 (shots.mjs)
+  ['agent-codex-context', '#/agent/{done}', '컨텍스트 막대', '+이 대화 칸 버튼'],
   ['agent-central-more', '#/agent/{central}', '토론 기록 칸 버튼', '사이드바 더 보기'],
   // 중앙 대화 머리줄 ⋯ (12/1 사용자 결정): 보관 대신 「새로 시작」 하나 (제목 바꾸기 · 새로 시작 · 삭제)
   ['agent-central-menu', '#/agent/{central}', '대화 더 보기 항목', '대화 더 보기'],

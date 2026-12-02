@@ -31,6 +31,8 @@ import { noteClaudeLimit, usageLimits, type Limits } from './agentLimits.js'
 import { noteClaudeSpend } from './agentSpend.js'
 import { apiLimitNotice } from './agentApiLimit.js'
 import { JobTracker } from './agentJobs.js'
+import { breakdownOf, contextUsageOf } from './agentContextUsage.js'
+import type { ContextBreakdown } from '@rw/core/contract/agentChats'
 
 /** 묶은 앱이면 이 컴퓨터의 claude를 쓴다 (ask.ts의 claudeExecutable) */
 const executable = (): { pathToClaudeCodeExecutable?: string } => { const p = claudeExecutable(); return p ? { pathToClaudeCodeExecutable: p } : {} }
@@ -284,9 +286,11 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
       return ok
     }, unread: () => unread.left(), stopTask: (id) => q.stopTask(id) })
     let context = 0
+    // 사용자가 보낸 /context의 구조 값 (12/2): 차례 끝 물음이 안 되면 이것을 남긴다
+    let slashContext: ContextBreakdown | undefined
     try {
       for await (const m of q) {
-        const msg = m as Parameters<typeof eventsOf>[0] & { message?: { usage?: Usage } }
+        const msg = m as Parameters<typeof eventsOf>[0] & { message?: { usage?: Usage }; context_usage?: unknown }
         // 계정마다 한도 (11/20 시안 4절): 이 계정 폴더의 값으로 적어 둔다 (설정 › 에이전트 › 에이전트 계정과 기기관리)
         if (msg.type === 'rate_limit_event') noteClaudeLimit(input.env?.CLAUDE_CONFIG_DIR, msg.rate_limit_info)
         // 콘솔 계정의 이번 달 추정 지출 (11/30): 이 계정 폴더의 값에 이 세션이 늘린 만큼 더한다 (agentSpend.ts)
@@ -298,9 +302,14 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         let seen: ReturnType<typeof jobs.see> = []
         try { seen = jobs.see(m) } catch { seen = [] }
         for (const j of seen) yield { type: 'job', ...j }
+        if (msg.type === 'assistant' && msg.context_usage) slashContext = breakdownOf(msg.context_usage, new Date().toISOString()) ?? slashContext
         for (const e of eventsOf(msg, context, input.compactWindow)) {
-          yield e.type === 'result' && spent !== undefined ? { ...e, spent } : e
-          if (e.type === 'result' && !input.inbox) done()
+          if (e.type !== 'result') { yield e; continue }
+          // 항목별 몫 (12/2 「이 대화」 › 모델 · 컨텍스트): 입력이 닫히기 전에 한 번 묻는다. 안 되면 /context 값, 그것도 없으면 없이 (차례는 그대로 끝난다)
+          const breakdown = e.ok ? (await contextUsageOf(q, new Date().toISOString())) ?? slashContext : undefined
+          slashContext = undefined
+          yield { ...e, ...(spent !== undefined && { spent }), ...(breakdown && { breakdown }) }
+          if (!input.inbox) done()
         }
         if (msg.type === 'assistant' && !msg.parent_tool_use_id && msg.uuid) yield { type: 'mark', uuid: msg.uuid }
       }

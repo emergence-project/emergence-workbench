@@ -14,8 +14,8 @@ import { useTerminalAvailable } from './TerminalPane'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { SideTabs, useTakeSection, type PaneTab, type SideTab, type useSideColumn } from './WorkAside'
-import { CONTEXT_SECTION, FreshStartButton } from './CentralFresh'
-import { compactsOf } from './centralLong'
+import { CONTEXT_SECTION } from './CentralFresh'
+import { ChatContext } from './AgentChatContext'
 import { secondsName } from './WorkLog'
 import { otherAppName, scopeName } from './AgentProjectPick'
 import { AgentChip, effortsOf, familyName, familyOf, isClaude, useModels } from './AgentPick'
@@ -25,9 +25,6 @@ import { EFFORT_NAME, effortLabel } from './ChatComposer'
 import { costName, useChat } from './AgentChats'
 import { SpendBar } from './ConsoleSpend'
 import { costOf, tokensName } from './agentTokens'
-
-/** 요약하는 선(없으면 컨텍스트 창)의 이만큼 차면 곧 요약된다고 알린다 */
-const COMPACT_HINT = 0.8
 
 /**
  * 「이 대화」 칸 맨 위 「기본정보」 (11/30 시안 chat-screen 1절 안 C: 대화 머리의 둘째 줄을 여기로, 문서 정보 칸과 같은 양식):
@@ -91,7 +88,8 @@ const when = (iso: string) => { const d = new Date(iso); return `${d.getMonth() 
 
 /**
  * 「이 대화」 칸 맨 아래 「모델 · 컨텍스트」 (10/28 20:10 피드백 "컨텍스트 윈도우, 기본정보등이 다 있으면", 11/30 차례: 기본정보부터 중요한 것 순):
- * 모델 · 지금(쓴 양 / 요약하는 선) · 요약 n번(마지막 시각) · 무채색 막대, 중앙이면 그 아래 「새로 시작」(11/30 사용자 결정), 그다음 쓴 토큰과 가격 · 일한 시간.
+ * 모델, 컨텍스트(12/2 사용자 결정 「Claude Code의 컨텍스트 절처럼」, AgentChatContext.tsx: 쓴 양 / 압축 창 · 항목별 막대 · 지금 압축 · 중앙이면 「새로 시작」 · 압축 n번 · 자동 압축 기준 · 항목별 목록),
+ * 그다음 쓴 토큰과 가격 · 일한 시간.
  * 차례가 끝나기 전에도 보인다. 중앙 입력란 위 띠의 「컨텍스트 보기 ›」가 이 절로 내려온다
  */
 export function ChatUsage({ chat }: { chat: Chat }) {
@@ -103,23 +101,14 @@ export function ChatUsage({ chat }: { chat: Chat }) {
   const cost = costOf(results)
   const secs = results.reduce((s, r) => s + (r.seconds ?? 0), 0)
   const tokens = results.reduce((s, r) => s + (r.tokens ? r.tokens.in + r.tokens.out : 0), 0)
-  const context = [...results].reverse().find((r) => r.context)?.context
-  const compacts = compactsOf(chat.items)
-  // 막대는 요약하는 선까지 (11/23: 1M 창 대비 9%로 보이다 갑자기 요약돼서)
-  const limit = context ? context.compactAt ?? context.window : 0
-  const share = context ? Math.min(1, context.used / limit) : 0
   return (
     <section ref={ref} className="ac-info" data-ui="이 대화 정보">
       <h3>{t('모델 · 컨텍스트', 'Model · context')}</h3>
       <dl className="ac-info-list">
         <dt>{t('모델', 'Model')}</dt><dd><AgentChip agent={chat.agent} /> {familyName(chat.model, models)}{isClaude(chat.agent) ? effortsOf(chat.model, models).length > 0 && ` · ${EFFORT_NAME[chat.effort]}` : familyOf(chat.model, models).suffix && ` · ${effortLabel(familyOf(chat.model, models).suffix)}`}</dd>
-        <dt>{t('지금', 'Now')}</dt><dd data-ui="컨텍스트" title={context?.compactAt ? t(`${tokensName(context.compactAt)}쯤 되면 앞 내용을 요약합니다 (모델 컨텍스트 창 ${tokensName(context.window)})`, `Summarized around ${tokensName(context.compactAt)} (model context window ${tokensName(context.window)})`) : undefined}>{context ? <>{tokensName(context.used)} / {tokensName(limit)} <span className="muted">· {Math.round(share * 100)}%</span></> : <span className="muted">{t('첫 차례가 끝나면 보입니다', 'Shown after the first turn')}</span>}</dd>
-        {(isClaude(chat.agent) || compacts.count > 0) && <><dt>{t('요약', 'Summarized')}</dt><dd data-ui="요약 횟수" title={t('앞 내용을 요약한 횟수 (자동 · /compact)', 'Times earlier turns were summarized (auto or /compact)')}>{compacts.last ? <>{t(`${compacts.count}번`, `${compacts.count} time${compacts.count > 1 ? 's' : ''}`)} <span className="muted">· {t('마지막', 'last')} {when(compacts.last)}</span></> : <span className="muted">{t('아직 없음', 'Not yet')}</span>}</dd></>}
       </dl>
-      {context && <div className="ac-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-label={t('컨텍스트', 'Context')}><i style={{ width: `${share * 100}%` }} /></div>}
-      {context && share >= COMPACT_HINT && isClaude(chat.agent) && <span className="muted ac-hint">{context.compactAt ? t('곧 앞 내용을 자동으로 요약합니다. 나눌 만한 곳이면 /compact로 먼저 요약할 수 있습니다', 'Earlier turns will be summarized soon. At a good break, /compact summarizes them now') : t('컨텍스트가 많이 찼습니다. /compact로 앞 내용을 요약할 수 있습니다', 'The context window is nearly full. /compact summarizes earlier turns')}</span>}
-      {chat.rid === CENTRAL_RID && !chat.machine && !chat.archived && <div className="ac-fresh-row"><FreshStartButton chat={chat} /></div>}
-      <dl className="ac-info-list">
+      <ChatContext chat={chat} />
+      <dl className="ac-info-list ctx-after">
         <dt>{t('사용 토큰', 'Tokens used')}</dt><dd>{tokens > 0 ? `${tokensName(tokens)} (${t(`차례 ${results.length}번`, `${results.length} turn${results.length > 1 ? 's' : ''}`)})` : t('아직 없음', 'None yet')}{cost > 0 && <span className="muted" data-ui="대화 비용" title={costName(cost, billed)}> · {billed ? t(`API로 청구됨 · 약 $${cost.toFixed(2)}`, `billed to the API · about $${cost.toFixed(2)}`) : t(`API 가격 약 $${cost.toFixed(2)}`, `about $${cost.toFixed(2)} at API prices`)}</span>}</dd>
         {secs > 0 && <><dt>{t('일한 시간', 'Time worked')}</dt><dd>{secondsName(secs)}</dd></>}
       </dl>

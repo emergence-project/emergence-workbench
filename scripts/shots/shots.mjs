@@ -31,6 +31,21 @@ const SCREENS = selectScreens(options.sample).filter(([name]) => !only.size || o
 const PHONES = PHONE_SCREENS.filter(([name]) => !only.size || only.has(name))
 console.log(`화면 검사: ${options.viewport.width}×${options.viewport.height}${options.scale === 1 ? ' · 1x' : ''} · ${options.theme} · ${options.sample} · ${SCREENS.length}개`)
 
+/** 중앙의 컨텍스트 항목별 몫 (12/2, 시안 J 안 a의 수): 쓴 양 86k / 압축 창 183k(중앙 15% · 모델 창 100만 → 압축 선 150k + 버퍼 33k) */
+const sampleBreakdown = (at) => ({
+  at, total: 86_000, window: 183_000, threshold: 150_000,
+  parts: [
+    { key: 'system-prompt', kind: 'used', tokens: 9_200 }, { key: 'system-tools', kind: 'used', tokens: 9_600 }, { key: 'mcp-tools', kind: 'used', tokens: 6_200 },
+    { key: 'mcp-instructions', kind: 'used', tokens: 1_900 }, { key: 'skills', kind: 'used', tokens: 2_400 }, { key: 'agents', kind: 'used', tokens: 300 },
+    { key: 'memory', kind: 'used', tokens: 0 }, { key: 'messages', kind: 'used', tokens: 56_400 },
+    { key: 'mcp-tools', kind: 'deferred', tokens: 41_000 }, { key: 'system-tools', kind: 'deferred', tokens: 7_800 },
+    { key: 'buffer', kind: 'buffer', tokens: 33_000 }, { key: 'free', kind: 'free', tokens: 64_000 },
+  ],
+  mcp: [{ name: 'emergence-workbench', tokens: 5_400, count: 61 }, { name: 'calendar', tokens: 800, count: 3 }],
+  skills: [{ name: 'pdf', tokens: 900 }, { name: 'docx', tokens: 700 }, { name: 'xlsx', tokens: 500 }, { name: 'pptx', tokens: 300 }],
+  agents: [{ name: 'Explore', tokens: 300 }],
+})
+
 function run(cmd, args, env = {}) {
   return new Promise((resolve, reject) => {
     const p = spawn(cmd, args, { cwd: root, stdio: 'inherit', env: { ...process.env, ...env } })
@@ -423,8 +438,9 @@ try {
       const ago = (min) => new Date(Date.now() - min * 60_000).toISOString()
       const more = [
         { kind: 'compact', at: ago(180), auto: true, before: 165_000, after: 31_000 },
-        { kind: 'compact', at: ago(42), auto: true, before: 166_000, after: 30_000 },
-        { kind: 'result', at: ago(5), ok: true, seconds: 40, context: { used: 142_000, window: 200_000, compactAt: 167_000 } },
+        { kind: 'compact', at: ago(32), auto: true, before: 150_000, after: 29_000 },
+        // 항목별 몫 (12/2, 시안 J 안 a의 수): 중앙 15% · 모델 창 100만 → 압축 선 150k, 압축 창 183k
+        { kind: 'result', at: ago(5), ok: true, seconds: 40, context: { used: 86_000, window: 1_000_000, compactAt: 150_000 }, breakdown: sampleBreakdown(ago(5)) },
       ]
       await page.route(/\/api\/agent-chats\//, async (route) => {
         const url = new URL(route.request().url())
@@ -432,6 +448,18 @@ try {
         const res = await route.fetch()
         const body = await res.json().catch(() => null)
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...more] } } : body })
+      })
+    }
+    if (name === 'agent-codex-context' && done) {
+      // Codex 대화 (12/2): ACP가 알려 주는 쓴 양 · 창만 있고 항목별 몫 · 압축 선 · 압축 기록이 없다. 같은 대화를 그렇게 바꿔 보인다
+      await page.goto('about:blank')
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        const items = body?.chat?.items.filter((x) => x.kind !== 'compact').map((x) => (x.kind === 'result' ? { kind: 'result', at: x.at, ok: x.ok, seconds: x.seconds, tokens: x.tokens, ...(x.context && { context: { used: 48_000, window: 272_000 } }) } : x))
+        return route.fulfill({ response: res, json: items ? { ...body, chat: { ...body.chat, agent: 'codex', model: 'default', items } } : body })
       })
     }
     if (name === 'notice-bell') {
@@ -522,6 +550,11 @@ try {
     // 이식 안내서 (11/19) · 설정 › 에이전트 › 계정 › 질문 답변용 키 (11/20, 12/1 옮김) · 계정 › 에이전트 계정 줄 (12/1): 화면 아래쪽에 있어 그 부위가 화면 가운데 오게 내린다
     // 검토 카드 (agent-review) · 질문에 답할 AI (settings-ai-pick): 앞 화면과 주소가 같아, 그 부위가 가운데 오게 내려야 제 상태가 찍힌다
     if (name === 'project-records-done' || name === 'about-ports' || name === 'about-port-link' || name === 'settings-ai-keys' || name === 'settings-device-accounts' || name === 'settings-device-account-login' || name === 'settings-account-agents' || name === 'settings-central-memo' || name === 'settings-google' || name === 'agent-review' || name === 'agent-ask-done' || name === 'agent-answer' || name === 'agent-answer-steps' || name === 'dark-agent-answer' || name === 'agent-panel-answer' || name === 'settings-ai-pick' || name === 'settings-agent-always-ask' || name === 'settings-agent-list' || name === 'settings-agent-auto-review' || name === 'settings-agent-limits' || name === 'settings-agent-mcp') await page.locator(String(uiSel)).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: ${uiSel}까지 내리지 못함`))
+    // 컨텍스트 (12/2): 「이 대화」 칸을 모델 · 컨텍스트까지 내리고, 항목별이면 MCP 도구 목록을 펼친다
+    if (name === 'agent-context' || name === 'agent-codex-context') {
+      if (name === 'agent-context') await page.locator('[data-ui="컨텍스트 펼침 목록"]').filter({ visible: true }).first().click({ timeout: 10_000 }).catch(() => problems.push(`${name}: MCP 도구 목록을 펼치지 못함`))
+      await page.locator('[data-ui="이 대화 정보"]').filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 모델 · 컨텍스트까지 내리지 못함`))
+    }
     // 받을 대화 고르기 (12/1): 메뉴는 버튼이 움직이면 닫히므로, 검토 카드를 가운데로 내린 뒤에 ▾를 누른다
     if (name.endsWith('agent-review-pass')) {
       const pick = page.locator('[data-ui="검토 카드"] [data-ui="받을 대화 고르기"]').filter({ visible: true }).first()
@@ -619,7 +652,7 @@ try {
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
-    if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long' || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }

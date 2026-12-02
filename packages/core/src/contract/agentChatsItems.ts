@@ -1,6 +1,8 @@
 /** 에이전트 대화 계약의 바탕: 대화 · 항목 · 범위 · 모델 · 목록 줄의 모양 (agentChats.ts에서 나눔, agentChats.ts가 모두 다시 내보낸다) */
 import { z } from 'zod'
 import { ACCOUNT_ROLES, ClaudeAccountRow } from './claudeAccounts.js'
+import { ContextBreakdown } from './agentContext.js'
+export * from './agentContext.js'
 
 /** /usage 카드의 계정 한 줄: 이름 · 요금제 · 맡은 대화 종류 · 이 대화의 계정인가 · 한도 (못 읽었으면 없음) */
 export const UsageRow = z.object({
@@ -170,10 +172,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('bypass'), at: z.string(), command: z.string(), how: z.enum(['once', 'always']) }).strict(),
   /**
    * 차례 끝. cost = 쓴 토큰을 API 요금으로 친 값(구독 로그인이면 청구되지 않음), tokens = 이 차례에 넣고(in, 캐시 포함) 낸(out) 토큰,
-   * context = 마지막 요청의 맥락 크기와 그 모델의 맥락 창
+   * context = 마지막 요청의 맥락 크기와 그 모델의 맥락 창, breakdown = Claude Code가 어림한 항목별 몫 (12/2, Claude 대화만. 대화의 마지막 것만 남긴다)
    */
   // cost = SDK total_cost_usd (그 에이전트를 연 뒤의 누적), spent = 이 차례에 늘어난 몫 (11/30, 서버 agentSpend.ts)
-  z.object({ kind: z.literal('result'), at: z.string(), ok: z.boolean(), cost: z.number().optional(), spent: z.number().optional(), seconds: z.number().optional(), tokens: z.object({ in: z.number(), out: z.number() }).strict().optional(), context: z.object({ used: z.number(), window: z.number(), compactAt: z.number().optional() }).strict().optional() }).strict(),
+  z.object({ kind: z.literal('result'), at: z.string(), ok: z.boolean(), cost: z.number().optional(), spent: z.number().optional(), seconds: z.number().optional(), tokens: z.object({ in: z.number(), out: z.number() }).strict().optional(), context: z.object({ used: z.number(), window: z.number(), compactAt: z.number().optional() }).strict().optional(), breakdown: ContextBreakdown.optional() }).strict(),
   /**
    * 앱이 다시 켜지며 끊긴 명령 (11/30 피드백 「앱 다시 시작 · 반영 대기」): 돌던 차례의 끝에 결과 없이 남은 명령 하나에 한 줄.
    * tool = 도구(Bash · app_submit …), command = 명령 머리. 결과는 모른다 (agentInterrupted.ts)
