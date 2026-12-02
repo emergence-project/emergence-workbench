@@ -1,12 +1,12 @@
 // 설정 › 에이전트 › 권한과 자동화 범위 › 앱이 정하는 값 (12/2, 시안 「에이전트 설정 탭 넷」 3절, 결정 8 C 「앱이 정하는 값도 고칠 수 있게」).
-// 동시 실행 수(앱이 컴퓨터 크기로 정한 상한보다 낮추기만) · 자동 압축 기준(Claude 대화가 이만큼 차면 앞 내용을 요약). 값은 설정의 limits, 서버와 맞춘 맥은 서버의 값
-import { CHAT_PICK_MAX, COMPACT_WINDOW, COMPACT_WINDOWS, compactAtOf } from '@rw/core'
+// 동시 실행 수(앱이 컴퓨터 크기로 정한 상한보다 낮추기만) · 자동 압축 기준(Claude 대화가 모델 창의 이 %만큼 차면 앞 내용을 요약, 중앙 대화 · 그 밖의 대화 두 줄, 12/2 시안 i-pct).
+// 값은 설정의 limits, 서버와 맞춘 맥은 서버의 값
+import { CHAT_PICK_MAX, COMPACT_DEFAULTS, COMPACT_PCTS, MODEL_WINDOW_GUESS, compactPctOf, type AgentLimits } from '@rw/core'
 import type { AgentSettingsBody } from '@rw/core/contract/settings'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from './api'
 import { locked } from './AgentPrefs'
-import { tokensName } from './agentTokens'
 import { t } from './i18n'
 import { qk } from './queries'
 
@@ -25,7 +25,6 @@ export function AgentLimits() {
   const chats = s.limits?.chats
   // 고를 수 있는 수: 1부터 앱이 정한 상한까지 (다른 컴퓨터에서 정한 값이 그보다 크면 그 값도 남겨 보인다)
   const counts = [...Array.from({ length: cap }, (_, i) => i + 1), ...(chats && chats > cap ? [chats] : [])]
-  const compact = s.limits?.compact ?? COMPACT_WINDOW
   return (<>
     <h3 className="set-h3">{t('앱이 정하는 값', 'Values the app sets')}</h3>
     <div className="set-rows" data-ui="앱이 정하는 값">
@@ -40,15 +39,34 @@ export function AgentLimits() {
           {counts.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </div>
-      <div className="set-row" data-ui="자동 압축 기준">
-        <div>
-          <div className="set-name">{t('자동 압축 기준', 'Auto-compact at')}</div>
-          <div className="set-desc">{t('Claude 대화가 이만큼 차면 앞 내용을 요약해 이어 갑니다. 모델의 한도를 넘지 않습니다. 높일수록 한 차례가 비싸집니다.', 'A Claude conversation summarizes earlier turns and goes on when its context reaches this. Never above the model\'s limit. Higher costs more per turn.')}</div>
-        </div>
-        <select className="rs-select set-select" value={compact} disabled={off} aria-label={t('자동 압축 기준', 'Auto-compact at')} onChange={(e) => { const w = Number(e.target.value); save({ limits: { compact: w === COMPACT_WINDOW ? null : w } }) }}>
-          {COMPACT_WINDOWS.map((w) => <option key={w} value={w}>{tokensName(compactAtOf(w))}{w === COMPACT_WINDOW ? t(' (처음 값)', ' (default)') : ''}</option>)}
+      <CompactRow central limits={s.limits} off={off} save={save} />
+      <CompactRow central={false} limits={s.limits} off={off} save={save} />
+      <p className="set-desc ag-compact-note">{t('퍼센트는 모델의 컨텍스트 창 전체 기준입니다. 지금 Claude 모델(Opus · Sonnet · Haiku · Fable)은 창이 모두 100만이라 10%가 약 10만입니다. 창이 20만인 모델이면 같은 %에서 그만큼 일찍 요약합니다. 처음 값은 잰 값이 아니라 판단입니다.', 'The percent is of the model\'s whole context window. Current Claude models (Opus, Sonnet, Haiku, Fable) all have a 1M window, so 10% is about 100k. A model with a 200k window summarizes that much earlier at the same percent. The defaults are a judgment, not a measurement.')}</p>
+    </div>
+  </>)
+}
+
+/** 자동 압축 기준 한 줄: 이름 · 설명(지금 모델이면 몇 토큰에서) · 막대 · % 고르기. 처음 값을 고르면 칸을 지워 앱이 정하게 */
+function CompactRow({ central, limits, off, save }: { central: boolean; limits?: AgentLimits; off: boolean; save: (patch: AgentSettingsBody) => void }) {
+  const pct = compactPctOf(limits, central)
+  const first = COMPACT_DEFAULTS[central ? 'central' : 'other']
+  const at = Math.round((pct / 100) * MODEL_WINDOW_GUESS)
+  const name = central ? t('자동 압축 기준 · 중앙 대화', 'Auto-compact · Central') : t('자동 압축 기준 · 그 밖의 대화', 'Auto-compact · Other conversations')
+  const desc = central
+    ? t(`중앙 대화가 모델 창의 이만큼 차면 앞 내용을 요약해 이어 갑니다. 지금 모델(창 100만)이면 약 ${at / 10_000}만 토큰에서.`, `Central summarizes earlier turns and goes on when its context fills this share of the model window. With the current models (1M window) that is about ${at / 1000}k tokens.`)
+    : t(`프로젝트 · 하위 대화 · 앱 고치기 · 피드백 처리. 지금 모델이면 약 ${at / 10_000}만 토큰에서. 높일수록 한 차례가 비싸집니다.`, `Project, sub-conversations, app fixes and feedback. About ${at / 1000}k tokens with the current models. Higher costs more per turn.`)
+  return (
+    <div className="set-row" data-ui={central ? '자동 압축 기준 중앙' : '자동 압축 기준 그 밖'}>
+      <div>
+        <div className="set-name">{name}</div>
+        <div className="set-desc">{desc}</div>
+      </div>
+      <div className="ag-compact-val">
+        <div className="ac-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={name}><i style={{ width: `${pct}%` }} /></div>
+        <select className="rs-select set-select" value={pct} disabled={off} aria-label={name} onChange={(e) => { const p = Number(e.target.value); save({ limits: { [central ? 'compactCentralPct' : 'compactOtherPct']: p === first ? null : p } }) }}>
+          {COMPACT_PCTS.map((p) => <option key={p} value={p}>{p}%{p === first ? t(' (처음 값)', ' (default)') : ''}</option>)}
         </select>
       </div>
     </div>
-  </>)
+  )
 }

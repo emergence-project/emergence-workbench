@@ -87,3 +87,7 @@
 @container (max-width: 560px) {
   .ag-steps td[data-label]::before { content: attr(data-label); display: block; color: var(--text-3); font-size: var(--fs-xs); }
 }
+/* 앱이 정하는 값 › 자동 압축 기준 (AgentLimits.tsx, 12/2 시안 i-pct): 오른쪽에 무채색 막대(.ac-meter)와 % 고르기, 두 줄 아래 설명 한 줄 */
+.ag-compact-val { display: flex; align-items: center; gap: var(--sp-3); flex: none; }
+.ag-compact-val .ac-meter { width: 72px; }
+.ag-compact-note { margin: 0; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line); }

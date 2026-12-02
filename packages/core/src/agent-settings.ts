@@ -84,44 +84,67 @@ export interface AgentSettings {
 /**
  * 앱이 정하는 값 (12/2, 시안 「에이전트 설정 탭 넷」 3절, 결정 8 C 「앱이 정하는 값도 고칠 수 있게」).
  * chats = 동시에 도는 대화 수 (앱이 컴퓨터 크기로 정한 상한보다 낮추기만, 서버 appMemory.ts chatCap).
- * compactCentral · compactOther = 자동 압축 창 (토큰, Claude Code의 CLAUDE_CODE_AUTO_COMPACT_WINDOW): 중앙 대화 · 그 밖의 대화 (12/2 사용자 결정 「대화 종류별로 나눔」).
- * 12/2 첫 판의 한 값 compact는 읽을 때 두 칸으로 옮긴다 (normalizeLimits)
+ * compactCentralPct · compactOtherPct = 자동 압축 기준 (모델 컨텍스트 창 전체의 %): 중앙 대화 · 그 밖의 대화 (12/2 사용자 결정 「대화 종류별로 나눔, 퍼센트로」, 시안 i-pct).
+ * 12/2 첫 판의 토큰 창 한 값 compact는 읽을 때 두 칸의 %로 옮긴다 (normalizeLimits)
  */
-export interface AgentLimits { chats?: number; compactCentral?: number; compactOther?: number }
+export interface AgentLimits { chats?: number; compactCentralPct?: number; compactOtherPct?: number }
 /** 동시 실행 수로 고를 수 있는 가장 큰 값 (서버 appMemory.ts CHAT_MAX와 같다) */
 export const CHAT_PICK_MAX = 8
-/** 자동 압축 창: 고를 수 있는 값. 10만보다 작으면 Claude Code가 받지 않는다 */
-export const COMPACT_WINDOWS = [100_000, 150_000, 200_000, 300_000, 500_000] as const
+/** 자동 압축 기준으로 고를 수 있는 % (모델 창 전체 기준). 지금 Claude 모델은 창이 100만이라 10% = 약 10만 토큰 */
+export const COMPACT_PCTS = [10, 15, 20, 30, 50] as const
 /**
- * 자동 압축 창의 처음 값 (12/2 사용자 결정): 중앙 15만 · 그 밖의 대화 30만. 잰 값이 아니라 판단이다:
- * 중앙은 일이 자주 바뀌어 일찍 줄이고, 한 가지 일을 길게 하는 대화는 앞 맥락을 오래 둔다 (그 전에는 모든 대화가 20만, 11/23)
+ * 자동 압축 기준의 처음 값 (12/2 사용자 결정): 중앙 15% · 그 밖의 대화 30%. 잰 값이 아니라 판단이다:
+ * 중앙은 일이 자주 바뀌어 일찍 줄이고, 한 가지 일을 길게 하는 대화는 앞 맥락을 오래 둔다 (그 전에는 모든 대화가 창 20만 = 약 16.7만에서, 11/23)
  */
-export const COMPACT_DEFAULTS = { central: 150_000, other: 300_000 } as const
-/** 이 대화가 쓰는 자동 압축 창 (설정에 없으면 처음 값) */
-export const compactWindowOf = (limits: AgentLimits | undefined, central: boolean): number =>
-  (central ? limits?.compactCentral : limits?.compactOther) ?? COMPACT_DEFAULTS[central ? 'central' : 'other']
+export const COMPACT_DEFAULTS = { central: 15, other: 30 } as const
+/** 모델의 창을 아직 모를 때(첫 차례 전) 보는 값: 지금 Claude 모델(Opus · Sonnet · Haiku · Fable 5.x)은 모두 100만 */
+export const MODEL_WINDOW_GUESS = 1_000_000
 /** Claude Code는 응답 몫(약 2만)과 여유(약 1.3만)를 남기고 줄인다: 12만일 때 8.7만에서 줄었다 (11/23 대화 기록). 차례 끝 줄 · 「이 대화」 막대가 재는 선은 창에서 이만큼 뺀 값 */
 export const COMPACT_RESERVE = 33_000
+/** Claude Code가 받는 가장 작은 자동 압축 창 (CLAUDE_CODE_AUTO_COMPACT_WINDOW는 10만부터) */
+export const COMPACT_WINDOW_MIN = 100_000
 /** 창 크기 → 실제로 요약하는 맥락 크기 (모델의 창이 더 작으면 그 창에서) */
 export const compactAtOf = (window: number, model?: number): number => Math.min(model ?? window, window) - COMPACT_RESERVE
+/** 이 대화가 쓰는 자동 압축 기준 % (설정에 없으면 처음 값) */
+export const compactPctOf = (limits: AgentLimits | undefined, central: boolean): number =>
+  (central ? limits?.compactCentralPct : limits?.compactOtherPct) ?? COMPACT_DEFAULTS[central ? 'central' : 'other']
+/**
+ * % → Claude Code에 넘길 자동 압축 창 (CLAUDE_CODE_AUTO_COMPACT_WINDOW). Claude Code는 창에서 COMPACT_RESERVE를 남기고 줄이므로 그만큼 더해,
+ * 모델 창의 정확히 그 %에서 요약하게 한다. 모델 창을 넘지 않고, Claude Code가 받는 가장 작은 값(10만)보다 작지 않다.
+ * CLAUDE_AUTOCOMPACT_PCT_OVERRIDE는 쓰지 않는다: 그 %는 창 전체가 아니라 (자동 압축 창 − 응답 몫)의 %이고 기본 선보다 올리지 못한다 (Claude Code 2.1.322)
+ */
+export const compactWindowFor = (pct: number, model = MODEL_WINDOW_GUESS): number =>
+  Math.min(model, Math.max(COMPACT_WINDOW_MIN, Math.round((pct / 100) * model) + COMPACT_RESERVE))
+/** 12/2 첫 판의 토큰 창 (옛 설정 limits.compact로만 읽는다) */
+const OLD_COMPACT_WINDOWS = [100_000, 150_000, 200_000, 300_000, 500_000] as const
+/**
+ * 옛 토큰 창 W → 가장 가까운 % (요약하던 선 W − 3.3만을 100만 창의 %로, 같은 거리면 높은 쪽): 직접 고른 맥의 요약하는 자리가 거의 그대로다.
+ * 10만 → 10% · 15만 → 10% · 20만 → 15% · 30만 → 30% · 50만 → 50%
+ */
+export function pctFromOldWindow(window: number): number {
+  const want = ((window - COMPACT_RESERVE) / MODEL_WINDOW_GUESS) * 100
+  let best: number = COMPACT_PCTS[0]
+  for (const p of COMPACT_PCTS) if (Math.abs(p - want) <= Math.abs(best - want)) best = p
+  return best
+}
 
-const compactPick = (v: unknown): number | undefined => COMPACT_WINDOWS.find((x) => x === v)
+const pctPick = (v: unknown): number | undefined => COMPACT_PCTS.find((x) => x === v)
 
 /**
  * 바꾸기 몸 · 저장된 값의 limits: 칸이 null이면 지워 앱이 정하게, 없으면 지금 값을 둔다.
- * 옛 한 값 compact(12/2 첫 판, 또는 옛 버전의 맥 · 서버가 보낸 것)는 두 칸 모두의 값이다: 사용자가 직접 고른 값을 두 줄 모두 그대로 쓴다.
- * 고르지 않았으면 compact가 없으므로 새 처음 값(중앙 15만 · 그 밖 30만)이 된다
+ * 옛 한 값 compact(토큰 창, 12/2 첫 판이나 옛 버전의 맥 · 서버가 보낸 것)는 두 칸 모두의 %로 옮긴다 (pctFromOldWindow): 사용자가 직접 고른 자리를 두 줄 모두 거의 그대로 둔다.
+ * 고르지 않았으면 compact가 없으므로 새 처음 값(중앙 15% · 그 밖 30%)이 된다
  */
 function normalizeLimits(raw: unknown, base: AgentLimits | undefined): AgentLimits | undefined {
-  const src: { chats?: unknown; compact?: unknown; compactCentral?: unknown; compactOther?: unknown } = raw && typeof raw === 'object' ? raw : {}
+  const src: { chats?: unknown; compact?: unknown; compactCentralPct?: unknown; compactOtherPct?: unknown } = raw && typeof raw === 'object' ? raw : {}
   const out: AgentLimits = { ...base }
   if (src.chats === null) delete out.chats
   else if (typeof src.chats === 'number' && Number.isInteger(src.chats) && src.chats >= 1 && src.chats <= CHAT_PICK_MAX) out.chats = src.chats
-  if (src.compact === null) { delete out.compactCentral; delete out.compactOther }
-  else { const w = compactPick(src.compact); if (w) { out.compactCentral = w; out.compactOther = w } }
-  for (const k of ['compactCentral', 'compactOther'] as const) {
+  if (src.compact === null) { delete out.compactCentralPct; delete out.compactOtherPct }
+  else { const w = OLD_COMPACT_WINDOWS.find((x) => x === src.compact); if (w) out.compactCentralPct = out.compactOtherPct = pctFromOldWindow(w) }
+  for (const k of ['compactCentralPct', 'compactOtherPct'] as const) {
     if (src[k] === null) delete out[k]
-    else { const w = compactPick(src[k]); if (w) out[k] = w }
+    else { const p = pctPick(src[k]); if (p) out[k] = p }
   }
   return Object.keys(out).length ? out : undefined
 }

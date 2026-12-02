@@ -35,11 +35,12 @@ describe('대화 종류', () => {
 
 describe('앱이 정하는 값 (limits, 12/2)', () => {
   it('고를 수 있는 값만 남기고, null은 지워 앱이 정하게, 없는 칸은 지금 값', () => {
-    const s = normalizeAgentSettings({ limits: { chats: 2, compact: 300_000 } })
-    expect(s.limits).toEqual({ chats: 2, compact: 300_000 })
-    expect(normalizeAgentSettings({ limits: { compact: null } }, s).limits).toEqual({ chats: 2 })
-    expect(normalizeAgentSettings({ limits: { chats: null, compact: null } }, s).limits).toBeUndefined()
-    expect(normalizeAgentSettings({ limits: { chats: 0, compact: 123 } }).limits).toBeUndefined()
+    // 자동 압축 기준은 대화 종류별 % (12/2, 옛 토큰 창 compact는 agent-limits.test.ts)
+    const s = normalizeAgentSettings({ limits: { chats: 2, compactCentralPct: 10, compactOtherPct: 50 } })
+    expect(s.limits).toEqual({ chats: 2, compactCentralPct: 10, compactOtherPct: 50 })
+    expect(normalizeAgentSettings({ limits: { compactCentralPct: null, compactOtherPct: null } }, s).limits).toEqual({ chats: 2 })
+    expect(normalizeAgentSettings({ limits: { chats: null, compactCentralPct: null, compactOtherPct: null } }, s).limits).toBeUndefined()
+    expect(normalizeAgentSettings({ limits: { chats: 0, compactCentralPct: 123 } }).limits).toBeUndefined()
     expect(normalizeAgentSettings({ limits: { chats: 9 } }).limits).toBeUndefined()
     expect(normalizeAgentSettings({}, s).limits).toEqual(s.limits)
   })

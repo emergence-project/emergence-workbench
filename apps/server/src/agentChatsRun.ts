@@ -4,7 +4,7 @@ import path from 'node:path'
 import { CENTRAL_RID, type Reviewer } from '@rw/core/contract/agentChats'
 import type { Chat, ChatItem, ImageIn } from '@rw/core/contract/agentChats'
 import { appEnv, personalReadable } from './appWorktree.js'
-import { andAuto, autoOf, compactWindowOf, reviewersOf, type AgentSettings } from '@rw/core'
+import { andAuto, autoOf, reviewersOf, type AgentSettings } from '@rw/core'
 import { fillReview, reviewerName, reviewerOf } from './agentReviewers.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -23,6 +23,7 @@ import { AgentChatsBase, type Answer, keptPlan, LIVE, MAX_TEXT, type Session, ty
 import { limitLeft } from './agentMockupAsk.js'
 import { apiLimitNotice } from './agentApiLimit.js'
 import { anchorOf } from './agentAnchor.js'
+import { compactWindowOfChat } from './agentCompact.js'
 import { sandboxReady } from './agentIsolation.js'
 
 /** 차례 하나 돌리기와 끝난 뒤 처리 (agentChats.ts에서 나눔) */
@@ -226,8 +227,8 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         mode,
         model: c.model,
         effort: c.effort,
-        // 자동 압축 창은 대화 종류로 (12/2): 중앙 대화 · 그 밖의 대화 (프로젝트 · 하위 · 앱 고치기 · 피드백 등)
-        compactWindow: compactWindowOf(this.deps.settings?.().limits, c.rid === CENTRAL_RID),
+        // 자동 압축 기준은 대화 종류별 % (12/2): 중앙 대화 · 그 밖의 대화, 모델 창에 곱한다 (agentCompact.ts)
+        compactWindow: compactWindowOfChat(this.deps.settings?.().limits, c.rid === CENTRAL_RID, c.items),
         sessionId: c.sessionId,
         cwd: p.repo,
         extraDirs: app ? [] : this.deps.extraDirs(),

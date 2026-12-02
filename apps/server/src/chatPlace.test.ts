@@ -313,11 +313,15 @@ describe('대화를 서버에서', () => {
     expect(now.kinds).toMatchObject({ base: { trust: 'edit' }, project: { trust: 'ask' }, app: { model: 'sonnet' }, central: {} })
     expect(now.per['claude-code']).toEqual({ trust: 'edit', role: 'write' })
     // 앱이 정하는 값도 (12/2): 서버 값을 이 맥에 적고, 서버가 지우면 이 맥에서도 지운다. 앱이 정한 동시 실행 수는 서버의 것
-    server.limits = { chats: 2, compact: 300_000 }
+    server.limits = { chats: 2, compactCentralPct: 10, compactOtherPct: 50 }
     server.chatCap = 6
     const got = (await app.inject({ method: 'GET', url: '/api/settings/agents' })).json()
-    expect(got).toMatchObject({ limits: { chats: 2, compact: 300_000 }, chatCap: 6 })
-    expect((await mine()).limits).toEqual({ chats: 2, compact: 300_000 })
+    expect(got).toMatchObject({ limits: { chats: 2, compactCentralPct: 10, compactOtherPct: 50 }, chatCap: 6 })
+    expect((await mine()).limits).toEqual({ chats: 2, compactCentralPct: 10, compactOtherPct: 50 })
+    // 옛 버전 서버의 토큰 창 한 값은 두 줄의 %로 옮겨 적는다 (30만 → 30%)
+    server.limits = { chats: 2, compact: 300_000 }
+    await app.inject({ method: 'GET', url: '/api/settings/agents' })
+    expect((await mine()).limits).toEqual({ chats: 2, compactCentralPct: 30, compactOtherPct: 30 })
     delete server.limits
     await app.inject({ method: 'GET', url: '/api/settings/agents' })
     expect((await mine()).limits).toBeUndefined()
