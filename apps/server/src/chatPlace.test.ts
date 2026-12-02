@@ -82,6 +82,11 @@ describe('대화를 서버에서', () => {
     expect(calls).toHaveLength(n)
     expect(help.statusCode).toBe(409)
     expect(help.json().error).toContain('Mac Studio')
+    // 이 컴퓨터에서 도는 대화의 feedback_add (12/2 피드백 「검수 대화 #2」): 카드는 그 대화에 열리니 넘기지 않는다 (넘기면 서버가 이 대화를 몰라 404)
+    await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { chat: 'here1', kind: '수정', target: '피드백', text: '카드' } })
+    expect(calls).toHaveLength(n)
+    await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { chat: 's1', kind: '수정', target: '피드백', text: '카드' } })
+    expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/feedback/add')
     // 피드백 카드의 답 (12/1): 화면의 누름은 넘기고, MCP 입구의 표시가 붙은 요청은 넘기지 않고 거절한다 (넘기면 표시가 떨어져 서버가 화면의 요청으로 본다)
     const m = calls.length
     const viaAgent = await app.inject({ method: 'POST', url: '/api/agent-chats/s1/feedback-card', payload: { card: 'c1', answer: 'file' }, headers: { 'x-rw-agent': 'claude-code' } })

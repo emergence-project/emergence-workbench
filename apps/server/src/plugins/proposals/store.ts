@@ -61,29 +61,58 @@ export function addReport(fbDir: string, b: ReportBody, now = new Date(), worktr
   return { id, left: max - sent - 1, per: central ? 'day' : 'chat' }
 }
 
-/** 검수 판정 (feedback_screen, 검수 대화만). 하나라도 맞지 않으면 아무것도 쓰지 않는다 */
-export function screenReports(fbDir: string, chat: string, items: ScreenItem[], now = new Date()): { saved: number; raised: number } {
+/**
+ * 판정을 받아 줄지 보는 데 쓰는 것 (부르는 쪽이 대화 · 피드백에서 채운다, 12/2 피드백 「검수 대화」).
+ * told(at) = 사용자가 이 검수 대화에 at 뒤로 글을 썼나 (검수가 틀렸다고 지적한 뒤에만 자기 판정을 다시 한다).
+ * closed(key) = 반영이 끝난(닫힌) 피드백 키인가 (닫힌 피드백에는 합치지 않는다: 합치면 사용자에게 다시 오지 않는다)
+ */
+export interface ScreenCheck { told?: (at: string) => boolean; closed?: (key: string) => boolean }
+
+/**
+ * 다시 판정할 수 있는 보고인가: 이 검수 대화가 내린 판정이고, 사용자가 받기 · 거절 · 복원하지 않았고, 그 판정 뒤에 사용자가 이 대화에 글을 썼다.
+ * 맞으면 null, 아니면 까닭
+ */
+function redoBlock(r: Report, chat: string, check: ScreenCheck): string | null {
+  if (!r.screen || r.screen.chat !== chat) return t(`검수 대기가 아닙니다 (${r.state}). 다른 검수 대화의 판정은 다시 하지 않습니다`, `not waiting for screening (${r.state}). A verdict of another screening conversation is not judged again`)
+  if (r.state === '받음' || r.rejected || r.restored) return t(`사용자가 이미 받기 · 거절 · 복원한 보고라 다시 판정하지 않습니다 (${r.state})`, `the user already accepted, rejected or restored it (${r.state}); not judged again`)
+  if (!check.told?.(r.screen.at)) return t(`이 대화가 이미 판정했습니다 (${r.screen.verdict}). 사용자가 이 대화에서 그 판정이 틀렸다고 한 뒤에만 다시 판정합니다`, `this conversation already judged it (${r.screen.verdict}). Judge it again only after the user says in this conversation that the verdict was wrong`)
+  return null
+}
+
+/**
+ * 검수 판정 (feedback_screen, 검수 대화만). 하나라도 맞지 않으면 아무것도 쓰지 않는다.
+ * 검수 대기(검수 전 · 보류)가 아닌 보고는, 이 대화의 판정을 사용자가 이 대화에서 틀렸다고 한 뒤에만 다시 판정한다(redoBlock, 12/2 피드백 「검수 대화」)
+ */
+export function screenReports(fbDir: string, chat: string, items: ScreenItem[], now = new Date(), check: ScreenCheck = {}): { saved: number; raised: number } {
   const all = listReports(fbDir)
   const problems: string[] = []
   const seen = new Set<string>()
+  /** 다시 판정하는 보고 */
+  const redo = new Set<string>()
   for (const s of items) {
     const r = all.find((x) => x.id === s.id)
     if (seen.has(s.id)) problems.push(t(`${s.id}: 같은 보고를 두 번 판정했습니다`, `${s.id}: judged twice`))
     seen.add(s.id)
     if (!r) { problems.push(t(`${s.id}: 그런 보고가 없습니다`, `${s.id}: no such report`)); continue }
     if (r.chat === chat) problems.push(t(`${s.id}: 이 대화가 보낸 보고는 이 대화가 판정하지 않습니다`, `${s.id}: a conversation does not judge its own report`))
-    if (r.state !== '대기') problems.push(t(`${s.id}: 검수 대기가 아닙니다 (${r.state})`, `${s.id}: not waiting for screening (${r.state})`))
+    if (r.state !== '대기') {
+      const why = redoBlock(r, chat, check)
+      if (why) problems.push(`${s.id}: ${why}`)
+      else redo.add(s.id)
+    }
     if (s.verdict === '거름' && !s.criterion) problems.push(t(`${s.id}: 거름에는 걸린 기준 번호(criterion 1–5)가 필요합니다`, `${s.id}: drop needs the criterion number (1–5)`))
     if (s.verdict === '합침' && !s.into) problems.push(t(`${s.id}: 합침에는 합칠 곳(into: 보고 id 또는 피드백 키)이 필요합니다`, `${s.id}: merge needs into (a report id or feedback key)`))
+    if (s.verdict === '합침' && s.into && check.closed?.(s.into.trim())) problems.push(t(`${s.id}: ${s.into.trim()}은 반영이 끝난 피드백이라 합치지 않습니다(합치면 사용자에게 다시 오지 않습니다). 같은 문제가 남아 있으면 올리고 까닭에 그 키를 적으세요`, `${s.id}: ${s.into.trim()} is a feedback item already done; do not merge into it (the user would never see this again). If the problem is still there, raise it and name that key in the reasons`))
   }
-  // 올림은 검수 한 번(한 검수 대화)에 다섯까지: 사용자에게 가는 양을 묶는다
-  const before = all.filter((r) => r.screen?.chat === chat && r.screen.verdict === '올림').length
+  // 올림은 검수 한 번(한 검수 대화)에 다섯까지: 사용자에게 가는 양을 묶는다 (다시 판정하는 보고의 앞 올림은 빼고 센다)
+  const raisedBefore = all.filter((r) => r.screen?.chat === chat && r.screen.verdict === '올림' && !seen.has(r.id)).length
   const raised = items.filter((s) => s.verdict === '올림').length
-  if (before + raised > RAISE_MAX) problems.push(t(`올림은 검수 한 번에 ${RAISE_MAX}건까지입니다 (이미 ${before}건). 중요한 것만 올리고 나머지는 보류하거나 거르세요`, `At most ${RAISE_MAX} raised per screening (already ${before}). Raise only the important ones; hold or drop the rest`))
+  if (raisedBefore + raised > RAISE_MAX) problems.push(t(`올림은 검수 한 번에 ${RAISE_MAX}건까지입니다 (이미 ${raisedBefore}건). 중요한 것만 올리고 나머지는 보류하거나 거르세요`, `At most ${RAISE_MAX} raised per screening (already ${raisedBefore}). Raise only the important ones; hold or drop the rest`))
   if (problems.length) throw new WorkbenchError(400, problems.join('\n'))
   const when = stampOf(now)
   const dir = path.join(fbDir, SCREEN_DIR)
-  append(dir, when.date, items.map((s) => screenBlock(when, nonce(), chat, s)).join('\n\n'))
+  const verdictOf = (id: string) => (redo.has(id) ? all.find((x) => x.id === id)?.screen?.verdict : undefined)
+  append(dir, when.date, items.map((s) => screenBlock(when, nonce(), chat, s, verdictOf(s.id))).join('\n\n'))
   return { saved: items.length, raised }
 }
 

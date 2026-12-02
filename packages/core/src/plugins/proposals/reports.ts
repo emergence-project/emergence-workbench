@@ -9,7 +9,7 @@
  *  - report-answers/YYYY-MM-DD.md 사용자의 받기 · 거절 · 되살리기 · 의견 (앱만)
  * 값은 모두 한 줄이라(적을 때 줄바꿈을 공백으로) 글 속 줄이 새 항목 머리로 읽히지 않는다.
  */
-import { EVIDENCE_KINDS, REPORT_ANSWERS, REPORT_KINDS, REPORT_LEVELS, REPORT_TYPES, REPORT_URGENCIES, SCREEN_VERDICTS, type Answered, type Evidence, type Report, type ReportAnswer, type ReportBody, type ReportLevel, type ReportType, type ReportUrgency, type ScreenItem, type Screened } from '../../contract/proposals.js'
+import { EVIDENCE_KINDS, REPORT_ANSWERS, REPORT_KINDS, REPORT_LEVELS, REPORT_TYPES, REPORT_URGENCIES, SCREEN_VERDICTS, type Answered, type Evidence, type Report, type ReportAnswer, type ReportBody, type ReportLevel, type ReportType, type ReportUrgency, type ScreenItem, type ScreenVerdict, type Screened } from '../../contract/proposals.js'
 
 export const REPORT_DIR = 'reports'
 export const SCREEN_DIR = 'screening'
@@ -100,8 +100,8 @@ export function reportBlock(id: string, when: { date: string; time: string }, b:
   return lines.filter(Boolean).join('\n')
 }
 
-/** 검수 판정 항목 글 */
-export function screenBlock(when: { date: string; time: string }, nonce: string, chat: string, s: ScreenItem): string {
+/** 검수 판정 항목 글. before = 다시 판정이면 그 전 판정 */
+export function screenBlock(when: { date: string; time: string }, nonce: string, chat: string, s: ScreenItem, before?: ScreenVerdict): string {
   return [
     `## ${when.date} ${when.time} · ${s.verdict} · ${s.id} · ${nonce}`,
     '- 까닭:',
@@ -111,6 +111,7 @@ export function screenBlock(when: { date: string; time: string }, nonce: string,
     s.into && `- 합칠 곳: ${oneLine(s.into, 200)}`,
     s.importance && `- 중요도: ${s.importance}`,
     s.urgency && `- 긴급: ${s.urgency}`,
+    before && `- 다시 판정: ${before}`,
     `- 검수 대화: ${oneLine(chat, 80)}`,
   ].filter(Boolean).join('\n')
 }
@@ -164,10 +165,11 @@ export function replayReports(reports: Entry[], screens: Entry[], answers: Entry
         if (!verdict || rep.state === '받음') continue
         const crit = Number(ev.e.fields.get('기준'))
         const imp = pick(REPORT_LEVELS, ev.e.fields.get('중요도')), urg = pick(REPORT_URGENCIES, ev.e.fields.get('긴급')), typ = pick(REPORT_TYPES, ev.e.fields.get('유형'))
+        const before = pick(SCREEN_VERDICTS, ev.e.fields.get('다시 판정'))
         rep.screen = {
           at: at(ev.e), verdict, reasons: ev.e.reasons.length ? ev.e.reasons : ev.e.fields.get('까닭') ? [ev.e.fields.get('까닭')!] : [], chat: ev.e.fields.get('검수 대화') ?? '',
           ...(crit >= 1 && crit <= 5 && { criterion: crit }), ...(ev.e.fields.get('합칠 곳') && { into: ev.e.fields.get('합칠 곳') }),
-          ...(imp && { importance: imp }), ...(urg && { urgency: urg }), ...(typ && { type: typ }),
+          ...(imp && { importance: imp }), ...(urg && { urgency: urg }), ...(typ && { type: typ }), ...(before && { before }),
         }
         rep.state = verdict === '올림' ? '올림' : verdict === '보류' ? '대기' : '거름'
         if (verdict === '보류') { rep.held = true; rep.holds = (rep.holds ?? 0) + 1 } else delete rep.held

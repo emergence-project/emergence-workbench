@@ -90,11 +90,12 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
     description: [
       'Record your verdict on one or more reports. Give one item for each report.',
       `올림 (raise): the user sees it. At most ${RAISE_MAX} in this screening.`,
-      '합침 (merge): the same problem is already reported. Give into: the report id or the feedback key.',
+      '합침 (merge): the same problem is already reported. Give into: the report id or the feedback key. Do not merge into a feedback item that is already done: the app refuses it.',
       '거름 (drop): the report fails a criterion. Give criterion: the number (1-5).',
       '보류 (hold): you could not check the evidence. The next screening checks it again.',
       'reasons: one to five lines, one fact each. They show as a numbered list in the 검수 row of the report. Give type, importance and urgency only when you change them.',
       'If one item is wrong, the app records nothing. Then fix the item and call again.',
+      'If the user says in this conversation that one of your verdicts is wrong, check it again and call feedback_screen for that report with the new verdict. This works only for verdicts of this conversation, only after the user wrote here, and not after the user accepted, rejected or restored the report.',
     ].join('\n'),
     inputSchema: {
       items: z.array(z.object({

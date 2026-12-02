@@ -188,6 +188,32 @@ describe('검수와 사용자의 답', () => {
     expect(() => answerReport(dir, id, { answer: '받음' }, at(22, 31))).toThrow(/할 수 없습니다/)
   })
 
+  it('다시 판정 (12/2 피드백 「검수 대화」): 사용자가 그 검수 대화에서 틀렸다고 한 뒤에만, 그 대화의 판정만, 사용자가 답하기 전까지', () => {
+    const dir = fresh()
+    const a = addReport(dir, body({ chat: 'a', what: '보고 A' }), at(10)).id
+    const b = addReport(dir, body({ chat: 'b', what: '보고 B' }), at(10, 1)).id
+    screenReports(dir, 's', [{ id: a, verdict: '합침', reasons: ['같은 지적'], into: '2026-12-01 12:07 설정 › 에이전트' }, { id: b, verdict: '거름', reasons: ['효과가 작다'], criterion: 5 }], at(22))
+    const said = (after: string) => (x: string) => Date.parse(x) < Date.parse(after)
+    // 사용자가 그 뒤로 이 대화에 쓰지 않았으면 거절한다 (검수자가 혼자 판정을 뒤집지 않게)
+    expect(() => screenReports(dir, 's', [{ id: a, verdict: '올림', reasons: ['다시 봄'] }], at(22, 5), { told: () => false })).toThrow(/틀렸다고 한 뒤에만/)
+    // 다른 검수 대화는 다시 판정하지 않는다
+    expect(() => screenReports(dir, 's2', [{ id: a, verdict: '올림', reasons: ['다시 봄'] }], at(22, 5), { told: () => true })).toThrow(/다른 검수 대화/)
+    expect(screenReports(dir, 's', [{ id: a, verdict: '올림', reasons: ['합칠 곳이 이미 반영이 끝난 피드백이었다'] }], at(22, 5), { told: said('2026-12-02T22:03:00') })).toEqual({ saved: 1, raised: 1 })
+    expect(fs.readFileSync(path.join(dir, 'screening', '2026-12-02.md'), 'utf8')).toContain('- 다시 판정: 합침')
+    expect(listReports(dir).find((r) => r.id === a)).toMatchObject({ state: '올림', screen: { verdict: '올림', before: '합침', chat: 's' } })
+    // 사용자가 받기 · 거절 · 복원한 뒤에는 사용자의 결정이 앞선다
+    answerReport(dir, b, { answer: '되살림' }, at(22, 6))
+    expect(() => screenReports(dir, 's', [{ id: b, verdict: '거름', reasons: ['x'], criterion: 5 }], at(22, 7), { told: () => true })).toThrow(/이미 받기 · 거절 · 복원/)
+  })
+
+  it('반영이 끝난 피드백에는 합치지 않는다 (12/2 피드백 「검수 대화」)', () => {
+    const dir = fresh()
+    const { id } = addReport(dir, body(), at(10))
+    const closed = (k: string) => k === '2026-12-01 12:07 설정 › 에이전트'
+    expect(() => screenReports(dir, 's', [{ id, verdict: '합침', reasons: ['같은 지적'], into: '2026-12-01 12:07 설정 › 에이전트' }], at(22), { closed })).toThrow(/반영이 끝난 피드백/)
+    expect(screenReports(dir, 's', [{ id, verdict: '합침', reasons: ['같은 지적'], into: '2026-12-02 09:00 노트' }], at(22), { closed }).saved).toBe(1)
+  })
+
   it('검수 대화는 자기가 보낸 보고를 판정하지 않는다', () => {
     const dir = fresh()
     const { id } = addReport(dir, body({ chat: 'screen-1' }), at(10))

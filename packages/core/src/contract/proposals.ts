@@ -85,6 +85,8 @@ const Screened = z.object({
   at: z.string(), verdict: z.enum(SCREEN_VERDICTS), reasons: z.array(z.string()), chat: z.string(),
   criterion: z.number().optional(), into: z.string().optional(), type: z.enum(REPORT_TYPES).optional(),
   importance: z.enum(REPORT_LEVELS).optional(), urgency: z.enum(REPORT_URGENCIES).optional(),
+  /** 다시 판정한 것이면 그 전 판정 (사용자가 검수 대화에서 틀렸다고 해 검수자가 다시 판정함, 12/2 피드백 「검수 대화」) */
+  before: z.enum(SCREEN_VERDICTS).optional(),
 }).strict()
 export type Screened = z.infer<typeof Screened>
 const Answered = z.object({ at: z.string(), answer: z.enum(REPORT_ANSWERS), note: z.string().optional(), key: z.string().optional() }).strict()

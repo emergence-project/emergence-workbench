@@ -3,8 +3,8 @@
 // 거른 것은 표 아래 「검수에서 거른 것」, 줄마다 까닭 한 줄 + 「되살리기」. 부품 · 모양은 사용자 피드백 표 · 보고서와 같은 것을 쓴다 (feedback.css)
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { levelOf } from '@rw/core/plugins/proposals'
-import { CENTRAL_REPORTER, REPORT_KINDS, REPORT_TYPES, type ReportAnswer, type ReportState } from '@rw/core/contract/proposals'
+import { levelOf, REPORT_ID } from '@rw/core/plugins/proposals'
+import { CENTRAL_REPORTER, REPORT_KINDS, REPORT_TYPES, type ReportAnswer, type ReportState, type Screened, type ScreenVerdict } from '@rw/core/contract/proposals'
 import { ComposeBox } from '../../Conversation'
 import { flash } from '../../flash'
 import { t } from '../../i18n'
@@ -20,6 +20,7 @@ import { PROPOSALS_KEY, proposalsApi, type Report, type Reports } from './api'
 const PICKS: ReportState[] = ['올림', '대기', '받음', '거름']
 const PICK_NAME: Record<ReportState, string> = { 올림: t('올림', 'Raised'), 대기: t('검수 대기', 'Waiting'), 받음: t('받음', 'Accepted'), 거름: t('거름', 'Dropped') }
 const STATE_NAME: Record<ReportState, string> = { 올림: t('올림', 'Raised'), 대기: t('대기', 'Waiting'), 받음: t('받음', 'Accepted'), 거름: t('거름', 'Dropped') }
+const VERDICT_NAME: Record<ScreenVerdict, string> = { 올림: t('올림', 'Raised'), 합침: t('합침', 'Merged'), 거름: t('거름', 'Dropped'), 보류: t('보류', 'Held') }
 const ANSWER_NAME: Record<ReportAnswer, string> = { 받음: t('받음', 'Accepted'), 거절: t('거절', 'Rejected'), 되살림: t('되살림', 'Restored'), 의견: t('의견', 'Note') }
 /** 피드백 표의 시각과 같은 꼴 (올해면 월-일 시:분, feedbackFormat.ts feedbackWhen) */
 const when = (at: string) => `${at.startsWith(`${new Date().getFullYear()}-`) ? at.slice(5, 10) : at.slice(0, 10)} ${at.slice(11, 16)}`
@@ -130,7 +131,7 @@ function ReportRow({ r, open, setOpen }: { r: Report; open: boolean; setOpen(id:
       <td className="fbp-cell">{type}</td>
       <td className="fbp-cell">{importance === '높음' ? <b>{importance}</b> : importance}</td>
       <td className="fbp-cell">{urgency}</td>
-      <td className="fbp-cell-text" title={r.what}>{r.what}{dropped && r.screen && <div className="fbx-why">{whyOf(r)}</div>}</td>
+      <td className="fbp-cell-text" title={r.what}>{r.what}{dropped && r.screen && <WhyLine r={r} />}</td>
       <td className="fbp-cell-state"><ScreenState r={r} /></td>
       <td className="fbp-cell-open">{dropped && !r.rejected ? <Restore r={r} /> : <button type="button" className="icon-btn sm fbp-open" aria-expanded={open} aria-label={`${open ? t('접기', 'Collapse') : t('펼치기', 'Expand')}: ${r.what.slice(0, 40)}`} onClick={(ev) => { ev.stopPropagation(); setOpen(open ? null : r.id) }}>{Icon.forward}</button>}</td>
     </tr>,
@@ -138,12 +139,38 @@ function ReportRow({ r, open, setOpen }: { r: Report; open: boolean; setOpen(id:
   ]
 }
 
-/** 거른 까닭 한 줄: 판정 · 기준 · 첫 까닭 (사용자가 거절했으면 그 말) */
-function whyOf(r: Report): string {
-  const no = [...(r.answers ?? [])].reverse().find((a) => a.answer === '거절')
-  if (r.rejected) return `${t('거절', 'Rejected')}${no?.note ? `: ${no.note}` : ''}`
+/**
+ * 거른 까닭 한 줄 (12/2 피드백 「제안 줄」: 까닭을 모두 늘어놓아 표가 읽히지 않았다): 합침은 「합침 → 합칠 곳」, 거름은 「거름 · 기준 n · 첫 까닭」,
+ * 사용자가 거절했으면 그 말. 넘치면 …(가리키면 전체), 까닭 전체는 줄을 펼친 보고서의 검수 칸에
+ */
+function WhyLine({ r }: { r: Report }) {
+  if (r.rejected) {
+    const no = [...(r.answers ?? [])].reverse().find((a) => a.answer === '거절')
+    return <div className="fbx-why" title={no?.note}>{t('거절', 'Rejected')}{no?.note ? ` · ${no.note}` : ''}</div>
+  }
   const s = r.screen!
-  return `${s.verdict === '합침' ? t(`합침 → ${s.into ?? ''}`, `Merged into ${s.into ?? ''}`) : t('거름', 'Dropped')}: ${s.reasons.join(' · ')}${s.criterion ? ` (${t(`기준 ${s.criterion}`, `criterion ${s.criterion}`)})` : ''}`
+  if (s.verdict === '합침') return <div className="fbx-why" title={s.into}>{t('합침 →', 'Merged into')} {s.into ? <IntoLink into={s.into} /> : '-'}</div>
+  return <div className="fbx-why" title={s.reasons.join('\n')}>{VERDICT_NAME[s.verdict]}{s.criterion ? ` · ${t(`기준 ${s.criterion}`, `criterion ${s.criterion}`)}` : ''}{s.reasons[0] ? ` · ${s.reasons[0]}` : ''}</div>
+}
+
+/** 합칠 곳: 보고 id면 그 보고, 피드백 키면 그 피드백을 연다. 열린 PR(「#번호」)은 글만 */
+function IntoLink({ into }: { into: string }) {
+  if (/^#\d+$/.test(into)) return <span>{into}</span>
+  const report = REPORT_ID.test(into)
+  return <button type="button" className="a" data-ui="합칠 곳" onClick={(e) => { e.stopPropagation(); go(report ? { page: 'feedback', proposals: true, report: into } : { page: 'feedback', key: into }) }}>{into}</button>
+}
+
+/** 보고서 검수 칸의 판정 줄: 판정 · 기준 · 합칠 곳, 다시 판정했으면 그 전 판정 (판정만 있으면 오른쪽 위 상태와 같아 그리지 않는다) */
+function VerdictLine({ s }: { s: Screened }) {
+  if (!s.criterion && !s.into && !s.before) return null
+  return (
+    <div className="fbx-verdict" data-ui="검수 판정">
+      <b>{VERDICT_NAME[s.verdict]}</b>
+      {s.criterion ? ` · ${t(`기준 ${s.criterion}`, `criterion ${s.criterion}`)}` : ''}
+      {s.verdict === '합침' && s.into && <> → <IntoLink into={s.into} /></>}
+      {s.before && <span className="muted"> · {t(`다시 판정 (전: ${VERDICT_NAME[s.before]})`, `judged again (was ${VERDICT_NAME[s.before]})`)}</span>}
+    </div>
+  )
 }
 
 /** 검수 칸: 올림은 사용자 차례라 주황 점, 나머지는 무채색 (보류는 「대기 · 보류」) */
@@ -184,7 +211,7 @@ function ReportCard({ r, onFold }: { r: Report; onFold(): void }) {
           {r.proposal && <Row name={t('제안', 'Proposal')}><MemoText text={r.proposal} /></Row>}
           {(r.files?.length || r.target) && <Row name={t('관련', 'Related')}>{r.target && <span>{r.target}</span>}{r.files?.map((f) => <code key={f} className="fbx-file">{f}</code>)}</Row>}
           {r.pictures?.length ? <Row name={t('그림', 'Pictures')} ui="보고 그림"><ReportPictures paths={r.pictures} /></Row> : null}
-          <Row name={t('검수', 'Screening')} ui="검수 칸">{r.screen ? <ol className="fbx-list">{r.screen.reasons.map((x, i) => <li key={i}>{x}</li>)}</ol> : <span className="muted">{t(`아직입니다. 다음 검수 때 봅니다`, 'Not yet. The next screening looks at it')}</span>}</Row>
+          <Row name={t('검수', 'Screening')} ui="검수 칸">{r.screen ? <><VerdictLine s={r.screen} /><ol className="fbx-list">{r.screen.reasons.map((x, i) => <li key={i}>{x}</li>)}</ol></> : <span className="muted">{t(`아직입니다. 다음 검수 때 봅니다`, 'Not yet. The next screening looks at it')}</span>}</Row>
         </dl>
         <div className="fbp-foot">
           <span className="muted fbp-foot-hint">{r.state === '받음' ? t('피드백으로 옮겼습니다.', 'Moved to feedback.') : open ? t(`승인하면 「${type}」 피드백으로 옮겨 처리합니다.`, `Accept to move it to feedback as ${type}.`) : r.rejected ? t('거절한 제안입니다.', 'You rejected this.') : t('검수가 거른 제안입니다.', 'The screening dropped this.')}</span>
@@ -224,7 +251,7 @@ interface Say { key: string; me: boolean; who: string; at: string; text: ReactNo
 /** 대화: 에이전트가 먼저(보고), 검수 말풍선, 내 답. 상태가 바뀐 것은 말풍선 밖 「ㄴ」 줄 */
 function Talk({ r }: { r: Report }) {
   const says: Say[] = [{ key: 'report', me: false, who: t(`${r.by ?? 'Claude'} · ${chatName(r.chat)}에서`, `${r.by ?? 'Claude'} · in ${chatName(r.chat)}`), at: r.at, text: t(`앱 문제를 보고했습니다: ${r.what}`, `Reported an app problem: ${r.what}`) }]
-  if (r.screen) says.push({ key: 'screen', me: false, who: t('검수', 'Screening'), at: r.screen.at, text: r.screen.reasons.join(' '), changes: [t(`상태 — 검수 대기 → ${r.screen.verdict}`, `Status — waiting → ${r.screen.verdict}`), t(`검수 — 근거 ${r.screen.reasons.length}줄을 적음`, `Screening — wrote ${r.screen.reasons.length} lines`)] })
+  if (r.screen) says.push({ key: 'screen', me: false, who: t('검수', 'Screening'), at: r.screen.at, text: r.screen.reasons.join(' '), changes: [r.screen.before ? t(`상태 — ${r.screen.before} → ${r.screen.verdict} (다시 판정)`, `Status — ${VERDICT_NAME[r.screen.before]} → ${VERDICT_NAME[r.screen.verdict]} (judged again)`) : t(`상태 — 검수 대기 → ${r.screen.verdict}`, `Status — waiting → ${r.screen.verdict}`), t(`검수 — 근거 ${r.screen.reasons.length}줄을 적음`, `Screening — wrote ${r.screen.reasons.length} lines`)] })
   for (const [i, x] of (r.answers ?? []).entries()) says.push({ key: `a${i}`, me: true, who: t('나', 'Me'), at: x.at, tag: ANSWER_NAME[x.answer], text: x.note ?? (x.answer === '받음' ? t('피드백으로 옮김', 'Moved to feedback') : x.answer === '되살림' ? t('거른 것을 되살림', 'Restored') : t('거절함', 'Rejected')) })
   says.sort((a, b) => a.at.localeCompare(b.at))
   return (
