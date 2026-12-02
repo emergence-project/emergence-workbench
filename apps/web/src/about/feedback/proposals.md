@@ -8,7 +8,6 @@ code:
   - apps/server/src/plugins/proposals/*.ts
   - packages/core/src/plugins/proposals/*.ts
   - packages/core/src/contract/proposals.ts
-  - scripts/agent-reports.mjs
 ---
 <!-- ko -->
 - **무엇:** 앱이 여는 대화와 앱 MCP를 쓰는 앱 밖 에이전트는 일하다 앱의 문제를 근거와 함께 보면 `feedback_report`로 한 번 보고하고 하던 일을 계속합니다. 종류는 버그 · 토큰 낭비 · 작업 환경 · 디자인 넷뿐이고, 새 기능 아이디어는 받지 않습니다. 한 대화는 2건까지 보냅니다.
