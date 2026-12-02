@@ -32,7 +32,7 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 도구 이름과 설명은 영어다(앱 화면 언어와 상관없이 에이전트가 읽는다).
 
 
-## 도구 (new_note · edit_note · edit_concept · answer_record · add_record · problem_propose · problem_prepare · claim_add · attempt_add · attempt_record · attempt_start · attempt_report · attempt_verdict · direction_report · problem_exception · add_task · report_task · checkpoint_task · add_journal, 자기 기준만 옮기는 changes_since 말고는 읽기 전용)
+## 도구 (new_note · edit_note · edit_concept · answer_record · add_record · problem_propose · problem_prepare · claim_add · attempt_add · attempt_record · attempt_start · attempt_report · attempt_verdict · direction_report · problem_exception · add_task · report_task · checkpoint_task · add_output · add_journal, 자기 기준만 옮기는 changes_since 말고는 읽기 전용)
 
 연결할 때 서버가 일의 갈래마다 어떤 도구를 어떤 순서로 쓰는지 알려 준다(`apps/server/src/mcp.ts`의 `INSTRUCTIONS`): `rules` → `overview` → `project_status` → `changes_since`로 시작한다. 도구를 더하거나 이름을 바꾸면 그 순서도 고친다. `mcp.test.ts`가 거기 적은 이름이 모두 실제 도구인지 본다.
 
@@ -53,6 +53,8 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 | `add_task` | 할 일 · 인계 · 새 일 제안을 작업 파일로 만든다 `{ title, task, endCondition?, topic?, agent?, references?, avoid?, slug? }`. `workbench/tasks/*.md`를 직접 쓰지 않는다. 파일 이름은 `<날짜>-<slug의 낱말, 없으면 제목의 영문 낱말>`이고, 영문 낱말이 없는 제목은 `task-<제목의 6자 해시>`(12/2) | `POST …/:rid/tasks` |
 | `report_task` | 진행(`working`) 중인 맡긴 일의 보고를 `read_task`의 hash와 함께 쓴다. `kind: proposal`과 `endCondition`(과 `reason`) → `proposed`. `kind: result`와 `conclusion` · `endCheck` · `summary` · `evidence`, 고르면 `ask` · `issues` · `next` · `outputs` · `checkMachine` → `result`. YAML 머리말(쉼표 · 콜론에 깨지지 않게)과 본문 두 절은 앱이 쓰고, 절에 이미 글이 있으면 지우지 않고 시각 `###` 머리 아래 덧붙인다. `done`은 쓰지 않는다 | `POST …/:rid/tasks/:id/report` |
 | `checkpoint_task` | 진행 · 멈춤인 맡긴 일의 지금 상태 한 줄(`checkpoint`, `checkpoint-at`)을 `read_task`의 hash와 함께 덮어쓴다: 방금 한 일, 자리, 다음 할 일. 고비마다(가설 확인 · 반증, 막힘, 다음 단계) 부른다. 작업 탭 줄 · 카드와 STATUS 맡긴 일 절에 보이고, 결과를 보고하면 지워진다 (2026-10-30) | `POST …/:rid/tasks/:id/checkpoint` |
+| `list_outputs` | 프로젝트의 작업물(`workbench/outputs/<날짜>-<이름>/`: 대화가 사용자에게 건넨, 노트와 원고를 뺀 파일): id · 파일 · 종류 · 상태(기다림 · 확인 · 쓰임 · 보관. 쓰임은 그 파일을 가리키는 노트 · 흐름 시도에서 계산) · 판 · 쓰인 곳 | `GET …/:rid/outputs` |
+| `add_output` | 만든 파일(계산 결과 · 데이터 · 그림 · 보고서 · 시안)을 대화 글 속 경로로만 남기지 않고 프로젝트의 작업물로 건넨다 `{ path, name?, description?, kind?, note? }`. 앱이 `workbench/outputs/<날짜>-<이름>/`으로 옮기고(git이 추적하는 파일은 복사) `output.yaml`을 써서 기다림으로 보인다. 같은 대화 · 같은 이름이면 새 판. 10MB가 넘으면 git에서 뺀다. 보관 · 삭제는 사용자만(에이전트는 403). 형식: `docs/repo-format.md` §17 | `POST …/:rid/outputs` |
 | `add_journal` | 오늘 일지에 메모 한 줄 `{ text, target? }`(한 일과 고친 파일). `workbench/log/<날짜>.md`를 직접 쓰지 않는다 | `POST …/:rid/journal` |
 | `search_library` | 개념노트 · 논문 찾기 (이름 · 다른 이름 · 저자 · 연도 · arXiv 번호). 개념노트는 본문으로도 찾고, 맞은 줄마다 `hits`(본문 줄 번호 · 그 줄의 절 제목 · 줄 글)를 붙인다. 노트 전체 대신 그 절만 보면 된다 | `GET /api/search/catalog`, `GET /api/concepts/search` |
 | `read_concept` | 개념노트 머리말 · 본문 · hash와 확인 상태(ok · changed · none) | `GET /api/concepts/:id` |
