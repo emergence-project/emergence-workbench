@@ -313,11 +313,19 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 /* 점 자리(10px)에는 점만: 오류 · 대기의 이름은 아래 줄이 적는다. 글자를 그대로 두면 제목 위로 넘친다 */
 .ac-line-dot .ac-state.error-text, .ac-line-dot .ac-state.muted { font-size: 0; }
 .ac-line-dot .ac-state.error-text::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
-.ac-line-meta { padding-left: calc(10px + var(--sp-2)); }
+/* 줄 맨 앞은 대상 표지(18px, PlaceMark.tsx ChatMark), 상태 점은 그 오른쪽 아래 모서리 (12/2 사용자 결정 안 b).
+   점에 목록 바탕색 고리를 둘러 색 표지(보라 · 자홍) 위에서도 떼어 보이게 한다. 고리 색은 줄 바탕을 따른다(올림 · 고름이면 --bg-hover) */
+.ac-line { --ac-ring: var(--bg-side); }
+.ac-line:is(:hover, .on, .picked) { --ac-ring: var(--bg-hover); }
+.ac-line-mark { position: relative; flex: none; display: inline-flex; width: 18px; height: 18px; }
+.ac-line-mark .ac-line-dot { position: absolute; right: -3px; bottom: -3px; width: auto; line-height: 0; }
+.ac-line-mark .ac-line-dot :is(.g, .turn-dot) { margin: 0; box-shadow: 0 0 0 2px var(--ac-ring); }
+.ac-line-mark .ac-line-dot .ac-state.error-text::before { box-shadow: 0 0 0 2px var(--ac-ring); }
+.ac-line-meta { padding-left: calc(18px + var(--sp-2)); }
 /* 보관한 대화의 결과 요약 첫 줄 (11/16 정리 · 압축) */
-.ac-line-sum { font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(10px + var(--sp-2)); }
+.ac-line-sum { font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(18px + var(--sp-2)); }
 /* 사용자 차례인 대화가 기다리는 카드의 첫 줄 (11/30 화면 결정 5 C): 상태 이름은 위 줄, 무엇을 해야 하는지는 이 옅은 한 줄 */
-.ac-line-wait { font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(10px + var(--sp-2)); }
+.ac-line-wait { font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(18px + var(--sp-2)); }
 /* 보관함: 사이드바 맨 아래에 붙은 상자 아이콘 하나로 열고 닫는다. 목록이 짧으면 바닥에, 길면 스크롤해도 아래에 붙음 */
 .side-scroll:has(> .ac-list) { display: flex; flex-direction: column; }
 .side-scroll > .ac-list { flex: 1 0 auto; }

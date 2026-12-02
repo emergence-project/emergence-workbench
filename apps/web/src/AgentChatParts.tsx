@@ -1,5 +1,5 @@
 /** 에이전트 대화 화면의 바탕 부품: 상태 이름 · 목록 줄 · 대화 자료 받기 · 알림 (AgentChats.tsx에서 나눔) */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, DEBATE_RID, type ChatItem, type ChatRow, type ChatState } from './api'
@@ -15,6 +15,7 @@ import { asksMe, inBackground, isUnseen, myTurn, shownState, useSeen } from './a
 import { flash } from './flash'
 import { appInView } from './bannerQueue'
 import { AgentChip, isClaude } from './AgentPick'
+import { ChatMark } from './PlaceMark'
 import { UPDATE_HOLD_REASON, useUpdateHolding } from './AppUpdate'
 
 /** 잡은 오류의 글 (단언 없이) */
@@ -89,20 +90,32 @@ export const projectName = (rid: string, projects?: { id: string; title: string 
 export const chatGroupName = (c: Pick<ChatRow, 'record'>) => c.record ? t('기록의 질문 · 지시', 'Record questions and instructions') : t('직접 연 대화', 'Conversations you opened')
 export const rank = (c: ChatRow) => (myTurn(c) ? 0 : isLive(c.state) || inBackground(c) ? 1 : 2)
 
-/** 목록 한 줄: 상태 점 · 이름, 아래 줄에 무엇을 기다리는지(상태) · +n −n · 시각 */
-/** where = 줄의 상태 글 뒤에 붙일 대상 이름 (대화 목록 대상 「전체」에서, 11/20 시안 1절) */
-export function ChatLine({ c, on, onOpen, actions = false, pick, where }: { c: ChatRow; on: boolean; onOpen(): void; actions?: boolean; pick?: { on: boolean; disabled?: string; toggle(): void }; where?: string }) {
+/** 줄의 상태 점: 사용자 차례 · 열어 보지 않은 끝은 주황 점, 그 밖은 ChatStateMark (작업 중 파랑 · 오류 빨강, 종료 · 대기는 없음) */
+export function ChatLineDot({ c }: { c: ChatRow }) {
+  return asksMe(c) ? <span className="turn-dot" role="img" aria-label={USER_WAIT()} title={t('사용자 대기: 에이전트가 묻고 답을 기다리는 대화', 'Waiting for you: the agent asked and waits for your answer')} />
+    : isUnseen(c) ? <span className="turn-dot" role="img" aria-label={t('확인하지 않음', 'Not checked')} title={t('끝났는데 아직 열어 보지 않은 대화', 'Finished and not opened yet')} />
+    : <ChatStateMark state={shownState(c)} name={stateName(c)} />
+}
+
+/** 줄 맨 앞: 대상 표지에 상태 점을 오른쪽 아래 모서리로 얹은 것 (12/2 사용자 결정 안 b). 중앙 줄(CentralChat.tsx)도 같은 모양 */
+export function ChatLineMark({ rid, projects, dot }: { rid: string; projects?: { id: string; title: string }[]; dot?: ReactNode }) {
+  return <span className="ac-line-mark"><ChatMark rid={rid} projects={projects} />{dot && <span className="ac-line-dot">{dot}</span>}</span>
+}
+
+/** 목록 한 줄: 대상 표지(모서리에 상태 점) · 이름, 아래 줄에 무엇을 기다리는지(상태) · +n −n · 시각. 대상 이름은 표지의 툴팁 (12/2, 그 전에는 「전체」 보기에서 상태 글 뒤에 적었다) */
+export function ChatLine({ c, on, onOpen, actions = false, pick }: { c: ChatRow; on: boolean; onOpen(): void; actions?: boolean; pick?: { on: boolean; disabled?: string; toggle(): void } }) {
   const [editing, setEditing] = useState(false)
   const { rename } = useChatActions(c.id)
+  const projects = useProjects()
   // 업데이트 기다림이 붙든 줄 선 대화는 까닭을 툴팁에 (11/30)
   const held = useUpdateHolding() && c.state === 'queued'
   const line = (
     <button className={`nav ac-line${on && !pick ? ' on' : ''}${pick?.on ? ' picked' : ''}`} data-ui="대화 줄" data-ui-item={c.title} title={pick?.disabled ?? (held ? `${c.title}\n${UPDATE_HOLD_REASON()}` : c.title)}
       disabled={!!pick?.disabled} aria-pressed={pick ? pick.on : undefined} onClick={pick ? pick.toggle : onOpen}>
-      <span className="ac-line-top">{pick && <span className={`ac-pick${pick.on ? ' on' : ''}`} aria-hidden />}<span className="ac-line-dot">{asksMe(c) ? <span className="turn-dot" role="img" aria-label={USER_WAIT()} title={t('사용자 대기: 에이전트가 묻고 답을 기다리는 대화', 'Waiting for you: the agent asked and waits for your answer')} /> : isUnseen(c) ? <span className="turn-dot" role="img" aria-label={t('확인하지 않음', 'Not checked')} title={t('끝났는데 아직 열어 보지 않은 대화', 'Finished and not opened yet')} /> : <ChatStateMark state={shownState(c)} name={stateName(c)} />}</span>
+      <span className="ac-line-top">{pick && <span className={`ac-pick${pick.on ? ' on' : ''}`} aria-hidden />}<ChatLineMark rid={c.rid} projects={projects} dot={<ChatLineDot c={c} />} />
         <span className={`label${editing ? ' hide' : ''}`}>{c.title}</span></span>
       <span className="ac-line-meta">
-        {c.local && <><span className="tag ac-here" data-ui="이 맥 태그" title={t('서버가 아닌 이 컴퓨터에서 도는 대화', 'Runs on this computer, not on the server')}>{t(HERE.ko, HERE.En)}</span> </>}{!isClaude(c.agent) && <><AgentChip agent={c.agent} /> · </>}{c.machine ?? stateName(c)}{where && ` · ${where}`}
+        {c.local && <><span className="tag ac-here" data-ui="이 맥 태그" title={t('서버가 아닌 이 컴퓨터에서 도는 대화', 'Runs on this computer, not on the server')}>{t(HERE.ko, HERE.En)}</span> </>}{!isClaude(c.agent) && <><AgentChip agent={c.agent} /> · </>}{c.machine ?? stateName(c)}
         {(c.added > 0 || c.removed > 0) && <> · <Delta added={c.added} removed={c.removed} /></>}
         {` · ${relativeTime(Date.parse(c.updated))}`}
       </span>{c.archived && c.summary && <span className="ac-line-sum" data-ui="결과 요약">{c.summary.split('\n')[0]}</span>}
