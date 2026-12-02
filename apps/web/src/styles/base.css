@@ -82,7 +82,6 @@ button.a { text-align: inherit; }
 .side-resize:hover, body.resizing .side-resize { background: var(--line-strong); }
 /* 오른쪽 사이드바의 손잡이: 칸의 왼쪽 경계, 칸이 스크롤해도 따라가지 않게 body에 고정 위치로 (sideWidth.tsx) */
 .side-resize.at-left { position: fixed; right: auto; bottom: auto; }
-.side-top { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-3) var(--sp-2); font-weight: var(--fw-title); }
 .side-scroll { overflow: auto; min-height: 0; padding: 0 var(--sp-2) var(--sp-3); flex: 1; }
 .nav { display: flex; align-items: center; gap: var(--sp-2); width: 100%; text-align: left; padding: 5px var(--sp-2); border-radius: var(--r-sm); color: var(--text); min-width: 0; }
 .nav:hover { background: var(--bg-hover); }
@@ -252,7 +251,6 @@ body.resizing iframe, body.resizing canvas { pointer-events: none; }
 .ws-tab i svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* 항목의 고치기·지우기 아이콘은 그 항목을 가리킬 때만 (키보드로 고르면 보인다) */
 .hover-actions { opacity: 0; transition: opacity .12s; }
-:is(.memo-item, .fbp-entry, .cmt, .cn-use):is(:hover, :focus-within) .hover-actions { opacity: 1; }
 @media (hover: none) { .hover-actions { opacity: 1; } }
 /* 좁은 칸에서는 항목 행동을 늘 보여 준다. 넓은 본문 목록은 가리킬 때만 보인다. */
 :is(.rs, .pl-rs, .fg-rs) .hover-actions { opacity: 1; color: var(--text-3); }

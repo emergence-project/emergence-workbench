@@ -14,8 +14,6 @@ export const figuresApi = {
   brief: (recent = 8) => req(`/api/figures/brief?recent=${recent}`).then((r) => json<FigureBrief>(r)),
   /** 그림 파일 (tikz는 SVG로 바꾼 것). v: 고친 때 (캐시 깨기) */
   fileUrl: (id: string, v?: number) => `/api/figures/file?id=${enc(id)}${v ? `&v=${Math.round(v)}` : ''}`,
-  /** 노트의 ![[이름]]: 그 프로젝트 전용 먼저, 그다음 공용 */
-  embedUrl: (name: string, rid?: string) => `/api/figures/embed?name=${enc(name)}${rid ? `&rid=${enc(rid)}` : ''}`,
   upload: (file: File, scope: string) => req(`/api/figures/upload?scope=${enc(scope)}&name=${enc(file.name)}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: file })
     .then((r) => json<FigureAdded>(r)),
   setMeta: (id: string, patch: { name?: string; description?: string }) => req('/api/figures/meta', send('PATCH', { id, ...patch })).then((r) => json<FigureOk>(r)),

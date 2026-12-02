@@ -14,7 +14,6 @@
 /* 설명: 앞 몇 줄 */
 .kc-desc { font-size: var(--fs-xs); color: var(--text-3); line-height: 1.45; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .kc-desc.l2 { -webkit-line-clamp: 2; }
-.kc-desc.l3 { -webkit-line-clamp: 3; }
 .kc-desc .kc-dl::after { content: "\A"; white-space: pre; }
 .kc-desc .kc-dl:last-child::after { content: none; }
 .kc-desc .kc-dl.b::before { content: "• "; }

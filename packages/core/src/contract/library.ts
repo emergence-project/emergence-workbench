@@ -83,10 +83,6 @@ export const ConceptCreated = z.object({ id: z.string() }).strict()
 export const LibraryPaperCreated = z.object({ id: z.string(), created: z.boolean() }).strict()
 /** POST /researches/:rid/concepts: 프로젝트 전체가 기대는 개념노트 (research.yaml의 concepts:) */
 export const ProjectConcepts = z.object({ concepts: z.array(z.string()) }).strict()
-/** Study vault의 Concept-Space 노트 하나 */
-export const StudyNote = z.object({ path: z.string(), title: z.string(), subject: z.string(), size: z.number() }).strict()
-/** GET /study */
-export const StudyList = z.object({ path: z.string().nullable(), notes: z.array(StudyNote) }).strict()
 /** GET /study/note: 머리말을 뗀 본문 */
 export const StudyText = z.object({ title: z.string(), text: z.string() }).strict()
 
@@ -116,8 +112,6 @@ export type LibraryCompiled = z.infer<typeof LibraryCompiled>
 export type ConceptCreated = z.infer<typeof ConceptCreated>
 export type LibraryPaperCreated = z.infer<typeof LibraryPaperCreated>
 export type ProjectConcepts = z.infer<typeof ProjectConcepts>
-export type StudyNote = z.infer<typeof StudyNote>
-export type StudyList = z.infer<typeof StudyList>
 export type StudyText = z.infer<typeof StudyText>
 export type SaveLibraryNoteBody = z.input<typeof SaveLibraryNoteBody>
 export type CompileLibraryNoteBody = z.input<typeof CompileLibraryNoteBody>

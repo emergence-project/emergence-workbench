@@ -32,7 +32,6 @@ input.td-in:focus, textarea.td-in:focus, select.td-in:focus, .td-pv-in:focus-wit
 .td-pick:focus-visible { outline: none; border-color: var(--text); box-shadow: 0 0 0 3px var(--bg-hover); }
 .td-pick.on { border-style: solid; background: var(--bg); font-weight: var(--fw-normal); max-width: 170px; }
 .td-pick img { width: 36px; height: 24px; object-fit: cover; border-radius: 3px; flex: none; }
-.td-pick-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); }
 .td-pick .x { color: var(--text-3); padding: 0 2px; }
 .td-sws { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .td-sw { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line-strong); padding: 0; cursor: pointer; background: color-mix(in srgb, var(--pc) var(--tc-mix), var(--bg)); }

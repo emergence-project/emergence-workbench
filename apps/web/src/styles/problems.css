@@ -66,7 +66,6 @@
 .pb-label { font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; }
 .pb-method { min-width: 0; overflow-wrap: anywhere; }
 .s-dropped .pb-method, .s-dropped .pb-label { color: var(--text-3); }
-.pb-all { margin: 0 0 0 var(--sp-2); }
 /* 줄 끝 태그(다음 · 승인 · 판정 후 변경)는 한 묶음: 둘이 함께 와도 아래 줄로 떨어지지 않는다 */
 .pb-tags { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-1); }
 .pb-tags .tag { margin: 0; }
@@ -120,7 +119,6 @@
 .pb-side { margin: 0 0 0 var(--sp-2); white-space: nowrap; }
 .pb-accepted { white-space: nowrap; }
 .pb-accepted { display: inline-flex; align-items: center; gap: 2px; }
-.pb-claim { padding-bottom: var(--sp-2); border-bottom: 1px solid var(--line); }
 .pb-steps.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .pb-returned { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); margin: 0; font-size: var(--fs-sm); color: var(--text-2); }
 .pb-returned span:last-child { color: var(--text); overflow-wrap: anywhere; }
@@ -217,7 +215,6 @@
 .pb-attempt-title .pb-label { flex: none; }
 .pb-page > .pb-tags { justify-content: flex-start; }
 .pb-attempt-title .tag { margin-left: var(--sp-2); }
-.pb-attempt .pb-detail { padding: 0; gap: var(--sp-3); }
 @media (max-width: 760px) {
   .pb-peek-head { flex-wrap: wrap; }
   .pb-peek-head .pb-method { order: 9; flex-basis: 100%; }

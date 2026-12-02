@@ -23,9 +23,6 @@
 .work-page > form { margin: var(--sp-3) 0; }
 .work-log { margin-top: var(--sp-5); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
 
-/* 작업 화면도 적기의 기록 카드를 쓴다. 카드의 행동은 늘 보인다 (12/1 「카드 통일」: 가리킬 때만 보이던 것을 바꿈) */
-.work-records { min-width: 0; }
-
 /* 첫 화면 작업 패널에서 누른 할 일을 잠깐 표시 (10/7 15:31) */
 .memo-item.flash { animation: todo-flash 1.6s ease-out; }
 @keyframes todo-flash { from { background: var(--hl-bg); } to { background: var(--bg); } }

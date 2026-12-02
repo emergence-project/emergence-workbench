@@ -1,7 +1,6 @@
 /* 노트 내보내기: 노트 골라 한 번에 내보내기 (10/4 사용자 요청) */
 .ex-path { font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 a.btn[download] { text-decoration: none; }
-.nk-actions a.a { text-decoration: none; }
 
 /* 내보낼 노트·저자: 차례는 표에서 ↑ ↓ ×, 더하기는 ＋ 칩 (10/4 17:06, 18:46) */
 .export-pick { display: flex; flex-direction: column; gap: var(--sp-4); }

@@ -188,14 +188,6 @@ export function setConceptSubjects(lib: string | undefined, id: string, value: u
   return patchFrontmatter(lib, id, baseHash, (doc) => doc.set('subjects', doc.createNode(subjects)))
 }
 
-/** "확인함" 켜기·끄기. 켜면 지금 본문의 해시를 적어 둔다 */
-export function setConceptChecked(lib: string | undefined, id: string, on: boolean, baseHash: string): ConceptMd {
-  return patchFrontmatter(lib, id, baseHash, (doc, body) => {
-    if (on) doc.set('checked', doc.createNode({ at: localDate(), hash: bodyHash(body) }))
-    else doc.delete('checked')
-  })
-}
-
 /**
  * 사용자 확인 고르기 (10/4 사용자: "승인/검토 예정 등의 사용자 확인도 문서 정보에서 선택").
  * none: 표시 없음 · todo: 검토 예정(review: todo) · ok: 확인함(checked, 지금 본문 해시). 셋 중 하나만 머리말에 남긴다.
@@ -268,17 +260,6 @@ export function readConceptMemo(lib: string | undefined, id: string): ConceptMem
   // 화면은 줄을 \n으로 나눠 하이라이트를 찾는다. 다른 편집기가 CRLF로 저장해도 하이라이트가 사라지지 않게 글은 \n으로 준다
   // (hash는 파일 그대로의 것이라 baseHash 확인은 바뀌지 않는다)
   return { id, text: raw.replace(/\r\n/g, '\n'), hash: hashOf(raw), exists: fs.existsSync(file) }
-}
-
-/** 메모를 통째로 쓴다. baseHash가 지금 메모와 다르면 쓰지 않는다 (바깥 수정을 덮지 않게) */
-export function writeConceptMemo(lib: string | undefined, id: string, text: string, baseHash: string): ConceptMemo {
-  const now = readConceptMemo(lib, id)
-  if (now.hash !== baseHash) throw new ConflictError(t('다른 곳에서 메모가 바뀌어 고치지 않았음. 다시 읽어 주세요', 'Not changed: the memo was changed elsewhere. Read it again'), now.hash)
-  const file = memoFile(lib, id)
-  const next = text.trim() ? text.replace(/\s*$/, '\n') : ''
-  if (next) writeAtomic(file, next)
-  else if (fs.existsSync(file)) fs.rmSync(file)
-  return readConceptMemo(lib, id)
 }
 
 // ---------- 기호 모음 (concepts/macros.tex) ----------

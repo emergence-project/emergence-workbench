@@ -13,8 +13,6 @@
 .field textarea { resize: vertical; min-height: 60px; }
 /* 세그먼트는 칸 크기만큼만 (폭 가득 회색 띠에 칸이 왼쪽에 몰리지 않게. 가득 채울 때는 .full) */
 .field > .segmented:not(.full), .g-fields > .segmented:not(.full) { align-self: flex-start; }
-.radio-row { display: flex; gap: var(--sp-3); flex-wrap: wrap; font-size: var(--fs-sm); }
-.radio-row label { display: inline-flex; gap: 5px; align-items: center; }
 .notes { font-size: var(--fs-sm); border-radius: var(--r-sm); padding: var(--sp-2) 10px; }
 .notes.warn { background: color-mix(in srgb, var(--s-caution-dot) 14%, var(--bg)); }
 .notes.err { background: var(--danger-bg); color: var(--danger); }
