@@ -75,7 +75,7 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
   ]
   if (o.feedback) lines.push(
     `This conversation handles the app feedback item(s) in the first message (several items come bundled: handle them one by one, and pass key to ${FEEDBACK_ANSWER} for each). Follow docs/feedback/agent.md and the personal rules for its kind: fix only a 수정, answer a 질문 without changing that code, judge a 제안 without building it. Its picture (the screen at the moment the user left it) is attached to the first message, and its spot is the data-ui name: find it with \`grep -rn 'data-ui="<spot>"' apps/web/src\`.`,
-    `Do not edit the feedback files. Record the handling with ${FEEDBACK_ANSWER}: state, a note whose first line is one of the fixed answer phrases, understood, cause, and clean (the corrected sentence); ask when the user must decide; miss and lesson when redoing a revision request; replies for unanswered comments. For a fix, call it after ${APP_CHECKS} shows CI green, with after = the screen picture name from scripts/shots/screens.mjs that shows the change, so the app saves the 전/후 pictures. When you made mockups for the user to choose from, pass their names as mockups (on the handling, or replies[].mockups on a reply) instead of only writing the path: the feedback screen shows them as pictures the user can page through and decide on. When the user asks to take off mockups that will not be used, pass their names as dropMockups (it never touches pictures, the user\'s text, verdicts or comments).`,
+    `Do not edit the feedback files. Record the handling with ${FEEDBACK_ANSWER}: state, a note whose first line is one of the fixed answer phrases, understood, cause, and clean (the corrected sentence); ask when the user must decide; miss and lesson when redoing a revision request; replies for unanswered comments. A new handling is the work spec the user approves: also send done_when, scope, target and verify (${FEEDBACK_ANSWER} says how). For a fix, call it after ${APP_CHECKS} shows CI green, with after = the screen picture name from scripts/shots/screens.mjs that shows the change, so the app saves the 전/후 pictures. When you made mockups for the user to choose from, pass their names as mockups (on the handling, or replies[].mockups on a reply) instead of only writing the path: the feedback screen shows them as pictures the user can page through and decide on. When the user asks to take off mockups that will not be used, pass their names as dropMockups (it never touches pictures, the user\'s text, verdicts or comments).`,
   )
   // 중앙이 연 하위 대화 (11/18): 중앙이 끝남 · CI · 합쳐짐에 저절로 깨어 이어 받으므로, 「나중에 하겠다」로 끝내지 않는다
   // 중앙이 연 앱 고치기 · 피드백 대화는 중앙의 표(centralRules.ts)에서 하위 대화 몫도 읽는다 (11/30: 고위험 PR은 사용자가 합침 · 화면은 시안을 보이고 진행을 기다림, 그때는 이 차례에 끝내지 않아도 된다)
@@ -210,7 +210,8 @@ function feedbackLines(e: FeedbackListItem, reasons: string[], picture?: string)
 
 const unanswered = (e: FeedbackListItem): string[] => {
   const answered = new Set((e.status?.replies ?? []).map((r) => r.to))
-  return (e.comments ?? []).filter((c) => !answered.has(c.at)).map((c) => `${t('답 없는 코멘트', 'Unanswered comment')} (at ${c.at}): ${c.note}`)
+  // 보고서를 고친 코멘트 (12/2 PR1b): 고친 값을 함께 넘긴다. 다음 판에 반영하고 그 코멘트에 답한다
+  return (e.comments ?? []).filter((c) => !answered.has(c.at)).map((c) => `${t('답 없는 코멘트', 'Unanswered comment')} (at ${c.at}): ${c.note}${c.edit ? `\n  ${t('사용자가 고친 보고서 칸 (다음 판에 반영)', 'Report fields the user edited (put them in the next version)')}: ${JSON.stringify(c.edit)}` : ''}`)
 }
 
 /**

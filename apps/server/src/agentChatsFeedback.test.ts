@@ -336,7 +336,8 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     writeFeedbackCloud(fb, true)
     const before = chats.list().length
     await chats.tickFeedback()
-    expect(chats.list().length).toBe(before + 1)
+    // 예제의 에이전트 차례 가운데 아직 맡지 않은 것: 13:05 새 항목과 15:00(진행 · 고친 보고서, 12/2 PR1b)
+    expect(chats.list().length).toBe(before + 2)
     const made = chats.list().find((c) => c.feedback && c.feedback !== REWORK)!
     expect(made).toBeTruthy()
     await idle(made.id)

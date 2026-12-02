@@ -751,6 +751,38 @@ try {
     await eventually(() => sent.length > 0, '⌘↵ did not send the feedback reply')
     assert.equal(sent[0].body.note, '- 하나\n- 둘\n- 셋', 'The sent feedback reply was not a Markdown list')
   })
+  // 피드백 보고서 고치기 (12/2 PR1b): 고치던 글은 항목을 접었다 펴도 남고, 한글 조합 중 ⌘↵는 조합이 끝난 뒤 한 번만 저장한다.
+  // 저장은 고친 칸만 보고서 고치기 길(/api/feedback/report-edit)로, 고치기 시작할 때 본 판(base)과 함께
+  await caseOf('feedback-report-edit-survives-fold-and-saves-after-composition', async (page) => {
+    const sent = await catchWrites(page)
+    await page.goto(`${base.href}#/feedback`)
+    const row = page.locator('tr[data-ui="피드백 줄"][data-ui-item^="2026-10-04 16:00"]')
+    await row.click()
+    await page.locator('[data-ui="보고서 수정"]').click()
+    const line = page.getByRole('textbox', { name: '완료 조건 3', exact: true })
+    await line.click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' 더')
+    await row.click()
+    await line.waitFor({ state: 'detached' })
+    await row.click()
+    await line.waitFor()
+    assert.match(await line.inputValue(), / 더$/, 'The report edit was lost after folding and reopening the item')
+    // 한 줄 칸의 Enter는 줄을 바꾸지 않고 다음 조건을 더한다
+    await line.evaluate((el) => { el.focus(); el.setSelectionRange(el.value.length, el.value.length) })
+    await page.keyboard.press('Enter')
+    assert.equal(await page.getByRole('textbox', { name: '완료 조건 4', exact: true }).inputValue(), '', 'Enter in a done-when line did not add an empty condition after it')
+    assert.equal(await line.inputValue().then((v) => v.includes('\n')), false, 'Enter put a line break into a one-line done-when field')
+    await page.locator('[data-ui="조건 제거"]').nth(3).click()
+    await line.evaluate((el) => { el.focus(); el.setSelectionRange(el.value.length, el.value.length) })
+    await sendKeyWhileComposing(page, '끝')
+    await eventually(() => sent.length > 0, '⌘↵ right after Korean composition did not save the report edit')
+    await delay(200)
+    assert.equal(sent.length, 1, 'The report edit was saved more than once')
+    assert.equal(sent[0].path, '/api/feedback/report-edit', 'The report edit did not go to the report edit route')
+    assert.equal(sent[0].body.base, '2026-10-04T16:20', 'The report edit did not carry the version it was made on')
+    assert.deepEqual(sent[0].body.edit, { done_when: ['기록 칸을 한 번 열 때 서버가 기록 파일을 한 번만 읽는다.', '예제 큰 프로젝트에서 칸이 0.3초 안에 열린다.', '기록을 고치면 칸이 1초 안에 새 글을 보인다. 더끝'] }, 'The report edit did not send only the changed field with the composed text')
+  })
   // 조합 중 ⌘↵를 그 자리에서 바로 보내던 입력란 (11/26): 보내고 입력란을 비운 뒤에 조합이 끝나, 마지막 글자가 빈 입력란에 다시 들어가거나 한 번 더 보내질 수 있었다.
   // 조합이 끝난 뒤 한 번만 보내고, 보낸 뒤 입력란이 비어 있어야 한다
   await caseOf('memo-box-is-empty-after-korean-composition-send', async (page) => {

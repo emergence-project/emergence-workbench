@@ -7,6 +7,7 @@ import { importedDayFiles } from './feedbackBundle.js'
 import { CENTRAL_LINE, dayBlocks, META_LABELS } from './feedbackDay.js'
 import { t } from './i18n.js'
 import { readMockups, readReplies, readRevisions } from './feedbackMockups.js'
+import { carrySpec, hasSpec, pendingEditAt, readReportEdit, readSpec, specToWrite, type SpecIn } from './feedbackSpec.js'
 import { unconfirmedAnswerError } from './feedbackGate.js'
 import { agentTurns, asksUser, stamp as coreStamp, withCentralAsk } from '@rw/core'
 import { FEEDBACK_KINDS, FEEDBACK_STATES, FEEDBACK_VERDICTS, type FeedbackComment, type FeedbackEntry, type FeedbackItem as FeedbackListItem, type FeedbackKind, type FeedbackMiss, type FeedbackPickableKind, type FeedbackReview, type FeedbackState, type FeedbackStatus, type FeedbackVerdict, type FeedbackVerdictEntry } from '@rw/core/contract/feedback'
@@ -190,9 +191,10 @@ const verdictEntry = (v: unknown): FeedbackVerdictEntry | null => {
   return { verdict: r.verdict as FeedbackVerdict, at: String(r.at), ...(typeof r.note === 'string' && r.note.trim() && { note: r.note }), ...(r.edited != null && { edited: String(r.edited) }) }
 }
 const commentEntry = (v: unknown): FeedbackComment | null => {
-  const r = v as { at?: unknown; note?: unknown; edited?: unknown } | null
+  const r = v as { at?: unknown; note?: unknown; edited?: unknown; edit?: unknown } | null
   if (!r || typeof r !== 'object' || r.at == null || typeof r.note !== 'string' || !r.note.trim()) return null
-  return { at: String(r.at), note: r.note, ...(r.edited != null && { edited: String(r.edited) }) }
+  const edit = readReportEdit(r.edit)
+  return { at: String(r.at), note: r.note, ...(r.edited != null && { edited: String(r.edited) }), ...(edit && { edit }) }
 }
 
 function readReviewFile(dir: string): Record<string, unknown> {
@@ -227,9 +229,9 @@ const editReviewFile = <T>(dir: string, edit: (doc: YAML.Document) => T): T => e
 
 const stamp = (now: Date) => coreStamp('t', now)
 
-/** 코멘트를 하나 더한다 (승인·반려는 그대로) */
-export function addFeedbackComment(dir: string, key: string, note: string, now = new Date()): FeedbackComment {
-  const comment: FeedbackComment = { at: stamp(now), note: note.trim() }
+/** 코멘트를 하나 더한다 (승인·반려는 그대로). edit = 사용자가 보고서를 고친 값 (12/2 PR1b, feedbackSpec.ts) */
+export function addFeedbackComment(dir: string, key: string, note: string, now = new Date(), edit?: FeedbackComment['edit']): FeedbackComment {
+  const comment: FeedbackComment = { at: stamp(now), note: note.trim(), ...(edit && { edit }) }
   return editReviewFile(dir, (doc) => {
     const before = readFeedbackComments(dir).get(key) ?? []
     doc.setIn([key, 'comments'], doc.createNode([...before, comment]))
@@ -340,6 +342,8 @@ export function readFeedbackStatus(dir: string): Map<string, FeedbackStatus> {
       ...(Array.isArray(st.pictures) && st.pictures.every((x) => typeof x === 'string') && st.pictures.length && { pictures: (st.pictures as string[]).map((x) => (x.includes('/') ? x : `pictures/${x}`)) }),
       ...(readMockups(st.mockups) && { mockups: readMockups(st.mockups) }),
       ...(readReplies(st.replies) && { replies: readReplies(st.replies) }),
+      // 작업 명세 칸 (12/2 PR1b): 완료 조건 · 범위 · 대상 · 확인 방법
+      ...readSpec(st),
     })
   }
   return out
@@ -388,8 +392,8 @@ export function listAllFeedback(dir: string): FeedbackListItem[] {
   return out
 }
 
-/** 에이전트 대화가 적는 처리 기록 하나 (앱 MCP feedback_answer, docs/feedback/agent.md 3–6절) */
-export interface FeedbackAnswer {
+/** 에이전트 대화가 적는 처리 기록 하나 (앱 MCP feedback_answer, docs/feedback/agent.md 3–6절). 명세 칸(SpecIn)은 state 없이 보내면 지금 판을 고친다 */
+export interface FeedbackAnswer extends SpecIn {
   state?: FeedbackState
   note?: string
   understood?: string
@@ -426,10 +430,14 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
     if (a.state) {
       const back = item.review && agentTurns(item, now.getTime()).some((x) => x === 'rework' || x === 'proceed' || x === 'discuss') ? item.review.at : undefined // 논의도 다시 처리: 안 옮기면 앞 처리가 덮여 사라진다 (11/20)
       const revised = Array.isArray(raw?.revised) ? [...(raw!.revised as unknown[])] : []
-      if (back && raw?.state) {
+      // 사용자가 고친 보고서(edit 코멘트)를 받아 적는 새 처리도 새 판이다: 지금 판을 그 코멘트의 시각으로 옮긴다 (rework는 적지 않는다, 12/2 PR1b)
+      const moved = back ?? pendingEditAt(item)
+      if (moved && raw?.state) {
         const keep = (k: string) => (raw[k] != null && raw[k] !== '' ? { [k]: String(raw[k]) } : {})
-        revised.push({ at: back, ...keep('understood'), ...keep('cause'), ...keep('note'), ...keep('commit'), ...keep('handled_at'), ...keep('by'), ...(Array.isArray(raw.pictures) && { pictures: raw.pictures }), ...(Array.isArray(raw.mockups) && { mockups: raw.mockups }), ...(a.miss && { miss: a.miss }), ...(a.lesson && { lesson: a.lesson }) })
+        revised.push({ at: moved, ...keep('understood'), ...keep('cause'), ...keep('note'), ...keep('commit'), ...keep('handled_at'), ...keep('by'), ...(Array.isArray(raw.pictures) && { pictures: raw.pictures }), ...(Array.isArray(raw.mockups) && { mockups: raw.mockups }), ...readSpec(raw), ...(a.miss && { miss: a.miss }), ...(a.lesson && { lesson: a.lesson }) })
       }
+      // 명세 칸: 보낸 칸이 앞서고, 보내지 않은 칸은 그 전 판에서 잇는다 (다시 처리면 통과 표시는 떼고 글만)
+      const spec = carrySpec(raw ?? undefined, specToWrite(a, now), !!back)
       const next: Record<string, unknown> = {
         state: a.state,
         ...(raw?.theme != null && { theme: raw.theme }),
@@ -445,14 +453,18 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
         ...((back ?? raw?.rework) != null && { rework: back ?? raw!.rework }),
         ...(a.pictures?.length && { pictures: a.pictures }),
         ...(a.mockups?.length && { mockups: a.mockups }),
+        ...spec,
         ...(revised.length && { revised }),
         ...(Array.isArray(raw?.replies) && { replies: raw!.replies }),
         ...(raw?.merged_into != null && { merged_into: raw.merged_into }),
       }
       doc.set(key, doc.createNode(next))
-    } else if (a.mockups?.length) {
-      if (!raw?.state) throw new Error(t('시안을 붙일 처리가 아직 없습니다. state와 함께 보내세요', 'There is no handling to attach mockups to yet. Send them with a state'))
-      doc.setIn([key, 'mockups'], doc.createNode([...(Array.isArray(raw.mockups) ? raw.mockups : []), ...a.mockups]))
+    } else {
+      if (a.mockups?.length && !raw?.state) throw new Error(t('시안을 붙일 처리가 아직 없습니다. state와 함께 보내세요', 'There is no handling to attach mockups to yet. Send them with a state'))
+      if (hasSpec(a) && !raw?.state) throw new Error(t('명세(완료 조건 · 범위 · 대상 · 확인 방법)를 붙일 처리가 아직 없습니다. state와 함께 보내세요', 'There is no handling to attach spec fields (done_when, scope, target, verify) to yet. Send them with a state'))
+      if (a.mockups?.length) doc.setIn([key, 'mockups'], doc.createNode([...(Array.isArray(raw!.mockups) ? raw!.mockups : []), ...a.mockups]))
+      // 명세 칸만: 지금 판을 고친다 (판 번호 · 처리 시각은 그대로. 예: PR이 앱에 들어가 앱에서 확인한 완료 조건에 app을 단다)
+      for (const [k, v] of Object.entries(specToWrite(a, now))) doc.setIn([key, k], doc.createNode(v))
     }
     const replies = a.replies ?? []
     if (replies.length) {

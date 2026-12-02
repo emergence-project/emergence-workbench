@@ -1463,5 +1463,21 @@
   "피드백 차례": "Feedback turn",
   "피드백 차례 고르기": "Feedback turn picker",
   "피드백 유형 모두 보기": "Show all feedback types",
-  "피드백 더 보기": "Feedback more"
+  "피드백 더 보기": "Feedback more",
+  "완료 조건": "Done when",
+  "범위": "Scope",
+  "정한 것": "Decided",
+  "작업 정보": "Work info",
+  "옛 양식": "Old format note",
+  "새 판 알림": "New version notice",
+  "조건 추가": "Add a condition",
+  "조건 제거": "Remove a condition",
+  "보고서 수정": "Edit report",
+  "보고서 수정 줄": "Report edit bar",
+  "보고서 수정 칸": "Report edit field",
+  "보고서 저장": "Save report",
+  "고치는 중 안내": "Editing hint",
+  "맡은 대화 상태": "Conversation state",
+  "내가 고침": "My edit",
+  "보고서를 고친 글": "Report edit message"
 }

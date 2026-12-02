@@ -17,6 +17,7 @@ import { readFeedbackCloud, writeFeedbackCloud } from '../feedbackCloud.js'
 import { CLAIM_TTL_MS, isLiveClaim, lastTouched, readClaims, releaseClaims } from '../feedbackClaims.js'
 import { exportFeedback, importFeedback } from '../feedbackBundle.js'
 import { MOCKUP_FILE, mockupType } from '../feedbackMockups.js'
+import { reportEditNote } from '../feedbackSpec.js'
 import { grantRelayConsent, relayConsented, relayStatus, sendToRelay, senderId } from '../feedbackRelay.js'
 import { revealInFinder } from '../materials.js'
 import { repoInfo } from '../gitsync.js'
@@ -225,6 +226,23 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     if (!b.note.trim()) throw new WorkbenchError(400, t('키와 내용이 필요함', 'key and note are required'))
     if (!listAllFeedback(opts.feedbackDir).some((e) => e.key === b.key)) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
     const comment = addFeedbackComment(opts.feedbackDir, b.key, b.note.slice(0, 4000))
+    scheduleAutoPublish()
+    ctx.feedbackSaved?.()
+    return { comment }
+  })
+  /**
+   * 보고서 고치기 (12/2 PR1b): 처리 기록은 에이전트만 쓰므로 사용자 답 파일의 코멘트 한 줄(edit)로 적는다. 답 없는 코멘트라 에이전트 차례가 되고
+   * 에이전트가 다음 판에 반영한다. base = 고치기 시작할 때 본 판의 처리 시각: 그 사이 새 판이 생겼으면 적지 않는다(409)
+   */
+  app.post('/api/feedback/report-edit', replies(C.FeedbackCommented), async (req): Promise<C.FeedbackCommented> => {
+    if (!opts.feedbackDir) throw new WorkbenchError(404, t('피드백 폴더가 설정되지 않았음', 'No feedback folder is set'))
+    const b = parseBody(C.FeedbackReportEditBody, req.body)
+    if (!Object.keys(b.edit).length) throw new WorkbenchError(400, t('고친 칸이 없습니다', 'Nothing was changed'))
+    const e = listAllFeedback(opts.feedbackDir).find((x) => x.key === b.key)
+    if (!e) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
+    if (!e.status?.handled_at) throw new WorkbenchError(400, t('아직 고칠 보고서가 없습니다', 'There is no report to edit yet'))
+    if (b.base !== undefined && b.base !== e.status.handled_at) throw new WorkbenchError(409, t('새 판이 생겨 다시 열어 고쳐 주세요', 'A new version came in. Open it again and edit that one'))
+    const comment = addFeedbackComment(opts.feedbackDir, b.key, reportEditNote(b.edit), new Date(), b.edit)
     scheduleAutoPublish()
     ctx.feedbackSaved?.()
     return { comment }

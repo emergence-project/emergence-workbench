@@ -1,4 +1,4 @@
-import type { FeedbackItem, FeedbackVerdict } from './api'
+import type { FeedbackItem, FeedbackReportEdit, FeedbackVerdict } from './api'
 import { isCentralAsk, reworked, sendsBack } from '@rw/core'
 
 /**
@@ -9,7 +9,7 @@ import { isCentralAsk, reworked, sendsBack } from '@rw/core'
  */
 export type ThreadStep =
   | { who: 'Claude'; kind: '처리' | '다시 처리'; note?: string; commit?: string; changes?: ThreadChange[]; at?: string; by?: string; mockups?: string[] }
-  | { who: '나'; kind: FeedbackVerdict | '코멘트'; at: string; note?: string; edited?: string }
+  | { who: '나'; kind: FeedbackVerdict | '코멘트'; at: string; note?: string; edited?: string; edit?: FeedbackReportEdit }
   | { who: 'Claude'; kind: '답'; at: string; note: string; by?: string; mockups?: string[] }
   | { who: 'Claude'; kind: '대기' }
 
@@ -105,7 +105,7 @@ export function feedbackConversation(e: Pick<FeedbackItem, 'status' | 'review' |
   const base = feedbackThread(e)
   const waiting = base.filter((s) => s.kind === '대기')
   const extra: ThreadStep[] = [
-    ...(e.comments ?? []).map((c): ThreadStep => ({ who: '나', kind: '코멘트', at: c.at, note: c.note, ...(c.edited && { edited: c.edited }) })),
+    ...(e.comments ?? []).map((c): ThreadStep => ({ who: '나', kind: '코멘트', at: c.at, note: c.note, ...(c.edited && { edited: c.edited }), ...(c.edit && { edit: c.edit }) })),
     ...(e.status?.replies ?? []).map((r): ThreadStep => ({ who: 'Claude', kind: '답', at: r.at, note: r.note, ...(r.by && { by: r.by }), ...(r.mockups && { mockups: r.mockups }) })),
   ]
   if (!extra.length) return base

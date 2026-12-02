@@ -19,6 +19,7 @@ import { claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedb
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
+import { pickSpec } from './feedbackSpec.js'
 
 const now = () => new Date().toISOString()
 /** 바뀐 파일 목록을 읽지 못했을 때 알리기 전에 조용히 다시 읽는 횟수 (1분마다 한 번) */
@@ -316,6 +317,7 @@ export class FeedbackChats extends SharedChats {
       ...(b.state === '반영' && c.pr && { commit: `#${c.pr.number}` }),
       ...(pictures && { pictures }),
       ...mockups,
+      ...pickSpec(b),
     })
     fb.written?.()
     this.touch(c)
@@ -394,6 +396,7 @@ export class FeedbackChats extends SharedChats {
       ...(b.lesson && { lesson: b.lesson }),
       ...(b.state === '반영' && b.pr && { commit: `#${b.pr}` }),
       ...(b.replies && { replies: b.replies }),
+      ...pickSpec(b),
     }, b.me)
     fb.written?.()
     return { key: b.key, ...(r.state && { state: r.state }), replies: r.replies }

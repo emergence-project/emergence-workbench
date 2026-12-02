@@ -8,6 +8,7 @@ import { FeedbackMockups } from './FeedbackViewer'
 import { feedbackConversation, latestReply, lockedBefore, type ThreadStep } from './feedbackThread'
 import type { ChatLine } from './FeedbackChat'
 import { plural, t } from './i18n'
+import { editChanges, type EditChange } from './feedbackSpec'
 import { feedbackLabel as label, REPLY } from './feedbackTags'
 
 export const verdictName = (v: string) => REPLY[v] ?? label(v)
@@ -53,7 +54,14 @@ function bubblesOf(e: FeedbackItem, steps: ThreadStep[], lines: ChatLine[], user
     const at = 'at' in s ? s.at : undefined
     last = timeOf(at, last)
     if (s.who === '나') {
-      out.push({ time: last, at, me: true, ui: '사용자 글', name: user ? `${t('나', 'Me')} (${user})` : t('나', 'Me'), tag: sayName(s.kind), text: s.note && <MemoText text={s.note} />, changes: [], step: { s, i } })
+      const name = user ? `${t('나', 'Me')} (${user})` : t('나', 'Me')
+      // 보고서를 고친 코멘트 (12/2 PR1b): 「수정 · 보고서를 고침」과 그 아래 칸마다 전 → 후
+      if (s.kind === '코멘트' && 'edit' in s && s.edit) {
+        const c = { at: s.at, note: s.note ?? '', edit: s.edit }
+        out.push({ time: last, at, me: true, ui: '보고서를 고친 글', name, tag: t('수정', 'Revise'), text: t('보고서를 고침', 'Edited the report'), changes: editChanges(e, c).map(changeOf), step: { s, i } })
+        return
+      }
+      out.push({ time: last, at, me: true, ui: '사용자 글', name, tag: sayName(s.kind), text: s.note && <MemoText text={s.note} />, changes: [], step: { s, i } })
       return
     }
     const handling = s.kind === '처리' || s.kind === '다시 처리'
@@ -85,6 +93,14 @@ function bubblesOf(e: FeedbackItem, steps: ThreadStep[], lines: ChatLine[], user
     else merged.push(b)
   }
   return merged
+}
+
+const EDIT_NAME = { title: t('제목', 'Title'), done_when: t('완료 조건', 'Done when'), scope: t('범위', 'Scope'), decided: t('정한 것', 'Decided') }
+/** 보고서 고침 한 칸: 「완료 조건 3 — 전(취소선) → 후」, 더한 줄은 「추가: 후」, 뺀 줄은 「뺌: 전」 */
+function changeOf(c: EditChange): Change {
+  const name = c.n ? `${EDIT_NAME[c.field]} ${c.n}` : EDIT_NAME[c.field]
+  const text = !c.from ? <>{t('추가', 'Added')}: {c.to}</> : !c.to ? <>{t('뺌', 'Removed')}: <s className="muted">{c.from}</s></> : <><s className="muted">{c.from}</s> → {c.to}</>
+  return { name, text }
 }
 
 /** 말풍선 밖 아래 「ㄴ 변경사항 n ›」: 누르면 펼친다 */
@@ -137,7 +153,8 @@ function Say({ e, b, locked, undo }: { e: FeedbackItem; b: Bubble; locked: boole
   const s = b.step?.s
   const at = b.at
   const edited = s && s.who === '나' && 'edited' in s ? s.edited : undefined
-  const canEdit = !!s && s.who === '나' && !!at && s.kind !== '승인' && !locked && !editing
+  // 보고서를 고친 글은 글이 아니라 고친 값이라 연필로 고치지 않는다 (다시 고치려면 보고서의 연필)
+  const canEdit = !!s && s.who === '나' && !!at && s.kind !== '승인' && !('edit' in s && s.edit) && !locked && !editing
   const save = () => {
     if (!at || !draft.trim()) return
     api.editFeedbackNote(e.key, at, draft).then(() => { setEditing(false); setError(null) }).catch((err: Error) => setError(err.message))

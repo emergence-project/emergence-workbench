@@ -194,7 +194,8 @@ function FeedbackTable({ list, open, setOpen, empty }: { list: FeedbackItem[]; o
       <colgroup><col className="c-when" /><col className="c-who" /><col className="c-state" /><col className="c-kind" /><col /><col className="c-spot" /><col className="c-open" /></colgroup>
       <thead><tr>{COLS.map(head)}<th><span className="sr-only">{t('자세히', 'Details')}</span></th></tr></thead>
       <tbody>
-        {sorted.length ? sorted.map(row) : <tr className="fbp-empty-row"><td colSpan={7}><div className="fbp-empty" data-ui="답할 피드백 없음">{empty}</div></td></tr>}
+        {/* 한 겹으로 펴서 열쇠로 맞춘다: 차례가 바뀌어 줄이 옮겨 가도 펼친 보고서(보던 판 · 고치던 글)가 새로 그려지지 않게 */}
+        {sorted.length ? sorted.flatMap(row) : <tr className="fbp-empty-row"><td colSpan={7}><div className="fbp-empty" data-ui="답할 피드백 없음">{empty}</div></td></tr>}
       </tbody>
     </table></div>
   )
