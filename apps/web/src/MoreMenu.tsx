@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { useDismiss } from './useDismiss'
+import { menuPlace, type Anchor, type MenuPlace } from './menuPlace'
 
 export interface MoreItem {
   label: string
@@ -75,9 +76,13 @@ export function runs(items: readonly MoreItem[]): { radio?: MoreItem['radio']; i
   return out
 }
 
+/** 메뉴가 들어갈 창 크기. 폰에서는 넘친 메뉴가 innerWidth를 넓히니 문서 폭으로 잰다 (tipPlace.ts와 같이) */
+const viewSize = () => ({ width: Math.min(window.innerWidth, document.documentElement.clientWidth || window.innerWidth), height: window.innerHeight })
+
 /**
  * 버튼 하나와 그 아래 메뉴 (11/28 「카드의 그 밖의 행동은 ⋯ 안」, 둘째 줄의 필터 · 정렬).
- * 메뉴는 창 기준 자리에 띄워 좁은 사이드바 · 스크롤 칸에 잘리지 않고, 아래에 자리가 없으면 위로 연다.
+ * 메뉴는 창 기준 자리에 띄워 좁은 사이드바 · 스크롤 칸에 잘리지 않고, 그린 뒤 잰 크기로 창 안에 자리를 잡는다(menuPlace.ts, 12/2):
+ * 창 끝을 넘으면 안으로 밀고, 아래에 자리가 없으면 위로 열고, 둘 다 모자라면 안에서 굴린다.
  */
 export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'), ui = '더 보기 메뉴', small = false, on = false, disabled = false, align = 'end', pop = false, chip, title, up = false }: {
   items: MoreItem[]; icon?: ReactNode; tip?: string; ui?: string; small?: boolean
@@ -97,9 +102,19 @@ export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'
   /** 늘 위로 연다 (입력란 아래 줄의 고르기) */
   up?: boolean
 }) {
-  const [at, setAt] = useState<{ right?: number; left?: number; top?: number; bottom?: number } | null>(null)
+  const [at, setAt] = useState<MenuPlace | null>(null)
   const box = useRef<HTMLSpanElement>(null)
+  const menuEl = useRef<HTMLDivElement>(null)
+  const anchor = useRef<Anchor | null>(null)
+  const fitted = useRef(false)
   const close = () => setAt(null)
+  // 처음 그린 메뉴(창 왼쪽 위, 폭을 다 쓸 수 있는 자리)를 재어 창 안의 자리로 옮긴다. 그리기 전에 끝나 옮겨 가는 것이 보이지 않는다
+  useLayoutEffect(() => {
+    const m = menuEl.current
+    if (!at || !m || !anchor.current || fitted.current) return
+    fitted.current = true
+    setAt(menuPlace(anchor.current, { width: m.offsetWidth, height: m.scrollHeight }, viewSize(), { align, up }))
+  }, [at, align, up])
   useDismiss(at !== null, box, close)
   useEffect(() => {
     if (!at) return
@@ -116,16 +131,15 @@ export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'
   }, [at])
   const toggle = () => {
     if (at) return close()
-    const r = box.current!.getBoundingClientRect()
-    const height = items.length * 32 + 12
-    const side = align === 'start' ? { left: Math.max(4, r.left) } : { right: Math.max(4, window.innerWidth - r.right) }
-    setAt(up || (r.bottom + height + 8 > window.innerHeight && r.top > height) ? { ...side, bottom: window.innerHeight - r.top + 4 } : { ...side, top: r.bottom + 4 })
+    anchor.current = box.current!.getBoundingClientRect()
+    fitted.current = false
+    setAt({ left: 0, top: 0 })
   }
   return <span className="more-menu" ref={box}>
     {chip
       ? <button type="button" className={`pop-chip${chip.className ? ` ${chip.className}` : ''}${at || on ? ' on' : ''}`} data-ui={ui} title={tip} aria-label={tip} aria-haspopup="menu" aria-expanded={at !== null} disabled={disabled} onClick={toggle}>{chip.label}<span className="pop-chip-caret" aria-hidden>{Icon.caret}</span></button>
       : <button type="button" className={`icon-btn${small ? ' sm' : ''}${at || on ? ' on' : ''} tip-end`} data-ui={ui} data-tip={tip} aria-label={tip} aria-haspopup="menu" aria-expanded={at !== null} disabled={disabled} onClick={toggle}>{icon}</button>}
-    {at && <div className={`menu more-menu-pop${pop ? ' pop-menu' : ''}`} role="menu" data-ui="더 보기 항목" style={at}>
+    {at && <div className={`menu more-menu-pop${pop ? ' pop-menu' : ''}`} role="menu" data-ui="더 보기 항목" ref={menuEl} style={{ ...at, overflowY: at.maxHeight === undefined ? undefined : 'auto' }}>
       {title && <div className="pop-menu-title">{title}</div>}
       {runs(items).map((run) => run.radio
         ? <div key={`group:${run.radio.group}`} role="group" aria-label={run.radio.group} data-ui={run.radio.ui}>{run.items.map((it) => row(it, close, pop))}</div>
