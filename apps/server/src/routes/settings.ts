@@ -263,6 +263,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     if (restarting) restartingNow()
     return { restarting }
   }
+  const hhmm = (ms: number) => new Date(ms).toTimeString().slice(0, 5)
   /** 미리 빌드한 새 버전이 없을 때의 이유. 받았는데 화면 빌드가 아직이면 「새 버전 없음」이 아니다 (11/20 피드백 23:23: 대기 중 표시와 모순처럼 읽혔다) */
   function notReady(s: AppStatus): string {
     if (s.behind > 0) return t('새 버전을 아직 받지 않았습니다', 'The new version has not been pulled yet')
@@ -278,6 +279,16 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
    * 중앙과 사용자가 입력란에서 보낸 말은 줄 서지 않는다 (12/1, agentChatsBase.ts holdsBack): 그 차례도 세지만 상한이 있어 다시 시작이 끝없이 밀리지 않는다
    */
   const hold = (ctx.restartHold ??= new RestartHold())
+  /**
+   * 일하는 대화가 있을 때 저절로 다시 켜기를 미루는 끝 시각 (12/2 사용자 결정 A1, restartHold.ts BUSY_RESTART_GAP_MS).
+   * 마지막으로 켜진 때(이 프로세스가 시작한 때)에서 간격이 지나지 않았으면 그 시각, 지났거나 간격이 없으면 null.
+   * 저절로 하는 다시 시작(서버의 자동 업데이트 · 화면의 쉴 때 다시 시작)만 이것을 본다. 사용자가 누른 업데이트 · 「지금 다시 시작」은 보지 않는다
+   */
+  const bootedAt = Date.now()
+  function busyGapUntil(now = Date.now()): number | null {
+    const gap = opts.appAutoUpdate?.busyGapMs
+    return gap && now - bootedAt < gap ? bootedAt + gap : null
+  }
   function agentsWorking(): number {
     const h = ctx.agentChats?.restartHolds() ?? { running: 0, background: 0 }
     return hold.active ? hold.holds(h) : h.running + h.background
@@ -347,6 +358,9 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       // 준비된 새 버전이 없으면 기다림을 시작하지 않는다 (시작하면 끝낼 것이 없다)
       const st = opts.appRepo ? await appStatus(opts.appRepo.root, opts.appRepo.running).catch(() => null) : null
       if (!st?.prepared) throw new WorkbenchError(409, st ? notReady(st) : t('다시 시작할 새 버전이 없습니다', 'No new version to restart into'))
+      // 쉴 때 다시 시작(화면이 저절로 부름): 일하는 대화가 있고 켜진 지 얼마 안 됐으면 기다림을 아직 시작하지 않는다 (A1). 이미 기다리는 중이면 그대로 둔다
+      const until = hold.active ? null : busyGapUntil()
+      if (until !== null) throw new WorkbenchError(409, t(`일하는 에이전트 대화가 있어 ${hhmm(until)} 뒤에 다시 시작합니다`, `Agent conversations are working; restarts after ${hhmm(until)}`))
       restartAfterAgents(); throw new WorkbenchError(409, t(`일하는 에이전트 대화(뒤에서 도는 계산 포함) ${agentsWorking()}개가 끝나면 저절로 다시 시작합니다`, `Restarts by itself once the ${agentsWorking()} agent conversation(s) that are working (including background runs) finish`))
     }
     const r = await restartIfReady(force || !canRestart)
@@ -374,7 +388,8 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       await appStatus(repo.root, repo.running).then(stuckOf, () => undefined)
       if (ctx.clients() === 0 && Date.now() - lastWrite >= idleMs) {
         // 열린 창이 없어도 일하는 에이전트 대화는 끊지 않는다: 모두 쉬면 다시 시작한다
-        if (agentsWorking() && (await appStatus(repo.root, repo.running)).prepared) restartAfterAgents()
+        // 일하는 대화가 있으면 켜진 뒤 간격(45분)이 지나야 기다림을 시작한다 (A1: 합치기마다 다시 켜지 않고 묶는다)
+        if (agentsWorking() && (await appStatus(repo.root, repo.running)).prepared) { if (busyGapUntil() === null) restartAfterAgents() }
         else await restartIfReady()
       }
     }
