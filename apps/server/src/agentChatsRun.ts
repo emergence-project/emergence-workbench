@@ -8,10 +8,11 @@ import { andAuto, autoOf, reviewersOf, type AgentSettings } from '@rw/core'
 import { fillReview, reviewerName, reviewerOf } from './agentReviewers.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
-import { accountEnv, accountNameOf } from './claudeAccounts.js'
+import { accountEnv, accountNameOf, defaultClaudeDir } from './claudeAccounts.js'
 import type { RunInput, ToolDecision, Turn } from './agentRun.js'
 import { Inbox } from './agentInbox.js'
 import { askBase, matchOf } from './agentAskRestore.js'
+import { ownOutputs } from './agentOwnOutput.js'
 import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
 import { RISK_KEY, type MergeRisk } from './highRisk.js'
 import { appBriefFor, briefFor, CC_COMMAND, reviewPrompt } from './agentPrompts.js'
@@ -113,6 +114,8 @@ export abstract class AgentChatsRun extends AgentChatsBase {
       // 옛 값으로 돌지 않게. 넓히는 것은 다음 세션부터). auto도 대화의 한 벌(write · mode · auto)과 연 때 mode의 한 벌 가운데 좁은 쪽 (agentTrustNarrow.ts)
       let opened = { write: c.write, mode }
       const ctx: PolicyCtx = { rid: c.rid, get write() { return opened.write === 'read' || c.write === 'read' ? 'read' : 'notes' }, get mode() { return lowerMode(opened.mode, c.mode) }, set mode(v) { opened = { ...opened, mode: v } }, planOk: false, scope: c.scope, repo: p.repo, ...(p.appRoot && { appRoot: p.appRoot }), readable, sandboxed: () => sandboxed, sandboxUp: () => sandboxUp, claimedBy: (f, r) => this.claimedBy(c.id, f, r ?? c.rid), auto: () => andAuto(autoOf(c), autoOf({ write: c.write, mode: opened.mode, ...(c.auto && { auto: c.auto }) })), always: (k) => !!c.alwaysKeys?.some((a) => a.key === k) }
+      // 제 도구 출력(계정 폴더의 projects/…/<세션>/tool-results)은 비밀로 보지 않는다 (12/2, agentOwnOutput.ts). Claude 대화만, 세션을 안 뒤
+      ctx.own = ownOutputs(() => (c.agent === 'claude-code' && c.sessionId ? { configDir: accountEnv(this.deps.accounts, c).CLAUDE_CONFIG_DIR || defaultClaudeDir(), session: c.sessionId } : undefined))
       const claim = (file?: string) => {
         if (!file) return
         if (!c.claims.includes(file)) c.claims.push(file)

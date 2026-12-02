@@ -223,7 +223,9 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     const abortController = new AbortController()
     const jobs = new JobTracker()
     input.signal.addEventListener('abort', () => { abortController.abort(); done() }, { once: true })
-    const sandbox = await sandboxForRun(input, defaultConfigDir())
+    // 새 세션 · 되돌려 가른 세션의 id 는 앱이 정해 넘긴다 (12/2): 격리가 이 대화의 기록 폴더만 읽기를 열려면 시작 전에 알아야 한다. 이어 열면 그 세션 그대로
+    const session = input.sessionId && !input.resumeAt ? input.sessionId : crypto.randomUUID()
+    const sandbox = await sandboxForRun(input, defaultConfigDir(), session)
     input.onSandbox?.(!!sandbox, !!sandbox?.failIfUnavailable)
     const q = query({
       prompt: prompt(),
@@ -232,9 +234,9 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         additionalDirectories: input.extraDirs,
         // 연구 대화의 명령은 OS 격리 안에서 돈다 (11/27, agentSandbox.ts): 판정이 놓친 명령도 작업 폴더 밖을 쓰거나 비밀을 읽지 못한다
         ...(sandbox && { sandbox }),
-        ...(input.sessionId && { resume: input.sessionId }),
+        ...(input.sessionId ? { resume: input.sessionId } : { sessionId: session }),
         // 되돌린 뒤: 그 메시지까지만 이어 새 세션으로 가른다 (원래 세션은 그대로)
-        ...(input.sessionId && input.resumeAt && { resumeSessionAt: input.resumeAt, forkSession: true }),
+        ...(input.sessionId && input.resumeAt && { resumeSessionAt: input.resumeAt, forkSession: true, sessionId: session }),
         agents: { [EXPLORE_AGENT]: exploreAgent },
         settingSources: [],
         strictMcpConfig: true,
