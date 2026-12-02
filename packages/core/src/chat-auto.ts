@@ -132,7 +132,6 @@ export function leading(all: string[]): { rest: string[]; env: boolean } {
  * 명령이 하는 일. inside(path, raw)는 그 절대 경로가 프로젝트나 등록한 폴더 안인지 (cwd는 프로젝트 폴더, raw = .. 를 풀기 전의 글).
  * 폴더 밖 경로를 건드리면 외부, 모르는 프로그램은 실행으로 본다. slashes: / 가 든 낱말도 본다 (서버가 실제 파일로, 11/27)
  */
-// seen: 줄의 판정은 가장 무거운 하나라, 조각마다 제 일을 따로 알린다 (chat-changes.ts). part = 쓰는 돌려보내기의 받는 곳, 또는 명령 하나의 [프로그램, …인자]
 export type Where = { cwd: string; inside(abs: string, raw?: string): boolean; home?: string; slashes?: boolean; exists?(abs: string): boolean; seen?(k: ChatKind, part: string | string[]): void }
 
 /** 치환이 겹친 깊이의 한도: 넘으면 따라가지 않고 가장 무겁게 본다 */
@@ -253,10 +252,8 @@ function wordsKind(all: string[], o: Where, depth: number, outer: number): ChatK
   // 프로그램과 인자는 진짜 글로 본다 (가린 글자를 되돌려서). 경로만 가린 채로: 작은따옴표 안의 $HOME 은 글자다
   // 셸이 펼쳐 만들 수 있는 낱말(중괄호 · 기본값 · 빈 변수)로도 보고, 적힌 그대로도 본다: find . -{delete,print} · cat {/etc/passwd,}
   for (const ew of alternatives(w, depth === 0 && outer === 0)) {
-    // 이 명령 하나의 일 (own): 안에서 감싸 돌리는 명령(under)은 제 일을 따로 알린다
-    let under: ChatKind = 'read'
-    const mine: ChatKind[] = []
-    const add = (k: ChatKind) => { mine.push(k) }
+    // 이 명령 하나의 일(mine → own)을 알린다 (Where.seen, chat-changes.ts): 안에서 감싸 돌리는 명령(under)은 제 일을 따로 알린다
+    let under: ChatKind = 'read'; const mine: ChatKind[] = []; const add = (k: ChatKind) => { mine.push(k) }
     // 프로그램과 인자는 진짜 글로 본다 (가린 글자를 되돌려서). 경로만 가린 채로: 작은따옴표 안의 $HOME 은 글자다
     const plain = ew.map(unmask)
     const prog = (plain[0] ?? '').split('/').pop()!
@@ -276,8 +273,7 @@ function wordsKind(all: string[], o: Where, depth: number, outer: number): ChatK
     }
     if (prog === 'cd' && ew[1] && touchesOutside(ew[1], o)) add('outside')
     const own = mine.reduce<ChatKind>((a, b) => (WEIGHT[b] > WEIGHT[a] ? b : a), 'read')
-    o.seen?.(own, [prog, ...args])
-    bump(own); bump(under)
+    o.seen?.(own, [prog, ...args]); bump(own); bump(under)
   }
   return worst
 }
@@ -422,7 +418,7 @@ function gitArgs(args: string[]): string[] {
   return args.slice(i)
 }
 
-/** plain: 다른 프로그램을 돌려서 「실행」으로 올리는 쓰임(find -exec · git -c · sort --compress-program …)을 빼고 본, 그 명령이 파일에 하는 일 */
+// plain: 「실행」으로 올리는 쓰임(find -exec · git -c …)을 빼고 본 일 (chat-changes.ts)
 export function kindOf(prog: string, args: string[], plain = false): ChatKind {
   if (prog === 'git') {
     // -C <폴더> · -c k=v 의 값은 하위 명령이 아니다: 건너뛰고 찾는다 (git -C . clean -fdx)
@@ -474,7 +470,6 @@ export function kindOf(prog: string, args: string[], plain = false): ChatKind {
   // 주소 · 깃발에 붙여 쓴 파일 이름(1wout · s/x/y/wout)은 스크립트를 읽어서 본다 (sedWrites, 11/26). 앞의 정규식 판정에 더한다
   if (prog === 'sed') return args.some((a) => /^-[a-zA-Z]*i/.test(a) || /^--in-place/.test(a)) || (sedScripts(args).some((x) => /(^|[;{}\n])\s*w\s*[^\s;]|[^A-Za-z\s][gpIiM\d]*\s*w\s+\S/.test(x)) || sedScripts(args, true).some(sedWrites)) ? 'edit' : 'read'
   // awk의 system() · 명령으로 잇기(| · getline) · 파일 쓰기는 실행으로. print … | 명령 은 문자열 밖의 | 만 (printf "%s|%s" 는 아니다)
-  if (plain && prog === 'awk' && args.some((x) => /print[^;}|]*>>?\s*"/.test(x))) return 'edit'
   if (prog === 'awk') return args.some((a) => /system\s*\(|getline|\|\s*"|"\s*\||print[^;}|]*>/.test(a) || /print[^;}\n]*\|/.test(a.replace(/"(?:\\.|[^"\\])*"/g, '""'))) ? 'run' : 'read'
   if (prog === 'find') {
     if (args.includes('-delete')) return 'delete'

@@ -86,3 +86,24 @@ describe('독립 검토(1차)가 찾은 꼴', () => {
     expect(judge(ctx('notes', 'ask'), 'Bash', { command: 'find . -fprint old.txt -exec true \\;' })).toMatchObject({ kind: 'ask', does: 'run' })
   })
 })
+
+describe('독립 검토(2차)가 찾은 꼴', () => {
+  const run = ctx('read', 'ask', { read: true, run: true, web: false })
+  const notes = ctx('notes', 'ask', { read: true, run: true, web: false })
+  it('H1: 견줌처럼 보이게 꾸민 돌려보내기 · 치환을 막는다', () => {
+    for (const line of [
+      "node a.js '$(('>old.txt'))'", "echo '$((1'>old.txt'))'; node a.js", "cat a.md '$(('>|old.txt'))' ; node a.js",
+      'node a.js [[ > old.txt ]]', 'echo [[ >old.txt ]] && node a.js', 'echo hi [[ 2> old.txt ]]; node a.js', 'node a.js [[ >> old.txt ]] | tail',
+      '[[ -n <(cp a.txt b.txt) ]]; node a.js', '[[ -n <(echo x > old.txt) ]]; node a.js', '[[ -n >(tee old.txt) ]]; node a.js',
+    ]) for (const c of readOnly) expect(kind(c, line), `${c.mode} ${line}`).toBe('deny')
+  })
+  it('M1: awk 의 문자열 속 > 로는 막지 않고(전과 같다), 파일로 쓰는 print 는 막는다', () => {
+    for (const line of ["awk '{print $1 \"->\" $2}' a.md", "awk '{print \">\" $1}' a.md", "node a.js | awk '{print $2 \" > \" $1}'", "awk 'BEGIN{print \"<a href=\\\"x\\\">\"}'", "awk '{print \"err\" > \"/dev/stderr\"}' a.md", "awk '{print > \"/dev/stdout\"}' a.md"])
+      expect(judge(run, 'Bash', { command: line }), line).toEqual(judge(notes, 'Bash', { command: line }))
+    for (const line of ["awk '{print > \"old.txt\"}' a.md", "awk '{print $1 >> \"old.txt\"}' a.md", "awk '{printf \"%s\\n\", $1 > \"old.txt\"}' a.md"]) expect(kind(run, line), line).toBe('deny')
+  })
+  it('L1: tee -- 뒤의 파일', () => {
+    for (const line of ['node a.js | tee -- -old.txt', 'node a.js | tee -a -- -x']) expect(kind(run, line), line).toBe('deny')
+    expect(kind(run, 'node a.js | tee -a -- /dev/null')).toBe('allow')
+  })
+})

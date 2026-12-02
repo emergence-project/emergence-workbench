@@ -65,7 +65,7 @@ describe('셸의 돌려보내기가 아닌 > (검토 M1 · M2)', () => {
     ]) expect(parts(c).changes, c).toBe(true)
   })
   it('(( )) · $(( )) · [[ ]] 안의 견줌은 돌려보내기가 아니다', () => {
-    for (const c of ['(( a > 1 )) && node a.js', 'if (( n > 3 )); then node a.js; fi', 'node a.js "$((1 > 0))"', '[[ $a > b ]] && node a.js', 'if [[ "$x" > "y z" ]]; then node a.js; fi', 'while (( i < n )); do node a.js; done'])
+    for (const c of ['(( a > 1 )) && node a.js', 'if (( n > 3 )); then node a.js; fi', 'node a.js $((1 > 0))', '[[ $a > b ]] && node a.js', 'if [[ $x > y ]]; then node a.js; fi', 'while (( i < n )); do node a.js; done', '! [[ a > b ]] && node a.js', 'node a.js; (( a >= 1 ))'])
       expect(parts(c), c).toEqual({ kind: 'run', changes: false })
     // 그 밖의 > 는 그대로다: 묶음 뒤 · 홑 [ ] 안(셸이 돌려보내기로 읽는다) · 겹친 묶음 · 안에 치환이 든 것
     for (const c of ['(( a > 1 )) && node a.js > out.txt', '[[ a > b ]]; node a.js > out.txt', '[ a > b ]; node a.js', '((echo x > f); node a.js)', '((echo x > f)); node a.js', '[[ -n $(echo x > f) ]] && node a.js', '(( $(echo 1 > f) > 0 )); node a.js'])
@@ -88,5 +88,31 @@ describe('잇기 · 삭제 (검토 L4)', () => {
     for (const c of ['echo x >> old.txt || node a.js', 'node a.js || echo x >> old.txt', 'echo x >> old.txt & node a.js', 'node a.js & echo x > new.txt', 'node a.js |& tee o.txt']) expect(parts(c), c).toEqual({ kind: 'run', changes: true })
     for (const c of ['git -c a=b clean -fd; node a.js', 'node a.js; git -c a=b checkout -- a.txt', 'git -c a=b branch -D old || node a.js']) expect(parts(c), c).toEqual({ kind: 'delete', changes: true })
     expect(parts('git -c a=b clean -fd; curl -s https://example.com')).toEqual({ kind: 'outside', changes: true })
+  })
+})
+
+describe('독립 검토(2차): 확실하지 않으면 빼지 않는다', () => {
+  it('H1: 따옴표 안의 글자 $(( · 인자 자리의 [[ · 구간 안의 치환은 견줌이 아니다 (돌려보내기를 그대로 읽는다)', () => {
+    for (const c of [
+      "node a.js '$(('>old.txt'))'", "node a.js '$(('>>old.txt'))'", "echo '$((1'>old.txt'))'; node a.js", "node a.js '$((' >old.txt'))'", "echo 'a$((b'>old.txt'c))d'; node a.js", "cat a.md '$(('>|old.txt'))' ; node a.js", "node a.js '$(('>old.txt 2>'))'",
+      'node a.js [[ > old.txt ]]', 'node a.js [[ >> old.txt ]]', 'cat a.md [[ > old.txt ]] ; node a.js', 'echo hi [[ 2> old.txt ]]; node a.js', 'node a.js [[ > old.txt ]] | tail', 'echo [[ >old.txt ]] && node a.js', 'node a.js (( > old.txt ))',
+      '[[ -n <(echo x > old.txt) ]]; node a.js', '[[ -n <(cp a.txt b.txt) ]]; node a.js', '[[ -n >(tee old.txt) ]]; node a.js', '[[ -n =(echo x > old.txt) ]]; node a.js', '[[ -n ${x:-$(cp a.txt b.txt)} ]]; node a.js', '[[ -n ${x:=`cp a.txt b.txt`} ]]; node a.js',
+      '(( a > 1 )) > old.txt; node a.js', '[[ a > b ]] > old.txt; node a.js', 'node a.js "$((1))" > old.txt',
+    ]) expect(parts(c).changes, c).toBe(true)
+  })
+  it('H1: 확실하지 않은 견줌은 빼지 않는다 (더 막을 뿐이다)', () => {
+    for (const c of ['if [[ "$x" > "y z" ]]; then node a.js; fi', 'for ((i=3; i>0; i--)); do node a.js; done', '(( a > 1 && b > 2 )) && node a.js', '[[ a > b || c > d ]] && node a.js', '(( ${n} > 1 )) && node a.js', 'x=[[ ; node a.js > f ]]'])
+      { expect(quiet(c), c).toBe(c); expect(parts(c).changes, c).toBe(true) }
+    expect(quiet("node a.js '$(('>old.txt'))'")).toBe("node a.js '$(('>old.txt'))'")
+    expect(quiet('node a.js [[ > old.txt ]]')).toBe('node a.js [[ > old.txt ]]')
+  })
+  it('M1: awk 의 문자열 속 > · 버리는 곳으로 쓰기는 편집이 아니다, 진짜 쓰기는 편집이다', () => {
+    for (const c of ["awk '{print $1 \"->\" $2}' a.md", "awk '{print \">\" $1}' a", "node a.js | awk '{print $2 \" > \" $1}'", "awk 'BEGIN{print \"<a href=\\\"x\\\">\"}'", "awk '{print \"err\" > \"/dev/stderr\"}' a", "awk '{print > \"/dev/stdout\"}' a", "awk '{ print ($1 > 3) }' a", "awk '$1 > 3 { print }' a"])
+      expect(parts(c).changes, c).toBe(false)
+    for (const c of ["awk '{print > \"old.txt\"}' a", "awk '{print $1 >> \"old.txt\"}' a", "awk '{printf \"%s\\n\", $1 > \"old.txt\"}' a", "node a.js | awk '{print \">\" $1 > \"o.txt\"}'"]) expect(parts(c), c).toEqual({ kind: 'run', changes: true })
+  })
+  it('L1: tee 의 -- 뒤는 - 로 시작해도 파일이다', () => {
+    for (const c of ['node a.js | tee -- -old.txt', 'node a.js | tee -a -- -x', 'node a.js | tee -- /dev/null -x']) expect(parts(c).changes, c).toBe(true)
+    for (const c of ['node a.js | tee --', 'node a.js | tee -a -- /dev/null', 'node a.js | tee -']) expect(parts(c).changes, c).toBe(false)
   })
 })
