@@ -96,6 +96,13 @@ describe('자동 모드', () => {
       const v = judge(app, 'Read', { file_path: f })
       expect(v.kind === 'ask' && v.once, f).toBe(true)
     }
+    // 12/2 공개 전 보안 검토: 격리 밖인 읽기 도구도 격리와 같은 목록(HOME_SECRETS)을 본다. 프로젝트 안 .npmrc 도 토큰을 품을 수 있어 묻는다
+    for (const f of ['/Users/x/.npmrc', '/Users/x/.zsh_history', '/Users/x/.config/gcloud/application_default_credentials.json', '/Users/x/Library/Cookies/Cookies.binarycookies',
+      '/Users/x/Library/Application Support/Google/Chrome/Default/Cookies', '/Users/x/.NPMRC', '/w/p/.npmrc']) {
+      const v = judge(app, 'Read', { file_path: f })
+      expect(v.kind === 'ask' && v.once, f).toBe(true)
+    }
+    for (const f of ['/Users/x/.zshrc', '/Users/x/.gitconfig', '/w/p/package.json', '/w/p/src/history.ts']) expect(judge(app, 'Read', { file_path: f }).kind, f).toBe('allow')
   })
   // 11/30 검토: cat ~/.claude/.credentials.json 은 물었는데 Codex의 로그인 토큰은 묻지 않고 읽혔다
   it('Codex의 로그인 토큰은 명령 · 읽기 도구 모두 한 번 묻고, 프로젝트의 auth.json 은 그대로다', () => {
