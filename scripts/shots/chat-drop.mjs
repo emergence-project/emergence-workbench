@@ -7,6 +7,7 @@ import { chromium, request } from 'playwright-core'
 // 에이전트 입력란에 그림 파일 끌어 놓기 (12/2 「그림 파일 드롭이 안 된다」, chatDrop.ts): 끌고 들어오면 입력란이 놓을 곳으로 보이고,
 // 놓으면 붙여넣기 · 「그림 추가」와 같은 그림 카드(정사각 작은 그림, 12/2)가 붙는다. 입력란이 든 대화 칸 어디에 놓아도 붙고, 그 밖에 놓으면 아무 일이 없다(창이 그 파일로 넘어가지 않음).
 // 끌기는 브라우저의 실제 끌어 놓기 처리를 거치게 CDP Input.dispatchDragEvent로 파일 경로를 실어 보낸다(합성 DOM 사건은 dragenter · 놓을 자리 판단을 건너뛴다).
+// 피드백 모드의 「열린 대화에 붙이기」(12/2 피드백 20:15): 프로젝트 밖 화면(저장소)에서도 오른쪽 사이드바에 열린 입력란에 화면 요소 칩이 붙고, 열린 입력란이 없으면 흐리다(openChats.ts).
 // 쓰기 요청은 모두 막는다. 대화 하나만 예제 서버 API로 만든다(input-drafts.mjs의 대화 사례와 같게).
 // pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/chat-drop.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/chat-drop.mjs <loopback-sandbox-url> [output-directory]')
@@ -102,6 +103,30 @@ await caseOf('drop-text-file-says-why', async (page, context) => {
   await dragFile(page, context, txt, await middle(box.locator('textarea')))
   await page.locator('.ac-hint.error-text', { hasText: '그림만 끌어 놓을 수 있습니다' }).waitFor()
   assert.equal(await box.locator('[data-ui="첨부 칩"]').count(), 0)
+})
+
+await caseOf('pick-attach-on-global-page', async (page) => {
+  // 저장소 화면(프로젝트 밖): 오른쪽 사이드바의 중앙 입력란이 열려 있으면 고른 부위가 그 입력란에 붙는다
+  await page.goto(new URL('#/repos', base).href)
+  await page.locator('[data-ui="저장소 줄"]').first().waitFor()
+  const toggle = page.getByRole('button', { name: '오른쪽 사이드바 켜고 끄기' })
+  const pick = async () => {
+    await page.getByRole('button', { name: /^피드백 모드/ }).click()
+    await page.locator('[data-ui="저장소 줄"]').first().click()
+    return page.getByRole('menuitem', { name: '열린 대화에 붙이기' })
+  }
+  await toggle.click()
+  const box = page.locator('.agent-side [data-ui="에이전트 입력란"]')
+  await box.locator('textarea').waitFor()
+  const attach = await pick()
+  assert.equal(await attach.isDisabled(), false, 'Attach to the open chat is faded while a chat input is open')
+  await attach.click()
+  await box.locator('[data-ui="첨부 칩"]', { hasText: '저장소 줄' }).waitFor()
+  assert.equal(await page.locator('body.feedback-on').count(), 0, 'Feedback mode stayed on after attaching')
+  // 열린 입력란이 없으면 흐리다
+  await toggle.click()
+  await box.waitFor({ state: 'detached' })
+  assert.equal(await (await pick()).isDisabled(), true, 'Attach to the open chat is not faded without a chat input')
 })
 
 await browser.close()
