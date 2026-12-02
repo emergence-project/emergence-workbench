@@ -32,9 +32,9 @@ export const raisedCount = (d: Reports | undefined) => d?.reports.filter((r) => 
 export function ProposalsPage({ branches }: { branches: ReactNode }) {
   const q = useProposals()
   const list = useMemo(() => q.data?.reports ?? [], [q.data])
-  const counts = useMemo(() => Object.fromEntries(PICKS.map((p) => [p, list.filter((r) => r.state === p).length])) as Record<ReportState, number>, [list])
+  const count = (p: ReportState) => list.filter((r) => r.state === p).length
   const [picked, setPicked] = useState<ReportState | null>(null)
-  const pick = picked ?? (counts.올림 ? '올림' : '대기')
+  const pick = picked ?? (count('올림') ? '올림' : '대기')
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
   const [open, setOpen] = useState<string | null>(null)
   const client = useQueryClient()
@@ -48,7 +48,7 @@ export function ProposalsPage({ branches }: { branches: ReactNode }) {
   // 거른 것은 표 아래 묶음으로 (거름을 골랐으면 그것만 위에)
   const dropped = pick === '거름' ? [] : list.filter((r) => r.state === '거름' && pass(r))
   const pickItems = PICKS.map((p, i): MoreItem => ({
-    label: PICK_NAME[p], note: String(counts[p]), checked: pick === p, radio: { group: t('검수', 'Screening'), ui: '제안 검수 고르기' }, divider: i === 2,
+    label: PICK_NAME[p], note: String(count(p)), checked: pick === p, radio: { group: t('검수', 'Screening'), ui: '제안 검수 고르기' }, divider: i === 2,
     lead: p === '올림' ? <span className="turn-dot" /> : <span className={`fbp-dot ${p === '대기' ? 'agent' : 'done'}`} />,
     onClick: () => { setPicked(p); setOpen(null) },
   }))
@@ -65,7 +65,7 @@ export function ProposalsPage({ branches }: { branches: ReactNode }) {
           <div className="fbp-picks fbp-filters">
             <span className="fbp-count" data-ui="제안 수">{t(`제안 ${list.length}`, `Proposals ${list.length}`)}</span>
             <MoreMenu pop align="start" ui="제안 검수" tip={t('검수로 고르기', 'Pick by screening')} title={t('검수', 'Screening')} items={pickItems}
-              chip={{ label: <>{pick === '올림' && <span className="turn-dot" />}{PICK_NAME[pick]} <b className={pick === '올림' && counts.올림 ? 'fbp-chip-n mine' : 'fbp-chip-n'}>{counts[pick]}</b></> }} />
+              chip={{ label: <>{pick === '올림' && <span className="turn-dot" />}{PICK_NAME[pick]} <b className={pick === '올림' && count('올림') ? 'fbp-chip-n mine' : 'fbp-chip-n'}>{count(pick)}</b></> }} />
             <MoreMenu pop small align="start" icon={Icon.filter} tip={t('분야 · 유형으로 필터', 'Filter by area and type')} title={t('분야 · 유형', 'Area · type')} ui="제안 필터" on={hidden.size > 0} items={filterItems} />
           </div>
           {branches}
