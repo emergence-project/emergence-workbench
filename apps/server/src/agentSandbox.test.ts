@@ -5,6 +5,8 @@ import { execFileSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { gitDirsOf, LOOPBACK_DENIED, ownComputer, sandboxFor, sandboxForRun, type SandboxInput } from './agentSandbox.js'
 import { setAppHosts } from './agentLoopback.js'
+import { ACP_AGENTS } from './agentKinds.js'
+import { sandboxReady } from './agentIsolation.js'
 import { judge, type PolicyCtx } from './agentPolicy.js'
 
 // 11/27 연구 대화의 OS 격리: 앱이 에이전트에 넘기는 설정 (실제 격리는 맥에서 시험했다, 설계 문서 4절)
@@ -13,7 +15,7 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
   beforeAll(() => { tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-sbx-'))) })
   afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
   const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, stdio: 'ignore' })
-  const base = (o: Partial<SandboxInput>): SandboxInput => ({ cwd: tmp, readable: [], app: false, central: false, readOnly: false, configDir: path.join(tmp, 'cfg'), home: '/h', env: {}, appHosts: [], addresses: [], ...o })
+  const base = (o: Partial<SandboxInput>): SandboxInput => ({ cwd: tmp, readable: [], app: false, central: false, readOnly: false, configDir: path.join(tmp, 'cfg'), home: '/h', env: {}, appHosts: [], addresses: [], ready: false, ...o })
 
   it('보통 저장소: git 의 훅 · 설정 · 자리 파일 · 함께 읽는 폴더는 쓰기를, 앱 설정 폴더 · 열쇠는 읽기를 막는다. 비밀 환경 변수는 명령에 주지 않는다', () => {
     const repo = path.join(tmp, 'repo'), lib = path.join(tmp, 'lib'), cfg = path.join(tmp, 'cfg')
@@ -26,6 +28,20 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
     expect(s.filesystem.denyWrite).not.toContain(repo)
     expect(s.filesystem.denyRead).toEqual(expect.arrayContaining([cfg, '/h/.ssh', '/h/.config/gh', '/h/.claude/.credentials.json']))
     expect(s.credentials?.envVars?.map((v) => (v as { name: string }).name)).toEqual(expect.arrayContaining(['RW_KEY', 'GITHUB_TOKEN', 'GH_TOKEN', 'AWS_SECRET_ACCESS_KEY']))
+  })
+
+  it('앱이 아는 다른 에이전트의 로그인 파일 · 변수도 막고(agentKinds.ts), 격리를 띄울 수 있다고 보면 못 띄울 때 명령이 실패하게 넘긴다 (12/2 검토)', () => {
+    const s = sandboxFor(base({}))!
+    for (const a of Object.values(ACP_AGENTS)) {
+      expect(s.filesystem.denyRead).toEqual(expect.arrayContaining(a.loginFiles.map((f) => `/h/${f}`)))
+      expect(s.credentials?.envVars?.map((v) => (v as { name: string }).name)).toEqual(expect.arrayContaining(a.loginEnv))
+    }
+    expect(s.filesystem.denyRead).toEqual(expect.arrayContaining(['/h/.gemini/oauth_creds.json', '/h/.codex/auth.json']))
+    expect(s.failIfUnavailable).toBe(false)
+    expect(sandboxFor(base({ ready: true }))!.failIfUnavailable).toBe(true)
+    // 정하지 않으면 이 컴퓨터의 sandboxReady 와 같다 (boxedBash 를 쓰는 조건과 한 값)
+    const { ready: _r, ...open } = base({})
+    expect(sandboxFor(open)!.failIfUnavailable).toBe(sandboxReady({}).ready)
   })
 
   it('worktree: 본체의 objects · refs · logs 와 제 git 폴더만 열고, 자리 파일 · .git 파일 · 다른 worktree 는 막는다', () => {

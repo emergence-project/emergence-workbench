@@ -873,6 +873,19 @@
       "review": "2026-12-15",
       "verdict": "watch",
       "note": "늘었으면 하위 대화를 열 때 모델 · 노력을 고르게 한다"
+    },
+    {
+      "id": "sandboxed-allow",
+      "rule": "OS 격리가 실제로 걸린 대화(Claude 연구 · 지식 · 중앙)의 명령은 묻지 않는다: 절대 금지 넷(임시 폴더 밖 rm -rf 는 격리가 막으니 뺀다) · 격리 안에서 반드시 실패하는 줄(루프백 curl, 중앙의 gh · git fetch)만 거절하고, 계획 승인 전에는 읽기만 묻지 않으며, 모드 · 토글 · 「늘」은 그 명령에 듣지 않는다. 격리를 띄울 수 있다고 보면 못 띄울 때 명령이 실패한다(failIfUnavailable)",
+      "where": "apps/server/src/agentSandbox.ts(boxedBash · sandboxBrief), apps/server/src/agentPolicy.ts(judgeTool), apps/server/src/agentIsolation.ts(sandboxReady), 설계 docs/specs/2026-11-27-agent-sandbox.md 8절",
+      "kind": "experiment",
+      "since": "2026-12-02",
+      "why": "12/2 사용자 결정 「최소 · 필수 안전장치만. 일반적인 에이전트 앱들이 하는 것 이상의 보안은 하지 마」 · 「일반 앱과 같게」: 벽은 OS 격리이고, Claude Code(격리 + 격리 안 명령 자동 허용) · Codex(workspace-write 격리)처럼 그 안의 명령은 묻지 않는다. 긴 판정 규칙과 안내는 토큰만 쓴다",
+      "measure": null,
+      "gauge": "격리 안 대화의 명령 물음 카드 수(0이어야 한다), 「operation not permitted」 뒤 같은 대화가 다른 꼴로 다시 시도한 수, 격리 안 대화가 묻지 않고 푸시 · 설치한 일 가운데 사용자가 되돌린 수",
+      "review": "2026-12-16",
+      "verdict": "watch",
+      "note": "격리를 띄우지 못한 컴퓨터(sandboxReady가 거짓) · 앱 고치기 · Codex · Gemini 대화는 전의 판정 그대로다. 강제 아닌 git push · 설치는 이제 묻지 않는다(새 인터넷 주소는 격리가 「웹 보기」대로 묻는다). 되돌림이 생기면 그 꼴만 거절 목록에 더할지 사용자에게 묻는다"
     }
   ]
 }

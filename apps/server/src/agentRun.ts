@@ -49,7 +49,8 @@ export interface RunInput {
    */
   canUseTool: (tool: string, input: Record<string, unknown>, from?: { job?: string; call?: string }) => Promise<ToolDecision>
   /** 실행기가 이 차례의 명령에 OS 격리를 걸었는지 알린다 (agentSandbox.ts). 부르지 않는 실행기(Codex · Gemini의 ACP)의 대화는 격리 밖으로 본다 (판정: agentLoopback appCallOf) */
-  onSandbox?: (on: boolean) => void
+  /** on = 격리 설정을 넣음, up = 못 띄우면 명령이 실패하게 넘김(failIfUnavailable): 둘 다 참이면 격리 안의 명령을 묻지 않는다 (agentSandbox boxedBash) */
+  onSandbox?: (on: boolean, up?: boolean) => void
   signal: AbortSignal
 }
 

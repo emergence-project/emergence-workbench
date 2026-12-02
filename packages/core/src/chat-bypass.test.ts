@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inTemp, neverBypass, writesFiles } from './chat-bypass.js'
+import { inTemp, neverBypass, neverBypassBoxed, writesFiles } from './chat-bypass.js'
 
 describe('중앙 대화의 우회: 허락해도 돌리지 않는 명령', () => {
   it('허락하면 돌릴 수 있는 명령', () => {
@@ -177,5 +177,20 @@ describe('writesFiles', () => {
     expect(writesFiles('git log --oneline -5')).toBe(false)
     expect(writesFiles('mkdir -p /tmp/x && cp a /tmp/x/')).toBe(false)
     expect(writesFiles("cat > /tmp/p.ts <<'EOF'\nconst f = (x) => x > 1\nEOF\nls")).toBe(false)
+  })
+})
+
+describe('격리가 걸린 대화의 목록 (neverBypassBoxed, 12/2)', () => {
+  it('임시 폴더 밖 rm -rf · find -delete 만 빼고, 같은 줄의 다른 금지 꼴은 그대로 잡는다', () => {
+    for (const c of ['rm -rf build', 'rm -rf ~/x', 'find . -name "*.o" -delete', "sh -c 'rm -rf src'"]) {
+      expect(neverBypass(c), c).toBe('rm-outside-temp')
+      expect(neverBypassBoxed(c), c).toBeUndefined()
+    }
+    expect(neverBypassBoxed('rm -rf build; git push --force origin x')).toBe('force-push')
+    expect(neverBypassBoxed('rm -rf build && git reset --hard')).toBe('reset-hard')
+    expect(neverBypassBoxed('find workbench -delete')).toBe('workbench-write')
+    expect(neverBypassBoxed('git branch -D main')).toBe('delete-main')
+    // 한 번 부른 뒤에도 보통 목록은 그대로다
+    expect(neverBypass('rm -rf build')).toBe('rm-outside-temp')
   })
 })

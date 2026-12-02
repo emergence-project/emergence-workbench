@@ -49,6 +49,7 @@ export function PermTable({ chat, onSaved }: { chat: Chat; onSaved(m: string): v
           </div>
         )
       })}
+      {(!chat.agent || chat.agent === 'claude-code') && <span className="muted ac-hint" data-ui="격리 안 명령 안내">{t('OS 격리 안에서 도는 대화라 명령은 이 표와 상관없이 묻지 않습니다(격리를 띄우지 못한 컴퓨터에서는 이 표대로). 표는 노트 고치기 · 웹 보기에 듣습니다.', 'This conversation runs inside the OS sandbox, so commands do not ask whatever this table says (on a computer that cannot start the sandbox, they follow it). The table applies to note edits and web access.')}</span>}
       {chat.mode === 'plan' && !readOnly && <span className="muted ac-hint">{t('계획: 승인하기 전에는 편집 · 삭제를 막습니다', 'Plan: edits and deletes are blocked until you approve the plan')}</span>}
     </div>
   )
