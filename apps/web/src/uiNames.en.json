@@ -1551,5 +1551,8 @@
   "작업물 판": "Output versions",
   "작업물 폴더에서 보기": "Show output in folder",
   "작업물 화면": "Outputs screen",
-  "정리해도 될 것": "Could be cleaned up"
+  "정리해도 될 것": "Could be cleaned up",
+  "올릴 곳": "Promote destination",
+  "작업물 올리기 내용": "Output promote details",
+  "작업물 정보 올리기": "Add output to library (info)"
 }

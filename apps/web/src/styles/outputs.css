@@ -89,3 +89,7 @@
 .ocard .kcard-bot > .kcard-fill { flex: none; }
 /* 카드 하단줄의 건넨 이는 로고 · 얼굴만 (이름은 툴팁) */
 .ocard .kcard-fill .name-tag { gap: 0; font-size: 0; }
+
+/* 라이브러리로 올리기 창 */
+.out-promote { display: flex; flex-direction: column; gap: var(--sp-3); font-size: var(--fs-sm); }
+.out-promote .segmented { align-self: flex-start; }

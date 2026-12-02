@@ -880,3 +880,4 @@ versions:                       # 오래된 것부터
 
 - `GET …/outputs`(목록 · 모든 판 크기 · 정리해도 될 것) · `GET …/outputs/:id` · `GET …/outputs/:id/file?v=<판>`(스크립트는 돌지 않게) · `PATCH …/outputs/:id`(`{ baseHash, state?, description? }`) · `DELETE …/outputs/:id` · `POST …/outputs/:id/reveal`(폴더에서 보기) · `POST …/outputs/:id/open`(`{ v? }`, 기본 앱으로) · `POST …/outputs`(건네기, `{ path, name?, description?, kind?, note?, chat? }`). 계약은 `packages/core/src/contract/outputs.ts`.
 - MCP `list_outputs` · `add_output`(`docs/agent-mcp.md`).
+- **라이브러리로 올리기**(화면만, 12/2): 갈 곳은 둘뿐이다. 그림 파일은 라이브러리 그림(`PUT /api/figures/upload?scope=library` + `figures.yaml` 이름 · 설명)에 사본으로, 지식은 그 이름의 개념노트 초안(`POST /api/library/concepts`)으로. 작업물 폴더는 그대로 두고 기다림이면 확인함으로 바꾼다. 올린 사본은 작업물을 가리키지 않으므로 「쓰임」으로 세지 않는다.

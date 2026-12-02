@@ -377,6 +377,8 @@ export const DEFAULT_SCREENS = [
   ['outputs-pick', '#/r/{rid}/outputs', '작업물 여럿 선택', ['작업물 선택', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(4)', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(3)']],
   // 삭제 확인 창: 앞 화면(outputs-pick)이 고른 두 개(하나는 쓰임)를 그대로 두고 「삭제」를 누른다 (같은 주소라 고른 것이 남는다)
   ['outputs-delete', '#/r/{rid}/outputs', '작업물 삭제 창', '선택 삭제'],
+  // 라이브러리로 올리기 창 (그림 · 지식 둘뿐): 앞 화면의 삭제 창을 닫고 고르기를 끈 뒤 그림 작업물을 골라 정보 칸의 「라이브러리로 올리기」
+  ['outputs-promote', '#/r/{rid}/outputs', '작업물 올리기 창', ['[data-ui="작업물 삭제 창"] [data-ui="아래 버튼"] .btn:not(.danger)', '선택 취소', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(2)', '작업물 정보 올리기']],
   // 오른쪽 칸을 연 채로 남으므로 배치를 비우는 dark-topic 바로 앞에 둔다
   ['task-report-info', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
   ['dark-task-report-info', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
