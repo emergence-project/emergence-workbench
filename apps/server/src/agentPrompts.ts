@@ -190,17 +190,6 @@ export function feedbackPrompt(e: FeedbackListItem, reasons: string[], picture?:
   return [t('이 피드백 하나를 피드백 처리 규칙대로 처리해 주세요.', 'Handle this one feedback item by the feedback rules.'), '', ...feedbackLines(e, reasons, picture)].join('\n')
 }
 
-/**
- * 묶어 맡긴 피드백 (feedbackGroups.ts): 항목마다 같은 줄을 늘어놓고, 하나씩 처리해 키를 붙여 기록하라고 한다.
- * code = 고치는 묶음(같은 화면, PR 하나), 아니면 답만 하는 묶음(질문 · 제안)
- */
-export function feedbackBundlePrompt(list: { e: FeedbackListItem; reasons: string[]; picture?: string }[], code: boolean): string {
-  const head = code
-    ? t(`같은 화면의 피드백 ${list.length}개입니다. 피드백 처리 규칙대로 하나씩 처리하되, 고친 것은 이 작업 폴더에 모아 PR 하나로 올려 주세요. 처리 기록은 항목마다 feedback_answer에 key를 붙여 적습니다.`, `${list.length} feedback items on the same screen. Handle each by the feedback rules, put all fixes in this folder and submit them as one PR. Record each item with feedback_answer and its key.`)
-    : t(`코드를 고치지 않는 피드백(질문 · 제안) ${list.length}개입니다. 피드백 처리 규칙대로 하나씩 답하고, 처리 기록은 항목마다 feedback_answer에 key를 붙여 적습니다.`, `${list.length} feedback items that need no code change (questions · suggestions). Answer each by the feedback rules and record each with feedback_answer and its key.`)
-  return [head, ...list.flatMap((x, i) => ['', `## ${i + 1}`, ...feedbackLines(x.e, x.reasons, x.picture)])].join('\n')
-}
-
 function feedbackLines(e: FeedbackListItem, reasons: string[], picture?: string): string[] {
   const lines = [
     `- key: ${e.key}`,

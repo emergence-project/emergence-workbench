@@ -5,14 +5,14 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { agentTurnReasons, agentTurns, localDate, localTime } from '@rw/core'
+import { agentTurnReasons, agentTurns, feedbackRests, localDate, localTime } from '@rw/core'
 import { APP_RID, type AgentFeedbackAnswerBody, type AgentFeedbackTaken, type Chat, type FeedbackAnswerBody, type FeedbackAnswered } from '@rw/core/contract/agentChats'
 import { LIVE, handedAt, lastTouched, type Stored } from './agentChats.js'
 import { SharedChats } from './agentShare.js'
 import { feedbackAgainPrompt } from './agentPrompts.js'
 import { answerMockups, listAllFeedback, setFeedbackReview, writeFeedbackAnswer, type FeedbackListItem } from './feedback.js'
 import { dropMockups } from './feedbackMockups.js'
-import { bundlesOf, handOffPlan, keysOf } from './feedbackGroups.js'
+import { handOffPlan, keysOf } from './feedbackGroups.js'
 import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
 import { claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedbackClaims.js'
@@ -84,7 +84,7 @@ export class FeedbackChats extends SharedChats {
     const watched = (x: Stored) => !LIVE.has(x.state) && (!!x.feedback || x.scope.kind === 'app' && !!x.pr && !x.archived && !x.closed)
     for (const c of [...this.chats.values()].filter(watched)) {
       try {
-        // 묶어 맡긴 대화(11/19)는 모든 항목을 승인해야 승인으로 본다
+        // 옛 묶음 대화(11/19 ~ 12/2)는 모든 항목을 승인해야 승인으로 본다
         const es = keysOf(c).map((k) => items.get(k))
         const approved = es.length > 0 && es.every((e) => !!e?.review && e.review.verdict === '승인' && (!e.status?.handled_at || e.review.at > e.status.handled_at))
         // 앱 고치기 대화는 저절로 합치지 않으므로, 사용자가 합쳤는지 본다.
@@ -145,8 +145,8 @@ export class FeedbackChats extends SharedChats {
 
   /**
    * 저절로 맡기기(instant): 도는 대화가 한도보다 적으면 에이전트 차례를 맡긴다: 사용자가 가장 최근에 손댄 항목부터 (방금 남긴 코멘트에 바로 답하게, 11/20).
-   * 앞서 맡았던 대화가 있는 항목은 혼자 그 대화에 이어 맡기고, 처음인 항목은 그 항목이 든 묶음으로 맡긴다
-   * (같은 화면의 수정끼리, 질문 · 제안끼리, feedbackGroups.ts, 11/19).
+   * 피드백 하나에 대화 하나 (12/2 사용자 결정, 11/19의 묶어 맡기기를 없앰): 앞서 맡았던 대화가 있는 항목은 그 대화에 이어 맡기고, 처음인 항목은 새 대화를 연다.
+   * 사용자 답을 기다리는 대화(쉼)는 자리에 세지 않는다 (feedbackRests).
    * 1분마다와, 사용자가 피드백 · 코멘트 · 답을 저장한 바로 뒤에 (routes/feedback.ts의 feedbackSaved, 11/20: 1분을 기다리지 않게),
    * 「자동 처리」를 켠 바로 뒤에 (routes/settings.ts). 한 번에 자리(한도)가 남는 만큼 맡는다: 쌓인 대기가 1분에 하나씩 나가지 않게 (11/20 22:37 제안).
    * 자리가 차면 피드백 돕기를 켠 맥에 맡긴다 (11/23 안 A, 그 맥의 다음 1분 알림 답으로 간다).
@@ -169,7 +169,7 @@ export class FeedbackChats extends SharedChats {
   private picking: Promise<void> | null = null
   private pickAgain = false
 
-  /** 에이전트 차례 하나(또는 그 묶음)를 맡긴다. 맡겼으면 true */
+  /** 에이전트 차례 하나를 맡긴다. 맡겼으면 true */
   private async pickOne(): Promise<boolean> {
     const fb = this.deps.feedback
     const s = this.deps.settings?.()
@@ -191,24 +191,21 @@ export class FeedbackChats extends SharedChats {
       .sort((a, b) => lastTouched(b) - lastTouched(a))
     const first = waiting[0]
     if (!first) return false
-    const next = chats.some((c) => keysOf(c).includes(first.key)) ? [first] : bundlesOf(waiting.filter((e) => !chats.some((c) => keysOf(c).includes(e.key)))).find((b) => b.items.some((e) => e.key === first.key))?.items ?? [first]
-    // 다른 컴퓨터도 저절로 맡기기를 켰으면 먼저 적어 올린 쪽만 맡는다 (묶음 안에서 맡은 것만)
-    const mine: string[] = []
-    for (const e of next) if (!fb.claims || (await fb.claims.claim(e.key, lastTouched(e), helper).catch(() => false))) mine.push(e.key)
-    if (!mine.length) return false
-    for (const e of next) if (mine.includes(e.key)) this.picked.set(e.key, mark(e))
-    if (helper) { fb.helpers?.assign(helper, mine); return true }
-    try { this.handOff(mine) } catch { /* 다른 대화가 막 시작했으면 다음 차례에 */ }
+    // 다른 컴퓨터도 저절로 맡기기를 켰으면 먼저 적어 올린 쪽만 맡는다
+    if (fb.claims && !(await fb.claims.claim(first.key, lastTouched(first), helper).catch(() => false))) return false
+    this.picked.set(first.key, mark(first))
+    if (helper) { fb.helpers?.assign(helper, [first.key]); return true }
+    try { this.handOff(first.key) } catch { /* 다른 대화가 막 시작했으면 다음 차례에 */ }
     return true
   }
 
   /** 돕는 맥이 꺼져 맡음을 푼 항목을 다시 맡길 수 있게 (11/23 안 A) */
   unpick(keys: string[]): void { for (const k of keys) this.picked.delete(k) }
 
-  /** 이 맥에서 도는 피드백 대화와 그 대화들이 맡은 항목 (피드백 돕기: 서버에 알린다) */
+  /** 이 맥에서 도는 피드백 대화와 그 대화들이 맡은 항목 (피드백 돕기: 서버에 알린다). 수는 자리를 차지하는 것만 (쉬는 대화는 빼고, 12/2) */
   liveFeedback(): { count: number; keys: string[] } {
     const live = [...this.chats.values()].filter((c) => !!c.feedback && LIVE.has(c.state))
-    return { count: live.length, keys: live.flatMap((c) => keysOf(c)) }
+    return { count: live.filter((c) => !feedbackRests(c)).length, keys: live.flatMap((c) => keysOf(c)) }
   }
 
   /** 서버가 맡음을 푼 항목(이 맥이 늦게 알렸다)을 맡은 대화를 멈춘다: 서버가 다른 곳에 다시 맡기므로 둘이 함께 고치지 않게 */
@@ -217,23 +214,36 @@ export class FeedbackChats extends SharedChats {
   }
 
   /**
-   * 피드백을 앱 고치기 대화에 맡긴다 (피드백 화면의 「에이전트에게 맡기기」, 저절로 맡기기, 중앙). 여럿이면 한 대화에 묶는다
-   * (feedbackGroups.ts, 11/19). 같은 항목은 한 대화만: 그 피드백을 맡은 대화가 도는 중이면 거절하고, 하나만 맡길 때 끝난 대화가 있으면
-   * 새로 열지 않고 그 대화에 이어 보낸다 (11/20). 에이전트 차례가 아닌 항목도 거절한다.
+   * 피드백을 앱 고치기 대화에 맡긴다 (피드백 화면의 「에이전트에게 맡기기」, 저절로 맡기기, 피드백 돕기).
+   * 피드백 하나에 대화 하나 (12/2 사용자 결정, 11/19의 묶어 맡기기를 없앰): 키가 여럿이면 키마다 맡기고 첫 대화를 돌려준다.
+   * 하나도 맡기지 못하면 첫 까닭으로 거절한다
    */
   handOff(keys: string | string[], parent?: string, assigned = false): Chat {
+    const list = [...new Set(typeof keys === 'string' ? [keys] : keys)]
+    let first: Chat | undefined, err: unknown
+    for (const key of list) {
+      try { const c = this.handOffOne(key, parent, assigned); first ??= c } catch (e) { err ??= e }
+    }
+    if (!first) throw err
+    return first
+  }
+
+  /**
+   * 피드백 하나를 맡긴다. 같은 항목은 한 대화만: 그 피드백을 맡은 대화가 일하는 중이면 거절하고, 앞서 맡은 대화가 있으면(쉼 · 끝남 · 보관 · 옛 묶음 대화)
+   * 새로 열지 않고 그 대화에 이어 보낸다 (11/20). 에이전트 차례가 아닌 항목도 거절한다.
+   */
+  private handOffOne(key: string, parent?: string, assigned = false): Chat {
     const fb = this.deps.feedback
     if (!this.deps.app || !fb) throw new WorkbenchError(404, t(`${HERE.ko}에서는 피드백을 에이전트에게 맡길 수 없습니다 (앱 저장소 · 피드백 폴더가 필요)`, `Feedback cannot be handed to an agent on ${HERE.en} (needs the app repository and a feedback folder)`))
     // assigned = 서버가 피드백 돕기로 이 맥에 맡긴 것: 이 맥의 맡기기 설정(서버로 보냄)과 상관없다
     if (!assigned && this.deps.settings?.().feedback === 'off') throw new WorkbenchError(409, t('설정 › 에이전트에서 피드백 맡기기를 껐습니다', 'Handing feedback to the agent is off in Settings › Agents'))
-    const list = typeof keys === 'string' ? [keys] : keys
-    const busyOf = (key: string) => [...this.chats.values()].find((c) => keysOf(c).includes(key) && LIVE.has(c.state))?.title
+    const busyOf = (k: string) => [...this.chats.values()].find((c) => keysOf(c).includes(k) && LIVE.has(c.state) && !feedbackRests(c))?.title
     // 앞서 이 항목을 맡은 대화가 있으면 그 대화에 이어 맡긴다: 맥락을 그대로 두고, 대화 목록에 항목마다 한 줄 (11/20)
-    const earlier = list.length === 1 ? [...this.chats.values()].filter((c) => keysOf(c).includes(list[0]!)).sort((a, b) => b.updated.localeCompare(a.updated))[0] : undefined
+    const earlier = [...this.chats.values()].filter((c) => keysOf(c).includes(key)).sort((a, b) => b.updated.localeCompare(a.updated))[0]
     if (earlier) {
-      const busy = busyOf(list[0]!)
+      const busy = busyOf(key)
       if (busy) throw new WorkbenchError(409, t(`이 피드백을 맡은 대화(「${busy}」)가 일하는 중입니다`, `A conversation ("${busy}") is already working on this feedback`))
-      const e = listAllFeedback(fb.dir).find((x) => x.key === list[0])
+      const e = listAllFeedback(fb.dir).find((x) => x.key === key)
       if (!e) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
       const reasons = agentTurnReasons(e)
       if (!reasons.length) throw new WorkbenchError(400, t('에이전트 차례가 아닌 피드백입니다', 'This feedback is not the agent\'s turn'))
@@ -246,9 +256,9 @@ export class FeedbackChats extends SharedChats {
       if (parent) earlier.parent = parent
       return this.send(earlier.id, { text: feedbackAgainPrompt(e, reasons, merged) })
     }
-    const p = handOffPlan(listAllFeedback(fb.dir), fb.dir, list, busyOf)
+    const p = handOffPlan(listAllFeedback(fb.dir), fb.dir, key, busyOf)
     // 모델 · 노력 · 시작 권한은 설정 › 대화 종류별 설정의 「피드백 처리」 줄 (12/1, 처음 값 Opus. 그 전에는 여기에 Opus로 박혀 있었다)
-    return this.create({ rid: APP_RID, text: p.text, title: p.title, ...(p.images.length && { images: p.images }) }, { feedback: p.keys[0], bundle: p.keys, ...(parent && { parent }) })
+    return this.create({ rid: APP_RID, text: p.text, title: p.title, ...(p.images.length && { images: p.images }) }, { feedback: key, ...(parent && { parent }) })
   }
 
   /**

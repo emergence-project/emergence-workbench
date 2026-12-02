@@ -292,7 +292,7 @@ export const CentralMessageBody = z.object({
 export const CentralOpenBody = z.object({
   role: z.enum(CENTRAL_ROLES), title: z.string().trim().min(1).max(60), task: z.string().trim().min(1).max(20000),
   project: z.string().optional(), feedback: z.string().optional(),
-  /** 피드백 처리: 여러 키를 한 대화에 묶어 맡긴다 (feedback 대신, 11/19) */
+  /** 옛 중앙의 여러 키 (11/19 묶어 맡기기). 12/2부터 피드백 하나에 대화 하나라 키가 둘 이상이면 거절한다 (옛 중앙의 부름이 깨지지 않게 칸은 둔다) */
   feedbacks: z.array(z.string()).max(5).optional(),
   /** 앱 고치기만: 앱 버그 · 앱이 멈춘 때 메모리 · 줄과 상관없이 바로 연다 (한 번에 하나, 11/19) */
   urgent: z.boolean().optional(),
@@ -332,7 +332,7 @@ export const CentralHelped = z.object({
 }).strict()
 /** POST /agent-central/open: 연 하위 대화, 또는 앱 고치기 자리가 차서 기다리게 둔 순서 (held, 1부터. 자리가 나면 앱이 연다) */
 export const CentralOpened = z.object({ kid: CentralKid.optional(), held: z.number().optional() }).strict()
-/** GET /agent-central/feedback: 에이전트 차례인 피드백 (pnpm agent:feedback --peek와 같은 계산). taken = 다른 컴퓨터 · 클라우드 루틴이 맡음, chat = 이미 맡은 이 앱의 대화, group = 한 대화에 묶어 맡길 묶음 번호 (맡을 수 있는 것만, 11/19) */
+/** GET /agent-central/feedback: 에이전트 차례인 피드백 (pnpm agent:feedback --peek와 같은 계산). taken = 다른 컴퓨터 · 클라우드 루틴이 맡음, chat = 이미 맡은 이 앱의 대화, group = 옛 묶음 번호 (11/19, 12/2부터 적지 않음: 피드백 하나에 대화 하나) */
 export const CentralFeedback = z.object({
   items: z.array(z.object({ key: z.string(), kind: z.string().optional(), target: z.string(), text: z.string(), reasons: z.array(z.string()), taken: z.boolean(), by: z.string().optional(), chat: z.string().optional(), group: z.number().optional() }).strict()),
 }).strict()

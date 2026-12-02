@@ -6,7 +6,7 @@ import path from 'node:path'
 import { APP_RID, startModel } from '@rw/core/contract/agentChats'
 import type { AskAnswer, CentralOpenBody, Chat, ChatItem, ChatMessageBody, ChatMode, ChatRow, ImageIn, ModelChoice, Todo } from '@rw/core/contract/agentChats'
 import type { AppWork, Snap } from './appWorktree.js'
-import { agentAsks, kindVia, type AgentSettings } from '@rw/core'
+import { agentAsks, feedbackRests, kindVia, type AgentSettings } from '@rw/core'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { FRESH_MS } from './appMemory.js'
@@ -425,7 +425,7 @@ export abstract class AgentChatsBase {
   }
 
   protected counted(): Stored[] {
-    return [...this.chats.values()].filter((c) => (c.state === 'running' || c.state === 'waiting') && !this.unlimited(c))
+    return [...this.chats.values()].filter((c) => (c.state === 'running' || c.state === 'waiting') && !this.unlimited(c) && !feedbackRests(c))
   }
 
   /** 차례를 시작한 때 (막 시작한 대화는 메모리를 덜 쓴 것으로 보고 appMemory.ts의 PER_CHAT_GB를 미리 뺀다) */

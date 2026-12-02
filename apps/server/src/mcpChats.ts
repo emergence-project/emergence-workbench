@@ -171,7 +171,6 @@ export function registerChatTools(server: McpServer, o: {
         title: z.string().max(60).describe('Short Korean title the user sees'),
         task: z.string().describe('What to do: the user\'s own words verbatim, then needed context'),
         project: z.string().optional().describe('Project id for role project (from list_projects)'), feedback: z.string().optional().describe('One feedback key for role feedback'),
-        feedbacks: z.array(z.string()).max(5).optional().describe('Several feedback keys in one conversation: only when the user asks to handle them together (normally one per item)'),
         urgent: z.boolean().optional().describe('role app only, and only when the app itself is broken or stuck (an app bug, the app not responding): opens at once whatever the memory and queue, one at a time'),
         app: z.string().optional().describe('role app only: fix another app whose repository is on this computer (an id from chat_list apps, e.g. qcad). Leave out for this app'),
         files: z.array(z.string()).max(40).optional().describe('role app only: repository paths you expect it to change (e.g. apps/web/src/CentralChat.tsx), for the overlap check and its About sections'),
@@ -245,7 +244,7 @@ function registerFeedbackTools(server: McpServer, o: Parameters<typeof registerC
   if (opts.central) {
     server.registerTool('feedback_turns', {
       title: 'Feedback for the agent',
-      description: 'App feedback items that are the agent\'s turn now (new items, revise requests, unanswered comments): key, kind, screen part (target), text, reasons, taken (another computer or the cloud routine claimed it: skip), by (the name that took it in this turn), chat (a conversation here already handles it). Use it when the user asks to handle new feedback, then open one feedback sub-conversation per item with chat_open (feedback = its key; feedbacks with several keys only when the user asks to handle them together).',
+      description: 'App feedback items that are the agent\'s turn now (new items, revise requests, unanswered comments): key, kind, screen part (target), text, reasons, taken (another computer or the cloud routine claimed it: skip), by (the name that took it in this turn), chat (a conversation here already handles it). Use it when the user asks to handle new feedback, then open one feedback sub-conversation per item with chat_open (feedback = its key). The app keeps one conversation per feedback item: an item that already has one (chat) gets new turns there, also when that conversation rests waiting for the user.',
       inputSchema: {},
       annotations: ro,
       // group(묶어 맡기기 번호)는 앱의 자동 맡기기 몫이라 중앙에게 주지 않는다 (12/1 피드백: 중앙 안내의 「한 건에 대화 하나」와 어긋났다)

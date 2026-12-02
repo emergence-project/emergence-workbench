@@ -273,7 +273,7 @@ export const ChatRow = z.object({
   /** 앱 고치기 대화: 작업 폴더의 브랜치와 연 PR */
   branch: z.string().optional(),
   pr: z.object({ number: z.number(), url: z.string() }).strict().optional(),
-  /** 앱 고치기 대화가 맡은 피드백 (status.yaml · reviews.yaml의 키). 묶어 맡겼으면 첫 항목이고 bundle에 모두 (11/19) */
+  /** 앱 고치기 대화가 맡은 피드백 (status.yaml · reviews.yaml의 키). 피드백 하나에 대화 하나 (12/2). bundle은 옛 묶음 대화(11/19 ~ 12/2)의 모든 키 */
   feedback: z.string().optional(),
   bundle: z.array(z.string()).optional(),
   /** 피드백 대화를 같은 항목에 다시 맡긴 시각 (코멘트마다 새 대화를 열지 않고 이어 쓴다, 11/20) */
