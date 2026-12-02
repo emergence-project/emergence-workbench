@@ -306,7 +306,7 @@ const LOCAL_HOST = /^(localhost|.+\.localhost|.+\.local|127\.|0\.|10\.|192\.168\
 
 /** 도구 한 번을 허락할지: allow · ask(허락 카드) · deny(막고 이유). 임시 폴더 꼴의 경로는 링크를 따라간 실제 자리로도 본다 (12/1, agentTemp.ts) */
 export function judge(ctx: PolicyCtx, tool: string, input: Record<string, unknown>): Verdict {
-  return withRealPlaces(() => judgeTool(ctx, tool, input))
+  return withRealPlaces(() => { const v = judgeTool(ctx, tool, input); return tool === 'Bash' ? unreadUserOnly(ctx, str(input.command), v) : v })
 }
 function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>): Verdict {
   if (FREE_TOOLS.has(tool)) return { kind: 'allow' }
@@ -528,6 +528,19 @@ function readFully(ctx: PolicyCtx, cmd: string, summary: string, v: Verdict): Ve
   if (why.why === 'prog') return { kind: 'ask', summary, key: `run:${why.name}`, label: t(`실행 · ${why.name}`, `Run · ${why.name}`), does: 'run' }
   const [ko, en] = unreadLabel(why)
   return { kind: 'ask', summary, key: `unread:${cmd}`, label: t(`읽지 못한 명령 · ${ko}`, `Unread command · ${en}`), does: 'run', once: true }
+}
+/**
+ * 읽지 못한 명령의 카드는 사용자만 답한다 (12/2 사용자 결정 C2, 넓힘): Bash의 묻기는 어느 갈래에서 나왔든(실행 토글이 꺼진 「실행」 카드 · 앱 고치기 수동의
+ * 「명령」 카드 포함) 줄을 끝까지 읽지 못했으면 「읽지 못한 명령」 카드(「늘」 없음)로 바꾸고 크리티컬 까닭을 단다: 중앙의 chat_answer가 409로 거절된다.
+ * 이미 크리티컬인 카드 · 지우기 · 비밀 · 우회 카드는 그대로(이름과 장치를 지킨다), 모르는 프로그램만 못 읽은 줄은 그대로다. 묻기만 바뀌고 허락 · 거절은 그대로다
+ */
+function unreadUserOnly(ctx: PolicyCtx, cmd: string, v: Verdict): Verdict {
+  if (v.kind !== 'ask' || (v.critical && v.critical !== 'none') || v.does === 'delete' || v.bypass || v.plan || v.key.startsWith('secret:')) return v
+  if (v.key.startsWith('unread:')) return { ...v, critical: 'outside' }
+  const why = unreadWhy(cmd, { known: (p) => !!ctx.always?.(`run:${p}`) })
+  if (!why || why.why === 'prog') return v
+  const [ko, en] = unreadLabel(why)
+  return { kind: 'ask', summary: v.summary, key: `unread:${cmd}`, label: t(`읽지 못한 명령 · ${ko}`, `Unread command · ${en}`), does: 'run', once: true, critical: 'outside' }
 }
 function unreadLabel(why: Exclude<Unread, { why: 'prog' }>): [string, string] {
   switch (why.why) {

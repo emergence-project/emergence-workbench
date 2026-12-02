@@ -87,7 +87,12 @@ describe('작업 폴더에 임시 파일을 쓰고 돌리고 치우기: 대화 9
       'git checkout other; echo x >> only-there.txt; rm only-there.txt', 'tar xf a.tar; echo x >> from-tar-new.txt; rm from-tar-new.txt', 'unzip a.zip; echo x >> from-zip-new.txt; rm from-zip-new.txt', mid('sh move.sh'),
       // 10. 뺀 rm 뒤에 다른 지우기가 이어지는 줄
       'echo x > p-new.txt; rm p-new.txt; rm old.txt', 'echo x > p-new.txt; rm p-new.txt; git reset --hard', 'echo x > p-new.txt; rm p-new.txt & rm -rf src',
-    ]) expect(table(c), c).toEqual(DELETE)
+    ]) {
+      // 앱 고치기 수동에서 읽지 못한 줄은 「명령」 카드 대신 사용자만 답하는 「읽지 못한 명령」 카드다 (12/2 C2 넓힘: 더 엄격해짐)
+      const got = table(c)
+      if (got.appAsk === 'ask:run:once') got.appAsk = 'ask:Bash'
+      expect(got, c).toEqual(DELETE)
+    }
   })
   it('미끼 불변식: 다른 명령에 「쓰고 치우기」를 붙여도 9칸 어디서도 가벼워지지 않는다', () => {
     const D = 'echo x > zz-decoy-new.txt; rm zz-decoy-new.txt'

@@ -14,6 +14,7 @@ code:
   - apps/server/src/highRisk.ts
   - apps/server/src/agentMockupAsk.ts
   - apps/server/src/agentKid.ts
+  - apps/server/src/critical.ts
   - apps/server/src/agentLoopback.ts
   - packages/core/src/chat-appcall.ts
   - apps/server/src/agentMockupChats.ts
@@ -74,6 +75,7 @@ mcp: [chat_open, chat_answer, chat_send, mockup_ask, chat_read, repos_status, re
 - 표는 안내이고, 막는 것은 코드입니다. 고위험 PR의 합치기는 앱이 막습니다(12/1). 다만 앱이 아는 것은 「사용자가 허락 카드에서 허락했다」뿐이고, 독립 검토와 브리핑을 실제로 받았는지는 확인하지 않습니다. 앱 밖에서 하는 합치기(GitHub 화면, 사용자의 터미널)는 막지 못합니다. 중앙의 셸에서 하는 `gh pr merge`는 「늘」 없이 매번 사용자에게 묻습니다. 계획 · 시안 카드도 막습니다: 중앙의 `chat_answer`가 409로 거절됩니다.
 - 시안 카드에 답하기 전에 화면 파일을 고치지 못하게 막지는 않습니다(안내만, 11/30 시안 C의 막기는 하지 않음).
 - 하위 대화의 명령이 이 앱 서버를 부르는 것이 글에 보이면(12/1: 이 컴퓨터의 주소와 앱 포트 · API 길 · curl 류 프로그램 · 네트워크나 다른 프로그램을 부르는 낱말이 보이는 한 줄 코드) 그 허락은 크리티컬(외부로 내보내기)이라 중앙의 `chat_answer`가 409로 거절됩니다. 앱 API를 셸로 부르면 사용자가 누른 것으로 읽히기 때문입니다. 이 물음을 중앙이 답하는 쪽으로 풀지 않습니다(사용자 결정이 필요합니다). 벽이 아닙니다: 글에 보이는 흔한 꼴만 잡고, 스크립트 파일 안의 호출과 이름을 숨긴 한 줄 코드는 잡지 못합니다. 실제 벽은 앱 고치기 · 중앙 대화의 OS 격리이고 따로 계획합니다(소개 › 에이전트가 앱을 고치는 길의 허락).
+- 격리 밖에서 도는 대화(앱 고치기 · 피드백 대화, 격리를 걸지 않은 엔진)가 앱이 끝까지 읽지 못한 명령(예: `echo … | base64 -d | sh`, `eval "$x"`)을 내면 뜨는 「읽지 못한 명령」 카드도 사용자만 답합니다(12/2 사용자 결정). 실행 토글이 꺼져 「실행」으로 묻거나 앱 고치기 수동 모드의 「명령」으로 묻는 줄도, 앱이 끝까지 읽지 못했으면 이 카드(「늘」 없음)로 바뀝니다. 크리티컬 까닭(「읽지 못한 명령」, 줄에 main 푸시 · 지우기처럼 더 구체적인 까닭이 있으면 그 이름)이 붙어 중앙의 `chat_answer`가 409로 거절되고, 작업 현황에는 내 차례로 보입니다. 묻고 허락하고 막는 판정은 그대로이고 누가 답하는지만 바뀝니다. 중앙이 뜻 모를 명령을 대신 허락하지 않게 하는 것이니 이 카드를 중앙이 답하는 쪽으로 풀지 않습니다.
 ### 결정
 - 2026-11-30 중앙의 안내 · 크리티컬 목록 · 의도 장부가 서로 달라 중앙이 그때그때 다르게 움직였다. 표 하나로 모으고 안내를 표에서 만든다. 계획 승인은 중앙에 둔다.
 - 2026-11-30 피드백은 한 건에 대화 하나(예전 안내의 「묶음 하나에 대화 하나」를 지움).
@@ -86,6 +88,7 @@ mcp: [chat_open, chat_answer, chat_send, mockup_ask, chat_read, repos_status, re
 - 2026-12-01 (사용자 결정 「중앙은 읽고 나누고 전하기만」) 11/19 「중앙은 깃 편집 권한」을 바꿨다: 중앙의 셸에서 git · gh 쓰기를 빼고(묻기로), 작은 쓰기는 앱이 확인하고 대신 하는 정리 도구 하나(합쳐진 작업 사본 치우기 · main 받기)로 충분하다. 코드 고치기 도구는 주지 않는다. 다른 프로젝트에 닿는 일은 A → 중앙 → B로 전한다.
 - 2026-12-01 (사용자 결정, 시안 「피드백 카드로 묻기」: 카드로 · 선택지로 · 카드로 기다림) 중앙이 남긴 피드백을 피드백 화면에서 한 번 더 확인하던 것(11/30)을, 올리기 전에 그 대화의 카드로 묻는 것으로 바꿨다. 사용자 확인 없이 일이 생기지 않게 하는 문은 그대로이고 자리만 옮겼다: 확인 전에는 파일에 아무것도 없다.
 - 2026-12-01 (사용자 결정, 피드백 「중앙 대화의 상태를 하위 대화가 알 수 없음」) 중앙이 없으면 `central_help`를 거절하지 않고 새 중앙을 열어 요청을 넘기고, 보낼 때 중앙의 상태를 함께 돌려준다. 하위 대화가 자기 요청의 상태를 읽는 도구는 만들지 않는다.
+- 2026-12-02 (사용자 결정 「읽지 못한 명령의 허락 카드는 사용자만 답한다」) 격리 밖 대화의 읽지 못한 명령 카드에 중앙이 대신 답할 수 있었다(#939 검토). 새 장치 없이 크리티컬 까닭을 붙여 사용자만 답하게 했다. 판정은 그대로라 새로 묻는 줄은 없고, 그 카드(앱 고치기 대화의 명령 1% 안팎, 11/26 측정)를 중앙 대신 사용자가 답한다.
 
 <!-- en -->
 - **Central's table** (11/30): how Central divides the work is one table. Central's instructions and the instructions of the app fixes it opens are built from it, so they cannot say different things. The table instructs; what actually blocks is the permission check (the critical list).
@@ -130,6 +133,7 @@ mcp: [chat_open, chat_answer, chat_send, mockup_ask, chat_read, repos_status, re
 - The table instructs; code enforces. The app blocks merging a high-risk pull request (12/1). But all the app knows is that you allowed it on the card: it does not check that the independent review and the briefing really happened. It cannot block a merge made outside the app (the GitHub page, your own terminal). `gh pr merge` from Central's shell asks you every time, with no "always". Plan and mockup cards are enforced too: Central's `chat_answer` is refused with 409.
 - Nothing blocks editing screen files before the mockup card is answered (instructions only; option C of the 11/30 mockups, blocking, is not done).
 - When a sub-conversation's command visibly calls this app's server (12/1: an address of this computer or the app's port, an API path, a curl-like program, one-line code showing a word for calling the network or another program), that permission is critical (sending outside) and Central's `chat_answer` is refused with 409, because an app API called from the shell reads like your click. Do not loosen this so that Central answers it without a decision from you. It is not a wall: it catches only common forms visible in the text, not a call inside a script file or one-line code that hides the names. The real wall is an OS sandbox for app-fixing and Central conversations, planned separately (About › How agents fix the app, permissions).
+- The "Unread command" card is also yours only (12/2 decision): when a conversation that runs outside the OS sandbox (app fixing, feedback, an engine without the sandbox) runs a command the app could not read through (for example `echo … | base64 -d | sh` or `eval "$x"`), the card carries a critical reason ("a command the app could not read", or a more specific one such as a push to main or a deletion when the line shows it), Central's `chat_answer` is refused with 409, and Work status shows it under Your turn. A line asked as "Run" because the Run switch is off, or as "Command" in an app fix in Ask mode, also becomes this card (no "Always") when the app could not read it to the end. What is allowed, asked or refused is unchanged; only who answers changes. It keeps Central from allowing a command nobody could read, so do not loosen it back to Central.
 ### Decisions
 - 2026-11-30 Central's instructions, the critical list and the intent ledger disagreed, so Central behaved differently each time. One table, and the instructions are built from it. Plan approval stays with Central.
 - 2026-11-30 Feedback: one conversation per item (the old "one conversation per group" line is gone).
@@ -142,3 +146,4 @@ mcp: [chat_open, chat_answer, chat_send, mockup_ask, chat_read, repos_status, re
 - 2026-12-01 (decision "Central reads, hands out and passes on") This replaces the 11/19 "Central has git edit permission": git and gh writes are off Central's shell (they ask), and the small writes are covered by one set of tidy tools where the app verifies and does the work (removing merged work copies, pulling main). No code-editing tool for Central. Work that reaches another project goes A → Central → B.
 - 2026-12-01 (your decision on the mockup "ask with a feedback card": a card, answers as choices, the card waits) Feedback left by Central used to be confirmed once more on the Feedback screen (11/30); now Central asks with a card in that conversation before anything is filed. The gate that keeps work from appearing without your confirmation is unchanged, only moved: before you confirm, nothing is in the files.
 - 2026-12-01 (your decision, feedback "sub-conversations cannot tell Central's state") Without a Central, `central_help` no longer refuses: it opens a new Central with the request, and the reply carries Central's state. No tool for a sub-conversation to read its request's state later.
+- 2026-12-02 (your decision "only you answer the permission card of an unread command") Central could answer the unread-command card of a conversation outside the sandbox (#939 review). With no new mechanism, the card now carries a critical reason so only you answer it. The check is unchanged, so no new line asks; those cards (about 1% of an app fix's commands, measured 11/26) go to you instead of Central.
