@@ -145,11 +145,11 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
     expect(s.filesystem.allowRead).toEqual([path.join(acc, 'shell-snapshots'), path.join(acc, 'session-env')])
   })
 
-  // 12/2 (피드백 「허락 카드」 ②): Claude Code는 로그인 파일과 대화 기록을 한 계정 폴더에 둔다. 격리는 로그인 파일과 모든 대화의 기록(projects/)을 막고,
-  // 이 대화의 세션 폴더(도구 출력 · 하위 에이전트)만 다시 연다. 라이브러리는 allowRead 가 denyRead 보다 앞선다 (sdk.d.ts: 「Takes precedence over denyRead」)
+  // 12/2 (피드백 「허락 카드」 ②, Opus 검토): Claude Code는 로그인 파일과 대화 기록을 한 계정 폴더에 둔다. 격리는 계정 폴더를 통째로 막고,
+  // 셸 환경(shell-snapshots · session-env)과 이 대화의 세션 폴더(도구 출력 · 하위 에이전트)만 다시 연다. 라이브러리는 allowRead 가 denyRead 보다 앞선다 (sdk.d.ts: 「Takes precedence over denyRead」)
   const SID = '0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0'
   const under = (a: string, b: string) => a === b || a.startsWith(`${b}/`)
-  /** 다시 연 곳은 모두 막은 곳 안이고, 막은 곳(로그인 파일 · 기록 뿌리)을 품거나 그 자체가 아니다 */
+  /** 다시 연 곳은 모두 막은 곳 안이고, 막은 곳을 품거나 그 자체가 아니다 */
   const narrow = (s: NonNullable<ReturnType<typeof sandboxFor>>) => {
     const deny = s.filesystem.denyRead, allow = s.filesystem.allowRead ?? []
     for (const a of allow) {
@@ -157,35 +157,39 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
       for (const d of deny) expect(under(d, a), `${a} 가 ${d} 를 다시 연다`).toBe(false)
     }
   }
-  it('이 컴퓨터의 계정 폴더(~/.claude): 로그인 파일과 대화 기록을 막고, 이 대화의 세션 폴더만 다시 연다', () => {
+  const shell = (d: string) => [path.join(d, 'shell-snapshots'), path.join(d, 'session-env')]
+  it('이 컴퓨터의 계정 폴더(~/.claude): 통째로 막고, 셸 환경과 이 대화의 세션 폴더만 다시 연다', () => {
     const repo = path.join(tmp, 'sess-repo'); fs.mkdirSync(repo, { recursive: true })
     const s = sandboxFor(base({ cwd: repo, session: SID }))!
-    expect(s.filesystem.denyRead).toEqual(expect.arrayContaining(['/h/.claude/.credentials.json', '/h/.claude/projects']))
-    expect(s.filesystem.allowRead).toEqual([path.join('/h/.claude/projects', projectSlug(repo)!, SID)])
+    expect(s.filesystem.denyRead).toEqual(expect.arrayContaining(['/h/.claude']))
+    expect(s.filesystem.allowRead).toEqual([...shell('/h/.claude'), path.join('/h/.claude/projects', projectSlug(repo)!, SID)])
+    expect(s.credentials?.files).toEqual([{ path: '/h/.claude/.credentials.json', mode: 'deny' }])
     narrow(s)
     // CLAUDE_CONFIG_DIR 로 옮긴 이 컴퓨터의 계정 폴더도 같다
     const moved = sandboxFor(base({ cwd: repo, session: SID, env: { CLAUDE_CONFIG_DIR: '/h/cc' } }))!
-    expect(moved.filesystem.denyRead).toEqual(expect.arrayContaining(['/h/cc/.credentials.json', '/h/cc/projects']))
-    expect(moved.filesystem.allowRead).toEqual([path.join('/h/cc/projects', projectSlug(repo)!, SID)])
-    // 세션을 모르면(옛 실행기 · 시험) 다시 열지 않는다. 세션 꼴이 아닌 값도
+    expect(moved.filesystem.denyRead).toEqual(expect.arrayContaining(['/h/cc']))
+    expect(moved.filesystem.allowRead).toEqual([...shell('/h/cc'), path.join('/h/cc/projects', projectSlug(repo)!, SID)])
+    narrow(moved)
+    // 세션을 모르면(옛 실행기 · 시험) 세션 폴더를 열지 않는다. 세션 꼴이 아닌 값도
     for (const session of [undefined, '../x', `${SID}/..`, '*']) {
       const n = sandboxFor(base({ cwd: repo, ...(session !== undefined && { session }) }))!
-      expect(n.filesystem.allowRead ?? [], String(session)).toEqual([])
-      expect(n.filesystem.denyRead).toEqual(expect.arrayContaining(['/h/.claude/.credentials.json', '/h/.claude/projects']))
+      expect(n.filesystem.allowRead, String(session)).toEqual(shell('/h/.claude'))
+      expect(n.filesystem.denyRead).toEqual(expect.arrayContaining(['/h/.claude']))
     }
   })
-  it('더한 계정: 계정 폴더는 통째로 막혀 있고(앱 설정 폴더 안), 셸 스냅숏과 이 대화의 세션 폴더만 다시 연다', () => {
+  it('더한 계정: 계정 폴더는 통째로 막혀 있고(앱 설정 폴더 안), 셸 환경과 이 대화의 세션 폴더만 다시 연다', () => {
     const cfg = path.join(tmp, 'cfg'), acc = path.join(cfg, 'claude-accounts/a1'), repo = path.join(tmp, 'sess-repo')
     const s = sandboxFor(base({ cwd: repo, configDir: cfg, accountDir: acc, session: SID }))!
-    expect(s.filesystem.denyRead).toEqual(expect.arrayContaining([cfg, path.join(acc, '.credentials.json'), path.join(acc, 'projects'), '/h/.claude/.credentials.json']))
-    expect(s.filesystem.allowRead).toEqual([path.join(acc, 'shell-snapshots'), path.join(acc, 'session-env'), path.join(acc, 'projects', projectSlug(repo)!, SID)])
+    expect(s.filesystem.denyRead).toEqual(expect.arrayContaining([cfg, acc, '/h/.claude/.credentials.json']))
+    expect(s.filesystem.allowRead).toEqual([...shell(acc), path.join(acc, 'projects', projectSlug(repo)!, SID)])
+    expect(s.credentials?.files).toEqual([{ path: path.join(acc, '.credentials.json'), mode: 'deny' }])
     narrow(s)
   })
   it('작업 폴더가 링크를 거치면 적힌 자리와 실제 자리 둘 다의 기록 폴더 이름을 연다 (맥의 /tmp → /private/tmp)', () => {
     const realRepo = path.join(tmp, 'sess-real'), link = path.join(tmp, 'sess-link')
     fs.mkdirSync(realRepo, { recursive: true }); fs.symlinkSync(realRepo, link)
     const s = sandboxFor(base({ cwd: link, session: SID }))!
-    expect(s.filesystem.allowRead).toEqual([link, realRepo].map((d) => path.join('/h/.claude/projects', projectSlug(d)!, SID)))
+    expect(s.filesystem.allowRead).toEqual([...shell('/h/.claude'), ...[link, realRepo].map((d) => path.join('/h/.claude/projects', projectSlug(d)!, SID))])
     narrow(s)
   })
   it('기록 폴더 이름: 영숫자 밖은 - (Claude Code와 같은 꼴), 200자를 넘으면 열지 않는다', () => {

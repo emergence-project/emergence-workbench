@@ -101,8 +101,8 @@ const SECRET_VARS = [...new Set(['RW_KEY', 'GITHUB_TOKEN', 'GH_TOKEN', 'ANTHROPI
 /** 홈에서 읽기를 막을 곳 (열쇠 · 로그인) */
 const HOME_SECRETS = [...new Set(['.ssh', '.gnupg', '.aws', '.config/gh', '.netrc', '.git-credentials', '.docker/config.json', '.kube', '.claude/.credentials.json', 'Library/Keychains', ...Object.values(ACP_AGENTS).flatMap((a) => a.loginFiles)])]
 
-/** Claude Code 계정 폴더에서 읽기를 막을 곳: 로그인 파일(맥이 키체인을 쓰면 없을 뿐)과 모든 대화의 기록 */
-const CLAUDE_SECRETS = ['.credentials.json', 'projects']
+/** Claude Code 계정 폴더를 통째로 막은 뒤 다시 여는 곳: 명령마다 읽는 셸 환경 (PATH 등). 이 대화의 세션 폴더는 따로 연다 */
+const CLAUDE_OPEN = ['shell-snapshots', 'session-env']
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** Claude Code가 작업 폴더를 기록 폴더 이름으로 바꾸는 꼴 (영숫자 밖은 -). 200자를 넘으면 해시를 붙이므로 그때는 열지 않는다 (읽기가 막힐 뿐) */
 export const projectSlug = (cwd: string): string | undefined => { const s = cwd.replace(/[^a-zA-Z0-9]/g, '-'); return s.length <= 200 ? s : undefined }
@@ -182,13 +182,12 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
   const denyWrite = [...new Set([...(o.readOnly ? [cwd] : []), ...git, ...hooks, ...o.readable.map(real).filter((d) => !isUnder(d, cwd))])]
   // 작업 폴더가 앱 설정 폴더 안이면(그런 대화는 없어야 하지만) 그 폴더를 품은 칸만 빼고 나머지 칸을 막는다
   const config = isUnder(cwd, configDir) ? ls(configDir).map((n) => path.join(configDir, n)).filter((d) => !isUnder(cwd, d)) : [configDir]
-  // Claude Code 계정 폴더 (12/2): 로그인 파일과 대화 기록(projects/)을 막고, 이 대화의 세션 폴더(tool-results · 하위 에이전트)만 다시 연다.
-  // Claude Code는 로그인과 대화 기록을 한 폴더에 두고 나누는 설정이 없다. 더한 계정은 앱 설정 폴더 안이라 이미 통째로 막혀 있다
-  const added = o.accountDir && real(o.accountDir)
-  const claudeDir = added || real(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'))
-  const denyRead = [...new Set([...config, ...HOME_SECRETS.map((p) => path.join(home, p)), ...CLAUDE_SECRETS.map((p) => path.join(claudeDir, p))])]
+  // Claude Code 계정 폴더 (12/2): 통째로 막고(로그인 파일 · 모든 대화의 기록 · history.jsonl · file-history …), 셸 환경과 이 대화의 세션 폴더
+  // (tool-results · 하위 에이전트)만 다시 연다. Claude Code는 로그인과 대화 기록을 한 폴더에 두고 나누는 설정이 없다. 더한 계정 · 기본 계정 모두 같게
+  const claudeDir = real(o.accountDir || env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'))
+  const denyRead = [...new Set([...config, ...HOME_SECRETS.map((p) => path.join(home, p)), claudeDir])]
   const own = o.session && SESSION_ID.test(o.session) ? sessionDirs(claudeDir, o.cwd, o.session) : []
-  const allowRead = [...(added ? ['shell-snapshots', 'session-env'].map((d) => path.join(added, d)) : []), ...own]
+  const allowRead = [...CLAUDE_OPEN.map((d) => path.join(claudeDir, d)), ...own]
   return {
     enabled: true,
     // 격리를 띄울 수 있다고 보면 못 띄울 때 명령을 격리 없이 돌리지 않고 실패하게 한다(12/2 검토): 앱이 그 대화의 명령을 묻지 않으므로(boxedBash).
@@ -196,8 +195,8 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
     failIfUnavailable: o.ready ?? sandboxReady(env).ready,
     autoAllowBashIfSandboxed: false,
     allowUnsandboxedCommands: false,
-    filesystem: { allowWrite, denyWrite, denyRead, ...(allowRead.length && { allowRead }) },
-    credentials: { envVars: SECRET_VARS.map((name) => ({ name, mode: 'deny' as const })) },
+    filesystem: { allowWrite, denyWrite, denyRead, allowRead },
+    credentials: { envVars: SECRET_VARS.map((name) => ({ name, mode: 'deny' as const })), files: [{ path: path.join(claudeDir, '.credentials.json'), mode: 'deny' as const }] },
     // 이 컴퓨터로 가는 연결은 묻지 않고 막는다: 루프백, 이 컴퓨터의 네트워크 주소(그 주소로 풀리는 이름도 막힌다), 「폰에서 보기」 이름.
     // 대화를 띄울 때의 주소 · 이름으로 정해진다. 그 뒤에 바뀐 주소 · 켠 이름은 물음에서 판정이 거절한다 (ownComputer)
     network: { deniedDomains: [...new Set([

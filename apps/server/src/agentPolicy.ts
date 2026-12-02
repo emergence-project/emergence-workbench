@@ -67,7 +67,7 @@ export interface PolicyCtx {
   /** 「늘」로 허락한 실행 프로그램 열쇠 (run:<프로그램>) */
   always?: (key: string) => boolean
   /** 이 대화의 PR이 고위험이면 그 까닭 (실행기가 app_merge 판정 앞에 PR에서 읽는다) */ mergeRisk?: () => MergeRisk | undefined
-  /** 비밀 판정에서 뺄 이 대화 자신의 도구 출력 (12/2, agentOwnOutput.ts) */ own?: { path: (at: string, pattern: string) => boolean; strip: (text: string) => string }
+  /** 읽기 도구에서 비밀로 보지 않을 이 대화 자신의 도구 출력 (12/2, agentOwnOutput.ts) */ own?: { path: (at: string, pattern: string) => boolean }
 }
 
 export type Verdict =
@@ -488,7 +488,7 @@ function autoCore(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAut
   const bare = heredocBodiesRemoved(cmd)
   // 비밀 카드에는 does 가 없어 중앙은 줄인 요약(summary)에서만 비밀을 알아본다 (11/30): 요약에 비밀이 보이면 전처럼 비밀 카드로 묻고,
   // 줄이 길어 요약에서 비밀이 잘리면 지우기 · 크리티컬 · 외부 · 폴더 밖 고치기 카드를 먼저 준다 (중앙이 크리티컬로 알아보게). 모두 「늘」 없이 한 번
-  const secret = touchesSecret(ctx.own?.strip(bare) ?? bare) // 이 대화 자신의 도구 출력은 비밀 판정에서만 뺀다 (12/2, agentOwnOutput.ts)
+  const secret = touchesSecret(bare)
   const secretAsk: Verdict = { kind: 'ask', summary, key: `secret:${cmd}`, label: t(`비밀 · ${what}`, `Secret · ${what}`), once: true }
   if (secret && touchesSecret(summary)) return secretAsk
   const anywhere = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true, ...fresh(ctx) })
