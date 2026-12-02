@@ -418,3 +418,58 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
     } finally { clearInterval(timer); await app.close() }
   }, 20_000)
 })
+
+// 12/2 사용자 결정 A1 「일할 때는 30–60분에 한 번만 받기」: PR이 30분쯤 간격으로 합쳐지면 다시 켜기가 그만큼 잦았다
+describe('일하는 대화가 있을 때 저절로 다시 켜기의 최소 간격 (busyGapMs)', () => {
+  const GAP = 60_000
+  it('일하는 대화가 있으면 켜진 뒤 간격 안에서는 기다림을 시작하지 않고(줄도 세우지 않음), 간격이 지나면 지금처럼 기다림을 시작한다. 사용자가 누른 「지금 다시 시작」은 바로 한다', async () => {
+    const repo = preparedRepo()
+    const calls: string[] = [], seen: string[] = []
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    const booted = Date.now()
+    const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, appAutoUpdate: { everyMs: 300, idleMs: 0, busyGapMs: GAP }, agentApp: sampleAppWork(path.join(tmp, 'wt')), agentRunner: runnerOf(seen, gate) })
+    try {
+      await openCentral(app)
+      const long = await newChat(app, '오래 걸리는 일')
+      await vi.waitFor(async () => expect((await chatOf(app, long)).state).toBe('running'))
+      // 간격 안: 화면의 쉴 때 다시 시작은 미룬다고 알리고, 서버의 자동 업데이트도 기다림을 시작하지 않는다
+      const asked = await app.inject({ method: 'POST', url: '/api/app/restart' })
+      expect(asked.statusCode).toBe(409)
+      expect(asked.json().error).toContain('뒤에 다시 시작합니다')
+      await new Promise((r) => setTimeout(r, 1_500))
+      expect((await app.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingAgents).toBeUndefined()
+      expect((await chatOf(app, await autoChat(app, '간격 안에 중앙이 연 대화'))).state).not.toBe('queued')
+      expect(calls).toEqual([])
+      // 간격이 지나면: 서버의 자동 업데이트가 지금처럼 기다림을 시작한다 (도는 차례가 있어 아직 다시 켜지 않음)
+      vi.spyOn(Date, 'now').mockReturnValue(booted + GAP + 1000)
+      await vi.waitFor(async () => expect((await app.inject({ method: 'GET', url: '/api/app/status' })).json().status.waitingAgents).toBe(1), { timeout: 5_000, interval: 100 })
+      expect(calls).toEqual([])
+      vi.restoreAllMocks()
+      // 사용자가 누른 「지금 다시 시작」은 간격 · 대화를 기다리지 않는다
+      expect((await app.inject({ method: 'POST', url: '/api/app/restart', payload: { force: true } })).statusCode).toBe(200)
+      expect(calls).toEqual(['restart'])
+    } finally { release(); await app.close() }
+  }, 30_000)
+
+  it('간격 안이라도 사용자가 누르면 바로 다시 시작하고, 일하는 대화가 없으면 쉴 때 다시 시작도 지금처럼 바로 한다', async () => {
+    const repo = preparedRepo()
+    const calls: string[] = [], seen: string[] = []
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, appAutoUpdate: { everyMs: 60 * 60_000, idleMs: 60 * 60_000, busyGapMs: GAP }, agentApp: sampleAppWork(path.join(tmp, 'wt')), agentRunner: runnerOf(seen, gate) })
+    try {
+      // 일하는 대화가 없다: 간격 안이어도 쉴 때 다시 시작이 바로 된다
+      expect((await app.inject({ method: 'POST', url: '/api/app/restart' })).statusCode).toBe(200)
+      expect(calls).toEqual(['restart'])
+    } finally { release(); await app.close() }
+    const calls2: string[] = []
+    const app2 = buildApp({ configDir: path.join(tmp, 'config2'), appRepo: { ...repo, steps: stepsOf(calls2) }, appAutoUpdate: { everyMs: 60 * 60_000, idleMs: 60 * 60_000, busyGapMs: GAP }, agentApp: sampleAppWork(path.join(tmp, 'wt2')), agentRunner: runnerOf([], new Promise(() => {})) })
+    try {
+      const long = await newChat(app2, '오래 걸리는 일')
+      await vi.waitFor(async () => expect((await chatOf(app2, long)).state).toBe('running'))
+      expect((await app2.inject({ method: 'POST', url: '/api/app/restart', payload: { force: true } })).statusCode).toBe(200)
+      expect(calls2).toEqual(['restart'])
+    } finally { await app2.close() }
+  }, 30_000)
+})

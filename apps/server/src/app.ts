@@ -129,8 +129,11 @@ export interface AppOptions {
   appRepo?: { root: string; running: string; steps: UpdateSteps }
   /** 소개의 업데이트 날짜 · 제목을 읽는 앱 저장소 (없으면 appRepo). 예제 모드도 지금 코드의 git 기록을 읽기만 한다 */
   aboutRepo?: { root: string; running: string }
-  /** 앱 자동 업데이트 (실사용 서비스만): 이만큼마다 받고 빌드해 두고, 열린 화면이 없고 쓰기 요청이 idleMs 동안 없으면 다시 시작한다 */
-  appAutoUpdate?: { everyMs: number; idleMs: number }
+  /**
+   * 앱 자동 업데이트 (실사용 서비스만): 이만큼마다 받고 빌드해 두고, 열린 화면이 없고 쓰기 요청이 idleMs 동안 없으면 다시 시작한다.
+   * busyGapMs: 에이전트 대화가 일하는 중이면 이 프로세스가 켜진 뒤 이만큼 지나기 전에는 저절로 다시 켜지 않는다 (restartHold.ts BUSY_RESTART_GAP_MS)
+   */
+  appAutoUpdate?: { everyMs: number; idleMs: number; busyGapMs?: number }
   /** 다시 시작을 건 뒤 이만큼 지나도 프로세스가 살아 있으면 실패로 보고 줄 세운 차례를 푼다 (기본 60초. 시험에서 줄인다) */
   restartGraceMs?: number
   /** 연구 저장소의 기록(workbench/comments/)을 쓴 뒤 이만큼(ms) 조용하면 저절로 GitHub에 올린다 (실사용만, routes/feedback.ts). 없으면 버튼으로만 올린다 */
