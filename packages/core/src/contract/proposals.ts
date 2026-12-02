@@ -4,8 +4,10 @@
  */
 import { z } from 'zod'
 
-/** 보고의 종류: 넷만 (새 기능 아이디어는 받지 않는다) */
+/** 보고의 분야: 넷만 (새 기능 아이디어는 받지 않는다). 화면 이름 「분야」(12/2: 「유형」과 헷갈리지 않게) */
 export const REPORT_KINDS = ['버그', '토큰 낭비', '작업 환경', '디자인'] as const
+/** 보고의 유형: 사용자 피드백의 유형과 같은 셋. 받으면 그 유형의 피드백이 된다 (수정 = 고치라는 권고, 제안 = 개선 · 개발 제안, 질문 = 사용자 의도를 묻는 것) */
+export const REPORT_TYPES = ['수정', '제안', '질문'] as const
 export const REPORT_LEVELS = ['높음', '중간', '낮음'] as const
 export const REPORT_URGENCIES = ['지금', '이번 주', '언젠가'] as const
 /** 근거의 종류: 재현 차례 · 측정값 · 그림 · 도구 기록 */
@@ -18,6 +20,7 @@ export const REPORT_ANSWERS = ['받음', '거절', '되살림', '의견'] as con
 export const REPORT_STATES = ['대기', '올림', '받음', '거름'] as const
 
 export type ReportKind = (typeof REPORT_KINDS)[number]
+export type ReportType = (typeof REPORT_TYPES)[number]
 export type ReportLevel = (typeof REPORT_LEVELS)[number]
 export type ReportUrgency = (typeof REPORT_URGENCIES)[number]
 export type EvidenceKind = (typeof EVIDENCE_KINDS)[number]
@@ -32,6 +35,7 @@ export type Evidence = z.infer<typeof Evidence>
 /** POST /api/proposals/reports: 에이전트의 보고 (MCP feedback_report). 빠진 필수 칸은 계약이 거절한다 */
 export const ReportBody = z.object({
   kind: z.enum(REPORT_KINDS),
+  type: z.enum(REPORT_TYPES),
   what: line(300),
   evidence: z.array(Evidence).min(1).max(8),
   importance: z.enum(REPORT_LEVELS),
@@ -51,13 +55,14 @@ export type ReportBody = z.infer<typeof ReportBody>
 export const ScreenItem = z.object({
   id: z.string().min(1).max(60),
   verdict: z.enum(SCREEN_VERDICTS),
-  /** 판정 근거 한 줄 (보고서의 「검수」 칸) */
-  reason: line(400),
+  /** 판정 근거, 한 줄에 한 사실 (보고서의 「검수」 칸, 번호 목록) */
+  reasons: z.array(line(300)).min(1).max(5),
   /** 거름이면 걸린 기준 번호(1–5) */
   criterion: z.number().int().min(1).max(5).optional(),
   /** 합침이면 같은 지적: 보고 id 또는 피드백 키 */
   into: line(200).optional(),
-  /** 다시 매긴 중요도 · 긴급 */
+  /** 다시 매긴 유형 · 중요도 · 긴급 */
+  type: z.enum(REPORT_TYPES).optional(),
   importance: z.enum(REPORT_LEVELS).optional(),
   urgency: z.enum(REPORT_URGENCIES).optional(),
 }).strict()
@@ -70,8 +75,8 @@ export const ReportAnswerBody = z.object({ answer: z.enum(REPORT_ANSWERS), note:
 export type ReportAnswerBody = z.infer<typeof ReportAnswerBody>
 
 const Screened = z.object({
-  at: z.string(), verdict: z.enum(SCREEN_VERDICTS), reason: z.string(), chat: z.string(),
-  criterion: z.number().optional(), into: z.string().optional(),
+  at: z.string(), verdict: z.enum(SCREEN_VERDICTS), reasons: z.array(z.string()), chat: z.string(),
+  criterion: z.number().optional(), into: z.string().optional(), type: z.enum(REPORT_TYPES).optional(),
   importance: z.enum(REPORT_LEVELS).optional(), urgency: z.enum(REPORT_URGENCIES).optional(),
 }).strict()
 export type Screened = z.infer<typeof Screened>
@@ -81,7 +86,7 @@ export type Answered = z.infer<typeof Answered>
 /** 보고 하나와 지금 상태 */
 export const Report = z.object({
   id: z.string(), at: z.string(), chat: z.string(), by: z.string().optional(),
-  kind: z.enum(REPORT_KINDS), what: z.string(), evidence: z.array(Evidence),
+  kind: z.enum(REPORT_KINDS), type: z.enum(REPORT_TYPES), what: z.string(), evidence: z.array(Evidence),
   /** 보고한 값 */
   importance: z.enum(REPORT_LEVELS), urgency: z.enum(REPORT_URGENCIES),
   impact: z.string().optional(), proposal: z.string().optional(), files: z.array(z.string()).optional(), target: z.string().optional(),

@@ -15,6 +15,7 @@ import { flash } from '../flash'
 import { t } from '../i18n'
 import { MoreMenu, type MoreItem } from '../MoreMenu'
 import { flowWeb } from './flow/index'
+import { proposalsWeb } from './proposals/index'
 
 /** 내 차례에 오르는 것 하나 (흐름: 방향 보고가 결정을 기다리는 흐름) */
 export interface PluginTurn { id: string; title: string }
@@ -55,7 +56,7 @@ export interface WebPlugin {
 }
 
 /** 앱에 함께 들어 있는 플러그인 */
-export const WEB_PLUGINS: readonly WebPlugin[] = [flowWeb]
+export const WEB_PLUGINS: readonly WebPlugin[] = [flowWeb, proposalsWeb]
 
 /** 이 컴퓨터의 설치 상태. 받기 전 · 받지 못하면 이름표의 기본값 */
 export function usePluginOn(plugins: readonly WebPlugin[] = WEB_PLUGINS): (id: string) => boolean {

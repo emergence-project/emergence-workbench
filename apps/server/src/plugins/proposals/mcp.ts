@@ -3,7 +3,7 @@
 // - feedback_reports · feedback_screen: 앱이 연 검수 대화에서만
 // 설명은 ASD-STE100 원칙으로 쓴다: 짧은 평서문, 한 문장 한 사실, 정해진 용어
 import { z } from 'zod'
-import { EVIDENCE_KINDS, REPORT_KINDS, REPORT_LEVELS, REPORT_URGENCIES, SCREEN_VERDICTS } from '@rw/core/contract/proposals'
+import { EVIDENCE_KINDS, REPORT_KINDS, REPORT_LEVELS, REPORT_TYPES, REPORT_URGENCIES, SCREEN_VERDICTS } from '@rw/core/contract/proposals'
 import { REPORTS_PER_CHAT, RAISE_MAX } from '@rw/core/plugins/proposals'
 import type { McpDeps } from '../index.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -20,6 +20,8 @@ export const REPORT_DESCRIPTION = [
   '2. You have evidence: steps that reproduce it, a measured value, a picture, or a tool record.',
   '3. The problem is in the app, not in the task you do.',
   'Do not report a new feature, a new screen or a new setting. Do not report an idea without evidence.',
+  'Design problems include: a color, font size, weight or radius that is not a variable in apps/web/src/tokens.css; a value that exists for light but not for dark (or the reverse); a part, symbol, button name or term that does not match docs/design-system.md, or two that conflict (for example two symbols for one action); overlap or clipping. A line that scripts/ci/check-design.mjs reports is a tool record. A problem that the check does not find (for example text that overlaps in dark mode) is the most useful to report; give a picture from pnpm shots when you can.',
+  'Type: 수정 when something is wrong and must be fixed, 제안 when it is an improvement that the user decides on, 질문 when you must ask what the user intends.',
   `Each conversation can send ${REPORTS_PER_CHAT} reports. After you send it, continue your work. Do not wait for an answer.`,
   'Writing rules: Use short sentences. Put one fact in each sentence. Use the names that the app uses on the screen. Give each evidence item as one entry.',
 ].join('\n')
@@ -32,7 +34,8 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
     title: 'Report an app problem',
     description: REPORT_DESCRIPTION,
     inputSchema: {
-      kind: z.enum(REPORT_KINDS).describe('버그 (bug) · 토큰 낭비 (token waste) · 작업 환경 (work environment) · 디자인 (design)'),
+      kind: z.enum(REPORT_KINDS).describe('Area (분야): 버그 (bug) · 토큰 낭비 (token waste) · 작업 환경 (work environment) · 디자인 (design)'),
+      type: z.enum(REPORT_TYPES).describe('Type (유형), as in user feedback: 수정 (fix: something is wrong, fix it) · 제안 (suggestion: an improvement the user decides on) · 질문 (question: ask what the user intends)'),
       what: z.string().min(1).max(300).describe('What is wrong, in one sentence'),
       evidence: z.array(z.object({ kind: z.enum(EVIDENCE_KINDS).describe('재현 (steps) · 측정 (measured value) · 그림 (picture path) · 도구 기록 (tool record)'), text: z.string().min(1).max(600) })).min(1).max(8).describe('One entry for each item of evidence'),
       importance: z.enum(REPORT_LEVELS).describe('높음 (high) · 중간 (medium) · 낮음 (low)'),
@@ -68,14 +71,15 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
       '합침 (merge): the same problem is already reported. Give into: the report id or the feedback key.',
       '거름 (drop): the report fails a criterion. Give criterion: the number (1-5).',
       '보류 (hold): you could not check the evidence. The next screening checks it again.',
-      'reason: one line. It shows in the 검수 row of the report. Give importance and urgency only when you change them.',
+      'reasons: one to five lines, one fact each. They show as a numbered list in the 검수 row of the report. Give type, importance and urgency only when you change them.',
       'If one item is wrong, the app records nothing. Then fix the item and call again.',
     ].join('\n'),
     inputSchema: {
       items: z.array(z.object({
         id: z.string().describe('Report id from feedback_reports'),
         verdict: z.enum(SCREEN_VERDICTS),
-        reason: z.string().min(1).max(400).describe('One line: why'),
+        reasons: z.array(z.string().min(1).max(300)).min(1).max(5).describe('Why, one fact per line'),
+        type: z.enum(REPORT_TYPES).optional().describe('수정 · 제안 · 질문, only when you change it'),
         criterion: z.number().int().min(1).max(5).optional().describe('For 거름: the criterion number'),
         into: z.string().max(200).optional().describe('For 합침: the report id or feedback key'),
         importance: z.enum(REPORT_LEVELS).optional(),

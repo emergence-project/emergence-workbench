@@ -25,6 +25,8 @@ import { pendingText, restartFromNotice, usePendingRestart, useStuckUpdate, type
 import type { StuckUpdate } from './updateStuck'
 import { store } from './store'
 import { useDismiss } from './useDismiss'
+import { usePluginOn } from './plugins'
+import { raisedCount, useProposals } from './plugins/proposals/index'
 
 /** 종류 = 처리하러 가는 화면. 질문 · 지시는 기록, 대화는 에이전트 대화 */
 type Kind = 'question' | 'order' | 'task' | 'edit' | 'flow' | 'chat' | 'feedback' | 'update' | 'error' | 'check' | 'repo' | 'about' | 'person' | 'answer' | 'archive' | 'experiment' | 'rule'
@@ -201,7 +203,11 @@ export function NoticeBell() {
   // 배너: 큰 자료를 다 받은 뒤에 생기는 답할 것만 (실패해도 받은 것으로 본다)
   const ready = [chatQ, fbQ, turnsQ, issuesQ].every((q) => q.status !== 'pending')
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
-  const counts = useNoticeCounts()
+  const counts0 = useNoticeCounts()
+  // 검수가 올린 에이전트 제안 (12/2): 올린 것이 있을 때만 한 줄. 사용자가 받거나 거절할 것이라 답할 것
+  const proposalsOn = usePluginOn()('proposals')
+  const raised = raisedCount(useProposals(proposalsOn).data)
+  const counts = useMemo(() => raised > 0 ? [...counts0, { kind: 'feedback' as const, need: true, place: APP_RID, n: raised, text: t(`검수가 올린 에이전트 제안 ${raised}건`, `${raised} agent proposal(s) raised by the screening`), open: () => go({ page: 'feedback' }) }] : counts0, [counts0, raised])
   const pending = usePendingRestart()
   const update = useMemo(() => pending && { ...pending, at: readyAt(pending.head) }, [pending?.head, pending?.prs.join(), pending?.waiting, pending?.until, pending?.busy]) // eslint-disable-line react-hooks/exhaustive-deps
   const stuckNow = useStuckUpdate()

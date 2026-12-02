@@ -2,7 +2,7 @@
 // 계산은 앱과 같다(core plugins/proposals/reports.ts, 서버 plugins/proposals/store.ts). 앱이 돌면 MCP feedback_reports · feedback_screen을 먼저 쓴다.
 //   (인자 없음)            보고 목록: 검수 칸(대기 · 올림 · 받음 · 거름), 종류, 중요도 · 긴급, 무엇
 //   --queue               검수할 것 (검수 대화가 읽는 글과 같음)
-//   --screen <json> --me <이름>  판정을 적는다: [{ "id", "verdict": "올림|합침|거름|보류", "reason", "criterion"?, "into"?, "importance"?, "urgency"? }]
+//   --screen <json> --me <이름>  판정을 적는다: [{ "id", "verdict": "올림|합침|거름|보류", "reasons": ["…"], "type"?, "criterion"?, "into"?, "importance"?, "urgency"? }]
 //                         앱의 검수 대화가 없는 곳(클라우드)에서 검수할 때만. 하나라도 맞지 않으면 아무것도 쓰지 않는다
 import fs from 'node:fs'
 import path from 'node:path'
@@ -58,7 +58,7 @@ const counts = {}
 for (const r of reports) counts[r.state] = (counts[r.state] ?? 0) + 1
 console.log(`보고 ${reports.length}건: ${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(' · ')}`)
 for (const r of reports) {
-  const { importance, urgency } = levelOf(r)
-  const note = r.screen && r.state !== '대기' ? ` — 검수: ${r.screen.verdict} · ${r.screen.reason}` : r.held ? ` — 보류: ${r.screen?.reason ?? ''}` : ''
-  console.log(`- ${r.id} · ${r.state} · ${r.kind} · ${importance}/${urgency} · ${r.what}${note}`)
+  const { importance, urgency, type } = levelOf(r)
+  const note = r.screen && r.state !== '대기' ? ` — 검수: ${r.screen.verdict} · ${r.screen.reasons.join(' · ')}` : r.held ? ` — 보류: ${r.screen?.reasons.join(' · ') ?? ''}` : ''
+  console.log(`- ${r.id} · ${r.state} · ${r.kind} · ${type} · ${importance}/${urgency} · ${r.what}${note}`)
 }

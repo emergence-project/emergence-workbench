@@ -6,7 +6,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import {
-  ANSWER_DIR, answerBlock, feedbackKindOf, parseReportFile, RAISE_MAX, REPORT_DIR, REPORT_ID, reportBlock, reportFeedbackText, reportIdOf, reportsOf,
+  ANSWER_DIR, answerBlock, levelOf, parseReportFile, RAISE_MAX, REPORT_DIR, REPORT_ID, reportBlock, reportFeedbackText, reportIdOf, reportsOf,
   REPORTS_PER_CHAT, replayReports, SCREEN_DIR, screenBlock, stampOf,
 } from '@rw/core/plugins/proposals'
 import type { Report, ReportAnswerBody, ReportBody, ScreenItem } from '@rw/core/contract/proposals'
@@ -89,7 +89,7 @@ export function answerReport(fbDir: string, id: string, b: ReportAnswerBody, now
   const when = stampOf(now)
   let key: string | undefined
   if (b.answer === '받음') {
-    const e = appendFeedback(fbDir, { kind: feedbackKindOf(r.kind), target: r.target ?? '(부위 없음)', text: reportFeedbackText(r), ...(version && { version }) }, now, { report: r.id })
+    const e = appendFeedback(fbDir, { kind: levelOf(r).type, target: r.target ?? '(부위 없음)', text: reportFeedbackText(r), ...(version && { version }) }, now, { report: r.id })
     key = `${e.date} ${e.time} ${e.target}${e.n > 1 ? ` #${e.n}` : ''}`
   }
   append(path.join(fbDir, ANSWER_DIR), when.date, answerBlock(when, nonce(), id, b.answer, { ...(b.note?.trim() && { note: b.note }), ...(key && { key }) }))

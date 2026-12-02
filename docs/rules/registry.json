@@ -568,15 +568,21 @@
           "apps/server/src/plugins/proposals/*",
           "packages/core/src/plugins/proposals/*",
           "packages/core/src/contract/proposals.ts",
-          "scripts/agent-reports.mjs"
+          "scripts/agent-reports.mjs",
+          "apps/web/src/plugins/proposals/*",
+          "apps/web/src/styles/feedback-proposals.css"
         ],
         "seams": [
-          "apps/server/src/plugins/index.ts"
+          "apps/server/src/plugins/index.ts",
+          "apps/web/src/FeedbackPage.tsx",
+          "apps/web/src/NoticeBell.tsx",
+          "apps/web/src/main.tsx",
+          "apps/web/src/plugins/index.tsx"
         ]
       },
       "review": "2027-01-02",
       "verdict": "watch",
-      "note": "12/2 새로 둠. 화면(피드백 › 에이전트 제안 갈래)은 다음 PR"
+      "note": "12/2 새로 둠. 12/2 화면: 피드백 › 「에이전트 제안」 갈래"
     },
     {
       "id": "flow",

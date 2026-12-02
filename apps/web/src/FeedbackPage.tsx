@@ -19,6 +19,8 @@ import { isLive } from './AgentChats'
 import { flash } from './flash'
 import { Account } from './FeedbackConversation'
 import { FeedbackEntry, kindOf, Spot, whoOf } from './FeedbackReport'
+import { usePluginOn } from './plugins'
+import { ProposalsPage, raisedCount, useProposals } from './plugins/proposals/index'
 const FEEDBACK_STATE = [...qk.feedback, 'state'] as const, FEEDBACK_UNPUBLISHED = [...qk.feedback, 'unpublished'] as const
 
 export { needsAnswer, needsConfirm, stateOf } from './feedbackBuckets'
@@ -60,6 +62,16 @@ export function FeedbackPage({ focus }: { focus?: string } = {}) {
   useEffect(() => { if (entries && !picked) setPicked(firstPick(entries)) }, [entries, picked])
   const [hiddenTypes, setHiddenTypes] = useState<ReadonlySet<string>>(new Set())
   const [open, setOpen] = useState<string | null>(null)
+  // 가운데 갈래 (12/2 시안): 사용자 피드백 | 에이전트 제안. 에이전트 제안(플러그인 proposals)이 꺼져 있으면 갈래 단추가 없다
+  const proposalsOn = usePluginOn()('proposals')
+  const [branch, setBranch] = useState<'user' | 'agent'>('user')
+  const raised = raisedCount(useProposals(proposalsOn).data)
+  const branches = proposalsOn
+    ? <div className="segmented small fbp-branch" role="radiogroup" data-ui="피드백 갈래">
+      <button type="button" role="radio" aria-checked={branch === 'user'} className={branch === 'user' ? 'on' : ''} onClick={() => setBranch('user')}>{t('사용자 피드백', 'User feedback')}</button>
+      <button type="button" role="radio" aria-checked={branch === 'agent'} className={branch === 'agent' ? 'on' : ''} onClick={() => setBranch('agent')}>{raised > 0 && <span className="turn-dot" role="img" aria-label={t('올라온 제안이 있음', 'Raised proposals')} />}{t('에이전트 제안', 'Agent proposals')}</button>
+    </div>
+    : <div className="fbp-branch" />
   useEffect(() => {
     const on = () => void client.invalidateQueries({ queryKey: qk.feedback })
     window.addEventListener(FEEDBACK_EVENT, on)
@@ -94,6 +106,7 @@ export function FeedbackPage({ focus }: { focus?: string } = {}) {
     { label: t('모두 보기', 'Show all'), divider: true, ui: '피드백 유형 모두 보기', disabled: hiddenTypes.size === 0, onClick: () => setHiddenTypes(new Set()) },
   ]
 
+  if (branch === 'agent' && proposalsOn) return <ProposalsPage branches={branches} />
   return (
     <Account.Provider value={user}><FeedbackFocus.Provider value={focus}>
     <main className="stage full" data-ui="피드백">
@@ -106,8 +119,7 @@ export function FeedbackPage({ focus }: { focus?: string } = {}) {
               chip={{ label: <>{pick === 'mine' && <span className="turn-dot" />}{TURN_NAME[pick]} <b className={pick === 'mine' && counts.mine ? 'fbp-chip-n mine' : 'fbp-chip-n'}>{counts[pick]}</b></> }} />
             <MoreMenu pop small align="start" icon={Icon.filter} tip={t('유형으로 필터', 'Filter by type')} title={t('유형', 'Type')} ui="피드백 필터" on={hiddenTypes.size > 0} items={typeItems} />
           </div>
-          {/* 가운데: 갈래(사용자 피드백 | 에이전트 제안) 자리. 갈래가 하나뿐인 동안은 비워 둔다 (PR3) */}
-          <div className="fbp-branch" />
+          {branches}
           <div className="fbp-tools">
             <InstantToggle />
             <RelayButton />
