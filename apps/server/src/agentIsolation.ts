@@ -1,6 +1,6 @@
 // 설정 › 에이전트 › 대화 기본 설정 › 대화 종류별 설정의 「격리」 칸 (12/1 시안 「에이전트 설정 탭 넷」 2절, 보기만):
 // 그 종류의 Claude 대화가 OS 격리(agentSandbox.ts) 안에서 도는지와, 이 컴퓨터가 격리를 띄울 수 있는지. 대화가 도는 컴퓨터가 계산한다.
-// 격리를 넣는 판단은 agentSandbox.ts의 sandboxForRun이 한다: 앱 고치기 대화(피드백 처리 포함)와 중앙은 넣지 않는다. 이 표는 그것을 보일 뿐이다
+// 격리를 넣는 판단은 agentSandbox.ts의 sandboxForRun이 한다: 앱 고치기 대화(피드백 처리 포함)는 넣지 않는다 (중앙은 12/2부터 넣는다). 이 표는 그것을 보일 뿐이다
 import fs from 'node:fs'
 import path from 'node:path'
 import type { ConvKind } from '@rw/core'
@@ -8,7 +8,7 @@ import { Isolation } from '@rw/core/contract/settings'
 import { t } from './i18n.js'
 
 /** on = 격리 안, off = 밖, follow = 맡은 일을 따름 (하위 대화: 앱 고치기면 밖, 프로젝트면 안) */
-export const KIND_ISOLATION: Record<ConvKind, 'on' | 'off' | 'follow'> = { central: 'off', project: 'on', sub: 'follow', feedback: 'off', app: 'off', record: 'on' }
+export const KIND_ISOLATION: Record<ConvKind, 'on' | 'off' | 'follow'> = { central: 'on', project: 'on', sub: 'follow', feedback: 'off', app: 'off', record: 'on' }
 
 const onPath = (bin: string, env: NodeJS.ProcessEnv) => (env.PATH ?? '').split(path.delimiter).some((d) => d && fs.existsSync(path.join(d, bin)))
 

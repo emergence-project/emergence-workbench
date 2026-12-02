@@ -4,7 +4,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { ChatList, ChatOne, type Chat, type ChatItem, type ChatRow } from '@rw/core/contract/agentChats'
-import { CentralRepos, type RepoState } from '@rw/core/contract/centralRepos'
+import { CentralGh, CentralRepos, GH_READS, type RepoState } from '@rw/core/contract/centralRepos'
 import { AppServer } from '@rw/core/contract/app'
 import type { Text } from './mcp.js'
 
@@ -165,6 +165,23 @@ export function serverLine(body: unknown, base: string, now = new Date()): strin
 }
 
 export function registerCentralReadTools(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
+  server.registerTool('gh_read', {
+    title: 'Read GitHub (gh)',
+    description: 'Read GitHub through the app server instead of gh in the shell (your shell runs in an OS sandbox where gh cannot log in). what: pr-list (open pull requests; branch = only that head branch), pr-view and pr-checks (number or branch), run-list (workflow runs; branch filters), run-view and run-log (number = run id; run-log gives the log of the failed steps, its end when long), repo-view. repo: app, work or a project id as repos_status shows them (default: the work folder, else the app folder). Read only: nothing changes on GitHub or in a repository, and there is no other gh command here. A gh command that changes something (merge, comment, edit, create) belongs to the sub-conversation that owns the pull request. Long output is cut; keys, tokens and emails are hidden.',
+    inputSchema: {
+      what: z.enum(GH_READS),
+      repo: z.string().optional().describe('app, work or a project id (default: work folder, else app folder)'),
+      number: z.number().int().positive().optional().describe('Pull request number (pr-view, pr-checks) or run id (run-view, run-log)'),
+      branch: z.string().optional().describe('Branch name (pr-list, pr-view, pr-checks, run-list)'),
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  }, async (a) => {
+    const r = await get(`/api/agent-central/gh?${new URLSearchParams(Object.entries(a).flatMap(([k, v]) => (v === undefined ? [] : [[k, String(v)]])))}`)
+    if (!r.ok) return r.error
+    const b = CentralGh.safeParse(r.body)
+    if (!b.success) return text(SHAPE)
+    return text(maskSecrets(`${b.data.ok ? '' : 'Not read: '}${b.data.repo ? `[${b.data.repo}] ` : ''}${b.data.text}${b.data.cut ? `\n… (${b.data.cut} characters cut)` : ''}`))
+  })
   server.registerTool('chat_read', {
     title: 'Read one conversation',
     description: 'Read one conversation instead of calling the app API with curl: its state, what it waits on (open permission, plan and mockup cards in full), branch, pull request, to-dos, context use, background jobs, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). Works for your sub-conversations and any other conversation on this computer or synced from another (ids from chat_list, chat_list all: true). last: 0 gives the head only. Long text is cut; keys, tokens and emails are hidden.',

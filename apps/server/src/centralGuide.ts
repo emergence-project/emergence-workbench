@@ -10,6 +10,8 @@ import { TREE_GH, TREE_GIT } from '@rw/core'
 /** 중앙의 정리 도구 (mcpCentralTidy.ts): 합쳐진 작업 사본 치우기 · main 받기. 셸의 git 쓰기 대신 쓴다 (12/1) */
 export const TIDY_TOOL = 'repos_tidy'
 export const PULL_TOOL = 'repos_pull'
+/** 중앙의 gh 읽기 도구 (mcpCentralRead.ts, 12/2): 중앙의 셸은 OS 격리 안이라 gh 가 로그인 파일을 읽지 못한다. 서버가 정해 둔 읽기만 대신 돌린다 */
+export const GH_TOOL = 'gh_read'
 
 export interface GitGuideRow {
   /** 이 줄의 명령을 판정이 어떻게 하는가: allow 묻지 않고 돌림 · ask 사용자에게 물음 · deny 허락으로도 풀지 않음 */
@@ -27,12 +29,12 @@ export const treeExample = (sub: string): string => TREE_FORM[sub] ?? `git ${sub
 export const CENTRAL_GIT: readonly GitGuideRow[] = [
   {
     verdict: 'allow',
-    en: 'Of the git and gh commands that change something, only a plain git fetch runs directly: git fetch [<remote name> [<branch>…]] with -q, -v, --prune, --tags, --no-tags, --all, --dry-run at most.',
+    en: `Your shell normally runs inside an OS sandbox: it cannot write any folder, run gh or connect to this computer. Read GitHub (pull requests, checks, workflow runs, failed logs) with ${GH_TOOL}. A plain git fetch (a remote name and branch names, no refspec, no unusual options) runs without asking only in a conversation started without the sandbox; when the sandbox is set it is refused.`,
     examples: ['git fetch', 'git fetch origin', 'git fetch --prune origin main', 'git -C /w/other fetch origin', 'git fetch --all --tags'],
   },
   {
     verdict: 'ask',
-    en: `Any other fetch asks (a refspec with : or +, --refmap, --stdin, --force, other options, fetching from . or a path or URL, a variable). You do not commit or push, in any repository: git add/commit/branch/tag/push, git worktree add/remove/prune, gh pr create/edit/ready/comment/merge and every other git or gh command that changes something ask the user each time, also with git -C <dir>. Do not use them for routine work. To remove merged work copies (worktrees) and their branches call ${TIDY_TOOL} (no arguments = preview of what can go and why not; remove: [names] removes only those the app verified as clean, pushed and merged); to bring the work folder's main up to date call ${PULL_TOOL} (fast-forward only). Everything else that changes a repository goes to the sub-conversation that owns it (chat_open or chat_send): when work in one project needs a change in another, that conversation asks you and you pass it on.`,
+    en: `Any other fetch asks. You do not commit or push, in any repository: git add/commit/branch/tag/push, git worktree add/remove/prune and every other git or gh command that changes something ask the user each time, also with git -C <dir>, and in the sandbox fail even when allowed. Do not use them. To remove merged work copies (worktrees) and their branches call ${TIDY_TOOL} (no arguments = preview of what can go and why not; remove: [names] removes only those the app verified as clean, pushed and merged); to bring the work folder's main up to date call ${PULL_TOOL} (fast-forward only). Everything else that changes a repository goes to the sub-conversation that owns it (chat_open or chat_send): when work in one project needs a change in another, that conversation asks you and you pass it on.`,
     examples: [
       'git add -A', 'git commit -m x', 'git -C /w/other commit -m x', 'git branch x', 'git branch -d old', 'git tag v1', 'git push origin fix', 'git push -u origin claude/x', 'git -C /w/other push origin fix',
       'git worktree remove ../x', 'git worktree prune', 'gh pr create --title t --body b', 'gh pr edit 3 --title t', 'gh pr ready 3', 'gh pr merge 3 --squash',
@@ -60,11 +62,11 @@ export const CENTRAL_FOLDER = 'Your own folder is the running app\'s folder or, 
 
 /** 중앙이 쓰지 못하는 도구 · 명령에 돌려주는 말 (agentPolicy.ts 의 judgeCentral) */
 export const centralDenied = (mcp: string): string =>
-  `You are the central conversation: you read and orchestrate. Commands that only look at state run directly (ls, cat, grep, find (with -exec only for these read commands), which, ps, sysctl -n, vm_stat, top -l 1, git log/status/diff/show, git -C <dir> remote get-url, gh pr view/checks, gh run view --log, gh repo list/view, gh api GET without -f/-F unless -X GET, npm ls, python3 -I -c with read-only code that takes file names from sys.argv, python3 -I -m json.tool <file>), joined with |, && or ; and inside for … in …; do …; done loops over literal words or globs, without writing redirects (> file), heredocs, env-variable prefixes or command-running programs (xargs, sh -c, awk, sed). ${centralGitGuide()} ${CENTRAL_FOLDER} To change anything else, open a sub-conversation with ${mcp}chat_open (role app, project or feedback) or send to an existing one with ${mcp}chat_send.`
+  `You are the central conversation: you read and orchestrate. Commands that only look at state run directly (ls, cat, grep, find (with -exec only for these read commands), which, vm_stat, git log/status/diff/show, git -C <dir> remote get-url, npm ls, python3 -I -c with read-only code that takes file names from sys.argv, python3 -I -m json.tool <file>), joined with |, && or ; and inside for … in …; do …; done loops over literal words or globs, without writing redirects (> file), heredocs, env-variable prefixes or command-running programs (xargs, sh -c, awk, sed). ${centralGitGuide()} ${CENTRAL_FOLDER} To change anything else, open a sub-conversation with ${mcp}chat_open (role app, project or feedback) or send to an existing one with ${mcp}chat_send.`
 
 /** 파일 쓰기를 막으며 돌려주는 말 (11/24: 파일 쓰기는 허락으로도 풀지 않는다) */
 export const centralNoWrites = (mcp: string): string =>
-  `Writing files (redirects, heredocs into files, cp/mv/tee, sed -i, scripts that write) is not available to the central conversation, not even with the user's permission, whichever folder you run in (the running app's folder or the user's work folder). Do not try another form of the same write and do not probe the guard. Open a sub-conversation with ${mcp}chat_open (role app for app code, project for research files) or send the work to an existing one with ${mcp}chat_send. Files under /tmp are fine for your own scratch notes.`
+  `Writing files (redirects, heredocs into files, cp/mv/tee, sed -i, scripts that write) is not available to the central conversation, not even with the user's permission, whichever folder you run in (the running app's folder or the user's work folder). Do not try another form of the same write and do not probe the guard. Open a sub-conversation with ${mcp}chat_open (role app for app code, project for research files) or send the work to an existing one with ${mcp}chat_send. For your own scratch notes use files under $TMPDIR.`
 
 /**
  * 커밋 · PR 글을 히어독으로 넣은 줄이 막혔을 때 덧붙이는 말 (2차 검토): 히어독의 본문은 어떤 꼴이든 명령으로 읽으므로, 글 속의 `git checkout …` 줄로 막힌다.

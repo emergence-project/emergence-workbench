@@ -352,7 +352,7 @@ describe('대화를 서버에서', () => {
     let s = await get()
     expect(s.kinds.base.trust).toBe('auto')
     expect(s.place.theirs.kinds.base).toEqual({ trust: 'ask' })
-    expect(s.isolation).toMatchObject({ kinds: { app: 'off', central: 'off', project: 'on', sub: 'follow' } })
+    expect(s.isolation).toMatchObject({ kinds: { app: 'off', central: 'on', project: 'on', sub: 'follow' } })
     // 맞추지 않았으면 이 맥에 둔다
     await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { kinds: { project: { trust: 'ask' } } } })
     expect(puts).toEqual([])

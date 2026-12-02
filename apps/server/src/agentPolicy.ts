@@ -8,7 +8,7 @@ import path from 'node:path'
 import { CENTRAL_RID, type ChatMode, type ChatScope, type ChatWrite } from '@rw/core/contract/agentChats'
 import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadWhy, type ChatAutoValues, type Unread, type ChatKind, type NeverBypass } from '@rw/core'
 import { appTreeGit } from './agentAppTree.js'
-import { appCallAsk, appCallMark, loopbackFirst } from './agentLoopback.js'
+import { appCallAsk, appCallMark, centralBoxed, loopbackFirst } from './agentLoopback.js'
 import { placer } from './agentPlaces.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
 import { commandCritical } from './critical.js'
@@ -351,7 +351,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
     return { kind: 'ask', summary: t(`등록한 폴더 밖 읽기: ${abs}`, `Read outside registered folders: ${abs}`), key: `${tool}:${abs}`, label: t(`읽기 · ${abs}`, `Read · ${abs}`) }
   }
   if (ctx.scope.kind === 'app') return judgeApp(ctx, tool, input)
-  if (ctx.rid === CENTRAL_RID) { const v = judgeCentral(ctx, tool, input); if (v) return v }
+  if (ctx.rid === CENTRAL_RID) { const v = centralBoxed(ctx, tool, input) ?? judgeCentral(ctx, tool, input); if (v) return v }
   if ((FILE_WRITE_TOOLS as readonly string[]).includes(tool)) {
     return {
       kind: 'deny',

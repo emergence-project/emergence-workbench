@@ -30,7 +30,7 @@ export function AgentConversationPage({ onSaved }: { onSaved(message: string): v
     {err && <p className="error-text">{err}</p>}
     {prefs && <ServerBand s={prefs} save={save} />}
     {prefs && <AgentKindTable s={prefs} save={save} locked={locked(prefs)} />}
-    <p className="set-desc ag-kind-note">{t('격리는 그 종류의 Claude 대화가 OS 격리(파일 · 네트워크를 운영체제가 막음) 안에서 도는지입니다(보기만). 밖(중앙 · 앱 고치기 · Codex · Gemini)에서는 판정만 지킵니다. Codex · Gemini는 모델 · 노력을 그 에이전트의 기본으로 쓰고, 권한과 자동화 범위의 상한보다 넓게 시작하지 않습니다.', 'Isolation shows whether Claude conversations of that kind run inside the OS sandbox (read only). Outside it (Central, app fixes, Codex, Gemini) only the checks apply. Codex and Gemini use their own default model and effort, and never start wider than their limit in Permissions and automation.')}</p>
+    <p className="set-desc ag-kind-note">{t('격리는 그 종류의 Claude 대화가 OS 격리(파일 · 네트워크를 운영체제가 막음) 안에서 도는지입니다(보기만). 밖(앱 고치기 · Codex · Gemini)에서는 판정만 지킵니다. Codex · Gemini는 모델 · 노력을 그 에이전트의 기본으로 쓰고, 권한과 자동화 범위의 상한보다 넓게 시작하지 않습니다.', 'Isolation shows whether Claude conversations of that kind run inside the OS sandbox (read only). Outside it (app fixes, Codex, Gemini) only the checks apply. Codex and Gemini use their own default model and effort, and never start wider than their limit in Permissions and automation.')}</p>
     <CentralMemoSettings onSaved={onSaved} />
   </>)
 }
