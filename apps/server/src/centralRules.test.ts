@@ -8,9 +8,22 @@ import { CENTRAL_RULES, HIGH_RISK, kidRules, MOCKUP_GO, MOCKUP_WAIT, ruleLine, r
 
 describe('중앙의 표', () => {
   it('중앙 안내문에 표의 줄이 모두 그대로 들어간다', () => {
-    expect(CENTRAL_RULES.map((r) => r.key)).toEqual(['answer', 'critical', 'cards', 'merge', 'restart', 'relay', 'screen', 'open', 'background'])
+    expect(CENTRAL_RULES.map((r) => r.key)).toEqual(['answer', 'critical', 'cards', 'merge', 'restart', 'relay', 'screen', 'open', 'background', 'feedback'])
     for (const r of CENTRAL_RULES) expect(CENTRAL_BRIEF).toContain(ruleLine(r))
     expect(CENTRAL_BRIEF.match(/^- Who decides what/gm)).toHaveLength(1)
+  })
+
+  it('소개의 「중앙의 표」는 이 표와 같은 줄 · 같은 차례 (12/2 피드백: 중앙 규칙의 정본이 여럿이라 어긋났다)', () => {
+    const md = fs.readFileSync(fileURLToPath(new URL('../../web/src/about/agents/central-rules.md', import.meta.url)), 'utf8')
+    const head = (s: string) => s.replace(/\s*\(.*$/, '').trim()
+    for (const [lang, mark] of [['ko', '<!-- ko -->'], ['en', '<!-- en -->']] as const) {
+      const body = md.slice(md.indexOf(mark))
+      const start = body.indexOf(lang === 'ko' ? '- **중앙의 표**' : "- **Central's table**")
+      const rows = body.slice(start).split('\n').slice(1)
+      const table = rows.slice(0, rows.findIndex((l) => !l.startsWith('  ')))
+      const names = table.filter((l) => l.startsWith('  - ') && l.includes(' → ')).map((l) => head(l.slice(4, l.indexOf(' → '))))
+      expect(names, lang).toEqual(CENTRAL_RULES.map((r) => head(r.what[lang])))
+    }
   })
 
   it('크리티컬 줄은 판정이 쓰는 목록 그대로', () => {
@@ -23,7 +36,9 @@ describe('중앙의 표', () => {
 
   it('표와 어긋나던 옛 줄은 없다: 피드백 묶음 하나에 대화 하나 · 중앙이 합치기 · 다시 시작을 사용자와 나눔', () => {
     expect(CENTRAL_BRIEF).not.toContain('one sub-conversation per group')
-    expect(CENTRAL_BRIEF).toContain('one sub-conversation per item')
+    expect(CENTRAL_BRIEF).toContain('Feedback: one sub-conversation per feedback item')
+    // 표에 있는 규칙을 안내 글에 따로 적지 않는다 (12/2): 피드백 남기기는 표 한 줄에만
+    expect(CENTRAL_BRIEF.split('use feedback_add with their own words')).toHaveLength(2)
     expect(CENTRAL_BRIEF).not.toContain('or you squash-merge it')
     expect(CENTRAL_BRIEF).not.toContain('restarting stays with the app and the user')
     // 일반 허락은 중앙이, 계획 승인 · 시안은 사용자만 (11/30 사용자 결정)
