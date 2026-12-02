@@ -15,7 +15,7 @@ code:
 - **검수:** 보고한 대화가 아닌 **피드백 검수** 대화가 모아서 봅니다. 앱이 하루 한 번 22:00, 또는 검수 전 보고가 8건이면 엽니다. 기다리는 보고가 없으면 열지 않습니다. 기준은 ① 근거를 재현할 수 있나(못 하면 보류) ② 이미 있는 피드백 · 보고 · 열린 PR과 겹치나(합침) ③ 사용자가 정한 것과 어긋나나(거름) ④ 불편의 근거 없이 새 기능 · 화면 · 설정을 늘리나(거름) ⑤ 고칠 크기에 비해 효과가 작나(낮춤 · 거름)입니다. 판정마다 근거 한 줄을 보고서의 「검수」 칸에 남기고, 올림은 한 번에 다섯 건까지입니다.
 - **사용자:** 올라온 보고를 받으면(승인 · 피드백으로) 피드백 원문에 항목 하나가 생기고 남긴 이는 「에이전트」입니다. 그 뒤는 여느 피드백과 같습니다(디자인은 제안, 나머지는 수정). 거절할 수 있고, 검수가 거른 것은 「되살리기」로 올립니다. 되살린 것과 거절한 것은 다음 검수가 읽고 참고합니다.
 - **받기 전 보고는 피드백이 아닙니다:** 피드백 목록 · 레일 수 · 관리자에게 보내기 · 피드백 파일 묶기에 들지 않습니다.
-- **대화 종류 「피드백 검수」:** 설정 › 에이전트 › 대화 종류별 설정에 줄이 있습니다. 처음 값은 읽기만 · Fable(`claude-fable-5-2`)이고, 계정은 앱 고치기의 계정을 따릅니다.
+- **대화 종류 「피드백 검수」:** 설정 › 에이전트 › 대화 종류별 설정에 줄이 있습니다. 처음 값은 읽기만 · Opus이고(Fable은 고위험 PR 같은 중요한 검수에만 씁니다, 12/2 사용자 결정), 계정은 앱 고치기의 계정을 따릅니다.
 - **비용과 실패:** 하루 3번까지, 도는 검수가 있으면 겹쳐 열지 않고, 대기 수로 여는 검수는 앞 검수 1시간 뒤부터, 검수가 오류로 끝나면 1시간 쉽니다. 다른 컴퓨터를 서버로 쓰면 이 컴퓨터는 저절로 열지 않습니다.
 - **끄기:** 설정 › 기능 › 에이전트 제안(실험). 끄면 도구 · 지시 한 줄 · 정기 검수가 빠지고, 쌓인 파일은 남습니다.
 - **파일:** 피드백 폴더의 `reports/` · `screening/` · `report-answers/` 날짜 파일에 덧붙이기만 합니다. 두 컴퓨터가 따로 써도 피드백 날짜 파일과 같은 항목 단위로 합쳐집니다. 형식은 `docs/feedback/README.md` 9절, 서버 없이 보기는 `pnpm agent:reports <피드백 폴더>`.
@@ -32,7 +32,7 @@ code:
 - **Screening:** a **Feedback screening** conversation, not the one that reported, looks at them together. The app opens it once a day at 22:00, or when 8 unscreened reports wait, and not when nothing waits. The criteria: ① can the evidence be reproduced (if not, hold) ② does it overlap existing feedback, a report or an open pull request (merge) ③ does it go against what you decided (drop) ④ does it add a feature, screen or setting without evidence of a problem (drop) ⑤ is the effect small for the size of the fix (lower or drop). Each verdict leaves a one-line reason in the report's Screening row, and at most five are raised per screening.
 - **You:** accepting a raised report (Approve · to feedback) adds one item to the feedback file, left by "Agent"; from there it is ordinary feedback (design becomes a suggestion, the rest a fix). You can reject it, and restore one the screening dropped. The next screening reads what you restored and rejected.
 - **Not feedback before you accept it:** reports are not in the feedback list, the rail count, sending to the maintainer or the feedback file bundle.
-- **Conversation kind "Feedback screening":** a row in Settings › Agents › Conversation kinds. It starts read only with Fable (`claude-fable-5-2`) and uses the App fixes account.
+- **Conversation kind "Feedback screening":** a row in Settings › Agents › Conversation kinds. It starts read only with Opus (Fable is kept for important reviews such as high-risk pull requests, a 12/2 user decision) and uses the App fixes account.
 - **Cost and failure:** at most three a day; never two at once; one opened by the waiting count only an hour after the previous; an hour's pause after one ends in an error. When another computer is the server, this one does not open it by itself.
 - **Turning it off:** Settings › Features › Agent proposals (experiment). Off removes the tools, the one brief line and the daily screening; the files stay.
 - **Files:** appended to dated files in `reports/`, `screening/` and `report-answers/` of the feedback folder, merged entry by entry between computers like the feedback day files. Format: `docs/feedback/README.md` §9; without the server, `pnpm agent:reports <feedback folder>`.

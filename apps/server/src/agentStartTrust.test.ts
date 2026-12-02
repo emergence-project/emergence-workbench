@@ -25,8 +25,8 @@ describe('시작 권한 · 모델 · 노력의 표', () => {
     const got = Object.fromEntries(CONV_KINDS.map((k) => [k, startOf(BODY[k], k, DEFAULT_AGENT_SETTINGS)]))
     expect(got.central).toEqual({ write: 'read', mode: 'edit', modeBy: 'kind', model: 'opus', effort: 'medium', modelBy: 'kind' })
     for (const k of ['project', 'sub', 'feedback', 'app', 'record'] as const) expect(got[k], k).toMatchObject({ write: 'notes', mode: 'auto', modeBy: 'kind', model: 'opus', effort: 'medium', modelBy: 'kind' })
-    // 피드백 검수(12/2)는 읽기만 · Fable
-    expect(got.screen).toMatchObject({ write: 'read', modeBy: 'kind', model: 'claude-fable-5-2', modelBy: 'kind' })
+    // 피드백 검수(12/2)는 읽기만 · Opus
+    expect(got.screen).toMatchObject({ write: 'read', modeBy: 'kind', model: 'opus', modelBy: 'kind' })
   })
   it('종류 값 > 기본 줄: 고르지 않은 종류는 기본 줄을 따른다', () => {
     const s = withKinds({ base: { trust: 'edit', model: 'sonnet', effort: 'low' }, project: { trust: 'ask' }, app: { model: 'haiku', effort: 'high' } })
@@ -116,15 +116,15 @@ describe('옛 설정 옮기기: 권한이 넓어지는 대화가 없다 (쓰기 
     const s = old('read', 'ask')
     expect(startOf(codex(BODY.project), 'project', s)).toMatchObject({ write: 'read', mode: 'ask', auto: { read: false, run: false, web: false } })
   })
-  it('피드백 검수는 저장된 kinds가 있어도, 줄 · 요청이 넓혀도 늘 읽기만이고 모델은 Fable (12/2 검토)', () => {
+  it('피드백 검수는 저장된 kinds가 있어도, 줄 · 요청이 넓혀도 늘 읽기만이고 모델은 Opus (12/2 검토)', () => {
     const saved = normalizeAgentSettings({ per: { 'claude-code': { trust: 'auto' } }, kinds: { base: { trust: 'auto', model: 'sonnet' }, central: { model: 'opus' } } })
-    expect(startOf(BODY.screen, 'screen', saved)).toMatchObject({ write: 'read', model: 'claude-fable-5-2' })
+    expect(startOf(BODY.screen, 'screen', saved)).toMatchObject({ write: 'read', model: 'opus' })
     const widened = normalizeAgentSettings({ kinds: { base: { trust: 'auto' }, screen: { trust: 'auto', model: 'opus' } } })
     expect(startOf({ ...BODY.screen, write: 'notes', mode: 'auto' }, 'screen', widened)).toMatchObject({ write: 'read', model: 'opus' })
     expect(startOf(codex(BODY.screen), 'screen', widened).write).toBe('read')
   })
   it('중앙 · 피드백은 Opus로, 다른 줄은 기본을 따르는 처음 값', () => {
-    expect(old('ask').kinds).toEqual({ base: { trust: 'ask' }, central: { model: 'opus' }, project: {}, sub: {}, feedback: { model: 'opus' }, screen: { trust: 'read', model: 'claude-fable-5-2' }, app: {}, record: {} })
+    expect(old('ask').kinds).toEqual({ base: { trust: 'ask' }, central: { model: 'opus' }, project: {}, sub: {}, feedback: { model: 'opus' }, screen: { trust: 'read', model: 'opus' }, app: {}, record: {} })
   })
   it('저장한 kinds를 다시 읽어도 지운 칸(중앙 · 피드백의 모델)을 Opus로 되살리지 않는다', () => {
     const saved = normalizeAgentSettings({ kinds: { central: { model: null }, feedback: { model: null } } }, old('auto'))

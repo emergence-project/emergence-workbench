@@ -115,7 +115,7 @@ export const DEFAULT_AGENT_PREFS: Record<AgentPrefKind, AgentPref> = {
 }
 
 /** 피드백 검수(12/2, 에이전트 제안) 대화의 처음 모델 (defaultKinds) */
-export const SCREEN_MODEL = 'claude-fable-5-2'
+export const SCREEN_MODEL = 'opus'
 export const DEFAULT_AGENT_SETTINGS: AgentSettings = { instructions: 'manual', questions: 'manual', at: '09:00', feedback: 'manual', merge: 'green', minutes: 30, helper: 0, per: DEFAULT_AGENT_PREFS, review: 'off', kinds: defaultKinds(DEFAULT_AGENT_PREFS['claude-code'].trust) }
 
 /** 저장된 값이나 요청 값을 믿지 않고, 고를 수 있는 값만 남긴다 */
@@ -160,7 +160,7 @@ export const KIND_ROWS: readonly KindRow[] = ['base', ...CONV_KINDS]
 export type KindPrefs = Record<KindRow, KindPref> & { base: KindPref & { trust: AgentTrust } }
 /**
  * 처음 값: 기본 줄 = 옛 Claude 시작 권한, 중앙 · 피드백은 Opus (그 전에 코드에 박혀 있던 값).
- * 피드백 검수(12/2, 에이전트 제안)는 읽기만 · Fable: 보고한 대화와 다른 눈으로 모아 거른다
+ * 피드백 검수(12/2, 에이전트 제안)는 읽기만 · Opus(12/2 사용자 「중요한 검수만 페이블로」): 보고한 대화와 다른 눈으로 모아 거른다
  */
 export function defaultKinds(trust: AgentTrust): KindPrefs {
   return { base: { trust }, central: { model: 'opus' }, project: {}, sub: {}, feedback: { model: 'opus' }, screen: { trust: 'read', model: SCREEN_MODEL }, app: {}, record: {} }

@@ -46,7 +46,7 @@ export function startOf(b: NewChatBody, kind: ConvKind, settings?: AgentSettings
   const agent = b.agent ?? 'claude-code'
   const ks = settings && kindStart(settings, kind, agent)
   const modelBy: By = b.model !== undefined || b.effort !== undefined ? 'pick' : 'kind'
-  // 피드백 검수(12/2)는 그 줄에 모델이 없으면 Fable (기본 줄을 따르지 않는다: 보고한 대화와 다른 눈)
+  // 피드백 검수(12/2)는 그 줄에 모델이 없으면 Opus(SCREEN_MODEL) (기본 줄을 따르지 않는다: 보고한 대화와 다른 눈)
   const model = startModel(agent, b.model ?? (kind === 'screen' && agent === 'claude-code' ? settings?.kinds.screen?.model ?? SCREEN_MODEL : ks?.model))
   const effort = b.effort ?? (ks?.effort ? fitKindEffort(model, ks.effort, effortsFor) : 'medium')
   const m = { model, effort, modelBy }
