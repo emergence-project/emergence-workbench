@@ -78,7 +78,7 @@
 | handled_at · by | 처리한 시각과 에이전트(`claude` · `codex`) |
 | rework | 다시 처리한 사용자 답의 시각(그 답의 `at`과 같은 글자) |
 | confirmed | 사용자가 그 처리를 한 대화에서 결과를 보고 끝낸 시각(12/1). 있으면 승인을 다시 묻지 않는다(6절 3). 적는 조건은 [agent.md](agent.md) 8 |
-| done_when[] | 완료 조건(12/2). 줄마다 `{ text, pr?, app? }`: text = 확인할 수 있는 문장 하나, `pr: true` = PR에서 통과, `app` = 지금 앱 버전에 그 PR이 들어 있고 앱에서 확인한 시각(`YYYY-MM-DDTHH:MM`). `app`이 있어야 ✓ |
+| done_when[] | 완료 조건(12/2). 줄마다 `{ text, pr?, app? }`: text = 확인할 수 있는 문장 하나, `pr: true` = PR에서 통과, `app` = 지금 앱 버전에 그 PR이 들어 있고 앱에서 확인한 시각(`YYYY-MM-DDTHH:MM`). `app`이 있어야 ✓. 두 컴퓨터가 함께 고쳐 같은 글의 줄이 겹치면 읽을 때 하나로 모은다(pr은 어느 줄이든, app은 가장 늦은 시각, `scope` 줄도 같음) |
 | scope | 범위(12/2): `{ change: [바꾼다], keep: [바꾸지 않는다] }`, 한 줄에 하나 |
 | target · verify | 대상(화면 주소 · data-ui · 파일)과 확인 방법(시험 · 그림 · 브라우저 검사)(12/2). 화면은 접어 두지만 에이전트는 늘 받는다 |
 | revised[] | 지난 판(새 처리가 옮긴 그 전 처리): `at`(돌려보낸 답의 시각. 그 밖의 새 판이면 그 새 판을 부른 마지막 사용자 글(고친 보고서 · 코멘트 · 판정)의 시각, 없으면 지난 `handled_at`), understood · cause · note · commit · handled_at · by · done_when · scope · target · verify, 그리고 `miss`(까닭) · `lesson`(한 줄 교훈) |
