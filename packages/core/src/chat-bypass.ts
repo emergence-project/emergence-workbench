@@ -69,10 +69,11 @@ export function tmpdirKept(cmd: string): boolean {
 const TMPDIR_CHANGERS = /(^|[\s;&|(/])(eval|source|\.|trap|autoload|env|export|declare|typeset|local|readonly|read|unset|printf|print|let|getopts|mapfile|readarray|integer|float|vared|sh|bash|zsh|dash|ksh|fish)(?=[\s;&|)<>]|$)/
 
 /** 맨 바깥 판정 한 번이 끝까지 쓰는 것: 그 줄에서 $TMPDIR 를 믿는지. 안쪽 되부름(조각 · 감싼 글 · 값을 넣은 글)은 바깥 것을 그대로 쓴다 */
-let line: { tmpdir: boolean } | undefined
-function outermost<T>(cmd: string, run: () => T): T {
+/** rmOk: 임시 폴더 밖 rm -rf · find -delete 를 보지 않는다 (OS 격리가 걸린 대화, neverBypassBoxed) */
+let line: { tmpdir: boolean; rmOk?: boolean } | undefined
+function outermost<T>(cmd: string, run: () => T, rmOk?: boolean): T {
   if (line) return run()
-  line = { tmpdir: tmpdirKept(cmd) }
+  line = { tmpdir: tmpdirKept(cmd), ...(rmOk && { rmOk }) }
   try { return run() } finally { line = undefined }
 }
 
@@ -180,7 +181,7 @@ function segmentWords(w: string[], depth: number): NeverBypass | undefined {
     const roots = prog === 'find' ? findRoots(a) : []
     if (prog === 'find' && a.includes('-delete')) {
       if (a.some(wb)) return 'workbench-write'
-      if (!roots.length || !roots.every(inTemp)) return 'rm-outside-temp'
+      if (!line?.rmOk && (!roots.length || !roots.every(inTemp))) return 'rm-outside-temp'
     }
     for (const inner of wrapped(prog, a)) {
       const r = typeof inner === 'string' ? undefined : segment(prog === 'find' ? inFind(inner, roots) : inner, depth + 1)
@@ -189,7 +190,7 @@ function segmentWords(w: string[], depth: number): NeverBypass | undefined {
     return undefined
   }
   if (prog === 'git') return git(a)
-  if (prog === 'rm' && (short(a, 'r') || short(a, 'R') || a.includes('--recursive')) && (short(a, 'f') || a.includes('--force')) && (!positional(a).length || !positional(a).every(inTemp))) return 'rm-outside-temp'
+  if (prog === 'rm' && !line?.rmOk && (short(a, 'r') || short(a, 'R') || a.includes('--recursive')) && (short(a, 'f') || a.includes('--force')) && (!positional(a).length || !positional(a).every(inTemp))) return 'rm-outside-temp'
   const writes = WRITERS[prog]
   if (writes && writes(a).some(wb)) return 'workbench-write'
   if (/^(sed|gsed|perl)$/.test(prog) && a.some((x) => /^(-i|--in-place|-\w*i)/.test(x)) && a.some(wb)) return 'workbench-write'
@@ -201,6 +202,13 @@ function segmentWords(w: string[], depth: number): NeverBypass | undefined {
 /** 허락해도 돌리지 않는 명령이면 그 까닭, 아니면 undefined */
 export function neverBypass(cmd0: string, depth = 0): NeverBypass | undefined {
   return outermost(cmd0, () => neverAny(cmd0, depth))
+}
+/**
+ * OS 격리가 걸린 대화의 목록 (12/2 사용자 결정 「작업 폴더 안 지우기 포함 허락」): 격리가 작업 폴더 · 임시 폴더 밖 쓰기를 막으니
+ * 임시 폴더 밖 rm -rf · find -delete 만 빼고 같은 규칙으로 본다 (같은 줄의 다른 금지 꼴은 그대로 잡는다)
+ */
+export function neverBypassBoxed(cmd0: string): NeverBypass | undefined {
+  return outermost(cmd0, () => neverAny(cmd0, 0), true)
 }
 /**
  * 줄 안에서 작업 트리 · 체크아웃한 가지를 바꾸는 git(과 gh)을 찾는다 (chat-tree.ts). 명령을 돌리지 않고 글만 읽는다.

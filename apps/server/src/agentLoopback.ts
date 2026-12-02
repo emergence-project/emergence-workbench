@@ -12,8 +12,9 @@
  */
 import os from 'node:os'
 import { CENTRAL_RID } from '@rw/core/contract/agentChats'
-import { appCall, commandKind, curlsLoopback, loopbackReadsReplaced, touchesSecret, type AppCall, type LoopbackUrl } from '@rw/core'
+import { appCall, commandKind, curlsLoopback, loopbackReadsReplaced, stateOnlyCommand, touchesSecret, type AppCall, type LoopbackUrl } from '@rw/core'
 import type { PolicyCtx, Verdict } from './agentPolicy.js'
+import { GH_TOOL, PULL_TOOL } from './centralGuide.js'
 import { criticalCard } from './critical.js'
 import { t } from './i18n.js'
 
@@ -46,7 +47,8 @@ export function loopbackReplaced(ctx: { rid: string; write: string }, cmd: strin
   return loopbackReadsReplaced(cmd, (u) => loopbackAllowed(ctx.rid, u))
 }
 
-/** 이 대화의 명령이 OS 격리 안에서 도는가: 앱 고치기 · 중앙이 아니고, 실행기가 격리를 걸었다고 알렸다 (알림이 없는 시험은 대화 종류와 RW_AGENT_SANDBOX 로) */
+/** 이 대화의 명령이 OS 격리 안에서 도는가: 앱 고치기 · 중앙이 아니고, 실행기가 격리를 걸었다고 알렸다 (알림이 없는 시험은 대화 종류와 RW_AGENT_SANDBOX 로).
+ *  중앙도 12/2부터 격리 안에서 돌지만 여기서는 전처럼 밖으로 본다: 중앙의 물음에 붙는 크리티컬 표시(appCallMark)를 가볍게 하지 않으려고. 중앙의 격리는 centralBoxed 가 본다 */
 const confined = (ctx: Pick<PolicyCtx, 'rid' | 'scope' | 'sandboxed'>): boolean =>
   ctx.scope.kind !== 'app' && ctx.rid !== CENTRAL_RID && (ctx.sandboxed ? ctx.sandboxed() : process.env.RW_AGENT_SANDBOX !== '0')
 
@@ -57,7 +59,7 @@ export const appHostNames = (): string[] => appHosts
 
 /**
  * 격리 밖에서 도는 대화의 명령이 이 앱 서버를 부를 수 있어 보이면 그 까닭 (12/1 사용자 결정 「판정에서 묻기」, core chat-appcall.ts 가 글을 본다).
- * - 격리 밖: 앱 고치기 · 중앙 대화(agentSandbox.ts 가 넣지 않는다)와, 실행기가 OS 격리를 걸었다고 알리지 않은 대화(ctx.sandboxed: Codex · Gemini 엔진,
+ * - 격리 밖: 앱 고치기 대화(agentSandbox.ts 가 넣지 않는다) · 중앙 대화(12/2부터 격리 안이지만 이 물음은 전처럼 둔다: confined)와, 실행기가 OS 격리를 걸었다고 알리지 않은 대화(ctx.sandboxed: Codex · Gemini 엔진,
  *   RW_AGENT_SANDBOX=0). 격리 안의 대화는 격리가 이 컴퓨터로의 접속을 묻지 않고 막는다(12/1, agentSandbox.ts). 격리를 쓸 수 없는 컴퓨터에서 라이브러리가
  *   조용히 격리 없이 돌리는 경우(failIfUnavailable: false)는 실행기도 알지 못해 여기서도 모른다
  * - 읽기 · 고치기뿐인 줄(grep '/api/' · git commit -m '… /api/…' · echo … > 파일)은 프로그램을 돌리지 않아 보지 않는다
@@ -124,4 +126,24 @@ export function boxedDenied(): Verdict {
     reason: t('격리 안의 명령은 이 컴퓨터(localhost)에 접속하지 못합니다. 앱의 자료는 앱 도구로 읽습니다', 'Commands in the sandbox cannot connect to this computer (localhost). App data is read with the app tools'),
     message: `Not run: this line makes curl connect to this computer (localhost, 127.0.0.1, [::1] or 0.0.0.0), and that always fails here. Shell commands in this conversation run inside an OS sandbox that cannot reach this computer on any port, with or without a proxy, and the user cannot allow it. Do not retry it in any other form (another address or name for this computer, another client, port or proxy). If the line has other steps, run them without the curl. To read what the app knows, use the workbench MCP tools instead: ${BOXED_TOOLS.map((n) => `mcp__workbench__${n}`).join(', ')}. If none of them gives what you need, tell the user what you need instead.`,
   }
+}
+
+/** 명령 자리에 선 gh (줄 처음 · 이음표 · 괄호 뒤). grep gh 처럼 인자로 선 낱말은 아니다 */
+const RUNS_GH = /(?:^|[\n;&|(`{])\s*(?:command\s+|env\s+)?gh(?:\s|$)/
+const boxed = (ko: string, en: string, message: string): Verdict => ({ kind: 'deny', reason: t(ko, en), message })
+
+/**
+ * OS 격리 안의 중앙 대화에서 반드시 실패하는 줄 (12/2): 돌리기 전에 거절하고 대신 쓸 도구를 알린다. 벽은 격리이고, 이것은 헛된 시도 · 허락해도 실패하는 물음을 줄이는 알림이다.
+ * gh(로그인 파일을 읽지 못한다) · 이 컴퓨터에 붙는 curl(boxedDenied) · git fetch(저장소에 쓰지 못한다: 격리 밖에서는 묻지 않고 돌던 것) 셋뿐이다
+ * 중앙의 판정(agentPolicy.ts judgeCentral)보다 먼저 본다. 실행기가 격리를 걸었다고 알린 대화(ctx.sandboxed)의 Bash 에만 듣는다
+ */
+export function centralBoxed(ctx: Pick<PolicyCtx, 'sandboxed'>, tool: string, input: Record<string, unknown>): Verdict | undefined {
+  const cmd = tool === 'Bash' && ctx.sandboxed?.() && typeof input.command === 'string' ? input.command : ''
+  if (!cmd) return undefined
+  if (RUNS_GH.test(cmd)) return boxed('중앙의 셸은 OS 격리 안이라 gh가 돌지 않습니다. 읽기는 gh_read 도구로, 바꾸는 일은 하위 대화가 합니다', 'gh does not run in the central shell (OS sandbox). Reading goes through the gh_read tool; changes are done by a sub-conversation',
+    `Not run: gh cannot run in your shell (it runs inside an OS sandbox that cannot read the gh login, and the user cannot allow it). Read pull requests, checks, workflow runs and their failed logs with mcp__workbench__${GH_TOOL}. A gh command that changes something (merge, comment, edit, create) is not yours: send it to the sub-conversation that owns the pull request. Do not retry gh in another form.`)
+  if (curlsLoopback(cmd)) return boxedDenied()
+  if (stateOnlyCommand(cmd) === 'no' && stateOnlyCommand(cmd, { fetch: true }) !== 'no') return boxed('중앙의 셸은 OS 격리 안이라 저장소에 쓰는 git fetch가 돌지 않습니다. 작업 폴더의 main 받기는 repos_pull 도구로 합니다', 'git fetch does not run in the central shell (OS sandbox: it cannot write a repository). Pull main of the work folder with the repos_pull tool',
+    `Not run: git fetch cannot write a repository from your shell (OS sandbox; the user cannot allow it). Run the other steps of the line without it. To bring the work folder's main up to date call mcp__workbench__${PULL_TOOL}; pull requests and CI on GitHub are read with mcp__workbench__${GH_TOOL}. Do not retry the fetch in another form.`)
+  return undefined
 }

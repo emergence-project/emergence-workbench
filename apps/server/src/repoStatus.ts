@@ -72,7 +72,7 @@ const OpenPrs = z.array(z.object({ number: z.number(), headRefName: z.string(), 
 const MergedPrs = z.array(z.object({ headRefName: z.string() }).passthrough())
 
 /** origin이 GitHub인가 (gh를 부를 저장소만) */
-const onGithub = async (dir: string) => /github\.com[:/]/.test((await quiet(dir, ['remote', 'get-url', 'origin'])) ?? '')
+export const onGithub = async (dir: string) => /github\.com[:/]/.test((await quiet(dir, ['remote', 'get-url', 'origin'])) ?? '')
 
 /** 열린 PR과 합쳐진 PR의 브랜치 (gh를 못 쓰면 noPrs) */
 async function prsOf(dir: string, gh: RepoGh): Promise<{ prs?: RepoPr[]; merged: Set<string>; noPrs?: RepoState['noPrs'] }> {

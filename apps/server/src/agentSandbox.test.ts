@@ -5,6 +5,8 @@ import { execFileSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { gitDirsOf, LOOPBACK_DENIED, ownComputer, sandboxFor, sandboxForRun, type SandboxInput } from './agentSandbox.js'
 import { setAppHosts } from './agentLoopback.js'
+import { ACP_AGENTS } from './agentKinds.js'
+import { sandboxReady } from './agentIsolation.js'
 import { judge, type PolicyCtx } from './agentPolicy.js'
 
 // 11/27 연구 대화의 OS 격리: 앱이 에이전트에 넘기는 설정 (실제 격리는 맥에서 시험했다, 설계 문서 4절)
@@ -13,7 +15,7 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
   beforeAll(() => { tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-sbx-'))) })
   afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
   const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, stdio: 'ignore' })
-  const base = (o: Partial<SandboxInput>): SandboxInput => ({ cwd: tmp, readable: [], app: false, central: false, readOnly: false, configDir: path.join(tmp, 'cfg'), home: '/h', env: {}, appHosts: [], addresses: [], ...o })
+  const base = (o: Partial<SandboxInput>): SandboxInput => ({ cwd: tmp, readable: [], app: false, central: false, readOnly: false, configDir: path.join(tmp, 'cfg'), home: '/h', env: {}, appHosts: [], addresses: [], ready: false, ...o })
 
   it('보통 저장소: git 의 훅 · 설정 · 자리 파일 · 함께 읽는 폴더는 쓰기를, 앱 설정 폴더 · 열쇠는 읽기를 막는다. 비밀 환경 변수는 명령에 주지 않는다', () => {
     const repo = path.join(tmp, 'repo'), lib = path.join(tmp, 'lib'), cfg = path.join(tmp, 'cfg')
@@ -26,6 +28,20 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
     expect(s.filesystem.denyWrite).not.toContain(repo)
     expect(s.filesystem.denyRead).toEqual(expect.arrayContaining([cfg, '/h/.ssh', '/h/.config/gh', '/h/.claude/.credentials.json']))
     expect(s.credentials?.envVars?.map((v) => (v as { name: string }).name)).toEqual(expect.arrayContaining(['RW_KEY', 'GITHUB_TOKEN', 'GH_TOKEN', 'AWS_SECRET_ACCESS_KEY']))
+  })
+
+  it('앱이 아는 다른 에이전트의 로그인 파일 · 변수도 막고(agentKinds.ts), 격리를 띄울 수 있다고 보면 못 띄울 때 명령이 실패하게 넘긴다 (12/2 검토)', () => {
+    const s = sandboxFor(base({}))!
+    for (const a of Object.values(ACP_AGENTS)) {
+      expect(s.filesystem.denyRead).toEqual(expect.arrayContaining(a.loginFiles.map((f) => `/h/${f}`)))
+      expect(s.credentials?.envVars?.map((v) => (v as { name: string }).name)).toEqual(expect.arrayContaining(a.loginEnv))
+    }
+    expect(s.filesystem.denyRead).toEqual(expect.arrayContaining(['/h/.gemini/oauth_creds.json', '/h/.codex/auth.json']))
+    expect(s.failIfUnavailable).toBe(false)
+    expect(sandboxFor(base({ ready: true }))!.failIfUnavailable).toBe(true)
+    // 정하지 않으면 이 컴퓨터의 sandboxReady 와 같다 (boxedBash 를 쓰는 조건과 한 값)
+    const { ready: _r, ...open } = base({})
+    expect(sandboxFor(open)!.failIfUnavailable).toBe(sandboxReady({}).ready)
   })
 
   it('worktree: 본체의 objects · refs · logs 와 제 git 폴더만 열고, 자리 파일 · .git 파일 · 다른 worktree 는 막는다', () => {
@@ -57,12 +73,42 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
     expect(s.filesystem.allowWrite).toEqual([])
   })
 
-  it('앱 고치기 · 중앙 대화와 RW_AGENT_SANDBOX=0 에는 넣지 않는다', async () => {
+  it('앱 고치기 대화와 RW_AGENT_SANDBOX=0 에는 넣지 않는다', async () => {
     expect(sandboxFor(base({ app: true }))).toBeUndefined()
-    expect(sandboxFor(base({ central: true }))).toBeUndefined()
     expect(sandboxFor(base({ env: { RW_AGENT_SANDBOX: '0' } }))).toBeUndefined()
+    expect(sandboxFor(base({ central: true, env: { RW_AGENT_SANDBOX: '0' } }))).toBeUndefined()
     expect(await sandboxForRun({ cwd: tmp, extraDirs: [], write: 'notes', appChat: 'c1' }, '/c')).toBeUndefined()
-    expect(await sandboxForRun({ cwd: tmp, extraDirs: [], write: 'read', central: true }, '/c')).toBeUndefined()
+  })
+
+  it('중앙 대화도 격리 안이다 (12/2): 읽기 전용 대화와 같은 설정이라 작업 폴더를 쓰지 못하고, 열쇠 · 앱 설정 · 이 컴퓨터로 가는 연결이 막힌다', async () => {
+    const repo = path.join(tmp, 'central-repo'), lib = path.join(tmp, 'central-lib'), cfg = path.join(tmp, 'cfg')
+    fs.mkdirSync(repo); fs.mkdirSync(lib); git(repo, 'init', '-q')
+    const c = sandboxFor(base({ cwd: repo, readable: [lib], central: true }))!
+    expect(c).toEqual(sandboxFor(base({ cwd: repo, readable: [lib], readOnly: true })))
+    expect(c).toMatchObject({ enabled: true, autoAllowBashIfSandboxed: false, allowUnsandboxedCommands: false })
+    expect(c.filesystem.allowWrite).toEqual([])
+    expect(c.filesystem.denyWrite).toEqual(expect.arrayContaining([repo, lib]))
+    expect(c.filesystem.denyRead).toEqual(expect.arrayContaining([cfg, '/h/.config/gh', '/h/.ssh']))
+    expect(c.network.deniedDomains).toEqual(LOOPBACK_DENIED)
+    // 실행기: 중앙은 쓰기 값(notes)과 상관없이 작업 폴더를 막는다
+    const run = await sandboxForRun({ cwd: repo, extraDirs: [lib], write: 'notes', central: true }, cfg)
+    expect(run?.filesystem.denyWrite).toEqual(expect.arrayContaining([repo, lib]))
+    expect(run?.filesystem.allowWrite).toEqual([])
+  })
+
+  it('읽기 전용 · 중앙 대화의 작업 폴더가 git worktree 면 제 git 폴더와 본체도 통째로 쓰지 못한다 (12/2 시험: 라이브러리가 열어 둔 두 곳에 써졌다)', () => {
+    const main = path.join(tmp, 'ro-main'), wt = path.join(tmp, 'ro-wt')
+    fs.mkdirSync(main); git(main, 'init', '-q'); git(main, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'a'); git(main, 'worktree', 'add', '-q', wt)
+    const { gitDir, commonDir } = gitDirsOf(wt)
+    for (const o of [{ central: true }, { readOnly: true }]) {
+      const s = sandboxFor(base({ cwd: wt, ...o }))!
+      expect(s.filesystem.allowWrite).toEqual([])
+      expect(s.filesystem.denyWrite).toEqual(expect.arrayContaining([wt, gitDir!, commonDir!]))
+    }
+    // 고치는 대화는 전과 같다: 커밋이 쓰는 곳은 열려 있다
+    const w = sandboxFor(base({ cwd: wt }))!
+    expect(w.filesystem.denyWrite).not.toContain(commonDir)
+    expect(w.filesystem.allowWrite).toContain(gitDir)
   })
 
   it('작업 폴더가 앱 설정 폴더 안이어도 설정 폴더를 통째로 열지 않는다: 그 폴더를 품은 칸만 빼고 나머지 칸(열쇠 · 계정 · 대화 기록)은 막는다', () => {

@@ -26,7 +26,8 @@ import { appRoom, APP_LIVE_CAP, APP_LIVE_MIN, FRESH_MS, memLine, readMemory, roo
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
-import { AUTO_SEND_MAX, CENTRAL_BRIEF } from './centralBrief.js'
+import { AUTO_SEND_MAX, centralBrief } from './centralBrief.js'
+import { sandboxReady } from './agentIsolation.js'
 export { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, type Critical } from './centralBrief.js'
 import { digestOf, kidSig, oneLine } from './agentCentralDigest.js'
 import { lastCrash } from './agentCrash.js'
@@ -148,7 +149,7 @@ export class CentralChats extends CentralBaseChats {
   private openCentral(m: ChatMessageBody, start: CentralMessageBody['start'], tail: string): Stored {
     const olds = this.orphans()
     const digest = `${digestOf(olds.flatMap((o) => this.kidsOf(o.id)), olds.reduce((n, o) => n + (o.held?.length ?? 0), 0))}${this.feedbackLine()}${this.reviewLine()}`
-    const made = this.create({ rid: CENTRAL_RID, ...m, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', ...(start?.model && { model: start.model }), ...(start?.effort && { effort: start.effort }), ...(start?.account && { account: start.account }) }, {}, `${CENTRAL_BRIEF}${memoBlock(this.memoText())}\n\n${digest}\n\n${tail}`)
+    const made = this.create({ rid: CENTRAL_RID, ...m, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', ...(start?.model && { model: start.model }), ...(start?.effort && { effort: start.effort }), ...(start?.account && { account: start.account }) }, {}, `${centralBrief(sandboxReady().ready)}${memoBlock(this.memoText())}\n\n${digest}\n\n${tail}`)
     this.memoSent.set(made.id, this.memoText())
     const c = this.must(made.id)
     this.adoptOrphans(c)
@@ -173,7 +174,7 @@ export class CentralChats extends CentralBaseChats {
     if (!old || old.id !== from) throw new WorkbenchError(409, t('중앙 대화가 그사이 바뀌었습니다. 창을 닫고 다시 여세요', 'Central changed meanwhile. Close and reopen the dialog'))
     if (LIVE.has(old.state) || this.centralBusy()) throw new WorkbenchError(409, t('중앙이 일하는 중이거나 답을 기다립니다. 멈추거나 차례가 끝난 뒤 새로 시작하세요', 'Central is working or waiting for an answer. Stop it or wait for the turn to end'))
     const made = this.create({ rid: CENTRAL_RID, text, title: t('중앙', 'Central'), scope: { kind: 'all' }, write: 'read', mode: 'edit', ...(old.modelBy === 'pick' && { model: old.model, effort: old.effort }), ...(old.accountBy === 'pick' && { account: old.account ?? DEFAULT_ACCOUNT }) },
-      {}, `${CENTRAL_BRIEF}${memoBlock(this.memoText())}\n\n${digestOf(this.kidsOf(old.id), old.held?.length)}${this.feedbackLine()}${this.reviewLine()}\n\n${promptOf(text)}`)
+      {}, `${centralBrief(sandboxReady().ready)}${memoBlock(this.memoText())}\n\n${digestOf(this.kidsOf(old.id), old.held?.length)}${this.feedbackLine()}${this.reviewLine()}\n\n${promptOf(text)}`)
     this.memoSent.set(made.id, this.memoText())
     const c = this.must(made.id)
     // 옮기다 실패하면 하위 대화 · 앱 고치기 자리를 옛 중앙으로 되돌리고 새 중앙은 물러난 것으로 보관한다(지우지 않음): 옛 중앙이 그대로 중앙이라 다시 해 볼 수 있다 (11/30 검토)
@@ -205,7 +206,7 @@ export class CentralChats extends CentralBaseChats {
       w.auto = false
       w.sends.clear()
       // 앱이 다시 켜져 세션이 없으면 안내도 다시. 메모는 세션을 새로 열 때와 메모가 바뀐 뒤에만 붙인다 (토큰 아끼기)
-      const memo = this.memoText(), brief = c.sessionId ? '' : CENTRAL_BRIEF
+      const memo = this.memoText(), brief = c.sessionId ? '' : centralBrief(sandboxReady().ready)
       const head = `${brief}${!brief && this.memoSent.get(id) === memo ? '' : memoBlock(memo, !!brief)}`
       this.memoSent.set(id, memo)
       const room = this.roomNote(c)
@@ -307,7 +308,7 @@ export class CentralChats extends CentralBaseChats {
     if (!c || this.closing || LIVE.has(c.state) || !loudWakes(this.w())) return false // closing: stopAll 뒤 늦게 멈춘 대화
     const woke = this.wakeText()
     if (!woke) return false
-    const brief = c.sessionId ? '' : `${CENTRAL_BRIEF}\n\n`
+    const brief = c.sessionId ? '' : `${centralBrief(sandboxReady().ready)}\n\n`
     super.send(c.id, { text: woke.ko }, `${brief}${this.digest(c)}\n\n${woke.en}`)
     for (let i = c.items.length - 1; i >= 0; i--) {
       const it = c.items[i]!
