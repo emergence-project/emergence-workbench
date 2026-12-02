@@ -365,6 +365,26 @@ describe('대화 API', () => {
     expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/title`, payload: { title: '   ' } })).statusCode).toBe(400)
   })
 
+  it('첫 줄 제목은 에이전트가 첫 답 끝에 한 번 짓고(chat_title), 사용자가 바꾼 제목 · 앱이 준 제목은 덮지 않는다 (12/2)', async () => {
+    const byAgent = (id: string, title: string) => app.inject({ method: 'POST', url: `/api/agent-chats/${id}/title`, headers: { 'x-rw-agent': 'claude-code' }, payload: { title } })
+    const c = await create({ text: '맥미니와 맥북의 피드백 숫자가 달라.\n둘째 줄' })
+    await settle(c.id)
+    expect((await get(c.id)).title).toBe('맥미니와 맥북의 피드백 숫자가 달라.')
+    expect(seen.at(-1)!.brief).toContain('chat_title')
+    expect((await byAgent(c.id, '「맥 간 피드백 수 불일치?」')).json().chat.title).toBe('맥 간 피드백 수 불일치')
+    expect((await byAgent(c.id, '다른 제목')).json().chat.title).toBe('맥 간 피드백 수 불일치') // 한 번만
+    // 사용자가 먼저 바꾸면 에이전트는 덮지 않는다
+    const d = await create({ text: '둘째 대화' })
+    await settle(d.id)
+    await app.inject({ method: 'POST', url: `/api/agent-chats/${d.id}/title`, payload: { title: '내 제목' } })
+    expect((await byAgent(d.id, '에이전트 제목')).json().chat.title).toBe('내 제목')
+    // 앱 · 중앙이 제목을 주고 연 대화는 짓지 않고 안내도 없다
+    const e = await create({ text: '할 일', title: '준 제목' })
+    await settle(e.id)
+    expect(seen.at(-1)!.brief).not.toContain('chat_title')
+    expect((await byAgent(e.id, '에이전트 제목')).json().chat.title).toBe('준 제목')
+  })
+
   it('셸 명령은 허락 카드를 띄우고 사용자가 답할 때까지 기다린다. 「늘」은 같은 명령을 다시 묻지 않는다', async () => {
     const c = await create({ text: 'bash please', mode: 'edit' }) // 시작 권한을 안 보내면 설정 값(자동)이라 고치기 자동 수락을 직접 고른다 (12/1)
     await settle(c.id, 'waiting')
