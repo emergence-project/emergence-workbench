@@ -9,6 +9,7 @@ code:
   - apps/web/src/OutputInfo.tsx
   - apps/web/src/OutputPreview.tsx
   - apps/web/src/outputActions.tsx
+  - apps/web/src/OutputPromote.tsx
   - apps/web/src/outputsView.ts
   - apps/web/src/styles/outputs.css
   - apps/web/src/api/outputs.ts
@@ -34,7 +35,9 @@ mcp: [list_outputs, add_output]
 
 - **보관과 삭제.** 상태를 바꾸고(확인함 · 보관 · 꺼내기) 지우는 것은 사용자만 합니다. 근거로 쓰이는 동안은 보관 · 삭제하지 않습니다. 삭제는 확인 창에서 무엇이 사라지고 무엇이 남는지 보고 누를 때만이고, 앱은 아무것도 저절로 지우지 않습니다. 보관한 지 30일이 넘고 쓰이지 않는 것은 「정리해도 될 것 n개」로 알리기만 합니다.
 
-- **아직 하지 않은 것.** 에이전트 대화 목록의 「작업물」 받은 편지함, 대화 안 작업물 카드, 라이브러리(그림 · 지식)로 올리기는 다음 업데이트입니다.
+- **라이브러리로 올리기.** 갈 곳은 둘뿐입니다: **그림**(그림 파일만, 라이브러리 그림에 사본과 이름 · 설명)과 **지식**(그 이름의 개념노트 초안을 만들어 엽니다). 카드 ⋯ 메뉴나 정보 칸의 단추로 열고, 작업물은 그대로 남습니다. 기다림이었으면 확인함으로 셉니다.
+
+- **아직 하지 않은 것.** 에이전트 대화 목록의 「작업물」 받은 편지함과 대화 안 작업물 카드는 다음 업데이트입니다. 라이브러리로 올린 사본은 「쓰임」으로 세지 않습니다.
 
 - 파일 형식은 `docs/repo-format.md` §17, 에이전트 도구는 `docs/agent-mcp.md`입니다.
 
@@ -53,6 +56,8 @@ mcp: [list_outputs, add_output]
 
 - **Archive and delete.** Only you change the state (checked, archive, unarchive) and delete. Outputs used as evidence are not archived or deleted. Deleting happens only when you press it in the confirmation dialog, which says what goes away and what stays; the app never deletes anything on its own. Outputs archived over 30 days ago and not used are only listed as "n could be cleaned up".
 
-- **Not yet.** The Outputs inbox in the agent conversation list, output cards inside conversations, and promoting to the library (figures, knowledge) come in the next update.
+- **Add to the library.** There are only two places: **Figure** (image files only: a copy with a name and description in the library figures) and **Knowledge** (creates and opens a concept note draft with that name). Open it from the card's ⋯ menu or the button in the info panel; the output stays where it is, and if it was waiting it counts as checked.
+
+- **Not yet.** The Outputs inbox in the agent conversation list and output cards inside conversations come in a later update. Copies added to the library are not counted as used.
 
 - File format: `docs/repo-format.md` §17. Agent tools: `docs/agent-mcp.md`.
