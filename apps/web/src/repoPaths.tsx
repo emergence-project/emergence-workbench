@@ -5,9 +5,10 @@ import { qk } from './queries'
 import { go } from './router'
 import { monthDay } from './format'
 import { t } from './i18n'
+import { LinkMark } from './linkMark'
 
 /**
- * 기록 글 속 저장소 경로(`docs/x.md`)를 링크로 (10/19 피드백 09:53, 시안 안 1).
+ * 기록 글 속 저장소 경로(`docs/x.md`)를 링크로 (10/19 피드백 09:53, 시안 안 1). 링크는 코드 글씨가 아니라 파일 기호 + 밑줄 글 (12/2 피드백 19:13).
  * `…`로 감싼 글 중 슬래시와 확장자가 있는 것만 경로로 본다. 서버가 찾아 본 뒤에야 링크가 된다:
  * 있으면 그대로, 옮겼으면 "옮김", 지웠으면 "지움"을 옆에 적고, 못 찾으면 글 그대로(툴팁 "저장소에 없는 파일").
  */
@@ -61,7 +62,7 @@ function RepoPathLink({ rid, path, from, label }: { rid: string; path: string; f
       e.stopPropagation()
       if (from) opened.set(`${rid}|${data.asked}`, from)
       go({ page: 'file', rid, path: data.asked })
-    }}>{label ?? <code className="memo-code">{path}</code>}</button>
+    }}><LinkMark kind="file" />{label ?? path}</button>
     {note && <span className="memo-path-note">{note}</span>}
   </>
 }

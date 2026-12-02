@@ -4,6 +4,7 @@ import { api } from './api'
 import { agentChatsApi } from './api/agentChats'
 import { appLinkIndex, appLinks, repoOfPr, type AppLinkIndex, type AppLinkPart } from './appLinks'
 import { feedbackSummary } from './feedbackFormat'
+import { LinkMark, type LinkMarkKind } from './linkMark'
 import { t } from './i18n'
 import { qk } from './queries'
 import { CodeText, looksLikeRepoPath } from './repoPaths'
@@ -35,7 +36,7 @@ function Link({ p, tips, children }: { p: Exclude<AppLinkPart, { kind: 'text' }>
   const [to, tip] = p.kind === 'agent'
     ? [href({ page: 'agent', id: p.id }), `${t('대화', 'Chat')} ${p.id}${tips.get(p.id) ? ` · ${tips.get(p.id)}` : ''}`]
     : [href({ page: 'feedback', key: p.key }), `${t('피드백', 'Feedback')} ${p.key}${tips.get(p.key) ? ` · ${tips.get(p.key)}` : ''}`]
-  return <a className="a" data-ui={p.kind === 'agent' ? '대화 링크' : '피드백 링크'} href={to} title={tip}>{children}</a>
+  return <a className="a memo-link app-link" data-ui={p.kind === 'agent' ? '대화 링크' : '피드백 링크'} href={to} title={tip}><LinkMark kind={p.kind} />{children}</a>
 }
 
 /** 대화 id는 그 대화의 지금 제목으로 보인다 (11/20 12:45 "대화 번호 말고 대화 제목으로"). 모르는(지운) 대화면 id 그대로 */
@@ -48,14 +49,16 @@ export function AppLinkText({ text }: { text: string }) {
   return <>{appLinks(text, ctx.ix).map((p, i) => (p.kind === 'text' ? p.text : <Link key={i} p={p} tips={ctx.tips}>{shownAs(p, ctx.tips) ?? p.text}</Link>))}</>
 }
 
-/** `코드` 글 전체가 대화 id · 피드백 키면 그 링크, 아니면 보통 코드 (저장소 경로 링크 포함) */
+/**
+ * `코드` 글 전체가 대화 id · 피드백 키면 그 링크, 아니면 보통 코드 (저장소 경로 링크 포함).
+ * 링크가 되면 코드 글씨(바탕 · 고정폭)를 벗고 기호 + 밑줄 글로 (12/2 피드백 19:13 "`…`이 코드와 헷갈려")
+ */
 export function AppLinkCode({ text }: { text: string }) {
   const ctx = useContext(AppLinkContext)
   const parts = ctx ? appLinks(text, ctx.ix) : []
   const only = parts.length === 1 ? parts[0]! : null
   if (!ctx || !only || only.kind === 'text') return <CodeText text={text} />
-  const title = shownAs(only, ctx.tips)
-  return <Link p={only} tips={ctx.tips}>{title ?? <code className="memo-code">{text}</code>}</Link>
+  return <Link p={only} tips={ctx.tips}>{shownAs(only, ctx.tips) ?? text}</Link>
 }
 
 /** 앱 안 링크 툴팁에 쓰는 화면 이름 (상단바 위치 표시의 이름과 같게. 그 표는 화면 목록을 불러 와 여기서 쓰지 않는다) */
@@ -74,6 +77,9 @@ export function appRouteTip(route: Route, name: string, project?: string): strin
   return `${where} · ${t('앱 안에서 열기', 'Opens in the app')}`
 }
 
+/** 앱 안 링크의 기호: 갈 화면이 피드백 · 에이전트 대화 · 파일이면 그 기호, 그 밖의 화면은 → */
+const routeMark = (route: Route): LinkMarkKind => (route.page === 'feedback' ? 'feedback' : route.page === 'agent' ? 'agent' : route.page === 'file' ? 'file' : 'screen')
+
 /**
  * 글 속 [이름](주소) 링크 (12/2 피드백 15:38 답 본문): #/… 는 새 창이 아니라 앱 안에서 그 화면으로(툴팁에 갈 곳),
  * 웹 주소는 새 창, 저장소 경로는 기록 화면처럼 파일을 여는 링크. 그 밖의 주소는 이름만
@@ -84,7 +90,7 @@ export function MdLink({ to, name, children }: { to: string; name: string; child
     const route = parseRoute(to)
     const rid = 'rid' in route ? route.rid : undefined
     const project = rid ? projects?.find((p) => p.id === rid)?.title : undefined
-    return <a className="a memo-link" data-ui="앱 안 링크" href={href(route)} data-tip={appRouteTip(route, name, project)}>{children}</a>
+    return <a className="a memo-link app-link" data-ui="앱 안 링크" href={href(route)} data-tip={appRouteTip(route, name, project)}><LinkMark kind={routeMark(route)} />{children}</a>
   }
   if (/^https?:\/\//.test(to)) return <a className="a memo-link" href={to} target="_blank" rel="noreferrer noopener" title={to}>{children}</a>
   return looksLikeRepoPath(to) ? <CodeText text={to.replace(/^\.\//, '')} label={children} /> : <>{children}</>
