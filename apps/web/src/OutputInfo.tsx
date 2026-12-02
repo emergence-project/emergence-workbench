@@ -21,7 +21,7 @@ function OutputDetail({ rid, o }: { rid: string; o: OutputRow }) {
   const versions = [...o.versions].reverse()
   return (
     <div className="out-info" data-ui="작업물 정보">
-      <div className="out-info-pv"><OutputPreview rid={rid} o={o} big /></div>
+      <div className="out-info-pv"><OutputPreview rid={rid} o={o} /></div>
       <div className="out-info-name">
         <span className="nm" title={o.name}>{o.name}</span>
         <button className={`icon-btn sm${used ? ' dim' : ''}`} data-ui="작업물 정보 삭제" disabled={used}
@@ -40,7 +40,7 @@ function OutputDetail({ rid, o }: { rid: string; o: OutputRow }) {
       <div className="out-vers" data-ui="작업물 판">
         {versions.map((v, i) => <div key={v.n} className={`v${i === 0 ? ' on' : ''}`} title={v.note}>
           <span className="n">{t(`판 ${v.n}`, `v${v.n}`)}</span>
-          <span className="who"><VersionWho v={v} /></span>
+          <span className="out-who"><VersionWho v={v} /></span>
           <span className="when">{whenLong(v.at)}</span>
           <span className="sp" />
           {i === 0 ? <span className="end muted">{t('지금', 'Current')}</span>
@@ -59,7 +59,7 @@ function OutputDetail({ rid, o }: { rid: string; o: OutputRow }) {
       })}</div> : <p className="out-hint">{t('노트 본문이나 흐름 시도의 files가 workbench/outputs/<폴더>/<파일>을 가리키면 쓰임이 됩니다', 'It becomes used when a note body or a flow attempt\'s files points to workbench/outputs/<folder>/<file>')}</p>}
       {used && <p className="out-hint">{t('근거로 쓰이는 동안은 보관 · 삭제할 수 없습니다', 'While used as evidence it cannot be archived or deleted')}</p>}
       <div className="out-btns">
-        <button className="btn" data-ui="작업물 폴더에서 보기" onClick={() => void a.reveal(o)}>{Icon.reveal}{t('폴더에서 보기', 'Show in folder')}</button>
+        <button className="btn" data-ui="작업물 폴더에서 보기" onClick={() => void a.reveal(o)}>{t('폴더에서 보기', 'Show in folder')}</button>
         {!o.missing && <button className="btn" data-ui="작업물 열기" onClick={() => void a.open(o)}>{t('열기', 'Open')}</button>}
       </div>
     </div>

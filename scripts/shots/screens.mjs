@@ -40,7 +40,8 @@ export const DEFAULT_SCREENS = [
   ['outputs', '#/r/{rid}/outputs', '작업물 카드'],
   ['outputs-info', '#/r/{rid}/outputs', '작업물 판', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(3)'],
   ['outputs-pick', '#/r/{rid}/outputs', '작업물 여럿 선택', ['작업물 선택', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(4)', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(3)']],
-  ['outputs-delete', '#/r/{rid}/outputs', '작업물 삭제 창', ['작업물 선택', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(4)', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(3)', '선택 삭제']],
+  // 삭제 확인 창: 앞 화면(outputs-pick)이 고른 두 개(하나는 쓰임)를 그대로 두고 「삭제」를 누른다 (같은 주소라 고른 것이 남는다)
+  ['outputs-delete', '#/r/{rid}/outputs', '작업물 삭제 창', '선택 삭제'],
   ['map', '#/r/{rid}/map', '지도'],
   ['log', '#/r/{rid}/log', '기록'],
   // 맡기기 창, 지시 목록, 날짜를 누른 달력(내 차례), 보고서

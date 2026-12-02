@@ -161,14 +161,15 @@ export function takeUserEdit(dir: string, raw: RawOutput): boolean {
 function previewOf(ext: string, file: string, bytes: number | null): { preview: OutputPreview; text?: string } {
   if (bytes === null) return { preview: 'none' }
   if (IMAGE.has(ext)) return bytes <= 20 * 1024 * 1024 ? { preview: 'image' } : { preview: 'none' }
-  if (ext === 'html' || ext === 'htm') return bytes <= 2 * 1024 * 1024 ? { preview: 'html' } : { preview: 'none' }
-  if (!TEXT.has(ext) && !TABLE.has(ext)) return { preview: 'none' }
+  const html = ext === 'html' || ext === 'htm'
+  if (!html && !TEXT.has(ext) && !TABLE.has(ext)) return { preview: 'none' }
   const buf = Buffer.alloc(Math.min(bytes, 4096))
   const fd = fs.openSync(file, 'r')
   try { fs.readSync(fd, buf, 0, buf.length, 0) } finally { fs.closeSync(fd) }
   // 잘린 마지막 글자(UTF-8 중간)는 버린다
   const text = buf.toString('utf8').replace(/�+$/, '').slice(0, 1500)
-  return { preview: TABLE.has(ext) ? 'table' : 'text', text }
+  // 웹 쪽(시안)은 화면이 틀을 띄우지 않고 앞부분의 글만 보인다: 스크립트 · 바깥 요청 없이
+  return { preview: html ? 'html' : TABLE.has(ext) ? 'table' : 'text', text }
 }
 
 const daysSince = (at: string | undefined, now: Date) => {

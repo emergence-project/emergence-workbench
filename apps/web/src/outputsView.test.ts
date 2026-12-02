@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { OutputRow } from './api'
 import { bytes, deletable, filterOutputs, NO_FILTER, sortOutputs, splitArchived, stateCounts, whenShort } from './outputsView'
-import { tableOf } from './OutputPreview'
+import { pageText, tableOf } from './OutputPreview'
 
 const row = (id: string, x: Partial<OutputRow> = {}): OutputRow => ({
   id, folder: `workbench/outputs/${id}/`, name: `${id}.md`, kind: 'report', ext: 'md', state: 'checked', stored: 'checked', size: 10, total: 10, outsideGit: false,
@@ -32,5 +32,8 @@ describe('작업물 화면 계산', () => {
   it('표 미리보기는 따옴표 안 쉼표를 나누지 않는다', () => {
     expect(tableOf('id,name\n1,"a, b"\n\n2,c', 'csv')).toEqual([['id', 'name'], ['1', 'a, b'], ['2', 'c']])
     expect(tableOf('x\ty', 'tsv')).toEqual([['x', 'y']])
+  })
+  it('웹 쪽 미리보기는 스크립트 · 스타일 · 태그를 뺀 글만', () => {
+    expect(pageText('<!doctype html><title>시안</title><style>p{}</style><script>alert(1)</script><header><h3>다시 칠하기</h3></header><p>꼭짓점을 &lt;고르면&gt;</p>')).toBe('# 시안\n# 다시 칠하기\n꼭짓점을 <고르면>')
   })
 })

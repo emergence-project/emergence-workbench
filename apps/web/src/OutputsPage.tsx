@@ -43,7 +43,7 @@ function OutputCard({ rid, o, on, picking, chosen, menu, onPick }: { rid: string
       bottom={<>
         <span>{KIND_LABEL[o.kind]()}</span>
         <span>{bytes(o.size)}</span>
-        {last && <span className="kcard-fill">{<VersionWho v={last} />}</span>}
+        {last && <span className="kcard-fill"><VersionWho v={last} compact /></span>}
         <span className="kcard-when">{whenShort(o.updated)}</span>
       </>} />
   )
