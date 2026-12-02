@@ -53,19 +53,20 @@ const KNOWN = new Set(['format', 'name', 'description', 'kind', 'chat', 'state',
 
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : typeof v === 'number' ? String(v) : undefined)
 
+const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
+
 export function parseOutput(text: string): RawOutput | null {
-  let doc: unknown
-  try { doc = YAML.parse(text) } catch { return null }
-  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return null
-  const o = doc as Record<string, unknown>
+  let o: unknown
+  try { o = YAML.parse(text) } catch { return null }
+  if (!isRecord(o)) return null
   const name = str(o.name)
   if (!name) return null
   const state = (['waiting', 'checked', 'archived'] as const).find((s) => s === o.state) ?? 'waiting'
   const kind = OUTPUT_KINDS.find((k) => k === o.kind)
   const versions: RawVersion[] = []
   if (Array.isArray(o.versions)) for (const v of o.versions) {
-    if (!v || typeof v !== 'object') continue
-    const r = v as Record<string, unknown>
+    if (!isRecord(v)) continue
+    const r = v
     const n = Number(r.n), size = Number(r.size)
     if (!Number.isInteger(n) || n < 1) continue
     versions.push({ n, at: str(r.at) ?? '', by: str(r.by) ?? ME, size: Number.isFinite(size) ? size : 0,
@@ -216,7 +217,7 @@ export function listOutputs(wb: Workbench, now = new Date()): OutputList {
       const l = load(dir)
       if (takeUserEdit(dir, l.raw)) l.text = save(dir, l.raw)
       loaded.push({ id, dir, ...l })
-    } catch (e) { diagnostics.push({ id, error: (e as Error).message }) }
+    } catch (e) { diagnostics.push({ id, error: e instanceof Error ? e.message : String(e) }) }
   }
   const uses = outputUses(wb, new Set(loaded.map((l) => l.id)))
   const outputs = loaded.map((l) => rowOf(wb, l.id, l.dir, l.raw, l.text, uses.get(l.id) ?? [])).sort((a, b) => b.updated.localeCompare(a.updated) || a.id.localeCompare(b.id))
@@ -297,7 +298,7 @@ function newId(wb: Workbench, name: string): string {
 /** 옮기기: 같은 디스크면 이름 바꾸기, 아니면 복사 뒤 원본 지우기 */
 function moveFile(src: string, dest: string) {
   try { fs.renameSync(src, dest) } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e
+    if (!(isRecord(e) && e.code === 'EXDEV')) throw e
     fs.copyFileSync(src, dest)
     fs.unlinkSync(src)
   }

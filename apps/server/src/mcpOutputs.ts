@@ -2,7 +2,7 @@
 // 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다. 형식은 docs/repo-format.md §17
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { OUTPUT_KINDS } from '@rw/core/contract/outputs'
+import { OUTPUT_KINDS, OutputOne } from '@rw/core/contract/outputs'
 import { pick, type Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -26,8 +26,8 @@ export function registerOutputTools(server: McpServer, o: {
     description: 'Outputs of a project (workbench/outputs/<date>-<name>/: files made here other than notes and manuscripts, i.e. results, data, figures, reports, mockups): id, file name, kind, state (waiting = the user has not looked yet, checked, used = a note or a flow attempt points to it, archived), versions, and where it is used. Point to one as evidence by its path workbench/outputs/<id>/<file>.',
     inputSchema: { project },
     annotations: ro,
-  }, async ({ project: rid }) => call(`/api/researches/${enc(rid)}/outputs`, (b: { outputs: Record<string, unknown>[] }) => ({
-    outputs: b.outputs.map((x) => ({ ...pick(x, ['id', 'folder', 'name', 'kind', 'state', 'description', 'size', 'outsideGit', 'updated']), versions: (x.versions as unknown[]).length, uses: (x.uses as { label: string }[]).map((u) => u.label) })),
+  }, async ({ project: rid }) => call(`/api/researches/${enc(rid)}/outputs`, (b: { outputs: (Record<string, unknown> & { versions: unknown[]; uses: { label: string }[] })[] }) => ({
+    outputs: b.outputs.map((x) => ({ ...pick(x, ['id', 'folder', 'name', 'kind', 'state', 'description', 'size', 'outsideGit', 'updated']), versions: x.versions.length, uses: x.uses.map((u) => u.label) })),
   })))
 
   server.registerTool('add_output', {
@@ -45,7 +45,9 @@ export function registerOutputTools(server: McpServer, o: {
   }, async ({ project: rid, ...body }) => {
     const r = await write(`/api/researches/${enc(rid)}/outputs`, { ...body, ...(o.chat && { chat: o.chat }) })
     if (!r.ok) return r.error
-    const out = (r.body as { output: { id: string; folder: string; name: string; versions: unknown[]; outsideGit: boolean } }).output
+    const parsed = OutputOne.safeParse(r.body)
+    if (!parsed.success) return text('Handed over, but the reply had an unexpected shape. Check list_outputs.')
+    const out = parsed.data.output
     const v = out.versions.length
     return text(`Handed over as ${out.folder}${out.name}${v > 1 ? ` (version ${v})` : ''}.${out.outsideGit ? ' Over 10 MB: kept out of git, on this computer only.' : ''} The user sees it in Outputs as waiting. Point to it as evidence with workbench/outputs/${out.id}/${out.name}.`)
   })

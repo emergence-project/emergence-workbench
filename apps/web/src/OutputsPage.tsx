@@ -64,7 +64,7 @@ export function OutputsPage({ rid }: { rid: string }) {
   const n = stateCounts(all ?? [])
   // 다른 프로젝트로 가거나 이 화면을 떠나면 고름을 푼다
   useEffect(() => () => { pickOutput(rid, null); askDelete(null) }, [rid])
-  if (q.error) return <div className="outputs-page"><p className="empty">{t('작업물을 읽지 못했습니다.', 'Could not read the outputs.')} {(q.error as Error).message}</p></div>
+  if (q.error) return <div className="outputs-page"><p className="empty">{t('작업물을 읽지 못했습니다.', 'Could not read the outputs.')} {q.error.message}</p></div>
   if (!all) return <div className="outputs-page"><p className="empty">{t('불러오는 중…', 'Loading…')}</p></div>
   const outside = all.filter((o) => o.outsideGit).length
   const tidy = q.data?.tidy
