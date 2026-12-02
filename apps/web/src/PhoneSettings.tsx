@@ -58,13 +58,14 @@ export function PhoneSettings() {
       {st.on && st.url && <div className="set-row phone-open" data-ui="폰 주소">
         <div>
           <div className="phone-url"><code>{st.url}</code>
-            <button className="btn sm" data-ui="주소 복사" onClick={() => void navigator.clipboard?.writeText(st.url!).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }, () => undefined)}>{copied ? t('복사했습니다', 'Copied') : t('복사', 'Copy')}</button>
+            <button className="btn sm" data-ui="주소 복사" onClick={() => void navigator.clipboard?.writeText(st.openUrl ?? st.url!).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }, () => undefined)}>{copied ? t('복사했습니다', 'Copied') : t('복사', 'Copy')}</button>
           </div>
           <div className="set-desc">
             {t('폰도 같은 Tailscale 계정으로 로그인한 뒤 QR을 찍으세요.', 'Sign in to Tailscale on the phone too, then scan the QR code.')}
+            {st.openUrl && t(' QR과 복사한 주소는 10분 안에 한 번만 열립니다. 폰이 한 번 열면 그 뒤로는 위 주소로 열립니다.', ' The QR code and the copied address open once, within 10 minutes. After that the phone opens the address above.')}
           </div>
         </div>
-        <Qr text={st.url} />
+        <Qr text={st.openUrl ?? st.url} />
       </div>}
     </div>
   )

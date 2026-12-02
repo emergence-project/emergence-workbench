@@ -24,10 +24,10 @@ Everything stays a plain file in your own git repositories (Markdown, LaTeX, YAM
 git clone https://github.com/emergence-project/emergence-workbench.git
 cd emergence-workbench
 pnpm install
-pnpm start          # builds the screen, then serves the app at http://127.0.0.1:5174
+pnpm start          # builds the screen, serves the app at http://127.0.0.1:5174 and opens it in your browser
 ```
 
-Open <http://127.0.0.1:5174> in your browser. `Ctrl-C` in the terminal stops the app. If port 5174 is taken, `RW_PORT=5180 pnpm start` uses another one.
+The app opens in your default browser (on other systems, open the one-time link it prints). After that <http://127.0.0.1:5174> opens in that browser as usual; the app server takes only browsers that got its key this way, so another user account on the same computer cannot use it. In another browser, run `pnpm open` (macOS). `Ctrl-C` in the terminal stops the app. If port 5174 is taken, `RW_PORT=5180 pnpm start` uses another one.
 
 **Keep it running (optional).** `zsh scripts/install.sh` turns the same folder into an everyday app: a background service that starts when you log in, an app icon (Applications, Spotlight, Dock), and the app's MCP entry registered with Claude Code and Codex. It can run again any time and skips what is done. Details, updating and removing: [docs/mac-setup.md](docs/mac-setup.md).
 
@@ -124,10 +124,10 @@ Emergence Workbench(연구 작업대)는 내 맥에서 도는 앱입니다. 연�
 git clone https://github.com/emergence-project/emergence-workbench.git
 cd emergence-workbench
 pnpm install
-pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을 켭니다
+pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을 켜 브라우저로 엽니다
 ```
 
-브라우저에서 <http://127.0.0.1:5174> 를 엽니다. 터미널에서 `Ctrl-C`로 끕니다. 5174 포트를 이미 쓰고 있으면 `RW_PORT=5180 pnpm start`처럼 다른 포트로 켭니다.
+기본 브라우저에 앱이 열립니다(맥이 아니면 터미널에 찍힌 한 번 쓰는 주소를 엽니다). 그 뒤로는 그 브라우저에서 <http://127.0.0.1:5174> 가 그대로 열립니다. 앱 서버는 이렇게 열쇠를 받은 브라우저만 받으므로, 같은 컴퓨터의 다른 사용자 계정은 앱을 쓰지 못합니다. 다른 브라우저에서는 `pnpm open`(맥)으로 엽니다. 터미널에서 `Ctrl-C`로 끕니다. 5174 포트를 이미 쓰고 있으면 `RW_PORT=5180 pnpm start`처럼 다른 포트로 켭니다.
 
 **늘 켜 두기(선택):** `zsh scripts/install.sh`를 한 번 실행하면 같은 폴더가 늘 쓰는 앱이 됩니다. 로그인하면 켜지는 백그라운드 서비스, 앱 아이콘(응용 프로그램 · Spotlight · Dock), Claude Code · Codex에 앱의 MCP 입구 등록까지 합니다. 다시 실행해도 되고 된 것은 건너뜁니다. 자세한 것과 업데이트 · 지우기는 [docs/mac-setup.ko.md](docs/mac-setup.ko.md).
 

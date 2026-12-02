@@ -8,7 +8,7 @@ Agents such as Claude Code and Codex read Emergence Workbench projects, notes, r
 
 - The app server must be running on the Mac (the installed service, default `http://127.0.0.1:5174`). If it is off, every tool answers "Cannot reach the Emergence Workbench app server" and does nothing.
 - To use a server at another address, set `RW_URL`. For sample mode (`pnpm dev`): `RW_URL=http://127.0.0.1:8130`.
-- The installed app (downloaded installer) picks a new port and a one-time key every time it opens, and its server refuses requests without the key. The MCP entry finds both in `server.json` in the app's settings folder, so agents registered outside the app need no change. Agents the app starts itself get them as `RW_PORT` and `RW_KEY`.
+- The app server refuses requests without its key (12/2 also the app run from the repository: `pnpm start` and the Mac service keep one key per install in `app-key`). The installed app (downloaded installer) picks a new port and a one-time key every time it opens. Each server writes its address and key to `server.json` in the app's settings folder (readable only by you); the MCP entry reads it, so agents registered outside the app need no change. With `RW_URL` or `RW_PORT` the entry adds that key only when `server.json` names the same server. Agents the app starts itself reach the app through its MCP tools. To call the API yourself, send the key as the `x-rw-key` header.
 
 ## Register it
 

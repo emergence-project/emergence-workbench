@@ -88,7 +88,7 @@ import { registerMultiDevice } from './routes/multiDevice.js'
 import { Google } from './google.js'
 import { CalendarFeeds } from './calendarFeeds.js'
 import type { RepoIO } from './githubRepos.js'
-import { registerKeyGate } from './appKey.js'
+import { onceDirOf, registerKeyGate } from './appKey.js'
 import { machineName } from './backup.js'
 import { deviceKeyOk } from './deviceServer.js'
 import { EventSockets, fromOtherServer } from './eventSockets.js'
@@ -176,8 +176,10 @@ export interface AppOptions {
   deviceUpdateNow?: () => Promise<void>
   /** 이 서버가 받는 포트 (시작할 때 폰에서 보기 상태를 읽는 데 쓴다) */
   port?: number
-  /** 설치 파일로 깐 앱의 서버 열쇠 (appKey.ts). 있으면 열쇠를 가진 요청만 받는다 */
+  /** 서버 열쇠 (appKey.ts). 있으면 열쇠를 가진 요청만 받는다: 설치판은 창이 켤 때마다 넘기고, 저장소에서 돌리는 앱은 설치마다 하나(keyLasting) */
   key?: string
+  /** 저장소에서 돌리는 앱(pnpm start · 맥 서비스)의 열쇠: 쿠키를 오래 두고 앱 아이콘의 한 번 쓰는 표를 받는다 (appKey.ts) */
+  keyLasting?: boolean
   /** 앱 안의 GitHub 로그인 (기본: 이 OS의 보안 저장소와 진짜 GitHub. 예제 모드는 가짜 GitHub, 테스트에서 바꿈) */
   account?: GithubAccount
 }
@@ -214,21 +216,22 @@ export const READ_ONLY_REQUESTS = new Set([
   'POST /api/researches/github',
 ])
 
-export function buildApp(opts: AppOptions): FastifyInstance & { registry: Registry } {
+export function buildApp(opts: AppOptions): FastifyInstance & { registry: Registry; openOnce?: () => string } {
   const registry = new Registry(opts.configDir)
   // 설정 › 기능: 이 컴퓨터의 플러그인 설치 상태를 현황 · 검사 · 개요가 읽게 한다
   setPluginStates(registry.plugins, opts.plugins ?? SERVER_PLUGINS)
   setUserLatexFilesDir(opts.configDir)
-  const app = Fastify({ logger: false, bodyLimit: 5 * 1024 * 1024 }) as unknown as FastifyInstance & { registry: Registry }
+  const app = Fastify({ logger: false, bodyLimit: 5 * 1024 * 1024 }) as unknown as FastifyInstance & { registry: Registry; openOnce?: () => string }
   app.decorate('registry', registry)
 
   // Messages follow the screen language (x-rw-lang), else the language saved in Settings (i18n.ts)
   setDefaultLang(() => registry.ui?.language)
   setCoreLang(currentLang)
   app.addHook('onRequest', (req, _reply, done) => withLang(asLang(req.headers['x-rw-lang']), done))
-  // 설치 파일로 깐 앱: 창이 넘긴 열쇠가 없는 요청은 받지 않는다 (appKey.ts). 창은 /__open으로 한 번 들어와 쿠키를 받는다
+  // 열쇠가 있는 서버(설치판 · 저장소에서 돌리는 앱)는 열쇠가 없는 요청을 받지 않는다 (appKey.ts). 창 · 브라우저는 /__open으로 한 번 들어와 쿠키를 받는다
   setAppPort(opts.port)
-  if (opts.key) registerKeyGate(app, opts.key, opts.port ?? 0, (h) => deviceKeyOk(h, [opts.backup?.dir, opts.personalDir], machineName()))
+  const openOnce = opts.key ? registerKeyGate(app, opts.key, opts.port ?? 0, (h) => deviceKeyOk(h, [opts.backup?.dir, opts.personalDir], machineName()), opts.keyLasting ? { lasting: true, onceDir: onceDirOf(opts.configDir) } : {}) : undefined
+  if (openOnce) app.decorate('openOnce', openOnce)
   // 다른 컴퓨터가 보낸 고치는 요청: 계약 번호가 다르면 읽기만 (sharedContract.ts, 11/29 결정 14)
   registerContractGuard(app)
 
@@ -469,7 +472,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   const runBackup = registerBackup(app, ctx)
   registerAccount(app, ctx, runBackup)
   const seePhone = (st: { on: boolean; host: string | null; login: string | null }) => { setAppHosts(st.host ? [st.host] : []); phoneSeen = st.on ? { host: st.host, login: st.login } : { host: null, login: null } }
-  registerPhone(app, phone, seePhone)
+  registerPhone(app, phone, seePhone, openOnce)
   registerMultiDevice(app, ctx, () => phoneSeen.host !== null)
   // serve 설정은 tailscaled가 기억하므로, 시작할 때 한 번 읽어 폰에서 오는 요청을 받을 준비를 한다
   if (opts.port) void phone.status(opts.port).then(seePhone).catch(() => {})

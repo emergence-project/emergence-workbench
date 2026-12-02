@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -24,7 +24,7 @@ import { markFirstRun } from './registryConfig.js'
 import { prepareStarter } from './starter.js'
 import { gitUsable, setAppIdentity, setFallbackIdentity } from './git.js'
 import { serveStatic } from './static.js'
-import { writeServerInfo } from './appKey.js'
+import { localAppKey, OPEN_PATH, writeServerInfo } from './appKey.js'
 import { BUSY_RESTART_GAP_MS } from './restartHold.js'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -283,8 +283,12 @@ if (bundled && process.env.RW_SANDBOX !== '1') {
     if (lib) console.log(`처음 켬: 라이브러리와 PDF 폴더를 만들었습니다 (${path.dirname(lib)})`)
   } catch (e) { console.warn(`처음 켤 때 라이브러리를 만들지 못했습니다: ${(e as Error).message}`) }
 }
-// 설치 파일로 깐 앱: 창이 켤 때마다 만든 열쇠(appKey.ts). 예제 모드는 쓰지 않는다
-const serverKey = process.env.RW_SANDBOX !== '1' && process.env.RW_KEY ? process.env.RW_KEY : undefined
+// 서버 열쇠 (appKey.ts). 예제 모드는 쓰지 않는다.
+// - 설치 파일로 깐 앱: 창이 켤 때마다 만든 열쇠(RW_KEY)
+// - 저장소에서 돌리는 앱(pnpm start · 맥 서비스): 설치마다 하나, 설정 폴더의 app-key (12/2 보안 검토: 같은 맥의 다른 사용자 계정이 5174로 들어오지 못하게)
+const windowKey = process.env.RW_SANDBOX !== '1' && process.env.RW_KEY ? process.env.RW_KEY : undefined
+const lastingKey = process.env.RW_SANDBOX !== '1' && !windowKey ? localAppKey(configDir) : undefined
+const serverKey = windowKey ?? lastingKey?.key
 // 열쇠는 이 서버만 쥔다 (11/27 보안 검토): 이 서버가 띄우는 git · 에이전트 · 터미널이 물려받지 않게 환경에서 뺀다. 앱 안 에이전트의 MCP는 열쇠를 따로 받고,
 // 바깥 MCP 입구(pnpm mcp)는 포트도 없으면 server.json(이 사용자만 읽음)에서 포트와 열쇠를 함께 찾는다 (appKey.ts serverTarget)
 if (process.env.RW_KEY) { delete process.env.RW_KEY; delete process.env.RW_PORT }
@@ -293,7 +297,7 @@ if (process.env.RW_KEY) { delete process.env.RW_KEY; delete process.env.RW_PORT 
 for (const name of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN']) {
   if (process.env[name] !== undefined) { delete process.env[name]; console.log(`환경의 ${name}는 쓰지 않습니다: 에이전트 계정은 설정 › 에이전트 › 계정에서 고릅니다`) }
 }
-const app = buildApp({ configDir, google, ...(calendars && { calendars }), ...(process.env.RW_SANDBOX === '1' && { agentRunner: sampleAgentRunner, agentApp: sampleAppWork(path.join(configDir, 'agent-worktrees'), path.join(feedbackDir, 'pictures')) }), watch: true, sandbox: process.env.RW_SANDBOX === '1', ...(process.env.RW_SANDBOX === '1' && running && { aboutRepo: { root: repoRoot, running } }), feedbackDir, feedbackPublish: process.env.RW_SANDBOX !== '1' && (!!personal || !!process.env.RW_FEEDBACK_DIR), feedbackAutoPublishMs: 30_000, feedbackRelay: process.env.RW_SANDBOX === '1' || personal || process.env.RW_FEEDBACK_DIR ? undefined : (process.env.RW_FEEDBACK_RELAY ?? FEEDBACK_RELAY_URL) || undefined, feedbackSync: personal && !process.env.RW_FEEDBACK_DIR ? () => pullPersonal(personalDir) : undefined, personalDir: personal ? personalDir : undefined, appRepo, appAutoUpdate: { everyMs: 10 * 60_000, idleMs: 5 * 60_000, busyGapMs: BUSY_RESTART_GAP_MS }, researchAutoPullMs: process.env.RW_SANDBOX === '1' ? undefined : 10 * 60_000, peoplePapersMs: process.env.RW_SANDBOX === '1' ? undefined : 6 * 60 * 60_000, recordsAutoPublishMs: process.env.RW_SANDBOX === '1' ? undefined : 30_000, appVersion: (running ?? bundled?.commit)?.slice(0, 7), ...(bundled && { bundled: { commit: bundled.commit ?? '', builtAt: bundled.builtAt ?? '', ...(bundled.version && { version: bundled.version }) } }), backup, port, ...(serverKey && { key: serverKey }) })
+const app = buildApp({ configDir, google, ...(calendars && { calendars }), ...(process.env.RW_SANDBOX === '1' && { agentRunner: sampleAgentRunner, agentApp: sampleAppWork(path.join(configDir, 'agent-worktrees'), path.join(feedbackDir, 'pictures')) }), watch: true, sandbox: process.env.RW_SANDBOX === '1', ...(process.env.RW_SANDBOX === '1' && running && { aboutRepo: { root: repoRoot, running } }), feedbackDir, feedbackPublish: process.env.RW_SANDBOX !== '1' && (!!personal || !!process.env.RW_FEEDBACK_DIR), feedbackAutoPublishMs: 30_000, feedbackRelay: process.env.RW_SANDBOX === '1' || personal || process.env.RW_FEEDBACK_DIR ? undefined : (process.env.RW_FEEDBACK_RELAY ?? FEEDBACK_RELAY_URL) || undefined, feedbackSync: personal && !process.env.RW_FEEDBACK_DIR ? () => pullPersonal(personalDir) : undefined, personalDir: personal ? personalDir : undefined, appRepo, appAutoUpdate: { everyMs: 10 * 60_000, idleMs: 5 * 60_000, busyGapMs: BUSY_RESTART_GAP_MS }, researchAutoPullMs: process.env.RW_SANDBOX === '1' ? undefined : 10 * 60_000, peoplePapersMs: process.env.RW_SANDBOX === '1' ? undefined : 6 * 60 * 60_000, recordsAutoPublishMs: process.env.RW_SANDBOX === '1' ? undefined : 30_000, appVersion: (running ?? bundled?.commit)?.slice(0, 7), ...(bundled && { bundled: { commit: bundled.commit ?? '', builtAt: bundled.builtAt ?? '', ...(bundled.version && { version: bundled.version }) } }), backup, port, ...(serverKey && { key: serverKey }), ...(lastingKey && { keyLasting: true }) })
 // 예제 달력은 앱을 만든 뒤에 넣는다: 달력 이름(X-WR-CALNAME)이 설정의 화면 언어를 따르게
 if (calendars && !builtInGoogle && !calendars.count) await calendars.add(SAMPLE_FEED_URL)
 
@@ -315,3 +319,10 @@ if (serverKey) {
   try { writeServerInfo(configDir, { url: `http://127.0.0.1:${port}`, key: serverKey, pid: process.pid }) } catch (e) { console.warn(`server.json을 쓰지 못했습니다: ${(e as Error).message}`) }
 }
 console.log(`research-workspace server: http://127.0.0.1:${port}  config=${configDir}`)
+// 저장소에서 돌리는 앱: 터미널에서 켰거나(pnpm start) 열쇠를 처음 만들었으면(새 설치 · 이 업데이트 뒤 처음) 한 번 쓰는 표로 브라우저를 연다.
+// 브라우저는 쿠키를 오래 두므로 그 뒤로는 http://127.0.0.1:5174 그대로 열린다. 맥이 아니면 주소만 알린다
+if (lastingKey && app.openOnce && (lastingKey.created || process.stdout.isTTY)) {
+  const link = `http://127.0.0.1:${port}${OPEN_PATH}?t=${app.openOnce()}`
+  console.log(`이 브라우저 주소로 여세요(10분 안에 한 번) · Open this link (once, within 10 minutes): ${link}`)
+  if (process.platform === 'darwin') execFile('open', [link], () => {})
+}

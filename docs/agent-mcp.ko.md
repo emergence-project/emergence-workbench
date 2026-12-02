@@ -8,6 +8,7 @@ Claude Code · Codex 같은 에이전트가 Emergence Workbench의 프로젝트 
 
 - 맥에서 Emergence Workbench 앱(설치한 서비스, 기본 `http://127.0.0.1:5174`)이 켜져 있어야 한다. 꺼져 있으면 도구가 "Cannot reach the Emergence Workbench app server"라고 답하고 아무것도 하지 않는다.
 - 다른 주소의 서버를 쓰려면 환경 변수 `RW_URL`을 준다. 예제 모드(`pnpm dev`)는 `RW_URL=http://127.0.0.1:8130`.
+- 앱 서버는 열쇠가 없는 요청을 받지 않는다(12/2부터 저장소에서 돌리는 앱도: `pnpm start` · 맥 서비스는 설치마다 하나를 `app-key`에 둔다. 설치판은 창을 열 때마다 새 포트와 열쇠). 서버는 주소와 열쇠를 설정 폴더의 `server.json`(나만 읽음)에 적고 MCP 입구가 그것을 읽으므로, 앱 밖에서 등록한 에이전트는 바꿀 것이 없다. `RW_URL` · `RW_PORT`를 주면 `server.json`이 같은 서버일 때만 그 열쇠를 붙인다. 앱이 띄운 에이전트는 앱 MCP 도구로 앱을 부른다. API를 직접 부르려면 열쇠를 머리 `x-rw-key`로 보낸다.
 
 ## 등록
 

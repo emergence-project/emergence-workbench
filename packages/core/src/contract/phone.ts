@@ -17,6 +17,8 @@ export const PhoneStatus = z.object({
   login: z.string().nullable(),
   /** 폰에서 열 주소 (켜져 있을 때) */
   url: z.string().nullable(),
+  /** 폰이 처음 열 주소: 열쇠가 있는 서버면 한 번 쓰는 표(10분)를 붙인 주소. QR과 복사가 이것을 담는다 (appKey.ts) */
+  openUrl: z.string().optional(),
   /** 켜지 못했을 때: tailnet에서 HTTPS를 허락할 주소 */
   enableUrl: z.string().nullable().optional(),
   error: z.string().optional(),

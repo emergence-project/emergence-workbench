@@ -29,6 +29,7 @@
     "wording:check": "node scripts/ci/check-wording.mjs",
     "type-check": "pnpm -r run type-check && pnpm --filter @rw/server exec tsc -p ../../scripts/tsconfig.json",
     "start": "pnpm build && zsh scripts/serve.sh",
+    "open": "zsh scripts/open-app.sh",
     "build": "pnpm --filter @rw/web build",
     "mac:install": "zsh scripts/install.sh",
     "desktop:build": "zsh scripts/make-desktop.sh",

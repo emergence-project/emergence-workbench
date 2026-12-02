@@ -1,6 +1,7 @@
 // Emergence Workbench 창 (Tauri, 10/30 결정 "데스크톱 앱은 Tauri").
 // 서버는 둘 중 하나다.
 // - 저장소에서 설치한 맥(scripts/install.sh): 로그인 때 켜지는 서비스(scripts/service.sh). 창을 닫아도 에이전트 · 동기화는 계속 돈다.
+//   서비스도 열쇠를 쓴다(12/2): 설치마다 하나, 설정 폴더의 app-key. 창은 그것을 읽어 /__open으로 건넨다(service_key).
 // - 내려받은 앱(make-desktop.sh --standalone): 앱 안에 묶은 Node와 서버(scripts/bundle-app.mjs)를 창이 켜고, 앱을 끝내면 함께 끈다.
 //   켤 때마다 빈 포트와 열쇠를 새로 만들어 서버에 넘기고(RW_PORT · RW_KEY), 서버는 열쇠 없는 요청을 받지 않는다(apps/server/src/appKey.ts).
 //   그래서 같은 컴퓨터의 다른 사용자 계정이 켜 둔 앱이나 이 포트를 먼저 잡은 프로그램을 내 창이 열지 않는다(11/8 점검).
@@ -332,6 +333,22 @@ fn service_installed() -> bool {
     false
 }
 
+/// 저장소에서 돌리는 맥 서비스의 열쇠 (서버가 설정 폴더의 app-key에 한 번 만들어 둔다, apps/server/src/appKey.ts localAppKey).
+/// 없으면(열쇠 전의 옛 서버) 열쇠 없이 연다
+fn service_key() -> Option<String> {
+    let dir = match std::env::var_os("RW_CONFIG_DIR") {
+        Some(d) => PathBuf::from(d),
+        None => Path::new(&std::env::var_os("HOME")?).join(".config/research-workspace"),
+    };
+    key_in(&std::fs::read_to_string(dir.join("app-key")).ok()?)
+}
+
+/// app-key 파일의 글에서 열쇠 (16진 48자 이상만)
+fn key_in(text: &str) -> Option<String> {
+    let k = text.trim();
+    (k.len() >= 48 && k.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())).then(|| k.to_string())
+}
+
 /// 맥 서비스가 답하는지 (서비스가 없는 개발용 창이 저장소에서 켠 서버를 쓸 때)
 fn server_answers() -> bool {
     let addr = SocketAddr::from(([127, 0, 0, 1], SERVICE_PORT));
@@ -480,7 +497,7 @@ fn main() {
             }
         })
         .setup(|app| {
-            // 맥 서비스가 있으면 그것(5174, 열쇠 없음). 아니면 앱에 묶은 서버를 새 포트 · 새 열쇠로 켠다.
+            // 맥 서비스가 있으면 그것(5174, 설정 폴더의 열쇠 app-key). 아니면 앱에 묶은 서버를 새 포트 · 새 열쇠로 켠다.
             // 예전에는 5174에 무엇이든 답하면 그것을 썼다: 공용 PC에서 다른 사용자 계정이 켜 둔 앱이 내 창에 열렸다(11/8 점검)
             let fresh = if service_installed() {
                 wake_server();
@@ -495,7 +512,7 @@ fn main() {
                     if !service_installed() && !server_answers() {
                         eprintln!("서버가 없습니다: 묶은 서버도, 5174에서 답하는 서버도 없습니다");
                     }
-                    (Server { port: SERVICE_PORT, key: None }, None)
+                    (Server { port: SERVICE_PORT, key: service_key() }, None)
                 }
             };
             let standalone = bundled.is_some();
@@ -548,6 +565,15 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn service_key_only_hex() {
+        let k = "0123456789abcdef".repeat(3);
+        assert_eq!(super::key_in(&format!("{k}\n")).as_deref(), Some(k.as_str()));
+        assert_eq!(super::key_in("short"), None);
+        assert_eq!(super::key_in(&"g".repeat(48)), None);
+        assert_eq!(super::key_in(&format!("{k}&to=x")), None);
+    }
+
     use super::*;
 
     #[test]
