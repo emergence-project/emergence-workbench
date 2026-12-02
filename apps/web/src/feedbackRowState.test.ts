@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest'
+import { CENTRAL_ASK } from '@rw/core'
+import type { FeedbackItem } from './api'
+import { primaryOf, rowState, stageOf } from './feedbackRowState'
+
+const NOW = new Date('2026-10-31T12:00').getTime()
+const entry = (key: string, overrides: Partial<FeedbackItem> = {}): FeedbackItem => ({
+  key, date: '2026-10-31', time: '09:00', kind: '수정', target: '피드백', text: key, n: 1, ...overrides,
+})
+const AT = '2026-10-31T11:00'
+
+describe('피드백 상태 이름 (12/2 시안 2절: 내가 할 일)', () => {
+  it('사용자 차례: 진행 승인 · 반영 확인(#PR) · 답 확인 · 답 필요', () => {
+    expect(rowState(entry('계획', { status: { state: '동의', note: '의견에 동의 (작음)', handled_at: AT } }), undefined, NOW)).toEqual({ state: '진행 승인', mine: true })
+    expect(rowState(entry('질의', { status: { state: '확인 필요', ask: '나눌까요?', handled_at: AT } }), undefined, NOW).state).toBe('진행 승인')
+    expect(rowState(entry('보류', { status: { state: '보류', ask: '어느 쪽?', handled_at: AT } }), undefined, NOW).state).toBe('진행 승인')
+    expect(rowState(entry('반영', { status: { state: '반영', note: '수정 완료 (#940)', handled_at: AT } }), undefined, NOW)).toEqual({ state: '반영 확인', mine: true, extra: '#940' })
+    expect(rowState(entry('커밋만', { status: { state: '반영', commit: 'abcdef123', handled_at: AT } }), undefined, NOW)).toEqual({ state: '반영 확인', mine: true })
+    expect(rowState(entry('답변', { kind: '질문', status: { state: '답변', note: '답변: 있음', handled_at: AT } }), undefined, NOW).state).toBe('답 확인')
+    expect(rowState(entry('거절', { status: { state: '거절', handled_at: AT } }), undefined, NOW).state).toBe('답 확인')
+    expect(rowState(entry('묻는 답변', { kind: '질문', status: { state: '답변', ask: '이렇게 할까요?', handled_at: AT } }), undefined, NOW).state).toBe('답 필요')
+    expect(rowState(entry('중앙', { by: 'central', status: { state: '확인 필요', ask: CENTRAL_ASK, by: 'app' } }), undefined, NOW)).toEqual({ state: '답 필요', mine: true })
+  })
+  it('에이전트 차례: 맡은 대화가 일하면 만드는 중(PR #n), 아니면 에이전트 차례. 끝나면 끝남', () => {
+    const fresh = entry('새것')
+    expect(rowState(fresh, undefined, NOW)).toEqual({ state: '에이전트 차례', mine: false })
+    expect(rowState(fresh, { running: true, pr: 951 }, NOW)).toEqual({ state: '만드는 중', mine: false, extra: 'PR #951' })
+    expect(rowState(fresh, { running: false, pr: 951 }, NOW).state).toBe('에이전트 차례')
+    const stopped = entry('중단', { status: { state: '동의', handled_at: AT }, review: { verdict: '중단', at: '2026-10-31T11:30' } })
+    expect(rowState(stopped, undefined, NOW)).toEqual({ state: '끝남', mine: false, stopped: true })
+  })
+  it('주 버튼: 진행 승인은 진행, 반영 확인 · 답 확인은 승인, 그 밖은 없음', () => {
+    expect(primaryOf({ state: '진행 승인', mine: true })).toBe('진행')
+    expect(primaryOf({ state: '반영 확인', mine: true })).toBe('승인')
+    expect(primaryOf({ state: '답 확인', mine: true })).toBe('승인')
+    expect(primaryOf({ state: '답 필요', mine: true })).toBeNull()
+    expect(primaryOf({ state: '만드는 중', mine: false })).toBeNull()
+  })
+})
+
+describe('보고서의 단계 줄 (12/2 시안 3절, 지금 있는 기록으로 셈)', () => {
+  const stage = (e: FeedbackItem, running = false) => stageOf(e, rowState(e, { running }, NOW))
+  it('처리 전은 보고서, 계획을 물으면 진행 승인, 일하는 중이면 만드는 중, 반영이면 반영 확인, 끝나면 모두 지남', () => {
+    expect(stage(entry('새것'))).toEqual({ now: 0, mine: false })
+    expect(stage(entry('계획', { status: { state: '동의', handled_at: AT } }))).toEqual({ now: 1, mine: true })
+    expect(stage(entry('일함'), true)).toEqual({ now: 2, mine: false })
+    expect(stage(entry('진행 받음', { status: { state: '동의', handled_at: AT }, review: { verdict: '진행', at: '2026-10-31T11:30' } }))).toEqual({ now: 2, mine: false })
+    expect(stage(entry('반영', { status: { state: '반영', handled_at: AT } }))).toEqual({ now: 4, mine: true })
+    expect(stage(entry('끝', { status: { state: '반영', handled_at: AT }, review: { verdict: '승인', at: '2026-10-31T11:30' } }))).toEqual({ now: 5, mine: false })
+  })
+  it('사실을 묻고 답한 항목은 단계 줄이 없다', () => {
+    expect(stage(entry('질문', { kind: '질문' }))).toBeNull()
+    expect(stage(entry('답변', { status: { state: '답변', handled_at: AT } }))).toBeNull()
+    expect(stage(entry('거절', { status: { state: '거절', handled_at: AT } }))).toBeNull()
+  })
+})

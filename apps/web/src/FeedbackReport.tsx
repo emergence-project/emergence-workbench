@@ -1,0 +1,240 @@
+// 피드백 표에서 펼친 항목 = 보고서 한 장 + 대화 (12/2 사용자 결정 「이대로 만들기」, 시안 feedback-redesign 3절). 폭과 상관없이 한 칸
+import { centralUnconfirmed, confirmedInChat, isCentralAsk } from '@rw/core'
+import { useRef, useState, type ReactNode } from 'react'
+import { api, type FeedbackItem, type FeedbackPickableKind } from './api'
+import { askConfirm } from './askText'
+import { AgentLine } from './FeedbackAgentLine'
+import { ClaimLine, Compose, answerable } from './FeedbackAnswer'
+import { TalkChatHead, useFeedbackTalkChat } from './FeedbackChat'
+import { FeedbackTalk, FIELD_NAME, InApp, whenOf } from './FeedbackConversation'
+import { BeforeAfter, HandlingPictures } from './FeedbackViewer'
+import { feedbackSummary, feedbackWhen } from './feedbackFormat'
+import { GATE_STAGES, LEAD_ASK, primaryOf, STAGES, stageOf, type RowState } from './feedbackRowState'
+import { jumpToFeedbackTarget } from './feedbackJump'
+import { feedbackKindName as kindName } from './feedbackTags'
+import { plural, shown, t } from './i18n'
+import { Icon } from './icons'
+import { ListArea } from './ListArea'
+import { MemoText } from './memo'
+import { uiShown } from './uiNames'
+
+/** 종류는 에이전트가 처리하며 가린다 (status.yaml의 kind). 아직이면 날짜 파일의 종류 */
+export const kindOf = (e: FeedbackItem): string => e.status?.kind ?? e.kind
+/** 남긴 이: 나 · 중앙 대화 · 다른 사람(피드백 파일 · 미리보기 댓글로 받은 것은 보낸 이름) */
+export const whoOf = (e: FeedbackItem): string => (e.source ? shown(e.sender ?? e.source) : e.by === 'central' ? t('중앙 대화', 'Central') : t('나', 'Me'))
+/** 보고서 제목: 이해한 요구, 없으면 교정문(없으면 원문) 첫 줄 */
+const titleOf = (e: FeedbackItem) => e.status?.understood ?? feedbackSummary((e.status?.clean ?? e.text).split(/\r?\n/).find((l) => l.trim()) ?? '')
+
+const STAGE_NAME: Record<typeof STAGES[number], string> = {
+  보고서: t('보고서', 'Report'), '진행 승인': t('진행 승인', 'Go-ahead'), '만드는 중': t('만드는 중', 'Building'), '앱에 반영': t('앱에 반영', 'In the app'), '반영 확인': t('반영 확인', 'Check result'),
+}
+/** 단계 줄: 지난 단계 ✓, 지금 굵게(사용자 차례면 주황 ●), 두 승인 자리는 점선 밑줄 */
+function StageLine({ e, row }: { e: FeedbackItem; row: RowState }) {
+  const stage = stageOf(e, row)
+  if (!stage) return null
+  return (
+    <ol className="fbp-stages" data-ui="단계 줄" aria-label={t('단계', 'Stages')}>
+      {STAGES.map((s, i) => (
+        <li key={s} className={`${i < stage.now ? 'st-done' : i === stage.now ? `st-now${stage.mine ? ' st-mine' : ''}` : ''}${GATE_STAGES.includes(i) ? ' st-gate' : ''}`} aria-current={i === stage.now ? 'step' : undefined}>{i === stage.now && stage.mine && <span className="turn-dot" />}{STAGE_NAME[s]}</li>
+      ))}
+    </ol>
+  )
+}
+
+/** 사용자 차례의 첫 줄: 주황 굵은 물음 + 한 문장 */
+function Lead({ e, row }: { e: FeedbackItem; row: RowState }) {
+  const ask = LEAD_ASK[row.state]
+  if (!ask) return null
+  const q = ask === 'go' ? t('진행할까요?', 'Go ahead?') : ask === 'check' ? t('확인해 주세요.', 'Please check.') : t('답해 주세요.', 'Please answer.')
+  const say = row.state === '진행 승인' ? t('아직 아무것도 만들지 않았습니다. 이대로 진행하면 만들기 시작합니다.', 'Nothing is built yet. Go ahead and the agent starts building.')
+    : row.state === '반영 확인' ? (e.inApp === false ? t('고친 코드가 아직 이 앱에 없습니다. 업데이트한 뒤 앱에서 확인하세요.', 'The fix is not in this app yet. Update, then check it in the app.') : t('고친 것이 앱에 들어갔습니다. 앱에서 보고 맞으면 닫습니다.', 'The fix is in the app. Check it there and close it if it is right.'))
+      : row.state === '답 확인' ? t('답을 읽고 맞으면 닫습니다.', 'Read the answer and close it if it is right.')
+        : isCentralAsk(e.status) ? t('중앙 대화가 남긴 글이 말씀하신 뜻과 맞나요? 맞으면 진행, 아니면 중단으로 알려 주세요.', 'Does the text the central conversation left match what you meant? Proceed if so, or Stop.') : t('아래 열린 물음에 답해 주세요.', 'Answer the open question below.')
+  return <p className="fbp-lead" data-ui="첫 줄 물음"><b>{q}</b> {say}</p>
+}
+
+/** 보고서 표의 한 줄: 왼쪽 회색 이름 칸. 빈 칸은 그리지 않는다 */
+const Row = ({ name, ui, children }: { name: string; ui?: string; children: ReactNode }) => <div className="fbp-rep-row" data-ui={ui}><dt>{name}</dt><dd className="fbp-rep-cell">{children}</dd></div>
+
+/** 행동 줄 왼쪽의 한 줄 안내 */
+const footHint = (row: RowState): string => ({
+  '진행 승인': t('승인하면 만들기 시작합니다. 고칠 점은 의견으로 보냅니다.', 'Approve to start building. Send changes as a reply.'),
+  '반영 확인': t('맞으면 닫고, 아니면 의견을 보냅니다.', 'Close it if it is right, or send a reply.'),
+  '답 확인': t('맞으면 닫고, 아니면 의견을 보냅니다.', 'Close it if it is right, or send a reply.'),
+  '답 필요': t('아래 입력란에 답을 적어 보냅니다.', 'Write your answer in the box below.'),
+  '만드는 중': t('에이전트가 만드는 중입니다.', 'The agent is building it.'),
+  '에이전트 차례': t('에이전트 차례입니다.', 'It is the agent\'s turn.'),
+  끝남: t('끝난 피드백입니다. 다시 열려면 의견을 보냅니다.', 'This is done. Send a reply to reopen it.'),
+}[row.state])
+
+/** 행동 줄: 왼쪽 안내, 오른쪽 의견 보내기(아래 입력란으로) + 주 버튼 */
+function Foot({ e, row, onReply }: { e: FeedbackItem; row: RowState; onReply(): void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const primary = primaryOf(row)
+  // 승인은 결과를 알린 답에만 (확인 전인 중앙 대화의 글 · 대화에서 함께 끝낸 처리는 빼고, 12/1)
+  const go = primary === '진행' || (primary === '승인' && answerable(e) && !centralUnconfirmed(e) && !confirmedInChat(e))
+  const send = () => {
+    if (!primary) return
+    setBusy(true)
+    api.reviewFeedback(e.key, primary).then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false))
+  }
+  return (
+    <div className="fbp-foot">
+      <span className="muted fbp-foot-hint">{footHint(row)}</span>
+      {error && <span className="error-text">{error}</span>}
+      <span className="sp" />
+      <button type="button" className="btn" data-ui="의견 남기기" onClick={onReply}>{t('의견 보내기', 'Send a reply')}</button>
+      {go && primary === '진행' && <button type="button" className="btn primary" data-ui="이대로 진행" disabled={busy} title={t('이 보고서대로 만들게 합니다', 'Have it built as this report says')} onClick={send}>{t('이대로 진행', 'Go ahead')}</button>}
+      {go && primary === '승인' && <button type="button" className="btn primary" data-ui="처리 승인" disabled={busy} title={t('이 처리를 그대로 끝냅니다', 'Accept this handling as is')} onClick={send}>{t('확인 · 닫기', 'Confirm · close')}</button>}
+    </div>
+  )
+}
+
+/** 지난 처리(revised): 맨 아래 「이전 판 n개」로 펼친다 */
+function Earlier({ e }: { e: FeedbackItem }) {
+  const revised = e.status?.revised ?? []
+  if (!revised.length) return null
+  return (
+    <details className="fbp-earlier" data-ui="고친 이력">
+      <summary>{t(`이전 판 ${revised.length}개`, plural(revised.length, 'earlier version'))}</summary>
+      {[...revised].reverse().map((h) => (
+        <div key={h.at} className="fbp-old">
+          <span className="muted">{whenOf(h.handled_at ?? h.at)}</span>
+          <dl className="fbp-rep-table">{(['understood', 'cause', 'note'] as const).map((f) => h[f] && <Row key={f} name={FIELD_NAME[f]}><MemoText text={h[f]} /></Row>)}</dl>
+          <BeforeAfter e={e} pictures={h.pictures} />
+        </div>
+      ))}
+    </details>
+  )
+}
+
+/** 펼친 항목: 보고서 한 장(머리 · 단계 · 제목 · 첫 줄 · 표 · 그림 · 행동 줄 · 이전 판)과 그 아래 대화 · 입력란 */
+export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowState; onFold(): void }) {
+  const box = useRef<HTMLElement>(null)
+  const talk = useFeedbackTalkChat(e)
+  const st = e.status
+  const at = st && (st.handled_at ?? st.revised?.at(-1)?.at)
+  const reply = () => {
+    const field = box.current?.querySelector<HTMLTextAreaElement>('[data-ui="코멘트 입력란"] textarea')
+    field?.scrollIntoView({ block: 'center' }); field?.focus()
+  }
+  const ask = st?.ask && !isCentralAsk(st) ? st.ask : undefined
+  return (
+    <article ref={box} className={`fbp-entry${row.mine ? ' mine' : ''}`} data-ui="피드백 항목" data-ui-item={`${e.time} ${e.target}`} data-fb-key={e.key}>
+      <section className="fbp-rep" data-ui="피드백 보고서">
+        <div className="fbp-rep-head">
+          <span className="tag">{kindName(kindOf(e))}</span>
+          <span className="muted fbp-rep-meta">{[`${t('남긴 이', 'By')} ${whoOf(e)}`, feedbackWhen(e.date, e.time), e.version && `${t('남긴 버전', 'Left in')} ${e.version}`, at && `${t('처리', 'Handled')} ${whenOf(at)}`].filter(Boolean).join(' · ')} · <Spot e={e} /></span>
+          {confirmedInChat(e) && st?.confirmed && <span className="tag" data-ui="대화에서 확인함" title={t('이 처리를 한 대화에서 결과를 보고 끝내서, 승인을 다시 묻지 않고 닫았습니다. 다시 열려면 의견을 보냅니다', 'You saw the result and closed this in the conversation that handled it, so it was closed without asking you to approve again. Send a reply to reopen it')}>{t('대화에서 확인함', 'Confirmed in chat')} · {whenOf(st.confirmed)}</span>}
+          <span className="sp" />
+          <AgentLine e={e} />
+          <button type="button" className="icon-btn fbp-foldback" data-ui="접기" data-tip={t('접기', 'Collapse')} aria-label={t('접기', 'Collapse')} onClick={onFold}>{Icon.fold}</button>
+        </div>
+        <StageLine e={e} row={row} />
+        <h3 className="fbp-rep-title">{titleOf(e)}</h3>
+        <Lead e={e} row={row} />
+        <dl className="fbp-rep-table" data-ui="처리 요약">
+          <Row name={t('원문', 'Original')} ui="피드백 원문"><Original e={e} /></Row>
+          {st?.cause && <Row name={t('원인', 'Cause')}><MemoText text={st.cause} /></Row>}
+          {st?.note && <Row name={t('처리', 'Handling')}><MemoText text={st.note} /></Row>}
+          {ask && <Row name={t('열린 물음', 'Open question')} ui="물음"><MemoText text={ask} /></Row>}
+          {isCentralAsk(st) && <Row name={t('열린 물음', 'Open question')} ui="물음">{st!.ask}</Row>}
+          {st?.commit && <Row name={t('결과', 'Result')}><span className="mono">{st.version ?? st.commit}</span><InApp e={e} /></Row>}
+        </dl>
+        {st && <div className="fbp-figs"><HandlingPictures e={e} /></div>}
+        {e.merged && (
+          <details className="fbp-merged" data-ui="합친 코멘트">
+            <summary>{t(`같은 지적 ${e.merged.length}건을 이 항목으로 합침`, `Merged ${plural(e.merged.length, 'duplicate')} into this item`)} · {e.merged.map((m) => `${m.date.slice(5)} ${m.time}`).join(', ')}</summary>
+            {e.merged.map((m) => (
+              <div key={`${m.source ?? ''} ${m.date} ${m.time} ${m.n}`} className="fbp-merged-one">
+                <span className="muted">{m.date.slice(5)} {m.time} · {m.source ? `${m.source} · ` : ''}{shown(m.kind)} · {uiShown(m.target)}</span>
+                <MemoText text={m.text} />
+              </div>
+            ))}
+          </details>
+        )}
+        <ClaimLine e={e} />
+        <Foot e={e} row={row} onReply={reply} />
+        <Earlier e={e} />
+      </section>
+      <div className="fbp-talk-head" data-ui={talk.chat ? '에이전트 진행' : '대화 머리'}>
+        <b>{t('대화', 'Conversation')}</b>
+        {talk.chat && <TalkChatHead chat={talk.chat} live={talk.live} bundle={talk.bundle} />}
+      </div>
+      <FeedbackTalk e={e} chatLines={talk.lines} chatWaiting={talk.live} />
+      <Compose e={e} pill />
+    </article>
+  )
+}
+
+/** 부위: 그 자리로 가는 링크 (갈 화면이 있을 때만) */
+export function Spot({ e }: { e: FeedbackItem }) {
+  const name = uiShown(e.target)
+  return e.route
+    ? <button type="button" className="a fbp-spot" data-ui="그 자리로 가기" title={`${t('그 자리로 가기', 'Go to the spot')}: ${name}`} onClick={(ev) => { ev.stopPropagation(); jumpToFeedbackTarget(e.route, e.target) }}>{name}</button>
+    : <span className="fbp-spot">{name}</span>
+}
+
+/** 원문 칸: 교정문이 있으면 교정문, 「원문 보기」로 원문. 내 글이면 고치기 · 지우기 */
+function Original({ e }: { e: FeedbackItem }) {
+  const [raw, setRaw] = useState(false)
+  const mine = !e.source
+  const original = mine ? <FeedbackText e={e} locked={!!e.status && !isCentralAsk(e.status)} /> : <div className="fbp-text"><MemoText text={e.text} /></div>
+  if (!e.status?.clean) return original
+  return <>
+    {raw ? original : <div className="fbp-text"><MemoText text={e.status.clean} /></div>}
+    <button type="button" className="a fbp-raw" onClick={() => setRaw((v) => !v)}>{raw ? t('교정문 보기', 'Show corrected text') : t('원문 보기', 'Show original')}</button>
+  </>
+}
+
+/**
+ * 피드백 글: 읽기, 고치기, 지우기. 피드백 화면과 피드백 모드의 "이번에 남긴 코멘트"가 함께 쓴다.
+ * locked: 관리자가 처리한 글은 고치지 않는다 (10/9 11:18). 지우기는 남는다.
+ * bubble: 오른쪽 말풍선 .ac-me (피드백 모드의 목록)
+ */
+const PICKABLE: readonly FeedbackPickableKind[] = ['수정', '질문', '제안']
+const pickable = (k: string): FeedbackPickableKind | null => PICKABLE.find((x) => x === k) ?? null
+
+export function FeedbackText({ e, locked, bubble, onChanged }: { e: Pick<FeedbackItem, 'date' | 'time' | 'target' | 'n' | 'text' | 'kind'>; locked?: boolean; bubble?: boolean; onChanged?(text: string | null, kind?: FeedbackPickableKind): void }) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(e.text)
+  /** 고치는 동안 고른 유형 (10/11: 글뿐 아니라 수정 · 질문 · 제안도 고친다). 이전 기록의 유형은 고르기 전까지 그대로 */
+  const [kind, setKind] = useState<FeedbackPickableKind | null>(pickable(e.kind))
+  const [error, setError] = useState<string | null>(null)
+  const at = { date: e.date, time: e.time, target: e.target, n: e.n }
+  const changedKind = kind && kind !== e.kind ? kind : undefined
+  const save = (text: string | null) => {
+    api.editFeedback(at, text, text === null ? undefined : changedKind).then(() => { setEditing(false); setError(null); onChanged?.(text, changedKind) }).catch((err: Error) => setError(err.message))
+  }
+  const cancel = () => { setEditing(false); setKind(pickable(e.kind)) }
+  if (!editing) {
+    return (
+      <div className={`fbp-text${bubble ? ' ac-me' : ''}`}>
+        <MemoText text={e.text} />
+        {/* 10/4 15:54 "고치기 지우기 우측 상단으로 옮기고 아이콘으로" */}
+        <span className="fbp-edit fbp-edit-icons hover-actions">
+          {!locked && <button className="icon-btn sm" title={t('수정', 'Edit')} aria-label={t(`수정: ${e.date} ${e.time} 피드백`, `Edit: ${e.date} ${e.time} feedback`)} onClick={() => { setDraft(e.text); setKind(pickable(e.kind)); setEditing(true) }}>{Icon.pencil}</button>}
+          <button className="icon-btn sm" title={t('삭제', 'Delete')} aria-label={t(`삭제: ${e.date} ${e.time} 피드백`, `Delete: ${e.date} ${e.time} feedback`)}
+            onClick={() => void askConfirm({ title: t('이 피드백을 지울까요?', 'Delete this feedback?'), hint: t('그날 피드백 파일에서 이 항목만 지워지고, 처리 기록(feedback/status.yaml)은 그대로 남습니다.', 'Only this item is removed from that day\'s feedback file. The handling record (feedback/status.yaml) stays.'), ok: t('삭제', 'Delete') }).then((y) => { if (y) save(null) })}>{Icon.trash}</button>
+        </span>
+        {error && <div className="error-text">{error}</div>}
+      </div>
+    )
+  }
+  return (
+    <div className="fbp-text">
+      <ListArea className="fbp-input" autoFocus value={draft} onText={setDraft} onSend={() => { if (draft.trim()) save(draft) }}
+        onKeyDown={(ev) => { if (ev.key === 'Escape') cancel() }} />
+      <span className="fbp-edit on">
+        <span className="segmented small fbp-kind" role="radiogroup" aria-label={t('유형', 'Type')} data-ui="피드백 유형 고르기">
+          {PICKABLE.map((k) => <button key={k} type="button" role="radio" className={kind === k ? 'on' : ''} aria-checked={kind === k} onClick={() => setKind(k)}>{kindName(k)}</button>)}
+        </span>
+        <button className="btn" onClick={cancel}>{t('취소', 'Cancel')}</button>
+        <button className="btn primary tip-end" disabled={!draft.trim()} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={() => save(draft)}>{t('저장', 'Save')}</button>
+      </span>
+      {error && <div className="error-text">{error}</div>}
+    </div>
+  )
+}
+

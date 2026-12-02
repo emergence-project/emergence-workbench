@@ -1,0 +1,25 @@
+/* 팝업 메뉴 (공용 부품, 디자인 문서 3절 「팝업 메뉴」, 12/2 피드백 시안): MoreMenu의 pop 모양.
+   둥근 카드(--r-lg) · 옅은 그림자 · 넉넉한 줄 · 오른쪽 회색 수 · 체크는 네모, 하나 고르기는 동그라미. 자리 · 열기는 MoreMenu(.more-menu-pop)가 정한다 */
+.menu.pop-menu { min-width: 210px; padding: 6px; border-color: var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
+.pop-menu button { gap: 10px; padding: 7px 10px; border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--text); }
+.pop-menu button.on { background: var(--bg-sunken); font-weight: var(--fw-normal); }
+.pop-menu button.on:hover { background: var(--bg-hover); }
+.pop-menu button.divided { margin-top: 6px; border-top: 1px solid var(--line); border-radius: 0 0 var(--r-sm) var(--r-sm); padding-top: var(--sp-2); }
+.pop-menu .more-menu-note { min-width: 18px; text-align: right; }
+.pop-menu-title { padding: var(--sp-1) 10px 6px; font-size: var(--fs-2xs); color: var(--text-3); }
+.pop-menu-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-3); }
+.pop-menu button:has(.pop-menu-desc) .more-menu-label { flex: none; min-width: 2.6em; font-weight: var(--fw-medium); }
+.pop-menu-box { flex: none; display: inline-grid; place-items: center; width: 15px; height: 15px; box-sizing: border-box; border: 1.5px solid var(--line-strong); border-radius: var(--r-xs); color: var(--on-primary); }
+.pop-menu-box.on { background: var(--primary); border-color: var(--primary); }
+.pop-menu-box svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.pop-menu-radio { flex: none; width: 15px; height: 15px; box-sizing: border-box; border: 1.5px solid var(--line-strong); border-radius: 50%; }
+.pop-menu-radio.on { border: 4.5px solid var(--primary); }
+/* 메뉴를 여는 알약 칩: 글 + ▾ (피드백 머리줄의 차례 칩, 입력란의 답 종류) */
+.pop-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 var(--sp-2) 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--bg); font: inherit; font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; cursor: pointer; }
+.pop-chip:hover, .pop-chip.on { background: var(--bg-hover); color: var(--text); }
+.pop-chip-caret { display: inline-flex; }
+.pop-chip-caret svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* 작은 칩: 입력란 아래 줄의 고르기 (테두리 없이 옅은 바탕) */
+.pop-chip.small { height: 24px; gap: 2px; padding: 0 6px 0 var(--sp-2); border: 0; background: var(--bg-sunken); font-size: var(--fs-xs); }
+.pop-chip.small:hover, .pop-chip.small.on { background: var(--bg-hover); }
+.pop-chip.small .pop-chip-caret svg { width: 11px; height: 11px; }

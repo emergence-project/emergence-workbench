@@ -32,8 +32,10 @@ export function SayCard({ me, name, tag, afterTag, when, end, ui, children }: {
  * send 없이 children(고침 검토의 질문 · 반려 · 승인처럼 고르는 버튼 여럿)을 주면 버튼은 상자 아래 줄에 (10/28 "버튼을 밖으로 빼고").
  * 글 칸은 글에 맞춰 화면 높이의 절반까지 늘어난다. waiting이 있으면(상대 차례) 입력란 대신 그 한 줄만
  */
-export function ComposeBox({ value, onChange, placeholder, error, waiting, lead, start, focus, send, children }: {
+export function ComposeBox({ value, onChange, placeholder, error, waiting, lead, start, focus, send, children, rows = 2 }: {
   value: string; onChange(v: string): void; placeholder: string; error?: string | null; waiting?: string; lead?: ReactNode; start?: ReactNode; focus?: boolean
+  /** 처음 글 칸 줄 수 (피드백 화면은 한 줄, 12/2) */
+  rows?: number
   send?: { onSend(): void; disabled: boolean; tip?: string }; children?: ReactNode
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
@@ -46,7 +48,7 @@ export function ComposeBox({ value, onChange, placeholder, error, waiting, lead,
     el.style.height = `${el.scrollHeight}px`
   }, [value])
   if (waiting) return <div className="ac-composer ac-composer-sm fbp-compose" data-ui="코멘트 입력란"><span className="muted">{waiting}</span></div>
-  const field = { ref, rows: 2, value, placeholder, 'aria-label': placeholder, onText: onChange }
+  const field = { ref, rows, value, placeholder, 'aria-label': placeholder, onText: onChange }
   return (
     <div className="fbp-compose-wrap">
       {lead}
