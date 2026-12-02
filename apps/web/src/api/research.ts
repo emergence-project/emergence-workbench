@@ -1,14 +1,14 @@
 // ---------- 프로젝트 (연구 저장소 하나: 요약·진술·원고·카드·자료·일지) ----------
 import type { RecordTurns } from '@rw/core/contract/comments'
 import type { JournalEntry } from '@rw/core'
-import type { AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult, CreatedNote, InfoBody, InfoSaved, JournalEdited, JournalEntryReply, JournalList, MainNoteCandidates, ManuscriptCompileResult, ManuscriptInfo, ManuscriptList, ManuscriptSpot, ManuscriptView, MaterialFile, MaterialList, MaterialUploaded, NoteMetaBody, Ok, RepoFile, RepoTree, PartDoc, PdfBoxes, ProfileBody, ProjectInfo, ProjectIssues, RepoReply, ResearchList, ResearchListItem, ResearchOrder, ResearchSummary, RestoredNote, Saved, StatementDoc, SyncReply, SyncUpdated, TopicList, TrashedNote, TrashList } from '@rw/core/contract/research'
+import type { AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult, CreatedNote, InfoBody, InfoSaved, JournalEdited, JournalEntryReply, JournalList, MainNoteCandidates, ManuscriptCompileResult, ManuscriptInfo, ManuscriptList, ManuscriptSpot, ManuscriptView, MaterialFile, MaterialList, MaterialUploaded, NoteMetaBody, Ok, RepoFile, RepoTree, PartDoc, PdfBoxes, ProfileBody, ProjectInfo, ProjectIssues, RemovedProjects, RepoReply, ResearchList, ResearchListItem, ResearchOrder, ResearchSummary, RestoredNote, Saved, StatementDoc, SyncReply, SyncUpdated, TopicList, TrashedNote, TrashList } from '@rw/core/contract/research'
 import type { RecordsPublished } from '@rw/core/contract/feedback'
 import { choiceParams, type ExportChoice } from './noteExport'
 import { ConflictError, enc, json, req, send } from './http'
 
 export type {
   AgentRules, BibEntry, CompileResult, LatexProblem as Problem, ManuscriptCompileResult, ManuscriptInfo, ManuscriptPart, ManuscriptPdfStatus, ManuscriptView,
-  MaterialFile, RepoFile, RepoTree, NoteKind, NoteState, OpenTodo, PdfBox, ProjectColor, ProjectInfo, ProjectIssues, ProjectKind, ProjectState, RepoInfo, RepoSync, ResearchListItem, ResearchSummary, SourceSpot, Statement,
+  MaterialFile, RepoFile, RepoTree, NoteKind, NoteState, OpenTodo, PdfBox, ProjectColor, ProjectInfo, ProjectIssues, ProjectKind, ProjectState, RemovedProject, RepoInfo, RepoSync, ResearchListItem, ResearchSummary, SourceSpot, Statement,
   Topic, TrashedNote,
 } from '@rw/core/contract/research'
 
@@ -53,6 +53,8 @@ export const researchListCalls = {
   /** 목록에서 제거 (폴더는 그대로) · 방금 제거한 것 되돌리기 */
   removeProject: (rid: string) => req(`/api/researches/${enc(rid)}`, { method: 'DELETE' }).then((r) => json<Ok>(r)),
   restoreProject: (rid: string) => req(`/api/researches/${enc(rid)}/restore`, { method: 'POST' }).then((r) => json<ResearchListItem>(r)),
+  /** 최근에 목록에서 뺀 프로젝트 (앱을 다시 켠 뒤에도 되돌릴 수 있는 것) */
+  removedProjects: () => req('/api/research-removed').then((r) => json<RemovedProjects>(r)),
   /** 프로젝트 순서 (홈 카드 끌기) */
   setOrder: (ids: string[]) => req('/api/researches/order', send('PUT', { ids })).then((r) => json<ResearchOrder>(r)),
   /** 프로젝트 카드 그림 주소 (research.yaml의 image:가 있을 때만) */

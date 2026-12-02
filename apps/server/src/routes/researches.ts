@@ -142,7 +142,10 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
     return { ok: true as const }
   })
 
-  /** 방금 목록에서 뺀 프로젝트를 되돌린다 (뺀 뒤 뜨는 「되돌리기」) */
+  /** 최근에 목록에서 뺀 프로젝트 (등록 창 안의 되돌리기 목록, 12/2) */
+  app.get('/api/research-removed', replies(C.RemovedProjects), async (): Promise<C.RemovedProjects> => ({ removed: registry.removed() }))
+
+  /** 목록에서 뺀 프로젝트를 되돌린다 (뺀 뒤 뜨는 알림 · 등록 창의 「되돌리기」). 앱을 다시 켠 뒤에도 된다 */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/restore', replies(C.ResearchListItem), async (req): Promise<C.ResearchListItem> => {
     const item = registry.restore(req.params.rid)
     ensureWatch(item.id)

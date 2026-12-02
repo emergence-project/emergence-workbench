@@ -8,9 +8,9 @@ import { describeTex, findRepoPreambles, listLibraryPreambles } from './library.
 import type { Engine } from './latex.js'
 import { Workbench, WorkbenchError } from './workbench.js'
 import { t as tl } from './i18n.js'
-import { PROJECT_COLORS, type ProjectColor, type ProjectKind, type ProjectState, type ResearchListItem } from '@rw/core/contract/research'
+import { PROJECT_COLORS, type ProjectColor, type ProjectKind, type ProjectState, type RemovedProject, type ResearchListItem } from '@rw/core/contract/research'
 export { type AppConfig, type Inspection, MAX_TAGS, MAX_TAG_LENGTH, normalizeTags, PROJECT_KINDS, PROJECT_STATES, LEGACY_WORK_TAG, MAX_FIELD_LENGTH, type ProjectProfile } from './registryConfig.js'
-import { CONFIG_KEYS, type AppConfig, type Inspection, MAX_TAGS, normalizeTags, PROJECT_KINDS, PROJECT_STATES, LEGACY_WORK_TAG, MAX_FIELD_LENGTH, type RegisteredResearch, type ProjectProfile, slug, uniqueId, withLanguage } from './registryConfig.js'
+import { CONFIG_KEYS, type AppConfig, type Inspection, MAX_TAGS, normalizeTags, PROJECT_KINDS, PROJECT_STATES, LEGACY_WORK_TAG, MAX_FIELD_LENGTH, type RegisteredResearch, type RemovedResearch, REMOVED_KEEP, type ProjectProfile, slug, uniqueId, withLanguage } from './registryConfig.js'
 
 export type { ProjectKind, ProjectState, ResearchListItem } from '@rw/core/contract/research'
 export function profileOf(r: RegisteredResearch): ProjectProfile {
@@ -271,30 +271,12 @@ export class Registry {
     const gitIdentity = identityOf(raw.gitIdentity)
     const [meAt, peopleAt] = [raw.meAt, raw.peopleAt].map((v: unknown) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? v : undefined))
     const pdfFolders = Array.isArray(raw.pdfFolders) ? raw.pdfFolders.filter((p: unknown): p is string => typeof p === 'string' && path.isAbsolute(p)) : []
-    const researches: RegisteredResearch[] = Array.isArray(raw.researches)
-      ? raw.researches
-        .filter((r: unknown): r is RegisteredResearch =>
-          !!r && typeof (r as { id?: unknown }).id === 'string' && typeof (r as { path?: unknown }).path === 'string')
-        // 읽은 키를 그대로 둔다: 예전 tags · kind: work도 고칠 때까지 그 모양으로 남는다
-        .map((r: RegisteredResearch) => {
-          const tags = normalizeTags(r.tags, MAX_FIELD_LENGTH) ?? []
-          const fields = Array.isArray(r.fields) ? normalizeTags(r.fields, MAX_FIELD_LENGTH) ?? [] : undefined
-          return {
-            id: r.id, path: r.path,
-            ...((r.kind === 'work' || r.kind === 'research') && { kind: r.kind }),
-            ...(fields && { fields }),
-            ...(PROJECT_STATES.includes(r.state as ProjectState) && r.state !== 'active' && { state: r.state }),
-            ...(r.rail === true && { rail: true }),
-            ...(isColor(r.color) && { color: r.color }),
-            ...(tags.length && { tags }),
-            ...(typeof r.profileAt === 'string' && Number.isFinite(Date.parse(r.profileAt)) && { profileAt: r.profileAt }),
-          }
-        })
-      : []
+    const researches: RegisteredResearch[] = Array.isArray(raw.researches) ? raw.researches.filter(isEntry).map(entryOf) : []
+    const removedResearches = removedOf(raw.removedResearches)
     // 예전 설정의 latex:(서식 하나)는 PRL 서식으로 옮긴다
     const latexTemplates = normalizeTemplates(raw.latexTemplates, raw.latex, raw.latexBuiltins)
     const latexBuiltins = BUILTIN_TEMPLATES.map((t) => t.id)
-    return { engine, library, ...(study && { study }), ...(reviews && { reviews }), ...(pdfFolders.length && { pdfFolders }), ...(personalRepo && { personalRepo }), ...(gitIdentity && { gitIdentity }), ...(meAt && { meAt }), ...(peopleAt && { peopleAt }), researches, ui: normalizeUi(withLanguage(raw.ui, researches.length > 0)), agents: normalizeAgentSettings(raw.agents), sync: normalizeSyncSettings(raw.sync), ...pluginsOf(raw.plugins), ...(raw.openServer === true && { openServer: true }), ...(typeof raw.workFolder === 'string' && path.isAbsolute(raw.workFolder) && { workFolder: raw.workFolder }), latexTemplates, latexDefault: defaultOf(latexTemplates, raw.latexDefault), latexBuiltins, authors: normalizeAuthors(raw.authors, []), people: normalizePeople(raw.people) }
+    return { engine, library, ...(study && { study }), ...(reviews && { reviews }), ...(pdfFolders.length && { pdfFolders }), ...(personalRepo && { personalRepo }), ...(gitIdentity && { gitIdentity }), ...(removedResearches.length && { removedResearches }), ...(meAt && { meAt }), ...(peopleAt && { peopleAt }), researches, ui: normalizeUi(withLanguage(raw.ui, researches.length > 0)), agents: normalizeAgentSettings(raw.agents), sync: normalizeSyncSettings(raw.sync), ...pluginsOf(raw.plugins), ...(raw.openServer === true && { openServer: true }), ...(typeof raw.workFolder === 'string' && path.isAbsolute(raw.workFolder) && { workFolder: raw.workFolder }), latexTemplates, latexDefault: defaultOf(latexTemplates, raw.latexDefault), latexBuiltins, authors: normalizeAuthors(raw.authors, []), people: normalizePeople(raw.people) }
   }
 
   private save(): void {
@@ -462,6 +444,7 @@ export class Registry {
     const kind = opts.kind === undefined ? (tags.includes(LEGACY_WORK_TAG) ? 'work' : 'research') : opts.kind
     if (!PROJECT_KINDS.includes(kind as ProjectKind)) throw new WorkbenchError(400, tl('성격은 research(연구) · work(업무) 중 하나', 'kind must be research or work'))
     this.config.researches.push({ id, path: ins.path, kind: kind as ProjectKind, fields })
+    this.dropRemoved(ins.path)
     this.save()
     return this.list().find((r) => r.id === id)!
   }
@@ -482,28 +465,85 @@ export class Registry {
     }
   }
 
-  /** 목록에서만 뺀다. 저장소의 파일은 지우지 않는다. 뺀 줄은 앱을 닫을 때까지 기억해 restore로 그 자리에 되돌린다 */
+  /**
+   * 목록에서만 뺀다. 저장소의 파일은 지우지 않는다. 뺀 줄(설정 · 자리 · 제목)은 이 컴퓨터의 설정(removedResearches)에
+   * 최근 REMOVED_KEEP개까지 남아, 앱을 다시 켠 뒤에도 restore로 그 자리에 되돌린다 (12/2)
+   */
   unregister(id: string): void {
     const at = this.config.researches.findIndex((r) => r.id === id)
     if (at < 0) throw new WorkbenchError(404, tl(`등록되지 않은 프로젝트: ${id}`, `Project not registered: ${id}`))
-    this.removed.set(id, { entry: this.config.researches[at]!, at })
+    const entry = this.config.researches[at]!
+    const title = this.list().find((r) => r.id === id)?.title ?? path.basename(entry.path)
+    const kept = (this.config.removedResearches ?? []).filter((x) => x.entry.id !== id && x.entry.path !== entry.path)
+    this.config.removedResearches = [{ entry, at, title, removedAt: new Date().toISOString() }, ...kept].slice(0, REMOVED_KEEP)
     this.config.researches = this.config.researches.filter((r) => r.id !== id)
     this.workbenches.delete(id)
     this.save()
   }
 
-  private readonly removed = new Map<string, { entry: RegisteredResearch; at: number }>()
-
-  /** 방금 목록에서 뺀 프로젝트를 설정(성격 · 분야 · 색 · 순서)째 되돌린다 (홈 · 레일의 「되돌리기」) */
-  restore(id: string): ResearchListItem {
-    const got = this.removed.get(id)
-    if (!got) throw new WorkbenchError(404, tl('되돌릴 프로젝트가 없습니다. 「프로젝트 등록」으로 그 폴더를 다시 등록하세요', 'Nothing to restore. Register the folder again with Register project'))
-    if (this.ids().includes(id) || this.config.researches.some((r) => r.path === got.entry.path)) throw new WorkbenchError(409, tl('이미 목록에 있습니다', 'Already in the list'))
-    this.removed.delete(id)
-    this.config.researches.splice(Math.min(got.at, this.config.researches.length), 0, got.entry)
-    this.save()
-    return this.list().find((r) => r.id === id)!
+  /** 최근에 목록에서 뺀 프로젝트 (새것부터). 등록 창의 「최근에 목록에서 뺀 프로젝트」 */
+  removed(): RemovedProject[] {
+    return (this.config.removedResearches ?? []).map((x) => ({ id: x.entry.id, path: x.entry.path, title: x.title, removedAt: x.removedAt, missing: !fs.existsSync(path.join(x.entry.path, 'workbench')) }))
   }
+
+  /**
+   * 목록에서 뺀 프로젝트를 설정(성격 · 분야 · 색 · 순서)째 되돌린다 (알림 · 등록 창의 「되돌리기」).
+   * 폴더가 없으면 줄을 남긴 채 까닭을 알린다(외장 디스크를 다시 꽂으면 된다). 그 사이 같은 id를 다른 폴더가 쓰면 새 id로 되돌린다
+   */
+  restore(id: string): ResearchListItem {
+    const list = this.config.removedResearches ?? []
+    const got = list.find((x) => x.entry.id === id)
+    if (!got) throw new WorkbenchError(404, tl('되돌릴 프로젝트가 없습니다. 「프로젝트 등록」으로 그 폴더를 다시 등록하세요', 'Nothing to restore. Register the folder again with Register project'))
+    if (this.config.researches.some((r) => r.path === got.entry.path)) {
+      this.dropRemoved(got.entry.path)
+      throw new WorkbenchError(409, tl('이미 목록에 있습니다', 'Already in the list'))
+    }
+    const wb = path.join(got.entry.path, 'workbench')
+    if (!fs.existsSync(wb)) throw new WorkbenchError(409, tl(`폴더를 찾을 수 없어 되돌리지 못했습니다: ${wb}. 폴더를 옮겼으면 「프로젝트 등록」으로 새 자리를 등록하세요`, `Could not restore: the folder is missing (${wb}). If you moved it, register the new place with Register project`))
+    const entry = this.ids().includes(id) ? { ...got.entry, id: uniqueId(id, new Set(this.ids())) } : got.entry
+    this.config.removedResearches = list.filter((x) => x !== got)
+    if (!this.config.removedResearches.length) delete this.config.removedResearches
+    this.config.researches.splice(Math.min(got.at, this.config.researches.length), 0, entry)
+    this.save()
+    return this.list().find((r) => r.id === entry.id)!
+  }
+
+  /** 같은 폴더를 다시 등록하면 뺀 줄을 지운다 (저장은 부르는 쪽이) */
+  private dropRemoved(folder: string): void {
+    const left = (this.config.removedResearches ?? []).filter((x) => x.entry.path !== folder && realOr(x.entry.path) !== folder)
+    if (left.length) this.config.removedResearches = left
+    else delete this.config.removedResearches
+  }
+}
+
+const realOr = (p: string) => { try { return fs.realpathSync(p) } catch { return p } }
+const isEntry = (r: unknown): r is RegisteredResearch => !!r && typeof (r as { id?: unknown }).id === 'string' && typeof (r as { path?: unknown }).path === 'string'
+
+/** 설정 파일의 등록 줄 하나. 읽은 키를 그대로 둔다: 예전 tags · kind: work도 고칠 때까지 그 모양으로 남는다 */
+function entryOf(r: RegisteredResearch): RegisteredResearch {
+  const tags = normalizeTags(r.tags, MAX_FIELD_LENGTH) ?? []
+  const fields = Array.isArray(r.fields) ? normalizeTags(r.fields, MAX_FIELD_LENGTH) ?? [] : undefined
+  return {
+    id: r.id, path: r.path,
+    ...((r.kind === 'work' || r.kind === 'research') && { kind: r.kind }),
+    ...(fields && { fields }),
+    ...(PROJECT_STATES.includes(r.state as ProjectState) && r.state !== 'active' && { state: r.state }),
+    ...(r.rail === true && { rail: true }),
+    ...(isColor(r.color) && { color: r.color }),
+    ...(tags.length && { tags }),
+    ...(typeof r.profileAt === 'string' && Number.isFinite(Date.parse(r.profileAt)) && { profileAt: r.profileAt }),
+  }
+}
+
+/** 설정 파일의 뺀 줄 목록 (removedResearches). 모양이 틀린 줄은 버린다 */
+function removedOf(raw: unknown): RemovedResearch[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((r: unknown): RemovedResearch[] => {
+    if (!r || typeof r !== 'object' || !('entry' in r) || !isEntry(r.entry) || !('removedAt' in r) || typeof r.removedAt !== 'string') return []
+    const at = 'at' in r && typeof r.at === 'number' && Number.isInteger(r.at) && r.at >= 0 ? r.at : Number.MAX_SAFE_INTEGER
+    const title = 'title' in r && typeof r.title === 'string' && r.title ? r.title : path.basename(r.entry.path)
+    return [{ entry: entryOf(r.entry), at, title, removedAt: r.removedAt }]
+  }).slice(0, REMOVED_KEEP)
 }
 
 function pluginsOf(raw: unknown): { plugins?: PluginStates } {

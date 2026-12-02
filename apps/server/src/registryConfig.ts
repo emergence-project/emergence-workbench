@@ -9,7 +9,7 @@ import type { ProjectColor, ProjectKind, ProjectState } from '@rw/core/contract/
  * 연구 저장소 경로는 기기마다 다르므로 git 저장소가 아니라 여기에 둔다.
  */
 /** load()가 읽어 AppConfig로 옮기는 키. latex는 예전 서식 하나(latexTemplates로 옮김). 이 밖의 키는 저장할 때 그대로 둔다 */
-export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins', 'openServer', 'workFolder'])
+export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins', 'openServer', 'workFolder', 'removedResearches'])
 
 export interface AppConfig {
   engine: Engine
@@ -28,6 +28,8 @@ export interface AppConfig {
   /** 내 정보(저자 · 커밋 이름)를 마지막으로 고친 때. 컴퓨터 사이에 더 늦게 고친 쪽을 따른다 (meSync.ts, 11/20) */
   meAt?: string
   researches: RegisteredResearch[]
+  /** 최근에 목록에서 뺀 프로젝트 (12/2): 등록 줄 전체와 그 자리(at). 새것부터 REMOVED_KEEP개까지. 앱을 다시 켜도 되돌리기가 되게 */
+  removedResearches?: RemovedResearch[]
   /** 설정 화면의 화면 설정 (테마, 글자 크기, 편집기 글꼴 등) */
   ui: UiSettings
   /** 설정 › 에이전트 (지시를 맥의 Claude가 언제 하는지) */
@@ -51,6 +53,11 @@ export interface AppConfig {
   /** 네트워킹에 따로 더한 사람 (저자와 소속에 있는 사람은 저절로 들어간다). peopleAt은 마지막으로 고친 때: 컴퓨터 사이에 더 늦게 고친 쪽을 따른다 (meSync.ts, 11/20) */
   people: Person[]; peopleAt?: string
 }
+
+/** 목록에서 뺀 줄 하나: 뺄 때의 등록 줄 · 목록 자리 · 제목 · 뺀 때 */
+export interface RemovedResearch { entry: RegisteredResearch; at: number; title: string; removedAt: string }
+/** 기억하는 뺀 줄 수. 넘으면 오래된 것부터 버린다 */
+export const REMOVED_KEEP = 10
 
 export interface Inspection {
   path: string
