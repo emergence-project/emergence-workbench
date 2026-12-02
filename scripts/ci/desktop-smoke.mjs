@@ -128,8 +128,9 @@ try {
   const sent = await fetch(base + '/api/papers/upload?name=readerGraph2010.pdf&id=1706.03762', { method: 'PUT', headers: { origin: base, 'content-type': 'application/octet-stream', 'x-rw-key': KEY }, body: pdf })
   const paper = sent.ok ? await sent.json() : undefined
   const sentText = sent.ok ? paper?.key : await sent.text()
-  // 502는 바깥 논문 정보(arXiv · Crossref)가 답하지 않았다는 뜻이다(paperAdd.ts): 묶은 서버의 잘못이 아니라 알리고 넘어간다 (12/2 arXiv API 403)
-  if (sent.status === 502) console.log(`! PDF 올리기는 바깥 논문 정보가 답하지 않아 건너뜀 (${sentText})`)
+  // arXiv · Crossref가 막거나(403 · 429) 고장 나서(5xx) 답을 거절한 것만 묶은 서버의 잘못이 아니라 경고로 넘긴다 (12/2 arXiv API 403).
+  // 연결 자체가 안 되는 것(fetch failed: DNS · TLS 인증서)과 우리 요청이 잘못된 다른 4xx는 그대로 실패다 (paperAdd.ts · app.ts의 502)
+  if (sent.status === 502 && /(arXiv|Crossref)\D*\((403|429|5\d\d)\)/.test(sentText ?? '')) console.log(`::warning::PDF 올리기는 바깥 논문 정보가 답을 거절해 건너뜀 (${sentText})`)
   else check(sent.ok && !!paper?.key, `PDF를 올리면 논문으로 들어감 (${sent.status} ${sentText})`)
 
   // ChatGPT로 답하기 (11/8): 앱이 이 OS용 Codex를 npm 저장소에서 받아 풀고 실행할 수 있어야 한다 (로그인은 사람이 해야 해서 시험하지 않는다)
