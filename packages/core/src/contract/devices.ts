@@ -16,6 +16,13 @@ export const DeviceAccount = z.object({
    * 이 칸을 모르는 옛 버전은 계약 검사 앞에서 버린다 (knownOnly)
    */
   limits: z.object({ five: LimitWindow.optional(), week: LimitWindow.optional(), at: z.string() }).strict().optional(),
+  /** 앱으로 더했지만 로그인하지 않은(풀린) 계정 (12/2 「다른 기기에 로그인하기」): 다른 기기 화면에서 「로그인」을 건다 */
+  off: z.literal(true).optional(),
+  /**
+   * 로그인 중 (12/2): 로그인 주소 · Codex의 한 번 쓰는 코드 · 오류. 서버에 보내는 알림에만 싣고 개인 저장소의 device.yaml에는 적지 않는다.
+   * 다른 기기 화면이 이 주소로 로그인하고, Claude는 받은 코드를 로그인 일(code)로 돌려보낸다
+   */
+  signing: z.object({ url: z.string().max(2000).optional(), userCode: z.string().max(40).optional(), error: z.string().max(300).optional() }).strict().optional(),
 }).strict()
 /** 컴퓨터가 올리는 기기 정보 (개인 저장소의 device.yaml, 서버에 1분마다 보내는 것) */
 export const DeviceRecord = z.object({
@@ -36,6 +43,15 @@ export const DeviceRecord = z.object({
 export const DeviceHelper = z.object({ slots: z.number().int().min(1).max(3), busy: z.number().int().min(0).max(50) }).strict()
 /** 다른 기기에서 뺄 계정 하나 (12/2 「다른 기기 계정 빼기」): 앱으로 더한 Claude · Codex 계정만 */
 export const DeviceAccountRef = z.object({ kind: z.enum(['claude', 'codex']), id: z.string().min(1).max(100) }).strict()
+/**
+ * 다른 기기에 거는 계정 일 (12/2 「다른 기기에 로그인하기」): 더하고 로그인 시작 · 다시 로그인 · 브라우저가 준 코드 넘기기.
+ * 서버가 걸어 두었다가 그 기기의 다음 알림 답으로 한 번 보낸다 (메모리에만, 10분 뒤 거둠)
+ */
+export const DeviceAccountJob = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('add'), kind: z.enum(['claude', 'codex']), name: z.string().trim().min(1).max(30), type: z.enum(['subscription', 'console']).optional() }).strict(),
+  z.object({ op: z.literal('login'), kind: z.enum(['claude', 'codex']), id: z.string().min(1).max(100) }).strict(),
+  z.object({ op: z.literal('code'), kind: z.enum(['claude', 'codex']), id: z.string().min(1).max(100), code: z.string().trim().min(1).max(500) }).strict(),
+])
 /** 새 버전을 받아 두고 다시 시작을 미루는 중 (11/29 0½단계): 기다리는 에이전트 대화 수와 언제부터 */
 export const DeviceWaiting = z.object({ chats: z.number().int().min(0).max(999), since: z.string().max(40) }).strict()
 /** 서버에 1분마다 보내는 알림: 기기 정보 + 피드백 돕기 (keys = 그 맥에서 도는 피드백 대화가 맡은 항목: 그 맥이 꺼지면 서버가 맡음을 푼다) */
@@ -49,6 +65,8 @@ export const DeviceBeat = DeviceRecord.extend({
    * accounts에는 로그인한 계정만 있어, 로그인이 풀린 계정을 빠진 것으로 잘못 보지 않게. 이 칸이 없는 알림(옛 버전 · 읽지 못함)으로는 끝났다고 보지 않는다
    */
   added: z.array(DeviceAccountRef).max(60).optional(),
+  /** 받은 계정 일이 실패한 까닭 (12/2): 실패 뒤 10분 동안 싣는다 */
+  jobError: z.string().max(300).optional(),
 }).strict()
 /** 앱 버전을 읽는 말로 (서버 deviceBuild.ts): 마지막 업데이트 번호 · 시각, 이 컴퓨터보다 몇 개 뒤 · 앞 */
 export const DeviceBuild = z.object({ pr: z.number().int().optional(), at: z.string().max(40), behind: z.number().int(), ahead: z.number().int() }).strict()
@@ -78,6 +96,10 @@ export const Device = DeviceRecord.extend({
   update: z.enum(['pending', 'sent']).optional(),
   /** 걸어 두었고 그 컴퓨터에서 아직 빠지지 않은 계정 (12/2). 그 컴퓨터가 다음에 알릴 때 받아 뺀다 */
   removing: z.array(DeviceAccountRef).max(30).optional(),
+  /** 걸어 두었고 그 컴퓨터가 아직 받지 않은 계정 일 수 (12/2) */
+  jobs: z.number().int().min(0).max(99).optional(),
+  /** 그 컴퓨터가 알린, 받은 계정 일의 실패 까닭 (12/2) */
+  jobError: z.string().max(300).optional(),
 }).strict()
 /** 서버 (11/20 2단계): 개인 저장소의 _settings/server.yaml에 적힌 컴퓨터. 다른 컴퓨터는 Tailscale 주소로 1분마다 알린다 */
 export const DeviceServer = z.object({
@@ -106,16 +128,21 @@ export const DeviceBeatReply = z.object({
   update: z.boolean().optional(),
   /** 이 컴퓨터에서 뺄 계정 (12/2): 받은 컴퓨터가 그 계정을 로그아웃하고 로그인 폴더를 지운다. 빠진 것을 서버가 볼 때까지 다시 보낸다. 이 칸을 모르는 옛 버전은 버린다 */
   remove: z.array(DeviceAccountRef).max(30).optional(),
+  /** 이 컴퓨터가 할 계정 일 (12/2 「다른 기기에 로그인하기」). 한 번만 보낸다. 이 칸을 모르는 옛 버전은 버린다 */
+  jobs: z.array(DeviceAccountJob).max(10).optional(),
   /** 서버의 계약 번호: 이 컴퓨터와 다르면 이 컴퓨터는 서버의 상태를 읽기만 한다 */
   contract: z.number().int().optional(),
 }).strict()
 export const DeviceLogoutBody = z.object({ name: z.string().min(1).max(100) }).strict()
 /** 다른 기기의 계정 빼기를 서버에 전한다 (서버가 아닌 맥 → 서버) */
 export const DeviceRemoveBody = z.object({ name: z.string().min(1).max(100), kind: z.enum(['claude', 'codex']), id: z.string().min(1).max(100) }).strict()
+/** 다른 기기에 계정 일을 건다 (화면 → 이 컴퓨터, 서버가 아닌 맥 → 서버) */
+export const DeviceJobBody = z.object({ name: z.string().min(1).max(100), job: DeviceAccountJob }).strict()
 export const DeviceOk = z.object({ ok: z.literal(true) }).strict()
 
 export type DeviceAccount = z.infer<typeof DeviceAccount>
 export type DeviceAccountRef = z.infer<typeof DeviceAccountRef>
+export type DeviceAccountJob = z.infer<typeof DeviceAccountJob>
 export type Device = z.infer<typeof Device>
 export type DeviceBuild = z.infer<typeof DeviceBuild>
 export type Devices = z.infer<typeof Devices>

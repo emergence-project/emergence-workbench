@@ -112,9 +112,18 @@ const KINDS: Record<AccountKind, KindSpec> = {
 
 /** 로그인 출력에서 브라우저 주소 */
 export const loginUrl = (out: string) => out.match(/https:\/\/\S+oauth\S*/)?.[0]
+// eslint-disable-next-line no-control-regex
+const plain = (out: string) => out.replace(/\x1b\[[0-9;]*m/g, '')
+/** `codex login --device-auth`의 출력에서 로그인 주소와 한 번 쓰는 코드 (12/2 「다른 기기에 로그인하기」) */
+export function deviceAuthOf(out: string): { url?: string; userCode?: string } {
+  const s = plain(out)
+  const url = s.match(/https:\/\/auth\.openai\.com\/\S+/)?.[0]
+  const userCode = s.match(/\b[A-Z0-9]{4}-[A-Z0-9]{4,6}\b/)?.[0]
+  return { ...(url && { url }), ...(userCode && { userCode }) }
+}
 
 export class ClaudeAccounts {
-  private signing = new Map<string, { proc: ChildProcess; url?: string; error?: string }>()
+  private signing = new Map<string, { proc: ChildProcess; url?: string; userCode?: string; error?: string }>()
   readonly kind: AccountKind
   private spec: KindSpec
   constructor(private configDir: string, private opts: { cli?: () => string | undefined; home?: string; global?: boolean; kind?: AccountKind } = {}) {
@@ -194,7 +203,7 @@ export class ClaudeAccounts {
       const isConsole = this.kind === 'claude' && (a.billing === 'console' || (saved?.type === 'console' && a.billing !== 'subscription'))
       const limits = a.email && !isConsole ? this.spec.limits(home) : undefined
       const spend = isConsole ? { ...claudeSpend(home), ...(saved?.limit !== undefined && { limit: saved.limit }) } : undefined
-      return { id, name, ...a, login: !!a.email, ...(saved?.type && { type: saved.type }), ...(limits && { limits }), ...(spend && { spend }), ...(s && { signing: { ...(s.url && { url: s.url }), ...(s.error && { error: s.error }) } }) }
+      return { id, name, ...a, login: !!a.email, ...(saved?.type && { type: saved.type }), ...(limits && { limits }), ...(spend && { spend }), ...(s && { signing: { ...(s.url && { url: s.url }), ...(s.userCode && { userCode: s.userCode }), ...(s.error && { error: s.error }) } }) }
     }
     return {
       kind: this.kind,
@@ -278,7 +287,7 @@ export class ClaudeAccounts {
    * 계정을 더하고 로그인을 시작한다. 처음 더한 계정은 중앙 · 피드백 답변에 쓴다 (11/16 사용자 선택).
    * type console = 콘솔 계정(Claude만, `claude auth login --console`), limit = 월 한도(달러)
    */
-  add(name: string, type: 'subscription' | 'console' = 'subscription', limit?: number): State {
+  add(name: string, type: 'subscription' | 'console' = 'subscription', limit?: number, remote = false): State {
     if (!this.cli()) throw new WorkbenchError(409, t(`이 컴퓨터에 ${this.spec.name}가 없어 계정을 더하지 못합니다`, `${this.spec.name} is not on this computer, so an account cannot be added`))
     const v = this.read()
     const id = `a${crypto.randomBytes(3).toString('hex')}`
@@ -289,11 +298,15 @@ export class ClaudeAccounts {
     // Codex: 이 컴퓨터의 설정(모델 · 생각 깊이 등)을 새 계정 폴더에도 (로그인 정보 auth.json은 복사하지 않는다)
     const toml = path.join(this.spec.defaultDir(this.opts.home), 'config.toml')
     if (this.kind === 'codex' && fs.existsSync(toml)) { fs.mkdirSync(this.dirOf(id)!, { recursive: true }); fs.copyFileSync(toml, path.join(this.dirOf(id)!, 'config.toml')) }
-    return this.login(id)
+    return this.login(id, remote)
   }
 
-  /** 그 계정 폴더로 `claude auth login`을 띄운다 (브라우저가 열린다). 기본 계정은 터미널에서 */
-  login(id: string): State {
+  /**
+   * 그 계정 폴더로 `claude auth login`을 띄운다 (브라우저가 열린다). 기본 계정은 터미널에서.
+   * remote = 다른 기기 화면에서 건 로그인 (12/2): Codex는 이 컴퓨터의 주소(localhost)로 돌아오는 브라우저 로그인 대신
+   * 어디서든 되는 기기 코드 로그인(--device-auth)을 쓴다. Claude는 같은 명령이고, 그 화면이 주소로 로그인한 뒤 코드를 넘긴다
+   */
+  login(id: string, remote = false): State {
     const dir = this.dirOf(id)
     if (!dir) throw new WorkbenchError(400, this.kind === 'codex' ? t('기본 계정은 「이 컴퓨터」 줄의 「다른 계정으로」에서 바꿉니다', 'Switch the default account with "Switch account" in the "This computer" row') : t('기본 계정은 터미널에서 claude → /login으로 바꿉니다', 'Switch the default account with claude → /login in the terminal'))
     const cli = this.cli()
@@ -301,23 +314,30 @@ export class ClaudeAccounts {
     this.signing.get(id)?.proc.kill()
     fs.mkdirSync(dir, { recursive: true })
     const isConsole = this.read().accounts.find((a) => a.id === id)?.type === 'console'
-    const proc = spawn(cli, this.spec.login(isConsole), { env: { ...claudeEnv(), [this.spec.envVar]: dir }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
-    const s: { proc: ChildProcess; url?: string; error?: string } = { proc }
+    const args = remote && this.kind === 'codex' ? ['login', '--device-auth'] : this.spec.login(isConsole)
+    const proc = spawn(cli, args, { env: { ...claudeEnv(), [this.spec.envVar]: dir }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+    const s: { proc: ChildProcess; url?: string; userCode?: string; error?: string } = { proc }
     this.signing.set(id, s)
     let out = ''
-    const take = (b: Buffer) => { out += b.toString(); s.url ??= loginUrl(out) }
+    const take = (b: Buffer) => {
+      out += b.toString()
+      if (args.includes('--device-auth')) { const d = deviceAuthOf(out); s.url ??= d.url; s.userCode ??= d.userCode } else s.url ??= loginUrl(out)
+    }
     proc.stdout?.on('data', take)
     proc.stderr?.on('data', take)
     proc.on('error', (e) => { s.error = e.message })
     proc.on('close', (code) => {
       if (this.signing.get(id) !== s) return
       if (code === 0 || this.spec.read(this.home, dir).email) this.signing.delete(id)
-      else s.error = out.trim().split('\n').at(-1)?.slice(0, 300) || t('로그인하지 못했습니다', 'Sign-in failed')
+      else s.error = plain(out).trim().split('\n').at(-1)?.slice(0, 300) || t('로그인하지 못했습니다', 'Sign-in failed')
     })
     // 10분 안에 끝나지 않으면 닫는다
     setTimeout(() => { if (this.signing.get(id) === s && proc.exitCode === null) { proc.kill(); s.error = t('10분 안에 로그인하지 않아 닫았습니다', 'Closed after 10 minutes without sign-in') } }, 10 * 60_000).unref()
     return this.state()
   }
+
+  /** 로그인 중인 계정이 있나 (다른 기기 화면에서 건 로그인이면 서버에 더 자주 알린다) */
+  signingNow(): boolean { return [...this.signing.values()].some((s) => s.proc.exitCode === null && !s.error) }
 
   /** 브라우저가 준 코드를 로그인 중인 claude에 넘긴다 */
   code(id: string, code: string): State {

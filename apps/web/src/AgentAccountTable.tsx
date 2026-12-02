@@ -5,7 +5,8 @@
 // 기기 기본 로그인은 그 기기에서만. 역할은 읽기만(고르기는 대화 기본 설정)
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { api as settingsApi, devicesApi, type AccountKind, type ClaudeAccountRow, type ClaudeAccounts, type Device, type DeviceAccount } from './api'
+import { api as settingsApi, devicesApi, type AccountKind, type ClaudeAccountRow, type ClaudeAccounts, type Device, type DeviceAccount, type Devices } from './api'
+import { RemoteLoginButton, RemoteSignRow, accountJob } from './AgentAccountRemote'
 import { AddAccountDialog } from './AgentAccountAdd'
 import { useAgentKinds } from './AgentPick'
 import { AgentLogo } from './agentLogos'
@@ -46,9 +47,18 @@ function AccountTable({ onSaved }: { onSaved(message: string): void }) {
   const here = { claude: remote ? hereClaude : claude, codex: remote ? hereCodex : codex }
   const [adding, setAdding] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const devices = useDevices()
+  // 다른 기기에 더하기 (12/2): 서버로 정한 컴퓨터가 있을 때만 (걸어 둘 곳), 켜진 기기만
+  const targets = devices?.server ? devices.devices.filter((d) => !d.this && d.online).map((d) => ({ name: d.name, label: `${d.label ?? d.name}${d.server ? t(' · 서버', ' · Server') : ''}` })) : []
   const add = useMutation({
-    mutationFn: ({ kind, name, type, limit }: { kind: AccountKind; name: string; type?: 'subscription' | 'console'; limit?: number }) => ACCOUNT_API[kind].add(name, type, limit),
-    onSuccess: (v) => { setErr(null); setAdding(false); client.setQueryData(accountKey(v.kind, remote), v) },
+    mutationFn: async ({ kind, name, type, limit, device }: { kind: AccountKind; name: string; type?: 'subscription' | 'console'; limit?: number; device?: string }) => {
+      if (!device) return ACCOUNT_API[kind].add(name, type, limit)
+      client.setQueryData(qk.devices, await accountJob(device, { op: 'add', kind, name, ...(type && { type }) }))
+      void client.invalidateQueries({ queryKey: accountKey(kind, false) })
+      onSaved(t('그 기기에 계정 추가를 걸었습니다. 받으면 표의 그 줄에 로그인 주소가 보입니다', 'Asked that device to add the account. Its sign-in link shows in the table once it takes it'))
+      return null
+    },
+    onSuccess: (v) => { setErr(null); setAdding(false); if (v) client.setQueryData(accountKey(v.kind, remote), v) },
     onError: (e: Error) => setErr(e.message),
   })
   const cli = { claude: !!here.claude?.cli, codex: !!here.codex?.cli }
@@ -62,14 +72,14 @@ function AccountTable({ onSaved }: { onSaved(message: string): void }) {
         {KINDS.map((k) => <ListRows key={`here-${k}`} kind={k} place={remote ? 'here' : 'only'} first={!remote && k === 'claude'} onSaved={onSaved} />)}
         <OtherDevices skipServer={remote} onSaved={onSaved} />
         <tfoot><tr><td colSpan={4}>
-          {cli.claude || cli.codex
+          {cli.claude || cli.codex || targets.length
             ? <button className="btn" data-ui="계정 추가" onClick={() => setAdding(true)}>{t('＋ 계정 추가', '＋ Add account')}</button>
             : <span className="muted">{t(`${HERE.ko}에 Claude Code · Codex가 없어 계정을 추가하지 못합니다.`, `Claude Code and Codex are not on ${HERE.en}, so accounts cannot be added.`)}</span>}
           {err && <span className="error-text"> {err}</span>}
         </td></tr></tfoot>
       </table>
     </div>
-    {adding && <AddAccountDialog cli={cli} busy={add.isPending} onClose={() => setAdding(false)} onAdd={(kind, name, type, limit) => add.mutate({ kind, name, type, limit })} />}
+    {adding && <AddAccountDialog cli={cli} busy={add.isPending} targets={targets} onClose={() => setAdding(false)} onAdd={(kind, name, type, limit, device) => add.mutate({ kind, name, type, limit, device })} />}
   </>)
 }
 
@@ -97,7 +107,7 @@ function ListRows({ kind, place, first, onSaved }: { kind: AccountKind; place: '
       {s.accounts.map((a, i) => (
         <AccountRow key={a.id} kind={kind} a={a} device={device} server={place === 'server'} mine={place !== 'server'}
           uses={place === 'here' ? [t(`「${HERE.ko}」 대화`, `"${HERE.En}" conversations`)] : usesOf(s, a.id)} link={first && i === 0}
-          busy={run.isPending} onRun={(f) => run.mutate(f)} onSaved={onSaved} onError={setErr} {...(place === 'server' && { onRemoteRemove: fromServer(a) })} />
+          busy={run.isPending} onRun={(f) => run.mutate(f)} onSaved={onSaved} onError={setErr} {...(place === 'server' && { onRemoteRemove: fromServer(a), ...(serverDevice && { remote: { name: serverDevice.name, done: () => void client.invalidateQueries({ queryKey: accountKey(kind, false) }) } }) })} />
       ))}
       {err && <tr><td colSpan={4} className="error-text">{err}</td></tr>}
     </tbody>
@@ -114,11 +124,13 @@ function AccountCell({ kind, name, plan, sub }: { kind: AccountKind; name: strin
   )
 }
 
-function AccountRow({ kind, a, device, server, mine, uses, link, busy, onRun, onSaved, onError, onRemoteRemove }: {
+function AccountRow({ kind, a, device, server, mine, uses, link, busy, onRun, onSaved, onError, onRemoteRemove, remote }: {
   kind: AccountKind; a: ClaudeAccountRow; device: string; server: boolean; mine: boolean; uses: string[]; link: boolean
   busy: boolean; onRun(f: () => Promise<ClaudeAccounts>): void; onSaved(m: string): void; onError(m: string): void
   /** 서버 줄의 빼기 (서버 컴퓨터가 바로 뺀다) */
   onRemoteRemove?: () => Promise<void>
+  /** 서버 줄의 로그인 (12/2): 서버 컴퓨터의 이름과, 건 뒤 목록을 다시 받기 */
+  remote?: { name: string; done(): void }
 }) {
   const [code, setCode] = useState('')
   const api = ACCOUNT_API[kind]
@@ -147,7 +159,10 @@ function AccountRow({ kind, a, device, server, mine, uses, link, busy, onRun, on
       </td>
       <td className="ag-manage">
         {!mine ? (onRemoteRemove
-          ? <RemoveOther name={a.name} device={device} now onRemove={onRemoteRemove} onSaved={onSaved} onError={onError} />
+          ? <span className="setup-acts">
+            {remote && (!a.login || a.signing?.error) && !(a.signing && !a.signing.error) && <RemoteLoginButton device={remote.name} kind={kind} id={a.id} onDone={remote.done} onError={onError} />}
+            <RemoveOther name={a.name} device={device} now onRemove={onRemoteRemove} onSaved={onSaved} onError={onError} />
+          </span>
           : <span className="muted">{t('그 기기에서', 'On that device')}</span>)
           : base ? <ThisComputerAction kind={kind} onSaved={onSaved} onError={onError} />
           : <span className="setup-acts">
@@ -156,6 +171,7 @@ function AccountRow({ kind, a, device, server, mine, uses, link, busy, onRun, on
           </span>}
       </td>
     </tr>
+    {!mine && remote && a.signing && <tr className="ag-extra"><td colSpan={4}><RemoteSignRow device={device} kind={kind} id={a.id} signing={a.signing} onDone={remote.done} onSaved={onSaved} onError={onError} /></td></tr>}
     {mine && (signing || mismatch || a.signing?.error || base) && <ExtraRow kind={kind} a={a} base={base} mismatch={mismatch} signing={!!signing} code={code} setCode={setCode} busy={busy} onRun={onRun} onSaved={onSaved} />}
   </>)
 }
@@ -245,22 +261,32 @@ function OtherDevices({ skipServer, onSaved }: { skipServer: boolean; onSaved(m:
   const data = useDevices()
   // 서버가 없으면 걸어 둘 곳이 없어 빼기를 보이지 않는다
   const relay = !!data?.server
-  const others = (data?.devices ?? []).filter((d) => !d.this && !(skipServer && d.server) && d.accounts.some(isAgent))
+  const others = (data?.devices ?? []).filter((d) => !d.this && !(skipServer && d.server) && (d.accounts.some(isAgent) || d.jobs || d.jobError))
   if (!others.length) return null
+  const done = (v?: Devices) => { setErr(null); if (v) client.setQueryData(qk.devices, v) }
   return (
     <tbody data-ui="다른 기기의 계정">
-      {others.flatMap((d: Device) => d.accounts.filter(isAgent).map((a, i) => (
+      {others.flatMap((d: Device) => [...(d.jobs || d.jobError ? [
+        <tr key={`${d.name}-jobs`} className="ag-extra" data-ui="다른 기기 계정 일"><td colSpan={4}>
+          {d.jobs ? <span className="muted">{t(`${d.label ?? d.name}가 받는 중입니다 (켜져 있으면 1분 안).`, `Waiting for ${d.label ?? d.name} to take it (within a minute when on).`)}</span>
+            : <span className="error-text">{t(`${d.label ?? d.name}: `, `${d.label ?? d.name}: `)}{d.jobError}</span>}
+        </td></tr>,
+      ] : []), ...d.accounts.filter(isAgent).flatMap((a, i) => [
         <tr key={`${d.name}-${i}`} className={d.online ? undefined : 'off'} data-ui="기기 계정" data-ui-item={d.label ?? d.name}>
-          <AccountCell kind={a.kind} name={a.name ?? t('기본 로그인', 'Default sign-in')} plan={a.plan} />
-          <td><DeviceName name={d.label ?? d.name} on={d.online} server={d.server} />{!d.online && <span className="ag-cell-sub">{t('꺼짐 · 마지막 값', 'Off · last known')}</span>}<Limits l={a.limits} /></td>
+          <AccountCell kind={a.kind} name={a.name ?? t('기본 로그인', 'Default sign-in')} plan={a.plan} sub={a.off && !a.signing ? t('로그인하지 않았습니다', 'Not signed in') : undefined} />
+          <td><DeviceName name={d.label ?? d.name} on={d.online && !a.off} server={d.server} />{!d.online && <span className="ag-cell-sub">{t('꺼짐 · 마지막 값', 'Off · last known')}</span>}<Limits l={a.limits} /></td>
           <td><span className="ag-cell-sub">—</span></td>
           <td className="ag-manage">{a.id && relay
             ? (d.removing?.some((r) => r.kind === a.kind && r.id === a.id)
               ? <span className="muted" data-ui="계정 빼는 중">{t('빼는 중 · 그 기기가 다음에 알릴 때', 'Removing · when that device next checks in')}</span>
-              : <RemoveOther name={a.name ?? a.id} device={d.label ?? d.name} online={d.online} onRemove={() => devicesApi.removeAccount(d.name, a.kind, a.id ?? '').then((v) => { client.setQueryData(qk.devices, v) })} onSaved={onSaved} onError={setErr} />)
+              : <span className="setup-acts">
+                {(a.off || a.signing?.error) && !(a.signing && !a.signing.error) && <RemoteLoginButton device={d.name} kind={a.kind} id={a.id} onDone={done} onError={setErr} />}
+                <RemoveOther name={a.name ?? a.id} device={d.label ?? d.name} online={d.online} onRemove={() => devicesApi.removeAccount(d.name, a.kind, a.id ?? '').then((v) => { client.setQueryData(qk.devices, v) })} onSaved={onSaved} onError={setErr} />
+              </span>)
             : <span className="muted">{t('그 기기에서', 'On that device')}</span>}</td>
-        </tr>
-      )))}
+        </tr>,
+        ...(a.id && a.signing ? [<tr key={`${d.name}-${i}-sign`} className="ag-extra"><td colSpan={4}><RemoteSignRow device={d.label ?? d.name} kind={a.kind} id={a.id} signing={a.signing} onDone={done} onSaved={onSaved} onError={setErr} /></td></tr>] : []),
+      ])])}
       {err && <tr><td colSpan={4} className="error-text">{err}</td></tr>}
     </tbody>
   )
@@ -268,7 +294,8 @@ function OtherDevices({ skipServer, onSaved }: { skipServer: boolean; onSaved(m:
 
 /** 기기 목록 (서버 줄 · 다른 기기 줄이 함께 쓴다) */
 function useDevices(on = true) {
-  return useQuery({ queryKey: qk.devices, queryFn: devicesApi.get, refetchInterval: 60_000, enabled: on }).data
+  // 다른 기기에 로그인을 건 동안(그 기기가 받는 중 · 로그인 중)은 3초마다 (12/2)
+  return useQuery({ queryKey: qk.devices, queryFn: devicesApi.get, enabled: on, refetchInterval: (q) => q.state.data?.devices.some((d) => d.jobs || d.accounts.some((a) => a.signing && !a.signing.error)) ? 3000 : 60_000 }).data
 }
 
 /**

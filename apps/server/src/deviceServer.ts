@@ -16,6 +16,8 @@ export interface ServerConfig { machine: string; label?: string; url: string; se
 export const SERVER_FILE = '_settings/server.yaml'
 /** 서버에 알리는 간격과, 켜진 것으로 보는 시간 */
 export const BEAT_MS = 60_000
+/** 로그인 중에 알리는 간격 (12/2 「다른 기기에 로그인하기」) */
+export const FAST_BEAT_MS = 5_000
 export const LIVE_MS = 3 * 60_000
 
 const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
@@ -70,6 +72,8 @@ function readLogouts(file: string | undefined): Map<string, HeldLogout> {
 }
 /** 걸어 둔 계정 빼기를 두는 파일 (12/2): { 컴퓨터: [{ kind, id, at, sent? }] } */
 export const REMOVALS_FILE = 'device-removals.json'
+/** 걸어 둔 계정 일을 거두는 때: 꺼져 있던 기기가 한참 뒤 켜지며 로그인을 띄우지 않게 */
+export const JOB_HOLD_MS = 10 * 60_000
 interface HeldRemove { kind: 'claude' | 'codex'; id: string; at: string; sent?: boolean }
 function readRemovals(file: string | undefined): Map<string, HeldRemove[]> {
   const out = new Map<string, HeldRemove[]>()
@@ -100,6 +104,8 @@ export class DeviceHub {
   private beats = new Map<string, { rec: Device; at: number }>()
   private logouts: Map<string, HeldLogout>
   private removals: Map<string, HeldRemove[]>
+  /** 걸어 둔 계정 일 (12/2): 메모리에만 (로그인 코드가 파일에 남지 않게), 다음 알림 답으로 한 번 보내고 JOB_HOLD_MS 뒤 거둔다 */
+  private jobs = new Map<string, { job: C.DeviceAccountJob; at: number }[]>()
   private updates = new Map<string, HeldUpdate>()
   private helpers = new Map<string, Helper>()
   /** 서버가 맡음을 푼 항목: 그 맥이 다시 알리면 멈추라고 보낸다 */
@@ -117,7 +123,7 @@ export class DeviceHub {
     if (!this.file) return
     try { writeAtomic(this.file, `${JSON.stringify(Object.fromEntries(this.logouts), null, 2)}\n`) } catch { /* 쓰지 못해도 켜져 있는 동안은 메모리의 것으로 전한다 */ }
   }
-  beat(beat: DeviceBeat, now = Date.now()): { logout: boolean; feedback: string[]; drop: string[]; update: boolean; remove: C.DeviceAccountRef[] } {
+  beat(beat: DeviceBeat, now = Date.now()): { logout: boolean; feedback: string[]; drop: string[]; update: boolean; remove: C.DeviceAccountRef[]; jobs: C.DeviceAccountJob[] } {
     // added는 빼기가 끝났는지 볼 때만 쓰고 기기 줄에는 싣지 않는다
     const { helper, added: _added, ...rec } = beat
     const was = this.helpers.get(rec.name)
@@ -144,7 +150,9 @@ export class DeviceHub {
     const logout = !!held && !done
     const drop = [...(this.drops.get(rec.name) ?? [])]
     this.drops.delete(rec.name)
-    return { logout, feedback, drop, update: this.updateFor(rec.name, now), remove: this.removeFor(rec.name, beat.added) }
+    const jobs = this.pendingJobs(rec.name, now)
+    this.jobs.delete(rec.name)
+    return { logout, feedback, drop, update: this.updateFor(rec.name, now), remove: this.removeFor(rec.name, beat.added), jobs }
   }
   /**
    * 이 알림의 답에 실을 계정 빼기 (12/2). 로그아웃과 같은 방식: 한 번 보낸 뒤의 알림에 그 계정이 없으면 전해진 것이라 지우고, 그대로면 다시 보낸다 (빼기는 여러 번 받아도 같다).
@@ -171,6 +179,16 @@ export class DeviceHub {
     this.removals.set(name, [...held, { ...ref, at: new Date(now).toISOString() }])
     this.saveRemovals()
   }
+  /** 다른 컴퓨터에 계정 일을 걸어 둔다 (12/2 「다른 기기에 로그인하기」): 그 컴퓨터가 다음에 알릴 때 답으로 한 번 받는다 */
+  queueJob(name: string, job: C.DeviceAccountJob, now = Date.now()): void {
+    const held = this.pendingJobs(name, now)
+    if (held.length >= 10) throw new WorkbenchError(409, t('그 기기에 걸어 둔 계정 일이 너무 많습니다. 그 기기가 알릴 때까지 기다려 주세요', 'Too many account requests are queued for that device. Wait until it checks in'))
+    this.jobs.set(name, [...(this.jobs.get(name) ?? []).filter((j) => now - j.at < JOB_HOLD_MS), { job, at: now }])
+  }
+  /** 걸어 두었고 아직 보내지 않은 계정 일 (오래된 것은 뺀다) */
+  private pendingJobs(name: string, now: number): C.DeviceAccountJob[] { return (this.jobs.get(name) ?? []).filter((j) => now - j.at < JOB_HOLD_MS).map((j) => j.job) }
+  /** 기기 줄의 「그 기기가 받는 중」 */
+  jobCount(name: string, now = Date.now()): number { return this.pendingJobs(name, now).length }
   /** 걸어 두었고 아직 빠지지 않은 계정 (기기 줄의 「빼는 중」) */
   removing(name: string): C.DeviceAccountRef[] { return (this.removals.get(name) ?? []).map(({ kind, id }) => ({ kind, id })) }
   /** 이 알림의 답에 「지금 업데이트」를 실을까: 걸어 둔 것을 한 번만 싣고, 전한 뒤의 다음 알림에서 표시를 지운다 */
@@ -200,7 +218,7 @@ export class DeviceHub {
   }
   /** 서버가 본 기기들 (켜짐: 3분 안에 알림) */
   live(now = Date.now()): Device[] {
-    return [...this.beats.values()].map(({ rec, at }) => ({ ...rec, this: false, online: now - at < LIVE_MS, live: true, ...(this.logouts.has(rec.name) && { logout: true }), ...((r) => r.length && { removing: r })(this.removing(rec.name)), ...((u) => u && { update: u })(this.updating(rec.name, now)) }))
+    return [...this.beats.values()].map(({ rec, at }) => ({ ...rec, this: false, online: now - at < LIVE_MS, live: true, ...(this.logouts.has(rec.name) && { logout: true }), ...((r) => r.length && { removing: r })(this.removing(rec.name)), ...((n) => n && { jobs: n })(this.jobCount(rec.name, now)), ...((u) => u && { update: u })(this.updating(rec.name, now)) }))
   }
   /** 자리가 남은 돕는 맥 (켜져 있고 가장 많이 남은 것). 없으면 undefined */
   free(now = Date.now()): string | undefined {
@@ -256,12 +274,12 @@ export const hubOf = (ctx: { deviceHub?: DeviceHub; opts: { configDir: string } 
  * 기기 목록을 합친다: 이 컴퓨터 + (서버가 본 기기 | 개인 저장소의 마지막 값). 서버가 본 것이 앞선다.
  * 이 컴퓨터는 맨 위, 나머지는 켜진 것 · 최근 것부터
  */
-export function mergeDevices(me: Device, seen: Device[], repo: Device[], server: string | null, pending: (name: string) => boolean = () => false, removing: (name: string) => C.DeviceAccountRef[] = () => []): Device[] {
+export function mergeDevices(me: Device, seen: Device[], repo: Device[], server: string | null, pending: (name: string) => boolean = () => false, removing: (name: string) => C.DeviceAccountRef[] = () => [], jobs: (name: string) => number = () => 0): Device[] {
   const by = new Map<string, Device>()
   for (const d of repo) by.set(d.name, d)
   for (const d of seen) if (d.name !== me.name) by.set(d.name, { ...d, this: false })
   const rest = [...by.values()].filter((d) => d.name !== me.name)
-    .map((d) => ({ ...d, ...(d.name === server && { server: true }), ...(pending(d.name) && { logout: true }), ...((r) => r.length && { removing: r })(removing(d.name)) }))
+    .map((d) => ({ ...d, ...(d.name === server && { server: true }), ...(pending(d.name) && { logout: true }), ...((r) => r.length && { removing: r })(removing(d.name)), ...((n) => n && { jobs: n })(jobs(d.name)) }))
     .sort((a, b) => Number(b.online) - Number(a.online) || Date.parse(b.seen) - Date.parse(a.seen))
   return [{ ...me, ...(me.name === server && { server: true }) }, ...rest]
 }
@@ -278,6 +296,11 @@ export function markLogout(devices: Device[], name: string, on: boolean): Device
 /** 서버가 아닌 컴퓨터에서 계정 빼기를 건 뒤: 서버에서 받아 둔 목록에 바로 적는다 (markLogout과 같은 까닭) */
 export function markRemove(devices: Device[], name: string, ref: C.DeviceAccountRef): Device[] {
   return devices.map((d) => (d.name === name ? { ...d, removing: [...(d.removing ?? []).filter((r) => !(r.kind === ref.kind && r.id === ref.id)), ref] } : d))
+}
+
+/** 서버가 아닌 컴퓨터에서 계정 일을 건 뒤: 받아 둔 목록에 바로 「그 기기가 받는 중」을 적는다 */
+export function markJob(devices: Device[], name: string): Device[] {
+  return devices.map((d) => (d.name === name ? { ...d, jobs: (d.jobs ?? 0) + 1 } : d))
 }
 
 /** 서버가 아닌 컴퓨터에서 「지금 업데이트」를 건 뒤: 서버에서 받아 둔 목록에 바로 적는다 (markLogout과 같은 까닭). 서버 자신이 대상이면 서버가 바로 하므로 sent */

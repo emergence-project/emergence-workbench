@@ -58,7 +58,8 @@ describe('명령 판정', () => {
     expect(Object.keys(ClaudeAccounts.shape.place.unwrap().shape).sort()).toEqual(['error', 'server'])
     // 11/30 콘솔 계정: type(더한 종류) · billing(구독 · 콘솔) · spend(이번 달 추정 달러 · 적은 한도). 키 · 토큰 · 조직 id는 싣지 않는다
     expect(Object.keys(ClaudeAccountRow.shape).sort()).toEqual(['billing', 'email', 'id', 'limits', 'login', 'name', 'plan', 'signing', 'spend', 'type'])
-    expect(Object.keys(ClaudeAccountRow.shape.signing.unwrap().shape).sort()).toEqual(['error', 'url'])
+    // 12/2 userCode: 다른 기기에서 건 Codex 기기 코드 로그인의 한 번 쓰는 코드. 사용자가 로그인 페이지에 넣는 것이고, 읽어도 토큰을 얻지 못한다 (토큰은 그 기기로만 간다)
+    expect(Object.keys(ClaudeAccountRow.shape.signing.unwrap().shape).sort()).toEqual(['error', 'url', 'userCode'])
     expect(Object.keys(ClaudeAccountRow.shape.spend.unwrap().shape).sort()).toEqual(['limit', 'month', 'usd'])
   })
   it('계정 길의 경계: 같은 길의 POST · 대문자 길 · 다른 주소와 한 줄 · codex 아래 길 · 중앙 · 읽기 전용 대화는 묻는다', () => {
