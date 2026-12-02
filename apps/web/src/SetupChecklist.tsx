@@ -9,6 +9,7 @@ import { Icon } from './icons'
 import { lang, onWindows, plural, t } from './i18n'
 import { PersonEditDialog } from './network/PersonEditDialog'
 import { announce, usePeople, useMe } from './network/people'
+import { useMultiDevice } from './multiDevice'
 import { qk } from './queries'
 import { go, href } from './router'
 import type { UiSettings } from '@rw/core'
@@ -62,6 +63,7 @@ const Edit = ({ label, onClick }: { label: string; onClick(): void }) =>
 
 export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message: string): void; onUiRestored(ui: UiSettings): void; /** 연결 절 줄 카드의 맨 아래 줄 (계정 화면의 「에이전트 계정」, 12/1) */ last?: ReactNode }) {
   const { setup, github, people, me, must, done } = useSetup()
+  const multi = useMultiDevice()
   const sync = useQuery({ queryKey: qk.account, queryFn: accountApi.get }).data?.sync ?? null
   const client = useQueryClient()
   const [editing, setEditing] = useState<'git' | 'me' | 'personal' | 'library' | null>(null)
@@ -102,7 +104,7 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
         </Row>
         <Row ok={(s?.projects ?? 0) > 0} name={t('첫 프로젝트', 'First project')} ui="첫 프로젝트">
           {s && s.projects > 0 ? t(`${s.projects}개 등록됨. `, `${plural(s.projects, 'project', 'projects')} registered. `) : t('아직 없음. ', 'None yet. ')}
-          {s?.elsewhere.length ? t('아래 "다른 컴퓨터의 프로젝트"에서 받거나, ', 'Download one from "Projects on your other computers" below, or ') : ''}{t('홈의 "＋ 프로젝트 등록"에서 새로 만들거나 GitHub 저장소 · 이 컴퓨터 폴더를 더합니다.', 'Start a new one, or add a GitHub repository or a folder on this computer, with "＋ Register project" on Home.')}
+          {multi && s?.elsewhere.length ? t('아래 "다른 컴퓨터의 프로젝트"에서 받거나, ', 'Download one from "Projects on your other computers" below, or ') : ''}{t('홈의 "＋ 프로젝트 등록"에서 새로 만들거나 GitHub 저장소 · 이 컴퓨터 폴더를 더합니다.', 'Start a new one, or add a GitHub repository or a folder on this computer, with "＋ Register project" on Home.')}
         </Row>
       </div>
 

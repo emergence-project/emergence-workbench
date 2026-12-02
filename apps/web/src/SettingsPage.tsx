@@ -1,5 +1,4 @@
 import { UI_OPTIONS, DEFAULT_UI, type UiSettings } from '@rw/core'
-import { DeviceList } from './DeviceList'
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { AppInfo } from './AppInfo'
 import { AppUpdate, useBundledApp } from './AppUpdate'
@@ -8,6 +7,8 @@ import { FeatureSettings } from './FeatureSettings'
 import { SyncSettings } from './SyncSettings'
 import { BackupSettings } from './BackupSettings'
 import { PhoneSettings } from './PhoneSettings'
+import { MultiDeviceSettings } from './MultiDeviceSettings'
+import { useMultiDevice } from './multiDevice'
 import { CommonRulesSettings } from './CommonRulesSettings'
 import { LibrarySettings, LIBRARY_SECTIONS } from './LibrarySettings'
 import { AGENT_SUBS, go, type AgentSub } from './router'
@@ -46,24 +47,33 @@ export const SETTINGS_PARTS = [
   { key: 'update', label: t('앱 기본정보', 'About this app') },
   { key: 'backup', label: t('백업', 'Backup') },
   { key: 'sync', label: t('동기화', 'Sync') },
-  // 기기 관리 (11/20 사용자 "설정에서 관리", "기기 관리로 하자"): 이 앱을 쓰는 컴퓨터. 옛 주소 #/server · #/settings/server도 여기
-  { key: 'devices', label: t('기기 관리', 'Devices') },
   { key: 'agents', label: t('에이전트', 'Agents') },
   // 기능 (11/27 사용자 결정 "실험 기능을 플러그인으로 설치 · 제거, 컴퓨터마다"): 내장 플러그인 설치 · 제거
   { key: 'features', label: t('기능', 'Features') },
-  { key: 'phone', label: t('폰에서 보기', 'On your phone') },
   // 아래 줄은 규칙 파일의 절 제목 (RuleSubs)
   { key: 'rules', label: t('공통 규칙', 'Common rules') },
   { key: 'library', label: t('라이브러리 관리', 'Library') },
   { key: 'screen', label: t('화면', 'Display') },
   { key: 'latex', label: 'LaTeX' },
+  // 고급 (12/2 공개 배포 준비 「기본은 맥 한 대 혼자 쓰기」): 하위 줄 「여러 기기로 쓰기」 · 「폰에서 보기」(켰을 때만)
+  { key: 'advanced', label: t('고급', 'Advanced') },
 ] as const
 
-/** 옛 편집기 · PDF 폴더 주소와 라이브러리 하위 절도 해당 설정 묶음으로 연다. */
-const partOf = (part?: string) => {
+/**
+ * 고급의 하위 줄 (12/2). 「여러 기기로 쓰기」는 예전 「기기 관리」 자리(주소 #/settings/devices 그대로, 옛 주소 #/server도 여기)이고,
+ * 켜면 그 쪽에 서버 · 기기 목록이 이어지고 「폰에서 보기」(#/settings/phone)가 생긴다
+ */
+export const ADVANCED_PARTS = [
+  { key: 'devices', label: t('여러 기기로 쓰기', 'Use on several devices') },
+  { key: 'phone', label: t('폰에서 보기', 'On your phone') },
+] as const
+
+/** 옛 편집기 · PDF 폴더 주소와 라이브러리 하위 절도 해당 설정 묶음으로 연다. 고급은 첫 하위 줄로, 여러 기기로 쓰기가 꺼져 있으면 폰에서 보기도 그 쪽으로 */
+const partOf = (part: string | undefined, multi: boolean) => {
   if (part === 'editor') return 'latex'
   if (part === 'papers' || LIBRARY_SECTIONS.some((s) => s.id === part)) return 'library'
-  return SETTINGS_PARTS.some((p) => p.key === part) ? part! : SETTINGS_PARTS[0].key
+  if (part === 'advanced' || (part === 'phone' && !multi)) return 'devices'
+  return SETTINGS_PARTS.some((p) => p.key === part) || ADVANCED_PARTS.some((p) => p.key === part) ? part! : SETTINGS_PARTS[0].key
 }
 
 /** 사이드바 목차를 내는 주인 이름 (noteScreen의 publishToc) */
@@ -73,11 +83,12 @@ const SET_TOC = 'settings-side'
  * 설정의 왼쪽 사이드바 (11/29 사용자 결정 "머리줄을 두자, 탭 목차와 문서 목차를 나눌 거면 단추를 두자"):
  * 머리줄은 프로젝트 · 지식 사이드바와 같은 부품(SideTabs)이고, 보기 단추 둘이 설정 목록과 지금 연 쪽의 목차를 가른다.
  * 목차는 가운데 쪽의 절 제목(앱 기본정보 · 업데이트 · 업데이트 이력처럼, 다른 화면과 같은 pageToc.tsx가 읽는다, 11/30)이고, 기능 쪽만 기능 이름(누르면 그 기능)이다.
- * 「에이전트」 아래에는 하위 줄 넷(계정과 기기관리 · 대화 기본 설정 · 권한과 자동화 범위 · 도구와 연결)을 들여 쓴다 (12/1 사용자 결정. 프로젝트 사이드바의 「프로젝트 정보 › 현황 · 변경사항 · 규칙」과 같은 부품 .tree-notes · .nav.tree-note).
- * 「에이전트」를 누르면 첫 하위 줄(계정과 기기관리)이 열린다.
+ * 「에이전트」 아래에는 하위 줄 넷(계정 · 대화 기본 설정 · 권한과 자동화 범위 · 도구와 연결)을 들여 쓴다 (12/1 사용자 결정. 프로젝트 사이드바의 「프로젝트 정보 › 현황 · 변경사항 · 규칙」과 같은 부품 .tree-notes · .nav.tree-note).
+ * 「에이전트」를 누르면 첫 하위 줄(계정)이 열린다. 맨 아래 「고급」도 같은 모양으로 「여러 기기로 쓰기」 · 「폰에서 보기」(켰을 때만)를 들여 쓴다 (12/2).
  */
 export function SettingsSide({ part, item, sub }: { part?: string; item?: string; sub?: AgentSub }) {
-  const cur = partOf(part)
+  const multi = useMultiDevice()
+  const cur = partOf(part, multi)
   const plugins = useQuery({ queryKey: qk.plugins, queryFn: pluginsCalls.plugins, staleTime: Infinity, enabled: cur === 'features' })
   const features = plugins.data?.plugins
   const rows = useMemo<{ title: string; open(): void; on?: boolean }[]>(() => cur !== 'features' ? []
@@ -86,30 +97,34 @@ export function SettingsSide({ part, item, sub }: { part?: string; item?: string
     publishToc(rows.length ? { owner: SET_TOC, sections: rows.map((r) => ({ title: r.title, level: 2 })), current: rows.findIndex((r) => r.on), jump: (i) => rows[i]?.open() } : null, SET_TOC)
   }, [rows])
   useEffect(() => () => publishToc(null, SET_TOC), [])
+  /** 하위 줄을 가진 묶음: 고른 표시는 하위 줄에만 (프로젝트 정보 줄과 같게, 두 줄이 함께 켜지지 않는다). 묶음 이름을 누르면 첫 하위 줄 */
+  const group = (key: string, label: string, first: () => void, subs: { key: string; label: string; on: boolean; open(): void }[]) => (
+    <div key={key} className="set-side-group">
+      <button className="nav" aria-expanded data-ui="설정 줄" data-ui-item={label} onClick={first}>
+        <span className="label">{label}</span>
+      </button>
+      <div className="tree-notes side-sub">
+        {subs.map((x) => (
+          <button key={x.key} className={`nav tree-note${x.on ? ' on' : ''}`} aria-current={x.on ? 'page' : undefined} data-ui="설정 하위 줄" data-ui-item={x.label} onClick={x.open}>
+            <span className="label">{x.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
   return (
     <SideTabs label={t('설정', 'Settings')}>
       <div className="set-side" data-ui="설정 목록">
-        {SETTINGS_PARTS.map((p) => p.key !== 'agents' ? (
+        {SETTINGS_PARTS.map((p) => p.key === 'agents'
+          ? group(p.key, p.label, () => go({ page: 'settings', part: p.key, sub: AGENT_SUBS[0] }),
+            AGENT_SUBS.map((k) => ({ key: k, label: AGENT_SUB_NAME[k](multi), on: cur === p.key && (sub ?? AGENT_SUBS[0]) === k, open: () => go({ page: 'settings', part: p.key, sub: k }) })))
+          : p.key === 'advanced'
+          ? group(p.key, p.label, () => go({ page: 'settings', part: ADVANCED_PARTS[0].key }),
+            ADVANCED_PARTS.filter((a) => multi || a.key !== 'phone').map((a) => ({ key: a.key, label: a.label, on: cur === a.key, open: () => go({ page: 'settings', part: a.key }) })))
+          : (
           <button key={p.key} className={`nav${cur === p.key ? ' on' : ''}`} data-ui="설정 줄" data-ui-item={p.label} onClick={() => go({ page: 'settings', part: p.key })}>
             <span className="label">{p.label}</span>
           </button>
-        ) : (
-          <div key={p.key} className="set-side-group">
-            {/* 고른 표시는 하위 줄에만 (프로젝트 정보 줄과 같게): 두 줄이 함께 켜지지 않는다 */}
-            <button className="nav" aria-expanded data-ui="설정 줄" data-ui-item={p.label} onClick={() => go({ page: 'settings', part: p.key, sub: AGENT_SUBS[0] })}>
-              <span className="label">{p.label}</span>
-            </button>
-            <div className="tree-notes side-sub">
-              {AGENT_SUBS.map((k) => {
-                const on = cur === p.key && (sub ?? AGENT_SUBS[0]) === k
-                return (
-                  <button key={k} className={`nav tree-note${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} data-ui="설정 하위 줄" data-ui-item={AGENT_SUB_NAME[k]()} onClick={() => go({ page: 'settings', part: p.key, sub: k })}>
-                    <span className="label">{AGENT_SUB_NAME[k]()}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
         ))}
       </div>
     </SideTabs>
@@ -117,7 +132,8 @@ export function SettingsSide({ part, item, sub }: { part?: string; item?: string
 }
 
 export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { ui: UiSettings; onChange(patch: Partial<UiSettings>): void; part?: string; pr?: number; item?: string; sub?: AgentSub; onSaved(message: string): void }) {
-  const cur = partOf(part)
+  const multi = useMultiDevice()
+  const cur = partOf(part, multi)
   const agentSub = sub ?? AGENT_SUBS[0]
   const bundledApp = useBundledApp()
   const show = (key: string) => cur === key
@@ -193,14 +209,15 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
               <SyncSettings />
             </section>}
 
+            {/* 여러 기기로 쓰기 (12/2): 예전 기기 관리 자리. 부위 이름(data-ui)은 옛 피드백과 맞게 그대로 */}
             {show('devices') && <section data-ui="기기 관리">
-              <div className="sec-head"><h2>{t('기기 관리', 'Devices')}</h2></div>
-              <DeviceList />
+              <div className="sec-head"><h2>{t('여러 기기로 쓰기', 'Use on several devices')}</h2></div>
+              <MultiDeviceSettings />
             </section>}
 
             {/* 쪽 제목은 하위 쪽 이름 (12/1): 어느 설정인지는 왼쪽 목록의 「에이전트」가 보인다 */}
             {show('agents') && <section data-ui="에이전트 묶음" data-sub={agentSub}>
-              <div className="sec-head"><h2>{AGENT_SUB_NAME[agentSub]()}</h2></div>
+              <div className="sec-head"><h2>{AGENT_SUB_NAME[agentSub](multi)}</h2></div>
               <AgentSettings sub={agentSub} onSaved={onSaved} />
             </section>}
 

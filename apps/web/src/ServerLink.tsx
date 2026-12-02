@@ -14,6 +14,7 @@ import { anyPending } from './autosave'
 import { flash } from './flash'
 import { Icon } from './icons'
 import { t } from './i18n'
+import { useMultiDevice } from './multiDevice'
 import { qk } from './queries'
 import { anyUnsent } from './unsent'
 
@@ -89,7 +90,9 @@ export function ServerLink() {
     // 창을 연 때라 보통 잃을 것이 없지만, 있으면 넘어가지 않는다
     if (step.go && !holdsWork()) location.assign(step.go)
   }, [p, home])
-  if (s.kind === 'none') return null
+  // 여러 기기로 쓰기가 꺼진 맥(12/2 혼자 쓰기)에는 상단바 서버 표시가 없다. 서버를 정해 두면 꺼지지 않으므로 서버가 있는 맥에서는 늘 보인다
+  const multi = useMultiDevice()
+  if (!multi || s.kind === 'none') return null
   if (s.kind === 'open') return (
     // 초록 점 = 서버에 연결됨 (11/30 사용자 결정 9e C, 뜻이 있는 색 일곱째 --s-connected). 이 버튼은 닿아 있을 때만 보이므로 점도 그때만
     <button className="icon-btn tb-server" data-ui="서버 화면 열기" data-tip={t(`서버에 연결됨 · 서버 화면 열기 (${s.name})`, `Connected to the server · Open the server screen (${s.name})`)} aria-label={t(`서버에 연결됨 — 서버 화면 열기: ${s.name}`, `Connected to the server: open the server screen of ${s.name}`)} onClick={() => leaveTo(s.url, true, s.name)}>{Icon.server}<span className="tb-server-dot" aria-hidden /></button>
