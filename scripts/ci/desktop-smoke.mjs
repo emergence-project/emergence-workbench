@@ -9,6 +9,7 @@
 //   4. PDF를 끌어다 놓듯 올리면 논문이 라이브러리에 들어가는지
 //   5. 창처럼 열쇠를 넘겨 켠 서버가 열쇠 없는 요청을 받지 않는지 (appKey.ts, 공용 PC에서 남의 앱이 열리지 않게)
 //   5-1. 처음 켠 앱이 피드백을 관리자에게 저절로 보내지 않는지 (배포 계약 4)
+//   5-2. 처음 켠 앱의 화면 언어가 영어인지 (12/2 사용자 결정 「배포 버전은 영어를 기본으로」)
 //   6. (--shots) 크롬으로 첫 화면 · 프로젝트 · 논문 · 설정을 찍고 콘솔 오류가 없는지. --print면 그림을 기록에 base64 JPEG로도 남긴다(CI 기록에서 보려고)
 // 하나라도 어긋나면 실패한다. 서버 기록은 끝에 보인다.
 import { spawn } from 'node:child_process'
@@ -88,6 +89,10 @@ try {
   const fbRes = await get('/api/feedback')
   const fb = fbRes.ok ? await fbRes.json() : null
   check(!!fb && (fb.relay === null || fb.relay?.auto === false), `처음 켠 앱은 피드백을 관리자에게 저절로 보내지 않음 (${!fb ? `/api/feedback ${fbRes.status}` : fb.relay ? `중계 있음, auto=${fb.relay.auto}` : '중계 없음'})`)
+
+  // 배포판은 영어로 시작한다 (12/2 사용자 결정): 처음 켠 앱(새 설치 표식 firstRun)의 화면 언어는 English, 설정 › 화면 › 언어에서 바꾼다
+  const ui = await (await get('/api/settings')).json().catch(() => null)
+  check(ui?.ui?.language === 'en', `처음 켠 앱은 영어로 시작함 (language=${ui?.ui?.language})`)
 
   // 공용 구글 클라이언트 (11/30, 배포 계약 4의 예외): 묶음에 들었으면 서버가 읽어 「구글에 연결」이 켜지고, 화면에는 있다는 것만 간다. 값은 출력하지 않는다
   const pub = (() => { try { return JSON.parse(fs.readFileSync(path.join(standalone, 'app/google-public.json'), 'utf8')) } catch { return null } })()

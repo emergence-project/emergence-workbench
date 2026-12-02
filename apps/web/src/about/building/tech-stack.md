@@ -21,7 +21,7 @@ code: [packages/core/src/contract/**]
   - 화면: React, TanStack Query(화면 캐시, 바뀐 자료만 다시 받기, 10/15), CodeMirror 6(편집기), markdown-it(노트 그리기), pdf.js(PDF 보기), KaTeX(수식), xterm(터미널), sigma.js · graphology · d3-force(지식 지도).
   - 묶음: pnpm 작업 공간(`apps/*`, `packages/*`), Vite(화면 빌드), vitest(테스트), Playwright(화면 그림 · 브라우저 검사).
 - **데스크톱 창은 Tauri (10/30).** 크롬 앱 창 대신 가볍고 안정적인 Tauri 창을 씁니다("개발이 오래 걸려도 화면이 깔끔하고 에러가 적고 가볍고 안정적인 것이 더 중요"). 창만 Tauri이고 서버는 뒤에서 도는 서비스라 창을 닫아도 에이전트 대화는 이어집니다.
-- **화면 언어는 한국어가 기본, 영어도.** 화면 글은 `t('한국어', 'English')`로 둘 다 쓰고, 저장 값은 한국어 그대로 둡니다(연구 파일을 읽는 코드가 한국어로 찾습니다).
+- **화면 언어는 한국어와 영어, 배포판은 영어로 시작.** 새로 설치한 앱은 English로 시작하고 설정 › 화면 › 언어에서 바꿉니다(12/2 사용자 결정 「배포 버전은 영어를 기본으로」. 그 전부터 쓰던 설치와 개발용 예제 모드는 한국어 그대로). 화면 글은 `t('한국어', 'English')`로 둘 다 쓰고, 저장 값은 한국어 그대로 둡니다(연구 파일을 읽는 코드가 한국어로 찾습니다).
 
 <!-- en -->
 - **Files and git, no database, as the source of truth.** Records are plain text (Markdown, YAML, LaTeX) and git keeps the history. They read and compile without the app, and agents use the same files. A database is allowed only as a search index (requirements, "What we won't do").
@@ -37,4 +37,4 @@ code: [packages/core/src/contract/**]
   - Screens: React, TanStack Query (screen cache, refetch only what changed, 10/15), CodeMirror 6 (editor), markdown-it (rendering notes), pdf.js (PDF viewer), KaTeX (math), xterm (terminal), sigma.js · graphology · d3-force (knowledge map).
   - Tooling: pnpm workspace (`apps/*`, `packages/*`), Vite (screen build), vitest (tests), Playwright (screenshots and browser checks).
 - **Desktop window: Tauri (10/30).** A light, stable Tauri window instead of a Chrome app window ("taking longer is fine; clean screens, few errors, light and stable matter more"). Only the window is Tauri; the server runs as a background service, so closing the window does not stop agent conversations.
-- **Korean first, English too.** Screen text is written as `t('한국어', 'English')`, and stored values stay in Korean (the code that reads research files looks for Korean).
+- **Korean and English; the released app starts in English.** A new install starts in English and is changed in Settings › Display › Language (12/2 user decision "the released app starts in English"; installs in use before and the development sample mode stay Korean). Screen text is written as `t('한국어', 'English')`, and stored values stay in Korean (the code that reads research files looks for Korean).
