@@ -401,9 +401,19 @@ export class FeedbackChats extends SharedChats {
     // 맡기(handoff.yaml · 올리기) 전에 거절한다 (12/2 재검토)
     const appBad = appWithStateError(b)
     if (appBad) throw new WorkbenchError(400, appBad)
+    // 명세만 보내며 새 app(✓)을 달면: 그 처리의 PR(commit "#n")이 합쳐져 지금 도는 앱에 들어 있음을 앱이 확인한 때만 받는다 (12/2 사용자 결정 「바깥에서도 ✓」)
+    const e0 = listAllFeedback(fb.dir).find((x) => x.key === b.key)
+    if (!e0) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
+    const fresh = !b.state && freshAppMarks(e0.status?.done_when, b.done_when)
+    // 새 ✓는 app: true로만 받는다 (앱이 지금 시각을 적는다): 있던 것과 다른 시각 글은 앞당겨 적는 것이라 거절 (12/2 검토)
+    if (fresh && (b.done_when ?? []).some((d) => typeof d.app === 'string' && !(e0.status?.done_when ?? []).some((o) => o.text === d.text.trim() && o.app === d.app))) throw new WorkbenchError(400, t('새 app(✓)은 true로 보내세요 (앱이 지금 시각을 적습니다). 있던 ✓는 그 시각 그대로 보냅니다', 'Send a new app (✓) as true (the app writes the current time). Send an existing ✓ with its time unchanged'))
+    const appChecked = fresh ? await this.outsidePrInApp(e0.status?.commit) : false
+    // 반영 뒤(사용자 차례)에는 맡지 않고 ✓만 단다: 완료 조건의 글 · 차례 · pr 표시와 있던 ✓는 그대로, 새 app만 더한 것만 받는다
+    if (appChecked && !agentTurns(e0).length) return this.outsideMarks(fb, e0.status?.commit, b)
     await this.takeFeedback(b.key, b.me)
     // 적기 바로 앞에서 다시 본다 (이 뒤로 기다림이 없다)
     const { e } = this.outsideTurn(fb.dir, b.key, b.me)
+    if (appChecked && e.status?.commit !== e0.status?.commit) throw new WorkbenchError(409, t('기다리는 동안 처리가 바뀌어 app(✓)을 받지 않습니다. 다시 읽고 보내세요', 'The handling changed meanwhile, so app (✓) is not taken. Read it again and resend'))
     const held = unconfirmedAnswerError(e, b, Date.now())
     if (held) throw new WorkbenchError(400, held)
     const r = writeFeedbackAnswer(fb.dir, b.key, {
@@ -418,9 +428,37 @@ export class FeedbackChats extends SharedChats {
       ...(b.state === '반영' && b.pr && { commit: `#${b.pr}` }),
       ...(b.replies && { replies: b.replies }),
       ...pickSpec(b),
+      ...(appChecked && { appChecked }),
     }, b.me)
     fb.written?.()
     return { key: b.key, ...(r.state && { state: r.state }), replies: r.replies }
+  }
+
+  /** 앱 밖 처리의 app(✓) 앞에: 지금 처리의 결과가 PR 번호(#n)이고 그 PR이 합쳐져 지금 도는 앱에 들어 있는가. 아니면 까닭과 함께 던진다 */
+  private async outsidePrInApp(commit: string | undefined): Promise<true> {
+    const m = /^#(\d+)$/.exec(commit ?? '')
+    if (!m) throw new WorkbenchError(409, t(`지금 처리의 결과(${commit ?? '없음'})가 PR 번호(#n)가 아니라 app(✓)을 받지 않습니다`, `The result of this handling (${commit ?? 'none'}) is not a PR number (#n), so app (✓) is not taken`))
+    const v = this.deps.prInApp ? await this.deps.prInApp(Number(m[1])) : undefined
+    if (v === true) return true
+    throw new WorkbenchError(409, v === false
+      ? t(`지금 도는 앱에 PR ${commit}이 아직 없습니다. 합쳐서 앱이 업데이트된 뒤 앱에서 확인하고 다시 보내세요`, `The running app does not contain PR ${commit} yet. Once it is merged and the app updated, check it in the app and send again`)
+      : t('지금 도는 앱 버전에 이 PR이 들어 있는지 확인할 수 없어 app(✓)을 받지 않습니다', 'Cannot check whether the running app version contains this PR, so app (✓) is not taken'))
+  }
+
+  /** 사용자 차례(반영 뒤)에 앱 밖 에이전트가 ✓만 단다: 다른 칸은 받지 않고, 완료 조건은 글 · 차례 · pr 표시와 있던 app 시각이 그대로여야 한다 */
+  private outsideMarks(fb: { dir: string; written?: () => void }, commit: string | undefined, b: AgentFeedbackAnswerBody): FeedbackAnswered {
+    // PR을 확인하는 동안(git) 새 처리 · 판정이 들어왔을 수 있다 (12/2 검토): 지금 파일로 다시 읽어 같은 처리 · 사용자 차례인지 본다. 이 뒤로 기다림이 없다
+    const e = listAllFeedback(fb.dir).find((x) => x.key === b.key)
+    if (!e || e.status?.commit !== commit || agentTurns(e).length) throw new WorkbenchError(409, t('기다리는 동안 처리가 바뀌어 app(✓)을 받지 않습니다. 다시 읽고 보내세요', 'The handling changed meanwhile, so app (✓) is not taken. Read it again and resend'))
+    const extra = b.note || b.understood || b.cause || b.clean || b.ask || b.miss || b.lesson || b.pr || b.replies?.length || b.scope || b.target || b.verify
+    const old = e.status?.done_when ?? []
+    const sent = b.done_when ?? []
+    // 새 ✓는 app: true로만 (앱이 지금 시각을 적는다. 시각을 보내 앞당겨 적지 못하게)
+    const same = sent.length === old.length && sent.every((d, i) => d.text.trim() === old[i]!.text && !!d.pr === !!old[i]!.pr && (old[i]!.app ? d.app === old[i]!.app : !d.app || d.app === true))
+    if (extra || !same) throw new WorkbenchError(409, t('사용자 차례(반영 뒤)에는 완료 조건의 app(✓)만 더할 수 있습니다: 완료 조건 전체를 글 · 차례 · pr 표시 · 있던 ✓ 그대로 보내고 새 app만 더하세요', 'In the user\'s turn (after 반영) only app (✓) marks can be added: send the whole done_when list with its text, order, pr marks and existing ✓ unchanged, adding only new app marks'))
+    writeFeedbackAnswer(fb.dir, b.key, { done_when: sent, appChecked: true }, b.me)
+    fb.written?.()
+    return { key: b.key, replies: 0 }
   }
 
   /** 처리를 적는다. 적지 못하면(깨진 처리 기록 파일 등) 방금 적은 판정을 되돌려, 한 호출이 전부 되거나 전부 안 되게 한다 (사이에 기다림이 없어 다른 쓰기가 끼지 않는다) */

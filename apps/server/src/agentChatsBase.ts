@@ -157,8 +157,8 @@ export interface AgentChatsDeps {
   feedback?: { dir: string; written?: () => void; claims?: { local?: true; taken(key: string, since: number): boolean; claim(key: string, since: number, machine?: string): Promise<boolean> }; elsewhere?: () => boolean; helpers?: { free(): string | undefined; assign(name: string, keys: string[]): void; unstarted?(): string[] } }
   /** 설정 › 에이전트 (피드백을 언제 맡기고 언제 합치나 · 한 차례 한도) */
   settings?: () => AgentSettings; groupRoom?: () => boolean // groupRoom = 단체방 · 토론 (12/2 새 설치는 꺼짐, 없으면 켜짐)
-  /** 합친 커밋이 지금 도는 앱에 들어 있는가 (모르면 undefined) */
-  inApp?: (sha: string) => Promise<boolean | undefined>
+  inApp?: (sha: string) => Promise<boolean | undefined> // 합친 커밋이 지금 도는 앱에 들어 있는가 (모르면 undefined)
+  prInApp?: (pr: number) => Promise<boolean | undefined> // PR 번호(squash 제목 「(#n)」)가 도는 앱에 있는가 (앱 밖 처리의 app(✓) 앞에, 12/2)
   /**
    * 새 버전이 준비돼 다시 시작을 기다리는 중인가 (restartHold.ts, 11/29 결정 12. closing = 다시 시작을 건 뒤). 이 동안 새 차례는 시작하지 않고
    * 줄을 세운다(줄 서지 않는 차례는 holdsBack): 도는 차례가 늘지 않아야 기다림이 끝난다. 줄 선 차례는 파일에 남아 다시 켜진 뒤 시작한다

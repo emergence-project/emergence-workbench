@@ -484,7 +484,7 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
     } else {
       if (a.mockups?.length && !raw?.state) throw new Error(t('시안을 붙일 처리가 아직 없습니다. state와 함께 보내세요', 'There is no handling to attach mockups to yet. Send them with a state'))
       if (hasSpec(a) && !raw?.state) throw new Error(t('명세(완료 조건 · 범위 · 대상 · 확인 방법)를 붙일 처리가 아직 없습니다. state와 함께 보내세요', 'There is no handling to attach spec fields (done_when, scope, target, verify) to yet. Send them with a state'))
-      if (!a.appChecked && freshAppMarks(item.status?.done_when, a.done_when)) throw new Error(t('완료 조건의 app(✓)은 앱이 그 처리의 PR이 지금 도는 앱에 들어 있음을 확인할 수 있을 때만 받습니다 (앱 안 피드백 대화에서, PR을 합친 뒤 앱이 업데이트되면). 있던 ✓는 그 시각 그대로 보내면 됩니다', 'A done-when app (✓) is taken only when the app can check that the PR of this handling is in the running app (in the app\'s feedback conversation, after the PR is merged and the app updated). Send an existing ✓ with its time unchanged'))
+      if (!a.appChecked && freshAppMarks(item.status?.done_when, a.done_when)) throw new Error(t('완료 조건의 app(✓)은 앱이 그 처리의 PR이 지금 도는 앱에 들어 있음을 확인할 수 있을 때만 받습니다 (PR을 합친 뒤 앱이 업데이트되면). 있던 ✓는 그 시각 그대로 보내면 됩니다', 'A done-when app (✓) is taken only when the app can check that the PR of this handling is in the running app (after the PR is merged and the app updated). Send an existing ✓ with its time unchanged'))
       if (a.mockups?.length) doc.setIn([key, 'mockups'], doc.createNode([...(Array.isArray(raw!.mockups) ? raw!.mockups : []), ...a.mockups]))
       // 명세 칸만: 지금 판을 고친다 (판 번호 · 처리 시각은 그대로. 예: PR이 앱에 들어가 앱에서 확인한 완료 조건에 app을 단다)
       for (const [k, v] of Object.entries(specToWrite(a, now))) doc.setIn([key, k], doc.createNode(v))
