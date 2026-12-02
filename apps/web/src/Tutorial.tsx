@@ -33,7 +33,7 @@ export function TutorialPage() {
   const [busy, setBusy] = useState(false)
   const run = async (f: () => Promise<TutorialView | void>) => {
     setBusy(true)
-    try { const v = await f(); if (v) client.setQueryData(qk.tutorial, v) } catch (e) { flash((e as Error).message) } finally { setBusy(false) }
+    try { const v = await f(); if (v) client.setQueryData(qk.tutorial, v) } catch (e) { flash(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
   const login = claude?.login === true
   const folder = !!tut?.folder

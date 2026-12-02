@@ -211,7 +211,7 @@ function FolderGuide() {
       client.setQueryData(qk.tutorial, await tutorialApi.folder(rid))
       void client.invalidateQueries({ queryKey: qk.researches })
       back()
-    } catch (e) { flash((e as Error).message) }
+    } catch (e) { flash(e instanceof Error ? e.message : String(e)) }
   }
   return <>
     <RegisterDialog sandbox={list?.sandbox} all={list?.researches ?? []} start="folder" tutorial onClose={() => setStep(null)} onRegistered={(id) => void registered(id)} />
@@ -237,7 +237,7 @@ function AskGuide({ route, tut }: { route: Route; tut: TutorialView }) {
   const typing = useRect(['[data-ui="적기 칸"] .record-attached'])
   if (!rid || !('rid' in route) || route.rid !== rid) return null
   const finish = async () => {
-    try { client.setQueryData(qk.tutorial, await tutorialApi.state('done')); back() } catch (e) { flash((e as Error).message) }
+    try { client.setQueryData(qk.tutorial, await tutorialApi.state('done')); back() } catch (e) { flash(e instanceof Error ? e.message : String(e)) }
   }
   const card = `[data-ui="기록 줄"][data-ui-item="${ask?.id ?? ''}"]`
   if (ask?.answer) return <>
