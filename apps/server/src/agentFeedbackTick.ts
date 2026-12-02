@@ -404,9 +404,12 @@ export class FeedbackChats extends SharedChats {
     // 명세만 보내며 새 app(✓)을 달면: 그 처리의 PR(commit "#n")이 합쳐져 지금 도는 앱에 들어 있음을 앱이 확인한 때만 받는다 (12/2 사용자 결정 「바깥에서도 ✓」)
     const e0 = listAllFeedback(fb.dir).find((x) => x.key === b.key)
     if (!e0) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
-    const appChecked = !b.state && freshAppMarks(e0.status?.done_when, b.done_when) ? await this.outsidePrInApp(e0.status?.commit) : false
+    const fresh = !b.state && freshAppMarks(e0.status?.done_when, b.done_when)
+    // 새 ✓는 app: true로만 받는다 (앱이 지금 시각을 적는다): 있던 것과 다른 시각 글은 앞당겨 적는 것이라 거절 (12/2 검토)
+    if (fresh && (b.done_when ?? []).some((d) => typeof d.app === 'string' && !(e0.status?.done_when ?? []).some((o) => o.text === d.text.trim() && o.app === d.app))) throw new WorkbenchError(400, t('새 app(✓)은 true로 보내세요 (앱이 지금 시각을 적습니다). 있던 ✓는 그 시각 그대로 보냅니다', 'Send a new app (✓) as true (the app writes the current time). Send an existing ✓ with its time unchanged'))
+    const appChecked = fresh ? await this.outsidePrInApp(e0.status?.commit) : false
     // 반영 뒤(사용자 차례)에는 맡지 않고 ✓만 단다: 완료 조건의 글 · 차례 · pr 표시와 있던 ✓는 그대로, 새 app만 더한 것만 받는다
-    if (appChecked && !agentTurns(e0).length) return this.outsideMarks(fb, e0, b)
+    if (appChecked && !agentTurns(e0).length) return this.outsideMarks(fb, e0.status?.commit, b)
     await this.takeFeedback(b.key, b.me)
     // 적기 바로 앞에서 다시 본다 (이 뒤로 기다림이 없다)
     const { e } = this.outsideTurn(fb.dir, b.key, b.me)
@@ -443,11 +446,15 @@ export class FeedbackChats extends SharedChats {
   }
 
   /** 사용자 차례(반영 뒤)에 앱 밖 에이전트가 ✓만 단다: 다른 칸은 받지 않고, 완료 조건은 글 · 차례 · pr 표시와 있던 app 시각이 그대로여야 한다 */
-  private outsideMarks(fb: { dir: string; written?: () => void }, e: FeedbackListItem, b: AgentFeedbackAnswerBody): FeedbackAnswered {
+  private outsideMarks(fb: { dir: string; written?: () => void }, commit: string | undefined, b: AgentFeedbackAnswerBody): FeedbackAnswered {
+    // PR을 확인하는 동안(git) 새 처리 · 판정이 들어왔을 수 있다 (12/2 검토): 지금 파일로 다시 읽어 같은 처리 · 사용자 차례인지 본다. 이 뒤로 기다림이 없다
+    const e = listAllFeedback(fb.dir).find((x) => x.key === b.key)
+    if (!e || e.status?.commit !== commit || agentTurns(e).length) throw new WorkbenchError(409, t('기다리는 동안 처리가 바뀌어 app(✓)을 받지 않습니다. 다시 읽고 보내세요', 'The handling changed meanwhile, so app (✓) is not taken. Read it again and resend'))
     const extra = b.note || b.understood || b.cause || b.clean || b.ask || b.miss || b.lesson || b.pr || b.replies?.length || b.scope || b.target || b.verify
     const old = e.status?.done_when ?? []
     const sent = b.done_when ?? []
-    const same = sent.length === old.length && sent.every((d, i) => d.text.trim() === old[i]!.text && !!d.pr === !!old[i]!.pr && (!old[i]!.app || d.app === old[i]!.app))
+    // 새 ✓는 app: true로만 (앱이 지금 시각을 적는다. 시각을 보내 앞당겨 적지 못하게)
+    const same = sent.length === old.length && sent.every((d, i) => d.text.trim() === old[i]!.text && !!d.pr === !!old[i]!.pr && (old[i]!.app ? d.app === old[i]!.app : !d.app || d.app === true))
     if (extra || !same) throw new WorkbenchError(409, t('사용자 차례(반영 뒤)에는 완료 조건의 app(✓)만 더할 수 있습니다: 완료 조건 전체를 글 · 차례 · pr 표시 · 있던 ✓ 그대로 보내고 새 app만 더하세요', 'In the user\'s turn (after 반영) only app (✓) marks can be added: send the whole done_when list with its text, order, pr marks and existing ✓ unchanged, adding only new app marks'))
     writeFeedbackAnswer(fb.dir, b.key, { done_when: sent, appChecked: true }, b.me)
     fb.written?.()

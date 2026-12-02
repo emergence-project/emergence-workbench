@@ -559,6 +559,8 @@ describe('앱 밖 처리의 완료 조건 app(✓) (12/2 사용자 결정 「바
     expect(at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
     expect(readClaims(fb)[NEW]).toBeUndefined()
     expect(listAllFeedback(fb).find((e) => e.key === NEW)!.status!.state).toBe('반영')
+    // 새 ✓의 시각은 앱이 적는다: 시각 글을 보내면 받지 않는다
+    await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다.', pr: true, app: at }, { text: '좁은 폭에서도 보인다.', app: '2026-01-01T00:00' }] })).rejects.toThrow(/true/)
     // 있던 ✓는 그 시각 그대로 보내야 하고, 두 번째 줄에 새 ✓를 더한다
     await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다.', pr: true }, { text: '좁은 폭에서도 보인다.', app: true }] })).rejects.toThrow(/app/)
     await chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다.', pr: true, app: at }, { text: '좁은 폭에서도 보인다.', app: true }] })
