@@ -52,6 +52,21 @@ export const FeedbackEntry = z.object({
   sender: z.string().optional(),
 }).strict()
 
+/**
+ * 보고서를 작업 명세로 (12/2 PR1b, 규약 4절): 받은 에이전트가 보고서만 보고 모호함 없이 일하게 하는 칸. 모두 에이전트가 처리 기록에 적고, 없으면 옛 양식.
+ * 완료 조건 한 줄: pr = PR에서 통과, app = 지금 앱 버전에 그 PR이 들어 있고 앱에서 확인한 시각(YYYY-MM-DDTHH:MM). app이 있어야 ✓
+ */
+export const FeedbackDoneWhen = z.object({ text: z.string(), pr: z.literal(true).optional(), app: z.string().optional() }).strict()
+/** 범위: 바꾼다 · 바꾸지 않는다 (한 줄에 하나) */
+export const FeedbackScope = z.object({ change: z.array(z.string()), keep: z.array(z.string()) }).strict()
+/** 명세 칸 넷: 완료 조건 · 범위 · 대상(화면 주소 · data-ui · 파일) · 확인 방법. 처리와 다시 처리한 이력(revised)이 함께 쓴다 */
+const specFields = {
+  done_when: z.array(FeedbackDoneWhen).optional(),
+  scope: FeedbackScope.optional(),
+  target: z.string().optional(),
+  verify: z.string().optional(),
+}
+
 /** 다시 처리하기 전의 처리 (status.yaml revised) */
 export const FeedbackRevision = z.object({
   /** 이 처리를 되돌려 보낸 반려의 시각 */
@@ -68,6 +83,7 @@ export const FeedbackRevision = z.object({
   /** 그 처리의 전후 그림 [전, 후] (feedback/ 기준) */
   pictures: z.array(z.string()).optional(),
   mockups: z.array(z.string()).optional(),
+  ...specFields,
 }).strict()
 /** 코멘트에 단 답 (status.yaml replies). to = 그 코멘트의 at. mockups = 이 답에 붙인 시안 (feedback/ 기준 그림 · html 경로) */
 export const FeedbackReply = z.object({ at: z.string(), to: z.string(), note: z.string(), by: z.string().optional(), mockups: z.array(z.string()).optional() }).strict()
@@ -100,14 +116,29 @@ export const FeedbackStatus = z.object({
   /** 이 처리에 붙인 시안: feedback/ 기준 그림과 같은 이름의 .html (11/19 피드백에서 시안 보기) */
   mockups: z.array(z.string()).optional(),
   replies: z.array(FeedbackReply).optional(),
+  ...specFields,
 }).strict()
 
 /** 승인·반려 한 번 */
 export const FeedbackVerdictEntry = z.object({ verdict: z.enum(FEEDBACK_VERDICTS), at: z.string(), note: z.string().optional(), edited: z.string().optional() }).strict()
 /** 최신 승인·반려와 그 전의 것들(history, 오래된 것부터) */
 export const FeedbackReview = FeedbackVerdictEntry.extend({ history: z.array(FeedbackVerdictEntry).optional() }).strict()
-/** 코멘트 한 번 (reviews.yaml comments): 승인·반려를 바꾸지 않는 말 */
-export const FeedbackComment = z.object({ at: z.string(), note: z.string(), edited: z.string().optional() }).strict()
+/**
+ * 사용자가 보고서를 고친 것 (12/2 PR1b): 처리 기록은 에이전트만 쓰므로 사용자 답 파일의 코멘트 한 줄에 고친 값만 적는다(규약 5절).
+ * 답 없는 코멘트라 에이전트 차례가 되고(6절 1), 에이전트가 다음 판에 반영한 뒤 그 코멘트에 답한다. 칸마다 고친 뒤의 값 전체.
+ * 빈 값 (12/2 검토): 완료 조건은 한 줄 이상, 범위는 바꾼다 · 바꾸지 않는다 중 한 줄 이상이어야 한다(빈 목록은 거절).
+ * decided: ''는 「정한 것을 지움」이다. 제목 · 완료 조건 · 범위의 줄은 한 줄 글이라 줄바꿈을 받지 않는다(정한 것은 여러 줄)
+ */
+const oneLine = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\r\n]*$/, 'one line, no line break')
+export const FeedbackReportEdit = z.object({
+  title: oneLine(500).optional(),
+  done_when: z.array(oneLine(500)).min(1).max(20).optional(),
+  scope: z.object({ change: z.array(oneLine(300)).max(20), keep: z.array(oneLine(300)).max(20) }).strict()
+    .refine((x) => x.change.length + x.keep.length > 0, 'scope needs at least one line').optional(),
+  decided: z.string().trim().max(2000).optional(),
+}).strict()
+/** 코멘트 한 번 (reviews.yaml comments): 승인·반려를 바꾸지 않는 말. edit = 보고서를 고친 코멘트 */
+export const FeedbackComment = z.object({ at: z.string(), note: z.string(), edited: z.string().optional(), edit: FeedbackReportEdit.optional() }).strict()
 /** 같은 지적이라 대표 항목으로 합친 예전 코멘트 (원문 그대로) */
 export const MergedFeedback = z.object({
   date: z.string(), time: z.string(), kind, target: z.string(), text: z.string(), n: z.number(),
@@ -215,6 +246,8 @@ export const EditFeedbackBody = z.object({ date: z.string(), time: z.string(), t
 /** 승인·반려·진행·중단·논의 (verdict: null이면 마지막 것을 취소) */
 export const FeedbackReviewBody = z.object({ key: z.string(), verdict: z.enum(FEEDBACK_VERDICTS).nullable(), note: z.string().optional() })
 export const FeedbackCommentBody = z.object({ key: z.string(), note: z.string() })
+/** POST /feedback/report-edit: 보고서 고치기. base(필수) = 고친 값을 견준 판의 처리 시각(handled_at): 그 사이 새 판이 생겼으면 409 */
+export const FeedbackReportEditBody = z.object({ key: z.string(), base: z.string().min(1), edit: FeedbackReportEdit }).strict()
 /** 내가 쓴 글(수정 요청 · 승인 · 코멘트) 고치기: at으로 찾는다 */
 export const FeedbackNoteBody = z.object({ key: z.string(), at: z.string(), note: z.string() })
 
@@ -231,6 +264,10 @@ export type FeedbackBundleBody = z.infer<typeof FeedbackBundleBody>
 export type FeedbackImported = z.infer<typeof FeedbackImported>
 export type FeedbackRelayed = z.infer<typeof FeedbackRelayed>
 export type FeedbackRevision = z.infer<typeof FeedbackRevision>
+export type FeedbackDoneWhen = z.infer<typeof FeedbackDoneWhen>
+export type FeedbackScope = z.infer<typeof FeedbackScope>
+export type FeedbackReportEdit = z.infer<typeof FeedbackReportEdit>
+export type FeedbackReportEditBody = z.input<typeof FeedbackReportEditBody>
 export type FeedbackReply = z.infer<typeof FeedbackReply>
 export type FeedbackStatus = z.infer<typeof FeedbackStatus>
 export type FeedbackVerdictEntry = z.infer<typeof FeedbackVerdictEntry>

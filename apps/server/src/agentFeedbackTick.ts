@@ -19,6 +19,7 @@ import { claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedb
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
+import { appWithStateError, freshAppMarks, pickSpec } from './feedbackSpec.js'
 
 const now = () => new Date().toISOString()
 /** 바뀐 파일 목록을 읽지 못했을 때 알리기 전에 조용히 다시 읽는 횟수 (1분마다 한 번) */
@@ -286,6 +287,11 @@ export class FeedbackChats extends SharedChats {
       return e
     }
     const e = check()
+    // state와 함께 온 app(✓)은 시안 복사 · 그림 · 판정을 쓰기 전에 거절한다 (12/2 재검토)
+    const appBad = appWithStateError(b)
+    if (appBad) throw new WorkbenchError(400, appBad)
+    // 명세만 보내며 새 app(✓)을 달면: 이 대화의 PR이 지금 처리의 결과이고, 합쳐져 지금 도는 앱에 들어 있음을 앱이 확인한 때만 받는다 (12/2 검토)
+    const appChecked = !b.state && freshAppMarks(e.status?.done_when, b.done_when) ? await this.appHasPr(c, e.status?.commit) : false
     let pictures: string[] | undefined
     if (b.after) {
       if (!this.deps.app || !c.worktree || !c.branch || !c.pr) throw new WorkbenchError(409, t('PR을 연 뒤에 고친 뒤 그림을 받을 수 있습니다', 'Open the PR before asking for the after picture'))
@@ -316,10 +322,24 @@ export class FeedbackChats extends SharedChats {
       ...(b.state === '반영' && c.pr && { commit: `#${c.pr.number}` }),
       ...(pictures && { pictures }),
       ...mockups,
+      ...pickSpec(b),
+      ...(appChecked && { appChecked }),
     })
     fb.written?.()
     this.touch(c)
     return { key, ...(r.state && { state: r.state }), ...(b.verdict && { verdict: b.verdict }), ...(pictures && { pictures }), replies: r.replies }
+  }
+
+  /** 완료 조건의 app(✓) 앞에: 이 대화의 PR이 지금 처리의 결과(commit "#n")이고 합친 커밋이 지금 도는 앱에 들어 있는가. 아니면 까닭과 함께 던진다 */
+  private async appHasPr(c: Stored, commit: string | undefined): Promise<true> {
+    const pr = c.pr?.number
+    if (!pr || commit !== `#${pr}`) throw new WorkbenchError(409, t(`지금 처리의 결과(${commit ?? '없음'})가 이 대화의 PR이 아니라 app(✓)을 받지 않습니다`, `The result of this handling (${commit ?? 'none'}) is not this conversation's PR, so app (✓) is not taken`))
+    if (!c.merged) throw new WorkbenchError(409, t(`PR #${pr}이 아직 합쳐지지 않아 app(✓)을 받지 않습니다`, `PR #${pr} is not merged yet, so app (✓) is not taken`))
+    const v = this.deps.inApp ? await this.deps.inApp(c.merged) : undefined
+    if (v === true) return true
+    throw new WorkbenchError(409, v === false
+      ? t(`지금 도는 앱에 PR #${pr}이 아직 없습니다. 앱이 업데이트된 뒤 앱에서 확인하고 다시 보내세요`, `The running app does not contain PR #${pr} yet. After the app updates, check it in the app and send again`)
+      : t('지금 도는 앱 버전에 이 PR이 들어 있는지 확인할 수 없어 app(✓)을 받지 않습니다', 'Cannot check whether the running app version contains this PR, so app (✓) is not taken'))
   }
 
   /**
@@ -378,6 +398,9 @@ export class FeedbackChats extends SharedChats {
   async agentFeedbackAnswer(b: AgentFeedbackAnswerBody): Promise<FeedbackAnswered> {
     const fb = this.deps.feedback
     if (!fb) throw new WorkbenchError(400, t('피드백 폴더가 없습니다', 'There is no feedback folder'))
+    // 맡기(handoff.yaml · 올리기) 전에 거절한다 (12/2 재검토)
+    const appBad = appWithStateError(b)
+    if (appBad) throw new WorkbenchError(400, appBad)
     await this.takeFeedback(b.key, b.me)
     // 적기 바로 앞에서 다시 본다 (이 뒤로 기다림이 없다)
     const { e } = this.outsideTurn(fb.dir, b.key, b.me)
@@ -394,6 +417,7 @@ export class FeedbackChats extends SharedChats {
       ...(b.lesson && { lesson: b.lesson }),
       ...(b.state === '반영' && b.pr && { commit: `#${b.pr}` }),
       ...(b.replies && { replies: b.replies }),
+      ...pickSpec(b),
     }, b.me)
     fb.written?.()
     return { key: b.key, ...(r.state && { state: r.state }), replies: r.replies }

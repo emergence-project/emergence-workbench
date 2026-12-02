@@ -99,8 +99,8 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 /* 펼친 줄은 표 바탕과 같은 --bg (말풍선 .ac-me가 --bg-sunken이라 움푹한 바탕 위에서는 보이지 않는다) */
 .fbp-row-open > td { padding: var(--sp-2) 0 var(--sp-4); background: var(--bg); }
 
-/* 펼친 항목 = 보고서 한 장 + 대화 (한 칸, 폭과 상관없이 나누지 않는다) */
-.fbp-entry { display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-sm); max-width: 860px; }
+/* 펼친 항목 = 보고서 한 장 + 대화 (한 칸, 폭과 상관없이 나누지 않는다). 보고서 · 대화 머리 · 말풍선 줄기 · 입력란은 표와 같은 폭 (12/2 사용자 결정, 말풍선 하나는 75%까지) */
+.fbp-entry { display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-sm); }
 .fbp-rep { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4) var(--sp-5); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); }
 .fbp-rep-head { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .fbp-rep-head > .tag { flex: none; }
@@ -156,6 +156,49 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-merged > summary { cursor: pointer; font-size: var(--fs-xs); color: var(--text-3); }
 .fbp-merged-one { display: flex; flex-direction: column; gap: 2px; padding: 6px 0 0 var(--sp-3); border-left: 2px solid var(--line); margin-top: 6px; }
 .fbp-merged-one > .muted { font-size: var(--fs-xs); }
+/* 작업 명세 (12/2 PR1b): 완료 조건 ☐/✓ (✓ 줄 끝 흐린 확인 시각, PR에서 통과는 흐린 알약) · 범위 두 열 · 정한 것 · 작업 정보(접힘) */
+.fbp-done { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.fbp-done-line { display: flex; align-items: baseline; gap: 6px; }
+.fbp-done-box { flex: none; color: var(--text-3); }
+.fbp-done-line.ok .fbp-done-box { color: var(--s-solved); }
+.fbp-done-text { min-width: 0; flex: 1; }
+.fbp-done-at { flex: none; font-size: var(--fs-2xs); color: var(--text-3); white-space: nowrap; }
+.fbp-done-pr { flex: none; font-size: var(--fs-2xs); color: var(--text-3); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 6px; white-space: nowrap; }
+.fbp-done-x { flex: none; opacity: 0; }
+.fbp-done-line:is(:hover, :focus-within) .fbp-done-x { opacity: 1; }
+.fbp-done-add .a { font-size: var(--fs-sm); color: var(--text-3); }
+.fbp-scope { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.fbp-scope th, .fbp-scope td { border: 0; background: none; }
+.fbp-scope th { text-align: left; font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-3); padding: 0 var(--sp-3) 2px 0; }
+.fbp-scope td { vertical-align: top; padding: 0 var(--sp-3) 0 0; }
+.fbp-said + .fbp-said, .fbp-said + .fbp-ed { margin-top: 2px; }
+.fbp-more-btn { font-size: var(--fs-sm); }
+.fbp-more { display: grid; gap: var(--sp-2); margin-top: var(--sp-2); }
+.fbp-more b { display: block; font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-3); }
+.fbp-mine { display: inline-block; margin-left: var(--sp-2); font-size: var(--fs-2xs); font-weight: var(--fw-normal); color: var(--text-3); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 6px; vertical-align: 2px; white-space: nowrap; }
+.fbp-clash { display: inline-block; margin-left: var(--sp-2); font-size: var(--fs-2xs); font-weight: var(--fw-normal); white-space: nowrap; }
+.fbp-legacy { font-size: var(--fs-xs); color: var(--text-3); background: var(--bg-side); border: 1px dashed var(--line-strong); border-radius: var(--r-sm); padding: var(--sp-2) var(--sp-3); }
+.fbp-newver { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-2); background: var(--bg-side); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-3); }
+.fbp-newver .a { font-size: inherit; }
+.fbp-rep-foot { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--line); }
+.fbp-rep-foot .fbp-earlier { padding-top: 0; border-top: 0; flex: 1 1 auto; }
+.fbp-rep-foot:not(:has(> *)) { display: none; }
+.fbp-chat-now { font-size: var(--fs-xs); margin-left: auto; }
+/* 고치기: 상자 없이 같은 표에서. 고칠 칸은 옅은 밑줄, 누른 칸은 옅은 바탕 + 진한 밑줄. 흐린 칸 · 그림 · 행동 줄은 고칠 수 없다 */
+.fbp-ed { display: block; width: 100%; margin: 0; padding: 0 2px; resize: none; overflow: hidden; font: inherit; color: inherit; line-height: inherit; background: transparent; border: 0; border-radius: var(--r-xs); box-shadow: inset 0 -1px 0 var(--line-strong); outline: none; }
+.fbp-ed:hover { background: var(--bg-side); }
+.fbp-ed:focus { background: var(--bg-sunken); box-shadow: inset 0 -1.5px 0 var(--text-3); }
+.fbp-done-line .fbp-ed { flex: 1; min-width: 0; }
+.fbp-rep-title .fbp-ed { font-weight: inherit; }
+.fbp-rep-edit.on { background: var(--bg-hover); color: var(--text); }
+.fbp-edit-hint { margin: 0; font-size: var(--fs-xs); color: var(--text-3); }
+.fbp-rep.editing .fbp-rep-row.locked > dd, .fbp-rep.editing .fbp-rep-row.locked > dd :where(*) { color: var(--text-3); }
+.fbp-rep.editing .fbp-rep-row.locked > dd :is(button, a) { pointer-events: none; }
+.fbp-rep.editing .fbp-rep-row.locked .hover-actions { display: none; }
+.fbp-rep.editing :is(.fbp-figs, .fbp-merged, .fbp-rep-foot) { opacity: .45; pointer-events: none; }
+.fbp-edit-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); margin-top: var(--sp-1); }
+.fbp-edit-bar .sp { flex: 1; }
+.fbp-edit-bar > .muted { font-size: var(--fs-xs); min-width: 0; }
 /* 폰 폭: 보고서 표는 이름 위 · 글 아래 */
 @container (max-width: 540px) {
   .fbp-rep { padding: var(--sp-3); }
@@ -164,6 +207,7 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
   .fbp-rep-table { grid-template-columns: minmax(0, 1fr); }
   .fbp-rep-row > dd { border-top: 0; padding-top: 0; }
   .fbp-rep-row > dt { background: none; padding-bottom: 2px; }
+  .fbp-done-x { opacity: 1; }
 }
 
 /* 대화: 보고서 아래 한 줄기. 머리 「대화」 + 오른쪽 맡은 대화 링크 */

@@ -1,9 +1,9 @@
 // ---------- 피드백 (feedback/날짜.md · status.yaml · reviews.yaml, 서버 feedback.ts) ----------
 import { enc, json, req, send } from './http'
-import type { EditFeedbackBody, FeedbackClaimBody, FeedbackPickableKind, FeedbackAdded, FeedbackAll, FeedbackCloud, FeedbackExported, FeedbackImported, FeedbackRelayed, FeedbackToday, FeedbackCommentBody, FeedbackCommented, FeedbackNoteBody, FeedbackOk, FeedbackPublished, FeedbackReviewBody, FeedbackReviewed, FeedbackVerdict, NewFeedbackBody, PersonalRepo, RecordsPublished, UnpublishedFiles } from '@rw/core/contract/feedback'
+import type { EditFeedbackBody, FeedbackClaimBody, FeedbackPickableKind, FeedbackAdded, FeedbackAll, FeedbackCloud, FeedbackExported, FeedbackImported, FeedbackRelayed, FeedbackToday, FeedbackCommentBody, FeedbackCommented, FeedbackReportEdit, FeedbackReportEditBody, FeedbackNoteBody, FeedbackOk, FeedbackPublished, FeedbackReviewBody, FeedbackReviewed, FeedbackVerdict, NewFeedbackBody, PersonalRepo, RecordsPublished, UnpublishedFiles } from '@rw/core/contract/feedback'
 
 /** 피드백 하나와 처리 기록 (feedback/status.yaml). 기록이 없으면 처리 대기 */
-export type { FeedbackKind, FeedbackPickableKind, FeedbackState, FeedbackVerdict, FeedbackVerdictEntry, FeedbackComment, FeedbackReply, FeedbackRevision, FeedbackReview, FeedbackItem } from '@rw/core/contract/feedback'
+export type { FeedbackDoneWhen, FeedbackReportEdit, FeedbackScope, FeedbackKind, FeedbackPickableKind, FeedbackState, FeedbackVerdict, FeedbackVerdictEntry, FeedbackComment, FeedbackReply, FeedbackRevision, FeedbackReview, FeedbackItem } from '@rw/core/contract/feedback'
 
 /** 피드백을 남기거나 고치면 알린다. 피드백 화면이 듣고 다시 읽는다 */
 export const FEEDBACK_EVENT = 'rw-feedback-changed'
@@ -22,6 +22,9 @@ export const feedbackCalls = {
   /** 코멘트 남기기 (처리는 그대로) */
   commentFeedback: (key: string, note: string) =>
     req('/api/feedback/comment', send('POST', { key, note } satisfies FeedbackCommentBody)).then((r) => json<FeedbackCommented>(r)).then((r) => { feedbackChanged(); return r }),
+  /** 보고서 고치기 (12/2 PR1b): 사용자 답의 코멘트(edit)로 적는다. base = 고친 값을 견준 판의 처리 시각 (그 사이 새 판이면 409) */
+  editFeedbackReport: (key: string, base: string, edit: FeedbackReportEdit) =>
+    req('/api/feedback/report-edit', send('POST', { key, base, edit } satisfies FeedbackReportEditBody)).then((r) => json<FeedbackCommented>(r)).then((r) => { feedbackChanged(); return r }),
   /** 내가 쓴 글(수정 요청 · 승인 · 코멘트) 고치기 */
   editFeedbackNote: (key: string, at: string, note: string) =>
     req('/api/feedback/review', send('PATCH', { key, at, note } satisfies FeedbackNoteBody)).then((r) => json<FeedbackOk>(r)).then((r) => { feedbackChanged(); return r }),
