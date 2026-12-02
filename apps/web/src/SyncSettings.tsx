@@ -25,7 +25,8 @@ const ROWS: { kind: SyncKind; ui: string; name: (admin: boolean) => string; desc
   {
     kind: 'update', ui: '업데이트 주기',
     name: () => t('앱 업데이트 확인', 'Check for app updates'),
-    desc: () => t('고른 간격마다 새 버전이 있는지 봅니다.', 'Checks for a new version at the chosen interval.'),
+    // 끄면 알림만 (12/2 공개 배포 결정): 새 버전이 있으면 레일의 새 버전 버튼으로 알리고, 받기는 그 버튼을 누를 때. 새 설치는 처음에 꺼져 있다
+    desc: () => t('자동이면 새 버전을 받아 두고 쉴 때 바꿉니다. 끄면 알리기만 합니다.', 'When on, new versions are downloaded and applied while you are idle. When off, you are only notified.'),
     warn: () => null,
   },
 ]

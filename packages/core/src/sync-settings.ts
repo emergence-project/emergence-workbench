@@ -5,6 +5,7 @@
  *   pull    = 연구 저장소 · 라이브러리를 이만큼마다 받는다
  *   update  = 앱 새 버전을 이만큼마다 확인한다 (새 버전이 있을 때만 받고 빌드한다)
  * 저장하지 않은 칸은 앱이 켤 때 정한 값(지금까지의 고정값)을 쓴다.
+ * 단 새로 깐 앱(config.yaml `firstRun`)의 update는 저장하지 않으면 수동(알림만, 12/2): 서버 syncTiming.ts의 syncDefaultMode
  */
 export const SYNC_KINDS = ['publish', 'pull', 'update'] as const
 export type SyncKind = (typeof SYNC_KINDS)[number]
