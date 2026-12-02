@@ -186,3 +186,17 @@ describe('사용자가 고친 보고서 (코멘트 edit)', () => {
     expect(readFeedbackComments(dir).get(KEY)).toEqual([{ at: '2026-10-04T15:00', note: '보고서를 고침 — 무엇' }])
   })
 })
+
+describe('두 컴퓨터가 함께 고쳐 겹친 명세 줄 (12/2 「중첩은 분리」)', () => {
+  it('같은 글의 완료 조건은 처음 자리에 하나로 모으고, pr과 가장 늦은 app을 남긴다', () => {
+    const spec = readSpec({
+      done_when: [
+        { text: 'a', pr: true }, { text: 'b' }, { text: 'a', app: '2026-12-02T10:00' }, { text: 'a', app: '2026-12-01T09:00' }, { text: 'b', pr: true },
+      ],
+    })
+    expect(spec.done_when).toEqual([{ text: 'a', pr: true, app: '2026-12-02T10:00' }, { text: 'b', pr: true }])
+  })
+  it('범위의 같은 줄도 하나로', () => {
+    expect(readSpec({ scope: { change: ['x', 'y', 'x'], keep: ['z', 'z'] } }).scope).toEqual({ change: ['x', 'y'], keep: ['z'] })
+  })
+})

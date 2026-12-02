@@ -15,6 +15,24 @@ export const LOCAL_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/
 
 export interface FeedbackSpec { done_when?: FeedbackDoneWhen[]; scope?: FeedbackScope; target?: string; verify?: string }
 
+const uniq = (xs: string[]) => [...new Set(xs)]
+
+/**
+ * 같은 글의 완료 조건 줄을 하나로 (12/2 사용자 「중첩은 분리」): 두 컴퓨터가 같은 항목의 명세를 따로 고치면
+ * 두 컴퓨터 합치기(feedbackMerge.ts)가 목록을 합집합으로 두어 같은 조건이 ✓ 있는 줄 · 없는 줄로 겹친다.
+ * 합치기 코드는 그대로 두고 읽을 때 글이 같은 줄을 처음 자리에 하나로 모은다: pr은 어느 줄이든 있으면, app은 가장 늦은 시각.
+ */
+export function mergeDone(done: readonly FeedbackDoneWhen[]): FeedbackDoneWhen[] {
+  const out = new Map<string, FeedbackDoneWhen>()
+  for (const d of done) {
+    const was = out.get(d.text)
+    if (!was) { out.set(d.text, d); continue }
+    const app = [was.app, d.app].filter((x): x is string => !!x).sort().at(-1)
+    out.set(d.text, { text: d.text, ...((was.pr || d.pr) && { pr: true as const }), ...(app && { app }) })
+  }
+  return [...out.values()]
+}
+
 /** 처리 기록 한 항목(또는 revised 한 줄)의 명세 칸. 꼴이 틀린 줄은 버린다(app은 시각 꼴만: true 같은 값으로 ✓가 붙지 않게) */
 export function readSpec(r: Record<string, unknown>): FeedbackSpec {
   const done = Array.isArray(r.done_when)
@@ -26,11 +44,11 @@ export function readSpec(r: Record<string, unknown>): FeedbackSpec {
       return [{ text: s, ...(d.pr === true && { pr: true as const }), ...(app && { app }) }]
     })
     : []
-  const scope = isRec(r.scope) ? { change: lines(r.scope.change), keep: lines(r.scope.keep) } : undefined
+  const scope = isRec(r.scope) ? { change: uniq(lines(r.scope.change)), keep: uniq(lines(r.scope.keep)) } : undefined
   const target = text(r.target)
   const verify = text(r.verify)
   return {
-    ...(done.length && { done_when: done }),
+    ...(done.length && { done_when: mergeDone(done) }),
     ...(scope && (scope.change.length || scope.keep.length) && { scope }),
     ...(target && { target }),
     ...(verify && { verify }),
