@@ -156,7 +156,7 @@ export interface AgentChatsDeps {
    */
   feedback?: { dir: string; written?: () => void; claims?: { local?: true; taken(key: string, since: number): boolean; claim(key: string, since: number, machine?: string): Promise<boolean> }; elsewhere?: () => boolean; helpers?: { free(): string | undefined; assign(name: string, keys: string[]): void; unstarted?(): string[] } }
   /** 설정 › 에이전트 (피드백을 언제 맡기고 언제 합치나 · 한 차례 한도) */
-  settings?: () => AgentSettings
+  settings?: () => AgentSettings; groupRoom?: () => boolean // groupRoom = 단체방 · 토론 (12/2 새 설치는 꺼짐, 없으면 켜짐)
   /** 합친 커밋이 지금 도는 앱에 들어 있는가 (모르면 undefined) */
   inApp?: (sha: string) => Promise<boolean | undefined>
   /**

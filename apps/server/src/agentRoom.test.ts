@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { mentionsOf, ROOM_DEFAULT, RoomChats, routeOf } from './agentRoom.js'
+import { DebateChats } from './agentDebate.js'
 import { tallyOf, verdictOf } from '@rw/core'
 
 const room = { host: 'claude-code' as const, members: ROOM_DEFAULT.members }
@@ -268,5 +269,23 @@ describe('중앙 방', () => {
     chats.send(c.id, { text: '계속' })
     await vi.waitFor(() => expect(turns).toHaveLength(2))
     expect(turns[1]).not.toContain('answered in the room')
+  })
+
+  it('단체방 · 토론이 꺼져 있으면(12/2 새 설치) 방장 혼자: 방 상태 · 방 안내 · 방 사람 목록이 없고, @이름 · /토론도 방장에게 간다', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-room-off-'))
+    dirs.push(dir)
+    const review = vi.fn(async () => 'Codex 답')
+    const chats = new DebateChats({ dir: path.join(dir, 'chats'), runner: fake, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, review, groupRoom: () => false })
+    expect(chats.centralState().room).toBeUndefined()
+    const c = chats.talk('@Codex 봐 줘')
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    expect(turns[0]).not.toContain('The central conversation is a room')
+    expect(turns[0]).not.toContain('Room members')
+    chats.send(c.id, { text: '/토론 맞나? @codex @gemini' })
+    await vi.waitFor(() => expect(turns).toHaveLength(2))
+    expect(turns[1]).toContain('/토론 맞나?')
+    expect(review).not.toHaveBeenCalled()
+    expect(chats.list().some((x) => x.rid === '_debate')).toBe(false)
+    expect(() => chats.openDebate('맞나?', 'host', ['codex', 'gemini'])).toThrow(/꺼져|off/)
   })
 })

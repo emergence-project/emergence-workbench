@@ -8,6 +8,7 @@ import { FEEDBACK_PICKABLE_KINDS, FEEDBACK_VERDICTS } from '@rw/core/contract/fe
 import type { Text } from './mcp.js'
 import { mergedNote } from './appVersion.js'
 import { registerArchiveTool, registerRoomTools } from './mcpRoom.js'
+import { groupRoomNow, installedPlugins, type ServerPlugin } from './plugins/index.js'
 import { registerReviewTools } from './mcpReview.js'
 import { mockupAnswerText } from './agentMockupText.js'
 import { allChats, registerCentralReadTools } from './mcpCentralRead.js'
@@ -22,13 +23,16 @@ const Kid = z.object({ kid: z.object({ id: z.string(), title: z.string(), state:
 
 /** 이 대화가 무엇인지(opts)에 따라 도구를 더한다. post · call은 mcp.ts가 앱 서버로 보낸다 */
 export function registerChatTools(server: McpServer, o: {
-  opts: { appChat?: string; chat?: string; central?: boolean; outside?: boolean }
+  /** groupRoom = 단체방 · 토론 도구를 낸다(없으면 이 컴퓨터의 설정), plugins = 켜진 플러그인 (12/2: 꺼진 실험은 도구 · 설명 어디에도 보이지 않게) */
+  opts: { appChat?: string; chat?: string; central?: boolean; outside?: boolean; groupRoom?: boolean; plugins?: readonly ServerPlugin[] }
   post: (url: string, payload: unknown) => Promise<Reply>
   get?: (url: string) => Promise<Reply>
   call: (url: string, shape?: (body: never) => unknown) => Promise<Text>
   ro: { readonly readOnlyHint: true; readonly openWorldHint: false }
 }): void {
   const { opts, post, get, call, ro } = o
+  const room = opts.groupRoom ?? groupRoomNow()
+  const proposals = (opts.plugins ?? installedPlugins()).some((p) => p.manifest.id === 'proposals')
   // 앱 고치기 대화에서만 (2단계 10/21): 에이전트는 명령을 돌리지 않고, 커밋 · PR · CI는 앱이 한다
   if (opts.appChat) {
     const chat = encodeURIComponent(opts.appChat)
@@ -138,7 +142,7 @@ export function registerChatTools(server: McpServer, o: {
     // 올리기 · 수정하기 · 올리지 않기로 답한다 (agentFeedbackCard.ts). 올린 항목에는 서버가 「남긴 이: 중앙 대화」와 사용자의 확인을 함께 적는다
     server.registerTool('feedback_add', {
       title: 'Ask to leave app feedback',
-      description: `Propose one app feedback item, only when the user asks you to (for example "피드백으로 남겨"). Use this, not feedback_report, for what the user asks: feedback_report is only for problems you find yourself. This does not file anything: the app shows the user a card in this conversation with the kind, the screen part and the text, and the user answers it (file it · edit it and file · do not file). Only the user's press files it; you cannot answer the card, and you must not file it any other way (no API call, no shell, no sub-conversation, no feedback_report). kind is one the user picks on the feedback screen: 수정 (fix it), 질문 (answer only), 제안 (judge, do not build); the old kinds 버그 · 기능 are refused. target = the screen part in the app's own names, outermost first, joined by " › " (e.g. "에이전트 › 대화 입력란"). text = the user's own words, one item per call. Once the user files it, it is an ordinary new item for a feedback agent (the app records which conversation left it); your next turn tells you what the user chose.`,
+      description: `Propose one app feedback item, only when the user asks you to (for example "피드백으로 남겨"). ${proposals ? 'Use this, not feedback_report, for what the user asks: feedback_report is only for problems you find yourself. ' : ''}This does not file anything: the app shows the user a card in this conversation with the kind, the screen part and the text, and the user answers it (file it · edit it and file · do not file). Only the user's press files it; you cannot answer the card, and you must not file it any other way (no API call, no shell, no sub-conversation${proposals ? ', no feedback_report' : ''}). kind is one the user picks on the feedback screen: 수정 (fix it), 질문 (answer only), 제안 (judge, do not build); the old kinds 버그 · 기능 are refused. target = the screen part in the app's own names, outermost first, joined by " › " (e.g. "에이전트 › 대화 입력란"). text = the user's own words, one item per call. Once the user files it, it is an ordinary new item for a feedback agent (the app records which conversation left it); your next turn tells you what the user chose.`,
       inputSchema: {
         kind: z.enum(FEEDBACK_PICKABLE_KINDS).describe('수정 · 질문 · 제안 (the old kinds 버그 · 기능 are refused)'),
         target: z.string().min(1).describe('Screen part, outermost first, joined by " › "'),
@@ -219,7 +223,9 @@ export function registerChatTools(server: McpServer, o: {
       inputSchema: { id: z.string(), summary: z.string().max(2000).describe('Three lines: what was done, where the result is, what is left') },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     }, async (a) => kidCall('/api/agent-central/close', a, 'Closed'))
-    registerRoomTools(server, post); registerArchiveTool(server, post); registerReviewTools(server, post)
+    // 단체방 · 토론 도구(room_ask · room_invite · room_remove · debate_open)는 켜져 있을 때만 (12/2 새 설치는 꺼짐)
+    if (room) registerRoomTools(server, post)
+    registerArchiveTool(server, post); registerReviewTools(server, post)
     // 12/1: 대화 내용 · 저장소 상태를 셸(curl · git 반복문) 없이 읽는다. 중앙에게만 (다른 대화가 다른 프로젝트의 대화를 읽지 않게)
     if (get) registerCentralReadTools(server, get, ro)
     // 12/1: 합쳐진 작업 사본 치우기 · main 받기는 서버가 확인하고 대신 한다 (중앙의 셸에서는 git 쓰기를 뺐다)

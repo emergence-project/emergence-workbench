@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { changePlugin, normalizePluginStates, pluginInstalled, requiredBy, type PluginManifest } from './manifest.js'
+import { changePlugin, groupRoomOn, normalizePluginStates, OLD_INSTALL_AT, pluginInstalled, requiredBy, withInstallDefaults, type PluginManifest } from './manifest.js'
+import { FLOW_MANIFEST } from './flow/index.js'
+import { PROPOSALS_MANIFEST } from './proposals/index.js'
 
 const text = { ko: '가', en: 'a' }
 const m = (id: string, more: Partial<PluginManifest> = {}): PluginManifest => ({ id, name: text, summary: text, version: '0.1.0', stage: 'experiment', installedByDefault: true, ...more })
@@ -34,5 +36,20 @@ describe('내장 플러그인 설치 상태', () => {
     expect(r.ok && r.changed.sort()).toEqual(['debate', 'group-room'])
     expect(r.ok && r.states['group-room']).toEqual({ installed: true, at: '2026-11-28T00:00:00.000Z' })
     expect(changePlugin(list, {}, 'nope', true, now)).toEqual({ ok: false, reason: 'unknown', id: 'nope' })
+  })
+
+  it('새 설치는 흐름 · 에이전트 제안 · 단체방이 꺼져 있고, 표식이 없는 옛 설치는 적지 않은 것만 켜진 것으로 본다 (12/2)', () => {
+    expect([FLOW_MANIFEST, PROPOSALS_MANIFEST].map((x) => pluginInstalled(x, withInstallDefaults({}, true)))).toEqual([false, false])
+    expect(groupRoomOn(withInstallDefaults({}, true))).toBe(false)
+    const old = withInstallDefaults({}, false)
+    expect([FLOW_MANIFEST, PROPOSALS_MANIFEST].map((x) => pluginInstalled(x, old))).toEqual([true, true])
+    expect(groupRoomOn(old)).toBe(true)
+    expect(old.flow).toEqual({ installed: true, at: OLD_INSTALL_AT })
+    // 일부만 적은 옛 설치: 끈 것은 꺼진 채로, 적지 않은 것은 켜짐
+    const partial = withInstallDefaults({ flow: { installed: false, at: now } }, false)
+    expect(pluginInstalled(FLOW_MANIFEST, partial)).toBe(false)
+    expect(pluginInstalled(PROPOSALS_MANIFEST, partial)).toBe(true)
+    // 새 설치에서 켠 것은 그대로
+    expect(groupRoomOn(withInstallDefaults({ 'group-room': { installed: true, at: now } }, true))).toBe(true)
   })
 })
