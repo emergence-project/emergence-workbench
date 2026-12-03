@@ -1,0 +1,77 @@
+// 다시 제안 상태를 앱 설정 폴더에 남긴다 (#936 남은 일 13). 그 전에는 서버 메모리에만 있어 앱을 다시 켜면 「다시 제안 중」과 실패 까닭이 사라졌다.
+// 연구 저장소의 파일은 그대로다: 제안과 같은 곳(<설정 폴더>/agent-edits/)에 파일 하나를 둔다.
+// 앱을 다시 켜면 한 번짜리 실행은 이미 죽었으므로 「다시 제안 중」을 실패로 바꾼다. 대화에 맡긴 것은 그대로 두고 라우트가 그 대화가 끝났는지 다시 본다.
+import fs from 'node:fs'
+import path from 'node:path'
+import { writeAtomic } from './fsutil.js'
+import { t } from './i18n.js'
+
+/** 의견을 보낸 대화 (그 제안을 만든 대화) */
+export type InChat = { id: string; rid: string }
+/** 다시 쓰는 중: chat = 의견을 보낸 대화(없으면 한 번짜리 실행), at = 보낼 때 제안의 시각(그 뒤 바뀌면 새 글이 온 것) */
+export type Revising = { chat?: InChat; at: string }
+/** 마지막 다시 제안이 실패한 까닭 */
+export type ReviseFailure = { why: string; chat?: InChat; at?: string }
+
+/** 바뀔 때마다 파일에 쓰는 Map: 라우트는 보통 Map처럼 쓴다 */
+class SavedMap<V> extends Map<string, V> {
+  constructor(private readonly changed: () => void) { super() }
+  override set(k: string, v: V): this { super.set(k, v); this.changed(); return this }
+  override delete(k: string): boolean { const had = super.delete(k); if (had) this.changed(); return had }
+  override clear(): void { const had = this.size > 0; super.clear(); if (had) this.changed() }
+  /** 파일에서 읽은 값: 다시 쓰지 않는다 */
+  load(k: string, v: V): void { super.set(k, v) }
+}
+
+export const RESTART_WHY = () => t('앱을 다시 켜서 다시 제안이 멈췄습니다. 의견을 다시 보내 주세요', 'The app restarted and the revision stopped. Send the comment again')
+
+const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v)) : {})
+const chatOf = (v: unknown): InChat | undefined => {
+  const o = rec(v)
+  return typeof o.id === 'string' && typeof o.rid === 'string' ? { id: o.id, rid: o.rid } : undefined
+}
+
+export class ReviseState {
+  readonly revising: SavedMap<Revising>
+  readonly failed: SavedMap<ReviseFailure>
+  private loading = true
+
+  /** file = 남길 파일, live = 지금 있는 제안 id (없어진 제안의 줄은 읽을 때 버린다) */
+  constructor(private readonly file: string, live?: Set<string>) {
+    const save = () => { if (!this.loading) this.save() }
+    this.revising = new SavedMap(save)
+    this.failed = new SavedMap(save)
+    let raw: Record<string, unknown> = {}
+    try { raw = rec(JSON.parse(fs.readFileSync(file, 'utf8'))) } catch { /* 없거나 깨졌으면 빈 상태로 시작한다: 잃는 것은 카드의 알림 글뿐이다 */ }
+    let dropped = false
+    for (const [id, v] of Object.entries(rec(raw.failed))) {
+      const o = rec(v)
+      if ((live && !live.has(id)) || typeof o.why !== 'string') { dropped = true; continue }
+      const chat = chatOf(o.chat)
+      this.failed.load(id, { why: o.why, ...(chat && { chat }), ...(typeof o.at === 'string' && { at: o.at }) })
+    }
+    for (const [id, v] of Object.entries(rec(raw.revising))) {
+      const o = rec(v)
+      if ((live && !live.has(id)) || typeof o.at !== 'string') { dropped = true; continue }
+      const chat = chatOf(o.chat)
+      if (chat) this.revising.load(id, { chat, at: o.at })
+      else { this.failed.load(id, { why: RESTART_WHY() }); dropped = true } // 한 번짜리 실행은 앱과 함께 끝났다
+    }
+    this.loading = false
+    if (dropped) this.save()
+  }
+
+  /** 제안 기록 파일 옆: edits-<h>.json → revise-<h>.json (라이브러리마다 하나) */
+  static fileFor(editsFile: string): string {
+    return path.join(path.dirname(editsFile), path.basename(editsFile).replace(/^edits-/, 'revise-'))
+  }
+
+  private save(): void {
+    const data = { revising: Object.fromEntries(this.revising), failed: Object.fromEntries(this.failed) }
+    try {
+      if (!this.revising.size && !this.failed.size) { fs.rmSync(this.file, { force: true }); return }
+      fs.mkdirSync(path.dirname(this.file), { recursive: true })
+      writeAtomic(this.file, `${JSON.stringify(data, null, 1)}\n`)
+    } catch (e) { console.warn('[agent-edits] 다시 제안 상태를 남기지 못함', e) }
+  }
+}
