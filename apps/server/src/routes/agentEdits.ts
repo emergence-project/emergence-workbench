@@ -9,6 +9,7 @@ import { agentWrite, AgentEditStore, decide, listEdits, readTarget, recordOf, re
 import { cleanBeforeAgent, commitAgentWrite, commitTakenSuggestion } from '../agentCommit.js'
 import { decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
 import { OPINION_QUIET_MS, opinionChat, opinionMessage, turnOver } from '../agentSuggestChat.js'
+import { ReviseState } from '../agentSuggestRevise.js'
 import { answeredBy, appendAnswer, askPrompt, claudeRunner, questionRunner } from '../ask.js'
 import { addComment, commentSourceFile, readComments } from '../comments.js'
 import { readConceptMd } from '../conceptNotes.js'
@@ -29,19 +30,19 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   const { registry, wbOf, broadcast, repoPath, recordsRoot, opts } = ctx
   /** 지금 에이전트가 답을 쓰는 바뀐 곳 묻기 (같은 기록을 두 번 넘기지 않게) */
   const discussing = new Set<string>()
+  const store = () => new AgentEditStore(AgentEditStore.fileFor(registry.configDir, registry.libraryPath))
   /**
-   * 의견을 받아 에이전트가 다시 쓰는 제안 (id), 마지막 다시 제안이 실패한 까닭 (id → 글). 저장하지 않는다: 앱을 다시 켜면 제안은 그대로 기다린다.
+   * 의견을 받아 에이전트가 다시 쓰는 제안 (id), 마지막 다시 제안이 실패한 까닭 (id → 글). 앱 설정 폴더에 남는다 (#936 남은 일 13, agentSuggestRevise.ts):
+   * 앱을 다시 켜면 한 번짜리 실행이 고치던 것은 실패로 바뀌고, 대화에 맡긴 것은 아래 onReady가 그 대화가 끝났는지 다시 본다.
    * chat = 의견을 보낸 대화(그 제안을 만든 대화, 12/1), at = 보낼 때 제안의 시각(그 뒤 바뀌면 새 글이 온 것). chat이 없으면 한 번짜리 실행이 쓰는 중
    */
-  type InChat = { id: string; rid: string }
-  const revising = new Map<string, { chat?: InChat; at: string }>()
-  const reviseFailed = new Map<string, { why: string; chat?: InChat; at?: string }>()
+  const revise = new ReviseState(ReviseState.fileFor(AgentEditStore.fileFor(registry.configDir, registry.libraryPath)), new Set((store().read(true).suggestions ?? []).map((s) => s.id)))
+  const { revising, failed: reviseFailed } = revise
   const shown = (s: Suggestion): C.EditSuggestion => {
     const r = revising.get(s.id), f = reviseFailed.get(s.id), chat = r ? r.chat : f?.chat
     return { ...s, ...(r && { revising: true }), ...(f && { reviseError: f.why }), ...(chat && { reviseChat: chat }) }
   }
   const io = (): TargetIo => ({ lib: registry.libraryPath, wbOf })
-  const store = () => new AgentEditStore(AgentEditStore.fileFor(registry.configDir, registry.libraryPath))
   const targetFileOrNull = (tg: EditTarget): string => { try { return targetFile(io(), tg) } catch { return '' } }
   const conceptBody = (id: string): string | undefined => { try { return readConceptMd(registry.libraryPath, id).body } catch { return undefined } }
   /**
@@ -103,6 +104,8 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
       } catch (e) { app.log.warn(e, '의견을 받은 대화가 끝났는지 보지 못함') }
     }, OPINION_QUIET_MS).unref())
   }
+  // 앱을 다시 켰을 때 대화에 맡겨 둔 다시 제안: 그 대화가 이미 끝났으면(또는 없으면) 위와 같이 「바꾸지 않고 끝남」으로 남긴다
+  app.addHook('onReady', async () => { for (const id of new Set([...revising.values()].flatMap((r) => (r.chat ? [r.chat.id] : [])))) ctx.chatChanged?.({ id }) })
 
   /** 목록: 검토를 기다리는 노트(바뀐 곳 수)와 확인된 노트 쓰기 시도. scope = 프로젝트 id 또는 library */
   app.get<{ Querystring: { scope?: string } }>('/api/agent-edits', replies(C.EditList), async (req): Promise<C.EditList> => { const l = listEdits(io(), store(), req.query.scope || undefined, true); return { ...l, suggestions: l.suggestions.map(shown) } })
