@@ -23,6 +23,10 @@
    - 용어를 통일한다(One Word, One Meaning).
    - 주어와 목적어를 밝힌 능동문으로 쓴다(Active Voice).
 
+## 지킬 것
+
+- 일을 시작하기 전에 `~/.config/research-workspace/personal/STATUS.md`(지금 상황과 할 일)가 있으면 읽는다.
+
 ## 앱을 개발할 때
 
 이 저장소를 고치기 전에 `CLAUDE.md`를 끝까지 읽고 따른다.
