@@ -25,7 +25,7 @@
 
 ## 지킬 것
 
-- 일을 시작하기 전에 `~/.config/research-workspace/personal/STATUS.md`(지금 상황과 할 일)가 있으면 읽는다.
+- 일을 시작하기 전에 저장소 맨 위의 `STATUS.md`(지금 상황과 할 일)를 읽는다.
 
 ## 앱을 개발할 때
 
