@@ -5,7 +5,7 @@ title: { ko: 코드 지도와 검사, en: Code map and checks }
 summary:
   ko: 새 화면 · API · 저절로 도는 일을 어느 파일에 더하는지, 검사와 CI가 무엇을 보는지입니다.
   en: Which file a new screen, API or background job goes in, and what the checks and CI look at.
-code: [apps/server/src/app.ts, apps/server/src/routes/**, apps/server/src/scheduler.ts, apps/server/src/fsutil.ts, apps/server/src/git.ts, apps/server/src/testkit.ts, apps/web/src/router.ts, apps/web/src/queries.ts, apps/web/src/globalPages.tsx, apps/web/src/api/**, apps/web/src/api.ts, apps/web/src/i18n.ts, apps/web/src/uiNames*.json, apps/web/src/autosave.ts, apps/web/src/unsent.ts, apps/web/src/main.tsx]
+code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/src/routes/apiIndex.ts, apps/server/src/scheduler.ts, apps/server/src/fsutil.ts, apps/server/src/git.ts, apps/server/src/testkit.ts, apps/web/src/router.ts, apps/web/src/queries.ts, apps/web/src/globalPages.tsx, apps/web/src/api/http.ts, apps/web/src/api.ts, apps/web/src/i18n.ts, apps/web/src/uiNames*.json, apps/web/src/autosave.ts, apps/web/src/unsent.ts, apps/web/src/main.tsx]
 ---
 <!-- ko -->
 - 여러 대화가 동시에 고쳐도 덜 부딪히게 나눈 자리입니다. 기능마다의 파일은 그 기능의 절에 있습니다.
