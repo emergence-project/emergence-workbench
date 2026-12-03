@@ -1,11 +1,28 @@
-# AGENTS.md
+# Agents.md
 
-이 저장소(emergence-workbench)의 규칙은 **`CLAUDE.md`**에 있다. 이 파일을 먼저 읽는 에이전트(Codex 등)도 `CLAUDE.md`를 끝까지 읽고 따른다. 관리자 맥이면 그다음 개인 규칙(`~/.config/research-workspace/personal/CLAUDE.md`, 있으면)을 읽고, 그것이 둘 다보다 앞선다.
+이 앱(Emergence Workbench)은 연구자와 AI 에이전트가 같은 저장소에서 함께 연구하며, 사람이 검증한 지식과 근거만 쌓아 새로운 발견으로 이어 가는 작업대다.
 
-이 파일에는 규칙을 적지 않는다(두 곳에 적으면 따로 바뀌어 어긋난다). 아래는 에이전트 환경에서 겪는 문제만 적는다.
+## 작업 원칙
 
-## 알려진 환경 문제
+1. Think Before Action · Act Surgically
+   - 고치기 전에 무엇을 왜 고칠지 밝힌다.
+   - 요청한 곳만 고치고, 추가적인 문제를 찾으면 알린다.
+2. Think from First Principles · Simplicity
+   - 목적을 이루는 가장 좋은 방법을 찾아, 신뢰할 수 있는 근거와 함께 제시한다.
+   - 좋은 방법이 여럿이면 가장 단순한 것을 고른다(Occam's Razor).
+   - 주장에는 근거를 붙이고, 확인하지 못한 것은 그렇다고 밝힌다.
+3. Single Source of Truth
+   - 모든 정보와 원칙의 정본은 한 곳에 두고, 다른 곳은 정본을 가리킨다.
+   - 이 앱에 관한 정보의 정본은 앱 소개다.
+4. Goal-Driven Execution
+   - 목표가 모호해 결과가 크게 달라지면, 목표를 제안하고 사용자와 정한다.
+   - 확인할 수 있는 목표를 정하고, 확인한 결과를 보이며 끝낸다.
+5. Write Concisely
+   - 두괄식으로 쓴다(Bottom Line Up Front).
+   - 한 문장에 한 생각만 쓴다(One Idea per Sentence).
+   - 용어를 통일한다(One Word, One Meaning).
+   - 주어와 목적어를 밝힌 능동문으로 쓴다(Active Voice).
 
-- `pnpm test`는 앞 검사가 실패해도 뒤 검사를 모두 돌리고 끝에 실패한 것을 모아 알린다(`scripts/ci/test-all.mjs`).
-- 서버 테스트 시간 한도는 20초다(`apps/server/vitest.config.ts`). 메모리가 작은 맥에서 그래도 시간 초과가 나면 그 파일만 `--maxWorkers=1`로 다시 돌린다.
-- 파일 감시 테스트(`app.test.ts` "파일 감시")는 감시 이벤트가 오면 바로 끝나고, 오지 않으면 15초까지 기다린다. Codex 샌드박스처럼 파일 감시 이벤트가 오지 않는 곳에서는 `CHOKIDAR_USEPOLLING=1 pnpm test`로 돌린다.
+## 앱을 개발할 때
+
+이 저장소를 고치기 전에 `CLAUDE.md`를 끝까지 읽고 따른다.
