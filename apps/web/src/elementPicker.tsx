@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { uiShown } from './uiNames'
 import { t } from './i18n'
@@ -67,6 +67,8 @@ export function usePickElement(o: { skip: string; bodyClass: string; onPick(p: P
       if (own(e)) return
       block(e)
       const el = target(e)
+      // 누른 부위에 상자를 둔다: hold인 동안 다른 부위를 눌러도 상자가 따라간다 (12/4 피드백 「남길 때 노란 박스가 사라짐」)
+      if (el) show(el)
       if (el) latest.current.onPick({ path: uiPath(el), snippet: snippetOf(el), x: e.clientX, y: e.clientY, rect: el.getBoundingClientRect() })
     }
     const refresh = () => { const el = hoverEl.current; if (el) setHover({ rect: el.getBoundingClientRect(), path: uiPath(el) }) }
@@ -92,16 +94,21 @@ export function usePickElement(o: { skip: string; bodyClass: string; onPick(p: P
       document.body.classList.remove(bodyClass)
     }
   }, [skip, bodyClass])
-  return { hover, clear: () => { hoverEl.current = null; setHover(null) } }
+  /** 다른 곳에서 고른 부위(그 자리와 이름)에 상자를 둔다. 그 자리에 그 부위가 없으면 두지 않는다 */
+  const mark = useCallback((p: { path: string; x: number; y: number }) => {
+    const el = document.elementsFromPoint(p.x, p.y).map((x) => x.closest('[data-ui]')).find((x) => x && uiPath(x) === p.path)
+    if (el) { hoverEl.current = el; setHover({ rect: el.getBoundingClientRect(), path: p.path }) }
+  }, [])
+  return { hover, clear: () => { hoverEl.current = null; setHover(null) }, mark }
 }
 
-/** 마우스 아래 부위의 상자와 이름표 */
-export function PickHighlight({ hover }: { hover: PickHover | null }) {
+/** 마우스 아래 부위의 상자와 이름표. named = false면 상자만 (피드백 창이 이름을 보일 때) */
+export function PickHighlight({ hover, named = true }: { hover: PickHover | null; named?: boolean }) {
   if (!hover) return null
   const { rect } = hover
   return <>
     <div className="fb-box" data-picker-ui style={{ left: rect.left - 2, top: rect.top - 2, width: rect.width + 4, height: rect.height + 4 }} />
-    <div className="fb-label" data-picker-ui style={{ left: Math.max(4, rect.left - 2), top: rect.top > 28 ? rect.top - 24 : rect.bottom + 4 }}>{uiShown(hover.path)}</div>
+    {named && <div className="fb-label" data-picker-ui style={{ left: Math.max(4, rect.left - 2), top: rect.top > 28 ? rect.top - 24 : rect.bottom + 4 }}>{uiShown(hover.path)}</div>}
   </>
 }
 

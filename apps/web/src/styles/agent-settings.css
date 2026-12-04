@@ -11,6 +11,13 @@
 .ag-cell-sub { display: block; margin-top: 2px; color: var(--text-3); font-size: var(--fs-xs); }
 .ag-cell-link { display: inline-block; margin-top: var(--sp-1); font-size: var(--fs-xs); }
 .ag-device { display: inline-flex; align-items: center; gap: var(--sp-1); }
+/* 줄 순서 손잡이 (12/4): 끌기나 ↑ ↓ 키. 손가락으로 쓰는 화면은 끌기가 없어 숨긴다 */
+.ag-grip { padding: 0 var(--sp-1) 0 0; border: 0; background: none; cursor: grab; line-height: 1; }
+/* 점은 CSS로: 피드백 · 요소 고르기가 줄의 글을 읽을 때 섞이지 않게 */
+.ag-grip::before { content: '⋮⋮'; color: var(--text-3); font-size: var(--fs-2xs); letter-spacing: -2px; }
+.ag-grip:hover::before, .ag-grip:focus-visible::before { color: var(--text); }
+.ag-table tbody.lifted { opacity: .25; }
+@media (pointer: coarse) { .ag-grip { display: none; } }
 .ag-manage, .ag-table th.ag-manage { text-align: right; white-space: nowrap; }
 .ag-manage .setup-acts { justify-content: flex-end; }
 .ag-table tr.ag-extra > td { border-top: 0; padding-top: 0; }
