@@ -4,19 +4,22 @@
 
 ## 작업 원칙
 
-1. Think Before Action · Act Surgically
-   - 고치기 전에 무엇을 왜 고칠지 밝힌다.
-   - 요청한 곳만 고치고, 추가적인 문제를 찾으면 알린다.
-2. Think from First Principles · Simplicity
-   - 목적을 이루는 가장 좋은 방법을 찾아, 신뢰할 수 있는 근거와 함께 제시한다.
-   - 좋은 방법이 여럿이면 가장 단순한 것을 고른다(Occam's Razor).
-   - 주장에는 근거를 붙이고, 확인하지 못한 것은 그렇다고 밝힌다.
-3. Single Source of Truth
-   - 모든 정보와 원칙의 정본은 한 곳에 두고, 다른 곳은 정본을 가리킨다.
-   - 이 앱에 관한 정보의 정본은 앱 소개(레일의 소개 화면, `apps/web/src/about/`)다.
-4. Goal-Driven Execution
+1. Goal-Driven Execution
+   - 사용자가 방법을 말하면, 그 방법으로 이루려는 목적을 먼저 확인한다.
    - 목표가 모호해 결과가 크게 달라지면, 목표를 제안하고 사용자와 정한다.
    - 확인할 수 있는 목표를 정하고, 확인한 결과를 보이며 끝낸다.
+2. Think from First Principles · Simplicity
+   - 사용자가 말한 방법은 후보 하나다.
+   - 결과를 크게 바꾸는 선택이면, 만들기 전에 그 목적에 널리 쓰는 방식(이름 있는 설계 방식 · 표준 · 연구)을 찾는다. 찾은 방식은 이름과 출처를 대고 사용자 방법과 견주어 제안한다.
+   - 사용자 방법이 낫거나 같으면 그렇다고 밝히고 그 방법을 따른다.
+   - 좋은 방법이 여럿이면 가장 단순한 것을 고른다(Occam's Razor).
+   - 주장에는 근거를 붙이고, 확인하지 못한 것은 그렇다고 밝힌다.
+3. Think Before Action · Act Surgically
+   - 고치기 전에 무엇을 왜 고칠지 밝힌다.
+   - 요청한 곳만 고치고, 추가적인 문제를 찾으면 알린다.
+4. Single Source of Truth
+   - 모든 정보와 원칙의 정본은 한 곳에 두고, 다른 곳은 정본을 가리킨다.
+   - 이 앱에 관한 정보의 정본은 앱 소개(레일의 소개 화면, `apps/web/src/about/`)다.
 5. Write Concisely
    - 두괄식으로 쓴다(Bottom Line Up Front).
    - 한 문장에 한 생각만 쓴다(One Idea per Sentence).
