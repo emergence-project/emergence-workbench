@@ -16,7 +16,7 @@ mcp: [rules]
 - 에이전트는 셋입니다: 앱 밖에서 앱을 개발하는 에이전트(Claude Code · Codex), 앱 안에서 앱을 개발하는 에이전트(앱 고치기 · 피드백 대화), 앱 안에서 앱을 쓰는 에이전트(중앙 · 프로젝트 대화).
 - **지침은 세 층입니다.**
   - 앱 원칙: 앱이 모든 에이전트에게 요구하는 것입니다. 소개 › 원칙에 있고, 모든 사용자에게 같습니다.
-  - 사용자 원칙: 쓰는 사람이 에이전트에게 바라는 일하는 방식입니다. 설정 › 공통 규칙에서 쓰고, 개인 저장소에 저장됩니다.
+  - 사용자 원칙: 쓰는 사람이 에이전트에게 바라는 일하는 방식입니다. 설정 › 공통 규칙에서 쓰고, 개인 저장소에 저장됩니다. 「모든 에이전트」 · 「연구」 · 「앱 개발」 세 부분이고, 앱을 개발하는 에이전트는 모든 에이전트 · 앱 개발을, 앱을 쓰는 에이전트는 모든 에이전트 · 연구를 받습니다.
   - 저장소 규칙: 그 프로젝트의 규칙입니다. 프로젝트마다 저장소 맨 위의 `AGENTS.md`에 둡니다.
   - 저장소 규칙은 사용자 원칙에 더하거나 더 엄하게만 정합니다. 그 일에 대해 대화에서 사용자가 직접 정한 것이 둘보다 앞섭니다.
 - **정본은 앱에 있습니다.** 앱 밖 에이전트는 앱 밖과 앱 안의 문서를 모두 읽지만, 앱 안 에이전트는 앱 밖의 문서를 읽지 못합니다. 그래서 세 층의 정본을 모두 앱에서 보고 고치고, 다른 곳의 사본(`CLAUDE.md` 등)은 정본에서 기계적으로 만듭니다.
@@ -48,6 +48,7 @@ mcp: [rules]
 - 2026-12-04 앱의 프로젝트마다 그 저장소의 `AGENTS.md`를 프로젝트 규칙으로 둘 수 있다.
 - 2026-12-04 앱을 쓰는 에이전트에게는 앱 원칙 가운데 작업 원칙만 준다. 받는 에이전트는 절 머리말에 적는다.
 - 2026-12-04 소개 › 작업 원칙에서 개발에만 맞는 두 줄(「고친 것은 바로 반영한다」 · 「남긴 말은 기록으로 이어진다」)을 뺐다. 앱을 쓰는 에이전트도 이 절을 받기 때문이다. 두 줄의 내용은 관리 방침과 피드백 쪽에 있다.
+- 2026-12-04 사용자 원칙은 「모든 에이전트」(작업 원칙 다섯) · 「연구」 · 「앱 개발」 세 부분이다. 사람에 따라 달라지는 것만 두고, 한 저장소에만 걸리는 것은 저장소 규칙에 둔다. 개인 저장소 `rules/`에 파일 셋(`all.md` · `research.md` · `app-dev.md`)으로 둔다.
 - 2026-12-04 Codex에게는 생성 명령이 `AGENTS.md` 끝에 `pnpm agent:guide`를 가리키는 한 줄을 넣는다.
 - 2026-12-04 앱이 세 층을 건네면 세 층 모두를 앱에서 보고 고칠 수 있어야 하고, 앱 고치기 프롬프트의 「Read CLAUDE.md first」는 지운다.
 - 2026-12-04 설정 › 에이전트에서 에이전트마다 실제로 받는 글을 볼 수 있게 한다.
@@ -56,7 +57,7 @@ mcp: [rules]
 - There are three agents: the agent that develops the app from outside it (Claude Code, Codex), the agent that develops the app inside it (App fixes and feedback conversations), and the agent that uses the app inside it (Central and project conversations).
 - **Guidance has three layers.**
   - App principles: what the app asks of every agent. They are in About › Principles and are the same for everyone.
-  - Your principles: how you want agents to work. You write them in Settings › Common rules, and they are saved in your personal repository.
+  - Your principles: how you want agents to work. You write them in Settings › Common rules, and they are saved in your personal repository. They have three parts, "All agents", "Research" and "App development": agents that develop the app receive all agents and app development, and the agent that uses the app receives all agents and research.
   - Repository rules: that project's rules, in the `AGENTS.md` at the top of each project's repository.
   - Repository rules only add to your principles or make them stricter. What you decide directly in a conversation about that work comes before both.
 - **The source of truth is in the app.** Agents outside the app read documents both outside and inside the app, but agents inside the app cannot read documents outside it. So all three layers are viewed and edited in the app, and copies elsewhere (`CLAUDE.md` and so on) are generated from them mechanically.
@@ -88,6 +89,7 @@ mcp: [rules]
 - 2026-12-04 Each project in the app can have its repository's `AGENTS.md` as its project rules.
 - 2026-12-04 The agent using the app gets only the working principles among the app principles. Which agents receive a section is written in its front matter.
 - 2026-12-04 Two development-only lines ("Fixes ship right away", "What you leave turns into records") were removed from About › Working principles, because the agent using the app also receives that section. What they said is in How changes land and the Feedback pages.
+- 2026-12-04 Your principles have three parts: "All agents" (the five working principles), "Research" and "App development". They hold only what depends on the person; what applies to one repository only is a repository rule. They are three files in the personal repository's `rules/` (`all.md`, `research.md`, `app-dev.md`).
 - 2026-12-04 For Codex, the generator adds a line at the end of `AGENTS.md` pointing to `pnpm agent:guide`.
 - 2026-12-04 Once the app hands over the three layers, all three must be viewable and editable in the app, and "Read CLAUDE.md first" is removed from the App fixes prompt.
 - 2026-12-04 Settings › Agents shows the text each agent actually receives.
