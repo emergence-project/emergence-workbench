@@ -28,7 +28,7 @@
 - **허락 없이 고치지 않는 것.** 허락은 지금 대화에서 사용자가 그 변경을 하라고 한 말입니다. 이 경로를 고친 PR은 설명에 `허락:` 줄로 그 말을 적습니다.
   - 앱 소개 › 원칙과 이 목록: `apps/web/src/about/principles/`
   - 작업의 상위 목표와 지침 파일: `goals/`, `AGENTS.md`, `CLAUDE.md`
-  - CI와 검사 스크립트: `.github/`, `scripts/ci/`
+  - CI와 검사 스크립트, 지침 생성기와 묻기 규칙: `.github/`, `scripts/ci/`, `scripts/agent-guide.mjs`, `.claude/settings.json`
   - 이 맥의 설정(개인 저장소 · 사용자 원칙)과 앱 폴더: `~/.config/research-workspace/`, `~/.local/share/research-workspace/app/`
   - 실제 연구 저장소의 원고 · 노트 본문과 공유 라이브러리의 서식. 허락받아 고칠 때도 읽을 때 받은 hash를 `baseHash`로 보내, 바깥에서 고친 것을 덮어쓰지 않습니다.
 - **일하는 법.**

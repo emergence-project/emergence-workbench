@@ -1287,7 +1287,9 @@
           "AGENTS.md",
           "CLAUDE.md",
           ".github/",
-          "scripts/ci/"
+          "scripts/ci/",
+          "scripts/agent-guide.mjs",
+          ".claude/settings.json"
         ]
       },
       "review": "2026-12-18",

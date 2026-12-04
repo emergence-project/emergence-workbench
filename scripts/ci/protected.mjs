@@ -15,17 +15,27 @@ const START = '- **허락 없이 고치지 않는 것.**'
 /** PR 설명에서 허락을 적는 줄: 줄 처음의 `허락:` 뒤에 글이 있어야 한다 */
 export const PERMISSION_LINE = /^허락:[ \t]*\S/m
 
-/** 소개 절(md 글 전체)에서 보호 경로를 읽는다. 한국어 부분의 그 항목 아래 들여 쓴 줄만 본다 */
+const isPath = (p) => p.endsWith('/') || /\.[a-z]+$/i.test(p)
+/** 경로처럼 보이는 백틱(/ 나 ~ 가 든 것): 경로 꼴이 아니면 조용히 빼지 않고 멈춘다 (빠진 경로는 보호되지 않으므로) */
+const looksLikePath = (p) => p.includes('/') || p.startsWith('~')
+
+/**
+ * 소개 절(md 글 전체)에서 보호 경로를 읽는다. 한국어 부분의 그 항목 아래, 다음 항목(`- `로 시작하는 줄)까지의 들여 쓴 줄을 본다.
+ * 빈 줄 · 더 깊이 들여 쓴 줄도 목록 안이다. 경로가 아닌 백틱(`baseHash` 같은 이름)은 뺀다.
+ */
 export function protectedPaths(md) {
   const ko = md.split('<!-- en -->')[0]
   const i = ko.indexOf(START)
   if (i < 0) throw new Error(`보호 목록 항목을 찾지 못했습니다: ${START}`)
   const sub = []
   for (const line of ko.slice(i).split('\n').slice(1)) {
-    if (!line.startsWith('  - ')) break
+    if (line.trim() && !/^\s/.test(line)) break
     sub.push(line)
   }
-  const paths = sub.flatMap((l) => [...l.matchAll(/`([^`\s]+)`/g)].map((m) => m[1])).filter((p) => p.endsWith('/') || /\.[a-z]+$/i.test(p))
+  const tokens = sub.flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1]))
+  const bad = tokens.filter((p) => looksLikePath(p) && (/\s/.test(p) || !isPath(p)))
+  if (bad.length) throw new Error(`보호 목록의 경로 꼴이 틀렸습니다 (폴더는 /로 끝나고, 파일은 확장자가 있어야 합니다): ${bad.join(', ')}`)
+  const paths = [...new Set(tokens.filter(isPath))]
   if (!paths.length) throw new Error('보호 목록에 경로가 하나도 없습니다')
   return paths
 }
@@ -41,10 +51,13 @@ export function askRules(paths) {
   })
 }
 
+/** PR 설명에서 보이지 않는 곳(HTML 주석, 코드 블록)은 뺀다: 양식에 남은 예시 줄이 허락으로 읽히지 않게 */
+const visible = (body) => (body ?? '').replace(/<!--[\s\S]*?(-->|$)/g, '').replace(/^(```|~~~)[\s\S]*?(^\1|$(?![\s\S]))/gm, '')
+
 /** PR 하나 판정: 보호 경로를 고쳤는데 허락 줄이 없으면 ok가 아니다 */
 export function judge({ files, body, paths }) {
   const touched = [...new Set(files.filter((f) => isProtected(f, paths)))].sort()
-  return { touched, ok: !touched.length || PERMISSION_LINE.test(body ?? '') }
+  return { touched, ok: !touched.length || PERMISSION_LINE.test(visible(body)) }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === 'check') {
