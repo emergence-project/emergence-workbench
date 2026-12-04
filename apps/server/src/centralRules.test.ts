@@ -78,13 +78,13 @@ describe('중앙의 표', () => {
     expect(CENTRAL_RULES.filter((r) => r.fixed).map((r) => r.key)).toEqual(['critical', 'cards', 'relay'])
   })
 
-  it('고위험 목록은 한 곳이고 CLAUDE.md의 목록과 같다: 합치기 줄의 중앙 몫과 하위 대화 몫이 같은 목록을 읽는다', () => {
+  it('고위험 목록은 한 곳이고 소개 › PR과 합치기의 목록과 같다: 합치기 줄의 중앙 몫과 하위 대화 몫이 같은 목록을 읽는다', () => {
     const merge = CENTRAL_RULES.find((r) => r.key === 'merge')!
     expect(merge.who.en).toContain(HIGH_RISK)
     expect(merge.kid).toContain(HIGH_RISK)
-    const md = fs.readFileSync(fileURLToPath(new URL('../../../CLAUDE.md', import.meta.url)), 'utf8')
-    const section = md.slice(md.indexOf('**고위험 영역'), md.indexOf('**내려받는 앱'))
-    const names = section.split('\n').filter((l) => l.startsWith('- ')).flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1]!))
+    const md = fs.readFileSync(fileURLToPath(new URL('../../web/src/about/building/pull-requests.md', import.meta.url)), 'utf8')
+    const section = md.slice(md.indexOf('**사용자가 승인하는 고위험 영역'), md.indexOf('**고위험 PR 합치기'))
+    const names = section.split('\n').filter((l) => l.startsWith('  - ')).flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1]!))
     expect(names.length).toBeGreaterThanOrEqual(10)
     for (const n of names) expect(HIGH_RISK, n).toContain(n)
   })

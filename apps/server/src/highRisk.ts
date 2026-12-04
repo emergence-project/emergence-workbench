@@ -1,7 +1,7 @@
 /**
  * 고위험 영역과 합치기 관문 (12/1 피드백 「피드백 처리 대화」: 허락 판정을 고친 피드백 PR을 앱이 검토 · 브리핑 없이 저절로 합쳤다).
  * 그 전에는 「고위험 PR은 곧바로 합치지 않는다」가 안내 글(centralRules.ts)에만 있었고, 앱이 저절로 합치는 길(agentFeedbackTick.ts)은 그 글을 읽지 않았다.
- * - 목록은 여기 한 곳: CLAUDE.md 「고위험 영역」과 같은 줄(highRisk.test.ts가 두 쪽을 견준다)에, 앱이 더 막는 줄(extra)을 더한다.
+ * - 목록은 여기 한 곳: 소개 › PR과 합치기 「사용자가 승인하는 고위험 영역」과 같은 줄(highRisk.test.ts가 두 쪽을 견준다)에, 앱이 더 막는 줄(extra)을 더한다.
  *   안내 글 HIGH_RISK(centralRules.ts)도 이 목록에서 만든다.
  * - 관문은 합치는 모든 길이 지나는 appWorktree.ts merge 안의 mergeGuard 하나다: 합치는 순간의 PR(끝 커밋)이 바꾼 파일을 읽어
  *   고위험 영역이 있으면, 사용자가 그 커밋을 허락했을 때만(riskOk = 그 커밋) 합친다. 파일 목록을 다 읽지 못하면 고위험으로 본다.
@@ -18,21 +18,21 @@ export interface RiskArea {
   en: string
   /** 끝이 / 면 그 폴더 아래 전부, / 가 있으면 저장소 기준 경로(* = 한 마디 안의 글), 없으면 어느 폴더든 그 파일 이름 */
   paths: string[]
-  /** 안내 글에만 붙는 말 (CLAUDE.md의 「그런 일을 새로 하는 코드」: 경로로는 알 수 없다) */
+  /** 안내 글에만 붙는 말 (소개 목록의 「그런 일을 새로 하는 코드」: 경로로는 알 수 없다) */
   also?: string
-  /** CLAUDE.md 목록에는 없고 앱이 더 막는 줄 (더 막는 쪽으로만 다르다) */
+  /** 소개 목록에는 없고 앱이 더 막는 줄 (더 막는 쪽으로만 다르다) */
   extra?: true
 }
 
 export const HIGH_RISK_AREAS: readonly RiskArea[] = [
-  // 판정에서 나눈 크리티컬 목록 · 앱 서버 부르기 · 격리 설정은 12/2 사용자 결정으로 CLAUDE.md 목록에 들어와 이 줄로 옮겼다
+  // 판정에서 나눈 크리티컬 목록 · 앱 서버 부르기 · 격리 설정은 12/2 사용자 결정으로 고위험 목록에 들어와 이 줄로 옮겼다
   { key: 'judge', ko: '권한 · 명령 판정', en: 'permission and command judging',
     paths: ['packages/core/src/chat-*.ts', 'apps/server/src/agentPolicy.ts', 'apps/server/src/critical.ts', 'apps/server/src/agentLoopback.ts', 'apps/server/src/agentSandbox.ts'] },
   { key: 'delete', ko: '파일이나 브랜치를 저절로 지우는 코드', en: 'code that deletes files or branches by itself', paths: ['agentTidy.ts', 'appWorktreeTidy.ts'], also: 'and new code that does so' },
   { key: 'sync', ko: '두 컴퓨터의 파일을 합치는 코드', en: 'code that merges files between two computers', paths: ['feedbackMerge.ts', 'gitsync.ts', 'gitSyncState.ts'] },
   { key: 'secret', ko: '비밀값', en: 'secrets', paths: ['secretStore.ts'] },
   { key: 'ci', ko: 'CI와 검사 스크립트', en: 'CI and check scripts', paths: ['.github/', 'scripts/ci/'] },
-  // 판정에서 나눈 파일 가운데 CLAUDE.md 목록에 없는 것(「외부」 카드의 까닭). CLAUDE.md 목록은 사용자가 정한다: 여기서는 더 막기만 한다
+  // 판정에서 나눈 파일 가운데 소개 목록에 없는 것(「외부」 카드의 까닭). 소개 목록은 사용자가 정한다: 여기서는 더 막기만 한다
   { key: 'split', ko: '판정에서 나눈 파일', en: 'files split from the judging code', extra: true,
     paths: ['apps/server/src/agentOutside.ts'] },
   // 이 관문과 관문을 거는 곳 (12/1 독립 검토: 빠져 있으면 관문을 떼어 내는 PR이 고위험으로 잡히지 않아 저절로 합쳐진다): 합치기(appWorktree.ts merge) ·
