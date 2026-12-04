@@ -218,7 +218,7 @@ export interface UpdateResult { status: AppStatus; restarting: boolean; message:
 
 /**
  * GitHub의 새 커밋을 받아 의존성·화면을 갖추고 다시 시작한다. 받을 것이 없어도 아직 반영 안 된 커밋이 있으면 다시 시작한다.
- * restart: false면 받고 빌드까지만 한다 (자동 업데이트: 다시 시작은 쉴 때나 상단바 버튼으로)
+ * restart: false면 받고 빌드까지만 한다 (자동 업데이트: 다시 시작은 쉴 때나 레일 아래 받기 버튼으로, AppUpdate.tsx AppUpdateRail)
  */
 export function updateApp(root: string, running: string, steps: UpdateSteps, opts: { restart?: boolean } = {}): Promise<UpdateResult> {
   return withRepoLock(root, () => updateAppNow(root, running, steps, opts.restart ?? true))
