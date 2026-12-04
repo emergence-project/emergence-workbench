@@ -103,7 +103,9 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // 에이전트 제안을 검수하는 대화(12/2, plugins/proposals)에는 검수 도구를 더한다
   const screening = (id?: string) => { try { return !!id && !!ctx.agentChats?.get(id).screen } catch { return false } }
   // 아직 첫 줄 제목인 대화에는 제목 짓기 도구를 더한다 (12/2, agentChatTitle.ts). Codex · Gemini의 HTTP 입구는 부를 때마다 다시 만들어 지은 뒤에는 빠진다
-  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, central, chat, naming: !!chat && !!ctx.agentChats?.naming(chat), screen: screening(appChat) })
+  // 받는 지침을 프롬프트에 받은 대화만 rules가 사용자 원칙을 빼고 준다 (12/4 D1). 다른 앱을 고치는 대화 · 모르는 대화는 받지 않았다고 본다
+  const guidedChat = (id?: string, central?: boolean) => { try { return id ? !!ctx.agentChats?.guided(id) : !!central } catch { return false } }
+  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, central, chat, naming: !!chat && !!ctx.agentChats?.naming(chat), screen: screening(appChat), guided: guidedChat(appChat ?? chat, central) })
   // Codex · Gemini (10/30, ACP): 대화마다 앱 MCP를 HTTP 입구로 연다 (agentMcpHttp.ts)
   const chatMcp = registerChatMcp(app, mcpFor)
   // 중앙 대화의 작업 폴더 (11/16): 앱 저장소가 있으면 그것을 읽기로, 없으면 설정 폴더 안 빈 폴더.
@@ -149,7 +151,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     ...(ctx.opts.feedbackDir && { feedback: { dir: ctx.opts.feedbackDir, written: () => ctx.feedbackWritten?.(), ...(claims && { claims }), elsewhere: () => !!remoteServer(ctx.opts), helpers: { free: () => hubOf(ctx).free(), assign: (name, keys) => hubOf(ctx).assign(name, keys), unstarted: () => hubOf(ctx).unstarted() } } }),
     settings: () => registry.agents,
     // 받는 지침 · 말 (12/4 D1): 소개 절은 이 서버의 앱(저장소 또는 내려받은 앱 폴더), 사용자 원칙은 설정 폴더의 개인 저장소 사본
-    guide: (o) => agentGuide({ ...o, configDir: registry.configDir }),
+    // 지침을 만들지 못하면 대화를 멈추지 않고 옛 안내(AGENTS.md · rules부터)로 연다 (12/4 D1 독립 검토)
+    guide: (o) => { try { return agentGuide({ ...o, configDir: registry.configDir }) } catch (e) { console.warn(`받는 지침을 만들지 못함: ${(e as Error).message}`); return '' } },
     lang: () => agentLang(registry.ui?.language),
     // 단체방 · 토론 (12/2): 이 컴퓨터의 config.yaml plugins: group-room. 새 설치는 꺼짐, 옛 설치는 켜짐
     groupRoom: () => groupRoomOn(registry.plugins),

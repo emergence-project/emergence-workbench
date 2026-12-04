@@ -350,6 +350,15 @@ describe('MCP 입구 (읽기)', () => {
     expect(t).toContain('- other project')
     expect(asked.some((u) => u.endsWith('/api/rules/common'))).toBe(false)
     expect(c.getInstructions()).toContain('your standing guidance is already in your instructions')
+     // 받는 지침을 받지 않은 대화(다른 앱을 고치는 대화 등)는 전처럼 사용자 원칙을 받는다 (12/4 D1 독립 검토)
+    const [a2, b2] = InMemoryTransport.createLinkedPair()
+    await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: fake, appChat: 'c-8', guided: false }).connect(a2)
+    const c2 = new Client({ name: 'test', version: '0' })
+    await c2.connect(b2)
+    const t2 = textOf(await c2.callTool({ name: 'rules', arguments: {} }))
+    expect(t2).toContain('# 연구 공통 규칙')
+    expect(t2).not.toContain('# Your principles')
+    expect(c2.getInstructions()).not.toContain('your standing guidance is already in your instructions')
   })
 
   it('프로젝트 목록 → 요약 → 노트 → 본문과 hash', async () => {

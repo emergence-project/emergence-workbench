@@ -104,7 +104,7 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
  * 다른 앱을 고치는 대화의 안내 (11/20, 퀀텀캐드): 올리기 · CI · 합치기 도구와 막는 명령은 같고,
  * 그 앱의 규칙 파일 · 검사 명령을 따른다. 이 앱의 소개 · 디자인 문서 · 공개 저장소 규칙은 쓰지 않는다
  */
-function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; parent?: boolean; place?: ChatPlace }, app: { name: string; brief?: string[] }, claude: boolean): string {
+function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; parent?: boolean; place?: ChatPlace; lang?: 'ko' | 'en' }, app: { name: string; brief?: string[] }, claude: boolean): string {
   const lines = [
     `You are fixing the ${app.name} app, from inside the Emergence Workbench app. The current folder is a separate git worktree of the ${app.name} repository on branch ${o.branch}, made from origin/main. The running app and the user's own checkout are elsewhere.`,
     ...(app.brief ?? []),
@@ -119,7 +119,7 @@ function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; p
   ]
   if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF, RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
-  lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. Write to the user in Korean, briefly: result first.`)
+  lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. ${writeIn(o.lang)}, briefly: result first.`)
   return lines.join('\n')
 }
 

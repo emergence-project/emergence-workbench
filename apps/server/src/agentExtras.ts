@@ -38,6 +38,26 @@ export function userSkills(): { id: string; dir: string; name: string; descripti
   return skillsIn(path.join(home(), '.claude', 'skills'))
 }
 
+const readSkill = (dir: string): string => { try { return fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8') } catch { return '' } }
+
+/**
+ * 저장소 스킬의 머리말에서 allowed-tools를 뺀다 (12/4 D1 독립 검토): 작업 폴더의 스킬은 에이전트나 다른 사람이 고칠 수 있다.
+ * 스킬이 도구를 미리 허락하면 앱의 허락 판정(canUseTool)을 건너뛰는 길이 될 수 있어, 저장소 스킬은 허락을 싣지 못하게 한다. 사용자 스킬은 사용자 것이라 그대로 둔다
+ */
+export function withoutAllowedTools(text: string): string {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
+  if (!m) return text
+  const out: string[] = []
+  let skip = false
+  for (const line of m[1]!.split(/\r?\n/)) {
+    if (/^allowed-tools\s*:/.test(line)) { skip = true; continue }
+    if (skip && /^(\s|-)/.test(line)) continue
+    skip = false
+    out.push(line)
+  }
+  return `---\n${out.join('\n')}\n---${text.slice(m[0].length)}`
+}
+
 /** 저장소 스킬 폴더들 (작업 폴더의 .claude/skills, 12/4 D1): 앱 고치기 대화가 rw-pr · rw-contained를, 연구 대화가 그 저장소의 스킬을 받게 */
 export function repoSkills(cwd: string): { id: string; dir: string; name: string; description: string }[] {
   return skillsIn(path.join(cwd, '.claude', 'skills'))
@@ -83,9 +103,11 @@ export function chatExtras(reserved: string): ChatExtras {
  */
 export function skillsPluginDir(base = path.join(os.tmpdir(), `rw-agent-skills-${process.getuid?.() ?? 'u'}`), cwd?: string): string | null {
   const mine = userSkills()
-  const skills = [...mine, ...(cwd ? repoSkills(cwd).filter((r) => !mine.some((u) => u.id === r.id)) : [])]
+  const repo = cwd ? repoSkills(cwd).filter((r) => !mine.some((u) => u.id === r.id)).map((r) => ({ ...r, text: readSkill(r.dir) })) : []
+  const skills: { id: string; dir: string; text?: string }[] = [...mine, ...repo]
   if (!skills.length) return null
-  const sig = createHash('sha256').update(skills.map((s) => `${s.id}\0${s.dir}`).join('\n')).digest('hex').slice(0, 12)
+  // 저장소 스킬은 본문을 고쳐 넣으므로 본문까지 지문에 넣는다 (본문이 바뀌면 새 폴더)
+  const sig = createHash('sha256').update(skills.map((s) => `${s.id}\0${s.dir}\0${s.text ?? ''}`).join('\n')).digest('hex').slice(0, 12)
   const dir = path.join(base, sig)
   if (fs.existsSync(path.join(dir, '.claude-plugin', 'plugin.json'))) return dir
   const tmp = `${dir}.${process.pid}.tmp`
@@ -93,7 +115,14 @@ export function skillsPluginDir(base = path.join(os.tmpdir(), `rw-agent-skills-$
   fs.mkdirSync(path.join(tmp, '.claude-plugin'), { recursive: true })
   fs.mkdirSync(path.join(tmp, 'skills'))
   fs.writeFileSync(path.join(tmp, '.claude-plugin', 'plugin.json'), `${JSON.stringify({ name: SKILLS_PLUGIN, description: 'Skills from ~/.claude/skills and the work folder\'s .claude/skills, passed in by the workbench app' }, null, 2)}\n`)
-  for (const s of skills) fs.symlinkSync(s.dir, path.join(tmp, 'skills', s.id), 'dir')
+  for (const s of skills) {
+    if (s.text === undefined) { fs.symlinkSync(s.dir, path.join(tmp, 'skills', s.id), 'dir'); continue }
+    // 저장소 스킬: SKILL.md만 allowed-tools를 뺀 사본, 나머지 파일은 링크
+    const to = path.join(tmp, 'skills', s.id)
+    fs.mkdirSync(to)
+    for (const f of fs.readdirSync(s.dir)) if (f !== 'SKILL.md') fs.symlinkSync(path.join(s.dir, f), path.join(to, f))
+    fs.writeFileSync(path.join(to, 'SKILL.md'), withoutAllowedTools(s.text))
+  }
   try { fs.renameSync(tmp, dir) } catch { fs.rmSync(tmp, { recursive: true, force: true }) /* 다른 차례가 먼저 만들었다 */ }
   return dir
 }

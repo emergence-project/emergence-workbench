@@ -112,6 +112,7 @@ describe('앱 안 대화의 지침 (inAppGuide)', () => {
   })
   it('제목 내리기는 코드 블록 안을 건드리지 않는다', () => {
     expect(demoteHeadings('# a\n```\n# b\n```\n## c', 2)).toBe('### a\n```\n# b\n```\n#### c')
+    expect(demoteHeadings('#### d\n###### e', 3)).toBe('###### d\n###### e')
   })
 })
 

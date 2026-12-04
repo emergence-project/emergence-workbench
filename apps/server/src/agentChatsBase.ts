@@ -263,6 +263,12 @@ export abstract class AgentChatsBase {
   /** 고를 수 있는 다른 앱 (새 대화 메뉴) */
   get otherApps(): { id: string; name: string }[] { return Object.entries(this.deps.apps ?? {}).map(([id, w]) => ({ id, name: w.profile?.name ?? id })) }
   /** 그 대화가 고치는 앱의 작업 폴더와 PR (앱 고치기 대화가 아니거나 그 앱이 이 컴퓨터에 없으면 없음) */
+  /**
+   * 받는 지침을 프롬프트 끝에 받는 대화인지 (12/4 D1, agentChatsRun.ts guideOf와 같은 조건): 지침을 만드는 곳이 있고, 다른 앱(profile)을 고치는 대화가 아니면.
+   * 앱 MCP의 rules가 사용자 원칙을 다시 줄지 정한다 (routes/agentChats.ts mcpFor)
+   */
+  guided(id: string): boolean { const c = this.chats.get(id); return !!c && !!this.deps.guide && !this.workOf(c)?.profile?.id }
+
   protected workOf(c: Pick<Stored, 'scope'>): AppWork | undefined {
     if (c.scope.kind !== 'app') return undefined
     return c.scope.app ? this.deps.apps?.[c.scope.app] : this.deps.app

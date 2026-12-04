@@ -83,7 +83,9 @@ export function demoteHeadings(text: string, by: number): string {
   let fence = false
   return text.split('\n').map((l) => {
     if (/^\s{0,3}(```|~~~)/.test(l)) fence = !fence
-    return !fence && /^#{1,6} /.test(l) ? `${'#'.repeat(by)}${l}` : l
+    // 여섯 단계를 넘으면 제목이 아니게 되므로 여섯에서 멈춘다
+    const m = fence ? null : /^(#{1,6}) /.exec(l)
+    return m ? `${'#'.repeat(Math.min(6, m[1]!.length + by))}${l.slice(m[1]!.length)}` : l
   }).join('\n')
 }
 

@@ -137,12 +137,12 @@ export function claudeAccount(env: NodeJS.ProcessEnv = process.env, home = os.ho
 /** appChat = 앱 고치기 대화 안에서 열 때 그 대화 id (app_submit · app_merge · app_checks · feedback_answer를 더한다) */
 /** central = 중앙 대화 안에서 열 때 (chat_list · chat_open · chat_send · chat_close를 더한다, 11/16) */
 /** chat = 중앙이 아닌 앱 안 대화의 id (central_help를 더한다, 11/19), naming = 그 대화가 아직 첫 줄 제목이다 (chat_title을 더한다, 12/2) */
-export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: Fetch; appChat?: string; central?: boolean; chat?: string; naming?: boolean; outside?: boolean; screen?: boolean; account?: string; plugins?: readonly ServerPlugin[]; groupRoom?: boolean } = {}): McpServer {
+export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: Fetch; appChat?: string; central?: boolean; chat?: string; /** 받는 지침을 프롬프트에 받은 대화 (없으면 앱 안 대화면 받았다고 본다) */ guided?: boolean; naming?: boolean; outside?: boolean; screen?: boolean; account?: string; plugins?: readonly ServerPlugin[]; groupRoom?: boolean } = {}): McpServer {
   // 설치된 플러그인만 도구와 안내를 낸다. 앱 서버 안의 대화는 이 컴퓨터의 설정을, 따로 뜬 입구(pnpm mcp)는 서버에 물은 것을 쓴다
   const plugins = opts.plugins ?? installedPlugins()
   const target = opts.baseUrl ? { url: opts.baseUrl, key: opts.key } : serverTarget()
   // 앱 안 대화 (12/4 D1): 사용자 원칙 · 그 대화 저장소의 규칙은 앱이 프롬프트에 넣었다 (agentGuide.ts)
-  const inApp = !!(opts.appChat || opts.chat || opts.central)
+  const inApp = opts.guided ?? !!(opts.appChat || opts.chat || opts.central)
   const base = target.url.replace(/\/$/, '')
   const f0 = opts.fetch ?? fetch
   // 앱이 에이전트 연결을 알아보게 (계정 › 시작 준비, agentSeen.ts)
