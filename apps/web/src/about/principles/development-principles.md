@@ -12,8 +12,7 @@ summary:
   - 사용자의 결정은 지금 대화에서 사용자가 한 말입니다. 그 말이 원칙과 다르면 그 말을 따르고, 원칙을 고칠지 묻습니다.
   - 에이전트가 사용자의 말을 해석한 것은 잠정입니다. 해석한 것과 고른 것은 알립니다.
   - 방향 안에서는 에이전트가 스스로 정해 진행합니다. 방향이 없거나 원칙끼리 부딪히면 묻습니다.
-  - 되돌릴 수 없는 일과 고위험 영역 합치기는 그때 사용자의 승인을 받습니다. 되돌릴 수 없는 일은 사용자의 글을 지우거나 덮어쓰기, 올리지 않은 작업 지우기, 비공개 내용 공개하기입니다.
-  - 자동 작업에서 승인할 일을 만나면, 그 일만 보고에 남기고 나머지를 계속합니다.
+  - 묻는 때와 git으로 되돌릴 수 없는 일은 [작업 원칙](#/about/principles)을 따릅니다.
 - **허락 없이 고치지 않는 것.** 허락은 지금 대화에서 사용자가 그 변경을 하라고 한 말입니다.
   - 앱 소개 › 원칙
   - 실제 연구 저장소의 원고 · 노트 본문과 공유 라이브러리의 서식. 허락받아 고칠 때도 읽을 때 받은 hash를 `baseHash`로 보내, 바깥에서 고친 것을 덮어쓰지 않습니다.
@@ -31,8 +30,7 @@ summary:
   - Your decision is what you said in the current conversation. When it differs from a principle, the agent follows your words and asks whether to change the principle.
   - The agent's reading of your words is provisional. It tells you how it read them and what it chose.
   - Within the direction you set, the agent decides and goes ahead. When there is no direction or principles conflict, it asks.
-  - Anything that cannot be undone, and merging a high-risk area, needs your approval at that time. Things that cannot be undone are deleting or overwriting your writing, deleting work that was not pushed, and making private content public.
-  - When an automatic job meets something that needs approval, it leaves only that in its report and goes on with the rest.
+  - When to ask, and what git cannot undo, follow the [working principles](#/about/principles).
 - **Never changed without permission.** Permission is your words in the current conversation asking for that change.
   - About › Principles
   - The body of manuscripts and notes in a real research repository, and the shared library's formats. Even with permission, the agent sends the hash it read as `baseHash` so it never overwrites a change made elsewhere.
