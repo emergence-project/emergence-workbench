@@ -99,8 +99,8 @@ export type Route =
   | { page: 'topic'; rid: string; tid: string }
   | { page: 'task'; rid: string; task: string }
 
-/** 설정 › 에이전트의 하위 쪽 (12/1 사용자 결정 「에이전트 탭의 하위 탭/목차에서 관리」, 같은 날 시안 「에이전트 설정 탭 넷」으로 다시 나눔) */
-export const AGENT_SUBS = ['accounts', 'conversation', 'permissions', 'tools'] as const
+/** 설정 › 에이전트의 하위 쪽 (12/1 사용자 결정 「에이전트 탭의 하위 탭/목차에서 관리」, 같은 날 시안 「에이전트 설정 탭 넷」으로 다시 나눔. 12/4 D1 받는 지침을 더함) */
+export const AGENT_SUBS = ['accounts', 'conversation', 'permissions', 'tools', 'guides'] as const
 /** 옛 하위 이름 (12/1 첫 판): 연결은 도구와 연결로, 자동으로 하는 일은 권한과 자동화 범위로 */
 const OLD_AGENT_SUB: Record<string, AgentSub> = { connect: 'tools', auto: 'permissions' }
 export type AgentSub = (typeof AGENT_SUBS)[number]

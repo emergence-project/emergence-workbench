@@ -1555,5 +1555,8 @@
   "정리해도 될 것": "Could be cleaned up",
   "올릴 곳": "Promote destination",
   "작업물 올리기 내용": "Output promote details",
-  "작업물 정보 올리기": "Add output to library (info)"
+  "작업물 정보 올리기": "Add output to library (info)",
+  "받는 지침 글": "Received guidance text",
+  "받는 지침 고치는 곳": "Where guidance is edited",
+  "이 프로젝트의 대화가 받는 지침": "Guidance this project receives"
 }

@@ -117,6 +117,8 @@ describe('중앙과 하위 대화', () => {
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     expect(seen[0]!.central).toBe(true)
     expect(seen[0]!.appChat).toBeUndefined()
+    // 작업 폴더가 앱 저장소여도 앱 개발 스킬(저장소 스킬)은 받지 않는다 (12/4 D1)
+    expect(seen[0]!.skillsRepo).toBeUndefined()
     expect(seen[0]!.prompt).toContain(CENTRAL_BRIEF.split('\n')[0])
     // 화면에 보이는 것은 사용자의 말뿐
     expect(chats.get(c.id).items[0]).toMatchObject({ kind: 'user', text: '앱 그림이 안 보여' })

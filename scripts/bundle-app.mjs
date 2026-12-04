@@ -6,6 +6,7 @@
 //   app/scripts/mcp.mjs               에이전트용 MCP 입구 한 파일
 //   app/apps/web/dist                 화면 (pnpm --filter @rw/web build)
 //   app/templates · app/docs/*.md     서버가 읽는 서식과 에이전트에게 알려 주는 형식 문서
+//   app/apps/web/src/about/           앱 소개 절(.md)과 차례 파일(.tsx · aboutContent.tsx): 서버가 받는 지침을 조립하고 MCP about이 읽는다 (12/4 D1)
 //   app/google-public.json            환경 변수 RW_GOOGLE_CLIENT_ID · RW_GOOGLE_CLIENT_SECRET(릴리스는 CI 비밀값)이 있을 때만: 공용 구글 클라이언트
 //                                     (데스크톱 앱 유형, 11/30 사용자 결정). 서버의 publicGoogleClient(google.ts)가 읽는다. 값은 출력하지 않는다
 //   node/bin/node                     Node 22 (nodejs.org에서 받아 SHA-256을 맞춘다. --node면 그 파일). 윈도우는 node/node.exe
@@ -76,6 +77,18 @@ step('서식 · 문서')
 fs.cpSync(path.join(root, 'templates'), path.join(app, 'templates'), { recursive: true })
 fs.mkdirSync(path.join(app, 'docs'), { recursive: true })
 for (const f of fs.readdirSync(path.join(root, 'docs'))) if (f.endsWith('.md')) fs.copyFileSync(path.join(root, 'docs', f), path.join(app, 'docs', f))
+// 앱 소개 절(정본)과 그 차례 파일 (12/4 D1): 서버가 대화마다 받는 지침을 조립하고(agentGuide.ts) MCP about이 절을 읽는다. 저장소와 같은 자리에 둔다(appFile)
+{
+  const about = 'apps/web/src/about'
+  fs.mkdirSync(path.join(app, about), { recursive: true })
+  fs.copyFileSync(path.join(root, 'apps/web/src/aboutContent.tsx'), path.join(app, 'apps/web/src/aboutContent.tsx'))
+  for (const d of fs.readdirSync(path.join(root, about), { withFileTypes: true })) {
+    if (d.isFile() && d.name.endsWith('.tsx')) fs.copyFileSync(path.join(root, about, d.name), path.join(app, about, d.name))
+    if (!d.isDirectory() || d.name === 'prs') continue
+    fs.mkdirSync(path.join(app, about, d.name), { recursive: true })
+    for (const f of fs.readdirSync(path.join(root, about, d.name))) if (f.endsWith('.md')) fs.copyFileSync(path.join(root, about, d.name, f), path.join(app, about, d.name, f))
+  }
+}
 // 어느 커밋으로 만들었는지 (설정 › 업데이트에 보인다: 서버가 git 대신 이 파일을 읽는다)
 let commit = ''
 try { commit = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD']).toString().trim() } catch { /* 저장소가 아닌 곳에서 묶음 */ }

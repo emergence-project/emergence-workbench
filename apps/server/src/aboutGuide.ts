@@ -1,25 +1,12 @@
 // 소개 절 파일(apps/web/src/about/<쪽>/<절>.md)을 읽어 에이전트에게 건넨다 (2026-11-27 사용자 결정 "소개를 읽고 일을 시작하게").
 // 계산은 core about-guide.ts. 여기는 파일 읽기만: API(routes/about.ts) · 앱 고치기 대화의 훅(agentRunner.ts)이 쓴다
-import fs from 'node:fs'
 import path from 'node:path'
-import { aboutEntries, aboutFind, aboutNorms, aboutText, type AboutEntry } from '@rw/core'
+import { aboutFind, aboutNorms, aboutText, type AboutEntry } from '@rw/core'
 import { appFile } from './agentPaths.js'
+import { ABOUT_DIR, readAboutEntries } from './aboutFiles.js'
 
-export const ABOUT_DIR = 'apps/web/src/about'
-
-/** root(앱 저장소 · 그 작업 폴더) 아래 절 파일. 폴더가 없으면(묶은 앱) 빈 목록 */
-export function readAboutEntries(root = appFile('')): { entries: AboutEntry[]; errors: string[]; found: boolean } {
-  const dir = path.join(root, ABOUT_DIR)
-  if (!fs.existsSync(dir)) return { entries: [], errors: [], found: false }
-  const files: { key: string; text: string }[] = []
-  for (const part of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (!part.isDirectory() || part.name === 'prs') continue
-    for (const f of fs.readdirSync(path.join(dir, part.name))) {
-      if (f.endsWith('.md')) files.push({ key: `${part.name}/${f.slice(0, -3)}`, text: fs.readFileSync(path.join(dir, part.name, f), 'utf8') })
-    }
-  }
-  return { ...aboutEntries(files), found: true }
-}
+// 절 파일 읽기는 실험 밖 aboutFiles.ts에 있다 (받는 지침 agentGuide.ts도 쓴다, 12/4 D1). 이 실험의 이음매는 그대로 여기서 가져간다
+export { ABOUT_DIR, readAboutEntries } from './aboutFiles.js'
 
 /**
  * 앱 고치기 대화의 훅: 에이전트가 읽거나 고친 파일을 구현으로 적은 절의 요약 · 지킬 것을 한 번씩 건넨다.

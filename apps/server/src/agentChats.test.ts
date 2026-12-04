@@ -347,6 +347,8 @@ describe('대화 API', () => {
     expect(chat.items.map((i: { kind: string }) => i.kind)).toEqual(['user', 'step', 'text', 'result'])
     expect(chat.items[1]).toMatchObject({ tool: 'Read', summary: 'README.md', outside: true })
     expect(seen.at(-1)!.brief).toContain('topic gauge')
+    // 프로젝트 대화는 그 저장소의 스킬을 받는다 (12/4 D1)
+    expect(seen.at(-1)!.skillsRepo).toBe(seen.at(-1)!.cwd)
     expect(seen.at(-1)!.sessionId).toBeUndefined()
     await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '더' } })
     await settle(c.id)

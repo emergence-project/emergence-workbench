@@ -9,6 +9,7 @@ import type { AgentSub } from './router'
 import { AgentAccountsPage } from './AgentAccountTable'
 import { AgentConversationPage } from './AgentConversationSettings'
 import { AgentPermissionsPage } from './AgentAutoSettings'
+import { AgentGuidesPage } from './AgentGuideView'
 
 /** 설정 › 에이전트의 하위 쪽 이름 (왼쪽 목록의 하위 줄과 그 쪽의 제목이 함께 쓴다) */
 /** 하위 쪽 이름. multi = 여러 기기로 쓰기가 켜져 있음 (12/2: 꺼져 있으면 기기 이야기가 없어 「에이전트 계정」) */
@@ -17,17 +18,20 @@ export const AGENT_SUB_NAME: Record<AgentSub, (multi?: boolean) => string> = {
   conversation: () => t('대화 기본 설정', 'Conversation defaults'),
   permissions: () => t('권한과 자동화 범위', 'Permissions and automation'),
   tools: () => t('에이전트 도구와 연결', 'Agent tools and connections'),
+  guides: () => t('받는 지침', 'Guidance agents receive'),
 }
 
 /**
  * 설정 › 에이전트 (12/1 사용자 결정 「에이전트 계정은 설정에서 에이전트 탭을 두고, 에이전트 탭의 하위 탭/목차에서 관리」, 같은 날 시안 「에이전트 설정 탭 넷」으로 다시 나눔):
  * 계정과 기기관리(기기별 계정 표 · API 키) · 대화 기본 설정(정하는 차례 · 대화 종류별 설정 · 중앙) · 권한과 자동화 범위(맡는 일 · 허락 · 자동으로 하는 일 · 알림)
  * · 도구와 연결(이 앱을 부르는 에이전트 · 터미널 세션). 값 모양 · API는 그대로이고 자리와 이름만 옮겼다.
+ * 12/4 D1: 받는 지침(대화 종류마다 받는 글, 읽기만)을 더했다.
  */
 export function AgentSettings({ sub, onSaved }: { sub: AgentSub; onSaved(message: string): void }) {
   if (sub === 'accounts') return <AgentAccountsPage onSaved={onSaved} />
   if (sub === 'conversation') return <AgentConversationPage onSaved={onSaved} />
   if (sub === 'permissions') return <AgentPermissionsPage onSaved={onSaved} />
+  if (sub === 'guides') return <AgentGuidesPage />
   return <AgentTools onSaved={onSaved} />
 }
 

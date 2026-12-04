@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { ProjectGuideRow } from './AgentGuideView'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { qk } from './queries'
 import type { BlockStatus } from '@rw/core'
@@ -248,6 +249,7 @@ const ENDED = new Set(['superseded', 'closed'])
 /**
  * 프로젝트 정보 › 규칙: 에이전트가 이 저장소에서 먼저 읽는 규칙. 저장소의 AGENTS.md · CLAUDE.md와 STATUS.md의 규칙 절,
  * 그리고 그 근거가 된 결정(`workbench/decisions/`, 10/15 "결정은 규칙 쪽 아래에"). 예전 이름 "AGENTS.md" 쪽 (data-ui는 그대로).
+ * 12/4 D1: 이 프로젝트의 대화가 받는 지침 전체(앱 원칙 · 사용자 원칙 · 이 저장소의 규칙)를 접은 줄로 보인다.
  */
 export function AgentsPage({ rid, rapi, version }: { rid: string; rapi: ResearchApi; version: number }) {
   const text = useStatusText(rid, rapi)
@@ -267,6 +269,7 @@ export function AgentsPage({ rid, rapi, version }: { rid: string; rapi: Research
           : !files?.length ? <p className="muted">{t('저장소 맨 위에 AGENTS.md가 없습니다', 'No AGENTS.md at the top of the repository')}</p>
           : files.map((f) => <div key={f.file} className="info-rule-file"><h3><code>{f.file}</code></h3><ObsidianMarkdown text={f.text} /></div>)}
         {rules && <div className="info-rule-file"><h3>{t('함께 읽는 규칙', 'Rules read with it')} <span className="muted">{t('STATUS.md의 규칙 절', 'Rule sections of STATUS.md')}</span></h3><ObsidianMarkdown text={rules} /></div>}
+        <ProjectGuideRow rid={rid} />
       </div>
       <section className="info-sec" data-ui="결정">
         <h2>{t('결정', 'Decisions')} <span className="muted"><code>workbench/decisions/</code> · {got ? decisions.length : '…'}</span></h2>

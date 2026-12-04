@@ -23,6 +23,9 @@ import { waitingOf, feedbackCardWaiting } from './chatWaiting.js'
 import { endJobs, jobsWire, type StoredJob } from './agentJobs.js'
 import { interruptedCommands } from './agentInterrupted.js'
 import { relayPrompt } from './agentRelay.js'
+import type { GuideKind } from './agentGuide.js'
+import { openCards, keptPlan, type AskItem } from './agentChatCards.js'
+export { openCards, keptPlan }
 export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs'> & import('./highRisk.js').RiskMarks & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
   jobs?: StoredJob[]
@@ -155,6 +158,10 @@ export interface AgentChatsDeps {
    * claims = 저절로 맡기기를 한 컴퓨터만 (feedbackClaims.ts): taken은 다른 컴퓨터가 이번 차례에 맡았는지, claim은 이 컴퓨터(machine을 주면 그 돕는 맥)가 맡기 (since = 그 항목을 마지막으로 손댄 때). elsewhere = 저절로 맡는 것은 서버(다른 컴퓨터)라 이 컴퓨터는 맡지 않음 (serverRelay.ts). helpers = 피드백 돕기 (11/23 안 A, deviceServer.ts의 DeviceHub): 서버의 자리가 찼을 때 넘치는 항목을 맡길 돕는 맥. free = 자리가 남은 맥 이름, assign = 그 맥의 다음 알림 답에 실어 보낸다
    */
   feedback?: { dir: string; written?: () => void; claims?: { local?: true; taken(key: string, since: number): boolean; claim(key: string, since: number, machine?: string): Promise<boolean> }; elsewhere?: () => boolean; helpers?: { free(): string | undefined; assign(name: string, keys: string[]): void; unstarted?(): string[] } }
+  /** 대화 종류가 받는 지침 (12/4 D1, agentGuide.ts): 대화를 열 때 프롬프트에 넣는다. repo = 프로젝트 대화의 저장소 */
+  guide?: (o: { kind: GuideKind; repo?: string }) => string
+  /** 에이전트가 사용자에게 쓸 말 (설정 › 대화 언어, agentLang) */
+  lang?: () => 'ko' | 'en'
   /** 설정 › 에이전트 (피드백을 언제 맡기고 언제 합치나 · 한 차례 한도) */
   settings?: () => AgentSettings; groupRoom?: () => boolean // groupRoom = 단체방 · 토론 (12/2 새 설치는 꺼짐, 없으면 켜짐)
   inApp?: (sha: string) => Promise<boolean | undefined> // 합친 커밋이 지금 도는 앱에 들어 있는가 (모르면 undefined)
@@ -257,6 +264,8 @@ export abstract class AgentChatsBase {
   get app(): boolean { return !!this.deps.app }
   /** 고를 수 있는 다른 앱 (새 대화 메뉴) */
   get otherApps(): { id: string; name: string }[] { return Object.entries(this.deps.apps ?? {}).map(([id, w]) => ({ id, name: w.profile?.name ?? id })) }
+  /** 받는 지침을 프롬프트에 받는 대화인지 (12/4 D1, agentChatsRun.ts guideOf와 같은 조건, MCP rules가 사용자 원칙을 다시 줄지 정함) */
+  guided(id: string): boolean { const c = this.chats.get(id); return !!c && !!this.deps.guide && !this.workOf(c)?.profile?.id }
   /** 그 대화가 고치는 앱의 작업 폴더와 PR (앱 고치기 대화가 아니거나 그 앱이 이 컴퓨터에 없으면 없음) */
   protected workOf(c: Pick<Stored, 'scope'>): AppWork | undefined {
     if (c.scope.kind !== 'app') return undefined
@@ -525,19 +534,6 @@ export const userItem = (m: SendBody, queued?: boolean, point?: string, mid?: bo
   ...(queued && { queued: true }),
   ...(mid && { mid: true }),
 })
-type AskItem = Extract<ChatItem, { kind: 'ask' }>
-/** 답하지 않은 카드: 마지막 시안 카드(mockup)와 그 밖의 마지막 카드(other, 허락 · 계획) */
-export function openCards(items: readonly ChatItem[]): { other?: AskItem; mockup?: AskItem } {
-  let other: AskItem | undefined, mockup: AskItem | undefined
-  for (const it of items) if (it.kind === 'ask' && !it.answer) { if (it.mockup) mockup = it; else other = it }
-  return { ...(other && { other }), ...(mockup && { mockup }) }
-}
-/**
- * 다시 켠 뒤 남은 계획 카드는 사용자만 답하므로 다른 차례(중앙이 보낸 말 · 이어서 지시)가 끝나도 닫지 않는다 (11/30).
- * 그 차례가 계획 카드를 새로 물었으면 그것이 대신하니 닫는다. 남은 허락 카드는 전처럼 차례가 끝나면 닫는다(에이전트가 다시 묻는다)
- */
-export const keptPlan = (items: readonly ChatItem[], it: AskItem): boolean =>
-  !!it.restored && it.plan !== undefined && !items.slice(items.indexOf(it) + 1).some((x) => x.kind === 'ask' && x.plan !== undefined)
 /**
  * 기다리는 카드 (목록 rowOf와 중앙의 하위 대화 줄 kidOf가 함께 쓴다): 허락 · 계획 카드는 기다리는 중에,
  * 멈춘 대화에서는 다시 켠 뒤 남은 카드(11/28)를, 남은 계획 카드는 다른 차례가 끝난 뒤에도(11/30).

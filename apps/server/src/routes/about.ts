@@ -6,11 +6,12 @@ import { prChanges, prInfo, readAboutChecks, writeAboutCheck } from '../aboutChe
 import { WorkbenchError } from '../workbench.js'
 import { aboutFind, aboutList, aboutText } from '@rw/core'
 import { readAboutEntries } from '../aboutGuide.js'
+import { agentGuide } from '../agentGuide.js'
 import { t } from '../i18n.js'
 import type { RouteContext } from './context.js'
 
 export function registerAbout(app: FastifyInstance, ctx: RouteContext): void {
-  const { opts } = ctx
+  const { opts, registry } = ctx
   // PR 날짜 · 제목은 앱이 도는 동안 바뀌지 않는다(새 버전은 다시 시작한 뒤): 한 번만 읽는다
   let info: ReturnType<typeof prInfo> | null = null
   const repo = opts.aboutRepo ?? opts.appRepo
@@ -51,5 +52,11 @@ export function registerAbout(app: FastifyInstance, ctx: RouteContext): void {
       keys: hit.map((e) => e.key),
       errors,
     }
+  })
+  // 대화 종류마다 받는 지침 (12/4 D1): 대화를 열 때 프롬프트에 넣는 글과 같은 함수로 만든다. 읽기만
+  app.get('/api/agent-guide', replies(C.AgentGuide), async (req): Promise<C.AgentGuide> => {
+    const q = parseBody(C.AgentGuideQuery, req.query)
+    const repo = q.kind === 'project' && q.project && registry.list().some((r) => r.id === q.project) ? ctx.repoPath(q.project) : undefined
+    return { kind: q.kind, text: agentGuide({ kind: q.kind, configDir: registry.configDir, ...(repo && { repo }) }) }
   })
 }
