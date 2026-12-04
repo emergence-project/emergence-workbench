@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aboutEntries } from './about-guide.js'
-import { GUIDE_BLOCK_BEGIN, GUIDE_BLOCK_END, GUIDE_NOTICE, aboutOrder, assembleGuide, demoteHeadings, guideSections, inAboutOrder, inAppGuide, replaceBlock, skillFile, USER_SKILL_NOTICE, userBlock, userSkillFile } from './guide.js'
+import { GUIDE_BLOCK_BEGIN, GUIDE_BLOCK_END, GUIDE_NOTICE, aboutOrder, assembleGuide, demoteHeadings, dropFileHeading, guideSections, inAboutOrder, inAppGuide, replaceBlock, skillFile, USER_SKILL_NOTICE, userBlock, userSkillFile } from './guide.js'
 
 const sec = (front: string, ko: string) => `---\n${front}\n---\n<!-- ko -->\n${ko}\n<!-- en -->\n- English only\n### Decisions\n- 2026-01-01 english decision\n`
 
@@ -112,6 +112,19 @@ describe('앱 안 대화의 지침 (inAppGuide)', () => {
   })
   it('종류별 · 프로젝트별 층을 겹친다', () => {
     expect(inAppGuide({ sections, branch: 'use', user: [], layers: [{ add: ['home/plain'] }] })).toContain('### 평범한 절')
+  })
+  it('앱을 쓰는 갈래에는 guide를 비운 스킬을 가리키지 않고, 앱을 개발하는 갈래에는 그대로 가리킨다 (12/5)', () => {
+    const of = (branch: 'outside' | 'inside' | 'use') => assembleGuide({ sections, branch })
+    expect(of('use')).not.toContain('스킬 `')
+    expect(of('outside')).toContain('스킬 `rw-pr`')
+    expect(of('inside')).toContain('스킬 `rw-pr`')
+  })
+  it('저장소 규칙 파일의 첫 제목이 파일 이름과 같으면 뺀다 (앞의 주석은 둔다, 12/5)', () => {
+    expect(dropFileHeading('# AGENTS.md\n\n- 규칙', 'AGENTS.md')).toBe('- 규칙')
+    expect(dropFileHeading('<!-- 생성 -->\n\n# AGENTS.md\n\n- 규칙', 'AGENTS.md')).toBe('<!-- 생성 -->\n\n\n- 규칙')
+    expect(dropFileHeading('# 이 저장소\n\n- 규칙', 'AGENTS.md')).toBe('# 이 저장소\n\n- 규칙')
+    const t = inAppGuide({ sections, branch: 'use', user: [], repo: [{ file: 'AGENTS.md', text: '# AGENTS.md\n\n- 규칙' }] })
+    expect(t.match(/AGENTS\.md/g)).toHaveLength(1)
   })
   it('제목 내리기는 코드 블록 안을 건드리지 않는다', () => {
     expect(demoteHeadings('# a\n```\n# b\n```\n## c', 2)).toBe('### a\n```\n# b\n```\n#### c')

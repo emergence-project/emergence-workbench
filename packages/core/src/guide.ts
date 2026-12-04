@@ -38,9 +38,12 @@ export function guideBody(e: AboutEntry, depth = 3): string {
   return out.join('\n')
 }
 
-/** 갈래 b가 「더 읽을 것」에서 가리킬 스킬: skill이 있고, guide가 비었거나 b를 담은 절 */
+/**
+ * 갈래 b가 「더 읽을 것」에서 가리킬 스킬: skill이 있고 guide에 b를 담은 절. guide를 비운 스킬은 앱을 개발하는 갈래(outside · inside)의 것이라
+ * 앱을 쓰는 갈래(use)에는 가리키지 않는다 (12/5: 연구 대화에 rw-feedback이 보였다)
+ */
 const skillsFor = (sections: AboutEntry[], branch: GuideBranch) =>
-  sections.filter((e) => e.md.skill && (!e.md.guide.length || e.md.guide.includes(branch)))
+  sections.filter((e) => e.md.skill && (e.md.guide.length ? e.md.guide.includes(branch) : branch !== 'use'))
 
 /**
  * 받는 지침의 한 층 (12/4 D 설계도 「받는 지침의 세 층」): 종류별 설정(설정 › 에이전트) · 프로젝트별 설정(프로젝트 정보 › 규칙)이
@@ -82,6 +85,12 @@ export function assembleGuide(o: { sections: AboutEntry[]; branch: GuideBranch }
 /** 사용자 원칙 · 저장소 규칙 파일 하나 (file = 보이는 이름, text = 머리말을 뺀 본문) */
 export interface GuideFile { file: string; text: string }
 
+/** 파일 이름과 같은 첫 제목(# AGENTS.md)을 뺀다: 층 제목 ### AGENTS.md와 겹친다. 앞의 주석 줄은 둔다 */
+export function dropFileHeading(text: string, file: string): string {
+  const m = /^((?:\s*<!--[\s\S]*?-->)*\s*)# +([^\n]+?)[ \t]*(?:\n|$)/.exec(text)
+  return m && m[2] === file ? `${m[1]}${text.slice(m[0].length)}`.trim() : text
+}
+
 /** 마크다운 제목을 by 단계 내린다 (코드 블록 안은 그대로). 층 제목 아래에 넣으려고 */
 export function demoteHeadings(text: string, by: number): string {
   let fence = false
@@ -107,7 +116,7 @@ export function inAppGuide(o: { sections: AboutEntry[]; branch: GuideBranch; lay
     '## 사용자 원칙',
     ...(o.user.length ? o.user.map((u) => `### ${u.file}\n\n${demoteHeadings(u.text.trim(), 3)}`) : ['(아직 없다: 설정 › 공통 규칙)']),
   ]
-  if (o.repo) parts.push('## 저장소 규칙', ...(o.repo.length ? o.repo.map((r) => `### ${r.file}\n\n${demoteHeadings(r.text.trim(), 3)}`) : ['(이 저장소에는 AGENTS.md가 없다)']))
+  if (o.repo) parts.push('## 저장소 규칙', ...(o.repo.length ? o.repo.map((r) => `### ${r.file}\n\n${demoteHeadings(dropFileHeading(r.text.trim(), r.file), 3)}`) : ['(이 저장소에는 AGENTS.md가 없다)']))
   parts.push(`## 더 읽을 것\n\n${moreLines(o.sections, o.branch).join('\n')}`)
   return `${parts.join('\n\n')}\n`
 }
