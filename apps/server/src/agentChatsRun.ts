@@ -4,7 +4,7 @@ import path from 'node:path'
 import { CENTRAL_RID, DEBATE_RID, type Reviewer } from '@rw/core/contract/agentChats'
 import type { Chat, ChatItem, ImageIn } from '@rw/core/contract/agentChats'
 import { appEnv, personalReadable } from './appWorktree.js'
-import { readProtectedList } from './protectedList.js'
+import { protectedNote, readProtectedList } from './protectedList.js'
 import { andAuto, autoOf, reviewersOf, type AgentSettings } from '@rw/core'
 import { fillReview, reviewerName, reviewerOf } from './agentReviewers.js'
 import { HERE, t } from './i18n.js'
@@ -182,7 +182,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         if (c.preAllowed?.match === match && v.plan === undefined && !risky) {
           delete c.preAllowed
           ran('once'); this.touch(c)
-          return { allow: true }
+          return { allow: true, ...protectedNote(v.key) }
         }
         const id = crypto.randomBytes(6).toString('hex')
         // 다시 켜져도 카드를 남기려고 물을 때의 상태를 적어 둔다 (agentAskRestore.ts)
@@ -232,7 +232,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         const who = it?.kind === 'ask' && it.by === 'central' ? 'The central conversation' : 'The user'
         const said = got.note ? ` ${who} said: ${got.note}` : ''
         if (a === 'deny' && v.plan !== undefined) return { allow: false, message: `${who} did not approve this plan.${said || ' Ask what to change.'} Revise the plan and call ExitPlanMode again. Change nothing yet.` }
-        return a === 'deny' ? { allow: false, message: got.note ? `${who} declined this and said what to do instead: ${got.note}` : `${who} declined this. Do not try it again in another way; continue without it or ask the user.` } : { allow: true }
+        return a === 'deny' ? { allow: false, message: got.note ? `${who} declined this and said what to do instead: ${got.note}` : `${who} declined this. Do not try it again in another way; continue without it or ask the user.` } : { allow: true, ...protectedNote(v.key) }
       }
       const env = { ...(app && appEnv(c.id)), ...accountEnv(this.deps.accounts, c) }
       // 받는 지침 (12/4 D1, agentGuide.ts): 다른 앱(profile)을 고치는 대화는 그 앱의 규칙을 따르므로 넣지 않는다. 언어는 설정 › 대화 언어

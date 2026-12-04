@@ -45,10 +45,20 @@ function realRel(repo: string, rel: string): string {
   } catch { return rel }
 }
 
+/** 보호 경로 카드의 열쇠 머리 */
+const PROTECTED_KEY = 'protected:'
+/**
+ * 사용자가 보호 경로 카드에서 허락한 고치기가 끝난 뒤 에이전트에게 건네는 말 (12/5): 카드는 사용자에게만 보여, 대화가 허락을 받은 줄 모르고
+ * 「막는 장치가 없었다」고 보고했다. 보호 경로 카드가 아니면 없다
+ */
+export const protectedNote = (key: string): { note?: string } => key.startsWith(PROTECTED_KEY)
+  ? { note: `The app asked the user before this edit, because ${key.slice(PROTECTED_KEY.length)} is a protected path, and the user allowed it on the permission card. The permission covers this one edit. In the pull request description, add a line that starts with \`허락:\` and says the user allowed it on the card, with today's date.` }
+  : {}
+
 export function protectedAsk(ctx: PolicyCtx, rel: string): Verdict | undefined {
   if (!ctx.protectedPaths) return undefined
   const paths = ctx.protectedPaths()
   if (paths && !isProtected(rel, paths) && !isProtected(realRel(ctx.repo, rel), paths)) return undefined
-  const why = paths ? t('보호 경로', 'protected path') : t('보호 목록을 읽지 못함', 'protected list unreadable')
-  return { kind: 'ask', summary: t(`보호 경로 고치기 (${why}): ${rel}`, `Change a protected path (${why}): ${rel}`), key: `protected:${rel}`, label: t(`보호 경로 · ${rel}`, `Protected path · ${rel}`), claim: rel, does: 'edit', once: true, critical: 'delete' }
+  const summary = paths ? t(`보호 경로 고치기: ${rel}`, `Change a protected path: ${rel}`) : t(`보호 목록을 읽지 못해 묻는 고치기: ${rel}`, `Change a file (the protected list could not be read): ${rel}`)
+  return { kind: 'ask', summary, key: `${PROTECTED_KEY}${rel}`, label: t(`보호 경로 · ${rel}`, `Protected path · ${rel}`), claim: rel, does: 'edit', once: true, critical: 'delete' }
 }

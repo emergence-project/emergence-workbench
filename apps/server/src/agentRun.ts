@@ -4,7 +4,8 @@ import type { Inbox } from './agentInbox.js'
 import type { Limits } from './agentLimits.js'
 import type { JobPatch } from './agentJobs.js'
 
-export type ToolDecision = { allow: true } | { allow: false; message: string }
+/** note = 허락한 호출이 끝난 뒤 에이전트에게 건넬 말 (Claude 대화만, agentRunner.ts allowedHook) */
+export type ToolDecision = { allow: true; note?: string } | { allow: false; message: string }
 
 export interface RunInput {
   prompt: string

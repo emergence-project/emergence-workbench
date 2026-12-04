@@ -232,6 +232,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     }
     const abortController = new AbortController()
     const jobs = new JobTracker()
+    // 허락한 호출(tool_use_id)마다 끝난 뒤 건넬 말 (allowedHook)
+    const allowed = new Map<string, string>()
     input.signal.addEventListener('abort', () => { abortController.abort(); done() }, { once: true })
     // 새 세션 · 되돌려 가른 세션의 id 는 앱이 정해 넘긴다 (12/2): 격리가 이 대화의 기록 폴더만 읽기를 열려면 시작 전에 알아야 한다. 이어 열면 그 세션 그대로
     const session = input.sessionId && !input.resumeAt ? input.sessionId : crypto.randomUUID()
@@ -265,7 +267,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         // 앱 고치기 대화 (11/27 실험 about-hook): 읽거나 고친 파일을 구현으로 적은 소개 절의 요약 · 지킬 것을 한 번씩 건넨다
         // 요약 뒤 (12/1): 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙인다 (agentAnchor.ts)
         ...((input.appChat || input.anchor) && { hooks: {
-          ...(input.appChat && { PostToolUse: [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }] }),
+          ...(input.appChat && { PostToolUse: [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }, { hooks: [allowedHook(allowed)] }] }),
           ...(input.anchor && { SessionStart: [{ matcher: 'compact', hooks: [anchorHook(input.anchor)] }] }),
         } }),
         // 하위 에이전트 안에서 물은 허락은 그 백그라운드 일에 잇는다 (agentJobs.ts)
@@ -275,6 +277,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
           try { job = jobs.jobFor(o?.agentID, o?.toolUseID) } catch { job = undefined }
           const from = { ...(job && { job }), ...(o?.toolUseID && { call: o.toolUseID }) }
           const d = await input.canUseTool(tool, toolInput, Object.keys(from).length ? from : undefined)
+          if (d.allow && d.note && o?.toolUseID) allowed.set(o.toolUseID, d.note)
           return d.allow ? { behavior: 'allow', updatedInput: toolInput } : { behavior: 'deny', message: d.message }
         },
         abortController,
@@ -335,6 +338,16 @@ export function anchorHook(anchor: () => string | undefined): HookCallback {
     let context: string | undefined
     try { context = anchor() } catch { context = undefined }
     return context ? { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: context } } : {}
+  }
+}
+
+/** 허락한 호출의 말(ToolDecision note)을 그 호출이 끝난 뒤 한 번 덧붙인다: 카드는 사용자에게만 보여 에이전트가 허락받은 줄 모른다 (12/5) */
+export function allowedHook(allowed: Map<string, string>): HookCallback {
+  return async (h) => {
+    if (h.hook_event_name !== 'PostToolUse') return {}
+    const note = allowed.get(h.tool_use_id)
+    allowed.delete(h.tool_use_id)
+    return note ? { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: note } } : {}
   }
 }
 
