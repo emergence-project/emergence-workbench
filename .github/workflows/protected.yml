@@ -1,0 +1,42 @@
+# 보호 경로(소개 › 개발 원칙 「허락 없이 고치지 않는 것」)를 고친 PR은 설명에 `허락:` 줄이 있어야 통과한다 (12/4 보호 영역).
+# - 목록과 검사 스크립트는 PR 쪽이 아니라 기준 커밋(base)에서 읽는다. PR이 목록이나 스크립트를 고쳐 스스로 통과하지 못하게.
+# - PR 설명을 고쳐도 다시 돈다(edited). 설치 없이 파일 둘만 받아 몇 초에 끝난다 (Actions 분량).
+# - 이 검사는 실수를 막는 장치다. 에이전트가 허락 줄을 거짓으로 쓰는 것은 막지 못한다 (소개 › PR과 합치기).
+name: Protected
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+concurrency:
+  group: protected-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  protected:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: |
+            scripts/ci/protected.mjs
+            apps/web/src/about/principles/development-principles.md
+          sparse-checkout-cone-mode: false
+      # 이름을 바꾼 파일은 옛 이름도 본다 (보호 폴더 밖으로 옮기는 것도 보호 경로를 고친 것)
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files.txt"
+      - env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          # 이 검사가 생기기 전의 기준 커밋에는 스크립트가 없다 (검사를 처음 들이는 PR)
+          if [ ! -f scripts/ci/protected.mjs ]; then echo "기준 커밋에 검사 스크립트가 없어 건너뜁니다."; exit 0; fi
+          node scripts/ci/protected.mjs check "$RUNNER_TEMP/files.txt"

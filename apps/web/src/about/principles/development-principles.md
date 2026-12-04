@@ -14,10 +14,12 @@ guide: [outside, inside]
   - 에이전트가 사용자의 말을 해석한 것은 잠정입니다. 해석한 것과 고른 것은 알립니다.
   - 방향 안에서는 에이전트가 스스로 정해 진행합니다. 방향이 없거나 원칙끼리 부딪히면 묻습니다.
   - 묻는 때와 git으로 되돌릴 수 없는 일은 [작업 원칙](#/about/principles)을 따릅니다.
-- **허락 없이 고치지 않는 것.** 허락은 지금 대화에서 사용자가 그 변경을 하라고 한 말입니다.
-  - 앱 소개 › 원칙
+- **허락 없이 고치지 않는 것.** 허락은 지금 대화에서 사용자가 그 변경을 하라고 한 말입니다. 이 경로를 고친 PR은 설명에 `허락:` 줄로 그 말을 적습니다.
+  - 앱 소개 › 원칙과 이 목록: `apps/web/src/about/principles/`
+  - 작업의 상위 목표와 지침 파일: `goals/`, `AGENTS.md`, `CLAUDE.md`
+  - CI와 검사 스크립트: `.github/`, `scripts/ci/`
+  - 이 맥의 설정(개인 저장소 · 사용자 원칙)과 앱 폴더: `~/.config/research-workspace/`, `~/.local/share/research-workspace/app/`
   - 실제 연구 저장소의 원고 · 노트 본문과 공유 라이브러리의 서식. 허락받아 고칠 때도 읽을 때 받은 hash를 `baseHash`로 보내, 바깥에서 고친 것을 덮어쓰지 않습니다.
-  - 이 맥의 설정과 앱 폴더: `~/.config/research-workspace`(개인 저장소 포함), `~/.local/share/research-workspace/app`
 - **일하는 법.**
   - 일을 시작하기 전에 저장소 맨 위의 `STATUS.md`(지금 상황과 할 일)를 읽습니다.
   - 대화 · 문서 · PR 제목은 한국어로, 커밋 본문과 코드는 영어로 씁니다.
@@ -33,10 +35,12 @@ guide: [outside, inside]
   - The agent's reading of your words is provisional. It tells you how it read them and what it chose.
   - Within the direction you set, the agent decides and goes ahead. When there is no direction or principles conflict, it asks.
   - When to ask, and what git cannot undo, follow the [working principles](#/about/principles).
-- **Never changed without permission.** Permission is your words in the current conversation asking for that change.
-  - About › Principles
+- **Never changed without permission.** Permission is your words in the current conversation asking for that change. A PR that changes these paths quotes them on a `허락:` line in its description.
+  - About › Principles and this list: `apps/web/src/about/principles/`
+  - The top goals of the work and the guide files: `goals/`, `AGENTS.md`, `CLAUDE.md`
+  - CI and check scripts: `.github/`, `scripts/ci/`
+  - This Mac's settings (personal repository, your principles) and app folder: `~/.config/research-workspace/`, `~/.local/share/research-workspace/app/`
   - The body of manuscripts and notes in a real research repository, and the shared library's formats. Even with permission, the agent sends the hash it read as `baseHash` so it never overwrites a change made elsewhere.
-  - This Mac's settings and app folder: `~/.config/research-workspace` (including the personal repository) and `~/.local/share/research-workspace/app`
 - **How the work is done.**
   - Before starting, the agent reads `STATUS.md` (the current state and to-dos) at the top of the repository.
   - Conversations, documents and PR titles are in Korean; commit bodies and code are in English.

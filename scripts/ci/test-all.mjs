@@ -20,6 +20,8 @@ const steps = [
   ['화면 기준', 'node', ['scripts/ci/check-design.mjs']],
   ['화면 문구', 'node', ['scripts/ci/check-wording.mjs']],
   ['소개와 업데이트', 'node', ['scripts/ci/check-about.mjs']],
+  // 지침 사본(AGENTS.md · 스킬 · 묻기 규칙)이 소개에서 만든 글과 같은지 (손으로 고친 사본을 잡는다)
+  ['지침 파일', 'node', ['scripts/agent-guide.mjs', '--check']],
   ['이식 안내서', 'node', ['scripts/ci/check-ports.mjs']],
   ['실험 울타리', 'node', ['scripts/ci/check-experiments.mjs']],
   ['React hooks 규칙', 'pnpm', ['--filter', '@rw/web', 'run', 'lint']],

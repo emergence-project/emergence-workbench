@@ -1272,6 +1272,37 @@
         "gauge": "Number of command question cards in sandboxed conversations (should be 0), times the same conversation retried in another form after \"operation not permitted\", and pushes or installs made without asking in sandboxed conversations that the user reverted",
         "note": "Computers that couldn't start the sandbox (sandboxReady is false) and App fixes, Codex, and Gemini conversations keep the old verdict. Non-forced git push and installs no longer ask (new internet addresses are asked about by the sandbox, following the \"Web\" setting). If something has to be reverted, ask the user whether to add just that form to the deny list"
       }
+    },
+    {
+      "id": "protected-paths-permission",
+      "rule": "보호 경로(소개 › 개발 원칙 「허락 없이 고치지 않는 것」)는 사용자 허락으로만 고친다: Claude Code는 고치기 전에 묻고, 보호 경로를 고친 PR은 설명에 `허락:` 줄이 있어야 CI `protected`를 통과한다",
+      "where": "소개 › 개발 원칙, scripts/ci/protected.mjs, .github/workflows/protected.yml, .claude/settings.json(pnpm agent:guide가 만듦)",
+      "kind": "safety",
+      "since": "2026-12-04",
+      "why": "12/4 사용자 결정 「보호 영역」: goals/ · 원칙 · CI 같은 영역은 명시적 허락으로만 바꾼다. 글로만 있으면 에이전트가 잊는다",
+      "measure": {
+        "touch": [
+          "apps/web/src/about/principles/",
+          "goals/",
+          "AGENTS.md",
+          "CLAUDE.md",
+          ".github/",
+          "scripts/ci/"
+        ]
+      },
+      "review": "2026-12-18",
+      "verdict": "keep",
+      "note": "다시 볼 때: 허락 줄 때문에 실패한 PR 수와, 허락 줄을 의례로 쓰는지(사용자의 말이 아닌 줄) 본다. 앱 안 에이전트와 설정 화면은 D",
+      "audience": "fixes",
+      "enforce": "both",
+      "toCode": "앱 안 대화도 같은 목록으로 묻게 (D)",
+      "en": {
+        "rule": "Protected paths (\"Never changed without permission\" in About › Development principles) change only with your permission: Claude Code asks before editing them, and a PR that changes one passes CI `protected` only with a `허락:` line in its description",
+        "why": "Your 12/4 decision on protected areas: goals/, principles, CI and similar areas change only with explicit permission. As text alone, agents forget it",
+        "where": "About › Development principles, scripts/ci/protected.mjs, .github/workflows/protected.yml, .claude/settings.json (built by pnpm agent:guide)",
+        "note": "At review, count PRs that failed for a missing permission line, and check whether the line turns into a ritual (lines that are not your words). In-app agents and the settings screen come in D",
+        "toCode": "Make in-app conversations ask from the same list (D)"
+      }
     }
   ]
 }
