@@ -108,6 +108,12 @@ export class DebateChats extends RoomChats {
     return { ...(this.saved.debate.seats.find((s) => s.agent === agent) ?? { agent }) }
   }
 
+  /** 토론방은 openDebate로만 연다: 대화 만들기로 열면 토론이 아닌데 프로젝트 도구를 받는 대화가 된다 (12/5) */
+  override create(...a: Parameters<RoomChats['create']>): Chat {
+    if (a[0].rid === DEBATE_RID) throw new WorkbenchError(400, t('토론은 중앙 대화에서 /토론으로 엽니다', 'Open a debate from the central conversation with /debate'))
+    return super.create(...a)
+  }
+
   /** 토론 열기: agents가 없으면 방장 말고 방 사람 모두. 둘 이상이어야 서로 비판한다 */
   openDebate(q: string, by: 'user' | 'host', agents?: AgentKind[], attach?: ChatMessageBody['attach']): Chat {
     if (!this.groupRoom()) throw new WorkbenchError(404, t('단체방 · 토론이 꺼져 있습니다', 'Group room and debate are off'))

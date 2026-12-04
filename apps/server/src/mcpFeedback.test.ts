@@ -112,10 +112,9 @@ describe('앱 밖 에이전트의 피드백 도구 (12/1)', () => {
     await fb.close()
   })
 
-  it('맡기 · 처리 기록 도구는 outside로 밝힌 입구에만: id 없이 열린 앱 안 입구(ACP의 중앙)와 중앙 · 앱 대화에는 없다 (12/1 검토)', async () => {
+  it('맡기 · 처리 기록 도구는 outside로 밝힌 입구에만: id 없이 열린 입구와 중앙 · 앱 대화에는 없다 (12/1 검토)', async () => {
     const { fb, other } = await setup('mcp-kinds')
     const tools = async (o: Parameters<typeof other>[0]) => (await (await other(o)).listTools()).tools
-    // ACP 입구는 central을 넘기지 않아 중앙 대화가 id 없이 열린다
     for (const o of [{}, { central: true }, { appChat: 'c-1', chat: 'c-1' }, { chat: 'p-1' }]) {
       const ts = await tools(o)
       const read = ts.find((x) => x.name === 'feedback_read')
