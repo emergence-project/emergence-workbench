@@ -1,5 +1,5 @@
 // pnpm agent:feedback <피드백 폴더> — 에이전트 차례인 피드백 항목과 그 이유를 보이고, 그 항목을 이 에이전트가 맡는다.
-// 차례 계산은 피드백 화면과 같다(packages/core/src/feedback-buckets.ts). 처리 규칙은 docs/feedback/agent.md(피드백 규약), 앱마다 더한 규칙은 그 앱의 CLAUDE.md.
+// 차례 계산은 피드백 화면과 같다(packages/core/src/feedback-buckets.ts). 처리 규칙은 소개 절 apps/web/src/about/feedback/feedback-rules.md(docs/feedback/agent.md가 가리킴), 앱마다 더한 규칙은 그 앱의 AGENTS.md.
 // 최근 돌려받은 까닭과 교훈(status.yaml revised의 miss · lesson)을 먼저 보인다(feedback-lessons.ts).
 // 맡음 (11/8 사용자 결정 "둘 다, 맡음 표시로 나누기", 11/9 "앱도 고치자"): 정기 작업과 대화가 함께 처리하므로, 지시문에 빠져도
 // 겹치지 않게 기본으로 맡는다. 받고(아래 pull) → 차례인 항목을 feedback/handoff.yaml에 이 이름으로 적고 → 그 파일만 올린다.
@@ -127,7 +127,7 @@ console.log(`# 에이전트 차례 ${mine.length} · 사용자 차례 ${userTurn
 for (const { e } of elsewhere) { const c = takenBy(e); console.log(`- 다른 곳이 맡음 (처리하지 않음): \`${e.key}\` · ${c.machine} · ${c.at}부터 · ${new Date(Date.parse(c.at) + CLAIM_TTL_MS).toISOString()}에 풀림`) }
 if (elsewhere.length) console.log('')
 if (claimNote) console.log(claimNote)
-if (mine.length) console.log('> 처리 규칙: docs/feedback/agent.md (까닭 → 절: 새 항목 3 · 수정 요청 · 진행 · 고친 글 4 · 코멘트 5)\n')
+if (mine.length) console.log('> 처리 규칙: apps/web/src/about/feedback/feedback-rules.md (까닭 → 절: 새 항목 3 · 수정 요청 · 진행 · 고친 글 4 · 코멘트 5)\n')
 // 실수에서 배우기 (10/16 실험): 최근 돌려받은 까닭과 교훈을 일 목록보다 먼저 보인다
 const lessons = feedbackLessonsText(feedbackLessons(all, now))
 if (lessons) console.log(lessons)

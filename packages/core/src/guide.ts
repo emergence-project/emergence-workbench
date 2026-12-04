@@ -46,7 +46,11 @@ const skillsFor = (sections: AboutEntry[], branch: GuideBranch) =>
  * 받는 지침의 한 층 (12/4 D 설계도 「받는 지침의 세 층」): 종류별 설정(설정 › 에이전트) · 프로젝트별 설정(프로젝트 정보 › 규칙)이
  * 앱 기본값에 더하거나 빼는 소개 절의 키(<쪽>/<절>). 고치는 화면은 아직 없다(STATUS 할 일 27)
  */
-export interface GuideLayer { add?: string[]; remove?: string[] }
+export interface GuideLayer {
+  add?: string[]; remove?: string[]
+  /** 앱이 그 종류에 늘 주는 층 (예: 피드백 대화의 피드백 처리 규칙): 더한 절을 앱 기본값처럼 뒤 층이 빼지 못한다 */
+  fixed?: boolean
+}
 
 /**
  * 받는 소개 절: 앱 기본값(머리말 guide:에 그 갈래를 적은 절) 위에 layers를 차례로 겹친다(뒤의 층이 앞선다).
@@ -56,7 +60,7 @@ export function guideSections(sections: AboutEntry[], branch: GuideBranch, layer
   const base = new Set(sections.filter((e) => e.md.guide.includes(branch)).map((e) => e.key))
   const pick = new Set(base)
   for (const l of layers) {
-    for (const k of l.add ?? []) pick.add(k)
+    for (const k of l.add ?? []) { pick.add(k); if (l.fixed) base.add(k) }
     for (const k of l.remove ?? []) if (!base.has(k)) pick.delete(k)
   }
   return sections.filter((e) => pick.has(e.key))

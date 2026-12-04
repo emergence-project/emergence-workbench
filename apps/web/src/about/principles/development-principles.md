@@ -27,7 +27,6 @@ guide: [outside, inside]
   - 올리기 전에 `pnpm type-check` · `pnpm test`를 돌리고, 화면을 바꿨으면 `pnpm shots`도 돌립니다. 올리고 합치는 차례는 [PR과 합치기](#/about/building/pull-requests)에 있습니다.
   - 에이전트가 만든 셸 명령을 실제로 돌릴 때는 `pnpm agent:contained`로만 돌립니다([생성한 명령 돌리기](#/about/building/generated-commands)).
   - 화면의 「흐름」은 코드 · 파일 · API에서 `problem`입니다.
-  - 관리자의 개인 규칙(`~/.config/research-workspace/personal/CLAUDE.md`)이 있으면 이 절 다음에 읽습니다. 다르면 개인 규칙을 따릅니다.
 <!-- en -->
 - This app (Emergence Workbench) is a workbench where researchers and AI agents do research together in the same repositories, keeping only knowledge and grounds that a person has verified, and building them into new findings. This section is what an agent keeps when it changes the app.
 - **Your words and approval.**
@@ -48,4 +47,3 @@ guide: [outside, inside]
   - Before pushing, it runs `pnpm type-check` and `pnpm test`, and `pnpm shots` when a screen changed. The steps to push and merge are in [Pull requests and merging](#/about/building/pull-requests).
   - Shell commands an agent generated are run for real only through `pnpm agent:contained` ([Running generated commands](#/about/building/generated-commands)).
   - "Flow" on screen is `problem` in code, files and APIs.
-  - If the maintainer's personal rules (`~/.config/research-workspace/personal/CLAUDE.md`) exist, the agent reads them after this section. Where they differ, the personal rules win.
