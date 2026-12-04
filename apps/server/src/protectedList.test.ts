@@ -55,10 +55,11 @@ describe('보호 경로', () => {
   })
 
   it('허락한 보호 경로 고치기는 끝난 뒤 한 번, 허락받았다고 에이전트에게 알린다 (12/5)', async () => {
-    expect(protectedNote('edit:apps/x.ts')).toEqual({})
-    const { note } = protectedNote('protected:goals/a.md')
+    expect(protectedNote({ protectedPaths: () => ['goals/'] }, 'edit:apps/x.ts')).toEqual({})
+    const { note } = protectedNote({ protectedPaths: () => ['goals/'] }, 'protected:goals/a.md')
     expect(note).toContain('goals/a.md')
     expect(note).toContain('허락:')
+    expect(protectedNote({ protectedPaths: () => null }, 'protected:apps/x.ts').note).not.toContain('허락:')
     const allowed = new Map([['call-1', note ?? '']])
     const hook = allowedHook(allowed)
     const base = { session_id: 's', transcript_path: '', cwd: repo, hook_event_name: 'PostToolUse' as const, tool_name: 'Edit', tool_input: {}, tool_response: {} }
@@ -68,27 +69,33 @@ describe('보호 경로', () => {
     expect(await call('call-1')).toEqual({})
   })
 
-  it('앱 고치기 대화: 사용자가 카드에서 허락하면 그 말이 허락 결과에 실리고, 보통 고치기에는 없다 (12/5)', async () => {
+  it('앱 고치기 대화: 사용자가 카드에서 허락하면 그 말이 허락 결과에 실리고, 보통 고치기와 거절에는 없다 (12/5)', async () => {
     const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-protected-chat-'))
     const got: ToolDecision[] = []
     const runner: AgentRunner = async function* (input) {
       yield { type: 'session', id: 's1' }
-      for (const f of ['goals/x.md', 'apps/web/src/a.css']) got.push(await input.canUseTool('Edit', { file_path: `${input.cwd}/${f}`, old_string: 'a', new_string: 'b' }))
+      for (const f of ['goals/x.md', 'apps/web/src/a.css', 'goals/y.md']) got.push(await input.canUseTool('Edit', { file_path: `${input.cwd}/${f}`, old_string: 'a', new_string: 'b' }))
       yield { type: 'result', ok: true }
     }
     const app = buildApp({ configDir: path.join(tmp, 'config'), agentRunner: runner, agentApp: sampleAppWork(path.join(tmp, 'wt')) })
     try {
       const id = (await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: '_app', text: '목표를 고친다' } })).json().chat.id as string
-      const ask = await vi.waitFor(async () => {
-        const items = (await app.inject({ method: 'GET', url: `/api/agent-chats/${id}` })).json().chat.items as { kind: string; id?: string; summary?: string }[]
-        const x = items.find((i) => i.kind === 'ask')
-        expect(x?.summary).toBe('보호 경로 고치기: goals/x.md')
-        return x
-      })
-      await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/answer`, payload: { ask: ask?.id, answer: 'allow' } })
-      await vi.waitFor(() => expect(got).toHaveLength(2))
+      const answer = async (file: string, a: 'allow' | 'deny') => {
+        const ask = await vi.waitFor(async () => {
+          const items = (await app.inject({ method: 'GET', url: `/api/agent-chats/${id}` })).json().chat.items as { kind: string; id?: string; summary?: string }[]
+          const x = items.find((i) => i.kind === 'ask' && i.summary === `보호 경로 고치기: ${file}`)
+          expect(x).toBeDefined()
+          return x
+        })
+        await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/answer`, payload: { ask: ask?.id, answer: a } })
+      }
+      await answer('goals/x.md', 'allow')
+      await answer('goals/y.md', 'deny')
+      await vi.waitFor(() => expect(got).toHaveLength(3))
       expect(got[0]).toMatchObject({ allow: true, note: expect.stringContaining('goals/x.md') })
       expect(got[1]).toEqual({ allow: true })
+      expect(got[2]).toMatchObject({ allow: false })
+      expect(got[2]).not.toHaveProperty('note')
     } finally { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
   })
 })

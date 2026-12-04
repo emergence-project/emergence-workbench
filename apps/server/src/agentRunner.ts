@@ -267,7 +267,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         // 앱 고치기 대화 (11/27 실험 about-hook): 읽거나 고친 파일을 구현으로 적은 소개 절의 요약 · 지킬 것을 한 번씩 건넨다
         // 요약 뒤 (12/1): 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙인다 (agentAnchor.ts)
         ...((input.appChat || input.anchor) && { hooks: {
-          ...(input.appChat && { PostToolUse: [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }, { hooks: [allowedHook(allowed)] }] }),
+          ...(input.appChat && { PostToolUse: [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }, { matcher: FILE_WRITE_TOOLS.join('|'), hooks: [allowedHook(allowed)] }] }),
           ...(input.anchor && { SessionStart: [{ matcher: 'compact', hooks: [anchorHook(input.anchor)] }] }),
         } }),
         // 하위 에이전트 안에서 물은 허락은 그 백그라운드 일에 잇는다 (agentJobs.ts)
