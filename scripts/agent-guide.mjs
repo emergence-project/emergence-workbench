@@ -3,6 +3,7 @@
 // --check: 아무것도 쓰지 않고, 만들 글과 다른 파일을 적고 1로 끝난다 (CI용).
 // --print: 그 갈래(outside 앱 밖 개발 · inside 앱 안 개발 · use 앱 사용)의 글을 보인다.
 // --user: 사용자 원칙(설정 폴더 personal/rules/all.md · app-dev.md)을 ~/.claude/CLAUDE.md · ~/.codex/AGENTS.md의 관리 구역에 쓴다. 구역 밖은 건드리지 않는다.
+//   머리말에 skill:을 적은 personal/rules/*.md는 ~/.claude/skills/<이름>/SKILL.md · ~/.codex/skills/<이름>/SKILL.md로 쓴다.
 // 계산은 packages/core/src/guide.ts. 앱 · 서버 없이 돈다.
 import fs from 'node:fs'
 import os from 'node:os'
@@ -47,6 +48,20 @@ if (args.includes('--user')) {
   for (const file of [path.join(home, '.claude/CLAUDE.md'), path.join(home, '.codex/AGENTS.md')]) {
     const old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
     console.log(`${writeIfChanged(file, guide.replaceBlock(old, block)) ? '썼다' : '그대로'}: ${file}`)
+  }
+  // 머리말에 skill:을 적은 사용자 원칙 파일은 사용자 스킬이 된다. 손으로 만든 같은 이름 스킬(알림 줄 없음)은 덮어쓰지 않는다
+  const rulesDir = path.join(configDir, 'personal/rules')
+  for (const f of fs.readdirSync(rulesDir).filter((n) => n.endsWith('.md')).sort()) {
+    const skill = guide.userSkillFile(fs.readFileSync(path.join(rulesDir, f), 'utf8'))
+    if (!skill) continue
+    for (const dir of [path.join(home, '.claude/skills'), path.join(home, '.codex/skills')]) {
+      const file = path.join(dir, skill.name, 'SKILL.md')
+      if (fs.existsSync(file) && !fs.readFileSync(file, 'utf8').includes(guide.USER_SKILL_NOTICE)) {
+        console.log(`손으로 만든 스킬이라 쓰지 않았다: ${file}`)
+        continue
+      }
+      console.log(`${writeIfChanged(file, skill.text) ? '썼다' : '그대로'}: ${file}`)
+    }
   }
   process.exit(0)
 }

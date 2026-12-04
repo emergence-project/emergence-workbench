@@ -24,7 +24,7 @@ mcp: [rules]
 - **지금 닿는 길.**
   - 조립기(`packages/core/src/guide.ts`)가 세 갈래(앱 밖 개발 · 앱 안 개발 · 앱 사용)마다 받을 글을 만듭니다. 절이 어느 갈래에 늘 가는지는 절 머리말 `guide:`에 적습니다. 앱을 쓰는 에이전트에게는 앱 원칙 가운데 작업 원칙만 갑니다.
   - 앱 밖 개발: `pnpm agent:guide`가 `guide:`에 앱 밖 개발이 적힌 절(작업 원칙 · 개발 원칙 · 관리 방침)로 `AGENTS.md`를 만들고, 에이전트가 그 파일을 커밋합니다. Claude는 `CLAUDE.md`(`@AGENTS.md` 한 줄)로, Codex는 `AGENTS.md`를 바로 읽습니다.
-  - 앱 밖 개발의 사용자 원칙: `pnpm agent:guide --user`가 개인 저장소의 「모든 에이전트」 · 「앱 개발」 원칙을 Claude Code와 Codex의 사용자 파일(`~/.claude/CLAUDE.md` · `~/.codex/AGENTS.md`)의 표시 구역에 씁니다. 두 도구가 대화를 열 때 스스로 읽는 파일이라 훅이 필요 없습니다. 표시 구역 밖의 글은 건드리지 않습니다.
+  - 앱 밖 개발의 사용자 원칙: `pnpm agent:guide --user`가 개인 저장소의 「모든 에이전트」 · 「앱 개발」 원칙을 Claude Code와 Codex의 사용자 파일(`~/.claude/CLAUDE.md` · `~/.codex/AGENTS.md`)의 표시 구역에 씁니다. 두 도구가 대화를 열 때 스스로 읽는 파일이라 훅이 필요 없습니다. 표시 구역 밖의 글은 건드리지 않습니다. 머리말에 `skill:`을 적은 사용자 원칙 파일(예: `rules/report.md`, 보고 양식)은 두 도구의 사용자 스킬(`~/.claude/skills/<이름>` · `~/.codex/skills/<이름>`)로 씁니다. 손으로 만든 같은 이름의 스킬은 덮어쓰지 않습니다.
   - 앱 밖 개발의 특정 일: 일의 순서는 스킬(`rw-pr` PR과 합치기, `rw-contained` 생성한 명령 돌리기)로 받습니다. 스킬 본문은 머리말에 `skill:`이 적힌 소개 절에서 만들어, Claude Code가 읽는 `.claude/skills/`와 Codex가 읽는 `.agents/skills/`에 둡니다. 고칠 파일의 소개 절은 `pnpm agent:about <파일>`로 읽습니다.
   - 앱 안 개발: 앱 프롬프트가 `AGENTS.md`를 먼저 읽게 하고, 앱이 규범 절과 다루는 파일의 절을 덧붙입니다([소개 건네기](#/about/rules) 실험).
   - 앱 안 사용: MCP `rules`가 사용자 원칙(공통 규칙)과 연구 저장소의 `AGENTS.md`를 줍니다. 중앙 대화의 첫 지시에는 소개 절 요약이 들어갑니다.
@@ -65,6 +65,7 @@ mcp: [rules]
 - 2026-12-04 사용자 파일에는 표시 구역(시작 줄과 끝 줄 사이)만 쓴다. 까닭: 사용자가 그 파일에 직접 쓴 글을 지우지 않는다(셸 설정 파일에 쓰는 도구들의 방식). 출처: 사용자 승인(12/4 PR B 설계도).
 - 2026-12-04 스킬 본문은 소개 절에서 만든다. 까닭: 손으로 쓴 사본이 생기지 않는다. 출처: 사용자 승인(12/4 PR B 설계도).
 - 2026-12-04 `AGENTS.md`를 지키는 것은 그 정본 절(머리말 `guide:`에 앱 밖 개발이 적힌 절)을 지키는 것이다. 까닭: `AGENTS.md`는 만든 파일이라 정본을 고쳐야 바뀐다. 다시 볼 때: C에서 보호 검사를 만들 때. 출처: 사용자 승인(12/4 PR B 설계도).
+- 2026-12-04 보고 양식은 사용자 원칙 파일(`rules/report.md`)을 정본으로 두고, 사용자 스킬 `report`로 쓴다. 까닭: 보고 양식은 이 저장소 밖의 일에도 쓰고, 사용자 원칙은 모든 에이전트에게 간다. 출처: 사용자 승인(12/4 할 일 25 설계도).
 
 <!-- en -->
 - There are three agents: the agent that develops the app from outside it (Claude Code, Codex), the agent that develops the app inside it (App fixes and feedback conversations), and the agent that uses the app inside it (Central and project conversations).
@@ -77,7 +78,7 @@ mcp: [rules]
 - **How they arrive today.**
   - The assembler (`packages/core/src/guide.ts`) builds the text for each of the three branches (developing outside, developing inside, using the app). Which branches always receive a section is written in its front matter `guide:`. The agent using the app gets only the working principles among the app principles.
   - Developing from outside: `pnpm agent:guide` builds `AGENTS.md` from the sections whose `guide:` lists developing outside (working principles, development principles, how changes land), and the agent commits it. Claude reads it through `CLAUDE.md` (one line, `@AGENTS.md`); Codex reads `AGENTS.md` directly.
-  - Your principles for developing outside: `pnpm agent:guide --user` writes the "All agents" and "App development" principles from your personal repository into a marked block of the user files of Claude Code and Codex (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`). Both tools read these files on their own when a conversation opens, so no hook is needed. Text outside the marked block is left alone.
+  - Your principles for developing outside: `pnpm agent:guide --user` writes the "All agents" and "App development" principles from your personal repository into a marked block of the user files of Claude Code and Codex (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`). Both tools read these files on their own when a conversation opens, so no hook is needed. Text outside the marked block is left alone. Principle files whose front matter has `skill:` (for example `rules/report.md`, the report format) become user skills of both tools (`~/.claude/skills/<name>`, `~/.codex/skills/<name>`). A hand-made skill with the same name is never overwritten.
   - Specific jobs when developing outside: the steps of a job arrive as skills (`rw-pr` for pull requests and merging, `rw-contained` for running generated commands). Their bodies are built from the About sections whose front matter has `skill:` and placed in `.claude/skills/` (read by Claude Code) and `.agents/skills/` (read by Codex). The About section of a file to change is read with `pnpm agent:about <file>`.
   - Developing inside: the app prompt tells the agent to read `AGENTS.md` first, and the app attaches the norm sections and the sections for the files it handles (the [About handoff](#/about/rules) experiment).
   - Using the app: the MCP `rules` tool returns your principles (common rules) and the research repository's `AGENTS.md`. Central's first instruction includes About section summaries.
@@ -118,3 +119,4 @@ mcp: [rules]
 - 2026-12-04 Only a marked block (between a start line and an end line) of the user files is written. Why: text you wrote in those files yourself is never deleted (the way tools that write to shell config files do it). Source: your approval (12/4, PR B blueprint).
 - 2026-12-04 Skill bodies are built from About sections. Why: no hand-written copies appear. Source: your approval (12/4, PR B blueprint).
 - 2026-12-04 Protecting `AGENTS.md` means protecting its source sections (those whose front matter `guide:` lists developing outside). Why: `AGENTS.md` is generated, so it changes only when a source changes. Revisit: when C builds the protection check. Source: your approval (12/4, PR B blueprint).
+- 2026-12-04 The report format lives in a principle file (`rules/report.md`) as its source and is written as the user skill `report`. Why: the report format is used for work outside this repository too, and your principles go to every agent. Source: your approval (12/4, to-do 25 blueprint).
