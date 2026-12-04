@@ -26,13 +26,13 @@ mcp: [rules]
   - 앱 안 사용: MCP `rules`가 사용자 원칙(공통 규칙)과 연구 저장소의 `AGENTS.md`를 줍니다. 중앙 대화의 첫 지시에는 소개 절 요약이 들어갑니다.
   - 보기와 고치기: 앱 원칙은 소개 › 원칙(앱 고치기 대화로 고침), 사용자 원칙은 설정 › 공통 규칙(연필로 고침), 저장소 규칙은 프로젝트 정보 › 규칙(읽기만)입니다.
 - **만들 길 (아직 없음).**
-  - 생성기 하나가 세 층을 묶어 에이전트마다 받을 글을 만듭니다. 서버와, 서버 없이 도는 `pnpm agent:guide`가 같은 계산을 씁니다.
-  - 출구는 셋입니다: 앱 밖 개발 에이전트의 대화 시작 훅, 앱 안 에이전트의 앱 프롬프트, MCP `rules`. 앱 밖 개발 에이전트에게는 도구 훅이 읽거나 고친 파일의 절도 넣습니다.
+  - 조립기 하나가 세 층을 묶어 에이전트마다 받을 글을 만듭니다. 서버와, 서버 없이 도는 `pnpm agent:guide`가 같은 계산을 씁니다.
+  - 앱 밖 개발: 조립기가 앱 원칙과 저장소 규칙으로 `AGENTS.md`를 만들고, 에이전트가 그 파일을 커밋합니다. 앱은 사용자 원칙을 Claude Code와 Codex의 사용자 파일(`~/.claude/CLAUDE.md` · `~/.codex/AGENTS.md`)에 씁니다. 두 도구가 대화를 열 때 스스로 읽는 파일이라 훅이 필요 없습니다.
+  - 앱 안 개발 · 앱 사용: 앱 서버가 대화를 열 때 같은 조립기를 불러 앱 프롬프트와 MCP `rules`에 넣습니다.
   - 시작할 때 받는 상태와 찾을 때 읽는 안내도 에이전트마다 다릅니다. 앱 밖에서 개발하는 에이전트는 `STATUS.md`를, 앱 안에서 개발하는 에이전트는 앱이 맡긴 일 하나만, 앱을 쓰는 에이전트는 그 프로젝트의 상태를 받습니다. 앱을 개발하는 둘은 고치는 파일의 소개 절을, 앱을 쓰는 에이전트는 MCP `about` · `rules`를 찾아 읽습니다.
   - 앱을 쓰는 에이전트에게는 앱 원칙 가운데 작업 원칙만 줍니다. 받는 에이전트는 절 머리말에 적습니다.
-  - Codex는 `AGENTS.md`만 읽으므로, 생성 명령이 `AGENTS.md` 끝에 「앱 원칙 · 사용자 원칙은 `pnpm agent:guide`로 읽는다」 한 줄을 넣습니다.
   - 프로젝트 정보 › 규칙에서 `AGENTS.md`를 연필로 고칩니다. 앱이 세 층을 건네면 앱 고치기 프롬프트의 「Read CLAUDE.md first」는 지웁니다.
-  - 설정 › 에이전트의 에이전트 종류 표에서 줄마다 그 에이전트가 실제로 받는 글(생성기의 결과)을 봅니다. 세 층을 고친 결과가 어떻게 합쳐지는지 여기서 확인합니다.
+  - 설정 › 에이전트의 에이전트 종류 표에서 줄마다 그 에이전트가 실제로 받는 글(조립기의 결과)을 봅니다. 세 층을 고친 결과가 어떻게 합쳐지는지 여기서 확인합니다.
   - 검사는 세 출구의 글이 같은지와, 만든 파일을 손으로 고치지 않았는지를 봅니다.
 ### 지킬 것
 - 층마다 정본은 하나입니다. 다른 곳은 정본을 가리키거나 정본에서 만듭니다.
@@ -55,7 +55,8 @@ mcp: [rules]
 - 2026-12-04 개인 저장소의 `DECISIONS.md`는 쓰지 않는다. 모든 에이전트가 따를 사용자의 결정은 사용자 원칙이 맡는다.
 - 2026-12-04 규칙은 앱 밖 Claude의 메모리에 두지 않는다. 메모리는 그 맥의 앱 밖 Claude만 읽기 때문이다. 메모리에 있던 규칙은 사용자 원칙이나 그 스킬로 옮긴다.
 - 2026-12-04 의도 장부는 중앙 대화에서 한 사용자의 말을 남기는 이력으로 둔다. 늘 지킬 규칙이 된 말은 맞는 층으로 옮기고, 장부는 출처로 남긴다.
-- 2026-12-04 Codex에게는 생성 명령이 `AGENTS.md` 끝에 `pnpm agent:guide`를 가리키는 한 줄을 넣는다.
+- 2026-12-04 조립기가 지침 파일을 만들어 두고, 각 도구가 대화를 열 때 그 파일을 스스로 읽는다. 앱 밖 개발에는 `AGENTS.md`(커밋)와 도구의 사용자 파일(사용자 원칙)을, 앱 안 대화에는 앱 서버가 같은 조립기의 결과를 준다. 에이전트가 명령을 돌리거나 파일을 찾아 읽어야 받는 길은 확실하지 않기 때문이다. 대화 시작 훅이 대화마다 조립하는 안, 짧은 지도만 두는 안, `@` 가져오기 안은 이 까닭으로 고르지 않았다(「Codex에게는 `AGENTS.md` 끝에 `pnpm agent:guide` 한 줄」을 바꿈).
+- 2026-12-04 앱의 결정은 그 소개 절의 「결정」에 결정 · 까닭 · 다시 볼 때 · 출처를 갖춰 적는다. 따로 둔 결정 문서는 없다. 사용자가 Claude Code 오른쪽 화면과 앱에서 바로 읽고, 결정 기록이 다섯 곳에 흩어져 있었기 때문이다.
 - 2026-12-04 앱이 세 층을 건네면 세 층 모두를 앱에서 보고 고칠 수 있어야 하고, 앱 고치기 프롬프트의 「Read CLAUDE.md first」는 지운다.
 - 2026-12-04 설정 › 에이전트에서 에이전트마다 실제로 받는 글을 볼 수 있게 한다.
 
@@ -73,13 +74,13 @@ mcp: [rules]
   - Using the app: the MCP `rules` tool returns your principles (common rules) and the research repository's `AGENTS.md`. Central's first instruction includes About section summaries.
   - Viewing and editing: app principles in About › Principles (edited through an App fixes conversation), your principles in Settings › Common rules (edited with the pencil), repository rules in Project info › Rules (read only).
 - **Paths to build (not there yet).**
-  - One generator combines the three layers into the text each agent receives. The server and `pnpm agent:guide`, which runs without the server, use the same computation.
-  - There are three outlets: a conversation-start hook for the agent developing from outside, the app prompt for agents inside the app, and the MCP `rules` tool. For the agent developing from outside, a tool hook also adds the sections for the files it reads or changes.
+  - One assembler combines the three layers into the text each agent receives. The server and `pnpm agent:guide`, which runs without the server, use the same computation.
+  - Developing from outside: the assembler builds `AGENTS.md` from the app principles and repository rules, and the agent commits it. The app writes your principles into the user files of Claude Code and Codex (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`). Both tools read these files on their own when a conversation opens, so no hook is needed.
+  - Developing inside and using the app: when the app server opens a conversation, it calls the same assembler and puts the result into the app prompt and the MCP `rules` tool.
   - The status received at the start and the guides looked up later also differ by agent. The agent developing from outside receives `STATUS.md`, the agent developing inside the app receives only the one job the app gave it, and the agent using the app receives that project's status. The two that develop the app look up the About sections of the files they change; the agent using the app looks things up with the MCP `about` and `rules` tools.
   - The agent using the app gets only the working principles among the app principles. Which agents receive a section is written in its front matter.
-  - Codex reads only `AGENTS.md`, so the generator adds one line at the end of `AGENTS.md`: "Read the app and your principles with `pnpm agent:guide`."
   - `AGENTS.md` can be edited with the pencil in Project info › Rules. Once the app hands over all three layers, "Read CLAUDE.md first" is removed from the App fixes prompt.
-  - Settings › Agents shows, for each row of the agent kinds table, the text that agent actually receives (the generator's output). This is where you check how edits to the three layers combine.
+  - Settings › Agents shows, for each row of the agent kinds table, the text that agent actually receives (the assembler's output). This is where you check how edits to the three layers combine.
   - The checks confirm that the three outlets give the same text and that generated files were not edited by hand.
 ### Keep
 - Each layer has one source of truth. Other places point to it or are generated from it.
@@ -102,6 +103,7 @@ mcp: [rules]
 - 2026-12-04 The personal repository's `DECISIONS.md` is not used. Your decisions that every agent should follow are your principles.
 - 2026-12-04 Rules are not kept in the memory of Claude outside the app, because only Claude outside the app on that Mac reads it. Rules that were in memory move to your principles or to the skill they belong to.
 - 2026-12-04 The intent ledger stays as the history of what you said in the central conversation. Words that became standing rules move to the right layer, and the ledger stays as their source.
-- 2026-12-04 For Codex, the generator adds a line at the end of `AGENTS.md` pointing to `pnpm agent:guide`.
+- 2026-12-04 The assembler writes guidance files ahead of time, and each tool reads them on its own when a conversation opens. Developing from outside gets `AGENTS.md` (committed) and the tool's user file (your principles); conversations inside the app get the same assembler's output from the app server. A path where the agent has to run a command or look up a file to receive guidance is not reliable. For that reason we did not choose a conversation-start hook that assembles every time, a short map alone, or `@` imports (changes "for Codex, one line at the end of `AGENTS.md` pointing to `pnpm agent:guide`").
+- 2026-12-04 App decisions go in the "Decisions" of their About section, each with the decision, why, when to revisit and source. There is no separate decision document. You read them directly in Claude Code's right pane and in the app, and decision records had been scattered over five places.
 - 2026-12-04 Once the app hands over the three layers, all three must be viewable and editable in the app, and "Read CLAUDE.md first" is removed from the App fixes prompt.
 - 2026-12-04 Settings › Agents shows the text each agent actually receives.
