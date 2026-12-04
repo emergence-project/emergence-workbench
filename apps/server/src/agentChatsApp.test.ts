@@ -120,16 +120,8 @@ describe('앱 고치기 대화의 허락 규칙', () => {
     const b = appBriefFor({ branch: 'claude/app-1234abcd', write: 'notes', mode: 'plan' })
     expect(b).toContain('claude/app-1234abcd')
     // 피드백 처리 규칙(소개 절)은 피드백을 맡은 대화만 읽는다. 개인 규칙 파일은 12/4 D2부터 어느 대화에도 주지 않는다
-<<<<<<< HEAD
     expect(b).not.toContain('feedback/feedback-rules')
     expect(appBriefFor({ branch: 'b', write: 'notes', feedback: true })).toContain('feedback/feedback-rules')
-=======
-    expect(b).not.toContain('/cfg/personal/CLAUDE.md')
-    expect(b).not.toContain('feedback/feedback-rules')
-    const fb = appBriefFor({ branch: 'b', write: 'notes', rules: '/cfg/personal/CLAUDE.md', feedback: true })
-    expect(fb).toContain('feedback/feedback-rules')
-    expect(fb).not.toContain('/cfg/personal/CLAUDE.md')
->>>>>>> origin/main
     expect(b).toContain('run_in_background')
     expect(b).toContain('pnpm type-check')
     expect(b).toContain('git merge origin/main')

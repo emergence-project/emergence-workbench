@@ -89,11 +89,8 @@ mcp: [rules]
 - 2026-12-04 앱 안 대화의 말은 설정 › 화면의 언어를 따르고, 「시스템」이면 마지막으로 연 화면의 말을 쓴다. 까닭: 대화는 화면 요청 밖에서 열리기도 해 그때의 화면 말을 모른다. 출처: 사용자 승인(12/4 D 설계도).
 - 2026-12-04 피드백 처리 규칙은 기능 절(소개 › 피드백)로 두고, 피드백 대화는 대화 종류 층으로 그 절을 늘 받는다. 까닭: 규범 절은 소개 건네기가 모든 앱 고치기 대화에 통째로 주므로, 피드백 대화에만 필요한 규칙이 다른 대화에 간다. 출처: D 설계도의 규범 절 안을 구현 중 바꿈(12/4 D2).
 - 2026-12-04 개인 `CLAUDE.md`(관리자의 개인 규칙)는 쓰지 않는다. 남은 규칙은 맞는 층(피드백 처리 규칙 · 사용자 원칙)으로 옮겼다. 까닭: 한 맥의 앱 밖 Claude만 읽는 규칙은 다른 에이전트에게 닿지 않는다. 출처: 사용자 승인(12/4 D 설계도).
-<<<<<<< HEAD
 - 2026-12-04 앱 고치기 대화는 보호 경로를 고치기 전에 사용자만 답하는 카드로 묻고, 목록은 도는 앱의 폴더에서 읽는다. 까닭: 앱 밖 Claude Code의 묻기 규칙과 같은 보호를 앱 안에도 걸고, 에이전트가 작업 사본의 목록을 고쳐 보호를 풀지 못하게 한다. 출처: 사용자 승인(12/4 D 설계도, D3).
 - 2026-12-04 피드백 대화가 묻지 않고 읽는 개인 저장소 자리는 그 저장소 폴더의 공개용 자리다. 까닭: 개인 규칙 파일을 지우면서 그 파일로 폴더를 찾던 길이 끊겼다. 출처: D3 구현 중 결정.
-=======
->>>>>>> origin/main
 
 <!-- en -->
 - There are three agents: the agent that develops the app from outside it (Claude Code, Codex), the agent that develops the app inside it (App fixes and feedback conversations), and the agent that uses the app inside it (Central and project conversations).
@@ -166,8 +163,5 @@ mcp: [rules]
 - 2026-12-04 Conversations in the app write in the language set in Settings › Display, and in the language of the screen you opened last when it is "System". Why: a conversation can open outside a screen request, when the screen language is unknown. Source: your approval (12/4, D blueprint).
 - 2026-12-04 The feedback handling rules are a feature section (About › Feedback), and feedback conversations always receive it through the conversation kind layer. Why: the about hook hands norm sections in full to every App fixes conversation, so rules only feedback conversations need would reach the others. Source: changed from the D blueprint's norm section during implementation (12/4, D2).
 - 2026-12-04 The personal `CLAUDE.md` (the maintainer's personal rules) is not used. Its remaining rules moved to the layer they belong to (the feedback handling rules, your principles). Why: rules only Claude outside the app on one Mac reads never reach other agents. Source: your approval (12/4, D blueprint).
-<<<<<<< HEAD
 - 2026-12-04 App fixes conversations ask with a card only you can answer before changing a protected path, and read the list from the running app's folder. Why: the same protection that Claude Code's ask rules give outside the app applies inside it, and the agent cannot lift its protection by editing the list in its work copy. Source: your approval (12/4, D blueprint, D3).
 - 2026-12-04 The personal repository places a feedback conversation reads without asking are the public places of that repository's folder. Why: deleting the personal rules file cut the path that found the folder through it. Source: decided while implementing D3.
-=======
->>>>>>> origin/main
