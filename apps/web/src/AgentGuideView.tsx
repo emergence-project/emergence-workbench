@@ -34,7 +34,7 @@ export function GuideText({ kind, project }: { kind: Kind; project?: string }) {
 function GuideRow({ kind, name, desc, children }: { kind: Kind; name: string; desc: string; children?: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
-    <details className="guide-row" data-ui={`받는 지침 ${kind}`} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+    <details className="guide-row" data-ui={`받는 지침 ${kind}`} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary><span className="guide-row-name">{name}</span> <span className="muted">{desc}</span></summary>
       {open && (children ?? <GuideText kind={kind} />)}
     </details>
@@ -66,7 +66,8 @@ export function AgentGuidesPage() {
   return (<>
     <p className="set-desc guide-desc">{t('대화 종류마다 에이전트가 받는 지침입니다. 앱 안 대화는 대화를 열 때 이 글을 프롬프트에 넣습니다. 읽기만 하고, 고치는 곳은 층마다 하나입니다.', 'The guidance agents receive, by conversation kind. Conversations in the app get this text in their prompt when they open. This page is read only; each layer is edited in one place.')}</p>
     <ul className="guide-where" data-ui="받는 지침 고치는 곳">
-      <li>{t('앱 원칙', 'App principles')}: <button className="a" onClick={() => go({ page: 'about', part: 'principles' })}>{t('소개 › 원칙', 'About › Principles')}</button> <span className="muted">{t('(앱 고치기 대화로 고침)', '(edited through an App fixes conversation)')}</span></li>
+      <li>{t('앱 원칙', 'App principles')}: <button className="a" onClick={() => go({ page: 'about', part: 'principles' })}>{t('소개 › 원칙', 'About › Principles')}</button>{' '}
+        <span className="muted">{t('(앱 고치기 대화로 고침)', '(edited through an App fixes conversation)')}</span></li>
       <li>{t('사용자 원칙', 'Your principles')}: <button className="a" onClick={() => go({ page: 'settings', part: 'rules' })}>{t('설정 › 공통 규칙', 'Settings › Common rules')}</button></li>
       <li>{t('저장소 규칙', 'Repository rules')}: {t('프로젝트 정보 › 규칙 (그 저장소의 AGENTS.md)', 'Project info › Rules (that repository\'s AGENTS.md)')}</li>
     </ul>
@@ -80,7 +81,7 @@ export function AgentGuidesPage() {
 export function ProjectGuideRow({ rid }: { rid: string }) {
   const [open, setOpen] = useState(false)
   return (
-    <details className="guide-row" data-ui="이 프로젝트의 대화가 받는 지침" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+    <details className="guide-row" data-ui="이 프로젝트의 대화가 받는 지침" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary><span className="guide-row-name">{t('이 프로젝트의 대화가 받는 지침', 'Guidance this project\'s conversations receive')}</span> <span className="muted">{t('앱 원칙 · 사용자 원칙 · 이 저장소의 규칙을 합친 글', 'App principles, your principles and this repository\'s rules combined')}</span></summary>
       {open && <GuideText kind="project" project={rid} />}
     </details>
