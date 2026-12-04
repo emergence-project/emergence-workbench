@@ -89,6 +89,6 @@
 .guide-pick { display: block; margin: var(--sp-2) 0; font-size: var(--fs-sm); }
 .guide-text { margin-top: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); max-height: 60vh; overflow-y: auto; font-size: var(--fs-sm); }
 .info-status > .guide-row { margin-top: var(--sp-4); border-top: 1px solid var(--line); }
-.guide-text h1 { font-size: var(--fs-md); margin-top: 0; }
-.guide-text h2 { font-size: var(--fs-sm); }
-.guide-text h3, .guide-text h4 { font-size: var(--fs-sm); color: var(--text-2); }
+.guide-text .ob-md h1 { font-size: var(--fs-md); margin-top: 0; }
+.guide-text .ob-md h2 { font-size: var(--fs-sm); }
+.guide-text .ob-md h3, .guide-text .ob-md h4 { font-size: var(--fs-sm); color: var(--text-2); }
