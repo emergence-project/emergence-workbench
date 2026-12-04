@@ -5,6 +5,7 @@ title: { ko: 생성한 명령 돌리기, en: Running generated commands }
 summary:
   ko: 에이전트가 만든 셸 명령을 실제로 돌려 보는 검증은 `pnpm agent:contained`로만 돌립니다. 남은 프로세스가 디스크를 채우지 않게 하는 실행기입니다.
   en: Checks that really run shell commands an agent generated go only through `pnpm agent:contained`, a runner that keeps leftover processes from filling the disk.
+skill: rw-contained
 ---
 <!-- ko -->
 - 에이전트(하위 에이전트 포함)가 만들거나 무작위로 조합한 셸 명령을 bash · zsh에서 실제로 돌려 보는 검증(퍼저, 명령 판정 검토)은 `pnpm agent:contained`(`scripts/agent-contained.mjs`, 코드에서는 `runContained`)로만 돌립니다.

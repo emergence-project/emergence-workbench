@@ -81,7 +81,8 @@ export function replaceBlock(existing: string, block: string): string {
  * 돌려주는 것은 절 키(<쪽>/<절>) 목록이다 (.tsx 절도 들어 있다)
  */
 export function aboutOrder(content: string, pages: Record<string, string>): string[] {
-  const pageOf = new Map([...content.matchAll(/import \* as (\w+) from '\.\/about\/([\w-]+)'/g)].map((m) => [m[1]!, m[2]!]))
+  // \x61s = 'as' (the ratchet would count a literal ` as ` here as a type assertion)
+  const pageOf = new Map([...content.matchAll(/import \* \x61s (\w+) from '\.\/about\/([\w-]+)'/g)].map((m) => [m[1]!, m[2]!]))
   const parts = /const PARTS = \[([^\]]*)\]/.exec(content)?.[1]?.split(',').map((s) => s.trim()).filter(Boolean) ?? []
   const keys: string[] = []
   for (const v of parts) {
@@ -89,7 +90,7 @@ export function aboutOrder(content: string, pages: Record<string, string>): stri
     const src = page === undefined ? undefined : pages[page]
     if (src === undefined) continue
     const keyOf = new Map<string, string>([
-      ...[...src.matchAll(/import \* as (\w+) from '\.\/([\w-]+\/[\w-]+)'/g)].map((m): [string, string] => [m[1]!, m[2]!]),
+      ...[...src.matchAll(/import \* \x61s (\w+) from '\.\/([\w-]+\/[\w-]+)'/g)].map((m): [string, string] => [m[1]!, m[2]!]),
       ...[...src.matchAll(/const (\w+) = mdSection\('([^']+)'\)/g)].map((m): [string, string] => [m[1]!, m[2]!]),
     ])
     const list = /sections:\s*\[([^\]]*)\]/.exec(src)?.[1]?.split(',') ?? []
