@@ -4,7 +4,7 @@
     {
       "id": "high-risk-human-merge",
       "rule": "고위험 영역(권한 판정 · 저절로 지우기 · 두 컴퓨터 합치기 · 비밀값 · CI)을 고친 PR은 CI 초록 · Fable 독립 검토(권한 판정이면 main 비교까지)를 갖춰 사용자에게 브리핑하고, 승인을 받아 에이전트가 합친다",
-      "where": "CLAUDE.md 반영 흐름, apps/server/src/highRisk.ts (앱의 합치기 관문: 목록 · PR의 바뀐 파일 읽기 · app_merge 허락 카드)",
+      "where": "소개 › PR과 합치기, apps/server/src/highRisk.ts (앱의 합치기 관문: 목록 · PR의 바뀐 파일 읽기 · app_merge 허락 카드)",
       "kind": "safety",
       "since": "2026-11-27",
       "why": "11/25 점검: 최근 PR 60개가 사람 검토 없이 합쳐졌고 권한을 넓힌 것도 있었다",
@@ -34,7 +34,7 @@
       "en": {
         "rule": "A PR that changes a high-risk area (permission verdicts, automatic deletion, merging files between two computers, secrets, CI) needs green CI and an independent Fable review (plus a comparison with main for permission verdicts); the agent then briefs the user and merges once the user approves",
         "why": "11/25 review: the last 60 PRs were merged without human review, and some of them widened permissions",
-        "where": "CLAUDE.md, how changes land; apps/server/src/highRisk.ts (the app's merge gate: the list, reading a PR's changed files, the app_merge permission card)",
+        "where": "About › Pull requests and merging; apps/server/src/highRisk.ts (the app's merge gate: the list, reading a PR's changed files, the app_merge permission card)",
         "note": "Changed 11/30: having the user press the merge button was a bottleneck, so the agent merges and the user only approves after reading the briefing. An independent review (Fable) is now required. At review, look at how many merges the user blocked after a briefing and how many problems the review found. 12/1: the app merged a feedback PR that changed the permission verdict on its own, with no review or briefing (the rule existed only in text). Merging inside the app is now blocked in code: high-risk PRs are never merged automatically, and app_merge opens a permission card only the user can answer and merges only the approved commit. Whether the independent review and briefing actually happened, and merges outside the app (gh pr merge by agents working directly in this repository), are still enforced only in text",
         "toCode": "Open the permission card only when an independent review result (chat_review) exists for that commit. On the repository side, CODEOWNERS and branch protection for high-risk paths"
       }
@@ -42,7 +42,7 @@
     {
       "id": "ci-green-merge",
       "rule": "CI가 마지막 커밋에서 초록이면 에이전트가 합친다",
-      "where": "CLAUDE.md 반영 흐름",
+      "where": "소개 › PR과 합치기",
       "kind": "quality",
       "since": "2026-10-04",
       "why": "검사를 통과한 것만 쌓는다",
@@ -55,14 +55,14 @@
       "en": {
         "rule": "When CI is green on the last commit, the agent merges",
         "why": "Only build on what passed the checks",
-        "where": "CLAUDE.md, how changes land",
+        "where": "About › Pull requests and merging",
         "note": "A widely used practice. 11/19–11/26: 35 failures out of 400 CI runs, some of which caught real bugs"
       }
     },
     {
       "id": "one-open-pr",
       "rule": "열린 PR은 한 번에 하나",
-      "where": "CLAUDE.md 반영 흐름",
+      "where": "소개 › 관리 방침",
       "kind": "process",
       "since": "2026-10-05",
       "why": "실험 기간에 원인 찾기 · 되돌리기를 쉽게 하려고",
@@ -75,14 +75,14 @@
       "en": {
         "rule": "Only one open PR at a time",
         "why": "To make finding causes and reverting easier during the experiment period",
-        "where": "CLAUDE.md, how changes land",
+        "where": "About › How changes land",
         "note": "Relaxed 11/27: of 398 PRs in November, 335 (84%) were opened while another PR was open, and 185 while more than three were open. No PR was reverted in that time. It wasn't followed and nothing got worse, so it became \"if an open PR changes the same files, say so first\""
       }
     },
     {
       "id": "about-sync",
       "rule": "화면을 바꾼 PR은 소개 절을 살핀다: 검사가 막지 않고, 그 화면 파일과 함께 고쳐 온 소개 절을 짚어 알린다",
-      "where": "CLAUDE.md 반영 흐름, scripts/ci/check-about.mjs",
+      "where": "소개 › PR과 합치기, scripts/ci/check-about.mjs",
       "kind": "process",
       "since": "2026-10-15",
       "why": "소개가 앱의 single source of truth(목표 · 결정 · 구현, 11/27 사용자 정의)라 구현과 어긋나지 않게",
@@ -97,14 +97,14 @@
       "en": {
         "rule": "A PR that changes a screen checks the About sections: the check doesn't block, it points to the About sections that have been changed together with that screen file",
         "why": "The About is the app's single source of truth (goals, decisions, implementation; user definition 11/27), so it must not drift from the implementation",
-        "where": "CLAUDE.md, how changes land; scripts/ci/check-about.mjs",
+        "where": "About › Pull requests and merging; scripts/ci/check-about.mjs",
         "note": "Relaxed 11/27 (user decision \"notify, and the app points to the section\"; PR merged by the user): 312 of 784 commits, and 41% in the last 30 days, used the \"unchanged\" line, many of them as boilerplate. The check only looked for the line, so it didn't stop the About from being wrong (#749). Now it finds in git history the About sections changed together with that screen file and shows them in the app_submit reply and as a CI warning. The PR number fragment check still blocks. At review: whether the share of \"unchanged\" lines dropped, and whether feedback about the About not matching the screen increased"
       }
     },
     {
       "id": "ports-sync",
       "rule": "이식 안내서의 code: 파일을 바꾼 PR은 안내서와 소개 절도 고치거나 '이식 안내서: 그대로'를 쓴다",
-      "where": "CLAUDE.md 이식 안내서, scripts/ci/check-ports.mjs",
+      "where": "소개 › 이식 안내서, scripts/ci/check-ports.mjs",
       "kind": "process",
       "since": "2026-11-19",
       "why": "안내서가 코드와 어긋나지 않게",
@@ -121,7 +121,7 @@
       "en": {
         "rule": "A PR that changes a port guide's code: files also updates the guide and the About section, or writes \"Port guide: unchanged\"",
         "why": "To keep guides in line with the code",
-        "where": "CLAUDE.md, port guides; scripts/ci/check-ports.mjs",
+        "where": "About › Porting guides; scripts/ci/check-ports.mjs",
         "note": "Relaxed 11/27 (PR merged by the user): dropped the per-PR sync check; guides are synced when a feature is actually ported. Basis: since 11/19, 74 of 234 commits had the \"unchanged\" line and nothing was ported with a guide. The pairing and path checks stay"
       }
     },
@@ -252,7 +252,7 @@
     {
       "id": "pr-not-done",
       "rule": "PR 설명에 'Not done:'과 'High-risk area:'를 쓴다",
-      "where": "CLAUDE.md, .github/pull_request_template.md",
+      "where": "소개 › PR과 합치기, .github/pull_request_template.md",
       "kind": "format",
       "since": "2026-11-27",
       "why": "하지 않은 일과 독립 검토 · 사용자 승인으로 합칠 PR을 드러내려고",
@@ -266,7 +266,7 @@
       "en": {
         "rule": "PR descriptions include \"Not done:\" and \"High-risk area:\"",
         "why": "To surface work not done, and PRs that need an independent review and user approval to merge",
-        "where": "CLAUDE.md, .github/pull_request_template.md",
+        "where": "About › Pull requests and merging, .github/pull_request_template.md",
         "note": "New, no data yet. If the app fills these in when it writes the PR body, agents have less to remember",
         "toCode": "app_submit checks that the PR body has both lines"
       }
@@ -294,7 +294,7 @@
     {
       "id": "korean-pr-title",
       "rule": "PR 제목은 사용자가 읽는 한국어 한 줄",
-      "where": "CLAUDE.md, 개인 규칙 합칠 때 제목",
+      "where": "소개 › PR과 합치기",
       "kind": "format",
       "since": "2026-10-19",
       "why": "설정 › 업데이트 이력이 커밋 제목을 보인다",
@@ -308,7 +308,7 @@
       "en": {
         "rule": "A PR title is one line in Korean that the user reads",
         "why": "Settings › Update history shows commit titles",
-        "where": "CLAUDE.md; personal rules (title when merging)",
+        "where": "About › Pull requests and merging",
         "note": "The reason lies in how the app works",
         "toCode": "app_submit checks that the title contains Korean characters"
       }
@@ -358,7 +358,7 @@
     {
       "id": "contained-runs",
       "rule": "만든 셸 명령을 실제로 돌리는 검증은 pnpm agent:contained로만",
-      "where": "CLAUDE.md",
+      "where": "소개 › 생성한 명령 돌리기",
       "kind": "safety",
       "since": "2026-11-26",
       "why": "11/26 남은 프로세스가 364GB를 채웠다",
@@ -371,14 +371,14 @@
       "en": {
         "rule": "Verification that actually runs generated shell commands goes only through pnpm agent:contained",
         "why": "On 11/26 leftover processes filled 364GB",
-        "where": "CLAUDE.md",
+        "where": "About › Running generated commands",
         "note": "A rule from a real incident. Relaxing it needs the user's permission"
       }
     },
     {
       "id": "public-privacy",
       "rule": "공개 저장소에 실제 프로젝트 · 사람 이름 · 개인 이메일 · 로컬 경로를 쓰지 않는다",
-      "where": "CLAUDE.md",
+      "where": "소개 › 관리 방침",
       "kind": "safety",
       "since": "2026-11-19",
       "why": "공개 저장소",
@@ -392,7 +392,7 @@
       "en": {
         "rule": "Don't write real project names, people's names, personal emails, or local paths in the public repository",
         "why": "The repository is public",
-        "where": "CLAUDE.md",
+        "where": "About › How changes land",
         "note": "Relaxing it needs the user's permission",
         "toCode": "A check that finds emails and local paths in public files"
       }
@@ -860,7 +860,7 @@
     {
       "id": "release-contract",
       "rule": "내려받는 앱은 docs/release-contract.md의 계약을 지키고, 릴리스에는 관문(release-gate.mjs)을 통과한 파일만 붙는다. 맥 dmg는 공증된 것만",
-      "where": "CLAUDE.md 반영 흐름, .github/workflows/desktop.yml, scripts/ci/release-gate.mjs",
+      "where": "소개 › PR과 합치기, .github/workflows/desktop.yml, scripts/ci/release-gate.mjs",
       "kind": "safety",
       "audience": "fixes",
       "enforce": "both",
@@ -881,7 +881,7 @@
       "en": {
         "rule": "The downloadable app keeps the contract in docs/release-contract.md, and releases attach only files that pass the gate (release-gate.mjs). Mac dmg files only if notarized",
         "why": "11/27 review: the Mac app was a window that launched the repository folder, so there was no Mac download, and the built app had a broken signature that recipients' Macs blocked. The server in a hand-made release didn't know its version number. Things that worked only on the build machine shipped as is",
-        "where": "CLAUDE.md, how changes land; .github/workflows/desktop.yml, scripts/ci/release-gate.mjs",
+        "where": "About › Pull requests and merging; .github/workflows/desktop.yml, scripts/ci/release-gate.mjs",
         "note": "The machine judges the gate (the release job attaches only passing files). All that remains in text is \"don't turn off or bypass the gate\". For the first signed release and those after, count what the gate blocked (real problems) and false alarms (failures caused by the check)"
       }
     },
@@ -910,7 +910,7 @@
     {
       "id": "one-list-order",
       "rule": "목록은 묶음 없이 하나로 두고, 차례는 오른쪽 기록 칸과 같다(내가 답할 것 → 고정 → 나머지 → 접힌 완료). 에이전트 대화 목록의 상태 묶음만 예외",
-      "where": "CLAUDE.md 화면 기준, docs/design-system.md 기록 칸 둘째 줄 · 기록 화면, apps/web/src/RecordBoard.tsx",
+      "where": "소개 › 디자인 원칙, docs/design-system.md 기록 칸 둘째 줄 · 기록 화면, apps/web/src/RecordBoard.tsx",
       "kind": "quality",
       "audience": "fixes",
       "enforce": "prompt",
@@ -930,7 +930,7 @@
       "en": {
         "rule": "Lists are a single list without groups, in the same order as the record panel on the right (your turn → pinned → the rest → collapsed done). Only the status groups in the agent conversation list are an exception",
         "why": "Only the wide records screen had three layers (order picker, kind row, source list), unlike the right panel (11/29 user decision \"the records screen is one list too\", option B)",
-        "where": "CLAUDE.md, screen standards; docs/design-system.md record panel second row and records screen; apps/web/src/RecordBoard.tsx",
+        "where": "About › Design principles; docs/design-system.md record panel second row and records screen; apps/web/src/RecordBoard.tsx",
         "gauge": "PRs that changed list screens and added group headers or an order picker row (number reverted in review or feedback)",
         "note": "New, no data yet. The right record panel and the records screen both use RecordBoard.tsx, so the code enforces it. The agent conversation list keeps status groups per 11/29 decision 3 (option A) and hides only empty groups",
         "toCode": "check-design.mjs catches .segmented order pickers and group header classes in list screen files"
@@ -939,7 +939,7 @@
     {
       "id": "kind-filter-menu",
       "rule": "종류로 거르기는 버튼 줄이 아니라 필터 메뉴(깔때기) 안의 체크 항목으로 둔다",
-      "where": "CLAUDE.md 화면 기준, docs/design-system.md 고르기 상자 · 기록 칸 둘째 줄, 소개 › 화면 기준 › 화면 규칙",
+      "where": "소개 › 디자인 원칙, docs/design-system.md 고르기 상자 · 기록 칸 둘째 줄, 소개 › 화면 기준 › 화면 규칙",
       "kind": "quality",
       "audience": "fixes",
       "enforce": "prompt",
@@ -953,7 +953,7 @@
       "en": {
         "rule": "Filtering by kind is a checked item in the filter menu (funnel), not a button row",
         "why": "The 10/31 \"record kinds as a button row\" survived only on the wide records screen, so it looked different from the right panel (11/29 user decision, option B)",
-        "where": "CLAUDE.md, screen standards; docs/design-system.md select box and record panel second row; About › Screen standards › Screen rules",
+        "where": "About › Design principles; docs/design-system.md select box and record panel second row; About › Screen standards › Screen rules",
         "gauge": "Number of PRs that put a kind button row on a new list screen",
         "note": "New, no data yet. Feedback reply kind and paper search source are values chosen on each use, so they stay as segmented exceptions (11/29)"
       }
@@ -961,7 +961,7 @@
     {
       "id": "turn-orange-one-shape",
       "rule": "사용자 차례는 주황 수(.rail-count) · 점(.turn-dot) 한 모양이고, 처리 상태 태그는 무채색이다(내 차례면 태그 앞에 주황 점)",
-      "where": "CLAUDE.md 화면 기준, docs/design-system.md 2절 사용자 차례, styles/parts/turn.css",
+      "where": "소개 › 디자인 원칙, docs/design-system.md 2절 사용자 차례, styles/parts/turn.css",
       "kind": "quality",
       "audience": "fixes",
       "enforce": "prompt",
@@ -981,7 +981,7 @@
       "en": {
         "rule": "Your turn has one orange shape, the count (.rail-count) and the dot (.turn-dot); status tags are neutral (an orange dot before the tag when it's your turn)",
         "why": "Pale orange pill backgrounds appeared separately on the About's \"Check n\" and on feedback status tags, giving orange three shapes (11/29 user decision, option B)",
-        "where": "CLAUDE.md, screen standards; docs/design-system.md section 2 Your turn; styles/parts/turn.css",
+        "where": "About › Design principles; docs/design-system.md section 2 Your turn; styles/parts/turn.css",
         "gauge": "Number of PRs that declared new orange pill backgrounds or dots in screen files",
         "note": "New, no data yet. The doc has said since 10/17 not to declare new orange backgrounds in screen files, but with no check, pale orange backgrounds mixed with color-mix came back in the About and feedback screen CSS",
         "toCode": "check-design.mjs catches backgrounds mixing --s-blocked (background: color-mix(… var(--s-blocked) …)) in screen CSS outside styles/parts"
@@ -990,7 +990,7 @@
     {
       "id": "head-names-pane",
       "rule": "사이드바 · 패널 맨 위 머리줄은 지금 칸의 이름을 적고, 다른 칸은 오른쪽 보기 단추로 연다",
-      "where": "CLAUDE.md 화면 기준, docs/design-system.md 사이드바 머리줄 · 에이전트 대화",
+      "where": "소개 › 디자인 원칙, docs/design-system.md 사이드바 머리줄 · 에이전트 대화",
       "kind": "quality",
       "audience": "fixes",
       "enforce": "prompt",
@@ -1010,7 +1010,7 @@
       "en": {
         "rule": "The header row at the top of a sidebar or panel names the current pane; other panes open from view buttons on the right",
         "why": "Only the two sidebars on the agent screen had no header row or an unlabeled icon row, so the current pane wasn't shown in words (11/29 user decisions 3 and 8, option A; 11/28 layout principle)",
-        "where": "CLAUDE.md, screen standards; docs/design-system.md sidebar header row and agent conversations",
+        "where": "About › Design principles; docs/design-system.md sidebar header row and agent conversations",
         "gauge": "Number of new sidebars or panels with a pane picker row or unlabeled icon row and no header row",
         "note": "New, no data yet. The rule that followed adding header rows to the sidebars of the About, library, networking, and agent screens on 11/28 and 11/29",
         "toCode": "Check that each pnpm shots screen has .side-head or .rs-head at the top of the sidebar"
@@ -1019,7 +1019,7 @@
     {
       "id": "settings-row-card",
       "rule": "누르면 바로 적용되는 켬 · 끔은 스위치, 설정의 절은 「이름 + 한 줄 설명 + 값」 줄 카드이고, 긴 설명은 소개 › 설정에 둔다",
-      "where": "CLAUDE.md 화면 기준, docs/design-system.md 스위치 · 설정 절의 기준 모양, apps/web/src/SetRow.tsx",
+      "where": "소개 › 디자인 원칙, docs/design-system.md 스위치 · 설정 절의 기준 모양, apps/web/src/SetRow.tsx",
       "kind": "quality",
       "audience": "fixes",
       "enforce": "prompt",
@@ -1039,7 +1039,7 @@
       "en": {
         "rule": "On/off settings that apply immediately are switches; Settings sections are row cards of \"name + one-line description + value\", and long explanations go in About › Settings",
         "why": "Settings mixed three section shapes and three on/off controls (switch, checkbox, button) (11/29 user decision \"one shape for settings sections and on/off controls\", option A)",
-        "where": "CLAUDE.md, screen standards; docs/design-system.md switch and standard settings section shape; apps/web/src/SetRow.tsx",
+        "where": "About › Design principles; docs/design-system.md switch and standard settings section shape; apps/web/src/SetRow.tsx",
         "gauge": "PRs changing Settings screens that added on/off controls or multi-line descriptions outside SetRow and Switch",
         "note": "New, no data yet. Only on/off options in dialogs that apply on \"Save\" (such as locking) stay checkboxes",
         "toCode": "check-design.mjs catches input type=checkbox and \"Turn on / Turn off\" buttons in Settings screen files"

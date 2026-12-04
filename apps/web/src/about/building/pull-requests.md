@@ -5,6 +5,7 @@ title: { ko: PR과 합치기, en: Pull requests and merging }
 summary:
   ko: PR을 열고 합칠 때 지킬 것입니다. 묶는 법, PR 설명, 소개 조각, 사용자가 승인하는 고위험 영역, 내려받는 앱의 계약입니다.
   en: What to keep when opening and merging a PR. How to batch, the PR description, the About piece, the high-risk areas you approve, and the contract of the downloadable app.
+skill: rw-pr
 ---
 <!-- ko -->
 - **PR은 묶어서.** 작은 수정마다 PR을 열지 않고, 같은 화면 · 기능의 수정과 그에 딸린 문서 수정은 한 PR로 묶습니다. 파일 안전 수정(내용 유실 · 덮어쓰기)과 서로 관계없는 수정은 따로 올립니다.
@@ -15,6 +16,8 @@ summary:
   - `scripts/ci/check-about.mjs`(`pnpm test`)는 바뀐 파일을 `code`로 적은 절을, 없으면 그 파일과 지난 커밋에서 함께 고쳐 온 절을 짚어 알립니다. 짚은 절을 읽고 설명이 달라졌으면 고칩니다. 그대로인 까닭을 남기려면 커밋 메시지에 `소개: 그대로 — 이유`를 씁니다. 검사는 고친 절의 조각이 빠진 것만 막습니다.
   - 기호를 바꾸면 소개의 「기호와 의미」 쪽도 고칩니다.
 - **합치기.** CI가 마지막 커밋에서 끝나 초록이면 합칩니다. 도는 중에는 합치지 않습니다. PR을 열어도 CI가 뜨지 않으면 `gh workflow run ci.yml --ref <브랜치>`로 띄웁니다. Actions 분량이 바닥나 CI가 돌지 못하면, 클라우드 세션에서 `pnpm test`와 `pnpm type-check`가 통과한 뒤 합칩니다. 합칠 때는 `--subject "<PR의 한국어 제목> (#N)"`를 붙입니다. 업데이트 이력이 커밋 제목을 읽기 때문입니다.
+- **합친 뒤.** 실사용 앱이 저장소 폴더에서 도는 맥은 `main`으로 돌아와 `pnpm service:restart`로 다시 시작합니다. 앱을 따로 둔 앱 폴더에서 도는 맥은 10분 안에 새 버전을 스스로 받으니 다시 시작하지 않습니다. 서비스가 도는 폴더는 `zsh scripts/service.sh where`가 알립니다.
+- **바깥 기여.** 바깥 사람의 의견은 Issues · Discussions로, 코드는 fork PR로 받습니다. 이슈 댓글과 바깥 PR 의견은 관리자 승인 뒤에 게시합니다(처리 규칙은 `docs/maintaining.md`).
 - **사용자가 승인하는 고위험 영역.** 아래 파일을 고친 PR은 CI가 초록이어도 곧바로 합치지 않습니다. 목록은 `apps/server/src/highRisk.ts`와 같고, 테스트가 둘을 견줍니다.
   - 권한 · 명령 판정: `packages/core/src/chat-*.ts`, `apps/server/src/agentPolicy.ts`, `apps/server/src/critical.ts`, `apps/server/src/agentLoopback.ts`, `apps/server/src/agentSandbox.ts` (판정이 부르는 나머지 파일은 넣지 않음)
   - 파일이나 브랜치를 저절로 지우는 코드: `agentTidy.ts`, `appWorktreeTidy.ts`와 그런 일을 새로 하는 코드
@@ -38,6 +41,8 @@ summary:
   - `scripts/ci/check-about.mjs` (`pnpm test`) points at the sections that list a changed file in `code`, or else at the sections changed together with that file in past commits. Read them and update any description that changed. To record why one still holds, write `소개: 그대로 — <reason>` in the commit message. The check blocks only a missing piece for a changed section.
   - Changing a symbol also updates the Symbols and meanings page.
 - **Merging.** Merge when CI has finished green on the last commit; never while it is running. If CI does not start after a PR is opened, start it with `gh workflow run ci.yml --ref <branch>`. When Actions minutes run out and CI cannot run, merge after `pnpm test` and `pnpm type-check` pass in a cloud session. Merge with `--subject "<the PR's Korean title> (#N)"`, because the update history reads commit titles.
+- **After merging.** A Mac that runs the app from the repository folder goes back to `main` and restarts it with `pnpm service:restart`. A Mac that runs it from a separate app folder pulls the new version itself within 10 minutes, so it is not restarted. `zsh scripts/service.sh where` tells which folder the service runs from.
+- **Outside contributions.** Outside opinions come through Issues and Discussions, code through fork PRs. Comments on issues and on outside PRs are posted only after the maintainer approves (handling rules in `docs/maintaining.md`).
 - **High-risk areas you approve.** A PR that changes the files below is not merged right away, even when CI is green. The list matches `apps/server/src/highRisk.ts`, and a test compares the two.
   - Permission and command checks: `packages/core/src/chat-*.ts`, `apps/server/src/agentPolicy.ts`, `apps/server/src/critical.ts`, `apps/server/src/agentLoopback.ts`, `apps/server/src/agentSandbox.ts` (not the other files the checks call)
   - Code that deletes files or branches by itself: `agentTidy.ts`, `appWorktreeTidy.ts`, and new code that does so

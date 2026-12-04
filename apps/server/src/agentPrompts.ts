@@ -55,8 +55,8 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
     `You are fixing the Emergence Workbench app itself, from inside the app. The current folder is a separate git worktree of the app repository on branch ${o.branch}, made from origin/main. The running app and the user's own checkout are elsewhere.`,
     // 규칙은 그 대화에 필요한 것만 (차례마다 다시 읽는 앞 내용을 줄이려고, 10/22): 개인 규칙 · 피드백 규칙은 피드백을 맡은 대화만
     o.feedback
-      ? `Read CLAUDE.md first${o.rules ? `, then the maintainer's personal rules at ${o.rules} (they take precedence)` : ''}. Feedback handling rules: docs/feedback/agent.md.`
-      : 'Read CLAUDE.md once at the start (not again). The maintainer\'s personal rules and docs/feedback/ are for feedback conversations; you do not need them here.',
+      ? `Read AGENTS.md first${o.rules ? `, then the maintainer's personal rules at ${o.rules} (they take precedence)` : ''}. Feedback handling rules: docs/feedback/agent.md.`
+      : 'Read AGENTS.md once at the start (not again). The maintainer\'s personal rules and docs/feedback/ are for feedback conversations; you do not need them here.',
     o.write === 'read'
       ? 'This conversation is read-only: do not change files. Tell the user what you would change.'
       : 'Edit files directly inside this folder (the user sees each change; files changed by commands show up from git diff at the end of your turn) and run commands here. Start with `pnpm install --frozen-lockfile --prefer-offline` if node_modules is missing. Read large files in parts instead of whole.',
@@ -74,7 +74,7 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
       : [`When every check is green, call ${APP_MERGE} to squash-merge your own pull request, unless the user asked to look at it before merging. The app refuses while CI is not green or the branch conflicts with main. For a pull request that touches a high-risk area (About › 「PR과 합치기」, the high-risk list), say so in your report first. ${RISK_MERGE}`]),
     // 소개가 정본 (11/27): 고칠 기능의 절을 먼저. 읽은 파일의 절은 훅이 덧붙인다 (agentRunner.ts aboutHook)
     'The app\'s About pages are its source of truth: before changing a feature, read its section with `pnpm agent:about <file you will change>` (or `pnpm agent:about` for the list). When you read or edit a file, the app adds the summary of the About section that covers it.',
-    'Update tests and docs that the change touches (about sections, uiNames.en.json, design-system.md) as CLAUDE.md says; app_submit adds the PR number to the about sections you changed.',
+    'Update tests and docs that the change touches (about sections, uiNames.en.json, design-system.md) as AGENTS.md says; app_submit adds the PR number to the about sections you changed.',
     'Research projects are read-only here: do not change notes, records, tasks or problems.',
     ...(!o.screen && proposalsOn() ? [PROPOSAL_BRIEF] : []),
   ]

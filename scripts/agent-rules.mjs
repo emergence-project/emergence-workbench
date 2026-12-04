@@ -37,9 +37,9 @@ function sizeThen(file) {
   return { now, then }
 }
 
-const { now, then } = sizeThen('CLAUDE.md')
+const { now, then } = sizeThen('AGENTS.md')
 const exp = rows.filter((r) => r.entry.kind === 'experiment').length
-console.log(`규칙 ${rows.length - exp}개 · 실험 ${exp}개 · 최근 ${days}일 커밋 ${commits.length}개 · CLAUDE.md ${Math.round(then / 1024)}KB → ${Math.round(now / 1024)}KB`)
+console.log(`규칙 ${rows.length - exp}개 · 실험 ${exp}개 · 최근 ${days}일 커밋 ${commits.length}개 · AGENTS.md ${Math.round(then / 1024)}KB → ${Math.round(now / 1024)}KB`)
 const AUD = { uses: '쓰는', fixes: '고치는', both: '둘 다' }
 const ENF = { prompt: '글', code: '코드', both: '글 + 코드' }
 const tag = (e) => e.kind === 'experiment' ? `실험 · ${e.verdict}` : `${e.kind} · ${e.verdict} · ${AUD[e.audience]} · ${ENF[e.enforce]}`
