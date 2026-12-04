@@ -1,4 +1,4 @@
-// 고위험 영역과 합치기 관문 (12/1 피드백 「피드백 처리 대화」): 목록은 한 곳이고 CLAUDE.md와 같다, 고위험 PR은 사용자가 허락한 커밋만 합쳐진다,
+// 고위험 영역과 합치기 관문 (12/1 피드백 「피드백 처리 대화」): 목록은 한 곳이고 소개 › PR과 합치기와 같다, 고위험 PR은 사용자가 허락한 커밋만 합쳐진다,
 // 파일 목록을 다 읽지 못하면 막는다, app_merge 판정은 무거워지기만 한다
 import fs from 'node:fs'
 import os from 'node:os'
@@ -37,19 +37,20 @@ const work = (gh: ReturnType<typeof fakeGh>['gh'], profile: AppProfile = THIS_AP
 const DIR = path.join(os.tmpdir(), 'rw-no-such-dir')
 
 describe('고위험 영역 목록', () => {
-  const md = fs.readFileSync(fileURLToPath(new URL('../../../CLAUDE.md', import.meta.url)), 'utf8')
-  const section = md.slice(md.indexOf('**고위험 영역'), md.indexOf('**내려받는 앱'))
-  const lines = section.split('\n').filter((l) => l.startsWith('- '))
+  // 목록의 정본은 소개 › PR과 합치기 「사용자가 승인하는 고위험 영역」 (12/4, CLAUDE.md에서 옮김)
+  const md = fs.readFileSync(fileURLToPath(new URL('../../web/src/about/building/pull-requests.md', import.meta.url)), 'utf8')
+  const section = md.slice(md.indexOf('**사용자가 승인하는 고위험 영역'), md.indexOf('**고위험 PR 합치기'))
+  const lines = section.split('\n').filter((l) => l.startsWith('  - '))
   const inMd = lines.flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1]!))
 
-  it('CLAUDE.md의 목록과 코드의 목록이 같다: 줄 수 · 경로가 어느 쪽에도 빠지지 않는다 (앱이 더 막는 줄은 따로)', () => {
+  it('소개의 목록과 코드의 목록이 같다: 줄 수 · 경로가 어느 쪽에도 빠지지 않는다 (앱이 더 막는 줄은 따로)', () => {
     const own = HIGH_RISK_AREAS.filter((a) => !a.extra)
     expect(lines).toHaveLength(own.length)
     expect(inMd.length).toBeGreaterThanOrEqual(10)
     expect([...own.flatMap((a) => a.paths)].sort()).toEqual([...inMd].sort())
-    // 줄마다 같은 경로 (차례도 CLAUDE.md 그대로)
+    // 줄마다 같은 경로 (차례도 소개 그대로)
     own.forEach((a, i) => expect([...lines[i]!.matchAll(/`([^`]+)`/g)].map((m) => m[1]), a.key).toEqual(a.paths))
-    // 더 막는 줄의 경로는 CLAUDE.md 목록에 없는 것만: 있으면 그 줄로 옮긴다
+    // 더 막는 줄의 경로는 소개 목록에 없는 것만: 있으면 그 줄로 옮긴다
     for (const p of HIGH_RISK_AREAS.filter((a) => a.extra).flatMap((a) => a.paths)) expect(inMd, p).not.toContain(p)
   })
 
