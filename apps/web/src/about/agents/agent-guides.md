@@ -51,6 +51,10 @@ mcp: [rules]
 - 2026-12-04 소개 › 작업 원칙에서 개발에만 맞는 두 줄(「고친 것은 바로 반영한다」 · 「남긴 말은 기록으로 이어진다」)을 뺐다. 앱을 쓰는 에이전트도 이 절을 받기 때문이다. 두 줄의 내용은 관리 방침과 피드백 쪽에 있다.
 - 2026-12-04 사용자 원칙은 「모든 에이전트」(작업 원칙 다섯) · 「연구」 · 「앱 개발」 세 부분이다. 사람에 따라 달라지는 것만 두고, 한 저장소에만 걸리는 것은 저장소 규칙에 둔다. 개인 저장소 `rules/`에 파일 셋(`all.md` · `research.md` · `app-dev.md`)으로 둔다.
 - 2026-12-04 시작할 때 받는 상태: 앱 밖 개발은 `STATUS.md`, 앱 안 개발은 앱이 맡긴 일 하나, 앱을 쓰는 에이전트는 그 프로젝트의 상태다. 앱 안 개발에 `STATUS.md`를 주지 않는 것은 그 대화가 요청 하나만 처리해, 할 일 전체가 그 일에 쓸모가 없기 때문이다(작은 세상). 필요한 「같은 파일의 열린 PR」은 앱이 대화를 열 때 확인한다.
+- 2026-12-04 연구 진행의 결정과 논의는 그 연구 저장소에만 둔다. 앱 개발과 무관하고, 중앙 대화는 읽을 일이 없다. 앱 개발에 필요하면 앱 밖에서 읽거나, 중앙 대화가 그 프로젝트의 에이전트에게 묻는다.
+- 2026-12-04 개인 저장소의 `DECISIONS.md`는 쓰지 않는다. 모든 에이전트가 따를 사용자의 결정은 사용자 원칙이 맡는다.
+- 2026-12-04 규칙은 앱 밖 Claude의 메모리에 두지 않는다. 메모리는 그 맥의 앱 밖 Claude만 읽기 때문이다. 메모리에 있던 규칙은 사용자 원칙이나 그 스킬로 옮긴다.
+- 2026-12-04 의도 장부는 중앙 대화에서 한 사용자의 말을 남기는 이력으로 둔다. 늘 지킬 규칙이 된 말은 맞는 층으로 옮기고, 장부는 출처로 남긴다.
 - 2026-12-04 Codex에게는 생성 명령이 `AGENTS.md` 끝에 `pnpm agent:guide`를 가리키는 한 줄을 넣는다.
 - 2026-12-04 앱이 세 층을 건네면 세 층 모두를 앱에서 보고 고칠 수 있어야 하고, 앱 고치기 프롬프트의 「Read CLAUDE.md first」는 지운다.
 - 2026-12-04 설정 › 에이전트에서 에이전트마다 실제로 받는 글을 볼 수 있게 한다.
@@ -94,6 +98,10 @@ mcp: [rules]
 - 2026-12-04 Two development-only lines ("Fixes ship right away", "What you leave turns into records") were removed from About › Working principles, because the agent using the app also receives that section. What they said is in How changes land and the Feedback pages.
 - 2026-12-04 Your principles have three parts: "All agents" (the five working principles), "Research" and "App development". They hold only what depends on the person; what applies to one repository only is a repository rule. They are three files in the personal repository's `rules/` (`all.md`, `research.md`, `app-dev.md`).
 - 2026-12-04 Status at the start: `STATUS.md` for the agent developing from outside, the one job the app gave for the agent developing inside, and that project's status for the agent using the app. The agent developing inside gets no `STATUS.md` because that conversation handles one request, and the whole to-do list does not help with it (small world). The one thing it needs, open PRs on the same files, the app checks when it opens the conversation.
+- 2026-12-04 Decisions and discussion in the course of research stay only in that research repository. They have nothing to do with developing the app, and the central conversation has no need to read them. When app development needs one, it is read from outside the app, or the central conversation asks that project's agent.
+- 2026-12-04 The personal repository's `DECISIONS.md` is not used. Your decisions that every agent should follow are your principles.
+- 2026-12-04 Rules are not kept in the memory of Claude outside the app, because only Claude outside the app on that Mac reads it. Rules that were in memory move to your principles or to the skill they belong to.
+- 2026-12-04 The intent ledger stays as the history of what you said in the central conversation. Words that became standing rules move to the right layer, and the ledger stays as their source.
 - 2026-12-04 For Codex, the generator adds a line at the end of `AGENTS.md` pointing to `pnpm agent:guide`.
 - 2026-12-04 Once the app hands over the three layers, all three must be viewable and editable in the app, and "Read CLAUDE.md first" is removed from the App fixes prompt.
 - 2026-12-04 Settings › Agents shows the text each agent actually receives.
