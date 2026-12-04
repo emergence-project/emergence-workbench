@@ -12,7 +12,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { MCP_NAME, type RunInput } from './agentChats.js'
 import type { ChatMcp } from './agentAcp.js'
 
-type Open = { appChat?: string; chat?: string; gate: RunInput['canUseTool'] }
+type Open = { appChat?: string; central?: boolean; chat?: string; gate: RunInput['canUseTool'] }
 type Json = Record<string, unknown>
 const isRec = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v)
 
@@ -35,7 +35,7 @@ export function registerChatMcp(app: FastifyInstance, make: (appChat?: string, c
     if (Array.isArray(req.body)) return reply.status(400).send({ error: 'Batch requests are not supported' })
     const blocked = await gateCall(o.gate, req.body)
     if (blocked) return reply.send(blocked)
-    const server = make(o.appChat, undefined, o.chat)
+    const server = make(o.appChat, o.central, o.chat)
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
     reply.hijack()
     reply.raw.on('close', () => { void transport.close(); void server.close() })

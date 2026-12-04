@@ -19,6 +19,7 @@ import { gitIdentityEnv } from './git.js'
 import { ensureCodexAcp } from './codexAcp.js'
 import { codexBin } from './codexCli.js'
 import { HERE, t } from './i18n.js'
+import { mcpToolKinds } from './mcpToolKinds.js'
 
 type Json = Record<string, unknown>
 const isRec = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -92,10 +93,8 @@ export class AcpConnection {
 
 // ---------- ACP 도구 → 앱의 도구 이름 ----------
 
-/** 앱 MCP 도구 (HTTP 입구가 따로 판단하므로 에이전트가 물어도 그대로 허락한다) */
 /** 도구 호출이 끝난 상태 (ACP tool_call_update의 status) */
 const DONE = new Set(['completed', 'failed'])
-const WORKBENCH_TOOLS = new Set(['add_journal', 'add_output', 'list_outputs', 'add_record', 'add_task', 'answer_record', 'app_checks', 'app_merge', 'app_submit', 'attempt_add', 'attempt_report', 'attempt_start', 'attempt_verdict', 'changes_since', 'chat_title', 'checkpoint_task', 'direction_report', 'edit_concept', 'edit_note', 'feedback_answer', 'list_edit_reviews', 'list_notes', 'list_projects', 'list_records', 'list_tasks', 'overview', 'problem_brief', 'problem_prepare', 'problem_propose', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_records', 'read_task', 'report_task', 'rules', 'search_library'])
 
 /** 도구 부르기 하나: 앱 MCP면 mcp, 판단 없이 둘 것(생각 · 모드 바꾸기)이면 free */
 export type AcpCall = { tool: string; input: Json; mcp?: boolean; free?: boolean }
@@ -108,11 +107,24 @@ export function commandOf(v: unknown): string {
   return a.join(' ')
 }
 
-/** 이름에서 앱 MCP 도구 찾기 (Gemini "read_note (workbench MCP Server)", Codex "workbench.read_note" 등) */
+/**
+ * 앱 MCP 도구의 이름. 앱 서버(workbench)라고 적힌 호출만, 등록된 도구 표에서 찾는다 (12/5: 손으로 적은 목록은 낡았고, about 같은 낱말은 경로에도 나온다).
+ * 여기서 찾은 호출은 허락을 다시 묻지 않으므로(HTTP 입구가 판단한다) 다른 서버(emergence-workbench 등)의 같은 이름은 앱 도구로 보지 않는다.
+ * - Codex: rawInput { server, tool, arguments } (kind는 execute)
+ * - Gemini: 허락 요청의 _meta, 제목 "read_note (workbench MCP Server)", 호출 id "mcp_workbench_read_note-…"
+ */
 function mcpName(tc: Json): string | undefined {
   const raw = rec(tc.rawInput)
-  const words = [str(tc.title), str(raw.tool), str(raw.name), str(tc.toolCallId)].join(' ').match(/[a-z][a-z_]+/g) ?? []
-  return words.find((w) => WORKBENCH_TOOLS.has(w))
+  const gemini = rec(rec(rec(tc._meta)['gemini-cli']).mcp)
+  const known = (name: string | undefined) => (name && mcpToolKinds().has(name) ? name : undefined)
+  if (str(gemini.server_name)) return gemini.server_name === MCP_NAME ? known(str(gemini.tool_name)) : undefined
+  if (str(raw.server)) return raw.server === MCP_NAME ? known(str(raw.tool)) : undefined
+  // 명령 · 고치기는 글(명령 줄, 경로)로 앱 도구인 척할 수 있다: 위의 서버 칸으로만 본다
+  if (tc.kind === 'execute' || tc.kind === 'edit') return undefined
+  const title = str(tc.title)
+  return known(/^(?:mcp[.:]\s*)?workbench\.([a-z_]+)$/.exec(title)?.[1]
+    ?? /^([a-z_]+) \(workbench MCP Server\)$/.exec(title)?.[1]
+    ?? /^mcp_workbench_([a-z_]+)(?:-|$)/.exec(str(tc.toolCallId))?.[1])
 }
 
 /** ACP의 toolCall 하나를 앱의 도구 부르기로 (고치기가 여러 파일이면 파일마다) */
@@ -122,7 +134,7 @@ export function callsOf(tc: Json): AcpCall[] {
   const paths = list(tc.locations).map((l) => str(rec(l).path)).filter(Boolean)
   const p = paths[0] || str(raw.file_path) || str(raw.path) || str(raw.absolute_path)
   const name = mcpName(tc)
-  if (name && kind !== 'execute' && kind !== 'edit') return [{ tool: `mcp__${MCP_NAME}__${name}`, input: isRec(raw.arguments) ? raw.arguments : raw, mcp: true }]
+  if (name) return [{ tool: `mcp__${MCP_NAME}__${name}`, input: isRec(raw.arguments) ? raw.arguments : raw, mcp: true }]
   if (kind === 'execute') return [{ tool: 'Bash', input: { command: commandOf(raw.command ?? raw.cmd) || str(tc.title) } }]
   if (kind === 'delete') return (paths.length ? paths : [p]).map((f) => ({ tool: 'Bash', input: { command: `rm ${JSON.stringify(f)}` } }))
   if (kind === 'edit' || kind === 'move') {
@@ -157,7 +169,7 @@ function blocksOf(text: string, x: Turn, images: boolean): Json[] {
 // ---------- 실행기 ----------
 
 /** 대화마다 여는 앱 MCP 입구 (HTTP). 앱 서버가 듣는 중이 아니면(시험) 없음 */
-export type ChatMcp = (o: { appChat?: string; chat?: string; gate: RunInput['canUseTool'] }) => { url: string; close(): void } | undefined
+export type ChatMcp = (o: { appChat?: string; central?: boolean; chat?: string; gate: RunInput['canUseTool'] }) => { url: string; close(): void } | undefined
 
 function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, configDir?: string): ChildProcess {
   const cmd = acpCommand(spec, configDir)
@@ -217,7 +229,8 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
     const proc = launch(spec, input.cwd, input.env, configDir)
     const kill = () => { if (proc.exitCode === null) proc.kill() }
     input.signal.addEventListener('abort', kill, { once: true })
-    const server = mcp({ ...(input.appChat && { appChat: input.appChat }), ...(input.chat && { chat: input.chat }), gate: input.canUseTool })
+    // 종류 표시가 없는 물음(토론방의 자리 · 검토자)은 글로만 답한다: 앱 도구를 붙이지 않는다 (12/5)
+    const server = !input.appChat && !input.central && !input.chat ? undefined : mcp({ ...(input.appChat && { appChat: input.appChat }), ...(input.central && { central: true }), ...(input.chat && { chat: input.chat }), gate: input.canUseTool })
     let text = ''
     let thought = ''
     let loading = false
@@ -242,6 +255,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
         flush()
         const c = callsOf(u)[0]!
         const id = str(u.toolCallId)
+        if (c.mcp && id) appCalls.add(id)
         if (!c.free) out.push({ type: 'tool', tool: c.tool, input: c.input, ...(id && { id }) })
         if (id && DONE.has(str(u.status))) out.push({ type: 'toolDone', id })
       } else if (kind === 'tool_call_update' && str(u.toolCallId) && DONE.has(str(u.status))) {
@@ -250,6 +264,8 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
         out.push({ type: 'tool', tool: 'TodoWrite', input: { todos: list(u.entries).map(rec).map((e) => ({ content: str(e.content), status: str(e.status) })) } })
       } else if (kind === 'usage_update' && typeof u.used === 'number' && typeof u.size === 'number') context = { used: u.used, window: u.size }
     }
+    /** 앱 도구로 알린 호출의 id: Codex의 허락 요청은 이름 없이 이 id만 싣는다 */
+    const appCalls = new Set<string>()
     /** 앱이 막은 까닭: 에이전트가 계속할 거절을 주지 않아 차례가 취소되면 이 까닭을 알리고 이어 간다 */
     let blocked: string | undefined
     const permission = async (params: Json): Promise<Json> => {
@@ -257,7 +273,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
       const call = str(rec(params.toolCall).toolCallId) // tool 사건의 id와 같다: 카드가 어느 단계 줄의 것인지 (agentInterrupted.ts)
       let ok: ToolDecision = { allow: true }
       for (const c of calls) {
-        if (c.mcp || c.free) continue
+        if (c.mcp || c.free || (c.tool === 'Bash' && !c.input.command && appCalls.has(call))) continue
         ok = await input.canUseTool(c.tool, c.input, call ? { call } : undefined)
         if (!ok.allow) break
       }

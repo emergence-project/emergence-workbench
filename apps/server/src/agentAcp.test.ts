@@ -26,6 +26,22 @@ describe('ACP 도구 → 앱의 도구 이름', () => {
     expect(callsOf({ kind: 'other', title: 'mcp: workbench.read_note', rawInput: { arguments: { file: 'n.md' } } })[0]).toMatchObject({ tool: 'mcp__workbench__read_note', input: { file: 'n.md' } })
     expect(callsOf({ kind: 'think' })[0]!.free).toBe(true)
   })
+  it('앱 MCP 도구는 앱 서버라고 적힌 호출만, 등록된 도구 표에서 찾는다 (12/5)', () => {
+    const tool = (tc: Record<string, unknown>) => { const c = callsOf(tc)[0]!; return c.mcp ? c.tool : undefined }
+    // Codex: kind는 execute이고 서버 이름은 rawInput에 (codex-acp McpToolReporter)
+    const codex = (server: string, name: string) => ({ kind: 'execute', title: `mcp.${server}.${name}`, rawInput: { server, tool: name, arguments: { project: 'p' } } })
+    expect(callsOf(codex('workbench', 'attempt_record'))).toEqual([{ tool: 'mcp__workbench__attempt_record', input: { project: 'p' }, mcp: true }])
+    // Gemini: 인자가 있으면 제목에 서버가 없고, 허락 요청의 _meta나 호출 id에 있다
+    const meta = (server_name: string) => ({ 'gemini-cli': { mcp: { server_name, tool_name: 'chat_open' } } })
+    expect(tool({ kind: 'other', title: 'chat_open(project: p)', _meta: meta('workbench') })).toBe('mcp__workbench__chat_open')
+    expect(tool({ kind: 'other', title: 'about(section: a)', toolCallId: 'mcp_workbench_about-1764900000000-1' })).toBe('mcp__workbench__about')
+    // 다른 서버의 같은 이름, 글에 나온 낱말, 앱 도구인 척하는 명령은 앱 도구가 아니다: 허락을 묻는다
+    expect(tool(codex('emergence-workbench', 'read_note'))).toBeUndefined()
+    expect(tool({ kind: 'other', title: 'read_note (workbench MCP Server)', _meta: meta('other') })).toBeUndefined()
+    expect(tool({ kind: 'other', title: 'mcp: emergence-workbench.read_note' })).toBeUndefined()
+    expect(tool({ kind: 'read', title: 'apps/web/src/about/rules', locations: [{ path: '/r/about' }] })).toBeUndefined()
+    expect(callsOf({ kind: 'execute', title: 'workbench.read_note', rawInput: { command: ['bash', '-lc', 'workbench.read_note'] } })).toEqual([{ tool: 'Bash', input: { command: 'workbench.read_note' } }])
+  })
   it('허락 답은 에이전트가 준 선택지 중에서, 없으면 취소', () => {
     const options = [{ optionId: 'a1', kind: 'allow_once' }, { optionId: 'a2', kind: 'allow_always' }, { optionId: 'r1', kind: 'reject_once' }]
     expect(optionFor(options, true)).toEqual({ outcome: { outcome: 'selected', optionId: 'a1' } })
@@ -82,6 +98,11 @@ require('readline').createInterface({ input: process.stdin }).on('line', async (
     const r = await ask({ sessionId: sid, toolCall: { toolCallId: 't3', kind: 'execute', title: 'git push', rawInput: { command: ['bash', '-lc', 'git push'] } }, options: [{ optionId: 'allow_once', kind: 'allow_once' }, { optionId: 'cancel', kind: 'reject_once' }] })
     return reply({ stopReason: r.outcome.optionId === 'cancel' ? 'cancelled' : 'end_turn' })
   }
+  if (text.includes('APPTOOL')) {
+    update(sid, { sessionUpdate: 'tool_call', toolCallId: 'm1', kind: 'execute', title: 'mcp.workbench.add_record', rawInput: { server: 'workbench', tool: 'add_record', arguments: {} } })
+    const r = await ask({ sessionId: sid, toolCall: { toolCallId: 'm1', kind: 'execute', status: 'pending' }, options: [{ optionId: 'allow_once', kind: 'allow_once' }, { optionId: 'cancel', kind: 'reject_once' }] })
+    return reply({ stopReason: r.outcome.optionId === 'allow_once' ? 'end_turn' : 'cancelled' })
+  }
   if (text.includes('EDIT')) {
     const r = await ask({ sessionId: sid, toolCall: { toolCallId: 't1', kind: 'edit', title: 'Edit', locations: [{ path: '/r/a.md' }] }, options: [{ optionId: 'yes', kind: 'allow_once' }, { optionId: 'no', kind: 'reject_once' }] })
     update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'picked ' + r.outcome.optionId } })
@@ -128,7 +149,7 @@ describe('ACP 실행기 (가짜 에이전트)', () => {
     fs.rmSync(logFile, { force: true })
     let closed = false
     const run = acpAgentRunner(ACP_AGENTS.codex, () => ({ url: 'http://127.0.0.1:1/api/agent-mcp/k', close: () => { closed = true } }))
-    const ev = await collect(run(input({ write: 'read' })))
+    const ev = await collect(run(input({ write: 'read', chat: 'c-1' })))
     expect(ev[0]).toEqual({ type: 'session', id: 's-new' })
     expect(ev.filter((e) => e.type === 'delta').map((e) => e.type === 'delta' && e.text).join('')).toBe('hello world')
     expect(ev).toContainEqual({ type: 'think', text: 'thinking' })
@@ -144,6 +165,29 @@ describe('ACP 실행기 (가짜 에이전트)', () => {
     expect(log.find((m) => m.method === 'session/set_mode')!.params).toEqual({ sessionId: 's-new', modeId: 'read-only' })
     expect(JSON.stringify(log.find((m) => m.method === 'session/prompt')!.params.prompt)).toContain('BRIEF')
     expect(closed).toBe(true)
+  })
+
+  it('앱 MCP는 종류 표시가 있는 대화에만 붙고, 중앙 표시를 넘긴다: 토론방의 자리 · 검토자는 받지 않는다 (12/5)', async () => {
+    const asked: Record<string, unknown>[] = []
+    const run = acpAgentRunner(ACP_AGENTS.gemini, ({ gate: _g, ...o }) => { asked.push(o); return undefined })
+    const saved = process.env.RW_GEMINI_BIN
+    process.env.RW_GEMINI_BIN = process.env.RW_CODEX_ACP_BIN
+    try {
+      await collect(run(input({})))
+      expect(asked).toEqual([])
+      await collect(run(input({ central: true })))
+      await collect(run(input({ appChat: 'a', chat: 'a' })))
+      expect(asked).toEqual([{ central: true }, { appChat: 'a', chat: 'a' }])
+    } finally { if (saved === undefined) delete process.env.RW_GEMINI_BIN; else process.env.RW_GEMINI_BIN = saved }
+  })
+
+  it('앱 도구의 허락 요청은 이름 없이 호출 id만 와도 카드를 열지 않는다 (앱 입구가 판단한다)', async () => {
+    const gated: string[] = []
+    const run = acpAgentRunner(ACP_AGENTS.codex, () => undefined)
+    const ev = await collect(run(input({ prompt: 'APPTOOL', chat: 'c-1', canUseTool: async (tool) => { gated.push(tool); return { allow: false, message: 'no' } } })))
+    expect(gated).toEqual([])
+    expect(ev).toContainEqual({ type: 'tool', tool: 'mcp__workbench__add_record', input: {}, id: 'm1' })
+    expect(ev.at(-1)).toMatchObject({ type: 'result', ok: true })
   })
 
   it('설치 파일로 깐 앱: 앱에 든 Codex 연결부를 앱의 node로 띄우고, 앱이 받은 codex를 CODEX_PATH로 (앱 고치기 모드는 옛 이름 auto로)', async () => {

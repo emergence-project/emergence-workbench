@@ -49,7 +49,6 @@ describe('앱 MCP의 쓰기 도구', () => {
   }
   it('앱 안 대화에서 연 입구는 쓰기에 그 대화 id를 붙이고, 앱 밖 입구는 붙이지 않는다', async () => {
     expect(await sentBy({ chat: 'c-7' })).toMatchObject({ agent: 'codex', chat: 'c-7' })
-    expect(await sentBy({ appChat: 'app-3', chat: 'app-3' })).toMatchObject({ chat: 'app-3' })
     expect('chat' in (await sentBy({}))).toBe(false)
   })
 })

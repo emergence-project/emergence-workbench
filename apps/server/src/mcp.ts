@@ -17,6 +17,7 @@ import { serverLine } from './mcpCentralRead.js'
 import { PluginsView } from '@rw/core/contract/plugins'
 import { connOf, installedPlugins, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
 import { SAFETY, instructionsFor } from './mcpInstructions.js'
+import { hideResearchWrites } from './mcpResearchWrites.js'
 import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
 import { changesText } from './mcpChanges.js'
@@ -459,6 +460,8 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
   }, async ({ id, ...a }) => write({ kind: 'concept', id }, a))
 
   registerChatTools(server, { opts: { ...opts, plugins }, post: (url, payload) => post(base, f, url, payload), get: (url) => get(base, f, url), call, ro })
+  // 대화 종류마다 필요한 도구만 (12/5): 판정이 늘 막는 연구 쓰기 도구는 목록에도 없다
+  if (opts.appChat || opts.central) hideResearchWrites(server)
 
   return server
 }

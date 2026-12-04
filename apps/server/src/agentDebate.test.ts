@@ -69,6 +69,11 @@ describe('토론', () => {
     expect(chats.get(central).items.find((x) => x.kind === 'debate')).toMatchObject({ state: 'done', votes: ['yes', 'yes'], changed: 1, line: '답 A — 부등호가 맞다' })
   })
 
+  it('토론방은 대화 만들기로 열지 못한다: 프로젝트 도구를 받는 길이 된다 (12/5)', () => {
+    const { chats } = make(() => '', () => '')
+    expect(() => chats.create({ rid: '_debate', text: '물음' })).toThrow(/\/토론/)
+  })
+
   it('새 근거 없이 판정을 바꾸면 근거 없는 바꿈(bare)', async () => {
     const { chats } = make(
       (p) => (stageOf(p) === 'answer' ? '판정: 틀림 — 반대' : stageOf(p) === 'revise' ? '판정: 맞음 — 다들 맞다니' : '→ 답 B: 없음'),
