@@ -42,12 +42,16 @@ describe('고위험 영역 목록', () => {
   const section = md.slice(md.indexOf('**사용자가 승인하는 고위험 영역'), md.indexOf('**고위험 PR 합치기'))
   const lines = section.split('\n').filter((l) => l.startsWith('  - '))
   const inMd = lines.flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1]!))
+  // 영어 목록도 같은 경로를 같은 차례로 적는다 (12/4 독립 검토: 영어 쪽만 어긋나도 잡히게)
+  const enSection = md.slice(md.indexOf('**High-risk areas you approve'), md.indexOf('**Merging a high-risk PR'))
+  const enPaths = enSection.split('\n').filter((l) => l.startsWith('  - ')).flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1]!))
 
   it('소개의 목록과 코드의 목록이 같다: 줄 수 · 경로가 어느 쪽에도 빠지지 않는다 (앱이 더 막는 줄은 따로)', () => {
     const own = HIGH_RISK_AREAS.filter((a) => !a.extra)
     expect(lines).toHaveLength(own.length)
     expect(inMd.length).toBeGreaterThanOrEqual(10)
     expect([...own.flatMap((a) => a.paths)].sort()).toEqual([...inMd].sort())
+    expect(enPaths).toEqual(inMd)
     // 줄마다 같은 경로 (차례도 소개 그대로)
     own.forEach((a, i) => expect([...lines[i]!.matchAll(/`([^`]+)`/g)].map((m) => m[1]), a.key).toEqual(a.paths))
     // 더 막는 줄의 경로는 소개 목록에 없는 것만: 있으면 그 줄로 옮긴다

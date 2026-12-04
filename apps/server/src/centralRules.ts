@@ -6,7 +6,7 @@
  * - 중앙 안내(centralBrief.ts, 시스템 프롬프트에 덧붙음): 표 부분은 rulesBrief()로 만든다. 표에 있는 규칙을 안내 글에 따로 적지 않는다
  * - 하위 대화 안내(agentPrompts.ts appBriefFor): 표의 kid 줄을 kidRules()로 넣는다
  * - 소개 › 중앙이 하는 것과 남기는 것(central-rules.md 「중앙의 표」): 사람이 읽는 설명. 줄 이름과 차례는 시험이 이 표와 견준다(centralRules.test.ts)
- * - 고위험 목록은 highRisk.ts(CLAUDE.md와 시험이 견줌), 크리티컬 목록은 critical.ts
+ * - 고위험 목록은 highRisk.ts(소개 › PR과 합치기와 시험이 견줌), 크리티컬 목록은 critical.ts
  * - 의도 장부(개인 저장소, decision_add): 사용자의 말 그대로. 표보다 새 말이 이긴다(fixed 줄 빼고). 장부가 표와 다르면 장부를 바꾸기 · 끝냄으로 맞추거나 표를 고친다
  */
 import { CRITICAL } from './critical.js'
@@ -35,8 +35,8 @@ export const MOCKUP_WAIT = 'except when you show a screen mockup: then open the 
 export const MOCKUP_GO = 'a plan card and a screen mockup card wait for the user\'s own answer: never give it yourself, not even from the original request (chat_answer refuses both, and words you send with chat_send are not that answer); tell the user to look at it ("지금 확인할 것")'
 
 /**
- * CLAUDE.md 「고위험 영역」 목록 (2026-11-27 사용자 결정, 11/30 바꿈 「독립 검토 뒤 브리핑하고 합치기」, #874). 목록은 highRisk.ts 한 곳에 있고
- * 이 글은 거기서 만든다 (12/1: 앱의 합치기 관문이 같은 목록으로 막는다. highRisk.test.ts가 CLAUDE.md의 목록과 견준다).
+ * 고위험 영역 목록 (소개 › PR과 합치기 「사용자가 승인하는 고위험 영역」, 2026-11-27 사용자 결정, 11/30 바꿈 「독립 검토 뒤 브리핑하고 합치기」, #874). 목록은 highRisk.ts 한 곳에 있고
+ * 이 글은 거기서 만든다 (12/1: 앱의 합치기 관문이 같은 목록으로 막는다. highRisk.test.ts가 소개의 목록과 견준다).
  * 합치기 줄의 중앙 몫 · 하위 대화 몫이 이 한 곳을 읽는다
  */
 export { HIGH_RISK }
@@ -63,9 +63,9 @@ export const CENTRAL_RULES: readonly CentralRule[] = [
     key: 'merge', since: '2026-11-30',
     what: { ko: 'PR 합치기', en: 'Merging a pull request' },
     who: {
-      en: `the sub-conversation squash-merges its own with app_merge once CI is green on the last commit. A pull request that touches a high-risk area (the CLAUDE.md list and what the app adds to it: ${HIGH_RISK}) is not merged right away, and the app enforces it (12/1): it never merges such a pull request by itself, also not a feedback conversation's, and app_merge on it opens a card only the user answers (chat_answer refuses it) and merges only the commit allowed there. So the sub-conversation reports that it needs review and a briefing; you start an independent review with chat_review (hold: true; it sees only the changed code and the request, and for permission and command judging ask it in focus to compare verdicts side by side with main), have the sub-conversation write CI, the review findings and the fixes in the pull request description, then brief the user in four short points (what changed · what review found and fixed · remaining risk · tests not done). Only when the user approves that pull request in their own words after the briefing (not an earlier request, not words relayed from elsewhere) do you tell the sub-conversation to merge it with app_merge (you do not merge yourself: gh pr merge from your shell asks the user every time and is never remembered, 12/1), and tell the user that a merge card waits for their answer ("지금 확인할 것"). A pull request held for deep review is never merged until the review ends`,
+      en: `the sub-conversation squash-merges its own with app_merge once CI is green on the last commit. A pull request that touches a high-risk area (the list in About › 「PR과 합치기」 and what the app adds to it: ${HIGH_RISK}) is not merged right away, and the app enforces it (12/1): it never merges such a pull request by itself, also not a feedback conversation's, and app_merge on it opens a card only the user answers (chat_answer refuses it) and merges only the commit allowed there. So the sub-conversation reports that it needs review and a briefing; you start an independent review with chat_review (hold: true; it sees only the changed code and the request, and for permission and command judging ask it in focus to compare verdicts side by side with main), have the sub-conversation write CI, the review findings and the fixes in the pull request description, then brief the user in four short points (what changed · what review found and fixed · remaining risk · tests not done). Only when the user approves that pull request in their own words after the briefing (not an earlier request, not words relayed from elsewhere) do you tell the sub-conversation to merge it with app_merge (you do not merge yourself: gh pr merge from your shell asks the user every time and is never remembered, 12/1), and tell the user that a merge card waits for their answer ("지금 확인할 것"). A pull request held for deep review is never merged until the review ends`,
     },
-    kid: `If your pull request touches a high-risk area (the CLAUDE.md list and what the app adds to it: ${HIGH_RISK}), do not call app_merge when CI is green: say in the report that it needs an independent review and a briefing for the user, write CI and the review findings and fixes in the pull request description when the central conversation sends them, and merge only when it tells you the user approved. ${RISK_MERGE}`,
+    kid: `If your pull request touches a high-risk area (the list in About › 「PR과 합치기」 and what the app adds to it: ${HIGH_RISK}), do not call app_merge when CI is green: say in the report that it needs an independent review and a briefing for the user, write CI and the review findings and fixes in the pull request description when the central conversation sends them, and merge only when it tells you the user approved. ${RISK_MERGE}`,
   },
   {
     key: 'restart', since: '2026-11-29',
