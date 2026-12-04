@@ -17,7 +17,7 @@ guide: [outside, inside, use]
   - 일하는 중에는 셋만 묻습니다: 목표나 끝난 조건이 바뀔 때, git으로 되돌릴 수 없는 일, 규칙이 사용자 승인을 요구하는 일(고위험 영역 합치기).
   - git으로 되돌릴 수 없는 일은 저장된 데이터의 형식 이전, git 기록 지우기(올리지 않은 작업이나 합치지 않은 브랜치 지우기, 강제 올리기), git에 없는 사용자 글 지우기 · 덮어쓰기, 바깥으로 보내기(비공개 내용 공개 포함)입니다.
   - 이 셋을 만나면 그 일은 멈추고 묻습니다. 답을 기다리는 동안 그 일에 매이지 않은 나머지는 계속합니다.
-  - 그 밖의 정할 것은 에이전트가 정합니다. 먼저 사용자 원칙과 소개의 「결정」에서 근거를 찾고, 근거가 없으면 알맞은 기본값을 고릅니다. 정한 것은 근거와 함께 적어 두고, 일을 끝낸 뒤 한 번에 확인받습니다. 근거가 없던 것을 먼저 보입니다. 사용자가 고친 것은 그 자리의 「결정」에 더해, 다음에는 묻지 않습니다.
+  - 그 밖의 정할 것은 에이전트가 정합니다. 먼저 사용자 원칙과 소개의 「결정」에서 근거를 찾고, 근거가 없으면 알맞은 기본값을 고릅니다. 정한 것은 근거와 함께 그 저장소의 상황 파일(앱 저장소는 `STATUS.md`의 「끝에 볼 것」)에 적어 두고, 일을 끝낸 뒤 한 번에 확인받습니다. 근거가 없던 것을 먼저 보입니다. 사용자가 고친 것은 그 자리의 「결정」에 더해, 다음에는 묻지 않습니다.
   - 목표 안의 다음 단계는 바로 합니다. 목표 밖의 새 일은 하지 않고 끝에 제안합니다. 막힌 것과 개발에 관계없는 물음도 끝에 한 번에 묻습니다.
 - **물리 · 수학 검토는 사람이 한다.** 자동 검사나 수치 일치는 사용자의 검토를 대신하지 않습니다.
 
@@ -34,7 +34,7 @@ guide: [outside, inside, use]
   - While working, the agent asks about three things only: a change to the goal or the done conditions, anything git cannot undo, and anything a rule says needs your approval (merging a high-risk area).
   - What git cannot undo: migrating the format of stored data, deleting git history (deleting unpushed work or an unmerged branch, force-pushing), deleting or overwriting your writing that is not in git, and sending anything outside (including making private content public).
   - When it meets one of the three, it stops that piece and asks. While it waits, it goes on with the rest that does not depend on it.
-  - The agent decides everything else. It first looks for grounds in your principles and in the About 「Decisions」; without grounds, it picks a sensible default. It notes each decision with its grounds and has you confirm them all at once when the work is done, those without grounds first. What you correct is added to the 「Decisions」 where it belongs, so the agent does not ask again.
+  - The agent decides everything else. It first looks for grounds in your principles and in the About 「Decisions」; without grounds, it picks a sensible default. It notes each decision with its grounds in the repository's status file (in the app repository, 「끝에 볼 것」 in `STATUS.md`) and has you confirm them all at once when the work is done, those without grounds first. What you correct is added to the 「Decisions」 where it belongs, so the agent does not ask again.
   - The next step within the goal it just does. New work outside the goal it does not do but proposes at the end. Blockers and questions unrelated to development are also asked once, at the end.
 - **A person does the physics and math review.** Automatic checks and matching numbers do not replace your review.
 
