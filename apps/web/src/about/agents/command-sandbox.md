@@ -30,6 +30,7 @@ code:
 - 격리 안의 거절은 절대 금지 넷과 반드시 실패하는 줄(이 컴퓨터로 가는 `curl` · 중앙의 `gh` · `git fetch`)에 두고 늘리지 않습니다. 계획 승인 전의 읽기 아닌 명령은 격리 밖과 같은 판정입니다.
 - 벽은 격리가 세웁니다. 격리가 막는 것을 판정 · 안내에 다시 늘어놓지 않고, 돌리기 전의 거절은 반드시 실패하는 몇 가지에만 둡니다(헛된 시도를 줄이는 알림).
 - 막을 때는 까닭과 대신 쓸 것을 에이전트에게 함께 돌려줍니다. 대신 쓸 도구는 실제로 있는 이름만 적습니다.
+- 권한은 단순하게 둡니다(12/2): 절대 안 되는 것만 막고 나머지는 넓게 둡니다. 벽이 필요하면 명령 글자 판정을 키우지 않고 OS 격리(`agentSandbox.ts`)로 세웁니다. 오탐을 줄이려고 판정에 예외를 덧붙이지 않습니다(예외마다 새 우회가 생겼습니다, #947).
 ### 결정
 - 2026-11-27 사용자 결정 「격리로」: 판정이 놓친 명령도 폴더 밖을 쓰거나 비밀을 읽지 못하게 OS가 가둔다.
 - 2026-12-01 이 컴퓨터로 가는 연결을 묻지 않고 닫음: 시험에서 「내부 네트워크 · 127.0.0.1」을 한 번 허락하면 그 대화 내내 모든 포트가 물음 없이 열렸다.
@@ -59,6 +60,7 @@ code:
 - Keep the refusals inside the isolation to the four never-allowed forms and the lines that always fail (`curl` to this computer, Central's `gh` and `git fetch`); do not add more. Before plan approval, commands other than reads get the same verdict as outside the isolation.
 - The isolation is the wall. Do not list again in verdicts and instructions what it already blocks; refuse before running only the few things that always fail (a notice that saves wasted attempts).
 - When blocking, give the agent the reason and what to use instead. Name only tools that exist.
+- Keep permissions simple (12/2): block only what must never happen and leave the rest wide. When a wall is needed, build it with OS isolation (`agentSandbox.ts`) instead of growing the text-based command checks. Do not add exceptions to the checks to cut false alarms (each exception opened a new way around, #947).
 ### Decisions
 - 2026-11-27 User decision "isolate": the OS confines commands so that even one the verdict missed cannot write outside the folder or read secrets.
 - 2026-12-01 Closed connections to this computer without asking: in a test, one Allow for "Local network · 127.0.0.1" opened every port for the rest of the conversation with no further question.
