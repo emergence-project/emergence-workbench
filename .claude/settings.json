@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "ask": [
+      "Edit(/apps/web/src/about/principles/**)",
+      "Edit(/goals/**)",
+      "Edit(/AGENTS.md)",
+      "Edit(/CLAUDE.md)",
+      "Edit(/.github/**)",
+      "Edit(/scripts/ci/**)",
+      "Edit(/scripts/agent-guide.mjs)",
+      "Edit(/.claude/settings.json)",
+      "Edit(~/.config/research-workspace/**)",
+      "Edit(~/.local/share/research-workspace/app/**)"
+    ]
+  }
+}

@@ -66,6 +66,7 @@ mcp: [rules]
 - 2026-12-04 스킬 본문은 소개 절에서 만든다. 까닭: 손으로 쓴 사본이 생기지 않는다. 출처: 사용자 승인(12/4 PR B 설계도).
 - 2026-12-04 `AGENTS.md`를 지키는 것은 그 정본 절(머리말 `guide:`에 앱 밖 개발이 적힌 절)을 지키는 것이다. 까닭: `AGENTS.md`는 만든 파일이라 정본을 고쳐야 바뀐다. 다시 볼 때: C에서 보호 검사를 만들 때. 출처: 사용자 승인(12/4 PR B 설계도).
 - 2026-12-04 보고 양식은 사용자 원칙 파일(`rules/report.md`)을 정본으로 두고, 사용자 스킬 `report`로 쓴다. 까닭: 보고 양식은 이 저장소 밖의 일에도 쓰고, 사용자 원칙은 모든 에이전트에게 간다. 출처: 사용자 승인(12/4 할 일 25 설계도).
+- 2026-12-04 보호 영역의 목록은 개발 원칙 「허락 없이 고치지 않는 것」 하나다. `pnpm agent:guide`가 그 목록으로 Claude Code 묻기 규칙(`.claude/settings.json`의 `permissions.ask`)을 만들고, CI `protected`가 보호 경로를 고친 PR에 `허락:` 줄을 요구한다. 까닭: 보호 영역과 그 목록은 같은 개념이라 정본을 하나로 두고, 글보다 도구가 기계적으로 묻게 한다. Codex에는 경로마다 묻는 기능이 없어(12/4 공식 문서) CI 검사만 걸린다. 다시 볼 때: D에서 앱 안 에이전트와 설정 화면이 같은 목록을 쓸 때. 출처: 사용자 승인(12/4 C 설계도).
 
 <!-- en -->
 - There are three agents: the agent that develops the app from outside it (Claude Code, Codex), the agent that develops the app inside it (App fixes and feedback conversations), and the agent that uses the app inside it (Central and project conversations).
@@ -120,3 +121,4 @@ mcp: [rules]
 - 2026-12-04 Skill bodies are built from About sections. Why: no hand-written copies appear. Source: your approval (12/4, PR B blueprint).
 - 2026-12-04 Protecting `AGENTS.md` means protecting its source sections (those whose front matter `guide:` lists developing outside). Why: `AGENTS.md` is generated, so it changes only when a source changes. Revisit: when C builds the protection check. Source: your approval (12/4, PR B blueprint).
 - 2026-12-04 The report format lives in a principle file (`rules/report.md`) as its source and is written as the user skill `report`. Why: the report format is used for work outside this repository too, and your principles go to every agent. Source: your approval (12/4, to-do 25 blueprint).
+- 2026-12-04 The list of protected areas is one list, "Never changed without permission" in the development principles. `pnpm agent:guide` builds Claude Code ask rules (`permissions.ask` in `.claude/settings.json`) from it, and CI `protected` requires a `허락:` line on a PR that changes a protected path. Why: the protected areas and that list are the same idea, so there is one source, and a tool asks mechanically instead of relying on text. Codex has no per-path ask feature (official docs, 12/4), so only the CI check applies to it. Revisit: when D makes in-app agents and the settings screen use the same list. Source: your approval (12/4, C blueprint).

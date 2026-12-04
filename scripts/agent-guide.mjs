@@ -1,5 +1,6 @@
 // pnpm agent:guide [--check | --print <outside|inside|use> | --user] [--root <앱 저장소>] — 앱 소개(정본)에서 에이전트가 늘 읽는 지침 파일을 만든다.
 // 기본: 머리말 guide:에 outside를 적은 절로 저장소 맨 위 AGENTS.md를, skill:을 적은 절마다 .claude/skills/<이름>/SKILL.md(Claude Code)와 .agents/skills/<이름>/SKILL.md(Codex)를 쓴다.
+//   보호 목록(소개 › 개발 원칙, scripts/ci/protected.mjs)으로 .claude/settings.json의 permissions.ask(Claude Code 묻기 규칙)를 쓴다. 그 파일의 다른 키는 그대로 둔다.
 // --check: 아무것도 쓰지 않고, 만들 글과 다른 파일을 적고 1로 끝난다 (CI용).
 // --print: 그 갈래(outside 앱 밖 개발 · inside 앱 안 개발 · use 앱 사용)의 글을 보인다.
 // --user: 사용자 원칙(설정 폴더 personal/rules/all.md · app-dev.md)을 ~/.claude/CLAUDE.md · ~/.codex/AGENTS.md의 관리 구역에 쓴다. 구역 밖은 건드리지 않는다.
@@ -9,6 +10,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { askRules, LIST_FILE, protectedPaths } from './ci/protected.mjs'
 import { tsxApi } from './ci/tsx-api.mjs'
 
 const args = process.argv.slice(2)
@@ -91,10 +93,15 @@ const skills = sections.filter((e) => e.md.skill)
 const dup = skills.find((e, i) => skills.findIndex((x) => x.md.skill === e.md.skill) !== i)
 if (dup) { console.error(`같은 스킬 이름을 두 절이 씁니다: ${dup.md.skill}`); process.exit(1) }
 const SKILL_DIRS = ['.claude/skills', '.agents/skills']
+// Claude Code 묻기 규칙: permissions.ask만 이 목록이 정하고, 손으로 더한 다른 설정은 남긴다
+const settingsFile = path.join(root, '.claude/settings.json')
+const settings = fs.existsSync(settingsFile) ? JSON.parse(fs.readFileSync(settingsFile, 'utf8')) : {}
+settings.permissions = { ...settings.permissions, ask: askRules(protectedPaths(fs.readFileSync(path.join(root, LIST_FILE), 'utf8'))) }
 const outputs = [
   { file: 'AGENTS.md', text: guide.assembleGuide({ sections, branch: 'outside' }) },
   // Claude Code는 .claude/skills/, Codex는 .agents/skills/를 읽는다 (12/4 시험: Codex는 .claude/skills/의 스킬을 보지 못했다)
   ...SKILL_DIRS.flatMap((dir) => skills.map((e) => ({ file: `${dir}/${e.md.skill}/SKILL.md`, text: guide.skillFile(e) }))),
+  { file: '.claude/settings.json', text: `${JSON.stringify(settings, null, 2)}\n` },
 ]
 // 정본 절이 없어진 생성 스킬: 저절로 지우지 않고 알린다
 const stale = SKILL_DIRS.flatMap((dir) => fs.existsSync(path.join(root, dir)) ? fs.readdirSync(path.join(root, dir)).map((d) => `${dir}/${d}/SKILL.md`) : [])

@@ -2,21 +2,15 @@
 # 에이전트는 이 검사가 초록이면 PR을 합친다 (소개 › 관리 방침 「반영 흐름」. 고위험 영역을 고친 PR은 독립 검토와 브리핑 뒤 사용자 승인으로 합친다).
 # Actions 분량을 아끼려고:
 # - main 푸시에서는 돌리지 않는다. PR 검사는 CI가 돈 때의 main과 합친 결과에서 돌므로, 그 뒤 다른 PR이 먼저 합쳐졌으면 합친 뒤의 main과 다를 수 있다. 필요하면 Actions 화면에서 손으로 돌린다.
-# - 문서만 바뀐 PR은 건너뛴다: docs/와 어디에 있든 .md. 다만 fixtures/·templates/의 .md는 예제·서식 내용이라(테스트와 화면 그림이 읽는다) 돌린다.
-#   paths-ignore는 되살리는(!) 규칙이 없어 paths로 쓴다. 뒤 줄이 앞 줄을 이긴다.
+# - 문서만 바뀐 PR은 check · shots를 건너뛴다: docs/와 어디에 있든 .md. 다만 fixtures/·templates/의 .md는 예제·서식 내용이라(테스트와 화면 그림이 읽는다),
+#   소개 절은 앱 화면 글이라, AGENTS.md · CLAUDE.md · 생성된 스킬은 지침 사본 검사가 봐야 해서 돌린다.
+#   워크플로를 경로로 건너뛰지 않고 작업(job) 단위로 건너뛴다: check · shots는 main의 필수 검사라, 워크플로가 안 뜨면 결과가 영영 오지 않아
+#   자동 합치기가 멈춘다. 작업 단위로 건너뛴 작업은 GitHub이 통과로 센다 (GitHub 문서 「Handling skipped but required checks」, 12/4 할 일 23).
 # - 바깥 액션은 커밋 SHA로 고정하고 옆에 버전을 적는다 (태그는 옮겨질 수 있다). 올릴 때는 git ls-remote로 새 태그의 SHA를 찾는다.
 name: CI
 
 on:
   pull_request:
-    paths:
-      - '**'
-      - '!**/*.md'
-      - '!docs/**'
-      - 'fixtures/**'
-      - 'templates/**'
-      # 소개 절은 .md지만 앱 화면 글이라 검사가 돈다 (11/27 "소개를 에이전트가 읽는 정본으로")
-      - 'apps/web/src/about/**'
   workflow_dispatch:
 
 concurrency:
@@ -25,9 +19,34 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
+  # 바뀐 파일로 검사가 돌 PR인지 정한다. 파일 목록을 못 받으면 이 작업이 실패하고, 아래 작업은 그래도 돈다(닫힌 쪽으로 실패)
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      code: ${{ steps.kind.outputs.code }}
+    steps:
+      - id: kind
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then echo code=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          [ -n "$files" ] || { echo "바뀐 파일 목록이 비었습니다"; exit 1; }
+          # 이 API는 파일을 3000개까지만 준다. 넘으면 문서만 바뀐 PR로 보지 않는다
+          n=$(gh api "repos/$REPO/pulls/$PR" --jq .changed_files)
+          [ "$n" -lt 3000 ] || { echo code=true >> "$GITHUB_OUTPUT"; exit 0; }
+          code=$( { printf '%s\n' "$files" | grep -Ev '^docs/|\.md$'; printf '%s\n' "$files" | grep -E '^(fixtures|templates|apps/web/src/about|\.claude/skills|\.agents/skills)/|^(AGENTS|CLAUDE)\.md$'; } || true)
+          if [ -n "$code" ]; then echo code=true; else echo code=false; fi >> "$GITHUB_OUTPUT"
+
   check:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -59,6 +78,8 @@ jobs:
 
   # 화면 그림은 검사(type-check · test)와 나란히 따로 돈다 (11/20 "검사 시간이 병목": 한 줄로 돌면 약 1분 남짓 더 기다렸다)
   shots:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
