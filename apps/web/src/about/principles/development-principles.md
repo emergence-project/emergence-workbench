@@ -25,7 +25,7 @@ guide: [outside, inside]
   - 대화 · 문서 · PR 제목은 한국어로, 커밋 본문과 코드는 영어로 씁니다.
   - 고칠 파일의 소개 절을 `pnpm agent:about <파일>`로 먼저 읽습니다. 구현을 바꾸면 같은 PR에서 그 절을 고치고, 소개와 다른 구현을 찾으면 어느 쪽이 맞는지 묻습니다. 소개가 정본이고 `docs/`는 자세한 설명입니다. 소개만 보고 구현이 있다고 말하지 않습니다.
   - 올리기 전에 `pnpm type-check` · `pnpm test`를 돌리고, 화면을 바꿨으면 `pnpm shots`도 돌립니다. 올리고 합치는 차례는 [PR과 합치기](#/about/building/pull-requests)에 있습니다.
-  - 에이전트가 만든 셸 명령을 실제로 돌릴 때는 `pnpm agent:contained`로만 돌립니다([생성한 명령 돌리기](#/about/building/generated-commands)).
+  - 셸 명령을 만들어 내거나 무작위로 조합해 실제로 돌려 보는 검증(퍼저, 명령 판정 검토)은 `pnpm agent:contained`로만 돌립니다([생성한 명령 돌리기](#/about/building/generated-commands)). 일하며 치는 보통 명령(`git` · `cat` 등)은 그대로 돌립니다.
   - 화면의 「흐름」은 코드 · 파일 · API에서 `problem`입니다.
 <!-- en -->
 - This app (Emergence Workbench) is a workbench where researchers and AI agents do research together in the same repositories, keeping only knowledge and grounds that a person has verified, and building them into new findings. This section is what an agent keeps when it changes the app.
@@ -45,5 +45,5 @@ guide: [outside, inside]
   - Conversations, documents and PR titles are in Korean; commit bodies and code are in English.
   - The agent first reads the About section of the file it changes with `pnpm agent:about <file>`. When it changes the implementation, it updates that section in the same PR; when it finds an implementation that differs from About, it asks which one is right. The About is the source of truth; `docs/` holds the details. It never says something is implemented from About alone.
   - Before pushing, it runs `pnpm type-check` and `pnpm test`, and `pnpm shots` when a screen changed. The steps to push and merge are in [Pull requests and merging](#/about/building/pull-requests).
-  - Shell commands an agent generated are run for real only through `pnpm agent:contained` ([Running generated commands](#/about/building/generated-commands)).
+  - Checks that really run shell commands generated or combined at random (fuzzers, reviews of command checks) go only through `pnpm agent:contained` ([Running generated commands](#/about/building/generated-commands)). Ordinary commands the agent types while working (`git`, `cat`, and so on) run as usual.
   - "Flow" on screen is `problem` in code, files and APIs.
