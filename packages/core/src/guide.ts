@@ -1,11 +1,12 @@
 /**
  * 지침 조립기: 앱 소개 절(about-md.ts) 가운데 머리말 `guide:`에 갈래를 적은 절을 모아, 그 갈래의 에이전트가 늘 읽을 지침 글을 만든다.
  * 갈래는 셋이다: outside(앱 밖에서 앱을 개발, 저장소의 AGENTS.md) · inside(앱 안에서 앱을 개발) · use(앱 안에서 앱을 씀).
- * `skill:`을 적은 절은 같은 이름 스킬(SKILL.md)의 정본이다. 사용자 원칙은 사용자 파일의 관리 구역(userBlock · replaceBlock)에 쓴다.
+ * `skill:`을 적은 절은 같은 이름 스킬(SKILL.md)의 정본이다. 사용자 원칙은 사용자 파일의 관리 구역(userBlock · replaceBlock)에, `skill:`을 적은 사용자 원칙 파일은 사용자 스킬(userSkillFile)로 쓴다.
  * 파일을 읽고 쓰는 것은 부르는 쪽(scripts/agent-guide.mjs)이 한다. 여기서는 계산만.
  */
 import type { AboutEntry } from './about-guide.js'
 import type { AboutLine, GuideBranch } from './about-md.js'
+import { frontMatter } from './front-matter.js'
 
 export const GUIDE_NOTICE = '<!-- 생성된 파일: pnpm agent:guide가 앱 소개(apps/web/src/about/)에서 만든다. 이 파일을 고치지 말고 정본 절을 고친다. -->'
 
@@ -58,7 +59,23 @@ export function skillFile(e: AboutEntry): string {
   return ['---', `name: ${e.md.skill}`, `description: ${JSON.stringify(e.md.summary.ko)}`, '---', GUIDE_NOTICE, '', `# ${e.md.title.ko}`, '', guideBody(e, 2), ''].join('\n')
 }
 
-export const GUIDE_BLOCK_BEGIN = '<!-- emergence-workbench:guide begin -->'
+export const USER_SKILL_NOTICE = '<!-- 생성된 파일: pnpm agent:guide --user가 사용자 원칙(설정 폴더 personal/rules/)에서 만든다. 이 파일을 고치지 말고 정본 파일을 고친다. -->'
+
+/**
+ * 사용자 원칙 파일 하나 → 사용자 스킬 (~/.claude/skills · ~/.codex/skills).
+ * 머리말에 skill(이름)과 summary(한 줄 설명)가 있는 파일만 스킬이 되고, 아니면 null이다.
+ */
+export function userSkillFile(text: string): { name: string; text: string } | null {
+  const fm = frontMatter(text)
+  const name = fm?.yaml.match(/^skill:[ \t]*(\S+)[ \t]*$/m)?.[1]
+  if (!fm || !name) return null
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) throw new Error(`스킬 이름은 영어 소문자 · 숫자 · -만 씁니다: ${name}`)
+  const summary = fm.yaml.match(/^summary:[ \t]*(.+)$/m)?.[1]?.trim()
+  if (!summary) throw new Error(`스킬 ${name}에 summary가 없습니다`)
+  return { name, text: ['---', `name: ${name}`, `description: ${JSON.stringify(summary)}`, '---', USER_SKILL_NOTICE, '', fm.body.trim(), ''].join('\n') }
+}
+
+export const GUIDE_BLOCK_BEGIN ='<!-- emergence-workbench:guide begin -->'
 export const GUIDE_BLOCK_END = '<!-- emergence-workbench:guide end -->'
 
 /** 사용자 파일(~/.claude/CLAUDE.md 등)에 앱이 관리하는 구역 */

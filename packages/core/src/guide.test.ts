@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aboutEntries } from './about-guide.js'
-import { GUIDE_BLOCK_BEGIN, GUIDE_BLOCK_END, GUIDE_NOTICE, aboutOrder, assembleGuide, inAboutOrder, replaceBlock, skillFile, userBlock } from './guide.js'
+import { GUIDE_BLOCK_BEGIN, GUIDE_BLOCK_END, GUIDE_NOTICE, aboutOrder, assembleGuide, inAboutOrder, replaceBlock, skillFile, USER_SKILL_NOTICE, userBlock, userSkillFile } from './guide.js'
 
 const sec = (front: string, ko: string) => `---\n${front}\n---\n<!-- ko -->\n${ko}\n<!-- en -->\n- English only\n### Decisions\n- 2026-01-01 english decision\n`
 
@@ -102,6 +102,24 @@ describe('사용자 파일의 관리 구역 (userBlock · replaceBlock)', () => 
     const next = replaceBlock(old, block)
     expect(next).toBe(`${before}${block}${after}`)
     expect(replaceBlock(next, block)).toBe(next)
+  })
+})
+
+describe('사용자 스킬 (userSkillFile)', () => {
+  it('머리말의 skill · summary로 이름 · 설명을, 머리말 뒤 본문으로 스킬 본문을 만든다', () => {
+    const src = '---\ntitle: 보고 양식\nskill: report\nsummary: 보고를 쓸 때 쓴다: 양식 # 말투\n---\n\n# 보고 양식\n\n본문\n'
+    expect(userSkillFile(src)).toEqual({
+      name: 'report',
+      text: `---\nname: report\ndescription: "보고를 쓸 때 쓴다: 양식 # 말투"\n---\n${USER_SKILL_NOTICE}\n\n# 보고 양식\n\n본문\n`,
+    })
+  })
+  it('skill이 없는 원칙 파일은 스킬이 아니다', () => {
+    expect(userSkillFile('---\ntitle: 모든 에이전트 원칙\n---\n# 원칙\n')).toBeNull()
+    expect(userSkillFile('# 머리말 없음\n')).toBeNull()
+  })
+  it('이름이 폴더 이름으로 안전하지 않거나 summary가 없으면 멈춘다', () => {
+    expect(() => userSkillFile('---\nskill: ../x\nsummary: s\n---\nb')).toThrow()
+    expect(() => userSkillFile('---\nskill: report\n---\nb')).toThrow()
   })
 })
 
