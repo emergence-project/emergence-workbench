@@ -23,6 +23,10 @@ describe('보호 목록 (12/4 D3)', () => {
     expect(isProtected('docs/AGENTS.md', paths)).toBe(false)
     expect(isProtected('goalsx/a.md', paths)).toBe(false)
     expect(isProtected('.config/x/a', paths)).toBe(false)
+    // 맥의 파일 시스템이 같은 파일로 여는 호환 글자 (긴 s · 전각 · 켈빈 기호, 12/4 D3 독립 검토)
+    expect(isProtected('goal\u017f/a.md', paths)).toBe(true)
+    expect(isProtected('\uff21\uff27\uff25\uff2e\uff34\uff33.md', paths)).toBe(true)
+    expect(isProtected('apps/web/src/a.ts', ['scripts/ci/'])).toBe(false)
   })
 
   it('항목이 없거나, 경로 꼴이 틀리거나, 목록이 비면 던진다 (빠진 경로는 보호되지 않는다)', () => {

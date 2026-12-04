@@ -29,10 +29,26 @@ export function readProtectedList(root = appFile('')): string[] | null {
  * 보호 경로 고치기 (12/4 D3, 소개 › 개발 원칙 「허락 없이 고치지 않는 것」): 어느 맡기는 정도든 사용자만 답하는 카드로 한 번씩 묻는다(「늘」 없음, critical.ts PROTECTED_WHY).
  * 고치기 도구만 본다: 명령으로 고친 것은 CI protected가 PR의 `허락:` 줄로 잡는다 (Claude Code 묻기 규칙과 같은 범위)
  */
+/**
+ * 링크를 따라간 실제 자리의 저장소 기준 경로 (12/4 D3 독립 검토: 작업 폴더 안의 링크 gh → .github). 아직 없는 파일은 있는 가장 가까운 부모를 따라간다.
+ * 저장소 밖으로 나가거나 읽지 못하면 받은 경로 그대로
+ */
+function realRel(repo: string, rel: string): string {
+  try {
+    const root = fs.realpathSync(repo)
+    let at = path.join(repo, rel)
+    const rest: string[] = []
+    while (!fs.existsSync(at) && at !== repo) { rest.unshift(path.basename(at)); at = path.dirname(at) }
+    const real = path.join(fs.realpathSync(at), ...rest)
+    const r = path.relative(root, real)
+    return r && !r.startsWith('..') && !path.isAbsolute(r) ? r.split(path.sep).join('/') : rel
+  } catch { return rel }
+}
+
 export function protectedAsk(ctx: PolicyCtx, rel: string): Verdict | undefined {
   if (!ctx.protectedPaths) return undefined
   const paths = ctx.protectedPaths()
-  if (paths && !isProtected(rel, paths)) return undefined
+  if (paths && !isProtected(rel, paths) && !isProtected(realRel(ctx.repo, rel), paths)) return undefined
   const why = paths ? t('보호 경로', 'protected path') : t('보호 목록을 읽지 못함', 'protected list unreadable')
   return { kind: 'ask', summary: t(`보호 경로 고치기 (${why}): ${rel}`, `Change a protected path (${why}): ${rel}`), key: `protected:${rel}`, label: t(`보호 경로 · ${rel}`, `Protected path · ${rel}`), claim: rel, does: 'edit', once: true, critical: 'delete' }
 }

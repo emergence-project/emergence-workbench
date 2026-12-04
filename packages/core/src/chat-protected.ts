@@ -31,13 +31,14 @@ export function protectedPaths(md: string): string[] {
 
 /**
  * 저장소 안의 파일(저장소 기준 경로, / 로 나눔)이 보호 경로인가. ~ 로 시작하는 경로(이 맥의 폴더)는 저장소 밖이라 보지 않는다.
- * 대소문자는 가리지 않는다 (대소문자를 가리지 않는 파일 시스템에서 같은 파일이다: 더 막는 쪽, highRisk.ts와 같다)
+ * 대소문자와 호환 글자를 가리지 않는다: 맥의 파일 시스템은 「goalſ」(긴 s)도 goals로 연다 (12/4 D3 독립 검토). 더 막는 쪽으로 접는다
  */
+const fold = (s: string) => s.normalize('NFKC').toUpperCase().toLowerCase()
 export function isProtected(file: string, paths: readonly string[]): boolean {
-  const f = file.toLowerCase()
+  const f = fold(file)
   return paths.some((p) => {
     if (p.startsWith('~')) return false
-    const q = p.toLowerCase()
+    const q = fold(p)
     return q.endsWith('/') ? f.startsWith(q) : f === q
   })
 }
