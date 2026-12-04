@@ -16,6 +16,9 @@
  * prs: [103, 137]                  # 옛 PR 번호 (새 번호는 about/prs/<번호>.json 조각)
  * was: [principles/status-and-turns]  # 이 절로 합치거나 이름을 바꾼 옛 절 키: 옛 PR 조각 · 절 찾기가 이 절로 풀린다
  * ui · port · ask                  # 피드백 부위 이름 · 이식 안내서 · 확인 전 물음
+ * guide: [outside, inside, use]    # 이 절의 본문을 늘 받는 에이전트 갈래 (guide.ts가 지침 글로 조립): outside 앱 밖 개발 ·
+ *                                  #   inside 앱 안 개발 · use 앱 사용
+ * skill: rw-pr                     # 이 절이 같은 이름 에이전트 스킬의 정본 (kebab-case, summary가 스킬 설명)
  * ---
  * <!-- ko -->
  * - 지금 동작 한 항목 (**굵게**, `코드`, [링크](#/about/agents))
@@ -49,9 +52,19 @@ export type AboutKind = 'feature' | 'norm' | 'reference'
 export const ABOUT_KINDS: readonly AboutKind[] = ['feature', 'norm', 'reference']
 const isKind = (s: string): s is AboutKind => ABOUT_KINDS.some((k) => k === s)
 
+/** 지침 갈래: 앱 밖에서 앱을 개발 · 앱 안에서 앱을 개발 · 앱 안에서 앱을 씀 */
+export type GuideBranch = 'outside' | 'inside' | 'use'
+export const GUIDE_BRANCHES: readonly GuideBranch[] = ['outside', 'inside', 'use']
+export const isGuideBranch = (s: string): s is GuideBranch => GUIDE_BRANCHES.some((b) => b === s)
+const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
 export interface AboutMd {
   id?: string
   kind: AboutKind
+  /** 이 절의 본문을 늘 받는 지침 갈래 (없으면 빈 목록) */
+  guide: GuideBranch[]
+  /** 이 절이 정본인 에이전트 스킬 이름 */
+  skill?: string
   title: { ko: string; en: string }
   summary?: { ko: string; en: string }
   ask?: { ko: string; en: string }
@@ -191,9 +204,19 @@ export function parseAboutMd(text: string): AboutMd {
   const str = (v: Val | undefined) => (v === undefined ? undefined : String(v))
   const kind = str(y.kind) ?? 'feature'
   if (!isKind(kind)) throw new Error(`소개 절 머리말의 kind는 ${ABOUT_KINDS.join(' · ')} 중 하나입니다: ${kind}`)
+  const guide: GuideBranch[] = []
+  for (const g of list(y.guide).map(String)) {
+    if (!isGuideBranch(g)) throw new Error(`소개 절 머리말의 guide는 ${GUIDE_BRANCHES.join(' · ')} 중에서 고릅니다: ${g}`)
+    if (!guide.includes(g)) guide.push(g)
+  }
+  const skill = str(y.skill)
+  if (skill !== undefined && !SKILL_NAME.test(skill)) throw new Error(`소개 절 머리말의 skill은 kebab-case 이름입니다: ${skill}`)
+  if (skill !== undefined && !pair(y.summary)?.ko) throw new Error(`skill을 적은 절에는 summary가 있어야 합니다 (스킬 설명): ${skill}`)
   return {
     ...(str(y.id) && { id: str(y.id) }),
     kind,
+    guide,
+    ...(skill !== undefined && { skill }),
     title,
     ...(pair(y.summary) && { summary: pair(y.summary) }),
     ...(pair(y.ask) && { ask: pair(y.ask) }),
