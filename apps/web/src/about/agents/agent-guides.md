@@ -1,0 +1,91 @@
+---
+id: agent-guides
+title: { ko: 에이전트가 받는 지침, en: The guidance agents receive }
+summary:
+  ko: 지침은 앱 원칙 · 사용자 원칙 · 저장소 규칙 세 층이고, 정본은 모두 앱에 둡니다. 세 에이전트가 각 층을 어떤 길로 받는지와, 아직 만들지 않은 길입니다.
+  en: Guidance has three layers (app principles, your principles, repository rules), and every source of truth lives in the app. How each of the three agents receives each layer, and the paths not built yet.
+code:
+  - apps/server/src/agentRules.ts
+  - apps/server/src/aboutGuide.ts
+  - apps/server/src/agentPrompts.ts
+  - apps/web/src/CommonRulesSettings.tsx
+  - apps/web/src/ProjectInfoPage.tsx
+mcp: [rules]
+---
+<!-- ko -->
+- 에이전트는 셋입니다: 앱 밖에서 앱을 개발하는 에이전트(Claude Code · Codex), 앱 안에서 앱을 개발하는 에이전트(앱 고치기 · 피드백 대화), 앱 안에서 앱을 쓰는 에이전트(중앙 · 프로젝트 대화).
+- **지침은 세 층입니다.**
+  - 앱 원칙: 앱이 모든 에이전트에게 요구하는 것입니다. 소개 › 원칙에 있고, 모든 사용자에게 같습니다.
+  - 사용자 원칙: 쓰는 사람이 에이전트에게 바라는 일하는 방식입니다. 설정 › 공통 규칙에서 쓰고, 개인 저장소에 저장됩니다.
+  - 저장소 규칙: 그 프로젝트의 규칙입니다. 프로젝트마다 저장소 맨 위의 `AGENTS.md`에 둡니다.
+  - 저장소 규칙은 사용자 원칙에 더하거나 더 엄하게만 정합니다. 그 일에 대해 대화에서 사용자가 직접 정한 것이 둘보다 앞섭니다.
+- **정본은 앱에 있습니다.** 앱 밖 에이전트는 앱 밖과 앱 안의 문서를 모두 읽지만, 앱 안 에이전트는 앱 밖의 문서를 읽지 못합니다. 그래서 세 층의 정본을 모두 앱에서 보고 고치고, 다른 곳의 사본(`CLAUDE.md` 등)은 정본에서 기계적으로 만듭니다.
+- **지금 닿는 길.**
+  - 앱 밖 개발: Claude는 `CLAUDE.md`(`@AGENTS.md`)를, Codex는 `AGENTS.md`를 읽습니다. 소개는 `pnpm agent:about`을 부를 때만 받습니다.
+  - 앱 안 개발: 앱 프롬프트가 `CLAUDE.md`를 먼저 읽게 하고, 앱이 규범 절과 다루는 파일의 절을 덧붙입니다([소개 건네기](#/about/rules) 실험).
+  - 앱 안 사용: MCP `rules`가 사용자 원칙(공통 규칙)과 연구 저장소의 `AGENTS.md`를 줍니다. 중앙 대화의 첫 지시에는 소개 절 요약이 들어갑니다.
+  - 보기와 고치기: 앱 원칙은 소개 › 원칙(앱 고치기 대화로 고침), 사용자 원칙은 설정 › 공통 규칙(연필로 고침), 저장소 규칙은 프로젝트 정보 › 규칙(읽기만)입니다.
+- **만들 길 (아직 없음).**
+  - 생성기 하나가 세 층을 묶어 에이전트마다 받을 글을 만듭니다. 서버와, 서버 없이 도는 `pnpm agent:guide`가 같은 계산을 씁니다.
+  - 출구는 셋입니다: 앱 밖 개발 에이전트의 대화 시작 훅, 앱 안 에이전트의 앱 프롬프트, MCP `rules`. 앱 밖 개발 에이전트에게는 도구 훅이 읽거나 고친 파일의 절도 넣습니다.
+  - 앱을 쓰는 에이전트에게는 앱 원칙 가운데 작업 원칙만 줍니다. 받는 에이전트는 절 머리말에 적습니다.
+  - Codex는 `AGENTS.md`만 읽으므로, 생성 명령이 `AGENTS.md` 끝에 「앱 원칙 · 사용자 원칙은 `pnpm agent:guide`로 읽는다」 한 줄을 넣습니다.
+  - 프로젝트 정보 › 규칙에서 `AGENTS.md`를 연필로 고칩니다. 앱이 세 층을 건네면 앱 고치기 프롬프트의 「Read CLAUDE.md first」는 지웁니다.
+  - 설정 › 에이전트의 에이전트 종류 표에서 줄마다 그 에이전트가 실제로 받는 글(생성기의 결과)을 봅니다. 세 층을 고친 결과가 어떻게 합쳐지는지 여기서 확인합니다.
+  - 검사는 세 출구의 글이 같은지와, 만든 파일을 손으로 고치지 않았는지를 봅니다.
+### 지킬 것
+- 층마다 정본은 하나입니다. 다른 곳은 정본을 가리키거나 정본에서 만듭니다.
+- 세 층은 모두 앱에서 보고 고칠 수 있어야 합니다.
+### 결정
+- 2026-12-03 역할은 환경이 정한다. 에이전트가 글을 읽고 자기 갈래를 판단하게 하지 않고, 갈래마다 프롬프트 · 도구 · 허락 · 훅이 역할을 준다.
+- 2026-12-03 작은 세상을 먼저 만든다. 에이전트에게 그 일에 필요한 글과 도구만 준다. 지킬 글은 환경이 넣고, 자료는 에이전트가 필요할 때 가져오며, 지켰는지는 기계가 검사한다. 막는 훅은 마지막 안전망이다.
+- 2026-12-03 늘 읽는 글은 짧게 둔다. 늘 지킬 것은 `AGENTS.md`에, 특정 일을 하는 순서는 스킬에 둔다. 기계가 볼 수 있는 것은 CI와 앱이 검사하고, 그래도 막지 못하는 것에만 훅을 쓴다.
+- 2026-12-03 지침의 모든 줄은 다음을 지킨다: 없으면 에이전트가 틀리는 것만 적는다. 할 일로 적고, 지켰는지 확인할 수 있게 적는다. 한 곳에만 적고, 시험해서 나아지지 않으면 뺀다.
+- 2026-12-04 저장소의 지침 파일은 `AGENTS.md` 하나다. Claude는 `CLAUDE.md`의 `@AGENTS.md`로 그 파일을 읽는다.
+- 2026-12-04 정본은 앱에 두고 다른 곳은 정본에서 기계적으로 동기화한다. 앱 안 에이전트는 앱 밖의 문서를 읽지 못하기 때문이다.
+- 2026-12-04 지침은 세 층이다: 앱 원칙은 소개 › 원칙, 사용자 원칙은 설정 › 공통 규칙(개인 저장소), 저장소 규칙은 각 저장소의 `AGENTS.md`.
+- 2026-12-04 이 앱 저장소의 `AGENTS.md`에 있던 작업 원칙 다섯(두괄식 · 정본 하나 등)은 사용자 원칙이다. 정본은 설정 › 공통 규칙으로 옮기고, 이 저장소의 `AGENTS.md`는 저장소 규칙이 된다(12/3 「`AGENTS.md`에는 일반 원칙」을 바꿈).
+- 2026-12-04 앱의 프로젝트마다 그 저장소의 `AGENTS.md`를 프로젝트 규칙으로 둘 수 있다.
+- 2026-12-04 앱을 쓰는 에이전트에게는 앱 원칙 가운데 작업 원칙만 준다. 받는 에이전트는 절 머리말에 적는다.
+- 2026-12-04 Codex에게는 생성 명령이 `AGENTS.md` 끝에 `pnpm agent:guide`를 가리키는 한 줄을 넣는다.
+- 2026-12-04 앱이 세 층을 건네면 세 층 모두를 앱에서 보고 고칠 수 있어야 하고, 앱 고치기 프롬프트의 「Read CLAUDE.md first」는 지운다.
+- 2026-12-04 설정 › 에이전트에서 에이전트마다 실제로 받는 글을 볼 수 있게 한다.
+
+<!-- en -->
+- There are three agents: the agent that develops the app from outside it (Claude Code, Codex), the agent that develops the app inside it (App fixes and feedback conversations), and the agent that uses the app inside it (Central and project conversations).
+- **Guidance has three layers.**
+  - App principles: what the app asks of every agent. They are in About › Principles and are the same for everyone.
+  - Your principles: how you want agents to work. You write them in Settings › Common rules, and they are saved in your personal repository.
+  - Repository rules: that project's rules, in the `AGENTS.md` at the top of each project's repository.
+  - Repository rules only add to your principles or make them stricter. What you decide directly in a conversation about that work comes before both.
+- **The source of truth is in the app.** Agents outside the app read documents both outside and inside the app, but agents inside the app cannot read documents outside it. So all three layers are viewed and edited in the app, and copies elsewhere (`CLAUDE.md` and so on) are generated from them mechanically.
+- **How they arrive today.**
+  - Developing from outside: Claude reads `CLAUDE.md` (`@AGENTS.md`) and Codex reads `AGENTS.md`. The About arrives only when the agent runs `pnpm agent:about`.
+  - Developing inside: the app prompt tells the agent to read `CLAUDE.md` first, and the app attaches the norm sections and the sections for the files it handles (the [About handoff](#/about/rules) experiment).
+  - Using the app: the MCP `rules` tool returns your principles (common rules) and the research repository's `AGENTS.md`. Central's first instruction includes About section summaries.
+  - Viewing and editing: app principles in About › Principles (edited through an App fixes conversation), your principles in Settings › Common rules (edited with the pencil), repository rules in Project info › Rules (read only).
+- **Paths to build (not there yet).**
+  - One generator combines the three layers into the text each agent receives. The server and `pnpm agent:guide`, which runs without the server, use the same computation.
+  - There are three outlets: a conversation-start hook for the agent developing from outside, the app prompt for agents inside the app, and the MCP `rules` tool. For the agent developing from outside, a tool hook also adds the sections for the files it reads or changes.
+  - The agent using the app gets only the working principles among the app principles. Which agents receive a section is written in its front matter.
+  - Codex reads only `AGENTS.md`, so the generator adds one line at the end of `AGENTS.md`: "Read the app and your principles with `pnpm agent:guide`."
+  - `AGENTS.md` can be edited with the pencil in Project info › Rules. Once the app hands over all three layers, "Read CLAUDE.md first" is removed from the App fixes prompt.
+  - Settings › Agents shows, for each row of the agent kinds table, the text that agent actually receives (the generator's output). This is where you check how edits to the three layers combine.
+  - The checks confirm that the three outlets give the same text and that generated files were not edited by hand.
+### Keep
+- Each layer has one source of truth. Other places point to it or are generated from it.
+- All three layers must be viewable and editable in the app.
+### Decisions
+- 2026-12-03 The environment sets the role. Agents do not read text to judge which kind they are; for each kind, the prompt, tools, permissions and hooks give the role.
+- 2026-12-03 Build a small world first. Give an agent only the text and tools that the work needs. The environment puts in the text to follow, the agent fetches material when it needs it, and machines check that the rules were kept. Blocking hooks are the last safety net.
+- 2026-12-03 Keep always-read text short. What to keep always goes in `AGENTS.md`, and the steps for a particular job go in a skill. What a machine can see is checked by CI and the app, and hooks are used only for what those cannot stop.
+- 2026-12-03 Every line of guidance follows these rules: write only what an agent would get wrong without it. Write it as something to do, in a way that can be checked. Write it in one place only, and remove it if testing shows it does not help.
+- 2026-12-04 A repository has one guidance file, `AGENTS.md`. Claude reads it through `@AGENTS.md` in `CLAUDE.md`.
+- 2026-12-04 The sources of truth live in the app and other places are synced from them mechanically, because agents inside the app cannot read documents outside it.
+- 2026-12-04 Guidance has three layers: app principles in About › Principles, your principles in Settings › Common rules (personal repository), repository rules in each repository's `AGENTS.md`.
+- 2026-12-04 The five working principles in this app repository's `AGENTS.md` (bottom line first, one source of truth, and so on) are your principles. Their source of truth moves to Settings › Common rules, and this repository's `AGENTS.md` becomes repository rules (changes the 12/3 decision "general principles go in `AGENTS.md`").
+- 2026-12-04 Each project in the app can have its repository's `AGENTS.md` as its project rules.
+- 2026-12-04 The agent using the app gets only the working principles among the app principles. Which agents receive a section is written in its front matter.
+- 2026-12-04 For Codex, the generator adds a line at the end of `AGENTS.md` pointing to `pnpm agent:guide`.
+- 2026-12-04 Once the app hands over the three layers, all three must be viewable and editable in the app, and "Read CLAUDE.md first" is removed from the App fixes prompt.
+- 2026-12-04 Settings › Agents shows the text each agent actually receives.
