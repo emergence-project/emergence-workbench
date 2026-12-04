@@ -309,7 +309,7 @@ export class AgentChats extends AgentChatsRun {
       else if (c.mode === 'plan') c.mode = 'ask'
       prompt = `The app restarted while your plan was waiting for approval. ${who} has now approved the plan; carry it out.\n\n${changed}\nCheck these changes first and adjust if they affect the plan.`
     } else {
-      if (meta) c.preAllowed = { match: meta.match }
+      if (meta) c.preAllowed = { match: meta.match, key: meta.key }
       prompt = `The app restarted while you were waiting for permission for ${what}. ${who} has now allowed it.\n\n${changed}\nFirst check that the call is still right given these changes. If it is, make exactly the same call again (same tool, same input); it will run once without asking. If something else is right now, do that instead; a different call asks the user again.`
     }
     const text = answer === 'deny' ? t('앱이 다시 켜지기 전에 물은 것을 거절했습니다', 'Declined what it asked before the app restarted') : t('앱이 다시 켜지기 전에 물은 것에 답했습니다. 이어 갑니다', 'Answered what it asked before the app restarted. Continuing')
