@@ -32,7 +32,7 @@ code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/sr
   - 테스트의 예제 연구와 임시 폴더는 `testkit.ts`의 `useSampleApp()`으로 준비합니다. 임시 폴더는 `os.tmpdir()` 아래에만 만듭니다.
   - CI(`.github/workflows/ci.yml`)는 PR마다 형식 검사 · 테스트 · 빌드 · 화면 그림 · 브라우저 검사를 돌립니다. main 푸시와 문서만 바뀐 PR에서는 돌지 않습니다. Actions 분량이 바닥나면 클라우드 세션에서 `pnpm test`와 `pnpm type-check`가 통과한 뒤 합칩니다.
   - 컴파일이 걸린 테스트는 TeX가 필요해 `ci.yml`에서 건너뜁니다. 컴파일 · 원고 · 서식 파일이 바뀐 PR에서만 `tex.yml`이 TeX를 깔아 돌리고, 맥에서도 확인합니다.
-  - `pnpm shots`는 예제 모드로 주요 화면과 폰 폭 화면을 `shots/`에 찍고, 콘솔 오류나 빈 화면이 있으면 실패합니다. 분류 화면은 `SHOTS_SUBJECTS=1`로 따로 찍습니다. 클라우드에서는 `CHROMIUM_PATH=/opt/pw-browsers/chromium`을 붙입니다.
+  - `pnpm shots`는 예제 모드로 주요 화면과 폰 폭 화면을 `shots/`에 찍고, 콘솔 오류나 빈 화면이 있으면 실패합니다. 분류 화면은 `SHOTS_SUBJECTS=1`로 따로 찍습니다. 클라우드에서는 `CHROMIUM_PATH=/opt/pw-browsers/chromium`을 붙입니다. 그림은 2배 픽셀이라 크기를 말하기 전에 CSS px로 바꿉니다. 화면 PR에는 시안과 실제 스타일을 견준 「시안과 다른 것」을 적습니다.
   - 화면이 바뀌면 안 되는 구조 변경은 전후 그림이 바이트 단위로 같은지 `cmp`로 봅니다.
   - `pnpm test:browser`는 초안 · 검색 결과, 탭을 닫을 때의 저장, 알림 배너가 사라지지 않는지 봅니다(`scripts/shots/`). 이 흐름의 버그를 고치면 사례를 더하고, 이 흐름의 화면을 바꾸면 사례도 고칩니다.
   - 래칫(`scripts/ci/check-ratchet.mjs`)은 600줄 넘는 파일 수와 타입 단언 수가 기준(`ratchet.json`)을 넘지 못하게 합니다. 600줄은 나눌지 검토하라는 신호입니다. 한 가지 일을 하는 파일이면 기준을 올리고 커밋에 이유를 씁니다. 줄였으면 `--update`로 기준을 낮춥니다.
@@ -71,7 +71,7 @@ code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/sr
   - Tests prepare the sample research and temporary folders with `useSampleApp()` in `testkit.ts`. Temporary folders are made only under `os.tmpdir()`.
   - CI (`.github/workflows/ci.yml`) runs type checks, tests, the build, screenshots and browser checks on every PR. It does not run on pushes to main or on PRs that change only documents. When the Actions allowance runs out, a PR is merged after `pnpm test` and `pnpm type-check` pass in a cloud session.
   - Tests that compile need TeX, so `ci.yml` skips them. Only PRs that change compiling, manuscript or format files run `tex.yml`, which installs TeX; they are also checked on a Mac.
-  - `pnpm shots` takes the main screens and phone-width screens into `shots/` from the sample mode, and fails on console errors or blank screens. Subject screens are taken separately with `SHOTS_SUBJECTS=1`. In the cloud, add `CHROMIUM_PATH=/opt/pw-browsers/chromium`.
+  - `pnpm shots` takes the main screens and phone-width screens into `shots/` from the sample mode, and fails on console errors or blank screens. Subject screens are taken separately with `SHOTS_SUBJECTS=1`. In the cloud, add `CHROMIUM_PATH=/opt/pw-browsers/chromium`. Screenshots are at 2× pixels, so convert to CSS px before stating a size. A screen PR lists "differences from the mockup", comparing the mockup with the actual styles.
   - A structural change that must not change the screens is checked by comparing the before and after images byte for byte with `cmp`.
   - `pnpm test:browser` checks that drafts and search results, edits when a tab closes, and notice banners do not get lost (`scripts/shots/`). Fixing a bug in these flows adds a case; changing the screens of these flows updates the cases.
   - The ratchet (`scripts/ci/check-ratchet.mjs`) keeps the number of files over 600 lines and of type assertions from going past the baseline (`ratchet.json`). 600 lines is a signal to consider splitting. For a file that does one job, raise the baseline and give the reason in the commit. After a reduction, lower it with `--update`.
