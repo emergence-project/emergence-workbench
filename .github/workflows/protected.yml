@@ -24,7 +24,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ github.event.pull_request.base.ref }}
+          # 어느 브랜치로 가는 PR이든 기본 브랜치(main)의 목록으로 본다
+          ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: |
             scripts/ci/protected.mjs
             apps/web/src/about/principles/development-principles.md
@@ -37,10 +38,11 @@ jobs:
         run: |
           gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files.txt"
           # 이 API는 파일을 3000개까지만 준다. 넘으면 보호 경로가 숨을 수 있어 실패한다
-          gh api "repos/$REPO/pulls/$PR" --jq .changed_files | { read -r n; if [ "$n" -ge 3000 ]; then echo "바뀐 파일이 $n개라 다 볼 수 없습니다. PR을 나누세요."; exit 1; fi; }
+          n=$(gh api "repos/$REPO/pulls/$PR" --jq .changed_files)
+          [ "$n" -lt 3000 ] || { echo "바뀐 파일이 ${n:-?}개라 다 볼 수 없습니다. PR을 나누세요."; exit 1; }
       - env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          # 이 검사가 생기기 전의 main에는 스크립트가 없다 (검사를 처음 들이는 PR)
+          # main에 검사 스크립트가 없으면 건너뛴다 (검사를 처음 들이는 PR은 pull_request_target이라 이 워크플로가 돌지 않는다)
           if [ ! -f scripts/ci/protected.mjs ]; then echo "main에 검사 스크립트가 없어 건너뜁니다."; exit 0; fi
           node scripts/ci/protected.mjs check "$RUNNER_TEMP/files.txt"

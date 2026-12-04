@@ -53,6 +53,7 @@ test('보호 경로를 고친 PR은 허락: 줄이 있어야 통과한다', () =
   assert.equal(judge({ files: ['goals/a.md'], body: '<!--\n허락: 예시\n-->\n', paths }).ok, false)
   assert.equal(judge({ files: ['goals/a.md'], body: '```\n허락: 예시\n```\n', paths }).ok, false)
   assert.equal(judge({ files: ['goals/a.md'], body: '```\n코드\n```\n허락: 12/4 「진행」\n', paths }).ok, true)
+  assert.equal(judge({ files: ['goals/a.md'], body: '  ```\n허락: 예시\n  ```\n', paths }).ok, false, '들여 쓴 코드 블록')
 })
 
 test('check 명령: 바뀐 파일 목록 파일과 PR_BODY로 판정하고 종료 코드로 알린다', () => {

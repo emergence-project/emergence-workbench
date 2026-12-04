@@ -52,7 +52,7 @@ export function askRules(paths) {
 }
 
 /** PR 설명에서 보이지 않는 곳(HTML 주석, 코드 블록)은 뺀다: 양식에 남은 예시 줄이 허락으로 읽히지 않게 */
-const visible = (body) => (body ?? '').replace(/<!--[\s\S]*?(-->|$)/g, '').replace(/^(```|~~~)[\s\S]*?(^\1|$(?![\s\S]))/gm, '')
+const visible = (body) => (body ?? '').replace(/<!--[\s\S]*?(-->|$)/g, '').replace(/^ {0,3}(```|~~~)[\s\S]*?(^ {0,3}\1|$(?![\s\S]))/gm, '')
 
 /** PR 하나 판정: 보호 경로를 고쳤는데 허락 줄이 없으면 ok가 아니다 */
 export function judge({ files, body, paths }) {
