@@ -92,6 +92,7 @@ mcp: [rules]
 - 2026-12-04 앱 고치기 대화는 보호 경로를 고치기 전에 사용자만 답하는 카드로 묻고, 목록은 도는 앱의 폴더에서 읽는다. 까닭: 앱 밖 Claude Code의 묻기 규칙과 같은 보호를 앱 안에도 걸고, 에이전트가 작업 사본의 목록을 고쳐 보호를 풀지 못하게 한다. 출처: 사용자 승인(12/4 D 설계도, D3).
 - 2026-12-04 피드백 대화가 묻지 않고 읽는 개인 저장소 자리는 그 저장소 폴더의 공개용 자리다. 까닭: 개인 규칙 파일을 지우면서 그 파일로 폴더를 찾던 길이 끊겼다. 출처: D3 구현 중 결정.
 - 2026-12-05 앱 밖 개발 에이전트에는 고치는 파일의 소개 절을 넣는 훅을 걸지 않는다. 까닭: 새 대화 시험에서 앱 밖 Claude Code는 `pnpm agent:about`을 건너뛰었지만, 최근 PR 100개 가운데 기능 절이 있는 코드를 고친 66개 중 64개가 소개나 문서를 함께 고쳤고 나머지 둘은 동작 변화가 없었다. 출처: 사용자 결정(12/5 「훅 없이 닫기」).
+- 2026-12-05 보호 경로 카드에서 누른 허락을 PR의 `허락:` 줄에 적을 사용자의 말로 친다. 까닭: 보호 경로 고치기는 git으로 되돌릴 수 있어, 카드를 한 번 누르는 가벼운 허락이면 된다. 출처: 사용자 결정(12/5).
 
 <!-- en -->
 - There are three agents: the agent that develops the app from outside it (Claude Code, Codex), the agent that develops the app inside it (App fixes and feedback conversations), and the agent that uses the app inside it (Central and project conversations).
@@ -167,3 +168,4 @@ mcp: [rules]
 - 2026-12-04 App fixes conversations ask with a card only you can answer before changing a protected path, and read the list from the running app's folder. Why: the same protection that Claude Code's ask rules give outside the app applies inside it, and the agent cannot lift its protection by editing the list in its work copy. Source: your approval (12/4, D blueprint, D3).
 - 2026-12-04 The personal repository places a feedback conversation reads without asking are the public places of that repository's folder. Why: deleting the personal rules file cut the path that found the folder through it. Source: decided while implementing D3.
 - 2026-12-05 Development agents outside the app get no hook that inserts the About section of the file they change. Why: in fresh-conversation tests Claude Code outside the app skipped `pnpm agent:about`, but of the last 100 PRs, 64 of the 66 that changed code with a feature section also changed About or docs, and the other two changed no behavior. Source: your decision (12/5, 「훅 없이 닫기」).
+- 2026-12-05 Permission given on the protected-path card counts as your words for the `허락:` line of a PR. Why: a change to a protected path can be undone with git, so a light permission, one click on the card, is enough. Source: your decision (12/5).
