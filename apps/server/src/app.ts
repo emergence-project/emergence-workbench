@@ -494,7 +494,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     : undefined)
   // 화면 요소 첨부에 소스 파일:줄을 붙일 앱 저장소 (agentUiFiles.ts, 11/30)
   setUiSource(opts.appRepo?.root)
-  registerAgentChats(app, ctx, opts.agentRunner, opts.agentApp ?? (opts.appRepo && !opts.feedbackRelay ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees')) : undefined), otherWork)
+  registerAgentChats(app, ctx, opts.agentRunner, opts.agentApp ?? (opts.appRepo && !opts.feedbackRelay ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir) : undefined), otherWork)
   registerAgentHooks(app, ctx)
   registerTerminal(app, ctx)
   registerGoogle(app, ctx, opts.google ?? new Google(opts.configDir), opts.calendars ?? new CalendarFeeds(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir)))

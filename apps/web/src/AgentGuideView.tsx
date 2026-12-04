@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { agentGuide, type AgentGuide } from './api/about'
+import { agentGuide, protectedList, type AgentGuide } from './api/about'
 import { useProjects } from './AgentChatParts'
 import { t } from './i18n'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
@@ -71,10 +71,22 @@ export function AgentGuidesPage() {
       <li>{t('사용자 원칙', 'Your principles')}: <button className="a" onClick={() => go({ page: 'settings', part: 'rules' })}>{t('설정 › 공통 규칙', 'Settings › Common rules')}</button></li>
       <li>{t('저장소 규칙', 'Repository rules')}: {t('프로젝트 정보 › 규칙 (그 저장소의 AGENTS.md)', 'Project info › Rules (that repository\'s AGENTS.md)')}</li>
     </ul>
+    <h3 className="guide-sub">{t('보호 경로', 'Protected paths')}</h3>
+    <p className="set-desc">{t('앱 고치기 대화는 이 경로의 파일을 고치기 전에 사용자에게 묻습니다. 중앙이 대신 답하지 못합니다. 이 경로를 고친 PR은 설명에 사용자의 허락을 적어야 CI를 통과합니다. 목록은 소개 › 원칙의 개발 원칙에서 고칩니다.', 'App fixes conversations ask you before changing a file on these paths, and central cannot answer for you. A pull request that changes them passes CI only when its description records your permission. The list is edited in the development principles under About › Principles.')}</p>
+    <div data-ui="받는 지침 보호 경로"><ProtectedPaths /></div>
     <div className="guide-rows">
       {KINDS.map((k) => <GuideRow key={k.kind} kind={k.kind} name={k.name()} desc={k.desc()}>{k.kind === 'project' ? <ProjectGuide /> : undefined}</GuideRow>)}
     </div>
   </>)
+}
+
+/** 보호 경로 (12/4 D3): 앱 고치기 대화가 고치기 전에 사용자에게 묻는 경로. 판정과 같은 함수로 읽는다 (서버 protectedList.ts) */
+function ProtectedPaths() {
+  const q = useQuery({ queryKey: ['agent-guide-protected'], queryFn: protectedList })
+  if (q.error) return <p className="error-text">{t(`보호 경로를 읽지 못했습니다: ${q.error.message}`, `Could not read the protected paths: ${q.error.message}`)}</p>
+  if (!q.data) return <p className="muted">{t('읽는 중…', 'Loading…')}</p>
+  if (!q.data.paths) return <p className="error-text">{t('보호 목록을 읽지 못해, 앱 고치기 대화가 모든 파일을 고치기 전에 묻습니다', 'The protected list could not be read, so App fixes conversations ask before changing any file')}</p>
+  return <ul className="guide-protected">{q.data.paths.map((p) => <li key={p}><code>{p}</code></li>)}</ul>
 }
 
 /** 프로젝트 정보 › 규칙의 접은 줄: 이 프로젝트의 대화가 받는 지침 전체 */

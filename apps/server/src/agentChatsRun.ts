@@ -4,6 +4,7 @@ import path from 'node:path'
 import { CENTRAL_RID, DEBATE_RID, type Reviewer } from '@rw/core/contract/agentChats'
 import type { Chat, ChatItem, ImageIn } from '@rw/core/contract/agentChats'
 import { appEnv, personalReadable } from './appWorktree.js'
+import { readProtectedList } from './protectedList.js'
 import { andAuto, autoOf, reviewersOf, type AgentSettings } from '@rw/core'
 import { fillReview, reviewerName, reviewerOf } from './agentReviewers.js'
 import { HERE, t } from './i18n.js'
@@ -118,15 +119,15 @@ export abstract class AgentChatsRun extends AgentChatsBase {
           if (c.snap) for (const v of Object.values(c.points ?? {})) v.snap ??= c.snap
         }
       } else p = this.deps.project(c.rid)
-      // 앱 고치기 대화는 작업 폴더만, 피드백을 맡았으면 피드백 폴더(그림)와 안내가 가리키는 개인 규칙(personalReadable)도 묻지 않고 읽는다
-      const readable = app ? (c.feedback ? [...(this.deps.feedback ? [this.deps.feedback.dir] : []), ...personalReadable(app.rules)] : []) : this.deps.readable().filter((d) => d !== p.repo)
+      // 앱 고치기 대화는 작업 폴더만, 피드백을 맡았으면 피드백 폴더(그림)와 개인 저장소의 공개용 자리(personalReadable)도 묻지 않고 읽는다
+      const readable = app ? (c.feedback ? [...(this.deps.feedback ? [this.deps.feedback.dir] : []), ...personalReadable(app.personal)] : []) : this.deps.readable().filter((d) => d !== p.repo)
       const mode = c.mode
       // 실행기가 OS 격리를 걸었다고 알릴 때까지는 격리 밖으로 본다 (Codex · Gemini 실행기는 알리지 않는다)
       let sandboxed = false, sandboxUp = false
       // write · mode는 연 때의 값과 대화의 지금 값 가운데 좁은 쪽 (12/1 재검토: 차례 사이에 설정을 좁혀 대화 값을 낮췄는데 SDK가 가져간 지시로 같은 세션이 이어 가도
       // 옛 값으로 돌지 않게. 넓히는 것은 다음 세션부터). auto도 대화의 한 벌(write · mode · auto)과 연 때 mode의 한 벌 가운데 좁은 쪽 (agentTrustNarrow.ts)
       let opened = { write: c.write, mode }
-      const ctx: PolicyCtx = { rid: c.rid, get write() { return opened.write === 'read' || c.write === 'read' ? 'read' : 'notes' }, get mode() { return lowerMode(opened.mode, c.mode) }, set mode(v) { opened = { ...opened, mode: v } }, planOk: false, scope: c.scope, repo: p.repo, ...(p.appRoot && { appRoot: p.appRoot }), readable, sandboxed: () => sandboxed, sandboxUp: () => sandboxUp, claimedBy: (f, r) => this.claimedBy(c.id, f, r ?? c.rid), auto: () => andAuto(autoOf(c), autoOf({ write: c.write, mode: opened.mode, ...(c.auto && { auto: c.auto }) })), always: (k) => !!c.alwaysKeys?.some((a) => a.key === k) }
+      const ctx: PolicyCtx = { rid: c.rid, get write() { return opened.write === 'read' || c.write === 'read' ? 'read' : 'notes' }, get mode() { return lowerMode(opened.mode, c.mode) }, set mode(v) { opened = { ...opened, mode: v } }, planOk: false, scope: c.scope, repo: p.repo, ...(p.appRoot && { appRoot: p.appRoot }), readable, sandboxed: () => sandboxed, sandboxUp: () => sandboxUp, claimedBy: (f, r) => this.claimedBy(c.id, f, r ?? c.rid), auto: () => andAuto(autoOf(c), autoOf({ write: c.write, mode: opened.mode, ...(c.auto && { auto: c.auto }) })), always: (k) => !!c.alwaysKeys?.some((a) => a.key === k), ...(app && !app.profile?.id && { protectedPaths: () => readProtectedList() }) }
       // 제 도구 출력(계정 폴더의 projects/…/<세션>/tool-results)은 비밀로 보지 않는다 (12/2, agentOwnOutput.ts). Claude 대화만, 세션을 안 뒤
       ctx.own = ownOutputs(() => (c.agent === 'claude-code' && c.sessionId ? { configDir: accountEnv(this.deps.accounts, c).CLAUDE_CONFIG_DIR || defaultClaudeDir(), session: c.sessionId } : undefined))
       const claim = (file?: string) => {
@@ -251,7 +252,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         ...(c.rid !== CENTRAL_RID && c.rid !== DEBATE_RID && { skillsRepo: p.repo }),
         extraDirs: app ? [] : this.deps.extraDirs(),
         brief: (app
-          ? appBriefFor({ branch: c.branch ?? '', write: c.write, mode, rules: app.rules, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent, place, ...(c.screen && { screen: true }), ...guideOf(c.feedback ? 'feedback' : 'app') })
+          ? appBriefFor({ branch: c.branch ?? '', write: c.write, mode, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent, place, ...(c.screen && { screen: true }), ...guideOf(c.feedback ? 'feedback' : 'app') })
           : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready, ...guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : 'project', p.repo) }))
           + (needsTitle(c) ? `\n${TITLE_BRIEF}` : ''), // 첫 줄 제목이면 첫 답 끝에 한 번 짓기 (12/2, agentChatTitle.ts)
         write: c.write,

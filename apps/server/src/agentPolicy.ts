@@ -8,6 +8,7 @@ import path from 'node:path'
 import { CENTRAL_RID, type ChatMode, type ChatScope, type ChatWrite } from '@rw/core/contract/agentChats'
 import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadWhy, type ChatAutoValues, type Unread, type ChatKind } from '@rw/core'
 import { appTreeGit } from './agentAppTree.js'
+import { protectedAsk, type ProtectedCtx } from './protectedList.js'
 import { appCallAsk, appCallMark, centralBoxed, loopbackFirst } from './agentLoopback.js'
 import { placer } from './agentPlaces.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
@@ -44,7 +45,7 @@ export const APP_MERGE = 'app_merge'
 /** 맡은 피드백의 처리 기록 (앱이 status.yaml에 적는다) */
 export const FEEDBACK_ANSWER = 'feedback_answer'
 
-export interface PolicyCtx {
+export interface PolicyCtx extends ProtectedCtx {
   rid: string
   write: ChatWrite
   mode: ChatMode
@@ -238,8 +239,7 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
         message: `Another app conversation ("${other}") has changed ${rel} and its pull request is not merged yet. Do not change this file now: finish without it, or tell the user that it has to wait until that pull request merges.`,
       }
     }
-    if (ctx.mode === 'ask') return { kind: 'ask', summary: t(`파일 고치기: ${rel}`, `Edit file: ${rel}`), key: `edit:${rel}`, label: t(`파일 고치기 · ${rel}`, `Edit file · ${rel}`), claim: rel }
-    return { kind: 'allow', claim: rel }
+    return protectedAsk(ctx, rel) ?? (ctx.mode === 'ask' ? { kind: 'ask', summary: t(`파일 고치기: ${rel}`, `Edit file: ${rel}`), key: `edit:${rel}`, label: t(`파일 고치기 · ${rel}`, `Edit file · ${rel}`), claim: rel } : { kind: 'allow', claim: rel })
   }
   if (tool === 'Bash') {
     const cmd = str(input.command)
