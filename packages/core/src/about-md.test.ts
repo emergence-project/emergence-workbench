@@ -91,3 +91,21 @@ describe('소개 절 파일: 말없이 글이 바뀌지 않는다 (검토 11/27)
     expect(t('- x')).toThrow(/하나/)
   })
 })
+
+describe('소개 절 파일: 지침 갈래와 스킬 (guide · skill)', () => {
+  const head = (y: string) => `---\ntitle: { ko: a, en: b }\nsummary: { ko: 요약, en: Summary }\n${y}\n---\n- x\n<!-- en -->\n- y\n`
+  it('guide 목록과 skill 이름을 읽는다 (없으면 빈 목록 · 없음)', () => {
+    expect(parseAboutMd(head('guide: [outside, use]\nskill: rw-pr'))).toMatchObject({ guide: ['outside', 'use'], skill: 'rw-pr' })
+    expect(parseAboutMd(head('guide: inside')).guide).toEqual(['inside'])
+    expect(parseAboutMd(head('guide:\n  - outside\n  - outside')).guide).toEqual(['outside'])
+    const none = parseAboutMd(head('id: x'))
+    expect(none.guide).toEqual([])
+    expect('skill' in none).toBe(false)
+  })
+  it('모르는 갈래 · kebab-case가 아닌 스킬 · 요약 없는 스킬은 오류', () => {
+    expect(() => parseAboutMd(head('guide: [outside, app]'))).toThrow(/guide/)
+    expect(() => parseAboutMd(head('skill: RW_pr'))).toThrow(/kebab-case/)
+    expect(() => parseAboutMd(head('skill: rw-'))).toThrow(/kebab-case/)
+    expect(() => parseAboutMd('---\ntitle: { ko: a, en: b }\nskill: rw-pr\n---\n- x\n<!-- en -->\n- y\n')).toThrow(/summary/)
+  })
+})
