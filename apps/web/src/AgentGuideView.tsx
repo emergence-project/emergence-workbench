@@ -15,7 +15,7 @@ const KINDS: { kind: Kind; name: () => string; desc: () => string }[] = [
   { kind: 'app', name: () => t('앱 고치기', 'App fixes'),
     desc: () => t('앱 원칙(작업 · 개발 원칙 · 관리 방침)과 사용자 원칙(모든 에이전트 · 앱 개발)', 'App principles (working, development, how changes land) and your principles (all agents, app development)') },
   { kind: 'feedback', name: () => t('피드백 처리', 'Feedback'),
-    desc: () => t('앱 고치기와 같은 층', 'The same layers as app fixes') },
+    desc: () => t('앱 고치기와 같은 층에 피드백 처리 규칙(소개 › 피드백)', 'The same layers as app fixes, plus the feedback handling rules (About › Feedback)') },
   { kind: 'central', name: () => t('중앙', 'Central'),
     desc: () => t('앱 원칙 가운데 작업 원칙과 사용자 원칙(모든 에이전트 · 연구)', 'The working principles among the app principles, and your principles (all agents, research)') },
   { kind: 'project', name: () => t('프로젝트', 'Project'),

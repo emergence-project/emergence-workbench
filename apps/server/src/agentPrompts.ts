@@ -57,16 +57,20 @@ export function placeBrief(p: ChatPlace): string {
 }
 
 /** 앱 고치기 대화의 안내 */
+/** 피드백 처리 규칙의 자리 (12/4 D2: 소개 절이 정본, docs/feedback/agent.md는 그 절을 가리킨다) */
+export const FEEDBACK_RULES = 'About section feedback/feedback-rules (apps/web/src/about/feedback/feedback-rules.md; the workbench MCP tool about with section feedback/feedback-rules)'
+
 export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMode; rules?: string; feedback?: boolean; agent?: string; parent?: boolean; other?: { name: string; brief?: string[] }; place?: ChatPlace; screen?: boolean } & Guided): string {
   const claude = !o.agent || o.agent === 'claude-code'
   if (o.other) return otherAppBrief(o, o.other, claude)
   const lines = [
     `You are fixing the Emergence Workbench app itself, from inside the app. The current folder is a separate git worktree of the app repository on branch ${o.branch}, made from origin/main. The running app and the user's own checkout are elsewhere.`,
-    // 규칙은 그 대화에 필요한 것만 (차례마다 다시 읽는 앞 내용을 줄이려고, 10/22): 개인 규칙 · 피드백 규칙은 피드백을 맡은 대화만
+    // 규칙은 그 대화에 필요한 것만 (차례마다 다시 읽는 앞 내용을 줄이려고, 10/22): 피드백 처리 규칙은 피드백을 맡은 대화만.
+    // 12/4 D2: 관리자 개인 규칙 파일을 지웠다. rules는 더 읽지 않는다(넘기는 쪽 agentChatsRun.ts의 배선은 D3에서 지운다)
     // 받는 지침은 앱이 끝에 넣는다 (12/4 D1). 없으면(시험 · 옛 배선) 예전처럼 AGENTS.md를 읽게
     o.feedback
-      ? `${o.guide ? GUIDE_AT_END : 'Read AGENTS.md first'}${o.rules ? `, then the maintainer's personal rules at ${o.rules} (they take precedence)` : ''}. Feedback handling rules: docs/feedback/agent.md.`
-      : o.guide ? `${GUIDE_AT_END}. AGENTS.md in this folder is a generated copy of the same app principles: you need not read it.` : 'Read AGENTS.md once at the start (not again). The maintainer\'s personal rules and docs/feedback/ are for feedback conversations; you do not need them here.',
+      ? (o.guide ? `${GUIDE_AT_END}; it includes the feedback handling rules.` : `Read AGENTS.md first. Feedback handling rules: ${FEEDBACK_RULES}.`)
+      : o.guide ? `${GUIDE_AT_END}. AGENTS.md in this folder is a generated copy of the same app principles: you need not read it.` : 'Read AGENTS.md once at the start (not again). The feedback handling rules are for feedback conversations; you do not need them here.',
     o.write === 'read'
       ? 'This conversation is read-only: do not change files. Tell the user what you would change.'
       : 'Edit files directly inside this folder (the user sees each change; files changed by commands show up from git diff at the end of your turn) and run commands here. Start with `pnpm install --frozen-lockfile --prefer-offline` if node_modules is missing. Read large files in parts instead of whole.',
@@ -89,7 +93,7 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
     ...(!o.screen && proposalsOn() ? [PROPOSAL_BRIEF] : []),
   ]
   if (o.feedback) lines.push(
-    `This conversation handles the app feedback item(s) in the first message (several items come bundled: handle them one by one, and pass key to ${FEEDBACK_ANSWER} for each). Follow docs/feedback/agent.md and the personal rules for its kind: fix only a 수정, answer a 질문 without changing that code, judge a 제안 without building it. Its picture (the screen at the moment the user left it) is attached to the first message, and its spot is the data-ui name: find it with \`grep -rn 'data-ui="<spot>"' apps/web/src\`.`,
+    `This conversation handles the app feedback item(s) in the first message (several items come bundled: handle them one by one, and pass key to ${FEEDBACK_ANSWER} for each). Follow the feedback handling rules for its kind: fix only a 수정, answer a 질문 without changing that code, judge a 제안 without building it. Its picture (the screen at the moment the user left it) is attached to the first message, and its spot is the data-ui name: find it with \`grep -rn 'data-ui="<spot>"' apps/web/src\`.`,
     `Do not edit the feedback files. Record the handling with ${FEEDBACK_ANSWER}: state, a note whose first line is one of the fixed answer phrases, understood, cause, and clean (the corrected sentence); ask when the user must decide; miss and lesson when redoing a revision request; replies for unanswered comments. A new handling is the work spec the user approves: also send done_when, scope, target and verify (${FEEDBACK_ANSWER} says how). For a fix, call it after ${APP_CHECKS} shows CI green, with after = the screen picture name from scripts/shots/screens.mjs that shows the change, so the app saves the 전/후 pictures. When you made mockups for the user to choose from, pass their names as mockups (on the handling, or replies[].mockups on a reply) instead of only writing the path: the feedback screen shows them as pictures the user can page through and decide on. When the user asks to take off mockups that will not be used, pass their names as dropMockups (it never touches pictures, the user\'s text, verdicts or comments).`,
   )
   // 중앙이 연 하위 대화 (11/18): 중앙이 끝남 · CI · 합쳐짐에 저절로 깨어 이어 받으므로, 「나중에 하겠다」로 끝내지 않는다

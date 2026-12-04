@@ -82,6 +82,9 @@ describe('받는 절의 세 층 (guideSections)', () => {
   it('앱 기본값은 어느 층도 빼지 못하고, 없는 키는 건너뛴다', () => {
     expect(keys('use', [{ remove: ['principles/working'] }, { add: ['no/such'] }])).toEqual(['principles/working', 'agents/use'])
   })
+  it('fixed 층이 더한 절은 뒤 층이 빼지 못한다 (피드백 대화의 피드백 처리 규칙, 12/4 D2)', () => {
+    expect(keys('use', [{ add: ['home/plain'], fixed: true }, { remove: ['home/plain'] }])).toEqual(['principles/working', 'agents/use', 'home/plain'])
+  })
 })
 
 describe('앱 안 대화의 지침 (inAppGuide)', () => {

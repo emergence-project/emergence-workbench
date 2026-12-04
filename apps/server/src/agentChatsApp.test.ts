@@ -119,9 +119,12 @@ describe('앱 고치기 대화의 허락 규칙', () => {
   it('안내와 파일 고침 줄', () => {
     const b = appBriefFor({ branch: 'claude/app-1234abcd', write: 'notes', mode: 'plan', rules: '/cfg/personal/CLAUDE.md' })
     expect(b).toContain('claude/app-1234abcd')
-    // 개인 규칙 · 피드백 규칙은 피드백을 맡은 대화만 읽는다
+    // 피드백 처리 규칙(소개 절)은 피드백을 맡은 대화만 읽는다. 개인 규칙 파일은 12/4 D2부터 어느 대화에도 주지 않는다
     expect(b).not.toContain('/cfg/personal/CLAUDE.md')
-    expect(appBriefFor({ branch: 'b', write: 'notes', rules: '/cfg/personal/CLAUDE.md', feedback: true })).toContain('/cfg/personal/CLAUDE.md')
+    expect(b).not.toContain('feedback/feedback-rules')
+    const fb = appBriefFor({ branch: 'b', write: 'notes', rules: '/cfg/personal/CLAUDE.md', feedback: true })
+    expect(fb).toContain('feedback/feedback-rules')
+    expect(fb).not.toContain('/cfg/personal/CLAUDE.md')
     expect(b).toContain('run_in_background')
     expect(b).toContain('pnpm type-check')
     expect(b).toContain('git merge origin/main')

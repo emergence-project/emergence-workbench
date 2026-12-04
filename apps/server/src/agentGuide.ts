@@ -17,6 +17,9 @@ export const isGuideKind = (v: unknown): v is GuideKind => typeof v === 'string'
 /** 대화 종류 → 갈래 (core guide.ts) */
 export const BRANCH_OF: Record<GuideKind, GuideBranch> = { outside: 'outside', app: 'inside', feedback: 'inside', central: 'use', project: 'use' }
 
+/** 종류마다 앱이 늘 더하는 절 (12/4 D2): 피드백 대화는 피드백 처리 규칙을 받는다. fixed 층이라 뒤의 종류 · 프로젝트 층이 빼지 못한다 */
+export const KIND_SECTIONS: Partial<Record<GuideKind, string[]>> = { feedback: ['feedback/feedback-rules'] }
+
 /** 갈래마다 받는 사용자 원칙 (소개 › 에이전트가 받는 지침: 앱을 개발하는 에이전트는 모든 에이전트 · 앱 개발, 앱을 쓰는 에이전트는 모든 에이전트 · 연구) */
 const USER_RULES: Record<GuideBranch, string[]> = { outside: ['all.md', 'app-dev.md'], inside: ['all.md', 'app-dev.md'], use: ['all.md', 'research.md'] }
 
@@ -58,5 +61,6 @@ export function agentGuide(o: GuideOpts): string {
     return `${head}\n# 사용자 원칙 (사용자 파일 ~/.claude/CLAUDE.md · ~/.codex/AGENTS.md의 구역)\n\n${user.length ? user.map((u) => `## ${u.file}\n\n${u.text.trim()}`).join('\n\n') : '(아직 없다: 설정 › 공통 규칙)'}\n`
   }
   const repo = o.kind === 'project' ? (o.repo ? projectRules(o.repo).map((r) => ({ file: r.file, text: r.truncated ? `${r.text}\n\n(잘림)` : r.text })) : []) : undefined
-  return inAppGuide({ sections: about.entries, branch, user, ...(repo && { repo }), ...(o.layers && { layers: o.layers }) })
+  const layers = [...(KIND_SECTIONS[o.kind] ? [{ add: KIND_SECTIONS[o.kind], fixed: true }] : []), ...(o.layers ?? [])]
+  return inAppGuide({ sections: about.entries, branch, user, ...(repo && { repo }), ...(layers.length && { layers }) })
 }

@@ -57,8 +57,10 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
     expect(t).not.toContain('RESEARCH')
   })
 
-  it('다섯 종류가 서로 다른 글이다 (앱 고치기와 피드백은 아직 같다: D2에서 피드백 규칙을 더한다)', () => {
-    expect(new Set(GUIDE_KINDS.map(g)).size).toBe(4)
+  it('다섯 종류가 서로 다른 글이다. 피드백 대화만 피드백 처리 규칙을 받는다 (12/4 D2)', () => {
+    expect(new Set(GUIDE_KINDS.map(g)).size).toBe(5)
+    expect(g('feedback')).toContain('### 피드백 처리 규칙')
+    for (const k of ['app', 'central', 'project', 'outside'] as const) expect(g(k), k).not.toContain('### 피드백 처리 규칙')
   })
 
   it('사용자 원칙이 없으면 그렇다고 적는다', () => {
