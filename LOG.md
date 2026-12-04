@@ -11,6 +11,7 @@ updated: 2026-12-04
 
 ## 지침 정리
 
+- 2026-12-04 #1029 GitHub 설정을 소개 › PR과 합치기에 적었다. 자동 합치기 허용, main 필수 검사 `check` · `shots` · `protected`, Actions 정책이다. GitHub가 공개 저장소의 `pull_request_target`을 기본으로 막아, 정책 없이는 `protected`가 시작하지 못했다(시험 PR에서 확인).
 - 2026-12-04 #1027 할 일 23과 C: 보호 목록(소개 › 개발 원칙 「허락 없이 고치지 않는 것」)으로 Claude Code 묻기 규칙(`.claude/settings.json`)과 CI `protected`(보호 경로를 고친 PR에 `허락:` 줄)를 만들었다. `pnpm test`가 지침 사본을 검사한다. `ci.yml`은 문서만 바뀐 PR에서도 `check` · `shots` 결과를 내, 필수 검사로 GitHub 자동 합치기를 쓴다.
 - 2026-12-04 #1026 할 일 25 보고 양식: 사용자 원칙 `rules/report.md`(설계도 · 결과 보고 · 말투 · 그림과 표)를 정본으로 두고, `pnpm agent:guide --user`가 Claude Code · Codex 사용자 스킬 `report`로 쓴다. 새 대화 둘이 스킬을 찾았다.
 - 2026-12-04 #1022 · #1023 · #1025 할 일 2 조립기와 사본: `pnpm agent:guide`가 소개 절(머리말 `guide:`)로 `AGENTS.md`를, `skill:` 절로 스킬을 만든다. `--user`가 사용자 원칙을 사용자 파일의 표시 구역에 쓴다.
