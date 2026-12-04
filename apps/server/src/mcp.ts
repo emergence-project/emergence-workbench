@@ -38,9 +38,12 @@ export const SAFETY = [
  * 설치된 플러그인(설정 › 기능)의 안내 줄이 가운데에 들어간다. INSTRUCTIONS는 모든 플러그인이 설치된 때
  */
 /** chat = 대화가 정해진 연결 (앱 안 대화 id · 중앙 · 앱 밖 입구): 대화마다 세는 플러그인 도구(에이전트 제안의 보고)의 안내는 그때만 */
-export const instructionsFor = (plugins: readonly ServerPlugin[], outside = false, chat = false): string => [
+/** inApp = 앱 안 대화 (12/4 D1): 받는 지침이 프롬프트 끝에 이미 있어 rules부터 시작하지 않는다 */
+export const instructionsFor = (plugins: readonly ServerPlugin[], outside = false, chat = false, inApp = false): string => [
   'Read projects, notes, records (and answer questions), delegated tasks and concept notes of Emergence Workbench through its app server.',
-  'Start: rules (pass project to include that repository\'s own rules) → overview (every active project: the user\'s turn and your turn) → project_status for the project you work on (a short summary; fetch one section by name when needed) → changes_since for what changed since you last looked (other sessions, the other Mac, the user).',
+  inApp
+    ? 'Start: your standing guidance is already in your instructions. overview (every active project: the user\'s turn and your turn) → project_status for the project you work on (a short summary; fetch one section by name when needed) → changes_since for what changed since you last looked (other sessions, the other Mac, the user). rules gives the safety rules, a longer rule (part) or another project\'s rules (project).'
+    : 'Start: rules (pass project to include that repository\'s own rules) → overview (every active project: the user\'s turn and your turn) → project_status for the project you work on (a short summary; fetch one section by name when needed) → changes_since for what changed since you last looked (other sessions, the other Mac, the user).',
   'Before changing a feature of the app, or when unsure how one works: about (with file, tool or section) gives the app\'s own description of it, the decisions behind it and its files.',
   'Use these tools instead of reading or writing files under workbench/: they keep the app\'s format, show your work to the user (records, problems, task tab, edit reviews) and return short outputs. Edit files directly only for what no tool covers.',
   'Outputs are short on purpose: read a longer rule (rules part) or STATUS section (project_status section) only when the work needs it.',
@@ -138,6 +141,8 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
   // 설치된 플러그인만 도구와 안내를 낸다. 앱 서버 안의 대화는 이 컴퓨터의 설정을, 따로 뜬 입구(pnpm mcp)는 서버에 물은 것을 쓴다
   const plugins = opts.plugins ?? installedPlugins()
   const target = opts.baseUrl ? { url: opts.baseUrl, key: opts.key } : serverTarget()
+  // 앱 안 대화 (12/4 D1): 사용자 원칙 · 그 대화 저장소의 규칙은 앱이 프롬프트에 넣었다 (agentGuide.ts)
+  const inApp = !!(opts.appChat || opts.chat || opts.central)
   const base = target.url.replace(/\/$/, '')
   const f0 = opts.fetch ?? fetch
   // 앱이 에이전트 연결을 알아보게 (계정 › 시작 준비, agentSeen.ts)
@@ -154,7 +159,7 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     return r.ok ? json(shape(r.body as never)) : r.error
   }
   const server = new McpServer({ name: 'emergence-workbench', version: '0.1.0' }, {
-    instructions: instructionsFor(plugins, !!opts.outside, !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen),
+    instructions: instructionsFor(plugins, !!opts.outside, !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp),
   })
   const ro = { readOnlyHint: true, openWorldHint: false } as const
   const project = z.string().describe('Project id (from list_projects)')
@@ -180,9 +185,10 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     if (part === 'concepts') return text(await conceptsDoc())
     if (part === 'proofread') return text(proofreadDoc())
     const parts = [`# Safety rules\n\n${SAFETY}`]
-    // 연구 공통 규칙 (R1): 개인 저장소 사본에 있을 때만. 모든 일에 통하므로 늘 싣는다
-    const common = await get(base, f, '/api/rules/common')
-    const cm = common.ok ? (common.body as { rules: { file: string; text: string; truncated?: true } | null }).rules : null
+    // 연구 공통 규칙 (R1): 개인 저장소 사본에 있을 때만. 모든 일에 통하므로 늘 싣는다. 앱 안 대화는 프롬프트에 이미 있어 싣지 않는다 (12/4 D1)
+    if (inApp) parts.push('# Your principles\n\nThe user\'s principles (including the common research rules) and, in a project conversation, its repository rules are already at the end of your instructions; they are not repeated here.')
+    const common = inApp ? undefined : await get(base, f, '/api/rules/common')
+    const cm = common?.ok ? (common.body as { rules: { file: string; text: string; truncated?: true } | null }).rules : null
     if (cm) parts.push(`# Common research rules (${cm.file})\n\n${cm.text}${cm.truncated ? '\n\n(truncated)' : ''}`)
     if (rid) {
       const r = await get(base, f, `/api/researches/${enc(rid)}/agent-rules`)

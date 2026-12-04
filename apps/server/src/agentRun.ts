@@ -17,6 +17,8 @@ export interface RunInput {
   /** 이어서 지시할 때: 앞 차례의 세션 */
   sessionId?: string
   cwd: string
+  /** 저장소 스킬(.claude/skills/)을 받을 저장소 (12/4 D1). 중앙 · 토론방은 작업 폴더가 앱 저장소라도 앱 개발 스킬을 받지 않게 비운다 */
+  skillsRepo?: string
   /** 읽어도 묻지 않는 폴더 (공용 라이브러리) */
   extraDirs: string[]
   /** 대화를 열 때 주는 짧은 안내 (범위 · 단계 · 다른 대화가 잡은 파일) */

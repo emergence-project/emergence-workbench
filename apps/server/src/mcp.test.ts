@@ -331,6 +331,27 @@ describe('MCP 입구 (읽기)', () => {
     expect(textOf(real)).toContain('# Project rules')
   })
 
+  it('앱 안 대화가 부르는 rules는 프롬프트에 이미 넣은 사용자 원칙을 다시 주지 않는다 (12/4 D1)', async () => {
+    const asked: string[] = []
+    const fake = (async (input: string | URL) => {
+      const u = String(input)
+      asked.push(u)
+      if (u.endsWith('/api/rules/common')) return new Response(JSON.stringify({ rules: { file: '~/rules/research.md', text: '# 연구 공통 규칙' } }), { status: 200 })
+      if (u.endsWith('/api/researches/p2/agent-rules')) return new Response(JSON.stringify({ files: [{ file: 'AGENTS.md', text: '- other project' }] }), { status: 200 })
+      return new Response(JSON.stringify({ error: 'no' }), { status: 404 })
+    }) as typeof fetch
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: fake, chat: 'c-9' }).connect(a)
+    const c = new Client({ name: 'test', version: '0' })
+    await c.connect(b)
+    const t = textOf(await c.callTool({ name: 'rules', arguments: { project: 'p2' } }))
+    expect(t).not.toContain('# Common research rules')
+    expect(t).toContain('# Your principles')
+    expect(t).toContain('- other project')
+    expect(asked.some((u) => u.endsWith('/api/rules/common'))).toBe(false)
+    expect(c.getInstructions()).toContain('your standing guidance is already in your instructions')
+  })
+
   it('프로젝트 목록 → 요약 → 노트 → 본문과 hash', async () => {
     const c = await connect()
     const projects = JSON.parse(textOf(await c.callTool({ name: 'list_projects', arguments: {} }))) as { id: string }[]

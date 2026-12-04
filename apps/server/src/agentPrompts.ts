@@ -20,6 +20,15 @@ import { sandboxBrief } from './agentSandbox.js'
 // ---------- 안내 (대화를 열 때 한 번, 짧게) ----------
 
 /**
+ * 받는 지침과 말 (12/4 D1): guide = 그 대화 종류가 받는 지침(agentGuide.ts)으로 안내 끝에 붙인다.
+ * lang = 사용자에게 쓸 말(설정 › 대화 언어). 없으면 한국어 (예전 값)
+ */
+export interface Guided { guide?: string; lang?: 'ko' | 'en' }
+export const GUIDE_AT_END = 'Your standing guidance (app principles from About, the user\'s principles, and the repository rules where they apply) is at the end of these instructions; follow it'
+const writeIn = (lang?: 'ko' | 'en') => `Write to the user in ${lang === 'en' ? 'English' : 'Korean'}`
+const withGuide = (lines: string[], guide?: string) => (guide ? `${lines.join('\n')}\n\n${guide.trim()}` : lines.join('\n'))
+
+/**
  * 중앙이 연 하위 대화가 차례 끝에 남기는 보고 (11/19 사용자 "하위대화가 너에게 요약해서 보고하는게 좋지 않겠냐").
  * 앱이 마지막 글의 「## 보고」 절을 읽어 중앙의 깨우기 · chat_list에 그대로 싣는다(agentCentralDigest.ts kidReport, KID_REPORT_MAX자까지).
  * 「불편했던 점」 줄 (12/2 피드백 「에이전트 대화 › 보고」): 일을 마칠 때 되돌아보게. 「마주치면 보고」만으로는 허락 오판정을 여러 번 겪어도 보고가 나오지 않았다
@@ -48,15 +57,16 @@ export function placeBrief(p: ChatPlace): string {
 }
 
 /** 앱 고치기 대화의 안내 */
-export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMode; rules?: string; feedback?: boolean; agent?: string; parent?: boolean; other?: { name: string; brief?: string[] }; place?: ChatPlace; screen?: boolean }): string {
+export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMode; rules?: string; feedback?: boolean; agent?: string; parent?: boolean; other?: { name: string; brief?: string[] }; place?: ChatPlace; screen?: boolean } & Guided): string {
   const claude = !o.agent || o.agent === 'claude-code'
   if (o.other) return otherAppBrief(o, o.other, claude)
   const lines = [
     `You are fixing the Emergence Workbench app itself, from inside the app. The current folder is a separate git worktree of the app repository on branch ${o.branch}, made from origin/main. The running app and the user's own checkout are elsewhere.`,
     // 규칙은 그 대화에 필요한 것만 (차례마다 다시 읽는 앞 내용을 줄이려고, 10/22): 개인 규칙 · 피드백 규칙은 피드백을 맡은 대화만
+    // 받는 지침은 앱이 끝에 넣는다 (12/4 D1). 없으면(시험 · 옛 배선) 예전처럼 AGENTS.md를 읽게
     o.feedback
-      ? `Read AGENTS.md first${o.rules ? `, then the maintainer's personal rules at ${o.rules} (they take precedence)` : ''}. Feedback handling rules: docs/feedback/agent.md.`
-      : 'Read AGENTS.md once at the start (not again). The maintainer\'s personal rules and docs/feedback/ are for feedback conversations; you do not need them here.',
+      ? `${o.guide ? GUIDE_AT_END : 'Read AGENTS.md first'}${o.rules ? `, then the maintainer's personal rules at ${o.rules} (they take precedence)` : ''}. Feedback handling rules: docs/feedback/agent.md.`
+      : o.guide ? `${GUIDE_AT_END}. AGENTS.md in this folder is a generated copy of the same app principles: you need not read it.` : 'Read AGENTS.md once at the start (not again). The maintainer\'s personal rules and docs/feedback/ are for feedback conversations; you do not need them here.',
     o.write === 'read'
       ? 'This conversation is read-only: do not change files. Tell the user what you would change.'
       : 'Edit files directly inside this folder (the user sees each change; files changed by commands show up from git diff at the end of your turn) and run commands here. Start with `pnpm install --frozen-lockfile --prefer-offline` if node_modules is missing. Read large files in parts instead of whole.',
@@ -74,7 +84,7 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
       : [`When every check is green, call ${APP_MERGE} to squash-merge your own pull request, unless the user asked to look at it before merging. The app refuses while CI is not green or the branch conflicts with main. For a pull request that touches a high-risk area (About › 「PR과 합치기」, the high-risk list), say so in your report first. ${RISK_MERGE}`]),
     // 소개가 정본 (11/27): 고칠 기능의 절을 먼저. 읽은 파일의 절은 훅이 덧붙인다 (agentRunner.ts aboutHook)
     'The app\'s About pages are its source of truth: before changing a feature, read its section with `pnpm agent:about <file you will change>` (or `pnpm agent:about` for the list). When you read or edit a file, the app adds the summary of the About section that covers it.',
-    'Update tests and docs that the change touches (about sections, uiNames.en.json, design-system.md) as AGENTS.md says; app_submit adds the PR number to the about sections you changed.',
+    `Update tests and docs that the change touches (about sections, uiNames.en.json, design-system.md) as ${o.guide ? 'the guidance' : 'AGENTS.md'} says; app_submit adds the PR number to the about sections you changed.`,
     'Research projects are read-only here: do not change notes, records, tasks or problems.',
     ...(!o.screen && proposalsOn() ? [PROPOSAL_BRIEF] : []),
   ]
@@ -86,8 +96,8 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
   // 중앙이 연 앱 고치기 · 피드백 대화는 중앙의 표(centralRules.ts)에서 하위 대화 몫도 읽는다 (11/30: 고위험 PR은 사용자가 합침 · 화면은 시안을 보이고 진행을 기다림, 그때는 이 차례에 끝내지 않아도 된다)
   if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn, ${MOCKUP_WAIT}. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF, RELAY_BRIEF, ...kidRules(), ...(o.place ? [placeBrief(o.place)] : []))
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
-  lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. Write to the user in Korean, briefly: result first.`)
-  return lines.join('\n')
+  lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. ${writeIn(o.lang)}, briefly: result first.`)
+  return withGuide(lines, o.guide)
 }
 
 /**
@@ -126,7 +136,7 @@ export const OWN_OUTPUT_BRIEF = 'Read saved tool output files (…/tool-results/
 export const SANDBOX_BRIEF = 'Shell commands here run inside an OS sandbox that cannot connect to this computer (localhost, 127.0.0.1, any port; the user cannot allow it): do not curl the app\'s own API or other local services, and do not retry in another form. Read app data with the workbench MCP tools.'
 
 /** boxed = 이 컴퓨터가 OS 격리를 띄울 수 있다(agentIsolation sandboxReady): Claude 연구 · 지식 대화의 명령은 격리 안에서 묻지 않고 돈다 (12/2, agentSandbox boxedBash) */
-export function briefFor(o: { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean }): string {
+export function briefFor(o: { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean } & Guided): string {
   const claude = !o.agent || o.agent === 'claude-code'
   const boxed = claude && o.rid !== CENTRAL_RID && !!o.boxed
   const also = o.scope.kind === 'project' ? o.scope.also ?? [] : []
@@ -139,7 +149,9 @@ export function briefFor(o: { rid: string; title: string; scope: ChatScope; writ
     o.write === 'read'
       ? `This conversation is read-only: do not change notes, records or files.${boxed ? '' : ' Commands that change files are blocked; reading and running commands follow the user\'s permission switches (the app may ask).'}`
       : `Change notes only with the workbench MCP tool edit_note (read_note first, pass its hash as baseHash); the user reviews each changed paragraph. Records: add_record / answer_record. Editing files directly is blocked; prefer edit_note over shell edits so the user can review them.${boxed ? '' : ' Commands follow the user\'s permission switches: deleting and anything outside the project folders (git push, installs, downloads) always asks.'}`,
-    `Start with the workbench MCP tools: rules (project ${o.rid}) and project_status; keep reads short and read more only when needed.`,
+    o.guide
+      ? `${GUIDE_AT_END}. Start with the workbench MCP tool project_status; rules gives the safety rules, the longer rules (part) and another project's rules (project). Keep reads short and read more only when needed.`
+      : `Start with the workbench MCP tools: rules (project ${o.rid}) and project_status; keep reads short and read more only when needed.`,
     // 늘 묻는 것 (12/1, 설정 › 권한과 자동화 범위와 같은 자료): 막힐 시도로 토큰을 쓰지 않게 미리 알린다
     ...(o.write === 'read' || boxed ? [] : [alwaysAskBrief()]),
   ]
@@ -153,8 +165,8 @@ export function briefFor(o: { rid: string; title: string; scope: ChatScope; writ
   if (proposalsOn()) lines.push(PROPOSAL_BRIEF)
   const busy = o.others.filter((c) => c.claims.length)
   if (busy.length) lines.push(`Other conversations are changing these files now; do not change them: ${busy.map((c) => `${c.title}: ${c.claims.join(', ')}`).join('; ')}.`)
-  lines.push('Write to the user in Korean, briefly: result first. Write math as $…$ inside a sentence and $$…$$ on its own lines; the conversation renders them.')
-  return lines.join('\n')
+  lines.push(`${writeIn(o.lang)}, briefly: result first. Write math as $…$ inside a sentence and $$…$$ on its own lines; the conversation renders them.`)
+  return withGuide(lines, o.guide)
 }
 
 /** 입력란에서 그대로 Claude Code에 넘기는 명령 (맥락 줄이기 · 맥락 보기) */

@@ -37,7 +37,7 @@ import { remoteServer } from '../serverRelay.js'
 import { claimedElsewhere, claimFeedback, releaseClaims } from '../feedbackClaims.js'
 import { hubOf } from '../deviceServer.js'
 import { agentAnswer } from '../ask.js'
-import { t, HERE } from '../i18n.js'
+import { agentLang, t, HERE } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
 import { setLocalChats } from './chatPlace.js'
 import { appVersionOf } from './appVersion.js'
@@ -46,6 +46,7 @@ import { startRoot } from '../workFolder.js'
 import type { RouteContext } from './context.js'
 import type { SendBody } from '../agentChatsBase.js'
 import { refuseCommand } from '../agentPrompts.js'
+import { agentGuide } from '../agentGuide.js'
 
 /** 화면의 입력란에서 사용자가 직접 보낸 말 (다시 시작 기다림에 줄 서지 않는다, agentChatsBase.ts holdsBack) */
 const typedBody = (m: C.ChatMessageBody): SendBody => ({ ...m, typed: true })
@@ -147,6 +148,9 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     ...(appWork && others && Object.keys(others).length && { apps: others }),
     ...(ctx.opts.feedbackDir && { feedback: { dir: ctx.opts.feedbackDir, written: () => ctx.feedbackWritten?.(), ...(claims && { claims }), elsewhere: () => !!remoteServer(ctx.opts), helpers: { free: () => hubOf(ctx).free(), assign: (name, keys) => hubOf(ctx).assign(name, keys), unstarted: () => hubOf(ctx).unstarted() } } }),
     settings: () => registry.agents,
+    // 받는 지침 · 말 (12/4 D1): 소개 절은 이 서버의 앱(저장소 또는 내려받은 앱 폴더), 사용자 원칙은 설정 폴더의 개인 저장소 사본
+    guide: (o) => agentGuide({ ...o, configDir: registry.configDir }),
+    lang: () => agentLang(registry.ui?.language),
     // 단체방 · 토론 (12/2): 이 컴퓨터의 config.yaml plugins: group-room. 새 설치는 꺼짐, 옛 설치는 켜짐
     groupRoom: () => groupRoomOn(registry.plugins),
     accounts: { claude: accounts, codex: codexAccounts },

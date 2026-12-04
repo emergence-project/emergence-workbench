@@ -25,10 +25,20 @@ export function currentLang(): Lang {
   return asLang(process.env.RW_LANG) ?? store.getStore() ?? asLang(fallback()) ?? 'en'
 }
 
+/** The language the screen sent last (x-rw-lang). Agents opened outside a request use it when Settings says system. */
+let screenLang: Lang | undefined
+
 /** Run a request handler with the screen's language. */
 export function withLang<T>(lang: Lang | undefined, run: () => T): T {
+  if (lang) screenLang = lang
   return lang ? store.run(lang, run) : run()
 }
+
+/**
+ * The language agents write to the user in (12/4 D1): Settings › language; for system, the language the screen sent last,
+ * since the browser decides it. Korean when unknown (the old fixed value).
+ */
+export const agentLang = (setting: unknown): Lang => asLang(setting) ?? screenLang ?? 'ko'
 
 /** Pick the text for the current language. */
 export const t = (ko: string, en: string): string => (currentLang() === 'ko' ? ko : en)

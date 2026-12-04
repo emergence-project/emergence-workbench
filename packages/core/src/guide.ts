@@ -42,12 +42,67 @@ export function guideBody(e: AboutEntry, depth = 3): string {
 const skillsFor = (sections: AboutEntry[], branch: GuideBranch) =>
   sections.filter((e) => e.md.skill && (!e.md.guide.length || e.md.guide.includes(branch)))
 
+/**
+ * 받는 지침의 한 층 (12/4 D 설계도 「받는 지침의 세 층」): 종류별 설정(설정 › 에이전트) · 프로젝트별 설정(프로젝트 정보 › 규칙)이
+ * 앱 기본값에 더하거나 빼는 소개 절의 키(<쪽>/<절>). 고치는 화면은 아직 없다(STATUS 할 일 27)
+ */
+export interface GuideLayer { add?: string[]; remove?: string[] }
+
+/**
+ * 받는 소개 절: 앱 기본값(머리말 guide:에 그 갈래를 적은 절) 위에 layers를 차례로 겹친다(뒤의 층이 앞선다).
+ * 앱 기본값은 앱이 그 갈래에 요구하는 것이라 어느 층도 빼지 못한다. 없는 키는 건너뛴다. 소개의 차례를 지킨다
+ */
+export function guideSections(sections: AboutEntry[], branch: GuideBranch, layers: readonly GuideLayer[] = []): AboutEntry[] {
+  const base = new Set(sections.filter((e) => e.md.guide.includes(branch)).map((e) => e.key))
+  const pick = new Set(base)
+  for (const l of layers) {
+    for (const k of l.add ?? []) pick.add(k)
+    for (const k of l.remove ?? []) if (!base.has(k)) pick.delete(k)
+  }
+  return sections.filter((e) => pick.has(e.key))
+}
+
+const moreLines = (sections: AboutEntry[], branch: GuideBranch): string[] => [
+  branch === 'use' ? '- 앱 소개의 다른 절: MCP `about`' : '- 고칠 파일의 소개 절: `pnpm agent:about <파일>`',
+  ...skillsFor(sections, branch).map((e) => `- 스킬 \`${e.md.skill}\`: ${e.md.summary?.ko ?? ''}`),
+]
+
 /** 갈래 하나의 지침 글 (sections는 소개의 차례대로) */
 export function assembleGuide(o: { sections: AboutEntry[]; branch: GuideBranch }): string {
   const parts = [GUIDE_NOTICE, HEADINGS[o.branch]]
-  for (const e of o.sections.filter((x) => x.md.guide.includes(o.branch))) parts.push(`## ${e.md.title.ko}\n\n${guideBody(e)}`)
-  const more = ['- 고칠 파일의 소개 절: `pnpm agent:about <파일>`', ...skillsFor(o.sections, o.branch).map((e) => `- 스킬 \`${e.md.skill}\`: ${e.md.summary?.ko ?? ''}`)]
-  parts.push(`## 더 읽을 것\n\n${more.join('\n')}`)
+  for (const e of guideSections(o.sections, o.branch)) parts.push(`## ${e.md.title.ko}\n\n${guideBody(e)}`)
+  parts.push(`## 더 읽을 것\n\n${moreLines(o.sections, o.branch).join('\n')}`)
+  return `${parts.join('\n\n')}\n`
+}
+
+/** 사용자 원칙 · 저장소 규칙 파일 하나 (file = 보이는 이름, text = 머리말을 뺀 본문) */
+export interface GuideFile { file: string; text: string }
+
+/** 마크다운 제목을 by 단계 내린다 (코드 블록 안은 그대로). 층 제목 아래에 넣으려고 */
+export function demoteHeadings(text: string, by: number): string {
+  let fence = false
+  return text.split('\n').map((l) => {
+    if (/^\s{0,3}(```|~~~)/.test(l)) fence = !fence
+    return !fence && /^#{1,6} /.test(l) ? `${'#'.repeat(by)}${l}` : l
+  }).join('\n')
+}
+
+/**
+ * 앱 안 대화가 받는 지침 (12/4 D1): 앱이 대화를 열 때 프롬프트에 넣는 글이고, 설정 › 에이전트 › 받는 지침이 같은 글을 보인다.
+ * 세 층: 앱 원칙(그 갈래의 소개 절, layers를 겹침) · 사용자 원칙(user) · 저장소 규칙(repo, 프로젝트 대화만. 중앙은 undefined)
+ */
+export function inAppGuide(o: { sections: AboutEntry[]; branch: GuideBranch; layers?: readonly GuideLayer[]; user: readonly GuideFile[]; repo?: readonly GuideFile[] }): string {
+  const app = guideSections(o.sections, o.branch, o.layers)
+  const parts = [
+    HEADINGS[o.branch],
+    '앱이 이 대화를 열 때 넣은 지침이다. 층은 셋이다: 앱 원칙(앱 소개) · 사용자 원칙 · 저장소 규칙. 저장소 규칙은 사용자 원칙에 더하거나 더 엄하게만 정한다. 이 대화에서 사용자가 직접 정한 것이 셋보다 앞선다.',
+    '## 앱 원칙 (앱 소개)',
+    ...(app.length ? app.map((e) => `### ${e.md.title.ko}\n\n${guideBody(e, 4)}`) : ['(이 앱에는 소개 절 파일이 없다)']),
+    '## 사용자 원칙',
+    ...(o.user.length ? o.user.map((u) => `### ${u.file}\n\n${demoteHeadings(u.text.trim(), 3)}`) : ['(아직 없다: 설정 › 공통 규칙)']),
+  ]
+  if (o.repo) parts.push('## 저장소 규칙', ...(o.repo.length ? o.repo.map((r) => `### ${r.file}\n\n${demoteHeadings(r.text.trim(), 3)}`) : ['(이 저장소에는 AGENTS.md가 없다)']))
+  parts.push(`## 더 읽을 것\n\n${moreLines(o.sections, o.branch).join('\n')}`)
   return `${parts.join('\n\n')}\n`
 }
 

@@ -50,6 +50,24 @@ describe('Claude Code skills and connectors in app chats', () => {
     expect(skillsPluginDir(path.join(home, 'p'))).not.toBe(dir)
   })
 
+  it('adds the work folder\'s repository skills; a user skill of the same name wins (12/4 D1)', () => {
+    const repo = path.join(home, 'repo')
+    const repoSkill = (id: string, head: string) => {
+      fs.mkdirSync(path.join(repo, '.claude', 'skills', id), { recursive: true })
+      fs.writeFileSync(path.join(repo, '.claude', 'skills', id, 'SKILL.md'), `${head}\n\nrepo body\n`)
+    }
+    expect(skillsPluginDir(path.join(home, 'p'), repo)).toBeNull()
+    repoSkill('rw-pr', '---\nname: rw-pr\ndescription: PR\n---')
+    repoSkill('report', '---\nname: report\ndescription: repo report\n---')
+    skill('report', '---\nname: report\ndescription: my report\n---')
+    const dir = skillsPluginDir(path.join(home, 'p'), repo)!
+    expect(fs.readdirSync(path.join(dir, 'skills')).sort()).toEqual(['report', 'rw-pr'])
+    expect(fs.readFileSync(path.join(dir, 'skills', 'report', 'SKILL.md'), 'utf8')).toContain('my report')
+    expect(fs.readFileSync(path.join(dir, 'skills', 'rw-pr', 'SKILL.md'), 'utf8')).toContain('repo body')
+    // 저장소 스킬이 없는 대화는 사용자 스킬만 (다른 폴더)
+    expect(fs.readdirSync(path.join(skillsPluginDir(path.join(home, 'p'))!, 'skills'))).toEqual(['report'])
+  })
+
   it('tells the agent how to use an attached connector', () => {
     expect(promptOf('찾아 줘', [{ kind: 'connector', ref: 'zotero', label: 'zotero' }])).toContain('connector (MCP server; its tools are mcp__<name>__*, use them for this): zotero')
   })

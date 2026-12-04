@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aboutEntries } from './about-guide.js'
-import { GUIDE_BLOCK_BEGIN, GUIDE_BLOCK_END, GUIDE_NOTICE, aboutOrder, assembleGuide, inAboutOrder, replaceBlock, skillFile, USER_SKILL_NOTICE, userBlock, userSkillFile } from './guide.js'
+import { GUIDE_BLOCK_BEGIN, GUIDE_BLOCK_END, GUIDE_NOTICE, aboutOrder, assembleGuide, demoteHeadings, guideSections, inAboutOrder, inAppGuide, replaceBlock, skillFile, USER_SKILL_NOTICE, userBlock, userSkillFile } from './guide.js'
 
 const sec = (front: string, ko: string) => `---\n${front}\n---\n<!-- ko -->\n${ko}\n<!-- en -->\n- English only\n### Decisions\n- 2026-01-01 english decision\n`
 
@@ -67,6 +67,51 @@ describe('지침 조립 (assembleGuide)', () => {
       expect(g).not.toContain('#/about')
       expect(g).not.toContain('](#')
     }
+  })
+})
+
+describe('받는 절의 세 층 (guideSections)', () => {
+  const keys = (branch: 'inside' | 'use', layers?: Parameters<typeof guideSections>[2]) => guideSections(sections, branch, layers).map((e) => e.key)
+  it('층이 없으면 앱 기본값(guide:에 그 갈래를 적은 절)이다', () => {
+    expect(keys('use')).toEqual(['principles/working', 'agents/use'])
+  })
+  it('층이 절을 더하고, 뒤의 층이 앞의 층이 더한 절을 뺄 수 있다. 소개의 차례를 지킨다', () => {
+    expect(keys('use', [{ add: ['home/plain', 'agents/dev'] }])).toEqual(['principles/working', 'agents/dev', 'agents/use', 'home/plain'])
+    expect(keys('use', [{ add: ['home/plain'] }, { remove: ['home/plain'] }])).toEqual(['principles/working', 'agents/use'])
+  })
+  it('앱 기본값은 어느 층도 빼지 못하고, 없는 키는 건너뛴다', () => {
+    expect(keys('use', [{ remove: ['principles/working'] }, { add: ['no/such'] }])).toEqual(['principles/working', 'agents/use'])
+  })
+})
+
+describe('앱 안 대화의 지침 (inAppGuide)', () => {
+  const user = [{ file: 'rules/all.md', text: '# 모든 에이전트 원칙\n\n1. 두괄식\n```\n# 코드\n```' }]
+  it('세 층의 제목 아래 앱 원칙 · 사용자 원칙(제목을 내림) · 저장소 규칙을 차례로 둔다', () => {
+    const g = inAppGuide({ sections, branch: 'use', user, repo: [{ file: 'AGENTS.md', text: '# 저장소\n- 계획 먼저' }] })
+    expect(g.startsWith('# 앱을 쓰는 에이전트의 지침\n')).toBe(true)
+    expect(g).not.toContain(GUIDE_NOTICE)
+    const at = (x: string) => { const i = g.indexOf(x); expect(i, x).toBeGreaterThan(-1); return i }
+    expect(at('## 앱 원칙 (앱 소개)')).toBeLessThan(at('### 작업 원칙'))
+    expect(at('#### 지킬 것')).toBeLessThan(at('## 사용자 원칙'))
+    expect(at('### rules/all.md\n\n#### 모든 에이전트 원칙')).toBeLessThan(at('## 저장소 규칙'))
+    expect(g).toContain('```\n# 코드\n```')
+    expect(at('### AGENTS.md\n\n#### 저장소')).toBeLessThan(at('## 더 읽을 것'))
+    expect(g).toContain('- 앱 소개의 다른 절: MCP `about`')
+    expect(g).not.toContain('## 개발 규칙')
+  })
+  it('중앙(repo 없음)은 저장소 규칙 층이 없고, 저장소에 규칙 파일이 없으면 그렇다고 적는다. 사용자 원칙이 없어도 적는다', () => {
+    expect(inAppGuide({ sections, branch: 'use', user: [] })).not.toContain('## 저장소 규칙')
+    const g = inAppGuide({ sections, branch: 'inside', user: [], repo: [] })
+    expect(g).toContain('(아직 없다: 설정 › 공통 규칙)')
+    expect(g).toContain('(이 저장소에는 AGENTS.md가 없다)')
+    expect(g).toContain('### 개발 규칙')
+    expect(g).toContain('- 고칠 파일의 소개 절: `pnpm agent:about <파일>`')
+  })
+  it('종류별 · 프로젝트별 층을 겹친다', () => {
+    expect(inAppGuide({ sections, branch: 'use', user: [], layers: [{ add: ['home/plain'] }] })).toContain('### 평범한 절')
+  })
+  it('제목 내리기는 코드 블록 안을 건드리지 않는다', () => {
+    expect(demoteHeadings('# a\n```\n# b\n```\n## c', 2)).toBe('### a\n```\n# b\n```\n#### c')
   })
 })
 

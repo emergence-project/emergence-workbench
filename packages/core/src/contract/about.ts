@@ -76,3 +76,22 @@ export const AboutGuide = z.object({
 
 export type AboutGuideQuery = z.infer<typeof AboutGuideQuery>
 export type AboutGuide = z.infer<typeof AboutGuide>
+
+/** 받는 지침을 보이는 대화 종류 (서버 agentGuide.ts GUIDE_KINDS와 같은 목록) */
+export const AGENT_GUIDE_KINDS = ['outside', 'app', 'feedback', 'central', 'project'] as const
+
+/** GET /api/agent-guide?kind=&project=: 그 종류의 대화가 받는 지침 (12/4 D1, 설정 › 에이전트 › 받는 지침 · 프로젝트 정보 › 규칙) */
+export const AgentGuideQuery = z.object({
+  kind: z.enum(AGENT_GUIDE_KINDS),
+  /** kind가 project일 때 그 연구 (없으면 저장소 규칙 층이 빈다) */
+  project: z.string().max(200).optional(),
+})
+
+export const AgentGuide = z.object({
+  kind: z.enum(AGENT_GUIDE_KINDS),
+  /** 프롬프트에 넣는 글 그대로 */
+  text: z.string(),
+}).strict()
+
+export type AgentGuideQuery = z.infer<typeof AgentGuideQuery>
+export type AgentGuide = z.infer<typeof AgentGuide>

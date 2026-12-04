@@ -1,0 +1,90 @@
+// 받는 지침 (12/4 D1): 대화 종류마다 다른 글을 만들고, 프롬프트에 그 글이 들어가는지
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { agentGuide, GUIDE_KINDS } from './agentGuide.js'
+import { appBriefFor, briefFor, GUIDE_AT_END } from './agentPrompts.js'
+import { appFile } from './agentPaths.js'
+
+let tmp: string, configDir: string, repo: string
+beforeEach(() => {
+  tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-guide-'))
+  configDir = path.join(tmp, 'config')
+  repo = path.join(tmp, 'repo')
+  const rules = path.join(configDir, 'personal', 'rules')
+  fs.mkdirSync(rules, { recursive: true })
+  fs.mkdirSync(repo)
+  fs.writeFileSync(path.join(rules, 'all.md'), '---\ntitle: 모든 에이전트\n---\n# 모든 에이전트 원칙\n\n- 두괄식 ALL\n')
+  fs.writeFileSync(path.join(rules, 'app-dev.md'), '# 앱 개발 원칙\n\n- 버그는 바로 APPDEV\n')
+  fs.writeFileSync(path.join(rules, 'research.md'), '# 연구 원칙\n\n- 물리 검토는 사람 RESEARCH\n')
+  fs.writeFileSync(path.join(repo, 'AGENTS.md'), '# 이 저장소\n\n- 계획 먼저 REPO\n')
+  delete process.env.RW_COMMON_RULES
+})
+afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }))
+
+const g = (kind: (typeof GUIDE_KINDS)[number]) => agentGuide({ kind, configDir, repo })
+
+describe('대화 종류마다 받는 지침 (agentGuide)', () => {
+  it('앱 고치기 · 피드백: 작업 · 개발 원칙과 관리 방침, 사용자 원칙 「모든 에이전트」 · 「앱 개발」. 저장소 규칙 층은 없다(AGENTS.md는 같은 절의 사본)', () => {
+    for (const kind of ['app', 'feedback'] as const) {
+      const t = g(kind)
+      for (const x of ['### 작업 원칙', '### 개발 원칙', '### 관리 방침', '### rules/all.md', 'ALL', 'APPDEV']) expect(t, `${kind} ${x}`).toContain(x)
+      expect(t).not.toContain('RESEARCH')
+      expect(t).not.toContain('## 저장소 규칙')
+      expect(t).not.toContain('title: 모든 에이전트')
+    }
+  })
+
+  it('프로젝트: 작업 원칙만(개발 원칙 없음), 「모든 에이전트」 · 「연구」, 그 저장소의 AGENTS.md', () => {
+    const t = g('project')
+    for (const x of ['### 작업 원칙', 'ALL', 'RESEARCH', '## 저장소 규칙', '### AGENTS.md', 'REPO']) expect(t, x).toContain(x)
+    expect(t).not.toContain('### 개발 원칙')
+    expect(t).not.toContain('APPDEV')
+  })
+
+  it('중앙: 저장소 규칙 층이 없다', () => {
+    const t = g('central')
+    expect(t).toContain('RESEARCH')
+    expect(t).not.toContain('## 저장소 규칙')
+    expect(t).not.toContain('REPO')
+  })
+
+  it('앱 밖 개발: 저장소의 AGENTS.md와 같은 조립에 사용자 파일 구역의 원칙', () => {
+    const t = g('outside')
+    expect(t.startsWith(fs.readFileSync(appFile('AGENTS.md'), 'utf8'))).toBe(true)
+    expect(t).toContain('APPDEV')
+    expect(t).not.toContain('RESEARCH')
+  })
+
+  it('다섯 종류가 서로 다른 글이다 (앱 고치기와 피드백은 아직 같다: D2에서 피드백 규칙을 더한다)', () => {
+    expect(new Set(GUIDE_KINDS.map(g)).size).toBe(4)
+  })
+
+  it('사용자 원칙이 없으면 그렇다고 적는다', () => {
+    expect(agentGuide({ kind: 'central', configDir: path.join(tmp, 'none') })).toContain('(아직 없다: 설정 › 공통 규칙)')
+  })
+})
+
+describe('안내 끝에 받는 지침을 붙인다', () => {
+  it('앱 고치기: AGENTS.md를 읽으라고 하지 않고, 끝에 그 글을 붙인다. 말은 설정을 따른다', () => {
+    const guide = g('app')
+    const b = appBriefFor({ branch: 'claude/x', write: 'notes', guide, lang: 'en' })
+    expect(b).toContain(GUIDE_AT_END)
+    expect(b).not.toContain('Read AGENTS.md once')
+    expect(b.endsWith(guide.trim())).toBe(true)
+    expect(b).toContain('Write to the user in English')
+    expect(appBriefFor({ branch: 'claude/x', write: 'notes' })).toContain('Read AGENTS.md once')
+  })
+
+  it('프로젝트 · 중앙: rules부터 시작하라고 하지 않고, 끝에 그 글을 붙인다', () => {
+    const guide = g('project')
+    const o = { rid: 'p1', title: 'P', scope: { kind: 'project' as const }, write: 'notes' as const, others: [] }
+    const b = briefFor({ ...o, guide })
+    expect(b).toContain(GUIDE_AT_END)
+    expect(b).not.toContain('Start with the workbench MCP tools: rules')
+    expect(b.endsWith(guide.trim())).toBe(true)
+    expect(b).toContain('Write to the user in Korean')
+    expect(briefFor(o)).toContain('Start with the workbench MCP tools: rules (project p1)')
+  })
+})
