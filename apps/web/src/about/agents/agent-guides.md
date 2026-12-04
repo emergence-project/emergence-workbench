@@ -47,6 +47,7 @@ mcp: [rules]
 - 2026-12-04 이 앱 저장소의 `AGENTS.md`에 있던 작업 원칙 다섯(두괄식 · 정본 하나 등)은 사용자 원칙이다. 정본은 설정 › 공통 규칙으로 옮기고, 이 저장소의 `AGENTS.md`는 저장소 규칙이 된다(12/3 「`AGENTS.md`에는 일반 원칙」을 바꿈).
 - 2026-12-04 앱의 프로젝트마다 그 저장소의 `AGENTS.md`를 프로젝트 규칙으로 둘 수 있다.
 - 2026-12-04 앱을 쓰는 에이전트에게는 앱 원칙 가운데 작업 원칙만 준다. 받는 에이전트는 절 머리말에 적는다.
+- 2026-12-04 소개 › 작업 원칙에서 개발에만 맞는 두 줄(「고친 것은 바로 반영한다」 · 「남긴 말은 기록으로 이어진다」)을 뺐다. 앱을 쓰는 에이전트도 이 절을 받기 때문이다. 두 줄의 내용은 관리 방침과 피드백 쪽에 있다.
 - 2026-12-04 Codex에게는 생성 명령이 `AGENTS.md` 끝에 `pnpm agent:guide`를 가리키는 한 줄을 넣는다.
 - 2026-12-04 앱이 세 층을 건네면 세 층 모두를 앱에서 보고 고칠 수 있어야 하고, 앱 고치기 프롬프트의 「Read CLAUDE.md first」는 지운다.
 - 2026-12-04 설정 › 에이전트에서 에이전트마다 실제로 받는 글을 볼 수 있게 한다.
@@ -86,6 +87,7 @@ mcp: [rules]
 - 2026-12-04 The five working principles in this app repository's `AGENTS.md` (bottom line first, one source of truth, and so on) are your principles. Their source of truth moves to Settings › Common rules, and this repository's `AGENTS.md` becomes repository rules (changes the 12/3 decision "general principles go in `AGENTS.md`").
 - 2026-12-04 Each project in the app can have its repository's `AGENTS.md` as its project rules.
 - 2026-12-04 The agent using the app gets only the working principles among the app principles. Which agents receive a section is written in its front matter.
+- 2026-12-04 Two development-only lines ("Fixes ship right away", "What you leave turns into records") were removed from About › Working principles, because the agent using the app also receives that section. What they said is in How changes land and the Feedback pages.
 - 2026-12-04 For Codex, the generator adds a line at the end of `AGENTS.md` pointing to `pnpm agent:guide`.
 - 2026-12-04 Once the app hands over the three layers, all three must be viewable and editable in the app, and "Read CLAUDE.md first" is removed from the App fixes prompt.
 - 2026-12-04 Settings › Agents shows the text each agent actually receives.
