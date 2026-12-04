@@ -28,6 +28,7 @@ mcp: [rules]
 - **만들 길 (아직 없음).**
   - 생성기 하나가 세 층을 묶어 에이전트마다 받을 글을 만듭니다. 서버와, 서버 없이 도는 `pnpm agent:guide`가 같은 계산을 씁니다.
   - 출구는 셋입니다: 앱 밖 개발 에이전트의 대화 시작 훅, 앱 안 에이전트의 앱 프롬프트, MCP `rules`. 앱 밖 개발 에이전트에게는 도구 훅이 읽거나 고친 파일의 절도 넣습니다.
+  - 시작할 때 받는 상태와 찾을 때 읽는 안내도 에이전트마다 다릅니다. 앱 밖에서 개발하는 에이전트는 `STATUS.md`를, 앱 안에서 개발하는 에이전트는 앱이 맡긴 일 하나만, 앱을 쓰는 에이전트는 그 프로젝트의 상태를 받습니다. 앱을 개발하는 둘은 고치는 파일의 소개 절을, 앱을 쓰는 에이전트는 MCP `about` · `rules`를 찾아 읽습니다.
   - 앱을 쓰는 에이전트에게는 앱 원칙 가운데 작업 원칙만 줍니다. 받는 에이전트는 절 머리말에 적습니다.
   - Codex는 `AGENTS.md`만 읽으므로, 생성 명령이 `AGENTS.md` 끝에 「앱 원칙 · 사용자 원칙은 `pnpm agent:guide`로 읽는다」 한 줄을 넣습니다.
   - 프로젝트 정보 › 규칙에서 `AGENTS.md`를 연필로 고칩니다. 앱이 세 층을 건네면 앱 고치기 프롬프트의 「Read CLAUDE.md first」는 지웁니다.
@@ -49,6 +50,7 @@ mcp: [rules]
 - 2026-12-04 앱을 쓰는 에이전트에게는 앱 원칙 가운데 작업 원칙만 준다. 받는 에이전트는 절 머리말에 적는다.
 - 2026-12-04 소개 › 작업 원칙에서 개발에만 맞는 두 줄(「고친 것은 바로 반영한다」 · 「남긴 말은 기록으로 이어진다」)을 뺐다. 앱을 쓰는 에이전트도 이 절을 받기 때문이다. 두 줄의 내용은 관리 방침과 피드백 쪽에 있다.
 - 2026-12-04 사용자 원칙은 「모든 에이전트」(작업 원칙 다섯) · 「연구」 · 「앱 개발」 세 부분이다. 사람에 따라 달라지는 것만 두고, 한 저장소에만 걸리는 것은 저장소 규칙에 둔다. 개인 저장소 `rules/`에 파일 셋(`all.md` · `research.md` · `app-dev.md`)으로 둔다.
+- 2026-12-04 시작할 때 받는 상태: 앱 밖 개발은 `STATUS.md`, 앱 안 개발은 앱이 맡긴 일 하나, 앱을 쓰는 에이전트는 그 프로젝트의 상태다. 앱 안 개발에 `STATUS.md`를 주지 않는 것은 그 대화가 요청 하나만 처리해, 할 일 전체가 그 일에 쓸모가 없기 때문이다(작은 세상). 필요한 「같은 파일의 열린 PR」은 앱이 대화를 열 때 확인한다.
 - 2026-12-04 Codex에게는 생성 명령이 `AGENTS.md` 끝에 `pnpm agent:guide`를 가리키는 한 줄을 넣는다.
 - 2026-12-04 앱이 세 층을 건네면 세 층 모두를 앱에서 보고 고칠 수 있어야 하고, 앱 고치기 프롬프트의 「Read CLAUDE.md first」는 지운다.
 - 2026-12-04 설정 › 에이전트에서 에이전트마다 실제로 받는 글을 볼 수 있게 한다.
@@ -69,6 +71,7 @@ mcp: [rules]
 - **Paths to build (not there yet).**
   - One generator combines the three layers into the text each agent receives. The server and `pnpm agent:guide`, which runs without the server, use the same computation.
   - There are three outlets: a conversation-start hook for the agent developing from outside, the app prompt for agents inside the app, and the MCP `rules` tool. For the agent developing from outside, a tool hook also adds the sections for the files it reads or changes.
+  - The status received at the start and the guides looked up later also differ by agent. The agent developing from outside receives `STATUS.md`, the agent developing inside the app receives only the one job the app gave it, and the agent using the app receives that project's status. The two that develop the app look up the About sections of the files they change; the agent using the app looks things up with the MCP `about` and `rules` tools.
   - The agent using the app gets only the working principles among the app principles. Which agents receive a section is written in its front matter.
   - Codex reads only `AGENTS.md`, so the generator adds one line at the end of `AGENTS.md`: "Read the app and your principles with `pnpm agent:guide`."
   - `AGENTS.md` can be edited with the pencil in Project info › Rules. Once the app hands over all three layers, "Read CLAUDE.md first" is removed from the App fixes prompt.
@@ -90,6 +93,7 @@ mcp: [rules]
 - 2026-12-04 The agent using the app gets only the working principles among the app principles. Which agents receive a section is written in its front matter.
 - 2026-12-04 Two development-only lines ("Fixes ship right away", "What you leave turns into records") were removed from About › Working principles, because the agent using the app also receives that section. What they said is in How changes land and the Feedback pages.
 - 2026-12-04 Your principles have three parts: "All agents" (the five working principles), "Research" and "App development". They hold only what depends on the person; what applies to one repository only is a repository rule. They are three files in the personal repository's `rules/` (`all.md`, `research.md`, `app-dev.md`).
+- 2026-12-04 Status at the start: `STATUS.md` for the agent developing from outside, the one job the app gave for the agent developing inside, and that project's status for the agent using the app. The agent developing inside gets no `STATUS.md` because that conversation handles one request, and the whole to-do list does not help with it (small world). The one thing it needs, open PRs on the same files, the app checks when it opens the conversation.
 - 2026-12-04 For Codex, the generator adds a line at the end of `AGENTS.md` pointing to `pnpm agent:guide`.
 - 2026-12-04 Once the app hands over the three layers, all three must be viewable and editable in the app, and "Read CLAUDE.md first" is removed from the App fixes prompt.
 - 2026-12-04 Settings › Agents shows the text each agent actually receives.
