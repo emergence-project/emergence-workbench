@@ -7,6 +7,7 @@ import { WorkbenchError } from '../workbench.js'
 import { aboutFind, aboutList, aboutText } from '@rw/core'
 import { readAboutEntries } from '../aboutGuide.js'
 import { agentGuide } from '../agentGuide.js'
+import { readProtectedList } from '../protectedList.js'
 import { t } from '../i18n.js'
 import type { RouteContext } from './context.js'
 
@@ -59,4 +60,6 @@ export function registerAbout(app: FastifyInstance, ctx: RouteContext): void {
     const repo = q.kind === 'project' && q.project && registry.list().some((r) => r.id === q.project) ? ctx.repoPath(q.project) : undefined
     return { kind: q.kind, text: agentGuide({ kind: q.kind, configDir: registry.configDir, ...(repo && { repo }) }) }
   })
+  // 보호 경로 목록 (12/4 D3): 앱 고치기 대화의 판정이 쓰는 목록과 같은 함수. 읽기만
+  app.get('/api/agent-guide/protected', replies(C.ProtectedList), async (): Promise<C.ProtectedList> => ({ paths: readProtectedList() }))
 }

@@ -6,6 +6,8 @@ summary:
   en: Guidance has three layers (app principles, your principles, repository rules), and every source of truth lives in the app. How each of the three agents receives each layer, and the paths not built yet.
 code:
   - packages/core/src/guide.ts
+  - packages/core/src/chat-protected.ts
+  - apps/server/src/protectedList.ts
   - apps/server/src/agentRules.ts
   - apps/server/src/aboutGuide.ts
   - apps/server/src/agentPrompts.ts
@@ -36,6 +38,7 @@ mcp: [rules]
   - 대화에서 쓰는 말은 설정 › 화면의 언어를 따릅니다. 언어가 「시스템」이면 마지막으로 연 화면의 말을 씁니다.
   - 내려받는 앱에도 소개 절 파일을 넣습니다. 그래서 앱 저장소가 없는 맥에서도 같은 글을 만듭니다.
   - 보기와 고치기: 앱 원칙은 소개 › 원칙(앱 고치기 대화로 고침), 사용자 원칙은 설정 › 공통 규칙(연필로 고침), 저장소 규칙은 프로젝트 정보 › 규칙(읽기만)입니다. 설정 › 에이전트 › 받는 지침에서 다섯 종류가 받는 글 전체를 펼쳐 읽고, 프로젝트 정보 › 규칙에서 그 프로젝트의 대화가 받는 글을 읽습니다. 두 화면의 글은 프롬프트에 넣는 글과 같은 함수로 만듭니다.
+  - 보호 경로: 앱 고치기 대화가 [개발 원칙](#/about/principles)의 보호 경로를 고치기 도구로 고치려 하면, 맡기는 정도와 상관없이 「늘」 없는 크리티컬 카드로 한 번씩 묻습니다(`packages/core/src/chat-protected.ts`, `apps/server/src/protectedList.ts`). 목록은 대화의 작업 폴더가 아니라 도는 앱의 폴더에서 읽습니다. 에이전트가 작업 사본의 목록을 고쳐 제 보호를 풀지 못하게 하기 위해서입니다. 목록을 읽지 못하면 모든 고치기를 묻습니다. 경로는 대소문자 · 호환 글자를 접고, 작업 폴더 안의 링크를 따라간 자리로도 봅니다. 목록의 정본 파일은 고위험 영역이라, 그 줄을 지운 PR은 사용자 승인으로만 합칩니다. 명령으로 고친 것은 CI `protected`가 PR의 `허락:` 줄로 잡습니다. 설정 › 에이전트 › 받는 지침에서 같은 목록을 봅니다.
 - **대화 종류마다 받는 도구 (12/4 코드 기준).** 역할은 글이 아니라 도구와 허락이 준다. 모두 앱 MCP의 읽기 도구 · `about` · `rules` · `app_version`을 받는다.
   - 앱 밖 개발: 피드백 처리 도구(`feedback_turns` · `feedback_read` · `feedback_answer`)를 더 받는다. 파일 고치기와 명령은 Claude Code · Codex의 권한 설정을 따르고, 앱의 판정은 걸리지 않는다. 스킬과 커넥터는 그 도구의 것이다.
   - 앱 고치기 · 피드백: PR 도구(`app_submit` · `app_checks` · `app_merge`)와 그림 묻기 · 대화 읽기 도구를 더 받고, 연구 기록을 쓰는 도구는 막힌다. 파일 고치기와 명령은 작업 사본 안에서만 열린다. OS 격리는 없다. `app_merge`는 피드백 대화에서 고위험이 아닌 PR이면 서버가 거절한다. 스킬은 사용자 스킬과 앱 저장소의 스킬이다.
@@ -86,6 +89,8 @@ mcp: [rules]
 - 2026-12-04 앱 안 대화의 말은 설정 › 화면의 언어를 따르고, 「시스템」이면 마지막으로 연 화면의 말을 쓴다. 까닭: 대화는 화면 요청 밖에서 열리기도 해 그때의 화면 말을 모른다. 출처: 사용자 승인(12/4 D 설계도).
 - 2026-12-04 피드백 처리 규칙은 기능 절(소개 › 피드백)로 두고, 피드백 대화는 대화 종류 층으로 그 절을 늘 받는다. 까닭: 규범 절은 소개 건네기가 모든 앱 고치기 대화에 통째로 주므로, 피드백 대화에만 필요한 규칙이 다른 대화에 간다. 출처: D 설계도의 규범 절 안을 구현 중 바꿈(12/4 D2).
 - 2026-12-04 개인 `CLAUDE.md`(관리자의 개인 규칙)는 쓰지 않는다. 남은 규칙은 맞는 층(피드백 처리 규칙 · 사용자 원칙)으로 옮겼다. 까닭: 한 맥의 앱 밖 Claude만 읽는 규칙은 다른 에이전트에게 닿지 않는다. 출처: 사용자 승인(12/4 D 설계도).
+- 2026-12-04 앱 고치기 대화는 보호 경로를 고치기 전에 사용자만 답하는 카드로 묻고, 목록은 도는 앱의 폴더에서 읽는다. 까닭: 앱 밖 Claude Code의 묻기 규칙과 같은 보호를 앱 안에도 걸고, 에이전트가 작업 사본의 목록을 고쳐 보호를 풀지 못하게 한다. 출처: 사용자 승인(12/4 D 설계도, D3).
+- 2026-12-04 피드백 대화가 묻지 않고 읽는 개인 저장소 자리는 그 저장소 폴더의 공개용 자리다. 까닭: 개인 규칙 파일을 지우면서 그 파일로 폴더를 찾던 길이 끊겼다. 출처: D3 구현 중 결정.
 
 <!-- en -->
 - There are three agents: the agent that develops the app from outside it (Claude Code, Codex), the agent that develops the app inside it (App fixes and feedback conversations), and the agent that uses the app inside it (Central and project conversations).
@@ -107,6 +112,7 @@ mcp: [rules]
   - Conversations write in the language set in Settings › Display. When it is "System", they use the language of the screen you opened last.
   - The downloaded app also includes the About section files, so it builds the same text on a Mac without the app repository.
   - Viewing and editing: app principles in About › Principles (edited through an App fixes conversation), your principles in Settings › Common rules (edited with the pencil), repository rules in Project info › Rules (read only). Settings › Agents › Guidance agents receive shows the full text each of the five kinds receives, and Project info › Rules shows the text that project's conversations receive. Both screens build the text with the same function as the prompt.
+  - Protected paths: when an App fixes conversation tries to change a protected path in the [development principles](#/about/principles) with an edit tool, it asks once with a critical card that has no "always", whatever the trust level (`packages/core/src/chat-protected.ts`, `apps/server/src/protectedList.ts`). The list is read from the running app's folder, not from the conversation's work folder, so the agent cannot lift its own protection by editing its copy of the list. If the list cannot be read, every edit asks. Paths are compared with case and compatibility characters folded, and also at the place a link inside the work folder points to. The list's source file is a high-risk area, so a pull request that removes a line merges only with your approval. Changes made by commands are caught by CI `protected` through the pull request's `허락:` line. Settings › Agents › Guidance agents receive shows the same list.
 - **Tools each conversation kind receives (code as of 12/4).** The role comes from tools and permissions, not text. Every kind gets the app MCP read tools, `about`, `rules` and `app_version`.
   - Developing outside: also gets the feedback tools (`feedback_turns`, `feedback_read`, `feedback_answer`). File edits and commands follow Claude Code's or Codex's own permission settings; the app's checks do not apply. Skills and connectors are that tool's own.
   - App fixes and feedback: also get the pull request tools (`app_submit`, `app_checks`, `app_merge`) and tools to ask about mockups and read conversations, and the tools that write research records are blocked. File edits and commands are open only inside the work copy. There is no OS sandbox. In a feedback conversation the server refuses `app_merge` for a pull request that is not high risk. Skills are your user skills and the app repository's skills.
@@ -157,3 +163,5 @@ mcp: [rules]
 - 2026-12-04 Conversations in the app write in the language set in Settings › Display, and in the language of the screen you opened last when it is "System". Why: a conversation can open outside a screen request, when the screen language is unknown. Source: your approval (12/4, D blueprint).
 - 2026-12-04 The feedback handling rules are a feature section (About › Feedback), and feedback conversations always receive it through the conversation kind layer. Why: the about hook hands norm sections in full to every App fixes conversation, so rules only feedback conversations need would reach the others. Source: changed from the D blueprint's norm section during implementation (12/4, D2).
 - 2026-12-04 The personal `CLAUDE.md` (the maintainer's personal rules) is not used. Its remaining rules moved to the layer they belong to (the feedback handling rules, your principles). Why: rules only Claude outside the app on one Mac reads never reach other agents. Source: your approval (12/4, D blueprint).
+- 2026-12-04 App fixes conversations ask with a card only you can answer before changing a protected path, and read the list from the running app's folder. Why: the same protection that Claude Code's ask rules give outside the app applies inside it, and the agent cannot lift its protection by editing the list in its work copy. Source: your approval (12/4, D blueprint, D3).
+- 2026-12-04 The personal repository places a feedback conversation reads without asking are the public places of that repository's folder. Why: deleting the personal rules file cut the path that found the folder through it. Source: decided while implementing D3.

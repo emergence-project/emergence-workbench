@@ -69,8 +69,8 @@ export interface AppWork {
   prMerged?(dir: string, branch: string, number?: number): Promise<{ number: number; sha: string } | undefined>
   /** 그 브랜치의 마지막 CI가 찍은 화면 그림 하나 (산출물 shots의 <name>.png). 없으면 null */
   shot(dir: string, branch: string, name: string): Promise<Buffer | null>
-  /** 관리자 개인 규칙 파일 (맥 사본이 있으면 안내에 적는다) */
-  rules?: string
+  /** 개인 저장소 사본의 폴더 (피드백 대화가 공개용 자리를 묻지 않고 읽는다, personalReadable). 12/4 D3 전에는 그 안의 개인 규칙 파일이었다 */
+  personal?: string
   /** 작업 폴더에서 바뀐 파일 (명령으로 고친 것도 대화에 보이려고) */
   diff?(dir: string): Promise<FileDiff[]>
   /** 작업 폴더의 지금 모습을 찍어 둔다 (무시하는 파일은 빼고 새 파일은 넣는다) */
@@ -228,18 +228,18 @@ const MergedPrs = z.array(z.object({ number: z.number(), mergeCommit: z.object({
 
 /**
  * 피드백 대화가 묻지 않고 읽는 개인 저장소 자리 (11/23: 안내가 개인 규칙을 읽으라 하는데 허락 카드에 막혀 멈췄다).
- * 규칙 파일과 그 폴더의 공개용 자리(README · rules/ · planning/ · feedback/ · ops/ …)만. 기계 설정(_settings)과 대화 기록(_chats)은 빼고, 읽기만이다
+ * 그 폴더의 공개용 자리(README · rules/ · planning/ · feedback/ · ops/ …)만. 기계 설정(_settings)과 대화 기록(_chats)은 빼고, 읽기만이다.
+ * 12/4 D3: 개인 규칙 파일이 없어져 폴더를 바로 받는다
  */
-export function personalReadable(rules?: string): string[] {
-  if (!rules) return []
-  const dir = path.dirname(rules)
+export function personalReadable(dir?: string): string[] {
+  if (!dir) return []
   let names: string[] = []
-  try { names = fs.readdirSync(dir) } catch { /* 폴더가 없으면 규칙 파일만 */ }
-  return [rules, ...names.filter((n) => !/^[._]/.test(n)).map((n) => path.join(dir, n))]
+  try { names = fs.readdirSync(dir) } catch { /* 폴더가 없으면 없음 */ }
+  return names.filter((n) => !/^[._]/.test(n)).map((n) => path.join(dir, n))
 }
 
 /** 실제: 앱 저장소(root)의 worktree를 base/<대화 id>에, PR은 gh로 */
-export function appWorktrees(root: string, base: string, rules?: string, profile: AppProfile = THIS_APP, ghRun: Gh = gh): AppWork {
+export function appWorktrees(root: string, base: string, personal?: string, profile: AppProfile = THIS_APP, ghRun: Gh = gh): AppWork {
   // 치운 작업 폴더의 대화도 PR을 물을 수 있게: 폴더가 없으면 앱 저장소에서 묻는다 (11/20 prMerged, 11/25 치우기)
   const at = (dir: string) => (fs.existsSync(dir) ? dir : root)
   const prOf = async (dir: string, branch: string): Promise<{ number: number; url: string } | undefined> => {
@@ -259,7 +259,7 @@ export function appWorktrees(root: string, base: string, rules?: string, profile
   const tidying = new Map<string, Promise<unknown>>()
   return {
     profile,
-    rules: rules && fs.existsSync(rules) ? rules : undefined,
+    personal: personal && fs.existsSync(personal) ? personal : undefined,
     async prepare(id) {
       const dir = path.join(base, id)
       const branch = appBranch(id)

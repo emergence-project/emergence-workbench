@@ -1,0 +1,44 @@
+/**
+ * 보호 목록 (12/4 D3): 소개 › 개발 원칙 「허락 없이 고치지 않는 것」 아래 항목의 백틱 경로.
+ * 같은 계산이 scripts/ci/protected.mjs에 있다(CI는 설치 없이 그 파일만 돌린다). chat-protected.test.ts가 두 쪽의 결과를 견준다.
+ * 앱 고치기 대화의 판정(agentPolicy.ts judgeApp)이 이 목록으로 보호 경로를 고치기 전에 사용자에게 묻는다.
+ */
+
+/** 목록이 있는 소개 절 (앱 저장소 기준) */
+export const PROTECTED_LIST_FILE = 'apps/web/src/about/principles/development-principles.md'
+const START = '- **허락 없이 고치지 않는 것.**'
+
+const isPath = (p: string) => p.endsWith('/') || /\.[a-z]+$/i.test(p)
+const looksLikePath = (p: string) => p.includes('/') || p.startsWith('~')
+
+/** 소개 절(md 글 전체)에서 보호 경로를 읽는다. 꼴이 틀리거나 목록이 비면 던진다 (빠진 경로는 보호되지 않으므로) */
+export function protectedPaths(md: string): string[] {
+  const ko = md.split('<!-- en -->')[0] ?? ''
+  const i = ko.indexOf(START)
+  if (i < 0) throw new Error(`보호 목록 항목을 찾지 못했습니다: ${START}`)
+  const sub: string[] = []
+  for (const line of ko.slice(i).split('\n').slice(1)) {
+    if (line.trim() && !/^\s/.test(line)) break
+    sub.push(line)
+  }
+  const tokens = sub.flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1] ?? ''))
+  const bad = tokens.filter((p) => looksLikePath(p) && (/\s/.test(p) || !isPath(p)))
+  if (bad.length) throw new Error(`보호 목록의 경로 꼴이 틀렸습니다: ${bad.join(', ')}`)
+  const paths = [...new Set(tokens.filter(isPath))]
+  if (!paths.length) throw new Error('보호 목록에 경로가 하나도 없습니다')
+  return paths
+}
+
+/**
+ * 저장소 안의 파일(저장소 기준 경로, / 로 나눔)이 보호 경로인가. ~ 로 시작하는 경로(이 맥의 폴더)는 저장소 밖이라 보지 않는다.
+ * 대소문자와 호환 글자를 가리지 않는다: 맥의 파일 시스템은 「goalſ」(긴 s)도 goals로 연다 (12/4 D3 독립 검토). 더 막는 쪽으로 접는다
+ */
+const fold = (s: string) => s.normalize('NFKC').toUpperCase().toLowerCase()
+export function isProtected(file: string, paths: readonly string[]): boolean {
+  const f = fold(file)
+  return paths.some((p) => {
+    if (p.startsWith('~')) return false
+    const q = fold(p)
+    return q.endsWith('/') ? f.startsWith(q) : f === q
+  })
+}

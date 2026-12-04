@@ -93,5 +93,9 @@ export const AgentGuide = z.object({
   text: z.string(),
 }).strict()
 
+/** GET /api/agent-guide/protected: 보호 경로 목록 (12/4 D3, 소개 › 개발 원칙 「허락 없이 고치지 않는 것」). 읽지 못하면 paths가 null */
+export const ProtectedList = z.object({ paths: z.array(z.string()).nullable() }).strict()
+export type ProtectedList = z.infer<typeof ProtectedList>
+
 export type AgentGuideQuery = z.infer<typeof AgentGuideQuery>
 export type AgentGuide = z.infer<typeof AgentGuide>

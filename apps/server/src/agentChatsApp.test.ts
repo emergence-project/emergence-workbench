@@ -101,12 +101,12 @@ describe('앱 고치기 대화의 허락 규칙', () => {
     expect(judge(ctx(), 'Read', { file_path: '~/.zshrc' }).kind).toBe('ask')
     expect(judge(ctx(), 'Grep', { pattern: 'x', path: '~' }).kind).toBe('ask')
   })
-  it('피드백 대화는 안내가 가리키는 개인 규칙 · 그 폴더의 문서를 묻지 않고 읽고, 기계 설정 · 대화 기록과 쓰기는 그대로 (11/23)', () => {
+  it('피드백 대화는 개인 저장소의 공개용 자리를 묻지 않고 읽고, 기계 설정 · 대화 기록과 쓰기는 그대로 (11/23, 12/4 D3 폴더를 바로 받음)', () => {
     const p = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-personal-'))
     for (const d of ['rules', 'planning', '_settings', '_chats', '.git']) fs.mkdirSync(path.join(p, d))
-    const rules = path.join(p, 'CLAUDE.md')
+    const rules = path.join(p, 'rules', 'all.md')
     fs.writeFileSync(rules, '# 규칙')
-    const c = ctx({ readable: personalReadable(rules) })
+    const c = ctx({ readable: personalReadable(p) })
     expect(judge(c, 'Read', { file_path: rules }).kind).toBe('allow')
     expect(judge(c, 'Read', { file_path: path.join(p, 'rules', 'research.md') }).kind).toBe('allow')
     expect(judge(c, 'Grep', { pattern: 'x', path: path.join(p, 'planning') }).kind).toBe('allow')
@@ -117,14 +117,11 @@ describe('앱 고치기 대화의 허락 규칙', () => {
     fs.rmSync(p, { recursive: true, force: true })
   })
   it('안내와 파일 고침 줄', () => {
-    const b = appBriefFor({ branch: 'claude/app-1234abcd', write: 'notes', mode: 'plan', rules: '/cfg/personal/CLAUDE.md' })
+    const b = appBriefFor({ branch: 'claude/app-1234abcd', write: 'notes', mode: 'plan' })
     expect(b).toContain('claude/app-1234abcd')
     // 피드백 처리 규칙(소개 절)은 피드백을 맡은 대화만 읽는다. 개인 규칙 파일은 12/4 D2부터 어느 대화에도 주지 않는다
-    expect(b).not.toContain('/cfg/personal/CLAUDE.md')
     expect(b).not.toContain('feedback/feedback-rules')
-    const fb = appBriefFor({ branch: 'b', write: 'notes', rules: '/cfg/personal/CLAUDE.md', feedback: true })
-    expect(fb).toContain('feedback/feedback-rules')
-    expect(fb).not.toContain('/cfg/personal/CLAUDE.md')
+    expect(appBriefFor({ branch: 'b', write: 'notes', feedback: true })).toContain('feedback/feedback-rules')
     expect(b).toContain('run_in_background')
     expect(b).toContain('pnpm type-check')
     expect(b).toContain('git merge origin/main')

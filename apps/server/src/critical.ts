@@ -28,6 +28,8 @@ export interface CriticalWhy { key: Critical['key']; ko: string; en: string }
 export const RISK_MERGE_WHY: CriticalWhy = { key: 'merge', ko: '고위험 영역 PR 합치기', en: 'merging a pull request that touches a high-risk area' }
 /** 읽지 못한 명령의 카드 (12/2 C2, agentPolicy.ts unreadUserOnly): 까닭 칸은 외부로 내보내기 그대로이고 이름만 따로 적는다 */
 export const UNREAD_WHY: CriticalWhy = { key: 'outside', ko: '읽지 못한 명령', en: 'a command the app could not read' }
+/** 앱 고치기 대화가 보호 경로를 고치는 카드 (12/4 D3, agentPolicy.ts protectedAsk): 까닭 칸은 지우기 · 덮어쓰기이고 이름만 따로 적는다 (계약의 까닭 목록을 늘리지 않는다) */
+export const PROTECTED_WHY: CriticalWhy = { key: 'delete', ko: '보호 경로 고치기', en: 'changing a protected path' }
 
 const of = (key: Critical['key']) => CRITICAL.find((c) => c.key === key)!
 
@@ -64,6 +66,7 @@ export interface CardLike { tool: string; summary: string; does?: string | undef
  */
 export function criticalCard(a: CardLike, rid: string): CriticalWhy | undefined {
   if (a.does === 'delete') return of('delete')
+  if (a.does === 'edit' && a.once && a.critical === 'delete') return PROTECTED_WHY
   // 고위험 영역 PR의 app_merge 카드 (12/1, highRisk.ts riskAsk): 까닭 칸은 합치기 그대로이고(계약의 까닭 목록을 늘리지 않는다) 이름만 따로 적는다.
   // 다른 합치기 카드(git push origin main 등)의 이름은 그대로다
   if (a.tool === 'app_merge' && a.critical === 'merge') return RISK_MERGE_WHY
