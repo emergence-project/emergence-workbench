@@ -65,7 +65,7 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
     draftId.current = old?.id ?? newDraftId()
     setText(old?.text ?? ''); setKind(old?.kind ?? null); setError(null)
   }
-  useEffect(() => { if (initial) openAt(initial) }, [initial])
+  useEffect(() => { if (initial) { openAt(initial); mark(initial) } }, [initial])
   // 고른 부위와 보낼 곳 메뉴 (11/30 시안 2절 안 A): 첫 줄은 「피드백으로 남기기」, 「열린 대화에 붙이기」는 이 화면의 프로젝트 입력란(프로젝트 밖 화면이면 열린 대화의 입력란)으로
   const [sendAt, setSendAt] = useState<Picked | null>(null)
   const sendAtRef = useRef(sendAt)
@@ -80,7 +80,7 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
   }
 
   // 앱 자체의 동작(버튼 누르기, 편집기 커서 이동 등)은 막고 코멘트 창만 연다. 창을 연 동안 다른 부위를 누르면 그 부위로 다시 연다
-  const { hover, clear } = usePickElement({
+  const { hover, clear, mark } = usePickElement({
     skip: '[data-feedback-ui]', bodyClass: 'feedback-on', hold: () => !!pendingRef.current || !!sendAtRef.current,
     onPick: (p) => { if (pendingRef.current) openAt(p); else setSendAt(p) },
     onEscape: () => { if (sendAtRef.current) setSendAt(null); else if (pendingRef.current) setPending(null); else onClose() },
@@ -170,7 +170,7 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
         <button className="btn primary sm" onClick={onClose}>{t('끝내기', 'Exit')} <kbd>Esc</kbd></button>
       </div>
 
-      {!pending && <PickHighlight hover={hover} />}
+      <PickHighlight hover={hover} named={!pending} />
       {sendAt && <PickSendMenu at={sendAt} first="feedback" chat={!!chatOf(location.hash)} onCancel={() => setSendAt(null)}
         onChoose={(d) => { const p = sendAt; setSendAt(null); if (d === 'feedback') openAt(p); else void toChat(p) }} />}
 
