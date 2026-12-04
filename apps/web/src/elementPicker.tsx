@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { uiShown } from './uiNames'
 import { t } from './i18n'
@@ -94,14 +94,12 @@ export function usePickElement(o: { skip: string; bodyClass: string; onPick(p: P
       document.body.classList.remove(bodyClass)
     }
   }, [skip, bodyClass])
-  return {
-    hover, clear: () => { hoverEl.current = null; setHover(null) },
-    /** 다른 곳에서 고른 부위(그 자리와 이름)에 상자를 둔다. 그 자리에 그 부위가 없으면 두지 않는다 */
-    mark: (p: { path: string; x: number; y: number }) => {
-      const el = document.elementsFromPoint(p.x, p.y).map((x) => x.closest('[data-ui]')).find((x) => x && uiPath(x) === p.path)
-      if (el) { hoverEl.current = el; setHover({ rect: el.getBoundingClientRect(), path: p.path }) }
-    },
-  }
+  /** 다른 곳에서 고른 부위(그 자리와 이름)에 상자를 둔다. 그 자리에 그 부위가 없으면 두지 않는다 */
+  const mark = useCallback((p: { path: string; x: number; y: number }) => {
+    const el = document.elementsFromPoint(p.x, p.y).map((x) => x.closest('[data-ui]')).find((x) => x && uiPath(x) === p.path)
+    if (el) { hoverEl.current = el; setHover({ rect: el.getBoundingClientRect(), path: p.path }) }
+  }, [])
+  return { hover, clear: () => { hoverEl.current = null; setHover(null) }, mark }
 }
 
 /** 마우스 아래 부위의 상자와 이름표. named = false면 상자만 (피드백 창이 이름을 보일 때) */
