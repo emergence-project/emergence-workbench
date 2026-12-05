@@ -14,17 +14,19 @@ type TagLook = {
   mid?: boolean
   /** 흰 바탕: 그림 · 미리보기 위에 놓는 칩 */
   plain?: boolean
+  /** 오류: 옅은 빨강 바탕에 빨간 글자 */
+  danger?: boolean
 }
 
 /** 태그: 네모 칩과 알약 두 모양뿐 (12/1 사용자 결정, styles/parts/tag.css) */
-export function Tag({ label, line, dim, strong, mid, plain, className, ...p }: ComponentProps<'span'> & TagLook) {
-  return <span {...p} className={tagClass({ label, line, dim, strong, mid, plain, className })} />
+export function Tag({ label, line, dim, strong, mid, plain, danger, className, ...p }: ComponentProps<'span'> & TagLook) {
+  return <span {...p} className={tagClass({ label, line, dim, strong, mid, plain, danger, className })} />
 }
 
 /** 누르는 태그: 그 묶음 · 곳으로 간다 */
-export function TagButton({ label, line, dim, strong, mid, plain, className, ...p }: ComponentProps<'button'> & TagLook) {
-  return <button {...p} className={tagClass({ label, line, dim, strong, mid, plain, className })} />
+export function TagButton({ label, line, dim, strong, mid, plain, danger, className, ...p }: ComponentProps<'button'> & TagLook) {
+  return <button {...p} className={tagClass({ label, line, dim, strong, mid, plain, danger, className })} />
 }
 
-const tagClass = ({ label, line, dim, strong, mid, plain, className }: TagLook & { className?: string }) =>
-  cx('tag', label && 'label', line && 'line', dim && 'dim', strong && 'strong', mid && 'mid', plain && 'plain', className)
+const tagClass = ({ label, line, dim, strong, mid, plain, danger, className }: TagLook & { className?: string }) =>
+  cx('tag', label && 'label', line && 'line', dim && 'dim', strong && 'strong', mid && 'mid', plain && 'plain', danger && 'danger', className)
