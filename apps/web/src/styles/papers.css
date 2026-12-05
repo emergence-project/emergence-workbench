@@ -117,7 +117,7 @@
 .pl-folder .sp { flex: 1; }
 .pl-folder-add { display: flex; gap: var(--sp-2); }
 .pl-folder-add input { flex: 1; min-width: 0; height: var(--input-h); padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); font: inherit; color: var(--text); }
-.pl-folder-add .btn { flex: none; height: var(--input-h); }
+.pl-folder-add .btn { flex: none; }
 
 /* 논문 하나 열기: 가운데 PDF, 오른쪽 사이드바 정보 · 기록 (오른쪽 레일로 고른다) */
 .stage.pl.pl-open { grid-template-columns: minmax(0, 1fr) var(--right-w, 380px); }

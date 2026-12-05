@@ -133,7 +133,7 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
             <IconButton ref={legendBtn} on={!folded} data-ui="범례 보기" aria-pressed={!folded} aria-label={tl('범례', 'Legend')} title={folded ? tl('범례 펴기', 'Show legend') : tl('범례 접기', 'Hide legend')} onClick={() => setFolded(!folded)}>{Icon.help}</IconButton>
             {colorable && (
               <span className="kg-colors-anchor">
-                <Button className="kg-colors-btn" data-ui="분야 색" aria-expanded={colorsOpen} title={tl('분야 색 바꾸기', 'Change field colors')} onClick={() => setColorsOpen(!colorsOpen)}>
+                <Button on={colorsOpen} className="kg-colors-btn" data-ui="분야 색" aria-expanded={colorsOpen} title={tl('분야 색 바꾸기', 'Change field colors')} onClick={() => setColorsOpen(!colorsOpen)}>
                   <span className="kg-dots" aria-hidden="true">{fields.slice(0, 4).map((x) => <i key={x.field} style={{ background: hex.get(x.field) }} />)}</span>
                   <span className="kg-colors-label">{tl('분야 색', 'Field colors')}</span>
                 </Button>

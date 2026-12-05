@@ -12,4 +12,4 @@
 .about-fix-basket ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .about-fix-basket li { display: flex; align-items: center; gap: var(--sp-1); color: var(--text-2); font-size: var(--fs-xs); }
 .about-fix-basket li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.about-fix-basket .icon-btn { width: 22px; height: 22px; }
+.about-fix-basket .icon-btn svg { width: 16px; height: 16px; } /* 22px 칸(IconButton sm) 안에서도 기호는 16px 그대로 */

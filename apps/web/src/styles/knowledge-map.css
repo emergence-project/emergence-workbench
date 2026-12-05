@@ -17,7 +17,6 @@
 .kg-find input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none; padding: 0; font-size: var(--fs-sm); color: var(--text); }
 .kg-find input::-webkit-calendar-picker-indicator { display: none !important; }
 .kg-colors-anchor { position: relative; display: inline-flex; }
-.kg-colors-btn[aria-expanded="true"] { background: var(--bg-hover); }
 .kn-trail { color: var(--text-3); }
 .kn-trail b { color: var(--text); }
 

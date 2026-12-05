@@ -120,7 +120,7 @@ export function CardImagePicker({ rid, project, pc, value, onChange, onClose }: 
           <div className="td-head">
             <span className="td-band" style={{ ['--pc' as string]: pc } as CSSProperties} aria-hidden />
             <div className="td-titles"><b>{t('카드 그림 고르기', 'Choose card figure')}</b><span>{project}</span></div>
-            <IconButton type="button" className="td-x" aria-label={t('닫기', 'Close')} title={t('닫기 (Esc)', 'Close (Esc)')} disabled={busy} onClick={close}>×</IconButton>
+            <IconButton type="button" muted className="td-x" aria-label={t('닫기', 'Close')} title={t('닫기 (Esc)', 'Close (Esc)')} disabled={busy} onClick={close}>×</IconButton>
           </div>
           <div className="cip-body">
             <Segmented role="radiogroup" aria-label={t('그림을 가져올 곳', 'Figure source')} data-ui="그림 가져올 곳">

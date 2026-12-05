@@ -46,8 +46,8 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
       <section className="net-profile" data-ui="프로필">
         {/* 프로필 하나뿐인 화면이라 연필 · 제거는 가리키지 않아도 늘 보인다 (11/29: 빈 소속이 「연필을 눌러 적습니다」라고 하는데 연필이 숨어 있었다) */}
         <div className="net-profile-actions">
-          <IconButton data-ui="저자 정보 고치기" title={t('수정 — 이름·소속·이메일·홈페이지·메모', 'Edit name, affiliation, email, homepage and memo')} aria-label={t('프로필 수정', 'Edit profile')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>
-          {person.added && !person.author && <IconButton data-ui="사람 빼기" title={t('제거 — 네트워킹에서 뺍니다', 'Remove from Networking')} aria-label={t('네트워킹에서 제거', 'Remove from Networking')} onClick={() => void remove()}>{Icon.x}</IconButton>}
+          <IconButton muted data-ui="저자 정보 고치기" title={t('수정 — 이름·소속·이메일·홈페이지·메모', 'Edit name, affiliation, email, homepage and memo')} aria-label={t('프로필 수정', 'Edit profile')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>
+          {person.added && !person.author && <IconButton muted data-ui="사람 빼기" title={t('제거 — 네트워킹에서 뺍니다', 'Remove from Networking')} aria-label={t('네트워킹에서 제거', 'Remove from Networking')} onClick={() => void remove()}>{Icon.x}</IconButton>}
         </div>
         <div className="net-profile-top">
           <PhotoPicker person={person} onSaved={onSaved} />

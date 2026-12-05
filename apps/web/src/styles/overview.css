@@ -62,7 +62,7 @@ button.t:hover { text-decoration: underline; }
 .now-sub { font-size: var(--fs-xs); color: var(--text-3); }
 .now-sub .a { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .now-end { display: flex; align-items: center; align-self: center; }
-.now-act { flex: none; color: var(--text-3); }
+.now-act { flex: none; }
 
 /* 첫 화면 왼쪽: 제목 · 설명 · 성격과 분야 · 연구 내용 */
 .landing-desc p { margin: 0; color: var(--text-2); line-height: 1.6; max-width: 62ch; }

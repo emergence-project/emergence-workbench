@@ -24,6 +24,7 @@
 .net-author-sec { margin-bottom: var(--sp-6); }
 
 /* 사람 카드 즐겨찾기와 저자 순서 줄 (10/4 16:19) */
+/* 부품 예외: 켜진 별은 바탕만 바뀌고 기호는 한 단계 옅은 색 */
 .net-star.on { color: var(--text-2); }
 /* 나는 사람들 칸 위에 따로 (10/4 16:52) */
 .net-me { margin-bottom: var(--sp-4); }
@@ -32,6 +33,7 @@
 /* 분야 이름표 고치기 (10/4): 이름표마다 ×, 칸에 적거나 골라 더하기 */
 .tag-edit { align-items: center; margin: var(--sp-1) 0; }
 .tag-x { display: inline-flex; align-items: center; gap: 2px; padding-right: 0; }
+/* 부품 예외: 태그 안의 작은 × 글자 버튼이라 태그 높이 · 글자에 맞춘다 */
 .tag-x .icon-btn { width: auto; height: auto; padding: 0 var(--sp-1); font-size: var(--fs-2xs); }
 
 /* 사람 카드의 분야: 첫 이름표 + 나머지 수 (10/4 19:07) */
@@ -57,7 +59,6 @@
 .net-avatar.xl { width: 64px; height: 64px; font-size: var(--fs-xl); }
 .net-profile { position: relative; border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--sp-5); margin-bottom: var(--sp-6); }
 /* 연필 · 제거는 늘 보인다 (11/29). 오른쪽 사이드바의 늘 보이는 아이콘처럼 옅게 */
-.net-profile-actions .icon-btn:not(:hover):not(:focus-visible) { color: var(--text-3); }
 .net-profile-actions { position: absolute; top: var(--sp-2); right: var(--sp-2); display: flex; }
 .net-profile-top { display: flex; align-items: center; gap: var(--sp-4); }
 .net-profile-id { min-width: 0; }
@@ -112,8 +113,6 @@
 .net-appear-rec { font-size: var(--fs-sm); text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .s2-row { display: flex; gap: var(--sp-2); min-width: 0; }
 .s2-row .td-in { flex: 1; min-width: 0; }
-/* 같은 줄의 입력란과 버튼은 높이가 같다 */
-.s2-row .btn { height: var(--input-h-lg); }
 .s2-list { display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-1); }
 .s2-cand { display: flex; gap: var(--sp-2); align-items: baseline; font-size: var(--fs-sm); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); border: 1px solid var(--line); }
 .s2-cand.on { border-color: var(--line-strong); background: var(--bg-sunken); }

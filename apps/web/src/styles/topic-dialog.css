@@ -8,7 +8,8 @@
 .td-titles { display: flex; flex-direction: column; min-width: 0; }
 .td-titles b { font-size: var(--fs-lg); font-weight: var(--fw-title); }
 .td-titles span { font-size: var(--fs-xs); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.td-x { margin-left: auto; font-size: var(--fs-lg); color: var(--text-3); }
+/* 부품 예외: 기호가 글자 ×라 크기를 정한다 */
+.td-x { margin-left: auto; font-size: var(--fs-lg); }
 .td-grid { --td-card-pad: 10px; --td-row-gap: var(--sp-2); display: grid; grid-template-columns: minmax(0, 1fr) 204px; gap: 14px var(--sp-5); padding: var(--sp-1) 22px 20px; }
 .td-fields { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 /* 설명 칸이 남는 높이를 채운다 */
@@ -64,7 +65,7 @@ input.td-in:focus, textarea.td-in:focus, select.td-in:focus, .td-pv-in:focus-wit
 /* 맨 아랫줄 오른쪽 칸: 취소 · 저장이 카드 · 모양 칸과 같은 왼쪽 · 오른쪽 끝을 나눠 쓴다 */
 .td-foot { grid-column: 1; display: flex; align-items: center; min-width: 0; }
 .td-acts { grid-column: -2 / -1; display: flex; gap: 6px; padding-inline: var(--td-card-pad); }
-.td-acts .btn { flex: 1; justify-content: center; height: var(--input-h-lg); box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; }
+.td-acts .btn { flex: 1; justify-content: center; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; }
 
 /* 프로젝트 창도 같은 부품을 쓴다. 분야 메뉴는 창 밖으로 펼치고, 긴 창은 배경 영역에서 스크롤한다. */
 .overlay:has(> .project-dialog) { overflow: auto; padding-bottom: var(--sp-5); }

@@ -234,7 +234,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
           <NowRow key={b.file} tag={tag} ui="막힌 보조 노트" item={b.title} mark={<StatusDot s="blocked" />}
             title={b.title} full={detail ? `${b.title}\n${detail}` : b.title} onOpen={() => go(routeOfNote(rid, b))}
             sub={detail}
-            end={b.ms !== undefined && <IconButton className="now-act" data-ui="다시 열기 버튼" data-tip={t('다시 열기', 'Reopen')} aria-label={t(`다시 열기 — ${b.title}`, `Reopen: ${b.title}`)} onClick={(event) => { event.stopPropagation(); reopen(b) }} onKeyDown={(event) => event.stopPropagation()}>{Icon.reopen}</IconButton>} />
+            end={b.ms !== undefined && <IconButton muted className="now-act" data-ui="다시 열기 버튼" data-tip={t('다시 열기', 'Reopen')} aria-label={t(`다시 열기 — ${b.title}`, `Reopen: ${b.title}`)} onClick={(event) => { event.stopPropagation(); reopen(b) }} onKeyDown={(event) => event.stopPropagation()}>{Icon.reopen}</IconButton>} />
         )
       }),
     },
