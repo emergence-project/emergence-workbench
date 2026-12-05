@@ -244,6 +244,8 @@ export const DEFAULT_SCREENS = [
   ['about-flow', '#/about/project/flow', '흐름'],
   // 부품 견본 (12/5): 공용 컴포넌트의 실제 모양
   ['about-parts', '#/about/design/parts', '부품 견본'],
+  // 상태별 모양 (12/5): 가리킬 때 · 누를 때 · 초점 · 못 누름을 밝게 · 어둡게 판에 멈춰 보인다
+  ['about-parts-states', '#/about/design/parts', '[data-ui="상태별 모양"]'],
   // 소개 › 프로젝트 화면 › 화면의 짜임의 그림 (11/23): 상단바 · 레일 · 두 사이드바 · 주 패널 · 옆 패널
   ['about-layout', '#/about/project/screen-layout', '화면의 짜임'],
   // 소개 › 구성과 용어 쪽의 용어 절: 글의 짜임 그림에 흐름 · 맡긴 일, 용어에 흐름 · 주장 · 시도 (11/19, 11/27 정의와 원칙에서 옮김)

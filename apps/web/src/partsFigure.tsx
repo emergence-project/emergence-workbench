@@ -12,6 +12,7 @@ import { Select } from './parts/Select'
 import { Tag, TagButton } from './parts/Tag'
 import { Switch } from './parts/SetRow'
 import { StatusDot } from './parts/StatusDot'
+import { PartsStates } from './partsStates'
 
 /**
  * 부품 견본 (소개 › 화면 기준, 12/5 사용자 요청 「앱의 디자인을 컴포넌트로 정리」).
@@ -62,6 +63,8 @@ export function PartsFigure() {
           {row(t('창', 'Dialog'), 'Dialog', <Button onClick={() => setOpen(true)}>{t('창 열기', 'Open a dialog')}</Button>, t('여러 값을 한 번에 저장하거나 확인을 받을 때', 'Saving several values at once, or asking to confirm'))}
         </tbody>
       </table>
+      <h4 className="parts-states-h">{t('상태별 모양', 'Looks by state')}</h4>
+      <PartsStates />
       {open && <Dialog title={t('창 견본', 'Sample dialog')} ui="창 견본" onClose={() => setOpen(false)} footer={<Button primary onClick={() => setOpen(false)}>{t('닫기', 'Close')}</Button>}>{t('창의 본문', 'Dialog body')}</Dialog>}
     </div>
   )
