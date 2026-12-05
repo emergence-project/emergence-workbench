@@ -70,7 +70,7 @@ export function ProtectedPaths() {
         {(groups ?? [{ ko: '', en: '', paths: q.data.paths }]).map((g, i) => <div className="pp-row" key={g.ko}>
           {g.ko && <span className="pp-name">{t(g.ko, g.en)}</span>}
           <span className="pp-paths">{(draft?.[i] ?? g.paths).map((p) => <span className="pp-path" key={p}><code>{p}</code>
-            {draft && (draft[i]?.length ?? 0) > 1 && !FIXED.has(p) && <button className="icon-btn" aria-label={t(`${p} 빼기`, `Remove ${p}`)} onClick={() => setDraft(draft.map((x, n) => (n === i ? x.filter((y) => y !== p) : x)))}>×</button>}
+            {draft && (draft[i]?.length ?? 0) > 1 && !FIXED.has(p) && <button className="icon-btn" aria-label={t(`${p} 제거`, `Remove ${p}`)} onClick={() => setDraft(draft.map((x, n) => (n === i ? x.filter((y) => y !== p) : x)))}>×</button>}
           </span>)}</span>
         </div>)}
         {draft && groups && <form className="pp-row pp-add" data-ui="보호 경로 더하기" onSubmit={(e) => { e.preventDefault(); add() }}>
