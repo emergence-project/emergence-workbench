@@ -72,7 +72,8 @@ import { t } from './i18n'
 import { CrashScreen } from './CrashScreen'
 import { usePickToFeedback } from './elementPicker'
 import { EmptyBox } from './parts/Empty'
-import { Button, IconButton, TextButton } from './parts/Button'
+import { Button, TextButton } from './parts/Button'
+import { Toast } from './parts/Toast'
 
 export type { FlashAction } from './flash'
 
@@ -529,15 +530,7 @@ export function App() {
       {search && <SearchOverlay rid={rid} onClose={closeSearch} />}
       <AskTextHost />
       <TutorialHost />
-      <div className={`toast${toast ? ' show' : ''}${toast?.error ? ' error' : ''}`} role={toast?.error ? 'alert' : 'status'} data-feedback-ui>
-        {toast?.message}
-        {toast?.action && <> · <TextButton type="button" className="toast-action" data-ui="되돌리기 버튼" onClick={() => {
-          window.clearTimeout(toastTimer.current)
-          setToast(null)
-          toast.action?.run()
-        }}>{toast.action.label}</TextButton></>}
-        {toast?.error && <IconButton type="button" className="toast-close" aria-label={t('알림 닫기', 'Close notice')} onClick={() => setToast(null)}>{Icon.x}</IconButton>}
-      </div>
+      <Toast toast={toast} onClose={() => { window.clearTimeout(toastTimer.current); setToast(null) }} />
       {dialog === 'register' && (
         <RegisterDialog sandbox={sandbox} all={researches ?? []} onClose={() => setDialog(null)} onRegistered={(id) => {
           setDialog(null)
