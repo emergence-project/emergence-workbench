@@ -35,7 +35,7 @@ export function PartsFigure() {
         <thead><tr><th>{t('부품', 'Component')}</th><th>{t('모양', 'Look')}</th><th>{t('언제 쓰나', 'When to use')}</th></tr></thead>
         <tbody>
           {row(t('버튼', 'Button'), 'Button', <>
-            <Button primary>{t('저장', 'Save')}</Button><Button>{t('복사', 'Copy')}</Button><Button on>{t('열림', 'Open')}</Button><Button ghost>{t('취소', 'Cancel')}</Button><Button danger>{t('삭제', 'Delete')}</Button><Button disabled>{t('못 누름', 'Disabled')}</Button><Button sm>{t('작게', 'Small')}</Button>
+            <Button primary>{t('저장', 'Save')}</Button><Button>{t('복사', 'Copy')}</Button><Button ghost>{t('취소', 'Cancel')}</Button><Button danger>{t('삭제', 'Delete')}</Button><Button disabled>{t('못 누름', 'Disabled')}</Button><Button sm>{t('작게', 'Small')}</Button>
           </>, t('가장 중요한 행동 하나만 primary, 되돌리기 어려운 일만 danger', 'primary for the one main action, danger only for what is hard to undo'))}
           {row(t('아이콘 버튼', 'Icon button'), 'IconButton', <>
             <IconButton aria-label={t('수정', 'Edit')} data-tip={t('수정', 'Edit')}>{Icon.pencil}</IconButton><IconButton on aria-label={t('고름', 'Selected')}>{Icon.pencil}</IconButton><IconButton disabled aria-label={t('못 누름', 'Disabled')}>{Icon.pencil}</IconButton><IconButton sm aria-label={t('작게', 'Small')}>{Icon.pencil}</IconButton>
