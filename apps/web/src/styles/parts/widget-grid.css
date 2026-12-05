@@ -6,7 +6,9 @@
 .wg-state { font-size: var(--fs-xs); color: var(--text-3); }
 .wg-grid { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 96px; gap: 16px; } /* 디자인 예외: 격자는 고정 (12/5 결정, @rw/core GRID_GAP_PX와 같아야 끌기 계산이 맞음) */
 .wg-grid[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.wg-grid[data-cols="1"] { grid-template-columns: minmax(0, 1fr); }
+/* 폰 폭: 줄 높이를 고정하지 않고 내용 높이, 위젯의 줄 수(--wg-max)까지 (빈 칸이 크게 남지 않게) */
+.wg-grid[data-cols="1"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; }
+.wg-grid[data-cols="1"] .wg-body { max-height: var(--wg-max); }
 @container (max-width: 719px) { .wg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 479px) { .wg-grid { grid-template-columns: minmax(0, 1fr); } }
 .wg-item { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }

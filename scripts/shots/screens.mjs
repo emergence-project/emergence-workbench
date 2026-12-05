@@ -23,6 +23,10 @@ export const DEFAULT_SCREENS = [
   ['project-layout', '#/r/{rid}', '위젯 고치기 줄', '배치 고치기'],
   ['project-layout-add', '#/r/{rid}', '위젯 더하기 목록', ['배치 고치기', '위젯 더하기']],
   ['project-layout-custom', '#/r/{rid}', '기록 위젯'],
+  // 배치 고치기를 실제로 해 본다 (12/5): ⋮⋮로 끌어 옮기기 · 모서리로 크기 · 키보드, 저장된 ui.layouts를 다시 읽어 맞는지 본다(shots.mjs)
+  ['project-layout-drag', '#/r/{rid}', '위젯 고치기 줄', '배치 고치기'],
+  // 본문이 720px보다 좁으면 2칸으로 접는다 (창 폭을 줄여 찍는다)
+  ['project-fold2', '#/r/{rid}', '첫 화면 위젯'],
   // 주제 화면 (10/5 시안 3단계): 노트 카드 격자, 주제 고치기 창, 주제 없는 노트("노트들")
   ['topic', '#/r/{rid}/t/coloring', '노트 카드 목록'],
   ['topic-edit', '#/r/{rid}/t/coloring', '주제 고치기 창', '주제 고치기'],

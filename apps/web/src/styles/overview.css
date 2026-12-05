@@ -120,3 +120,11 @@ button.t:hover { text-decoration: underline; }
 .ov-state { display: inline-flex; align-items: center; gap: 3px; margin-left: var(--sp-2); color: var(--text-2); }
 /* 할 일 줄의 완료 칸 (10/19): 기록 탭의 할 일 칸과 같은 체크 칸 */
 input.now-done { margin: 0; width: 13px; height: 13px; align-self: center; justify-self: center; cursor: pointer; }
+/* 파일 끝에 둔다: 위의 같은 무게 규칙보다 뒤여야 한다. 좁은 위젯(1칸, 약 180px): 제목이 한 낱말 뒤에 잘리지 않게, 태그 · 진행 · 날짜는 둘째 줄로 내리고 제목은 두 줄까지 */
+.wg-body > .now { container: now / inline-size; }
+@container now (max-width: 260px) {
+  .now-row { grid-template-columns: 14px minmax(0, 1fr); row-gap: 2px; }
+  .now-list:not(.marked) .now-row { grid-template-columns: minmax(0, 1fr); }
+  .now-row .now-end { grid-column: -2 / -1; align-self: start; justify-self: start; }
+  .now-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+}

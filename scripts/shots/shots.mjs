@@ -146,7 +146,8 @@ try {
     // 앞 화면(노트 고치기)과 주소가 같아 편집기가 남지 않게 새로 연다
     if (name === 'figure-zoom') await page.goto('about:blank')
     // 앞 화면(project-edit)의 프로젝트 고치기 창이 「배치 고치기」를 가리지 않게
-    if (name === 'project-layout') await page.goto('about:blank')
+    if (name === 'project-layout' || name === 'project-layout-drag') await page.goto('about:blank')
+    if (name === 'project-fold2') { await page.setViewportSize({ width: 1000, height: options.viewport.height }); await page.goto('about:blank') }
     // 설정 › 에이전트 › 계정과 기기관리 (12/1): 앞 화면이 연 계정 추가 창 · 키 넣기 창이 남지 않게 새로 연다
     if (name === 'settings-device-accounts' || name === 'settings-device-account-login' || name === 'settings-ai-key-dialog') await page.goto('about:blank')
     // 앱 고치기 대화는 찍기 직전에 만들어, 앞 화면에서 받아 둔 대화 목록이 남지 않게 새로 연다
@@ -646,6 +647,7 @@ try {
     }
     // 문서 카드의 미리보기(원문 앞부분 · PDF 첫 쪽)는 카드가 보인 뒤 읽는다: 다 그릴 때까지 조금 기다린다 (못 그려도 찍는다, 11/30)
     await page.waitForFunction(() => ![...document.querySelectorAll('.doc-pv[data-loading]')].some((el) => el.getClientRects().length > 0), undefined, { timeout: 8_000, polling: 200 }).catch(() => {})
+    if (name === 'project-layout-drag') await tryLayoutEdit(page, base, problems)
     if (!(await page.locator('#root *').count())) problems.push(`${name}: 빈 화면`)
     await page.mouse.move(0, 0)
     await page.screenshot({ path: path.join(out, `${name}.png`) })
@@ -653,6 +655,8 @@ try {
     if (name === 'task-dialog' || name === 'agent-central-fresh' || name === 'settings-work-folder') await page.keyboard.press('Escape')
     // 배치 고치기는 화면 상태라 같은 주소의 뒤 화면에 남는다: 새 문서로. 넣은 배치는 기본으로 되돌린다
     if (name === 'project-layout' || name === 'project-layout-add') await page.goto('about:blank')
+    if (name === 'project-fold2') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
+    if (name === 'project-layout-drag') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
     if (name === 'project-layout-custom') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
     // 피드백 모드를 켠 채 다음 화면으로 가면 누르기가 모두 피드백 창을 연다: 창을 닫고 모드를 끈다
     if (name === 'feedback-mode-pane') { await page.keyboard.press('Escape'); await page.keyboard.press('Escape') }
@@ -724,3 +728,50 @@ if (problems.length) {
   process.exit(1)
 }
 console.log(`\n화면 ${SCREENS.length + (options.sample === 'subjects' ? 0 : PHONES.length)}개를 찍었습니다: ${path.relative(root, out)}/`)
+
+/**
+ * 첫 화면 배치 고치기를 손처럼 해 본다 (12/5 격자 위젯): 작업을 ⋮⋮로 맨 왼쪽 칸에 끌어 놓고, 주제의 모서리를 한 칸 왼쪽으로 끌고,
+ * 소개 손잡이에서 ↓, 주제 손잡이에서 Shift+→. 단계마다 서버의 ui.layouts를 다시 읽어 바뀐 값을 견주고, 읽은 값을 찍는다
+ */
+async function tryLayoutEdit(page, base, problems) {
+  const read = async () => (await (await fetch(`${base}api/settings`)).json()).ui?.layouts?.project ?? []
+  const of = (list, id) => list.find((p) => p.id === id)
+  const show = (list) => list.map((p) => `${p.id}(${p.x},${p.y},${p.w}×${p.h})`).join(' ')
+  const check = (ok, what, list) => { console.log(`  배치 ${ok ? '맞음' : '틀림'}: ${what} → ${show(list)}`); if (!ok) problems.push(`project-layout-drag: ${what} — ${show(list)}`) }
+  const grid = await page.locator('.wg-grid').first().boundingBox()
+  if (!grid) { problems.push('project-layout-drag: 격자 없음'); return }
+  const step = (grid.width - 3 * 16) / 4 + 16
+  const drag = async (sel, dx, dy) => {
+    await page.locator(sel).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {})
+    const box = await page.locator(sel).first().boundingBox()
+    if (!box) { problems.push(`project-layout-drag: ${sel} 없음`); return }
+    const x = box.x + box.width / 2, y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + dx, y + dy, { steps: 10 })
+    await page.mouse.up()
+    await page.waitForTimeout(400)
+  }
+  const handle = (id) => `[data-widget="${id}"] [data-ui="위젯 옮기기"]`
+  const corner = (id) => `[data-widget="${id}"] [data-ui="위젯 크기 바꾸기"]`
+  await drag(handle('work'), -3 * step, 0)
+  const a = await read()
+  check(of(a, 'work')?.x === 0, '작업을 맨 왼쪽 칸으로 끌기', a)
+  const topics = of(a, 'topics')
+  await drag(corner('topics'), -step, 0)
+  const b = await read()
+  check(topics && of(b, 'topics')?.w === topics.w - 1, '주제 모서리를 한 칸 왼쪽으로', b)
+  const intro = of(b, 'intro')
+  await page.locator(handle('intro')).first().focus()
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(900)
+  const c = await read()
+  check(intro && of(c, 'intro')?.y > intro.y, '소개 손잡이에서 ↓', c)
+  const t0 = of(c, 'topics')
+  await page.locator(handle('topics')).first().focus()
+  await page.keyboard.press('Shift+ArrowRight')
+  await page.waitForTimeout(900)
+  const d = await read()
+  check(t0 && of(d, 'topics')?.w === Math.min(4 - t0.x, t0.w + 1), '주제 손잡이에서 Shift+→', d)
+  await page.locator(handle('topics')).first().blur()
+}

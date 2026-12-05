@@ -325,7 +325,10 @@ function useCardFit(ratio: number, list = false) {
       const perRow = list ? 1 : cardsPerRow(width, parseFloat(css.getPropertyValue('--kc-card-width')) || 184, gap)
       const rowH = list ? el.querySelector('.now-row')?.getBoundingClientRect().height || 36 : ((width - (perRow - 1) * gap) / perRow) * ratio
       const body = el.closest('.wg-body')
-      const avail = body ? body.getBoundingClientRect().bottom - el.getBoundingClientRect().top : rowH
+      // 폰 폭에서는 위젯이 내용 높이라 아래 끝 대신 최대 높이(--wg-max)로 잰다
+      const cap = body ? parseFloat(getComputedStyle(body).maxHeight) : NaN
+      const bottom = body ? body.getBoundingClientRect().top + (Number.isFinite(cap) ? cap : body.getBoundingClientRect().height) : 0
+      const avail = body ? bottom - el.getBoundingClientRect().top : rowH
       const rowsIn = (h: number) => Math.max(1, Math.floor((h + gap) / (rowH + gap)))
       const rows = rowsIn(avail)
       setFit((f) => f.perRow === perRow && f.rows === rows ? f : { perRow, rows })

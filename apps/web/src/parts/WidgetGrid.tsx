@@ -57,6 +57,8 @@ export function resolveLayout(defs: readonly WidgetDef[], stored: readonly Widge
 
 const sameLayout = (a: readonly WidgetPlace[], b: readonly WidgetPlace[]) => JSON.stringify(a) === JSON.stringify(b)
 
+/** 폰 폭(1칸)에서는 위젯이 내용 높이를 쓰되 제 줄 수를 넘지 않는다 */
+const capStyle = (h: number): Record<string, string> => ({ '--wg-max': `${h * GRID_ROW_PX + (h - 1) * GRID_GAP_PX}px` })
 const ARROWS: Record<string, readonly [number, number] | undefined> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 
 interface Drag { id: string; mode: 'move' | 'resize'; x: number; y: number; start: WidgetPlace[]; cell: { w: number; h: number } }
@@ -185,7 +187,7 @@ export function WidgetGrid({ defs, layout, onLayout, ui, className }: {
             onClick={() => setEditing(true)}>{t('배치 고치기', 'Edit layout')}</TextButton>
         )}
       </div>
-      <div ref={box} className="wg-grid" data-cols={cols} style={{ gridTemplateRows: `repeat(${rows}, ${GRID_ROW_PX}px)` }}
+      <div ref={box} className="wg-grid" data-cols={cols} style={cols === 1 ? undefined : { gridTemplateRows: `repeat(${rows}, ${GRID_ROW_PX}px)` }}
         onPointerMove={dragTo} onPointerUp={endDrag} onPointerCancel={cancelDrag}>
         {drag && <div className="wg-guides" aria-hidden style={{ gridRow: `1 / span ${rows + 1}` }}>{Array.from({ length: (rows + 1) * GRID_COLS }, (_, i) => <span key={i} />)}</div>}
         {shown.map((p) => {
@@ -194,7 +196,9 @@ export function WidgetGrid({ defs, layout, onLayout, ui, className }: {
           const place = { ...p, period: p.period ?? d.defaults?.period ?? 'all', amount: p.amount ?? d.defaults?.amount ?? 'fit', view: p.view ?? d.defaults?.view ?? 'cards' }
           return (
             <section key={p.id} className={`wg-item${drag?.id === p.id ? ' is-drag' : ''}`} data-ui={d.ui} data-widget={p.id}
-              style={{ gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${p.y + 1} / span ${p.h}` }}>
+              style={cols === 1
+                ? capStyle(p.h)
+                : { gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${p.y + 1} / span ${p.h}` }}>
               <div className="wg-body" inert={editing}>{d.render(place)}</div>
               {editing && <>
                 <div className="wg-edit" data-ui="위젯 고치기 줄">

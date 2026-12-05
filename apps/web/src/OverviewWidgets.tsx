@@ -51,7 +51,13 @@ export function NowPanel({ title, tip, ui, id, groups, fitKey, onAll, allUi, tit
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const ro = new ResizeObserver(() => setSize(el.clientWidth * 10000 + el.clientHeight))
+    // 폰 폭에서는 위젯이 내용 높이라, 줄 수를 줄이면 높이도 줄어 다시 펼치기를 되풀이한다. 그때는 위젯의 최대 높이로 센다
+    const height = () => {
+      const body = el.closest('.wg-body')
+      const cap = body ? parseFloat(getComputedStyle(body).maxHeight) : NaN
+      return Number.isFinite(cap) ? cap : el.clientHeight
+    }
+    const ro = new ResizeObserver(() => setSize(el.clientWidth * 10000 + height()))
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
