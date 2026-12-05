@@ -197,7 +197,7 @@ function AppFeedback({ s, save }: { s: Settings; save(patch: AgentSettingsBody):
       <div className="set-row" data-ui="클라우드 피드백 처리">
         <div>
           <div className="set-name">{t('클라우드에서 처리', 'Handle in the cloud')}</div>
-          <div className="set-desc">{t('claude.ai의 정기 작업이 한 시간마다 처리합니다.', 'A scheduled task on claude.ai handles it every hour.')}</div>
+          <div className="set-desc">{t('claude.ai의 정기 작업이 밤마다 한 번 처리합니다.', 'A scheduled task on claude.ai handles it once a night.')}</div>
         </div>
         <Switch on={cloudOn} label={t('클라우드에서 처리', 'Handle in the cloud')} disabled={!cloud.data || setCloud.isPending} onChange={(on) => setCloud.mutate(on)} />
       </div>

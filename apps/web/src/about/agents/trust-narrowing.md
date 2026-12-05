@@ -2,8 +2,8 @@
 id: trust-narrowing
 title: { ko: 설정을 좁히면 열린 대화도, en: Narrowing reaches open conversations }
 summary:
-  ko: 설정 › 대화 기본 설정에서 시작 권한을 좁히면, 그 대화에서 권한을 직접 고르지 않은 열린 대화도 좁아진 칸만 따라 낮아집니다(쉬는 대화는 바로, 일하는 대화는 다음 차례부터). 넓히면 새 대화부터이고, 설정을 바꾸지 않으면 아무것도 바뀌지 않습니다.
-  en: When a starting permission is narrowed in Settings › Conversation defaults, open conversations whose permission was not picked in them are lowered on the narrowed axes only (idle ones at once, working ones from their next turn). Widening applies to new conversations, and nothing changes unless the setting changes.
+  ko: 설정 › 에이전트 › 대화 기본 설정에서 시작 권한을 좁히면, 그 대화에서 권한을 직접 고르지 않은 열린 대화도 좁아진 칸만 따라 낮아집니다(쉬는 대화는 바로, 일하는 대화는 다음 차례부터). 넓히면 새 대화부터이고, 설정을 바꾸지 않으면 아무것도 바뀌지 않습니다.
+  en: When a starting permission is narrowed in Settings › Agents › Conversation defaults, open conversations whose permission was not picked in them are lowered on the narrowed axes only (idle ones at once, working ones from their next turn). Widening applies to new conversations, and nothing changes unless the setting changes.
 code:
   - apps/server/src/agentTrustNarrow.ts
   - apps/server/src/agentChatsRun.ts
