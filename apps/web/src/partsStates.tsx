@@ -129,7 +129,7 @@ export function PartsStates() {
   return (
     <div className="parts-states" data-ui="상태별 모양">
       <style>{css}</style>
-      <p className="muted">{t('가리킬 때 · 누를 때 · 초점은 앱의 CSS 규칙을 그대로 옮겨 멈춰 둔 모양입니다. 「Segmented」 줄은 오른쪽 칸에 상태를 줍니다. 버튼들은 자기 초점 모양이 없어 브라우저 기본 초점선이 보입니다.', 'Hover, pressed and focus are frozen copies of the app’s own CSS rules. In the Segmented row the state is on the right segment. Buttons have no focus look of their own, so the browser’s default focus ring shows.')}</p>
+      <p className="muted">{t('가리킬 때 · 누를 때 · 초점은 앱의 CSS 규칙을 그대로 옮겨 멈춰 둔 모양입니다. 「Segmented」 줄은 두 번째 단추에 상태를 줍니다. 버튼들은 자기 초점 모양이 없어 브라우저 기본 초점선이 보입니다.', 'Hover, pressed and focus are frozen copies of the app’s own CSS rules. In the Segmented row the state is on the second segment. Buttons have no focus look of their own, so the browser’s default focus ring shows.')}</p>
       {panel(false)}
       {panel(true)}
     </div>
