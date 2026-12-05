@@ -34,10 +34,10 @@ function OutputCard({ rid, o, on, picking, chosen, menu, onPick }: { rid: string
         <OutputPreview rid={rid} o={o} />
         {picking && <input type="checkbox" className="out-cb" checked={chosen} readOnly tabIndex={-1} aria-label={o.name} />}
         {(o.versions.length > 1 || o.outsideGit) && <span className="out-tags">
-          {o.outsideGit && <Tag line title={t('10MB가 넘어 git에 올리지 않음: 다른 컴퓨터에는 없습니다', 'Over 10 MB and kept out of git: not on your other computers')}>{t('이 컴퓨터에만', 'This computer only')}</Tag>}
-          {o.versions.length > 1 && <Tag line>{t(`판 ${o.versions.length}`, `v${o.versions.length}`)}</Tag>}
+          {o.outsideGit && <Tag line plain title={t('10MB가 넘어 git에 올리지 않음: 다른 컴퓨터에는 없습니다', 'Over 10 MB and kept out of git: not on your other computers')}>{t('이 컴퓨터에만', 'This computer only')}</Tag>}
+          {o.versions.length > 1 && <Tag line plain>{t(`판 ${o.versions.length}`, `v${o.versions.length}`)}</Tag>}
         </span>}
-        <span className="out-state"><Tag title={STATE_TIP[o.state]()}>{STATE_LABEL[o.state]()}</Tag></span>
+        <span className="out-state"><Tag plain title={STATE_TIP[o.state]()}>{STATE_LABEL[o.state]()}</Tag></span>
       </>}
       top={<>
         {o.state === 'waiting' && <CardTurn tip={t('기다림: 아직 보지 않음', 'Waiting: not looked at yet')} />}

@@ -293,7 +293,7 @@ function BookDialog({ book, onClose, onDone }: { book?: StudyBook; onClose(): vo
                       </div>
                     ))}
                     <div className="st-adds">
-                      <Select className="st-pick" value="" aria-label={t('문헌 추가', 'Add a reference')} onChange={(e) => { const p = papers.find((x) => x.key === e.target.value); if (p) set(i, { read: [...r.read, { key: p.key, label: p.label.split(' — ')[0] }] }) }}>
+                      <Select quiet className="st-pick" value="" aria-label={t('문헌 추가', 'Add a reference')} onChange={(e) => { const p = papers.find((x) => x.key === e.target.value); if (p) set(i, { read: [...r.read, { key: p.key, label: p.label.split(' — ')[0] }] }) }}>
                         <option value="">{t('＋ 문헌…', '＋ Reference…')}</option>
                         {papers.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
                       </Select>
@@ -311,7 +311,7 @@ function BookDialog({ book, onClose, onDone }: { book?: StudyBook; onClose(): vo
                     ))}
                   </div>
                   <div className="st-adds">
-                    <Select className="st-pick" value="" aria-label={t('개념노트 추가', 'Add concept note')} onChange={(e) => e.target.value && set(i, { concepts: [...r.concepts, { id: e.target.value, done: false }] })}>
+                    <Select quiet className="st-pick" value="" aria-label={t('개념노트 추가', 'Add concept note')} onChange={(e) => e.target.value && set(i, { concepts: [...r.concepts, { id: e.target.value, done: false }] })}>
                       <option value="">{t('＋ 있는 노트…', '＋ Existing note…')}</option>
                       {ids.filter((c) => !r.concepts.some((x) => x.id === c.id)).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
                     </Select>

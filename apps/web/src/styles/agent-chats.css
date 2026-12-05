@@ -148,6 +148,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-chip { display: inline-flex; align-items: center; gap: 2px; }
 /* 입력란의 첨부 칩 (11/30 시안 1절 안 B): 글만 자르고 × 는 늘 보인다. 누르면 입력란 위에 펼쳐 보기 */
 .ac-chips .tag.ac-chip { overflow: visible; min-width: 0; }
+/* 부품 예외: 펼쳐 본 첨부 칩 표시 (입력란 위에 열린 것) */
 .ac-chip.on { background: var(--bg-hover); }
 .ac-chip-open { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .ac-chip-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

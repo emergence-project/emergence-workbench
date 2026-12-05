@@ -137,6 +137,7 @@ button.note-status-control:hover { background: var(--bg-hover); }
 .rs-resume { color: var(--text-2); }
 .rs-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
 .tag.rs-topic .a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 부품 예외: 첫 주제(대표 주제)를 굵게 */
 .tag.rs-topic:first-child { font-weight: var(--fw-strong); }
 /* 이름 줄 오른쪽 버튼(설명 고치기 연필): 접기 화살표 앞에 */
 .rs-sec-act { margin-left: auto; display: inline-flex; }
@@ -146,9 +147,10 @@ button.note-status-control:hover { background: var(--bg-hover); }
 .rs-desc-text .b { padding-left: var(--sp-3); text-indent: calc(-1 * var(--sp-3)); }
 .rs-desc-text .b::before { content: "• "; }
 /* 고치는 칸은 모두 한 모양: 같은 테두리(--line, 가리키면 --line-strong, 초점 --link) · 모서리 · 왼쪽 끝 (10/5 피드백 "문서 정보 수정의 디자인") */
-.rs-select { display: block; width: 100%; box-sizing: border-box; height: var(--input-h); margin: 0; padding: 0 var(--sp-2); font: inherit; font-size: var(--fs-sm); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); cursor: pointer; }
+/* 고르기 상자 .rs-select 는 공용 부품 styles/parts/select.css */
+/* 부품 예외: 「＋ 주제」는 고른 값이 아니라 더하기 자리라 옅은 글자 */
 .rs-select.rs-add { color: var(--text-2); }
-.rs-select:hover, .rs-desc-input:hover { border-color: var(--line-strong); }
+.rs-desc-input:hover { border-color: var(--line-strong); }
 .rs-chips .rs-add { flex: 1 1 100%; }
 .rs-desc-input { display: block; width: 100%; box-sizing: border-box; margin: 0; font: inherit; font-size: var(--fs-sm); line-height: 1.5; padding: 6px var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); resize: vertical; }
 .rs-desc-bar { display: flex; align-items: center; gap: var(--sp-1); margin-top: 2px; }

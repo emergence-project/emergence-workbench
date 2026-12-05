@@ -172,7 +172,8 @@
 .ph-fab { position: absolute; right: var(--sp-4); bottom: calc(100% + var(--sp-4)); z-index: var(--z-quick); display: inline-flex; align-items: center; gap: var(--sp-1);
   height: var(--input-h-lg); padding: 0 var(--sp-4); border: 0; border-radius: var(--r-pill); background: var(--primary); color: var(--on-primary); font-size: var(--fs-sm); font-weight: var(--fw-strong); box-shadow: var(--shadow); }
 .ph-fab svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; }
-select.ph-memo-project { height: var(--input-h-lg); font-size: var(--fs-md); }
+/* 부품 예외: 폰 메모 창은 본문 글자 크기에 맞춘다 (높이는 Select lg) */
+select.ph-memo-project { font-size: var(--fs-md); }
 .ph-memo-text { font-size: var(--fs-md); }
 .ph-memo-save { align-self: stretch; justify-content: center; }
 /* 내 차례의 확인만 한 줄 (11/23, 12/1부터 카드 틀의 접힌 한 줄): 옅은 고리 점 · 종류 · 제목 … 승인. 폰에서는 줄 높이 42px로 누르기 쉽게 */

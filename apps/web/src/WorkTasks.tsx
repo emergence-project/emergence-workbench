@@ -20,6 +20,7 @@ import { MarkIcon } from './marks'
 import { draftMap } from './unsent'
 import { ListArea } from './ListArea'
 import { Segmented } from './parts/Segmented'
+import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 
@@ -332,7 +333,7 @@ export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload
           <label className="field"><span>{t('제목', 'Title')} <em>{t('보고서 제목과 파일 이름이 됩니다', 'Becomes the report title and file name')}</em></span><input autoFocus value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} /></label>
           <div className="tk-form-2">
             <label className="field"><span>{t('주제', 'Topic')} <em>{t('선택', 'Optional')}</em></span>
-              <select value={topic} onChange={(e) => setTopic(e.target.value)}><option value="">{t('없음', 'None')}</option>{topics.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
+              <Select value={topic} onChange={(e) => setTopic(e.target.value)}><option value="">{t('없음', 'None')}</option>{topics.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</Select></label>
             <div className="field"><span>{t('맡을 에이전트', 'Agent')}</span>
               <Segmented small role="radiogroup" aria-label={t('맡을 에이전트', 'Agent')}>
                 {(['claude-code', 'codex'] as const).map((a) => <button key={a} type="button" role="radio" aria-checked={agent === a} className={agent === a ? 'on' : ''} onClick={() => setAgent(a)}>{agentName(a)}</button>)}

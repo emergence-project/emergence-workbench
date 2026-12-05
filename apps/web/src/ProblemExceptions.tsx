@@ -8,6 +8,7 @@ import { qk } from './queries'
 import { go } from './router'
 import { agentName } from './taskView'
 import { ListArea } from './ListArea'
+import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
 import { Button, TextButton } from './parts/Button'
 
@@ -74,9 +75,9 @@ function ExceptionDialog({ rid, problem, onClose, onDone }: { rid: string; probl
       <Button primary disabled={busy || !what.trim()} onClick={() => void save()}>{t('추가', 'Add')}</Button>
     </>}>
       <label className="field pb-field"><span>{t('종류', 'Kind')}</span>
-        <select value={kind} onChange={(e) => { const k = KINDS.find((x) => x === e.target.value); if (k) setKind(k) }}>
+        <Select value={kind} onChange={(e) => { const k = KINDS.find((x) => x === e.target.value); if (k) setKind(k) }}>
           {KINDS.map((k) => <option key={k} value={k}>{EXCEPTION_NAME[k]}: {KIND_HINT[k]}</option>)}
-        </select></label>
+        </Select></label>
       <label className="field pb-field"><span>{t('내용', 'What happened')}</span>
         <ListArea rows={3} autoFocus placeholder={t('무슨 일이 있었나, 사실로', 'What happened, as facts')} value={what} onText={setWhat} /></label>
       <label className="field pb-field"><span>{t('대처', 'Done instead')} <em>{t('선택', 'Optional')}</em></span><input value={instead} onChange={(e) => setInstead(e.target.value)} /></label>
