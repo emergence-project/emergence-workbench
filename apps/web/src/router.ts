@@ -99,8 +99,8 @@ export type Route =
   | { page: 'topic'; rid: string; tid: string }
   | { page: 'task'; rid: string; task: string }
 
-/** 설정 › 에이전트의 하위 쪽 (12/1 사용자 결정 「에이전트 탭의 하위 탭/목차에서 관리」, 같은 날 시안 「에이전트 설정 탭 넷」으로 다시 나눔. 12/4 D1 받는 지침을 더함) */
-export const AGENT_SUBS = ['accounts', 'conversation', 'permissions', 'tools', 'guides'] as const
+/** 설정 › 에이전트의 하위 쪽 (12/1 사용자 결정 「에이전트 탭의 하위 탭/목차에서 관리」, 같은 날 시안 「에이전트 설정 탭 넷」으로 다시 나눔. 12/4 D1 받는 지침을 더함, 12/5 공통 규칙을 이 아래로) */
+export const AGENT_SUBS = ['accounts', 'conversation', 'permissions', 'tools', 'guides', 'rules'] as const
 /** 옛 하위 이름 (12/1 첫 판): 연결은 도구와 연결로, 자동으로 하는 일은 권한과 자동화 범위로 */
 const OLD_AGENT_SUB: Record<string, AgentSub> = { connect: 'tools', auto: 'permissions' }
 export type AgentSub = (typeof AGENT_SUBS)[number]
@@ -155,6 +155,8 @@ export function parseRoute(hash: string): Route {
   // 기기 관리는 설정 안의 한 부분 (11/20 사용자 "설정에서 관리", "기기 관리로 하자"). 옛 이름 서버의 주소도 여기로
   if (parts[0] === 'server' || (parts[0] === 'settings' && parts[1] === 'server')) return { page: 'settings', part: 'devices' }
   // 설정 › 에이전트는 하위 쪽 넷 (12/1). 옛 하위는 옮긴 쪽으로, 하위가 없는 옛 주소 · 모르는 하위는 첫 쪽(계정)으로
+  // 공통 규칙의 옛 주소 (12/5 전)
+  if (parts[0] === 'settings' && parts[1] === 'rules') return { page: 'settings', part: 'agents', sub: 'rules' }
   if (parts[0] === 'settings' && parts[1] === 'agents') return { page: 'settings', part: 'agents', sub: AGENT_SUBS.find((x) => x === parts[2]) ?? OLD_AGENT_SUB[parts[2] ?? ''] ?? 'accounts' }
   if (parts[0] === 'account' || (parts[0] === 'settings' && parts[1] === 'google')) return parts[0] === 'account' && parts[1] === 'calendar' ? { page: 'account', part: 'calendar' } : { page: 'account' }
   if (parts[0] === 'settings') return parts[1] ? { page: 'settings', part: parts[1], ...(Number(parts[2]) > 0 && { pr: Number(parts[2]) }), ...(parts[1] === 'features' && parts[2] && { item: parts[2] }) } : { page: 'settings' }

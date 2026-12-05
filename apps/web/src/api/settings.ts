@@ -21,7 +21,7 @@ export const settingsCalls = {
   /** 설정 › 동기화 (10/19) */
   syncSettings: () => req('/api/settings/sync').then((r) => json<SyncSettingsView>(r)),
   saveSyncSettings: (patch: SyncSettingsBody) => req('/api/settings/sync', send('PUT', patch)).then((r) => json<SyncSettingsView>(r)),
-  /** 설정 › 공통 규칙: 개인 저장소 사본의 rules/research.md */
+  /** 설정 › 에이전트 › 공통 규칙: 개인 저장소 사본의 rules/research.md */
   commonRules: () => req('/api/settings/common-rules').then((r) => json<CommonRulesView>(r)),
   saveCommonRules: (body: string, baseHash: string) => req('/api/settings/common-rules', send('PUT', { body, baseHash })).then((r) => json<CommonRulesSaved>(r)),
   saveSettings: (ui: SettingsBody['ui']) => req('/api/settings', send('PUT', { ui })).then((r) => json<SettingsView>(r)).then((r) => r.ui),

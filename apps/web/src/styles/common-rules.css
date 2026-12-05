@@ -1,4 +1,4 @@
-/* 설정 › 공통 규칙 (CommonRulesSettings.tsx): 절마다 제목과 규칙 목록, 고치기는 원문 입력란 하나 */
+/* 설정 › 에이전트 › 공통 규칙 (CommonRulesSettings.tsx): 절마다 제목과 규칙 목록, 고치기는 원문 입력란 하나 */
 .cr .sec-head { align-items: center; flex-wrap: wrap; }
 .cr-state { display: inline-flex; align-items: center; font-size: var(--fs-sm); color: var(--text-2); }
 .cr-lead { max-width: 68ch; }

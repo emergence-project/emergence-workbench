@@ -18,7 +18,9 @@ export const AGENT_SUB_NAME: Record<AgentSub, (multi?: boolean) => string> = {
   conversation: () => t('대화 기본 설정', 'Conversation defaults'),
   permissions: () => t('권한과 자동화 범위', 'Permissions and automation'),
   tools: () => t('에이전트 도구와 연결', 'Agent tools and connections'),
-  guides: () => t('받는 지침', 'Guidance agents receive'),
+  guides: () => t('지침 · 스킬 · 훅', 'Guidance, skills, hooks'),
+  // 사용자 원칙을 고치는 쪽 (12/5 사용자 결정 「추천대로 B」: 설정의 따로 된 부분에서 여기로). 화면은 SettingsPage가 그린다
+  rules: () => t('공통 규칙', 'Common rules'),
 }
 
 /**

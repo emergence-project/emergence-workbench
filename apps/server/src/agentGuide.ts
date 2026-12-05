@@ -4,8 +4,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { assembleGuide, inAppGuide, stripFrontMatter, type GuideBranch, type GuideFile, type GuideLayer } from '@rw/core'
-import { AGENT_GUIDE_KINDS } from '@rw/core/contract/about'
+import { AGENT_GUIDE_KINDS, type AgentGuideSkills } from '@rw/core/contract/about'
 import { readAboutOrdered } from './aboutFiles.js'
+import { repoSkills, userSkills } from './agentExtras.js'
 import { appFile } from './agentPaths.js'
 import { commonRulesPath, projectRules } from './agentRules.js'
 
@@ -63,4 +64,16 @@ export function agentGuide(o: GuideOpts): string {
   const repo = o.kind === 'project' ? (o.repo ? projectRules(o.repo).map((r) => ({ file: r.file, text: r.truncated ? `${r.text}\n\n(잘림)` : r.text })) : []) : undefined
   const layers = [...(KIND_SECTIONS[o.kind] ? [{ add: KIND_SECTIONS[o.kind], fixed: true }] : []), ...(o.layers ?? [])]
   return inAppGuide({ sections: about.entries, branch, user, ...(repo && { repo }), ...(layers.length && { layers }) })
+}
+
+/**
+ * 그 종류가 받는 스킬 이름 (12/5 할 일 34, 설정 › 에이전트 › 지침 · 스킬 · 훅). 대화에 넣는 목록(agentExtras.ts skillsPluginDir)과 같은 순서:
+ * 사용자 스킬이 앞서고, 중앙은 저장소 스킬을 받지 않는다. 앱 저장소의 스킬에는 정본인 소개 절을 붙인다
+ */
+export function guideSkills(kind: GuideKind, repo?: string, root = appFile('')): AgentGuideSkills {
+  const user = userSkills().map((s) => s.id)
+  const dir = kind === 'central' ? undefined : kind === 'project' ? repo : root
+  const sections = new Map(kind === 'project' ? [] : readAboutOrdered(root).entries.flatMap((e) => (e.md.skill ? [[e.md.skill, e.key] as const] : [])))
+  const list = dir ? repoSkills(dir).filter((s) => !user.includes(s.id)) : []
+  return { user, repo: list.map((s) => { const section = sections.get(s.id); return { name: s.id, ...(section && { section }) } }) }
 }
