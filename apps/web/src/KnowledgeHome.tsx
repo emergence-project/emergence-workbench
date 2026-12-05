@@ -13,6 +13,7 @@ import { LibraryStorage, StoreLine } from './LibraryStorage'
 import { go } from './router'
 import { showKnowledgeList } from './knowledgeListState'
 import { t, HERE, josa } from './i18n'
+import { Empty } from './parts/Empty'
 
 /**
  * 지식 첫 화면 (라이브러리 L1, 설계 결정 2026-10-06 "라이브러리 첫 화면" · "지식 점검 기준").
@@ -57,7 +58,7 @@ export function KnowledgeHome({ info, rightOpen = true, onChanged, onSaved }: { 
                   meta={<>{r.subject && <span className="kcard-fill">{lastSubject(r.subject)}</span>}<span>{t(`${r.at ? `${dayOf(r.at)} ` : ''}${r.kind === 'opened' ? '열었음' : '고침'}`, `${r.kind === 'opened' ? 'Opened' : 'Edited'}${r.at ? ` ${dayOf(r.at).toLowerCase()}` : ''}`)}</span></>} />
               ))}
             </div>
-            {brief && recent.length === 0 && <p className="empty kh-empty">{t('아직 개념노트가 없습니다. 위 "개념노트 만들기"로 더합니다.', 'No concept notes yet. Add one with "New concept note" above.')}</p>}
+            {brief && recent.length === 0 && <Empty className="kh-empty">{t('아직 개념노트가 없습니다. 위 "개념노트 만들기"로 더합니다.', 'No concept notes yet. Add one with "New concept note" above.')}</Empty>}
           </section>
           <div className="kh-cols">
             <section className="kh-sec" data-ui="점검">
@@ -67,7 +68,7 @@ export function KnowledgeHome({ info, rightOpen = true, onChanged, onSaved }: { 
                   <span className="kh-stat-name">{r.name}</span><span className="rail-count">{edits[r.key]}</span>
                 </button>
               ))}
-              {brief && check.length + editRows.length === 0 && <p className="empty kh-empty">{t('지금 확인 항목이 없습니다.', 'Nothing to review right now.')}</p>}
+              {brief && check.length + editRows.length === 0 && <Empty className="kh-empty">{t('지금 확인 항목이 없습니다.', 'Nothing to review right now.')}</Empty>}
               {brief && check.map((c) => {
                 const v = c.of(brief)
                 return (

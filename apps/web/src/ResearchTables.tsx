@@ -6,6 +6,8 @@ import { flash } from './flash'
 import { lang, t } from './i18n'
 import { qk, queryClient } from './queries'
 import { go } from './router'
+import { Segmented } from './parts/Segmented'
+import { Tag } from './parts/Tag'
 
 /**
  * 소개 › 실험 · 에이전트 규칙의 두 표 (2026-11-27 사용자 결정 "추천대로", 12/1 쪽 이름 「연구」 → 「실험」).
@@ -66,7 +68,7 @@ function Verdict({ row }: { row: RuleRow }) {
     <span className={`rt-verdict${you ? ' you' : ''}`}>
       {you && <span className="turn-dot" aria-hidden />}
       {VERDICT[row.entry.verdict]}
-      {row.entry.kind === 'safety' && <span className="tag">{t('안전', 'Safety')}</span>}
+      {row.entry.kind === 'safety' && <Tag>{t('안전', 'Safety')}</Tag>}
     </span>
   )
 }
@@ -163,7 +165,7 @@ function Row({ row, cols }: { row: RuleRow; cols: 'rule' | 'exp' }) {
   return (
     <div className="rt-row" id={`rule-${e.id}`} ref={box}>
       <button className="rt-name" aria-expanded={open} onClick={() => setOpen(!open)}>{ruleShown(e).rule}</button>
-      {cols === 'rule' ? <span className="tag">{ENFORCE[e.enforce ?? 'prompt']}</span> : <span className="num">{day(e.since)}</span>}
+      {cols === 'rule' ? <Tag>{ENFORCE[e.enforce ?? 'prompt']}</Tag> : <span className="num">{day(e.since)}</span>}
       <Verdict row={row} />
       <span className="num rt-cut">{measured(row)}</span>
       <span className="num"><Review row={row} /></span>
@@ -238,9 +240,9 @@ export function RulesTable() {
   const shown = live.filter((r) => hits(r.entry.audience, who) && hits(r.entry.enforce, how))
   const n = (f: (r: RuleRow) => boolean) => live.filter(f).length
   const seg = <K extends string>(cur: K, set: (k: K) => void, opts: [K, string][], ui: string) => (
-    <div className="segmented small" role="radiogroup" data-ui={ui}>
+    <Segmented small role="radiogroup" data-ui={ui}>
       {opts.map(([k, label]) => <button key={k} role="radio" aria-checked={cur === k} className={cur === k ? 'on' : ''} onClick={() => set(k)}>{label}</button>)}
-    </div>
+    </Segmented>
   )
   // 묶음 없이 하나의 목록 (12/2, 디자인 기준 「목록은 묶음 없이 하나」: 전에는 대상별 묶음). 사용자 차례인 줄이 맨 위, 대상은 대상 필터와 펼친 줄의 「대상」으로 본다
   const rows = [...shown.filter(needsUser), ...shown.filter((r) => !needsUser(r))]

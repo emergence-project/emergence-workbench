@@ -19,6 +19,8 @@ import { t } from './i18n'
 import { MarkIcon } from './marks'
 import { draftMap } from './unsent'
 import { ListArea } from './ListArea'
+import { Segmented } from './parts/Segmented'
+import { Tag } from './parts/Tag'
 
 /**
  * 기록 화면의 맡긴 일 (10/7 사용자 결정, 시안 v31. 10/21 작업 탭을 기록 안으로 합침): 브리핑 · 한 주 달력, 판단 카드, 맡긴 일 목록, 맡기기 창.
@@ -125,7 +127,7 @@ function JudgeFaceRow({ task: tk, open, onToggle }: { task: Task; open: boolean;
         {f.issues > 0 && <span className="tk-m">{t(`남은 문제 ${f.issues}`, `Open issues ${f.issues}`)}</span>}
       </span>
       {f.ask && <span className={`tk-q${f.ask.prop ? ' prop' : ''}`}>{f.ask.text}{f.ask.more > 0 && <span className="tk-m"> {t(`외 ${f.ask.more}`, `+${f.ask.more}`)}</span>}</span>}
-      <span className="tk-topic">{f.topic && <span className="tag label line">{f.topic}</span>}</span>
+      <span className="tk-topic">{f.topic && <Tag label line>{f.topic}</Tag>}</span>
       <span className={`tk-act ${f.act.kind}`}>{f.act.label}</span>
     </button>
   )
@@ -331,9 +333,9 @@ export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload
             <label className="field"><span>{t('주제', 'Topic')} <em>{t('선택', 'Optional')}</em></span>
               <select value={topic} onChange={(e) => setTopic(e.target.value)}><option value="">{t('없음', 'None')}</option>{topics.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
             <div className="field"><span>{t('맡을 에이전트', 'Agent')}</span>
-              <div className="segmented small" role="radiogroup" aria-label={t('맡을 에이전트', 'Agent')}>
+              <Segmented small role="radiogroup" aria-label={t('맡을 에이전트', 'Agent')}>
                 {(['claude-code', 'codex'] as const).map((a) => <button key={a} type="button" role="radio" aria-checked={agent === a} className={agent === a ? 'on' : ''} onClick={() => setAgent(a)}>{agentName(a)}</button>)}
-              </div></div>
+              </Segmented></div>
           </div>
           <label className="field"><span>{t('작업 내용', 'Task')}</span><ListArea rows={3} value={task} onText={setTask} /></label>
           <div className="field"><span>{t('종결 조건', 'Completion criteria')} <em>{t('무엇과 대조해 어떤 기준이면 끝인지', 'What to compare against and when it counts as done')}</em></span>

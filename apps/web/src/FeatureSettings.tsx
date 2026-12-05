@@ -6,6 +6,7 @@ import { Icon } from './icons'
 import { lang, t } from './i18n'
 import { qk, queryClient } from './queries'
 import { go, href } from './router'
+import { Tag } from './parts/Tag'
 
 /**
  * 설정 › 기능 (2026-11-27 사용자 결정 "실험 기능을 플러그인으로, 컴퓨터마다", 11/28 "켜기 · 끄기" · "카드를 누르면 자세히, 설명은 그 화면에"):
@@ -30,7 +31,7 @@ const LATER_TEXT: Record<string, { name?: { ko: string; en: string }; desc: { ko
 /** 공개판에서 켤 수 없어 흐린 줄로 보일 플러그인: 꺼져 있는 LATER_IN_PUBLIC (켜진 옛 설치는 끌 수 있게 지금 줄 그대로) */
 const heldBack = (later: boolean | undefined, p: PluginRow) => !!later && LATER_IN_PUBLIC.includes(p.id) && !p.installed
 /** 단계 태그: 실험 · 베타. 안정이면 태그가 없다 */
-const StageTag = ({ p }: { p: PluginRow }) => (p.stage === 'stable' ? null : <span className="tag feat-stage">{p.stage === 'experiment' ? t('실험', 'Experiment') : t('베타', 'Beta')}</span>)
+const StageTag = ({ p }: { p: PluginRow }) => (p.stage === 'stable' ? null : <Tag className="feat-stage">{p.stage === 'experiment' ? t('실험', 'Experiment') : t('베타', 'Beta')}</Tag>)
 /** 켜고 끈 때를 월/일로. 바꾼 적이 없으면 없다 */
 const when = (at?: string) => { const d = at ? new Date(at) : null; return d && Number.isFinite(d.getTime()) ? `${d.getMonth() + 1}/${d.getDate()}` : '' }
 
@@ -90,7 +91,7 @@ function LaterRow({ id, name }: { id: string; name: string }) {
   return (
     <div className="set-row feat-row later" data-ui="추후 배포 예정 기능 줄" data-ui-item={id}>
       <div className="feat-main">
-        <div className="set-name"><span className="feat-name">{name}</span><span className="tag feat-stage">{LATER_TAG()}</span></div>
+        <div className="set-name"><span className="feat-name">{name}</span><Tag className="feat-stage">{LATER_TAG()}</Tag></div>
         {desc && <div className="set-desc">{pick(desc)}</div>}
       </div>
     </div>
@@ -141,7 +142,7 @@ function FeatureDetail({ p, lockedBy, toggle, held }: { p: PluginRow; lockedBy: 
     <div className="feat-detail" data-ui="기능 상세" data-ui-item={p.id}>
       <div className="feat-head">
         <h3 className="feat-title">{pick(p.name)}</h3>
-        {held ? <span className="tag feat-stage">{LATER_TAG()}</span> : <StageTag p={p} />}
+        {held ? <Tag className="feat-stage">{LATER_TAG()}</Tag> : <StageTag p={p} />}
         <span className="sp" />
         <span className="feat-onoff">{p.installed ? t('켜짐', 'On') : t('꺼짐', 'Off')}</span>
         {toggle}

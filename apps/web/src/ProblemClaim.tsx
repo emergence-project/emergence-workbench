@@ -11,6 +11,9 @@ import { ATTEMPT_NAME, objOf, SIDE_NAME, SideTag, TargetSelect } from './problem
 import { qk } from './queries'
 import { RepoPathContext } from './repoPaths'
 import { go } from './router'
+import { Empty } from './parts/Empty'
+import { Segmented } from './parts/Segmented'
+import { Tag } from './parts/Tag'
 
 /**
  * 주장을 보여 주는 부품과 주장 화면 (11/13 사용자 결정 "점 = 주장, 시도는 근거").
@@ -29,11 +32,11 @@ export function ClaimTags({ c }: { c: Claim }) {
   if (!c.waiting && !c.accepted && !c.rejected && !c.stale && !c.unconfirmed) return null
   return (
     <span className="pb-tags">
-      {c.waiting && <span className="tag" title={t('시도는 성립했고, 아래 주장이 성립하면 이 주장도 성립합니다', 'An attempt holds; this claim holds once the claims below it hold')}>{t('근거 대기', 'Awaiting grounds')}</span>}
-      {c.accepted && <span className="tag pb-accepted" title={t(`사용자 승인 ${when(c.accepted.at)}`, `Accepted by you ${when(c.accepted.at)}`)}><span className="ico" aria-hidden>{Icon.check}</span>{t('승인', 'Accepted')}</span>}
-      {c.rejected && <span className="tag" title={c.rejected.note}>{t('기각', 'Rejected')}</span>}
-      {c.unconfirmed && <span className="tag pb-stale" data-ui="확인 전" title={t('에이전트가 적은 지난 일이 사용자의 확인을 기다립니다. 확인 전에는 근거로 세지 않습니다', 'A record of past work written by an agent waits for your check. It is not counted as a ground until then')}><span className="turn-dot" aria-hidden />{t('확인 전', 'Unchecked')}</span>}
-      {c.stale && <span className="tag pb-stale" data-ui="판정 후 변경" title={t('성립으로 판정한 뒤 진술이나 파일이 바뀌었습니다', 'The statement or a file changed after the holds verdict')}><span className="turn-dot" aria-hidden />{t('판정 후 변경', 'Changed after verdict')}</span>}
+      {c.waiting && <Tag title={t('시도는 성립했고, 아래 주장이 성립하면 이 주장도 성립합니다', 'An attempt holds; this claim holds once the claims below it hold')}>{t('근거 대기', 'Awaiting grounds')}</Tag>}
+      {c.accepted && <Tag className="pb-accepted" title={t(`사용자 승인 ${when(c.accepted.at)}`, `Accepted by you ${when(c.accepted.at)}`)}><span className="ico" aria-hidden>{Icon.check}</span>{t('승인', 'Accepted')}</Tag>}
+      {c.rejected && <Tag title={c.rejected.note}>{t('기각', 'Rejected')}</Tag>}
+      {c.unconfirmed && <Tag className="pb-stale" data-ui="확인 전" title={t('에이전트가 적은 지난 일이 사용자의 확인을 기다립니다. 확인 전에는 근거로 세지 않습니다', 'A record of past work written by an agent waits for your check. It is not counted as a ground until then')}><span className="turn-dot" aria-hidden />{t('확인 전', 'Unchecked')}</Tag>}
+      {c.stale && <Tag className="pb-stale" data-ui="판정 후 변경" title={t('성립으로 판정한 뒤 진술이나 파일이 바뀌었습니다', 'The statement or a file changed after the holds verdict')}><span className="turn-dot" aria-hidden />{t('판정 후 변경', 'Changed after verdict')}</Tag>}
     </span>
   )
 }
@@ -71,9 +74,9 @@ export function ClaimInput({ under, targets, busy, onAdd, onClose }: { under?: s
       {targets && <TargetSelect claims={targets} value={to} onChange={setTo} />}
       <input autoFocus aria-label={t('판단할 수 있는 한 문장', 'One sentence that can be judged')} placeholder={to ? t(`주장 ${to}${objOf(to)} 받치는, 판단할 수 있는 한 문장`, `One judgeable sentence that supports claim ${to}`) : t('판단할 수 있는 한 문장', 'One sentence that can be judged')}
         value={statement} onChange={(e) => setStatement(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) add(); if (e.key === 'Escape') onClose() }} />
-      {!to && <div className="segmented small" role="radiogroup" aria-label={t('질문의 어느 쪽 근거인가', 'Which answer it supports')}>
+      {!to && <Segmented small role="radiogroup" aria-label={t('질문의 어느 쪽 근거인가', 'Which answer it supports')}>
         {SIDES.map((k) => <button key={k} type="button" role="radio" aria-checked={side === k} className={side === k ? 'on' : ''} onClick={() => setSide(k)}>{SIDE_NAME[k]}</button>)}
-      </div>}
+      </Segmented>}
       <button className="btn sm primary" disabled={busy || !statement.trim()} onClick={add}>{t('추가', 'Add')}</button>
       <button className="btn sm" onClick={onClose}>{t('취소', 'Cancel')}</button>
     </div>
@@ -107,7 +110,7 @@ export function ClaimPeek({ p, claim, onOpen, onGo }: { p: ProblemDoc; claim?: C
         <dt>{t('시도', 'Attempts')}</dt>
         <dd className="pb-grounds-cell">{tries.length ? <ul className="pb-grounds" data-ui="근거 시도">{tries.map((a) => {
           const note = attemptNote(a)
-          return <li key={a.id} className={`s-${a.state}`} title={ATTEMPT_NAME[a.state]}><button className="pb-ground-go" onClick={() => onGo(a.id)}><AttemptDot s={a.state} turn={a.turn} /><b>{a.label}</b><span>{a.method}{a.next && !p.stop && <span className="tag pb-next">{t('다음', 'Next')}</span>}{note && <small>{note}</small>}</span></button></li>
+          return <li key={a.id} className={`s-${a.state}`} title={ATTEMPT_NAME[a.state]}><button className="pb-ground-go" onClick={() => onGo(a.id)}><AttemptDot s={a.state} turn={a.turn} /><b>{a.label}</b><span>{a.method}{a.next && !p.stop && <Tag className="pb-next">{t('다음', 'Next')}</Tag>}{note && <small>{note}</small>}</span></button></li>
         })}</ul> : none}</dd>
         {(subs.length > 0 || claim) && <><dt>{t('주장', 'Claims')}</dt>
           <dd className="pb-grounds-cell">{subs.length ? <ul className="pb-grounds" data-ui="근거 주장">{subs.map((c) => (
@@ -163,7 +166,7 @@ export function ClaimView({ rid, id, at, onSaved }: { rid: string; id: string; a
       <span className="pb-head-acts" />
     </header>
   )
-  if (!claim && cid !== ROOT_ID) return <>{crumb}<p className="empty">{t('이 흐름에 그 주장이 없습니다.', 'This flow has no such claim.')}</p></>
+  if (!claim && cid !== ROOT_ID) return <>{crumb}<Empty>{t('이 흐름에 그 주장이 없습니다.', 'This flow has no such claim.')}</Empty></>
   const locked = p.state === 'closed'
   const { tries, subs } = groundsOf(p, claim)
   const api = problemsApi(rid)
@@ -195,7 +198,7 @@ export function ClaimView({ rid, id, at, onSaved }: { rid: string; id: string; a
           {!locked && <button className="btn sm" data-ui="주장 추가" onClick={() => setAdding('claim')}>＋ {t('주장', 'Claim')}</button>}
           {!locked && <button className="btn sm" data-ui="후보 추가" onClick={() => setAdding('try')}>＋ {t('후보', 'Candidate')}</button>}
           {!locked && <button className="btn sm" data-ui="한 일 추가" title={t('흐름 전에 한 일을 그 날과 함께 근거로 적습니다', 'Record work done before this flow, with its day')} onClick={() => setRecording(true)}>＋ {t('한 일', 'Past work')}</button>}</h3>
-        {tries.length + subs.length === 0 && <p className="empty">{t('근거가 없습니다. 「＋ 후보」로 해 볼 방법을, 「＋ 주장」으로 이것을 받칠 주장을 추가합니다.', 'No grounds yet. Add a method to try with "＋ Candidate", or a supporting claim with "＋ Claim".')}</p>}
+        {tries.length + subs.length === 0 && <Empty>{t('근거가 없습니다. 「＋ 후보」로 해 볼 방법을, 「＋ 주장」으로 이것을 받칠 주장을 추가합니다.', 'No grounds yet. Add a method to try with "＋ Candidate", or a supporting claim with "＋ Claim".')}</Empty>}
         {tries.length + subs.length > 0 && <div className="pb-tree">
           {tries.map((a) => <AttemptRow key={a.id} a={a} open={shown === a.id} next={!!a.next && !p.stop} locked={locked} busy={busy} onToggle={() => setShown(shown === a.id ? null : a.id)} onVerdict={(attempt, result) => setVerdict({ attempt, result })}>
             <Moves p={p} a={a} busy={busy} onOrder={(order) => void run(() => api.patch(p.id, p.hash, { order }))} />

@@ -5,6 +5,7 @@ import { useProjects } from './AgentChatParts'
 import { t } from './i18n'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { go } from './router'
+import { Select } from './parts/Select'
 
 type Kind = AgentGuide['kind']
 
@@ -49,9 +50,9 @@ function ProjectGuide() {
   if (!rid) return <p className="muted">{t('등록한 프로젝트가 없습니다', 'No projects are registered')}</p>
   return (<>
     <label className="guide-pick">{t('프로젝트', 'Project')}{' '}
-      <select className="rs-select set-pick" value={rid} onChange={(e) => setPick(e.target.value)}>
+      <Select className="set-pick" value={rid} onChange={(e) => setPick(e.target.value)}>
         {projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
-      </select>
+      </Select>
     </label>
     <GuideText kind="project" project={rid} />
   </>)

@@ -15,6 +15,8 @@ import { flowName } from './projectProfile'
 import { qk } from './queries'
 import { RepoPathContext } from './repoPaths'
 import { go, href, type FlowView } from './router'
+import { Empty } from './parts/Empty'
+import { Segmented } from './parts/Segmented'
 
 /**
  * 흐름: 질문 하나와 그 아래의 주장 · 시도 (11/11 사용자 결정 "메시지 관문", 11/13 "점 = 주장, 시도는 근거").
@@ -54,10 +56,10 @@ export function ProblemsPage({ rid, id, kind, view: asked, at, attempt, onSaved 
     go({ page: 'problems', rid, ...(id && { id }), view: v })
   }
   const views = (
-    <div className="segmented small" role="radiogroup" aria-label={t('보기', 'View')} data-ui="흐름 보기">
+    <Segmented small role="radiogroup" aria-label={t('보기', 'View')} data-ui="흐름 보기">
       <button type="button" role="radio" aria-checked={view === 'chart'} className={view === 'chart' ? 'on' : ''} onClick={() => pick('chart')}>{t('차트', 'Chart')}</button>
       <button type="button" role="radio" aria-checked={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => pick('list')}>{t('목록', 'List')}</button>
-    </div>
+    </Segmented>
   )
   return (
     <div className="ws-doc" data-ui="흐름 쪽">
@@ -136,7 +138,7 @@ function ProblemList({ rid, kind, view, views }: { rid: string; kind?: ProjectKi
     </header>
     {q.error && <div className="banner danger">{t(`읽지 못했습니다: ${errorOf(q.error)}`, `Could not read: ${errorOf(q.error)}`)}</div>}
     {q.data?.diagnostics.map((d) => <div key={d.file} className="banner" data-ui="흐름 파일 오류">{d.file}: {d.message}</div>)}
-    {q.data && rows.length === 0 && <p className="empty">{t('흐름이 없습니다. 「＋ 흐름」으로 질문 하나를 추가합니다. 메시지와 독자를 쓰면 시작할 수 있습니다.', 'No flows. Add a question with "＋ Flow". It can start once it has a message and a reader.')}</p>}
+    {q.data && rows.length === 0 && <Empty>{t('흐름이 없습니다. 「＋ 흐름」으로 질문 하나를 추가합니다. 메시지와 독자를 쓰면 시작할 수 있습니다.', 'No flows. Add a question with "＋ Flow". It can start once it has a message and a reader.')}</Empty>}
     <Group ui="진행 흐름" title={t('진행', 'Open')} rows={of('open')} rid={rid} chart={view === 'chart'} />
     <Group ui="쓰는 중 흐름" title={t('쓰는 중', 'Draft')} rows={of('draft')} rid={rid} />
     <Group ui="제안 흐름" title={t('제안', 'Proposed')} hint={t('에이전트가 제안한 질문', 'Questions proposed by agents')} rows={of('proposed')} rid={rid} folded />
@@ -340,7 +342,7 @@ function Tree({ p, rid, busy, locked, chart, at, onAdd, onAddClaim, onOrder, onV
         {!locked && <button className="btn sm" data-ui="주장 추가" onClick={() => setAdding('claim')}>＋ {t('주장', 'Claim')}</button>}
         {!locked && <button className="btn sm" data-ui="후보 추가" onClick={() => setAdding('try')}>＋ {t('후보', 'Candidate')}</button>}
         {!locked && <button className="btn sm" data-ui="한 일 추가" title={t('흐름 전에 한 일을 그 날과 함께 근거로 적습니다', 'Record work done before this flow, with its day')} onClick={() => onRecord(picked?.id)}>＋ {t('한 일', 'Past work')}</button>}</h3>
-      {empty && <p className="empty">{t('주장도 시도도 없습니다. 「＋ 주장」으로 판단할 문장을 세우고 「＋ 후보」로 해 볼 방법을 추가합니다.', 'No claims or attempts. Set up a sentence to judge with "＋ Claim", then add a method to try with "＋ Candidate".')}</p>}
+      {empty && <Empty>{t('주장도 시도도 없습니다. 「＋ 주장」으로 판단할 문장을 세우고 「＋ 후보」로 해 볼 방법을 추가합니다.', 'No claims or attempts. Set up a sentence to judge with "＋ Claim", then add a method to try with "＋ Candidate".')}</Empty>}
       {chart ? !empty && <>
         <div className="pb-chart" data-ui="흐름 차트"><TreeChart flow={p} selected={shown} rootName={t('질문', 'Question')} onRoot={() => toggle(ROOT_ID)} onPick={(c) => toggle(c.id)} /></div>
         {peeking ? <div ref={peek}><ClaimPeek p={p} claim={picked} onOpen={() => open(picked?.id ?? ROOT_ID)} onGo={(x) => open(x, picked?.id ?? ROOT_ID)} /></div>

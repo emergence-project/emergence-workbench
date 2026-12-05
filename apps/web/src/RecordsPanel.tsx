@@ -23,6 +23,7 @@ import { uiShown } from './uiNames'
 import { RecordPointer, type PointedPart } from './RecordPointer'
 import { useRecords } from './projectQueries'
 import { RecordArchive, useArchivedReveal } from './RecordArchive'
+import { Empty } from './parts/Empty'
 
 /** 넓게 보기로 넘어갈 때의 종류 필터: 하나만 골랐으면 그 종류, 아니면 전체 */
 const tabFilter = (kinds: ReadonlySet<BoardKind>): PanelFilter => { const [only] = kinds; return kinds.size === 1 && only !== INSTRUCTION_KIND ? only! : '전체' }
@@ -113,7 +114,7 @@ export function RecordsPanel({ rid, target, firstPartOf, onOpenPdf, placeOf }: {
       head={error && <div className="banner danger" role="alert">{error}</div>}
       footer={(filtered) => <>
         {!filtered && <RecordArchive rid={rid} target={project ? undefined : target.target} onChanged={() => { if (!project) void load(rid, target.target, true) }} />}
-        {!shown.length && !error && <p className="empty records-empty">{slot.error ?? t('불러오는 중…', 'Loading…')}</p>}
+        {!shown.length && !error && <Empty className="records-empty">{slot.error ?? t('불러오는 중…', 'Loading…')}</Empty>}
         {!project && !!slot.file?.highlights.some((h) => h.lost) && <LostHighlights rid={rid} file={slot.file} />}
       </>} />
     <RecordComposer key={`${rid}|${target.target}`} rid={rid} target={target} />

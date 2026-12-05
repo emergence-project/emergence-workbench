@@ -21,6 +21,9 @@ import { loadPdfjs } from './pdfjs'
 export { PAPERS_CHANGED } from './PaperInfo'
 import { CHANGED, announce, PaperListSlots, PaperSide, PaperInfoPane } from './PaperInfo'
 import { openRight, useRightMode } from './noteScreen'
+import { Empty } from './parts/Empty'
+import { Segmented } from './parts/Segmented'
+import { Select } from './parts/Select'
 
 /**
  * 논문 라이브러리 (10/6 L2: 첫 화면은 LibraryHome.tsx, 이 파일은 "목록").
@@ -227,31 +230,31 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
         <div className="pane-head bar3 lib-head" data-ui="머리줄">
           <span className="lib-head-left pl-head-left">
             <span className="crumb">{filterLabel ?? t('전체 문헌', 'All literature')} · {t(`${rows.length}편`, `${rows.length}`)}{sortNote ? ` · ${sortNote} ${sort.dir === 1 ? '↑' : '↓'}` : ''}</span>
-            <label className="pl-pick" data-ui="논문 보기">{t('보기', 'Show')}<select className="mini-select" value={show} onChange={(e) => setShow(e.target.value === 'all' ? 'all' : SHOWS.find((x) => x === e.target.value) ?? 'all')}>
+            <label className="pl-pick" data-ui="논문 보기">{t('보기', 'Show')}<Select mini value={show} onChange={(e) => setShow(e.target.value === 'all' ? 'all' : SHOWS.find((x) => x === e.target.value) ?? 'all')}>
               <option value="all">{t('모두', 'All')}</option>
               {SHOWS.map((id) => { const f = FILTERS.find((x) => x.id === id)!; return <option key={id} value={id}>{f.label} {(data?.papers ?? []).filter(filterTest(filter)).filter(f.test).length}</option> })}
-            </select></label>
+            </Select></label>
           </span>
-          <div className="segmented small lib-head-mid" role="radiogroup" aria-label={t('보기', 'View')} data-ui="보기 전환">
+          <Segmented small className="lib-head-mid" role="radiogroup" aria-label={t('보기', 'View')} data-ui="보기 전환">
             <button className={view === 'list' ? 'on' : ''} role="radio" aria-checked={view === 'list'} onClick={() => setView('list')}>{t('표', 'Table')}</button>
             <button className={view === 'cards' ? 'on' : ''} role="radio" aria-checked={view === 'cards'} onClick={() => setView('cards')}>{t('카드', 'Cards')}</button>
-          </div>
+          </Segmented>
           <div className="lib-head-right">
             {view === 'cards' && (
-              <label className="pl-pick" data-ui="카드 정렬">{t('정렬', 'Sort')}<select className="mini-select" value={sort.col} onChange={(e) => { const s = CARD_SORTS.find(([col]) => col === e.target.value); if (s) setSort({ col: s[0], dir: s[2] }) }}>
+              <label className="pl-pick" data-ui="카드 정렬">{t('정렬', 'Sort')}<Select mini value={sort.col} onChange={(e) => { const s = CARD_SORTS.find(([col]) => col === e.target.value); if (s) setSort({ col: s[0], dir: s[2] }) }}>
                   {CARD_SORTS.some(([col]) => col === sort.col) ? null : <option value={sort.col}>{colOf(sort.col)?.label}</option>}
                   {CARD_SORTS.map(([col, label]) => <option key={col} value={col}>{label}</option>)}
-                </select></label>
+                </Select></label>
             )}
           </div>
         </div>
         <div className="scroll pl-scroll" ref={scroll}>
           {error && <div className="banner danger">{t('논문 목록을 읽지 못했습니다: ', 'Could not read the paper list: ')}{error}</div>}
-          {data && !data.library && <p className="empty pl-empty">{t('공용 라이브러리 폴더가 아직 없습니다. ', 'No shared library folder yet. ')}<LibraryLink />{t('에서 폴더를 정해 주세요.', ' is where you set it.')}</p>}
+          {data && !data.library && <Empty className="pl-empty">{t('공용 라이브러리 폴더가 아직 없습니다. ', 'No shared library folder yet. ')}<LibraryLink />{t('에서 폴더를 정해 주세요.', ' is where you set it.')}</Empty>}
           {data && data.library && data.folders.length === 0 && (
             <div className="banner">{t('PDF 폴더가 아직 없습니다. ', 'No PDF folder yet. Set an iCloud or Google Drive folder in ')}<button className="a" onClick={() => go({ page: 'settings', part: 'papers' })}>{t('설정 › 논문 PDF 폴더', 'Settings › Paper PDF folder')}</button>{t('에서 iCloud나 Google Drive 폴더를 정하면 PDF를 찾고 받아 둡니다.', ' and PDFs will be found and downloaded there.')}</div>
           )}
-          {!data && !error && <p className="empty pl-empty">{t('불러오는 중…', 'Loading…')}</p>}
+          {!data && !error && <Empty className="pl-empty">{t('불러오는 중…', 'Loading…')}</Empty>}
           {data?.library && (view === 'list'
             ? <PaperTable rows={rows} cols={order.filter((c) => !hidden.includes(c)).map((c) => colOf(c)!)} widths={widths} onWidths={setWidths} sort={sort} onSort={setSort} leads={leads} ctx={ctx} picked={picked} onPick={pick}
               add={<AddPaper look="row" onSaved={onSaved} onAdded={pick} />} />

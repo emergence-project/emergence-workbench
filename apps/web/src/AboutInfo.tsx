@@ -7,6 +7,7 @@ import { BasicInfo } from './DocInfo'
 import { InfoSection } from './RightSidebar'
 import { t } from './i18n'
 import { href } from './router'
+import { Empty } from './parts/Empty'
 
 /**
  * 소개 정보 칸 (11/30 사용자 결정 「화면 결정 모음」 8a · 8d–8f, 문서 정보 칸 한 양식의 첫 화면).
@@ -21,7 +22,7 @@ export function AboutInfo({ part, at, onHistory }: { part: AboutPart; at: number
   if (!sec) {
     return (
       <div className="note-info about-info" data-ui="소개 정보">
-        <p className="empty rs-empty">{t('이 쪽은 절로 나뉘지 않아 절마다의 정보가 없습니다', 'This page is not split into sections, so there is no section info')}</p>
+        <Empty className="rs-empty">{t('이 쪽은 절로 나뉘지 않아 절마다의 정보가 없습니다', 'This page is not split into sections, so there is no section info')}</Empty>
       </div>
     )
   }

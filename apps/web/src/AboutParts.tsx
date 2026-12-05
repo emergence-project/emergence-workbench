@@ -8,6 +8,7 @@ import { Icon } from './icons'
 import { AgentLogo } from './agentLogos'
 import { ProofMark, StatusDot } from './StatusDot'
 import * as portingGuides from './about/reference/porting-guides'
+import { Tag } from './parts/Tag'
 
 export const INTRO_SUB = t('연구와 지식 활동을 여러 사람과 여러 에이전트가 함께 하는 작업대입니다.', 'A workbench where several people and several agents do research and other knowledge work together.')
 
@@ -272,7 +273,7 @@ export function Section({ name, ui, id, check, onReview, noToc, children }: { na
       <div className="sec-head" {...(noToc && { 'data-toc-off': '' })}>
         <h2>{name}</h2><span className="sp" />
         {check?.state === 'unchecked' && <button type="button" className="about-unsure" data-ui="확인 전" data-tip={t('이력에서 확인하기', 'Review in History')} onClick={onReview}>{t('확인 전 ›', 'Not reviewed ›')}</button>}
-        {check?.state === 'pending' && <span className="tag about-pending" data-ui="반영 대기" title={t('고쳐 보낸 글을 아직 반영하지 않았습니다', 'The text you sent has not been applied yet')}>{t('반영 대기', 'Waiting to apply')}</span>}
+        {check?.state === 'pending' && <Tag className="about-pending" data-ui="반영 대기" title={t('고쳐 보낸 글을 아직 반영하지 않았습니다', 'The text you sent has not been applied yet')}>{t('반영 대기', 'Waiting to apply')}</Tag>}
         {check?.history && checked && <span className="about-checked" data-ui="확인함"><i className="mark-ico" aria-hidden>{Icon.check}</i>{t(`확인함 ${shortDate(check.rec!.at)}`, `Reviewed ${shortDate(check.rec!.at)}`)}</span>}
       </div>
       <div className="about-sec-body">{children}</div>

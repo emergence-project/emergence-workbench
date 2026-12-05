@@ -3,6 +3,7 @@ import type { ProjectColor, ProjectKind, ProjectState, ResearchListItem } from '
 import { FieldTags } from './FieldTags'
 import { PROJECT_KIND_LABEL, PROJECT_KINDS, PROJECT_STATE_DOT, PROJECT_STATE_LABEL, PROJECT_STATES } from './projectProfile'
 import { t } from './i18n'
+import { Segmented } from './parts/Segmented'
 
 export interface ProfilePatch { kind?: ProjectKind; fields?: string[]; state?: ProjectState; rail?: boolean; color?: ProjectColor | null }
 
@@ -52,24 +53,24 @@ export function ProjectProfileFields({ kind, fields, state, all, onChange }: {
     <dl className="pp-fields" data-ui="프로젝트 성격과 분야">
       <dt>{t('성격', 'Kind')}</dt>
       <dd>
-        <div className="segmented" role="radiogroup" aria-label={t('프로젝트 성격', 'Project kind')} data-ui="성격 고르기">
+        <Segmented role="radiogroup" aria-label={t('프로젝트 성격', 'Project kind')} data-ui="성격 고르기">
           {PROJECT_KINDS.map((k) => (
             <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''}
               onClick={() => kind !== k && onChange({ kind: k }, t(`성격: ${PROJECT_KIND_LABEL[k]}`, `Kind: ${PROJECT_KIND_LABEL[k]}`))}>{PROJECT_KIND_LABEL[k]}</button>
           ))}
-        </div>
+        </Segmented>
       </dd>
       <dt>{t('분야', 'Field')}</dt>
       <dd><FieldTags tags={fields} used={used} tagClassName="tag label" onChange={(next, message) => onChange({ fields: next }, message)} /></dd>
       {state && <>
         <dt>{t('진행 상태', 'Status')}</dt>
         <dd>
-          <div className="segmented" role="radiogroup" aria-label={t('진행 상태', 'Status')} data-ui="진행 상태 고르기">
+          <Segmented role="radiogroup" aria-label={t('진행 상태', 'Status')} data-ui="진행 상태 고르기">
             {PROJECT_STATES.map((s) => (
               <button key={s} type="button" role="radio" aria-checked={state === s} className={state === s ? 'on' : ''}
                 onClick={() => state !== s && onChange({ state: s }, t(`진행 상태: ${PROJECT_STATE_LABEL[s]}`, `Status: ${PROJECT_STATE_LABEL[s]}`))}><ProjectStateDot state={s} label /></button>
             ))}
-          </div>
+          </Segmented>
         </dd>
       </>}
     </dl>

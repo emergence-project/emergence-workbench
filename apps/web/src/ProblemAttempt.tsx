@@ -7,6 +7,7 @@ import { t } from './i18n'
 import { ATTEMPT_NAME, objOf, TargetSelect } from './problemNames'
 import { CodeText } from './repoPaths'
 import { agentName } from './taskView'
+import { Tag } from './parts/Tag'
 
 /**
  * 시도 하나를 보여 주는 부품. 시도는 주장(없으면 질문)을 겨눈 방법 하나이고, 주장의 근거 목록에 한 줄로 놓인다 (11/13 "점 = 주장, 시도는 근거").
@@ -39,9 +40,9 @@ export function AttemptTags({ a, next }: { a: Attempt; next: boolean }) {
   if (!next && !back && !stale.length) return null
   return (
     <span className="pb-tags">
-      {next && <span className="tag pb-next" title={t('다음에 할 후보', 'The next candidate to try')}>{t('다음', 'Next')}</span>}
-      {back && <span className="tag pb-stale"><span className="turn-dot" aria-hidden />{t('수정 요청', 'Sent back')}</span>}
-      {stale.length > 0 && <span className="tag pb-stale" data-ui="판정 후 변경" title={t(`성립으로 판정한 뒤 바뀌었습니다: ${stale.join(', ')}`, `Changed after the holds verdict: ${stale.join(', ')}`)}><span className="turn-dot" aria-hidden />{t('판정 후 변경', 'Changed after verdict')}</span>}
+      {next && <Tag className="pb-next" title={t('다음에 할 후보', 'The next candidate to try')}>{t('다음', 'Next')}</Tag>}
+      {back && <Tag className="pb-stale"><span className="turn-dot" aria-hidden />{t('수정 요청', 'Sent back')}</Tag>}
+      {stale.length > 0 && <Tag className="pb-stale" data-ui="판정 후 변경" title={t(`성립으로 판정한 뒤 바뀌었습니다: ${stale.join(', ')}`, `Changed after the holds verdict: ${stale.join(', ')}`)}><span className="turn-dot" aria-hidden />{t('판정 후 변경', 'Changed after verdict')}</Tag>}
     </span>
   )
 }

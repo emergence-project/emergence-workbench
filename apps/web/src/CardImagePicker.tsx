@@ -9,6 +9,7 @@ import { isDialogHostDisplayed } from './dialogVisibility'
 import { forgetFigures, useFigureListState } from './figureEmbed'
 import { FigurePreview } from './FigurePreview'
 import { t, plural } from './i18n'
+import { Segmented } from './parts/Segmented'
 
 /** 고치기 창의 값은 부모가 보관한다. 여기서는 고르기와 빼기로 초안만 바꾼다. */
 export function CardImageField({ value, legacyUrl, ui, previewUi = ui, disabled, onOpen, onChange }: {
@@ -121,10 +122,10 @@ export function CardImagePicker({ rid, project, pc, value, onChange, onClose }: 
             <button type="button" className="icon-btn td-x" aria-label={t('닫기', 'Close')} title={t('닫기 (Esc)', 'Close (Esc)')} disabled={busy} onClick={close}>×</button>
           </div>
           <div className="cip-body">
-            <div className="segmented" role="radiogroup" aria-label={t('그림을 가져올 곳', 'Figure source')} data-ui="그림 가져올 곳">
+            <Segmented role="radiogroup" aria-label={t('그림을 가져올 곳', 'Figure source')} data-ui="그림 가져올 곳">
               <button type="button" className={source === 'library' ? 'on' : ''} role="radio" aria-checked={source === 'library'} disabled={busy} onClick={() => setSource('library')}>{t('그림 라이브러리', 'Figure library')}</button>
               <button type="button" className={source === 'computer' ? 'on' : ''} role="radio" aria-checked={source === 'computer'} disabled={busy} onClick={() => setSource('computer')}>{t('이 컴퓨터', 'This computer')}</button>
-            </div>
+            </Segmented>
             {source === 'library' ? <>
               <input className="td-in cip-search" type="search" aria-label={t('그림 찾기', 'Search figures')} placeholder={t('이름 · 파일 이름 · 설명으로 찾기', 'Search by name · file name · description')} data-ui="카드 그림 찾기" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(6) }} />
               <p className="cip-help">{t('이 프로젝트 · 공용 그림', 'This project · shared figures')}{query ? '' : t(' · 최근 순', ' · most recent first')}</p>

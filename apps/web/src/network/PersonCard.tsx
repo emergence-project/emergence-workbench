@@ -5,6 +5,7 @@ import { go } from '../router'
 import { t } from '../i18n'
 import { StarIcon } from '../marks'
 import { addedOf, announce, Avatar, subOf, withChange } from './people'
+import { Tag } from '../parts/Tag'
 
 /**
  * 사람 카드 하나 (첫 화면의 사람들, 내 페이지의 노트 저자·함께 쓴 사람이 같은 카드를 쓴다: 10/4 20:53 "디자인 또 만들지 말고 카드 디자인 다시 써").
@@ -23,8 +24,8 @@ export function PersonCard({ p, people, isMe, sub, badge, onRemove }: { p: Perso
       preview={<Avatar name={p.name} person={p} />}
       top={<>
         <span className="kcard-title net-card-n" title={p.name}>{p.name}</span>
-        {isMe && <span className="tag">{t('나', 'Me')}</span>}
-        {badge && <span className="tag">{badge}</span>}
+        {isMe && <Tag>{t('나', 'Me')}</Tag>}
+        {badge && <Tag>{badge}</Tag>}
         {(onRemove || !isMe) && <CardActions onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           {onRemove
             ? <button className="icon-btn sm" data-ui="저자에서 빼기" title={t('제거 — 노트 저자에서만 빠지고, 네트워킹의 사람은 그대로 남습니다', 'Remove from note authors only. The person stays in Networking')} aria-label={t('노트 저자에서 제거', 'Remove from note authors')} onClick={onRemove}>{Icon.x}</button>
@@ -37,7 +38,7 @@ export function PersonCard({ p, people, isMe, sub, badge, onRemove }: { p: Perso
       {/* 10/4 19:07 "주 분야를 먼저 띄우고, 나머지 분야는 +2": 첫 태그만, 나머지는 수로 (가리키면 이름이 뜬다) */}
       {p.tags.length > 0 && (
         <span className="net-card-tags">
-          <span className="tag label">{p.tags[0]}</span>
+          <Tag label>{p.tags[0]}</Tag>
           {p.tags.length > 1 && <span className="net-more" title={p.tags.slice(1).join(' · ')} aria-label={t(`다른 분야 ${p.tags.slice(1).join(', ')}`, `Other fields: ${p.tags.slice(1).join(', ')}`)}>+{p.tags.length - 1}</span>}
         </span>
       )}

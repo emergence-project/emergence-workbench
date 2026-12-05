@@ -17,6 +17,8 @@ import { draftMap } from './unsent'
 import { errorOf } from './AgentChatParts'
 import { ASK_FOCUS, AskFrame, Choices } from './AgentChatItems'
 import { CardActions, CardLabel, CardTurn } from './Card'
+import { Segmented } from './parts/Segmented'
+import { Tag } from './parts/Tag'
 
 export type FeedbackCardItem = Extract<ChatItem, { kind: 'feedback' }>
 type Draft = FeedbackCardItem['fb']
@@ -78,7 +80,7 @@ export function FeedbackCard({ chat, it, onError, dock, pager }: { chat: Chat; i
       <AskFrame dock={dock} kind="permit" done ui="피드백 카드" className="ac-fbcard"
         top={<>
           <CardLabel>{filed ? (it.edited ? t('고쳐서 피드백으로 올림', 'Edited and filed as feedback') : t('피드백으로 올림', 'Filed as feedback')) : t('올리지 않음', 'Not filed')}</CardLabel>
-          <span className="tag">{shown(it.fb.kind)}</span>
+          <Tag>{shown(it.fb.kind)}</Tag>
           {filed && it.key
             ? <a className="kcard-m" data-ui="올린 피드백 보기" href={href({ page: 'feedback', key: it.key })} title={t('피드백 화면에서 이 항목 보기', 'See this item on the Feedback screen')}>{it.fb.target}</a>
             : <span className="kcard-m">{it.fb.target}</span>}
@@ -91,9 +93,9 @@ export function FeedbackCard({ chat, it, onError, dock, pager }: { chat: Chat; i
         top={<><CardTurn /><CardLabel>{t('피드백 고치기', 'Edit the feedback')}</CardLabel>{pager && <CardActions>{pager}</CardActions>}</>}>
         <div className="ac-fbcard-form" onCompositionEnd={sendKey.onCompositionEnd} onKeyDown={(e) => { if (!sendKey.onKeyDown(e) && !e.nativeEvent.isComposing && e.key === 'Escape') { e.preventDefault(); setDraft(undefined) } }}>
           <div className="ac-fbcard-field"><span>{t('유형', 'Kind')}</span>
-            <div className="segmented small" role="radiogroup" aria-label={t('유형', 'Kind')}>
+            <Segmented small role="radiogroup" aria-label={t('유형', 'Kind')}>
               {KINDS.map((k) => <button key={k} type="button" role="radio" className={draft.kind === k ? 'on' : ''} aria-checked={draft.kind === k} onClick={() => setDraft({ ...draft, kind: k })}>{shown(k)}</button>)}
-            </div>
+            </Segmented>
           </div>
           <label className="ac-fbcard-field"><span>{t('위치', 'Where')}</span>
             <input value={draft.target} maxLength={200} data-ui="피드백 카드 위치" onChange={(e) => setDraft({ ...draft, target: e.target.value })} />
@@ -114,7 +116,7 @@ export function FeedbackCard({ chat, it, onError, dock, pager }: { chat: Chat; i
     <AskFrame dock={dock} kind="permit" done={false} ui="피드백 카드" className="ac-fbcard"
       top={<>
         <CardTurn /><CardLabel>{t('피드백으로 올릴까요?', 'File as feedback?')}</CardLabel>
-        <span className="tag">{shown(it.fb.kind)}</span><span className="kcard-m">{it.fb.target}</span>
+        <Tag>{shown(it.fb.kind)}</Tag><span className="kcard-m">{it.fb.target}</span>
         {pager && <CardActions>{pager}</CardActions>}
       </>}>
       <div className="ac-plan-box ac-fbcard-text">{it.fb.text}</div>

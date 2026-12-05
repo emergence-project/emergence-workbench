@@ -21,6 +21,8 @@ import { lang, t } from './i18n'
 import { useQuery } from '@tanstack/react-query'
 import { pluginsCalls } from './api'
 import { qk } from './queries'
+import { Segmented } from './parts/Segmented'
+import { Select } from './parts/Select'
 
 /**
  * 설정: 화면 모양을 바꾼다. 바꾸면 바로 입혀지고 앱 설정 파일(config.yaml의 ui:)에 저장된다.
@@ -149,18 +151,18 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
     // 선택지가 넷 이상이면 고르기 상자 (docs/design-system.md 3절 「고르기 상자」: 버튼 묶음은 셋까지)
     // 글자로 된 이름일 때만: <option> 안에는 그림(색 견본 등)을 넣을 수 없다
     if (options.length >= 4 && options.every((v) => typeof (render ? render(v) : '') === 'string')) return (
-      <select className="rs-select set-pick" data-ui="고르기" value={String(ui[key])} onChange={(e) => { const v = options.find((x) => String(x) === e.target.value); if (v !== undefined) onChange({ [key]: v } as Partial<UiSettings>) }}>
+      <Select className="set-pick" data-ui="고르기" value={String(ui[key])} onChange={(e) => { const v = options.find((x) => String(x) === e.target.value); if (v !== undefined) onChange({ [key]: v } as Partial<UiSettings>) }}>
         {options.map((v) => <option key={String(v)} value={String(v)}>{render ? render(v) : LABEL[key]?.[String(v)] ?? String(v)}</option>)}
-      </select>
+      </Select>
     )
     return (
-      <div className="segmented small" role="radiogroup" data-ui="고르기">
+      <Segmented small role="radiogroup" data-ui="고르기">
         {options.map((v) => (
           <button key={String(v)} role="radio" aria-checked={ui[key] === v} className={ui[key] === v ? 'on' : ''} onClick={() => onChange({ [key]: v } as Partial<UiSettings>)}>
             {render ? render(v) : LABEL[key]?.[String(v)] ?? String(v)}
           </button>
         ))}
-      </div>
+      </Segmented>
     )
   }
   const screenKeys = ['language', 'theme', 'fontSize', 'density', 'accent', 'highlightColor'] as const

@@ -6,6 +6,7 @@ import { feedbackConversation } from './feedbackThread'
 import { eulReul, josa, t } from './i18n'
 import { Icon } from './icons'
 import { MemoText } from './memo'
+import { Tag } from './parts/Tag'
 
 /**
  * 피드백 처리 · 답에 붙은 시안 (11/19 "고르지 않은 결정은 피드백에서 시안을 제대로 볼 수 없어서"):
@@ -75,7 +76,7 @@ export function MockupThread({ e }: { e: FeedbackItem }) {
           const head = (
             <div className="fbp-mockup-thread-head">
               <b>{me ? t('사용자', 'User') : t('관리자', 'Maintainer')}</b>
-              <span className="tag">{me ? (REPLY[s.kind] ?? s.kind) : s.kind === '답' ? t('답', 'Reply') : s.kind === '다시 처리' ? t('다시 처리', 'Reworked') : t('처리', 'Handled')}</span>
+              <Tag>{me ? (REPLY[s.kind] ?? s.kind) : s.kind === '답' ? t('답', 'Reply') : s.kind === '다시 처리' ? t('다시 처리', 'Reworked') : t('처리', 'Handled')}</Tag>
               <span className="muted">{when('at' in s ? s.at : undefined)}</span>
             </div>
           )

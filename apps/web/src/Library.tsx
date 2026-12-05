@@ -16,6 +16,9 @@ import { Icon } from './icons'
 import { useAutosave } from './autosave'
 import { shown, t } from './i18n'
 import { LibraryLink } from './LibraryLink'
+import { EmptyBox } from './parts/Empty'
+import { Select } from './parts/Select'
+import { Tag } from './parts/Tag'
 /** 저장하고 이만큼 더 손을 멈추면 PDF를 다시 만든다 */
 const COMPILE_AFTER_MS = 1500
 export const KIND_NAME: Record<LibraryKind, string> = { concept: t('개념노트', 'Concept note'), paper: t('문헌노트', 'Literature note') }
@@ -127,8 +130,8 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
       <section className="pane">
         <div className="pane-head" data-ui="머리줄">
           <span className="crumb">{KIND_NAME[kind]} · <b>{note?.title ?? id}</b></span>
-          <span className={`tag lib-status ${status}`} title={t('확인 전: 아직 확인하지 않음 · 확인함: 사용자가 물리·수학 검토를 마침', 'Not reviewed: not checked yet · Reviewed: you finished the physics and math review')}>{STATUS_NAME[status as 'draft' | 'reviewed'] ?? status}</span>
-          {note?.empty && <span className="tag lib-empty" title={t('구조만 있고 내용이 없습니다', 'Has structure but no content')}>{t('빈 노트', 'Empty note')}</span>}
+          <Tag className={`lib-status ${status}`} title={t('확인 전: 아직 확인하지 않음 · 확인함: 사용자가 물리·수학 검토를 마침', 'Not reviewed: not checked yet · Reviewed: you finished the physics and math review')}>{STATUS_NAME[status as 'draft' | 'reviewed'] ?? status}</Tag>
+          {note?.empty && <Tag className="lib-empty" title={t('구조만 있고 내용이 없습니다', 'Has structure but no content')}>{t('빈 노트', 'Empty note')}</Tag>}
           <span className="sp" />
           {status === 'reviewed'
             ? <button className="btn" onClick={() => void setStatus('draft')}>{t('확인 전으로 되돌리기', 'Mark not reviewed')}</button>
@@ -164,17 +167,17 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
             {result?.warnings?.length ? <div className="banner lib-problems">{result.warnings.map((w, i) => <div key={i}>{w}</div>)}</div> : null}
             {pdfVersion !== null
               ? <PdfView url={api.libraryPdfUrl(kind, id, pdfVersion)} highlight={[]} onPick={() => undefined} />
-              : <div className="empty center">{compiling ? t('PDF를 만드는 중…', 'Making PDF…') : t('PDF가 아직 없습니다', 'No PDF yet')}</div>}
+              : <EmptyBox center>{compiling ? t('PDF를 만드는 중…', 'Making PDF…') : t('PDF가 아직 없습니다', 'No PDF yet')}</EmptyBox>}
           </div>
         </div>
         <div className="statusline">
           <span className="mono">shared-library/{kind === 'concept' ? 'concepts' : 'papers'}/{id}.tex</span>
           <span className="sp" />
-          <select className="mini-select tex-pick" data-ui="PDF 서식" title={t('PDF를 만들 LaTeX 서식 (설정 › LaTeX 서식)', 'LaTeX template for the PDF (Settings › LaTeX templates)')} value={template}
+          <Select mini className="tex-pick" data-ui="PDF 서식" title={t('PDF를 만들 LaTeX 서식 (설정 › LaTeX 서식)', 'LaTeX template for the PDF (Settings › LaTeX templates)')} value={template}
             onChange={(e) => { setTemplate(e.target.value); writePick(kind, id, e.target.value); void compile(e.target.value) }}>
             <option value="">{t('기본 (라이브러리 서식만)', 'Default (library template only)')}</option>
             {templates.map((x) => <option key={x.id} value={x.id}>{shown(x.name)}</option>)}
-          </select>
+          </Select>
           <button className="btn btn-icon" data-ui="개념노트 컴파일" title={t('컴파일 — PDF를 다시 만듭니다 (⌘↵)', 'Compile: make the PDF again (⌘↵)')} aria-label={t('컴파일', 'Compile')} disabled={compiling} onClick={() => void compile()}>{compiling ? t('컴파일 중…', 'Compiling…') : Icon.play}</button>
           <span className={`save-state ${state}`}>{{ saved: t('저장됨', 'Saved'), dirty: t('고치는 중…', 'Editing…'), saving: t('저장 중…', 'Saving…'), conflict: t('저장 멈춤', 'Save paused'), error: t('저장 실패', 'Save failed') }[state]}</span>
         </div>
@@ -207,12 +210,12 @@ export function LibraryPage({ info, topic, rightOpen = true, onChanged, onSaved 
       <section className="lib-view" data-ui="지식 보기">
         {!sel ? data ? <MissingConcept key={topic} name={topic} info={info} onChanged={onChanged}
             renderNote={(id) => <ConceptNoteView key={id} id={id} info={info} rightOpen={rightOpen} tocOwner={`knowledge/${id}`} onChanged={onChanged} onSaved={onSaved} />} />
-          : <div className="empty center">{error ? t('목록을 읽지 못해 이 개념노트를 열 수 없습니다.', 'The list could not be read, so this concept note cannot be opened.') : t('읽는 중…', 'Loading…')}</div>
+          : <EmptyBox center>{error ? t('목록을 읽지 못해 이 개념노트를 열 수 없습니다.', 'The list could not be read, so this concept note cannot be opened.') : t('읽는 중…', 'Loading…')}</EmptyBox>
           : sel.concept?.format === 'md' ? <ConceptNoteView key={sel.concept.id} id={sel.concept.id} info={info} rightOpen={rightOpen} tocOwner={`knowledge/${sel.concept.id}`} onChanged={onChanged} onSaved={onSaved} />
           : sel.concept ? <LibraryNoteEditor key={sel.concept.id} kind="concept" id={sel.concept.id} info={info} onChanged={onChanged} onSaved={onSaved} />
           : sel.study ? <ReadOnlyMd key={sel.key} load={() => api.studyNote(sel.study!.path)} path={t(`Study: ${sel.study.path} · 아직 옮기지 않음 (읽기만)`, `Study: ${sel.study.path} · Not moved yet (read only)`)} onClick={(e) => followLink(e, topics)} />
           : sel.review ? <ReadOnlyMd key={sel.key} load={() => knowledgeApi.review(sel.review!.path)} path={t(`Topic Review (Emergence, 읽기만): ${sel.review.path}`, `Topic Review (Emergence, read only): ${sel.review.path}`)} onClick={(e) => followLink(e, topics)} />
-          : <div className="empty center">{t('이 주제에는 개념노트가 없습니다.', 'This topic has no concept note.')}</div>}
+          : <EmptyBox center>{t('이 주제에는 개념노트가 없습니다.', 'This topic has no concept note.')}</EmptyBox>}
       </section>
     </main>
   )
@@ -222,7 +225,7 @@ export function LibraryPage({ info, topic, rightOpen = true, onChanged, onSaved 
 function NoLibrary({ loading }: { loading: boolean }) {
   // 같은 캐시 키라 요청은 늘지 않는다. 받지 못했으면 「읽는 중…」에 머물지 않고 이유를 보인다 (11/21)
   const failed = useQuery({ queryKey: qk.library, queryFn: () => api.library() }).error
-  if (loading) return <main className="kn-page"><div className="empty center">{failed ? t(`라이브러리를 읽지 못했습니다: ${failed.message}`, `Could not read the library: ${failed.message}`) : t('읽는 중…', 'Loading…')}</div></main>
+  if (loading) return <main className="kn-page"><EmptyBox center>{failed ? t(`라이브러리를 읽지 못했습니다: ${failed.message}`, `Could not read the library: ${failed.message}`) : t('읽는 중…', 'Loading…')}</EmptyBox></main>
   return <main className="stage full"><section className="pane"><div className="page-body"><h2>{t('지식', 'Knowledge')}</h2><p className="muted">{t('공용 라이브러리 폴더가 아직 없습니다. 개념노트는 그 폴더에 둡니다. ', 'No shared library folder yet. Concept notes live in that folder. ')}<LibraryLink />{t('에서 폴더를 정해 주세요.', ' is where you set it.')}</p></div></section></main>
 }
 

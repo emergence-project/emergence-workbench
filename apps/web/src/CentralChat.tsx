@@ -16,6 +16,7 @@ import { qk } from './queries'
 import { go } from './router'
 import { useDismiss } from './useDismiss'
 import { BoardAsk } from './CentralBoardAsk'
+import { Tag } from './parts/Tag'
 
 /** 중앙 대화가 아직 없을 때 여는 화면의 주소 id (#/agent/central) */
 export const CENTRAL_PAGE = 'central'
@@ -131,8 +132,8 @@ export function CentralBoard({ onPick, titled = true }: { onPick?(): void; title
       <span className="cb-title" title={r.title}>{r.title}</span>
       {r.at && <span className={`cb-time${r.stalled !== undefined ? ' stalled' : ''}`}>{relativeTime(Date.parse(r.at))}</span>}
       <span className="cb-sub">
-        {r.feedback && <span className="tag">{t('피드백', 'Feedback')}</span>}
-        {r.noReport && <span className="tag" title={t('보고 없이 끝나 앱이 한 번 다시 부탁했지만 이번에도 보고가 없습니다', 'It ended without a report; the app asked once more and still got none')}>{t('보고 없음', 'No report')}</span>}
+        {r.feedback && <Tag>{t('피드백', 'Feedback')}</Tag>}
+        {r.noReport && <Tag title={t('보고 없이 끝나 앱이 한 번 다시 부탁했지만 이번에도 보고가 없습니다', 'It ended without a report; the app asked once more and still got none')}>{t('보고 없음', 'No report')}</Tag>}
         <span className={r.mark === 'user' && r.group === 'turn' ? 'cb-stage turn' : r.mark === 'error' ? 'cb-stage error' : 'cb-stage'}>{r.stage}</span>
         {r.extras.map((x) => <span key={x}>· {x}</span>)}
         {r.stalled !== undefined && <span className="cb-stall">{t(`정체 · ${r.stalled}분 그대로`, `Stalled · ${r.stalled} min unchanged`)}</span>}

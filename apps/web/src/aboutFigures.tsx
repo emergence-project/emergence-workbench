@@ -4,6 +4,8 @@ import { ProofMark, StatusDot } from './StatusDot'
 import { t } from './i18n'
 import { href } from './router'
 import { TAG_NOTES } from './feedbackTags'
+import { Tag } from './parts/Tag'
+import { SegmentedInline } from './parts/Segmented'
 
 /**
  * 이 앱 소개의 그림과 표 (10/8 사용자 "기호와 구조는 표와 그림으로도 보이게").
@@ -131,7 +133,7 @@ export function TurnFigure() {
   return (
     <div className="about-turns" role="img" aria-label={t('주황은 사용자 차례, 회색은 에이전트 차례', 'Orange is your turn, gray is the agent\'s turn')}>
       <div><span className="rail-count about-turn">3</span><span className="turn-dot" /><b>{t('사용자 차례', 'Your turn')}</b><span className="muted">{t('레일 배지, 확인 필요, 판단 대기, 점검. 주황 알약 수나 주황 점 하나의 모양', 'Rail badge, Needs review, Awaiting decision, Check. An orange pill with a count or a single orange dot')}</span></div>
-      <div><span className="tag about-wait">{t('에이전트 대기', 'Waiting on agent')}</span><b>{t('에이전트 차례', 'Agent\'s turn')}</b><span className="muted">{t('질문의 답, 피드백 처리를 기다림. 무채색 글자', 'Waiting for an answer to a question or for feedback handling. Neutral text')}</span></div>
+      <div><Tag className="about-wait">{t('에이전트 대기', 'Waiting on agent')}</Tag><b>{t('에이전트 차례', 'Agent\'s turn')}</b><span className="muted">{t('질문의 답, 피드백 처리를 기다림. 무채색 글자', 'Waiting for an answer to a question or for feedback handling. Neutral text')}</span></div>
     </div>
   )
 }
@@ -149,7 +151,7 @@ export function NoteToolbarFigure() {
       <figcaption className="muted">{t('읽을 때. 말풍선은 오른쪽 사이드바 기록, ▶는 PDF를 오른쪽 패널에, ⋯은 PDF 보기 · 서식 · 내보내기 · 삭제', 'While reading. The speech bubble opens Records in the right sidebar, ▶ opens the PDF in the right pane, ⋯ has View PDF · Template · Export · Delete')}</figcaption>
       <div className="tb-bar">
         <span className="tb-l"><span className="tb-input">{t('제목 입력란', 'Title input')}</span><StatusDot s="in-progress" /></span>
-        <span className="tb-m"><span className="segmented small"><button tabIndex={-1}>{t('원문', 'Source')}</button><button tabIndex={-1}>{t('원문 | 미리보기', 'Source | Preview')}</button><button tabIndex={-1} className="on">{t('바로 보기', 'Live preview')}</button></span></span>
+        <span className="tb-m"><SegmentedInline small><button tabIndex={-1}>{t('원문', 'Source')}</button><button tabIndex={-1}>{t('원문 | 미리보기', 'Source | Preview')}</button><button tabIndex={-1} className="on">{t('바로 보기', 'Live preview')}</button></SegmentedInline></span>
         <span className="tb-r"><span className="muted">{t('저장됨', 'Saved')}</span><i title={t('코멘트', 'Comment')}>{Icon.comment}</i><i title={t('보기로', 'View')}>{Icon.eye}</i><i title={t('컴파일', 'Compile')}>{Icon.play}</i><i title={t('더 보기', 'More')}>{Icon.more}</i></span>
       </div>
       <figcaption className="muted">{t('연필을 누른 뒤. 연필 자리에 눈이 오고 다른 버튼은 그대로입니다. 고친 것은 자동으로 저장되고 눈(Esc)으로 마칩니다', 'After pressing the pencil. The eye takes the pencil\'s place and the other buttons stay. Edits save on their own; finish with the eye (Esc)')}</figcaption>
@@ -289,7 +291,7 @@ export function FeedbackTagsTable() {
       <thead><tr><th>{t('태그', 'Tag')}</th><th>{t('누가', 'Who')}</th><th>{t('뜻', 'Meaning')}</th></tr></thead>
       <tbody>
         {Object.entries(TAG_NOTES).map(([k, v]) => (
-          <tr key={k}><td><span className="tag">{v.name}</span></td><td className="muted">{v.who === 'agent' ? t('관리자', 'Maintainer') : t('사용자', 'You')}</td><td>{v.note}</td></tr>
+          <tr key={k}><td><Tag>{v.name}</Tag></td><td className="muted">{v.who === 'agent' ? t('관리자', 'Maintainer') : t('사용자', 'You')}</td><td>{v.note}</td></tr>
         ))}
       </tbody>
     </table>

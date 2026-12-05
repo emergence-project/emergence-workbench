@@ -18,6 +18,7 @@ import { href } from './router'
 import { CopyButton } from './SetupChecklist'
 import { SetRow } from './SetRow'
 import { ServerSyncLine } from './AgentServerSync'
+import { Select } from './parts/Select'
 
 type Kind = NonNullable<ReturnType<typeof useAgentKinds>>[number]
 const AUTO_NAME = { read: () => t('읽기', 'Read'), run: () => t('실행', 'Run'), web: () => t('웹 보기', 'Web') } as const
@@ -120,9 +121,9 @@ function AgentDetail({ k, pref, locked, onBack, save, onSaved }: { k: Kind; pref
           <div className="set-name">{t('상한', 'Limit')}</div>
           <div className="set-desc">{t('대화 종류의 시작 권한보다 넓게 시작하지 않음', 'Never starts wider than the conversation kind\'s starting permission')}</div>
         </div>
-        <select className="rs-select set-select" value={pref.trust} disabled={locked} aria-label={t('상한', 'Limit')} onChange={(e) => { const v = trustsOf(k.id).find((x) => x === e.target.value); if (v) save({ trust: v, auto: null }) }}>
+        <Select className="set-select" value={pref.trust} disabled={locked} aria-label={t('상한', 'Limit')} onChange={(e) => { const v = trustsOf(k.id).find((x) => x === e.target.value); if (v) save({ trust: v, auto: null }) }}>
           {trustsOf(k.id).map((v) => <option key={v} value={v}>{TRUST_NAME[v]}</option>)}
-        </select>
+        </Select>
       </div>}
       {/* 자동 허용은 스위치 없이 (12/1): 예전에 바꿔 둔 값이 있으면 그 값을 따르고, 「기본으로」를 누르면 권한 이름의 기본값으로 (auto: null) */}
       {custom && <SetRow ui="자동 허용" name={t('자동 허용 · 직접 정함', 'Allow without asking · Custom')}

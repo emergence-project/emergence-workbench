@@ -5,6 +5,7 @@ import { Dialog } from './dialogs'
 import { t } from './i18n'
 import { ANSWER_NAME, objOf, SIDE_NAME, SideTag, TargetSelect } from './problemNames'
 import { ListArea } from './ListArea'
+import { Segmented } from './parts/Segmented'
 
 /**
  * 흐름 화면의 창 셋 (Problems.tsx): 흐름 추가 · 수정, 시도의 판정, 흐름 종료(답과 그 답이 기대는 주장의 승인).
@@ -105,10 +106,10 @@ export function VerdictDialog({ rid, problem, attempt, result, onClose, onDone }
       {attempt.test && !untried && <div className="field pb-field" data-ui="검사 결과"><span>{t('검사', 'Test')}</span>
         <div className="pb-test">
           <code className="pb-test-cmd">{attempt.test}</code>
-          <div className="segmented small" role="group" aria-label={t('검사 결과', 'Test result')}>
+          <Segmented small role="group" aria-label={t('검사 결과', 'Test result')}>
             {([['', t('미실행', 'Not run')], ['pass', t('통과', 'Passed')], ['fail', t('실패', 'Failed')]] as const).map(([k, name]) =>
               <button key={k} type="button" className={tested === k ? 'on' : ''} aria-pressed={tested === k} onClick={() => setTested(k)}>{name}</button>)}
-          </div>
+          </Segmented>
         </div>
         {holds && tested === 'fail' && <span className="error-text">{t('검사가 실패하면 성립으로 판정할 수 없습니다', 'A failed test cannot be judged as holds')}</span>}</div>}
       {holds && <label className="field pb-field"><span>{t('교차 검증', 'Cross-check')}{past && <> {optional}</>}</span>
@@ -158,10 +159,10 @@ export function CloseDialog({ rid, problem, note, onClose, onDone }: { rid: stri
       <button className="btn primary" disabled={busy || !ready} onClick={() => void save()}>{answer && !allApproved ? t('저장', 'Save') : t('종료', 'Close')}</button>
     </>}>
       <div className="field pb-field" data-ui="흐름의 답 고르기"><span>{t('답', 'Answer')}</span>
-        <div className="segmented small" role="group" aria-label={t('답', 'Answer')}>
+        <Segmented small role="group" aria-label={t('답', 'Answer')}>
           {([['yes', ANSWER_NAME.yes], ['no', ANSWER_NAME.no], ['', t('답 없음', 'No answer')]] as const).map(([k, name]) =>
             <button key={k} type="button" className={answer === k ? 'on' : ''} aria-pressed={answer === k} onClick={() => setAnswer(k)}>{name}</button>)}
-        </div>
+        </Segmented>
         {answer && <p className="pb-close-msg">{answer === 'yes' ? problem.if_yes : problem.if_no}</p>}</div>
       {answer && <div className="field pb-field" data-ui="답의 근거"><span>{t('근거', 'Basis')} <em>{t('이 답이 기대는 성립한 주장', 'Held claims this answer rests on')}</em></span>
         {basis.length === 0 && <p className="error-text">{t('이 답을 받치는 성립한 주장이 없습니다. 답 없이 종료하거나 시도를 더 합니다.', 'No held claim supports this answer. Close without an answer, or run more attempts.')}</p>}
@@ -171,9 +172,9 @@ export function CloseDialog({ rid, problem, note, onClose, onDone }: { rid: stri
             <li key={a.id} data-ui="근거 주장" data-ui-item={a.id} style={a.depth ? { paddingLeft: `calc(var(--sp-3) + ${Math.min(a.depth, 4)} * var(--sp-4))` } : undefined}>
               <p className="pb-basis-claim"><b>{a.id}</b><span>{a.statement}<SideTag side={a.side} />{a.stale && <span className="pb-stale-file"><span className="turn-dot" aria-hidden />{t('판정 후 변경', 'changed after verdict')}</span>}{a.condition && <small>{t(`조건: ${a.condition}`, `Condition: ${a.condition}`)}</small>}</span></p>
               <div className="pb-basis-act">
-                <div className="segmented small" role="group" aria-label={t(`${a.id} 판단`, `Decision on ${a.id}`)}>
+                <Segmented small role="group" aria-label={t(`${a.id} 판단`, `Decision on ${a.id}`)}>
                   {REVIEWS.map(([k, name]) => <button key={k} type="button" className={r.verdict === k ? 'on' : ''} aria-pressed={r.verdict === k} onClick={() => put(a.id, { verdict: k })}>{name}</button>)}
-                </div>
+                </Segmented>
                 {r.verdict !== 'approve' && <input aria-label={t('이유', 'Reason')} placeholder={r.verdict === 'return' ? t('고칠 것', 'What to fix') : t('기각 사유', 'Why rejected')} value={r.note} onChange={(e) => put(a.id, { note: e.target.value })} />}
               </div>
             </li>
@@ -233,16 +234,16 @@ export function RecordDialog({ rid, problem, under, onClose, onDone }: { rid: st
       <label className="field pb-field"><span>{t('결과', 'Result')}</span>
         <ListArea rows={2} placeholder={t('사실로: 값 · 크기 · 어디서 막혔나', 'As facts: values, sizes, where it stopped')} value={result} onText={setResult} /></label>
       <div className="field pb-field" data-ui="한 일 결과"><span>{t('판정', 'Verdict')}</span>
-        <div className="segmented small" role="group" aria-label={t('판정', 'Verdict')}>
+        <Segmented small role="group" aria-label={t('판정', 'Verdict')}>
           {([['holds', t('성립', 'Holds')], ['dropped', t('폐기', 'Drop')]] as const).map(([k, name]) =>
             <button key={k} type="button" className={outcome === k ? 'on' : ''} aria-pressed={outcome === k} onClick={() => setOutcome(k)}>{name}</button>)}
-        </div></div>
+        </Segmented></div>
       <label className="field pb-field"><span>{t('새 주장', 'New claim')} <em>{t('선택', 'Optional')}</em></span>
         <input placeholder={to ? t(`주장 ${to}${objOf(to)} 받치는, 판단할 수 있는 한 문장`, `A judgeable sentence that supports claim ${to}`) : t('판단할 수 있는 한 문장', 'One judgeable sentence')} value={statement} onChange={(e) => setStatement(e.target.value)} /></label>
       {fresh && !to && <div className="field pb-field"><span>{t('쪽', 'Side')}</span>
-        <div className="segmented small" role="group" aria-label={t('쪽', 'Side')}>
+        <Segmented small role="group" aria-label={t('쪽', 'Side')}>
           {SIDES.map((k) => <button key={k} type="button" className={side === k ? 'on' : ''} aria-pressed={side === k} onClick={() => setSide(k)}>{SIDE_NAME[k]}</button>)}
-        </div></div>}
+        </Segmented></div>}
       {pointerOnly && <p className="pb-close-note">{t('근거가 가리킴만입니다(PR 번호 · 커밋 · 작업 파일). 성립에는 노트 절 · 코드 같은 다시 읽을 근거가 있어야 합니다.', 'The evidence only points (PR numbers, commits, task files). Holds needs evidence to reread, such as a note section or code.')}</p>}
       {outcome === 'holds' && !to && !fresh && <p className="pb-close-note">{t('성립한 일에는 주장이 있어야 합니다. 겨눌 주장을 고르거나 새 주장을 적습니다.', 'Work that holds needs a claim. Pick one to aim at, or write a new one.')}</p>}
     </Dialog>

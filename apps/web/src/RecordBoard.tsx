@@ -12,6 +12,7 @@ import { flatRecords, isDoneRecord, isUserTurnRecord, recordKind, recordRuns, re
 import { kindLabel } from './recordLabels'
 import { PLACE_KIND_LABEL, placesOf } from './workRecords'
 import { ApproveConfirmAll } from './TurnGroup'
+import { Empty } from './parts/Empty'
 
 /**
  * 넓은 기록 화면의 필터에만 더하는 종류 「지시」 (11/30 사용자 결정 「안 A」: 맡긴 일을 기록 종류 지시로 합침, 그 전 11/29는 「맡긴 일」).
@@ -223,7 +224,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
         {order === 'due' ? <>{runs(restRows.filter((r) => r.c.kind === '할 일'))}{items(merge(restRows.filter((r) => r.c.kind !== '할 일'), more?.rest ?? [], order))}</>
           : items(merge(restRows, more?.rest ?? [], order))}
       </div>}
-      {ready && !openCount && <p className="empty records-empty">{filtered ? t('고른 종류의 기록이 없습니다.', 'No records of the chosen kinds.') : doneCount ? t('남은 기록이 없습니다.', 'No open records.') : emptyText}</p>}
+      {ready && !openCount && <Empty className="records-empty">{filtered ? t('고른 종류의 기록이 없습니다.', 'No records of the chosen kinds.') : doneCount ? t('남은 기록이 없습니다.', 'No open records.') : emptyText}</Empty>}
       {/* 완료한 것은 맨 아래에 접어 둔다 (11/21 시안 코멘트) */}
       {doneCount > 0 && <details className="record-done-fold" data-ui="완료한 기록" open={doneOpen} onToggle={(e) => setDoneOpen(e.currentTarget.open)}>
         <summary>{t('완료', 'Done')} <span className="n">{doneCount}</span></summary>

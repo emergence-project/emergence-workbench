@@ -9,6 +9,7 @@ import { qk } from './queries'
 import { type Route } from './router'
 import { store } from './store'
 import { useDismiss } from './useDismiss'
+import { Empty } from './parts/Empty'
 
 /**
  * 저장소의 파일 나무 (왼쪽 사이드바 「파일」 탭, 10/28 시안 6절). 나무는 이 한 곳에만 두고, 누르면 저장소 쪽이 그 파일을 탭으로 연다.
@@ -155,7 +156,7 @@ export function FileTree({ rid, current, onOpen }: { rid: string; current: strin
     <div className="fv-side" data-ui="파일 나무">
       <input className="fv-find" type="search" data-ui="파일 찾기" value={query} placeholder={t('파일 이름 찾기', 'Find a file name')} aria-label={t('파일 이름 찾기', 'Find a file name')} onChange={(e) => setQuery(e.target.value)} />
       <nav className="fv-tree" aria-label={t('파일 나무', 'File tree')}>
-        {tree.error ? <p className="empty">{(tree.error as Error).message}</p>
+        {tree.error ? <Empty>{(tree.error as Error).message}</Empty>
           : !root ? <p className="muted fv-pad">{t('읽는 중…', 'Reading…')}</p>
             : found ? (found.length ? found.map((f) => fileRow({ name: f.path, path: f.path }, 0, true)) : <p className="muted fv-pad">{t('맞는 파일이 없습니다', 'No matching files')}</p>)
               : dirRows(root, 0)}

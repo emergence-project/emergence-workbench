@@ -20,6 +20,7 @@ import { AgentLogo } from './agentLogos'
 import { AccountChoices, AgentChoices, agentOf, agentSwitch, effortsOf, familyName, familyOf, fitEffort, isClaude, modelFamilies, modelName, pickFamily, useComposerAccount, useModels } from './AgentPick'
 import { draftMap } from './unsent'
 import { imageType, useFileDrop } from './chatDrop'
+import { Tag } from './parts/Tag'
 
 /**
  * 에이전트 입력란 (AgentChats.tsx의 대화 · 새 대화 · 패널이 함께 쓴다): / 명령 · @ 붙이기 · 그림,
@@ -403,12 +404,12 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
 
   /** 첨부 칩 하나: 누르면 위에 펼쳐 보기(그림 · 경로 · 전문), × 는 글이 길어도 늘 보인다 (11/30 피드백 09:23 「첨부」, 시안 1절 안 B) */
   const chip = (id: string, kind: string, label: string, title: string, im: { type: string; data: string } | undefined, remove: () => void) => (
-    <span key={id} className={`tag ac-chip${openChip === id ? ' on' : ''}`} data-ui="첨부 칩">
+    <Tag key={id} className={`ac-chip ${openChip === id ? 'on' : ''}`} data-ui="첨부 칩">
       <button type="button" className="ac-chip-open" title={title} aria-expanded={openChip === id} onClick={() => setOpenChip(openChip === id ? null : id)}>
         {im && <img className="ac-chip-thumb" src={`data:${im.type};base64,${im.data}`} alt="" />}<span className="ac-chip-t">{kind} · {label}</span>
       </button>
       <button type="button" className="ac-chip-x" aria-label={t('제거', 'Remove')} onClick={remove}>{Icon.x}</button>
-    </span>
+    </Tag>
   )
   return (
     <div ref={root} className={`ac-composer${dropping ? ' drop' : ''}`} data-ui="에이전트 입력란" onKeyDown={(e) => { if (e.target !== box.current) sendKey.onKeyDown(e) }}>

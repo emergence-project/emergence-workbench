@@ -7,6 +7,7 @@ import { Icon } from './icons'
 import { qk } from './queries'
 import { t } from './i18n'
 import type { BlockStatus } from '@rw/core'
+import { Empty } from './parts/Empty'
 
 /**
  * 설정 › 공통 규칙 (2026-10-18 사용자 승인 시안): 모든 연구 저장소의 에이전트가 먼저 읽는 규칙 파일 하나(개인 저장소 사본의 rules/research.md).
@@ -92,7 +93,7 @@ export function CommonRulesSettings({ onSaved }: { onSaved(message: string): voi
       </>}
       {view && draft === null && !view.exists && (
         <div className="cr-empty" data-ui="공통 규칙 없음">
-          <p className="empty">{t('공통 규칙이 아직 없습니다. 만들면 모든 연구 저장소의 에이전트가 먼저 읽습니다.', 'There are no common rules yet. Once created, agents in every research repository read them first.')}</p>
+          <Empty>{t('공통 규칙이 아직 없습니다. 만들면 모든 연구 저장소의 에이전트가 먼저 읽습니다.', 'There are no common rules yet. Once created, agents in every research repository read them first.')}</Empty>
           <button className="btn" onClick={() => open(view, TEMPLATE)}>{t('＋ 공통 규칙 만들기', '＋ Create common rules')}</button>
         </div>
       )}

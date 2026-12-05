@@ -29,6 +29,8 @@ import { SideResize } from './sideWidth'
 import { t } from './i18n'
 export { sourceUrl, citeLabel, ConceptSidePanel } from './ConceptNoteSide'
 import { type ReviewChoice, type DocState, ConceptDocInfo, citeLabel, ConceptSourcesList, ConceptSidePanel } from './ConceptNoteSide'
+import { EmptyBox } from './parts/Empty'
+import { Tag } from './parts/Tag'
 
 /**
  * 개념노트 (2026-10-04 재설계, shared-library/concepts/*.md).
@@ -182,9 +184,9 @@ export function ConceptSide({ info, route }: { info: LibraryInfo | null; route: 
           ))}
         </>}
       </div>
-      {error && <div className="empty space-empty">{t('목록을 읽지 못했습니다', 'Could not read the list')}: {error}</div>}
+      {error && <EmptyBox className="space-empty">{t('목록을 읽지 못했습니다', 'Could not read the list')}: {error}</EmptyBox>}
       {!subjects && !error && <div className="cn-loading">{t('목록을 모으는 중…', 'Gathering the list…')}</div>}
-      {subjects && total === 0 && <div className="empty space-empty">{noteCount ? t('빈 노트를 뺀 분류가 없습니다.', 'No subjects yet. Empty notes are hidden.') : t('개념노트가 아직 없습니다. 첫 화면의 "개념노트 만들기"로 더합니다.', 'No concept notes yet. Add one with "New concept note" on the first screen.')}</div>}
+      {subjects && total === 0 && <EmptyBox className="space-empty">{noteCount ? t('빈 노트를 뺀 분류가 없습니다.', 'No subjects yet. Empty notes are hidden.') : t('개념노트가 아직 없습니다. 첫 화면의 "개념노트 만들기"로 더합니다.', 'No concept notes yet. Add one with "New concept note" on the first screen.')}</EmptyBox>}
       {subjects && total > 0 && <div className="side-label">{t('분류', 'Subjects')}<span className="side-label-n">{total}</span></div>}
       <SubjectGroups nodes={tree} reveal={(idModel ? current?.subjects?.[0] : current?.subject) ?? (route.page === 'library' && route.list ? route.subjectPrefix : undefined)} />
       {legacy.length > 0 && (
@@ -361,7 +363,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   }
 
   if (error) return <div className="ws-doc"><section className="pane"><div className="page-body"><p className="muted">{error}</p></div></section></div>
-  if (!note) return <div className="ws-doc"><section className="pane"><div className="empty center">{t('읽는 중…', 'Loading…')}</div></section></div>
+  if (!note) return <div className="ws-doc"><section className="pane"><EmptyBox center>{t('읽는 중…', 'Loading…')}</EmptyBox></section></div>
   const m = note.meta
   const setSubjects = async (ids: string[]) => {
     setBusy(true)
@@ -370,7 +372,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   }
   const doc: DocState = { note, onSubjects: setSubjects, busy: busy || editing, onReview: (c: ReviewChoice) => void review(c), onLock: (on: boolean) => void lock(on) }
   const confirmation = <span className="cn-confirm" title={note.checked === 'changed' ? t('확인 뒤 고침 — 본문을 다시 확인해 주세요', 'Edited after review. Please review the text again') : undefined}><i className="mark-ico" aria-hidden>{note.checked === 'ok' ? Icon.check : Icon.unchecked}</i>{note.checked === 'ok' ? t('확인함', 'Reviewed') : t('확인 전', 'Not reviewed')}</span>
-  const status = <>{confirmation}{m.locked && <span className="tag" title={t('잠긴 노트는 앱과 에이전트가 고치지 않습니다. 연필을 누르면 고치는 동안만 풀립니다', 'The app and agents do not edit locked notes. The pencil unlocks it while you edit')}>{t('잠김', 'Locked')}</span>}</>
+  const status = <>{confirmation}{m.locked && <Tag title={t('잠긴 노트는 앱과 에이전트가 고치지 않습니다. 연필을 누르면 고치는 동안만 풀립니다', 'The app and agents do not edit locked notes. The pencil unlocks it while you edit')}>{t('잠김', 'Locked')}</Tag>}</>
   const shownBody = dropTitle(note.body, m.title)
   return (
     <NoteScreen ui="개념노트" className={`cn-doc${side === 'inline' && rightOpen ? ' cn-with-side' : ''}`} notice={notice} onCloseNotice={() => setNotice(null)}

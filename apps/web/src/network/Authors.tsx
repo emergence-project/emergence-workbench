@@ -6,6 +6,7 @@ import { t } from '../i18n'
 import { PersonCard } from './PersonCard'
 import { byStarThenName, useMe, usePeople } from './people'
 import { Suggestions } from './Suggestions'
+import { Segmented } from '../parts/Segmented'
 
 type GroupBy = '모두' | '기관별' | '분야별'
 const GROUP_KEY = 'rw-network-group'
@@ -57,9 +58,9 @@ export function Authors({ onSaved }: { onSaved(m: string): void }) {
       <section data-ui="사람 카드">
         <div className="sec-head">
           <h2>{t('사람들', 'People')}</h2><span className="count">{people ? others.length : ''}</span><span className="sp" />
-          <div className="segmented small" role="radiogroup" aria-label={t('그룹', 'Group by')} data-ui="묶기">
+          <Segmented small role="radiogroup" aria-label={t('그룹', 'Group by')} data-ui="묶기">
             {GROUPS.map((g) => <button key={g} role="radio" aria-checked={by === g} className={by === g ? 'on' : ''} onClick={() => pick(g)}>{GROUP_LABEL[g]}</button>)}
-          </div>
+          </Segmented>
         </div>
         {!people ? <p className="muted">{error ? t(`사람 목록을 불러오지 못했습니다: ${error.message}`, `Could not load people: ${error.message}`) : t('불러오는 중…', 'Loading…')}</p> : (
           <>

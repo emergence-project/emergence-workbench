@@ -12,6 +12,7 @@ import { go } from './router'
 import { store } from './store'
 import { SUBJECTS_CHANGED, useSubjects } from './SubjectPicker'
 import { t as tl } from './i18n'
+import { Segmented } from './parts/Segmented'
 
 /**
  * 지식 지도 (2026-11-28 "지식 지도 방식 개선", 설계 결정 6개). 보기는 둘뿐:
@@ -116,10 +117,10 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
           <div className="kn-map-view">
             <MapSearch topics={topics} onGo={toFocus} />
             {f && (
-              <div className="segmented small" role="radiogroup" aria-label={tl('이웃 범위', 'Neighbor range')}>
+              <Segmented small role="radiogroup" aria-label={tl('이웃 범위', 'Neighbor range')}>
                 <button className={depth === 1 ? 'on' : ''} role="radio" aria-checked={depth === 1} title={tl('바로 이웃만', 'Direct neighbors only')} onClick={() => setDepth(1)}>{Icon.ring1}<span className="kn-seg-label">{tl('이웃', 'Neighbors')}</span></button>
                 <button className={depth === 2 ? 'on' : ''} role="radio" aria-checked={depth === 2} title={tl('이웃의 이웃까지', 'Neighbors of neighbors too')} onClick={() => setDepth(2)}>{Icon.ring2}<span className="kn-seg-label">{tl('두 단계', 'Two steps')}</span></button>
-              </div>
+              </Segmented>
             )}
           </div>
           <div className="kn-map-act" data-ui="지식 지도 머리줄 행동">

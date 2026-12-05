@@ -16,6 +16,8 @@ import { StatusDot } from '../StatusDot'
 import { judgeOrder } from '../taskView'
 import { TaskCard } from '../WorkTasks'
 import { useTurns } from './turns'
+import { Empty } from '../parts/Empty'
+import { Segmented } from '../parts/Segmented'
 
 /**
  * 폰의 프로젝트 탭 (10/31 폰 시안 https://claude.ai/artifact/M7D5NatDAN9agDCJTmPpop, 2단계 "프로젝트와 노트 읽기"):
@@ -50,7 +52,7 @@ export function PhoneProjects({ rid, view = 'topics', tid, onSaved }: { rid?: st
   return (
     <main className="stage full ph-turns ph-projects" data-ui="폰 프로젝트">
       {!rid ? <ProjectList projects={projects} empty={emptyText(list, t('프로젝트가 없습니다. 맥에서 프로젝트를 등록하면 여기에 보입니다.', 'No projects. Register one on the Mac and it shows up here.'))} />
-        : !project ? <p className="empty ph-empty">{emptyText(list, t('이 프로젝트를 찾지 못했습니다.', 'Project not found.'))}</p>
+        : !project ? <Empty className="ph-empty">{emptyText(list, t('이 프로젝트를 찾지 못했습니다.', 'Project not found.'))}</Empty>
         : tid !== undefined ? <TopicNotes project={project} tid={tid} />
         : <ProjectPage project={project} view={view} onSaved={onSaved} />}
     </main>
@@ -90,7 +92,7 @@ function ProjectList({ projects, empty }: { projects: ResearchListItem[]; empty:
     <h1 className="sr-only">{t('프로젝트', 'Projects')}</h1>
     {active.map(card)}
     {others.length > 0 && <section className="ph-group"><h2>{t('멈춘 · 끝난 프로젝트', 'Paused and done')}</h2>{others.map(card)}</section>}
-    {!shown.length && <p className="empty ph-empty">{empty}</p>}
+    {!shown.length && <Empty className="ph-empty">{empty}</Empty>}
   </>
 }
 
@@ -114,10 +116,10 @@ const VIEWS: { key: ProjectsView; label: () => string }[] = [
 function ProjectPage({ project: p, view, onSaved }: { project: ResearchListItem; view: ProjectsView; onSaved(m: string): void }) {
   return <>
     <Head back={{ page: 'projects' }} backLabel={t('프로젝트', 'Projects')} title={<><Swatch r={p} />{p.title}</>} />
-    <div className="segmented ph-seg" role="tablist" aria-label={t('보기', 'View')} data-ui="폰 프로젝트 보기">
+    <Segmented className="ph-seg" role="tablist" aria-label={t('보기', 'View')} data-ui="폰 프로젝트 보기">
       {VIEWS.map((v) => <button key={v.key} role="tab" aria-selected={view === v.key} className={view === v.key ? 'on' : ''}
         onClick={() => go({ page: 'projects', project: p.id, ...(v.key !== 'topics' && { view: v.key }) })}>{v.label()}</button>)}
-    </div>
+    </Segmented>
     {view === 'topics' ? <Topics rid={p.id} /> : view === 'records' ? <Records rid={p.id} /> : <Tasks rid={p.id} onSaved={onSaved} />}
   </>
 }
@@ -141,7 +143,7 @@ function Topics({ rid }: { rid: string }) {
   return <div className="ph-list">
     {list.map((x) => row(x.id, x.title, x.description, notes.filter((n) => n.topics[0] === x.id), x.done))}
     {loose.length > 0 && row(NO_TOPIC, t('주제 없는 노트', 'Notes without a topic'), undefined, loose)}
-    {!list.length && !loose.length && <p className="empty ph-empty">{emptyText(topics, t('주제와 노트가 없습니다.', 'No topics or notes.'))}</p>}
+    {!list.length && !loose.length && <Empty className="ph-empty">{emptyText(topics, t('주제와 노트가 없습니다.', 'No topics or notes.'))}</Empty>}
   </div>
 }
 
@@ -157,7 +159,7 @@ function TopicNotes({ project: p, tid }: { project: ResearchListItem; tid: strin
         <OpenCard key={n.file} ui="폰 노트" onOpen={() => go({ page: 'part', rid: p.id, file: n.file })} top={<><StatusDot s={n.status} /><CardTitle>{n.title}</CardTitle></>} desc={n.description}
           bottom={<><span>{noteKindLabel(n.kind)}</span>{n.topics[0] !== tid && tid !== NO_TOPIC && <span>{t('다른 주제에서', 'From another topic')}</span>}</>} />
       ))}
-      {!notes.length && <p className="empty ph-empty">{emptyText(query, t('이 주제에 노트가 없습니다.', 'No notes in this topic.'))}</p>}
+      {!notes.length && <Empty className="ph-empty">{emptyText(query, t('이 주제에 노트가 없습니다.', 'No notes in this topic.'))}</Empty>}
     </div>
   </>
 }
@@ -173,7 +175,7 @@ function Records({ rid }: { rid: string }) {
         <RecordList rid={rid} file={f} filter="전체" work onGo={() => { const r = recordRoute(rid, f, () => undefined); if (r) go(r) }} />
       </section>
     ))}
-    {!files.length && <p className="empty ph-empty">{emptyText(query, t('아직 기록이 없습니다.', 'No records yet.'))}</p>}
+    {!files.length && <Empty className="ph-empty">{emptyText(query, t('아직 기록이 없습니다.', 'No records yet.'))}</Empty>}
   </div>
 }
 
@@ -187,6 +189,6 @@ function Tasks({ rid, onSaved }: { rid: string; onSaved(m: string): void }) {
   return <div className="ph-tasks">
     {tasks.map((x) => <TaskCard key={x.id} rid={rid} task={x} open={open === x.id} onToggle={() => setOpen(open === x.id ? null : x.id)} onSaved={onSaved}
       reload={() => query.refetch()} onEditProposal={() => go({ page: 'projects', project: rid, view: 'records' })} />)}
-    {!tasks.length && <p className="empty ph-empty">{emptyText(query, t('종결 조건이 있는 지시가 없습니다.', 'No instructions with completion criteria.'))}</p>}
+    {!tasks.length && <Empty className="ph-empty">{emptyText(query, t('종결 조건이 있는 지시가 없습니다.', 'No instructions with completion criteria.'))}</Empty>}
   </div>
 }

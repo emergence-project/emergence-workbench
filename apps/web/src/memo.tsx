@@ -17,6 +17,7 @@ import { looksLikeRepoPath, RepoPathContext } from './repoPaths'
 import { textLinks } from './textLinks'
 import { AppLinkCode, AppLinkText, MdLink } from './AppLinkText'
 import { draftMap } from './unsent'
+import { EmptyBox } from './parts/Empty'
 export { isNoteTarget } from './journalTargets'
 export { AppLinkProvider } from './AppLinkText'
 
@@ -167,7 +168,7 @@ export function MemoList({ entries, rid, noteOf, onToggle, onEdit, onDelete, hid
   hideTodoKind?: boolean
   empty: string
 }) {
-  if (entries.length === 0) return <div className="empty center memo-empty">{empty}</div>
+  if (entries.length === 0) return <EmptyBox center className="memo-empty">{empty}</EmptyBox>
   const links = new Map<string, number>()
   for (const entry of entries) if (entry.link) links.set(entry.link, (links.get(entry.link) ?? 0) + 1)
   let day = ''

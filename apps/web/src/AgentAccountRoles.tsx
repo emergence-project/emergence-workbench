@@ -9,6 +9,7 @@ import { claudeAccountsApi, codexAccountsApi, type AccountKind, type ClaudeAccou
 import { accountLabel, KIND_ACCOUNT, useAgentAccounts } from './ClaudeAccountsSettings'
 import { t } from './i18n'
 import { qk } from './queries'
+import { Select } from './parts/Select'
 
 const API = { claude: claudeAccountsApi, codex: codexAccountsApi }
 const KEY = { claude: qk.claudeAccounts, codex: qk.codexAccounts }
@@ -46,9 +47,9 @@ export function RolePick({ s, role: row, name, pick }: { s: ClaudeAccounts; role
   const follows = role !== 'base' && !!s.unset?.includes(role)
   const on = role === 'base' ? s.base : follows ? KIND_ACCOUNT : s.roles[role] ?? s.base
   return (
-    <select className="rs-select set-select" data-ui="계정 고르기" value={on} aria-label={name} onChange={(e) => pick(e.target.value)}>
+    <Select className="set-select" data-ui="계정 고르기" value={on} aria-label={name} onChange={(e) => pick(e.target.value)}>
       {role !== 'base' && <option value={KIND_ACCOUNT}>{followName(role)}</option>}
       {s.accounts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-    </select>
+    </Select>
   )
 }

@@ -19,6 +19,7 @@ import { TaskDiagnostics, TaskDialog, TaskWeek, useTasks, type TaskDraft } from 
 import { t } from './i18n'
 import { PendingRecords } from './RecordsPublish'
 import { RecordArchive, useArchivedReveal } from './RecordArchive'
+import { Empty } from './parts/Empty'
 
 /** 메모·할 일 고치기·지우기 (10/4 피드백) */
 function useJournalEdit(rapi: ResearchApi, reload: () => Promise<unknown>, onSaved: (m: string) => void) {
@@ -157,7 +158,7 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
           </>}
           footer={(filtered, place) => <>
             {!filtered && <RecordArchive rid={rid} target={place ?? undefined} onChanged={() => undefined} />}
-            {(!recordsLoaded || !tasksLoaded) && !files.length && <p className="empty records-empty">{t('불러오는 중…', 'Loading…')}</p>}
+            {(!recordsLoaded || !tasksLoaded) && !files.length && <Empty className="records-empty">{t('불러오는 중…', 'Loading…')}</Empty>}
             {project?.tasks && project.tasks.rows.length > 0 && <details className="work-log" data-ui="프로젝트 작업 목록 접기">
               <summary className="work-h">{t('프로젝트 작업 목록', 'Project task list')} <span className="muted">{project.tasks.file} {t('— 정본, 읽기만', '(source of truth, read only)')}</span></summary>
               <ProjectTasks t={project.tasks} />

@@ -13,6 +13,8 @@ import { askPromote, OutputPromoteDialog, useAskingPromote } from './OutputPromo
 import { askDelete, OutputDeleteDialog, outputMenu, useAskingDelete, useOutputActions } from './outputActions'
 import { bytes, filterOutputs, KIND_LABEL, NO_FILTER, OUTPUT_KINDS_UI, OUTPUT_STATES_UI, pickOutput, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort } from './outputsView'
 import type { OutputRow } from './api'
+import { Empty, EmptyBox } from './parts/Empty'
+import { Tag } from './parts/Tag'
 
 /** 왼쪽 사이드바 자료 › 작업물 줄: 기다리는 것의 수(주황) */
 export function OutputsRow({ rid, on }: { rid: string; on: boolean }) {
@@ -31,10 +33,10 @@ function OutputCard({ rid, o, on, picking, chosen, menu, onPick }: { rid: string
         <OutputPreview rid={rid} o={o} />
         {picking && <input type="checkbox" className="out-cb" checked={chosen} readOnly tabIndex={-1} aria-label={o.name} />}
         {(o.versions.length > 1 || o.outsideGit) && <span className="out-tags">
-          {o.outsideGit && <span className="tag line" title={t('10MB가 넘어 git에 올리지 않음: 다른 컴퓨터에는 없습니다', 'Over 10 MB and kept out of git: not on your other computers')}>{t('이 컴퓨터에만', 'This computer only')}</span>}
-          {o.versions.length > 1 && <span className="tag line">{t(`판 ${o.versions.length}`, `v${o.versions.length}`)}</span>}
+          {o.outsideGit && <Tag line title={t('10MB가 넘어 git에 올리지 않음: 다른 컴퓨터에는 없습니다', 'Over 10 MB and kept out of git: not on your other computers')}>{t('이 컴퓨터에만', 'This computer only')}</Tag>}
+          {o.versions.length > 1 && <Tag line>{t(`판 ${o.versions.length}`, `v${o.versions.length}`)}</Tag>}
         </span>}
-        <span className="out-state"><span className="tag" title={STATE_TIP[o.state]()}>{STATE_LABEL[o.state]()}</span></span>
+        <span className="out-state"><Tag title={STATE_TIP[o.state]()}>{STATE_LABEL[o.state]()}</Tag></span>
       </>}
       top={<>
         {o.state === 'waiting' && <CardTurn tip={t('기다림: 아직 보지 않음', 'Waiting: not looked at yet')} />}
@@ -66,8 +68,8 @@ export function OutputsPage({ rid }: { rid: string }) {
   const n = stateCounts(all ?? [])
   // 다른 프로젝트로 가거나 이 화면을 떠나면 고름을 푼다
   useEffect(() => () => { pickOutput(rid, null); askDelete(null); askPromote(null) }, [rid])
-  if (q.error) return <div className="outputs-page"><p className="empty">{t('작업물을 읽지 못했습니다.', 'Could not read the outputs.')} {q.error.message}</p></div>
-  if (!all) return <div className="outputs-page"><p className="empty">{t('불러오는 중…', 'Loading…')}</p></div>
+  if (q.error) return <div className="outputs-page"><Empty>{t('작업물을 읽지 못했습니다.', 'Could not read the outputs.')} {q.error.message}</Empty></div>
+  if (!all) return <div className="outputs-page"><Empty>{t('불러오는 중…', 'Loading…')}</Empty></div>
   const outside = all.filter((o) => o.outsideGit).length
   const tidy = q.data?.tidy
   const toggle = (id: string) => setPicked((s) => { const next = new Set(s); if (next.has(id)) next.delete(id); else next.add(id); return next })
@@ -88,7 +90,7 @@ export function OutputsPage({ rid }: { rid: string }) {
       <div className="outputs-head" data-ui="작업물 머리줄">
         <h2>{t('작업물', 'Outputs')}</h2>
         <span className="outputs-sum">{t(`${all.length}개`, `${all.length}`)} · {bytes(q.data?.size ?? 0)}
-          {outside > 0 && <span className="tag label line" title={t('10MB가 넘어 git에 올리지 않은 것', 'Over 10 MB, kept out of git')}>{t(`git 밖 ${outside}개`, `${outside} outside git`)}</span>}</span>
+          {outside > 0 && <Tag label line title={t('10MB가 넘어 git에 올리지 않은 것', 'Over 10 MB, kept out of git')}>{t(`git 밖 ${outside}개`, `${outside} outside git`)}</Tag>}</span>
       </div>
       {picked ? <div className="outputs-second picking" data-ui="작업물 여럿 선택" role="toolbar" aria-label={t('고른 작업물에 할 일', 'Actions for the selected outputs')}>
         <span className="outputs-count">{t(`${picked.size}개 선택`, `${picked.size} selected`)}</span>
@@ -107,10 +109,10 @@ export function OutputsPage({ rid }: { rid: string }) {
         <MoreMenu small icon={Icon.sort} tip={t('정렬', 'Sort')} ui="작업물 정렬" items={sortItems} />
         <button className="icon-btn sm tip-end" data-ui="작업물 선택" data-tip={t('여럿 고르기', 'Select several')} aria-label={t('여럿 고르기', 'Select several')} disabled={!all.length} onClick={() => setPicked(new Set())}>{Icon.pick}</button>
       </div>}
-      {!all.length ? <div className="empty outputs-empty">
+      {!all.length ? <EmptyBox className="outputs-empty">
         <p>{t('아직 작업물이 없습니다.', 'No outputs yet.')}</p>
         <p className="muted">{t('대화가 계산 결과 · 데이터 · 그림 · 보고서 같은 파일을 만들면 여기로 건넵니다(add_output). 노트와 원고는 작업물이 아닙니다.', 'When a conversation makes a file such as a computed result, data, a figure or a report, it hands it over here (add_output). Notes and manuscripts are not outputs.')}</p>
-      </div> : <>
+      </EmptyBox> : <>
         {live.length > 0 ? <div className="outputs-grid">{live.map(card)}</div> : <p className="muted outputs-none">{filtered ? t('필터에 맞는 작업물이 없습니다.', 'No outputs match the filter.') : t('보관하지 않은 작업물이 없습니다.', 'Every output is archived.')}</p>}
         {archived.length > 0 && <div className="outputs-fold" data-ui="작업물 보관 칸">
           <button className="outputs-fold-head" aria-expanded={archiveOpen} onClick={() => setArchiveOpen((v) => !v)}><span className="tree-chev" aria-hidden><span>›</span></span>{t('보관', 'Archived')}<span className="c">{archived.length} · {bytes(archived.reduce((s, o) => s + o.total, 0))}</span></button>

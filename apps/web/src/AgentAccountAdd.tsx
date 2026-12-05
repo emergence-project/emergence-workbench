@@ -6,6 +6,7 @@ import type { AccountKind } from './api'
 import { AgentLogo } from './agentLogos'
 import { Dialog } from './dialogs'
 import { t, HERE } from './i18n'
+import { Select } from './parts/Select'
 
 /** 종류 카드 하나: 로고 · 이름 · 한 줄. 고른 것은 선택 표시(.on) */
 export interface KindCard<K extends string> { id: K; logo: 'claude-code' | 'codex' | 'gemini'; name: string; desc: string; off?: string }
@@ -64,10 +65,10 @@ export function AddAccountDialog({ cli, busy, targets = [], onAdd, onClose }: { 
       <button className="btn primary" disabled={!ok} onClick={add}>{t('추가하고 로그인', 'Add and sign in')}</button>
     </>}>
       {targets.length > 0 && <label className="field"><span>{t('기기', 'Device')}</span>
-        <select className="rs-select set-select" data-ui="계정 추가 기기" value={device} onChange={(e) => setDevice(e.target.value)}>
+        <Select className="set-select" data-ui="계정 추가 기기" value={device} onChange={(e) => setDevice(e.target.value)}>
           <option value="">{t(HERE.ko, HERE.En)}</option>
           {targets.map((x) => <option key={x.name} value={x.name}>{x.label}</option>)}
-        </select>
+        </Select>
       </label>}
       <p className="set-desc">{there
         ? t(`${there.label}에 로그인합니다. 그 기기가 받으면(켜져 있으면 1분 안) 표의 그 줄에 로그인 주소가 보이고, 이 브라우저에서 그 주소로 로그인합니다.`, `Signs in on ${there.label}. Once that device takes it (within a minute when on), a sign-in link shows in its row; sign in with it in this browser.`)

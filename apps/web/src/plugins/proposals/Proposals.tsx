@@ -15,6 +15,7 @@ import { groupMockups, MockupThumbs, mockupUrl } from '../../FeedbackMockups'
 import { PictureGallery, type GalleryPicture } from '../../PictureGallery'
 import { go } from '../../router'
 import { PROPOSALS_KEY, proposalsApi, type Report, type Reports } from './api'
+import { Tag } from '../../parts/Tag'
 
 /** 머리줄 칩의 고르기: 올림 · 검수 대기 · 받음 · 거름 */
 const PICKS: ReportState[] = ['올림', '대기', '받음', '거름']
@@ -205,7 +206,7 @@ function ReportCard({ r, onFold }: { r: Report; onFold(): void }) {
     <article className={`fbp-entry${r.state === '올림' ? ' mine' : ''}`} data-ui="에이전트 보고서" data-ui-item={r.id}>
       <section className="fbp-rep">
         <div className="fbp-rep-head">
-          <span className="tag">{KIND_NAME[r.kind]}</span><span className="tag">{TYPE_NAME[type]}</span><span className="tag">{t(`중요도 ${importance}`, `Importance: ${LEVEL_NAME[importance]}`)}</span><span className="tag">{URGENCY_NAME[urgency]}</span>
+          <Tag>{KIND_NAME[r.kind]}</Tag><Tag>{TYPE_NAME[type]}</Tag><Tag>{t(`중요도 ${importance}`, `Importance: ${LEVEL_NAME[importance]}`)}</Tag><Tag>{URGENCY_NAME[urgency]}</Tag>
           <span className="sp" />
           <span className="fbx-state" data-ui="보고서 상태"><ScreenState r={r} />{r.screen && <span className="muted">{t(`검수 ${when(r.screen.at)}`, `Screened ${when(r.screen.at)}`)}</span>}</span>
           <button type="button" className="icon-btn fbp-foldback" data-ui="접기" data-tip={t('접기', 'Collapse')} aria-label={t('접기', 'Collapse')} onClick={onFold}>{Icon.fold}</button>
@@ -265,7 +266,7 @@ function Talk({ r }: { r: Report }) {
       {says.map((s) => [
         <li key={s.key} className={`fbt-item${s.me ? ' me' : ''}`} data-ui={s.me ? '사용자 글' : '에이전트 글'}>
           <div className="fbt-who">{s.who} · {when(s.at)}</div>
-          <div className={s.me ? 'ac-me fbt-bub' : 'fbt-bub fbt-bub-ag'}>{s.tag && <span className="tag fbt-tag">{s.tag}</span>}{s.text}</div>
+          <div className={s.me ? 'ac-me fbt-bub' : 'fbt-bub fbt-bub-ag'}>{s.tag && <Tag className="fbt-tag">{s.tag}</Tag>}{s.text}</div>
         </li>,
         s.changes && <li key={`${s.key}-c`} className="fbt-item"><Changes list={s.changes} /></li>,
       ])}

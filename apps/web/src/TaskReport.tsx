@@ -13,6 +13,8 @@ import { agentAction, copyAgentPrompt, JudgeButtons, sendJudgment, SendBackRow, 
 import { t as tr } from './i18n'
 import { NoteAsk, taskTarget } from './Comments'
 import { fromTasks } from './TaskInfo'
+import { Empty } from './parts/Empty'
+import { SegmentedInline } from './parts/Segmented'
 
 const END_CHECK = { pass: tr('✓ 통과', '✓ Met'), fail: tr('! 미달', '! Not met'), unknown: tr('확인 못 함', 'Not checked') }
 
@@ -35,7 +37,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
   useNoteSections(scroller, t ? tocOwner : null, t ? `${t.hash}` : '', '.tk-sec > h2')
   const [sendBack, setSendBack] = useState(false)
   const [dialog, setDialog] = useState<TaskDraft | null>(null)
-  if (!t) return <div className="ws-doc"><section className="pane"><p className="empty tk-empty tk-pad">{loaded ? `${tr('지시를 찾지 못했습니다', 'Instruction not found')}: workbench/tasks/${id}.md` : error ? tr(`지시 파일을 읽지 못했습니다: ${error}`, `Could not read the instruction file: ${error}`) : tr('불러오는 중…', 'Loading…')}</p></section></div>
+  if (!t) return <div className="ws-doc"><section className="pane"><Empty className="tk-empty tk-pad">{loaded ? `${tr('지시를 찾지 못했습니다', 'Instruction not found')}: workbench/tasks/${id}.md` : error ? tr(`지시 파일을 읽지 못했습니다: ${error}`, `Could not read the instruction file: ${error}`) : tr('불러오는 중…', 'Loading…')}</Empty></section></div>
   const seconds = () => (Date.now() - opened.current) / 1000
   const judge = (verdict: 'approve' | 'send-back' | 'pause' | 'discard', note?: string) => sendJudgment(rid, t, verdict, { note, seconds: seconds() }, onSaved, reload)
   const canJudge = t.state === 'result' || t.state === 'proposed'
@@ -179,9 +181,9 @@ function Asks({ rid, t, onSaved, reload }: { rid: string; t: Task; onSaved(m: st
           <div key={key} className={`tk-ask${got ? ' done' : ''}`}>
             {asks.length > 1 && <span className="n">{n}</span>}
             <span className="q">{a.q}</span>
-            {real ? <span className="segmented small" role="group" aria-label={tr(`${n}번 답`, `Answer ${n}`)}>
+            {real ? <SegmentedInline small role="group" aria-label={tr(`${n}번 답`, `Answer ${n}`)}>
               {askOptions(a).map((o) => <button key={o} className={got?.answer === o ? 'on' : ''} aria-pressed={got?.answer === o} onClick={() => void send(n, o)}>{askOptionLabel(o)}</button>)}
-            </span> : <span className="muted tk-ask-hint">{tr('위의 의견 보내기 · 승인으로 답합니다', 'Answer with Send comment or Approve above')}</span>}
+            </SegmentedInline> : <span className="muted tk-ask-hint">{tr('위의 의견 보내기 · 승인으로 답합니다', 'Answer with Send comment or Approve above')}</span>}
             {real && <input className="tk-ask-note" value={notes[key]?.text ?? ''} placeholder={tr('덧붙일 말 (선택)', 'Note (optional)')} aria-label={tr(`${n}번에 덧붙일 말`, `Note for ${n}`)}
               onChange={(e) => { const text = e.target.value; setNotes((drafts) => editAnswerNote(drafts, key, text, got?.note)) }} onBlur={() => { if (got && (notes[key]?.text ?? '') !== (got.note ?? '')) void send(n, got.answer) }} />}
           </div>

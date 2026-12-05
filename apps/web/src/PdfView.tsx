@@ -10,6 +10,7 @@ import { PdfFind, PdfToc } from './PdfNavPanels'
 import { publishToc, showSideToc, useSideShown } from './noteScreen'
 import { store } from './store'
 import { type Annotation, textAt, mergeLines, type PdfNote, NO_NOTES, NoteLayer, measureContext, TextLayer, serverReason } from './pdfLayers'
+import { Empty } from './parts/Empty'
 
 /** 끌어서 고른 글: 쪽, 줄마다 사각형 [x, y, w, h] (PDF 포인트, 쪽 왼쪽 위 원점), 글자 */
 export interface PdfSelection { page: number; rects: number[][]; text: string; /** 그 쪽의 높이 (PDF 포인트) */ pageHeight?: number }
@@ -380,7 +381,7 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
   }
   const clearSel = () => { setSel(null); window.getSelection()?.removeAllRanges() }
 
-  if (!url) return <div className="pdf-area" data-ui="PDF" ref={wrap}><p className="empty center pdf-empty">{t('아직 컴파일하지 않았습니다. ', 'Not compiled yet. Press ')}<kbd>⌘↵</kbd>{t('로 컴파일하세요.', ' to compile.')}</p></div>
+  if (!url) return <div className="pdf-area" data-ui="PDF" ref={wrap}><Empty center className="pdf-empty">{t('아직 컴파일하지 않았습니다. ', 'Not compiled yet. Press ')}<kbd>⌘↵</kbd>{t('로 컴파일하세요.', ' to compile.')}</Empty></div>
 
   const zoomStep = (dir: 1 | -1) => {
     const i = ZOOMS.findIndex((z) => z >= zoom - 1e-6)
@@ -428,8 +429,8 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
         onMouseUp={() => { window.setTimeout(readSelection, 0) }}
         onKeyUp={(e) => { if (e.key === 'Shift' || e.key.startsWith('Arrow')) readSelection() }}
         onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('.record-menu, .pdf-selmenu')) { setSel(null); setPaintOpen(null) } }}>
-        {retrying && <p className="empty center pdf-empty">{t('PDF를 다시 받는 중…', 'Downloading the PDF again…')}</p>}
-        {error && !retrying && <p className="empty center pdf-empty">{t('PDF를 열지 못했습니다', 'Could not open the PDF')}: {error}{attempt > 0 && t(` (다시 시도 ${attempt}번 모두 같은 오류)`, ` (tried again ${attempt}×, same error)`)} <button className="btn sm" onClick={() => { setRetrying(true); setAttempt((n) => n + 1) }}>{t('다시 시도', 'Try again')}</button></p>}
+        {retrying && <Empty center className="pdf-empty">{t('PDF를 다시 받는 중…', 'Downloading the PDF again…')}</Empty>}
+        {error && !retrying && <Empty center className="pdf-empty">{t('PDF를 열지 못했습니다', 'Could not open the PDF')}: {error}{attempt > 0 && t(` (다시 시도 ${attempt}번 모두 같은 오류)`, ` (tried again ${attempt}×, same error)`)} <button className="btn sm" onClick={() => { setRetrying(true); setAttempt((n) => n + 1) }}>{t('다시 시도', 'Try again')}</button></Empty>}
         {pages.map((p) => (
           <div
             key={p.page}

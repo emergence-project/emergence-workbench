@@ -7,6 +7,7 @@ import { useAgentEdits } from './projectQueries'
 import { LIBRARY_SCOPE, SuggestionCard } from './SuggestionReview'
 import { inReviewTarget, useSuggestionReview } from './suggestionView'
 import { t } from './i18n'
+import { Empty } from './parts/Empty'
 
 /**
  * 지금 연 문서에서 정하기를 기다리는 것: 제안(본문이 알린 차례대로, 본문이 없으면 온 차례)과 에이전트가 이미 고쳐 검토를 기다리는 곳.
@@ -42,7 +43,7 @@ export function SuggestionReviewPane() {
       {suggestions.map((s) => <SuggestionCard key={s.id} s={s} rid={scope} options={options} n={order.indexOf(s.id) + 1} on={s.id === focus}
         cardRef={(el) => { if (el) els.current.set(s.id, el); else els.current.delete(s.id) }} />)}
       {edits.length > 0 && <div className="ie" data-ui="칸 안 수정 검토">{edits.map((r) => <InlineReview key={`${r.key}|${r.updated}|${r.changes}`} k={r.key} title={r.title} rid={scope} />)}</div>}
-      {!suggestions.length && !edits.length && <p className="empty ns-empty">{t('이 문서에 기다리는 제안이나 에이전트 고침이 없습니다.', 'Nothing waits on this document: no suggestions or agent edits.')}</p>}
+      {!suggestions.length && !edits.length && <Empty className="ns-empty">{t('이 문서에 기다리는 제안이나 에이전트 고침이 없습니다.', 'Nothing waits on this document: no suggestions or agent edits.')}</Empty>}
     </div>
   )
 }

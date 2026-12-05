@@ -21,6 +21,7 @@ import { chooseRecordFilter, chooseRecordPlace } from './workRecords'
 import { openChatInSidebar } from './agentPanelOpen'
 import { noteToc, openRight } from './noteScreen'
 import { SuggestionsSection } from './NoteSuggestions'
+import { Segmented } from './parts/Segmented'
 
 /**
  * 에이전트 고침 검토 (10/8 사용자 결정, 첫 판): 에이전트가 고친 노트 · 개념노트를 고치기 전 글(기준판)과 문단 단위로 비교한다.
@@ -111,10 +112,10 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
               )}
               {key && row && <ReviewOf key={key} k={key} raw={raw} version={version} onChanged={load} onSaved={onSaved}
                 view={isMarkdown(row.target) && (
-                  <div className="segmented ae-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="고침 보기 고르기">
+                  <Segmented className="ae-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="고침 보기 고르기">
                     <button type="button" role="radio" aria-checked={!raw} className={raw ? '' : 'on'} onClick={() => setRaw(false)}>{t('보기', 'Rendered')}</button>
                     <button type="button" role="radio" aria-checked={raw} className={raw ? 'on' : ''} onClick={() => setRaw(true)}>{t('원문', 'Source')}</button>
-                  </div>
+                  </Segmented>
                 )} />}
             </section>
           )}

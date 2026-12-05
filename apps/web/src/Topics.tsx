@@ -27,6 +27,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNoteTrash, useTopicsOverview } from './projectQueries'
 import { qk } from './queries'
 import { StarIcon } from './marks'
+import { Segmented } from './parts/Segmented'
 
 /**
  * 주제 (10/5 "주제와 노트"): 노트를 묶기만 하는 한 단계. research.yaml의 topics:에 적는다 (서버 topics.ts).
@@ -204,9 +205,9 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
       <span className="sp" />
       <div className="ts-sort">
         <span className="ts-sort-l">{tr('정렬', 'Sort')}</span>
-        <div className="segmented small" role="radiogroup" aria-label={tr('노트 정렬', 'Sort notes')} data-ui="노트 정렬">
+        <Segmented small role="radiogroup" aria-label={tr('노트 정렬', 'Sort notes')} data-ui="노트 정렬">
           {SORTS.map((s) => <button key={s.id} role="radio" aria-checked={sort === s.id} className={sort === s.id ? 'on' : ''} onClick={() => setSort(s.id)}>{s.label}</button>)}
-        </div>
+        </Segmented>
       </div>
     </div>
 

@@ -6,6 +6,7 @@ import { TRUST_NAME } from './ChatComposer'
 import { lang, t } from './i18n'
 import { href } from './router'
 import { SetRow } from './SetRow'
+import { Tag } from './parts/Tag'
 
 /** 표의 차례: 좁은 것에서 넓은 것으로 */
 const ORDER: AgentTrust[] = ['read', 'ask', 'plan', 'edit', 'auto']
@@ -42,7 +43,7 @@ export function PermSteps() {
             const { auto, ask } = stepTexts(v)
             return (
               <tr key={v} data-ui="권한 단계 줄" data-ui-item={TRUST_NAME[v]}>
-                <td><span className="ag-name"><span className="set-name">{TRUST_NAME[v]}</span>{v === 'plan' && <span className="tag">{t('Claude만', 'Claude only')}</span>}</span></td>
+                <td><span className="ag-name"><span className="set-name">{TRUST_NAME[v]}</span>{v === 'plan' && <Tag>{t('Claude만', 'Claude only')}</Tag>}</span></td>
                 <td data-label={t('자동으로 하는 것', 'Runs without asking')}>{auto.join(sep)}</td>
                 <td data-label={t('묻는 것', 'Asks')}>{ask.join(sep)}</td>
               </tr>

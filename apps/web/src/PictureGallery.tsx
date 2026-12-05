@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './icons'
 import { FigureUrlPreview } from './FigurePreview'
 import { t } from './i18n'
+import { Segmented } from './parts/Segmented'
 
 /**
  * fit: 작은 그림(노트의 svg 등)도 창 폭에 맞춰 키운다. pdf: 첫 쪽을 그린다. figure: 그림 라이브러리의 그림이면 그 id ("그림 화면에서 열기"를 보인다).
@@ -64,9 +65,9 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
         <div className="gallery-head">
           {pictures.some((x) => x.tab)
             ? (
-              <div className="segmented small gallery-tabs" role="tablist" data-ui="크게 보기 고르기" aria-label={t('볼 그림', 'Picture to view')}>
+              <Segmented small className="gallery-tabs" role="tablist" data-ui="크게 보기 고르기" aria-label={t('볼 그림', 'Picture to view')}>
                 {pictures.map((x, k) => <button key={x.src} type="button" role="tab" aria-selected={k === at} className={k === at ? 'on' : ''} title={x.alt} onClick={() => setAt(k)}>{x.tab ?? x.label}</button>)}
-              </div>
+              </Segmented>
             )
             : <span className="gallery-label">{p.label}{n > 1 && <span className="muted"> {at + 1}/{n}</span>}</span>}
           {p.figure && onOpenFigure && <button type="button" className="a gallery-open" data-ui="그림 화면에서 열기" onClick={() => onOpenFigure(p.figure!)}>{t('그림 화면에서 열기', 'Open in figure screen')}</button>}

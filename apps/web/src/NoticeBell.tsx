@@ -27,6 +27,8 @@ import { store } from './store'
 import { useDismiss } from './useDismiss'
 import { usePluginOn } from './plugins'
 import { raisedCount, useProposals } from './plugins/proposals/index'
+import { Select } from './parts/Select'
+import { Tag } from './parts/Tag'
 
 /** 종류 = 처리하러 가는 화면. 질문 · 지시는 기록, 대화는 에이전트 대화 */
 type Kind = 'question' | 'order' | 'task' | 'edit' | 'flow' | 'chat' | 'feedback' | 'update' | 'error' | 'check' | 'repo' | 'about' | 'person' | 'answer' | 'archive' | 'experiment' | 'rule'
@@ -248,7 +250,7 @@ export function NoticeBell() {
   const line = (n: Notice, inList = false) => <>
     <span className="tb-bell-kind">
       {n.place && <span className="tb-bell-where">{placeIcon(n.place)}<span>{placeName(n.place)}</span></span>}
-      <span className={`tag${n.kind === 'error' ? ' error-text' : ''}`}>{KIND_NAME[n.kind]}</span>
+      <Tag className={n.kind === 'error' ? 'error-text' : ''}>{KIND_NAME[n.kind]}</Tag>
       {inList && n.pin && <span className="tb-bell-pi" role="img" data-tip={t('맨 위에 고정', 'Pinned to the top')} aria-label={t('맨 위에 고정', 'Pinned to the top')}>{Icon.pin}</span>}
       {n.at && <span className="tb-bell-at">{clock(n.at)}</span>}
     </span>
@@ -285,11 +287,11 @@ export function NoticeBell() {
         <div className="menu tb-bell-menu" role="menu" data-ui="알림 목록">
           <div className="tb-bell-head">
             <span className="tb-bell-title">{t('알림', 'Notifications')}</span>
-            {places.length > 1 && <select className="mini-select tb-bell-place" data-ui="알림 곳 고르기" aria-label={t('알림을 볼 곳', 'Where to show notifications from')} value={place}
+            {places.length > 1 && <Select mini className="tb-bell-place" data-ui="알림 곳 고르기" aria-label={t('알림을 볼 곳', 'Where to show notifications from')} value={place}
               onChange={(e) => { store.set(PLACE, e.target.value); setPicked(e.target.value); setMore({ need: false, news: false }) }}>
               <option value="">{t('전체', 'All')}</option>
               {places.map((p) => <option key={p.id} value={p.id}>{placeName(p.id)}{p.need ? ` (${p.need})` : p.fresh ? ' •' : ''}</option>)}
-            </select>}
+            </Select>}
           </div>
           {!list.length && <div className="muted tb-bell-none">{t('답할 것도, 새 소식도 없습니다', 'Nothing to answer, nothing new')}</div>}
           {page.need.length > 0 && <div className="tb-bell-sec"><span><span className="turn-dot" aria-hidden />{t(`답할 것 ${page.needCount}`, `${page.needCount} to answer`)}</span></div>}

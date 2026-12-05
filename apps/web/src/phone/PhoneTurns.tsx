@@ -19,6 +19,8 @@ import { qk } from '../queries'
 import { ApproveConfirmAll, approveEach } from '../TurnGroup'
 import { Sheet } from './Sheet'
 import { isConfirm, TURN_GROUPS, useTurns, type TurnItem } from './turns'
+import { Empty } from '../parts/Empty'
+import { Tag } from '../parts/Tag'
 
 /**
  * 폰의 첫 화면 「내 차례」 (10/31 사용자 결정 "안 A · 내 차례 먼저", 시안 https://claude.ai/artifact/M7D5NatDAN9agDCJTmPpop ①②).
@@ -55,7 +57,7 @@ export function PhoneTurns({ onSaved }: { onSaved(m: string): void }) {
         {TURN_GROUPS.flatMap((g) => decide.filter((x) => x.kind === g)).map((x) => <TurnCard key={x.key} x={x} onOpen={() => setOpen(x.key)} busy={busy === x.key} act={(send) => act(x.key, send)} onSaved={onSaved} />)}
         {confirm.map((x) => <ConfirmLine key={x.key} x={x} onOpen={() => setOpen(x.key)} busy={busy === x.key} onApprove={() => act(x.key, () => approve(x))} />)}
       </section>}
-      {!items.length && <p className="empty ph-empty">{loading ? t('불러오는 중…', 'Loading…') : t('지금 내 차례인 것이 없습니다. 피드백의 답, 에이전트의 질문, 지시의 결과, 흐름의 방향 보고가 오면 여기에 보입니다.', 'Nothing is waiting for you. Feedback answers, agent questions, instruction results and flow direction reports show up here.')}</p>}
+      {!items.length && <Empty className="ph-empty">{loading ? t('불러오는 중…', 'Loading…') : t('지금 내 차례인 것이 없습니다. 피드백의 답, 에이전트의 질문, 지시의 결과, 흐름의 방향 보고가 오면 여기에 보입니다.', 'Nothing is waiting for you. Feedback answers, agent questions, instruction results and flow direction reports show up here.')}</Empty>}
       {sheet && <TurnSheet x={sheet} onClose={() => setOpen(null)} onSaved={onSaved} />}
     </main>
   )
@@ -74,7 +76,7 @@ const feedbackHead = (e: FeedbackItem) => (e.status?.note ?? '').split('\n')[0]!
 function Project({ rid, name }: { rid: string; name: string }) {
   const color = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches.find((r) => r.id === rid)?.color
   const style: Record<string, string> = { '--pc': projectColor(rid, color) }
-  return <span className="ph-project"><span className="tag label" style={style}><span className="ph-pc" aria-hidden />{name}</span></span>
+  return <span className="ph-project"><Tag label style={style}><span className="ph-pc" aria-hidden />{name}</Tag></span>
 }
 
 /** 기록 종류 → 본문줄 모양 (카드 틀 data-kind) */
@@ -101,7 +103,7 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: TurnItem; onOpen(): vo
     const e = x.item
     const text = e.status?.ask ?? feedbackHead(e)
     label = <CardLabel icon={Icon.feedback}>{t('피드백', 'Feedback')}</CardLabel>
-    state = e.kind && <span className="tag line">{feedbackKindName(e.kind)}</span>
+    state = e.kind && <Tag line>{feedbackKindName(e.kind)}</Tag>
     body = <><div className="kcard-title">{feedbackTitle(e)}</div>{text && <div className="ph-body">{text}</div>}</>
     bottom = <span className="kcard-when">{e.date.slice(5).replace('-', '/')}</span>
     // 결정을 묻는 답만 카드에 온다(결과를 알린 답은 아래 확인만 줄). 질문은 시트에서, 글 없이 끝나는 중단 · 진행은 카드에서 바로.
@@ -122,7 +124,7 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: TurnItem; onOpen(): vo
   } else if (x.kind === 'task') {
     kind = 'task'
     label = <CardLabel icon={Icon.send}>{t('지시', 'Instruction')}</CardLabel>
-    state = <span className="tag">{TASK_STATE_LABEL[x.task.state]}</span>
+    state = <Tag>{TASK_STATE_LABEL[x.task.state]}</Tag>
     body = <><div className="kcard-title">{x.task.title}</div>{x.task.conclusion && <div className="ph-body">{x.task.conclusion}</div>}</>
     bottom = <><span className="record-by"><AgentTag by={x.task.agent} /></span><span className="kcard-fill">{taskLine(x.task)}</span><Project rid={x.rid} name={x.project} /></>
     // 판단 카드의 행동 쌍 「의견 보내기 · 승인」 (12/1 사용자 답): 시트의 지시 카드와 같은 판단 보내기(sendJudgment). 카드를 누르면 지금처럼 시트에서 보고서를 읽는다

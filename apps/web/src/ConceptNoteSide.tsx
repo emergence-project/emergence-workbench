@@ -8,6 +8,8 @@ import { BasicInfo, InfoFacts, lastChangeText, useLastChange } from './DocInfo'
 import { InfoSection } from './RightSidebar'
 import { plural, t } from './i18n'
 import { PluginInfoSections } from './plugins'
+import { Segmented } from './parts/Segmented'
+import { Tag } from './parts/Tag'
 
 /**
  * 개념노트의 문서 정보 (10/4 18:09 "미완성 태그와 문서 정보 등은 우측 사이드바로 모으자", 11/30 「화면 결정 모음」 8f 문서 정보 칸 한 양식).
@@ -35,14 +37,14 @@ export function ConceptDocInfo({ id, doc }: { id: string; doc: DocState }) {
   const reviewedAt = (note.checked === 'ok' || note.checked === 'changed') && m.checked?.at
   const state = <div className="cn-review">
     {editing
-      ? <div className="segmented small" role="radiogroup" aria-label={t('상태', 'Status')}>
+      ? <Segmented small role="radiogroup" aria-label={t('상태', 'Status')}>
         {REVIEW.map((r) => <button key={r.v} className={cur === r.v ? 'on' : ''} role="radio" aria-checked={cur === r.v} disabled={busy} title={r.title} onClick={() => { if (cur !== r.v) onReview(r.v) }}>{r.label}</button>)}
-      </div>
+      </Segmented>
       : <span className="cn-review-value">{cur === 'ok' ? <><i className="mark-ico" aria-hidden>{Icon.check}</i> {t('확인함', 'Reviewed')}</> : <><i className="mark-ico" aria-hidden>{Icon.unchecked}</i> {note.checked === 'changed' ? t('확인 뒤 고침', 'Edited after review') : t('확인 전', 'Not reviewed')}</>}</span>}
     {reviewedAt && <span className="muted">{reviewedAt}</span>}
     {editing && note.checked === 'changed' && <span className="muted" title={t(`${m.checked?.at ?? ''}에 확인했습니다`, `Reviewed at ${m.checked?.at ?? ''}`)}>{t('다시 확인하려면 ✓ 확인함', 'Click ✓ Reviewed to review again')}</span>}
-    {note.unfinished.length > 0 && <span className="tag cn-state" title={t('빈 절, TODO 표시, 제목·틀뿐인 노트를 앱이 찾아 붙입니다', 'The app adds this for empty sections, TODO marks, and notes with only a title or outline')}>{t('미완성', 'Unfinished')}</span>}
-    {!editing && m.locked && <span className="tag cn-state" title={t('앱과 에이전트가 이 노트를 고치지 않습니다', 'The app and agents do not edit this note')}>{t('잠김', 'Locked')}</span>}
+    {note.unfinished.length > 0 && <Tag className="cn-state" title={t('빈 절, TODO 표시, 제목·틀뿐인 노트를 앱이 찾아 붙입니다', 'The app adds this for empty sections, TODO marks, and notes with only a title or outline')}>{t('미완성', 'Unfinished')}</Tag>}
+    {!editing && m.locked && <Tag className="cn-state" title={t('앱과 에이전트가 이 노트를 고치지 않습니다', 'The app and agents do not edit this note')}>{t('잠김', 'Locked')}</Tag>}
     {editing && <label className="check" data-ui="고치기 잠금" title={t('잠그면 앱과 에이전트가 이 노트를 고치지 않습니다. 잠긴 노트도 연필을 누르면 고치는 동안만 풀립니다', 'When locked, the app and agents do not edit this note. The pencil still unlocks it while you edit')}>
       <input type="checkbox" checked={!!m.locked} disabled={busy} onChange={(e) => doc.onLock(e.target.checked)} />{t('잠그기', 'Lock')}
     </label>}

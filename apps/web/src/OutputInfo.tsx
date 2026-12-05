@@ -7,12 +7,14 @@ import { OutputPreview, VersionWho } from './OutputPreview'
 import { askPromote } from './OutputPromote'
 import { askDelete, useOutputActions } from './outputActions'
 import { bytes, KIND_LABEL, STATE_LABEL, STATE_TIP, useOutputs, usePickedOutput, whenLong } from './outputsView'
+import { EmptyBox } from './parts/Empty'
+import { TagButton } from './parts/Tag'
 
 export function OutputInfo({ rid }: { rid: string }) {
   const list = useOutputs(rid).data?.outputs
   const id = usePickedOutput(rid)
   const o = list?.find((x) => x.id === id)
-  if (!o) return <div className="out-info empty" data-ui="작업물 정보"><p className="muted">{t('작업물을 고르면 판과 근거 사용처가 여기 보입니다.', 'Pick an output to see its versions and where it is used.')}</p></div>
+  if (!o) return <EmptyBox className="out-info" data-ui="작업물 정보"><p className="muted">{t('작업물을 고르면 판과 근거 사용처가 여기 보입니다.', 'Pick an output to see its versions and where it is used.')}</p></EmptyBox>
   return <OutputDetail key={o.id} rid={rid} o={o} />
 }
 
@@ -56,7 +58,7 @@ function OutputDetail({ rid, o }: { rid: string; o: OutputRow }) {
           if (u.kind === 'note') go({ page: 'part', rid, file: u.ref })
           else if (u.kind === 'attempt') { const [flow, attempt] = u.ref.split('/'); go({ page: 'problems', rid, id: flow, ...(attempt && { attempt }) }) }
         }
-        return <button key={`${u.kind}:${u.ref}`} className="tag label line" title={u.ref} onClick={to}>{u.label}</button>
+        return <TagButton key={`${u.kind}:${u.ref}`} label line title={u.ref} onClick={to}>{u.label}</TagButton>
       })}</div> : <p className="out-hint">{t('노트 본문이나 흐름 시도의 files가 workbench/outputs/<폴더>/<파일>을 가리키면 쓰임이 됩니다', 'Marked as used when a note or a flow attempt points to workbench/outputs/<folder>/<file>')}</p>}
       {used && <p className="out-hint">{t('근거로 쓰이는 동안은 보관 · 삭제할 수 없습니다', 'While used as evidence it cannot be archived or deleted')}</p>}
       <div className="out-btns">

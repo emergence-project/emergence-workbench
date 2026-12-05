@@ -15,6 +15,7 @@ import { ROLE } from './ClaudeAccountsSettings'
 import { TRUST_NAME, trustOf } from './ChatComposer'
 import { t } from './i18n'
 import { href } from './router'
+import { Select } from './parts/Select'
 
 const ROWS: KindRow[] = ['base', ...CONV_KINDS]
 const TRUSTS: AgentTrust[] = ['auto', 'ask', 'edit', 'plan', 'read']
@@ -86,31 +87,31 @@ export function AgentKindTable({ s, save, locked }: { s: AgentSettings; save(p: 
                 <td data-label={t('계정', 'Account')}><div className="ag-kind-accts">{acc.kinds.map((k) => <span key={k} className="ag-name"><AgentLogo agent={k === 'claude' ? 'claude-code' : 'codex'} /><RolePick s={acc.books[k]!} role={r} name={`${name} · ${ACCOUNT_NAME[k]}`} pick={(id) => acc.pick(k, r, id)} /></span>)}</div></td>
                 <td data-label={t('시작 권한', 'Starting permission')}>
                   {r === 'central' ? <a className="a" data-ui="중앙 규칙 링크" href={href({ page: 'about', part: 'agents', anchor: 'central-rules' })}>{t('고정 · 중앙 규칙 ›', 'Fixed · Central rules ›')}</a>
-                    : <select className="rs-select set-select" data-ui="시작 권한 고르기" disabled={locked} value={r === 'base' ? base.trust : row.trust ?? FOLLOW} aria-label={`${name} · ${t('시작 권한', 'Starting permission')}`}
+                    : <Select className="set-select" data-ui="시작 권한 고르기" disabled={locked} value={r === 'base' ? base.trust : row.trust ?? FOLLOW} aria-label={`${name} · ${t('시작 권한', 'Starting permission')}`}
                       onChange={(e) => (r === 'base' ? saveBase(e.target.value) : put(r, { trust: e.target.value || null }))}>
                       {r !== 'base' && <option value={FOLLOW}>{followBase()}</option>}
                       {TRUSTS.map((v) => <option key={v} value={v}>{TRUST_NAME[v]}</option>)}
-                    </select>}
+                    </Select>}
                   {r === 'record' && <span className="ag-cell-sub">{t('질문은 늘 읽기만', 'Questions are always read only')}</span>}
                 </td>
                 <td data-label={t('모델', 'Model')}>
-                  <select className="rs-select set-select" data-ui="모델 고르기" disabled={locked} value={model ?? FOLLOW} aria-label={`${name} · ${t('모델', 'Model')}`}
+                  <Select className="set-select" data-ui="모델 고르기" disabled={locked} value={model ?? FOLLOW} aria-label={`${name} · ${t('모델', 'Model')}`}
                     onChange={(e) => put(r, e.target.value ? { model: e.target.value, effort: null } : { model: null })}>
                     {r !== 'base' && <option value={FOLLOW}>{followBase()}</option>}
                     {model && !models.some((m) => m.value === model) && <option value={model}>{model}</option>}
                     {models.map((m) => <option key={m.value} value={m.value}>{m.name}</option>)}
-                  </select>
+                  </Select>
                 </td>
                 <td data-label={t('노력', 'Effort')}>
                   {/* 노력은 그 줄의 모델을 고른 뒤에만 (모델이 기본을 따르면 노력도 기본을 따름, 12/1 시안) */}
                   {r !== 'base' && !row.model
-                    ? <select className="rs-select set-select" data-ui="노력 고르기" disabled value={FOLLOW} aria-label={`${name} · ${t('노력', 'Effort')}`} title={t('모델을 먼저 고르세요', 'Pick a model first')}><option value={FOLLOW}>{followBase()}</option></select>
+                    ? <Select className="set-select" data-ui="노력 고르기" disabled value={FOLLOW} aria-label={`${name} · ${t('노력', 'Effort')}`} title={t('모델을 먼저 고르세요', 'Pick a model first')}><option value={FOLLOW}>{followBase()}</option></Select>
                     : !efforts.length ? <span className="muted">—</span>
-                    : <select className="rs-select set-select" data-ui="노력 고르기" disabled={locked} value={(r === 'base' ? base.effort ?? 'medium' : row.effort) ?? FOLLOW} aria-label={`${name} · ${t('노력', 'Effort')}`}
+                    : <Select className="set-select" data-ui="노력 고르기" disabled={locked} value={(r === 'base' ? base.effort ?? 'medium' : row.effort) ?? FOLLOW} aria-label={`${name} · ${t('노력', 'Effort')}`}
                       onChange={(e) => put(r, { effort: e.target.value || null })}>
                       {r !== 'base' && <option value={FOLLOW}>{followBase()}</option>}
                       {efforts.map((v: ChatEffort) => <option key={v} value={v}>{EFFORT_SHORT[v]()}</option>)}
-                    </select>}
+                    </Select>}
                 </td>
                 <td data-label={t('격리', 'Isolation')}><IsolationCell r={r} iso={iso} /></td>
                 <td data-label={kidsPicked.length ? t('직접 고른 대화', 'Picked in the conversation') : undefined}>

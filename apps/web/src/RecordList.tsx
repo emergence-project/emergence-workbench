@@ -27,6 +27,9 @@ import { Card, CardActions, CardAct, CardLabel, CardTurn, type CardKind } from '
 import { AgentTag, UserTag } from './NameTag'
 import { RecordReply, RecordThread, unsentReplies } from './RecordThread'
 import { MoreMenu, type MoreItem } from './MoreMenu'
+import { Empty } from './parts/Empty'
+import { Segmented } from './parts/Segmented'
+import { Tag } from './parts/Tag'
 
 /** 붙은 곳의 이름과 툴팁 (주면 줄 번호 대신). 없으면 줄 · 쪽 번호 */
 export type RecordPlaceOf = (c: CommentEntry) => { label: string; tip: string } | undefined
@@ -73,8 +76,8 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
   const askError = (suppliedItems ?? file.comments).map((c) => askErrors.get(askKey(rid, file.target, c.id))).find(Boolean)
   return <>
     {(error ?? askError) && <div className="banner danger" role="alert">{error ?? askError}</div>}
-    {!items.length && suppliedItems === undefined && <p className="empty records-empty">{kindItems.length && status ? (status === '완료' ? t('완료한 기록이 없습니다.', 'No done records.') : t('진행 중인 기록이 없습니다.', 'No records in progress.'))
-      : filter === '전체' ? t('아직 기록이 없습니다. 아래에서 적어 보세요.', 'No records yet. Write one below.') : t(`${filter} 기록이 없습니다.`, `No ${kindLabel(filter).toLowerCase()} records.`)}</p>}
+    {!items.length && suppliedItems === undefined && <Empty className="records-empty">{kindItems.length && status ? (status === '완료' ? t('완료한 기록이 없습니다.', 'No done records.') : t('진행 중인 기록이 없습니다.', 'No records in progress.'))
+      : filter === '전체' ? t('아직 기록이 없습니다. 아래에서 적어 보세요.', 'No records yet. Write one below.') : t(`${filter} 기록이 없습니다.`, `No ${kindLabel(filter).toLowerCase()} records.`)}</Empty>}
     {items.map((c) => <RecordRow key={c.id} active={active === c.id} c={c} hash={file.hash} busy={busy} onGo={() => onGo(c)} chat={chatOf(c.id)}
       asking={asking.has(askKey(rid, file.target, c.id))} onAsk={() => void askClaude(rid, file.target, c.id)}
       onState={(state) => act((w) => w.setState(file.target, c.id, state, file.hash))}
@@ -202,10 +205,10 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {/* 내 차례는 주황 점만, 이름은 툴팁 (11/29 「내 차례」 글자를 뺌, 12/1 주황 테두리도 뺌) */}
     {turn && <CardTurn />}
     {/* 고치는 중이면 표지 자리가 종류 고르기 (12/1) */}
-    {edit && kindEditable ? <div className="segmented small" role="group" aria-label={t('기록 종류', 'Record kind')} data-ui="기록 종류 바꾸기">
+    {edit && kindEditable ? <Segmented small role="group" aria-label={t('기록 종류', 'Record kind')} data-ui="기록 종류 바꾸기">
       {editKinds(kind).map((k) => <button key={k} type="button" className={editKind === k ? 'on' : ''} aria-pressed={editKind === k} disabled={busy} onClick={() => setEditKind(k)}>{RECORD_KIND_ICON[k]}{kindLabel(k)}</button>)}
-    </div> : <CardLabel icon={RECORD_KIND_ICON[kind] ?? Icon.memo}>{kindLabel(kind)}</CardLabel>}
-    {c.unsorted && <span className="tag">{t('분류 전', 'Unsorted')}</span>}
+    </Segmented> : <CardLabel icon={RECORD_KIND_ICON[kind] ?? Icon.memo}>{kindLabel(kind)}</CardLabel>}
+    {c.unsorted && <Tag>{t('분류 전', 'Unsorted')}</Tag>}
     {c.pinned && <span className="kcard-m kcard-fixed" data-ui="고정 표시">{t('고정됨', 'Pinned')}</span>}
     {/* 어디 (붙은 곳): 누르면 그 노트 · 화면을 열고 본문의 그 자리로 간다. 프로젝트에 붙은 기록은 갈 곳이 없어 기록 탭에서만 이름을 적는다 */}
     {showSource && file.target === 'project' && !hasPlace ? work && <span className="kcard-m">{t('이 프로젝트', 'This project')}</span>
@@ -226,7 +229,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
           : talk && !journal && <span className="record-by"><UserTag /></span>}
     {date && <span className="kcard-when" title={dateLabel ? undefined : when.title}>{date}</span>}
     {c.lost && <span>{t('자리를 잃음', 'Position lost')}</span>}
-    {journal && <span>{t('일지', 'Journal')}</span>}{c.split && <span className="tag">{t('나눔', 'Split')}</span>}
+    {journal && <span>{t('일지', 'Journal')}</span>}{c.split && <Tag>{t('나눔', 'Split')}</Tag>}
     {talk && !turn && (work || c.state) && <span>{work ? stateLabel(c.state ?? (c.answers.length ? '답함' : '대기')) : c.state === '대기' ? t('에이전트 대기', 'Waiting for agent') : stateLabel(c.state!)}</span>}
     {kind === '할 일' && !work && rid !== LIBRARY_RID && <button className="a" onClick={() => { chooseRecordFilter('할 일'); go({ page: 'records', rid }) }}>{t('할 일 목록', 'To-do list')} ›</button>}
     {!!todoTalk?.lifted && <span data-ui="위로 올린 질문">{t(`내 차례 ${todoTalk.lifted} · 위에서 답하기`, `${todoTalk.lifted} for you · answer above`)}</span>}

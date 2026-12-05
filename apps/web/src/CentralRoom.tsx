@@ -13,6 +13,7 @@ import { qk } from './queries'
 import { SideSection } from './SideSection'
 import { useDismiss } from './useDismiss'
 import { go } from './router'
+import { Segmented } from './parts/Segmented'
 
 const AGENTS: AgentKind[] = ['claude-code', 'codex', 'gemini']
 /** 사용자 말고 방에 둘 수 있는 수 (§7-3, 서버 ROOM_MAX) */
@@ -91,9 +92,9 @@ export function RoomStrip() {
 
 export function Seg<T extends string | number>({ value, options, name, onPick, ui, disabled }: { value: T; options: { v: T; label: ReactNode; off?: string }[]; name: string; onPick(v: T): void; ui: string; disabled?: string }) {
   return (
-    <div className="segmented small" role="radiogroup" aria-label={name} data-ui={ui} title={disabled}>
+    <Segmented small role="radiogroup" aria-label={name} data-ui={ui} title={disabled}>
       {options.map((o) => <button key={o.v} role="radio" aria-checked={value === o.v} className={value === o.v ? 'on' : ''} disabled={!!disabled || !!o.off} title={o.off} onClick={() => value !== o.v && onPick(o.v)}>{o.label}</button>)}
-    </div>
+    </Segmented>
   )
 }
 

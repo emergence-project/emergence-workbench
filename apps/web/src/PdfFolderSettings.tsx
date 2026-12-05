@@ -3,6 +3,7 @@ import { papersApi, type PaperFolder } from './api'
 import { Icon } from './icons'
 import { PAPERS_CHANGED } from './PapersPage'
 import { t, HERE } from './i18n'
+import { Tag } from './parts/Tag'
 
 const CLOUD_LABEL = { icloud: 'iCloud', drive: 'Google Drive', local: t(HERE.ko, HERE.En) } as const
 
@@ -28,8 +29,8 @@ export function PdfFolderSettings({ onSaved, onReady }: { onSaved(m: string): vo
           <div key={f.path} className="set-row pl-folder" data-ui="PDF 폴더 줄" data-ui-item={f.path}>
             <span className="mono" title={f.path}>{f.path.split('/').filter(Boolean).pop() || f.path}</span>
             <span className="muted">{CLOUD_LABEL[f.cloud]}</span>
-            {f.fallback && <span className="tag" title={t('폴더를 하나도 적지 않아 라이브러리 안의 pdfs 폴더를 씁니다', 'No folder is set, so the pdfs folder inside the library is used')}>{t('기본', 'Default')}</span>}
-            {i === 0 && <span className="tag">{t('저장 위치', 'Downloads here')}</span>}
+            {f.fallback && <Tag title={t('폴더를 하나도 적지 않아 라이브러리 안의 pdfs 폴더를 씁니다', 'No folder is set, so the pdfs folder inside the library is used')}>{t('기본', 'Default')}</Tag>}
+            {i === 0 && <Tag>{t('저장 위치', 'Downloads here')}</Tag>}
             {!f.exists && <span className="muted">{t(`(${HERE.ko}에 없음)`, `(not on ${HERE.en})`)}</span>}
             <span className="sp" />
             {!f.fallback && <button className="icon-btn" aria-label={t('제거', 'Remove')} data-tip={t('제거', 'Remove')} disabled={busy} onClick={() => void save(list.filter((x) => x.path !== f.path).map((x) => x.path), t('PDF 폴더를 뺐습니다 (폴더와 PDF는 그대로 있습니다)', 'Removed the PDF folder (the folder and its PDFs stay as they are)'))}>{Icon.x}</button>}

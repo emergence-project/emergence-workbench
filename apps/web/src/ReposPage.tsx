@@ -7,6 +7,7 @@ import { repoBehindAhead, SyncButton, useRepoState } from './ProjectInfoPage'
 import { qk } from './queries'
 import { go } from './router'
 import { Icon } from './icons'
+import { Empty } from './parts/Empty'
 
 /**
  * 모든 저장소 (10/29 10:00 제안 진행 · 10/30 16:59 "에이전트 아래 저장소도 두자", 시안 3절 안 B):
@@ -27,7 +28,7 @@ export function ReposPage() {
               <p className="muted">{t('프로젝트마다 GitHub와 같은지 봅니다. 동기화하기는 새 커밋을 받고 이 컴퓨터에만 있는 커밋을 올립니다. 양쪽에 다 새 커밋이 있으면 합치기가 뜹니다.', 'Whether each project matches GitHub. Sync pulls new commits and pushes commits that exist only on this computer. When both sides have new commits, Merge appears.')}</p>
             </div>
             {!projects ? <p className="muted">{t('읽는 중…', 'Loading…')}</p>
-              : !projects.length ? <p className="empty">{t('등록한 프로젝트가 없습니다', 'No registered projects')}</p>
+              : !projects.length ? <Empty>{t('등록한 프로젝트가 없습니다', 'No registered projects')}</Empty>
                 : <table className="repos-table">
                   <thead><tr>
                     <th>{t('프로젝트', 'Project')}</th><th>{t('브랜치', 'Branch')}</th><th>{t('GitHub와', 'With GitHub')}</th>
