@@ -283,3 +283,12 @@ button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
 .about-read-table td b { color: var(--text); }
 .about-sub { margin: var(--sp-5) 0 var(--sp-2); font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--text); }
 .about-sub.first { margin-top: 0; }
+
+/* 부품 견본 (소개 › 화면 기준, partsFigure.tsx): 자리만. 모양은 컴포넌트의 것 그대로 */
+.about-parts { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); table-layout: fixed; }
+.about-parts th { text-align: left; font-weight: var(--fw-normal); color: var(--text-3); }
+.about-parts :is(th, td) { border-bottom: 1px solid var(--line); padding: var(--sp-2); vertical-align: middle; }
+.about-parts :is(th, td):first-child { width: 20%; }
+.about-parts :is(th, td):last-child { width: 28%; }
+.parts-look { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.parts-look > .kcard { flex: 1; min-width: 0; }

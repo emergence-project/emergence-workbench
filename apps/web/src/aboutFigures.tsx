@@ -387,3 +387,6 @@ export function RepoMapFigure() {
     </figure>
   )
 }
+
+/** 부품 견본: 공용 컴포넌트의 실제 모양 */
+export { PartsFigure } from './partsFigure'
