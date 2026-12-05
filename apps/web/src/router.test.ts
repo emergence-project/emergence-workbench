@@ -13,6 +13,7 @@ const ROUTES: Route[] = [
   { page: 'settings', part: 'agents', sub: 'accounts' },
   { page: 'settings', part: 'agents', sub: 'conversation' },
   { page: 'settings', part: 'agents', sub: 'tools' },
+  { page: 'settings', part: 'agents', sub: 'rules' },
   { page: 'about', part: 'symbols', anchor: 'tags' },
   { page: 'network' },
   { page: 'network', person: 'Ada Example' },
@@ -62,6 +63,7 @@ describe('router', () => {
     expect(parseRoute('#/latex')).toEqual({ page: 'settings', part: 'latex' })
     // 설정 › 에이전트는 하위 쪽 넷 (12/1): 하위가 없는 옛 주소 · 모르는 하위는 계정으로
     expect(parseRoute('#/settings/agents')).toEqual({ page: 'settings', part: 'agents', sub: 'accounts' })
+    expect(parseRoute('#/settings/rules')).toEqual({ page: 'settings', part: 'agents', sub: 'rules' })
     expect(parseRoute('#/settings/agents/nope')).toEqual({ page: 'settings', part: 'agents', sub: 'accounts' })
     // 옛 하위 (12/1 첫 판): 연결 → 도구와 연결, 자동으로 하는 일 → 권한과 자동화 범위
     expect(parseRoute('#/settings/agents/connect')).toEqual({ page: 'settings', part: 'agents', sub: 'tools' })

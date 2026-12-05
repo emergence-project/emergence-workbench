@@ -103,7 +103,7 @@ export type AgentSettingsBody = z.input<typeof AgentSettingsBody>
 export type SettingsView = z.infer<typeof SettingsView>
 export type SettingsBody = z.input<typeof SettingsBody>
 
-// ---------- 설정 › 공통 규칙 (서버 routes/commonRules.ts, 2026-10-18 사용자 승인 시안) ----------
+// ---------- 설정 › 에이전트 › 공통 규칙 (서버 routes/commonRules.ts, 2026-10-18 사용자 승인 시안) ----------
 
 /** GET · PUT /settings/common-rules: 연구 공통 규칙 파일 하나 (개인 저장소 사본의 rules/research.md) */
 export const CommonRulesView = z.object({

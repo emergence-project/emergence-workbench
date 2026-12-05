@@ -81,12 +81,24 @@
 
 /* 받는 지침 (설정 › 에이전트 › 받는 지침 · 프로젝트 정보 › 규칙, 12/4 D1): 대화 종류마다 접은 줄, 펼치면 받는 글 전체 */
 .guide-desc { max-width: 560px; }
-.guide-where { margin: var(--sp-2) 0 var(--sp-3); padding-left: var(--sp-4); font-size: var(--fs-sm); }
-.guide-rows { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
 .guide-row { border-bottom: 1px solid var(--line); padding: var(--sp-2) 0; }
 .guide-row > summary { cursor: pointer; font-size: var(--fs-sm); }
 .guide-row-name { font-weight: var(--fw-strong); }
-.guide-sub { margin: var(--sp-4) 0 var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-strong); }
+/* 대화 종류마다 받는 것 (12/5): 표의 줄을 누르면 그 아래에 묶음 넷(지침 · 스킬 · 훅 · 도구), 항목마다 오른쪽에 고치는 곳 */
+.ag-guides th:first-child { width: 20%; }
+.ag-guides tbody > tr:not(.ag-extra) { cursor: pointer; }
+.ag-guides tbody > tr:not(.ag-extra):hover, .ag-guides tr.open { background: var(--bg-hover); }
+.ag-guides button.guide-row-name { display: inline-flex; align-items: center; padding: 0; border: 0; background: none; font: inherit; font-weight: var(--fw-strong); color: inherit; cursor: pointer; white-space: nowrap; }
+.ag-guides .tree-chev { width: var(--sp-4); height: auto; }
+.ag-guides tr.open .tree-chev span { transform: rotate(90deg); }
+.guide-detail { padding-left: var(--sp-4); }
+.guide-group { display: flex; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--line); }
+.guide-group-name { flex: none; width: 5.5em; white-space: nowrap; font-weight: var(--fw-strong); }
+.guide-group ul { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.guide-group li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--sp-3); }
+.guide-group li > span:first-child { flex: 1 1 200px; min-width: 0; }
+.guide-edit { flex: none; width: 150px; color: var(--text-3); }
+.guide-detail > button.a { margin-top: var(--sp-2); }
 .guide-protected { margin: var(--sp-2) 0; padding-left: var(--sp-4); font-size: var(--fs-sm); columns: 2; }
 .guide-pick { display: block; margin: var(--sp-2) 0; font-size: var(--fs-sm); }
 .guide-text { margin-top: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); max-height: 60vh; overflow-y: auto; font-size: var(--fs-sm); }

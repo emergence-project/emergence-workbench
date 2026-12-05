@@ -22,7 +22,7 @@ mcp: [rules]
 - 에이전트는 셋입니다: 앱 밖에서 앱을 개발하는 에이전트(Claude Code · Codex), 앱 안에서 앱을 개발하는 에이전트(앱 고치기 · 피드백 대화), 앱 안에서 앱을 쓰는 에이전트(중앙 · 프로젝트 대화).
 - **지침은 세 층입니다.**
   - 앱 원칙: 앱이 모든 에이전트에게 요구하는 것입니다. 소개 › 원칙에 있고, 모든 사용자에게 같습니다.
-  - 사용자 원칙: 쓰는 사람이 에이전트에게 바라는 일하는 방식입니다. 설정 › 공통 규칙에서 쓰고, 개인 저장소에 저장됩니다. 「모든 에이전트」 · 「연구」 · 「앱 개발」 세 부분이고, 앱을 개발하는 에이전트는 모든 에이전트 · 앱 개발을, 앱을 쓰는 에이전트는 모든 에이전트 · 연구를 받습니다.
+  - 사용자 원칙: 쓰는 사람이 에이전트에게 바라는 일하는 방식입니다. 설정 › 에이전트 › 공통 규칙에서 쓰고, 개인 저장소에 저장됩니다. 「모든 에이전트」 · 「연구」 · 「앱 개발」 세 부분이고, 앱을 개발하는 에이전트는 모든 에이전트 · 앱 개발을, 앱을 쓰는 에이전트는 모든 에이전트 · 연구를 받습니다.
   - 저장소 규칙: 그 프로젝트의 규칙입니다. 프로젝트마다 저장소 맨 위의 `AGENTS.md`에 둡니다.
   - 저장소 규칙은 사용자 원칙에 더하거나 더 엄하게만 정합니다. 그 일에 대해 대화에서 사용자가 직접 정한 것이 둘보다 앞섭니다.
 - **정본은 앱에 있습니다.** 앱 밖 에이전트는 앱 밖과 앱 안의 문서를 모두 읽지만, 앱 안 에이전트는 앱 밖의 문서를 읽지 못합니다. 그래서 세 층의 정본을 모두 앱에서 보고 고치고, 다른 곳의 사본(`CLAUDE.md` 등)은 정본에서 기계적으로 만듭니다.
@@ -37,8 +37,8 @@ mcp: [rules]
   - 앱 안 Claude 대화는 사용자 스킬과, 작업 폴더 저장소의 스킬(`.claude/skills/`)을 받습니다. 이름이 같으면 사용자 스킬을 씁니다. 저장소 스킬은 머리말의 `allowed-tools`를 빼고 넣습니다. 작업 폴더의 스킬은 에이전트나 다른 사람이 고칠 수 있어, 스킬이 앱의 허락 판정을 건너뛰지 못하게 하기 위해서입니다. 중앙과 토론방은 작업 폴더가 앱 저장소라도 저장소 스킬을 받지 않습니다.
   - 대화에서 쓰는 말은 설정 › 화면의 언어를 따릅니다. 언어가 「시스템」이면 마지막으로 연 화면의 말을 씁니다.
   - 내려받는 앱에도 소개 절 파일을 넣습니다. 그래서 앱 저장소가 없는 맥에서도 같은 글을 만듭니다.
-  - 보기와 고치기: 앱 원칙은 소개 › 원칙(앱 고치기 대화로 고침), 사용자 원칙은 설정 › 공통 규칙(연필로 고침), 저장소 규칙은 프로젝트 정보 › 규칙(읽기만)입니다. 설정 › 에이전트 › 받는 지침에서 다섯 종류가 받는 글 전체를 펼쳐 읽고, 프로젝트 정보 › 규칙에서 그 프로젝트의 대화가 받는 글을 읽습니다. 두 화면의 글은 프롬프트에 넣는 글과 같은 함수로 만듭니다.
-  - 보호 경로: 앱 고치기 대화가 [개발 원칙](#/about/principles)의 보호 경로를 고치기 도구로 고치려 하면, 맡기는 정도와 상관없이 「늘」 없는 크리티컬 카드로 한 번씩 묻습니다(`packages/core/src/chat-protected.ts`, `apps/server/src/protectedList.ts`). 사용자가 허락하면, 고치기가 끝난 뒤 앱이 그 대화에 허락받았다고 알립니다(Claude 대화만). 목록은 대화의 작업 폴더가 아니라 도는 앱의 폴더에서 읽습니다. 에이전트가 작업 사본의 목록을 고쳐 제 보호를 풀지 못하게 하기 위해서입니다. 목록을 읽지 못하면 모든 고치기를 묻습니다. 경로는 대소문자 · 호환 글자를 접고, 작업 폴더 안의 링크를 따라간 자리로도 봅니다. 목록의 정본 파일은 고위험 영역이라, 그 줄을 지운 PR은 사용자 승인으로만 합칩니다. 명령으로 고친 것은 CI `protected`가 PR의 `허락:` 줄로 잡습니다. 설정 › 에이전트 › 받는 지침에서 같은 목록을 봅니다.
+  - 보기와 고치기: 앱 원칙은 소개 › 원칙(앱 고치기 대화로 고침), 사용자 원칙은 설정 › 에이전트 › 공통 규칙(연필로 고침), 저장소 규칙은 프로젝트 정보 › 규칙(읽기만)입니다. 설정 › 에이전트 › 지침 · 스킬 · 훅에서 다섯 종류가 받는 지침 · 스킬 · 훅 · 도구를 표로 보고, 줄을 펼쳐 고치는 곳으로 가거나 받는 글 전체를 읽고, 프로젝트 정보 › 규칙에서 그 프로젝트의 대화가 받는 글을 읽습니다. 두 화면의 글은 프롬프트에 넣는 글과 같은 함수로 만듭니다.
+  - 보호 경로: 앱 고치기 대화가 [개발 원칙](#/about/principles)의 보호 경로를 고치기 도구로 고치려 하면, 맡기는 정도와 상관없이 「늘」 없는 크리티컬 카드로 한 번씩 묻습니다(`packages/core/src/chat-protected.ts`, `apps/server/src/protectedList.ts`). 사용자가 허락하면, 고치기가 끝난 뒤 앱이 그 대화에 허락받았다고 알립니다(Claude 대화만). 목록은 대화의 작업 폴더가 아니라 도는 앱의 폴더에서 읽습니다. 에이전트가 작업 사본의 목록을 고쳐 제 보호를 풀지 못하게 하기 위해서입니다. 목록을 읽지 못하면 모든 고치기를 묻습니다. 경로는 대소문자 · 호환 글자를 접고, 작업 폴더 안의 링크를 따라간 자리로도 봅니다. 목록의 정본 파일은 고위험 영역이라, 그 줄을 지운 PR은 사용자 승인으로만 합칩니다. 명령으로 고친 것은 CI `protected`가 PR의 `허락:` 줄로 잡습니다. 설정 › 에이전트 › 지침 · 스킬 · 훅에서 같은 목록을 봅니다.
 - **대화 종류마다 받는 도구 (12/5 코드 기준).** 역할은 글이 아니라 도구와 허락이 준다. 모두 앱 MCP의 읽기 도구 · `about` · `rules` · `app_version`을 받는다.
   - 앱 밖 개발: 피드백 처리 도구(`feedback_turns` · `feedback_read` · `feedback_answer`)를 더 받는다. 파일 고치기와 명령은 Claude Code · Codex의 권한 설정을 따르고, 앱의 판정은 걸리지 않는다. 스킬과 커넥터는 그 도구의 것이다.
   - 앱 고치기 · 피드백: PR 도구(`app_submit` · `app_checks` · `app_merge`)와 그림 묻기 · 대화 읽기 도구를 더 받고, 연구 기록을 쓰는 도구는 받지 않는다. 파일 고치기와 명령은 작업 사본 안에서만 열린다. OS 격리는 없다. `app_merge`는 피드백 대화에서 고위험이 아닌 PR이면 서버가 거절한다. 스킬은 사용자 스킬과 앱 저장소의 스킬이다.
@@ -47,7 +47,7 @@ mcp: [rules]
   - 토론방: 자리와 검토자는 글로만 답하고, 앱 MCP를 받지 않는다.
   - Codex · Gemini 대화는 앱 MCP만 받고 스킬 · 커넥터를 받지 않는다. 앱 MCP를 부를 때마다 같은 판정을 거친다.
 - **만들 길 (아직 없음).**
-  - 사용자가 설정 › 공통 규칙에서 원칙을 고치면 앱이 사용자 파일을 저절로 다시 씁니다.
+  - 사용자가 설정 › 에이전트 › 공통 규칙에서 원칙을 고치면 앱이 사용자 파일을 저절로 다시 씁니다.
   - 시작할 때 받는 상태와 찾을 때 읽는 안내도 에이전트마다 다릅니다. 앱 밖에서 개발하는 에이전트는 `STATUS.md`를, 앱 안에서 개발하는 에이전트는 앱이 맡긴 일 하나만, 앱을 쓰는 에이전트는 그 프로젝트의 상태를 받습니다. 앱을 개발하는 둘은 고치는 파일의 소개 절을, 앱을 쓰는 에이전트는 MCP `about` · `rules`를 찾아 읽습니다.
   - 프로젝트 정보 › 규칙에서 `AGENTS.md`를 연필로 고칩니다.
   - 설정에서 대화 종류마다, 프로젝트마다 받는 지침 · 스킬 · 훅 · 읽는 범위를 고칩니다. 훅과 읽는 범위는 권한 판정이라 고위험입니다.
@@ -95,11 +95,12 @@ mcp: [rules]
 - 2026-12-05 앱 밖 개발 에이전트에는 고치는 파일의 소개 절을 넣는 훅을 걸지 않는다. 까닭: 새 대화 시험에서 앱 밖 Claude Code는 `pnpm agent:about`을 건너뛰었지만, 최근 PR 100개 가운데 기능 절이 있는 코드를 고친 66개 중 64개가 소개나 문서를 함께 고쳤고 나머지 둘은 동작 변화가 없었다. 출처: 사용자 결정(12/5 「훅 없이 닫기」).
 - 2026-12-05 보호 경로 카드에서 누른 허락을 PR의 `허락:` 줄에 적을 사용자의 말로 친다. 까닭: 보호 경로 고치기는 git으로 되돌릴 수 있어, 카드를 한 번 누르는 가벼운 허락이면 된다. 출처: 사용자 결정(12/5).
 - 2026-12-05 대화 종류마다 그 일에 필요한 지침 · 스킬 · 도구만 준다. 판정이 늘 막는 도구는 목록에서도 뺀다. 판정의 거절은 그대로 둔다.
+- 2026-12-05 받는 지침 · 스킬 · 훅 · 도구를 표 하나에 모으고, 공통 규칙을 설정 › 에이전트 아래로 옮긴다. 까닭: 지침을 보는 곳과 고치는 곳이 나란히 있어야 모아 볼 수 있다. 고르지 않은 안: 이름만 바꾸고 자리는 그대로(안 A). 출처: 사용자 결정(12/5 「추천대로 B」).
 <!-- en -->
 - There are three agents: the agent that develops the app from outside it (Claude Code, Codex), the agent that develops the app inside it (App fixes and feedback conversations), and the agent that uses the app inside it (Central and project conversations).
 - **Guidance has three layers.**
   - App principles: what the app asks of every agent. They are in About › Principles and are the same for everyone.
-  - Your principles: how you want agents to work. You write them in Settings › Common rules, and they are saved in your personal repository. They have three parts, "All agents", "Research" and "App development": agents that develop the app receive all agents and app development, and the agent that uses the app receives all agents and research.
+  - Your principles: how you want agents to work. You write them in Settings › Agents › Common rules, and they are saved in your personal repository. They have three parts, "All agents", "Research" and "App development": agents that develop the app receive all agents and app development, and the agent that uses the app receives all agents and research.
   - Repository rules: that project's rules, in the `AGENTS.md` at the top of each project's repository.
   - Repository rules only add to your principles or make them stricter. What you decide directly in a conversation about that work comes before both.
 - **The source of truth is in the app.** Agents outside the app read documents both outside and inside the app, but agents inside the app cannot read documents outside it. So all three layers are viewed and edited in the app, and copies elsewhere (`CLAUDE.md` and so on) are generated from them mechanically.
@@ -114,8 +115,8 @@ mcp: [rules]
   - Claude conversations in the app receive your user skills and the skills of the work folder's repository (`.claude/skills/`). When names clash, your user skill is used. Repository skills are passed in without the `allowed-tools` field of their front matter: skills in a work folder can be changed by the agent or by others, and a skill must not let a tool skip the app's permission checks. Central and the debate room get no repository skills, even though their work folder is the app repository.
   - Conversations write in the language set in Settings › Display. When it is "System", they use the language of the screen you opened last.
   - The downloaded app also includes the About section files, so it builds the same text on a Mac without the app repository.
-  - Viewing and editing: app principles in About › Principles (edited through an App fixes conversation), your principles in Settings › Common rules (edited with the pencil), repository rules in Project info › Rules (read only). Settings › Agents › Guidance agents receive shows the full text each of the five kinds receives, and Project info › Rules shows the text that project's conversations receive. Both screens build the text with the same function as the prompt.
-  - Protected paths: when an App fixes conversation tries to change a protected path in the [development principles](#/about/principles) with an edit tool, it asks once with a critical card that has no "always", whatever the trust level (`packages/core/src/chat-protected.ts`, `apps/server/src/protectedList.ts`). When you allow it, the app tells that conversation after the edit that it was allowed (Claude conversations only). The list is read from the running app's folder, not from the conversation's work folder, so the agent cannot lift its own protection by editing its copy of the list. If the list cannot be read, every edit asks. Paths are compared with case and compatibility characters folded, and also at the place a link inside the work folder points to. The list's source file is a high-risk area, so a pull request that removes a line merges only with your approval. Changes made by commands are caught by CI `protected` through the pull request's `허락:` line. Settings › Agents › Guidance agents receive shows the same list.
+  - Viewing and editing: app principles in About › Principles (edited through an App fixes conversation), your principles in Settings › Agents › Common rules (edited with the pencil), repository rules in Project info › Rules (read only). Settings › Agents › Guidance, skills, hooks shows what each of the five kinds receives (guidance, skills, hooks, tools) in one table; open a row to go where each is edited or to read the full text. Project info › Rules shows the text that project's conversations receive. Both screens build the text with the same function as the prompt.
+  - Protected paths: when an App fixes conversation tries to change a protected path in the [development principles](#/about/principles) with an edit tool, it asks once with a critical card that has no "always", whatever the trust level (`packages/core/src/chat-protected.ts`, `apps/server/src/protectedList.ts`). When you allow it, the app tells that conversation after the edit that it was allowed (Claude conversations only). The list is read from the running app's folder, not from the conversation's work folder, so the agent cannot lift its own protection by editing its copy of the list. If the list cannot be read, every edit asks. Paths are compared with case and compatibility characters folded, and also at the place a link inside the work folder points to. The list's source file is a high-risk area, so a pull request that removes a line merges only with your approval. Changes made by commands are caught by CI `protected` through the pull request's `허락:` line. Settings › Agents › Guidance, skills, hooks shows the same list.
 - **Tools each conversation kind receives (code as of 12/5).** The role comes from tools and permissions, not text. Every kind gets the app MCP read tools, `about`, `rules` and `app_version`.
   - Developing outside: also gets the feedback tools (`feedback_turns`, `feedback_read`, `feedback_answer`). File edits and commands follow Claude Code's or Codex's own permission settings; the app's checks do not apply. Skills and connectors are that tool's own.
   - App fixes and feedback: also get the pull request tools (`app_submit`, `app_checks`, `app_merge`) and tools to ask about mockups and read conversations. They do not get the tools that write research records. File edits and commands are open only inside the work copy. There is no OS sandbox. In a feedback conversation the server refuses `app_merge` for a pull request that is not high risk. Skills are your user skills and the app repository's skills.
@@ -124,7 +125,7 @@ mcp: [rules]
   - Debate room: seats and reviewers answer in text only and do not get the app MCP.
   - Codex and Gemini conversations get only the app MCP, with no skills or connectors. Every app MCP call goes through the same checks.
 - **Paths to build (not there yet).**
-  - When you edit your principles in Settings › Common rules, the app rewrites the user files by itself.
+  - When you edit your principles in Settings › Agents › Common rules, the app rewrites the user files by itself.
   - The status received at the start and the guides looked up later also differ by agent. The agent developing from outside receives `STATUS.md`, the agent developing inside the app receives only the one job the app gave it, and the agent using the app receives that project's status. The two that develop the app look up the About sections of the files they change; the agent using the app looks things up with the MCP `about` and `rules` tools.
   - `AGENTS.md` can be edited with the pencil in Project info › Rules.
   - Settings let you edit, per conversation kind and per project, the guidance, skills, hooks and reading scope an agent receives. Hooks and reading scope decide permissions, so they are high risk.
@@ -172,3 +173,4 @@ mcp: [rules]
 - 2026-12-05 Development agents outside the app get no hook that inserts the About section of the file they change. Why: in fresh-conversation tests Claude Code outside the app skipped `pnpm agent:about`, but of the last 100 PRs, 64 of the 66 that changed code with a feature section also changed About or docs, and the other two changed no behavior. Source: your decision (12/5, 「훅 없이 닫기」).
 - 2026-12-05 Permission given on the protected-path card counts as your words for the `허락:` line of a PR. Why: a change to a protected path can be undone with git, so a light permission, one click on the card, is enough. Source: your decision (12/5).
 - 2026-12-05 Each conversation kind gets only the guidance, skills and tools its work needs. Tools the permission check always blocks are left out of the list too. The check itself still refuses them.
+- 2026-12-05 The guidance, skills, hooks and tools agents receive are gathered in one table, and Common rules moves under Settings › Agents. Reason: to see guidance in one place, the view and the place to edit it must sit side by side. Not chosen: renaming only (option A). Source: user decision (12/5 "B, as recommended").

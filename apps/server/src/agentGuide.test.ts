@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { agentGuide, GUIDE_KINDS } from './agentGuide.js'
+import { agentGuide, GUIDE_KINDS, guideSkills } from './agentGuide.js'
 import { appBriefFor, briefFor, GUIDE_AT_END } from './agentPrompts.js'
 import { appFile } from './agentPaths.js'
 
@@ -88,5 +88,17 @@ describe('안내 끝에 받는 지침을 붙인다', () => {
     expect(b.endsWith(guide.trim())).toBe(true)
     expect(b).toContain('Write to the user in Korean')
     expect(briefFor(o)).toContain('Start with the workbench MCP tools: rules (project p1)')
+  })
+})
+
+describe('대화 종류마다 받는 스킬 (guideSkills)', () => {
+  const skill = (root: string, name: string) => { const d = path.join(root, '.claude', 'skills', name); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'SKILL.md'), `---\nname: ${name}\n---\n`) }
+  afterEach(() => { delete process.env.RW_CLAUDE_HOME })
+  it('중앙은 사용자 스킬만, 프로젝트는 그 저장소의 것도. 이름이 같으면 사용자 스킬만 든다. 앱 저장소의 스킬에는 정본 절이 붙는다', () => {
+    process.env.RW_CLAUDE_HOME = tmp
+    skill(tmp, 'mine'); skill(repo, 'mine'); skill(repo, 'fit')
+    expect(guideSkills('central', repo)).toEqual({ user: ['mine'], repo: [] })
+    expect(guideSkills('project', repo)).toEqual({ user: ['mine'], repo: [{ name: 'fit' }] })
+    expect(guideSkills('app').repo).toContainEqual({ name: 'rw-pr', section: 'building/pull-requests' })
   })
 })
