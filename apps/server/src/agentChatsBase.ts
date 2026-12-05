@@ -25,6 +25,7 @@ import { interruptedCommands } from './agentInterrupted.js'
 import { relayPrompt } from './agentRelay.js'
 import type { GuideKind } from './agentGuide.js'
 import { openCards, keptPlan, type AskItem } from './agentChatCards.js'
+import type { Wake } from './agentCentralWake.js'
 export { openCards, keptPlan }
 export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs'> & import('./highRisk.js').RiskMarks & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
@@ -68,6 +69,8 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   held?: (CentralOpenBody & { at?: string })[]
   /** 중앙 대화: 새로 시작으로 물러난 옛 중앙이면 이어 받은 새 중앙의 id (11/30). 보관함에서 다시 꺼내도 「그 중앙」이 되지 않는다 */
   retired?: string
+  /** 중앙 대화: 아직 보내지 않은 깨우기 (하위 대화 id → 까닭들, agentCentral.ts). 앱이 다시 켜져도 중재 요청 · 차례 끝 알림이 사라지지 않게 파일에 둔다 (12/5) */
+  wakes?: Record<string, Wake[]>
   ci?: 'pending' | 'failed' | 'passed' // 중앙의 앱 하위 대화: PR 검사 (올리면 pending, tickCentral이 1분마다 고친다)
   /** 앱 고치기 · 피드백 대화: 끝나서 저절로 보관했는지 (한 번만. 사용자가 꺼내면 다시 넣지 않는다) */
   closed?: boolean

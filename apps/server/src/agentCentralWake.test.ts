@@ -84,6 +84,33 @@ describe('중앙을 저절로 깨우기', () => {
     chats.stopAll()
   })
 
+  it('아직 보내지 않은 깨우기(차례 끝 · 중재 요청)는 파일에 남아, 앱이 다시 켜진 뒤 중앙을 깨운다 (12/5)', async () => {
+    const { chats, c } = await make(60_000) // 깨우기를 모으는 동안 앱이 꺼지게
+    const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '2절', task: '다듬어' })
+    const dir = dirs.at(-1)!, file = path.join(dir, `${c.id}.json`)
+    const saved = () => JSON.parse(fs.readFileSync(file, 'utf8')).wakes as Record<string, { kind: string }[]> | undefined
+    await vi.waitFor(() => expect(saved()?.[kid.id]?.map((e) => e.kind)).toEqual(['end']))
+    chats.help(kid.id, '다른 프로젝트의 3절을 고쳐 주세요')
+    expect(saved()?.[kid.id]?.map((e) => e.kind)).toEqual(['end', 'help'])
+    chats.stopAll()
+    expect(centralPrompts()).toHaveLength(1)
+
+    const again = new CentralChats({ dir, runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(os.tmpdir(), 'rw-wake-wt')) })
+    again.wakeMs = 5
+    again.memory = async () => mem
+    again.resumeRestarted()
+    await vi.waitFor(() => expect(centralPrompts()).toHaveLength(2))
+    const p = centralPrompts()[1]!
+    expect(p).toContain('[Automatic wake-up from the app, not written by the user.')
+    expect(p).toContain(`- ${kid.id} · chiral · "2절"`)
+    expect(p).toContain('asks you to mediate')
+    expect(p).toContain('다른 프로젝트의 3절을 고쳐 주세요')
+    expect(p).toContain('ended its turn')
+    await vi.waitFor(() => expect(again.get(c.id).state).toBe('idle'))
+    expect(saved()).toBeUndefined() // 보낸 깨우기는 파일에서 지운다
+    again.stopAll()
+  })
+
   it('하위 대화가 길어 앞 줄을 잘라 낸 뒤에도(400줄) 차례가 끝날 때마다 중앙을 깨운다', async () => {
     const { chats, c } = await make(5)
     const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '긴 일', task: '시작' })

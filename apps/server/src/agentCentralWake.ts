@@ -20,6 +20,25 @@ export type Wake = { kind: 'end' | 'ask' | 'ci' | 'merged' | 'help' | 'crash' | 
 export const loudWakes = (w: Pick<WakeState, 'events'>): boolean => [...w.events.values()].some((evs) => evs.some((e) => !e.quiet))
 /** digested: 중앙 대화 id별로 마지막으로 넘긴 하위 대화마다의 kidSig */ export type WakeState = { prev: Map<string, Stored['state']>; events: Map<string, Wake[]>; seen: Set<string>; timer?: ReturnType<typeof setTimeout>; auto: boolean; sends: Map<string, number>; digested: Map<string, Map<string, string>> }
 
+/** 파일에 적을 깨우기 (12/5, 중앙 대화의 wakes): 없으면 undefined */
+export const wakesOf = (events: WakeState['events']): Stored['wakes'] =>
+  events.size ? Object.fromEntries([...events].map(([id, evs]) => [id, evs.map((e) => ({ ...e }))])) : undefined
+
+/** 지금 깨우기를 적어 두고 되돌리는 함수를 준다 (보내다 실패하면) */
+export function keepWakes(w: Pick<WakeState, 'events'>): () => void {
+  const before = new Map([...w.events].map(([id, evs]) => [id, [...evs]]))
+  return () => { w.events = before }
+}
+
+/** 앱이 다시 켜진 뒤 파일의 깨우기를 되살린다. 없거나 보관한 대화는 버리고, 그사이 새로 적힌 같은 까닭은 새것을 둔다 (중재 요청은 쌓는다) */
+export function restoreWakes(w: Pick<WakeState, 'events'>, saved: NonNullable<Stored['wakes']>, alive: (id: string) => boolean): void {
+  for (const [id, evs] of Object.entries(saved)) {
+    if (!alive(id) || !Array.isArray(evs)) continue
+    const now = w.events.get(id) ?? []
+    w.events.set(id, [...evs.filter((e) => e.kind === 'help' || !now.some((x) => x.kind === e.kind)), ...now])
+  }
+}
+
 /** 모아 둔 깨우기의 화면 글(한국어 한 줄)과 중앙에게 줄 글. 다시 일하는 하위 대화는 끝날 때 다시 알리려고 남긴다 */
 export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, central: Stored | undefined): { ko: string; en: string } | undefined {
   const centralId = central?.id

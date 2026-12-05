@@ -10,7 +10,7 @@
  * - 저절로 깨우기 (11/18): 하위 대화가 차례를 끝내거나 · 계획 승인 · 허락을 기다리거나 · CI가 실패하거나 · PR이 합쳐지면 앱이 중앙을 깨운다.
  *   10초 모아 한 차례로, 중앙이 일하는 중이면 그 차례가 끝난 뒤에, 그 사이 사용자가 말하면 그 말 앞에 붙인다.
  *   중앙은 일상 일(CI 고치기 · 닫기 · 크리티컬하지 않은 허락)은 스스로 하고, CRITICAL만 사용자에게 「지금 확인할 것」으로 남긴다.
- *   앱이 다시 켜지면 아직 보내지 않은 깨우기는 사라진다 (CI · 합쳐짐은 1분마다 tickCentral이 다시 찾는다).
+ *   아직 보내지 않은 깨우기는 중앙 대화 파일(wakes)에 두어, 앱이 다시 켜지면 되살려 보낸다 (12/5: 전에는 사라져 중재 요청을 잃었다).
  */
 import { agentTurnReasons, agentTurns, userTurn } from '@rw/core'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
@@ -33,7 +33,7 @@ import { digestOf, kidSig, oneLine } from './agentCentralDigest.js'
 import { lastCrash } from './agentCrash.js'
 import { moveHeld } from './agentHeld.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
-import { loudWakes, wakeTextOf, type Wake, type WakeState } from './agentCentralWake.js'
+import { keepWakes, loudWakes, restoreWakes, wakeTextOf, wakesOf, type Wake, type WakeState } from './agentCentralWake.js'
 import { compactions, freshDraft } from './centralFresh.js'
 import { helpStatus } from './centralHelp.js'
 import { kidTurnEnded } from './agentKidReport.js' // 차례 끝: 보고가 없으면 깨우기 전에 한 번 다시 부탁 (11/30)
@@ -187,6 +187,8 @@ export class CentralChats extends CentralBaseChats {
     try {
       this.adopt(old, c, moved)
       this.archive(old.id, true)
+      if (old.wakes) { old.wakes = undefined; this.write(old) } // 남은 깨우기는 새 중앙의 파일로 (12/5)
+      this.saveWakes()
     } catch (e) {
       for (const k of moved) { k.parent = old.id; try { this.write(k); this.deps.notify(rowOf(k)) } catch { /* 다음 저장에서 */ } }
       old.held = held; old.retired = undefined; c.held = undefined; c.retired = old.id
@@ -209,7 +211,7 @@ export class CentralChats extends CentralBaseChats {
       if (!c.sessionId) throw new WorkbenchError(409, NOTHING_YET())
       return super.send(id, m)
     }
-    if (c.rid === CENTRAL_RID && prompt === undefined) {
+    if (c.rid === CENTRAL_RID && prompt === undefined) return this.sendingWakes(() => {
       const w = this.w()
       const woke = this.wakeText()
       if (!w.events.size && w.timer) { clearTimeout(w.timer); w.timer = undefined }
@@ -221,7 +223,7 @@ export class CentralChats extends CentralBaseChats {
       this.memoSent.set(id, memo)
       const room = this.roomNote(c)
       return super.send(id, m, `${head ? `${head}\n\n` : ''}${this.digest(c)}\n\n${woke ? `${woke.en}\n\n` : ''}${room ? `${room}\n\n` : ''}${woke || room ? '[The user writes:]\n' : ''}${promptOf(m.text, m.attach, { files: true })}`)
-    }
+    })
     return super.send(id, m, prompt)
   }
 
@@ -264,7 +266,19 @@ export class CentralChats extends CentralBaseChats {
     if (w.seen.has(sig)) return
     w.seen.add(sig)
     w.events.set(id, [...(w.events.get(id) ?? []).filter((x) => x.kind === 'help' || x.kind !== e.kind), e])
+    this.saveWakes()
     if (!e.quiet) this.wakeLater()
+  }
+
+  /** 아직 보내지 않은 깨우기를 중앙 대화 파일에 적는다 (12/5, agentCentralWake.ts). 중앙이 없으면 중앙을 열 때(openOnHelp) 적는다 */
+  private saveWakes(): void { const c = this.central(), next = c && wakesOf(this.w().events); if (c && JSON.stringify(next) !== JSON.stringify(c.wakes)) { c.wakes = next; this.write(c) } }
+  /** 깨우기를 쓴 글을 보내다 실패하면 꺼낸 깨우기를 되돌린다: 다음 깨우기 · 사용자의 말에 다시 실린다 */
+  private sendingWakes<T>(go: () => T): T { const undo = keepWakes(this.w()); try { return go() } catch (e) { undo(); throw e } finally { this.saveWakes() } }
+  /** 앱이 다시 켜질 때 (routes/agentChats.ts): 파일에 남은 깨우기를 되살리고, 혼자 깨울 것이 있으면 중앙을 깨운다 (일하는 중이면 그 차례가 끝난 뒤에) */
+  override resumeRestarted(): number {
+    const c = this.central(), w = this.w()
+    if (c?.wakes) { restoreWakes(w, c.wakes, (id) => { const k = this.chats.get(id); return !!k && !k.archived }); this.saveWakes(); if (loudWakes(w)) this.wakeLater() }
+    return super.resumeRestarted()
   }
 
   /**
@@ -291,6 +305,7 @@ export class CentralChats extends CentralBaseChats {
     const first = c.items.find((it) => it.kind === 'user')
     if (first?.kind === 'user') first.auto = true
     this.w().auto = true
+    this.saveWakes()
     this.touch(c)
     return c
   }
@@ -318,10 +333,13 @@ export class CentralChats extends CentralBaseChats {
   flushWakes(): boolean {
     const c = this.central()
     if (!c || this.closing || LIVE.has(c.state) || !loudWakes(this.w())) return false // closing: stopAll 뒤 늦게 멈춘 대화
-    const woke = this.wakeText()
-    if (!woke) return false
     const brief = c.sessionId ? '' : `${centralBrief(sandboxReady().ready, this.groupRoom())}\n\n`
-    super.send(c.id, { text: woke.ko }, `${brief}${this.digest(c)}\n\n${woke.en}`)
+    const woke = this.sendingWakes(() => {
+      const woke = this.wakeText()
+      if (woke) super.send(c.id, { text: woke.ko }, `${brief}${this.digest(c)}\n\n${woke.en}`)
+      return woke
+    })
+    if (!woke) return false
     for (let i = c.items.length - 1; i >= 0; i--) {
       const it = c.items[i]!
       if (it.kind === 'user' && it.text === woke.ko) { it.auto = true; break }
@@ -532,6 +550,7 @@ export class CentralChats extends CentralBaseChats {
     this.touch(k)
     this.archive(id, true)
     this.w().events.delete(id)
+    this.saveWakes()
     return kidOf(this.must(id))
   }
 
