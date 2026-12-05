@@ -28,8 +28,8 @@ code:
 - **앱은 논문마다 기록 파일 하나를 둡니다.** 파일은 지식 라이브러리의 `workbench/comments/paper-<키>.md`입니다. 앱은 설정 › 동기화에 적은 시간 뒤에 파일을 GitHub에 올립니다. 에이전트는 `list_records`에 프로젝트 이름 `_library`를 주고 이 기록을 읽습니다.
 - 앱은 옛 형식의 논문 정리를 이 파일로 한 번 옮깁니다. 앱은 옛 파일을 `comments/.migrated/<키>/`에 보관합니다. 앱이 읽지 못한 옛 파일은 제자리에 남고, 앱은 그 논문의 기록에 메모로 알립니다.
 - **정보 칸은 기본정보, 서지, 연결을 보입니다.** 앱은 값이 없는 줄을 숨깁니다.
-  - 기본정보는 이름, 종류, 파일, 고친 때입니다. 파일은 `references.bib`의 키입니다.
-  - 고친 때는 그 논문의 `references.bib` 항목이나 `papers.yaml` 항목을 마지막으로 고친 커밋의 날짜와 작성자입니다. 커밋하지 않은 고침이 있으면 앱이 「올리기 전 고침 있음」을 보입니다.
+  - 기본정보는 이름, 종류, 파일, 「고친 때」입니다. 파일은 `references.bib`의 키입니다.
+  - 「고친 때」는 그 논문의 `references.bib` 항목이나 `papers.yaml` 항목을 마지막으로 수정한 커밋의 날짜와 작성자입니다. 커밋하지 않은 변경사항이 있으면 앱이 「올리기 전 고침 있음」을 보입니다.
   - 서지는 저자, 연도, 출처, arXiv, DOI, PDF입니다.
   - 연결은 분류, 프로젝트, 기록입니다. 사용자는 머리줄의 연필을 켜고 분류와 프로젝트를 고칩니다. 앱은 사용자가 고르는 즉시 저장합니다.
 - **앱은 PDF를 PDF 폴더에 보관합니다.** 사용자는 설정 › 라이브러리 관리에서 iCloud, Google Drive, 이 컴퓨터의 폴더를 고릅니다. 사용자가 폴더를 고르지 않으면 앱은 라이브러리의 `pdfs` 폴더를 씁니다.
@@ -53,7 +53,7 @@ code:
 - The app converts paper notes in the old format to this file once. It keeps the old files in `comments/.migrated/<key>/`. An old file that the app cannot read stays in its place, and a memo in the records of that paper tells you about it.
 - **The Info column shows Basic info, Citation and Connections.** The app hides lines that have no value.
   - Basic info is the name, kind, file and last change. The file is the key in `references.bib`.
-  - The last change is the date and author of the last commit that changed the entry of the paper in `references.bib` or `papers.yaml`. If there are changes that are not committed, the app shows "Changes not yet committed".
+  - The last change is the date and author of the last commit that edited the entry of the paper in `references.bib` or `papers.yaml`. If there are changes that are not committed, the app shows "Changes not yet committed".
   - Citation is the authors, year, venue, arXiv, DOI and PDF.
   - Connections are the subject, projects and records. Turn on the pencil in the header row to change the subject and the projects. The app saves each choice immediately.
 - **The app keeps the PDFs in PDF folders.** Select folders in iCloud, in Google Drive or on this computer in Settings › Library. If you select no folder, the app uses the `pdfs` folder in the library.
