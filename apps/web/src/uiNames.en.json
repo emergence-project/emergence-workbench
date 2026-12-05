@@ -1564,5 +1564,13 @@
   "보호 경로 고치기": "Edit protected paths",
   "보호 경로 더하기": "Add a protected path",
   "보호 경로 승인": "Approve protected path change",
-  "이 프로젝트의 대화가 받는 지침": "Guidance this project receives"
+  "이 프로젝트의 대화가 받는 지침": "Guidance this project receives",
+  "부품 모양": "Component look",
+  "부품 견본": "Component preview",
+  "모서리": "Corners",
+  "버튼 높이": "Button height",
+  "켜짐 표시": "On state",
+  "글자 버튼 굵기": "Text button weight",
+  "글자 버튼 밑줄": "Text button underline",
+  "상태별 모양": "Looks by state"
 }

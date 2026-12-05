@@ -11,6 +11,9 @@
 .tag.line.dim { border-color: var(--line); color: var(--text-3); }
 .tag.strong { background: var(--tag-strong-bg); color: var(--tag-strong-c); font-weight: var(--fw-strong); }
 .tag.strong.mid { background: transparent; border-color: var(--tag-strong-bg); color: var(--text); }
+/* 흰 바탕: 그림 · 미리보기 위에 놓는 칩 (작업물 카드) */
+.tag.plain { background: var(--bg); }
+.tag.danger { background: var(--danger-bg); color: var(--danger); }
 /* 알약: 라벨 */
 .tag.label { border-radius: var(--tag-r-label); padding: 0 var(--tag-px); }
 /* 누르는 알약 (그 묶음 · 곳으로): 가리키면 바탕 */

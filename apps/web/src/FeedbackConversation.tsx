@@ -4,7 +4,7 @@ import { api, type FeedbackItem } from './api'
 import { Icon } from './icons'
 import { LinkText, MemoText } from './memo'
 import { ListArea } from './ListArea'
-import { CardThread } from './Card'
+import { CardThread } from './parts/Card'
 import { FeedbackMockups } from './FeedbackViewer'
 import { feedbackConversation, latestReply, lockedBefore, type ThreadStep } from './feedbackThread'
 import type { ChatLine } from './FeedbackChat'
@@ -12,6 +12,7 @@ import { plural, t } from './i18n'
 import { editChanges, type EditChange } from './feedbackSpec'
 import { feedbackLabel as label, REPLY } from './feedbackTags'
 import { Tag } from './parts/Tag'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 export const verdictName = (v: string) => REPLY[v] ?? label(v)
 /** 내 답의 태그: 저장 값 「반려」는 화면에서 「수정」(결과가 틀렸다, 12/2 시안 3절) */
@@ -117,7 +118,7 @@ function Changes({ list }: { list: Change[] }) {
     <CardThread data-ui="바뀐 것">
       {open
         ? <>
-          <div className="kcard-thread-head">{title} <button type="button" className="a" onClick={() => setOpen(false)}>{t('접기', 'Collapse')}</button></div>
+          <div className="kcard-thread-head">{title} <TextButton type="button" onClick={() => setOpen(false)}>{t('접기', 'Collapse')}</TextButton></div>
           {list.map((c, i) => <div key={i} className="kcard-thread-say"><b>{c.name}</b> — {c.text}</div>)}
         </>
         : <button type="button" className="kcard-thread-line" aria-expanded={false} onClick={() => setOpen(true)}>{title} ›</button>}
@@ -141,7 +142,7 @@ export function FeedbackTalk({ e, chatLines: lines = [], chatWaiting }: { e: Fee
   const hidden = all ? 0 : Math.max(0, bubbles.length - 1)
   return (
     <ol className="fbt-list" data-ui="주고받은 기록">
-      {hidden > 0 && <li className="fbt-older"><button type="button" className="a" data-ui="이전 주고받음" onClick={() => setAll(true)}>{t(`이전 ${hidden}개`, `${plural(hidden, 'earlier message')}`)} ›</button></li>}
+      {hidden > 0 && <li className="fbt-older"><TextButton type="button" data-ui="이전 주고받음" onClick={() => setAll(true)}>{t(`이전 ${hidden}개`, `${plural(hidden, 'earlier message')}`)} ›</TextButton></li>}
       {bubbles.slice(hidden).map((b, k) => <Say key={hidden + k} e={e} b={b} locked={!!b.step && b.step.i < locked} undo={!!b.step && b.step.i === lastMine && b.step.i === steps.length - 1} />)}
       {waiting && <li className="fbt-wait muted">{t('에이전트가 다시 처리하기를 기다립니다', 'Waiting for the agent to rework it')}</li>}
     </ol>
@@ -167,8 +168,8 @@ function Say({ e, b, locked, undo }: { e: FeedbackItem; b: Bubble; locked: boole
   return (
     <li className={`fbt-item${b.me ? ' me' : ''}`} data-ui={b.ui || undefined}>
       {b.name && <div className="fbt-who">{b.name}{at && ` · ${whenOf(at)}`}{edited && ` · ${t('고침', 'edited')} ${edited.slice(11, 16)}`}
-        {undo && s && UNDOABLE.includes(s.kind) && <button className="a" title={t('마지막 답(승인 · 수정 · 진행 · 중단 · 논의)을 되돌립니다', 'Undo the last answer (approve, revise, proceed, stop or discuss)')} onClick={() => void api.reviewFeedback(e.key, null).catch((err: Error) => setError(err.message))}>{t('되돌리기', 'Undo')}</button>}
-        {canEdit && <button className="icon-btn sm fbp-say-edit" data-tip={t('수정', 'Edit')} aria-label={t(`수정: ${whenOf(at!)} 글`, `Edit: message at ${whenOf(at!)}`)} onClick={() => { setDraft(s.note ?? ''); setEditing(true) }}>{Icon.pencil}</button>}
+        {undo && s && UNDOABLE.includes(s.kind) && <TextButton title={t('마지막 답(승인 · 수정 · 진행 · 중단 · 논의)을 되돌립니다', 'Undo the last answer (approve, revise, proceed, stop or discuss)')} onClick={() => void api.reviewFeedback(e.key, null).catch((err: Error) => setError(err.message))}>{t('되돌리기', 'Undo')}</TextButton>}
+        {canEdit && <IconButton sm muted className="fbp-say-edit" data-tip={t('수정', 'Edit')} aria-label={t(`수정: ${whenOf(at!)} 글`, `Edit: message at ${whenOf(at!)}`)} onClick={() => { setDraft(s.note ?? ''); setEditing(true) }}>{Icon.pencil}</IconButton>}
       </div>}
       {editing
         ? (
@@ -176,8 +177,8 @@ function Say({ e, b, locked, undo }: { e: FeedbackItem; b: Bubble; locked: boole
             <ListArea className="fbp-input" grow autoFocus value={draft} onText={setDraft} onSend={save}
               onKeyDown={(ev) => { if (ev.key === 'Escape') setEditing(false) }} />
             <span className="fbp-edit on">
-              <button className="btn" onClick={() => setEditing(false)}>{t('취소', 'Cancel')}</button>
-              <button className="btn primary tip-end" disabled={!draft.trim()} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={save}>{t('저장', 'Save')}</button>
+              <Button onClick={() => setEditing(false)}>{t('취소', 'Cancel')}</Button>
+              <Button primary className="tip-end" disabled={!draft.trim()} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={save}>{t('저장', 'Save')}</Button>
             </span>
           </div>
         )

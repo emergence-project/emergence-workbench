@@ -15,7 +15,6 @@ import { ConceptRecordsPanel } from './ConceptRecords'
 import { GLOBAL_PAGES, globalPageOf, PhoneTabs } from './globalPages'
 import { RegisterDialog } from './RegisterDialog'
 import { projectColor, setProjectColors } from './format'
-import { Icon } from './icons'
 import { HomePage } from './HomePage'
 import { WorkPage } from './LogPage'
 import { taskTitles } from './taskView'
@@ -72,6 +71,8 @@ import { t } from './i18n'
 import { CrashScreen } from './CrashScreen'
 import { usePickToFeedback } from './elementPicker'
 import { EmptyBox } from './parts/Empty'
+import { Button, TextButton } from './parts/Button'
+import { Toast } from './parts/Toast'
 
 export type { FlashAction } from './flash'
 
@@ -465,9 +466,9 @@ export function App() {
                   ? <>
                     <h1 className="h-title">Emergence Workbench</h1>
                     <p className="h-sub">{t('아래 「프로젝트 등록」에서 새로 만들거나, 쓰던 GitHub 저장소나 폴더를 가져와 시작하세요. 가져온 저장소는 옮기지 않고 그 안에 workbench/ 폴더만 만듭니다.', 'Start with Register project below: start a new one, or bring in a GitHub repository or folder you already have. A repository you bring in stays where it is; only a workbench/ folder is created inside it.')}</p>
-                    <div><button className="btn primary" onClick={() => setDialog('register')}>{t('프로젝트 등록', 'Register project')}</button></div>
+                    <div><Button primary onClick={() => setDialog('register')}>{t('프로젝트 등록', 'Register project')}</Button></div>
                   </>
-                  : <p className="muted">{error ? <>{error} · <a className="a" href="#/">{t('홈으로 가기', 'Go to Home')}</a></> : t('불러오는 중…', 'Loading…')}</p>}
+                  : <p className="muted">{error ? <>{error} · <TextButton href="#/">{t('홈으로 가기', 'Go to Home')}</TextButton></> : t('불러오는 중…', 'Loading…')}</p>}
               </div>
             </section>
           </main>
@@ -528,15 +529,7 @@ export function App() {
       {search && <SearchOverlay rid={rid} onClose={closeSearch} />}
       <AskTextHost />
       <TutorialHost />
-      <div className={`toast${toast ? ' show' : ''}${toast?.error ? ' error' : ''}`} role={toast?.error ? 'alert' : 'status'} data-feedback-ui>
-        {toast?.message}
-        {toast?.action && <> · <button type="button" className="a toast-action" data-ui="되돌리기 버튼" onClick={() => {
-          window.clearTimeout(toastTimer.current)
-          setToast(null)
-          toast.action?.run()
-        }}>{toast.action.label}</button></>}
-        {toast?.error && <button type="button" className="icon-btn toast-close" aria-label={t('알림 닫기', 'Close notice')} onClick={() => setToast(null)}>{Icon.x}</button>}
-      </div>
+      <Toast toast={toast} onClose={() => { window.clearTimeout(toastTimer.current); setToast(null) }} />
       {dialog === 'register' && (
         <RegisterDialog sandbox={sandbox} all={researches ?? []} onClose={() => setDialog(null)} onRegistered={(id) => {
           setDialog(null)

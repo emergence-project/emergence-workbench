@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { accountApi, githubRepos, googleApi, setupApi, type AccountSyncView, type AccountView, type GitHubRepoItem, type GitHubRepoList, type PersonView, type SetupView } from './api'
-import { Card, CardLabel, CardTurn } from './Card'
-import { Dialog } from './dialogs'
+import { Card, CardLabel, CardTurn } from './parts/Card'
+import { Dialog } from './parts/Dialog'
 import { ElsewhereHomeCard, ElsewhereSection } from './ElsewhereProjects'
 import { GoogleSettings } from './GoogleSettings'
 import { Icon } from './icons'
@@ -13,6 +13,7 @@ import { useMultiDevice } from './multiDevice'
 import { qk } from './queries'
 import { go, href } from './router'
 import type { UiSettings } from '@rw/core'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 시작 준비 (10/20 15:35 피드백 "공개한 앱을 누가 받아도 바로 쓸 수 있게", 10/21 시안대로):
@@ -59,7 +60,7 @@ export function Row({ ok, optional, name, sub, children, action, ui }: { ok: boo
 }
 
 const Edit = ({ label, onClick }: { label: string; onClick(): void }) =>
-  <button className="icon-btn" data-tip={label} aria-label={label} onClick={onClick}>{Icon.pencil}</button>
+  <IconButton data-tip={label} aria-label={label} onClick={onClick}>{Icon.pencil}</IconButton>
 
 export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message: string): void; onUiRestored(ui: UiSettings): void; /** 연결 절 줄 카드의 맨 아래 줄 (계정 화면의 「에이전트 계정」, 12/1) */ last?: ReactNode }) {
   const { setup, github, people, me, must, done } = useSetup()
@@ -88,8 +89,8 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
       <div className="set-rows">
         <Row ok={!!(s?.git.name && s.git.email) || !!s?.gitAuto} name={t('커밋에 적힐 이름·이메일', 'Name and email on commits')} ui="커밋 이름"
           action={<>
-            {s?.gitFromGitHub && <button className="btn" data-ui="GitHub 계정으로 채우기" onClick={() => void setupApi.setGit(s.gitFromGitHub!).then((v) => { put(v); onSaved(t('GitHub 계정의 이름과 noreply 이메일로 채웠습니다', 'Filled in with your GitHub name and noreply email')) }).catch((e: Error) => onSaved(e.message))}>{t('GitHub 계정으로 채우기', 'Fill from GitHub')}</button>}
-            {fromGoogle && <button className="btn" data-ui="구글 계정으로 채우기" onClick={() => void setupApi.setGit(fromGoogle).then((v) => { put(v); onSaved(t('구글 계정의 이름 · 이메일로 채웠습니다', 'Filled in from your Google account')) }).catch((e: Error) => onSaved(e.message))}>{t('구글 계정으로 채우기', 'Fill from Google')}</button>}
+            {s?.gitFromGitHub && <Button data-ui="GitHub 계정으로 채우기" onClick={() => void setupApi.setGit(s.gitFromGitHub!).then((v) => { put(v); onSaved(t('GitHub 계정의 이름과 noreply 이메일로 채웠습니다', 'Filled in with your GitHub name and noreply email')) }).catch((e: Error) => onSaved(e.message))}>{t('GitHub 계정으로 채우기', 'Fill from GitHub')}</Button>}
+            {fromGoogle && <Button data-ui="구글 계정으로 채우기" onClick={() => void setupApi.setGit(fromGoogle).then((v) => { put(v); onSaved(t('구글 계정의 이름 · 이메일로 채웠습니다', 'Filled in from your Google account')) }).catch((e: Error) => onSaved(e.message))}>{t('구글 계정으로 채우기', 'Fill from Google')}</Button>}
             <Edit label={t('수정', 'Edit')} onClick={() => setEditing('git')} />
           </>}>
           {s?.git.name && s.git.email ? <><b>{s.git.name}</b> &lt;{s.git.email}&gt;. </> : s?.gitAuto ? <><b>{s.gitAuto.name}</b> &lt;{s.gitAuto.email}&gt; {t('(이 컴퓨터의 사용자 이름). ', "(this computer's user name). ")}</> : <>{t('설정 안 됨. ', 'Not set. ')}</>}
@@ -100,7 +101,7 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
         <Row ok={!!(me?.name && me.affiliations.length)} name={t('내 이름·소속', 'Your name and affiliation')} ui="내 이름 소속"
           action={people && <Edit label={t('수정', 'Edit')} onClick={() => setEditing('me')} />}>
           {me?.name ? <><b>{me.name}</b>{me.affiliations.length ? ` · ${me.affiliations[0]}` : t(' · 소속 없음', ' · no affiliation')}. </> : t('비어 있음. ', 'Empty. ')}
-          {t('원고 저자, 코멘트 작성자, ', 'Used as manuscript author, comment author, and on ')}<button className="a in-text" onClick={() => go({ page: 'network' })}>{t('네트워킹', 'Networking')}</button>{t(' 내 페이지가 함께 씁니다.', ' (your page).')}
+          {t('원고 저자, 코멘트 작성자, ', 'Used as manuscript author, comment author, and on ')}<TextButton className="in-text" onClick={() => go({ page: 'network' })}>{t('네트워킹', 'Networking')}</TextButton>{t(' 내 페이지가 함께 씁니다.', ' (your page).')}
         </Row>
         <Row ok={(s?.projects ?? 0) > 0} name={t('첫 프로젝트', 'First project')} ui="첫 프로젝트">
           {s && s.projects > 0 ? t(`${s.projects}개 등록됨. `, `${plural(s.projects, 'project', 'projects')} registered. `) : t('아직 없음. ', 'None yet. ')}
@@ -125,7 +126,7 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
         </Row>}
         <Row ok={!!s?.library.path} optional name={t('공용 라이브러리', 'Shared library')} sub={t('개념노트 · 논문 · 그림', 'concept notes, papers, figures')} ui="공용 라이브러리"
           action={s?.library.suggest
-            ? <button className="btn" onClick={() => void setupApi.setLibrary({ path: s.library.suggest! }).then((v) => { put(v); onSaved(t('공용 라이브러리를 연결했습니다', 'Shared library connected')) }).catch((e: Error) => onSaved(e.message))}>{t('연결', 'Connect')}</button>
+            ? <Button onClick={() => void setupApi.setLibrary({ path: s.library.suggest! }).then((v) => { put(v); onSaved(t('공용 라이브러리를 연결했습니다', 'Shared library connected')) }).catch((e: Error) => onSaved(e.message))}>{t('연결', 'Connect')}</Button>
             : <Edit label={t('수정', 'Edit')} onClick={() => setEditing('library')} />}>
           {s?.library.path ? <><code>{s.library.path}</code>. </>
             : s?.library.suggest ? <>{t('다른 컴퓨터가 쓰는 라이브러리를 이 컴퓨터에서 찾았습니다: ', 'Found the library your other computer uses on this computer: ')}<code>{s.library.suggest}</code>. </>
@@ -133,7 +134,7 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
           {t('지식 · 논문 · 그림 화면과 원고의 공용 서식이 이 폴더를 씁니다.', 'The Knowledge, Papers and Figures screens and shared manuscript styles use this folder.')}
         </Row>
         <Row ok={!!s?.tex} optional name="TeX" sub={t('PDF 컴파일', 'PDF compile')} ui="TeX"
-          action={<button className="btn" disabled={setup.isFetching} onClick={() => void setup.refetch()}>{t('다시 확인', 'Check again')}</button>}>
+          action={<Button disabled={setup.isFetching} onClick={() => void setup.refetch()}>{t('다시 확인', 'Check again')}</Button>}>
           {s?.tex ? t('latexmk 있음. ', 'latexmk found. ') : t('latexmk 없음. ', 'latexmk not found. ')}
           {onWindows
             ? t('원고·노트를 PDF로 만들 때만 필요합니다. MiKTeX나 TeX Live를 깔면 자동으로 찾습니다.', 'Needed only to make PDFs of manuscripts and notes. Install MiKTeX or TeX Live and the app finds it.')
@@ -141,7 +142,7 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
         </Row>
         {/* 줄마다 자세한 것(등록 명령 · 부른 때)은 설정 › 에이전트 › 연결 (10/21 사용자 "설정에서 에이전트 탭으로 빼자"). 여기는 몇 개 연결됐는지와 그리로 가는 링크만 (12/1: 같은 일을 두 곳에 두지 않는다) */}
         <Row ok={connected > 0} optional name={t('에이전트 연결', 'Agent connection')} sub={`${connected} / ${AGENT_ROWS}`} ui="에이전트 연결"
-          action={<a className="a solo nowrap" href={href({ page: 'settings', part: 'agents', sub: 'tools' })}>{t('설정 › 에이전트에서 연결 ›', 'Connect in Settings › Agents ›')}</a>}>
+          action={<TextButton className="solo nowrap" href={href({ page: 'settings', part: 'agents', sub: 'tools' })}>{t('설정 › 에이전트에서 연결 ›', 'Connect in Settings › Agents ›')}</TextButton>}>
           {connected ? t(`${s!.agents.filter((a) => a.registered || a.at).map((a) => a.name).join(' · ')} 연결됨.`, `${s!.agents.filter((a) => a.registered || a.at).map((a) => a.name).join(', ')} connected.`) : t('아직 연결 안 됨.', 'Not connected yet.')}
         </Row>
         {last}
@@ -214,18 +215,18 @@ function GitHubRow({ list, error, onCheck, checking, onSaved }: { list?: GitHubR
     <Row ok={ok} optional name={t('GitHub 로그인', 'GitHub sign-in')} ui="GitHub 계정"
       action={pending
         ? <>
-          <button className="btn" onClick={() => navigator.clipboard.writeText(pending.userCode).then(() => onSaved(t('코드를 복사했습니다', 'Code copied')), () => onSaved(pending.userCode))}>{t('코드 복사', 'Copy code')}</button>
-          <button className="btn" disabled={busy} onClick={() => act(accountApi.cancel)}>{t('취소', 'Cancel')}</button>
+          <Button onClick={() => navigator.clipboard.writeText(pending.userCode).then(() => onSaved(t('코드를 복사했습니다', 'Code copied')), () => onSaved(pending.userCode))}>{t('코드 복사', 'Copy code')}</Button>
+          <Button disabled={busy} onClick={() => act(accountApi.cancel)}>{t('취소', 'Cancel')}</Button>
         </>
         : a?.github
-          ? <button className="btn" disabled={busy} data-ui="GitHub 로그아웃" onClick={() => act(accountApi.logout, t('GitHub에서 로그아웃했습니다', 'Signed out of GitHub'))}>{t('로그아웃', 'Sign out')}</button>
+          ? <Button disabled={busy} data-ui="GitHub 로그아웃" onClick={() => act(accountApi.logout, t('GitHub에서 로그아웃했습니다', 'Signed out of GitHub'))}>{t('로그아웃', 'Sign out')}</Button>
           : <>
-            {list?.ok && <button className="btn" disabled={checking} onClick={onCheck}>{t('다시 확인', 'Check again')}</button>}
-            <button className={list?.ok ? 'btn' : 'btn primary'} disabled={busy || !a} data-ui="GitHub로 로그인" onClick={() => act(accountApi.login)}>{t('GitHub로 로그인', 'Sign in with GitHub')}</button>
+            {list?.ok && <Button disabled={checking} onClick={onCheck}>{t('다시 확인', 'Check again')}</Button>}
+            <Button primary={!list?.ok} disabled={busy || !a} data-ui="GitHub로 로그인" onClick={() => act(accountApi.login)}>{t('GitHub로 로그인', 'Sign in with GitHub')}</Button>
           </>}>
       {pending
         ? <span data-ui="GitHub 로그인 코드">
-          {t('이 코드를 ', 'Enter this code on ')}<a className="a" href={pending.uri} target="_blank" rel="noreferrer">{t('GitHub 로그인 쪽', 'the GitHub sign-in page')}</a>{t('에 넣고 승인하세요: ', ' and approve: ')}
+          {t('이 코드를 ', 'Enter this code on ')}<TextButton href={pending.uri} target="_blank" rel="noreferrer">{t('GitHub 로그인 쪽', 'the GitHub sign-in page')}</TextButton>{t('에 넣고 승인하세요: ', ' and approve: ')}
           <code className="setup-code">{pending.userCode}</code>
           {t('. 승인하면 이 줄이 자동으로 바뀝니다. ', '. This row updates by itself once you approve. ')}
         </span>
@@ -252,7 +253,7 @@ function AccountSyncRow({ sync, onSaved }: { sync: AccountSyncView; onSaved(m: s
   const repo = (url: string) => url.replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, '')
   return (
     <Row ok={sync.on && !!sync.at && !sync.error} optional name={t('계정 동기화', 'Account sync')} sub={t('프로젝트 · 라이브러리 · 논문', 'projects, library, papers')} ui="계정 동기화"
-      action={sync.on && <button className="btn" disabled={busy || sync.running} data-ui="계정 동기화하기" onClick={run}>{t('동기화하기', 'Sync')}</button>}>
+      action={sync.on && <Button disabled={busy || sync.running} data-ui="계정 동기화하기" onClick={run}>{t('동기화하기', 'Sync')}</Button>}>
       {!sync.on ? t('GitHub로 로그인하면 시작합니다. ', 'Starts when you sign in with GitHub. ')
         : sync.running ? t('동기화하는 중… ', 'Syncing… ')
           : sync.at ? <>{t('마지막 동기화: ', 'Last sync: ')}{when(sync.at)}{sync.note ? ` · ${sync.note}` : ''}. </>
@@ -278,7 +279,7 @@ export function CopyButton({ text, onSaved, tip, label }: { text: string; onSave
   const copy = () => {
     try { void navigator.clipboard.writeText(text).then(() => onSaved(t('복사했습니다. 터미널에 붙여 넣으세요', 'Copied. Paste it in the terminal')), failed) } catch { failed() }
   }
-  return <button className={tip ? 'btn tip-wrap tip-end' : 'btn'} data-tip={tip ? text : undefined} aria-label={label} onClick={copy}>{t('명령 복사', 'Copy command')}</button>
+  return <Button className={tip ? 'tip-wrap tip-end' : undefined} data-tip={tip ? text : undefined} aria-label={label} onClick={copy}>{t('명령 복사', 'Copy command')}</Button>
 }
 
 function GitDialog({ init, me, onClose, onDone }: { init: SetupView['git']; me?: PersonView; onClose(): void; onDone(v: SetupView): void }) {
@@ -292,8 +293,8 @@ function GitDialog({ init, me, onClose, onDone }: { init: SetupView['git']; me?:
   }
   return (
     <Dialog title={t('커밋에 적힐 이름·이메일', 'Name and email on commits')} ui="커밋 이름" onClose={onClose} footer={<>
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" disabled={busy || !name.trim() || !email.trim()} onClick={() => void save()}>{t('저장', 'Save')}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button primary disabled={busy || !name.trim() || !email.trim()} onClick={() => void save()}>{t('저장', 'Save')}</Button>
     </>}>
       <label className="field"><span>{t('이름', 'Name')}</span><input value={name} autoFocus onChange={(e) => setName(e.target.value)} /></label>
       <label className="field"><span>{t('이메일', 'Email')}</span><input value={email} type="email" onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void save() }} /></label>
@@ -320,10 +321,10 @@ function PersonalDialog({ init, repos, onClose, onDone }: { init: string; repos:
   const save = (value: string) => call(() => setupApi.setPersonal({ remote: value }))
   return (
     <Dialog title={t('개인 저장소', 'Personal repository')} onClose={onClose} footer={<>
-      {init && <button className="btn" disabled={busy} onClick={() => void save('')}>{t('제거', 'Remove')}</button>}
+      {init && <Button disabled={busy} onClick={() => void save('')}>{t('제거', 'Remove')}</Button>}
       <span className="sp" />
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" disabled={busy || !remote.trim()} onClick={() => void save(remote)}>{t('저장', 'Save')}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button primary disabled={busy || !remote.trim()} onClick={() => void save(remote)}>{t('저장', 'Save')}</Button>
     </>}>
       <p className="setup-desc">{t('피드백과 설정 백업을 올릴 비공개 저장소입니다. 공개 저장소는 받지 않습니다. 앱을 다시 시작하면 받아 둡니다.', 'A private repository for feedback and settings backups. Public repositories are refused. The app clones it on the next restart.')}</p>
       {own.length > 0 && <>
@@ -337,7 +338,7 @@ function PersonalDialog({ init, repos, onClose, onDone }: { init: string; repos:
       <div className="setup-pick-h">{t('새로 만들기', 'Create a new one')}</div>
       <div className="setup-create" data-ui="개인 저장소 만들기">
         <input value={name} onChange={(e) => setName(e.target.value)} aria-label={t('새 저장소 이름', 'New repository name')} />
-        <button className="btn" disabled={busy || !name.trim()} onClick={() => void call(() => setupApi.createPersonal({ name }))}>{t('비공개로 만들기', 'Create as private')}</button>
+        <Button disabled={busy || !name.trim()} onClick={() => void call(() => setupApi.createPersonal({ name }))}>{t('비공개로 만들기', 'Create as private')}</Button>
       </div>
       <label className="field"><span>{t('또는 주소 적기', 'Or enter an address')}</span>
         <input value={remote} placeholder="https://github.com/name/my-workbench-private" onChange={(e) => setRemote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && remote.trim()) void save(remote) }} /></label>
@@ -357,8 +358,8 @@ function LibraryDialog({ init, onClose, onDone }: { init: string; onClose(): voi
   return (
     <Dialog title={t('공용 라이브러리', 'Shared library')} onClose={onClose} footer={<>
       <span className="sp" />
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" disabled={busy || !dir.trim()} onClick={() => void save()}>{t('저장', 'Save')}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button primary disabled={busy || !dir.trim()} onClick={() => void save()}>{t('저장', 'Save')}</Button>
     </>}>
       <label className="field"><span>{t('이 컴퓨터의 라이브러리 폴더 (절대 경로)', 'Library folder on this computer (absolute path)')}</span>
         <input value={dir} autoFocus placeholder="/Users/name/GitHub/research-library" onChange={(e) => setDir(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && dir.trim()) void save() }} /></label>
@@ -384,7 +385,7 @@ export function SetupHomeCard() {
     {/* 카드 틀 (12/1 「카드 통일」 라 알림 카드): 상단줄 이름과 남은 수, 본문줄 남은 것, 하단줄 링크. 열지 않으니 가리켜도 그림자 없음 */}
     <Card className="setup-home" data-ui="시작 준비 카드"
       top={<><CardTurn /><CardLabel>{t('시작 준비', 'Getting started')}</CardLabel><span className="kcard-m">{done} / {must.length}</span></>}
-      bottom={<button className="a" onClick={() => go({ page: 'account' })}>{t('계정 열기', 'Open Account')}</button>}>
+      bottom={<TextButton onClick={() => go({ page: 'account' })}>{t('계정 열기', 'Open Account')}</TextButton>}>
       <p className="setup-desc">{t(`${left.map((m) => m.label).join(', ')}${subjectParticle(left[left.length - 1]!.label)} 남았습니다.`, `Left: ${left.map((m) => m.label.toLowerCase()).join(', ')}.`)}</p>
     </Card>
     <ElsewhereHomeCard setup={setup.data} />

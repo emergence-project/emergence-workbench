@@ -13,6 +13,7 @@ import { queryClient, qk } from './queries'
 import { t } from './i18n'
 import { go, href, type Route } from './router'
 import { Intro, SymbolTable, Reference, Next, PartTitle, type SectionCheckView, Section } from './AboutParts'
+import { TextButton } from './parts/Button'
 
 /**
  * 이 앱 소개: 앱의 왼쪽 사이드바에서 한 쪽을 고른다 (#/about/<쪽>).
@@ -110,7 +111,7 @@ export function AboutPage({ part, anchor, rightOpen, onSaved }: { part?: string;
               <header>
                 {p.id === 'intro' ? <h1 className="h-title" data-ui="제목">Emergence Workbench</h1> : <h1 className="h-title">{p.title}</h1>}
                 {at <= 0 && <p className="h-sub" data-ui="부제">{p.sub}</p>}
-                {at <= 0 && p.open && <p className="about-open">{p.open.map((o) => <button key={o.label} className="a" onClick={() => go(o.to)}>{o.label} ›</button>)}</p>}
+                {at <= 0 && p.open && <p className="about-open">{p.open.map((o) => <TextButton key={o.label} onClick={() => go(o.to)}>{o.label} ›</TextButton>)}</p>}
               </header>
               {p.id === 'intro' ? <Intro /> : p.id === 'reference' ? <Reference /> : p.id === 'next' ? <Next /> : <Sections part={p} at={at} history={side && tab === 'history'} />}
               <footer className="about-pager" data-ui="소개 앞뒤">

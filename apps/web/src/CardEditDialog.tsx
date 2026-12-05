@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useCmdEnter } from './cmdEnter'
 import { isDialogHostDisplayed } from './dialogVisibility'
 import { t } from './i18n'
+import { Button, IconButton } from './parts/Button'
 
 /**
  * 주제 · 프로젝트 고치기: 같은 머리, 두 칸, 맨 아랫줄에 취소 · 저장 (10/10 A안).
@@ -90,7 +91,7 @@ export function CardEditDialog({ title, location, pc, ui, className = '', childr
           <div className="td-head">
             <span className="td-band" style={{ ['--pc' as string]: pc } as CSSProperties} aria-hidden />
             <div className="td-titles"><b>{title}</b><span>{location}</span></div>
-            <button type="button" className="icon-btn td-x" aria-label={t('닫기', 'Close')} title={t('닫기 (Esc)', 'Close (Esc)')} onClick={onClose}>×</button>
+            <IconButton type="button" muted className="td-x" aria-label={t('닫기', 'Close')} title={t('닫기 (Esc)', 'Close (Esc)')} onClick={onClose}>×</IconButton>
           </div>
           <div className="td-grid">
             <div className="td-fields td-top">{children}</div>
@@ -100,8 +101,8 @@ export function CardEditDialog({ title, location, pc, ui, className = '', childr
             {foot && <div className="td-foot">{foot}</div>}
             <div className="td-acts">
               {/* 단축키는 버튼 글자가 아니라 툴팁에 (11/29 사용자 결정, 디자인 문서 4절) */}
-              <button type="button" className="btn" data-tip={t('취소 (Esc)', 'Cancel (Esc)')} onClick={onClose}>{t('취소', 'Cancel')}</button>
-              <button type="button" className="btn primary" data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} disabled={!canSave} onClick={onSave}>{t('저장', 'Save')}</button>
+              <Button type="button" lg data-tip={t('취소 (Esc)', 'Cancel (Esc)')} onClick={onClose}>{t('취소', 'Cancel')}</Button>
+              <Button type="button" primary lg data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} disabled={!canSave} onClick={onSave}>{t('저장', 'Save')}</Button>
             </div>
           </div>
         </div>

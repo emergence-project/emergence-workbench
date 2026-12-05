@@ -17,7 +17,6 @@
 .kg-find input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none; padding: 0; font-size: var(--fs-sm); color: var(--text); }
 .kg-find input::-webkit-calendar-picker-indicator { display: none !important; }
 .kg-colors-anchor { position: relative; display: inline-flex; }
-.kg-colors-btn[aria-expanded="true"] { background: var(--bg-hover); }
 .kn-trail { color: var(--text-3); }
 .kn-trail b { color: var(--text); }
 
@@ -75,7 +74,6 @@
 .kg-pv-head { display: flex; align-items: flex-start; gap: var(--sp-2); margin: 6px 0 2px; }
 .kg-pv-title { margin: 0; min-width: 0; font-size: var(--fs-lg); font-weight: var(--fw-title); }
 /* 제목이 곧 개념노트 열기 (11/30): 제목 글 모양 그대로, 가리키면 밑줄 */
-.kg-pv-title .a { color: inherit; font-weight: inherit; }
 .kg-pv-sub { margin: 0 0 10px; font-size: var(--fs-xs); }
 .kg-pv-sum .ob-md { font-size: var(--fs-sm); color: var(--text-2); line-height: 1.55; }
 .kg-pv-act { display: flex; gap: var(--sp-2); margin: 10px 0 14px; }

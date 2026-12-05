@@ -18,7 +18,7 @@
 .cb-group-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) 0; font-size: var(--fs-sm); }
 .cb-group-head b { font-weight: var(--fw-strong); }
 .cb-group-head .muted { font-size: var(--fs-xs); }
-.cb-fold { margin-left: auto; font-size: var(--fs-xs); }
+.cb-fold { margin-left: auto; }
 .cb-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; column-gap: var(--sp-2); row-gap: 1px; align-items: center; width: 100%; padding: var(--sp-1) var(--sp-1); border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; }
 button.cb-row { cursor: pointer; }
 button.cb-row:hover { background: var(--bg-hover); }
@@ -40,7 +40,7 @@ button.cb-row:hover { background: var(--bg-hover); }
 .cb-stage.error { color: var(--danger); }
 .cb-mark.held { border: 2px solid var(--s-stopped); }
 .cb-mark.idle { background: var(--s-stopped); }
-.cb-more { align-self: flex-start; margin: 2px 0 0 calc(10px + var(--sp-2) + var(--sp-1)); font-size: var(--fs-xs); }
+.cb-more { align-self: flex-start; margin: 2px 0 0 calc(10px + var(--sp-2) + var(--sp-1)); }
 .cb-rule { margin-top: var(--sp-1); }
 /* 대화 머리의 「작업 현황」 팝오버: 오른쪽 칸이 열려 있으면 칸이 숨는 좁은 화면에서만 */
 .cb-pop-wrap { position: relative; flex: none; }

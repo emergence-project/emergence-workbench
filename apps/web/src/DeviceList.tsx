@@ -6,9 +6,10 @@ import { askConfirm } from './askText'
 import { relativeTime } from './format'
 import { plural, t } from './i18n'
 import { qk } from './queries'
-import { Switch } from './SetRow'
+import { Switch } from './parts/SetRow'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
+import { Button, TextButton } from './parts/Button'
 
 /**
  * 설정 › 기기 관리 (11/20 사용자 "클로드 기기관리처럼", "설정에서 관리", "기기 관리로 하자"): 이 앱을 쓰는 컴퓨터마다 한 줄.
@@ -57,7 +58,7 @@ function withLink(msg: string) {
   const m = msg.match(/https:\/\/login\.tailscale\.com\/\S+/)
   if (!m) return msg
   const [before, after] = [msg.slice(0, m.index), msg.slice((m.index ?? 0) + m[0].length)]
-  return <>{before}<a className="a" href={m[0]} target="_blank" rel="noreferrer">{t('허락하러 가기', 'Open Tailscale')}</a>{after}</>
+  return <>{before}<TextButton href={m[0]} target="_blank" rel="noreferrer">{t('허락하러 가기', 'Open Tailscale')}</TextButton>{after}</>
 }
 
 const KIND: Record<DeviceAccount['kind'], string> = { github: 'GitHub', claude: 'Claude', codex: 'Codex', google: t('구글', 'Google') }
@@ -84,7 +85,7 @@ function ServerRow({ server, me, busy, onMake, readOnly, openServer }: { server:
             {readOnly && <span className="dev-differs" data-ui="서버 읽기만">{readOnly}</span>}
           </div>
         </div>
-        {!server?.this && me && <button className="btn" disabled={busy} onClick={onMake}>{busy ? t('켜는 중…', 'Turning on…') : t('이 기기를 서버로', 'Make this device the server')}</button>}
+        {!server?.this && me && <Button disabled={busy} onClick={onMake}>{busy ? t('켜는 중…', 'Turning on…') : t('이 기기를 서버로', 'Make this device the server')}</Button>}
       </div>
       {openServer && <div className="setup-row" data-ui="서버 화면으로 열기">
         <span aria-hidden />
@@ -178,10 +179,10 @@ function DeviceRow({ d, differs, onUpdate, onLogout, onCancel, busy }: { d: Devi
       </div>
       {(onUpdate || onLogout || onCancel) && <div className="dev-acts">
         {/* 다른 기기에 보내는 「지금 업데이트」 (11/29): 그 기기의 「지금 다시 시작」과 같은 길이라 묻지 않고, 무엇이 끊기는지는 title에 (updateNowTitle. 긴 글이라 한 줄 툴팁은 화면 밖으로 잘린다) */}
-        {onUpdate && <button className="btn" data-ui="기기 지금 업데이트" disabled={busy} onClick={onUpdate} title={updateNowTitle(!!d.server)}>{t('지금 업데이트', 'Update now')}</button>}
-        {onLogout && <button className="btn" data-ui="기기 로그아웃" onClick={onLogout}>{t('로그아웃', 'Sign out')}</button>}
+        {onUpdate && <Button data-ui="기기 지금 업데이트" disabled={busy} onClick={onUpdate} title={updateNowTitle(!!d.server)}>{t('지금 업데이트', 'Update now')}</Button>}
+        {onLogout && <Button data-ui="기기 로그아웃" onClick={onLogout}>{t('로그아웃', 'Sign out')}</Button>}
         {/* 걸어 둔 로그아웃은 서버를 다시 켜도 남으므로 잘못 건 것을 거둘 수 있게 (11/26). 로그아웃 버튼과 같은 자리 */}
-        {onCancel && <button className="btn" data-ui="기기 로그아웃 취소" disabled={busy} onClick={onCancel} data-tip={t('그 컴퓨터가 아직 받지 않았으면 로그아웃하지 않습니다', 'If that computer has not received it yet, it will not sign out')}>{t('로그아웃 취소', 'Cancel sign-out')}</button>}
+        {onCancel && <Button data-ui="기기 로그아웃 취소" disabled={busy} onClick={onCancel} data-tip={t('그 컴퓨터가 아직 받지 않았으면 로그아웃하지 않습니다', 'If that computer has not received it yet, it will not sign out')}>{t('로그아웃 취소', 'Cancel sign-out')}</Button>}
       </div>}
     </div>
   )

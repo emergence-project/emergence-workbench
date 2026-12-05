@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { t } from './i18n'
+import { Button } from './parts/Button'
 
 /**
  * 「확인만 모두 승인」 (11/30 사용자 결정 「내 차례는 한 목록」): 내 차례를 결정 필요 · 확인만 두 묶음 머리로 나누지 않고
@@ -11,7 +12,7 @@ export function ApproveConfirmAll({ count, onApprove, className = '' }: { count:
   const [busy, setBusy] = useState(false)
   if (!count) return null
   const run = async () => { setBusy(true); try { await onApprove() } finally { setBusy(false) } }
-  return <button className={`btn sm ${className}`.trim()} data-ui="확인만 모두 승인" disabled={busy} title={t(`승인 한 번이면 끝나는 ${count}개를 모두 승인합니다`, `Approve all ${count} that only need an approval`)} onClick={() => void run()}>{t('확인만 모두 승인', 'Approve all confirm-only')}</button>
+  return <Button sm className={className} data-ui="확인만 모두 승인" disabled={busy} title={t(`승인 한 번이면 끝나는 ${count}개를 모두 승인합니다`, `Approve all ${count} that only need an approval`)} onClick={() => void run()}>{t('확인만 모두 승인', 'Approve all confirm-only')}</Button>
 }
 
 /** 나란히 놓는 두 수: 결정 수는 진하게, 확인만 수는 옅게 (0이면 그 수를 빼고, 둘 다 0이면 아무것도) */

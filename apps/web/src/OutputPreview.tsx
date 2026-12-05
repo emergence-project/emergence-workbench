@@ -1,6 +1,6 @@
 // 작업물 미리보기 (12/2 「작업물 · Outputs」): 카드의 미리보기 칸과 정보 칸 맨 위가 함께 쓴다
 import { outputsApi, type OutputRow, type OutputVersion } from './api'
-import { AgentTag, agentFace, UserTag } from './NameTag'
+import { AgentTag, agentFace, UserTag } from './parts/NameTag'
 import { AgentLogo } from './agentLogos'
 import { Icon } from './icons'
 import { t } from './i18n'

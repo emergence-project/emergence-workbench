@@ -8,6 +8,7 @@ import { useSubjects } from './SubjectPicker'
 import { readPaper } from './PaperRead'
 import { Icon } from './icons'
 import { Segmented } from './parts/Segmented'
+import { Button, TextButton } from './parts/Button'
 
 /**
  * 논문 찾기 칸 (10/31 시안 1절): 첫 화면과 목록 맨 위 가운데. 글을 쓰면 아래에 묶음별 결과가 뜬다.
@@ -116,7 +117,7 @@ export function PaperFind({ value, onChange, papers, projects, onSaved }: {
                   <span className="pf-title"><PaperTitle title={p.title} /></span><span className="pf-meta">{shortAuthors(p.authors)}{p.year ? ` · ${p.year}` : ''}</span>
                 </button>
               ))}
-              {lib.length > EACH && <button className="a pf-more" onClick={() => pick(() => go({ page: 'shelf', list: true }))}>{t(`목록에서 ${lib.length}편 모두 보기`, `See all ${lib.length} in the list`)}</button>}
+              {lib.length > EACH && <TextButton sm className="pf-more" onClick={() => pick(() => go({ page: 'shelf', list: true }))}>{t(`목록에서 ${lib.length}편 모두 보기`, `See all ${lib.length} in the list`)}</TextButton>}
             </Group>
           )}
           {(subjects.length > 0 || projs.length > 0) && (
@@ -131,8 +132,8 @@ export function PaperFind({ value, onChange, papers, projects, onSaved }: {
               {drive.map((d) => (
                 <div key={d.file} className="pf-row pf-out">
                   <span className="pf-title">{d.name}</span><span className="pf-meta">{d.folder}{d.id ? ` · ${d.id}` : ''}</span>
-                  <button className="btn sm" disabled={!d.id || busy !== null} data-tip={d.id ? undefined : t('PDF에서 arXiv 번호나 DOI를 찾지 못했습니다. 목록의 「＋ 논문 추가」에 끌어다 놓아 주세요', 'No arXiv number or DOI found in the PDF. Drop it on "＋ Add paper" in the list')}
-                    onClick={() => void add(d.file, () => papersApi.addFile(d.file))}>{busy === d.file ? t('더하는 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</button>
+                  <Button sm disabled={!d.id || busy !== null} data-tip={d.id ? undefined : t('PDF에서 arXiv 번호나 DOI를 찾지 못했습니다. 목록의 「＋ 논문 추가」에 끌어다 놓아 주세요', 'No arXiv number or DOI found in the PDF. Drop it on "＋ Add paper" in the list')}
+                    onClick={() => void add(d.file, () => papersApi.addFile(d.file))}>{busy === d.file ? t('더하는 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</Button>
                 </div>
               ))}
             </Group>
@@ -142,7 +143,7 @@ export function PaperFind({ value, onChange, papers, projects, onSaved }: {
               {web.map((w) => (
                 <div key={`${w.source}:${w.id}`} className="pf-row pf-out">
                   <button className="pf-open" title={t('넣기 전에 열어 읽기', 'Open to read before adding')} onClick={() => pick(() => readPaper(w))}><span className="pf-title"><PaperTitle title={w.title} /></span><span className="pf-meta">{shortAuthors(w.authors)}{w.year ? ` · ${w.year}` : ''} · {SOURCE[w.source]}</span></button>
-                  <button className="btn sm" disabled={busy !== null} onClick={() => void add(w.id, () => papersApi.add(w.id))}>{busy === w.id ? t('더하는 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</button>
+                  <Button sm disabled={busy !== null} onClick={() => void add(w.id, () => papersApi.add(w.id))}>{busy === w.id ? t('더하는 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</Button>
                 </div>
               ))}
             </Group>

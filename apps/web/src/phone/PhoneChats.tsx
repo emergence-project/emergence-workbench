@@ -5,6 +5,7 @@ import { t } from '../i18n'
 import { usePhone } from '../phoneLayout'
 import { go } from '../router'
 import { Sheet } from './Sheet'
+import { Button } from '../parts/Button'
 
 /**
  * 폰의 대화 탭 (10/31 폰 시안 https://claude.ai/artifact/M7D5NatDAN9agDCJTmPpop ④, 3단계): 메신저처럼 첫 화면이 대화 목록이고,
@@ -20,7 +21,7 @@ function PhoneChats() {
   return (
     <main className="stage full ph-turns ph-chats" data-ui="폰 대화 목록">
       <div className="ph-head"><h1>{t('대화', 'Conversations')}</h1><span className="sp" />
-        <button className="btn primary" data-ui="폰 새 대화" onClick={() => setWriting(true)}>{t('＋ 새 대화', '＋ New conversation')}</button></div>
+        <Button primary data-ui="폰 새 대화" onClick={() => setWriting(true)}>{t('＋ 새 대화', '＋ New conversation')}</Button></div>
       <AgentSide />
       {writing && <Sheet head={t('새 대화', 'New conversation')} onClose={() => setWriting(false)}>
         <NewChat onCreated={(c) => { setWriting(false); go({ page: 'agent', id: c.id }) }} />

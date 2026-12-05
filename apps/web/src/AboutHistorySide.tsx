@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Card, CardAct, CardActions, CardNum, CardTitle, CardTurn } from './Card'
+import { Card, CardAct, CardActions, CardNum, CardTitle, CardTurn } from './parts/Card'
 import { useSeen } from './DocCard'
 import { SendArea } from './SendArea'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -14,6 +14,7 @@ import { href } from './router'
 import { HistoryButton } from './NoteHistory'
 import { qk } from './queries'
 import { Tag } from './parts/Tag'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 소개 오른쪽 사이드바 (11/20 시안 2 · 3절, 「시안대로 구현하자」): 기본정보(AboutInfo.tsx, 11/30)와 보기 「이력 · 수정」. 11/24부터 앱 오른쪽 사이드바의 정보 갈래 (에이전트 갈래와 한 칸).
@@ -71,8 +72,8 @@ export function AboutSide({ part, tab, onTab, picked, onPick, info, fix }: {
         <div className="side-head-views" role="group" aria-label={t('소개 사이드바 갈래', 'About sidebar view')} data-ui="소개 사이드바 갈래">
           <HistoryButton on={tab === 'history'} onChange={(on) => onTab(on ? 'history' : 'info')} />
           {/* 소개 절은 그 자리에서 고치지 않고 고친 글을 보낸다: 연필 그대로, 툴팁만 그 뜻으로 (11/30 결정 8b) */}
-          <button className={`icon-btn${tab === 'fix' ? ' on' : ''}`} aria-pressed={tab === 'fix'} data-tip={t('수정 — 고친 글을 보냄', 'Edit — send your edited text')}
-            aria-label={t('수정', 'Edit')} onClick={() => onTab(tab === 'fix' ? 'info' : 'fix')}>{Icon.pencil}</button>
+          <IconButton on={tab === 'fix'} aria-pressed={tab === 'fix'} data-tip={t('수정 — 고친 글을 보냄', 'Edit — send your edited text')}
+            aria-label={t('수정', 'Edit')} onClick={() => onTab(tab === 'fix' ? 'info' : 'fix')}>{Icon.pencil}</IconButton>
         </div>
       </div>
       <div className={`rs-scroll${tab === 'info' ? '' : ' rs-pad'}`}>
@@ -209,8 +210,8 @@ function FixBox({ quote, label, onSend, onClose }: { quote?: string; label: stri
       <div className="ac-input"><SendArea rows={2} autoFocus aria-label={label} placeholder={quote ? t('이 문장에 의견', 'Comment on this sentence') : label} value={v} onChange={(e) => setV(e.target.value)} onSend={() => void go()}
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose() } }} /></div>
       {/* 카드 안 단추는 채우지 않은 모양 (12/1) */}
-      <div className="fbp-compose-row"><span className="sp" /><button className="btn sm" data-tip={t('취소 (Esc)', 'Cancel (Esc)')} onClick={onClose}>{t('취소', 'Cancel')}</button>
-        <button className="btn sm" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} disabled={!v.trim() || busy} onClick={() => void go()}>{t('보내기', 'Send')}</button></div>
+      <div className="fbp-compose-row"><span className="sp" /><Button sm data-tip={t('취소 (Esc)', 'Cancel (Esc)')} onClick={onClose}>{t('취소', 'Cancel')}</Button>
+        <Button sm data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} disabled={!v.trim() || busy} onClick={() => void go()}>{t('보내기', 'Send')}</Button></div>
     </div>
   )
 }
@@ -228,7 +229,7 @@ function SentNotes({ notes }: { notes: SentNote[] }) {
           {s.mine && <span className="turn-dot" title={t('내 차례', 'Your turn')} />}
           <span className="about-hist-sent-t" title={s.line ? `${s.line}\n→ ${s.text}` : s.text}>{s.line && <span className="muted">「{s.line}」 </span>}{s.text}</span>
           <Tag>{shown(s.state)}</Tag>
-          <a className="a" href={href({ page: 'feedback', key: s.key })}>{t('피드백에서 보기 ›', 'See in Feedback ›')}</a>
+          <TextButton href={href({ page: 'feedback', key: s.key })}>{t('피드백에서 보기 ›', 'See in Feedback ›')}</TextButton>
         </div>
       ))}
     </div>
@@ -261,8 +262,8 @@ function ChangeSummary({ data, n, title, fix }: { data?: AboutChanges; n: number
               <li key={i} className={`${fix ? 'fixable' : ''}${editing ? ' on' : ''}${fix?.sent.has(l) ? ' sent' : ''}`}>
                 <span className="about-hist-line">
                   {l}
-                  {fix && <button className="icon-btn sm about-hist-c" data-ui="문장 고칠 점" aria-label={t('이 문장에 의견', 'Comment on this sentence')} data-tip={t('이 문장에 의견', 'Comment on this sentence')}
-                    aria-expanded={!!editing} onClick={(e) => { e.stopPropagation(); fix.toggle(at) }}>{Icon.comment}</button>}
+                  {fix && <IconButton sm muted className="about-hist-c" data-ui="문장 고칠 점" aria-label={t('이 문장에 의견', 'Comment on this sentence')} data-tip={t('이 문장에 의견', 'Comment on this sentence')}
+                    aria-expanded={!!editing} onClick={(e) => { e.stopPropagation(); fix.toggle(at) }}>{Icon.comment}</IconButton>}
                 </span>
                 {editing && <FixBox quote={l} label={t('이 문장에 의견', 'Comment on this sentence')} onSend={(v) => fix.send(at, v)} onClose={() => fix.toggle(at)} />}
               </li>

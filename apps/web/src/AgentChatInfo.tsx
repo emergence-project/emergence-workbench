@@ -25,6 +25,7 @@ import { EFFORT_NAME, effortLabel } from './ChatComposer'
 import { costName, useChat } from './AgentChats'
 import { SpendBar } from './ConsoleSpend'
 import { costOf, tokensName } from './agentTokens'
+import { IconButton, TextButton } from './parts/Button'
 
 /**
  * 「이 대화」 칸 맨 위 「기본정보」 (11/30 시안 chat-screen 1절 안 C: 대화 머리의 둘째 줄을 여기로, 문서 정보 칸과 같은 양식):
@@ -42,17 +43,17 @@ export function ChatBasic({ chat }: { chat: Chat }) {
       <dl className="ac-info-list">
         <ChatArea chat={chat} projects={projects} topics={topics} />
         <dt>{t('종류', 'Kind')}</dt><dd>{chat.rid === CENTRAL_RID ? t('중앙', 'Central') : chatGroupName(chat)}
-          {chat.parent && <> · <button className="a" data-ui="중앙 작업 현황으로" data-tip={t('중앙의 작업 현황에서 다른 맡긴 일과 함께 보기', 'See it with the other handed-off work in Central')} onClick={() => go({ page: 'agent', id: chat.parent })}>{t('중앙의 하위 대화 ›', 'Central sub-conversation ›')}</button></>}</dd>
+          {chat.parent && <> · <TextButton data-ui="중앙 작업 현황으로" data-tip={t('중앙의 작업 현황에서 다른 맡긴 일과 함께 보기', 'See it with the other handed-off work in Central')} onClick={() => go({ page: 'agent', id: chat.parent })}>{t('중앙의 하위 대화 ›', 'Central sub-conversation ›')}</TextButton></>}</dd>
         <dt>{t('상태', 'State')}</dt><dd>{stateName(chat)} · {relativeTime(Date.parse(chat.updated))}{inBackground(chat) && <span data-ui="대화 백그라운드 명령"> · {t(`백그라운드 명령 ${chat.tasks}개`, `${chat.tasks} background command${chat.tasks! > 1 ? 's' : ''}`)}</span>}{chat.archived && <span className="muted"> · {t('보관함', 'Archived')}</span>}</dd>
-        {chat.pr && <><dt>PR</dt><dd className="ac-info-out"><a className="a" data-ui="대화 PR" href={chat.pr.url} target="_blank" rel="noreferrer">#{chat.pr.number}</a>
-          <a className="icon-btn sm" data-ui="PR GitHub에서 열기" data-tip={t('GitHub에서 열기', 'Open on GitHub')} aria-label={t(`GitHub에서 열기 — PR #${chat.pr.number}`, `Open PR #${chat.pr.number} on GitHub`)} href={chat.pr.url} target="_blank" rel="noreferrer">{Icon.external}</a></dd></>}
+        {chat.pr && <><dt>PR</dt><dd className="ac-info-out"><TextButton data-ui="대화 PR" href={chat.pr.url} target="_blank" rel="noreferrer">#{chat.pr.number}</TextButton>
+          <IconButton sm muted data-ui="PR GitHub에서 열기" data-tip={t('GitHub에서 열기', 'Open on GitHub')} aria-label={t(`GitHub에서 열기 — PR #${chat.pr.number}`, `Open PR #${chat.pr.number} on GitHub`)} href={chat.pr.url} target="_blank" rel="noreferrer">{Icon.external}</IconButton></dd></>}
         <dt>{t('컴퓨터', 'Computer')}</dt><dd>{chat.machine ?? t('이 컴퓨터', 'This computer')}</dd>
         {account && <><dt>{t('계정', 'Account')}</dt><dd data-ui="대화 계정" title={[account.email, account.plan].filter(Boolean).join(' · ') || undefined}>{account.name}{account.spend && <span className="muted"> · {t('API 사용량 청구', 'API usage billing')}</span>}</dd></>}
         {account?.spend && <><dt>{t('콘솔 지출', 'Console spend')}</dt><dd><SpendBar s={account.spend} /></dd></>}
         <dt>{t('시작', 'Started')}</dt><dd>{when(chat.created)} <span className="muted">· {t('마지막', 'last')} {when(chat.updated)}</span></dd>
         {chat.branch && <><dt>{t('작업 폴더', 'Work folder')}</dt><dd className="ac-info-out"><span className="mono ac-file" title={chat.branch}>{chat.branch}</span>{here && <>
-          <button className="icon-btn sm" data-ui="작업 폴더 Finder에서 보기" data-tip={revealLabel()} aria-label={revealLabel()} onClick={() => outside(() => agentChatsApi.reveal(chat.id))}>{Icon.reveal}</button>
-          {onMac && <button className="icon-btn sm" data-ui="터미널에서 이어 하기" data-tip={t('터미널에서 이어 하기', 'Continue in Terminal')} aria-label={t('터미널에서 이어 하기 (claude --resume)', 'Continue in Terminal (claude --resume)')} onClick={() => outside(() => agentChatsApi.terminal(chat.id))}>{Icon.terminal}</button>}</>}</dd></>}
+          <IconButton sm muted data-ui="작업 폴더 Finder에서 보기" data-tip={revealLabel()} aria-label={revealLabel()} onClick={() => outside(() => agentChatsApi.reveal(chat.id))}>{Icon.reveal}</IconButton>
+          {onMac && <IconButton sm muted data-ui="터미널에서 이어 하기" data-tip={t('터미널에서 이어 하기', 'Continue in Terminal')} aria-label={t('터미널에서 이어 하기 (claude --resume)', 'Continue in Terminal (claude --resume)')} onClick={() => outside(() => agentChatsApi.terminal(chat.id))}>{Icon.terminal}</IconButton>}</>}</dd></>}
       </dl>
     </section>
   )
@@ -67,7 +68,7 @@ function ChatArea({ chat, projects, topics }: { chat: Chat; projects?: { id: str
   const s = chat.scope
   const place = (rid: string) => (
     <span key={rid} className="ac-info-place"><PlaceMark rid={rid} projects={projects} tip={false} />
-      {rid === LIBRARY_RID ? placeName(rid) : <button className="a" data-ui="대화 프로젝트" onClick={() => go({ page: 'overview', rid })}>{placeName(rid, projects)}</button>}</span>
+      {rid === LIBRARY_RID ? placeName(rid) : <TextButton data-ui="대화 프로젝트" onClick={() => go({ page: 'overview', rid })}>{placeName(rid, projects)}</TextButton>}</span>
   )
   const app = chat.rid === APP_RID
   const where = app ? <span>{s.app ? t(`${otherAppName(s.app)} 저장소`, `${otherAppName(s.app)} repository`) : t('이 앱의 저장소', 'This app\'s repository')}</span>

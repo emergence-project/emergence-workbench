@@ -7,6 +7,7 @@ import { lang, t } from './i18n'
 import { qk, queryClient } from './queries'
 import { go, href } from './router'
 import { Tag } from './parts/Tag'
+import { TextButton } from './parts/Button'
 
 /**
  * 설정 › 기능 (2026-11-27 사용자 결정 "실험 기능을 플러그인으로, 컴퓨터마다", 11/28 "켜기 · 끄기" · "카드를 누르면 자세히, 설명은 그 화면에"):
@@ -77,8 +78,8 @@ export function FeatureSettings({ item }: { item?: string }) {
         {/* 단체방 · 토론: 아직 플러그인이 아니라 공개판에서 꺼져 있을 때만 줄로 (관리자 앱은 지금처럼 줄이 없다) */}
         {later && f.q.data?.groupRoom === false && ['group-room', 'debate'].map((id) => <LaterRow key={id} id={id} name={pick(LATER_TEXT[id]!.name!)} />)}
       </div>
-      {later && <p className="set-desc feat-foot">{t('추후 배포 예정인 기능은 이 판에서 켤 수 없습니다. 무엇인지는 ', 'Features marked as coming later cannot be turned on in this build. See what they are in ')}<a className="a" href={href({ page: 'about', part: 'research' })}>{t('소개 › 실험', 'About › Experiments')}</a>{t('에서 봅니다.', '.')}</p>}
-      <p className="set-desc feat-foot">{t('끌 수 없는 기본 기능(에이전트 대화, 기록, 지식 라이브러리 등)은 ', 'Built-in features that cannot be turned off (agent conversations, records, the knowledge library and so on) are described in ')}<a className="a" href={href({ page: 'about', part: 'layout' })}>{t('소개 › 앱의 구성', 'About › Layout')}</a>{t('에서 봅니다.', '.')}</p>
+      {later && <p className="set-desc feat-foot">{t('추후 배포 예정인 기능은 이 판에서 켤 수 없습니다. 무엇인지는 ', 'Features marked as coming later cannot be turned on in this build. See what they are in ')}<TextButton href={href({ page: 'about', part: 'research' })}>{t('소개 › 실험', 'About › Experiments')}</TextButton>{t('에서 봅니다.', '.')}</p>}
+      <p className="set-desc feat-foot">{t('끌 수 없는 기본 기능(에이전트 대화, 기록, 지식 라이브러리 등)은 ', 'Built-in features that cannot be turned off (agent conversations, records, the knowledge library and so on) are described in ')}<TextButton href={href({ page: 'about', part: 'layout' })}>{t('소개 › 앱의 구성', 'About › Layout')}</TextButton>{t('에서 봅니다.', '.')}</p>
     </>
   )
 }
@@ -148,7 +149,7 @@ function FeatureDetail({ p, lockedBy, toggle, held }: { p: PluginRow; lockedBy: 
         {toggle}
       </div>
       <p className="feat-desc">{pick(p.summary)}</p>
-      {p.about && <p className="feat-more"><a className="a solo" href={href({ page: 'about', part: p.about.part, ...(p.about.anchor && { anchor: p.about.anchor }) })}>{t('소개에서 자세히 보기', 'Read more in About')}</a></p>}
+      {p.about && <p className="feat-more"><TextButton className="solo" href={href({ page: 'about', part: p.about.part, ...(p.about.anchor && { anchor: p.about.anchor }) })}>{t('소개에서 자세히 보기', 'Read more in About')}</TextButton></p>}
       {lockedBy.length > 0 && <p className="feat-more">{locked(lockedBy)}</p>}
       <dl className="feat-facts">
         <Fact name={t('상태', 'Status')}>

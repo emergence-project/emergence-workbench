@@ -6,6 +6,7 @@ import { useState } from 'react'
 import type { ClaudeAccountRow } from './api'
 import { t } from './i18n'
 import { Icon } from './icons'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 type Spend = NonNullable<ClaudeAccountRow['spend']>
 /** 콘솔의 사용량 화면 */
@@ -37,13 +38,13 @@ export function SpendBar({ s, onLimit }: { s: Spend; onLimit?(limit: number | nu
         <span className="acct-limit-num">${usd(s.usd)}{s.limit !== undefined && ` / $${usd(s.limit)}`}</span>
       </span>
       {s.limit === undefined && !editing && <span className="muted">{t('월 한도를 적으면 막대로 보입니다', 'Enter a monthly limit to see a bar')}</span>}
-      {onLimit && !editing && <button className="icon-btn sm" data-ui="월 한도 수정" data-tip={t('월 한도 수정', 'Edit monthly limit')} aria-label={t('월 한도 수정', 'Edit monthly limit')} onClick={() => { setV(s.limit !== undefined ? String(s.limit) : ''); setEditing(true) }}>{Icon.pencil}</button>}
+      {onLimit && !editing && <IconButton sm data-ui="월 한도 수정" data-tip={t('월 한도 수정', 'Edit monthly limit')} aria-label={t('월 한도 수정', 'Edit monthly limit')} onClick={() => { setV(s.limit !== undefined ? String(s.limit) : ''); setEditing(true) }}>{Icon.pencil}</IconButton>}
       {editing && <span className="acct-spend-edit">
         <input className="input" autoFocus onFocus={(e) => e.target.select()} inputMode="decimal" value={v} placeholder="500" aria-label={t('월 한도 (달러, 비우면 지움)', 'Monthly limit (USD, empty to clear)')} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) save(); if (e.key === 'Escape') setEditing(false) }} />
-        <button className="btn" disabled={!ok} onClick={save}>{t('저장', 'Save')}</button>
-        <button className="btn" onClick={() => setEditing(false)}>{t('취소', 'Cancel')}</button>
+        <Button disabled={!ok} onClick={save}>{t('저장', 'Save')}</Button>
+        <Button onClick={() => setEditing(false)}>{t('취소', 'Cancel')}</Button>
       </span>}
-      <a className="a acct-console" data-ui="콘솔에서 보기" href={CONSOLE_USAGE_URL} target="_blank" rel="noreferrer">{t('콘솔에서 보기', 'Open in Console')} {Icon.external}</a>
+      <TextButton className="acct-console" data-ui="콘솔에서 보기" href={CONSOLE_USAGE_URL} target="_blank" rel="noreferrer">{t('콘솔에서 보기', 'Open in Console')} {Icon.external}</TextButton>
     </span>
   )
 }

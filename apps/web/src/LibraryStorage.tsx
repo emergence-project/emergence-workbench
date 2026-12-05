@@ -4,6 +4,7 @@ import { relativeTime } from './format'
 import { Icon } from './icons'
 import { go } from './router'
 import { t } from './i18n'
+import { TextButton } from './parts/Button'
 
 /**
  * 라이브러리 정보 (지식 · 논문 · 그림 첫 화면의 오른쪽 사이드바, requirements §8.1 "라이브러리 저장 위치").
@@ -49,8 +50,8 @@ export function LibraryStorage({ info, git, gitMore, icloud, drive, section }: {
         <span className="kh-store-ico" aria-hidden>{Icon.drive}</span>
         <div className="kh-store-body"><div className="kh-store-name">Google Drive</div>{drive}</div>
       </div>
-      <button className="a kh-manage" data-ui="라이브러리 관리" onClick={() => go({ page: 'settings', part: section ? `library-${section}` : 'library' })}>
-        <span className="kh-store-ico" aria-hidden>{Icon.settings}</span>{t('라이브러리 관리', 'Manage library')}</button>
+      <TextButton className="kh-manage" data-ui="라이브러리 관리" onClick={() => go({ page: 'settings', part: section ? `library-${section}` : 'library' })}>
+        <span className="kh-store-ico" aria-hidden>{Icon.settings}</span>{t('라이브러리 관리', 'Manage library')}</TextButton>
     </div>
   )
 }

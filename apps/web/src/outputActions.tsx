@@ -3,13 +3,14 @@
 import { useState, useSyncExternalStore } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { outputsApi, type OutputRow, type OutputStored } from './api'
-import { Dialog } from './dialogs'
+import { Dialog } from './parts/Dialog'
 import { flash } from './flash'
 import { qk } from './queries'
 import { plural, t } from './i18n'
 import { bytes } from './outputsView'
-import type { MoreItem } from './MoreMenu'
+import type { MoreItem } from './parts/MoreMenu'
 import { askPromote } from './OutputPromote'
+import { Button } from './parts/Button'
 
 // ---------- 삭제를 물을 것 (카드 메뉴 · 선택 줄 · 정보 칸이 열고, 작업물 화면이 창을 그린다) ----------
 let asking: string[] | null = null
@@ -67,8 +68,8 @@ export function OutputDeleteDialog({ list, onDone, onDelete }: { list: OutputRow
   return (
     <Dialog title={t(`파일 ${ok.length}개를 삭제할까요?`, `Delete ${plural(ok.length, 'file')}?`)} ui="작업물 삭제" onClose={close}
       footer={<>
-        <button className="btn" onClick={close} disabled={busy}>{t('취소', 'Cancel')}</button>
-        <button className="btn danger" disabled={busy || !ok.length} onClick={() => { setBusy(true); void onDelete(ok).finally(() => { setBusy(false); onDone() }) }}>{t('삭제', 'Delete')}</button>
+        <Button onClick={close} disabled={busy}>{t('취소', 'Cancel')}</Button>
+        <Button danger disabled={busy || !ok.length} onClick={() => { setBusy(true); void onDelete(ok).finally(() => { setBusy(false); onDone() }) }}>{t('삭제', 'Delete')}</Button>
       </>}>
       <div className="out-del" data-ui="작업물 삭제 내용">
         <ul className="out-del-list">{ok.map((o) => <li key={o.id}><b>{o.name}</b><span className="muted">{versionsText(o)} · {bytes(o.total)}</span></li>)}</ul>

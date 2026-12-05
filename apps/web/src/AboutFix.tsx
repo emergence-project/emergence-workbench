@@ -5,6 +5,7 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { href } from './router'
 import { draftSource } from './unsent'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 소개 고치기 탭 (11/20 시안 3절 안 C, 「시안대로 구현하자」).
@@ -179,22 +180,22 @@ export function AboutFixTab({ root, partName, sectionKey }: {
         <p className="about-fix-old" data-ui="지금 글">{cur.before}</p>
         <textarea className="about-fix-new" data-ui="고친 글" value={draft} rows={4} onChange={(e) => setDraft(e.target.value)} aria-label={t('고친 글', 'Edited text')} autoFocus />
         <div className="about-fix-tools"><span className="sp" />
-          <button className="btn" onClick={() => { setCur(null); setDraft('') }}>{t('취소', 'Cancel')}</button>
-          <button className="btn" data-ui="담기" disabled={draft.trim() === cur.before} onClick={add}>{t('담기', 'Add')}</button>
+          <Button onClick={() => { setCur(null); setDraft('') }}>{t('취소', 'Cancel')}</Button>
+          <Button data-ui="담기" disabled={draft.trim() === cur.before} onClick={add}>{t('담기', 'Add')}</Button>
         </div>
       </>}
       <div className="about-fix-basket" data-ui="담은 곳">
         <b>{t(`담은 곳 ${basket.length}`, `${basket.length} added`)}</b>
         {basket.length > 0 && <ul>{basket.map((c) => (
           <li key={`${c.part} ${c.where}`}><span title={`${c.before} → ${c.after}`}>{c.part === partName ? c.where : `${c.part} › ${c.where}`}</span>
-            <button className="icon-btn" aria-label={t('제거', 'Remove')} data-tip={t('제거', 'Remove')} onClick={() => setBasket((b) => b.filter((x) => x !== c))}>{Icon.x}</button></li>
+            <IconButton sm aria-label={t('제거', 'Remove')} data-tip={t('제거', 'Remove')} onClick={() => setBasket((b) => b.filter((x) => x !== c))}>{Icon.x}</IconButton></li>
         ))}</ul>}
         <input className="about-fix-line" data-ui="바라는 점" value={wish} onChange={(e) => setWish(e.target.value)} disabled={busy}
           placeholder={t('바라는 점 (줄 추가 · 순서 변경처럼 글로 하기 어려운 것)', 'Other wishes (things hard to do as text, such as adding a row or reordering)')} aria-label={t('바라는 점', 'Other wishes')} />
         <div className="about-fix-tools"><span className="sp" />
-          <button className="btn primary" data-ui="피드백으로 보내기" disabled={busy || (!basket.length && !wish.trim())} onClick={() => void send()}>{t('피드백으로 보내기', 'Send as feedback')}</button>
+          <Button primary data-ui="피드백으로 보내기" disabled={busy || (!basket.length && !wish.trim())} onClick={() => void send()}>{t('피드백으로 보내기', 'Send as feedback')}</Button>
         </div>
-        {note && <p className="muted">{note}{sentKey && <> <a className="a" href={href({ page: 'feedback', key: sentKey })}>{t('피드백에서 보기 ›', 'See in Feedback ›')}</a></>}</p>}
+        {note && <p className="muted">{note}{sentKey && <> <TextButton href={href({ page: 'feedback', key: sentKey })}>{t('피드백에서 보기 ›', 'See in Feedback ›')}</TextButton></>}</p>}
       </div>
     </div>
   )

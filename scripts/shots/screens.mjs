@@ -244,6 +244,8 @@ export const DEFAULT_SCREENS = [
   ['about-flow', '#/about/project/flow', '흐름'],
   // 부품 견본 (12/5): 공용 컴포넌트의 실제 모양
   ['about-parts', '#/about/design/parts', '부품 견본'],
+  // 상태별 모양 (12/5): 가리킬 때 · 누를 때 · 초점 · 못 누름을 밝게 · 어둡게 판에 멈춰 보인다
+  ['about-parts-states', '#/about/design/parts', '[data-ui="상태별 모양"]'],
   // 소개 › 프로젝트 화면 › 화면의 짜임의 그림 (11/23): 상단바 · 레일 · 두 사이드바 · 주 패널 · 옆 패널
   ['about-layout', '#/about/project/screen-layout', '화면의 짜임'],
   // 소개 › 구성과 용어 쪽의 용어 절: 글의 짜임 그림에 흐름 · 맡긴 일, 용어에 흐름 · 주장 · 시도 (11/19, 11/27 정의와 원칙에서 옮김)
@@ -271,6 +273,8 @@ export const DEFAULT_SCREENS = [
   ['about-check-history', '#/about/principles', '이력 표', ['+맥락 칸 켜고 끄기', '+이력 보기', '[data-ui="이력 표"] [data-ui="전후 보기"]', '[data-ui="이력 표"] [data-ui="고칠 점"]']],
   ['about-fix', '#/about', '소개 고치기', ['[data-ui="소개 사이드바 갈래"] button:is([aria-label="수정"], [aria-label="Edit"])', '[data-ui="정의"] .about-lead']],
   ['settings', '#/settings', '설정'],
+  // 설정 › 화면 › 부품 모양 (12/5): 다섯 줄과 견본
+  ['settings-parts-look', '#/settings/screen', '부품 모양'],
   // 혼자 쓰기 (12/2 공개 배포 준비, 새 설치의 기본): 이름이 -solo로 끝나면 「여러 기기로 쓰기」를 끈 채 찍는다 (shots.mjs). 설정 목록에 기기 관리 · 폰에서 보기 없이 고급 › 여러 기기로 쓰기
   ['settings-solo', '#/settings', '설정'],
   ['settings-devices-solo', '#/settings/devices', '여러 기기로 쓰기'],

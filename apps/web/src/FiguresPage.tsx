@@ -3,7 +3,7 @@ import { subjectsApi, matchesSubject } from './api/subjects'
 import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react'
 import { figuresApi, LIBRARY_SCOPE, type FigureList, type FigureRow } from './api'
 import { FIGURES_CHANGED, forgetFigures, useFigureList, useFigureListState } from './figureEmbed'
-import { cardClass } from './Card'
+import { cardClass } from './parts/Card'
 import { FigurePreview } from './FigurePreview'
 import { Icon } from './icons'
 import { InfoSection, routeOfNote } from './RightSidebar'
@@ -20,6 +20,7 @@ import { openRight } from './noteScreen'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 그림 라이브러리 (10/4 19:10 피드백 "반복해서 쓰는 그림을 공용 자산으로").
@@ -226,7 +227,7 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
         </div>
         <div className="scroll fg-scroll">
           {!data && (error
-            ? <Empty className="fg-empty">{t('그림 목록을 읽지 못했습니다', 'Could not read the figure list')}: {error} <button className="btn sm" onClick={forgetFigures}>{t('다시 읽기', 'Reload')}</button></Empty>
+            ? <Empty className="fg-empty">{t('그림 목록을 읽지 못했습니다', 'Could not read the figure list')}: {error} <Button sm onClick={forgetFigures}>{t('다시 읽기', 'Reload')}</Button></Empty>
             : <Empty className="fg-empty">{t('불러오는 중…', 'Loading…')}</Empty>)}
           {data && !data.library && <div className="banner">{t('공용 라이브러리 폴더가 아직 없어 프로젝트 전용 그림만 보입니다. ', 'No shared library folder yet, so only project figures show. ')}<LibraryLink />{t('에서 폴더를 정해 주세요.', ' is where you set it.')}</div>}
           {data && (view === 'cards'
@@ -288,12 +289,12 @@ function FigureView({ open, data, error, strip, listLabel, rightOpen, onSaved }:
     <main className={`stage full fg fg-open${rightOpen ? ' with-side' : ''}`} data-ui="그림 보기">
       <section className="pane fg-view">
         <div className="pane-head" data-ui="머리줄">
-          <span className="crumb"><button className="a" onClick={back}>{listLabel}</button> › <b title={fig?.name}>{fig?.name ?? ''}</b></span>
+          <span className="crumb"><TextButton onClick={back}>{listLabel}</TextButton> › <b title={fig?.name}>{fig?.name ?? ''}</b></span>
           <span className="sp" />
           {at >= 0 && n > 1 && <>
             <span className="muted fg-count">{at + 1}/{n}</span>
-            <button className="icon-btn" data-ui="앞뒤 그림" data-ui-item="이전" data-tip={t('이전 그림 (←)', 'Previous figure (←)')} aria-label={t('이전 그림', 'Previous figure')} onClick={() => step(-1)}>{Icon.back}</button>
-            <button className="icon-btn" data-ui="앞뒤 그림" data-ui-item="다음" data-tip={t('다음 그림 (→)', 'Next figure (→)')} aria-label={t('다음 그림', 'Next figure')} onClick={() => step(1)}>{Icon.forward}</button>
+            <IconButton data-ui="앞뒤 그림" data-ui-item="이전" data-tip={t('이전 그림 (←)', 'Previous figure (←)')} aria-label={t('이전 그림', 'Previous figure')} onClick={() => step(-1)}>{Icon.back}</IconButton>
+            <IconButton data-ui="앞뒤 그림" data-ui-item="다음" data-tip={t('다음 그림 (→)', 'Next figure (→)')} aria-label={t('다음 그림', 'Next figure')} onClick={() => step(1)}>{Icon.forward}</IconButton>
           </>}
         </div>
         <div className="fg-view-stage" data-ui="그림 크게">
@@ -397,8 +398,8 @@ function FigureSide({ fig, data, onSaved }: { fig: FigureRow | undefined; data: 
   return (
     <InfoOrAgent ui="그림 정보" infoClass="fg-rs" onSaved={onSaved}>
       <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span>
-        {fig && data && <button className={`icon-btn${editing ? ' on' : ''}`} data-ui="정보 고치기" aria-pressed={editing} disabled={busy}
-          data-tip={editing ? t('편집 완료', 'Done editing') : t('수정 — 이름 · 설명 · 분류', 'Edit name, description and subjects')} aria-label={t('수정 — 이름 · 설명 · 분류', 'Edit name, description and subjects')} onClick={toggle}>{Icon.pencil}</button>}
+        {fig && data && <IconButton on={editing} data-ui="정보 고치기" aria-pressed={editing} disabled={busy}
+          data-tip={editing ? t('편집 완료', 'Done editing') : t('수정 — 이름 · 설명 · 분류', 'Edit name, description and subjects')} aria-label={t('수정 — 이름 · 설명 · 분류', 'Edit name, description and subjects')} onClick={toggle}>{Icon.pencil}</IconButton>}
       </div>
       {fig && data
         ? <FigureInfo fig={fig} data={data} editing={editing} busy={busy} name={name} desc={desc} onName={setName} onDesc={setDesc} onSave={() => void save()} onCancel={() => { setEditing(false); setName(fig.name); setDesc(fig.description ?? '') }} onSaved={onSaved} />
@@ -424,7 +425,7 @@ function FigureInfo({ fig, data, editing, busy, name, desc, onName, onDesc, onSa
   // 고친 때: 그림 파일(mtime)이나 figures.yaml(hash)이 바뀌면 다시 받는다
   const last = useLastChange(`${fig.id}|${fig.mtime}|${fig.subjectsHash}`, () => figuresApi.lastChange(fig.id))
   const usageRow = (u: FigureRow['uses'][number]): ReactNode => (u.rid && u.type !== 'concept'
-    ? <button className="a fg-use" onClick={() => go(routeOfNote(u.rid!, { ...u, type: u.type as 'note' | 'calc' }))}>{u.title}<span className="muted"> · {scopeTitle(data, u.rid)}</span></button>
+    ? <TextButton className="fg-use" onClick={() => go(routeOfNote(u.rid!, { ...u, type: u.type as 'note' | 'calc' }))}>{u.title}<span className="muted"> · {scopeTitle(data, u.rid)}</span></TextButton>
     : <span className="fg-use">{u.title}<span className="muted"> · {t('개념노트', 'Concept note')}</span></span>)
   const subjectIds = tree?.enabled ? (fig.subjects ?? []).filter((id) => tree.items.some((s) => s.id === id)) : []
   const subjects = !tree?.enabled ? undefined
@@ -441,9 +442,9 @@ function FigureInfo({ fig, data, editing, busy, name, desc, onName, onDesc, onSa
         file={<>
           <span className="mono" title={fig.path}>{fig.file}</span>
           <InfoActs>
-            <button className="btn sm" data-tip={`${t('노트에 넣는 글 복사', 'Copy the embed for a note')} — ${embed}`} onClick={() => run(() => navigator.clipboard.writeText(embed).then(() => onSaved(`${t('복사했습니다', 'Copied')}: ${embed}`)))}>{t('복사', 'Copy')}</button>
-            <button className="btn sm" onClick={() => run(() => figuresApi.open(fig.id))}>{t('원본 수정', 'Edit source')}</button>
-            <button className="btn sm" onClick={() => run(() => figuresApi.open(fig.id, true))}>{revealLabel()}</button>
+            <Button sm data-tip={`${t('노트에 넣는 글 복사', 'Copy the embed for a note')} — ${embed}`} onClick={() => run(() => navigator.clipboard.writeText(embed).then(() => onSaved(`${t('복사했습니다', 'Copied')}: ${embed}`)))}>{t('복사', 'Copy')}</Button>
+            <Button sm onClick={() => run(() => figuresApi.open(fig.id))}>{t('원본 수정', 'Edit source')}</Button>
+            <Button sm onClick={() => run(() => figuresApi.open(fig.id, true))}>{revealLabel()}</Button>
           </InfoActs>
         </>}
         changed={lastChangeText(last)}
@@ -458,8 +459,8 @@ function FigureInfo({ fig, data, editing, busy, name, desc, onName, onDesc, onSa
           <p className="muted">{t('이름을 바꾸면 노트의 ![[예전 이름]]은 파일 이름으로만 이어집니다.', 'After a rename, ![[old name]] in notes still links only by file name.')}</p>
           {tree?.enabled && <p className="muted">{t('분류는 고르면 바로 저장됩니다. 이름 · 설명은 저장을 누르거나 연필을 끌 때 저장됩니다.', 'Subjects are saved as soon as you choose. The name and description are saved when you press Save or turn the pencil off.')}</p>}
           <div className="fg-rs-row">
-            <button className="btn sm primary" disabled={busy || !name.trim()} onClick={onSave}>{t('저장', 'Save')}</button>
-            <button className="btn sm ghost" disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</button>
+            <Button sm primary disabled={busy || !name.trim()} onClick={onSave}>{t('저장', 'Save')}</Button>
+            <Button sm ghost disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</Button>
           </div>
         </div>
       )}

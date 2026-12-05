@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Icon } from './icons'
-import { t } from './i18n'
-import { useDismiss } from './useDismiss'
-import { menuPlace, type Anchor, type MenuPlace } from './menuPlace'
-import { Select } from './parts/Select'
+import { Icon } from '../icons'
+import { t } from '../i18n'
+import { useDismiss } from '../useDismiss'
+import { menuPlace, type Anchor, type MenuPlace } from '../menuPlace'
+import { Select } from './Select'
+import { IconButton } from './Button'
 
 export interface MoreItem {
   label: string
@@ -139,7 +140,7 @@ export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'
   return <span className="more-menu" ref={box}>
     {chip
       ? <button type="button" className={`pop-chip${chip.className ? ` ${chip.className}` : ''}${at || on ? ' on' : ''}`} data-ui={ui} title={tip} aria-label={tip} aria-haspopup="menu" aria-expanded={at !== null} disabled={disabled} onClick={toggle}>{chip.label}<span className="pop-chip-caret" aria-hidden>{Icon.caret}</span></button>
-      : <button type="button" className={`icon-btn${small ? ' sm' : ''}${at || on ? ' on' : ''} tip-end`} data-ui={ui} data-tip={tip} aria-label={tip} aria-haspopup="menu" aria-expanded={at !== null} disabled={disabled} onClick={toggle}>{icon}</button>}
+      : <IconButton type="button" sm={small} on={!!at || on} className="tip-end" data-ui={ui} data-tip={tip} aria-label={tip} aria-haspopup="menu" aria-expanded={at !== null} disabled={disabled} onClick={toggle}>{icon}</IconButton>}
     {at && <div className={`menu more-menu-pop${pop ? ' pop-menu' : ''}`} role="menu" data-ui="더 보기 항목" ref={menuEl} style={{ ...at, overflowY: at.maxHeight === undefined ? undefined : 'auto' }}>
       {title && <div className="pop-menu-title">{title}</div>}
       {runs(items).map((run) => run.radio

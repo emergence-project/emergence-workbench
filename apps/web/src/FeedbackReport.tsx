@@ -23,6 +23,7 @@ import { MemoText } from './memo'
 import { uiShown } from './uiNames'
 import { Tag } from './parts/Tag'
 import { SegmentedInline } from './parts/Segmented'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /** 종류는 에이전트가 처리하며 가린다 (status.yaml의 kind). 아직이면 날짜 파일의 종류 */
 export const kindOf = (e: FeedbackItem): string => e.status?.kind ?? e.kind
@@ -86,10 +87,10 @@ function Foot({ e, row, onReply, stale }: { e: FeedbackItem; row: RowState; onRe
       <span className="muted fbp-foot-hint">{footHint(row)}</span>
       {error && <span className="error-text">{error}</span>}
       <span className="sp" />
-      <button type="button" className="btn" data-ui="의견 남기기" onClick={onReply}>{t('의견 보내기', 'Send a reply')}</button>
+      <Button type="button" data-ui="의견 남기기" onClick={onReply}>{t('의견 보내기', 'Send a reply')}</Button>
       {/* 보던 판보다 새 판이 있으면 그 판을 보기 전에는 승인하지 않는다 (위 새 판 알림의 보기) */}
-      {go && primary === '진행' && <button type="button" className="btn primary" data-ui="이대로 진행" disabled={busy || stale} title={stale ? t('새 판을 먼저 보세요', 'See the new version first') : t('이 보고서대로 만들게 합니다', 'Have it built as this report says')} onClick={send}>{t('이대로 진행', 'Go ahead')}</button>}
-      {go && primary === '승인' && <button type="button" className="btn primary" data-ui="처리 승인" disabled={busy || stale} title={stale ? t('새 판을 먼저 보세요', 'See the new version first') : t('이 처리를 그대로 끝냅니다', 'Accept this handling as is')} onClick={send}>{t('확인 · 닫기', 'Confirm · close')}</button>}
+      {go && primary === '진행' && <Button type="button" primary data-ui="이대로 진행" disabled={busy || stale} title={stale ? t('새 판을 먼저 보세요', 'See the new version first') : t('이 보고서대로 만들게 합니다', 'Have it built as this report says')} onClick={send}>{t('이대로 진행', 'Go ahead')}</Button>}
+      {go && primary === '승인' && <Button type="button" primary data-ui="처리 승인" disabled={busy || stale} title={stale ? t('새 판을 먼저 보세요', 'See the new version first') : t('이 처리를 그대로 끝냅니다', 'Accept this handling as is')} onClick={send}>{t('확인 · 닫기', 'Confirm · close')}</Button>}
     </div>
   )
 }
@@ -181,9 +182,9 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
           {confirmedInChat(e) && st?.confirmed && <Tag data-ui="대화에서 확인함" title={t('이 처리를 한 대화에서 결과를 보고 끝내서, 승인을 다시 묻지 않고 닫았습니다. 다시 열려면 의견을 보냅니다', 'You saw the result and closed this in the conversation that handled it, so it was closed without asking you to approve again. Send a reply to reopen it')}>{t('대화에서 확인함', 'Confirmed in conversation')} · {whenOf(st.confirmed)}</Tag>}
           <span className="sp" />
           <AgentLine e={e} />
-          {canEdit && <button type="button" className={`icon-btn fbp-rep-edit${editing ? ' on' : ''}`} data-ui="보고서 수정" data-tip={t('수정', 'Edit')} aria-label={t('보고서 수정', 'Edit the report')} aria-pressed={editing}
-            onClick={() => { if (editing) stopEdit(); else { setEditError(null); setConflicts(new Set()); setDraft(draftOf(view, st?.handled_at)) } }}>{Icon.pencil}</button>}
-          <button type="button" className="icon-btn fbp-foldback" data-ui="접기" data-tip={t('접기', 'Collapse')} aria-label={t('접기', 'Collapse')} onClick={onFold}>{Icon.fold}</button>
+          {canEdit && <IconButton type="button" on={editing} className="fbp-rep-edit" data-ui="보고서 수정" data-tip={t('수정', 'Edit')} aria-label={t('보고서 수정', 'Edit the report')} aria-pressed={editing}
+            onClick={() => { if (editing) stopEdit(); else { setEditError(null); setConflicts(new Set()); setDraft(draftOf(view, st?.handled_at)) } }}>{Icon.pencil}</IconButton>}
+          <IconButton type="button" className="fbp-foldback" data-ui="접기" data-tip={t('접기', 'Collapse')} aria-label={t('접기', 'Collapse')} onClick={onFold}>{Icon.fold}</IconButton>
         </div>
         {stale && <NewVersion n={versionOf(e.status)} at={cur} onShow={() => setSeen(cur)} />}
         <StageLine e={e} row={row} />
@@ -223,8 +224,8 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
               <span className="muted">{t('저장하면 대화에 「보고서를 고침」으로 남고, 에이전트가 다음 판에 반영합니다.', 'Saving leaves "Edited the report" in the conversation, and the agent puts it in the next version.')}</span>
               {editError && <span className="error-text" role="alert">{editError}</span>}
               <span className="sp" />
-              <button type="button" className="a" onClick={stopEdit}>{t('취소', 'Cancel')}</button>
-              <button type="button" className="btn primary tip-end" data-ui="보고서 저장" disabled={saving} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={save}>{t('저장', 'Save')}</button>
+              <TextButton type="button" onClick={stopEdit}>{t('취소', 'Cancel')}</TextButton>
+              <Button type="button" primary className="tip-end" data-ui="보고서 저장" disabled={saving} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={save}>{t('저장', 'Save')}</Button>
             </div>
           )
           : <Foot e={e} row={row} onReply={reply} stale={stale} />}
@@ -251,7 +252,7 @@ const EdTitle = ({ draft, setDraft }: { draft: ReportDraft; setDraft(d: ReportDr
 export function Spot({ e }: { e: FeedbackItem }) {
   const name = uiShown(e.target)
   return e.route
-    ? <button type="button" className="a fbp-spot" data-ui="그 자리로 가기" title={`${t('그 자리로 가기', 'Go to the spot')}: ${name}`} onClick={(ev) => { ev.stopPropagation(); jumpToFeedbackTarget(e.route, e.target) }}>{name}</button>
+    ? <TextButton type="button" className="fbp-spot" data-ui="그 자리로 가기" title={`${t('그 자리로 가기', 'Go to the spot')}: ${name}`} onClick={(ev) => { ev.stopPropagation(); jumpToFeedbackTarget(e.route, e.target) }}>{name}</TextButton>
     : <span className="fbp-spot">{name}</span>
 }
 
@@ -263,7 +264,7 @@ function Original({ e }: { e: FeedbackItem }) {
   if (!e.status?.clean) return original
   return <>
     {raw ? original : <div className="fbp-text"><MemoText text={e.status.clean} /></div>}
-    <button type="button" className="a fbp-raw" onClick={() => setRaw((v) => !v)}>{raw ? t('교정문 보기', 'Show corrected text') : t('원문 보기', 'Show original')}</button>
+    <TextButton sm type="button" className="fbp-raw" onClick={() => setRaw((v) => !v)}>{raw ? t('교정문 보기', 'Show corrected text') : t('원문 보기', 'Show original')}</TextButton>
   </>
 }
 
@@ -293,9 +294,9 @@ export function FeedbackText({ e, locked, bubble, onChanged }: { e: Pick<Feedbac
         <MemoText text={e.text} />
         {/* 10/4 15:54 "고치기 지우기 우측 상단으로 옮기고 아이콘으로" */}
         <span className="fbp-edit fbp-edit-icons hover-actions">
-          {!locked && <button className="icon-btn sm" title={t('수정', 'Edit')} aria-label={t(`수정: ${e.date} ${e.time} 피드백`, `Edit: ${e.date} ${e.time} feedback`)} onClick={() => { setDraft(e.text); setKind(pickable(e.kind)); setEditing(true) }}>{Icon.pencil}</button>}
-          <button className="icon-btn sm" title={t('삭제', 'Delete')} aria-label={t(`삭제: ${e.date} ${e.time} 피드백`, `Delete: ${e.date} ${e.time} feedback`)}
-            onClick={() => void askConfirm({ title: t('이 피드백을 지울까요?', 'Delete this feedback?'), hint: t('그날 피드백 파일에서 이 항목만 지워지고, 처리 기록(feedback/status.yaml)은 그대로 남습니다.', 'Only this item is removed from that day\'s feedback file. The handling record (feedback/status.yaml) stays.'), ok: t('삭제', 'Delete') }).then((y) => { if (y) save(null) })}>{Icon.trash}</button>
+          {!locked && <IconButton sm title={t('수정', 'Edit')} aria-label={t(`수정: ${e.date} ${e.time} 피드백`, `Edit: ${e.date} ${e.time} feedback`)} onClick={() => { setDraft(e.text); setKind(pickable(e.kind)); setEditing(true) }}>{Icon.pencil}</IconButton>}
+          <IconButton sm title={t('삭제', 'Delete')} aria-label={t(`삭제: ${e.date} ${e.time} 피드백`, `Delete: ${e.date} ${e.time} feedback`)}
+            onClick={() => void askConfirm({ title: t('이 피드백을 지울까요?', 'Delete this feedback?'), hint: t('그날 피드백 파일에서 이 항목만 지워지고, 처리 기록(feedback/status.yaml)은 그대로 남습니다.', 'Only this item is removed from that day\'s feedback file. The handling record (feedback/status.yaml) stays.'), ok: t('삭제', 'Delete') }).then((y) => { if (y) save(null) })}>{Icon.trash}</IconButton>
         </span>
         {error && <div className="error-text">{error}</div>}
       </div>
@@ -309,8 +310,8 @@ export function FeedbackText({ e, locked, bubble, onChanged }: { e: Pick<Feedbac
         <SegmentedInline small className="fbp-kind" role="radiogroup" aria-label={t('유형', 'Type')} data-ui="피드백 유형 고르기">
           {PICKABLE.map((k) => <button key={k} type="button" role="radio" className={kind === k ? 'on' : ''} aria-checked={kind === k} onClick={() => setKind(k)}>{kindName(k)}</button>)}
         </SegmentedInline>
-        <button className="btn" onClick={cancel}>{t('취소', 'Cancel')}</button>
-        <button className="btn primary tip-end" disabled={!draft.trim()} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={() => save(draft)}>{t('저장', 'Save')}</button>
+        <Button onClick={cancel}>{t('취소', 'Cancel')}</Button>
+        <Button primary className="tip-end" disabled={!draft.trim()} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={() => save(draft)}>{t('저장', 'Save')}</Button>
       </span>
       {error && <div className="error-text">{error}</div>}
     </div>

@@ -8,6 +8,7 @@ import { go } from './router'
 import { josa, plural, t } from './i18n'
 import { Icon } from './icons'
 import { stuckSinceLine, stuckUpdate, type StuckUpdate } from './updateStuck'
+import { Button, TextButton } from './parts/Button'
 
 /** 피드백 처리 상태의 화면 이름 (값은 status.yaml 그대로) */
 const STATE_TEXT: Record<string, string> = { 반영: t('반영', 'Applied'), 답변: t('답변', 'Answered'), 보류: t('보류', 'On hold'), 승인: t('승인', 'Approved'), 거절: t('거절', 'Declined'), '확인 필요': t('질의', 'Asked'), 동의: t('동의', 'Agreed'), 나중에: t('추후', 'Later') }
@@ -343,8 +344,8 @@ export function AppUpdate() {
   const { enabled, status, phase, message, error, failed, bundled, release } = useAppUpdateState()
   useEffect(() => { void checkAppUpdate() }, [])
 
-  if (enabled === false && bundled && release) return <p className="set-desc" data-ui="앱 업데이트 안내"><b>{t(`새 버전 v${release.version}${josa(release.version, '이')} 있습니다. `, `Version v${release.version} is available. `)}</b><a className="a" href={release.download ?? release.url} target="_blank" rel="noreferrer">{t('설치 파일 받기', 'Download the installer')}</a>{t(' → 받은 파일을 실행하면 바뀝니다(설정과 프로젝트는 그대로).', ' → run it to update (settings and projects stay).')}</p>
-  if (enabled === false && bundled) return <p className="set-desc" data-ui="앱 업데이트 안내">{t('새 버전이 나오면 레일에 알림이 뜹니다. ', 'A notice appears in the left rail when a new version is out. ')}{t('설치 파일로 깐 앱은 스스로 업데이트하지 않습니다. 새 버전은 ', 'An app installed from an installer does not update itself. Download the new version from ')}<a className="a" href={RELEASES} target="_blank" rel="noreferrer">{t('릴리스 쪽', 'the releases page')}</a>{t('에서 설치 파일을 받아 다시 설치합니다(설정과 프로젝트는 그대로).', ' and install it again (settings and projects stay).')}</p>
+  if (enabled === false && bundled && release) return <p className="set-desc" data-ui="앱 업데이트 안내"><b>{t(`새 버전 v${release.version}${josa(release.version, '이')} 있습니다. `, `Version v${release.version} is available. `)}</b><TextButton href={release.download ?? release.url} target="_blank" rel="noreferrer">{t('설치 파일 받기', 'Download the installer')}</TextButton>{t(' → 받은 파일을 실행하면 바뀝니다(설정과 프로젝트는 그대로).', ' → run it to update (settings and projects stay).')}</p>
+  if (enabled === false && bundled) return <p className="set-desc" data-ui="앱 업데이트 안내">{t('새 버전이 나오면 레일에 알림이 뜹니다. ', 'A notice appears in the left rail when a new version is out. ')}{t('설치 파일로 깐 앱은 스스로 업데이트하지 않습니다. 새 버전은 ', 'An app installed from an installer does not update itself. Download the new version from ')}<TextButton href={RELEASES} target="_blank" rel="noreferrer">{t('릴리스 쪽', 'the releases page')}</TextButton>{t('에서 설치 파일을 받아 다시 설치합니다(설정과 프로젝트는 그대로).', ' and install it again (settings and projects stay).')}</p>
   if (enabled === false) return <p className="set-desc" data-ui="앱 업데이트 안내">{t('개발용 예제 모드에서는 앱 업데이트를 쓰지 않습니다.', 'App updates are off in sample mode for development.')}</p>
   const pending = status && status.behind === 0 && status.head !== status.running
   const busy = phase !== 'idle'
@@ -380,13 +381,13 @@ export function AppUpdate() {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 'var(--sp-2)' }}>
-          <button className="btn" disabled={busy} onClick={() => void checkAppUpdate()}>{t('다시 확인', 'Check again')}</button>
+          <Button disabled={busy} onClick={() => void checkAppUpdate()}>{t('다시 확인', 'Check again')}</Button>
           {status?.waitingAgents !== undefined
-            ? <button className="btn primary" data-ui="지금 다시 시작" disabled={busy} onClick={() => void restartNow()}
-                title={t('대화를 기다리지 않고 다시 시작합니다. 돌던 차례는 다시 켜진 뒤 이어 가고, 허락 카드는 남아 답하면 이어 갑니다. 뒤에서 돌던 계산은 끊깁니다', 'Restart without waiting. Running turns resume after the restart, permission cards stay and continue once answered, and background runs stop')}>{t('지금 다시 시작', 'Restart now')}</button>
+            ? <Button primary data-ui="지금 다시 시작" disabled={busy} onClick={() => void restartNow()}
+                title={t('대화를 기다리지 않고 다시 시작합니다. 돌던 차례는 다시 켜진 뒤 이어 가고, 허락 카드는 남아 답하면 이어 갑니다. 뒤에서 돌던 계산은 끊깁니다', 'Restart without waiting. Running turns resume after the restart, permission cards stay and continue once answered, and background runs stop')}>{t('지금 다시 시작', 'Restart now')}</Button>
             : newScreen(status) && !pending && status?.behind === 0
-              ? <button className="btn primary" onClick={() => location.reload()}>{t('새로 고침', 'Reload')}</button>
-              : <button className="btn primary" disabled={busy || !canUpdate(status)} onClick={() => void runAppUpdate()}>{t('업데이트하고 다시 시작', 'Update and restart')}</button>}
+              ? <Button primary onClick={() => location.reload()}>{t('새로 고침', 'Reload')}</Button>
+              : <Button primary disabled={busy || !canUpdate(status)} onClick={() => void runAppUpdate()}>{t('업데이트하고 다시 시작', 'Update and restart')}</Button>}
         </div>
       </div>
       {by && by.total > 3 && (

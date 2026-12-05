@@ -2,6 +2,7 @@ import { createElement, type ComponentType, type ReactNode } from 'react'
 import { parseAboutMd, type AboutLine, type AboutMd } from '@rw/core'
 import * as figures from '../aboutFigures'
 import type { AboutItem, AboutSection } from './types'
+import { TextButton } from '../parts/Button'
 
 // 소개 절 파일 about/<쪽>/<절>.md (11/27 "소개를 에이전트가 읽는 정본으로"): 형식은 packages/core/src/about-md.ts.
 // .tsx 절과 같은 AboutSection으로 바꿔 쪽 파일이 그대로 늘어놓는다. 열쇠는 "<쪽>/<절>".
@@ -22,7 +23,7 @@ export function inline(line: AboutLine): ReactNode {
   return line.map((x, i) => typeof x === 'string' ? x
     : 'b' in x ? <b key={i}>{inline(x.b)}</b>
     : 'code' in x ? <code key={i}>{x.code}</code>
-    : <a key={i} className="a" href={x.href} {...(/^https?:/.test(x.href) && { target: '_blank', rel: 'noreferrer' })}>{inline(x.a)}</a>)
+    : <TextButton key={i} href={x.href} {...(/^https?:/.test(x.href) && { target: '_blank', rel: 'noreferrer' })}>{inline(x.a)}</TextButton>)
 }
 
 const items = (lines: AboutLine[], sub: AboutLine[][] = []): AboutItem[] => lines.map((l, i) => ({

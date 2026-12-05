@@ -4,7 +4,7 @@ import { docPreviewHtml } from './docPreviewHtml'
 import { docPreviewText, guessFormat, type PreviewFormat } from './docPreviewText'
 import { cachedPdfThumb, pdfThumb } from './pdfThumb'
 import { conceptsApi, req } from './api'
-import { Card, CardActions } from './Card'
+import { Card, CardActions } from './parts/Card'
 import { useConceptMacros } from './conceptMacros'
 
 /**

@@ -7,6 +7,7 @@ import { eulReul, josa, t } from './i18n'
 import { Icon } from './icons'
 import { MemoText } from './memo'
 import { Tag } from './parts/Tag'
+import { Button, TextButton } from './parts/Button'
 
 /**
  * 피드백 처리 · 답에 붙은 시안 (11/19 "고르지 않은 결정은 피드백에서 시안을 제대로 볼 수 없어서"):
@@ -45,7 +46,7 @@ export function MockupThumbs({ ms, onOpen }: { ms: FeedbackMockup[]; onOpen(k: n
           {m.pic && <button type="button" className="ac-mockup-pic" aria-label={t(`시안 ${m.name} 크게 보기`, `View mockup ${m.name} large`)} onClick={() => onOpen(shown.indexOf(m))}><img src={mockupUrl(m.pic)} alt={m.name} loading="lazy" /></button>}
           <figcaption>
             <span className="mono ac-mockup-name">{m.name}</span>
-            {m.html && <a className="a" data-ui="시안 새 창" href={mockupUrl(m.html)} target="_blank" rel="noopener noreferrer">{t('html 새 창에서 열기 ↗', 'Open html in new window ↗')}</a>}
+            {m.html && <TextButton data-ui="시안 새 창" href={mockupUrl(m.html)} target="_blank" rel="noopener noreferrer">{t('html 새 창에서 열기 ↗', 'Open html in new window ↗')}</TextButton>}
           </figcaption>
         </figure>
       ))}
@@ -121,8 +122,8 @@ export function Decide({ e, name }: { e: FeedbackItem; name: string }) {
       )}
       <div className="fbp-mockup-decide-row">
         {!talk && error && <span className="error-text">{error}</span>}
-        {!talk && <button type="button" className="btn" data-ui="시안 논의" disabled={busy} title={t('수정 전에 이 시안을 두고 이야기합니다', 'Talk this mockup over before any change')} onClick={() => setTalk(true)}>{t('논의', 'Discuss')}</button>}
-        <button type="button" className="btn primary" data-ui="시안으로 진행" disabled={busy} title={t('이 시안대로 만들게 합니다', 'Have it built as this mockup shows')} onClick={() => send('진행')}>{t('이 시안으로 진행', 'Go ahead with this mockup')}</button>
+        {!talk && <Button type="button" data-ui="시안 논의" disabled={busy} title={t('수정 전에 이 시안을 두고 이야기합니다', 'Talk this mockup over before any change')} onClick={() => setTalk(true)}>{t('논의', 'Discuss')}</Button>}
+        <Button type="button" primary data-ui="시안으로 진행" disabled={busy} title={t('이 시안대로 만들게 합니다', 'Have it built as this mockup shows')} onClick={() => send('진행')}>{t('이 시안으로 진행', 'Go ahead with this mockup')}</Button>
       </div>
     </div>
   )

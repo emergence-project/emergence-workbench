@@ -4,14 +4,15 @@ import type { FlashAction } from './flash'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { kindLabel } from './recordLabels'
-import { MoreMenu, type MoreItem } from './MoreMenu'
-import { Card, CardActions, CardAct, cardClass, CardLabel, CardTurn } from './Card'
-import { AgentTag } from './NameTag'
+import { MoreMenu, type MoreItem } from './parts/MoreMenu'
+import { Card, CardActions, CardAct, cardClass, CardLabel, CardTurn } from './parts/Card'
+import { AgentTag } from './parts/NameTag'
 import { go } from './router'
 import { monthDay } from './format'
 import { endCheckOf, judgeFace, needsJudgment, openAsks, startedNext, TASK_STATE_LABEL, taskNow, taskTiming } from './taskView'
 import { SendBackRow, sendJudgment } from './WorkTasks'
 import { Tag } from './parts/Tag'
+import { TextButton } from './parts/Button'
 
 type Saved = (message: string, action?: FlashAction) => void
 
@@ -62,16 +63,16 @@ export function TaskRecordCard({ rid, task: tk, turn, titleOf, onSaved, reload, 
   if (hasResult) rows.push({ key: 'result', label: t('결과', 'Result'), value: <span className="task-card-inline">
     {tk.conclusion && <span className="task-card-concl" title={tk.conclusion}>{firstLine(tk.conclusion)}</span>}
     {tk.outputs.length > 0 && <span title={tk.outputs.join('\n')}>{t(`산출물 ${tk.outputs.length}`, `${tk.outputs.length} ${tk.outputs.length === 1 ? 'output' : 'outputs'}`)}</span>}
-    <button className="a" data-ui="보고서 열기" onClick={report}>{t('보고서', 'Report')} ›</button>
+    <TextButton data-ui="보고서 열기" onClick={report}>{t('보고서', 'Report')} ›</TextButton>
   </span> })
   const asks = proposed ? [] : openAsks(tk)
   if (deciding && asks.length) rows.push({ key: 'ask', label: t('확인 요청', 'Asks'), value: <span className="task-card-inline">
     <span className="task-card-concl" title={asks.map((a) => a.q).join('\n')}>{firstLine(asks[0]!.q)}{asks.length > 1 && t(` 외 ${asks.length - 1}`, ` +${asks.length - 1}`)}</span>
-    <button className="a" onClick={report}>{t('보고서에서 답하기', 'Answer in the report')} ›</button>
+    <TextButton onClick={report}>{t('보고서에서 답하기', 'Answer in the report')} ›</TextButton>
   </span> })
   const next = startedNext(tk)
   if (next.length) rows.push({ key: 'next', label: t('다음', 'Next'), value: <span className="task-card-inline">
-    {next.map((id) => <button key={id} className="a" data-ui="다음 지시로 가기" onClick={() => go({ page: 'task', rid, task: id })}>{titleOf(id) ?? id} ›</button>)}
+    {next.map((id) => <TextButton key={id} data-ui="다음 지시로 가기" onClick={() => go({ page: 'task', rid, task: id })}>{titleOf(id) ?? id} ›</TextButton>)}
   </span> })
   // 아래 왼쪽: 맡은 에이전트 · 시각 (판단할 일은 기다린 날수와 「먼저」, 끝난 일은 결과 날짜)
   const timing = taskTiming(tk)
@@ -101,7 +102,7 @@ export function TaskRecordCard({ rid, task: tk, turn, titleOf, onSaved, reload, 
         <span className="kcard-when" title={face?.waitTip ?? timing.tip}>{when}</span>
         {face?.first && <span className="task-card-first">{t('먼저', 'First')}</span>}
         {tk.topic && <span>{tk.topic}</span>}
-        {!hasResult && !(deciding && asks.length) && <button className="a" data-ui="보고서 열기" onClick={report}>{t('보고서', 'Report')} ›</button>}
+        {!hasResult && !(deciding && asks.length) && <TextButton data-ui="보고서 열기" onClick={report}>{t('보고서', 'Report')} ›</TextButton>}
       </>}>
       <div className="kcard-title task-card-title">{tk.title}</div>
       {rows.length > 0 && <dl className="kcard-kv task-card-kv">

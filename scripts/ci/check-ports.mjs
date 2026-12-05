@@ -1,5 +1,5 @@
 // 이식 안내서와 소개의 동기화 (11/19 사용자 결정 "이식 안내서와 앱 소개가 동기화되게"): docs/ports/<이름>.md는 다른 앱의 에이전트가
-// 읽고 같은 기능을 만드는 안내서다. 앱 소개(apps/web/src/about/<쪽>/<절>.tsx)는 사용자에게 보이는 동작을, 안내서는 구현을 맡는다.
+// 읽고 같은 기능을 만드는 안내서다. 앱 소개(apps/web/src/about/<쪽>/<절>.tsx · .md)는 사용자에게 보이는 동작을, 안내서는 구현을 맡는다.
 // - 짝: 안내서 머리 about:에 적은 절 파일은 port: '<이름>'을 갖고, port를 가진 절은 그 안내서의 about:에 적혀 있다
 // - 경로: 안내서 머리 about: · code:의 경로가 모두 있다. 목록(docs/ports/README.md)과 소개 › 단축키와 파일 위치의 「다른 앱에 옮기기」 절이 안내서를 모두 적는다
 // PR마다 코드와 안내서를 맞추라는 검사는 11/27에 뺐다(규칙 점검 ports-sync): 8일 동안 커밋 234개 중 74개가 「이식 안내서: 그대로」 줄을 썼고
@@ -26,8 +26,16 @@ export function parseGuide(text) {
   return lists
 }
 
-/** 절 파일 글에 적힌 port 이름들 */
-export const portsIn = (source) => new Set([...source.matchAll(/\bport: '([\w-]+)'/g)].map((x) => x[1]))
+/**
+ * 절 파일 글에 적힌 port 이름들.
+ * .tsx는 글 전체의 port: '<이름>'을, .md는 머리말(--- 사이)의 port: 줄만 읽는다. about-md.ts처럼 따옴표가 없어도 된다
+ */
+export const portsIn = (source, file = '') => {
+  if (!file.endsWith('.md')) return new Set([...source.matchAll(/\bport: '([\w-]+)'/g)].map((x) => x[1]))
+  const head = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(source)?.[1] ?? ''
+  return new Set([...head.matchAll(/^port:\s*['"]?([\w-]+)['"]?\s*$/gm)].map((x) => x[1]))
+}
+const addPort = (file, name) => file.endsWith('.md') ? `이 절의 머리말에 port: ${name}을 더하세요` : `이 절의 ko와 en에 port: '${name}'을 더하세요`
 
 /**
  * 검사 결과: 문제 문장 목록 (비면 통과)
@@ -42,12 +50,12 @@ export function checkPorts({ guides, sections, exists, index, indexSection }) {
     if (!g || !g.about.length || !g.code.length) { problems.push(`${PORTS_DIR}/${name}.md 머리에 about:(소개 절 파일)과 code:(구현 파일) 목록이 없습니다 (--- 사이, 줄마다 "  - 경로").`); continue }
     parsed[name] = g
     for (const p of [...g.about, ...g.code]) if (!exists(p)) problems.push(`${PORTS_DIR}/${name}.md에 적힌 ${p}이 없습니다. 옮겼으면 안내서의 경로를 고치세요.`)
-    for (const p of g.about) if (exists(p) && !portsIn(sections[p] ?? '').has(name)) problems.push(`${p}에 port: '${name}'이 없습니다. 이 절의 ko와 en에 port: '${name}'을 더하세요 (${PORTS_DIR}/${name}.md가 이 절을 가리킴).`)
+    for (const p of g.about) if (exists(p) && !portsIn(sections[p] ?? '', p).has(name)) problems.push(`${p}에 port: '${name}'이 없습니다. ${addPort(p, name)} (${PORTS_DIR}/${name}.md가 이 절을 가리킴).`)
     if (!index.includes(`(${name}.md)`)) problems.push(`${PORTS_DIR}/README.md 목록에 ${name}.md가 없습니다.`)
     if (!indexSection.includes(`'${name}'`)) problems.push(`소개 «다른 앱에 옮기기» 절(${INDEX_SECTION})에 '${name}'이 없습니다.`)
   }
   for (const [file, source] of Object.entries(sections)) {
-    for (const name of portsIn(source)) {
+    for (const name of portsIn(source, file)) {
       if (!(name in guides)) problems.push(`${file}의 port: '${name}'에 맞는 안내서 ${PORTS_DIR}/${name}.md가 없습니다.`)
       else if (parsed[name] && !parsed[name].about.includes(file)) problems.push(`${file}에 port: '${name}'이 있는데 ${PORTS_DIR}/${name}.md 머리 about:에 이 파일이 없습니다.`)
     }
@@ -55,10 +63,13 @@ export function checkPorts({ guides, sections, exists, index, indexSection }) {
   return problems
 }
 
+/** 절 파일인가: 옛 형식 .tsx와 새 형식 .md (packages/core/src/about-md.ts) */
+export const isSectionFile = (name) => /\.(tsx?|md)$/.test(name)
+
 /** 소개의 절 파일들: { 경로: 글 } */
 const sectionFiles = (dir) => Object.fromEntries(fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
   const p = `${dir}/${e.name}`
-  return e.isDirectory() ? Object.entries(sectionFiles(p)) : /\.tsx?$/.test(e.name) ? [[p, fs.readFileSync(p, 'utf8')]] : []
+  return e.isDirectory() ? Object.entries(sectionFiles(p)) : isSectionFile(e.name) ? [[p, fs.readFileSync(p, 'utf8')]] : []
 }))
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

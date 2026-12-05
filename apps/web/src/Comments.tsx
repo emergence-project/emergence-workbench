@@ -18,6 +18,7 @@ import { kindLabel, stateLabel } from './recordLabels'
 import { recordWrites, useRecordActions, type RecordWrites } from './useRecordActions'
 export { type CommentTarget, paperTarget, topicTarget, taskTarget, manuscriptTarget, noteTarget, targetOfTab, libraryPaperTarget, backend, keyOf, patch, load, commentsChanged, bumpPending, revealComment, useSlot, usePendingTick, OPEN_CONTEXT, asking, askErrors, askKey, useAskTick, askClaude } from './commentStore'
 import { type CommentTarget, backend, keyOf, patch, load, useSlot, openRecordsSidebar } from './commentStore'
+import { Button } from './parts/Button'
 
 /** 코멘트를 달 수 있는 PDF. PdfTab·원고 PDF·자료 보기가 PdfView 대신 쓴다 */
 export function CommentablePdf({ rid, target, url, highlight, onPick, remember, sideToc }: {
@@ -55,12 +56,12 @@ export function CommentablePdf({ rid, target, url, highlight, onPick, remember, 
       paints={paint.paints} paintMenu={paint.menu}
       onSelectionDefault={(sel, clear) => { void paint.add(sel, color); clear() }}
       tools={({ page, sel, clearSel }) => <>
-        <button className="btn ghost labeled" data-ui="형광펜 단추" disabled={!sel || paint.busy} title={sel ? t('고른 글을 처음 색으로 하이라이트합니다', 'Highlight the selected text in the first color') : t('글을 끌어 고른 뒤 누르면 하이라이트합니다 (고르면 뜨는 메뉴에서 색을 고릅니다)', 'Select text, then click to highlight it (pick a color in the menu that appears)')}
+        <Button ghost className="labeled" data-ui="형광펜 단추" disabled={!sel || paint.busy} title={sel ? t('고른 글을 처음 색으로 하이라이트합니다', 'Highlight the selected text in the first color') : t('글을 끌어 고른 뒤 누르면 하이라이트합니다 (고르면 뜨는 메뉴에서 색을 고릅니다)', 'Select text, then click to highlight it (pick a color in the menu that appears)')}
           onClick={() => { if (sel) { void paint.add(sel, color); clearSel() } }}>
           <span className="ico">{Icon.highlight}</span><span className="pdf-dot" style={{ background: `linear-gradient(var(--paint-${color}), var(--paint-${color})), var(--paper)` }} /> <span className="pdf-tool-label">{t('하이라이트', 'Highlight')}</span>
-        </button>
-        <button className="btn ghost labeled" data-ui="코멘트 단추" title={sel ? t('고른 글에 코멘트', 'Comment on the selected text') : library ? t('논문 전체에 코멘트 — 글을 끌어 고르면 그 부분에', 'Comment on the whole paper. Select text to comment on that part') : t(`${page}쪽에 코멘트 — 글을 끌어 고르면 그 부분에`, `Comment on page ${page}. Select text to comment on that part`)}
-          onClick={() => { open(page, sel); clearSel() }}><span className="ico">{Icon.comment}</span> <span className="pdf-tool-label">{t('코멘트', 'Comment')}</span></button>
+        </Button>
+        <Button ghost className="labeled" data-ui="코멘트 단추" title={sel ? t('고른 글에 코멘트', 'Comment on the selected text') : library ? t('논문 전체에 코멘트 — 글을 끌어 고르면 그 부분에', 'Comment on the whole paper. Select text to comment on that part') : t(`${page}쪽에 코멘트 — 글을 끌어 고르면 그 부분에`, `Comment on page ${page}. Select text to comment on that part`)}
+          onClick={() => { open(page, sel); clearSel() }}><span className="ico">{Icon.comment}</span> <span className="pdf-tool-label">{t('코멘트', 'Comment')}</span></Button>
       </>}
       selectionMenu={(sel, clear) => <>
         <PaintDots color={color} disabled={paint.busy} onChange={(c) => { void paint.add(sel, c); clear() }} />

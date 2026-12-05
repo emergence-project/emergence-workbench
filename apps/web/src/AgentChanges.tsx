@@ -6,6 +6,7 @@ import { qk } from './queries'
 import { Delta, reviewOf } from './AgentChats'
 import { useUnsent } from './unsent'
 import { ListArea } from './ListArea'
+import { Button, TextButton } from './parts/Button'
 
 type Edit = Extract<ChatItem, { kind: 'edit' }>
 
@@ -69,7 +70,7 @@ export function Changes({ chat, onSaved }: { chat: Chat; onSaved(m: string): voi
       <div className="ac-work-row ac-change-all">
         <span className="muted">{t(`파일 ${files.length}`, `${plural(files.length, 'file')}`)}</span>
         <span className="sp" />
-        <button className="a" data-ui="바뀐 곳 모두 펼치기" onClick={() => setOpened(files, !allOpen)}>{allOpen ? t('모두 접기', 'Collapse all') : t('모두 펼치기', 'Expand all')}</button>
+        <TextButton data-ui="바뀐 곳 모두 펼치기" onClick={() => setOpened(files, !allOpen)}>{allOpen ? t('모두 접기', 'Collapse all') : t('모두 펼치기', 'Expand all')}</TextButton>
       </div>
       {files.map((f) => {
         const mine = edits.map((e, ei) => ({ e, ei })).filter((x) => x.e.file === f)
@@ -82,7 +83,7 @@ export function Changes({ chat, onSaved }: { chat: Chat; onSaved(m: string): voi
                 <span className="mono ac-file">{f}</span>
                 <Delta added={mine.reduce((s, x) => s + x.e.added, 0)} removed={mine.reduce((s, x) => s + x.e.removed, 0)} />
               </button>
-              {chat.rid !== APP_RID && <button className="a ac-change-review" data-ui="수정 검토로" title={t('수정 검토에서 승인 · 되돌리기', 'Approve or revert in edit review')} onClick={() => reviewOf(chat.rid, f)}>{t('수정 검토 ›', 'Edit review ›')}</button>}
+              {chat.rid !== APP_RID && <TextButton sm className="ac-change-review" data-ui="수정 검토로" title={t('수정 검토에서 승인 · 되돌리기', 'Approve or revert in edit review')} onClick={() => reviewOf(chat.rid, f)}>{t('수정 검토 ›', 'Edit review ›')}</TextButton>}
             </div>
             {on && mine.map(({ e, ei }) => e.parts.map((p, pi) => {
               const k = `${ei}:${pi}`
@@ -107,7 +108,7 @@ export function Changes({ chat, onSaved }: { chat: Chat; onSaved(m: string): voi
       <div className="ac-card-row">
         <span className="muted ac-hint">{ready.length ? t(`코멘트 ${ready.length}개`, `${plural(ready.length, 'comment')}`) : t('문단을 누르면 코멘트를 답니다', 'Click a change to comment')}</span>
         <span className="sp" />
-        <button className="btn primary sm" data-ui="코멘트 보내기" disabled={!ready.length || busy} onClick={() => void send()}>{t('에이전트에게 보내기', 'Send to the agent')}</button>
+        <Button primary sm data-ui="코멘트 보내기" disabled={!ready.length || busy} onClick={() => void send()}>{t('에이전트에게 보내기', 'Send to the agent')}</Button>
       </div>
     </section>
   )

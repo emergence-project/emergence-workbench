@@ -18,13 +18,14 @@ import { textLinks } from './textLinks'
 import { AppLinkCode, AppLinkText, MdLink } from './AppLinkText'
 import { draftMap } from './unsent'
 import { EmptyBox } from './parts/Empty'
+import { IconButton, TextButton } from './parts/Button'
 export { isNoteTarget } from './journalTargets'
 export { AppLinkProvider } from './AppLinkText'
 
 /** 글 속 주소(https://…)는 새 창으로 여는 링크로, 나머지는 그대로 (앱 안 링크 포함). 메모 본문 밖의 한 줄 글도 이것을 쓴다 */
 export function LinkText({ text }: { text: string }) {
   return <>{textLinks(text).map((x, j) => x.kind === 'url'
-    ? <a key={j} className="a memo-link" href={x.text} target="_blank" rel="noreferrer noopener">{x.text}</a>
+    ? <TextButton key={j} className="memo-link" href={x.text} target="_blank" rel="noreferrer noopener">{x.text}</TextButton>
     : <AppLinkText key={j} text={x.text} />)}</>
 }
 
@@ -207,14 +208,14 @@ function MemoItem({ e, rid, noteOf, onToggle, onEdit, onDelete, hideTodoKind }: 
           : <div className="mi-text"><MemoText text={journalTextLabel(e.text)} /></div>}
         <div className="mi-meta" data-ui="시각·붙은 곳">
           <span>
-            {e.time} · {e.target === RESEARCH_TARGET ? t('이 프로젝트', 'This project') : <button type="button" className="a" onClick={() => openTarget(rid, e.target, noteOf)}>{targetTitle(e.target, noteOf)}</button>}
+            {e.time} · {e.target === RESEARCH_TARGET ? t('이 프로젝트', 'This project') : <TextButton type="button" onClick={() => openTarget(rid, e.target, noteOf)}>{targetTitle(e.target, noteOf)}</TextButton>}
             {e.kind !== 'memo' && !(e.kind === 'todo' && hideTodoKind) && ` · ${shown(JOURNAL_LABEL[e.kind])}`}
           </span>
           {draft !== null && editable && onEdit
-            ? <span className="mi-actions"><button className="a" onClick={save}>{t('저장', 'Save')}</button><button className="a" onClick={() => setDraft(null)}>{t('취소', 'Cancel')}</button></span>
+            ? <span className="mi-actions"><TextButton inherit onClick={save}>{t('저장', 'Save')}</TextButton><TextButton inherit onClick={() => setDraft(null)}>{t('취소', 'Cancel')}</TextButton></span>
             : ((editable && onEdit) || (deletable && onDelete)) && <span className="mi-actions icons" data-ui="고치기·지우기">
-                {editable && onEdit && <button className="icon-btn sm" data-tip={t('수정', 'Edit')} aria-label={`${t('수정', 'Edit')}: ${short(e.text)}`} onClick={() => setDraft(e.text)}>{Icon.pencil}</button>}
-                {deletable && onDelete && <button className="icon-btn sm" data-tip={t('삭제', 'Delete')} aria-label={`${t('삭제', 'Delete')}: ${short(e.text)}`} onClick={() => void askConfirm(journalDeletePrompt(e)).then((y) => { if (y) onDelete(e) })}>{Icon.trash}</button>}
+                {editable && onEdit && <IconButton sm muted data-tip={t('수정', 'Edit')} aria-label={`${t('수정', 'Edit')}: ${short(e.text)}`} onClick={() => setDraft(e.text)}>{Icon.pencil}</IconButton>}
+                {deletable && onDelete && <IconButton sm muted data-tip={t('삭제', 'Delete')} aria-label={`${t('삭제', 'Delete')}: ${short(e.text)}`} onClick={() => void askConfirm(journalDeletePrompt(e)).then((y) => { if (y) onDelete(e) })}>{Icon.trash}</IconButton>}
               </span>}
         </div>
       </SendBox>

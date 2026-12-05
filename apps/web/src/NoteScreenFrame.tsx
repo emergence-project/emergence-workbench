@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { NoteToolbar, type NoteToolbarProps } from './NoteToolbar'
 import { publishToc, useRightSlot, type NoteToc } from './noteScreen'
 import { t } from './i18n'
+import { Button } from './parts/Button'
 
 /**
  * 노트 화면 틀 (10/10 "노트 화면 틀 하나"): 연구노트 · 노트 · 원고 장이 같은 겉을 쓴다.
@@ -58,7 +59,7 @@ export function NoteScreen({ ui, className, paneUi, toolbar, head, conflictUi, b
           </div>
         )}
         {banner}
-        {notice && <div className="banner" data-ui={noticeUi}>{notice}<span className="sp" /><button className="btn ghost" onClick={onCloseNotice}>{t('닫기', 'Close')}</button></div>}
+        {notice && <div className="banner" data-ui={noticeUi}>{notice}<span className="sp" /><Button ghost onClick={onCloseNotice}>{t('닫기', 'Close')}</Button></div>}
         {children}
       </section>
       {tocOwner && slot && side && createPortal(side, slot)}

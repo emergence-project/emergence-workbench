@@ -7,9 +7,12 @@
 .pdf-tools { white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
 .pdf-tools > *, .pdf-tools-where > *, .pdf-tools-act > * { flex-shrink: 0; }
 .pdf-tools-where, .pdf-tools-act { display: flex; align-items: center; gap: 2px; }
+/* 부품 예외: 다른 화면이 막대에 넣는 버튼(tools)을 막대의 옅은 도구 색에 맞춘다 */
 .pdf-tools .btn { padding: 0 var(--sp-2); color: var(--text-2); }
+/* 부품 예외: 위와 같은 막대 도구 색 */
 .pdf-tools .btn:hover:not(:disabled) { color: var(--text); }
 .pdf-tools .btn .ico svg { width: 16px; height: 16px; }
+/* 부품 예외: 막대 도구는 못 누를 때 흐리게 대신 옅은 색 */
 .pdf-tools .btn:disabled { opacity: 1; color: var(--text-3); }
 /* 두 칸으로 나눠 PDF 칸이 좁을 때 (10/5 피드백 "pdf의 코멘트 기능이 깨짐"): 글자 이름을 빼고 기호만, 더 좁으면 확대·축소 · 쪽 넘기기도 뺀다 */
 @container (max-width: 540px) { .pdf-tool-label { display: none; } .pdf-tools { padding: 0 var(--sp-2); } }

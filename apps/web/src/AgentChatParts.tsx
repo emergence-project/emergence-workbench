@@ -9,7 +9,7 @@ import { HERE, plural, t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { go } from './router'
-import { StatusDot } from './StatusDot'
+import { StatusDot } from './parts/StatusDot'
 import { store } from './store'
 import { asksMe, inBackground, isUnseen, myTurn, shownState, useSeen } from './agentSeen'
 import { flash } from './flash'
@@ -18,6 +18,7 @@ import { AgentChip, isClaude } from './AgentPick'
 import { ChatMark } from './PlaceMark'
 import { UPDATE_HOLD_REASON, useUpdateHolding } from './AppUpdate'
 import { Tag } from './parts/Tag'
+import { IconButton, TextButton } from './parts/Button'
 
 /** 잡은 오류의 글 (단언 없이) */
 export const errorOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -67,8 +68,8 @@ export const costName = (usd: number, billed = false) => billed
 export function CopyButton({ text, labeled = false }: { text: string; labeled?: boolean }) {
   const [done, setDone] = useState(false)
   const copy = () => void navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500) }, () => undefined)
-  if (labeled) return <button className="a ac-answer-copy" data-ui="글 복사" aria-label={t('답 복사 (Markdown)', 'Copy answer (Markdown)')} onClick={copy}>{done ? Icon.check : Icon.copy}{done ? t('복사했습니다', 'Copied') : t('복사', 'Copy')}</button>
-  return <button className="icon-btn sm ac-copy" data-ui="글 복사" data-tip={done ? t('복사했습니다', 'Copied') : t('복사', 'Copy')} aria-label={t('복사', 'Copy')} onClick={copy}>{done ? Icon.check : Icon.copy}</button>
+  if (labeled) return <TextButton className="ac-answer-copy" data-ui="글 복사" aria-label={t('답 복사 (Markdown)', 'Copy answer (Markdown)')} onClick={copy}>{done ? Icon.check : Icon.copy}{done ? t('복사했습니다', 'Copied') : t('복사', 'Copy')}</TextButton>
+  return <IconButton sm className="ac-copy" data-ui="글 복사" data-tip={done ? t('복사했습니다', 'Copied') : t('복사', 'Copy')} aria-label={t('복사', 'Copy')} onClick={copy}>{done ? Icon.check : Icon.copy}</IconButton>
 }
 
 
@@ -132,7 +133,7 @@ export function ChatLine({ c, on, onOpen, actions = false, pick }: { c: ChatRow;
       {line}
       {editing ? <TitleInput className="ac-line-edit" value={c.title} onDone={(v) => { setEditing(false); if (v !== null) void rename(v) }} />
         : <span className="ac-line-actions hover-actions" data-ui="대화 줄 고치기·지우기">
-          <button className="icon-btn sm tip-end" data-tip={t('제목 바꾸기', 'Rename')} aria-label={t('제목 바꾸기', 'Rename')} onClick={() => setEditing(true)}>{Icon.pencil}</button>
+          <IconButton sm className="tip-end" data-tip={t('제목 바꾸기', 'Rename')} aria-label={t('제목 바꾸기', 'Rename')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>
         </span>}
     </div>
   )

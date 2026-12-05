@@ -68,8 +68,7 @@ button.memo-chip.on:hover { border-color: transparent; }
 .mi-meta { font-size: var(--fs-xs); color: var(--text-3); margin-top: 2px; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .mi-meta > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .mi-actions { flex: none; margin-left: auto; display: flex; gap: var(--sp-2); }
-.mi-actions .a { background: none; border: 0; padding: 0; font: inherit; color: var(--text-3); cursor: pointer; }
-.mi-actions .a:hover { color: var(--text); }
+.mi-actions .a { background: none; border: 0; padding: 0; cursor: pointer; }
 .mi-edit { width: 100%; font: inherit; font-size: var(--fs-md); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); color: var(--text); resize: vertical; }
 .memo-empty { padding: var(--sp-4) 0; }
 .quick { position: fixed; inset: 0; z-index: var(--z-quick); background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12vh; }
@@ -85,13 +84,13 @@ button.memo-chip.on:hover { border-color: transparent; }
 .toast .toast-close { pointer-events: auto; color: inherit; width: 22px; height: 22px; flex: none; }
 .toast .toast-close:hover { background: color-mix(in srgb, var(--bg) 20%, transparent); color: inherit; }
 .mi-actions.icons { gap: 0; }
-.mi-actions.icons .icon-btn { color: var(--text-3); } /* 크기는 .icon-btn.sm (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
+/* 크기 · 색은 IconButton sm muted (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
 .mi-actions.icons .icon-btn svg { width: 14px; height: 14px; }
-.mi-actions.icons .icon-btn:hover { color: var(--text); }
 /* 항목의 고치기·지우기는 항목 오른쪽 위 (디자인 시스템 4절 "자리") */
 .memo-item { position: relative; }
 .memo-item .mi-actions.icons { position: absolute; top: var(--sp-2); right: var(--sp-2); }
 .memo-item .mi-text { padding-right: 52px; }
+/* 부품 예외: 글 안 링크는 늘 옅은 밑줄, 굵기는 둘레 글 */
 .memo-text .memo-link { overflow-wrap: anywhere; font-weight: inherit; text-decoration: underline; text-decoration-color: var(--line-strong); }
 /* 앱 안 링크(피드백 · 대화 · 화면 · 파일) 앞의 갈 곳 기호 (linkMark.tsx, 12/2 피드백 19:13): 코드 글씨와 가르는 옅은 기호, 밑줄은 글에만 */
 .link-mark { color: var(--text-3); margin-right: 2px; }

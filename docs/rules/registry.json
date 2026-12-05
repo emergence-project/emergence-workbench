@@ -1019,7 +1019,7 @@
     {
       "id": "settings-row-card",
       "rule": "누르면 바로 적용되는 켬 · 끔은 스위치, 설정의 절은 「이름 + 한 줄 설명 + 값」 줄 카드이고, 긴 설명은 소개 › 설정에 둔다",
-      "where": "소개 › 디자인 원칙, docs/design-system.md 스위치 · 설정 절의 기준 모양, apps/web/src/SetRow.tsx",
+      "where": "소개 › 디자인 원칙, docs/design-system.md 스위치 · 설정 절의 기준 모양, apps/web/src/parts/SetRow.tsx",
       "kind": "quality",
       "audience": "fixes",
       "enforce": "prompt",
@@ -1028,7 +1028,7 @@
       "measure": {
         "touch": [
           "Settings.tsx",
-          "apps/web/src/SetRow.tsx"
+          "apps/web/src/parts/SetRow.tsx"
         ]
       },
       "gauge": "설정 화면을 고친 PR 가운데 SetRow · Switch 밖의 켬 · 끔이나 여러 줄 설명을 새로 둔 수",
@@ -1039,7 +1039,7 @@
       "en": {
         "rule": "On/off settings that apply immediately are switches; Settings sections are row cards of \"name + one-line description + value\", and long explanations go in About › Settings",
         "why": "Settings mixed three section shapes and three on/off controls (switch, checkbox, button) (11/29 user decision \"one shape for settings sections and on/off controls\", option A)",
-        "where": "About › Design principles; docs/design-system.md switch and standard settings section shape; apps/web/src/SetRow.tsx",
+        "where": "About › Design principles; docs/design-system.md switch and standard settings section shape; apps/web/src/parts/SetRow.tsx",
         "gauge": "PRs changing Settings screens that added on/off controls or multi-line descriptions outside SetRow and Switch",
         "note": "New, no data yet. Only on/off options in dialogs that apply on \"Save\" (such as locking) stay checkboxes",
         "toCode": "check-design.mjs catches input type=checkbox and \"Turn on / Turn off\" buttons in Settings screen files"

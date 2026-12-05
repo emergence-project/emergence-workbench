@@ -6,7 +6,8 @@
 .pb-head.bar3 { display: grid; }
 .pb-head-acts { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); min-width: 0; }
 .pb-count { font-size: var(--fs-sm); white-space: nowrap; }
-.pb-back { font-size: var(--fs-sm); color: var(--text-2); }
+/* 부품 예외: 둘레 글보다 작은 fs-sm은 속성이 없다 */
+.pb-back { font-size: var(--fs-sm); }
 .pb-title { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-title); line-height: 1.35; overflow-wrap: anywhere; }
 .pb-meta { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-sm); color: var(--text-3); }
 .pb-gate, .pb-stop { margin: 0; font-size: var(--fs-sm); color: var(--text-2); }
@@ -145,7 +146,7 @@
 .pb-exc-what { min-width: 0; overflow-wrap: anywhere; }
 .pb-exc-instead { display: block; color: var(--text-2); }
 .pb-exc-meta { grid-column: 2; min-width: 0; font-size: var(--fs-xs); color: var(--text-3); overflow-wrap: anywhere; }
-.pb-exc-meta .a { font-size: inherit; color: inherit; text-align: left; }
+.pb-exc-meta .a { text-align: left; }
 .pb-exc-add { display: flex; }
 @media (max-width: 760px) {
   .pb-steps.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -259,4 +260,3 @@
 .pb-ground-go:focus-visible { background: var(--bg-hover); outline: none; border-radius: var(--r-sm); }
 /* 입력란 안에서 겨눌 곳 고르기 (질문 · 주장) */
 .pb-target { max-width: 14em; flex: none; }
-.field .pb-target { height: var(--input-h-lg); }

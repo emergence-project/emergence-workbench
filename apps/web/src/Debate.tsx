@@ -15,6 +15,7 @@ import { MemoText } from './memo'
 import { qk } from './queries'
 import { go } from './router'
 import { Select } from './parts/Select'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /** 계약의 DEBATE_STAGES와 같은 차례 (값을 가져오면 화면 번들에 zod가 들어간다) */
 const DEBATE_STAGES: DebateStage[] = ['answer', 'critique', 'revise', 'sum']
@@ -78,7 +79,7 @@ export function DebateLine({ it }: { it: Extract<ChatItem, { kind: 'debate' }> }
       <span className="debate-q" title={it.q}>{it.q}{it.line && <span className="muted"> — {it.line}</span>}</span>
       {tally && <span className={`verdict-chip${tally.split ? ' split' : ''}`}>{tally.text}{it.changed ? t(` · 바꿈 ${it.changed}`, ` · ${it.changed} changed`) : ''}</span>}
       <span className="muted debate-state">{state}</span>
-      <button className="a" data-ui="토론 열기" onClick={() => go({ page: 'agent', id: it.chat })}>{t('열기 ›', 'Open ›')}</button>
+      <TextButton sm data-ui="토론 열기" onClick={() => go({ page: 'agent', id: it.chat })}>{t('열기 ›', 'Open ›')}</TextButton>
     </li>
   )
 }
@@ -94,8 +95,8 @@ function useDebateChange(id: string, onError: (m: string) => void) {
 export function DebateEnd({ chat, onError }: { chat: Chat; onError(m: string): void }) {
   const change = useDebateChange(chat.id, onError)
   if (!chat.debate || chat.debate.ended || chat.state === 'running') return null
-  return <button className="btn sm" data-ui="토론 끝내기" data-tip={t('토론 기록에 한 줄 남기고, 중앙에 결론을 적고, 이 대화를 보관함에 넣습니다', 'Logs one line, writes the conclusion in Central and archives this conversation')}
-    onClick={() => void change(() => agentChatsApi.debateEnd(chat.id))}>{t('토론 끝내기', 'End debate')}</button>
+  return <Button sm data-ui="토론 끝내기" data-tip={t('토론 기록에 한 줄 남기고, 중앙에 결론을 적고, 이 대화를 보관함에 넣습니다', 'Logs one line, writes the conclusion in Central and archives this conversation')}
+    onClick={() => void change(() => agentChatsApi.debateEnd(chat.id))}>{t('토론 끝내기', 'End debate')}</Button>
 }
 
 /** 생각 깊이 값 (계약의 CHAT_EFFORTS와 같은 차례) */
@@ -119,7 +120,7 @@ function SeatRow({ seat, role, onPick, onRemove, disabled }: { seat: DebateSeat;
         <option value="">{t('노력 기본', 'Default effort')}</option>
         {efforts.map((x) => <option key={x} value={x}>{effortName(x)}</option>)}
       </Select> : <span />}
-      {onRemove ? <button className="icon-btn sm" data-ui="토론 참가자 빼기" aria-label={t('참가자 제거', 'Remove participant')} data-tip={disabled ?? t('참가자 제거', 'Remove participant')} disabled={!!disabled} onClick={onRemove}>{Icon.x}</button> : <span />}
+      {onRemove ? <IconButton sm data-ui="토론 참가자 빼기" aria-label={t('참가자 제거', 'Remove participant')} data-tip={disabled ?? t('참가자 제거', 'Remove participant')} disabled={!!disabled} onClick={onRemove}>{Icon.x}</IconButton> : <span />}
     </div>
   )
 }
@@ -142,7 +143,7 @@ export function DebatePanel({ chat }: { chat: Chat }) {
       <label className="room-rule"><span>{t('모두 같은 판정이면 비판 건너뛰기', 'Skip critique when all agree')}</span><input type="checkbox" data-ui="토론 건너뛰기" checked={d.skip} onChange={(e) => void change(() => agentChatsApi.debateSettings(chat.id, { skip: e.target.checked }))} /></label>
       <div className="debate-seats">
         {d.seats.map((s, i) => <SeatRow key={s.agent} seat={s} onPick={(n) => seats(d.seats.map((x, j) => (j === i ? n : x)))} onRemove={d.seats.length > 2 ? () => seats(d.seats.filter((_, j) => j !== i)) : undefined} disabled={running} />)}
-        {free.length > 0 && !running && <div className="debate-add">{free.map((a) => <button key={a} className="a" data-ui="토론 참가자 더하기" onClick={() => seats([...d.seats, { agent: a }])}>＋ {ROOM_NAME[a]}</button>)}</div>}
+        {free.length > 0 && !running && <div className="debate-add">{free.map((a) => <TextButton key={a} data-ui="토론 참가자 더하기" onClick={() => seats([...d.seats, { agent: a }])}>＋ {ROOM_NAME[a]}</TextButton>)}</div>}
         <SeatRow seat={d.judge} role={t('정리 · 투표 안 함', 'Sums up · no vote')} onPick={(j) => void change(() => agentChatsApi.debateSettings(chat.id, { judge: j }))} />
       </div>
       <span className="muted ac-hint">{t('참가자는 다음 물음부터 바뀝니다. 더 물으면 1단계부터 다시 돕니다', 'Participant changes apply from the next question. Asking more starts again from step 1')}</span>

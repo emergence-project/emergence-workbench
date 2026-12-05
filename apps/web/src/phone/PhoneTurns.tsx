@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type FeedbackItem } from '../api'
 import { ApproveButton, Compose } from '../FeedbackAnswer'
 import { projectColor } from '../format'
-import { Card, CardActions, CardLabel, cardClass, CardTurn, type CardKind } from '../Card'
+import { Card, CardActions, CardLabel, cardClass, CardTurn, type CardKind } from '../parts/Card'
 import { eulReul, plural, t } from '../i18n'
 import { kindLabel } from '../recordLabels'
 import { Icon } from '../icons'
@@ -12,7 +12,7 @@ import { recordKind, recordRoute } from '../recordsPanelHelpers'
 import { feedbackKindName, REPLY } from '../feedbackTags'
 import { go, type Route } from '../router'
 import { agentName, TASK_STATE_LABEL, taskLine } from '../taskView'
-import { AgentTag } from '../NameTag'
+import { AgentTag } from '../parts/NameTag'
 import { recordLine } from '../workRecords'
 import { SendBackRow, sendJudgment, TaskCard } from '../WorkTasks'
 import { qk } from '../queries'
@@ -21,6 +21,7 @@ import { Sheet } from './Sheet'
 import { isConfirm, TURN_GROUPS, useTurns, type TurnItem } from './turns'
 import { Empty } from '../parts/Empty'
 import { Tag } from '../parts/Tag'
+import { Button, TextButton } from '../parts/Button'
 
 /**
  * 폰의 첫 화면 「내 차례」 (10/31 사용자 결정 "안 A · 내 차례 먼저", 시안 https://claude.ai/artifact/M7D5NatDAN9agDCJTmPpop ①②).
@@ -109,9 +110,9 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: TurnItem; onOpen(): vo
     // 결정을 묻는 답만 카드에 온다(결과를 알린 답은 아래 확인만 줄). 질문은 시트에서, 글 없이 끝나는 중단 · 진행은 카드에서 바로.
     // 피드백 답의 종류는 지난 결정이라 셋 다 늘 보인다 (12/1 사용자 답, 채우지 않은 모양)
     buttons = <>
-      <button className="btn" disabled={busy} onClick={onOpen}>{REPLY['코멘트']}</button>
-      <button className="btn" disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '중단'))}>{REPLY['중단']}</button>
-      <button className="btn" disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '진행'))}>{REPLY['진행']}</button>
+      <Button disabled={busy} onClick={onOpen}>{REPLY['코멘트']}</Button>
+      <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '중단'))}>{REPLY['중단']}</Button>
+      <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '진행'))}>{REPLY['진행']}</Button>
     </>
   } else if (x.kind === 'record' || x.kind === 'library') {
     const { entry, file } = x.rec
@@ -133,8 +134,8 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: TurnItem; onOpen(): vo
     buttons = sendBack
       ? <SendBackRow onCancel={() => setSendBack(false)} onSend={(note) => { setSendBack(false); judge('send-back', note) }} />
       : <>
-        <button className="btn" data-ui="수정 요청" disabled={busy} onClick={() => setSendBack(true)}>{t('의견 보내기', 'Send comment')}</button>
-        <button className="btn" data-ui="승인" disabled={busy} onClick={() => judge('approve')}>{t('승인', 'Approve')}</button>
+        <Button data-ui="수정 요청" disabled={busy} onClick={() => setSendBack(true)}>{t('의견 보내기', 'Send comment')}</Button>
+        <Button data-ui="승인" disabled={busy} onClick={() => judge('approve')}>{t('승인', 'Approve')}</Button>
       </>
   } else if (x.kind === 'flow') {
     label = <CardLabel icon={Icon.branch}>{t('흐름', 'Flow')}</CardLabel>
@@ -168,7 +169,7 @@ function ConfirmLine({ x, onOpen, busy, onApprove }: { x: TurnItem; onOpen(): vo
         <CardTurn pale />
         <CardLabel icon={x.kind === 'feedback' ? Icon.feedback : Icon.send}>{x.kind === 'feedback' ? t('피드백', 'Feedback') : t('지시', 'Instruction')}</CardLabel>
         <span className="kcard-m ph-confirm-title">{title}</span>
-        <CardActions><button className="btn" data-ui="승인" disabled={busy} onClick={onApprove}>{t('승인', 'Approve')}</button></CardActions>
+        <CardActions><Button data-ui="승인" disabled={busy} onClick={onApprove}>{t('승인', 'Approve')}</Button></CardActions>
       </>} />
   )
 }
@@ -189,7 +190,7 @@ function TurnSheet({ x, onClose, onSaved }: { x: TurnItem; onClose(): void; onSa
       ))}</div>}
       <ApproveButton e={e} />
       <Compose e={e} />
-      <button className="a ph-more" onClick={() => go({ page: 'feedback', key: e.key })}>{t('피드백 화면에서 전체 대화 보기', 'See the whole thread on the feedback screen')}</button>
+      <TextButton className="ph-more" onClick={() => go({ page: 'feedback', key: e.key })}>{t('피드백 화면에서 전체 대화 보기', 'See the whole thread on the feedback screen')}</TextButton>
     </>
   } else if (x.kind === 'record' || x.kind === 'library') {
     const { file, entry } = x.rec

@@ -13,8 +13,8 @@ code:
   - apps/web/src/RecordList.tsx
   - apps/web/src/RecordBoard.tsx
   - apps/web/src/RecordThread.tsx
-  - apps/web/src/Card.tsx
-  - apps/web/src/NameTag.tsx
+  - apps/web/src/parts/Card.tsx
+  - apps/web/src/parts/NameTag.tsx
   - apps/server/src/tasks.ts
   - apps/server/src/comments.ts
   - apps/server/src/commentsRead.ts

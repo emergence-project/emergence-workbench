@@ -3,7 +3,7 @@ import { type NoteRow, type ResearchApi, type ResearchSummary, type WorkbenchEve
 import { Editor, type EditorHandle } from './Editor'
 import { statusLabel, statusOf } from './format'
 import { Icon } from './icons'
-import { ProofMark, StatusDot } from './StatusDot'
+import { ProofMark, StatusDot } from './parts/StatusDot'
 import { isGiven, KIND_LABEL, kindTagClass, PROOF_TEXT, proofState, proofsOf, shortLabel, usedBy } from './notes'
 import { NoteHead, NoteToolbar } from './NoteToolbar'
 import { go } from './router'
@@ -12,6 +12,7 @@ import { recordRevealRange } from './recordHelpers'
 import { onOutside, useAutosave } from './autosave'
 import { t } from './i18n'
 import { EmptyBox } from './parts/Empty'
+import { Button } from './parts/Button'
 
 /**
  * 진술 노트: 저장소 statements/의 파일을 그 자리에서 읽고 고친다.
@@ -80,8 +81,8 @@ export function StatementTab({ rid, sid, rapi, summary, notes, bus, onChanged }:
           <NoteToolbar status={<span className="note-status"><ProofMark p={p} /><span className="g-name">{PROOF_TEXT[p]}</span></span>}
             save={state} saveUi="상태줄" editing={false}
             saveAction={state === 'conflict'
-              ? <button className="btn sm" onClick={() => void load(t('파일을 다시 읽었습니다. 이 화면에서 고친 내용은 버렸습니다.', 'Reloaded the file. Edits made on this screen were discarded.'))}>{t('파일 다시 읽기', 'Reload file')}</button>
-              : state === 'error' ? <button className="btn sm" onClick={() => void save()}>{t('다시 저장', 'Save again')}</button> : undefined}
+              ? <Button sm onClick={() => void load(t('파일을 다시 읽었습니다. 이 화면에서 고친 내용은 버렸습니다.', 'Reloaded the file. Edits made on this screen were discarded.'))}>{t('파일 다시 읽기', 'Reload file')}</Button>
+              : state === 'error' ? <Button sm onClick={() => void save()}>{t('다시 저장', 'Save again')}</Button> : undefined}
             menu={[
               { label: t('지도', 'Map'), tip: t('지도에서 이 진술의 이웃 보기', 'Show this statement\'s neighbors on the map'), onClick: () => go({ page: 'map', rid }) },
               { label: t('파일 다시 읽기', 'Reload file'), onClick: () => void load(t('파일을 다시 읽었습니다. 이 화면에서 고친 내용은 버렸습니다.', 'Reloaded the file. Edits made on this screen were discarded.')) },
@@ -92,7 +93,7 @@ export function StatementTab({ rid, sid, rapi, summary, notes, bus, onChanged }:
             {t('다른 곳(에이전트나 다른 편집기)에서 이 파일이 바뀌어 저장을 멈췄습니다. 덮어쓰지 않았습니다. 이 화면에서 고친 것 가운데 남길 것은 복사해 두고 「파일 다시 읽기」를 누르세요.', 'This file changed elsewhere (an agent or another editor), so saving stopped. Nothing was overwritten. Copy any edits you want to keep, then press Reload file.')}
           </div>
         )}
-        {notice && <div className="banner" data-ui="알림">{notice}<span className="sp" /><button className="btn ghost" onClick={() => setNotice(null)}>{t('닫기', 'Close')}</button></div>}
+        {notice && <div className="banner" data-ui="알림">{notice}<span className="sp" /><Button ghost onClick={() => setNotice(null)}>{t('닫기', 'Close')}</Button></div>}
         <div className="statement-head" data-ui="진술 머리">
           <NoteHead title={s.title ?? s.id} editing={false}>
             <span className={kindTagClass(s.kind)}>{KIND_LABEL[s.kind] ?? s.kind}</span>

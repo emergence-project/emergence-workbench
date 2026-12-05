@@ -57,6 +57,7 @@
 .pl-find { display: flex; justify-content: center; padding: var(--sp-3) var(--sp-4) var(--sp-1); }
 .pl-head-left { display: flex; align-items: center; gap: var(--sp-2); }
 .pl-head-left .crumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 부품 예외: 머리줄 버튼(28px)과 높이를 맞춘다 */
 .pl .lib-head .segmented { height: var(--input-h); }
 
 /* 열 고르기 (지식 표 KnowledgeList.tsx가 쓴다) */
@@ -64,7 +65,7 @@
 .pl-colitem:hover { background: var(--bg-hover); }
 .pl-colitem.dragging { opacity: .45; }
 .pl-grip { color: var(--text-3); font-size: var(--fs-2xs); letter-spacing: -2px; }
-.pl-colreset { display: block; margin: var(--sp-1) var(--sp-2) 2px; font-size: var(--fs-xs); }
+.pl-colreset { display: block; margin: var(--sp-1) var(--sp-2) 2px; }
 
 /* 더하기: 표 맨 위 점선 줄(머리 바로 아래), 카드 보기 맨 앞 점선 카드 */
 .pl-add { display: flex; align-items: center; gap: var(--sp-2); border-radius: var(--r-md); }
@@ -117,7 +118,7 @@
 .pl-folder .sp { flex: 1; }
 .pl-folder-add { display: flex; gap: var(--sp-2); }
 .pl-folder-add input { flex: 1; min-width: 0; height: var(--input-h); padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); font: inherit; color: var(--text); }
-.pl-folder-add .btn { flex: none; height: var(--input-h); }
+.pl-folder-add .btn { flex: none; }
 
 /* 논문 하나 열기: 가운데 PDF, 오른쪽 사이드바 정보 · 기록 (오른쪽 레일로 고른다) */
 .stage.pl.pl-open { grid-template-columns: minmax(0, 1fr) var(--right-w, 380px); }

@@ -1,5 +1,6 @@
 import { c, portUrl } from '../code'
 import type { AboutSection } from '../types'
+import { TextButton } from '../../parts/Button'
 
 // 소개 › reference › 다른 앱에 옮기기. 한국어(ko)와 영어(en)는 같은 모양으로 함께 고치고, prs(이 절을 고친 PR)는 ko에만 적는다.
 // 안내서를 더하면 여기 GUIDES와 docs/ports/README.md 표에도 적는다 (scripts/ci/check-ports.mjs가 본다).
@@ -11,7 +12,7 @@ const GUIDES: { name: string; ko: string; en: string }[] = [
   { name: 'pdf-comments', ko: 'PDF 읽기와 코멘트 (고른 자리 · 기록 파일 · 다시 찾기)', en: 'PDF reading and comments (selected spot · record file · re-finding)' },
 ]
 
-const link = (port: string) => <a className="a" href={portUrl(port)} target="_blank" rel="noreferrer">{`docs/ports/${port}.md`}</a>
+const link = (port: string) => <TextButton href={portUrl(port)} target="_blank" rel="noreferrer">{`docs/ports/${port}.md`}</TextButton>
 
 export const ko: AboutSection = {
   title: '다른 앱에 옮기기', id: 'ports', prs: [483, 536, 1014],

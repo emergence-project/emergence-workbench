@@ -1,7 +1,7 @@
 import type { LatexTemplate } from '@rw/core'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { latexApi, type LatexSetupView } from './api'
-import { cardClass } from './Card'
+import { cardClass } from './parts/Card'
 import { Icon } from './icons'
 import { LatexMacros } from './LatexMacros'
 import { loadPdfjs } from './pdfjs'
@@ -10,6 +10,7 @@ import { shown as stored, t } from './i18n'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
+import { Button, IconButton } from './parts/Button'
 
 /**
  * 설정 › LaTeX: 편집기와 서식 (10/4 19:29 "Latex 탭 두개 합치고, 서브섹션으로 만들어").
@@ -109,10 +110,10 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
                 <div className="tpl-detail-head">
                   <h2 data-toc-off>{stored(cur.name)}</h2>
                   <span className="sp" />
-                  <button className="btn" onClick={() => void copy(cur)}>{t('복사해 새 서식 만들기', 'Copy as new template')}</button>
-                  <button className="btn" disabled={cur.id === defaultTemplate} title={t('노트를 내보낼 때 처음에 골라 둘 서식', 'The template picked first when exporting notes')} onClick={() => void run(latexApi.setDefault(cur.id), t(`내보낼 때 ${cur.name}을 씁니다`, `Export now uses ${cur.name}`))}>{t('내보내기 기본으로', 'Set as default for export')}</button>
-                  <button className="icon-btn" disabled={templates.length <= 1} title={t('삭제 — 이 서식을 앱 설정에서 지웁니다', 'Delete this template from the app settings')} aria-label={t('삭제', 'Delete')} onClick={() => void remove(cur)}>{Icon.trash}</button>
-                  <button className="icon-btn" title={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={() => setSel(null)}>{Icon.x}</button>
+                  <Button onClick={() => void copy(cur)}>{t('복사해 새 서식 만들기', 'Copy as new template')}</Button>
+                  <Button disabled={cur.id === defaultTemplate} title={t('노트를 내보낼 때 처음에 골라 둘 서식', 'The template picked first when exporting notes')} onClick={() => void run(latexApi.setDefault(cur.id), t(`내보낼 때 ${cur.name}을 씁니다`, `Export now uses ${cur.name}`))}>{t('내보내기 기본으로', 'Set as default for export')}</Button>
+                  <IconButton disabled={templates.length <= 1} title={t('삭제 — 이 서식을 앱 설정에서 지웁니다', 'Delete this template from the app settings')} aria-label={t('삭제', 'Delete')} onClick={() => void remove(cur)}>{Icon.trash}</IconButton>
+                  <IconButton title={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={() => setSel(null)}>{Icon.x}</IconButton>
                 </div>
 
                 <div className="tex-form" data-ui="문서 틀">
@@ -159,7 +160,7 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
                       {cur.files.map((f) => (
                         <div className="tex-file-head" key={f}>
                           <code>{f}</code><span className="sp" />
-                          <a className="btn" href={latexApi.downloadUrl(f, cur.id)} download={f}>{t('받기', 'Download')}</a>
+                          <Button href={latexApi.downloadUrl(f, cur.id)} download={f}>{t('받기', 'Download')}</Button>
                         </div>
                       ))}
                     </div>
@@ -239,8 +240,8 @@ function TexFile({ name, template, text }: { name: string; template: string; tex
     <div className="tex-file" data-ui={name}>
       <div className="tex-file-head">
         <code>{name}</code><span className="sp" />
-        <button className="btn" onClick={() => void navigator.clipboard?.writeText(text)}>{t('복사', 'Copy')}</button>
-        <a className="btn" href={latexApi.downloadUrl(name, template)} download={name}>{t('받기', 'Download')}</a>
+        <Button onClick={() => void navigator.clipboard?.writeText(text)}>{t('복사', 'Copy')}</Button>
+        <Button href={latexApi.downloadUrl(name, template)} download={name}>{t('받기', 'Download')}</Button>
       </div>
       <pre className="tex-pre">{text}</pre>
     </div>

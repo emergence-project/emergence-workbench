@@ -3,15 +3,16 @@ import { splitNoteFixes } from '@rw/core'
 import { agentChatsApi, type ChatRow, type CommentEntry } from './api'
 import { AgentLogo } from './agentLogos'
 import { openChatInSidebar } from './agentPanelOpen'
-import { CardThread } from './Card'
+import { CardThread } from './parts/Card'
 import { useCmdEnter } from './cmdEnter'
 import { t } from './i18n'
 import { ListArea } from './ListArea'
 import { MemoText } from './memo'
-import { agentFace, AgentTag, UserTag } from './NameTag'
+import { agentFace, AgentTag, UserTag } from './parts/NameTag'
 import { workedFor } from './recordChat'
 import { USER_ANSWER_BY } from './recordsPanelHelpers'
 import { draftMap } from './unsent'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 type Answer = CommentEntry['answers'][number]
 /** 앱이 대화 사이에 적은 한 줄(기다림 안내 등): 답으로 세지 않는다 */
@@ -37,7 +38,7 @@ export function RecordThread({ answers, open, onOpen, chat, waiting, fresh = fal
   const tip = [said.length - mine > 0 && t(`에이전트 ${said.length - mine}`, `Agent ${said.length - mine}`), mine > 0 && t(`나 ${mine}`, `Me ${mine}`)].filter(Boolean).join(' · ')
   const count = t(`답변 ${said.length}`, `${said.length} ${said.length === 1 ? 'answer' : 'answers'}`)
   const dot = <span className="turn-dot" role="img" data-ui="새 답 점" aria-label={t('새 답: 답하거나 닫으면 사라집니다', 'New answer: it clears when you reply or close')} />
-  const fold = <button className="a" data-ui="대화 접기" aria-expanded onClick={() => onOpen(false)}>{t('접기', 'Fold')} ‹</button>
+  const fold = <TextButton data-ui="대화 접기" aria-expanded onClick={() => onOpen(false)}>{t('접기', 'Fold')} ‹</TextButton>
   return <CardThread data-ui="기록 대화">
     {said.length > 0 && !open && <button type="button" className="kcard-thread-line" data-ui="대화 접기" aria-expanded={false} data-tip={`${fresh ? `${t('새 답', 'New answer')} · ` : ''}${tip} · ${t('펼치기', 'Expand')}`} onClick={() => onOpen(true)}>
       {fresh && dot}{fresh ? <b>{count}</b> : count} ›</button>}
@@ -65,11 +66,11 @@ function RecordWorking({ chat }: { chat: ChatRow }) {
   const kind = agentFace(chat.agent).kind
   return <div className={`kcard-thread-line record-working${wait ? ' wait' : ' is-wait'}`} role="status" data-ui="답 쓰는 중">
     {wait ? <span className="turn-dot" aria-hidden /> : kind && <span className="name-tag"><AgentLogo agent={kind} /></span>}
-    {wait ? <button className="a" onClick={() => openChatInSidebar(rid, chat.id)}>{label}</button> : <span>{label}</span>}
+    {wait ? <TextButton onClick={() => openChatInSidebar(rid, chat.id)}>{label}</TextButton> : <span>{label}</span>}
     {took && <span className="kcard-when">· {took}</span>}
     <span className="sp" />
-    <button className="icon-btn sm tip-end" data-ui="답 멈추기" data-tip={t('멈추기', 'Stop')} aria-label={t('멈추기', 'Stop')} disabled={stopping}
-      onClick={() => { setStopping(true); void agentChatsApi.stop(chat.id).catch(() => undefined).finally(() => setStopping(false)) }}><span className="record-stop-sq" aria-hidden /></button>
+    <IconButton sm className="tip-end" data-ui="답 멈추기" data-tip={t('멈추기', 'Stop')} aria-label={t('멈추기', 'Stop')} disabled={stopping}
+      onClick={() => { setStopping(true); void agentChatsApi.stop(chat.id).catch(() => undefined).finally(() => setStopping(false)) }}><span className="record-stop-sq" aria-hidden /></IconButton>
   </div>
 }
 
@@ -107,6 +108,6 @@ export function RecordReply({ keep, busy, asked, onReply, onCancel }: { keep: st
   return <div className="ac-composer ac-composer-sm fbp-compose record-reply" data-ui="이어 쓰기" onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd}>
     <div className="ac-input"><ListArea rows={2} value={text} disabled={busy} aria-label={label} placeholder={label} onText={setText} /></div>
     {/* 카드 안 단추는 채우지 않은 모양 (12/1) */}
-    <div className="fbp-compose-row"><span className="sp" />{onCancel && <button className="btn sm" disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</button>}<button className="btn sm" data-tip={t('답하기 (⌘↵)', 'Reply (⌘↵)')} disabled={busy || !text.trim()} onClick={() => void send()}>{t('답하기', 'Reply')}</button></div>
+    <div className="fbp-compose-row"><span className="sp" />{onCancel && <Button sm disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</Button>}<Button sm data-tip={t('답하기 (⌘↵)', 'Reply (⌘↵)')} disabled={busy || !text.trim()} onClick={() => void send()}>{t('답하기', 'Reply')}</Button></div>
   </div>
 }

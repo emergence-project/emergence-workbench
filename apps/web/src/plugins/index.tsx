@@ -13,10 +13,11 @@ import { qk } from '../queries'
 import { go, href, type Route } from '../router'
 import { flash } from '../flash'
 import { t } from '../i18n'
-import { MoreMenu, type MoreItem } from '../MoreMenu'
+import { MoreMenu, type MoreItem } from '../parts/MoreMenu'
 import { flowWeb } from './flow/index'
 import { proposalsWeb } from './proposals/index'
 import { EmptyBox } from '../parts/Empty'
+import { Button, TextButton } from '../parts/Button'
 
 /** 내 차례에 오르는 것 하나 (흐름: 방향 보고가 결정을 기다리는 흐름) */
 export interface PluginTurn { id: string; title: string }
@@ -121,8 +122,8 @@ export function PluginPage({ name, ...props }: PluginPageProps & { name: Route['
             <EmptyBox center data-ui="제거된 기능">
               <p>{t(`${label.ko} 기능이 꺼져 있습니다. 연구 파일은 그대로 있습니다.`, `${label.en} is turned off. Its research files are kept.`)}</p>
               <div className="plugin-off-acts">
-                <button className="btn" data-ui="기능 켜기 버튼" disabled={turnOn.isPending} onClick={() => turnOn.mutate(id)}>{t('켜기', 'Turn on')}</button>
-                <a className="a" href={href({ page: 'settings', part: 'features', item: id })}>{t('설정 › 기능에서 보기', 'See in Settings › Features')}</a>
+                <Button data-ui="기능 켜기 버튼" disabled={turnOn.isPending} onClick={() => turnOn.mutate(id)}>{t('켜기', 'Turn on')}</Button>
+                <TextButton href={href({ page: 'settings', part: 'features', item: id })}>{t('설정 › 기능에서 보기', 'See in Settings › Features')}</TextButton>
               </div>
             </EmptyBox>
           </div>

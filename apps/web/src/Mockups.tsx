@@ -7,6 +7,7 @@ import { qk } from './queries'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { draftMap } from './unsent'
+import { TextButton } from './parts/Button'
 
 /** 글에 나온 시안 하나: 작업 폴더(대화 id)와 확장자 뺀 이름 */
 export interface MockupRef { dir: string; stem: string }
@@ -54,7 +55,7 @@ export function Mockups({ text, chat }: { text?: string; chat: string }) {
             {m.pic && <button type="button" className="ac-mockup-pic" aria-label={t(`시안 ${m.stem} 크게 보기`, `View mockup ${m.stem} large`)} onClick={() => setBig(at)}><img src={mockupUrl(m.dir, m.pic)} alt={m.stem} loading="lazy" /></button>}
             <figcaption>
               <span className="mono ac-mockup-name">{m.stem}</span>
-              <a className="a" data-ui="시안 새 창" href={open} target="_blank" rel="noopener noreferrer">{m.html ? t('html 새 창에서 열기 ↗', 'Open html in new window ↗') : t('새 창에서 열기 ↗', 'Open in new window ↗')}</a>
+              <TextButton data-ui="시안 새 창" href={open} target="_blank" rel="noopener noreferrer">{m.html ? t('html 새 창에서 열기 ↗', 'Open html in new window ↗') : t('새 창에서 열기 ↗', 'Open in new window ↗')}</TextButton>
             </figcaption>
           </figure>
         )

@@ -5,6 +5,7 @@ import { CalendarFeedSettings } from './CalendarFeedSettings'
 import { flash } from './flash'
 import { parseGoogleClient } from './googleClient'
 import { t, plural, locale, HERE } from './i18n'
+import { Button } from './parts/Button'
 
 /**
  * 설정 화면의 "구글 계정" 묶음.
@@ -78,21 +79,22 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
         </div>
       </div>
       {!clientForm && <div className="g-actions">
-        <button className="btn" onClick={() => setEditClient(true)}>{st.clientId ? t('바꾸기', 'Change') : t('추가', 'Add')}</button>
-        {st.clientId && st.builtIn && <button className="btn" disabled={busy} onClick={() => void removeClient()}>{t('제거', 'Remove')}</button>}
+        <Button onClick={() => setEditClient(true)}>{st.clientId ? t('바꾸기', 'Change') : t('추가', 'Add')}</Button>
+        {st.clientId && st.builtIn && <Button disabled={busy} onClick={() => void removeClient()}>{t('제거', 'Remove')}</Button>}
       </div>}
     </div>
     {clientForm && (
       <div className="set-row g-client" data-ui="클라이언트 넣기">
         <div className="g-fields">
+          {/* 부품 예외: 파일 고르기는 <label>이라야 한다 */}
           <label className="btn g-file">{t('받은 JSON 파일 고르기', 'Choose the downloaded JSON file')}
             <input type="file" accept=".json,application/json" hidden onChange={(e) => { pickJson(e.target.files?.[0]); e.target.value = '' }} /></label>
           <span className="set-desc">{t('또는 JSON 내용이나 ID · 비밀번호를 붙여 넣습니다.', 'Or paste the JSON content, or the ID and secret.')}</span>
           <input className="input" placeholder={t('클라이언트 ID (….apps.googleusercontent.com)', 'Client ID (….apps.googleusercontent.com)')} value={id} onChange={(e) => setId(e.target.value)} onPaste={(e) => { if (fromJson(e.clipboardData.getData('text'))) e.preventDefault() }} autoComplete="off" spellCheck={false} />
           <input className="input" type="password" placeholder={t('클라이언트 보안 비밀번호', 'Client secret')} value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" />
           <div className="g-actions">
-            <button className="btn primary" disabled={busy || !id.trim() || !secret.trim()} onClick={() => void saveClient()}>{t('저장', 'Save')}</button>
-            {st.configured && <button className="btn" onClick={() => setEditClient(false)}>{t('취소', 'Cancel')}</button>}
+            <Button primary disabled={busy || !id.trim() || !secret.trim()} onClick={() => void saveClient()}>{t('저장', 'Save')}</Button>
+            {st.configured && <Button onClick={() => setEditClient(false)}>{t('취소', 'Cancel')}</Button>}
           </div>
         </div>
       </div>
@@ -110,10 +112,10 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
               {st.connected && st.filled && <span data-ui="구글에서 채운 것">{t(` 구글 계정에서 채움: ${st.filled.items.map(filledName).join(' · ')} (${new Date(st.filled.at).toLocaleDateString(locale())}).`, ` Filled from Google: ${st.filled.items.map(filledName).join(', ')} (${new Date(st.filled.at).toLocaleDateString(locale())}).`)}</span>}
               {st.connected && !st.expired && !st.name && <span>{t(' 이름 · 사진을 채우려면 연결을 끊고 다시 연결해 이름 · 사진 권한을 허용해 주세요.', ' To fill your name and photo, disconnect and connect again to allow name and photo access.')}</span>}</div>
           </div>
-          {st.connected && st.expired && <a className="btn primary" data-ui="구글 다시 연결" href={googleApi.connectUrl()}>{t('다시 연결', 'Reconnect')}</a>}
+          {st.connected && st.expired && <Button primary data-ui="구글 다시 연결" href={googleApi.connectUrl()}>{t('다시 연결', 'Reconnect')}</Button>}
           {st.connected
-            ? <button className="btn" disabled={busy} onClick={() => void run(async () => { await googleApi.disconnect(); setSync(null); return t('연결을 끊었습니다.', 'Disconnected.') })}>{t('연결 끊기', 'Disconnect')}</button>
-            : <a className={`btn primary${st.configured ? '' : ' disabled'}`} aria-disabled={!st.configured} href={st.configured ? googleApi.connectUrl() : undefined}>{t('구글에 연결', 'Connect to Google')}</a>}
+            ? <Button disabled={busy} onClick={() => void run(async () => { await googleApi.disconnect(); setSync(null); return t('연결을 끊었습니다.', 'Disconnected.') })}>{t('연결 끊기', 'Disconnect')}</Button>
+            : <Button primary className={st.configured ? '' : 'disabled'} aria-disabled={!st.configured} href={st.configured ? googleApi.connectUrl() : undefined}>{t('구글에 연결', 'Connect to Google')}</Button>}
         </div>
 
         {!st.builtIn && clientRows}
@@ -131,12 +133,12 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
               </div>
             </div>
             <div className="g-actions">
-              {sync?.remote && <button className="btn" disabled={busy} onClick={() => void run(async () => {
+              {sync?.remote && <Button disabled={busy} onClick={() => void run(async () => {
                 const r = await googleApi.restore()
                 onUiRestored(await api.settings())
                 return t(`불러왔습니다. 화면 설정과 태그 ${r.restored}개 프로젝트를 맞췄습니다.${r.missing.length ? ` 이 컴퓨터에 없는 프로젝트 ${r.missing.length}개는 아래에서 받아 오세요.` : ''}`, `Restored display settings and tags for ${plural(r.restored, 'project')}.${r.missing.length ? ` Download the ${plural(r.missing.length, 'project')} missing on this computer below.` : ''}`)
-              })}>{t('구글에서 불러오기', 'Restore from Google')}</button>}
-              <button className="btn" disabled={busy} onClick={() => void run(async () => { await googleApi.push(); return t('이 컴퓨터의 설정을 구글에 올렸습니다.', 'Uploaded this computer\'s settings to Google.') })}>{t('구글에 올리기', 'Upload to Google')}</button>
+              })}>{t('구글에서 불러오기', 'Restore from Google')}</Button>}
+              <Button disabled={busy} onClick={() => void run(async () => { await googleApi.push(); return t('이 컴퓨터의 설정을 구글에 올렸습니다.', 'Uploaded this computer\'s settings to Google.') })}>{t('구글에 올리기', 'Upload to Google')}</Button>
             </div>
           </div>
         )}
@@ -207,7 +209,7 @@ function MissingRow({ r, onDone, onError }: { r: SyncedResearch; onDone(msg: str
     <div className="g-mrow">
       <span className="g-mt">{r.title}</span>
       <span className="muted g-mr">{r.remote ?? t('GitHub 주소 없음', 'No GitHub address')}</span>
-      {r.remote && <button className="btn" disabled={busy} onClick={() => void fetchIt()}>{busy ? t('받는 중…', 'Downloading…') : t('받아 오기', 'Download')}</button>}
+      {r.remote && <Button disabled={busy} onClick={() => void fetchIt()}>{busy ? t('받는 중…', 'Downloading…') : t('받아 오기', 'Download')}</Button>}
     </div>
   )
 }

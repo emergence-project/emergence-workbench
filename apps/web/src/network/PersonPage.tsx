@@ -12,6 +12,7 @@ import { PersonCard } from './PersonCard'
 import { PersonEditDialog } from './PersonEditDialog'
 import { addedOf, announce, Avatar, FRESH, useMe, usePeople } from './people'
 import { Tag } from '../parts/Tag'
+import { IconButton, TextButton } from '../parts/Button'
 
 /** 이름으로 찾는 바깥 주소 (프로필의 "찾아보기") */
 const arxivSearch = (name: string) => `https://arxiv.org/search/?searchtype=author&query=${encodeURIComponent(name)}`
@@ -45,8 +46,8 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
       <section className="net-profile" data-ui="프로필">
         {/* 프로필 하나뿐인 화면이라 연필 · 제거는 가리키지 않아도 늘 보인다 (11/29: 빈 소속이 「연필을 눌러 적습니다」라고 하는데 연필이 숨어 있었다) */}
         <div className="net-profile-actions">
-          <button className="icon-btn" data-ui="저자 정보 고치기" title={t('수정 — 이름·소속·이메일·홈페이지·메모', 'Edit name, affiliation, email, homepage and memo')} aria-label={t('프로필 수정', 'Edit profile')} onClick={() => setEditing(true)}>{Icon.pencil}</button>
-          {person.added && !person.author && <button className="icon-btn" data-ui="사람 빼기" title={t('제거 — 네트워킹에서 뺍니다', 'Remove from Networking')} aria-label={t('네트워킹에서 제거', 'Remove from Networking')} onClick={() => void remove()}>{Icon.x}</button>}
+          <IconButton muted data-ui="저자 정보 고치기" title={t('수정 — 이름·소속·이메일·홈페이지·메모', 'Edit name, affiliation, email, homepage and memo')} aria-label={t('프로필 수정', 'Edit profile')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>
+          {person.added && !person.author && <IconButton muted data-ui="사람 빼기" title={t('제거 — 네트워킹에서 뺍니다', 'Remove from Networking')} aria-label={t('네트워킹에서 제거', 'Remove from Networking')} onClick={() => void remove()}>{Icon.x}</IconButton>}
         </div>
         <div className="net-profile-top">
           <PhotoPicker person={person} onSaved={onSaved} />
@@ -66,17 +67,17 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
           <dt>{t('이메일', 'Email')}</dt>
           <dd className="net-inline">
             {emails.length
-              ? emails.map((m, i) => <a key={m} className="a solo" href={`mailto:${m}`} title={i === 0 && person.author ? t('노트를 내보낼 때 쓰는 이메일', 'Email used when exporting notes') : undefined}>{m}</a>)
+              ? emails.map((m, i) => <TextButton key={m} className="solo" href={`mailto:${m}`} title={i === 0 && person.author ? t('노트를 내보낼 때 쓰는 이메일', 'Email used when exporting notes') : undefined}>{m}</TextButton>)
               : <span className="muted">{t('없음', 'None')}</span>}
           </dd>
-          {person.homepage && <><dt>{t('홈페이지', 'Homepage')}</dt><dd><a className="a solo" href={person.homepage} target="_blank" rel="noreferrer">{person.homepage.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></dd></>}
+          {person.homepage && <><dt>{t('홈페이지', 'Homepage')}</dt><dd><TextButton className="solo" href={person.homepage} target="_blank" rel="noreferrer">{person.homepage.replace(/^https?:\/\//, '').replace(/\/$/, '')}</TextButton></dd></>}
           <dt>{t('주 연구 분야', 'Main research field')}</dt><dd className="net-tags">{person.tags.length ? person.tags.map((tag) => <Tag key={tag} label>{tag}</Tag>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
           {person.note && <><dt>{t('메모', 'Memo')}</dt><dd>{person.note}</dd></>}
           {person.aliases.length > 0 && <><dt>{t('다른 이름', 'Other names')}</dt><dd>{person.aliases.join(', ')}</dd></>}
           <dt>{t('찾아보기', 'Look up')}</dt>
           <dd className="net-inline">
-            <a className="a solo" href={arxivSearch(person.name)} target="_blank" rel="noreferrer">arXiv</a>
-            <a className="a solo" href={scholarSearch(person.name)} target="_blank" rel="noreferrer">Google Scholar</a>
+            <TextButton className="solo" href={arxivSearch(person.name)} target="_blank" rel="noreferrer">arXiv</TextButton>
+            <TextButton className="solo" href={scholarSearch(person.name)} target="_blank" rel="noreferrer">Google Scholar</TextButton>
           </dd>
         </dl>
         {isMe && <NoteAuthors person={person} people={people} onSaved={onSaved} />}
@@ -94,13 +95,13 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
                 const url = e.eprint ? `https://arxiv.org/abs/${e.eprint}` : e.doi ? `https://doi.org/${e.doi}` : undefined
                 return (
                   <li key={e.key} data-ui="논문 줄" data-ui-item={e.key}>
-                    {url ? <a className="a solo net-title" href={url} target="_blank" rel="noreferrer" title={t('논문 페이지 열기', 'Open paper page')}>{e.title ?? e.key}</a> : <span className="net-title">{e.title ?? e.key}</span>}
+                    {url ? <TextButton className="solo net-title" href={url} target="_blank" rel="noreferrer" title={t('논문 페이지 열기', 'Open paper page')}>{e.title ?? e.key}</TextButton> : <span className="net-title">{e.title ?? e.key}</span>}
                     <div className="muted net-meta">
                       {[e.author?.replace(/\s+and\s+/g, ', '), [e.journal, e.year].filter(Boolean).join(' '), e.eprint && `arXiv:${e.eprint}`].filter(Boolean).join(' · ')}
                     </div>
                     <div className="net-where">
                       {e.where.map((w, i) => w.rid
-                        ? <button key={i} className="a" onClick={() => go({ page: 'overview', rid: w.rid! })}>{w.title}</button>
+                        ? <TextButton key={i} onClick={() => go({ page: 'overview', rid: w.rid! })}>{w.title}</TextButton>
                         : <span key={i} className="muted">{w.title}</span>)}
                     </div>
                   </li>
@@ -146,9 +147,9 @@ function Appears({ appears }: { appears: PersonAppearance[] }) {
       <div className="sec-head"><h2>{t('나오는 곳', 'Appears in')}</h2></div>
       {appears.map((a) => (
         <div key={a.rid} className="net-appear">
-          <button className="a net-title" onClick={() => go({ page: 'overview', rid: a.rid })}>{a.title}</button>
+          <TextButton className="net-title" onClick={() => go({ page: 'overview', rid: a.rid })}>{a.title}</TextButton>
           {a.papers > 0 && <span className="muted net-meta">{t(`프로젝트 참고 문헌에 이 사람 논문 ${a.papers}편`, `${plural(a.papers, 'paper')} by this person in project references`)}</span>}
-          {a.records.map((r) => <button key={`${r.target}/${r.id}`} className="a net-appear-rec" data-ui="이름이 나온 기록" title={t('기록 탭에서 보기', 'See it in the Records tab')} onClick={() => go({ page: 'records', rid: a.rid })}>{`${r.kind} · ${r.text}`}</button>)}
+          {a.records.map((r) => <TextButton key={`${r.target}/${r.id}`} className="net-appear-rec" data-ui="이름이 나온 기록" title={t('기록 탭에서 보기', 'See it in the Records tab')} onClick={() => go({ page: 'records', rid: a.rid })}>{`${r.kind} · ${r.text}`}</TextButton>)}
         </div>
       ))}
     </section>

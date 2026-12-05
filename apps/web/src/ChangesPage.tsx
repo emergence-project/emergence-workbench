@@ -7,6 +7,7 @@ import { go, type Route } from './router'
 import { t, HERE } from './i18n'
 import { InfoShell, SubHead } from './ProjectInfoPage'
 import { Tag } from './parts/Tag'
+import { TextButton } from './parts/Button'
 
 const KIND: Record<ChangeItem['kind'], string> = {
   note: t('노트', 'Note'), problem: t('흐름', 'Flow'), task: t('지시', 'Instruction'), record: t('기록', 'Records'), file: t('파일', 'File'),
@@ -87,7 +88,7 @@ export function ChangesPage({ rid }: { rid: string }) {
                   return (
                     <tr key={`${i.kind}:${i.id}`} data-ui="변경사항 줄" data-ui-item={name}>
                       <td className="chg-what">
-                        {to ? <button className="a chg-name" title={i.files.join('\n')} onClick={() => go(to)}>{name}</button> : <span className="chg-name" title={i.files.join('\n')}>{name}</span>}
+                        {to ? <TextButton className="chg-name" title={i.files.join('\n')} onClick={() => go(to)}>{name}</TextButton> : <span className="chg-name" title={i.files.join('\n')}>{name}</span>}
                         <span className="chg-kind"> · {KIND[i.kind]} · {ACTION[i.action]}</span>
                         {i.uncommitted && <Tag className="chg-uncommitted" title={t(`${HERE.ko}에서 아직 커밋하지 않았습니다`, `Not committed on ${HERE.en} yet`)}>{t('커밋 안 됨', 'Not committed')}</Tag>}
                       </td>

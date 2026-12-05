@@ -4,6 +4,7 @@
 .about-nav .nav { scroll-margin-block: calc(var(--head-h) + var(--sp-2)) var(--sp-2); }
 .about-nav-group + .about-nav-group { margin-top: var(--sp-2); }
 /* 소개 본문의 링크는 가리킬 때만 밑줄 (전부터 그랬다) */
+/* 부품 예외: 소개 본문은 문장 안 링크도 가리킬 때만 밑줄 (문장 안 링크 규칙을 끈다) */
 .about a.a:not(:hover) { text-decoration: none; }
 /* 쪽 줄 왼쪽의 꺾쇠 (12/2 「소개 목록」): 절이 있는 쪽은 › (펼친 쪽은 아래로), 절이 없는 쪽은 빈 자리로 번호 줄을 맞춘다. 모양은 프로젝트 사이드바 주제 줄의 .tree-chev */
 .about-nav-row .tree-chev { width: var(--sp-3); height: auto; margin-right: calc(-1 * var(--sp-1)); }
@@ -249,11 +250,12 @@ button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
 .about-hist-more li.fixable > .about-hist-line { display: block; position: relative; padding-right: 22px; border-radius: var(--r-xs); }
 .about-hist-more li.fixable > .about-hist-line:hover { background: var(--bg-hover); }
 .about-hist-more li.on > .about-hist-line { background: color-mix(in srgb, var(--focus-line) 22%, transparent); }
-.about-hist-c { position: absolute; right: 0; top: -1px; color: var(--text-3); opacity: 0; } /* 크기는 .icon-btn.sm (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
+.about-hist-c { position: absolute; right: 0; top: -1px; opacity: 0; } /* 크기 · 색은 IconButton sm muted (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
 .about-hist-c:focus-visible { opacity: 1; outline: 2px solid var(--focus-line); }
 /* 카드도 li.on이라 줄(.about-hist-more 안의 li)로 좁힌다 */
 .about-hist-line:hover .about-hist-c, .about-hist-more li.on > .about-hist-line .about-hist-c, .about-hist-more li.sent > .about-hist-line .about-hist-c { opacity: 1; }
-.about-hist-more li.sent > .about-hist-line .about-hist-c { color: var(--text); } /* 보낸 줄은 진한 무채색 💬로 남는다: 보낸 뒤는 사용자 차례가 아니라 주황을 쓰지 않는다 (12/2) */
+/* 부품 예외: 보낸 줄은 진한 무채색 💬로 남는다: 보낸 뒤는 사용자 차례가 아니라 주황을 쓰지 않는다 (12/2) */
+.about-hist-more li.sent > .about-hist-line .about-hist-c { color: var(--text); }
 /* 카드 아래 「보낸 의견 n」 (11/30 피드백 10:12 시안 1절 안 B): 상태는 무채색 태그, 내 차례면 줄 앞 주황 점 */
 .about-hist-sent { display: grid; gap: 2px; margin-top: var(--sp-1); padding-top: var(--sp-1); border-top: 1px solid var(--line); font-size: var(--fs-xs); }
 .about-hist-sent-row { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
@@ -292,6 +294,17 @@ button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
 .about-parts :is(th, td):last-child { width: 28%; }
 .parts-look { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .parts-look > .kcard { flex: 1; min-width: 0; }
+/* 상태별 모양: 밝게 · 어둡게 판 (partsStates.tsx가 :root 값 규칙을 판에 다시 적는다) */
+.parts-states-h { margin: var(--sp-5) 0 var(--sp-2); }
+.parts-states { display: grid; gap: var(--sp-3); }
+.parts-states > p { margin: 0; font-size: var(--fs-sm); }
+.ps-panel { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-3); overflow-x: auto; }
+.ps-title { font-size: var(--fs-sm); color: var(--text-3); margin-bottom: var(--sp-2); }
+.ps-table { border-collapse: collapse; font-size: var(--fs-sm); }
+.ps-table :is(th, td) { padding: var(--sp-1) var(--sp-2); text-align: left; vertical-align: middle; white-space: nowrap; }
+.ps-table th { font-weight: var(--fw-normal); color: var(--text-3); }
+.ps-panel button.ps-focus { outline: auto; } /* 버튼 부품은 자기 초점 모양이 없어 브라우저 기본 초점선을 쓴다: 견본은 그것을 그린다 */
+.ps-table td:first-child code { font-size: var(--fs-xs); color: var(--text-2); }
 /* 소개 그림의 선 그림 모양이 에이전트 로고에 걸리지 않게 */
 .about-parts .ag-logo { width: 12px; height: 12px; fill: currentColor; stroke: none; }
 .about-parts .ag-logo.cc { fill: var(--ag-cc-logo); }

@@ -4,6 +4,7 @@ import { t as tr } from './i18n'
 import { go } from './router'
 import { shortStamp } from './taskView'
 import { useTasks } from './WorkTasks'
+import { TextButton } from './parts/Button'
 
 /**
  * 맡긴 일 보고서의 정보 칸 (11/30 사용자 결정 「화면 결정 모음」 8c, 문서 정보 칸 한 양식).
@@ -31,11 +32,11 @@ export function TaskInfo({ rid, id, project, topics }: { rid: string; id: string
       />
       <InfoFacts label={tr('보고서', 'Report')} ui="보고서 절" rows={[
         ['프로젝트', tr('프로젝트', 'Project'), project],
-        ['주제', tr('주제', 'Topic'), topic && <button type="button" className="a" onClick={() => go({ page: 'topic', rid, tid: t.topic! })}>{topic}</button>],
+        ['주제', tr('주제', 'Topic'), topic && <TextButton type="button" onClick={() => go({ page: 'topic', rid, tid: t.topic! })}>{topic}</TextButton>],
         ['맡긴 날', tr('맡긴 날', 'Delegated on'), shortStamp(t.created)],
         ['결과', tr('결과', 'Result'), t.resultAt && shortStamp(t.resultAt)],
         ['이어받은 일', tr('이어받은 일', 'Follows from'), from.length > 0 && from.map((f) => (
-          <div key={f}><button type="button" className="a" onClick={() => go({ page: 'task', rid, task: f })}>{titleOf(f)}</button></div>
+          <div key={f}><TextButton type="button" onClick={() => go({ page: 'task', rid, task: f })}>{titleOf(f)}</TextButton></div>
         ))],
       ]} />
     </div>

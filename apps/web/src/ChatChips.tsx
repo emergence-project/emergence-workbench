@@ -6,6 +6,7 @@ import { Icon } from './icons'
 import { t } from './i18n'
 import { uiShown } from './uiNames'
 import { addOpenChat } from './openChats'
+import { TextButton } from './parts/Button'
 
 /** 입력란에 붙인 첨부 하나의 열쇠 (딸린 그림을 찾고 칩을 펼칠 때) */
 export const attachKey = (a: Attach) => `${a.kind}\u0000${a.ref}\u0000${a.text ?? a.label}`
@@ -24,8 +25,8 @@ export function ChipPeek({ id, auto, attach, images, onDropImage, onRemove }: {
       {a && <div className="ac-chip-pop-path">{a.kind === 'element' ? uiShown(head ?? a.label) : a.ref}</div>}
       {a && (a.kind === 'element' ? rest.join('\n') : a.text) && <div className="ac-chip-pop-text">{a.kind === 'element' ? rest.join('\n') : a.text}</div>}
       <div className="ac-chip-pop-bar"><span className="sp" />
-        {a && im && <button type="button" className="a" onClick={() => onDropImage(attachKey(a))}>{t('그림 제거', 'Remove picture')}</button>}
-        <button type="button" className="a" onClick={onRemove}>{t('첨부 제거', 'Remove attachment')}</button>
+        {a && im && <TextButton type="button" onClick={() => onDropImage(attachKey(a))}>{t('그림 제거', 'Remove picture')}</TextButton>}
+        <TextButton type="button" onClick={onRemove}>{t('첨부 제거', 'Remove attachment')}</TextButton>
       </div>
     </div>
   )

@@ -10,6 +10,7 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { leaveTerminal, openRight } from './noteScreen'
 import { qk } from './queries'
+import { Button, IconButton } from './parts/Button'
 
 /** 이 화면에서 터미널을 쓸 수 있는지 (모르는 동안은 false) */
 export function useTerminalAvailable(): boolean {
@@ -34,7 +35,7 @@ export function putInTerminal(text: string) {
 
 /** 오른쪽 사이드바 터미널의 닫기: 터미널 갈래에는 갈래 아이콘 줄이 없어, 이 단추가 정보 · 기록 · 에이전트로 돌아가는 길이다 (셸은 그대로 둔다) */
 export function SideTerminalClose() {
-  return <button className="icon-btn sm" data-ui="터미널 닫기" data-tip={t('닫기 (셸은 그대로)', 'Close (the shell keeps running)')} aria-label={t('닫기', 'Close')} onClick={leaveTerminal}>{Icon.x}</button>
+  return <IconButton sm data-ui="터미널 닫기" data-tip={t('닫기 (셸은 그대로)', 'Close (the shell keeps running)')} aria-label={t('닫기', 'Close')} onClick={leaveTerminal}>{Icon.x}</IconButton>
 }
 
 type State = { k: 'connecting' } | { k: 'open'; cwd: string } | { k: 'exit'; code: number } | { k: 'error'; message: string } | { k: 'closed' }
@@ -128,7 +129,7 @@ export function TerminalPane({ rid, attach: canAttach = false, title = false, to
         </span>
         {note && <span className="term-note">{note}</span>}
         <span className="sp" />
-        {rid && canAttach && <button className="btn sm" data-ui="터미널 출력 대화에 붙이기" disabled={!picked} title={t('고른 출력을 이 프로젝트의 에이전트 입력란에 붙입니다', 'Attach the selected output to this project\'s agent input')} onClick={attach}>{t('대화에 붙이기', 'Attach to conversation')}</button>}
+        {rid && canAttach && <Button sm data-ui="터미널 출력 대화에 붙이기" disabled={!picked} title={t('고른 출력을 이 프로젝트의 에이전트 입력란에 붙입니다', 'Attach the selected output to this project\'s agent input')} onClick={attach}>{t('대화에 붙이기', 'Attach to conversation')}</Button>}
         {tools}
       </div>
       <div className="term-screen" ref={box} hidden={ended} />
@@ -138,7 +139,7 @@ export function TerminalPane({ rid, attach: canAttach = false, title = false, to
           <span className="term-empty-icon" aria-hidden>{Icon.terminal}</span>
           <b>{state.k === 'exit' ? t(`셸이 끝났습니다 (${state.code})`, `The shell exited (${state.code})`) : state.k === 'error' ? state.message : t('셸과 연결이 끊겼습니다', 'The shell was disconnected')}</b>
           <span className="muted">{t('새 세션은 지금 보는 프로젝트 폴더에서 엽니다', 'A new session opens in the folder of what you are viewing')}</span>
-          <button className="btn sm" data-ui="터미널 다시 열기" onClick={() => setSession((n) => n + 1)}>{t('새 세션', 'New session')}</button>
+          <Button sm data-ui="터미널 다시 열기" onClick={() => setSession((n) => n + 1)}>{t('새 세션', 'New session')}</Button>
         </div>
       )}
     </div>

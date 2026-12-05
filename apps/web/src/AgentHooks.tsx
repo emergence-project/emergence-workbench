@@ -5,8 +5,8 @@ import { agentHooksApi, type HookSession, type HookView } from './api'
 import { t } from './i18n'
 import { qk } from './queries'
 import { when } from './SetupChecklist'
-import { StatusDot } from './StatusDot'
-import { Switch } from './SetRow'
+import { StatusDot } from './parts/StatusDot'
+import { Switch } from './parts/SetRow'
 import { useAgentKinds } from './AgentPick'
 
 /** 상태 점: 일하는 중 파랑 · 사용자를 기다림 주황(사용자 차례) · 차례 끝남 청록 */

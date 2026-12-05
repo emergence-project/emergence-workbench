@@ -8,6 +8,7 @@ import { flash } from './flash'
 import { relativeTime } from './format'
 import { go, type Route } from './router'
 import { t } from './i18n'
+import { Button } from './parts/Button'
 
 interface Removed { id: string; title: string }
 /** App의 useProjectRemove가 건 처리 (하나뿐) */
@@ -49,7 +50,7 @@ export function ProjectRemoveSection({ id, title }: Removed) {
       <h2>{t('목록에서 제거', 'Remove from list')}</h2>
       <div className="info-remove">
         <p>{t('이 컴퓨터의 프로젝트 목록에서만 뺍니다. 폴더 · 파일 · GitHub 저장소는 그대로이고, 알림의 「되돌리기」로 바로 되돌립니다.', 'Takes the project off this computer\'s list only. The folder, files and GitHub repository stay, and Undo in the notice brings it right back.')}</p>
-        <button className="btn danger" data-ui="목록에서 제거 버튼" onClick={() => removeProject({ id, title })}>{t('목록에서 제거', 'Remove from list')}</button>
+        <Button danger data-ui="목록에서 제거 버튼" onClick={() => removeProject({ id, title })}>{t('목록에서 제거', 'Remove from list')}</Button>
       </div>
     </section>
   )
@@ -84,7 +85,7 @@ export function RecentlyRemoved({ onRestored }: { onRestored(id: string): void }
               <span className="repo-when">{relativeTime(Date.parse(r.removedAt))}</span>
             </span>
             <span className="repo-desc mono">{r.path}</span>
-            <button type="button" className="btn sm" data-ui="되돌리기 버튼" disabled={busy !== null} onClick={() => restore(r)}>{t('되돌리기', 'Undo')}</button>
+            <Button type="button" sm data-ui="되돌리기 버튼" disabled={busy !== null} onClick={() => restore(r)}>{t('되돌리기', 'Undo')}</Button>
           </li>
         ))}
       </ul>

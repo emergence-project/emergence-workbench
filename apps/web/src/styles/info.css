@@ -17,7 +17,7 @@
 .info-title { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .info-title .h-title { min-width: 0; margin: 0; }
 /* 연필은 줄 오른쪽 끝 (프로젝트 첫 화면과 같은 자리, 11/29) */
-.info-title .icon-btn { flex: none; margin-left: auto; color: var(--text-3); }
+.info-title .icon-btn { flex: none; margin-left: auto; }
 .info-sec dd.info-fields { flex-direction: row; flex-wrap: wrap; align-items: baseline; }
 .info-state { display: inline-flex; align-items: center; gap: var(--sp-1); }
 /* 프로젝트 정보: 저장소 칸 (10/4 19:25 피드백) */
@@ -40,7 +40,7 @@
 .info-rule-file > h3 .muted { font-weight: var(--fw-normal); margin-left: var(--sp-2); }
 
 /* 현황 · 규칙 쪽의 줄 목록 (10/16 "프로젝트 정보 네 쪽") */
-.info-sec h2 .info-more { float: right; font-size: var(--fs-xs); font-weight: var(--fw-normal); }
+.info-sec h2 .info-more { float: right; }
 .info-note { margin: var(--sp-2) 0; font-size: var(--fs-xs); }
 .info-line { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-5); margin: 0; font-size: var(--fs-sm); color: var(--text-2); }
 .info-line b { font-weight: var(--fw-title); color: var(--text); }

@@ -5,8 +5,9 @@ import { AGENT_ALWAYS_ASK, alwaysAskGroups, trustSteps, type AgentTrust, type St
 import { TRUST_NAME } from './ChatComposer'
 import { lang, t } from './i18n'
 import { href } from './router'
-import { SetRow } from './SetRow'
+import { SetRow } from './parts/SetRow'
 import { Tag } from './parts/Tag'
+import { TextButton } from './parts/Button'
 
 /** 표의 차례: 좁은 것에서 넓은 것으로 */
 const ORDER: AgentTrust[] = ['read', 'ask', 'plan', 'edit', 'auto']
@@ -54,7 +55,7 @@ export function PermSteps() {
     </div>
     <p className="set-desc ag-steps-note">
       {t('대화 안에서 「늘 허락」한 것은 그 대화의 「이 대화의 권한」에서 보고 뺍니다. ', 'What you allowed with "Always" inside a conversation is shown and removed in its "Permissions here". ')}
-      <a className="a" data-ui="시작 단계 링크" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('시작 단계는 대화 기본 설정 ›', 'Starting level in Conversation defaults ›')}</a>
+      <TextButton data-ui="시작 단계 링크" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('시작 단계는 대화 기본 설정 ›', 'Starting level in Conversation defaults ›')}</TextButton>
     </p>
     <h3 className="set-h3">{t('늘 묻는 것', 'Always asks')}</h3>
     <p className="set-desc ag-steps-desc">{t('가장 넓은 「자동」에서도 한 번씩 묻습니다. 바꿀 수 없습니다. 격리 안 대화의 명령은 묻지 않습니다(「웹 보기」가 꺼져 있으면 새 인터넷 주소는 묻습니다).', 'Asked once each time even at the widest level, Auto. Cannot be changed. Commands in sandboxed conversations do not ask (a new internet host asks when Web is off).')}</p>

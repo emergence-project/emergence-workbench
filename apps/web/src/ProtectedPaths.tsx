@@ -8,6 +8,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { protectedEdit, protectedList } from './api/about'
 import { t } from './i18n'
 import { Icon } from './icons'
+import { Button, IconButton } from './parts/Button'
+import { Select } from './parts/Select'
 
 /** 빼지 못하는 경로 (core protected-edit.ts) */
 const FIXED = new Set<string>(FIXED_PROTECTED)
@@ -27,7 +29,7 @@ function Pending() {
       <strong>{name}</strong>
       <code>{[...e.added.map((p) => `+ ${p}`), ...e.removed.map((p) => `− ${p}`)].join('  ')}</code>
       {e.url ? <a href={e.url} target="_blank" rel="noreferrer">{t('GitHub에서 합치기', 'Merge on GitHub')}</a> : e.pr && <span>PR #{e.pr}</span>}
-      {e.state === 'failed' && <button className="btn" disabled={act.isPending} onClick={() => act.mutate()}>{t('닫기', 'Dismiss')}</button>}
+      {e.state === 'failed' && <Button disabled={act.isPending} onClick={() => act.mutate()}>{t('닫기', 'Dismiss')}</Button>}
     </div>
     {(e.error ?? error?.message) && <p className="error-text">{e.error ?? error?.message}</p>}
   </>)
@@ -53,10 +55,10 @@ export function ProtectedPaths() {
     <div data-ui="받는 지침 보호 경로">
       <div className="sec-head">
         <h3 className="set-h3">{t('보호 경로', 'Protected paths')}</h3><span className="sp" />
-        {groups && q.data?.editable && !draft && pending.data?.edit === null && <button className="icon-btn" data-ui="보호 경로 고치기" title={t('수정', 'Edit')} aria-label={t('보호 경로 수정', 'Edit protected paths')} onClick={() => setDraft(groups.map((g) => [...g.paths]))}>{Icon.pencil}</button>}
+        {groups && q.data?.editable && !draft && pending.data?.edit === null && <IconButton data-ui="보호 경로 고치기" title={t('수정', 'Edit')} aria-label={t('보호 경로 수정', 'Edit protected paths')} onClick={() => setDraft(groups.map((g) => [...g.paths]))}>{Icon.pencil}</IconButton>}
         {draft && <>
-          <button className="btn" onClick={() => { setDraft(null); save.reset() }}>{t('취소', 'Cancel')}</button>
-          <button className="btn primary" disabled={same || save.isPending} onClick={() => save.mutate(draft)}>{t('저장', 'Save')}</button>
+          <Button onClick={() => { setDraft(null); save.reset() }}>{t('취소', 'Cancel')}</Button>
+          <Button primary disabled={same || save.isPending} onClick={() => save.mutate(draft)}>{t('저장', 'Save')}</Button>
         </>}
       </div>
       <p className="set-desc">{draft ? t('저장하면 앱이 공개 저장소에 PR을 엽니다. 합친 뒤에 적용됩니다.', 'Saving opens a PR in the public repository. It applies after the merge.')
@@ -70,13 +72,13 @@ export function ProtectedPaths() {
         {(groups ?? [{ ko: '', en: '', paths: q.data.paths }]).map((g, i) => <div className="pp-row" key={g.ko}>
           {g.ko && <span className="pp-name">{t(g.ko, g.en)}</span>}
           <span className="pp-paths">{(draft?.[i] ?? g.paths).map((p) => <span className="pp-path" key={p}><code>{p}</code>
-            {draft && (draft[i]?.length ?? 0) > 1 && !FIXED.has(p) && <button className="icon-btn" aria-label={t(`${p} 제거`, `Remove ${p}`)} onClick={() => setDraft(draft.map((x, n) => (n === i ? x.filter((y) => y !== p) : x)))}>×</button>}
+            {draft && (draft[i]?.length ?? 0) > 1 && !FIXED.has(p) && <IconButton aria-label={t(`${p} 제거`, `Remove ${p}`)} onClick={() => setDraft(draft.map((x, n) => (n === i ? x.filter((y) => y !== p) : x)))}>×</IconButton>}
           </span>)}</span>
         </div>)}
         {draft && groups && <form className="pp-row pp-add" data-ui="보호 경로 더하기" onSubmit={(e) => { e.preventDefault(); add() }}>
-          <select className="rs-select set-pick" aria-label={t('묶음', 'Group')} value={to} onChange={(e) => setTo(Number(e.target.value))}>{groups.map((g, i) => <option key={g.ko} value={i}>{t(g.ko, g.en)}</option>)}</select>
+          <Select className="set-pick" aria-label={t('묶음', 'Group')} value={to} onChange={(e) => setTo(Number(e.target.value))}>{groups.map((g, i) => <option key={g.ko} value={i}>{t(g.ko, g.en)}</option>)}</Select>
           <input className="input" aria-label={t('경로', 'Path')} placeholder="docs/" value={path} onChange={(e) => setPath(e.target.value)} />
-          <button className="btn" disabled={!path.trim()}>{t('추가', 'Add')}</button>
+          <Button disabled={!path.trim()}>{t('추가', 'Add')}</Button>
         </form>}
       </div>}
     </div>

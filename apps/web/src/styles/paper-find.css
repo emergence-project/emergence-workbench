@@ -18,7 +18,7 @@ button.pf-row:hover { background: var(--bg-hover); }
 .pf-title { grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-meta { grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-3); }
 .pf-out .btn { grid-column: 2; grid-row: 1 / span 2; }
-.pf-more { display: block; padding: var(--sp-1) var(--sp-3); font-size: var(--fs-xs); }
+.pf-more { display: block; padding: var(--sp-1) var(--sp-3); }
 .pf-wait, .pf-none { margin: 0; padding: var(--sp-1) var(--sp-3) var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
 .pf-err { margin: var(--sp-1) var(--sp-2); }
 /* 첫 화면: 찾기 칸을 가운데에 (자리는 library-home.css .lh-pmain) */

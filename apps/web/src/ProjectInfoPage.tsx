@@ -17,7 +17,7 @@ import { splitStatus, statusBody } from './statusBody'
 import { useAgentStatus, useJournal, useRecords, useTaskScan, useTopicsOverview } from './projectQueries'
 import { usePluginTurns } from './plugins'
 import { recordLine, userTurnRecords } from './workRecords'
-import { StatusDot } from './StatusDot'
+import { StatusDot } from './parts/StatusDot'
 import { StarIcon } from './marks'
 import { splitJudge, taskLine, TASK_DOT, TASK_GROUPS, TASK_STATE_LABEL } from './taskView'
 import { flash } from './flash'
@@ -27,6 +27,8 @@ import { reviewStatusLabel } from './reviewStatus'
 import { LOOSE_NOTES_LABEL, LOOSE_TOPIC_ID } from './noteKinds'
 import { ProjectRemoveSection } from './projectRemove'
 import { Tag } from './parts/Tag'
+import { cx } from './parts/cx'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 function PathName({ path }: { path: string }) {
   const name = path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path
@@ -87,7 +89,7 @@ export function ProjectInfoPage({ rid, rapi, summary, notes, manuscripts, projec
       <header className="info-head">
         <div className="info-title" data-ui="제목 칸">
           <h1 className="h-title" data-ui="연구 제목">{research.title}</h1>
-          {listed && <button className="icon-btn" data-ui="프로젝트 정보 고치기" data-tip={t('수정', 'Edit')} aria-label={t('프로젝트 수정', 'Edit project')} onClick={() => setEditing(true)}>{Icon.pencil}</button>}
+          {listed && <IconButton muted data-ui="프로젝트 정보 고치기" data-tip={t('수정', 'Edit')} aria-label={t('프로젝트 수정', 'Edit project')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>}
         </div>
         <div data-ui="설명 칸">
           {research.question ? <p className="info-desc">{research.question}</p> : <p className="info-desc muted">{t('설명이 없습니다 · 연필로 추가', 'No description · Add one with the pencil')}</p>}
@@ -114,7 +116,7 @@ export function ProjectInfoPage({ rid, rapi, summary, notes, manuscripts, projec
           <dt>{t('주제', 'Topics')}</dt><dd>{topics === undefined ? <span className="muted">…</span> : topics.length || <span className="muted">{t('없음', 'None')}</span>}</dd>
           <dt>{t('원고', 'Manuscript')}</dt>
           <dd>{papers.length ? papers.map((m) => (
-            <div key={m.key}><button className="a info-manuscript" onClick={() => m.parts[0] && go({ page: 'part', rid, file: m.parts[0].file })}>{Icon.manuscript} {m.name}</button> <PathName path={m.main} /> <span className="muted">· {t(`${m.parts.length}장`, plural(m.parts.length, 'chapter'))}{m.hasPdf ? t(' · PDF 있음', ' · has PDF') : ''}</span></div>
+            <div key={m.key}><TextButton className="info-manuscript" onClick={() => m.parts[0] && go({ page: 'part', rid, file: m.parts[0].file })}>{Icon.manuscript} {m.name}</TextButton> <PathName path={m.main} /> <span className="muted">· {t(`${m.parts.length}장`, plural(m.parts.length, 'chapter'))}{m.hasPdf ? t(' · PDF 있음', ' · has PDF') : ''}</span></div>
           )) : <span className="muted">{t('없음 — 첫 화면에서 정합니다', 'None. Set it on the first screen')}</span>}</dd>
           <dt>{t('노트', 'Notes')}</dt>
           <dd><span>{notes.length} <span className="muted">({(['solved', 'in-progress', 'blocked', 'stopped'] as const).filter((s) => n(s) > 0).map((s) => `${statusLabel(s)} ${n(s)}`).join(' · ') || t('없음', 'None')})</span></span></dd>
@@ -178,7 +180,7 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
   const since = new Date(Date.now() - RECENT_DAYS * 86_400_000)
   const sinceDay = isoDay(since)
   const recent = entries.filter((e) => e.date >= sinceDay).sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`)).slice(0, TURN_ROWS)
-  const toWork = <button className="a info-more" onClick={() => go({ page: 'records', rid })}>{t('기록 ›', 'Records ›')}</button>
+  const toWork = <TextButton sm className="info-more" onClick={() => go({ page: 'records', rid })}>{t('기록 ›', 'Records ›')}</TextButton>
   return (
     <InfoShell ui="현황 쪽">
       <SubHead title={t('현황', 'Status')} desc={t('에이전트가 STATUS.md와 MCP로 읽는 것과 같은 내용을 칸으로 나눴습니다.', 'The same content agents read in STATUS.md and over MCP, split into sections.')} />
@@ -192,7 +194,7 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
             {turnRows.slice(0, TURN_ROWS).map((x) => (
               <li key={x.key} className={x.approve ? 'info-confirm' : undefined} data-ui={x.approve ? '확인만 줄' : undefined}><button className="info-row" onClick={x.open}>
                 {x.dot}<span className="info-row-title">{x.title}</span><span className="muted info-row-meta">{x.meta}</span>
-              </button>{x.approve && <button className="btn sm" data-ui="승인" onClick={x.approve}>{t('승인', 'Approve')}</button>}</li>
+              </button>{x.approve && <Button sm data-ui="승인" onClick={x.approve}>{t('승인', 'Approve')}</Button>}</li>
             ))}
             {turnRows.length > TURN_ROWS && <li className="muted info-list-more">{t(`외 ${turnRows.length - TURN_ROWS}개`, `${turnRows.length - TURN_ROWS} more`)}</li>}
           </ul>
@@ -224,7 +226,7 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
       </section>
 
       <section className="info-sec" data-ui="최근 기록">
-        <h2>{t('최근 기록', 'Recent journal')} <span className="muted">{t(`${RECENT_DAYS}일`, `${RECENT_DAYS} days`)}</span><button className="a info-more" onClick={() => go({ page: 'log', rid })}>{t('작업 일지 ›', 'Journal ›')}</button></h2>
+        <h2>{t('최근 기록', 'Recent journal')} <span className="muted">{t(`${RECENT_DAYS}일`, `${RECENT_DAYS} days`)}</span><TextButton sm className="info-more" onClick={() => go({ page: 'log', rid })}>{t('작업 일지 ›', 'Journal ›')}</TextButton></h2>
         {!loaded && !entries.length ? <p className="muted">{t('읽는 중…', 'Loading…')}</p> : journalError && !entries.length ? <p className="muted">{t(`일지를 읽지 못했습니다: ${journalError}`, `Could not read the journal: ${journalError}`)}</p> : !recent.length ? <p className="muted">{t('최근 기록이 없습니다', 'No recent entries')}</p> : (
           <ul className="info-list">
             {recent.map((e) => <li key={`${e.date}-${e.index}`} className="info-row static"><span className="info-row-title">{journalTextLabel(e.text.split('\n')[0]!)}</span><span className="muted info-row-meta">{monthDay(e.date, true)} {e.time}</span></li>)}
@@ -343,7 +345,7 @@ export function WorkbenchUpload({ rapi }: { rapi: ResearchApi }) {
         <b><code>workbench/</code>{t(' 폴더가 아직 GitHub에 없습니다.', ' is not on GitHub yet.')}</b>{' '}
         <span className="muted">{t('이 컴퓨터에만 있어 다른 컴퓨터와 클라우드의 에이전트가 노트 · 흐름 · 기록을 보지 못합니다. 올리면 workbench/ 안의 파일만 커밋합니다.', 'It exists only on this computer, so other computers and cloud agents cannot see the notes, flow or records. Uploading commits only the files inside workbench/.')}</span>
       </span>
-      <button className="btn primary" data-ui="커밋하고 올리기" disabled={busy} onClick={upload}>{busy ? t('올리는 중…', 'Uploading…') : t('커밋하고 올리기', 'Commit and upload')}</button>
+      <Button primary data-ui="커밋하고 올리기" disabled={busy} onClick={upload}>{busy ? t('올리는 중…', 'Uploading…') : t('커밋하고 올리기', 'Commit and upload')}</Button>
       {error && <span className="repo-err info-sync-err">! {error}</span>}
     </section>
   )
@@ -355,8 +357,8 @@ const MERGE_TIP = () => t('합치기: 이 컴퓨터와 GitHub가 서로 다른 �
 export function SyncButton({ state }: { state: RepoState }) {
   const ba = repoBehindAhead(state.repo)
   // 양쪽에 새 커밋이 있으면 동기화하기 대신 「합치기」 (11/5): 서로 다른 파일만 고쳤을 때 합쳐 올리고, 겹치면 멈추고 그 파일을 알린다
-  if (ba && ba.ahead > 0 && ba.behind > 0) return <button className="btn sm repo-merge" disabled={state.checking} title={MERGE_TIP()} data-ui="합치기" onClick={state.merge}>{state.checking ? t('합치는 중…', 'Merging…') : t('합치기', 'Merge')}</button>
-  return <button className={`icon-btn repo-sync${state.checking ? ' busy' : ''}`} disabled={state.checking} aria-label={state.checking ? t('동기화하는 중', 'Syncing') : t('동기화하기', 'Sync')} title={SYNC_TIP()} data-ui="동기화하기" onClick={state.sync}>{Icon.sync}</button>
+  if (ba && ba.ahead > 0 && ba.behind > 0) return <Button sm className="repo-merge" disabled={state.checking} title={MERGE_TIP()} data-ui="합치기" onClick={state.merge}>{state.checking ? t('합치는 중…', 'Merging…') : t('합치기', 'Merge')}</Button>
+  return <IconButton className={cx('repo-sync', state.checking && 'busy')} disabled={state.checking} aria-label={state.checking ? t('동기화하는 중', 'Syncing') : t('동기화하기', 'Sync')} title={SYNC_TIP()} data-ui="동기화하기" onClick={state.sync}>{Icon.sync}</IconButton>
 }
 
 /** 받을 · 올릴 커밋 수 (레일 「저장소」 화면과 현황 동기화 줄) */
@@ -384,7 +386,7 @@ function SyncLine({ rapi }: { rid: string; rapi: ResearchApi }) {
       {repo.fetchedAt && <span className="muted">{t(`${relativeTime(repo.fetchedAt)} 확인`, `checked ${relativeTime(repo.fetchedAt)}`)}</span>}
       <span className="sp" />
       {/* 동기화하기는 레일 「저장소」 한 곳에 (10/29 10:00 제안 진행, 시안 3절 안 B) */}
-      <button className="a" data-ui="저장소에서 동기화" title={t('레일의 저장소: 모든 프로젝트의 GitHub 상태와 동기화하기', 'Repositories on the rail: every project\'s GitHub state and sync')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</button>
+      <TextButton data-ui="저장소에서 동기화" title={t('레일의 저장소: 모든 프로젝트의 GitHub 상태와 동기화하기', 'Repositories on the rail: every project\'s GitHub state and sync')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>
       {updateError && <span className="repo-err info-sync-err">! {updateError}</span>}
       {repo.fetchError && <span className="repo-err info-sync-err" title={repo.fetchDetail}>! {repo.fetchError}</span>}
     </section>
@@ -416,7 +418,7 @@ export function RepoBrief({ state, root, rid }: { state: RepoState; root: string
       {repo.branch ? <span><span className="muted">{t('브랜치', 'Branch')}</span> <code>{repo.branch}</code>{repo.defaultBranch && <ToMain repo={repo} main={repo.defaultBranch} busy={checking} onRun={toMain} />}</span>
         : <span className="muted">{t('브랜치가 아님', 'Not on a branch')}</span>}
       {compare}
-      {rid && (!!repo.ahead || !!repo.behind) && <button className="a" data-ui="저장소에서 동기화" title={t('동기화하기는 레일의 저장소에 있습니다', 'Sync is in Repositories on the rail')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</button>}
+      {rid && (!!repo.ahead || !!repo.behind) && <TextButton data-ui="저장소에서 동기화" title={t('동기화하기는 레일의 저장소에 있습니다', 'Sync is in Repositories on the rail')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>}
       {changes > 0 && <span className="muted"><span className="fv-mod" aria-hidden /> {t(`커밋 안 한 변경 ${changes}`, plural(changes, 'uncommitted change'))}</span>}
       {updateError && <span className="repo-err">! {updateError}</span>}
       {repo.fetchError && <span className="repo-err" title={repo.fetchDetail}>! {repo.fetchError}</span>}
@@ -445,18 +447,18 @@ export function RepoDetails({ state, root }: { state: RepoState; root: string })
       {folder}
       <dt>{t('브랜치', 'Branch')}</dt>
       <dd>{repo.branch
-        ? <span>{gh && repo.upstream ? <a className="a" href={`${web}/tree/${encodeURI(repo.upstream.slice(repo.upstream.indexOf('/') + 1))}`} target="_blank" rel="noreferrer"><code>{repo.branch}</code></a> : <code>{repo.branch}</code>}
+        ? <span>{gh && repo.upstream ? <TextButton href={`${web}/tree/${encodeURI(repo.upstream.slice(repo.upstream.indexOf('/') + 1))}`} target="_blank" rel="noreferrer"><code>{repo.branch}</code></TextButton> : <code>{repo.branch}</code>}
           {repo.upstream ? <span className="muted"> · {t('따라가는 브랜치', 'Tracking')} {repo.upstream}</span> : <span className="muted"> · {t('GitHub 브랜치를 따라가지 않음', 'Not tracking a GitHub branch')}</span>}
           {repo.defaultBranch && <ToMain repo={repo} main={repo.defaultBranch} busy={checking} onRun={toMain} />}</span>
         : <span className="muted">{t('브랜치가 아닌 커밋을 꺼내 둔 상태', 'A commit is checked out, not a branch')}</span>}</dd>
       <dt>{t('원격', 'Remote')}</dt>
       <dd>{repo.remote
-        ? <span>{web ? <a className="a" href={web} target="_blank" rel="noreferrer">{repo.remote.shown}</a> : <code>{repo.remote.shown}</code>}{repo.remote.name !== 'origin' && <span className="muted"> · {repo.remote.name}</span>}</span>
+        ? <span>{web ? <TextButton href={web} target="_blank" rel="noreferrer">{repo.remote.shown}</TextButton> : <code>{repo.remote.shown}</code>}{repo.remote.name !== 'origin' && <span className="muted"> · {repo.remote.name}</span>}</span>
         : <span className="muted">{t('없음 — 이 컴퓨터에만 있는 저장소입니다', 'None. This repository exists only on this computer')}</span>}</dd>
       <dt>{t('마지막 커밋', 'Last commit')}</dt>
       <dd>{repo.last
         ? <span className="repo-commit">
-          {gh ? <a className="a" href={`${web}/commit/${repo.last.sha}`} target="_blank" rel="noreferrer"><code>{repo.last.sha}</code></a> : <code>{repo.last.sha}</code>}
+          {gh ? <TextButton href={`${web}/commit/${repo.last.sha}`} target="_blank" rel="noreferrer"><code>{repo.last.sha}</code></TextButton> : <code>{repo.last.sha}</code>}
           {' '}{repo.last.subject}
           <span className="muted" title={new Date(repo.last.date).toLocaleString(locale())}> · {relativeTime(new Date(repo.last.date).getTime())}</span>
         </span>
@@ -475,7 +477,7 @@ function ToMain({ repo, main, busy, onRun }: { repo: RepoInfo; main: string; bus
     : repo.ahead ? t('GitHub에 올리지 않은 커밋이 있어 돌리지 않습니다', 'Not switched: some commits are not on GitHub') : null
   return <span className="repo-main"> {why
     ? <span className="muted">· {t(`${main} 브랜치가 아님 — ${why}`, `Not on ${main}. ${why}`)}</span>
-    : <button className="btn sm" disabled={busy} title={t(`${main} 브랜치로 돌립니다. 이 브랜치의 커밋은 모두 GitHub에 있어 잃는 것이 없습니다`, `Switch to ${main}. Every commit on this branch is on GitHub, so nothing is lost`)} onClick={onRun}>{t(`${main} 브랜치로 돌리기`, `Switch to ${main}`)}</button>}</span>
+    : <Button sm disabled={busy} title={t(`${main} 브랜치로 돌립니다. 이 브랜치의 커밋은 모두 GitHub에 있어 잃는 것이 없습니다`, `Switch to ${main}. Every commit on this branch is on GitHub, so nothing is lost`)} onClick={onRun}>{t(`${main} 브랜치로 돌리기`, `Switch to ${main}`)}</Button>}</span>
 }
 
 /** GitHub와 같은지 한 줄. 동기화하기는 현황에만(10/28 안 C). 결과 줄은 성공 ✓, 오류 ! (디자인 시스템 4절) */

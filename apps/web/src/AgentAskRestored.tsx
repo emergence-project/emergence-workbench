@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ChatItem } from './api'
 import { plural, t } from './i18n'
+import { TextButton } from './parts/Button'
 
 type Ask = Extract<ChatItem, { kind: 'ask' }>
 type Since = NonNullable<Ask['since']>
@@ -53,9 +54,9 @@ export function RestoredLine({ it }: { it: Ask }) {
                 {all && !!s.more && <li className="muted">{t(`그 밖의 파일 ${s.more}개`, `${s.more} more files not listed`)}</li>}
               </ul>
               {s.files.length + (s.more ?? 0) > SHOWN && (
-                <button type="button" className="a ac-since-more" data-ui="바뀐 파일 더 보기" aria-expanded={all} onClick={() => setAll(!all)}>
+                <TextButton sm type="button" className="ac-since-more" data-ui="바뀐 파일 더 보기" aria-expanded={all} onClick={() => setAll(!all)}>
                   {all ? t('접기 ▴', 'Show fewer ▴') : t(`외 파일 ${s.files.length + (s.more ?? 0) - SHOWN}개 ▾`, `${s.files.length + (s.more ?? 0) - SHOWN} more files ▾`)}
-                </button>
+                </TextButton>
               )}
             </li>
           )}

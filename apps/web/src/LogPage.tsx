@@ -20,6 +20,7 @@ import { t } from './i18n'
 import { PendingRecords } from './RecordsPublish'
 import { RecordArchive, useArchivedReveal } from './RecordArchive'
 import { Empty } from './parts/Empty'
+import { Button } from './parts/Button'
 
 /** 메모·할 일 고치기·지우기 (10/4 피드백) */
 function useJournalEdit(rapi: ResearchApi, reload: () => Promise<unknown>, onSaved: (m: string) => void) {
@@ -147,7 +148,7 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
           extra={extra} top={reviews.length ? { count: reviews.length, node: <Reviews list={reviews} /> } : null}
           ready={recordsLoaded && !recordsError && tasksLoaded}
           emptyText={t('아직 기록이 없습니다. 노트에서 글을 골라 적거나 아래에 적어 보세요.', 'No records yet. Select text in a note to write one, or write below.')}
-          action={<button className="btn sm tip-end records-delegate" data-ui="맡기기" data-tip={t('에이전트에게 일을 맡깁니다: 작업 내용과 종결 조건을 적으면 작업 파일이 생깁니다', 'Delegate work to an agent: write the task and its completion criteria to create a task file')} onClick={() => setDialog({})}>＋ {t('맡기기', 'Delegate')}</button>}
+          action={<Button sm className="tip-end records-delegate" data-ui="맡기기" data-tip={t('에이전트에게 일을 맡깁니다: 작업 내용과 종결 조건을 적으면 작업 파일이 생깁니다', 'Delegate work to an agent: write the task and its completion criteria to create a task file')} onClick={() => setDialog({})}>＋ {t('맡기기', 'Delegate')}</Button>}
           head={<>
             {recordsError && <div className="banner danger" role="alert">{recordsError}</div>}
             {/* 일지를 받지 못하면 그 줄만 조용히 빠져 기록이 적어 보였다 (11/21) */}

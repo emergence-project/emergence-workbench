@@ -26,6 +26,7 @@ import { href } from './router'
 import { CopyButton } from './SetupChecklist'
 import { putInTerminal, useTerminalAvailable } from './TerminalPane'
 import { Tag } from './parts/Tag'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 const KINDS: AccountKind[] = ['claude', 'codex']
 const LOGO = { claude: 'claude-code', codex: 'codex' } as const
@@ -120,7 +121,7 @@ function AccountTable({ onSaved }: { onSaved(message: string): void }) {
         })}
         <tfoot><tr><td colSpan={4}>
           {cli.claude || cli.codex || targets.length
-            ? <button className="btn" data-ui="계정 추가" onClick={() => setAdding(true)}>{t('＋ 계정 추가', '＋ Add account')}</button>
+            ? <Button data-ui="계정 추가" onClick={() => setAdding(true)}>{t('＋ 계정 추가', '＋ Add account')}</Button>
             : <span className="muted">{t(`${HERE.ko}에 Claude Code · Codex가 없어 계정을 추가하지 못합니다.`, `Claude Code and Codex are not on ${HERE.en}, so accounts cannot be added.`)}</span>}
           {err && <span className="error-text"> {err}</span>}
         </td></tr></tfoot>
@@ -207,7 +208,7 @@ function AccountRow({ kind, a, device, solo, server, mine, uses, link, grip, bus
       </td>
       <td>
         <span className="ag-cell-sub" data-ui="계정 쓰임">{uses.length ? uses.join(' · ') : t('쓰임 없음', 'Not used')}</span>
-        {link && <a className="a ag-cell-link" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('대화 기본 설정 ›', 'Conversation defaults ›')}</a>}
+        {link && <TextButton sm className="ag-cell-link" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('대화 기본 설정 ›', 'Conversation defaults ›')}</TextButton>}
       </td>
       <td className="ag-manage">
         {!mine ? (onRemoteRemove
@@ -218,8 +219,8 @@ function AccountRow({ kind, a, device, solo, server, mine, uses, link, grip, bus
           : <span className="muted">{t('그 기기에서', 'On that device')}</span>)
           : base ? <ThisComputerAction kind={kind} onSaved={onSaved} onError={onError} />
           : <span className="setup-acts">
-            {(!a.login || mismatch || a.signing?.error) && !signing && <button className="btn" disabled={busy} onClick={() => onRun(() => api.login(a.id))}>{t('로그인', 'Sign in')}</button>}
-            <button className="icon-btn" data-tip={t('계정 제거', 'Remove account')} aria-label={t('계정 제거', 'Remove account')} onClick={() => void remove()}>{Icon.trash}</button>
+            {(!a.login || mismatch || a.signing?.error) && !signing && <Button disabled={busy} onClick={() => onRun(() => api.login(a.id))}>{t('로그인', 'Sign in')}</Button>}
+            <IconButton data-tip={t('계정 제거', 'Remove account')} aria-label={t('계정 제거', 'Remove account')} onClick={() => void remove()}>{Icon.trash}</IconButton>
           </span>}
       </td>
     </tr>
@@ -249,10 +250,10 @@ function ExtraRow({ kind, a, base, mismatch, signing, code, setCode, busy, onRun
       {mismatch && <span className="error-text acct-mismatch" data-ui="콘솔 로그인 어긋남">{t('콘솔이 아니라 Claude 구독으로 로그인되었습니다. 「로그인」을 다시 누르고, 브라우저에서 크레딧이 있는 콘솔 조직을 고르세요.', 'Signed in with a Claude subscription, not the Console. Press Sign in again and pick the Console organization that has the credits in the browser.')}</span>}
       {signing && <span className="ac-acct-signing">
         {t('브라우저에서 로그인하는 중입니다.', 'Signing in in the browser.')}
-        {a.signing?.url && <> <a className="a" href={a.signing.url} target="_blank" rel="noreferrer">{t('브라우저가 열리지 않았으면 여기', 'If no browser opened, here')}</a></>}
+        {a.signing?.url && <> <TextButton href={a.signing.url} target="_blank" rel="noreferrer">{t('브라우저가 열리지 않았으면 여기', 'If no browser opened, here')}</TextButton></>}
         {kind === 'claude' && <span className="ac-acct-code">
           <input className="input" value={code} placeholder={t('브라우저가 보여 준 코드', 'Code shown in the browser')} aria-label={t('로그인 코드', 'Sign-in code')} onChange={(e) => setCode(e.target.value)} />
-          <button className="btn" disabled={!code.trim() || busy} onClick={() => { onRun(() => api.code(a.id, code)); setCode('') }}>{t('코드 넣기', 'Enter code')}</button>
+          <Button disabled={!code.trim() || busy} onClick={() => { onRun(() => api.code(a.id, code)); setCode('') }}>{t('코드 넣기', 'Enter code')}</Button>
         </span>}
       </span>}
       {a.signing?.error && <span className="error-text"> {a.signing.error}</span>}
@@ -289,7 +290,7 @@ function ThisComputerAction({ kind, onSaved, onError }: { kind: AccountKind; onS
   // Codex가 없거나 ChatGPT 연결 전이면 줄 아래의 「ChatGPT로 연결」
   if (kind === 'codex' && (!k.installed || k.login !== true)) return null
   if (!k.installed && !k.bundled) return k.install ? <CopyButton text={k.install} onSaved={onSaved} /> : null
-  if (terminal) return <button className="btn" data-ui="터미널에서 로그인" title={t('앱 안 터미널에 로그인 명령을 넣습니다. 확인하고 Enter를 누르세요', 'Puts the sign-in command in the app\'s terminal. Check it, then press Enter')} onClick={() => putInTerminal(LOGIN_CMD[kind])}>{t('터미널에서 로그인', 'Sign in in terminal')}</button>
+  if (terminal) return <Button data-ui="터미널에서 로그인" title={t('앱 안 터미널에 로그인 명령을 넣습니다. 확인하고 Enter를 누르세요', 'Puts the sign-in command in the app\'s terminal. Check it, then press Enter')} onClick={() => putInTerminal(LOGIN_CMD[kind])}>{t('터미널에서 로그인', 'Sign in in terminal')}</Button>
   const other = async () => {
     setSwitching(true)
     try {
@@ -299,7 +300,7 @@ function ThisComputerAction({ kind, onSaved, onError }: { kind: AccountKind; onS
     } catch (e) { onError(e instanceof Error ? e.message : String(e)) } finally { setSwitching(false) }
   }
   return kind === 'codex'
-    ? <button className="btn" data-ui="다른 계정으로" disabled={switching} onClick={() => void other()}>{t('다른 계정으로', 'Switch account')}</button>
+    ? <Button data-ui="다른 계정으로" disabled={switching} onClick={() => void other()}>{t('다른 계정으로', 'Switch account')}</Button>
     : <span className="muted ap-hint">{t('터미널에서 claude auth login', 'Run claude auth login in a terminal')}</span>
 }
 
@@ -362,5 +363,5 @@ function RemoveOther({ name, device, now, online = true, onRemove, onSaved, onEr
     try { await onRemove(); onSaved(now ? t(`${device}에서 「${name}」 계정을 제거했습니다`, `Removed "${name}" on ${device}`) : t(`${device}의 「${name}」 계정 빼기를 걸었습니다. 그 기기가 다음에 알릴 때 빠집니다`, `Removal of "${name}" on ${device} is queued. It goes when that device next checks in`)) }
     catch (e) { onError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
-  return <span className="setup-acts"><button className="icon-btn" data-ui="다른 기기 계정 제거" data-tip={t('계정 제거', 'Remove account')} aria-label={t('계정 제거', 'Remove account')} disabled={busy} onClick={() => void go()}>{Icon.trash}</button></span>
+  return <span className="setup-acts"><IconButton data-ui="다른 기기 계정 제거" data-tip={t('계정 제거', 'Remove account')} aria-label={t('계정 제거', 'Remove account')} disabled={busy} onClick={() => void go()}>{Icon.trash}</IconButton></span>
 }

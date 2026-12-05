@@ -9,6 +9,7 @@ import { PopButton } from './parts/PopButton'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
+import { TextButton } from './parts/Button'
 
 /** 고른 프로젝트를 하나 넣거나 빼기: 하나는 늘 남기고, 맨 앞이 대화를 여는 프로젝트 */
 export function togglePicked(picked: string[], id: string): string[] {
@@ -79,7 +80,7 @@ export function RecentChats({ onAll, line }: { onAll(): void; line(c: ChatRow): 
       <div className="set-side ac-recent-list">
         {recent.map((c) => <div key={c.id} className="ac-recent-row">{line(c)}<span className="muted ac-recent-proj">{where(c.rid)}</span></div>)}
       </div>
-      <button className="a ac-recent-all" data-ui="모든 대화" onClick={onAll}>{t('모든 대화', 'All conversations')} ›</button>
+      <TextButton sm className="ac-recent-all" data-ui="모든 대화" onClick={onAll}>{t('모든 대화', 'All conversations')} ›</TextButton>
     </div>
   )
 }

@@ -4,6 +4,8 @@ import { t } from './i18n'
 import { NoticeBell } from './NoticeBell'
 import { useRightHidden } from './noteScreen'
 import { ServerLink } from './ServerLink'
+import { IconButton } from './parts/Button'
+import { cx } from './parts/cx'
 
 /** 위치 표시의 한 칸: 누르면 그 화면으로 (to가 없으면 글자만) */
 export interface Crumb { label: string; to?: Route; title?: string }
@@ -32,11 +34,11 @@ export function TopBar({ crumbs, heading, home, leftToggle, sideOpen, onSide, ri
     <header className="titlebar topbar bar3" data-ui="제목줄">
       <div className="tb-left">
         {/* 홈은 창 전체의 것이라 상단바 맨 왼쪽에 (11/28 사용자 결정, 왼쪽 레일에서 옮김) */}
-        <button className={`icon-btn tip-start${home ? ' on' : ''}`} aria-current={home ? 'page' : undefined} data-ui="홈" data-tip={t('홈 — 모든 프로젝트', 'Home: all projects')} aria-label={t('홈', 'Home')} onClick={() => go({ page: 'home' })}>{Icon.home}</button>
+        <IconButton on={home} className="tip-start" aria-current={home ? 'page' : undefined} data-ui="홈" data-tip={t('홈 — 모든 프로젝트', 'Home: all projects')} aria-label={t('홈', 'Home')} onClick={() => go({ page: 'home' })}>{Icon.home}</IconButton>
         {/* 왼쪽 사이드바를 여닫는 버튼은 사이드바가 있는 왼쪽 끝에 (10/3 피드백, 10/5 시안 "여닫는 버튼은 그 칸 쪽에") */}
-        {leftToggle && <button className={`icon-btn${sideOpen ? ' on' : ''}`} data-ui="사이드바 켜고 끄기" data-tip={t('왼쪽 사이드바 (⌘\\)', 'Left sidebar (⌘\\)')} aria-label={t('왼쪽 사이드바 켜고 끄기', 'Toggle left sidebar')} aria-pressed={sideOpen} onClick={onSide}>{Icon.panelLeft}</button>}
-        <button className="icon-btn" data-ui="뒤로" data-tip={t('뒤로', 'Back')} aria-label={t('뒤로', 'Back')} onClick={() => history.back()}>{Icon.back}</button>
-        <button className="icon-btn" data-ui="앞으로" data-tip={t('앞으로', 'Forward')} aria-label={t('앞으로', 'Forward')} onClick={() => history.forward()}>{Icon.forward}</button>
+        {leftToggle && <IconButton on={sideOpen} data-ui="사이드바 켜고 끄기" data-tip={t('왼쪽 사이드바 (⌘\\)', 'Left sidebar (⌘\\)')} aria-label={t('왼쪽 사이드바 켜고 끄기', 'Toggle left sidebar')} aria-pressed={sideOpen} onClick={onSide}>{Icon.panelLeft}</IconButton>}
+        <IconButton data-ui="뒤로" data-tip={t('뒤로', 'Back')} aria-label={t('뒤로', 'Back')} onClick={() => history.back()}>{Icon.back}</IconButton>
+        <IconButton data-ui="앞으로" data-tip={t('앞으로', 'Forward')} aria-label={t('앞으로', 'Forward')} onClick={() => history.forward()}>{Icon.forward}</IconButton>
       </div>
       <nav className="tb-where" data-ui="위치 표시" aria-label={t('위치', 'Location')} title={crumbs.map((c) => c.label).join(' › ')}>
         {crumbs.map((c, i) => {
@@ -51,17 +53,17 @@ export function TopBar({ crumbs, heading, home, leftToggle, sideOpen, onSide, ri
         {/* 서버 연결 표시 (11/30 저장 · 서버 1단계): 서버가 다른 컴퓨터일 때만, 오른쪽 묶음 맨 앞 */}
         <ServerLink />
         {/* 전역 검색은 제목줄에 (10/4 19:33 피드백). 오른쪽 묶음의 맨 왼쪽 (11/28) */}
-        <button className={`icon-btn${search ? ' on' : ''}`} data-ui="검색 버튼" data-tip={t('검색 (/)', 'Search (/)')} aria-label={t('검색 — 모든 프로젝트와 라이브러리', 'Search all projects and the library')} aria-pressed={search} onClick={onSearch}>{Icon.search}</button>
+        <IconButton on={search} data-ui="검색 버튼" data-tip={t('검색 (/)', 'Search (/)')} aria-label={t('검색 — 모든 프로젝트와 라이브러리', 'Search all projects and the library')} aria-pressed={search} onClick={onSearch}>{Icon.search}</IconButton>
         <NoticeBell />
         {/* 에이전트 대화는 프로젝트에서는 오른쪽 사이드바의 에이전트 탭, 그 밖에서는 레일 › 에이전트 (10/22 안 A: 상단바 반짝이를 뺌) */}
         {/* 10/5 10:57 "팝업 창에서 코멘트를 달 수 없다": 창이 열려 있어도 이 버튼은 그 위에서 눌리고(fb-toggle),
             누를 때 창이나 펼친 상자가 "바깥을 눌렀다"며 닫히지 않게 mousedown을 여기서 멈춘다. 켜면 창 안의 부위에도 피드백을 남긴다.
             기호는 위치 핀 + 글줄 (말풍선은 코멘트만, 10/5 시안 "기호") */}
-        <button className={`icon-btn fb-toggle${feedback ? ' on' : ''}${rightToggle ? '' : ' tip-end'}`} data-feedback-ui data-tip={t('피드백', 'Feedback')} aria-label={t('피드백 모드 — 화면 부위를 눌러 피드백 남기기', 'Feedback mode: click a part of the screen to leave feedback')} aria-pressed={feedback} onMouseDown={(e) => e.stopPropagation()} onClick={onFeedback}>{Icon.feedback}</button>
+        <IconButton on={feedback} className={cx('fb-toggle', !rightToggle && 'tip-end')} data-feedback-ui data-tip={t('피드백', 'Feedback')} aria-label={t('피드백 모드 — 화면 부위를 눌러 피드백 남기기', 'Feedback mode: click a part of the screen to leave feedback')} aria-pressed={feedback} onMouseDown={(e) => e.stopPropagation()} onClick={onFeedback}>{Icon.feedback}</IconButton>
         {rightToggle && <>
           <span className="tb-sep" />
           {/* 열려 있어도 보일 칸이 없으면(논문 목록에서 고른 것이 없을 때, noteScreen.ts) 꺼진 모양이고, 누르면 그 화면에 있는 칸(에이전트 대화)을 연다 */}
-          <button className={`icon-btn tip-end${rightOpen && !rightHidden ? ' on' : ''}`} data-ui="맥락 칸 켜고 끄기" data-tip={t('오른쪽 사이드바 (⌥⌘\\)', 'Right sidebar (⌥⌘\\)')} aria-label={t('오른쪽 사이드바 켜고 끄기', 'Toggle right sidebar')} aria-pressed={rightOpen && !rightHidden} onClick={onRight}>{Icon.panelRight}</button>
+          <IconButton on={rightOpen && !rightHidden} className="tip-end" data-ui="맥락 칸 켜고 끄기" data-tip={t('오른쪽 사이드바 (⌥⌘\\)', 'Right sidebar (⌥⌘\\)')} aria-label={t('오른쪽 사이드바 켜고 끄기', 'Toggle right sidebar')} aria-pressed={rightOpen && !rightHidden} onClick={onRight}>{Icon.panelRight}</IconButton>
         </>}
       </div>
     </header>

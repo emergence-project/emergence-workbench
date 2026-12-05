@@ -9,7 +9,7 @@ import { MemoText } from './memo'
 import { Mockups } from './Mockups'
 import { qk } from './queries'
 import { go } from './router'
-import { StatusDot } from './StatusDot'
+import { StatusDot } from './parts/StatusDot'
 import { secondsName } from './WorkLog'
 import { asksMe, inBackground, shownState } from './agentSeen'
 import { useDismiss } from './useDismiss'
@@ -27,9 +27,10 @@ import { ChatBasic } from './AgentChatInfo'
 import { FreshDialog } from './CentralFresh'
 import { errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions } from './AgentChatParts'
 import { ListArea } from './ListArea'
-import { CardActions, CardLabel, CardTurn, cardClass } from './Card'
+import { CardActions, CardLabel, CardTurn, cardClass } from './parts/Card'
 import { FeedbackCard, FeedbackCardSpot, feedbackCardPending } from './AgentFeedbackCard'
 import { Tag } from './parts/Tag'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /** 자동 허용 칸 이름 (권한 좁힘 줄) */
 const AUTO_NAME: Record<'read' | 'run' | 'web', string> = { read: t('읽기', 'Read'), run: t('실행', 'Run'), web: t('웹 보기', 'Web') }
@@ -75,7 +76,7 @@ export function Choices({ choices, say, busy }: { choices: Choice[]; say?: { lab
         }}>
           <ListArea rows={2} autoFocus value={note} placeholder={say.placeholder} aria-label={say.placeholder} onText={setNote} />
           {/* 카드 안 단추는 채우지 않은 모양 (12/1 「카드 통일」) */}
-          <div className="ac-card-row"><span className="sp" /><button className="btn sm" onClick={() => setSaying(false)}>{t('취소', 'Cancel')}</button><button className="btn sm" data-ui="다르게 말하기 보내기" disabled={busy} onClick={() => say.send(note.trim())}>{t('보내기', 'Send')}</button></div>
+          <div className="ac-card-row"><span className="sp" /><Button sm onClick={() => setSaying(false)}>{t('취소', 'Cancel')}</Button><Button sm data-ui="다르게 말하기 보내기" disabled={busy} onClick={() => say.send(note.trim())}>{t('보내기', 'Send')}</Button></div>
         </div>
       )}
     </div>
@@ -187,7 +188,7 @@ function AskSummary({ text }: { text: string }) {
   const long = lines > 3 || text.length > 240
   return <>
     <code className={`ac-ask-sum${long && !open ? ' clamp' : ''}`}>{text}</code>
-    {long && <button className="a ac-ask-more" data-ui="명령 전문 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('접기', 'Collapse') : t(`전문 보기 · ${lines}줄`, `Show all · ${lines} line${lines > 1 ? 's' : ''}`)}</button>}
+    {long && <TextButton sm className="ac-ask-more" data-ui="명령 전문 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('접기', 'Collapse') : t(`전문 보기 · ${lines}줄`, `Show all · ${lines} line${lines > 1 ? 's' : ''}`)}</TextButton>}
   </>
 }
 
@@ -198,7 +199,7 @@ function PlanText({ text }: { text: string }) {
   const long = lines > 3
   return <>
     <div className={`ac-plan-box${long && !open ? ' clamp' : ''}`}><MemoText text={text} /></div>
-    {long && <button className="a ac-ask-more" data-ui="계획 전체 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('접기', 'Collapse') : t(`계획 전체 보기 · ${lines}줄 ›`, `Show the whole plan · ${lines} lines ›`)}</button>}
+    {long && <TextButton sm className="ac-ask-more" data-ui="계획 전체 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('접기', 'Collapse') : t(`계획 전체 보기 · ${lines}줄 ›`, `Show the whole plan · ${lines} lines ›`)}</TextButton>}
   </>
 }
 
@@ -313,8 +314,8 @@ function EditLine({ chat, it, onChanges }: { chat: Chat; it: Extract<ChatItem, {
       <span className="ac-edit-what">{it.via === 'command' ? t('명령으로 고침', 'Changed by a command') : chat.rid === APP_RID ? t('파일 고침', 'Edited file') : t('노트 고침', 'Edited')}</span>
       <span className="mono ac-file" title={it.file}>{it.file}</span>
       <Delta added={it.added} removed={it.removed} />
-      {onChanges && <button className="a ac-edit-go" data-ui="바뀐 곳 보기" onClick={() => { openChangeFile(chat.id, it.file); onChanges() }}>{t('변경사항 보기', 'View changes')}</button>}
-      {inline && <button className="a ac-edit-go" data-ui="바뀐 곳 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('고친 곳 접기', 'Hide changes') : t('고친 곳 검토 ›', 'Review changes ›')}</button>}
+      {onChanges && <TextButton sm className="ac-edit-go" data-ui="바뀐 곳 보기" onClick={() => { openChangeFile(chat.id, it.file); onChanges() }}>{t('변경사항 보기', 'View changes')}</TextButton>}
+      {inline && <TextButton sm className="ac-edit-go" data-ui="바뀐 곳 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('고친 곳 접기', 'Hide changes') : t('고친 곳 검토 ›', 'Review changes ›')}</TextButton>}
       {it.reason && <span className="muted ac-hint ac-edit-why">{it.reason}</span>}
       {inline && open && <div className="ac-edit-inline"><InlineEdits rid={chat.rid} files={[it.file]} /></div>}
     </li>
@@ -352,7 +353,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
         <MemoText text={it.text} />
         <AttachChips attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} />
         {it.point && onRewind && !isLive(chat.state) && (
-          <button className="icon-btn sm ac-rewind" data-ui="여기로 되돌리기" data-tip={t('여기로 되돌리기', 'Rewind to here')} aria-label={t('여기로 되돌리기', 'Rewind to here')} onClick={() => onRewind(it.point!)}>{Icon.revert}</button>
+          <IconButton sm muted className="ac-rewind" data-ui="여기로 되돌리기" data-tip={t('여기로 되돌리기', 'Rewind to here')} aria-label={t('여기로 되돌리기', 'Rewind to here')} onClick={() => onRewind(it.point!)}>{Icon.revert}</IconButton>
         )}
       </li>
     )
@@ -441,7 +442,7 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
     : shown === 'running' || shown === 'waiting' || shown === 'error' ? <ChatStateMark state={shown} name={!compact && inBackground(chat) ? STATE_NAME.running : tip} /> : null
   return (<>
     <div className="ac-head" data-ui="대화 헤더">
-      {onBack && <button className="icon-btn sm" data-ui="대화 목록으로" data-tip={t('대화 목록', 'Conversations')} aria-label={t('대화 목록으로', 'Back to conversations')} onClick={onBack}>{Icon.back}</button>}
+      {onBack && <IconButton sm data-ui="대화 목록으로" data-tip={t('대화 목록', 'Conversations')} aria-label={t('대화 목록으로', 'Back to conversations')} onClick={onBack}>{Icon.back}</IconButton>}
       <div className="ac-head-what">
         <div className="ac-title-row">
           {mark && <span className="ac-line-dot" data-ui="대화 상태 점">{mark}</span>}
@@ -451,17 +452,17 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
       </div>
       {/* 차례가 끝난 것은 해결이 아니다: 사용자가 해결로 보면 동그라미 체크로 보관함에 넣는다 (11/23 피드백 시안 chat-resolve-circle 1, 토론의 「토론 끝내기」와 같은 자리) */}
       {chat.state === 'idle' && !chat.tasks && !chat.archived && !chat.machine && !chat.debate && chat.rid !== CENTRAL_RID && (
-        <button className="icon-btn sm ac-resolve" data-ui="해결 보관 버튼" data-tip={t('해결 (보관함으로)', 'Resolve (to the archive)')} aria-label={t('해결 (보관함으로)', 'Resolve (to the archive)')} onClick={() => void archive(true)}>{Icon.approve}</button>
+        <IconButton sm className="ac-resolve" data-ui="해결 보관 버튼" data-tip={t('해결 (보관함으로)', 'Resolve (to the archive)')} aria-label={t('해결 (보관함으로)', 'Resolve (to the archive)')} onClick={() => void archive(true)}>{Icon.approve}</IconButton>
       )}
       {/* 사이드바가 있는 에이전트 화면에서는 변경사항 · 검토가 오른쪽 사이드바 머리줄에 있다 (11/23 시안 chat-head-icons 안 B, 11/29 머리줄) */}
       {!!chat.changed.length && !compact && !onPane && (
-        <button className="btn sm ac-changes-btn" data-ui="바뀐 곳 버튼" data-tip={t('에이전트 화면에서 변경사항 보기', 'View changes in the agent page')} onClick={() => go({ page: 'agent', id: chat.id })}>
+        <Button sm className="ac-changes-btn" data-ui="바뀐 곳 버튼" data-tip={t('에이전트 화면에서 변경사항 보기', 'View changes in the agent page')} onClick={() => go({ page: 'agent', id: chat.id })}>
           <Delta added={added} removed={removed} />{t('변경사항', 'Changes')}
-        </button>
+        </Button>
       )}
       {chat.rid === CENTRAL_RID && !compact && <CentralBoardButton narrowOnly={!!pane} />}{!compact && !chat.machine && <DebateEnd chat={chat} onError={onError} />}
       {!chat.machine && !onPane && <ReviewButton chat={chat} onError={onError} />}{tools}
-      {compact && <button className={`icon-btn sm${info ? ' on' : ''}`} data-ui="대화 기본정보 단추" data-tip={t('이 대화의 기본정보', 'Basic info of this conversation')} aria-label={t('기본정보', 'Basic info')} aria-pressed={info} onClick={() => setInfo(!info)}>{Icon.info}</button>}
+      {compact && <IconButton sm on={info} data-ui="대화 기본정보 단추" data-tip={t('이 대화의 기본정보', 'Basic info of this conversation')} aria-label={t('기본정보', 'Basic info')} aria-pressed={info} onClick={() => setInfo(!info)}>{Icon.info}</IconButton>}
       {!chat.machine && <HeadMore live={live} archived={!!chat.archived} central={chat.rid === CENTRAL_RID} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onFresh={() => setFresh(true)} onRemove={() => void remove()} onRecord={onRecord} />}
     </div>
     {fresh && <FreshDialog chat={chat} onClose={() => setFresh(false)} />}
@@ -476,7 +477,7 @@ function HeadMore({ live, archived, central, onRename, onArchive, onFresh, onRem
   useDismiss(open, box, () => setOpen(false))
   return (
     <span className="ac-pop" ref={box}>
-      <button className={`icon-btn sm${open ? ' on' : ''}`} data-ui="대화 더 보기" data-tip={open ? undefined : t('더 보기', 'More')} aria-label={t('더 보기', 'More')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>{Icon.more}</button>
+      <IconButton sm on={open} data-ui="대화 더 보기" data-tip={open ? undefined : t('더 보기', 'More')} aria-label={t('더 보기', 'More')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>{Icon.more}</IconButton>
       {open && (
         <div className="menu ac-head-menu" role="menu" data-ui="대화 더 보기 항목">
           <button role="menuitem" data-ui="대화 제목 바꾸기" onClick={() => { setOpen(false); onRename() }}>{t('제목 바꾸기', 'Rename')}</button>
@@ -505,8 +506,8 @@ export function QueuedBar({ chat, onEdit, onError }: { chat: Chat; onEdit(f: Omi
         <div key={q.at + i} className="ac-bar-line ac-queued">
           <span className="muted ac-queued-h">{t('다음에 보냄', 'Sends next')}</span>
           <span className="ac-bar-text" title={q.text}>{q.text}</span>
-          <button className="icon-btn sm" data-ui="기다리는 지시 고치기" data-tip={t('입력란에서 수정', 'Edit in the input')} aria-label={t('수정', 'Edit')} onClick={async () => { const r = await unqueue(i); if (r) onEdit({ text: q.text, attach: q.attach, images: r.images }) }}>{Icon.pencil}</button>
-          <button className="icon-btn sm" data-ui="기다리는 지시 빼기" data-tip={t('제거', 'Remove')} aria-label={t('제거', 'Remove')} onClick={() => void unqueue(i)}>{Icon.x}</button>
+          <IconButton sm data-ui="기다리는 지시 고치기" data-tip={t('입력란에서 수정', 'Edit in the input')} aria-label={t('수정', 'Edit')} onClick={async () => { const r = await unqueue(i); if (r) onEdit({ text: q.text, attach: q.attach, images: r.images }) }}>{Icon.pencil}</IconButton>
+          <IconButton sm data-ui="기다리는 지시 빼기" data-tip={t('제거', 'Remove')} aria-label={t('제거', 'Remove')} onClick={() => void unqueue(i)}>{Icon.x}</IconButton>
         </div>
       ))}
     </div>

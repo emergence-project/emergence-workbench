@@ -4,6 +4,7 @@
 /* 둘째 줄 (11/28): 왼쪽 수("5개 · 내 차례 1"), 오른쪽 필터 · 정렬 · 선택. 여럿을 고르면 「N개 선택」과 한꺼번에 하는 행동으로 바뀐다 */
 .records-second { flex: none; display: flex; align-items: center; gap: var(--sp-1); min-width: 0; height: 32px; padding: 0 var(--sp-2) 0 var(--sp-3); }
 .records-second .sp { flex: 1; }
+/* 부품 예외: 필터가 켜져도(on) 기호 색은 그대로, 바탕만 바뀐다 */
 .records-second .icon-btn { color: var(--text-2); }
 .records-count { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .records-count .turn { color: var(--s-blocked); font-weight: var(--fw-strong); }
@@ -17,6 +18,7 @@
 .records-page .record-composer { padding-inline: var(--sp-4); }
 .records-classify { flex: none; padding: 0 var(--sp-3) var(--sp-2); font-size: var(--fs-sm); }
 .records-classify .a { white-space: nowrap; }
+/* 부품 예외: 누를 수 없을 때 옅게, 밑줄 없이 */
 .records-classify .a:disabled { color: var(--text-3); cursor: default; text-decoration: none; }
 .records-list { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--sp-3) var(--sp-3); }
 /* 묶음 없이 한 목록 (11/28): 순서가 뜻을 전한다 (내 차례, 고정, 나머지, 접힌 완료) */
@@ -60,6 +62,7 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 .record-fix-label { color: var(--text-3); } /* 상자 머리 "바꿀 글" · "바꾼 글"(t()로 영어 화면도) */
 .record-fixes > .btn { justify-self: start; }
 /* 적기 칸 아랫줄 왼쪽: 가리키기와 남길 곳 (10/15) */
+/* 부품 예외: 켜진 가리키기는 주 색 */
 .record-composer-actions .icon-btn.on { color: var(--primary); }
 .record-composer-actions > .record-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .record-composer-actions > .sp { flex: 1; }
@@ -81,12 +84,13 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 /* 할 일 아래 대화 (10/19 "할 일에 에이전트에게"): 기록 대화와 같은 말풍선, 아래 입력란 */
 .todo-talk { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); }
 .todo-talk .record-actions { display: inline-flex; align-items: center; flex: none; }
-.todo-talk .record-actions .icon-btn { color: var(--text-3); }
 .record-stop-sq { display: block; width: 9px; height: 9px; border-radius: 2px; background: currentColor; }
 
 /* 입력란의 「할 일」 칩 (11/21 안 A3): 종류 줄 대신 켜고 끄는 버튼 하나. 켜면 선택 표시 */
+/* 부품 예외: 꺼진 칩은 글자를 옅게 */
 .record-todo-chip { flex: none; white-space: nowrap; color: var(--text-2); }
-.record-todo-chip.on { background: var(--bg-hover); border-color: var(--text-3); color: var(--text); font-weight: var(--fw-medium); }
+/* 부품 예외: 켜진 칩은 글자도 굵게 (바탕 · 테두리는 Button on) */
+.record-todo-chip.on { font-weight: var(--fw-medium); }
 /* 완료한 기록 접기 (11/21 안 A3): 목록 맨 아래 한 줄, 누르면 펼친다 */
 .record-done-fold > summary { cursor: pointer; padding: var(--sp-1) var(--sp-1); color: var(--text-3); font-size: var(--fs-xs); user-select: none; }
 .record-done-fold > summary .n { font-variant-numeric: tabular-nums; }
@@ -100,7 +104,7 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 .record-archive-row .kcard-body { font-size: var(--fs-sm); }
 /* 검색에서 고른 보관 기록 (11/29): 잠깐 표시 */
 .record-archive-row.flash { animation: todo-flash 1.6s ease-out; }
-.record-archive-row .kcard-act .a { font-size: var(--fs-xs); white-space: nowrap; }
+.record-archive-row .kcard-act .a { white-space: nowrap; }
 .record-archive-body, .record-archive-answer > div { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
 .record-archive-answer { margin-top: var(--sp-1); padding-left: var(--sp-2); border-left: 2px solid var(--line); font-size: var(--fs-xs); }
 
@@ -113,7 +117,6 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 /* 「답변 중…」 줄 (12/1): 에이전트 로고 · 글 · 걸린 시간, 오른쪽 멈추기. 허락을 기다리면 주황 점(사용자 차례)과 대화로 가는 링크 */
 .record-working { display: flex; justify-self: stretch; }
 .record-working .sp { flex: 1; }
-.record-working.wait .a { font-size: inherit; }
 .record-stop-sq { display: block; width: 9px; height: 9px; border-radius: 2px; background: currentColor; }
 /* 한 줄 카드 (11/28 틀 ③, 12/1부터 카드 틀의 접힌 한 줄 .kcard.is-line): 끝난 기록을 훑는 줄. 종류 기호 · 본문 한 줄 · 시각 */
 .record-line { width: 100%; margin-bottom: var(--sp-1); }
@@ -126,6 +129,5 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 .task-card-inline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); min-width: 0; }
 .task-card-inline > * { min-width: 0; }
 .task-card-concl { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
-.task-card-inline .a { font-size: inherit; color: var(--text-2); }
 .task-card-check.bad, .task-card-first { color: var(--text-2); font-weight: var(--fw-medium); }
 @container (max-width: 360px) { .task-card-kv { grid-template-columns: minmax(0, 1fr); gap: 0; } .task-card-kv dd + dt { margin-top: var(--sp-1); } }

@@ -31,6 +31,7 @@ export { sourceUrl, citeLabel, ConceptSidePanel } from './ConceptNoteSide'
 import { type ReviewChoice, type DocState, ConceptDocInfo, citeLabel, ConceptSourcesList, ConceptSidePanel } from './ConceptNoteSide'
 import { EmptyBox } from './parts/Empty'
 import { Tag } from './parts/Tag'
+import { TextButton } from './parts/Button'
 
 /**
  * 개념노트 (2026-10-04 재설계, shared-library/concepts/*.md).
@@ -99,7 +100,7 @@ function SubjectGroups({ nodes, depth = 0, reveal }: { nodes: SubjNode[]; depth?
   const count = visible.length
   return <>
     {visible.map((node) => <SubjectGroup key={node.path} node={node} depth={depth} reveal={reveal} />)}
-    {nodes.length > count && <button className="a cn-more" onClick={() => setShown(shown + 8)}>{t(`${nodes.length - count}개 더`, `${nodes.length - count} more`)}</button>}
+    {nodes.length > count && <TextButton sm className="cn-more" onClick={() => setShown(shown + 8)}>{t(`${nodes.length - count}개 더`, `${nodes.length - count} more`)}</TextButton>}
   </>
 }
 

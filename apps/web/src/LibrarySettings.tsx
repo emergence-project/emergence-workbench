@@ -4,7 +4,8 @@ import { LibraryGitRow } from './LibraryGitRow'
 import { PdfFolderSettings } from './PdfFolderSettings'
 import { plural, t } from './i18n'
 import { LibraryLink } from './LibraryLink'
-import { SetRow } from './SetRow'
+import { SetRow } from './parts/SetRow'
+import { Button } from './parts/Button'
 
 export const LIBRARY_SECTIONS = [
   { id: 'library-folder', label: t('라이브러리 폴더', 'Library folder') },
@@ -87,7 +88,7 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
           {['iCloud', 'Google Drive'].map((cloud) => (
             <SetRow key={cloud} ui="그림 폴더 연결" item={cloud} className="library-cloud-row" name={cloud} desc={t('연결 안 함', 'Not linked')}>
               <span className="tip-end" data-tip={t('사진 · 스캔 폴더 연결은 나중에 지원합니다', 'Linking photo and scan folders is coming later')}>
-                <button className="btn" disabled>{t('연결하기', 'Link')}</button>
+                <Button disabled>{t('연결하기', 'Link')}</Button>
               </span>
             </SetRow>
           ))}

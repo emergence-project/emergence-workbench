@@ -5,6 +5,7 @@ import { commentsApi } from './api'
 import { qk } from './queries'
 import { flash } from './flash'
 import { t } from './i18n'
+import { TextButton } from './parts/Button'
 
 const pushLabel = (busy: boolean, again = false) => (busy ? t('올리는 중…', 'Pushing…') : again ? t('다시 올리기', 'Push again') : t('지금 올리기', 'Push now'))
 
@@ -56,11 +57,11 @@ export function PendingRecords({ rid }: { rid: string }) {
   }
   if (error) return <div className="records-publish-error" data-ui="기록 올리기 실패" role="status">
     <span title={error}>{t('기록을 GitHub에 올리지 못했습니다', 'Records were not pushed to GitHub')}: {error}</span>
-    <button className="a" disabled={busy} onClick={() => void push()}>{pushLabel(busy, true)}</button>
+    <TextButton disabled={busy} onClick={() => void push()}>{pushLabel(busy, true)}</TextButton>
   </div>
   return <div className="records-publish-pending" data-ui="안 올린 기록" role="status">
     <span>{t(`이 프로젝트의 안 올린 기록 ${pending}`, `${pending} not pushed in this project`)}{delay !== null && <span className="muted"> · {t(`${syncEveryLabel(delay)} 뒤 올림`, `pushing in ${syncEveryLabel(delay, false)}`)}</span>}</span>
-    <button className="a" disabled={busy} onClick={() => void push()}>{pushLabel(busy)}</button>
+    <TextButton disabled={busy} onClick={() => void push()}>{pushLabel(busy)}</TextButton>
   </div>
 }
 

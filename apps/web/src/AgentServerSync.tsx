@@ -8,7 +8,8 @@ import type { ReactNode } from 'react'
 import { AGENT_NAME } from './AgentPick'
 import { t, HERE } from './i18n'
 import { href } from './router'
-import { SetRow, Switch } from './SetRow'
+import { SetRow, Switch } from './parts/SetRow'
+import { Button, TextButton } from './parts/Button'
 
 type Theirs = NonNullable<NonNullable<AgentSettings['place']>['theirs']>
 
@@ -56,7 +57,7 @@ export function ServerBand({ s, save }: { s: AgentSettings; save(p: AgentSetting
         desc={<>{place.error ? <span className="error-text">{place.error} </span>
           : on ? t('대화가 서버에서 돕니다. 여기와 권한과 자동화 범위에서 고치면 서버에 적힙니다. ', 'Conversations run on the server. Changes here and in Permissions and automation are saved on the server. ')
           : t(`계정은 서버에 적힙니다. 시작 권한 · 모델 · 노력과 권한과 자동화 범위는 ${HERE.ko}의 값이고(${HERE.ko}에서 도는 대화에만), 켜면 서버 값으로 맞춥니다(권함). `, `Accounts are saved on the server. Starting permission, model, effort and Permissions and automation are ${HERE.en}'s values (for conversations on ${HERE.en} only); turn on to match the server (recommended). `)}
-          <a className="a" href={href({ page: 'settings', part: 'devices' })}>{t('여러 기기로 쓰기 ›', 'Use on several devices ›')}</a></>}>
+          <TextButton href={href({ page: 'settings', part: 'devices' })}>{t('여러 기기로 쓰기 ›', 'Use on several devices ›')}</TextButton></>}>
         <Switch on={on} text={t('서버와 맞춤', 'Match the server')} label={t('서버와 맞춤', 'Match the server')} disabled={!!place.error} onChange={(v) => save({ sync: v ? 'on' : 'off' })} />
       </SetRow>
     </div>
@@ -77,9 +78,9 @@ function ServerSyncAsk({ s, save }: { s: AgentSettings; save(p: AgentSettingsBod
           <div className="set-desc">{t(`다른 것: ${diff.join(' · ')}. 대화는 서버에서 돌아 서버 값을 씁니다. 맞추기를 권합니다.`, `Different: ${diff.join(', ')}. Conversations run on the server and use its values. Matching is recommended.`)}</div>
         </div>
         <div className="ap-sync-acts">
-          <button className="btn primary" onClick={() => save({ sync: 'on' })}>{t('서버 값으로 맞추기', 'Use the server\'s')}</button>
-          <button className="btn" onClick={() => save(pushBody(s))}>{t(`${HERE.ko} 값을 서버에`, `Send ${HERE.en}'s`)}</button>
-          <button className="btn" onClick={() => save({ sync: 'off' })}>{t('따로 두기', 'Keep separate')}</button>
+          <Button primary onClick={() => save({ sync: 'on' })}>{t('서버 값으로 맞추기', 'Use the server\'s')}</Button>
+          <Button onClick={() => save(pushBody(s))}>{t(`${HERE.ko} 값을 서버에`, `Send ${HERE.en}'s`)}</Button>
+          <Button onClick={() => save({ sync: 'off' })}>{t('따로 두기', 'Keep separate')}</Button>
         </div>
       </div>
     </div>

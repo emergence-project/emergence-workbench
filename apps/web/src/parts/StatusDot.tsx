@@ -1,6 +1,6 @@
 import type { BlockStatus } from '@rw/core'
-import { statusLabel } from './format'
-import { PROOF_TEXT } from './notes'
+import { statusLabel } from '../format'
+import { PROOF_TEXT } from '../notes'
 
 /**
  * 상태 표시: 색 점 하나 (10/4 대화 "기호 말고 색으로"). 폐기는 속이 빈 고리라 색을 못 가려도 구별된다.

@@ -16,6 +16,7 @@ import { tableHiddenColumns } from './tableColumns'
 import { josa, t, locale } from './i18n'
 import { Empty } from './parts/Empty'
 import { Tag } from './parts/Tag'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 const PAGE = 50
 const COLUMNS: { id: ConceptSort; label: string; width: string; num?: boolean }[] = [
@@ -150,7 +151,7 @@ export function KnowledgeList({ info, filters, rightOpen, onChanged, onSaved }: 
               <span>{tag.text}</span><button data-tip={t('제거', 'Remove')} aria-label={t(`필터 제거 — ${tag.text}`, `Remove filter: ${tag.text}`)} onClick={() => remove(tag.key)}>×</button>
             </Tag>)}
           </div>
-          {error && <div className="banner danger">{t('목록을 읽지 못했습니다: ', 'Could not read the list: ')}{error} <button className="a" onClick={() => setRevision((r) => r + 1)}>{t('다시 읽기', 'Reload')}</button></div>}
+          {error && <div className="banner danger">{t('목록을 읽지 못했습니다: ', 'Could not read the list: ')}{error} <TextButton onClick={() => setRevision((r) => r + 1)}>{t('다시 읽기', 'Reload')}</TextButton></div>}
           <div ref={scroll} className="scroll pl-scroll kl-scroll">
             <div className="pl-table kl-table" role="table" aria-label={t('개념노트 목록', 'Concept note list')} aria-busy={busy} style={{ minWidth: `calc(${cols.map((c) => `var(${c.width})`).join(' + ')})` }}>
               <div className="pl-tr pl-th" role="row" data-ui="지식 표 머리">
@@ -173,11 +174,11 @@ export function KnowledgeList({ info, filters, rightOpen, onChanged, onSaved }: 
             </div>
             {!data && !error && <Empty className="kh-empty">{t('불러오는 중…', 'Loading…')}</Empty>}
             {data?.total === 0 && <Empty className="kh-empty">{t('이 조건에 맞는 개념노트가 없습니다.', 'No concept notes match these filters.')}</Empty>}
-            {data && data.items.length < data.total && <div className="more-bar"><button className="btn sm" disabled={busy} onClick={() => void more()}>{busy ? t('불러오는 중…', 'Loading…') : t(`${data.total - data.items.length}개 더 보기`, `Show ${data.total - data.items.length} more`)}</button></div>}
+            {data && data.items.length < data.total && <div className="more-bar"><Button sm disabled={busy} onClick={() => void more()}>{busy ? t('불러오는 중…', 'Loading…') : t(`${data.total - data.items.length}개 더 보기`, `Show ${data.total - data.items.length} more`)}</Button></div>}
           </div>
           {tree?.enabled && filters.subjectPrefix !== undefined && <div className="subject-links" data-ui="분류의 논문과 그림">
-            <span>{t('이 분류의', 'In this subject:')}</span><button className="a" onClick={() => go({ page: 'shelf', filter: `subject:${filters.subjectPrefix}` })}>{t('논문', 'Papers')} {(filters.subjectPrefix === '' ? tree.unclassified?.papers : tree.items.find((s) => s.id === filters.subjectPrefix)?.papers) ?? 0}</button>
-            <span>·</span><button className="a" onClick={() => go({ page: 'figures', filter: `subject:${filters.subjectPrefix}` })}>{t('그림', 'Figures')} {(filters.subjectPrefix === '' ? tree.unclassified?.figures : tree.items.find((s) => s.id === filters.subjectPrefix)?.figures) ?? 0}</button>
+            <span>{t('이 분류의', 'In this subject:')}</span><TextButton onClick={() => go({ page: 'shelf', filter: `subject:${filters.subjectPrefix}` })}>{t('논문', 'Papers')} {(filters.subjectPrefix === '' ? tree.unclassified?.papers : tree.items.find((s) => s.id === filters.subjectPrefix)?.papers) ?? 0}</TextButton>
+            <span>·</span><TextButton onClick={() => go({ page: 'figures', filter: `subject:${filters.subjectPrefix}` })}>{t('그림', 'Figures')} {(filters.subjectPrefix === '' ? tree.unclassified?.figures : tree.items.find((s) => s.id === filters.subjectPrefix)?.figures) ?? 0}</TextButton>
           </div>}
         </section>
         {rightOpen && <InfoOrAgent ui={filters.subjectPrefix !== undefined ? '분류 정보' : '라이브러리 정보'} onSaved={onSaved}>
@@ -209,16 +210,16 @@ function SubjectInfo({ node, path, filters, tree, onSaved, onChanged }: { node?:
   return <div className="kh-info">
     <h2 className="kh-side-h">{t('분류 정보', 'Subject info')}</h2>
     {tree?.enabled && path ? <div className="subject-title"><h3 className="kl-subject-title" title={path}>{node?.name ?? path}</h3>
-      <button className="icon-btn" data-tip={t('분류 이름 수정', 'Rename subject')} aria-label={t('분류 이름 수정', 'Rename subject')} onClick={() => void change(false)}>{Icon.pencil}</button></div>
+      <IconButton data-tip={t('분류 이름 수정', 'Rename subject')} aria-label={t('분류 이름 수정', 'Rename subject')} onClick={() => void change(false)}>{Icon.pencil}</IconButton></div>
       : <h3 className="kl-subject-title">{node?.name ?? (path.split(' › ').pop() || t('분류 없음', 'No subject'))}</h3>}
-    {tree?.enabled && path && path.split('/').length < 3 && <button className="a" onClick={() => void change(true)}>{t('＋ 하위 분류 추가', '＋ Add child subject')}</button>}
+    {tree?.enabled && path && path.split('/').length < 3 && <TextButton onClick={() => void change(true)}>{t('＋ 하위 분류 추가', '＋ Add child subject')}</TextButton>}
     {parentPath && <p className="kl-subject-path" title={path}>{parentPath}</p>}
     <span className="kh-side-label">{t('개념노트', 'Concept notes')} {node?.count ?? 0}{!filters.showEmpty && t(' · 빈 노트 숨김', ' · empty notes hidden')}</span>
     {!!node?.kids.length && <div>
       <div className="rs-label">{t('하위 분류', 'Child subjects')}</div>
       {node.kids.slice(0, shown).map((child) => <button className="nav side-row" key={child.path} title={child.path}
         onClick={() => showKnowledgeList({ ...filters, subjectPrefix: child.path })}><span className="label">{child.name}</span><span className="n">{child.count}</span></button>)}
-      {node.kids.length > shown && <button className="a" onClick={() => setShown((n) => n + 8)}>{t(`${node.kids.length - shown}개 더`, `${node.kids.length - shown} more`)}</button>}
+      {node.kids.length > shown && <TextButton onClick={() => setShown((n) => n + 8)}>{t(`${node.kids.length - shown}개 더`, `${node.kids.length - shown} more`)}</TextButton>}
     </div>}
   </div>
 }
@@ -246,7 +247,7 @@ function ColumnMenu({ layout, hidden, onChange }: { layout: Layout; hidden: Conc
     onChange({ ...layout, order })
   }
   return <>
-    <button ref={anchor} className={`btn sm${open ? ' on' : ''}`} aria-haspopup="menu" aria-expanded={open} data-ui="지식 열 고르기">{t('열 고르기', 'Columns')}</button>
+    <Button ref={anchor} sm on={open} aria-haspopup="menu" aria-expanded={open} data-ui="지식 열 고르기">{t('열 고르기', 'Columns')}</Button>
     {createPortal(<div id={menuId} ref={pop} className="menu kl-column-menu" role="menu" aria-label={t('보일 열', 'Visible columns')}
       style={{ top: at?.top ?? 0, left: at?.left ?? 0, visibility: at ? 'visible' : 'hidden' }}>
       <p className="kh-hint">{t('끌어서 열 순서 바꾸기', 'Drag to reorder columns')}</p>
@@ -260,7 +261,7 @@ function ColumnMenu({ layout, hidden, onChange }: { layout: Layout; hidden: Conc
           })} />
         <span>{COLUMNS.find((c) => c.id === id)!.label}</span>
       </label>)}
-      <button className="a pl-colreset" onClick={() => onChange({ order: COLUMNS.map((c) => c.id), hidden: ['aliases', 'checked'], shown: [] })}>{t('기본값으로 되돌리기', 'Reset to defaults')}</button>
+      <TextButton className="pl-colreset" onClick={() => onChange({ order: COLUMNS.map((c) => c.id), hidden: ['aliases', 'checked'], shown: [] })}>{t('기본값으로 되돌리기', 'Reset to defaults')}</TextButton>
     </div>, document.body)}
   </>
 }
