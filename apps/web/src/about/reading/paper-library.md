@@ -33,7 +33,7 @@ prs: [81, 105, 334, 354, 355, 357, 358, 374, 375, 390, 394, 401, 407, 415, 418, 
 - **사용자는 논문을 라이브러리에 추가하기 전에 읽을 수 있습니다.** 사용자가 추천 논문이나 인터넷 결과의 줄을 누르면 앱이 논문을 엽니다. 앱은 arXiv 논문의 PDF를 보이고, 다른 논문은 초록과 출판사 링크를 보입니다.
 - **「＋ 추가」는 논문을 라이브러리에 추가합니다.** 앱은 PDF 폴더에 있는 파일을 옮기지 않고 그 자리의 파일을 잇습니다. 사용자는 논문을 추가한 뒤에 하이라이트와 메모를 남길 수 있습니다.
 - 앱은 arXiv 번호나 DOI가 같은 논문을 한 논문으로 셉니다. 추천 논문과 찾기의 바깥 결과는 라이브러리에 있는 논문을 보이지 않습니다.
-- **왼쪽 사이드바는 목록을 고릅니다.** 사이드바에는 논문 라이브러리(첫 화면), 전체 문헌, 논문, 책, 분류, 프로젝트가 있습니다.
+- **왼쪽 사이드바는 목록을 고릅니다.**
 - **목록은 표나 카드입니다.** 사용자가 논문을 고르면 오른쪽 사이드바가 그 논문의 정보를 보입니다.
   - 머리줄의 「보기」는 목록을 프로젝트에 안 묶임, 기록 있음, 답 기다리는 질문으로 거릅니다.
   - 표의 열은 제목, 저자, 연도, 분류, 태그, 프로젝트, PDF입니다. 화면이 좁으면 앱이 태그, 분류, 프로젝트의 차례로 열을 숨깁니다.
@@ -60,7 +60,7 @@ prs: [81, 105, 334, 354, 355, 357, 358, 374, 375, 390, 394, 401, 407, 415, 418, 
 - **You can read a paper before you add it to the library.** Click a recommended paper or an internet result to open it. The app shows the PDF of an arXiv paper. For other papers, it shows the abstract and a link to the publisher.
 - **"＋ Add" adds a paper to the library.** The app does not move a file that is in a PDF folder. It links to the file in its place. After you add a paper, you can leave highlights and memos on it.
 - The app counts papers with the same arXiv number or the same DOI as one paper. Recommended papers and outside search results do not show papers that are in the library.
-- **The left sidebar selects the list.** It contains the paper library (home screen), all literature, papers, books, subjects and projects.
+- **The left sidebar selects the list.**
 - **The list is a table or cards.** Select a paper to show its info in the right sidebar.
   - "Show" in the header row filters the list: not in a project, with records, or questions awaiting answers.
   - The table columns are title, authors, year, subject, tags, projects and PDF. On a narrow screen, the app hides tags, then subject, then projects.

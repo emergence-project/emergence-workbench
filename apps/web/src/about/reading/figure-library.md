@@ -16,7 +16,6 @@ code:
   - 프로젝트 전용 그림은 그 저장소의 `workbench/figures/`에 있습니다.
 - 앱은 그림의 이름과 설명을 `figures.yaml`에 저장합니다.
 - 찾기 칸은 그림의 이름, 설명, 파일 이름으로 찾습니다. 사용자가 「/」 키를 누르면 커서가 찾기 칸으로 갑니다. 사용자가 첫 화면에서 찾으면 앱이 거른 목록을 엽니다. 앱은 찾던 글을 기억합니다.
-- 왼쪽 사이드바에는 그림 라이브러리(첫 화면), 목록, 공용, 쓰는 노트 없음, 분류, 프로젝트 전용이 있습니다.
 - **사용자가 그림을 누르면 앱이 그림 화면을 엽니다.** 그림 화면은 큰 그림, 보던 목록 한 줄, 오른쪽 사이드바의 정보를 보입니다. ←와 → 키는 앞 그림과 다음 그림으로 갑니다. Esc 키는 목록으로 갑니다.
 - **정보 칸은 기본정보, 그림, 쓰는 노트를 보입니다.** 앱은 값이 없는 줄을 숨깁니다.
   - 기본정보는 이름, 종류, 상태, 파일, 고친 때입니다. 종류는 tikz, svg, png, jpg, pdf입니다. 앱은 그림으로 바꾸지 못한 tikz에만 상태를 보입니다.
@@ -33,7 +32,6 @@ code:
   - The figures of one project are in `workbench/figures/` in its repository.
 - The app saves the names and descriptions of figures in `figures.yaml`.
 - The search box searches the name, the description and the file name. Press / to move the cursor to the search box. If you search on the home screen, the app opens the filtered list. The app remembers the search text.
-- The left sidebar contains the figure library (home screen), the list, shared figures, figures not used in notes, subjects and project-only figures.
 - **Click a figure to open the figure screen.** It shows the large figure, the list that you came from in one row, and the info in the right sidebar. The ← and → keys go to the previous and the next figure. The Esc key goes to the list.
 - **The Info column shows Basic info, Figure and Used in.** The app hides lines that have no value.
   - Basic info is the name, kind, status, file and last change. The kind is tikz, svg, png, jpg or pdf. The app shows the status only for a tikz file that it cannot render.

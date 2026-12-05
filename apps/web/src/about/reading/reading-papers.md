@@ -18,10 +18,7 @@ code:
 ---
 <!-- ko -->
 - **사용자가 논문을 열면 앱이 PDF와 오른쪽 사이드바를 보입니다.** 사용자는 오른쪽 레일의 버튼으로 정보, 기록, 에이전트 대화를 고릅니다.
-- **PDF 머리줄은 PDF를 움직이고 찾는 버튼을 담습니다.**
-  - 왼쪽에는 목차, 이전 쪽, 쪽 번호, 다음 쪽이 있습니다.
-  - 오른쪽에는 찾기, 하이라이트, 코멘트, 축소, 비율, 확대가 있습니다. 사용자가 비율을 누르면 앱이 PDF를 칸의 폭에 맞춥니다.
-  - 칸이 좁으면 앱이 버튼 이름을 먼저 숨깁니다. 그다음에는 확대 버튼과 쪽 버튼을 숨깁니다.
+- 사용자가 PDF 머리줄의 비율을 누르면 앱이 PDF를 칸의 폭에 맞춥니다.
 - **목차 버튼은 PDF의 목차를 왼쪽 사이드바에 보입니다.** 왼쪽 사이드바가 닫혀 있으면 앱이 목차를 PDF 왼쪽에 보입니다. 목차는 지금 읽는 절에 세로 막대를 보입니다.
 - 사용자는 ⌘F로 PDF의 글을 찾습니다. Enter는 다음 결과로 가고, ⇧Enter는 이전 결과로 갑니다.
 - 사용자가 인용, 식, 그림 번호의 링크를 누르면 앱이 그 자리로 갑니다. 「돌아가기」는 앞에서 보던 자리로 갑니다.
@@ -33,7 +30,7 @@ code:
 - **정보 칸은 기본정보, 서지, 연결을 보입니다.** 앱은 값이 없는 줄을 숨깁니다.
   - 기본정보는 이름, 종류, 파일, 고친 때입니다. 파일은 `references.bib`의 키입니다.
   - 고친 때는 그 논문의 `references.bib` 항목이나 `papers.yaml` 항목을 마지막으로 고친 커밋의 날짜와 작성자입니다. 커밋하지 않은 고침이 있으면 앱이 「올리기 전 고침 있음」을 보입니다.
-  - 서지는 저자, 연도, 출처, arXiv, DOI, PDF입니다. PDF 줄에는 PDF를 열고 받고 찾는 버튼이 있습니다.
+  - 서지는 저자, 연도, 출처, arXiv, DOI, PDF입니다.
   - 연결은 분류, 프로젝트, 기록입니다. 사용자는 머리줄의 연필을 켜고 분류와 프로젝트를 고칩니다. 앱은 사용자가 고르는 즉시 저장합니다.
 - **앱은 PDF를 PDF 폴더에 보관합니다.** 사용자는 설정 › 라이브러리 관리에서 iCloud, Google Drive, 이 컴퓨터의 폴더를 고릅니다. 사용자가 폴더를 고르지 않으면 앱은 라이브러리의 `pdfs` 폴더를 씁니다.
 - PDF가 클라우드에만 있으면 앱이 PDF를 먼저 받습니다. 앱이 PDF를 받지 못하면 그 까닭과 「다시 시도」 버튼을 보입니다.
@@ -45,10 +42,7 @@ code:
 - 2026-11-30 **논문의 정보 칸은 다른 문서와 같은 양식을 쓴다.** 출처: 사용자 결정 「화면 결정 모음」 8d–8f.
 <!-- en -->
 - **When you open a paper, the app shows the PDF and the right sidebar.** Use the buttons on the right rail to select the info, the records or the agent conversation.
-- **The PDF header row has the buttons to move through the PDF and to search it.**
-  - The left side has contents, previous page, page number and next page.
-  - The right side has find, highlight, comment, zoom out, ratio and zoom in. Click the ratio to fit the PDF to the width.
-  - In a narrow panel, the app hides the button names first. Then it hides the zoom buttons and the page buttons.
+- When you click the ratio in the PDF header row, the app fits the PDF to the width of the panel.
 - **The contents button shows the contents of the PDF in the left sidebar.** If the left sidebar is closed, the app shows the contents to the left of the PDF. A vertical bar marks the section that you are reading.
 - Press ⌘F to find text in the PDF. Enter goes to the next result. ⇧Enter goes to the previous result.
 - Click the link of a citation, an equation or a figure number to go to that place. "Back" returns you to the place where you were.
@@ -60,7 +54,7 @@ code:
 - **The Info column shows Basic info, Citation and Connections.** The app hides lines that have no value.
   - Basic info is the name, kind, file and last change. The file is the key in `references.bib`.
   - The last change is the date and author of the last commit that changed the entry of the paper in `references.bib` or `papers.yaml`. If there are changes that are not committed, the app shows "Changes not yet committed".
-  - Citation is the authors, year, venue, arXiv, DOI and PDF. The PDF line has the buttons to open, download and find the PDF.
+  - Citation is the authors, year, venue, arXiv, DOI and PDF.
   - Connections are the subject, projects and records. Turn on the pencil in the header row to change the subject and the projects. The app saves each choice immediately.
 - **The app keeps the PDFs in PDF folders.** Select folders in iCloud, in Google Drive or on this computer in Settings › Library. If you select no folder, the app uses the `pdfs` folder in the library.
 - If a PDF is only in the cloud, the app downloads it first. If the download fails, the app shows the reason and a "Try again" button.
