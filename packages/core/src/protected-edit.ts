@@ -1,0 +1,60 @@
+/**
+ * 보호 목록 고치기 (12/5 할 일 33, 설정 › 에이전트 › 지침 · 스킬 · 훅). 읽기와 판정은 chat-protected.ts이고, 여기는 소개 절의 글을 바꾸기만 한다.
+ * 목록의 한 줄(`  - 설명: \`경로\`, \`경로\``)이 한 묶음이다. 한국어와 영어 줄의 경로를 함께 바꾼다. 경로가 없는 줄(원고 · 노트)은 그대로 둔다
+ */
+import { protectedPaths } from './chat-protected.js'
+
+export interface ProtectedGroup { ko: string; en: string; paths: string[] }
+
+const HEADS = ['- **허락 없이 고치지 않는 것.**', '- **Never changed without permission.**'] as const
+const ROW = /^( {2}- )(.+?): (`[^`]+`(?:, `[^`]+`)*)$/
+
+interface Row { at: number; label: string; paths: string[] }
+function rowsOf(lines: string[], head: string): Row[] {
+  const i = lines.findIndex((l) => l.startsWith(head))
+  const rows: Row[] = []
+  for (let at = i + 1; i >= 0 && at < lines.length; at++) {
+    const line = lines[at] ?? ''
+    if (line.trim() && !/^\s/.test(line)) break
+    const m = ROW.exec(line)
+    if (m) rows.push({ at, label: m[2] ?? '', paths: [...(m[3] ?? '').matchAll(/`([^`]+)`/g)].map((x) => x[1] ?? '') })
+  }
+  return rows
+}
+
+/** 묶음마다 한국어 줄과 영어 줄. 두 말의 목록이 다르거나 묶음 밖에 경로가 있으면 던진다 (한쪽만 고치지 않으려고) */
+function pairs(md: string): { ko: Row; en: Row }[] {
+  const lines = md.split('\n')
+  const [ko, en] = [rowsOf(lines, HEADS[0]), rowsOf(lines, HEADS[1])]
+  const same = ko.length === en.length && ko.every((r, i) => r.paths.join('\n') === en[i]?.paths.join('\n'))
+  if (!same || ko.flatMap((r) => r.paths).join('\n') !== protectedPaths(md).join('\n')) throw new Error('보호 목록의 한국어와 영어 줄이 맞지 않습니다')
+  return ko.map((r, i) => ({ ko: r, en: en[i]! }))
+}
+
+export const protectedGroups = (md: string): ProtectedGroup[] => pairs(md).map(({ ko, en }) => ({ ko: ko.label, en: en.label, paths: ko.paths }))
+
+/** 설정에서 빼지 못하는 경로: 검사(scripts/ci/protected.test.mjs)가 목록에 있어야 한다고 정한 것. 빼면 그 PR은 CI를 지나지 못한다 */
+export const FIXED_PROTECTED = ['apps/web/src/about/principles/', 'goals/', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/'] as const
+
+/** 목록에 적을 수 있는 경로 (PR 설명에도 적으므로 < > @ 는 안 된다): 저장소 기준이거나 ~/ 로 시작하고, 폴더는 / 로 끝나고 파일은 확장자가 있다 */
+export const okProtectedPath = (p: string): boolean =>
+  p.length <= 200 && /^(~\/)?[^\s`~/\\,*<>@][^\s`~\\,*<>@]*$/.test(p) && !p.split('/').some((s, i, a) => s === '..' || s === '.' || (s === '' && i < a.length - 1)) && (p.endsWith('/') || /\.[a-z]+$/i.test(p))
+
+/** 묶음마다의 경로를 바꾼 글. 묶음은 더하거나 빼지 못하고, 비울 수 없다 */
+export function editProtected(md: string, groups: readonly (readonly string[])[]): string {
+  const at = pairs(md)
+  const all = groups.flat()
+  if (groups.length !== at.length || groups.some((g) => !g.length)) throw new Error('묶음마다 경로가 하나는 있어야 합니다')
+  const bad = all.filter((p) => !okProtectedPath(p))
+  if (bad.length) throw new Error(`경로 꼴이 틀렸습니다 (폴더는 /로 끝나고, 파일은 확장자가 있어야 합니다): ${bad.join(', ')}`)
+  const gone = FIXED_PROTECTED.filter((p) => !all.includes(p))
+  if (gone.length) throw new Error(`설정에서 빼지 못하는 경로입니다: ${gone.join(', ')}`)
+  if (new Set(all).size !== all.length) throw new Error('같은 경로가 두 번 있습니다')
+  const lines = md.split('\n')
+  at.forEach((p, i) => {
+    for (const r of [p.ko, p.en]) lines[r.at] = `  - ${r.label}: ${groups[i]!.map((x) => `\`${x}\``).join(', ')}`
+  })
+  const out = lines.join('\n')
+  if (protectedPaths(out).join('\n') !== all.join('\n')) throw new Error('고친 목록을 다시 읽지 못했습니다')
+  return out
+}
