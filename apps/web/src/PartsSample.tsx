@@ -16,7 +16,7 @@ export function PartsSample() {
       <div className="parts-sample-line">
         <Button primary>{t('저장', 'Save')}</Button><Button>{t('취소', 'Cancel')}</Button><Button on>{t('필터 켜짐', 'Filter on')}</Button>
         <IconButton on aria-label={t('켜진 아이콘 버튼', 'Icon button, on')}>{Icon.pencil}</IconButton><IconButton aria-label={t('아이콘 버튼', 'Icon button')}>{Icon.pencil}</IconButton>
-        <Select aria-label={t('고르기 상자', 'Select')}><option>{t('최근 7일', 'Last 7 days')}</option></Select>
+        <span><Select aria-label={t('고르기 상자', 'Select')}><option>{t('최근 7일', 'Last 7 days')}</option></Select></span>
       </div>
       <div className="parts-sample-line">
         <Segmented small role="radiogroup" aria-label={t('보기', 'View')}>
