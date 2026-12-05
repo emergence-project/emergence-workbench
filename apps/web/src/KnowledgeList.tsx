@@ -13,13 +13,19 @@ import { findSubject, subjectBelow, subjectTree, type SubjNode } from './knowled
 import { go } from './router'
 import { store } from './store'
 import { tableHiddenColumns } from './tableColumns'
-import { josa, t, locale } from './i18n'
+import { t, locale } from './i18n'
 import { Empty } from './parts/Empty'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { CardGrid } from './parts/CardGrid'
+import { FindBox } from './parts/FindBox'
+import { ListTable, type ListColumn } from './parts/ListTable'
+import { HeadPick, PageHead, type ListView } from './parts/PageHead'
+import { DocCard } from './DocCard'
+import { lastSubject } from './knowledgeRecent'
 
 const PAGE = 50
-const COLUMNS: { id: ConceptSort; label: string; width: string; num?: boolean }[] = [
+const COLUMNS: { id: ConceptSort; label: string; width: string; num?: boolean }[] = [  // width: tokens.css의 기본 열 폭 이름
   { id: 'title', label: t('제목', 'Title'), width: '--pl-col-title' },
   { id: 'subject', label: t('하위 분류', 'Child subject'), width: '--kl-col-subject' },
   { id: 'projects', label: t('쓰는 프로젝트', 'Used in projects'), width: '--kl-col-projects' },
@@ -51,13 +57,18 @@ function cellText(row: ConceptTableRow, col: ConceptSort, subject?: string, tree
     case 'issues': return row.issues.map((i) => ISSUE_NAMES[i]).join(' · ') || '—'
     case 'aliases': return row.aliases.join(' · ') || '—'
     case 'checked': return checkedName[row.checked]
-    case 'mtime': {
-      const d = new Date(row.mtime)
-      return row.mtime ? `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '—'
-    }
+    case 'mtime': return row.mtime ? shortDate(row.mtime) : '—'
     default: return String(row[col])
   }
 }
+
+/** 찾기 글 (목록 맨 위 칸, 이름 · 다른 이름): 목록을 다시 열어도 남는다 (논문 · 그림 목록과 같게) */
+let listQuery = ''
+const FIND_WAIT = 250
+const VIEW_KEY = 'rw-knowledge-view'
+/** 카드 보기의 「정렬」 상자 (표는 머리를 누른다) */
+const CARD_SORTS: [ConceptSort, string, 'asc' | 'desc'][] = [['title', t('제목', 'Title'), 'asc'], ['mtime', t('최근 고친 순', 'Recently edited'), 'desc']]
+const shortDate = (ms: number) => { const d = new Date(ms); return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** SQL에서 거른 목록을 50개씩 받는다. 거르기가 바뀐 뒤 도착한 이전 응답은 버린다. */
 export function KnowledgeList({ info, filters, rightOpen, onChanged, onSaved }: {
@@ -66,6 +77,15 @@ export function KnowledgeList({ info, filters, rightOpen, onChanged, onSaved }: 
   const { tree } = useSubjects(undefined, info)
   const [sort, setSort] = useState(readSort)
   const [layout, setLayout] = useState(readLayout)
+  const [view, setViewState] = useState<ListView>(() => (store.get<string>(VIEW_KEY, 'list') === 'cards' ? 'cards' : 'list'))
+  const setView = (v: ListView) => { setViewState(v); store.set(VIEW_KEY, v) }
+  const [typed, setTyped] = useState(listQuery)
+  const [q, setQ] = useState(listQuery.trim())
+  useEffect(() => {
+    listQuery = typed
+    const timer = setTimeout(() => setQ(typed.trim()), FIND_WAIT)
+    return () => clearTimeout(timer)
+  }, [typed])
   const scroll = useRef<HTMLDivElement>(null)
   const [measured, setMeasured] = useState<{ available: number; widths: Partial<Record<ConceptSort, number>> } | null>(null)
   useLayoutEffect(() => {
@@ -89,7 +109,7 @@ export function KnowledgeList({ info, filters, rightOpen, onChanged, onSaved }: 
   const [revision, setRevision] = useState(0)
   const generation = useRef(0)
   const pendingMore = useRef(false)
-  const query = { ...filters, sort: sort.col, dir: sort.dir, limit: PAGE }
+  const query = { ...filters, ...(q && { q }), sort: sort.col, dir: sort.dir, limit: PAGE }
   const queryKey = JSON.stringify(query)
   useEffect(() => {
     const current = ++generation.current
@@ -118,10 +138,8 @@ export function KnowledgeList({ info, filters, rightOpen, onChanged, onSaved }: 
     } catch (e) { if (generation.current === current) setError((e as Error).message) }
     finally { if (generation.current === current) { pendingMore.current = false; setBusy(false) } }
   }
-  const changeSort = (col: ConceptSort) => {
-    const next: KnowledgeSort = { col, dir: sort.col === col && sort.dir === 'asc' ? 'desc' : 'asc' }
-    setSort(next); store.set(KNOWLEDGE_SORT_KEY, next)
-  }
+  const saveSort = (next: KnowledgeSort) => { setSort(next); store.set(KNOWLEDGE_SORT_KEY, next) }
+  const changeSort = (col: ConceptSort) => saveSort({ col, dir: sort.col === col && sort.dir === 'asc' ? 'desc' : 'asc' })
   const changeLayout = (next: Layout) => { setLayout(next); store.set(KNOWLEDGE_LAYOUT_KEY, next) }
   const remove = (key: keyof KnowledgeFilters) => {
     const next = { ...filters }
@@ -135,17 +153,29 @@ export function KnowledgeList({ info, filters, rightOpen, onChanged, onSaved }: 
     ...(filters.issue ? [{ key: 'issue' as const, text: ISSUE_NAMES[filters.issue] }] : []),
     ...(filters.check ? [{ key: 'check' as const, text: CHECK_NAMES[filters.check] }] : []),
   ]
-  const cols = layout.order.filter((id) => !hidden.includes(id)).map((id) => COLUMNS.find((c) => c.id === id)!)
+  const columns: ListColumn<ConceptTableRow>[] = layout.order.filter((id) => !hidden.includes(id)).map((id) => COLUMNS.find((c) => c.id === id)!).map((c) => ({
+    id: c.id, label: c.label, width: `var(${c.width})`, grow: c.id === 'title', num: c.num, headClass: c.id === 'mtime' ? 'kl-date' : undefined,
+    value: (row) => cellText(row, c.id, filters.subjectPrefix, tree),
+    tip: c.id === 'mtime' ? (row) => (row.mtime ? new Date(row.mtime).toLocaleString(locale()) : cellText(row, c.id)) : undefined,
+  }))
   const node = filters.subjectPrefix === undefined ? undefined : findSubject(subjects, filters.subjectPrefix)
   const open = (row: ConceptTableRow) => { pushRecent(row.id); go({ page: 'library', topic: row.id }) }
+  const make = (look: 'row' | 'card') => <MakeConcept look={look} onChanged={onChanged} onSaved={onSaved} onDrafted={() => setRevision((r) => r + 1)} />
   return (
     <main className="kn-page kh-page kl-page" data-ui="지식 목록">
       <div className={`kh-layout${rightOpen ? '' : ' no-right'}`}>
         <section className="pane kl-main">
-          <div className="pane-head bar3 lib-head" data-ui="지식 목록 머리">
-            <div className="lib-head-left">{t('개념노트', 'Concept notes')} {data?.total ?? '…'}</div>
-            <div className="lib-head-right"><ColumnMenu layout={layout} hidden={hidden} onChange={changeLayout} /></div>
-          </div>
+          <PageHead ui="지식 목록 머리" view={view} onView={setView}
+            find={<div className="pf" data-ui="지식 목록 찾기"><FindBox value={typed} placeholder={t('개념 이름 · 다른 이름', 'Concept name · alias')} aria-label={t('개념노트 찾기', 'Search concept notes')}
+              onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.blur() }} /></div>}
+            title={<>{t('개념노트', 'Concept notes')} {data?.total ?? '…'}{q ? t(` (찾기 "${q}")`, ` (search "${q}")`) : ''}</>}>
+            {view === 'list'
+              ? <ColumnMenu layout={layout} hidden={hidden} onChange={changeLayout} />
+              : <HeadPick label={t('정렬', 'Sort')} ui="카드 정렬" value={sort.col} onChange={(e) => { const s = CARD_SORTS.find(([col]) => col === e.target.value); if (s) saveSort({ col: s[0], dir: s[2] }) }}>
+                {CARD_SORTS.some(([col]) => col === sort.col) ? null : <option value={sort.col}>{COLUMNS.find((c) => c.id === sort.col)?.label}</option>}
+                {CARD_SORTS.map(([col, label]) => <option key={col} value={col}>{label}</option>)}
+              </HeadPick>}
+          </PageHead>
           <div className="kl-tags" data-ui="거르기 이름표">
             {tags.map((tag) => <Tag label key={tag.key} title={tag.key === 'subjectPrefix' ? filters.subjectPrefix : undefined}>
               <span>{tag.text}</span><button data-tip={t('제거', 'Remove')} aria-label={t(`필터 제거 — ${tag.text}`, `Remove filter: ${tag.text}`)} onClick={() => remove(tag.key)}>×</button>
@@ -153,27 +183,22 @@ export function KnowledgeList({ info, filters, rightOpen, onChanged, onSaved }: 
           </div>
           {error && <div className="banner danger">{t('목록을 읽지 못했습니다: ', 'Could not read the list: ')}{error} <TextButton onClick={() => setRevision((r) => r + 1)}>{t('다시 읽기', 'Reload')}</TextButton></div>}
           <div ref={scroll} className="scroll pl-scroll kl-scroll">
-            <div className="pl-table kl-table" role="table" aria-label={t('개념노트 목록', 'Concept note list')} aria-busy={busy} style={{ minWidth: `calc(${cols.map((c) => `var(${c.width})`).join(' + ')})` }}>
-              <div className="pl-tr pl-th" role="row" data-ui="지식 표 머리">
-                {cols.map((c) => <div className={`pl-cell${c.num ? ' num' : ''}${c.id === 'mtime' ? ' kl-date' : ''}`} role="columnheader" key={c.id}
-                  style={{ width: `var(${c.width})`, flexGrow: c.id === 'title' ? 1 : 0 }} aria-sort={sort.col === c.id ? sort.dir === 'asc' ? 'ascending' : 'descending' : 'none'}>
-                  <button className="pl-sort" title={t(`${c.label}${josa(c.label, '로')} 정렬 (한 번 더 누르면 거꾸로)`, `Sort by ${c.label} (click again to reverse)`)} onClick={() => changeSort(c.id)}>
-                    <span className="pl-label">{c.label}</span>{sort.col === c.id && <span className="pl-dir" aria-hidden>{sort.dir === 'asc' ? '▲' : '▼'}</span>}
-                  </button>
-                </div>)}
-              </div>
-              <div role="row" className="kl-add"><div role="cell" aria-colspan={cols.length}>
-                <MakeConcept onChanged={onChanged} onSaved={onSaved} onDrafted={() => setRevision((r) => r + 1)} />
-              </div></div>
-              {data?.items.map((row) => <div role="row" key={row.id} tabIndex={0} className="pl-tr" data-ui="지식 목록 줄" data-ui-item={row.title}
-                onClick={() => open(row)} onKeyDown={(e) => { if (e.key === 'Enter') open(row) }}>
-                {cols.map((c) => <div role="cell" key={c.id} className={`pl-cell${c.num ? ' num' : ''}`}
-                  style={{ width: `var(${c.width})`, flexGrow: c.id === 'title' ? 1 : 0 }}
-                  title={c.id === 'mtime' && row.mtime ? new Date(row.mtime).toLocaleString(locale()) : cellText(row, c.id, filters.subjectPrefix, tree)}>{cellText(row, c.id, filters.subjectPrefix, tree)}</div>)}
-              </div>)}
-            </div>
+            {view === 'list'
+              ? <ListTable rows={data?.items ?? []} cols={columns} rowKey={(row) => row.id} label={t('개념노트 목록', 'Concept note list')} busy={busy} className="kl-table"
+                sort={{ col: sort.col, dir: sort.dir === 'asc' ? 1 : -1 }} onSort={(col) => { if (isColumn(col)) changeSort(col) }}
+                onRow={open} rowUi="지식 목록 줄" rowItem={(row) => row.title} headUi="지식 표 머리" add={make('row')} />
+              : <CardGrid min="var(--doc-card-min)" className="kl-cards" aria-busy={busy}>
+                {make('card')}
+                {data?.items.map((row) => {
+                  const subject = cellText(row, 'subject', filters.subjectPrefix, tree)
+                  return <DocCard key={row.id} ui="지식 카드" item={row.title} onOpen={() => open(row)}
+                    preview={{ key: `concept:${row.id}:${row.mtime}`, load: () => conceptsApi.read(row.id).then((d) => d.body) }}
+                    title={row.title} titleTip={row.title} metaTip={subject === '—' ? undefined : subject}
+                    meta={<>{subject !== '—' && <span className="kcard-fill">{lastSubject(subject)}</span>}{row.mtime ? <span>{shortDate(row.mtime)}</span> : null}</>} />
+                })}
+              </CardGrid>}
             {!data && !error && <Empty className="kh-empty">{t('불러오는 중…', 'Loading…')}</Empty>}
-            {data?.total === 0 && <Empty className="kh-empty">{t('이 조건에 맞는 개념노트가 없습니다.', 'No concept notes match these filters.')}</Empty>}
+            {data?.total === 0 && <Empty className="kh-empty">{q ? t(`"${q}"에 맞는 개념노트가 없습니다.`, `No concept notes match "${q}".`) : t('이 조건에 맞는 개념노트가 없습니다.', 'No concept notes match these filters.')}</Empty>}
             {data && data.items.length < data.total && <div className="more-bar"><Button sm disabled={busy} onClick={() => void more()}>{busy ? t('불러오는 중…', 'Loading…') : t(`${data.total - data.items.length}개 더 보기`, `Show ${data.total - data.items.length} more`)}</Button></div>}
           </div>
           {tree?.enabled && filters.subjectPrefix !== undefined && <div className="subject-links" data-ui="분류의 논문과 그림">

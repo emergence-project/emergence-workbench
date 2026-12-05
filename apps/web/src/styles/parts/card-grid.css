@@ -1,0 +1,6 @@
+/* 카드 격자 (CardGrid.tsx, 목록 페이지 부품 12/5): 카드 폭은 격자의 값 하나(--card-grid-w). 카드는 제 폭을 적지 않는다 */
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--card-grid-w), 1fr)); gap: var(--sp-3); align-items: stretch; }
+/* 카드 안의 긴 한 줄이 칸을 넓히지 않게 */
+.card-grid > * { min-width: 0; }
+/* 정해진 폭: 늘리지 않고, 줄마다 가장 큰 카드에 높이를 맞춘다 (논문 표지 카드) */
+.card-grid.fixed { grid-template-columns: repeat(auto-fill, var(--card-grid-w)); grid-auto-rows: 1fr; }

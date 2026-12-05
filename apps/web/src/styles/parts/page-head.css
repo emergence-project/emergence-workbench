@@ -1,0 +1,10 @@
+/* 목록 페이지 머리 (PageHead.tsx, 목록 페이지 부품 12/5): 지식 · 논문 · 그림 목록이 같이 쓴다.
+ * 맨 위 가운데 찾기 칸(.page-find), 그 아래 머리줄 세 구역: 왼쪽 무엇 · 가운데 보기(가운데 고정) · 오른쪽 정렬 · 열 고르기 (디자인 시스템 6절) */
+.page-find { display: flex; justify-content: center; padding: var(--sp-3) var(--sp-4) var(--sp-1); }
+.lib-head-left { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-head-mid { justify-self: center; }
+.lib-head-right { grid-column: 3; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); min-width: 0; }
+.lib-head-right .segmented { flex: none; }
+/* 이름 붙은 작은 고르기 상자 (HeadPick): 「보기」 거르기 · 카드 「정렬」 */
+.head-pick { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
+.head-pick .mini-select { max-width: none; }

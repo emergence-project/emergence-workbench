@@ -1,0 +1,23 @@
+/* 더하기 줄 · 카드 (AddRow.tsx, 목록 페이지 부품 12/5): 표 맨 위 점선 줄과 카드 격자 맨 앞 점선 카드가 한 모양이다.
+ * 테두리 · 글자색 · 끌어 올린 동안의 바탕은 .add-card(card.css). 카드의 높이는 놓는 격자가 정한다 */
+.add-row { display: flex; box-sizing: border-box; min-width: 0; border-radius: var(--r-md); }
+.add-row-btn { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: inherit; color: inherit; font: inherit; text-align: left; }
+.add-row-label { display: inline-flex; align-items: center; gap: var(--sp-1); white-space: nowrap; }
+.add-row-ico { display: inline-grid; place-items: center; }
+.add-row-ico svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.add-row-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-3); }
+.add-row-err { flex-basis: 100%; color: var(--danger); font-size: var(--fs-xs); }
+/* 줄: 표 맨 위, 머리 바로 아래 */
+.add-row.as-row { margin: var(--sp-2); max-width: 900px; }
+/* 카드: 가운데에 ＋ 이름, 그 아래 안내 */
+.add-row.as-card { flex-direction: column; }
+.add-row.as-card .add-row-btn { flex-direction: column; justify-content: center; gap: var(--sp-1); padding: var(--sp-3); text-align: center; }
+.add-row.as-card .add-row-hint { white-space: normal; }
+.add-row.as-card .add-row-err { padding: 0 var(--sp-3) var(--sp-2); }
+/* 열린 칸: 입력란 · 단추 */
+.add-row.open { align-items: center; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); cursor: default; }
+.add-row.as-card.open { align-items: stretch; flex-wrap: nowrap; padding: var(--sp-3); }
+.add-row.open > .add-row-err { padding: 0; }
+.add-row input { flex: 1; min-width: 0; height: 28px; padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); font: inherit; color: var(--text); }
+.add-row.as-card.open input { flex: none; }
+.add-row .muted { color: var(--text-3); }

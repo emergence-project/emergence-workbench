@@ -6,7 +6,7 @@ import { PAPERS_CHANGED, matchPaper, showPaper } from './PapersPage'
 import { go } from './router'
 import { useSubjects } from './SubjectPicker'
 import { readPaper } from './PaperRead'
-import { Icon } from './icons'
+import { FindBox } from './parts/FindBox'
 import { Segmented } from './parts/Segmented'
 import { Button, TextButton } from './parts/Button'
 
@@ -49,20 +49,6 @@ export function PaperFind({ value, onChange, papers, projects, onSaved }: {
   const local = scope === 'all' || scope === 'library'
   const outside = scope !== 'library'
 
-  // 바로 가는 키 「/」: 이 칸이 있는 화면에서는 앱 전체 검색 대신 이 칸으로 간다 (글을 쓰는 중이거나 창이 떠 있으면 그대로 둔다)
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
-      const el = document.activeElement
-      if (el instanceof HTMLElement && (/^(TEXTAREA|INPUT|SELECT)$/.test(el.tagName) || el.isContentEditable)) return
-      if (document.querySelector('[role="dialog"]') || !input.current?.offsetParent) return
-      e.preventDefault(); e.stopPropagation()
-      input.current.focus()
-    }
-    window.addEventListener('keydown', on, true)
-    return () => window.removeEventListener('keydown', on, true)
-  }, [])
-
   useEffect(() => {
     if (!ready || !outside) { setFound(null); return }
     let live = true
@@ -97,12 +83,8 @@ export function PaperFind({ value, onChange, papers, projects, onSaved }: {
 
   return (
     <div className="pf" ref={box} data-ui="논문 찾기">
-      <label className="pf-box">
-        <span className="pf-icon" aria-hidden>{Icon.search}</span>
-        <input ref={input} type="search" value={value} placeholder={t('논문 제목 · 저자 · arXiv 번호', 'Title · author · arXiv number')} aria-label={t('논문 찾기', 'Search papers')}
-          onChange={(e) => { onChange(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)} onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); input.current?.blur() } }} />
-        {!value && <kbd className="kbd pf-kbd" title={t('「/」를 누르면 이 칸으로 옵니다', 'Press / to jump here')}>/</kbd>}
-      </label>
+      <FindBox ref={input} value={value} placeholder={t('논문 제목 · 저자 · arXiv 번호', 'Title · author · arXiv number')} aria-label={t('논문 찾기', 'Search papers')}
+        onChange={(e) => { onChange(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)} onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); input.current?.blur() } }} />
       {/* 쓸 때마다 고르는 값이라 넷이어도 펼친 버튼 묶음, 모양은 다른 묶음과 같은 세그먼트 (11/29 사용자 결정) */}
       <Segmented small className="pf-scopes" role="radiogroup" aria-label={t('찾는 곳', 'Where to search')} data-ui="찾는 곳">
         {SCOPES.map(([k, name]) => <button key={k} type="button" role="radio" aria-checked={scope === k} className={scope === k ? 'on' : ''} onClick={() => { setScope(k); if (ready) setOpen(true); input.current?.focus() }}>{name}</button>)}

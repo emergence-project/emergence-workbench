@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 const USE: Record<string, string> = {
   btn: 'Button', 'icon-btn': 'IconButton', a: 'TextButton', tag: 'Tag · TagButton', empty: 'Empty · EmptyBox',
   segmented: 'Segmented · SegmentedInline', 'mini-select': 'Select mini', 'rs-select': 'Select',
+  'pf-box': 'FindBox', 'lt-table': 'ListTable', 'add-row': 'AddRow', 'card-grid': 'CardGrid',
 }
 const SRC = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 
@@ -61,6 +62,11 @@ export const LOOKS: Look[] = [
   { component: 'Segmented', base: ['segmented'], inner: 'button', props: /^(font-size|font-weight|color|background(-color)?|border-radius|box-shadow|height)$/ },
   { component: 'Tag', base: ['tag'], props: /^(font-size|font-weight|color|background(-color)?|border(-color)?|border-radius|height|box-shadow)$/ },
   { component: 'Empty', base: ['empty', 'empty-box'], props: /^(font-size|font-weight|color)$/ },
+  // 목록 페이지 부품 (12/5): 찾기 칸 · 목록 표 · 더하기 줄 · 카드 격자. 카드 격자는 카드 폭(칸)과 사이를 정한다
+  { component: 'FindBox', base: ['pf-box'], props: /^(height|border(-color)?|border-radius|background(-color)?|color)$/ },
+  { component: 'ListTable', base: ['lt-table', 'lt-tr', 'lt-th', 'lt-cell'], props: /^(font-size|font-weight|color|background(-color)?|border-bottom(-color)?)$/ },
+  { component: 'AddRow', base: ['add-row'], props: /^(border(-color|-style)?|border-radius|background(-color)?|color|font-size)$/ },
+  { component: 'CardGrid', base: ['card-grid'], props: /^(grid-template-columns|grid-auto-rows|gap)$/ },
 ]
 const STYLES = path.join(SRC, 'styles')
 const cssFiles = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

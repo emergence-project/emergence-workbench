@@ -8,6 +8,7 @@ import { conceptCounts, pushRecent, readOpened, useKnowledge } from './ConceptNo
 import { Icon } from './icons'
 import { dayOf, lastSubject, mergeRecent } from './knowledgeRecent'
 import { DocCard } from './DocCard'
+import { AddRow } from './parts/AddRow'
 import { KnowledgeFind } from './KnowledgeFind'
 import { LibraryStorage, StoreLine } from './LibraryStorage'
 import { go } from './router'
@@ -176,9 +177,8 @@ export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { l
 
   return (
     <>
-      <button ref={anchor} className={`${look === 'card' ? 'doc-add' : 'kh-row kh-make'} add-card${open ? ' on' : ''}`} data-ui="개념노트 만들기" aria-haspopup="menu" aria-expanded={!!open} onClick={() => setOpen((v) => (v ? null : 'menu'))}>
-        <span className="kh-plus" aria-hidden>{Icon.plus}</span><span className="kh-title">{t('개념노트 만들기', 'New concept note')}</span>
-      </button>
+      <AddRow ref={anchor} card={look === 'card'} className="make-concept" ui="개념노트 만들기" aria-haspopup="menu" aria-expanded={!!open} onClick={() => setOpen((v) => (v ? null : 'menu'))}
+        label={t('개념노트 만들기', 'New concept note')} />
       {open && createPortal(
         <div ref={pop} className={`menu kh-pop${open === 'agent' ? ' form' : ''}`} role={open === 'menu' ? 'menu' : 'dialog'} data-ui="개념노트 만들기 메뉴"
           style={at ? { top: at.top, left: at.left } : { visibility: 'hidden' }}>

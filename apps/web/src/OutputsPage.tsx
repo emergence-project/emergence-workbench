@@ -3,6 +3,7 @@
 // 정사각 여는 카드의 격자 · 접힌 보관 칸 · 고르기와 삭제 확인 창. 고른 것의 판 · 근거는 오른쪽 정보 칸(OutputInfo.tsx)
 import { useEffect, useMemo, useState } from 'react'
 import { Card, CardActions, CardTurn } from './parts/Card'
+import { CardGrid } from './parts/CardGrid'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { Icon } from './icons'
 import { plural, t } from './i18n'
@@ -114,10 +115,10 @@ export function OutputsPage({ rid }: { rid: string }) {
         <p>{t('아직 작업물이 없습니다.', 'No outputs yet.')}</p>
         <p className="muted">{t('대화가 계산 결과 · 데이터 · 그림 · 보고서 같은 파일을 만들면 여기로 건넵니다(add_output). 노트와 원고는 작업물이 아닙니다.', 'When a conversation makes a file such as a computed result, data, a figure or a report, it hands it over here (add_output). Notes and manuscripts are not outputs.')}</p>
       </EmptyBox> : <>
-        {live.length > 0 ? <div className="outputs-grid">{live.map(card)}</div> : <p className="muted outputs-none">{filtered ? t('필터에 맞는 작업물이 없습니다.', 'No outputs match the filter.') : t('보관하지 않은 작업물이 없습니다.', 'Every output is archived.')}</p>}
+        {live.length > 0 ? <CardGrid min="150px" className="outputs-grid">{live.map(card)}</CardGrid> : <p className="muted outputs-none">{filtered ? t('필터에 맞는 작업물이 없습니다.', 'No outputs match the filter.') : t('보관하지 않은 작업물이 없습니다.', 'Every output is archived.')}</p>}
         {archived.length > 0 && <div className="outputs-fold" data-ui="작업물 보관 칸">
           <button className="outputs-fold-head" aria-expanded={archiveOpen} onClick={() => setArchiveOpen((v) => !v)}><span className="tree-chev" aria-hidden><span>›</span></span>{t('보관', 'Archived')}<span className="c">{archived.length} · {bytes(archived.reduce((s, o) => s + o.total, 0))}</span></button>
-          {archiveOpen && <div className="outputs-grid">{archived.map(card)}</div>}
+          {archiveOpen && <CardGrid min="150px" className="outputs-grid">{archived.map(card)}</CardGrid>}
         </div>}
         {tidy && tidy.ids.length > 0 && <div className="outputs-tidy" data-ui="정리해도 될 것">
           {t(`정리해도 될 것 ${tidy.ids.length}개 — 보관한 지 ${tidy.days}일이 넘고 근거로 쓰이지 않음 (${bytes(tidy.size)})`, `${tidy.ids.length} could be cleaned up: archived over ${tidy.days} days ago and not used as evidence (${bytes(tidy.size)})`)}

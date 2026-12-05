@@ -119,6 +119,8 @@
   --pl-col-pdf: 80px; --pl-col-comments: 100px; --pl-col-opened: 100px;
   --pl-col-kind: 64px; --pl-col-key: 150px;
   --pl-card-width: 184px;
+  /* 그림 목록 표의 기본 열 폭 (이름은 남는 폭을 채운다) */
+  --fg-col-name: 200px; --fg-col-kind: 70px; --fg-col-where: 140px; --fg-col-uses: 80px; --fg-col-file: 220px;
   /* 라이브러리 첫 화면: 본문 폭과 작은 카드 (라이트·다크 공용) */
   --lib-page-width: 1280px;
   --lib-card-min: 180px;

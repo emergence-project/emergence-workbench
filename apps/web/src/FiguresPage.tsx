@@ -1,9 +1,14 @@
 import { SubjectNames, SubjectPicker, useSubjects, LibrarySubjectSide } from './SubjectPicker'
 import { subjectsApi, matchesSubject } from './api/subjects'
-import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { figuresApi, LIBRARY_SCOPE, type FigureList, type FigureRow } from './api'
 import { FIGURES_CHANGED, forgetFigures, useFigureList, useFigureListState } from './figureEmbed'
-import { cardClass } from './parts/Card'
+import { Card } from './parts/Card'
+import { CardGrid } from './parts/CardGrid'
+import { AddRow } from './parts/AddRow'
+import { FindBox } from './parts/FindBox'
+import { ListTable, type ColumnWidths, type ListColumn } from './parts/ListTable'
+import { HeadPick, PageHead, type ListView } from './parts/PageHead'
 import { FigurePreview } from './FigurePreview'
 import { Icon } from './icons'
 import { InfoSection, routeOfNote } from './RightSidebar'
@@ -18,14 +23,14 @@ import { draftMap, markTyped } from './unsent'
 import { InfoOrAgent } from './AgentSide'
 import { openRight } from './noteScreen'
 import { Empty } from './parts/Empty'
-import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 그림 라이브러리 (10/4 19:10 피드백 "반복해서 쓰는 그림을 공용 자산으로").
  * - 공용 shared-library/figures/, 프로젝트 전용 workbench/figures/. 이름과 설명은 그 폴더의 figures.yaml.
- * - 10/6 L2: 첫 화면은 LibraryHome.tsx, 이 파일은 "목록". 표 | 카드(기본), 보기 단추는 머리줄 가운데, 정렬(이름 · 최근 더한 순)은 오른쪽.
+ * - 10/6 L2: 첫 화면은 LibraryHome.tsx, 이 파일은 "목록". 표 | 카드(기본), 보기 단추는 머리줄 가운데. 정렬은 표는 머리를 누르고(경계를 끌면 폭),
+ *   카드는 오른쪽 「정렬」 상자(이름 · 최근 더한 순). 머리줄 · 찾기 칸 · 표 · 더하기 · 카드 격자는 목록 페이지 부품(parts/, 12/5).
  * - 찾기는 본문 맨 위 가운데(첫 화면 · 목록, 11/29 결정: 사이드바의 늘 열린 찾기 입력란을 옮김, 지식 · 논문과 같은 .pf-box). 첫 화면에서 적으면 목록으로 가서 거른다.
  * - 왼쪽 사이드바: 맨 위 "그림 라이브러리"(첫 화면) · "목록 n", 공용 · 쓰는 노트 없음, 분류, 프로젝트별.
  *   첫 화면 점검 · 통계에서 오는 거르기(원본 종류 · 그림으로 못 바꾼 tikz)는 사이드바에 줄을 두지 않고 머리줄에 이름을 보인다.
@@ -111,7 +116,7 @@ const LIST_HASH = '#/figures/list'
 const MOVE_AFTER = 80
 
 /**
- * 그림 찾기 칸 (11/29 결정 「세 라이브러리 사이드바를 같은 차례로」): 첫 화면 · 목록 맨 위 가운데, 지식 · 논문 찾기 칸과 같은 모양(.pf-box · 돋보기 · 「/」).
+ * 그림 찾기 칸 (11/29 결정 「세 라이브러리 사이드바를 같은 차례로」): 첫 화면 · 목록 맨 위 가운데, 지식 · 논문 찾기 칸과 같은 찾기 칸 부품(FindBox: 돋보기 · 「/」).
  * 찾는 것(matchFigure: 이름 · 설명 · 파일 이름)과 기억하는 글(query, 목록을 다시 열어도 남음)은 사이드바에 있을 때와 같다.
  * 첫 화면에서 글을 적으면 목록으로 가서 거른다(지식 · 논문 첫 화면은 칸 아래에 결과를 띄우고 옮기지 않아, 같은 방식이 없다).
  *  - 한글을 조합하는 중에는 옮기지 않는다. 조합이 끝나면 한 박자 뒤에, 그사이 다음 글자 조합이 시작되지 않았을 때만 옮긴다(「고린」처럼 한 키에 앞 글자가 끝나고 뒤 글자가 시작될 때 칸이 바뀌며 글자가 갈라지지 않게). 마지막 글자가 조합 중이면 Enter로 옮긴다.
@@ -130,19 +135,6 @@ export function FigureFind({ list }: { list: boolean }) {
     el.setSelectionRange(el.value.length, el.value.length)
     markTyped(el) // 첫 화면에서 적어 온 글도 보내지 않은 글로 센다 (unsent.ts)
   }, [list])
-  // 바로 가는 키 「/」: 지식 · 논문 찾기 칸과 같게, 이 칸이 보이는 동안 앱 전체 검색 대신 이 칸으로
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
-      const el = document.activeElement
-      if (el instanceof HTMLElement && (/^(TEXTAREA|INPUT|SELECT)$/.test(el.tagName) || el.isContentEditable)) return
-      if (document.querySelector('[role="dialog"]') || !input.current?.offsetParent) return
-      e.preventDefault(); e.stopPropagation()
-      input.current.focus()
-    }
-    window.addEventListener('keydown', on, true)
-    return () => window.removeEventListener('keydown', on, true)
-  }, [])
   // 옮기기는 잠깐(MOVE_AFTER) 뒤에: 조합이 끝나는 차례가 브라우저마다 달라(Safari는 끝난 뒤 input이 온다) 앞 글자 확정과 다음 글자 조합 시작이 따로 올 수 있어,
   // 그사이 다음 글자 조합이 시작됐는지 본 뒤에 옮긴다. 칸에서 나갔거나(카드 · 레일을 눌러 조합이 확정됨) 칸이 내려갔으면 옮기지 않는다
   const toList = () => setTimeout(() => {
@@ -154,30 +146,61 @@ export function FigureFind({ list }: { list: boolean }) {
   }, MOVE_AFTER)
   return (
     <div className="pf" data-ui="그림 찾기">
-      <label className="pf-box">
-        <span className="pf-icon" aria-hidden>{Icon.search}</span>
-        <input ref={input} type="search" value={q} placeholder={t('그림 이름 · 설명', 'Figure name · description')} aria-label={t('그림 찾기', 'Search figures')}
-          onChange={(e) => { setQuery(e.target.value); if (!(e.nativeEvent instanceof InputEvent && e.nativeEvent.isComposing)) toList() }}
-          onCompositionStart={() => { composing.current = true }}
-          onCompositionEnd={() => { composing.current = false; toList() }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') { e.preventDefault(); input.current?.blur() }
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) toList()
-          }} />
-        {!q && <kbd className="kbd pf-kbd" title={t('「/」를 누르면 이 칸으로 옵니다', 'Press / to jump here')}>/</kbd>}
-      </label>
+      <FindBox ref={input} value={q} placeholder={t('그림 이름 · 설명', 'Figure name · description')} aria-label={t('그림 찾기', 'Search figures')}
+        onChange={(e) => { setQuery(e.target.value); if (!(e.nativeEvent instanceof InputEvent && e.nativeEvent.isComposing)) toList() }}
+        onCompositionStart={() => { composing.current = true }}
+        onCompositionEnd={() => { composing.current = false; toList() }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') { e.preventDefault(); input.current?.blur() }
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) toList()
+        }} />
     </div>
   )
 }
 
-type View = 'cards' | 'list'
+type View = ListView
 const VIEW_KEY = 'rw-figures-view'
-type Order = 'name' | 'recent'
+/** 정렬 (표는 머리, 카드는 「정렬」 상자): 이름 · 원본 · 어디 · 쓰는 노트 · 파일 · 최근 더한 순(added). 예전 값 'name' · 'recent'도 읽는다 */
+type FigCol = 'name' | 'kind' | 'where' | 'uses' | 'file' | 'added'
+type FigSort = { col: FigCol; dir: 1 | -1 }
 const ORDER_KEY = 'rw-figures-order'
+const FIG_COLS: FigCol[] = ['name', 'kind', 'where', 'uses', 'file', 'added']
+const NAME_SORT: FigSort = { col: 'name', dir: 1 }
+const RECENT_SORT: FigSort = { col: 'added', dir: -1 }
+const isFigCol = (c: unknown): c is FigCol => FIG_COLS.some((x) => x === c)
+function readFigSort(): FigSort {
+  const v = store.get<unknown>(ORDER_KEY, null)
+  if (v === 'recent') return RECENT_SORT
+  if (v && typeof v === 'object' && 'col' in v && 'dir' in v && isFigCol(v.col) && (v.dir === 1 || v.dir === -1)) return { col: v.col, dir: v.dir }
+  return NAME_SORT
+}
+/** 카드 정렬 상자의 값 */
+const CARD_SORTS: [FigCol, string, 1 | -1][] = [['name', t('이름', 'Name'), 1], ['added', t('최근 더한 순', 'Recently added'), -1]]
+/** 사용자가 끌어 정한 열 폭 */
+const WIDTHS_KEY = 'rw-figures-columns'
 
 export { figureListFilter, showFigure }
 /** 첫 화면 "최근 더한 그림" 제목: 목록을 최근 더한 순으로 */
-export function showRecentFigures() { store.set(ORDER_KEY, 'recent'); go({ page: 'figures', list: true }) }
+export function showRecentFigures() { store.set(ORDER_KEY, RECENT_SORT); go({ page: 'figures', list: true }) }
+
+/** 정렬: 이름 오름은 서버 순서 그대로 (공용 먼저, 그다음 프로젝트마다 이름 순), 내림은 그 거꾸로 */
+function sortFigures(rows: FigureRow[], sort: FigSort, where: (f: FigureRow) => string): FigureRow[] {
+  if (sort.col === 'name') return sort.dir === 1 ? rows : [...rows].reverse()
+  const key = (f: FigureRow): string | number => {
+    switch (sort.col) {
+      case 'added': return f.mtime
+      case 'uses': return f.uses.length
+      case 'kind': return f.kind
+      case 'where': return where(f).toLowerCase()
+      default: return f.file.toLowerCase()
+    }
+  }
+  return [...rows].sort((a, b) => {
+    const x = key(a), y = key(b)
+    const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))
+    return c * sort.dir || a.name.localeCompare(b.name)
+  })
+}
 
 export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSaved }: { filter?: string; open?: string; rightOpen?: boolean; onSaved(m: string): void }) {
   const { tree } = useSubjects()
@@ -186,15 +209,13 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
   const q = useQuery()
   const [view, setViewState] = useState<View>(() => (store.get<string>(VIEW_KEY, 'cards') === 'list' ? 'list' : 'cards'))
   const setView = (v: View) => { setViewState(v); store.set(VIEW_KEY, v) }
-  const [order, setOrderState] = useState<Order>(() => (store.get<string>(ORDER_KEY, 'name') === 'recent' ? 'recent' : 'name'))
-  const setOrder = (o: Order) => { setOrderState(o); store.set(ORDER_KEY, o) }
+  const [sort, setSortState] = useState<FigSort>(readFigSort)
+  const setSort = (o: FigSort) => { setSortState(o); store.set(ORDER_KEY, o) }
+  const [widths, setWidthsState] = useState<ColumnWidths>(() => store.get<ColumnWidths>(WIDTHS_KEY, {}) ?? {})
+  const setWidths = (w: ColumnWidths) => { setWidthsState(w); store.set(WIDTHS_KEY, w) }
   if (!open) rememberFigureList(routeFilter)
   const filter = open ? figureListFilter() : routeFilter
-  const rows = useMemo(() => {
-    const r = (data?.figures ?? []).filter(filterTest(filter)).filter((f) => matchFigure(f, q))
-    // 이름 순은 서버 순서 그대로 (공용 먼저, 그다음 프로젝트마다 이름 순)
-    return order === 'recent' ? [...r].sort((a, b) => b.mtime - a.mtime || a.name.localeCompare(b.name)) : r
-  }, [data, filter, q, order])
+  const rows = useMemo(() => sortFigures((data?.figures ?? []).filter(filterTest(filter)).filter((f) => matchFigure(f, q)), sort, (f) => scopeTitle(data, f.scope)), [data, filter, q, sort])
   const filterLabel = filter?.startsWith('subject:') ? (tree?.items.find((s) => s.id === filter.slice(8))?.name ?? t('분류 없음', 'No subject')) : filter?.startsWith('project:') ? scopeTitle(data, filter.slice(8)) : FILTERS.find((f) => f.id === filter)?.label
   // 더할 곳: 프로젝트를 거르고 있으면 그 프로젝트, 아니면 공용
   const addScope = filter?.startsWith('project:') ? filter.slice(8) : LIBRARY_SCOPE
@@ -206,25 +227,30 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
     return <FigureView open={open} data={data} error={error} strip={strip} listLabel={filterLabel ?? t('모든 그림', 'All figures')} rightOpen={rightOpen} onSaved={onSaved} />
   }
 
+  const where = (f: FigureRow) => scopeTitle(data, f.scope)
+  const columns: ListColumn<FigureRow>[] = [
+    { id: 'name', label: t('이름', 'Name'), width: 'var(--fg-col-name)', grow: true, value: (f) => f.name },
+    { id: 'kind', label: t('원본', 'Source'), width: 'var(--fg-col-kind)', value: (f) => f.kind },
+    { id: 'where', label: t('어디', 'Where'), width: 'var(--fg-col-where)', value: where },
+    { id: 'uses', label: t('쓰는 노트', 'Used in'), width: 'var(--fg-col-uses)', num: true, value: (f) => (f.uses.length ? String(f.uses.length) : '') },
+    { id: 'file', label: t('파일', 'File'), width: 'var(--fg-col-file)', value: (f) => f.file, tip: (f) => f.path, cellClass: () => 'mono fg-file' },
+  ]
+  // 머리 누르기: 같은 열이면 거꾸로, 다른 열이면 글은 오름 · 수는 내림부터
+  const sortBy = (c: string) => { if (isFigCol(c)) setSort(sort.col === c ? { col: c, dir: sort.dir === 1 ? -1 : 1 } : { col: c, dir: c === 'uses' ? -1 : 1 }) }
+
   return (
     <main className="stage full fg" data-ui="그림">
       <section className="pane">
-        {/* 찾기는 본문 맨 위 가운데 (논문 목록과 같게, 11/29 사이드바의 찾기를 옮김) */}
-        <div className="fg-find"><FigureFind list /></div>
-        {/* 세 구역: 왼쪽 무엇(거르기 · 수) · 가운데 보기 · 오른쪽 정렬 (디자인 시스템 6절) */}
-        <div className="pane-head bar3 lib-head" data-ui="머리줄">
-          <span className="crumb lib-head-left">{filterLabel ?? t('모든 그림', 'All figures')} · {t(`${rows.length}개`, String(rows.length))}{q ? t(` (찾기 "${q}")`, ` (search "${q}")`) : ''}</span>
-          <Segmented small className="lib-head-mid" role="radiogroup" aria-label={t('보기', 'View')} data-ui="보기 전환">
-            <button className={view === 'list' ? 'on' : ''} role="radio" aria-checked={view === 'list'} onClick={() => setView('list')}>{t('표', 'Table')}</button>
-            <button className={view === 'cards' ? 'on' : ''} role="radio" aria-checked={view === 'cards'} onClick={() => setView('cards')}>{t('카드', 'Cards')}</button>
-          </Segmented>
-          <div className="lib-head-right">
-            <Segmented small role="radiogroup" aria-label={t('정렬', 'Sort')} data-ui="그림 정렬">
-              <button className={order === 'name' ? 'on' : ''} role="radio" aria-checked={order === 'name'} onClick={() => setOrder('name')}>{t('이름', 'Name')}</button>
-              <button className={order === 'recent' ? 'on' : ''} role="radio" aria-checked={order === 'recent'} onClick={() => setOrder('recent')}>{t('최근 더한 순', 'Recently added')}</button>
-            </Segmented>
-          </div>
-        </div>
+        {/* 찾기는 본문 맨 위 가운데 (논문 목록과 같게, 11/29 사이드바의 찾기를 옮김). 세 구역: 왼쪽 무엇(거르기 · 수) · 가운데 보기 · 오른쪽 카드 정렬 (디자인 시스템 6절) */}
+        <PageHead find={<FigureFind list />} titleClass="crumb" view={view} onView={setView}
+          title={<>{filterLabel ?? t('모든 그림', 'All figures')} · {t(`${rows.length}개`, String(rows.length))}{q ? t(` (찾기 "${q}")`, ` (search "${q}")`) : ''}</>}>
+          {view === 'cards' && (
+            <HeadPick label={t('정렬', 'Sort')} ui="카드 정렬" value={sort.col} onChange={(e) => { const s = CARD_SORTS.find(([col]) => col === e.target.value); if (s) setSort({ col: s[0], dir: s[2] }) }}>
+              {CARD_SORTS.some(([col]) => col === sort.col) ? null : <option value={sort.col}>{columns.find((c) => c.id === sort.col)?.label}</option>}
+              {CARD_SORTS.map(([col, label]) => <option key={col} value={col}>{label}</option>)}
+            </HeadPick>
+          )}
+        </PageHead>
         <div className="scroll fg-scroll">
           {!data && (error
             ? <Empty className="fg-empty">{t('그림 목록을 읽지 못했습니다', 'Could not read the figure list')}: {error} <Button sm onClick={forgetFigures}>{t('다시 읽기', 'Reload')}</Button></Empty>
@@ -232,23 +258,15 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
           {data && !data.library && <div className="banner">{t('공용 라이브러리 폴더가 아직 없어 프로젝트 전용 그림만 보입니다. ', 'No shared library folder yet, so only project figures show. ')}<LibraryLink />{t('에서 폴더를 정해 주세요.', ' is where you set it.')}</div>}
           {data && (view === 'cards'
             ? (
-              <div className="fg-cards">
+              <CardGrid min="190px" className="fg-cards">
                 <AddFigure look="card" scope={addScope} scopeLabel={scopeTitle(data, addScope)} onSaved={onSaved} onAdded={pick} />
                 {rows.map((f) => <FigureCard key={f.id} fig={f} scope={scopeTitle(data, f.scope)} onClick={() => pick(f.id)} />)}
-              </div>
+              </CardGrid>
             )
-            : (
-              <div className="fg-table" role="table" aria-label={t('그림 목록', 'Figure list')}>
-                <div className="fg-tr fg-th" role="row"><span>{t('이름', 'Name')}</span><span>{t('원본', 'Source')}</span><span>{t('어디', 'Where')}</span><span className="num">{t('쓰는 노트', 'Used in')}</span><span>{t('파일', 'File')}</span></div>
-                <AddFigure look="row" scope={addScope} scopeLabel={scopeTitle(data, addScope)} onSaved={onSaved} onAdded={pick} />
-                {rows.map((f) => (
-                  <div key={f.id} role="row" tabIndex={0} className="fg-tr" data-ui="그림 줄" data-ui-item={f.name}
-                    onClick={() => pick(f.id)} onKeyDown={(e) => { if (e.key === 'Enter') pick(f.id) }}>
-                    <span title={f.name}>{f.name}</span><span>{f.kind}</span><span>{scopeTitle(data, f.scope)}</span><span className="num">{f.uses.length || ''}</span><span className="mono" title={f.path}>{f.file}</span>
-                  </div>
-                ))}
-              </div>
-            ))}
+            : <ListTable rows={rows} cols={columns} rowKey={(f) => f.id} label={t('그림 목록', 'Figure list')} className="fg-table"
+              sort={sort.col === 'added' ? undefined : sort} onSort={sortBy} widths={widths} onWidths={setWidths}
+              onRow={(f) => pick(f.id)} rowUi="그림 줄" rowItem={(f) => f.name}
+              add={<AddFigure look="row" scope={addScope} scopeLabel={scopeTitle(data, addScope)} onSaved={onSaved} onAdded={pick} />} />)}
         </div>
       </section>
     </main>
@@ -323,17 +341,17 @@ function FigureView({ open, data, error, strip, listLabel, rightOpen, onSaved }:
  */
 export function FigureCard({ fig: f, scope, on, onClick, compact = false }: { fig: FigureRow; scope: string; on?: boolean; onClick(): void; compact?: boolean }) {
   return (
-    <button className={cardClass({ link: true, on, className: `fg-card${compact ? ' lh-card' : ''}` })} data-ui="그림 카드" data-ui-item={f.name} onClick={onClick}>
-      <span className="kcard-pv"><FigurePreview fig={f} /></span>
-      <span className="kcard-top"><span className="kcard-title" title={f.name}>{f.name}</span></span>
-      <span className="kcard-bot" title={`${f.kind} · ${scope} · ${usesLabel(f.uses.length)}`}><span className="mono">{f.kind}</span><span className="kcard-fill">{scope}</span><span>{usesLabel(f.uses.length)}</span></span>
-    </button>
+    <Card link on={on} className={`fg-card${compact ? ' lh-card' : ''}`} role="button" tabIndex={0} data-ui="그림 카드" data-ui-item={f.name}
+      onClick={onClick} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick() } }}
+      preview={<FigurePreview fig={f} />}
+      top={<span className="kcard-title" title={f.name}>{f.name}</span>}
+      bottomTip={`${f.kind} · ${scope} · ${usesLabel(f.uses.length)}`}
+      bottom={<><span className="mono">{f.kind}</span><span className="kcard-fill">{scope}</span><span>{usesLabel(f.uses.length)}</span></>} />
   )
 }
 
 /** 더하기: 파일을 끌어다 놓거나 골라서 */
 export function AddFigure({ look, scope, scopeLabel, onSaved, onAdded, compact = false }: { look: 'card' | 'row'; scope: string; scopeLabel: string; onSaved(m: string): void; onAdded(id: string): void; compact?: boolean }) {
-  const [hover, setHover] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const input = useRef<HTMLInputElement>(null)
@@ -347,21 +365,11 @@ export function AddFigure({ look, scope, scopeLabel, onSaved, onAdded, compact =
     setBusy(false)
     if (added.length) { forgetFigures(); onAdded(added[added.length - 1]!); onSaved(t(`그림 ${added.length}개를 더했습니다 (${scopeLabel})`, `Added ${plural(added.length, 'figure')} (${scopeLabel})`)) }
   }
-  const drop = {
-    onDragOver: (e: ReactDragEvent) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); setHover(true) } },
-    onDragLeave: () => setHover(false),
-    onDrop: (e: ReactDragEvent) => { e.preventDefault(); setHover(false); void add([...e.dataTransfer.files]) },
-  }
-  return (
-    <div className={`fg-add add-card ${look}${compact && look === 'card' ? ' lh-add' : ''}${hover ? ' hover' : ''}`} data-ui="그림 더하기" {...drop}>
-      <button className="fg-add-btn" disabled={busy} onClick={() => input.current?.click()}>
-        <span>＋ {t('그림 추가', 'Add figure')}</span>
-        <span className="muted">{busy ? t('올리는 중…', 'Uploading…') : t(`tikz · svg · png · pdf 끌어다 놓기 · ${scopeLabel}에 둠`, `Drop tikz · svg · png · pdf · goes to ${scopeLabel}`)}</span>
-      </button>
-      <input ref={input} type="file" hidden multiple accept=".tikz,.tex,.svg,.png,.jpg,.jpeg,.pdf" onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = '' }} />
-      {err && <span className="fg-add-err">{err}</span>}
-    </div>
-  )
+  return <>
+    <AddRow card={look === 'card'} className={`fg-add${compact && look === 'card' ? ' lh-add' : ''}`} ui="그림 더하기" onFiles={(files) => void add(files)} disabled={busy} onClick={() => input.current?.click()} error={err}
+      label={t('그림 추가', 'Add figure')} hint={busy ? t('올리는 중…', 'Uploading…') : t(`tikz · svg · png · pdf 끌어다 놓기 · ${scopeLabel}에 둠`, `Drop tikz · svg · png · pdf · goes to ${scopeLabel}`)} />
+    <input ref={input} type="file" hidden multiple accept=".tikz,.tex,.svg,.png,.jpg,.jpeg,.pdf" onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = '' }} />
+  </>
 }
 
 /** 그림 보기의 오른쪽 사이드바 정보 칸: 고른 그림의 정보 (그림은 본문에 크게 있으니 여기서는 뺀다).

@@ -13,6 +13,19 @@ import { Tag, TagButton } from './parts/Tag'
 import { Switch } from './parts/SetRow'
 import { StatusDot } from './parts/StatusDot'
 import { PartsStates } from './partsStates'
+import { AddRow } from './parts/AddRow'
+import { CardGrid } from './parts/CardGrid'
+import { FindBox } from './parts/FindBox'
+import { ListTable, type ColumnWidths, type ListColumn, type TableSort } from './parts/ListTable'
+import { HeadPick, PageHead, type ListView } from './parts/PageHead'
+
+/** 목록 표 견본의 줄 */
+type SampleRow = { id: string; name: string; year: number }
+const SAMPLE_ROWS: SampleRow[] = [{ id: 'a', name: t('평면 그래프', 'Planar graph'), year: 2024 }, { id: 'b', name: t('색칠 수', 'Chromatic number'), year: 2025 }, { id: 'c', name: t('켐페 사슬', 'Kempe chain'), year: 2023 }]
+const SAMPLE_COLS: ListColumn<SampleRow>[] = [
+  { id: 'name', label: t('이름', 'Name'), width: '160px', grow: true, value: (r) => r.name },
+  { id: 'year', label: t('연도', 'Year'), width: '72px', num: true, value: (r) => String(r.year) },
+]
 
 /**
  * 부품 견본 (소개 › 화면 기준, 12/5 사용자 요청 「앱의 디자인을 컴포넌트로 정리」).
@@ -22,6 +35,12 @@ export function PartsFigure() {
   const [on, setOn] = useState(true)
   const [view, setView] = useState(0)
   const [open, setOpen] = useState(false)
+  const [listView, setListView] = useState<ListView>('list')
+  const [find, setFind] = useState('')
+  const [sort, setSort] = useState<TableSort>({ col: 'name', dir: 1 })
+  const [widths, setWidths] = useState<ColumnWidths>({})
+  const [picked, setPicked] = useState<string | null>(null)
+  const sortedRows = [...SAMPLE_ROWS].sort((a, b) => (sort.col === 'year' ? a.year - b.year : a.name.localeCompare(b.name)) * sort.dir)
   const row = (name: string, code: string, look: ReactNode, when: string) => (
     <tr key={code}>
       <td><b>{name}</b><br /><code>{code}</code></td>
@@ -59,6 +78,26 @@ export function PartsFigure() {
           {row(t('카드', 'Card'), 'Card', (
             <Card kind="memo" top={<><CardTurn /><CardLabel icon={Icon.memo}>{t('메모', 'Memo')}</CardLabel><CardActions><CardAct icon={Icon.check} label={t('승인', 'Approve')} /></CardActions></>} bottom={t('오늘', 'Today')}>{t('카드의 본문', 'Card body')}</Card>
           ), t('기록 · 지시 · 여는 것. 자리는 상단줄 · 본문줄 · 하단줄', 'Records, instructions and things that open. Top row, body, bottom row'))}
+          {row(t('목록 머리', 'List page head'), 'PageHead · HeadPick', <div className="parts-wide">
+            <PageHead title={t('개념노트 12', 'Concept notes 12')} view={listView} onView={setListView}>
+              {listView === 'list' ? <Button sm>{t('열 고르기', 'Columns')}</Button> : <HeadPick label={t('정렬', 'Sort')} ui="카드 정렬" aria-label={t('정렬', 'Sort')}><option>{t('제목', 'Title')}</option></HeadPick>}
+            </PageHead>
+          </div>, t('목록 화면 맨 위: 찾기 칸 · 무엇과 수 · 표와 카드 · 정렬. 표는 머리를 누르고, 카드는 「정렬」 상자 하나', 'Top of a list screen: search, what and how many, table or cards, sort. Tables sort by header click, cards by one Sort box'))}
+          {row(t('찾기 칸', 'Search box'), 'FindBox', <div className="parts-wide"><FindBox slash={false} value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('이름 · 다른 이름', 'Name · alias')} aria-label={t('찾기', 'Search')} /></div>,
+            t('목록 · 첫 화면 맨 위 가운데. 결과는 쓰는 화면이 정한다', 'Top center of lists and home pages. The screen decides what the results are'))}
+          {row(t('목록 표', 'List table'), 'ListTable', <div className="parts-wide">
+            <ListTable rows={sortedRows} cols={SAMPLE_COLS} rowKey={(r) => r.id} label={t('견본 표', 'Sample table')} sort={sort}
+              onSort={(col) => setSort((s) => (s.col === col ? { col, dir: s.dir === 1 ? -1 : 1 } : { col, dir: 1 }))} widths={widths} onWidths={setWidths}
+              picked={picked} onRow={(r) => setPicked((p) => (p === r.id ? null : r.id))} rowUi="견본 줄" rowItem={(r) => r.id}
+              add={<AddRow ui="견본 더하기" label={t('더하기', 'Add')} hint={t('이름을 적거나 파일을 놓기', 'Type a name or drop a file')} />} />
+          </div>, t('목록 화면의 표. 머리를 누르면 정렬, 경계를 끌면 폭, 맨 위 점선 줄이 더하기', 'The table of a list screen. Click a header to sort, drag its edge to resize; the dashed row on top adds'))}
+          {row(t('더하기 줄', 'Add row'), 'AddRow', <>
+            <AddRow ui="견본 더하기" label={t('더하기', 'Add')} hint={t('파일을 놓아도 됩니다', 'Or drop a file')} />
+            <AddRow card ui="견본 더하기" label={t('더하기', 'Add')} hint={t('카드 격자 맨 앞', 'First in a card grid')} />
+          </>, t('표 맨 위 점선 줄 · 카드 격자 맨 앞 점선 카드. 같은 모양', 'Dashed row on top of a table, dashed card first in a grid. Same look'))}
+          {row(t('카드 격자', 'Card grid'), 'CardGrid', <CardGrid min="120px" className="parts-wide">
+            {[t('첫째', 'First'), t('둘째', 'Second'), t('셋째', 'Third')].map((name) => <Card key={name} link top={<span className="kcard-title">{name}</span>} bottom={t('오늘', 'Today')} />)}
+          </CardGrid>, t('카드를 놓는 격자. 카드 폭은 격자의 값 하나', 'A grid of cards. The card width is one value of the grid'))}
           {row(t('메뉴', 'Menu'), 'MoreMenu', <MoreMenu ui="더 보기 메뉴" items={[{ label: t('이름 바꾸기', 'Rename'), onClick() {} }, { label: t('삭제', 'Delete'), danger: true, divider: true, onClick() {} }]} />, t('자주 쓰지 않는 행동', 'Actions used less often'))}
           {row(t('창', 'Dialog'), 'Dialog', <Button onClick={() => setOpen(true)}>{t('창 열기', 'Open a dialog')}</Button>, t('여러 값을 한 번에 저장하거나 확인을 받을 때', 'Saving several values at once, or asking to confirm'))}
         </tbody>
