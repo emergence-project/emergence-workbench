@@ -1,4 +1,4 @@
-import { LIBRARY_RID, RESEARCH_TARGET, sameNoteFile, type UiSettings } from '@rw/core'
+import { LIBRARY_RID, RESEARCH_TARGET, sameNoteFile, normalizeLayout, type UiSettings, type WidgetPlace } from '@rw/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, subscribeEvents, type Chat, type RecordFile, type ResearchListItem, type ResearchSummary, type WorkbenchEvent } from './api'
@@ -248,6 +248,12 @@ export function App() {
     setUi((prev) => { const next = { ...prev, ...patch }; applyUi(next); return next })
     api.saveSettings(patch).catch((e: Error) => flash(t(`설정을 저장하지 못했습니다 — ${e.message}`, `Could not save settings: ${e.message}`)))
   }, [flash])
+  // 첫 화면 위젯 배치 (12/5): 화면 종류마다 하나. 배치는 통째로 보낸다(서버가 layouts 전체를 바꾼다), undefined면 그 종류를 기본으로
+  const setProjectLayout = (next: WidgetPlace[] | undefined) => {
+    const { project: _old, ...rest } = ui.layouts ?? {}
+    // 화면의 배치(아무 id)를 이 종류가 아는 위젯만으로 읽어 보낸다
+    changeUi({ layouts: next ? { ...rest, project: normalizeLayout('project', next) } : rest })
+  }
   /** 사이드바를 쓰는 전역 화면 (지식: 개념노트 목록) */
   const globalSide = globalPageOf(route.page)?.side
   const globalRightAble = globalRightHere.current = !!globalPageOf(route.page)?.right?.(route)
@@ -393,7 +399,7 @@ export function App() {
       )
       case 'overview': return (
         <OverviewPage rid={rid} rapi={rapi} summary={summary} notes={notes} project={current?.title ?? summary.research.title} pc={projectColor(rid)} anchor={route.page === 'overview' ? route.anchor : undefined}
-          listed={current} all={researches ?? []} onProfile={setProfile}
+          listed={current} all={researches ?? []} onProfile={setProfile} layout={ui.layouts?.project} onLayout={setProjectLayout}
           onChanged={() => { changed(); notesChanged() }} onSaved={flash} />
       )
     }
