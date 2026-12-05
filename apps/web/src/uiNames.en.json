@@ -1561,5 +1561,8 @@
   "대화 종류마다 받는 것": "What each conversation kind receives",
   "받는 글 전체 보기": "Show full received text",
   "받는 지침 보호 경로": "Protected paths in received guidance",
+  "보호 경로 고치기": "Edit protected paths",
+  "보호 경로 더하기": "Add a protected path",
+  "보호 경로 승인": "Approve protected path change",
   "이 프로젝트의 대화가 받는 지침": "Guidance this project receives"
 }

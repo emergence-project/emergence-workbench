@@ -330,6 +330,7 @@ export const DEFAULT_SCREENS = [
   ['settings-agent-tools', '#/settings/agents/tools', '상태 알리기'],
   // 지침 · 스킬 · 훅 (12/5 할 일 34): 대화 종류 다섯의 표에서 앱 고치기를 펼친 모양. 프로젝트 정보 › 규칙의 접은 줄도
   ['settings-agent-guides', '#/settings/agents/guides', '받는 글 전체 보기', ['[data-ui="받는 지침 app"] button']],
+  ['settings-protected-edit', '#/settings/agents/guides', '보호 경로 더하기', ['[data-ui="보호 경로 고치기"]']],
   ['info-agents-guide', '#/r/sample-research/agents', '받는 지침 글', ['[data-ui="이 프로젝트의 대화가 받는 지침"] > summary']],
   // 대화가 쓰는 도구 (12/2): MCP 서버 표(앱 도구 고정 줄 + 예제 github) · 추가 창
   ['settings-agent-mcp', '#/settings/agents/tools', '대화가 쓰는 도구'],

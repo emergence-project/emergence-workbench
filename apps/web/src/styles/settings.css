@@ -99,7 +99,17 @@
 .guide-group li > span:first-child { flex: 1 1 200px; min-width: 0; }
 .guide-edit { flex: none; width: 150px; color: var(--text-3); }
 .guide-detail > button.a { margin-top: var(--sp-2); }
-.guide-protected { margin: var(--sp-2) 0; padding-left: var(--sp-4); font-size: var(--fs-sm); columns: 2; }
+/* 보호 경로 (12/5 할 일 33): 묶음마다 한 줄, 고칠 때는 경로에 ×와 아래에 추가 줄 */
+.pp-box { border: 1px solid var(--line); border-radius: var(--r-md); font-size: var(--fs-sm); }
+.pp-row { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); padding: var(--sp-2) var(--sp-3); }
+.pp-row + .pp-row { border-top: 1px solid var(--line); }
+.pp-name { flex: 0 0 190px; }
+.pp-paths { flex: 1 1 240px; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
+.pp-paths code { overflow-wrap: anywhere; }
+.pp-path { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.pp-add input { flex: 1 1 200px; min-width: 0; }
+.pp-state { align-items: center; margin-bottom: var(--sp-2); }
+.pp-state > code { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
 .guide-pick { display: block; margin: var(--sp-2) 0; font-size: var(--fs-sm); }
 .guide-text { margin-top: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); max-height: 60vh; overflow-y: auto; font-size: var(--fs-sm); }
 .info-status > .guide-row { margin-top: var(--sp-4); border-top: 1px solid var(--line); }
