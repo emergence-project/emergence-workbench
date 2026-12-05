@@ -103,8 +103,32 @@ export const AgentGuideSkills = z.object({
 export type AgentGuideSkills = z.infer<typeof AgentGuideSkills>
 
 /** GET /api/agent-guide/protected: 보호 경로 목록 (12/4 D3, 소개 › 개발 원칙 「허락 없이 고치지 않는 것」). 읽지 못하면 paths가 null */
-export const ProtectedList = z.object({ paths: z.array(z.string()).nullable() }).strict()
+export const ProtectedList = z.object({
+  paths: z.array(z.string()).nullable(),
+  /** 목록의 줄마다 한 묶음. 줄을 나눠 읽지 못하면 null (그때는 고치지 못한다) */
+  groups: z.array(z.object({ ko: z.string(), en: z.string(), paths: z.array(z.string()) }).strict()).nullable(),
+  /** 이 앱에서 고칠 수 있는가 (앱 저장소에 PR을 여는 앱만) */
+  editable: z.boolean(),
+}).strict()
 export type ProtectedList = z.infer<typeof ProtectedList>
+
+/** PUT /api/agent-guide/protected/edit: 묶음마다의 경로 (화면의 사용자만) */
+export const ProtectedEditBody = z.object({ groups: z.array(z.array(z.string().max(200)).max(50)).max(20) }).strict()
+/** 저장한 목록의 PR 하나 (GET · PUT · DELETE /api/agent-guide/protected/edit). 없으면 edit이 null */
+export const ProtectedEdit = z.object({
+  edit: z.object({
+    state: z.enum(['opening', 'waiting', 'failed']),
+    added: z.array(z.string()),
+    removed: z.array(z.string()),
+    url: z.string().optional(),
+    /** PR 번호 */
+    pr: z.number().optional(),
+    ci: z.enum(['running', 'ok', 'failed']).optional(),
+    error: z.string().optional(),
+  }).strict().nullable(),
+}).strict()
+export type ProtectedEditBody = z.infer<typeof ProtectedEditBody>
+export type ProtectedEdit = z.infer<typeof ProtectedEdit>
 
 export type AgentGuideQuery = z.infer<typeof AgentGuideQuery>
 export type AgentGuide = z.infer<typeof AgentGuide>

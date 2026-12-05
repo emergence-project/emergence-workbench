@@ -1,10 +1,11 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { agentGuide, agentGuideSkills, protectedList, type AgentGuide } from './api/about'
+import { agentGuide, agentGuideSkills, type AgentGuide } from './api/about'
 import { agentMcpApi } from './api'
 import { useProjects } from './AgentChatParts'
 import { t } from './i18n'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
+import { ProtectedPaths } from './ProtectedPaths'
 import { qk } from './queries'
 import { go } from './router'
 import { Select } from './parts/Select'
@@ -144,19 +145,8 @@ export function AgentGuidesPage() {
       </table>
     </div>
     <p className="set-desc">{t('앱 안의 Codex · Gemini 대화는 스킬과 훅을 받지 않습니다.', 'Codex and Gemini conversations in the app do not get skills or hooks.')}</p>
-    <h3 className="set-h3">{t('보호 경로', 'Protected paths')}</h3>
-    <p className="set-desc">{t('앱 고치기 대화는 이 경로를 고치기 전에 나에게 묻습니다.', 'App fixes conversations ask you before changing these paths.')}</p>
-    <div data-ui="받는 지침 보호 경로"><ProtectedPaths /></div>
+    <ProtectedPaths />
   </>)
-}
-
-/** 보호 경로 (12/4 D3): 앱 고치기 대화가 고치기 전에 사용자에게 묻는 경로. 판정과 같은 함수로 읽는다 (서버 protectedList.ts) */
-function ProtectedPaths() {
-  const q = useQuery({ queryKey: ['agent-guide-protected'], queryFn: protectedList })
-  if (q.error) return <p className="error-text">{t(`보호 경로를 읽지 못했습니다: ${q.error.message}`, `Could not read the protected paths: ${q.error.message}`)}</p>
-  if (!q.data) return <p className="muted">{t('읽는 중…', 'Loading…')}</p>
-  if (!q.data.paths) return <p className="error-text">{t('보호 목록을 읽지 못해, 앱 고치기 대화가 모든 파일을 고치기 전에 묻습니다', 'The protected list could not be read, so App fixes conversations ask before changing any file')}</p>
-  return <ul className="guide-protected">{q.data.paths.map((p) => <li key={p}><code>{p}</code></li>)}</ul>
 }
 
 /** 프로젝트 정보 › 규칙의 접은 줄: 이 프로젝트의 대화가 받는 지침 전체 */
