@@ -5,10 +5,10 @@
 .wg-bar { position: absolute; right: 0; bottom: 100%; margin-bottom: var(--sp-1); display: flex; align-items: center; gap: var(--sp-2); z-index: 3; }
 .wg-state { font-size: var(--fs-xs); color: var(--text-3); }
 .wg-grid { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 96px; gap: 16px; } /* 디자인 예외: 격자는 고정 (12/5 결정, @rw/core GRID_GAP_PX와 같아야 끌기 계산이 맞음) */
-.wg-grid[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-/* 폰 폭: 줄 높이를 고정하지 않고 내용 높이, 위젯의 줄 수(--wg-max)까지 (빈 칸이 크게 남지 않게) */
+.wg-grid[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
+/* 접은 화면(2칸 · 폰): 줄 높이를 고정하지 않고 내용 높이, 위젯의 줄 수(--wg-max)까지. 2칸에서 나란한 둘은 키 큰 쪽에 맞춘다 (12/6 결정) */
 .wg-grid[data-cols="1"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; }
-.wg-grid[data-cols="1"] .wg-body { max-height: var(--wg-max); }
+.wg-grid:is([data-cols="1"], [data-cols="2"]) .wg-body { max-height: var(--wg-max); }
 @container (max-width: 719px) { .wg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 479px) { .wg-grid { grid-template-columns: minmax(0, 1fr); } }
 .wg-item { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
