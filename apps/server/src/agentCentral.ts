@@ -33,7 +33,7 @@ import { digestOf, kidSig, oneLine } from './agentCentralDigest.js'
 import { lastCrash } from './agentCrash.js'
 import { moveHeld } from './agentHeld.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
-import { loudWakes, wakeTextOf, type Wake, type WakeState } from './agentCentralWake.js'
+import { keepWakes, loudWakes, restoreWakes, wakeTextOf, wakesOf, type Wake, type WakeState } from './agentCentralWake.js'
 import { compactions, freshDraft } from './centralFresh.js'
 import { helpStatus } from './centralHelp.js'
 import { kidTurnEnded } from './agentKidReport.js' // 차례 끝: 보고가 없으면 깨우기 전에 한 번 다시 부탁 (11/30)
@@ -187,8 +187,7 @@ export class CentralChats extends CentralBaseChats {
     try {
       this.adopt(old, c, moved)
       this.archive(old.id, true)
-      // 남은 깨우기는 새 중앙의 파일로 옮긴다 (12/5)
-      if (old.wakes) { old.wakes = undefined; this.write(old) }
+      if (old.wakes) { old.wakes = undefined; this.write(old) } // 남은 깨우기는 새 중앙의 파일로 (12/5)
       this.saveWakes()
     } catch (e) {
       for (const k of moved) { k.parent = old.id; try { this.write(k); this.deps.notify(rowOf(k)) } catch { /* 다음 저장에서 */ } }
@@ -271,41 +270,14 @@ export class CentralChats extends CentralBaseChats {
     if (!e.quiet) this.wakeLater()
   }
 
-  /** 아직 보내지 않은 깨우기를 중앙 대화 파일에 적는다 (12/5). 중앙이 없으면 중앙을 열 때(openOnHelp) 적는다 */
-  private saveWakes(): void {
-    const c = this.central()
-    if (!c) return
-    const events = this.w().events
-    const next = events.size ? Object.fromEntries([...events].map(([id, evs]) => [id, evs.map((e) => ({ ...e }))])) : undefined
-    if (JSON.stringify(next) === JSON.stringify(c.wakes)) return
-    c.wakes = next
-    this.write(c)
-  }
-
+  /** 아직 보내지 않은 깨우기를 중앙 대화 파일에 적는다 (12/5, agentCentralWake.ts). 중앙이 없으면 중앙을 열 때(openOnHelp) 적는다 */
+  private saveWakes(): void { const c = this.central(), next = c && wakesOf(this.w().events); if (c && JSON.stringify(next) !== JSON.stringify(c.wakes)) { c.wakes = next; this.write(c) } }
   /** 깨우기를 쓴 글을 보내다 실패하면 꺼낸 깨우기를 되돌린다: 다음 깨우기 · 사용자의 말에 다시 실린다 */
-  private sendingWakes<T>(go: () => T): T {
-    const w = this.w(), before = new Map([...w.events].map(([id, evs]) => [id, [...evs]]))
-    try { return go() } catch (e) { w.events = before; throw e } finally { this.saveWakes() }
-  }
-
-  /** 앱이 다시 켜진 뒤: 파일에 남은 깨우기를 되살리고, 혼자 깨울 것이 있으면 중앙을 깨운다 (중앙이 일하는 중이면 그 차례가 끝난 뒤에) */
-  private restoreWakes(): void {
-    const c = this.central()
-    if (!c?.wakes) return
-    const w = this.w()
-    for (const [id, evs] of Object.entries(c.wakes)) {
-      const k = this.chats.get(id)
-      if (!k || k.archived || !Array.isArray(evs)) continue
-      const now = w.events.get(id) ?? []
-      w.events.set(id, [...evs.filter((e) => !now.some((x) => x.kind === e.kind && x.kind !== 'help')), ...now])
-    }
-    this.saveWakes()
-    if (loudWakes(w)) this.wakeLater()
-  }
-
-  /** 앱이 다시 켜질 때 (routes/agentChats.ts): 남은 깨우기를 먼저 되살린다 */
+  private sendingWakes<T>(go: () => T): T { const undo = keepWakes(this.w()); try { return go() } catch (e) { undo(); throw e } finally { this.saveWakes() } }
+  /** 앱이 다시 켜질 때 (routes/agentChats.ts): 파일에 남은 깨우기를 되살리고, 혼자 깨울 것이 있으면 중앙을 깨운다 (일하는 중이면 그 차례가 끝난 뒤에) */
   override resumeRestarted(): number {
-    this.restoreWakes()
+    const c = this.central(), w = this.w()
+    if (c?.wakes) { restoreWakes(w, c.wakes, (id) => { const k = this.chats.get(id); return !!k && !k.archived }); this.saveWakes(); if (loudWakes(w)) this.wakeLater() }
     return super.resumeRestarted()
   }
 
