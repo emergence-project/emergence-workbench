@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { chatExtras, skillsPluginDir, SKILLS_PLUGIN, userConnectors } from './agentExtras.js'
+import { chatExtras, OUTSIDE_MCP_NAME, skillsPluginDir, SKILLS_PLUGIN, userConnectors } from './agentExtras.js'
 import { promptOf } from './agentChats.js'
 
 let home: string
@@ -29,14 +29,20 @@ describe('Claude Code skills and connectors in app chats', () => {
       zotero: { command: 'npx', args: ['zotero-mcp'], env: { KEY: 'secret' } },
       notion: { type: 'http', url: 'https://mcp.example.com', headers: { Authorization: 'Bearer x' } },
       workbench: { type: 'http', url: 'http://127.0.0.1:5174/mcp' },
+      'emergence-workbench': { command: 'node', args: ['mcp.js'] },
       broken: { foo: 1 },
     } }))
     const x = chatExtras('workbench')
     expect(x.skills).toEqual([{ name: 'lean-check', description: 'Check a proof in Lean' }, { name: 'plain', description: '' }])
     expect(x.connectors).toEqual([{ name: 'zotero', type: 'stdio' }, { name: 'notion', type: 'http' }])
     expect(JSON.stringify(x)).not.toContain('secret')
-    // 에이전트에는 설정 그대로 (앱 MCP와 같은 이름은 뺀다)
+    // 에이전트에는 설정 그대로 (앱 MCP와 같은 이름과, 앱 밖용으로 등록한 이 앱의 MCP는 뺀다)
     expect(Object.keys(userConnectors('workbench'))).toEqual(['zotero', 'notion'])
+  })
+
+  it('the outside MCP name matches the one register-agents.sh registers', () => {
+    const sh = fs.readFileSync(path.resolve(__dirname, '../../../scripts/register-agents.sh'), 'utf8')
+    expect(/^NAME="([^"]+)"/m.exec(sh)?.[1]).toBe(OUTSIDE_MCP_NAME)
   })
 
   it('builds one plugin folder per skill list and reuses it', () => {

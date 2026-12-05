@@ -50,6 +50,7 @@ mcp: [rules]
   - 프로젝트: 연구 기록 · 노트 · 흐름 도구를 모두 받고, 노트는 고침 검토를 거쳐 쓴다. 범위 밖과 다른 프로젝트를 고치려 하면 막고 `central_help`(중앙에게 중재 청하기)를 가리킨다. 스킬은 사용자 스킬과 그 저장소의 스킬이다.
   - 토론방: 자리와 검토자는 글로만 답하고, 앱 MCP를 받지 않는다.
   - Codex · Gemini 대화는 앱 MCP만 받고 스킬 · 커넥터를 받지 않는다. 앱 MCP를 부를 때마다 같은 판정을 거친다.
+  - Claude 대화는 이 컴퓨터의 Claude Code 사용자 범위 커넥터를 받는다. 다만 앱 밖 에이전트용으로 등록한 이 앱의 MCP(`emergence-workbench`)는 받지 않는다. 앱 MCP와 같은 서버라, 받으면 종류별 도구 목록을 건너 연구 쓰기 도구가 다시 보인다.
 - **만들 길 (아직 없음).**
   - 사용자가 설정 › 에이전트 › 공통 규칙에서 원칙을 고치면 앱이 사용자 파일을 저절로 다시 씁니다.
   - 시작할 때 받는 상태와 찾을 때 읽는 안내도 에이전트마다 다릅니다. 앱 밖에서 개발하는 에이전트는 `STATUS.md`를, 앱 안에서 개발하는 에이전트는 앱이 맡긴 일 하나만, 앱을 쓰는 에이전트는 그 프로젝트의 상태를 받습니다. 앱을 개발하는 둘은 고치는 파일의 소개 절을, 앱을 쓰는 에이전트는 MCP `about` · `rules`를 찾아 읽습니다.
@@ -127,6 +128,7 @@ mcp: [rules]
   - Project: gets all the research record, note and flow tools, and notes are written through edit review. Changes outside its scope or in another project are blocked, with a pointer to `central_help` (ask central to mediate). Skills are your user skills and that repository's skills.
   - Debate room: seats and reviewers answer in text only and do not get the app MCP.
   - Codex and Gemini conversations get only the app MCP, with no skills or connectors. Every app MCP call goes through the same checks.
+  - Claude conversations get this computer's Claude Code user-scope connectors, except this app's own MCP registered for outside agents (`emergence-workbench`). It is the same server as the app MCP, so getting it would bring back the research-writing tools that the per-kind tool list leaves out.
 - **Paths to build (not there yet).**
   - When you edit your principles in Settings › Agents › Common rules, the app rewrites the user files by itself.
   - The status received at the start and the guides looked up later also differ by agent. The agent developing from outside receives `STATUS.md`, the agent developing inside the app receives only the one job the app gave it, and the agent using the app receives that project's status. The two that develop the app look up the About sections of the files they change; the agent using the app looks things up with the MCP `about` and `rules` tools.
