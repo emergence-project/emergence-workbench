@@ -25,7 +25,7 @@ mcp: [list_outputs, add_output]
 
 - **어디서 보나.** 왼쪽 사이드바 자료 › 참고 자료 아래 **작업물** 줄과 그 화면. 아직 보지 않은 것이 있으면 줄 오른쪽에 주황 수가 붙습니다. 화면 맨 위에는 개수 · 모든 판의 크기 · git 밖에 둔 수, 그 아래 줄에 상태 요약(기다림만 주황)과 필터(종류 · 상태) · 정렬 · 여럿 고르기가 있습니다.
 
-- **카드.** 정사각 여는 카드가 격자로 놓이고 기다림이 먼저, 그다음 최근 판부터입니다. 미리보기 칸에 그림 · 글 · 표 · 웹 쪽을 줄여 보이고, 칸 위에 판 수와 「이 컴퓨터에만」, 왼쪽 아래에 상태 태그(무채색) 하나가 있습니다. 아래 줄은 종류 · 크기 · 건넨 대화(에이전트 이름, 툴팁에 대화 이름) · 시각입니다. 카드를 누르면 오른쪽 정보 칸에 그 작업물이 열립니다.
+- **카드.** 정사각 여는 카드가 격자로 놓이고 기다림이 먼저, 그다음 최근 판부터입니다. 미리보기 칸에 그림 · 글 · 표 · 웹 쪽을 줄여 보이고, 칸 위에 판 수와 「이 컴퓨터에만」, 왼쪽 아래에 상태 태그(무채색) 하나가 있습니다. 아래 줄은 종류 · 크기 · 건넨 대화(에이전트 로고, 툴팁에 대화 이름) · 시각입니다. 카드를 누르면 오른쪽 정보 칸에 그 작업물이 열립니다.
 
 - **상태.** 기다림(건넨 뒤 아직 보지 않음, 내 차례) · 확인함 · 쓰임 · 보관. **쓰임**은 파일에 적지 않고 근거에서 계산합니다: 노트 본문이나 흐름 시도의 근거 파일이 `workbench/outputs/<폴더>/<파일>`을 가리키면 쓰임이고, 근거에서 빼면 바로 돌아갑니다. 흐름의 주장 상태처럼 근거가 정본이라 두 곳이 어긋나지 않게 하려는 것입니다.
 
@@ -46,7 +46,7 @@ mcp: [list_outputs, add_output]
 
 - **Where.** The **Outputs** row under Materials › References in the left sidebar, and its screen. An orange number on the row counts outputs you have not looked at yet. At the top of the screen: the count, the size of all versions and how many are outside git; below it a state summary (only waiting is orange) with filter (kind, state), sort and select several.
 
-- **Cards.** Square opening cards in a grid, waiting first, then the most recent version. The preview shows a picture, text, a table or a web page in small; on it the number of versions and "This computer only", and at the bottom left one state tag (no colour). The bottom row shows kind, size, the conversation that handed it over (agent name, the conversation title in the tooltip) and time. Click a card to open it in the info panel on the right.
+- **Cards.** Square opening cards in a grid, waiting first, then the most recent version. The preview shows a picture, text, a table or a web page in small; on it the number of versions and "This computer only", and at the bottom left one state tag (no colour). The bottom row shows kind, size, the conversation that handed it over (agent logo, the conversation title in the tooltip) and time. Click a card to open it in the info panel on the right.
 
 - **States.** Waiting (handed over, not looked at yet: your turn) · Checked · Used · Archived. **Used** is not written in the file; it is computed from the evidence: when a note body or a flow attempt's files point to `workbench/outputs/<folder>/<file>`. Remove it from the evidence and the state goes back at once. As with the state of a flow's claims, the evidence is the source of truth, so the two can never disagree.
 

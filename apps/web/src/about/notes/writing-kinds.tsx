@@ -14,7 +14,7 @@ export const ko: AboutSection = {
     { text: <>읽기 화면의 그림은 누르면 화면 위에 크게 뜨고, ← →로 그 글의 다른 그림을 넘겨 봅니다. 그림 라이브러리의 그림이면 위에 "그림 화면에서 열기"가 있습니다.</> },
     { text: <>번호와 참조는 LaTeX처럼 씁니다(위 표). 제목 끝·{c('$$')} 안의 식·그림 캡션에 {c('\\label{…}')}을 두고 {c('\\ref{…}')}·{c('\\eqref{…}')}로 부르면 읽기 화면과 PDF에 같은 번호가 붙습니다. PDF에는 노트 폴더의 .bib(없으면 프로젝트 bib)로 참고문헌 목록이 붙습니다.</> },
     { text: <>여러 노트에서 쓰는, 연구와 무관한 정의는 개념노트로 옮기고 노트에서는 링크만 겁니다. PDF는 컴파일·내보내기 때 프로젝트 LaTeX 서식으로 바꿔 만듭니다(노트 파일은 그대로). 예전 LaTeX 노트({c('main.tex')})도 그대로 열립니다.</> },
-    { text: <>원고 카드의 ＋("복사해 노트 만들기")는 원고의 본문과 그것이 부르는 장·그림·bib만 복사합니다. 원고는 그대로입니다. 주제 화면이나 첫 화면 줄 맨 앞의 점선 카드 "＋ 노트 만들기"로 빈 노트를 만듭니다.</> },
+    { text: <>원고 카드 ⋯ 메뉴의 "복사해 노트 만들기"는 원고의 본문과 그것이 부르는 장·그림·bib만 복사합니다. 원고는 그대로입니다. 주제 화면이나 첫 화면 줄 맨 앞의 점선 카드 "＋ 노트 만들기"로 빈 노트를 만듭니다.</> },
     { text: <>LaTeX 노트 파일에는 <b>본문만</b> 둡니다. {c('\\documentclass')}·패키지·제목·저자 같은 머리말은 컴파일·내보내기 때 앱이 프로젝트 서식(설정 › LaTeX 서식)과 네트워킹의 저자 순서로 붙입니다. 프로젝트 전용 기호는 {c('workbench/macros.tex')} 하나에 모읍니다. 이미 머리말이 붙은 노트는 "모두 본문만 남기기"로 뗍니다.</> },
   ],
 }
@@ -29,7 +29,7 @@ export const en: AboutSection = {
     { text: <>Click a figure in the reading view to see it large over the screen; ← → step through the other figures in that text. For a figure from the figure library, "Open in figure screen" is at the top.</> },
     { text: <>Numbering and references are written as in LaTeX (table above). Put {c('\\label{…}')} at the end of a heading, inside a {c('$$')} equation or in a figure caption, and call it with {c('\\ref{…}')} or {c('\\eqref{…}')}; the reading view and the PDF get the same number. The PDF gets a reference list from the note folder's .bib (or the project bib if there is none).</> },
     { text: <>Definitions used across several notes that are not specific to the research move into concept notes, and notes only link to them. The PDF is built at compile or export time using the project's LaTeX template (the note file stays as it is). Old LaTeX notes ({c('main.tex')}) still open.</> },
-    { text: <>The ＋ ("Copy into a note") on a manuscript card copies only the manuscript's body and the chapters, figures and bib it uses. The manuscript stays as it is. The dashed card "＋ New note" at the start of a row on the topic screen or home screen makes an empty note.</> },
+    { text: <>"Copy into a note" in the ⋯ menu of a manuscript card copies only the manuscript's body and the chapters, figures and bib it uses. The manuscript stays as it is. The dashed card "＋ New note" at the start of a row on the topic screen or home screen makes an empty note.</> },
     { text: <>LaTeX note files hold <b>only the body</b>. The preamble ({c('\\documentclass')}, packages, title, authors) is added by the app at compile or export time from the project template (Settings › LaTeX templates) and the author order in Networking. Project-specific symbols go in one file, {c('workbench/macros.tex')}. Notes that already have a preamble can have it stripped with "Keep only the body in all".</> },
   ],
 }

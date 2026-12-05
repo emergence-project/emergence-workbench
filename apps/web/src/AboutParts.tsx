@@ -67,11 +67,11 @@ function ReadersTable() {
   const rows: [string, ReactNode, ReactNode, ReactNode][] = ko ? [
     ['사용자', <>레일 맨 아래 「소개」 화면</>, <>화면 그대로. 오른쪽 레일의 정보 단추가 본문 옆에 정보 칸을 엶: 지금 절의 기본정보(종류 · 상태 · 파일 · 고친 때)와 구현, 칸 머리줄의 시계 · 연필을 켜면 이력 · 수정. 절 제목 옆 <b>확인 전</b>은 아직 ✓하지 않은 업데이트가 있다는 뜻(왼쪽 목록에는 줄 끝 옅은 주황 점과 머리줄의 합), <b>반영 대기</b>는 고쳐 보낸 글이 아직 반영되지 않았다는 뜻</>, <>「이력」에서 바뀐 절을 보고 ✓로 확인. 틀린 곳은 「수정」에서 그 자리(문단 · 표 칸 · 그림 속 상자)를 눌러 고친 글을 보냄</>],
     ['앱 안 에이전트', <>「앱 고치기」 대화: 안내문이 <code>pnpm agent:about &lt;고칠 파일&gt;</code>부터 읽게 함. 프로젝트 대화는 MCP <code>about</code></>, <>파일을 읽거나 고치면 앱이 그 파일을 구현으로 적은 절의 요약 · 지킬 것을 한 번씩 덧붙임</>, <>앱을 고친 PR에서 그 절도 고침</>],
-    ['앱 밖 에이전트', <>터미널의 Claude Code · Codex 등: 앱 MCP의 <code>about</code> 도구, 또는 앱 저장소에서 <code>pnpm agent:about</code>. CLAUDE.md · AGENTS.md 첫 절이 가리킴</>, <>파일 · 도구 · 절 이름으로 찾은 절의 전문(요약 · 지금 동작 · 지킬 것 · 결정 · 구현 파일)</>, <>앱을 고친 PR에서 그 절도 고침</>],
+    ['앱 밖 에이전트', <>터미널의 Claude Code · Codex 등: 앱 MCP의 <code>about</code> 도구, 또는 앱 저장소에서 <code>pnpm agent:about</code>. AGENTS.md의 「개발 원칙」과 「더 읽을 것」이 가리킴</>, <>파일 · 도구 · 절 이름으로 찾은 절의 전문(요약 · 지금 동작 · 지킬 것 · 결정 · 구현 파일)</>, <>앱을 고친 PR에서 그 절도 고침</>],
   ] : [
     ['Users', <>The About screen at the bottom of the rail</>, <>The screen as it is. The Info button on the right rail opens the Info column beside the text: the section's basic info (kind · status · file · last changed) and implementation; turning on the clock or pencil in its header row shows History or Edit. <b>Not reviewed</b> beside a section title means an update you have not marked with ✓ (the list on the left shows a light orange dot at the end of the row and the total in the header row); <b>Waiting to apply</b> means the text you sent has not been applied yet</>, <>In "History", see changed sections and mark them reviewed with ✓. For anything wrong, click that place in "Edit" (a paragraph, a table cell or a box in a figure) and send your edited text</>],
     ['Agents inside the app', <>"Fix the app" conversations: the brief has the agent start with <code>pnpm agent:about &lt;file to change&gt;</code>. Project conversations: the MCP <code>about</code> tool</>, <>When the agent reads or edits a file, the app adds the summary and keep list of the section that lists that file as its implementation, once each</>, <>Change that section in the PR that changes the app</>],
-    ['Agents outside the app', <>Claude Code, Codex and others in a terminal: the app MCP's <code>about</code> tool, or <code>pnpm agent:about</code> in the app repository. The first section of CLAUDE.md and AGENTS.md points here</>, <>The full text of the sections found by file, tool or section name (summary · how it works · keep · decisions · files)</>, <>Change that section in the PR that changes the app</>],
+    ['Agents outside the app', <>Claude Code, Codex and others in a terminal: the app MCP's <code>about</code> tool, or <code>pnpm agent:about</code> in the app repository. "Development principles" and "Read more" in AGENTS.md point here</>, <>The full text of the sections found by file, tool or section name (summary · how it works · keep · decisions · files)</>, <>Change that section in the PR that changes the app</>],
   ]
   return (
     <table className="about-sym-table about-read-table">
@@ -113,23 +113,25 @@ export function SymbolTable({ id }: { id: string }) {
 
 /** 화면으로 가는 아이콘: 레일 · 왼쪽 사이드바 · 상단바 (icons.tsx를 그대로) */
 const screenIcons = () => [
-  { mark: Icon.home, name: t('홈', 'Home'), meaning: t('모든 프로젝트와 한 일 달력', 'All projects and the work calendar'), where: t('레일 맨 위', 'Top of the rail') },
+  { mark: Icon.home, name: t('홈', 'Home'), meaning: t('모든 프로젝트와 한 일 달력', 'All projects and the work calendar'), where: t('상단바 왼쪽 끝', 'Left end of the top bar') },
+  { mark: Icon.sparkList, name: t('에이전트', 'Agents'), meaning: t('모든 에이전트 대화', 'All agent conversations'), where: t('레일 맨 위', 'Top of the rail') },
   { mark: Icon.library, name: t('지식', 'Knowledge'), meaning: t('개념노트 라이브러리', 'Concept note library'), where: t('레일', 'Rail') },
   { mark: Icon.papers, name: t('논문', 'Papers'), meaning: t('논문과 책, PDF', 'Papers, books and PDFs'), where: t('레일', 'Rail') },
   { mark: Icon.figures, name: t('그림', 'Figures'), meaning: t('노트에서 함께 쓰는 그림', 'Figures shared across notes'), where: t('레일', 'Rail') },
   { mark: Icon.network, name: t('네트워킹', 'Networking'), meaning: t('저자와 공동 연구자들', 'Authors and collaborators'), where: t('레일', 'Rail') },
+  { mark: Icon.feedback, name: t('피드백', 'Feedback'), meaning: t('모든 피드백', 'All feedback'), where: t('레일 아래', 'Bottom of the rail') },
   { mark: Icon.info, name: t('소개', 'About'), meaning: t('이 앱 소개', 'This About page'), where: t('레일 아래', 'Bottom of the rail') },
   { mark: Icon.projectInfo, name: t('프로젝트 정보', 'Project info'), meaning: t('그 프로젝트의 설명 · 시작일 · 현황 · 변경사항 · 규칙', 'That project\'s description, start date, status, changes and rules'), where: t('왼쪽 사이드바 맨 위', 'Top of the left sidebar') },
-  { mark: Icon.repo, name: t('저장소', 'Repository'), meaning: t('그 프로젝트의 폴더 · 브랜치 · GitHub와 같은지 · 파일', 'That project\'s folder, branch, sync with GitHub and files'), where: t('왼쪽 사이드바 흐름 아래', 'Left sidebar, below Flow') },
+  { mark: Icon.repo, name: t('저장소', 'Repository'), meaning: t('프로젝트마다 GitHub와 같은지 보고 동기화하기', 'See whether each project matches GitHub, and sync it'), where: t('레일', 'Rail') },
   { mark: Icon.settings, name: t('설정', 'Settings'), meaning: t('앱 설정과 업데이트', 'App settings and updates'), where: t('레일 맨 아래', 'Bottom of the rail') },
-  { mark: Icon.task, name: t('작업', 'Work'), meaning: t('판단 · 할 일 · 메모 · 질문 · 지시', 'Decisions · to-dos · memos · questions · instructions'), where: t('왼쪽 사이드바', 'Left sidebar') },
   { mark: Icon.comment, name: t('기록', 'Records'), meaning: t('프로젝트의 메모 · 할 일 · 질문 · 지시', 'The project\'s memos, to-dos, questions and instructions'), where: t('왼쪽 사이드바', 'Left sidebar') },
   { mark: Icon.review, name: t('수정 검토', 'Edit review'), meaning: t('에이전트가 고친 노트를 변경사항마다 검토', 'Review each change agents made to notes'), where: t('왼쪽 사이드바', 'Left sidebar') },
   { mark: Icon.branch, name: t('흐름', 'Flow'), meaning: t('메시지를 쓰고 시작한 질문과 그 아래에서 해 본 방법(시도)의 나무', 'Questions started with a message, and the tree of methods (attempts) tried under them'), where: t('왼쪽 사이드바', 'Left sidebar') },
   { mark: Icon.manuscript, name: t('원고', 'Manuscript'), meaning: t('원고 화면과 원고 목록', 'Manuscript screen and list'), where: t('왼쪽 사이드바', 'Left sidebar') },
   { mark: Icon.clip, name: t('참고 자료', 'References'), meaning: t('프로젝트에 둔 자료 파일', 'Material files in the project'), where: t('왼쪽 사이드바', 'Left sidebar') },
+  { mark: Icon.outputs, name: t('작업물', 'Outputs'), meaning: t('에이전트가 건넨 파일', 'Files that agents handed over'), where: t('왼쪽 사이드바', 'Left sidebar') },
   { mark: <>{Icon.back}{Icon.forward}</>, name: t('뒤로 · 앞으로', 'Back · Forward'), meaning: t('지나온 화면 사이를 오감', 'Move between screens you visited'), where: t('상단바 왼쪽', 'Left of the top bar') },
-  { mark: Icon.split, name: t('두 패널', 'Two panes'), meaning: t('주 패널 옆에 옆 패널을 열고 닫음', 'Open or close the side pane next to the main pane'), where: t('상단바 오른쪽 (프로젝트)', 'Right of the top bar (projects)') },
+  { mark: Icon.split, name: t('두 패널', 'Two panes'), meaning: t('주 패널 옆에 옆 패널을 열고 닫음', 'Open or close the side pane next to the main pane'), where: t('탭 바 오른쪽 끝 (프로젝트)', 'Right end of the tab bar (projects)') },
 ]
 
 export function Reference() {
@@ -176,52 +178,42 @@ export function Next() {
       <Section name={t('아직 없는 것', 'Not there yet')} ui="아직 없는 것">
         <ul className="about-list">
           {lang === 'ko' ? rows([
-            ['본문 검색', '상단바 검색은 이름과 개념노트 본문까지만 찾습니다. 메모·일지 글, 원고·노트 본문, 논문·그림 라이브러리, 맡긴 일은 아직 찾지 않습니다'],
+            ['본문 검색', '상단바 검색은 이름 · 개념노트 본문 · 기록을 찾습니다. 일지 글, 원고·노트 본문, 논문·그림 라이브러리, 종결 조건이 있는 지시는 아직 찾지 않습니다'],
             ['구글 캘린더에 마감 바로 쓰기', '쓰기 권한은 구글이 민감하게 보는 권한이라 두지 않습니다. 마감은 홈의 「마감 내보내기」 파일을 구글 캘린더에서 가져와 넣습니다'],
             ['이력', '에이전트가 파일을 고친 것을 하나씩 비교하고 되돌리기 (지시의 결과를 승인하거나 수정으로 돌려보내는 것은 기록 화면 맨 위에 있습니다)'],
             ['노트 쓰기 도움', <><code>\ref</code> 자동완성, 그림 끌어다 넣기 (<code>[@</code> 인용 찾기는 있습니다)</>],
             ['재현 맡기기', '지시의 결과를 다른 세션이 다시 돌려 확인하게 맡기기'],
             ['개념노트 그림과 내보내기', 'tikz·양자 회로 그림, 손그림 붙이기, LaTeX로 내보내기'],
-            ['네트워킹의 새 논문', '공동 연구자들의 arXiv 새 논문'],
             ['개념노트로 옮기기', '노트의 일부를 개념노트로 옮기고, 원래 자리에는 링크를 남기기'],
             ['원고 보호 훅', '에이전트가 원고나 맡긴 폴더 밖을 고치려 하면 실제로 막기'],
             ['다른 기기에서 쓰기', '늘 켜진 서버에서 앱을 돌리고, 나중에 구글 로그인으로 들어가기'],
             ['지식 연결 그래프', '개념노트와 노트가 어떻게 이어지는지 그림으로 보기'],
-            ['컴파일한 PDF에 하이라이트·메모', '논문 PDF처럼 내 원고 PDF에도 남기기. 하이라이트는 PDF 형광펜, 메모·질문·할 일은 그 자리의 쪽지로. 노트 파일은 고치지 않고 컴파일할 때만 넣으며, 컴파일 창의 「기록 넣기」(기본 끔)로 켭니다. 만들기 전에 설계를 보입니다'],
-            ['흐름의 남은 칸', '시도 보고의 실행·검사 칸, 판정 뒤의 변경사항 적기. 고른 흐름 하나를 2주 써 본 뒤 공통 규칙 15번·칸 이름·대기열·지도를 다시 봅니다'],
+            ['흐름 다시 보기', '고른 흐름 하나를 2주 써 본 뒤 공통 규칙 15번·칸 이름·대기열·지도를 다시 봅니다'],
             ['저장 값 영어로', '연구 파일에 쓰는 값(일지 머리·상태 이름 등)을 영어로 바꾸기, 파일 형식 명세와 함께'],
             ['레일에서 프로젝트 숨기기'],
-            ['사람 정보 고치는 창', '네트워킹의 사람 정보를 한 창에서 수정'],
             ['글 역할 일곱을 가운데 화면에도 · 설정에서 역할마다 크기 고르기', '12/1: 글 역할 일곱(소개 › 디자인 › 값과 부품)을 가운데 화면에도 맞추고, 어긴 줄을 잡는 검사를 더합니다. 그 뒤 반드시 설정에서 제목 · 본문 · 보조 글 크기를 따로 고르게 합니다(11/30 결정). 그때까지는 설정의 「글자 크기」 배율 하나가 모든 글을 함께 키웁니다'],
-            ['오른쪽 사이드바 카드 디자인 통일', '12/1: 기록 카드 · 소개 이력 카드 · 지시 카드의 행동 자리를 맞추고, 제안은 본문 하이라이트와 수정 검토 보기로'],
-            ['개념노트 마무리', '12/1: 개념노트에도 이력 보기, 문단의 주인을 모를 때는 모두 제안으로, 지식 라이브러리를 처음 만들 때 git 저장소로'],
-            ['피드백 한 건에 대화 하나', '12/1: 피드백 항목 하나를 대화 하나가 맡기'],
-            ['중앙은 읽고 전하기만', '12/1: 정리 도구(작업 사본 · 브랜치 지우기, main 받기)를 두고 중앙 셸의 git 쓰기를 빼기, 물음 카드의 「이 대화에서 늘」을 중앙에서는 「한 번」만'],
+            ['개념노트의 이력', '개념노트에서도 이력 보기'],
+            ['중앙의 물음 카드', '물음 카드의 「이 대화에서 늘」을 중앙에서는 「한 번」만'],
             ['기록에서 여는 대화는 자동 권한으로', '12/1: 기록의 질문 · 지시에서 여는 대화'],
             ['다른 컴퓨터도 앱 폴더 분리', '12/1: 실사용 앱을 작업 폴더와 다른 폴더에서 돌리는 것(#887)을 한 대에서 본 뒤 다른 컴퓨터로 넓히기 (소개 › 실험, 다시 볼 날 12/5)'],
             ['Zotero 연결', '나중에'],
           ]) : rowsEn([
-            ['Full-text search', 'The top bar search finds names and concept note bodies only. Memo and journal text, manuscript and note bodies, the paper and figure libraries, and delegated tasks are not searched yet'],
+            ['Full-text search', 'The top bar search finds names, concept note bodies and records. It does not search journal text, manuscript and note bodies, the paper and figure libraries, or instructions with completion criteria yet'],
             ['Writing deadlines straight to Google Calendar', 'Write access is a scope Google treats as sensitive, so the app does not ask for it. Deadlines go in by importing the "Export deadlines" file from Home into Google Calendar'],
             ['History', 'Compare and undo each change an agent made to files, one by one (approving or sending back instruction results is at the top of Records)'],
             ['Help writing notes', <><code>\ref</code> autocomplete, dragging in figures (searching citations with <code>[@</code> is there)</>],
             ['Delegating reproduction', 'Have another session rerun an instruction\'s result to check it'],
             ['Figures and export for concept notes', 'tikz and quantum circuit figures, attaching hand drawings, export to LaTeX'],
-            ['New papers in Networking', 'New arXiv papers by the people you research with'],
             ['Moving into concept notes', 'Move part of a note into a concept note and leave a link in its place'],
             ['Manuscript protection hook', 'Actually block an agent that tries to edit a manuscript or anything outside its delegated folder'],
             ['Using it from other devices', 'Run the app on an always-on server, and later sign in with Google'],
             ['Knowledge link graph', 'See as a picture how concept notes and notes connect'],
-            ['Highlights and memos on compiled PDFs', 'Leave them on your own manuscript PDFs, as with paper PDFs. Highlights become PDF highlighter marks, and memos, questions and to-dos become notes at that spot. Note files are not changed; the marks are added only when compiling, turned on with "Include records" in the compile dialog (off by default). The design is shown before it is built'],
-            ['The rest of flows', 'Run and check fields in attempt reports, and recording what changed after a verdict. After using one chosen flow for two weeks, revisit common rule 15, field names, the queue and the map'],
+            ['Reviewing flows', 'After using one chosen flow for two weeks, revisit common rule 15, field names, the queue and the map'],
             ['Stored values in English', 'Change the values written into research files (journal headings, status names and so on) to English, together with the file format spec'],
             ['Hiding projects from the rail'],
-            ['Dialog for editing people', 'Edit a person\'s Networking details in one dialog'],
             ['The seven text roles in the center screens · picking a size per role in Settings', '12/1: apply the seven text roles (About › Design › Values and components) to the center screens too, and add a check that catches lines breaking them. After that, choosing title, body and secondary text sizes separately in Settings will be done (decided 11/30). Until then the single Text size setting scales all text together'],
-            ['One card design in the right sidebar', '12/1: line up where the actions sit on record cards, About history cards and instruction cards, and show suggestions as highlights in the text with the edit review view'],
-            ['Finishing concept notes', '12/1: history for concept notes too, every change a suggestion when a paragraph\'s owner is unknown, and a git repository when the knowledge library is first made'],
-            ['One conversation per feedback item', '12/1: each feedback item handled by its own conversation'],
-            ['The central conversation only reads and passes on', '12/1: a tidy tool (delete working copies and branches, pull main) instead of git writes from the central shell, and "Always in this conversation" on question cards becomes "Once" in the central conversation'],
+            ['Concept note history', 'View history in concept notes too'],
+            ['Question cards in the central conversation', '"Always in this conversation" on question cards becomes "Once" in the central conversation'],
             ['Automatic permissions for conversations opened from records', '12/1: conversations opened from a question or instruction in records'],
             ['Split app folder on the other computers too', '12/1: running the live app from a folder other than the work folder (#887) is tried on one computer first, then extended (About › Experiments, review date 12/5)'],
             ['Zotero integration', 'Later'],
@@ -248,9 +240,8 @@ export function Next() {
           <li>{t('절 제목 옆 "확인 전" (왼쪽 목록 줄 끝의 점과 머리줄의 합으로도 표시, 누르면 이력에서 확인)', '"Not reviewed" next to a section title (also shown as a dot at the end of the row and a total in the header row of the list on the left; click to review in History)')}</li>
           <li>{t('피드백 화면의 "확인 필요"', '"Needs review" on the Feedback screen')}</li>
           <li>{t('구글 연결용 클라이언트를 설정에 넣기', 'Enter the client for the Google connection in Settings')}</li>
-          <li>{t('작업 탭 첫 시험 (맥에서 읽기만 하는 일 하나를 맡겨 보기)', 'First trial of the Work tab (delegate one read-only task on the Mac)')}</li>
           <li>{t('서버 맥(맥미니)에 앱을 서비스로 두기', 'Keep the app running as a service on the server Mac (Mac mini)')}</li>
-          <li>{t('맥 앱에서 확인만: ⋯ 메뉴의 「Finder에서 보기」, Safari에서 오른쪽 사이드바 고르기 상자 모양', 'Check in the Mac app only: "Show in Finder" in the ⋯ menu, and how the right sidebar select box looks in Safari')}</li>
+          <li>{t('맥 앱에서 확인만: ⋯ 메뉴의 「Finder에서 보기」', 'Check in the Mac app only: "Show in Finder" in the ⋯ menu')}</li>
           <li>{t('맥미니에서 한 번에 설치 돌리기', 'Run the one-step install on the Mac mini')}</li>
         </ul>
       </Section>
