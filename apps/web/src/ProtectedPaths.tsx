@@ -1,32 +1,33 @@
 /**
  * 보호 경로 (설정 › 에이전트 › 지침 · 스킬 · 훅, 12/4 D3 · 12/5 할 일 33): 앱 고치기 대화가 고치기 전에 사용자에게 묻는 경로.
- * 연필로 고쳐 저장하면 앱이 PR을 열고, 목록은 그 PR을 합친 뒤에 바뀐다 (서버 protectedEdit.ts)
+ * 연필로 고쳐 저장하면 앱이 PR을 열고, 목록은 사용자가 GitHub에서 그 PR을 합친 뒤에 바뀐다 (서버 protectedEdit.ts)
  */
 import { useState } from 'react'
+import { FIXED_PROTECTED } from '@rw/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { protectedEdit, protectedList } from './api/about'
 import { t } from './i18n'
 import { Icon } from './icons'
 
+/** 빼지 못하는 경로 (core protected-edit.ts) */
+const FIXED = new Set<string>(FIXED_PROTECTED)
 const LIST = ['agent-guide-protected'], EDIT = ['agent-guide-protected-edit']
 
 function Pending() {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: EDIT, queryFn: protectedEdit.get, refetchInterval: (x) => (x.state.data?.edit && x.state.data.edit.state !== 'failed' ? 20_000 : false) })
-  const act = useMutation({ mutationFn: (head: string | null) => (head === null ? protectedEdit.dismiss() : protectedEdit.merge(head)), onSuccess: (r) => qc.setQueryData(EDIT, r) })
+  const act = useMutation({ mutationFn: protectedEdit.dismiss, onSuccess: (r) => qc.setQueryData(EDIT, r) })
   const e = q.data?.edit
   const error = act.error ?? q.error
   if (!e) return error ? <p className="error-text">{error.message}</p> : null
   const name = e.state === 'opening' ? t('PR 여는 중', 'Opening the PR') : e.state === 'failed' ? t('PR을 열지 못함', 'Could not open the PR')
     : e.ci === 'ok' ? t('승인 기다림', 'Waiting for your approval') : e.ci === 'failed' ? t('검사 실패', 'Checks failed') : t('검사 중', 'Checks running')
-  const head = e.head
   return (<>
     <div className="pp-box pp-row pp-state" data-ui="보호 경로 승인">
       <strong>{name}</strong>
       <code>{[...e.added.map((p) => `+ ${p}`), ...e.removed.map((p) => `− ${p}`)].join('  ')}</code>
-      {e.url && <a href={e.url} target="_blank" rel="noreferrer">{t('PR 보기', 'View PR')}</a>}
-      {e.state === 'waiting' && <button className="btn primary" disabled={e.ci !== 'ok' || !head || act.isPending} onClick={() => head && act.mutate(head)}>{t('승인하고 합치기', 'Approve and merge')}</button>}
-      {e.state === 'failed' && <button className="btn" disabled={act.isPending} onClick={() => act.mutate(null)}>{t('닫기', 'Dismiss')}</button>}
+      {e.url ? <a href={e.url} target="_blank" rel="noreferrer">{t('GitHub에서 합치기', 'Merge on GitHub')}</a> : e.pr && <span>PR #{e.pr}</span>}
+      {e.state === 'failed' && <button className="btn" disabled={act.isPending} onClick={() => act.mutate()}>{t('닫기', 'Dismiss')}</button>}
     </div>
     {(e.error ?? error?.message) && <p className="error-text">{e.error ?? error?.message}</p>}
   </>)
@@ -69,7 +70,7 @@ export function ProtectedPaths() {
         {(groups ?? [{ ko: '', en: '', paths: q.data.paths }]).map((g, i) => <div className="pp-row" key={g.ko}>
           {g.ko && <span className="pp-name">{t(g.ko, g.en)}</span>}
           <span className="pp-paths">{(draft?.[i] ?? g.paths).map((p) => <span className="pp-path" key={p}><code>{p}</code>
-            {draft && (draft[i]?.length ?? 0) > 1 && <button className="icon-btn" aria-label={t(`${p} 빼기`, `Remove ${p}`)} onClick={() => setDraft(draft.map((x, n) => (n === i ? x.filter((y) => y !== p) : x)))}>×</button>}
+            {draft && (draft[i]?.length ?? 0) > 1 && !FIXED.has(p) && <button className="icon-btn" aria-label={t(`${p} 빼기`, `Remove ${p}`)} onClick={() => setDraft(draft.map((x, n) => (n === i ? x.filter((y) => y !== p) : x)))}>×</button>}
           </span>)}</span>
         </div>)}
         {draft && groups && <form className="pp-row pp-add" data-ui="보호 경로 더하기" onSubmit={(e) => { e.preventDefault(); add() }}>

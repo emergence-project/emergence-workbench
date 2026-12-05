@@ -114,16 +114,15 @@ export type ProtectedList = z.infer<typeof ProtectedList>
 
 /** PUT /api/agent-guide/protected/edit: 묶음마다의 경로 (화면의 사용자만) */
 export const ProtectedEditBody = z.object({ groups: z.array(z.array(z.string().max(200)).max(50)).max(20) }).strict()
-/** POST /api/agent-guide/protected/merge: 화면이 보인 끝 커밋. 그 커밋만 합친다 */
-export const ProtectedMergeBody = z.object({ head: z.string().min(1).max(100) }).strict()
-/** 저장한 목록의 PR 하나 (GET · PUT · POST · DELETE /api/agent-guide/protected/…). 없으면 edit이 null */
+/** 저장한 목록의 PR 하나 (GET · PUT · DELETE /api/agent-guide/protected/edit). 없으면 edit이 null */
 export const ProtectedEdit = z.object({
   edit: z.object({
     state: z.enum(['opening', 'waiting', 'failed']),
     added: z.array(z.string()),
     removed: z.array(z.string()),
     url: z.string().optional(),
-    head: z.string().optional(),
+    /** PR 번호 */
+    pr: z.number().optional(),
     ci: z.enum(['running', 'ok', 'failed']).optional(),
     error: z.string().optional(),
   }).strict().nullable(),

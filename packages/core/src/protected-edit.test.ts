@@ -13,9 +13,9 @@ describe('보호 목록 고치기 (할 일 33)', () => {
   })
   it('한국어와 영어 줄을 함께 바꾸고 다른 줄은 그대로 둔다', () => {
     const g = paths()
-    g[1]!.push('docs/release-contract.md')
+    g[1]!.push('test-only/x.md')
     const out = editProtected(md, g)
-    expect(out.split('`docs/release-contract.md`').length - 1).toBe(2)
+    expect(out.split('`test-only/x.md`').length - 1).toBe(2)
     const [a, b] = [md.split('\n'), out.split('\n')]
     expect(a.filter((l, i) => l !== b[i])).toHaveLength(2)
   })
@@ -23,8 +23,9 @@ describe('보호 목록 고치기 (할 일 33)', () => {
     const g = paths()
     expect(() => editProtected(md, g.map((x, i) => (i ? x : [])))).toThrow()
     expect(() => editProtected(md, g.slice(1))).toThrow()
-    expect(() => editProtected(md, g.map((x) => [...x, 'a/']))).toThrow()
-    for (const p of ['/etc/', '../x/', 'a/../b/', 'src', 'a b/', 'a`b/', '~', '~/', 'a//b/', '**/', 'a,b/']) expect(okProtectedPath(p), p).toBe(false)
+    expect(() => editProtected(md, g.map((x) => [...x, 'test-only/']))).toThrow()
+    expect(() => editProtected(md, g.map((x) => x.filter((p) => p !== 'goals/')))).toThrow(/goals/)
+    for (const p of ['/etc/', '../x/', 'a/../b/', 'src', 'a b/', 'a`b/', '~', '~/', 'a//b/', '**/', 'a,b/', 'a<!--/', '@a/']) expect(okProtectedPath(p), p).toBe(false)
     for (const p of ['.github/', 'a/b.ts', '~/.config/x/', 'AGENTS.md']) expect(okProtectedPath(p), p).toBe(true)
   })
 })

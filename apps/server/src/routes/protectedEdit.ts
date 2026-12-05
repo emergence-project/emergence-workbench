@@ -11,7 +11,7 @@ import { fromScreen } from './claudeAccounts.js'
 
 export function registerProtectedEdit(app: FastifyInstance, configDir: string, work: AppWork | undefined): void {
   const editor = work && protectedEditor(configDir, work)
-  /** 쓰는 길은 화면의 사용자만: 에이전트가 제 보호를 풀거나 허락 줄을 지어내지 못하게 (MCP 입구의 요청은 x-rw-agent가 붙는다) */
+  /** 쓰는 길은 화면의 사용자만: MCP 입구의 요청(x-rw-agent)은 거절한다. 머리는 사용자가 눌렀다는 증거가 아니다(격리 밖의 스크립트는 흉내 낼 수 있다): 그래서 앱은 PR만 열고 합치지 않는다 */
   const user = (req: FastifyRequest) => {
     if (!fromScreen(req)) throw new WorkbenchError(403, t('보호 경로는 사용자가 설정 화면에서만 고칩니다', 'Only you can change the protected paths, in Settings'))
     if (!editor) throw new WorkbenchError(404, t('이 앱은 앱 저장소에 PR을 열지 않습니다', 'This app does not open PRs in the app repository'))
@@ -21,6 +21,5 @@ export function registerProtectedEdit(app: FastifyInstance, configDir: string, w
   app.get('/api/agent-guide/protected', replies(C.ProtectedList), async (): Promise<C.ProtectedList> => ({ paths: readProtectedList(), groups: runningGroups(), editable: !!editor }))
   app.get('/api/agent-guide/protected/edit', replies(C.ProtectedEdit), async (): Promise<C.ProtectedEdit> => (editor ? editor.status() : { edit: null }))
   app.put('/api/agent-guide/protected/edit', replies(C.ProtectedEdit), async (req): Promise<C.ProtectedEdit> => user(req).save(parseBody(C.ProtectedEditBody, req.body).groups))
-  app.post('/api/agent-guide/protected/merge', replies(C.ProtectedEdit), async (req): Promise<C.ProtectedEdit> => user(req).merge(parseBody(C.ProtectedMergeBody, req.body).head))
   app.delete('/api/agent-guide/protected/edit', replies(C.ProtectedEdit), async (req): Promise<C.ProtectedEdit> => user(req).dismiss())
 }

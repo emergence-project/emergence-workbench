@@ -1,7 +1,7 @@
 /**
  * 보호 목록을 설정에서 고치기 (12/5 할 일 33): 저장하면 앱이 새 작업 폴더에서 소개 절을 고치고, 파생 파일(AGENTS.md · 묻기 규칙)을 다시 만들어 PR을 연다.
- * 도는 앱의 목록은 PR을 합치고 새 버전을 받은 뒤에 바뀐다. 합치기는 appWorktree.ts merge의 관문을 그대로 지난다:
- * 화면이 보인 끝 커밋을 사용자가 눌렀을 때만 riskOk로 넘긴다. 한 번에 PR 하나이고, 앱을 다시 시작해도 이어 보게 설정 폴더에 적어 둔다
+ * 도는 앱의 목록은 PR을 합치고 새 버전을 받은 뒤에 바뀐다. 앱은 합치지 않는다: 합치기는 사용자가 GitHub에서 한다
+ * (12/5 독립 검토: 화면의 합치기는 이 컴퓨터의 스크립트가 흉내 낼 수 있다). 한 번에 PR 하나이고, 앱을 다시 시작해도 이어 보게 설정 폴더에 적어 둔다
  */
 import { execFile } from 'node:child_process'
 import crypto from 'node:crypto'
@@ -12,7 +12,8 @@ import { editProtected, PROTECTED_LIST_FILE, protectedGroups, protectedPaths, ty
 import type { ProtectedEdit } from '@rw/core/contract/about'
 import { z } from 'zod'
 import { appFile } from './agentPaths.js'
-import type { AppWork } from './appWorktree.js'
+import { appBranch, type AppWork } from './appWorktree.js'
+import { git } from './git.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -32,7 +33,7 @@ export function runningGroups(root = appFile('')): ProtectedGroup[] | null {
 
 /** PR 설명: 허락 줄에는 사용자가 한 일(설정에서 저장)을 그대로 적는다. 하지 않은 말을 지어내지 않는다 */
 export function editBody(added: string[], removed: string[], today: string): string {
-  const what = [...added.map((p) => `+ ${p}`), ...removed.map((p) => `- ${p}`)].join(', ')
+  const what = [...added.map((p) => `+ \`${p}\``), ...removed.map((p) => `- \`${p}\``)].join(', ')
   return [
     '사용자가 설정 › 에이전트 › 지침 · 스킬 · 훅에서 보호 경로를 고쳤습니다. 앱이 연 PR입니다.', '',
     ...added.map((p) => `- 더함: \`${p}\``), ...removed.map((p) => `- 뺌: \`${p}\``), '',
@@ -42,80 +43,92 @@ export function editBody(added: string[], removed: string[], today: string): str
   ].join('\n')
 }
 
-export interface EditDeps { root?: string; regen?: (dir: string) => Promise<void> }
+/** 이 PR이 고쳐도 되는 파일: 목록의 정본과 거기서 만든 파일. 다른 것이 끼면 올리지 않는다 (submit은 바뀐 것을 모두 올린다) */
+const mine = (f: string): boolean => [PROTECTED_LIST_FILE, 'AGENTS.md', '.claude/settings.json'].includes(f) || /^\.(claude|agents)\/skills\//.test(f)
+const changedFiles = async (dir: string): Promise<string[]> => (await git(dir, ['status', '--porcelain', '--no-renames', '-uall', '-z'])).split('\0').filter(Boolean).map((l) => l.slice(3))
+
+/** 저장소에 그 글자 그대로 있는 경로인가 (맥의 파일 시스템은 Goals/도 goals/로 연다) */
+export function existsExactly(root: string, rel: string): boolean {
+  let at = root
+  for (const part of rel.split('/').filter(Boolean)) {
+    try { if (!fs.readdirSync(at).includes(part)) return false } catch { return false }
+    at = path.join(at, part)
+  }
+  return fs.statSync(at).isDirectory() === rel.endsWith('/')
+}
+
+export interface EditDeps { root?: string; regen?: (dir: string) => Promise<void>; changed?: (dir: string) => Promise<string[]> }
 
 export function protectedEditor(configDir: string, work: AppWork, deps: EditDeps = {}) {
   const file = path.join(configDir, 'protected-edit.json')
-  const regen = deps.regen ?? regenerate
+  const regen = deps.regen ?? regenerate, changed = deps.changed ?? changedFiles
   let running: Promise<void> | undefined
   const read = (): Saved | undefined => {
     if (!fs.existsSync(file)) return undefined
-    const r = Saved.safeParse(JSON.parse(fs.readFileSync(file, 'utf8')))
-    return r.success ? r.data : undefined
+    try { return Saved.parse(JSON.parse(fs.readFileSync(file, 'utf8'))) } catch {
+      return { id: '', dir: '', branch: '', state: 'failed', added: [], removed: [], error: t('저장한 기록을 읽지 못했습니다', 'The saved record could not be read') }
+    }
   }
-  const write = (s: Saved): void => { fs.mkdirSync(configDir, { recursive: true }); fs.writeFileSync(file, JSON.stringify(s, null, 2)) }
-  const clear = async (s: Saved): Promise<void> => { fs.rmSync(file, { force: true }); await work.dispose(s.dir, s.branch).catch(() => undefined) }
+  const write = (s: Saved): void => { fs.mkdirSync(configDir, { recursive: true }); fs.writeFileSync(`${file}.tmp`, JSON.stringify(s, null, 2)); fs.renameSync(`${file}.tmp`, file) }
+  /** 그 기록만 지운다 (기다리는 사이 새로 저장했으면 두려고) */
+  const clear = async (s: Saved): Promise<void> => {
+    if (read()?.id !== s.id) return
+    fs.rmSync(file, { force: true })
+    if (s.dir) await work.dispose(s.dir, s.branch).catch(() => undefined)
+  }
+  /** 열린 PR. 적기 전에 앱이 멈췄어도 브랜치로 찾는다 */
+  const openPr = async (s: Saved) => { const c = s.branch ? await work.checks(s.dir, s.branch) : undefined; return c?.pr === undefined ? undefined : c }
 
   const open = async (s: Saved, groups: string[][], before: string[]): Promise<void> => {
     try {
-      const made = await work.prepare(s.id)
-      const next = { ...s, ...made }
-      write(next)
-      const md = path.join(made.dir, PROTECTED_LIST_FILE)
+      const { dir, branch } = await work.prepare(s.id)
+      const md = path.join(dir, PROTECTED_LIST_FILE)
       const old = fs.readFileSync(md, 'utf8')
       // 화면이 보인 목록(도는 앱)과 main의 목록이 다르면, 그새 합친 줄을 지우게 되므로 멈춘다
       if (protectedPaths(old).join('\n') !== before.join('\n')) throw new Error(t('main의 목록이 이 앱의 목록과 다릅니다. 앱을 새 버전으로 올린 뒤 다시 고치세요', 'The list on main differs from this app. Update the app, then edit again'))
       fs.writeFileSync(md, editProtected(old, groups))
-      await regen(made.dir)
-      const pr = await work.submit(made.dir, made.branch, { title: '설정에서 보호 경로를 고친다 (고위험)', body: editBody(s.added, s.removed, new Date().toLocaleDateString('sv-SE')) })
-      write({ ...next, state: 'waiting', url: pr.url })
+      await regen(dir)
+      const other = (await changed(dir)).filter((f) => !mine(f))
+      if (other.length) throw new Error(t(`목록과 관계없는 파일이 바뀌어 올리지 않았습니다: ${other.join(', ')}`, `Unrelated files changed, so nothing was pushed: ${other.join(', ')}`))
+      const pr = await work.submit(dir, branch, { title: '설정에서 보호 경로를 고친다 (고위험)', body: editBody(s.added, s.removed, new Date().toLocaleDateString('sv-SE')) })
+      write({ ...s, dir, branch, state: 'waiting', url: pr.url })
     } catch (e) {
-      write({ ...(read() ?? s), state: 'failed', error: (e instanceof Error ? e.message : String(e)).slice(0, 2000) })
+      write({ ...s, state: 'failed', error: (e instanceof Error ? e.message : String(e)).slice(0, 2000) })
     }
   }
 
-  const status = async (): Promise<ProtectedEdit> => {
-    const s = read()
-    if (!s) return { edit: null }
-    const base = { state: s.state, added: s.added, removed: s.removed, ...(s.url && { url: s.url }) }
-    if (s.state === 'failed') return { edit: { ...base, ...(s.error && { error: s.error }) } }
-    if (s.state === 'opening') return { edit: running ? base : { ...base, state: 'failed', error: t('앱이 다시 시작해 멈췄습니다', 'Stopped because the app restarted') } }
-    const ci = await work.checks(s.dir, s.branch)
-    // 열린 PR이 없다: GitHub에서 합쳤거나 닫았다
-    if (ci.pr === undefined) { await clear(s); return { edit: null } }
-    const risk = await work.risk?.(s.dir, s.branch)
-    return { edit: { ...base, ...(risk?.head && { head: risk.head }), ci: !ci.done ? 'running' : ci.ok ? 'ok' : 'failed' } }
-  }
-
   return {
-    status,
+    async status(): Promise<ProtectedEdit> {
+      const s = read()
+      if (!s) return { edit: null }
+      const base = { added: s.added, removed: s.removed, ...(s.url && { url: s.url }) }
+      if (s.state === 'opening' && running) return { edit: { ...base, state: 'opening' } }
+      const pr = await openPr(s)
+      if (pr) return { edit: { ...base, state: 'waiting', ...(pr.pr !== undefined && { pr: pr.pr }), ci: !pr.done ? 'running' : pr.ok ? 'ok' : 'failed' } }
+      // 열린 PR이 없다: GitHub에서 합쳤거나 닫았다
+      if (s.state === 'waiting') { await clear(s); return { edit: null } }
+      return { edit: { ...base, state: 'failed', error: s.error ?? t('앱이 다시 시작해 멈췄습니다', 'Stopped because the app restarted') } }
+    },
     save(groups: string[][]): ProtectedEdit {
       if (read()) throw new WorkbenchError(409, t('먼저 저장한 변경이 아직 끝나지 않았습니다', 'An earlier change is not finished yet'))
       const root = deps.root ?? appFile('')
-      const md = fs.readFileSync(path.join(root, PROTECTED_LIST_FILE), 'utf8')
-      const before = protectedPaths(md)
-      try { editProtected(md, groups) } catch (e) { throw new WorkbenchError(400, (e as Error).message) }
+      const before = protectedPaths(fs.readFileSync(path.join(root, PROTECTED_LIST_FILE), 'utf8'))
+      try { editProtected(fs.readFileSync(path.join(root, PROTECTED_LIST_FILE), 'utf8'), groups) } catch (e) { throw new WorkbenchError(400, e instanceof Error ? e.message : String(e)) }
       const after = groups.flat()
       const added = after.filter((p) => !before.includes(p)), removed = before.filter((p) => !after.includes(p))
       if (!added.length && !removed.length) throw new WorkbenchError(400, t('바뀐 경로가 없습니다', 'No path changed'))
-      const s: Saved = { id: `protected-${crypto.randomBytes(4).toString('hex')}`, dir: '', branch: '', state: 'opening', added, removed }
+      const none = added.filter((p) => !p.startsWith('~') && !existsExactly(root, p))
+      if (none.length) throw new WorkbenchError(400, t(`앱 저장소에 없는 경로입니다 (대소문자까지 같아야 합니다): ${none.join(', ')}`, `Not in the app repository (the case must match): ${none.join(', ')}`))
+      const id = `protected-${crypto.randomBytes(4).toString('hex')}`
+      const s: Saved = { id, dir: path.join(configDir, 'agent-worktrees', id), branch: appBranch(id), state: 'opening', added, removed }
       write(s)
-      running = open(s, groups, before).finally(() => { running = undefined })
+      running = open(s, groups, before).catch((e: unknown) => console.warn('보호 경로 기록을 쓰지 못했습니다:', e)).finally(() => { running = undefined })
       return { edit: { state: 'opening', added, removed } }
     },
-    /** 사용자가 화면에서 본 끝 커밋(head)만 합친다. 관문(mergeGuard)이 지금 끝 커밋과 견준다 */
-    async merge(head: string): Promise<ProtectedEdit> {
-      const s = read()
-      if (s?.state !== 'waiting') throw new WorkbenchError(409, t('합칠 PR이 없습니다', 'There is no PR to merge'))
-      if (!(await work.checks(s.dir, s.branch)).ok) throw new WorkbenchError(409, t('검사가 끝나 통과한 뒤에 합칠 수 있습니다', 'It can be merged after the checks pass'))
-      await work.merge(s.dir, s.branch, { riskOk: head })
-      await clear(s)
-      return { edit: null }
-    },
-    /** 실패한 저장을 치운다. 열린 PR은 GitHub에서 닫는다 */
+    /** 실패한 저장을 치운다. PR이 열려 있으면 치우지 않는다 (앱이 모르는 PR이 공개 저장소에 남지 않게) */
     async dismiss(): Promise<ProtectedEdit> {
       const s = read()
-      if (s && (s.state === 'waiting' || running)) throw new WorkbenchError(409, t('PR이 열려 있습니다. GitHub에서 닫으세요', 'The PR is open. Close it on GitHub'))
+      if (running || (s && await openPr(s))) throw new WorkbenchError(409, t('PR이 열려 있거나 여는 중입니다. GitHub에서 닫으세요', 'The PR is open or opening. Close it on GitHub'))
       if (s) await clear(s)
       return { edit: null }
     },

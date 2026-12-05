@@ -23,6 +23,5 @@ const edit = (r: Promise<Response>) => r.then((x) => json<ProtectedEdit>(x))
 export const protectedEdit = {
   get: () => edit(req(`${EDIT}/edit`)),
   save: (groups: string[][]) => edit(req(`${EDIT}/edit`, screen(send('PUT', { groups })))),
-  merge: (head: string) => edit(req(`${EDIT}/merge`, screen(send('POST', { head })))),
   dismiss: () => edit(req(`${EDIT}/edit`, screen({ method: 'DELETE' }))),
 }

@@ -33,9 +33,12 @@ function pairs(md: string): { ko: Row; en: Row }[] {
 
 export const protectedGroups = (md: string): ProtectedGroup[] => pairs(md).map(({ ko, en }) => ({ ko: ko.label, en: en.label, paths: ko.paths }))
 
-/** 목록에 적을 수 있는 경로: 저장소 기준이거나 ~/ 로 시작하고, 폴더는 / 로 끝나고 파일은 확장자가 있다 */
+/** 설정에서 빼지 못하는 경로: 검사(scripts/ci/protected.test.mjs)가 목록에 있어야 한다고 정한 것. 빼면 그 PR은 CI를 지나지 못한다 */
+export const FIXED_PROTECTED = ['apps/web/src/about/principles/', 'goals/', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/'] as const
+
+/** 목록에 적을 수 있는 경로 (PR 설명에도 적으므로 < > @ 는 안 된다): 저장소 기준이거나 ~/ 로 시작하고, 폴더는 / 로 끝나고 파일은 확장자가 있다 */
 export const okProtectedPath = (p: string): boolean =>
-  p.length <= 200 && /^(~\/)?[^\s`~/\\,*][^\s`~\\,*]*$/.test(p) && !p.split('/').some((s, i, a) => s === '..' || s === '.' || (s === '' && i < a.length - 1)) && (p.endsWith('/') || /\.[a-z]+$/i.test(p))
+  p.length <= 200 && /^(~\/)?[^\s`~/\\,*<>@][^\s`~\\,*<>@]*$/.test(p) && !p.split('/').some((s, i, a) => s === '..' || s === '.' || (s === '' && i < a.length - 1)) && (p.endsWith('/') || /\.[a-z]+$/i.test(p))
 
 /** 묶음마다의 경로를 바꾼 글. 묶음은 더하거나 빼지 못하고, 비울 수 없다 */
 export function editProtected(md: string, groups: readonly (readonly string[])[]): string {
@@ -44,6 +47,8 @@ export function editProtected(md: string, groups: readonly (readonly string[])[]
   if (groups.length !== at.length || groups.some((g) => !g.length)) throw new Error('묶음마다 경로가 하나는 있어야 합니다')
   const bad = all.filter((p) => !okProtectedPath(p))
   if (bad.length) throw new Error(`경로 꼴이 틀렸습니다 (폴더는 /로 끝나고, 파일은 확장자가 있어야 합니다): ${bad.join(', ')}`)
+  const gone = FIXED_PROTECTED.filter((p) => !all.includes(p))
+  if (gone.length) throw new Error(`설정에서 빼지 못하는 경로입니다: ${gone.join(', ')}`)
   if (new Set(all).size !== all.length) throw new Error('같은 경로가 두 번 있습니다')
   const lines = md.split('\n')
   at.forEach((p, i) => {
