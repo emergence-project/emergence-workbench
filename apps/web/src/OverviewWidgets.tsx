@@ -1,0 +1,172 @@
+// 프로젝트 첫 화면의 줄 목록 위젯 (작업 · 기록 · 수정 검토 · 작업물, 흐름은 흐름 플러그인 plugins/flow). 격자와 배치는 parts/WidgetGrid.tsx, 화면은 OverviewPage.tsx
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { t } from './i18n'
+import { go } from './router'
+import { Empty } from './parts/Empty'
+import { Segmented } from './parts/Segmented'
+import { Select } from './parts/Select'
+import { Tag } from './parts/Tag'
+import { TextButton } from './parts/Button'
+import { useAgentEdits, useRecords } from './projectQueries'
+import { useOutputs, STATE_LABEL, KIND_LABEL } from './outputsView'
+import { recordLine, userTurnRecords } from './workRecords'
+import { monthDay } from './format'
+
+/** 작업 패널의 한 묶음. rows는 줄을 그리는 함수: "전체"에서는 묶음 이름을 줄 오른쪽 태그로 넘긴다 */
+export interface NowGroupSpec { key: string; title: string; short?: string; count: number; turn?: string; ui: string; onMore?(): void; rows: ((tag?: string) => ReactNode)[]; empty?: string }
+
+/**
+ * 줄 목록 패널 (첫 화면 작업 패널에서 시작, 12/5 위젯마다 씀): 위에 태그(전체 · 묶음마다 이름과 수)를 두고 고른 것의 목록만 보인다. 전체는 사용자 차례부터
+ * 묶음 순서로 섞고 줄 오른쪽에 묶음 태그. 칸 높이는 위젯 크기로 정해져 넘치는 줄은 목록 아래 "+n"으로 센다(카드 태그 한 줄의 +n과 같은 기호).
+ * 칸 안 스크롤은 두지 않는다 (10/15 사용자 결정, 시안 B).
+ */
+export function NowPanel({ title, tip, ui, id, groups, fitKey, onAll, allUi, titleUi, error, filters = true, count: headCount }: {
+  title: string; tip?: string; ui: string; id?: string; groups: NowGroupSpec[]; fitKey: string; onAll(): void
+  /** 「모두 보기 ›」 · 제목 단추의 부위 이름 */
+  allUi: string; titleUi?: string
+  error?: string | null
+  /** 묶음 고르기 줄 (작업 패널은 묶음이 하나여도 둔다) */
+  filters?: boolean
+  /** 제목 옆 옅은 수 */
+  count?: number
+}) {
+  const ref = useRef<HTMLElement>(null)
+  const [size, setSize] = useState(0)
+  const [pick, setPick] = useState('all')
+  const active = groups.find((g) => g.key === pick && g.count > 0) ?? null
+  const items = active ? active.rows.map((row) => row()) : groups.flatMap((g) => g.rows.map((row) => row(g.key === 'blocked' || groups.length === 1 ? undefined : g.short ?? g.title)))
+  const [fit, setFit] = useState({ key: '', n: items.length })
+  // 내용·고른 태그·칸 크기가 바뀌면 모두 펼친 뒤 다시 맞춘다 (그리는 중에 바로 되돌린다)
+  const key = `${fitKey}|${active?.key ?? 'all'}|${size}`
+  if (fit.key !== key) setFit({ key, n: items.length })
+  const n = fit.key === key ? fit.n : items.length
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || n <= 1) return
+    // 목록이 패널 안쪽 아래 끝을 넘으면 한 줄 덜. 목록 아래 "+n"은 아래 여백에 걸리므로 세지 않는다
+    const wrap = el.querySelector('.now-list-wrap')?.getBoundingClientRect()
+    const over = wrap ? wrap.bottom > el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).paddingBottom) + 1 : el.scrollHeight > el.clientHeight + 1
+    if (over) setFit({ key, n: n - 1 })
+  }, [n, key])
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setSize(el.clientWidth * 10000 + el.clientHeight))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const total = groups.reduce((sum, g) => sum + g.count, 0)
+  const more = items.length - n
+  const onMore = active?.onMore ?? onAll
+  const empty = groups.length === 1 && groups[0]!.count === 0 ? groups[0]!.empty : undefined
+  // 수는 사용자 차례인 칸에만 주황 알약, 나머지 수는 툴팁 (10/18 시안 3절)
+  const turnTotal = groups.reduce((n, g) => n + (g.turn ? g.count : 0), 0)
+  const count = (g: NowGroupSpec) => g.turn ? <span className="rail-count" title={g.turn}>{g.count}</span> : null
+  // 줄 앞 칸은 상태 점이 있는 멈춤 줄이나 완료 칸이 있는 할 일 줄이 보일 때만 (10/18 시안 3절)
+  const marks = (k: string) => k === 'blocked' || k === 'todo'
+  const marked = active ? marks(active.key) : groups.some((g) => marks(g.key))
+  return (
+    <aside className="now" id={id} data-ui={ui} ref={ref}>
+      <div className="sec-head">
+        <h2 title={tip}><TextButton inherit data-ui={titleUi} onClick={onAll}>{title}</TextButton>{headCount !== undefined && headCount > 0 && <span className="count"> {headCount}</span>}</h2>
+        <TextButton sm className="now-all" data-ui={allUi} onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</TextButton>
+      </div>
+      {empty ? <Empty>{empty}</Empty> : <>
+        {/* 하나만 고르는 한 줄 선택 칸, 이름은 줄 태그와 같은 짧은 이름 (10/18 시안 3절). 넷 이상(전체 + 묶음 셋 이상)이면 고르기 상자,
+            사용자 차례의 수는 상자 옆 주황 알약 하나로 (11/29 사용자 결정 「넷 이상 버튼 묶음」) */}
+        {!filters ? null : groups.length + 1 >= 4 ? (
+          <div className="now-filters now-pick">
+            {/* 고른 묶음의 부위 이름을 피드백 부위에 덧붙인다 (세그먼트였을 때는 묶음 버튼마다 이름이 있었다, 11/30 #802 검토) */}
+            <Select mini aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터" data-ui-item={active?.title} value={active?.key ?? 'all'} onChange={(e) => setPick(e.target.value)}>
+              <option value="all">{t(`전체 ${total}`, `All ${total}`)}</option>
+              {groups.map((g) => <option key={g.key} value={g.key}>{`${g.short ?? g.title} ${g.count}`}</option>)}
+            </Select>
+            {turnTotal > 0 && <span className="rail-count" title={groups.filter((g) => g.turn).map((g) => `${g.title} ${g.count}`).join(' · ')}>{turnTotal}</span>}
+          </div>
+        ) : (
+          <Segmented small full className="now-filters" role="group" aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터">
+            <button className={active ? '' : 'on'} aria-pressed={!active} title={t(`전체 ${total}`, `All ${total}`)} onClick={() => setPick('all')}>{t('전체', 'All')}</button>
+            {groups.map((g) => (
+              <button key={g.key} className={active === g ? 'on' : ''} data-ui={g.ui} aria-pressed={active === g} title={`${g.title} ${g.count}`} onClick={() => setPick(g.key)}>{g.short ?? g.title}{count(g)}</button>
+            ))}
+          </Segmented>
+        )}
+        {/* "+n"은 마지막 줄 바로 아래, 줄 끝 태그와 같은 열 (10/18 시안 3절 안 1). 목록에 붙여 띄워서 줄을 밀어내지 않는다 */}
+        <div className="now-list-wrap">
+          <ul className={`now-list${marked ? ' marked' : ''}`}>{items.slice(0, n)}</ul>
+          {more > 0 && <TextButton sm muted className="now-more" data-ui="작업 더 보기" title={t(`못 보인 줄 ${more}개`, `${more} rows not shown`)} onClick={onMore}>+{more}</TextButton>}
+        </div>
+      </>}
+      {error && <p className="error-text">{error}</p>}
+    </aside>
+  )
+}
+
+/** 작업 패널의 한 줄: 표시 · 제목 한 줄 · 설명 한 줄(있으면) · 오른쪽 끝(마감·행동, 전체에서는 묶음 태그). 줄을 누르면 그 항목으로, 전체 글은 툴팁 */
+export function NowRow({ ui, item, mark, title, sub, end, tag, full, onOpen }: {
+  ui: string; item: string; mark?: ReactNode; title: ReactNode; sub?: ReactNode; end?: ReactNode; tag?: string; full: string; onOpen(): void
+}) {
+  return (
+    <li className="now-row" data-ui={ui} data-ui-item={item} role="link" tabIndex={0} title={full}
+      onClick={onOpen} onKeyDown={(event) => { if (event.key === 'Enter') onOpen() }}>
+      {mark ?? <span className="now-mark" aria-hidden />}
+      <span className="now-text"><span className="now-title">{title}</span>{sub && <span className="now-sub">{sub}</span>}</span>
+      {(end || tag) && <span className="now-end">{end}{tag && <Tag className="now-tag">{tag}</Tag>}</span>}
+    </li>
+  )
+}
+
+const keyOf = (groups: NowGroupSpec[]) => groups.map((g) => `${g.key}${g.count}`).join(' ')
+
+/** 기록 (2 × 3): 내가 답할 것(에이전트가 물은 질문 · 판단할 지시)과 최근 기록 */
+export function RecordsWidget({ rid }: { rid: string }) {
+  const files = useRecords(rid).data?.files
+  const open = () => go({ page: 'records', rid })
+  const turn = userTurnRecords(files ?? [])
+  const turnIds = new Set(turn.map((r) => `${r.file.target}/${r.entry.id}`))
+  // 최근 기록: 기록 id(c-YYYYMMDD-HHMM…)의 시각 순, 내가 답할 것은 빼고
+  const recent = (files ?? []).flatMap((file) => file.comments.map((entry) => ({ file, entry }))).filter((r) => !turnIds.has(`${r.file.target}/${r.entry.id}`))
+    .sort((a, b) => b.entry.id.localeCompare(a.entry.id)).slice(0, 40)
+  const row = (r: { file: { target: string; title: string }; entry: { id: string; kind: string; body: string; quote?: string } }, ui: string) => (tag?: string) => (
+    <NowRow key={`${r.file.target}/${r.entry.id}`} tag={tag} ui={ui} item={recordLine(r.entry)} title={recordLine(r.entry) || r.entry.kind}
+      sub={`${r.entry.kind} · ${r.file.title}`} full={`${recordLine(r.entry)}\n${r.file.title}`} onOpen={open} />
+  )
+  const groups: NowGroupSpec[] = [
+    { key: 'turn', title: t('답할 것', 'To answer'), count: turn.length, turn: t('에이전트가 물은 기록 · 판단할 지시', 'Agent questions and instructions to judge'), ui: '답할 기록', onMore: open, rows: turn.map((r) => row(r, '답할 기록 줄')) },
+    { key: 'recent', title: t('최근', 'Recent'), count: recent.length, ui: '최근 기록', onMore: open, rows: recent.map((r) => row(r, '최근 기록 줄')) },
+  ].filter((g) => g.count > 0)
+  const shown = groups.length ? groups : [{ key: 'recent', title: t('최근', 'Recent'), count: 0, ui: '최근 기록', rows: [], empty: files ? t('기록이 없습니다.', 'No records yet.') : t('읽는 중…', 'Loading…') }]
+  return <NowPanel title={t('기록', 'Records')} ui="기록 패널" allUi="기록 모두 보기" groups={shown} fitKey={keyOf(shown)} onAll={open} filters={shown.length > 1} count={turn.length || undefined} />
+}
+
+/** 수정 검토 (1 × 2): 에이전트가 고친 노트와 수정 요청 */
+export function ReviewsWidget({ rid }: { rid: string }) {
+  const list = useAgentEdits(rid).data
+  const open = (key?: string) => go({ page: 'edits', rid, ...(key && { key }) })
+  const items = list ? [
+    ...list.attempts.map((a) => ({ key: `a-${a.key}`, title: a.title, sub: t('수정 요청', 'Edit request'), go: () => open() })),
+    ...list.reviews.map((r) => ({ key: `r-${r.key}`, title: r.title, sub: t(`변경사항 ${r.changes}`, `${r.changes} changed`), go: () => open(r.key) })),
+  ] : []
+  const group: NowGroupSpec = {
+    key: 'edits', title: t('수정 검토', 'Edit review'), count: items.length, ui: '검토할 고침', onMore: () => open(),
+    empty: list ? t('검토할 고침이 없습니다.', 'Nothing to review.') : t('읽는 중…', 'Loading…'),
+    rows: items.map((e) => () => <NowRow key={e.key} ui="검토할 고침 줄" item={e.title} title={e.title} sub={e.sub} full={`${e.title}\n${e.sub}`} onOpen={e.go} />),
+  }
+  return <NowPanel title={t('수정 검토', 'Edit review')} ui="수정 검토 패널" allUi="수정 검토 모두 보기" groups={[group]} fitKey={keyOf([group])} onAll={() => open()} filters={false} count={items.length} />
+}
+
+/** 작업물 (1 × 2): 최근 작업물, 보관한 것은 빼고 */
+export function OutputsWidget({ rid }: { rid: string }) {
+  const rows = useOutputs(rid).data?.outputs
+  const open = () => go({ page: 'outputs', rid })
+  const live = (rows ?? []).filter((o) => o.state !== 'archived').sort((a, b) => b.updated.localeCompare(a.updated))
+  const group: NowGroupSpec = {
+    key: 'outputs', title: t('작업물', 'Outputs'), count: live.length, ui: '최근 작업물', onMore: open,
+    empty: rows ? t('작업물이 없습니다.', 'No outputs yet.') : t('읽는 중…', 'Loading…'),
+    rows: live.map((o) => () => (
+      <NowRow key={o.id} ui="작업물 줄" item={o.name} title={o.name} full={o.description ? `${o.name}\n${o.description}` : o.name} onOpen={open}
+        sub={`${KIND_LABEL[o.kind]()} · ${STATE_LABEL[o.state]()}`} end={<span className="due">{monthDay(o.updated.slice(0, 10), true)}</span>} />
+    )),
+  }
+  return <NowPanel title={t('작업물', 'Outputs')} ui="작업물 패널" allUi="작업물 모두 보기" groups={[group]} fitKey={keyOf([group])} onAll={open} filters={false} count={live.length} />
+}

@@ -2,7 +2,7 @@
  * 화면의 플러그인 등록부 (내장 플러그인, @rw/core plugins/manifest.ts, 2026-11-27 사용자 결정 "실험 기능을 플러그인으로 설치 · 제거").
  * 본체 화면은 플러그인 폴더를 직접 부르지 않고 이 파일만 부른다. 플러그인은 `plugins/<id>/`에 두고 아래 목록에 늘어놓는다.
  * 설치돼 있는지는 서버(GET /api/plugins)가 정한다. 받기 전에는 이름표의 기본값을 써서 깜박이지 않게 한다.
- * 꽂는 자리: 흐름이 쓰는 프로젝트 페이지 · 사이드바 줄 · 내 차례, 그리고 오른쪽 사이드바 「정보」의 절(info-section, 2026-11-29. 아직 쓰는 플러그인이 없다).
+ * 꽂는 자리: 흐름이 쓰는 프로젝트 페이지 · 사이드바 줄 · 내 차례 · 첫 화면 위젯(12/5), 그리고 오른쪽 사이드바 「정보」의 절(info-section, 2026-11-29. 아직 쓰는 플러그인이 없다).
  */
 import { Component, type ComponentType, type ErrorInfo, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
@@ -43,8 +43,13 @@ export type PluginInfoSection =
 /** 지금 정보 칸이 보이는 것 */
 export type PluginInfoTarget = ({ scope: 'project' } & ProjectInfoContext) | ({ scope: 'concept' } & ConceptInfoContext)
 
+/** 프로젝트 첫 화면 「+ 위젯」에 오르는 위젯 하나 (12/5 격자 위젯). id는 @rw/core LAYOUT_WIDGETS.project에 있어야 배치에 남는다 */
+export interface PluginHomeWidget { id: string; title: () => string; desc: () => string; size: { w: number; h: number }; min: { w: number; h: number }; render: (rid: string) => ReactNode }
+
 export interface WebPlugin {
   manifest: PluginManifest
+  /** 프로젝트 첫 화면의 위젯 (기본 배치에는 들지 않고 「+ 위젯」에서 더한다) */
+  homeWidget?: PluginHomeWidget
   /** 프로젝트 안의 페이지 (router.ts의 page 이름) */
   page?: { name: Route['page']; render: (p: PluginPageProps) => ReactNode }
   /** 사이드바 줄 (count = useTurns의 count) */
@@ -59,6 +64,12 @@ export interface WebPlugin {
 
 /** 앱에 함께 들어 있는 플러그인 */
 export const WEB_PLUGINS: readonly WebPlugin[] = [flowWeb, proposalsWeb]
+
+/** 설치된 플러그인의 첫 화면 위젯 */
+export function usePluginHomeWidgets(): PluginHomeWidget[] {
+  const on = usePluginOn()
+  return WEB_PLUGINS.flatMap((p) => p.homeWidget && on(p.manifest.id) ? [p.homeWidget] : [])
+}
 
 /** 이 컴퓨터의 설치 상태. 받기 전 · 받지 못하면 이름표의 기본값 */
 export function usePluginOn(plugins: readonly WebPlugin[] = WEB_PLUGINS): (id: string) => boolean {

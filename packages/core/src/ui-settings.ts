@@ -1,3 +1,5 @@
+import { normalizeLayouts, type ScreenLayouts } from './home-layout.js'
+
 /**
  * 화면 설정 (설정 화면에서 바꾸는 것). 앱 설정 파일(config.yaml)의 `ui:`에 저장한다.
  * 값마다 고를 수 있는 것을 정해 두고, 모르는 값은 기본값으로 되돌린다.
@@ -40,6 +42,8 @@ export interface UiSettings {
   partOn: Opt<'partOn'>
   linkWeight: Opt<'linkWeight'>
   linkUnderline: Opt<'linkUnderline'>
+  /** 첫 화면의 위젯 배치, 화면 종류마다 하나 (12/5, home-layout.ts). 없는 종류는 코드의 기본 배치 */
+  layouts?: ScreenLayouts
 }
 
 export const DEFAULT_UI: UiSettings = {
@@ -62,10 +66,16 @@ export const DEFAULT_UI: UiSettings = {
 /** 저장된 값이나 요청 값을 믿지 않고, 고를 수 있는 값만 남긴다 */
 export function normalizeUi(raw: unknown, base: UiSettings = DEFAULT_UI): UiSettings {
   const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
-  const out = { ...base } as Record<keyof UiSettings, unknown>
-  for (const key of Object.keys(UI_OPTIONS) as Array<keyof UiSettings>) {
+  const out = { ...base } as Partial<Record<keyof UiSettings, unknown>>
+  for (const key of Object.keys(UI_OPTIONS) as Array<keyof typeof UI_OPTIONS>) {
     const v = src[key]
     if ((UI_OPTIONS[key] as readonly unknown[]).includes(v)) out[key] = v
+  }
+  // 배치는 통째로 바꾼다: 보낸 layouts가 있으면 그것이 새 값(빈 객체 · null이면 모든 화면이 기본 배치). 모르는 화면 종류 · 위젯은 버린다
+  if ('layouts' in src) {
+    const layouts = normalizeLayouts(src.layouts)
+    if (layouts) out.layouts = layouts
+    else delete out.layouts
   }
   return out as UiSettings
 }

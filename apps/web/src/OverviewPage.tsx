@@ -1,5 +1,5 @@
 import { flash } from './flash'
-import { awaitsUserReview, stripDue } from '@rw/core'
+import { awaitsUserReview, stripDue, WIDGET_PERIODS, WIDGET_VIEWS, type WidgetAmount, type WidgetPlace, type WidgetView } from '@rw/core'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ConflictError, notesApi, LIMITS, type ManuscriptInfo, type NoteRow, type OpenTodo, type ResearchApi, type ResearchListItem, type ResearchSummary, type Topic } from './api'
 import { monthDay, statusOf } from './format'
@@ -27,12 +27,13 @@ import { TopicCardView } from './TopicCardView'
 import { TopicEditDialog } from './TopicEditDialog'
 import { routeOfNote } from './RightSidebar'
 import { createNoteAsk, NoteTrash } from './Topics'
-import { gridColumns, notesInPeriod, PERIODS, RECENT_SORTS, SORTS, sortRecent, sortTopics, type NotePeriod, type NoteSort, type RecentSort } from './topicNotes'
+import { cardsPerRow, notesInPeriod, PERIODS, RECENT_SORTS, SORTS, sortRecent, sortTopics, type NotePeriod, type NoteSort, type RecentSort } from './topicNotes'
 import { eulReul, t } from './i18n'
 import { WorkbenchUpload } from './ProjectInfoPage'
 import { Empty } from './parts/Empty'
-import { Segmented } from './parts/Segmented'
-import { Select } from './parts/Select'
+import { WidgetGrid, type WidgetDef } from './parts/WidgetGrid'
+import { NowPanel, NowRow, OutputsWidget, RecordsWidget, ReviewsWidget, type NowGroupSpec } from './OverviewWidgets'
+import { usePluginHomeWidgets } from './plugins'
 import { Tag, TagButton } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 
@@ -51,6 +52,9 @@ interface Props {
   listed?: ResearchListItem
   /** 모든 프로젝트 (분야 제안) */
   all: ResearchListItem[]
+  /** 첫 화면 위젯 배치 (설정 ui.layouts.project, 없으면 기본 배치)와 바꾸기 (undefined = 기본으로) */
+  layout?: readonly WidgetPlace[]
+  onLayout(next: WidgetPlace[] | undefined): void
   onProfile(patch: ProfilePatch, message: string): Promise<void>
   onChanged(): void
   onSaved(message: string): void
@@ -66,112 +70,16 @@ export function partNumber(parts: ManuscriptInfo['parts'], i: number): string {
 /** 첫 화면 작업 칸에는 제목만: 첫 줄의 " — " 앞 (전체는 툴팁, 10/7 15:31) */
 export const nowTitle = (text: string) => (text.split('\n')[0] ?? '').split(' — ')[0]!.trim()
 
-/** 작업 패널의 한 묶음. rows는 줄을 그리는 함수: "전체"에서는 묶음 이름을 줄 오른쪽 태그로 넘긴다 */
-interface NowGroupSpec { key: string; title: string; short?: string; count: number; turn?: string; ui: string; onMore?(): void; rows: ((tag?: string) => React.ReactNode)[]; empty?: string }
-
-/**
- * 첫 화면 작업 패널: 위에 태그(전체 · 묶음마다 이름과 수)를 두고 고른 것의 목록만 보인다. 전체는 사용자 차례부터
- * 묶음 순서로 섞고 줄 오른쪽에 묶음 태그. 칸은 머리 높이에 고정이라(주제 카드 줄이 같은 자리) 넘치는 줄은
- * 목록 아래 "+n"으로 센다(카드 태그 한 줄의 +n과 같은 기호). 칸 안 스크롤은 두지 않는다 (10/15 사용자 결정, 시안 B).
- */
-function NowPanel({ groups, fitKey, onAll, error }: { groups: NowGroupSpec[]; fitKey: string; onAll(): void; error: string | null }) {
-  const ref = useRef<HTMLElement>(null)
-  const [size, setSize] = useState(0)
-  const [pick, setPick] = useState('all')
-  const active = groups.find((g) => g.key === pick && g.count > 0) ?? null
-  const items = active ? active.rows.map((row) => row()) : groups.flatMap((g) => g.rows.map((row) => row(g.key === 'blocked' ? undefined : g.short ?? g.title)))
-  const [fit, setFit] = useState({ key: '', n: items.length })
-  // 내용·고른 태그·칸 크기가 바뀌면 모두 펼친 뒤 다시 맞춘다 (그리는 중에 바로 되돌린다)
-  const key = `${fitKey}|${active?.key ?? 'all'}|${size}`
-  if (fit.key !== key) setFit({ key, n: items.length })
-  const n = fit.key === key ? fit.n : items.length
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el || n <= 1) return
-    // 목록이 패널 안쪽 아래 끝을 넘으면 한 줄 덜. 목록 아래 "+n"은 아래 여백에 걸리므로 세지 않는다
-    const wrap = el.querySelector('.now-list-wrap')?.getBoundingClientRect()
-    const over = wrap ? wrap.bottom > el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).paddingBottom) + 1 : el.scrollHeight > el.clientHeight + 1
-    if (over) setFit({ key, n: n - 1 })
-  }, [n, key])
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const ro = new ResizeObserver(() => setSize(el.clientWidth * 10000 + el.clientHeight))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  const total = groups.reduce((sum, g) => sum + g.count, 0)
-  const more = items.length - n
-  const onMore = active?.onMore ?? onAll
-  const empty = groups.length === 1 && groups[0]!.count === 0 ? groups[0]!.empty : undefined
-  // 수는 사용자 차례인 칸에만 주황 알약, 나머지 수는 툴팁 (10/18 시안 3절)
-  const turnTotal = groups.reduce((n, g) => n + (g.turn ? g.count : 0), 0)
-  const count = (g: NowGroupSpec) => g.turn ? <span className="rail-count" title={g.turn}>{g.count}</span> : null
-  // 줄 앞 칸은 상태 점이 있는 멈춤 줄이나 완료 칸이 있는 할 일 줄이 보일 때만 (10/18 시안 3절)
-  // 할 일 줄은 그 칸에 완료 칸 (10/19 사용자 댓글 "클릭해서 완료표시")
-  const marks = (k: string) => k === 'blocked' || k === 'todo'
-  const marked = active ? marks(active.key) : groups.some((g) => marks(g.key))
-  return (
-    <aside className="now" id="blocked" data-ui="지금" ref={ref}>
-      <div className="sec-head">
-        <h2 title={t('검토 대기 · 에이전트 고침 · 멈춤 · 할 일, 사용자 차례부터 (10/15)', 'Awaiting review, agent edits, blocked, to-dos')}><TextButton inherit data-ui="할 일 전체 버튼" onClick={onAll}>{t('작업', 'Work')}</TextButton></h2>
-        <TextButton sm className="now-all" data-ui="작업 모두 보기" onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</TextButton>
-      </div>
-      {empty ? <Empty>{empty}</Empty> : <>
-        {/* 하나만 고르는 한 줄 선택 칸, 이름은 줄 태그와 같은 짧은 이름 (10/18 시안 3절). 넷 이상(전체 + 묶음 셋 이상)이면 고르기 상자,
-            사용자 차례의 수는 상자 옆 주황 알약 하나로 (11/29 사용자 결정 「넷 이상 버튼 묶음」) */}
-        {groups.length + 1 >= 4 ? (
-          <div className="now-filters now-pick">
-            {/* 고른 묶음의 부위 이름을 피드백 부위에 덧붙인다 (세그먼트였을 때는 묶음 버튼마다 이름이 있었다, 11/30 #802 검토) */}
-            <Select mini aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터" data-ui-item={active?.title} value={active?.key ?? 'all'} onChange={(e) => setPick(e.target.value)}>
-              <option value="all">{t(`전체 ${total}`, `All ${total}`)}</option>
-              {groups.map((g) => <option key={g.key} value={g.key}>{`${g.short ?? g.title} ${g.count}`}</option>)}
-            </Select>
-            {turnTotal > 0 && <span className="rail-count" title={groups.filter((g) => g.turn).map((g) => `${g.title} ${g.count}`).join(' · ')}>{turnTotal}</span>}
-          </div>
-        ) : (
-          <Segmented small full className="now-filters" role="group" aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터">
-            <button className={active ? '' : 'on'} aria-pressed={!active} title={t(`전체 ${total}`, `All ${total}`)} onClick={() => setPick('all')}>{t('전체', 'All')}</button>
-            {groups.map((g) => (
-              <button key={g.key} className={active === g ? 'on' : ''} data-ui={g.ui} aria-pressed={active === g} title={`${g.title} ${g.count}`} onClick={() => setPick(g.key)}>{g.short ?? g.title}{count(g)}</button>
-            ))}
-          </Segmented>
-        )}
-        {/* "+n"은 마지막 줄 바로 아래, 줄 끝 태그와 같은 열 (10/18 시안 3절 안 1). 목록에 붙여 띄워서 줄을 밀어내지 않는다 */}
-        <div className="now-list-wrap">
-          <ul className={`now-list${marked ? ' marked' : ''}`}>{items.slice(0, n)}</ul>
-          {more > 0 && <TextButton sm muted className="now-more" data-ui="작업 더 보기" title={t(`못 보인 줄 ${more}개`, `${more} rows not shown`)} onClick={onMore}>+{more}</TextButton>}
-        </div>
-      </>}
-      {error && <p className="error-text">{error}</p>}
-    </aside>
-  )
-}
-
-/** 첫 화면 작업 패널의 한 줄: 표시 · 제목 한 줄 · 설명 한 줄(있으면) · 오른쪽 끝(마감·행동, 전체에서는 묶음 태그). 줄을 누르면 그 항목으로, 전체 글은 툴팁 */
-function NowRow({ ui, item, mark, title, sub, end, tag, full, onOpen }: {
-  ui: string; item: string; mark?: React.ReactNode; title: React.ReactNode; sub?: React.ReactNode; end?: React.ReactNode; tag?: string; full: string; onOpen(): void
-}) {
-  return (
-    <li className="now-row" data-ui={ui} data-ui-item={item} role="link" tabIndex={0} title={full}
-      onClick={onOpen} onKeyDown={(event) => { if (event.key === 'Enter') onOpen() }}>
-      {mark ?? <span className="now-mark" aria-hidden />}
-      <span className="now-text"><span className="now-title">{title}</span>{sub && <span className="now-sub">{sub}</span>}</span>
-      {(end || tag) && <span className="now-end">{end}{tag && <Tag className="now-tag">{tag}</Tag>}</span>}
-    </li>
-  )
-}
-
 /** 할 일 우선순위는 서버(openTodos)가 정한다: 마감이 이른 순, 그다음 마감 없는 것을 먼저 적은 순. 보일 글은 마감 앞머리를 뗀다 */
 export const todoRows = (todos: OpenTodo[]) => todos.map((todo) => ({ todo, due: todo.due ?? null, text: todo.due ? stripDue(todo.text) : todo.text }))
 
 /**
  * 프로젝트 첫 화면 — 탭이 하나도 선택되지 않았을 때 보이는 현황판 (2026-10-03 12:00 피드백).
- * 왼쪽: 프로젝트 제목 · 설명 · 성격과 분야 · 확인할 문제 · 주제와 노트 카드.
- * 오른쪽: 머리 높이와 관계없이 본문 맨 위에서 시작하는 작업(우선순위 순). 좁은 화면은 한 열로 제목·설명 다음, 주제 위에 작업 (10/16 23:01).
- * 10/5 시안 "프로젝트 첫 화면": 원고 칸은 뺐다(원고는 왼쪽 사이드바 "원고"에서). 오른쪽 작업 칸은 그대로.
+ * 12/5부터 위젯 격자(parts/WidgetGrid.tsx): 기본 배치는 위 왼쪽 프로젝트 소개(제목 · 설명 · 성격과 분야), 오른쪽 작업(우선순위 순),
+ * 그 아래 주제 카드, 맨 아래 전체 폭 노트 카드. 사용자는 「배치 고치기」로 옮기고 크기를 바꾸고 빼거나 더한다(기록 · 흐름 · 수정 검토 · 작업물).
+ * 배치는 설정(config.yaml ui.layouts.project) 하나를 모든 프로젝트 첫 화면이 같이 쓴다.
  */
-export function OverviewPage({ rid, rapi, summary, notes, project: projectName, pc, anchor, listed, all, onProfile, onChanged, onSaved }: Props) {
+export function OverviewPage({ rid, rapi, summary, notes, project: projectName, pc, anchor, listed, all, layout, onLayout, onProfile, onChanged, onSaved }: Props) {
   const { research } = summary
   const { entries } = useJournal(rapi)
   const todos = todoRows(summary.todos)
@@ -179,6 +87,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
   const project = useProjectInfo(rid).data ?? null
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
+  const pluginWidgets = usePluginHomeWidgets()
 
   useEffect(() => {
     if (anchor) document.getElementById(anchor)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
@@ -260,39 +169,62 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
   const nowGroups: NowGroupSpec[] = groups.length ? groups : [{ key: 'todo', title: t('할 일', 'To-do'), count: 0, ui: '첫 화면 할 일', onMore: () => go({ page: 'records', rid }), rows: [], empty: t('남은 할 일이 없습니다.', 'No to-dos left.') }]
   const fitKey = nowGroups.map((g) => `${g.key}${g.count}`).join(' ')
 
+  // 위젯 (12/5 시안 「격자 위젯 홈」): 기본 배치는 지금까지의 첫 화면과 같은 차례 · 크기. at이 없는 위젯은 「+ 위젯」에서 더한다
+  const defs: WidgetDef[] = [
+    {
+      id: 'intro', title: t('프로젝트 소개', 'Project intro'), desc: t('제목 · 설명 · 성격 · 분야', 'Title, description, kind, fields'), ui: '프로젝트 소개 위젯',
+      size: { w: 3, h: 2 }, min: { w: 2, h: 2 }, at: { x: 0, y: 0 },
+      render: () => (
+        <div className="main-notes landing-head" data-ui="연구 내용">
+          <div className="landing-title">
+            <h1 className="h-title to-info" data-ui="연구 제목" role="link" tabIndex={0} title={t('프로젝트 정보 보기', 'View project info')} onClick={openInfo} onKeyDown={onInfoKey}>{research.title}</h1>
+            {listed && <div className="ov-actions" data-ui="프로젝트 머리 행동"><IconButton className="ov-edit" data-ui="프로젝트 고치기" data-tip={t('수정', 'Edit')} aria-label={t('프로젝트 수정', 'Edit project')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton></div>}
+          </div>
+          <div className="landing-desc to-info" data-ui="연구 목표" role="link" tabIndex={0} title={t('프로젝트 정보 보기', 'View project info')} onClick={openInfo} onKeyDown={onInfoKey}>
+            {research.question ? <p>{research.question}</p> : <p className="muted">{t('설명이 없습니다 · 연필로 추가', 'No description · add one with the pencil')}</p>}
+          </div>
+          {listed && (
+            <dl className="ov-profile" data-ui="프로젝트 성격과 분야">
+              <dt>{t('성격', 'Kind')}</dt>
+              <dd>{PROJECT_KIND_LABEL[listed.kind]}{listed.state !== 'active' && <span className="ov-state"><ProjectStateDot state={listed.state} label /></span>}</dd>
+              <dt>{t('분야', 'Field')}</dt>
+              <dd>{listed.fields.length ? listed.fields.map((f) => <Tag key={f} label>{f}</Tag>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
+            </dl>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: 'work', title: t('작업', 'Work'), desc: t('검토 대기 · 에이전트 고침 · 멈춤 · 할 일', 'Awaiting review, agent edits, blocked, to-dos'), ui: '작업 위젯',
+      size: { w: 1, h: 5 }, min: { w: 1, h: 2 }, at: { x: 3, y: 0 },
+      render: () => <NowPanel title={t('작업', 'Work')} tip={t('검토 대기 · 에이전트 고침 · 멈춤 · 할 일, 사용자 차례부터 (10/15)', 'Awaiting review, agent edits, blocked, to-dos')} ui="지금" id="blocked"
+        titleUi="할 일 전체 버튼" allUi="작업 모두 보기" groups={nowGroups} fitKey={fitKey} onAll={() => go({ page: 'records', rid })} error={error} />,
+    },
+    {
+      id: 'topics', title: t('주제', 'Topics'), desc: t('주제 카드', 'Topic cards'), ui: '주제 위젯',
+      size: { w: 3, h: 3 }, min: { w: 2, h: 3 }, at: { x: 0, y: 2 },
+      render: () => <TopicsWidget rid={rid} project={projectName} pc={pc} onChanged={onChanged} onSaved={onSaved} />,
+    },
+    {
+      id: 'notes', title: t('노트', 'Notes'), desc: t('최근 손댄 노트', 'Recently touched notes'), ui: '노트 위젯',
+      size: { w: 4, h: 3 }, min: { w: 2, h: 3 }, at: { x: 0, y: 5 },
+      options: { period: WIDGET_PERIODS, amount: ['fit', 6, 12], view: WIDGET_VIEWS }, defaults: { period: 'week', amount: 'fit', view: 'cards' },
+      render: (place) => <NotesWidget rid={rid} rapi={rapi} notes={notes} period={place.period} amount={place.amount} view={place.view} onChanged={onChanged} onSaved={onSaved} />,
+    },
+    { id: 'records', title: t('기록', 'Records'), desc: t('답할 질문 · 최근 기록', 'Questions to answer, recent records'), ui: '기록 위젯', size: { w: 2, h: 3 }, min: { w: 1, h: 2 }, render: () => <RecordsWidget rid={rid} /> },
+    // 플러그인의 위젯 (흐름). 플러그인을 지우면 목록에서 빠지고, 배치에 남은 자리는 resolveLayout이 버린다
+    ...pluginWidgets.map((w) => ({ id: w.id, title: w.title(), desc: w.desc(), ui: `${w.title()} 위젯`, size: w.size, min: w.min, render: () => w.render(rid) })),
+    { id: 'reviews', title: t('수정 검토', 'Edit review'), desc: t('에이전트가 고친 곳', 'What agents changed'), ui: '수정 검토 위젯', size: { w: 1, h: 2 }, min: { w: 1, h: 2 }, render: () => <ReviewsWidget rid={rid} /> },
+    { id: 'outputs', title: t('작업물', 'Outputs'), desc: t('최근 작업물', 'Recent outputs'), ui: '작업물 위젯', size: { w: 1, h: 2 }, min: { w: 1, h: 2 }, render: () => <OutputsWidget rid={rid} /> },
+  ]
+
   return (
     <div className="ws-doc" data-ui="개괄">
       <section className="pane" data-ui="본문">
         <div className="scroll">
           <div className="page-body landing">
             <WorkbenchUpload rapi={rapi} />
-            {/* 머리 두 칸: 왼쪽 제목·설명·성격, 오른쪽 작업 패널(머리 높이에 고정). 주제 카드는 그 아래 전체 폭 (10/15 09:55 피드백, 시안 A) */}
-            <div className="landing-cols">
-              <div className="main-notes landing-head" data-ui="연구 내용">
-                <div className="landing-title">
-                  <h1 className="h-title to-info" data-ui="연구 제목" role="link" tabIndex={0} title={t('프로젝트 정보 보기', 'View project info')} onClick={openInfo} onKeyDown={onInfoKey}>{research.title}</h1>
-                  {listed && <div className="ov-actions" data-ui="프로젝트 머리 행동"><IconButton className="ov-edit" data-ui="프로젝트 고치기" data-tip={t('수정', 'Edit')} aria-label={t('프로젝트 수정', 'Edit project')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton></div>}
-                </div>
-
-                <div className="landing-desc to-info" data-ui="연구 목표" role="link" tabIndex={0} title={t('프로젝트 정보 보기', 'View project info')} onClick={openInfo} onKeyDown={onInfoKey}>
-                  {research.question ? <p>{research.question}</p> : <p className="muted">{t('설명이 없습니다 · 연필로 추가', 'No description · add one with the pencil')}</p>}
-                </div>
-
-                {listed && (
-                  <dl className="ov-profile" data-ui="프로젝트 성격과 분야">
-                    <dt>{t('성격', 'Kind')}</dt>
-                    <dd>{PROJECT_KIND_LABEL[listed.kind]}{listed.state !== 'active' && <span className="ov-state"><ProjectStateDot state={listed.state} label /></span>}</dd>
-                    <dt>{t('분야', 'Field')}</dt>
-                    <dd>{listed.fields.length ? listed.fields.map((f) => <Tag key={f} label>{f}</Tag>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
-                  </dl>
-                )}
-
-              </div>
-
-              <NowPanel groups={nowGroups} fitKey={fitKey} onAll={() => go({ page: 'records', rid })} error={error} />
-            </div>
-
-            <ProjectCards rid={rid} rapi={rapi} notes={notes} project={projectName} pc={pc} onChanged={onChanged} onSaved={onSaved} />
+            <WidgetGrid defs={defs} layout={layout} onLayout={onLayout} ui="첫 화면 위젯" />
           </div>
         </div>
       </section>
@@ -359,72 +291,74 @@ export function MainNotePicker({ rapi, more, open, onClose, onDone }: { rapi: Re
   )
 }
 
-/** 저장해 두는 고르기 (정렬 · 기간): 다음에 열어도 그대로 */
+/** 고치지 못한 까닭 (주제 · 노트 위젯) */
+const failText = (e: unknown) => e instanceof ConflictError ? t('다른 곳에서 파일이 바뀌어 고치지 않았습니다. 다시 해 보세요.', 'Not changed: the file changed elsewhere. Try again.') : e instanceof Error ? e.message : String(e)
+
+/** 저장해 두는 고르기 (정렬): 다음에 열어도 그대로 */
 function useStored<T extends string>(key: string, initial: T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(() => store.get<T>(key, initial))
   return [v, (next: T) => { setV(next); store.set(key, next) }]
 }
 
-/** 정렬 · 기간 메뉴 (11/29 사용자 결정): 세그먼트 줄 대신 기록 칸 둘째 줄과 같은 ⇅ 아이콘 메뉴 하나. 처음 값이 아니면 불이 들어온다. 즐겨찾기는 늘 앞에 */
-function SortMenu<T extends string>({ ui, tip, list, value, onPick, period }: {
-  ui: string; tip: string; list: { id: T; label: string }[]; value: T; onPick(v: T): void
-  /** 노트: 기간(오늘 · 이번 주 · 전체)을 같은 메뉴 위쪽에 */
-  period?: { list: { id: NotePeriod; label: string }[]; value: NotePeriod; initial: NotePeriod; counts: Record<NotePeriod, number>; onPick(v: NotePeriod): void }
-}) {
-  return <MoreMenu small icon={Icon.sort} tip={tip} ui={ui} on={value !== list[0]!.id || (!!period && period.value !== period.initial)} items={[
-    // 고르면 메뉴가 닫히고(하나만 고르는 값), 기간과 정렬은 이름을 가진 두 무리다 (11/30, #802 검토)
-    ...(period ? period.list.map((p) => ({ label: p.label, note: String(period.counts[p.id]), checked: period.value === p.id, radio: { group: t('기간', 'Period'), ui: '노트 기간' }, onClick: () => period.onPick(p.id) })) : []),
-    ...list.map((x, i) => ({ label: x.label, checked: value === x.id, divider: !!period && i === 0, radio: { group: t('정렬', 'Sort') }, onClick: () => onPick(x.id) })),
-  ]} />
+/** 정렬 메뉴 (11/29 사용자 결정): 세그먼트 줄 대신 기록 칸 둘째 줄과 같은 ⇅ 아이콘 메뉴 하나. 처음 값이 아니면 불이 들어온다. 즐겨찾기는 늘 앞에.
+ *  노트의 기간은 12/5부터 위젯 고르기(배치 고치기의 ⋯)로 옮겼다 */
+function SortMenu<T extends string>({ ui, tip, list, value, onPick }: { ui: string; tip: string; list: { id: T; label: string }[]; value: T; onPick(v: T): void }) {
+  return <MoreMenu small icon={Icon.sort} tip={tip} ui={ui} on={value !== list[0]!.id} items={list.map((x) => ({ label: x.label, checked: value === x.id, radio: { group: t('정렬', 'Sort') }, onClick: () => onPick(x.id) }))} />
 }
 
-/** 카드 격자 한 줄에 들어가는 카드 수 (폭이 바뀌면 다시 잰다) */
-function useGridColumns() {
+/**
+ * 위젯 크기에 맞는 카드 수 (12/5): 한 줄의 카드 수는 폭에서(카드 폭 --kc-card-width에 가장 가깝게), 줄 수는 위젯 안 남은 높이에서 잰다.
+ * ratio = 카드 높이 ÷ 폭 (주제 4/3, 노트 1). 못 보인 카드의 「n개 더 보기」는 머리줄에 둬 높이를 쓰지 않는다.
+ * list면 카드 대신 줄(.now-row) 높이로 센다
+ */
+function useCardFit(ratio: number, list = false) {
   const ref = useRef<HTMLDivElement>(null)
-  const [cols, setCols] = useState(3)
+  const [fit, setFit] = useState({ perRow: 4, rows: 1 })
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
     const measure = () => {
-      const card = el.firstElementChild
-      if (!el.clientWidth || !card) return
-      // CSS 토큰으로 그린 실제 폭·간격을 읽어 만들기 카드도 한 칸으로 센다.
-      setCols(gridColumns(el.getBoundingClientRect().width, card.getBoundingClientRect().width, parseFloat(getComputedStyle(el).columnGap)))
+      const width = el.getBoundingClientRect().width
+      if (!width) return
+      const css = getComputedStyle(el)
+      const gap = list ? 0 : parseFloat(css.columnGap) || 14
+      const perRow = list ? 1 : cardsPerRow(width, parseFloat(css.getPropertyValue('--kc-card-width')) || 184, gap)
+      const rowH = list ? el.querySelector('.now-row')?.getBoundingClientRect().height || 36 : ((width - (perRow - 1) * gap) / perRow) * ratio
+      const body = el.closest('.wg-body')
+      const avail = body ? body.getBoundingClientRect().bottom - el.getBoundingClientRect().top : rowH
+      const rowsIn = (h: number) => Math.max(1, Math.floor((h + gap) / (rowH + gap)))
+      const rows = rowsIn(avail)
+      setFit((f) => f.perRow === perRow && f.rows === rows ? f : { perRow, rows })
     }
     measure()
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     ro?.observe(el)
+    const body = el.closest('.wg-body')
+    if (body) ro?.observe(body)
     return () => ro?.disconnect()
-  }, [])
-  return [ref, cols] as const
+  }, [ratio, list])
+  return [ref, fit] as const
 }
 
 /**
- * 첫 화면 왼쪽 (10/5 시안 "프로젝트 첫 화면" · "만들기"):
- * - 주제: 주제 카드 줄(★ 먼저, 정렬 최근 작업 · 상태 · 이름), 맨 앞 점선 "＋ 주제 만들기"(이름만 받아 만들고 주제 고치기 창을 연다).
- *   주제 없는 노트가 있으면 제목 옆 "노트들 n" 이름표로 그 묶음 화면에 간다.
- * - 노트: 최근 손댄 노트(기간 오늘 · 이번 주 · 전체, 정렬 최신순 · 이름, ★ 먼저). 한 줄만 보이고 "노트 n개 더 보기 ▾"로 펼친다.
- *   맨 앞 점선 "＋ 노트 만들기"는 주제 없이 "노트들"에 만든다.
- * - 지운 노트: 15일 보관 중인 노트를 접는 줄로 (예전 연구노트 화면에서 옮김).
+ * 주제 위젯 (10/5 시안 "프로젝트 첫 화면" · "만들기"): 주제 카드(★ 먼저, 정렬 최근 작업 · 상태 · 이름), 맨 앞 점선 "＋ 주제 만들기"(이름만 받아 만들고
+ * 주제 고치기 창을 연다). 주제 없는 노트가 있으면 제목 옆 "노트들 n" 이름표로 그 묶음 화면에 간다. 위젯 크기에 들어가는 만큼만 보이고 나머지는 머리줄의 「주제 n개 더 보기」로 펼친다(위젯 안에서 굴림)
  */
-function ProjectCards({ rid, rapi, notes, project, pc, onChanged, onSaved }: {
-  rid: string; rapi: ResearchApi; notes: NoteRow[]; project: string; pc: string; onChanged(): void; onSaved(message: string): void
-}) {
+function TopicsWidget({ rid, project, pc, onChanged, onSaved }: { rid: string; project: string; pc: string; onChanged(): void; onSaved(message: string): void }) {
   const api = notesApi(rid)
   const client = useQueryClient()
   const overview = useTopicsOverview(rid)
   const data = overview.data ?? null
   const refresh = () => client.invalidateQueries({ queryKey: qk.topicsOverview(rid) })
   const [topicSort, setTopicSort] = useStored<NoteSort>('rw-overview-topic-sort', 'recent')
-  const [period, setPeriod] = useStored<NotePeriod>('rw-overview-note-period', 'week')
-  const [noteSort, setNoteSort] = useStored<RecentSort>('rw-overview-note-sort', 'recent')
-  const [expanded, setExpanded] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
-  const [gridRef, cols] = useGridColumns()
-
-  const fail = (e: unknown) => onSaved(e instanceof ConflictError ? t('다른 곳에서 파일이 바뀌어 고치지 않았습니다. 다시 해 보세요.', 'Not changed: the file changed elsewhere. Try again.') : (e as Error).message)
+  const [expanded, setExpanded] = useState(false)
+  const fail = (e: unknown) => onSaved(failText(e))
   const topics = data?.topics ?? []
-  const titleOf = (id: string) => topics.find((x) => x.id === id)?.title
+  const sorted = sortTopics(topics, topicSort)
+  const [gridRef, fit] = useCardFit(4 / 3)
+  const cap = expanded ? sorted.length : Math.max(0, fit.perRow * fit.rows - 1)
+  const more = sorted.length - cap
 
   const starTopic = (topic: Topic) => data && api.patchTopic(topic.id, { star: !topic.star }, data.hash)
     .then(() => { void refresh(); onChanged(); onSaved(topic.star ? t(`"${topic.title}"${eulReul(topic.title)} 즐겨찾기에서 뺐습니다`, `Removed "${topic.title}" from favorites`) : t(`"${topic.title}"${eulReul(topic.title)} 즐겨찾기에 넣었습니다`, `Added "${topic.title}" to favorites`)) }).catch(fail)
@@ -440,66 +374,102 @@ function ProjectCards({ rid, rapi, notes, project, pc, onChanged, onSaved }: {
       onSaved(t(`주제 "${r.topic.title}"${eulReul(r.topic.title)} 만들었습니다`, `Created topic "${r.topic.title}"`))
     } catch (e) { fail(e) }
   }
-  const starNote = (n: NoteRow) => api.setHead(n.file, { star: !n.star }, n.hash)
-    .then(() => { onChanged(); onSaved(n.star ? t(`"${n.title}"${eulReul(n.title)} 즐겨찾기에서 뺐습니다`, `Removed "${n.title}" from favorites`) : t(`"${n.title}"${eulReul(n.title)} 즐겨찾기에 넣었습니다`, `Added "${n.title}" to favorites`)) }).catch(fail)
-
-  const counts = Object.fromEntries(PERIODS.map((p) => [p.id, notesInPeriod(notes, p.id).length])) as Record<NotePeriod, number>
-  const recent = sortRecent(notesInPeriod(notes, period), noteSort)
-  // 한 줄 = 맨 앞 점선 만들기 카드 + 노트 (열 수 - 1)장
-  const oneRow = Math.max(0, cols - 1)
-  const shown = expanded ? recent : recent.slice(0, oneRow)
-  const more = recent.length - oneRow
-  const editTopic = editing ? topics.find((t) => t.id === editing) : undefined
+  const editTopic = editing ? topics.find((x) => x.id === editing) : undefined
 
   return (
-    <>
-      <section className="ov-sec" data-ui="주제 섹션">
-        <div className="ov-head">
-          <h2 className="land-h">{t('주제', 'Topics')}</h2>
-          {(data?.loose.notes ?? 0) > 0 && (
-            <TagButton label line className="ov-loose" data-ui="노트들 묶음" title={t('주제가 없는 노트 — 노트들 화면으로', 'Notes without a topic: open their page')} onClick={() => go({ page: 'topic', rid, tid: LOOSE_TOPIC_ID })}>
-              {LOOSE_NOTES_LABEL} {data!.loose.notes}</TagButton>
-          )}
-          <span className="sp" />
-          <SortMenu ui="주제 정렬" tip={t('주제 정렬 · 즐겨찾기는 늘 앞에', 'Sort topics · favorites first')} list={SORTS} value={topicSort} onPick={setTopicSort} />
-        </div>
+    <section className="ov-sec ov-widget" data-ui="주제 섹션">
+      <div className="ov-head">
+        <h2 className="land-h">{t('주제', 'Topics')}</h2>
+        {(data?.loose.notes ?? 0) > 0 && (
+          <TagButton label line className="ov-loose" data-ui="노트들 묶음" title={t('주제가 없는 노트 — 노트들 화면으로', 'Notes without a topic: open their page')} onClick={() => go({ page: 'topic', rid, tid: LOOSE_TOPIC_ID })}>
+            {LOOSE_NOTES_LABEL} {data!.loose.notes}</TagButton>
+        )}
+        <span className="sp" />
+        {(more > 0 || expanded) && <TextButton sm muted aria-expanded={expanded} data-ui="주제 더 보기" onClick={() => setExpanded((v) => !v)}>{expanded ? t('접기 ▴', 'Collapse ▴') : t(`주제 ${more}개 더 보기 ▾`, `Show ${more} more ▾`)}</TextButton>}
+        <SortMenu ui="주제 정렬" tip={t('주제 정렬 · 즐겨찾기는 늘 앞에', 'Sort topics · favorites first')} list={SORTS} value={topicSort} onPick={setTopicSort} />
+      </div>
+      <div className={`ov-scroll${expanded ? ' open' : ''}`}>
         {/* 주제를 받지 못했으면 빈 목록(주제 만들기만)으로 보이지 않게 이유를 적는다 (11/21) */}
         {overview.error && !data ? <p className="muted">{t(`주제를 읽지 못했습니다: ${overview.error.message}`, `Could not read the topics: ${overview.error.message}`)}</p> : (
-        <div className="kc-grid" data-ui="주제 카드 목록">
-          <NewCard shape="topic" label={t('주제 만들기', 'New topic')} ui="새 주제" onClick={() => void createTopic()} />
-          {sortTopics(topics, topicSort).map((t) => (
-            <TopicCardView key={t.id} pc={pc} onOpen={() => go({ page: 'topic', rid, tid: t.id })} onStar={() => void starTopic(t)} data={{
-              title: t.title, description: t.description, star: t.star, kinds: t.kinds, byStatus: t.byStatus, updated: t.updated,
-              preview: { text: t.preview?.text, image: t.preview?.image, imageUrl: t.preview?.image ? api.topicImageUrl(t.id, data!.hash) : undefined, color: t.preview?.color },
-            }} />
-          ))}
-        </div>)}
-      </section>
-
-      <section className="ov-sec" data-ui="노트 섹션">
-        <div className="ov-head">
-          <h2 className="land-h">{t('노트', 'Notes')}</h2>
-          {/* 고른 기간은 제목 옆 옅은 글로 (메뉴 안에 숨지 않게) */}
-          <span className="ov-period">{PERIODS.find((p) => p.id === period)?.label} {counts[period]}</span>
-          <span className="sp" />
-          <SortMenu ui="노트 정렬" tip={t('노트 기간 · 정렬', 'Note period · sort')} list={RECENT_SORTS} value={noteSort} onPick={setNoteSort}
-            period={{ list: PERIODS, value: period, initial: 'week', counts, onPick: (p) => { setPeriod(p); setExpanded(false) } }} />
-        </div>
-        <div className="kc-grid" ref={gridRef} data-ui="최근 손댄 노트">
-          <NewCard shape="note" label={t('노트 만들기', 'New note')} ui="새 노트" onClick={() => void createNoteAsk(rapi, rid, null, onChanged, onSaved, fail)} />
-          {shown.map((n) => <NoteCardView key={n.file} rid={rid} row={n} topicTitle={titleOf} onOpen={() => go(routeOfNote(rid, n))} onStar={() => void starNote(n)} />)}
-        </div>
-        {recent.length === 0 && period !== 'all' && <Empty className="ov-empty">{period === 'today' ? t('오늘 손댄 노트가 없습니다.', 'No notes touched today.') : t('이번 주에 손댄 노트가 없습니다.', 'No notes touched this week.')}</Empty>}
-        {more > 0 && (
-          <div className="more-bar">
-            <button aria-expanded={expanded} data-ui="노트 더 보기" onClick={() => setExpanded((v) => !v)}>{expanded ? t('접기 ▴', 'Collapse ▴') : t(`노트 ${more}개 더 보기 ▾`, `Show ${more} more ▾`)}</button>
-          </div>
-        )}
-        <NoteTrash rapi={rapi} onChanged={onChanged} onSaved={onSaved} />
-      </section>
-
+          <div className="kc-grid" ref={gridRef} data-ui="주제 카드 목록" style={{ gridTemplateColumns: `repeat(${fit.perRow}, minmax(0, 1fr))` }}>
+            <NewCard shape="topic" label={t('주제 만들기', 'New topic')} ui="새 주제" onClick={() => void createTopic()} />
+            {sorted.slice(0, cap).map((x) => (
+              <TopicCardView key={x.id} pc={pc} onOpen={() => go({ page: 'topic', rid, tid: x.id })} onStar={() => void starTopic(x)} data={{
+                title: x.title, description: x.description, star: x.star, kinds: x.kinds, byStatus: x.byStatus, updated: x.updated,
+                preview: { text: x.preview?.text, image: x.preview?.image, imageUrl: x.preview?.image ? api.topicImageUrl(x.id, data!.hash) : undefined, color: x.preview?.color },
+              }} />
+            ))}
+          </div>)}
+      </div>
       {editTopic && data && <TopicEditDialog rid={rid} topic={editTopic} hash={data.hash} pc={pc} project={project} onClose={() => setEditing(null)}
         onSaved={(m) => { setEditing(null); void refresh(); onChanged(); onSaved(m) }} />}
-    </>
+    </section>
   )
+}
+
+/**
+ * 노트 위젯: 최근 손댄 노트(★ 먼저, 정렬 최신순 · 이름). 기간 · 보이는 양 · 보기(카드 · 목록)는 위젯 고르기(12/5). 크기에 맞춤이면 들어가는 만큼,
+ * 6 · 12개면 그만큼(넘치면 위젯 안에서 굴림). 못 보인 노트는 머리줄의 "노트 n개 더 보기 ▾"로 펼친다(위젯 안에서 굴림). 맨 앞 점선 "＋ 노트 만들기"는 주제 없이 "노트들"에 만든다.
+ * 지운 노트(15일 보관)는 맨 아래 접는 줄.
+ */
+function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSaved }: {
+  rid: string; rapi: ResearchApi; notes: NoteRow[]; period: NotePeriod; amount: WidgetAmount; view: WidgetView; onChanged(): void; onSaved(message: string): void
+}) {
+  const api = notesApi(rid)
+  const topics = useTopicsOverview(rid).data?.topics ?? []
+  const titleOf = (id: string) => topics.find((x) => x.id === id)?.title
+  const [noteSort, setNoteSort] = useStored<RecentSort>('rw-overview-note-sort', 'recent')
+  const [expanded, setExpanded] = useState(false)
+  const list = view === 'list'
+  const recent = sortRecent(notesInPeriod(notes, period), noteSort)
+  const [gridRef, fit] = useCardFit(1, list)
+  useEffect(() => setExpanded(false), [period, amount, view])
+  const fail = (e: unknown) => onSaved(failText(e))
+  const starNote = (n: NoteRow) => api.setHead(n.file, { star: !n.star }, n.hash)
+    .then(() => { onChanged(); onSaved(n.star ? t(`"${n.title}"${eulReul(n.title)} 즐겨찾기에서 뺐습니다`, `Removed "${n.title}" from favorites`) : t(`"${n.title}"${eulReul(n.title)} 즐겨찾기에 넣었습니다`, `Added "${n.title}" to favorites`)) }).catch(fail)
+  const create = () => void createNoteAsk(rapi, rid, null, onChanged, onSaved, fail)
+  // 한 줄 = 맨 앞 점선 만들기 카드 + 노트 (열 수 - 1)장. 목록 보기는 만들기가 머리에 있다
+  const cap = expanded ? recent.length : amount === 'fit' ? Math.max(0, fit.perRow * fit.rows - (list ? 0 : 1)) : amount
+  const shown = recent.slice(0, cap)
+  const more = recent.length - shown.length
+
+  return (
+    <section className="ov-sec ov-widget" data-ui="노트 섹션">
+      <div className="ov-head">
+        <h2 className="land-h">{t('노트', 'Notes')}</h2>
+        {/* 고른 기간은 제목 옆 옅은 글로 */}
+        <span className="ov-period" data-ui="노트 기간">{PERIODS.find((p) => p.id === period)?.label} {recent.length}</span>
+        <span className="sp" />
+        {(more > 0 || expanded) && <TextButton sm muted aria-expanded={expanded} data-ui="노트 더 보기" onClick={() => setExpanded((v) => !v)}>{expanded ? t('접기 ▴', 'Collapse ▴') : t(`노트 ${more}개 더 보기 ▾`, `Show ${more} more ▾`)}</TextButton>}
+        {list && <TextButton sm muted data-ui="새 노트" onClick={create}>{t('＋ 노트 만들기', '＋ New note')}</TextButton>}
+        <SortMenu ui="노트 정렬" tip={t('노트 정렬 · 즐겨찾기는 늘 앞에', 'Sort notes · favorites first')} list={RECENT_SORTS} value={noteSort} onPick={setNoteSort} />
+      </div>
+      <div className={`ov-scroll${expanded || amount !== 'fit' ? ' open' : ''}`}>
+        {list ? (
+          <div ref={gridRef} data-ui="최근 손댄 노트">
+            <ul className="now-list ov-note-list">
+              {shown.map((n) => {
+                const topic = n.topics.map(titleOf).find(Boolean) ?? LOOSE_NOTES_LABEL
+                return <NowRow key={n.file} ui="노트 줄" item={n.title} title={n.title} sub={topic} full={n.title} onOpen={() => go(routeOfNote(rid, n))}
+                  end={<span className="due">{new Date(n.mtime).toLocaleDateString('sv').slice(5).replace('-', '/')}</span>} />
+              })}
+            </ul>
+          </div>
+        ) : (
+          <div className="kc-grid" ref={gridRef} data-ui="최근 손댄 노트" style={{ gridTemplateColumns: `repeat(${fit.perRow}, minmax(0, 1fr))` }}>
+            <NewCard shape="note" label={t('노트 만들기', 'New note')} ui="새 노트" onClick={create} />
+            {shown.map((n) => <NoteCardView key={n.file} rid={rid} row={n} topicTitle={titleOf} onOpen={() => go(routeOfNote(rid, n))} onStar={() => void starNote(n)} />)}
+          </div>
+        )}
+        {recent.length === 0 && period !== 'all' && <Empty className="ov-empty">{PERIOD_EMPTY[period]}</Empty>}
+        <NoteTrash rapi={rapi} onChanged={onChanged} onSaved={onSaved} />
+      </div>
+    </section>
+  )
+}
+const PERIOD_EMPTY: Record<NotePeriod, string> = {
+  today: t('오늘 손댄 노트가 없습니다.', 'No notes touched today.'),
+  week: t('이번 주에 손댄 노트가 없습니다.', 'No notes touched this week.'),
+  month: t('이번 달에 손댄 노트가 없습니다.', 'No notes touched this month.'),
+  all: '',
 }

@@ -1,0 +1,239 @@
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import {
+  addWidget, foldLayout, GRID_COLS, GRID_GAP_PX, GRID_ROW_PX, gridColsFor, moveWidget, nudgeWidget, removeWidget, resizeWidget, settle,
+  type WidgetAmount, type WidgetPeriod, type WidgetPlace, type WidgetSize, type WidgetView,
+} from '@rw/core'
+import { Icon } from '../icons'
+import { t } from '../i18n'
+import { useDismiss } from '../useDismiss'
+import { Button, IconButton, TextButton } from './Button'
+import { MoreMenu, type MoreItem } from './MoreMenu'
+import { Tag } from './Tag'
+import { Empty } from './Empty'
+
+/**
+ * 위젯 격자 (12/5 사용자 결정, goals/2026-12-05-grid-home.md): 가로 4칸 · 줄 높이 96px · 간격 16px로 고정한 첫 화면 틀.
+ * 본문이 좁으면 2칸, 폰 폭이면 1칸으로 접는다(@rw/core foldLayout, CSS 컨테이너 쿼리와 같은 폭). 「배치 고치기」를 켜면 위젯마다
+ * ⋮⋮(옮기기) · 오른쪽 아래 모서리(크기) · ⋯(고르기, 있는 위젯만) · ×(제거)와 크기 표시 「3 × 2」가 보인다. 옮기고 바꾼 것은 칸에 붙고,
+ * 겹치면 아래 위젯이 밀려 내려간다. 고칠 때마다 onLayout으로 알린다(키보드는 잠깐 모아서). 배치를 고치는 일은 4칸일 때만 한다.
+ */
+
+/** 위젯 고르기 값과 그 이름 */
+export const PERIOD_LABEL: Record<WidgetPeriod, string> = { today: t('오늘', 'Today'), week: t('이번 주', 'This week'), month: t('이번 달', 'This month'), all: t('전체', 'All') }
+const amountLabel = (a: WidgetAmount) => a === 'fit' ? t('크기에 맞춤', 'Fit to size') : t(`${a}개`, `${a}`)
+const VIEW_LABEL: Record<WidgetView, string> = { cards: t('카드', 'Cards'), list: t('목록', 'List') }
+
+/** 위젯 하나의 정의. at이 있으면 기본 배치에 들고, 없으면 「+ 위젯」에서 더한다 */
+export interface WidgetDef {
+  id: string
+  title: string
+  /** 「+ 위젯」 목록의 한 줄 설명 */
+  desc: string
+  /** 피드백 부위 이름 (data-ui) */
+  ui: string
+  size: WidgetSize
+  min: WidgetSize
+  at?: { x: number; y: number }
+  /** 위젯이 받는 고르기와 처음 값 (⋯ 메뉴). 둘 이상 고를 수 있는 것만 메뉴에 나온다 */
+  options?: { period?: readonly WidgetPeriod[]; amount?: readonly WidgetAmount[]; view?: readonly WidgetView[] }
+  defaults?: { period?: WidgetPeriod; amount?: WidgetAmount; view?: WidgetView }
+  render(place: Required<Pick<WidgetPlace, 'period' | 'amount' | 'view'>> & WidgetPlace): ReactNode
+}
+
+/** 코드의 기본 배치: at이 있는 위젯 */
+export const defaultLayout = (defs: readonly WidgetDef[]): WidgetPlace[] =>
+  settle(defs.flatMap((d) => d.at ? [{ id: d.id, x: d.at.x, y: d.at.y, w: d.size.w, h: d.size.h }] : []))
+
+/** 저장된 배치를 이 화면의 위젯에 맞춘다: 없으면 기본 배치, 모르는 위젯은 빼고, 최소 크기보다 작으면 늘린다 */
+export function resolveLayout(defs: readonly WidgetDef[], stored: readonly WidgetPlace[] | undefined): WidgetPlace[] {
+  if (!stored) return defaultLayout(defs)
+  return settle(stored.flatMap((p) => {
+    const d = defs.find((x) => x.id === p.id)
+    if (!d) return []
+    const w = Math.min(GRID_COLS, Math.max(p.w, d.min.w))
+    return [{ ...p, w, x: Math.min(p.x, GRID_COLS - w), h: Math.max(p.h, d.min.h) }]
+  }))
+}
+
+const sameLayout = (a: readonly WidgetPlace[], b: readonly WidgetPlace[]) => JSON.stringify(a) === JSON.stringify(b)
+
+const ARROWS: Record<string, readonly [number, number] | undefined> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+
+interface Drag { id: string; mode: 'move' | 'resize'; x: number; y: number; start: WidgetPlace[]; cell: { w: number; h: number } }
+
+export function WidgetGrid({ defs, layout, onLayout, ui, className }: {
+  defs: readonly WidgetDef[]
+  /** 설정에 남은 이 화면 종류의 배치 (없으면 기본 배치) */
+  layout: readonly WidgetPlace[] | undefined
+  /** 바뀐 배치. undefined면 기본으로 */
+  onLayout(next: WidgetPlace[] | undefined): void
+  ui: string
+  className?: string
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const [cols, setCols] = useState<1 | 2 | 4>(4)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState<WidgetPlace[] | null>(null)
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const saved = resolveLayout(defs, layout)
+  const list = draft ?? saved
+  const save = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pending = useRef<WidgetPlace[] | null>(null)
+
+  // 컨테이너 쿼리와 같은 폭에서 접는다 (CSS가 칸 수를, 여기서 자리를 정한다)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const measure = () => { if (el.clientWidth) setCols(gridColsFor(el.clientWidth)) }
+    measure()
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    ro?.observe(el)
+    return () => ro?.disconnect()
+  }, [])
+  // 좁아지면 고치기를 끝낸다
+  useEffect(() => { if (cols !== GRID_COLS) setEditing(false) }, [cols])
+  // 설정이 다른 곳에서 바뀌면(다른 맥 · 다른 창) 고치던 사본을 버린다. 저장을 기다리는 중이면 그대로
+  const layoutKey = JSON.stringify(layout ?? null)
+  useEffect(() => { if (!pending.current && !drag) setDraft(null) }, [layoutKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (save.current) { clearTimeout(save.current); if (pending.current) onLayout(pending.current) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const flush = () => {
+    if (save.current) clearTimeout(save.current)
+    save.current = null
+    const next = pending.current
+    pending.current = null
+    if (next) onLayout(next)
+  }
+  /** 바뀐 배치를 보이고 저장한다. later면 잠깐 모아서(키보드로 잇달아 옮길 때) */
+  const commit = (next: WidgetPlace[], later = false) => {
+    setDraft(next)
+    if (sameLayout(next, saved) && !pending.current) return
+    pending.current = next
+    if (save.current) clearTimeout(save.current)
+    save.current = later ? setTimeout(flush, 500) : null
+    if (!later) flush()
+  }
+
+  const shown = foldLayout(list, cols)
+  const hidden = defs.filter((d) => !list.some((p) => p.id === d.id))
+  const rows = Math.max(1, ...shown.map((p) => p.y + p.h))
+  const defOf = (id: string) => defs.find((d) => d.id === id)!
+
+  const startDrag = (e: ReactPointerEvent<HTMLElement>, id: string, mode: Drag['mode']) => {
+    const el = box.current
+    if (!el || e.button !== 0) return
+    e.preventDefault()
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    const width = el.getBoundingClientRect().width
+    setDrag({ id, mode, x: e.clientX, y: e.clientY, start: list, cell: { w: (width - (GRID_COLS - 1) * GRID_GAP_PX) / GRID_COLS + GRID_GAP_PX, h: GRID_ROW_PX + GRID_GAP_PX } })
+  }
+  const dragTo = (e: ReactPointerEvent<HTMLElement>) => {
+    if (!drag) return
+    const p = drag.start.find((x) => x.id === drag.id)
+    if (!p) return
+    const dx = Math.round((e.clientX - drag.x) / drag.cell.w), dy = Math.round((e.clientY - drag.y) / drag.cell.h)
+    const next = drag.mode === 'move' ? moveWidget(drag.start, drag.id, p.x + dx, p.y + dy) : resizeWidget(drag.start, drag.id, p.w + dx, p.h + dy, defOf(drag.id).min)
+    if (!sameLayout(next, list)) setDraft(next)
+  }
+  const endDrag = () => { if (!drag) return; setDrag(null); commit(list) }
+  const cancelDrag = () => { if (!drag) return; setDraft(drag.start); setDrag(null) }
+
+  // 끄는 중 Esc: 끌기 전 배치로 (누른 단추에 초점이 없어도)
+  useEffect(() => {
+    if (!drag) return
+    const onEsc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setDraft(drag.start); setDrag(null) } }
+    window.addEventListener('keydown', onEsc)
+    return () => window.removeEventListener('keydown', onEsc)
+  }, [drag])
+
+  /** ⋮⋮ · 모서리의 키보드: 화살표로 옮기고, shift+화살표(모서리는 화살표만)로 크기를 바꾼다. Esc는 끌기를 멈춘다 */
+  const onKey = (e: KeyboardEvent, id: string, resize: boolean) => {
+    if (e.key === 'Escape') { cancelDrag(); return }
+    const dir = ARROWS[e.key]
+    const p = list.find((x) => x.id === id)
+    if (!dir || !p) return
+    e.preventDefault()
+    const [dx, dy] = dir
+    if (resize || e.shiftKey) commit(resizeWidget(list, id, p.w + dx, p.h + dy, defOf(id).min), true)
+    else if (dy) commit(nudgeWidget(list, id, dy === 1 ? 1 : -1), true)
+    else commit(moveWidget(list, id, p.x + dx, p.y), true)
+  }
+
+  const setOption = (id: string, patch: Partial<Pick<WidgetPlace, 'period' | 'amount' | 'view'>>) => commit(list.map((p) => p.id === id ? { ...p, ...patch } : p))
+  const optionItems = (d: WidgetDef, p: WidgetPlace): MoreItem[] => {
+    const o = d.options ?? {}
+    const v = { period: p.period ?? d.defaults?.period, amount: p.amount ?? d.defaults?.amount, view: p.view ?? d.defaults?.view }
+    return [
+      ...(o.period && o.period.length > 1 ? o.period.map((x) => ({ label: PERIOD_LABEL[x], checked: v.period === x, radio: { group: t('기간', 'Period'), ui: '위젯 기간' }, onClick: () => setOption(d.id, { period: x }) })) : []),
+      ...(o.amount && o.amount.length > 1 ? o.amount.map((x, i) => ({ label: amountLabel(x), checked: v.amount === x, divider: i === 0 && !!o.period, radio: { group: t('보이는 양', 'Amount'), ui: '위젯 보이는 양' }, onClick: () => setOption(d.id, { amount: x }) })) : []),
+      ...(o.view && o.view.length > 1 ? o.view.map((x, i) => ({ label: VIEW_LABEL[x], checked: v.view === x, divider: i === 0 && !!(o.period || o.amount), radio: { group: t('보기', 'View'), ui: '위젯 보기' }, onClick: () => setOption(d.id, { view: x }) })) : []),
+    ]
+  }
+
+  const canEdit = cols === GRID_COLS
+  return (
+    <div className={`wg${editing ? ' is-editing' : ''}${drag ? ' is-dragging' : ''}${className ? ` ${className}` : ''}`} data-ui={ui}>
+      <div className="wg-bar" data-ui="배치 머리">
+        {editing ? <>
+          <span className="wg-state">{t('배치 고치는 중', 'Editing layout')}</span>
+          <TextButton sm data-ui="배치 기본으로" disabled={!layout} title={t('이 화면 종류의 배치를 처음 모습으로', 'Back to the default layout for this kind of screen')}
+            onClick={() => { pending.current = null; if (save.current) clearTimeout(save.current); setDraft(null); onLayout(undefined) }}>{t('기본으로', 'Default')}</TextButton>
+          <AddWidget hidden={hidden} onAdd={(d) => commit(addWidget(list, { id: d.id, x: d.at?.x ?? 0, y: 0, w: d.size.w, h: d.size.h }))} />
+          <Button sm primary data-ui="배치 끝내기" onClick={() => { flush(); setEditing(false) }}>{t('끝내기', 'Done')}</Button>
+        </> : canEdit && (
+          <TextButton sm muted data-ui="배치 고치기" title={t('위젯을 옮기고 크기를 바꾸고 빼거나 더합니다. 같은 종류의 모든 화면에 함께 쓰입니다', 'Move, resize, remove or add widgets. Applies to every screen of this kind')}
+            onClick={() => setEditing(true)}>{t('배치 고치기', 'Edit layout')}</TextButton>
+        )}
+      </div>
+      <div ref={box} className="wg-grid" data-cols={cols} style={{ gridTemplateRows: `repeat(${rows}, ${GRID_ROW_PX}px)` }}
+        onPointerMove={dragTo} onPointerUp={endDrag} onPointerCancel={cancelDrag}>
+        {drag && <div className="wg-guides" aria-hidden style={{ gridRow: `1 / span ${rows + 1}` }}>{Array.from({ length: (rows + 1) * GRID_COLS }, (_, i) => <span key={i} />)}</div>}
+        {shown.map((p) => {
+          const d = defOf(p.id)
+          const items = editing ? optionItems(d, p) : []
+          const place = { ...p, period: p.period ?? d.defaults?.period ?? 'all', amount: p.amount ?? d.defaults?.amount ?? 'fit', view: p.view ?? d.defaults?.view ?? 'cards' }
+          return (
+            <section key={p.id} className={`wg-item${drag?.id === p.id ? ' is-drag' : ''}`} data-ui={d.ui} data-widget={p.id}
+              style={{ gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${p.y + 1} / span ${p.h}` }}>
+              <div className="wg-body" inert={editing}>{d.render(place)}</div>
+              {editing && <>
+                <div className="wg-edit" data-ui="위젯 고치기 줄">
+                  <IconButton sm className="wg-handle" data-ui="위젯 옮기기" data-tip={t('끌어 옮기기 · 화살표 · shift+화살표로 크기', 'Drag to move · arrows · shift+arrows resize')} aria-label={t(`옮기기 — ${d.title}`, `Move: ${d.title}`)}
+                    onPointerDown={(e) => startDrag(e, p.id, 'move')} onKeyDown={(e) => onKey(e, p.id, false)}>⋮⋮</IconButton>
+                  <b className="wg-name">{d.title}</b>
+                  <Tag className="wg-size" data-ui="위젯 크기">{`${p.w} × ${p.h}`}</Tag>
+                  {items.length > 0 && <MoreMenu small items={items} ui="위젯 고르기" tip={t('위젯 고르기', 'Widget options')} />}
+                  <IconButton sm muted data-ui="위젯 빼기" data-tip={t('제거', 'Remove')} aria-label={t(`제거 — ${d.title}`, `Remove: ${d.title}`)} onClick={() => commit(removeWidget(list, p.id))}>{Icon.x}</IconButton>
+                </div>
+                <IconButton sm muted className="wg-corner" data-ui="위젯 크기 바꾸기" data-tip={t('끌어 크기 바꾸기 · 화살표', 'Drag to resize · arrows')} aria-label={t(`크기 바꾸기 — ${d.title}`, `Resize: ${d.title}`)}
+                  onPointerDown={(e) => startDrag(e, p.id, 'resize')} onKeyDown={(e) => onKey(e, p.id, true)}>◢</IconButton>
+              </>}
+            </section>
+          )
+        })}
+        {shown.length === 0 && <Empty className="wg-none">{t('위젯이 없습니다. 「배치 고치기」 › 「+ 위젯」으로 더합니다.', 'No widgets. Add one with Edit layout › + Widget.')}</Empty>}
+      </div>
+    </div>
+  )
+}
+
+/** 「+ 위젯」: 숨긴 위젯과 그 처음 크기, 「추가」 */
+function AddWidget({ hidden, onAdd }: { hidden: readonly WidgetDef[]; onAdd(d: WidgetDef): void }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLSpanElement>(null)
+  useDismiss(open, ref, () => setOpen(false))
+  return (
+    <span className="wg-add" ref={ref}>
+      <Button sm on={open} data-ui="위젯 더하기" aria-expanded={open} onClick={() => setOpen(!open)}>{t('+ 위젯', '+ Widget')}</Button>
+      {open && <div className="wg-add-panel" data-ui="위젯 더하기 목록">
+        <p className="wg-add-head">{t('이 화면에서 뺀 위젯과 아직 두지 않은 위젯', 'Widgets removed from or not yet on this screen')}</p>
+        {hidden.length === 0 ? <Empty>{t('더할 위젯이 없습니다.', 'Nothing to add.')}</Empty> : hidden.map((d) => (
+          <div key={d.id} className="wg-add-row" data-ui="더할 위젯" data-ui-item={d.title}>
+            <span className="wg-add-text"><b>{d.title}</b><span>{`${d.desc} · ${d.size.w} × ${d.size.h}`}</span></span>
+            <Button sm data-ui="위젯 더하기 버튼" onClick={() => { onAdd(d); if (hidden.length <= 1) setOpen(false) }}>{t('추가', 'Add')}</Button>
+          </div>
+        ))}
+      </div>}
+    </span>
+  )
+}

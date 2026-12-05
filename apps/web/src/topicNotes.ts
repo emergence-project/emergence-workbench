@@ -37,16 +37,18 @@ export function sortTopics<T extends TopicSortable>(list: T[], sort: NoteSort): 
 }
 
 /** 첫 화면 "노트" 섹션 (10/5 두 번째 논의): 최근 손댄 노트의 기간과 정렬 */
-export type NotePeriod = 'today' | 'week' | 'all'
-export const PERIODS: { id: NotePeriod; label: string }[] = [{ id: 'today', label: t('오늘', 'Today') }, { id: 'week', label: t('이번 주', 'This week') }, { id: 'all', label: t('전체', 'All') }]
+// 이번 달은 12/5 위젯 고르기(격자 위젯 첫 화면)에서 더했다
+export type NotePeriod = 'today' | 'week' | 'month' | 'all'
+export const PERIODS: { id: NotePeriod; label: string }[] = [{ id: 'today', label: t('오늘', 'Today') }, { id: 'week', label: t('이번 주', 'This week') }, { id: 'month', label: t('이번 달', 'This month') }, { id: 'all', label: t('전체', 'All') }]
 export type RecentSort = 'recent' | 'name'
 export const RECENT_SORTS: { id: RecentSort; label: string }[] = [{ id: 'recent', label: t('최신순', 'Newest') }, { id: 'name', label: t('이름', 'Name') }]
 
-/** 기간의 시작 시각: 오늘 0시, 이번 주 월요일 0시 (이 컴퓨터 시간대) */
+/** 기간의 시작 시각: 오늘 0시, 이번 주 월요일 0시, 이번 달 1일 0시 (이 컴퓨터 시간대) */
 export function periodStart(period: NotePeriod, now = new Date()): number {
   if (period === 'all') return 0
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   if (period === 'week') d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  if (period === 'month') d.setDate(1)
   return d.getTime()
 }
 export const notesInPeriod = (notes: NoteRow[], period: NotePeriod, now = new Date()) => {
@@ -59,3 +61,5 @@ export const sortRecent = (list: NoteRow[], sort: RecentSort) => sortNotes(list,
 /** 폭 W인 카드 격자(카드 폭 card, 사이 gap)에 한 줄에 들어가는 카드 수 (적어도 1) */
 // 0.5px 여유: 칸 폭에 맞춰 줄어든 카드(첫 화면 4장 고정)는 소수점 폭이라 딱 맞아도 넘친 것으로 셀 수 있다
 export const gridColumns = (W: number, card = 184, gap = 14) => Math.max(1, Math.floor((W + gap + 0.5) / (card + gap)))
+/** 위젯 안 카드 격자의 한 줄 카드 수 (12/5): 카드 폭(card)에 가장 가깝게 나눈다. 카드는 칸 폭에 맞춰 조금 늘거나 준다 (적어도 1) */
+export const cardsPerRow = (W: number, card = 184, gap = 14) => Math.max(1, Math.round((W + gap) / (card + gap)))
