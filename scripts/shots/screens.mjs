@@ -65,6 +65,8 @@ export const DEFAULT_SCREENS = [
   ['knowledge', '#/library', '통계 줄'],
   ['knowledge-list', '#/library/list', '지식 목록 줄'],
   ['knowledge-list-filtered', '#/library/list?subject=Mathematics', '분류 정보'],
+  // 지식 목록의 카드 보기 (12/5 목록 페이지 부품): 최근 노트와 같은 문서 카드, 머리줄 오른쪽 「정렬」 상자. 보기가 기억되므로 표를 찍은 뒤에 둔다
+  ['knowledge-list-cards', '#/library/list', '지식 카드', '[data-ui="보기 전환"] button:text-matches("^(카드|Cards)")'],
   // 지식 지도 (11/28 점 그래프): 전체 지도 · 초점 보기(오른쪽 미리 보기)
   ['knowledge-map', '#/library/map', '지식 지도 그림'],
   ['knowledge-map-focus', '#/library/map/planargraph', '지식 지도 미리 보기 내용'],

@@ -23,6 +23,3 @@
 /* 문서 카드 격자: 칸 폭은 최소 --doc-card-min, 좁으면 열이 줄어든다 */
 .doc-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--doc-card-min), 1fr)); gap: var(--sp-3); align-items: stretch; }
 .doc-cards > * { min-width: 0; }
-/* 격자 맨 앞 점선 만들기 카드 (.add-card): 문서 카드와 같은 높이 */
-.doc-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1); min-width: 0; min-height: calc(var(--doc-pv-h) + var(--doc-text-h)); box-sizing: border-box; padding: var(--sp-3); border-radius: var(--r-md); text-align: center; }
-.doc-add svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }

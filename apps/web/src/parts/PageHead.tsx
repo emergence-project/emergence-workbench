@@ -1,0 +1,45 @@
+import type { ComponentProps, ReactNode } from 'react'
+import { t } from '../i18n'
+import { cx } from './cx'
+import { Segmented } from './Segmented'
+import { Select } from './Select'
+
+/** 목록의 보기: 표 · 카드 */
+export type ListView = 'list' | 'cards'
+
+/**
+ * 목록 페이지 머리 (목록 페이지 부품, 12/5): 맨 위 가운데 찾기 칸(있으면), 그 아래 세 구역 머리줄 (styles/parts/page-head.css).
+ * 왼쪽 무엇 · 수(거르기 상자도), 가운데 보기 전환(표 · 카드), 오른쪽 정렬 · 열 고르기 · 행동 (디자인 시스템 6절 세 구역).
+ * 정렬은 한 규칙: 표는 머리를 누르고(ListTable), 카드는 오른쪽 「정렬」 고르기 상자 하나(HeadPick)
+ */
+export function PageHead({ find, title, titleClass, view, onView, children, ui = '머리줄', className }: {
+  /** 찾기 칸 (FindBox를 그리는 지식 · 논문 · 그림 찾기) */
+  find?: ReactNode
+  /** 왼쪽: 무엇 · 수 */
+  title: ReactNode
+  titleClass?: string
+  /** 표 · 카드 보기 전환 (가운데). 없으면 그리지 않는다 */
+  view?: ListView
+  onView?(v: ListView): void
+  /** 오른쪽 */
+  children?: ReactNode
+  ui?: string
+  className?: string
+}) {
+  return <>
+    {find && <div className="page-find">{find}</div>}
+    <div className={cx('pane-head bar3 lib-head', className)} data-ui={ui}>
+      <span className={cx('lib-head-left', titleClass)}>{title}</span>
+      {view && onView && <Segmented small className="lib-head-mid" role="radiogroup" aria-label={t('보기', 'View')} data-ui="보기 전환">
+        <button className={view === 'list' ? 'on' : ''} role="radio" aria-checked={view === 'list'} onClick={() => onView('list')}>{t('표', 'Table')}</button>
+        <button className={view === 'cards' ? 'on' : ''} role="radio" aria-checked={view === 'cards'} onClick={() => onView('cards')}>{t('카드', 'Cards')}</button>
+      </Segmented>}
+      <div className="lib-head-right">{children}</div>
+    </div>
+  </>
+}
+
+/** 머리줄의 이름 붙은 작은 고르기 상자 (「보기」 거르기 · 카드 「정렬」) */
+export function HeadPick({ label, ui, children, ...select }: ComponentProps<'select'> & { label: string; ui: string }) {
+  return <label className="head-pick" data-ui={ui}>{label}<Select mini {...select}>{children}</Select></label>
+}

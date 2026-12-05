@@ -1,15 +1,17 @@
-/* 지식 목록: 논문 표 부품을 쓰고, 거르기 이름표와 분류 정보만 더한다. */
+/* 지식 목록: 목록 페이지 부품(머리줄 · 찾기 칸 · 표 · 카드 격자)을 쓰고, 거르기 이름표와 분류 정보만 더한다. */
 .kl-main { min-width: 0; min-height: 0; }
-.kl-main .lib-head-right { grid-column: 3; }
 /* 부품 예외: 작은 글자 버튼(sm)을 머리줄의 다른 칸과 같은 28px 높이로 */
 .kl-main .lib-head-right > .btn { height: var(--input-h); }
+/* 부품 예외: 머리줄 버튼(28px)과 높이를 맞춘다 (논문 목록과 같게) */
+.kl-main .lib-head .segmented { height: var(--input-h); }
 .kl-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); }
 .kl-tags:empty { display: none; }
 .kl-tags .tag > span { overflow: hidden; text-overflow: ellipsis; }
 .kl-scroll { flex: 1; min-height: 0; }
-.kl-table .kl-date .pl-sort { padding-inline: var(--sp-1); }
-.kl-table .pl-tr:not(.pl-th) { cursor: pointer; }
-.kl-add { border-bottom: 1px solid var(--line); padding: var(--sp-2); }
+.kl-table .kl-date .lt-sort { padding-inline: var(--sp-1); }
+.kl-table .lt-tr:not(.lt-th) { cursor: pointer; }
+/* 카드 보기 (CardGrid · 문서 카드, 12/5) */
+.kl-cards { padding: var(--sp-4); }
 .kl-scroll .more-bar { margin: var(--sp-4); }
 .kl-column-menu { position: fixed; inset: auto; margin: 0; min-width: var(--pl-col-title); max-width: calc(100vw - var(--sp-4)); max-height: calc(100vh - var(--sp-4)); overflow: auto; }
 .kl-column-menu .kh-hint { margin: var(--sp-1) var(--sp-2); }

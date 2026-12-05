@@ -1,13 +1,14 @@
-import { useRef, type CSSProperties, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { PaperTitle, titleText } from './PaperTitle'
 import { localDate } from '@rw/core'
 import type { PaperRow } from './api'
 import { matchesSubject } from './api/subjects'
-import { t, HERE, josa } from './i18n'
+import { t, HERE } from './i18n'
+import { ListTable, type ListColumn } from './parts/ListTable'
 import { go } from './router'
 
 /**
- * 논문 목록의 표 (PapersPage.tsx의 「표」 보기): 열 · 열 폭 · 정렬과 표.
+ * 논문 목록의 표 (PapersPage.tsx의 「표」 보기): 열 · 열 폭 · 정렬. 표는 목록 페이지 부품 ListTable(parts/ListTable.tsx)이다.
  * 머리를 누르면 정렬(한 번 더 누르면 거꾸로), 경계를 끌면 폭. 카드 보기와 첫 화면 카드도 저자 줄 · PDF 열기를 함께 쓴다
  */
 
@@ -56,11 +57,6 @@ export function readWidths(raw: unknown): Widths {
   return width
 }
 
-const columnWidth = (id: ColId, widths: Widths) => {
-  const width = `var(--pl-w-${id}, ${widths[id] == null ? `var(--pl-col-${id})` : `${widths[id]}px`})`
-  return id === 'title' ? `max(var(--pl-col-title), ${width})` : width
-}
-
 /** lead: 분류 열로 정렬할 때 맨 앞에 올 분류 (머리를 누를 때마다 다음 분류로) */
 export type Sort = { col: ColId; dir: 1 | -1; lead?: string }
 
@@ -87,29 +83,6 @@ export function PaperTable({ rows, cols, widths, onWidths, sort, onSort, leads, 
   /** 표 맨 위 점선 줄 (더하기) */
   add: ReactNode
 }) {
-  const table = useRef<HTMLDivElement>(null)
-  const cellStyle = (c: Col): CSSProperties => c.id === 'title'
-    ? { flex: `var(--pl-title-grow, ${widths.title == null ? 1 : 0}) 0 ${columnWidth(c.id, widths)}` }
-    : { width: columnWidth(c.id, widths) }
-  const startResize = (c: Col, e: React.PointerEvent) => {
-    e.preventDefault(); e.stopPropagation()
-    const el = table.current!
-    const x0 = e.clientX, w0 = e.currentTarget.parentElement!.getBoundingClientRect().width
-    const min = c.id === 'title' ? parseFloat(getComputedStyle(el).getPropertyValue('--pl-col-title')) : 48
-    let w = w0
-    const move = (ev: PointerEvent) => {
-      w = Math.max(min, Math.min(1000, w0 + ev.clientX - x0))
-      el.style.setProperty(`--pl-w-${c.id}`, `${w}px`)
-      if (c.id === 'title') el.style.setProperty('--pl-title-grow', '0')
-    }
-    const up = () => {
-      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up)
-      el.style.removeProperty(`--pl-w-${c.id}`)
-      el.style.removeProperty('--pl-title-grow')
-      onWidths({ ...widths, [c.id]: Math.round(w) })
-    }
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
-  }
   /** 머리 누르기: 같은 열이면 거꾸로. 분류는 누를 때마다 맨 앞에 올 분류를 다음으로 돌린다(마지막 다음은 처음) */
   const next = (c: Col): Sort => {
     if (c.id === 'subjects' && leads.length) {
@@ -118,33 +91,18 @@ export function PaperTable({ rows, cols, widths, onWidths, sort, onSort, leads, 
     }
     return sort.col === c.id ? { col: c.id, dir: sort.dir === 1 ? -1 : 1 } : { col: c.id, dir: c.num ? -1 : 1 }
   }
-  const label = (c: Col) => (c.id === 'subjects' && sort.col === 'subjects' && sort.lead ? t(`${c.label} · ${ctx.subjectName(sort.lead)} 먼저`, `${c.label} · ${ctx.subjectName(sort.lead)} first`) : c.label)
-  const total = `calc(${cols.map((c) => columnWidth(c.id, widths)).join(' + ')})`
+  const lead = sort.col === 'subjects' && sort.lead ? sort.lead : undefined
+  const columns: ListColumn<PaperRow>[] = cols.map((c) => ({
+    id: c.id, label: c.label, width: `var(--pl-col-${c.id})`, grow: c.id === 'title', num: c.num,
+    value: (p) => c.value(p, ctx), cell: c.cell && ((p) => c.cell!(p, ctx)),
+    cellClass: c.id === 'pdf' ? (p) => `where-${p.pdf.where}` : undefined,
+    ...(c.id === 'subjects' && { sortTip: t('누를 때마다 맨 앞에 올 분류를 바꿉니다', 'Each click brings the next subject to the top'), noMark: true,
+      head: lead ? t(`${c.label} · ${ctx.subjectName(lead)} 먼저`, `${c.label} · ${ctx.subjectName(lead)} first`) : undefined }),
+  }))
   return (
-    <div className="pl-table" ref={table} role="table" aria-label={t('논문 목록', 'Paper list')} style={{ minWidth: total }}>
-      <div className="pl-tr pl-th" role="row" data-ui="표 머리">
-        {cols.map((c) => (
-          <div key={c.id} role="columnheader" className={`pl-cell${c.num ? ' num' : ''}`} style={cellStyle(c)}
-            aria-sort={sort.col === c.id ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
-            <button className="pl-sort" title={c.id === 'subjects' ? t('누를 때마다 맨 앞에 올 분류를 바꿉니다', 'Each click brings the next subject to the top') : t(`${c.label}${josa(c.label, '로')} 정렬 (한 번 더 누르면 거꾸로)`, `Sort by ${c.label} (click again to reverse)`)} onClick={() => onSort(next(c))}>
-              <span className="pl-label">{label(c)}</span>{sort.col === c.id && c.id !== 'subjects' && <span className="pl-dir" aria-hidden>{sort.dir === 1 ? '↑' : '↓'}</span>}
-            </button>
-            <span className="pl-resize" role="separator" aria-label={t(`${c.label} 폭`, `${c.label} width`)} onPointerDown={(e) => startResize(c, e)} onClick={(e) => e.stopPropagation()} />
-          </div>
-        ))}
-      </div>
-      {add}
-      {rows.map((p) => (
-        <div key={p.key} role="row" className={`pl-tr${picked === p.key ? ' on' : ''}`} data-ui="논문 줄" data-ui-item={p.key} tabIndex={0}
-          title={p.pdf.where === 'none' ? undefined : t('두 번 누르면 PDF를 엽니다', 'Double-click to open the PDF')}
-          onClick={() => onPick(picked === p.key ? null : p.key)} onDoubleClick={() => openPdf(p)}
-          onKeyDown={(e) => { if (e.key === 'Enter') openPdf(p) }}>
-          {cols.map((c) => {
-            const full = c.value(p, ctx)
-            return <div key={c.id} role="cell" className={`pl-cell${c.num ? ' num' : ''}${c.id === 'pdf' ? ` where-${p.pdf.where}` : ''}`} style={cellStyle(c)} title={full || undefined}>{c.cell ? c.cell(p, ctx) : full}</div>
-          })}
-        </div>
-      ))}
-    </div>
+    <ListTable rows={rows} cols={columns} rowKey={(p) => p.key} label={t('논문 목록', 'Paper list')} sort={sort} onSort={(id) => onSort(next(colOf(id)!))}
+      widths={widths} onWidths={onWidths} picked={picked} onRow={(p) => onPick(picked === p.key ? null : p.key)} onOpen={openPdf}
+      rowTip={(p) => (p.pdf.where === 'none' ? undefined : t('두 번 누르면 PDF를 엽니다', 'Double-click to open the PDF'))}
+      rowUi="논문 줄" rowItem={(p) => p.key} add={add} />
   )
 }

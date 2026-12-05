@@ -101,7 +101,6 @@
   "그림 라이브러리 줄": "Figure library row",
   "그림 목록 거르기": "Figure list filter",
   "그림 저장": "Save figure",
-  "그림 정렬": "Sort figures",
   "그림 정보": "Figure info",
   "그림 보기": "Figure view",
   "그림 보기 목록": "Figure view strip",
@@ -1572,5 +1571,9 @@
   "켜짐 표시": "On state",
   "글자 버튼 굵기": "Text button weight",
   "글자 버튼 밑줄": "Text button underline",
-  "상태별 모양": "Looks by state"
+  "상태별 모양": "Looks by state",
+  "지식 목록 찾기": "Knowledge list search",
+  "지식 카드": "Knowledge card",
+  "견본 줄": "Sample row",
+  "견본 더하기": "Sample add row"
 }

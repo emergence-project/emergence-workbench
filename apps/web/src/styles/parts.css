@@ -12,6 +12,11 @@
 @import './parts/tag.css';
 @import './parts/card.css';
 @import './parts/doc-card.css';
+@import './parts/card-grid.css';
+@import './parts/add-row.css';
+@import './parts/find-box.css';
+@import './parts/page-head.css';
+@import './parts/list-table.css';
 @import './parts/toolbar.css';
 @import './parts/marks.css';
 @import './parts/side-tabs.css';

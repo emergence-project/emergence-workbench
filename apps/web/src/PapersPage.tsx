@@ -3,12 +3,15 @@ import { PaperFind } from './PaperFind'
 import { PaperTitle, titleText } from './PaperTitle'
 import { useSubjects, LibrarySubjectSide } from './SubjectPicker'
 import { matchesSubject } from './api/subjects'
-import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { papersApi, type PaperList, type PaperRow } from './api'
 import { CommentablePdf, libraryPaperTarget } from './Comments'
 import { RecordsPanel } from './RecordsPanel'
 import { LIBRARY_RID } from '@rw/core'
-import { cardClass } from './parts/Card'
+import { Card } from './parts/Card'
+import { CardGrid } from './parts/CardGrid'
+import { AddRow } from './parts/AddRow'
+import { HeadPick, PageHead, type ListView } from './parts/PageHead'
 import { Icon } from './icons'
 import { go } from './router'
 import { store } from './store'
@@ -22,8 +25,6 @@ export { PAPERS_CHANGED } from './PaperInfo'
 import { CHANGED, announce, PaperListSlots, PaperSide, PaperInfoPane } from './PaperInfo'
 import { openRight, useRightMode } from './noteScreen'
 import { Empty } from './parts/Empty'
-import { Segmented } from './parts/Segmented'
-import { Select } from './parts/Select'
 import { Button, TextButton } from './parts/Button'
 
 /**
@@ -143,7 +144,7 @@ const LAYOUT_KEY = 'rw-papers-columns'
 const CARD_SORTS: [ColId, string, 1 | -1][] = [['added', t('최근 더한 순', 'Recently added'), -1], ['opened', t('최근 열어 본 순', 'Recently opened'), -1], ['year', t('연도', 'Year'), -1], ['title', t('제목', 'Title'), 1]]
 const SORT_KEY = 'rw-papers-sort'
 const VIEW_KEY = 'rw-papers-view'
-type View = 'list' | 'cards'
+type View = ListView
 
 /** 첫 화면에서 목록으로: 고른 논문을 오른쪽 칸에 연 채로 (목록이 처음 그릴 때 한 번 가져간다) */
 let pendingPick: string | null = null
@@ -225,30 +226,22 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
     <main className={`stage full pl${side ? ' with-side' : ''}`} data-ui="논문">
       <PaperListSlots picked={!!paper} hidden={rightOpen && !side} />
       <section className="pane">
-        {/* 찾기는 본문 맨 위 가운데 (10/31 시안 1절, 사이드바의 찾기를 옮김) */}
-        <div className="pl-find"><PaperFind value={q} onChange={setQuery} projects={data?.projects ?? []} onSaved={onSaved} /></div>
-        {/* 세 구역: 왼쪽 무엇(거르기 · 수 · 보기) · 가운데 표 · 카드 · 오른쪽 카드 정렬 (디자인 시스템 6절) */}
-        <div className="pane-head bar3 lib-head" data-ui="머리줄">
-          <span className="lib-head-left pl-head-left">
+        {/* 찾기는 본문 맨 위 가운데 (10/31 시안 1절, 사이드바의 찾기를 옮김). 세 구역: 왼쪽 무엇(거르기 · 수 · 보기) · 가운데 표 · 카드 · 오른쪽 카드 정렬 (디자인 시스템 6절) */}
+        <PageHead find={<PaperFind value={q} onChange={setQuery} projects={data?.projects ?? []} onSaved={onSaved} />} titleClass="pl-head-left" view={view} onView={setView}
+          title={<>
             <span className="crumb">{filterLabel ?? t('전체 문헌', 'All literature')} · {t(`${rows.length}편`, `${rows.length}`)}{sortNote ? ` · ${sortNote} ${sort.dir === 1 ? '↑' : '↓'}` : ''}</span>
-            <label className="pl-pick" data-ui="논문 보기">{t('보기', 'Show')}<Select mini value={show} onChange={(e) => setShow(e.target.value === 'all' ? 'all' : SHOWS.find((x) => x === e.target.value) ?? 'all')}>
+            <HeadPick label={t('보기', 'Show')} ui="논문 보기" value={show} onChange={(e) => setShow(e.target.value === 'all' ? 'all' : SHOWS.find((x) => x === e.target.value) ?? 'all')}>
               <option value="all">{t('모두', 'All')}</option>
               {SHOWS.map((id) => { const f = FILTERS.find((x) => x.id === id)!; return <option key={id} value={id}>{f.label} {(data?.papers ?? []).filter(filterTest(filter)).filter(f.test).length}</option> })}
-            </Select></label>
-          </span>
-          <Segmented small className="lib-head-mid" role="radiogroup" aria-label={t('보기', 'View')} data-ui="보기 전환">
-            <button className={view === 'list' ? 'on' : ''} role="radio" aria-checked={view === 'list'} onClick={() => setView('list')}>{t('표', 'Table')}</button>
-            <button className={view === 'cards' ? 'on' : ''} role="radio" aria-checked={view === 'cards'} onClick={() => setView('cards')}>{t('카드', 'Cards')}</button>
-          </Segmented>
-          <div className="lib-head-right">
-            {view === 'cards' && (
-              <label className="pl-pick" data-ui="카드 정렬">{t('정렬', 'Sort')}<Select mini value={sort.col} onChange={(e) => { const s = CARD_SORTS.find(([col]) => col === e.target.value); if (s) setSort({ col: s[0], dir: s[2] }) }}>
-                  {CARD_SORTS.some(([col]) => col === sort.col) ? null : <option value={sort.col}>{colOf(sort.col)?.label}</option>}
-                  {CARD_SORTS.map(([col, label]) => <option key={col} value={col}>{label}</option>)}
-                </Select></label>
-            )}
-          </div>
-        </div>
+            </HeadPick>
+          </>}>
+          {view === 'cards' && (
+            <HeadPick label={t('정렬', 'Sort')} ui="카드 정렬" value={sort.col} onChange={(e) => { const s = CARD_SORTS.find(([col]) => col === e.target.value); if (s) setSort({ col: s[0], dir: s[2] }) }}>
+              {CARD_SORTS.some(([col]) => col === sort.col) ? null : <option value={sort.col}>{colOf(sort.col)?.label}</option>}
+              {CARD_SORTS.map(([col, label]) => <option key={col} value={col}>{label}</option>)}
+            </HeadPick>
+          )}
+        </PageHead>
         <div className="scroll pl-scroll" ref={scroll}>
           {error && <div className="banner danger">{t('논문 목록을 읽지 못했습니다: ', 'Could not read the paper list: ')}{error}</div>}
           {data && !data.library && <Empty className="pl-empty">{t('공용 라이브러리 폴더가 아직 없습니다. ', 'No shared library folder yet. ')}<LibraryLink />{t('에서 폴더를 정해 주세요.', ' is where you set it.')}</Empty>}
@@ -269,10 +262,10 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
 
 function PaperCards({ rows, ctx, picked, onPick, onSaved }: { rows: PaperRow[]; ctx: Ctx; picked: string | null; onPick(k: string | null): void; onSaved(m: string): void }) {
   return (
-    <div className="pl-cards">
+    <CardGrid fixed min="var(--pl-card-width)" className="pl-cards">
       <AddPaper look="card" onSaved={onSaved} onAdded={onPick} />
       {rows.map((p) => <PaperCard key={p.key} paper={p} projectTitle={ctx.projectTitle} on={picked === p.key} onClick={() => onPick(picked === p.key ? null : p.key)} />)}
-    </div>
+    </CardGrid>
   )
 }
 
@@ -284,20 +277,20 @@ function PaperCards({ rows, ctx, picked, onPick, onSaved }: { rows: PaperRow[]; 
 export function PaperCard({ paper: p, projectTitle, on, onClick, compact = false }: { paper: PaperRow; projectTitle(id: string): string; on?: boolean; onClick(): void; compact?: boolean }) {
   const who = [authorLine(p.authors), p.year].filter(Boolean).join(' · ')
   return (
-    <button className={cardClass({ link: true, on, className: `pl-card${compact ? ' lh-card' : ''}` })} data-ui="논문 카드" data-ui-item={p.key} onClick={onClick} onDoubleClick={() => openPdf(p)}>
-      <span className="kcard-pv"><PaperCover paper={p} /></span>
-      <span className="kcard-top"><span className="kcard-title" title={titleText(p.title)}><PaperTitle title={p.title} /></span></span>
-      {compact
-        ? <span className="kcard-bot" title={[p.authors.join(', '), p.year].filter(Boolean).join(' · ')}>{who && <span className="kcard-fill">{who}</span>}</span>
+    <Card link on={on} className={`pl-card${compact ? ' lh-card' : ''}`} role="button" tabIndex={0} aria-pressed={on} data-ui="논문 카드" data-ui-item={p.key}
+      onClick={onClick} onDoubleClick={() => openPdf(p)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick() } }}
+      preview={<PaperCover paper={p} />}
+      top={<span className="kcard-title" title={titleText(p.title)}><PaperTitle title={p.title} /></span>}
+      bottomTip={compact ? [p.authors.join(', '), p.year].filter(Boolean).join(' · ') : undefined}
+      bottom={compact
+        ? who && <span className="kcard-fill">{who}</span>
         : <>
-          <span className="kcard-body pl-card-sub" title={p.authors.join(', ')}>{who || ' '}</span>
-          <span className="kcard-bot">
-            {p.projects.length > 0 && <span className="kcard-fill">{p.projects.map(projectTitle).join(', ')}</span>}
-            <span className={`where-${p.pdf.where}`}>{CARD_WHERE[p.pdf.where]}</span>
-            {p.comments > 0 && <span className="pl-card-cm"><span className="ico">{Icon.comment}</span>{p.comments}</span>}
-          </span>
-        </>}
-    </button>
+          {p.projects.length > 0 && <span className="kcard-fill">{p.projects.map(projectTitle).join(', ')}</span>}
+          <span className={`where-${p.pdf.where}`}>{CARD_WHERE[p.pdf.where]}</span>
+          {p.comments > 0 && <span className="pl-card-cm"><span className="ico">{Icon.comment}</span>{p.comments}</span>}
+        </>}>
+      {!compact && <span className="pl-card-sub" title={p.authors.join(', ')}>{who || '\u00a0'}</span>}
+    </Card>
   )
 }
 
@@ -346,7 +339,6 @@ export function AddPaper({ look, onSaved, onAdded, compact = false }: { look: 'r
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const [hover, setHover] = useState(false)
   const [pending, setPending] = useState<File | null>(null)
   const done = (r: { key: string; existed: boolean; pdfError?: string }) => {
     announce(); onAdded(r.key); setEditing(false); setText(''); setPending(null); setErr('')
@@ -361,9 +353,8 @@ export function AddPaper({ look, onSaved, onAdded, compact = false }: { look: 'r
     if (pending) void run(() => papersApi.upload(pending, text.trim() || undefined))
     else if (text.trim()) void run(() => papersApi.add(text.trim()))
   }
-  const onDrop = (e: ReactDragEvent) => {
-    e.preventDefault(); setHover(false)
-    const file = [...e.dataTransfer.files].find((f) => f.name.toLowerCase().endsWith('.pdf'))
+  const onFiles = (files: File[]) => {
+    const file = files.find((f) => f.name.toLowerCase().endsWith('.pdf'))
     if (!file) { setErr(t('PDF 파일만 놓을 수 있습니다', 'Only PDF files can be dropped')); setEditing(true); return }
     setEditing(true)
     void (async () => {
@@ -374,28 +365,20 @@ export function AddPaper({ look, onSaved, onAdded, compact = false }: { look: 'r
       } finally { setBusy(false) }
     })()
   }
-  const dropProps = {
-    onDragOver: (e: ReactDragEvent) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); setHover(true) } },
-    onDragLeave: () => setHover(false),
-    onDrop,
-  }
+  const className = `pl-add${compact && look === 'card' ? ' lh-add' : ''}`
   if (!editing) {
-    return (
-      <button className={`pl-add add-card ${look}${compact && look === 'card' ? ' lh-add' : ''}${hover ? ' hover' : ''}`} data-ui="논문 더하기" onClick={() => setEditing(true)} {...dropProps}>
-        {t('＋ 논문 추가', '＋ Add paper')} <span className="muted">{t('arXiv 번호 · DOI, 또는 PDF를 여기에 놓기', 'arXiv ID · DOI, or drop a PDF here')}</span>
-      </button>
-    )
+    return <AddRow card={look === 'card'} className={className} ui="논문 더하기" onFiles={onFiles} onClick={() => setEditing(true)}
+      label={t('논문 추가', 'Add paper')} hint={t('arXiv 번호 · DOI, 또는 PDF를 여기에 놓기', 'arXiv ID · DOI, or drop a PDF here')} />
   }
   return (
-    <div className={`pl-add add-card ${look} editing${compact && look === 'card' ? ' lh-add' : ''}${hover ? ' hover' : ''}`} data-ui="논문 더하기" {...dropProps}>
+    <AddRow card={look === 'card'} className={className} ui="논문 더하기" onFiles={onFiles} label={t('논문 추가', 'Add paper')} error={err}>
       {pending && <span className="muted">{pending.name}:</span>}
       <input autoFocus value={text} disabled={busy} placeholder={pending ? t('이 PDF의 arXiv 번호나 DOI', 'arXiv ID or DOI of this PDF') : t('arXiv 번호(0000.00001)나 DOI(10.1103/…) — PDF를 놓아도 됩니다', 'arXiv ID (0000.00001) or DOI (10.1103/…). You can also drop a PDF')}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') { setEditing(false); setPending(null); setErr('') } }} />
       <Button sm primary disabled={busy || !text.trim()} onClick={submit}>{busy ? t('받는 중…', 'Downloading…') : t('추가', 'Add')}</Button>
       <Button sm ghost disabled={busy} onClick={() => { setEditing(false); setPending(null); setErr('') }}>{t('취소', 'Cancel')}</Button>
-      {err && <span className="pl-add-err">{err}</span>}
-    </div>
+    </AddRow>
   )
 }
 
