@@ -3,8 +3,6 @@
 /* 오른쪽 사이드바가 에이전트 대화일 때는 다른 화면의 에이전트 칸과 같은 폭 */
 .stage.fg.with-side:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) var(--right-w, 340px); }
 .fg-scroll { overflow: auto; }
-/* 목록 맨 위 찾기 칸 (11/29, 논문 목록의 .pl-find와 같은 자리) */
-.fg-find { display: flex; justify-content: center; padding: var(--sp-3) var(--sp-4) var(--sp-1); }
 .fg-empty { padding: var(--sp-4); }
 .fg-scroll > .banner { margin: var(--sp-3) var(--sp-4) 0; }
 
@@ -12,7 +10,8 @@
 .fg-side .nav .meta { font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 
 /* 카드 */
-.fg-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-3); padding: var(--sp-4); align-items: stretch; }
+/* 카드 격자 (CardGrid, 목록 페이지 부품) */
+.fg-cards { padding: var(--sp-4); }
 /* 그림 카드 (12/1 카드 틀 .kcard): 미리보기 칸에 그림(흰 종이), 상단줄 이름, 하단줄 형식 · 곳 · 쓰는 노트. 고른 카드는 틀의 바탕 */
 .fg-card .kcard-pv > .fg-pv { margin: 0; border-bottom: 0; }
 
@@ -23,24 +22,11 @@
 .fg-pv.big img, .fg-pv.big canvas { max-height: 296px; }
 .fg-pv-fail { font-size: var(--fs-xs); color: var(--text-3); text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; word-break: break-word; }
 
-/* 목록 */
-.fg-table { font-size: var(--fs-sm); padding-bottom: var(--sp-4); }
-.fg-tr { display: grid; grid-template-columns: minmax(160px, 2fr) 70px minmax(100px, 1fr) 80px minmax(140px, 1.4fr); align-items: center; border-bottom: 1px solid var(--line); cursor: default; }
-.fg-tr > span { padding: 6px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fg-tr .num { text-align: right; font-variant-numeric: tabular-nums; }
-.fg-tr:not(.fg-th):hover, .fg-tr.on { background: var(--bg-hover); }
-.fg-tr:focus-visible { outline: 2px solid var(--focus-line); outline-offset: -2px; }
-.fg-th { position: sticky; top: 0; background: var(--bg); color: var(--text-2); font-weight: var(--fw-medium); }
-.fg-tr .mono { font-size: var(--fs-xs); color: var(--text-2); }
+/* 목록 표 (ListTable, 목록 페이지 부품): 파일 이름은 작은 고정폭 글자 */
+.fg-file { font-size: var(--fs-xs); color: var(--text-2); }
 
-/* 더하기: 맨 앞 점선 카드 · 표 맨 위 점선 줄 */
-.fg-add { display: flex; flex-direction: column; border-radius: var(--r-lg); }
-.fg-add.card { min-height: 200px; }
-.fg-add.row { margin: var(--sp-2); padding: 0; max-width: 900px; border-radius: var(--r-md); }
-.fg-add-btn { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1); padding: var(--sp-3); color: inherit; font: inherit; text-align: center; }
-.fg-add.row .fg-add-btn { flex-direction: row; justify-content: flex-start; padding: var(--sp-2) var(--sp-3); }
-.fg-add .muted { color: var(--text-3); font-size: var(--fs-xs); }
-.fg-add-err { padding: 0 var(--sp-3) var(--sp-2); color: var(--danger); font-size: var(--fs-xs); }
+/* 더하기 카드: 빈 목록에서도 카드 높이 (모양은 AddRow, styles/parts/add-row.css) */
+.fg-add.as-card { min-height: 200px; }
 
 /* 오른쪽 사이드바: 고른 그림 */
 .fg-rs { background: var(--bg-side); }

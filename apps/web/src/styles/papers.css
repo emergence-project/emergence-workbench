@@ -11,15 +11,6 @@
   .pl .lib-head-right:empty { display: none; }
 }
 .pl-scroll { overflow: auto; }
-/* 사용자 지정 열이 넘치면 양 끝의 옅은 선으로 가로 스크롤을 알린다. */
-.pl-scroll:has(.pl-table) {
-  background:
-    linear-gradient(to right, var(--bg) 70%, transparent) left / var(--sp-6) 100% local,
-    linear-gradient(to left, var(--bg) 70%, transparent) right / var(--sp-6) 100% local,
-    linear-gradient(to right, var(--line-strong), transparent) left / var(--sp-3) 100% scroll,
-    linear-gradient(to left, var(--line-strong), transparent) right / var(--sp-3) 100% scroll;
-  background-repeat: no-repeat;
-}
 .pl-empty { padding: var(--sp-4); }
 .pl-scroll > .banner { margin: var(--sp-3) var(--sp-4) 0; }
 
@@ -29,32 +20,12 @@
 .pl-side-projects { margin-top: var(--sp-2); }
 .pl-side .nav .meta { font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 
-/* 표: 모든 칸은 한 줄, 넘치면 … */
-.pl-table { font-size: var(--fs-sm); padding-bottom: var(--sp-4); }
-.pl-tr { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); cursor: default; }
-.pl-tr:not(.pl-th):hover { background: var(--bg-hover); }
-.pl-tr.on { background: var(--bg-hover); }
-.pl-tr:focus-visible { outline: 2px solid var(--focus-line); outline-offset: -2px; }
-.pl-cell { flex: none; position: relative; padding: 6px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--text); }
-.pl-cell.num { text-align: right; font-variant-numeric: tabular-nums; }
-.pl-cell.where-cloud, .pl-card .where-cloud { color: var(--text-2); }
-.pl-cell.where-none, .pl-card .where-none { color: var(--text-3); }
+/* 머리줄 왼쪽의 보기 상자 (10/31 시안 1절). 표 · 머리줄 · 찾기 칸은 목록 페이지 부품(styles/parts/list-table.css · page-head.css) */
+/* 부품 예외: PDF 자리(클라우드 · 없음)를 칸 글자 색으로 보인다 */
+.lt-cell.where-cloud, .pl-card .where-cloud { color: var(--text-2); }
+/* 부품 예외: PDF 자리(클라우드 · 없음)를 칸 글자 색으로 보인다 */
+.lt-cell.where-none, .pl-card .where-none { color: var(--text-3); }
 .pl-wait { color: var(--text-2); }
-.pl-th { position: sticky; top: 0; z-index: 2; background: var(--bg); }
-.pl-th .pl-cell { padding: 0; color: var(--text-2); font-weight: var(--fw-medium); overflow: visible; }
-.pl-th .pl-cell.dragging { opacity: .45; }
-.pl-th .pl-cell.drop { box-shadow: inset 2px 0 0 var(--primary); }
-.pl-sort { display: flex; align-items: center; gap: var(--sp-1); width: 100%; height: 100%; padding: 7px 10px; text-align: left; color: inherit; font: inherit; cursor: pointer; overflow: hidden; }
-.pl-th .num .pl-sort { justify-content: flex-end; }
-.pl-sort:hover { color: var(--text); }
-.pl-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pl-dir { color: var(--text); }
-.pl-resize { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 1; }
-.pl-resize::after { content: ""; position: absolute; left: 3px; top: 25%; height: 50%; width: 1px; background: var(--line); }
-.pl-resize:hover::after { background: var(--line-strong); top: 0; height: 100%; }
-
-/* 찾기 (본문 맨 위 가운데)와 머리줄 왼쪽의 보기 상자 (10/31 시안 1절) */
-.pl-find { display: flex; justify-content: center; padding: var(--sp-3) var(--sp-4) var(--sp-1); }
 .pl-head-left { display: flex; align-items: center; gap: var(--sp-2); }
 .pl-head-left .crumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* 부품 예외: 머리줄 버튼(28px)과 높이를 맞춘다 */
@@ -67,27 +38,21 @@
 .pl-grip { color: var(--text-3); font-size: var(--fs-2xs); letter-spacing: -2px; }
 .pl-colreset { display: block; margin: var(--sp-1) var(--sp-2) 2px; }
 
-/* 더하기: 표 맨 위 점선 줄(머리 바로 아래), 카드 보기 맨 앞 점선 카드 */
-.pl-add { display: flex; align-items: center; gap: var(--sp-2); border-radius: var(--r-md); }
-.pl-add.row { margin: var(--sp-2) var(--sp-2); padding: var(--sp-2) var(--sp-3); width: calc(100% - 2 * var(--sp-2)); max-width: 900px; text-align: left; }
-.pl-add.card { flex-direction: column; justify-content: center; width: var(--pl-card-width); min-height: 280px; padding: var(--sp-3); text-align: center; }
-.pl-add.card.editing { justify-content: flex-start; align-items: stretch; }
-.pl-add .muted { color: var(--text-3); }
-.pl-add input { flex: 1; min-width: 0; height: 28px; padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); font: inherit; color: var(--text); }
-.pl-add-err { flex-basis: 100%; color: var(--danger); font-size: var(--fs-xs); }
-.pl-add.row.editing { flex-wrap: wrap; }
+/* 더하기 카드: 빈 목록에서도 카드 높이 (모양은 AddRow, styles/parts/add-row.css) */
+.pl-add.as-card { min-height: 280px; }
 
 /* 카드 */
-.pl-cards { display: grid; grid-template-columns: repeat(auto-fill, var(--pl-card-width)); grid-auto-rows: 1fr; gap: var(--sp-3); padding: var(--sp-4); align-items: stretch; }
+/* 카드 격자 (CardGrid fixed, 목록 페이지 부품) */
+.pl-cards { padding: var(--sp-4); }
 /* 논문 카드 (12/1 카드 틀 .kcard): 미리보기 칸에 표지, 상단줄 제목, 본문줄 저자 · 연도, 하단줄 프로젝트 · PDF 자리 · 코멘트 */
-.pl-cards > .pl-card { width: var(--pl-card-width); grid-template-rows: auto auto auto 1fr; }
+.pl-cards > .pl-card { grid-template-rows: auto auto auto 1fr; }
 .pl-card .kcard-pv > .pl-cover { margin: 0; border-radius: 0; }
 .pl-card > .kcard-bot { align-self: end; }
 .pl-cover { position: relative; display: block; aspect-ratio: 3 / 4; border-radius: var(--r-md); background: var(--bg-sunken); overflow: hidden; margin-bottom: var(--sp-1); }
 .pl-cover canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: 0; }
 .pl-cover.drawn canvas { opacity: 1; }
 .pl-cover-text { position: absolute; inset: 0; padding: var(--sp-3); font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--text-2); line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; }
-.pl-card-sub { font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-card-sub { display: block; font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pl-card-cm { display: inline-flex; align-items: center; gap: 2px; }
 .pl-card-cm .ico svg { width: 12px; height: 12px; }
 
@@ -127,9 +92,6 @@
 .pl-open .pl-rs .rs-col { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* 숨긴 기록 칸 (정보를 보는 동안에도 내려 두지 않는다, AgentSide.tsx InfoOrAgent) */
 .pl-open .pl-rs .rs-col[hidden] { display: none; }
-/* 카드 정렬: 넷이라 고르기 상자 (10/30 규칙 "넷 이상은 고르기 상자") */
-.pl-pick { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
-.pl-pick .mini-select { max-width: none; }
 
 /* 넣기 전 논문 (11/5): 오른쪽 정보 칸(제목 · 저자 · 초록), DOI 논문은 가운데에 출판사 링크 */
 .pr-info { padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3); }

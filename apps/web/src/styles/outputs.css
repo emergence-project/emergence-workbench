@@ -11,7 +11,8 @@
 .outputs-second.picking .outputs-count { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text); }
 .outputs-count .turn { color: var(--s-blocked); font-weight: var(--fw-strong); }
 .outputs-note { margin-left: var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
-.outputs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-3); padding: var(--sp-3) 0 var(--sp-2); }
+/* 카드 격자 (CardGrid, 목록 페이지 부품 12/5) */
+.outputs-grid { padding: var(--sp-3) 0 var(--sp-2); }
 .outputs-none, .outputs-empty { padding: var(--sp-4) 0; font-size: var(--fs-sm); }
 .outputs-fold { margin-top: var(--sp-1); }
 .outputs-fold-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) 2px 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-strong); cursor: pointer; }

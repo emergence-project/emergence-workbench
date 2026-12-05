@@ -1,0 +1,29 @@
+/* 목록 표 (ListTable.tsx, 목록 페이지 부품 12/5; 논문 표에서 옮김): 지식 · 논문 · 그림 목록이 같이 쓴다.
+ * 모든 칸은 한 줄, 넘치면 …. 머리줄은 위에 붙고, 머리를 누르면 정렬, 경계를 끌면 폭. 줄의 가리킴 · 고름 · 초점 모양은 하나다 */
+.lt-table { font-size: var(--fs-sm); padding-bottom: var(--sp-4); }
+.lt-tr { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); cursor: default; }
+.lt-tr:not(.lt-th):hover { background: var(--bg-hover); }
+.lt-tr.on { background: var(--bg-hover); }
+.lt-tr:focus-visible { outline: 2px solid var(--focus-line); outline-offset: -2px; }
+.lt-cell { flex: none; position: relative; padding: 6px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--text); }
+.lt-cell.num { text-align: right; font-variant-numeric: tabular-nums; }
+.lt-th { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+.lt-th .lt-cell { padding: 0; color: var(--text-2); font-weight: var(--fw-medium); overflow: visible; }
+.lt-sort { display: flex; align-items: center; gap: var(--sp-1); width: 100%; height: 100%; padding: 7px 10px; text-align: left; color: inherit; font: inherit; overflow: hidden; }
+button.lt-sort { cursor: pointer; }
+.lt-th .num .lt-sort { justify-content: flex-end; }
+button.lt-sort:hover { color: var(--text); }
+.lt-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-dir { color: var(--text); }
+.lt-resize { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 1; }
+.lt-resize::after { content: ""; position: absolute; left: 3px; top: 25%; height: 50%; width: 1px; background: var(--line); }
+.lt-resize:hover::after { background: var(--line-strong); top: 0; height: 100%; }
+/* 표를 담은 스크롤: 열이 넘치면 양 끝의 옅은 선으로 가로 스크롤을 알린다 */
+.scroll:has(> .lt-table) {
+  background:
+    linear-gradient(to right, var(--bg) 70%, transparent) left / var(--sp-6) 100% local,
+    linear-gradient(to left, var(--bg) 70%, transparent) right / var(--sp-6) 100% local,
+    linear-gradient(to right, var(--line-strong), transparent) left / var(--sp-3) 100% scroll,
+    linear-gradient(to left, var(--line-strong), transparent) right / var(--sp-3) 100% scroll;
+  background-repeat: no-repeat;
+}
