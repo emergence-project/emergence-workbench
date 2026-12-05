@@ -1,7 +1,7 @@
 import type { BlockStatus } from '@rw/core'
 import type { CSSProperties, KeyboardEvent } from 'react'
 import type { NoteCategory, TopicColor } from './api'
-import { Card, CardActions } from './Card'
+import { Card, CardActions } from './parts/Card'
 import { CardImage } from './CardImage'
 import { CardDescription, CardStar, cardTime, MathText, TagLine } from './cardParts'
 import { statusLabel } from './format'

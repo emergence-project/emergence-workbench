@@ -2,7 +2,7 @@ import { personId, type Author } from '@rw/core'
 import { useEffect, useMemo, useState } from 'react'
 import { AffiliationFields } from '../AffiliationFields'
 import { latexApi, networkApi, type PersonView, type S2Author } from '../api'
-import { Card } from '../Card'
+import { Card } from '../parts/Card'
 import { CardEditDialog } from '../CardEditDialog'
 import { FieldTags } from '../FieldTags'
 import { plural, t } from '../i18n'
@@ -10,6 +10,7 @@ import { forgetKept, useKept } from '../keptEdit'
 import { qk, queryClient } from '../queries'
 import { addedOf, announce, Avatar, useLatexSetup, withChange } from './people'
 import { Tag } from '../parts/Tag'
+import { Button } from '../parts/Button'
 
 /**
  * 사람 고치기 창 (10/5 22:36 "주제 카드 고치기처럼", 10/18 시안 5절): 주제 · 프로젝트 고치기와 같은 창(CardEditDialog).
@@ -149,8 +150,8 @@ function S2Pick({ name, value, onChange }: { name: string; value: string; onChan
       <span className="td-lab"><span>{t('Semantic Scholar 저자', 'Semantic Scholar author')}</span><span className="td-n">{value ? `ID ${value}` : t('비우면 arXiv 이름 검색', 'Empty: arXiv name search')}</span></span>
       <div className="s2-row">
         <input className="td-in" value={q} aria-label={t('찾을 이름', 'Name to search')} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void search() } }} />
-        <button type="button" className="btn" disabled={busy || !q.trim()} onClick={() => void search()}>{busy ? t('찾는 중…', 'Searching…') : t('찾기', 'Search')}</button>
-        {value && <button type="button" className="btn" onClick={() => onChange('')}>{t('비우기', 'Clear')}</button>}
+        <Button type="button" disabled={busy || !q.trim()} onClick={() => void search()}>{busy ? t('찾는 중…', 'Searching…') : t('찾기', 'Search')}</Button>
+        {value && <Button type="button" onClick={() => onChange('')}>{t('비우기', 'Clear')}</Button>}
       </div>
       {error && <span className="td-err">{error}</span>}
       {found && (found.length === 0 ? <span className="td-help">{t('찾은 저자가 없습니다', 'No author found')}</span> : (

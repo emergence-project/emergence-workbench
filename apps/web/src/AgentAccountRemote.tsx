@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { devicesApi, type AccountKind, type DeviceAccountJob, type Devices } from './api'
 import { t } from './i18n'
+import { Button, TextButton } from './parts/Button'
 
 /** 로그인 중 상태 (다른 기기의 알림 · 서버의 계정 목록이 함께 쓰는 모양) */
 export interface RemoteSigning { url?: string; userCode?: string; error?: string }
@@ -24,7 +25,7 @@ export function RemoteLoginButton({ device, kind, id, onDone, onError }: { devic
     setBusy(true)
     try { onDone(await accountJob(device, { op: 'login', kind, id })) } catch (e) { onError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
-  return <button className="btn" data-ui="다른 기기 로그인" disabled={busy} onClick={() => void go()}>{t('로그인', 'Sign in')}</button>
+  return <Button data-ui="다른 기기 로그인" disabled={busy} onClick={() => void go()}>{t('로그인', 'Sign in')}</Button>
 }
 
 /**
@@ -49,12 +50,12 @@ export function RemoteSignRow({ target, device, kind, id, signing, onDone, onSav
   if (!signing.url) return <span className="muted" data-ui="다른 기기 로그인 기다림">{t(`${device}가 로그인을 여는 중입니다. 로그인 주소가 곧 여기에 보입니다.`, `${device} is starting the sign-in. The sign-in link shows here shortly.`)}</span>
   return (
     <span className="ac-acct-signing" data-ui="다른 기기 로그인 단계">
-      <a className="a" href={signing.url} target="_blank" rel="noreferrer">{t('이 주소를 열어 그 계정으로 로그인하세요 ↗', 'Open this link and sign in with that account ↗')}</a>
+      <TextButton href={signing.url} target="_blank" rel="noreferrer">{t('이 주소를 열어 그 계정으로 로그인하세요 ↗', 'Open this link and sign in with that account ↗')}</TextButton>
       {kind === 'codex'
         ? signing.userCode && <span className="ac-acct-code">{t('로그인 페이지에 이 코드를 넣으세요', 'Enter this code on the sign-in page')} <code className="setup-cmd">{signing.userCode}</code><CopyCode text={signing.userCode} onSaved={onSaved} /></span>
         : <span className="ac-acct-code">
           <input className="input" value={code} placeholder={t('브라우저가 보여 준 코드', 'Code shown in the browser')} aria-label={t('로그인 코드', 'Sign-in code')} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && code.trim()) void send() }} />
-          <button className="btn" disabled={!code.trim() || busy} onClick={() => void send()}>{t('코드 넣기', 'Enter code')}</button>
+          <Button disabled={!code.trim() || busy} onClick={() => void send()}>{t('코드 넣기', 'Enter code')}</Button>
         </span>}
     </span>
   )
@@ -66,5 +67,5 @@ function CopyCode({ text, onSaved }: { text: string; onSaved(m: string): void })
     const failed = () => onSaved(t(`복사하지 못했습니다: ${text}`, `Could not copy: ${text}`))
     try { void navigator.clipboard.writeText(text).then(() => onSaved(t('복사했습니다. 로그인 페이지에 붙여 넣으세요', 'Copied. Paste it on the sign-in page')), failed) } catch { failed() }
   }
-  return <button className="btn" onClick={copy}>{t('코드 복사', 'Copy code')}</button>
+  return <Button onClick={copy}>{t('코드 복사', 'Copy code')}</Button>
 }

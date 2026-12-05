@@ -10,6 +10,7 @@ import { qk } from './queries'
 import { plural, t } from './i18n'
 import { Icon } from './icons'
 import { go } from './router'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 기록 안의 수정 검토 (10/28 사용자 정정 "이동하지 않고 사이드바에서"): 기록의 대화가 고친 노트의 바뀐 곳을 기록 아래에 펼친다.
@@ -28,7 +29,7 @@ export function InlineEdits({ rid, files, cards = true }: { rid: string; files: 
   if (!reviews) return <p className="muted ie-empty">…</p>
   if (held.length) return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} k={r.key} title={r.title} rid={rid} />)}{cards
     ? held.map((s) => <SuggestionCard key={s.id} s={s} rid={rid} options={options} />)
-    : <p className="muted ie-held" data-ui="기록 안 제안 안내">{t(`내 문단에 대한 제안 ${held.length}개가 기다립니다.`, `Waiting: ${plural(held.length, 'suggestion')} on your paragraphs.`)} <button type="button" className="a" onClick={() => go({ page: 'edits', rid })}>{t('수정 검토에서 보기', 'Open in edit review')} ›</button></p>}</div>
+    : <p className="muted ie-held" data-ui="기록 안 제안 안내">{t(`내 문단에 대한 제안 ${held.length}개가 기다립니다.`, `Waiting: ${plural(held.length, 'suggestion')} on your paragraphs.`)} <TextButton type="button" onClick={() => go({ page: 'edits', rid })}>{t('수정 검토에서 보기', 'Open in edit review')} ›</TextButton></p>}</div>
   if (!rows.length) return <p className="muted ie-empty">{t('검토할 고친 곳이 없습니다 (모두 승인했거나 되돌림).', 'No changes left to review (all approved or reverted).')}</p>
   return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} k={r.key} title={r.title} rid={rid} />)}</div>
 }
@@ -64,7 +65,7 @@ export function InlineReview({ k, title, rid }: { k: string; title: string; rid:
         <span className="ie-name" title={title}>{title}</span>
         <span className="muted">{t(`변경사항 ${rv.hunks.length}`, `${rv.hunks.length} changed`)}</span>
         <span className="sp" />
-        <button className="icon-btn sm" data-ui="넓게 보기" data-tip={t('수정 검토에서 넓게 보기', 'Open wide in edit review')} aria-label={t('넓게 보기', 'Open wide')} onClick={() => go({ page: 'edits', rid, key: k })}>{Icon.widen}</button>
+        <IconButton sm data-ui="넓게 보기" data-tip={t('수정 검토에서 넓게 보기', 'Open wide in edit review')} aria-label={t('넓게 보기', 'Open wide')} onClick={() => go({ page: 'edits', rid, key: k })}>{Icon.widen}</IconButton>
       </div>
       {fail && <p className="error ie-fail">{fail}</p>}
       {rv.hunks.map((h) => <InlineHunk key={h.id} h={h} busy={busy} render={rv.target.kind === 'concept' || (rv.target.kind === 'note' && rv.target.file.endsWith('.md')) ? render : undefined} onAct={act} />)}
@@ -92,9 +93,9 @@ function InlineHunk({ h, busy, render, onAct }: { h: EditHunk; busy: boolean; re
         <span className="ie-sec muted" title={h.section}>{h.section?.split(' › ').pop() ?? t('제목 앞', 'Before the first heading')}</span>
         <span className="sp" />
         {editing === null && <>
-          <button className="icon-btn sm" disabled={busy} data-ui="고치기 버튼" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} onClick={() => setEditing(h.current)}>{Icon.pencil}</button>
-          <button className="icon-btn sm" disabled={busy} data-ui="되돌리기 버튼" data-tip={t('되돌리기', 'Revert')} aria-label={t('되돌리기: 이 부분만 수정 전 글로', 'Revert: put back the text from before the edit, for this part only')} onClick={() => void onAct(h, 'revert')}>{Icon.revert}</button>
-          <button className="icon-btn sm" disabled={busy} data-ui="승인 버튼" data-tip={t('승인', 'Approve')} aria-label={t('승인: 이 고침을 받아들입니다 (파일은 그대로)', 'Approve: accept this edit (the file stays as it is)')} onClick={() => void onAct(h, 'accept')}>{Icon.approve}</button>
+          <IconButton sm disabled={busy} data-ui="고치기 버튼" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} onClick={() => setEditing(h.current)}>{Icon.pencil}</IconButton>
+          <IconButton sm disabled={busy} data-ui="되돌리기 버튼" data-tip={t('되돌리기', 'Revert')} aria-label={t('되돌리기: 이 부분만 수정 전 글로', 'Revert: put back the text from before the edit, for this part only')} onClick={() => void onAct(h, 'revert')}>{Icon.revert}</IconButton>
+          <IconButton sm disabled={busy} data-ui="승인 버튼" data-tip={t('승인', 'Approve')} aria-label={t('승인: 이 고침을 받아들입니다 (파일은 그대로)', 'Approve: accept this edit (the file stays as it is)')} onClick={() => void onAct(h, 'accept')}>{Icon.approve}</IconButton>
         </>}
       </div>
       <div className="ie-base" ref={baseRef} key={`b${epoch}`}>
@@ -104,8 +105,8 @@ function InlineHunk({ h, busy, render, onAct }: { h: EditHunk; busy: boolean; re
         {editing !== null ? <>
           <textarea className="ae-edit" aria-label={t('고칠 글', 'Text to edit')} value={editing} rows={Math.min(12, Math.max(3, editing.split('\n').length + 1))} onChange={(e) => setEditing(e.target.value)} autoFocus />
           <div className="ie-edit-acts">
-            <button className="btn sm" disabled={busy} onClick={close}>{t('취소', 'Cancel')}</button>
-            <button className="btn sm primary" disabled={busy} onClick={() => void onAct(h, 'edit', editing).then((ok) => { if (ok) close() })}>{t('저장', 'Save')}</button>
+            <Button sm disabled={busy} onClick={close}>{t('취소', 'Cancel')}</Button>
+            <Button sm primary disabled={busy} onClick={() => void onAct(h, 'edit', editing).then((ok) => { if (ok) close() })}>{t('저장', 'Save')}</Button>
           </div>
         </> : <div ref={curRef} key={`c${epoch}`}>
           {h.current ? <Text text={h.current} render={render} /> : <p className="ae-none">{t('지운 문단', 'Removed paragraph')}</p>}

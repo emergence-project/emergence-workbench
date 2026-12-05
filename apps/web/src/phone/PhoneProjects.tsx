@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import type { BlockStatus } from '@rw/core'
 import { api, commentsApi, notesApi, tasksApi, type NoteRow, type ResearchListItem } from '../api'
-import { Card, CardTitle } from '../Card'
+import { Card, CardTitle } from '../parts/Card'
 import { CardDescription } from '../cardParts'
 import { projectColor } from '../format'
 import { t } from '../i18n'
@@ -12,12 +12,13 @@ import { qk } from '../queries'
 import { RecordList } from '../RecordList'
 import { recordRoute } from '../recordsPanelHelpers'
 import { go, type Route } from '../router'
-import { StatusDot } from '../StatusDot'
+import { StatusDot } from '../parts/StatusDot'
 import { judgeOrder } from '../taskView'
 import { TaskCard } from '../WorkTasks'
 import { useTurns } from './turns'
 import { Empty } from '../parts/Empty'
 import { Segmented } from '../parts/Segmented'
+import { TextButton } from '../parts/Button'
 
 /**
  * 폰의 프로젝트 탭 (10/31 폰 시안 https://claude.ai/artifact/M7D5NatDAN9agDCJTmPpop, 2단계 "프로젝트와 노트 읽기"):
@@ -100,7 +101,7 @@ function ProjectList({ projects, empty }: { projects: ResearchListItem[]; empty:
 function Head({ back, backLabel, title, children }: { back: Route; backLabel: string; title: ReactNode; children?: ReactNode }) {
   return (
     <div className="ph-nav">
-      <button className="a ph-back" onClick={() => go(back)}>{Icon.back}{backLabel}</button>
+      <TextButton className="ph-back" onClick={() => go(back)}>{Icon.back}{backLabel}</TextButton>
       <h1>{title}</h1>
       {children}
     </div>

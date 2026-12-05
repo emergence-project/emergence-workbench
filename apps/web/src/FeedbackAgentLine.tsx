@@ -8,6 +8,7 @@ import { isLive } from './AgentChats'
 import { Icon } from './icons'
 import { HERE, t } from './i18n'
 import { qk } from './queries'
+import { IconButton } from './parts/Button'
 
 /** 피드백 항목을 맡은 대화와 그 상태. 사용자가 그 뒤에 답했으면(승인 · 수정 · 진행 · 중단) 지난 대화는 보이지 않는다(show) */
 export function useFeedbackChat(e: FeedbackItem) {
@@ -41,7 +42,7 @@ export function AgentLine({ e }: { e: FeedbackItem }) {
     <>
       {error && <span className="error-text fbp-agent-error" role="alert">{error}</span>}
       {/* 고치기 · 지우기처럼 마우스를 올릴 때만 보이는 아이콘 (10/28 20:08 반려) */}
-      <button type="button" className="icon-btn fbp-hand hover-actions" data-ui="에이전트에게 맡기기" disabled={busy} aria-label={t('에이전트에게 맡기기', 'Hand to agent')} title={t(`에이전트에게 맡기기: 이 피드백을 ${HERE.ko}의 Claude에게 맡깁니다. 따로 둔 작업 폴더에서 고치고 시험한 뒤 PR을 엽니다`, `Hand to agent: Claude on ${HERE.en} fixes and tests it in a separate work folder, then opens a PR`)} onClick={() => void handOff()}>{Icon.spark}</button>
+      <IconButton type="button" className="fbp-hand hover-actions" data-ui="에이전트에게 맡기기" disabled={busy} aria-label={t('에이전트에게 맡기기', 'Hand to agent')} title={t(`에이전트에게 맡기기: 이 피드백을 ${HERE.ko}의 Claude에게 맡깁니다. 따로 둔 작업 폴더에서 고치고 시험한 뒤 PR을 엽니다`, `Hand to agent: Claude on ${HERE.en} fixes and tests it in a separate work folder, then opens a PR`)} onClick={() => void handOff()}>{Icon.spark}</IconButton>
     </>
   )
 }

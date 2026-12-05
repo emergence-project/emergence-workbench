@@ -5,6 +5,7 @@ import { eulReul, josa, t } from '../i18n'
 import { qk, queryClient } from '../queries'
 import { PersonCard } from './PersonCard'
 import { announce, useLatexSetup } from './people'
+import { Button } from '../parts/Button'
 
 /**
  * 함께하는 사람 (10/4 20:49): 내 페이지에는 노트 저자(노트를 내보낼 때 고를 수 있는 사람, 19:08 "내 페이지에서 관리"), 모든 사람 페이지에 함께 쓴 사람.
@@ -32,7 +33,7 @@ export function NoteAuthors({ person, people, onSaved }: { person: PersonView; p
         <div className="net-profile-authors" data-ui="저자와 소속">
           <div className="net-sub-head">
             <b>{t('노트 저자', 'Note authors')}</b><span className="muted">{t('노트를 내보낼 때 고를 수 있는 사람', 'People you can choose when exporting notes')}</span><span className="sp" />
-            <button className="btn" data-ui="저자 더하기" disabled={!authors} onClick={() => void add()}>{t('＋ 저자 추가', '＋ Add author')}</button>
+            <Button data-ui="저자 더하기" disabled={!authors} onClick={() => void add()}>{t('＋ 저자 추가', '＋ Add author')}</Button>
           </div>
           {!authors ? <p className="muted">{t('불러오는 중…', 'Loading…')}</p> : (
             <div className="net-cards">

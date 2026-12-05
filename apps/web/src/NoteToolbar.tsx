@@ -4,6 +4,7 @@ import { relativeTime } from './format'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { Segmented } from './parts/Segmented'
+import { Button, IconButton } from './parts/Button'
 
 /**
  * 노트 머리줄 (10/5 시안 "노트 도구 줄"): 연구노트 · 계산 노트 · 보조 노트가 같은 줄을 쓴다.
@@ -98,11 +99,11 @@ export function NoteToolbar({ ui = '노트 도구 줄', title, status, save, sav
           </span>
           <div className="nt-actions">
               {extra}
-              {editing ? <button className="icon-btn on" data-ui="다 고침" data-tip={t('보기로 (Esc)', 'View (Esc)')} aria-label={t('보기로', 'View')} disabled={doneDisabled} onClick={onDone}>{Icon.eye}</button>
-                : onEdit && <button className="icon-btn" data-ui="고치기" data-tip={`${t('수정', 'Edit')} · ${saveLabel}`} aria-label={t('수정', 'Edit')} disabled={editDisabled} onClick={onEdit}>{Icon.pencil}</button>}
-              {onCompile && <button className="btn primary btn-icon nt-play" data-ui={compileUi} disabled={compileDisabled || compiling} aria-label={compileTip ?? t('컴파일', 'Compile')} title={t(`${compileTip ?? '컴파일'} — 컴파일하고 PDF를 엽니다${compileKey ? ' (⌘↵)' : ''}`, `${compileTip ?? 'Compile'}: compile and open the PDF${compileKey ? ' (⌘↵)' : ''}`)} onClick={onCompile}>{compiling ? '…' : Icon.play}</button>}
+              {editing ? <IconButton on data-ui="다 고침" data-tip={t('보기로 (Esc)', 'View (Esc)')} aria-label={t('보기로', 'View')} disabled={doneDisabled} onClick={onDone}>{Icon.eye}</IconButton>
+                : onEdit && <IconButton data-ui="고치기" data-tip={`${t('수정', 'Edit')} · ${saveLabel}`} aria-label={t('수정', 'Edit')} disabled={editDisabled} onClick={onEdit}>{Icon.pencil}</IconButton>}
+              {onCompile && <Button primary className="btn-icon nt-play" data-ui={compileUi} disabled={compileDisabled || compiling} aria-label={compileTip ?? t('컴파일', 'Compile')} title={t(`${compileTip ?? '컴파일'} — 컴파일하고 PDF를 엽니다${compileKey ? ' (⌘↵)' : ''}`, `${compileTip ?? 'Compile'}: compile and open the PDF${compileKey ? ' (⌘↵)' : ''}`)} onClick={onCompile}>{compiling ? '…' : Icon.play}</Button>}
               <span className="nt-more" ref={box}>
-                <button className={`icon-btn${open ? ' on' : ''}`} data-ui="더 보기 메뉴" data-tip={t('더 보기', 'More')} aria-label={t('더 보기', 'More')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{Icon.more}</button>
+                <IconButton on={open} data-ui="더 보기 메뉴" data-tip={t('더 보기', 'More')} aria-label={t('더 보기', 'More')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{Icon.more}</IconButton>
                 {open && (
                   <div className="menu nt-menu" role="menu" data-ui="더 보기 항목">
                     {items.map((it) => (

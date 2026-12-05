@@ -3,17 +3,17 @@ import { SendBox } from './SendArea'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ConflictError, taskRules, tasksApi, type NewTask, type OpenTodo, type Task, type TaskDiagnostic, type Topic, type Verdict } from './api'
-import { Dialog } from './dialogs'
+import { Dialog } from './parts/Dialog'
 import type { FlashAction } from './flash'
 import { isoDay, monthDay } from './format'
 import { WEEK_DAYS, weekStartOf } from './homeData'
 import { Icon } from './icons'
-import { AgentTag } from './NameTag'
+import { AgentTag } from './parts/NameTag'
 import { useDismiss } from './useDismiss'
 import { useTaskScan } from './projectQueries'
 import { qk } from './queries'
 import { go } from './router'
-import { StatusDot } from './StatusDot'
+import { StatusDot } from './parts/StatusDot'
 import { agentName, agentPrompt, briefCounts, cardAsks, cardConclusion, judgeFace, needsJudgment, TASK_DOT, TASK_STATE_LABEL, taskTiming, weekItems, type WeekItem, type WeekMark } from './taskView'
 import { t } from './i18n'
 import { MarkIcon } from './marks'
@@ -21,6 +21,7 @@ import { draftMap } from './unsent'
 import { ListArea } from './ListArea'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 기록 화면의 맡긴 일 (10/7 사용자 결정, 시안 v31. 10/21 작업 탭을 기록 안으로 합침): 브리핑 · 한 주 달력, 판단 카드, 맡긴 일 목록, 맡기기 창.
@@ -71,8 +72,8 @@ export async function sendJudgment(rid: string, tk: Task, verdict: Verdict, extr
  */
 export function JudgeButtons({ onApprove, onSendBack, approveTip = t('승인', 'Approve') }: { onApprove(): void; onSendBack(): void; approveTip?: string }) {
   return <>
-    <button className="icon-btn" data-ui="수정 요청" data-tip={t('의견 보내기', 'Send comment')} aria-label={t('의견 보내기', 'Send comment')} onClick={onSendBack}>{Icon.comment}</button>
-    <button className="icon-btn" data-ui="승인" data-tip={approveTip} aria-label={approveTip} onClick={onApprove}>{Icon.approve}</button>
+    <IconButton data-ui="수정 요청" data-tip={t('의견 보내기', 'Send comment')} aria-label={t('의견 보내기', 'Send comment')} onClick={onSendBack}>{Icon.comment}</IconButton>
+    <IconButton data-ui="승인" data-tip={approveTip} aria-label={approveTip} onClick={onApprove}>{Icon.approve}</IconButton>
   </>
 }
 
@@ -83,7 +84,7 @@ export function TaskMoreMenu({ items }: { items: { label: string; dot?: 'blocked
   useDismiss(open, box, () => setOpen(false))
   return (
     <span className="tk-more" ref={box}>
-      <button className={`icon-btn${open ? ' on' : ''}`} data-ui="더 보기 메뉴" data-tip={t('더 보기', 'More')} aria-label={t('더 보기', 'More')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{Icon.more}</button>
+      <IconButton on={open} data-ui="더 보기 메뉴" data-tip={t('더 보기', 'More')} aria-label={t('더 보기', 'More')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{Icon.more}</IconButton>
       {open && <div className="menu tk-menu" role="menu" data-ui="더 보기 항목">
         {items.map((it) => <button key={it.label} role="menuitem" onClick={() => { setOpen(false); it.onClick() }}>{it.dot && <span className={`g ${it.dot}`} aria-hidden />}{it.label}</button>)}
       </div>}
@@ -98,8 +99,8 @@ export function SendBackRow({ onSend, onCancel }: { onSend(note: string): void; 
     <form className="tk-return" data-ui="수정 요청 입력란" onSubmit={(e) => { e.preventDefault(); if (note.trim()) onSend(note.trim()) }}>
       <input autoFocus value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') onCancel() }}
         placeholder={t('무엇을 고칠지 한 줄 (그만둘 일이면 "하지 마")', 'What to change, in one line ("don\'t do it" to stop the task)')} aria-label={t('수정할 내용', 'What to revise')} />
-      <button className="btn" type="submit" disabled={!note.trim()}>{t('보내기', 'Send')}</button>
-      <button className="icon-btn" type="button" data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={onCancel}>{Icon.x}</button>
+      <Button type="submit" disabled={!note.trim()}>{t('보내기', 'Send')}</Button>
+      <IconButton type="button" data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={onCancel}>{Icon.x}</IconButton>
     </form>
   )
 }
@@ -168,8 +169,8 @@ export function TaskCard({ rid, task: tk, open, onToggle, onSaved, reload, onEdi
         </div>
         <div className="tk-actions">
           {proposed
-            ? <button className="btn" data-ui="고쳐서 승인" onClick={() => onEditProposal(tk)}>{Icon.pencil}{t('고쳐서 승인', 'Edit and approve')}</button>
-            : <button className="btn" data-ui="보고서 열기" onClick={() => go({ page: 'task', rid, task: tk.id })}>{t('보고서 열기', 'Open report')}</button>}
+            ? <Button data-ui="고쳐서 승인" onClick={() => onEditProposal(tk)}>{Icon.pencil}{t('고쳐서 승인', 'Edit and approve')}</Button>
+            : <Button data-ui="보고서 열기" onClick={() => go({ page: 'task', rid, task: tk.id })}>{t('보고서 열기', 'Open report')}</Button>}
           <span className="sp" />
           <JudgeButtons approveTip={proposed ? t('승인: 이 종결 조건으로 시작', 'Approve: start with these completion criteria') : t('승인', 'Approve')} onApprove={() => void judge('approve')} onSendBack={() => setSendBack(true)} />
           <TaskMoreMenu items={[{ label: t('멈춤으로 두기', 'Set to blocked'), dot: 'blocked', onClick: () => void judge('pause') }, { label: t('폐기', 'Drop'), dot: 'stopped', onClick: () => void judge('discard') }]} />
@@ -221,9 +222,9 @@ export function TaskWeek({ rid, tasks, entries, todos, now = new Date() }: { rid
         <span>{t(`이번 주 마감 ${c.due}`, `${c.due} due this week`)}</span>
         {lastDays !== null && <span className="muted">{t('마지막 결과', 'Last result')} {lastDays === 0 ? t('오늘', 'today') : t(`${lastDays}일 전`, `${lastDays} d ago`)}</span>}
         <span className="sp" />
-        <button className="icon-btn sm" aria-label={t('지난주', 'Last week')} data-tip={t('지난주', 'Last week')} onClick={() => shift(-1)}>‹</button>
-        <button className="a" onClick={() => { setPicked(null); setStart(weekStartOf(now)) }}>{t('이번 주', 'This week')}</button>
-        <button className="icon-btn sm" aria-label={t('다음 주', 'Next week')} data-tip={t('다음 주', 'Next week')} onClick={() => shift(1)}>›</button>
+        <IconButton sm aria-label={t('지난주', 'Last week')} data-tip={t('지난주', 'Last week')} onClick={() => shift(-1)}>‹</IconButton>
+        <TextButton onClick={() => { setPicked(null); setStart(weekStartOf(now)) }}>{t('이번 주', 'This week')}</TextButton>
+        <IconButton sm aria-label={t('다음 주', 'Next week')} data-tip={t('다음 주', 'Next week')} onClick={() => shift(1)}>›</IconButton>
       </div>
       <div className="tk-wk" data-ui="주 칸">
         {days.map((iso, i) => {
@@ -239,11 +240,11 @@ export function TaskWeek({ rid, tasks, entries, todos, now = new Date() }: { rid
         })}
       </div>
       {picked && <div className="tk-day" data-ui="하루 자세히">
-        <div className="tk-day-h">{monthDay(picked)} ({WEEK_DAYS[new Date(`${picked}T00:00`).getDay()]}) <button className="icon-btn" data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={() => setPicked(null)}>{Icon.x}</button></div>
+        <div className="tk-day-h">{monthDay(picked)} ({WEEK_DAYS[new Date(`${picked}T00:00`).getDay()]}) <IconButton data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={() => setPicked(null)}>{Icon.x}</IconButton></div>
         {itemsOn(picked).map((x) => (
           <div key={x.key} className={`tk-day-i m-${x.mark}`}>
             <span className="tm">{x.time}</span><Mark m={x.mark} /><span className="tx">{x.text}</span>
-            {x.task ? <button className="a" onClick={() => openItem(x)}>{t('보고서', 'Report')}</button> : <span />}
+            {x.task ? <TextButton onClick={() => openItem(x)}>{t('보고서', 'Report')}</TextButton> : <span />}
           </div>
         ))}
         {!itemsOn(picked).length && <p className="muted tk-none">{t('이날은 기록이 없습니다.', 'No records on this day.')}</p>}
@@ -319,8 +320,8 @@ export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload
     <Dialog title={head} ui="맡기기" wide onClose={onClose} footer={<>
       <span className="muted tk-path">{proposal ? draft.from?.file : t('workbench/tasks/에 작업 파일 하나가 생깁니다', 'Creates one task file in workbench/tasks/')}</span>
       <span className="sp" />
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" disabled={!ready || busy} onClick={() => void submit()} title="⌘↵">{proposal ? t('승인', 'Approve') : t('맡기기', 'Delegate')}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button primary disabled={!ready || busy} onClick={() => void submit()} title="⌘↵">{proposal ? t('승인', 'Approve') : t('맡기기', 'Delegate')}</Button>
     </>}>
       <SendBox className="tk-form" onSend={() => void submit()}>
         {error && <div className="banner danger" role="alert">{error}</div>}

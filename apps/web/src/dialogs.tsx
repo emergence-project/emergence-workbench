@@ -1,26 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { t } from './i18n'
-
-export function Dialog({ title, ui, children, onClose, footer, wide }: {
-  title: string; children: ReactNode; footer: ReactNode; onClose(): void; wide?: boolean
-  /** 피드백 모드에서 보이는 부위 이름. 제목이 길 때만 따로 준다 */
-  ui?: string
-}) {
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.isComposing) onClose() }
-    window.addEventListener('keydown', on)
-    return () => window.removeEventListener('keydown', on)
-  }, [onClose])
-  return (
-    <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className={`dialog${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} data-ui={`${ui ?? title} 창`}>
-        <div className="dialog-head" data-ui="제목">{title}</div>
-        {children != null && children !== false && <div className="dialog-body">{children}</div>}
-        <div className="dialog-foot" data-ui="아래 버튼">{footer}</div>
-      </div>
-    </div>
-  )
-}
+import { TextButton } from './parts/Button'
 
 export interface Defs { commands: string[]; environments: string[] }
 export type { Inspection } from './api'
@@ -100,7 +80,7 @@ export function PreamblePicker({ library, repo, libPicked, repoPicked, onToggleL
         )}
       <div className="pick-foot" data-ui="설명·미리보기">
         <span className="muted">{t('번호 순서대로 불러옵니다. ', 'Loaded in numbered order. ')}<s>{t('취소선', 'Struck-through')}</s>{t('은 같은 이름이 이 저장소 서식에 있어 그쪽이 쓰이는 것입니다.', " items have the same name in this repository's template, so that one is used.")}</span>
-        <button type="button" className="a" onClick={() => setPreview((v) => !v)}>{preview ? t('미리보기 닫기', 'Close preview') : t('만들어질 preamble.tex 보기', 'Preview preamble.tex')}</button>
+        <TextButton type="button" onClick={() => setPreview((v) => !v)}>{preview ? t('미리보기 닫기', 'Close preview') : t('만들어질 preamble.tex 보기', 'Preview preamble.tex')}</TextButton>
       </div>
       {preview && (
         <pre className="pick-preview">{lines.length ? lines.join('\n') : '% 고른 것이 없어 기본 서식을 씁니다'}{'\n'}% 이 프로젝트에서만 쓰는 기호는 아래에 적는다.</pre>

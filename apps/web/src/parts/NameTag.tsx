@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import type { AgentKind } from './api'
-import { accountApi, googleApi, networkApi } from './api'
-import { AgentLogo } from './agentLogos'
-import { t } from './i18n'
-import { meOf } from './network/people'
-import { qk } from './queries'
-import { agentName } from './taskView'
+import type { AgentKind } from '../api'
+import { accountApi, googleApi, networkApi } from '../api'
+import { AgentLogo } from '../agentLogos'
+import { t } from '../i18n'
+import { meOf } from '../network/people'
+import { qk } from '../queries'
+import { agentName } from '../taskView'
 
 /**
  * 이름 태그 (12/1 사용자 결정 「카드 통일」 › 이름 태그): 에이전트는 로고 + 이름, 사용자는 계정 사진 + 「나」. 어느 화면에서나 같은 모양.

@@ -13,6 +13,7 @@ import { store } from './store'
 import { SUBJECTS_CHANGED, useSubjects } from './SubjectPicker'
 import { t as tl } from './i18n'
 import { Segmented } from './parts/Segmented'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 지식 지도 (2026-11-28 "지식 지도 방식 개선", 설계 결정 6개). 보기는 둘뿐:
@@ -107,8 +108,8 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
         <div className="pane-head bar3 kn-map-bar" data-ui="지식 지도 머리줄">
           {f ? (
             <span className="kn-map-what kn-trail">
-              <a className="a" onClick={toWhole}>{tl('전체 지도', 'Full map')}</a> ›{' '}
-              {trail.map((k) => <span key={k}><a className="a" onClick={() => toFocus(k)}>{byKey.get(k)?.title ?? k}</a> › </span>)}
+              <TextButton type="button" onClick={toWhole}>{tl('전체 지도', 'Full map')}</TextButton> ›{' '}
+              {trail.map((k) => <span key={k}><TextButton type="button" onClick={() => toFocus(k)}>{byKey.get(k)?.title ?? k}</TextButton> › </span>)}
               <b>{shown}</b>
             </span>
           ) : (
@@ -124,18 +125,18 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
             )}
           </div>
           <div className="kn-map-act" data-ui="지식 지도 머리줄 행동">
-            <button className="icon-btn kn-zoom-step" data-ui="축소" aria-label={tl('축소', 'Zoom out')} title={tl('축소', 'Zoom out')} disabled={zoom.atMin} onClick={() => graph.current?.zoomOut()}>{Icon.minus}</button>
+            <IconButton className="kn-zoom-step" data-ui="축소" aria-label={tl('축소', 'Zoom out')} title={tl('축소', 'Zoom out')} disabled={zoom.atMin} onClick={() => graph.current?.zoomOut()}>{Icon.minus}</IconButton>
             <button className="zoom-pct" data-ui="맞추기 비율" title={tl('화면에 맞추기 (100%)', 'Fit to screen (100%)')} onClick={() => graph.current?.fit()}>{zoom.pct}%</button>
-            <button className="icon-btn kn-zoom-step" data-ui="확대" aria-label={tl('확대', 'Zoom in')} title={tl('확대', 'Zoom in')} disabled={zoom.atMax} onClick={() => graph.current?.zoomIn()}>{Icon.plus}</button>
-            <button className="icon-btn kn-fit" data-ui="화면에 맞추기" aria-label={tl('화면에 맞추기', 'Fit to screen')} title={tl('화면에 맞추기', 'Fit to screen')} onClick={() => graph.current?.fit()}>{Icon.maximize}</button>
+            <IconButton className="kn-zoom-step" data-ui="확대" aria-label={tl('확대', 'Zoom in')} title={tl('확대', 'Zoom in')} disabled={zoom.atMax} onClick={() => graph.current?.zoomIn()}>{Icon.plus}</IconButton>
+            <IconButton className="kn-fit" data-ui="화면에 맞추기" aria-label={tl('화면에 맞추기', 'Fit to screen')} title={tl('화면에 맞추기', 'Fit to screen')} onClick={() => graph.current?.fit()}>{Icon.maximize}</IconButton>
             <span className="tb-sep kn-sep" />
-            <button ref={legendBtn} className={`icon-btn${folded ? '' : ' on'}`} data-ui="범례 보기" aria-pressed={!folded} aria-label={tl('범례', 'Legend')} title={folded ? tl('범례 펴기', 'Show legend') : tl('범례 접기', 'Hide legend')} onClick={() => setFolded(!folded)}>{Icon.help}</button>
+            <IconButton ref={legendBtn} on={!folded} data-ui="범례 보기" aria-pressed={!folded} aria-label={tl('범례', 'Legend')} title={folded ? tl('범례 펴기', 'Show legend') : tl('범례 접기', 'Hide legend')} onClick={() => setFolded(!folded)}>{Icon.help}</IconButton>
             {colorable && (
               <span className="kg-colors-anchor">
-                <button className="btn kg-colors-btn" data-ui="분야 색" aria-expanded={colorsOpen} title={tl('분야 색 바꾸기', 'Change field colors')} onClick={() => setColorsOpen(!colorsOpen)}>
+                <Button className="kg-colors-btn" data-ui="분야 색" aria-expanded={colorsOpen} title={tl('분야 색 바꾸기', 'Change field colors')} onClick={() => setColorsOpen(!colorsOpen)}>
                   <span className="kg-dots" aria-hidden="true">{fields.slice(0, 4).map((x) => <i key={x.field} style={{ background: hex.get(x.field) }} />)}</span>
                   <span className="kg-colors-label">{tl('분야 색', 'Field colors')}</span>
-                </button>
+                </Button>
                 {colorsOpen && <ColorPanel fields={fields.map((x) => x.field).filter((x) => idOf(x))} colors={colors} hasChosen={chosen.size > 0}
                   onPick={(field, c) => { void saveColors(swapColor(colors, field, c)) }}
                   onReset={() => { void saveColors(new Map(top.filter((s) => s.color).map((s) => [s.name, null]))) }}
@@ -215,7 +216,7 @@ function ColorPanel({ fields, colors, hasChosen, onPick, onReset, onClose }: {
           </div>
         )
       })}
-      {hasChosen && <div className="kg-colors-foot"><button className="a" onClick={onReset}>{tl('모두 기본값', 'Reset all')}</button></div>}
+      {hasChosen && <div className="kg-colors-foot"><TextButton onClick={onReset}>{tl('모두 기본값', 'Reset all')}</TextButton></div>}
     </div>
   )
 }
@@ -227,7 +228,7 @@ function Legend({ fields, hex, states, isolated, folded, onFold }: {
   if (folded) return null
   return (
     <div className="kg-legend" data-ui="지도 범례">
-      <button className="icon-btn sm kg-fold" aria-label={tl('범례 접기', 'Fold legend')} title={tl('범례 접기', 'Fold legend')} onClick={() => onFold(true)}>{Icon.fold}</button>
+      <IconButton sm className="kg-fold" aria-label={tl('범례 접기', 'Fold legend')} title={tl('범례 접기', 'Fold legend')} onClick={() => onFold(true)}>{Icon.fold}</IconButton>
       <div className="kg-lgrp kg-lfields">
         <p>{tl('분야 · 점 색', 'Field · dot color')}</p>
         <div className="kg-lcols">{fields.map((x) => <div key={x.field} className="kg-lr"><i className="kg-lsw" style={{ background: hex.get(x.field) }} /><span className="kg-ln">{x.field}</span><span className="kg-lc">{x.count}</span></div>)}</div>
@@ -260,11 +261,11 @@ function Preview({ t, nb, byKey, focused, onPick, onFocus }: {
       <p className="kg-pv-st"><ShapeMark state={st} /> {NOTE_STATE_NAME[st]} · {sourceWords(t)}</p>
       <div className="kg-pv-head">
         {/* 앱 안에서 가는 길은 대상 이름 (11/30 사용자 결정: 상자 밖 화살표는 앱 밖으로만) */}
-        <h3 className="kg-pv-title"><button className="a" data-ui="개념노트 열기" aria-label={tl(`열기 — ${t.title}`, `Open: ${t.title}`)} onClick={() => go({ page: 'library', topic: t.key })}>{t.title}</button></h3>
+        <h3 className="kg-pv-title"><TextButton data-ui="개념노트 열기" aria-label={tl(`열기 — ${t.title}`, `Open: ${t.title}`)} onClick={() => go({ page: 'library', topic: t.key })}>{t.title}</TextButton></h3>
       </div>
       <p className="muted kg-pv-sub">{t.subject || NO_FIELD} · {tl(`연결 ${near.length}`, `${near.length} links`)}</p>
       {t.summary && <div className="kg-pv-sum"><ObsidianMarkdown text={t.summary} /></div>}
-      {!focused && <div className="kg-pv-act"><button className="btn" onClick={() => onFocus(t.key)}>{tl('초점 보기', 'Focus')}</button></div>}
+      {!focused && <div className="kg-pv-act"><Button onClick={() => onFocus(t.key)}>{tl('초점 보기', 'Focus')}</Button></div>}
       {near.length > 0 && <>
         <p className="kg-pv-h">{tl(`이웃 ${near.length}`, `Neighbors ${near.length}`)}</p>
         <div className="kg-chips">{near.map((n) => <button key={n.key} className="dep-chip" onClick={() => onPick(n.key)}>{n.title}</button>)}</div>

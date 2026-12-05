@@ -10,6 +10,7 @@ import { qk, queryClient } from './queries'
 import { recordOpenKey, setRecordOpen } from './recordFold'
 import { RegisterDialog } from './RegisterDialog'
 import { go, useRoute, type Route } from './router'
+import { Button, TextButton } from './parts/Button'
 
 export type TutorialStep = 'login' | 'folder' | 'ask'
 const STEPS: TutorialStep[] = ['login', 'folder', 'ask']
@@ -151,7 +152,7 @@ export function GuideCard({ at, finished, title, children, actions, onSkip, lead
   const place = useCardPlace(ref.current?.offsetHeight ?? 160)
   return <div ref={ref} className="guide-card" role="dialog" aria-label={t('시작하기 안내', 'First steps guide')} data-ui="안내 카드" data-feedback-ui style={place}>
     <div className="guide-head"><span>{t(`시작하기 ${at + 1} / 3`, `First steps ${at + 1} / 3`)}</span><StepDots at={at} finished={finished} /><span className="sp" />
-      {onSkip && <button type="button" className="a" data-ui="시작하기 건너뛰기" onClick={onSkip}>{t('건너뛰기', 'Skip')}</button>}</div>
+      {onSkip && <TextButton type="button" data-ui="시작하기 건너뛰기" onClick={onSkip}>{t('건너뛰기', 'Skip')}</TextButton>}</div>
     <div className="guide-title">{lead}{title}</div>
     <p className="guide-text">{children}</p>
     {actions && <div className="guide-acts">{actions}</div>}
@@ -194,7 +195,7 @@ function LoginGuide({ route }: { route: Route }) {
   const missing = claude && !claude.installed && !claude.bundled
   return <>
     <GuideMark selectors={['[data-ui="터미널에서 로그인"]', '[data-ui="기기별 계정"]']} tip={t('여기를 누르세요', 'Press here')} />
-    <GuideCard at={0} title={t('Claude 로그인', 'Sign in to Claude')} onSkip={skip} actions={<button className="btn" onClick={back}>{t('시작하기로', 'Back to First steps')}</button>}>
+    <GuideCard at={0} title={t('Claude 로그인', 'Sign in to Claude')} onSkip={skip} actions={<Button onClick={back}>{t('시작하기로', 'Back to First steps')}</Button>}>
       {missing
         ? t('이 맥에 Claude Code가 없습니다. 표의 복사 단추로 깔 명령을 복사해 터미널에서 돌린 뒤 로그인하세요. 로그인되면 자동으로 다음 단계로 넘어갑니다.', 'Claude Code is not on this Mac. Copy the install command from the table, run it in a terminal, then sign in. Once you are signed in, the next step opens by itself.')
         : t('에이전트가 쓸 계정입니다. 「터미널에서 로그인」을 누르면 앱 안 터미널에 로그인 명령이 들어갑니다. Enter를 누르면 브라우저에서 Claude에 로그인하고, 로그인되면 자동으로 다음 단계로 넘어갑니다.', 'The account the agent uses. "Sign in in terminal" puts the sign-in command in the app\'s terminal. Press Enter to sign in to Claude in the browser; once you are signed in, the next step opens by itself.')}
@@ -242,7 +243,7 @@ function AskGuide({ route, tut }: { route: Route; tut: TutorialView }) {
   const card = `[data-ui="기록 줄"][data-ui-item="${ask?.id ?? ''}"]`
   if (ask?.answer) return <>
     <GuideMark selectors={[`${card} [data-ui="에이전트 글"]`, card]} />
-    <GuideCard at={2} finished title={t('답이 왔습니다', 'The answer is here')} actions={<button className="btn primary" data-ui="시작하기 마치기" onClick={() => void finish()}>{t('마치기', 'Finish')}</button>}>
+    <GuideCard at={2} finished title={t('답이 왔습니다', 'The answer is here')} actions={<Button primary data-ui="시작하기 마치기" onClick={() => void finish()}>{t('마치기', 'Finish')}</Button>}>
       {t('에이전트가 노트를 읽고 기록 옆에 답했습니다. 맞으면 ✓ 완료, 더 물으려면 답하기. 노트 어디서든 이렇게 물으면 됩니다.', 'The agent read the note and answered beside the record. Press ✓ Close if it is right, or Reply to ask more. You can ask like this anywhere in a note.')}
     </GuideCard>
   </>

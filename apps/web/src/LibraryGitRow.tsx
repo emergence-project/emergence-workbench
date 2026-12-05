@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { conceptsApi, type LibraryGitPlan, type RepoInfo } from './api'
 import { plural, t } from './i18n'
-import { SetRow } from './SetRow'
+import { SetRow } from './parts/SetRow'
+import { Button } from './parts/Button'
 
 /** 펼친 계획에서 종류마다 경로를 하나씩 보이는 수 (나머지는 「외 n개」) */
 const SHOW_PATHS = 5
@@ -55,15 +56,15 @@ export function LibraryGitRow({ loaded, repo, gitMissing, onStarted }: { loaded:
         <div className="set-desc">{t('원격에 올리지는 않습니다.', 'Nothing is pushed to a remote.')}</div>
       </>}
       <div className="library-git-actions">
-        <button className="btn" onClick={close} disabled={busy && !!plan}>{t('취소', 'Cancel')}</button>
-        <button className="btn primary" onClick={start} disabled={!plan || busy}>{t('시작', 'Start')}</button>
+        <Button onClick={close} disabled={busy && !!plan}>{t('취소', 'Cancel')}</Button>
+        <Button primary onClick={start} disabled={!plan || busy}>{t('시작', 'Start')}</Button>
       </div>
     </div>
   )
   return (
     <SetRow ui="라이브러리 Git 상태" name="Git" desc={!loaded ? t('Git 상태를 확인하는 중…', 'Checking Git status…') : <GitState repo={repo} />} note={panel || undefined}>
       {loaded && gitMissing && <span className="muted nowrap">{t('이 컴퓨터에 git이 없음', 'No Git on this computer')}</span>}
-      {loaded && canStart && !open && <button className="btn nowrap" data-ui="git 저장소로 시작" onClick={() => check()}>{t('git 저장소로 시작', 'Start Git repository')}</button>}
+      {loaded && canStart && !open && <Button className="nowrap" data-ui="git 저장소로 시작" onClick={() => check()}>{t('git 저장소로 시작', 'Start Git repository')}</Button>}
     </SetRow>
   )
 }

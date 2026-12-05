@@ -9,6 +9,7 @@ import { feedbackChatPart } from './feedbackChatPart'
 import { t } from './i18n'
 import { qk } from './queries'
 import { href } from './router'
+import { TextButton } from './parts/Button'
 
 /** 맡은 대화의 한 줄: 내 지시 · 에이전트 글 · 오류는 말풍선, 도구를 쓴 묶음은 앞 말풍선 아래 「바뀐 것」 줄 */
 export type ChatLine = { kind: 'me' | 'text' | 'error'; at: string; text: string } | { kind: 'steps'; at: string; n: number; last: string; answer?: string }
@@ -51,8 +52,8 @@ export function TalkChatHead({ chat, live, bundle }: { chat: ChatRow; live: bool
     {bundle && <span className="muted">{t(`묶음 ${bundle}건 중 이 항목 몫`, `This item's part of ${bundle} bundled`)}</span>}
     <span className="sp" />
     {error && <span className="error-text fbp-agent-error">{error}</span>}
-    {chat.pr && <a className="a" data-ui="대화 PR" href={chat.pr.url} target="_blank" rel="noreferrer">PR #{chat.pr.number}</a>}
-    {live && <button type="button" className="a" data-ui="대화 멈추기" onClick={stop}>{t('멈추기', 'Stop')}</button>}
-    <a className="a" data-ui="대화 보기" href={href({ page: 'agent', id: chat.id })}>{t('대화 화면에서 열기', 'Open in conversations')}</a>
+    {chat.pr && <TextButton data-ui="대화 PR" href={chat.pr.url} target="_blank" rel="noreferrer">PR #{chat.pr.number}</TextButton>}
+    {live && <TextButton type="button" data-ui="대화 멈추기" onClick={stop}>{t('멈추기', 'Stop')}</TextButton>}
+    <TextButton data-ui="대화 보기" href={href({ page: 'agent', id: chat.id })}>{t('대화 화면에서 열기', 'Open in conversations')}</TextButton>
   </>
 }

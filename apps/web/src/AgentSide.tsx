@@ -20,6 +20,7 @@ import { go } from './router'
 import { store } from './store'
 import { SideResize } from './sideWidth'
 import { SideTerminalClose, TerminalPane, useTerminalAvailable } from './TerminalPane'
+import { IconButton } from './parts/Button'
 export { useTerminalAvailable } from './TerminalPane'
 
 const KEY = 'rw-agent-panel-all'
@@ -34,7 +35,7 @@ export function GlobalAgentPanel({ onSaved }: { onSaved(m: string): void }) {
   const central = list?.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
   const current = open && (!list || list.some((c) => c.id === open)) ? open : null
   const wide = (id: string) => (
-    <button className="icon-btn sm" data-ui="넓게 보기" data-tip={t('에이전트 화면에서 넓게 보기', 'Open wide in the agent page')} aria-label={t('넓게 보기', 'Open wide')} onClick={() => go({ page: 'agent', id })}>{Icon.widen}</button>
+    <IconButton sm data-ui="넓게 보기" data-tip={t('에이전트 화면에서 넓게 보기', 'Open wide in the agent page')} aria-label={t('넓게 보기', 'Open wide')} onClick={() => go({ page: 'agent', id })}>{Icon.widen}</IconButton>
   )
   if (current) return (
     <div className="rs ac-panel" data-ui="에이전트 패널">

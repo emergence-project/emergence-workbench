@@ -16,6 +16,7 @@ import { TRUST_NAME, trustOf } from './ChatComposer'
 import { t } from './i18n'
 import { href } from './router'
 import { Select } from './parts/Select'
+import { TextButton } from './parts/Button'
 
 const ROWS: KindRow[] = ['base', ...CONV_KINDS]
 const TRUSTS: AgentTrust[] = ['auto', 'ask', 'edit', 'plan', 'read']
@@ -86,7 +87,7 @@ export function AgentKindTable({ s, save, locked }: { s: AgentSettings; save(p: 
                 {/* 계정은 에이전트마다 (Claude 위, Codex 아래): 로고로 가른다 */}
                 <td data-label={t('계정', 'Account')}><div className="ag-kind-accts">{acc.kinds.map((k) => <span key={k} className="ag-name"><AgentLogo agent={k === 'claude' ? 'claude-code' : 'codex'} /><RolePick s={acc.books[k]!} role={r} name={`${name} · ${ACCOUNT_NAME[k]}`} pick={(id) => acc.pick(k, r, id)} /></span>)}</div></td>
                 <td data-label={t('시작 권한', 'Starting permission')}>
-                  {r === 'central' ? <a className="a" data-ui="중앙 규칙 링크" href={href({ page: 'about', part: 'agents', anchor: 'central-rules' })}>{t('고정 · 중앙 규칙 ›', 'Fixed · Central rules ›')}</a>
+                  {r === 'central' ? <TextButton data-ui="중앙 규칙 링크" href={href({ page: 'about', part: 'agents', anchor: 'central-rules' })}>{t('고정 · 중앙 규칙 ›', 'Fixed · Central rules ›')}</TextButton>
                     : <Select className="set-select" data-ui="시작 권한 고르기" disabled={locked} value={r === 'base' ? base.trust : row.trust ?? FOLLOW} aria-label={`${name} · ${t('시작 권한', 'Starting permission')}`}
                       onChange={(e) => (r === 'base' ? saveBase(e.target.value) : put(r, { trust: e.target.value || null }))}>
                       {r !== 'base' && <option value={FOLLOW}>{followBase()}</option>}
@@ -115,11 +116,11 @@ export function AgentKindTable({ s, save, locked }: { s: AgentSettings; save(p: 
                 </td>
                 <td data-label={t('격리', 'Isolation')}><IsolationCell r={r} iso={iso} /></td>
                 <td data-label={kidsPicked.length ? t('직접 고른 대화', 'Picked in the conversation') : undefined}>
-                  {kidsPicked.length > 0 && r !== 'base' && <button className="a" data-ui="직접 고른 대화 수" aria-expanded={open === r} onClick={() => setOpen(open === r ? null : r)}>{t(`${kidsPicked.length}개 ›`, `${kidsPicked.length} ›`)}</button>}
+                  {kidsPicked.length > 0 && r !== 'base' && <TextButton data-ui="직접 고른 대화 수" aria-expanded={open === r} onClick={() => setOpen(open === r ? null : r)}>{t(`${kidsPicked.length}개 ›`, `${kidsPicked.length} ›`)}</TextButton>}
                 </td>
               </tr>
               {open === r && kidsPicked.length > 0 && <tr className="ag-extra" data-ui="직접 고른 대화 목록"><td colSpan={7}>
-                <ul className="ag-picked">{kidsPicked.map((c) => <li key={c.id}><a className="a" href={href({ page: 'agent', id: c.id })}>{c.title}</a></li>)}</ul>
+                <ul className="ag-picked">{kidsPicked.map((c) => <li key={c.id}><TextButton href={href({ page: 'agent', id: c.id })}>{c.title}</TextButton></li>)}</ul>
               </td></tr>}
             </Fragment>)
           })}

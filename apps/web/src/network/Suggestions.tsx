@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { networkApi, type PersonSuggestion, type PersonView } from '../api'
-import { Card, CardActions } from '../Card'
+import { Card, CardActions } from '../parts/Card'
 import { Icon } from '../icons'
 import { eulReul, plural, t } from '../i18n'
 import { qk } from '../queries'
 import { addedOf, announce, Avatar, FRESH } from './people'
+import { IconButton } from '../parts/Button'
 
 const HIDE_KEY = 'rw-network-hidden-suggestions'
 const readList = (key: string): string[] => { try { return JSON.parse(localStorage.getItem(key) ?? '[]') as string[] } catch { return [] } }
@@ -86,8 +87,8 @@ export function Suggestions({ people, onSaved }: { people: PersonView[]; onSaved
             top={<>
               <span className="kcard-title net-card-n" title={s.name}>{s.name}</span>
               <CardActions>
-                <button className="icon-btn sm" title={t(`추가 — 네트워킹에 더합니다${s.aliases?.length ? ` (다른 이름: ${s.aliases.join(', ')})` : ''}`, `Add to Networking${s.aliases?.length ? ` (also called: ${s.aliases.join(', ')})` : ''}`)} aria-label={t(`${s.name} 추가`, `Add ${s.name}`)} onClick={() => void add(s)}>{Icon.plus}</button>
-                <button className="icon-btn sm" title={t('제거 — 이 추천에서만 뺍니다', 'Remove from these suggestions only')} aria-label={t(`${s.name} 추천 제거`, `Remove suggestion ${s.name}`)} onClick={() => hide(s.name)}>{Icon.x}</button>
+                <IconButton sm title={t(`추가 — 네트워킹에 더합니다${s.aliases?.length ? ` (다른 이름: ${s.aliases.join(', ')})` : ''}`, `Add to Networking${s.aliases?.length ? ` (also called: ${s.aliases.join(', ')})` : ''}`)} aria-label={t(`${s.name} 추가`, `Add ${s.name}`)} onClick={() => void add(s)}>{Icon.plus}</IconButton>
+                <IconButton sm title={t('제거 — 이 추천에서만 뺍니다', 'Remove from these suggestions only')} aria-label={t(`${s.name} 추천 제거`, `Remove suggestion ${s.name}`)} onClick={() => hide(s.name)}>{Icon.x}</IconButton>
               </CardActions>
             </>}>
             <span className="muted net-card-sub">{t(`참고 문헌 ${s.count}편`, plural(s.count, 'reference'))}{s.latest?.year && t(` · 최근 ${s.latest.year}`, ` · latest ${s.latest.year}`)}{s.where.length > 0 && ` · ${s.where[0]}${s.where.length > 1 ? t(` 외 ${s.where.length - 1}곳`, ` and ${s.where.length - 1} more`) : ''}`}</span>

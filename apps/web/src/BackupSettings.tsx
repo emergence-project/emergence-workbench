@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { accountApi, backupApi, type BackupStatus } from './api'
 import { locale, t } from './i18n'
 import { qk } from './queries'
+import { Button } from './parts/Button'
 
 /**
  * 설정 화면의 "백업" 묶음 (10/4 사용자 결정): 연구 저장소에 올라가지 않는 workbench/와 앱 설정을
@@ -34,10 +35,10 @@ export function BackupSettings() {
           </div>
           {err && <div className="error-text">{err}</div>}
         </div>
-        <button className="btn" data-ui="지금 백업" disabled={busy || st.running} onClick={() => {
+        <Button data-ui="지금 백업" disabled={busy || st.running} onClick={() => {
           setBusy(true); setErr(null)
           backupApi.run().then(() => load()).catch((e: Error) => setErr(e.message)).finally(() => setBusy(false))
-        }}>{busy || st.running ? t('맞추는 중…', 'Syncing…') : t('지금 맞추기', 'Sync now')}</button>
+        }}>{busy || st.running ? t('맞추는 중…', 'Syncing…') : t('지금 맞추기', 'Sync now')}</Button>
       </div>
     </div>
   )

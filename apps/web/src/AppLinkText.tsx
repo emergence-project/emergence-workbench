@@ -9,6 +9,7 @@ import { t } from './i18n'
 import { qk } from './queries'
 import { CodeText, looksLikeRepoPath } from './repoPaths'
 import { href, parseRoute, type Route } from './router'
+import { TextButton } from './parts/Button'
 
 /**
  * 에이전트 대화 글 속 대화 id · 피드백 키 · PR 번호를 앱 안 링크로 (11/19 "링크를 주고, 앱 안에서 바로 볼 수 있어야").
@@ -32,11 +33,11 @@ export function AppLinkProvider({ feedback, children }: { feedback: boolean; chi
 }
 
 function Link({ p, tips, children }: { p: Exclude<AppLinkPart, { kind: 'text' }>; tips: Map<string, string>; children: ReactNode }) {
-  if (p.kind === 'pr') return <a className="a" data-ui="PR 링크" href={p.url} target="_blank" rel="noreferrer" title={t(`PR #${p.n} (GitHub)`, `PR #${p.n} (GitHub)`)}>{children}</a>
+  if (p.kind === 'pr') return <TextButton data-ui="PR 링크" href={p.url} target="_blank" rel="noreferrer" title={t(`PR #${p.n} (GitHub)`, `PR #${p.n} (GitHub)`)}>{children}</TextButton>
   const [to, tip] = p.kind === 'agent'
     ? [href({ page: 'agent', id: p.id }), `${t('대화', 'Conversation')} ${p.id}${tips.get(p.id) ? ` · ${tips.get(p.id)}` : ''}`]
     : [href({ page: 'feedback', key: p.key }), `${t('피드백', 'Feedback')} ${p.key}${tips.get(p.key) ? ` · ${tips.get(p.key)}` : ''}`]
-  return <a className="a memo-link app-link" data-ui={p.kind === 'agent' ? '대화 링크' : '피드백 링크'} href={to} title={tip}><LinkMark kind={p.kind} />{children}</a>
+  return <TextButton className="memo-link app-link" data-ui={p.kind === 'agent' ? '대화 링크' : '피드백 링크'} href={to} title={tip}><LinkMark kind={p.kind} />{children}</TextButton>
 }
 
 /** 대화 id는 그 대화의 지금 제목으로 보인다 (11/20 12:45 "대화 번호 말고 대화 제목으로"). 모르는(지운) 대화면 id 그대로 */
@@ -90,8 +91,8 @@ export function MdLink({ to, name, children }: { to: string; name: string; child
     const route = parseRoute(to)
     const rid = 'rid' in route ? route.rid : undefined
     const project = rid ? projects?.find((p) => p.id === rid)?.title : undefined
-    return <a className="a memo-link app-link" data-ui="앱 안 링크" href={href(route)} data-tip={appRouteTip(route, name, project)}><LinkMark kind={routeMark(route)} />{children}</a>
+    return <TextButton className="memo-link app-link" data-ui="앱 안 링크" href={href(route)} data-tip={appRouteTip(route, name, project)}><LinkMark kind={routeMark(route)} />{children}</TextButton>
   }
-  if (/^https?:\/\//.test(to)) return <a className="a memo-link" href={to} target="_blank" rel="noreferrer noopener" title={to}>{children}</a>
+  if (/^https?:\/\//.test(to)) return <TextButton className="memo-link" href={to} target="_blank" rel="noreferrer noopener" title={to}>{children}</TextButton>
   return looksLikeRepoPath(to) ? <CodeText text={to.replace(/^\.\//, '')} label={children} /> : <>{children}</>
 }

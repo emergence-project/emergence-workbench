@@ -1,4 +1,5 @@
 import type { AboutSection } from '../types'
+import { TextButton } from '../../parts/Button'
 
 // 소개 › design › 기호와 행동. 한국어(ko)와 영어(en)는 같은 모양으로 함께 고치고, prs(이 절을 고친 PR)는 ko에만 적는다.
 
@@ -11,7 +12,7 @@ export const ko: AboutSection = {
     { text: <>탭·노트 줄·파일 줄의 기호도 사이드바와 같은 선 그림입니다. 아이콘은 뜻이 바로 읽혀야 합니다(설정은 톱니바퀴).</> },
     { text: <>항목의 연필·휴지통은 오른쪽 위에 둡니다. 넓은 본문 목록에서는 가리키거나 키보드로 고를 때 보이고, 오른쪽 사이드바처럼 좁은 칸과 터치 화면에서는 늘 보입니다.</> },
     { text: <>이름·제목을 적을 때는 브라우저 기본 입력창 대신 앱 모양의 작은 창이 뜹니다.</> },
-    { text: <>색과 기호의 표는 <a className="a" href="#/about/symbols">기호와 의미</a> 쪽에 모았습니다.</> },
+    { text: <>색과 기호의 표는 <TextButton href="#/about/symbols">기호와 의미</TextButton> 쪽에 모았습니다.</> },
   ],
 }
 
@@ -24,6 +25,6 @@ export const en: AboutSection = {
     { text: <>Symbols on tabs, note rows and file rows are the same line drawings as the sidebar. Icons must read at once (Settings is a gear).</> },
     { text: <>An item's pencil and trash can sit at its top right. In wide body lists they show on hover or keyboard selection; in narrow areas like the right sidebar and on touch screens they always show.</> },
     { text: <>When you type a name or title, a small app-styled dialog appears instead of the browser's default prompt.</> },
-    { text: <>The tables of colors and symbols are on the <a className="a" href="#/about/symbols">Symbols and meanings</a> page.</> },
+    { text: <>The tables of colors and symbols are on the <TextButton href="#/about/symbols">Symbols and meanings</TextButton> page.</> },
   ],
 }

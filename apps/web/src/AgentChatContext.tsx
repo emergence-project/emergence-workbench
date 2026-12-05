@@ -18,6 +18,7 @@ import { FreshStartButton } from './CentralFresh'
 import { isClaude } from './AgentPick'
 import { tokensName } from './agentTokens'
 import { barSegments, contextView, partName, pctName, type CtxView } from './chatContext'
+import { Button, TextButton } from './parts/Button'
 
 /** 압축 선의 이만큼 차면 곧 압축된다고 알린다 */
 const COMPACT_HINT = 0.8
@@ -67,8 +68,8 @@ export function ChatContext({ chat }: { chat: Chat }) {
     </> : null}
     {(!v || canCompact || canFresh || left !== undefined) && <div className={`ctx-row${v ? '' : ' ctx-empty'}`}>
       <span className="ctx-grow">{!v ? <span className="muted">{t('첫 차례가 끝나면 보입니다', 'Shown after the first turn')}</span> : left !== undefined && t(`자동 압축까지 ${tokensName(left)} 남음`, `${tokensName(left)} left before auto-compact`)}</span>
-      {canCompact && <button className="btn sm" data-ui="지금 압축" disabled={busy} onClick={compactNow}
-        data-tip={busy ? t('차례가 끝난 뒤 압축합니다', 'Compact after the turn ends') : t('앞 내용을 지금 압축합니다 (/compact)', 'Compact earlier turns now (/compact)')}>{t('지금 압축', 'Compact now')}</button>}
+      {canCompact && <Button sm data-ui="지금 압축" disabled={busy} onClick={compactNow}
+        data-tip={busy ? t('차례가 끝난 뒤 압축합니다', 'Compact after the turn ends') : t('앞 내용을 지금 압축합니다 (/compact)', 'Compact earlier turns now (/compact)')}>{t('지금 압축', 'Compact now')}</Button>}
       {canFresh && <FreshStartButton chat={chat} />}
     </div>}
     {(claude || compacts.length > 0) && <span className="ctx-meta" data-ui="요약 횟수" title={t('앞 내용을 압축한 횟수 (자동 · /compact, 대화에 남은 마지막 400줄 안에서)', 'Times earlier turns were compacted (auto or /compact, within the last 400 items)')}>
@@ -77,7 +78,7 @@ export function ChatContext({ chat }: { chat: Chat }) {
     {v && v.compactAt && v.used / v.compactAt >= COMPACT_HINT && claude && <span className="muted ac-hint ctx-meta">{t('곧 앞 내용을 자동으로 압축합니다. 나눌 만한 곳이면 지금 압축할 수 있습니다', 'Earlier turns will be compacted soon. At a good break, compact them now')}</span>}
     {claude && v?.compactAt !== undefined && <div className="ctx-row ctx-threshold" data-ui="자동 압축 기준 보기">
       <span className="ctx-grow">{t('자동 압축 기준', 'Auto-compact at')} <b>{pct}% · {tokensName(v.compactAt)}</b> <span className="muted">{central ? t('중앙', 'Central') : t('그 밖의 대화', 'Other conversations')}{pct === COMPACT_DEFAULTS[central ? 'central' : 'other'] ? t(' 기본', ' default') : ''}</span></span>
-      <button className="a" data-ui="자동 압축 기준 설정으로" onClick={() => go({ page: 'settings', part: 'agents', sub: 'permissions' })}>{t('설정 ›', 'Settings ›')}</button>
+      <TextButton data-ui="자동 압축 기준 설정으로" onClick={() => go({ page: 'settings', part: 'agents', sub: 'permissions' })}>{t('설정 ›', 'Settings ›')}</TextButton>
     </div>}
     {b && v?.rows && <div data-ui="컨텍스트 항목별">
       <div className="ctx-sub">{t('항목별', 'By category')}</div>

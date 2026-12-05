@@ -15,6 +15,7 @@ import { shown, t } from './i18n'
 import { newDraftId, readFeedbackDrafts, removeFeedbackDraft, saveFeedbackDraft, type FeedbackDraft } from './feedbackDraft'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 피드백 모드: 화면 부위(data-ui가 붙은 요소)에 마우스를 올리면 이름표가 뜨고,
@@ -159,18 +160,18 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
         {only && !pending
           ? <>
             <span className="fb-draft" title={only.text}>{t('적던 글', 'Unsent draft')} · {draftTime(only.at)} · {targetName(only.path)}{only.kind && ` · ${shown(only.kind)}`}</span>
-            <button className="a" data-ui="적던 글 이어 쓰기" onClick={(e) => resumeDraft(only, e)}>{t('이어 쓰기', 'Continue')}</button>
-            <button className="a" data-ui="적던 글 버리기" onClick={() => dropDraft(only.id)}>{t('버리기', 'Discard')}</button>
+            <TextButton data-ui="적던 글 이어 쓰기" onClick={(e) => resumeDraft(only, e)}>{t('이어 쓰기', 'Continue')}</TextButton>
+            <TextButton data-ui="적던 글 버리기" onClick={() => dropDraft(only.id)}>{t('버리기', 'Discard')}</TextButton>
           </>
           : drafts.length > 1 && !pending
-          ? <button className={`a${showDrafts ? ' on' : ''}`} data-ui="적던 글 목록" onClick={() => setShowDrafts((v) => !v)}>{t(`적던 글 ${drafts.length}`, `Unsent drafts ${drafts.length}`)}</button>
+          ? <TextButton on={showDrafts} data-ui="적던 글 목록" onClick={() => setShowDrafts((v) => !v)}>{t(`적던 글 ${drafts.length}`, `Unsent drafts ${drafts.length}`)}</TextButton>
           : <span>{t('부위에 마우스를 올리면 이름이 뜹니다. 누르면 피드백으로 남길지 · 열린 대화에 붙일지 고릅니다(Enter는 피드백). 앱은 이 동안 눌러도 반응하지 않습니다.', 'Hover over a part to see its name. Click to choose: leave feedback (Enter) or attach to the open conversation. The app does not respond to clicks while this is on.')}</span>}
         <span className="sp" />
-        <button className="a" data-ui="부위 없이 적기" title={t('화면 한 곳이 아니라 앱 전체 방향에 대한 의견을 남깁니다', 'Leave feedback about the app as a whole, not one part of the screen')} onClick={openWithoutPart}>{t('부위 없이 적기', 'Without a part')}</button>
-        <button className="a" data-ui="이번에 남긴 코멘트" onClick={() => setShowList((v) => !v)}>{t(`이번에 남긴 피드백 ${entries.length}`, `Feedback this session ${entries.length}`)}</button>
+        <TextButton data-ui="부위 없이 적기" title={t('화면 한 곳이 아니라 앱 전체 방향에 대한 의견을 남깁니다', 'Leave feedback about the app as a whole, not one part of the screen')} onClick={openWithoutPart}>{t('부위 없이 적기', 'Without a part')}</TextButton>
+        <TextButton data-ui="이번에 남긴 코멘트" onClick={() => setShowList((v) => !v)}>{t(`이번에 남긴 피드백 ${entries.length}`, `Feedback this session ${entries.length}`)}</TextButton>
         {/* 피드백 등록은 피드백 화면 한 곳에서 (10/4 피드백: 같은 일은 담당 화면 하나에서 하고 나머지는 거기로 가는 길) */}
-        <button className="a" data-ui="모아 보기" title={t('모든 피드백과 반영 여부. 피드백 등록도 여기서 합니다', 'All feedback and whether it was applied. Submit feedback there too')} onClick={() => { onClose(); go({ page: 'feedback' }) }}>{publishable ? t('모아 보기·등록', 'View all · submit') : t('모아 보기', 'View all')}</button>
-        <button className="btn primary sm" onClick={onClose}>{t('끝내기', 'Exit')} <kbd>Esc</kbd></button>
+        <TextButton data-ui="모아 보기" title={t('모든 피드백과 반영 여부. 피드백 등록도 여기서 합니다', 'All feedback and whether it was applied. Submit feedback there too')} onClick={() => { onClose(); go({ page: 'feedback' }) }}>{publishable ? t('모아 보기·등록', 'View all · submit') : t('모아 보기', 'View all')}</TextButton>
+        <Button primary sm onClick={onClose}>{t('끝내기', 'Exit')} <kbd>Esc</kbd></Button>
       </div>
 
       <PickHighlight hover={hover} named={!pending} />
@@ -181,7 +182,7 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
         <SendBox className="fb-pop" data-feedback-ui style={{ ...pop, maxHeight: `calc(100dvh - ${pop.top}px - var(--sp-3))` }} role="dialog" aria-label={t('피드백 남기기', 'Leave feedback')}
           // ⌘↵는 창 전체에서: Tab으로 유형 단추에 간 뒤에도 등록 (11/19 피드백 09:04)
           onSend={() => { if (kind && text.trim() && !busy) void save(kind) }}>
-          <div className="fb-pop-head"><div className="fb-target">{targetName(pending.path)}</div><button className="icon-btn" data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={() => setPending(null)}>{Icon.x}</button></div>
+          <div className="fb-pop-head"><div className="fb-target">{targetName(pending.path)}</div><IconButton data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={() => setPending(null)}>{Icon.x}</IconButton></div>
           {pending.snippet && <div className="fb-snippet">“{pending.snippet}”</div>}
           <ListArea autoFocus value={text} onText={setText} placeholder={t('무엇이 어떤지, 어떻게 되면 좋겠는지 (- 로 목록, Tab 들여쓰기 · ⌘↵ 저장)', 'What is wrong and how it should be (- for a list, Tab to indent · ⌘↵ to save)')}
             />
@@ -190,19 +191,19 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
             <Segmented small className="fb-kind" role="radiogroup" aria-label={t('코멘트 유형', 'Comment type')}>
               {(['수정', '질문', '제안'] as const).map((k) => <button key={k} type="button" role="radio" className={kind === k ? 'on' : ''} aria-checked={kind === k} onClick={() => setKind(k)}>{shown(k)}</button>)}
             </Segmented>
-            <button className="btn primary" disabled={!text.trim() || !kind || busy} data-tip={kind ? '⌘↵' : t('유형을 고르면 등록됩니다', 'Choose a type to post')} onClick={() => kind && void save(kind)}>{busy ? t('등록 중…', 'Submitting…') : t('의견 등록', 'Submit')}</button>
+            <Button primary disabled={!text.trim() || !kind || busy} data-tip={kind ? '⌘↵' : t('유형을 고르면 등록됩니다', 'Choose a type to post')} onClick={() => kind && void save(kind)}>{busy ? t('등록 중…', 'Submitting…') : t('의견 등록', 'Submit')}</Button>
           </div>
         </SendBox>
       )}
 
       {showDrafts && drafts.length > 1 && !pending && (
         <div className="fb-list fb-drafts" data-feedback-ui data-ui="적던 글 목록 칸">
-          <div className="fb-list-head"><b>{t(`적던 글 ${drafts.length}`, `Unsent drafts ${drafts.length}`)}</b><button className="a" onClick={() => setShowDrafts(false)}>{t('닫기', 'Close')}</button></div>
+          <div className="fb-list-head"><b>{t(`적던 글 ${drafts.length}`, `Unsent drafts ${drafts.length}`)}</b><TextButton onClick={() => setShowDrafts(false)}>{t('닫기', 'Close')}</TextButton></div>
           {drafts.map((d) => (
             <div key={d.id} className="fb-entry">
               <div className="fb-entry-head">{d.kind && <Tag>{shown(d.kind)}</Tag>}<span className="muted">{draftTime(d.at)}</span><span className="sp" />
-                <button className="a" data-ui="적던 글 이어 쓰기" onClick={(e) => resumeDraft(d, e)}>{t('이어 쓰기', 'Continue')}</button>
-                <button className="a" data-ui="적던 글 버리기" onClick={() => dropDraft(d.id)}>{t('버리기', 'Discard')}</button>
+                <TextButton data-ui="적던 글 이어 쓰기" onClick={(e) => resumeDraft(d, e)}>{t('이어 쓰기', 'Continue')}</TextButton>
+                <TextButton data-ui="적던 글 버리기" onClick={() => dropDraft(d.id)}>{t('버리기', 'Discard')}</TextButton>
               </div>
               <div className="fb-target">{targetName(d.path)}</div>
               <div className="fb-draft-text">{d.text}</div>
@@ -212,7 +213,7 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
       )}
       {showList && (
         <div className="fb-list" data-feedback-ui>
-          <div className="fb-list-head"><b>{t('이번에 남긴 피드백', 'Feedback this session')}</b><button className="a" onClick={() => setShowList(false)}>{t('닫기', 'Close')}</button></div>
+          <div className="fb-list-head"><b>{t('이번에 남긴 피드백', 'Feedback this session')}</b><TextButton onClick={() => setShowList(false)}>{t('닫기', 'Close')}</TextButton></div>
           {entries.length === 0 ? <p className="muted">{t('아직 없습니다.', 'None yet.')}</p> : entries.map((e, i) => (
             <div key={i} className="fb-entry">
               <div className="fb-entry-head"><Tag>{shown(e.kind)}</Tag><span className="muted">{e.time}</span></div>

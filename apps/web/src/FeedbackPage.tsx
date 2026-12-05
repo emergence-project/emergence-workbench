@@ -9,7 +9,7 @@ import { FeedbackMore, InstantToggle, RelayButton } from './FeedbackSend'
 import { railCount } from './feedbackBuckets'
 import { filterFeedback, firstPick, inTurn, sortFeedback, TYPE_KEYS, typeKey, type Sort, type SortCol, type TurnPick, type TypeKey } from './feedbackListFilter'
 import { ROW_STATES, rowState, type ChatNow, type RowState } from './feedbackRowState'
-import { MoreMenu, type MoreItem } from './MoreMenu'
+import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { plural, t } from './i18n'
 import { feedbackKindName as kindName } from './feedbackTags'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -22,6 +22,7 @@ import { FeedbackEntry, kindOf, Spot, whoOf } from './FeedbackReport'
 import { usePluginOn } from './plugins'
 import { ProposalsPage, raisedCount, useProposals } from './plugins/proposals/index'
 import { Segmented } from './parts/Segmented'
+import { Button, IconButton, TextButton } from './parts/Button'
 const FEEDBACK_STATE = [...qk.feedback, 'state'] as const, FEEDBACK_UNPUBLISHED = [...qk.feedback, 'unpublished'] as const
 
 export { needsAnswer, needsConfirm, stateOf } from './feedbackBuckets'
@@ -139,8 +140,8 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
             {entries && list.length === 0 && <p className="muted">{t('아직 피드백이 없습니다.', 'No feedback yet.')}</p>}
             {entries && list.length > 0 && <FeedbackTable list={shown} open={open} setOpen={setOpen}
               empty={pick === 'mine'
-                ? <>{t('답할 피드백이 없습니다', 'No feedback to answer')} · <button type="button" className="a" data-ui="모두 보기" onClick={() => setPicked('all')}>{t('모두 보기', 'Show all')}</button></>
-                : <>{t('고른 차례 · 유형의 피드백이 없습니다', 'No feedback for this turn and type')}{hiddenTypes.size > 0 && <> · <button type="button" className="a" onClick={() => setHiddenTypes(new Set())}>{t('모두 보기', 'Show all')}</button></>}</>} />}
+                ? <>{t('답할 피드백이 없습니다', 'No feedback to answer')} · <TextButton type="button" data-ui="모두 보기" onClick={() => setPicked('all')}>{t('모두 보기', 'Show all')}</TextButton></>
+                : <>{t('고른 차례 · 유형의 피드백이 없습니다', 'No feedback for this turn and type')}{hiddenTypes.size > 0 && <> · <TextButton type="button" onClick={() => setHiddenTypes(new Set())}>{t('모두 보기', 'Show all')}</TextButton></>}</>} />}
           </div>
         </div>
       </section>
@@ -184,7 +185,7 @@ function FeedbackTable({ list, open, setOpen, empty }: { list: FeedbackItem[]; o
     // 누를 때마다: 그 열(시각은 최근 것부터) → 거꾸로 → 정렬 없음(차례 순서)
     const first = col === 'when'
     const next = () => setSort(sort?.col !== col ? { col, desc: first } : sort.desc === first ? { col, desc: !first } : null)
-    return <th key={c.name} aria-sort={sort?.col === col ? (sort.desc ? 'descending' : 'ascending') : undefined}><button type="button" className={`a fbp-sort${sort?.col === col ? ' on' : ''}`} title={t('이 열로 정렬', 'Sort by this column')} onClick={next}>{c.name}{arrow}</button></th>
+    return <th key={c.name} aria-sort={sort?.col === col ? (sort.desc ? 'descending' : 'ascending') : undefined}><TextButton type="button" on={sort?.col === col} className="fbp-sort" title={t('이 열로 정렬', 'Sort by this column')} onClick={next}>{c.name}{arrow}</TextButton></th>
   }
   const row = (e: FeedbackItem) => {
     const k = keyOf(e)
@@ -199,7 +200,7 @@ function FeedbackTable({ list, open, setOpen, empty }: { list: FeedbackItem[]; o
         <td className="fbp-cell">{kindName(kindOf(e))}</td>
         <td className="fbp-cell-text" title={e.status?.understood ?? text}>{text}{e.merged && <span className="muted"> +{e.merged.length}</span>}</td>
         <td className="fbp-cell">{e.target && <Spot e={e} />}</td>
-        <td className="fbp-cell-open"><button type="button" className="icon-btn sm fbp-open" aria-expanded={isOpen} aria-label={`${isOpen ? t('접기', 'Collapse') : t('펼치기', 'Expand')}: ${e.date} ${e.time} ${text.slice(0, 40)}`} onClick={(ev) => { ev.stopPropagation(); setOpen(isOpen ? null : k) }}>{Icon.forward}</button></td>
+        <td className="fbp-cell-open"><IconButton type="button" sm className="fbp-open" aria-expanded={isOpen} aria-label={`${isOpen ? t('접기', 'Collapse') : t('펼치기', 'Expand')}: ${e.date} ${e.time} ${text.slice(0, 40)}`} onClick={(ev) => { ev.stopPropagation(); setOpen(isOpen ? null : k) }}>{Icon.forward}</IconButton></td>
       </tr>,
       isOpen && <tr key={`${k}-open`} className="fbp-row-open"><td colSpan={7}><FeedbackEntry e={e} row={r} onFold={() => setOpen(null)} /></td></tr>,
     ]
@@ -290,10 +291,10 @@ function PublishButton() {
   return (
     <>
       {publishable && (
-        <button className={`btn${files.length > 0 ? ' primary' : ''}`} data-ui="GitHub에 올리기" disabled={busy || files.length === 0} style={{ marginRight: 'var(--sp-2)' }} onClick={() => void publish()}
+        <Button primary={files.length > 0} data-ui="GitHub에 올리기" disabled={busy || files.length === 0} style={{ marginRight: 'var(--sp-2)' }} onClick={() => void publish()}
           title={files.length > 0 ? `${auto.on ? t(`남긴 뒤 ${syncEveryLabel(delay ?? 30)} 지나면 자동으로 등록됩니다. 지금 바로 등록하려면 누르세요.\n`, `Feedback is registered automatically ${syncEveryLabel(delay ?? 30, false)} after you leave it. Click to register now.\n`) : ''}${t('아직 GitHub에 없는 피드백만 GitHub에 올려 등록합니다. 다른 파일은 올리지 않습니다', 'Pushes only feedback not yet on GitHub. No other files are pushed')}\n\n${files.join('\n')}` : t('남긴 피드백이 모두 GitHub에 등록되어 있습니다', 'All feedback is registered on GitHub')}>
           {busy ? t('등록 중…', 'Registering…') : files.length > 0 ? `${t('피드백 등록', 'Register feedback')} · ${count}` : t('모두 등록함', 'All registered')}
-        </button>
+        </Button>
       )}
     </>
   )

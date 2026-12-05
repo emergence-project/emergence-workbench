@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { lang, t } from './i18n'
 import { useAdmin } from './admin'
-import { Switch } from './SetRow'
+import { Switch } from './parts/SetRow'
 import { Segmented } from './parts/Segmented'
 
 const ROWS: { kind: SyncKind; ui: string; name: (admin: boolean) => string; desc: (admin: boolean) => string; warn(c: SyncChoice): string | null }[] = [

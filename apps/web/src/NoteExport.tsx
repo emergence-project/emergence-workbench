@@ -8,6 +8,7 @@ import { t, plural } from './i18n'
 import { localDate } from '@rw/core'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /** 목록에서 at번째를 by칸 옮긴 새 목록 */
 function moved<T>(list: T[], at: number, by: number): T[] {
@@ -21,9 +22,9 @@ function moved<T>(list: T[], at: number, by: number): T[] {
 function RowTools({ at, count, what, onMove, onRemove }: { at: number; count: number; what: string; onMove(by: number): void; onRemove(): void }) {
   return (
     <td className="ex-tools">
-      <button className="icon-btn" disabled={at === 0} title={t(`위로 — ${what}에서 한 칸 앞으로`, `Move up one place in the ${what}`)} aria-label={t('위로', 'Move up')} onClick={() => onMove(-1)}>{Icon.up}</button>
-      <button className="icon-btn" disabled={at === count - 1} title={t(`아래로 — ${what}에서 한 칸 뒤로`, `Move down one place in the ${what}`)} aria-label={t('아래로', 'Move down')} onClick={() => onMove(1)}>{Icon.down}</button>
-      <button className="icon-btn" title={t(`제거 — 이번 내보내기의 ${what}에서만 빠집니다`, `Remove from the ${what} for this export only`)} aria-label={t('제거', 'Remove')} onClick={onRemove}>{Icon.x}</button>
+      <IconButton disabled={at === 0} title={t(`위로 — ${what}에서 한 칸 앞으로`, `Move up one place in the ${what}`)} aria-label={t('위로', 'Move up')} onClick={() => onMove(-1)}>{Icon.up}</IconButton>
+      <IconButton disabled={at === count - 1} title={t(`아래로 — ${what}에서 한 칸 뒤로`, `Move down one place in the ${what}`)} aria-label={t('아래로', 'Move down')} onClick={() => onMove(1)}>{Icon.down}</IconButton>
+      <IconButton title={t(`제거 — 이번 내보내기의 ${what}에서만 빠집니다`, `Remove from the ${what} for this export only`)} aria-label={t('제거', 'Remove')} onClick={onRemove}>{Icon.x}</IconButton>
     </td>
   )
 }
@@ -306,16 +307,16 @@ export function ExportLink({ rid, ms, icon, small, control }: { rid: string; ms:
   return (
     <span className="ex-pop-wrap" ref={wrap}>
       {control ? null : small
-        ? <button className={`icon-btn${open ? ' on' : ''}`} data-ui="노트 내보내기" aria-label={t('내보내기', 'Export')} aria-expanded={open} title={t(`내보내기 — ${title}`, `Export. ${title}`)} onClick={toggle}>{Icon.share}</button>
+        ? <IconButton on={open} data-ui="노트 내보내기" aria-label={t('내보내기', 'Export')} aria-expanded={open} title={t(`내보내기 — ${title}`, `Export. ${title}`)} onClick={toggle}>{Icon.share}</IconButton>
         : icon
-          ? <button className={`btn btn-icon${open ? ' on' : ''}`} data-ui="노트 내보내기" aria-label={t('내보내기', 'Export')} aria-expanded={open} title={t(`내보내기 — ${title}`, `Export. ${title}`)} onClick={toggle}>{Icon.share}</button>
-          : <button className={`a${open ? ' on' : ''}`} data-ui="노트 내보내기" aria-expanded={open} title={title} onClick={toggle}>{t('내보내기', 'Export')}</button>}
+          ? <Button on={open} className="btn-icon" data-ui="노트 내보내기" aria-label={t('내보내기', 'Export')} aria-expanded={open} title={t(`내보내기 — ${title}`, `Export. ${title}`)} onClick={toggle}>{Icon.share}</Button>
+          : <TextButton on={open} data-ui="노트 내보내기" aria-expanded={open} title={title} onClick={toggle}>{t('내보내기', 'Export')}</TextButton>}
       {open && (
         <PopDialog pop={pop} ui="내보내기 저자 고르기" title={t(`${ms.name} 내보내기`, `Export ${ms.name}`)} foot={<>
           {ms.ownHeader || c.ready
-            ? <a className="btn primary" href={noteExportUrl(rid, [ms.key], ms.ownHeader ? {} : c.query)} download onClick={() => setOpen(false)}>{t('내보내기', 'Export')}</a>
-            : <button className="btn primary" disabled>{t('내보내기', 'Export')}</button>}
-          <button className="btn" onClick={() => setOpen(false)}>{t('닫기', 'Close')}</button>
+            ? <Button primary href={noteExportUrl(rid, [ms.key], ms.ownHeader ? {} : c.query)} download onClick={() => setOpen(false)}>{t('내보내기', 'Export')}</Button>
+            : <Button primary disabled>{t('내보내기', 'Export')}</Button>}
+          <Button onClick={() => setOpen(false)}>{t('닫기', 'Close')}</Button>
         </>}>
           {ms.ownHeader
             ? <p className="muted ex-note">{t('이 노트에는 머리(\\documentclass …)가 있어 파일을 그대로 묶습니다. 서식·저자·날짜는 노트에 적힌 대로입니다.', 'This note has its own header (\\documentclass …), so the files are packed as they are. Template, authors and date are as written in the note.')}</p>
@@ -338,12 +339,12 @@ export function CompileSettings({ rid, ms, disabled, onCompile, control }: { rid
   const name = c.opts?.templates.find((t) => t.id === c.template)?.name ?? t('서식', 'Template')
   return (
     <span className="ex-pop-wrap" ref={wrap}>
-      {!control && <button className={`btn cs-btn${open ? ' on' : ''}`} data-ui="컴파일 설정" aria-expanded={open} title={t(`컴파일 설정 — 지금 서식: ${name}. 누르면 서식·저자·날짜를 바꿉니다`, `Compile settings. Current template: ${name}. Click to change template, authors and date`)} onClick={() => setOpen((v) => !v)}>{name}</button>}
+      {!control && <Button on={open} className="cs-btn" data-ui="컴파일 설정" aria-expanded={open} title={t(`컴파일 설정 — 지금 서식: ${name}. 누르면 서식·저자·날짜를 바꿉니다`, `Compile settings. Current template: ${name}. Click to change template, authors and date`)} onClick={() => setOpen((v) => !v)}>{name}</Button>}
       {open && (
         <PopDialog pop={pop} ui="컴파일 설정 상자" title={t(`${ms.name} 컴파일`, `Compile ${ms.name}`)} foot={<>
-          <button className="btn primary" disabled={disabled || !c.ready} onClick={() => { setOpen(false); onCompile() }}>{t('컴파일', 'Compile')}</button>
-          <button className="btn" disabled={c.isDefault} onClick={c.reset}>{t('기본값으로 되돌리기', 'Reset to defaults')}</button>
-          <button className="btn" onClick={() => setOpen(false)}>{t('닫기', 'Close')}</button>
+          <Button primary disabled={disabled || !c.ready} onClick={() => { setOpen(false); onCompile() }}>{t('컴파일', 'Compile')}</Button>
+          <Button disabled={c.isDefault} onClick={c.reset}>{t('기본값으로 되돌리기', 'Reset to defaults')}</Button>
+          <Button onClick={() => setOpen(false)}>{t('닫기', 'Close')}</Button>
         </>}>
           <ExportOptionsForm c={c} title={t('컴파일 설정', 'Compile settings')} records />
           <p className="muted ex-note">{t('고른 것은 이 프로젝트에 기억되어 ▶ 컴파일과 내보내기가 같이 씁니다. 처음 값은 프로젝트 서식입니다.', 'Your choice is remembered for this project and used by both ▶ Compile and Export. The default is the project template.')}</p>
@@ -389,16 +390,16 @@ export function ExportPicker({ rid, manuscripts, onClose }: { rid: string; manus
         {rest.length > 0 && (
           <div className="ex-group">
             {rest.map((m) => <button key={m.key} className="chip ex-chip" title={t('추가 — 문서 배치 순서 끝에 둡니다', 'Add to the end of the document order')} onClick={() => setPicked([...picked, m.key])}>＋ {m.name}</button>)}
-            {rest.length > 1 && <button className="a" onClick={() => setPicked([...picked, ...rest.map((m) => m.key)])}>{t('모두 추가', 'Add all')}</button>}
+            {rest.length > 1 && <TextButton onClick={() => setPicked([...picked, ...rest.map((m) => m.key)])}>{t('모두 추가', 'Add all')}</TextButton>}
           </div>
         )}
       </div>
       <ExportOptionsForm c={c} />
       <div className="nn-row">
         {picked.length > 0 && c.ready
-          ? <a className="btn primary" href={noteExportUrl(rid, picked, c.query)} download data-ui="고른 노트 내보내기">{t(`고른 노트 ${picked.length}개 내보내기`, `Export ${plural(picked.length, 'selected note')}`)}</a>
-          : <button className="btn primary" disabled>{t('고른 노트 내보내기', 'Export selected notes')}</button>}
-        <button className="btn" onClick={onClose}>{t('닫기', 'Close')}</button>
+          ? <Button primary href={noteExportUrl(rid, picked, c.query)} download data-ui="고른 노트 내보내기">{t(`고른 노트 ${picked.length}개 내보내기`, `Export ${plural(picked.length, 'selected note')}`)}</Button>
+          : <Button primary disabled>{t('고른 노트 내보내기', 'Export selected notes')}</Button>}
+        <Button onClick={onClose}>{t('닫기', 'Close')}</Button>
       </div>
     </div>
   )

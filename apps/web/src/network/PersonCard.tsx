@@ -1,11 +1,12 @@
 import { networkApi, type PersonView } from '../api'
-import { Card, CardActions } from '../Card'
+import { Card, CardActions } from '../parts/Card'
 import { Icon } from '../icons'
 import { go } from '../router'
 import { t } from '../i18n'
 import { StarIcon } from '../marks'
 import { addedOf, announce, Avatar, subOf, withChange } from './people'
 import { Tag } from '../parts/Tag'
+import { IconButton } from '../parts/Button'
 
 /**
  * 사람 카드 하나 (첫 화면의 사람들, 내 페이지의 노트 저자·함께 쓴 사람이 같은 카드를 쓴다: 10/4 20:53 "디자인 또 만들지 말고 카드 디자인 다시 써").
@@ -28,10 +29,10 @@ export function PersonCard({ p, people, isMe, sub, badge, onRemove }: { p: Perso
         {badge && <Tag>{badge}</Tag>}
         {(onRemove || !isMe) && <CardActions onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           {onRemove
-            ? <button className="icon-btn sm" data-ui="저자에서 빼기" title={t('제거 — 노트 저자에서만 빠지고, 네트워킹의 사람은 그대로 남습니다', 'Remove from note authors only. The person stays in Networking')} aria-label={t('노트 저자에서 제거', 'Remove from note authors')} onClick={onRemove}>{Icon.x}</button>
-            : <button className={`icon-btn sm net-star${p.star ? ' on' : ''}`} data-ui="즐겨찾기" aria-pressed={p.star} title={p.star ? t('즐겨찾기 제거', 'Remove from favorites') : t('즐겨찾기 (맨 앞에 둡니다)', 'Favorite (keeps it first)')} onClick={() => void toggleStar()}>
+            ? <IconButton sm data-ui="저자에서 빼기" title={t('제거 — 노트 저자에서만 빠지고, 네트워킹의 사람은 그대로 남습니다', 'Remove from note authors only. The person stays in Networking')} aria-label={t('노트 저자에서 제거', 'Remove from note authors')} onClick={onRemove}>{Icon.x}</IconButton>
+            : <IconButton sm on={p.star} className="net-star" data-ui="즐겨찾기" aria-pressed={p.star} title={p.star ? t('즐겨찾기 제거', 'Remove from favorites') : t('즐겨찾기 (맨 앞에 둡니다)', 'Favorite (keeps it first)')} onClick={() => void toggleStar()}>
               <StarIcon on={p.star} />
-            </button>}
+            </IconButton>}
         </CardActions>}
       </>}>
       {line && <span className="muted net-card-sub">{line}</span>}

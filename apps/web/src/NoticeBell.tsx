@@ -29,6 +29,7 @@ import { usePluginOn } from './plugins'
 import { raisedCount, useProposals } from './plugins/proposals/index'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
+import { IconButton, TextButton } from './parts/Button'
 
 /** 종류 = 처리하러 가는 화면. 질문 · 지시는 기록, 대화는 에이전트 대화 */
 type Kind = 'question' | 'order' | 'task' | 'edit' | 'flow' | 'chat' | 'feedback' | 'update' | 'error' | 'check' | 'repo' | 'about' | 'person' | 'answer' | 'archive' | 'experiment' | 'rule'
@@ -271,17 +272,17 @@ export function NoticeBell() {
     return (
       <div key={n.key} className={`tb-bell-row${n.sub ? ' has-sub' : ''}`}>
         {item}
-        <button className="icon-btn sm tb-bell-act" data-ui="알림 줄 행동" data-tip={act.tip} aria-label={act.tip} disabled={act.disabled}
-          onClick={() => { mark([n]); act.run() }}>{act.icon}</button>
+        <IconButton sm className="tb-bell-act" data-ui="알림 줄 행동" data-tip={act.tip} aria-label={act.tip} disabled={act.disabled}
+          onClick={() => { mark([n]); act.run() }}>{act.icon}</IconButton>
       </div>
     )
   }
   return (
     <span className="tb-bell" ref={box}>
-      <button className={`icon-btn${open ? ' on' : ''}`} data-ui="알림 종" data-tip={open ? undefined : label} aria-label={label}
+      <IconButton on={open} data-ui="알림 종" data-tip={open ? undefined : label} aria-label={label}
         aria-haspopup="menu" aria-expanded={open} onClick={() => { setOpen(!open); setMore({ need: false, news: false }) }}>
         {Icon.bell}{count > 0 ? <span className="rail-count tb-bell-n" aria-hidden>{count > 99 ? '99+' : count}</span> : unreadNews.length > 0 && <span className="tb-bell-new" aria-hidden />}
-      </button>
+      </IconButton>
       <NoticeBanners notices={every} ready={ready} hidden={open} line={line} />
       {open && (
         <div className="menu tb-bell-menu" role="menu" data-ui="알림 목록">
@@ -296,13 +297,13 @@ export function NoticeBell() {
           {!list.length && <div className="muted tb-bell-none">{t('답할 것도, 새 소식도 없습니다', 'Nothing to answer, nothing new')}</div>}
           {page.need.length > 0 && <div className="tb-bell-sec"><span><span className="turn-dot" aria-hidden />{t(`답할 것 ${page.needCount}`, `${page.needCount} to answer`)}</span></div>}
           {page.need.map(row)}
-          {page.needRest > 0 && <button className="a tb-bell-more" onClick={() => setMore({ ...more, need: true })}>{t(`${page.needRest}개 더 보기`, `Show ${page.needRest} more`)}</button>}
+          {page.needRest > 0 && <TextButton className="tb-bell-more" onClick={() => setMore({ ...more, need: true })}>{t(`${page.needRest}개 더 보기`, `Show ${page.needRest} more`)}</TextButton>}
           {page.news.length > 0 && <div className="tb-bell-sec">
             <span><span className="tb-bell-dot on" aria-hidden />{t(`새 소식 ${page.newsCount}`, `${page.newsCount} new`)}</span>
-            <button className="a" aria-label={t('소식 모두 읽음', 'Mark news read')} onClick={() => mark(list.filter(fresh))}>{t('모두 읽음', 'Mark all read')}</button>
+            <TextButton aria-label={t('소식 모두 읽음', 'Mark news read')} onClick={() => mark(list.filter(fresh))}>{t('모두 읽음', 'Mark all read')}</TextButton>
           </div>}
           {page.news.map(row)}
-          {page.newsRest > 0 && <button className="a tb-bell-more" data-tip={t('소식은 지난 7일', 'News from the last 7 days')} onClick={() => setMore({ ...more, news: true })}>{t(`${page.newsRest}개 더 보기`, `Show ${page.newsRest} more`)}</button>}
+          {page.newsRest > 0 && <TextButton className="tb-bell-more" data-tip={t('소식은 지난 7일', 'News from the last 7 days')} onClick={() => setMore({ ...more, news: true })}>{t(`${page.newsRest}개 더 보기`, `Show ${page.newsRest} more`)}</TextButton>}
         </div>
       )}
     </span>

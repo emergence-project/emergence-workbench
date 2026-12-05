@@ -3,6 +3,7 @@ import { useAutosave, type AutosaveOptions } from './autosave'
 import type { EditView } from './NoteToolbar'
 import { store } from './store'
 import { t } from './i18n'
+import { Button } from './parts/Button'
 
 const VIEW_KEY = 'rw.notes.editView'
 
@@ -50,8 +51,8 @@ export function useNoteEdit(key: string, { write, onState, onSaved, mtime, block
 
   /** 머리줄의 저장 상태 옆 행동 */
   const saveAction = (reload: () => void): ReactNode => state === 'conflict'
-    ? <button className="btn sm" title={t('이 화면에서 저장하지 않은 고침을 버리고 파일을 다시 읽습니다', 'Discard unsaved edits on this screen and reload the file')} onClick={reload}>{t('파일 다시 읽기', 'Reload file')}</button>
-    : state === 'error' ? <button className="btn sm" onClick={() => void saveNow()}>{t('다시 저장', 'Save again')}</button> : undefined
+    ? <Button sm title={t('이 화면에서 저장하지 않은 고침을 버리고 파일을 다시 읽습니다', 'Discard unsaved edits on this screen and reload the file')} onClick={reload}>{t('파일 다시 읽기', 'Reload file')}</Button>
+    : state === 'error' ? <Button sm onClick={() => void saveNow()}>{t('다시 저장', 'Save again')}</Button> : undefined
 
   return { saver, state, editing, setEditing, view, setView, titleDraft, setTitleDraft, savedAt, notice, setNotice, saveNow, start, finish, saveAction }
 }

@@ -11,7 +11,7 @@ import { HistoryButton, NoteHistorySide, setNoteHistory, useNoteHistory } from '
 import { PluginInfoSections } from './plugins'
 import { setInfoEditing, setInfoLeave, toggleInfoEditing, useInfoEditing, useInfoTools, useInfoToolsOwner, useRecordsWide, useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { go, type Route } from './router'
-import { StatusDot } from './StatusDot'
+import { StatusDot } from './parts/StatusDot'
 import { SuggestionReviewPane, useReviewItems } from './ReviewPane'
 import { useReviewHere } from './suggestionView'
 import { store } from './store'
@@ -20,6 +20,7 @@ import { SideTerminalClose, TerminalPane, useTerminalAvailable } from './Termina
 import { Empty } from './parts/Empty'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 오른쪽 사이드바: 정보 · 기록 · 수정 검토 · 에이전트 (10/22 안 A, 수정 검토 칸은 12/1). 칸은 오른쪽 레일로 고른다(11/28, RightRail.tsx. 11/24~11/27에는 사이드바 맨 위 아이콘 줄). 칸을 바꿔도 적던 내용은 남긴다.
@@ -55,10 +56,10 @@ export function RightSidebar({ info, records, agent, terminalRid, ownSlots = tru
     <div className="rs" data-ui="오른쪽 사이드바">
       {(mode === 'info' || mode === 'records' || mode === 'review') && <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{mode === 'review' ? <>{t('수정 검토', 'Edit review')}{waiting > 0 && <span className="rs-name-n">{waiting}</span>}</> : mode === 'info' ? t('정보', 'Info') : t('기록', 'Records')}</span>
         {mode === 'info' && tools.history && <HistoryButton on={history.on} onChange={setNoteHistory} />}
-        {mode === 'info' && tools.edit && !(tools.history && history.on) && <button className={`icon-btn${editing ? ' on' : ''}`} data-ui="정보 고치기" aria-pressed={editing}
-          data-tip={editing ? t('편집 완료', 'Done editing') : t('수정 — 정보', 'Edit info')} aria-label={t('수정 — 정보', 'Edit info')} onClick={() => void toggleInfoEditing()}>{Icon.pencil}</button>}
+        {mode === 'info' && tools.edit && !(tools.history && history.on) && <IconButton on={editing} data-ui="정보 고치기" aria-pressed={editing}
+          data-tip={editing ? t('편집 완료', 'Done editing') : t('수정 — 정보', 'Edit info')} aria-label={t('수정 — 정보', 'Edit info')} onClick={() => void toggleInfoEditing()}>{Icon.pencil}</IconButton>}
         {/* 넓게 보기: 이 칸의 전체 화면(기록 화면)을 왼쪽에서 연다. 지식 라이브러리에는 기록 화면이 없다 */}
-        {mode === 'records' && recordsWide && <button className="icon-btn" data-ui="모두 보기" data-tip={t('기록 화면에서 넓게 보기', 'Open wide in Records')} aria-label={t('넓게 보기', 'Open wide')} onClick={recordsWide}>{Icon.widen}</button>}
+        {mode === 'records' && recordsWide && <IconButton data-ui="모두 보기" data-tip={t('기록 화면에서 넓게 보기', 'Open wide in Records')} aria-label={t('넓게 보기', 'Open wide')} onClick={recordsWide}>{Icon.widen}</IconButton>}
       </div>}
       {mode === 'info' && <div className="rs-scroll">{info}</div>}
       {/* 수정 검토 칸은 다른 칸으로 가도 내려 두지 않는다: 적던 의견 칸 · 「다시 제안 중」이 남는다 */}
@@ -132,7 +133,7 @@ function MoreList<T>({ items, render, empty }: { items: T[]; render(x: T): React
   const shown = all ? items : items.slice(0, 5)
   return <>
     <ul className="rs-list">{shown.map((x, i) => <li key={i}>{render(x)}</li>)}</ul>
-    {items.length > 5 && !all && <button className="a rs-more" onClick={() => setAll(true)}>{t(`${items.length - 5}개 더 보기`, `Show ${items.length - 5} more`)}</button>}
+    {items.length > 5 && !all && <TextButton className="rs-more" onClick={() => setAll(true)}>{t(`${items.length - 5}개 더 보기`, `Show ${items.length - 5} more`)}</TextButton>}
   </>
 }
 
@@ -195,8 +196,8 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
       <SendBox className="rs-desc-bar" onSend={sendDesc} onKeyDown={descKeys}>
         <span className={`rs-count${descOk ? '' : ' over'}`}>{lengthOf(desc)}/{LIMITS.description}</span>
         <span className="sp" />
-        <button className="btn sm" disabled={desc === written} onClick={() => setDesc(written)}>{t('취소', 'Cancel')}</button>
-        <button className="btn primary sm" disabled={!descOk || desc === written} onClick={sendDesc}>{t('저장', 'Save')}</button>
+        <Button sm disabled={desc === written} onClick={() => setDesc(written)}>{t('취소', 'Cancel')}</Button>
+        <Button primary sm disabled={!descOk || desc === written} onClick={sendDesc}>{t('저장', 'Save')}</Button>
       </SendBox>
     </div>
   const kindTip = row.kindAuto ? t('적지 않아 폴더(calc/)에서 정한 성격입니다', 'Not set, so the kind comes from the folder (calc/)') : undefined
@@ -211,7 +212,7 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
     <div className="rs-chips" title={t('첫 번째 주제가 주 주제입니다', 'The first topic is the main topic')}>
       {row.topics.map((id, i) => (
         <Tag key={id} label className="rs-topic" data-ui="주제 이름표" data-ui-item={titleOfTopic(id)}>
-          <button type="button" className="a" title={t('주제 화면으로', 'Go to topic')} onClick={() => go({ page: 'topic', rid, tid: id })}>{titleOfTopic(id)}</button>
+          <TextButton type="button" title={t('주제 화면으로', 'Go to topic')} onClick={() => go({ page: 'topic', rid, tid: id })}>{titleOfTopic(id)}</TextButton>
           {editing && i > 0 && <button className="x" title={t('위로 — 앞에 두면 주 주제', 'Move up. The first one is the main topic')} aria-label={t(`위로: ${titleOfTopic(id)}`, `Move up: ${titleOfTopic(id)}`)} onClick={() => moveUp(i)}>↑</button>}
           {editing && <button className="x" title={t('제거', 'Remove')} aria-label={t(`제거: ${titleOfTopic(id)}`, `Remove: ${titleOfTopic(id)}`)} onClick={() => void patch({ topics: row.topics.filter((x) => x !== id) }, t(`주제에서 뺐습니다: ${titleOfTopic(id)}`, `Removed from topic: ${titleOfTopic(id)}`))}>×</button>}
         </Tag>
@@ -242,15 +243,15 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
       ]} />
       {!!links?.bodyConcepts.length && <Section label={t('본문에 쓴 개념노트', 'Concept notes used')} count={links.bodyConcepts.length} hint={t('본문에 [[링크]]로 쓴 개념노트', 'Concept notes linked with [[links]] in the text')} ui="쓰는 개념노트">
         <MoreList items={links.bodyConcepts} empty={t('없음', 'None')}
-          render={(c) => <button type="button" className="a" onClick={() => go({ page: 'concept', rid, id: c.id })}>{c.title}</button>} />
+          render={(c) => <TextButton type="button" onClick={() => go({ page: 'concept', rid, id: c.id })}>{c.title}</TextButton>} />
       </Section>}
       {!!links?.citedBy.length && <Section label={t('이 노트를 인용한 노트', 'Cited by')} count={links.citedBy.length} hint={t('이 노트로 연결되는 링크를 쓴 노트', 'Notes that link to this note')} ui="이 노트를 인용한 노트">
         <MoreList items={links.citedBy} empty={t('없음', 'None')}
-          render={(n) => <button type="button" className="a rs-note" onClick={() => go(routeOfNote(rid, n))}><StatusDot s={n.status} />{n.title}</button>} />
+          render={(n) => <TextButton type="button" className="rs-note" onClick={() => go(routeOfNote(rid, n))}><StatusDot s={n.status} />{n.title}</TextButton>} />
       </Section>}
       {proves.length > 0 && <Section label={t('증명하는 진술', 'Statements proved')} count={proves.length} hint={t('이 노트를 증명으로 단 진술', 'Statements that list this note as a proof')} ui="증명하는 진술">
         <MoreList items={proves} empty={t('없음', 'None')}
-          render={(s) => <button type="button" className="a" onClick={() => go({ page: 'statement', rid, sid: s.id })}>{shortLabel(s)}</button>} />
+          render={(s) => <TextButton type="button" onClick={() => go({ page: 'statement', rid, sid: s.id })}>{shortLabel(s)}</TextButton>} />
       </Section>}
       {/* 확장이 낸 절은 본체 절 아래에 (자리 info-section, docs/design-system.md 6절 「확장의 자리」) */}
       <PluginInfoSections at={{ scope: 'project', rid, file: row.file }} frame={(f) => <Section label={f.title} ui="확장 정보 절" item={f.key} act={f.more}>{f.body}</Section>} />

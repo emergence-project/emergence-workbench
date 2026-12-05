@@ -8,6 +8,7 @@ import { qk, queryClient } from './queries'
 import { go } from './router'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
+import { Button } from './parts/Button'
 
 /**
  * 소개 › 실험 · 에이전트 규칙의 두 표 (2026-11-27 사용자 결정 "추천대로", 12/1 쪽 이름 「연구」 → 「실험」).
@@ -111,15 +112,15 @@ function Answer({ row }: { row: RuleRow }) {
   }
   if (review) return (
     <div className="rt-btns">
-      <button className="btn" data-ui="규칙 그대로 두기" disabled={busy} onClick={() => void send('그대로')}>{t('그대로 두기', 'Leave as is')}</button>
-      <button className="btn" data-ui="규칙 나중에 다시" data-tip={t('2주 뒤에 다시 알립니다', 'Reminds you again in two weeks')} disabled={busy} onClick={() => void send('나중에')}>{t('나중에 다시', 'Later')}</button>
+      <Button data-ui="규칙 그대로 두기" disabled={busy} onClick={() => void send('그대로')}>{t('그대로 두기', 'Leave as is')}</Button>
+      <Button data-ui="규칙 나중에 다시" data-tip={t('2주 뒤에 다시 알립니다', 'Reminds you again in two weeks')} disabled={busy} onClick={() => void send('나중에')}>{t('나중에 다시', 'Later')}</Button>
       <span className="muted">{t('그만두려면 에이전트에게 말해 주세요', 'To stop it, tell an agent')}</span>
     </div>
   )
   return (
     <div className="rt-btns">
-      <button className="btn primary" data-ui="규칙 진행" disabled={busy} onClick={() => void send('진행')}>{t('진행', 'Proceed')}</button>
-      <button className="btn" data-ui="규칙 그대로 두기" disabled={busy} onClick={() => void send('그대로')}>{t('그대로 두기', 'Leave as is')}</button>
+      <Button primary data-ui="규칙 진행" disabled={busy} onClick={() => void send('진행')}>{t('진행', 'Proceed')}</Button>
+      <Button data-ui="규칙 그대로 두기" disabled={busy} onClick={() => void send('그대로')}>{t('그대로 두기', 'Leave as is')}</Button>
     </div>
   )
 }

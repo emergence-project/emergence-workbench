@@ -7,6 +7,7 @@ import type { ChatItem } from './api'
 import { t } from './i18n'
 import { MemoText } from './memo'
 import { Tag } from './parts/Tag'
+import { TextButton } from './parts/Button'
 
 export type Step = Extract<ChatItem, { kind: 'step' }>
 type Think = Extract<ChatItem, { kind: 'think' }>
@@ -156,11 +157,11 @@ export function LogLine({ e, open, onToggle, hit, onBack }: { e: LogEntry; open:
       <div className="ac-log-row">
         <span className="ac-log-at mono">{clock(e.at)}</span>
         {onBack
-          ? <button className="a ac-log-n" data-ui="과정에서 대화로" data-tip={t('대화의 이 자리로', 'Go to this point in the conversation')} onClick={onBack}>{e.n}</button>
+          ? <TextButton className="ac-log-n" data-ui="과정에서 대화로" data-tip={t('대화의 이 자리로', 'Go to this point in the conversation')} onClick={onBack}>{e.n}</TextButton>
           : <span className="ac-log-n muted">{e.n}</span>}
         {e.kind === 'steps'
-          ? <button className="a ac-steps-toggle" data-ui="도구 줄 펼치기" aria-expanded={open} onClick={onToggle}>{stepsSummary(e.items, e.until) || t('도구', 'Tools')} {open ? '▾' : '›'}</button>
-          : e.kind === 'think' ? <button className="a ac-steps-toggle" data-ui="에이전트 생각" aria-expanded={open} onClick={onToggle}>{t('생각', 'Thinking')} {open ? '▾' : '›'}</button> : null}
+          ? <TextButton className="ac-steps-toggle" data-ui="도구 줄 펼치기" aria-expanded={open} onClick={onToggle}>{stepsSummary(e.items, e.until) || t('도구', 'Tools')} {open ? '▾' : '›'}</TextButton>
+          : e.kind === 'think' ? <TextButton className="ac-steps-toggle" data-ui="에이전트 생각" aria-expanded={open} onClick={onToggle}>{t('생각', 'Thinking')} {open ? '▾' : '›'}</TextButton> : null}
       </div>
       {!open && last && <div className="ac-log-hint"><span className="ac-tool mono">{isAgentStep(last) ? t('하위 에이전트', 'Subagent') : last.tool}</span><span className="ac-sum" title={last.summary}>{last.summary}</span></div>}
       {!open && e.kind === 'think' && <div className="ac-log-hint"><span className="ac-sum">{firstLine(e.item.text)}</span></div>}
@@ -184,9 +185,9 @@ export function ProcLine({ from, to, log, live }: { from: number; to: number; lo
   const now = live && last?.kind === 'steps' ? last.items[last.items.length - 1] : undefined
   return (
     <li className="ac-proc" data-from={from} data-to={to}>
-      <button className="a ac-proc-toggle" data-ui="과정 표시" aria-expanded={inline} onClick={() => setInline(!inline)}>
+      <TextButton className="ac-proc-toggle" data-ui="과정 표시" aria-expanded={inline} onClick={() => setInline(!inline)}>
         {procName(from, to)} · {procSummary(entries)} {inline ? '▾' : '›'}
-      </button>
+      </TextButton>
       {now && !inline && <span className="ac-proc-now"><span className="ac-tool mono">{isAgentStep(now) ? t('하위 에이전트', 'Subagent') : now.tool}</span><span className="ac-sum" title={now.summary}>{now.summary}</span></span>}
       {inline && <ol className="ac-log-list inline">{entries.map((e) => <LogLine key={e.n} e={e} open={open.has(e.n)} onToggle={() => setOpen((o) => { const s = new Set(o); if (s.has(e.n)) s.delete(e.n); else s.add(e.n); return s })} />)}</ol>}
     </li>

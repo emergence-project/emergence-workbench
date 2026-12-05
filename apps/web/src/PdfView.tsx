@@ -11,6 +11,7 @@ import { publishToc, showSideToc, useSideShown } from './noteScreen'
 import { store } from './store'
 import { type Annotation, textAt, mergeLines, type PdfNote, NO_NOTES, NoteLayer, measureContext, TextLayer, serverReason } from './pdfLayers'
 import { Empty } from './parts/Empty'
+import { Button, IconButton } from './parts/Button'
 
 /** 끌어서 고른 글: 쪽, 줄마다 사각형 [x, y, w, h] (PDF 포인트, 쪽 왼쪽 위 원점), 글자 */
 export interface PdfSelection { page: number; rects: number[][]; text: string; /** 그 쪽의 높이 (PDF 포인트) */ pageHeight?: number }
@@ -396,28 +397,28 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
       <div className="pane-head pdf-tools" data-ui="PDF 도구 막대" onMouseDown={(e) => { if ((e.target as HTMLElement).tagName !== 'INPUT') e.preventDefault() }}>
         <div className="pdf-tools-where">
           {/* 사이드바가 보이면 목차 단추는 왼쪽 사이드바를 「목차」 탭으로 (시안 11절) */}
-          <button className={`icon-btn${tocShown ? ' on' : ''}`} data-ui="목차 단추" aria-label={t('목차', 'Contents')} aria-pressed={inSide ? undefined : tocShown} disabled={!outline.length}
+          <IconButton on={tocShown} data-ui="목차 단추" aria-label={t('목차', 'Contents')} aria-pressed={inSide ? undefined : tocShown} disabled={!outline.length}
             title={!outline.length ? t('이 PDF에는 목차가 없습니다', 'This PDF has no contents') : inSide ? t('왼쪽 사이드바에 목차', 'Contents in the left sidebar') : t('목차', 'Contents')}
-            onClick={() => (inSide ? showSideToc() : setTocOpen(!tocOpen))}>{Icon.list}</button>
-          <button className="icon-btn" data-ui="이전 쪽" title={t('이전 쪽', 'Previous page')} aria-label={t('이전 쪽', 'Previous page')} disabled={current <= 1} onClick={() => goPage(current - 1)}>{Icon.back}</button>
+            onClick={() => (inSide ? showSideToc() : setTocOpen(!tocOpen))}>{Icon.list}</IconButton>
+          <IconButton data-ui="이전 쪽" title={t('이전 쪽', 'Previous page')} aria-label={t('이전 쪽', 'Previous page')} disabled={current <= 1} onClick={() => goPage(current - 1)}>{Icon.back}</IconButton>
           <span className="pdf-pageno" data-ui="쪽 번호">
             <input aria-label={t('쪽', 'Page')} value={pageInput ?? String(current)} onChange={(e) => setPageInput(e.target.value.replace(/\D/g, ''))}
               onFocus={(e) => e.target.select()} onBlur={() => setPageInput(null)}
               onKeyDown={(e) => { if (e.key === 'Enter') { goPage(Number(pageInput) || current); setPageInput(null); (e.target as HTMLInputElement).blur() } }} />
             <span className="muted">/ {pages.length || '–'}</span>
           </span>
-          <button className="icon-btn" data-ui="다음 쪽" title={t('다음 쪽', 'Next page')} aria-label={t('다음 쪽', 'Next page')} disabled={current >= pages.length} onClick={() => goPage(current + 1)}>{Icon.forward}</button>
+          <IconButton data-ui="다음 쪽" title={t('다음 쪽', 'Next page')} aria-label={t('다음 쪽', 'Next page')} disabled={current >= pages.length} onClick={() => goPage(current + 1)}>{Icon.forward}</IconButton>
         </div>
         <span className="sp" />
         <div className="pdf-tools-act">
-          <button className={`icon-btn${find ? ' on' : ''}`} data-ui="찾기 단추" aria-label={t('PDF에서 찾기', 'Find in PDF')} aria-pressed={!!find} disabled={!pages.length}
-            title={t('PDF에서 찾기 (⌘F)', 'Find in PDF (⌘F)')} onClick={() => setFind(find ? null : { q: '', i: -1 })}>{Icon.search}</button>
+          <IconButton on={!!find} data-ui="찾기 단추" aria-label={t('PDF에서 찾기', 'Find in PDF')} aria-pressed={!!find} disabled={!pages.length}
+            title={t('PDF에서 찾기 (⌘F)', 'Find in PDF (⌘F)')} onClick={() => setFind(find ? null : { q: '', i: -1 })}>{Icon.search}</IconButton>
           {tools && <span className="tb-sep pdf-tools-sep" />}
           {tools?.({ page: current, sel, clearSel })}
           <span className="tb-sep pdf-tools-sep" />
-          <button className="icon-btn pdf-zoom-step" data-ui="축소" title={t('축소', 'Zoom out')} aria-label={t('축소', 'Zoom out')} disabled={zoom <= ZOOMS[0]!} onClick={() => zoomStep(-1)}>{Icon.minus}</button>
+          <IconButton className="pdf-zoom-step" data-ui="축소" title={t('축소', 'Zoom out')} aria-label={t('축소', 'Zoom out')} disabled={zoom <= ZOOMS[0]!} onClick={() => zoomStep(-1)}>{Icon.minus}</IconButton>
           <button className="zoom-pct" data-ui="폭에 맞춤" title={t('폭에 맞춤', 'Fit width')} onClick={() => setZoom(1)}>{Math.round(scale * 100)}%</button>
-          <button className="icon-btn pdf-zoom-step" data-ui="확대" title={t('확대', 'Zoom in')} aria-label={t('확대', 'Zoom in')} disabled={zoom >= ZOOMS.at(-1)!} onClick={() => zoomStep(1)}>{Icon.plus}</button>
+          <IconButton className="pdf-zoom-step" data-ui="확대" title={t('확대', 'Zoom in')} aria-label={t('확대', 'Zoom in')} disabled={zoom >= ZOOMS.at(-1)!} onClick={() => zoomStep(1)}>{Icon.plus}</IconButton>
         </div>
       </div>
       {overlay}
@@ -430,7 +431,7 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
         onKeyUp={(e) => { if (e.key === 'Shift' || e.key.startsWith('Arrow')) readSelection() }}
         onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('.record-menu, .pdf-selmenu')) { setSel(null); setPaintOpen(null) } }}>
         {retrying && <Empty center className="pdf-empty">{t('PDF를 다시 받는 중…', 'Downloading the PDF again…')}</Empty>}
-        {error && !retrying && <Empty center className="pdf-empty">{t('PDF를 열지 못했습니다', 'Could not open the PDF')}: {error}{attempt > 0 && t(` (다시 시도 ${attempt}번 모두 같은 오류)`, ` (tried again ${attempt}×, same error)`)} <button className="btn sm" onClick={() => { setRetrying(true); setAttempt((n) => n + 1) }}>{t('다시 시도', 'Try again')}</button></Empty>}
+        {error && !retrying && <Empty center className="pdf-empty">{t('PDF를 열지 못했습니다', 'Could not open the PDF')}: {error}{attempt > 0 && t(` (다시 시도 ${attempt}번 모두 같은 오류)`, ` (tried again ${attempt}×, same error)`)} <Button sm onClick={() => { setRetrying(true); setAttempt((n) => n + 1) }}>{t('다시 시도', 'Try again')}</Button></Empty>}
         {pages.map((p) => (
           <div
             key={p.page}

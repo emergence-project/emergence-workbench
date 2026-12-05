@@ -1,13 +1,14 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { attemptStrength, fileStrength } from '@rw/core/plugins/flow'
 import type { Attempt, AttemptState, Claim } from './api/problems'
-import { AgentTag, UserTag } from './NameTag'
+import { AgentTag, UserTag } from './parts/NameTag'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { ATTEMPT_NAME, objOf, TargetSelect } from './problemNames'
 import { CodeText } from './repoPaths'
 import { agentName } from './taskView'
 import { Tag } from './parts/Tag'
+import { Button } from './parts/Button'
 
 /**
  * 시도 하나를 보여 주는 부품. 시도는 주장(없으면 질문)을 겨눈 방법 하나이고, 주장의 근거 목록에 한 줄로 놓인다 (11/13 "점 = 주장, 시도는 근거").
@@ -57,8 +58,8 @@ export function CandidateInput({ under, targets, busy, onAdd, onClose }: { under
       {targets && <TargetSelect claims={targets} value={to} onChange={setTo} />}
       <input autoFocus aria-label={t('방법 한 줄', 'Method, one line')} placeholder={to ? t(`주장 ${to}${objOf(to)} 겨눈 방법 한 줄`, `Method aimed at claim ${to}, one line`) : t('질문을 겨눈 방법 한 줄', 'Method aimed at the question, one line')}
         value={method} onChange={(e) => setMethod(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) add(); if (e.key === 'Escape') onClose() }} />
-      <button className="btn sm primary" disabled={busy || !method.trim()} onClick={add}>{t('추가', 'Add')}</button>
-      <button className="btn sm" onClick={onClose}>{t('취소', 'Cancel')}</button>
+      <Button sm primary disabled={busy || !method.trim()} onClick={add}>{t('추가', 'Add')}</Button>
+      <Button sm onClick={onClose}>{t('취소', 'Cancel')}</Button>
     </div>
   )
 }
@@ -118,8 +119,8 @@ export function Detail({ a, locked, busy, onVerdict }: { a: Attempt; locked: boo
         {row(t('다시 열 조건', 'Reopen if'), a.reopen)}
       </dl>}
       {judging && <div className="pb-acts">
-        {a.state === 'reported' && <button className="btn sm" data-ui="성립" disabled={busy || !a.claim || pointerOnly} title={!a.claim ? t('주장이 없는 시도는 성립으로 판정할 수 없습니다', 'An attempt without a claim cannot hold') : pointerOnly ? t('근거가 가리킴만입니다. 다시 돌릴 명령이나 다시 읽을 글이 있어야 성립입니다', 'The evidence only points. Holds needs a command to rerun or text to reread') : undefined} onClick={() => onVerdict(a, 'holds')}>{t('성립', 'Holds')}</button>}
-        <button className="btn sm" data-ui="폐기" disabled={busy} title={a.state === 'candidate' ? t('해 보지 않고 폐기합니다', 'Drop without trying') : undefined} onClick={() => onVerdict(a, 'dropped')}>{t('폐기', 'Drop')}</button>
+        {a.state === 'reported' && <Button sm data-ui="성립" disabled={busy || !a.claim || pointerOnly} title={!a.claim ? t('주장이 없는 시도는 성립으로 판정할 수 없습니다', 'An attempt without a claim cannot hold') : pointerOnly ? t('근거가 가리킴만입니다. 다시 돌릴 명령이나 다시 읽을 글이 있어야 성립입니다', 'The evidence only points. Holds needs a command to rerun or text to reread') : undefined} onClick={() => onVerdict(a, 'holds')}>{t('성립', 'Holds')}</Button>}
+        <Button sm data-ui="폐기" disabled={busy} title={a.state === 'candidate' ? t('해 보지 않고 폐기합니다', 'Drop without trying') : undefined} onClick={() => onVerdict(a, 'dropped')}>{t('폐기', 'Drop')}</Button>
       </div>}
     </div>
   )

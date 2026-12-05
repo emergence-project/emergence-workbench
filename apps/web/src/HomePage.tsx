@@ -1,7 +1,7 @@
 import { useQueries, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import { api, changesApi, type ChangesCount, type ProjectState, type RepoSync, type ResearchListItem } from './api'
-import { Card, CardActions } from './Card'
+import { Card, CardActions } from './parts/Card'
 import { CardImage } from './CardImage'
 import { cardTime, TagLine } from './cardParts'
 import { SetupHomeCard } from './SetupChecklist'
@@ -17,6 +17,7 @@ import { t, plural, locale } from './i18n'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
+import { IconButton } from './parts/Button'
 
 
 /**
@@ -306,7 +307,7 @@ function Attention({ mark, issues, tasks = 0, edits = 0, records = 0, problems =
   const tip = mark === 'both' ? `${checkTip}\n${updateTip}` : updateTip
   const icon: ReactNode = <>{Icon.sync}{mark === 'both' && <span className="turn-dot am-badge" aria-hidden />}</>
   return sync?.canUpdate && !sync.defaultBranch && onUpdate
-    ? <button className="icon-btn sm am-sync" aria-label={tip} title={tip} onClick={(e) => { e.stopPropagation(); onUpdate() }} onKeyDown={(e) => e.stopPropagation()}>{icon}</button>
+    ? <IconButton sm className="am-sync" aria-label={tip} title={tip} onClick={(e) => { e.stopPropagation(); onUpdate() }} onKeyDown={(e) => e.stopPropagation()}>{icon}</IconButton>
     : <span className="am-sync" role="img" aria-label={tip} title={tip}>{icon}</span>
 }
 

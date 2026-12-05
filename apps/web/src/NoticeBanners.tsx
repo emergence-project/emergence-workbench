@@ -5,6 +5,7 @@ import type { Notice } from './NoticeBell'
 import { appInView, delayBanners, dismissBanner, emptyBanners, expireBanners, nextBanners, type Banner } from './bannerQueue'
 import { t } from './i18n'
 import { Icon } from './icons'
+import { IconButton } from './parts/Button'
 
 /** 사라지는 움직임의 길이 (styles/parts/banner.css와 같게) */
 const EXIT_MS = 180
@@ -88,7 +89,7 @@ function BannerCard({ b, line, onOpen, onClose }: { b: Banner; line(n: Notice): 
         {line(b.notice)}
         {b.more > 0 && <span className="notice-banner-more">{t(`${b.more}개 더`, `${b.more} more`)}</span>}
       </button>
-      <button className="icon-btn sm notice-banner-x" data-tip={t('닫기', 'Close')} aria-label={t('알림 닫기', 'Close notification')} onClick={() => onClose(false)}>{Icon.x}</button>
+      <IconButton sm className="notice-banner-x" data-tip={t('닫기', 'Close')} aria-label={t('알림 닫기', 'Close notification')} onClick={() => onClose(false)}>{Icon.x}</IconButton>
     </div>
   )
 }

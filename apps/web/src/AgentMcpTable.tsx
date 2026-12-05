@@ -7,13 +7,14 @@ import { useState } from 'react'
 import { agentMcpApi, type AgentMcpList, type AgentMcpServer, type McpUse } from './api'
 import { askConfirm } from './askText'
 import { ROLE } from './ClaudeAccountsSettings'
-import { Dialog } from './dialogs'
+import { Dialog } from './parts/Dialog'
 import { HintBox } from './AgentAccountAdd'
 import { t, HERE } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 const USE_NAME = (u: McpUse): string => u === 'all' ? t('모든 대화', 'All conversations') : u === 'off' ? t('쓰지 않음', 'Not used') : ROLE[u]()[0]
 const USES: McpUse[] = ['all', ...CONV_KINDS, 'off']
@@ -58,12 +59,12 @@ export function AgentMcpTable({ onSaved }: { onSaved(message: string): void }) {
                   {USES.map((u) => <option key={u} value={u}>{USE_NAME(u)}</option>)}
                 </Select>
               </td>
-              <td className="ag-manage">{edit && <button className="icon-btn" data-ui="MCP 서버 제거" data-tip={t('서버 제거', 'Remove server')} aria-label={t(`${s.name} 제거`, `Remove ${s.name}`)} disabled={drop.isPending} onClick={() => void remove(s)}>{Icon.trash}</button>}</td>
+              <td className="ag-manage">{edit && <IconButton data-ui="MCP 서버 제거" data-tip={t('서버 제거', 'Remove server')} aria-label={t(`${s.name} 제거`, `Remove ${s.name}`)} disabled={drop.isPending} onClick={() => void remove(s)}>{Icon.trash}</IconButton>}</td>
             </tr>
           ))}
         </tbody>
         <tfoot><tr><td colSpan={4}>
-          {edit ? <button className="btn" data-ui="MCP 서버 추가" onClick={() => setAdding(true)}>{t('＋ MCP 서버 추가', '＋ Add MCP server')}</button>
+          {edit ? <Button data-ui="MCP 서버 추가" onClick={() => setAdding(true)}>{t('＋ MCP 서버 추가', '＋ Add MCP server')}</Button>
             : v && <span className="muted">{t('이 컴퓨터에 Claude Code가 없어 MCP 서버를 더하지 못합니다.', 'Claude Code is not on this computer, so MCP servers cannot be added.')}</span>}
           {err && <span className="error-text"> {err}</span>}
         </td></tr></tfoot>
@@ -91,8 +92,8 @@ function AddMcpDialog({ busy, server, onAdd, onClose }: { busy: boolean; server?
   const add = () => { if (ok) onAdd({ name, ...(way === 'command' ? { command: target.trim() } : { url: target.trim() }), keys, use }) }
   return (
     <Dialog title={t('MCP 서버 추가', 'Add MCP server')} ui="MCP 서버 추가" onClose={onClose} footer={<>
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" disabled={!ok} onClick={add}>{t('추가', 'Add')}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button primary disabled={!ok} onClick={add}>{t('추가', 'Add')}</Button>
     </>}>
       <p className="set-desc">{server ? t(`서버(${server})의 Claude Code 설정에 더합니다.`, `Adds it to Claude Code's settings on the server (${server}).`) : t(`${HERE.ko}의 Claude Code 설정에 더합니다. 터미널의 Claude Code에서도 보입니다.`, `Adds it to Claude Code's settings on ${HERE.en}. Terminal Claude Code sees it too.`)}</p>
       <label className="field"><span>{t('이름', 'Name')}</span>
@@ -109,10 +110,10 @@ function AddMcpDialog({ busy, server, onAdd, onClose }: { busy: boolean; server?
           <span>{way === 'command' ? t('열쇠 (환경 변수)', 'Key (environment variable)') : t('열쇠 (머리)', 'Key (header)')}</span>
           <input value={k.name} placeholder={way === 'command' ? 'GITHUB_TOKEN' : 'Authorization'} aria-label={t('열쇠 이름', 'Key name')} onChange={(e) => setKey(i, { name: e.target.value.trim() })} />
           <input type="password" value={k.value} autoComplete="off" aria-label={t('열쇠 값', 'Key value')} onChange={(e) => setKey(i, { value: e.target.value })} />
-          <button type="button" className="icon-btn" aria-label={t('열쇠 제거', 'Remove key')} data-tip={t('열쇠 제거', 'Remove key')} onClick={() => setKeys(keys.filter((_, j) => j !== i))}>{Icon.x}</button>
+          <IconButton type="button" aria-label={t('열쇠 제거', 'Remove key')} data-tip={t('열쇠 제거', 'Remove key')} onClick={() => setKeys(keys.filter((_, j) => j !== i))}>{Icon.x}</IconButton>
         </div>
       ))}
-      {keys.length < 10 && <button type="button" className="a" data-ui="열쇠 더하기" onClick={() => setKeys([...keys, { name: '', value: '' }])}>{t('＋ 열쇠', '＋ Key')}</button>}
+      {keys.length < 10 && <TextButton type="button" data-ui="열쇠 더하기" onClick={() => setKeys([...keys, { name: '', value: '' }])}>{t('＋ 열쇠', '＋ Key')}</TextButton>}
       <label className="field"><span>{t('쓰는 대화', 'Used by')}</span>
         <Select value={use} onChange={(e) => { const u = USES.find((x) => x === e.target.value); if (u) setUse(u) }}>
           {USES.map((u) => <option key={u} value={u}>{USE_NAME(u)}</option>)}

@@ -9,6 +9,7 @@ import { askDelete, useOutputActions } from './outputActions'
 import { bytes, KIND_LABEL, STATE_LABEL, STATE_TIP, useOutputs, usePickedOutput, whenLong } from './outputsView'
 import { EmptyBox } from './parts/Empty'
 import { TagButton } from './parts/Tag'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 export function OutputInfo({ rid }: { rid: string }) {
   const list = useOutputs(rid).data?.outputs
@@ -27,14 +28,14 @@ function OutputDetail({ rid, o }: { rid: string; o: OutputRow }) {
       <div className="out-info-pv"><OutputPreview rid={rid} o={o} /></div>
       <div className="out-info-name">
         <span className="nm" title={o.name}>{o.name}</span>
-        <button className={`icon-btn sm${used ? ' dim' : ''}`} data-ui="작업물 정보 삭제" disabled={used}
-          data-tip={used ? t('삭제 — 근거로 쓰여 지금은 삭제할 수 없음', 'Delete: used as evidence, cannot delete now') : t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} onClick={() => askDelete([o.id])}>{Icon.trash}</button>
+        <IconButton sm className={used ? 'dim' : ''} data-ui="작업물 정보 삭제" disabled={used}
+          data-tip={used ? t('삭제 — 근거로 쓰여 지금은 삭제할 수 없음', 'Delete: used as evidence, cannot delete now') : t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} onClick={() => askDelete([o.id])}>{Icon.trash}</IconButton>
       </div>
       {o.description && <p className="out-info-desc">{o.description}</p>}
       <div className="out-kv">
         <span className="k">{t('상태', 'State')}</span><span title={STATE_TIP[o.state]()}>{STATE_LABEL[o.state]()}
-          {o.state === 'waiting' && <button className="a out-kv-act" onClick={() => void a.check([o])}>{t('확인함으로', 'Mark checked')}</button>}
-          {o.state === 'archived' && <button className="a out-kv-act" onClick={() => void a.unarchive([o])}>{t('보관에서 꺼내기', 'Unarchive')}</button>}</span>
+          {o.state === 'waiting' && <TextButton className="out-kv-act" onClick={() => void a.check([o])}>{t('확인함으로', 'Mark checked')}</TextButton>}
+          {o.state === 'archived' && <TextButton className="out-kv-act" onClick={() => void a.unarchive([o])}>{t('보관에서 꺼내기', 'Unarchive')}</TextButton>}</span>
         <span className="k">{t('종류', 'Kind')}</span><span>{KIND_LABEL[o.kind]()}{o.ext ? ` · ${o.ext.toUpperCase()}` : ''}</span>
         <span className="k">{t('크기', 'Size')}</span><span>{bytes(o.size)}{o.total > o.size ? t(` (모든 판 ${bytes(o.total)})`, ` (all versions ${bytes(o.total)})`) : ''} · {o.outsideGit ? t('git 밖 · 이 컴퓨터에만', 'outside git, this computer only') : t('git에 올림', 'in git')}</span>
         <span className="k">{t('폴더', 'Folder')}</span><span className="mono">{o.folder}</span>
@@ -47,7 +48,7 @@ function OutputDetail({ rid, o }: { rid: string; o: OutputRow }) {
           <span className="when">{whenLong(v.at)}</span>
           <span className="sp" />
           {i === 0 ? <span className="end muted">{t('지금', 'Current')}</span>
-            : v.kept ? <a className="end a" href={outputsApi(rid).fileUrl(o.id, v.n)} target="_blank" rel="noreferrer">{t('보기', 'View')}</a>
+            : v.kept ? <TextButton className="end" href={outputsApi(rid).fileUrl(o.id, v.n)} target="_blank" rel="noreferrer">{t('보기', 'View')}</TextButton>
               : <span className="end muted" title={t('10MB가 넘는 판은 사본을 두지 않았습니다', 'No copy kept of versions over 10 MB')}>{t('사본 없음', 'No copy')}</span>}
         </div>)}
       </div>
@@ -62,9 +63,9 @@ function OutputDetail({ rid, o }: { rid: string; o: OutputRow }) {
       })}</div> : <p className="out-hint">{t('노트 본문이나 흐름 시도의 files가 workbench/outputs/<폴더>/<파일>을 가리키면 쓰임이 됩니다', 'Marked as used when a note or a flow attempt points to workbench/outputs/<folder>/<file>')}</p>}
       {used && <p className="out-hint">{t('근거로 쓰이는 동안은 보관 · 삭제할 수 없습니다', 'While used as evidence it cannot be archived or deleted')}</p>}
       <div className="out-btns">
-        <button className="btn" data-ui="작업물 폴더에서 보기" onClick={() => void a.reveal(o)}>{t('폴더에서 보기', 'Show in folder')}</button>
-        <button className="btn" data-ui="작업물 정보 올리기" onClick={() => askPromote(o.id)}>{t('라이브러리로 올리기', 'Add to the library')}</button>
-        {!o.missing && <button className="btn" data-ui="작업물 열기" onClick={() => void a.open(o)}>{t('열기', 'Open')}</button>}
+        <Button data-ui="작업물 폴더에서 보기" onClick={() => void a.reveal(o)}>{t('폴더에서 보기', 'Show in folder')}</Button>
+        <Button data-ui="작업물 정보 올리기" onClick={() => askPromote(o.id)}>{t('라이브러리로 올리기', 'Add to the library')}</Button>
+        {!o.missing && <Button data-ui="작업물 열기" onClick={() => void a.open(o)}>{t('열기', 'Open')}</Button>}
       </div>
     </div>
   )

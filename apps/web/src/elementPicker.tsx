@@ -4,6 +4,7 @@ import { uiShown } from './uiNames'
 import { t } from './i18n'
 import { Icon } from './icons'
 import type { Attach } from './api'
+import { Button } from './parts/Button'
 
 /**
  * 화면 부위 고르기: 피드백 모드, 기록의 가리키기, 대화에 화면 요소 붙이기가 함께 쓴다 (한 곳을 고치면 셋 다 바뀌게).
@@ -122,7 +123,7 @@ export function ElementPicker({ title, hint, skip, onPick, onCancel }: { title: 
     <PickHighlight hover={hover} />
     <div className="fb-bar" data-picker-ui role="status">
       <b>{title}</b><span>{hint}</span>
-      <button className="btn sm" onClick={onCancel}>{t('취소', 'Cancel')}</button>
+      <Button sm onClick={onCancel}>{t('취소', 'Cancel')}</Button>
     </div>
   </>, document.body)
 }

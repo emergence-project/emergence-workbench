@@ -4,6 +4,7 @@ import { go } from './router'
 import { eulReul, plural, t } from './i18n'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
+import { Button } from './parts/Button'
 
 /** 노트 구분 이름 (10/4 피드백: 모든 프로젝트에 같은 셋) */
 export const NOTE_KIND_LABEL: Record<NoteKind, string> = { paper: t('원고', 'Manuscript'), note: t('노트', 'Note'), calc: t('노트', 'Note') }
@@ -57,8 +58,8 @@ export function NewNote({ rid, rapi, manuscripts, from, onChanged, onSaved, onCl
           <option value={BLANK}>{t('빈 노트로 시작', 'Start with a blank note')}</option>
           {papers.map((m) => <option key={m.key} value={m.key}>{t(`원고 "${m.name}" 복사`, `Copy manuscript "${m.name}"`)}</option>)}
         </Select>
-        <button className="btn primary" disabled={busy || !name.trim()} onClick={() => void create()}>{t('만들기', 'Create')}</button>
-        <button className="btn" onClick={onClose}>{t('닫기', 'Close')}</button>
+        <Button primary disabled={busy || !name.trim()} onClick={() => void create()}>{t('만들기', 'Create')}</Button>
+        <Button onClick={onClose}>{t('닫기', 'Close')}</Button>
       </div>
     </div>
   )

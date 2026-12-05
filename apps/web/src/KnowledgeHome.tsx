@@ -14,6 +14,7 @@ import { go } from './router'
 import { showKnowledgeList } from './knowledgeListState'
 import { t, HERE, josa } from './i18n'
 import { Empty } from './parts/Empty'
+import { Button, TextButton } from './parts/Button'
 
 /**
  * 지식 첫 화면 (라이브러리 L1, 설계 결정 2026-10-06 "라이브러리 첫 화면" · "지식 점검 기준").
@@ -47,7 +48,7 @@ export function KnowledgeHome({ info, rightOpen = true, onChanged, onSaved }: { 
           {error && <div className="banner danger">{t(`첫 화면 숫자를 읽지 못했습니다: ${error}`, `Could not read the counts for this page: ${error}`)}</div>}
           <div className="kh-find"><KnowledgeFind /></div>
           <section className="kh-sec" data-ui="최근 노트">
-            <h2 className="kh-h"><button className="a lh-h-link" onClick={() => showKnowledgeList({}, true)}>{t('최근 노트', 'Recent notes')}</button></h2>
+            <h2 className="kh-h"><TextButton className="lh-h-link" onClick={() => showKnowledgeList({}, true)}>{t('최근 노트', 'Recent notes')}</TextButton></h2>
             {/* 최근 노트는 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 원문 앞부분을 옅게, 아래 제목 · 분류 · 시각 */}
             <div className="doc-cards kh-cards">
               <MakeConcept look="card" onChanged={onChanged} onSaved={onSaved} onDrafted={load} />
@@ -191,8 +192,8 @@ export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { l
             <input className="kh-input" value={note} placeholder={t('막힌 점 (적지 않아도 됩니다)', 'Where you got stuck (optional)')} aria-label={t('막힌 점', 'Where you got stuck')}
               onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void delegate() } }} />
             <div className="kh-pop-actions">
-              <button className="btn" onClick={() => setOpen(null)}>{t('취소', 'Cancel')}</button>
-              <button className="btn primary" disabled={busy || !term.trim()} onClick={() => void delegate()}>{busy ? t('맡기는 중…', 'Delegating…') : t('맡기기', 'Delegate')}</button>
+              <Button onClick={() => setOpen(null)}>{t('취소', 'Cancel')}</Button>
+              <Button primary disabled={busy || !term.trim()} onClick={() => void delegate()}>{busy ? t('맡기는 중…', 'Delegating…') : t('맡기기', 'Delegate')}</Button>
             </div>
           </>}
         </div>, document.body)}

@@ -5,16 +5,17 @@ import { Icon } from './icons'
 import { useNoteSections } from './MarkdownNote'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { go } from './router'
-import { StatusDot } from './StatusDot'
+import { StatusDot } from './parts/StatusDot'
 import { answerNoteSaveTicket, answerQuestionKeys, beginAnswerNoteSave, editAnswerNote, finishAnswerNoteSave, mergeAnswerNotes, unassignedAnswerNotes, type AnswerNoteDrafts } from './taskAnswerNotes'
 import { askOptionLabel, askOptions, cardAsks, cardConclusion, splitReport, TASK_DOT, TASK_STATE_LABEL, taskTiming } from './taskView'
-import { AgentTag } from './NameTag'
+import { AgentTag } from './parts/NameTag'
 import { agentAction, copyAgentPrompt, JudgeButtons, sendJudgment, SendBackRow, TaskDialog, TaskMoreMenu, useTasks, type TaskDraft } from './WorkTasks'
 import { t as tr } from './i18n'
 import { NoteAsk, taskTarget } from './Comments'
 import { fromTasks } from './TaskInfo'
 import { Empty } from './parts/Empty'
 import { SegmentedInline } from './parts/Segmented'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 const END_CHECK = { pass: tr('✓ 통과', '✓ Met'), fail: tr('! 미달', '! Not met'), unknown: tr('확인 못 함', 'Not checked') }
 
@@ -83,7 +84,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
             <h2>1. {tr('요약과 결론', 'Summary and conclusion')}</h2>
             {cardConclusion(t) ? <p className="tk-rep-concl">{cardConclusion(t)}</p> : <p className="muted">{tr('아직 결과가 없습니다.', 'No result yet.')}</p>}
             {t.state === 'proposed' && t.proposal && <div className="tk-prop"><ol>{t.proposal.endCondition.map((c, i) => <li key={i}>{c}</li>)}</ol>{t.proposal.reason && <p className="muted">{tr('이유', 'Reason')}: {t.proposal.reason}</p>}
-              <button className="btn" onClick={() => setDialog({ mode: 'proposal', from: t, endCondition: t.proposal!.endCondition.length === 1 ? t.proposal!.endCondition[0] : t.proposal!.endCondition.map((c, i) => `${i + 1}) ${c}`).join('\n') })}>{Icon.pencil}{tr('고쳐서 승인', 'Edit and approve')}</button></div>}
+              <Button onClick={() => setDialog({ mode: 'proposal', from: t, endCondition: t.proposal!.endCondition.length === 1 ? t.proposal!.endCondition[0] : t.proposal!.endCondition.map((c, i) => `${i + 1}) ${c}`).join('\n') })}>{Icon.pencil}{tr('고쳐서 승인', 'Edit and approve')}</Button></div>}
             {summary && <div className="tk-plain"><ObsidianMarkdown text={summary} /></div>}
             <Asks key={`${rid}/${t.id}`} rid={rid} t={t} onSaved={onSaved} reload={reload} />
           </section>
@@ -110,12 +111,12 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
                   <div key={i} className={`tk-next-row${n.started || n.dropped ? ' sent' : ''}`} data-ui="다음 지시 줄">
                     <span className="n">{i}</span>
                     <div className="b"><div>{n.task}</div>{n.endCondition && <div className="c">{tr('종결 조건', 'Completion criteria')} · {n.endCondition}</div>}</div>
-                    {n.started ? <button className="a" onClick={() => go({ page: 'task', rid, task: n.started! })}>{tr('맡김', 'Delegated')} · {titleOf(n.started)}</button>
-                      : n.dropped ? <button className="a" onClick={() => void next(i, 'restore')}>{tr('복원', 'Restore')}</button>
+                    {n.started ? <TextButton onClick={() => go({ page: 'task', rid, task: n.started! })}>{tr('맡김', 'Delegated')} · {titleOf(n.started)}</TextButton>
+                      : n.dropped ? <TextButton onClick={() => void next(i, 'restore')}>{tr('복원', 'Restore')}</TextButton>
                       : <span className="tk-next-act">
-                        <button className="icon-btn" data-tip={tr('승인: 이대로 맡기기', 'Approve: delegate as is')} aria-label={tr('승인: 이대로 맡기기', 'Approve: delegate as is')} onClick={() => void next(i, 'start')}>{Icon.approve}</button>
-                        <button className="icon-btn" data-tip={tr('수정', 'Edit')} aria-label={tr('고쳐서 맡기기', 'Edit and delegate')} onClick={() => setDialog({ mode: 'next', from: t, nextIndex: i, title: n.task.slice(0, 80), task: n.task, endCondition: n.endCondition, topic: t.topic, agent: t.agent, avoid: t.avoid, references: [t.file] })}>{Icon.pencil}</button>
-                        <button className="icon-btn" data-tip={tr('제거', 'Remove')} aria-label={tr('제거', 'Remove')} onClick={() => void next(i, 'drop')}>{Icon.x}</button>
+                        <IconButton data-tip={tr('승인: 이대로 맡기기', 'Approve: delegate as is')} aria-label={tr('승인: 이대로 맡기기', 'Approve: delegate as is')} onClick={() => void next(i, 'start')}>{Icon.approve}</IconButton>
+                        <IconButton data-tip={tr('수정', 'Edit')} aria-label={tr('고쳐서 맡기기', 'Edit and delegate')} onClick={() => setDialog({ mode: 'next', from: t, nextIndex: i, title: n.task.slice(0, 80), task: n.task, endCondition: n.endCondition, topic: t.topic, agent: t.agent, avoid: t.avoid, references: [t.file] })}>{Icon.pencil}</IconButton>
+                        <IconButton data-tip={tr('제거', 'Remove')} aria-label={tr('제거', 'Remove')} onClick={() => void next(i, 'drop')}>{Icon.x}</IconButton>
                       </span>}
                   </div>
                 )
@@ -130,7 +131,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
           <details className="tk-fold"><summary>{tr('맡길 때 적은 것', 'What was written when delegating')}</summary>
             <dl className="tk-kv2">
               <dt>{tr('종결 조건', 'Completion criteria')}</dt><dd>{t.endCondition ?? tr('에이전트가 먼저 제안', 'The agent proposes first')}</dd>
-              {t.references.length > 0 && <><dt>{tr('참고 자료', 'References')}</dt><dd>{t.references.map((r) => <div key={r} className="mono">{fromTask.some((f) => r.endsWith(`${f}.md`)) ? <button className="a" onClick={() => go({ page: 'task', rid, task: /tasks\/(.+)\.md$/.exec(r)![1]! })}>{titleOf(/tasks\/(.+)\.md$/.exec(r)![1]!)}</button> : r}</div>)}</dd></>}
+              {t.references.length > 0 && <><dt>{tr('참고 자료', 'References')}</dt><dd>{t.references.map((r) => <div key={r} className="mono">{fromTask.some((f) => r.endsWith(`${f}.md`)) ? <TextButton onClick={() => go({ page: 'task', rid, task: /tasks\/(.+)\.md$/.exec(r)![1]! })}>{titleOf(/tasks\/(.+)\.md$/.exec(r)![1]!)}</TextButton> : r}</div>)}</dd></>}
               {t.avoid && <><dt>{tr('하지 말 것', 'Avoid')}</dt><dd>{t.avoid}</dd></>}
             </dl>
           </details>
@@ -194,10 +195,10 @@ function Asks({ rid, t, onSaved, reload }: { rid: string; t: Task; onSaved(m: st
         <p className="muted">{tr('질문이 바뀌어 이전 초안을 연결하지 않았습니다. 필요한 글을 복사해 현재 질문에 붙여 넣으세요.', 'The questions changed, so earlier drafts were not linked. Copy what you need into the current questions.')}</p>
         {unassigned.map((draft, i) => <div key={draft.key} className="tk-ask">
           <span className="q">{draft.question}</span>
-          <button className="a" aria-label={tr(`${i + 1}번 보관 초안 복사`, `Copy kept draft ${i + 1}`)} onClick={() => {
+          <TextButton aria-label={tr(`${i + 1}번 보관 초안 복사`, `Copy kept draft ${i + 1}`)} onClick={() => {
             const failed = () => onSaved(tr('복사하지 못했습니다. 보관 초안에서 글을 직접 복사하세요', 'Could not copy. Copy the text from the kept draft yourself'))
             try { void navigator.clipboard.writeText(draft.text).then(() => onSaved(tr('초안을 복사했습니다', 'Draft copied')), failed) } catch { failed() }
-          }}>{tr('복사', 'Copy')}</button>
+          }}>{tr('복사', 'Copy')}</TextButton>
           <input className="tk-ask-note" readOnly value={draft.text} aria-label={tr(`${i + 1}번 보관 초안`, `Kept draft ${i + 1}`)} />
         </div>)}
       </details>}

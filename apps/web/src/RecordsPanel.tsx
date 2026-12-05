@@ -24,6 +24,7 @@ import { RecordPointer, type PointedPart } from './RecordPointer'
 import { useRecords } from './projectQueries'
 import { RecordArchive, useArchivedReveal } from './RecordArchive'
 import { Empty } from './parts/Empty'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /** 넓게 보기로 넘어갈 때의 종류 필터: 하나만 골랐으면 그 종류, 아니면 전체 */
 const tabFilter = (kinds: ReadonlySet<BoardKind>): PanelFilter => { const [only] = kinds; return kinds.size === 1 && only !== INSTRUCTION_KIND ? only! : '전체' }
@@ -109,7 +110,7 @@ export function RecordsPanel({ rid, target, firstPartOf, onOpenPdf, placeOf }: {
     <RecordBoard rid={rid} state={board} files={shown} allKinds={SIDE_KINDS} showSource={project} placeOf={placeOf} onOpen={open} listUi="적기 목록"
       ready={shown.length > 0 && !error} emptyText={t('아직 기록이 없습니다. 아래에서 적어 보세요.', 'No records yet. Write one below.')}
       between={(unsorted.length > 0 || classifying_) && <div className="records-classify">
-        <button className="a" data-ui="자동 분류 버튼" data-tip={CLASSIFY_TIP} disabled={classifying_} onClick={() => void classify()}>{classifying_ ? t('분류하는 중…', 'Sorting…') : t(`자동 분류 ${unsorted.length}개`, `Auto-sort ${unsorted.length}`)}</button>
+        <TextButton data-ui="자동 분류 버튼" data-tip={CLASSIFY_TIP} disabled={classifying_} onClick={() => void classify()}>{classifying_ ? t('분류하는 중…', 'Sorting…') : t(`자동 분류 ${unsorted.length}개`, `Auto-sort ${unsorted.length}`)}</TextButton>
       </div>}
       head={error && <div className="banner danger" role="alert">{error}</div>}
       footer={(filtered) => <>
@@ -131,7 +132,7 @@ function LostHighlights({ rid, file }: { rid: string; file: CommentFile }) {
     }).catch((e: Error) => flash(e.message)) } })
   })
   return <details className="record-lost"><summary>{t('자리를 잃은 하이라이트', 'Highlights that lost their place')} · {file.highlights.filter((h) => h.lost).length}</summary>
-    {file.highlights.filter((h) => h.lost).map((h) => <div className="record-lost-row" key={h.id}><blockquote className="record-quote" style={{ borderColor: `var(--paint-${h.color})` }}>{h.quote}</blockquote><button className="icon-btn tip-end" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={busy} onClick={() => void remove(h)}>{Icon.trash}</button></div>)}
+    {file.highlights.filter((h) => h.lost).map((h) => <div className="record-lost-row" key={h.id}><blockquote className="record-quote" style={{ borderColor: `var(--paint-${h.color})` }}>{h.quote}</blockquote><IconButton className="tip-end" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={busy} onClick={() => void remove(h)}>{Icon.trash}</IconButton></div>)}
   </details>
 }
 
@@ -182,20 +183,20 @@ export function RecordComposer({ rid, target }: { rid: string; target: CommentTa
   const where = target.target === 'project' ? t('이 프로젝트', 'This project') : recordTitleLabel(target.title)
   return <div className="record-composer" data-ui="적기 칸" onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd}>
     {pointing && <RecordPointer onPick={pick} onCancel={cancelPointing} />}
-    {a.part && <div className="record-attached"><span title={a.part}>{t('가리킨 곳', 'Pointed at')} · {uiShown(a.part)}{a.partText && ` “${a.partText}”`}</span><button className="icon-btn sm" aria-label={t('가리킨 곳 제거', 'Remove pointed part')} title={t('제거', 'Remove')} disabled={busy} onClick={() => setDraft({ ...draft, attachment: { ...a, part: undefined, partText: undefined } })}>×</button></div>}
+    {a.part && <div className="record-attached"><span title={a.part}>{t('가리킨 곳', 'Pointed at')} · {uiShown(a.part)}{a.partText && ` “${a.partText}”`}</span><IconButton sm aria-label={t('가리킨 곳 제거', 'Remove pointed part')} title={t('제거', 'Remove')} disabled={busy} onClick={() => setDraft({ ...draft, attachment: { ...a, part: undefined, partText: undefined } })}>×</IconButton></div>}
     {a.quote && <>
       {/* 고른 글과 그 색을 한 줄로: 맨 앞 색 동그라미를 누르면 색을 바꾼다 (10/19 피드백 10:09) */}
-      <div className="record-attached"><PaintPicker color={draft.color} disabled={busy} onChange={(color) => setDraft({ ...draft, color })} /><span title={a.quote}>{t('고른 글', 'Selection')}{a.line ? t(` · ${a.line}줄`, ` · line ${a.line}`) : a.page ? t(` · ${a.page}쪽`, ` · p. ${a.page}`) : ''} “{a.quote}”</span><button className="icon-btn sm" aria-label={t('고른 글 제거', 'Remove selection')} title={t('제거', 'Remove')} disabled={busy} onClick={() => setDraft({ ...draft, attachment: {} })}>×</button></div>
+      <div className="record-attached"><PaintPicker color={draft.color} disabled={busy} onChange={(color) => setDraft({ ...draft, color })} /><span title={a.quote}>{t('고른 글', 'Selection')}{a.line ? t(` · ${a.line}줄`, ` · line ${a.line}`) : a.page ? t(` · ${a.page}쪽`, ` · p. ${a.page}`) : ''} “{a.quote}”</span><IconButton sm aria-label={t('고른 글 제거', 'Remove selection')} title={t('제거', 'Remove')} disabled={busy} onClick={() => setDraft({ ...draft, attachment: {} })}>×</IconButton></div>
     </>}
     <ListArea ref={area} rows={3} aria-label={t('기록 입력란', 'Record input')} placeholder={`${target.target === 'project' ? t('이 프로젝트에 남길 기록', 'A record for this project') : target.target.startsWith('topic-') ? t('이 주제에 남길 기록', 'A record for this topic') : target.target.startsWith('concept-') ? t('이 개념노트에 남길 기록', 'A record for this concept note') : t('이 노트·PDF에 남길 기록', 'A record for this note or PDF')} · ${t('@claude로 에이전트 부르기', '@claude calls an agent')}`} value={draft.text} disabled={busy}
       onText={(text) => setDraft({ ...draft, text })} />
     {error && <div className="banner danger" role="alert">{error}</div>}
     <div className="record-composer-actions">
       {/* 아랫줄 왼쪽: 가리키기와 남길 곳 (10/15 사용자 코멘트), 오른쪽: 저장 */}
-      <button className={`icon-btn${pointing ? ' on' : ''}`} data-ui="가리키기" data-tip={t('가리키기: 이 기록이 화면 어디에 대한 것인지 고릅니다', 'Point: choose the part of the screen this record is about')} aria-label={t('가리키기', 'Point')} aria-pressed={pointing} disabled={busy} onClick={() => setPointing((v) => !v)}>{Icon.point}</button>
+      <IconButton on={pointing} data-ui="가리키기" data-tip={t('가리키기: 이 기록이 화면 어디에 대한 것인지 고릅니다', 'Point: choose the part of the screen this record is about')} aria-label={t('가리키기', 'Point')} aria-pressed={pointing} disabled={busy} onClick={() => setPointing((v) => !v)}>{Icon.point}</IconButton>
       {/* 종류 줄 대신 「할 일」 칩 하나 (11/21 안 A3): 켜면 할 일, 끄면 메모 */}
-      <button className={`btn sm record-todo-chip${todo ? ' on' : ''}`} data-ui="할 일 칩" aria-pressed={todo} disabled={busy} data-tip={todo ? t('할 일로 남깁니다. 다시 누르면 메모', 'Saved as a to-do. Press again for a memo') : t('할 일로 남기기', 'Save as a to-do')} onClick={() => setDraft({ ...draft, kind: todo ? '메모' : '할 일' })}><span className="record-kind-ico" aria-hidden>{Icon.todo}</span>{t('할 일', 'To-do')}</button>
+      <Button sm on={todo} className="record-todo-chip" data-ui="할 일 칩" aria-pressed={todo} disabled={busy} data-tip={todo ? t('할 일로 남깁니다. 다시 누르면 메모', 'Saved as a to-do. Press again for a memo') : t('할 일로 남기기', 'Save as a to-do')} onClick={() => setDraft({ ...draft, kind: todo ? '메모' : '할 일' })}><span className="record-kind-ico" aria-hidden>{Icon.todo}</span>{t('할 일', 'To-do')}</Button>
       <span className="record-where" data-ui="남길 곳" title={target.source}>{t('남길 곳', 'Saved to')} <b>{where}</b></span>
-      <span className="sp" /><button className="btn primary sm tip-end" data-tip={sends ? t('보내기 (⌘↵)', 'Send (⌘↵)') : t('저장 (⌘↵)', 'Save (⌘↵)')} disabled={busy || !draft.text.trim()} onClick={() => void save()}>{state.pending !== null ? (sends ? t('보내는 중…', 'Sending…') : t('저장 중…', 'Saving…')) : sends ? t('보내기', 'Send') : t('저장', 'Save')}</button></div>
+      <span className="sp" /><Button primary sm className="tip-end" data-tip={sends ? t('보내기 (⌘↵)', 'Send (⌘↵)') : t('저장 (⌘↵)', 'Save (⌘↵)')} disabled={busy || !draft.text.trim()} onClick={() => void save()}>{state.pending !== null ? (sends ? t('보내는 중…', 'Sending…') : t('저장 중…', 'Saving…')) : sends ? t('보내기', 'Send') : t('저장', 'Save')}</Button></div>
   </div>
 }

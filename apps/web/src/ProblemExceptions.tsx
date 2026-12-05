@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { problemsApi, type FlowException, type NewExceptionBody, type ProblemRow } from './api/problems'
-import { Dialog } from './dialogs'
+import { Dialog } from './parts/Dialog'
 import { t } from './i18n'
 import { EXCEPTION_NAME } from './problemNames'
 import { qk } from './queries'
@@ -9,6 +9,7 @@ import { go } from './router'
 import { agentName } from './taskView'
 import { ListArea } from './ListArea'
 import { Tag } from './parts/Tag'
+import { Button, TextButton } from './parts/Button'
 
 /**
  * 예외 기록 (11/11 사용자 결정 "해 보면서 판단": 2주 뒤 평가에 쓴다). 흐름의 규칙대로 되지 않은 일을 한 줄씩 모은다.
@@ -46,11 +47,11 @@ export function Exceptions({ rid, problem, flows }: { rid: string; problem?: str
           <span className="pb-exc-what">{e.what}{e.instead && <span className="pb-exc-instead">{t(`대처: ${e.instead}`, `Instead: ${e.instead}`)}</span>}</span>
           <span className="pb-exc-meta">{who(e.by)} · {when(e.at)}{where(e) && (problem || !e.problem) && <> · {where(e)}</>}</span>
           {e.problem && !problem && <span className="pb-exc-meta">
-            <button className="a" onClick={() => go({ page: 'problems', rid, id: e.problem })}>{question(e.problem)}</button>{where(e) && <> · {where(e)}</>}
+            <TextButton onClick={() => go({ page: 'problems', rid, id: e.problem })}>{question(e.problem)}</TextButton>{where(e) && <> · {where(e)}</>}
           </span>}
         </li>
       ))}</ul>}
-      <div className="pb-exc-add"><button className="btn sm" data-ui="예외 추가" onClick={() => setAdding(true)}>＋ {t('예외', 'Exception')}</button></div>
+      <div className="pb-exc-add"><Button sm data-ui="예외 추가" onClick={() => setAdding(true)}>＋ {t('예외', 'Exception')}</Button></div>
       {adding && <ExceptionDialog rid={rid} problem={problem} onClose={() => setAdding(false)} onDone={() => { setAdding(false); void client.invalidateQueries({ queryKey: qk.problemExceptions(rid) }) }} />}
     </details>
   )
@@ -69,8 +70,8 @@ function ExceptionDialog({ rid, problem, onClose, onDone }: { rid: string; probl
   return (
     <Dialog title={t('예외 추가', 'Add an exception')} ui="예외" onClose={onClose} footer={<>
       {error && <span className="error-text pb-err">{error}</span>}
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" disabled={busy || !what.trim()} onClick={() => void save()}>{t('추가', 'Add')}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button primary disabled={busy || !what.trim()} onClick={() => void save()}>{t('추가', 'Add')}</Button>
     </>}>
       <label className="field pb-field"><span>{t('종류', 'Kind')}</span>
         <select value={kind} onChange={(e) => { const k = KINDS.find((x) => x === e.target.value); if (k) setKind(k) }}>

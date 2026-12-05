@@ -1,15 +1,16 @@
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fileChange, fileHistory, fileVersions, type FileChangePlace, type FileCommit } from './api'
-import { Card, CardNum, CardTitle } from './Card'
+import { Card, CardNum, CardTitle } from './parts/Card'
 import { useSeen } from './DocCard'
-import { AgentTag, UserTag } from './NameTag'
+import { AgentTag, UserTag } from './parts/NameTag'
 import { paintHistory } from './historyPaint'
 import type { RenderOptions } from './ObsidianMarkdown'
 import { renderNote } from './noteRender'
 import { openRight } from './noteScreen'
 import { t } from './i18n'
 import { Icon } from './icons'
+import { Button, IconButton } from './parts/Button'
 
 /**
  * 노트 이력 보기 (11/8 15:16 논의 → 11/16 「시안은 다 추천대로」, 시안 N7ik 2절 ③′, Overleaf 방식).
@@ -23,8 +24,8 @@ import { Icon } from './icons'
 /** 이력 보기 단추: 시계 (정보 머리줄, 11/11 안 C′) */
 export function HistoryButton({ on, onChange }: { on: boolean; onChange(v: boolean): void }) {
   return (
-    <button className={`icon-btn${on ? ' on' : ''}`} data-ui="이력 보기" data-tip={on ? t('이력 끄기', 'Hide history') : t('이력 보기', 'Show history')} aria-pressed={on}
-      aria-label={t('이력 보기', 'Show history')} onClick={() => onChange(!on)}>{Icon.history}</button>
+    <IconButton on={on} data-ui="이력 보기" data-tip={on ? t('이력 끄기', 'Hide history') : t('이력 보기', 'Show history')} aria-pressed={on}
+      aria-label={t('이력 보기', 'Show history')} onClick={() => onChange(!on)}>{Icon.history}</IconButton>
   )
 }
 
@@ -167,8 +168,8 @@ export function NoteHistoryBody({ rid, file, options, asset, head }: { rid: stri
           {older && older !== newer && <span className="muted">{t(`· 커밋 ${idx[idx.length - 1]! - idx[0]! + 1}개`, `· ${idx[idx.length - 1]! - idx[0]! + 1} commits`)}</span>}
         </span>
         <span className="sp" />
-        <button className="btn" disabled={(idx[idx.length - 1] ?? 0) >= commits.length - 1} onClick={() => step(1)}>{t('← 이전', '← Earlier')}</button>
-        <button className="btn" disabled={(idx[0] ?? 0) <= 0} onClick={() => step(-1)}>{t('다음 →', 'Later →')}</button>
+        <Button disabled={(idx[idx.length - 1] ?? 0) >= commits.length - 1} onClick={() => step(1)}>{t('← 이전', '← Earlier')}</Button>
+        <Button disabled={(idx[0] ?? 0) <= 0} onClick={() => step(-1)}>{t('다음 →', 'Later →')}</Button>
       </div>
       {head}
       <div className="page-body cn-body md-note-body">

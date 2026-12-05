@@ -9,12 +9,13 @@ import { ProtectedPaths } from './ProtectedPaths'
 import { qk } from './queries'
 import { go } from './router'
 import { Select } from './parts/Select'
+import { TextButton } from './parts/Button'
 
 type Kind = AgentGuide['kind']
 
 /** 펼친 줄의 한 항목: 무엇 · 고치는 곳 (없으면 보기만) */
 interface Item { text: ReactNode; edit?: ReactNode }
-const link = (label: string, to: Parameters<typeof go>[0]) => <button className="a" onClick={() => go(to)}>{label}</button>
+const link = (label: string, to: Parameters<typeof go>[0]) => <TextButton onClick={() => go(to)}>{label}</TextButton>
 
 const APP_RULES = (dev: boolean): Item => ({
   text: dev ? t('앱 원칙: 작업 원칙 · 개발 원칙 · 관리 방침', 'App principles: working, development, how changes land') : t('앱 원칙: 작업 원칙', 'App principles: working'),
@@ -113,7 +114,7 @@ function KindDetail({ info }: { info: KindInfo }) {
         ? [{ text: t('Claude Code · Codex의 설정을 따름', 'Follows the settings of Claude Code and Codex'), edit: '' }]
         : info.hooks.length ? info.hooks.map((text) => ({ text })) : [{ text: t('없음', 'None'), edit: '' }]} />
       <Group name={t('도구', 'Tools')} items={[{ text: info.tools }, ...(servers.length ? [{ text: t(`연결한 MCP 서버: ${servers.join(' · ')}`, `Connected MCP servers: ${servers.join(', ')}`), edit: tools() }] : [])]} />
-      <button className="a" aria-expanded={full} data-ui="받는 글 전체 보기" onClick={() => setFull(!full)}>{full ? t('받는 글 접기', 'Hide the full text') : t('받는 글 전체 보기', 'Show the full text')}</button>
+      <TextButton aria-expanded={full} data-ui="받는 글 전체 보기" onClick={() => setFull(!full)}>{full ? t('받는 글 접기', 'Hide the full text') : t('받는 글 전체 보기', 'Show the full text')}</TextButton>
       {full && <GuideText kind={kind} project={rid} />}
     </div>
   )

@@ -3,13 +3,13 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { agentEditsApi, type EditSuggestion } from './api'
 import { openChatInSidebar } from './agentPanelOpen'
-import { Card, CardAct, CardActions, CardLabel, CardTurn } from './Card'
+import { Card, CardAct, CardActions, CardLabel, CardTurn } from './parts/Card'
 import { bumpPending, load, noteTarget, type CommentTarget } from './Comments'
 import { conceptTarget } from './ConceptRecords'
 import { ComposeBox } from './Conversation'
 import { Icon } from './icons'
-import { MoreMenu } from './MoreMenu'
-import { AgentTag } from './NameTag'
+import { MoreMenu } from './parts/MoreMenu'
+import { AgentTag } from './parts/NameTag'
 import { openRight } from './noteScreen'
 import type { RenderOptions } from './ObsidianMarkdown'
 import { renderNote } from './noteRender'
@@ -17,6 +17,7 @@ import { qk } from './queries'
 import { href } from './router'
 import { draftMap } from './unsent'
 import { t } from './i18n'
+import { TextButton } from './parts/Button'
 
 /** 개념노트 제안의 범위 (GET /api/agent-edits?scope=library) */
 export const LIBRARY_SCOPE = 'library'
@@ -88,8 +89,8 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, cardRef }:
   const chat = s.reviseChat ?? sent?.reviseChat
   // 이 문서의 프로젝트 대화면 오른쪽 사이드바에서, 아니면(다른 프로젝트 · 라이브러리 · 앱 고치기 대화) 에이전트 화면에서 연다
   const chatLink = chat && (chat.rid === rid && s.target.kind === 'note'
-    ? <button type="button" className="a" data-ui="대화 보기" onClick={() => openChatInSidebar(chat.rid, chat.id)}>{t('대화 보기', 'Open conversation')} ›</button>
-    : <a className="a" data-ui="대화 보기" href={href({ page: 'agent', id: chat.id })}>{t('대화 보기', 'Open conversation')} ›</a>)
+    ? <TextButton type="button" data-ui="대화 보기" onClick={() => openChatInSidebar(chat.rid, chat.id)}>{t('대화 보기', 'Open conversation')} ›</TextButton>
+    : <TextButton data-ui="대화 보기" href={href({ page: 'agent', id: chat.id })}>{t('대화 보기', 'Open conversation')} ›</TextButton>)
   const label = n ? t(`제안 ${n}`, `Suggestion ${n}`) : t('제안', 'Suggestion')
   return (
     <Card kind="suggest" wide={wide} on={on} ref={cardRef} className="ns-card" data-ui="제안" data-ui-item={s.section ?? s.title}
@@ -123,7 +124,7 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, cardRef }:
       </div>}
       {revising && (chatLink
         ? <p className="t-meta ns-sent" data-ui="제안 다시 쓰는 중" role="status">{t('다시 제안 중… 이 제안을 만든 대화에 의견을 보냈습니다.', 'Suggesting again… Your comment went to the conversation that made this suggestion.')} {chatLink}</p>
-        : <p className="t-meta ns-sent" data-ui="제안 다시 쓰는 중" role="status">{t('다시 제안 중… 이 제안을 만든 대화가 없어 이 컴퓨터의 에이전트가 고칩니다. 의견은 이 문서의 기록에 남겼습니다.', 'Suggesting again… The conversation that made this suggestion is gone, so an agent on this computer revises it. Your comment is saved in this document\'s records.')} <button type="button" className="a" onClick={() => openRight('records')}>{t('기록 보기', 'Open records')} ›</button></p>)}
+        : <p className="t-meta ns-sent" data-ui="제안 다시 쓰는 중" role="status">{t('다시 제안 중… 이 제안을 만든 대화가 없어 이 컴퓨터의 에이전트가 고칩니다. 의견은 이 문서의 기록에 남겼습니다.', 'Suggesting again… The conversation that made this suggestion is gone, so an agent on this computer revises it. Your comment is saved in this document\'s records.')} <TextButton type="button" onClick={() => openRight('records')}>{t('기록 보기', 'Open records')} ›</TextButton></p>)}
       {!revising && s.reviseError && <p className="error-text" data-ui="제안 다시 쓰기 실패">{t(`다시 제안하지 못했습니다: ${s.reviseError}`, `Could not suggest again: ${s.reviseError}`)} {chatLink}</p>}
       {fail && <p className="error-text">{fail}</p>}
     </Card>

@@ -14,6 +14,7 @@ import { SideSection } from './SideSection'
 import { useDismiss } from './useDismiss'
 import { go } from './router'
 import { Segmented } from './parts/Segmented'
+import { IconButton, TextButton } from './parts/Button'
 
 const AGENTS: AgentKind[] = ['claude-code', 'codex', 'gemini']
 /** 사용자 말고 방에 둘 수 있는 수 (§7-3, 서버 ROOM_MAX) */
@@ -67,7 +68,7 @@ function InviteMenu({ room, onError }: { room: RoomState; onError(m: string): vo
   if (!left.length || room.members.length >= ROOM_MAX) return null
   return (
     <span className="ac-pop" ref={box}>
-      <button className="a room-invite" data-ui="방 초대" aria-expanded={open} onClick={() => setOpen(!open)}>{Icon.plus}{t('초대', 'Invite')}</button>
+      <TextButton className="room-invite" data-ui="방 초대" aria-expanded={open} onClick={() => setOpen(!open)}>{Icon.plus}{t('초대', 'Invite')}</TextButton>
       {open && <div className="menu" role="menu" data-ui="방 초대 메뉴">
         {left.map((a) => <button key={a} role="menuitem" onClick={() => { setOpen(false); void change(() => agentChatsApi.roomInvite(a)) }}><Who agent={a} /> <span className="muted">{PERM_NAME[room.rules.defaultPerm]}</span></button>)}
       </div>}
@@ -119,7 +120,7 @@ export function RoomManage() {
               <Who agent={m.agent} host={host} />
               <Seg value={m.perm} name={t('권한', 'Permission')} ui="방 사람 권한" disabled={host ? NEXT_STEP : undefined} onPick={(p) => void change(() => agentChatsApi.roomPerm(m.agent, p))}
                 options={perms.map((p) => ({ v: p, label: <>{p === 'edit' && Icon.pencil}{PERM_NAME[p]}</>, ...(p === 'edit' && !host && { off: NEXT_STEP }) }))} />
-              {host ? <span className="room-x" /> : <button className="icon-btn sm room-x" data-ui="방에서 내보내기" data-tip={t('방에서 내보내기', 'Remove from the room')} aria-label={t('방에서 내보내기', 'Remove from the room')} onClick={() => void change(() => agentChatsApi.roomRemove(m.agent))}>{Icon.x}</button>}
+              {host ? <span className="room-x" /> : <IconButton sm className="room-x" data-ui="방에서 내보내기" data-tip={t('방에서 내보내기', 'Remove from the room')} aria-label={t('방에서 내보내기', 'Remove from the room')} onClick={() => void change(() => agentChatsApi.roomRemove(m.agent))}>{Icon.x}</IconButton>}
               {m.by === 'host' && m.reason && <span className="muted room-sub">{t('방장이 초대', 'Invited by the host')} · {m.reason}</span>}
             </div>
           )
@@ -165,7 +166,7 @@ export function RoomItem({ it }: { it: Extract<ChatItem, { kind: 'room' }> }) {
   return (
     <li className="ac-note room-note" data-ui="방 소식" title={new Date(it.at).toLocaleString()}>
       <span>{it.by === 'host' && <Crown />}{t(`${actor}${it.by === 'host' ? '가' : ''} ${what}`, `${actor} ${what}`)}{it.reason && <span className="muted"> · {t('까닭', 'Why')}: {it.reason}</span>}</span>
-      {removable && <button className="icon-btn sm" data-ui="방장 초대 빼기" data-tip={t('방에서 내보내기', 'Remove from the room')} aria-label={t('방에서 내보내기', 'Remove from the room')} onClick={() => void change(() => agentChatsApi.roomRemove(it.agent!))}>{Icon.x}</button>}
+      {removable && <IconButton sm data-ui="방장 초대 빼기" data-tip={t('방에서 내보내기', 'Remove from the room')} aria-label={t('방에서 내보내기', 'Remove from the room')} onClick={() => void change(() => agentChatsApi.roomRemove(it.agent!))}>{Icon.x}</IconButton>}
     </li>
   )
 }
@@ -207,17 +208,17 @@ export function VerdictLog() {
           const tally = tallyText(e.votes.map((x) => x.v))
           return (
             <div key={e.at} className="verdict-row" data-ui="판정 기록 줄" title={e.votes.map((x) => `${ROOM_NAME[x.agent]} ${V_NAME[x.v]}`).join(' · ')}>
-              {e.chat ? <button className="a verdict-q" data-ui="토론 기록 열기" title={e.line} onClick={() => go({ page: 'agent', id: e.chat })}>{e.q}</button> : <span className="verdict-q">{e.q || t('(물음 없음)', '(no question)')}</span>}
+              {e.chat ? <TextButton className="verdict-q" data-ui="토론 기록 열기" title={e.line} onClick={() => go({ page: 'agent', id: e.chat })}>{e.q}</TextButton> : <span className="verdict-q">{e.q || t('(물음 없음)', '(no question)')}</span>}
               <span className="verdict-when">{new Date(e.at).toLocaleDateString()}</span>
               <span className={`verdict-res${tally?.split ? ' split' : ''}`}>{tally?.text} · {e.mode === 'debate' ? t(`토론 · 비판 ${e.rounds ?? 0}번${e.changed ? ` · 바꿈 ${e.changed}` : ''}`, `Debate · ${e.rounds ?? 0} rounds${e.changed ? ` · ${e.changed} changed` : ''}`) : t('각자 답', 'Answer alone')}</span>
               {e.flipped
                 ? <button className="verdict-chip" data-ui="뒤집힘 지우기" data-tip={t('뒤집힘 표시를 지웁니다', 'Clear the flipped mark')} onClick={() => void change(() => agentChatsApi.roomVerdictFlip(e.at, false))}>{t('나중에 뒤집힘', 'Flipped later')}</button>
-                : <button className="a" data-ui="뒤집힘 표시" data-tip={t('이 판정이 나중에 틀린 것으로 드러났을 때 누릅니다', 'Mark when this verdict later turned out wrong')} onClick={() => void change(() => agentChatsApi.roomVerdictFlip(e.at, true))}>{t('뒤집힘 표시', 'Mark flipped')}</button>}
+                : <TextButton data-ui="뒤집힘 표시" data-tip={t('이 판정이 나중에 틀린 것으로 드러났을 때 누릅니다', 'Mark when this verdict later turned out wrong')} onClick={() => void change(() => agentChatsApi.roomVerdictFlip(e.at, true))}>{t('뒤집힘 표시', 'Mark flipped')}</TextButton>}
             </div>
           )
         })}
       </div>
-      {recent.length > 3 && <button className="a ac-hint" data-ui="판정 기록 펼치기" onClick={() => setAll(!all)}>{all ? t('접기', 'Show less') : t('모두 보기 ›', 'Show all ›')}</button>}
+      {recent.length > 3 && <TextButton className="ac-hint" data-ui="판정 기록 펼치기" onClick={() => setAll(!all)}>{all ? t('접기', 'Show less') : t('모두 보기 ›', 'Show all ›')}</TextButton>}
     </SideSection>
   )
 }

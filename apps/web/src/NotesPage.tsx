@@ -8,9 +8,10 @@ import { go } from './router'
 import { PaperCards } from './Topics'
 import { askText } from './askText'
 import { Icon } from './icons'
-import { ProofMark } from './StatusDot'
+import { ProofMark } from './parts/StatusDot'
 import { eulReul, plural, t } from './i18n'
 import { Select } from './parts/Select'
+import { Button } from './parts/Button'
 
 /** 노트의 네 덩이 중 페이지가 있는 셋. 넷째(지도)는 MapPage */
 export type NotesSection = 'notes' | 'concepts' | 'papers'
@@ -69,17 +70,17 @@ function ResearchNotes({ rid, rapi, summary, notes, manuscripts, onChanged, onSa
       <header className="notes-head">
         <span className="notes-count muted">{t(`원고 ${papers.length} · 진술 ${statements.length}`, `Manuscripts ${papers.length} · Statements ${statements.length}`)}</span>
         <div className="topic-tools">
-          <button className="btn" data-ui="노트 관계도 버튼" onClick={() => go({ page: 'map', rid })}>{t('지도 보기', 'View map')}</button>
-          {manuscripts.length > 0 && <button className={`btn${exporting ? ' on' : ''}`} data-ui="노트 골라 내보내기 버튼" onClick={() => setExporting((v) => !v)}>{t('내보내기', 'Export')}</button>}
+          <Button data-ui="노트 관계도 버튼" onClick={() => go({ page: 'map', rid })}>{t('지도 보기', 'View map')}</Button>
+          {manuscripts.length > 0 && <Button on={exporting} data-ui="노트 골라 내보내기 버튼" onClick={() => setExporting((v) => !v)}>{t('내보내기', 'Export')}</Button>}
         </div>
       </header>
       {manuscripts.some((m) => m.needsBodyOnly) && (
         // 10/4 15:41·15:56 피드백: 머리와 제목·저자는 노트에 두지 않고 프로젝트 서식으로 컴파일한다
         <div className="banner" data-ui="모두 본문만 남기기 안내">{t(`머리(문서 종류·패키지 줄)나 제목·저자 줄이 남은 노트가 ${manuscripts.filter((m) => m.needsBodyOnly).length}개 있습니다. 컴파일할 때 프로젝트 서식과 저자 정보가 붙으니 노트에는 본문만 둡니다.`,
           `${plural(manuscripts.filter((m) => m.needsBodyOnly).length, 'note still has', 'notes still have')} a preamble (document class, packages) or title and author lines. Compiling adds the project template and author info, so notes keep only the body.`)}
-          <span className="sp" /><button className="btn" data-ui="모두 본문만 남기기" onClick={() => {
+          <span className="sp" /><Button data-ui="모두 본문만 남기기" onClick={() => {
             rapi.makeAllBodyOnly().then((r) => { onSaved(t(`노트 ${r.notes}개를 본문만 남겼습니다${r.template ? ` (프로젝트 서식: ${r.template})` : ''}`, `Kept only the body in ${plural(r.notes, 'note')}${r.template ? ` (project template: ${r.template})` : ''}`)); onChanged() }).catch((e: Error) => onSaved(e.message))
-          }}>{t('모두 본문만 남기기', 'Keep only the body in all')}</button></div>
+          }}>{t('모두 본문만 남기기', 'Keep only the body in all')}</Button></div>
       )}
       {exporting && <ExportPicker rid={rid} manuscripts={manuscripts} onClose={() => setExporting(false)} />}
 

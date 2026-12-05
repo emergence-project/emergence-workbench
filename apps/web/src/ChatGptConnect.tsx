@@ -5,6 +5,7 @@ import { api } from './api'
 import { AgentLogo } from './agentLogos'
 import { t } from './i18n'
 import { qk } from './queries'
+import { Button } from './parts/Button'
 
 const mb = (n: number) => `${Math.round(n / 1024 / 1024)}MB`
 
@@ -56,9 +57,9 @@ export function ChatGptConnect({ onDone }: { onDone(): void }) {
     <span>{t('ChatGPT 유료 계정(Plus 이상)으로 로그인하면 Codex 대화와 질문 답이 따로 돈을 내지 않고 그 요금제 안에서 돕니다. ', 'Sign in with a paid ChatGPT account (Plus or higher) and Codex conversations and answers come out of that plan, with no extra charge. ')}{codexLine(s)}</span>
     {(s?.error || start.error) && <span className="error-text">{s?.error ?? start.error?.message}</span>}
     <span className="g-actions">
-      <button className="btn primary" disabled={going || !!s?.busy} onClick={() => { tried.current = {}; setGoing(true) }}>
+      <Button primary disabled={going || !!s?.busy} onClick={() => { tried.current = {}; setGoing(true) }}>
         <AgentLogo agent="codex" />{going || s?.busy ? t('연결하는 중…', 'Connecting…') : t('ChatGPT로 연결', 'Connect ChatGPT')}
-      </button>
+      </Button>
     </span>
   </span>)
 }

@@ -7,12 +7,13 @@ import { monthDay } from './format'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { ListArea } from './ListArea'
-import { MoreMenu, type MoreItem } from './MoreMenu'
+import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { qk } from './queries'
 import { go } from './router'
 import { draftMap } from './unsent'
 import { Empty } from './parts/Empty'
 import { Tag } from './parts/Tag'
+import { Button } from './parts/Button'
 
 /**
  * 홈 「한 일 달력」 아래의 메모 (12/1 사용자 결정 「어디에도 속하지 않는 메모 한 목록」). 프로젝트에 속한 메모는 그 프로젝트의 기록에 있으니,
@@ -96,8 +97,8 @@ export function DayMemos() {
       <ListArea rows={3} aria-label={t('메모 수정', 'Edit memo')} value={editText} disabled={busy} autoFocus
         onText={(v) => writeEdit(m.id, v)} onSend={() => void saveEdit(m)} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); stopEdit(m.id) } }} />
       <div className="memo-actions"><span className="sp" />
-        <button className="btn sm" disabled={busy} onClick={() => stopEdit(m.id)}>{t('취소', 'Cancel')}</button>
-        <button className="btn primary sm" disabled={busy || !editText.trim()} onClick={() => void saveEdit(m)}>{t('저장', 'Save')}</button>
+        <Button sm disabled={busy} onClick={() => stopEdit(m.id)}>{t('취소', 'Cancel')}</Button>
+        <Button primary sm disabled={busy || !editText.trim()} onClick={() => void saveEdit(m)}>{t('저장', 'Save')}</Button>
       </div>
     </li>
     : <li key={m.id} id={`memo-${m.id}`} className={`memo-row${m.done ? ' done' : ''}`} data-ui="메모 줄">
@@ -111,15 +112,15 @@ export function DayMemos() {
   return (
     <div className="day-list day-memos" data-ui="달력 메모">
       <h3 className="day-list-h">{t('메모', 'Memos')}<Tag>{open.length}</Tag><span className="sp" />
-        {!writing && <button className="btn sm" data-ui="메모 적기" onClick={() => setWriting(true)}>{Icon.plus}{t('메모 적기', 'Write a memo')}</button>}
+        {!writing && <Button sm data-ui="메모 적기" onClick={() => setWriting(true)}>{Icon.plus}{t('메모 적기', 'Write a memo')}</Button>}
       </h3>
       {writing && <div className="memo-edit memo-new">
         <ListArea rows={3} aria-label={t('메모 입력란', 'Memo input')} placeholder={t('어느 프로젝트에도 속하지 않는 메모', 'A memo that belongs to no project')} value={text} disabled={busy} autoFocus
           onText={write} onSend={() => void save()} onKeyDown={(e) => { if (e.key === 'Escape' && !text.trim()) { e.preventDefault(); close() } }} />
         <div className="memo-actions">
           <span className="muted">{t('프로젝트의 메모는 그 프로젝트의 기록에', "A project's memos go in that project's records")}</span><span className="sp" />
-          <button className="btn sm" disabled={busy} onClick={close}>{t('취소', 'Cancel')}</button>
-          <button className="btn primary sm tip-end" data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} disabled={busy || !text.trim()} onClick={() => void save()}>{t('저장', 'Save')}</button>
+          <Button sm disabled={busy} onClick={close}>{t('취소', 'Cancel')}</Button>
+          <Button primary sm className="tip-end" data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} disabled={busy || !text.trim()} onClick={() => void save()}>{t('저장', 'Save')}</Button>
         </div>
       </div>}
       {open.length === 0 && !writing && <Empty>{t('메모가 없습니다.', 'No memos.')}</Empty>}

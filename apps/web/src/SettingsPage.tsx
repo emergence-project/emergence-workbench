@@ -16,13 +16,14 @@ import { publishToc } from './noteScreen'
 import { SideTabs } from './SectionToc'
 import { LatexSetupPage } from './LatexSetupPage'
 import { PaintDots } from './RecordMenus'
-import { SetRow } from './SetRow'
+import { SetRow } from './parts/SetRow'
 import { lang, t } from './i18n'
 import { useQuery } from '@tanstack/react-query'
 import { pluginsCalls } from './api'
 import { qk } from './queries'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
+import { Button } from './parts/Button'
 
 /**
  * 설정: 화면 모양을 바꾼다. 바꾸면 바로 입혀지고 앱 설정 파일(config.yaml의 ui:)에 저장된다.
@@ -173,7 +174,7 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
         <section id="latex-editor" data-ui="LaTeX 편집기">
           <div className="sec-head">
             <h2>{t('편집기', 'Editor')}</h2><span className="sp" />
-            <button className="btn" data-ui="기본값 버튼" disabled={!editorChanged} onClick={() => onChange(Object.fromEntries(editorKeys.map((k) => [k, DEFAULT_UI[k]])) as Partial<UiSettings>)}>{t('기본값으로 되돌리기', 'Reset to defaults')}</button>
+            <Button data-ui="기본값 버튼" disabled={!editorChanged} onClick={() => onChange(Object.fromEntries(editorKeys.map((k) => [k, DEFAULT_UI[k]])) as Partial<UiSettings>)}>{t('기본값으로 되돌리기', 'Reset to defaults')}</Button>
           </div>
           <div className="set-rows">
             <Row name="글꼴" label={t('글꼴', 'Font')} desc={t('고정폭 글꼴. 한글은 시스템 글꼴로 보입니다.', 'Monospace font. Korean text uses the system font.')}>{choice('editorFont')}</Row>
@@ -244,7 +245,7 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
             {show('screen') && <section data-ui="화면">
               <div className="sec-head">
                 <h2>{t('화면', 'Display')}</h2><span className="sp" />
-                <button className="btn" data-ui="기본값 버튼" disabled={!screenChanged} onClick={() => onChange(Object.fromEntries(screenKeys.map((k) => [k, DEFAULT_UI[k]])) as Partial<UiSettings>)}>{t('기본값으로 되돌리기', 'Reset to defaults')}</button>
+                <Button data-ui="기본값 버튼" disabled={!screenChanged} onClick={() => onChange(Object.fromEntries(screenKeys.map((k) => [k, DEFAULT_UI[k]])) as Partial<UiSettings>)}>{t('기본값으로 되돌리기', 'Reset to defaults')}</Button>
               </div>
               <div className="set-rows">
                 <Row name="언어" label={t('언어', 'Language')} desc={t('시스템 따름은 브라우저 언어. 바꾸면 다시 엽니다.', 'System follows the browser. Changing it reloads.')}>{choice('language')}</Row>

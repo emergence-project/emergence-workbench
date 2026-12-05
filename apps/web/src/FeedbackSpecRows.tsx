@@ -8,6 +8,7 @@ import { type EditField, type ReportDraft, type ReportView } from './feedbackSpe
 import { t } from './i18n'
 import { Icon } from './icons'
 import { LinkText, MemoText } from './memo'
+import { IconButton, TextButton } from './parts/Button'
 
 /** 보고서 표의 한 줄: 왼쪽 회색 이름 칸. locked = 고치는 동안 흐린 칸 */
 export const Row = ({ name, ui, locked, children }: { name: string; ui?: string; locked?: boolean; children: ReactNode }) =>
@@ -75,7 +76,7 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
                 <span className="fbp-done-box" aria-hidden>☐</span>
                 <EdField single value={text} label={t(`완료 조건 ${i + 1}`, `Done when ${i + 1}`)}
                   onChange={(v) => setDone(ed.done.map((x, j) => (j === i ? v : x)))} onEnter={() => setDone([...ed.done.slice(0, i + 1), '', ...ed.done.slice(i + 1)], i + 1)} />
-                <button type="button" className="icon-btn sm fbp-done-x" data-ui="조건 제거" aria-label={t(`완료 조건 ${i + 1} 제거`, `Remove done when ${i + 1}`)} data-tip={t('제거', 'Remove')} onClick={() => setDone(ed.done.filter((_, j) => j !== i))}>{Icon.x}</button>
+                <IconButton type="button" sm className="fbp-done-x" data-ui="조건 제거" aria-label={t(`완료 조건 ${i + 1} 제거`, `Remove done when ${i + 1}`)} data-tip={t('제거', 'Remove')} onClick={() => setDone(ed.done.filter((_, j) => j !== i))}>{Icon.x}</IconButton>
               </li>
             ))
             : view.done.map((d, i) => (
@@ -86,7 +87,7 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
                   : d.pr && <span className="fbp-done-pr" title={t('PR의 시험에서 통과했습니다. 앱에 들어가면 앱에서 확인해 ✓를 붙입니다', 'Passed in the pull request. Once it is in the app, it is checked there and gets a ✓')}>{t('PR에서 통과', 'Passed in PR')}</span>}
               </li>
             ))}
-          {ed && <li className="fbp-done-add"><button type="button" className="a" data-ui="조건 추가" onClick={() => setDone([...ed.done, ''], ed.done.length)}>＋ {t('조건 추가', 'Add a condition')}</button></li>}
+          {ed && <li className="fbp-done-add"><TextButton type="button" data-ui="조건 추가" onClick={() => setDone([...ed.done, ''], ed.done.length)}>＋ {t('조건 추가', 'Add a condition')}</TextButton></li>}
         </ol>
         {!ed && view.mine.has('done_when') && <MineMark />}
         {ed && conflicts?.has('done_when') && <Clash />}
@@ -131,7 +132,7 @@ export function WorkInfo({ st, locked }: { st: NonNullable<FeedbackItem['status'
   if (!st.target && !st.verify) return null
   return (
     <Row name={t('작업 정보', 'Work info')} ui="작업 정보" locked={locked}>
-      <button type="button" className="a fbp-more-btn" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{t('대상 · 확인 방법', 'Target · how to check')} {open ? '⌄' : '›'}</button>
+      <TextButton type="button" className="fbp-more-btn" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{t('대상 · 확인 방법', 'Target · how to check')} {open ? '⌄' : '›'}</TextButton>
       {open && (
         <div className="fbp-more">
           {st.target && <div><b>{t('대상', 'Target')}</b><MemoText text={st.target} /></div>}
@@ -150,7 +151,7 @@ export const LegacyNote = () => (
 
 /** 새 판 알림: 펼쳐 둔 동안 판이 바뀌면 한 줄. 누를 때 바꾼다(그 전엔 보던 판) */
 export const NewVersion = ({ n, at, onShow }: { n: number; at?: string; onShow(): void }) => (
-  <div className="fbp-newver" data-ui="새 판 알림" role="status">{t(`새 판(${n}판)이 있습니다`, `A new version (v${n}) is here`)}{at && ` · ${whenOf(at)}`} <button type="button" className="a" onClick={onShow}>{t('보기', 'Show')}</button></div>
+  <div className="fbp-newver" data-ui="새 판 알림" role="status">{t(`새 판(${n}판)이 있습니다`, `A new version (v${n}) is here`)}{at && ` · ${whenOf(at)}`} <TextButton type="button" onClick={onShow}>{t('보기', 'Show')}</TextButton></div>
 )
 
 /** 맡은 대화의 지금: 쉼(내 답을 기다림) · 일하는 중 (12/2 「피드백 하나에 대화 하나 · 쉼」, core feedbackRests) */

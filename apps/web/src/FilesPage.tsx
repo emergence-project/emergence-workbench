@@ -13,6 +13,7 @@ import { RepoFileBody } from './RepoFileTab'
 import { go } from './router'
 import { store } from './store'
 import { Empty } from './parts/Empty'
+import { Button } from './parts/Button'
 
 /**
  * 프로젝트 정보 › 저장소 (10/28 08:28 · 17:22 · 17:28, 시안 1-2절: 예전 저장소 쪽과 파일 쪽을 합침).
@@ -73,7 +74,7 @@ export function FilesPage({ rid, rapi, root, version }: { rid: string; rapi: Res
       <div className="pane-head repo-strip" data-ui="저장소 상태 줄">
         <RepoBrief state={repo} root={root} rid={rid} />
         <span className="sp" />
-        <button className="btn sm" aria-expanded={more} onClick={() => setMore((v) => !v)}>{more ? t('자세히 접기', 'Hide details') : t('자세히', 'Details')}</button>
+        <Button sm aria-expanded={more} onClick={() => setMore((v) => !v)}>{more ? t('자세히 접기', 'Hide details') : t('자세히', 'Details')}</Button>
       </div>
       {more && <section className="info-sec repo-more" data-ui="저장소 정보"><RepoDetails state={repo} root={root} /></section>}
       <div className="fv-body">
@@ -111,9 +112,9 @@ function PreviewFile({ rid, path, size, sources }: { rid: string; path: string; 
       <div className="fv-head" data-ui="미리 보기 머리줄">
         <span className="crumb fv-path" title={path}><b>{path}</b>{size !== undefined && <span className="muted"> · {kb(size)}</span>}</span>
         <span className="sp" />
-        {target && <button className="btn sm" onClick={() => go(target.to!)}>{t(`${target.label}에서 보기`, `View in ${target.label}`)}</button>}
-        <button className="btn sm" onClick={() => go({ page: 'file', rid, path })}>{t('탭으로 열기', 'Open in a tab')}</button>
-        <button className="btn sm" onClick={() => { api.research(rid).openRepoFile(path).catch((e: Error) => flash(e.message)) }}>{openAppLabel()}</button>
+        {target && <Button sm onClick={() => go(target.to!)}>{t(`${target.label}에서 보기`, `View in ${target.label}`)}</Button>}
+        <Button sm onClick={() => go({ page: 'file', rid, path })}>{t('탭으로 열기', 'Open in a tab')}</Button>
+        <Button sm onClick={() => { api.research(rid).openRepoFile(path).catch((e: Error) => flash(e.message)) }}>{openAppLabel()}</Button>
       </div>
       <div className="scroll fv-content">
         {file.error ? <Empty center>{(file.error as Error).message}</Empty>
