@@ -9,6 +9,7 @@ import { protectedEdit, protectedList } from './api/about'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { Button, IconButton } from './parts/Button'
+import { Select } from './parts/Select'
 
 /** 빼지 못하는 경로 (core protected-edit.ts) */
 const FIXED = new Set<string>(FIXED_PROTECTED)
@@ -75,7 +76,7 @@ export function ProtectedPaths() {
           </span>)}</span>
         </div>)}
         {draft && groups && <form className="pp-row pp-add" data-ui="보호 경로 더하기" onSubmit={(e) => { e.preventDefault(); add() }}>
-          <select className="rs-select set-pick" aria-label={t('묶음', 'Group')} value={to} onChange={(e) => setTo(Number(e.target.value))}>{groups.map((g, i) => <option key={g.ko} value={i}>{t(g.ko, g.en)}</option>)}</select>
+          <Select className="set-pick" aria-label={t('묶음', 'Group')} value={to} onChange={(e) => setTo(Number(e.target.value))}>{groups.map((g, i) => <option key={g.ko} value={i}>{t(g.ko, g.en)}</option>)}</Select>
           <input className="input" aria-label={t('경로', 'Path')} placeholder="docs/" value={path} onChange={(e) => setPath(e.target.value)} />
           <Button disabled={!path.trim()}>{t('추가', 'Add')}</Button>
         </form>}
