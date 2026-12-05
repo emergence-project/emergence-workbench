@@ -7,6 +7,9 @@ import { LatexMacros } from './LatexMacros'
 import { loadPdfjs } from './pdfjs'
 import { askConfirm } from './askText'
 import { shown as stored, t } from './i18n'
+import { Segmented } from './parts/Segmented'
+import { Select } from './parts/Select'
+import { Tag } from './parts/Tag'
 
 /**
  * 설정 › LaTeX: 편집기와 서식 (10/4 19:29 "Latex 탭 두개 합치고, 서브섹션으로 만들어").
@@ -66,16 +69,16 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
                 {/* 선택지가 넷 이상이면 고르기 상자, 셋 이하면 버튼 묶음 (docs/design-system.md 3절) */}
                 {tags.length >= 3 ? (
                   <label className="fbp-pick">{t('태그', 'Tag')}
-                    <select className="mini-select" aria-label={t('태그 필터', 'Tag filter')} data-ui="서식 거르기" value={tag ?? ''} onChange={(e) => setTag(e.target.value || null)}>
+                    <Select mini aria-label={t('태그 필터', 'Tag filter')} data-ui="서식 거르기" value={tag ?? ''} onChange={(e) => setTag(e.target.value || null)}>
                       {[null, ...tags].map((g) => <option key={g ?? ''} value={g ?? ''}>{g === null ? t('모두', 'All') : stored(g)}</option>)}
-                    </select>
+                    </Select>
                   </label>
                 ) : tags.length > 0 && (
-                  <div className="segmented small" role="radiogroup" aria-label={t('태그 필터', 'Tag filter')} data-ui="서식 거르기">
+                  <Segmented small role="radiogroup" aria-label={t('태그 필터', 'Tag filter')} data-ui="서식 거르기">
                     {[null, ...tags].map((g) => (
                       <button key={g ?? ''} role="radio" aria-checked={tag === g} className={tag === g ? 'on' : ''} onClick={() => setTag(g)}>{g === null ? t('모두', 'All') : stored(g)}</button>
                     ))}
-                  </div>
+                  </Segmented>
                 )}
               </div>
               <p className="set-desc tex-note" title={t('같은 예문을 각 서식으로 컴파일한 첫 쪽입니다. 내보낼 때 처음에는 프로젝트 서식이나 내보내기 기본 서식이 골라집니다.', 'The first page of the same sample compiled with each template. Export starts with the project template or the default export template.')}>{t('카드를 누르면 서식을 고칩니다.', 'Click a card to edit the template.')}</p>
@@ -89,10 +92,10 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
                         <span className="kcard-pv"><TemplateThumb id={x.id} version={JSON.stringify(x)} /></span>
                         <span className="kcard-top">
                           <span className="kcard-title">{stored(x.name)}</span>
-                          {x.id === defaultTemplate && <span className="tag">{t('내보내기 기본', 'Default for export')}</span>}
+                          {x.id === defaultTemplate && <Tag>{t('내보내기 기본', 'Default for export')}</Tag>}
                         </span>
                         {(x.tags ?? []).length > 0 && <span className="kcard-body tpl-card-tags">
-                          {(x.tags ?? []).map((g) => <span key={g} className="tag label">{stored(g)}</span>)}
+                          {(x.tags ?? []).map((g) => <Tag key={g} label>{stored(g)}</Tag>)}
                         </span>}
                       </button>
                     ))}
@@ -117,11 +120,11 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
                   <TextField ui="태그 (쉼표로 나눔)" label={t('태그 (쉼표로 나눔)', 'Tags (comma separated)')} value={(cur.tags ?? []).join(', ')} line plain placeholder={t('논문, 노트, 발표', 'paper, note, talk')} onSave={(v) => save(cur.id, cur.name, { tags: v.split(/[,，]/).map((x) => x.trim()).filter(Boolean) })} />
                   <div className="field" data-ui="종류">
                     <span>{t('종류', 'Kind')}</span>
-                    <div className="segmented small" role="radiogroup">
+                    <Segmented small role="radiogroup">
                       {(['document', 'slides'] as const).map((k) => (
                         <button key={k} role="radio" aria-checked={cur.kind === k} className={cur.kind === k ? 'on' : ''} onClick={() => save(cur.id, cur.name, { kind: k })}>{k === 'document' ? t('문서', 'Document') : t('발표 (노트 PDF에는 쓰지 않음)', 'Slides (not used for note PDFs)')}</button>
                       ))}
-                    </div>
+                    </Segmented>
                   </div>
                   <TextField ui="문서 종류" label={t('문서 종류', 'Document class')} value={cur.documentClass} line onSave={(v) => save(cur.id, cur.name, { documentClass: v })} />
                   <TextField ui="공통 줄 (문서 종류 다음, \begin{document} 앞)" label={t('공통 줄 (문서 종류 다음, \\begin{document} 앞)', 'Shared lines (after the document class, before \\begin{document})')} value={cur.preamble} rows={3} onSave={(v) => save(cur.id, cur.name, { preamble: v })} />

@@ -11,6 +11,7 @@ import { go } from './router'
 import { monthDay } from './format'
 import { endCheckOf, judgeFace, needsJudgment, openAsks, startedNext, TASK_STATE_LABEL, taskNow, taskTiming } from './taskView'
 import { SendBackRow, sendJudgment } from './WorkTasks'
+import { Tag } from './parts/Tag'
 
 type Saved = (message: string, action?: FlashAction) => void
 
@@ -87,7 +88,7 @@ export function TaskRecordCard({ rid, task: tk, turn, titleOf, onSaved, reload, 
       top={<>
         {turn && <CardTurn pale={turn === 'confirm'} tip={turn === 'confirm' ? t('확인만: 승인 한 번이면 끝납니다', 'Confirm only: one approval finishes it') : undefined} />}
         <CardLabel icon={Icon.send}>{kindLabel('지시')}</CardLabel>
-        <span className="tag task-card-state" data-ui="지시 상태" title={tk.file}>{TASK_STATE_LABEL[tk.state]}</span>
+        <Tag className="task-card-state" data-ui="지시 상태" title={tk.file}>{TASK_STATE_LABEL[tk.state]}</Tag>
         {/* 판단 카드의 행동 쌍은 어디서나 「의견 보내기 · 승인」(12/1, 그 전 「반려 · 승인」). 고쳐서 승인 · 멈춤 · 폐기는 ⋯ 안 */}
         {deciding && <CardActions data-ui="고치기·지우기">
           <CardAct icon={Icon.comment} label={t('의견 보내기', 'Send comment')} data-ui="수정 요청" onClick={() => setSendBack(true)} />

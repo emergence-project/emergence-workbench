@@ -8,6 +8,8 @@ import { openRuleEntry } from './ResearchTables'
 import { go } from './router'
 import { openRecord } from './openRecord'
 import { uiShown } from './uiNames'
+import { Empty } from './parts/Empty'
+import { Tag } from './parts/Tag'
 
 /**
  * 홈 「한 일 달력」에서 누른 날의 목록 (12/1 사용자 결정 「홈 한 일 달력에 모아 보기」).
@@ -64,14 +66,14 @@ export function DayList({ day, weekday }: { day: DayDigest; weekday: string }) {
     <div className="day-list" data-ui="그날 목록">
       <h3 className="day-list-h">{monthDay(day.date)} {weekday}<span className="muted">{countsText(day.counts)}</span></h3>
       {day.items.length === 0
-        ? <p className="empty">{t('이날 한 일 · 피드백 · 기록 · 메모가 없습니다.', 'Nothing done, no feedback, records or memos on this day.')}</p>
+        ? <Empty>{t('이날 한 일 · 피드백 · 기록 · 메모가 없습니다.', 'Nothing done, no feedback, records or memos on this day.')}</Empty>
         : <ul className="day-rows">
           {day.items.map((i, n) => {
             const r = rowOf(i)
             return (
               <li key={n}>
                 <button className="day-row" onClick={r.open} title={typeof r.text === 'string' ? r.text : undefined}>
-                  <span className="tag">{LABEL[i.type]()}</span>
+                  <Tag>{LABEL[i.type]()}</Tag>
                   <span className="day-text">{r.text}</span>
                   <span className="day-where">{r.where}</span>
                   <span className="day-time">{i.time}</span>

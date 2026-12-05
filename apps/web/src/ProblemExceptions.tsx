@@ -8,6 +8,7 @@ import { qk } from './queries'
 import { go } from './router'
 import { agentName } from './taskView'
 import { ListArea } from './ListArea'
+import { Tag } from './parts/Tag'
 
 /**
  * 예외 기록 (11/11 사용자 결정 "해 보면서 판단": 2주 뒤 평가에 쓴다). 흐름의 규칙대로 되지 않은 일을 한 줄씩 모은다.
@@ -41,7 +42,7 @@ export function Exceptions({ rid, problem, flows }: { rid: string; problem?: str
       <summary>{t('예외', 'Exceptions')} {list.length}<span className="pb-sum-hint">{t('규칙대로 되지 않은 일', 'Where the rules did not fit')}</span></summary>
       {list.length > 0 && <ul className="pb-exc-list">{list.map((e) => (
         <li key={e.id} data-ui="예외 줄" data-ui-item={e.what}>
-          <span className="tag">{EXCEPTION_NAME[e.kind]}</span>
+          <Tag>{EXCEPTION_NAME[e.kind]}</Tag>
           <span className="pb-exc-what">{e.what}{e.instead && <span className="pb-exc-instead">{t(`대처: ${e.instead}`, `Instead: ${e.instead}`)}</span>}</span>
           <span className="pb-exc-meta">{who(e.by)} · {when(e.at)}{where(e) && (problem || !e.problem) && <> · {where(e)}</>}</span>
           {e.problem && !problem && <span className="pb-exc-meta">

@@ -11,6 +11,8 @@ import { MoreMenu, type MoreItem } from './MoreMenu'
 import { qk } from './queries'
 import { go } from './router'
 import { draftMap } from './unsent'
+import { Empty } from './parts/Empty'
+import { Tag } from './parts/Tag'
 
 /**
  * 홈 「한 일 달력」 아래의 메모 (12/1 사용자 결정 「어디에도 속하지 않는 메모 한 목록」). 프로젝트에 속한 메모는 그 프로젝트의 기록에 있으니,
@@ -108,7 +110,7 @@ export function DayMemos() {
   const done = data.memos.filter((m) => m.done)
   return (
     <div className="day-list day-memos" data-ui="달력 메모">
-      <h3 className="day-list-h">{t('메모', 'Memos')}<span className="tag">{open.length}</span><span className="sp" />
+      <h3 className="day-list-h">{t('메모', 'Memos')}<Tag>{open.length}</Tag><span className="sp" />
         {!writing && <button className="btn sm" data-ui="메모 적기" onClick={() => setWriting(true)}>{Icon.plus}{t('메모 적기', 'Write a memo')}</button>}
       </h3>
       {writing && <div className="memo-edit memo-new">
@@ -120,7 +122,7 @@ export function DayMemos() {
           <button className="btn primary sm tip-end" data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} disabled={busy || !text.trim()} onClick={() => void save()}>{t('저장', 'Save')}</button>
         </div>
       </div>}
-      {open.length === 0 && !writing && <p className="empty">{t('메모가 없습니다.', 'No memos.')}</p>}
+      {open.length === 0 && !writing && <Empty>{t('메모가 없습니다.', 'No memos.')}</Empty>}
       {open.length > 0 && <ul className="day-rows memo-rows">{open.map(row)}</ul>}
       {done.length > 0 && <details className="memo-done" data-ui="끝낸 메모">
         <summary>{t(`끝냄 ${done.length}`, `Done ${done.length}`)}</summary>

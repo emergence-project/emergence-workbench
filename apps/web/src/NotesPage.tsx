@@ -10,6 +10,7 @@ import { askText } from './askText'
 import { Icon } from './icons'
 import { ProofMark } from './StatusDot'
 import { eulReul, plural, t } from './i18n'
+import { Select } from './parts/Select'
 
 /** 노트의 네 덩이 중 페이지가 있는 셋. 넷째(지도)는 MapPage */
 export type NotesSection = 'notes' | 'concepts' | 'papers'
@@ -120,7 +121,7 @@ function LibraryNotes({ kind, rid, library, onLibraryChanged, onSaved }: {
       <header className="notes-head">
         <span className="notes-count muted">{library ? `${title} ${list.length}` : ''}</span>
         {kind === 'concept' && library?.path && (
-          <select className="mini-select" value="" aria-label={t('개념노트 연결', 'Link concept note')} data-ui="개념노트 연결" onChange={(e) => {
+          <Select mini value="" aria-label={t('개념노트 연결', 'Link concept note')} data-ui="개념노트 연결" onChange={(e) => {
             const id = e.target.value
             if (!id) return
             if (id === '+new') {
@@ -134,7 +135,7 @@ function LibraryNotes({ kind, rid, library, onLibraryChanged, onSaved }: {
             <option value="">＋ {t('개념노트 연결…', 'Link concept note…')}</option>
             {library.notes.filter((n) => n.kind === 'concept' && !used(n)).map((n) => <option key={n.id} value={n.id}>{n.title}</option>)}
             <option value="+new">{t('새 개념노트 만들기…', 'New concept note…')}</option>
-          </select>
+          </Select>
         )}
       </header>
       <p className="muted">{kind === 'concept'

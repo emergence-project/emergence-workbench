@@ -7,6 +7,8 @@ import { RecentlyRemoved } from './projectRemove'
 import type { ProjectKind, ResearchListItem } from './api'
 import { locale, pickFolderLabel, t } from './i18n'
 import { go } from './router'
+import { Empty } from './parts/Empty'
+import { Segmented } from './parts/Segmented'
 
 export type Way = 'new' | 'github' | 'folder'
 
@@ -194,11 +196,11 @@ export function RegisterDialog({ sandbox, all, onClose, onRegistered, start = 'n
           <button type="button" className="a" onClick={back}>{t('다시 고르기', 'Choose again')}</button>
         </div>
       ) : <>
-        <div className="segmented reg-way" role="radiogroup" aria-label={t('등록 방법', 'How to add')} data-ui="등록 방법 고르기">
+        <Segmented className="reg-way" role="radiogroup" aria-label={t('등록 방법', 'How to add')} data-ui="등록 방법 고르기">
           <button role="radio" aria-checked={way === 'new'} className={way === 'new' ? 'on' : ''} onClick={() => { setWay('new'); setError(null) }}>{t('새로 만들기', 'Start new')}</button>
           <button role="radio" aria-checked={way === 'github'} className={way === 'github' ? 'on' : ''} onClick={() => { setWay('github'); setError(null) }}>{t('GitHub에서', 'From GitHub')}</button>
           <button role="radio" aria-checked={way === 'folder'} className={way === 'folder' ? 'on' : ''} onClick={() => { setWay('folder'); setError(null) }}>{t('이 컴퓨터 폴더', 'Folder on this computer')}</button>
-        </div>
+        </Segmented>
         {way === 'new' ? <>
           <label className="field" data-ui="새 프로젝트 제목"><span>{t('프로젝트 제목', 'Project title')}</span>
             <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('예: 그래프 색칠 문제', 'For example: Graph coloring')}
@@ -222,7 +224,7 @@ export function RegisterDialog({ sandbox, all, onClose, onRegistered, start = 'n
             </label>
             <div className="repo-list" data-ui="GitHub 저장소 목록">
               {shown.length === 0
-                ? <p className="empty reg-empty">{query ? t('찾는 이름의 저장소가 없습니다.', 'No repository with that name.') : t('GitHub 계정에 저장소가 없습니다.', 'The GitHub account has no repositories.')}</p>
+                ? <Empty className="reg-empty">{query ? t('찾는 이름의 저장소가 없습니다.', 'No repository with that name.') : t('GitHub 계정에 저장소가 없습니다.', 'The GitHub account has no repositories.')}</Empty>
                 : shown.map((r) => <RepoRow key={r.url} r={r} picked={picked?.url === r.url} onPick={() => pick(r)} />)}
             </div>
           </>}

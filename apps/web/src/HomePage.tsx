@@ -14,6 +14,9 @@ import { qk } from './queries'
 import { go } from './router'
 import { WeekCalendar } from './WeekCalendar'
 import { t, plural, locale } from './i18n'
+import { Empty } from './parts/Empty'
+import { Segmented } from './parts/Segmented'
+import { Tag } from './parts/Tag'
 
 
 /**
@@ -150,20 +153,20 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
             <section className="home-projects" data-ui="프로젝트 카드">
               <div className="sec-head hp-head">
                 <h2>{t('프로젝트', 'Projects')}</h2>
-                <div className="segmented hp-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="보기 고르기">
+                <Segmented className="hp-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="보기 고르기">
                   {(['list', 'card'] as const).map((v) => (
                     <button key={v} role="radio" aria-checked={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>{v === 'list' ? t('목록', 'List') : t('카드', 'Cards')}</button>
                   ))}
-                </div>
+                </Segmented>
               </div>
               {all.length > 0 && (
                 <div className="hp-filters">
-                  <div className="segmented" role="radiogroup" aria-label={t('성격 필터', 'Kind filter')} data-ui="성격 거르기">
+                  <Segmented role="radiogroup" aria-label={t('성격 필터', 'Kind filter')} data-ui="성격 거르기">
                     {KIND_FILTERS.map((k) => <button key={k} role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{kindFilterLabel(k)}</button>)}
-                  </div>
-                  <div className="segmented" role="radiogroup" aria-label={t('진행 상태 필터', 'Status filter')} data-ui="진행 상태 거르기">
+                  </Segmented>
+                  <Segmented role="radiogroup" aria-label={t('진행 상태 필터', 'Status filter')} data-ui="진행 상태 거르기">
                     {PROJECT_STATES.map((s) => <button key={s} role="radio" aria-checked={state === s} className={state === s ? 'on' : ''} onClick={() => setState(s)}>{PROJECT_STATE_LABEL[s]} <span className="count">{counts[s]}</span></button>)}
-                  </div>
+                  </Segmented>
                 </div>
               )}
               {view === 'list' ? (
@@ -172,7 +175,7 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
                     <span role="columnheader">{t('상태', 'Status')}</span><span role="columnheader">{t('프로젝트', 'Project')}</span><span role="columnheader">{t('분야', 'Field')}</span><span role="columnheader" className="hp-time">{t('최근 작업', 'Last worked')}</span>
                   </div>
                   {shown.map((r) => <ProjectRow key={r.id} {...rowOf(r)} />)}
-                  {shown.length === 0 && all.length > 0 && <p className="empty hp-empty">{t(`${PROJECT_STATE_LABEL[state]} 중인 ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind]} `}프로젝트가 없습니다.`, `No ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind].toLowerCase()} `}projects with status "${PROJECT_STATE_LABEL[state]}".`)}</p>}
+                  {shown.length === 0 && all.length > 0 && <Empty className="hp-empty">{t(`${PROJECT_STATE_LABEL[state]} 중인 ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind]} `}프로젝트가 없습니다.`, `No ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind].toLowerCase()} `}projects with status "${PROJECT_STATE_LABEL[state]}".`)}</Empty>}
                   {canAdd && <button className="hp-row hp-add" data-ui="연구 등록 카드" title={t('GitHub 저장소나 이 컴퓨터 폴더에서', 'From a GitHub repository or a folder on this computer')} onClick={onRegister}>{t('＋ 프로젝트 등록', '＋ Register project')}</button>}
                 </div>
               ) : (
@@ -272,7 +275,7 @@ export function ProjectCard(p: ProjectCardProps) {
       top={<>
         {p.mark === 'check' && mark}
         <span className="kcard-title pcard-title" data-ui="프로젝트 이름" title={r.path.replace(/^\/Users\/[^/]+/, '~')}>{r.title}</span>
-        <span className="tag line">{PROJECT_KIND_LABEL[r.kind]}</span>
+        <Tag line>{PROJECT_KIND_LABEL[r.kind]}</Tag>
         {p.mark && p.mark !== 'check' && <CardActions>{mark}</CardActions>}
       </>}
       bottom={<>

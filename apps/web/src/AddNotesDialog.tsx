@@ -4,6 +4,7 @@ import { Dialog } from './dialogs'
 import { LOOSE_NOTES_LABEL } from './noteKinds'
 import { StatusDot } from './StatusDot'
 import { plural, t } from './i18n'
+import { Empty } from './parts/Empty'
 
 /**
  * 노트 지정하기 (10/12 14:38, 10/13 이름 바꿈): 이 주제에 없는 노트를 골라 이 주제에도 지정한다. 주제 없는 노트("노트들")를 먼저 보인다.
@@ -49,7 +50,7 @@ export function AddNotesDialog({ rid, topic, notes, topicIds, titleOf, onClose, 
         <input autoFocus placeholder={t('노트 이름', 'Note name')} value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
       {rows.length === 0
-        ? <p className="empty an-empty">{query ? t('맞는 노트가 없습니다.', 'No matching notes.') : t('이 주제에 지정할 다른 노트가 없습니다.', 'There are no other notes to assign to this topic.')}</p>
+        ? <Empty className="an-empty">{query ? t('맞는 노트가 없습니다.', 'No matching notes.') : t('이 주제에 지정할 다른 노트가 없습니다.', 'There are no other notes to assign to this topic.')}</Empty>
         : (
           <ul className="an-list" data-ui="넣을 노트 목록">
             {rows.map((n) => (

@@ -13,6 +13,7 @@ import { Icon } from './icons'
 import { href } from './router'
 import { HistoryButton } from './NoteHistory'
 import { qk } from './queries'
+import { Tag } from './parts/Tag'
 
 /**
  * 소개 오른쪽 사이드바 (11/20 시안 2 · 3절, 「시안대로 구현하자」): 기본정보(AboutInfo.tsx, 11/30)와 보기 「이력 · 수정」. 11/24부터 앱 오른쪽 사이드바의 정보 갈래 (에이전트 갈래와 한 칸).
@@ -226,7 +227,7 @@ function SentNotes({ notes }: { notes: SentNote[] }) {
         <div key={s.key} className="about-hist-sent-row">
           {s.mine && <span className="turn-dot" title={t('내 차례', 'Your turn')} />}
           <span className="about-hist-sent-t" title={s.line ? `${s.line}\n→ ${s.text}` : s.text}>{s.line && <span className="muted">「{s.line}」 </span>}{s.text}</span>
-          <span className="tag">{shown(s.state)}</span>
+          <Tag>{shown(s.state)}</Tag>
           <a className="a" href={href({ page: 'feedback', key: s.key })}>{t('피드백에서 보기 ›', 'See in Feedback ›')}</a>
         </div>
       ))}

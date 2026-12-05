@@ -8,6 +8,7 @@ import { REPLY, REPLY_MEANING } from './feedbackTags'
 import { Icon } from './icons'
 import { draftMap } from './unsent'
 import { MoreMenu } from './MoreMenu'
+import { Segmented } from './parts/Segmented'
 
 // 피드백 항목에 답하는 부품 (11/8 처리와 대화 나누기, 시안 N7ik 3절): 지금 처리 카드의 승인 · 전후 그림, 대화 아래 입력란. 피드백 화면과 폰 내 차례가 함께 쓴다
 
@@ -100,9 +101,9 @@ export function Compose({ e, focus, prefix, approve, pill }: { e: FeedbackItem; 
       send={{ onSend: send, disabled: busy || !canSend, tip: canSend ? undefined : t('글을 적어야 보낼 수 있습니다', 'Write a reply to send') }}
       waiting={feedbackBucket(e) === '대기' ? (pill ? t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer') : t('관리자의 답을 기다립니다', 'Waiting for the maintainer to answer')) : undefined}
       lead={!pill && choices.length > 1 && (
-        <div className="segmented fbp-opinion" role="radiogroup" data-ui="의견 종류" aria-label={t('의견 종류', 'Kind of reply')}>
+        <Segmented className="fbp-opinion" role="radiogroup" data-ui="의견 종류" aria-label={t('의견 종류', 'Kind of reply')}>
           {choices.map((c) => <button key={c} type="button" role="radio" aria-checked={c === choice} className={c === choice ? 'on' : ''} title={REPLY_MEANING[c]} onClick={() => setPicked(c)}>{REPLY[c]}</button>)}
-        </div>
+        </Segmented>
       )} />
   )
 }

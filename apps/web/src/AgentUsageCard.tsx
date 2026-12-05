@@ -4,6 +4,7 @@ import type { ChatItem } from './api'
 import { LimitBar, ROLE, fiveMissing, fiveMissingText, when } from './ClaudeAccountsSettings'
 import { t } from './i18n'
 import { href } from './router'
+import { Tag } from './parts/Tag'
 
 type UsageItem = Extract<ChatItem, { kind: 'usage' }>
 
@@ -14,7 +15,7 @@ export function UsageCard({ it, title }: { it: UsageItem; title?: string }) {
       {it.rows ? it.rows.map((r, i) => (
         <div key={i} className="ac-usage-row">
           <div className="ac-usage-name">
-            <span>{r.plan ? `${r.name} · ${r.plan}` : r.name}{r.here && <span className="tag">{t('이 대화', 'This conversation')}</span>}</span>
+            <span>{r.plan ? `${r.name} · ${r.plan}` : r.name}{r.here && <Tag>{t('이 대화', 'This conversation')}</Tag>}</span>
             {r.roles.length > 0 && <span className="muted">{r.roles.map((x) => ROLE[x]()[0]).join(' · ')}</span>}
           </div>
           {r.limits && (r.limits.five || r.limits.week) ? (

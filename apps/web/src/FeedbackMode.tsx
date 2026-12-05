@@ -13,6 +13,8 @@ import { ListArea } from './ListArea'
 import { SendBox } from './SendArea'
 import { shown, t } from './i18n'
 import { newDraftId, readFeedbackDrafts, removeFeedbackDraft, saveFeedbackDraft, type FeedbackDraft } from './feedbackDraft'
+import { Segmented } from './parts/Segmented'
+import { Tag } from './parts/Tag'
 
 /**
  * 피드백 모드: 화면 부위(data-ui가 붙은 요소)에 마우스를 올리면 이름표가 뜨고,
@@ -185,9 +187,9 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
             />
           {error && <div className="error-text">{error}</div>}
           <div className="fb-actions">
-            <div className="segmented small fb-kind" role="radiogroup" aria-label={t('코멘트 유형', 'Comment type')}>
+            <Segmented small className="fb-kind" role="radiogroup" aria-label={t('코멘트 유형', 'Comment type')}>
               {(['수정', '질문', '제안'] as const).map((k) => <button key={k} type="button" role="radio" className={kind === k ? 'on' : ''} aria-checked={kind === k} onClick={() => setKind(k)}>{shown(k)}</button>)}
-            </div>
+            </Segmented>
             <button className="btn primary" disabled={!text.trim() || !kind || busy} data-tip={kind ? '⌘↵' : t('유형을 고르면 등록됩니다', 'Choose a type to post')} onClick={() => kind && void save(kind)}>{busy ? t('등록 중…', 'Submitting…') : t('의견 등록', 'Submit')}</button>
           </div>
         </SendBox>
@@ -198,7 +200,7 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
           <div className="fb-list-head"><b>{t(`적던 글 ${drafts.length}`, `Unsent drafts ${drafts.length}`)}</b><button className="a" onClick={() => setShowDrafts(false)}>{t('닫기', 'Close')}</button></div>
           {drafts.map((d) => (
             <div key={d.id} className="fb-entry">
-              <div className="fb-entry-head">{d.kind && <span className="tag">{shown(d.kind)}</span>}<span className="muted">{draftTime(d.at)}</span><span className="sp" />
+              <div className="fb-entry-head">{d.kind && <Tag>{shown(d.kind)}</Tag>}<span className="muted">{draftTime(d.at)}</span><span className="sp" />
                 <button className="a" data-ui="적던 글 이어 쓰기" onClick={(e) => resumeDraft(d, e)}>{t('이어 쓰기', 'Continue')}</button>
                 <button className="a" data-ui="적던 글 버리기" onClick={() => dropDraft(d.id)}>{t('버리기', 'Discard')}</button>
               </div>
@@ -213,7 +215,7 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
           <div className="fb-list-head"><b>{t('이번에 남긴 피드백', 'Feedback this session')}</b><button className="a" onClick={() => setShowList(false)}>{t('닫기', 'Close')}</button></div>
           {entries.length === 0 ? <p className="muted">{t('아직 없습니다.', 'None yet.')}</p> : entries.map((e, i) => (
             <div key={i} className="fb-entry">
-              <div className="fb-entry-head"><span className="tag">{shown(e.kind)}</span><span className="muted">{e.time}</span></div>
+              <div className="fb-entry-head"><Tag>{shown(e.kind)}</Tag><span className="muted">{e.time}</span></div>
               <div className="fb-target">{e.target}</div>
               <FeedbackText e={e} onChanged={(text, kind) => setEntries((prev) => text === null ? prev.filter((x) => x !== e) : prev.map((x) => (x === e ? { ...x, text, ...(kind && { kind }) } : x)))} />
             </div>

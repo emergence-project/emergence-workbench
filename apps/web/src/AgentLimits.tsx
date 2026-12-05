@@ -9,6 +9,7 @@ import { api } from './api'
 import { locked } from './AgentPrefs'
 import { t } from './i18n'
 import { qk } from './queries'
+import { Select } from './parts/Select'
 
 export function AgentLimits() {
   const q = useQuery({ queryKey: qk.agentSettings, queryFn: api.agentSettings, staleTime: 5 * 60_000 })
@@ -34,10 +35,10 @@ export function AgentLimits() {
           <div className="set-name">{t('동시 실행 수', 'Conversations at once')}</div>
           <div className="set-desc">{t('처음 값은 앱이 이 컴퓨터의 메모리 · 코어로 정합니다. 낮추기만 됩니다. 넘치는 대화는 줄을 섭니다.', 'The app sets the first value from this computer\'s memory and cores. You can only lower it. Extra conversations wait in line.')}</div>
         </div>
-        <select className="rs-select set-select" value={chats ?? 'auto'} disabled={off} aria-label={t('동시 실행 수', 'Conversations at once')} onChange={(e) => save({ limits: { chats: e.target.value === 'auto' ? null : Number(e.target.value) } })}>
+        <Select className="set-select" value={chats ?? 'auto'} disabled={off} aria-label={t('동시 실행 수', 'Conversations at once')} onChange={(e) => save({ limits: { chats: e.target.value === 'auto' ? null : Number(e.target.value) } })}>
           <option value="auto">{s.chatCap ? t(`자동 (지금 ${s.chatCap})`, `Automatic (now ${s.chatCap})`) : t('자동', 'Automatic')}</option>
           {counts.map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        </Select>
       </div>
       <CompactRow central limits={s.limits} off={off} save={save} />
       <CompactRow central={false} limits={s.limits} off={off} save={save} />
@@ -64,9 +65,9 @@ function CompactRow({ central, limits, off, save }: { central: boolean; limits?:
       </div>
       <div className="ag-compact-val">
         <div className="ac-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={name}><i style={{ width: `${pct}%` }} /></div>
-        <select className="rs-select set-select" value={pct} disabled={off} aria-label={name} onChange={(e) => { const p = Number(e.target.value); save({ limits: { [central ? 'compactCentralPct' : 'compactOtherPct']: p === first ? null : p } }) }}>
+        <Select className="set-select" value={pct} disabled={off} aria-label={name} onChange={(e) => { const p = Number(e.target.value); save({ limits: { [central ? 'compactCentralPct' : 'compactOtherPct']: p === first ? null : p } }) }}>
           {COMPACT_PCTS.map((p) => <option key={p} value={p}>{p}%{p === first ? t(' (처음 값)', ' (default)') : ''}</option>)}
-        </select>
+        </Select>
       </div>
     </div>
   )

@@ -7,6 +7,7 @@ import { go } from './router'
 import { useSubjects } from './SubjectPicker'
 import { readPaper } from './PaperRead'
 import { Icon } from './icons'
+import { Segmented } from './parts/Segmented'
 
 /**
  * 논문 찾기 칸 (10/31 시안 1절): 첫 화면과 목록 맨 위 가운데. 글을 쓰면 아래에 묶음별 결과가 뜬다.
@@ -102,9 +103,9 @@ export function PaperFind({ value, onChange, papers, projects, onSaved }: {
         {!value && <kbd className="kbd pf-kbd" title={t('「/」를 누르면 이 칸으로 옵니다', 'Press / to jump here')}>/</kbd>}
       </label>
       {/* 쓸 때마다 고르는 값이라 넷이어도 펼친 버튼 묶음, 모양은 다른 묶음과 같은 세그먼트 (11/29 사용자 결정) */}
-      <div className="segmented small pf-scopes" role="radiogroup" aria-label={t('찾는 곳', 'Where to search')} data-ui="찾는 곳">
+      <Segmented small className="pf-scopes" role="radiogroup" aria-label={t('찾는 곳', 'Where to search')} data-ui="찾는 곳">
         {SCOPES.map(([k, name]) => <button key={k} type="button" role="radio" aria-checked={scope === k} className={scope === k ? 'on' : ''} onClick={() => { setScope(k); if (ready) setOpen(true); input.current?.focus() }}>{name}</button>)}
-      </div>
+      </Segmented>
       {open && ready && (
         <div className="pf-pop" data-ui="찾기 결과">
           {err && <div className="banner danger pf-err">{err}</div>}

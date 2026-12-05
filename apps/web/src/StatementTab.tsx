@@ -11,6 +11,7 @@ import { targetOfTab, useSlot } from './Comments'
 import { recordRevealRange } from './recordHelpers'
 import { onOutside, useAutosave } from './autosave'
 import { t } from './i18n'
+import { EmptyBox } from './parts/Empty'
 
 /**
  * 진술 노트: 저장소 statements/의 파일을 그 자리에서 읽고 고친다.
@@ -61,7 +62,7 @@ export function StatementTab({ rid, sid, rapi, summary, notes, bus, onChanged }:
     return () => bus.removeEventListener('rw', on)
   }, [bus, rid, sid, load, saver])
 
-  if (!s) return <div className="empty center">{t('진술을 찾지 못했습니다: ', 'Statement not found: ')}{sid}</div>
+  if (!s) return <EmptyBox center>{t('진술을 찾지 못했습니다: ', 'Statement not found: ')}{sid}</EmptyBox>
   const ctx = { statements: summary.statements, notes }
   const p = proofState(ctx, s)
   const byS = new Map(summary.statements.map((x) => [x.id, x]))

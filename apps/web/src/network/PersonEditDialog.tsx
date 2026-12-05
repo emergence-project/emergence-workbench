@@ -9,6 +9,7 @@ import { plural, t } from '../i18n'
 import { forgetKept, useKept } from '../keptEdit'
 import { qk, queryClient } from '../queries'
 import { addedOf, announce, Avatar, useLatexSetup, withChange } from './people'
+import { Tag } from '../parts/Tag'
 
 /**
  * 사람 고치기 창 (10/5 22:36 "주제 카드 고치기처럼", 10/18 시안 5절): 주제 · 프로젝트 고치기와 같은 창(CardEditDialog).
@@ -90,7 +91,7 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
           preview={<Avatar name={name || '?'} person={d.dropPhoto ? undefined : person} />}
           top={<span className="kcard-title net-card-n">{name || t('이름 없음', 'No name')}</span>}>
           {sub && <span className="muted net-card-sub">{sub}</span>}
-          {d.tags.length > 0 && <span className="net-card-tags"><span className="tag label">{d.tags[0]}</span></span>}
+          {d.tags.length > 0 && <span className="net-card-tags"><Tag label>{d.tags[0]}</Tag></span>}
         </Card>
       }
       look={person.author ? (

@@ -12,6 +12,7 @@ import { chatPlaceName } from './PlaceMark'
 import { go } from './router'
 import { SideTabs } from './SectionToc'
 import { store } from './store'
+import { EmptyBox } from './parts/Empty'
 
 /**
  * 에이전트 화면 사이드바의 대화 목록 (11/20 시안 1절 추천안, 피드백 09:23 · 00:30):
@@ -145,11 +146,11 @@ export function AgentSide({ id }: { id?: string }) {
         {(listed?.app || listed?.chats.some((c) => c.rid === CENTRAL_RID)) && <CentralLine row={listed?.chats.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)} on={id === CENTRAL_PAGE || listed?.chats.some((c) => c.id === id && c.rid === CENTRAL_RID) === true} />}
         {archive && <div className="ac-archive-h" data-ui="보관함 머리">{t('보관함', 'Archive')} {archived}</div>}
         {/* 목록을 받지 못했으면 빈 묶음("답할 대화가 없습니다") 대신 이유를 보인다 (11/21) */}
-        {listQuery.error && !listed ? <div className="empty">{t(`대화 목록을 불러오지 못했습니다: ${listQuery.error.message}`, `Could not load conversations: ${listQuery.error.message}`)}</div>
+        {listQuery.error && !listed ? <EmptyBox>{t(`대화 목록을 불러오지 못했습니다: ${listQuery.error.message}`, `Could not load conversations: ${listQuery.error.message}`)}</EmptyBox>
           : archive
-          ? (archiveGroups.length ? archiveGroups.map(([k, name, cs]) => group(k, name, cs, '보관함 묶음')) : <div className="empty">{t('보관한 대화가 없습니다', 'Nothing archived')}</div>)
+          ? (archiveGroups.length ? archiveGroups.map(([k, name, cs]) => group(k, name, cs, '보관함 묶음')) : <EmptyBox>{t('보관한 대화가 없습니다', 'Nothing archived')}</EmptyBox>)
           /* 빈 묶음은 숨긴다 (11/29 안 A): 대화가 생기면 그 묶음이 나타난다 */
-          : states.length ? states.map((s) => group(s, STATE_GROUP[s], byState(s), '상태 묶음')) : listed && <div className="empty">{at === ALL ? t('아직 대화가 없습니다', 'No conversations yet') : t(`${atName}의 대화가 없습니다`, `No conversations in ${atName}`)}</div>}
+          : states.length ? states.map((s) => group(s, STATE_GROUP[s], byState(s), '상태 묶음')) : listed && <EmptyBox>{at === ALL ? t('아직 대화가 없습니다', 'No conversations yet') : t(`${atName}의 대화가 없습니다`, `No conversations in ${atName}`)}</EmptyBox>}
         {/* 보관함은 맨 아래 아이콘 하나로 열고 닫는다 (11/19 피드백 09:23) */}
         {(archive || archived > 0) && <div className="ac-side-foot"><button className={`icon-btn ac-archive-btn${archive ? ' on' : ''}`} data-ui="보관함 아이콘" aria-pressed={archive} data-tip={archive ? t('보관함 닫기', 'Close archive') : t(`보관함 ${archived}`, `Archive ${archived}`)} aria-label={archive ? t('보관함 닫기', 'Close archive') : t(`보관함 열기 (${archived})`, `Open archive (${archived})`)} onClick={() => { stopPicking(); setArchive(!archive) }}>{Icon.archive}{archived > 0 && <span className="n">{archived}</span>}</button></div>}
       </div>

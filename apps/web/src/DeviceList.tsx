@@ -7,6 +7,8 @@ import { relativeTime } from './format'
 import { plural, t } from './i18n'
 import { qk } from './queries'
 import { Switch } from './SetRow'
+import { Select } from './parts/Select'
+import { Tag } from './parts/Tag'
 
 /**
  * 설정 › 기기 관리 (11/20 사용자 "클로드 기기관리처럼", "설정에서 관리", "기기 관리로 하자"): 이 앱을 쓰는 컴퓨터마다 한 줄.
@@ -172,7 +174,7 @@ function DeviceRow({ d, differs, onUpdate, onLogout, onCancel, busy }: { d: Devi
           {d.helper && !d.this && <span data-ui="기기 피드백 돕기" data-tip={t('서버의 자리가 차면 넘치는 피드백을 이 컴퓨터가 맡습니다 (지금 도는 수 / 한 번에 맡는 수)', 'When the server is full, this computer takes the overflow feedback (running now / at most at once)')}>{t(`피드백 돕기 · ${d.helper.busy}/${d.helper.slots}`, `Helps with feedback · ${d.helper.busy}/${d.helper.slots}`)}</span>}
         </div>
         {d.this && !d.server && <HelperPick />}
-        {d.accounts.length > 0 && <div className="dev-accts" data-ui="기기 계정">{d.accounts.map((a, i) => <span key={i} className="tag">{accountName(a)}</span>)}</div>}
+        {d.accounts.length > 0 && <div className="dev-accts" data-ui="기기 계정">{d.accounts.map((a, i) => <Tag key={i}>{accountName(a)}</Tag>)}</div>}
       </div>
       {(onUpdate || onLogout || onCancel) && <div className="dev-acts">
         {/* 다른 기기에 보내는 「지금 업데이트」 (11/29): 그 기기의 「지금 다시 시작」과 같은 길이라 묻지 않고, 무엇이 끊기는지는 title에 (updateNowTitle. 긴 글이라 한 줄 툴팁은 화면 밖으로 잘린다) */}
@@ -207,9 +209,9 @@ function HelperPick() {
     <div className="dev-help" data-ui="피드백 돕기">
       <span id="dev-help-label" data-tip={t(`서버(${s.place.server})의 자리가 차면 넘치는 피드백을 서버가 이 컴퓨터에 맡깁니다. 이 컴퓨터가 꺼지거나 잠들면 3분 뒤 서버가 다시 맡깁니다`, `When the server (${s.place.server}) is full, it hands the overflow feedback to this computer. If this computer turns off or sleeps, the server hands it out again after 3 minutes`)}>{t('피드백 돕기', 'Help with feedback')}</span>
       <button type="button" role="switch" className="switch" aria-labelledby="dev-help-label" aria-checked={on} disabled={busy} onClick={() => save(on ? 0 : 1)} />
-      {on && <select className="rs-select set-select" value={s.helper} disabled={busy} aria-label={t('한 번에 맡는 수', 'At most at once')} onChange={(e) => save(Number(e.target.value))}>
+      {on && <Select className="set-select" value={s.helper} disabled={busy} aria-label={t('한 번에 맡는 수', 'At most at once')} onChange={(e) => save(Number(e.target.value))}>
         {[1, 2, 3].map((n) => <option key={n} value={n}>{t(`한 번에 ${n}개`, `${n} at once`)}</option>)}
-      </select>}
+      </Select>}
       {error && <span className="error-text">{error}</span>}
     </div>
   )

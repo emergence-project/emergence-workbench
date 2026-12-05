@@ -6,6 +6,8 @@ import { Icon } from './icons'
 import { Avatar } from './NetworkPage'
 import { t, plural } from './i18n'
 import { localDate } from '@rw/core'
+import { Empty } from './parts/Empty'
+import { Segmented } from './parts/Segmented'
 
 /** 목록에서 at번째를 by칸 옮긴 새 목록 */
 function moved<T>(list: T[], at: number, by: number): T[] {
@@ -91,7 +93,7 @@ function AuthorSection({ pool, order, setOrder }: { pool: PersonView[] | null; o
           {q && <span className="muted ex-count">{t(`${rest.length}명`, plural(rest.length, 'person', 'people'))}</span>}
         </label>
         <div className="ex-cands">
-          {rest.length === 0 && <p className="empty ex-note ex-empty">{q ? t(`"${query.trim()}"에 맞는 사람이 없습니다`, `No one matches "${query.trim()}"`) : t('더할 사람이 없습니다. 네트워킹에서 사람을 더할 수 있습니다', 'No one to add. You can add people in Networking')}</p>}
+          {rest.length === 0 && <Empty className="ex-note ex-empty">{q ? t(`"${query.trim()}"에 맞는 사람이 없습니다`, `No one matches "${query.trim()}"`) : t('더할 사람이 없습니다. 네트워킹에서 사람을 더할 수 있습니다', 'No one to add. You can add people in Networking')}</Empty>}
           {[...groups].map(([g, list]) => (
             <div key={g} className="ex-cgroup">
               <div className="ex-gname">{g} <span className="muted">{list.length}</span></div>
@@ -218,30 +220,30 @@ function ExportOptionsForm({ c, title = t('내보내기 설정', 'Export setting
               </select>
             : <span className="muted ex-note">{t('서식 목록을 읽는 중…', 'Loading templates…')}</span>}
           <span className="ex-label">{t('저자', 'Authors')}</span>
-          <div className="segmented" role="radiogroup" aria-label={t('저자', 'Authors')}>
+          <Segmented role="radiogroup" aria-label={t('저자', 'Authors')}>
             {([[false, t('넣지 않음', 'Leave out')], [true, t('넣기', 'Include')]] as const).map(([v, label]) => (
               <button key={label} role="radio" aria-checked={choice.withAuthors === v} className={choice.withAuthors === v ? 'on' : ''} onClick={() => c.setChoice({ withAuthors: v })}>{label}</button>
             ))}
-          </div>
+          </Segmented>
           <span className="ex-label">{t('날짜', 'Date')}</span>
           <div className="ex-date-row">
-            <div className="segmented" role="radiogroup" aria-label={t('날짜', 'Date')}>
+            <Segmented role="radiogroup" aria-label={t('날짜', 'Date')}>
               {DATE_MODES.map(([m, label, title]) => (
                 <button key={m} role="radio" aria-checked={choice.dateMode === m} className={choice.dateMode === m ? 'on' : ''} title={title}
                   onClick={() => c.setChoice({ dateMode: m, ...(m === 'pick' && !choice.date && { date: todayIso() }) })}>{label}</button>
               ))}
-            </div>
+            </Segmented>
             {choice.dateMode === 'pick' && <input type="date" className="ex-date" aria-label={t('넣을 날짜', 'Date to use')} value={choice.date || todayIso()} onChange={(e) => c.setChoice({ date: e.target.value })} />}
           </div>
           {records && <>
             <span className="ex-label ex-label-top">{t('기록', 'Records')}</span>
             <div className="ex-records" data-ui="기록 넣기">
               <label className="ex-check"><input type="checkbox" checked={choice.records !== 'off'} onChange={(e) => c.setChoice({ records: e.target.checked ? 'open' : 'off' })} />{t('기록 넣기', 'Include records')}</label>
-              {choice.records !== 'off' && <div className="segmented small" role="radiogroup" aria-label={t('넣을 기록', 'Records to include')}>
+              {choice.records !== 'off' && <Segmented small role="radiogroup" aria-label={t('넣을 기록', 'Records to include')}>
                 {([['open', t('진행 중만', 'Open only')], ['all', t('완료도', 'Done too')]] as const).map(([v, label]) => (
                   <button key={v} role="radio" aria-checked={choice.records === v} className={choice.records === v ? 'on' : ''} onClick={() => c.setChoice({ records: v })}>{label}</button>
                 ))}
-              </div>}
+              </Segmented>}
               <span className="muted ex-hint">{t('고른 글은 하이라이트로(누르면 기록 글과 답), 고른 글이 없는 기록은 쪽지로 PDF에 넣습니다. 노트 파일은 바뀌지 않습니다.', 'Selected text becomes a highlight (click it for the record and answers), and records without selected text become notes in the PDF. The note file does not change.')}</span>
             </div>
           </>}

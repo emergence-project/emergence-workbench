@@ -8,6 +8,7 @@ import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { Icon } from './icons'
 import { go } from './router'
 import { t } from './i18n'
+import { Tag } from './parts/Tag'
 
 /** 머리말(--- … ---)과 본문을 나눈다. 머리말은 이 화면에서 고치지 않고 그대로 붙여 저장한다 */
 export function splitPaperNote(content: string): { fm: string; body: string } {
@@ -58,8 +59,8 @@ export function PaperNoteMd({ id, info, onChanged, onSaved }: { id: string; info
       <section className="pane">
         <div className="pane-head" data-ui="머리줄">
           <span className="crumb">{t('문헌노트', 'Literature note')} · <b>{note?.title ?? id}</b></span>
-          <span className={`tag lib-status ${status}`} title={t('확인 전: 아직 확인하지 않음 · 확인함: 사용자가 내용을 검토함', 'Not reviewed: not checked yet · Reviewed: you reviewed the content')}>{STATUS_NAME[status as 'draft' | 'reviewed'] ?? status}</span>
-          {note?.empty && <span className="tag lib-empty" title={t('구조만 있고 내용이 없습니다', 'Has structure but no content')}>{t('빈 노트', 'Empty note')}</span>}
+          <Tag className={`lib-status ${status}`} title={t('확인 전: 아직 확인하지 않음 · 확인함: 사용자가 내용을 검토함', 'Not reviewed: not checked yet · Reviewed: you reviewed the content')}>{STATUS_NAME[status as 'draft' | 'reviewed'] ?? status}</Tag>
+          {note?.empty && <Tag className="lib-empty" title={t('구조만 있고 내용이 없습니다', 'Has structure but no content')}>{t('빈 노트', 'Empty note')}</Tag>}
           <span className="sp" />
           {editing && <span className="muted">{saving}</span>}
           {status === 'reviewed'

@@ -5,6 +5,7 @@ import { useKnowledge } from './ConceptNotes'
 import { flash } from './flash'
 import { eulReul, josa, plural, t } from './i18n'
 import { go } from './router'
+import { Tag } from './parts/Tag'
 
 /**
  * 아직 없는 개념노트 (11/30 결정 2 B). [[이름]]을 눌렀거나 주소로 열었는데 그 이름의 노트가 없을 때.
@@ -93,7 +94,7 @@ export function MissingConcept({ name, info, rid, onChanged, renderNote }: {
             <header className="cn-head">
               <h1 className="h-title"><TitleText text={name} /></h1>
               <div className="cn-facts cn-missing-facts">
-                <span className="tag">{t('아직 없는 노트', 'Not written yet')}</span>
+                <Tag>{t('아직 없는 노트', 'Not written yet')}</Tag>
                 {data && <span data-ui="가리키는 곳" data-tip={conceptN ? data.concepts.map((c) => c.title).join(', ') : undefined}>
                   {t('가리키는 곳', 'Linked from')} {t(`개념노트 ${conceptN} · 프로젝트 노트 ${projectN}`, `${conceptN} concept note${conceptN === 1 ? '' : 's'} · ${projectN} project note${projectN === 1 ? '' : 's'}`)}
                 </span>}

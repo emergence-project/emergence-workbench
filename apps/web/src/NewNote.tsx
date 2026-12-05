@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { ManuscriptInfo, NoteKind, ResearchApi } from './api'
 import { go } from './router'
 import { eulReul, plural, t } from './i18n'
+import { Segmented } from './parts/Segmented'
+import { Select } from './parts/Select'
 
 /** 노트 구분 이름 (10/4 피드백: 모든 프로젝트에 같은 셋) */
 export const NOTE_KIND_LABEL: Record<NoteKind, string> = { paper: t('원고', 'Manuscript'), note: t('노트', 'Note'), calc: t('노트', 'Note') }
@@ -42,19 +44,19 @@ export function NewNote({ rid, rapi, manuscripts, from, onChanged, onSaved, onCl
   return (
     <div className="new-note" data-ui="새 노트">
       <div className="nn-row">
-        <div className="segmented small" role="radiogroup" data-ui="노트 구분 고르기">
+        <Segmented small role="radiogroup" data-ui="노트 구분 고르기">
           {(['note', 'calc'] as const).map((k) => (
             <button key={k} role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{k === 'note' ? t('증명·유도', 'Proof and derivation') : t('계산·결과', 'Calculation and results')}</button>
           ))}
-        </div>
+        </Segmented>
         <span className="muted">{NOTE_KIND_DESC[kind]}</span>
       </div>
       <div className="nn-row">
         <input className="nn-name" placeholder={t('이름 (예: 정리 1 증명 노트)', 'Name (e.g. Theorem 1 proof note)')} value={name} autoFocus onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void create(); if (e.key === 'Escape') onClose() }} />
-        <select className="mini-select" aria-label={t('어떻게 시작할지', 'How to start')} data-ui="시작 고르기" value={start} onChange={(e) => setStart(e.target.value)}>
+        <Select mini aria-label={t('어떻게 시작할지', 'How to start')} data-ui="시작 고르기" value={start} onChange={(e) => setStart(e.target.value)}>
           <option value={BLANK}>{t('빈 노트로 시작', 'Start with a blank note')}</option>
           {papers.map((m) => <option key={m.key} value={m.key}>{t(`원고 "${m.name}" 복사`, `Copy manuscript "${m.name}"`)}</option>)}
-        </select>
+        </Select>
         <button className="btn primary" disabled={busy || !name.trim()} onClick={() => void create()}>{t('만들기', 'Create')}</button>
         <button className="btn" onClick={onClose}>{t('닫기', 'Close')}</button>
       </div>

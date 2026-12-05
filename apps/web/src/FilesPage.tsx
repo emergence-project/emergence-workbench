@@ -12,6 +12,7 @@ import { useRepoFile } from './repoPaths'
 import { RepoFileBody } from './RepoFileTab'
 import { go } from './router'
 import { store } from './store'
+import { Empty } from './parts/Empty'
 
 /**
  * 프로젝트 정보 › 저장소 (10/28 08:28 · 17:22 · 17:28, 시안 1-2절: 예전 저장소 쪽과 파일 쪽을 합침).
@@ -94,7 +95,7 @@ export function FilesPage({ rid, rapi, root, version }: { rid: string; rapi: Res
 }
 
 function Preview({ rid, path, size, sources }: { rid: string; path: string | null; size?: number; sources: ProjectInfo['sources'] | undefined }) {
-  if (!path) return <section className="fv-preview" data-ui="파일 미리 보기"><p className="empty center">{t('나무에서 파일을 고르세요', 'Pick a file in the tree')}</p></section>
+  if (!path) return <section className="fv-preview" data-ui="파일 미리 보기"><Empty center>{t('나무에서 파일을 고르세요', 'Pick a file in the tree')}</Empty></section>
   return <PreviewFile key={path} rid={rid} path={path} size={size} sources={sources} />
 }
 
@@ -115,7 +116,7 @@ function PreviewFile({ rid, path, size, sources }: { rid: string; path: string; 
         <button className="btn sm" onClick={() => { api.research(rid).openRepoFile(path).catch((e: Error) => flash(e.message)) }}>{openAppLabel()}</button>
       </div>
       <div className="scroll fv-content">
-        {file.error ? <p className="empty center">{(file.error as Error).message}</p>
+        {file.error ? <Empty center>{(file.error as Error).message}</Empty>
           : file.data ? <RepoFileBody rid={rid} data={file.data} /> : null}
       </div>
     </section>

@@ -9,6 +9,7 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { Row } from './SetupChecklist'
+import { SegmentedInline } from './parts/Segmented'
 
 type Provider = NonNullable<AiUseBody['provider']>
 type KeyProvider = AiKeyBody['provider']
@@ -121,13 +122,13 @@ export function AiPickRow({ onSaved }: { onSaved(message: string): void }) {
   const options: (Provider | null)[] = [null, ...choices]
   const now = v?.key?.provider ?? null
   // 고르기는 줄 오른쪽, 설명은 한 줄 (11/29 결정 안 A. 그 전에는 이름 아래에 고르기와 두 줄 설명)
-  const choose = v && choices.length > 0 && <span className="segmented small" role="radiogroup" data-ui="고르기">
+  const choose = v && choices.length > 0 && <SegmentedInline small role="radiogroup" data-ui="고르기">
     {options.map((p) => (
       <button key={p ?? 'here'} role="radio" aria-checked={now === p} className={now === p ? 'on' : ''} disabled={pick.isPending} onClick={() => { if (now !== p) pick.mutate(p) }}>
         {p ? <AiName p={p} /> : <span className="ag-name"><AgentLogo agent="claude-code" />{t('이 컴퓨터의 Claude', 'Claude on this computer')}</span>}
       </button>
     ))}
-  </span>
+  </SegmentedInline>
   return (
     <Row ok={!!now} optional name={t('질문에 답할 AI', 'AI for questions')} ui="질문에 답할 AI" action={choose || null}
       sub={now ? <span className="ag-name"><AgentLogo agent={AI_LOGO[now]} />{now === 'chatgpt' ? t('Codex · ChatGPT 계정', 'Codex · ChatGPT account') : `${AI_NAME[now]} · ${v?.key?.model}`}</span> : t('이 컴퓨터의 Claude', 'Claude on this computer')}>

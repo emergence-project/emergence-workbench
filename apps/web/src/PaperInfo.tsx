@@ -10,6 +10,8 @@ import { Icon } from './icons'
 import { openPdf, type Ctx } from './PaperTable'
 import { t } from './i18n'
 import { useRightHiddenOwner, useRightSlotsOwner, type RightMode } from './noteScreen'
+import { Select } from './parts/Select'
+import { Tag } from './parts/Tag'
 
 /** 목록이 바뀌면 사이드바와 본문이 함께 다시 읽는다 */
 export const PAPERS_CHANGED = 'rw-papers-changed'
@@ -148,18 +150,18 @@ export function PaperInfo({ paper, projects, ctx, opened, editing = false, onSav
   const chips = (
     <span className="pl-rs-chips">
       {paper.projects.map((id) => (
-        <span key={id} className="tag label" title={paper.autoProjects.includes(id) ? t('이 프로젝트의 bib에 있어서 자동으로 이어졌습니다', 'Linked automatically because it is in this project\'s bib') : undefined}>
+        <Tag key={id} label title={paper.autoProjects.includes(id) ? t('이 프로젝트의 bib에 있어서 자동으로 이어졌습니다', 'Linked automatically because it is in this project\'s bib') : undefined}>
           {ctx.projectTitle(id)}
           {editing && !paper.autoProjects.includes(id) && <button className="pl-chip-x" aria-label={t(`${ctx.projectTitle(id)} 제거`, `Remove ${ctx.projectTitle(id)}`)} onClick={() => void save(manual.filter((x) => x !== id))}>×</button>}
-        </span>
+        </Tag>
       ))}
       {editing && !paper.projects.length && <span className="muted">{t('없음', 'None')}</span>}
       {editing && free.length > 0 && !adding && <button className="btn sm" onClick={() => setAdding(true)}>{t('＋ 추가', '＋ Add')}</button>}
       {editing && adding && (
-        <select className="rs-select" autoFocus value="" aria-label={t('프로젝트 고르기', 'Choose project')} onBlur={() => setAdding(false)} onChange={(e) => { setAdding(false); if (e.target.value) void save([...manual, e.target.value]) }}>
+        <Select autoFocus value="" aria-label={t('프로젝트 고르기', 'Choose project')} onBlur={() => setAdding(false)} onChange={(e) => { setAdding(false); if (e.target.value) void save([...manual, e.target.value]) }}>
           <option value="">{t('프로젝트 고르기', 'Choose project')}</option>
           {free.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
-        </select>
+        </Select>
       )}
     </span>
   )

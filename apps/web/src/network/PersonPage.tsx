@@ -11,6 +11,7 @@ import { NoteAuthors } from './NoteAuthors'
 import { PersonCard } from './PersonCard'
 import { PersonEditDialog } from './PersonEditDialog'
 import { addedOf, announce, Avatar, FRESH, useMe, usePeople } from './people'
+import { Tag } from '../parts/Tag'
 
 /** 이름으로 찾는 바깥 주소 (프로필의 "찾아보기") */
 const arxivSearch = (name: string) => `https://arxiv.org/search/?searchtype=author&query=${encodeURIComponent(name)}`
@@ -50,7 +51,7 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
         <div className="net-profile-top">
           <PhotoPicker person={person} onSaved={onSaved} />
           <div className="net-profile-id">
-            <h1 className="h-title">{person.name}{isMe && <span className="tag">{t('나', 'Me')}</span>}{person.author && <span className="tag" title={t('노트를 내보낼 때 저자로 고를 수 있습니다', 'Can be chosen as an author when exporting notes')}>{t('노트 저자', 'Note author')}</span>}</h1>
+            <h1 className="h-title">{person.name}{isMe && <Tag>{t('나', 'Me')}</Tag>}{person.author && <Tag title={t('노트를 내보낼 때 저자로 고를 수 있습니다', 'Can be chosen as an author when exporting notes')}>{t('노트 저자', 'Note author')}</Tag>}</h1>
           </div>
         </div>
         {editing && <PersonEditDialog person={person} people={people} onDone={(nextId) => { setEditing(false); if (nextId && nextId !== person.id) go({ page: 'network', person: nextId }) }} onSaved={onSaved} />}
@@ -69,7 +70,7 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
               : <span className="muted">{t('없음', 'None')}</span>}
           </dd>
           {person.homepage && <><dt>{t('홈페이지', 'Homepage')}</dt><dd><a className="a solo" href={person.homepage} target="_blank" rel="noreferrer">{person.homepage.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></dd></>}
-          <dt>{t('주 연구 분야', 'Main research field')}</dt><dd className="net-tags">{person.tags.length ? person.tags.map((tag) => <span key={tag} className="tag label">{tag}</span>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
+          <dt>{t('주 연구 분야', 'Main research field')}</dt><dd className="net-tags">{person.tags.length ? person.tags.map((tag) => <Tag key={tag} label>{tag}</Tag>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
           {person.note && <><dt>{t('메모', 'Memo')}</dt><dd>{person.note}</dd></>}
           {person.aliases.length > 0 && <><dt>{t('다른 이름', 'Other names')}</dt><dd>{person.aliases.join(', ')}</dd></>}
           <dt>{t('찾아보기', 'Look up')}</dt>

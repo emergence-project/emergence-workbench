@@ -11,6 +11,7 @@ import type { ChatLine } from './FeedbackChat'
 import { plural, t } from './i18n'
 import { editChanges, type EditChange } from './feedbackSpec'
 import { feedbackLabel as label, REPLY } from './feedbackTags'
+import { Tag } from './parts/Tag'
 
 export const verdictName = (v: string) => REPLY[v] ?? label(v)
 /** 내 답의 태그: 저장 값 「반려」는 화면에서 「수정」(결과가 틀렸다, 12/2 시안 3절) */
@@ -182,7 +183,7 @@ function Say({ e, b, locked, undo }: { e: FeedbackItem; b: Bubble; locked: boole
         )
         : (b.text || b.tag || b.extra) && (
           <div className={b.me ? 'ac-me fbt-bub' : 'fbt-bub fbt-bub-ag'}>
-            {b.tag && <span className="tag fbt-tag">{b.tag}</span>}{b.text}{b.extra}
+            {b.tag && <Tag className="fbt-tag">{b.tag}</Tag>}{b.text}{b.extra}
           </div>
         )}
       {error && <span className="error-text">{error}</span>}

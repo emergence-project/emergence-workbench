@@ -17,6 +17,9 @@ import { useReviewHere } from './suggestionView'
 import { store } from './store'
 import { josa, t } from './i18n'
 import { SideTerminalClose, TerminalPane, useTerminalAvailable } from './TerminalPane'
+import { Empty } from './parts/Empty'
+import { Select } from './parts/Select'
+import { Tag } from './parts/Tag'
 
 /**
  * 오른쪽 사이드바: 정보 · 기록 · 수정 검토 · 에이전트 (10/22 안 A, 수정 검토 칸은 12/1). 칸은 오른쪽 레일로 고른다(11/28, RightRail.tsx. 11/24~11/27에는 사이드바 맨 위 아이콘 줄). 칸을 바꿔도 적던 내용은 남긴다.
@@ -125,7 +128,7 @@ function DescriptionText({ text }: { text: string }) {
 /** 5개까지 보이고 나머지는 "N개 더 보기"로 그 자리에서 편다 */
 function MoreList<T>({ items, render, empty }: { items: T[]; render(x: T): ReactNode; empty: string }) {
   const [all, setAll] = useState(false)
-  if (!items.length) return <p className="empty rs-empty">{empty}</p>
+  if (!items.length) return <Empty className="rs-empty">{empty}</Empty>
   const shown = all ? items : items.slice(0, 5)
   return <>
     <ul className="rs-list">{shown.map((x, i) => <li key={i}>{render(x)}</li>)}</ul>
@@ -198,27 +201,27 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
     </div>
   const kindTip = row.kindAuto ? t('적지 않아 폴더(calc/)에서 정한 성격입니다', 'Not set, so the kind comes from the folder (calc/)') : undefined
   const kindField = editing
-    ? <select id="rs-kind" aria-label={t('성격', 'Kind')} className="rs-select" value={row.kind ?? ''} title={kindTip}
+    ? <Select id="rs-kind" aria-label={t('성격', 'Kind')} value={row.kind ?? ''} title={kindTip}
       onChange={(e) => { const k = (e.target.value || null) as NoteCategory | null; void patch({ kind: k }, t(`성격: ${k ? NOTE_KIND_LABEL[k] : NO_KIND_LABEL}`, `Kind: ${k ? NOTE_KIND_LABEL[k] : NO_KIND_LABEL}`)) }}>
       <option value="">{NO_KIND_LABEL}</option>
       {[...new Set([...noteKindChoices(projectKind), ...(row.kind ? [row.kind] : [])])].map((k) => <option key={k} value={k}>{NOTE_KIND_LABEL[k]}</option>)}
-    </select>
+    </Select>
     : <span title={kindTip}>{kindName}</span>
   const topicsField = (
     <div className="rs-chips" title={t('첫 번째 주제가 주 주제입니다', 'The first topic is the main topic')}>
       {row.topics.map((id, i) => (
-        <span key={id} className="tag label rs-topic" data-ui="주제 이름표" data-ui-item={titleOfTopic(id)}>
+        <Tag key={id} label className="rs-topic" data-ui="주제 이름표" data-ui-item={titleOfTopic(id)}>
           <button type="button" className="a" title={t('주제 화면으로', 'Go to topic')} onClick={() => go({ page: 'topic', rid, tid: id })}>{titleOfTopic(id)}</button>
           {editing && i > 0 && <button className="x" title={t('위로 — 앞에 두면 주 주제', 'Move up. The first one is the main topic')} aria-label={t(`위로: ${titleOfTopic(id)}`, `Move up: ${titleOfTopic(id)}`)} onClick={() => moveUp(i)}>↑</button>}
           {editing && <button className="x" title={t('제거', 'Remove')} aria-label={t(`제거: ${titleOfTopic(id)}`, `Remove: ${titleOfTopic(id)}`)} onClick={() => void patch({ topics: row.topics.filter((x) => x !== id) }, t(`주제에서 뺐습니다: ${titleOfTopic(id)}`, `Removed from topic: ${titleOfTopic(id)}`))}>×</button>}
-        </span>
+        </Tag>
       ))}
       {row.topics.length === 0 && <span className="muted" title={t(`주제에 넣지 않은 노트는 ${LOOSE_NOTES_LABEL}에 모입니다`, `Notes without a topic are gathered in ${LOOSE_NOTES_LABEL}`)}>{t('없음', 'None')}</span>}
       {editing && rest.length > 0 && (
-        <select className="rs-select rs-add" value="" aria-label={t('주제 추가', 'Add topic')} onChange={(e) => e.target.value && void patch({ topics: [...row.topics, e.target.value] }, t(`주제에 넣었습니다: ${titleOfTopic(e.target.value)}`, `Added to topic: ${titleOfTopic(e.target.value)}`))}>
+        <Select className="rs-add" value="" aria-label={t('주제 추가', 'Add topic')} onChange={(e) => e.target.value && void patch({ topics: [...row.topics, e.target.value] }, t(`주제에 넣었습니다: ${titleOfTopic(e.target.value)}`, `Added to topic: ${titleOfTopic(e.target.value)}`))}>
           <option value="">{t('＋ 추가…', '＋ Add…')}</option>
           {rest.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-        </select>
+        </Select>
       )}
     </div>
   )

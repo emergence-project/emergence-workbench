@@ -21,6 +21,8 @@ import { Icon } from './icons'
 import { ListArea } from './ListArea'
 import { MemoText } from './memo'
 import { uiShown } from './uiNames'
+import { Tag } from './parts/Tag'
+import { SegmentedInline } from './parts/Segmented'
 
 /** 종류는 에이전트가 처리하며 가린다 (status.yaml의 kind). 아직이면 날짜 파일의 종류 */
 export const kindOf = (e: FeedbackItem): string => e.status?.kind ?? e.kind
@@ -174,9 +176,9 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
       <section className={`fbp-rep${editing ? ' editing' : ''}`} data-ui="피드백 보고서"
         onKeyDown={editing ? (ev) => { cmdEnter.onKeyDown(ev) } : undefined} onCompositionEnd={editing ? cmdEnter.onCompositionEnd : undefined}>
         <div className="fbp-rep-head">
-          <span className="tag">{kindName(kindOf(e))}</span>
+          <Tag>{kindName(kindOf(e))}</Tag>
           <span className="muted fbp-rep-meta">{[`${t('남긴 이', 'By')} ${whoOf(e)}`, feedbackWhen(e.date, e.time), e.version && `${t('남긴 버전', 'Version')} ${e.version}`, st?.handled_at && t(`보고서 ${n}판 ${whenOf(st.handled_at)}`, `Report v${n} ${whenOf(st.handled_at)}`)].filter(Boolean).join(' · ')} · <Spot e={e} /></span>
-          {confirmedInChat(e) && st?.confirmed && <span className="tag" data-ui="대화에서 확인함" title={t('이 처리를 한 대화에서 결과를 보고 끝내서, 승인을 다시 묻지 않고 닫았습니다. 다시 열려면 의견을 보냅니다', 'You saw the result and closed this in the conversation that handled it, so it was closed without asking you to approve again. Send a reply to reopen it')}>{t('대화에서 확인함', 'Confirmed in conversation')} · {whenOf(st.confirmed)}</span>}
+          {confirmedInChat(e) && st?.confirmed && <Tag data-ui="대화에서 확인함" title={t('이 처리를 한 대화에서 결과를 보고 끝내서, 승인을 다시 묻지 않고 닫았습니다. 다시 열려면 의견을 보냅니다', 'You saw the result and closed this in the conversation that handled it, so it was closed without asking you to approve again. Send a reply to reopen it')}>{t('대화에서 확인함', 'Confirmed in conversation')} · {whenOf(st.confirmed)}</Tag>}
           <span className="sp" />
           <AgentLine e={e} />
           {canEdit && <button type="button" className={`icon-btn fbp-rep-edit${editing ? ' on' : ''}`} data-ui="보고서 수정" data-tip={t('수정', 'Edit')} aria-label={t('보고서 수정', 'Edit the report')} aria-pressed={editing}
@@ -304,9 +306,9 @@ export function FeedbackText({ e, locked, bubble, onChanged }: { e: Pick<Feedbac
       <ListArea className="fbp-input" grow autoFocus value={draft} onText={setDraft} onSend={() => { if (draft.trim()) save(draft) }}
         onKeyDown={(ev) => { if (ev.key === 'Escape') cancel() }} />
       <span className="fbp-edit on">
-        <span className="segmented small fbp-kind" role="radiogroup" aria-label={t('유형', 'Type')} data-ui="피드백 유형 고르기">
+        <SegmentedInline small className="fbp-kind" role="radiogroup" aria-label={t('유형', 'Type')} data-ui="피드백 유형 고르기">
           {PICKABLE.map((k) => <button key={k} type="button" role="radio" className={kind === k ? 'on' : ''} aria-checked={kind === k} onClick={() => setKind(k)}>{kindName(k)}</button>)}
-        </span>
+        </SegmentedInline>
         <button className="btn" onClick={cancel}>{t('취소', 'Cancel')}</button>
         <button className="btn primary tip-end" disabled={!draft.trim()} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={() => save(draft)}>{t('저장', 'Save')}</button>
       </span>

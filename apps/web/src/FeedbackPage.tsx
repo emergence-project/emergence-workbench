@@ -21,6 +21,7 @@ import { Account } from './FeedbackConversation'
 import { FeedbackEntry, kindOf, Spot, whoOf } from './FeedbackReport'
 import { usePluginOn } from './plugins'
 import { ProposalsPage, raisedCount, useProposals } from './plugins/proposals/index'
+import { Segmented } from './parts/Segmented'
 const FEEDBACK_STATE = [...qk.feedback, 'state'] as const, FEEDBACK_UNPUBLISHED = [...qk.feedback, 'unpublished'] as const
 
 export { needsAnswer, needsConfirm, stateOf } from './feedbackBuckets'
@@ -69,10 +70,10 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
   useEffect(() => { if (proposals !== undefined) setBranch('agent') }, [proposals])
   const raised = raisedCount(useProposals(proposalsOn).data)
   const branches = proposalsOn
-    ? <div className="segmented small fbp-branch" role="radiogroup" data-ui="피드백 갈래">
+    ? <Segmented small className="fbp-branch" role="radiogroup" data-ui="피드백 갈래">
       <button type="button" role="radio" aria-checked={branch === 'user'} className={branch === 'user' ? 'on' : ''} onClick={() => setBranch('user')}>{t('사용자 피드백', 'User feedback')}</button>
       <button type="button" role="radio" aria-checked={branch === 'agent'} className={branch === 'agent' ? 'on' : ''} onClick={() => setBranch('agent')}>{raised > 0 && <span className="turn-dot" role="img" aria-label={t('올라온 제안이 있음', 'Raised proposals')} />}{t('에이전트 제안', 'Agent proposals')}</button>
-    </div>
+    </Segmented>
     : <div className="fbp-branch" />
   useEffect(() => {
     const on = () => void client.invalidateQueries({ queryKey: qk.feedback })

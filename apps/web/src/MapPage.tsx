@@ -9,6 +9,9 @@ import {
 import { go } from './router'
 import { t } from './i18n'
 import { MathText } from './cardParts'
+import { Empty } from './parts/Empty'
+import { Segmented } from './parts/Segmented'
+import { Tag } from './parts/Tag'
 
 /**
  * 지도: 진술(과 그 증명 노트)이 무엇에 기대고 어디까지 했나.
@@ -52,15 +55,15 @@ export function MapPage({ rid, summary, notes: all }: { rid: string; summary: Re
               <span key={f.id}>{i > 0 && ' › '}<button className="link-like" onClick={() => setFocus(f)}>{f.k === 'statement' ? shortLabel(byS.get(f.id)!) : byB.get(f.id)?.title ?? f.id}</button></span>
             ))}</>}
           </span>
-          <div className="segmented small" role="radiogroup" aria-label={t('지도 보기', 'Map view')} data-ui="지도 보기 전환">
+          <Segmented small role="radiogroup" aria-label={t('지도 보기', 'Map view')} data-ui="지도 보기 전환">
             <button role="radio" aria-checked={view === 'focus'} className={view === 'focus' ? 'on' : ''} onClick={() => setView('focus')}>{t('초점', 'Focus')}</button>
             <button role="radio" aria-checked={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>{t('목록', 'List')}</button>
-          </div>
+          </Segmented>
           <span className="map-counts muted">{counts.st > 0 && <span>{t('진술', 'Statements')} {counts.st} ·</span>}<span>{t('노트', 'Notes')} {counts.dv}</span></span>
         </div>
         <div className="scroll">
           {!valid
-            ? <p className="empty map-empty">{t('아직 표시할 노트나 진술이 없습니다.', 'No notes or statements to show yet.')}</p>
+            ? <Empty className="map-empty">{t('아직 표시할 노트나 진술이 없습니다.', 'No notes or statements to show yet.')}</Empty>
             : view === 'focus' ? <FocusView ctx={ctx} notes={notes} rid={rid} focus={valid} onFocus={to} /> : <ListView ctx={ctx} notes={notes} rid={rid} onFocus={to} focus={valid} />}
         </div>
       </section>
@@ -84,7 +87,7 @@ function DerivationCard({ b, onClick, more }: { b: NoteRow; onClick(): void; mor
   const s = statusOf(b.status)
   return (
     <button className="map-node" onClick={onClick} title={`${t('노트', 'Note')} · ${statusLabel(s)}${b.resume ? `\n${t('다시 시작할 조건', 'Resume when')}: ${b.resume}` : ''}`} data-ui="작업노트 카드" data-ui-item={b.title}>
-      <span className="tag line">{t('노트', 'Note')}</span>
+      <Tag line>{t('노트', 'Note')}</Tag>
       <span className="map-node-t"><b>{b.title}</b><span>{statusLabel(s)}{b.description && <> · <MathText text={b.description} /></>}</span></span>
       <StatusDot s={s} />
       {more && <span className="map-more">{more}</span>}
@@ -144,7 +147,7 @@ function FocusView({ ctx, notes, rid, focus, onFocus }: { ctx: ProofCtx; notes: 
       </Column>
       <div className="map-arrow">→</div>
       <div className="map-center" data-ui="초점 작업노트">
-        <div><span className="tag line">{t('노트', 'Note')}</span></div>
+        <div><Tag line>{t('노트', 'Note')}</Tag></div>
         <h3><button className="a tip-start" data-tip={t('노트 열기', 'Open note')} onClick={() => go({ page: 'part', rid, file: b.file })}>{b.title}</button></h3>
         <p><StatusDot s={s} /> {statusLabel(s)}{b.description && <><br /><span className="muted"><MathText text={b.description} /></span></>}</p>
         {s === 'blocked' && b.resume && <p className="muted">{t('다시 시작할 조건', 'Resume when')}: {b.resume}</p>}

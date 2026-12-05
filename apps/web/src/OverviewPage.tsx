@@ -30,6 +30,10 @@ import { createNoteAsk, NoteTrash } from './Topics'
 import { gridColumns, notesInPeriod, PERIODS, RECENT_SORTS, SORTS, sortRecent, sortTopics, type NotePeriod, type NoteSort, type RecentSort } from './topicNotes'
 import { eulReul, t } from './i18n'
 import { WorkbenchUpload } from './ProjectInfoPage'
+import { Empty } from './parts/Empty'
+import { Segmented } from './parts/Segmented'
+import { Select } from './parts/Select'
+import { Tag, TagButton } from './parts/Tag'
 
 interface Props {
   rid: string
@@ -112,25 +116,25 @@ function NowPanel({ groups, fitKey, onAll, error }: { groups: NowGroupSpec[]; fi
         <h2 title={t('검토 대기 · 에이전트 고침 · 멈춤 · 할 일, 사용자 차례부터 (10/15)', 'Awaiting review, agent edits, blocked, to-dos')}><button className="a" data-ui="할 일 전체 버튼" onClick={onAll}>{t('작업', 'Work')}</button></h2>
         <button className="a now-all" data-ui="작업 모두 보기" onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</button>
       </div>
-      {empty ? <p className="empty">{empty}</p> : <>
+      {empty ? <Empty>{empty}</Empty> : <>
         {/* 하나만 고르는 한 줄 선택 칸, 이름은 줄 태그와 같은 짧은 이름 (10/18 시안 3절). 넷 이상(전체 + 묶음 셋 이상)이면 고르기 상자,
             사용자 차례의 수는 상자 옆 주황 알약 하나로 (11/29 사용자 결정 「넷 이상 버튼 묶음」) */}
         {groups.length + 1 >= 4 ? (
           <div className="now-filters now-pick">
             {/* 고른 묶음의 부위 이름을 피드백 부위에 덧붙인다 (세그먼트였을 때는 묶음 버튼마다 이름이 있었다, 11/30 #802 검토) */}
-            <select className="mini-select" aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터" data-ui-item={active?.title} value={active?.key ?? 'all'} onChange={(e) => setPick(e.target.value)}>
+            <Select mini aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터" data-ui-item={active?.title} value={active?.key ?? 'all'} onChange={(e) => setPick(e.target.value)}>
               <option value="all">{t(`전체 ${total}`, `All ${total}`)}</option>
               {groups.map((g) => <option key={g.key} value={g.key}>{`${g.short ?? g.title} ${g.count}`}</option>)}
-            </select>
+            </Select>
             {turnTotal > 0 && <span className="rail-count" title={groups.filter((g) => g.turn).map((g) => `${g.title} ${g.count}`).join(' · ')}>{turnTotal}</span>}
           </div>
         ) : (
-          <div className="segmented small full now-filters" role="group" aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터">
+          <Segmented small full className="now-filters" role="group" aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터">
             <button className={active ? '' : 'on'} aria-pressed={!active} title={t(`전체 ${total}`, `All ${total}`)} onClick={() => setPick('all')}>{t('전체', 'All')}</button>
             {groups.map((g) => (
               <button key={g.key} className={active === g ? 'on' : ''} data-ui={g.ui} aria-pressed={active === g} title={`${g.title} ${g.count}`} onClick={() => setPick(g.key)}>{g.short ?? g.title}{count(g)}</button>
             ))}
-          </div>
+          </Segmented>
         )}
         {/* "+n"은 마지막 줄 바로 아래, 줄 끝 태그와 같은 열 (10/18 시안 3절 안 1). 목록에 붙여 띄워서 줄을 밀어내지 않는다 */}
         <div className="now-list-wrap">
@@ -152,7 +156,7 @@ function NowRow({ ui, item, mark, title, sub, end, tag, full, onOpen }: {
       onClick={onOpen} onKeyDown={(event) => { if (event.key === 'Enter') onOpen() }}>
       {mark ?? <span className="now-mark" aria-hidden />}
       <span className="now-text"><span className="now-title">{title}</span>{sub && <span className="now-sub">{sub}</span>}</span>
-      {(end || tag) && <span className="now-end">{end}{tag && <span className="tag now-tag">{tag}</span>}</span>}
+      {(end || tag) && <span className="now-end">{end}{tag && <Tag className="now-tag">{tag}</Tag>}</span>}
     </li>
   )
 }
@@ -278,7 +282,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
                     <dt>{t('성격', 'Kind')}</dt>
                     <dd>{PROJECT_KIND_LABEL[listed.kind]}{listed.state !== 'active' && <span className="ov-state"><ProjectStateDot state={listed.state} label /></span>}</dd>
                     <dt>{t('분야', 'Field')}</dt>
-                    <dd>{listed.fields.length ? listed.fields.map((f) => <span key={f} className="tag label">{f}</span>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
+                    <dd>{listed.fields.length ? listed.fields.map((f) => <Tag key={f} label>{f}</Tag>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
                   </dl>
                 )}
 
@@ -452,8 +456,8 @@ function ProjectCards({ rid, rapi, notes, project, pc, onChanged, onSaved }: {
         <div className="ov-head">
           <h2 className="land-h">{t('주제', 'Topics')}</h2>
           {(data?.loose.notes ?? 0) > 0 && (
-            <button className="tag label line ov-loose" data-ui="노트들 묶음" title={t('주제가 없는 노트 — 노트들 화면으로', 'Notes without a topic: open their page')} onClick={() => go({ page: 'topic', rid, tid: LOOSE_TOPIC_ID })}>
-              {LOOSE_NOTES_LABEL} {data!.loose.notes}</button>
+            <TagButton label line className="ov-loose" data-ui="노트들 묶음" title={t('주제가 없는 노트 — 노트들 화면으로', 'Notes without a topic: open their page')} onClick={() => go({ page: 'topic', rid, tid: LOOSE_TOPIC_ID })}>
+              {LOOSE_NOTES_LABEL} {data!.loose.notes}</TagButton>
           )}
           <span className="sp" />
           <SortMenu ui="주제 정렬" tip={t('주제 정렬 · 즐겨찾기는 늘 앞에', 'Sort topics · favorites first')} list={SORTS} value={topicSort} onPick={setTopicSort} />
@@ -484,7 +488,7 @@ function ProjectCards({ rid, rapi, notes, project, pc, onChanged, onSaved }: {
           <NewCard shape="note" label={t('노트 만들기', 'New note')} ui="새 노트" onClick={() => void createNoteAsk(rapi, rid, null, onChanged, onSaved, fail)} />
           {shown.map((n) => <NoteCardView key={n.file} rid={rid} row={n} topicTitle={titleOf} onOpen={() => go(routeOfNote(rid, n))} onStar={() => void starNote(n)} />)}
         </div>
-        {recent.length === 0 && period !== 'all' && <p className="empty ov-empty">{period === 'today' ? t('오늘 손댄 노트가 없습니다.', 'No notes touched today.') : t('이번 주에 손댄 노트가 없습니다.', 'No notes touched this week.')}</p>}
+        {recent.length === 0 && period !== 'all' && <Empty className="ov-empty">{period === 'today' ? t('오늘 손댄 노트가 없습니다.', 'No notes touched today.') : t('이번 주에 손댄 노트가 없습니다.', 'No notes touched this week.')}</Empty>}
         {more > 0 && (
           <div className="more-bar">
             <button aria-expanded={expanded} data-ui="노트 더 보기" onClick={() => setExpanded((v) => !v)}>{expanded ? t('접기 ▴', 'Collapse ▴') : t(`노트 ${more}개 더 보기 ▾`, `Show ${more} more ▾`)}</button>

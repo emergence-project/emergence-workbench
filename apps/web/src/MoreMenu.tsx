@@ -3,6 +3,7 @@ import { Icon } from './icons'
 import { t } from './i18n'
 import { useDismiss } from './useDismiss'
 import { menuPlace, type Anchor, type MenuPlace } from './menuPlace'
+import { Select } from './parts/Select'
 
 export interface MoreItem {
   label: string
@@ -43,9 +44,9 @@ function SelectRow({ it }: { it: MoreItem & { select: NonNullable<MoreItem['sele
   const option = (o: { value: string; label: string }) => <option key={o.value} value={o.value}>{o.label}</option>
   return <label className={`more-menu-select${it.divider ? ' divided' : ''}`} data-ui={it.ui}>
     <span className="more-menu-label">{it.label}</span>
-    <select className="mini-select" value={it.select.value} aria-label={it.label} onChange={(e) => it.select.onChange(e.target.value)}>
+    <Select mini value={it.select.value} aria-label={it.label} onChange={(e) => it.select.onChange(e.target.value)}>
       {groups.map((g, i) => g.group ? <optgroup key={`${g.group}-${i}`} label={g.group}>{g.options.map(option)}</optgroup> : g.options.map(option))}
-    </select>
+    </Select>
   </label>
 }
 

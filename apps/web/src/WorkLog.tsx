@@ -6,6 +6,7 @@ import { useState } from 'react'
 import type { ChatItem } from './api'
 import { t } from './i18n'
 import { MemoText } from './memo'
+import { Tag } from './parts/Tag'
 
 export type Step = Extract<ChatItem, { kind: 'step' }>
 type Think = Extract<ChatItem, { kind: 'think' }>
@@ -129,7 +130,7 @@ function StepLine({ s }: { s: Step }) {
     <div className={`ac-step${s.sub ? ' sub' : ''}`} data-ui="도구 줄">
       <span className="ac-tool mono">{agent ? t('하위 에이전트', 'Subagent') : s.tool}</span>
       <span className="ac-sum" title={s.summary}>{s.summary}</span>
-      {s.outside && <span className="tag" data-ui="범위 밖 태그" title={t('이 대화의 범위 밖을 읽었습니다', 'Read outside this conversation\'s scope')}>{t('범위 밖', 'Outside scope')}</span>}
+      {s.outside && <Tag data-ui="범위 밖 태그" title={t('이 대화의 범위 밖을 읽었습니다', 'Read outside this conversation\'s scope')}>{t('범위 밖', 'Outside scope')}</Tag>}
     </div>
   )
 }

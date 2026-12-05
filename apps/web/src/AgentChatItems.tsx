@@ -29,6 +29,7 @@ import { errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta,
 import { ListArea } from './ListArea'
 import { CardActions, CardLabel, CardTurn, cardClass } from './Card'
 import { FeedbackCard, FeedbackCardSpot, feedbackCardPending } from './AgentFeedbackCard'
+import { Tag } from './parts/Tag'
 
 /** 자동 허용 칸 이름 (권한 좁힘 줄) */
 const AUTO_NAME: Record<'read' | 'run' | 'web', string> = { read: t('읽기', 'Read'), run: t('실행', 'Run'), web: t('웹 보기', 'Web') }
@@ -138,12 +139,12 @@ interface CardProps { chat: Chat; it: Ask; onError(m: string): void; dock?: bool
  * 대화 줄에서는 li, 입력란 위에서는 div라 Card(article) 대신 같은 클래스를 입힌다. 기다릴 때도 테두리는 무채색이고 차례는 점만, 답한 뒤에는 접힌 한 줄(is-line)
  */
 export function AskFrame({ dock, kind, done, ui, className, top, children }: { dock?: boolean; kind: 'permit' | 'plan'; done: boolean; ui: string; className: string; top: ReactNode; children?: ReactNode }) {
-  const Tag = dock ? 'div' : 'li'
+  const Box = dock ? 'div' : 'li'
   return (
-    <Tag className={cardClass({ line: done, float: dock, className: `ac-card ${className}${done ? ' done' : ' wait'}` })} data-kind={kind} data-ui={ui}>
+    <Box className={cardClass({ line: done, float: dock, className: `ac-card ${className}${done ? ' done' : ' wait'}` })} data-kind={kind} data-ui={ui}>
       <div className="kcard-top">{top}</div>
       {children && <div className="kcard-body">{children}</div>}
-    </Tag>
+    </Box>
   )
 }
 
@@ -157,7 +158,7 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
       top={<>
         {!done && <CardTurn />}
         <CardLabel>{done ? answeredName(it) : t('허락이 필요합니다', 'Approval needed')}</CardLabel>
-        {it.does && <span className="tag">{DOES_NAME[it.does]}</span>}
+        {it.does && <Tag>{DOES_NAME[it.does]}</Tag>}
         <span className="kcard-m kcard-fixed ac-tool mono">{it.tool}</span>
         {/* 답한 뒤 접힌 한 줄: 명령은 덧붙임 자리에 말줄임으로 (전문은 툴팁) */}
         {done && <code className="kcard-m ac-ask-sum one" title={it.summary}>{it.summary}</code>}
@@ -324,8 +325,8 @@ function AttachChips({ attach, images, names }: { attach?: Attach[]; images?: nu
   if (!attach?.length && !images) return null
   return (
     <div className="ac-chips">
-      {attach?.map((a, i) => <span key={i} className="tag" title={a.text ?? a.ref}>{ATTACH_NAME[a.kind]} · {a.label}</span>)}
-      {names?.length ? names.map((n, i) => <span key={`i${i}`} className="tag" title={n}>{t('그림', 'Image')} · {n || i + 1}</span>) : !!images && <span className="tag">{t(`그림 ${images}장`, `${images} image${images > 1 ? 's' : ''}`)}</span>}
+      {attach?.map((a, i) => <Tag key={i} title={a.text ?? a.ref}>{ATTACH_NAME[a.kind]} · {a.label}</Tag>)}
+      {names?.length ? names.map((n, i) => <Tag key={`i${i}`} title={n}>{t('그림', 'Image')} · {n || i + 1}</Tag>) : !!images && <Tag>{t(`그림 ${images}장`, `${images} image${images > 1 ? 's' : ''}`)}</Tag>}
     </div>
   )
 }

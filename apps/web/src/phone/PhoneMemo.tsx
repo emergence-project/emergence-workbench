@@ -9,6 +9,8 @@ import type { Route } from '../router'
 import { recordWrites } from '../useRecordActions'
 import { Sheet } from './Sheet'
 import { ListArea } from '../ListArea'
+import { Segmented } from '../parts/Segmented'
+import { Select } from '../parts/Select'
 
 const KINDS = ['메모', '할 일', '질문'] as const
 type Kind = typeof KINDS[number]
@@ -60,12 +62,12 @@ function MemoSheet({ start, onClose }: { start?: string; onClose(): void }) {
   return (
     <Sheet head={t('메모 남기기', 'Write a memo')} ui="폰 메모 시트" onClose={onClose}>
       {error && <div className="banner danger" role="alert">{error}</div>}
-      <select className="rs-select ph-memo-project" aria-label={t('프로젝트', 'Project')} value={rid ?? ''} onChange={(e) => setPicked(e.target.value)}>
+      <Select className="ph-memo-project" aria-label={t('프로젝트', 'Project')} value={rid ?? ''} onChange={(e) => setPicked(e.target.value)}>
         {projects.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
-      </select>
-      <div className="segmented ph-seg" role="radiogroup" aria-label={t('종류', 'Kind')}>
+      </Select>
+      <Segmented className="ph-seg" role="radiogroup" aria-label={t('종류', 'Kind')}>
         {KINDS.map((k) => <button key={k} role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{KIND_NAME[k]()}</button>)}
-      </div>
+      </Segmented>
       <ListArea className="fbp-input ph-memo-text" rows={5} autoFocus value={text} onText={setText}
         placeholder={kind === '질문' ? t('에이전트에게 물을 것', 'What to ask the agent') : kind === '할 일' ? t('할 일', 'To-do') : t('메모', 'Memo')} aria-label={KIND_NAME[kind]()} />
       <button className="btn primary ph-memo-save" disabled={busy || !project || !text.trim()} onClick={() => void save()}>{t('저장', 'Save')}</button>

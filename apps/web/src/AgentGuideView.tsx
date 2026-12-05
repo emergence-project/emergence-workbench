@@ -7,6 +7,7 @@ import { t } from './i18n'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { qk } from './queries'
 import { go } from './router'
+import { Select } from './parts/Select'
 
 type Kind = AgentGuide['kind']
 
@@ -101,9 +102,9 @@ function KindDetail({ info }: { info: KindInfo }) {
   return (
     <div className="guide-detail">
       {kind === 'project' && <label className="guide-pick">{t('프로젝트', 'Project')}{' '}
-        <select className="rs-select set-pick" value={rid} onChange={(e) => setPick(e.target.value)}>
+        <Select className="set-pick" value={rid} onChange={(e) => setPick(e.target.value)}>
           {projects?.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
-        </select>
+        </Select>
       </label>}
       <Group name={t('지침', 'Guidance')} items={[...info.guide, ...(rid ? [{ text: t('저장소 규칙: AGENTS.md', 'Repository rules: AGENTS.md'), edit: link(t('프로젝트 정보 › 규칙', 'Project info › Rules'), { page: 'agents', rid }) }] : [])]} />
       <Group name={t('스킬', 'Skills')} items={skillItems.length ? skillItems : [{ text: t('없음', 'None'), edit: '' }]} />

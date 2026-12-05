@@ -8,6 +8,7 @@ import { noteKindLabel } from './noteKinds'
 import { TopicCardView } from './TopicCardView'
 import { eulReul, t } from './i18n'
 import { forgetKept, useKept } from './keptEdit'
+import { Tag } from './parts/Tag'
 
 /** 바탕색 이름 (고르기 단추의 이름표) */
 const COLOR_LABEL: Record<TopicColor, string> = { violet: t('보라', 'Violet'), blue: t('파랑', 'Blue'), teal: t('청록', 'Teal'), orange: t('주황', 'Orange'), gray: t('회색', 'Gray') }
@@ -96,7 +97,7 @@ export function TopicEditDialog({ rid, topic, hash, pc, project, onClose, onSave
         <div className="td-row">
           <span className="td-rl">{t('노트 성격', 'Note kinds')} <span className="td-auto" title={t('노트들의 성격을 모아 보일 뿐 여기서 고칠 수 없습니다. 노트의 오른쪽 사이드바에서 고릅니다', "This only collects the notes' kinds and cannot be edited here. Choose a kind in the note's right sidebar")}>{t('자동', 'Auto')}</span></span>
           <span className="td-kinds">
-            {topic.kinds.length ? topic.kinds.map((k) => <span key={k.kind ?? '-'} className={`tag line${k.kind ? '' : ' dim'}`}>{noteKindLabel(k.kind)}</span>)
+            {topic.kinds.length ? topic.kinds.map((k) => <Tag key={k.kind ?? '-'} line dim={!k.kind}>{noteKindLabel(k.kind)}</Tag>)
               : <span className="muted">{t('노트가 없습니다', 'No notes')}</span>}
           </span>
         </div>

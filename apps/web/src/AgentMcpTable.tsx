@@ -12,6 +12,8 @@ import { HintBox } from './AgentAccountAdd'
 import { t, HERE } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
+import { Segmented } from './parts/Segmented'
+import { Select } from './parts/Select'
 
 const USE_NAME = (u: McpUse): string => u === 'all' ? t('모든 대화', 'All conversations') : u === 'off' ? t('쓰지 않음', 'Not used') : ROLE[u]()[0]
 const USES: McpUse[] = ['all', ...CONV_KINDS, 'off']
@@ -52,9 +54,9 @@ export function AgentMcpTable({ onSaved }: { onSaved(message: string): void }) {
               <td><span className="set-name">{s.name}</span>{s.keys.length > 0 && <div className="ag-cell-sub">{t(`열쇠 ${s.keys.join(' · ')}`, `Keys ${s.keys.join(', ')}`)}</div>}</td>
               <td data-label={t('어디서 도나', 'Runs')}>{s.where || '—'} · {s.type === 'stdio' ? t('명령', 'command') : t('주소', 'URL')}</td>
               <td data-label={t('쓰는 대화', 'Used by')}>
-                <select className="rs-select" value={s.use} disabled={use.isPending} aria-label={t(`${s.name}를 쓰는 대화`, `Conversations using ${s.name}`)} onChange={(e) => { const u = USES.find((x) => x === e.target.value); if (u) use.mutate({ name: s.name, u }) }}>
+                <Select value={s.use} disabled={use.isPending} aria-label={t(`${s.name}를 쓰는 대화`, `Conversations using ${s.name}`)} onChange={(e) => { const u = USES.find((x) => x === e.target.value); if (u) use.mutate({ name: s.name, u }) }}>
                   {USES.map((u) => <option key={u} value={u}>{USE_NAME(u)}</option>)}
-                </select>
+                </Select>
               </td>
               <td className="ag-manage">{edit && <button className="icon-btn" data-ui="MCP 서버 제거" data-tip={t('서버 제거', 'Remove server')} aria-label={t(`${s.name} 제거`, `Remove ${s.name}`)} disabled={drop.isPending} onClick={() => void remove(s)}>{Icon.trash}</button>}</td>
             </tr>
@@ -96,9 +98,9 @@ function AddMcpDialog({ busy, server, onAdd, onClose }: { busy: boolean; server?
       <label className="field"><span>{t('이름', 'Name')}</span>
         <input autoFocus value={name} maxLength={40} placeholder="github" aria-label={t('서버 이름', 'Server name')} onChange={(e) => setName(e.target.value.trim())} />
       </label>
-      <div className="segmented small" role="radiogroup" aria-label={t('도는 방식', 'How it runs')} data-ui="도는 방식">
+      <Segmented small role="radiogroup" aria-label={t('도는 방식', 'How it runs')} data-ui="도는 방식">
         {(['command', 'url'] as const).map((w) => <button key={w} type="button" role="radio" aria-checked={way === w} className={way === w ? 'on' : ''} onClick={() => setWay(w)}>{w === 'command' ? t('명령', 'Command') : t('주소', 'URL')}</button>)}
-      </div>
+      </Segmented>
       <label className="field"><span>{way === 'command' ? t('명령 (이 컴퓨터에서 띄움)', 'Command (started on this computer)') : t('주소 (HTTP)', 'URL (HTTP)')}</span>
         <input value={target} placeholder={way === 'command' ? 'npx -y @modelcontextprotocol/server-github' : 'https://example.com/mcp'} aria-label={way === 'command' ? t('명령', 'Command') : t('주소', 'URL')} onChange={(e) => setTarget(e.target.value)} />
       </label>
@@ -112,9 +114,9 @@ function AddMcpDialog({ busy, server, onAdd, onClose }: { busy: boolean; server?
       ))}
       {keys.length < 10 && <button type="button" className="a" data-ui="열쇠 더하기" onClick={() => setKeys([...keys, { name: '', value: '' }])}>{t('＋ 열쇠', '＋ Key')}</button>}
       <label className="field"><span>{t('쓰는 대화', 'Used by')}</span>
-        <select className="rs-select" value={use} onChange={(e) => { const u = USES.find((x) => x === e.target.value); if (u) setUse(u) }}>
+        <Select value={use} onChange={(e) => { const u = USES.find((x) => x === e.target.value); if (u) setUse(u) }}>
           {USES.map((u) => <option key={u} value={u}>{USE_NAME(u)}</option>)}
-        </select>
+        </Select>
       </label>
       <HintBox>{t('열쇠는 Claude Code 설정에 남고(이 컴퓨터에만) 화면에는 이름만 보입니다. 서버의 도구는 어느 권한 단계에서든 처음 쓸 때 묻고, 대화에서 「늘 허락」하면 그 대화에서는 묻지 않습니다.', 'Keys stay in Claude Code\'s settings (on this computer only); the screen shows their names only. At any permission level the server\'s tools ask on first use; "Always" in a conversation stops asking there.')}</HintBox>
     </Dialog>

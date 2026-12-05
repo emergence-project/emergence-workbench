@@ -3,6 +3,7 @@ import { TitleText } from './cardParts'
 import { relativeTime } from './format'
 import { Icon } from './icons'
 import { t } from './i18n'
+import { Segmented } from './parts/Segmented'
 
 /**
  * 노트 머리줄 (10/5 시안 "노트 도구 줄"): 연구노트 · 계산 노트 · 보조 노트가 같은 줄을 쓴다.
@@ -84,9 +85,9 @@ export function NoteToolbar({ ui = '노트 도구 줄', title, status, save, sav
     <div className="note-toolbar" data-ui={ui}>
       <div className={`nt-row${hasView ? ' bar3 nt-with-view' : ''}`}>
         <div className="nt-left">{editing && title}{status}</div>
-        {hasView && <div className="segmented small nt-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="편집 보기">
+        {hasView && <Segmented small className="nt-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="편집 보기">
             {EDIT_VIEWS.map((v) => <button key={v.id} className={view === v.id ? 'on' : ''} role="radio" aria-checked={view === v.id} title={v.tip} onClick={() => onView(v.id)}>{v.label}</button>)}
-          </div>}
+          </Segmented>}
         <div className="nt-right">
           <span className="nt-state" data-ui={saveUi}>
             <span className={`save-state ${save}`} data-ui="저장 상태" title={saveLabel} role="status">

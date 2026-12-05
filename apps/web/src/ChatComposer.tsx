@@ -1,5 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { visibleBox, type Box } from './tipPlace'
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type AttachKind, type ChatEffort, type ChatMessageBody, type ChatMode, type ChatModel, type ChatSettings, type ImageIn } from './api'
 import { useCmdEnter } from './cmdEnter'
@@ -20,6 +19,8 @@ import { AgentLogo } from './agentLogos'
 import { AccountChoices, AgentChoices, agentOf, agentSwitch, effortsOf, familyName, familyOf, fitEffort, isClaude, modelFamilies, modelName, pickFamily, useComposerAccount, useModels } from './AgentPick'
 import { draftMap } from './unsent'
 import { imageType, useFileDrop } from './chatDrop'
+import { PopButton } from './parts/PopButton'
+import { Tag } from './parts/Tag'
 
 /**
  * 에이전트 입력란 (AgentChats.tsx의 대화 · 새 대화 · 패널이 함께 쓴다): / 명령 · @ 붙이기 · 그림,
@@ -133,44 +134,6 @@ function readImage(f: File): Promise<ImageIn & { name: string }> {
     r.onerror = () => reject(r.error)
     r.readAsDataURL(f)
   })
-}
-
-/**
- * 메뉴 자리: 바라는 쪽(위, down이면 아래)에 안 들어가고 반대쪽이 더 넓으면 뒤집고, 들어갈 높이를 넘으면 그 높이까지(스크롤).
- * 가로는 단추 왼쪽(down이면 오른쪽)에 맞추되 보이는 칸(box) 안으로 민다. x = 단추 왼쪽에서 메뉴 왼쪽까지
- */
-export function fitMenu(menu: { width: number; height: number }, btn: Box, box: Box, down = false, gap = 4): { down: boolean; x: number; max?: number } {
-  const above = btn.top - box.top - gap
-  const below = box.bottom - btn.bottom - gap
-  const flip = down ? menu.height > below && above > below : menu.height > above && below > above
-  const d = down !== flip
-  const room = Math.floor(d ? below : above)
-  const want = down ? btn.right - menu.width : btn.left
-  const left = Math.max(box.left + gap, Math.min(want, box.right - gap - menu.width))
-  return { down: d, x: left - btn.left, ...(menu.height > room && { max: Math.max(room, 0) }) }
-}
-
-/** 입력란 아래 줄의 작은 메뉴 버튼 (＋ · 맡기는 정도 · 모델과 생각). 메뉴는 패널 · 창 끝에서 잘리지 않게 뒤집거나 민다 (fitMenu) */
-export function PopButton({ label, ui, tip, children, wide, down, icon, pill }: { label: ReactNode; ui: string; tip: string; children(close: () => void): ReactNode; wide?: boolean; down?: boolean; icon?: boolean; pill?: boolean }) {
-  const [open, setOpen] = useState(false)
-  const [place, setPlace] = useState<ReturnType<typeof fitMenu> | null>(null)
-  const box = useRef<HTMLSpanElement>(null)
-  const pop = useRef<HTMLDivElement>(null)
-  useDismiss(open, box, () => setOpen(false))
-  useLayoutEffect(() => {
-    if (!open) { setPlace(null); return }
-    const btn = box.current?.firstElementChild
-    const m = pop.current
-    if (btn && m) setPlace(fitMenu({ width: m.offsetWidth, height: m.scrollHeight }, btn.getBoundingClientRect(), visibleBox(m), down))
-  }, [open, down])
-  const d = place ? place.down : down
-  return (
-    <span className="ac-pop" ref={box}>
-      <button className={`${icon ? 'icon-btn sm' : 'ac-pop-btn'}${pill ? ' pill' : ''}${open ? ' on' : ''}`} data-ui={ui} data-tip={open ? undefined : tip} aria-label={icon ? tip : undefined} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>{label}</button>
-      {open && <div ref={pop} className={`menu ac-pop-menu${wide ? ' wide' : ''}${d ? ' down' : ''}`} role="menu" data-ui={`${ui} 항목`}
-        style={place ? { left: place.x, right: 'auto', ...(place.max !== undefined && { maxHeight: place.max, overflowY: 'auto' }) } : { visibility: 'hidden' }}>{children(() => setOpen(false))}</div>}
-    </span>
-  )
 }
 
 /**
@@ -403,12 +366,12 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
 
   /** 첨부 칩 하나: 누르면 위에 펼쳐 보기(그림 · 경로 · 전문), × 는 글이 길어도 늘 보인다 (11/30 피드백 09:23 「첨부」, 시안 1절 안 B) */
   const chip = (id: string, kind: string, label: string, title: string, im: { type: string; data: string } | undefined, remove: () => void) => (
-    <span key={id} className={`tag ac-chip${openChip === id ? ' on' : ''}`} data-ui="첨부 칩">
+    <Tag key={id} className={`ac-chip ${openChip === id ? 'on' : ''}`} data-ui="첨부 칩">
       <button type="button" className="ac-chip-open" title={title} aria-expanded={openChip === id} onClick={() => setOpenChip(openChip === id ? null : id)}>
         {im && <img className="ac-chip-thumb" src={`data:${im.type};base64,${im.data}`} alt="" />}<span className="ac-chip-t">{kind} · {label}</span>
       </button>
       <button type="button" className="ac-chip-x" aria-label={t('제거', 'Remove')} onClick={remove}>{Icon.x}</button>
-    </span>
+    </Tag>
   )
   return (
     <div ref={root} className={`ac-composer${dropping ? ' drop' : ''}`} data-ui="에이전트 입력란" onKeyDown={(e) => { if (e.target !== box.current) sendKey.onKeyDown(e) }}>

@@ -7,6 +7,10 @@ import { go } from './router'
 import { pushRecent } from './ConceptNotes'
 import { shown, t } from './i18n'
 import { forgetKept, useKept } from './keptEdit'
+import { Empty } from './parts/Empty'
+import { Segmented } from './parts/Segmented'
+import { Select } from './parts/Select'
+import { Tag, TagButton } from './parts/Tag'
 
 /**
  * 공부 (11/10 사용자 결정 "공부는 지식 라이브러리에", 시안 N7ik 4절 안 A).
@@ -58,8 +62,8 @@ function BookList({ onAdd }: { onAdd(): void }) {
       <h2 className="st-h">{t('공부', 'Study')}<span className="sp" />
         {enabled && <button className="btn" data-ui="책 · 강의 더하기" onClick={onAdd}>＋ {t('책 · 강의', 'Book or lecture')}</button>}</h2>
       <p className="st-hint">{t('책 · 강의마다 장의 진도와 그 장에서 정리한 개념노트를 봅니다. 정리는 개념노트에 쌓입니다.', 'See the progress of each chapter of a book or lecture and the concept notes written from it. What you write goes into concept notes.')}</p>
-      {!enabled && <p className="empty">{t('지식 라이브러리를 정하면 쓸 수 있습니다.', 'Available once a knowledge library is set.')}</p>}
-      {enabled && books?.length === 0 && <p className="empty">{t('아직 책 · 강의가 없습니다. 「책 · 강의」로 더합니다.', 'No books or lectures yet. Add one with "Book or lecture".')}</p>}
+      {!enabled && <Empty>{t('지식 라이브러리를 정하면 쓸 수 있습니다.', 'Available once a knowledge library is set.')}</Empty>}
+      {enabled && books?.length === 0 && <Empty>{t('아직 책 · 강의가 없습니다. 「책 · 강의」로 더합니다.', 'No books or lectures yet. Add one with "Book or lecture".')}</Empty>}
       {books && books.length > 0 && <div className="st-rows">{books.map((b) => (
         <button key={b.id} className="st-row" data-ui="책 · 강의 줄" data-ui-item={b.title} onClick={() => go({ page: 'study', book: b.id })}>
           <span className="st-title">{b.title}</span>
@@ -111,7 +115,7 @@ function BookView({ id, onSaved }: { id: string; onSaved(msg: string): void }) {
         {book.source && <button className="a" data-ui="책 출처" title={t('논문 라이브러리에서 열기', 'Open in the paper library')} onClick={() => go({ page: 'shelf', open: book.source! })}>{book.source}</button>}
       </div>
       {book.chapters.length === 0
-        ? <p className="empty">{t('장이 없습니다. 연필로 장을 적습니다.', 'No chapters. Add them with the pencil.')}</p>
+        ? <Empty>{t('장이 없습니다. 연필로 장을 적습니다.', 'No chapters. Add them with the pencil.')}</Empty>
         : <div className="st-sessions" data-ui="장 표">{book.chapters.map((c, ci) => (
           <Session key={ci} no={ci + 1} c={c} busy={busy} onMake={make}
             onCheck={(list, index, item, d) => void check({ chapter: ci, list, index, item, done: d })} />
@@ -159,10 +163,10 @@ function Session({ no, c, busy, onCheck, onMake }: {
         <div className="st-list" data-ui="장 개념노트"><span className="st-cap">{t('개념노트', 'Concept notes')}</span>
           {c.concepts.length === 0 ? <span className="st-none">—</span> : c.concepts.map((n, i) => (
             <div key={n.id} className={`st-check${n.done ? ' on' : ''}`}>{box('concepts', i, n.id, n.done, n.title)}
-              <button className={`tag label st-tag${n.missing ? ' line dim' : ''}`} data-ui-item={n.title}
+              <TagButton label line={n.missing} dim={n.missing} className="st-tag" data-ui-item={n.title}
                 title={n.missing ? t(`아직 없는 노트: 누르면 만듭니다 (${n.id})`, `Not written yet: click to create (${n.id})`) : n.checked === 'ok' ? t('확인함', 'Checked') : undefined}
                 onClick={() => (n.missing ? onMake(n.id) : (pushRecent(n.id), go({ page: 'library', topic: n.id })))}>
-                {n.checked === 'ok' && <span className="st-ok" aria-hidden>{Icon.check}</span>}{n.title}</button>
+                {n.checked === 'ok' && <span className="st-ok" aria-hidden>{Icon.check}</span>}{n.title}</TagButton>
             </div>
           ))}</div>
         <div className="st-list" data-ui="할 일"><span className="st-cap">{t('할 일', 'To do')}</span>
@@ -255,7 +259,7 @@ function BookDialog({ book, onClose, onDone }: { book?: StudyBook; onClose(): vo
         <label className="field"><span>{t('제목', 'Title')}</span><input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <div className="st-form-row">
           <div className="field"><span>{t('종류', 'Kind')}</span>
-            <div className="segmented" role="group">{STUDY_KINDS.map((k) => <button key={k} className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>{kindName(k)}</button>)}</div></div>
+            <Segmented role="group">{STUDY_KINDS.map((k) => <button key={k} className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>{kindName(k)}</button>)}</Segmented></div>
           <label className="field st-src"><span>{t('출처 키 (references.bib, 선택)', 'Source key (references.bib, optional)')}</span><input value={source} onChange={(e) => setSource(e.target.value)} placeholder="auerbach1994" /></label>
         </div>
         {!book && <label className="field"><span>{t(`${u === '회' ? '회차' : '장'} (한 줄에 하나)`, 'Chapters (one per line)')}</span><textarea rows={8} value={chapterLines} onChange={(e) => setChapterLines(e.target.value)} /></label>}
@@ -265,7 +269,7 @@ function BookDialog({ book, onClose, onDone }: { book?: StudyBook; onClose(): vo
               <button className="icon-btn sm st-fold" aria-expanded={r.open} data-tip={r.open ? t('접기', 'Collapse') : t('펼치기', 'Expand')} aria-label={r.open ? t('접기', 'Collapse') : t('펼치기', 'Expand')} onClick={() => set(i, { open: !r.open })}>{Icon.fold}</button>
               <span className="st-no">{i + 1}</span>
               <input className="st-edit-title" autoFocus={!r.title && i === rows.length - 1} aria-label={t('장 제목', 'Chapter title')} placeholder={t('장 제목', 'Chapter title')} value={r.title} onChange={(e) => set(i, { title: e.target.value })} />
-              <div className="segmented small" role="group" aria-label={t('상태', 'State')}>{STUDY_STATES.map((s) => <button key={s} className={r.state === s ? 'on' : ''} aria-pressed={r.state === s} onClick={() => set(i, { state: s })}>{stateName(s)}</button>)}</div>
+              <Segmented small role="group" aria-label={t('상태', 'State')}>{STUDY_STATES.map((s) => <button key={s} className={r.state === s ? 'on' : ''} aria-pressed={r.state === s} onClick={() => set(i, { state: s })}>{stateName(s)}</button>)}</Segmented>
               <button className="icon-btn sm" data-tip={t('장 제거', 'Remove chapter')} aria-label={t('장 제거', 'Remove chapter')} onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}>{Icon.x}</button>
               {!r.open && count(r) && <button className="st-edit-sum" onClick={() => set(i, { open: true })}>{count(r)}</button>}
               {r.open && <div className="st-edit-plan">
@@ -288,10 +292,10 @@ function BookDialog({ book, onClose, onDone }: { book?: StudyBook; onClose(): vo
                       </div>
                     ))}
                     <div className="st-adds">
-                      <select className="rs-select st-pick" value="" aria-label={t('문헌 추가', 'Add a reference')} onChange={(e) => { const p = papers.find((x) => x.key === e.target.value); if (p) set(i, { read: [...r.read, { key: p.key, label: p.label.split(' — ')[0] }] }) }}>
+                      <Select className="st-pick" value="" aria-label={t('문헌 추가', 'Add a reference')} onChange={(e) => { const p = papers.find((x) => x.key === e.target.value); if (p) set(i, { read: [...r.read, { key: p.key, label: p.label.split(' — ')[0] }] }) }}>
                         <option value="">{t('＋ 문헌…', '＋ Reference…')}</option>
                         {papers.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-                      </select>
+                      </Select>
                       <button className="st-more" onClick={() => set(i, { read: [...r.read, { text: '', url: '' }] })}>＋ {t('주소', 'URL')}</button>
                     </div>
                   </div>
@@ -300,16 +304,16 @@ function BookDialog({ book, onClose, onDone }: { book?: StudyBook; onClose(): vo
                   <h4 className="st-cap">{t('개념노트', 'Concept notes')}</h4>
                   <div className="st-chips">
                     {r.concepts.map((n) => (
-                      <span key={n.id} className={`tag label st-chip${ids.some((c) => c.id === n.id) ? '' : ' line dim'}`}>{titleOf(n.id)}
+                      <Tag key={n.id} label line={!ids.some((c) => c.id === n.id)} dim={!ids.some((c) => c.id === n.id)} className="st-chip">{titleOf(n.id)}
                         <button title={t('제거', 'Remove')} aria-label={t(`제거: ${titleOf(n.id)}`, `Remove: ${titleOf(n.id)}`)} onClick={() => set(i, { concepts: r.concepts.filter((x) => x.id !== n.id) })}>×</button>
-                      </span>
+                      </Tag>
                     ))}
                   </div>
                   <div className="st-adds">
-                    <select className="rs-select st-pick" value="" aria-label={t('개념노트 추가', 'Add concept note')} onChange={(e) => e.target.value && set(i, { concepts: [...r.concepts, { id: e.target.value, done: false }] })}>
+                    <Select className="st-pick" value="" aria-label={t('개념노트 추가', 'Add concept note')} onChange={(e) => e.target.value && set(i, { concepts: [...r.concepts, { id: e.target.value, done: false }] })}>
                       <option value="">{t('＋ 있는 노트…', '＋ Existing note…')}</option>
                       {ids.filter((c) => !r.concepts.some((x) => x.id === c.id)).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-                    </select>
+                    </Select>
                     <input className="st-plain st-new-note" aria-label={t('만들 개념노트 이름', 'Name of a note to write')} placeholder={t('＋ 만들 노트 (Enter)', '＋ Note to write (Enter)')}
                       onKeyDown={(e) => {
                         if (e.key !== 'Enter' || e.nativeEvent.isComposing) return

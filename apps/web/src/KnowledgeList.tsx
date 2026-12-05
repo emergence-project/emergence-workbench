@@ -14,6 +14,8 @@ import { go } from './router'
 import { store } from './store'
 import { tableHiddenColumns } from './tableColumns'
 import { josa, t, locale } from './i18n'
+import { Empty } from './parts/Empty'
+import { Tag } from './parts/Tag'
 
 const PAGE = 50
 const COLUMNS: { id: ConceptSort; label: string; width: string; num?: boolean }[] = [
@@ -144,9 +146,9 @@ export function KnowledgeList({ info, filters, rightOpen, onChanged, onSaved }: 
             <div className="lib-head-right"><ColumnMenu layout={layout} hidden={hidden} onChange={changeLayout} /></div>
           </div>
           <div className="kl-tags" data-ui="거르기 이름표">
-            {tags.map((tag) => <span className="tag label" key={tag.key} title={tag.key === 'subjectPrefix' ? filters.subjectPrefix : undefined}>
+            {tags.map((tag) => <Tag label key={tag.key} title={tag.key === 'subjectPrefix' ? filters.subjectPrefix : undefined}>
               <span>{tag.text}</span><button data-tip={t('제거', 'Remove')} aria-label={t(`필터 제거 — ${tag.text}`, `Remove filter: ${tag.text}`)} onClick={() => remove(tag.key)}>×</button>
-            </span>)}
+            </Tag>)}
           </div>
           {error && <div className="banner danger">{t('목록을 읽지 못했습니다: ', 'Could not read the list: ')}{error} <button className="a" onClick={() => setRevision((r) => r + 1)}>{t('다시 읽기', 'Reload')}</button></div>}
           <div ref={scroll} className="scroll pl-scroll kl-scroll">
@@ -169,8 +171,8 @@ export function KnowledgeList({ info, filters, rightOpen, onChanged, onSaved }: 
                   title={c.id === 'mtime' && row.mtime ? new Date(row.mtime).toLocaleString(locale()) : cellText(row, c.id, filters.subjectPrefix, tree)}>{cellText(row, c.id, filters.subjectPrefix, tree)}</div>)}
               </div>)}
             </div>
-            {!data && !error && <p className="empty kh-empty">{t('불러오는 중…', 'Loading…')}</p>}
-            {data?.total === 0 && <p className="empty kh-empty">{t('이 조건에 맞는 개념노트가 없습니다.', 'No concept notes match these filters.')}</p>}
+            {!data && !error && <Empty className="kh-empty">{t('불러오는 중…', 'Loading…')}</Empty>}
+            {data?.total === 0 && <Empty className="kh-empty">{t('이 조건에 맞는 개념노트가 없습니다.', 'No concept notes match these filters.')}</Empty>}
             {data && data.items.length < data.total && <div className="more-bar"><button className="btn sm" disabled={busy} onClick={() => void more()}>{busy ? t('불러오는 중…', 'Loading…') : t(`${data.total - data.items.length}개 더 보기`, `Show ${data.total - data.items.length} more`)}</button></div>}
           </div>
           {tree?.enabled && filters.subjectPrefix !== undefined && <div className="subject-links" data-ui="분류의 논문과 그림">

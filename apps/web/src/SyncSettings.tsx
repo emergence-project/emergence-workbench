@@ -5,6 +5,7 @@ import { api } from './api'
 import { lang, t } from './i18n'
 import { useAdmin } from './admin'
 import { Switch } from './SetRow'
+import { Segmented } from './parts/Segmented'
 
 const ROWS: { kind: SyncKind; ui: string; name: (admin: boolean) => string; desc: (admin: boolean) => string; warn(c: SyncChoice): string | null }[] = [
   {
@@ -98,11 +99,11 @@ function SyncPick({ kind, name, c, disabled, onSave }: { kind: SyncKind; name: s
   return <div className="sync-pick">
     {/* 수동 | 자동은 누르면 바로 적용되는 켬 · 끔이라 스위치 「자동」 (11/29 결정 안 A). 끄면 수동 */}
     <Switch on={auto} text={t('자동', 'Auto')} label={t(`${name} 자동`, `${name}: auto`)} disabled={disabled} ui="수동 자동" onChange={(on) => onSave({ mode: on ? 'auto' : 'manual' })} />
-    <div className={`segmented small${auto ? '' : ' off'}`} role="radiogroup" aria-label={t('간격', 'Interval')} data-ui="간격">
+    <Segmented small className={auto ? '' : 'off'} role="radiogroup" aria-label={t('간격', 'Interval')} data-ui="간격">
       {presets.map((p) => <button key={p} role="radio" aria-checked={auto && !own && c.every === p} className={!own && c.every === p ? 'on' : ''} disabled={disabled || !auto}
         onClick={() => { setOwn(false); onSave({ every: p }) }}>{syncEveryLabel(p, ko)}{after}</button>)}
       <button role="radio" aria-checked={own || custom} className={own || custom ? 'on' : ''} disabled={disabled || !auto} onClick={() => setOwn(true)}>{t('직접', 'Custom')}</button>
-    </div>
+    </Segmented>
     {auto && (own || custom) && <div className="sync-own" data-ui="간격 직접">
       <input type="number" min={1} value={n} disabled={disabled} aria-label={t('간격', 'Interval')} onChange={(e) => setN(e.target.value)} onBlur={() => commit()} onKeyDown={(e) => { if (e.key === 'Enter') commit() }} />
       <select value={u} disabled={disabled} aria-label={t('단위', 'Unit')} onChange={(e) => { const per = Number(e.target.value); setU(per); commit(n, per) }}>

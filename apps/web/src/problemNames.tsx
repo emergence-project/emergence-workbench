@@ -1,5 +1,7 @@
 import type { AttemptState, Claim, ClaimSide, FlowAnswer, FlowException } from './api/problems'
 import { t } from './i18n'
+import { Select } from './parts/Select'
+import { Tag } from './parts/Tag'
 
 // 흐름 화면이 함께 쓰는 이름 (Problems.tsx · ProblemChart.tsx · ProblemDialogs.tsx · ProblemExceptions.tsx)
 
@@ -18,7 +20,7 @@ export const EXCEPTION_NAME: Record<FlowException['kind'], string> = {
 
 /** 진술 뒤에 붙는 태그: 예 근거 · 아니오 근거 · 무관 */
 export function SideTag({ side }: { side?: ClaimSide }) {
-  return side ? <span className="tag pb-side">{SIDE_NAME[side]}</span> : null
+  return side ? <Tag className="pb-side">{SIDE_NAME[side]}</Tag> : null
 }
 
 /** 숫자 뒤의 목적격 조사: 읽을 때 받침이 있으면 을 (영 · 일 · 삼 · 육 · 칠 · 팔 · 십), 없으면 를 (이 · 사 · 오 · 구) */
@@ -30,9 +32,9 @@ export const objOf = (n: string) => (/[2459]$/.test(n) && !/0$/.test(n) ? '를' 
  */
 export function TargetSelect({ claims, value, onChange }: { claims: readonly Claim[]; value: string; onChange(v: string): void }) {
   return (
-    <select className="rs-select pb-target" data-ui="겨눌 곳" aria-label={t('어디 아래에', 'Under')} value={value} onChange={(e) => onChange(e.target.value)}>
+    <Select className="pb-target" data-ui="겨눌 곳" aria-label={t('어디 아래에', 'Under')} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{t('질문', 'Question')}</option>
       {claims.map((c) => <option key={c.id} value={c.id}>{`${c.id} ${c.statement.length > 24 ? `${c.statement.slice(0, 24)}…` : c.statement}`}</option>)}
-    </select>
+    </Select>
   )
 }

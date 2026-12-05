@@ -25,6 +25,7 @@ import { qk } from './queries'
 import { href } from './router'
 import { CopyButton } from './SetupChecklist'
 import { putInTerminal, useTerminalAvailable } from './TerminalPane'
+import { Tag } from './parts/Tag'
 
 const KINDS: AccountKind[] = ['claude', 'codex']
 const LOGO = { claude: 'claude-code', codex: 'codex' } as const
@@ -167,7 +168,7 @@ function ListRows({ kind, place, only, link, solo, move, onSaved }: { kind: Acco
 function AccountCell({ kind, name, plan, sub, grip }: { kind: AccountKind; name: string; plan?: string; sub?: string; grip(name: string): ReactNode }) {
   return (
     <td>
-      <span className="ag-name">{grip(name)}<AgentLogo agent={LOGO[kind]} /><b>{name}</b>{plan && <span className="tag">{plan}</span>}</span>
+      <span className="ag-name">{grip(name)}<AgentLogo agent={LOGO[kind]} /><b>{name}</b>{plan && <Tag>{plan}</Tag>}</span>
       {sub && <span className="ag-cell-sub">{sub}</span>}
     </td>
   )

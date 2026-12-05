@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { ListArea } from './ListArea'
+import { Tag } from './parts/Tag'
 
 /**
  * 주고받은 기록의 글 하나와 아래 입력란 (10/14): 피드백 화면과 고침 검토의 바뀐 곳에서 묻기가 함께 쓴다.
@@ -15,7 +16,7 @@ export function SayCard({ me, name, tag, afterTag, when, end, ui, children }: {
     <li className={`fbp-say ${me ? 'ac-me me' : 'ac-text'}`} data-ui={ui}>
       <div className="fbp-say-head">
         <b>{name}</b>
-        {tag && <span className="tag">{tag}</span>}
+        {tag && <Tag>{tag}</Tag>}
         {afterTag}
         <span className="sp" />
         {when && <span className="muted fbp-say-when">{when}</span>}

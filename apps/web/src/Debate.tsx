@@ -14,6 +14,7 @@ import { t } from './i18n'
 import { MemoText } from './memo'
 import { qk } from './queries'
 import { go } from './router'
+import { Select } from './parts/Select'
 
 /** 계약의 DEBATE_STAGES와 같은 차례 (값을 가져오면 화면 번들에 zod가 들어간다) */
 const DEBATE_STAGES: DebateStage[] = ['answer', 'critique', 'revise', 'sum']
@@ -110,14 +111,14 @@ function SeatRow({ seat, role, onPick, onRemove, disabled }: { seat: DebateSeat;
   return (
     <div className="debate-seat" data-ui="토론 자리" data-ui-item={ROOM_NAME[seat.agent]}>
       <Who agent={seat.agent} />{role && <span className="muted">{role}</span>}
-      <select className="mini-select" aria-label={t('모델', 'Model')} data-ui="토론 모델" value={seat.model ?? ''} onChange={(e) => { const { model: _m, ...rest } = seat; onPick(e.target.value ? { ...rest, model: e.target.value } : rest) }}>
+      <Select mini aria-label={t('모델', 'Model')} data-ui="토론 모델" value={seat.model ?? ''} onChange={(e) => { const { model: _m, ...rest } = seat; onPick(e.target.value ? { ...rest, model: e.target.value } : rest) }}>
         <option value="">{t('기본 모델', 'Default model')}</option>
         {fams.map((f) => <option key={f.base} value={f.base}>{f.name}</option>)}
-      </select>
-      {efforts.length > 0 ? <select className="mini-select" aria-label={t('노력', 'Effort')} data-ui="토론 생각" value={seat.effort ?? ''} onChange={(e) => { const { effort: _e, ...rest } = seat; onPick(e.target.value ? { ...rest, effort: EFFORT_KEYS.find((k) => k === e.target.value) } : rest) }}>
+      </Select>
+      {efforts.length > 0 ? <Select mini aria-label={t('노력', 'Effort')} data-ui="토론 생각" value={seat.effort ?? ''} onChange={(e) => { const { effort: _e, ...rest } = seat; onPick(e.target.value ? { ...rest, effort: EFFORT_KEYS.find((k) => k === e.target.value) } : rest) }}>
         <option value="">{t('노력 기본', 'Default effort')}</option>
         {efforts.map((x) => <option key={x} value={x}>{effortName(x)}</option>)}
-      </select> : <span />}
+      </Select> : <span />}
       {onRemove ? <button className="icon-btn sm" data-ui="토론 참가자 빼기" aria-label={t('참가자 제거', 'Remove participant')} data-tip={disabled ?? t('참가자 제거', 'Remove participant')} disabled={!!disabled} onClick={onRemove}>{Icon.x}</button> : <span />}
     </div>
   )

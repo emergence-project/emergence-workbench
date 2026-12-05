@@ -11,6 +11,7 @@ import { josa, t } from './i18n'
 import { aboutIndex, definitionsFirst } from './aboutSearch'
 import { openRecord } from './openRecord'
 import { kindLabel, recordTitleLabel } from './recordLabels'
+import { Empty } from './parts/Empty'
 
 /** 결과 한 줄. 누르면 to로 가거나 run을 한다 (기록은 그 자리를 열고 그 기록을 보인다) */
 interface Hit { key: string; title: string; kind: string; where?: string; icon: ReactNode; to?: Route; run?(): void; record?: boolean }
@@ -184,8 +185,8 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
             onClick={() => { setWithArchive(!withArchive); setActive(0); inputRef.current?.focus() }}>{t('보관 포함', 'Include archived')}</button>
         </div>
         <div className="sr-list" id="sr-list" role="listbox" ref={listRef}>
-          {catalog === null ? <p className="empty sr-empty">{t('불러오는 중…', 'Loading…')}</p>
-            : !flat.length && concepts.status !== 'pending' && concepts.status !== 'error' && records.status !== 'pending' ? <p className="empty sr-empty">{q.trim() ? t(`"${q.trim()}"${josa(q, '과')} 맞는 것이 없습니다`, `Nothing matches "${q.trim()}"`) : t('찾을 말을 적으세요', 'Type something to search')}</p>
+          {catalog === null ? <Empty className="sr-empty">{t('불러오는 중…', 'Loading…')}</Empty>
+            : !flat.length && concepts.status !== 'pending' && concepts.status !== 'error' && records.status !== 'pending' ? <Empty className="sr-empty">{q.trim() ? t(`"${q.trim()}"${josa(q, '과')} 맞는 것이 없습니다`, `Nothing matches "${q.trim()}"`) : t('찾을 말을 적으세요', 'Type something to search')}</Empty>
             : groups.map((g) => (
               <div key={g.group} className="sr-group">
                 <div className="sr-head">{GROUP_NAME[g.group]}
@@ -208,11 +209,11 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
                 })}
               </div>
             ))}
-          {records.status === 'error' && <p className="empty sr-empty">{t('기록을 찾지 못했습니다. 찾을 말을 다시 적어 주세요', 'Could not search records. Try typing again')}</p>}
-          {records.status === 'pending' && concepts.status !== 'pending' && !flat.length && <p className="empty sr-empty">{t('기록 찾는 중…', 'Searching records…')}</p>}
-          {concepts.status === 'pending' && <p className="empty sr-empty">{t('개념노트 찾는 중…', 'Searching concept notes…')}</p>}
-          {concepts.status === 'error' && <p className="empty sr-empty">{t('개념노트를 찾지 못했습니다. 찾을 말을 다시 적어 주세요', 'Could not search concept notes. Try typing again')}</p>}
-          {failed && <p className="empty sr-empty">{t('프로젝트 노트 목록을 읽지 못했습니다. 개념노트와 화면만 찾습니다', 'Could not read project notes. Searching only concept notes and screens')}</p>}
+          {records.status === 'error' && <Empty className="sr-empty">{t('기록을 찾지 못했습니다. 찾을 말을 다시 적어 주세요', 'Could not search records. Try typing again')}</Empty>}
+          {records.status === 'pending' && concepts.status !== 'pending' && !flat.length && <Empty className="sr-empty">{t('기록 찾는 중…', 'Searching records…')}</Empty>}
+          {concepts.status === 'pending' && <Empty className="sr-empty">{t('개념노트 찾는 중…', 'Searching concept notes…')}</Empty>}
+          {concepts.status === 'error' && <Empty className="sr-empty">{t('개념노트를 찾지 못했습니다. 찾을 말을 다시 적어 주세요', 'Could not search concept notes. Try typing again')}</Empty>}
+          {failed && <Empty className="sr-empty">{t('프로젝트 노트 목록을 읽지 못했습니다. 개념노트와 화면만 찾습니다', 'Could not read project notes. Searching only concept notes and screens')}</Empty>}
         </div>
         <div className="sr-foot"><span><kbd>↑</kbd><kbd>↓</kbd> {t('고르기', 'Select')}</span><span><kbd>Enter</kbd> {t('열기', 'Open')}</span><span><kbd>Esc</kbd> {t('닫기', 'Close')}</span><span><kbd>/</kbd> {t('어디서나 검색 열기', 'Open search anywhere')}</span></div>
       </div>

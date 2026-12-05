@@ -14,6 +14,7 @@ import { relativeTime } from './format'
 import { go, type Route } from './router'
 import { plural, t } from './i18n'
 import { LibraryLink } from './LibraryLink'
+import { Empty } from './parts/Empty'
 
 /**
  * 그림 첫 화면 (라이브러리 L2, 설계 결정 2026-10-06 "라이브러리 첫 화면"). 논문 첫 화면은 10/31 시안대로 따로(PapersHome).
@@ -71,7 +72,7 @@ function Home({ ui, kind, find, recentTitle, recentText, recentTip, onRecent, ca
           <div className="kh-cols">
             <section className="kh-sec" data-ui="점검">
               <h2 className="kh-h">{turn.length > 0 && <span className="turn-dot kh-dot" aria-hidden />}{t('점검', 'Check')}</h2>
-              {check && turn.length === 0 && <p className="empty kh-empty">{t('지금 확인 항목이 없습니다.', 'Nothing to review now.')}</p>}
+              {check && turn.length === 0 && <Empty className="kh-empty">{t('지금 확인 항목이 없습니다.', 'Nothing to review now.')}</Empty>}
               {turn.map((c) => (
                 <button key={c.key} className="kh-stat" data-ui="점검 줄" data-ui-item={c.label} title={c.tip} onClick={() => go(c.to)}>
                   <span className="kh-stat-name">{c.text}</span><span className="rail-count">{c.count}</span>
@@ -169,8 +170,8 @@ export function PapersHome({ info, rightOpen, onSaved }: { info: LibraryInfo | n
           <div className="kh-cols">
             <section className="kh-sec" data-ui="최근 확인한 논문">
               <h2 className="kh-h">{answered && <span className="turn-dot kh-dot" aria-hidden />}<button className="a lh-h-link" title={t('목록에서 모두 보기', 'See all in the list')} onClick={() => go({ page: 'shelf', list: true })}>{t('최근 확인한 논문', 'Recently checked papers')}</button></h2>
-              {!b && !error && <p className="empty kh-empty">{t('불러오는 중…', 'Loading…')}</p>}
-              {b && opened.length === 0 && <p className="empty kh-empty">{t('아직 연 논문이 없습니다. 논문을 열면 여기에 열어 본 순서로 보입니다.', 'No papers opened yet. Papers you open show here, latest first.')}</p>}
+              {!b && !error && <Empty className="kh-empty">{t('불러오는 중…', 'Loading…')}</Empty>}
+              {b && opened.length === 0 && <Empty className="kh-empty">{t('아직 연 논문이 없습니다. 논문을 열면 여기에 열어 본 순서로 보입니다.', 'No papers opened yet. Papers you open show here, latest first.')}</Empty>}
               {/* 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 PDF 첫 쪽(이 맥에 있을 때), 아래 제목 · 첫 저자 · 연도 (연 때는 가리키면) */}
               {opened.length > 0 && <div className="doc-cards lh-doc-cards">
                 {opened.map((p) => (
@@ -194,16 +195,16 @@ export function PapersHome({ info, rightOpen, onSaved }: { info: LibraryInfo | n
                   ))}
                 </div>
               )}
-              {!rec && !recError && <p className="empty kh-empty">{t('추천을 받는 중…', 'Getting recommendations…')}</p>}
-              {recError && <p className="empty kh-empty">{t(`추천을 읽지 못했습니다: ${recError}`, `Could not read recommendations: ${recError}`)}</p>}
+              {!rec && !recError && <Empty className="kh-empty">{t('추천을 받는 중…', 'Getting recommendations…')}</Empty>}
+              {recError && <Empty className="kh-empty">{t(`추천을 읽지 못했습니다: ${recError}`, `Could not read recommendations: ${recError}`)}</Empty>}
               {/* 받지 못한 까닭을 가른다: 연결 없음 | Semantic Scholar가 오류로 답함(429 = 요청이 많음). 서버는 받지 못한 뒤 5분 동안 다시 묻지 않는다 */}
-              {rec?.offline && !recError && <p className="empty kh-empty">{rec.status
+              {rec?.offline && !recError && <Empty className="kh-empty">{rec.status
                 ? t(`Semantic Scholar가 답하지 않아 추천을 받지 못했습니다 (HTTP ${rec.status}). 몇 분 뒤에 이 화면을 다시 열면 다시 묻습니다.`, `Semantic Scholar did not answer, so no recommendations (HTTP ${rec.status}). Open this page again in a few minutes to retry.`)
-                : t('인터넷에 연결되지 않아 추천을 받지 못했습니다.', 'Not connected to the internet, so no recommendations.')}</p>}
-              {rec && !rec.offline && rec.seeds === 0 && <p className="empty kh-empty">{rec.interests?.chosen.length
+                : t('인터넷에 연결되지 않아 추천을 받지 못했습니다.', 'Not connected to the internet, so no recommendations.')}</Empty>}
+              {rec && !rec.offline && rec.seeds === 0 && <Empty className="kh-empty">{rec.interests?.chosen.length
                 ? t('고른 분야에 arXiv 번호나 DOI가 있는 논문이 없습니다. 다른 분야를 고르거나 모두 끄면 추천이 보입니다.', 'No paper in the chosen subjects has an arXiv number or DOI. Choose another subject or turn them all off to see recommendations.')
-                : t('arXiv 번호나 DOI가 있는 논문을 더하면 추천이 보입니다.', 'Add a paper with an arXiv number or DOI to see recommendations.')}</p>}
-              {rec && !rec.offline && rec.seeds > 0 && rec.picks.length === 0 && <p className="empty kh-empty">{t('지금 추천할 새 논문이 없습니다.', 'No new papers to recommend now.')}</p>}
+                : t('arXiv 번호나 DOI가 있는 논문을 더하면 추천이 보입니다.', 'Add a paper with an arXiv number or DOI to see recommendations.')}</Empty>}
+              {rec && !rec.offline && rec.seeds > 0 && rec.picks.length === 0 && <Empty className="kh-empty">{t('지금 추천할 새 논문이 없습니다.', 'No new papers to recommend now.')}</Empty>}
               <div className="kh-rows">
                 {rec?.picks.map((p) => (
                   <div key={p.id} className="kh-row lh-row" data-ui="추천 논문 줄">

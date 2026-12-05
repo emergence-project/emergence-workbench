@@ -17,6 +17,9 @@ import { SideTabs } from './SectionToc'
 import { draftMap, markTyped } from './unsent'
 import { InfoOrAgent } from './AgentSide'
 import { openRight } from './noteScreen'
+import { Empty } from './parts/Empty'
+import { Segmented } from './parts/Segmented'
+import { Tag } from './parts/Tag'
 
 /**
  * 그림 라이브러리 (10/4 19:10 피드백 "반복해서 쓰는 그림을 공용 자산으로").
@@ -210,21 +213,21 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
         {/* 세 구역: 왼쪽 무엇(거르기 · 수) · 가운데 보기 · 오른쪽 정렬 (디자인 시스템 6절) */}
         <div className="pane-head bar3 lib-head" data-ui="머리줄">
           <span className="crumb lib-head-left">{filterLabel ?? t('모든 그림', 'All figures')} · {t(`${rows.length}개`, String(rows.length))}{q ? t(` (찾기 "${q}")`, ` (search "${q}")`) : ''}</span>
-          <div className="segmented small lib-head-mid" role="radiogroup" aria-label={t('보기', 'View')} data-ui="보기 전환">
+          <Segmented small className="lib-head-mid" role="radiogroup" aria-label={t('보기', 'View')} data-ui="보기 전환">
             <button className={view === 'list' ? 'on' : ''} role="radio" aria-checked={view === 'list'} onClick={() => setView('list')}>{t('표', 'Table')}</button>
             <button className={view === 'cards' ? 'on' : ''} role="radio" aria-checked={view === 'cards'} onClick={() => setView('cards')}>{t('카드', 'Cards')}</button>
-          </div>
+          </Segmented>
           <div className="lib-head-right">
-            <div className="segmented small" role="radiogroup" aria-label={t('정렬', 'Sort')} data-ui="그림 정렬">
+            <Segmented small role="radiogroup" aria-label={t('정렬', 'Sort')} data-ui="그림 정렬">
               <button className={order === 'name' ? 'on' : ''} role="radio" aria-checked={order === 'name'} onClick={() => setOrder('name')}>{t('이름', 'Name')}</button>
               <button className={order === 'recent' ? 'on' : ''} role="radio" aria-checked={order === 'recent'} onClick={() => setOrder('recent')}>{t('최근 더한 순', 'Recently added')}</button>
-            </div>
+            </Segmented>
           </div>
         </div>
         <div className="scroll fg-scroll">
           {!data && (error
-            ? <p className="empty fg-empty">{t('그림 목록을 읽지 못했습니다', 'Could not read the figure list')}: {error} <button className="btn sm" onClick={forgetFigures}>{t('다시 읽기', 'Reload')}</button></p>
-            : <p className="empty fg-empty">{t('불러오는 중…', 'Loading…')}</p>)}
+            ? <Empty className="fg-empty">{t('그림 목록을 읽지 못했습니다', 'Could not read the figure list')}: {error} <button className="btn sm" onClick={forgetFigures}>{t('다시 읽기', 'Reload')}</button></Empty>
+            : <Empty className="fg-empty">{t('불러오는 중…', 'Loading…')}</Empty>)}
           {data && !data.library && <div className="banner">{t('공용 라이브러리 폴더가 아직 없어 프로젝트 전용 그림만 보입니다. ', 'No shared library folder yet, so only project figures show. ')}<LibraryLink />{t('에서 폴더를 정해 주세요.', ' is where you set it.')}</div>}
           {data && (view === 'cards'
             ? (
@@ -295,7 +298,7 @@ function FigureView({ open, data, error, strip, listLabel, rightOpen, onSaved }:
         </div>
         <div className="fg-view-stage" data-ui="그림 크게">
           {fig ? <FigurePreview key={fig.id} fig={fig} big className="fg-view-pv" />
-            : <p className="empty fg-empty">{!data ? (error ? `${t('그림 목록을 읽지 못했습니다', 'Could not read the figure list')}: ${error}` : t('불러오는 중…', 'Loading…')) : t('이 그림이 없습니다. 지웠거나 이름을 바꿨을 수 있습니다.', 'This figure is not here. It may have been deleted or renamed.')}</p>}
+            : <Empty className="fg-empty">{!data ? (error ? `${t('그림 목록을 읽지 못했습니다', 'Could not read the figure list')}: ${error}` : t('불러오는 중…', 'Loading…')) : t('이 그림이 없습니다. 지웠거나 이름을 바꿨을 수 있습니다.', 'This figure is not here. It may have been deleted or renamed.')}</Empty>}
         </div>
         {n > 1 && (
           <div ref={stripRef} className="fg-strip" data-ui="그림 보기 목록" role="list" aria-label={listLabel}>
@@ -399,7 +402,7 @@ function FigureSide({ fig, data, onSaved }: { fig: FigureRow | undefined; data: 
       </div>
       {fig && data
         ? <FigureInfo fig={fig} data={data} editing={editing} busy={busy} name={name} desc={desc} onName={setName} onDesc={setDesc} onSave={() => void save()} onCancel={() => { setEditing(false); setName(fig.name); setDesc(fig.description ?? '') }} onSaved={onSaved} />
-        : <div className="rs-scroll rs-pad">{data && <p className="empty rs-empty">{t('보일 그림이 없습니다', 'No figure to show')}</p>}</div>}
+        : <div className="rs-scroll rs-pad">{data && <Empty className="rs-empty">{t('보일 그림이 없습니다', 'No figure to show')}</Empty>}</div>}
     </InfoOrAgent>
   )
 }
@@ -433,7 +436,7 @@ function FigureInfo({ fig, data, editing, busy, name, desc, onName, onDesc, onSa
     <div className={`rs-scroll note-info fg-rs-body${editing ? ' editing' : ''}`}>
       <BasicInfo
         name={editing ? <input id="fg-name" className="fg-rs-input" aria-label={t('이름', 'Name')} value={name} disabled={busy} onChange={(e) => onName(e.target.value)} /> : fig.name}
-        kind={<span className="tag line mono">{fig.kind}</span>}
+        kind={<Tag line className="mono">{fig.kind}</Tag>}
         state={fig.broken && t('그림으로 못 바꾼 tikz', 'tikz that failed to render')}
         file={<>
           <span className="mono" title={fig.path}>{fig.file}</span>

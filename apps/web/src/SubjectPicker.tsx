@@ -5,6 +5,7 @@ import { usePlace } from './KnowledgeHome'
 import { go } from './router'
 import { isDialogHostDisplayed } from './dialogVisibility'
 import { t } from './i18n'
+import { Tag } from './parts/Tag'
 
 export const SUBJECTS_CHANGED = 'rw-subjects-changed'
 export const subjectsChanged = () => window.dispatchEvent(new Event(SUBJECTS_CHANGED))
@@ -70,10 +71,10 @@ export function SubjectPicker({ tree, value, onChange, disabled = false }: { tre
     : suggestions.map((s) => tree.items.find((x) => x.id === s.id)!).filter(Boolean)).filter((s) => !valid.includes(s.id))
   return <div className="subject-picker" data-ui="분류 고르기">
     <div className="subject-chips">
-      {valid.map((id, i) => <span className="tag subject-chip" key={id} title={id}>
+      {valid.map((id, i) => <Tag className="subject-chip" key={id} title={id}>
         {i === 0 && <span className="subject-primary">{t('주 분류', 'Main subject')}</span>}<span className="subject-name">{tree.items.find((s) => s.id === id)?.name}</span>
         <button disabled={busy || disabled} data-tip={t('제거', 'Remove')} aria-label={t(`분류 제거 — ${tree.items.find((s) => s.id === id)?.name}`, `Remove subject: ${tree.items.find((s) => s.id === id)?.name}`)} onClick={() => void save(valid.filter((v) => v !== id))}>×</button>
-      </span>)}
+      </Tag>)}
       {!valid.length && <span className="muted">{t('분류 없음', 'No subject')}</span>}
       <button ref={anchor} className="btn sm" disabled={busy || disabled || valid.length >= 3} aria-haspopup="dialog" aria-expanded={open} data-ui="분류 더하기">{t('＋ 분류', '＋ Subject')}</button>
     </div>
@@ -96,9 +97,9 @@ export function SubjectNames({ tree, value }: { tree: SubjectTree; value: string
   const items = value.map((id) => tree.items.find((s) => s.id === id)).filter((s): s is SubjectTree['items'][number] => !!s)
   if (!items.length) return null
   return <span className="subject-chips">
-    {items.map((s, i) => <span className="tag subject-chip" key={s.id} title={s.id}>
+    {items.map((s, i) => <Tag className="subject-chip" key={s.id} title={s.id}>
       {i === 0 && <span className="subject-primary">{t('주 분류', 'Main subject')}</span>}<span className="subject-name">{s.name}</span>
-    </span>)}
+    </Tag>)}
   </span>
 }
 

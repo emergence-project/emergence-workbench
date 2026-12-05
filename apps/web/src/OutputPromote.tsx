@@ -6,6 +6,7 @@ import { Dialog } from './dialogs'
 import { flash } from './flash'
 import { go } from './router'
 import { t } from './i18n'
+import { Segmented } from './parts/Segmented'
 
 export type PromoteTo = 'figure' | 'knowledge'
 
@@ -59,11 +60,11 @@ export function OutputPromoteDialog({ rid, o, onDone, onChecked }: { rid: string
         <button className="btn primary" onClick={() => void run()} disabled={busy || !name.trim()}>{t('올리기', 'Add')}</button>
       </>}>
       <div className="out-promote" data-ui="작업물 올리기 내용">
-        <div className="segmented small" role="radiogroup" aria-label={t('갈 곳', 'Destination')} data-ui="올릴 곳">
+        <Segmented small role="radiogroup" aria-label={t('갈 곳', 'Destination')} data-ui="올릴 곳">
           {(['figure', 'knowledge'] as const).map((k) => <button key={k} role="radio" aria-checked={to === k} className={to === k ? 'on' : ''} disabled={!targets.includes(k)}
             title={k === 'figure' && !targets.includes(k) ? t('그림 파일만 그림으로 올립니다', 'Only image files go to figures') : undefined}
             onClick={() => setTo(k)}>{k === 'figure' ? t('그림', 'Figure') : t('지식', 'Knowledge')}</button>)}
-        </div>
+        </Segmented>
         <p className="out-hint">{to === 'figure'
           ? t('라이브러리 그림(figures.yaml)에 이 파일의 사본을 더합니다. 다른 프로젝트 · 노트에서 같은 그림을 씁니다.', 'Adds a copy of this file to the library figures (figures.yaml), so other projects and notes can use it.')
           : t('이 이름으로 개념노트 초안을 만들고 엽니다. 본문은 그 노트에서 씁니다.', 'Creates and opens a concept note draft with this name. Write its body there.')}</p>
