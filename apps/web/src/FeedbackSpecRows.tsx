@@ -87,7 +87,7 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
                   : d.pr && <span className="fbp-done-pr" title={t('PR의 시험에서 통과했습니다. 앱에 들어가면 앱에서 확인해 ✓를 붙입니다', 'Passed in the pull request. Once it is in the app, it is checked there and gets a ✓')}>{t('PR에서 통과', 'Passed in PR')}</span>}
               </li>
             ))}
-          {ed && <li className="fbp-done-add"><TextButton type="button" data-ui="조건 추가" onClick={() => setDone([...ed.done, ''], ed.done.length)}>＋ {t('조건 추가', 'Add a condition')}</TextButton></li>}
+          {ed && <li className="fbp-done-add"><TextButton muted type="button" data-ui="조건 추가" onClick={() => setDone([...ed.done, ''], ed.done.length)}>＋ {t('조건 추가', 'Add a condition')}</TextButton></li>}
         </ol>
         {!ed && view.mine.has('done_when') && <MineMark />}
         {ed && conflicts?.has('done_when') && <Clash />}

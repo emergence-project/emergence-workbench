@@ -208,7 +208,7 @@ function AccountRow({ kind, a, device, solo, server, mine, uses, link, grip, bus
       </td>
       <td>
         <span className="ag-cell-sub" data-ui="계정 쓰임">{uses.length ? uses.join(' · ') : t('쓰임 없음', 'Not used')}</span>
-        {link && <TextButton className="ag-cell-link" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('대화 기본 설정 ›', 'Conversation defaults ›')}</TextButton>}
+        {link && <TextButton sm className="ag-cell-link" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('대화 기본 설정 ›', 'Conversation defaults ›')}</TextButton>}
       </td>
       <td className="ag-manage">
         {!mine ? (onRemoteRemove

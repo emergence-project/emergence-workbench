@@ -264,7 +264,7 @@ function Original({ e }: { e: FeedbackItem }) {
   if (!e.status?.clean) return original
   return <>
     {raw ? original : <div className="fbp-text"><MemoText text={e.status.clean} /></div>}
-    <TextButton type="button" className="fbp-raw" onClick={() => setRaw((v) => !v)}>{raw ? t('교정문 보기', 'Show corrected text') : t('원문 보기', 'Show original')}</TextButton>
+    <TextButton sm type="button" className="fbp-raw" onClick={() => setRaw((v) => !v)}>{raw ? t('교정문 보기', 'Show corrected text') : t('원문 보기', 'Show original')}</TextButton>
   </>
 }
 

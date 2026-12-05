@@ -40,7 +40,7 @@ export function PartsFigure() {
           {row(t('아이콘 버튼', 'Icon button'), 'IconButton', <>
             <IconButton aria-label={t('수정', 'Edit')} data-tip={t('수정', 'Edit')}>{Icon.pencil}</IconButton><IconButton on aria-label={t('고름', 'Selected')}>{Icon.pencil}</IconButton><IconButton disabled aria-label={t('못 누름', 'Disabled')}>{Icon.pencil}</IconButton><IconButton sm aria-label={t('작게', 'Small')}>{Icon.pencil}</IconButton>
           </>, t('머리줄은 기본 크기, 항목 안은 작게. 이름은 툴팁으로', 'Normal size in header rows, small inside items. The name goes in the tooltip'))}
-          {row(t('텍스트 버튼', 'Text button'), 'TextButton', <TextButton>{t('자세히', 'Details')}</TextButton>, t('글 사이의 가벼운 행동과 이동', 'Light actions and links between text'))}
+          {row(t('텍스트 버튼', 'Text button'), 'TextButton', <><TextButton>{t('자세히', 'Details')}</TextButton><TextButton sm>sm</TextButton><TextButton sm muted>muted</TextButton><TextButton strong>strong</TextButton><span>{t('제목 안: ', 'In a heading: ')}<b><TextButton inherit>inherit</TextButton></b></span></>, t('글 사이의 가벼운 행동과 이동', 'Light actions and links between text'))}
           {row(t('세그먼트', 'Segmented control'), 'Segmented', <>{[false, true].map((small) => (
             <Segmented key={String(small)} small={small} role="radiogroup" aria-label={t('보기', 'View')}>
               {views.map((v, i) => <button key={v} type="button" role="radio" aria-checked={view === i} className={view === i ? 'on' : ''} onClick={() => setView(i)}>{v}</button>)}

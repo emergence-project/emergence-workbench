@@ -37,7 +37,9 @@
 /* 넓은 표는 말풍선 폭에 맞추고 칸 안에서 줄을 바꾼다 (memo.css) */
 .ac-bubble .memo-table:not(.many) { width: 100%; }
 .ac-answer-foot { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; min-width: 0; font-size: var(--fs-xs); color: var(--text-3); }
+/* 부품 예외: 아이콘과 함께인 복사 단추. 굵기는 둘레 글(보통), 가리키면 밑줄 대신 배경 */
 .ac-answer-copy { display: inline-flex; align-items: center; gap: var(--sp-1); height: var(--input-h-sm); padding: 0 var(--sp-1); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+/* 부품 예외: 위와 같은 복사 단추 */
 .ac-answer-copy:hover { background: var(--bg-hover); color: var(--text); text-decoration: none; }
 .ac-answer-copy svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* 중간 보고 (12/2 시안 E): 끝난 차례에서 마지막 도구 앞의 에이전트 글은 「과정」 안 로그 줄 아래에 */
@@ -46,7 +48,7 @@
 .ac-log-note .memo-text { min-width: 0; font-size: var(--fs-xs); color: var(--text-2); }
 .ac-chips { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; min-width: 0; }
 .ac-chips .tag { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ac-steps-toggle { align-self: flex-start; font-size: var(--fs-xs); color: var(--text-2); }
+.ac-steps-toggle { align-self: flex-start; }
 .ac-step { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; font-size: var(--fs-xs); color: var(--text-3); }
 .ac-step.sub { padding-left: var(--sp-4); }
 .ac-tool { flex: none; font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; }
@@ -54,8 +56,9 @@
 .ac-step .tag { flex: none; white-space: nowrap; }
 /* 작업 로그 (WorkLog.tsx): 대화에는 「과정 n」 한 줄, 생각 · 도구는 세부 패널의 로그에 시간순으로 */
 .ac-proc { display: flex; flex-direction: column; gap: 2px; min-width: 0; border-radius: var(--r-sm); }
-.ac-proc-toggle { align-self: flex-start; font-size: var(--fs-xs); color: var(--text-3); }
-.ac-proc-toggle:hover { color: var(--text-2); }
+.ac-proc-toggle { align-self: flex-start; }
+/* 부품 예외: 과정 줄은 가리켜도 text-2까지만 (muted 기본은 text) */
+.a.ac-proc-toggle:hover { color: var(--text-2); }
 .ac-proc-now { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; font-size: var(--fs-xs); color: var(--text-3); }
 .ac-proc.hit { animation: ac-proc-flash 1.6s ease-out; }
 @keyframes ac-proc-flash { from { background: var(--hl-bg); } to { background: transparent; } }
@@ -65,6 +68,7 @@
 .ac-log-line.hit { background: var(--hl-bg); }
 .ac-log-row { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
 .ac-log-at { flex: none; font-size: var(--fs-2xs); color: var(--text-3); }
+/* 부품 예외: 번호 칸은 span과 같이 쓰고 글자가 2xs */
 .ac-log-n { flex: none; min-width: 1.5em; font-size: var(--fs-2xs); color: var(--text-3); text-align: right; }
 .ac-log-row .ac-steps-toggle { min-width: 0; text-align: left; }
 .ac-log-hint { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; padding-left: var(--sp-4); color: var(--text-3); }
@@ -72,6 +76,7 @@
 .ac-log-body.ac-think .memo-text { margin-top: 0; }
 
 .ac-note { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-2); }
+/* 부품 예외: 대부분 span · div 안내 글에 쓰는 클래스 */
 .ac-hint { font-size: var(--fs-xs); min-width: 0; }
 
 /* 카드: 계획 · 허락 · 시안 (12/1 「카드 통일」 가-2a): 카드 틀 .kcard(styles/parts/card.css)의 값과 줄을 쓴다.
@@ -104,7 +109,7 @@
 .ac-edit-line { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; min-width: 0; font-size: var(--fs-xs); color: var(--text-2); }
 .ac-edit-what { flex: none; }
 .ac-edit-line .ac-file { flex: 0 1 auto; }
-.ac-edit-go { flex: none; font-size: var(--fs-xs); }
+.ac-edit-go { flex: none; }
 .ac-edit-why { flex-basis: 100%; }
 
 /* 입력란 위 줄: 할 일 · 다음에 보냄 */
@@ -256,11 +261,11 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-job-what { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-job-what b { font-weight: var(--fw-medium); color: var(--text-2); }
 .ac-job-what.mono, .ac-job-what .mono { font-size: var(--fs-xs); }
-.ac-job-sub .a { flex: none; font-size: var(--fs-xs); }
-.ac-job-more { align-self: flex-start; font-size: var(--fs-xs); }
+.ac-job-sub .a { flex: none; }
+.ac-job-more { align-self: flex-start; }
 .g.ac-job-failed { color: var(--danger); } /* 실패한 일만 빨강 (오류에만 빨강) */
 .ac-perm-name { flex: 1; min-width: 0; }
-.ac-other { flex: none; max-width: 45%; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-other { flex: none; max-width: 45%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-usage { margin-top: auto; }
 .ac-changes { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 .ac-changes { gap: 0; }
@@ -426,10 +431,10 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-fresh-text { width: 100%; font-size: var(--fs-sm); line-height: 1.5; }
 .ac-fresh-fail { margin: var(--sp-2) 0 0; color: var(--danger); font-size: var(--fs-sm); }
 .ac-long-dot { flex: none; width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--text-3); }
-.ac-long .a { flex: none; font-size: var(--fs-xs); }
+.ac-long .a { flex: none; }
 .ac-long .icon-btn { flex: none; }
 /* 바뀐 곳 파일 줄 오른쪽 「수정 검토 ›」 (10/28 21:39: 버튼 둘이 다른 폭으로 쌓여 정렬이 깨지던 것) */
-.ac-change-review { flex: none; font-size: var(--fs-xs); }
+.ac-change-review { flex: none; }
 .ac-info .ac-work-row { justify-content: space-between; }
 
 /* 권한 표 (10/28): 하는 일 · 자동 허용 두 칸, 줄마다 이름과 예를 쌓고 오른쪽 끝에 토글 또는 "늘 물음" */
@@ -498,7 +503,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-since-box .mono { word-break: break-all; }
 .ac-since-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .ac-since-files.all { max-height: 12em; overflow-y: auto; overscroll-behavior: contain; }
-.ac-since-more { font-size: var(--fs-xs); padding: 0; margin-top: 2px; }
+.ac-since-more { padding: 0; margin-top: 2px; }
 
 /* 입력란 위 답할 카드 (11/30 시안 2절 안 A, AgentAskDock.tsx): 허락 · 계획을 하나씩, 여러 개면 「‹ 1 / 3 ›」 */
 .ac-ask-dock { margin-bottom: var(--sp-2); }
@@ -507,7 +512,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-ask-sum.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ac-ask-sum.one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kcard-top > .ac-ask-sum.one { padding: 0; background: none; } /* 접힌 한 줄의 명령: 덧붙임 자리라 상자 없이 */
-.ac-ask-more { align-self: flex-start; font-size: var(--fs-xs); }
+.ac-ask-more { align-self: flex-start; }
 /* 흐름 속 그 자리: 한 줄 */
 .ac-ask-spot { list-style: none; font-size: var(--fs-xs); color: var(--text-2); }
 

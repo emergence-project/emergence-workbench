@@ -79,7 +79,7 @@ export function DebateLine({ it }: { it: Extract<ChatItem, { kind: 'debate' }> }
       <span className="debate-q" title={it.q}>{it.q}{it.line && <span className="muted"> — {it.line}</span>}</span>
       {tally && <span className={`verdict-chip${tally.split ? ' split' : ''}`}>{tally.text}{it.changed ? t(` · 바꿈 ${it.changed}`, ` · ${it.changed} changed`) : ''}</span>}
       <span className="muted debate-state">{state}</span>
-      <TextButton data-ui="토론 열기" onClick={() => go({ page: 'agent', id: it.chat })}>{t('열기 ›', 'Open ›')}</TextButton>
+      <TextButton sm data-ui="토론 열기" onClick={() => go({ page: 'agent', id: it.chat })}>{t('열기 ›', 'Open ›')}</TextButton>
     </li>
   )
 }

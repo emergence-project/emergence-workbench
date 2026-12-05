@@ -49,7 +49,7 @@ export function AffiliationFields({ value, known, disabled, onChange }: { value:
           )}
         </div>
       ))}
-      <TextButton type="button" className="pe-add" disabled={disabled || !rows[rows.length - 1]?.trim()} onClick={() => onChange([...rows, ''])}>{t('＋ 소속 추가', '＋ Add affiliation')}</TextButton>
+      <TextButton sm type="button" className="pe-add" disabled={disabled || !rows[rows.length - 1]?.trim()} onClick={() => onChange([...rows, ''])}>{t('＋ 소속 추가', '＋ Add affiliation')}</TextButton>
     </div>
   )
 }

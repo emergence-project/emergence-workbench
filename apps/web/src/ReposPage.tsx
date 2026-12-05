@@ -61,7 +61,7 @@ function RepoRow({ rid, title }: { rid: string; title: string }) {
             : <span><span className="turn-dot" aria-hidden /> {ba.behind > 0 && `↓${ba.behind}`}{ba.behind > 0 && ba.ahead > 0 && ' '}{ba.ahead > 0 && `↑${ba.ahead}`}</span>
   return (
     <tr data-ui="저장소 줄" data-ui-item={title}>
-      <td className="repos-name"><TextButton title={t(`${title} — 저장소 쪽(파일)으로`, `${title}: open its repository (files)`)} onClick={() => go({ page: 'repo', rid })}>{title}</TextButton>
+      <td className="repos-name"><TextButton strong title={t(`${title} — 저장소 쪽(파일)으로`, `${title}: open its repository (files)`)} onClick={() => go({ page: 'repo', rid })}>{title}</TextButton>
         {updateError && <div className="repo-err">! {updateError}</div>}
         {ok && repo.fetchError && <div className="repo-err" title={repo.fetchDetail}>! {repo.fetchError}</div>}</td>
       <td>{ok && repo.branch ? <code>{repo.branch}</code> : <span className="muted">—</span>}</td>

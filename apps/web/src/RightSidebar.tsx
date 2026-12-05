@@ -133,7 +133,7 @@ function MoreList<T>({ items, render, empty }: { items: T[]; render(x: T): React
   const shown = all ? items : items.slice(0, 5)
   return <>
     <ul className="rs-list">{shown.map((x, i) => <li key={i}>{render(x)}</li>)}</ul>
-    {items.length > 5 && !all && <TextButton className="rs-more" onClick={() => setAll(true)}>{t(`${items.length - 5}개 더 보기`, `Show ${items.length - 5} more`)}</TextButton>}
+    {items.length > 5 && !all && <TextButton sm muted className="rs-more" onClick={() => setAll(true)}>{t(`${items.length - 5}개 더 보기`, `Show ${items.length - 5} more`)}</TextButton>}
   </>
 }
 

@@ -80,7 +80,7 @@ export function PreamblePicker({ library, repo, libPicked, repoPicked, onToggleL
         )}
       <div className="pick-foot" data-ui="설명·미리보기">
         <span className="muted">{t('번호 순서대로 불러옵니다. ', 'Loaded in numbered order. ')}<s>{t('취소선', 'Struck-through')}</s>{t('은 같은 이름이 이 저장소 서식에 있어 그쪽이 쓰이는 것입니다.', " items have the same name in this repository's template, so that one is used.")}</span>
-        <TextButton type="button" onClick={() => setPreview((v) => !v)}>{preview ? t('미리보기 닫기', 'Close preview') : t('만들어질 preamble.tex 보기', 'Preview preamble.tex')}</TextButton>
+        <TextButton sm type="button" onClick={() => setPreview((v) => !v)}>{preview ? t('미리보기 닫기', 'Close preview') : t('만들어질 preamble.tex 보기', 'Preview preamble.tex')}</TextButton>
       </div>
       {preview && (
         <pre className="pick-preview">{lines.length ? lines.join('\n') : '% 고른 것이 없어 기본 서식을 씁니다'}{'\n'}% 이 프로젝트에서만 쓰는 기호는 아래에 적는다.</pre>

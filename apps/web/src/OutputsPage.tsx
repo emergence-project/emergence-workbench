@@ -121,7 +121,7 @@ export function OutputsPage({ rid }: { rid: string }) {
         </div>}
         {tidy && tidy.ids.length > 0 && <div className="outputs-tidy" data-ui="정리해도 될 것">
           {t(`정리해도 될 것 ${tidy.ids.length}개 — 보관한 지 ${tidy.days}일이 넘고 근거로 쓰이지 않음 (${bytes(tidy.size)})`, `${tidy.ids.length} could be cleaned up: archived over ${tidy.days} days ago and not used as evidence (${bytes(tidy.size)})`)}
-          <TextButton onClick={() => { setPicked(new Set(tidy.ids)); setArchiveOpen(true) }}>{t('고르기', 'Select them')}</TextButton>
+          <TextButton sm onClick={() => { setPicked(new Set(tidy.ids)); setArchiveOpen(true) }}>{t('고르기', 'Select them')}</TextButton>
         </div>}
       </>}
       {promoting && (() => { const o = all.find((x) => x.id === promoting); return o ? <OutputPromoteDialog rid={rid} o={o} onDone={() => askPromote(null)} onChecked={() => a.check([o])} /> : null })()}

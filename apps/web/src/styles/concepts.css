@@ -2,7 +2,7 @@
 .cn-side { display: flex; flex-direction: column; gap: var(--sp-1); padding-top: var(--sp-2); }
 .cn-row { font-size: var(--fs-sm); }
 .cn-row.cn-study { color: var(--text-2); }
-.cn-more { align-self: flex-start; font-size: var(--fs-xs); padding: var(--sp-1) var(--sp-2); }
+.cn-more { align-self: flex-start; padding: var(--sp-1) var(--sp-2); }
 
 .kn-page > .lib-view { flex: 1; }
 .cn-doc { flex: 1; }
@@ -137,7 +137,7 @@
 /* 쓰는 곳과 인용 (10/4 16:59): 프로젝트마다 기대는 노트와 출처가 그 bib에 있는지 */
 .cn-use { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2) 0; border-top: 1px solid var(--line); }
 .cn-use-head { display: flex; align-items: center; gap: var(--sp-1); }
-.cn-use-name { font-weight: var(--fw-medium); text-align: left; }
+.cn-use-name { text-align: left; }
 .cn-use-head .hover-actions { margin-left: auto; }
 .cn-use-cites { margin: 0; font-size: var(--fs-xs); color: var(--text-2); }
 .cn-use-add { align-self: flex-start; }
@@ -168,7 +168,7 @@
 .cn-sim-row:first-child { border-top: 0; padding-top: 0; }
 .cn-sim-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .cn-sim-head { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
-.cn-sim-name { flex: none; max-width: 100%; font-weight: var(--fw-medium); text-align: left; }
+.cn-sim-name { flex: none; max-width: 100%; text-align: left; }
 .cn-sim-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-3); }
 .cn-sim-summary { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-2); }
 .cn-sim-row > .btn { flex: none; }

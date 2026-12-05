@@ -185,7 +185,7 @@ function FeedbackTable({ list, open, setOpen, empty }: { list: FeedbackItem[]; o
     // 누를 때마다: 그 열(시각은 최근 것부터) → 거꾸로 → 정렬 없음(차례 순서)
     const first = col === 'when'
     const next = () => setSort(sort?.col !== col ? { col, desc: first } : sort.desc === first ? { col, desc: !first } : null)
-    return <th key={c.name} aria-sort={sort?.col === col ? (sort.desc ? 'descending' : 'ascending') : undefined}><TextButton type="button" on={sort?.col === col} className="fbp-sort" title={t('이 열로 정렬', 'Sort by this column')} onClick={next}>{c.name}{arrow}</TextButton></th>
+    return <th key={c.name} aria-sort={sort?.col === col ? (sort.desc ? 'descending' : 'ascending') : undefined}><TextButton inherit type="button" on={sort?.col === col} className="fbp-sort" title={t('이 열로 정렬', 'Sort by this column')} onClick={next}>{c.name}{arrow}</TextButton></th>
   }
   const row = (e: FeedbackItem) => {
     const k = keyOf(e)

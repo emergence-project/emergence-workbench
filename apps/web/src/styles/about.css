@@ -4,6 +4,7 @@
 .about-nav .nav { scroll-margin-block: calc(var(--head-h) + var(--sp-2)) var(--sp-2); }
 .about-nav-group + .about-nav-group { margin-top: var(--sp-2); }
 /* 소개 본문의 링크는 가리킬 때만 밑줄 (전부터 그랬다) */
+/* 부품 예외: 소개 본문은 문장 안 링크도 가리킬 때만 밑줄 (문장 안 링크 규칙을 끈다) */
 .about a.a:not(:hover) { text-decoration: none; }
 /* 쪽 줄 왼쪽의 꺾쇠 (12/2 「소개 목록」): 절이 있는 쪽은 › (펼친 쪽은 아래로), 절이 없는 쪽은 빈 자리로 번호 줄을 맞춘다. 모양은 프로젝트 사이드바 주제 줄의 .tree-chev */
 .about-nav-row .tree-chev { width: var(--sp-3); height: auto; margin-right: calc(-1 * var(--sp-1)); }

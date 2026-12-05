@@ -6,6 +6,7 @@
 .chg-table th { border-top: 0; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-2); }
 .chg-table .r { text-align: right; font-variant-numeric: tabular-nums; }
 .chg-table td.chg-what { white-space: normal; min-width: 16em; }
+/* 부품 예외: 이동할 곳이 없으면 같은 클래스의 span이 된다 */
 .chg-name { font-weight: var(--fw-medium); color: var(--text); overflow-wrap: anywhere; }
 .chg-kind { font-size: var(--fs-xs); color: var(--text-3); }
 .chg-uncommitted { margin-left: var(--sp-1); margin-right: 0; }

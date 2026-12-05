@@ -193,7 +193,7 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
                 <div className="sr-head">{GROUP_NAME[g.group]}
                   {/* 기록은 보일 수만 받는다: 더 맞은 것이 있으면 수와 「더 보기」(한 번, 30개까지). 그 뒤로는 찾는 말을 더 적는다 */}
                   {g.group === '기록' && moreRecords > 0 && (recordLimit === RECORDS_FIRST
-                    ? <TextButton type="button" className="sr-more" data-ui="기록 더 보기" onClick={() => { setRecordLimit(RECORDS_MORE); inputRef.current?.focus() }}>{t(`${moreRecords}개 더 보기`, `Show ${moreRecords} more`)}</TextButton>
+                    ? <TextButton sm muted type="button" className="sr-more" data-ui="기록 더 보기" onClick={() => { setRecordLimit(RECORDS_MORE); inputRef.current?.focus() }}>{t(`${moreRecords}개 더 보기`, `Show ${moreRecords} more`)}</TextButton>
                     : <span className="sr-more" data-tip={t('찾을 말을 더 적으면 좁혀집니다', 'Type more words to narrow it down')}>{t(`${moreRecords}개 더`, `${moreRecords} more`)}</span>)}
                 </div>
                 {g.hits.map((h) => {

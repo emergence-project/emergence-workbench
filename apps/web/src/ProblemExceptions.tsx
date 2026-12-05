@@ -47,7 +47,7 @@ export function Exceptions({ rid, problem, flows }: { rid: string; problem?: str
           <span className="pb-exc-what">{e.what}{e.instead && <span className="pb-exc-instead">{t(`대처: ${e.instead}`, `Instead: ${e.instead}`)}</span>}</span>
           <span className="pb-exc-meta">{who(e.by)} · {when(e.at)}{where(e) && (problem || !e.problem) && <> · {where(e)}</>}</span>
           {e.problem && !problem && <span className="pb-exc-meta">
-            <TextButton onClick={() => go({ page: 'problems', rid, id: e.problem })}>{question(e.problem)}</TextButton>{where(e) && <> · {where(e)}</>}
+            <TextButton muted onClick={() => go({ page: 'problems', rid, id: e.problem })}>{question(e.problem)}</TextButton>{where(e) && <> · {where(e)}</>}
           </span>}
         </li>
       ))}</ul>}

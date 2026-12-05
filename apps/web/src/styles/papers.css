@@ -64,7 +64,7 @@
 .pl-colitem:hover { background: var(--bg-hover); }
 .pl-colitem.dragging { opacity: .45; }
 .pl-grip { color: var(--text-3); font-size: var(--fs-2xs); letter-spacing: -2px; }
-.pl-colreset { display: block; margin: var(--sp-1) var(--sp-2) 2px; font-size: var(--fs-xs); }
+.pl-colreset { display: block; margin: var(--sp-1) var(--sp-2) 2px; }
 
 /* 더하기: 표 맨 위 점선 줄(머리 바로 아래), 카드 보기 맨 앞 점선 카드 */
 .pl-add { display: flex; align-items: center; gap: var(--sp-2); border-radius: var(--r-md); }

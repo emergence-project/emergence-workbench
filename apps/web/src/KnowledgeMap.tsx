@@ -261,7 +261,7 @@ function Preview({ t, nb, byKey, focused, onPick, onFocus }: {
       <p className="kg-pv-st"><ShapeMark state={st} /> {NOTE_STATE_NAME[st]} · {sourceWords(t)}</p>
       <div className="kg-pv-head">
         {/* 앱 안에서 가는 길은 대상 이름 (11/30 사용자 결정: 상자 밖 화살표는 앱 밖으로만) */}
-        <h3 className="kg-pv-title"><TextButton data-ui="개념노트 열기" aria-label={tl(`열기 — ${t.title}`, `Open: ${t.title}`)} onClick={() => go({ page: 'library', topic: t.key })}>{t.title}</TextButton></h3>
+        <h3 className="kg-pv-title"><TextButton inherit data-ui="개념노트 열기" aria-label={tl(`열기 — ${t.title}`, `Open: ${t.title}`)} onClick={() => go({ page: 'library', topic: t.key })}>{t.title}</TextButton></h3>
       </div>
       <p className="muted kg-pv-sub">{t.subject || NO_FIELD} · {tl(`연결 ${near.length}`, `${near.length} links`)}</p>
       {t.summary && <div className="kg-pv-sum"><ObsidianMarkdown text={t.summary} /></div>}

@@ -160,8 +160,8 @@ export function LogLine({ e, open, onToggle, hit, onBack }: { e: LogEntry; open:
           ? <TextButton className="ac-log-n" data-ui="과정에서 대화로" data-tip={t('대화의 이 자리로', 'Go to this point in the conversation')} onClick={onBack}>{e.n}</TextButton>
           : <span className="ac-log-n muted">{e.n}</span>}
         {e.kind === 'steps'
-          ? <TextButton className="ac-steps-toggle" data-ui="도구 줄 펼치기" aria-expanded={open} onClick={onToggle}>{stepsSummary(e.items, e.until) || t('도구', 'Tools')} {open ? '▾' : '›'}</TextButton>
-          : e.kind === 'think' ? <TextButton className="ac-steps-toggle" data-ui="에이전트 생각" aria-expanded={open} onClick={onToggle}>{t('생각', 'Thinking')} {open ? '▾' : '›'}</TextButton> : null}
+          ? <TextButton sm className="ac-steps-toggle" data-ui="도구 줄 펼치기" aria-expanded={open} onClick={onToggle}>{stepsSummary(e.items, e.until) || t('도구', 'Tools')} {open ? '▾' : '›'}</TextButton>
+          : e.kind === 'think' ? <TextButton sm className="ac-steps-toggle" data-ui="에이전트 생각" aria-expanded={open} onClick={onToggle}>{t('생각', 'Thinking')} {open ? '▾' : '›'}</TextButton> : null}
       </div>
       {!open && last && <div className="ac-log-hint"><span className="ac-tool mono">{isAgentStep(last) ? t('하위 에이전트', 'Subagent') : last.tool}</span><span className="ac-sum" title={last.summary}>{last.summary}</span></div>}
       {!open && e.kind === 'think' && <div className="ac-log-hint"><span className="ac-sum">{firstLine(e.item.text)}</span></div>}
@@ -185,7 +185,7 @@ export function ProcLine({ from, to, log, live }: { from: number; to: number; lo
   const now = live && last?.kind === 'steps' ? last.items[last.items.length - 1] : undefined
   return (
     <li className="ac-proc" data-from={from} data-to={to}>
-      <TextButton className="ac-proc-toggle" data-ui="과정 표시" aria-expanded={inline} onClick={() => setInline(!inline)}>
+      <TextButton sm muted className="ac-proc-toggle" data-ui="과정 표시" aria-expanded={inline} onClick={() => setInline(!inline)}>
         {procName(from, to)} · {procSummary(entries)} {inline ? '▾' : '›'}
       </TextButton>
       {now && !inline && <span className="ac-proc-now"><span className="ac-tool mono">{isAgentStep(now) ? t('하위 에이전트', 'Subagent') : now.tool}</span><span className="ac-sum" title={now.summary}>{now.summary}</span></span>}

@@ -36,7 +36,6 @@
 .tk-day-i:first-of-type { border-top: 0; }
 .tk-day-i .tm { color: var(--text-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .tk-day-i.m-result .tx { color: var(--s-blocked); }
-.tk-day-i .a { font-size: var(--fs-xs); }
 .tk-legend { font-size: var(--fs-2xs); color: var(--text-3); text-align: right; }
 
 /* 판단 카드: 접힌 줄 = 상태 점 · 제목 · 에이전트 · 시작 시각 · 작업 시간. 펼치면 결론 · 작업 내용, 아래 두 칸 */
@@ -153,7 +152,6 @@
 .tk-next-row.sent { background: var(--bg-sunken); color: var(--text-2); }
 .tk-next-row .n { color: var(--text-3); font-size: var(--fs-xs); }
 .tk-next-row .c { font-size: var(--fs-xs); color: var(--text-3); }
-.tk-next-row > .a { font-size: var(--fs-xs); }
 .tk-next-act { display: inline-flex; gap: 2px; }
 .tk-next-own { align-self: flex-start; border: 1px dashed var(--line-strong); border-radius: var(--r-sm); padding: 5px var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); }
 .tk-next-own:hover { background: var(--bg-hover); color: var(--text); }

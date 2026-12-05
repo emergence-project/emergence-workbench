@@ -42,7 +42,7 @@ export function JobsSection({ chat, onError }: { chat: Chat; onError(m: string):
       <h3>{t('백그라운드', 'Background')} <span className="muted">{jobs.length}</span></h3>
       {shown.map((j) => <JobRow key={j.id} chat={chat} job={j} now={now} onError={onError} />)}
       {done > DONE_SHOWN && (
-        <TextButton className="ac-job-more" onClick={() => setMore(!more)}>
+        <TextButton sm className="ac-job-more" onClick={() => setMore(!more)}>
           {more ? t('끝난 일 접기', 'Hide finished') : t(`끝난 일 ${done - DONE_SHOWN}개 더 보기`, `Show ${done - DONE_SHOWN} more finished`)}
         </TextButton>
       )}
@@ -71,7 +71,7 @@ function JobRow({ chat, job, now, onError }: { chat: Chat; job: ChatJob; now: nu
   const ask = job.ask
   const sub = ask
     ? <><span className="ac-job-what" title={ask.text}><b>{ask.tool}</b> <span className="mono">{ask.text}</span></span>
-        <TextButton data-ui="백그라운드 답하기" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: ask.id }))}>{t('답하기', 'Answer')}</TextButton></>
+        <TextButton sm data-ui="백그라운드 답하기" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: ask.id }))}>{t('답하기', 'Answer')}</TextButton></>
     : job.summary ? <span className={`ac-job-what${job.state === 'failed' ? ' error-text' : ''}`} title={job.summary}>{job.summary}</span>
       : job.command && job.command !== title ? <span className="ac-job-what mono" title={job.command}>{job.command}</span> : null
   return (

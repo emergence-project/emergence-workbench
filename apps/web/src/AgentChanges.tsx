@@ -83,7 +83,7 @@ export function Changes({ chat, onSaved }: { chat: Chat; onSaved(m: string): voi
                 <span className="mono ac-file">{f}</span>
                 <Delta added={mine.reduce((s, x) => s + x.e.added, 0)} removed={mine.reduce((s, x) => s + x.e.removed, 0)} />
               </button>
-              {chat.rid !== APP_RID && <TextButton className="ac-change-review" data-ui="수정 검토로" title={t('수정 검토에서 승인 · 되돌리기', 'Approve or revert in edit review')} onClick={() => reviewOf(chat.rid, f)}>{t('수정 검토 ›', 'Edit review ›')}</TextButton>}
+              {chat.rid !== APP_RID && <TextButton sm className="ac-change-review" data-ui="수정 검토로" title={t('수정 검토에서 승인 · 되돌리기', 'Approve or revert in edit review')} onClick={() => reviewOf(chat.rid, f)}>{t('수정 검토 ›', 'Edit review ›')}</TextButton>}
             </div>
             {on && mine.map(({ e, ei }) => e.parts.map((p, pi) => {
               const k = `${ei}:${pi}`

@@ -9,7 +9,7 @@
 .ag-table .ag-name { display: inline-flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; }
 .ag-table .ag-name .tag { margin-left: var(--sp-1); }
 .ag-cell-sub { display: block; margin-top: 2px; color: var(--text-3); font-size: var(--fs-xs); }
-.ag-cell-link { display: inline-block; margin-top: var(--sp-1); font-size: var(--fs-xs); }
+.ag-cell-link { display: inline-block; margin-top: var(--sp-1); }
 .ag-device { display: inline-flex; align-items: center; gap: var(--sp-1); }
 /* 줄 순서 손잡이 (12/4): 끌기나 ↑ ↓ 키. 손가락으로 쓰는 화면은 끌기가 없어 숨긴다 */
 .ag-grip { padding: 0 var(--sp-1) 0 0; border: 0; background: none; cursor: grab; line-height: 1; }

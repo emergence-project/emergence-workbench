@@ -19,7 +19,6 @@
 .outputs-fold-head .tree-chev span { display: inline-block; transition: transform .12s; }
 .outputs-fold-head[aria-expanded="true"] .tree-chev span { transform: rotate(90deg); }
 .outputs-tidy { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) 2px 0 var(--sp-5); font-size: var(--fs-xs); color: var(--text-3); }
-.outputs-tidy .a { font-size: var(--fs-xs); }
 
 /* 정사각 여는 카드: 미리보기 칸이 남는 높이를 다 쓰고, 상단줄 · 하단줄은 한 줄씩 */
 .kcard.ocard { aspect-ratio: 1 / 1; grid-template-rows: minmax(0, 1fr) auto auto; row-gap: 2px; min-width: 0; cursor: pointer; }
@@ -64,7 +63,7 @@
 .out-kv { display: grid; grid-template-columns: 58px minmax(0, 1fr); row-gap: 3px; column-gap: var(--sp-3); font-size: var(--fs-xs); }
 .out-kv .k { color: var(--text-3); }
 .out-kv .mono { font-size: var(--fs-2xs); overflow-wrap: anywhere; }
-.out-kv-act { margin-left: var(--sp-2); font-size: var(--fs-xs); }
+.out-kv-act { margin-left: var(--sp-2); }
 .out-info h4 { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); }
 .out-info h4 .muted { font-weight: var(--fw-normal); }
 .out-vers { display: flex; flex-direction: column; gap: 1px; font-size: var(--fs-xs); }
@@ -74,6 +73,7 @@
 .out-vers .out-who { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
 .out-vers .when { flex: none; margin-left: auto; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .out-vers .sp { display: none; }
+/* 부품 예외: 지금 판 · 사본 없음 span과 같이 쓰는 칸 */
 .out-vers .end { flex: none; font-size: var(--fs-xs); }
 .out-hint { margin: 0; font-size: var(--fs-2xs); color: var(--text-3); line-height: 1.5; }
 .out-cite { display: flex; flex-wrap: wrap; gap: var(--sp-1); }

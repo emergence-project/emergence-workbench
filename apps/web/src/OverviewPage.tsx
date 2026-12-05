@@ -114,8 +114,8 @@ function NowPanel({ groups, fitKey, onAll, error }: { groups: NowGroupSpec[]; fi
   return (
     <aside className="now" id="blocked" data-ui="지금" ref={ref}>
       <div className="sec-head">
-        <h2 title={t('검토 대기 · 에이전트 고침 · 멈춤 · 할 일, 사용자 차례부터 (10/15)', 'Awaiting review, agent edits, blocked, to-dos')}><TextButton data-ui="할 일 전체 버튼" onClick={onAll}>{t('작업', 'Work')}</TextButton></h2>
-        <TextButton className="now-all" data-ui="작업 모두 보기" onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</TextButton>
+        <h2 title={t('검토 대기 · 에이전트 고침 · 멈춤 · 할 일, 사용자 차례부터 (10/15)', 'Awaiting review, agent edits, blocked, to-dos')}><TextButton inherit data-ui="할 일 전체 버튼" onClick={onAll}>{t('작업', 'Work')}</TextButton></h2>
+        <TextButton sm className="now-all" data-ui="작업 모두 보기" onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</TextButton>
       </div>
       {empty ? <Empty>{empty}</Empty> : <>
         {/* 하나만 고르는 한 줄 선택 칸, 이름은 줄 태그와 같은 짧은 이름 (10/18 시안 3절). 넷 이상(전체 + 묶음 셋 이상)이면 고르기 상자,
@@ -140,7 +140,7 @@ function NowPanel({ groups, fitKey, onAll, error }: { groups: NowGroupSpec[]; fi
         {/* "+n"은 마지막 줄 바로 아래, 줄 끝 태그와 같은 열 (10/18 시안 3절 안 1). 목록에 붙여 띄워서 줄을 밀어내지 않는다 */}
         <div className="now-list-wrap">
           <ul className={`now-list${marked ? ' marked' : ''}`}>{items.slice(0, n)}</ul>
-          {more > 0 && <TextButton className="now-more" data-ui="작업 더 보기" title={t(`못 보인 줄 ${more}개`, `${more} rows not shown`)} onClick={onMore}>+{more}</TextButton>}
+          {more > 0 && <TextButton sm muted className="now-more" data-ui="작업 더 보기" title={t(`못 보인 줄 ${more}개`, `${more} rows not shown`)} onClick={onMore}>+{more}</TextButton>}
         </div>
       </>}
       {error && <p className="error-text">{error}</p>}
@@ -250,7 +250,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
               checked={finishing === todoKey(todo)} disabled={finishing !== null}
               onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} onChange={() => finish(todo)} />}
             title={<MemoText text={nowTitle(text)} />} full={text} onOpen={goTodo}
-            sub={place && <TextButton onClick={(event) => { event.stopPropagation(); openTodoPlace(rid, todo) }} onKeyDown={(event) => event.stopPropagation()}>{place}</TextButton>}
+            sub={place && <TextButton muted onClick={(event) => { event.stopPropagation(); openTodoPlace(rid, todo) }} onKeyDown={(event) => event.stopPropagation()}>{place}</TextButton>}
             end={due && <span className={`due${due < today ? ' late' : ''}`}>{monthDay(due, true)}</span>} />
         )
       }),

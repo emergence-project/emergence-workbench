@@ -136,7 +136,7 @@ button.note-status-control:hover { background: var(--bg-hover); }
 .rs-label .muted, .rs-label .rs-n { font-size: var(--t-meta-fs); font-weight: var(--t-n-fw); color: var(--t-n-c); }
 .rs-resume { color: var(--text-2); }
 .rs-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
-.tag.rs-topic .a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: inherit; }
+.tag.rs-topic .a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag.rs-topic:first-child { font-weight: var(--fw-strong); }
 /* 이름 줄 오른쪽 버튼(설명 고치기 연필): 접기 화살표 앞에 */
 .rs-sec-act { margin-left: auto; display: inline-flex; }
@@ -164,7 +164,7 @@ button.note-status-control:hover { background: var(--bg-hover); }
 .rs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
 .rs-list .a { text-align: left; }
 .rs-note { display: inline-flex; align-items: center; gap: 6px; }
-.rs-more { margin-top: var(--sp-1); color: var(--text-3); font-size: var(--fs-xs); }
+.rs-more { margin-top: var(--sp-1); }
 .rs-empty { padding: 0; }
 .rs-empty.rs-pad { padding: var(--sp-3); }
 @media (prefers-reduced-motion: reduce) { .rs-sec > summary .chev { transition: none; } }

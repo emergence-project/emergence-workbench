@@ -37,7 +37,20 @@ export function IconButton({ sm, on, ...p }: Pressable & { sm?: boolean; on?: bo
   return <Press {...p} look={cx('icon-btn', sm && 'sm', on && 'on')} />
 }
 
-/** 글 사이의 가벼운 행동 · 이동. 무채색, 가리키면 밑줄 */
-export function TextButton({ on, ...p }: Pressable & { on?: boolean }) {
-  return <Press {...p} look={cx('a', on && 'on')} />
+type TextLook = {
+  /** 작은 글자 (카드 아래 · 머리줄의 작은 행동) */
+  sm?: boolean
+  /** 옅게: 덜 중요한 행동 (펼치기 · 더 보기) */
+  muted?: boolean
+  /** 진하게: 이름 자체가 링크인 곳 */
+  strong?: boolean
+  /** 주변 글자의 크기 · 굵기 · 색을 그대로 (제목 · 정렬 기준) */
+  inherit?: boolean
+  /** 열림 · 고름 */
+  on?: boolean
+}
+
+/** 글 사이의 가벼운 행동 · 이동. 무채색, 가리키면 밑줄. 크기는 주변 글자를 따른다 */
+export function TextButton({ sm, muted, strong, inherit, on, ...p }: Pressable & TextLook) {
+  return <Press {...p} look={cx('a', sm && 'sm', muted && 'muted', strong && 'strong', inherit && 'inherit', on && 'on')} />
 }
