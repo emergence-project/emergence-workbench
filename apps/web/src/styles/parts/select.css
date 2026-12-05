@@ -23,4 +23,12 @@ html select:not([multiple]):disabled { opacity: 0.5; }
  */
 select { box-sizing: border-box; height: var(--input-h); padding-left: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background-color: var(--bg); color: var(--text); font-size: var(--fs-sm); cursor: pointer; }
 select:hover:not(:disabled, :focus) { border-color: var(--line-strong); }
+/* 정보 칸 · 설정 · 창의 고르기 상자 (parts/Select.tsx): 폭에 꽉 찬 28px. 가리키면 진한 테두리 (10/5 피드백 "문서 정보 수정의 디자인") */
+.rs-select { display: block; width: 100%; box-sizing: border-box; height: var(--input-h); margin: 0; padding: 0 var(--sp-2); font: inherit; font-size: var(--fs-sm); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); cursor: pointer; }
+.rs-select:hover { border-color: var(--line-strong); }
+/* 큰 높이: 폰 화면 · 창의 큰 입력란 옆 */
+.rs-select.lg { height: var(--input-h-lg); }
+/* 조용한 상자: 테두리 · 바탕 · 꺾쇠 없이 글자만 (24px, 내용만큼 폭). 「＋ 문헌…」처럼 글 버튼 사이에 놓는 고르기. 가리키면 바탕 */
+.rs-select.quiet { appearance: none; -webkit-appearance: none; field-sizing: content; width: auto; height: 24px; padding: 0 var(--sp-1); border: 0; border-radius: var(--r-xs); background: transparent; background-image: none; color: var(--text-3); font-size: var(--fs-xs); }
+.rs-select.quiet:hover { background: var(--bg-hover); color: var(--text-2); }
 .mini-select { height: var(--input-h-sm); padding-left: var(--sp-1); width: auto; max-width: 104px; color: var(--text-2); }

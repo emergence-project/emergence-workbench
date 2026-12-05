@@ -41,15 +41,9 @@ kbd { font: var(--fs-2xs) "SF Mono", Menlo, monospace; border: 1px solid var(--l
 .body.no-side { --col-side: ; }
 .body.with-rrail { --col-main: minmax(0, 1fr); --col-rrail: 44px; }
 
-.rail-btn svg, .segmented svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rail-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-.segmented { display: inline-flex; gap: 2px; padding: 3px; background: var(--bg-sunken); border-radius: var(--r-md); }
-.segmented button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 3px 14px; border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--text-2); }
-.segmented button svg { width: 14px; height: 14px; }
-.segmented button:hover:not(:disabled) { color: var(--text); }
-.segmented button:disabled { opacity: .4; cursor: default; }
-.segmented.small button { padding: 1px 10px; font-size: var(--fs-xs); }
-.segmented button.on { background: var(--bg); color: var(--text); font-weight: var(--fw-strong); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line); }
+/* 세그먼트 .segmented 는 공용 부품 styles/parts/segmented.css */
 
 /* ---------- 레일 ---------- */
 .rail { background: var(--bg); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; padding: var(--sp-3) 0; gap: var(--sp-1); }

@@ -137,8 +137,9 @@
 .tk-ask { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-2); align-items: center; }
 .tk-ask:not(:has(> .n)) { grid-template-columns: minmax(0, 1fr) auto; }
 .tk-ask .n { color: var(--text-3); font-size: var(--fs-xs); width: 14px; }
+/* 부품 예외: 회색 칸(.tk-asks) 안이라 세그먼트 바탕을 흰색으로 */
 .tk-ask .segmented { background: var(--bg); }
-.tk-ask .segmented button { padding: 2px 10px; font-size: var(--fs-xs); }
+.tk-ask .segmented button { padding: 2px 10px; }
 .tk-ask.done .q { color: var(--text-2); }
 .tk-ask-note { grid-column: 1 / -1; font-size: var(--fs-xs); padding: 3px var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); }
 .tk-ask:has(> .n) .tk-ask-note { grid-column: 2 / -1; }

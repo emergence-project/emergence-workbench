@@ -1,0 +1,10 @@
+/* 세그먼트 (공용 부품, parts/Segmented.tsx): 둘 이상 중 하나를 고르는 붙은 버튼. 고른 것은 button.on.
+ * 모양(글자 크기 · 색 · 바탕 · 모서리)은 여기서만 정하고, 화면 파일에는 자리(여백 · 줄바꿈 · 폭)만 둔다. 작은 줄은 .small, 폭에 꽉 차게는 .full(side-tabs.css) */
+.segmented svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.segmented { display: inline-flex; gap: 2px; padding: 3px; background: var(--bg-sunken); border-radius: var(--r-md); }
+.segmented button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 3px 14px; border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--text-2); }
+.segmented button svg { width: 14px; height: 14px; }
+.segmented button:hover:not(:disabled) { color: var(--text); }
+.segmented button:disabled { opacity: .4; cursor: default; }
+.segmented.small button { padding: 1px 10px; font-size: var(--fs-xs); }
+.segmented button.on { background: var(--bg); color: var(--text); font-weight: var(--fw-strong); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line); }

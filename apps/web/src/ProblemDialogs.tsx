@@ -225,7 +225,7 @@ export function RecordDialog({ rid, problem, under, onClose, onDone }: { rid: st
       <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
       <Button primary disabled={busy || !ready} onClick={() => void save()}>{t('추가', 'Add')}</Button>
     </>}>
-      <div className="field pb-field"><span>{t('겨눈 곳', 'Aimed at')}</span><TargetSelect claims={problem.claims} value={to} onChange={setTo} /></div>
+      <div className="field pb-field"><span>{t('겨눈 곳', 'Aimed at')}</span><TargetSelect lg claims={problem.claims} value={to} onChange={setTo} /></div>
       <label className="field pb-field"><span>{t('한 일', 'What was done')}</span>
         <input autoFocus placeholder={t('방법 한 줄', 'Method, one line')} value={method} onChange={(e) => setMethod(e.target.value)} /></label>
       <label className="field pb-field"><span>{t('근거', 'Evidence')} <em>{t('선택', 'Optional')}</em></span>

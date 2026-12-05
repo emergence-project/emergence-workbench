@@ -6,6 +6,7 @@ import { lang, t } from './i18n'
 import { useAdmin } from './admin'
 import { Switch } from './parts/SetRow'
 import { Segmented } from './parts/Segmented'
+import { Select } from './parts/Select'
 
 const ROWS: { kind: SyncKind; ui: string; name: (admin: boolean) => string; desc: (admin: boolean) => string; warn(c: SyncChoice): string | null }[] = [
   {
@@ -106,9 +107,9 @@ function SyncPick({ kind, name, c, disabled, onSave }: { kind: SyncKind; name: s
     </Segmented>
     {auto && (own || custom) && <div className="sync-own" data-ui="간격 직접">
       <input type="number" min={1} value={n} disabled={disabled} aria-label={t('간격', 'Interval')} onChange={(e) => setN(e.target.value)} onBlur={() => commit()} onKeyDown={(e) => { if (e.key === 'Enter') commit() }} />
-      <select value={u} disabled={disabled} aria-label={t('단위', 'Unit')} onChange={(e) => { const per = Number(e.target.value); setU(per); commit(n, per) }}>
+      <Select value={u} disabled={disabled} aria-label={t('단위', 'Unit')} onChange={(e) => { const per = Number(e.target.value); setU(per); commit(n, per) }}>
         {units.map((x) => <option key={x.sec} value={x.sec}>{x.label()}</option>)}
-      </select>
+      </Select>
       <span className="muted">{kind === 'publish' ? t('뒤', 'later') : t('마다', 'each')}</span>
     </div>}
   </div>

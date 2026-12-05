@@ -8,6 +8,7 @@ import { t, plural } from './i18n'
 import { localDate } from '@rw/core'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
+import { Select } from './parts/Select'
 import { Button, IconButton, TextButton } from './parts/Button'
 
 /** 목록에서 at번째를 by칸 옮긴 새 목록 */
@@ -94,7 +95,7 @@ function AuthorSection({ pool, order, setOrder }: { pool: PersonView[] | null; o
           {q && <span className="muted ex-count">{t(`${rest.length}명`, plural(rest.length, 'person', 'people'))}</span>}
         </label>
         <div className="ex-cands">
-          {rest.length === 0 && <Empty className="ex-note ex-empty">{q ? t(`"${query.trim()}"에 맞는 사람이 없습니다`, `No one matches "${query.trim()}"`) : t('더할 사람이 없습니다. 네트워킹에서 사람을 더할 수 있습니다', 'No one to add. You can add people in Networking')}</Empty>}
+          {rest.length === 0 && <Empty className="ex-empty">{q ? t(`"${query.trim()}"에 맞는 사람이 없습니다`, `No one matches "${query.trim()}"`) : t('더할 사람이 없습니다. 네트워킹에서 사람을 더할 수 있습니다', 'No one to add. You can add people in Networking')}</Empty>}
           {[...groups].map(([g, list]) => (
             <div key={g} className="ex-cgroup">
               <div className="ex-gname">{g} <span className="muted">{list.length}</span></div>
@@ -216,9 +217,9 @@ function ExportOptionsForm({ c, title = t('내보내기 설정', 'Export setting
         <div className="ex-opts">
           <span className="ex-label">{t('서식', 'Template')}</span>
           {opts
-            ? <select className="ex-select" value={template} onChange={(e) => c.setTemplate(e.target.value)} aria-label={t('내보낼 서식', 'Export template')}>
+            ? <Select className="ex-select" value={template} onChange={(e) => c.setTemplate(e.target.value)} aria-label={t('내보낼 서식', 'Export template')}>
                 {opts.templates.map((tp) => <option key={tp.id} value={tp.id}>{tp.name}{tp.id === base ? t(' (기본)', ' (default)') : ''}</option>)}
-              </select>
+              </Select>
             : <span className="muted ex-note">{t('서식 목록을 읽는 중…', 'Loading templates…')}</span>}
           <span className="ex-label">{t('저자', 'Authors')}</span>
           <Segmented role="radiogroup" aria-label={t('저자', 'Authors')}>

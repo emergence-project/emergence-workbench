@@ -30,9 +30,9 @@ export const objOf = (n: string) => (/[2459]$/.test(n) && !/0$/.test(n) ? '를' 
  * 겨눌 곳 고르기: 질문 또는 주장 하나. 입력란을 연 뒤에도 바꿀 수 있어, 차트에서 고른 점이 그새 풀려도 엉뚱한 곳에 붙지 않는다
  * (11/14 실제 이력으로 채워 보기: 같은 점을 다시 누르면 선택이 풀려 아래 주장이 질문 바로 아래로 갔다)
  */
-export function TargetSelect({ claims, value, onChange }: { claims: readonly Claim[]; value: string; onChange(v: string): void }) {
+export function TargetSelect({ claims, value, onChange, lg }: { claims: readonly Claim[]; value: string; onChange(v: string): void; lg?: boolean }) {
   return (
-    <Select className="pb-target" data-ui="겨눌 곳" aria-label={t('어디 아래에', 'Under')} value={value} onChange={(e) => onChange(e.target.value)}>
+    <Select lg={lg} className="pb-target" data-ui="겨눌 곳" aria-label={t('어디 아래에', 'Under')} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{t('질문', 'Question')}</option>
       {claims.map((c) => <option key={c.id} value={c.id}>{`${c.id} ${c.statement.length > 24 ? `${c.statement.slice(0, 24)}…` : c.statement}`}</option>)}
     </Select>
