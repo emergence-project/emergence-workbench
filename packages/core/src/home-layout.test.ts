@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest'
+import { addWidget, foldLayout, gridColsFor, layoutOrder, moveWidget, normalizeLayout, normalizeLayouts, nudgeWidget, removeWidget, resizeWidget, settle, type WidgetPlace } from './home-layout'
+import { DEFAULT_UI, normalizeUi } from './ui-settings'
+import { UiSettings } from './contract/settings'
+
+// 프로젝트 첫 화면의 기본 배치와 같은 모양
+const base: WidgetPlace[] = [
+  { id: 'intro', x: 0, y: 0, w: 3, h: 2 },
+  { id: 'work', x: 3, y: 0, w: 1, h: 5 },
+  { id: 'topics', x: 0, y: 2, w: 3, h: 3 },
+  { id: 'notes', x: 0, y: 5, w: 4, h: 3 },
+]
+const at = (list: WidgetPlace[]) => Object.fromEntries(list.map((p) => [p.id, [p.x, p.y, p.w, p.h]]))
+
+describe('settle (vertical compaction)', () => {
+  it('pulls widgets up so no gap stays above them', () => {
+    expect(at(settle([{ id: 'a', x: 0, y: 4, w: 2, h: 1 }, { id: 'b', x: 2, y: 9, w: 2, h: 2 }]))).toEqual({ a: [0, 0, 2, 1], b: [2, 0, 2, 2] })
+  })
+  it('pushes overlapping widgets down below each other', () => {
+    expect(at(settle([{ id: 'a', x: 0, y: 0, w: 4, h: 2 }, { id: 'b', x: 1, y: 1, w: 2, h: 1 }]))).toEqual({ a: [0, 0, 4, 2], b: [1, 2, 2, 1] })
+  })
+  it('keeps a settled layout as it is', () => {
+    expect(settle(base)).toEqual(base)
+  })
+})
+
+describe('moveWidget', () => {
+  it('pushes the widgets it lands on down', () => {
+    const next = moveWidget(base, 'notes', 0, 0)
+    expect(at(next)).toEqual({ notes: [0, 0, 4, 3], intro: [0, 3, 3, 2], work: [3, 3, 1, 5], topics: [0, 5, 3, 3] })
+  })
+  it('swaps with a widget below once moved past it, and snaps back up when nothing is in the way', () => {
+    expect(at(moveWidget(base, 'intro', 0, 3))).toMatchObject({ topics: [0, 0, 3, 3], intro: [0, 3, 3, 2] })
+    expect(at(moveWidget(base, 'intro', 0, 1))).toMatchObject({ intro: [0, 0, 3, 2], topics: [0, 2, 3, 3] })
+  })
+  it('keeps widgets inside the 4 columns', () => {
+    expect(at(moveWidget(base, 'topics', 3, 2))).toMatchObject({ topics: [1, 2, 3, 3], work: [3, 5, 1, 5] })
+    expect(at(moveWidget(base, 'work', -2, 0)).work).toEqual([0, 0, 1, 5])
+  })
+})
+
+describe('resizeWidget', () => {
+  it('snaps to whole cells and pushes neighbours down', () => {
+    const next = resizeWidget(base, 'intro', 4.2, 2)
+    expect(at(next)).toMatchObject({ intro: [0, 0, 4, 2], work: [3, 2, 1, 5] })
+  })
+  it('cannot shrink below the minimum size or past the right edge or 12 rows', () => {
+    expect(at(resizeWidget(base, 'topics', 1, 1, { w: 2, h: 3 })).topics).toEqual([0, 2, 2, 3])
+    expect(at(resizeWidget(base, 'work', 3, 20)).work).toEqual([3, 0, 1, 12])
+  })
+})
+
+describe('nudge, add, remove', () => {
+  it('moves one step down past the widget below', () => {
+    expect(layoutOrder(nudgeWidget(base, 'intro', 1)).map((p) => p.id)).toEqual(['topics', 'work', 'intro', 'notes'])
+    expect(nudgeWidget(base, 'intro', -1)).toEqual(base)
+  })
+  it('adds at the bottom and closes the gap on remove', () => {
+    const added = addWidget(base, { id: 'flows', x: 0, y: 0, w: 1, h: 2 })
+    expect(at(added).flows).toEqual([0, 8, 1, 2])
+    expect(at(removeWidget(base, 'topics'))).toMatchObject({ notes: [0, 5, 4, 3] })
+    expect(at(removeWidget(base, 'intro'))).toMatchObject({ topics: [0, 0, 3, 3], notes: [0, 5, 4, 3] })
+  })
+})
+
+describe('foldLayout', () => {
+  it('stacks every widget in layout order on one column, keeping heights', () => {
+    expect(foldLayout(base, 1).map((p) => [p.id, p.y, p.w, p.h])).toEqual([['intro', 0, 1, 2], ['work', 2, 1, 5], ['topics', 7, 1, 3], ['notes', 10, 1, 3]])
+  })
+  it('on two columns puts two narrow widgets side by side and the rest full width', () => {
+    const list: WidgetPlace[] = [...base, { id: 'flows', x: 0, y: 8, w: 1, h: 2 }, { id: 'reviews', x: 1, y: 8, w: 2, h: 3 }]
+    expect(at(foldLayout(list, 2))).toEqual({ intro: [0, 0, 2, 2], work: [0, 2, 2, 5], topics: [0, 7, 2, 3], notes: [0, 10, 2, 3], flows: [0, 13, 1, 2], reviews: [1, 13, 1, 3] })
+  })
+  it('keeps the layout on four columns and picks the columns from the width', () => {
+    expect(foldLayout(base, 4)).toEqual(base)
+    expect([gridColsFor(900), gridColsFor(700), gridColsFor(380)]).toEqual([4, 2, 1])
+  })
+})
+
+describe('reading stored layouts', () => {
+  it('drops widgets an older version does not know, and repeated ids', () => {
+    expect(normalizeLayout('project', [{ id: 'future', x: 0, y: 0, w: 2, h: 2 }, { id: 'intro', x: 0, y: 2, w: 3, h: 2 }, { id: 'intro', x: 0, y: 4, w: 1, h: 1 }]))
+      .toEqual([{ id: 'intro', x: 0, y: 0, w: 3, h: 2 }])
+  })
+  it('pulls out-of-grid places inside and drops unknown options', () => {
+    expect(normalizeLayout('project', [{ id: 'notes', x: 3, y: -1, w: 9, h: 40, period: 'month', amount: 7, view: 'grid' }]))
+      .toEqual([{ id: 'notes', x: 0, y: 0, w: 4, h: 12, period: 'month' }])
+    expect(normalizeLayout('project', [{ id: 'notes', x: '0', y: 0, w: 1, h: 1 }])).toEqual([])
+    expect(normalizeLayout('project', 'x')).toBeUndefined()
+  })
+  it('drops unknown screen kinds', () => {
+    expect(normalizeLayouts({ home: [], project: [{ id: 'work', x: 0, y: 0, w: 1, h: 2, amount: 'fit' }] })).toEqual({ project: [{ id: 'work', x: 0, y: 0, w: 1, h: 2, amount: 'fit' }] })
+    expect(normalizeLayouts({ home: [] })).toBeUndefined()
+  })
+})
+
+describe('layouts in UI settings', () => {
+  it('has no layouts by default and replaces the whole map on change', () => {
+    expect(DEFAULT_UI.layouts).toBeUndefined()
+    const saved = normalizeUi({ layouts: { project: base } })
+    expect(saved.layouts?.project).toEqual(base)
+    expect(normalizeUi({ theme: 'dark' }, saved).layouts).toEqual(saved.layouts)
+    expect(normalizeUi({ layouts: {} }, saved).layouts).toBeUndefined()
+    expect('layouts' in normalizeUi({ layouts: null }, saved)).toBe(false)
+  })
+  it('passes the strict contract, which rejects unknown ids, bad bounds and options', () => {
+    const ok = { ...DEFAULT_UI, layouts: { project: [{ id: 'notes', x: 0, y: 5, w: 4, h: 3, period: 'week', amount: 12, view: 'list' }] } }
+    expect(UiSettings.safeParse(ok).success).toBe(true)
+    expect(UiSettings.safeParse(DEFAULT_UI).success).toBe(true)
+    const bad = (p: object) => UiSettings.safeParse({ ...DEFAULT_UI, layouts: { project: [{ id: 'notes', x: 0, y: 0, w: 1, h: 1, ...p }] } }).success
+    expect([bad({ id: 'future' }), bad({ x: 2, w: 3 }), bad({ w: 0 }), bad({ h: 13 }), bad({ period: 'year' }), bad({ amount: 7 }), bad({ view: 'grid' }), bad({ x: 0.5 })]).toEqual([false, false, false, false, false, false, false, false])
+    expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { home: [] } }).success).toBe(false)
+    expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { project: [{ id: 'work', x: 0, y: 0, w: 1, h: 1 }, { id: 'work', x: 1, y: 0, w: 1, h: 1 }] } }).success).toBe(false)
+  })
+})

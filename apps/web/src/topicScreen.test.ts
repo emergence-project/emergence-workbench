@@ -58,6 +58,7 @@ describe('첫 화면 주제 · 노트 섹션', () => {
     expect(new Date(periodStart('today', now))).toEqual(new Date(2026, 9, 7))
     expect(new Date(periodStart('week', now))).toEqual(new Date(2026, 9, 5))
     expect(new Date(periodStart('week', new Date(2026, 9, 11, 9)))).toEqual(new Date(2026, 9, 5)) // 일요일은 그 주 월요일부터
+    expect(new Date(periodStart('month', now))).toEqual(new Date(2026, 9, 1))
     const notes = [row('a', { mtime: new Date(2026, 9, 7, 9).getTime() }), row('b', { mtime: new Date(2026, 9, 5, 1).getTime() }), row('c', { mtime: new Date(2026, 9, 4).getTime() })]
     expect(notesInPeriod(notes, 'today', now).map((n) => n.id)).toEqual(['a'])
     expect(notesInPeriod(notes, 'week', now).map((n) => n.id)).toEqual(['a', 'b'])

@@ -1,0 +1,130 @@
+---
+title: { ko: 노트 화면, en: Note screen }
+summary:
+  ko: 모든 노트는 같은 화면을 씁니다. 오른쪽 사이드바는 정보, 기록, 수정 검토, 에이전트를 보이고, 앱은 노트를 PDF로 컴파일하고 내보냅니다.
+  en: All notes use the same screen. The right sidebar shows the info, the records, the edit review and the agent, and the app compiles and exports notes as PDF.
+code:
+  - apps/web/src/NoteToolbar.tsx
+  - apps/web/src/NoteScreenFrame.tsx
+  - apps/web/src/MarkdownNote.tsx
+  - apps/web/src/NoteHistory.tsx
+  - apps/web/src/historyPaint.ts
+  - apps/web/src/DocInfo.tsx
+  - apps/web/src/RightRail.tsx
+  - apps/web/src/RightSidebar.tsx
+  - apps/web/src/ReviewPane.tsx
+  - apps/web/src/NoteExport.tsx
+  - apps/server/src/fileHistory.ts
+  - apps/server/src/noteExport.ts
+  - apps/server/src/agentCommit.ts
+  - apps/web/src/RecordsPanel.tsx
+  - packages/core/src/pdf-records.ts
+figure: NoteToolbarFigure
+prs: [104, 113, 122, 123, 143, 187, 194, 197, 306, 308, 365, 370, 419, 427, 438, 442]
+---
+<!-- ko -->
+- **모든 노트는 같은 화면을 씁니다.** 화면은 위에서부터 상단바, 탭 바, 노트 머리줄, 본문입니다. 읽기 화면에서 본문은 제목으로 시작하고 인용한 논문으로 끝납니다. 위 그림이 머리줄을 보입니다.
+  - 노트 이름의 `$…$`는 제목, 카드, 사이드바에서 수식으로 보입니다.
+- **사용자가 연필을 누르면 앱이 노트를 수정 상태로 바꿉니다.** 제목 입력란이 머리줄에 옵니다. 머리줄 가운데에서 사용자는 「원문」, 「원문 | 미리보기」, 「바로 보기」를 고릅니다.
+  - Markdown 본문은 편집기가 되고, 앱이 자동으로 저장합니다. 사용자는 눈(Esc)을 눌러 수정을 마칩니다.
+  - LaTeX 본문은 늘 편집기입니다. LaTeX 노트에서 연필은 이름을 수정합니다.
+  - Markdown 편집기는 닫히지 않은 `$$`, `\[`, `\(`에 빨강 물결 밑줄을 긋습니다. 바로 보기에서는 커서가 든 수식에만 밑줄을 긋습니다.
+  - 바로 보기는 커서가 있는 줄과 커서가 든 수식만 원문으로 보입니다. 나머지는 읽기 화면처럼 보입니다. 예를 들어 `>` 인용은 왼쪽 선으로 보입니다.
+- ▶은 노트를 컴파일하고 PDF를 옆 패널에 엽니다.
+- **저장 상태는 머리줄 오른쪽에 있습니다.** 앱은 저장 중, 충돌, 실패와 그 해결 버튼을 숨기지 않습니다. PDF가 노트보다 오래되었으면 앱이 「PDF는 이전 결과」를 보입니다.
+- **이력 보기는 Markdown 노트를 수정한 커밋을 보입니다.** 사용자는 정보 칸 머리줄의 시계로 이력 보기를 켜고 끕니다.
+  - 정보 칸은 커밋마다 이력 카드 하나를 보입니다. 최근 커밋이 위에 있습니다. 카드는 커밋 제목, 바뀐 절, 늘고 준 줄 수, 수정한 사람, 시각, 커밋 번호를 보입니다.
+  - 사용자가 커밋 하나를 고르면 앱이 그 커밋의 변경사항을 본문에 겹쳐 보입니다. 더한 글에는 밑줄 바탕이 있습니다. 에이전트만 수정한 글은 옅은 파랑이고, 사용자가 수정한 글과 함께 수정한 글은 회색입니다. 삭제한 글은 줄을 그어 보입니다.
+  - 사용자가 Shift를 누르고 커밋을 하나 더 고르면 앱이 두 커밋 사이의 변경사항을 모두 보입니다.
+  - 앱은 git 기록만 읽습니다. 그래서 앱을 거치지 않고 파일을 수정한 에이전트는 「나」로 보일 수 있습니다.
+- **오른쪽 사이드바는 정보, 기록, 수정 검토, 에이전트를 보입니다.** 사용자는 상단바 맨 오른쪽 버튼으로 사이드바를 엽니다. 앱은 마지막에 본 칸으로 사이드바를 엽니다. 사용자는 오른쪽 레일로 칸을 고릅니다. 정보가 없는 화면에서는 레일에 정보 버튼이 없습니다. 사용자가 본문을 수정하는 동안에도 사이드바는 열려 있습니다.
+  - 정보는 지금 상태와 지난 이력을 보입니다. 기록은 대화를 보입니다. 수정 검토는 사용자가 정할 변경사항을 보입니다.
+- **수정 검토 칸은 이 노트에서 사용자를 기다리는 제안과 에이전트의 변경사항을 보입니다.** 레일의 수정 검토 버튼이 그 수를 주황으로 보입니다.
+  - 사용자는 변경사항마다 직접 수정하고 승인합니다.
+  - 에이전트가 사용자의 문단을 수정하면 앱은 파일에 쓰지 않습니다. 앱은 그 수정을 본문에 칠한 제안으로 남깁니다. 사용자가 「승인」을 누르면 앱이 파일에 씁니다. 앱은 누가 썼는지 모르는 문단도 사용자의 문단으로 봅니다. 자세한 것은 소개 › 프로젝트 화면 › 수정 검토에 있습니다.
+  - 앱은 에이전트의 변경사항을 그 에이전트의 이름(Claude, Codex, Gemini)으로 git에 커밋하고 GitHub에 올립니다. 그래서 git 기록은 누가 쓴 줄인지 보입니다. 사용자가 커밋하지 않은 변경사항이 노트에 있거나 기본 브랜치가 아니면 앱은 그때 커밋하지 않습니다.
+  - 왼쪽 사이드바의 「수정 검토」 화면은 노트마다 그 노트를 수정한 대화가 기록의 질문이나 지시에서 왔는지, 사용자가 연 대화에서 왔는지 한 줄씩 보입니다.
+- **사용자는 기록 칸에 메모, 할 일, 질문을 남깁니다.** 그냥 쓴 글은 메모입니다. 「할 일」을 켜면 할 일입니다. `@claude`를 적으면 에이전트가 답하는 질문입니다.
+  - 노트를 수정하게 하려면 사용자는 에이전트 칸의 입력란에서 지시합니다.
+  - 기록이 남는 곳은 사용자가 보는 화면이 정합니다. 노트를 열지 않았으면 기록은 프로젝트에 남고, 주제 화면에서는 그 주제에 남습니다. 입력란 아래의 「남길 곳」이 그곳을 보입니다. 노트를 열지 않았으면 기록 칸은 프로젝트의 노트 기록도 함께 보입니다.
+  - 사용자가 「가리키기」를 누르고 화면 한 곳을 누르면 앱이 그 부위의 이름과 글을 기록에 붙입니다. Esc는 취소합니다.
+- **사용자는 그림의 캡션을 골라 그림에 기록을 남깁니다.** 사용자는 「그림 1.」까지 함께 골라도 됩니다. 고른 글 메뉴의 하이라이트와 코멘트는 그 그림 줄에 붙습니다. 코멘트는 「그림」과 파일 이름을 함께 남겨, 에이전트도 그 그림의 기록으로 읽습니다. 사용자는 아직 그림 안의 한 곳을 가리키지 못합니다.
+- **정보 칸은 모든 문서가 같이 쓰는 양식입니다.**
+  - 「기본정보」는 종류, 상태와 다시 열 조건, 요약, 파일 이름, 「고친 때」입니다. 종류는 노트와 그 형식(Markdown, LaTeX)입니다.
+  - 요약은 여러 줄로 200자까지 씁니다. 「- 」는 목록을 만듭니다. 요약이 비어 있으면 앱이 본문의 첫 문단을 옅게 보입니다.
+  - 「고친 때」는 이 파일의 마지막 커밋의 날짜와 수정한 사람입니다. 에이전트는 이름으로 보이고 사용자는 「나」로 보입니다. 커밋하지 않은 변경사항이 있으면 앱이 「올리기 전 고침 있음」을 보입니다.
+  - 「노트」 절은 성격과 주제를 보입니다. 첫 번째 주제가 주 주제입니다.
+  - 그 아래 목록은 본문에 쓴 개념노트, 이 노트를 인용한 노트, 이 노트가 증명하는 진술입니다. 앱이 이 목록을 계산합니다. 두 링크 목록은 본문의 `[[링크]]`에서 옵니다. 목록은 다섯 개까지 보이고, 「N개 더 보기」가 나머지를 펼칩니다.
+  - 정보 칸은 값이 있는 줄만 보입니다. 이름은 본문 맨 위에 있으므로 정보 칸에 없습니다.
+  - 사용자가 정보 칸의 연필을 켜면 요약, 성격, 주제를 수정합니다. 그때는 빈 칸도 보입니다. 앱이 계산하는 목록은 비면 계속 숨습니다.
+  - 앱은 연필을 끌 때 요약을 저장합니다. 저장하지 못하면 정보 칸은 수정 상태로 남고 적던 글도 남습니다.
+- **앱은 노트를 늘 왼쪽 패널에 엽니다.** 그 노트의 PDF가 있으면 앱이 오른쪽 패널에 PDF를 함께 엽니다. PDF가 없으면 노트가 패널 하나를 다 씁니다. 컴파일하면 오른쪽에 PDF가 열립니다. 앱은 탭과 배치를 기억합니다. 앱은 예전의 노트와 PDF를 다시 열지 않습니다.
+- **컴파일은 프로젝트 서식을 기본값으로 씁니다.** ⋯ 메뉴의 「컴파일 서식 고르기…」는 「컴파일 설정」 상자를 엽니다. 이 상자에서 사용자는 서식, 저자, 날짜를 바꾸거나 기본값으로 되돌립니다. 이 브라우저는 고른 값을 프로젝트마다 기억하고, 원고와 노트의 값을 따로 기억합니다. 머리에 서식이 있는 LaTeX 파일에는 서식 고르기가 없습니다.
+  - 저자는 넣기와 넣지 않기를 고르고, 넣으면 순서를 고릅니다. 날짜는 없음, 오늘, 지정입니다.
+  - 내보내기는 「내보내기 설정」 상자를 엽니다. 두 상자는 같은 서식, 저자, 날짜를 씁니다. 원고는 저자를 넣는 것이 기본값이고, 노트는 넣지 않는 것이 기본값입니다.
+- **컴파일 설정의 「기록 넣기」를 켜면 앱이 그 노트의 기록을 PDF 주석으로 넣습니다.** 기본값은 끔입니다. 내보내기에는 기록을 넣지 않습니다. 사용자는 진행 중인 기록만 넣거나 완료한 기록까지 넣습니다.
+  - 고른 글이 있는 기록은 하이라이트가 됩니다. 사용자가 하이라이트를 누르면 기록 글과 답이 보입니다. 고른 글이 표시 수식, 표, 제목, 코드에 걸치면 기록은 그 자리의 쪽지가 됩니다. 고른 글이 없는 기록은 문서 맨 앞의 쪽지 하나에 모입니다.
+  - 노트 파일은 바뀌지 않습니다. 미리보기와 Acrobat에서도 주석이 보입니다.
+  - 앱은 Markdown 노트와 본문만 있는 LaTeX 노트에만 기록을 넣습니다. 하이라이트는 XeLaTeX로 컴파일할 때만 들어갑니다. 다른 엔진에서는 하이라이트 대신 그 자리의 쪽지가 들어갑니다.
+  - 기록을 넣은 PDF를 만들지 못하면 앱이 기록 없이 다시 만들고 알립니다. 오류가 있어도 PDF가 생겼으면 앱은 그 PDF를 둡니다.
+- 사용자는 노트마다 내보내거나, 원고 화면에서 여러 노트를 골라 한 번에 내보냅니다.
+### 결정
+- 2026-10-28 **「노트에 적용」을 없애고, 에이전트의 변경사항은 수정 검토에서 승인한다.**
+- 2026-11-21 **기록 칸에서 종류 고르는 줄과 「지시」를 뺀다.** 노트를 수정하게 하는 지시는 에이전트 칸에서 한다.
+- 2026-11-23 **터미널을 오른쪽 사이드바에서 빼고 에이전트 대화 창 안에 둔다.**
+- 2026-11-28 **머리줄에서 시계와 코멘트를 뺀다.** 이력은 정보 칸의 시계가, 기록은 오른쪽 레일이 연다.
+- 2026-11-30 **정보 칸은 모든 문서가 같은 양식을 쓴다.**
+- 2026-12-01 **수정 검토 칸을 오른쪽 사이드바에 두고, 이력은 소개 이력과 같은 카드를 쓴다.**
+<!-- en -->
+- **All notes use the same screen.** From the top, the screen has the top bar, the tab bar, the note header row and the body. In the reading view, the body starts with the title and ends with the cited papers. The figure above shows the header row.
+  - `$…$` in a note name shows as math in the title, on cards and in the sidebar.
+- **When you click the pencil, the app puts the note in edit mode.** The title input moves into the header row. In the middle of the header row, you select "Source", "Source | Preview" or "Live".
+  - A Markdown body becomes an editor, and the app saves it automatically. Click the eye (Esc) to stop editing.
+  - A LaTeX body is always an editor. In a LaTeX note, the pencil edits the name.
+  - The Markdown editor puts a red wavy underline under an unclosed `$$`, `\[` or `\(`. In Live, it underlines only the math that holds the cursor.
+  - Live shows the source only for the line with the cursor and the math that holds the cursor. The rest looks like the reading view. For example, a `>` quote shows with a line on the left.
+- ▶ compiles the note and opens the PDF in the side panel.
+- **The save status is at the right of the header row.** The app does not hide Saving, Conflict, Failed and their resolve buttons. If the PDF is older than the note, the app shows "PDF is an earlier result".
+- **The history view shows the commits that edited a Markdown note.** Use the clock in the header row of the Info column to turn the history view on and off.
+  - The Info column shows one history card for each commit. The newest commit is at the top. A card shows the commit title, the changed sections, the numbers of added and removed lines, the person who edited, the time and the commit number.
+  - When you select one commit, the app shows the changes of that commit over the body. Added text has an underlined background. Text that only an agent edited is light blue. Text that you edited, alone or with an agent, is grey. Deleted text shows with a line through it.
+  - When you hold Shift and select one more commit, the app shows all changes between the two commits.
+  - The app reads only the git history. So an agent that edited the file outside the app can show as "Me".
+- **The right sidebar shows the info, the records, the edit review and the agent.** Open the sidebar with the button at the right end of the top bar. The app opens the sidebar with the column that you saw last. Use the right rail to select the column. On a screen without info, the rail has no Info button. The sidebar stays open while you edit the body.
+  - The info shows the current state and the past history. The records show conversations. The edit review shows the changes that you decide on.
+- **The Edit review column shows the suggestions and the agent changes in this note that wait for you.** The Edit review button on the rail shows their number in orange.
+  - You edit each change yourself and approve it.
+  - When an agent edits your paragraph, the app does not write the file. The app keeps the edit as a suggestion that is painted on the body. When you click "Approve", the app writes the file. The app also treats a paragraph with an unknown author as your paragraph. About › Project screen › Edit review gives the details.
+  - The app commits the changes of an agent to git with the name of that agent (Claude, Codex, Gemini) and pushes them to GitHub. So the git history shows who wrote each line. If the note has changes that you have not committed, or if the branch is not the default branch, the app does not commit at that time.
+  - The "Edit review" screen in the left sidebar shows, for each note, one line for each conversation that edited the note: whether it came from a question or instruction in the records, or from a conversation that you opened.
+- **In the Records column, you leave memos, to-dos and questions.** Plain text is a memo. When you turn on "To-do", it is a to-do. When you write `@claude`, it is a question that an agent answers.
+  - To make an agent edit the note, give the instruction in the input of the Agent column.
+  - The screen that you see sets where a record goes. If no note is open, the record goes to the project. On a topic screen, it goes to that topic. "Saved to" below the input shows that place. If no note is open, the Records column also shows the note records of the project.
+  - When you click "Point" and then click a place on the screen, the app attaches the name and the text of that part to the record. Esc cancels.
+- **To leave a record on a figure, select its caption.** You can also select "Figure 1." with it. Highlights and comments from the selection menu attach to that figure line. A comment keeps "Figure" and the file name, so agents also read it as a record of that figure. You cannot point to one place inside a figure yet.
+- **The Info column is a form that all documents share.**
+  - "Basic info" is the kind, the status and the reopen condition, the summary, the file name and "Last changed". The kind is note and its format (Markdown, LaTeX).
+  - The summary has several lines and up to 200 characters. "- " makes a list. If the summary is empty, the app shows the first paragraph of the body in faint text.
+  - "Last changed" is the date and the person of the last commit of this file. An agent shows by its name, and you show as "Me". If there are changes that are not committed, the app shows "Changes not yet committed".
+  - The "Note" section shows the kind and the topics. The first topic is the main topic.
+  - The lists below are the concept notes that the body uses, the notes that cite this note, and the statements that this note proves. The app calculates these lists. The two link lists come from `[[links]]` in the body. A list shows up to five items, and "Show N more" shows the rest.
+  - The Info column shows only lines that have a value. The name is at the top of the body, so it is not in the Info column.
+  - When you turn on the pencil of the Info column, you edit the summary, the kind and the topics. Then empty fields also show. Lists that the app calculates stay hidden when they are empty.
+  - The app saves the summary when you turn off the pencil. If the save fails, the Info column stays in edit mode and the text that you wrote stays.
+- **The app always opens a note in the left panel.** If the note has a PDF, the app also opens the PDF in the right panel. If there is no PDF, the note uses the full panel. When you compile, the PDF opens on the right. The app remembers the tabs and the layout. The app does not open old notes and PDFs again.
+- **Compile uses the project template as the default.** "Choose compile template…" in the ⋯ menu opens the "Compile settings" box. In this box, you change the template, the authors and the date, or reset them to the defaults. This browser remembers your choice for each project, separately for manuscripts and notes. A LaTeX file with its own preamble has no template choice.
+  - For the authors, select include or do not include, and if you include them, select the order. The date is none, today or a set date.
+  - Export opens the "Export settings" box. The two boxes use the same template, authors and date. The default for manuscripts is to include the authors, and the default for notes is not to include them.
+- **When you turn on "Include records" in the compile settings, the app puts the records of the note in the PDF as annotations.** The default is off. Export does not include records. You include only open records or also done records.
+  - A record with selected text becomes a highlight. When you click the highlight, the record text and its answers show. If the selected text crosses a display equation, a table, a heading or code, the record becomes a note at that place. Records without selected text collect in one note at the start of the document.
+  - The note file does not change. Preview and Acrobat also show the annotations.
+  - The app includes records only in Markdown notes and in LaTeX notes that hold only the body. Highlights go in only when the app compiles with XeLaTeX. With other engines, a note at that place goes in instead of a highlight.
+  - If the app cannot make the PDF with the records, it makes the PDF again without the records and tells you. If a PDF was made despite errors, the app keeps that PDF.
+- Export each note, or select several notes on the manuscript screen and export them together.
+### Decisions
+- 2026-10-28 **Remove "Apply to note". Approve agent changes in the edit review.**
+- 2026-11-21 **Remove the kind selector and "Instruction" from the Records column.** Give instructions to edit a note in the Agent column.
+- 2026-11-23 **Move the terminal from the right sidebar into the agent conversation window.**
+- 2026-11-28 **Remove the clock and Comment from the header row.** The clock in the Info column opens the history, and the right rail opens the records.
+- 2026-11-30 **The Info column uses the same form for all documents.**
+- 2026-12-01 **Put the Edit review column in the right sidebar, and use the same cards as About history for the note history.**

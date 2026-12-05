@@ -1,23 +1,15 @@
 /* 프로젝트 첫 화면 (OverviewPage) */
-/* 왼쪽 제목·설명·카드와 오른쪽 작업은 같은 높이에서 시작한다. */
-/* 카드는 한 줄에 4장 고정 (10/15 12:09 사용자). 문서 폭은 주제 화면과 같은 카드 4장 폭이고, 사이드바를 열어 조금 좁으면 카드가 그만큼 줄어든다.
-   본문이 700px보다 좁으면 184px 카드가 들어가는 만큼만 */
-.page-body.landing { max-width: calc(4 * var(--kc-card-width) + 3 * var(--kc-card-gap) + 2 * var(--sp-6)); gap: var(--sp-5); container-type: inline-size; }
-.landing .kc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* 12/5 위젯 격자 (parts/WidgetGrid.tsx, styles/parts/widget-grid.css): 가로 4칸 중 주제가 3칸이라, 문서 폭은 주제 카드 4장이 3칸에 들어가는 폭까지 넓힌다
+   ((4장 폭 - 칸 간격 둘) × 4/3 + 칸 간격 셋). 사이드바를 열어 좁으면 카드가 그만큼 줄어든다. 카드 수는 위젯 폭에서 잰다(OverviewPage useCardFit) */
+.page-body.landing { max-width: calc((4 * var(--kc-card-width) + 3 * var(--kc-card-gap) - 32px) * 4 / 3 + 48px + 2 * var(--sp-6)); gap: var(--sp-5); }
 .landing .kc-grid > .kc, .landing .kc-grid > .doc-card, .landing .kc-grid > .kc-new { width: 100%; }
-@container (max-width: 700px) { .landing .kc-grid { grid-template-columns: repeat(auto-fill, var(--kc-card-width)); } .landing .kc-grid > .kc, .landing .kc-grid > .doc-card, .landing .kc-grid > .kc-new { width: var(--kc-card-width); } }
 .issues > summary { cursor: pointer; }
-/* 머리 두 칸(10/15 09:55 피드백, 시안 A): 왼쪽 제목·설명·성격, 오른쪽 작업 패널. 주제 카드는 그 아래 전체 폭.
-   작업 패널은 크기를 내용에서 재지 않아(contain: size) 줄 높이가 머리(최소 --landing-work-min-height)로 정해진다.
-   넘치는 묶음은 NowPanel이 접어 "모두 보기" 옆에 수만 적는다. */
-.landing-cols {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(var(--landing-work-min-width), var(--landing-work-width));
-  gap: var(--sp-5);
-  align-items: stretch;
-}
-.landing-cols > .now { contain: size; min-height: var(--landing-work-min-height); overflow: hidden; }
-@container (max-width: 760px) { .landing-cols { grid-template-columns: minmax(0, 1fr); } .landing-cols > .now { contain: none; min-height: 0; } }
+/* 위젯 칸 안: 작업 패널은 칸 높이를 채우고 넘치는 줄은 NowPanel이 접어 "+n"으로 센다. 주제 · 노트는 머리 아래를 굴리지 않고 자르다가, 펼치면 칸 안에서 굴린다 */
+.wg-body > .now { flex: 1; min-height: 0; overflow: hidden; }
+.ov-widget { flex: 1; min-height: 0; }
+.ov-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-3); overflow: hidden; }
+.ov-scroll.open { overflow-y: auto; }
+.ov-note-list { flex: none; }
 .main-empty { min-width: 0; }
 .chapters { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
 .chapter-wrap + .chapter-wrap .chapter, .chapter-wrap + .chapter.loose { border-top: 1px solid var(--line); }
@@ -109,7 +101,6 @@ button.t:hover { text-decoration: underline; }
 
 /* ---------- 첫 화면 왼쪽: 주제 섹션 · 노트 섹션 (10/5 시안 "프로젝트 첫 화면", OverviewPage ProjectCards) ---------- */
 .ov-sec { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
-.ov-sec + .ov-sec { margin-top: var(--sp-4); }
 .ov-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); min-width: 0; }
 .ov-head .land-h { margin: 0; }
 .ov-head .sp { flex: 1; }
@@ -129,3 +120,11 @@ button.t:hover { text-decoration: underline; }
 .ov-state { display: inline-flex; align-items: center; gap: 3px; margin-left: var(--sp-2); color: var(--text-2); }
 /* 할 일 줄의 완료 칸 (10/19): 기록 탭의 할 일 칸과 같은 체크 칸 */
 input.now-done { margin: 0; width: 13px; height: 13px; align-self: center; justify-self: center; cursor: pointer; }
+/* 파일 끝에 둔다: 위의 같은 무게 규칙보다 뒤여야 한다. 좁은 위젯(1칸, 약 180px): 제목이 한 낱말 뒤에 잘리지 않게, 태그 · 진행 · 날짜는 둘째 줄로 내리고 제목은 두 줄까지 */
+.wg-body > .now { container: now / inline-size; }
+@container now (max-width: 260px) {
+  .now-row { grid-template-columns: 14px minmax(0, 1fr); row-gap: 2px; }
+  .now-list:not(.marked) .now-row { grid-template-columns: minmax(0, 1fr); }
+  .now-row .now-end { grid-column: -2 / -1; align-self: start; justify-self: start; }
+  .now-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+}
