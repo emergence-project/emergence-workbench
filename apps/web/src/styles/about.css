@@ -294,6 +294,17 @@ button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
 .about-parts :is(th, td):last-child { width: 28%; }
 .parts-look { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .parts-look > .kcard { flex: 1; min-width: 0; }
+/* 상태별 모양: 밝게 · 어둡게 판 (partsStates.tsx가 :root 값 규칙을 판에 다시 적는다) */
+.parts-states-h { margin: var(--sp-5) 0 var(--sp-2); }
+.parts-states { display: grid; gap: var(--sp-3); }
+.parts-states > p { margin: 0; font-size: var(--fs-sm); }
+.ps-panel { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-3); overflow-x: auto; }
+.ps-title { font-size: var(--fs-sm); color: var(--text-3); margin-bottom: var(--sp-2); }
+.ps-table { border-collapse: collapse; font-size: var(--fs-sm); }
+.ps-table :is(th, td) { padding: var(--sp-1) var(--sp-2); text-align: left; vertical-align: middle; white-space: nowrap; }
+.ps-table th { font-weight: var(--fw-normal); color: var(--text-3); }
+.ps-panel button.ps-focus { outline: auto; } /* 버튼 부품은 자기 초점 모양이 없어 브라우저 기본 초점선을 쓴다: 견본은 그것을 그린다 */
+.ps-table td:first-child code { font-size: var(--fs-xs); color: var(--text-2); }
 /* 소개 그림의 선 그림 모양이 에이전트 로고에 걸리지 않게 */
 .about-parts .ag-logo { width: 12px; height: 12px; fill: currentColor; stroke: none; }
 .about-parts .ag-logo.cc { fill: var(--ag-cc-logo); }

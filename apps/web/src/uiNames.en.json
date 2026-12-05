@@ -1571,5 +1571,6 @@
   "버튼 높이": "Button height",
   "켜짐 표시": "On state",
   "글자 버튼 굵기": "Text button weight",
-  "글자 버튼 밑줄": "Text button underline"
+  "글자 버튼 밑줄": "Text button underline",
+  "상태별 모양": "Looks by state"
 }
