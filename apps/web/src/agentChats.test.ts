@@ -3,7 +3,8 @@ import { commentMessage } from './AgentChanges'
 import { effortsOf, notifyWhy, fitEffort, modelName } from './AgentChats'
 import { tokensName } from './agentTokens'
 import { answerText, chatLog, procName, procSummary, stepsSummary } from './WorkLog'
-import { fitMenu, menuAt, nextTrust, sideQuestion, trustOf } from './ChatComposer'
+import { menuAt, nextTrust, sideQuestion, trustOf } from './ChatComposer'
+import { fitMenu } from './parts/PopButton'
 import { familyName, familyOf, modelFamilies, pickFamily, readyAgent } from './AgentPick'
 
 describe('에이전트 입력란', () => {

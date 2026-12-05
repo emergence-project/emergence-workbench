@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, api, APP_RID, type ChatRow, type ChatScope } from './api'
-import { PopButton } from './ChatComposer'
+import { PopButton } from './parts/PopButton'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'

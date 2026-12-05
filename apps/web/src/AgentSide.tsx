@@ -2,7 +2,8 @@
 // 프로젝트 밖 화면(홈 · 피드백 · 소개 · 설정 …)의 오른쪽 사이드바: 맨 위에 「중앙」, 그 아래 모든 프로젝트의 최근 대화, 아래 입력란은 중앙에게 말한다.
 // 대화를 누르면 이 사이드바 안에서 연다(페이지를 옮기지 않음). 프로젝트 화면은 원래의 오른쪽 사이드바 에이전트 탭을 쓰고, 그 목록 맨 위에도 「중앙」이 있다
 import { useEffect, useState, type ReactNode } from 'react'
-import { Composer, PopButton } from './ChatComposer'
+import { Composer } from './ChatComposer'
+import { PopButton } from './parts/PopButton'
 import { useNewChatAccount, useStartKinds } from './AgentPick'
 import { kindStart } from '@rw/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'

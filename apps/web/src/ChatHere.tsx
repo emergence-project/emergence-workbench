@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { devicesApi } from './api'
-import { PopButton } from './ChatComposer'
+import { PopButton } from './parts/PopButton'
 import { readOnlyText } from './DeviceList'
 import { HERE, t } from './i18n'
 import { Icon } from './icons'
