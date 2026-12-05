@@ -73,7 +73,14 @@ function skillsIn(root: string): { id: string; dir: string; name: string; descri
   })
 }
 
-/** 사용자 범위 MCP 서버 (~/.claude.json mcpServers). 앱 MCP와 이름이 겹치는 것은 뺀다 */
+/**
+ * 앱 밖 에이전트에게 등록하는 이 앱의 MCP 이름 (scripts/register-agents.sh NAME, agentExtras.test.ts가 견준다).
+ * 앱 안 대화는 같은 서버를 앱 MCP로 이미 받는다. 사용자 범위에 등록된 이 서버까지 붙이면 종류별 도구 목록(12/5 ④)을 건너 연구 쓰기 도구가 다시 보이고,
+ * 그 호출은 앱 도구의 판정이 아니라 모르는 도구의 카드로 간다 (12/5 시험: 앱 고치기 대화가 add_journal · edit_note를 이 서버에서 받았다)
+ */
+export const OUTSIDE_MCP_NAME = 'emergence-workbench'
+
+/** 사용자 범위 MCP 서버 (~/.claude.json mcpServers). 앱 MCP와 이름이 겹치는 것과 앱 밖용으로 등록한 이 앱의 MCP는 뺀다 */
 export function userConnectors(reserved: string): Record<string, McpConfig> {
   let raw: unknown
   try { raw = JSON.parse(fs.readFileSync(path.join(home(), '.claude.json'), 'utf8')) } catch { return {} }
@@ -81,7 +88,7 @@ export function userConnectors(reserved: string): Record<string, McpConfig> {
   if (!servers || typeof servers !== 'object') return {}
   const out: Record<string, McpConfig> = {}
   for (const [name, c] of Object.entries(servers as Record<string, unknown>)) {
-    if (name === reserved || !c || typeof c !== 'object') continue
+    if (name === reserved || name === OUTSIDE_MCP_NAME || !c || typeof c !== 'object') continue
     const cfg = c as McpConfig
     if (typeof cfg.command === 'string' || typeof cfg.url === 'string') out[name] = cfg
   }
