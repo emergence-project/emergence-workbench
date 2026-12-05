@@ -188,7 +188,7 @@ export function AboutFixTab({ root, partName, sectionKey }: {
         <b>{t(`담은 곳 ${basket.length}`, `${basket.length} added`)}</b>
         {basket.length > 0 && <ul>{basket.map((c) => (
           <li key={`${c.part} ${c.where}`}><span title={`${c.before} → ${c.after}`}>{c.part === partName ? c.where : `${c.part} › ${c.where}`}</span>
-            <IconButton aria-label={t('제거', 'Remove')} data-tip={t('제거', 'Remove')} onClick={() => setBasket((b) => b.filter((x) => x !== c))}>{Icon.x}</IconButton></li>
+            <IconButton sm aria-label={t('제거', 'Remove')} data-tip={t('제거', 'Remove')} onClick={() => setBasket((b) => b.filter((x) => x !== c))}>{Icon.x}</IconButton></li>
         ))}</ul>}
         <input className="about-fix-line" data-ui="바라는 점" value={wish} onChange={(e) => setWish(e.target.value)} disabled={busy}
           placeholder={t('바라는 점 (줄 추가 · 순서 변경처럼 글로 하기 어려운 것)', 'Other wishes (things hard to do as text, such as adding a row or reordering)')} aria-label={t('바라는 점', 'Other wishes')} />

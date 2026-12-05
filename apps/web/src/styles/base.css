@@ -41,11 +41,7 @@ kbd { font: var(--fs-2xs) "SF Mono", Menlo, monospace; border: 1px solid var(--l
 .body.no-side { --col-side: ; }
 .body.with-rrail { --col-main: minmax(0, 1fr); --col-rrail: 44px; }
 
-.icon-btn { width: 28px; height: 28px; border-radius: var(--r-sm); display: grid; place-items: center; color: var(--text-2); }
-.icon-btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
-.icon-btn:disabled { opacity: .35; cursor: default; }
-.icon-btn.on { background: var(--bg-hover); color: var(--text); }
-.icon-btn svg, .rail-btn svg, .segmented svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rail-btn svg, .segmented svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
 .segmented { display: inline-flex; gap: 2px; padding: 3px; background: var(--bg-sunken); border-radius: var(--r-md); }
 .segmented button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 3px 14px; border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--text-2); }
@@ -114,16 +110,6 @@ kbd { font: var(--fs-2xs) "SF Mono", Menlo, monospace; border: 1px solid var(--l
 .scroll { overflow: auto; flex: 1; min-height: 0; }
 .page-body { max-width: 760px; margin: 0 auto; padding: var(--sp-6) var(--sp-6) 64px; display: flex; flex-direction: column; gap: var(--sp-6); }
 
-.btn { display: inline-flex; align-items: center; gap: 6px; height: var(--input-h); padding: 0 var(--sp-3); border-radius: var(--r-sm); border: 1px solid var(--line-strong); font-size: var(--fs-sm); color: var(--text); background: var(--bg); white-space: nowrap; }
-.btn:hover:not(:disabled) { background: var(--bg-hover); }
-.btn.primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); font-weight: var(--fw-strong); }
-.btn.primary:hover:not(:disabled) { background: var(--primary); opacity: .88; }
-.btn.ghost { border-color: transparent; background: transparent; }
-.btn:disabled { opacity: .5; cursor: default; }
-/* 기호만 있는 버튼 (10/4 15:52 "원고 컴파일, 내보내기 모두 기호로"): title·aria-label에 하는 일을 적는다 */
-.btn.btn-icon { padding: 0 var(--sp-2); justify-content: center; }
-.btn.btn-icon svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.btn.primary.btn-icon svg { fill: currentColor; }
 .kbd { font-size: var(--fs-2xs); opacity: .7; }
 
 .h-title { font-size: var(--fs-xl); font-weight: var(--fw-title); margin: 0; letter-spacing: -.01em; }
@@ -142,6 +128,7 @@ kbd { font: var(--fs-2xs) "SF Mono", Menlo, monospace; border: 1px solid var(--l
 .legend-row span { display: inline-flex; align-items: center; gap: 5px; }
 
 .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+/* 부품 예외: 다른 요소의 .next 규칙. 그림 넘기기 아이콘 버튼(.gallery-nav.next)과 이름만 겹친다 */
 .next { font-size: var(--fs-sm); }
 .next b { font-weight: var(--fw-strong); margin-right: 6px; }
 
@@ -247,7 +234,9 @@ body.resizing iframe, body.resizing canvas { pointer-events: none; }
 .hover-actions { opacity: 0; transition: opacity .12s; }
 @media (hover: none) { .hover-actions { opacity: 1; } }
 /* 좁은 칸에서는 항목 행동을 늘 보여 준다. 넓은 본문 목록은 가리킬 때만 보인다. */
+/* 부품 예외: 같은 줄이 넓은 본문에서는 기본 색, 좁은 칸에서만 옅게 */
 :is(.rs, .pl-rs, .fg-rs) .hover-actions { opacity: 1; color: var(--text-3); }
+/* 부품 예외: 같은 줄이 넓은 본문에서는 기본 색, 좁은 칸에서만 옅게 */
 :is(.rs, .pl-rs, .fg-rs) .hover-actions .icon-btn:not(:hover):not(:focus-visible) { color: var(--text-3); }
 
 /* 계정 단추 (11/19): GitHub 사진 또는 이름 머리글자 동그라미, 끊긴 연결이 있으면 오른쪽 아래 빨간 점 */

@@ -3,9 +3,10 @@
 .ts-head { display: flex; flex-direction: column; gap: var(--sp-2); max-width: 760px; }
 .ts-title { display: flex; align-items: flex-start; gap: var(--sp-1); min-width: 0; }
 .ts-title .h-title { margin: 0 var(--sp-1) 0 0; min-width: 0; overflow-wrap: anywhere; line-height: var(--input-h); }
-.ts-title .icon-btn { height: var(--input-h); }
 .ts-actions { display: flex; align-items: center; gap: var(--sp-1); flex: none; margin-left: auto; }
-.ts-star { flex: none; font-size: var(--fs-lg); color: var(--text-3); line-height: 1; }
+/* 부품 예외: 기호가 글자 별이라 크기를 정한다 */
+.ts-star { flex: none; font-size: var(--fs-lg); line-height: 1; }
+/* 부품 예외: 켜진 별은 바탕 없이 기호만 진하게 */
 .ts-star.starred { color: var(--text-2); }
 .ts-desc { font-size: var(--fs-md); color: var(--text-2); line-height: 1.6; }
 .ts-desc p { margin: 0; }

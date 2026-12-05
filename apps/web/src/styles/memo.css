@@ -84,9 +84,8 @@ button.memo-chip.on:hover { border-color: transparent; }
 .toast .toast-close { pointer-events: auto; color: inherit; width: 22px; height: 22px; flex: none; }
 .toast .toast-close:hover { background: color-mix(in srgb, var(--bg) 20%, transparent); color: inherit; }
 .mi-actions.icons { gap: 0; }
-.mi-actions.icons .icon-btn { color: var(--text-3); } /* 크기는 .icon-btn.sm (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
+/* 크기 · 색은 IconButton sm muted (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
 .mi-actions.icons .icon-btn svg { width: 14px; height: 14px; }
-.mi-actions.icons .icon-btn:hover { color: var(--text); }
 /* 항목의 고치기·지우기는 항목 오른쪽 위 (디자인 시스템 4절 "자리") */
 .memo-item { position: relative; }
 .memo-item .mi-actions.icons { position: absolute; top: var(--sp-2); right: var(--sp-2); }

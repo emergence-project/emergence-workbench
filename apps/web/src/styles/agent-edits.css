@@ -59,6 +59,7 @@ img.ae-del, canvas.ae-del { background: none; outline: 3px solid var(--paint-pin
 .ae-expand { position: relative; } /* 크기는 .icon-btn.sm (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
 .ae-expand:focus-visible { outline: 2px solid var(--text-2); }
 .ae-expand[aria-disabled="true"] { opacity: .3; cursor: default; }
+/* 부품 예외: aria-disabled는 disabled가 아니라 가리킬 때의 모양을 여기서 지운다 */
 .ae-expand[aria-disabled="true"]:hover { color: var(--text-2); background: none; }
 .ae-ctx { border-bottom: 1px dashed var(--line-strong); color: var(--text-3); }
 .ae-ctx > div { grid-column: 2 / 4; padding: var(--sp-1) var(--sp-3); border-left: 1px solid var(--line); }

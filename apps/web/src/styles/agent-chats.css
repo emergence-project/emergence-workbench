@@ -204,7 +204,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-compose-model { display: inline-flex; align-items: center; gap: 2px; flex: none; }
 /* 권한 이름은 다 보이고 ?가 바로 옆에 붙는다. 좁으면 모델 단추가 줄어든다 (10/31 시안 6절) */
 .ac-pop:has(> [data-ui="맡기는 정도"]), .ac-help { flex: none; }
-.ac-help { color: var(--text-3); }
 .ac-pop { position: relative; display: inline-flex; min-width: 0; }
 .ac-pop-btn { display: inline-flex; align-items: center; gap: var(--sp-1); height: 26px; min-width: 0; padding: 0 var(--sp-2); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: inherit; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .ac-pop-btn:hover, .ac-pop-btn.on { background: var(--bg-hover); color: var(--text); }
@@ -295,7 +294,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-review-pick { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: var(--sp-1) 0; }
 .ac-review-who { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); }
 .ac-changes-btn { gap: var(--sp-1); white-space: nowrap; }
-.ac-changes-btn.on, .ac-head .btn.on { background: var(--bg-hover); }
 .ac-head-menu { right: 0; top: calc(100% + var(--sp-1)); }
 .ac-head-menu button.danger { color: var(--danger); }
 .ac-head-menu button:disabled { color: var(--text-3); cursor: default; }
@@ -335,6 +333,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .side-scroll:has(> .ac-list) { display: flex; flex-direction: column; }
 .side-scroll > .ac-list { flex: 1 0 auto; }
 .ac-side-foot { margin-top: auto; position: sticky; bottom: 0; display: flex; padding-top: var(--sp-1); background: var(--bg-side); border-top: 1px solid var(--line); }
+/* 부품 예외: 아이콘에 보관 수를 붙인 버튼이라 폭이 늘고 수는 작은 글자 */
 .ac-archive-btn { width: auto; padding: 0 6px; display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); }
 .ac-archive-h { padding: var(--sp-1) var(--sp-2) 0; font-weight: var(--fw-strong); }
 
@@ -366,19 +365,22 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 /* 글 복사 (내 지시 · 에이전트 글 · 계획): 오른쪽 위, 올려 두거나 고르면 보이고 좁은 패널에서는 늘 */
 .ac-me, .ac-text { position: relative; }
 .ac-copy { opacity: 0; }
+/* 부품 예외: 글 위에 떠서 밑의 글이 비치지 않게 바탕을 채운다 */
 .ac-text > .ac-copy { position: absolute; top: 2px; right: 2px; background: var(--bg); }
 /* 내 지시의 복사 · 되돌리기는 말풍선 왼쪽 바깥에 나란히 (10/22: 말풍선 글을 가리지 않게) */
+/* 부품 예외: 같은 복사 버튼(CopyButton)이 카드 · 계획에서는 기본 색, 내 지시 옆에서만 옅게 */
 .ac-me > .ac-copy { position: absolute; top: 2px; right: calc(100% + var(--sp-1)); color: var(--text-3); }
 .ac-me:hover > .ac-copy, .ac-text:hover > .ac-copy, .ac-copy:focus-visible { opacity: 1; }
 .ac-panel .ac-copy { opacity: 1; }
 /* 여기로 되돌리기: 복사 왼쪽 */
-.ac-rewind { position: absolute; top: 2px; right: calc(100% + var(--sp-1) + var(--input-h-sm)); opacity: 0; color: var(--text-3); }
+.ac-rewind { position: absolute; top: 2px; right: calc(100% + var(--sp-1) + var(--input-h-sm)); opacity: 0; }
 .ac-me:hover > .ac-rewind, .ac-rewind:focus-visible, .ac-panel .ac-rewind { opacity: 1; }
 .ac-panel .ac-text { padding-right: 28px; }
 .ac-panel .ac-me { max-width: 80%; }
 /* 위로 올려 읽는 중에 새 줄이 오면: 입력란 위 가운데 「최신으로」 */
 .ac-compose { position: relative; }
-.ac-compose > .ac-latest { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); width: auto; margin: 0 0 var(--sp-2); box-shadow: var(--shadow); background: var(--bg); }
+/* 부품 예외: 대화 위에 떠 있는 버튼이라 그림자 */
+.ac-compose > .ac-latest { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); width: auto; margin: 0 0 var(--sp-2); box-shadow: var(--shadow); }
 .ac-latest svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ac-usage { display: flex; flex-direction: column; gap: 2px; }
 
@@ -397,7 +399,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-group-name .n { color: var(--text-3); font-size: var(--fs-xs); font-weight: var(--fw-normal); }
 .ac-group-name .tree-chev { width: auto; height: auto; }
 .ac-group-h.open .tree-chev span { transform: rotate(90deg); }
-.ac-group-h .icon-btn { color: var(--text-3); }
 /* 프로젝트 묶음은 굵은 이름과 묶음 사이 여백만으로 가른다 (10/31 시안 2절: 띠 · 선 · 색 없이) */
 .ac-group + .ac-group { margin-top: var(--sp-2); }
 
@@ -424,8 +425,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-info-place { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; }
 .ac-info-sub { display: block; font-size: var(--fs-sm); }
 .ac-info-out > .a, .ac-info-out > .ac-file { min-width: 0; margin-right: var(--sp-1); }
-.ac-info-out .icon-btn { flex: none; color: var(--text-3); }
-.ac-info-out .icon-btn:hover { color: var(--text); }
+.ac-info-out .icon-btn { flex: none; }
 /* 중앙 새로 시작 (11/30): 모델 · 컨텍스트 막대 아래 「새로 시작」, 넘길 요약 창, 입력란 위 「길어졌어요」 띠(무채색 점) */
 .ac-fresh-row { margin: var(--sp-2) 0; }
 .ac-fresh-text { width: 100%; font-size: var(--fs-sm); line-height: 1.5; }

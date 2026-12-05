@@ -54,6 +54,8 @@ export function rawParts(source: string): { line: number; cls: string }[] {
 type Look = { component: string; base: string[]; props: RegExp }
 export const LOOKS: Look[] = [
   { component: 'TextButton', base: ['a'], props: /^(font|font-size|font-weight|color|text-decoration(-line|-color)?)$/ },
+  { component: 'Button', base: ['btn'], props: /^(font|font-size|font-weight|color|background(-color)?|border(-color|-width|-style)?|border-radius|height|min-height|box-shadow)$/ },
+  { component: 'IconButton', base: ['icon-btn'], props: /^(color|background(-color)?|border(-color)?|border-radius|width|height|font-size)$/ },
 ]
 const STYLES = path.join(SRC, 'styles')
 const cssFiles = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -76,7 +78,7 @@ export function classesOn(component: string, source: string): string[] {
 /** 화면 CSS에서 부품의 모양을 다시 적은 규칙 */
 export function lookOverrides(css: string, look: Look, extra: Set<string>): { line: number; sel: string; props: string[] }[] {
   const found: { line: number; sel: string; props: string[] }[] = []
-  const own = new RegExp(`^(\\w+)?(\\.(?:${look.base.join('|')})(?![\\w-]))(\\.(sm|on|muted|strong|inherit))*(:[\\w-]+(\\([^)]*\\))?)*$`)
+  const own = new RegExp(`^(\\w+)?(\\.(?:${look.base.join('|')})(?![\\w-]))(\\.(sm|lg|on|muted|strong|inherit|primary|ghost|danger|btn-icon))*(:[\\w-]+(\\([^)]*\\))?)*$`)
   for (const m of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
     const head = m[1] ?? '', body = m[2] ?? ''
     const sel = head.replace(/\/\*[^]*?\*\//g, '').trim()

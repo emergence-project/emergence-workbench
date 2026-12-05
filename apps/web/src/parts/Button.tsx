@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react'
 import { cx } from './cx'
 
 /**
- * 버튼 셋 (디자인 문서 3절 「부품」, 견본은 소개 › 화면 기준 › 부품 견본). 모양은 styles/base.css · styles/parts/button.css.
+ * 버튼 셋 (디자인 문서 3절 「부품」, 견본은 소개 › 화면 기준 › 부품 견본). 모양은 styles/parts/button.css.
  * `href`를 주면 같은 모양의 링크(<a>)가 된다. 툴팁은 data-tip, 화면마다의 자리(여백 · 줄지 않게)는 className으로 준다.
  */
 type AsButton = ComponentProps<'button'> & { href?: undefined }
@@ -23,18 +23,29 @@ type ButtonLook = {
   danger?: boolean
   /** 작은 줄 · 좁은 칸 */
   sm?: boolean
+  /** 큰 높이: 폰 화면 · 넓은 입력 줄 옆 */
+  lg?: boolean
   /** 열림 · 고름 */
   on?: boolean
 }
 
 /** 테두리 버튼. 화면의 가장 중요한 행동 하나만 primary */
-export function Button({ primary, ghost, danger, sm, on, ...p }: Pressable & ButtonLook) {
-  return <Press {...p} look={cx('btn', sm && 'sm', primary && 'primary', ghost && 'ghost', danger && 'danger', on && 'on')} />
+export function Button({ primary, ghost, danger, sm, lg, on, ...p }: Pressable & ButtonLook) {
+  return <Press {...p} look={cx('btn', sm && 'sm', lg && 'lg', primary && 'primary', ghost && 'ghost', danger && 'danger', on && 'on')} />
+}
+
+type IconLook = {
+  /** 22px: 항목 오른쪽 위 · 좁은 칸 */
+  sm?: boolean
+  /** 옅게: 카드 · 줄 안의 덜 중요한 행동 (가리키면 진해진다) */
+  muted?: boolean
+  /** 열림 · 고름 */
+  on?: boolean
 }
 
 /** 아이콘만 있는 버튼 (28px, sm은 22px). 이름은 aria-label과 data-tip으로 */
-export function IconButton({ sm, on, ...p }: Pressable & { sm?: boolean; on?: boolean }) {
-  return <Press {...p} look={cx('icon-btn', sm && 'sm', on && 'on')} />
+export function IconButton({ sm, muted, on, ...p }: Pressable & IconLook) {
+  return <Press {...p} look={cx('icon-btn', sm && 'sm', muted && 'muted', on && 'on')} />
 }
 
 type TextLook = {

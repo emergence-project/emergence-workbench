@@ -11,9 +11,9 @@ code: [apps/web/src/partsFigure.tsx, apps/web/src/parts/**]
 <!-- ko -->
 - **새 화면은 이 컴포넌트로 만듭니다.** 맞는 것이 없으면 `apps/web/src/parts/`에 컴포넌트를 더하고 견본에 줄을 더합니다.
 - **화면마다 다른 것은 자리뿐입니다.** 여백과 폭은 `className`으로 주고, 색 · 글자 크기 · 높이는 컴포넌트가 정합니다.
-- **모양 변형은 속성으로 고릅니다 (12/5).** 글자 버튼은 `sm` · `muted` · `strong` · `inherit`입니다. 화면 CSS가 부품의 모양을 다시 적으면 `parts.test.ts`가 실패하고, 꼭 필요한 곳은 그 규칙에 `부품 예외: 이유`를 적습니다.
+- **모양 변형은 속성으로 고릅니다 (12/5).** 글자 버튼은 `sm` · `muted` · `strong` · `inherit`, 버튼은 `sm` · `lg` · `on` · `primary` · `ghost` · `danger`, 아이콘 버튼은 `sm` · `muted` · `on`입니다. 화면 CSS가 부품의 모양을 다시 적으면 `parts.test.ts`가 실패하고, 꼭 필요한 곳은 그 규칙에 `부품 예외: 이유`를 적습니다.
 
 <!-- en -->
 - **New screens are built from these components.** When none fits, add a component to `apps/web/src/parts/` and a row to the samples.
 - **Only placement differs per screen.** Margins and widths go through `className`; color, text size and height are set by the component.
-- **Look variants are props (12/5).** The text button has `sm` · `muted` · `strong` · `inherit`. When screen CSS restates a component's look, `parts.test.ts` fails; where it must, the rule carries `부품 예외: <reason>`.
+- **Look variants are props (12/5).** The text button has `sm` · `muted` · `strong` · `inherit`; the button has `sm` · `lg` · `on` · `primary` · `ghost` · `danger`; the icon button has `sm` · `muted` · `on`. When screen CSS restates a component's look, `parts.test.ts` fails; where it must, the rule carries `부품 예외: <reason>`.

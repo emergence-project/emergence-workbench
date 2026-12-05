@@ -150,8 +150,8 @@ function S2Pick({ name, value, onChange }: { name: string; value: string; onChan
       <span className="td-lab"><span>{t('Semantic Scholar 저자', 'Semantic Scholar author')}</span><span className="td-n">{value ? `ID ${value}` : t('비우면 arXiv 이름 검색', 'Empty: arXiv name search')}</span></span>
       <div className="s2-row">
         <input className="td-in" value={q} aria-label={t('찾을 이름', 'Name to search')} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void search() } }} />
-        <Button type="button" disabled={busy || !q.trim()} onClick={() => void search()}>{busy ? t('찾는 중…', 'Searching…') : t('찾기', 'Search')}</Button>
-        {value && <Button type="button" onClick={() => onChange('')}>{t('비우기', 'Clear')}</Button>}
+        <Button type="button" lg disabled={busy || !q.trim()} onClick={() => void search()}>{busy ? t('찾는 중…', 'Searching…') : t('찾기', 'Search')}</Button>
+        {value && <Button type="button" lg onClick={() => onChange('')}>{t('비우기', 'Clear')}</Button>}
       </div>
       {error && <span className="td-err">{error}</span>}
       {found && (found.length === 0 ? <span className="td-help">{t('찾은 저자가 없습니다', 'No author found')}</span> : (

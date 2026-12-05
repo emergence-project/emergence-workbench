@@ -128,7 +128,7 @@ export function FileTree({ rid, current, onOpen }: { rid: string; current: strin
           {changed.has(f.path) && <span className="fv-mod" role="img" aria-label={t('커밋 안 한 변경', 'Uncommitted change')} />}
           {said ? <span className="fv-mean">{said}</span> : m && <span className="fv-mean">{m.label}</span>}
         </button>
-        <IconButton className="fv-more" data-ui="파일 줄 메뉴" aria-label={t('더 보기', 'More')} aria-haspopup="menu" title={`${t('경로 복사', 'Copy path')} · ${openAppLabel()}`}
+        <IconButton sm className="fv-more" data-ui="파일 줄 메뉴" aria-label={t('더 보기', 'More')} aria-haspopup="menu" title={`${t('경로 복사', 'Copy path')} · ${openAppLabel()}`}
           onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(f.path, r.right - 180, r.bottom + 2) }}>{Icon.more}</IconButton>
       </div>
     )

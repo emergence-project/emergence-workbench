@@ -250,11 +250,12 @@ button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
 .about-hist-more li.fixable > .about-hist-line { display: block; position: relative; padding-right: 22px; border-radius: var(--r-xs); }
 .about-hist-more li.fixable > .about-hist-line:hover { background: var(--bg-hover); }
 .about-hist-more li.on > .about-hist-line { background: color-mix(in srgb, var(--focus-line) 22%, transparent); }
-.about-hist-c { position: absolute; right: 0; top: -1px; color: var(--text-3); opacity: 0; } /* 크기는 .icon-btn.sm (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
+.about-hist-c { position: absolute; right: 0; top: -1px; opacity: 0; } /* 크기 · 색은 IconButton sm muted (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
 .about-hist-c:focus-visible { opacity: 1; outline: 2px solid var(--focus-line); }
 /* 카드도 li.on이라 줄(.about-hist-more 안의 li)로 좁힌다 */
 .about-hist-line:hover .about-hist-c, .about-hist-more li.on > .about-hist-line .about-hist-c, .about-hist-more li.sent > .about-hist-line .about-hist-c { opacity: 1; }
-.about-hist-more li.sent > .about-hist-line .about-hist-c { color: var(--text); } /* 보낸 줄은 진한 무채색 💬로 남는다: 보낸 뒤는 사용자 차례가 아니라 주황을 쓰지 않는다 (12/2) */
+/* 부품 예외: 보낸 줄은 진한 무채색 💬로 남는다: 보낸 뒤는 사용자 차례가 아니라 주황을 쓰지 않는다 (12/2) */
+.about-hist-more li.sent > .about-hist-line .about-hist-c { color: var(--text); }
 /* 카드 아래 「보낸 의견 n」 (11/30 피드백 10:12 시안 1절 안 B): 상태는 무채색 태그, 내 차례면 줄 앞 주황 점 */
 .about-hist-sent { display: grid; gap: 2px; margin-top: var(--sp-1); padding-top: var(--sp-1); border-top: 1px solid var(--line); font-size: var(--fs-xs); }
 .about-hist-sent-row { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }

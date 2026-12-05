@@ -8,7 +8,8 @@
 .library-settings .set-row .set-desc { max-width: none; }
 .library-path-row { min-width: 0; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; }
 .library-cloud-row .btn { flex: none; white-space: nowrap; }
-.library-cloud-row .btn { height: var(--input-h); color: var(--text-3); }
+/* 부품 예외: 아직 없는 기능의 못 누르는 버튼이라 글자를 더 옅게 */
+.library-cloud-row .btn { color: var(--text-3); }
 .library-settings .pl-folder { flex-wrap: wrap; gap: var(--sp-2); }
 .library-settings .pl-folder .mono { flex: 1; }
 /* 좁은 라이브러리 정보 칸에서도 연결하기가 말줄임에 가려지지 않는다. */

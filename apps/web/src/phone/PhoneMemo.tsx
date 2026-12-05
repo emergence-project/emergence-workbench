@@ -71,7 +71,7 @@ function MemoSheet({ start, onClose }: { start?: string; onClose(): void }) {
       </Segmented>
       <ListArea className="fbp-input ph-memo-text" rows={5} autoFocus value={text} onText={setText}
         placeholder={kind === '질문' ? t('에이전트에게 물을 것', 'What to ask the agent') : kind === '할 일' ? t('할 일', 'To-do') : t('메모', 'Memo')} aria-label={KIND_NAME[kind]()} />
-      <Button primary className="ph-memo-save" disabled={busy || !project || !text.trim()} onClick={() => void save()}>{t('저장', 'Save')}</Button>
+      <Button primary lg className="ph-memo-save" disabled={busy || !project || !text.trim()} onClick={() => void save()}>{t('저장', 'Save')}</Button>
     </Sheet>
   )
 }

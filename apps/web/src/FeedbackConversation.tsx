@@ -169,7 +169,7 @@ function Say({ e, b, locked, undo }: { e: FeedbackItem; b: Bubble; locked: boole
     <li className={`fbt-item${b.me ? ' me' : ''}`} data-ui={b.ui || undefined}>
       {b.name && <div className="fbt-who">{b.name}{at && ` · ${whenOf(at)}`}{edited && ` · ${t('고침', 'edited')} ${edited.slice(11, 16)}`}
         {undo && s && UNDOABLE.includes(s.kind) && <TextButton title={t('마지막 답(승인 · 수정 · 진행 · 중단 · 논의)을 되돌립니다', 'Undo the last answer (approve, revise, proceed, stop or discuss)')} onClick={() => void api.reviewFeedback(e.key, null).catch((err: Error) => setError(err.message))}>{t('되돌리기', 'Undo')}</TextButton>}
-        {canEdit && <IconButton sm className="fbp-say-edit" data-tip={t('수정', 'Edit')} aria-label={t(`수정: ${whenOf(at!)} 글`, `Edit: message at ${whenOf(at!)}`)} onClick={() => { setDraft(s.note ?? ''); setEditing(true) }}>{Icon.pencil}</IconButton>}
+        {canEdit && <IconButton sm muted className="fbp-say-edit" data-tip={t('수정', 'Edit')} aria-label={t(`수정: ${whenOf(at!)} 글`, `Edit: message at ${whenOf(at!)}`)} onClick={() => { setDraft(s.note ?? ''); setEditing(true) }}>{Icon.pencil}</IconButton>}
       </div>}
       {editing
         ? (
