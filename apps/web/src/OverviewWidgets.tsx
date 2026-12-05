@@ -51,7 +51,7 @@ export function NowPanel({ title, tip, ui, id, groups, fitKey, onAll, allUi, tit
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    // 폰 폭에서는 위젯이 내용 높이라, 줄 수를 줄이면 높이도 줄어 다시 펼치기를 되풀이한다. 그때는 위젯의 최대 높이로 센다
+    // 접은 화면(2칸 · 폰)에서는 위젯이 내용 높이라, 줄 수를 줄이면 높이도 줄어 다시 펼치기를 되풀이한다. 그때는 위젯의 최대 높이로 센다
     const height = () => {
       const body = el.closest('.wg-body')
       const cap = body ? parseFloat(getComputedStyle(body).maxHeight) : NaN

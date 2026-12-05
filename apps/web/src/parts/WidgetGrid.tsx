@@ -117,6 +117,8 @@ export function WidgetGrid({ defs, layout, onLayout, ui, className }: {
   }
 
   const shown = foldLayout(list, cols)
+  // 2칸으로 접으면 접은 줄 하나가 격자 한 줄: 높이는 내용만큼(줄 수가 최대), 나란한 둘은 키 큰 쪽에 맞춘다
+  const foldRows = [...new Set(shown.map((p) => p.y))].sort((a, b) => a - b)
   const hidden = defs.filter((d) => !list.some((p) => p.id === d.id))
   const rows = Math.max(1, ...shown.map((p) => p.y + p.h))
   const defOf = (id: string) => defs.find((d) => d.id === id)!
@@ -187,7 +189,7 @@ export function WidgetGrid({ defs, layout, onLayout, ui, className }: {
             onClick={() => setEditing(true)}>{t('배치 고치기', 'Edit layout')}</TextButton>
         )}
       </div>
-      <div ref={box} className="wg-grid" data-cols={cols} style={cols === 1 ? undefined : { gridTemplateRows: `repeat(${rows}, ${GRID_ROW_PX}px)` }}
+      <div ref={box} className="wg-grid" data-cols={cols} style={cols === GRID_COLS ? { gridTemplateRows: `repeat(${rows}, ${GRID_ROW_PX}px)` } : undefined}
         onPointerMove={dragTo} onPointerUp={endDrag} onPointerCancel={cancelDrag}>
         {drag && <div className="wg-guides" aria-hidden style={{ gridRow: `1 / span ${rows + 1}` }}>{Array.from({ length: (rows + 1) * GRID_COLS }, (_, i) => <span key={i} />)}</div>}
         {shown.map((p) => {
@@ -198,7 +200,9 @@ export function WidgetGrid({ defs, layout, onLayout, ui, className }: {
             <section key={p.id} className={`wg-item${drag?.id === p.id ? ' is-drag' : ''}`} data-ui={d.ui} data-widget={p.id}
               style={cols === 1
                 ? capStyle(p.h)
-                : { gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${p.y + 1} / span ${p.h}` }}>
+                : cols === 2
+                  ? { ...capStyle(p.h), gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${foldRows.indexOf(p.y) + 1}` }
+                  : { gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${p.y + 1} / span ${p.h}` }}>
               <div className="wg-body" inert={editing}>{d.render(place)}</div>
               {editing && <>
                 <div className="wg-edit" data-ui="위젯 고치기 줄">
