@@ -9,6 +9,7 @@ import type { PaintColor } from './api/papers'
  *   --ui-scale      글자 크기 배율
  *   --density       여백 배율
  *   --editor-*      LaTeX 편집기 글꼴·크기·줄 간격
+ *   data-part-*     부품 모양 (모서리 · 높이 · 켜짐 표시 · 글자 버튼 굵기 · 밑줄). 기본값이면 표시가 없다 (styles/parts/look.css)
  * 설정의 정본은 서버의 config.yaml이다. 여기서는 첫 화면이 번쩍이지 않게 이 브라우저에 사본만 둔다.
  */
 const CACHE = 'rw-ui'
@@ -24,6 +25,8 @@ export const EDITOR_FONT: Record<UiSettings['editorFont'], string> = {
   courier: '"Courier New", Courier, monospace',
 }
 
+const PART_ATTRS = [['partRadius', 'data-part-radius'], ['partHeight', 'data-part-height'], ['partOn', 'data-part-on'], ['linkWeight', 'data-link-weight'], ['linkUnderline', 'data-link-underline']] as const
+
 export function applyUi(ui: UiSettings): void {
   appliedUi = ui
   const root = document.documentElement
@@ -36,6 +39,10 @@ export function applyUi(ui: UiSettings): void {
   root.style.setProperty('--editor-font', EDITOR_FONT[ui.editorFont])
   root.style.setProperty('--editor-size', `${ui.editorSize}px`)
   root.style.setProperty('--editor-lh', String(ui.editorLineHeight))
+  for (const [key, attr] of PART_ATTRS) {
+    if (ui[key] === DEFAULT_UI[key]) root.removeAttribute(attr)
+    else root.setAttribute(attr, String(ui[key]))
+  }
   try { localStorage.setItem(CACHE, JSON.stringify(ui)) } catch { /* 무시 */ }
   window.dispatchEvent(new Event(UI_CHANGED))
 }

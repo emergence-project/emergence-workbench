@@ -117,3 +117,8 @@
 .guide-text .ob-md h1 { font-size: var(--fs-md); margin-top: 0; }
 .guide-text .ob-md h2 { font-size: var(--fs-sm); }
 .guide-text .ob-md h3, .guide-text .ob-md h4 { font-size: var(--fs-sm); color: var(--text-2); }
+/* 설정 › 화면 › 부품 모양의 견본 (PartsSample.tsx) */
+.parts-sample { margin: var(--sp-3) 0 0; padding: var(--sp-3) var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.parts-sample-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.parts-sample-text { margin: 0; font-size: var(--fs-md); }
+.parts-sample .empty { padding: 0; }

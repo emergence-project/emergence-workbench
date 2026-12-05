@@ -1,0 +1,25 @@
+/*
+ * 부품 모양 설정 (설정 › 화면 › 부품 모양, 12/5). ui.ts가 기본값이 아닌 값만 <html>에 data-part-* · data-link-*로 단다.
+ * 표시가 없으면 이 파일의 규칙은 하나도 걸리지 않아, 기본값의 화면은 정리 전과 같다.
+ */
+
+/* 모서리: 버튼 · 고르기 상자 · 태그 · 카드의 둥글기 */
+:root[data-part-radius="sharp"] { --r-xs: 2px; --r-sm: 3px; --r-md: 5px; }
+:root[data-part-radius="round"] { --r-xs: 7px; --r-sm: 9px; --r-md: 14px; }
+
+/* 버튼 높이: 버튼 · 입력란 · 고르기 상자 (--input-h-*), 아이콘 버튼도 함께 */
+:root[data-part-height="low"] { --part-h: 0.86; }
+:root[data-part-height="high"] { --part-h: 1.15; }
+:root[data-part-height] .icon-btn { width: var(--input-h); height: var(--input-h); }
+:root[data-part-height] .icon-btn.sm { width: var(--input-h-sm); height: var(--input-h-sm); }
+
+/* 켜짐 표시: 열림 · 고름 상태의 버튼 · 아이콘 버튼 · 세그먼트 · 글자 버튼 */
+:root[data-part-on="line"] :is(.btn, .icon-btn, .segmented button).on { background: var(--bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--text); border-color: var(--text); }
+:root[data-part-on="accent"] :is(.btn, .icon-btn, .segmented button).on { background: color-mix(in srgb, var(--primary) 14%, var(--bg)); color: var(--primary); box-shadow: none; border-color: color-mix(in srgb, var(--primary) 40%, var(--bg)); }
+:root[data-part-on="accent"] .a.on { color: var(--primary); }
+
+/* 글자 버튼: 굵기와 밑줄. 제목처럼 주변을 따르는 글자 버튼(inherit)은 그대로 */
+:root[data-link-weight="normal"] .a:not(.inherit) { font-weight: var(--fw-normal); }
+:root[data-link-weight="bold"] .a:not(.inherit) { font-weight: var(--fw-strong); }
+:root[data-link-underline="always"] .a { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+:root[data-link-underline="always"] .a:hover { text-decoration-color: currentColor; }

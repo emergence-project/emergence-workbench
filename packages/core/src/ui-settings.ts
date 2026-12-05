@@ -15,6 +15,12 @@ export const UI_OPTIONS = {
   editorFont: ['menlo', 'monaco', 'noto-mono', 'courier'],
   editorSize: [11, 12, 12.5, 13, 14, 15, 16],
   editorLineHeight: [1.5, 1.65, 1.8, 2],
+  // 부품 모양 (12/5): 기본값은 정리 전의 모양과 같다
+  partRadius: ['sharp', 'normal', 'round'],
+  partHeight: ['low', 'normal', 'high'],
+  partOn: ['fill', 'line', 'accent'],
+  linkWeight: ['normal', 'medium', 'bold'],
+  linkUnderline: ['hover', 'always'],
 } as const
 
 type Opt<K extends keyof typeof UI_OPTIONS> = (typeof UI_OPTIONS)[K][number]
@@ -29,6 +35,11 @@ export interface UiSettings {
   editorFont: Opt<'editorFont'>
   editorSize: Opt<'editorSize'>
   editorLineHeight: Opt<'editorLineHeight'>
+  partRadius: Opt<'partRadius'>
+  partHeight: Opt<'partHeight'>
+  partOn: Opt<'partOn'>
+  linkWeight: Opt<'linkWeight'>
+  linkUnderline: Opt<'linkUnderline'>
 }
 
 export const DEFAULT_UI: UiSettings = {
@@ -41,6 +52,11 @@ export const DEFAULT_UI: UiSettings = {
   editorFont: 'menlo',
   editorSize: 12.5,
   editorLineHeight: 1.8,
+  partRadius: 'normal',
+  partHeight: 'normal',
+  partOn: 'fill',
+  linkWeight: 'medium',
+  linkUnderline: 'hover',
 }
 
 /** 저장된 값이나 요청 값을 믿지 않고, 고를 수 있는 값만 남긴다 */

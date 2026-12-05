@@ -15,3 +15,12 @@ describe('highlight UI setting', () => {
     expect(normalizeUi({ density: 'compact' }, { ...DEFAULT_UI, highlightColor: 'pink' }).highlightColor).toBe('pink')
   })
 })
+
+describe('part look settings', () => {
+  it('default to the look before the settings existed', () => {
+    expect(normalizeUi({})).toMatchObject({ partRadius: 'normal', partHeight: 'normal', partOn: 'fill', linkWeight: 'medium', linkUnderline: 'hover' })
+  })
+  it('keep known values and drop unknown ones', () => {
+    expect(normalizeUi({ partRadius: 'round', partOn: 'neon', linkUnderline: 'always' })).toMatchObject({ partRadius: 'round', partOn: 'fill', linkUnderline: 'always' })
+  })
+})

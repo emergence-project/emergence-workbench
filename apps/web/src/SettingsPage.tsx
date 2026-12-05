@@ -24,6 +24,7 @@ import { qk } from './queries'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { Button } from './parts/Button'
+import { PartsSample } from './PartsSample'
 
 /**
  * 설정: 화면 모양을 바꾼다. 바꾸면 바로 입혀지고 앱 설정 파일(config.yaml의 ui:)에 저장된다.
@@ -38,6 +39,11 @@ const LABEL: { [K in keyof UiSettings]?: Record<string, string> } = {
   accent: { mono: t('흑백', 'Mono'), indigo: t('남색', 'Indigo'), plum: t('자주', 'Plum') },
   editorFont: { menlo: 'Menlo', monaco: 'Monaco', 'noto-mono': 'Noto Sans Mono', courier: 'Courier' },
   editorLineHeight: { 1.5: t('좁게', 'Tight'), 1.65: t('조금 좁게', 'Snug'), 1.8: t('보통', 'Normal'), 2: t('넓게', 'Loose') },
+  partRadius: { sharp: t('각지게', 'Sharp'), normal: t('보통', 'Normal'), round: t('둥글게', 'Round') },
+  partHeight: { low: t('낮게', 'Low'), normal: t('보통', 'Normal'), high: t('높게', 'Tall') },
+  partOn: { fill: t('바탕', 'Fill'), line: t('테두리', 'Outline'), accent: t('강조 색', 'Accent') },
+  linkWeight: { normal: t('보통', 'Regular'), medium: t('중간', 'Medium'), bold: t('굵게', 'Bold') },
+  linkUnderline: { hover: t('가리킬 때', 'On hover'), always: t('늘', 'Always') },
 }
 
 const SWATCH: Record<UiSettings['accent'], string> = { mono: 'var(--text)', indigo: 'var(--accent-indigo)', plum: 'var(--accent-plum)' }
@@ -145,6 +151,7 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
   const agentSub = sub ?? AGENT_SUBS[0]
   const bundledApp = useBundledApp()
   const show = (key: string) => cur === key
+  const resetUi = (keys: readonly (keyof UiSettings)[]) => onChange(Object.fromEntries(keys.map((k) => [k, DEFAULT_UI[k]])) as Partial<UiSettings>)
   function choice<K extends keyof UiSettings>(key: K, render?: (v: UiSettings[K]) => ReactNode) {
     const options = UI_OPTIONS[key] as unknown as readonly UiSettings[K][]
     // 선택지가 넷 이상이면 고르기 상자 (docs/design-system.md 3절 「고르기 상자」: 버튼 묶음은 셋까지)
@@ -166,6 +173,8 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
   }
   const screenKeys = ['language', 'theme', 'fontSize', 'density', 'accent', 'highlightColor'] as const
   const screenChanged = screenKeys.some((k) => ui[k] !== DEFAULT_UI[k])
+  const partKeys = ['partRadius', 'partHeight', 'partOn', 'linkWeight', 'linkUnderline'] as const
+  const partsChanged = partKeys.some((k) => ui[k] !== DEFAULT_UI[k])
   if (cur === 'latex') {
     const editorKeys = ['editorFont', 'editorSize', 'editorLineHeight'] as const
     const editorChanged = editorKeys.some((k) => ui[k] !== DEFAULT_UI[k])
@@ -174,7 +183,7 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
         <section id="latex-editor" data-ui="LaTeX 편집기">
           <div className="sec-head">
             <h2>{t('편집기', 'Editor')}</h2><span className="sp" />
-            <Button data-ui="기본값 버튼" disabled={!editorChanged} onClick={() => onChange(Object.fromEntries(editorKeys.map((k) => [k, DEFAULT_UI[k]])) as Partial<UiSettings>)}>{t('기본값으로 되돌리기', 'Reset to defaults')}</Button>
+            <Button data-ui="기본값 버튼" disabled={!editorChanged} onClick={() => resetUi(editorKeys)}>{t('기본값으로 되돌리기', 'Reset to defaults')}</Button>
           </div>
           <div className="set-rows">
             <Row name="글꼴" label={t('글꼴', 'Font')} desc={t('고정폭 글꼴. 한글은 시스템 글꼴로 보입니다.', 'Monospace font. Korean text uses the system font.')}>{choice('editorFont')}</Row>
@@ -245,7 +254,7 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
             {show('screen') && <section data-ui="화면">
               <div className="sec-head">
                 <h2>{t('화면', 'Display')}</h2><span className="sp" />
-                <Button data-ui="기본값 버튼" disabled={!screenChanged} onClick={() => onChange(Object.fromEntries(screenKeys.map((k) => [k, DEFAULT_UI[k]])) as Partial<UiSettings>)}>{t('기본값으로 되돌리기', 'Reset to defaults')}</Button>
+                <Button data-ui="기본값 버튼" disabled={!screenChanged} onClick={() => resetUi(screenKeys)}>{t('기본값으로 되돌리기', 'Reset to defaults')}</Button>
               </div>
               <div className="set-rows">
                 <Row name="언어" label={t('언어', 'Language')} desc={t('시스템 따름은 브라우저 언어. 바꾸면 다시 엽니다.', 'System follows the browser. Changing it reloads.')}>{choice('language')}</Row>
@@ -259,6 +268,21 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
                   <PaintDots color={ui.highlightColor} onChange={(highlightColor) => onChange({ highlightColor })} />
                 </Row>
               </div>
+            </section>}
+
+            {show('screen') && <section data-ui="부품 모양">
+              <div className="sec-head">
+                <h2>{t('부품 모양', 'Component look')}</h2><span className="sp" />
+                <Button data-ui="기본값 버튼" disabled={!partsChanged} onClick={() => resetUi(partKeys)}>{t('기본값으로 되돌리기', 'Reset to defaults')}</Button>
+              </div>
+              <div className="set-rows">
+                <Row name="모서리" label={t('모서리', 'Corners')} desc={t('버튼 · 고르기 상자 · 태그 · 카드의 둥글기.', 'Roundness of buttons, selects, tags and cards.')}>{choice('partRadius')}</Row>
+                <Row name="버튼 높이" label={t('버튼 높이', 'Button height')} desc={t('버튼 · 아이콘 버튼 · 입력란 · 고르기 상자. 폰은 따로 큽니다.', 'Buttons, icon buttons, inputs and selects. The phone keeps its larger size.')}>{choice('partHeight')}</Row>
+                <Row name="켜짐 표시" label={t('켜짐 표시', 'On state')} desc={t('열림 · 고름 상태의 버튼과 세그먼트.', 'Buttons and segments that are open or picked.')}>{choice('partOn')}</Row>
+                <Row name="글자 버튼 굵기" label={t('글자 버튼 굵기', 'Text button weight')} desc={t('글 사이의 행동과 링크.', 'Actions and links within text.')}>{choice('linkWeight')}</Row>
+                <Row name="글자 버튼 밑줄" label={t('글자 버튼 밑줄', 'Text button underline')} desc={t('늘 그으면 링크인 줄 알아보기 쉽습니다.', 'Always underlined makes links easier to spot.')}>{choice('linkUnderline')}</Row>
+              </div>
+              <PartsSample />
             </section>}
 
           </div>

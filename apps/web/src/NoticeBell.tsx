@@ -251,7 +251,7 @@ export function NoticeBell() {
   const line = (n: Notice, inList = false) => <>
     <span className="tb-bell-kind">
       {n.place && <span className="tb-bell-where">{placeIcon(n.place)}<span>{placeName(n.place)}</span></span>}
-      <Tag className={n.kind === 'error' ? 'error-text' : ''}>{KIND_NAME[n.kind]}</Tag>
+      <Tag danger={n.kind === 'error'}>{KIND_NAME[n.kind]}</Tag>
       {inList && n.pin && <span className="tb-bell-pi" role="img" data-tip={t('맨 위에 고정', 'Pinned to the top')} aria-label={t('맨 위에 고정', 'Pinned to the top')}>{Icon.pin}</span>}
       {n.at && <span className="tb-bell-at">{clock(n.at)}</span>}
     </span>

@@ -22,6 +22,11 @@ export const UiSettings = z.object({
   editorFont: choice('editorFont'),
   editorSize: choice('editorSize'),
   editorLineHeight: choice('editorLineHeight'),
+  partRadius: choice('partRadius'),
+  partHeight: choice('partHeight'),
+  partOn: choice('partOn'),
+  linkWeight: choice('linkWeight'),
+  linkUnderline: choice('linkUnderline'),
 }).strict() satisfies z.ZodType<UiSettingsType>
 
 /** GET · PUT /settings */
