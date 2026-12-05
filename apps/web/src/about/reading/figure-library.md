@@ -1,0 +1,45 @@
+---
+title: { ko: 그림 라이브러리, en: Figure library }
+summary:
+  ko: 레일 「그림」은 노트에 넣는 그림을 모읍니다. 그림은 공유 라이브러리나 프로젝트의 저장소에 있습니다.
+  en: Figures on the rail collects the figures that you put in notes. A figure is in the shared library or in the repository of a project.
+code:
+  - apps/web/src/FiguresPage.tsx
+  - apps/web/src/FigurePreview.tsx
+  - apps/web/src/figureView.ts
+  - apps/server/src/figures.ts
+---
+<!-- ko -->
+- **그림 라이브러리는 노트에 넣는 그림의 목록입니다.** 사용자는 레일의 「그림」으로 라이브러리를 엽니다.
+- **그림은 두 곳에 있습니다.**
+  - 공용 그림은 공유 라이브러리의 `figures/`에 있습니다.
+  - 프로젝트 전용 그림은 그 저장소의 `workbench/figures/`에 있습니다.
+- 앱은 그림의 이름과 설명을 `figures.yaml`에 저장합니다.
+- 찾기 칸은 그림의 이름, 설명, 파일 이름으로 찾습니다. 사용자가 「/」 키를 누르면 커서가 찾기 칸으로 갑니다. 사용자가 첫 화면에서 찾으면 앱이 거른 목록을 엽니다. 앱은 찾던 글을 기억합니다.
+- 왼쪽 사이드바에는 그림 라이브러리(첫 화면), 목록, 공용, 쓰는 노트 없음, 분류, 프로젝트 전용이 있습니다.
+- **사용자가 그림을 누르면 앱이 그림 화면을 엽니다.** 그림 화면은 큰 그림, 보던 목록 한 줄, 오른쪽 사이드바의 정보를 보입니다. ←와 → 키는 앞 그림과 다음 그림으로 갑니다. Esc 키는 목록으로 갑니다.
+- **정보 칸은 기본정보, 그림, 쓰는 노트를 보입니다.** 앱은 값이 없는 줄을 숨깁니다.
+  - 기본정보는 이름, 종류, 상태, 파일, 고친 때입니다. 종류는 tikz, svg, png, jpg, pdf입니다. 앱은 그림으로 바꾸지 못한 tikz에만 상태를 보입니다.
+  - 고친 때는 그림 파일이나 `figures.yaml`의 그림 항목을 마지막으로 고친 커밋의 날짜와 작성자입니다. 커밋하지 않은 고침이 있으면 앱이 「올리기 전 고침 있음」을 보입니다.
+  - 파일 줄의 「복사」는 노트에 넣는 글 `![[이름]]`을 복사합니다. 파일 줄에는 「원본 수정」과 「Finder에서 보기」도 있습니다.
+  - 그림은 설명, 저장 위치, 분류입니다.
+- **사용자는 머리줄의 연필을 켜고 이름, 설명, 분류를 고칩니다.** 사용자가 「저장」을 누르거나 연필을 끄면 앱이 이름과 설명을 저장합니다. 앱은 분류를 사용자가 고르는 즉시 저장합니다. 사용자가 사이드바를 닫아도 앱은 적던 글을 기억합니다.
+### 결정
+- 2026-11-30 **그림의 정보 칸은 논문과 같은 양식을 쓴다.**
+<!-- en -->
+- **The figure library is the list of figures that you put in notes.** Click "Figures" on the rail to open it.
+- **A figure is in one of two places.**
+  - Shared figures are in `figures/` in the shared library.
+  - The figures of one project are in `workbench/figures/` in its repository.
+- The app saves the names and descriptions of figures in `figures.yaml`.
+- The search box searches the name, the description and the file name. Press / to move the cursor to the search box. If you search on the home screen, the app opens the filtered list. The app remembers the search text.
+- The left sidebar contains the figure library (home screen), the list, shared figures, figures not used in notes, subjects and project-only figures.
+- **Click a figure to open the figure screen.** It shows the large figure, the list that you came from in one row, and the info in the right sidebar. The ← and → keys go to the previous and the next figure. The Esc key goes to the list.
+- **The Info column shows Basic info, Figure and Used in.** The app hides lines that have no value.
+  - Basic info is the name, kind, status, file and last change. The kind is tikz, svg, png, jpg or pdf. The app shows the status only for a tikz file that it cannot render.
+  - The last change is the date and author of the last commit that changed the figure file or its entry in `figures.yaml`. If there are changes that are not committed, the app shows "Changes not yet committed".
+  - "Copy" in the file line copies the text `![[name]]`, which puts the figure in a note. The file line also has "Edit source" and "Show in Finder".
+  - Figure is the description, the storage location and the subject.
+- **Turn on the pencil in the header row to change the name, the description and the subject.** The app saves the name and the description when you click "Save" or turn off the pencil. The app saves a subject immediately. If you close the sidebar, the app remembers the text that you typed.
+### Decisions
+- 2026-11-30 **The Info column of a figure uses the same form as a paper.**
