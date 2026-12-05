@@ -1,5 +1,5 @@
 // 이식 안내서와 소개의 동기화 (11/19 사용자 결정 "이식 안내서와 앱 소개가 동기화되게"): docs/ports/<이름>.md는 다른 앱의 에이전트가
-// 읽고 같은 기능을 만드는 안내서다. 앱 소개(apps/web/src/about/<쪽>/<절>.tsx)는 사용자에게 보이는 동작을, 안내서는 구현을 맡는다.
+// 읽고 같은 기능을 만드는 안내서다. 앱 소개(apps/web/src/about/<쪽>/<절>.tsx · .md)는 사용자에게 보이는 동작을, 안내서는 구현을 맡는다.
 // - 짝: 안내서 머리 about:에 적은 절 파일은 port: '<이름>'을 갖고, port를 가진 절은 그 안내서의 about:에 적혀 있다
 // - 경로: 안내서 머리 about: · code:의 경로가 모두 있다. 목록(docs/ports/README.md)과 소개 › 단축키와 파일 위치의 「다른 앱에 옮기기」 절이 안내서를 모두 적는다
 // PR마다 코드와 안내서를 맞추라는 검사는 11/27에 뺐다(규칙 점검 ports-sync): 8일 동안 커밋 234개 중 74개가 「이식 안내서: 그대로」 줄을 썼고
@@ -55,10 +55,13 @@ export function checkPorts({ guides, sections, exists, index, indexSection }) {
   return problems
 }
 
+/** 절 파일인가: 옛 형식 .tsx와 새 형식 .md (packages/core/src/about-md.ts) */
+export const isSectionFile = (name) => /\.(tsx?|md)$/.test(name)
+
 /** 소개의 절 파일들: { 경로: 글 } */
 const sectionFiles = (dir) => Object.fromEntries(fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
   const p = `${dir}/${e.name}`
-  return e.isDirectory() ? Object.entries(sectionFiles(p)) : /\.tsx?$/.test(e.name) ? [[p, fs.readFileSync(p, 'utf8')]] : []
+  return e.isDirectory() ? Object.entries(sectionFiles(p)) : isSectionFile(e.name) ? [[p, fs.readFileSync(p, 'utf8')]] : []
 }))
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
