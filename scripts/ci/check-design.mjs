@@ -78,7 +78,7 @@ const OLD_TERMS = [
 const GLYPHS = [
   [/✕|✖/, '지우기는 휴지통(Icon.trash), 빼기·닫기는 ×'],
   [/↻/, '컴파일은 ▶(Icon.play)'],
-  [/<button[^]*>\s*✎/, '고치기 버튼은 연필(Icon.pencil). ✎ 글자는 "고침" 기록 표시에만'],
+  [/<(?:button|Button|IconButton|TextButton)\b[^]*>\s*✎/, '고치기 버튼은 연필(Icon.pencil). ✎ 글자는 "고침" 기록 표시에만'],
   [/[★☆]/, '즐겨찾기는 StarIcon(marks.tsx). 글자 ★ ☆는 글꼴마다 굵기가 달라 화면에 쓰지 않는다 (10/16)'],
   [/[●⏸◆]|■(?!\])/, '상태는 글자 기호 대신 색 점 <StatusDot s=… />으로 (10/4: 진행·멈춤·폐기·해결). 결과는 ✓ 성공, ! 오류'],
 ]
@@ -100,7 +100,7 @@ for (const f of tsx) {
     const where = `${f.slice(root.length)}:${i + 1}`
     // data-ui 값(피드백 부위 이름, 부품에는 ui=로 넘긴다)은 예전 이름 그대로 둔다
     const said = code.replace(/\b(?:data-)?ui(?:-[a-z]+)?=(?:"[^"]*"|\{[^}]*\})/g, '')
-    if (/<button|title=|aria-label=/.test(said)) for (const [re, use] of WORDS) if (re.test(said)) problems.push(`${where}  버튼 말은 "${use}"로\n    ${line.trim().slice(0, 140)}`)
+    if (/<(?:button|Button|IconButton|TextButton)\b|title=|aria-label=/.test(said)) for (const [re, use] of WORDS) if (re.test(said)) problems.push(`${where}  버튼 말은 "${use}"로\n    ${line.trim().slice(0, 140)}`)
     for (const [re, why] of GLYPHS) if (re.test(code)) problems.push(`${where}  ${why}\n    ${line.trim().slice(0, 140)}`)
   })
   const tree = ts.createSourceFile(f, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
@@ -121,7 +121,7 @@ for (const f of tsx) {
     // Screen text written as t('한국어', 'English') (apps/web/src/i18n.ts): check the Korean side
     if (isT(node)) { checkTerms(node, labelText(node.arguments[0])); checkLabel(node, labelText(node.arguments[0])) }
     if (ts.isJsxAttribute(node) && /^(title|aria-label|data-tip|placeholder|label)$/.test(node.name.getText(tree))) checkTerms(node, labelText(node.initializer))
-    if (ts.isJsxElement(node) && /^(button|h[1-6]|title)$/.test(node.openingElement.tagName.getText(tree))) checkLabel(node, labelText(node))
+    if (ts.isJsxElement(node) && /^(button|Button|IconButton|TextButton|h[1-6]|title)$/.test(node.openingElement.tagName.getText(tree))) checkLabel(node, labelText(node))
     if (ts.isJsxAttribute(node) && /^(title|aria-label|data-tip)$/.test(node.name.getText(tree))) checkLabel(node, labelText(node.initializer))
     // Include declarative headings without treating arbitrary strings as labels.
     if (ts.isPropertyAssignment(node) && node.name.getText(tree).replace(/['"]/g, '') === 'title') checkLabel(node, labelText(node.initializer))
