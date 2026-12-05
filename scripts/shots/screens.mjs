@@ -330,8 +330,8 @@ export const DEFAULT_SCREENS = [
   ['settings-agent-detail-claude', '#/settings/agents/permissions', '새 대화의 시작 권한', ['[data-ui="에이전트 목록으로"]', '[data-ui="대화 에이전트"]:has-text("Claude")']],
   // 에이전트 도구와 연결: 이 앱을 부르는 에이전트(MCP) · 터미널 세션(상태 알리기 스위치 하나 + 최근 세션)
   ['settings-agent-tools', '#/settings/agents/tools', '상태 알리기'],
-  // 받는 지침 (12/4 D1): 대화 종류 다섯의 접은 줄, 앱 고치기를 펼친 모양 (프롬프트에 넣는 글 그대로). 프로젝트 정보 › 규칙의 접은 줄도
-  ['settings-agent-guides', '#/settings/agents/guides', '받는 지침 글', ['[data-ui="받는 지침 app"] > summary']],
+  // 지침 · 스킬 · 훅 (12/5 할 일 34): 대화 종류 다섯의 표에서 앱 고치기를 펼친 모양. 프로젝트 정보 › 규칙의 접은 줄도
+  ['settings-agent-guides', '#/settings/agents/guides', '받는 글 전체 보기', ['[data-ui="받는 지침 app"] button']],
   ['info-agents-guide', '#/r/sample-research/agents', '받는 지침 글', ['[data-ui="이 프로젝트의 대화가 받는 지침"] > summary']],
   // 대화가 쓰는 도구 (12/2): MCP 서버 표(앱 도구 고정 줄 + 예제 github) · 추가 창
   ['settings-agent-mcp', '#/settings/agents/tools', '대화가 쓰는 도구'],
@@ -343,9 +343,9 @@ export const DEFAULT_SCREENS = [
   ['settings-feature-detail', '#/settings/features/flow', '기능 상세'],
   // 폰에서 보기 (10/30): 예제 모드의 가짜 Tailscale을 켜 둔 화면(주소 · QR)
   ['settings-phone', '#/settings/phone', '폰 주소'],
-  // 설정 › 공통 규칙 (10/18): 절마다 읽기, 연필로 연 원문 입력란
-  ['settings-rules', '#/settings/rules', '공통 규칙 묶음'],
-  ['settings-rules-edit', '#/settings/rules', '공통 규칙 원문', '[data-ui="공통 규칙 고치기"]'],
+  // 설정 › 에이전트 › 공통 규칙 (10/18, 12/5 에이전트 아래로): 절마다 읽기, 연필로 연 원문 입력란
+  ['settings-rules', '#/settings/agents/rules', '공통 규칙 묶음'],
+  ['settings-rules-edit', '#/settings/agents/rules', '공통 규칙 원문', '[data-ui="공통 규칙 고치기"]'],
   ['network', '#/network', '사람 카드'],
   // 분야별로 묶은 분야 차례 (11/30): 고른 분야의 선택 표시가 보이게
   ['network-fields', '#/network', '사람 카드', '[data-ui="묶기"] button:nth-child(3)'],

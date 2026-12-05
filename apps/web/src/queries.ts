@@ -118,7 +118,7 @@ export const qk = {
   tutorial: ['tutorial'] as const,
   /** 답을 기다리는 에이전트 기록 (알림 종). researchIssues 아래 키라 그 키를 다시 받을 때 함께 받는다 */
   recordTurns: ['research-issues', 'record-turns'] as const,
-  /** 연구 공통 규칙 (설정 › 공통 규칙, 개인 저장소 사본. 프로젝트 알림과 상관없다) */
+  /** 연구 공통 규칙 (설정 › 에이전트 › 공통 규칙, 개인 저장소 사본. 프로젝트 알림과 상관없다) */
   commonRules: ['common-rules'] as const,
   /** 네트워킹 (사람 목록 · 등록 추천 · 사람 페이지). 사람 목록을 저장하면 이 키 전체를 다시 받는다 (network/people.tsx announce) */
   network: ['network'] as const,

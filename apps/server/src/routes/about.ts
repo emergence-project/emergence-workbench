@@ -6,7 +6,7 @@ import { prChanges, prInfo, readAboutChecks, writeAboutCheck } from '../aboutChe
 import { WorkbenchError } from '../workbench.js'
 import { aboutFind, aboutList, aboutText } from '@rw/core'
 import { readAboutEntries } from '../aboutGuide.js'
-import { agentGuide } from '../agentGuide.js'
+import { agentGuide, guideSkills } from '../agentGuide.js'
 import { readProtectedList } from '../protectedList.js'
 import { t } from '../i18n.js'
 import type { RouteContext } from './context.js'
@@ -54,11 +54,17 @@ export function registerAbout(app: FastifyInstance, ctx: RouteContext): void {
       errors,
     }
   })
+  const guideRepo = (q: C.AgentGuideQuery) => (q.kind === 'project' && q.project && registry.list().some((r) => r.id === q.project) ? ctx.repoPath(q.project) : undefined)
   // 대화 종류마다 받는 지침 (12/4 D1): 대화를 열 때 프롬프트에 넣는 글과 같은 함수로 만든다. 읽기만
   app.get('/api/agent-guide', replies(C.AgentGuide), async (req): Promise<C.AgentGuide> => {
     const q = parseBody(C.AgentGuideQuery, req.query)
-    const repo = q.kind === 'project' && q.project && registry.list().some((r) => r.id === q.project) ? ctx.repoPath(q.project) : undefined
+    const repo = guideRepo(q)
     return { kind: q.kind, text: agentGuide({ kind: q.kind, configDir: registry.configDir, ...(repo && { repo }) }) }
+  })
+  // 그 종류가 받는 스킬 (12/5 할 일 34). 읽기만
+  app.get('/api/agent-guide/skills', replies(C.AgentGuideSkills), async (req): Promise<C.AgentGuideSkills> => {
+    const q = parseBody(C.AgentGuideQuery, req.query)
+    return guideSkills(q.kind, guideRepo(q))
   })
   // 보호 경로 목록 (12/4 D3): 앱 고치기 대화의 판정이 쓰는 목록과 같은 함수. 읽기만
   app.get('/api/agent-guide/protected', replies(C.ProtectedList), async (): Promise<C.ProtectedList> => ({ paths: readProtectedList() }))

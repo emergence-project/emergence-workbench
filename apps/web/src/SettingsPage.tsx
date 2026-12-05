@@ -52,8 +52,6 @@ export const SETTINGS_PARTS = [
   { key: 'agents', label: t('에이전트', 'Agents') },
   // 기능 (11/27 사용자 결정 "실험 기능을 플러그인으로 설치 · 제거, 컴퓨터마다"): 내장 플러그인 설치 · 제거
   { key: 'features', label: t('기능', 'Features') },
-  // 아래 줄은 규칙 파일의 절 제목 (RuleSubs)
-  { key: 'rules', label: t('공통 규칙', 'Common rules') },
   { key: 'library', label: t('라이브러리 관리', 'Library') },
   { key: 'screen', label: t('화면', 'Display') },
   { key: 'latex', label: 'LaTeX' },
@@ -85,7 +83,7 @@ const SET_TOC = 'settings-side'
  * 설정의 왼쪽 사이드바 (11/29 사용자 결정 "머리줄을 두자, 탭 목차와 문서 목차를 나눌 거면 단추를 두자"):
  * 머리줄은 프로젝트 · 지식 사이드바와 같은 부품(SideTabs)이고, 보기 단추 둘이 설정 목록과 지금 연 쪽의 목차를 가른다.
  * 목차는 가운데 쪽의 절 제목(앱 기본정보 · 업데이트 · 업데이트 이력처럼, 다른 화면과 같은 pageToc.tsx가 읽는다, 11/30)이고, 기능 쪽만 기능 이름(누르면 그 기능)이다.
- * 「에이전트」 아래에는 하위 줄 넷(계정 · 대화 기본 설정 · 권한과 자동화 범위 · 도구와 연결)을 들여 쓴다 (12/1 사용자 결정. 프로젝트 사이드바의 「프로젝트 정보 › 현황 · 변경사항 · 규칙」과 같은 부품 .tree-notes · .nav.tree-note).
+ * 「에이전트」 아래에는 하위 줄(계정 · 대화 기본 설정 · 권한과 자동화 범위 · 도구와 연결 · 지침 · 스킬 · 훅 · 공통 규칙)을 들여 쓴다 (12/1 사용자 결정. 프로젝트 사이드바의 「프로젝트 정보 › 현황 · 변경사항 · 규칙」과 같은 부품 .tree-notes · .nav.tree-note).
  * 「에이전트」를 누르면 첫 하위 줄(계정)이 열린다. 맨 아래 「고급」도 같은 모양으로 「여러 기기로 쓰기」 · 「폰에서 보기」(켰을 때만)를 들여 쓴다 (12/2).
  * 하위 줄은 지금 연 묶음만 펼치고, 다른 묶음은 › 로 접는다 (12/2 피드백 19:15 「지금 열리는 창이 아니면 기본은 접어두자」, 소개 목록 #978과 같은 규칙).
  */
@@ -225,7 +223,8 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
             </section>}
 
             {/* 쪽 제목은 하위 쪽 이름 (12/1): 어느 설정인지는 왼쪽 목록의 「에이전트」가 보인다 */}
-            {show('agents') && <section data-ui="에이전트 묶음" data-sub={agentSub}>
+            {show('agents') && agentSub === 'rules' && <CommonRulesSettings onSaved={onSaved} />}
+            {show('agents') && agentSub !== 'rules' && <section data-ui="에이전트 묶음" data-sub={agentSub}>
               <div className="sec-head"><h2>{AGENT_SUB_NAME[agentSub](multi)}</h2></div>
               <AgentSettings sub={agentSub} onSaved={onSaved} />
             </section>}
@@ -239,8 +238,6 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
               <div className="sec-head"><h2>{t('폰에서 보기', 'On your phone')}</h2></div>
               <PhoneSettings />
             </section>}
-
-            {show('rules') && <CommonRulesSettings onSaved={onSaved} />}
 
             {show('library') && <LibrarySettings onSaved={onSaved} section={part === 'papers' ? 'library-papers' : part} />}
 
