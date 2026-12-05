@@ -48,7 +48,7 @@ export function KnowledgeHome({ info, rightOpen = true, onChanged, onSaved }: { 
           {error && <div className="banner danger">{t(`첫 화면 숫자를 읽지 못했습니다: ${error}`, `Could not read the counts for this page: ${error}`)}</div>}
           <div className="kh-find"><KnowledgeFind /></div>
           <section className="kh-sec" data-ui="최근 노트">
-            <h2 className="kh-h"><TextButton className="lh-h-link" onClick={() => showKnowledgeList({}, true)}>{t('최근 노트', 'Recent notes')}</TextButton></h2>
+            <h2 className="kh-h"><TextButton inherit className="lh-h-link" onClick={() => showKnowledgeList({}, true)}>{t('최근 노트', 'Recent notes')}</TextButton></h2>
             {/* 최근 노트는 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 원문 앞부분을 옅게, 아래 제목 · 분류 · 시각 */}
             <div className="doc-cards kh-cards">
               <MakeConcept look="card" onChanged={onChanged} onSaved={onSaved} onDrafted={load} />

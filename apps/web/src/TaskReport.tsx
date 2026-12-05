@@ -111,8 +111,8 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
                   <div key={i} className={`tk-next-row${n.started || n.dropped ? ' sent' : ''}`} data-ui="다음 지시 줄">
                     <span className="n">{i}</span>
                     <div className="b"><div>{n.task}</div>{n.endCondition && <div className="c">{tr('종결 조건', 'Completion criteria')} · {n.endCondition}</div>}</div>
-                    {n.started ? <TextButton onClick={() => go({ page: 'task', rid, task: n.started! })}>{tr('맡김', 'Delegated')} · {titleOf(n.started)}</TextButton>
-                      : n.dropped ? <TextButton onClick={() => void next(i, 'restore')}>{tr('복원', 'Restore')}</TextButton>
+                    {n.started ? <TextButton sm onClick={() => go({ page: 'task', rid, task: n.started! })}>{tr('맡김', 'Delegated')} · {titleOf(n.started)}</TextButton>
+                      : n.dropped ? <TextButton sm onClick={() => void next(i, 'restore')}>{tr('복원', 'Restore')}</TextButton>
                       : <span className="tk-next-act">
                         <IconButton data-tip={tr('승인: 이대로 맡기기', 'Approve: delegate as is')} aria-label={tr('승인: 이대로 맡기기', 'Approve: delegate as is')} onClick={() => void next(i, 'start')}>{Icon.approve}</IconButton>
                         <IconButton data-tip={tr('수정', 'Edit')} aria-label={tr('고쳐서 맡기기', 'Edit and delegate')} onClick={() => setDialog({ mode: 'next', from: t, nextIndex: i, title: n.task.slice(0, 80), task: n.task, endCondition: n.endCondition, topic: t.topic, agent: t.agent, avoid: t.avoid, references: [t.file] })}>{Icon.pencil}</IconButton>

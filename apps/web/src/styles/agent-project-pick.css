@@ -9,7 +9,7 @@
 .ac-recent-row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ac-recent-row > .ac-line-wrap, .ac-recent-row > .ac-line { flex: 1; min-width: 0; }
 .ac-recent-proj { flex: none; max-width: 40%; font-size: var(--fs-2xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ac-recent-all { justify-self: start; font-size: var(--fs-xs); }
+.ac-recent-all { justify-self: start; }
 .ac-pop-btn.pill { flex: 0 1 auto; }
 .ac-pop-btn.pill .ac-pick-name { min-width: 3em; }
 .ac-pick-hint { white-space: normal; max-width: 300px; line-height: 1.4; padding-bottom: var(--sp-1); }

@@ -81,7 +81,7 @@ export function RecordArchive({ rid, target, onChanged }: { rid: string; target?
         {files.map((f) => f.comments.map((c) => (
           <Card key={`${f.target}:${c.id}`} className="record-row done record-archive-row" data-ui="보관한 기록 줄" data-record-key={`${f.target}:${c.id}`}
             top={<><span className="kcard-m">{kindLabel(c.kind === '코멘트' || c.kind === '하이라이트' ? '메모' : c.kind)} · {recordDate(c.id)}{!target && ` · ${f.title}`}</span>
-              <CardActions><TextButton disabled={busy} onClick={() => void restore([{ target: f.target, ids: [c.id] }])}>{t('꺼내기', 'Take out')}</TextButton></CardActions></>}>
+              <CardActions><TextButton sm disabled={busy} onClick={() => void restore([{ target: f.target, ids: [c.id] }])}>{t('꺼내기', 'Take out')}</TextButton></CardActions></>}>
             <div className="record-archive-body">{c.body}</div>
             {c.answers.map((a, i) => <div key={i} className="record-archive-answer"><span className="muted">{t('답', 'Answer')} · {a.by} · {a.at}</span><div>{a.body}</div></div>)}
           </Card>

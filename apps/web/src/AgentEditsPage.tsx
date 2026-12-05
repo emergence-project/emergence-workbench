@@ -100,7 +100,7 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
                           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r.key) } }}>
                           <td className="ae-note-cell"><span className="ae-note-name" title={whereOf(r.target)}>
                             {/* 앱 안에서 가는 길은 대상 이름 (11/30 사용자 결정: 상자 밖 화살표는 앱 밖으로만) */}
-                            <TextButton className="ae-note-label" data-ui="노트 열기" aria-label={t(`노트 열기 — ${r.title}`, `Open note: ${r.title}`)} onClick={() => openTargetOf(r.target)}>{r.title}</TextButton></span></td>
+                            <TextButton inherit className="ae-note-label" data-ui="노트 열기" aria-label={t(`노트 열기 — ${r.title}`, `Open note: ${r.title}`)} onClick={() => openTargetOf(r.target)}>{r.title}</TextButton></span></td>
                           <td className="ae-col-topic">{topicOf(r.target)}</td>
                           <td>{r.agents.map(agentName).join(', ')}</td>
                           <td className="num ae-col-when">{when(r.updated)}</td>

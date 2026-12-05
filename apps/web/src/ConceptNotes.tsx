@@ -100,7 +100,7 @@ function SubjectGroups({ nodes, depth = 0, reveal }: { nodes: SubjNode[]; depth?
   const count = visible.length
   return <>
     {visible.map((node) => <SubjectGroup key={node.path} node={node} depth={depth} reveal={reveal} />)}
-    {nodes.length > count && <TextButton className="cn-more" onClick={() => setShown(shown + 8)}>{t(`${nodes.length - count}개 더`, `${nodes.length - count} more`)}</TextButton>}
+    {nodes.length > count && <TextButton sm className="cn-more" onClick={() => setShown(shown + 8)}>{t(`${nodes.length - count}개 더`, `${nodes.length - count} more`)}</TextButton>}
   </>
 }
 

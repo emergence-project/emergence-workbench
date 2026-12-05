@@ -117,7 +117,7 @@ export function PaperFind({ value, onChange, papers, projects, onSaved }: {
                   <span className="pf-title"><PaperTitle title={p.title} /></span><span className="pf-meta">{shortAuthors(p.authors)}{p.year ? ` · ${p.year}` : ''}</span>
                 </button>
               ))}
-              {lib.length > EACH && <TextButton className="pf-more" onClick={() => pick(() => go({ page: 'shelf', list: true }))}>{t(`목록에서 ${lib.length}편 모두 보기`, `See all ${lib.length} in the list`)}</TextButton>}
+              {lib.length > EACH && <TextButton sm className="pf-more" onClick={() => pick(() => go({ page: 'shelf', list: true }))}>{t(`목록에서 ${lib.length}편 모두 보기`, `See all ${lib.length} in the list`)}</TextButton>}
             </Group>
           )}
           {(subjects.length > 0 || projs.length > 0) && (

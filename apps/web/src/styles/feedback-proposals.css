@@ -4,7 +4,6 @@
 .fbx-state { display: inline-flex; align-items: center; gap: var(--sp-2); flex: none; font-size: var(--fs-xs); white-space: nowrap; }
 /* 거른 까닭은 한 줄 (넘치면 …, 가리키면 전체. 12/2 피드백 「제안 줄」), 까닭 전체는 펼친 보고서의 검수 칸 */
 .fbx-why { margin-top: 2px; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fbx-why .a { font-size: inherit; }
 .fbx-verdict { margin-bottom: var(--sp-1); }
 .fbx-group td { padding: var(--sp-3) var(--sp-2) var(--sp-1); font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-2); border-bottom: 1px solid var(--line); }
 .fbx-list { margin: 0; padding-left: 1.2em; }

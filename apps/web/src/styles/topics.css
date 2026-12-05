@@ -1,6 +1,5 @@
 /* 소문제 카드 (Topics.tsx, 2026-10-03 미리보기 코멘트) */
 .topic-rest .tr-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-2); font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-2); }
-.topic-rest .tr-head .a { font-size: var(--fs-xs); font-weight: var(--fw-normal); }
 .topic-tools { display: flex; gap: var(--sp-2); flex-wrap: wrap; justify-content: flex-end; }
 .chapter.topic-pick { cursor: pointer; }
 .chapter.topic-pick input { margin: 0; justify-self: end; }

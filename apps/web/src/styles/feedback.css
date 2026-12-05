@@ -65,7 +65,7 @@ body.feedback-on .toast { bottom: 76px; }
 /* 에이전트 제안 표: 영어 머리(Importance · Urgency · Screening)와 값은 56px에 들지 않는다. 한국어 폭은 그대로 */
 :lang(en) .fbp-table col.c-type { width: 80px; } :lang(en) .fbp-table col.c-level { width: 96px; } :lang(en) .fbp-table col.c-urgency { width: 84px; } :lang(en) .fbp-table col.c-screen { width: 112px; }
 .fbp-table th { text-align: left; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-3); padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--line-strong); white-space: nowrap; }
-.fbp-sort { font-size: inherit; font-weight: inherit; color: inherit; }
+/* 부품 예외: 정렬한 열은 진하게 (inherit과 함께면 strong이 진다) */
 .fbp-sort.on { color: var(--text); }
 .fbp-table td { padding: 7px var(--sp-2); border-bottom: 1px solid var(--line); vertical-align: baseline; }
 .fbp-row { cursor: pointer; }
@@ -86,8 +86,11 @@ body.feedback-on .toast { bottom: 76px; }
 .fbp-st.agent, .fbp-st.done { color: var(--text-3); }
 .fbp-st-x { color: var(--text-3); font-weight: var(--fw-normal); margin-left: 2px; }
 /* 부위: 그 자리로 가는 링크 (밑줄) */
+/* 부품 예외: 이동할 곳이 없으면 같은 클래스의 span이 된다 */
 .fbp-spot { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); text-align: left; }
+/* 부품 예외: 고친 곳 이름은 늘 옅은 밑줄 */
 button.fbp-spot { text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--line-strong); }
+/* 부품 예외: 위의 늘 밑줄 링크 */
 button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor; }
 .fbp-empty { padding: var(--sp-6) 0; text-align: center; color: var(--text-3); font-size: var(--fs-sm); }
 .fbp-table .fbp-empty-row > td { border-bottom: 0; }
@@ -108,7 +111,7 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-rep-head > .tag { flex: none; }
 .fbp-rep-head .sp { flex: 1; }
 .fbp-rep-meta { min-width: 0; font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fbp-rep-meta .fbp-spot { font-size: inherit; display: inline; }
+.fbp-rep-meta .fbp-spot { display: inline; }
 .fbp-rep-head .fbp-hand { flex: none; }
 .fbp-rep-head:is(:hover, :focus-within) .fbp-hand.hover-actions { opacity: 1; }
 .fbp-foldback { flex: none; }
@@ -136,7 +139,7 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-rep-cell .fbp-text:has(.fbp-edit-icons) { padding-right: calc(22px * 2 + var(--sp-2)); }
 .fbp-rep-cell .fbp-edit.fbp-edit-icons { position: absolute; top: 6px; right: var(--sp-2); gap: 2px; margin: 0; }
 .fbp-rep-cell:is(:hover, :focus-within) .hover-actions { opacity: 1; }
-.fbp-raw { font-size: var(--fs-xs); margin-top: 2px; }
+.fbp-raw { margin-top: 2px; }
 .fbp-figs:empty { display: none; }
 /* 그림 · 시안은 작은 그림(220px)으로 늘어놓고, 누르면 크게 본다 */
 .fbp-figs .fbp-pictures { grid-template-columns: repeat(auto-fill, minmax(0, 220px)); }
@@ -168,20 +171,17 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-done-pr { flex: none; font-size: var(--fs-2xs); color: var(--text-3); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 6px; white-space: nowrap; }
 .fbp-done-x { flex: none; opacity: 0; }
 .fbp-done-line:is(:hover, :focus-within) .fbp-done-x { opacity: 1; }
-.fbp-done-add .a { font-size: var(--fs-sm); color: var(--text-3); }
 .fbp-scope { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .fbp-scope th, .fbp-scope td { border: 0; background: none; }
 .fbp-scope th { text-align: left; font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-3); padding: 0 var(--sp-3) 2px 0; }
 .fbp-scope td { vertical-align: top; padding: 0 var(--sp-3) 0 0; }
 .fbp-said + .fbp-said, .fbp-said + .fbp-ed { margin-top: 2px; }
-.fbp-more-btn { font-size: var(--fs-sm); }
 .fbp-more { display: grid; gap: var(--sp-2); margin-top: var(--sp-2); }
 .fbp-more b { display: block; font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-3); }
 .fbp-mine { display: inline-block; margin-left: var(--sp-2); font-size: var(--fs-2xs); font-weight: var(--fw-normal); color: var(--text-3); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 6px; vertical-align: 2px; white-space: nowrap; }
 .fbp-clash { display: inline-block; margin-left: var(--sp-2); font-size: var(--fs-2xs); font-weight: var(--fw-normal); white-space: nowrap; }
 .fbp-legacy { font-size: var(--fs-xs); color: var(--text-3); background: var(--bg-side); border: 1px dashed var(--line-strong); border-radius: var(--r-sm); padding: var(--sp-2) var(--sp-3); }
 .fbp-newver { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-2); background: var(--bg-side); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-3); }
-.fbp-newver .a { font-size: inherit; }
 .fbp-rep-foot { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--line); }
 .fbp-rep-foot .fbp-earlier { padding-top: 0; border-top: 0; flex: 1 1 auto; }
 .fbp-rep-foot:not(:has(> *)) { display: none; }
@@ -216,12 +216,10 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-talk-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin-top: var(--sp-3); font-size: var(--fs-xs); color: var(--text-3); }
 .fbp-talk-head > b { font-weight: var(--fw-strong); }
 .fbp-talk-head .sp { flex: 1; }
-.fbp-talk-head .a { font-size: inherit; }
 .fbt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .fbt-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-bottom: var(--sp-2); }
 .fbt-item.me { align-items: flex-end; }
 .fbt-who { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-2xs); color: var(--text-3); }
-.fbt-who .a { font-size: inherit; }
 .fbt-bub { max-width: 75%; overflow-wrap: anywhere; }
 .fbt-item.me .fbt-bub.ac-me { border-top-right-radius: var(--r-xs); }
 .fbt-bub-ag { padding: var(--sp-2) var(--sp-3); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-lg); border-top-left-radius: var(--r-xs); color: var(--text); }
@@ -230,7 +228,6 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbt-item .kcard-thread { margin-top: 0; }
 .fbt-item.me .kcard-thread { align-self: flex-end; }
 .fbt-older { align-self: center; font-size: var(--fs-xs); margin-bottom: var(--sp-1); }
-.fbt-older .a { font-size: inherit; }
 .fbt-wait { font-size: var(--fs-xs); }
 .fbt-edit { align-self: stretch; }
 @container (max-width: 540px) { .fbt-bub { max-width: 90%; } }

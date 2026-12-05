@@ -6,3 +6,15 @@
 /* 지우기 · 제거 버튼 (11/9): 빨간 글자와 테두리. 되돌리기 어려운 일에만 (디자인 문서 2절 위험 색) */
 .btn.danger { color: var(--danger); border-color: var(--danger); }
 .btn.danger:hover:not(:disabled) { background: var(--danger-bg); }
+
+/* 글자 버튼: 파랑은 "진행 중" 상태 색과 겹치므로 무채색으로 두고, 가리키면 진해지며 밑줄이 생긴다 */
+.a { color: var(--text-2); font-weight: var(--fw-medium); cursor: pointer; text-decoration: none; text-underline-offset: 3px; }
+.a:hover { color: var(--text); text-decoration: underline; }
+.a.sm { font-size: var(--fs-xs); }
+.a.muted { color: var(--text-3); }
+.a.strong { color: var(--text); }
+.a.inherit { color: inherit; font-weight: inherit; }
+.a.muted:hover, .a.inherit:hover { color: var(--text); }
+/* 문장 안에 섞인 링크는 늘 밑줄: 색이 둘레 글과 같아 밑줄이 없으면 링크로 보이지 않는다. 목록 · 버튼처럼 따로 놓인 링크만 가리킬 때 밑줄 (11/29). 그런 줄 · 칸에 홀로 놓인 링크는 `.solo`를 달아 가리킬 때만 밑줄 */
+:is(p, li, dd, .muted, .set-desc) > a.a:not(.solo), .a.in-text { text-decoration: underline; }
+button.a { text-align: inherit; }

@@ -18,7 +18,7 @@
 .room-rules { display: flex; flex-direction: column; margin-top: var(--sp-1); padding-top: var(--sp-2); border-top: 1px solid var(--line); }
 .room-rule { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 30px; font-size: var(--fs-sm); }
 .room-rule > span { color: var(--text-2); min-width: 0; }
-.room-invite { align-self: flex-start; display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-xs); padding: var(--sp-1) 0; }
+.room-invite { align-self: flex-start; display: inline-flex; align-items: center; gap: 2px; padding: var(--sp-1) 0; }
 .room-member { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card-bg); }
 .room-member-h { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); margin-bottom: var(--sp-1); min-width: 0; }
 .room-member-h > .muted { font-size: var(--fs-xs); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -39,7 +39,7 @@
 .verdict-row .verdict-when, .verdict-row .verdict-res { font-size: var(--fs-xs); color: var(--text-3); }
 .verdict-row .verdict-res { color: var(--text-2); }
 .verdict-row .verdict-res.split { color: var(--s-caution); }
-.verdict-row .a { font-size: var(--fs-xs); justify-self: end; }
+.verdict-row .a { justify-self: end; }
 .verdict-row .verdict-chip { margin-left: 0; justify-self: end; }
 /* 토론 (11/20 「토론 + 정해진 4단계」, 시안 R88teWLKuf7DgokaYQA61n): 단계 띠 · 답 줄 · 중앙 한 줄 · 설정 칸 */
 .debate-strip { gap: var(--sp-1) var(--sp-2); }
@@ -58,7 +58,7 @@
 .debate-line .debate-q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .debate-line .verdict-chip { margin-left: 0; }
 .debate-line .debate-state { flex: none; font-size: var(--fs-xs); white-space: nowrap; }
-.debate-line .a { flex: none; font-size: var(--fs-xs); }
+.debate-line .a { flex: none; }
 .debate-seats { display: flex; flex-direction: column; margin-top: var(--sp-1); padding-top: var(--sp-1); border-top: 1px solid var(--line); }
 .debate-seat { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 24px; align-items: center; column-gap: var(--sp-1); min-height: 30px; font-size: var(--fs-sm); }
 .debate-seat > .muted { grid-column: 1 / -1; grid-row: 2; font-size: var(--fs-xs); padding-left: 18px; }

@@ -160,10 +160,10 @@ export function CentralBoard({ onPick, titled = true }: { onPick?(): void; title
       <div key={g} className="cb-group" data-ui={GROUP_UI[g]}>
         <div className="cb-group-head">
           <b>{GROUP_NAME[g]}</b>{g === 'turn' ? <span className="rail-count">{n}</span> : <span className="muted">{n}</span>}
-          {g === 'done' && <TextButton className="cb-fold" aria-expanded={doneOpen} onClick={() => setDoneOpen(!doneOpen)}>{doneOpen ? t('접기 ‹', 'Hide ‹') : t('펼치기 ›', 'Show ›')}</TextButton>}
+          {g === 'done' && <TextButton sm className="cb-fold" aria-expanded={doneOpen} onClick={() => setDoneOpen(!doneOpen)}>{doneOpen ? t('접기 ‹', 'Hide ‹') : t('펼치기 ›', 'Show ›')}</TextButton>}
         </div>
         {!folded && list.map(row)}
-        {g === 'turn' && moreFeedback > 0 && <TextButton className="cb-more" data-ui="피드백 모두 보기" onClick={pick(() => go({ page: 'feedback' }))}>{t(`피드백 ${moreFeedback}개 더 · 모두 보기 ›`, `${moreFeedback} more feedback · see all ›`)}</TextButton>}
+        {g === 'turn' && moreFeedback > 0 && <TextButton sm className="cb-more" data-ui="피드백 모두 보기" onClick={pick(() => go({ page: 'feedback' }))}>{t(`피드백 ${moreFeedback}개 더 · 모두 보기 ›`, `${moreFeedback} more feedback · see all ›`)}</TextButton>}
       </div>
     )
   }

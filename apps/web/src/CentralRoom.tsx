@@ -68,7 +68,7 @@ function InviteMenu({ room, onError }: { room: RoomState; onError(m: string): vo
   if (!left.length || room.members.length >= ROOM_MAX) return null
   return (
     <span className="ac-pop" ref={box}>
-      <TextButton className="room-invite" data-ui="방 초대" aria-expanded={open} onClick={() => setOpen(!open)}>{Icon.plus}{t('초대', 'Invite')}</TextButton>
+      <TextButton sm className="room-invite" data-ui="방 초대" aria-expanded={open} onClick={() => setOpen(!open)}>{Icon.plus}{t('초대', 'Invite')}</TextButton>
       {open && <div className="menu" role="menu" data-ui="방 초대 메뉴">
         {left.map((a) => <button key={a} role="menuitem" onClick={() => { setOpen(false); void change(() => agentChatsApi.roomInvite(a)) }}><Who agent={a} /> <span className="muted">{PERM_NAME[room.rules.defaultPerm]}</span></button>)}
       </div>}
@@ -208,12 +208,12 @@ export function VerdictLog() {
           const tally = tallyText(e.votes.map((x) => x.v))
           return (
             <div key={e.at} className="verdict-row" data-ui="판정 기록 줄" title={e.votes.map((x) => `${ROOM_NAME[x.agent]} ${V_NAME[x.v]}`).join(' · ')}>
-              {e.chat ? <TextButton className="verdict-q" data-ui="토론 기록 열기" title={e.line} onClick={() => go({ page: 'agent', id: e.chat })}>{e.q}</TextButton> : <span className="verdict-q">{e.q || t('(물음 없음)', '(no question)')}</span>}
+              {e.chat ? <TextButton sm className="verdict-q" data-ui="토론 기록 열기" title={e.line} onClick={() => go({ page: 'agent', id: e.chat })}>{e.q}</TextButton> : <span className="verdict-q">{e.q || t('(물음 없음)', '(no question)')}</span>}
               <span className="verdict-when">{new Date(e.at).toLocaleDateString()}</span>
               <span className={`verdict-res${tally?.split ? ' split' : ''}`}>{tally?.text} · {e.mode === 'debate' ? t(`토론 · 비판 ${e.rounds ?? 0}번${e.changed ? ` · 바꿈 ${e.changed}` : ''}`, `Debate · ${e.rounds ?? 0} rounds${e.changed ? ` · ${e.changed} changed` : ''}`) : t('각자 답', 'Answer alone')}</span>
               {e.flipped
                 ? <button className="verdict-chip" data-ui="뒤집힘 지우기" data-tip={t('뒤집힘 표시를 지웁니다', 'Clear the flipped mark')} onClick={() => void change(() => agentChatsApi.roomVerdictFlip(e.at, false))}>{t('나중에 뒤집힘', 'Flipped later')}</button>
-                : <TextButton data-ui="뒤집힘 표시" data-tip={t('이 판정이 나중에 틀린 것으로 드러났을 때 누릅니다', 'Mark when this verdict later turned out wrong')} onClick={() => void change(() => agentChatsApi.roomVerdictFlip(e.at, true))}>{t('뒤집힘 표시', 'Mark flipped')}</TextButton>}
+                : <TextButton sm data-ui="뒤집힘 표시" data-tip={t('이 판정이 나중에 틀린 것으로 드러났을 때 누릅니다', 'Mark when this verdict later turned out wrong')} onClick={() => void change(() => agentChatsApi.roomVerdictFlip(e.at, true))}>{t('뒤집힘 표시', 'Mark flipped')}</TextButton>}
             </div>
           )
         })}

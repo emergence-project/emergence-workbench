@@ -34,8 +34,8 @@ function OutputDetail({ rid, o }: { rid: string; o: OutputRow }) {
       {o.description && <p className="out-info-desc">{o.description}</p>}
       <div className="out-kv">
         <span className="k">{t('상태', 'State')}</span><span title={STATE_TIP[o.state]()}>{STATE_LABEL[o.state]()}
-          {o.state === 'waiting' && <TextButton className="out-kv-act" onClick={() => void a.check([o])}>{t('확인함으로', 'Mark checked')}</TextButton>}
-          {o.state === 'archived' && <TextButton className="out-kv-act" onClick={() => void a.unarchive([o])}>{t('보관에서 꺼내기', 'Unarchive')}</TextButton>}</span>
+          {o.state === 'waiting' && <TextButton sm className="out-kv-act" onClick={() => void a.check([o])}>{t('확인함으로', 'Mark checked')}</TextButton>}
+          {o.state === 'archived' && <TextButton sm className="out-kv-act" onClick={() => void a.unarchive([o])}>{t('보관에서 꺼내기', 'Unarchive')}</TextButton>}</span>
         <span className="k">{t('종류', 'Kind')}</span><span>{KIND_LABEL[o.kind]()}{o.ext ? ` · ${o.ext.toUpperCase()}` : ''}</span>
         <span className="k">{t('크기', 'Size')}</span><span>{bytes(o.size)}{o.total > o.size ? t(` (모든 판 ${bytes(o.total)})`, ` (all versions ${bytes(o.total)})`) : ''} · {o.outsideGit ? t('git 밖 · 이 컴퓨터에만', 'outside git, this computer only') : t('git에 올림', 'in git')}</span>
         <span className="k">{t('폴더', 'Folder')}</span><span className="mono">{o.folder}</span>

@@ -105,7 +105,7 @@ export function LongBand({ chat }: { chat: Chat }) {
       <div className="ac-bar-line ac-long">
         <i className="ac-long-dot" aria-hidden />
         <span className="ac-bar-text">{n ? t(`이 대화가 길어졌어요 · 압축 ${n}번`, `This conversation got long · compacted ${n} time${n > 1 ? 's' : ''}`) : t('이 대화가 길어졌어요 · 하루가 넘었어요', 'This conversation got long · over a day old')}</span>
-        <TextButton data-ui="컨텍스트 보기" onClick={look}>{t('컨텍스트 보기 ›', 'See context ›')}</TextButton>
+        <TextButton sm data-ui="컨텍스트 보기" onClick={look}>{t('컨텍스트 보기 ›', 'See context ›')}</TextButton>
         <IconButton sm data-ui="길어짐 띠 닫기" data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={hide}>{Icon.x}</IconButton>
       </div>
     </div>

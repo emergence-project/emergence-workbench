@@ -300,7 +300,7 @@ export function NoticeBell() {
           {page.needRest > 0 && <TextButton className="tb-bell-more" onClick={() => setMore({ ...more, need: true })}>{t(`${page.needRest}개 더 보기`, `Show ${page.needRest} more`)}</TextButton>}
           {page.news.length > 0 && <div className="tb-bell-sec">
             <span><span className="tb-bell-dot on" aria-hidden />{t(`새 소식 ${page.newsCount}`, `${page.newsCount} new`)}</span>
-            <TextButton aria-label={t('소식 모두 읽음', 'Mark news read')} onClick={() => mark(list.filter(fresh))}>{t('모두 읽음', 'Mark all read')}</TextButton>
+            <TextButton sm aria-label={t('소식 모두 읽음', 'Mark news read')} onClick={() => mark(list.filter(fresh))}>{t('모두 읽음', 'Mark all read')}</TextButton>
           </div>}
           {page.news.map(row)}
           {page.newsRest > 0 && <TextButton className="tb-bell-more" data-tip={t('소식은 지난 7일', 'News from the last 7 days')} onClick={() => setMore({ ...more, news: true })}>{t(`${page.newsRest}개 더 보기`, `Show ${page.newsRest} more`)}</TextButton>}

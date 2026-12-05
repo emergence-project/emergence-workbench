@@ -244,7 +244,7 @@ export function TaskWeek({ rid, tasks, entries, todos, now = new Date() }: { rid
         {itemsOn(picked).map((x) => (
           <div key={x.key} className={`tk-day-i m-${x.mark}`}>
             <span className="tm">{x.time}</span><Mark m={x.mark} /><span className="tx">{x.text}</span>
-            {x.task ? <TextButton onClick={() => openItem(x)}>{t('보고서', 'Report')}</TextButton> : <span />}
+            {x.task ? <TextButton sm onClick={() => openItem(x)}>{t('보고서', 'Report')}</TextButton> : <span />}
           </div>
         ))}
         {!itemsOn(picked).length && <p className="muted tk-none">{t('이날은 기록이 없습니다.', 'No records on this day.')}</p>}

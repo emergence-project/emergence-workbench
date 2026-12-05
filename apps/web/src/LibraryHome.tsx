@@ -67,7 +67,7 @@ function Home({ ui, kind, find, recentTitle, recentText, recentTip, onRecent, ca
           {error && <div className="banner danger">{t('첫 화면 숫자를 읽지 못했습니다', 'Could not read the counts for this page')}: {error}</div>}
           {find && <div className="kh-find">{find}</div>}
           <section className="kh-sec lh-wide" data-ui={recentTitle}>
-            <h2 className="kh-h"><TextButton className="lh-h-link" title={recentTip} onClick={onRecent}>{recentText}</TextButton></h2>
+            <h2 className="kh-h"><TextButton inherit className="lh-h-link" title={recentTip} onClick={onRecent}>{recentText}</TextButton></h2>
             <div ref={row} className={`lh-cards ${kind}`}>{cards(cols)}</div>
           </section>
           <div className="kh-cols">
@@ -170,7 +170,7 @@ export function PapersHome({ info, rightOpen, onSaved }: { info: LibraryInfo | n
           <div className="lh-find"><PaperFind value={q} onChange={setQ} papers={all ?? []} projects={b?.projects ?? []} onSaved={onSaved} /></div>
           <div className="kh-cols">
             <section className="kh-sec" data-ui="최근 확인한 논문">
-              <h2 className="kh-h">{answered && <span className="turn-dot kh-dot" aria-hidden />}<TextButton className="lh-h-link" title={t('목록에서 모두 보기', 'See all in the list')} onClick={() => go({ page: 'shelf', list: true })}>{t('최근 확인한 논문', 'Recently checked papers')}</TextButton></h2>
+              <h2 className="kh-h">{answered && <span className="turn-dot kh-dot" aria-hidden />}<TextButton inherit className="lh-h-link" title={t('목록에서 모두 보기', 'See all in the list')} onClick={() => go({ page: 'shelf', list: true })}>{t('최근 확인한 논문', 'Recently checked papers')}</TextButton></h2>
               {!b && !error && <Empty className="kh-empty">{t('불러오는 중…', 'Loading…')}</Empty>}
               {b && opened.length === 0 && <Empty className="kh-empty">{t('아직 연 논문이 없습니다. 논문을 열면 여기에 열어 본 순서로 보입니다.', 'No papers opened yet. Papers you open show here, latest first.')}</Empty>}
               {/* 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 PDF 첫 쪽(이 맥에 있을 때), 아래 제목 · 첫 저자 · 연도 (연 때는 가리키면) */}

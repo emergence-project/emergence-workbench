@@ -212,7 +212,7 @@ function MemoItem({ e, rid, noteOf, onToggle, onEdit, onDelete, hideTodoKind }: 
             {e.kind !== 'memo' && !(e.kind === 'todo' && hideTodoKind) && ` · ${shown(JOURNAL_LABEL[e.kind])}`}
           </span>
           {draft !== null && editable && onEdit
-            ? <span className="mi-actions"><TextButton onClick={save}>{t('저장', 'Save')}</TextButton><TextButton onClick={() => setDraft(null)}>{t('취소', 'Cancel')}</TextButton></span>
+            ? <span className="mi-actions"><TextButton inherit onClick={save}>{t('저장', 'Save')}</TextButton><TextButton inherit onClick={() => setDraft(null)}>{t('취소', 'Cancel')}</TextButton></span>
             : ((editable && onEdit) || (deletable && onDelete)) && <span className="mi-actions icons" data-ui="고치기·지우기">
                 {editable && onEdit && <IconButton sm data-tip={t('수정', 'Edit')} aria-label={`${t('수정', 'Edit')}: ${short(e.text)}`} onClick={() => setDraft(e.text)}>{Icon.pencil}</IconButton>}
                 {deletable && onDelete && <IconButton sm data-tip={t('삭제', 'Delete')} aria-label={`${t('삭제', 'Delete')}: ${short(e.text)}`} onClick={() => void askConfirm(journalDeletePrompt(e)).then((y) => { if (y) onDelete(e) })}>{Icon.trash}</IconButton>}

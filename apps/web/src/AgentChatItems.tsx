@@ -188,7 +188,7 @@ function AskSummary({ text }: { text: string }) {
   const long = lines > 3 || text.length > 240
   return <>
     <code className={`ac-ask-sum${long && !open ? ' clamp' : ''}`}>{text}</code>
-    {long && <TextButton className="ac-ask-more" data-ui="명령 전문 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('접기', 'Collapse') : t(`전문 보기 · ${lines}줄`, `Show all · ${lines} line${lines > 1 ? 's' : ''}`)}</TextButton>}
+    {long && <TextButton sm className="ac-ask-more" data-ui="명령 전문 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('접기', 'Collapse') : t(`전문 보기 · ${lines}줄`, `Show all · ${lines} line${lines > 1 ? 's' : ''}`)}</TextButton>}
   </>
 }
 
@@ -199,7 +199,7 @@ function PlanText({ text }: { text: string }) {
   const long = lines > 3
   return <>
     <div className={`ac-plan-box${long && !open ? ' clamp' : ''}`}><MemoText text={text} /></div>
-    {long && <TextButton className="ac-ask-more" data-ui="계획 전체 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('접기', 'Collapse') : t(`계획 전체 보기 · ${lines}줄 ›`, `Show the whole plan · ${lines} lines ›`)}</TextButton>}
+    {long && <TextButton sm className="ac-ask-more" data-ui="계획 전체 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('접기', 'Collapse') : t(`계획 전체 보기 · ${lines}줄 ›`, `Show the whole plan · ${lines} lines ›`)}</TextButton>}
   </>
 }
 
@@ -314,8 +314,8 @@ function EditLine({ chat, it, onChanges }: { chat: Chat; it: Extract<ChatItem, {
       <span className="ac-edit-what">{it.via === 'command' ? t('명령으로 고침', 'Changed by a command') : chat.rid === APP_RID ? t('파일 고침', 'Edited file') : t('노트 고침', 'Edited')}</span>
       <span className="mono ac-file" title={it.file}>{it.file}</span>
       <Delta added={it.added} removed={it.removed} />
-      {onChanges && <TextButton className="ac-edit-go" data-ui="바뀐 곳 보기" onClick={() => { openChangeFile(chat.id, it.file); onChanges() }}>{t('변경사항 보기', 'View changes')}</TextButton>}
-      {inline && <TextButton className="ac-edit-go" data-ui="바뀐 곳 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('고친 곳 접기', 'Hide changes') : t('고친 곳 검토 ›', 'Review changes ›')}</TextButton>}
+      {onChanges && <TextButton sm className="ac-edit-go" data-ui="바뀐 곳 보기" onClick={() => { openChangeFile(chat.id, it.file); onChanges() }}>{t('변경사항 보기', 'View changes')}</TextButton>}
+      {inline && <TextButton sm className="ac-edit-go" data-ui="바뀐 곳 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('고친 곳 접기', 'Hide changes') : t('고친 곳 검토 ›', 'Review changes ›')}</TextButton>}
       {it.reason && <span className="muted ac-hint ac-edit-why">{it.reason}</span>}
       {inline && open && <div className="ac-edit-inline"><InlineEdits rid={chat.rid} files={[it.file]} /></div>}
     </li>

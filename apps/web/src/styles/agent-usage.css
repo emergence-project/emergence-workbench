@@ -9,4 +9,4 @@
 .ac-usage-line { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
 .ac-usage-line .acct-limit-name { min-width: 3.5em; }
 .ac-usage-line .acct-meter { width: 160px; }
-.ac-usage-more { font-size: var(--fs-xs); align-self: flex-start; }
+.ac-usage-more { align-self: flex-start; }

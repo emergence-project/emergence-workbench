@@ -46,7 +46,7 @@ export function FieldTags({ tags, used, tagClassName = 'tag', onChange }: { tags
       {!tags.length && <span className="muted">{t('없음', 'None')}</span>}
       {fields && fields.length > 0 && (
         <div className="net-pick" ref={box}>
-          <TextButton ref={trigger} aria-expanded={open} onClick={() => { setOpen(!open); setQ(''); setAt(0) }}>{t('＋ 분야 추가', '＋ Add field')}</TextButton>
+          <TextButton sm ref={trigger} aria-expanded={open} onClick={() => { setOpen(!open); setQ(''); setAt(0) }}>{t('＋ 분야 추가', '＋ Add field')}</TextButton>
           {open && (
             <div className="menu net-pick-menu" role="listbox">
               <input

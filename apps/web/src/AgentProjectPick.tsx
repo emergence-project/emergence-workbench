@@ -80,7 +80,7 @@ export function RecentChats({ onAll, line }: { onAll(): void; line(c: ChatRow): 
       <div className="set-side ac-recent-list">
         {recent.map((c) => <div key={c.id} className="ac-recent-row">{line(c)}<span className="muted ac-recent-proj">{where(c.rid)}</span></div>)}
       </div>
-      <TextButton className="ac-recent-all" data-ui="모든 대화" onClick={onAll}>{t('모든 대화', 'All conversations')} ›</TextButton>
+      <TextButton sm className="ac-recent-all" data-ui="모든 대화" onClick={onAll}>{t('모든 대화', 'All conversations')} ›</TextButton>
     </div>
   )
 }
