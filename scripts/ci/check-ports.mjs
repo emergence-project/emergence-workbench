@@ -26,8 +26,16 @@ export function parseGuide(text) {
   return lists
 }
 
-/** 절 파일 글에 적힌 port 이름들 */
-export const portsIn = (source) => new Set([...source.matchAll(/\bport: '([\w-]+)'/g)].map((x) => x[1]))
+/**
+ * 절 파일 글에 적힌 port 이름들.
+ * .tsx는 글 전체의 port: '<이름>'을, .md는 머리말(--- 사이)의 port: 줄만 읽는다. about-md.ts처럼 따옴표가 없어도 된다
+ */
+export const portsIn = (source, file = '') => {
+  if (!file.endsWith('.md')) return new Set([...source.matchAll(/\bport: '([\w-]+)'/g)].map((x) => x[1]))
+  const head = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(source)?.[1] ?? ''
+  return new Set([...head.matchAll(/^port:\s*['"]?([\w-]+)['"]?\s*$/gm)].map((x) => x[1]))
+}
+const addPort = (file, name) => file.endsWith('.md') ? `이 절의 머리말에 port: ${name}을 더하세요` : `이 절의 ko와 en에 port: '${name}'을 더하세요`
 
 /**
  * 검사 결과: 문제 문장 목록 (비면 통과)
@@ -42,12 +50,12 @@ export function checkPorts({ guides, sections, exists, index, indexSection }) {
     if (!g || !g.about.length || !g.code.length) { problems.push(`${PORTS_DIR}/${name}.md 머리에 about:(소개 절 파일)과 code:(구현 파일) 목록이 없습니다 (--- 사이, 줄마다 "  - 경로").`); continue }
     parsed[name] = g
     for (const p of [...g.about, ...g.code]) if (!exists(p)) problems.push(`${PORTS_DIR}/${name}.md에 적힌 ${p}이 없습니다. 옮겼으면 안내서의 경로를 고치세요.`)
-    for (const p of g.about) if (exists(p) && !portsIn(sections[p] ?? '').has(name)) problems.push(`${p}에 port: '${name}'이 없습니다. 이 절의 ko와 en에 port: '${name}'을 더하세요 (${PORTS_DIR}/${name}.md가 이 절을 가리킴).`)
+    for (const p of g.about) if (exists(p) && !portsIn(sections[p] ?? '', p).has(name)) problems.push(`${p}에 port: '${name}'이 없습니다. ${addPort(p, name)} (${PORTS_DIR}/${name}.md가 이 절을 가리킴).`)
     if (!index.includes(`(${name}.md)`)) problems.push(`${PORTS_DIR}/README.md 목록에 ${name}.md가 없습니다.`)
     if (!indexSection.includes(`'${name}'`)) problems.push(`소개 «다른 앱에 옮기기» 절(${INDEX_SECTION})에 '${name}'이 없습니다.`)
   }
   for (const [file, source] of Object.entries(sections)) {
-    for (const name of portsIn(source)) {
+    for (const name of portsIn(source, file)) {
       if (!(name in guides)) problems.push(`${file}의 port: '${name}'에 맞는 안내서 ${PORTS_DIR}/${name}.md가 없습니다.`)
       else if (parsed[name] && !parsed[name].about.includes(file)) problems.push(`${file}에 port: '${name}'이 있는데 ${PORTS_DIR}/${name}.md 머리 about:에 이 파일이 없습니다.`)
     }
