@@ -68,6 +68,14 @@ describe('보호 목록을 설정에서 고치기', () => {
   it('없는 경로와 대소문자가 다른 경로는 거절한다', () => {
     for (const p of ['Docs/', 'nothing-here/', 'docs.d']) expect(() => editor().save(groups(p)), p).toThrow()
   })
+  it('올리기 전에 실패했으면 GitHub에 묻지 않고 치울 수 있다', async () => {
+    const w = { ...work(), prepare: async () => { throw new Error('오프라인') }, checks: async () => { throw new Error('gh: not logged in') } }
+    const e = protectedEditor(tmp, w)
+    e.save(groups())
+    await e.idle()
+    expect((await e.status()).edit).toMatchObject({ state: 'failed', error: '오프라인' })
+    expect(await e.dismiss()).toEqual({ edit: null })
+  })
   it('깨진 기록은 실패로 보이고 치울 수 있다', async () => {
     fs.writeFileSync(path.join(tmp, 'protected-edit.json'), '{"id":')
     const e = editor()
@@ -76,7 +84,7 @@ describe('보호 목록을 설정에서 고치기', () => {
   })
   it('앱이 다시 시작해도 이미 연 PR을 찾는다', async () => {
     const dir = path.join(tmp, 'agent-worktrees', 'x')
-    fs.writeFileSync(path.join(tmp, 'protected-edit.json'), JSON.stringify({ id: 'x', dir, branch: 'claude/app-x', state: 'opening', added: ['a/'], removed: [] }))
+    fs.writeFileSync(path.join(tmp, 'protected-edit.json'), JSON.stringify({ id: 'x', dir, branch: 'claude/app-x', state: 'opening', pushing: true, added: ['a/'], removed: [] }))
     expect((await editor().status()).edit).toMatchObject({ state: 'waiting', pr: 1 })
   })
   it('PR 설명의 허락 줄이 CI(scripts/ci/protected.mjs)의 꼴이다', () => expect(editBody(['a/'], [], '2026-12-05')).toMatch(/^허락:[ \t]*\S/m))

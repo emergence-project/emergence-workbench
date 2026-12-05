@@ -21,7 +21,7 @@ function Pending() {
   const error = act.error ?? q.error
   if (!e) return error ? <p className="error-text">{error.message}</p> : null
   const name = e.state === 'opening' ? t('PR 여는 중', 'Opening the PR') : e.state === 'failed' ? t('PR을 열지 못함', 'Could not open the PR')
-    : e.ci === 'ok' ? t('승인 기다림', 'Waiting for your approval') : e.ci === 'failed' ? t('검사 실패', 'Checks failed') : t('검사 중', 'Checks running')
+    : e.ci === 'ok' ? t('승인 기다림', 'Waiting for your approval') : e.ci === 'failed' ? t('검사 실패', 'Checks failed') : e.ci === 'running' ? t('검사 중', 'Checks running') : t('PR 열림', 'PR open')
   return (<>
     <div className="pp-box pp-row pp-state" data-ui="보호 경로 승인">
       <strong>{name}</strong>

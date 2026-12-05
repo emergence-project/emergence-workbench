@@ -20,6 +20,8 @@ import { WorkbenchError } from './workbench.js'
 const Saved = z.object({
   id: z.string(), dir: z.string(), branch: z.string(), state: z.enum(['opening', 'waiting', 'failed']),
   added: z.array(z.string()), removed: z.array(z.string()), url: z.string().optional(), error: z.string().optional(),
+  /** 올리기 시작함: 그 전에 실패했으면 열린 PR이 있을 수 없어 GitHub에 묻지 않는다 */
+  pushing: z.boolean().optional(),
 })
 type Saved = z.infer<typeof Saved>
 
@@ -31,13 +33,13 @@ export function runningGroups(root = appFile('')): ProtectedGroup[] | null {
   try { return protectedGroups(fs.readFileSync(path.join(root, PROTECTED_LIST_FILE), 'utf8')) } catch { return null }
 }
 
-/** PR 설명: 허락 줄에는 사용자가 한 일(설정에서 저장)을 그대로 적는다. 하지 않은 말을 지어내지 않는다 */
+/** PR 설명: 허락 줄에는 앱이 아는 것(설정 화면의 저장 요청)만 적는다. 승인은 사용자의 합치기다 */
 export function editBody(added: string[], removed: string[], today: string): string {
   const what = [...added.map((p) => `+ \`${p}\``), ...removed.map((p) => `- \`${p}\``)].join(', ')
   return [
-    '사용자가 설정 › 에이전트 › 지침 · 스킬 · 훅에서 보호 경로를 고쳤습니다. 앱이 연 PR입니다.', '',
+    '설정 › 에이전트 › 지침 · 스킬 · 훅의 저장 요청으로 앱이 연 PR입니다.', '',
     ...added.map((p) => `- 더함: \`${p}\``), ...removed.map((p) => `- 뺌: \`${p}\``), '',
-    `허락: ${today} 설정 화면에서 사용자가 저장함 (${what})`,
+    `허락: ${today} 설정 화면의 저장 요청으로 앱이 엶 (${what}). 사용자가 합치면 승인한 것`,
     'High-risk area: 보호 목록',
     'Not done: 독립 검토를 받지 않음',
   ].join('\n')
@@ -77,9 +79,10 @@ export function protectedEditor(configDir: string, work: AppWork, deps: EditDeps
     if (s.dir) await work.dispose(s.dir, s.branch).catch(() => undefined)
   }
   /** 열린 PR. 적기 전에 앱이 멈췄어도 브랜치로 찾는다 */
-  const openPr = async (s: Saved) => { const c = s.branch ? await work.checks(s.dir, s.branch) : undefined; return c?.pr === undefined ? undefined : c }
+  const openPr = async (s: Saved) => { const c = s.branch && s.pushing ? await work.checks(s.dir, s.branch) : undefined; return c?.pr === undefined ? undefined : c }
 
-  const open = async (s: Saved, groups: string[][], before: string[]): Promise<void> => {
+  const open = async (first: Saved, groups: string[][], before: string[]): Promise<void> => {
+    let s = first
     try {
       const { dir, branch } = await work.prepare(s.id)
       const md = path.join(dir, PROTECTED_LIST_FILE)
@@ -90,8 +93,10 @@ export function protectedEditor(configDir: string, work: AppWork, deps: EditDeps
       await regen(dir)
       const other = (await changed(dir)).filter((f) => !mine(f))
       if (other.length) throw new Error(t(`목록과 관계없는 파일이 바뀌어 올리지 않았습니다: ${other.join(', ')}`, `Unrelated files changed, so nothing was pushed: ${other.join(', ')}`))
+      s = { ...s, dir, branch, pushing: true }
+      write(s)
       const pr = await work.submit(dir, branch, { title: '설정에서 보호 경로를 고친다 (고위험)', body: editBody(s.added, s.removed, new Date().toLocaleDateString('sv-SE')) })
-      write({ ...s, dir, branch, state: 'waiting', url: pr.url })
+      write({ ...s, state: 'waiting', url: pr.url })
     } catch (e) {
       write({ ...s, state: 'failed', error: (e instanceof Error ? e.message : String(e)).slice(0, 2000) })
     }
@@ -103,7 +108,11 @@ export function protectedEditor(configDir: string, work: AppWork, deps: EditDeps
       if (!s) return { edit: null }
       const base = { added: s.added, removed: s.removed, ...(s.url && { url: s.url }) }
       if (s.state === 'opening' && running) return { edit: { ...base, state: 'opening' } }
-      const pr = await openPr(s)
+      let pr: Awaited<ReturnType<typeof openPr>>
+      try { pr = await openPr(s) } catch (e) {
+        // GitHub에 묻지 못했다 (오프라인 · 로그인 풀림): 적어 둔 것을 보인다
+        return { edit: { ...base, state: s.state === 'waiting' ? 'waiting' : 'failed', error: s.error ?? (e instanceof Error ? e.message : String(e)).slice(0, 500) } }
+      }
       if (pr) return { edit: { ...base, state: 'waiting', ...(pr.pr !== undefined && { pr: pr.pr }), ci: !pr.done ? 'running' : pr.ok ? 'ok' : 'failed' } }
       // 열린 PR이 없다: GitHub에서 합쳤거나 닫았다
       if (s.state === 'waiting') { await clear(s); return { edit: null } }
