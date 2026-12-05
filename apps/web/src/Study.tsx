@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { conceptsApi, libraryCalls, papersApi, studyApi, STUDY_KINDS, STUDY_STATES, type StudyBook, type StudyBookRow, type StudyChapter, type StudyKind, type StudyRead, type StudyState } from './api'
 import type { StudyCheckBody } from '@rw/core/contract/study'
-import { Dialog } from './dialogs'
+import { Dialog } from './parts/Dialog'
 import { Icon } from './icons'
 import { go } from './router'
 import { pushRecent } from './ConceptNotes'

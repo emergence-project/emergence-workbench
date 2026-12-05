@@ -1,6 +1,6 @@
 // 완료 기록 보관 (11/23 사용자 결정 "보관으로 옮기고"): 기록 목록의 「완료 n」 아래 접힌 줄 「보관 n」.
 // 90일 지난 완료 기록을 보관으로 옮기고(지우지 않는다), 보관한 것을 읽고, 하나씩 꺼낸다. 옮긴 뒤에는 알림의 「되돌리기」
-import { Card, CardActions } from './Card'
+import { Card, CardActions } from './parts/Card'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ArchiveMove } from '@rw/core/contract/comments'

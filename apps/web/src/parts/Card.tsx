@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode, Ref } from 'react'
-import { t } from './i18n'
-import { IconButton, TextButton } from './parts/Button'
-import { cx } from './parts/cx'
+import { t } from '../i18n'
+import { IconButton, TextButton } from './Button'
+import { cx } from './cx'
 
 /**
  * 카드 틀 (12/1 사용자 결정 「카드 통일」): 자리 넷 — 미리보기 칸(여는 카드만) · 상단줄 · 본문줄 · 하단줄. 빈 줄은 그리지 않는다.

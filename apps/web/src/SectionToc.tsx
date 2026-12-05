@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from './i18n'
 import { Icon } from './icons'
-import { MoreMenu, type MoreItem } from './MoreMenu'
+import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { SHOW_SIDE_TOC, sideMounted, useNoteToc, useRepoOpen } from './noteScreen'
 import { store } from './store'
 import { IconButton } from './parts/Button'

@@ -1,7 +1,7 @@
 import type { LatexTemplate } from '@rw/core'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { latexApi, type LatexSetupView } from './api'
-import { cardClass } from './Card'
+import { cardClass } from './parts/Card'
 import { Icon } from './icons'
 import { LatexMacros } from './LatexMacros'
 import { loadPdfjs } from './pdfjs'

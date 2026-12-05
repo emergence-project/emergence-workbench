@@ -4,7 +4,7 @@
 import { useState, type ReactNode } from 'react'
 import type { AccountKind } from './api'
 import { AgentLogo } from './agentLogos'
-import { Dialog } from './dialogs'
+import { Dialog } from './parts/Dialog'
 import { t, HERE } from './i18n'
 import { Select } from './parts/Select'
 import { Button } from './parts/Button'

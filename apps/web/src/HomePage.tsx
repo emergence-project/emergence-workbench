@@ -1,7 +1,7 @@
 import { useQueries, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import { api, changesApi, type ChangesCount, type ProjectState, type RepoSync, type ResearchListItem } from './api'
-import { Card, CardActions } from './Card'
+import { Card, CardActions } from './parts/Card'
 import { CardImage } from './CardImage'
 import { cardTime, TagLine } from './cardParts'
 import { SetupHomeCard } from './SetupChecklist'

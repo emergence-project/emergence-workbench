@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import qrcode from 'qrcode-generator'
 import { phoneApi, type PhoneStatus } from './api'
 import { t } from './i18n'
-import { Switch } from './SetRow'
+import { Switch } from './parts/SetRow'
 import { Button, TextButton } from './parts/Button'
 
 /**

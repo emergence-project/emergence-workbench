@@ -4,7 +4,7 @@ import { LibraryGitRow } from './LibraryGitRow'
 import { PdfFolderSettings } from './PdfFolderSettings'
 import { plural, t } from './i18n'
 import { LibraryLink } from './LibraryLink'
-import { SetRow } from './SetRow'
+import { SetRow } from './parts/SetRow'
 import { Button } from './parts/Button'
 
 export const LIBRARY_SECTIONS = [

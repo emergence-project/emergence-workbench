@@ -1,14 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { setupApi, type ProjectState, type SetupView } from './api'
-import { Card, CardActions, CardLabel } from './Card'
+import { Card, CardActions, CardLabel } from './parts/Card'
 import { Icon } from './icons'
 import { plural, t } from './i18n'
 import { PROJECT_STATE_DOT, PROJECT_STATE_LABEL } from './projectProfile'
 import { useMultiDevice } from './multiDevice'
 import { qk } from './queries'
 import { go } from './router'
-import { StatusDot } from './StatusDot'
+import { StatusDot } from './parts/StatusDot'
 import { Button, IconButton, TextButton } from './parts/Button'
 
 type Item = SetupView['elsewhere'][number]

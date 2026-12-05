@@ -8,7 +8,7 @@ import type { ReactNode } from 'react'
 import { AGENT_NAME } from './AgentPick'
 import { t, HERE } from './i18n'
 import { href } from './router'
-import { SetRow, Switch } from './SetRow'
+import { SetRow, Switch } from './parts/SetRow'
 import { Button, TextButton } from './parts/Button'
 
 type Theirs = NonNullable<NonNullable<AgentSettings['place']>['theirs']>

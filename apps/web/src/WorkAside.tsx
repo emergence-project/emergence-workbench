@@ -5,7 +5,7 @@ import { store } from './store'
 import { dragSideWidth, resetSideWidth } from './sideWidth'
 import { OPEN_RIGHT, rightModeNow } from './noteScreen'
 import { TerminalPane, useTerminalAvailable } from './TerminalPane'
-import { MoreMenu } from './MoreMenu'
+import { MoreMenu } from './parts/MoreMenu'
 import { CENTRAL_RID } from './api'
 import { IconButton } from './parts/Button'
 

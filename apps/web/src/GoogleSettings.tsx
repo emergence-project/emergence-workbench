@@ -86,6 +86,7 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
     {clientForm && (
       <div className="set-row g-client" data-ui="클라이언트 넣기">
         <div className="g-fields">
+          {/* 부품 예외: 파일 고르기는 <label>이라야 한다 */}
           <label className="btn g-file">{t('받은 JSON 파일 고르기', 'Choose the downloaded JSON file')}
             <input type="file" accept=".json,application/json" hidden onChange={(e) => { pickJson(e.target.files?.[0]); e.target.value = '' }} /></label>
           <span className="set-desc">{t('또는 JSON 내용이나 ID · 비밀번호를 붙여 넣습니다.', 'Or paste the JSON content, or the ID and secret.')}</span>

@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Icon } from './icons'
-import { t } from './i18n'
-import { useDismiss } from './useDismiss'
-import { menuPlace, type Anchor, type MenuPlace } from './menuPlace'
-import { Select } from './parts/Select'
-import { IconButton } from './parts/Button'
+import { Icon } from '../icons'
+import { t } from '../i18n'
+import { useDismiss } from '../useDismiss'
+import { menuPlace, type Anchor, type MenuPlace } from '../menuPlace'
+import { Select } from './Select'
+import { IconButton } from './Button'
 
 export interface MoreItem {
   label: string

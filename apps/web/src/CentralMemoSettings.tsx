@@ -9,7 +9,7 @@ import { Icon } from './icons'
 import { qk } from './queries'
 import { ListArea } from './ListArea'
 import { href } from './router'
-import { SetRow } from './SetRow'
+import { SetRow } from './parts/SetRow'
 import { Button, IconButton, TextButton } from './parts/Button'
 
 /** 서버의 한도 (agentCentral.ts MEMO_MAX) */

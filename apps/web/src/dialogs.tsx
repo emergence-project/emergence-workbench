@@ -1,27 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { t } from './i18n'
 import { TextButton } from './parts/Button'
-
-export function Dialog({ title, ui, children, onClose, footer, wide }: {
-  title: string; children: ReactNode; footer: ReactNode; onClose(): void; wide?: boolean
-  /** 피드백 모드에서 보이는 부위 이름. 제목이 길 때만 따로 준다 */
-  ui?: string
-}) {
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.isComposing) onClose() }
-    window.addEventListener('keydown', on)
-    return () => window.removeEventListener('keydown', on)
-  }, [onClose])
-  return (
-    <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className={`dialog${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} data-ui={`${ui ?? title} 창`}>
-        <div className="dialog-head" data-ui="제목">{title}</div>
-        {children != null && children !== false && <div className="dialog-body">{children}</div>}
-        <div className="dialog-foot" data-ui="아래 버튼">{footer}</div>
-      </div>
-    </div>
-  )
-}
 
 export interface Defs { commands: string[]; environments: string[] }
 export type { Inspection } from './api'

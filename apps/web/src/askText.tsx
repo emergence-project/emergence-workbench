@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useCmdEnter } from './cmdEnter'
-import { Dialog } from './dialogs'
+import { Dialog } from './parts/Dialog'
 import { t } from './i18n'
 import { Button } from './parts/Button'
 

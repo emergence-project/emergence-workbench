@@ -15,7 +15,7 @@ import { AGENT_NAME, useAgentKinds } from './AgentPick'
 import { t, HERE } from './i18n'
 import { qk } from './queries'
 import { useAdmin } from './admin'
-import { SetRow, Switch } from './SetRow'
+import { SetRow, Switch } from './parts/SetRow'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 

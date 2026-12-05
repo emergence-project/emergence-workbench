@@ -1,10 +1,10 @@
 // 피드백 화면 머리줄 오른쪽: 자동 처리 스위치, ⋯ 메뉴(피드백 파일로 보내기 · 가져오기, GitHub 이슈로 보내기), 관리자에게 보내기 (FeedbackPage.tsx에서 나눔)
 import { useRef, useState } from 'react'
 import { flash } from './flash'
-import { MoreMenu, type MoreItem } from './MoreMenu'
+import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type FeedbackItem } from './api'
-import { Dialog } from './dialogs'
+import { Dialog } from './parts/Dialog'
 import { feedbackSummary, feedbackWhen, issuesDraftUrl } from './feedbackFormat'
 import { feedbackKindName as kindName } from './feedbackTags'
 import { go } from './router'

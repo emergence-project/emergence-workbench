@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { NoteState } from './api'
 import { statusLabel } from './format'
 import { Icon } from './icons'
-import { StatusDot } from './StatusDot'
+import { StatusDot } from './parts/StatusDot'
 import { t } from './i18n'
 
 /** 도구 줄의 네 상태를 연구노트·계산 노트 note.yaml의 기존 값으로 쓴다. */

@@ -7,7 +7,7 @@ import { t } from './i18n'
 import { REPLY, REPLY_MEANING } from './feedbackTags'
 import { Icon } from './icons'
 import { draftMap } from './unsent'
-import { MoreMenu } from './MoreMenu'
+import { MoreMenu } from './parts/MoreMenu'
 import { Segmented } from './parts/Segmented'
 import { Button, IconButton } from './parts/Button'
 

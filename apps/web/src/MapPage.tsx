@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { NoteRow, ResearchSummary, Statement } from './api'
 import { statusLabel, statusOf } from './format'
 import { Icon } from './icons'
-import { ProofMark, StatusDot } from './StatusDot'
+import { ProofMark, StatusDot } from './parts/StatusDot'
 import {
   isGiven, KIND_LABEL, kindTagClass, paperOrder, PROOF_TEXT, proofState, proofsOf, provesOf, shortLabel, statementGroup, usedBy, type ProofCtx,
 } from './notes'

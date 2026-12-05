@@ -6,7 +6,7 @@ import { FileTreeFigure } from './aboutFigures'
 import { lang, t } from './i18n'
 import { Icon } from './icons'
 import { AgentLogo } from './agentLogos'
-import { ProofMark, StatusDot } from './StatusDot'
+import { ProofMark, StatusDot } from './parts/StatusDot'
 import * as portingGuides from './about/reference/porting-guides'
 import { Tag } from './parts/Tag'
 

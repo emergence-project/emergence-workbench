@@ -1,17 +1,17 @@
 import { useState, type ReactNode } from 'react'
-import { Card, CardAct, CardActions, CardLabel, CardTurn } from './Card'
-import { Dialog } from './dialogs'
+import { Card, CardAct, CardActions, CardLabel, CardTurn } from './parts/Card'
+import { Dialog } from './parts/Dialog'
 import { t } from './i18n'
 import { Icon } from './icons'
-import { MoreMenu } from './MoreMenu'
-import { AgentTag } from './NameTag'
+import { MoreMenu } from './parts/MoreMenu'
+import { AgentTag } from './parts/NameTag'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { Tag, TagButton } from './parts/Tag'
-import { Switch } from './SetRow'
-import { StatusDot } from './StatusDot'
+import { Switch } from './parts/SetRow'
+import { StatusDot } from './parts/StatusDot'
 
 /**
  * 부품 견본 (소개 › 화면 기준, 12/5 사용자 요청 「앱의 디자인을 컴포넌트로 정리」).

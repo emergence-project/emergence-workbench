@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { githubRepos, newProject, pickFolder, req, type GitHubRepoItem, type GitHubRepoList } from './api'
-import { Dialog, PreamblePicker, type Inspection, type LibraryPreamble } from './dialogs'
+import { Dialog } from './parts/Dialog'
+import { PreamblePicker, type Inspection, type LibraryPreamble } from './dialogs'
 import { relativeTime } from './format'
 import { ProjectProfileFields } from './ProjectProfileFields'
 import { RecentlyRemoved } from './projectRemove'

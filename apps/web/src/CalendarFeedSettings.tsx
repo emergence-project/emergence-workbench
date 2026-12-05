@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { googleApi, type CalendarFeed } from './api'
-import { Dialog } from './dialogs'
+import { Dialog } from './parts/Dialog'
 import { flash } from './flash'
 import { Icon } from './icons'
 import { t } from './i18n'

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { networkApi, type PersonSuggestion, type PersonView } from '../api'
-import { Card, CardActions } from '../Card'
+import { Card, CardActions } from '../parts/Card'
 import { Icon } from '../icons'
 import { eulReul, plural, t } from '../i18n'
 import { qk } from '../queries'

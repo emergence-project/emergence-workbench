@@ -5,7 +5,7 @@ import { DeviceList } from './DeviceList'
 import { t } from './i18n'
 import { qk, queryClient } from './queries'
 import { href } from './router'
-import { SetRow, Switch } from './SetRow'
+import { SetRow, Switch } from './parts/SetRow'
 import { TextButton } from './parts/Button'
 
 /** 설정 › 고급 › 여러 기기로 쓰기: 스위치 한 줄, 꺼져 있으면 켜면 생기는 것, 켜져 있으면 예전 「기기 관리」(서버 · 기기 목록) */

@@ -14,7 +14,7 @@
 
 ## 1. 지금까지 정한 규칙 (요약)
 
-자세한 값은 `docs/design-system.md`의 카드 · 태그 절과 `apps/web/src/Card.tsx`, `apps/web/src/styles/parts/card.css`, `apps/web/src/styles/parts/tag.css`에 있다.
+자세한 값은 `docs/design-system.md`의 카드 · 태그 절과 `apps/web/src/parts/Card.tsx`, `apps/web/src/styles/parts/card.css`, `apps/web/src/styles/parts/tag.css`에 있다.
 
 - **카드 틀:** 모든 카드는 상단줄 · 본문줄 · 하단줄 세 줄이다(여는 카드만 맨 위에 미리보기 칸). 상단줄과 하단줄은 형식이 같고, 본문줄은 카드 종류마다 확실히 다르다.
   - 상단줄 차례: ① 차례 점 ② 표지(종류 · 번호 · 제목) ③ 상태 ④ 덧붙임 ⑤ 주 행동(둘까지) ⑥ 끝 자리(⋯ · ☆ · ×).

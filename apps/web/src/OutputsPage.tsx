@@ -2,8 +2,8 @@
 // 작업물은 노트와 원고를 뺀 파일(계산 결과 · 데이터 · 그림 · 보고서 · 시안)이고, 대화가 add_output으로 건넨다.
 // 정사각 여는 카드의 격자 · 접힌 보관 칸 · 고르기와 삭제 확인 창. 고른 것의 판 · 근거는 오른쪽 정보 칸(OutputInfo.tsx)
 import { useEffect, useMemo, useState } from 'react'
-import { Card, CardActions, CardTurn } from './Card'
-import { MoreMenu, type MoreItem } from './MoreMenu'
+import { Card, CardActions, CardTurn } from './parts/Card'
+import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { Icon } from './icons'
 import { plural, t } from './i18n'
 import { go } from './router'

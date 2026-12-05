@@ -5,7 +5,7 @@ import { AGENT_ALWAYS_ASK, alwaysAskGroups, trustSteps, type AgentTrust, type St
 import { TRUST_NAME } from './ChatComposer'
 import { lang, t } from './i18n'
 import { href } from './router'
-import { SetRow } from './SetRow'
+import { SetRow } from './parts/SetRow'
 import { Tag } from './parts/Tag'
 import { TextButton } from './parts/Button'
 

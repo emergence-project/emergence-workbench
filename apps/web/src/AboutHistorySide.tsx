@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Card, CardAct, CardActions, CardNum, CardTitle, CardTurn } from './Card'
+import { Card, CardAct, CardActions, CardNum, CardTitle, CardTurn } from './parts/Card'
 import { useSeen } from './DocCard'
 import { SendArea } from './SendArea'
 import { useQuery, useQueryClient } from '@tanstack/react-query'

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Icon } from './icons'
-import { ProofMark, StatusDot } from './StatusDot'
+import { ProofMark, StatusDot } from './parts/StatusDot'
 import { t } from './i18n'
 import { href } from './router'
 import { TAG_NOTES } from './feedbackTags'

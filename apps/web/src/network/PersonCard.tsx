@@ -1,5 +1,5 @@
 import { networkApi, type PersonView } from '../api'
-import { Card, CardActions } from '../Card'
+import { Card, CardActions } from '../parts/Card'
 import { Icon } from '../icons'
 import { go } from '../router'
 import { t } from '../i18n'

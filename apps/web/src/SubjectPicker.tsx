@@ -82,6 +82,7 @@ export function SubjectPicker({ tree, value, onChange, disabled = false }: { tre
     {error && <p className="error" role="alert">{error}</p>}
     {createPortal(<div id={id} ref={pop} className="menu subject-menu" role="dialog" aria-label={t('분류 고르기', 'Choose subject')} data-ui="분류 고르기 메뉴"
       style={{ top: at?.top ?? 0, left: at?.left ?? 0, visibility: at ? 'visible' : 'hidden' }}>
+      {/* 부품 예외: 고르기 상자와 같은 모양의 찾기 입력란 */}
       <input ref={search} className="rs-select" aria-label={t('분류 찾기', 'Search subjects')} placeholder={t('분류 찾기 — 이름·ID', 'Search subjects by name or ID')} value={query} onChange={(e) => { setQuery(e.target.value); setLimit(12) }} />
       {!words.length && <p className="kh-hint">{t('추천 분류 · 다른 분류는 이름으로 찾기', 'Suggested subjects · search by name for others')}</p>}
       <div className="subject-options">{candidates.slice(0, limit).map((s) => <button key={s.id} className="nav" disabled={busy} title={s.id} onClick={() => void save([...valid, s.id])}>

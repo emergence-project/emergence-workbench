@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { conceptsApi, type LibraryGitPlan, type RepoInfo } from './api'
 import { plural, t } from './i18n'
-import { SetRow } from './SetRow'
+import { SetRow } from './parts/SetRow'
 import { Button } from './parts/Button'
 
 /** 펼친 계획에서 종류마다 경로를 하나씩 보이는 수 (나머지는 「외 n개」) */

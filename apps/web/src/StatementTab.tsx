@@ -3,7 +3,7 @@ import { type NoteRow, type ResearchApi, type ResearchSummary, type WorkbenchEve
 import { Editor, type EditorHandle } from './Editor'
 import { statusLabel, statusOf } from './format'
 import { Icon } from './icons'
-import { ProofMark, StatusDot } from './StatusDot'
+import { ProofMark, StatusDot } from './parts/StatusDot'
 import { isGiven, KIND_LABEL, kindTagClass, PROOF_TEXT, proofState, proofsOf, shortLabel, usedBy } from './notes'
 import { NoteHead, NoteToolbar } from './NoteToolbar'
 import { go } from './router'

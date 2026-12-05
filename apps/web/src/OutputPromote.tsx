@@ -2,7 +2,7 @@
 // 올리는 것은 사본이다: 작업물은 그대로 남고, 상태는 「확인함」으로 센다
 import { useState, useSyncExternalStore } from 'react'
 import { figuresApi, libraryCalls, outputsApi, type OutputRow } from './api'
-import { Dialog } from './dialogs'
+import { Dialog } from './parts/Dialog'
 import { flash } from './flash'
 import { go } from './router'
 import { t } from './i18n'
