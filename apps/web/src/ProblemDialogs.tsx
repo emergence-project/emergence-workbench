@@ -6,6 +6,7 @@ import { t } from './i18n'
 import { ANSWER_NAME, objOf, SIDE_NAME, SideTag, TargetSelect } from './problemNames'
 import { ListArea } from './ListArea'
 import { Segmented } from './parts/Segmented'
+import { Button } from './parts/Button'
 
 /**
  * 흐름 화면의 창 셋 (Problems.tsx): 흐름 추가 · 수정, 시도의 판정, 흐름 종료(답과 그 답이 기대는 주장의 승인).
@@ -39,8 +40,8 @@ export function ProblemDialog({ rid, problem, onClose, onDone }: { rid: string; 
   return (
     <Dialog title={problem ? t('흐름 수정', 'Edit flow') : t('흐름 추가', 'Add a flow')} ui="흐름" wide onClose={onClose} footer={<>
       {error && <span className="error-text pb-err">{error}</span>}
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" disabled={busy || !question.trim() || !limitOk} onClick={() => void save()}>{problem ? t('저장', 'Save') : t('추가', 'Add')}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button primary disabled={busy || !question.trim() || !limitOk} onClick={() => void save()}>{problem ? t('저장', 'Save') : t('추가', 'Add')}</Button>
     </>}>
       <label className="field pb-field"><span>{t('질문', 'Question')}</span>
         <textarea rows={2} autoFocus placeholder={t('예 · 아니오로 답할 수 있는 한 문장', 'One sentence with a yes or no answer')} value={question} onChange={(e) => setQuestion(e.target.value)} /></label>
@@ -92,8 +93,8 @@ export function VerdictDialog({ rid, problem, attempt, result, onClose, onDone }
   return (
     <Dialog title={past ? (holds ? t('지난 일 확인: 성립', 'Check past work: holds') : t('지난 일 확인: 폐기', 'Check past work: drop')) : holds ? t('성립 판정', 'Verdict: holds') : t('폐기 판정', 'Verdict: drop')} ui="시도 판정" onClose={onClose} footer={<>
       {error && <span className="error-text pb-err">{error}</span>}
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" disabled={busy || !ready} onClick={() => void save()}>{holds ? t('성립', 'Holds') : t('폐기', 'Drop')}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button primary disabled={busy || !ready} onClick={() => void save()}>{holds ? t('성립', 'Holds') : t('폐기', 'Drop')}</Button>
     </>}>
       <div className="pb-judged" data-ui="판정할 시도">
         {claim && <p className="pb-judged-head"><b>{claim.id}</b>{claim.statement}<SideTag side={claim.side} /></p>}
@@ -155,8 +156,8 @@ export function CloseDialog({ rid, problem, note, onClose, onDone }: { rid: stri
   return (
     <Dialog title={t('흐름 종료', 'Close flow')} wide onClose={onClose} footer={<>
       {error && <span className="error-text pb-err">{error}</span>}
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" disabled={busy || !ready} onClick={() => void save()}>{answer && !allApproved ? t('저장', 'Save') : t('종료', 'Close')}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button primary disabled={busy || !ready} onClick={() => void save()}>{answer && !allApproved ? t('저장', 'Save') : t('종료', 'Close')}</Button>
     </>}>
       <div className="field pb-field" data-ui="흐름의 답 고르기"><span>{t('답', 'Answer')}</span>
         <Segmented small role="group" aria-label={t('답', 'Answer')}>
@@ -221,8 +222,8 @@ export function RecordDialog({ rid, problem, under, onClose, onDone }: { rid: st
   return (
     <Dialog title={t('한 일 추가', 'Add past work')} ui="한 일" wide onClose={onClose} footer={<>
       {error && <span className="error-text pb-err">{error}</span>}
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" disabled={busy || !ready} onClick={() => void save()}>{t('추가', 'Add')}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button primary disabled={busy || !ready} onClick={() => void save()}>{t('추가', 'Add')}</Button>
     </>}>
       <div className="field pb-field"><span>{t('겨눈 곳', 'Aimed at')}</span><TargetSelect claims={problem.claims} value={to} onChange={setTo} /></div>
       <label className="field pb-field"><span>{t('한 일', 'What was done')}</span>

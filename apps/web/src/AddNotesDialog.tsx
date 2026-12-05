@@ -5,6 +5,7 @@ import { LOOSE_NOTES_LABEL } from './noteKinds'
 import { StatusDot } from './StatusDot'
 import { plural, t } from './i18n'
 import { Empty } from './parts/Empty'
+import { Button } from './parts/Button'
 
 /**
  * 노트 지정하기 (10/12 14:38, 10/13 이름 바꿈): 이 주제에 없는 노트를 골라 이 주제에도 지정한다. 주제 없는 노트("노트들")를 먼저 보인다.
@@ -43,8 +44,8 @@ export function AddNotesDialog({ rid, topic, notes, topicIds, titleOf, onClose, 
   }
   return (
     <Dialog title={t(`"${topic.title}"에 노트 지정하기`, `Assign notes to "${topic.title}"`)} ui="있는 노트 넣기" onClose={onClose} footer={<>
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" disabled={busy || !picked.size} onClick={() => void submit()}>{picked.size ? t(`지정 (${picked.size})`, `Assign (${picked.size})`) : t('지정', 'Assign')}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button primary disabled={busy || !picked.size} onClick={() => void submit()}>{picked.size ? t(`지정 (${picked.size})`, `Assign (${picked.size})`) : t('지정', 'Assign')}</Button>
     </>}>
       <label className="field"><span>{t('찾기', 'Search')}</span>
         <input autoFocus placeholder={t('노트 이름', 'Note name')} value={query} onChange={(e) => setQuery(e.target.value)} />

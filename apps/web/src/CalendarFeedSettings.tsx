@@ -5,6 +5,7 @@ import { flash } from './flash'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { href } from './router'
+import { Button, IconButton } from './parts/Button'
 
 /** 한 일 달력의 「구글 캘린더 연결」이 여는 주소 (계정 › 구글의 이 줄로 내려와 넣기 창을 연다) */
 export const CALENDAR_HASH = '#/account/calendar'
@@ -55,7 +56,7 @@ export function CalendarFeedSettings({ googleConnected }: { googleConnected: boo
           </div>
         </div>
         <div className="g-actions">
-          <button className="btn" data-ui="달력 주소 추가" onClick={() => setAdding(true)}>{Icon.plus}{t('추가', 'Add')}</button>
+          <Button data-ui="달력 주소 추가" onClick={() => setAdding(true)}>{Icon.plus}{t('추가', 'Add')}</Button>
         </div>
       </div>
       {feeds?.map((f) => (
@@ -67,8 +68,8 @@ export function CalendarFeedSettings({ googleConnected }: { googleConnected: boo
               : t(`${f.host} · 주소 저장됨`, `${f.host} · address saved`)}</div>
           </div>
           <div className="g-actions">
-            <button className="icon-btn" data-ui="달력 이름 수정" data-tip={t('이름 수정', 'Rename')} aria-label={t(`이름 수정 — ${f.label}`, `Rename: ${f.label}`)} onClick={() => setRenaming(f)}>{Icon.pencil}</button>
-            <button className="icon-btn" data-tip={t('제거', 'Remove')} aria-label={t(`제거 — ${f.label}`, `Remove: ${f.label}`)} onClick={() => remove(f)}>{Icon.x}</button>
+            <IconButton data-ui="달력 이름 수정" data-tip={t('이름 수정', 'Rename')} aria-label={t(`이름 수정 — ${f.label}`, `Rename: ${f.label}`)} onClick={() => setRenaming(f)}>{Icon.pencil}</IconButton>
+            <IconButton data-tip={t('제거', 'Remove')} aria-label={t(`제거 — ${f.label}`, `Remove: ${f.label}`)} onClick={() => remove(f)}>{Icon.x}</IconButton>
           </div>
         </div>
       ))}
@@ -94,8 +95,8 @@ function RenameFeedDialog({ feed, onClose, onDone }: { feed: CalendarFeed; onClo
   return (
     <Dialog title={t('달력 이름 수정', 'Rename calendar')} ui="달력 이름 수정" onClose={onClose} footer={<>
       <span className="sp" />
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" disabled={busy || !label.trim() || label.trim() === feed.label} onClick={() => void save()}>{t('저장', 'Save')}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button primary disabled={busy || !label.trim() || label.trim() === feed.label} onClick={() => void save()}>{t('저장', 'Save')}</Button>
     </>}>
       <label className="field"><span>{t('이름', 'Name')}</span>
         <input value={label} autoFocus autoComplete="off" onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && label.trim() && !busy) void save() }} /></label>
@@ -118,8 +119,8 @@ function AddFeedDialog({ onClose, onDone }: { onClose(): void; onDone(list: Cale
   return (
     <Dialog title={t('구글 캘린더 추가', 'Add a Google Calendar')} ui="달력 주소 추가" onClose={onClose} footer={<>
       <span className="sp" />
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" disabled={busy || !url.trim()} onClick={() => void save()}>{busy ? t('확인하는 중…', 'Checking…') : t('추가', 'Add')}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button primary disabled={busy || !url.trim()} onClick={() => void save()}>{busy ? t('확인하는 중…', 'Checking…') : t('추가', 'Add')}</Button>
     </>}>
       <label className="field"><span>{t('iCal 형식의 비공개 주소', 'Secret address in iCal format')}</span>
         <input value={url} autoFocus autoComplete="off" spellCheck={false} placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"

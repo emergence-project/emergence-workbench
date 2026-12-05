@@ -14,6 +14,7 @@ import { go } from './router'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 주장을 보여 주는 부품과 주장 화면 (11/13 사용자 결정 "점 = 주장, 시도는 근거").
@@ -77,8 +78,8 @@ export function ClaimInput({ under, targets, busy, onAdd, onClose }: { under?: s
       {!to && <Segmented small role="radiogroup" aria-label={t('질문의 어느 쪽 근거인가', 'Which answer it supports')}>
         {SIDES.map((k) => <button key={k} type="button" role="radio" aria-checked={side === k} className={side === k ? 'on' : ''} onClick={() => setSide(k)}>{SIDE_NAME[k]}</button>)}
       </Segmented>}
-      <button className="btn sm primary" disabled={busy || !statement.trim()} onClick={add}>{t('추가', 'Add')}</button>
-      <button className="btn sm" onClick={onClose}>{t('취소', 'Cancel')}</button>
+      <Button sm primary disabled={busy || !statement.trim()} onClick={add}>{t('추가', 'Add')}</Button>
+      <Button sm onClick={onClose}>{t('취소', 'Cancel')}</Button>
     </div>
   )
 }
@@ -103,7 +104,7 @@ export function ClaimPeek({ p, claim, onOpen, onGo }: { p: ProblemDoc; claim?: C
         {claim ? <><span className="pb-state"><AttemptDot s={claim.state} label /></span><ClaimNum c={claim} /></> : <span className="pb-state">{t('질문', 'Question')}</span>}
         <span className="pb-method">{claim ? <>{claim.statement}<SideTag side={claim.side} /></> : p.question}</span>
         {claim && <ClaimTags c={claim} />}
-        <button className="btn sm" data-ui="주장 열기" onClick={onOpen}>{t('열기', 'Open')}</button>
+        <Button sm data-ui="주장 열기" onClick={onOpen}>{t('열기', 'Open')}</Button>
       </div>
       <dl className="pb-facts pb-peek-facts">
         {claim?.condition && <><dt>{t('조건', 'Condition')}</dt><dd>{claim.condition}</dd></>}
@@ -132,8 +133,8 @@ export function Moves({ p, a, busy, onOrder }: { p: ProblemDoc; a: Attempt; busy
   }
   return (
     <span className="pb-move">
-      <button className="icon-btn sm" data-tip={t('위로', 'Move up')} aria-label={t(`${a.label} 위로`, `Move ${a.label} up`)} disabled={busy || i === 0} onClick={() => move(-1)}>{Icon.up}</button>
-      <button className="icon-btn sm" data-tip={t('아래로', 'Move down')} aria-label={t(`${a.label} 아래로`, `Move ${a.label} down`)} disabled={busy || i === sibs.length - 1} onClick={() => move(1)}>{Icon.down}</button>
+      <IconButton sm data-tip={t('위로', 'Move up')} aria-label={t(`${a.label} 위로`, `Move ${a.label} up`)} disabled={busy || i === 0} onClick={() => move(-1)}>{Icon.up}</IconButton>
+      <IconButton sm data-tip={t('아래로', 'Move down')} aria-label={t(`${a.label} 아래로`, `Move ${a.label} down`)} disabled={busy || i === sibs.length - 1} onClick={() => move(1)}>{Icon.down}</IconButton>
     </span>
   )
 }
@@ -161,7 +162,7 @@ export function ClaimView({ rid, id, at, onSaved }: { rid: string; id: string; a
   const back = (sel?: string) => go({ page: 'problems', rid, id, ...(sel && { at: sel }) })
   const crumb = (
     <header className="pb-head bar3" data-ui="주장 머리">
-      <span className="pb-crumb"><button className="a pb-back" onClick={() => go({ page: 'problems', rid })}>{t('흐름', 'Flows')}</button><span aria-hidden>›</span><button className="a pb-back pb-crumb-q" title={p.question} onClick={() => back(claim ? cid : ROOT_ID)}>{p.question}</button></span>
+      <span className="pb-crumb"><TextButton className="pb-back" onClick={() => go({ page: 'problems', rid })}>{t('흐름', 'Flows')}</TextButton><span aria-hidden>›</span><TextButton className="pb-back pb-crumb-q" title={p.question} onClick={() => back(claim ? cid : ROOT_ID)}>{p.question}</TextButton></span>
       <span />
       <span className="pb-head-acts" />
     </header>
@@ -195,9 +196,9 @@ export function ClaimView({ rid, id, at, onSaved }: { rid: string; id: string; a
     <RepoPathContext.Provider value={{ rid }}>
       <section className="pb-sec" data-ui="근거">
         <h3 className="pb-h3">{t('근거', 'Grounds')} <span className="muted">{t(`시도 ${tries.length} · 주장 ${subs.length}`, `${tries.length} attempts · ${subs.length} claims`)}</span><span className="sp" />
-          {!locked && <button className="btn sm" data-ui="주장 추가" onClick={() => setAdding('claim')}>＋ {t('주장', 'Claim')}</button>}
-          {!locked && <button className="btn sm" data-ui="후보 추가" onClick={() => setAdding('try')}>＋ {t('후보', 'Candidate')}</button>}
-          {!locked && <button className="btn sm" data-ui="한 일 추가" title={t('흐름 전에 한 일을 그 날과 함께 근거로 적습니다', 'Record work done before this flow, with its day')} onClick={() => setRecording(true)}>＋ {t('한 일', 'Past work')}</button>}</h3>
+          {!locked && <Button sm data-ui="주장 추가" onClick={() => setAdding('claim')}>＋ {t('주장', 'Claim')}</Button>}
+          {!locked && <Button sm data-ui="후보 추가" onClick={() => setAdding('try')}>＋ {t('후보', 'Candidate')}</Button>}
+          {!locked && <Button sm data-ui="한 일 추가" title={t('흐름 전에 한 일을 그 날과 함께 근거로 적습니다', 'Record work done before this flow, with its day')} onClick={() => setRecording(true)}>＋ {t('한 일', 'Past work')}</Button>}</h3>
         {tries.length + subs.length === 0 && <Empty>{t('근거가 없습니다. 「＋ 후보」로 해 볼 방법을, 「＋ 주장」으로 이것을 받칠 주장을 추가합니다.', 'No grounds yet. Add a method to try with "＋ Candidate", or a supporting claim with "＋ Claim".')}</Empty>}
         {tries.length + subs.length > 0 && <div className="pb-tree">
           {tries.map((a) => <AttemptRow key={a.id} a={a} open={shown === a.id} next={!!a.next && !p.stop} locked={locked} busy={busy} onToggle={() => setShown(shown === a.id ? null : a.id)} onVerdict={(attempt, result) => setVerdict({ attempt, result })}>

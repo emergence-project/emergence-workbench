@@ -17,6 +17,7 @@ import { RepoPathContext } from './repoPaths'
 import { go, href, type FlowView } from './router'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 흐름: 질문 하나와 그 아래의 주장 · 시도 (11/11 사용자 결정 "메시지 관문", 11/13 "점 = 주장, 시도는 근거").
@@ -134,7 +135,7 @@ function ProblemList({ rid, kind, view, views }: { rid: string; kind?: ProjectKi
       {/* 화면 이름은 상단바 · 탭에 있어 큰 제목 없이 수만 (2026-11-29 사용자 결정). 긴 이름(연구 흐름 · 업무 흐름)은 툴팁 */}
       <span className="pb-count muted tip-start" tabIndex={0} data-tip={flowName(kind)}>{q.data ? t(`흐름 ${rows.length}`, `Flows ${rows.length}`) : ''}</span>
       {views}
-      <span className="pb-head-acts"><button className="btn" data-ui="흐름 추가" onClick={() => setAdding(true)}>＋ {t('흐름', 'Flow')}</button></span>
+      <span className="pb-head-acts"><Button data-ui="흐름 추가" onClick={() => setAdding(true)}>＋ {t('흐름', 'Flow')}</Button></span>
     </header>
     {q.error && <div className="banner danger">{t(`읽지 못했습니다: ${errorOf(q.error)}`, `Could not read: ${errorOf(q.error)}`)}</div>}
     {q.data?.diagnostics.map((d) => <div key={d.file} className="banner" data-ui="흐름 파일 오류">{d.file}: {d.message}</div>)}
@@ -181,15 +182,15 @@ function ProblemView({ rid, id, view, views, at, onSaved }: { rid: string; id: s
     onVerdict={(attempt, result) => setOpen({ k: 'verdict', attempt, result })} onRecord={(under) => setOpen({ k: 'record', under })} /></RepoPathContext.Provider>
   return <>
     <header className="pb-head bar3" data-ui="흐름 머리">
-      <span><button className="a pb-back" onClick={() => go({ page: 'problems', rid })}>{t('흐름', 'Flows')}</button></span>
+      <span><TextButton className="pb-back" onClick={() => go({ page: 'problems', rid })}>{t('흐름', 'Flows')}</TextButton></span>
       {views}
       <span className="pb-head-acts">
-      <button className="icon-btn" data-ui="흐름 수정" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} disabled={p.state === 'closed'} onClick={() => setOpen({ k: 'edit' })}>{Icon.pencil}</button>
-      {!started && <button className="icon-btn" data-ui="흐름 삭제" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={busy}
-        onClick={() => void run(async () => { await api.remove(p.id, p.hash); go({ page: 'problems', rid }) }, t('삭제했습니다 (problems/.trash/에 남습니다)', 'Deleted (kept in the flow trash)'))}>{Icon.trash}</button>}
-      {p.state === 'open' && !pending && <button className="btn" data-ui="흐름 종료" onClick={() => setOpen({ k: 'close' })}>{t('종료', 'Close')}</button>}
-      {!started && <button className="btn primary" data-ui="흐름 시작" disabled={busy || !ready} title={ready ? t('시작하면 에이전트가 이 흐름에서 시도합니다', 'Once started, agents work on attempts in this flow') : t('메시지와 독자를 쓰면 시작할 수 있습니다', 'Write the message and the reader to start')}
-        onClick={() => void run(() => api.open(p.id, p.hash), t('시작했습니다', 'Started'))}>{t('시작', 'Start')}</button>}
+      <IconButton data-ui="흐름 수정" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} disabled={p.state === 'closed'} onClick={() => setOpen({ k: 'edit' })}>{Icon.pencil}</IconButton>
+      {!started && <IconButton data-ui="흐름 삭제" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={busy}
+        onClick={() => void run(async () => { await api.remove(p.id, p.hash); go({ page: 'problems', rid }) }, t('삭제했습니다 (problems/.trash/에 남습니다)', 'Deleted (kept in the flow trash)'))}>{Icon.trash}</IconButton>}
+      {p.state === 'open' && !pending && <Button data-ui="흐름 종료" onClick={() => setOpen({ k: 'close' })}>{t('종료', 'Close')}</Button>}
+      {!started && <Button primary data-ui="흐름 시작" disabled={busy || !ready} title={ready ? t('시작하면 에이전트가 이 흐름에서 시도합니다', 'Once started, agents work on attempts in this flow') : t('메시지와 독자를 쓰면 시작할 수 있습니다', 'Write the message and the reader to start')}
+        onClick={() => void run(() => api.open(p.id, p.hash), t('시작했습니다', 'Started'))}>{t('시작', 'Start')}</Button>}
       </span>
     </header>
     <h2 className="pb-title" data-ui="흐름 질문">{p.question}</h2>
@@ -250,7 +251,7 @@ function Gate({ p, busy, onDropLiterature }: { p: ProblemDoc; busy: boolean; onD
         {line(t('독자', 'Reader'), me, p.reader ?? none)}
         {line(t('문헌 대조', 'Literature'), agent, p.literature.length ? <ul className="pb-lit">{p.literature.map((l, i) => (
           <li key={`${l.ref}/${i}`}><span className="pb-ref">{l.ref}</span> {l.fact}
-            {p.state !== 'closed' && <button className="icon-btn sm" data-tip={t('제거', 'Remove')} aria-label={t(`제거: ${l.ref}`, `Remove: ${l.ref}`)} disabled={busy} onClick={() => onDropLiterature(i)}>{Icon.x}</button>}</li>
+            {p.state !== 'closed' && <IconButton sm data-tip={t('제거', 'Remove')} aria-label={t(`제거: ${l.ref}`, `Remove: ${l.ref}`)} disabled={busy} onClick={() => onDropLiterature(i)}>{Icon.x}</IconButton>}</li>
         ))}</ul> : none)}
         {line(t('첫 시험', 'First test'), agent, p.first_test ?? none)}
         {line(t('채점', 'Grading'), agent, p.grading ?? <span className="muted">{t('탐색 (기준 없음)', 'Exploratory (no rule)')}</span>)}
@@ -285,9 +286,9 @@ function Decision({ p, report, busy, onDecide }: { p: ProblemDoc; report: Direct
       <div className="pb-decide">
         <input className="pb-note" aria-label={t('덧붙일 말 (선택)', 'Note (optional)')} placeholder={t('덧붙일 말 (선택)', 'Note (optional)')} value={note} onChange={(e) => setNote(e.target.value)} />
         <label className="pb-newlimit">{t('새 한도', 'New limit')} <input type="number" min={p.used + 1} max={99} value={limit} onChange={(e) => setLimit(e.target.value)} /></label>
-        <button className="btn" data-ui="계속" disabled={busy || !ok} title={t('한도를 올리고 같은 질문으로 계속합니다', 'Raise the limit and continue with the same question')} onClick={() => onDecide('continue', note, n)}>{VERDICT_NAME.continue}</button>
-        <button className="btn" data-ui="좁히기" disabled={busy || !ok} title={t('한도를 올리고 질문 · 메시지를 좁힙니다', 'Raise the limit and narrow the question or message')} onClick={() => onDecide('narrow', note, n)}>{VERDICT_NAME.narrow}</button>
-        <button className="btn" data-ui="종료" disabled={busy} title={t('사유와 시도를 남기고 종료합니다', 'Close the flow, keeping the reason and the attempts')} onClick={() => onDecide('close', note)}>{VERDICT_NAME.close}</button>
+        <Button data-ui="계속" disabled={busy || !ok} title={t('한도를 올리고 같은 질문으로 계속합니다', 'Raise the limit and continue with the same question')} onClick={() => onDecide('continue', note, n)}>{VERDICT_NAME.continue}</Button>
+        <Button data-ui="좁히기" disabled={busy || !ok} title={t('한도를 올리고 질문 · 메시지를 좁힙니다', 'Raise the limit and narrow the question or message')} onClick={() => onDecide('narrow', note, n)}>{VERDICT_NAME.narrow}</Button>
+        <Button data-ui="종료" disabled={busy} title={t('사유와 시도를 남기고 종료합니다', 'Close the flow, keeping the reason and the attempts')} onClick={() => onDecide('close', note)}>{VERDICT_NAME.close}</Button>
       </div>
     </section>
   )
@@ -339,9 +340,9 @@ function Tree({ p, rid, busy, locked, chart, at, onAdd, onAddClaim, onOrder, onV
   return (
     <section className="pb-sec" data-ui="주장 목록" ref={section}>
       <h3 className="pb-h3">{t('주장', 'Claims')} <span className="muted">{p.claims.length}</span><span className="muted">{t(`시도 ${p.used} / 한도 ${p.limit}`, `Attempts ${p.used} / limit ${p.limit}`)}</span><span className="sp" />
-        {!locked && <button className="btn sm" data-ui="주장 추가" onClick={() => setAdding('claim')}>＋ {t('주장', 'Claim')}</button>}
-        {!locked && <button className="btn sm" data-ui="후보 추가" onClick={() => setAdding('try')}>＋ {t('후보', 'Candidate')}</button>}
-        {!locked && <button className="btn sm" data-ui="한 일 추가" title={t('흐름 전에 한 일을 그 날과 함께 근거로 적습니다', 'Record work done before this flow, with its day')} onClick={() => onRecord(picked?.id)}>＋ {t('한 일', 'Past work')}</button>}</h3>
+        {!locked && <Button sm data-ui="주장 추가" onClick={() => setAdding('claim')}>＋ {t('주장', 'Claim')}</Button>}
+        {!locked && <Button sm data-ui="후보 추가" onClick={() => setAdding('try')}>＋ {t('후보', 'Candidate')}</Button>}
+        {!locked && <Button sm data-ui="한 일 추가" title={t('흐름 전에 한 일을 그 날과 함께 근거로 적습니다', 'Record work done before this flow, with its day')} onClick={() => onRecord(picked?.id)}>＋ {t('한 일', 'Past work')}</Button>}</h3>
       {empty && <Empty>{t('주장도 시도도 없습니다. 「＋ 주장」으로 판단할 문장을 세우고 「＋ 후보」로 해 볼 방법을 추가합니다.', 'No claims or attempts. Set up a sentence to judge with "＋ Claim", then add a method to try with "＋ Candidate".')}</Empty>}
       {chart ? !empty && <>
         <div className="pb-chart" data-ui="흐름 차트"><TreeChart flow={p} selected={shown} rootName={t('질문', 'Question')} onRoot={() => toggle(ROOT_ID)} onPick={(c) => toggle(c.id)} /></div>

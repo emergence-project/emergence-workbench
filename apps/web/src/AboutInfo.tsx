@@ -8,6 +8,7 @@ import { InfoSection } from './RightSidebar'
 import { t } from './i18n'
 import { href } from './router'
 import { Empty } from './parts/Empty'
+import { TextButton } from './parts/Button'
 
 /**
  * 소개 정보 칸 (11/30 사용자 결정 「화면 결정 모음」 8a · 8d–8f, 문서 정보 칸 한 양식의 첫 화면).
@@ -39,13 +40,13 @@ export function AboutInfo({ part, at, onHistory }: { part: AboutPart; at: number
             {review.state === 'unchecked' && <span className="turn-dot pale" aria-hidden />}
             <span>{review.text}</span>
             {/* 확인 상태에서 이력으로: 확인 전이면 그 절의 가장 최근 확인 전 줄을 고른다 (「확인 전 ›」과 같은 길) */}
-            {pr > 0 && <button type="button" className="a" data-ui="이력 열기" onClick={onHistory}>{t('이력 ›', 'History ›')}</button>}
+            {pr > 0 && <TextButton type="button" data-ui="이력 열기" onClick={onHistory}>{t('이력 ›', 'History ›')}</TextButton>}
           </span>
         )}
         file={sec.file && <code title={`apps/web/src/about/${sec.file}.md`}>about/{sec.file}.md</code>}
         changed={pr > 0 && (
           <>
-            <a className="a" href={href({ page: 'settings', part: 'update', pr })} title={t('이 업데이트를 설정 › 업데이트 이력에서 봅니다', 'See this update in Settings › Update history')}>#{pr}</a>
+            <TextButton href={href({ page: 'settings', part: 'update', pr })} title={t('이 업데이트를 설정 › 업데이트 이력에서 봅니다', 'See this update in Settings › Update history')}>#{pr}</TextButton>
             {date && ` · ${date}`}
           </>
         )}
@@ -55,7 +56,7 @@ export function AboutInfo({ part, at, onHistory }: { part: AboutPart; at: number
           {sec.code && sec.code.length > 0 && <ul className="rs-list">{sec.code.map((f) => <li key={f}><code>{f}</code></li>)}</ul>}
           {sec.mcp && sec.mcp.length > 0 && <p className="about-info-line" data-ui="MCP">MCP {sec.mcp.map((m, n) => <span key={m}>{n > 0 && ' · '}<code>{m}</code></span>)}</p>}
           {/* 이 기능을 다른 앱에 옮기는 이식 안내서 (11/19). 11/30부터 본문 대신 여기에 */}
-          {sec.port && <p className="about-info-line" data-ui="이식 안내서">{t('다른 앱에 옮기기: ', 'Port to another app: ')}<a className="a" href={portUrl(sec.port)} target="_blank" rel="noreferrer">{`docs/ports/${sec.port}.md`}</a></p>}
+          {sec.port && <p className="about-info-line" data-ui="이식 안내서">{t('다른 앱에 옮기기: ', 'Port to another app: ')}<TextButton href={portUrl(sec.port)} target="_blank" rel="noreferrer">{`docs/ports/${sec.port}.md`}</TextButton></p>}
         </InfoSection>
       )}
     </div>

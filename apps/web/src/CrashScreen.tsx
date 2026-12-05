@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { t } from './i18n'
 import { EmptyBox } from './parts/Empty'
+import { Button } from './parts/Button'
 
 /**
  * 화면을 그리다 난 오류를 잡는다: 전에는 한 곳이 죽으면 창 전체가 하얗게 비었고,
@@ -22,8 +23,8 @@ export class CrashScreen extends Component<{ children: ReactNode; inside?: boole
         <p>{t('이 화면을 그리다 오류가 났습니다.', 'This screen ran into an error.')}</p>
         <p className="error-text">{error.message}</p>
         <p>
-          <button className="btn" onClick={() => location.reload()}>{t('다시 불러오기', 'Reload')}</button>{' '}
-          {!this.props.inside && <button className="btn" onClick={() => { location.hash = ''; location.reload() }}>{t('첫 화면 열기', 'Open home')}</button>}
+          <Button onClick={() => location.reload()}>{t('다시 불러오기', 'Reload')}</Button>{' '}
+          {!this.props.inside && <Button onClick={() => { location.hash = ''; location.reload() }}>{t('첫 화면 열기', 'Open home')}</Button>}
         </p>
       </EmptyBox>
     )

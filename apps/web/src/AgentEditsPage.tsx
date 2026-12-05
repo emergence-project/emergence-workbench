@@ -22,6 +22,7 @@ import { openChatInSidebar } from './agentPanelOpen'
 import { noteToc, openRight } from './noteScreen'
 import { SuggestionsSection } from './NoteSuggestions'
 import { Segmented } from './parts/Segmented'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 에이전트 고침 검토 (10/8 사용자 결정, 첫 판): 에이전트가 고친 노트 · 개념노트를 고치기 전 글(기준판)과 문단 단위로 비교한다.
@@ -69,11 +70,11 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
                 {list.attempts.map((a) => (
                   <li key={a.key} className="ae-row" data-ui="쓰기 요청 줄" data-ui-item={a.title}>
                     <span className="turn-dot" aria-hidden />
-                    <button className="a ae-title" onClick={() => openTargetOf(a.target)}>{a.title}</button>
+                    <TextButton className="ae-title" onClick={() => openTargetOf(a.target)}>{a.title}</TextButton>
                     <span className="ae-where">{whereOf(a.target)}</span>
                     {a.summary && <span className="ae-sum" title={a.summary}>{a.summary}</span>}
                     <span className="ae-when">{a.agent && <><AgentTag by={a.agent} /> · </>}{when(a.at)}</span>
-                    <button className="icon-btn" data-tip={t('목록에서 제거', 'Remove from list')} aria-label={t(`목록에서 제거 — ${a.title}`, `Remove from list: ${a.title}`)} onClick={() => void dismiss(a)}>{Icon.x}</button>
+                    <IconButton data-tip={t('목록에서 제거', 'Remove from list')} aria-label={t(`목록에서 제거 — ${a.title}`, `Remove from list: ${a.title}`)} onClick={() => void dismiss(a)}>{Icon.x}</IconButton>
                   </li>
                 ))}
               </ul>
@@ -99,7 +100,7 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
                           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r.key) } }}>
                           <td className="ae-note-cell"><span className="ae-note-name" title={whereOf(r.target)}>
                             {/* 앱 안에서 가는 길은 대상 이름 (11/30 사용자 결정: 상자 밖 화살표는 앱 밖으로만) */}
-                            <button className="a ae-note-label" data-ui="노트 열기" aria-label={t(`노트 열기 — ${r.title}`, `Open note: ${r.title}`)} onClick={() => openTargetOf(r.target)}>{r.title}</button></span></td>
+                            <TextButton className="ae-note-label" data-ui="노트 열기" aria-label={t(`노트 열기 — ${r.title}`, `Open note: ${r.title}`)} onClick={() => openTargetOf(r.target)}>{r.title}</TextButton></span></td>
                           <td className="ae-col-topic">{topicOf(r.target)}</td>
                           <td>{r.agents.map(agentName).join(', ')}</td>
                           <td className="num ae-col-when">{when(r.updated)}</td>
@@ -159,9 +160,9 @@ function EditSources({ rid, file }: { rid: string; file: string }) {
           <span className="ae-source-title" title={c.title}>{c.title}</span>
           <span className="muted">{when(c.updated)}</span>
           <span className="sp" />
-          {c.record && <button className="icon-btn sm" data-ui="기록 보기" data-tip={t('기록 보기', 'Show the record')} aria-label={t('기록 보기', 'Show the record')}
-            onClick={() => { chooseRecordFilter('전체'); chooseRecordPlace(c.record!.target); openRight('records') }}>{Icon.comment}</button>}
-          <button className="icon-btn sm" data-ui="대화 보기" data-tip={t('대화 보기', 'Show the conversation')} aria-label={t('대화 보기', 'Show the conversation')} onClick={() => openChatInSidebar(rid, c.id)}>{Icon.bot}</button>
+          {c.record && <IconButton sm data-ui="기록 보기" data-tip={t('기록 보기', 'Show the record')} aria-label={t('기록 보기', 'Show the record')}
+            onClick={() => { chooseRecordFilter('전체'); chooseRecordPlace(c.record!.target); openRight('records') }}>{Icon.comment}</IconButton>}
+          <IconButton sm data-ui="대화 보기" data-tip={t('대화 보기', 'Show the conversation')} aria-label={t('대화 보기', 'Show the conversation')} onClick={() => openChatInSidebar(rid, c.id)}>{Icon.bot}</IconButton>
         </div>
       ))}
     </div>
@@ -307,8 +308,8 @@ function HunkRow({ h, onGoto, picked, expanded, busy, render, raw, talks, talkin
           // 단추는 줄 맨 앞 칸(전 왼쪽)에 줄마다 늘 둔다. 펼칠 문단이 없으면(제목 · 다른 바뀐 곳에 붙음 · 노트 끝) 흐리게 두고 이유를 툴팁에 (시안 그대로)
           const tip = !hasContext ? t('앞뒤에 펼칠 문단이 없습니다 (제목이나 다른 변경사항에 붙어 있음)', 'No unchanged paragraph around (next to a heading or another change)')
             : expanded ? t('접기', 'Collapse') : t('앞뒤 문단 펼치기', 'Show the paragraphs around')
-          return <div className="ae-tg" role="cell"><button type="button" className="icon-btn sm ae-expand tip-start" data-ui="펼치기 버튼" aria-expanded={expanded} aria-disabled={!hasContext}
-            data-tip={tip} aria-label={tip} onClick={hasContext ? onToggle : undefined}>{expanded ? Icon.collapse : Icon.expand}</button></div>
+          return <div className="ae-tg" role="cell"><IconButton type="button" sm className="ae-expand tip-start" data-ui="펼치기 버튼" aria-expanded={expanded} aria-disabled={!hasContext}
+            data-tip={tip} aria-label={tip} onClick={hasContext ? onToggle : undefined}>{expanded ? Icon.collapse : Icon.expand}</IconButton></div>
         })()}
         <div className="ae-cell base" role="cell" ref={baseRef}>
           {h.base ? <HunkText key={`${k}:${h.base}`} text={h.base} render={render} /> : <p className="ae-none">{t('새 문단', 'New paragraph')}</p>}
@@ -324,15 +325,15 @@ function HunkRow({ h, onGoto, picked, expanded, busy, render, raw, talks, talkin
         </div>
         <div className="ae-cell ae-acts" role="cell">
           {editing !== null ? <>
-            <button className="btn" disabled={busy} onClick={closeEdit}>{t('취소', 'Cancel')}</button>
-            <button className="btn primary" disabled={busy} onClick={() => void onAct(h, 'edit', editing).then((ok) => { if (ok) closeEdit() })}>{t('저장', 'Save')}</button>
+            <Button disabled={busy} onClick={closeEdit}>{t('취소', 'Cancel')}</Button>
+            <Button primary disabled={busy} onClick={() => void onAct(h, 'edit', editing).then((ok) => { if (ok) closeEdit() })}>{t('저장', 'Save')}</Button>
           </> : <>
             {/* 10/14 시안: 밖에는 묻기 · ⋯ · 승인만, 고치기 · 되돌리기는 ⋯ 메뉴 */}
             {/* 노트에서 이 자리로 (10/19 결정): 노트를 열고 이 문단으로, 못 찾으면 든 절로 */}
-            <button className="icon-btn" data-ui="노트에서 이 자리로" data-tip={t('노트에서 이 자리로', 'Go to this spot in the note')} aria-label={t('노트에서 이 자리로', 'Go to this spot in the note')} onClick={onGoto}>{Icon.gotoSpot}</button>
+            <IconButton data-ui="노트에서 이 자리로" data-tip={t('노트에서 이 자리로', 'Go to this spot in the note')} aria-label={t('노트에서 이 자리로', 'Go to this spot in the note')} onClick={onGoto}>{Icon.gotoSpot}</IconButton>
             {talks && <TalkButton talks={talks} on={talking} onClick={onTalk} />}
             <MoreMenu busy={busy} onEdit={() => setEditing(h.current)} onRevert={() => void onAct(h, 'revert')} />
-            <button className="icon-btn" disabled={busy} data-ui="승인 버튼" data-tip={t('승인', 'Approve')} aria-label={t('승인: 이 고침을 받아들입니다 (파일은 그대로)', 'Approve: accept this edit (the file stays as it is)')} onClick={() => void onAct(h, 'accept')}>{Icon.approve}</button>
+            <IconButton disabled={busy} data-ui="승인 버튼" data-tip={t('승인', 'Approve')} aria-label={t('승인: 이 고침을 받아들입니다 (파일은 그대로)', 'Approve: accept this edit (the file stays as it is)')} onClick={() => void onAct(h, 'accept')}>{Icon.approve}</IconButton>
           </>}
         </div>
         {/* 이유는 「후」 글이 아니라 이 바뀐 곳 전체에 대한 것이라 전 · 후 · 검토를 가로지르는 줄로 (10/30 17:01, 시안 5절) */}
@@ -349,9 +350,9 @@ function TalkButton({ talks, on, onClick }: { talks: CommentEntry[]; on: boolean
   const turn = talkTurn(talks)
   const tip = turn === 'user' ? t('묻기 — 답이 왔습니다', 'Ask: an answer arrived') : turn === 'agent' ? t('묻기 — 에이전트의 답을 기다립니다', 'Ask: waiting for the agent') : t('묻기 — 왜 바꾸었는지 묻거나 다시 고쳐 달라고 합니다', 'Ask why it changed, or ask for another revision')
   return (
-    <button className={`icon-btn ae-talk-btn${on ? ' on' : ''}`} data-ui="묻기 버튼" data-tip={tip} aria-label={tip} aria-expanded={on} onClick={onClick}>
+    <IconButton on={on} className="ae-talk-btn" data-ui="묻기 버튼" data-tip={tip} aria-label={tip} aria-expanded={on} onClick={onClick}>
       {Icon.comment}{talks.length > 0 && <span className={`ae-talk-n${turn === 'user' ? ' rail-count' : ''}`}>{talks.length}</span>}
-    </button>
+    </IconButton>
   )
 }
 
@@ -367,7 +368,7 @@ function MoreMenu({ busy, onEdit, onRevert }: { busy: boolean; onEdit(): void; o
   }, [open])
   return (
     <span className="ae-more" ref={box}>
-      <button className={`icon-btn${open ? ' on' : ''}`} disabled={busy} data-ui="더 보기 메뉴" data-tip={t('더 보기', 'More')} aria-label={t('더 보기', 'More')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{Icon.more}</button>
+      <IconButton on={open} disabled={busy} data-ui="더 보기 메뉴" data-tip={t('더 보기', 'More')} aria-label={t('더 보기', 'More')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{Icon.more}</IconButton>
       {open && (
         <div className="menu ae-menu" role="menu" data-ui="더 보기 항목">
           <button role="menuitem" data-ui="고치기 버튼" onClick={() => { setOpen(false); onEdit() }}><span className="ico">{Icon.pencil}</span>{t('수정', 'Edit')}</button>
@@ -419,9 +420,9 @@ function Talk({ h, talks, busy, onAct, onAsk }: { h: EditHunk; talks: CommentEnt
       )}
       <ComposeBox value={text} onChange={setText} placeholder={t('질문이나 고칠 점', 'Question or what to change')}
         waiting={talkTurn(talks) === 'agent' ? t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer') : undefined}>
-        <button className="btn" disabled={busy || sending || !typed} onClick={() => send('질문')}>{t('질문', 'Ask')}</button>
-        <button className="btn" disabled={busy || sending || !typed} onClick={() => send('수정')}>{t('의견 보내기', 'Send comment')}</button>
-        <button className="btn primary" disabled={busy || sending || typed} onClick={() => void onAct(h, 'accept')}>{t('승인', 'Approve')}</button>
+        <Button disabled={busy || sending || !typed} onClick={() => send('질문')}>{t('질문', 'Ask')}</Button>
+        <Button disabled={busy || sending || !typed} onClick={() => send('수정')}>{t('의견 보내기', 'Send comment')}</Button>
+        <Button primary disabled={busy || sending || typed} onClick={() => void onAct(h, 'accept')}>{t('승인', 'Approve')}</Button>
       </ComposeBox>
     </div>
   )

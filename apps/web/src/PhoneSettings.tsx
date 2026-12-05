@@ -3,6 +3,7 @@ import qrcode from 'qrcode-generator'
 import { phoneApi, type PhoneStatus } from './api'
 import { t } from './i18n'
 import { Switch } from './SetRow'
+import { Button, TextButton } from './parts/Button'
 
 /**
  * 설정 › 폰에서 보기 (10/30 사용자 결정 "Tailscale, 읽기와 답·메모"): 이 맥의 앱을 Tailscale로 이어진 내 기기에서 연다.
@@ -21,7 +22,7 @@ export function PhoneSettings() {
   }
   if (!st) return <p className="muted">{err ?? t('Tailscale 상태를 읽는 중…', 'Reading Tailscale status…')}</p>
 
-  const recheck = <button className="btn" data-ui="다시 확인" disabled={busy} onClick={() => void load()}>{t('다시 확인', 'Check again')}</button>
+  const recheck = <Button data-ui="다시 확인" disabled={busy} onClick={() => void load()}>{t('다시 확인', 'Check again')}</Button>
   if (!st.installed || !st.running) return (
     <div className="set-rows" data-ui="폰에서 보기">
       <div className="set-row">
@@ -30,7 +31,7 @@ export function PhoneSettings() {
           <div className="set-desc">
             {st.installed
               ? t('메뉴 막대의 Tailscale에서 연결을 켠 뒤 다시 확인하세요.', 'Connect from Tailscale in the menu bar, then check again.')
-              : <>{t('맥과 폰에 깔고 같은 계정으로 로그인하세요: ', 'Install it on the Mac and phone with one account: ')}<a className="a" href="https://tailscale.com/download" target="_blank" rel="noreferrer">tailscale.com/download</a></>}
+              : <>{t('맥과 폰에 깔고 같은 계정으로 로그인하세요: ', 'Install it on the Mac and phone with one account: ')}<TextButton href="https://tailscale.com/download" target="_blank" rel="noreferrer">tailscale.com/download</TextButton></>}
           </div>
           {err && <div className="error-text">{err}</div>}
         </div>
@@ -49,7 +50,7 @@ export function PhoneSettings() {
             {busy && !st.on ? t('켜는 중…', 'Turning on…') : t(`Tailscale로 이어진 내 기기(${st.login ?? '같은 계정'})에서만 열립니다.`, `Opens only on your devices linked by Tailscale (${st.login ?? 'same account'}).`)}
           </div>
           {st.error && <div className="error-text">{st.enableUrl
-            ? <>{t('Tailscale에서 HTTPS를 처음 한 번 허락해야 합니다. ', 'Allow HTTPS in Tailscale once first. ')}<a className="a" href={st.enableUrl} target="_blank" rel="noreferrer">{t('허락하러 가기', 'Open Tailscale')}</a>{t(' 뒤 다시 켜세요.', ', then turn it on again.')}</>
+            ? <>{t('Tailscale에서 HTTPS를 처음 한 번 허락해야 합니다. ', 'Allow HTTPS in Tailscale once first. ')}<TextButton href={st.enableUrl} target="_blank" rel="noreferrer">{t('허락하러 가기', 'Open Tailscale')}</TextButton>{t(' 뒤 다시 켜세요.', ', then turn it on again.')}</>
             : st.error}</div>}
           {err && <div className="error-text">{err}</div>}
         </div>
@@ -58,7 +59,7 @@ export function PhoneSettings() {
       {st.on && st.url && <div className="set-row phone-open" data-ui="폰 주소">
         <div>
           <div className="phone-url"><code>{st.url}</code>
-            <button className="btn sm" data-ui="주소 복사" onClick={() => void navigator.clipboard?.writeText(st.url!).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }, () => undefined)}>{copied ? t('복사했습니다', 'Copied') : t('복사', 'Copy')}</button>
+            <Button sm data-ui="주소 복사" onClick={() => void navigator.clipboard?.writeText(st.url!).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }, () => undefined)}>{copied ? t('복사했습니다', 'Copied') : t('복사', 'Copy')}</Button>
           </div>
           <div className="set-desc">
             {t('폰도 같은 Tailscale 계정으로 로그인한 뒤 QR을 찍으세요.', 'Sign in to Tailscale on the phone too, then scan the QR code.')}

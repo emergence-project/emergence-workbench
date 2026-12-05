@@ -10,6 +10,7 @@ import { plural, t } from './i18n'
 import { PluginInfoSections } from './plugins'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
+import { IconButton, TextButton } from './parts/Button'
 
 /**
  * 개념노트의 문서 정보 (10/4 18:09 "미완성 태그와 문서 정보 등은 우측 사이드바로 모으자", 11/30 「화면 결정 모음」 8f 문서 정보 칸 한 양식).
@@ -105,11 +106,11 @@ export function ConceptSourcesList({ srcs }: { srcs: ConceptSources | null }) {
                 : <>
                   <span>{citeLabel(e)}</span>{' · '}
                   {sourceUrl(e)
-                    ? <a className="a cn-src-title" href={sourceUrl(e)} target="_blank" rel="noreferrer" title={t('논문 페이지 열기', 'Open paper page')}>{e.title ?? e.key}</a>
+                    ? <TextButton className="cn-src-title" href={sourceUrl(e)} target="_blank" rel="noreferrer" title={t('논문 페이지 열기', 'Open paper page')}>{e.title ?? e.key}</TextButton>
                     : <span className="cn-src-title">{e.title ?? e.key}</span>}
                   {e.journal && <span className="muted"> · {e.journal}</span>}
-                  {e.eprint && <>{' · '}<a className="a" href={`https://arxiv.org/abs/${e.eprint}`} target="_blank" rel="noreferrer">arXiv:{e.eprint}</a></>}
-                  {e.doi && <>{' · '}<a className="a" href={`https://doi.org/${e.doi}`} target="_blank" rel="noreferrer">doi</a></>}
+                  {e.eprint && <>{' · '}<TextButton href={`https://arxiv.org/abs/${e.eprint}`} target="_blank" rel="noreferrer">arXiv:{e.eprint}</TextButton></>}
+                  {e.doi && <>{' · '}<TextButton href={`https://doi.org/${e.doi}`} target="_blank" rel="noreferrer">doi</TextButton></>}
                 </>}
             </li>
           ))}
@@ -155,7 +156,7 @@ export function ConceptSidePanel({ id, info, rid, project, doc, slot, onChanged,
       {out.length > 0 && <InfoSection label={t('이 노트가 가리키는 개념', 'Concepts this note links to')} count={out.length} ui="가리키는 개념">{chips(out)}</InfoSection>}
       {/* 이름을 누르면 「아직 없는 노트」 화면 (11/30 결정 2 B) */}
       {missing.length > 0 && <InfoSection label={t('노트 없는 링크', 'Links without a note')} count={missing.length} hint={t('본문의 [[링크]] 가운데 그 이름의 개념노트가 아직 없는 것', '[[Links]] in the text with no concept note of that name yet')} ui="노트 없는 링크 절">
-        <div className="cn-facts">{missing.map((n) => <button key={n} className="a" data-ui="노트 없는 링크" data-tip={t('이 이름의 개념노트가 아직 없습니다', 'No concept note with this name yet')} onClick={(ev) => { ev.stopPropagation(); go(rid ? { page: 'concept', rid, id: n } : { page: 'library', topic: n }) }}>{n}</button>)}</div>
+        <div className="cn-facts">{missing.map((n) => <TextButton key={n} data-ui="노트 없는 링크" data-tip={t('이 이름의 개념노트가 아직 없습니다', 'No concept note with this name yet')} onClick={(ev) => { ev.stopPropagation(); go(rid ? { page: 'concept', rid, id: n } : { page: 'library', topic: n }) }}>{n}</TextButton>)}</div>
       </InfoSection>}
       {back.length > 0 && <InfoSection label={t('이 개념을 쓰는 개념', 'Concepts that use this')} count={back.length} ui="이 개념을 쓰는 개념">{chips(back)}</InfoSection>}
       <ConceptUses id={id} info={info} rid={rid} project={project} onChanged={onChanged} onSaved={onSaved} />
@@ -202,8 +203,8 @@ function ConceptUses({ id, info, rid, project, onChanged, onSaved }: {
         return (
           <div key={u.rid} className="cn-use">
             <div className="cn-use-head">
-              <button className="a cn-use-name" onClick={(ev) => { ev.stopPropagation(); go({ page: 'map', rid: u.rid }) }}>{u.project}</button>
-              {u.linked && <span className="hover-actions"><button className="icon-btn" data-ui="개념 연결 끊기" title={t(`연결 끊기 — ${u.project}의 research.yaml concepts:에서 뺍니다`, `Unlink: removes it from concepts: in ${u.project}'s research.yaml`)} aria-label={t('연결 끊기', 'Unlink')} onClick={() => link(u.rid, u.project, false)}>×</button></span>}
+              <TextButton className="cn-use-name" onClick={(ev) => { ev.stopPropagation(); go({ page: 'map', rid: u.rid }) }}>{u.project}</TextButton>
+              {u.linked && <span className="hover-actions"><IconButton data-ui="개념 연결 끊기" title={t(`연결 끊기 — ${u.project}의 research.yaml concepts:에서 뺍니다`, `Unlink: removes it from concepts: in ${u.project}'s research.yaml`)} aria-label={t('연결 끊기', 'Unlink')} onClick={() => link(u.rid, u.project, false)}>×</IconButton></span>}
             </div>
             {u.notes.length > 0 && <div className="cn-facts">{u.notes.map((n) => <button key={n.file} className="dep-chip" onClick={(ev) => { ev.stopPropagation(); go({ page: 'part', rid: u.rid, file: n.file }) }}>{n.title}</button>)}</div>}
             {u.cites.length > 0 && (
@@ -216,7 +217,7 @@ function ConceptUses({ id, info, rid, project, onChanged, onSaved }: {
           </div>
         )
       })}
-      {editing && rid && uses && !linkedHere && <button className="a cn-use-add" data-ui="개념 연결" title={t('프로젝트 전체가 이 개념에 기댄다고 적습니다 (workbench/research.yaml의 concepts:)', 'Records that the whole project relies on this concept (concepts: in workbench/research.yaml)')} onClick={() => link(rid, project ?? t('이 프로젝트', 'this project'), true)}>＋ {t(`${project ?? '이 프로젝트'}에 연결`, `Link to ${project ?? 'this project'}`)}</button>}
+      {editing && rid && uses && !linkedHere && <TextButton className="cn-use-add" data-ui="개념 연결" title={t('프로젝트 전체가 이 개념에 기댄다고 적습니다 (workbench/research.yaml의 concepts:)', 'Records that the whole project relies on this concept (concepts: in workbench/research.yaml)')} onClick={() => link(rid, project ?? t('이 프로젝트', 'this project'), true)}>＋ {t(`${project ?? '이 프로젝트'}에 연결`, `Link to ${project ?? 'this project'}`)}</TextButton>}
     </InfoSection>
   )
 }

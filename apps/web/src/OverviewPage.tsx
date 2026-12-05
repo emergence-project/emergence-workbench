@@ -34,6 +34,7 @@ import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { Tag, TagButton } from './parts/Tag'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 interface Props {
   rid: string
@@ -113,8 +114,8 @@ function NowPanel({ groups, fitKey, onAll, error }: { groups: NowGroupSpec[]; fi
   return (
     <aside className="now" id="blocked" data-ui="지금" ref={ref}>
       <div className="sec-head">
-        <h2 title={t('검토 대기 · 에이전트 고침 · 멈춤 · 할 일, 사용자 차례부터 (10/15)', 'Awaiting review, agent edits, blocked, to-dos')}><button className="a" data-ui="할 일 전체 버튼" onClick={onAll}>{t('작업', 'Work')}</button></h2>
-        <button className="a now-all" data-ui="작업 모두 보기" onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</button>
+        <h2 title={t('검토 대기 · 에이전트 고침 · 멈춤 · 할 일, 사용자 차례부터 (10/15)', 'Awaiting review, agent edits, blocked, to-dos')}><TextButton data-ui="할 일 전체 버튼" onClick={onAll}>{t('작업', 'Work')}</TextButton></h2>
+        <TextButton className="now-all" data-ui="작업 모두 보기" onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</TextButton>
       </div>
       {empty ? <Empty>{empty}</Empty> : <>
         {/* 하나만 고르는 한 줄 선택 칸, 이름은 줄 태그와 같은 짧은 이름 (10/18 시안 3절). 넷 이상(전체 + 묶음 셋 이상)이면 고르기 상자,
@@ -139,7 +140,7 @@ function NowPanel({ groups, fitKey, onAll, error }: { groups: NowGroupSpec[]; fi
         {/* "+n"은 마지막 줄 바로 아래, 줄 끝 태그와 같은 열 (10/18 시안 3절 안 1). 목록에 붙여 띄워서 줄을 밀어내지 않는다 */}
         <div className="now-list-wrap">
           <ul className={`now-list${marked ? ' marked' : ''}`}>{items.slice(0, n)}</ul>
-          {more > 0 && <button className="a now-more" data-ui="작업 더 보기" title={t(`못 보인 줄 ${more}개`, `${more} rows not shown`)} onClick={onMore}>+{more}</button>}
+          {more > 0 && <TextButton className="now-more" data-ui="작업 더 보기" title={t(`못 보인 줄 ${more}개`, `${more} rows not shown`)} onClick={onMore}>+{more}</TextButton>}
         </div>
       </>}
       {error && <p className="error-text">{error}</p>}
@@ -233,7 +234,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
           <NowRow key={b.file} tag={tag} ui="막힌 보조 노트" item={b.title} mark={<StatusDot s="blocked" />}
             title={b.title} full={detail ? `${b.title}\n${detail}` : b.title} onOpen={() => go(routeOfNote(rid, b))}
             sub={detail}
-            end={b.ms !== undefined && <button className="icon-btn now-act" data-ui="다시 열기 버튼" data-tip={t('다시 열기', 'Reopen')} aria-label={t(`다시 열기 — ${b.title}`, `Reopen: ${b.title}`)} onClick={(event) => { event.stopPropagation(); reopen(b) }} onKeyDown={(event) => event.stopPropagation()}>{Icon.reopen}</button>} />
+            end={b.ms !== undefined && <IconButton className="now-act" data-ui="다시 열기 버튼" data-tip={t('다시 열기', 'Reopen')} aria-label={t(`다시 열기 — ${b.title}`, `Reopen: ${b.title}`)} onClick={(event) => { event.stopPropagation(); reopen(b) }} onKeyDown={(event) => event.stopPropagation()}>{Icon.reopen}</IconButton>} />
         )
       }),
     },
@@ -249,7 +250,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
               checked={finishing === todoKey(todo)} disabled={finishing !== null}
               onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} onChange={() => finish(todo)} />}
             title={<MemoText text={nowTitle(text)} />} full={text} onOpen={goTodo}
-            sub={place && <button className="a" onClick={(event) => { event.stopPropagation(); openTodoPlace(rid, todo) }} onKeyDown={(event) => event.stopPropagation()}>{place}</button>}
+            sub={place && <TextButton onClick={(event) => { event.stopPropagation(); openTodoPlace(rid, todo) }} onKeyDown={(event) => event.stopPropagation()}>{place}</TextButton>}
             end={due && <span className={`due${due < today ? ' late' : ''}`}>{monthDay(due, true)}</span>} />
         )
       }),
@@ -270,7 +271,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
               <div className="main-notes landing-head" data-ui="연구 내용">
                 <div className="landing-title">
                   <h1 className="h-title to-info" data-ui="연구 제목" role="link" tabIndex={0} title={t('프로젝트 정보 보기', 'View project info')} onClick={openInfo} onKeyDown={onInfoKey}>{research.title}</h1>
-                  {listed && <div className="ov-actions" data-ui="프로젝트 머리 행동"><button className="icon-btn ov-edit" data-ui="프로젝트 고치기" data-tip={t('수정', 'Edit')} aria-label={t('프로젝트 수정', 'Edit project')} onClick={() => setEditing(true)}>{Icon.pencil}</button></div>}
+                  {listed && <div className="ov-actions" data-ui="프로젝트 머리 행동"><IconButton className="ov-edit" data-ui="프로젝트 고치기" data-tip={t('수정', 'Edit')} aria-label={t('프로젝트 수정', 'Edit project')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton></div>}
                 </div>
 
                 <div className="landing-desc to-info" data-ui="연구 목표" role="link" tabIndex={0} title={t('프로젝트 정보 보기', 'View project info')} onClick={openInfo} onKeyDown={onInfoKey}>
@@ -333,7 +334,7 @@ export function MainNotePicker({ rapi, more, open, onClose, onDone }: { rapi: Re
         <p>{t('이 프로젝트의 원고가 아직 없습니다. 결과를 모으는 LaTeX 원고를 고르세요. 정하면 여기에 장 목록과 장마다 열린 문제가 보입니다.', 'This project has no manuscript yet. Choose the LaTeX manuscript that collects your results. Its chapters and their open problems will show here.')}</p>
       </>}
       {more && picking && <p>{t('저장소의 다른 LaTeX 원고를 목록에 더합니다. 기존 원고는 그대로입니다.', 'Adds another LaTeX manuscript from the repository to the list. Existing manuscripts stay as they are.')}</p>}
-      {!picking ? (!more && <button className="btn primary" data-ui="메인 노트 정하기 버튼" onClick={start}>{t('원고 정하기', 'Choose manuscript')}</button>) : !list ? <p className="muted">{t('저장소에서 원고를 찾는 중…', 'Looking for manuscripts in the repository…')}</p> : list.candidates.length === 0 ? (
+      {!picking ? (!more && <Button primary data-ui="메인 노트 정하기 버튼" onClick={start}>{t('원고 정하기', 'Choose manuscript')}</Button>) : !list ? <p className="muted">{t('저장소에서 원고를 찾는 중…', 'Looking for manuscripts in the repository…')}</p> : list.candidates.length === 0 ? (
         <p className="muted">{t('저장소에서 \\documentclass가 있는 .tex를 찾지 못했습니다. 원고를 만든 뒤 다시 누르거나, research.yaml의 sources.manuscript에 직접 적어 주세요.', 'No .tex with \\documentclass was found in the repository. Create a manuscript and try again, or write it in sources.manuscript of research.yaml.')}</p>
       ) : (
         <div className="main-pick">
@@ -347,8 +348,8 @@ export function MainNotePicker({ rapi, more, open, onClose, onDone }: { rapi: Re
           </div>
           <label className="main-pick-name">{t('이름', 'Name')} <input id="main-note-name" value={name} placeholder={t('예: 논문 원고', 'e.g. Paper manuscript')} onChange={(e) => setName(e.target.value)} /></label>
           <div className="main-pick-act">
-            <button className="btn" onClick={() => { setPicking(false); onClose?.() }}>{t('취소', 'Cancel')}</button>
-            <button className="btn primary" disabled={busy || !path} onClick={() => void save()}>{t('이것으로 정하기', 'Use this one')}</button>
+            <Button onClick={() => { setPicking(false); onClose?.() }}>{t('취소', 'Cancel')}</Button>
+            <Button primary disabled={busy || !path} onClick={() => void save()}>{t('이것으로 정하기', 'Use this one')}</Button>
           </div>
           <p className="hint">{more ? t('research.yaml의 sources.manuscript를 목록으로 바꿔 한 항목만 더합니다.', 'Turns sources.manuscript in research.yaml into a list and adds one item.') : t('research.yaml의 sources에 manuscript 한 줄만 더합니다.', 'Adds one manuscript line to sources in research.yaml.')} {t('원고 파일은 고치지 않습니다.', 'The manuscript file is not changed.')}</p>
         </div>

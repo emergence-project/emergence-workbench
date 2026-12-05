@@ -4,6 +4,7 @@ import { Icon } from './icons'
 import { MoreMenu, type MoreItem } from './MoreMenu'
 import { SHOW_SIDE_TOC, sideMounted, useNoteToc, useRepoOpen } from './noteScreen'
 import { store } from './store'
+import { IconButton } from './parts/Button'
 
 /* 프로젝트 사이드바와 지식 사이드바가 함께 쓰는 맨 위 탭 "이동 | (파일) | 목차" (10/18 결정 "사이드바 탭과 수", 10/29 세 탭) */
 
@@ -68,17 +69,17 @@ export function SideTabs({ label, turn = 0, turnTip, show = true, files, home, t
     <>
       {swap ? <div className="side-tabbar side-head side-head-swap" data-ui={swap.ui}>{swap.content}</div> :
       <div className="side-tabbar side-head" data-ui="왼쪽 사이드바 갈래">
-        {home && <button className="icon-btn sm" data-ui="사이드바 홈" data-tip={home.tip} aria-label={home.tip} onClick={home.onClick}>{home.icon}</button>}
+        {home && <IconButton sm data-ui="사이드바 홈" data-tip={home.tip} aria-label={home.tip} onClick={home.onClick}>{home.icon}</IconButton>}
         {!home && <span className="side-head-name">{label}</span>}
         <span className="sp" />
         {actions}
         {/* 가려진 내 차례 수는 보기 단추 앞에 따로 둔다: 아이콘 위에 겹치면 두 자리 수가 아이콘을 덮는다 (11/29) */}
         {tab !== 'nav' && turn > 0 && <span className="rail-count side-head-n" title={turnTip}>{turn}</span>}
         <div className="side-head-views" role="tablist" aria-label={t('왼쪽 사이드바 갈래', 'Left sidebar view')}>
-          <button role="tab" aria-selected={tab === 'nav'} className={`icon-btn sm${tab === 'nav' ? ' on' : ''}`} disabled={!list}
-            data-tip={list ? label : t('이 화면에는 목록이 없습니다', 'This screen has no list')} aria-label={list ? label : t('목록', 'List')} onClick={() => pick('nav')}>{Icon.list}</button>
-          <button role="tab" aria-selected={tab === 'toc'} className={`icon-btn sm${tab === 'toc' && hasToc ? ' on' : ''}`} disabled={!hasToc}
-            data-tip={hasToc ? t('목차', 'Contents') : t('이 화면에는 목차가 없습니다', 'This screen has no contents')} aria-label={t('목차', 'Contents')} onClick={() => pick('toc')}>{Icon.menu}</button>
+          <IconButton role="tab" aria-selected={tab === 'nav'} sm on={tab === 'nav'} disabled={!list}
+            data-tip={list ? label : t('이 화면에는 목록이 없습니다', 'This screen has no list')} aria-label={list ? label : t('목록', 'List')} onClick={() => pick('nav')}>{Icon.list}</IconButton>
+          <IconButton role="tab" aria-selected={tab === 'toc'} sm on={tab === 'toc' && hasToc} disabled={!hasToc}
+            data-tip={hasToc ? t('목차', 'Contents') : t('이 화면에는 목차가 없습니다', 'This screen has no contents')} aria-label={t('목차', 'Contents')} onClick={() => pick('toc')}>{Icon.menu}</IconButton>
         </div>
         {menu.length > 0 && <MoreMenu small items={menu} on={moreOn || tab === 'files'} ui="머리줄 더 보기" />}
       </div>}

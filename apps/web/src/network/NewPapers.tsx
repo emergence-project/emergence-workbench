@@ -5,6 +5,7 @@ import { cardTime } from '../cardParts'
 import { t } from '../i18n'
 import { qk, queryClient } from '../queries'
 import { announce, FRESH } from './people'
+import { TextButton } from '../parts/Button'
 
 /** 이번에 처음 본 새 논문: 본 것으로 적은 뒤에도(사람 목록이 다시 읽혀 페이지가 새로 그려져도) 앱을 다시 열기 전까지는 점을 둔다 */
 const freshThisTime = new Map<string, Set<string>>()
@@ -58,12 +59,12 @@ export function NewPapersSection({ person, onSaved }: { person: PersonView; onSa
           : <ul className="net-new-list">
             {d.papers.map((p) => (
               <li key={p.id} data-ui="새 논문 줄" data-ui-item={p.id}>
-                <span className="net-title-row">{p.fresh && <span className="net-new-dot" title={t('처음 보는 논문', 'New since last time')} />}<a className="a net-title" href={p.url} target="_blank" rel="noreferrer">{p.title}</a></span>
+                <span className="net-title-row">{p.fresh && <span className="net-new-dot" title={t('처음 보는 논문', 'New since last time')} />}<TextButton className="net-title" href={p.url} target="_blank" rel="noreferrer">{p.title}</TextButton></span>
                 <div className="muted net-meta">{[p.arxiv && `arXiv:${p.arxiv}`, p.date, p.authors.slice(0, 4).join(', ') + (p.authors.length > 4 ? ' …' : '')].filter(Boolean).join(' · ')}</div>
                 <div className="net-new-acts">
                   {p.inLibrary ? <span className="muted">{t('라이브러리에 있음', 'In the library')}</span>
-                    : (p.arxiv || p.doi) && <button className="a" disabled={busy === p.id} onClick={() => void add(p)}>{t('논문 라이브러리에 추가', 'Add to paper library')}</button>}
-                  <button className="a" disabled={busy === p.id} title={t('같은 이름의 다른 사람 논문이면 숨깁니다', 'Hide it if it is by someone else with the same name')} onClick={() => void hide(p)}>{t('이 사람 아님', 'Not this person')}</button>
+                    : (p.arxiv || p.doi) && <TextButton disabled={busy === p.id} onClick={() => void add(p)}>{t('논문 라이브러리에 추가', 'Add to paper library')}</TextButton>}
+                  <TextButton disabled={busy === p.id} title={t('같은 이름의 다른 사람 논문이면 숨깁니다', 'Hide it if it is by someone else with the same name')} onClick={() => void hide(p)}>{t('이 사람 아님', 'Not this person')}</TextButton>
                 </div>
               </li>
             ))}

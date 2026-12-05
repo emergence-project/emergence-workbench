@@ -3,6 +3,7 @@ import { Icon } from './icons'
 import { FigureUrlPreview } from './FigurePreview'
 import { t } from './i18n'
 import { Segmented } from './parts/Segmented'
+import { IconButton, TextButton } from './parts/Button'
 
 /**
  * fit: 작은 그림(노트의 svg 등)도 창 폭에 맞춰 키운다. pdf: 첫 쪽을 그린다. figure: 그림 라이브러리의 그림이면 그 id ("그림 화면에서 열기"를 보인다).
@@ -70,14 +71,14 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
               </Segmented>
             )
             : <span className="gallery-label">{p.label}{n > 1 && <span className="muted"> {at + 1}/{n}</span>}</span>}
-          {p.figure && onOpenFigure && <button type="button" className="a gallery-open" data-ui="그림 화면에서 열기" onClick={() => onOpenFigure(p.figure!)}>{t('그림 화면에서 열기', 'Open in figure screen')}</button>}
-          {foot && fold && <button type="button" className={`icon-btn gallery-fold${folded ? '' : ' on'}`} data-ui="크게 보기 대화 접기" aria-pressed={!folded} data-tip={foldTip} aria-label={foldTip} onClick={() => setFolded(!folded)}>{Icon.panelRight}</button>}
-          <button type="button" className="icon-btn" data-tip={t('닫기 (Esc)', 'Close (Esc)')} aria-label={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</button>
+          {p.figure && onOpenFigure && <TextButton type="button" className="gallery-open" data-ui="그림 화면에서 열기" onClick={() => onOpenFigure(p.figure!)}>{t('그림 화면에서 열기', 'Open in figure screen')}</TextButton>}
+          {foot && fold && <IconButton type="button" on={!folded} className="gallery-fold" data-ui="크게 보기 대화 접기" aria-pressed={!folded} data-tip={foldTip} aria-label={foldTip} onClick={() => setFolded(!folded)}>{Icon.panelRight}</IconButton>}
+          <IconButton type="button" data-tip={t('닫기 (Esc)', 'Close (Esc)')} aria-label={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</IconButton>
         </div>
         <div className="gallery-body">
-          {n > 1 && <button type="button" className="icon-btn gallery-nav prev" data-tip={t('이전 (←)', 'Previous (←)')} aria-label={t('이전 그림', 'Previous picture')} onClick={() => step(-1)}>{Icon.back}</button>}
+          {n > 1 && <IconButton type="button" className="gallery-nav prev" data-tip={t('이전 (←)', 'Previous (←)')} aria-label={t('이전 그림', 'Previous picture')} onClick={() => step(-1)}>{Icon.back}</IconButton>}
           {p.html ? <HtmlFrame key={p.html} src={p.html} title={p.alt} /> : p.pdf ? <FigureUrlPreview url={p.src} pdf name={p.alt} className="gallery-pdf" /> : <img src={p.src} alt={p.alt} className={p.fit ? 'gallery-fit' : undefined} />}
-          {n > 1 && <button type="button" className="icon-btn gallery-nav next" data-tip={t('다음 (→)', 'Next (→)')} aria-label={t('다음 그림', 'Next picture')} onClick={() => step(1)}>{Icon.forward}</button>}
+          {n > 1 && <IconButton type="button" className="gallery-nav next" data-tip={t('다음 (→)', 'Next (→)')} aria-label={t('다음 그림', 'Next picture')} onClick={() => step(1)}>{Icon.forward}</IconButton>}
         </div>
         {foot && (folded
           ? (

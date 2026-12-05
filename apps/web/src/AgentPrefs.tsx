@@ -19,6 +19,7 @@ import { CopyButton } from './SetupChecklist'
 import { SetRow } from './SetRow'
 import { ServerSyncLine } from './AgentServerSync'
 import { Select } from './parts/Select'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 type Kind = NonNullable<ReturnType<typeof useAgentKinds>>[number]
 const AUTO_NAME = { read: () => t('읽기', 'Read'), run: () => t('실행', 'Run'), web: () => t('웹 보기', 'Web') } as const
@@ -58,7 +59,7 @@ export function AgentPrefs({ onSaved }: { onSaved(message: string): void }) {
     <h3 className="set-h3">{t('에이전트', 'Agents')}</h3>
     {err && <div className="error-text">{err}</div>}
     {/* 서버와 맞추기 묻는 줄 · 스위치는 대화 기본 설정의 서버 띠로 (12/1 시안 「에이전트 설정 탭 넷」), 여기는 누구의 값인지 한 줄 */}
-    {prefs && <ServerSyncLine s={prefs}>{' '}<a className="a" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('서버와 맞춤은 대화 기본 설정 ›', 'Match the server in Conversation defaults ›')}</a></ServerSyncLine>}
+    {prefs && <ServerSyncLine s={prefs}>{' '}<TextButton href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('서버와 맞춤은 대화 기본 설정 ›', 'Match the server in Conversation defaults ›')}</TextButton></ServerSyncLine>}
     {!kinds || !prefs ? <p className="muted">{failed && !prefs ? t(`설정을 읽지 못했습니다: ${failed.message}`, `Could not read the settings: ${failed.message}`) : t('읽는 중…', 'Reading…')}</p>
       : k ? <AgentDetail k={k} pref={prefs.per[k.id]} locked={locked(prefs)} onBack={() => setOpen(null)} save={(p) => save({ per: { [k.id]: p } })} onSaved={onSaved} />
       : <div className="set-rows ap-list" data-ui="대화 에이전트 묶음">
@@ -96,7 +97,7 @@ function AgentDetail({ k, pref, locked, onBack, save, onSaved }: { k: Kind; pref
   return (
     <div ref={box} className="set-rows ap-detail" data-ui="에이전트 자세히">
       <div className="ap-head">
-        <button className="icon-btn sm" data-ui="에이전트 목록으로" aria-label={t('에이전트 목록으로', 'Back to agents')} data-tip={t('에이전트 목록', 'Agents')} onClick={onBack}>{Icon.back}</button>
+        <IconButton sm data-ui="에이전트 목록으로" aria-label={t('에이전트 목록으로', 'Back to agents')} data-tip={t('에이전트 목록', 'Agents')} onClick={onBack}>{Icon.back}</IconButton>
         <AgentLogo agent={k.id} /><span className="set-name">{AGENT_NAME[k.id]}</span>{k.version && <small className="setup-sub">{k.version}</small>}
       </div>
       {/* 계정은 읽기만: 로그인 · 다른 계정으로는 설정 › 에이전트 › 계정에서 (12/1, 그 전에는 계정 화면) */}
@@ -109,12 +110,12 @@ function AgentDetail({ k, pref, locked, onBack, save, onSaved }: { k: Kind; pref
               : <span className="ag-name"><AgentLogo agent={k.id} />{k.id === 'codex' && 'ChatGPT · '}{account(k) || t('로그인됨 (계정 이름을 읽지 못함)', 'Signed in (account name not found)')}</span>}
           </div>
         </div>
-        {k.id !== 'gemini' ? <a className="a" data-ui="계정에서 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('에이전트 계정과 기기관리에서 관리 ›', 'Manage in Agent accounts and devices ›')}</a>
+        {k.id !== 'gemini' ? <TextButton data-ui="계정에서 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('에이전트 계정과 기기관리에서 관리 ›', 'Manage in Agent accounts and devices ›')}</TextButton>
           : !k.installed && k.install ? <CopyButton text={k.install} onSaved={onSaved} /> : null}
       </div>
       {/* 12/1 대화 종류별 설정: Claude의 시작 권한은 대화 기본 설정의 표(기본 줄과 같은 값), Codex · Gemini는 여기서 상한 */}
       {k.id === 'claude-code' ? <SetRow ui="새 대화의 시작 권한" name={t('시작 권한', 'Starting permission')} desc={t(`대화 종류마다 고릅니다. 지금 기본: ${TRUST_NAME[pref.trust]}.`, `Chosen per conversation kind. Default now: ${TRUST_NAME[pref.trust]}.`)}>
-        <a className="a solo nowrap" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('시작 권한은 대화 기본 설정 ›', 'Starting permission in Conversation defaults ›')}</a>
+        <TextButton className="solo nowrap" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('시작 권한은 대화 기본 설정 ›', 'Starting permission in Conversation defaults ›')}</TextButton>
       </SetRow>
       : <div className="set-row" data-ui="권한 상한">
         <div>
@@ -128,7 +129,7 @@ function AgentDetail({ k, pref, locked, onBack, save, onSaved }: { k: Kind; pref
       {/* 자동 허용은 스위치 없이 (12/1): 예전에 바꿔 둔 값이 있으면 그 값을 따르고, 「기본으로」를 누르면 권한 이름의 기본값으로 (auto: null) */}
       {custom && <SetRow ui="자동 허용" name={t('자동 허용 · 직접 정함', 'Allow without asking · Custom')}
         desc={on.length ? t(`예전에 정한 값을 따릅니다: ${on.join(' · ')}은 묻지 않습니다.`, `Follows the value set earlier: ${on.join(', ')} without asking.`) : t('예전에 정한 값을 따릅니다: 읽기 · 실행 · 웹 보기를 모두 묻습니다.', 'Follows the value set earlier: reading, running and the web all ask.')}>
-        <button className="btn" data-ui="자동 허용 기본으로" disabled={locked} onClick={() => save({ auto: null })}>{t('기본으로', 'Use default')}</button>
+        <Button data-ui="자동 허용 기본으로" disabled={locked} onClick={() => save({ auto: null })}>{t('기본으로', 'Use default')}</Button>
       </SetRow>}
     </div>
   )

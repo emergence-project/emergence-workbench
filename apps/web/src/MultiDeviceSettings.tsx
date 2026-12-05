@@ -6,6 +6,7 @@ import { t } from './i18n'
 import { qk, queryClient } from './queries'
 import { href } from './router'
 import { SetRow, Switch } from './SetRow'
+import { TextButton } from './parts/Button'
 
 /** 설정 › 고급 › 여러 기기로 쓰기: 스위치 한 줄, 꺼져 있으면 켜면 생기는 것, 켜져 있으면 예전 「기기 관리」(서버 · 기기 목록) */
 export function MultiDeviceSettings() {
@@ -29,7 +30,7 @@ export function MultiDeviceSettings() {
     {q.error && <p className="set-desc error-text">{q.error.message}</p>}
     {m && !on && <p className="set-desc">
       {t('켜면 생기는 것: 서버 정하기 · 기기 목록 · 다른 기기의 계정 · 폰에서 보기, 새 대화의 「대화 도는 곳」 고르기, 상단바의 서버 표시, 계정 › 다른 컴퓨터의 프로젝트. 자세한 것은 ', 'Turning it on adds: choosing a server, the device list, accounts on other devices, On your phone, choosing where a new conversation runs, the server mark in the top bar, and Account › Projects on your other computers. More in ')}
-      <a className="a" href={href({ page: 'about', part: 'settings' })}>{t('소개 › 설정', 'About › Settings')}</a>{t('에서 봅니다.', '.')}
+      <TextButton href={href({ page: 'about', part: 'settings' })}>{t('소개 › 설정', 'About › Settings')}</TextButton>{t('에서 봅니다.', '.')}
     </p>}
     {on && <DeviceList />}
   </>)

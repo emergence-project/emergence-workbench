@@ -10,6 +10,7 @@ import { href } from './router'
 import { useMe, usePeople } from './network/people'
 import { SideTabs } from './SectionToc'
 import { Row, SetupAccounts } from './SetupChecklist'
+import { TextButton } from './parts/Button'
 
 /**
  * 계정 (11/19 01:01 피드백 「왼쪽 띠 아래 계정 아이콘」, 09:17 진행 "설정 톱니 위에 두고, 계정 페이지는 유일한 페이지로"):
@@ -67,7 +68,7 @@ function AgentAccountsRow() {
   const signedIn = [claude, codex].some((k) => k?.accounts.some((a) => a.login))
   return (
     <Row ok={signedIn} optional name={t('에이전트 계정', 'Agent accounts')} ui="에이전트 계정 줄"
-      action={<a className="a solo nowrap" data-ui="에이전트 계정 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('설정 › 에이전트에서 관리 ›', 'Manage in Settings › Agents ›')}</a>}>
+      action={<TextButton className="solo nowrap" data-ui="에이전트 계정 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('설정 › 에이전트에서 관리 ›', 'Manage in Settings › Agents ›')}</TextButton>}>
       {loaded ? count : t('읽는 중…', 'Reading…')}
       {broken ? <span className="acct-alert"><span className="acct-dot" data-ui="계정 끊김 점" aria-hidden />{t('로그인이 풀린 계정이 있습니다', 'An account is signed out')}</span>
         : spendy && <span className="acct-alert"><span className="acct-dot spend" data-ui="콘솔 한도 점" aria-hidden />{t('월 한도의 80%를 넘은 콘솔 계정이 있습니다', 'A Console account is past 80% of its monthly limit')}</span>}

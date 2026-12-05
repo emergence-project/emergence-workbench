@@ -10,6 +10,7 @@ import { AgentAccountsPage } from './AgentAccountTable'
 import { AgentConversationPage } from './AgentConversationSettings'
 import { AgentPermissionsPage } from './AgentAutoSettings'
 import { AgentGuidesPage } from './AgentGuideView'
+import { Button } from './parts/Button'
 
 /** 설정 › 에이전트의 하위 쪽 이름 (왼쪽 목록의 하위 줄과 그 쪽의 제목이 함께 쓴다) */
 /** 하위 쪽 이름. multi = 여러 기기로 쓰기가 켜져 있음 (12/2: 꺼져 있으면 기기 이야기가 없어 「에이전트 계정」) */
@@ -77,7 +78,7 @@ function McpRow({ a, onSaved }: { a: SetupView['agents'][number]; onSaved(messag
     <Row ok={a.registered || !!a.at} optional name={a.name} sub="MCP" ui={MCP_UI[a.key]}
       action={(copy || (!a.registered && a.installed)) && <>
         {copy && <CopyButton text={copy} tip label={t(`${a.name} 명령 복사`, `Copy the ${a.name} command`)} onSaved={onSaved} />}
-        {!a.registered && a.installed && <button className="btn" disabled={connect.isPending} onClick={() => connect.mutate()}>{connect.isPending ? t('연결하는 중…', 'Connecting…') : t('연결', 'Connect')}</button>}
+        {!a.registered && a.installed && <Button disabled={connect.isPending} onClick={() => connect.mutate()}>{connect.isPending ? t('연결하는 중…', 'Connecting…') : t('연결', 'Connect')}</Button>}
       </>}>
       {connect.error && <span className="error-text">{connect.error.message} </span>}
       {a.at ? t(`${a.registered ? '등록됨. ' : ''}${when(a.at)}에 불렀습니다.`, `${a.registered ? 'Registered. ' : ''}Last called ${when(a.at)}.`)

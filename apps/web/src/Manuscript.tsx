@@ -22,6 +22,7 @@ import { useFileEvents } from './autosave'
 import { useNoteEdit } from './noteEdit'
 import { josa, plural, revealLabel, t } from './i18n'
 import { flash } from './flash'
+import { Button } from './parts/Button'
 
 /** 원고 전체가 한 PDF라 메인 노트마다 세션 하나 */
 export const msKey = (rid: string, ms = '') => sessionKey(rid, ms ? `__manuscript-${ms}` : '__manuscript')
@@ -329,11 +330,11 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
       banner={info?.needsBodyOnly && file === info.main && stripped !== info.key && (
           // 10/4 15:41 피드백: 머리와 제목·저자는 노트에 두지 않고 앱이 컴파일·내보내기 때 붙인다
           <div className="banner" data-ui="본문만 남기기 안내">{t('이 노트에 머리(문서 종류·패키지 줄)나 제목·저자 줄이 있습니다. 머리는 LaTeX 서식이, 제목·저자는 네트워킹의 저자 정보가 붙이니 노트에는 본문만 둡니다.', 'This note has a preamble (document class and package lines) or title and author lines. The LaTeX template adds the preamble and Networking adds title and authors, so keep only the body in the note.')}
-            <span className="sp" /><button className="btn" data-ui="본문만 남기기" disabled={state !== 'saved'} onClick={() => {
+            <span className="sp" /><Button data-ui="본문만 남기기" disabled={state !== 'saved'} onClick={() => {
               rapi.makeBodyOnly(info.key).then((r) => { setStripped(info.key); return load(t(`본문만 남겼습니다 (${[r.removedHead && '머리', r.removedFront > 0 && `제목·저자 줄 ${r.removedFront}개`].filter(Boolean).join(', ')}를 뗐고${r.macros ? `, 정의 ${r.macros}개는 프로젝트 기호 파일로 옮겼습니다` : ''}${r.template ? `, 프로젝트 서식을 "${r.template}"${josa(r.template, '로')} 정했습니다` : ''}).`,
                 `Kept only the body (removed ${[r.removedHead && 'the preamble', r.removedFront > 0 && plural(r.removedFront, 'title or author line')].filter(Boolean).join(', ')}${r.macros ? `, moved ${plural(r.macros, 'definition')} to the project macros file` : ''}${r.template ? `, set the project template to "${r.template}"` : ''}).`)) })
                 .catch((e: Error) => onSaved(e.message))
-            }}>{t('본문만 남기기', 'Keep body only')}</button></div>
+            }}>{t('본문만 남기기', 'Keep body only')}</Button></div>
         )}>
         {loaded !== null && <Editor key={file} ref={editor} initial={loaded} errorLines={problems.map((p) => p.line)} onChange={onChange} onCursorLine={onCursorLine} onSave={() => void save()} onCompile={() => void compile()} />}
         {problems.length > 0 && (
@@ -398,8 +399,8 @@ export function ManuscriptPdfTab({ rid, info, rapi, onSaved, active, pairedEdito
         <span className="crumb">{info && <span className="nk-tag">{NOTE_KIND_LABEL[info.kind]}</span>} PDF · <b>{info?.name ?? t('원고', 'Manuscript')}</b></span>
         <span className="sp" />
         {s.compiling ? <span className="pdf-state">{t('컴파일 중…', 'Compiling…')}</span> : status?.lastCompile?.ok === false && <span className="pdf-state bad" title={errs.slice(0, 8).map((p) => `${p.file}:${p.line} ${p.message}`).join('\n')}>{errs.length ? t(`! 오류 ${errs.length}`, `! Errors ${errs.length}`) : t('! 컴파일 오류', '! Compile error')}</span>}
-        {!pairedEditor && <button className="btn primary btn-icon" disabled={!info || s.compiling || pending} aria-label={t(`컴파일 — ${info?.name ?? '원고'}`, `Compile: ${info?.name ?? 'manuscript'}`)} title={t(`컴파일 — ${info?.name ?? '원고'}`, `Compile: ${info?.name ?? 'manuscript'}`)}
-          onClick={() => { compileManuscript(rid, rapi, info).catch((e: Error) => onSaved(e.message)) }}>{s.compiling ? '…' : Icon.play}</button>}
+        {!pairedEditor && <Button primary className="btn-icon" disabled={!info || s.compiling || pending} aria-label={t(`컴파일 — ${info?.name ?? '원고'}`, `Compile: ${info?.name ?? 'manuscript'}`)} title={t(`컴파일 — ${info?.name ?? '원고'}`, `Compile: ${info?.name ?? 'manuscript'}`)}
+          onClick={() => { compileManuscript(rid, rapi, info).catch((e: Error) => onSaved(e.message)) }}>{s.compiling ? '…' : Icon.play}</Button>}
       </div>
       {(showStatus || pending) && <div className="banner" role="status">{pending ? t('저장하지 않은 내용이 있습니다. 해당 노트에서 저장하거나 파일을 다시 읽으세요.', 'There are unsaved changes. Save them in that note or reload the file.') : status && manuscriptPdfLabel(status)}</div>}
       <CommentablePdf rid={rid} target={manuscriptTarget(info?.name, info?.key)} url={s.pdfVersion !== null ? rapi.manuscriptPdfUrl(s.pdfVersion, info?.key) : null} highlight={s.highlight} onPick={onPick} />

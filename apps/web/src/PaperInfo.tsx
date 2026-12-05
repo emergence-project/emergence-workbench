@@ -12,6 +12,7 @@ import { t } from './i18n'
 import { useRightHiddenOwner, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /** 목록이 바뀌면 사이드바와 본문이 함께 다시 읽는다 */
 export const PAPERS_CHANGED = 'rw-papers-changed'
@@ -41,9 +42,9 @@ export function PaperInfoPane({ paper, projects, ctx, opened, headClass, onSaved
   useEffect(() => setEditing(false), [paper?.key])
   return <>
     <div className={`rs-head rs-name${headClass ? ` ${headClass}` : ''}`} data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span>
-      {paper && <button className={`icon-btn${editing ? ' on' : ''}`} data-ui="정보 고치기" aria-pressed={editing}
+      {paper && <IconButton on={editing} data-ui="정보 고치기" aria-pressed={editing}
         data-tip={editing ? t('편집 완료', 'Done editing') : t('수정 — 분류와 프로젝트', 'Edit subjects and projects')} aria-label={t('수정 — 분류와 프로젝트', 'Edit subjects and projects')}
-        onClick={() => setEditing((on) => !on)}>{Icon.pencil}</button>}
+        onClick={() => setEditing((on) => !on)}>{Icon.pencil}</IconButton>}
     </div>
     {paper && <PaperInfo paper={paper} projects={projects} ctx={ctx} opened={opened} editing={editing} onSaved={onSaved} />}
   </>
@@ -69,7 +70,7 @@ function FetchPdf({ paper, onSaved }: { paper: PaperRow; onSaved(m: string): voi
       announce()
     } catch (e) { onSaved(t(`PDF를 받지 못했습니다 — ${(e as Error).message}`, `Could not download the PDF: ${(e as Error).message}`)) } finally { setBusy(false) }
   }
-  return <button className="btn sm primary" disabled={busy} title={t(`arXiv ${paper.eprint}에서 PDF를 받아 논문 PDF 폴더에 둡니다`, `Download the PDF from arXiv ${paper.eprint} into the paper PDF folder`)} onClick={() => void fetchPdf()}>{busy ? t('받는 중…', 'Downloading…') : t('arXiv에서 PDF 받기', 'Download PDF from arXiv')}</button>
+  return <Button sm primary disabled={busy} title={t(`arXiv ${paper.eprint}에서 PDF를 받아 논문 PDF 폴더에 둡니다`, `Download the PDF from arXiv ${paper.eprint} into the paper PDF folder`)} onClick={() => void fetchPdf()}>{busy ? t('받는 중…', 'Downloading…') : t('arXiv에서 PDF 받기', 'Download PDF from arXiv')}</Button>
 }
 
 /** arXiv 번호가 없는 논문의 arXiv 판 후보 (10/11 12:46): 맞는 것을 골라야 bib에 적는다. 잘못 이어지지 않게 저절로 적지 않는다 */
@@ -89,7 +90,7 @@ function FindArxiv({ paper, onClose, onSaved }: { paper: PaperRow; onClose(): vo
   }
   return (
     <div className="pl-ax" data-ui="arXiv 후보">
-      <div className="pl-ax-head"><span className="rs-label">{t('arXiv 후보', 'arXiv candidates')}</span><span className="sp" /><button className="icon-btn" aria-label={t('닫기', 'Close')} data-tip={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</button></div>
+      <div className="pl-ax-head"><span className="rs-label">{t('arXiv 후보', 'arXiv candidates')}</span><span className="sp" /><IconButton aria-label={t('닫기', 'Close')} data-tip={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</IconButton></div>
       {error ? <p className="pl-ax-msg bad">{error}</p>
         : !list ? <p className="pl-ax-msg muted">{t('찾는 중…', 'Searching…')}</p>
         : !list.length ? <p className="pl-ax-msg muted">{t('arXiv에서 맞는 논문을 찾지 못했습니다.', 'No matching paper found on arXiv.')}</p>
@@ -98,10 +99,10 @@ function FindArxiv({ paper, onClose, onSaved }: { paper: PaperRow; onClose(): vo
             <div className="pl-ax-title">{c.title}</div>
             <div className="pl-ax-sub muted">{c.authors.slice(0, 3).join(', ')}{c.authors.length > 3 ? ' …' : ''}{c.year ? ` · ${c.year}` : ''}</div>
             <div className="pl-ax-acts">
-              <a className="a" href={`https://arxiv.org/abs/${c.eprint}`} target="_blank" rel="noreferrer">arXiv {c.eprint}</a>
+              <TextButton href={`https://arxiv.org/abs/${c.eprint}`} target="_blank" rel="noreferrer">arXiv {c.eprint}</TextButton>
               {c.match === 'doi' && <span className="muted">{t('DOI 같음', 'Same DOI')}</span>}
               <span className="sp" />
-              <button className="btn sm" disabled={!!busy} onClick={() => void choose(c)}>{busy === c.eprint ? t('적는 중…', 'Saving…') : t('이 번호 적기', 'Use this number')}</button>
+              <Button sm disabled={!!busy} onClick={() => void choose(c)}>{busy === c.eprint ? t('적는 중…', 'Saving…') : t('이 번호 적기', 'Use this number')}</Button>
             </div>
           </div>
         ))}
@@ -130,9 +131,9 @@ export function PaperInfo({ paper, projects, ctx, opened, editing = false, onSav
   const free = projects.filter((p) => !paper.projects.includes(p.id))
   const hasPdf = paper.pdf.where !== 'none'
   const pdfActs = [
-    !opened && hasPdf && <button key="open" className="btn sm primary" title={paper.pdf.where === 'cloud' ? t('클라우드에만 있으면 여는 동안 맥이 받아 옵니다', 'If it is only in the cloud, the Mac downloads it while opening') : undefined} onClick={() => openPdf(paper)}>{t('열기', 'Open')}</button>,
+    !opened && hasPdf && <Button key="open" sm primary title={paper.pdf.where === 'cloud' ? t('클라우드에만 있으면 여는 동안 맥이 받아 옵니다', 'If it is only in the cloud, the Mac downloads it while opening') : undefined} onClick={() => openPdf(paper)}>{t('열기', 'Open')}</Button>,
     !opened && !hasPdf && paper.eprint && <FetchPdf key="fetch" paper={paper} onSaved={onSaved} />,
-    !paper.eprint && paper.kind === 'paper' && !finding && <button key="find" className="a" title={t('제목과 첫 저자로 arXiv 판을 찾습니다. 고른 번호만 references.bib에 적습니다', 'Search arXiv by title and first author. Only the number you choose is written to references.bib')} onClick={() => setFinding(true)}>{t('arXiv 찾기', 'Find on arXiv')}</button>,
+    !paper.eprint && paper.kind === 'paper' && !finding && <TextButton key="find" title={t('제목과 첫 저자로 arXiv 판을 찾습니다. 고른 번호만 references.bib에 적습니다', 'Search arXiv by title and first author. Only the number you choose is written to references.bib')} onClick={() => setFinding(true)}>{t('arXiv 찾기', 'Find on arXiv')}</TextButton>,
     !paper.eprint && !paper.doi && !hasPdf && <PdfElsewhere key="elsewhere" title={paper.title} />,
   ].filter(Boolean)
   const pdf = <>
@@ -156,7 +157,7 @@ export function PaperInfo({ paper, projects, ctx, opened, editing = false, onSav
         </Tag>
       ))}
       {editing && !paper.projects.length && <span className="muted">{t('없음', 'None')}</span>}
-      {editing && free.length > 0 && !adding && <button className="btn sm" onClick={() => setAdding(true)}>{t('＋ 추가', '＋ Add')}</button>}
+      {editing && free.length > 0 && !adding && <Button sm onClick={() => setAdding(true)}>{t('＋ 추가', '＋ Add')}</Button>}
       {editing && adding && (
         <Select autoFocus value="" aria-label={t('프로젝트 고르기', 'Choose project')} onBlur={() => setAdding(false)} onChange={(e) => { setAdding(false); if (e.target.value) void save([...manual, e.target.value]) }}>
           <option value="">{t('프로젝트 고르기', 'Choose project')}</option>
@@ -177,8 +178,8 @@ export function PaperInfo({ paper, projects, ctx, opened, editing = false, onSav
         ['저자', t('저자', 'Authors'), paper.authors.join(', ')],
         ['연도', t('연도', 'Year'), paper.year],
         ['출처', t('출처', 'Venue'), paper.venue],
-        ['arXiv', 'arXiv', paper.eprint && <a className="a" href={`https://arxiv.org/abs/${paper.eprint}`} target="_blank" rel="noreferrer">{paper.eprint}</a>],
-        ['DOI', 'DOI', paper.doi && <a className="a" href={`https://doi.org/${paper.doi}`} target="_blank" rel="noreferrer">{paper.doi}</a>],
+        ['arXiv', 'arXiv', paper.eprint && <TextButton href={`https://arxiv.org/abs/${paper.eprint}`} target="_blank" rel="noreferrer">{paper.eprint}</TextButton>],
+        ['DOI', 'DOI', paper.doi && <TextButton href={`https://doi.org/${paper.doi}`} target="_blank" rel="noreferrer">{paper.doi}</TextButton>],
         ['PDF', 'PDF', pdf],
       ]} />
       {finding && !paper.eprint && <FindArxiv key={paper.key} paper={paper} onClose={() => setFinding(false)} onSaved={onSaved} />}

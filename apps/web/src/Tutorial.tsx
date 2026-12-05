@@ -10,6 +10,7 @@ import { t } from './i18n'
 import { qk } from './queries'
 import { go } from './router'
 import { replayTutorial, skipTutorial, startTutorialStep, useClaudeLogin, useTutorial, type TutorialStep } from './tutorialGuide'
+import { Button, TextButton } from './parts/Button'
 
 /** 줄 하나: 점(마침 청록 · 지금 주황 · 남음 회색) · 번호와 이름 · 설명 · 오른쪽 행동 (설정 › 계정 「시작 준비」 줄과 같은 부품) */
 function StepRow({ n, name, state, children, action, ui }: { n: number; name: string; state: 'done' | 'now' | 'later'; children: ReactNode; action?: ReactNode; ui: string }) {
@@ -43,7 +44,7 @@ export function TutorialPage() {
   const ended = tut?.state === 'done' || (!!tut && now === null)
   const skipped = tut?.state === 'skipped'
   const step = (s: TutorialStep, label: string) => s === now && !skipped
-    ? <button className="btn primary" data-ui="시작하기 단계 버튼" data-ui-item={s} disabled={busy || !tut} onClick={() => void run(() => startTutorialStep(s, tut))}>{label}</button>
+    ? <Button primary data-ui="시작하기 단계 버튼" data-ui-item={s} disabled={busy || !tut} onClick={() => void run(() => startTutorialStep(s, tut))}>{label}</Button>
     : undefined
   return (
     <main className="stage full" data-ui="시작하기">
@@ -51,7 +52,7 @@ export function TutorialPage() {
         <div className="pane-head" data-ui="머리줄">
           <span className="crumb"><b>{t('시작하기', 'First steps')}</b></span>
           <span className="sp" />
-          {tut?.state === 'open' && !ended && <button className="a" data-ui="시작하기 건너뛰기" disabled={busy} onClick={() => void run(async () => { const v = await skipTutorial(); go({ page: 'home' }); return v })}>{t('건너뛰기', 'Skip')}</button>}
+          {tut?.state === 'open' && !ended && <TextButton data-ui="시작하기 건너뛰기" disabled={busy} onClick={() => void run(async () => { const v = await skipTutorial(); go({ page: 'home' }); return v })}>{t('건너뛰기', 'Skip')}</TextButton>}
         </div>
         <div className="scroll">
           <div className="page-body tut-page">
@@ -81,17 +82,17 @@ export function TutorialPage() {
                   : t('노트의 한 곳에 질문을 남기면 에이전트가 읽고 그 옆에 답합니다.', 'Leave a question on a spot in a note; the agent reads it and answers beside it.')}
               </StepRow>
             </div>
-            {skipped && <div><button className="btn primary" data-ui="시작하기 다시 보기" disabled={busy} onClick={() => void run(replayTutorial)}>{t('처음부터 다시 보기', 'Start over')}</button></div>}
+            {skipped && <div><Button primary data-ui="시작하기 다시 보기" disabled={busy} onClick={() => void run(replayTutorial)}>{t('처음부터 다시 보기', 'Start over')}</Button></div>}
             {ended && <>
               <div className="tut-acts">
-                {tut?.folder && <button className="btn primary" data-ui="시작하기 프로젝트 열기" onClick={() => go({ page: 'overview', rid: tut.folder!.rid })}>{t(`${tut.folder.title} 열기`, `Open ${tut.folder.title}`)}</button>}
-                <button className="btn" data-ui="시작하기 홈으로" onClick={() => go({ page: 'home' })}>{t('홈으로', 'Go to Home')}</button>
+                {tut?.folder && <Button primary data-ui="시작하기 프로젝트 열기" onClick={() => go({ page: 'overview', rid: tut.folder!.rid })}>{t(`${tut.folder.title} 열기`, `Open ${tut.folder.title}`)}</Button>}
+                <Button data-ui="시작하기 홈으로" onClick={() => go({ page: 'home' })}>{t('홈으로', 'Go to Home')}</Button>
               </div>
               <div className="tut-next">
                 <h2 className="set-h3">{t('다음에 해 볼 것', 'Try next')}</h2>
                 <ul>
                   <li>{t('노트 맡기기: 오른쪽 레일의 ✦ 에이전트 대화에 할 일을 적습니다', 'Hand off a note: write the task in the ✦ agent conversation on the right rail')}</li>
-                  <li>{t('앱 알아보기: 레일 › ', 'Learn the app: Rail › ')}<button className="a in-text" onClick={() => go({ page: 'about' })}>{t('소개', 'About')}</button></li>
+                  <li>{t('앱 알아보기: 레일 › ', 'Learn the app: Rail › ')}<TextButton className="in-text" onClick={() => go({ page: 'about' })}>{t('소개', 'About')}</TextButton></li>
                 </ul>
               </div>
             </>}

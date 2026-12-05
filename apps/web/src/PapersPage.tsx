@@ -24,6 +24,7 @@ import { openRight, useRightMode } from './noteScreen'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
+import { Button, TextButton } from './parts/Button'
 
 /**
  * 논문 라이브러리 (10/6 L2: 첫 화면은 LibraryHome.tsx, 이 파일은 "목록").
@@ -252,7 +253,7 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
           {error && <div className="banner danger">{t('논문 목록을 읽지 못했습니다: ', 'Could not read the paper list: ')}{error}</div>}
           {data && !data.library && <Empty className="pl-empty">{t('공용 라이브러리 폴더가 아직 없습니다. ', 'No shared library folder yet. ')}<LibraryLink />{t('에서 폴더를 정해 주세요.', ' is where you set it.')}</Empty>}
           {data && data.library && data.folders.length === 0 && (
-            <div className="banner">{t('PDF 폴더가 아직 없습니다. ', 'No PDF folder yet. Set an iCloud or Google Drive folder in ')}<button className="a" onClick={() => go({ page: 'settings', part: 'papers' })}>{t('설정 › 논문 PDF 폴더', 'Settings › Paper PDF folder')}</button>{t('에서 iCloud나 Google Drive 폴더를 정하면 PDF를 찾고 받아 둡니다.', ' and PDFs will be found and downloaded there.')}</div>
+            <div className="banner">{t('PDF 폴더가 아직 없습니다. ', 'No PDF folder yet. Set an iCloud or Google Drive folder in ')}<TextButton onClick={() => go({ page: 'settings', part: 'papers' })}>{t('설정 › 논문 PDF 폴더', 'Settings › Paper PDF folder')}</TextButton>{t('에서 iCloud나 Google Drive 폴더를 정하면 PDF를 찾고 받아 둡니다.', ' and PDFs will be found and downloaded there.')}</div>
           )}
           {!data && !error && <Empty className="pl-empty">{t('불러오는 중…', 'Loading…')}</Empty>}
           {data?.library && (view === 'list'
@@ -391,8 +392,8 @@ export function AddPaper({ look, onSaved, onAdded, compact = false }: { look: 'r
       <input autoFocus value={text} disabled={busy} placeholder={pending ? t('이 PDF의 arXiv 번호나 DOI', 'arXiv ID or DOI of this PDF') : t('arXiv 번호(0000.00001)나 DOI(10.1103/…) — PDF를 놓아도 됩니다', 'arXiv ID (0000.00001) or DOI (10.1103/…). You can also drop a PDF')}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') { setEditing(false); setPending(null); setErr('') } }} />
-      <button className="btn sm primary" disabled={busy || !text.trim()} onClick={submit}>{busy ? t('받는 중…', 'Downloading…') : t('추가', 'Add')}</button>
-      <button className="btn sm ghost" disabled={busy} onClick={() => { setEditing(false); setPending(null); setErr('') }}>{t('취소', 'Cancel')}</button>
+      <Button sm primary disabled={busy || !text.trim()} onClick={submit}>{busy ? t('받는 중…', 'Downloading…') : t('추가', 'Add')}</Button>
+      <Button sm ghost disabled={busy} onClick={() => { setEditing(false); setPending(null); setErr('') }}>{t('취소', 'Cancel')}</Button>
       {err && <span className="pl-add-err">{err}</span>}
     </div>
   )
@@ -409,7 +410,7 @@ function PaperOpen({ paper, data, ctx, rightOpen, onSaved }: { paper: PaperRow; 
     <main className={`stage full pl pl-open${rightOpen ? ' with-side' : ''}`} data-ui="논문 열기">
       <section className="pane">
         <div className="pane-head" data-ui="머리줄">
-          <span className="crumb"><button className="a" onClick={() => go({ page: 'shelf' })}>{t('논문', 'Papers')}</button> › <b title={titleText(paper.title)}><PaperTitle title={paper.title} /></b></span>
+          <span className="crumb"><TextButton onClick={() => go({ page: 'shelf' })}>{t('논문', 'Papers')}</TextButton> › <b title={titleText(paper.title)}><PaperTitle title={paper.title} /></b></span>
           <span className="sp" />
           <span className="muted">{paper.pdf.where === 'cloud' ? t('클라우드 (여는 동안 받아 옵니다)', 'Cloud (downloads while opening)') : t(`${HERE.ko}에 있음`, `On ${HERE.en}`)}</span>
         </div>

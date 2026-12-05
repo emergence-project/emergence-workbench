@@ -17,6 +17,7 @@ import { CardAct, CardActions, CardLabel, cardClass } from './Card'
 import { AgentTag, agentFace } from './NameTag'
 import { fillDraft } from './ChatComposer'
 import { go } from './router'
+import { Button } from './parts/Button'
 
 type Review = Extract<ChatItem, { kind: 'review' }>
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -124,7 +125,7 @@ export function ReviewPane({ chat, onError }: { chat: Chat; onError(m: string): 
         {avail.map((a) => (
           <label key={a} className="ac-review-who"><input type="checkbox" checked={pick.includes(a)} disabled={pick.length === 1 && pick.includes(a)} onChange={() => toggle(a)} /><AgentChip agent={a} />{pending.has(a) && <span className="muted">{t('읽는 중…', 'reading…')}</span>}</label>
         ))}
-        <button className="btn sm ac-review-go" data-ui="검토하기" disabled={going || pick.every((a) => pending.has(a))} onClick={() => void run(pick)}>{t('검토하기', 'Review')}</button>
+        <Button sm className="ac-review-go" data-ui="검토하기" disabled={going || pick.every((a) => pending.has(a))} onClick={() => void run(pick)}>{t('검토하기', 'Review')}</Button>
       </div>}
       <span className="muted ac-hint">{t('고른 에이전트 각각이 읽기만 하면서 고친 곳 · 요청 · 마지막 답을 따로 읽습니다. 서로의 검토는 보지 않고, 결과 카드는 대화에도 하나씩 붙습니다', 'Each chosen agent reads the changes, the request and the latest answer on its own, without editing or seeing the others. Each result card also goes into the conversation')}</span>
       {!reviews.length && <span className="muted ac-hint">{t('아직 검토가 없습니다', 'No reviews yet')}</span>}

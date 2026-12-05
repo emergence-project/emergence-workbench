@@ -19,6 +19,7 @@ import { LibraryLink } from './LibraryLink'
 import { EmptyBox } from './parts/Empty'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
+import { Button } from './parts/Button'
 /** 저장하고 이만큼 더 손을 멈추면 PDF를 다시 만든다 */
 const COMPILE_AFTER_MS = 1500
 export const KIND_NAME: Record<LibraryKind, string> = { concept: t('개념노트', 'Concept note'), paper: t('문헌노트', 'Literature note') }
@@ -134,14 +135,14 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
           {note?.empty && <Tag className="lib-empty" title={t('구조만 있고 내용이 없습니다', 'Has structure but no content')}>{t('빈 노트', 'Empty note')}</Tag>}
           <span className="sp" />
           {status === 'reviewed'
-            ? <button className="btn" onClick={() => void setStatus('draft')}>{t('확인 전으로 되돌리기', 'Mark not reviewed')}</button>
-            : <button className="btn" onClick={() => void setStatus('reviewed')} title={t('사용자가 내용을 검토했을 때만', 'Only when you have reviewed the content')}>{t('확인함으로 표시', 'Mark reviewed')}</button>}
+            ? <Button onClick={() => void setStatus('draft')}>{t('확인 전으로 되돌리기', 'Mark not reviewed')}</Button>
+            : <Button onClick={() => void setStatus('reviewed')} title={t('사용자가 내용을 검토했을 때만', 'Only when you have reviewed the content')}>{t('확인함으로 표시', 'Mark reviewed')}</Button>}
         </div>
         {state === 'conflict' && (
           <div className="banner danger">{t('다른 곳(에이전트나 다른 편집기)에서 이 파일이 바뀌어 저장을 멈췄습니다. 덮어쓰지 않았습니다. 이 화면에서 고친 것 가운데 남길 것은 복사해 두고 「파일 다시 읽기」를 누르세요.', 'This file changed elsewhere (an agent or another editor), so saving stopped. Nothing was overwritten. Copy any edits you want to keep, then press Reload file.')}
-            <span className="sp" /><button className="btn" onClick={() => void load(t('파일을 다시 읽었습니다. 이 화면에서 고친 내용은 버렸습니다.', 'Reloaded the file. Edits on this screen were discarded.'))}>{t('파일 다시 읽기', 'Reload file')}</button></div>
+            <span className="sp" /><Button onClick={() => void load(t('파일을 다시 읽었습니다. 이 화면에서 고친 내용은 버렸습니다.', 'Reloaded the file. Edits on this screen were discarded.'))}>{t('파일 다시 읽기', 'Reload file')}</Button></div>
         )}
-        {notice && <div className="banner">{notice}<span className="sp" /><button className="btn ghost" onClick={() => setNotice(null)}>{t('닫기', 'Close')}</button></div>}
+        {notice && <div className="banner">{notice}<span className="sp" /><Button ghost onClick={() => setNotice(null)}>{t('닫기', 'Close')}</Button></div>}
         <div className="lib-meta" data-ui="쓰는 곳">
           <span className="muted">{t('사용처', 'Used in')}</span>
           {uses.length === 0 && <span className="muted">{t('아직 없음', 'None yet')}</span>}
@@ -151,8 +152,8 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
             </button>
           ))}
           {kind === 'concept' && rid && (linkedHere
-            ? <button className="btn ghost" data-ui="개념 연결 끊기" title={t('research.yaml의 concepts:에서 뺍니다', 'Removes it from concepts: in research.yaml')} onClick={() => link(false)}>{t('연결 끊기', 'Unlink')}</button>
-            : <button className="btn" data-ui="개념 연결" title={t('프로젝트 전체가 이 개념에 기댄다고 적습니다 (workbench/research.yaml의 concepts:)', 'Records that the whole project relies on this concept (concepts: in workbench/research.yaml)')} onClick={() => link(true)}>＋ {t(`${project ?? '이 프로젝트'}에 연결`, `Link to ${project ?? 'this project'}`)}</button>)}
+            ? <Button ghost data-ui="개념 연결 끊기" title={t('research.yaml의 concepts:에서 뺍니다', 'Removes it from concepts: in research.yaml')} onClick={() => link(false)}>{t('연결 끊기', 'Unlink')}</Button>
+            : <Button data-ui="개념 연결" title={t('프로젝트 전체가 이 개념에 기댄다고 적습니다 (workbench/research.yaml의 concepts:)', 'Records that the whole project relies on this concept (concepts: in workbench/research.yaml)')} onClick={() => link(true)}>＋ {t(`${project ?? '이 프로젝트'}에 연결`, `Link to ${project ?? 'this project'}`)}</Button>)}
           {note?.study && <span className="muted" title={note.study}>· {t('Study에서 가져옴', 'Imported from Study')}</span>}
           {kind === 'paper' && note?.eprint && <span className="muted">· arXiv:{note.eprint}</span>}
         </div>
@@ -178,7 +179,7 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
             <option value="">{t('기본 (라이브러리 서식만)', 'Default (library template only)')}</option>
             {templates.map((x) => <option key={x.id} value={x.id}>{shown(x.name)}</option>)}
           </Select>
-          <button className="btn btn-icon" data-ui="개념노트 컴파일" title={t('컴파일 — PDF를 다시 만듭니다 (⌘↵)', 'Compile: make the PDF again (⌘↵)')} aria-label={t('컴파일', 'Compile')} disabled={compiling} onClick={() => void compile()}>{compiling ? t('컴파일 중…', 'Compiling…') : Icon.play}</button>
+          <Button className="btn-icon" data-ui="개념노트 컴파일" title={t('컴파일 — PDF를 다시 만듭니다 (⌘↵)', 'Compile: make the PDF again (⌘↵)')} aria-label={t('컴파일', 'Compile')} disabled={compiling} onClick={() => void compile()}>{compiling ? t('컴파일 중…', 'Compiling…') : Icon.play}</Button>
           <span className={`save-state ${state}`}>{{ saved: t('저장됨', 'Saved'), dirty: t('고치는 중…', 'Editing…'), saving: t('저장 중…', 'Saving…'), conflict: t('저장 멈춤', 'Save paused'), error: t('저장 실패', 'Save failed') }[state]}</span>
         </div>
       </section>

@@ -28,6 +28,8 @@ import { useNoteTrash, useTopicsOverview } from './projectQueries'
 import { qk } from './queries'
 import { StarIcon } from './marks'
 import { Segmented } from './parts/Segmented'
+import { cx } from './parts/cx'
+import { IconButton, TextButton } from './parts/Button'
 
 /**
  * 주제 (10/5 "주제와 노트"): 노트를 묶기만 하는 한 단계. research.yaml의 topics:에 적는다 (서버 topics.ts).
@@ -185,10 +187,10 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
     {t && <header className="ts-head" data-ui="주제 머리">
       <div className="ts-title">
         <h1 className="h-title">{t.title}</h1>
-        <button className={`icon-btn ts-star${t.star ? ' starred' : ''}`} data-ui="중요 표시" aria-pressed={t.star} title={t.star ? tr('즐겨찾기 제거', 'Remove from favorites') : tr('즐겨찾기 (주제 목록 앞에 둡니다)', 'Favorite (puts it first in the topic list)')} aria-label={t.star ? tr('즐겨찾기 제거', 'Remove from favorites') : tr('즐겨찾기', 'Favorite')} onClick={() => void starTopic()}><StarIcon on={t.star} /></button>
+        <IconButton className={cx('ts-star', t.star && 'starred')} data-ui="중요 표시" aria-pressed={t.star} title={t.star ? tr('즐겨찾기 제거', 'Remove from favorites') : tr('즐겨찾기 (주제 목록 앞에 둡니다)', 'Favorite (puts it first in the topic list)')} aria-label={t.star ? tr('즐겨찾기 제거', 'Remove from favorites') : tr('즐겨찾기', 'Favorite')} onClick={() => void starTopic()}><StarIcon on={t.star} /></IconButton>
         <span className="ts-actions" data-ui="주제 머리 행동">
-          <button className="icon-btn" data-ui="주제 고치기" title={tr('수정 — 이름 · 설명 · 카드 미리보기', 'Edit name, description, card preview')} aria-label={tr('주제 수정', 'Edit topic')} onClick={() => setEditing(true)}>{Icon.pencil}</button>
-          <button className="icon-btn" data-ui="카드 지우기" title={tr('주제 삭제 — 노트와 파일은 그대로', 'Delete topic. Notes and files stay')} aria-label={tr('주제 삭제', 'Delete topic')} onClick={() => void removeTopic()}>{Icon.trash}</button>
+          <IconButton data-ui="주제 고치기" title={tr('수정 — 이름 · 설명 · 카드 미리보기', 'Edit name, description, card preview')} aria-label={tr('주제 수정', 'Edit topic')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>
+          <IconButton data-ui="카드 지우기" title={tr('주제 삭제 — 노트와 파일은 그대로', 'Delete topic. Notes and files stay')} aria-label={tr('주제 삭제', 'Delete topic')} onClick={() => void removeTopic()}>{Icon.trash}</IconButton>
         </span>
       </div>
       {desc.length > 0 ? (
@@ -235,7 +237,7 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
 
     {parts.length > 0 && (
       <section className="ts-parts" data-ui="카드의 장">
-        <button className="a" aria-expanded={partsOpen} onClick={() => setPartsOpen((v) => !v)}>{tr(`원고의 장 ${parts.length}개`, `Manuscript chapters: ${parts.length}`)}{partsOpen ? tr(' 접기', ' (collapse)') : ''}</button>
+        <TextButton aria-expanded={partsOpen} onClick={() => setPartsOpen((v) => !v)}>{tr(`원고의 장 ${parts.length}개`, `Manuscript chapters: ${parts.length}`)}{partsOpen ? tr(' 접기', ' (collapse)') : ''}</TextButton>
         {partsOpen && <div className="chapters">{parts.map((r) => partRow(rid, r, manuscripts.length > 1))}</div>}
       </section>
     )}
@@ -293,7 +295,7 @@ export function NoteTrash({ rapi, onChanged, onSaved }: { rapi: ResearchApi; onC
       </button>
       {open && <ul>{list.map((t) => (
         <li key={t.id}><span>{t.name}</span><span className="muted">{tr(`${day(t.until)}까지 보관`, `Kept until ${day(t.until)}`)}</span>
-          <button className="a" data-ui="노트 되살리기" onClick={() => restore(t)}>{tr('복원', 'Restore')}</button></li>
+          <TextButton data-ui="노트 되살리기" onClick={() => restore(t)}>{tr('복원', 'Restore')}</TextButton></li>
       ))}</ul>}
     </section>
   )

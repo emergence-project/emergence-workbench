@@ -7,6 +7,7 @@ import { PdfView } from './PdfView'
 import { PAPERS_CHANGED } from './PapersPage'
 import { go } from './router'
 import { Empty } from './parts/Empty'
+import { Button, TextButton } from './parts/Button'
 
 /**
  * 라이브러리에 넣기 전에 읽기 (11/5 피드백 "곧바로 추가 말고 읽다가 추가할 수 있게", 「진행」):
@@ -49,10 +50,10 @@ export function PaperRead({ id, rightOpen, onSaved }: { id: string; rightOpen: b
     <main className={`stage full pl pl-open${rightOpen ? ' with-side' : ''}`} data-ui="넣기 전 논문">
       <section className="pane">
         <div className="pane-head" data-ui="머리줄">
-          <span className="crumb"><button className="a" onClick={() => go({ page: 'shelf' })}>{t('논문', 'Papers')}</button> › <b title={title}>{title}</b></span>
+          <span className="crumb"><TextButton onClick={() => go({ page: 'shelf' })}>{t('논문', 'Papers')}</TextButton> › <b title={title}>{title}</b></span>
           <span className="sp" />
           <span className="muted">{t('라이브러리에 없음', 'Not in the library')}</span>
-          <button className="btn primary sm" disabled={busy} onClick={() => void add()}>{busy ? t('추가 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</button>
+          <Button primary sm disabled={busy} onClick={() => void add()}>{busy ? t('추가 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</Button>
         </div>
         {arxiv
           ? <PdfView url={papersApi.peekPdfUrl(arxiv)} highlight={NO_BOXES} onPick={() => undefined} sideToc={`read:${arxiv}`} />

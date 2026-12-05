@@ -8,6 +8,8 @@ import { qk } from './queries'
 import { go } from './router'
 import { Icon } from './icons'
 import { Empty } from './parts/Empty'
+import { cx } from './parts/cx'
+import { IconButton, TextButton } from './parts/Button'
 
 /**
  * 모든 저장소 (10/29 10:00 제안 진행 · 10/30 16:59 "에이전트 아래 저장소도 두자", 시안 3절 안 B):
@@ -59,7 +61,7 @@ function RepoRow({ rid, title }: { rid: string; title: string }) {
             : <span><span className="turn-dot" aria-hidden /> {ba.behind > 0 && `↓${ba.behind}`}{ba.behind > 0 && ba.ahead > 0 && ' '}{ba.ahead > 0 && `↑${ba.ahead}`}</span>
   return (
     <tr data-ui="저장소 줄" data-ui-item={title}>
-      <td className="repos-name"><button className="a" title={t(`${title} — 저장소 쪽(파일)으로`, `${title}: open its repository (files)`)} onClick={() => go({ page: 'repo', rid })}>{title}</button>
+      <td className="repos-name"><TextButton title={t(`${title} — 저장소 쪽(파일)으로`, `${title}: open its repository (files)`)} onClick={() => go({ page: 'repo', rid })}>{title}</TextButton>
         {updateError && <div className="repo-err">! {updateError}</div>}
         {ok && repo.fetchError && <div className="repo-err" title={repo.fetchDetail}>! {repo.fetchError}</div>}</td>
       <td>{ok && repo.branch ? <code>{repo.branch}</code> : <span className="muted">—</span>}</td>
@@ -117,8 +119,8 @@ function PersonalRows() {
         <td title={failed ? t('그래서 피드백 화면의 처리 기록이 늦게 보일 수 있습니다', 'So handling records on the feedback screen can show up late') : undefined}>{compare}</td>
         <td>{changes > 0 ? t(`${changes}개`, plural(changes, 'change')) : <span className="muted">{t('없음', 'None')}</span>}</td>
         <td className="repos-col-when muted">{lastPull ? relativeTime(lastPull.at) : '—'}</td>
-        <td className="repos-sync"><button className={`icon-btn repo-sync${busy ? ' busy' : ''}`} disabled={busy} aria-label={busy ? t('동기화하는 중', 'Syncing') : t('동기화하기', 'Sync')}
-          title={t('남은 피드백을 올리고 GitHub의 새 처리 기록을 받습니다', 'Push remaining feedback and pull new handling records from GitHub')} data-ui="동기화하기" onClick={sync}>{Icon.sync}</button></td>
+        <td className="repos-sync"><IconButton className={cx('repo-sync', busy && 'busy')} disabled={busy} aria-label={busy ? t('동기화하는 중', 'Syncing') : t('동기화하기', 'Sync')}
+          title={t('남은 피드백을 올리고 GitHub의 새 처리 기록을 받습니다', 'Push remaining feedback and pull new handling records from GitHub')} data-ui="동기화하기" onClick={sync}>{Icon.sync}</IconButton></td>
       </tr>
     </tbody>
   )

@@ -10,6 +10,7 @@ import { qk } from './queries'
 import { ListArea } from './ListArea'
 import { href } from './router'
 import { SetRow } from './SetRow'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /** 서버의 한도 (agentCentral.ts MEMO_MAX) */
 const MEMO_MAX = 4000
@@ -37,18 +38,18 @@ export function CentralMemoSettings({ onSaved }: { onSaved(m: string): void }) {
         : text === null
           ? <div className="ac-memo-view">
             {m.text ? <p className="ac-memo-text">{m.text}</p> : <p className="muted">{t('아직 적은 것이 없습니다.', 'Nothing written yet.')}</p>}
-            <button className="icon-btn" data-tip={t('메모 수정', 'Edit memo')} aria-label={t('메모 수정', 'Edit memo')} onClick={() => setText(m.text)}>{Icon.pencil}</button>
+            <IconButton data-tip={t('메모 수정', 'Edit memo')} aria-label={t('메모 수정', 'Edit memo')} onClick={() => setText(m.text)}>{Icon.pencil}</IconButton>
           </div>
           : <div className="ac-memo-edit">
             <ListArea className="input ac-memo-input" autoFocus rows={Math.min(14, Math.max(4, text.split('\n').length + 1))} maxLength={MEMO_MAX} value={text} aria-label={t('중앙 메모', 'Central memo')} placeholder={t('예: 그림 설명은 「전」 「후」로 쓴다', 'e.g. Captions use Before and After')} onText={setText} />
             <div className="setup-acts">
               {save.error && <span className="error-text">{save.error.message}</span>}
-              <button className="btn" onClick={() => setText(null)}>{t('취소', 'Cancel')}</button>
-              <button className="btn primary" disabled={save.isPending || text === m.text} onClick={() => save.mutate(text)}>{t('저장', 'Save')}</button>
+              <Button onClick={() => setText(null)}>{t('취소', 'Cancel')}</Button>
+              <Button primary disabled={save.isPending || text === m.text} onClick={() => save.mutate(text)}>{t('저장', 'Save')}</Button>
             </div>
           </div>}
       <SetRow ui="중앙 규칙 링크" name={t('중앙이 하는 것과 남기는 것', 'What Central does and leaves to you')} desc={t('중앙이 스스로 답하는 것과 나에게 남기는 것을 소개에서 봅니다.', 'See in About what Central answers itself and what it leaves to you.')}>
-        <a className="a solo nowrap" href={href({ page: 'about', part: 'agents', anchor: 'central-rules' })}>{t('보기 ›', 'View ›')}</a>
+        <TextButton className="solo nowrap" href={href({ page: 'about', part: 'agents', anchor: 'central-rules' })}>{t('보기 ›', 'View ›')}</TextButton>
       </SetRow>
     </div>
   </>)

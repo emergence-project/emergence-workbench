@@ -7,6 +7,7 @@ import { flash } from './flash'
 import { go } from './router'
 import { t } from './i18n'
 import { Segmented } from './parts/Segmented'
+import { Button } from './parts/Button'
 
 export type PromoteTo = 'figure' | 'knowledge'
 
@@ -56,8 +57,8 @@ export function OutputPromoteDialog({ rid, o, onDone, onChecked }: { rid: string
   return (
     <Dialog title={t('라이브러리로 올리기', 'Add to the library')} ui="작업물 올리기" onClose={close}
       footer={<>
-        <button className="btn" onClick={close} disabled={busy}>{t('취소', 'Cancel')}</button>
-        <button className="btn primary" onClick={() => void run()} disabled={busy || !name.trim()}>{t('올리기', 'Add')}</button>
+        <Button onClick={close} disabled={busy}>{t('취소', 'Cancel')}</Button>
+        <Button primary onClick={() => void run()} disabled={busy || !name.trim()}>{t('올리기', 'Add')}</Button>
       </>}>
       <div className="out-promote" data-ui="작업물 올리기 내용">
         <Segmented small role="radiogroup" aria-label={t('갈 곳', 'Destination')} data-ui="올릴 곳">

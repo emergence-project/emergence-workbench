@@ -7,6 +7,7 @@ import { AgentLogo } from './agentLogos'
 import { Dialog } from './dialogs'
 import { t, HERE } from './i18n'
 import { Select } from './parts/Select'
+import { Button } from './parts/Button'
 
 /** 종류 카드 하나: 로고 · 이름 · 한 줄. 고른 것은 선택 표시(.on) */
 export interface KindCard<K extends string> { id: K; logo: 'claude-code' | 'codex' | 'gemini'; name: string; desc: string; off?: string }
@@ -61,8 +62,8 @@ export function AddAccountDialog({ cli, busy, targets = [], onAdd, onClose }: { 
   }
   return (
     <Dialog title={t('계정 추가', 'Add account')} onClose={onClose} footer={<>
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" disabled={!ok} onClick={add}>{t('추가하고 로그인', 'Add and sign in')}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button primary disabled={!ok} onClick={add}>{t('추가하고 로그인', 'Add and sign in')}</Button>
     </>}>
       {targets.length > 0 && <label className="field"><span>{t('기기', 'Device')}</span>
         <Select className="set-select" data-ui="계정 추가 기기" value={device} onChange={(e) => setDevice(e.target.value)}>

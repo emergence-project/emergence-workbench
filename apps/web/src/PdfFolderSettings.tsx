@@ -4,6 +4,7 @@ import { Icon } from './icons'
 import { PAPERS_CHANGED } from './PapersPage'
 import { t, HERE } from './i18n'
 import { Tag } from './parts/Tag'
+import { Button, IconButton } from './parts/Button'
 
 const CLOUD_LABEL = { icloud: 'iCloud', drive: 'Google Drive', local: t(HERE.ko, HERE.En) } as const
 
@@ -33,7 +34,7 @@ export function PdfFolderSettings({ onSaved, onReady }: { onSaved(m: string): vo
             {i === 0 && <Tag>{t('저장 위치', 'Downloads here')}</Tag>}
             {!f.exists && <span className="muted">{t(`(${HERE.ko}에 없음)`, `(not on ${HERE.en})`)}</span>}
             <span className="sp" />
-            {!f.fallback && <button className="icon-btn" aria-label={t('제거', 'Remove')} data-tip={t('제거', 'Remove')} disabled={busy} onClick={() => void save(list.filter((x) => x.path !== f.path).map((x) => x.path), t('PDF 폴더를 뺐습니다 (폴더와 PDF는 그대로 있습니다)', 'Removed the PDF folder (the folder and its PDFs stay as they are)'))}>{Icon.x}</button>}
+            {!f.fallback && <IconButton aria-label={t('제거', 'Remove')} data-tip={t('제거', 'Remove')} disabled={busy} onClick={() => void save(list.filter((x) => x.path !== f.path).map((x) => x.path), t('PDF 폴더를 뺐습니다 (폴더와 PDF는 그대로 있습니다)', 'Removed the PDF folder (the folder and its PDFs stay as they are)'))}>{Icon.x}</IconButton>}
           </div>
         ))}
       </div>}
@@ -44,7 +45,7 @@ export function PdfFolderSettings({ onSaved, onReady }: { onSaved(m: string): vo
             <span className="mono" title={p}>{p.split('/').filter(Boolean).pop() || p}</span>
             <span className="muted">{CLOUD_LABEL[cloud]}</span>
             <span className="sp" />
-            <button className="btn" disabled={busy} onClick={() => void save([...list.map((x) => x.path), p], t('PDF 폴더를 더했습니다', 'Added the PDF folder'))}>＋ {t('추가', 'Add')}</button>
+            <Button disabled={busy} onClick={() => void save([...list.map((x) => x.path), p], t('PDF 폴더를 더했습니다', 'Added the PDF folder'))}>＋ {t('추가', 'Add')}</Button>
           </div>
         ))}
       </div>}
@@ -53,7 +54,7 @@ export function PdfFolderSettings({ onSaved, onReady }: { onSaved(m: string): vo
       <div className="pl-folder-add">
         <input value={text} disabled={!folders || busy} placeholder="/Users/…/Library/Mobile Documents/com~apple~CloudDocs/Papers" aria-label={t('더할 폴더 경로', 'Folder path to add')} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && folders && !busy && text.trim()) void save([...list.map((x) => x.path), text.trim()], t('PDF 폴더를 더했습니다', 'Added the PDF folder')).then((ok) => ok && setText('')) }} />
-        <button className="btn" disabled={!folders || busy || !text.trim()} onClick={() => void save([...list.map((x) => x.path), text.trim()], t('PDF 폴더를 더했습니다', 'Added the PDF folder')).then((ok) => ok && setText(''))}>＋ {t('추가', 'Add')}</button>
+        <Button disabled={!folders || busy || !text.trim()} onClick={() => void save([...list.map((x) => x.path), text.trim()], t('PDF 폴더를 더했습니다', 'Added the PDF folder')).then((ok) => ok && setText(''))}>＋ {t('추가', 'Add')}</Button>
       </div>
       {err && <div className="banner danger">{err}</div>}
     </div>

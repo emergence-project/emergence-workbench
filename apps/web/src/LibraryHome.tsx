@@ -15,6 +15,7 @@ import { go, type Route } from './router'
 import { plural, t } from './i18n'
 import { LibraryLink } from './LibraryLink'
 import { Empty } from './parts/Empty'
+import { Button, TextButton } from './parts/Button'
 
 /**
  * 그림 첫 화면 (라이브러리 L2, 설계 결정 2026-10-06 "라이브러리 첫 화면"). 논문 첫 화면은 10/31 시안대로 따로(PapersHome).
@@ -66,7 +67,7 @@ function Home({ ui, kind, find, recentTitle, recentText, recentTip, onRecent, ca
           {error && <div className="banner danger">{t('첫 화면 숫자를 읽지 못했습니다', 'Could not read the counts for this page')}: {error}</div>}
           {find && <div className="kh-find">{find}</div>}
           <section className="kh-sec lh-wide" data-ui={recentTitle}>
-            <h2 className="kh-h"><button className="a lh-h-link" title={recentTip} onClick={onRecent}>{recentText}</button></h2>
+            <h2 className="kh-h"><TextButton className="lh-h-link" title={recentTip} onClick={onRecent}>{recentText}</TextButton></h2>
             <div ref={row} className={`lh-cards ${kind}`}>{cards(cols)}</div>
           </section>
           <div className="kh-cols">
@@ -155,7 +156,7 @@ export function PapersHome({ info, rightOpen, onSaved }: { info: LibraryInfo | n
   }
   const clouds = (kind: 'icloud' | 'drive') => {
     const f = (b?.folders ?? []).filter((x) => x.cloud === kind)
-    return f.length ? f.map((x) => <StoreLine key={x.path} title={x.path}>{t('PDF 폴더', 'PDF folder')} {folderName(x.path)}</StoreLine>) : <StoreLine idle>{t('PDF 폴더 연결 안 함', 'No PDF folder connected')} <button className="a" onClick={() => go({ page: 'settings', part: 'library-papers' })}>{t('연결하기', 'Connect')}</button></StoreLine>
+    return f.length ? f.map((x) => <StoreLine key={x.path} title={x.path}>{t('PDF 폴더', 'PDF folder')} {folderName(x.path)}</StoreLine>) : <StoreLine idle>{t('PDF 폴더 연결 안 함', 'No PDF folder connected')} <TextButton onClick={() => go({ page: 'settings', part: 'library-papers' })}>{t('연결하기', 'Connect')}</TextButton></StoreLine>
   }
   const opened = b?.opened.slice(0, SHOW) ?? []
   const answered = opened.some((p) => p.answered > 0)
@@ -169,7 +170,7 @@ export function PapersHome({ info, rightOpen, onSaved }: { info: LibraryInfo | n
           <div className="lh-find"><PaperFind value={q} onChange={setQ} papers={all ?? []} projects={b?.projects ?? []} onSaved={onSaved} /></div>
           <div className="kh-cols">
             <section className="kh-sec" data-ui="최근 확인한 논문">
-              <h2 className="kh-h">{answered && <span className="turn-dot kh-dot" aria-hidden />}<button className="a lh-h-link" title={t('목록에서 모두 보기', 'See all in the list')} onClick={() => go({ page: 'shelf', list: true })}>{t('최근 확인한 논문', 'Recently checked papers')}</button></h2>
+              <h2 className="kh-h">{answered && <span className="turn-dot kh-dot" aria-hidden />}<TextButton className="lh-h-link" title={t('목록에서 모두 보기', 'See all in the list')} onClick={() => go({ page: 'shelf', list: true })}>{t('최근 확인한 논문', 'Recently checked papers')}</TextButton></h2>
               {!b && !error && <Empty className="kh-empty">{t('불러오는 중…', 'Loading…')}</Empty>}
               {b && opened.length === 0 && <Empty className="kh-empty">{t('아직 연 논문이 없습니다. 논문을 열면 여기에 열어 본 순서로 보입니다.', 'No papers opened yet. Papers you open show here, latest first.')}</Empty>}
               {/* 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 PDF 첫 쪽(이 맥에 있을 때), 아래 제목 · 첫 저자 · 연도 (연 때는 가리키면) */}
@@ -209,7 +210,7 @@ export function PapersHome({ info, rightOpen, onSaved }: { info: LibraryInfo | n
                 {rec?.picks.map((p) => (
                   <div key={p.id} className="kh-row lh-row" data-ui="추천 논문 줄">
                     <button className="lh-row-text lh-row-open" title={t('넣기 전에 열어 읽기', 'Open to read before adding')} onClick={() => readPaper(p)}><span className="kh-title"><PaperTitle title={p.title} /></span><span className="kh-subject">{p.from && <span className="lh-row-from" title={t('이 분야의 내 논문과 가까운 논문', 'Close to your papers in this subject')}>{fieldName(p.from)}</span>}{[shortAuthors(p.authors), p.venue || (/^10\./.test(p.id) ? '' : 'arXiv'), pickWhen(p)].filter(Boolean).join(' · ')}</span></button>
-                    <button className="btn sm" disabled={busy !== null} onClick={() => void add(p.id)}>{busy === p.id ? t('추가 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</button>
+                    <Button sm disabled={busy !== null} onClick={() => void add(p.id)}>{busy === p.id ? t('추가 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</Button>
                   </div>
                 ))}
               </div>
@@ -240,7 +241,7 @@ export function FiguresHome({ info, rightOpen, onSaved }: { info: LibraryInfo | 
     { key: 'unused', label: '쓰는 노트 없음', text: t('쓰는 노트 없음', 'Not used in any note'), tip: t('어느 노트도 ![[이름]]으로 쓰지 않는 그림', 'Figures no note uses with ![[name]]'), count: b.stats.unused, to: list('unused') },
     ...(b.stats.unclassified !== undefined ? [{ key: 'unclassified', label: '분류 없음', text: t('분류 없음', 'No subject'), tip: t('분류 나무의 ID가 없는 자료', 'Items without an ID from the subject tree'), count: b.stats.unclassified, to: list('unclassified') }] : []),
   ]
-  const idle = <StoreLine idle>{t('사진 · 스캔 폴더 연결 안 함', 'No photo or scan folder connected')} <button className="a" onClick={() => go({ page: 'settings', part: 'library-figures' })}>{t('연결하기', 'Connect')}</button></StoreLine>
+  const idle = <StoreLine idle>{t('사진 · 스캔 폴더 연결 안 함', 'No photo or scan folder connected')} <TextButton onClick={() => go({ page: 'settings', part: 'library-figures' })}>{t('연결하기', 'Connect')}</TextButton></StoreLine>
   return (
     <Home ui="그림 첫 화면" kind="fg" find={<FigureFind list={false} />} recentTitle="최근 더한 그림" recentText={t('최근 더한 그림', 'Recently added figures')} recentTip={t('목록에서 최근 더한 순으로 보기', 'View the list newest first')} onRecent={showRecentFigures}
       error={error} check={check} stats={stats} statsNote={b ? t(`${b.total}개`, `${b.total}`) : undefined} rightOpen={rightOpen} onSaved={onSaved}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { affiliationSuggestions } from './affiliationSuggest'
 import { t } from './i18n'
+import { TextButton } from './parts/Button'
 
 /** 제안에서 적은 글자와 맞는 곳을 굵게 */
 function marked(name: string, query: string) {
@@ -48,7 +49,7 @@ export function AffiliationFields({ value, known, disabled, onChange }: { value:
           )}
         </div>
       ))}
-      <button type="button" className="a pe-add" disabled={disabled || !rows[rows.length - 1]?.trim()} onClick={() => onChange([...rows, ''])}>{t('＋ 소속 추가', '＋ Add affiliation')}</button>
+      <TextButton type="button" className="pe-add" disabled={disabled || !rows[rows.length - 1]?.trim()} onClick={() => onChange([...rows, ''])}>{t('＋ 소속 추가', '＋ Add affiliation')}</TextButton>
     </div>
   )
 }

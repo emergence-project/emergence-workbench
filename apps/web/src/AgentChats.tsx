@@ -45,6 +45,7 @@ import { AskDock } from './AgentAskDock'
 import { PlaceMark } from './PlaceMark'
 import { EmptyBox } from './parts/Empty'
 import { Tag } from './parts/Tag'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 에이전트 대화 (10/21 "프로젝트 관리 먼저", 같은 날 "에이전트 창 구조 다시" · "코덱스와 Claude 앱 더 참고"):
@@ -173,10 +174,10 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
         {!!chat.draft && <li className="ac-text ac-draft" data-ui="쓰는 중인 글"><MemoText text={chat.draft} /></li>}
         {chat.state === 'running' && <li className="ac-note muted ac-working" aria-live="polite"><StatusDot s="in-progress" name={chat.compacting ? t('앞 내용을 압축하는 중', 'Compacting earlier messages') : t('작업 중', 'Working')} label /></li>}
         {!!chat.tasks && chat.state !== 'running' && <li className="ac-note muted ac-working" data-ui="뒤에서 도는 명령" aria-live="polite"><StatusDot s="in-progress" name={t(`백그라운드 명령 ${chat.tasks}개가 도는 중 · 끝나면 이어서 합니다`, `${chat.tasks} background command${chat.tasks > 1 ? 's' : ''} running · continues when done`)} label /></li>}
-        {canResume && <li className="ac-note"><button className="btn sm" data-ui="이어 하기" onClick={() => void resume()}>{t('이어 하기', 'Continue')}</button><span className="muted ac-hint">{t('같은 대화에서 멈춘 곳부터', 'From where it stopped, in the same conversation')}</span></li>}
+        {canResume && <li className="ac-note"><Button sm data-ui="이어 하기" onClick={() => void resume()}>{t('이어 하기', 'Continue')}</Button><span className="muted ac-hint">{t('같은 대화에서 멈춘 곳부터', 'From where it stopped, in the same conversation')}</span></li>}
       </ol><ChatQuoteMenu list={listRef} onQuote={(a) => setFill({ attach: [a], n: Date.now() })} />
       {chat.machine ? <ForeignBar chat={chat} /> : chat.rid === CENTRAL_RID && chat.archived ? <OldCentralBar /> : <div className="ac-compose">
-        {behind && <button className="btn sm ac-latest" data-ui="최신으로" onClick={toEnd}>{Icon.down}{t('최신으로', 'Latest')}</button>}
+        {behind && <Button sm className="ac-latest" data-ui="최신으로" onClick={toEnd}>{Icon.down}{t('최신으로', 'Latest')}</Button>}
         {showTodos && <TodoBar todos={chat.todos} />}
         <AskDock chat={chat} onError={setFail} />
         <QueuedBar chat={chat} onEdit={(f) => setFill({ ...f, n: Date.now() })} onError={setFail} />
@@ -280,20 +281,20 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
         <div className="ac-work-row">
           <span className="ac-perm-name">{chat.rid !== APP_RID && autoCustom(chat) ? CUSTOM_NAME : TRUST_NAME[trust]}</span>
           {!!chat.always.length && <span className="muted">{t(`늘 허락 ${chat.always.length}`, `${chat.always.length} always allowed`)}</span>}
-          <button className="a" data-ui="권한 상세 보기" aria-expanded={permOpen} onClick={() => setPerm(!permOpen)}>{permOpen ? t('접기', 'Collapse') : t('상세 보기 ›', 'Details ›')}</button>
+          <TextButton data-ui="권한 상세 보기" aria-expanded={permOpen} onClick={() => setPerm(!permOpen)}>{permOpen ? t('접기', 'Collapse') : t('상세 보기 ›', 'Details ›')}</TextButton>
         </div>
         {permOpen && (chat.rid === APP_RID ? <span className="muted ac-hint">{APP_HINT[trust]}</span> : <PermTable chat={chat} onSaved={onSaved} />)}
         {permOpen && chat.always.map((a) => (
           <div key={a} className="ac-work-row">
             <span className="ac-file" title={a}>{a}</span><span className="muted">{t('늘', 'Always')}</span>
-            <button className="icon-btn sm" aria-label={t('늘 허락 제거', 'Stop always allowing')} data-tip={t('다시 묻게 합니다', 'Ask again next time')} onClick={() => void forget(a)}>{Icon.x}</button>
+            <IconButton sm aria-label={t('늘 허락 제거', 'Stop always allowing')} data-tip={t('다시 묻게 합니다', 'Ask again next time')} onClick={() => void forget(a)}>{Icon.x}</IconButton>
           </div>
         ))}
       </section>
       <section data-ui="잡은 파일">
         <h3>{t('사용 중인 파일', 'Claimed files')}</h3>
         {chat.claims.map((f) => <div key={f} className="ac-work-row"><span className="mono ac-file" title={f}>{f}</span><Tag>{t('이 대화', 'This')}</Tag></div>)}
-        {others.flatMap((o) => o.claims.map((f) => <div key={`${o.id}${f}`} className="ac-work-row"><span className="mono ac-file muted" title={f}>{f}</span><button className="a ac-other" title={o.title} onClick={() => go({ page: 'agent', id: o.id })}>{o.title}</button></div>))}
+        {others.flatMap((o) => o.claims.map((f) => <div key={`${o.id}${f}`} className="ac-work-row"><span className="mono ac-file muted" title={f}>{f}</span><TextButton className="ac-other" title={o.title} onClick={() => go({ page: 'agent', id: o.id })}>{o.title}</TextButton></div>))}
         {!chat.claims.length && !others.length && <span className="muted ac-hint">{t('지금 고치는 파일이 없습니다', 'No file is being changed now')}</span>}
         <span className="muted ac-hint">{t('다른 대화가 사용 중인 파일은 읽기만 합니다', 'Files claimed by another conversation are read only')}</span>
       </section>
@@ -382,12 +383,12 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
       {/* 이름 앞에 대화가 열린 곳 (12/1 피드백): 연 대화의 곳, 목록이면 이 패널의 곳. 중앙처럼 레일에 표시가 없는 곳은 없음 */}
       <PlaceMark rid={opened?.rid ?? rid} projects={projects} />
       <span className="rs-name-t">{t('에이전트 대화', 'Agent conversation')}</span>
-      <button className={`icon-btn sm${current ? '' : ' on'}`} data-ui="대화 목록으로" aria-pressed={!current} disabled={!current}
-        data-tip={rid === LIBRARY_RID ? t('지식의 대화 목록', 'Knowledge conversations') : t('이 프로젝트의 대화 목록', 'Conversations in this project')} aria-label={t('대화 목록', 'Conversations')} onClick={() => setOpen(null)}>{Icon.list}</button>
-      <button className="icon-btn sm ac-panel-changes" data-ui="패널 변경사항" disabled={!current || !opened?.changed.length}
+      <IconButton sm on={!current} data-ui="대화 목록으로" aria-pressed={!current} disabled={!current}
+        data-tip={rid === LIBRARY_RID ? t('지식의 대화 목록', 'Knowledge conversations') : t('이 프로젝트의 대화 목록', 'Conversations in this project')} aria-label={t('대화 목록', 'Conversations')} onClick={() => setOpen(null)}>{Icon.list}</IconButton>
+      <IconButton sm className="ac-panel-changes" data-ui="패널 변경사항" disabled={!current || !opened?.changed.length}
         data-tip={!current ? t('변경사항 (대화를 먼저 여세요)', 'Changes (open a conversation first)') : opened?.changed.length ? t(`변경사항 +${added} −${removed} · 에이전트 화면에서 보기`, `Changes +${added} −${removed}, view in the agent page`) : t('변경사항 (아직 없음)', 'Changes (none yet)')}
-        aria-label={t('변경사항', 'Changes')} onClick={() => { if (current) { showChangesNext(); go({ page: 'agent', id: current }) } }}>{Icon.diff}{!!opened?.changed.length && <i className="ac-side-dot" />}</button>
-      {canTerm && <button className="icon-btn sm" data-ui="패널 터미널" data-tip={t('터미널 (이 프로젝트 폴더)', 'Terminal (this project folder)')} aria-label={t('터미널', 'Terminal')} onClick={() => openRight('terminal')}>{Icon.terminal}</button>}
+        aria-label={t('변경사항', 'Changes')} onClick={() => { if (current) { showChangesNext(); go({ page: 'agent', id: current }) } }}>{Icon.diff}{!!opened?.changed.length && <i className="ac-side-dot" />}</IconButton>
+      {canTerm && <IconButton sm data-ui="패널 터미널" data-tip={t('터미널 (이 프로젝트 폴더)', 'Terminal (this project folder)')} aria-label={t('터미널', 'Terminal')} onClick={() => openRight('terminal')}>{Icon.terminal}</IconButton>}
       <MoreMenu small items={more} />
     </div>
   )
@@ -427,7 +428,7 @@ function RecordBanner({ rid, record }: { rid: string; record: { target: string; 
       <div className="ac-record-foot muted">
         <span>{file ? (file.target === 'project' ? t('이 프로젝트', 'This project') : file.title) : ''}</span>
         <span className="sp" />
-        {c && c.answers.length > 0 && <button className="a" data-ui="기록 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('기록 접기', 'Hide the record') : t(`기록 보기 · 답 ${c.answers.length} ›`, `Show the record · ${c.answers.length} answers ›`)}</button>}
+        {c && c.answers.length > 0 && <TextButton data-ui="기록 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('기록 접기', 'Hide the record') : t(`기록 보기 · 답 ${c.answers.length} ›`, `Show the record · ${c.answers.length} answers ›`)}</TextButton>}
       </div>
       {open && c && <div className="ac-record-answers">
         {c.answers.map((a, i) => <div key={i} className="ac-record-answer"><div className="muted ac-record-who">{a.by === 'claude' ? 'Claude' : a.by} · {a.at}</div><MemoText text={a.body} /></div>)}

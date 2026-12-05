@@ -9,6 +9,7 @@ import type { Ask } from './AgentChatItems'
 import { t } from './i18n'
 import { AskCard, askPending, ASK_FOCUS, MockupCard, PlanCard } from './AgentChatItems'
 import { FeedbackCard, feedbackCardPending, pruneFeedbackDrafts, type FeedbackCardItem } from './AgentFeedbackCard'
+import { IconButton } from './parts/Button'
 
 export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): void }) {
   const pending = chat.items.filter((x): x is Ask | FeedbackCardItem => askPending(x) || feedbackCardPending(x))
@@ -27,9 +28,9 @@ export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): voi
   const it = pending[i]!
   const pager = pending.length > 1 && (
     <span className="ac-ask-pager" data-ui="답할 카드 넘기기">
-      <button className="icon-btn sm" aria-label={t('앞 카드', 'Previous card')} disabled={i === 0} onClick={() => setAt(pending[i - 1]!.id)}>‹</button>
+      <IconButton sm aria-label={t('앞 카드', 'Previous card')} disabled={i === 0} onClick={() => setAt(pending[i - 1]!.id)}>‹</IconButton>
       <span className="mono">{i + 1} / {pending.length}</span>
-      <button className="icon-btn sm" aria-label={t('다음 카드', 'Next card')} disabled={i === pending.length - 1} onClick={() => setAt(pending[i + 1]!.id)}>›</button>
+      <IconButton sm aria-label={t('다음 카드', 'Next card')} disabled={i === pending.length - 1} onClick={() => setAt(pending[i + 1]!.id)}>›</IconButton>
     </span>
   )
   return (

@@ -19,6 +19,7 @@ import { ASK_FOCUS, AskFrame, Choices } from './AgentChatItems'
 import { CardActions, CardLabel, CardTurn } from './Card'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
+import { Button } from './parts/Button'
 
 export type FeedbackCardItem = Extract<ChatItem, { kind: 'feedback' }>
 type Draft = FeedbackCardItem['fb']
@@ -106,8 +107,8 @@ export function FeedbackCard({ chat, it, onError, dock, pager }: { chat: Chat; i
         </div>
         {/* 카드 안 단추는 채우지 않은 모양 (12/1 「카드 통일」) */}
         <div className="ac-card-row"><span className="sp" />
-          <button className="btn sm" data-ui="피드백 카드 고치기 취소" disabled={busy} onClick={() => setDraft(undefined)}>{t('취소', 'Cancel')}</button>
-          <button className="btn sm" data-ui="고친 피드백 올리기" data-tip="⌘↵" disabled={busy || !ready} onClick={fileEdited}>{t('올리기', 'File it')}</button>
+          <Button sm data-ui="피드백 카드 고치기 취소" disabled={busy} onClick={() => setDraft(undefined)}>{t('취소', 'Cancel')}</Button>
+          <Button sm data-ui="고친 피드백 올리기" data-tip="⌘↵" disabled={busy || !ready} onClick={fileEdited}>{t('올리기', 'File it')}</Button>
         </div>
       </AskFrame>
     )

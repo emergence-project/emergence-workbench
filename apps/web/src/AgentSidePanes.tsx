@@ -17,6 +17,7 @@ import { STAGE_NAME } from './Debate'
 import { V_NAME, Who } from './CentralRoom'
 import { JobsSection } from './AgentJobs'
 import { jobActive } from './backgroundJobs'
+import { TextButton } from './parts/Button'
 
 type Plan = Extract<ChatItem, { kind: 'ask' }>
 
@@ -32,7 +33,7 @@ export function ChatWorkPane({ chat, onError }: { chat: Chat; onError(m: string)
         <div className="ac-work-row">
           <span className="turn-dot" aria-hidden />
           <span>{t(`답할 카드 ${pending.length}개`, `${pending.length} card${pending.length > 1 ? 's' : ''} to answer`)}</span>
-          <button className="a" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: pending[0]!.id }))}>{t('입력란 위에서 답하기 ↓', 'Answer above the input ↓')}</button>
+          <TextButton onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: pending[0]!.id }))}>{t('입력란 위에서 답하기 ↓', 'Answer above the input ↓')}</TextButton>
         </div>
       </section>
     )}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useCmdEnter } from './cmdEnter'
 import { Dialog } from './dialogs'
 import { t } from './i18n'
+import { Button } from './parts/Button'
 
 /**
  * 이름·제목·짧은 글 하나를 받는 앱 모양의 작은 창. 브라우저 기본 입력창(prompt) 대신 쓴다
@@ -65,8 +66,8 @@ function ConfirmDialog({ p, done }: { p: AskConfirm; done(v: string | null): voi
   useEffect(() => ok.current?.focus(), [])
   return (
     <Dialog ui="확인" title={p.title} onClose={() => done(null)} footer={<>
-      <button className="btn" onClick={() => done(null)}>{t('취소', 'Cancel')}</button>
-      <button ref={ok} className="btn primary" onClick={() => done('')}>{p.ok}</button>
+      <Button onClick={() => done(null)}>{t('취소', 'Cancel')}</Button>
+      <Button ref={ok} primary onClick={() => done('')}>{p.ok}</Button>
     </>}>
       {p.hint && <p className="muted ask-hint">{p.hint}</p>}
     </Dialog>
@@ -85,8 +86,8 @@ function AskTextDialog({ p, done }: { p: AskText; done(v: string | null): void }
   }
   return (
     <Dialog ui="입력" title={p.title} onClose={() => done(null)} footer={<>
-      <button className="btn" onClick={() => done(null)}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" onClick={() => done(value)}>{p.ok ?? t('확인', 'OK')}</button>
+      <Button onClick={() => done(null)}>{t('취소', 'Cancel')}</Button>
+      <Button primary onClick={() => done(value)}>{p.ok ?? t('확인', 'OK')}</Button>
     </>}>
       <label className="field">{p.label && <span>{p.label}</span>}
         {p.multiline

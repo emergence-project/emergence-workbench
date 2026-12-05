@@ -13,6 +13,7 @@ import { go } from './router'
 import { SideTabs } from './SectionToc'
 import { store } from './store'
 import { EmptyBox } from './parts/Empty'
+import { Button, IconButton } from './parts/Button'
 
 /**
  * 에이전트 화면 사이드바의 대화 목록 (11/20 시안 1절 추천안, 피드백 09:23 · 00:30):
@@ -115,7 +116,7 @@ export function AgentSide({ id }: { id?: string }) {
   const atName = targetName(at, projects)
   // 머리줄 (11/30 피드백 08:51 시안 2절 안 B): 주 행동 「새 대화」 하나만 보이고, 대상(거르기) · 여러 개 고르기는 맨 끝 ⋯ 안 (아이콘 + 이름).
   // 대상으로 거르는 중이면 ⋯에 불. 그 전(11/29 안 A)에는 필터 · 고르기 · 새 대화 단추가 나란히 있었다
-  const actions = <button className="icon-btn sm tip-end" data-ui="새 대화 아이콘" data-tip={t('새 대화', 'New conversation')} aria-label={at === ALL ? t('새 대화', 'New conversation') : t(`${atName}에서 새 대화`, `New conversation in ${atName}`)} aria-current={!id ? 'page' : undefined} onClick={newChat}>{Icon.compose}</button>
+  const actions = <IconButton sm className="tip-end" data-ui="새 대화 아이콘" data-tip={t('새 대화', 'New conversation')} aria-label={at === ALL ? t('새 대화', 'New conversation') : t(`${atName}에서 새 대화`, `New conversation in ${atName}`)} aria-current={!id ? 'page' : undefined} onClick={newChat}>{Icon.compose}</IconButton>
   const more: MoreItem[] = [
     ...targets.map((r, i): MoreItem => ({
       label: targetName(r, projects), radio: { group: 'target', ui: '대상 메뉴' }, checked: r === at, note: String((r === ALL ? live : live.filter((c) => c.rid === r)).length),
@@ -132,11 +133,11 @@ export function AgentSide({ id }: { id?: string }) {
       <span className="sp" />
       {archive
         ? <>
-          <button className="btn sm" disabled={!picked.length || bulk.busy} onClick={() => void bulk.archive(picked, false).then(stopPicking)}>{t('복원', 'Restore')}</button>
-          <button className="btn sm danger" data-ui="대화 지우기" disabled={!picked.length || bulk.busy} onClick={() => void bulk.remove(picked).then((ok) => { if (ok) { if (id && picked.includes(id)) go({ page: 'agent' }); stopPicking() } })}>{t('삭제', 'Delete')}</button>
+          <Button sm disabled={!picked.length || bulk.busy} onClick={() => void bulk.archive(picked, false).then(stopPicking)}>{t('복원', 'Restore')}</Button>
+          <Button sm danger data-ui="대화 지우기" disabled={!picked.length || bulk.busy} onClick={() => void bulk.remove(picked).then((ok) => { if (ok) { if (id && picked.includes(id)) go({ page: 'agent' }); stopPicking() } })}>{t('삭제', 'Delete')}</Button>
         </>
-        : <button className="btn sm" disabled={!picked.length || bulk.busy} onClick={() => void bulk.archive(picked, true).then(stopPicking)}>{t('보관', 'Archive')}</button>}
-      <button className="btn sm" onClick={stopPicking}>{t('취소', 'Cancel')}</button>
+        : <Button sm disabled={!picked.length || bulk.busy} onClick={() => void bulk.archive(picked, true).then(stopPicking)}>{t('보관', 'Archive')}</Button>}
+      <Button sm onClick={stopPicking}>{t('취소', 'Cancel')}</Button>
     </>,
   } : undefined
 
@@ -152,7 +153,7 @@ export function AgentSide({ id }: { id?: string }) {
           /* 빈 묶음은 숨긴다 (11/29 안 A): 대화가 생기면 그 묶음이 나타난다 */
           : states.length ? states.map((s) => group(s, STATE_GROUP[s], byState(s), '상태 묶음')) : listed && <EmptyBox>{at === ALL ? t('아직 대화가 없습니다', 'No conversations yet') : t(`${atName}의 대화가 없습니다`, `No conversations in ${atName}`)}</EmptyBox>}
         {/* 보관함은 맨 아래 아이콘 하나로 열고 닫는다 (11/19 피드백 09:23) */}
-        {(archive || archived > 0) && <div className="ac-side-foot"><button className={`icon-btn ac-archive-btn${archive ? ' on' : ''}`} data-ui="보관함 아이콘" aria-pressed={archive} data-tip={archive ? t('보관함 닫기', 'Close archive') : t(`보관함 ${archived}`, `Archive ${archived}`)} aria-label={archive ? t('보관함 닫기', 'Close archive') : t(`보관함 열기 (${archived})`, `Open archive (${archived})`)} onClick={() => { stopPicking(); setArchive(!archive) }}>{Icon.archive}{archived > 0 && <span className="n">{archived}</span>}</button></div>}
+        {(archive || archived > 0) && <div className="ac-side-foot"><IconButton on={archive} className="ac-archive-btn" data-ui="보관함 아이콘" aria-pressed={archive} data-tip={archive ? t('보관함 닫기', 'Close archive') : t(`보관함 ${archived}`, `Archive ${archived}`)} aria-label={archive ? t('보관함 닫기', 'Close archive') : t(`보관함 열기 (${archived})`, `Open archive (${archived})`)} onClick={() => { stopPicking(); setArchive(!archive) }}>{Icon.archive}{archived > 0 && <span className="n">{archived}</span>}</IconButton></div>}
       </div>
     </SideTabs>
   )

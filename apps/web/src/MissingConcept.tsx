@@ -6,6 +6,7 @@ import { flash } from './flash'
 import { eulReul, josa, plural, t } from './i18n'
 import { go } from './router'
 import { Tag } from './parts/Tag'
+import { Button, TextButton } from './parts/Button'
 
 /**
  * 아직 없는 개념노트 (11/30 결정 2 B). [[이름]]을 눌렀거나 주소로 열었는데 그 이름의 노트가 없을 때.
@@ -105,7 +106,7 @@ export function MissingConcept({ name, info, rid, onChanged, renderNote }: {
               <p>{conceptN + projectN
                 ? t('이 이름을 링크한 노트가 있지만, 그 이름의 개념노트는 아직 없습니다. 이 이름으로 만들거나, 뜻한 노트가 따로 있으면 아래에서 링크를 그 노트로 바꿉니다.', 'Some notes link to this name, but no concept note has it yet. Create one with this name, or if you meant another note, point the links to it below.')
                 : t('이 이름의 개념노트는 아직 없습니다. 이 이름으로 만들 수 있습니다.', 'No concept note has this name yet. You can create one with this name.')}</p>
-              <button className="btn" data-ui="이 이름으로 만들기" disabled={busy !== null} onClick={() => void create()}>{busy === 'create' ? t('만드는 중…', 'Creating…') : t('＋ 이 이름으로 만들기', '＋ Create with this name')}</button>
+              <Button data-ui="이 이름으로 만들기" disabled={busy !== null} onClick={() => void create()}>{busy === 'create' ? t('만드는 중…', 'Creating…') : t('＋ 이 이름으로 만들기', '＋ Create with this name')}</Button>
             </div>
             <section className="cn-links" data-ui="비슷한 노트">
               <h2 className="cn-links-h">{t('비슷한 노트', 'Similar notes')}</h2>
@@ -116,13 +117,13 @@ export function MissingConcept({ name, info, rid, onChanged, renderNote }: {
                     <li key={s.id} className="cn-sim-row" data-ui="비슷한 노트 줄" data-ui-item={s.title}>
                       <div className="cn-sim-main">
                         <div className="cn-sim-head">
-                          <button className="a cn-sim-name" onClick={() => open(s.id)}><TitleText text={s.title} /></button>
+                          <TextButton className="cn-sim-name" onClick={() => open(s.id)}><TitleText text={s.title} /></TextButton>
                           <span className="cn-sim-subject">{s.subject || (s.format === 'tex' ? t('LaTeX (옛 형식)', 'LaTeX (old format)') : t('분류 없음', 'No subject'))}</span>
                         </div>
                         {s.summary && <p className="cn-sim-summary"><TitleText text={s.summary} /></p>}
                       </div>
-                      <button className="btn sm tip-end" data-ui="링크를 이 노트로" data-tip={relinkTip(s)} disabled={busy !== null || !writable.length} onClick={() => void relink(s)}>
-                        {busy === s.id ? t('바꾸는 중…', 'Changing…') : t('링크를 이 노트로', 'Link to this note')}</button>
+                      <Button sm className="tip-end" data-ui="링크를 이 노트로" data-tip={relinkTip(s)} disabled={busy !== null || !writable.length} onClick={() => void relink(s)}>
+                        {busy === s.id ? t('바꾸는 중…', 'Changing…') : t('링크를 이 노트로', 'Link to this note')}</Button>
                     </li>
                   ))}
                 </ul>}

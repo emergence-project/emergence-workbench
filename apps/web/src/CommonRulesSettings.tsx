@@ -8,6 +8,7 @@ import { qk } from './queries'
 import { t } from './i18n'
 import type { BlockStatus } from '@rw/core'
 import { Empty } from './parts/Empty'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 설정 › 에이전트 › 공통 규칙 (2026-10-18 사용자 승인 시안): 모든 연구 저장소의 에이전트가 먼저 읽는 규칙 파일 하나(개인 저장소 사본의 rules/research.md).
@@ -79,22 +80,22 @@ export function CommonRulesSettings({ onSaved }: { onSaved(message: string): voi
     <section data-ui="공통 규칙 묶음" className="cr">
       <div className="sec-head">
         <h2>{t('공통 규칙', 'Common rules')}</h2>{head}<span className="sp" />
-        {view && draft === null && view.exists && <button className="icon-btn" data-ui="공통 규칙 고치기" title={t('수정 — 규칙 파일의 원문을 고칩니다', 'Edit the rules file')} aria-label={t('수정', 'Edit')} onClick={() => open(view, view.body)}>{Icon.pencil}</button>}
+        {view && draft === null && view.exists && <IconButton data-ui="공통 규칙 고치기" title={t('수정 — 규칙 파일의 원문을 고칩니다', 'Edit the rules file')} aria-label={t('수정', 'Edit')} onClick={() => open(view, view.body)}>{Icon.pencil}</IconButton>}
         {draft !== null && <>
-          <button className="btn" onClick={() => setDraft(null)}>{t('취소', 'Cancel')}</button>
-          <button className="btn primary" disabled={saving || stale || !draft.trim() || draft === view?.body} onClick={() => void save()}>{t('저장', 'Save')}</button>
+          <Button onClick={() => setDraft(null)}>{t('취소', 'Cancel')}</Button>
+          <Button primary disabled={saving || stale || !draft.trim() || draft === view?.body} onClick={() => void save()}>{t('저장', 'Save')}</Button>
         </>}
       </div>
       {!view && <p className="muted">{error ? (error as Error).message : t('불러오는 중…', 'Loading…')}</p>}
       {view && draft !== null && <>
         <p className="set-desc"><code>{view.file}</code> {t('원문 (Markdown). 저장하면 상태를 확정으로 적고, 이 파일 하나만 개인 저장소에 올립니다.', 'source (Markdown). Saving marks the rules accepted and pushes only this file to your personal repository.')}</p>
-        {stale && <p className="cr-stale" data-ui="공통 규칙 바뀜">{t('그새 규칙 파일이 바뀌었습니다. ', 'The rules file changed in the meantime. ')}<button className="a" onClick={() => void reload()}>{t('다시 읽기', 'Reload')}</button></p>}
+        {stale && <p className="cr-stale" data-ui="공통 규칙 바뀜">{t('그새 규칙 파일이 바뀌었습니다. ', 'The rules file changed in the meantime. ')}<TextButton onClick={() => void reload()}>{t('다시 읽기', 'Reload')}</TextButton></p>}
         <textarea className="tex-code cr-edit" data-ui="공통 규칙 원문" rows={Math.min(32, Math.max(12, draft.split('\n').length + 1))} value={draft} spellCheck={false} autoFocus onChange={(e) => setDraft(e.target.value)} />
       </>}
       {view && draft === null && !view.exists && (
         <div className="cr-empty" data-ui="공통 규칙 없음">
           <Empty>{t('공통 규칙이 아직 없습니다. 만들면 모든 연구 저장소의 에이전트가 먼저 읽습니다.', 'There are no common rules yet. Once created, agents in every research repository read them first.')}</Empty>
-          <button className="btn" onClick={() => open(view, TEMPLATE)}>{t('＋ 공통 규칙 만들기', '＋ Create common rules')}</button>
+          <Button onClick={() => open(view, TEMPLATE)}>{t('＋ 공통 규칙 만들기', '＋ Create common rules')}</Button>
         </div>
       )}
       {view && draft === null && view.exists && <>

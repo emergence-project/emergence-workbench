@@ -9,6 +9,7 @@ import { useMultiDevice } from './multiDevice'
 import { qk } from './queries'
 import { go } from './router'
 import { StatusDot } from './StatusDot'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 type Item = SetupView['elsewhere'][number]
 
@@ -64,7 +65,7 @@ function ProjectRow({ p, busy, error, onFetch }: { p: Item; busy: string | null;
         {error && <div className="error-text" role="alert">{error}</div>}
       </div>
       {p.remote && <div className="setup-act">
-        <button className="btn" disabled={!!busy} onClick={onFetch}>{busy === p.folder ? t('받는 중…', 'Downloading…') : p.local ? t('등록', 'Register') : t('받기', 'Download')}</button>
+        <Button disabled={!!busy} onClick={onFetch}>{busy === p.folder ? t('받는 중…', 'Downloading…') : p.local ? t('등록', 'Register') : t('받기', 'Download')}</Button>
       </div>}
     </div>
   )
@@ -81,7 +82,7 @@ export function ElsewhereSection({ setup }: { setup?: SetupView }) {
     <>
       <div className="sec-head elsewhere-head">
         <h3 className="set-h3" data-toc="2">{t('다른 컴퓨터의 프로젝트', 'Projects on your other computers')} <small className="setup-sub" data-toc-skip>{machines}</small></h3>
-        <button className="btn primary" disabled={!!busy} onClick={() => void fetchAll(items)}>{busy === '*' ? t('받는 중…', 'Downloading…') : allLabel(items)}</button>
+        <Button primary disabled={!!busy} onClick={() => void fetchAll(items)}>{busy === '*' ? t('받는 중…', 'Downloading…') : allLabel(items)}</Button>
       </div>
       <p className="setup-desc elsewhere-note">{t(`개인 저장소에 올라온 목록 중 이 컴퓨터에 등록하지 않은 것입니다. ${summary(items)} 받을 곳: ${setup!.cloneDir}`, `Projects listed in your personal repository that are not registered on this computer. ${summary(items)} Downloaded to ${setup!.cloneDir}`)}</p>
       <div className="set-rows" data-ui="다른 컴퓨터의 프로젝트">
@@ -110,11 +111,11 @@ export function ElsewhereHomeCard({ setup }: { setup?: SetupView }) {
       top={<>
         <CardLabel>{t(`다른 컴퓨터의 프로젝트 ${items.length}개`, `${plural(items.length, 'project')} on your other computers`)}</CardLabel>
         <CardActions>
-          <button className="btn sm" disabled={!!busy} onClick={() => void fetchAll(items)}>{busy === '*' ? t('받는 중…', 'Downloading…') : allLabel(items)}</button>
-          <button className="icon-btn sm" data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={hide}>{Icon.x}</button>
+          <Button sm disabled={!!busy} onClick={() => void fetchAll(items)}>{busy === '*' ? t('받는 중…', 'Downloading…') : allLabel(items)}</Button>
+          <IconButton sm data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={hide}>{Icon.x}</IconButton>
         </CardActions>
       </>}
-      bottom={items.length > shown.length && <button className="a" onClick={() => go({ page: 'account' })}>{t(`${items.length - shown.length}개 더 보기`, `${items.length - shown.length} more`)}</button>}>
+      bottom={items.length > shown.length && <TextButton onClick={() => go({ page: 'account' })}>{t(`${items.length - shown.length}개 더 보기`, `${items.length - shown.length} more`)}</TextButton>}>
       <p className="setup-desc">{t(`이 컴퓨터에 아직 등록하지 않았습니다. ${summary(items)}`, `Not registered on this computer yet. ${summary(items)}`)}</p>
       <div className="set-rows elsewhere-list">
         {shown.map((p) => <ProjectRow key={p.folder} p={p} busy={busy} error={errors[p.folder]} onFetch={() => void fetch(p)} />)}

@@ -13,6 +13,7 @@ import { kindLabel } from './recordLabels'
 import { PLACE_KIND_LABEL, placesOf } from './workRecords'
 import { ApproveConfirmAll } from './TurnGroup'
 import { Empty } from './parts/Empty'
+import { IconButton } from './parts/Button'
 
 /**
  * 넓은 기록 화면의 필터에만 더하는 종류 「지시」 (11/30 사용자 결정 「안 A」: 맡긴 일을 기록 종류 지시로 합침, 그 전 11/29는 「맡긴 일」).
@@ -187,10 +188,10 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
     {picked ? <div className={`records-second picking${second}`} data-ui="기록 여럿 선택" role="toolbar" aria-label={t('고른 기록에 할 일', 'Actions for the selected records')}>
       <span className="records-count">{t(`${picked.size}개 선택`, `${picked.size} selected`)}</span>
       <span className="sp" />
-      <button className="icon-btn sm" data-ui="선택 완료" data-tip={t('완료로 넘기기', 'Move to done')} aria-label={t('완료로 넘기기', 'Move to done')} disabled={!picked.size || bulk.busy} onClick={() => void bulkDone()}>{Icon.check}</button>
-      <button className="icon-btn sm" data-ui="선택 고정" data-tip={allPinned ? t('고정 풀기', 'Unpin') : t('위에 고정', 'Pin to top')} aria-label={allPinned ? t('고정 풀기', 'Unpin') : t('위에 고정', 'Pin to top')} disabled={!picked.size || bulk.busy} onClick={() => void bulkPin()}>{Icon.pin}</button>
-      <button className="icon-btn sm" data-ui="선택 삭제" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={!picked.size || bulk.busy} onClick={() => void bulkDelete()}>{Icon.trash}</button>
-      <button className="icon-btn sm tip-end" data-ui="선택 취소" data-tip={t('선택 취소', 'Cancel selection')} aria-label={t('선택 취소', 'Cancel selection')} disabled={bulk.busy} onClick={() => setPicked(null)}>{Icon.x}</button>
+      <IconButton sm data-ui="선택 완료" data-tip={t('완료로 넘기기', 'Move to done')} aria-label={t('완료로 넘기기', 'Move to done')} disabled={!picked.size || bulk.busy} onClick={() => void bulkDone()}>{Icon.check}</IconButton>
+      <IconButton sm data-ui="선택 고정" data-tip={allPinned ? t('고정 풀기', 'Unpin') : t('위에 고정', 'Pin to top')} aria-label={allPinned ? t('고정 풀기', 'Unpin') : t('위에 고정', 'Pin to top')} disabled={!picked.size || bulk.busy} onClick={() => void bulkPin()}>{Icon.pin}</IconButton>
+      <IconButton sm data-ui="선택 삭제" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={!picked.size || bulk.busy} onClick={() => void bulkDelete()}>{Icon.trash}</IconButton>
+      <IconButton sm className="tip-end" data-ui="선택 취소" data-tip={t('선택 취소', 'Cancel selection')} aria-label={t('선택 취소', 'Cancel selection')} disabled={bulk.busy} onClick={() => setPicked(null)}>{Icon.x}</IconButton>
     </div> : <div className={`records-second${second}`} data-ui="기록 둘째 줄">
       <span className="records-count" data-ui="기록 수">{t(`${openCount}개`, `${openCount}`)}{turns > 0 && <> · <b className="turn">{t(`내 차례 ${turns}`, `Your turn ${turns}`)}</b></>}</span>
       <span className="sp" />
@@ -205,7 +206,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
         { label: t('오래된 것 먼저', 'Oldest first'), checked: order === 'old', radio: { group: t('정렬', 'Sort') }, onClick: () => setOrder('old') },
         { label: t('마감 순', 'By deadline'), checked: order === 'due', radio: { group: t('정렬', 'Sort') }, onClick: () => setOrder('due') },
       ]} />
-      <button className="icon-btn sm tip-end" data-ui="기록 선택 켜기" data-tip={t('선택: 여럿을 골라 한꺼번에', 'Select several at once')} aria-label={t('선택', 'Select')} disabled={!flat.open.length && !flat.done.length} onClick={() => setPicked(new Set())}>{Icon.pick}</button>
+      <IconButton sm className="tip-end" data-ui="기록 선택 켜기" data-tip={t('선택: 여럿을 골라 한꺼번에', 'Select several at once')} aria-label={t('선택', 'Select')} disabled={!flat.open.length && !flat.done.length} onClick={() => setPicked(new Set())}>{Icon.pick}</IconButton>
       {/* 확인만은 묶음 머리 없이 내 차례 아래에 옅게 이어지고, 한꺼번에 승인은 이 줄의 행동이다 (11/30 사용자 결정 「내 차례는 한 목록」) */}
       {more?.confirm && <ApproveConfirmAll className="records-approve" count={more.confirm.count} onApprove={more.confirm.approveAll} />}
       {action}

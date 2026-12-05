@@ -15,6 +15,7 @@ import { bytes, filterOutputs, KIND_LABEL, NO_FILTER, OUTPUT_KINDS_UI, OUTPUT_ST
 import type { OutputRow } from './api'
 import { Empty, EmptyBox } from './parts/Empty'
 import { Tag } from './parts/Tag'
+import { IconButton, TextButton } from './parts/Button'
 
 /** 왼쪽 사이드바 자료 › 작업물 줄: 기다리는 것의 수(주황) */
 export function OutputsRow({ rid, on }: { rid: string; on: boolean }) {
@@ -96,9 +97,9 @@ export function OutputsPage({ rid }: { rid: string }) {
         <span className="outputs-count">{t(`${picked.size}개 선택`, `${picked.size} selected`)}</span>
         {usedPicked > 0 && <span className="outputs-note">{t(`쓰임 ${usedPicked}개는 보관 · 삭제하지 않습니다`, `${usedPicked} used as evidence will not be archived or deleted`)}</span>}
         <span className="sp" />
-        <button className="icon-btn sm" data-ui="선택 보관" data-tip={t('보관', 'Archive')} aria-label={t('보관', 'Archive')} disabled={!pickedRows.some((o) => o.state !== 'archived' && !o.uses.length)} onClick={() => { void a.archive(pickedRows); setPicked(null) }}>{Icon.archive}</button>
-        <button className="icon-btn sm" data-ui="선택 삭제" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={!pickedRows.some((o) => !o.uses.length)} onClick={() => askDelete(pickedRows.map((o) => o.id))}>{Icon.trash}</button>
-        <button className="icon-btn sm tip-end" data-ui="선택 취소" data-tip={t('선택 취소', 'Cancel selection')} aria-label={t('선택 취소', 'Cancel selection')} onClick={() => setPicked(null)}>{Icon.x}</button>
+        <IconButton sm data-ui="선택 보관" data-tip={t('보관', 'Archive')} aria-label={t('보관', 'Archive')} disabled={!pickedRows.some((o) => o.state !== 'archived' && !o.uses.length)} onClick={() => { void a.archive(pickedRows); setPicked(null) }}>{Icon.archive}</IconButton>
+        <IconButton sm data-ui="선택 삭제" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={!pickedRows.some((o) => !o.uses.length)} onClick={() => askDelete(pickedRows.map((o) => o.id))}>{Icon.trash}</IconButton>
+        <IconButton sm className="tip-end" data-ui="선택 취소" data-tip={t('선택 취소', 'Cancel selection')} aria-label={t('선택 취소', 'Cancel selection')} onClick={() => setPicked(null)}>{Icon.x}</IconButton>
       </div> : <div className="outputs-second" data-ui="작업물 둘째 줄">
         <span className="outputs-count" data-ui="작업물 상태 요약">
           {n.waiting > 0 && <><b className="turn">{t(`기다림 ${n.waiting}`, `Waiting ${n.waiting}`)}</b> · </>}
@@ -107,7 +108,7 @@ export function OutputsPage({ rid }: { rid: string }) {
         <span className="sp" />
         <MoreMenu small icon={Icon.filter} tip={t('필터 — 종류 · 상태', 'Filter: kind, state')} ui="작업물 필터" on={filtered} items={[...kindItems, ...stateItems]} />
         <MoreMenu small icon={Icon.sort} tip={t('정렬', 'Sort')} ui="작업물 정렬" items={sortItems} />
-        <button className="icon-btn sm tip-end" data-ui="작업물 선택" data-tip={t('여럿 고르기', 'Select several')} aria-label={t('여럿 고르기', 'Select several')} disabled={!all.length} onClick={() => setPicked(new Set())}>{Icon.pick}</button>
+        <IconButton sm className="tip-end" data-ui="작업물 선택" data-tip={t('여럿 고르기', 'Select several')} aria-label={t('여럿 고르기', 'Select several')} disabled={!all.length} onClick={() => setPicked(new Set())}>{Icon.pick}</IconButton>
       </div>}
       {!all.length ? <EmptyBox className="outputs-empty">
         <p>{t('아직 작업물이 없습니다.', 'No outputs yet.')}</p>
@@ -120,7 +121,7 @@ export function OutputsPage({ rid }: { rid: string }) {
         </div>}
         {tidy && tidy.ids.length > 0 && <div className="outputs-tidy" data-ui="정리해도 될 것">
           {t(`정리해도 될 것 ${tidy.ids.length}개 — 보관한 지 ${tidy.days}일이 넘고 근거로 쓰이지 않음 (${bytes(tidy.size)})`, `${tidy.ids.length} could be cleaned up: archived over ${tidy.days} days ago and not used as evidence (${bytes(tidy.size)})`)}
-          <button className="a" onClick={() => { setPicked(new Set(tidy.ids)); setArchiveOpen(true) }}>{t('고르기', 'Select them')}</button>
+          <TextButton onClick={() => { setPicked(new Set(tidy.ids)); setArchiveOpen(true) }}>{t('고르기', 'Select them')}</TextButton>
         </div>}
       </>}
       {promoting && (() => { const o = all.find((x) => x.id === promoting); return o ? <OutputPromoteDialog rid={rid} o={o} onDone={() => askPromote(null)} onChecked={() => a.check([o])} /> : null })()}

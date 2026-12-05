@@ -30,6 +30,7 @@ import { MoreMenu, type MoreItem } from './MoreMenu'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /** 붙은 곳의 이름과 툴팁 (주면 줄 번호 대신). 없으면 줄 · 쪽 번호 */
 export type RecordPlaceOf = (c: CommentEntry) => { label: string; tip: string } | undefined
@@ -231,14 +232,14 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {c.lost && <span>{t('자리를 잃음', 'Position lost')}</span>}
     {journal && <span>{t('일지', 'Journal')}</span>}{c.split && <Tag>{t('나눔', 'Split')}</Tag>}
     {talk && !turn && (work || c.state) && <span>{work ? stateLabel(c.state ?? (c.answers.length ? '답함' : '대기')) : c.state === '대기' ? t('에이전트 대기', 'Waiting for agent') : stateLabel(c.state!)}</span>}
-    {kind === '할 일' && !work && rid !== LIBRARY_RID && <button className="a" onClick={() => { chooseRecordFilter('할 일'); go({ page: 'records', rid }) }}>{t('할 일 목록', 'To-do list')} ›</button>}
+    {kind === '할 일' && !work && rid !== LIBRARY_RID && <TextButton onClick={() => { chooseRecordFilter('할 일'); go({ page: 'records', rid }) }}>{t('할 일 목록', 'To-do list')} ›</TextButton>}
     {!!todoTalk?.lifted && <span data-ui="위로 올린 질문">{t(`내 차례 ${todoTalk.lifted} · 위에서 답하기`, `${todoTalk.lifted} for you · answer above`)}</span>}
     {todoTalk && (todoTalk.records.length > 0 ? <span>{talkSummary(todoTalk.records)}</span>
-      : <button className="a" data-ui="에이전트에게" aria-expanded={talkOpen} onClick={() => setTalkOpen((v) => !v)}>{t('에이전트에게', 'Ask the agent')} ›</button>)}
+      : <TextButton data-ui="에이전트에게" aria-expanded={talkOpen} onClick={() => setTalkOpen((v) => !v)}>{t('에이전트에게', 'Ask the agent')} ›</TextButton>)}
     {/* 이 기록의 대화가 노트를 고쳤으면 고친 곳을 이 자리에 펼친다 (10/28 정정: 페이지를 옮기지 않고, 넓게 볼 때만 수정 검토로) */}
-    {chat && chat.changed.length > 0 && <button className="a" data-ui="수정 검토에서 보기" aria-expanded={editsOpen} onClick={() => setEditsOpen(!editsOpen)}>{editsOpen ? t('고친 곳 접기', 'Hide changes') : t('고친 곳 검토 ›', 'Review changes ›')}</button>}
+    {chat && chat.changed.length > 0 && <TextButton data-ui="수정 검토에서 보기" aria-expanded={editsOpen} onClick={() => setEditsOpen(!editsOpen)}>{editsOpen ? t('고친 곳 접기', 'Hide changes') : t('고친 곳 검토 ›', 'Review changes ›')}</TextButton>}
     {/* 대화 보기 (10/28 시안): 기록에는 결과만, 풀어 쓴 대화는 오른쪽 사이드바 에이전트 칸에서 연다 */}
-    {chat && <button className="a" data-ui="대화 보기" onClick={() => openChatInSidebar(rid, chat.id)}>{t('대화 보기', 'View conversation')} ›</button>}
+    {chat && <TextButton data-ui="대화 보기" onClick={() => openChatInSidebar(rid, chat.id)}>{t('대화 보기', 'View conversation')} ›</TextButton>}
   </>
   return <RepoPathContext.Provider value={paths}><Card ref={row} kind={CARD_KIND[kind] ?? 'memo'} on={active} wide={work} data-ui="기록 줄" data-ui-item={c.id}
     className={`record-row${turn ? ' turn' : ''}${done ? ' done' : ''}${c.split ? ' split' : ''}`} top={top} bottom={bottom}
@@ -247,14 +248,14 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {c.part && <div className="record-part" title={c.part}>{Icon.point}<span>{uiShown(c.part)}{c.partText && ` “${c.partText}”`}</span></div>}
     {/* 가리킨 곳(인용)은 글 위에. 고치는 중에도 입력란 위에 그대로 둔다 */}
     {c.quote && <blockquote className="kcard-quote" style={c.color ? { borderColor: `var(--paint-${c.color})` } : undefined}>{c.quote}</blockquote>}
-    {edit && conflict && <div className="record-conflict" role="alert"><p>{t('다른 곳에서 글을 고쳤습니다. 새 글을 확인한 뒤 적던 글로 저장할 수 있습니다.', 'The text was edited elsewhere. Review the new text, then you can save yours.')}</p><MemoText text={c.body} /><button className="btn sm" disabled={busy} onClick={() => setEdit({ ...edit, original: c.body, hash })}>{t('새 글 확인함', 'Reviewed new text')}</button></div>}
+    {edit && conflict && <div className="record-conflict" role="alert"><p>{t('다른 곳에서 글을 고쳤습니다. 새 글을 확인한 뒤 적던 글로 저장할 수 있습니다.', 'The text was edited elsewhere. Review the new text, then you can save yours.')}</p><MemoText text={c.body} /><Button sm disabled={busy} onClick={() => setEdit({ ...edit, original: c.body, hash })}>{t('새 글 확인함', 'Reviewed new text')}</Button></div>}
     {/* 고치는 중 (12/1): 입력란 상자 안 오른쪽 아래에 취소 · 저장(채우지 않은 단추), ⌘↵ · Esc */}
     {edit ? <SendBox className="kcard-edit" data-ui="기록 수정 입력란" onSend={() => void save()} onKeyDown={(e) => { if (e.key === 'Escape') setEdit(null) }}>
       <ListArea autoFocus aria-label={t('기록 수정', 'Edit record')} rows={3} value={edit.text} disabled={busy} onText={(text) => setEdit({ ...edit, text })} />
       <div className="kcard-edit-row">
         <span className="t-meta">{t('⌘↵ 저장 · Esc 취소', '⌘↵ save · Esc cancel')}</span><span className="sp" />
-        <button className="btn sm" disabled={busy} onClick={() => setEdit(null)}>{t('취소', 'Cancel')}</button>
-        <button className="btn sm" disabled={busy || conflict || !edit.text.trim()} onClick={() => void save()}>{Icon.check}{t('저장', 'Save')}</button>
+        <Button sm disabled={busy} onClick={() => setEdit(null)}>{t('취소', 'Cancel')}</Button>
+        <Button sm disabled={busy || conflict || !edit.text.trim()} onClick={() => void save()}>{Icon.check}{t('저장', 'Save')}</Button>
       </div>
     </SendBox> : <div className={`kcard-text record-body${c.by ? ' is-asked' : ''}`}><MemoText text={c.body} /></div>}
     {talk && <RecordThread answers={c.answers} open={open} onOpen={setOpen} fresh={hasNewAnswer(c)} chat={live ? chat : undefined} waiting={asking_} />}
@@ -295,9 +296,9 @@ function TodoTalk({ records, busy, actions, onSend, onCancel }: { records: Comme
       {records.flatMap((r) => [
         <SayCard key={r.id} me ui="사용자 글" name={t('사용자', 'User')} tag={kindLabel(recordKind(r))} when={recordWhen(r.id).label}
           end={<span className="record-actions" data-ui="고치기·지우기">
-            {r.state !== '끝냄' && <button className="icon-btn sm" data-ui="에이전트에게 보내기" data-tip={actions.asking(r) ? t('Claude가 답을 쓰는 중…', 'Claude is writing an answer…') : t('에이전트에게 보내기', 'Send to agent')} aria-label={t('에이전트에게 보내기', 'Send to agent')} disabled={busy || actions.asking(r)} onClick={() => actions.onAsk(r)}>{Icon.spark}</button>}
-            <button className="icon-btn sm" data-tip={r.state === '끝냄' ? t('다시 열기', 'Reopen') : t('완료', 'Close')} aria-label={r.state === '끝냄' ? t('다시 열기', 'Reopen') : t('완료', 'Close')} disabled={busy} onClick={() => void actions.onState(r, r.state === '끝냄' ? '대기' : '끝냄')}>{r.state === '끝냄' ? Icon.reopen : Icon.check}</button>
-            {r.answers.length === 0 && <button className="icon-btn sm tip-end" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={busy} onClick={() => void actions.onDelete(r)}>{Icon.trash}</button>}
+            {r.state !== '끝냄' && <IconButton sm data-ui="에이전트에게 보내기" data-tip={actions.asking(r) ? t('Claude가 답을 쓰는 중…', 'Claude is writing an answer…') : t('에이전트에게 보내기', 'Send to agent')} aria-label={t('에이전트에게 보내기', 'Send to agent')} disabled={busy || actions.asking(r)} onClick={() => actions.onAsk(r)}>{Icon.spark}</IconButton>}
+            <IconButton sm data-tip={r.state === '끝냄' ? t('다시 열기', 'Reopen') : t('완료', 'Close')} aria-label={r.state === '끝냄' ? t('다시 열기', 'Reopen') : t('완료', 'Close')} disabled={busy} onClick={() => void actions.onState(r, r.state === '끝냄' ? '대기' : '끝냄')}>{r.state === '끝냄' ? Icon.reopen : Icon.check}</IconButton>
+            {r.answers.length === 0 && <IconButton sm className="tip-end" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={busy} onClick={() => void actions.onDelete(r)}>{Icon.trash}</IconButton>}
           </span>}><MemoText text={r.body} /></SayCard>,
         ...r.answers.map((a, i) => a.by === '앱' ? <li key={`${r.id}-${i}`} className="fbp-say-wait muted">{a.body}</li>
           : <SayCard key={`${r.id}-${i}`} me={a.by === USER_ANSWER_BY} ui={a.by === USER_ANSWER_BY ? '사용자 글' : '에이전트 글'} name={a.by === USER_ANSWER_BY ? t('사용자', 'User') : <AgentTag by={a.by} />} when={a.at}>
@@ -309,9 +310,9 @@ function TodoTalk({ records, busy, actions, onSend, onCancel }: { records: Comme
       : <div className="ac-composer ac-composer-sm fbp-compose record-reply" data-ui="할 일 입력란">
         <div className="ac-input"><ListArea rows={2} value={text} disabled={busy} aria-label={label} placeholder={label} autoFocus={!records.length} onText={setText} /></div>
         <div className="fbp-compose-row"><span className="sp" />
-          {onCancel && <button className="btn sm" disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</button>}
+          {onCancel && <Button sm disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</Button>}
           {/* 지시 버튼은 뺐다 (11/21 안 A): 맡길 일은 에이전트 입력란에서. 예전에 이은 지시는 위 대화에 그대로 보인다 */}
-          <button className="btn sm tip-end" disabled={busy || !text.trim()} data-tip={t('에이전트가 읽고 답합니다. 맡길 일은 에이전트 탭에서 보냅니다', 'The agent reads and answers. Hand work over in the Agent tab')} onClick={() => void send(last?.kind === '지시' && last.state !== '끝냄' ? '지시' : '질문')}>{t('보내기', 'Send')}</button>
+          <Button sm className="tip-end" disabled={busy || !text.trim()} data-tip={t('에이전트가 읽고 답합니다. 맡길 일은 에이전트 탭에서 보냅니다', 'The agent reads and answers. Hand work over in the Agent tab')} onClick={() => void send(last?.kind === '지시' && last.state !== '끝냄' ? '지시' : '질문')}>{t('보내기', 'Send')}</Button>
         </div>
       </div>}
   </div>

@@ -16,6 +16,7 @@ import { qk } from './queries'
 import { go } from './router'
 import { store } from './store'
 import { showPaneSection } from './WorkAside'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /** 「이 대화」 칸의 모델 · 컨텍스트 절 (띠의 「컨텍스트 보기 ›」가 여기로 내려간다) */
 export const CONTEXT_SECTION = 'context'
@@ -29,9 +30,9 @@ export function FreshStartButton({ chat }: { chat: Chat }) {
   const [open, setOpen] = useState(false)
   const busy = LIVE.has(chat.state)
   return <>
-    <button className="btn sm ac-fresh" data-ui="중앙 새로 시작" disabled={busy}
+    <Button sm className="ac-fresh" data-ui="중앙 새로 시작" disabled={busy}
       data-tip={busy ? t('중앙이 일하는 중이거나 답을 기다립니다. 차례가 끝난 뒤 새로 시작합니다', 'Central is working or waiting for an answer. Start fresh after the turn') : t('넘길 요약을 고친 뒤 새 중앙 대화로 이어 갑니다. 이 대화는 보관함에 남습니다', 'Edit a summary to carry over, then continue in a new central conversation. This one stays in the archive')}
-      onClick={() => setOpen(true)}>{t('새로 시작', 'Start fresh')}</button>
+      onClick={() => setOpen(true)}>{t('새로 시작', 'Start fresh')}</Button>
     {open && <FreshDialog chat={chat} onClose={() => setOpen(false)} />}
   </>
 }
@@ -77,8 +78,8 @@ export function FreshDialog({ chat, onClose }: { chat: Chat; onClose(): void }) 
   }
   return (
     <Dialog wide ui="중앙 새로 시작" title={t('중앙 대화 새로 시작', 'Start central fresh')} onClose={() => void close()} footer={<>
-      <button className="btn" onClick={() => void close()}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" data-tip={t('새로 시작 (⌘↵)', 'Start fresh (⌘↵)')} disabled={!draft || !text.trim() || sending} onClick={() => void start()}>{t('새로 시작', 'Start fresh')}</button>
+      <Button onClick={() => void close()}>{t('취소', 'Cancel')}</Button>
+      <Button primary data-tip={t('새로 시작 (⌘↵)', 'Start fresh (⌘↵)')} disabled={!draft || !text.trim() || sending} onClick={() => void start()}>{t('새로 시작', 'Start fresh')}</Button>
     </>}>
       <p className="muted ask-hint">{t('아래 요약이 새 중앙 대화의 첫 말이 됩니다. 하위 대화와 작업 현황은 새 중앙으로 옮기고, 이 대화는 지우지 않고 보관함에 둡니다.', 'The summary below becomes the first message of the new central conversation. Sub-conversations and work status move to it; this conversation is archived, not deleted.')}</p>
       <label className="field"><span>{t('넘길 요약', 'Summary to carry over')}</span>
@@ -104,8 +105,8 @@ export function LongBand({ chat }: { chat: Chat }) {
       <div className="ac-bar-line ac-long">
         <i className="ac-long-dot" aria-hidden />
         <span className="ac-bar-text">{n ? t(`이 대화가 길어졌어요 · 압축 ${n}번`, `This conversation got long · compacted ${n} time${n > 1 ? 's' : ''}`) : t('이 대화가 길어졌어요 · 하루가 넘었어요', 'This conversation got long · over a day old')}</span>
-        <button className="a" data-ui="컨텍스트 보기" onClick={look}>{t('컨텍스트 보기 ›', 'See context ›')}</button>
-        <button className="icon-btn sm" data-ui="길어짐 띠 닫기" data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={hide}>{Icon.x}</button>
+        <TextButton data-ui="컨텍스트 보기" onClick={look}>{t('컨텍스트 보기 ›', 'See context ›')}</TextButton>
+        <IconButton sm data-ui="길어짐 띠 닫기" data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={hide}>{Icon.x}</IconButton>
       </div>
     </div>
   )
@@ -123,7 +124,7 @@ export function OldCentralBar() {
         <b>{t('옛 중앙 대화', 'Earlier central conversation')}</b>
         <span className="muted">{t('새로 시작으로 물러난 대화라 읽기만 합니다. 하위 대화와 작업 현황은 지금 중앙에 있습니다.', 'Read-only: Central started fresh after this one. Sub-conversations and work status are in the current Central.')}</span>
       </div>
-      <div className="ac-foreign-act"><button className="btn sm" data-ui="지금 중앙으로" onClick={() => go({ page: 'agent', id: now?.id ?? 'central' })}>{t('지금 중앙으로', 'Go to Central')}</button></div>
+      <div className="ac-foreign-act"><Button sm data-ui="지금 중앙으로" onClick={() => go({ page: 'agent', id: now?.id ?? 'central' })}>{t('지금 중앙으로', 'Go to Central')}</Button></div>
     </div>
   )
 }

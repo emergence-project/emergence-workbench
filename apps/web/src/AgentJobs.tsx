@@ -13,6 +13,7 @@ import { qk } from './queries'
 import { StatusDot } from './StatusDot'
 import { ASK_FOCUS } from './AgentChatItems'
 import { JOB_KIND_NAME, JOB_STATE_NAME, jobActive, jobDot, jobElapsed, jobOrder } from './backgroundJobs'
+import { IconButton, TextButton } from './parts/Button'
 
 /** 끝난 일은 이만큼만 보이고 나머지는 접는다 (목록 규칙 11/29 「접힌 완료」) */
 const DONE_SHOWN = 3
@@ -41,9 +42,9 @@ export function JobsSection({ chat, onError }: { chat: Chat; onError(m: string):
       <h3>{t('백그라운드', 'Background')} <span className="muted">{jobs.length}</span></h3>
       {shown.map((j) => <JobRow key={j.id} chat={chat} job={j} now={now} onError={onError} />)}
       {done > DONE_SHOWN && (
-        <button className="a ac-job-more" onClick={() => setMore(!more)}>
+        <TextButton className="ac-job-more" onClick={() => setMore(!more)}>
           {more ? t('끝난 일 접기', 'Hide finished') : t(`끝난 일 ${done - DONE_SHOWN}개 더 보기`, `Show ${done - DONE_SHOWN} more finished`)}
-        </button>
+        </TextButton>
       )}
     </section>
   )
@@ -70,7 +71,7 @@ function JobRow({ chat, job, now, onError }: { chat: Chat; job: ChatJob; now: nu
   const ask = job.ask
   const sub = ask
     ? <><span className="ac-job-what" title={ask.text}><b>{ask.tool}</b> <span className="mono">{ask.text}</span></span>
-        <button className="a" data-ui="백그라운드 답하기" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: ask.id }))}>{t('답하기', 'Answer')}</button></>
+        <TextButton data-ui="백그라운드 답하기" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: ask.id }))}>{t('답하기', 'Answer')}</TextButton></>
     : job.summary ? <span className={`ac-job-what${job.state === 'failed' ? ' error-text' : ''}`} title={job.summary}>{job.summary}</span>
       : job.command && job.command !== title ? <span className="ac-job-what mono" title={job.command}>{job.command}</span> : null
   return (
@@ -80,7 +81,7 @@ function JobRow({ chat, job, now, onError }: { chat: Chat; job: ChatJob; now: nu
         <span className="ac-job-title" title={`${kind} · ${title}`}><span className="ac-job-kind">{kind}</span> {title}</span>
         <span className="muted ac-job-time" title={JOB_STATE_NAME[job.state]}>{jobElapsed(job, now)}</span>
         {job.stoppable && job.state === 'running' && (
-          <button className="icon-btn sm" data-ui="백그라운드 멈추기" data-tip={t('이 일만 멈추기 (대화는 그대로)', 'Stop only this job (the conversation goes on)')} aria-label={t('멈추기', 'Stop')} disabled={stopping} onClick={() => void stop()}>{Icon.x}</button>
+          <IconButton sm data-ui="백그라운드 멈추기" data-tip={t('이 일만 멈추기 (대화는 그대로)', 'Stop only this job (the conversation goes on)')} aria-label={t('멈추기', 'Stop')} disabled={stopping} onClick={() => void stop()}>{Icon.x}</IconButton>
         )}
       </div>
       {sub && <div className="ac-job-sub">{sub}</div>}

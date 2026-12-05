@@ -8,6 +8,7 @@ import { Icon } from './icons'
 import { qk } from './queries'
 import { href } from './router'
 import { replayTutorial } from './tutorialGuide'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 
 /**
@@ -30,15 +31,15 @@ export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number
   const client = useQueryClient()
   const folders = useQuery({ queryKey: qk.appFolders, queryFn: appFoldersApi.get, staleTime: 0 }).data
   const [editWork, setEditWork] = useState(false)
-  const pr = (n: number) => (info?.remote ? <a className="a solo" href={`${info.remote}/pull/${n}`} target="_blank" rel="noreferrer">#{n}</a> : `#${n}`)
+  const pr = (n: number) => (info?.remote ? <TextButton className="solo" href={`${info.remote}/pull/${n}`} target="_blank" rel="noreferrer">#{n}</TextButton> : `#${n}`)
   return (
     <div className="app-info" data-ui="앱 기본정보">
       <dl className="props">
         <dt>{t('이름', 'Name')}</dt><dd>{t('Emergence Workbench (연구 작업대, 저장소 emergence-workbench)', 'Emergence Workbench (repository emergence-workbench)')}</dd>
         <dt>{t('하는 일', 'What it does')}</dt><dd>{t('여러 연구의 노트·유도·논문 읽기·할 일을 한 창에서 다루는 이 컴퓨터의 로컬 앱. 연구 파일과 git 저장소가 정본이고, 각자 자기 컴퓨터에서 씁니다', 'A local app on this computer that keeps notes, derivations, paper reading and to-dos for several projects in one window. Research files and git repositories are the source of truth, and everyone runs it on their own computer')}</dd>
         <dt>{t('지금 버전', 'Current version')}</dt><dd>{info ? <><span data-tip={t(`커밋 ${info.version.commit}`, `Commit ${info.version.commit}`)}>{info.version.pr ? <b>{t('업데이트', 'Update')} {pr(info.version.pr)}</b> : <code>{info.version.commit}</code>}</span> · {info.version.date}{info.branch && <span className="muted"> · {info.branch}</span>}</> : info === null && bundled ? <>{t('설치 파일로 깐 앱', 'Installed from an installer')} · {bundled.builtAt.slice(0, 10)} · <code>{bundled.commit.slice(0, 7)}</code></> : info === null ? <span className="muted">{t('개발용 예제 모드에서는 버전을 따로 보이지 않습니다', 'The version is not shown in sample mode')}</span> : '…'}</dd>
-        {!bundled && <><dt>{t('버전 관리', 'Version control')}</dt><dd><span>{t('', 'The main branch of ')}{info?.remote ? <a className="a" href={info.remote} target="_blank" rel="noreferrer">{info.remote.replace(/^https:\/\//, '')}</a> : 'GitHub emergence-workbench'}{t('의 main이 정본입니다. ', ' is the source of truth. ')}<span className="muted">{t('새 버전이 main에 합쳐지면 이 컴퓨터는 아래 업데이트로 받습니다.', 'When a new version is merged into main, this computer gets it with the update below.')}</span></span></dd></>}
-        <dt>{t('시작하기', 'First steps')}</dt><dd className="tut-replay"><span className="muted">{t('처음 켰을 때의 세 단계 안내 (로그인 · 폴더 · 첫 질문)', 'The three-step guide shown at first launch (sign-in, folder, first question)')}</span><button className="btn" data-ui="시작하기 다시 보기" onClick={() => void replayTutorial()}>{t('다시 보기', 'See again')}</button></dd>
+        {!bundled && <><dt>{t('버전 관리', 'Version control')}</dt><dd><span>{t('', 'The main branch of ')}{info?.remote ? <TextButton href={info.remote} target="_blank" rel="noreferrer">{info.remote.replace(/^https:\/\//, '')}</TextButton> : 'GitHub emergence-workbench'}{t('의 main이 정본입니다. ', ' is the source of truth. ')}<span className="muted">{t('새 버전이 main에 합쳐지면 이 컴퓨터는 아래 업데이트로 받습니다.', 'When a new version is merged into main, this computer gets it with the update below.')}</span></span></dd></>}
+        <dt>{t('시작하기', 'First steps')}</dt><dd className="tut-replay"><span className="muted">{t('처음 켰을 때의 세 단계 안내 (로그인 · 폴더 · 첫 질문)', 'The three-step guide shown at first launch (sign-in, folder, first question)')}</span><Button data-ui="시작하기 다시 보기" onClick={() => void replayTutorial()}>{t('다시 보기', 'See again')}</Button></dd>
         {(folders?.app ?? info?.root) && <><dt>{t('앱 폴더', 'App folder')}</dt><dd data-tip={t('이 앱이 도는 폴더입니다. 자동 업데이트가 이 폴더를 바꾸므로 여기서는 고치지 않습니다', 'The folder this app runs from. Automatic updates land here, so nothing is edited in it')}><code>{folders?.app ?? info?.root}</code></dd></>}
         {folders?.app && <WorkFolderRow folders={folders} onEdit={() => setEditWork(true)} />}
         <dt>{t('앱 설정', 'App settings')}</dt><dd><code>~/.config/research-workspace/config.yaml</code></dd>
@@ -91,7 +92,7 @@ export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number
 /** 이력 한 줄이 고친 소개 절 (링크), 화면을 바꾸지 않아 그대로 둔 것은 "그대로"와 이유 */
 function AboutCell({ pr, same }: { pr?: number; same?: string }) {
   const refs = pr ? aboutChangesOf(pr) : []
-  if (refs.length) return <>{refs.map((x, i) => <span key={i}>{i > 0 && ' · '}<a className="a" href={href({ page: 'about', part: x.part, ...(x.anchor && { anchor: x.anchor }) })}>{x.label}</a></span>)}</>
+  if (refs.length) return <>{refs.map((x, i) => <span key={i}>{i > 0 && ' · '}<TextButton href={href({ page: 'about', part: x.part, ...(x.anchor && { anchor: x.anchor }) })}>{x.label}</TextButton></span>)}</>
   if (same !== undefined) return <span className="muted" title={same || undefined}>{t('그대로', 'Unchanged')}{same && ` — ${same}`}</span>
   return null
 }
@@ -111,7 +112,7 @@ function WorkFolderRow({ folders, onEdit }: { folders: AppFolders; onEdit(): voi
         {w && !w.ok
           ? <span data-ui="작업 폴더 까닭"><span className="turn-dot" role="img" aria-label={t('확인 항목', 'To check')} />{' '}{t(`${w.reason ?? ''} · 앱 폴더에서 시작합니다`, `${w.reason ?? ''} · starting in the app folder`)}</span>
           : <span className="muted">{w ? t('중앙 대화와 앱 터미널이 여기서 시작합니다', 'The central conversation and the app terminal start here') : t('중앙 대화와 앱 터미널은 앱 폴더에서 시작합니다', 'The central conversation and the app terminal start in the app folder')}</span>}
-        {folders.editable && <button className="icon-btn sm" data-ui="작업 폴더 수정" data-tip={label} aria-label={label} onClick={onEdit}>{Icon.pencil}</button>}
+        {folders.editable && <IconButton sm data-ui="작업 폴더 수정" data-tip={label} aria-label={label} onClick={onEdit}>{Icon.pencil}</IconButton>}
       </dd>
     </>
   )
@@ -129,8 +130,8 @@ function WorkFolderDialog({ folders, onClose, onDone }: { folders: AppFolders; o
   return (
     <Dialog title={t('작업 폴더', 'Work folder')} onClose={onClose} footer={<>
       <span className="sp" />
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" disabled={busy || dir.trim() === (folders.work?.path ?? '')} onClick={() => void save()}>{t('저장', 'Save')}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button primary disabled={busy || dir.trim() === (folders.work?.path ?? '')} onClick={() => void save()}>{t('저장', 'Save')}</Button>
     </>}>
       <label className="field"><span>{t('이 컴퓨터에서 앱 코드를 고치는 폴더 (절대 경로)', 'The folder on this computer where the app code is edited (absolute path)')}</span>
         <input value={dir} autoFocus placeholder="~/Github/emergence-workbench" onChange={(e) => setDir(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) void save() }} /></label>

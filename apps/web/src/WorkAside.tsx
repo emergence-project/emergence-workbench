@@ -7,6 +7,7 @@ import { OPEN_RIGHT, rightModeNow } from './noteScreen'
 import { TerminalPane, useTerminalAvailable } from './TerminalPane'
 import { MoreMenu } from './MoreMenu'
 import { CENTRAL_RID } from './api'
+import { IconButton } from './parts/Button'
 
 const PANE_KEY = 'rw-agent-pane'
 
@@ -30,8 +31,8 @@ export function TerminalColumn({ rid, hidden, onClose, tabs }: { rid: string; hi
   // 머리줄은 대화를 받은 뒤에만 온다(AgentPage가 그때까지 tabs를 넘기지 않는다): 그동안은 터미널 줄이 「터미널」을 적는다
   const hasHead = tabs != null
   const tools = <>
-    <button className={`icon-btn sm${wide ? ' on' : ''}`} data-ui="터미널 크게" aria-pressed={wide} data-tip={wide ? t('원래 폭', 'Normal width') : t('크게 (화면 절반)', 'Wide (half the screen)')} aria-label={t('크게', 'Wide')} onClick={() => setWide(!wide)}>{wide ? Icon.minimize : Icon.maximize}</button>
-    <button className="icon-btn sm" data-ui="터미널 닫기" data-tip={t('닫기 (셸은 그대로)', 'Close (the shell keeps running)')} aria-label={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</button>
+    <IconButton sm on={wide} data-ui="터미널 크게" aria-pressed={wide} data-tip={wide ? t('원래 폭', 'Normal width') : t('크게 (화면 절반)', 'Wide (half the screen)')} aria-label={t('크게', 'Wide')} onClick={() => setWide(!wide)}>{wide ? Icon.minimize : Icon.maximize}</IconButton>
+    <IconButton sm data-ui="터미널 닫기" data-tip={t('닫기 (셸은 그대로)', 'Close (the shell keeps running)')} aria-label={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</IconButton>
   </>
   return (
     <WorkAside ui="터미널 칸" className="ac-term-col" hidden={hidden} wide={wide}>
@@ -53,7 +54,7 @@ export function SideTabs({ tabs, more = [] }: { tabs: SideTab[]; more?: SideTab[
       <span className="rs-name-t">{on?.label}</span>
       <div className="side-head-views" role="tablist" aria-label={t('오른쪽 사이드바 갈래', 'Right sidebar view')}>
         {tabs.map((x) => (
-          <button key={x.key} role="tab" aria-selected={x.on} className={`icon-btn ac-side-tab tip-end${x.on ? ' on' : ''}`} data-ui={x.ui} data-tip={x.tip} aria-label={x.label} disabled={x.disabled} onClick={x.onClick}>{x.icon}</button>
+          <IconButton key={x.key} role="tab" aria-selected={x.on} on={x.on} className="ac-side-tab tip-end" data-ui={x.ui} data-tip={x.tip} aria-label={x.label} disabled={x.disabled} onClick={x.onClick}>{x.icon}</IconButton>
         ))}
         {/* 넷째부터는 ⋯ 안에 (디자인 문서 6절 「버튼은 셋까지」, 11/30): 고른 칸은 체크, 그 칸을 보는 중이면 ⋯에 불 */}
         {more.length > 0 && <MoreMenu ui="사이드바 더 보기" on={more.some((x) => x.on)}
@@ -128,7 +129,7 @@ export function useSideColumn(chatPage: boolean, rid?: string) {
     return () => window.removeEventListener(SHOW_PANE, on)
   })
   // 대화 머리에는 사이드바 여닫기만 둔다. 터미널은 오른쪽 사이드바 머리줄에 (11/23 사용자 결정, 11/29 머리줄)
-  const tools = <button className={`icon-btn sm${work || showTerm ? ' on' : ''}`} data-ui="세부 패널 버튼" aria-pressed={work || showTerm} data-tip={t('사이드바 (이 대화 · 작업 현황 · 변경사항)', 'Sidebar (this conversation, work status, changes)')} aria-label={t('사이드바', 'Sidebar')} onClick={togglePane}>{Icon.panelRight}</button>
+  const tools = <IconButton sm on={work || showTerm} data-ui="세부 패널 버튼" aria-pressed={work || showTerm} data-tip={t('사이드바 (이 대화 · 작업 현황 · 변경사항)', 'Sidebar (this conversation, work status, changes)')} aria-label={t('사이드바', 'Sidebar')} onClick={togglePane}>{Icon.panelRight}</IconButton>
   /** 머리줄 끝의 터미널 칸 (이 컴퓨터에서 터미널을 쓸 수 있을 때) */
   const termTab: SideTab | null = canTerm ? { key: 'terminal', ui: '터미널 버튼', icon: Icon.terminal, tip: t('터미널 (이 대화의 프로젝트 폴더)', 'Terminal (this conversation\'s project folder)'), label: t('터미널', 'Terminal'), on: showTerm, onClick: openTerm } : null
   // 처음 여는 대화는 받는 동안 rid가 잠깐 비는데, 그때 칸을 빼면 셸이 죽는다: 마지막으로 안 rid로 그대로 둔다

@@ -9,6 +9,7 @@ import { Icon } from './icons'
 import { draftMap } from './unsent'
 import { MoreMenu } from './MoreMenu'
 import { Segmented } from './parts/Segmented'
+import { Button, IconButton } from './parts/Button'
 
 // 피드백 항목에 답하는 부품 (11/8 처리와 대화 나누기, 시안 N7ik 3절): 지금 처리 카드의 승인 · 전후 그림, 대화 아래 입력란. 피드백 화면과 폰 내 차례가 함께 쓴다
 
@@ -34,13 +35,13 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
     setBusy(true)
     api.reviewFeedback(e.key, '승인').then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false))
   }
-  const approve = <button className={inline ? 'btn' : 'btn primary'} data-ui="처리 승인" disabled={busy} title={t('이 처리를 그대로 끝냅니다', 'Accept this handling as is')} onClick={send}>{t('승인', 'Approve')}</button>
+  const approve = <Button primary={!inline} data-ui="처리 승인" disabled={busy} title={t('이 처리를 그대로 끝냅니다', 'Accept this handling as is')} onClick={send}>{t('승인', 'Approve')}</Button>
   // inline: 크게 본 창 옆 입력란 상자 안 아래 줄 왼쪽에 (보내기 ↑와 같은 줄, 11/23 피드백 "승인 버튼 위치가 이상해")
   if (inline) return <>{approve}{error && <span className="error-text">{error}</span>}</>
   return (
     <div className="fbp-now-act">
       {error && <span className="error-text">{error}</span>}
-      {onOpinion && <button className="btn" data-ui="의견 남기기" title={closed ? t('진행 · 질문 · 논의 · 반려를 적습니다', 'Go ahead, ask, discuss or send back') : t('승인하기 전에 진행 · 질문 · 논의 · 반려를 적습니다', 'Go ahead, ask, discuss or send back before approving')} onClick={onOpinion}>{t('의견 남기기', 'Leave a reply')}</button>}
+      {onOpinion && <Button data-ui="의견 남기기" title={closed ? t('진행 · 질문 · 논의 · 반려를 적습니다', 'Go ahead, ask, discuss or send back') : t('승인하기 전에 진행 · 질문 · 논의 · 반려를 적습니다', 'Go ahead, ask, discuss or send back before approving')} onClick={onOpinion}>{t('의견 남기기', 'Leave a reply')}</Button>}
       {!closed && approve}
     </div>
   )
@@ -120,7 +121,7 @@ export function ClaimLine({ e }: { e: FeedbackItem }) {
   return (
     <div className="fbp-agent fbp-claim" data-ui="맡음">
       <span className="muted">{t(`${e.claim.machine}가 ${hm(e.claim.at)}에 맡아 처리 중 · ${hm(e.claim.until)}에 자동으로 풀림`, `${e.claim.machine} took this at ${hm(e.claim.at)} · released automatically at ${hm(e.claim.until)}`)}</span>
-      <button type="button" className="icon-btn sm" data-ui="맡음 풀기" data-tip={t('맡음 풀기: 다른 곳이 다시 맡을 수 있게 합니다', 'Release: let another agent take it')} aria-label={t('맡음 풀기', 'Release')} onClick={release}>{Icon.x}</button>
+      <IconButton type="button" sm data-ui="맡음 풀기" data-tip={t('맡음 풀기: 다른 곳이 다시 맡을 수 있게 합니다', 'Release: let another agent take it')} aria-label={t('맡음 풀기', 'Release')} onClick={release}>{Icon.x}</IconButton>
       {error && <span className="error-text fbp-agent-error" role="alert">{error}</span>}
     </div>
   )

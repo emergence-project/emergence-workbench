@@ -6,6 +6,7 @@ import { go } from './router'
 import { isDialogHostDisplayed } from './dialogVisibility'
 import { t } from './i18n'
 import { Tag } from './parts/Tag'
+import { Button, TextButton } from './parts/Button'
 
 export const SUBJECTS_CHANGED = 'rw-subjects-changed'
 export const subjectsChanged = () => window.dispatchEvent(new Event(SUBJECTS_CHANGED))
@@ -76,7 +77,7 @@ export function SubjectPicker({ tree, value, onChange, disabled = false }: { tre
         <button disabled={busy || disabled} data-tip={t('제거', 'Remove')} aria-label={t(`분류 제거 — ${tree.items.find((s) => s.id === id)?.name}`, `Remove subject: ${tree.items.find((s) => s.id === id)?.name}`)} onClick={() => void save(valid.filter((v) => v !== id))}>×</button>
       </Tag>)}
       {!valid.length && <span className="muted">{t('분류 없음', 'No subject')}</span>}
-      <button ref={anchor} className="btn sm" disabled={busy || disabled || valid.length >= 3} aria-haspopup="dialog" aria-expanded={open} data-ui="분류 더하기">{t('＋ 분류', '＋ Subject')}</button>
+      <Button ref={anchor} sm disabled={busy || disabled || valid.length >= 3} aria-haspopup="dialog" aria-expanded={open} data-ui="분류 더하기">{t('＋ 분류', '＋ Subject')}</Button>
     </div>
     {error && <p className="error" role="alert">{error}</p>}
     {createPortal(<div id={id} ref={pop} className="menu subject-menu" role="dialog" aria-label={t('분류 고르기', 'Choose subject')} data-ui="분류 고르기 메뉴"
@@ -87,7 +88,7 @@ export function SubjectPicker({ tree, value, onChange, disabled = false }: { tre
         <span className="label">{s.name}</span>{!words.length && suggestions.find((x) => x.id === s.id)?.reason && <span className="muted">{suggestions.find((x) => x.id === s.id)?.reason}</span>}
       </button>)}</div>
       {!candidates.length && <p className="kh-hint">{t('고를 분류가 없습니다. 다른 이름으로 찾아보세요.', 'No subjects to choose. Try another name.')}</p>}
-      {candidates.length > limit && <button className="a" onClick={() => setLimit((n) => n + 12)}>{t(`${candidates.length - limit}개 더 보기`, `Show ${candidates.length - limit} more`)}</button>}
+      {candidates.length > limit && <TextButton onClick={() => setLimit((n) => n + 12)}>{t(`${candidates.length - limit}개 더 보기`, `Show ${candidates.length - limit} more`)}</TextButton>}
     </div>, document.body)}
   </div>
 }
@@ -122,5 +123,5 @@ function SubjectBranches({ parent, tree, kind, filter, onOpen }: { parent: strin
     <summary><span className={`chev${tree.items.some((x) => x.parent === s.id) ? '' : ' kl-no-chevron'}`} aria-hidden>›</span>
       <button className={`label kl-subject-name${filter === `subject:${s.id}` ? ' on' : ''}`} title={s.id} onClick={(e) => { e.preventDefault(); onOpen(s.id) }}>{s.name}</button><span className="n">{s[kind]}</span></summary>
     <div className="side-grp-body"><SubjectBranches parent={s.id} tree={tree} kind={kind} filter={filter} onOpen={onOpen} /></div>
-  </details>)}{nodes.length > shown && <button className="a" onClick={() => setShown((n) => n + 8)}>{t(`${nodes.length - shown}개 더 보기`, `Show ${nodes.length - shown} more`)}</button>}</>
+  </details>)}{nodes.length > shown && <TextButton onClick={() => setShown((n) => n + 8)}>{t(`${nodes.length - shown}개 더 보기`, `Show ${nodes.length - shown} more`)}</TextButton>}</>
 }

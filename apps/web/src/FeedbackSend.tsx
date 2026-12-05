@@ -12,6 +12,7 @@ import { HERE, t } from './i18n'
 import { qk } from './queries'
 import { uiShown } from './uiNames'
 import { agentChatsApi } from './api/agentChats'
+import { Button, TextButton } from './parts/Button'
 
 /** 띠의 수 · 등록 버튼과 같은 키 (FeedbackPage.tsx) */
 const FEEDBACK_STATE = [...qk.feedback, 'state'] as const
@@ -34,12 +35,12 @@ function IssueDialog({ list, base, onClose }: { list: FeedbackItem[]; base: stri
     footer={<>
       {draft && draft.included < chosen.length && <span className="muted fbi-cut">{t(`주소가 길어 앞의 ${draft.included}개만 넣습니다`, `Only the first ${draft.included} fit in the address`)}</span>}
       <span className="sp" />
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" disabled={!draft} onClick={() => { if (draft) window.open(draft.url, '_blank', 'noopener'); onClose() }}>{t(`이슈 초안 열기 · ${chosen.length}`, `Open issue draft · ${chosen.length}`)}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button primary disabled={!draft} onClick={() => { if (draft) window.open(draft.url, '_blank', 'noopener'); onClose() }}>{t(`이슈 초안 열기 · ${chosen.length}`, `Open issue draft · ${chosen.length}`)}</Button>
     </>}>
     <p className="muted fbi-help">{t('고른 피드백을 공개 저장소의 버그 양식 하나에 차례로 적어 새 창에 엽니다. 그림은 넣지 않으니 필요하면 GitHub에서 붙이세요.', 'The picked feedback is written in order into one bug form of the public repository, opened in a new window. Pictures are not included; attach them on GitHub if needed.')}</p>
     <div className="fbi-all">
-      <button className="a" onClick={() => setPicked(picked.size === rows.length ? new Set() : new Set(rows.map(keyOf)))}>{picked.size === rows.length ? t('선택 해제', 'Unpick all') : t('모두 고르기', 'Pick all')}</button>
+      <TextButton onClick={() => setPicked(picked.size === rows.length ? new Set() : new Set(rows.map(keyOf)))}>{picked.size === rows.length ? t('선택 해제', 'Unpick all') : t('모두 고르기', 'Pick all')}</TextButton>
       <span className="muted">{t(`${rows.length}개 중 ${picked.size}개`, `${picked.size} of ${rows.length}`)}</span>
     </div>
     <ul className="fbi-list" data-ui="보낼 피드백 목록">
@@ -112,13 +113,13 @@ export function RelayButton() {
   }
   return <>
     {relay.error && <span className="fbp-file-note error-text" data-ui="피드백 파일 결과">{relay.error}</span>}
-    <button className={`btn${relay.pending ? ' primary' : ''}`} data-ui="관리자에게 보내기" disabled={busy || !relay.pending}
+    <Button primary={relay.pending > 0} data-ui="관리자에게 보내기" disabled={busy || !relay.pending}
       title={!relay.pending ? t('남긴 피드백을 모두 관리자에게 보냈습니다', 'All your feedback has been sent to the maintainer')
         : relay.auto ? t('남긴 피드백은 잠시 뒤 자동으로 관리자에게 갑니다. 지금 바로 보내려면 누르세요', 'Feedback goes to the maintainer automatically shortly after you leave it. Click to send now')
           : t('누르면 남긴 피드백(글 · 그림)과 보내는 이름이 관리자의 서버로 갑니다. 누르기 전에는 아무것도 보내지 않고, 한 번 보낸 뒤로는 설정 › 동기화의 기록 올리기 주기에 따라 자동으로 보냅니다(수동이면 이 버튼으로만)', 'Click to send your feedback (text and pictures) and the sending name to the maintainer\'s server. Nothing is sent before you click; after the first time, new feedback is sent automatically on the Push records interval in Settings › Sync (with Manual, only with this button)')}
       onClick={send}>
       {busy ? t('보내는 중…', 'Sending…') : relay.pending ? `${t('관리자에게 보내기', 'Send to maintainer')} · ${relay.pending}` : t('모두 보냄', 'All sent')}
-    </button>
+    </Button>
   </>
 }
 

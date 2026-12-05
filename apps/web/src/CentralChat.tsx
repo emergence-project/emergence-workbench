@@ -17,6 +17,7 @@ import { go } from './router'
 import { useDismiss } from './useDismiss'
 import { BoardAsk } from './CentralBoardAsk'
 import { Tag } from './parts/Tag'
+import { Button, TextButton } from './parts/Button'
 
 /** 중앙 대화가 아직 없을 때 여는 화면의 주소 id (#/agent/central) */
 export const CENTRAL_PAGE = 'central'
@@ -159,10 +160,10 @@ export function CentralBoard({ onPick, titled = true }: { onPick?(): void; title
       <div key={g} className="cb-group" data-ui={GROUP_UI[g]}>
         <div className="cb-group-head">
           <b>{GROUP_NAME[g]}</b>{g === 'turn' ? <span className="rail-count">{n}</span> : <span className="muted">{n}</span>}
-          {g === 'done' && <button className="a cb-fold" aria-expanded={doneOpen} onClick={() => setDoneOpen(!doneOpen)}>{doneOpen ? t('접기 ‹', 'Hide ‹') : t('펼치기 ›', 'Show ›')}</button>}
+          {g === 'done' && <TextButton className="cb-fold" aria-expanded={doneOpen} onClick={() => setDoneOpen(!doneOpen)}>{doneOpen ? t('접기 ‹', 'Hide ‹') : t('펼치기 ›', 'Show ›')}</TextButton>}
         </div>
         {!folded && list.map(row)}
-        {g === 'turn' && moreFeedback > 0 && <button className="a cb-more" data-ui="피드백 모두 보기" onClick={pick(() => go({ page: 'feedback' }))}>{t(`피드백 ${moreFeedback}개 더 · 모두 보기 ›`, `${moreFeedback} more feedback · see all ›`)}</button>}
+        {g === 'turn' && moreFeedback > 0 && <TextButton className="cb-more" data-ui="피드백 모두 보기" onClick={pick(() => go({ page: 'feedback' }))}>{t(`피드백 ${moreFeedback}개 더 · 모두 보기 ›`, `${moreFeedback} more feedback · see all ›`)}</TextButton>}
       </div>
     )
   }
@@ -186,9 +187,9 @@ export function CentralBoardButton({ narrowOnly }: { narrowOnly: boolean }) {
   useDismiss(open, box, () => { if (!typing()) setOpen(false) })
   return (
     <span className={`cb-pop-wrap${narrowOnly ? ' narrow-only' : ''}`} ref={box}>
-      <button className={`btn sm${open ? ' on' : ''}`} data-ui="작업 현황 버튼" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Button sm on={open} data-ui="작업 현황 버튼" aria-expanded={open} onClick={() => setOpen(!open)}>
         {t('작업 현황', 'Work status')}{counts.left > 0 && <span className={counts.turn ? 'ac-central-turn' : 'muted'}>{t(` ${counts.left} 남음`, ` ${counts.left} left`)}</span>}
-      </button>
+      </Button>
       {open && <div className="cb-pop" data-ui="작업 현황 팝오버"><CentralBoard onPick={() => setOpen(false)} /></div>}
     </span>
   )

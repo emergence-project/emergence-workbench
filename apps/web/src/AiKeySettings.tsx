@@ -10,6 +10,7 @@ import { Icon } from './icons'
 import { qk } from './queries'
 import { Row } from './SetupChecklist'
 import { SegmentedInline } from './parts/Segmented'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 type Provider = NonNullable<AiUseBody['provider']>
 type KeyProvider = AiKeyBody['provider']
@@ -58,9 +59,9 @@ function KeyRow({ p, v, onOpen, onSaved }: { p: KeyProvider; v: AiKeyView; onOpe
   return (
     <Row ok={!!hint} optional name={`${AI_NAME[p]} API`} sub={hint ? undefined : t('없음', 'None')} ui={KEY_UI[p]}
       action={hint ? <span className="setup-acts">
-        <button className="icon-btn" data-tip={edit} aria-label={edit} onClick={onOpen}>{Icon.pencil}</button>
-        <button className="icon-btn" data-tip={del} aria-label={del} onClick={() => remove.mutate()}>{Icon.trash}</button>
-      </span> : <button className="btn" data-ui="키 넣기" onClick={onOpen}>{t('＋ 키 넣기', '＋ Add key')}</button>}>
+        <IconButton data-tip={edit} aria-label={edit} onClick={onOpen}>{Icon.pencil}</IconButton>
+        <IconButton data-tip={del} aria-label={del} onClick={() => remove.mutate()}>{Icon.trash}</IconButton>
+      </span> : <Button data-ui="키 넣기" onClick={onOpen}>{t('＋ 키 넣기', '＋ Add key')}</Button>}>
       {hint
         ? <>{t(`끝 네 자 …${hint}`, `Ends in …${hint}`)}<span className="muted">{using ? t(' · 질문에 답하는 중', ' · Answering questions') : t(' · 질문에는 안 씀', ' · Not used for questions')}</span></>
         : p === 'gemini'
@@ -87,12 +88,12 @@ function KeyDialog({ first, onClose, onSaved }: { first: KeyProvider; onClose():
   const ok = !save.isPending && value.trim().length >= 8
   return (
     <Dialog title={t('API 키 넣기', 'Add an API key')} ui="AI 키 넣기" onClose={onClose} footer={<>
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
-      <button className="btn primary" disabled={!ok} onClick={() => save.mutate()}>{t('저장', 'Save')}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+      <Button primary disabled={!ok} onClick={() => save.mutate()}>{t('저장', 'Save')}</Button>
     </>}>
       <p className="set-desc">{t('논문 · 노트에 남긴 질문에 앱이 이 키로 직접 묻습니다.', 'The app asks this AI directly about questions left on papers and notes.')}</p>
       <KindCards<KeyProvider> cards={cards} on={p} pick={(k) => setP(k)} label={t('키 종류', 'Key kind')} />
-      <label className="field"><span>{t('키', 'Key')} · <a className="a" href={KEY_PAGE[p]} target="_blank" rel="noreferrer">{t('키 만드는 곳', 'Get a key')}</a></span>
+      <label className="field"><span>{t('키', 'Key')} · <TextButton href={KEY_PAGE[p]} target="_blank" rel="noreferrer">{t('키 만드는 곳', 'Get a key')}</TextButton></span>
         <input type="password" autoFocus placeholder={p === 'gemini' ? 'AIza…' : 'sk-ant-…'} aria-label={t(`${AI_NAME[p]} API 키`, `${AI_NAME[p]} API key`)} value={value} onChange={(e) => setValue(e.target.value)} autoComplete="off" spellCheck={false}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && ok) save.mutate() }} />
       </label>

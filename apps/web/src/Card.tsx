@@ -1,5 +1,7 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode, Ref } from 'react'
 import { t } from './i18n'
+import { IconButton, TextButton } from './parts/Button'
+import { cx } from './parts/cx'
 
 /**
  * 카드 틀 (12/1 사용자 결정 「카드 통일」): 자리 넷 — 미리보기 칸(여는 카드만) · 상단줄 · 본문줄 · 하단줄. 빈 줄은 그리지 않는다.
@@ -72,7 +74,7 @@ export function CardActions({ children, ...rest }: HTMLAttributes<HTMLDivElement
  * 좁은 카드는 아이콘만(이름은 툴팁), 넓은 카드(.is-wide)는 아이콘 + 이름
  */
 export function CardAct({ icon, label, tip, className, ...rest }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & { icon: ReactNode; label: string; tip?: string }) {
-  return <button type="button" className={`icon-btn sm kcard-do${className ? ` ${className}` : ''}`} data-tip={tip ?? label} aria-label={label} {...rest}>{icon}<span className="kcard-do-name">{label}</span></button>
+  return <IconButton type="button" sm className={cx('kcard-do', className)} data-tip={tip ?? label} aria-label={label} {...rest}>{icon}<span className="kcard-do-name">{label}</span></IconButton>
 }
 
 /** 본문줄의 딸린 답: 글 바로 밑 「ㄴ」자 선 */
@@ -91,6 +93,6 @@ export function CardTitle({ children, full }: { children: string; full?: boolean
 /** 하단줄 맨 끝의 번호 하나 (이력 카드, 12/1 「번호는 하나만」): PR이 있으면 #PR, 없으면 커밋 일곱 자. 다른 번호는 툴팁 */
 export function CardNum({ children, tip, href }: { children: string; tip?: string; href?: string }) {
   return href
-    ? <a className="kcard-num a" href={href} title={tip} onClick={(e) => e.stopPropagation()}>{children}</a>
+    ? <TextButton className="kcard-num" href={href} title={tip} onClick={(e) => e.stopPropagation()}>{children}</TextButton>
     : <span className="kcard-num" title={tip}>{children}</span>
 }

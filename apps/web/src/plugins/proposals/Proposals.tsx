@@ -16,6 +16,7 @@ import { PictureGallery, type GalleryPicture } from '../../PictureGallery'
 import { go } from '../../router'
 import { PROPOSALS_KEY, proposalsApi, type Report, type Reports } from './api'
 import { Tag } from '../../parts/Tag'
+import { Button, IconButton, TextButton } from '../../parts/Button'
 
 /** 머리줄 칩의 고르기: 올림 · 검수 대기 · 받음 · 거름 */
 const PICKS: ReportState[] = ['올림', '대기', '받음', '거름']
@@ -86,7 +87,7 @@ export function ProposalsPage({ branches, focus }: { branches: ReactNode; focus?
           {branches}
           <div className="fbp-tools">
             {q.data && <span className="muted fbx-next" data-ui="다음 검수">{q.data.running ? t('검수 중', 'Screening now') : t(`다음 검수 ${q.data.next} · 대기 ${q.data.waiting}`, `Next screening ${q.data.next} · ${q.data.waiting} waiting`)}</span>}
-            <button type="button" className="btn" data-ui="지금 검수" disabled={screen.isPending || !!q.data?.running} title={t('검수 대화를 지금 엽니다 (하루 3번까지)', 'Open the screening conversation now (up to 3 a day)')} onClick={() => screen.mutate()}>{t('지금 검수', 'Screen now')}</button>
+            <Button type="button" data-ui="지금 검수" disabled={screen.isPending || !!q.data?.running} title={t('검수 대화를 지금 엽니다 (하루 3번까지)', 'Open the screening conversation now (up to 3 a day)')} onClick={() => screen.mutate()}>{t('지금 검수', 'Screen now')}</Button>
           </div>
         </div>
         <div className="scroll">
@@ -140,7 +141,7 @@ function ReportRow({ r, open, setOpen }: { r: Report; open: boolean; setOpen(id:
       <td className="fbp-cell">{URGENCY_NAME[urgency]}</td>
       <td className="fbp-cell-text" title={r.what}>{r.what}{dropped && r.screen && <WhyLine r={r} />}</td>
       <td className="fbp-cell-state"><ScreenState r={r} /></td>
-      <td className="fbp-cell-open">{dropped && !r.rejected ? <Restore r={r} /> : <button type="button" className="icon-btn sm fbp-open" aria-expanded={open} aria-label={`${open ? t('접기', 'Collapse') : t('펼치기', 'Expand')}: ${r.what.slice(0, 40)}`} onClick={(ev) => { ev.stopPropagation(); setOpen(open ? null : r.id) }}>{Icon.forward}</button>}</td>
+      <td className="fbp-cell-open">{dropped && !r.rejected ? <Restore r={r} /> : <IconButton type="button" sm className="fbp-open" aria-expanded={open} aria-label={`${open ? t('접기', 'Collapse') : t('펼치기', 'Expand')}: ${r.what.slice(0, 40)}`} onClick={(ev) => { ev.stopPropagation(); setOpen(open ? null : r.id) }}>{Icon.forward}</IconButton>}</td>
     </tr>,
     open && <tr key={`${r.id}-open`} className="fbp-row-open"><td colSpan={8}><ReportCard r={r} onFold={() => setOpen(null)} /></td></tr>,
   ]
@@ -164,7 +165,7 @@ function WhyLine({ r }: { r: Report }) {
 function IntoLink({ into }: { into: string }) {
   if (/^#\d+$/.test(into)) return <span>{into}</span>
   const report = REPORT_ID.test(into)
-  return <button type="button" className="a" data-ui="합칠 곳" onClick={(e) => { e.stopPropagation(); go(report ? { page: 'feedback', proposals: true, report: into } : { page: 'feedback', key: into }) }}>{into}</button>
+  return <TextButton type="button" data-ui="합칠 곳" onClick={(e) => { e.stopPropagation(); go(report ? { page: 'feedback', proposals: true, report: into } : { page: 'feedback', key: into }) }}>{into}</TextButton>
 }
 
 /** 보고서 검수 칸의 판정 줄: 판정 · 기준 · 합칠 곳, 다시 판정했으면 그 전 판정 (판정만 있으면 오른쪽 위 상태와 같아 그리지 않는다) */
@@ -188,7 +189,7 @@ function ScreenState({ r }: { r: Report }) {
 
 function Restore({ r }: { r: Report }) {
   const a = useAnswer(r)
-  return <button type="button" className="a" data-ui="복원" disabled={a.isPending} title={t('거른 것을 올림으로 되살립니다. 검수자가 다음부터 참고합니다', 'Raise it again. The screening takes it into account next time')} onClick={(e) => { e.stopPropagation(); a.mutate({ answer: '되살림' }) }}>{t('복원', 'Restore')}</button>
+  return <TextButton type="button" data-ui="복원" disabled={a.isPending} title={t('거른 것을 올림으로 되살립니다. 검수자가 다음부터 참고합니다', 'Raise it again. The screening takes it into account next time')} onClick={(e) => { e.stopPropagation(); a.mutate({ answer: '되살림' }) }}>{t('복원', 'Restore')}</TextButton>
 }
 
 const Row = ({ name, ui, children }: { name: string; ui?: string; children: ReactNode }) => <div className="fbp-rep-row" data-ui={ui}><dt>{name}</dt><dd className="fbp-rep-cell">{children}</dd></div>
@@ -209,7 +210,7 @@ function ReportCard({ r, onFold }: { r: Report; onFold(): void }) {
           <Tag>{KIND_NAME[r.kind]}</Tag><Tag>{TYPE_NAME[type]}</Tag><Tag>{t(`중요도 ${importance}`, `Importance: ${LEVEL_NAME[importance]}`)}</Tag><Tag>{URGENCY_NAME[urgency]}</Tag>
           <span className="sp" />
           <span className="fbx-state" data-ui="보고서 상태"><ScreenState r={r} />{r.screen && <span className="muted">{t(`검수 ${when(r.screen.at)}`, `Screened ${when(r.screen.at)}`)}</span>}</span>
-          <button type="button" className="icon-btn fbp-foldback" data-ui="접기" data-tip={t('접기', 'Collapse')} aria-label={t('접기', 'Collapse')} onClick={onFold}>{Icon.fold}</button>
+          <IconButton type="button" className="fbp-foldback" data-ui="접기" data-tip={t('접기', 'Collapse')} aria-label={t('접기', 'Collapse')} onClick={onFold}>{Icon.fold}</IconButton>
         </div>
         <h3 className="fbp-rep-title">{r.what}</h3>
         <dl className="fbp-rep-table" data-ui="보고 요약">
@@ -223,11 +224,11 @@ function ReportCard({ r, onFold }: { r: Report; onFold(): void }) {
         <div className="fbp-foot">
           <span className="muted fbp-foot-hint">{r.state === '받음' ? t('피드백으로 옮겼습니다.', 'Moved to feedback.') : open ? t(`승인하면 「${type}」 피드백으로 옮겨 처리합니다.`, `Accept to move it to feedback as a ${TYPE_NAME[type].toLowerCase()}.`) : r.rejected ? t('거절한 제안입니다.', 'You rejected this.') : t('검수가 거른 제안입니다.', 'The screening dropped this.')}</span>
           <span className="sp" />
-          {r.state === '받음' && r.key && <button type="button" className="a" data-ui="받은 피드백 열기" onClick={() => go({ page: 'feedback', key: r.key })}>{t('피드백 열기', 'Open the feedback')}</button>}
-          {open && <button type="button" className="a" data-ui="제안 거절" disabled={a.isPending} onClick={() => a.mutate({ answer: '거절' })}>{t('거절', 'Reject')}</button>}
+          {r.state === '받음' && r.key && <TextButton type="button" data-ui="받은 피드백 열기" onClick={() => go({ page: 'feedback', key: r.key })}>{t('피드백 열기', 'Open the feedback')}</TextButton>}
+          {open && <TextButton type="button" data-ui="제안 거절" disabled={a.isPending} onClick={() => a.mutate({ answer: '거절' })}>{t('거절', 'Reject')}</TextButton>}
           {r.state === '거름' && !r.rejected && <Restore r={r} />}
-          <button type="button" className="btn" data-ui="의견 남기기" onClick={() => setFocus(true)}>{t('의견 보내기', 'Send a reply')}</button>
-          {open && <button type="button" className="btn primary" data-ui="제안 받기" disabled={a.isPending} title={t('이 보고를 피드백 항목으로 옮깁니다', 'Move this report to feedback')} onClick={() => a.mutate({ answer: '받음' })}>{t('승인 · 피드백으로', 'Accept · to feedback')}</button>}
+          <Button type="button" data-ui="의견 남기기" onClick={() => setFocus(true)}>{t('의견 보내기', 'Send a reply')}</Button>
+          {open && <Button type="button" primary data-ui="제안 받기" disabled={a.isPending} title={t('이 보고를 피드백 항목으로 옮깁니다', 'Move this report to feedback')} onClick={() => a.mutate({ answer: '받음' })}>{t('승인 · 피드백으로', 'Accept · to feedback')}</Button>}
         </div>
         <div className="muted fbx-meta">{[t(`보고한 대화 ${chatName(r.chat)}`, `Reported in ${chatName(r.chat)}`), r.by, r.model, t(`보고 ${when(r.at)}`, `Reported ${when(r.at)}`)].filter(Boolean).join(' · ')}</div>
       </section>
@@ -279,6 +280,6 @@ function Changes({ list }: { list: string[] }) {
   const [open, setOpen] = useState(false)
   const title = t(`변경사항 ${list.length}`, `${list.length} changes`)
   return <div className="kcard-thread">{open
-    ? <><div className="kcard-thread-head">{title} <button type="button" className="a" onClick={() => setOpen(false)}>{t('접기', 'Collapse')}</button></div>{list.map((c) => <div key={c} className="kcard-thread-say">{c}</div>)}</>
+    ? <><div className="kcard-thread-head">{title} <TextButton type="button" onClick={() => setOpen(false)}>{t('접기', 'Collapse')}</TextButton></div>{list.map((c) => <div key={c} className="kcard-thread-say">{c}</div>)}</>
     : <button type="button" className="kcard-thread-line" aria-expanded={false} onClick={() => setOpen(true)}>{title} ›</button>}</div>
 }

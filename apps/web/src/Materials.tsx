@@ -13,6 +13,7 @@ import { CITE_EVENT, citeKeys } from './citeKeys'
 import { LIBRARY_SOURCE, loadCitedBib } from './citedBib'
 import { store } from './store'
 import { t, HERE, onWindows } from './i18n'
+import { Button, TextButton } from './parts/Button'
 
 /**
  * 사이드바의 "논문·파일": 실제로 가진 PDF·파일(workbench/materials/)만.
@@ -126,7 +127,7 @@ export function DocTab({ rid, name, rapi }: { rid: string; name: string; rapi: R
       <div className="pane-head" data-ui="머리줄">
         <span className="crumb">{t('자료', 'Materials')} · <b>{name}</b></span>
         <span className="sp" />
-        <a className="btn" href={url} target="_blank" rel="noreferrer">{t('새 창', 'New window')}</a>
+        <Button href={url} target="_blank" rel="noreferrer">{t('새 창', 'New window')}</Button>
       </div>
       {isPdf
         ? <CommentablePdf rid={rid} target={paperTarget(name)} url={url} highlight={NO_BOXES} onPick={() => undefined} />
@@ -205,18 +206,18 @@ export function CitedPapers({ rid, rapi, text, file, library, onSaved, onLibrary
       <div className="cd-title">{e?.title ?? `@${k}`}</div>
       {/* 항목의 행동은 작은 테두리 버튼, 인용한 줄 · 바깥 링크는 글자 링크 (11/29 사용자 결정) */}
       <div className="cd-actions">
-        {shared && <button className="btn sm" onClick={() => go({ page: 'shelf', open: k })}>{t('라이브러리에서 열기', 'Open in the library')}</button>}
-        {!shared && e?.file && <button className="btn sm" onClick={() => go({ page: 'doc', rid, name: e.file! })}>{t('PDF 보기', 'View PDF')}</button>}
-        {!shared && e && !e.file && e.eprint && <button className="btn sm" disabled={busy === k} onClick={() => fetchPaper(e)}>{busy === k ? t('받는 중', 'Downloading') : t('PDF 받기', 'Download PDF')}</button>}
+        {shared && <Button sm onClick={() => go({ page: 'shelf', open: k })}>{t('라이브러리에서 열기', 'Open in the library')}</Button>}
+        {!shared && e?.file && <Button sm onClick={() => go({ page: 'doc', rid, name: e.file! })}>{t('PDF 보기', 'View PDF')}</Button>}
+        {!shared && e && !e.file && e.eprint && <Button sm disabled={busy === k} onClick={() => fetchPaper(e)}>{busy === k ? t('받는 중', 'Downloading') : t('PDF 받기', 'Download PDF')}</Button>}
         {/* PDF가 없으면 찾아갈 곳 (10/31 23:40 진행): DOI가 있으면 출판사 페이지, 없으면 Google Scholar 검색 */}
         {!shared && e && !e.file && !e.eprint && <span className="muted">{t('PDF 없음', 'No PDF')}</span>}
         {!shared && e && !e.file && !e.eprint && <PdfElsewhere doi={e.doi} title={e.title ?? k} />}
         {e && library?.path && (
-          <button className="btn sm" onClick={() => api.createPaper(rid, k).then((r) => { if (r.created) { onLibraryChanged?.(); onSaved(t('문헌노트를 만들었습니다', 'Created the literature note')) } go({ page: 'paper', rid, id: r.id }) }).catch((err: Error) => onSaved(err.message))}>
-            {hasNote ? t('문헌노트', 'Literature note') : t('문헌노트 만들기', 'Create literature note')}</button>
+          <Button sm onClick={() => api.createPaper(rid, k).then((r) => { if (r.created) { onLibraryChanged?.(); onSaved(t('문헌노트를 만들었습니다', 'Created the literature note')) } go({ page: 'paper', rid, id: r.id }) }).catch((err: Error) => onSaved(err.message))}>
+            {hasNote ? t('문헌노트', 'Literature note') : t('문헌노트 만들기', 'Create literature note')}</Button>
         )}
         {lines.length > 0 && <span className="muted">{t('인용한 줄', 'Cited on lines')}</span>}
-        {lines.map((n) => onReveal ? <button key={n} className="a" onClick={() => onReveal(n)}>{t(`${n}줄`, String(n))}</button> : <span key={n} className="muted">{t(`${n}줄`, String(n))}</span>)}
+        {lines.map((n) => onReveal ? <TextButton key={n} onClick={() => onReveal(n)}>{t(`${n}줄`, String(n))}</TextButton> : <span key={n} className="muted">{t(`${n}줄`, String(n))}</span>)}
       </div>
       {e ? <div className="muted">{e.author?.split(/\s+and\s+/).map(displayName).join(', ')}</div> : <div className="muted">{t('bib에 없는 키입니다. references.bib나 프로젝트 bib에 더하면 여기에 보입니다.', 'This key is not in the bib. Add it to references.bib or the project bib to see it here.')}</div>}
       {e && <div className="muted">{[e.journal, e.year, e.eprint && `arXiv:${e.eprint}`, e.doi && `doi:${e.doi}`].filter(Boolean).join(' · ')} <span className="mono">@{k}</span></div>}

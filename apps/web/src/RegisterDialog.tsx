@@ -9,6 +9,7 @@ import { locale, pickFolderLabel, t } from './i18n'
 import { go } from './router'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
+import { Button, TextButton } from './parts/Button'
 
 export type Way = 'new' | 'github' | 'folder'
 
@@ -162,7 +163,7 @@ export function RegisterDialog({ sandbox, all, onClose, onRegistered, start = 'n
     setPicking(true); setError(null)
     try { const r = await pickFolder(start.trim() || undefined); if (r.path) then(r.path) } catch (e) { setError((e as Error).message) } finally { setPicking(false) }
   }
-  const finderBtn = (start: string, then: (p: string) => void) => <button type="button" className="btn" data-ui="Finder에서 고르기" disabled={picking} onClick={() => void finder(start, then)}>{picking ? t('고르는 중…', 'Choosing…') : pickFolderLabel()}</button>
+  const finderBtn = (start: string, then: (p: string) => void) => <Button type="button" data-ui="Finder에서 고르기" disabled={picking} onClick={() => void finder(start, then)}>{picking ? t('고르는 중…', 'Choosing…') : pickFolderLabel()}</Button>
   const back = () => { setIns(null); setError(null); if (way === 'github') { setPicked(null); setPath('') } }
 
   const canRegister = !!ins && ins.errors.length === 0 && (ins.hasWorkbench || create)
@@ -174,18 +175,18 @@ export function RegisterDialog({ sandbox, all, onClose, onRegistered, start = 'n
   // 시작하기 ②: 이미 등록한 폴더면 그 프로젝트로 (다시 보기에서 쓰던 폴더를 고를 때)
   const reuse = tutorial ? ins?.alreadyRegistered : null
   const primary = reuse
-    ? <button className="btn primary" onClick={() => onRegistered(reuse)}>{t('이 프로젝트로 하기', 'Use this project')}</button>
+    ? <Button primary onClick={() => onRegistered(reuse)}>{t('이 프로젝트로 하기', 'Use this project')}</Button>
     : ins
-    ? <button className="btn primary" disabled={!canRegister} onClick={() => void register()}>{t('등록', 'Add')}</button>
+    ? <Button primary disabled={!canRegister} onClick={() => void register()}>{t('등록', 'Add')}</Button>
     : way === 'new'
-      ? <button className="btn primary" disabled={!canMake} onClick={() => void make()}>{making ? t('만드는 중…', 'Creating…') : t('만들기', 'Create')}</button>
+      ? <Button primary disabled={!canMake} onClick={() => void make()}>{making ? t('만드는 중…', 'Creating…') : t('만들기', 'Create')}</Button>
       : way === 'github'
-      ? <button className="btn primary" disabled={!canClone} onClick={() => void clone()}>{cloning ? t('받는 중…', 'Cloning…') : t('받아 오기', 'Clone')}</button>
-      : <button className="btn primary" disabled={!path.trim()} onClick={() => void inspect(path.trim())}>{t('확인', 'Check')}</button>
+      ? <Button primary disabled={!canClone} onClick={() => void clone()}>{cloning ? t('받는 중…', 'Cloning…') : t('받아 오기', 'Clone')}</Button>
+      : <Button primary disabled={!path.trim()} onClick={() => void inspect(path.trim())}>{t('확인', 'Check')}</Button>
 
   return (
     <Dialog title={t('프로젝트 등록', 'Add project')} ui="연구 등록" wide onClose={onClose} footer={<>
-      <button className="btn" onClick={onClose}>{t('취소', 'Cancel')}</button>
+      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
       {primary}
     </>}>
       {sandbox && <div className="notes err">{t('지금은 ', 'This is ')}<b>{t('개발용 예제 모드', 'sample mode for development')}</b>{t('입니다. 여기서 등록하면 저장소에 workbench/는 실제로 생기지만, 등록 기록은 .sandbox/ 설정에만 남아 실사용 앱에는 나오지 않습니다. 실제 연구는 실사용 모드(주소 :5174)에서 등록하세요.', '. Adding here really creates workbench/ in the repository, but the record stays only in the .sandbox/ settings and does not appear in the real app. Add real projects in the real app (port :5174).')}</div>}
@@ -193,7 +194,7 @@ export function RegisterDialog({ sandbox, all, onClose, onRegistered, start = 'n
         <div className="reg-chosen" data-ui="등록할 폴더">
           <span className="muted">{t('등록할 폴더', 'Folder to add')}</span>
           <span className="mono reg-path">{ins.path}</span>
-          <button type="button" className="a" onClick={back}>{t('다시 고르기', 'Choose again')}</button>
+          <TextButton type="button" onClick={back}>{t('다시 고르기', 'Choose again')}</TextButton>
         </div>
       ) : <>
         <Segmented className="reg-way" role="radiogroup" aria-label={t('등록 방법', 'How to add')} data-ui="등록 방법 고르기">
@@ -228,7 +229,7 @@ export function RegisterDialog({ sandbox, all, onClose, onRegistered, start = 'n
                 : shown.map((r) => <RepoRow key={r.url} r={r} picked={picked?.url === r.url} onPick={() => pick(r)} />)}
             </div>
           </>}
-          {repos && !repos.ok && <p className="muted reg-hint" data-ui="목록 안내">{repos.reason} <button className="a" onClick={() => go({ page: 'account' })}>{t('계정', 'Account')}</button>{t('에서 「GitHub로 로그인」을 하면 내 저장소 목록이 보입니다. 지금은 아래에 주소를 붙여 넣으세요.', ': "Sign in with GitHub" shows your repositories here. For now, paste the address below.')}</p>}
+          {repos && !repos.ok && <p className="muted reg-hint" data-ui="목록 안내">{repos.reason} <TextButton onClick={() => go({ page: 'account' })}>{t('계정', 'Account')}</TextButton>{t('에서 「GitHub로 로그인」을 하면 내 저장소 목록이 보입니다. 지금은 아래에 주소를 붙여 넣으세요.', ': "Sign in with GitHub" shows your repositories here. For now, paste the address below.')}</p>}
           <label className="field" data-ui="GitHub 주소"><span>{repos?.ok ? t('목록에 없으면 GitHub 주소 붙여 넣기', 'Not in the list? Paste the GitHub address') : t('GitHub 주소', 'GitHub address')}</span>
             <input className="mono" value={url} placeholder={t('https://github.com/이름/저장소', 'https://github.com/name/repo')} autoFocus={!!repos && !repos.ok}
               onChange={(e) => { setUrl(e.target.value); setPicked(null) }}

@@ -9,6 +9,7 @@ import { paneName } from './uiNames'
 export { type Tab, tabKey, type SectionPage, isSection, tabOfRoute, closeWorkspaceTab, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, hasVisibleManuscriptEditor } from './workspaceTabs'
 import { type Tab, tabKey, isSection, tabOfRoute, routeOfTab, closeWorkspaceTab, type PaneState, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, paneOf, withPane, addTab, removeTab } from './workspaceTabs'
 import { EmptyBox } from './parts/Empty'
+import { IconButton } from './parts/Button'
 
 /**
  * 작업 화면: 두 칸 + 칸마다 탭 + 오른쪽 사이드바 (예전 이름 "맥락 칸", data-ui는 그대로).
@@ -546,7 +547,7 @@ function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kin
             )
           })}
         </div>
-        {onSplit && <button className={`icon-btn sm ws-split${two ? ' on' : ''}`} data-ui="두 칸 켜고 끄기" data-tip={t('두 패널', 'Two panes')} aria-label={t('두 패널로 보기 켜고 끄기', 'Toggle two-pane view')} aria-pressed={two} onClick={onSplit}>{Icon.split}</button>}
+        {onSplit && <IconButton sm on={two} className="ws-split" data-ui="두 칸 켜고 끄기" data-tip={t('두 패널', 'Two panes')} aria-label={t('두 패널로 보기 켜고 끄기', 'Toggle two-pane view')} aria-pressed={two} onClick={onSplit}>{Icon.split}</IconButton>}
         </div>
         <div className="ws-body">
           {home && <div className="ws-slot">{home}</div>}

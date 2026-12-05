@@ -12,6 +12,7 @@ import { MathText } from './cardParts'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
+import { TextButton } from './parts/Button'
 
 /**
  * 지도: 진술(과 그 증명 노트)이 무엇에 기대고 어디까지 했나.
@@ -113,7 +114,7 @@ function FocusView({ ctx, notes, rid, focus, onFocus }: { ctx: ProofCtx; notes: 
         <div className="map-arrow">→</div>
         <div className="map-center" data-ui="초점 진술">
           <div><span className={kindTagClass(s.kind)}>{KIND_LABEL[s.kind] ?? s.kind}</span> <span className="muted">{s.label}</span></div>
-          <h3><button className="a tip-start" data-tip={t('진술 열기', 'Open statement')} onClick={() => go({ page: 'statement', rid, sid: s.id })}>{s.title ?? s.id}</button></h3>
+          <h3><TextButton className="tip-start" data-tip={t('진술 열기', 'Open statement')} onClick={() => go({ page: 'statement', rid, sid: s.id })}>{s.title ?? s.id}</TextButton></h3>
           <p><ProofMark p={p} /> {PROOF_TEXT[p]}</p>
           {s.source && <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>{t('출처', 'Source')} {s.source}{s.page ? ` p.${s.page.split(' ')[0]}` : ''}</span>}
           {!isGiven(s) && (
@@ -148,7 +149,7 @@ function FocusView({ ctx, notes, rid, focus, onFocus }: { ctx: ProofCtx; notes: 
       <div className="map-arrow">→</div>
       <div className="map-center" data-ui="초점 작업노트">
         <div><Tag line>{t('노트', 'Note')}</Tag></div>
-        <h3><button className="a tip-start" data-tip={t('노트 열기', 'Open note')} onClick={() => go({ page: 'part', rid, file: b.file })}>{b.title}</button></h3>
+        <h3><TextButton className="tip-start" data-tip={t('노트 열기', 'Open note')} onClick={() => go({ page: 'part', rid, file: b.file })}>{b.title}</TextButton></h3>
         <p><StatusDot s={s} /> {statusLabel(s)}{b.description && <><br /><span className="muted"><MathText text={b.description} /></span></>}</p>
         {s === 'blocked' && b.resume && <p className="muted">{t('다시 시작할 조건', 'Resume when')}: {b.resume}</p>}
       </div>
