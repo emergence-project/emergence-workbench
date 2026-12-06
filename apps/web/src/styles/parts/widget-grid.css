@@ -41,3 +41,10 @@
 .wg-add-row { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); }
 .wg-add-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: var(--fs-sm); }
 .wg-add-text > span { font-size: var(--fs-xs); color: var(--text-3); }
+
+/* 칸보다 긴 내용 (12/6 사용자 결정 「더 보기로 통일」): 접혀 있으면 자르고 넘는 항목은 숨긴다(자리는 그대로), 머리줄 「n개 더 보기 ▾」로 펴면 위젯 안에서 내린다 */
+.wg-fit { flex: 0 1 auto; min-height: 0; overflow: hidden; } /* 넘칠 때만 줄어든다: 뒤의 글(빈 안내 등)을 아래로 밀지 않는다 */
+.wg-fit.open { overflow-y: auto; overscroll-behavior: contain; }
+.wg-fit > * { flex-shrink: 0; } /* 줄 상자(flex)가 줄어도 줄은 제 높이 */
+.wg-fit [data-cut] { visibility: hidden; }
+.wg-more { flex: none; white-space: nowrap; }

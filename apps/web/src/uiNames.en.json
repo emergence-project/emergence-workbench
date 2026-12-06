@@ -618,7 +618,7 @@
   "Finder에서 고르기": "Choose in Finder",
   "소개 앞뒤": "About previous and next",
   "작업 필터": "Work filter",
-  "작업 더 보기": "Work more",
+  "작업 더 보기": "Show more rows",
   "기록 대화": "Record conversation",
   "이어 쓰기": "Follow-up",
   "물은 기록 수": "Agent questions count",
@@ -1663,5 +1663,8 @@
   "확인 항목 없음": "Nothing to check",
   "할 일 위젯": "To-do widget",
   "할 일 패널": "To-do panel",
-  "할 일 모두 보기": "See all to-dos"
+  "할 일 모두 보기": "See all to-dos",
+  "프로젝트 더 보기": "Show more projects",
+  "메모 더 보기": "Show more memos",
+  "달력 더 보기": "Show more of the calendar"
 }

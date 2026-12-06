@@ -85,16 +85,16 @@ function RecentNotes({ brief, opened, period, amount, view, onChanged, onSaved, 
 }) {
   const all = brief ? mergeRecent(brief.recent, opened, readOpened(), amount === 'fit' ? RECENT : amount) : []
   const recent = all.filter((r) => inPeriod(r.at, period))
-  const [ref, n] = useFit(recent.length, `${view}|${recent.map((r) => r.id).join(' ')}`, 1)
+  const fit = useFit(recent.length, `${view}|${recent.map((r) => r.id).join(' ')}`, 1)
   const when = (r: (typeof recent)[number]) => t(`${r.at ? `${dayOf(r.at)} ` : ''}${r.kind === 'opened' ? '열었음' : '고침'}`, `${r.kind === 'opened' ? 'Opened' : 'Edited'}${r.at ? ` ${dayOf(r.at).toLowerCase()}` : ''}`)
   return (
     <section className="kh-sec" data-ui="최근 노트">
-      <h2 className="kh-h"><TextButton inherit className="lh-h-link" onClick={() => showKnowledgeList({}, true)}>{t('최근 노트', 'Recent notes')}</TextButton>{periodNote(period) && <span className="kh-h-n">{periodNote(period)}</span>}</h2>
+      <h2 className="kh-h"><TextButton inherit className="lh-h-link" onClick={() => showKnowledgeList({}, true)}>{t('최근 노트', 'Recent notes')}</TextButton>{periodNote(period) && <span className="kh-h-n">{periodNote(period)}</span>}<span className="sp" />{fit.toggle}</h2>
       {/* 최근 노트는 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 원문 앞부분을 옅게, 아래 제목 · 분류 · 시각 */}
       {view === 'cards' ? (
-        <div ref={ref} className="doc-cards kh-cards">
+        <div ref={fit.ref} className={`doc-cards kh-cards ${fit.cls}`}>
           <MakeConcept look="card" onChanged={onChanged} onSaved={onSaved} onDrafted={onDrafted} />
-          {recent.slice(0, n).map((r) => (
+          {recent.slice(0, fit.n).map((r) => (
             <DocCard key={r.id} ui="최근 노트 줄" item={r.title} onOpen={() => openConcept(r.id)}
               preview={{ key: `concept:${r.id}:${r.at ?? 0}`, load: () => conceptsApi.read(r.id).then((d) => d.body) }}
               title={r.title} titleTip={r.title} metaTip={r.subject || undefined}
@@ -102,9 +102,9 @@ function RecentNotes({ brief, opened, period, amount, view, onChanged, onSaved, 
           ))}
         </div>
       ) : (
-        <div ref={ref} className="kh-rows">
+        <div ref={fit.ref} className={`kh-rows ${fit.cls}`}>
           <MakeConcept onChanged={onChanged} onSaved={onSaved} onDrafted={onDrafted} />
-          {recent.slice(0, n).map((r) => (
+          {recent.slice(0, fit.n).map((r) => (
             <button key={r.id} className="kh-row" data-ui="최근 노트 줄" data-ui-item={r.title} title={r.subject || r.title} onClick={() => openConcept(r.id)}>
               <span className="kh-title">{r.title}</span><span className="kh-subject">{r.subject && lastSubject(r.subject)}</span><span className="kh-subject">{when(r)}</span>
             </button>
