@@ -9,7 +9,7 @@ describe('app home widgets (12/6)', () => {
     expect(HOME_WIDGETS.map((w) => w.id).sort()).toEqual([...LAYOUT_WIDGETS.home].sort())
   })
   it('keeps the old home order in the default layout: projects, then the activity calendar with memos beside it', () => {
-    expect(defaultLayout(HOME_WIDGETS)).toEqual([{ id: 'projects', x: 0, y: 0, w: 4, h: 4 }, { id: 'calendar', x: 0, y: 4, w: 3, h: 4 }, { id: 'memos', x: 3, y: 4, w: 1, h: 4 }])
+    expect(defaultLayout(HOME_WIDGETS)).toEqual([{ id: 'projects', x: 0, y: 0, w: 4, h: 3 }, { id: 'calendar', x: 0, y: 3, w: 3, h: 4 }, { id: 'memos', x: 3, y: 3, w: 1, h: 4 }])
   })
   it('stores the default layout so it passes the strict contract and reads back unchanged', () => {
     const list = defaultLayout(HOME_WIDGETS)

@@ -14,9 +14,12 @@ export const GRID_MAX_H = 12
 export const LAYOUT_KINDS = ['project', 'knowledge', 'papers', 'figures', 'home'] as const
 export type LayoutKind = (typeof LAYOUT_KINDS)[number]
 
-/** 화면 종류마다 아는 위젯 id. 모르는 id(새 버전이 더한 위젯)는 읽을 때 버린다 */
+/**
+ * 화면 종류마다 아는 위젯 id. 모르는 id(새 버전이 더한 위젯)는 읽을 때 버린다.
+ * project의 work는 「확인 항목」(12/6 「작업」을 확인 항목 · 할 일 todo 둘로 나눔, 저장한 배치에서 제자리를 지키려고 id를 이어 받음)
+ */
 export const LAYOUT_WIDGETS = {
-  project: ['intro', 'work', 'topics', 'notes', 'records', 'flows', 'reviews', 'outputs'],
+  project: ['intro', 'work', 'todo', 'topics', 'notes', 'records', 'flows', 'reviews', 'outputs'],
   knowledge: ['find', 'recent', 'check', 'stats', 'subjects', 'map'],
   papers: ['find', 'opened', 'recommend', 'check', 'stats', 'projects'],
   figures: ['find', 'recent', 'check', 'stats', 'unused'],

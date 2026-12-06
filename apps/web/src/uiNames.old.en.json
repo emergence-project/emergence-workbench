@@ -128,5 +128,8 @@
   "목록": "List",
   "컴파일": "Compile",
   "이력": "History",
-  "그림 정렬": "Sort figures"
+  "그림 정렬": "Sort figures",
+  "작업 위젯": "Work widget",
+  "작업 모두 보기": "See all work",
+  "할 일 묶음": "To-do group"
 }

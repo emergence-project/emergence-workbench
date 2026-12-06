@@ -92,6 +92,10 @@ describe('reading stored layouts', () => {
     expect(normalizeLayouts({ future: [], project: [{ id: 'work', x: 0, y: 0, w: 1, h: 2, amount: 'fit' }] })).toEqual({ project: [{ id: 'work', x: 0, y: 0, w: 1, h: 2, amount: 'fit' }] })
     expect(normalizeLayouts({ future: [] })).toBeUndefined()
   })
+  it('knows the to-do widget of the project home and keeps work in its saved place (12/6)', () => {
+    expect(normalizeLayout('project', [{ id: 'work', x: 3, y: 0, w: 1, h: 5 }, { id: 'todo', x: 3, y: 5, w: 1, h: 2 }, { id: 'todo', x: 0, y: 0, w: 1, h: 1 }]))
+      .toEqual([{ id: 'work', x: 3, y: 0, w: 1, h: 5 }, { id: 'todo', x: 3, y: 5, w: 1, h: 2 }])
+  })
   it('reads the library home kinds and drops ids of another kind (12/6)', () => {
     expect(LAYOUT_KINDS).toEqual(['project', 'knowledge', 'papers', 'figures', 'home'])
     expect(normalizeLayout('knowledge', [{ id: 'find', x: 0, y: 0, w: 4, h: 1 }, { id: 'intro', x: 0, y: 1, w: 3, h: 2 }, { id: 'map', x: 0, y: 1, w: 2, h: 3 }]))
@@ -133,6 +137,9 @@ describe('layouts in UI settings', () => {
     const bad = (p: object) => UiSettings.safeParse({ ...DEFAULT_UI, layouts: { project: [{ id: 'notes', x: 0, y: 0, w: 1, h: 1, ...p }] } }).success
     expect([bad({ id: 'future' }), bad({ x: 2, w: 3 }), bad({ w: 0 }), bad({ h: 13 }), bad({ period: 'year' }), bad({ amount: 7 }), bad({ view: 'grid' }), bad({ x: 0.5 })]).toEqual([false, false, false, false, false, false, false, false])
     expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { future: [] } }).success).toBe(false)
+    // 할 일 (12/6 작업을 확인할 것 work · 할 일 todo 둘로)
+    expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { project: [{ id: 'work', x: 3, y: 0, w: 1, h: 3 }, { id: 'todo', x: 3, y: 3, w: 1, h: 2 }] } }).success).toBe(true)
+    expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { home: [{ id: 'todo', x: 0, y: 0, w: 1, h: 1 }] } }).success).toBe(false)
     // 앱 홈 (12/6): 제 위젯 id만
     expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { home: [] } }).success).toBe(true)
     expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { home: [{ id: 'find', x: 0, y: 0, w: 1, h: 1 }] } }).success).toBe(false)

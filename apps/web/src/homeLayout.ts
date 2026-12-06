@@ -10,9 +10,9 @@ export type HomeWidget = Omit<WidgetDef, 'id' | 'render'> & { id: WidgetId<'home
 const RECENT_AMOUNTS: readonly WidgetAmount[] = ['fit', 6, 12]
 
 export const HOME_WIDGETS: readonly HomeWidget[] = [
-  { id: 'projects', title: t('프로젝트', 'Projects'), desc: t('프로젝트 목록 · 카드', 'Project list and cards'), ui: '프로젝트 위젯', size: { w: 4, h: 4 }, min: { w: 2, h: 3 }, at: { x: 0, y: 0 } },
-  { id: 'calendar', title: t('한 일 달력', 'Activity calendar'), desc: t('한 주의 한 일 · 마감 · 일정', "The week's work, deadlines and events"), ui: '한 일 달력 위젯', size: { w: 3, h: 4 }, min: { w: 2, h: 3 }, at: { x: 0, y: 4 } },
-  { id: 'memos', title: t('달력 메모', 'Memos'), desc: t('어디에도 속하지 않는 메모', 'Memos that belong to no project'), ui: '달력 메모 위젯', size: { w: 1, h: 4 }, min: { w: 1, h: 2 }, at: { x: 3, y: 4 } },
+  { id: 'projects', title: t('프로젝트', 'Projects'), desc: t('프로젝트 목록 · 카드', 'Project list and cards'), ui: '프로젝트 위젯', size: { w: 4, h: 3 }, min: { w: 2, h: 3 }, at: { x: 0, y: 0 } },
+  { id: 'calendar', title: t('한 일 달력', 'Activity calendar'), desc: t('한 주의 한 일 · 마감 · 일정', "The week's work, deadlines and events"), ui: '한 일 달력 위젯', size: { w: 3, h: 4 }, min: { w: 2, h: 3 }, at: { x: 0, y: 3 } },
+  { id: 'memos', title: t('달력 메모', 'Memos'), desc: t('어디에도 속하지 않는 메모', 'Memos that belong to no project'), ui: '달력 메모 위젯', size: { w: 1, h: 4 }, min: { w: 1, h: 2 }, at: { x: 3, y: 3 } },
   { id: 'answers', title: t('답할 것', 'To answer'), desc: t('모든 프로젝트에서 내 답을 기다리는 기록', 'Records waiting for your answer in every project'), ui: '답할 것 위젯', size: { w: 1, h: 3 }, min: { w: 1, h: 2 } },
   {
     id: 'notes', title: t('최근 노트', 'Recent notes'), desc: t('모든 프로젝트에서 최근 손댄 노트', 'Recently touched notes in every project'), ui: '홈 최근 노트 위젯', size: { w: 3, h: 3 }, min: { w: 1, h: 2 },

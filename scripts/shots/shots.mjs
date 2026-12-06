@@ -173,7 +173,7 @@ try {
     }
     if (name === 'home-memos') {
       // 달력 메모는 기본 배치에서 달력 오른쪽 1칸(12/6 결정). 기본과 같은 배치를 넣어 앞 화면이 바꾼 배치가 남지 않게 한다. 찍은 뒤 되돌린다
-      const layouts = { home: [{ id: 'projects', x: 0, y: 0, w: 4, h: 4 }, { id: 'calendar', x: 0, y: 4, w: 3, h: 4 }, { id: 'memos', x: 3, y: 4, w: 1, h: 4 }] }
+      const layouts = { home: [{ id: 'projects', x: 0, y: 0, w: 4, h: 3 }, { id: 'calendar', x: 0, y: 3, w: 3, h: 4 }, { id: 'memos', x: 3, y: 3, w: 1, h: 4 }] }
       const put = await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts } }) })
       if (!put.ok) problems.push(`${name}: 예제 배치를 넣지 못함 (${put.status})`)
       const res = await fetch(`${base}api/memos`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: options.lang === 'en' ? 'Ask about the room for the group meeting' : '그룹 미팅 장소 물어보기' }) })
@@ -761,7 +761,7 @@ if (problems.length) {
 console.log(`\n화면 ${SCREENS.length + (options.sample === 'subjects' ? 0 : PHONES.length)}개를 찍었습니다: ${path.relative(root, out)}/`)
 
 /**
- * 첫 화면 배치 고치기를 손처럼 해 본다 (12/5 격자 위젯): 작업을 ⋮⋮로 맨 왼쪽 칸에 끌어 놓고, 주제의 모서리를 한 칸 왼쪽으로 끌고,
+ * 첫 화면 배치 고치기를 손처럼 해 본다 (12/5 격자 위젯): 확인 항목(work)을 ⋮⋮로 맨 왼쪽 칸에 끌어 놓고, 주제의 모서리를 한 칸 왼쪽으로 끌고,
  * 소개 손잡이에서 ↓, 주제 손잡이에서 Shift+→. 단계마다 서버의 ui.layouts를 다시 읽어 바뀐 값을 견주고, 읽은 값을 찍는다
  */
 async function tryLayoutEdit(page, base, problems) {
@@ -787,7 +787,7 @@ async function tryLayoutEdit(page, base, problems) {
   const corner = (id) => `[data-widget="${id}"] [data-ui="위젯 크기 바꾸기"]`
   await drag(handle('work'), -3 * step, 0)
   const a = await read()
-  check(of(a, 'work')?.x === 0, '작업을 맨 왼쪽 칸으로 끌기', a)
+  check(of(a, 'work')?.x === 0, '확인 항목을 맨 왼쪽 칸으로 끌기', a)
   const topics = of(a, 'topics')
   await drag(corner('topics'), -step, 0)
   const b = await read()
