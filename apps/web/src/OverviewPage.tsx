@@ -300,6 +300,9 @@ function SortMenu<T extends string>({ ui, tip, list, value, onPick }: { ui: stri
   return <MoreMenu small icon={Icon.sort} tip={tip} ui={ui} on={value !== list[0]!.id} items={list.map((x) => ({ label: x.label, checked: value === x.id, radio: { group: t('정렬', 'Sort') }, onClick: () => onPick(x.id) }))} />
 }
 
+/** 접은 상자는 맨 위부터 보인다: 펼쳐 내린 자리에 남으면 앞쪽 카드가 가려진다 (12/6) */
+const atTop = (open: boolean) => (el: HTMLDivElement | null) => { if (el && !open) el.scrollTop = 0 }
+
 /**
  * 위젯 크기에 맞는 카드 수 (12/5): 한 줄의 카드 수는 폭에서(카드 폭 --kc-card-width에 가장 가깝게), 줄 수는 위젯 안 남은 높이에서 잰다.
  * ratio = 카드 높이 ÷ 폭 (주제 4/3, 노트 1). 못 보인 카드의 「n개 더 보기」는 머리줄에 둬 높이를 쓰지 않는다.
@@ -322,7 +325,9 @@ function useCardFit(ratio: number, list = false) {
       // 접은 화면(2칸 · 폰)에서는 위젯이 내용 높이라 아래 끝 대신 최대 높이(--wg-max)로 잰다
       const cap = body ? parseFloat(getComputedStyle(body).maxHeight) : NaN
       const bottom = body ? body.getBoundingClientRect().top + (Number.isFinite(cap) ? cap : body.getBoundingClientRect().height) : 0
-      const avail = body ? bottom - el.getBoundingClientRect().top : rowH
+      // 펼쳐 내린 상자 안에서 재도 같은 답이 나오게 내린 만큼 되돌려 잰다
+      const lift = el.closest('.ov-scroll')?.scrollTop ?? 0
+      const avail = body ? bottom - (el.getBoundingClientRect().top + lift) : rowH
       const rowsIn = (h: number) => Math.max(1, Math.floor((h + gap) / (rowH + gap)))
       const rows = rowsIn(avail)
       setFit((f) => f.perRow === perRow && f.rows === rows ? f : { perRow, rows })
@@ -389,7 +394,7 @@ function TopicsWidget({ rid, project, pc, view, onChanged, onSaved }: { rid: str
         {topics.length > 0 && <TextButton sm muted data-ui="새 주제" onClick={() => void createTopic()}>{t('＋ 주제 만들기', '＋ New topic')}</TextButton>}
         <SortMenu ui="주제 정렬" tip={t('주제 정렬 · 즐겨찾기는 늘 앞에', 'Sort topics · favorites first')} list={SORTS} value={topicSort} onPick={setTopicSort} />
       </div>
-      <div className={`ov-scroll${expanded ? ' open' : ''}`}>
+      <div ref={atTop(expanded)} className={`ov-scroll${expanded ? ' open' : ''}`}>
         {/* 주제를 받지 못했으면 빈 목록(주제 만들기만)으로 보이지 않게 이유를 적는다 (11/21) */}
         {overview.error && !data ? <p className="muted">{t(`주제를 읽지 못했습니다: ${overview.error.message}`, `Could not read the topics: ${overview.error.message}`)}</p>
         // 주제가 하나도 없으면 빈 칸에 만들기 안내 (읽는 중에는 비워 둔다)
@@ -447,7 +452,9 @@ function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSave
     .then(() => { onChanged(); onSaved(n.star ? t(`"${n.title}"${eulReul(n.title)} 즐겨찾기에서 뺐습니다`, `Removed "${n.title}" from favorites`) : t(`"${n.title}"${eulReul(n.title)} 즐겨찾기에 넣었습니다`, `Added "${n.title}" to favorites`)) }).catch(fail)
   const create = () => void createNoteAsk(rapi, rid, null, onChanged, onSaved, fail)
   // 만들기는 머리줄에 있어 칸을 모두 노트가 쓴다
-  const cap = expanded ? recent.length : amount === 'fit' ? Math.max(1, fit.perRow * fit.rows) : amount
+  // 고른 양(6 · 12개)도 칸에 들어가는 만큼만 보이고, 나머지는 「더 보기」로 편다 (12/6 「더 보기로 통일」)
+  const room = Math.max(1, fit.perRow * fit.rows)
+  const cap = expanded ? recent.length : amount === 'fit' ? room : Math.min(amount, room)
   const shown = recent.slice(0, cap)
   const more = recent.length - shown.length
 
@@ -462,7 +469,7 @@ function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSave
         {(notes.length > 0 || list) && <TextButton sm muted data-ui="새 노트" onClick={create}>{t('＋ 노트 만들기', '＋ New note')}</TextButton>}
         <SortMenu ui="노트 정렬" tip={t('노트 정렬 · 즐겨찾기는 늘 앞에', 'Sort notes · favorites first')} list={RECENT_SORTS} value={noteSort} onPick={setNoteSort} />
       </div>
-      <div className={`ov-scroll${expanded || amount !== 'fit' ? ' open' : ''}`}>
+      <div ref={atTop(expanded)} className={`ov-scroll${expanded ? ' open' : ''}`}>
         {list ? (
           <div ref={gridRef} data-ui="최근 손댄 노트">
             <ul className="now-list ov-note-list">

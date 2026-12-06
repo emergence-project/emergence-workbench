@@ -1,5 +1,5 @@
 // 라이브러리 첫 화면(지식 · 논문 · 그림) 위젯이 같이 쓰는 조각: 칸에 맞추기, 점검 · 통계 줄, 작은 줄 목록. 격자는 parts/WidgetGrid.tsx, 위젯 목록은 libraryLayouts.ts
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import type { WidgetPeriod } from '@rw/core'
 import { periodStart } from './topicNotes'
 import { fitClass, MoreToggle, PERIOD_LABEL } from './parts/WidgetGrid'
@@ -13,15 +13,16 @@ export const inPeriod = (ms: number | undefined, period: WidgetPeriod) => period
 export const periodNote = (period: WidgetPeriod) => (period === 'all' ? undefined : PERIOD_LABEL[period])
 
 /** useFit의 답: 목록 상자(ref, class는 cls), 보일 수 n, 머리줄에 둘 「n개 더 보기 ▾ · 접기 ▴」(toggle) */
-export interface Fit { ref: RefObject<HTMLDivElement | null>; n: number; cls: string; toggle: ReactNode }
+export interface Fit { ref(el: HTMLDivElement | null): void; n: number; cls: string; toggle: ReactNode }
 
 /**
  * 위젯 칸에 다 들어가는 항목 수 (12/6): 모두 그린 뒤, 위젯 아래 끝을 넘는 첫 항목부터 뺀다. 격자 · 줄 목록 모두 앞에서부터 채우므로 한 번에 센다.
  * lead는 항목 앞의 다른 칸(만들기 카드) 수, 목록 뒤의 글은 남긴다. 접은 화면(2칸 · 폰)에서는 위젯이 내용 높이라 아래 끝 대신 위젯의 최대 높이로 잰다.
- * 못 보인 것은 머리줄의 toggle로 펴 목록 상자 안에서 내린다 (12/6 사용자 결정 「더 보기로 통일」)
+ * 못 보인 것은 머리줄의 toggle로 펴 목록 상자 안에서 내린다 (12/6 사용자 결정 「더 보기로 통일」). 펼쳐도 넘치지 않으면 접고, 접을 때는 안의 스크롤을 맨 위로 돌린다.
+ * 목록 상자가 늦게 그려져도(자료가 온 뒤) 새로 그려져도(카드 ↔ 목록) 다시 재고 지켜보도록 ref는 함수다
  */
 export function useFit(total: number, key: string, lead = 0, ui?: string): Fit {
-  const ref = useRef<HTMLDivElement>(null)
+  const [el, setEl] = useState<HTMLDivElement | null>(null)
   const [size, setSize] = useState(0)
   const [open, setOpen] = useState(false)
   const full = `${key}|${total}|${size}|${open}`
@@ -31,9 +32,15 @@ export function useFit(total: number, key: string, lead = 0, ui?: string): Fit {
   // 그린 뒤 항목 높이가 바뀌면(미리보기가 늦게 읽힘) 다시 잰다. 줄이기만 하므로 되풀이되지 않는다
   const [tick, setTick] = useState(0)
   useLayoutEffect(() => {
-    const el = ref.current
     const body = el?.closest('.wg-body')
-    if (!el || !body || open) return
+    if (!el || !body) return
+    if (open) {
+      // 펼쳐도 넘치지 않으면(목록이 줄었음) 접는다: 숨긴 것이 없는데 「접기」만 남지 않게
+      if (el.scrollHeight <= el.clientHeight + 1) setOpen(false)
+      return
+    }
+    // 접은 상자는 맨 위부터 보인다
+    el.scrollTop = 0
     const cap = parseFloat(getComputedStyle(body).maxHeight)
     const box = body.getBoundingClientRect()
     // 목록 뒤의 글(출처 한 줄 등)은 보이게 그만큼 남긴다
@@ -44,23 +51,22 @@ export function useFit(total: number, key: string, lead = 0, ui?: string): Fit {
     const kids = [...el.children].filter((k) => k.getClientRects().length > 0)
     const over = kids.findIndex((k) => k.getBoundingClientRect().bottom > bottom)
     if (over >= 0) setFit({ key: full, n: Math.max(0, Math.min(n, over - lead)) })
-  }, [full, n, lead, tick, open])
+  }, [el, full, n, lead, tick, open])
   useEffect(() => {
-    const body = ref.current?.closest('.wg-body')
-    if (!body || typeof ResizeObserver === 'undefined') return
+    const body = el?.closest('.wg-body')
+    if (!el || !body || typeof ResizeObserver === 'undefined') return
     const measure = () => {
       const cap = parseFloat(getComputedStyle(body).maxHeight)
       setSize(body.clientWidth * 10000 + (Number.isFinite(cap) ? cap : body.clientHeight))
     }
     const ro = new ResizeObserver(measure)
     ro.observe(body)
-    const list = ref.current
     const grow = new ResizeObserver(() => setTick((x) => x + 1))
-    if (list) grow.observe(list)
+    grow.observe(el)
     return () => { ro.disconnect(); grow.disconnect() }
-  }, [])
+  }, [el])
   const toggle = <MoreToggle more={total - n} open={open} ui={ui} onToggle={() => setOpen((v) => !v)} />
-  return { ref, n, cls: fitClass(open), toggle }
+  return { ref: setEl, n, cls: fitClass(open), toggle }
 }
 
 /** 점검 · 통계 한 줄. turn이면 수가 주황 알약(사용자 차례), 아니면 옅은 수이고 0이면 흐리게 */

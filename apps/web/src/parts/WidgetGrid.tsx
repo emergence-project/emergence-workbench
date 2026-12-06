@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import {
   addWidget, foldLayout, GRID_COLS, GRID_GAP_PX, GRID_ROW_PX, GRID_WIDE_COLS, gridColsFor, moveWidget, nudgeWidget, removeWidget, resizeWidget, settle,
   type WidgetAmount, type WidgetPeriod, type WidgetPlace, type WidgetSize, type WidgetView,
@@ -283,31 +283,45 @@ export function MoreToggle({ more, open, cut = more > 0, onToggle, ui = '더 보
 /** 펼칠 상자의 class: 접혀 있으면 자르고, 펴면 위젯 안에서 내린다 */
 export const fitClass = (open: boolean) => `wg-fit${open ? ' open' : ''}`
 
+/** useClip의 답: 잴 상자(ref, class는 cls), 숨긴 항목 수(more), 칸이 넘치는가(cut), 펼쳤는가(open)와 펴고 접기(toggle) */
+export interface Clip { ref(el: HTMLDivElement | null): void; more: number; cut: boolean; open: boolean; toggle(): void; cls: string }
+
 /**
  * 그린 뒤 재서 자르기 (12/6): 상자(ref) 아래 끝을 넘는 항목(items 선택자)을 숨기고(data-cut, 자리는 그대로) 그 수를 센다. extra는 숨기되 세지 않는다(만들기 줄 등).
- * 줄 목록 · 카드 · 표처럼 모양이 제각각인 위젯(앱 홈 프로젝트 · 달력 · 메모)에 쓴다. 상자가 바뀌면(보기 바꿈) key를 바꾼다. 자료를 잘라 그리는 위젯은 각자 수를 센다(useFit · NowPanel · useCardFit)
+ * 줄 목록 · 카드 · 표처럼 모양이 제각각인 위젯(앱 홈 프로젝트 · 달력 · 메모)에 쓴다. 자료를 잘라 그리는 위젯은 각자 수를 센다(useFit · NowPanel · useCardFit)
+ * 펼친 상태도 여기서 맡는다: reset(보기 · 필터 · 주)이 바뀌거나 펼쳐도 넘치지 않으면 접고, 접을 때는 안의 스크롤을 맨 위로 돌린다.
+ * 상자가 늦게 그려지거나(자료가 온 뒤) 새로 그려져도(보기 바꿈 · 위젯을 뺐다 더함) 다시 재도록 ref는 함수다
  */
-export function useClip(open: boolean, items: string, extra?: string, key?: string): { ref: RefObject<HTMLDivElement | null>; more: number; cut: boolean } {
-  const ref = useRef<HTMLDivElement>(null)
+export function useClip(items: string, extra?: string, reset?: string): Clip {
+  const [el, setEl] = useState<HTMLDivElement | null>(null)
+  const [open, setOpen] = useState(false)
   const [state, setState] = useState({ more: 0, cut: false })
+  const [seen, setSeen] = useState(reset)
+  if (seen !== reset) { setSeen(reset); setOpen(false) }
   useLayoutEffect(() => {
-    const el = ref.current
     if (!el) return
+    // 접은 상자는 맨 위부터 보인다 (펼쳐 내린 자리에 남으면 위쪽 항목이 가려진 채 단추도 사라진다)
+    if (!open) el.scrollTop = 0
     const measure = () => {
       const bottom = el.getBoundingClientRect().bottom + 0.5
+      // 펼쳤을 때는 숨기지 않고 넘는 수만 센다 (펼친 상자는 내려 있을 수 있어 내린 만큼 더해 잰다)
+      const lift = open ? el.scrollTop : 0
       const mark = (sel: string) => {
         let n = 0
         for (const k of el.querySelectorAll<HTMLElement>(sel)) {
-          const rects = k.getClientRects().length > 0
-          const over = !open && rects && k.getBoundingClientRect().bottom > bottom
-          k.toggleAttribute('data-cut', over)
+          const over = k.getClientRects().length > 0 && k.getBoundingClientRect().bottom + lift > bottom
+          k.toggleAttribute('data-cut', !open && over)
           if (over) n++
         }
         return n
       }
       const more = mark(items)
       if (extra) mark(extra)
-      const cut = !open && el.scrollHeight > el.clientHeight + 1
+      const over = el.scrollHeight > el.clientHeight + 1
+      // 펼쳐도 넘치지 않으면(목록이 줄었음) 접는다: 숨긴 것이 없는데 「접기」만 남지 않게
+      if (open && !over && more === 0) { setOpen(false); return }
+      // 숨긴 항목이 하나라도 있으면 단추를 띄운다 (반 픽셀 넘침도 숨기므로 넘침 판정과 따로 센다)
+      const cut = !open && (more > 0 || over)
       setState((s) => s.more === more && s.cut === cut ? s : { more, cut })
     }
     measure()
@@ -319,6 +333,6 @@ export function useClip(open: boolean, items: string, extra?: string, key?: stri
     const mo = new MutationObserver(() => { for (const k of el.children) ro.observe(k); measure() })
     mo.observe(el, { childList: true, subtree: true })
     return () => { ro.disconnect(); mo.disconnect() }
-  }, [open, items, extra, key])
-  return { ref, ...state }
+  }, [el, open, items, extra])
+  return { ref: setEl, ...state, open, toggle: () => setOpen((v) => !v), cls: fitClass(open) }
 }

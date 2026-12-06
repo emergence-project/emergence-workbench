@@ -18,7 +18,7 @@ import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
 import { IconButton } from './parts/Button'
-import { fitClass, MoreToggle, useClip, WidgetGrid } from './parts/WidgetGrid'
+import { MoreToggle, useClip, WidgetGrid } from './parts/WidgetGrid'
 import { homeDefs } from './homeLayout'
 import { AnswersWidget, HomeNotesWidget, MemosWidget } from './HomeWidgets'
 import type { WidgetPlace } from '@rw/core'
@@ -99,8 +99,8 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
   const [dragging, setDragging] = useState<string | null>(null)
   const [over, setOver] = useState<string | null>(null)
   // 칸에 들어가지 않는 프로젝트: 줄 · 카드를 세고, 빈 안내는 숨기기만 (12/6 「더 보기로 통일」). 등록은 내리는 곳 밖이라 늘 보인다
-  const [moreOpen, setMoreOpen] = useState(false)
-  const fit = useClip(moreOpen, '.hp-rows > .hp-row, .hp-cards > .pcard', '.hp-empty', view)
+  // 보기 · 필터를 바꾸면 접는다
+  const fit = useClip('.hp-rows > .hp-row, .hp-cards > .pcard', '.hp-empty', `${view}|${kind}|${state}`)
   const drop = (to: string) => {
     const from = dragging
     setDragging(null); setOver(null)
@@ -160,7 +160,7 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
           ))}
         </Segmented>
         <span className="sp" />
-        <MoreToggle more={fit.more} cut={fit.cut} open={moreOpen} noun={t('프로젝트', 'projects')} ui="프로젝트 더 보기" onToggle={() => setMoreOpen((v) => !v)} />
+        <MoreToggle more={fit.more} cut={fit.cut} open={fit.open} noun={t('프로젝트', 'projects')} ui="프로젝트 더 보기" onToggle={fit.toggle} />
       </div>
       {all.length > 0 && (
         <div className="hp-filters">
@@ -178,14 +178,14 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
           <div className="hp-row hp-th" role="row">
             <span role="columnheader">{t('상태', 'Status')}</span><span role="columnheader">{t('프로젝트', 'Project')}</span><span role="columnheader">{t('분야', 'Field')}</span><span role="columnheader" className="hp-time">{t('최근 작업', 'Last worked')}</span>
           </div>
-          <div ref={fit.ref} className={`hp-rows ${fitClass(moreOpen)}`} role="rowgroup">
+          <div ref={fit.ref} className={`hp-rows ${fit.cls}`} role="rowgroup">
             {shown.map((r) => <ProjectRow key={r.id} {...rowOf(r)} />)}
             {shown.length === 0 && all.length > 0 && <Empty className="hp-empty">{t(`${PROJECT_STATE_LABEL[state]} 중인 ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind]} `}프로젝트가 없습니다.`, `No ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind].toLowerCase()} `}projects with status "${PROJECT_STATE_LABEL[state]}".`)}</Empty>}
           </div>
           {canAdd && <button className="hp-row hp-add" data-ui="연구 등록 카드" title={t('GitHub 저장소나 이 컴퓨터 폴더에서', 'From a GitHub repository or a folder on this computer')} onClick={onRegister}>{t('＋ 프로젝트 등록', '＋ Register project')}</button>}
         </div>
       ) : (<>
-        <div ref={fit.ref} className={`hp-scroll ${fitClass(moreOpen)}`}>
+        <div ref={fit.ref} className={`hp-scroll ${fit.cls}`}>
           <div className="hp-cards" data-ui="카드 목록">
             {shown.map((r) => <ProjectCard key={r.id} {...rowOf(r)} />)}
           </div>
