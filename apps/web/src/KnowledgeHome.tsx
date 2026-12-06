@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { WidgetAmount, WidgetPeriod, WidgetPlace, WidgetView } from '@rw/core'
 import { InfoOrAgent } from './AgentSide'
 import { createPortal } from 'react-dom'
-import { api, conceptsApi, learnApi, type ConceptBrief, type ConceptRow, type ConceptCheck, type ConceptIssue, type IdCount, type LibraryInfo } from './api'
+import { api, conceptsApi, learnApi, type ConceptBrief, type ConceptRow, type ConceptCheck, type ConceptIssue, type IdCount, type LibraryInfo, type SubjectCount } from './api'
 import { useAgentEdits } from './projectQueries'
 import { askText } from './askText'
 import { conceptCounts, pushRecent, readOpened, useKnowledge } from './ConceptNotes'
@@ -16,13 +17,20 @@ import { showKnowledgeList } from './knowledgeListState'
 import { t, HERE, josa } from './i18n'
 import { Empty } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
+import { WidgetGrid } from './parts/WidgetGrid'
+import { libraryDefs } from './libraryLayouts'
+import { inPeriod, ListWidget, periodNote, StatWidget, useFit, type StatRow } from './LibraryWidgets'
+import { subjectTree } from './knowledgeSubjects'
 
 /**
- * 지식 첫 화면 (라이브러리 L1, 설계 결정 2026-10-06 "라이브러리 첫 화면" · "지식 점검 기준").
- * 맨 위 찾기 칸(11/9, 논문 첫 화면과 같은 칸), 그 아래 ① 최근 노트(연 것 · 고친 것을 한 목록, 문서 카드 격자 · 맨 앞 점선 카드 "＋ 개념노트 만들기", 11/30) ② 왼쪽 점검(사용자 차례, 주황 수) · 오른쪽 통계(이상 종류).
- * 오른쪽 칸은 라이브러리 정보(저장 위치 · 라이브러리 관리). 숫자는 서버 색인(GET /api/concepts/brief)에서 온다.
+ * 지식 첫 화면 (라이브러리 L1, 설계 결정 2026-10-06 "라이브러리 첫 화면" · "지식 점검 기준"). 12/6부터 위젯 격자(parts/WidgetGrid.tsx, 배치는 설정 ui.layouts.knowledge).
+ * 기본 배치는 그 전 화면 그대로: 맨 위 찾기 칸(11/9, 논문 첫 화면과 같은 칸), 최근 노트(연 것 · 고친 것을 한 목록, 문서 카드 격자 · 맨 앞 점선 카드 "＋ 개념노트 만들기", 11/30),
+ * 왼쪽 점검(사용자 차례, 주황 수) · 오른쪽 통계(이상 종류). 더할 수 있는 위젯은 분류 · 지도 미리 보기.
+ * 오른쪽 칸은 라이브러리 정보(저장 위치 · 라이브러리 관리, 위젯이 아님). 숫자는 서버 색인(GET /api/concepts/brief)에서 온다.
  */
-export function KnowledgeHome({ info, rightOpen = true, onChanged, onSaved }: { info: LibraryInfo; rightOpen?: boolean; onChanged(): void; onSaved(msg: string): void }) {
+export function KnowledgeHome({ info, rightOpen = true, layout, onLayout, onChanged, onSaved }: {
+  info: LibraryInfo; rightOpen?: boolean; layout?: readonly WidgetPlace[]; onLayout(next: WidgetPlace[] | undefined): void; onChanged(): void; onSaved(msg: string): void
+}) {
   const [brief, setBrief] = useState<ConceptBrief | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [opened, setOpened] = useState<ConceptRow[]>([])
@@ -31,65 +39,36 @@ export function KnowledgeHome({ info, rightOpen = true, onChanged, onSaved }: { 
   // 수정 검토 줄은 에이전트가 고친 개념노트와 내 문단에 대한 제안(승인 · 거절을 기다리는 것, 12/1)을 함께 센다: 둘 다 같은 화면에서 정한다
   const edits = { reviews: (editList?.reviews.length ?? 0) + (editList?.suggestions.length ?? 0), attempts: editList?.attempts.length ?? 0 }
   const load = useCallback(() => {
-    conceptsApi.brief(RECENT).then((b) => { setBrief(b); setError(null) }).catch((e: Error) => setError(e.message))
+    conceptsApi.brief(RECENT_MAX).then((b) => { setBrief(b); setError(null) }).catch((e: Error) => setError(e.message))
     const ids = readOpened().map((x) => x.id)
     if (ids.length) conceptsApi.rows(ids).then(setOpened).catch(() => setOpened([]))
   }, [])
   // 라이브러리가 바뀌면(info) 다시 센다 — 바깥(에이전트 · 다른 편집기)에서 고친 것도 보이게
   useEffect(() => { load() }, [load, info])
 
-  const recent = brief ? mergeRecent(brief.recent, opened, readOpened()) : []
-  const check = brief ? CHECK.filter((c) => c.of(brief).count > 0) : []
-  const editRows = EDIT_ROWS.filter((r) => edits[r.key] > 0)
+  const check: StatRow[] | null = brief && [
+    ...EDIT_ROWS.map((r) => ({ key: r.key, label: r.label, text: r.name, tip: r.tip, count: edits[r.key], go: () => go({ page: 'review', scope: 'library' }) })),
+    ...CHECK.map((c) => ({ key: c.key, label: c.label, text: c.name, tip: c.tip, count: c.of(brief).count, go: () => showKnowledgeList({ check: c.key as ConceptCheck, showEmpty: true }) })),
+  ]
+  const stats: StatRow[] | null = brief && STATS.map((c) => ({ key: c.key, label: c.label, text: c.name, tip: c.tip, count: c.of(brief).count, go: () => showKnowledgeList({ issue: c.key as ConceptIssue, showEmpty: true }) }))
+
+  const defs = libraryDefs('knowledge', {
+    find: () => <div className="kh-find"><KnowledgeFind /></div>,
+    recent: (p) => <RecentNotes brief={brief} opened={opened} period={p.period} amount={p.amount} view={p.view} onChanged={onChanged} onSaved={onSaved} onDrafted={load} />,
+    check: () => <StatWidget ui="점검" rowUi="점검 줄" turn rows={check} title={t('점검', 'Check')} empty={t('지금 확인 항목이 없습니다.', 'Nothing to review right now.')}
+      tip={t('연구가 쓰는 노트(프로젝트 노트 · 원고가 링크한 개념노트와 그 노트가 링크한 전제 한 단계)와 에이전트가 쓴 초안 가운데 사용자가 볼 것', 'What you need to look at among notes used by research (concept notes linked from project notes or manuscripts, plus the prerequisites they link one step further) and agent drafts')}
+      note={brief ? t(`연구가 쓰는 노트 ${brief.check.used}`, `Notes used by research ${brief.check.used}`) : undefined} />,
+    stats: () => <StatWidget ui="통계" rowUi="통계 줄" rows={stats} title={t('통계', 'Stats')} note={brief ? t(`노트 ${brief.total}`, `Notes ${brief.total}`) : undefined} />,
+    subjects: () => <SubjectsWidget info={info} />,
+    map: () => <MapWidget info={info} />,
+  })
 
   return (
     <main className="kn-page kh-page" data-ui="지식 첫 화면">
       <div className={`kh-layout${rightOpen ? '' : ' no-right'}`}>
         <div className="scroll kh-main">
           {error && <div className="banner danger">{t(`첫 화면 숫자를 읽지 못했습니다: ${error}`, `Could not read the counts for this page: ${error}`)}</div>}
-          <div className="kh-find"><KnowledgeFind /></div>
-          <section className="kh-sec" data-ui="최근 노트">
-            <h2 className="kh-h"><TextButton inherit className="lh-h-link" onClick={() => showKnowledgeList({}, true)}>{t('최근 노트', 'Recent notes')}</TextButton></h2>
-            {/* 최근 노트는 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 원문 앞부분을 옅게, 아래 제목 · 분류 · 시각 */}
-            <div className="doc-cards kh-cards">
-              <MakeConcept look="card" onChanged={onChanged} onSaved={onSaved} onDrafted={load} />
-              {recent.map((r) => (
-                <DocCard key={r.id} ui="최근 노트 줄" item={r.title} onOpen={() => openConcept(r.id)}
-                  preview={{ key: `concept:${r.id}:${r.at ?? 0}`, load: () => conceptsApi.read(r.id).then((d) => d.body) }}
-                  title={r.title} titleTip={r.title} metaTip={r.subject || undefined}
-                  meta={<>{r.subject && <span className="kcard-fill">{lastSubject(r.subject)}</span>}<span>{t(`${r.at ? `${dayOf(r.at)} ` : ''}${r.kind === 'opened' ? '열었음' : '고침'}`, `${r.kind === 'opened' ? 'Opened' : 'Edited'}${r.at ? ` ${dayOf(r.at).toLowerCase()}` : ''}`)}</span></>} />
-              ))}
-            </div>
-            {brief && recent.length === 0 && <Empty className="kh-empty">{t('아직 개념노트가 없습니다. 위 "개념노트 만들기"로 더합니다.', 'No concept notes yet. Add one with "New concept note" above.')}</Empty>}
-          </section>
-          <div className="kh-cols">
-            <section className="kh-sec" data-ui="점검">
-              <h2 className="kh-h" title={t('연구가 쓰는 노트(프로젝트 노트 · 원고가 링크한 개념노트와 그 노트가 링크한 전제 한 단계)와 에이전트가 쓴 초안 가운데 사용자가 볼 것', 'What you need to look at among notes used by research (concept notes linked from project notes or manuscripts, plus the prerequisites they link one step further) and agent drafts')}>{check.length + editRows.length > 0 && <span className="turn-dot kh-dot" aria-hidden />}{t('점검', 'Check')}{brief && <span className="kh-h-n">{t(`연구가 쓰는 노트 ${brief.check.used}`, `Notes used by research ${brief.check.used}`)}</span>}</h2>
-              {editRows.map((r) => (
-                <button key={r.key} className="kh-stat" data-ui="점검 줄" data-ui-item={r.label} title={r.tip} onClick={() => go({ page: 'review', scope: 'library' })}>
-                  <span className="kh-stat-name">{r.name}</span><span className="rail-count">{edits[r.key]}</span>
-                </button>
-              ))}
-              {brief && check.length + editRows.length === 0 && <Empty className="kh-empty">{t('지금 확인 항목이 없습니다.', 'Nothing to review right now.')}</Empty>}
-              {brief && check.map((c) => {
-                const v = c.of(brief)
-                return (
-                  <button key={c.key} className="kh-stat" data-ui="점검 줄" data-ui-item={c.label} title={c.tip} onClick={() => showKnowledgeList({ check: c.key as ConceptCheck, showEmpty: true })}>
-                    <span className="kh-stat-name">{c.name}</span><span className="rail-count">{v.count}</span>
-                  </button>
-                )
-              })}
-            </section>
-            <section className="kh-sec" data-ui="통계">
-              <h2 className="kh-h">{t('통계', 'Stats')}{brief && <span className="kh-h-n">{t(`노트 ${brief.total}`, `Notes ${brief.total}`)}</span>}</h2>
-              {brief && STATS.map((c) => (
-                <button key={c.key} className="kh-stat" data-ui="통계 줄" data-ui-item={c.label} title={c.tip} disabled={c.of(brief).count === 0}
-                  onClick={() => showKnowledgeList({ issue: c.key as ConceptIssue, showEmpty: true })}>
-                  <span className="kh-stat-name">{c.name}</span><span className="kh-count">{c.of(brief).count}</span>
-                </button>
-              ))}
-            </section>
-          </div>
+          <WidgetGrid defs={defs} layout={layout} onLayout={onLayout} ui="지식 첫 화면 위젯" />
         </div>
         {/* 오른쪽 사이드바: 제목줄 단추 · ⌥⌘\로 여닫는다 (시안 10/6) */}
         {rightOpen && <InfoOrAgent ui="라이브러리 정보" onSaved={onSaved}>
@@ -100,7 +79,71 @@ export function KnowledgeHome({ info, rightOpen = true, onChanged, onSaved }: { 
   )
 }
 
+/** 최근 노트 위젯: 연 것 · 고친 것을 합쳐 최근 것부터. 카드(문서 카드, 맨 앞 만들기 카드) 또는 목록, 기간 · 보이는 양은 위젯 고르기 */
+function RecentNotes({ brief, opened, period, amount, view, onChanged, onSaved, onDrafted }: {
+  brief: ConceptBrief | null; opened: ConceptRow[]; period: WidgetPeriod; amount: WidgetAmount; view: WidgetView; onChanged(): void; onSaved(msg: string): void; onDrafted(): void
+}) {
+  const all = brief ? mergeRecent(brief.recent, opened, readOpened(), amount === 'fit' ? RECENT : amount) : []
+  const recent = all.filter((r) => inPeriod(r.at, period))
+  const [ref, n] = useFit(recent.length, `${view}|${recent.map((r) => r.id).join(' ')}`, 1)
+  const when = (r: (typeof recent)[number]) => t(`${r.at ? `${dayOf(r.at)} ` : ''}${r.kind === 'opened' ? '열었음' : '고침'}`, `${r.kind === 'opened' ? 'Opened' : 'Edited'}${r.at ? ` ${dayOf(r.at).toLowerCase()}` : ''}`)
+  return (
+    <section className="kh-sec" data-ui="최근 노트">
+      <h2 className="kh-h"><TextButton inherit className="lh-h-link" onClick={() => showKnowledgeList({}, true)}>{t('최근 노트', 'Recent notes')}</TextButton>{periodNote(period) && <span className="kh-h-n">{periodNote(period)}</span>}</h2>
+      {/* 최근 노트는 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 원문 앞부분을 옅게, 아래 제목 · 분류 · 시각 */}
+      {view === 'cards' ? (
+        <div ref={ref} className="doc-cards kh-cards">
+          <MakeConcept look="card" onChanged={onChanged} onSaved={onSaved} onDrafted={onDrafted} />
+          {recent.slice(0, n).map((r) => (
+            <DocCard key={r.id} ui="최근 노트 줄" item={r.title} onOpen={() => openConcept(r.id)}
+              preview={{ key: `concept:${r.id}:${r.at ?? 0}`, load: () => conceptsApi.read(r.id).then((d) => d.body) }}
+              title={r.title} titleTip={r.title} metaTip={r.subject || undefined}
+              meta={<>{r.subject && <span className="kcard-fill">{lastSubject(r.subject)}</span>}<span>{when(r)}</span></>} />
+          ))}
+        </div>
+      ) : (
+        <div ref={ref} className="kh-rows">
+          <MakeConcept onChanged={onChanged} onSaved={onSaved} onDrafted={onDrafted} />
+          {recent.slice(0, n).map((r) => (
+            <button key={r.id} className="kh-row" data-ui="최근 노트 줄" data-ui-item={r.title} title={r.subject || r.title} onClick={() => openConcept(r.id)}>
+              <span className="kh-title">{r.title}</span><span className="kh-subject">{r.subject && lastSubject(r.subject)}</span><span className="kh-subject">{when(r)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {brief && recent.length === 0 && <Empty className="kh-empty">{all.length
+        ? t('이 기간에 연 노트 · 고친 노트가 없습니다.', 'No notes opened or edited in this period.')
+        : t('아직 개념노트가 없습니다. 위 "개념노트 만들기"로 더합니다.', 'No concept notes yet. Add one with "New concept note" above.')}</Empty>}
+    </section>
+  )
+}
+
+/** 분류 위젯 (더할 수 있음, 12/6): 맨 위 분류와 그 노트 수. 누르면 그 분류로 거른 목록 */
+function SubjectsWidget({ info }: { info: LibraryInfo }) {
+  const [subjects, setSubjects] = useState<SubjectCount[] | null>(null)
+  useEffect(() => { let live = true; conceptsApi.subjects({}).then((s) => { if (live) setSubjects(s) }).catch(() => { if (live) setSubjects([]) }); return () => { live = false } }, [info])
+  const roots = subjects ? subjectTree(subjects).filter((s) => s.path).sort((a, b) => b.count - a.count) : null
+  return <ListWidget ui="분류" rowUi="분류 줄" allUi="분류 모두 보기" title={t('분류', 'Subjects')} note={roots ? String(roots.length) : undefined} onAll={() => showKnowledgeList()}
+    empty={t('분류가 없습니다.', 'No subjects yet.')}
+    rows={roots && roots.map((s) => ({ key: s.path, title: s.name, item: s.name, end: s.count, tip: s.path, go: () => showKnowledgeList({ subjectPrefix: s.path }) }))} />
+}
+
+/** 지도 미리 보기 위젯 (더할 수 있음, 12/6): 링크가 많은 개념노트(전제 + 이어지는 개념). 누르면 지도에서 그 노트에 초점 */
+function MapWidget({ info }: { info: LibraryInfo }) {
+  const { data } = useKnowledge(info)
+  const topics = data?.topics.filter((k) => k.concept) ?? null
+  const links = topics?.reduce((n, k) => n + k.links.length, 0) ?? 0
+  const top = topics && [...topics].sort((a, b) => b.links.length + b.linkedBy.length - (a.links.length + a.linkedBy.length)).filter((k) => k.links.length + k.linkedBy.length > 0)
+  return <ListWidget ui="지도 미리 보기" rowUi="지도 미리 보기 줄" allUi="지도 열기" title={t('지도', 'Map')} onAll={() => go({ page: 'kmap' })}
+    note={topics ? t(`노트 ${topics.length} · 링크 ${links}`, `Notes ${topics.length} · Links ${links}`) : undefined}
+    empty={t('링크로 이어진 노트가 없습니다.', 'No linked notes yet.')}
+    rows={top && top.map((k) => ({ key: k.key, title: k.title, item: k.title, sub: k.subject ? lastSubject(k.subject) : undefined, end: k.links.length + k.linkedBy.length,
+      tip: t(`전제 ${k.links.length} · 이어지는 개념 ${k.linkedBy.length}`, `Prerequisites ${k.links.length} · Leads to ${k.linkedBy.length}`), go: () => go({ page: 'kmap', topic: k.key }) }))} />
+}
+
+/** 최근 노트: 크기에 맞춤이면 그 전 화면처럼 8장까지, 보이는 양을 고르면 그만큼 (서버에서 넉넉히 받는다) */
 const RECENT = 8
+const RECENT_MAX = 12
 type BriefRow = { key: string; /** data-ui-item (한국어 그대로) */ label: string; name: string; tip: string; of(b: ConceptBrief): IdCount }
 
 /** 점검 (사용자 차례). 0인 줄은 숨긴다 */

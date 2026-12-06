@@ -34,18 +34,23 @@ export interface WidgetDef {
   size: WidgetSize
   min: WidgetSize
   at?: { x: number; y: number }
+  /** 위젯 밖으로 떠 나오는 판(찾기 결과 등)을 자르지 않는다. 내용은 제 칸 안에 맞춰야 한다 */
+  spill?: boolean
   /** 위젯이 받는 고르기와 처음 값 (⋯ 메뉴). 둘 이상 고를 수 있는 것만 메뉴에 나온다 */
   options?: { period?: readonly WidgetPeriod[]; amount?: readonly WidgetAmount[]; view?: readonly WidgetView[] }
   defaults?: { period?: WidgetPeriod; amount?: WidgetAmount; view?: WidgetView }
   render(place: Required<Pick<WidgetPlace, 'period' | 'amount' | 'view'>> & WidgetPlace): ReactNode
 }
 
+/** 배치 계산에 쓰는 위젯 정의의 부분 (그리는 함수 없이) */
+export type WidgetShape = Pick<WidgetDef, 'id' | 'size' | 'min' | 'at'>
+
 /** 코드의 기본 배치: at이 있는 위젯 */
-export const defaultLayout = (defs: readonly WidgetDef[]): WidgetPlace[] =>
+export const defaultLayout = (defs: readonly WidgetShape[]): WidgetPlace[] =>
   settle(defs.flatMap((d) => d.at ? [{ id: d.id, x: d.at.x, y: d.at.y, w: d.size.w, h: d.size.h }] : []))
 
 /** 저장된 배치를 이 화면의 위젯에 맞춘다: 없으면 기본 배치, 모르는 위젯은 빼고, 최소 크기보다 작으면 늘린다 */
-export function resolveLayout(defs: readonly WidgetDef[], stored: readonly WidgetPlace[] | undefined): WidgetPlace[] {
+export function resolveLayout(defs: readonly WidgetShape[], stored: readonly WidgetPlace[] | undefined): WidgetPlace[] {
   if (!stored) return defaultLayout(defs)
   return settle(stored.flatMap((p) => {
     const d = defs.find((x) => x.id === p.id)
@@ -197,7 +202,7 @@ export function WidgetGrid({ defs, layout, onLayout, ui, className }: {
           const items = editing ? optionItems(d, p) : []
           const place = { ...p, period: p.period ?? d.defaults?.period ?? 'all', amount: p.amount ?? d.defaults?.amount ?? 'fit', view: p.view ?? d.defaults?.view ?? 'cards' }
           return (
-            <section key={p.id} className={`wg-item${drag?.id === p.id ? ' is-drag' : ''}`} data-ui={d.ui} data-widget={p.id}
+            <section key={p.id} className={`wg-item${d.spill ? ' wg-spill' : ''}${drag?.id === p.id ? ' is-drag' : ''}`} data-ui={d.ui} data-widget={p.id}
               style={cols === 1
                 ? capStyle(p.h)
                 : cols === 2

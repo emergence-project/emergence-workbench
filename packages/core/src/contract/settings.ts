@@ -14,7 +14,7 @@ const choice = <K extends Key>(k: K) =>
   z.custom<(typeof UI_OPTIONS)[K][number]>((v) => (UI_OPTIONS[k] as readonly unknown[]).includes(v), { message: `Expected one of ${UI_OPTIONS[k].join(', ')}` })
 
 /** 위젯 하나의 자리 (home-layout.ts): 그 화면 종류가 아는 id, 격자 안의 칸 · 줄, 고르기 값 */
-const widgetPlace = (kind: LayoutKind) => z.object({
+const widgetPlace = <K extends LayoutKind>(kind: K) => z.object({
   id: z.enum(LAYOUT_WIDGETS[kind]),
   x: z.number().int().min(0).max(GRID_COLS - 1),
   y: z.number().int().min(0),
@@ -24,9 +24,14 @@ const widgetPlace = (kind: LayoutKind) => z.object({
   amount: z.union([z.literal('fit'), z.literal(WIDGET_AMOUNTS.filter((a) => a !== 'fit'))]).optional(),
   view: z.enum(WIDGET_VIEWS).optional(),
 }).strict().refine((p) => p.x + p.w <= GRID_COLS, { message: `x + w must be at most ${GRID_COLS}` })
-const widgetList = (kind: LayoutKind) => z.array(widgetPlace(kind)).refine((list) => new Set(list.map((p) => p.id)).size === list.length, { message: 'Widget ids must be unique' })
+const widgetList = <K extends LayoutKind>(kind: K) => z.array(widgetPlace(kind)).refine((list) => new Set(list.map((p) => p.id)).size === list.length, { message: 'Widget ids must be unique' })
 /** 첫 화면 배치: 화면 종류마다 위젯 목록 (없는 종류는 기본 배치) */
-export const ScreenLayouts = z.object({ project: widgetList('project').optional() }).strict()
+export const ScreenLayouts = z.object({
+  project: widgetList('project').optional(),
+  knowledge: widgetList('knowledge').optional(),
+  papers: widgetList('papers').optional(),
+  figures: widgetList('figures').optional(),
+}).strict()
 
 export const UiSettings = z.object({
   language: choice('language'),

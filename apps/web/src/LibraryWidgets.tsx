@@ -1,0 +1,122 @@
+// 라이브러리 첫 화면(지식 · 논문 · 그림) 위젯이 같이 쓰는 조각: 칸에 맞추기, 점검 · 통계 줄, 작은 줄 목록. 격자는 parts/WidgetGrid.tsx, 위젯 목록은 libraryLayouts.ts
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import type { WidgetPeriod } from '@rw/core'
+import { periodStart } from './topicNotes'
+import { PERIOD_LABEL } from './parts/WidgetGrid'
+import { Empty } from './parts/Empty'
+import { TextButton } from './parts/Button'
+import { t } from './i18n'
+
+/** 기간 안의 것인가 (오늘 0시 · 이번 주 월요일 · 이번 달 1일부터). 때를 모르면 전체에서만 */
+export const inPeriod = (ms: number | undefined, period: WidgetPeriod) => period === 'all' || (ms !== undefined && ms >= periodStart(period))
+/** 제목 옆에 옅게: 고른 기간 (전체면 없음) */
+export const periodNote = (period: WidgetPeriod) => (period === 'all' ? undefined : PERIOD_LABEL[period])
+
+/**
+ * 위젯 칸에 다 들어가는 항목 수 (12/6): 모두 그린 뒤, 위젯 아래 끝을 넘는 첫 항목부터 뺀다. 격자 · 줄 목록 모두 앞에서부터 채우므로 한 번에 센다.
+ * lead는 항목 앞의 다른 칸(만들기 카드) 수, 목록 뒤의 글은 남긴다. 접은 화면(2칸 · 폰)에서는 위젯이 내용 높이라 아래 끝 대신 위젯의 최대 높이로 잰다
+ */
+export function useFit(total: number, key: string, lead = 0): [RefObject<HTMLDivElement | null>, number] {
+  const ref = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState(0)
+  const full = `${key}|${total}|${size}`
+  const [fit, setFit] = useState({ key: '', n: total })
+  if (fit.key !== full) setFit({ key: full, n: total })
+  const n = fit.key === full ? fit.n : total
+  // 그린 뒤 항목 높이가 바뀌면(미리보기가 늦게 읽힘) 다시 잰다. 줄이기만 하므로 되풀이되지 않는다
+  const [tick, setTick] = useState(0)
+  useLayoutEffect(() => {
+    const el = ref.current
+    const body = el?.closest('.wg-body')
+    if (!el || !body) return
+    const cap = parseFloat(getComputedStyle(body).maxHeight)
+    const box = body.getBoundingClientRect()
+    // 목록 뒤의 글(출처 한 줄 등)은 보이게 그만큼 남긴다
+    let after = 0
+    for (let sib = el.nextElementSibling; sib; sib = sib.nextElementSibling) after += sib.getBoundingClientRect().height + parseFloat(getComputedStyle(sib).marginTop || '0')
+    const bottom = box.top + (Number.isFinite(cap) ? cap : box.height) - after + 0.5
+    // 보이지 않는 칸(파일 고르기 input 등)은 세지 않는다
+    const kids = [...el.children].filter((k) => k.getClientRects().length > 0)
+    const over = kids.findIndex((k) => k.getBoundingClientRect().bottom > bottom)
+    if (over >= 0) setFit({ key: full, n: Math.max(0, Math.min(n, over - lead)) })
+  }, [full, n, lead, tick])
+  useEffect(() => {
+    const body = ref.current?.closest('.wg-body')
+    if (!body || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      const cap = parseFloat(getComputedStyle(body).maxHeight)
+      setSize(body.clientWidth * 10000 + (Number.isFinite(cap) ? cap : body.clientHeight))
+    }
+    const ro = new ResizeObserver(measure)
+    ro.observe(body)
+    const list = ref.current
+    const grow = new ResizeObserver(() => setTick((x) => x + 1))
+    if (list) grow.observe(list)
+    return () => { ro.disconnect(); grow.disconnect() }
+  }, [])
+  return [ref, n]
+}
+
+/** 점검 · 통계 한 줄. turn이면 수가 주황 알약(사용자 차례), 아니면 옅은 수이고 0이면 흐리게 */
+export interface StatRow { key: string; label: string; text: string; tip: string; count: number; go(): void }
+
+/** 점검 · 통계 위젯: 제목(사용자 차례가 있으면 주황 점), 제목 옆 옅은 글, 줄 목록. 칸에 들어가는 줄만 */
+export function StatWidget({ ui, rowUi, title, tip, note, rows, turn, empty }: {
+  ui: string; rowUi: string; title: string; tip?: string; note?: string
+  /** null이면 읽는 중 */
+  rows: StatRow[] | null
+  /** 점검: 0인 줄은 숨기고 수는 주황 알약 */
+  turn?: boolean
+  empty?: string
+}) {
+  const shown = (rows ?? []).filter((r) => !turn || r.count > 0)
+  const [ref, n] = useFit(shown.length, shown.map((r) => `${r.key}${r.count}`).join(' '))
+  return (
+    <section className="kh-sec" data-ui={ui}>
+      <h2 className="kh-h" title={tip}>{turn && shown.length > 0 && <span className="turn-dot kh-dot" aria-hidden />}{title}{note && <span className="kh-h-n">{note}</span>}</h2>
+      {rows && shown.length === 0 && empty && <Empty className="kh-empty">{empty}</Empty>}
+      <div ref={ref} className="kh-rows">
+        {shown.slice(0, n).map((c) => (
+          <button key={c.key} className="kh-stat" data-ui={rowUi} data-ui-item={c.label} title={c.tip} disabled={!turn && c.count === 0} onClick={c.go}>
+            <span className="kh-stat-name">{c.text}</span><span className={turn ? 'rail-count' : 'kh-count'}>{c.count}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** 작은 줄 목록 위젯 한 줄: 이름 · 옅은 설명 · 오른쪽 수 */
+export interface ListRow { key: string; title: ReactNode; item: string; sub?: string; end?: ReactNode; tip?: string; go(): void }
+
+/**
+ * 더할 수 있는 작은 위젯 (분류 · 지도 미리 보기 · 프로젝트별 논문 · 쓰는 노트 없는 그림): 제목과 수, 칸에 들어가는 줄, 제목 줄 오른쪽 「모두 보기 ›」.
+ * 이미 받아 둔 자료로만 그린다
+ */
+export function ListWidget({ ui, rowUi, title, note, rows, empty, onAll, allUi }: {
+  ui: string; rowUi: string; title: string; note?: string
+  /** null이면 읽는 중 */
+  rows: ListRow[] | null
+  empty: string; onAll(): void; allUi: string
+}) {
+  const list = rows ?? []
+  const [ref, n] = useFit(list.length, list.map((r) => r.key).join(' '))
+  return (
+    <section className="kh-sec" data-ui={ui}>
+      <h2 className="kh-h">
+        <TextButton inherit className="lh-h-link" onClick={onAll}>{title}</TextButton>{note && <span className="kh-h-n">{note}</span>}
+        <span className="sp" /><TextButton sm data-ui={allUi} onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</TextButton>
+      </h2>
+      {!rows && <Empty className="kh-empty">{t('읽는 중…', 'Loading…')}</Empty>}
+      {rows && list.length === 0 && <Empty className="kh-empty">{empty}</Empty>}
+      <div ref={ref} className="kh-rows">
+        {list.slice(0, n).map((r) => (
+          <button key={r.key} className="kh-stat lw-row" data-ui={rowUi} data-ui-item={r.item} title={r.tip} onClick={r.go}>
+            <span className="lw-text"><span className="kh-stat-name">{r.title}</span>{r.sub && <span className="kh-subject">{r.sub}</span>}</span>
+            {r.end !== undefined && <span className="kh-count">{r.end}</span>}
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}

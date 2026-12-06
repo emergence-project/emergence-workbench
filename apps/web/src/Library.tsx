@@ -1,4 +1,4 @@
-import { parseBlock, updateBlockMeta, type LatexTemplate } from '@rw/core'
+import { parseBlock, updateBlockMeta, type LatexTemplate, type WidgetPlace } from '@rw/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type CompileResult, knowledgeApi, latexApi, topicKey, type KnowledgeTopic, type LibraryInfo, type LibraryKind } from './api'
 import { useQuery } from '@tanstack/react-query'
@@ -194,8 +194,11 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
  * Markdown 개념노트는 ConceptNoteView, 아직 LaTeX인 것은 예전 편집기, 옮기기 전 Study 노트는 읽기만.
  * 지도는 지식 안의 따로 된 페이지(KnowledgeMapPage, 사이드바 "지도" 줄), "공부할 것"은 첫 화면의 만들기 메뉴와 점검 "초안 검토"로 합쳤다.
  */
-export function LibraryPage({ info, topic, rightOpen = true, onChanged, onSaved }: {
-  info: LibraryInfo | null; topic?: string; rightOpen?: boolean; onChanged(): void; onSaved(msg: string): void
+export function LibraryPage({ info, topic, rightOpen = true, layout, onLayout, onChanged, onSaved }: {
+  info: LibraryInfo | null; topic?: string; rightOpen?: boolean
+  /** 첫 화면 위젯 배치 (설정 ui.layouts.knowledge, 12/6) */
+  layout?: readonly WidgetPlace[]; onLayout(next: WidgetPlace[] | undefined): void
+  onChanged(): void; onSaved(msg: string): void
 }) {
   const { data, error } = useKnowledge(info)
   const topics = data?.topics ?? []
@@ -204,7 +207,7 @@ export function LibraryPage({ info, topic, rightOpen = true, onChanged, onSaved 
   const sel = topic ? topics.find((t) => t.key === topic) ?? topics.find((t) => t.concept?.id === topic) ?? topics.find((t) => t.names.includes(topicKey(topic))) : undefined
 
   if (!info?.path) return <NoLibrary loading={!info} />
-  if (!topic) return <KnowledgeHome info={info} rightOpen={rightOpen} onChanged={onChanged} onSaved={onSaved} />
+  if (!topic) return <KnowledgeHome info={info} rightOpen={rightOpen} layout={layout} onLayout={onLayout} onChanged={onChanged} onSaved={onSaved} />
   return (
     <main className="kn-page" data-ui="지식">
       {error && <div className="banner danger">{t('개념노트 목록을 읽지 못했습니다', 'Could not read the concept note list')}: {error}</div>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addWidget, foldLayout, gridColsFor, layoutOrder, moveWidget, normalizeLayout, normalizeLayouts, nudgeWidget, removeWidget, resizeWidget, settle, type WidgetPlace } from './home-layout'
+import { addWidget, foldLayout, LAYOUT_KINDS, LAYOUT_WIDGETS, withLayout, gridColsFor, layoutOrder, moveWidget, normalizeLayout, normalizeLayouts, nudgeWidget, removeWidget, resizeWidget, settle, type WidgetPlace } from './home-layout'
 import { DEFAULT_UI, normalizeUi } from './ui-settings'
 import { UiSettings } from './contract/settings'
 
@@ -92,6 +92,23 @@ describe('reading stored layouts', () => {
     expect(normalizeLayouts({ home: [], project: [{ id: 'work', x: 0, y: 0, w: 1, h: 2, amount: 'fit' }] })).toEqual({ project: [{ id: 'work', x: 0, y: 0, w: 1, h: 2, amount: 'fit' }] })
     expect(normalizeLayouts({ home: [] })).toBeUndefined()
   })
+  it('reads the library home kinds and drops ids of another kind (12/6)', () => {
+    expect(LAYOUT_KINDS).toEqual(['project', 'knowledge', 'papers', 'figures'])
+    expect(normalizeLayout('knowledge', [{ id: 'find', x: 0, y: 0, w: 4, h: 1 }, { id: 'intro', x: 0, y: 1, w: 3, h: 2 }, { id: 'map', x: 0, y: 1, w: 2, h: 3 }]))
+      .toEqual([{ id: 'find', x: 0, y: 0, w: 4, h: 1 }, { id: 'map', x: 0, y: 1, w: 2, h: 3 }])
+    expect(normalizeLayout('papers', [{ id: 'recent', x: 0, y: 0, w: 2, h: 3 }, { id: 'opened', x: 0, y: 0, w: 2, h: 3, period: 'week', amount: 6, view: 'list' }]))
+      .toEqual([{ id: 'opened', x: 0, y: 0, w: 2, h: 3, period: 'week', amount: 6, view: 'list' }])
+    expect(normalizeLayout('figures', [{ id: 'opened', x: 0, y: 0, w: 2, h: 3 }, { id: 'unused', x: 2, y: 4, w: 2, h: 3 }])).toEqual([{ id: 'unused', x: 2, y: 0, w: 2, h: 3 }])
+    expect(Object.keys(normalizeLayouts({ knowledge: [], papers: [], figures: [], home: [] }) ?? {})).toEqual(['knowledge', 'papers', 'figures'])
+  })
+  it('replaces one kind and keeps the others (withLayout)', () => {
+    const knowledge = [{ id: 'find', x: 0, y: 0, w: 4, h: 1 }]
+    const both = withLayout(normalizeLayouts({ project: base }), 'knowledge', knowledge)
+    expect(both).toEqual({ project: base, knowledge })
+    expect(withLayout(both, 'project', undefined)).toEqual({ knowledge })
+    expect(withLayout(both, 'knowledge', [{ id: 'intro', x: 0, y: 0, w: 1, h: 1 }])).toEqual({ project: base, knowledge: [] })
+    expect(withLayout(undefined, 'figures', undefined)).toEqual({})
+  })
 })
 
 describe('layouts in UI settings', () => {
@@ -110,6 +127,13 @@ describe('layouts in UI settings', () => {
     const bad = (p: object) => UiSettings.safeParse({ ...DEFAULT_UI, layouts: { project: [{ id: 'notes', x: 0, y: 0, w: 1, h: 1, ...p }] } }).success
     expect([bad({ id: 'future' }), bad({ x: 2, w: 3 }), bad({ w: 0 }), bad({ h: 13 }), bad({ period: 'year' }), bad({ amount: 7 }), bad({ view: 'grid' }), bad({ x: 0.5 })]).toEqual([false, false, false, false, false, false, false, false])
     expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { home: [] } }).success).toBe(false)
+    // 라이브러리 첫 화면 (12/6): 종류마다 제 위젯 id만
+    for (const kind of LAYOUT_KINDS) {
+      const all = LAYOUT_WIDGETS[kind].map((id, i) => ({ id, x: 0, y: i, w: 1, h: 1 }))
+      expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { [kind]: all } }).success).toBe(true)
+    }
+    expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { knowledge: [{ id: 'notes', x: 0, y: 0, w: 1, h: 1 }] } }).success).toBe(false)
+    expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { figures: [{ id: 'opened', x: 0, y: 0, w: 1, h: 1 }] } }).success).toBe(false)
     expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { project: [{ id: 'work', x: 0, y: 0, w: 1, h: 1 }, { id: 'work', x: 1, y: 0, w: 1, h: 1 }] } }).success).toBe(false)
   })
 })

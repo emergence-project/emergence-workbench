@@ -81,6 +81,10 @@ export const DEFAULT_SCREENS = [
   ['knowledge-map', '#/library/map', '지식 지도 그림'],
   ['knowledge-map-focus', '#/library/map/planargraph', '지식 지도 미리 보기 내용'],
   ['knowledge-make', '#/library', '개념노트 만들기 메뉴', '개념노트 만들기'],
+  // 라이브러리 첫 화면의 격자 위젯 (12/6): 넓은 창(1600, 본문이 4칸)에서 배치 고치기를 켠 모습과 「+ 위젯」 목록, 실제로 끌고 키보드로 고쳐 본다(shots.mjs)
+  ['knowledge-layout', '#/library', '위젯 고치기 줄', '배치 고치기'],
+  ['knowledge-layout-add', '#/library', '위젯 더하기 목록', ['배치 고치기', '위젯 더하기']],
+  ['knowledge-layout-drag', '#/library', '위젯 고치기 줄', '배치 고치기'],
   ['knowledge-note', '#/library/t/planargraph', '개념노트'],
   ['knowledge-edit', '#/library/t/planargraph', '개념노트 편집기', '고치기'],
   // 아직 없는 개념노트 (11/30 결정 2 B): 예제 Discharging method가 링크한 [[Planar map coloring]]. 제목 · 「아직 없는 노트」 · 가리키는 곳 · 만들기 · 비슷한 노트 (다크는 --theme dark로)

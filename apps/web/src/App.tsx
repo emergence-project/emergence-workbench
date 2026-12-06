@@ -1,4 +1,4 @@
-import { LIBRARY_RID, RESEARCH_TARGET, sameNoteFile, normalizeLayout, type UiSettings, type WidgetPlace } from '@rw/core'
+import { LIBRARY_RID, RESEARCH_TARGET, sameNoteFile, withLayout, type LayoutKind, type UiSettings, type WidgetPlace } from '@rw/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, subscribeEvents, type Chat, type RecordFile, type ResearchListItem, type ResearchSummary, type WorkbenchEvent } from './api'
@@ -248,12 +248,9 @@ export function App() {
     setUi((prev) => { const next = { ...prev, ...patch }; applyUi(next); return next })
     api.saveSettings(patch).catch((e: Error) => flash(t(`설정을 저장하지 못했습니다 — ${e.message}`, `Could not save settings: ${e.message}`)))
   }, [flash])
-  // 첫 화면 위젯 배치 (12/5): 화면 종류마다 하나. 배치는 통째로 보낸다(서버가 layouts 전체를 바꾼다), undefined면 그 종류를 기본으로
-  const setProjectLayout = (next: WidgetPlace[] | undefined) => {
-    const { project: _old, ...rest } = ui.layouts ?? {}
-    // 화면의 배치(아무 id)를 이 종류가 아는 위젯만으로 읽어 보낸다
-    changeUi({ layouts: next ? { ...rest, project: normalizeLayout('project', next) } : rest })
-  }
+  // 첫 화면 위젯 배치 (12/5, 라이브러리 첫 화면 12/6): 화면 종류마다 하나. 배치는 통째로 보낸다(서버가 layouts 전체를 바꾼다), undefined면 그 종류를 기본으로.
+  // 화면의 배치(아무 id)는 그 종류가 아는 위젯만으로 읽어 보낸다
+  const setScreenLayout = (kind: LayoutKind, next: WidgetPlace[] | undefined) => changeUi({ layouts: withLayout(ui.layouts, kind, next) })
   /** 사이드바를 쓰는 전역 화면 (지식: 개념노트 목록) */
   const globalSide = globalPageOf(route.page)?.side
   const globalRightAble = globalRightHere.current = !!globalPageOf(route.page)?.right?.(route)
@@ -399,7 +396,7 @@ export function App() {
       )
       case 'overview': return (
         <OverviewPage rid={rid} rapi={rapi} summary={summary} notes={notes} project={current?.title ?? summary.research.title} pc={projectColor(rid)} anchor={route.page === 'overview' ? route.anchor : undefined}
-          listed={current} all={researches ?? []} onProfile={setProfile} layout={ui.layouts?.project} onLayout={setProjectLayout}
+          listed={current} all={researches ?? []} onProfile={setProfile} layout={ui.layouts?.project} onLayout={(next) => setScreenLayout('project', next)}
           onChanged={() => { changed(); notesChanged() }} onSaved={flash} />
       )
     }
@@ -448,7 +445,7 @@ export function App() {
         {showSide && <aside className="side" data-ui="사이드바">
           <SideResize edge="left" />
           {globalSide ? (
-            <div className="side-scroll">{globalSide({ route, version, library, onLibraryChanged: libraryChanged, ui, onUi: changeUi, onSaved: flash, rightOpen: globalRightAble && globalRight, sideOpen: showSide, onSide: () => setSideOpen(true) })}</div>
+            <div className="side-scroll">{globalSide({ route, version, library, onLibraryChanged: libraryChanged, ui, onUi: changeUi, onLayout: setScreenLayout, onSaved: flash, rightOpen: globalRightAble && globalRight, sideOpen: showSide, onSide: () => setSideOpen(true) })}</div>
           ) : current && <>
             {/* 프로젝트 이름은 제목줄에만 둔다 (10/3 피드백: 중복 없애기) */}
             <div className="side-scroll project-side-scroll">
@@ -459,7 +456,7 @@ export function App() {
         </aside>}
 
         <CrashScreen inside resetKey={location.hash}>{globalPageOf(route.page) ? (<>
-          {globalPageOf(route.page)!.render({ route, version, library, onLibraryChanged: libraryChanged, ui, onUi: changeUi, onSaved: flash, rightOpen: globalRightAble && globalRight, sideOpen: showSide, onSide: () => setSideOpen(true) })}
+          {globalPageOf(route.page)!.render({ route, version, library, onLibraryChanged: libraryChanged, ui, onUi: changeUi, onLayout: setScreenLayout, onSaved: flash, rightOpen: globalRightAble && globalRight, sideOpen: showSide, onSide: () => setSideOpen(true) })}
           {/* 그 화면 본문의 제목을 왼쪽 사이드바 목차로 (pageToc.tsx, 11/30) */}
           <PageHeadingToc />
         </>) : route.page === 'home' ? (
