@@ -721,7 +721,8 @@ try {
         }
         // 줄의 hover 배경(좌우로 나감)이 자르는 상자에 잘리지 않는다 (12/6)
         for (const row of document.querySelectorAll('.wg-fit .now-row')) {
-          const box = row.closest('.wg-fit').getBoundingClientRect(), r = row.getBoundingClientRect()
+          const box = row.closest('.wg-fit')?.getBoundingClientRect(), r = row.getBoundingClientRect()
+          if (!box) continue
           if (r.left < box.left - 0.5 || r.right > box.right + 0.5) { out.push(`${row.closest('[data-widget]')?.getAttribute('data-widget')}: 줄 hover 배경이 잘림`); break }
         }
         // 프로젝트 등록은 내리는 곳 밖에 고정 (12/6 사용자 결정)
