@@ -761,7 +761,7 @@ if (problems.length) {
 console.log(`\n화면 ${SCREENS.length + (options.sample === 'subjects' ? 0 : PHONES.length)}개를 찍었습니다: ${path.relative(root, out)}/`)
 
 /**
- * 첫 화면 배치 고치기를 손처럼 해 본다 (12/5 격자 위젯): 확인 항목(work)을 ⋮⋮로 맨 왼쪽 칸에 끌어 놓고, 주제의 모서리를 한 칸 왼쪽으로 끌고,
+ * 첫 화면 배치 고치기를 손처럼 해 본다 (12/5 격자 위젯): 할 일(todo)을 ⋮⋮로 맨 왼쪽 칸에 끌어 놓고, 주제의 모서리를 한 칸 왼쪽으로 끌고,
  * 소개 손잡이에서 ↓, 주제 손잡이에서 Shift+→. 단계마다 서버의 ui.layouts를 다시 읽어 바뀐 값을 견주고, 읽은 값을 찍는다
  */
 async function tryLayoutEdit(page, base, problems) {
@@ -785,9 +785,9 @@ async function tryLayoutEdit(page, base, problems) {
   }
   const handle = (id) => `[data-widget="${id}"] [data-ui="위젯 옮기기"]`
   const corner = (id) => `[data-widget="${id}"] [data-ui="위젯 크기 바꾸기"]`
-  await drag(handle('work'), -3 * step, 0)
+  await drag(handle('todo'), -2 * step, 0)
   const a = await read()
-  check(of(a, 'work')?.x === 0, '확인 항목을 맨 왼쪽 칸으로 끌기', a)
+  check(of(a, 'todo')?.x === 0, '할 일을 맨 왼쪽 칸으로 끌기', a)
   const topics = of(a, 'topics')
   await drag(corner('topics'), -step, 0)
   const b = await read()
