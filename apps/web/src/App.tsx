@@ -248,7 +248,7 @@ export function App() {
     setUi((prev) => { const next = { ...prev, ...patch }; applyUi(next); return next })
     api.saveSettings(patch).catch((e: Error) => flash(t(`설정을 저장하지 못했습니다 — ${e.message}`, `Could not save settings: ${e.message}`)))
   }, [flash])
-  // 첫 화면 위젯 배치 (12/5, 라이브러리 첫 화면 12/6): 화면 종류마다 하나. 배치는 통째로 보낸다(서버가 layouts 전체를 바꾼다), undefined면 그 종류를 기본으로.
+  // 첫 화면 위젯 배치 (12/5, 라이브러리 첫 화면 · 앱 홈 12/6): 화면 종류마다 하나. 배치는 통째로 보낸다(서버가 layouts 전체를 바꾼다), undefined면 그 종류를 기본으로.
   // 화면의 배치(아무 id)는 그 종류가 아는 위젯만으로 읽어 보낸다
   const setScreenLayout = (kind: LayoutKind, next: WidgetPlace[] | undefined) => changeUi({ layouts: withLayout(ui.layouts, kind, next) })
   /** 사이드바를 쓰는 전역 화면 (지식: 개념노트 목록) */
@@ -460,7 +460,7 @@ export function App() {
           {/* 그 화면 본문의 제목을 왼쪽 사이드바 목차로 (pageToc.tsx, 11/30) */}
           <PageHeadingToc />
         </>) : route.page === 'home' ? (
-          researches ? <HomePage researches={researches} issues={issues.counts} judgeTasks={issues.tasks} agentEdits={issues.edits} askRecords={issues.records} flowTurns={issues.problems} onReordered={(list) => setResearches(list)} onRegister={() => setDialog('register')} onSaved={flash} /> : <main className="stage full"><section className="pane"><div className="page-body"><p className="muted">{error ?? t('불러오는 중…', 'Loading…')}</p></div></section></main>
+          researches ? <HomePage researches={researches} issues={issues.counts} judgeTasks={issues.tasks} agentEdits={issues.edits} askRecords={issues.records} flowTurns={issues.problems} layout={ui.layouts?.home} onLayout={(next) => setScreenLayout('home', next)} onReordered={(list) => setResearches(list)} onRegister={() => setDialog('register')} onSaved={flash} /> : <main className="stage full"><section className="pane"><div className="page-body"><p className="muted">{error ?? t('불러오는 중…', 'Loading…')}</p></div></section></main>
         ) : !rid || !summary || !rapi ? (
           <main className="stage full">
             <section className="pane">
