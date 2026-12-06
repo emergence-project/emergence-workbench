@@ -34,18 +34,23 @@ export interface WidgetDef {
   size: WidgetSize
   min: WidgetSize
   at?: { x: number; y: number }
+  /** 위젯 밖으로 떠 나오는 판(찾기 결과 등)을 자르지 않는다. 내용은 제 칸 안에 맞춰야 한다 */
+  spill?: boolean
   /** 위젯이 받는 고르기와 처음 값 (⋯ 메뉴). 둘 이상 고를 수 있는 것만 메뉴에 나온다 */
   options?: { period?: readonly WidgetPeriod[]; amount?: readonly WidgetAmount[]; view?: readonly WidgetView[] }
   defaults?: { period?: WidgetPeriod; amount?: WidgetAmount; view?: WidgetView }
   render(place: Required<Pick<WidgetPlace, 'period' | 'amount' | 'view'>> & WidgetPlace): ReactNode
 }
 
+/** 배치 계산에 쓰는 위젯 정의의 부분 (그리는 함수 없이) */
+export type WidgetShape = Pick<WidgetDef, 'id' | 'size' | 'min' | 'at'>
+
 /** 코드의 기본 배치: at이 있는 위젯 */
-export const defaultLayout = (defs: readonly WidgetDef[]): WidgetPlace[] =>
+export const defaultLayout = (defs: readonly WidgetShape[]): WidgetPlace[] =>
   settle(defs.flatMap((d) => d.at ? [{ id: d.id, x: d.at.x, y: d.at.y, w: d.size.w, h: d.size.h }] : []))
 
 /** 저장된 배치를 이 화면의 위젯에 맞춘다: 없으면 기본 배치, 모르는 위젯은 빼고, 최소 크기보다 작으면 늘린다 */
-export function resolveLayout(defs: readonly WidgetDef[], stored: readonly WidgetPlace[] | undefined): WidgetPlace[] {
+export function resolveLayout(defs: readonly WidgetShape[], stored: readonly WidgetPlace[] | undefined): WidgetPlace[] {
   if (!stored) return defaultLayout(defs)
   return settle(stored.flatMap((p) => {
     const d = defs.find((x) => x.id === p.id)
@@ -92,8 +97,9 @@ export function WidgetGrid({ defs, layout, onLayout, ui, className }: {
     ro?.observe(el)
     return () => ro?.disconnect()
   }, [])
-  // 좁아지면 고치기를 끝낸다
-  useEffect(() => { if (cols !== GRID_COLS) setEditing(false) }, [cols])
+  // 폰 폭이면 고치기를 끝낸다. 2칸으로 접힌 화면에서는 고치는 동안만 4칸으로 펼쳐 보인다 (12/6)
+  useEffect(() => { if (cols === 1) setEditing(false) }, [cols])
+  const view: 1 | 2 | 4 = editing ? GRID_COLS : cols
   // 설정이 다른 곳에서 바뀌면(다른 맥 · 다른 창) 고치던 사본을 버린다. 저장을 기다리는 중이면 그대로
   const layoutKey = JSON.stringify(layout ?? null)
   useEffect(() => { if (!pending.current && !drag) setDraft(null) }, [layoutKey]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -116,7 +122,7 @@ export function WidgetGrid({ defs, layout, onLayout, ui, className }: {
     if (!later) flush()
   }
 
-  const shown = foldLayout(list, cols)
+  const shown = foldLayout(list, view)
   // 2칸으로 접으면 접은 줄 하나가 격자 한 줄: 높이는 내용만큼(줄 수가 최대), 나란한 둘은 키 큰 쪽에 맞춘다
   const foldRows = [...new Set(shown.map((p) => p.y))].sort((a, b) => a - b)
   const hidden = defs.filter((d) => !list.some((p) => p.id === d.id))
@@ -174,7 +180,7 @@ export function WidgetGrid({ defs, layout, onLayout, ui, className }: {
     ]
   }
 
-  const canEdit = cols === GRID_COLS
+  const canEdit = cols !== 1
   return (
     <div className={`wg${editing ? ' is-editing' : ''}${drag ? ' is-dragging' : ''}${className ? ` ${className}` : ''}`} data-ui={ui}>
       <div className="wg-bar" data-ui="배치 머리">
@@ -189,7 +195,7 @@ export function WidgetGrid({ defs, layout, onLayout, ui, className }: {
             onClick={() => setEditing(true)}>{t('배치 고치기', 'Edit layout')}</TextButton>
         )}
       </div>
-      <div ref={box} className="wg-grid" data-cols={cols} style={cols === GRID_COLS ? { gridTemplateRows: `repeat(${rows}, ${GRID_ROW_PX}px)` } : undefined}
+      <div ref={box} className="wg-grid" data-cols={view} style={view === GRID_COLS ? { gridTemplateRows: `repeat(${rows}, ${GRID_ROW_PX}px)` } : undefined}
         onPointerMove={dragTo} onPointerUp={endDrag} onPointerCancel={cancelDrag}>
         {drag && <div className="wg-guides" aria-hidden style={{ gridRow: `1 / span ${rows + 1}` }}>{Array.from({ length: (rows + 1) * GRID_COLS }, (_, i) => <span key={i} />)}</div>}
         {shown.map((p) => {
@@ -197,10 +203,10 @@ export function WidgetGrid({ defs, layout, onLayout, ui, className }: {
           const items = editing ? optionItems(d, p) : []
           const place = { ...p, period: p.period ?? d.defaults?.period ?? 'all', amount: p.amount ?? d.defaults?.amount ?? 'fit', view: p.view ?? d.defaults?.view ?? 'cards' }
           return (
-            <section key={p.id} className={`wg-item${drag?.id === p.id ? ' is-drag' : ''}`} data-ui={d.ui} data-widget={p.id}
-              style={cols === 1
+            <section key={p.id} className={`wg-item${d.spill ? ' wg-spill' : ''}${drag?.id === p.id ? ' is-drag' : ''}`} data-ui={d.ui} data-widget={p.id}
+              style={view === 1
                 ? capStyle(p.h)
-                : cols === 2
+                : view === 2
                   ? { ...capStyle(p.h), gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${foldRows.indexOf(p.y) + 1}` }
                   : { gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${p.y + 1} / span ${p.h}` }}>
               <div className="wg-body" inert={editing}>{d.render(place)}</div>

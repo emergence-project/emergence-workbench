@@ -10,13 +10,16 @@ export const GRID_ROW_PX = 96
 export const GRID_GAP_PX = 16
 export const GRID_MAX_H = 12
 
-/** 배치를 남기는 화면 종류. 'home' · 'knowledge' · 'papers' · 'figures'는 다음 PR에서 더한다 */
-export const LAYOUT_KINDS = ['project'] as const
+/** 배치를 남기는 화면 종류: 프로젝트 첫 화면, 지식 · 논문 · 그림 라이브러리 첫 화면 (12/6). 'home'은 다음 PR에서 더한다 */
+export const LAYOUT_KINDS = ['project', 'knowledge', 'papers', 'figures'] as const
 export type LayoutKind = (typeof LAYOUT_KINDS)[number]
 
 /** 화면 종류마다 아는 위젯 id. 모르는 id(새 버전이 더한 위젯)는 읽을 때 버린다 */
 export const LAYOUT_WIDGETS = {
   project: ['intro', 'work', 'topics', 'notes', 'records', 'flows', 'reviews', 'outputs'],
+  knowledge: ['find', 'recent', 'check', 'stats', 'subjects', 'map'],
+  papers: ['find', 'opened', 'recommend', 'check', 'stats', 'projects'],
+  figures: ['find', 'recent', 'check', 'stats', 'unused'],
 } as const satisfies Record<LayoutKind, readonly string[]>
 export type WidgetId<K extends LayoutKind = LayoutKind> = (typeof LAYOUT_WIDGETS)[K][number]
 
@@ -82,12 +85,26 @@ export function normalizeLayout<K extends LayoutKind>(kind: K, raw: unknown): Wi
 export function normalizeLayouts(raw: unknown): ScreenLayouts | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
   const src: Record<string, unknown> = { ...raw }
-  const out: ScreenLayouts = {}
-  for (const kind of LAYOUT_KINDS) {
-    const list = normalizeLayout(kind, src[kind])
-    if (list) out[kind] = list
-  }
+  // 종류마다 한 줄 (모든 종류를 적었는지 satisfies가 본다). 읽을 것이 없는 종류는 뺀다
+  const out: ScreenLayouts = {
+    project: normalizeLayout('project', src.project),
+    knowledge: normalizeLayout('knowledge', src.knowledge),
+    papers: normalizeLayout('papers', src.papers),
+    figures: normalizeLayout('figures', src.figures),
+  } satisfies Record<LayoutKind, unknown>
+  for (const kind of LAYOUT_KINDS) if (!out[kind]) delete out[kind]
   return Object.keys(out).length ? out : undefined
+}
+
+/**
+ * 화면 종류 하나의 배치를 바꾼 배치 모음: next를 그 종류가 아는 위젯만으로 읽어 넣고, undefined(또는 읽을 것이 없음)면 그 종류를 빼서 기본 배치로.
+ * 서버는 layouts를 통째로 바꾸므로 다른 화면 종류의 배치는 그대로 둔다
+ */
+export function withLayout(layouts: ScreenLayouts | undefined, kind: LayoutKind, next: readonly WidgetPlace[] | undefined): ScreenLayouts {
+  const src: Record<string, unknown> = { ...layouts }
+  delete src[kind]
+  if (next) src[kind] = next
+  return normalizeLayouts(src) ?? {}
 }
 
 // ---------- 격자 계산 ----------

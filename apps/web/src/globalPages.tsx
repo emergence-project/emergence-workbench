@@ -1,4 +1,4 @@
-import type { UiSettings } from '@rw/core'
+import type { LayoutKind, UiSettings, WidgetPlace } from '@rw/core'
 import type { ReactNode } from 'react'
 import { AgentRailCount } from './AgentChats'
 import { AgentSide } from './AgentChatList'
@@ -37,6 +37,8 @@ export interface GlobalPageProps {
   onLibraryChanged(): void
   ui: UiSettings
   onUi(patch: Partial<UiSettings>): void
+  /** 첫 화면 위젯 배치 바꾸기 (설정 ui.layouts의 그 화면 종류, undefined면 기본 배치로, 12/6) */
+  onLayout(kind: LayoutKind, next: WidgetPlace[] | undefined): void
   onSaved(message: string): void
   /** 오른쪽 사이드바가 열렸는지 (right가 있는 화면만, 제목줄 단추 · ⌥⌘\로 여닫음) */
   rightOpen: boolean
@@ -79,7 +81,7 @@ export const GLOBAL_PAGES: {
     right: (r) => r.page === 'library',
     render: (p) => p.route.page === 'library' && isListRoute(p.route)
       ? <KnowledgeList info={p.library} filters={{ subjectPrefix: p.route.subjectPrefix, issue: p.route.issue, check: p.route.check, showEmpty: p.route.showEmpty }} rightOpen={p.rightOpen} onChanged={p.onLibraryChanged} onSaved={p.onSaved} />
-      : <LibraryPage info={p.library} topic={p.route.page === 'library' ? p.route.topic : undefined} rightOpen={p.rightOpen} onChanged={p.onLibraryChanged} onSaved={p.onSaved} />,
+      : <LibraryPage info={p.library} topic={p.route.page === 'library' ? p.route.topic : undefined} rightOpen={p.rightOpen} layout={p.ui.layouts?.knowledge} onLayout={(next) => p.onLayout('knowledge', next)} onChanged={p.onLibraryChanged} onSaved={p.onSaved} />,
     badge: () => <LibraryRailCount />,
   },
   // 지식 지도 (10/6: 지식 화면의 보기 단추에서 띠의 페이지로 자리만 옮김, requirements §8.1 "라이브러리 목록 화면 · 지도")
@@ -103,7 +105,7 @@ export const GLOBAL_PAGES: {
     render: (p) => (p.route.page === 'shelf' && p.route.read
       ? <PaperRead id={p.route.read} rightOpen={p.rightOpen} onSaved={p.onSaved} />
       : p.route.page === 'shelf' && !p.route.open && !isListRoute(p.route)
-      ? <PapersHome info={p.library} rightOpen={p.rightOpen} onSaved={p.onSaved} />
+      ? <PapersHome info={p.library} rightOpen={p.rightOpen} onSaved={p.onSaved} layout={p.ui.layouts?.papers} onLayout={(next) => p.onLayout('papers', next)} />
       : <PapersPage filter={p.route.page === 'shelf' ? p.route.filter : undefined} open={p.route.page === 'shelf' ? p.route.open : undefined} rightOpen={p.rightOpen} onSaved={p.onSaved} />) },
   // 그림 라이브러리 (10/5, 10/4 19:10 피드백 "반복해서 쓰는 그림을 공용 자산으로"). 10/6 L2: 첫 화면(FiguresHome)과 목록(FiguresPage)
   { page: 'figures', label: '그림', name: t('그림', 'Figures'), aria: t('그림', 'Figures'), tip: t('그림 — 노트에서 함께 쓰는 tikz · svg 그림', 'Figures: tikz and svg figures shared across notes'), icon: Icon.figures, rail: 'top',
@@ -111,7 +113,7 @@ export const GLOBAL_PAGES: {
     // 첫 화면의 라이브러리 정보, 그림 보기의 그림 정보 (11/29). 목록에는 고른 것이 없어 정보 칸이 없다
     right: (r) => r.page === 'figures' && (!!r.open || !isListRoute(r)),
     render: (p) => (p.route.page === 'figures' && !p.route.open && !isListRoute(p.route)
-      ? <FiguresHome info={p.library} rightOpen={p.rightOpen} onSaved={p.onSaved} />
+      ? <FiguresHome info={p.library} rightOpen={p.rightOpen} onSaved={p.onSaved} layout={p.ui.layouts?.figures} onLayout={(next) => p.onLayout('figures', next)} />
       : <FiguresPage filter={p.route.page === 'figures' ? p.route.filter : undefined} open={p.route.page === 'figures' ? p.route.open : undefined} rightOpen={p.rightOpen} onSaved={p.onSaved} />),
     badge: () => <FiguresRailCount /> },
   // 저자와 소속을 설정에서 옮겨 왔다 (10/4 피드백). 사이드바에 사람, 사람마다 노트 참고 문헌의 논문

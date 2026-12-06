@@ -18,7 +18,7 @@ prs: [81, 105, 334, 354, 355, 357, 358, 374, 375, 390, 394, 401, 407, 415, 418, 
 ---
 <!-- ko -->
 - **논문 라이브러리는 모든 프로젝트가 함께 쓰는 논문과 책의 목록입니다.** 사용자는 레일의 「논문」으로 라이브러리를 엽니다.
-- **첫 화면은 찾기 칸, 최근 확인한 논문, 추천 논문을 보입니다.**
+- **첫 화면은 찾기 칸, 최근 확인한 논문, 추천 논문, 점검, 통계를 보입니다.** 첫 화면은 위젯 격자입니다(12/6, 소개 › 지식 › 라이브러리 첫 화면). 사용자는 「+ 위젯」으로 프로젝트별 논문을 더합니다.
   - 「최근 확인한 논문」은 답이 온 질문이 있는 논문을 먼저 보이고, 그 카드에 「답이 온 질문 n」을 적습니다. 그다음에는 이 컴퓨터에서 최근에 연 논문을 보입니다.
   - 앱은 사용자가 정보 칸에 2초 넘게 둔 논문도 연 논문으로 셉니다.
   - 카드는 PDF의 첫 쪽을 보입니다. 이 컴퓨터에 PDF가 없으면 카드는 제목, 저자, 저널, 연도를 보입니다.
@@ -45,7 +45,7 @@ prs: [81, 105, 334, 354, 355, 357, 358, 374, 375, 390, 394, 401, 407, 415, 418, 
 - 2026-11-02 **arXiv 판과 저널 판은 한 논문이다.**
 <!-- en -->
 - **The paper library is the list of papers and books that all projects share.** Click "Papers" on the rail to open it.
-- **The home screen shows the search box, recently checked papers and recommended papers.**
+- **The home screen shows the search box, recently checked papers, recommended papers, Check and Stats.** The home screen is a widget grid (12/6, About › Knowledge › Library home). Add Papers by project with "+ Widget".
   - "Recently checked papers" shows papers with answered questions first, with the number of answers on the card. Then it shows the papers that you opened most recently on this computer.
   - The app also counts a paper as opened when you keep it in the Info column for more than two seconds.
   - A card shows the first page of the PDF. If the PDF is not on this computer, the card shows the title, authors, journal and year.
