@@ -172,7 +172,7 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'home-memos') {
-      // 달력 메모는 12/6부터 더하는 위젯: 달력을 3칸으로 줄이고 그 오른쪽에 둔 배치를 넣는다. 찍은 뒤 되돌린다
+      // 달력 메모는 기본 배치에서 달력 오른쪽 1칸(12/6 결정). 기본과 같은 배치를 넣어 앞 화면이 바꾼 배치가 남지 않게 한다. 찍은 뒤 되돌린다
       const layouts = { home: [{ id: 'projects', x: 0, y: 0, w: 4, h: 4 }, { id: 'calendar', x: 0, y: 4, w: 3, h: 4 }, { id: 'memos', x: 3, y: 4, w: 1, h: 4 }] }
       const put = await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts } }) })
       if (!put.ok) problems.push(`${name}: 예제 배치를 넣지 못함 (${put.status})`)
@@ -861,6 +861,10 @@ async function tryHomeLayoutEdit(page, base, problems) {
   await page.waitForTimeout(400)
   const a = await read()
   check(!!of(a, 'answers') && !!of(a, 'projects') && !!of(a, 'calendar'), '「+ 위젯」에서 답할 것 추가', a)
+  await page.locator('[data-widget="memos"] [data-ui="위젯 빼기"]').first().click()
+  await page.waitForTimeout(400)
+  const m = await read()
+  check(!of(m, 'memos') && !!of(m, 'calendar'), '달력 메모 ×로 빼기', m)
   const grid = await page.locator('.wg-grid').first().boundingBox()
   if (!grid) { problems.push('home-layout-drag: 격자 없음'); return }
   const step = (grid.width - 3 * 16) / 4 + 16
@@ -875,7 +879,7 @@ async function tryHomeLayoutEdit(page, base, problems) {
   await page.mouse.up()
   await page.waitForTimeout(400)
   const b = await read()
-  check(of(b, 'calendar')?.w === 3, '한 일 달력 모서리를 한 칸 왼쪽으로', b)
+  check(of(b, 'calendar')?.w === 2, '한 일 달력 모서리를 한 칸 왼쪽으로 (3 → 2칸)', b)
   const handle = page.locator('[data-widget="answers"] [data-ui="위젯 옮기기"]').first()
   await handle.focus()
   // 세 칸 오른쪽이면 달력 옆이 비어 있어 위로 당겨 올라간다 (세로 당김)
