@@ -1,18 +1,26 @@
 /**
  * 첫 화면의 위젯 배치 (12/5 사용자 결정, goals/2026-12-05-grid-home.md). 설정 config.yaml `ui.layouts`에 화면 종류마다 하나.
  * 격자는 고정이다: 가로 4칸, 줄 높이 96px, 간격 16px. 위젯 크기는 가로 칸(1–4) × 세로 줄.
+ * 넓은 본문(사이드바를 접는 등)에서는 칸 폭을 지키려고 5칸으로 편다(12/6 사용자 결정, 프로젝트 첫 화면). 5칸 배치는 따로 남긴다(화면 종류 projectWide).
  * 목록에 없는 위젯은 숨긴 것이고, 그 화면 종류의 배치가 없으면 코드의 기본 배치를 쓴다.
  * 여기는 순수 계산만 둔다(겹침 풀기 · 옮기기 · 크기 바꾸기 · 좁은 화면 접기 · 읽기). 위젯의 모양과 기본 자리는 화면(apps/web)이 정한다.
  */
 
 export const GRID_COLS = 4
+/** 넓은 본문의 칸 수 (12/6): 본문이 GRID_WIDE_PX 이상이고 그 화면에 5칸 배치가 있으면 */
+export const GRID_WIDE_COLS = 5
 export const GRID_ROW_PX = 96
 export const GRID_GAP_PX = 16
 export const GRID_MAX_H = 12
 
-/** 배치를 남기는 화면 종류: 프로젝트 첫 화면, 지식 · 논문 · 그림 라이브러리 첫 화면 (12/6), 앱 홈 (12/6) */
-export const LAYOUT_KINDS = ['project', 'knowledge', 'papers', 'figures', 'home'] as const
+/**
+ * 배치를 남기는 화면 종류: 프로젝트 첫 화면, 지식 · 논문 · 그림 라이브러리 첫 화면 (12/6), 앱 홈 (12/6).
+ * projectWide는 넓은 본문의 프로젝트 첫 화면(5칸, 12/6): 4칸 배치와 따로 남겨 한쪽을 고쳐도 다른 쪽이 흐트러지지 않는다
+ */
+export const LAYOUT_KINDS = ['project', 'projectWide', 'knowledge', 'papers', 'figures', 'home'] as const
 export type LayoutKind = (typeof LAYOUT_KINDS)[number]
+/** 화면 종류마다 격자 칸 수 */
+export const layoutCols = (kind: LayoutKind): number => kind === 'projectWide' ? GRID_WIDE_COLS : GRID_COLS
 
 /**
  * 화면 종류마다 아는 위젯 id. 모르는 id(새 버전이 더한 위젯)는 읽을 때 버린다.
@@ -20,6 +28,7 @@ export type LayoutKind = (typeof LAYOUT_KINDS)[number]
  */
 export const LAYOUT_WIDGETS = {
   project: ['intro', 'work', 'todo', 'topics', 'notes', 'records', 'flows', 'reviews', 'outputs'],
+  projectWide: ['intro', 'work', 'todo', 'topics', 'notes', 'records', 'flows', 'reviews', 'outputs'],
   knowledge: ['find', 'recent', 'check', 'stats', 'subjects', 'map'],
   papers: ['find', 'opened', 'recommend', 'check', 'stats', 'projects'],
   figures: ['find', 'recent', 'check', 'stats', 'unused'],
@@ -74,8 +83,9 @@ export function normalizeLayout<K extends LayoutKind>(kind: K, raw: unknown): Wi
     if (!isWidgetId(kind, id) || seen.has(id)) continue
     if (!isInt(r.x) || !isInt(r.y) || !isInt(r.w) || !isInt(r.h)) continue
     seen.add(id)
-    const w = clamp(r.w, 1, GRID_COLS)
-    const place: WidgetPlace<WidgetId<K>> = { id, x: clamp(r.x, 0, GRID_COLS - w), y: Math.max(0, r.y), w, h: clamp(r.h, 1, GRID_MAX_H) }
+    const cols = layoutCols(kind)
+    const w = clamp(r.w, 1, cols)
+    const place: WidgetPlace<WidgetId<K>> = { id, x: clamp(r.x, 0, cols - w), y: Math.max(0, r.y), w, h: clamp(r.h, 1, GRID_MAX_H) }
     const period = pick(WIDGET_PERIODS, r.period), amount = pick(WIDGET_AMOUNTS, r.amount), view = pick(WIDGET_VIEWS, r.view)
     if (period) place.period = period
     if (amount !== undefined) place.amount = amount
@@ -92,6 +102,7 @@ export function normalizeLayouts(raw: unknown): ScreenLayouts | undefined {
   // 종류마다 한 줄 (모든 종류를 적었는지 satisfies가 본다). 읽을 것이 없는 종류는 뺀다
   const out: ScreenLayouts = {
     project: normalizeLayout('project', src.project),
+    projectWide: normalizeLayout('projectWide', src.projectWide),
     knowledge: normalizeLayout('knowledge', src.knowledge),
     papers: normalizeLayout('papers', src.papers),
     figures: normalizeLayout('figures', src.figures),
@@ -137,20 +148,20 @@ export function settle<P extends WidgetPlace>(list: readonly P[], pinned?: strin
   return list.map((p) => out.find((q) => q.id === p.id)!)
 }
 
-/** 위젯 하나를 칸 (x, y)로 옮긴다. 격자 밖은 안으로 당긴다 */
-export function moveWidget<P extends WidgetPlace>(list: readonly P[], id: string, x: number, y: number): P[] {
-  return settle(list.map((p) => p.id === id ? { ...p, x: clamp(Math.round(x), 0, GRID_COLS - p.w), y: Math.max(0, Math.round(y)) } : p), id)
+/** 위젯 하나를 칸 (x, y)로 옮긴다. 격자(cols 칸) 밖은 안으로 당긴다 */
+export function moveWidget<P extends WidgetPlace>(list: readonly P[], id: string, x: number, y: number, cols = GRID_COLS): P[] {
+  return settle(list.map((p) => p.id === id ? { ...p, x: clamp(Math.round(x), 0, cols - p.w), y: Math.max(0, Math.round(y)) } : p), id)
 }
 
-/** 위젯 하나의 크기를 바꾼다. 최소 크기보다 작게, 격자 오른쪽 끝보다 넓게, 12줄보다 높게는 안 된다 */
-export function resizeWidget<P extends WidgetPlace>(list: readonly P[], id: string, w: number, h: number, min: WidgetSize = { w: 1, h: 1 }): P[] {
-  return settle(list.map((p) => p.id === id ? { ...p, w: clamp(Math.round(w), Math.min(min.w, GRID_COLS - p.x), GRID_COLS - p.x), h: clamp(Math.round(h), min.h, GRID_MAX_H) } : p), id)
+/** 위젯 하나의 크기를 바꾼다. 최소 크기보다 작게, 격자(cols 칸) 오른쪽 끝보다 넓게, 12줄보다 높게는 안 된다 */
+export function resizeWidget<P extends WidgetPlace>(list: readonly P[], id: string, w: number, h: number, min: WidgetSize = { w: 1, h: 1 }, cols = GRID_COLS): P[] {
+  return settle(list.map((p) => p.id === id ? { ...p, w: clamp(Math.round(w), Math.min(min.w, cols - p.x), cols - p.x), h: clamp(Math.round(h), min.h, GRID_MAX_H) } : p), id)
 }
 
 /**
  * 키보드로 한 줄 위 · 아래: 당김 때문에 한 줄 옮기기가 제자리로 돌아오면, 배치가 바뀌는 데까지 더 간다. 더 갈 데가 없으면 그대로
  */
-export function nudgeWidget<P extends WidgetPlace>(list: readonly P[], id: string, dy: -1 | 1): P[] {
+export function nudgeWidget<P extends WidgetPlace>(list: readonly P[], id: string, dy: -1 | 1, cols = GRID_COLS): P[] {
   const now = list.find((p) => p.id === id)
   if (!now) return [...list]
   const same = (a: readonly P[]) => a.every((p, i) => p.x === list[i]!.x && p.y === list[i]!.y)
@@ -158,7 +169,7 @@ export function nudgeWidget<P extends WidgetPlace>(list: readonly P[], id: strin
   for (let step = 1; step <= bottom + 1; step++) {
     const y = now.y + dy * step
     if (y < 0) break
-    const next = moveWidget(list, id, now.x, y)
+    const next = moveWidget(list, id, now.x, y, cols)
     if (!same(next)) return next
   }
   return [...list]
@@ -173,11 +184,11 @@ export function addWidget<P extends WidgetPlace>(list: readonly P[], place: P): 
 export const removeWidget = <P extends WidgetPlace>(list: readonly P[], id: string): P[] => settle(list.filter((p) => p.id !== id))
 
 /**
- * 좁은 화면에서 접는다. cols 4는 그대로, 1은 차례대로 한 줄씩 쌓는다(줄 수는 그대로).
- * 2는 가로 2칸 이하(반 폭)인 위젯이 차례로 둘 이어지면 나란히, 아니면 2칸 전체로 쌓는다(외톨이 반 폭 위젯 옆에 빈 칸이 남지 않게)
+ * 좁은 화면에서 접는다. cols가 배치의 칸 수(from, 4 또는 5)와 같으면 그대로, 1은 차례대로 한 줄씩 쌓는다(줄 수는 그대로).
+ * 2는 가로 2칸 이하인 위젯이 차례로 둘 이어지면 나란히, 아니면 2칸 전체로 쌓는다(외톨이 반 폭 위젯 옆에 빈 칸이 남지 않게)
  */
-export function foldLayout<P extends WidgetPlace>(list: readonly P[], cols: 1 | 2 | 4): P[] {
-  if (cols === GRID_COLS) return list.map((p) => ({ ...p }))
+export function foldLayout<P extends WidgetPlace>(list: readonly P[], cols: number, from: number = GRID_COLS): P[] {
+  if (cols >= from) return list.map((p) => ({ ...p }))
   const order = layoutOrder(list)
   const out: P[] = []
   let y = 0
@@ -197,4 +208,11 @@ export function foldLayout<P extends WidgetPlace>(list: readonly P[], cols: 1 | 
 
 /** 접는 칸 수: 본문 폭이 이것보다 좁으면 2칸, 폰 폭이면 1칸 (CSS 컨테이너 쿼리와 같은 값) */
 export const GRID_FOLD_PX = { two: 720, one: 480 } as const
-export const gridColsFor = (width: number): 1 | 2 | 4 => width < GRID_FOLD_PX.one ? 1 : width < GRID_FOLD_PX.two ? 2 : 4
+/**
+ * 5칸으로 펴는 본문 폭 (12/6): 칸 폭 180px × 5 + 간격 4개. 사이드바를 둘 다 펼친 흔한 창(1512px)에서 4칸 칸 폭이 188px쯤이라,
+ * 그보다 넓어지면 칸을 넓히지 않고 한 칸을 더해 카드 크기를 비슷하게 지킨다
+ */
+export const GRID_WIDE_PX = 5 * 180 + 4 * GRID_GAP_PX
+/** 본문 폭의 칸 수. wide면(그 화면에 5칸 배치가 있음) 넓은 본문에서 5칸 */
+export const gridColsFor = (width: number, wide = false): 1 | 2 | 4 | 5 =>
+  width < GRID_FOLD_PX.one ? 1 : width < GRID_FOLD_PX.two ? 2 : wide && width >= GRID_WIDE_PX ? 5 : 4
