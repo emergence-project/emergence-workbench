@@ -426,7 +426,8 @@ function TopicsWidget({ rid, project, pc, view, onChanged, onSaved }: { rid: str
 
 /**
  * 노트 위젯: 최근 손댄 노트(★ 먼저, 정렬 최신순 · 이름). 기간 · 보이는 양 · 보기(카드 · 목록)는 위젯 고르기(12/5). 크기에 맞춤이면 들어가는 만큼,
- * 6 · 12개면 그만큼(넘치면 위젯 안에서 굴림). 못 보인 노트는 머리줄의 "노트 n개 더 보기 ▾"로 펼친다(위젯 안에서 굴림). 맨 앞 점선 "＋ 노트 만들기"는 주제 없이 "노트들"에 만든다.
+ * 6 · 12개면 그만큼(넘치면 위젯 안에서 굴림). 못 보인 노트는 머리줄의 "노트 n개 더 보기 ▾"로 펼친다(위젯 안에서 굴림). 머리줄의 "＋ 노트 만들기"는 주제 없이 "노트들"에 만든다
+ * (12/6 사용자 결정: 주제처럼 카드 자리를 차지하지 않게 머리줄로. 노트가 하나도 없을 때만 빈 칸에 만들기 카드).
  * 지운 노트(15일 보관)는 맨 아래 접는 줄.
  */
 function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSaved }: {
@@ -445,8 +446,8 @@ function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSave
   const starNote = (n: NoteRow) => api.setHead(n.file, { star: !n.star }, n.hash)
     .then(() => { onChanged(); onSaved(n.star ? t(`"${n.title}"${eulReul(n.title)} 즐겨찾기에서 뺐습니다`, `Removed "${n.title}" from favorites`) : t(`"${n.title}"${eulReul(n.title)} 즐겨찾기에 넣었습니다`, `Added "${n.title}" to favorites`)) }).catch(fail)
   const create = () => void createNoteAsk(rapi, rid, null, onChanged, onSaved, fail)
-  // 한 줄 = 맨 앞 점선 만들기 카드 + 노트 (열 수 - 1)장. 목록 보기는 만들기가 머리에 있다
-  const cap = expanded ? recent.length : amount === 'fit' ? Math.max(0, fit.perRow * fit.rows - (list ? 0 : 1)) : amount
+  // 만들기는 머리줄에 있어 칸을 모두 노트가 쓴다
+  const cap = expanded ? recent.length : amount === 'fit' ? Math.max(1, fit.perRow * fit.rows) : amount
   const shown = recent.slice(0, cap)
   const more = recent.length - shown.length
 
@@ -458,7 +459,7 @@ function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSave
         <span className="ov-period" data-ui="노트 기간">{PERIODS.find((p) => p.id === period)?.label} {recent.length}</span>
         <span className="sp" />
         {(more > 0 || expanded) && <TextButton sm muted aria-expanded={expanded} data-ui="노트 더 보기" onClick={() => setExpanded((v) => !v)}>{expanded ? t('접기 ▴', 'Collapse ▴') : t(`노트 ${more}개 더 보기 ▾`, `Show ${more} more ▾`)}</TextButton>}
-        {list && <TextButton sm muted data-ui="새 노트" onClick={create}>{t('＋ 노트 만들기', '＋ New note')}</TextButton>}
+        {(notes.length > 0 || list) && <TextButton sm muted data-ui="새 노트" onClick={create}>{t('＋ 노트 만들기', '＋ New note')}</TextButton>}
         <SortMenu ui="노트 정렬" tip={t('노트 정렬 · 즐겨찾기는 늘 앞에', 'Sort notes · favorites first')} list={RECENT_SORTS} value={noteSort} onPick={setNoteSort} />
       </div>
       <div className={`ov-scroll${expanded || amount !== 'fit' ? ' open' : ''}`}>
@@ -474,7 +475,7 @@ function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSave
           </div>
         ) : (
           <div className="kc-grid" ref={gridRef} data-ui="최근 손댄 노트" style={{ gridTemplateColumns: `repeat(${fit.perRow}, minmax(0, 1fr))` }}>
-            <NewCard shape="note" label={t('노트 만들기', 'New note')} ui="새 노트" onClick={create} />
+            {notes.length === 0 && <NewCard shape="note" label={t('첫 노트 만들기', 'Create the first note')} ui="새 노트" onClick={create} />}
             {shown.map((n) => <NoteCardView key={n.file} rid={rid} row={n} topicTitle={titleOf} onOpen={() => go(routeOfNote(rid, n))} onStar={() => void starNote(n)} />)}
           </div>
         )}
