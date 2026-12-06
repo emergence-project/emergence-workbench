@@ -74,6 +74,8 @@ describe('foldLayout', () => {
   it('keeps the layout on four columns and picks the columns from the width', () => {
     expect(foldLayout(base, 4)).toEqual(base)
     expect([gridColsFor(900), gridColsFor(700), gridColsFor(380)]).toEqual([4, 2, 1])
+    // 넓은 본문은 5칸 배치가 있는 화면만 5칸 (12/6)
+    expect([gridColsFor(1043), gridColsFor(1043, true), gridColsFor(963, true), gridColsFor(964, true), gridColsFor(700, true)]).toEqual([4, 5, 4, 5, 2])
   })
 })
 
@@ -97,7 +99,7 @@ describe('reading stored layouts', () => {
       .toEqual([{ id: 'work', x: 3, y: 0, w: 1, h: 5 }, { id: 'todo', x: 3, y: 5, w: 1, h: 2 }])
   })
   it('reads the library home kinds and drops ids of another kind (12/6)', () => {
-    expect(LAYOUT_KINDS).toEqual(['project', 'knowledge', 'papers', 'figures', 'home'])
+    expect(LAYOUT_KINDS).toEqual(['project', 'projectWide', 'knowledge', 'papers', 'figures', 'home'])
     expect(normalizeLayout('knowledge', [{ id: 'find', x: 0, y: 0, w: 4, h: 1 }, { id: 'intro', x: 0, y: 1, w: 3, h: 2 }, { id: 'map', x: 0, y: 1, w: 2, h: 3 }]))
       .toEqual([{ id: 'find', x: 0, y: 0, w: 4, h: 1 }, { id: 'map', x: 0, y: 1, w: 2, h: 3 }])
     expect(normalizeLayout('papers', [{ id: 'recent', x: 0, y: 0, w: 2, h: 3 }, { id: 'opened', x: 0, y: 0, w: 2, h: 3, period: 'week', amount: 6, view: 'list' }]))
@@ -151,5 +153,29 @@ describe('layouts in UI settings', () => {
     expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { knowledge: [{ id: 'notes', x: 0, y: 0, w: 1, h: 1 }] } }).success).toBe(false)
     expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { figures: [{ id: 'opened', x: 0, y: 0, w: 1, h: 1 }] } }).success).toBe(false)
     expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { project: [{ id: 'work', x: 0, y: 0, w: 1, h: 1 }, { id: 'work', x: 1, y: 0, w: 1, h: 1 }] } }).success).toBe(false)
+  })
+})
+
+describe('wide 5-column project layout (12/6)', () => {
+  const wide: WidgetPlace[] = [
+    { id: 'intro', x: 0, y: 0, w: 3, h: 2 }, { id: 'todo', x: 3, y: 0, w: 2, h: 2 },
+    { id: 'topics', x: 0, y: 2, w: 3, h: 3 }, { id: 'work', x: 3, y: 2, w: 2, h: 3 }, { id: 'notes', x: 0, y: 5, w: 5, h: 3 },
+  ]
+  it('reads up to five columns for projectWide and four for project', () => {
+    expect(normalizeLayout('projectWide', wide)).toEqual(wide)
+    // 4칸으로 읽으면 칸 밖 위젯을 안으로 당기고(겹치면 아래로 밀림) 5칸 폭은 4칸으로 줄인다
+    const four = normalizeLayout('project', wide)!
+    expect(four.every((p) => p.x + p.w <= 4)).toBe(true)
+    expect(four.find((p) => p.id === 'notes')!.w).toBe(4)
+  })
+  it('moves and resizes inside five columns', () => {
+    expect(at(moveWidget(wide, 'todo', 9, 0, 5)).todo).toEqual([3, 0, 2, 2])
+    expect(at(resizeWidget(wide, 'intro', 9, 2, undefined, 5)).intro).toEqual([0, 0, 5, 2])
+    expect(at(resizeWidget(wide, 'intro', 9, 2)).intro).toEqual([0, 0, 4, 2])
+  })
+  it('folds a five-column layout to two and one columns and keeps it on five', () => {
+    expect(foldLayout(wide, 5, 5)).toEqual(wide)
+    expect(at(foldLayout(wide, 2, 5))).toEqual({ intro: [0, 0, 2, 2], todo: [0, 2, 2, 2], topics: [0, 4, 2, 3], work: [0, 7, 2, 3], notes: [0, 10, 2, 3] })
+    expect(foldLayout(wide, 1, 5).map((p) => p.id)).toEqual(['intro', 'todo', 'topics', 'work', 'notes'])
   })
 })

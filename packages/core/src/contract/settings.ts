@@ -4,7 +4,7 @@
  */
 import { z } from 'zod'
 import { UI_OPTIONS, type UiSettings as UiSettingsType } from '../ui-settings.js'
-import { GRID_COLS, GRID_MAX_H, LAYOUT_WIDGETS, WIDGET_AMOUNTS, WIDGET_PERIODS, WIDGET_VIEWS, type LayoutKind } from '../home-layout.js'
+import { GRID_MAX_H, layoutCols, LAYOUT_WIDGETS, WIDGET_AMOUNTS, WIDGET_PERIODS, WIDGET_VIEWS, type LayoutKind } from '../home-layout.js'
 import { AGENT_PREF_KINDS, AGENT_ROLES, AGENT_TRUSTS, CHAT_PICK_MAX, COMPACT_PCTS, KIND_EFFORTS, FEEDBACK_HELPERS, FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, REVIEW_MODES, SERVER_SYNCS, type AgentPrefKind, type AgentRole, type AgentTrust, type KindEffort, type KindRow } from '../agent-settings.js'
 import { CONV_KINDS } from '../agent-kinds.js'
 import { SYNC_MODES } from '../sync-settings.js'
@@ -16,18 +16,19 @@ const choice = <K extends Key>(k: K) =>
 /** 위젯 하나의 자리 (home-layout.ts): 그 화면 종류가 아는 id, 격자 안의 칸 · 줄, 고르기 값 */
 const widgetPlace = <K extends LayoutKind>(kind: K) => z.object({
   id: z.enum(LAYOUT_WIDGETS[kind]),
-  x: z.number().int().min(0).max(GRID_COLS - 1),
+  x: z.number().int().min(0).max(layoutCols(kind) - 1),
   y: z.number().int().min(0),
-  w: z.number().int().min(1).max(GRID_COLS),
+  w: z.number().int().min(1).max(layoutCols(kind)),
   h: z.number().int().min(1).max(GRID_MAX_H),
   period: z.enum(WIDGET_PERIODS).optional(),
   amount: z.union([z.literal('fit'), z.literal(WIDGET_AMOUNTS.filter((a) => a !== 'fit'))]).optional(),
   view: z.enum(WIDGET_VIEWS).optional(),
-}).strict().refine((p) => p.x + p.w <= GRID_COLS, { message: `x + w must be at most ${GRID_COLS}` })
+}).strict().refine((p) => p.x + p.w <= layoutCols(kind), { message: `x + w must be at most ${layoutCols(kind)}` })
 const widgetList = <K extends LayoutKind>(kind: K) => z.array(widgetPlace(kind)).refine((list) => new Set(list.map((p) => p.id)).size === list.length, { message: 'Widget ids must be unique' })
 /** 첫 화면 배치: 화면 종류마다 위젯 목록 (없는 종류는 기본 배치) */
 export const ScreenLayouts = z.object({
   project: widgetList('project').optional(),
+  projectWide: widgetList('projectWide').optional(),
   knowledge: widgetList('knowledge').optional(),
   papers: widgetList('papers').optional(),
   figures: widgetList('figures').optional(),

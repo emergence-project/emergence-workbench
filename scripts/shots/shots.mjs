@@ -148,6 +148,14 @@ try {
     // 앞 화면(project-edit)의 프로젝트 고치기 창이 「배치 고치기」를 가리지 않게
     if (name === 'project-layout' || name === 'project-layout-drag') await page.goto('about:blank')
     if (name === 'project-fold2') { await page.setViewportSize({ width: 1000, height: options.viewport.height }); await page.goto('about:blank') }
+    if (name === 'project-wide') { await page.setViewportSize({ width: 1600, height: options.viewport.height }); await page.goto('about:blank') }
+    // 주제 위젯 목록 보기 (12/6): 기본 배치에서 주제만 목록으로
+    if (name === 'project-topics-list') {
+      const layouts = { project: [{ id: 'intro', x: 0, y: 0, w: 4, h: 2 }, { id: 'todo', x: 0, y: 2, w: 2, h: 2 }, { id: 'work', x: 2, y: 2, w: 2, h: 2 }, { id: 'topics', x: 0, y: 4, w: 4, h: 3, view: 'list' }, { id: 'notes', x: 0, y: 7, w: 4, h: 3 }] }
+      const res = await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts } }) })
+      if (!res.ok) problems.push(`${name}: 예제 배치를 넣지 못함 (${res.status})`)
+      await page.goto('about:blank')
+    }
     // 라이브러리 첫 화면은 오른쪽 정보 칸이 있어 1200 창에서는 본문이 2칸으로 접힌다: 넓은 창에서 고친다 (12/6)
     if (name.startsWith('knowledge-layout') && name !== 'knowledge-layout') { await page.setViewportSize({ width: 1600, height: options.viewport.height }); await page.goto('about:blank') }
     // 설정 › 에이전트 › 계정과 기기관리 (12/1): 앞 화면이 연 계정 추가 창 · 키 넣기 창이 남지 않게 새로 연다
@@ -668,6 +676,18 @@ try {
     // 문서 카드의 미리보기(원문 앞부분 · PDF 첫 쪽)는 카드가 보인 뒤 읽는다: 다 그릴 때까지 조금 기다린다 (못 그려도 찍는다, 11/30)
     await page.waitForFunction(() => ![...document.querySelectorAll('.doc-pv[data-loading]')].some((el) => el.getClientRects().length > 0), undefined, { timeout: 8_000, polling: 200 }).catch(() => {})
     if (name === 'project-layout-drag') await tryLayoutEdit(page, base, problems)
+    // 5칸 기본 배치가 맞는지 본다 (12/6 사용자 결정)
+    if (name === 'project-wide') {
+      const got = await page.evaluate(() => {
+        const grid = document.querySelector('[data-ui="첫 화면 위젯"] .wg-grid')
+        const items = [...(grid?.querySelectorAll('.wg-item') ?? [])].filter((el) => el instanceof HTMLElement)
+        return { cols: grid?.getAttribute('data-cols'), at: Object.fromEntries(items.map((el) => [el.getAttribute('data-widget'), `${el.style.gridColumn} | ${el.style.gridRow}`])) }
+      })
+      const want = { intro: '1 / span 3 | 1 / span 2', todo: '4 / span 2 | 1 / span 2', topics: '1 / span 3 | 3 / span 3', work: '4 / span 2 | 3 / span 3', notes: '1 / span 5 | 6 / span 3' }
+      const ok = got.cols === '5' && Object.entries(want).every(([id, v]) => got.at[id] === v)
+      console.log(`  5칸 배치 ${ok ? '맞음' : '틀림'}: ${JSON.stringify(got)}`)
+      if (!ok) problems.push(`${name}: 5칸 기본 배치가 아님 — ${JSON.stringify(got)}`)
+    }
     if (name === 'home-layout-drag') await tryHomeLayoutEdit(page, base, problems)
     if (name === 'knowledge-layout-drag') await tryLibraryLayoutEdit(page, base, problems)
     if (!(await page.locator('#root *').count())) problems.push(`${name}: 빈 화면`)
@@ -681,7 +701,8 @@ try {
     if (name === 'home-layout' || name === 'home-layout-add') await page.goto('about:blank')
     if (name === 'home-fold2') await page.setViewportSize(options.viewport)
     if (name === 'home-memos' || name === 'home-layout-drag' || name === 'home-fold2') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
-    if (name === 'project-fold2') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
+    if (name === 'project-fold2' || name === 'project-wide') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
+    if (name === 'project-topics-list') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
     if (name.startsWith('knowledge-layout')) {
       await page.setViewportSize(options.viewport)
       if (name === 'knowledge-layout-drag') await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) })
@@ -761,7 +782,7 @@ if (problems.length) {
 console.log(`\n화면 ${SCREENS.length + (options.sample === 'subjects' ? 0 : PHONES.length)}개를 찍었습니다: ${path.relative(root, out)}/`)
 
 /**
- * 첫 화면 배치 고치기를 손처럼 해 본다 (12/5 격자 위젯): 할 일(todo)을 ⋮⋮로 맨 왼쪽 칸에 끌어 놓고, 주제의 모서리를 한 칸 왼쪽으로 끌고,
+ * 첫 화면 배치 고치기를 손처럼 해 본다 (12/5 격자 위젯): 확인 항목(work)을 ⋮⋮로 맨 왼쪽 칸에 끌어 놓고, 주제의 모서리를 한 칸 왼쪽으로 끌고,
  * 소개 손잡이에서 ↓, 주제 손잡이에서 Shift+→. 단계마다 서버의 ui.layouts를 다시 읽어 바뀐 값을 견주고, 읽은 값을 찍는다
  */
 async function tryLayoutEdit(page, base, problems) {
@@ -785,9 +806,9 @@ async function tryLayoutEdit(page, base, problems) {
   }
   const handle = (id) => `[data-widget="${id}"] [data-ui="위젯 옮기기"]`
   const corner = (id) => `[data-widget="${id}"] [data-ui="위젯 크기 바꾸기"]`
-  await drag(handle('todo'), -2 * step, 0)
+  await drag(handle('work'), -2 * step, 0)
   const a = await read()
-  check(of(a, 'todo')?.x === 0, '할 일을 맨 왼쪽 칸으로 끌기', a)
+  check(of(a, 'work')?.x === 0, '확인 항목을 맨 왼쪽 칸으로 끌기', a)
   const topics = of(a, 'topics')
   await drag(corner('topics'), -step, 0)
   const b = await read()
