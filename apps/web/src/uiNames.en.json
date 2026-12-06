@@ -464,7 +464,6 @@
   "증명 작업": "Proof work",
   "증명할 진술": "Statements to prove",
   "지금": "Now",
-  "작업 모두 보기": "See all work",
   "지금 백업": "Back up now",
   "지나온 길": "Path",
   "지도": "Map",
@@ -641,7 +640,6 @@
   "완료한 기록": "Done records",
   "할 일 칩": "To-do chip",
   "지시 처리 시각": "Instruction time",
-  "할 일 묶음": "To-do group",
   "공통 규칙 묶음": "Common rules",
   "공통 규칙 고치기": "Edit common rules",
   "공통 규칙 바뀜": "Rules changed",
@@ -1596,7 +1594,6 @@
   "위젯 보기": "Widget view",
   "첫 화면 위젯": "Home widgets",
   "프로젝트 소개 위젯": "Project intro widget",
-  "작업 위젯": "Work widget",
   "주제 위젯": "Topics widget",
   "노트 위젯": "Notes widget",
   "기록 위젯": "Records widget",
@@ -1658,5 +1655,11 @@
   "답할 것 모두 보기": "See all to answer",
   "홈 최근 노트": "Home recent notes",
   "홈 최근 노트 줄": "Home recent note row",
-  "최근 노트 모두 보기": "See all recent notes"
+  "최근 노트 모두 보기": "See all recent notes",
+  "확인 항목 위젯": "To-check widget",
+  "확인 항목 모두 보기": "See all to check",
+  "확인 항목 없음": "Nothing to check",
+  "할 일 위젯": "To-do widget",
+  "할 일 패널": "To-do panel",
+  "할 일 모두 보기": "See all to-dos"
 }

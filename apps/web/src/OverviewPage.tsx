@@ -1,5 +1,5 @@
 import { flash } from './flash'
-import { awaitsUserReview, stripDue, WIDGET_PERIODS, WIDGET_VIEWS, type WidgetAmount, type WidgetPlace, type WidgetView } from '@rw/core'
+import { awaitsUserReview, stripDue, type WidgetAmount, type WidgetPlace, type WidgetView } from '@rw/core'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ConflictError, notesApi, LIMITS, type ManuscriptInfo, type NoteRow, type OpenTodo, type ResearchApi, type ResearchListItem, type ResearchSummary, type Topic } from './api'
 import { monthDay, statusOf } from './format'
@@ -17,7 +17,7 @@ import { recordWrites } from './useRecordActions'
 import { MemoText } from './memo'
 import { openTodoPlace, todoPlace } from './todoItems'
 import { go } from './router'
-import { focusTodo, todoKey } from './workRecords'
+import { chooseRecordFilter, focusTodo, todoKey } from './workRecords'
 import { reviewStatusLabel } from './reviewStatus'
 import { askText } from './askText'
 import { store } from './store'
@@ -31,8 +31,9 @@ import { cardsPerRow, notesInPeriod, PERIODS, RECENT_SORTS, SORTS, sortRecent, s
 import { eulReul, t } from './i18n'
 import { WorkbenchUpload } from './ProjectInfoPage'
 import { Empty } from './parts/Empty'
-import { WidgetGrid, type WidgetDef } from './parts/WidgetGrid'
-import { NowPanel, NowRow, OutputsWidget, RecordsWidget, ReviewsWidget, type NowGroupSpec } from './OverviewWidgets'
+import { WidgetGrid } from './parts/WidgetGrid'
+import { projectDefs } from './projectLayout'
+import { keyOf, NowPanel, NowRow, OutputsWidget, RecordsWidget, ReviewsWidget, type NowGroupSpec } from './OverviewWidgets'
 import { usePluginHomeWidgets } from './plugins'
 import { Tag, TagButton } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -75,7 +76,7 @@ export const todoRows = (todos: OpenTodo[]) => todos.map((todo) => ({ todo, due:
 
 /**
  * 프로젝트 첫 화면 — 탭이 하나도 선택되지 않았을 때 보이는 현황판 (2026-10-03 12:00 피드백).
- * 12/5부터 위젯 격자(parts/WidgetGrid.tsx): 기본 배치는 위 왼쪽 프로젝트 소개(제목 · 설명 · 성격과 분야), 오른쪽 작업(우선순위 순),
+ * 12/5부터 위젯 격자(parts/WidgetGrid.tsx): 기본 배치는 위 왼쪽 프로젝트 소개(제목 · 설명 · 성격과 분야), 오른쪽 확인 항목과 할 일(12/6 작업을 둘로),
  * 그 아래 주제 카드, 맨 아래 전체 폭 노트 카드. 사용자는 「배치 고치기」로 옮기고 크기를 바꾸고 빼거나 더한다(기록 · 흐름 · 수정 검토 · 작업물).
  * 배치는 설정(config.yaml ui.layouts.project) 하나를 모든 프로젝트 첫 화면이 같이 쓴다.
  */
@@ -117,8 +118,8 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
   const openInfo = () => go({ page: 'info', rid })
   const onInfoKey = (e: React.KeyboardEvent) => { if (e.key === 'Enter') openInfo() }
 
-  // 작업 패널의 묶음: 사용자 차례부터 (검토 대기 → 에이전트 고침 → 멈춤 → 할 일, 10/15 09:55 피드백)
-  const groups = ([
+  // 확인 항목의 묶음: 사용자 차례부터 (검토 대기 → 에이전트 고침 → 멈춤, 10/15 09:55 피드백). 할 일은 12/6부터 제 위젯
+  const checkGroups: NowGroupSpec[] = [
     {
       key: 'review', title: t('검토 대기', 'Awaiting review'), short: t('검토', 'Review'), count: reviews.length, turn: t('물리·수학 검토는 사용자만', 'Only you can do the physics and math review'), ui: '검토 대기', onMore: () => go({ page: 'records', rid }),
       rows: reviews.map((r) => (tag?: string) => (
@@ -147,76 +148,65 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
         )
       }),
     },
-    {
-      key: 'todo', title: t('할 일', 'To-do'), count: todos.length, ui: '첫 화면 할 일', onMore: () => go({ page: 'records', rid }),
-      // 첫 화면에서는 끝내기만 한다(줄 앞 완료 칸, 10/19 사용자 댓글이 10/3 14:48·14:49 "보기만"을 바꿈). 적기는 기록 탭에서
-      rows: todos.map(({ todo, due, text }) => (tag?: string) => {
-        const goTodo = () => { focusTodo(todoKey(todo)); go({ page: 'records', rid }) }
-        const place = todoPlace(todo)
-        return (
-          <NowRow key={todoKey(todo)} tag={tag} ui="할 일 항목" item={text}
-            mark={<input type="checkbox" className="now-mark now-done" data-ui="할 일 완료 칸" aria-label={t(`완료 — ${text}`, `Mark done: ${text}`)} title={t('완료', 'Mark done')}
-              checked={finishing === todoKey(todo)} disabled={finishing !== null}
-              onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} onChange={() => finish(todo)} />}
-            title={<MemoText text={nowTitle(text)} />} full={text} onOpen={goTodo}
-            sub={place && <TextButton muted onClick={(event) => { event.stopPropagation(); openTodoPlace(rid, todo) }} onKeyDown={(event) => event.stopPropagation()}>{place}</TextButton>}
-            end={due && <span className={`due${due < today ? ' late' : ''}`}>{monthDay(due, true)}</span>} />
-        )
-      }),
-    },
-  ] as NowGroupSpec[]).filter((g) => g.count > 0)
-  // 남은 작업이 하나도 없으면 할 일 묶음만 빈 글과 함께
-  const nowGroups: NowGroupSpec[] = groups.length ? groups : [{ key: 'todo', title: t('할 일', 'To-do'), count: 0, ui: '첫 화면 할 일', onMore: () => go({ page: 'records', rid }), rows: [], empty: t('남은 할 일이 없습니다.', 'No to-dos left.') }]
-  const fitKey = nowGroups.map((g) => `${g.key}${g.count}`).join(' ')
+  ].filter((g) => g.count > 0)
+  // 확인 항목이 하나도 없으면 빈 글 한 줄
+  const checkShown: NowGroupSpec[] = checkGroups.length ? checkGroups : [{ key: 'none', title: t('확인 항목', 'To check'), count: 0, ui: '확인 항목 없음', rows: [], empty: t('확인 항목이 없습니다.', 'Nothing to check.') }]
+  const checkTotal = checkGroups.reduce((n, g) => n + g.count, 0)
+  // 「모두 보기 ›」: 묶음이 하나면 그 묶음의 화면(멈춤만이면 기록), 섞여 있으면 지금까지처럼 기록
+  const openCheck = (checkGroups.length === 1 ? checkGroups[0]!.onMore : undefined) ?? (() => go({ page: 'records', rid }))
+  // 할 일 위젯의 「모두 보기 ›」는 기록 화면을 할 일 종류로 걸러 연다 (기록 칸의 「할 일 목록 ›」과 같다)
+  const openTodos = () => { chooseRecordFilter('할 일'); go({ page: 'records', rid }) }
+  const todoGroup: NowGroupSpec = {
+    key: 'todo', title: t('할 일', 'To-do'), count: todos.length, ui: '첫 화면 할 일', onMore: openTodos, empty: t('남은 할 일이 없습니다.', 'No to-dos left.'),
+    // 첫 화면에서는 끝내기만 한다(줄 앞 완료 칸, 10/19 사용자 댓글이 10/3 14:48·14:49 "보기만"을 바꿈). 적기는 기록 탭에서
+    rows: todos.map(({ todo, due, text }) => () => {
+      const goTodo = () => { focusTodo(todoKey(todo)); go({ page: 'records', rid }) }
+      const place = todoPlace(todo)
+      return (
+        <NowRow key={todoKey(todo)} ui="할 일 항목" item={text}
+          mark={<input type="checkbox" className="now-mark now-done" data-ui="할 일 완료 칸" aria-label={t(`완료 — ${text}`, `Mark done: ${text}`)} title={t('완료', 'Mark done')}
+            checked={finishing === todoKey(todo)} disabled={finishing !== null}
+            onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} onChange={() => finish(todo)} />}
+          title={<MemoText text={nowTitle(text)} />} full={text} onOpen={goTodo}
+          sub={place && <TextButton muted onClick={(event) => { event.stopPropagation(); openTodoPlace(rid, todo) }} onKeyDown={(event) => event.stopPropagation()}>{place}</TextButton>}
+          end={due && <span className={`due${due < today ? ' late' : ''}`}>{monthDay(due, true)}</span>} />
+      )
+    }),
+  }
 
-  // 위젯 (12/5 시안 「격자 위젯 홈」): 기본 배치는 지금까지의 첫 화면과 같은 차례 · 크기. at이 없는 위젯은 「+ 위젯」에서 더한다
-  const defs: WidgetDef[] = [
-    {
-      id: 'intro', title: t('프로젝트 소개', 'Project intro'), desc: t('제목 · 설명 · 성격 · 분야', 'Title, description, kind, fields'), ui: '프로젝트 소개 위젯',
-      size: { w: 3, h: 2 }, min: { w: 2, h: 2 }, at: { x: 0, y: 0 },
-      render: () => (
-        <div className="main-notes landing-head" data-ui="연구 내용">
-          <div className="landing-title">
-            <h1 className="h-title to-info" data-ui="연구 제목" role="link" tabIndex={0} title={t('프로젝트 정보 보기', 'View project info')} onClick={openInfo} onKeyDown={onInfoKey}>{research.title}</h1>
-            {listed && <div className="ov-actions" data-ui="프로젝트 머리 행동"><IconButton className="ov-edit" data-ui="프로젝트 고치기" data-tip={t('수정', 'Edit')} aria-label={t('프로젝트 수정', 'Edit project')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton></div>}
-          </div>
-          <div className="landing-desc to-info" data-ui="연구 목표" role="link" tabIndex={0} title={t('프로젝트 정보 보기', 'View project info')} onClick={openInfo} onKeyDown={onInfoKey}>
-            {research.question ? <p>{research.question}</p> : <p className="muted">{t('설명이 없습니다 · 연필로 추가', 'No description · add one with the pencil')}</p>}
-          </div>
-          {listed && (
-            <dl className="ov-profile" data-ui="프로젝트 성격과 분야">
-              <dt>{t('성격', 'Kind')}</dt>
-              <dd>{PROJECT_KIND_LABEL[listed.kind]}{listed.state !== 'active' && <span className="ov-state"><ProjectStateDot state={listed.state} label /></span>}</dd>
-              <dt>{t('분야', 'Field')}</dt>
-              <dd>{listed.fields.length ? listed.fields.map((f) => <Tag key={f} label>{f}</Tag>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
-            </dl>
-          )}
+  // 위젯 (12/5 시안 「격자 위젯 홈」): 목록 · 크기 · 기본 자리는 projectLayout.ts. at이 없는 위젯은 「+ 위젯」에서 더한다
+  const defs = projectDefs({
+    intro: () => (
+      <div className="main-notes landing-head" data-ui="연구 내용">
+        <div className="landing-title">
+          <h1 className="h-title to-info" data-ui="연구 제목" role="link" tabIndex={0} title={t('프로젝트 정보 보기', 'View project info')} onClick={openInfo} onKeyDown={onInfoKey}>{research.title}</h1>
+          {listed && <div className="ov-actions" data-ui="프로젝트 머리 행동"><IconButton className="ov-edit" data-ui="프로젝트 고치기" data-tip={t('수정', 'Edit')} aria-label={t('프로젝트 수정', 'Edit project')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton></div>}
         </div>
-      ),
-    },
-    {
-      id: 'work', title: t('작업', 'Work'), desc: t('검토 대기 · 에이전트 고침 · 멈춤 · 할 일', 'Awaiting review, agent edits, blocked, to-dos'), ui: '작업 위젯',
-      size: { w: 1, h: 5 }, min: { w: 1, h: 2 }, at: { x: 3, y: 0 },
-      render: () => <NowPanel title={t('작업', 'Work')} tip={t('검토 대기 · 에이전트 고침 · 멈춤 · 할 일, 사용자 차례부터 (10/15)', 'Awaiting review, agent edits, blocked, to-dos')} ui="지금" id="blocked"
-        titleUi="할 일 전체 버튼" allUi="작업 모두 보기" groups={nowGroups} fitKey={fitKey} onAll={() => go({ page: 'records', rid })} error={error} />,
-    },
-    {
-      id: 'topics', title: t('주제', 'Topics'), desc: t('주제 카드', 'Topic cards'), ui: '주제 위젯',
-      size: { w: 3, h: 3 }, min: { w: 2, h: 3 }, at: { x: 0, y: 2 },
-      render: () => <TopicsWidget rid={rid} project={projectName} pc={pc} onChanged={onChanged} onSaved={onSaved} />,
-    },
-    {
-      id: 'notes', title: t('노트', 'Notes'), desc: t('최근 손댄 노트', 'Recently touched notes'), ui: '노트 위젯',
-      size: { w: 4, h: 3 }, min: { w: 2, h: 3 }, at: { x: 0, y: 5 },
-      options: { period: WIDGET_PERIODS, amount: ['fit', 6, 12], view: WIDGET_VIEWS }, defaults: { period: 'week', amount: 'fit', view: 'cards' },
-      render: (place) => <NotesWidget rid={rid} rapi={rapi} notes={notes} period={place.period} amount={place.amount} view={place.view} onChanged={onChanged} onSaved={onSaved} />,
-    },
-    { id: 'records', title: t('기록', 'Records'), desc: t('답할 질문 · 최근 기록', 'Questions to answer, recent records'), ui: '기록 위젯', size: { w: 2, h: 3 }, min: { w: 1, h: 2 }, render: () => <RecordsWidget rid={rid} /> },
-    // 플러그인의 위젯 (흐름). 플러그인을 지우면 목록에서 빠지고, 배치에 남은 자리는 resolveLayout이 버린다
-    ...pluginWidgets.map((w) => ({ id: w.id, title: w.title(), desc: w.desc(), ui: `${w.title()} 위젯`, size: w.size, min: w.min, render: () => w.render(rid) })),
-    { id: 'reviews', title: t('수정 검토', 'Edit review'), desc: t('에이전트가 고친 곳', 'What agents changed'), ui: '수정 검토 위젯', size: { w: 1, h: 2 }, min: { w: 1, h: 2 }, render: () => <ReviewsWidget rid={rid} /> },
-    { id: 'outputs', title: t('작업물', 'Outputs'), desc: t('최근 작업물', 'Recent outputs'), ui: '작업물 위젯', size: { w: 1, h: 2 }, min: { w: 1, h: 2 }, render: () => <OutputsWidget rid={rid} /> },
-  ]
+        <div className="landing-desc to-info" data-ui="연구 목표" role="link" tabIndex={0} title={t('프로젝트 정보 보기', 'View project info')} onClick={openInfo} onKeyDown={onInfoKey}>
+          {research.question ? <p>{research.question}</p> : <p className="muted">{t('설명이 없습니다 · 연필로 추가', 'No description · add one with the pencil')}</p>}
+        </div>
+        {listed && (
+          <dl className="ov-profile" data-ui="프로젝트 성격과 분야">
+            <dt>{t('성격', 'Kind')}</dt>
+            <dd>{PROJECT_KIND_LABEL[listed.kind]}{listed.state !== 'active' && <span className="ov-state"><ProjectStateDot state={listed.state} label /></span>}</dd>
+            <dt>{t('분야', 'Field')}</dt>
+            <dd>{listed.fields.length ? listed.fields.map((f) => <Tag key={f} label>{f}</Tag>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
+          </dl>
+        )}
+      </div>
+    ),
+    // 확인 항목 (12/6): 묶음 고르기 줄은 묶음이 둘 이상일 때만 (셋 이하 선택이면 한 줄 선택 칸, 넷이면 고르기 상자, NowPanel)
+    work: () => <NowPanel title={t('확인 항목', 'To check')} tip={t('검토 대기 · 에이전트 고침 · 멈춤, 사용자 차례부터 (10/15)', 'Awaiting review, agent edits, blocked; your turn first')} ui="지금" id="blocked"
+      allUi="확인 항목 모두 보기" groups={checkShown} fitKey={keyOf(checkShown)} onAll={openCheck} filters={checkGroups.length > 1} count={checkTotal} error={error} />,
+    todo: () => <NowPanel title={t('할 일', 'To-do')} ui="할 일 패널" titleUi="할 일 전체 버튼" allUi="할 일 모두 보기"
+      groups={[todoGroup]} fitKey={keyOf([todoGroup])} onAll={openTodos} filters={false} count={todos.length} />,
+    topics: () => <TopicsWidget rid={rid} project={projectName} pc={pc} onChanged={onChanged} onSaved={onSaved} />,
+    notes: (place) => <NotesWidget rid={rid} rapi={rapi} notes={notes} period={place.period} amount={place.amount} view={place.view} onChanged={onChanged} onSaved={onSaved} />,
+    records: () => <RecordsWidget rid={rid} />,
+    reviews: () => <ReviewsWidget rid={rid} />,
+    outputs: () => <OutputsWidget rid={rid} />,
+  // 플러그인의 위젯 (흐름). 플러그인을 지우면 목록에서 빠지고, 배치에 남은 자리는 resolveLayout이 버린다
+  }, pluginWidgets.map((w) => ({ id: w.id, title: w.title(), desc: w.desc(), ui: `${w.title()} 위젯`, size: w.size, min: w.min, render: () => w.render(rid) })))
 
   return (
     <div className="ws-doc" data-ui="개괄">

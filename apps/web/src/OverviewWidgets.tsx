@@ -1,4 +1,4 @@
-// 프로젝트 첫 화면의 줄 목록 위젯 (작업 · 기록 · 수정 검토 · 작업물, 흐름은 흐름 플러그인 plugins/flow). 격자와 배치는 parts/WidgetGrid.tsx, 화면은 OverviewPage.tsx
+// 프로젝트 첫 화면의 줄 목록 위젯 (확인 항목 · 할 일 · 기록 · 수정 검토 · 작업물, 흐름은 흐름 플러그인 plugins/flow). 격자와 배치는 parts/WidgetGrid.tsx, 화면은 OverviewPage.tsx
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from './i18n'
 import { go } from './router'
@@ -25,7 +25,7 @@ export function NowPanel({ title, tip, ui, id, groups, fitKey, onAll, allUi, tit
   /** 「모두 보기 ›」 · 제목 단추의 부위 이름 */
   allUi: string; titleUi?: string
   error?: string | null
-  /** 묶음 고르기 줄 (작업 패널은 묶음이 하나여도 둔다) */
+  /** 묶음 고르기 줄 (확인 항목은 묶음이 둘 이상일 때만, 12/6) */
   filters?: boolean
   /** 제목 옆 옅은 수 */
   count?: number
@@ -122,7 +122,8 @@ export function NowRow({ ui, item, mark, title, sub, end, tag, full, onOpen }: {
   )
 }
 
-const keyOf = (groups: NowGroupSpec[]) => groups.map((g) => `${g.key}${g.count}`).join(' ')
+/** 줄 맞추기를 다시 할 열쇠: 묶음과 수 */
+export const keyOf = (groups: NowGroupSpec[]) => groups.map((g) => `${g.key}${g.count}`).join(' ')
 
 /** 기록 (2 × 3): 내가 답할 것(에이전트가 물은 질문 · 판단할 지시)과 최근 기록 */
 export function RecordsWidget({ rid }: { rid: string }) {
