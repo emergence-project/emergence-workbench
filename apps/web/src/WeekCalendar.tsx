@@ -74,6 +74,8 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
           onClick={() => { if (deadlines.length) onCopied(t(`마감 ${deadlines.length}개를 내보냈습니다. 구글 캘린더 › 설정 › 가져오기 및 내보내기에서 가져오세요.`, `Exported ${deadlines.length} deadlines. Import them in Google Calendar › Settings › Import & export.`)) }}>{t('마감 내보내기', 'Export deadlines')}</Button>
         <Button data-ui="브리핑 복사" onClick={copy} title={t('이 주의 한 일을 연구별로 묶어 글로 복사', "Copy this week's activity as text, grouped by project")}>{t('브리핑 복사', 'Copy briefing')}</Button>
       </div>
+      {/* 머리줄 아래만 내린다 (12/6: 위젯 안 스크롤은 머리를 고정) */}
+      <div className="week-body">
       <div className="week-grid" data-ui="주 칸">
         {days.map((iso, i) => {
           const dues = iso >= today ? dueOn(iso) : []
@@ -112,6 +114,7 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
           ? <span className="week-gnote" data-ui="캘린더 연결 바뀜">{t('구글 캘린더는 이제 비공개 주소로 봅니다', 'Google Calendar now uses a secret address')} · <a href={CALENDAR_HASH}>{t('주소 추가', 'Add address')}</a></span>
           : <span className="week-gnote"><a href={CALENDAR_HASH}>{t('구글 캘린더 연결', 'Connect Google Calendar')}</a></span>)}</div>
       {pickedDay && <DayList day={pickedDay} weekday={WEEK_DAYS[days.indexOf(pickedDay.date)] ?? ''} />}
+      </div>
     </section>
   )
 }

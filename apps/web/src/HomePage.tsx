@@ -145,7 +145,7 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
     }
   }
 
-  // 프로젝트 위젯: 그 전 홈의 프로젝트 절 그대로(보기 · 거르기 · 목록이나 카드 · 기호 뜻). 칸보다 길면 칸 안에서 내린다
+  // 프로젝트 위젯: 그 전 홈의 프로젝트 절 그대로(보기 · 거르기 · 목록이나 카드 · 기호 뜻). 칸보다 길면 목록만 칸 안에서 내린다(머리 · 거르기 · 기호 뜻 · 표 머리는 고정, 12/6)
   const projectsWidget = (
     <section className="home-projects" data-ui="프로젝트 카드">
       <div className="sec-head hp-head">
@@ -184,8 +184,9 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
             </button>}
           </div>
         )}
-        {all.length > 0 && <Legend view={view} />}
       </div>
+      {/* 기호 뜻은 스크롤 밖 (12/6: 위젯 머리 · 끝줄은 고정, 목록만 내린다) */}
+      {all.length > 0 && <Legend view={view} />}
     </section>
   )
 
