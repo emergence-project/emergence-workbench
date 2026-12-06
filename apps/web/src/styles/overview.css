@@ -11,7 +11,7 @@
 .ov-scroll.open { overflow-y: auto; overscroll-behavior: contain; } /* 위젯 끝에서 페이지로 넘기지 않는다 (12/6) */
 .ov-note-list { flex: none; }
 /* 줄의 hover 배경은 좌우로 8px 나가므로(.now-row margin) 자르는 상자도 그만큼 넓힌다 */
-.now-list-wrap.wg-fit { margin-inline: -8px; padding-inline: 8px; }
+.now-list-wrap.wg-fit { margin-inline: calc(-1 * var(--sp-2)); padding-inline: var(--sp-2); }
 .main-empty { min-width: 0; }
 .chapters { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
 .chapter-wrap + .chapter-wrap .chapter, .chapter-wrap + .chapter.loose { border-top: 1px solid var(--line); }
@@ -45,7 +45,7 @@
 button.t:hover { text-decoration: underline; }
 /* 작업 패널: 할 일 · 멈춤 · 검토 대기 모두 같은 줄 (10/7 15:31·17:02). 제목 한 줄 + 설명 한 줄, 넘치면 … (전체는 툴팁) */
 .now-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.now-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: var(--sp-2); align-items: baseline; margin: 0 -8px; padding: 6px var(--sp-2); border-radius: var(--r-sm); cursor: pointer; }
+.now-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: var(--sp-2); align-items: baseline; margin: 0 calc(-1 * var(--sp-2)); padding: 6px var(--sp-2); border-radius: var(--r-sm); cursor: pointer; }
 .now-row:hover { background: var(--bg-hover); }
 .now-row > .g { justify-self: center; }
 .now-text { display: flex; flex-direction: column; min-width: 0; }
