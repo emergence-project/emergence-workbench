@@ -8,7 +8,7 @@
 .wg-body > .now { flex: 1; min-height: 0; overflow: hidden; }
 .ov-widget { flex: 1; min-height: 0; }
 .ov-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-3); overflow: hidden; }
-.ov-scroll.open { overflow-y: auto; }
+.ov-scroll.open { overflow-y: auto; overscroll-behavior: contain; } /* 위젯 끝에서 페이지로 넘기지 않는다 (12/6) */
 .ov-note-list { flex: none; }
 .main-empty { min-width: 0; }
 .chapters { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }

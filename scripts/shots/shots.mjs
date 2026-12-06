@@ -676,6 +676,26 @@ try {
     // 문서 카드의 미리보기(원문 앞부분 · PDF 첫 쪽)는 카드가 보인 뒤 읽는다: 다 그릴 때까지 조금 기다린다 (못 그려도 찍는다, 11/30)
     await page.waitForFunction(() => ![...document.querySelectorAll('.doc-pv[data-loading]')].some((el) => el.getClientRects().length > 0), undefined, { timeout: 8_000, polling: 200 }).catch(() => {})
     if (name === 'project-layout-drag') await tryLayoutEdit(page, base, problems)
+    // 위젯 안 스크롤 (12/6): 머리줄 · 표 머리는 스크롤 상자 밖(또는 sticky)이고, 스크롤 상자는 끝에서 페이지로 넘기지 않는다
+    if (name === 'home' || name === 'home-memos' || name === 'home-layout-custom') {
+      const bad = await page.evaluate(() => {
+        const out = []
+        for (const el of document.querySelectorAll('.wg-item *')) {
+          // 입력란(메모 쓰기 등)은 제 글을 내리는 칸이라 보지 않는다
+          if (!(el instanceof HTMLElement) || el.matches('textarea, input')) continue
+          const css = getComputedStyle(el)
+          if (!/(auto|scroll)/.test(css.overflowY)) continue
+          const widget = el.closest('[data-widget]')?.getAttribute('data-widget')
+          if (css.overscrollBehaviorY !== 'contain') out.push(`${widget}: ${el.tagName.toLowerCase()}.${el.className} 끝에서 페이지로 넘김`)
+          for (const head of el.querySelectorAll('.sec-head, .day-list-h, .hp-th, .hp-legend')) {
+            if (head instanceof HTMLElement && getComputedStyle(head).position !== 'sticky' && !head.closest('.day-list:not(.day-memos)')) out.push(`${widget}: ${head.className} 이(가) 스크롤 안`)
+          }
+        }
+        return out
+      })
+      console.log(`  위젯 스크롤 ${bad.length ? `틀림: ${bad.join(' · ')}` : '맞음'}`)
+      for (const b of bad) problems.push(`${name}: 위젯 스크롤 — ${b}`)
+    }
     // 5칸 기본 배치가 맞는지 본다 (12/6 사용자 결정)
     if (name === 'project-wide') {
       const got = await page.evaluate(() => {

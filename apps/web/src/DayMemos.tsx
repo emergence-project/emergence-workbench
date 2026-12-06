@@ -114,6 +114,8 @@ export function DayMemos() {
       <h3 className="day-list-h">{t('메모', 'Memos')}<Tag>{open.length}</Tag><span className="sp" />
         {!writing && <Button sm data-ui="메모 적기" onClick={() => setWriting(true)}>{Icon.plus}{t('메모 적기', 'Write a memo')}</Button>}
       </h3>
+      {/* 머리줄 아래만 내린다 (12/6) */}
+      <div className="day-memos-body">
       {writing && <div className="memo-edit memo-new">
         <ListArea rows={3} aria-label={t('메모 입력란', 'Memo input')} placeholder={t('어느 프로젝트에도 속하지 않는 메모', 'A memo that belongs to no project')} value={text} disabled={busy} autoFocus
           onText={write} onSend={() => void save()} onKeyDown={(e) => { if (e.key === 'Escape' && !text.trim()) { e.preventDefault(); close() } }} />
@@ -129,6 +131,7 @@ export function DayMemos() {
         <summary>{t(`끝냄 ${done.length}`, `Done ${done.length}`)}</summary>
         <ul className="day-rows memo-rows">{done.map(row)}</ul>
       </details>}
+      </div>
     </div>
   )
 }
