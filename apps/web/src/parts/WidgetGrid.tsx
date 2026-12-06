@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import {
   addWidget, foldLayout, GRID_COLS, GRID_GAP_PX, GRID_ROW_PX, GRID_WIDE_COLS, gridColsFor, moveWidget, nudgeWidget, removeWidget, resizeWidget, settle,
   type WidgetAmount, type WidgetPeriod, type WidgetPlace, type WidgetSize, type WidgetView,
@@ -267,4 +267,58 @@ function AddWidget({ hidden, cols, onAdd }: { hidden: readonly WidgetDef[]; cols
       </div>}
     </span>
   )
+}
+
+/**
+ * 칸보다 긴 내용 (12/6 사용자 결정 「더 보기로 통일」): 모든 격자 위젯은 칸에 들어가는 항목만 보이고, 못 보인 것이 있으면 머리줄에 「n개 더 보기 ▾」를 둔다.
+ * 누르면 펼쳐 위젯 안에서 내리고(머리줄은 고정, 끝에서 페이지로 넘기지 않음) 「접기 ▴」로 돌아간다. 펼칠 상자에는 fitClass(open)를 단다.
+ * more가 0인데 잘린 것이 있으면(항목이 아닌 칸이 넘침) 수 없이 「더 보기 ▾」
+ */
+export function MoreToggle({ more, open, cut = more > 0, onToggle, ui = '더 보기', noun }: { more: number; open: boolean; cut?: boolean; onToggle(): void; ui?: string; noun?: string }) {
+  if (!open && !cut) return null
+  const label = open ? t('접기 ▴', 'Collapse ▴') : more > 0 ? t(`${noun ? `${noun} ` : ''}${more}개 더 보기 ▾`, `Show ${more} more ▾`) : t('더 보기 ▾', 'Show more ▾')
+  return <TextButton sm muted className="wg-more" aria-expanded={open} data-ui={ui} onClick={onToggle}>{label}</TextButton>
+}
+
+/** 펼칠 상자의 class: 접혀 있으면 자르고, 펴면 위젯 안에서 내린다 */
+export const fitClass = (open: boolean) => `wg-fit${open ? ' open' : ''}`
+
+/**
+ * 그린 뒤 재서 자르기 (12/6): 상자(ref) 아래 끝을 넘는 항목(items 선택자)을 숨기고(data-cut, 자리는 그대로) 그 수를 센다. extra는 숨기되 세지 않는다(만들기 줄 등).
+ * 줄 목록 · 카드 · 표처럼 모양이 제각각인 위젯(앱 홈 프로젝트 · 달력 · 메모)에 쓴다. 자료를 잘라 그리는 위젯은 각자 수를 센다(useFit · NowPanel · useCardFit)
+ */
+export function useClip(open: boolean, items: string, extra?: string): { ref: RefObject<HTMLDivElement | null>; more: number; cut: boolean } {
+  const ref = useRef<HTMLDivElement>(null)
+  const [state, setState] = useState({ more: 0, cut: false })
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () => {
+      const bottom = el.getBoundingClientRect().bottom + 0.5
+      const mark = (sel: string) => {
+        let n = 0
+        for (const k of el.querySelectorAll<HTMLElement>(sel)) {
+          const rects = k.getClientRects().length > 0
+          const over = !open && rects && k.getBoundingClientRect().bottom > bottom
+          k.toggleAttribute('data-cut', over)
+          if (over) n++
+        }
+        return n
+      }
+      const more = mark(items)
+      if (extra) mark(extra)
+      const cut = !open && el.scrollHeight > el.clientHeight + 1
+      setState((s) => s.more === more && s.cut === cut ? s : { more, cut })
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    // 상자 크기, 안의 내용 크기(그림이 늦게 읽힘), 항목이 더해지고 빠지는 것을 본다
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    for (const k of el.children) ro.observe(k)
+    const mo = new MutationObserver(() => { for (const k of el.children) ro.observe(k); measure() })
+    mo.observe(el, { childList: true, subtree: true })
+    return () => { ro.disconnect(); mo.disconnect() }
+  }, [open, items, extra])
+  return { ref, ...state }
 }

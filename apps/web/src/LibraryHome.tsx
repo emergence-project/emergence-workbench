@@ -125,15 +125,15 @@ function OpenedPapers({ b, error, period, amount, view }: { b: PaperBrief | null
   // 답이 온 질문이 있는 논문은 기간과 상관없이 (사용자 차례)
   const opened = all.filter((p) => p.answered > 0 || inPeriod(p.opened, period))
   const answered = opened.some((p) => p.answered > 0)
-  const [ref, n] = useFit(opened.length, `${view}|${opened.map((p) => p.key).join(' ')}`)
+  const fit = useFit(opened.length, `${view}|${opened.map((p) => p.key).join(' ')}`)
   return (
     <section className="kh-sec" data-ui="최근 확인한 논문">
-      <h2 className="kh-h">{answered && <span className="turn-dot kh-dot" aria-hidden />}<TextButton inherit className="lh-h-link" title={t('목록에서 모두 보기', 'See all in the list')} onClick={() => go({ page: 'shelf', list: true })}>{t('최근 확인한 논문', 'Recently checked papers')}</TextButton>{periodNote(period) && <span className="kh-h-n">{periodNote(period)}</span>}</h2>
+      <h2 className="kh-h">{answered && <span className="turn-dot kh-dot" aria-hidden />}<TextButton inherit className="lh-h-link" title={t('목록에서 모두 보기', 'See all in the list')} onClick={() => go({ page: 'shelf', list: true })}>{t('최근 확인한 논문', 'Recently checked papers')}</TextButton>{periodNote(period) && <span className="kh-h-n">{periodNote(period)}</span>}<span className="sp" />{fit.toggle}</h2>
       {!b && !error && <Empty className="kh-empty">{t('불러오는 중…', 'Loading…')}</Empty>}
       {b && opened.length === 0 && <Empty className="kh-empty">{all.length ? t('이 기간에 연 논문이 없습니다.', 'No papers opened in this period.') : t('아직 연 논문이 없습니다. 논문을 열면 여기에 열어 본 순서로 보입니다.', 'No papers opened yet. Papers you open show here, latest first.')}</Empty>}
       {/* 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 PDF 첫 쪽(이 맥에 있을 때), 아래 제목 · 첫 저자 · 연도 (연 때는 가리키면) */}
-      {opened.length > 0 && view === 'cards' && <div ref={ref} className="doc-cards lh-doc-cards">
-        {opened.slice(0, n).map((p) => (
+      {opened.length > 0 && view === 'cards' && <div ref={fit.ref} className={`doc-cards lh-doc-cards ${fit.cls}`}>
+        {opened.slice(0, fit.n).map((p) => (
           <DocCard key={p.key} ui="최근 확인한 논문 줄" item={p.key} onOpen={() => showPaper(p.key)} preview={paperPreview(p)}
             title={<PaperTitle title={p.title} />} titleTip={titleText(p.title)} metaTip={[p.authors.join(', '), p.year, p.opened && t(`${relativeTime(p.opened)} 열었음`, `Opened ${relativeTime(p.opened)}`)].filter(Boolean).join(' · ')}
             turn={p.answered > 0 && <CardTurn tip={t(`답이 온 질문 ${p.answered}`, `${p.answered} answered`)} />}
@@ -143,8 +143,8 @@ function OpenedPapers({ b, error, period, amount, view }: { b: PaperBrief | null
               : <>{p.authors.length > 0 && <span className="kcard-fill">{firstAuthor(p.authors)}</span>}{p.year && <span>{p.year}</span>}</>} />
         ))}
       </div>}
-      {opened.length > 0 && view === 'list' && <div ref={ref} className="kh-rows">
-        {opened.slice(0, n).map((p) => (
+      {opened.length > 0 && view === 'list' && <div ref={fit.ref} className={`kh-rows ${fit.cls}`}>
+        {opened.slice(0, fit.n).map((p) => (
           <button key={p.key} className="kh-row lh-row" data-ui="최근 확인한 논문 줄" data-ui-item={p.key} title={titleText(p.title)} onClick={() => showPaper(p.key)}>
             <span className="lh-row-text"><span className="kh-title"><PaperTitle title={p.title} /></span><span className="kh-subject">{[shortAuthors(p.authors), p.year].filter(Boolean).join(' · ')}</span></span>
             {p.answered > 0 ? <span className="rail-count" title={t(`답이 온 질문 ${p.answered}`, `${p.answered} answered`)}>{p.answered}</span> : <span className="kh-subject">{p.opened ? relativeTime(p.opened) : ''}</span>}
@@ -179,10 +179,10 @@ function RecommendPapers({ info, onSaved }: { info: LibraryInfo | null; onSaved(
     } catch (e) { onSaved(e instanceof Error ? e.message : String(e)) } finally { setBusy(null) }
   }
   const picks = rec?.picks ?? []
-  const [ref, n] = useFit(picks.length, picks.map((p) => p.id).join(' '))
+  const fit = useFit(picks.length, picks.map((p) => p.id).join(' '))
   return (
     <section className="kh-sec" data-ui="추천 논문">
-      <h2 className="kh-h">{t('추천 논문', 'Recommended papers')}{rec && rec.seeds > 0 && <span className="kh-h-n">{[chosen.length > 0 && t(`관심 분야 ${chosen.length}개`, plural(chosen.length, 'interest')), t(`내 논문 ${rec.seeds}편과 가까운 새 논문`, `New papers close to ${rec.seeds} of your papers`)].filter(Boolean).join(' · ')}</span>}</h2>
+      <h2 className="kh-h">{t('추천 논문', 'Recommended papers')}{rec && rec.seeds > 0 && <span className="kh-h-n">{[chosen.length > 0 && t(`관심 분야 ${chosen.length}개`, plural(chosen.length, 'interest')), t(`내 논문 ${rec.seeds}편과 가까운 새 논문`, `New papers close to ${rec.seeds} of your papers`)].filter(Boolean).join(' · ')}</span>}<span className="sp" />{fit.toggle}</h2>
       {/* 관심 분야: 라이브러리 분류(맨 위 분류)를 켜고 끈다. 아무것도 켜지 않으면 최근 연 · 더한 논문이 기준 */}
       {rec?.interests && rec.interests.choices.length > 0 && (
         <div className="lh-interests" data-ui="관심 분야" role="group" aria-label={t('관심 분야', 'Interests')}>
@@ -201,8 +201,8 @@ function RecommendPapers({ info, onSaved }: { info: LibraryInfo | null; onSaved(
         ? t('고른 분야에 arXiv 번호나 DOI가 있는 논문이 없습니다. 다른 분야를 고르거나 모두 끄면 추천이 보입니다.', 'No paper in the chosen subjects has an arXiv number or DOI. Choose another subject or turn them all off to see recommendations.')
         : t('arXiv 번호나 DOI가 있는 논문을 더하면 추천이 보입니다.', 'Add a paper with an arXiv number or DOI to see recommendations.')}</Empty>}
       {rec && !rec.offline && rec.seeds > 0 && rec.picks.length === 0 && <Empty className="kh-empty">{t('지금 추천할 새 논문이 없습니다.', 'No new papers to recommend now.')}</Empty>}
-      <div ref={ref} className="kh-rows">
-        {picks.slice(0, n).map((p) => (
+      <div ref={fit.ref} className={`kh-rows ${fit.cls}`}>
+        {picks.slice(0, fit.n).map((p) => (
           <div key={p.id} className="kh-row lh-row" data-ui="추천 논문 줄">
             <button className="lh-row-text lh-row-open" title={t('넣기 전에 열어 읽기', 'Open to read before adding')} onClick={() => readPaper(p)}><span className="kh-title"><PaperTitle title={p.title} /></span><span className="kh-subject">{p.from && <span className="lh-row-from" title={t('이 분야의 내 논문과 가까운 논문', 'Close to your papers in this subject')}>{fieldName(p.from)}</span>}{[shortAuthors(p.authors), p.venue || (/^10\./.test(p.id) ? '' : 'arXiv'), pickWhen(p)].filter(Boolean).join(' · ')}</span></button>
             <Button sm disabled={busy !== null} onClick={() => void add(p.id)}>{busy === p.id ? t('추가 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</Button>
@@ -260,14 +260,14 @@ export function FiguresHome({ info, rightOpen, onSaved, layout, onLayout }: { in
 /** 최근 더한 그림 위젯: 작은 카드(맨 앞은 점선 더하기 카드) 또는 목록, 칸에 들어가는 만큼 */
 function RecentFigures({ b, period, amount, view, onSaved }: { b: FigureBrief | null; period: WidgetPeriod; amount: WidgetAmount; view: WidgetView; onSaved(m: string): void }) {
   const recent = (b?.recent ?? []).filter((f) => inPeriod(f.mtime, period)).slice(0, amount === 'fit' ? RECENT : amount)
-  const [ref, n] = useFit(recent.length, `${view}|${recent.map((f) => f.id).join(' ')}`, 1)
+  const fit = useFit(recent.length, `${view}|${recent.map((f) => f.id).join(' ')}`, 1)
   const add = <AddFigure look={view === 'cards' ? 'card' : 'row'} compact scope={LIBRARY_SCOPE} scopeLabel={t('공용', 'Shared')} onSaved={onSaved} onAdded={() => undefined} />
   return (
     <section className="kh-sec lh-wide" data-ui="최근 더한 그림">
-      <h2 className="kh-h"><TextButton inherit className="lh-h-link" title={t('목록에서 최근 더한 순으로 보기', 'View the list newest first')} onClick={showRecentFigures}>{t('최근 더한 그림', 'Recently added figures')}</TextButton>{periodNote(period) && <span className="kh-h-n">{periodNote(period)}</span>}</h2>
+      <h2 className="kh-h"><TextButton inherit className="lh-h-link" title={t('목록에서 최근 더한 순으로 보기', 'View the list newest first')} onClick={showRecentFigures}>{t('최근 더한 그림', 'Recently added figures')}</TextButton>{periodNote(period) && <span className="kh-h-n">{periodNote(period)}</span>}<span className="sp" />{fit.toggle}</h2>
       {view === 'cards'
-        ? <div ref={ref} className="lh-cards fg">{add}{b && recent.slice(0, n).map((f) => <FigureCard key={f.id} compact fig={f} scope={scopeTitle(b, f.scope)} onClick={() => showFigure(f.id)} />)}</div>
-        : <div ref={ref} className="kh-rows">{add}{b && recent.slice(0, n).map((f) => (
+        ? <div ref={fit.ref} className={`lh-cards fg ${fit.cls}`}>{add}{b && recent.slice(0, fit.n).map((f) => <FigureCard key={f.id} compact fig={f} scope={scopeTitle(b, f.scope)} onClick={() => showFigure(f.id)} />)}</div>
+        : <div ref={fit.ref} className={`kh-rows ${fit.cls}`}>{add}{b && recent.slice(0, fit.n).map((f) => (
           <button key={f.id} className="kh-row" data-ui="최근 더한 그림 줄" data-ui-item={f.name} onClick={() => showFigure(f.id)}>
             <span className="kh-title">{f.name}</span><span className="kh-subject">{scopeTitle(b, f.scope)}</span><span className="kh-subject">{f.kind}</span>
           </button>

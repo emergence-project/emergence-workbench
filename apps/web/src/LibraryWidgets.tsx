@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { WidgetPeriod } from '@rw/core'
 import { periodStart } from './topicNotes'
-import { PERIOD_LABEL } from './parts/WidgetGrid'
+import { fitClass, MoreToggle, PERIOD_LABEL } from './parts/WidgetGrid'
 import { Empty } from './parts/Empty'
 import { TextButton } from './parts/Button'
 import { t } from './i18n'
@@ -12,14 +12,19 @@ export const inPeriod = (ms: number | undefined, period: WidgetPeriod) => period
 /** 제목 옆에 옅게: 고른 기간 (전체면 없음) */
 export const periodNote = (period: WidgetPeriod) => (period === 'all' ? undefined : PERIOD_LABEL[period])
 
+/** useFit의 답: 목록 상자(ref, class는 cls), 보일 수 n, 머리줄에 둘 「n개 더 보기 ▾ · 접기 ▴」(toggle) */
+export interface Fit { ref: RefObject<HTMLDivElement | null>; n: number; cls: string; toggle: ReactNode }
+
 /**
  * 위젯 칸에 다 들어가는 항목 수 (12/6): 모두 그린 뒤, 위젯 아래 끝을 넘는 첫 항목부터 뺀다. 격자 · 줄 목록 모두 앞에서부터 채우므로 한 번에 센다.
- * lead는 항목 앞의 다른 칸(만들기 카드) 수, 목록 뒤의 글은 남긴다. 접은 화면(2칸 · 폰)에서는 위젯이 내용 높이라 아래 끝 대신 위젯의 최대 높이로 잰다
+ * lead는 항목 앞의 다른 칸(만들기 카드) 수, 목록 뒤의 글은 남긴다. 접은 화면(2칸 · 폰)에서는 위젯이 내용 높이라 아래 끝 대신 위젯의 최대 높이로 잰다.
+ * 못 보인 것은 머리줄의 toggle로 펴 목록 상자 안에서 내린다 (12/6 사용자 결정 「더 보기로 통일」)
  */
-export function useFit(total: number, key: string, lead = 0): [RefObject<HTMLDivElement | null>, number] {
+export function useFit(total: number, key: string, lead = 0, ui?: string): Fit {
   const ref = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState(0)
-  const full = `${key}|${total}|${size}`
+  const [open, setOpen] = useState(false)
+  const full = `${key}|${total}|${size}|${open}`
   const [fit, setFit] = useState({ key: '', n: total })
   if (fit.key !== full) setFit({ key: full, n: total })
   const n = fit.key === full ? fit.n : total
@@ -28,7 +33,7 @@ export function useFit(total: number, key: string, lead = 0): [RefObject<HTMLDiv
   useLayoutEffect(() => {
     const el = ref.current
     const body = el?.closest('.wg-body')
-    if (!el || !body) return
+    if (!el || !body || open) return
     const cap = parseFloat(getComputedStyle(body).maxHeight)
     const box = body.getBoundingClientRect()
     // 목록 뒤의 글(출처 한 줄 등)은 보이게 그만큼 남긴다
@@ -39,7 +44,7 @@ export function useFit(total: number, key: string, lead = 0): [RefObject<HTMLDiv
     const kids = [...el.children].filter((k) => k.getClientRects().length > 0)
     const over = kids.findIndex((k) => k.getBoundingClientRect().bottom > bottom)
     if (over >= 0) setFit({ key: full, n: Math.max(0, Math.min(n, over - lead)) })
-  }, [full, n, lead, tick])
+  }, [full, n, lead, tick, open])
   useEffect(() => {
     const body = ref.current?.closest('.wg-body')
     if (!body || typeof ResizeObserver === 'undefined') return
@@ -54,7 +59,8 @@ export function useFit(total: number, key: string, lead = 0): [RefObject<HTMLDiv
     if (list) grow.observe(list)
     return () => { ro.disconnect(); grow.disconnect() }
   }, [])
-  return [ref, n]
+  const toggle = <MoreToggle more={total - n} open={open} ui={ui} onToggle={() => setOpen((v) => !v)} />
+  return { ref, n, cls: fitClass(open), toggle }
 }
 
 /** 점검 · 통계 한 줄. turn이면 수가 주황 알약(사용자 차례), 아니면 옅은 수이고 0이면 흐리게 */
@@ -70,13 +76,13 @@ export function StatWidget({ ui, rowUi, title, tip, note, rows, turn, empty }: {
   empty?: string
 }) {
   const shown = (rows ?? []).filter((r) => !turn || r.count > 0)
-  const [ref, n] = useFit(shown.length, shown.map((r) => `${r.key}${r.count}`).join(' '))
+  const fit = useFit(shown.length, shown.map((r) => `${r.key}${r.count}`).join(' '))
   return (
     <section className="kh-sec" data-ui={ui}>
-      <h2 className="kh-h" title={tip}>{turn && shown.length > 0 && <span className="turn-dot kh-dot" aria-hidden />}{title}{note && <span className="kh-h-n">{note}</span>}</h2>
+      <h2 className="kh-h" title={tip}>{turn && shown.length > 0 && <span className="turn-dot kh-dot" aria-hidden />}{title}{note && <span className="kh-h-n">{note}</span>}<span className="sp" />{fit.toggle}</h2>
       {rows && shown.length === 0 && empty && <Empty className="kh-empty">{empty}</Empty>}
-      <div ref={ref} className="kh-rows">
-        {shown.slice(0, n).map((c) => (
+      <div ref={fit.ref} className={`kh-rows ${fit.cls}`}>
+        {shown.slice(0, fit.n).map((c) => (
           <button key={c.key} className="kh-stat" data-ui={rowUi} data-ui-item={c.label} title={c.tip} disabled={!turn && c.count === 0} onClick={c.go}>
             <span className="kh-stat-name">{c.text}</span><span className={turn ? 'rail-count' : 'kh-count'}>{c.count}</span>
           </button>
@@ -100,17 +106,17 @@ export function ListWidget({ ui, rowUi, title, note, rows, empty, onAll, allUi }
   empty: string; onAll(): void; allUi: string
 }) {
   const list = rows ?? []
-  const [ref, n] = useFit(list.length, list.map((r) => r.key).join(' '))
+  const fit = useFit(list.length, list.map((r) => r.key).join(' '))
   return (
     <section className="kh-sec" data-ui={ui}>
       <h2 className="kh-h">
         <TextButton inherit className="lh-h-link" onClick={onAll}>{title}</TextButton>{note && <span className="kh-h-n">{note}</span>}
-        <span className="sp" /><TextButton sm data-ui={allUi} onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</TextButton>
+        <span className="sp" />{fit.toggle}<TextButton sm data-ui={allUi} onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</TextButton>
       </h2>
       {!rows && <Empty className="kh-empty">{t('읽는 중…', 'Loading…')}</Empty>}
       {rows && list.length === 0 && <Empty className="kh-empty">{empty}</Empty>}
-      <div ref={ref} className="kh-rows">
-        {list.slice(0, n).map((r) => (
+      <div ref={fit.ref} className={`kh-rows ${fit.cls}`}>
+        {list.slice(0, fit.n).map((r) => (
           <button key={r.key} className="kh-stat lw-row" data-ui={rowUi} data-ui-item={r.item} title={r.tip} onClick={r.go}>
             <span className="lw-text"><span className="kh-stat-name">{r.title}</span>{r.sub && <span className="kh-subject">{r.sub}</span>}</span>
             {r.end !== undefined && <span className="kh-count">{r.end}</span>}

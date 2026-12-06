@@ -32,7 +32,7 @@ import { cardsPerRow, notesInPeriod, PERIODS, RECENT_SORTS, SORTS, sortRecent, s
 import { eulReul, t } from './i18n'
 import { WorkbenchUpload } from './ProjectInfoPage'
 import { Empty } from './parts/Empty'
-import { WidgetGrid } from './parts/WidgetGrid'
+import { MoreToggle, WidgetGrid } from './parts/WidgetGrid'
 import { projectDefs } from './projectLayout'
 import { keyOf, NowPanel, NowRow, OutputsWidget, RecordsWidget, ReviewsWidget, type NowGroupSpec } from './OverviewWidgets'
 import { usePluginHomeWidgets } from './plugins'
@@ -385,7 +385,7 @@ function TopicsWidget({ rid, project, pc, view, onChanged, onSaved }: { rid: str
             {LOOSE_NOTES_LABEL} {data!.loose.notes}</TagButton>
         )}
         <span className="sp" />
-        {(more > 0 || expanded) && <TextButton sm muted aria-expanded={expanded} data-ui="주제 더 보기" onClick={() => setExpanded((v) => !v)}>{expanded ? t('접기 ▴', 'Collapse ▴') : t(`주제 ${more}개 더 보기 ▾`, `Show ${more} more ▾`)}</TextButton>}
+        <MoreToggle more={more} open={expanded} noun={t('주제', 'topics')} ui="주제 더 보기" onToggle={() => setExpanded((v) => !v)} />
         {topics.length > 0 && <TextButton sm muted data-ui="새 주제" onClick={() => void createTopic()}>{t('＋ 주제 만들기', '＋ New topic')}</TextButton>}
         <SortMenu ui="주제 정렬" tip={t('주제 정렬 · 즐겨찾기는 늘 앞에', 'Sort topics · favorites first')} list={SORTS} value={topicSort} onPick={setTopicSort} />
       </div>
@@ -458,7 +458,7 @@ function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSave
         {/* 고른 기간은 제목 옆 옅은 글로 */}
         <span className="ov-period" data-ui="노트 기간">{PERIODS.find((p) => p.id === period)?.label} {recent.length}</span>
         <span className="sp" />
-        {(more > 0 || expanded) && <TextButton sm muted aria-expanded={expanded} data-ui="노트 더 보기" onClick={() => setExpanded((v) => !v)}>{expanded ? t('접기 ▴', 'Collapse ▴') : t(`노트 ${more}개 더 보기 ▾`, `Show ${more} more ▾`)}</TextButton>}
+        <MoreToggle more={more} open={expanded} noun={t('노트', 'notes')} ui="노트 더 보기" onToggle={() => setExpanded((v) => !v)} />
         {(notes.length > 0 || list) && <TextButton sm muted data-ui="새 노트" onClick={create}>{t('＋ 노트 만들기', '＋ New note')}</TextButton>}
         <SortMenu ui="노트 정렬" tip={t('노트 정렬 · 즐겨찾기는 늘 앞에', 'Sort notes · favorites first')} list={RECENT_SORTS} value={noteSort} onPick={setNoteSort} />
       </div>

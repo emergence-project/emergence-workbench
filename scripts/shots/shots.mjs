@@ -676,26 +676,6 @@ try {
     // 문서 카드의 미리보기(원문 앞부분 · PDF 첫 쪽)는 카드가 보인 뒤 읽는다: 다 그릴 때까지 조금 기다린다 (못 그려도 찍는다, 11/30)
     await page.waitForFunction(() => ![...document.querySelectorAll('.doc-pv[data-loading]')].some((el) => el.getClientRects().length > 0), undefined, { timeout: 8_000, polling: 200 }).catch(() => {})
     if (name === 'project-layout-drag') await tryLayoutEdit(page, base, problems)
-    // 위젯 안 스크롤 (12/6): 머리줄 · 표 머리는 스크롤 상자 밖(또는 sticky)이고, 스크롤 상자는 끝에서 페이지로 넘기지 않는다
-    if (name === 'home' || name === 'home-memos' || name === 'home-layout-custom') {
-      const bad = await page.evaluate(() => {
-        const out = []
-        for (const el of document.querySelectorAll('.wg-item *')) {
-          // 입력란(메모 쓰기 등)은 제 글을 내리는 칸이라 보지 않는다
-          if (!(el instanceof HTMLElement) || el.matches('textarea, input')) continue
-          const css = getComputedStyle(el)
-          if (!/(auto|scroll)/.test(css.overflowY)) continue
-          const widget = el.closest('[data-widget]')?.getAttribute('data-widget')
-          if (css.overscrollBehaviorY !== 'contain') out.push(`${widget}: ${el.tagName.toLowerCase()}.${el.className} 끝에서 페이지로 넘김`)
-          for (const head of el.querySelectorAll('.sec-head, .day-list-h, .hp-th, .hp-legend')) {
-            if (head instanceof HTMLElement && getComputedStyle(head).position !== 'sticky' && !head.closest('.day-list:not(.day-memos)')) out.push(`${widget}: ${head.className} 이(가) 스크롤 안`)
-          }
-        }
-        return out
-      })
-      console.log(`  위젯 스크롤 ${bad.length ? `틀림: ${bad.join(' · ')}` : '맞음'}`)
-      for (const b of bad) problems.push(`${name}: 위젯 스크롤 — ${b}`)
-    }
     // 5칸 기본 배치가 맞는지 본다 (12/6 사용자 결정)
     if (name === 'project-wide') {
       const got = await page.evaluate(() => {
@@ -713,6 +693,49 @@ try {
     if (!(await page.locator('#root *').count())) problems.push(`${name}: 빈 화면`)
     await page.mouse.move(0, 0)
     await page.screenshot({ path: path.join(out, `${name}.png`) })
+    // 칸보다 긴 내용 (12/6 사용자 결정 「더 보기로 통일」): 접힌 위젯은 내리지 않고, 잘린 것이 있으면 머리줄에 「더 보기」가 있다.
+    // 찍은 뒤에 본다(펴면 화면이 내려가 그림이 바뀐다). 첫 「더 보기」를 눌러 펴면 그 위젯만 칸 안에서 내리고(끝에서 페이지로 넘기지 않음) 머리줄은 내리는 상자 밖이다. 다시 눌러 접는다
+    if (['home', 'home-memos', 'home-layout-custom', 'project', 'project-wide', 'knowledge', 'papers', 'figures'].includes(name)) {
+      const check = () => page.evaluate(() => {
+        const out = []
+        let opened = 0
+        for (const el of document.querySelectorAll('.wg-item *')) {
+          // 입력란(메모 쓰기 등)은 제 글을 내리는 칸이라 보지 않는다
+          if (!(el instanceof HTMLElement) || el.matches('textarea, input')) continue
+          const widget = el.closest('[data-widget]')?.getAttribute('data-widget')
+          const css = getComputedStyle(el)
+          const open = el.matches('.wg-fit.open, .ov-scroll.open')
+          if (/(auto|scroll)/.test(css.overflowY)) {
+            // 옆으로만 내리는 칸(고르기 줄 등)은 세로로 넘치지 않는다
+            if (!open) { if (el.scrollHeight > el.clientHeight + 1) out.push(`${widget}: ${el.tagName.toLowerCase()}.${el.className} 접힌 채 내림`); continue }
+            opened++
+            if (css.overscrollBehaviorY !== 'contain') out.push(`${widget}: ${el.className} 끝에서 페이지로 넘김`)
+            for (const head of el.querySelectorAll('.sec-head, .day-list-h, .kh-h, .ov-head, .hp-th, .hp-legend')) {
+              if (head instanceof HTMLElement && getComputedStyle(head).position !== 'sticky' && !head.closest('.day-list:not(.day-memos)')) out.push(`${widget}: ${head.className} 이(가) 내리는 상자 안`)
+            }
+          }
+          if (el.matches('.wg-fit:not(.open), .ov-scroll:not(.open)') && el.scrollHeight > el.clientHeight + 1) {
+            const more = el.closest('.wg-item')?.querySelector('.wg-more')
+            if (!more || more.getClientRects().length === 0) out.push(`${widget}: 잘렸는데 「더 보기」가 없음`)
+          }
+        }
+        return { out, opened }
+      })
+      const closed = await check()
+      const bad = [...closed.out]
+      const toggle = page.locator('.wg-item .wg-more').first()
+      let tried = '펼칠 것 없음'
+      if (await toggle.count()) {
+        await toggle.click()
+        const open = await check()
+        if (open.opened !== 1) bad.push(`펼친 상자가 ${open.opened}개`)
+        bad.push(...open.out.map((b) => `펼침 — ${b}`))
+        await toggle.click()
+        tried = '펴고 접음'
+      }
+      console.log(`  위젯 넘침 ${bad.length ? `틀림: ${bad.join(' · ')}` : '맞음'} (${tried})`)
+      for (const b of bad) problems.push(`${name}: 위젯 넘침 — ${b}`)
+    }
     // 주소만 바꾸는 이동은 열린 창을 그대로 두므로, 다음 화면을 가리지 않게 닫는다
     if (name === 'task-dialog' || name === 'agent-central-fresh' || name === 'settings-work-folder') await page.keyboard.press('Escape')
     // 배치 고치기는 화면 상태라 같은 주소의 뒤 화면에 남는다: 새 문서로. 넣은 배치는 기본으로 되돌린다

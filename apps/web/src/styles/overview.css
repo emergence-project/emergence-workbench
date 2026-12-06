@@ -4,8 +4,8 @@
 .page-body.landing { max-width: calc((4 * var(--kc-card-width) + 3 * var(--kc-card-gap) - 32px) * 4 / 3 + 48px + 2 * var(--sp-6)); gap: var(--sp-5); }
 .landing .kc-grid > .kc, .landing .kc-grid > .doc-card, .landing .kc-grid > .kc-new { width: 100%; }
 .issues > summary { cursor: pointer; }
-/* 위젯 칸 안: 작업 패널은 칸 높이를 채우고 넘치는 줄은 NowPanel이 접어 "+n"으로 센다. 주제 · 노트는 머리 아래를 굴리지 않고 자르다가, 펼치면 칸 안에서 굴린다 */
-.wg-body > .now { flex: 1; min-height: 0; overflow: hidden; }
+/* 위젯 칸 안 (12/6 「더 보기로 통일」): 작업 패널 · 주제 · 노트 모두 머리 아래를 자르다가, 머리줄 「n개 더 보기」로 펴면 칸 안에서 굴린다 (작업 패널은 parts .wg-fit) */
+.wg-body > .now { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .ov-widget { flex: 1; min-height: 0; }
 .ov-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-3); overflow: hidden; }
 .ov-scroll.open { overflow-y: auto; overscroll-behavior: contain; } /* 위젯 끝에서 페이지로 넘기지 않는다 (12/6) */
@@ -64,11 +64,7 @@ button.t:hover { text-decoration: underline; }
 .main-notes .hint { margin: 0; font-size: var(--fs-xs); }
 .now .sec-head { display: flex; align-items: baseline; gap: var(--sp-3); }
 .now-all { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-/* 목록 아래 "+n": 패널 아래 여백 안에 둬 줄 하나를 덜 밀어내게 (10/15) */
 .now { position: relative; }
-/* "+n"은 마지막 줄 바로 아래 오른쪽, 줄 끝 태그와 같은 폭의 가운데 (10/18 시안 3절 안 1). 띄워서 패널 아래 여백에 두어 줄을 밀어내지 않는다 */
-.now-list-wrap { position: relative; }
-.now-more { position: absolute; top: 100%; right: 0; margin-top: 2px; min-width: calc(var(--fs-2xs) * 4 + 12px); justify-content: center; text-align: center; line-height: 1; }
 /* 필터: 하나만 고르는 한 줄 선택 칸 (10/18 시안 3절). 사용자 차례 칸은 이름 옆 주황 알약 */
 .now-filters { margin: var(--sp-1) 0; padding: 1px; }
 .now-filters > button { padding: 0 var(--sp-1); gap: var(--sp-1); }

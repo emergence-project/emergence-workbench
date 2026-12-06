@@ -18,7 +18,7 @@ function FlowsWidget({ rid }: { rid: string }) {
   const open = (id?: string) => go({ page: 'problems', rid, ...(id && { id }) })
   const live = (rows ?? []).filter((p) => p.state !== 'closed').sort((a, b) => Number(b.waiting) - Number(a.waiting))
   const group: NowGroupSpec = {
-    key: 'flows', title: t('흐름', 'Flows'), count: live.length, ui: '열린 흐름', onMore: () => open(),
+    key: 'flows', title: t('흐름', 'Flows'), count: live.length, ui: '열린 흐름',
     empty: rows ? t('열린 흐름이 없습니다.', 'No open flows.') : t('읽는 중…', 'Loading…'),
     rows: live.map((p) => () => (
       <NowRow key={p.id} ui="흐름 줄" item={p.question} title={p.question} full={p.question} onOpen={() => open(p.id)}

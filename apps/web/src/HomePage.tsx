@@ -18,7 +18,7 @@ import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
 import { IconButton } from './parts/Button'
-import { WidgetGrid } from './parts/WidgetGrid'
+import { fitClass, MoreToggle, useClip, WidgetGrid } from './parts/WidgetGrid'
 import { homeDefs } from './homeLayout'
 import { AnswersWidget, HomeNotesWidget, MemosWidget } from './HomeWidgets'
 import type { WidgetPlace } from '@rw/core'
@@ -98,6 +98,9 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
   // 끌어서 순서 바꾸기: 끄는 동안 놓을 자리를 표시하고, 놓으면 설정에 저장한다
   const [dragging, setDragging] = useState<string | null>(null)
   const [over, setOver] = useState<string | null>(null)
+  // 칸에 들어가지 않는 프로젝트: 줄(표 머리 빼고) · 카드를 세고, 등록 줄 · 빈 안내는 숨기기만 (12/6 「더 보기로 통일」)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const fit = useClip(moreOpen, '.hp-list > .hp-row:not(.hp-th, .hp-add), .hp-cards > .pcard', '.hp-add, .hp-add-card, .hp-empty')
   const drop = (to: string) => {
     const from = dragging
     setDragging(null); setOver(null)
@@ -145,7 +148,8 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
     }
   }
 
-  // 프로젝트 위젯: 그 전 홈의 프로젝트 절 그대로(보기 · 거르기 · 목록이나 카드 · 기호 뜻). 칸보다 길면 목록만 칸 안에서 내린다(머리 · 거르기 · 기호 뜻 · 표 머리는 고정, 12/6)
+  // 프로젝트 위젯: 그 전 홈의 프로젝트 절 그대로(보기 · 거르기 · 목록이나 카드 · 기호 뜻). 칸보다 길면 들어가는 줄만 보이고 머리줄 「프로젝트 n개 더 보기」로
+  // 펴면 목록만 칸 안에서 내린다(머리 · 거르기 · 기호 뜻 · 표 머리는 고정, 12/6 사용자 결정 「더 보기로 통일」)
   const projectsWidget = (
     <section className="home-projects" data-ui="프로젝트 카드">
       <div className="sec-head hp-head">
@@ -155,6 +159,8 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
             <button key={v} role="radio" aria-checked={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>{v === 'list' ? t('목록', 'List') : t('카드', 'Cards')}</button>
           ))}
         </Segmented>
+        <span className="sp" />
+        <MoreToggle more={fit.more} cut={fit.cut} open={moreOpen} noun={t('프로젝트', 'projects')} ui="프로젝트 더 보기" onToggle={() => setMoreOpen((v) => !v)} />
       </div>
       {all.length > 0 && (
         <div className="hp-filters">
@@ -166,7 +172,7 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
           </Segmented>
         </div>
       )}
-      <div className="hp-scroll">
+      <div ref={fit.ref} className={`hp-scroll ${fitClass(moreOpen)}`}>
         {view === 'list' ? (
           <div className="hp-list" role="table" aria-label={t('프로젝트 목록', 'Project list')} data-ui="카드 목록">
             <div className="hp-row hp-th" role="row">

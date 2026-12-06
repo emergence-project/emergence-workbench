@@ -128,15 +128,12 @@ button.week-dh { width: 100%; text-align: left; }
 .week .sec-head a.btn { text-decoration: none; }
 .week .sec-head a.btn.disabled { opacity: .5; pointer-events: none; }
 
-/* 홈 위젯 격자 (12/6, HomePage · homeLayout.ts): 프로젝트 · 한 일 달력 · 달력 메모는 칸보다 길면 칸 안에서 내린다 (위젯 크기는 줄 수로 고정) */
+/* 홈 위젯 격자 (12/6, HomePage · homeLayout.ts): 프로젝트 · 한 일 달력 · 달력 메모는 칸보다 길면 자르고 머리줄 「n개 더 보기」로 펴 칸 안에서 내린다
+   (자르기 · 펴기는 parts/widget-grid.css .wg-fit, 머리줄 · 거르기 · 기호 뜻 · 표 머리는 고정) */
 .home-grid .wg-body > .home-projects { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-/* 위젯 안 스크롤 (12/6): 머리줄 · 거르기 · 기호 뜻은 고정하고 그 아래만 내린다. 끝까지 내려도 페이지로 넘기지 않는다 */
-.home-grid .hp-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .home-grid .hp-list { overflow: clip; } /* hidden이면 표 머리의 sticky가 이 상자에 붙는다 */
 .home-grid .hp-th { position: sticky; top: 0; z-index: 1; }
 .home-grid .wg-body > .week { flex: 1; min-height: 0; margin-top: 0; display: flex; flex-direction: column; overflow: hidden; }
-.home-grid .week-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .home-memos-widget { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .home-memos-widget > .day-memos { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.home-memos-widget .day-memos-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .home-memos-widget > .day-list { margin-top: 0; }
