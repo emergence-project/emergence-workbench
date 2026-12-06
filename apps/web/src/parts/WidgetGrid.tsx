@@ -285,9 +285,9 @@ export const fitClass = (open: boolean) => `wg-fit${open ? ' open' : ''}`
 
 /**
  * 그린 뒤 재서 자르기 (12/6): 상자(ref) 아래 끝을 넘는 항목(items 선택자)을 숨기고(data-cut, 자리는 그대로) 그 수를 센다. extra는 숨기되 세지 않는다(만들기 줄 등).
- * 줄 목록 · 카드 · 표처럼 모양이 제각각인 위젯(앱 홈 프로젝트 · 달력 · 메모)에 쓴다. 자료를 잘라 그리는 위젯은 각자 수를 센다(useFit · NowPanel · useCardFit)
+ * 줄 목록 · 카드 · 표처럼 모양이 제각각인 위젯(앱 홈 프로젝트 · 달력 · 메모)에 쓴다. 상자가 바뀌면(보기 바꿈) key를 바꾼다. 자료를 잘라 그리는 위젯은 각자 수를 센다(useFit · NowPanel · useCardFit)
  */
-export function useClip(open: boolean, items: string, extra?: string): { ref: RefObject<HTMLDivElement | null>; more: number; cut: boolean } {
+export function useClip(open: boolean, items: string, extra?: string, key?: string): { ref: RefObject<HTMLDivElement | null>; more: number; cut: boolean } {
   const ref = useRef<HTMLDivElement>(null)
   const [state, setState] = useState({ more: 0, cut: false })
   useLayoutEffect(() => {
@@ -319,6 +319,6 @@ export function useClip(open: boolean, items: string, extra?: string): { ref: Re
     const mo = new MutationObserver(() => { for (const k of el.children) ro.observe(k); measure() })
     mo.observe(el, { childList: true, subtree: true })
     return () => { ro.disconnect(); mo.disconnect() }
-  }, [open, items, extra])
+  }, [open, items, extra, key])
   return { ref, ...state }
 }

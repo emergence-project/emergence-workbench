@@ -57,7 +57,6 @@ button.week-dh { width: 100%; text-align: left; }
   .day-row { grid-template-columns: 5em minmax(0, 1fr) auto; }
   .day-where { grid-column: 2 / -1; grid-row: 2; }
 }
-.hp-add-card { justify-content: center; align-items: center; text-align: center; }
 
 /* 프로젝트 머리: 제목 · 보기 고르기(목록 | 카드), 거르기: 왼쪽 성격, 오른쪽 진행 상태 (10/5 시안 "홈") */
 .hp-head { align-items: center; }
@@ -120,7 +119,6 @@ button.week-dh { width: 100%; text-align: left; }
 .pcard > .kcard-body { display: flex; flex-direction: column; gap: var(--card-gap); }
 .pcard-desc { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pcard .kc-tags { margin-top: 0; }
-.hp-add-card { min-height: 118px; border-radius: var(--card-r); }
 /* 목록의 머리 글자 네모 (왼쪽 띠와 같은 프로젝트 색) */
 .card-av { flex: none; width: 30px; height: 30px; border-radius: var(--r-sm); display: grid; place-items: center; color: var(--on-color); font-size: var(--fs-xs); font-weight: var(--fw-title); letter-spacing: .02em; }
 .card-av.hp-av { grid-column: 1; grid-row: 1 / span 2; width: 40px; height: 40px; border-radius: var(--r-md); font-size: var(--fs-md); cursor: grab; }
@@ -131,8 +129,12 @@ button.week-dh { width: 100%; text-align: left; }
 /* 홈 위젯 격자 (12/6, HomePage · homeLayout.ts): 프로젝트 · 한 일 달력 · 달력 메모는 칸보다 길면 자르고 머리줄 「n개 더 보기」로 펴 칸 안에서 내린다
    (자르기 · 펴기는 parts/widget-grid.css .wg-fit, 머리줄 · 거르기 · 기호 뜻 · 표 머리는 고정) */
 .home-grid .wg-body > .home-projects { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.home-grid .hp-list { overflow: clip; } /* hidden이면 표 머리의 sticky가 이 상자에 붙는다 */
-.home-grid .hp-th { position: sticky; top: 0; z-index: 1; }
+.home-grid .hp-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; } /* 표 머리 · 등록 줄은 고정, 줄(.hp-rows)만 내린다 */
+.hp-rows { border-top: 1px solid var(--line); }
+.hp-rows:empty { display: none; }
+/* 카드 보기의 등록: 카드 격자 아래 고정한 한 줄 (12/6 사용자 결정, 그 전에는 격자 끝의 등록 카드) */
+.hp-add-bar { flex: none; margin-top: var(--sp-3); padding: var(--sp-2) var(--sp-4); border-radius: var(--r-md); color: var(--text-2); font-size: var(--fs-sm); }
+.hp-add-bar:hover { color: var(--text); }
 .home-grid .wg-body > .week { flex: 1; min-height: 0; margin-top: 0; display: flex; flex-direction: column; overflow: hidden; }
 .home-memos-widget { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .home-memos-widget > .day-memos { flex: 1; min-height: 0; display: flex; flex-direction: column; }
