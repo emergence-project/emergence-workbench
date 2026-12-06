@@ -149,7 +149,7 @@ try {
     if (name === 'project-layout' || name === 'project-layout-drag') await page.goto('about:blank')
     if (name === 'project-fold2') { await page.setViewportSize({ width: 1000, height: options.viewport.height }); await page.goto('about:blank') }
     // 라이브러리 첫 화면은 오른쪽 정보 칸이 있어 1200 창에서는 본문이 2칸으로 접힌다: 넓은 창에서 고친다 (12/6)
-    if (name.startsWith('knowledge-layout')) { await page.setViewportSize({ width: 1600, height: options.viewport.height }); await page.goto('about:blank') }
+    if (name.startsWith('knowledge-layout') && name !== 'knowledge-layout') { await page.setViewportSize({ width: 1600, height: options.viewport.height }); await page.goto('about:blank') }
     // 설정 › 에이전트 › 계정과 기기관리 (12/1): 앞 화면이 연 계정 추가 창 · 키 넣기 창이 남지 않게 새로 연다
     if (name === 'settings-device-accounts' || name === 'settings-device-account-login' || name === 'settings-ai-key-dialog') await page.goto('about:blank')
     // 앱 고치기 대화는 찍기 직전에 만들어, 앞 화면에서 받아 둔 대화 목록이 남지 않게 새로 연다

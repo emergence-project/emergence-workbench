@@ -97,8 +97,9 @@ export function WidgetGrid({ defs, layout, onLayout, ui, className }: {
     ro?.observe(el)
     return () => ro?.disconnect()
   }, [])
-  // 좁아지면 고치기를 끝낸다
-  useEffect(() => { if (cols !== GRID_COLS) setEditing(false) }, [cols])
+  // 폰 폭이면 고치기를 끝낸다. 2칸으로 접힌 화면에서는 고치는 동안만 4칸으로 펼쳐 보인다 (12/6)
+  useEffect(() => { if (cols === 1) setEditing(false) }, [cols])
+  const view: 1 | 2 | 4 = editing ? GRID_COLS : cols
   // 설정이 다른 곳에서 바뀌면(다른 맥 · 다른 창) 고치던 사본을 버린다. 저장을 기다리는 중이면 그대로
   const layoutKey = JSON.stringify(layout ?? null)
   useEffect(() => { if (!pending.current && !drag) setDraft(null) }, [layoutKey]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -121,7 +122,7 @@ export function WidgetGrid({ defs, layout, onLayout, ui, className }: {
     if (!later) flush()
   }
 
-  const shown = foldLayout(list, cols)
+  const shown = foldLayout(list, view)
   // 2칸으로 접으면 접은 줄 하나가 격자 한 줄: 높이는 내용만큼(줄 수가 최대), 나란한 둘은 키 큰 쪽에 맞춘다
   const foldRows = [...new Set(shown.map((p) => p.y))].sort((a, b) => a - b)
   const hidden = defs.filter((d) => !list.some((p) => p.id === d.id))
@@ -179,7 +180,7 @@ export function WidgetGrid({ defs, layout, onLayout, ui, className }: {
     ]
   }
 
-  const canEdit = cols === GRID_COLS
+  const canEdit = cols !== 1
   return (
     <div className={`wg${editing ? ' is-editing' : ''}${drag ? ' is-dragging' : ''}${className ? ` ${className}` : ''}`} data-ui={ui}>
       <div className="wg-bar" data-ui="배치 머리">
@@ -194,7 +195,7 @@ export function WidgetGrid({ defs, layout, onLayout, ui, className }: {
             onClick={() => setEditing(true)}>{t('배치 고치기', 'Edit layout')}</TextButton>
         )}
       </div>
-      <div ref={box} className="wg-grid" data-cols={cols} style={cols === GRID_COLS ? { gridTemplateRows: `repeat(${rows}, ${GRID_ROW_PX}px)` } : undefined}
+      <div ref={box} className="wg-grid" data-cols={view} style={view === GRID_COLS ? { gridTemplateRows: `repeat(${rows}, ${GRID_ROW_PX}px)` } : undefined}
         onPointerMove={dragTo} onPointerUp={endDrag} onPointerCancel={cancelDrag}>
         {drag && <div className="wg-guides" aria-hidden style={{ gridRow: `1 / span ${rows + 1}` }}>{Array.from({ length: (rows + 1) * GRID_COLS }, (_, i) => <span key={i} />)}</div>}
         {shown.map((p) => {
@@ -203,9 +204,9 @@ export function WidgetGrid({ defs, layout, onLayout, ui, className }: {
           const place = { ...p, period: p.period ?? d.defaults?.period ?? 'all', amount: p.amount ?? d.defaults?.amount ?? 'fit', view: p.view ?? d.defaults?.view ?? 'cards' }
           return (
             <section key={p.id} className={`wg-item${d.spill ? ' wg-spill' : ''}${drag?.id === p.id ? ' is-drag' : ''}`} data-ui={d.ui} data-widget={p.id}
-              style={cols === 1
+              style={view === 1
                 ? capStyle(p.h)
-                : cols === 2
+                : view === 2
                   ? { ...capStyle(p.h), gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${foldRows.indexOf(p.y) + 1}` }
                   : { gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${p.y + 1} / span ${p.h}` }}>
               <div className="wg-body" inert={editing}>{d.render(place)}</div>
