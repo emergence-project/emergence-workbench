@@ -44,7 +44,14 @@ export function NowPanel({ title, tip, ui, id, groups, fitKey, onAll, allUi, tit
   const n = fit.key === key ? fit.n : items.length
   useLayoutEffect(() => {
     const el = ref.current
-    if (!el || n <= 1 || open) return
+    if (!el) return
+    if (open) {
+      // 펼쳐도 넘치지 않으면(목록이 줄었음) 접는다: 숨긴 것이 없는데 「접기」만 남지 않게
+      const wrap = el.querySelector('.now-list-wrap')
+      if (wrap && wrap.scrollHeight <= wrap.clientHeight + 1) setOpen(false)
+      return
+    }
+    if (n <= 1) return
     // 목록이 목록 상자(칸 안 남은 높이로 줄어든다) 아래 끝을 넘으면 한 줄 덜
     const wrap = el.querySelector('.now-list-wrap')
     const list = wrap?.querySelector('.now-list')?.getBoundingClientRect()
@@ -100,7 +107,8 @@ export function NowPanel({ title, tip, ui, id, groups, fitKey, onAll, allUi, tit
             ))}
           </Segmented>
         )}
-        <div className={`now-list-wrap ${fitClass(open)}`}>
+        {/* 접은 상자는 맨 위부터 보인다 (펼쳐 내린 자리에 남으면 앞쪽 줄이 가려진다) */}
+        <div ref={(w) => { if (w && !open) w.scrollTop = 0 }} className={`now-list-wrap ${fitClass(open)}`}>
           <ul className={`now-list${marked ? ' marked' : ''}`}>{items.slice(0, n)}</ul>
         </div>
       </>}

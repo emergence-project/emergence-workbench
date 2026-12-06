@@ -14,7 +14,7 @@ import { draftMap } from './unsent'
 import { Empty } from './parts/Empty'
 import { Tag } from './parts/Tag'
 import { Button } from './parts/Button'
-import { fitClass, MoreToggle, useClip } from './parts/WidgetGrid'
+import { MoreToggle, useClip } from './parts/WidgetGrid'
 
 /**
  * 홈 「한 일 달력」 아래의 메모 (12/1 사용자 결정 「어디에도 속하지 않는 메모 한 목록」). 프로젝트에 속한 메모는 그 프로젝트의 기록에 있으니,
@@ -37,8 +37,7 @@ export function DayMemos() {
   const [editText, setEditText] = useState('')
   const [busy, setBusy] = useState(false)
   // 칸보다 길면 들어가는 메모만, 나머지는 머리줄 「메모 n개 더 보기」로 편다 (12/6 「더 보기로 통일」). 끝낸 메모 줄은 숨기기만
-  const [moreOpen, setMoreOpen] = useState(false)
-  const fit = useClip(moreOpen, '.memo-rows > li', '.memo-done > summary')
+  const fit = useClip('.memo-rows > li', '.memo-done > summary')
   const data = q.data
   if (!data?.on) return null
 
@@ -116,11 +115,11 @@ export function DayMemos() {
   return (
     <div className="day-list day-memos" data-ui="달력 메모">
       <h3 className="day-list-h">{t('메모', 'Memos')}<Tag>{open.length}</Tag><span className="sp" />
-        <MoreToggle more={fit.more} cut={fit.cut} open={moreOpen} noun={t('메모', 'memos')} ui="메모 더 보기" onToggle={() => setMoreOpen((v) => !v)} />
+        <MoreToggle more={fit.more} cut={fit.cut} open={fit.open} noun={t('메모', 'memos')} ui="메모 더 보기" onToggle={fit.toggle} />
         {!writing && <Button sm data-ui="메모 적기" onClick={() => setWriting(true)}>{Icon.plus}{t('메모 적기', 'Write a memo')}</Button>}
       </h3>
       {/* 머리줄 아래만 자르고, 펴면 그 아래만 내린다 (12/6) */}
-      <div ref={fit.ref} className={`day-memos-body ${fitClass(moreOpen)}`}>
+      <div ref={fit.ref} className={`day-memos-body ${fit.cls}`}>
       {writing && <div className="memo-edit memo-new">
         <ListArea rows={3} aria-label={t('메모 입력란', 'Memo input')} placeholder={t('어느 프로젝트에도 속하지 않는 메모', 'A memo that belongs to no project')} value={text} disabled={busy} autoFocus
           onText={write} onSend={() => void save()} onKeyDown={(e) => { if (e.key === 'Escape' && !text.trim()) { e.preventDefault(); close() } }} />

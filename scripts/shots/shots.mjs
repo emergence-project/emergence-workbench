@@ -719,6 +719,12 @@ try {
             if (!more || more.getClientRects().length === 0) out.push(`${widget}: 잘렸는데 「더 보기」가 없음`)
           }
         }
+        // 줄의 hover 배경(좌우로 나감)이 자르는 상자에 잘리지 않는다 (12/6)
+        for (const row of document.querySelectorAll('.wg-fit .now-row')) {
+          const box = row.closest('.wg-fit')?.getBoundingClientRect(), r = row.getBoundingClientRect()
+          if (!box) continue
+          if (r.left < box.left - 0.5 || r.right > box.right + 0.5) { out.push(`${row.closest('[data-widget]')?.getAttribute('data-widget')}: 줄 hover 배경이 잘림`); break }
+        }
         // 프로젝트 등록은 내리는 곳 밖에 고정 (12/6 사용자 결정)
         const add = document.querySelector('[data-widget="projects"] [data-ui="연구 등록 카드"]')
         if (add?.closest('.wg-fit')) out.push('projects: 프로젝트 등록이 내리는 상자 안')
@@ -733,8 +739,17 @@ try {
         const open = await check()
         if (open.opened !== 1) bad.push(`펼친 상자가 ${open.opened}개`)
         bad.push(...open.out.map((b) => `펼침 — ${b}`))
+        // 끝까지 내린 뒤 접으면 맨 위로 돌아오고 「더 보기」가 다시 보인다 (12/6: 내린 자리에 남아 앞쪽이 갇히던 것)
+        await page.evaluate(() => { for (const el of document.querySelectorAll('.wg-fit.open, .ov-scroll.open')) el.scrollTop = el.scrollHeight })
         await toggle.click()
-        tried = '펴고 접음'
+        await page.waitForTimeout(300)
+        const after = await page.evaluate(() => ({
+          stuck: [...document.querySelectorAll('.wg-fit, .ov-scroll')].filter((el) => el.scrollTop > 0).map((el) => el.className),
+          more: [...document.querySelectorAll('.wg-item .wg-more')].filter((el) => el.getClientRects().length > 0).length,
+        }))
+        if (after.stuck.length) bad.push(`접은 뒤 내린 자리에 남음: ${after.stuck.join(', ')}`)
+        if (after.more === 0) bad.push('접은 뒤 「더 보기」가 사라짐')
+        tried = '펴고 내리고 접음'
       }
       console.log(`  위젯 넘침 ${bad.length ? `틀림: ${bad.join(' · ')}` : '맞음'} (${tried})`)
       for (const b of bad) problems.push(`${name}: 위젯 넘침 — ${b}`)

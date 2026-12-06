@@ -10,7 +10,7 @@ import { qk } from './queries'
 import { go } from './router'
 import { t } from './i18n'
 import { Button, IconButton, TextButton } from './parts/Button'
-import { fitClass, MoreToggle, useClip } from './parts/WidgetGrid'
+import { MoreToggle, useClip } from './parts/WidgetGrid'
 
 /**
  * 하루 칸의 구글 일정. 여러 날에 걸친 일정은 시작한 날(이 주보다 먼저 시작했으면 이 주 첫날)에만 시각 · 끝나는 날과 함께 보이고,
@@ -36,8 +36,8 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
   // 목록을 펼친 날: 처음에는 오늘, 같은 날을 다시 누르면 접힌다. 주를 옮기면 접는다 (이번 주로 오면 오늘)
   const [picked, setPicked] = useState<string | null>(today)
   // 칸보다 길면 그날 목록의 줄을 세어 머리줄 「n개 더 보기」로 편다 (12/6 「더 보기로 통일」). 주 칸 · 기호 뜻이 넘치면 수 없이 「더 보기」
-  const [moreOpen, setMoreOpen] = useState(false)
-  const fit = useClip(moreOpen, '.day-rows > li')
+  // 주를 옮기면 접는다
+  const fit = useClip('.day-rows > li', undefined, isoDay(start))
   const shift = (n: number) => { setStart(new Date(start.getFullYear(), start.getMonth(), start.getDate() + n * 7)); setPicked(null) }
   const pick = (iso: string) => setPicked((p) => (p === iso ? null : iso))
   const dueOn = (iso: string) => deadlines.filter((d) => d.due === iso)
@@ -69,7 +69,7 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
         <h2>{t('한 일 달력', 'Activity calendar')}</h2>
         <span className="muted today-sub">{monthDay(days[0]!)} – {monthDay(days[6]!)}</span>
         <span className="sp" />
-        <MoreToggle more={fit.more} cut={fit.cut} open={moreOpen} ui="달력 더 보기" onToggle={() => setMoreOpen((v) => !v)} />
+        <MoreToggle more={fit.more} cut={fit.cut} open={fit.open} ui="달력 더 보기" onToggle={fit.toggle} />
         <IconButton aria-label={t('지난주', 'Last week')} onClick={() => shift(-1)}>‹</IconButton>
         <TextButton onClick={() => { setStart(weekStartOf(now)); setPicked(today) }}>{t('이번 주', 'This week')}</TextButton>
         <IconButton aria-label={t('다음 주', 'Next week')} onClick={() => shift(1)}>›</IconButton>
@@ -80,7 +80,7 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
         <Button data-ui="브리핑 복사" onClick={copy} title={t('이 주의 한 일을 연구별로 묶어 글로 복사', "Copy this week's activity as text, grouped by project")}>{t('브리핑 복사', 'Copy briefing')}</Button>
       </div>
       {/* 머리줄 아래만 자르고, 펴면 그 아래만 내린다 (12/6: 머리는 고정) */}
-      <div ref={fit.ref} className={`week-body ${fitClass(moreOpen)}`}>
+      <div ref={fit.ref} className={`week-body ${fit.cls}`}>
       <div className="week-grid" data-ui="주 칸">
         {days.map((iso, i) => {
           const dues = iso >= today ? dueOn(iso) : []
