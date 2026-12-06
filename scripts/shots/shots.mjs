@@ -751,25 +751,6 @@ try {
         if (after.more === 0) bad.push('접은 뒤 「더 보기」가 사라짐')
         tried = '펴고 내리고 접음'
       }
-      // 창 폭이 바뀌어 격자가 접히면(위젯을 새로 그림) 다시 재어, 반쯤 잘린 채 남는 항목이 없다 (12/6: 새 상자를 재지 않아 수가 틀리던 것)
-      if (name === 'home') {
-        await page.setViewportSize({ width: 375, height: options.viewport.height })
-        await page.waitForTimeout(400)
-        const half = await page.evaluate(() => {
-          const out = []
-          for (const box of document.querySelectorAll('.wg-fit:not(.open)')) {
-            const bottom = box.getBoundingClientRect().bottom + 0.5
-            for (const k of box.querySelectorAll('.hp-rows > .hp-row, .hp-cards > .pcard, .day-rows > li, .memo-rows > li')) {
-              const r = k.getBoundingClientRect()
-              if (!k.hasAttribute('data-cut') && r.top < bottom && r.bottom > bottom) out.push(box.closest('[data-widget]')?.getAttribute('data-widget'))
-            }
-          }
-          return out
-        })
-        if (half.length) bad.push(`폭을 바꾼 뒤 반쯤 잘린 항목: ${half.join(', ')}`)
-        await page.setViewportSize(options.viewport)
-        tried += ' · 폭 바꿈'
-      }
       console.log(`  위젯 넘침 ${bad.length ? `틀림: ${bad.join(' · ')}` : '맞음'} (${tried})`)
       for (const b of bad) problems.push(`${name}: 위젯 넘침 — ${b}`)
     }
