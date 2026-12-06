@@ -7,7 +7,7 @@ summary:
 code: [apps/web/src/RegisterDialog.tsx, apps/web/src/projectRemove.tsx, apps/server/src/githubRepos.ts, apps/server/src/registry.ts]
 ---
 <!-- ko -->
-- 카드 끝의 「＋ 프로젝트 등록」(또는 레일의 ＋)에는 세 길이 있습니다.
+- 프로젝트 위젯 맨 아래의 「＋ 프로젝트 등록」(또는 레일의 ＋)에는 세 길이 있습니다. 목록 보기에서는 표의 마지막 줄, 카드 보기에서는 카드 아래 점선 한 줄이고, 프로젝트가 많아 위젯 안에서 내려도 그 자리에 고정입니다(12/6 사용자 결정 「등록 영역 위까지가 스크롤 영역」).
   - **새로 만들기**(처음 열면 이것)는 저장소 없이 시작합니다: 제목을 쓰고 만들 곳을 고르면 그 안에 제목 이름의 폴더를 만들고, git 저장소로 시작한 뒤(나중에 GitHub에 올릴 수 있게) workbench/를 만들어 등록합니다. GitHub 계정이 없어도 됩니다.
   - **GitHub에서**는 내 GitHub 저장소 목록에서 찾아 고르면 이 컴퓨터로 받아 온 뒤 등록합니다(이미 등록한 것은 「등록됨」).
   - **이 컴퓨터 폴더**는 폴더 경로를 넣거나 「Finder에서 고르기」로 맥의 폴더 고르기 창에서 고릅니다(고르면 바로 확인). 받을 폴더도 같은 버튼으로 고릅니다.
@@ -16,7 +16,7 @@ code: [apps/web/src/RegisterDialog.tsx, apps/web/src/projectRemove.tsx, apps/ser
 - GitHub 목록은 계정에서 앱으로 로그인한 GitHub 계정(열쇠는 이 컴퓨터의 보안 저장소에만), 아니면 이 컴퓨터에 이미 있는 gh · 키체인 로그인으로 읽습니다. 목록이 안 보이면 안내 줄의 「계정」에서 「GitHub로 로그인」을 하거나 GitHub 주소를 붙여 넣습니다. 구글 계정은 저장소가 아니라 캘린더 · 드라이브에만 씁니다.
 - 프로젝트를 목록에서 빼려면 그 프로젝트의 **프로젝트 정보** 맨 아래 **목록에서 제거**를 씁니다(11/9). 이 컴퓨터의 목록에서만 빼고 폴더와 GitHub 저장소는 그대로 둡니다. 알림의 **되돌리기**를 누르면 성격 · 분야 · 색 · 순서까지 그대로 돌아옵니다. 뺀 줄은 이 컴퓨터의 앱 설정(config.yaml `removedResearches`)에 최근 10개까지 남아서(12/2), 알림이 사라지거나 앱을 다시 켠(자동 업데이트 포함) 뒤에도 「＋ 프로젝트 등록」 창의 첫 화면 맨 아래 **최근에 목록에서 뺀 프로젝트**에서 **되돌리기**로 같은 설정째 되돌리고 그 프로젝트를 엽니다. 뺀 것이 없으면 이 목록은 보이지 않습니다. 홈 카드보다 덜 눈에 띄는 등록 창 안에 둔 것은, 되돌리기가 필요한 때가 곧 그 폴더를 다시 등록하려는 때이기 때문입니다. 폴더를 찾을 수 없으면 줄에 「폴더 없음」이 붙고, 되돌리기는 까닭을 알리며 줄을 남깁니다(외장 디스크를 다시 꽂으면 됩니다). 같은 폴더를 「프로젝트 등록」으로 다시 등록하면 그 줄은 지워집니다. 연구 저장소의 파일은 바뀌지 않고, 다른 컴퓨터의 목록도 바뀌지 않습니다.
 <!-- en -->
-- The "＋ Register project" at the end of the cards (or ＋ on the rail) offers three ways.
+- The "＋ Register project" at the bottom of the Projects widget (or ＋ on the rail) offers three ways. In the list view it is the last row of the table, in the card view a dashed row under the cards, and it stays in place while the projects above it scroll inside the widget (12/6, user decision "scroll only above the register area").
   - **Start new** (shown first) needs no repository: type a title and choose a location, and the app makes a folder named after the title there, starts it as a git repository (so it can go to GitHub later), creates workbench/ and registers it. No GitHub account is needed.
   - **From GitHub** lets you search and pick from your GitHub repositories; the app clones it to this computer and registers it (ones already registered show "Added").
   - **Folder on this computer** takes a folder path, or press "Choose in Finder" to pick it in the Mac folder dialog (it is checked right away). The clone folder has the same button.
