@@ -1645,5 +1645,18 @@
   "쓰는 노트 없는 그림 줄": "Unused figure row",
   "쓰는 노트 없는 그림 모두 보기": "See all unused figures",
   "최근 더한 그림": "Recently added figures",
-  "최근 더한 그림 줄": "Recently added figure row"
+  "최근 더한 그림 줄": "Recently added figure row",
+  "홈 위젯": "Home widgets",
+  "프로젝트 위젯": "Projects widget",
+  "한 일 달력 위젯": "Activity calendar widget",
+  "달력 메모 위젯": "Memos widget",
+  "답할 것 위젯": "To answer widget",
+  "홈 최근 노트 위젯": "Home recent notes widget",
+  "달력 메모 없음": "Memos unavailable",
+  "답할 것": "To answer",
+  "답할 것 줄": "To answer row",
+  "답할 것 모두 보기": "See all to answer",
+  "홈 최근 노트": "Home recent notes",
+  "홈 최근 노트 줄": "Home recent note row",
+  "최근 노트 모두 보기": "See all recent notes"
 }

@@ -89,17 +89,23 @@ describe('reading stored layouts', () => {
     expect(normalizeLayout('project', 'x')).toBeUndefined()
   })
   it('drops unknown screen kinds', () => {
-    expect(normalizeLayouts({ home: [], project: [{ id: 'work', x: 0, y: 0, w: 1, h: 2, amount: 'fit' }] })).toEqual({ project: [{ id: 'work', x: 0, y: 0, w: 1, h: 2, amount: 'fit' }] })
-    expect(normalizeLayouts({ home: [] })).toBeUndefined()
+    expect(normalizeLayouts({ future: [], project: [{ id: 'work', x: 0, y: 0, w: 1, h: 2, amount: 'fit' }] })).toEqual({ project: [{ id: 'work', x: 0, y: 0, w: 1, h: 2, amount: 'fit' }] })
+    expect(normalizeLayouts({ future: [] })).toBeUndefined()
   })
   it('reads the library home kinds and drops ids of another kind (12/6)', () => {
-    expect(LAYOUT_KINDS).toEqual(['project', 'knowledge', 'papers', 'figures'])
+    expect(LAYOUT_KINDS).toEqual(['project', 'knowledge', 'papers', 'figures', 'home'])
     expect(normalizeLayout('knowledge', [{ id: 'find', x: 0, y: 0, w: 4, h: 1 }, { id: 'intro', x: 0, y: 1, w: 3, h: 2 }, { id: 'map', x: 0, y: 1, w: 2, h: 3 }]))
       .toEqual([{ id: 'find', x: 0, y: 0, w: 4, h: 1 }, { id: 'map', x: 0, y: 1, w: 2, h: 3 }])
     expect(normalizeLayout('papers', [{ id: 'recent', x: 0, y: 0, w: 2, h: 3 }, { id: 'opened', x: 0, y: 0, w: 2, h: 3, period: 'week', amount: 6, view: 'list' }]))
       .toEqual([{ id: 'opened', x: 0, y: 0, w: 2, h: 3, period: 'week', amount: 6, view: 'list' }])
     expect(normalizeLayout('figures', [{ id: 'opened', x: 0, y: 0, w: 2, h: 3 }, { id: 'unused', x: 2, y: 4, w: 2, h: 3 }])).toEqual([{ id: 'unused', x: 2, y: 0, w: 2, h: 3 }])
-    expect(Object.keys(normalizeLayouts({ knowledge: [], papers: [], figures: [], home: [] }) ?? {})).toEqual(['knowledge', 'papers', 'figures'])
+    expect(Object.keys(normalizeLayouts({ knowledge: [], papers: [], figures: [], future: [] }) ?? {})).toEqual(['knowledge', 'papers', 'figures'])
+  })
+  it('reads the app home kind and drops ids it does not know (12/6)', () => {
+    expect(normalizeLayout('home', [{ id: 'projects', x: 0, y: 0, w: 4, h: 4 }, { id: 'find', x: 0, y: 4, w: 4, h: 1 }, { id: 'future', x: 0, y: 4, w: 2, h: 2 }, { id: 'notes', x: 0, y: 6, w: 3, h: 3, period: 'week', amount: 12 }]))
+      .toEqual([{ id: 'projects', x: 0, y: 0, w: 4, h: 4 }, { id: 'notes', x: 0, y: 4, w: 3, h: 3, period: 'week', amount: 12 }])
+    expect(normalizeLayouts({ home: [] })).toEqual({ home: [] })
+    expect(withLayout({ home: [] }, 'project', undefined)).toEqual({ home: [] })
   })
   it('replaces one kind and keeps the others (withLayout)', () => {
     const knowledge = [{ id: 'find', x: 0, y: 0, w: 4, h: 1 }]
@@ -126,7 +132,10 @@ describe('layouts in UI settings', () => {
     expect(UiSettings.safeParse(DEFAULT_UI).success).toBe(true)
     const bad = (p: object) => UiSettings.safeParse({ ...DEFAULT_UI, layouts: { project: [{ id: 'notes', x: 0, y: 0, w: 1, h: 1, ...p }] } }).success
     expect([bad({ id: 'future' }), bad({ x: 2, w: 3 }), bad({ w: 0 }), bad({ h: 13 }), bad({ period: 'year' }), bad({ amount: 7 }), bad({ view: 'grid' }), bad({ x: 0.5 })]).toEqual([false, false, false, false, false, false, false, false])
-    expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { home: [] } }).success).toBe(false)
+    expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { future: [] } }).success).toBe(false)
+    // 앱 홈 (12/6): 제 위젯 id만
+    expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { home: [] } }).success).toBe(true)
+    expect(UiSettings.safeParse({ ...DEFAULT_UI, layouts: { home: [{ id: 'find', x: 0, y: 0, w: 1, h: 1 }] } }).success).toBe(false)
     // 라이브러리 첫 화면 (12/6): 종류마다 제 위젯 id만
     for (const kind of LAYOUT_KINDS) {
       const all = LAYOUT_WIDGETS[kind].map((id, i) => ({ id, x: 0, y: i, w: 1, h: 1 }))

@@ -18,10 +18,14 @@ import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
 import { IconButton } from './parts/Button'
+import { WidgetGrid } from './parts/WidgetGrid'
+import { homeDefs } from './homeLayout'
+import { AnswersWidget, HomeNotesWidget, MemosWidget } from './HomeWidgets'
+import type { WidgetPlace } from '@rw/core'
 
 
 /**
- * 홈 (10/5 시안 "홈"): 프로젝트 목록(기본) · 카드 보기 → "한 일 달력"(한 주).
+ * 홈 (10/5 시안 "홈"): 프로젝트 목록(기본) · 카드 보기 → "한 일 달력"(한 주). 12/6부터 위젯 격자(parts/WidgetGrid.tsx, 배치는 설정 ui.layouts.home, 위젯 목록은 homeLayout.ts).
  * 거르기는 왼쪽 성격(전체 · 연구 · 업무), 오른쪽 진행 상태(진행 · 멈춤 · 완료). 분야는 보이기만.
  * 상태 기호: 주황 점 = 확인 필요(첫 화면의 확인이 필요한 노트 + 판단할 맡긴 일, 왼쪽 띠의 수와 같음), 돌아가는 화살표 = 업데이트 필요(GitHub에 받을 새 커밋).
  * 순서는 카드 왼쪽 색 영역(목록은 머리 글자 네모)을 잡아 끌어 바꾸고, 왼쪽 띠도 그 순서를 따른다.
@@ -35,7 +39,7 @@ const read = <T extends string>(key: string, ok: readonly T[], fallback: T): T =
 }
 const remember = (key: string, v: string) => { try { localStorage.setItem(key, v) } catch { /* 기억 못 해도 된다 */ } }
 
-export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits = {}, askRecords = {}, flowTurns = {}, onReordered, onRegister, onSaved }: {
+export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits = {}, askRecords = {}, flowTurns = {}, layout, onLayout, onReordered, onRegister, onSaved }: {
   researches: ResearchListItem[]
   /** 프로젝트마다 확인이 필요한 보조 노트 수 (왼쪽 띠의 수) */
   issues: Record<string, number>
@@ -47,6 +51,9 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
   askRecords?: Record<string, number>
   /** issues 가운데 결정을 기다리는 흐름의 수 (툴팁 내역, 11/11) */
   flowTurns?: Record<string, number>
+  /** 설정에 남은 홈 위젯 배치 (ui.layouts.home, 없으면 기본) */
+  layout?: readonly WidgetPlace[]
+  onLayout(next: WidgetPlace[] | undefined): void
   onReordered(list: ResearchListItem[]): void
   onRegister(): void
   onSaved(msg: string): void
@@ -138,6 +145,59 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
     }
   }
 
+  // 프로젝트 위젯: 그 전 홈의 프로젝트 절 그대로(보기 · 거르기 · 목록이나 카드 · 기호 뜻). 칸보다 길면 칸 안에서 내린다
+  const projectsWidget = (
+    <section className="home-projects" data-ui="프로젝트 카드">
+      <div className="sec-head hp-head">
+        <h2>{t('프로젝트', 'Projects')}</h2>
+        <Segmented className="hp-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="보기 고르기">
+          {(['list', 'card'] as const).map((v) => (
+            <button key={v} role="radio" aria-checked={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>{v === 'list' ? t('목록', 'List') : t('카드', 'Cards')}</button>
+          ))}
+        </Segmented>
+      </div>
+      {all.length > 0 && (
+        <div className="hp-filters">
+          <Segmented role="radiogroup" aria-label={t('성격 필터', 'Kind filter')} data-ui="성격 거르기">
+            {KIND_FILTERS.map((k) => <button key={k} role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{kindFilterLabel(k)}</button>)}
+          </Segmented>
+          <Segmented role="radiogroup" aria-label={t('진행 상태 필터', 'Status filter')} data-ui="진행 상태 거르기">
+            {PROJECT_STATES.map((s) => <button key={s} role="radio" aria-checked={state === s} className={state === s ? 'on' : ''} onClick={() => setState(s)}>{PROJECT_STATE_LABEL[s]} <span className="count">{counts[s]}</span></button>)}
+          </Segmented>
+        </div>
+      )}
+      <div className="hp-scroll">
+        {view === 'list' ? (
+          <div className="hp-list" role="table" aria-label={t('프로젝트 목록', 'Project list')} data-ui="카드 목록">
+            <div className="hp-row hp-th" role="row">
+              <span role="columnheader">{t('상태', 'Status')}</span><span role="columnheader">{t('프로젝트', 'Project')}</span><span role="columnheader">{t('분야', 'Field')}</span><span role="columnheader" className="hp-time">{t('최근 작업', 'Last worked')}</span>
+            </div>
+            {shown.map((r) => <ProjectRow key={r.id} {...rowOf(r)} />)}
+            {shown.length === 0 && all.length > 0 && <Empty className="hp-empty">{t(`${PROJECT_STATE_LABEL[state]} 중인 ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind]} `}프로젝트가 없습니다.`, `No ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind].toLowerCase()} `}projects with status "${PROJECT_STATE_LABEL[state]}".`)}</Empty>}
+            {canAdd && <button className="hp-row hp-add" data-ui="연구 등록 카드" title={t('GitHub 저장소나 이 컴퓨터 폴더에서', 'From a GitHub repository or a folder on this computer')} onClick={onRegister}>{t('＋ 프로젝트 등록', '＋ Register project')}</button>}
+          </div>
+        ) : (
+          <div className="hp-cards" data-ui="카드 목록">
+            {shown.map((r) => <ProjectCard key={r.id} {...rowOf(r)} />)}
+            {canAdd && <button className="card add-card hp-add-card" data-ui="연구 등록 카드" title={t('GitHub 저장소나 이 컴퓨터 폴더에서', 'From a GitHub repository or a folder on this computer')} onClick={onRegister}>
+              <span className="t">{t('＋ 프로젝트 등록', '＋ Register project')}</span>
+            </button>}
+          </div>
+        )}
+        {all.length > 0 && <Legend view={view} />}
+      </div>
+    </section>
+  )
+
+  // 위젯 격자 (12/6, 설정 ui.layouts.home): 기본은 프로젝트 → 한 일 달력. 달력 메모 · 답할 것 · 최근 노트는 「+ 위젯」으로 더한다
+  const defs = homeDefs({
+    projects: () => projectsWidget,
+    calendar: () => <WeekCalendar byDay={byDay} deadlines={dues} rids={shown.map((r) => r.id)} onCopied={onSaved} />,
+    memos: () => <MemosWidget />,
+    answers: () => <AnswersWidget projects={all} />,
+    notes: (p) => <HomeNotesWidget projects={all} period={p.period} amount={p.amount} />,
+  })
+
   return (
     <main className="stage full" data-ui="홈">
       <section className="pane">
@@ -146,50 +206,12 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
         </div>
         <div className="scroll">
           <div className="page-body home-body">
-            {/* 시작 준비가 맨 위 (10/22 피드백 "상단에 두자") */}
+            {/* 알림은 격자 위 (위젯이 아님): 시작 준비가 남았거나 다른 컴퓨터에서 받을 프로젝트가 있을 때만 (10/22 피드백 "상단에 두자", 12/6) */}
             <SetupHomeCard />
             {all.length === 0 && (
               <p className="h-sub" data-ui="첫 안내">{t('아래 「프로젝트 등록」에서 새로 만들거나, 쓰던 GitHub 저장소나 폴더를 가져와 시작하세요. 가져온 저장소는 옮기지 않고 그 안에 workbench/ 폴더만 만듭니다.', 'Start with Register project below: start a new one, or bring in a GitHub repository or folder you already have. A repository you bring in stays where it is; only a workbench/ folder is created inside it.')}</p>
             )}
-            <section className="home-projects" data-ui="프로젝트 카드">
-              <div className="sec-head hp-head">
-                <h2>{t('프로젝트', 'Projects')}</h2>
-                <Segmented className="hp-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="보기 고르기">
-                  {(['list', 'card'] as const).map((v) => (
-                    <button key={v} role="radio" aria-checked={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>{v === 'list' ? t('목록', 'List') : t('카드', 'Cards')}</button>
-                  ))}
-                </Segmented>
-              </div>
-              {all.length > 0 && (
-                <div className="hp-filters">
-                  <Segmented role="radiogroup" aria-label={t('성격 필터', 'Kind filter')} data-ui="성격 거르기">
-                    {KIND_FILTERS.map((k) => <button key={k} role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{kindFilterLabel(k)}</button>)}
-                  </Segmented>
-                  <Segmented role="radiogroup" aria-label={t('진행 상태 필터', 'Status filter')} data-ui="진행 상태 거르기">
-                    {PROJECT_STATES.map((s) => <button key={s} role="radio" aria-checked={state === s} className={state === s ? 'on' : ''} onClick={() => setState(s)}>{PROJECT_STATE_LABEL[s]} <span className="count">{counts[s]}</span></button>)}
-                  </Segmented>
-                </div>
-              )}
-              {view === 'list' ? (
-                <div className="hp-list" role="table" aria-label={t('프로젝트 목록', 'Project list')} data-ui="카드 목록">
-                  <div className="hp-row hp-th" role="row">
-                    <span role="columnheader">{t('상태', 'Status')}</span><span role="columnheader">{t('프로젝트', 'Project')}</span><span role="columnheader">{t('분야', 'Field')}</span><span role="columnheader" className="hp-time">{t('최근 작업', 'Last worked')}</span>
-                  </div>
-                  {shown.map((r) => <ProjectRow key={r.id} {...rowOf(r)} />)}
-                  {shown.length === 0 && all.length > 0 && <Empty className="hp-empty">{t(`${PROJECT_STATE_LABEL[state]} 중인 ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind]} `}프로젝트가 없습니다.`, `No ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind].toLowerCase()} `}projects with status "${PROJECT_STATE_LABEL[state]}".`)}</Empty>}
-                  {canAdd && <button className="hp-row hp-add" data-ui="연구 등록 카드" title={t('GitHub 저장소나 이 컴퓨터 폴더에서', 'From a GitHub repository or a folder on this computer')} onClick={onRegister}>{t('＋ 프로젝트 등록', '＋ Register project')}</button>}
-                </div>
-              ) : (
-                <div className="hp-cards" data-ui="카드 목록">
-                  {shown.map((r) => <ProjectCard key={r.id} {...rowOf(r)} />)}
-                  {canAdd && <button className="card add-card hp-add-card" data-ui="연구 등록 카드" title={t('GitHub 저장소나 이 컴퓨터 폴더에서', 'From a GitHub repository or a folder on this computer')} onClick={onRegister}>
-                    <span className="t">{t('＋ 프로젝트 등록', '＋ Register project')}</span>
-                  </button>}
-                </div>
-              )}
-              {all.length > 0 && <Legend view={view} />}
-            </section>
-            {shown.length > 0 && <WeekCalendar byDay={byDay} deadlines={dues} rids={shown.map((r) => r.id)} onCopied={onSaved} />}
+            <WidgetGrid defs={defs} layout={layout} onLayout={onLayout} ui="홈 위젯" className="home-grid" />
           </div>
         </div>
       </section>

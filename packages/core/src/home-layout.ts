@@ -10,8 +10,8 @@ export const GRID_ROW_PX = 96
 export const GRID_GAP_PX = 16
 export const GRID_MAX_H = 12
 
-/** 배치를 남기는 화면 종류: 프로젝트 첫 화면, 지식 · 논문 · 그림 라이브러리 첫 화면 (12/6). 'home'은 다음 PR에서 더한다 */
-export const LAYOUT_KINDS = ['project', 'knowledge', 'papers', 'figures'] as const
+/** 배치를 남기는 화면 종류: 프로젝트 첫 화면, 지식 · 논문 · 그림 라이브러리 첫 화면 (12/6), 앱 홈 (12/6) */
+export const LAYOUT_KINDS = ['project', 'knowledge', 'papers', 'figures', 'home'] as const
 export type LayoutKind = (typeof LAYOUT_KINDS)[number]
 
 /** 화면 종류마다 아는 위젯 id. 모르는 id(새 버전이 더한 위젯)는 읽을 때 버린다 */
@@ -20,6 +20,7 @@ export const LAYOUT_WIDGETS = {
   knowledge: ['find', 'recent', 'check', 'stats', 'subjects', 'map'],
   papers: ['find', 'opened', 'recommend', 'check', 'stats', 'projects'],
   figures: ['find', 'recent', 'check', 'stats', 'unused'],
+  home: ['projects', 'calendar', 'memos', 'answers', 'notes'],
 } as const satisfies Record<LayoutKind, readonly string[]>
 export type WidgetId<K extends LayoutKind = LayoutKind> = (typeof LAYOUT_WIDGETS)[K][number]
 
@@ -91,6 +92,7 @@ export function normalizeLayouts(raw: unknown): ScreenLayouts | undefined {
     knowledge: normalizeLayout('knowledge', src.knowledge),
     papers: normalizeLayout('papers', src.papers),
     figures: normalizeLayout('figures', src.figures),
+    home: normalizeLayout('home', src.home),
   } satisfies Record<LayoutKind, unknown>
   for (const kind of LAYOUT_KINDS) if (!out[kind]) delete out[kind]
   return Object.keys(out).length ? out : undefined

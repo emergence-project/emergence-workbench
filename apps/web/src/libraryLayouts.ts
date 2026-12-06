@@ -4,7 +4,7 @@ import { WIDGET_PERIODS, WIDGET_VIEWS, type LayoutKind, type WidgetAmount, type 
 import { t } from './i18n'
 import type { WidgetDef } from './parts/WidgetGrid'
 
-export type LibraryKind = Exclude<LayoutKind, 'project'>
+export type LibraryKind = Exclude<LayoutKind, 'project' | 'home'>
 export type LibraryWidget<K extends LibraryKind> = Omit<WidgetDef, 'id' | 'render'> & { id: WidgetId<K> }
 
 /** 최근 항목 위젯의 고르기: 기간 · 보이는 양 · 보기 (처음 값은 그 전 화면처럼 전체 · 크기에 맞춤 · 카드) */

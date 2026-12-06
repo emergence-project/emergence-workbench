@@ -31,6 +31,7 @@ export const ScreenLayouts = z.object({
   knowledge: widgetList('knowledge').optional(),
   papers: widgetList('papers').optional(),
   figures: widgetList('figures').optional(),
+  home: widgetList('home').optional(),
 }).strict()
 
 export const UiSettings = z.object({

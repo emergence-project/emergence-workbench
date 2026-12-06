@@ -163,7 +163,19 @@ try {
       if (!res.ok) problems.push(`${name}: 예제 배치를 넣지 못함 (${res.status})`)
       await page.goto('about:blank')
     }
+    // 홈의 다섯 위젯을 모두 둔 배치 (12/6): 답할 것 · 최근 노트는 나란히(2칸 접기에서도 나란히), 달력 옆에 달력 메모
+    if (name === 'home-layout-custom' || name === 'home-fold2') {
+      const layouts = { home: [{ id: 'projects', x: 0, y: 0, w: 4, h: 4 }, { id: 'answers', x: 0, y: 4, w: 2, h: 3 }, { id: 'notes', x: 2, y: 4, w: 2, h: 3 }, { id: 'calendar', x: 0, y: 7, w: 3, h: 4 }, { id: 'memos', x: 3, y: 7, w: 1, h: 4 }] }
+      const res = await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts } }) })
+      if (!res.ok) problems.push(`${name}: 예제 배치를 넣지 못함 (${res.status})`)
+      if (name === 'home-fold2') await page.setViewportSize({ width: 870, height: options.viewport.height })
+      await page.goto('about:blank')
+    }
     if (name === 'home-memos') {
+      // 달력 메모는 기본 배치에서 달력 오른쪽 1칸(12/6 결정). 기본과 같은 배치를 넣어 앞 화면이 바꾼 배치가 남지 않게 한다. 찍은 뒤 되돌린다
+      const layouts = { home: [{ id: 'projects', x: 0, y: 0, w: 4, h: 4 }, { id: 'calendar', x: 0, y: 4, w: 3, h: 4 }, { id: 'memos', x: 3, y: 4, w: 1, h: 4 }] }
+      const put = await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts } }) })
+      if (!put.ok) problems.push(`${name}: 예제 배치를 넣지 못함 (${put.status})`)
       const res = await fetch(`${base}api/memos`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: options.lang === 'en' ? 'Ask about the room for the group meeting' : '그룹 미팅 장소 물어보기' }) })
       if (!res.ok) problems.push(`${name}: 예제 메모를 넣지 못함 (${res.status})`)
       // 앞 화면(home-calendar)이 받아 둔 목록이 남지 않게 새로 연다
@@ -617,6 +629,12 @@ try {
       await page.locator('[data-ui="한 일 달력"]').first().scrollIntoViewIfNeeded({ timeout: 10_000 })
         .catch(() => problems.push(`${name}: 한 일 달력까지 스크롤하지 못함`))
     }
+    // 다섯 위젯 배치는 프로젝트 아래부터 보인다
+    if (name === 'home-layout-custom' || name === 'home-fold2') {
+      await page.locator('[data-widget="answers"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' }))
+        .catch(() => problems.push(`${name}: 답할 것 위젯까지 내리지 못함`))
+      await page.waitForTimeout(300)
+    }
     if (name === 'home-memos') {
       await page.locator('[data-ui="달력 메모"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' }))
         .catch(() => problems.push(`${name}: 달력 메모까지 내리지 못함`))
@@ -650,6 +668,7 @@ try {
     // 문서 카드의 미리보기(원문 앞부분 · PDF 첫 쪽)는 카드가 보인 뒤 읽는다: 다 그릴 때까지 조금 기다린다 (못 그려도 찍는다, 11/30)
     await page.waitForFunction(() => ![...document.querySelectorAll('.doc-pv[data-loading]')].some((el) => el.getClientRects().length > 0), undefined, { timeout: 8_000, polling: 200 }).catch(() => {})
     if (name === 'project-layout-drag') await tryLayoutEdit(page, base, problems)
+    if (name === 'home-layout-drag') await tryHomeLayoutEdit(page, base, problems)
     if (name === 'knowledge-layout-drag') await tryLibraryLayoutEdit(page, base, problems)
     if (!(await page.locator('#root *').count())) problems.push(`${name}: 빈 화면`)
     await page.mouse.move(0, 0)
@@ -658,6 +677,10 @@ try {
     if (name === 'task-dialog' || name === 'agent-central-fresh' || name === 'settings-work-folder') await page.keyboard.press('Escape')
     // 배치 고치기는 화면 상태라 같은 주소의 뒤 화면에 남는다: 새 문서로. 넣은 배치는 기본으로 되돌린다
     if (name === 'project-layout' || name === 'project-layout-add') await page.goto('about:blank')
+    // 홈 배치 (12/6): 고치기 상태가 뒤 화면에 남지 않게 새 문서로, 넣은 배치는 기본으로
+    if (name === 'home-layout' || name === 'home-layout-add') await page.goto('about:blank')
+    if (name === 'home-fold2') await page.setViewportSize(options.viewport)
+    if (name === 'home-memos' || name === 'home-layout-drag' || name === 'home-fold2') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
     if (name === 'project-fold2') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
     if (name.startsWith('knowledge-layout')) {
       await page.setViewportSize(options.viewport)
@@ -822,4 +845,49 @@ async function tryLibraryLayoutEdit(page, base, problems) {
   const c = await read()
   check(c0 && of(c, 'check')?.w === Math.min(4 - c0.x, c0.w + 1), '점검 손잡이에서 Shift+→', c)
   await page.locator(handle('check')).first().blur()
+}
+
+/**
+ * 홈 배치 고치기를 손처럼 해 본다 (12/6 홈 격자): 「+ 위젯」에서 답할 것을 더하고, 한 일 달력의 모서리를 한 칸 왼쪽으로 끌고,
+ * 답할 것 손잡이에서 →를 세 번 눌러 달력 오른쪽 빈 칸으로 옮긴다(당겨 올라감). 단계마다 서버의 ui.layouts.home을 다시 읽어 견준다
+ */
+async function tryHomeLayoutEdit(page, base, problems) {
+  const read = async () => (await (await fetch(`${base}api/settings`)).json()).ui?.layouts?.home ?? []
+  const of = (list, id) => list.find((p) => p.id === id)
+  const show = (list) => list.map((p) => `${p.id}(${p.x},${p.y},${p.w}×${p.h})`).join(' ')
+  const check = (ok, what, list) => { console.log(`  배치 ${ok ? '맞음' : '틀림'}: ${what} → ${show(list)}`); if (!ok) problems.push(`home-layout-drag: ${what} — ${show(list)}`) }
+  await page.locator('[data-ui="위젯 더하기"]').first().click()
+  await page.locator('[data-ui="더할 위젯"]').filter({ hasText: /답할 것|To answer/ }).locator('[data-ui="위젯 더하기 버튼"]').first().click()
+  await page.waitForTimeout(400)
+  const a = await read()
+  check(!!of(a, 'answers') && !!of(a, 'projects') && !!of(a, 'calendar'), '「+ 위젯」에서 답할 것 추가', a)
+  await page.locator('[data-widget="memos"] [data-ui="위젯 빼기"]').first().click()
+  await page.waitForTimeout(400)
+  const m = await read()
+  check(!of(m, 'memos') && !!of(m, 'calendar'), '달력 메모 ×로 빼기', m)
+  const grid = await page.locator('.wg-grid').first().boundingBox()
+  if (!grid) { problems.push('home-layout-drag: 격자 없음'); return }
+  const step = (grid.width - 3 * 16) / 4 + 16
+  const corner = page.locator('[data-widget="calendar"] [data-ui="위젯 크기 바꾸기"]').first()
+  await corner.evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {})
+  const box = await corner.boundingBox()
+  if (!box) { problems.push('home-layout-drag: 달력 모서리 없음'); return }
+  const x = box.x + box.width / 2, y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - step, y, { steps: 10 })
+  await page.mouse.up()
+  await page.waitForTimeout(400)
+  const b = await read()
+  check(of(b, 'calendar')?.w === 2, '한 일 달력 모서리를 한 칸 왼쪽으로 (3 → 2칸)', b)
+  const handle = page.locator('[data-widget="answers"] [data-ui="위젯 옮기기"]').first()
+  await handle.focus()
+  // 세 칸 오른쪽이면 달력 옆이 비어 있어 위로 당겨 올라간다 (세로 당김)
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(900)
+  const c = await read()
+  const cal = of(c, 'calendar')
+  check(of(c, 'answers')?.x === 3 && cal && of(c, 'answers')?.y === cal.y, '답할 것을 →×3으로 달력 오른쪽에', c)
+  await handle.blur()
+  await page.locator('[data-widget="answers"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {})
 }

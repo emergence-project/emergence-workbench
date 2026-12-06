@@ -127,3 +127,10 @@ button.week-dh { width: 100%; text-align: left; }
 /* 한 일 달력 머리줄의 「마감 내보내기」(받기 링크): 마감이 없으면 흐리게 */
 .week .sec-head a.btn { text-decoration: none; }
 .week .sec-head a.btn.disabled { opacity: .5; pointer-events: none; }
+
+/* 홈 위젯 격자 (12/6, HomePage · homeLayout.ts): 프로젝트 · 한 일 달력 · 달력 메모는 칸보다 길면 칸 안에서 내린다 (위젯 크기는 줄 수로 고정) */
+.home-grid .wg-body > .home-projects { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.home-grid .hp-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.home-grid .wg-body > .week { flex: 1; min-height: 0; margin-top: 0; overflow-y: auto; }
+.home-memos-widget { flex: 1; min-height: 0; overflow-y: auto; }
+.home-memos-widget > .day-list { margin-top: 0; }
