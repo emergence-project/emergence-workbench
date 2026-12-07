@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 피드백을 직접 받아 처리하는 앱(개인 저장소가 있는 관리자의 맥)만 관리자 앱입니다. 그 밖의 앱에서는 앱 수정 대화 · 맡기기 · 앱 피드백 설정 · 앱 업데이트 확인 같은 관리자 항목이 보이지 않고, 피드백은 「관리자에게 보내기」를 한 번 누른 뒤로 관리자에게 갑니다.
   en: Only the app that receives and handles feedback itself (the administrator's Mac with the personal repository) is the admin app. Other apps do not show admin items such as app-fix conversations, delegating, app feedback settings and the app update check, and their feedback goes to the administrator after "Send to administrator" is pressed once.
-code: [apps/server/src/feedbackRelay.ts, apps/web/src/SyncSettings.tsx, apps/web/src/AgentAutoSettings.tsx]
+code: [apps/server/src/feedbackRelay.ts, apps/web/src/SyncSettings.tsx, apps/web/src/AgentAutoSettings.tsx, apps/web/src/admin.ts]
 ---
 <!-- ko -->
 - 피드백을 직접 받아 처리하는 앱(개인 저장소가 있는 관리자의 맥)만 관리자 앱입니다.

@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 계정의 구글(선택)은 내려받은 앱에 든 공용 클라이언트로 「구글에 연결」 하나로 끝납니다. 연결하면 구글 계정의 이름 · 이메일 · 사진으로 빈 칸을 채우고, 화면 설정과 프로젝트 목록을 드라이브의 앱 전용 공간에 보관합니다. 연구 파일 내용과 캘린더는 다루지 않습니다.
   en: Google (optional) on the Account page takes one "Connect Google" with the shared client built into the downloaded app. Connecting fills empty fields from the user's Google name, email and picture, and keeps their screen settings and project list in the app's own space in Drive. It handles neither research file contents nor the calendar.
-code: [apps/web/src/GoogleSettings.tsx, apps/server/src/google.ts, apps/server/src/googleProfile.ts, apps/server/src/routes/google.ts]
+code: [apps/web/src/GoogleSettings.tsx, apps/server/src/google.ts, apps/server/src/googleProfile.ts, apps/server/src/routes/google.ts, apps/web/src/api/google.ts, apps/web/src/googleClient.ts]
 ---
 <!-- ko -->
 - 내려받은 앱에는 관리자가 등록한 공용 클라이언트(데스크톱 앱)가 들어 있어, 「구글에 연결」 하나로 끝납니다. 화면에는 공용 클라이언트가 있다는 것만 오고, ID · 비밀값은 오지 않습니다.

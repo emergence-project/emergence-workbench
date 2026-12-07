@@ -13,7 +13,7 @@ goal:
 summary:
   ko: 설정 › 에이전트는 하위 쪽 여섯입니다(계정과 기기관리 · 대화 기본 설정 · 권한과 자동화 범위 · 도구와 연결 · 지침 · 스킬 · 훅 · 공통 규칙). 주소는 #/settings/agents/<하위>이고, 옛 주소는 맞는 하위 쪽으로 엽니다. 지침 · 스킬 · 훅 쪽은 대화 종류마다 받는 지침 · 스킬 · 훅 · 도구를 표 하나로 보입니다.
   en: Settings › Agents has six sub-pages (Accounts and devices, Conversation defaults, Permissions and automation, Tools and connections, Guidance skills and hooks, Common rules). The address is #/settings/agents/<sub>, and old addresses open the matching sub-page. The Guidance, skills, hooks page shows in one table what each conversation kind receives.
-code: [apps/web/src/SettingsPage.tsx, apps/web/src/AgentSettings.tsx, apps/web/src/AgentGuideView.tsx, apps/web/src/router.ts]
+code: [apps/web/src/SettingsPage.tsx, apps/web/src/AgentSettings.tsx, apps/web/src/AgentGuideView.tsx, apps/web/src/router.ts, packages/core/src/agent-settings.ts]
 ---
 <!-- ko -->
 - 설정 › 에이전트는 하위 쪽 여섯입니다: [에이전트 계정과 기기관리](#/about/settings/agent-accounts) · [대화 기본 설정](#/about/settings/conversation-defaults) · [권한과 자동화 범위](#/about/settings/agent-permissions) · [에이전트 도구와 연결](#/about/settings/agent-tools) · 지침 · 스킬 · 훅 · [공통 규칙](#/about/settings/common-rules). 「에이전트」를 누르면 계정과 기기관리가 열립니다.

@@ -18,6 +18,8 @@ code:
   - apps/server/src/pluginTools.ts
   - apps/server/src/plugins/index.ts
   - apps/web/src/plugins/index.tsx
+  - apps/server/src/routes/plugins.ts
+  - apps/web/src/api/plugins.ts
 ---
 <!-- ko -->
 - 앱에 함께 들어 있는 기능 가운데 끌 수 있는 것(흐름 · 에이전트 제안)을 이 컴퓨터에서 켜고 끕니다. 화면은 목록과 상세 둘입니다.

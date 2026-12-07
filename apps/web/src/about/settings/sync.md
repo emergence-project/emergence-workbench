@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 설정 › 동기화에서 기록 · 피드백 올리기, 연구 저장소 · 라이브러리 받기, 앱 업데이트 확인을 항목마다 자동 스위치와 간격으로 고릅니다. 바꾸면 바로 적용됩니다. 새로 깐 앱은 앱 업데이트 확인이 처음에 꺼져(알림만) 있습니다.
   en: In Settings › Sync you set pushing records and feedback, pulling research repositories and the library, and checking for app updates, each with an Automatic switch and an interval. Changes apply at once. On a new install, the app update check starts off (notify only).
-code: [apps/web/src/SyncSettings.tsx, apps/server/src/gitsync.ts, apps/server/src/routes/settings.ts]
+code: [apps/web/src/SyncSettings.tsx, apps/server/src/gitsync.ts, apps/server/src/routes/settings.ts, packages/core/src/sync-settings.ts]
 ---
 <!-- ko -->
 - 기록 · 피드백 올리기, 연구 저장소 · 라이브러리 받기, 앱 업데이트 확인을 항목마다 **자동** 스위치로 고릅니다. 끄면 수동입니다. 자동이면 간격 셋 가운데 하나나 **직접** 적은 값을 고릅니다: 올리기 30초 · 5분 · 30분 뒤, 받기 5 · 10 · 30분, 업데이트 10분 · 1시간 · 하루. 바꾸면 바로 적용됩니다.
