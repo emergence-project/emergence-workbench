@@ -37,7 +37,7 @@ summary:
 - 2026-11-29 설정의 절을 「이름 + 한 줄 설명 + 값」 줄 카드 하나로 맞추고, 켬 · 끔을 모두 스위치로 한다(사용자 결정 「설정의 절 모양과 켬 · 끔 부품을 하나로」 안 A).
 - 2026-12-01 계정에는 내 작업 정보만 남기고, 에이전트 계정은 설정 › 에이전트로 옮긴다(사용자 결정).
 - 2026-12-02 새 설치는 맥 한 대 혼자 쓰기로 시작하고, 여러 기기 칸은 설정 › 고급 › 여러 기기로 쓰기에 모은다(#979, 사용자 결정 「기본은 맥 한 대 혼자 쓰기」).
-- 2026-12-07 「설정과 계정」 절을 정의 › 앱 전체의 정의 카드로 바꾼다(사용자 확정 목차).
+- 2026-12-07 「설정과 계정」 절을 앱 구성 › 앱 전체의 정의로 바꾼다(사용자 확정 목차).
 
 <!-- en -->
 - App settings are in `config.yaml` in this computer's app settings folder `~/.config/research-workspace/`. Which features are on (`plugins:`), the new-install mark `firstRun` and Use on several devices (`multiDevice`) are there too. A copy goes to `_settings/<computer>/` in the personal repository. Format: `docs/repo-format.md` §11.
