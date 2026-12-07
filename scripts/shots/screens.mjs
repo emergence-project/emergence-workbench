@@ -272,8 +272,8 @@ export const DEFAULT_SCREENS = [
   ['about-parts', '#/about/design/parts', '부품 견본'],
   // 상태별 모양 (12/5): 가리킬 때 · 누를 때 · 초점 · 못 누름을 밝게 · 어둡게 판에 멈춰 보인다
   ['about-parts-states', '#/about/design/parts', '[data-ui="상태별 모양"]'],
-  // 소개 › 프로젝트 화면 › 화면의 짜임의 그림 (11/23): 상단바 · 레일 · 두 사이드바 · 주 패널 · 옆 패널
-  ['about-layout', '#/about/project/screen-layout', '화면의 짜임'],
+  // 소개 › 공통 요소 기능 › 탭과 패널 (12/7 옛 절 「화면의 짜임」을 나눠 옮김. 배치 그림은 튜토리얼 재료로)
+  ['about-layout', '#/about/f-common/panes', '탭과 패널'],
   // 소개 › 구성과 용어 쪽의 용어 절: 글의 짜임 그림에 흐름 · 맡긴 일, 용어에 흐름 · 주장 · 시도 (11/19, 11/27 정의와 원칙에서 옮김)
   ['about-principles', '#/about/layout/project', '정의'],
   // 소개 목록은 탭처럼 연 쪽의 절만 펼치고, 목차는 연 절 문서의 이름표 줄 · 지킬 것 · 결정 (12/2 사용자 결정 「소개 목록」). 목차 보기는 기억되므로 다른 절을 연 목록으로 돌린다

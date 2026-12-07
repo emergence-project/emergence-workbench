@@ -1,0 +1,78 @@
+---
+id: check
+card: feature
+tier: core
+status: done
+definition: layout/library
+component: 지식
+title: { ko: 라이브러리 점검, en: Library check }
+goal:
+  ko: 사용자는 지식 · 논문 · 그림 라이브러리에서 자기가 볼 것을 첫 화면의 점검에서 찾아 처리한다.
+  en: You find what you must look at in the Knowledge, Papers and Figures libraries in the check on their home screens, and handle it.
+summary:
+  ko: 지식 · 논문 · 그림 첫 화면의 점검은 앱이 모은 볼 것입니다. 지식은 연구가 쓰는 노트 가운데 확인 전 · 확인 뒤 바뀐 노트와 에이전트 초안, 논문은 PDF 폴더 정하기와 답이 온 질문, 그림은 그림으로 못 바꾼 tikz를 셉니다. 같은 수가 레일과 알림 종에도 있습니다.
+  en: The check on the Knowledge, Papers and Figures homes is what the app gathered for you to look at. Knowledge counts notes your research uses that are not reviewed or changed since review, and agent drafts; Papers counts choosing a PDF folder and answered questions; Figures counts tikz that could not become a figure. The rail and the notice bell show the same counts.
+code:
+  - apps/web/src/KnowledgeHome.tsx
+  - apps/web/src/LibraryHome.tsx
+  - apps/web/src/LibraryWidgets.tsx
+  - apps/web/src/LibraryRailCounts.tsx
+  - apps/server/src/conceptBrief.ts
+  - apps/server/src/papers.ts
+  - apps/server/src/figures.ts
+---
+<!-- ko -->
+- 지식 · 논문 · 그림 첫 화면에는 **점검**(사용자가 볼 것)과 **통계**가 있습니다. 통계의 줄을 누르면 그 항목들의 목록이 열립니다.
+- 지식의 점검은 연구가 쓰는 노트(프로젝트 노트 · 원고가 링크한 개념노트와 그 전제 한 단계) 가운데 확인 전 · 확인 뒤 변경사항인 노트와, 에이전트가 쓴 초안입니다.
+- 에이전트가 개념노트를 고쳤거나 내가 쓴 문단에 제안을 남겼으면, 지식의 점검에 「수정 검토」 줄이 그 수(고친 노트 + 승인 · 거절을 기다리는 제안)와 함께 보입니다. 누르면 지식의 수정 검토가 열립니다.
+- 논문의 점검은 PDF 폴더 정하기와 답이 온 질문입니다. 논문의 통계는 분류 없음 · PDF 없음 · arXiv로 받을 수 있음 · 프로젝트에 안 묶임 · 논문 · 책입니다.
+- 그림의 점검은 그림으로 못 바꾼 tikz입니다.
+- 레일의 지식 버튼은 답을 기다리는 기록과 점검할 개념노트를, 그림 버튼은 그림으로 못 바꾼 tikz를 주황 수로 셉니다. 알림 종의 답할 것에도 같은 수가 한 줄씩 있습니다([알림 종과 배너](#/about/f-common/notices)).
+### 목적
+- 라이브러리가 커지면 확인하지 않은 정의, 에이전트 초안, 그림으로 바뀌지 않은 그림이 어디 있는지 보이지 않습니다.
+### 의도
+- 앱이 볼 것을 모아 첫 화면에 두고, 사용자는 그것만 처리합니다. 지식의 점검은 연구가 실제로 쓰는 노트로 좁힙니다.
+### 종결 조건
+- 사용자는 라이브러리 점검을 실제 연구에 쓴다.
+- 사용자는 에이전트가 쓴 초안을 지식의 점검에서 찾아 확인한다.
+- 사용자는 첫 화면 · 레일 · 알림 종에서 같은 점검 수를 본다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 사용자가 점검 대신 목록의 필터만으로 충분하다고 판단할 때.
+### 지킬 것
+- 지식의 점검은 연구가 쓰는 노트와 에이전트 초안만 셉니다. 라이브러리의 모든 개념노트를 세지 않습니다.
+- 레일과 알림 종은 첫 화면의 점검과 같은 수를 셉니다.
+### 결정
+- 2026-11-23 라이브러리 점검을 알림 종의 답할 것에 넣는다(#633).
+- 2026-11-27 레일의 지식 · 그림 버튼에도 점검 수를 단다(#750). 까닭: 알림 종에는 있는데 레일에는 없었다.
+- 2026-12-01 지식의 점검에 「수정 검토」 줄과 그 수를 둔다.
+- 2026-12-06 논문 첫 화면의 점검을 PDF 폴더 정하기 · 답이 온 질문으로, 통계를 분류 없음 · PDF 없음 · arXiv로 받을 수 있음 · 프로젝트에 안 묶임 · 논문 · 책으로 둔다.
+
+<!-- en -->
+- The Knowledge, Papers and Figures homes have a **Check** (what you must look at) and **Stats**. A click on a stats row opens the list of those items.
+- The Knowledge check lists notes your research uses (concept notes linked from project notes or manuscripts, plus one level of their prerequisites) that are not reviewed yet or changed since review, and drafts written by an agent.
+- When an agent has edited concept notes or left suggestions on paragraphs you wrote, the Knowledge check shows an "Edits to review" row with their count (edited notes plus suggestions that wait for Approve or Reject). A click opens the Knowledge edit review.
+- The Papers check is Choose a PDF folder and Answered questions. The Papers stats are No subject, No PDF, Available on arXiv, Not linked to a project, Papers and Books.
+- The Figures check is tikz that could not become a figure.
+- On the rail, the Knowledge button counts records that wait for your answer and concept notes to check, and the Figures button counts tikz that could not become a figure, in orange. To answer in the notice bell has the same counts, one line each ([Notice bell and banners](#/about/f-common/notices)).
+### Purpose
+- When a library grows, you cannot see where the unreviewed definitions, the agent drafts and the tikz that did not become figures are.
+### Intent
+- The app gathers what to look at on the home screen, and you handle only that. The Knowledge check is narrowed to the notes your research actually uses.
+### Done when
+- You actually use the library check in your research.
+- You find drafts written by an agent in the Knowledge check and review them.
+- You see the same check counts on the home screen, the rail and the notice bell.
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- You decide that the filters of the lists are enough without a check.
+### Keep
+- The Knowledge check counts only notes your research uses and agent drafts. It does not count every concept note in the library.
+- The rail and the notice bell count the same as the check on the home screen.
+### Decisions
+- 2026-11-23 Library checks join To answer in the notice bell (#633).
+- 2026-11-27 The Knowledge and Figures buttons on the rail get check counts too (#750). Why: the bell had them but the rail did not.
+- 2026-12-01 The Knowledge check gets an "Edits to review" row with its count.
+- 2026-12-06 The Papers home check is Choose a PDF folder and Answered questions, and its stats are No subject, No PDF, Available on arXiv, Not linked to a project, Papers and Books.

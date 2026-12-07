@@ -1,0 +1,87 @@
+---
+id: search
+card: feature
+tier: core
+status: done
+definition: layout/common
+component: 검색
+title: { ko: 전역 검색, en: Global search }
+goal:
+  ko: 사용자는 어느 화면에서든 모든 프로젝트와 라이브러리의 노트 · 기록 · 사람 · 소개를 한 창에서 찾아 그것이 있는 곳을 연다.
+  en: From any screen, you find notes, records, people and About text in all projects and libraries in one dialog, and open the place where each one is.
+summary:
+  ko: 검색은 어느 화면에서나 열고, 모든 프로젝트의 이름들 · 개념노트 · 문헌노트 · 사람 · 앱 화면 · 소개 글 · 기록을 한 창에서 묶어 찾습니다. 기록은 찾을 때마다 서버가 찾고, 보관한 기록은 「보관 포함」을 켤 때만 찾습니다.
+  en: Search opens from any screen and finds, in one dialog, names in all projects, concept notes, literature notes, people, app screens, About text and records. The server searches records each time, and archived records are found only with "Include archived" on.
+code:
+  - apps/web/src/Search.tsx
+  - apps/web/src/searchMatch.ts
+  - apps/web/src/aboutSearch.ts
+  - apps/server/src/routes/search.ts
+  - apps/server/src/search.ts
+  - apps/server/src/recordSearch.ts
+---
+<!-- ko -->
+- 검색은 어느 화면에서나 엽니다. 글을 쓰는 중이 아닐 때 「/」 키도 검색을 엽니다. 「/」는 지식 첫 화면에서는 그 화면의 찾기 칸으로 갑니다.
+- 한 창에서 묶어 찾는 것: 등록한 모든 프로젝트의 카드 · 원고 · 장 · 노트 · 진술 이름, 개념노트(이름 · 다른 이름 · 본문), 문헌노트, 네트워킹의 사람, 앱 화면, 이 소개의 글. 소개 글에서는 용어 이름과 같은 정의 줄이 맨 앞입니다.
+- 기록: 모든 프로젝트와 지식 라이브러리의 메모 · 할 일 · 질문 · 지시를 그 글 · 인용 · 답으로 찾아 「기록」 묶음에 보입니다. 줄에는 맞은 글 한 줄, 곳(프로젝트 › 노트), 종류가 적힙니다.
+  - 기록을 누르면 그 기록이 있는 곳(노트 · 주제 · 진술 · 지시 · PDF, 개념노트는 지식, 프로젝트 · 원고 기록은 기록 화면에서 그곳을 고른 채)으로 가서 오른쪽 기록 칸을 열고 그 기록을 보입니다.
+  - 보관한 기록은 처음에는 찾지 않습니다. 「보관 포함」을 켜면 함께 찾고, 종류 옆에 「보관」이 붙습니다. 켜지 않았는데 보관에서 맞은 것이 있으면 「보관 포함」이 그 수를 알립니다.
+  - 보관한 기록을 누르면 기록 칸의 「보관」을 펼쳐 그 줄을 보입니다. 종류 필터가 걸려 있으면 풉니다.
+  - 「보관 포함」을 켜면 보일 자리의 1/3은 보관한 기록 몫으로 남겨, 지금 기록이 많이 맞아도 보관한 기록이 보입니다.
+  - 처음에는 6개를 보이고, 더 맞은 것이 있으면 「n개 더 보기」로 30개까지 펼칩니다. 그 뒤로는 수만 보입니다. 다른 것이 맞지 않은 채 기록을 찾는 동안에는 「기록 찾는 중…」이 보입니다.
+- 일지 글, 원고 · 노트 본문, 논문 · 그림 라이브러리, 지시 보고서는 아직 찾지 않습니다.
+- 지식 첫 화면 맨 위의 찾기 칸은 **개념노트**(이름 · 다른 이름이 맞는 노트, 이름이 같으면 먼저)와 **본문**(낱말이 모두 든 줄)을 묶어 보이고, 엔터는 첫 노트를 엽니다. 개념노트를 찾는 다른 길은 [개념노트 찾기](#/about/f-library/finding)에 있습니다.
+### 목적
+- 노트 · 기록 · 개념노트 · 사람이 여러 프로젝트와 라이브러리에 흩어져 있어, 어디에 두었는지 모르면 다시 찾기 어렵습니다.
+### 의도
+- 어느 화면에서든 한 창에서 묶어 찾고, 고른 것이 있는 곳으로 바로 갑니다. 기록이 수천 개가 되어도 검색은 느려지지 않습니다.
+### 종결 조건
+- 사용자는 전역 검색을 실제 연구에 쓴다.
+- 사용자는 기록을 그 글이나 답으로 찾아 그 기록이 있는 곳을 연다.
+- 사용자는 보관한 기록도 「보관 포함」으로 찾는다.
+### 범위 밖
+- 하이라이트는 노트 본문의 조각이라 찾지 않습니다.
+### 중단 조건
+- 사용자가 화면마다 있는 찾기 칸만으로 충분하다고 판단할 때.
+### 지킬 것
+- 기록은 찾을 때마다 서버가 찾습니다. 검색 창이 받는 목록은 기록이 수천 개가 되어도 커지지 않습니다.
+- 서버는 바뀐 기록 파일만 다시 읽습니다.
+- ⌘K는 개념노트 편집기의 명령 메뉴입니다. 검색에 쓰지 않습니다.
+- 「/」 키는 글을 쓰는 중에는 검색을 열지 않습니다.
+### 결정
+- 2026-11-04 검색 창이 소개 글도 찾는다(#367).
+- 2026-11-09 지식 첫 화면 맨 위에 논문과 같은 찾기 칸을 둔다(#409).
+- 2026-11-29 전역 검색이 기록을 글 · 인용 · 답으로 찾고, 「보관 포함」으로 보관한 기록도 찾는다(#808).
+
+<!-- en -->
+- Search opens from any screen. The "/" key opens it too when you are not typing. On the Knowledge home, "/" goes to that screen's search box instead.
+- What one dialog finds together: the names of cards, manuscripts, chapters, notes and statements in all registered projects, concept notes (name, other names and body), literature notes, people in Networking, app screens, and the text of this About. In About text, a definition line whose name matches comes first.
+- Records: memos, to-dos, questions and instructions in all projects and the knowledge library are found by their text, quote and answers, and shown under "Records". A row shows the matching line, the place (project › note) and the kind.
+  - A click on a record goes where it lives (the note, topic, statement, instruction or PDF; Knowledge for concept notes; the Records screen with that place picked for project and manuscript records), opens the Records panel on the right and shows that record.
+  - Archived records are not searched at first. With "Include archived" on, they are found too, and their kind reads "Archived". When it is off and archived records match, "Include archived" tells you how many.
+  - A click on an archived record opens "Archive" in the Records panel at that row. A kind filter there is cleared.
+  - With "Include archived" on, a third of the shown rows is kept for archived records, so they show even when many current records match.
+  - Six rows show at first; when more match, "Show n more" opens up to 30, and after that only the count shows. While records are searched and nothing else matched, "Searching records…" shows.
+- Journal text, manuscript and note bodies, the paper and figure libraries, and instruction reports are not searched yet.
+- The search box at the top of the Knowledge home shows **Concept notes** (notes whose name or other name matches, exact names first) and **In the text** (lines that contain every word) together, and Enter opens the first note. Other ways to find concept notes are in [Finding concept notes](#/about/f-library/finding).
+### Purpose
+- Notes, records, concept notes and people are spread across many projects and libraries, so they are hard to find again when you do not know where you put them.
+### Intent
+- From any screen, find everything together in one dialog and go straight to where the chosen item is. Search does not slow down when records grow to thousands.
+### Done when
+- You actually use global search in your research.
+- You find a record by its text or its answer and open the place where it is.
+- You also find archived records with "Include archived".
+### Out of scope
+- Highlights are pieces of the note body, so search does not find them.
+### Stop when
+- You decide that the search box on each screen is enough.
+### Keep
+- The server searches records each time. The list the search dialog loads stays small even with thousands of records.
+- The server reads again only the record files that changed.
+- ⌘K is the command menu in the concept note editor. Do not use it for search.
+- The "/" key does not open search while you type.
+### Decisions
+- 2026-11-04 The search dialog finds About text too (#367).
+- 2026-11-09 The Knowledge home gets the same search box at the top as Papers (#409).
+- 2026-11-29 Global search finds records by text, quote and answers, and finds archived records with "Include archived" (#808).
