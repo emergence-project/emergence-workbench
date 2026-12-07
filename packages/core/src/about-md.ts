@@ -406,6 +406,37 @@ export function aboutExtensionsOf(sections: ReadonlyMap<string, AboutMd>, key: s
   return [...sections].filter(([, m]) => m.card === 'extension' && m.attaches.includes(key)).map(([k, md]) => ({ key: k, md }))
 }
 
+/** 번호를 붙인 결정 한 줄 (aboutDecisions) */
+export interface AboutDecision {
+  /** 1부터 */
+  n: number
+  /** 결정이 적힌 절 "<쪽>/<절>" */
+  key: string
+  /** 그 절의 결정 칸 안 차례 (0부터) */
+  index: number
+  /** 줄 앞의 날짜 YYYY-MM-DD */
+  date: string
+  ko: AboutLine
+  en: AboutLine
+}
+
+/**
+ * 모든 .md 절의 결정을 번호를 붙인 한 목록으로 (12/7 앱 소개 개편 8단계). 날짜 · 절 키 · 절 안 차례로 세워 1부터 센다.
+ * 날짜로 시작하지 않는 줄(「정한 것이 아직 없습니다」 같은 자리 채움)은 세지 않는다. 새 결정은 대개 오늘 날짜라 끝에 붙어 번호가 거의 바뀌지 않는다
+ */
+export function aboutDecisions(sections: ReadonlyMap<string, AboutMd>): AboutDecision[] {
+  const out: Omit<AboutDecision, 'n'>[] = []
+  for (const [key, m] of sections) {
+    m.ko.decisions.forEach((ko, index) => {
+      const date = aboutLineText(ko).match(/^(\d{4}-\d{2}-\d{2})\b/)?.[1]
+      if (date) out.push({ key, index, date, ko, en: m.en.decisions[index] ?? ko })
+    })
+  }
+  return out
+    .sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key) || a.index - b.index)
+    .map((d, i) => ({ n: i + 1, ...d }))
+}
+
 /** 한 줄의 글자만 (검색 · 에이전트에게 건네는 글) */
 export function aboutLineText(line: AboutLine): string {
   return line.map((x) => (typeof x === 'string' ? x : 'b' in x ? aboutLineText(x.b) : 'code' in x ? x.code : aboutLineText(x.a))).join('')

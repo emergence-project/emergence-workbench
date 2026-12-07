@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aboutCardProblems, aboutExtensionsOf, aboutFeaturesOf, aboutGlobMatch, aboutInline, aboutLineText, aboutYaml, parseAboutMd, type AboutMd } from './about-md.js'
+import { aboutCardProblems, aboutDecisions, aboutExtensionsOf, aboutFeaturesOf, aboutGlobMatch, aboutInline, aboutLineText, aboutYaml, parseAboutMd, type AboutMd } from './about-md.js'
 
 const SAMPLE = `---
 id: edits
@@ -160,6 +160,19 @@ describe('소개 카드 (12/7 소개 기준)', () => {
     expect(parseAboutMd(def.replace('### 목적', '- 동작 한 줄\n### 목적')).ko.items.map(aboutLineText)).toEqual(['동작 한 줄'])
     expect(parseAboutMd(ext.replace('### 목적', '### 결정\n- 새 설치에서는 꺼짐\n### 목적')).ko.decisions).toHaveLength(1)
     expect(parseAboutMd(feat().replace('사용자가 실제로 쓴다', '사용자는 흐름을 실제 연구에 쓴다')).card).toBe('feature')
+  })
+
+  it('결정 번호: 날짜 · 절 키 · 차례로 세고, 날짜 없는 줄은 세지 않는다 (12/7 8단계)', () => {
+    const dec = (ko: string[], en: string[]) => parseAboutMd(SAMPLE.replace('- 2026-11-16 제안으로', ko.join('\n')).replace('- 2026-11-16 suggestions', en.join('\n')))
+    const all = new Map<string, AboutMd>([
+      ['b/two', dec(['- 2026-12-01 나중', '- 2026-10-02 먼저'], ['- 2026-12-01 later', '- 2026-10-02 first'])],
+      ['a/one', dec(['- 정한 것이 아직 없습니다', '- 2026-12-01 같은 날 앞 키'], ['- Nothing yet', '- 2026-12-01 same day'])],
+    ])
+    expect(aboutDecisions(all).map((d) => [d.n, d.key, d.index, d.date, aboutLineText(d.en)])).toEqual([
+      [1, 'b/two', 1, '2026-10-02', '2026-10-02 first'],
+      [2, 'a/one', 1, '2026-12-01', '2026-12-01 same day'],
+      [3, 'b/two', 0, '2026-12-01', '2026-12-01 later'],
+    ])
   })
 
   it('카드끼리: 기능 표 · 붙는 확장을 모으고, 없는 곳을 가리키면 알린다', () => {
