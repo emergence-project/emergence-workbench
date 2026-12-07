@@ -24,7 +24,6 @@
     "agent:contained": "node scripts/agent-contained.mjs",
     "agent:rules": "node scripts/agent-rules.mjs",
     "agent:about": "node scripts/agent-about.mjs",
-    "agent:guide": "node scripts/agent-guide.mjs",
     "mcp": "node scripts/mcp.mjs",
     "design:check": "node scripts/ci/check-design.mjs",
     "wording:check": "node scripts/ci/check-wording.mjs",

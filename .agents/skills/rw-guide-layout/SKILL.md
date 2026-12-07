@@ -2,7 +2,6 @@
 name: rw-guide-layout
 description: "패널 · 머리줄 · 위젯 · 단추를 더하거나 옮기거나, 글이 넘칠 때 읽습니다."
 ---
-<!-- 생성된 파일: pnpm agent:guide가 앱 소개(apps/web/src/about/)에서 만든다. 이 파일을 고치지 말고 정본 절을 고친다. -->
 
 # 화면 배치를 정할 때
 

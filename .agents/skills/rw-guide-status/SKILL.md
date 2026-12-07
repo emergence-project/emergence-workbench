@@ -2,7 +2,6 @@
 name: rw-guide-status
 description: "수 · 배지 · 상태 태그 · 진행 표시 · 알림을 더하거나 바꿀 때 읽습니다."
 ---
-<!-- 생성된 파일: pnpm agent:guide가 앱 소개(apps/web/src/about/)에서 만든다. 이 파일을 고치지 말고 정본 절을 고친다. -->
 
 # 수 · 상태 · 알림을 보일 때
 

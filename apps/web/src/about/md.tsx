@@ -1,5 +1,5 @@
 import { createElement, type ComponentType, type ReactNode } from 'react'
-import { ABOUT_GROUP_NAMES, aboutComponentName, aboutDecisions, aboutExtensionsOf, aboutFeaturesOf, parseAboutMd, type AboutLine, type AboutMd } from '@rw/core'
+import { ABOUT_GROUP_NAMES, aboutComponentName, aboutDecisions, aboutExtensionsOf, aboutFeaturesOf, aboutWithSource, parseAboutMd, type AboutLine, type AboutMd } from '@rw/core'
 import * as figures from '../aboutFigures'
 import type { AboutCardView, AboutItem, AboutSection } from './types'
 import { TextButton } from '../parts/Button'
@@ -8,11 +8,14 @@ import { TextButton } from '../parts/Button'
 // .tsx 절과 같은 AboutSection으로 바꿔 쪽 파일이 그대로 늘어놓는다. 열쇠는 "<쪽>/<절>".
 
 const RAW = import.meta.glob<string>('./*/*.md', { query: '?raw', import: 'default', eager: true })
+// 지침 정본 (12/7): 머리말 source:가 가리키는 .agents/ 파일. 키는 저장소 기준 경로로 바꾼다
+const SOURCES = import.meta.glob<string>('../../../../.agents/**/*.md', { query: '?raw', import: 'default', eager: true })
+const readSource = (file: string): string | undefined => SOURCES[`../../../../${file}`]
 
 /** "<쪽>/<절>" → 읽은 절 파일 */
 export const ABOUT_MD: ReadonlyMap<string, AboutMd> = new Map(Object.entries(RAW).map(([f, raw]) => {
   const key = f.replace(/^\.\//, '').replace(/\.md$/, '')
-  try { return [key, parseAboutMd(raw)] } catch (e) { throw new Error(`소개 절 ${key}.md: ${e instanceof Error ? e.message : String(e)}`) }
+  try { return [key, parseAboutMd(aboutWithSource(raw, readSource))] } catch (e) { throw new Error(`소개 절 ${key}.md: ${e instanceof Error ? e.message : String(e)}`) }
 }))
 
 const FIGS: Record<string, unknown> = figures

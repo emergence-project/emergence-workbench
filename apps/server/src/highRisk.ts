@@ -35,8 +35,8 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
   // 판정에서 나눈 파일 가운데 소개 목록에 없는 것(「외부」 카드의 까닭). 소개 목록은 사용자가 정한다: 여기서는 더 막기만 한다
   { key: 'split', ko: '판정에서 나눈 파일', en: 'files split from the judging code', extra: true,
     paths: ['apps/server/src/agentOutside.ts', 'apps/server/src/protectedList.ts', 'apps/server/src/protectedList.test.ts',
-      // 보호 목록의 정본 (12/4 D3 독립 검토: 줄을 지운 PR이 저절로 합쳐지면 앱 안 보호가 풀린다)
-      'apps/web/src/about/principles/development-principles.md'] },
+      // 보호 목록의 정본 (12/4 D3 독립 검토: 줄을 지운 PR이 저절로 합쳐지면 앱 안 보호가 풀린다). 12/7 .agents/로 옮김
+      '.agents/rules/development.md'] },
   // 이 관문과 관문을 거는 곳 (12/1 독립 검토: 빠져 있으면 관문을 떼어 내는 PR이 고위험으로 잡히지 않아 저절로 합쳐진다): 합치기(appWorktree.ts merge) ·
   // 허락을 적는 곳(agentChatsRun.ts) · app_merge(agentCentralReview.ts) · 자동 길(agentFeedbackTick.ts) · 그것을 못박는 시험
   { key: 'gate', ko: '합치기 관문과 관문을 거는 곳 · 그 시험', en: 'the merge gate, the code that applies it, and its tests', extra: true,

@@ -16,9 +16,9 @@
  * prs: [103, 137]                  # 옛 PR 번호 (새 번호는 about/prs/<번호>.json 조각)
  * was: [principles/status-and-turns]  # 이 절로 합치거나 이름을 바꾼 옛 절 키: 옛 PR 조각 · 절 찾기가 이 절로 풀린다
  * ui · port · ask                  # 피드백 부위 이름 · 이식 안내서 · 확인 전 물음
- * guide: [outside, inside, use]    # 이 절의 본문을 늘 받는 에이전트 갈래 (guide.ts가 지침 글로 조립): outside 앱 밖 개발 ·
- *                                  #   inside 앱 안 개발 · use 앱 사용
- * skill: rw-pr                     # 이 절이 같은 이름 에이전트 스킬의 정본 (kebab-case, summary가 스킬 설명)
+ * skill: rw-pr                     # 이 절이 보이는 에이전트 스킬 (kebab-case)
+ * source: .agents/skills/rw-pr/SKILL.md  # 한국어 본문의 정본 파일 (12/7 지침 정본 .agents/): 읽는 쪽이 aboutWithSource로
+ *                                  #   그 파일의 본문을 <!-- ko --> 앞에 넣는다. 파일 머리말의 description은 summary.ko가 된다
  * card: feature                    # 카드 (12/7 소개 기준): definition 정의 · feature 기능 · extension 확장. 없으면 옛 절
  * tier: core                       # 단계: core 본체 · default 기본 확장 · optional 선택 확장 (카드는 필수)
  * status: active                   # 기능 카드의 상태: active 진행 · done 완료 · stopped 중단
@@ -100,17 +100,15 @@ const isKind = (s: string): s is AboutKind => ABOUT_KINDS.some((k) => k === s)
 
 /** 지침 갈래: 앱 밖에서 앱을 개발 · 앱 안에서 앱을 개발 · 앱 안에서 앱을 씀 */
 export type GuideBranch = 'outside' | 'inside' | 'use'
-export const GUIDE_BRANCHES: readonly GuideBranch[] = ['outside', 'inside', 'use']
-export const isGuideBranch = (s: string): s is GuideBranch => GUIDE_BRANCHES.some((b) => b === s)
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 export interface AboutMd {
   id?: string
   kind: AboutKind
-  /** 이 절의 본문을 늘 받는 지침 갈래 (없으면 빈 목록) */
-  guide: GuideBranch[]
-  /** 이 절이 정본인 에이전트 스킬 이름 */
+  /** 이 절이 보이는 에이전트 스킬 이름 */
   skill?: string
+  /** 한국어 본문의 정본 파일 (저장소 기준 경로, 예: .agents/rules/working.md) */
+  source?: string
   title: { ko: string; en: string }
   summary?: { ko: string; en: string }
   ask?: { ko: string; en: string }
@@ -253,6 +251,30 @@ const pair = (v: Val | undefined): { ko: string; en: string } | undefined =>
   v && typeof v === 'object' && !Array.isArray(v) ? { ko: String(v.ko ?? ''), en: String(v.en ?? '') } : undefined
 const list = (v: Val | undefined): Val[] => (Array.isArray(v) ? v : v === undefined || v === '' ? [] : [v])
 
+/**
+ * 머리말 source:가 가리키는 정본 파일(.agents/…)의 본문을 한국어 본문 맨 앞에 넣은 절 글 (12/7 지침 정본 .agents/).
+ * 정본 파일의 첫 제목(# …)은 빼고, 머리말의 description은 summary.ko로 넣는다. read는 저장소 기준 경로 → 글(없으면 undefined).
+ * 절 파일을 읽는 쪽(화면 md.tsx · 서버 aboutFiles.ts · 검사 스크립트)이 parseAboutMd 앞에 부른다. source가 없으면 그대로
+ */
+export function aboutWithSource(text: string, read: (file: string) => string | undefined): string {
+  const fm = frontMatter(text)
+  const file = fm?.yaml.match(/^source:[ \t]*(\S+)[ \t]*$/m)?.[1]
+  if (!fm || !file) return text
+  const src = read(file)
+  if (src === undefined) throw new Error(`소개 절의 source 파일이 없습니다: ${file}`)
+  const sfm = frontMatter(src)
+  const raw = sfm?.yaml.match(/^description:[ \t]*(.+)$/m)?.[1]?.trim()
+  const desc = raw?.startsWith('"') ? String(JSON.parse(raw)) : raw
+  const body = (sfm ? sfm.body : src).replace(/^\s*# [^\n]*\n/, '').trim()
+  let yaml = fm.yaml
+  if (desc !== undefined) {
+    if (/^summary:\n {2}ko:/m.test(yaml)) throw new Error(`source 파일에 description이 있으면 summary.ko를 쓰지 않습니다: ${file}`)
+    yaml = yaml.replace(/^summary:[ \t]*$/m, `summary:\n  ko: ${desc}`)
+  }
+  const rest = fm.body.replace(/^\s*<!--\s*ko\s*-->[ \t]*\n/, '')
+  return `---${fm.eol}${yaml}${fm.eol}---${fm.eol}<!-- ko -->\n${body}\n\n${rest}`
+}
+
 export function parseAboutMd(text: string): AboutMd {
   const fm = frontMatter(text)
   if (!fm) throw new Error('소개 절 파일에 머리말(---)이 없습니다')
@@ -265,11 +287,6 @@ export function parseAboutMd(text: string): AboutMd {
   const str = (v: Val | undefined) => (v === undefined ? undefined : String(v))
   const kind = str(y.kind) ?? 'feature'
   if (!isKind(kind)) throw new Error(`소개 절 머리말의 kind는 ${ABOUT_KINDS.join(' · ')} 중 하나입니다: ${kind}`)
-  const guide: GuideBranch[] = []
-  for (const g of list(y.guide).map(String)) {
-    if (!isGuideBranch(g)) throw new Error(`소개 절 머리말의 guide는 ${GUIDE_BRANCHES.join(' · ')} 중에서 고릅니다: ${g}`)
-    if (!guide.includes(g)) guide.push(g)
-  }
   const skill = str(y.skill)
   if (skill !== undefined && !SKILL_NAME.test(skill)) throw new Error(`소개 절 머리말의 skill은 kebab-case 이름입니다: ${skill}`)
   if (skill !== undefined && !pair(y.summary)?.ko) throw new Error(`skill을 적은 절에는 summary가 있어야 합니다 (스킬 설명): ${skill}`)
@@ -278,8 +295,8 @@ export function parseAboutMd(text: string): AboutMd {
   return {
     ...(str(y.id) && { id: str(y.id) }),
     kind,
-    guide,
     ...(skill !== undefined && { skill }),
+    ...(str(y.source) && { source: str(y.source) }),
     title,
     ...(pair(y.summary) && { summary: pair(y.summary) }),
     ...(pair(y.ask) && { ask: pair(y.ask) }),

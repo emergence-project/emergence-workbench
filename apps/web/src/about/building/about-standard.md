@@ -46,7 +46,7 @@ summary:
   - 글의 형식을 새 양식으로 고치는 것은 「바꾼다」, 파일이나 목차의 자리를 바꾸는 것은 「옮긴다」라고 씁니다.
 ### 지킬 것
 - 정의의 기능 표와 본체 정의의 「붙는 확장」 줄은 손으로 쓰지 않습니다. 앱이 기능 절과 확장 절의 머리말에서 모아 그립니다. 본체 정의는 확장을 직접 적지 않습니다(코드에서 본체가 확장을 모르는 것과 같음).
-- 원칙과 절차 갈래에서 에이전트 지침과 스킬이 생성됩니다. 길면 대화마다 비용이 드니 짧게 씁니다.
+- 원칙과 절차 갈래의 지침 · 스킬 본문은 `.agents/`가 정본이고, 소개 절은 `source:`로 그 파일을 보입니다. 길면 대화마다 비용이 드니 짧게 씁니다.
 - 탭 구조와 목차는 사용자가 정합니다. 에이전트는 초안만 냅니다.
 - 소개만 보고 구현이 있다고 말하지 않습니다. 아직 없는 것은 「아직 없음」이나 앞으로에 둡니다.
 ### 결정
@@ -95,7 +95,7 @@ summary:
   - Changing a text into the new format is "convert" (ko: 바꾼다); changing the place of a file or a table-of-contents entry is "move" (ko: 옮긴다).
 ### Keep
 - The feature table of a definition and the "Extensions attached" line of a core definition are not written by hand. The app gathers them from the front matter of feature sections and extension sections. A core definition does not name its extensions (just as the core does not know its extensions in the code).
-- Agent guides and skills are generated from the Principles and Procedures branches. Long text costs every conversation, so keep them short.
+- The text of guides and skills in the Principles and Procedures branches has its source in `.agents/`, and About sections show those files through `source:`. Long text costs every conversation, so keep them short.
 - The user decides the tab structure and the table of contents. Agents only draft.
 - Do not claim something is implemented from the About alone. What does not exist yet says "not yet" or goes in Ahead.
 ### Decisions

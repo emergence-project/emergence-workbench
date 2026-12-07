@@ -2,7 +2,6 @@
 name: rw-contained
 description: "에이전트가 만든 셸 명령을 실제로 돌려 보는 검증은 `pnpm agent:contained`로만 돌립니다. 남은 프로세스가 디스크를 채우지 않게 하는 실행기입니다."
 ---
-<!-- 생성된 파일: pnpm agent:guide가 앱 소개(apps/web/src/about/)에서 만든다. 이 파일을 고치지 말고 정본 절을 고친다. -->
 
 # 생성한 명령 돌리기
 

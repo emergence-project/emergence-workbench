@@ -5,7 +5,7 @@
  */
 
 /** 목록이 있는 소개 절 (앱 저장소 기준) */
-export const PROTECTED_LIST_FILE = 'apps/web/src/about/principles/development-principles.md'
+export const PROTECTED_LIST_FILE = '.agents/rules/development.md'
 const START = '- **허락 없이 고치지 않는 것.**'
 
 const isPath = (p: string) => p.endsWith('/') || /\.[a-z]+$/i.test(p)
