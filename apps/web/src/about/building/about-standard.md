@@ -9,6 +9,7 @@ code:
   - apps/server/src/routes/about.ts
   - apps/server/src/aboutFiles.ts
   - packages/core/src/about-md.ts
+  - apps/web/src/aboutFigures.tsx
 mcp: [about]
 title: { ko: 소개 기준, en: How this About is written }
 summary:

@@ -8,6 +8,7 @@ code:
   - apps/server/src/agentMcp.ts
   - apps/server/src/routes/agentMcp.ts
   - apps/web/src/AgentMcpTable.tsx
+  - apps/web/src/api/agentMcp.ts
 ---
 
 <!-- ko -->

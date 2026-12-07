@@ -15,6 +15,7 @@ summary:
 code:
   - apps/server/src/agentCompact.ts
   - apps/server/src/agentContextUsage.ts
+  - apps/server/src/agentAnchor.ts
 ---
 <!-- ko -->
 - 컨텍스트가 모델 창의 정한 %만큼 차면 앞 내용을 압축해 이어 가고, 대화에 「앞 내용을 압축해 이어 갑니다 · 컨텍스트 30만 → 1만」 줄이 남습니다. 압축한 뒤에는 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙입니다(12/1, 중앙은 빼고).

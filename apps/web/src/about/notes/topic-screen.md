@@ -20,6 +20,19 @@ code:
   - apps/web/src/AddNotesDialog.tsx
   - apps/web/src/docPreviewHtml.ts
   - apps/web/src/docPreviewText.ts
+  - apps/web/src/CardImage.tsx
+  - apps/web/src/CardImagePicker.tsx
+  - apps/web/src/cardImagePickerData.ts
+  - apps/web/src/cardImageReference.ts
+  - packages/core/src/card-image.ts
+  - apps/web/src/cardParts.tsx
+  - packages/core/src/char-count.ts
+  - apps/web/src/api/notes.ts
+  - apps/server/src/noteList.ts
+  - apps/server/src/routes/notes.ts
+  - apps/server/src/topics.ts
+  - apps/server/src/routes/topics.ts
+  - apps/web/src/topicNotes.ts
 ---
 <!-- ko -->
 - 사용자가 주제 이름을 누르면 앱이 주제 화면을 엽니다. 이 주제의 노트가 노트 카드로 있습니다. 노트 하나가 여러 주제에 들면 그 노트는 모든 주제 화면에 카드로 보입니다.

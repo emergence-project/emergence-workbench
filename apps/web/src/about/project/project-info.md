@@ -19,6 +19,12 @@ code:
   - apps/web/src/projectProfile.ts
   - apps/web/src/projectRemove.tsx
   - apps/server/src/routes/project.ts
+  - apps/server/src/projectInfo.ts
+  - apps/server/src/researchYaml.ts
+  - apps/server/src/profileSync.ts
+  - apps/web/src/projectEdit.ts
+  - apps/web/src/CardEditDialog.tsx
+  - apps/web/src/api/research.ts
 ---
 <!-- ko -->
 - 「프로젝트 정보」는 개요 · 현황 · 변경사항 · 규칙 네 쪽입니다. 프로젝트 사이드바에는 저장소 줄이 없습니다(10/31). 저장소는 레일의 「저장소」에서 봅니다.

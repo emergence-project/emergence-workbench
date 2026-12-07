@@ -30,6 +30,8 @@ code:
   - apps/server/src/routes/agentCentral.ts
   - apps/web/src/AgentFeedbackCard.tsx
   - apps/web/src/CentralBoardAsk.tsx
+  - packages/core/src/chat-bypass.ts
+  - apps/server/src/centralGh.ts
 mcp: [chat_open, chat_answer, chat_send, mockup_ask, chat_read, repos_status, repos_tidy, repos_pull, feedback_add]
 ---
 <!-- ko -->

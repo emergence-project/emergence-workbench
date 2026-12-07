@@ -18,6 +18,7 @@ code:
   - apps/server/src/codexCli.ts
   - apps/web/src/agentLogos.tsx
   - apps/web/src/ChatGptConnect.tsx
+  - apps/server/src/agentMcpHttp.ts
 ---
 <!-- ko -->
 - 대화를 맡을 에이전트는 새 대화의 모델 메뉴에서 Claude · Codex · Gemini 중 하나를 고릅니다(10/30). 대화에는 그 에이전트의 로고와 이름이 붙고(11/9), 시작한 대화는 그 에이전트로 고정됩니다(세션이 에이전트마다 따로라서, 다른 에이전트는 새 대화에서).

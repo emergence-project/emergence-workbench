@@ -24,6 +24,11 @@ code:
   - apps/server/src/conceptNotes.ts
   - apps/server/src/conceptUsage.ts
   - apps/server/src/conceptSources.ts
+  - apps/web/src/ProjectConceptTab.tsx
+  - apps/web/src/api/concepts.ts
+  - apps/server/src/routes/concepts.ts
+  - apps/server/src/libraryUsage.ts
+  - apps/web/src/Library.tsx
 ---
 <!-- ko -->
 - 기본은 읽기 화면입니다. 「수정」은 바로 보이는 편집기를 엽니다. 보기는 원문 · 원문 | 미리보기 · 바로 보기 셋입니다.

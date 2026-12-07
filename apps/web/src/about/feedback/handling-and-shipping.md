@@ -17,6 +17,9 @@ code:
   - apps/server/src/feedbackSpec.ts
   - apps/server/src/feedbackStatusCheck.ts
   - packages/core/src/contract/feedback.ts
+  - apps/server/src/feedbackDay.ts
+  - apps/server/src/feedbackMerge.ts
+  - apps/server/src/commitsInApp.ts
 ---
 <!-- ko -->
 - 처리 기록은 `feedback/status.yaml` 한 곳에 남깁니다: 교정한 문장 · 이해한 요구 · 원인 · 처리 · 커밋과, 작업 명세인 완료 조건 · 범위 · 대상 · 확인 방법(`done_when` · `scope` · `target` · `verify`, 12/2). 에이전트는 새 처리마다 이 칸을 채우고, 열린 물음이 있으면 착수하지 않습니다.

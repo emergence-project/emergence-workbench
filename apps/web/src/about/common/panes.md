@@ -20,6 +20,9 @@ code:
   - apps/web/src/sideWidth.tsx
   - apps/web/src/SectionToc.tsx
   - apps/web/src/pageToc.tsx
+  - apps/web/src/Sidebar.tsx
+  - apps/web/src/TopBar.tsx
+  - apps/web/src/appCrumbs.ts
 ---
 <!-- ko -->
 - 가운데는 **주 패널**(고른 화면)과 **옆 패널**(함께 볼 PDF · 논문) 둘로 나눌 수 있습니다. 배치는 프로젝트마다 기억합니다.

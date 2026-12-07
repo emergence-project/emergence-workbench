@@ -6,7 +6,7 @@ summary:
   ko: 여러 화면이 같이 쓰는 컴포넌트의 실제 모양입니다. 화면이 쓰는 컴포넌트를 그대로 그리므로, 컴포넌트를 고치면 견본도 바뀝니다.
   en: How the components shared by several screens really look. These are the same components the screens use, so changing a component changes the sample too.
 figure: PartsFigure
-code: [apps/web/src/partsFigure.tsx, apps/web/src/partsStates.tsx, apps/web/src/parts/**]
+code: [apps/web/src/partsFigure.tsx, apps/web/src/partsStates.tsx, apps/web/src/parts/**, apps/web/src/icons.tsx, apps/web/src/askText.tsx, apps/web/src/useDismiss.ts, apps/web/src/menuPlace.ts, apps/web/src/tipPlace.ts, apps/web/src/dialogVisibility.ts, apps/web/src/dragHeight.ts, apps/web/src/keptEdit.ts, apps/web/src/tableColumns.ts, apps/web/src/SideSection.tsx, apps/web/src/linkMark.tsx, apps/web/src/textLinks.ts, apps/web/src/memo.tsx, packages/core/src/memo-markdown.ts, apps/web/src/flash.ts, apps/web/src/SendArea.tsx, apps/web/src/cmdEnter.ts, apps/web/src/ListArea.tsx, apps/web/src/listInput.ts, packages/core/src/list-edit.ts]
 ---
 <!-- ko -->
 - **새 화면은 이 컴포넌트로 만듭니다.** 맞는 것이 없으면 `apps/web/src/parts/`에 컴포넌트를 더하고 견본에 줄을 더합니다.

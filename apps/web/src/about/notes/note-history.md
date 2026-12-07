@@ -16,6 +16,7 @@ code:
   - apps/web/src/NoteHistory.tsx
   - apps/web/src/historyPaint.ts
   - apps/server/src/fileHistory.ts
+  - apps/web/src/api/history.ts
 ---
 <!-- ko -->
 - 이력 보기는 Markdown 노트를 고친 커밋을 보입니다. 사용자는 정보 패널의 시계로 이력 보기를 켜고 끕니다.

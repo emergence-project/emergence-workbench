@@ -23,6 +23,9 @@ code:
   - apps/server/src/mcpProblems.ts
   - packages/core/src/problems.ts
   - packages/core/src/contract/problems.ts
+  - apps/web/src/api/problems.ts
+  - apps/server/src/problem*.ts
+  - apps/web/src/problemLayout.ts
 mcp: [problems, problem_brief, problem_read, problem_propose, problem_prepare, claim_add, attempt_add, attempt_start, attempt_report, attempt_verdict, direction_report]
 ---
 <!-- ko -->

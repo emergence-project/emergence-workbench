@@ -17,6 +17,11 @@ code:
   - apps/web/src/FigurePreview.tsx
   - apps/web/src/figureView.ts
   - apps/server/src/figures.ts
+  - apps/web/src/PictureGallery.tsx
+  - apps/web/src/figureEmbed.ts
+  - apps/server/src/figureEmbeds.ts
+  - apps/web/src/api/figures.ts
+  - apps/server/src/routes/figures.ts
 ---
 <!-- ko -->
 - 그림 라이브러리는 노트에 넣는 그림의 목록입니다.

@@ -18,6 +18,9 @@ code:
   - apps/web/src/Manuscript.tsx
   - apps/server/src/mainNote.ts
   - packages/core/src/block-header.ts
+  - apps/server/src/manuscript.ts
+  - apps/server/src/manuscriptFreshness.ts
+  - apps/server/src/routes/manuscript.ts
 ---
 <!-- ko -->
 - 원고 하나는 카드 하나이고, 카드는 장의 수와 부록의 수를 보입니다. 원고를 열면 목차가 장 목록을 보입니다.

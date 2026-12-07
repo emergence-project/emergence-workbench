@@ -20,6 +20,8 @@ code:
   - apps/web/src/network/Suggestions.tsx
   - apps/server/src/routes/network.ts
   - apps/server/src/meSync.ts
+  - apps/web/src/api/network.ts
+  - packages/core/src/people.ts
 ---
 <!-- ko -->
 - 사람 목록은 즐겨찾기(★)를 먼저, 그다음 가나다 순으로 놓습니다. 「모두 · 기관별 · 분야별」로 묶을 수 있고, 처음은 묶지 않습니다.

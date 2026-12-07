@@ -18,6 +18,7 @@ code:
   - apps/web/src/aboutChecks.ts
   - apps/web/src/aboutSent.ts
   - apps/server/src/aboutChecks.ts
+  - apps/web/src/api/about.ts
 ---
 <!-- ko -->
 - 이력은 이 쪽을 고친 업데이트마다 카드 하나입니다(11/20). 업데이트 하나가 절 여럿을 고쳤으면 절마다 한 장이고, 최근이 위입니다. 카드에는 업데이트 제목과 그 업데이트가 바꾼 것(커밋에 적은 요약의 앞 셋)이 보입니다.

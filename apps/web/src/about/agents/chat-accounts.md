@@ -25,6 +25,12 @@ code:
   - packages/core/src/agent-kinds.ts
   - apps/web/src/AgentPick.tsx
   - apps/web/src/AgentUsageCard.tsx
+  - apps/server/src/agentKinds.ts
+  - apps/server/src/agentApiLimit.ts
+  - apps/server/src/agentSpend.ts
+  - apps/server/src/agentLimits.ts
+  - apps/server/src/agentAccounts.ts
+  - apps/web/src/api/claudeAccounts.ts
 ---
 <!-- ko -->
 - **계정 더하기**(11/16): 설정 › 에이전트 › 에이전트 계정과 기기관리의 **기기별 계정** 표(줄 하나 = 한 기기의 계정 하나, 12/1 시안 「에이전트 설정 탭 넷」) 맨 아래 「＋ 계정 추가」 창에서 종류(Claude 구독 · Claude 콘솔 · Codex)와 이름을 넣으면 브라우저가 열리고, 그 계정으로 한 번 로그인하면 앱이 계정마다 따로 된 폴더에 로그인을 담아 다시 묻지 않습니다(코드가 보이면 그 줄에 넣습니다). 「기기 기본 로그인」 줄은 이 컴퓨터의 Claude Code(터미널의 claude)에 로그인한 계정이고, 깔리지 않았으면 깔 명령을, 로그인이 없으면 로그인 방법을 보입니다.

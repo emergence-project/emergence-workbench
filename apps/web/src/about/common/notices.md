@@ -19,6 +19,8 @@ code:
   - apps/web/src/noticeCounts.ts
   - apps/web/src/RailProjects.tsx
   - apps/web/src/LibraryRailCounts.tsx
+  - apps/web/src/turnCounts.ts
+  - apps/web/src/projectIssues.tsx
 ---
 <!-- ko -->
 - 알림은 두 가지입니다. **답할 것**(주황)은 답하거나 정해야 끝나고, 읽어도 며칠이 지나도 남습니다. **소식**(파랑)은 열어 보거나 「모두 읽음」을 누르거나 7일이 지나면 목록에서 빠집니다. 파랑은 새로 온 것의 색입니다.

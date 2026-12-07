@@ -16,6 +16,7 @@ code:
   - apps/server/src/agentShare.ts
   - apps/web/src/AgentForeign.tsx
   - apps/web/src/ChatHere.tsx
+  - apps/server/src/routes/chatPlace.ts
 ---
 <!-- ko -->
 - **다른 컴퓨터의 대화**(11/20): 맞추기가 대화 기록을 개인 저장소에 올리므로, 맥미니에서 돌린 대화도 맥북 보관함에 「맥미니에서」처럼 컴퓨터마다 묶여 보입니다. 사용자의 지시 · 에이전트 글 · 고친 파일 이름만 올리고, 도구를 쓴 기록과 고친 내용은 올리지 않습니다. 이 컴퓨터에서는 읽기만 합니다.

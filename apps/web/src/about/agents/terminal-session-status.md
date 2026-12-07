@@ -16,6 +16,8 @@ code:
   - apps/server/src/agentStatus.ts
   - apps/server/src/agentHooks.ts
   - apps/web/src/AgentHooks.tsx
+  - apps/web/src/api/agentHooks.ts
+  - apps/server/src/routes/agentHooks.ts
 ---
 <!-- ko -->
 - **상태 알리기**(10/30): 설정 › 에이전트 › 에이전트 도구와 연결에서 켜면 터미널에서 도는 Claude Code · Codex가 일하는 중 · 나를 기다림 · 차례 끝남을 앱에 알립니다.

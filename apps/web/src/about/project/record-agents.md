@@ -17,6 +17,9 @@ code:
   - apps/web/src/useRecordActions.ts
   - apps/server/src/ask.ts
   - apps/server/src/recordFix.ts
+  - apps/server/src/recordRows.ts
+  - apps/server/src/instructions.ts
+  - packages/core/src/note-fix.ts
 mcp: [list_records, add_record, answer_record]
 ---
 <!-- ko -->

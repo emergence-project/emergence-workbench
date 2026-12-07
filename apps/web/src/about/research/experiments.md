@@ -17,6 +17,7 @@ code:
   - apps/server/src/ruleRegistry.ts
   - apps/web/src/ResearchTables.tsx
   - apps/server/src/agentRules.ts
+  - apps/web/src/api/rules.ts
 ---
 <!-- ko -->
 - 실험마다 왜 두는지 · 무엇으로 효과를 잴지 · 다시 볼 날을 적습니다. 다시 볼 날이 되면 앱이 알리고, 사용자가 유지 · 보류 · 되돌림을 정합니다(11/27).

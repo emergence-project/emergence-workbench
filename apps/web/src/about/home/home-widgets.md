@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 홈은 프로젝트 · 라이브러리 첫 화면과 같은 위젯 격자입니다. 기본 배치는 프로젝트 · 한 일 달력 · 달력 메모이고, 답할 것과 최근 노트를 더할 수 있습니다. 칸보다 긴 내용은 「n개 더 보기」로 펴서 칸 안에서 내립니다.
   en: Home is a widget grid like the project and library homes. The default layout is Projects, the activity calendar and Memos, and the user can add To answer and Recent notes. Content longer than its cell expands with "Show n more" and scrolls inside the cell.
-code: [apps/web/src/HomeWidgets.tsx, apps/web/src/homeLayout.ts, apps/web/src/parts/WidgetGrid.tsx]
+code: [apps/web/src/HomeWidgets.tsx, apps/web/src/homeLayout.ts, apps/web/src/parts/WidgetGrid.tsx, apps/web/src/useScreenLayout.ts]
 ---
 <!-- ko -->
 - 홈은 위젯 격자입니다. 프로젝트 · 라이브러리 첫 화면과 같은 부품 · 같은 배치 고치기 · 같은 접기를 씁니다([프로젝트 첫 화면](#/about/project)). 배치는 설정 `config.yaml`의 `ui.layouts.home` 하나입니다.

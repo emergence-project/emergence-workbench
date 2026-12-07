@@ -17,6 +17,8 @@ code:
   - apps/server/src/routes/study.ts
   - packages/core/src/study.ts
   - packages/core/src/contract/study.ts
+  - apps/web/src/ObsidianMarkdown.tsx
+  - apps/web/src/api/study.ts
 ---
 <!-- ko -->
 - 책 · 강의마다 끝낸 장 수 / 전체 장 수를 보입니다.
