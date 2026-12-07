@@ -25,7 +25,7 @@ export function IntroPillars() {
         <li><b>한곳에서</b> — 연구 프로젝트, 노트, 공부, 지시, 기록, 네트워크까지 연구에 필요한 전체를 하나의 시스템에서 관리합니다.</li>
       </>) : (<>
         <li><b>Together</b> — people and agents see the same information and pick up each other's work. What is left behind is saved as files in each research repository, so whoever continues starts from the same material.</li>
-        <li><b>Anywhere</b> — with several devices, you connect from any of them and continue the same work. It is installed on Mac or Windows, and on a phone you open the same app as a web page.</li>
+        <li><b>Anywhere</b> — with several devices, the user connects from any of them and continues the same work. It is installed on Mac or Windows, and on a phone the user opens the same app as a web page.</li>
         <li><b>In one place</b> — research projects, notes, study, instructions, records and networking: everything research needs is managed in one system.</li>
       </>)}
     </ul>
@@ -52,7 +52,7 @@ export function Intro() {
           </ul>
         ) : (
           <ul className="about-pillars">
-            <li><b>Source of truth</b> — for the app's purpose, intent, behavior you cannot see on screen, what to keep, and decisions with their reasons. Screen layout and implementation belong to the code; other documents are detailed notes on this page</li>
+            <li><b>Source of truth</b> — for the app's purpose, intent, behavior the user cannot see on screen, what to keep, and decisions with their reasons. Screen layout and implementation belong to the code; other documents are detailed notes on this page</li>
             <li><b>Layout</b> — At a glance › App structure › Features › Principles › Procedures › Reference › Ahead (V2, 12/7). App structure says what each component is and why it exists; features, in component order, say what was built and why. Screen layout is not described (Reference › How this About is written)</li>
             <li><b>Feedback</b> — approved feedback moves into these descriptions and is deleted from the feedback list</li>
           </ul>
@@ -69,11 +69,11 @@ export function Intro() {
 function ReadersTable() {
   const ko = lang === 'ko'
   const rows: [string, ReactNode, ReactNode, ReactNode][] = ko ? [
-    ['사용자', <>레일 맨 아래 「소개」 화면</>, <>화면 그대로. 오른쪽 레일의 정보 단추가 본문 옆에 정보 칸을 엶: 지금 절의 기본정보(종류 · 상태 · 파일 · 고친 때)와 구현, 칸 머리줄의 시계 · 연필을 켜면 이력 · 수정. 절 제목 옆 <b>확인 전</b>은 아직 ✓하지 않은 업데이트가 있다는 뜻(왼쪽 목록에는 줄 끝 옅은 주황 점과 머리줄의 합), <b>반영 대기</b>는 고쳐 보낸 글이 아직 반영되지 않았다는 뜻</>, <>「이력」에서 바뀐 절을 보고 ✓로 확인. 틀린 곳은 「수정」에서 그 자리(문단 · 표 칸 · 그림 속 상자)를 눌러 고친 글을 보냄</>],
+    ['사용자', <>레일 맨 아래 「소개」 화면</>, <>화면 그대로. 오른쪽 레일의 정보 단추가 본문 옆에 정보 패널을 엶: 지금 절의 기본정보(종류 · 상태 · 파일 · 고친 때)와 구현, 패널 머리줄의 시계 · 연필을 켜면 이력 · 수정. 절 제목 옆 <b>확인 전</b>은 아직 ✓하지 않은 업데이트가 있다는 뜻(왼쪽 목록에는 줄 끝 옅은 주황 점과 머리줄의 합), <b>반영 대기</b>는 고쳐 보낸 글이 아직 반영되지 않았다는 뜻</>, <>「이력」에서 바뀐 절을 보고 ✓로 확인. 틀린 곳은 「수정」에서 그 자리(문단 · 표 칸 · 그림 속 상자)를 눌러 고친 글을 보냄</>],
     ['앱 안 에이전트', <>「앱 고치기」 대화: 안내문이 <code>pnpm agent:about &lt;고칠 파일&gt;</code>부터 읽게 함. 프로젝트 대화는 MCP <code>about</code></>, <>파일을 읽거나 고치면 앱이 그 파일을 구현으로 적은 절의 요약 · 지킬 것을 한 번씩 덧붙임</>, <>앱을 고친 PR에서 그 절도 고침</>],
     ['앱 밖 에이전트', <>터미널의 Claude Code · Codex 등: 앱 MCP의 <code>about</code> 도구, 또는 앱 저장소에서 <code>pnpm agent:about</code>. AGENTS.md의 「개발 원칙」과 「더 읽을 것」이 가리킴</>, <>파일 · 도구 · 절 이름으로 찾은 절의 전문(요약 · 지금 동작 · 지킬 것 · 결정 · 구현 파일)</>, <>앱을 고친 PR에서 그 절도 고침</>],
   ] : [
-    ['Users', <>The About screen at the bottom of the rail</>, <>The screen as it is. The Info button on the right rail opens the Info column beside the text: the section's basic info (kind · status · file · last changed) and implementation; turning on the clock or pencil in its header row shows History or Edit. <b>Not reviewed</b> beside a section title means an update you have not marked with ✓ (the list on the left shows a light orange dot at the end of the row and the total in the header row); <b>Waiting to apply</b> means the text you sent has not been applied yet</>, <>In "History", see changed sections and mark them reviewed with ✓. For anything wrong, click that place in "Edit" (a paragraph, a table cell or a box in a figure) and send your edited text</>],
+    ['Users', <>The About screen at the bottom of the rail</>, <>The screen as it is. The Info button on the right rail opens the Info panel beside the text: the section's basic info (kind · status · file · last changed) and implementation; turning on the clock or pencil in its header row shows History or Edit. <b>Not reviewed</b> beside a section title means an update the user has not marked with ✓ (the list on the left shows a light orange dot at the end of the row and the total in the header row); <b>Waiting to apply</b> means the text the user sent has not been applied yet</>, <>In "History", see changed sections and mark them reviewed with ✓. For anything wrong, click that place in "Edit" (a paragraph, a table cell or a box in a figure) and send the edited text</>],
     ['Agents inside the app', <>"Fix the app" conversations: the brief has the agent start with <code>pnpm agent:about &lt;file to change&gt;</code>. Project conversations: the MCP <code>about</code> tool</>, <>When the agent reads or edits a file, the app adds the summary and keep list of the section that lists that file as its implementation, once each</>, <>Change that section in the PR that changes the app</>],
     ['Agents outside the app', <>Claude Code, Codex and others in a terminal: the app MCP's <code>about</code> tool, or <code>pnpm agent:about</code> in the app repository. "Development principles" and "Read more" in AGENTS.md point here</>, <>The full text of the sections found by file, tool or section name (summary · how it works · keep · decisions · files)</>, <>Change that section in the PR that changes the app</>],
   ]
@@ -134,7 +134,7 @@ const screenIcons = () => [
   { mark: Icon.manuscript, name: t('원고', 'Manuscript'), meaning: t('원고 화면과 원고 목록', 'Manuscript screen and list'), where: t('왼쪽 사이드바', 'Left sidebar') },
   { mark: Icon.clip, name: t('참고 자료', 'References'), meaning: t('프로젝트에 둔 자료 파일', 'Material files in the project'), where: t('왼쪽 사이드바', 'Left sidebar') },
   { mark: Icon.outputs, name: t('작업물', 'Outputs'), meaning: t('에이전트가 건넨 파일', 'Files that agents handed over'), where: t('왼쪽 사이드바', 'Left sidebar') },
-  { mark: <>{Icon.back}{Icon.forward}</>, name: t('뒤로 · 앞으로', 'Back · Forward'), meaning: t('지나온 화면 사이를 오감', 'Move between screens you visited'), where: t('상단바 왼쪽', 'Left of the top bar') },
+  { mark: <>{Icon.back}{Icon.forward}</>, name: t('뒤로 · 앞으로', 'Back · Forward'), meaning: t('지나온 화면 사이를 오감', 'Move between screens the user visited'), where: t('상단바 왼쪽', 'Left of the top bar') },
   { mark: Icon.split, name: t('두 패널', 'Two panes'), meaning: t('주 패널 옆에 옆 패널을 열고 닫음', 'Open or close the side pane next to the main pane'), where: t('탭 바 오른쪽 끝 (프로젝트)', 'Right end of the tab bar (projects)') },
 ]
 
@@ -143,12 +143,12 @@ export function Reference() {
     <>
       <Section name={t('단축키와 조작', 'Shortcuts and actions')} ui="단축키와 조작">
         <dl className="props">
-          <dt><kbd>/</kbd></dt><dd>{t('앱 전체 검색 — 글을 쓰는 중이 아닐 때 (상단바 돋보기와 같음)', 'Search the whole app, when you are not typing (same as the magnifier in the top bar)')}</dd>
+          <dt><kbd>/</kbd></dt><dd>{t('앱 전체 검색 — 글을 쓰는 중이 아닐 때 (상단바 돋보기와 같음)', 'Search the whole app, when the user is not typing (same as the magnifier in the top bar)')}</dd>
           <dt><kbd>⌘</kbd> <kbd>↵</kbd></dt><dd>{t('LaTeX 편집기(원고·LaTeX 노트)에서 컴파일. 수정 창 · 맡기기 창 · 기록 입력란에서는 저장', 'Compile in the LaTeX editor (manuscripts, LaTeX notes). Save in edit dialogs, the Delegate dialog and the records input')}</dd>
-          <dt><kbd>⌘</kbd> <kbd>S</kbd></dt><dd>{t('편집기에서 저장 (노트는 고치면 잠시 뒤 자동으로 저장됩니다)', 'Save in the editor (notes save on their own shortly after you edit)')}</dd>
+          <dt><kbd>⌘</kbd> <kbd>S</kbd></dt><dd>{t('편집기에서 저장 (노트는 고치면 잠시 뒤 자동으로 저장됩니다)', 'Save in the editor (notes save on their own shortly after the user edits)')}</dd>
           <dt><kbd>⌘</kbd> <kbd>\</kbd></dt><dd>{t('왼쪽 사이드바 켜고 끄기', 'Toggle the left sidebar')}</dd>
           <dt><kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>\</kbd></dt><dd>{t('오른쪽 사이드바 켜고 끄기', 'Toggle the right sidebar')}</dd>
-          <dt><kbd>M</kbd></dt><dd>{t('빠른 메모 — 글을 쓰는 중이 아닐 때', 'Quick memo, when you are not typing')}</dd>
+          <dt><kbd>M</kbd></dt><dd>{t('빠른 메모 — 글을 쓰는 중이 아닐 때', 'Quick memo, when the user is not typing')}</dd>
           <dt><kbd>Esc</kbd></dt><dd>{t('창 닫기, 수정 취소', 'Close a dialog, cancel editing')}</dd>
           <dt><kbd>⌘</kbd> <kbd>K</kbd>, <kbd>/</kbd></dt><dd>{lang === 'ko' ? <>개념노트 편집기의 명령 메뉴 (<kbd>/</kbd>는 줄 맨 앞이나 띄어쓰기 뒤에서). <kbd>[[</kbd>로 개념, <kbd>[@</kbd>로 출처 찾기</> : <>Command menu in the concept note editor (<kbd>/</kbd> at the start of a line or after a space). <kbd>[[</kbd> finds concepts, <kbd>[@</kbd> finds sources</>}</dd>
           <dt>{t('PDF 누르기', 'Click in a PDF')}</dt><dd>{t('원고·LaTeX 노트의 그 줄로 이동 (원고는 다른 장이면 그 장을 엽니다)', 'Go to that line of the manuscript or LaTeX note (for a manuscript, opens the chapter if it is a different one)')}</dd>
@@ -241,7 +241,7 @@ export function Next() {
           ])}
         </ul>
       </Section>
-      <Section name={t('답을 기다리는 것', 'Waiting for your answer')} ui="답을 기다리는 것">
+      <Section name={t('답을 기다리는 것', 'Waiting for the user\'s answer')} ui="답을 기다리는 것">
         <ul className="about-list">
           <li>{t('절 제목 옆 "확인 전" (왼쪽 목록 줄 끝의 점과 머리줄의 합으로도 표시, 누르면 이력에서 확인)', '"Not reviewed" next to a section title (also shown as a dot at the end of the row and a total in the header row of the list on the left; click to review in History)')}</li>
           <li>{t('피드백 화면의 "확인 필요"', '"Needs review" on the Feedback screen')}</li>

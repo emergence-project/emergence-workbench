@@ -8,7 +8,7 @@ component: 지식
 title: { ko: 개념노트의 기록, en: Records on concept notes }
 goal:
   ko: 사용자는 개념노트의 글에 하이라이트 · 메모 · 질문을 달고, 질문의 답을 에이전트 대화에서 받는다.
-  en: You attach highlights, memos and questions to the text of a concept note, and get the answers to questions from an agent conversation.
+  en: The user attaches highlights, memos and questions to the text of a concept note, and gets the answers to questions from an agent conversation.
 summary:
   ko: 개념노트의 기록은 프로젝트 노트의 기록과 같습니다. 질문은 그 기록의 에이전트 대화로 가고, 기록은 라이브러리의 `workbench/comments/`에 남습니다.
   en: Records on a concept note work like records on a project note. Questions go to the agent conversation of that record, and records are kept in the library's `workbench/comments/`.
@@ -34,7 +34,7 @@ code:
 - 사용자는 개념노트의 기록을 실제 연구에 쓴다.
 - 사용자는 개념노트의 글을 골라 질문하고 그 답을 기록에서 본다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 개념노트의 질문을 프로젝트 노트에서만 하는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -48,7 +48,7 @@ code:
 
 <!-- en -->
 - "Records" in the right sidebar works like the records of a project note.
-- Select text in the body to highlight it or attach a record. A closed right sidebar opens when you attach a record.
+- Select text in the body to highlight it or attach a record. A closed right sidebar opens when the user attaches a record.
 - A record card shows the section it is attached to; click it to go to that place in the body. Click a highlight to select its record.
 - Questions go to the agent conversation of that record, as for project notes. The record gets only the conclusion, and "View conversation ›" opens the conversation in the "Agent" tab of the right sidebar.
 - The conversations also gather under "Knowledge" in Rail › Agent. Changes made by an agent go through edit review.
@@ -58,12 +58,12 @@ code:
 ### Intent
 - Keep questions and corrections in records outside the body, and let an agent conversation answer, as for project notes.
 ### Done when
-- You actually use records on concept notes in your research.
-- You select text in a concept note, ask a question, and see the answer in the records.
+- The user actually uses records on concept notes in the user's research.
+- The user selects text in a concept note, asks a question, and sees the answer in the records.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide that it is better to ask about concept notes only from project notes.
+- The user decides that it is better to ask about concept notes only from project notes.
 ### Keep
 - Records on concept notes have the same look and the same behavior as records on project notes.
 - Changes made by an agent go through edit review.

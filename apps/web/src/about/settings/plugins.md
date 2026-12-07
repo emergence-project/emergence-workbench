@@ -8,7 +8,7 @@ component: 설정
 title: { ko: 기능 켜기 · 끄기, en: Turning features on and off }
 goal:
   ko: 사용자는 설정 › 기능에서 끌 수 있는 확장을 이 컴퓨터에서 켜고 끄고, 끈 확장이 앱 어디에서도 빠지되 연구 파일은 남는 것을 본다.
-  en: You turn extensions that can be off on and off on this computer in Settings › Features, and see an extension that is off leave the whole app while its research files stay.
+  en: The user turns extensions that can be off on and off on this computer in Settings › Features, and sees an extension that is off leave the whole app while its research files stay.
 summary:
   ko: 설정 › 기능에서 앱에 함께 들어 있는 기능 가운데 끌 수 있는 것을 이 컴퓨터에서 켜고 끕니다. 확인 창 없이 바로 바뀌고, 끄면 다시 시작하지 않아도 화면 · API · 에이전트 도구에서 빠지며 연구 파일은 지우지 않습니다.
   en: Settings › Features turns the features that ship with the app and can be off on or off on this computer. It changes at once without a confirmation; once off, without a restart, it leaves the screens, the API and the agent tools, and research files are not deleted.
@@ -27,7 +27,7 @@ code:
 - 실험 기능에는 날짜도 알림도 없이 태그만 있습니다. 남길지 없앨지는 사용자가 말로 정하고, 그때 그 기능의 선언에서 단계를 고칩니다.
 - 되돌릴 수 있으므로 확인 창 없이 바로 바뀌고, 알림의 「되돌리기」로 돌립니다.
 - 끄기는 그 기능을 앱에 등록하지 않을 뿐 연구 파일을 지우지 않아, 다시 켜면 그대로 돌아옵니다.
-  - 끄면 다시 시작하지 않아도 사이드바 줄 · 내 차례 수 · 그 화면 · API(404) · 에이전트 MCP 도구와 안내에서 빠집니다.
+  - 끄면 다시 시작하지 않아도 사이드바 줄 · 「내 차례」 수 · 그 화면 · API(404) · 에이전트 MCP 도구와 안내에서 빠집니다.
   - 옛 주소로 들어오면 「꺼져 있습니다」와 「켜기」 버튼, 설정으로 가는 길이 보입니다.
   - 파일을 지키는 검사(바뀐 것 검사)는 꺼도 그대로 돕니다.
 - 다른 기능이 쓰는 기능은 스위치가 잠기고 까닭이 적힙니다.
@@ -36,7 +36,7 @@ code:
 - 공개판에서는 흐름 · 에이전트 제안 · 단체방 · 토론이 흐린 줄로 함께 있고, 「추후 배포 예정」 태그가 붙으며 스위치가 없습니다.
   - 목록 아래 한 줄이 이 버전에서는 켤 수 없다고 적고 소개 › 실험으로 잇습니다. 서버도 켜는 요청을 막습니다(403).
   - 이미 켜 둔 설치는 그대로 켜져 있고 보통 줄로 보여 끌 수 있습니다. 관리자 앱은 스위치로 켜고 끕니다.
-- 아직 없는 것: 상세에 기능의 설정 칸 그리기.
+- 아직 없는 것: 상세에 기능의 설정 항목 그리기.
 ### 목적
 - 쓰지 않는 확장 때문에 앱이 무거워지지 않게, 확장을 컴퓨터마다 켜고 끕니다.
 ### 의도
@@ -48,7 +48,7 @@ code:
 - 켜짐 상태를 다른 컴퓨터와 맞추는 것. 이 컴퓨터의 설정에만 둡니다(11/27).
 - 실험 기능의 다시 볼 날과 알림 띠. 단계 태그만 둡니다(11/29).
 ### 중단 조건
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
 - 끄기는 연구 파일을 지우지 않습니다.
 - 꺼도 파일을 지키는 검사는 돕니다.
@@ -64,10 +64,10 @@ code:
   - The list has one row per feature: its name with a stage tag (Experiment or Beta; a stable feature has no tag), one small line saying on or off, and a switch. The list carries no description.
   - The detail opens when a row is clicked (`#/settings/features/<feature>`): the description and a way to About, then status, where it appears, settings, agent tools (read or write), files kept when off, and the version.
   - The detail is drawn from the feature's own manifest (`manifest.ts`) alone; only the agent tools are read by the server from the feature's registration (`pluginTools.ts`).
-- An experimental feature has only its tag, with no date and no notice. You decide in words whether to keep or drop it, and the stage in the feature's manifest is changed then.
+- An experimental feature has only its tag, with no date and no notice. The user decides in words whether to keep or drop it, and the stage in the feature's manifest is changed then.
 - Since it can be undone, it changes at once without a confirmation, and Undo in the notice turns it back.
 - Turning off only skips registering the feature; research files are not deleted, so turning it on brings everything back.
-  - Once off, without a restart, it leaves the sidebar, the your-turn counts, its screen, the API (404) and the agents' MCP tools and instructions.
+  - Once off, without a restart, it leaves the sidebar, the "Your turn" counts, its screen, the API (404) and the agents' MCP tools and instructions.
   - An old address shows that it is turned off, a Turn on button and a way to Settings.
   - The checks that protect files (change checks) keep running when it is off.
 - A feature another feature uses has its switch locked with the reason.
@@ -76,19 +76,19 @@ code:
 - In the public build, Flow, Agent proposals, Group room and Debate are dim rows in the same list, tagged "Coming later", with no switch.
   - A line under the list says they cannot be turned on in this build and links to About › Experiments. The server also refuses requests to turn them on (403).
   - An install that already has one on keeps it on, shown as an ordinary row that can be turned off. The maintainer's app turns them on and off with switches.
-- Not there yet: drawing a feature's setting fields in its detail.
+- Not there yet: drawing a feature's setting items in its detail.
 ### Purpose
-- Turn extensions on and off per computer, so extensions you do not use do not weigh the app down.
+- Turn extensions on and off per computer, so extensions the user does not use do not weigh the app down.
 ### Intent
 - Turning off only removes the registration, so it can always be undone and research files are left alone.
 ### Done when
-- You actually turn extensions on and off in Settings › Features.
-- You see an extension that is off leave the screens, notices and agent tools, and its files come back when you turn it on again.
+- The user actually turns extensions on and off in Settings › Features.
+- The user sees an extension that is off leave the screens, notices and agent tools, and its files come back when they turn it on again.
 ### Out of scope
 - Syncing the on/off state with other computers. It stays in this computer's settings (11/27).
 - Review dates and notice strips for experimental features. Only the stage tag stays (11/29).
 ### Stop when
-- Nothing decided yet (not found in the records when moved on 12/7).
+- Nothing decided yet (not found in the records when converted on 12/7).
 ### Keep
 - Turning off does not delete research files.
 - The checks that protect files keep running when it is off.

@@ -9,10 +9,10 @@ figure: FeedbackAnswersTable
 title: { ko: 유형과 답, en: Kinds and answers }
 goal:
   ko: 사용자는 에이전트의 답 첫 줄에서 결과를 바로 읽고, 시안과 전후 그림을 보며 승인 · 진행 · 반려로 답한다.
-  en: You read the result at once from the first line of the agent's answer, look at mockups and before/after pictures, and answer with approve, proceed or revise.
+  en: The user reads the result at once from the first line of the agent's answer, looks at mockups and before/after pictures, and answers with approve, proceed or revise.
 summary:
   ko: 피드백은 사용자가 고른 유형(수정 · 질문 · 제안)대로 처리하고, 답의 첫 줄은 정해진 말 하나로 시작합니다. 시안과 전후 그림은 한 창에서 보며 답하고, 승인 · 진행 · 반려는 뜻이 다릅니다.
-  en: Feedback is handled by the kind you picked (fix, question, suggestion), and the first line of an answer starts with one fixed phrase. Mockups and before/after pictures open in one window where you answer, and approve, proceed and revise mean different things.
+  en: Feedback is handled by the kind the user picked (fix, question, suggestion), and the first line of an answer starts with one fixed phrase. Mockups and before/after pictures open in one window where the user answers, and approve, proceed and revise mean different things.
 code:
   - apps/web/src/FeedbackAnswer.tsx
   - apps/web/src/feedbackAnswerKind.tsx
@@ -43,7 +43,7 @@ code:
 - 사용자는 답 첫 줄만 읽고 결과를 안다.
 - 사용자는 크게 본 시안 옆에서 이력을 읽으며 「이 시안으로 진행」이나 「논의」를 보낸다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 피드백 확장을 끄기로 할 때.
 ### 지킬 것
@@ -63,34 +63,34 @@ code:
 - 2026-11-30 처리 글의 주소를 어디서나 눌러 연다(#882). 까닭: 고친 이력과 크게 본 창 옆 대화에서는 눌리지 않았다.
 
 <!-- en -->
-- Feedback is handled by the kind you picked when you left it (fix, question, suggestion). Agents do not change the kind.
+- Feedback is handled by the kind the user picked when they left it (fix, question, suggestion). Agents do not change the kind.
 - The first line of an answer starts with exactly one phrase from the table above (10/21), followed by the grounds (PR number, picture, screen name). One answer never mixes what was fixed with what is still to fix. A partial fix says "Fixed" for the fixed part and asks about the rest separately.
 - Addresses (https://…) in answers, records and memos open in a new window when clicked, everywhere (11/30). A full stop, closing bracket or Korean particle right after an address stays out of the link.
-- When an agent attaches mockups to a handling or an answer, they show under it as small pictures with names (11/19). You see them large and page through them, and when there is an html it shows in place so you can scroll and click it (the picture shows only when there is no html). The html also opens in a new window.
-- Before/after pictures and mockups open in one window (11/23). That window always shows the item's original text and conversation, so you answer while you read the history. Folding the conversation stays the next time you open it.
-  - When you answer while viewing before/after pictures, you pick Proceed, Ask, Discuss or Revise (Approve when it fits), and "After picture:" goes in front of what you send.
-  - When you answer while viewing a mockup on an answer that waits for your call, you pick "Go ahead with this mockup" or "Discuss", and the mockup's name goes in front of what you send.
-- Mockups you will not use are taken off that item's answers when you ask the agent (11/24). The original text, your answers, comments and the before/after pictures stay.
+- When an agent attaches mockups to a handling or an answer, they show under it as small pictures with names (11/19). The user sees them large and pages through them, and when there is an html it shows in place so they can scroll and click it (the picture shows only when there is no html). The html also opens in a new window.
+- Before/after pictures and mockups open in one window (11/23). That window always shows the item's original text and conversation, so the user answers while reading the history. Folding the conversation stays the next time they open it.
+  - When the user answers while viewing before/after pictures, they pick Proceed, Ask, Discuss or Revise (Approve when it fits), and "After picture:" goes in front of what they send.
+  - When the user answers while viewing a mockup on an answer that waits for their call, they pick "Go ahead with this mockup" or "Discuss", and the mockup's name goes in front of what they send.
+- Mockups the user will not use are taken off that item's answers when they ask the agent (11/24). The original text, the user's answers, comments and the before/after pictures stay.
 - Approve, Proceed and Revise mean different things (11/9, 11/10).
   - Approve closes the item with the current result, so it appears only on answers that report a result (Fixed, Answered, Declined, Later) and leaves the agent nothing more to do.
-  - Proceed gives the agent work. On an answer that asks you to decide (Needs your call, Agreed) it means build it as asked; on a result answer it means the result is right, go further in this direction. Any text you add (cautions, scope, which option) is followed as an instruction, and the answer becomes "Fixed" when done.
+  - Proceed gives the agent work. On an answer that asks the user to decide (Needs your call, Agreed) it means build it as asked; on a result answer it means the result is right, go further in this direction. Any text the user adds (cautions, scope, which option) is followed as an instruction, and the answer becomes "Fixed" when done.
   - Revise means the result is wrong, do it again, and counts as a revision. Proceed does not.
 ### Purpose
-- Know the result without opening the agent's answer, and never be confused about what you need to answer.
+- Know the result without opening the agent's answer, and never be confused about what the user needs to answer.
 ### Intent
-- You set the kind, answers start with a fixed phrase, and Approve, Proceed and Revise each have one meaning.
+- The user sets the kind, answers start with a fixed phrase, and Approve, Proceed and Revise each have one meaning.
 ### Done when
-- You actually use feedback answers and mockup viewing in your research.
-- You know the result from the first line of an answer alone.
-- You read the history beside a large mockup and send "Go ahead with this mockup" or "Discuss".
+- The user actually uses feedback answers and mockup viewing in their research.
+- The user knows the result from the first line of an answer alone.
+- The user reads the history beside a large mockup and sends "Go ahead with this mockup" or "Discuss".
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide to turn the Feedback extension off.
+- The user decides to turn the Feedback extension off.
 ### Keep
-- Agents do not change the kind you picked.
+- Agents do not change the kind the user picked.
 - The first line of an answer starts with exactly one fixed phrase, and one answer never mixes what was fixed with what is still to fix.
-- Taking a mockup off does not delete the original text, your answers, comments or the before/after pictures.
+- Taking a mockup off does not delete the original text, the user's answers, comments or the before/after pictures.
 - Only Revise counts as a revision.
 ### Decisions
 - 2026-10-21 The first line of an answer is one fixed phrase (#214).

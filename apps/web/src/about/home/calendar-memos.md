@@ -8,7 +8,7 @@ component: 한 일 달력
 title: { ko: 달력 메모, en: Calendar memos }
 goal:
   ko: 사용자는 어느 프로젝트에도 속하지 않는 생각을 홈에 적어 두고, 할 일이 되면 피드백 제안으로 옮긴다.
-  en: You jot down thoughts that belong to no project on Home, and move them to a feedback suggestion when they become to-dos.
+  en: The user jots down thoughts that belong to no project on Home, and moves them to a feedback suggestion when they become to-dos.
 summary:
   ko: 어디에도 속하지 않는 앱 메모의 한 목록입니다. 홈의 위젯 「달력 메모」에 있고, 할 일이 되면 피드백 제안으로 옮깁니다. 메모는 개인 저장소로 맥 사이에 함께 보입니다.
   en: The one list of loose app memos that belong nowhere. It is the Home widget "Memos", and a memo that becomes a to-do moves to a feedback suggestion. Memos show on every Mac through the personal repository.
@@ -45,22 +45,22 @@ code: [apps/web/src/DayMemos.tsx, apps/server/src/routes/memos.ts, apps/server/s
 <!-- en -->
 - The one list of memos that belong nowhere is the Home widget "Memos". The default layout puts it to the right of the activity calendar, and Edit layout can move or remove it. A memo row in a day's list jumps to its row when this widget is shown.
 - A project's memos already live in that project's records, so this list holds only loose app memos.
-- The input opens only when you press "＋ Write a memo" (⌘↵ saves; Esc closes it when empty). What you were writing stays even if you leave Home.
-- Each memo has Edit · Move to a feedback suggestion · Mark done · Delete. Done memos gather in "Done n", where you can reopen them. Delete cannot be undone, so it asks once. Only that memo goes; its text stays only in the git history of your personal repository.
-- When a memo becomes a to-do, press "Move to a feedback suggestion". The memo becomes a feedback "Suggestion" (part "Home › Activity calendar › Calendar memos"), leaves the list, and a "View in Feedback" link shows for a moment. Because you pressed it yourself, it is written the same way as feedback left on the Feedback screen and is not asked about again.
-- Memos are kept as dated files in `memos/` inside the feedback folder. So they show on every Mac through your personal repository, and nothing is lost when two Macs add or edit memos separately (the format and why it merges safely: `docs/feedback/README.md` section 8). Without a personal repository they stay on this computer only, and they are never sent to the administrator.
+- The input opens only when the user presses "＋ Write a memo" (⌘↵ saves; Esc closes it when empty). What the user was writing stays even if they leave Home.
+- Each memo has Edit · Move to a feedback suggestion · Mark done · Delete. Done memos gather in "Done n", where the user can reopen them. Delete cannot be undone, so it asks once. Only that memo goes; its text stays only in the git history of the user's personal repository.
+- When a memo becomes a to-do, press "Move to a feedback suggestion". The memo becomes a feedback "Suggestion" (part "Home › Activity calendar › Calendar memos"), leaves the list, and a "View in Feedback" link shows for a moment. Because the user pressed it themselves, it is written the same way as feedback left on the Feedback screen and is not asked about again.
+- Memos are kept as dated files in `memos/` inside the feedback folder. So they show on every Mac through the user's personal repository, and nothing is lost when two Macs add or edit memos separately (the format and why it merges safely: `docs/feedback/README.md` section 8). Without a personal repository they stay on this computer only, and they are never sent to the administrator.
 ### Purpose
 - Thoughts that belong to no project have no place to be written down, so they get scattered.
 ### Intent
 - Keep one list of loose app memos on Home, and move a memo that becomes a to-do to feedback, the source of truth for planned work.
 ### Done when
-- You actually use calendar memos in your research.
-- A memo you write on one Mac shows on your other Macs.
-- You move a memo that became a to-do to a feedback suggestion in one step.
+- The user actually uses calendar memos in their research.
+- A memo the user writes on one Mac shows on their other Macs.
+- The user moves a memo that became a to-do to a feedback suggestion in one step.
 ### Out of scope
 - A project's memos do not go here. They go in that project's records.
 ### Stop when
-- You decide it is better to keep loose memos outside the app.
+- The user decides it is better to keep loose memos outside the app.
 ### Keep
 - Feedback is the one source of truth for planned work. A memo that becomes a to-do moves to feedback and leaves the list.
 - Memos that two Macs add or edit separately are not lost when they merge.

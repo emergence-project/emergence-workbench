@@ -8,10 +8,10 @@ component: 논문
 title: { ko: 논문 읽기, en: Reading papers }
 goal:
   ko: 사용자는 논문 PDF를 앱 안에서 목차 · 찾기 · 번호 링크로 따라 읽고, 그 옆에서 논문의 정보를 본다.
-  en: You read a paper PDF in the app by following its contents, search and number links, and see the paper's info beside it.
+  en: The user reads a paper PDF in the app by following its contents, search and number links, and sees the paper's info beside it.
 summary:
   ko: 앱은 논문 PDF 옆의 오른쪽 사이드바에 정보, 기록, 에이전트 대화를 보입니다. PDF는 목차 · 찾기 · 번호 링크와 돌아가기를 갖고, 마지막에 읽던 쪽으로 다시 열립니다.
-  en: The app shows the info, the records and the agent conversation in the right sidebar next to the paper PDF. The PDF has contents, search, number links and Back, and opens again at the page you last read.
+  en: The app shows the info, the records and the agent conversation in the right sidebar next to the paper PDF. The PDF has contents, search, number links and Back, and opens again at the page the user last read.
 code:
   - apps/web/src/PdfView.tsx
   - apps/web/src/PdfNavPanels.tsx
@@ -27,7 +27,7 @@ code:
 - 사용자는 ⌘F로 PDF의 글을 찾습니다. Enter는 다음 결과로 가고, ⇧Enter는 이전 결과로 갑니다.
 - 사용자가 인용, 식, 그림 번호의 링크를 누르면 앱이 그 자리로 갑니다. 「돌아가기」는 앞에서 보던 자리로 갑니다.
 - 사용자가 논문을 다시 열면 앱이 마지막에 읽던 쪽과 비율로 엽니다. 이 브라우저가 쪽과 비율을 기억합니다.
-- 정보 칸은 기본정보, 서지, 연결을 보입니다. 앱은 값이 없는 줄을 숨깁니다.
+- 정보 패널은 기본정보, 서지, 연결을 보입니다. 앱은 값이 없는 줄을 숨깁니다.
   - 기본정보는 이름, 종류, 파일, 「고친 때」입니다. 파일은 `references.bib`의 키입니다.
   - 「고친 때」는 그 논문의 `references.bib` 항목이나 `papers.yaml` 항목을 마지막으로 수정한 커밋의 날짜와 작성자입니다. 커밋하지 않은 변경사항이 있으면 앱이 「올리기 전 고침 있음」을 보입니다.
   - 서지는 저자, 연도, 출처, arXiv, DOI, PDF입니다.
@@ -41,46 +41,46 @@ code:
 - 사용자는 식 번호 링크를 따라갔다가 「돌아가기」로 읽던 자리에 온다.
 - 사용자는 논문을 다시 열어 마지막에 읽던 쪽에서 잇는다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 논문을 앱 밖의 PDF 보기로 읽는 편이 낫다고 판단할 때.
 ### 지킬 것
 - 읽던 쪽과 비율은 이 브라우저가 기억합니다.
-- 논문의 정보 칸은 다른 문서와 같은 양식입니다.
+- 논문의 정보 패널은 다른 문서와 같은 양식입니다.
 ### 결정
 - 2026-10-30 논문 읽기에 PDF 목차 · 찾기 · 번호 따라가기와 돌아가기 · 읽던 쪽 기억을 둔다(#334).
 - 2026-11-10 논문을 열면 PDF 목차를 왼쪽 사이드바에 보인다(#415, #418).
 - 2026-11-11 넣기 전 논문도 PDF 목차를 보인다(#422).
-- 2026-11-30 논문의 정보 칸은 다른 문서와 같은 양식을 쓴다(#832). 출처: 사용자 결정 「화면 결정 모음」 8d–8f.
+- 2026-11-30 논문의 정보 패널은 다른 문서와 같은 양식을 쓴다(#832). 출처: 사용자 결정 「화면 결정 모음」 8d–8f.
 
 <!-- en -->
-- When you open a paper, the app shows the PDF and the right sidebar. The right sidebar shows the info, the records and the agent conversation.
-- The contents show the contents of the PDF and mark the section that you are reading. A paper that is not in the library yet also shows its contents.
+- When the user opens a paper, the app shows the PDF and the right sidebar. The right sidebar shows the info, the records and the agent conversation.
+- The contents show the contents of the PDF and mark the section that the user is reading. A paper that is not in the library yet also shows its contents.
 - Press ⌘F to find text in the PDF. Enter goes to the next result. ⇧Enter goes to the previous result.
-- Click the link of a citation, an equation or a figure number to go to that place. "Back" returns you to the place where you were.
-- When you open a paper again, the app opens it at the last page and ratio. This browser remembers them.
-- The Info column shows Basic info, Citation and Connections. The app hides lines that have no value.
+- Click the link of a citation, an equation or a figure number to go to that place. "Back" returns the user to the place where they were.
+- When the user opens a paper again, the app opens it at the last page and ratio. This browser remembers them.
+- The Info panel shows Basic info, Citation and Connections. The app hides lines that have no value.
   - Basic info is the name, kind, file and last change. The file is the key in `references.bib`.
   - The last change is the date and author of the last commit that edited the entry of the paper in `references.bib` or `papers.yaml`. If there are changes that are not committed, the app shows "Changes not yet committed".
   - Citation is the authors, year, venue, arXiv, DOI and PDF.
   - Connections are the subject, projects and records. Turn on the pencil to change the subject and the projects. The app saves each choice immediately.
 ### Purpose
-- When you read papers in a PDF viewer outside the app, the place you read and the records and links of that paper stay apart.
+- When the user reads papers in a PDF viewer outside the app, the place they read and the records and links of that paper stay apart.
 ### Intent
-- Read papers in the app, with the paper's info, records and conversation next to the place you read.
+- Read papers in the app, with the paper's info, records and conversation next to the place the user reads.
 ### Done when
-- You actually use paper reading in the app in your research.
-- You follow an equation number link and come back to where you were with "Back".
-- You open a paper again and go on from the last page you read.
+- The user actually uses paper reading in the app in their research.
+- The user follows an equation number link and comes back to where they were with "Back".
+- The user opens a paper again and goes on from the last page they read.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide that it is better to read papers in a PDF viewer outside the app.
+- The user decides that it is better to read papers in a PDF viewer outside the app.
 ### Keep
 - This browser remembers the last page and ratio.
-- The Info column of a paper uses the same form as other documents.
+- The Info panel of a paper uses the same form as other documents.
 ### Decisions
 - 2026-10-30 Paper reading gets PDF contents, search, following numbers with Back, and remembering the page (#334).
 - 2026-11-10 Opening a paper shows the PDF contents in the left sidebar (#415, #418).
 - 2026-11-11 A paper not added yet also shows its PDF contents (#422).
-- 2026-11-30 The Info column of a paper uses the same form as other documents (#832). Source: your decision "screen decisions" 8d–8f.
+- 2026-11-30 The Info panel of a paper uses the same form as other documents (#832). Source: the user's decision "screen decisions" 8d–8f.

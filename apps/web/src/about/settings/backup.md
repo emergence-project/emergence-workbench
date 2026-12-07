@@ -8,7 +8,7 @@ component: 동기화와 백업
 title: { ko: 백업, en: Backup }
 goal:
   ko: 사용자는 맥에만 있는 workbench/와 앱 설정을 따로 챙기지 않아도 개인 저장소에 한 시간마다 남긴다.
-  en: The workbench/ folders and app settings that exist only on your Mac go to your personal repository every hour without you looking after them.
+  en: The workbench/ folders and app settings that exist only on the user's Mac go to their personal repository every hour without the user looking after them.
 summary:
   ko: 맥에만 있는 각 프로젝트의 workbench/와 앱 설정을 한 시간마다 비공개 개인 저장소에 올리고, GitHub에서 고친 것은 받습니다. 양쪽에서 다르게 고친 파일은 이 컴퓨터 것을 두고 GitHub 것을 옆에 받아 둡니다.
   en: Every hour, each project's workbench/ that exists only on the Mac and the app settings go to the private personal repository, and changes made on GitHub come back. A file changed differently on both sides keeps this computer's copy and gets GitHub's beside it.
@@ -54,13 +54,13 @@ code: [apps/server/src/backup.ts, apps/server/src/routes/backup.ts, apps/web/src
 ### Intent
 - Push what exists only on the Mac to the private personal repository on its own, and keep changes made elsewhere beside it instead of overwriting.
 ### Done when
-- You actually use the backup in your research.
-- On a new Mac you get `workbench/` and the app settings back from the personal repository.
+- The user actually uses the backup in their research.
+- On a new Mac the user gets `workbench/` and the app settings back from the personal repository.
 - When a file is changed differently in two places, both copies remain.
 ### Out of scope
 - The Google key is not backed up.
 ### Stop when
-- You decide it is better to push `workbench/` to the research repository as well.
+- The user decides it is better to push `workbench/` to the research repository as well.
 ### Keep
 - The personal repository is private. Nothing is pushed to a personal repository that is public.
 - A file changed differently on both sides is not overwritten; GitHub's copy is saved beside it as `name.github-date`.

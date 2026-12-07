@@ -9,10 +9,10 @@ mcp: [feedback_turns, feedback_read, feedback_answer]
 title: { ko: 앱 밖 에이전트의 피드백 처리, en: Feedback handling by agents outside the app }
 goal:
   ko: 사용자는 앱 밖의 에이전트(터미널의 Claude Code 등)와 함께 피드백을 처리하고, 그 대화에서 끝낸 것은 다시 승인하지 않는다.
-  en: You handle feedback together with an agent outside the app (Claude Code in a terminal and so on), and what you closed in that conversation does not need approval again.
+  en: The user handles feedback together with an agent outside the app (Claude Code in a terminal and so on), and what they closed in that conversation does not need approval again.
 summary:
   ko: 앱 MCP를 붙인 앱 밖 에이전트는 도구 셋으로 피드백 차례를 보고, 한 항목을 맡고, 처리 기록을 앱이 대신 적게 합니다. 사용자와 함께 결과까지 보고 끝낸 처리는 「대화에서 확인함」으로 닫힙니다.
-  en: An agent outside the app with the app MCP uses three tools to see the feedback turns, take one item, and have the app write the handling record. Handling you saw through to the result together is closed as "Confirmed in chat".
+  en: An agent outside the app with the app MCP uses three tools to see the feedback turns, take one item, and have the app write the handling record. Handling the user saw through to the result together is closed as "Confirmed in chat".
 code:
   - apps/server/src/mcpChats.ts
   - apps/server/src/routes/feedback.ts
@@ -26,7 +26,7 @@ code:
 - 판정 · 시안 · 고친 뒤 그림은 이 도구로 적지 않습니다. 그것은 피드백 화면과 앱 안 대화의 몫입니다. 중앙 대화는 목록 · 읽기만 하고 처리는 하위 대화에 맡기며, 앱 안 피드백 대화는 읽기와 자기 처리 기록 도구를 씁니다.
 - 에이전트 도구 `pnpm agent:feedback`은 맡기 전에 개인 저장소를 받습니다(12/1). 뒤처진 것이 없으면 받지 않고, 아직 올리지 않은 합치기 커밋이 있으면 앱처럼 합치기로, 없으면 rebase로 받습니다. 받기가 부딪히면 그만두고 저장소를 받기 전 그대로 돌려놓은 뒤 맡지 못했다고 알립니다. 이미 진행 중인 합치기 · rebase에는 손대지 않습니다.
 - 대화에서 함께 끝낸 처리(12/1): 사용자가 직접 연 대화에서 에이전트와 함께 고치고 결과(그림 · 브리핑)까지 보고 끝낸 피드백은 피드백 화면이 승인을 다시 묻지 않습니다.
-  - 에이전트가 처리 기록에 `confirmed: <시각>`을 함께 적으면 그 항목은 내 차례가 아니라 「끝남」에 들고, 레일의 주황 수에도 세지 않습니다. 보고서에는 「대화에서 확인함 · 시각」이 붙고 처리 내용은 그대로 남습니다.
+  - 에이전트가 처리 기록에 `confirmed: <시각>`을 함께 적으면 그 항목은 사용자 차례가 아니라 「끝남」에 들고, 레일의 주황 수에도 세지 않습니다. 보고서에는 「대화에서 확인함 · 시각」이 붙고 처리 내용은 그대로 남습니다.
   - 마음이 바뀌면 의견을 보내 다시 엽니다. 사용자의 판정 파일에는 아무것도 적히지 않았으므로 여느 결과 답과 같습니다.
   - 차례 계산은 `packages/core/src/feedback-buckets.ts`의 `confirmedInChat`입니다. 규칙은 「피드백 처리 규칙」 절에 있습니다.
 ### 목적
@@ -57,28 +57,28 @@ code:
 - In turn, an item an outside agent took is skipped by the app's right-away hand-off, direct hand-off and Central, even without a personal repository. Release the claim to hand it off again.
 - Verdicts, mockups and after pictures are not written with these tools. They belong to the Feedback screen and to conversations in the app. The central conversation only lists and reads and hands the handling to sub-conversations; feedback conversations in the app read and use their own handling-record tool.
 - The agent tool `pnpm agent:feedback` pulls the personal repository before taking an item (12/1). It skips the pull when nothing is behind, pulls by merge like the app when there are unpushed merge commits, and by rebase otherwise. If the pull conflicts, it gives up, puts the repository back as it was before the pull, and reports that it could not take the item. It does not touch a merge or rebase already in progress.
-- Handled and closed together in a conversation (12/1): feedback that you and an agent fixed in a conversation you opened yourself, where you already saw the result (pictures, briefing), is not put up for approval again on the Feedback screen.
-  - When the agent also writes `confirmed: <time>` in the handling record, the item goes to Done instead of your turn and is not counted in the rail's orange number. The report gets "Confirmed in chat · time", and the handling stays as it is.
-  - If you change your mind, send a reply to reopen it. Nothing was written to your verdict file, so it behaves like any reported result.
+- Handled and closed together in a conversation (12/1): feedback that the user and an agent fixed in a conversation the user opened themselves, where they already saw the result (pictures, briefing), is not put up for approval again on the Feedback screen.
+  - When the agent also writes `confirmed: <time>` in the handling record, the item goes to Done instead of the user's turn and is not counted in the rail's orange number. The report gets "Confirmed in chat · time", and the handling stays as it is.
+  - If the user changes their mind, they send a reply to reopen it. Nothing was written to the user's verdict file, so it behaves like any reported result.
   - The turn calculation is `confirmedInChat` in `packages/core/src/feedback-buckets.ts`. The rule is in the section "Feedback handling rules".
 ### Purpose
 - Agents that work outside the app handle feedback with the same turns, claims and handling records as the app.
 ### Intent
-- Agents outside the app write handling records only through fixed tools, and what you already confirmed in a conversation is not asked again.
+- Agents outside the app write handling records only through fixed tools, and what the user already confirmed in a conversation is not asked again.
 ### Done when
-- You actually use feedback handling by agents outside the app in your research.
-- You see on the Feedback screen an agent in a terminal take one item and write its handling record.
-- You see feedback you closed together in a conversation listed under Done.
+- The user actually uses feedback handling by agents outside the app in their research.
+- The user sees on the Feedback screen an agent in a terminal take one item and write its handling record.
+- The user sees feedback they closed together in a conversation listed under Done.
 ### Out of scope
 - Writing verdicts, mockups or after pictures with these tools. The Feedback screen and conversations in the app do that (12/1).
 ### Stop when
-- You no longer handle feedback with agents outside the app.
+- The user no longer handles feedback with agents outside the app.
 ### Keep
 - Take the item again right before writing the handling record, so nothing is written on an item someone else took.
-- An agent writes `confirmed` only when you were in that conversation, saw the result, the change was merged, and no question is left.
-- Feedback conversations the app started on its own, the central conversation and scheduled tasks cannot write `confirmed`. Text left by the central conversation that you have not confirmed yet does not close even with that field.
+- An agent writes `confirmed` only when the user was in that conversation, saw the result, the change was merged, and no question is left.
+- Feedback conversations the app started on its own, the central conversation and scheduled tasks cannot write `confirmed`. Text left by the central conversation that the user has not confirmed yet does not close even with that field.
 - When its pull conflicts, `pnpm agent:feedback` puts the repository back as it was before the pull.
 ### Decisions
-- 2026-12-01 Feedback you closed together with an agent in a conversation outside the app closes without asking for approval again (#898).
+- 2026-12-01 Feedback the user closed together with an agent in a conversation outside the app closes without asking for approval again (#898).
 - 2026-12-01 Agents outside the app also see the feedback turns, take items and write handling records with MCP tools (#926).
 - 2026-12-01 When `pnpm agent:feedback` pulls the personal repository and there are merge commits, it pulls by merge. Why: it always rebased, which failed on a history with merge commits and left the repository in the middle of a rebase.

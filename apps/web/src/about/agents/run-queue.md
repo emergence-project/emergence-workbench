@@ -8,7 +8,7 @@ component: 맡기는 대화
 title: { ko: 동시에 도는 대화와 대기, en: Conversations running at once and the queue }
 goal:
   ko: 사용자는 대화를 몇 개든 맡기고, 컴퓨터가 감당할 만큼만 함께 돌고 나머지는 차례대로 저절로 시작하는 것을 본다.
-  en: You hand off any number of conversations and see only as many run at once as the computer can handle, with the rest starting by themselves in turn.
+  en: The user hands off any number of conversations and sees only as many run at once as the computer can handle, with the rest starting by themselves in turn.
 summary:
   ko: 함께 도는 대화 수는 이 컴퓨터의 크기와 남은 메모리로 정하고, 넘는 대화는 「대기」로 줄을 섰다가 자리가 나면 저절로 시작합니다. 중앙과 중앙이 급히 연 앱 고치기는 줄을 서지 않습니다.
   en: How many conversations run at once is set by this computer's size and free memory; the rest wait in the queue and start by themselves when room frees. Central and the urgent app fix it opens do not queue.
@@ -31,7 +31,7 @@ code:
 - 사용자는 대화를 여럿 맡겨도 컴퓨터가 느려지지 않는 것을 본다.
 - 사용자는 줄 선 대화가 자리가 나면 손대지 않아도 시작하는 것을 본다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 줄을 세우지 않고 모든 대화를 바로 돌리는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -53,17 +53,17 @@ code:
 ### Intent
 - Run as many as the computer's size and free memory allow, not a fixed count, and queue the rest instead of dropping them, starting them by themselves.
 ### Done when
-- You actually use the conversation queue in your research.
-- You hand off several conversations and see the computer stay responsive.
-- You see a queued conversation start without your help once room frees.
+- The user actually uses the conversation queue in their research.
+- The user hands off several conversations and see the computer stay responsive.
+- The user sees a queued conversation start without their help once room frees.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide it is better to run every conversation at once without a queue.
+- The user decides it is better to run every conversation at once without a queue.
 ### Keep
 - The "Conversations at once" setting only lowers the limit. It never goes above the limit set by the computer's size.
 - Central never queues. A queued conversation never loses the message it was given.
 ### Decisions
 - 2026-11-19 The central conversation does not queue, and the urgent app fix has a slot of its own (#488).
 - 2026-11-20 The fixed limit of 3 is gone; conversations run as far as the computer's size and free memory allow (#491).
-- 2026-12-02 You set the number of conversations at once in Settings › Permissions and automation (#946).
+- 2026-12-02 The user sets the number of conversations at once in Settings › Permissions and automation (#946).

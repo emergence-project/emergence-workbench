@@ -32,7 +32,7 @@ function sections(lang: 'ko' | 'en'): AboutSection[] {
 
 export const ko: AboutPart = {
   id: 'decisions', title: '결정 목록',
-  sub: '소개의 모든 절에 적힌 결정을 날짜 차례로 번호를 붙여 모았습니다. 절의 결정 칸에 있는 번호가 여기를 가리키고, 줄 끝은 그 절로 갑니다. 최근 달이 위에 있습니다.',
+  sub: '소개의 모든 절에 적힌 결정을 날짜 차례로 번호를 붙여 모았습니다. 절의 결정란에 있는 번호가 여기를 가리키고, 줄 끝은 그 절로 갑니다. 최근 달이 위에 있습니다.',
   sections: sections('ko'),
 }
 

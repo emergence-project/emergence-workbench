@@ -8,7 +8,7 @@ component: 진술
 title: { ko: 지도, en: Map }
 goal:
   ko: 사용자는 진술과 노트가 무엇에 기대고 어디까지 했는지 지도에서 따라간다.
-  en: On the map you follow what statements and notes rely on and how far the work is.
+  en: On the map the user follows what statements and notes rely on and how far the work is.
 summary:
   ko: 지도는 진술과 노트가 무엇에 기대고 어디까지 했는지 보입니다. 지도에는 초점 보기와 목록이 있습니다.
   en: The map shows what statements and notes rely on and how far the work is. The map has a focus view and a list.
@@ -32,7 +32,7 @@ code:
 ### 범위 밖
 - 지도는 자유 배치 그래프를 쓰지 않습니다.
 ### 중단 조건
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
 - 지도에 보이는 노트는 진술의 `proofs:`가 정합니다.
 ### 결정
@@ -50,12 +50,12 @@ code:
 ### Intent
 - To keep the proof structure easy to read, put one selected item in the middle and see only what comes before and after it.
 ### Done when
-- You actually use the map in your research.
-- You select one statement and follow what it relies on and where it is used.
+- The user actually uses the map in the user's research.
+- The user selects one statement and follows what it relies on and where it is used.
 ### Out of scope
 - The map does not use a free-layout graph.
 ### Stop when
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
 - The `proofs:` of a statement decides which notes the map shows.
 ### Decisions

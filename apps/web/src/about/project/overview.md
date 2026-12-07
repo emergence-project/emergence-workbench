@@ -8,10 +8,10 @@ component: 현황판
 title: { ko: 현황판, en: Dashboard }
 goal:
   ko: 사용자는 프로젝트를 열자마자 소개 · 확인할 것 · 할 일 · 주제 · 노트를 한 화면에서 보고, 그 배치를 스스로 고친다.
-  en: As soon as you open a project, you see its intro, what to check, to-dos, topics and notes on one screen, and you change that layout yourself.
+  en: As soon as the user opens a project, they see its intro, what to check, to-dos, topics and notes on one screen, and change that layout themselves.
 summary:
   ko: 프로젝트를 열면 처음 보이는 현황판입니다. 고정 격자에 위젯(소개 · 확인 항목 · 할 일 · 주제 · 노트, 더할 수 있는 기록 · 흐름 · 수정 검토 · 작업물)을 놓고, 사용자가 화면에서 옮기고 크기를 바꿉니다.
-  en: The board you see when you open a project. Widgets (intro, to check, to-do, topics, notes, plus records, flows, edit review and outputs to add) sit on a fixed grid, and you move and resize them on screen.
+  en: The board the user sees when the user opens a project. Widgets (intro, to check, to-do, topics, notes, plus records, flows, edit review and outputs to add) sit on a fixed grid, and the user moves and resizes them on screen.
 code:
   - apps/web/src/OverviewPage.tsx
   - apps/web/src/OverviewWidgets.tsx
@@ -51,7 +51,7 @@ mcp: [project_status, overview]
 - 사용자는 위젯을 옮기고 크기를 바꾸고, 그 배치가 다음에 열 때도 남아 있는 것을 본다.
 - 사용자는 사이드바를 접고 펴도 카드 크기가 비슷하게 남는 것을 본다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 배치를 고치지 않고 기본 배치만 쓴다면, 배치 고치기를 줄일지 다시 정합니다.
 ### 지킬 것
@@ -68,34 +68,34 @@ mcp: [project_status, overview]
 <!-- en -->
 - The dashboard is the default screen shown when no tab is open. It is not a separate tab.
 - The dashboard is a widget grid with a fixed cell size (12/5). A widget's size is columns × rows.
-  - When the body is wide (wide enough for five cards), the grid opens to 5 columns instead of widening its cells. Cards keep about the same size when you close a sidebar. Only the project dashboard opens to 5 columns.
+  - When the body is wide (wide enough for five cards), the grid opens to 5 columns instead of widening its cells. Cards keep about the same size when the user closes a sidebar. Only the project dashboard opens to 5 columns.
   - When the body is narrow, the grid folds to 2 columns, and at phone width widgets stack one per row in layout order. On a folded screen each widget is as tall as its content but no taller than its rows (12/6).
-- With "Edit layout" you move and resize widgets. Widgets snap to cells; an overlapped widget is pushed down and then everything moves up, so no empty rows are left. A widget does not get smaller than its minimum size. You can also move and resize with the keyboard. "Default" goes back to the built-in layout, and "+ Widget" adds a hidden widget at the bottom. Every change is saved.
-  - At phone width you cannot edit the layout. On a screen folded to 2 columns, the grid shows 4 columns while you edit. On a 5-column screen you edit the 5-column layout.
+- With "Edit layout" the user moves and resizes widgets. Widgets snap to cells; an overlapped widget is pushed down and then everything moves up, so no empty rows are left. A widget does not get smaller than its minimum size. The user can also move and resize with the keyboard. "Default" goes back to the built-in layout, and "+ Widget" adds a hidden widget at the bottom. Every change is saved.
+  - At phone width the user cannot edit the layout. On a screen folded to 2 columns, the grid shows 4 columns while the user edits. On a 5-column screen the user edits the 5-column layout.
 - The layout is kept per screen kind in `ui.layouts` of this computer's `config.yaml`. The project dashboard is `project`, and its 5-column layout is `projectWide` (12/6). From 12/6 the Knowledge, Papers and Figures library homes (`knowledge` · `papers` · `figures`) and the app Home (`home`) are kept in the same place.
   - A widget not in the list is hidden, and with no layout the default is used. Widget ids the app does not know (added by a newer version) are dropped when read.
-- Widgets you can add are Records (to answer · recent records), Flows (when the Flow feature is on), Edit review and Outputs. Widgets show as much as their size allows, and what does not fit opens with "Show n more".
+- Widgets the user can add are Records (to answer · recent records), Flows (when the Flow feature is on), Edit review and Outputs. Widgets show as much as their size allows, and what does not fit opens with "Show n more".
 - The Topics widget puts topic cards in order of recent work, status or name. Click a card to open the topic screen, and star it with ☆. The view is Cards or List (12/6). "＋ New topic" takes just a name, creates the topic and opens the Edit topic dialog. If there are notes without a topic, "Loose notes" opens that group.
-- The Notes widget shows recently touched notes as note cards. The sort is Newest or Name, and for each widget you choose the period (Today · This week (from Monday) · This month · All), the amount (Fit to size · 6 · 12) and the view (Cards · List) (12/5). A note made with "＋ New note" goes into "Loose notes" without a topic. Deleted notes are kept for 15 days, and you restore them from "Deleted notes".
+- The Notes widget shows recently touched notes as note cards. The sort is Newest or Name, and for each widget the user chooses the period (Today · This week (from Monday) · This month · All), the amount (Fit to size · 6 · 12) and the view (Cards · List) (12/5). A note made with "＋ New note" goes into "Loose notes" without a topic. Deleted notes are kept for 15 days, and the user restores them from "Deleted notes".
 ### Purpose
-- When you open a project, you want to know on one screen what is in it and what you need to look at.
+- When the user opens a project, the user wants to know on one screen what is in it and what the user needs to look at.
 ### Intent
-- Build the dashboard as a widget grid, and let you decide what to see and how big.
+- Build the dashboard as a widget grid, and let the user decide what to see and how big.
 ### Done when
-- You actually use the dashboard in your research.
-- You move and resize widgets, and you see that the layout is still there the next time you open it.
-- You see that cards keep about the same size when you close and open a sidebar.
+- The user actually uses the dashboard in the user's research.
+- The user moves and resizes widgets, and the user sees that the layout is still there the next time the user opens it.
+- The user sees that cards keep about the same size when the user closes and opens a sidebar.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- If you never edit the layout and use only the default, decide again whether to reduce layout editing.
+- If the user never edits the layout and uses only the default, decide again whether to reduce layout editing.
 ### Keep
 - Keep one layout per screen kind in this computer's settings. The 5-column and 4-column layouts are kept apart, so editing one leaves the other as it was, and "Default" resets only the current one.
 - Drop widget ids the app does not know when they are read.
 - Create commands do not take a card slot. Only when there are no topics or no notes is the empty space a card that creates the first one.
 ### Decisions
-- 2026-12-06 Build the project dashboard as a widget grid that you can edit (#1061).
+- 2026-12-06 Build the project dashboard as a widget grid that the user can edit (#1061).
 - 2026-12-06 Stack the dashboard as intro, to check and to-do, topics, notes (#1068).
-- 2026-12-06 Open the dashboard to 5 columns on a wide body (#1069, your decision). Reason: cards keep about the same size whatever the sidebars do.
-- 2026-12-06 Move New topic and New note from the card row to the heading row (#1069, your decision). Reason: they do not take a card slot.
-- 2026-12-06 Widget content longer than its cells opens with "Show n more" (#1071, your decision "use Show more everywhere").
+- 2026-12-06 Open the dashboard to 5 columns on a wide body (#1069, the user's decision). Reason: cards keep about the same size whatever the sidebars do.
+- 2026-12-06 Move New topic and New note from the card row to the heading row (#1069, the user's decision). Reason: they do not take a card slot.
+- 2026-12-06 Widget content longer than its cells opens with "Show n more" (#1071, the user's decision "use Show more everywhere").

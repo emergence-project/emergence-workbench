@@ -5,13 +5,13 @@ tier: core
 status: done
 definition: layout/project
 component: 노트
-title: { ko: 노트 정보 칸, en: Note Info column }
+title: { ko: 노트 정보 패널, en: Note info panel }
 goal:
   ko: 사용자는 노트의 상태 · 요약 · 주제와, 앱이 계산한 링크 목록을 모든 문서가 같이 쓰는 한 양식에서 보고 고친다.
-  en: You see and edit a note's status, summary and topics, and the link lists the app computes, in one form that all documents share.
+  en: The user sees and edits a note's status, summary and topics, and the link lists the app computes, in one form that all documents share.
 summary:
-  ko: 오른쪽 사이드바의 정보 칸은 모든 문서가 같이 쓰는 양식입니다. 기본정보 · 성격과 주제 · 앱이 계산하는 링크 목록을 보이고, 연필로 요약 · 성격 · 주제를 고칩니다.
-  en: The Info column of the right sidebar is a form all documents share. It shows basic info, kind and topics, and link lists the app computes, and the pencil edits the summary, kind and topics.
+  ko: 오른쪽 사이드바의 정보 패널은 모든 문서가 같이 쓰는 양식입니다. 기본정보 · 성격과 주제 · 앱이 계산하는 링크 목록을 보이고, 연필로 요약 · 성격 · 주제를 고칩니다.
+  en: The Info panel of the right sidebar is a form all documents share. It shows basic info, kind and topics, and link lists the app computes, and the pencil edits the summary, kind and topics.
 code:
   - apps/web/src/DocInfo.tsx
 ---
@@ -21,52 +21,52 @@ code:
   - 「고친 때」는 이 파일의 마지막 커밋의 날짜와 수정한 사람입니다. 에이전트는 이름으로, 사용자는 「나」로 보입니다. 커밋하지 않은 변경사항이 있으면 「올리기 전 고침 있음」을 보입니다.
 - 「노트」 절은 성격과 주제를 보입니다. 첫 번째 주제가 주 주제입니다.
 - 그 아래 목록은 본문에 쓴 개념노트, 이 노트를 인용한 노트, 이 노트가 증명하는 진술입니다. 앱이 이 목록을 계산하고, 두 링크 목록은 본문의 `[[링크]]`에서 옵니다. 목록은 다섯 개까지 보이고 나머지는 펼쳐 봅니다.
-- 정보 칸은 값이 있는 줄만 보입니다. 이름은 본문 맨 위에 있으므로 정보 칸에 없습니다.
-- 정보 칸의 연필을 켜면 요약, 성격, 주제를 고칩니다. 그때는 빈 칸도 보입니다. 앱이 계산하는 목록은 비면 계속 숨습니다.
-- 앱은 연필을 끌 때 요약을 저장합니다. 저장하지 못하면 정보 칸은 수정 상태로 남고 적던 글도 남습니다.
+- 정보 패널은 값이 있는 줄만 보입니다. 이름은 본문 맨 위에 있으므로 정보 패널에 없습니다.
+- 정보 패널의 연필을 켜면 요약, 성격, 주제를 고칩니다. 그때는 빈 칸도 보입니다. 앱이 계산하는 목록은 비면 계속 숨습니다.
+- 앱은 연필을 끌 때 요약을 저장합니다. 저장하지 못하면 정보 패널은 수정 상태로 남고 적던 글도 남습니다.
 ### 목적
 - 노트의 상태 · 요약 · 주제와 노트 사이의 링크를 한 자리에서 보고 고치고 싶습니다.
 ### 의도
-- 모든 문서의 정보 칸을 한 양식으로 두고, 평소에는 값만 보이고 연필로만 고칩니다.
+- 모든 문서의 정보 패널을 한 양식으로 두고, 평소에는 값만 보이고 연필로만 고칩니다.
 ### 종결 조건
-- 사용자는 노트 정보 칸을 실제 연구에 쓴다.
+- 사용자는 노트 정보 패널을 실제 연구에 쓴다.
 - 사용자는 노트와 다른 문서에서 같은 자리에서 같은 정보를 찾는다.
 - 사용자는 요약을 저장하지 못했을 때 적던 글을 잃지 않는다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
 - 저장하지 못하면 수정 상태와 적던 글을 남깁니다.
 - 앱이 계산하는 목록은 사용자가 고치지 않습니다.
 ### 결정
-- 2026-11-28 정보 칸은 값만 보이고 머리줄의 연필로 고친다(#784).
-- 2026-11-30 정보 칸은 모든 문서가 같은 양식을 쓴다(#831).
+- 2026-11-28 정보 패널은 값만 보이고 머리줄의 연필로 고친다(#784).
+- 2026-11-30 정보 패널은 모든 문서가 같은 양식을 쓴다(#831).
 
 <!-- en -->
 - "Basic info" is the kind, the status and the reopen condition, the summary, the file name and "Last changed". The kind is note and its format (Markdown, LaTeX).
   - The summary has several lines and up to 200 characters. "- " makes a list. If the summary is empty, the app shows the first paragraph of the body in faint text.
-  - "Last changed" is the date and the person of the last commit of this file. An agent shows by its name, and you show as "Me". If there are changes that are not committed, it shows "Changes not yet committed".
+  - "Last changed" is the date and the person of the last commit of this file. An agent shows by its name, and the user shows as "Me". If there are changes that are not committed, it shows "Changes not yet committed".
 - The "Note" section shows the kind and the topics. The first topic is the main topic.
-- The lists below are the concept notes that the body uses, the notes that cite this note, and the statements that this note proves. The app computes these lists, and the two link lists come from `[[links]]` in the body. A list shows up to five items, and you open the rest.
-- The Info column shows only lines that have a value. The name is at the top of the body, so it is not in the Info column.
-- When you turn on the pencil of the Info column, you edit the summary, the kind and the topics. Then empty fields also show. Lists that the app computes stay hidden when they are empty.
-- The app saves the summary when you turn off the pencil. If the save fails, the Info column stays in edit mode and the text that you wrote stays.
+- The lists below are the concept notes that the body uses, the notes that cite this note, and the statements that this note proves. The app computes these lists, and the two link lists come from `[[links]]` in the body. A list shows up to five items, and the user opens the rest.
+- The Info panel shows only lines that have a value. The name is at the top of the body, so it is not in the Info panel.
+- When the user turns on the pencil of the Info panel, the user edits the summary, the kind and the topics. Then empty fields also show. Lists that the app computes stay hidden when they are empty.
+- The app saves the summary when the user turns off the pencil. If the save fails, the Info panel stays in edit mode and the text that the user wrote stays.
 ### Purpose
-- You want to see and edit a note's status, summary and topics, and the links between notes, in one place.
+- The user wants to see and edit a note's status, summary and topics, and the links between notes, in one place.
 ### Intent
-- Keep the Info column of every document in one form, show only values by default, and edit only with the pencil.
+- Keep the Info panel of every document in one form, show only values by default, and edit only with the pencil.
 ### Done when
-- You actually use the note Info column in your research.
-- You find the same information in the same place for notes and other documents.
-- You do not lose the text you wrote when the summary cannot be saved.
+- The user actually uses the note Info panel in the user's research.
+- The user finds the same information in the same place for notes and other documents.
+- The user does not lose the text the user wrote when the summary cannot be saved.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
-- When a save fails, keep edit mode and the text you wrote.
-- You do not edit the lists the app computes.
+- When a save fails, keep edit mode and the text the user wrote.
+- The user does not edit the lists the app computes.
 ### Decisions
-- 2026-11-28 The Info column shows only values and is edited with the pencil of its header row (#784).
-- 2026-11-30 The Info column uses the same form for all documents (#831).
+- 2026-11-28 The Info panel shows only values and is edited with the pencil of its header row (#784).
+- 2026-11-30 The Info panel uses the same form for all documents (#831).

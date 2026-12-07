@@ -8,7 +8,7 @@ port: feedback
 title: { ko: 에이전트에게 맡기기와 자동 처리, en: Handing to agents and auto handling }
 goal:
   ko: 사용자는 피드백을 에이전트에게 맡기거나 저절로 맡겨지게 하고, 여러 맥과 클라우드가 같은 항목을 두 번 맡지 않는 것을 믿는다.
-  en: You hand feedback to agents, or let it be handed off on its own, and trust that several Macs and the cloud never take the same item twice.
+  en: The user hands feedback to agents, or lets it be handed off on its own, and trusts that several Macs and the cloud never take the same item twice.
 summary:
   ko: 앱 저장소가 있는 맥은 피드백 하나에 앱 고치기 대화 하나를 열어 맡깁니다. 자동 처리를 켜면 아무도 맡지 않은 항목을 저절로 맡기고, 여러 기기는 서버 한 곳이, 맥이 꺼지면 클라우드의 정기 작업이 맡습니다. 맡음은 개인 저장소에 적어 겹치지 않게 합니다.
   en: A Mac with the app repository opens one app-fix conversation per feedback item and hands it off. With auto handling on, items nobody took are handed off on their own; with several devices one server takes them, and with the Macs off a cloud scheduled task does. Claims are written to the personal repository so nothing overlaps.
@@ -47,7 +47,7 @@ code:
 - 사용자는 자동 처리를 켜 두고, 새 피드백이 저절로 대화에 맡겨지는 것을 본다.
 - 사용자는 두 맥과 클라우드를 함께 켜 두어도 한 항목을 한 곳만 맡는 것을 본다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 피드백 확장을 끄기로 할 때.
 ### 지킬 것
@@ -68,33 +68,33 @@ code:
 
 <!-- en -->
 - On a Mac with the app repository, an item on the agent's turn is handed to an agent. Handing it off opens an app-fix conversation for that feedback, which fixes and tests it in a separate work folder and opens a pull request.
-  - The conversation's first message carries the feedback text, the part you pointed at and the picture left with it. That conversation writes the handling record through the app, and for a screen fix it attaches the picture CI took next to the one left with the feedback, as before and after.
+  - The conversation's first message carries the feedback text, the part the user pointed at and the picture left with it. That conversation writes the handling record through the app, and for a screen fix it attaches the picture CI took next to the one left with the feedback, as before and after.
   - Once handed off, what that conversation writes shows in the item's conversation, in time order with the replies (12/2).
 - One conversation per feedback item (12/2). Auto handling, the central conversation and a direct hand-off all open one conversation per item; the handling record is that item's report and the conversation is the work log. When a comment, a revise or a go-ahead comes in on the same item, its conversation picks it up instead of a new one.
-  - A conversation that is not working and waits for you (an approval or plan card, or its turn is over and it waits for your answer) is "resting", and resting conversations do not count toward the conversations running at once. In the conversation list, a feedback conversation whose turn is over shows "Idle" instead of "Done".
+  - A conversation that is not working and waits for the user (an approval or plan card, or its turn is over and it waits for their answer) is "resting", and resting conversations do not count toward the conversations running at once. In the conversation list, a feedback conversation whose turn is over shows "Idle" instead of "Done".
   - From 11/19 to 12/2, fixes on the same screen, and questions and suggestions, were bundled into one conversation. Those bundled conversations still read as before, and each item shows only its own part of that conversation (the handling records cut the conversation into parts).
   - Conversations run at once as far as free memory allows, and the rest wait. One item goes to only one conversation.
 - Settings › Agents › App feedback decides when to hand off and when to merge. Auto handling can also be turned on and off with the "Auto handling" switch on the Feedback screen (11/20).
-  - With auto handling on, items nobody has claimed are handed off the moment you save feedback, a comment or an answer, and every minute (the most recently touched item first, as many as conversations can run at once). Waiting items are also handed off right away when you turn the switch on.
-  - If a conversation already took that item, it continues there instead of a new one. When you say Proceed, Approve, Revise, Stop or Discuss in that conversation, the agent records it as if you had chosen it on the screen (11/20).
+  - With auto handling on, items nobody has claimed are handed off the moment the user saves feedback, a comment or an answer, and every minute (the most recently touched item first, as many as conversations can run at once). Waiting items are also handed off right away when the user turns the switch on.
+  - If a conversation already took that item, it continues there instead of a new one. When the user says Proceed, Approve, Revise, Stop or Discuss in that conversation, the agent records it as if they had chosen it on the screen (11/20).
 - When a server computer is set in Settings › Advanced › Use on several devices, only that server takes feedback (11/21). Handing off from another Mac hands it to the server, and the settings and the "Auto handling" switch on other Macs show and change the server's value.
   - If the server cannot be reached, that shows, the value cannot be changed, and that Mac does not take the feedback instead.
   - If a Mac that is not the server turns on "Help with feedback", the server hands it the items that overflow its own slots (1–3 at a time, decided by the server alone, 11/23). If that Mac is off for more than 3 minutes, the server releases its claims and hands them out again.
   - Without a server, each Mac uses its own value, and with it on in several Macs only the computer that claims an item first takes it (the claiming computer is written to the personal repository).
-- Even with the Macs off, a scheduled task on claude.ai answers and fixes feedback on the agent's turn (once a night; during the day only when you ask). Turn it on or off with "Handle in the cloud" in Settings › Agents › App feedback; the value is written to `feedback/cloud.yaml` in the personal repository, which both Macs and the task read. Auto handling on the Macs keeps running while it is on, and whichever side claims an item first takes it (11/20).
-- When the scheduled task or a conversation starts handling, it writes to `feedback/handoff.yaml` that it took the item and pushes it, and others skip that item. A taken item shows who took it, when, and when the claim lapses. If the taker vanishes before finishing, the claim lapses after three hours; to not wait, you release it at once (11/9).
+- Even with the Macs off, a scheduled task on claude.ai answers and fixes feedback on the agent's turn (once a night; during the day only when the user asks). Turn it on or off with "Handle in the cloud" in Settings › Agents › App feedback; the value is written to `feedback/cloud.yaml` in the personal repository, which both Macs and the task read. Auto handling on the Macs keeps running while it is on, and whichever side claims an item first takes it (11/20).
+- When the scheduled task or a conversation starts handling, it writes to `feedback/handoff.yaml` that it took the item and pushes it, and others skip that item. A taken item shows who took it, when, and when the claim lapses. If the taker vanishes before finishing, the claim lapses after three hours; to not wait, the user releases it at once (11/9).
 ### Purpose
-- Agents handle piled-up feedback without you handing off each item, and several places never fix the same item twice.
+- Agents handle piled-up feedback without the user handing off each item, and several places never fix the same item twice.
 ### Intent
 - One conversation takes one feedback item to the end, and one place (the server, or whoever claims first) decides who takes it.
 ### Done when
-- You actually use hand-off and auto handling in your research.
-- You leave auto handling on and see new feedback handed to a conversation on its own.
-- You keep two Macs and the cloud on and see each item taken by only one of them.
+- The user actually uses hand-off and auto handling in their research.
+- The user leaves auto handling on and sees new feedback handed to a conversation on its own.
+- The user keeps two Macs and the cloud on and sees each item taken by only one of them.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide to turn the Feedback extension off.
+- The user decides to turn the Feedback extension off.
 ### Keep
 - One item is taken by only one conversation and one computer. Claims are written to the personal repository.
 - When a server is set and cannot be reached, another Mac does not take feedback instead.
@@ -102,11 +102,11 @@ code:
 ### Decisions
 - 2026-10-22 Hand feedback to an app-fix conversation from the Feedback screen (#237).
 - 2026-11-05 Turn cloud feedback handling on and off in the app (#371).
-- 2026-11-09 A claim lapses after three hours, and the screen shows who took it and lets you release it at once (#398).
+- 2026-11-09 A claim lapses after three hours, and the screen shows who took it and lets the user release it at once (#398).
 - 2026-11-19 Turn right-away hand-off on and off from the Feedback screen (#480).
-- 2026-11-20 A verdict you say in the conversation is recorded as if chosen on the screen (#494).
+- 2026-11-20 A verdict the user says in the conversation is recorded as if chosen on the screen (#494).
 - 2026-11-20 With cloud handling on, auto handling on the Macs keeps running and skips only items the cloud claimed (#529).
 - 2026-11-20 Turning auto handling on hands off waiting feedback right away, as many as free slots allow (#550).
 - 2026-11-21 With a server set, feedback hand-off and auto handling are set in one place, the server (#552).
 - 2026-11-23 When the server's slots are full, it hands overflowing feedback to a Mac with "Help with feedback" on (#643).
-- 2026-12-02 One conversation per feedback item, and a feedback conversation waiting for your answer frees its slot as "resting" (#956).
+- 2026-12-02 One conversation per feedback item, and a feedback conversation waiting for the user's answer frees its slot as "resting" (#956).

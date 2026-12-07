@@ -8,10 +8,10 @@ component: 현황판
 title: { ko: 확인 항목과 할 일, en: To check and to-do }
 goal:
   ko: 사용자는 현황판에서 지금 자기가 볼 것과 남은 할 일을 따로 보고, 그 자리에서 할 일을 끝낸다.
-  en: On the dashboard you see what you need to look at now and your open to-dos separately, and you finish a to-do right there.
+  en: On the dashboard the user sees what they need to look at now and their open to-dos separately, and finishes a to-do right there.
 summary:
   ko: 현황판의 두 위젯입니다. 확인 항목은 검토 · 고침 · 멈춤을 사용자 차례부터 보이고, 할 일은 남은 할 일을 마감이 이른 순으로 보입니다.
-  en: Two widgets of the dashboard. To check shows review, edits and blocked, your turn first; To-do shows open to-dos, earliest deadline first.
+  en: Two widgets of the dashboard. To check shows review, edits and blocked, the user's turn first; To-do shows open to-dos, earliest deadline first.
 code:
   - apps/web/src/OverviewWidgets.tsx
   - apps/web/src/workRecords.ts
@@ -50,33 +50,33 @@ code:
 - 2026-12-06 못 보인 줄은 「n개 더 보기」로 위젯 안에서 편다(#1071, 사용자 결정 「더 보기로 통일」). 그 전에는 마지막 줄 아래 「+3」이 그 묶음의 화면을 열었다.
 
 <!-- en -->
-- The former single "Work" widget was split into "To check" and "To-do" by your decision of 12/6. Both show as many rows as their height allows, and rows that do not fit open inside the widget with "Show n more". With nothing to show, a widget does not collapse but keeps one empty line ("Nothing to check." · "No to-dos left."). The faint number next to the title is the widget's row count.
-- To check mixes three groups (waiting for review · agent edits · blocked notes), your turn first, in group order.
+- The former single "Work" widget was split into "To check" and "To-do" by the user's decision of 12/6. Both show as many rows as their height allows, and rows that do not fit open inside the widget with "Show n more". With nothing to show, a widget does not collapse but keeps one empty line ("Nothing to check." · "No to-dos left."). The faint number next to the title is the widget's row count.
+- To check mixes three groups (waiting for review · agent edits · blocked notes), the user's turn first, in group order.
   - Only when two or more groups have rows does a row for picking a group appear; pick one to see only that list. Picking another group folds the opened list again.
-  - Orange counts go only on review and edits, which are your turn (11/29).
+  - Orange counts go only on review and edits, which are the user's turn (11/29).
   - When groups are mixed, each row carries its group as a tag. Blocked notes carry no tag, because the orange dot already says it.
   - "See all" opens that group's screen when there is one group (Records for review and blocked, Edit review for edits), and Records when they are mixed.
 - To-do shows only open to-dos, earliest deadline first. "See all" opens Records filtered to to-dos.
-- Click the done box of a to-do row and the to-do is done at once. There is no confirmation; you can reopen it under Done in Records. If it fails, a notice says why. Click the rest of the row to see that item in the to-dos of Records. You write to-dos in Records.
+- Click the done box of a to-do row and the to-do is done at once. There is no confirmation; the user can reopen it under Done in Records. If it fails, a notice says why. Click the rest of the row to see that item in the to-dos of Records. The user writes to-dos in Records.
 - A blocked note row has "Reopen".
-- To check keeps the old Work widget's layout id `work`, so a layout saved before the split keeps it in place and at its saved height. To-do (`todo`) is not in such a layout, so it shows once you add it with "+ Widget" or go back with "Default".
+- To check keeps the old Work widget's layout id `work`, so a layout saved before the split keeps it in place and at its saved height. To-do (`todo`) is not in such a layout, so it shows once the user adds it with "+ Widget" or goes back with "Default".
 ### Purpose
-- On the dashboard, what you need to judge now and what you do yourself were mixed in one widget and hard to tell apart.
+- On the dashboard, what the user needs to judge now and what the user does themselves were mixed in one widget and hard to tell apart.
 ### Intent
-- Split what you look at (To check) and what you do (To-do) into two widgets, and put what is your turn first.
+- Split what the user looks at (To check) and what the user does (To-do) into two widgets, and put what is the user's turn first.
 ### Done when
-- You actually use the To check and To-do widgets in your research.
-- You finish a to-do on the dashboard in one step.
-- You see To check in place in a layout saved before the split.
+- The user actually uses the To check and To-do widgets in the user's research.
+- The user finishes a to-do on the dashboard in one step.
+- The user sees To check in place in a layout saved before the split.
 ### Out of scope
-- You write to-dos in Records. The dashboard does not write them.
+- The user writes to-dos in Records. The dashboard does not write them.
 ### Stop when
-- You decide it is better to see the two widgets as one again.
+- The user decides it is better to see the two widgets as one again.
 ### Keep
 - To check keeps the layout id `work`. If it changes, the widget disappears from saved layouts.
-- Orange counts are only for your turn.
+- Orange counts are only for the user's turn.
 - Finishing a to-do asks no confirmation, so it must stay possible to reopen it in Records.
 ### Decisions
-- 2026-11-29 With four groups to pick from, use a select and show your-turn total as one orange count.
-- 2026-12-06 Split the Work widget into To check and To-do (#1066, your decision).
-- 2026-12-06 Rows that do not fit open inside the widget with "Show n more" (#1071, your decision "use Show more everywhere"). Before, "+3" under the last row opened that group's screen.
+- 2026-11-29 With four groups to pick from, use a select and show the user's-turn total as one orange count.
+- 2026-12-06 Split the Work widget into To check and To-do (#1066, the user's decision).
+- 2026-12-06 Rows that do not fit open inside the widget with "Show n more" (#1071, the user's decision "use Show more everywhere"). Before, "+3" under the last row opened that group's screen.

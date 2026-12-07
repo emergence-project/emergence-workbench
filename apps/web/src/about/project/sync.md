@@ -8,7 +8,7 @@ component: 저장소
 title: { ko: 저장소와 동기화, en: Repositories and sync }
 goal:
   ko: 사용자는 모든 프로젝트의 저장소가 GitHub와 같은지 한 곳에서 보고, 원고를 잃지 않는 조건에서 버튼 하나로 맞춘다.
-  en: You see in one place whether every project's repository matches GitHub, and you match it with one button without losing your writing.
+  en: The user sees in one place whether every project's repository matches GitHub, and matches it with one button without losing their writing.
 summary:
   ko: 모든 프로젝트의 저장소가 GitHub와 같은지 한 표로 보고 동기화합니다. 받기는 빨리 감기만 하고, 양쪽에 새 커밋이 있으면 서로 다른 파일일 때만 합칩니다.
   en: Shows in one table whether each project's repository matches GitHub, and syncs it. Pulling only fast-forwards, and when both sides have new commits it merges only when they changed different files.
@@ -45,7 +45,7 @@ code:
 - 사용자는 다른 맥에서 올린 커밋을 동기화하기 한 번으로 받는다.
 - 사용자는 양쪽에 새 커밋이 있을 때 「합치기」로 올리고, 같은 파일이 걸리면 그 파일 목록을 본다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 같은 파일이 걸린 합치기를 앱이 대신 풀어야 한다는 요청이 생기면, 원고를 잃지 않는다는 원칙과 함께 다시 정합니다.
 ### 지킬 것
@@ -73,28 +73,28 @@ code:
 - The "App" group of the table has a row for the personal repository (feedback, handling records, common rules) (11/9). The feedback screen shows handling records pulled from this repository, so when a pull fails the row shows "Couldn't pull" with the reason, and Sync pushes remaining feedback and pulls right away. An app installed from the installer (no personal repository) has no such group.
 - When the `workbench/` folder exists only on this computer and was never committed to git, the dashboard and Status show "workbench/ is not on GitHub yet" (10/30). Left as is, other computers and cloud agents cannot see the notes, flows or records.
   - "Commit and upload" commits only the files inside `workbench/` and pushes them to GitHub. Other files in the repository are left alone, and the app's own `STATUS.md` and compile folder are excluded through `workbench/.gitignore`. Once uploaded, the notice goes away.
-  - If you created the folder when you added the project, you see this notice on the dashboard right after adding it.
+  - If the user created the folder when the user added the project, the user sees this notice on the dashboard right after adding it.
   - A repository with no GitHub address (remote), such as a project made with "Start new", is taken as used on this computer only, and the notice does not show.
 ### Purpose
 - The folder on the Mac is a copy of GitHub, so two computers and cloud agents see the same notes and records only when the folder matches GitHub.
 ### Intent
-- Sync every project in one place, and let the app stop and tell you when a step could overwrite your writing.
+- Sync every project in one place, and let the app stop and tell the user when a step could overwrite the user's writing.
 ### Done when
-- You actually use the repositories table and Sync in your research.
-- You pull commits pushed from your other Mac with one Sync.
-- When both sides have new commits, you push with "Merge", and when the same files are involved you see the list of those files.
+- The user actually uses the repositories table and Sync in the user's research.
+- The user pulls commits pushed from the user's other Mac with one Sync.
+- When both sides have new commits, the user pushes with "Merge", and when the same files are involved the user sees the list of those files.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- If you ask the app to resolve merges that touch the same files, decide again together with the principle that your writing is never lost.
+- If the user asks the app to resolve merges that touch the same files, decide again together with the principle that the user's writing is never lost.
 ### Keep
-- Pulling only fast-forwards. When the same files are involved, nothing changes and the app tells you.
+- Pulling only fast-forwards. When the same files are involved, nothing changes and the app tells the user.
 - Uncommitted changes are never committed.
 - Keep the state before merging in `refs/workbench/before-merge`.
 - Sync stays in one place, Repositories on the rail.
 ### Decisions
 - 2026-10-28 Sync and switching back to main with one button on the Repository page (#282).
-- 2026-10-30 When `workbench/` is not on GitHub, tell you and offer "Commit and upload" (#317).
+- 2026-10-30 When `workbench/` is not on GitHub, tell the user and offer "Commit and upload" (#317).
 - 2026-10-31 Repositories move to the rail, and the repositories of all projects show in one table (#348).
 - 2026-11-05 When both sides have new commits, "Merge" (#376).
 - 2026-11-09 The repositories table has a row for the personal repository and shows why feedback could not be pulled (#411).

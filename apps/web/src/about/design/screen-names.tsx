@@ -19,7 +19,7 @@ const KO: [string, string][] = [
   ['툴팁', '가리키면 뜨는 작은 이름'],
   ['메뉴', '버튼 아래 펼치는 목록. 고른 글 메뉴(검정) · 하이라이트 메뉴(흰색)'],
   ['창', '화면 위에 뜨는 작은 창(수정 창, 내보내기 설정 창, 확인)'],
-  ['입력란', '글을 적는 칸'],
+  ['입력란', '글을 적는 곳'],
   ['카드 · 만들기 카드', '모서리가 둥근 상자. 줄 맨 앞의 점선 카드가 만들기 카드'],
   ['알림', '잠깐 뜨는 한 줄("지웠습니다 · 되돌리기")'],
   ['기록 · 하이라이트 · 코멘트', '메모 · 할 일 · 질문 · 하이라이트(고른 글에 네 색을 칠한 것). 연구 내용에 남기는 말이 코멘트, 앱 화면에 남기는 말은 피드백'],
@@ -46,7 +46,7 @@ const EN: [string, string][] = [
   ['Card · new card', 'A rounded box. The dashed card at the start of a row is the new card'],
   ['Toast', 'A one-line message that shows briefly ("Deleted · Undo")'],
   ['Record · highlight · comment', 'Memo · to-do · question · highlight (selected text painted in one of four colours). Words left on research content are comments; words left on the app screen are feedback'],
-  ['Check', 'Things the app gathered for you to look at (Library home)'],
+  ['Check', 'Things the app gathered for the user to look at (Library home)'],
 ]
 
 const items = (rows: [string, string][]) => rows.map(([name, meaning]) => ({ text: <><b>{name}</b>: {meaning}</> }))

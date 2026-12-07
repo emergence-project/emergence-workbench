@@ -8,10 +8,10 @@ component: 글
 title: { ko: 주장 하나의 노트, en: Single-claim notes }
 goal:
   ko: 사용자는 보조정리 · 유도 · 계산 · 열린 문제 하나를 노트 하나로 쓰고, 멈춘 노트에는 다시 열 조건과 근거를 남긴다.
-  en: You write one lemma, derivation, calculation or open problem as one note, and you leave the reopen condition and the grounds in a blocked note.
+  en: The user writes one lemma, derivation, calculation or open problem as one note, and leaves the reopen condition and the grounds in a blocked note.
 summary:
   ko: 사용자는 주장 하나도 노트 하나로 씁니다. 멈춘 노트의 다시 열 조건은 `note.yaml`의 `resume`에 적고, 편집기의 두 안내가 멈춘 근거와 계산 근거를 적게 돕습니다.
-  en: You write a single claim as one note. The reopen condition of a blocked note goes in `resume` of `note.yaml`, and two prompts in the editor help you write the grounds for blocking and for a calculation.
+  en: The user writes a single claim as one note. The reopen condition of a blocked note goes in `resume` of `note.yaml`, and two prompts in the editor help the user write the grounds for blocking and for a calculation.
 code:
   - apps/web/src/auxNoteCommands.ts
   - apps/server/src/noteMeta.ts
@@ -31,7 +31,7 @@ code:
 - 사용자는 주장 하나의 노트를 실제 연구에 쓴다.
 - 사용자는 멈춘 노트를 다시 열 때 `resume`과 멈춘 근거를 읽고 이어 간다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 주장마다 노트를 두는 것이 너무 잘다고 판단할 때.
 ### 지킬 것
@@ -40,23 +40,23 @@ code:
 - 2026-10-27 블록 노트를 없애고 같은 이름의 노트 폴더로 옮긴다(#277).
 
 <!-- en -->
-- You also write a single claim as one note. A claim is a lemma, a derivation, a calculation or an open problem. The note is one folder in a topic folder. The folder holds `note.md` or `main.tex`, and `note.yaml`.
+- The user also writes a single claim as one note. A claim is a lemma, a derivation, a calculation or an open problem. The note is one folder in a topic folder. The folder holds `note.md` or `main.tex`, and `note.yaml`.
 - The app moved the old block notes (`workbench/blocks/`) into note folders with the same names.
 - Write research questions in the body of an "open question" note. The side memo holds only to-dos.
 - Write the reopen condition of a blocked note in `resume` of `note.yaml`.
-- The "/" menu of the note editor inserts two optional prompts. "Blocked record (optional)" inserts prompts for the goal and assumptions, the grounds for blocking (equations, counterexamples, places in the literature) and the reopen condition. "Calculation and result grounds (optional)" inserts prompts for the result files, the code commit, the main inputs and the range that you checked.
+- The "/" menu of the note editor inserts two optional prompts. "Blocked record (optional)" inserts prompts for the goal and assumptions, the grounds for blocking (equations, counterexamples, places in the literature) and the reopen condition. "Calculation and result grounds (optional)" inserts prompts for the result files, the code commit, the main inputs and the range that the user checked.
 - The reading view and the PDF do not show empty items and prompt text.
 ### Purpose
 - If each small claim is a different kind of text, it is hard to find the claim again and continue it.
 ### Intent
 - A single claim is also a normal note, and the grounds for blocking or for a calculation stay in that note.
 ### Done when
-- You actually use single-claim notes in your research.
-- When you reopen a blocked note, you read `resume` and the grounds for blocking and continue.
+- The user actually uses single-claim notes in the user's research.
+- When the user reopens a blocked note, the user reads `resume` and the grounds for blocking and continues.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide that one note for each claim is too small.
+- The user decides that one note for each claim is too small.
 ### Keep
 - The two prompts are optional. Empty items and prompt text do not show in the reading view or the PDF.
 ### Decisions

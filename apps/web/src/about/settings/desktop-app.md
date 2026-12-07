@@ -8,10 +8,10 @@ component: 앱 창
 title: { ko: 앱으로 열기, en: Open as an app }
 goal:
   ko: 사용자는 바탕화면 아이콘 하나로 앱을 자기 창에 열고, 창을 닫아도 서버와 에이전트 대화가 계속 돈다.
-  en: You open the app in its own window from one desktop icon, and the server and agent conversations keep running when you close the window.
+  en: The user opens the app in its own window from one desktop icon, and the server and agent conversations keep running when they close the window.
 summary:
   ko: 바탕화면의 Emergence Workbench 아이콘으로 엽니다. 맥에 Rust가 있으면 크롬 대신 자기 창(Tauri)으로 열고, 창만 닫히고 서버는 계속 돕니다. 창 크기 · 자리와 마지막에 보던 화면을 기억합니다. Rust가 없으면 크롬의 전용 창으로 엽니다.
-  en: Open it from the Emergence Workbench icon on the desktop. If the Mac has Rust, it opens in its own window (Tauri) instead of Chrome; closing the window leaves the server running. It remembers the window size and place and the last screen you saw. Without Rust it opens in a dedicated Chrome window.
+  en: Open it from the Emergence Workbench icon on the desktop. If the Mac has Rust, it opens in its own window (Tauri) instead of Chrome; closing the window leaves the server running. It remembers the window size and place and the last screen the user saw. Without Rust it opens in a dedicated Chrome window.
 code: [apps/server/src/appKey.ts]
 ---
 <!-- ko -->
@@ -28,7 +28,7 @@ code: [apps/server/src/appKey.ts]
 - 사용자는 바탕화면 아이콘으로 앱을 열고, 다시 열면 마지막에 보던 화면이 뜬다.
 - 사용자가 창을 닫아도 에이전트 대화가 계속 돈다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 브라우저 탭으로 쓰는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -42,24 +42,24 @@ code: [apps/server/src/appKey.ts]
 <!-- en -->
 - Open it from the "Emergence Workbench" icon on the desktop.
 - If the Mac has Rust, the install makes this app its own window (Tauri) instead of Chrome. Closing the window leaves the server running, and outside links such as papers and GitHub open in the default browser.
-- It remembers the window size and place and the last screen you saw, and its menu has Settings (⌘,), Check for updates and Refresh (⌘R).
+- It remembers the window size and place and the last screen the user saw, and its menu has Settings (⌘,), Check for updates and Refresh (⌘R).
 - Without Rust it opens in a dedicated Chrome window.
 ### Purpose
-- As a browser tab the app gets lost among other tabs, and closing the tab loses the screen you were working on.
+- As a browser tab the app gets lost among other tabs, and closing the tab loses the screen the user was working on.
 ### Intent
 - Open the app in its own window, and keep the server running when the window closes.
 ### Done when
-- You actually use the app window in your research.
-- You open the app from the desktop icon, and when you open it again the last screen you saw shows.
-- Agent conversations keep running when you close the window.
+- The user actually uses the app window in their research.
+- The user opens the app from the desktop icon, and when they open it again the last screen they saw shows.
+- Agent conversations keep running when the user closes the window.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide it is better to use the app in a browser tab.
+- The user decides it is better to use the app in a browser tab.
 ### Keep
 - Closing the window leaves the server running.
 - Outside links open in the default browser.
 ### Decisions
 - 2026-10-30 The app opens in its own window (Tauri) instead of Chrome (#328).
-- 2026-10-30 It gets a Mac menu and remembers the window place and the screen you saw (#329).
+- 2026-10-30 It gets a Mac menu and remembers the window place and the screen the user saw (#329).
 - 2026-10-30 If the Dock points at the old Chrome window, it is switched to the new window (#333).

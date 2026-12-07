@@ -8,7 +8,7 @@ component: 프로젝트 정보
 title: { ko: 규칙, en: Rules }
 goal:
   ko: 사용자는 에이전트가 이 저장소에서 먼저 읽는 규칙과 결정을 한 쪽에서 본다.
-  en: You see on one page the rules and decisions that agents read first in this repository.
+  en: The user sees on one page the rules and decisions that agents read first in this repository.
 summary:
   ko: 「프로젝트 정보」의 규칙은 에이전트가 이 저장소에서 먼저 읽는 것(`AGENTS.md` · `CLAUDE.md`, `STATUS.md`의 규칙 절, 결정)을 읽기 전용으로 보입니다.
   en: Rules in "Project info" shows, read only, what agents read first in this repository (`AGENTS.md` · `CLAUDE.md`, the rule sections of `STATUS.md`, and decisions).
@@ -33,7 +33,7 @@ mcp: [rules]
 ### 범위 밖
 - 규칙 쪽에서 규칙을 고치지 않습니다. 고치려면 저장소의 파일을 고칩니다.
 ### 중단 조건
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
 - 규칙 쪽은 읽기 전용입니다.
 - 에이전트가 읽는 규칙과 같은 글을 보입니다.
@@ -46,16 +46,16 @@ mcp: [rules]
 - The Rules page is read only. To change the rules, edit the files in the repository. The common rules are edited in Settings › Agents › Common rules.
 - The knowledge library (agents call it `_library`) is not a project. But when a conversation on the knowledge screen asks for rules or status (`rules` · `project_status`), the app answers with the library folder's `AGENTS.md` · `CLAUDE.md` and a short status (what it is, which tools to use, questions and instructions to answer) (12/2).
 ### Purpose
-- You want to check, in the same text, what agents read before they work.
+- The user wants to check, in the same text, what agents read before they work.
 ### Intent
 - The source of the rules is the repository's files, and the app only gathers and shows them.
 ### Done when
-- You actually use the Rules page in your research.
-- You check the rules and decisions that agents read on one page.
+- The user actually uses the Rules page in the user's research.
+- The user checks the rules and decisions that agents read on one page.
 ### Out of scope
 - The Rules page does not edit rules. To change them, edit the files in the repository.
 ### Stop when
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
 - The Rules page is read only.
 - It shows the same text of the rules that agents read.

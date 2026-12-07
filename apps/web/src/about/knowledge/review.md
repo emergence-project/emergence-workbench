@@ -8,7 +8,7 @@ component: 지식
 title: { ko: 개념노트 확인과 잠금, en: Reviewing and locking concept notes }
 goal:
   ko: 사용자는 확인한 개념노트와 확인할 개념노트를 구별하고, 다 된 노트를 잠가 아무도 고치지 않게 한다.
-  en: You tell reviewed concept notes from the ones to review, and lock a finished note so that nobody edits it.
+  en: The user tells reviewed concept notes from the ones to review, and locks a finished note so that nobody edits it.
 summary:
   ko: 앱이 빈 절 · TODO · 틀뿐인 노트에 「미완성」을 붙이고, 사람은 「확인함」 하나만 누릅니다. 확인한 뒤 본문이 바뀌면 다시 확인하라고 표시합니다. 잠긴 노트는 앱도 에이전트도 고치지 않습니다.
   en: The app marks empty sections, TODO marks and skeleton notes as "Unfinished", and a person presses only "Reviewed". If the body changes after review, the note is marked for review again. Neither the app nor agents edit a locked note.
@@ -31,7 +31,7 @@ code:
 - 사용자는 확인한 뒤 바뀐 개념노트를 다시 확인할 것으로 본다.
 - 사용자는 잠근 개념노트가 에이전트의 고침 없이 그대로인 것을 본다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 개념노트마다 확인을 표시할 필요가 없다고 판단할 때.
 ### 지킬 것
@@ -47,17 +47,17 @@ code:
 - The status line in Info shows Reviewed with its date, or Not reviewed or Edited after review. It also shows "Unfinished" with its reasons when the app finds them, and "Locked" when the note is locked.
 - Turn on the pencil in the Info header row to choose Not reviewed or Reviewed and to lock the note.
 ### Purpose
-- When agents and people write concept notes together and you cannot see what a person reviewed, definitions that nobody reviewed go into research.
+- When agents and people write concept notes together and the user cannot see what a person reviewed, definitions that nobody reviewed go into research.
 ### Intent
 - The app adds what it can judge (Unfinished), and a person only reviews. What changes after review needs review again.
 ### Done when
-- You actually use the review status of concept notes in your research.
-- You see a concept note that changed after review as one to review again.
-- You see that a locked concept note stays as it is, with no agent edits.
+- The user actually uses the review status of concept notes in the user's research.
+- The user sees a concept note that changed after review as one to review again.
+- The user sees that a locked concept note stays as it is, with no agent edits.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide that concept notes do not need a review mark.
+- The user decides that concept notes do not need a review mark.
 ### Keep
 - The only status a person sets is "Reviewed". Only the app adds "Unfinished".
 - When the body changes after review, the note goes back to not reviewed.

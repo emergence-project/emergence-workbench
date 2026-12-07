@@ -8,10 +8,10 @@ component: 백그라운드 일
 title: { ko: 백그라운드 일, en: Background work }
 goal:
   ko: 사용자는 에이전트가 뒤에서 돌리는 하위 에이전트와 명령이 무엇이고, 허락을 기다리는지, 끝났는지를 작업 현황 한 곳에서 본다.
-  en: You see in one place, Work status, which sub-agents and commands the agent runs in the background, and whether they wait for permission or have finished.
+  en: The user sees in one place, Work status, which sub-agents and commands the agent runs in the background, and whether they wait for permission or have finished.
 summary:
   ko: 에이전트 대화의 작업 현황에 하위 에이전트와 뒤에서 도는 명령 · 모니터가 한 줄씩 보입니다. 허락을 기다리면 「답하기」로 답할 카드에 넘기고, 끝나면 결과 한 줄, 도는 일은 그 일만 멈출 수 있습니다.
-  en: An agent conversation's Work status lists sub-agents and background commands and monitors, one row each. A row waiting for permission sends you to its card with Answer, a finished row shows a one-line result, and you can stop just one running job.
+  en: An agent conversation's Work status lists sub-agents and background commands and monitors, one row each. A row waiting for permission sends the user to its card with Answer, a finished row shows a one-line result, and the user can stop just one running job.
 code:
   - apps/web/src/AgentJobs.tsx
   - apps/web/src/backgroundJobs.ts
@@ -28,7 +28,7 @@ code:
 - 앞에서 도는 보통 명령(끝날 때까지 기다리는 셸 명령)은 대화의 단계 줄로 보이고 여기에는 넣지 않습니다. 뒤로 보내면 여기에 옵니다. 무엇이 도는지 알 수 없는 실행기(Codex 등)는 예전처럼 「백그라운드 명령 n개가 도는 중」 한 줄입니다.
 - 서버는 Claude Agent SDK가 알리는 일 사건(task_started · task_updated · task_progress · task_notification · background_tasks_changed)과 허락 요청의 하위 에이전트 id로 대화마다 목록을 만들어 대화 응답의 `jobs`로 보냅니다(대화마다 30개까지, 오래 끝난 것부터 버림).
 ### 목적
-- 에이전트가 뒤에서 무엇을 돌리고, 그중 무엇이 나를 기다리는지 한 곳에서 알아봅니다.
+- 에이전트가 뒤에서 무엇을 돌리고, 그중 무엇이 사용자를 기다리는지 한 곳에서 알아봅니다.
 ### 의도
 - 백그라운드 일은 작업 현황 한 곳에서만 보입니다. 허락은 새 화면을 만들지 않고 이미 있는 답할 카드로 보냅니다.
 ### 종결 조건
@@ -52,7 +52,7 @@ code:
 <!-- en -->
 - When the agent starts a sub-agent (the Agent tool) or runs a command or monitor in the background, it shows as one row under **Background n** in **Work status** (11/30 feedback, option A). A row is the kind (for a sub-agent also its type), the name, the time taken and the state.
   - Rows waiting for permission come first, then running ones (oldest first), then finished ones (latest first); three finished rows show and "Show n more finished" opens the rest.
-  - The states are waiting for permission (your turn), running, done, stopped and failed.
+  - The states are waiting for permission (the user's turn), running, done, stopped and failed.
 - **Waiting for permission**: when a sub-agent asks to run a command, its row shows the tool, the head of the command and Answer. Answer moves the card dock above the input to that card. That card is the only permission screen.
 - Each row's one-line description is the command line (first line) for a command, the one-line result for a finished job (the reason if it failed), or the progress line a running sub-agent sends.
 - The × on a running job stops **only that job**. The conversation's turn and the other jobs go on. Once the agent closes (idle close, or the app restarts) the running jobs end with it and show as Stopped.
@@ -60,18 +60,18 @@ code:
 - An ordinary foreground command (a shell command the turn waits on) shows as a step in the conversation, not here; once moved to the background it appears here. Runners that do not say what runs (Codex and others) keep the old single line "n background commands running".
 - The server builds the list per conversation from the Claude Agent SDK's job events (task_started, task_updated, task_progress, task_notification, background_tasks_changed) and the sub-agent id on permission requests, and sends it as `jobs` in the conversation reply (up to 30 per conversation, dropping the oldest finished first).
 ### Purpose
-- See in one place what the agent runs in the background and which of it is waiting for you.
+- See in one place what the agent runs in the background and which of it is waiting for the user.
 ### Intent
 - Background work shows only in Work status. Permission does not get a new screen; it goes to the existing card dock.
 ### Done when
-- You actually use the background work list in your research.
-- You spot a sub-agent waiting for permission in the list and answer it with Answer.
-- You stop just one background job you do not need.
+- The user actually uses the background work list in their research.
+- The user spots a sub-agent waiting for permission in the list and answer it with Answer.
+- The user stops just one background job they do not need.
 ### Out of scope
 - Turning on the sub-agent progress summaries (SDK agentProgressSummaries). They fork the sub-agent every 30 seconds to summarize, which costs tokens.
 - A new right-sidebar button for background work.
 ### Stop when
-- You decide it is better to see background work only as a line in the conversation.
+- The user decides it is better to see background work only as a line in the conversation.
 ### Keep
 - Answer permission only with the card dock above the input. Do not build a second permission screen in Work status.
 - Only a failed job shows as failed. A job the user stopped shows as stopped.

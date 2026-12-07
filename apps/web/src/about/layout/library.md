@@ -5,7 +5,7 @@ tier: core
 title: { ko: 라이브러리, en: Library }
 summary:
   ko: 프로젝트를 넘어 다시 쓰는 지식 · 논문 · 그림을 한곳에 쌓습니다. 라이브러리 저장소 하나에 있어 한 곳에서 고치면 그것을 쓰는 모든 연구에 반영됩니다.
-  en: Collects the knowledge, papers and figures that you use again across projects in one place. They live in one library repository, so a change in one place reaches every project that uses it.
+  en: Collects the knowledge, papers and figures that the user uses again across projects in one place. They live in one library repository, so a change in one place reaches every project that uses it.
 ---
 <!-- ko -->
 - 라이브러리는 앱 설정의 `library:`가 가리키는 라이브러리 저장소 하나입니다. 개념노트는 `concepts/`, 문헌노트는 `papers/`, 논문 목록은 `papers.yaml`, 참고문헌은 `references.bib`, 그림은 `figures/`, 공부는 `study/`, 분류는 `subjects.yaml`, 공용 서식은 `preamble/`, 개념노트와 논문의 기록은 `workbench/comments/`에 있습니다. 형식은 `docs/repo-format.md` §10입니다.
@@ -22,19 +22,19 @@ summary:
 ### 지킬 것
 - 정의는 한 곳에만 씁니다. 한 연구에서만 쓰는 것은 그 연구 저장소에, 두 연구 이상이 쓰는 것은 라이브러리에 둡니다.
 - 프로젝트 그림이 같은 이름의 공용 그림보다 앞섭니다.
-- 개념노트 · 논문 · 그림의 정보 칸은 문서 하나의 양식(기본정보 · 그 종류의 절 · 연결)을 함께 씁니다.
+- 개념노트 · 논문 · 그림의 정보 패널은 문서 하나의 양식(기본정보 · 그 종류의 절 · 연결)을 함께 씁니다.
 ### 결정
 - 2026-11-08 같은 GitHub 계정의 여러 컴퓨터가 같은 프로젝트 · 라이브러리 · 논문을 본다(#391).
 - 2026-11-28 지식 · 문헌 · 그림은 본체 저장소에 둔다(#782). 까닭: 다른 기능이 읽는 파일 형식의 주인은 본체다.
-- 2026-11-30 개념노트 · 논문 · 그림의 정보 칸을 문서 하나의 양식으로 맞춘다(#832, #834, #836). 까닭: 사용자 결정 「화면 결정 모음」 8d–8f.
+- 2026-11-30 개념노트 · 논문 · 그림의 정보 패널을 문서 하나의 양식으로 맞춘다(#832, #834, #836). 까닭: 사용자 결정 「화면 결정 모음」 8d–8f.
 
 <!-- en -->
 - The library is one library repository that the `library:` setting points to. Concept notes are in `concepts/`, literature notes in `papers/`, the list of papers in `papers.yaml`, the bibliography in `references.bib`, figures in `figures/`, study in `study/`, subjects in `subjects.yaml`, shared LaTeX headers in `preamble/`, and the records of concept notes and papers in `workbench/comments/`. Format: `docs/repo-format.md` §10.
 - All computers that sign in with the same GitHub account see the same library.
 ### Purpose
-- Collect the knowledge, papers and figures that you use again across projects in one place.
+- Collect the knowledge, papers and figures that the user uses again across projects in one place.
 ### Intent
-- A concept that you checked in one research project, and a paper that you read, become the start of the next project.
+- A concept that the user checked in one research project, and a paper that they read, become the start of the next project.
 ### Components
 - **Knowledge** — concept notes (one piece of knowledge that several projects use again) and the knowledge map that draws the links between them. Seen in Rail › Knowledge.
 - **Papers** — the papers and books in the library, their PDFs, literature notes (the summary of one paper), the records on papers, and recommended papers. The reference materials of a project also lead to the paper library. Seen in Rail › Papers.
@@ -43,8 +43,8 @@ summary:
 ### Keep
 - Write a definition in one place only. What one research project uses goes in that project's repository; what two or more use goes in the library.
 - A project figure wins over a shared figure of the same name.
-- The Info columns of concept notes, papers and figures share one document form (basic info, the section of that kind, connections).
+- The Info panels of concept notes, papers and figures share one document form (basic info, the section of that kind, connections).
 ### Decisions
 - 2026-11-08 All computers of the same GitHub account see the same projects, library and papers (#391).
 - 2026-11-28 Knowledge, literature and figures stay in the core repositories (#782). Why: the core owns the file formats that other features read.
-- 2026-11-30 The Info columns of concept notes, papers and figures use one document form (#832, #834, #836). Why: your decision "screen decisions" 8d–8f.
+- 2026-11-30 The Info panels of concept notes, papers and figures use one document form (#832, #834, #836). Why: the user's decision "screen decisions" 8d–8f.

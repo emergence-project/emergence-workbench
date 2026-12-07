@@ -7,10 +7,10 @@ definition: ext/flow
 title: { ko: 흐름, en: Flow }
 goal:
   ko: 사용자는 예 · 아니오로 답할 질문 하나를 열고, 주장마다 다른 쪽이 판정한 시도를 근거로 쌓아, 근거가 선 주장을 승인해 답을 닫는다.
-  en: You open one yes/no question, build grounds for each claim from attempts judged by someone other than the worker, and close the answer by approving the claims that hold.
+  en: The user opens one yes/no question, builds grounds for each claim from attempts judged by someone other than the worker, and closes the answer by approving the claims that hold.
 summary:
   ko: 예 · 아니오로 답할 질문 하나 아래에 주장을 세우고, 주장마다 시도를 근거로 달아 판정합니다. 판정은 작업한 쪽이 아닌 쪽이 하고, 주장을 사실로 받아들이는 일은 흐름을 닫을 때 사용자만 합니다. 실제 연구에서 아직 쓰이지 않아 보류 중입니다.
-  en: One yes/no question with claims under it, each claim judged on the attempts that back it. The side that did not do the work gives the verdict, and only you accept a claim as fact, when you close the flow. It is on hold because it has not been used in real research yet.
+  en: One yes/no question with claims under it, each claim judged on the attempts that back it. The side that did not do the work gives the verdict, and only the user accepts a claim as fact, when the user closes the flow. It is on hold because it has not been used in real research yet.
 code:
   - apps/web/src/Problems.tsx
   - apps/web/src/Problem*.tsx
@@ -91,49 +91,49 @@ mcp: [problems, problem_brief, problem_read, problem_propose, problem_prepare, c
 - A flow is where new work happens (11/11). One flow starts from one question with a yes or no answer; claims that can be judged hang under it as a tree, and each claim carries the attempts (methods tried) as its grounds, leading to verdicts and a decision on direction (11/13). One flow is one folder (`workbench/problems/<flow>/`); each claim and each attempt is one file.
   - The long name follows the kind of project: "Research flow" or "Workflow".
   - The older flow chart of dots and lines and its judgment screen were removed on 11/11; only the look of the chart came back on 11/12 as a view of the present flows. The old dot files (`workbench/flow/`) stay in the repository and the app does not read them.
-- You see a flow in two views, chart and list (11/12). On the chart one dot is one claim and a line means grounds (the claim on the right supports the one on the left). Color is the state, and a claim whose statement or files changed after it held is marked. The old chart's symbols for kinds of dots and its refute and use lines did not come back.
-  - Sibling claims are placed by the day of their grounds (the earliest day among the attempts aimed at them), so time runs from top to bottom (11/14). Candidates not tried yet show too, so you see which claim upcoming work aims at.
-- Flows are Open, Draft, Proposed or Closed. A flow waiting for your decision is in Your turn and counts in the number to review on the Home card and the rail. Writing a question creates a draft; a proposal is a question an agent raised while working, shown with its source.
-- **Opening a flow**: a flow starts only when you write its message (one sentence for the paper if the answer is yes, and one if it is no) and its reader. If you cannot write either sentence, it is too early to open a flow.
-  - Agents do not write the message or the reader and give no value opinions; they only add facts for you to judge with: literature (one factual line per paper that did the same or close), first test (the cheapest check that would show the direction is wrong) and grading (how a result is judged right; empty means exploratory). Each field says who writes it (you or an agent).
+- The user sees a flow in two views, chart and list (11/12). On the chart one dot is one claim and a line means grounds (the claim on the right supports the one on the left). Color is the state, and a claim whose statement or files changed after it held is marked. The old chart's symbols for kinds of dots and its refute and use lines did not come back.
+  - Sibling claims are placed by the day of their grounds (the earliest day among the attempts aimed at them), so time runs from top to bottom (11/14). Candidates not tried yet show too, so the user sees which claim upcoming work aims at.
+- Flows are Open, Draft, Proposed or Closed. A flow waiting for the user's decision is in Your turn and counts in the number to review on the Home card and the rail. Writing a question creates a draft; a proposal is a question an agent raised while working, shown with its source.
+- **Opening a flow**: a flow starts only when the user writes its message (one sentence for the paper if the answer is yes, and one if it is no) and its reader. If the user cannot write either sentence, it is too early to open a flow.
+  - Agents do not write the message or the reader and give no value opinions; they only add facts for the user to judge with: literature (one factual line per paper that did the same or close), first test (the cheapest check that would show the direction is wrong) and grading (how a result is judged right; empty means exploratory). Each field says who writes it (the user or an agent).
 - **Attempts**: an attempt is one method aimed at a claim (or at the question when there is none). Candidates are listed before any work (agents list them too), and agents start from the one marked "Next". The name is a letter (A · B · C), and the states are Candidate, Working, To judge, Holds and Dropped. Each attempt keeps who did the Proposed, Work and Verdict steps and when, plus the result, work done, files, run and test.
 - **Claim** (11/13): one sentence that can be judged true or false (the statement) and where that sentence holds (the condition). The name is a number (1 · 2).
-  - A claim comes about in two ways: you set it up first, or an attempt's report carries a statement, which becomes a new claim with that attempt as its first ground.
+  - A claim comes about in two ways: the user sets it up first, or an attempt's report carries a statement, which becomes a new claim with that attempt as its first ground.
   - A claim right under the question also says which answer it supports (For yes, For no, For neither); a claim under another claim is a ground of that claim.
   - A claim's state is not written down; it is computed from its grounds. It holds when one attempt aimed at it holds and every claim below it that was not dropped holds; it is awaiting grounds when an attempt holds but claims below are still open; To judge when an attempt waits for a verdict; Dropped when all its attempts were dropped.
   - A claim with no attempt that holds does not hold even when every claim below it does. An attempt aimed straight at the question, with no claim, cannot be judged to hold.
 - The **verdict** comes from the side that did not do the work. A verdict answers one thing: does the claim this attempt aims at follow from this attempt's grounds (result, files, test). It does not answer the flow's question and does not decide whether the claim is accepted as fact.
   - A verdict records the basis (what was rerun or read, and what came out), and for holds a cross-check (another size, other parameters, an independent implementation, a limit); for dropped, one line on why it was dropped and an optional condition to reopen. Those lines gather so the next attempt does not repeat the same path.
   - The wording was tidied on 11/11: lesson → why dropped, check outside the fitted condition → cross-check, work done → work, and listed-by and worked-by → the Proposed and Work steps.
-- **Run and test** (11/11): a report has the run (the command that produced the result and the commit at that time) and the test (a command the judging side reruns). When an attempt has a test command, an agent can give holds only with the result of rerunning it (passed), and a failed test cannot hold. You pick not run, passed or failed.
-  - At a holds verdict the app records fingerprints of the files; when one of them or the claim's statement changes later, the attempt and the claim get "Changed after verdict". The verdict stays; the app only tells you.
+- **Run and test** (11/11): a report has the run (the command that produced the result and the commit at that time) and the test (a command the judging side reruns). When an attempt has a test command, an agent can give holds only with the result of rerunning it (passed), and a failed test cannot hold. The user picks not run, passed or failed.
+  - At a holds verdict the app records fingerprints of the files; when one of them or the claim's statement changes later, the attempt and the claim get "Changed after verdict". The verdict stays; the app only tells the user.
 - **Evidence rules** (11/20, the same in every project): evidence comes in three strengths. Rerun (run a command and get the same result: a run or test command), reread (follow the text to the same conclusion: a note section, a proof, a bib key) and pointer only (it only tells what existed: a PR number, a commit, a task file). Pointer-only evidence cannot make a holds on its own.
   - Close the evidence of one attempt in one commit and end the commit message with the line `Attempt: <flow>/<letter>`. When the report commit lacks it, the report is still taken, the Run row gets "No trailer" and a warning goes into the exceptions log (warnings only for two weeks, then decided again from that log).
-- **Limit and direction report**: when started attempts reach the limit (6 at first), three in a row are dropped, or no candidate and no active attempt is left, agents cannot start another attempt and file a direction report. It holds facts only, sorted by your message: results that support "yes", results that support "no", and results that bear on neither. It does not recommend whether to continue.
-  - You choose Continue, Narrow or Close (continue and narrow come with a new limit), and a closed flow keeps its reason and its tree. Closing is a normal outcome.
-- **Closing and approval** (11/11 trial; on claims since 11/13): when you close, you pick the answer: Yes, No or No answer. With Yes or No, the sentence you wrote for that answer and the claims that hold and that the answer rests on (the claims right under the question that support that side, and the claims below them) gather as its grounds.
-  - For each claim you pick Approve, Send back or Reject; send back and reject need a reason. The flow closes with that answer only when every claim is approved, and approved claims get "Accepted".
-  - Send back returns the claim's held attempts to working with "Sent back" and your reason, to be reported and judged again; reject drops the claim (the attempts keep their verdicts). An answer with no claims to rest on cannot close a flow.
-- **Uploading** (11/13): flow files (question, claims, attempts, exceptions) are written like records and pushed to GitHub by this computer about 30 seconds later (only that folder is committed and pushed, when Settings › Sync has pushing on automatic). So agents in the cloud and on other computers read the question, claims and verdicts you just wrote, and the attempts they push come back with the automatic pull. With pushing on manual, the app does not push flow files.
+- **Limit and direction report**: when started attempts reach the limit (6 at first), three in a row are dropped, or no candidate and no active attempt is left, agents cannot start another attempt and file a direction report. It holds facts only, sorted by the user's message: results that support "yes", results that support "no", and results that bear on neither. It does not recommend whether to continue.
+  - The user chooses Continue, Narrow or Close (continue and narrow come with a new limit), and a closed flow keeps its reason and its tree. Closing is a normal outcome.
+- **Closing and approval** (11/11 trial; on claims since 11/13): when the user closes, the user picks the answer: Yes, No or No answer. With Yes or No, the sentence the user wrote for that answer and the claims that hold and that the answer rests on (the claims right under the question that support that side, and the claims below them) gather as its grounds.
+  - For each claim the user picks Approve, Send back or Reject; send back and reject need a reason. The flow closes with that answer only when every claim is approved, and approved claims get "Accepted".
+  - Send back returns the claim's held attempts to working with "Sent back" and the user's reason, to be reported and judged again; reject drops the claim (the attempts keep their verdicts). An answer with no claims to rest on cannot close a flow.
+- **Uploading** (11/13): flow files (question, claims, attempts, exceptions) are written like records and pushed to GitHub by this computer about 30 seconds later (only that folder is committed and pushed, when Settings › Sync has pushing on automatic). So agents in the cloud and on other computers read the question, claims and verdicts the user just wrote, and the attempts they push come back with the automatic pull. With pushing on manual, the app does not push flow files.
 - An agent picks up one flow from its brief (question, message, claims and their grounds, why attempts were dropped, next candidate and limit, under 3KB), so a new conversation continues without rereading past attempts. The format is in `docs/repo-format.md` §16 and the agent tools in `docs/agent-mcp.ko.md`.
 ### Purpose
-- Build the answer to one question not in one go, but from claims you can judge and attempts that ground them.
+- Build the answer to one question not in one go, but from claims the user can judge and attempts that ground them.
 ### Intent
-- The side that did not do the work judges from the raw data, and only you accept a claim as fact, when you close the flow.
+- The side that did not do the work judges from the raw data, and only the user accepts a claim as fact, when the user closes the flow.
 ### Done when
-- You actually use Flow in your research.
-- You open a flow by writing its message and reader, and see a claim hold on attempts another agent judged.
-- You approve the claims that hold and close the flow with Yes or No.
+- The user actually uses Flow in the user's research.
+- The user opens a flow by writing its message and reader, and sees a claim hold on attempts another agent judged.
+- The user approves the claims that hold and closes the flow with Yes or No.
 ### Out of scope
 - The old chart's symbols for kinds of dots and its refute and use lines. A line means one thing, grounds (11/12).
 ### Stop when
-- Flow was put on hold because it was not used in real research (11/27). It stays paused until you decide to use it again.
+- Flow was put on hold because it was not used in real research (11/27). It stays paused until the user decides to use it again.
 ### Keep
 - An agent cannot judge its own attempt.
 - Agents do not write the message or the reader and give no value opinions.
 - A claim's state is not written down; it is computed from its grounds.
-- Only you accept a claim as fact, when you close the flow.
-- Orange is only for your turn. To judge is not orange, because another agent can judge it too (11/27).
+- Only the user accepts a claim as fact, when the user closes the flow.
+- Orange is only for the user's turn. To judge is not orange, because another agent can judge it too (11/27).
 - The app does not run commands.
 ### Decisions
 - 2026-11-11 Remove the old flow and rename "problem" to "flow": research flow or workflow, with flows waiting for a decision in Your turn (#427).

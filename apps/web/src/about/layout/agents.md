@@ -5,7 +5,7 @@ tier: core
 title: { ko: 에이전트와 함께 일하기, en: Working with agents }
 summary:
   ko: 코딩 에이전트(Claude · Codex · Gemini)에게 연구 일과 앱 고치기를 맡기고 결과를 받습니다. 에이전트는 앱의 안전 규칙을 거쳐서만 연구 파일에 닿고, 낸 것은 사람이 승인해야 쌓입니다.
-  en: You hand research work and app fixes to coding agents (Claude, Codex, Gemini) and get the results. Agents reach research files only through the app's safety rules, and what they produce is kept only after a person approves it.
+  en: The user hands research work and app fixes to coding agents (Claude, Codex, Gemini) and get the results. Agents reach research files only through the app's safety rules, and what they produce is kept only after a person approves it.
 ---
 <!-- ko -->
 - 대화 기록은 연구 저장소가 아니라 이 컴퓨터의 앱 설정 폴더 `agent-chats/`에 있습니다. 다른 컴퓨터와는 개인 저장소의 `_chats/<컴퓨터>/`에 올린 줄인 사본으로 나누고, 그 사본은 읽기만 합니다. 형식은 `docs/repo-format.md` §11입니다.
@@ -17,9 +17,9 @@ summary:
 ### 구성요소
 - **맡기는 대화** — 프로젝트 하나에 일 하나를 맡기는 대화. 레일 › 에이전트와 프로젝트의 오른쪽 사이드바 › 에이전트에서 봅니다.
 - **중앙 대화** — 맥에 하나인, 프로젝트를 가리지 않는 대화. 하위 대화를 열어 일을 나누고 겹침을 중재합니다. 에이전트 목록 맨 위에서 봅니다.
-- **권한** — 대화마다 에이전트가 묻지 않고 할 일과 허락 카드. 입력란의 권한 고르기와 「이 대화」 칸의 「이 대화의 권한」에서 봅니다.
+- **권한** — 대화마다 에이전트가 묻지 않고 할 일과 허락 카드. 입력란의 권한 고르기와 「이 대화」 패널의 「이 대화의 권한」에서 봅니다.
 - **터미널** — 이 컴퓨터의 셸. 에이전트 대화 창 안에서 엽니다.
-- **백그라운드 일** — 하위 에이전트와 뒤에서 도는 명령 · 모니터. 대화의 「작업 현황」 칸에서 봅니다.
+- **백그라운드 일** — 하위 에이전트와 뒤에서 도는 명령 · 모니터. 대화의 「작업 현황」 패널에서 봅니다.
 - **대화가 도는 계정** — 대화를 돌리는 Claude · Codex 계정과 그 한도. 설정 › 에이전트에서 봅니다.
 - **앱 밖의 연결** — 앱 밖의 에이전트가 앱을 읽고 고치는 길(MCP · 지침 · 상태 알리기). 화면 밖에 있고, 설정 › 에이전트 › 에이전트 도구와 연결에서 봅니다.
 ### 지킬 것
@@ -35,7 +35,7 @@ summary:
 
 <!-- en -->
 - Conversation records live in this computer's app settings folder, `agent-chats/`, not in the research repository. Other computers get a shortened copy in `_chats/<computer>/` of the personal repository, and that copy is read-only. Format: `docs/repo-format.md` §11.
-- What commands can reach, and what Central leaves to you, are in the Principles sections [OS isolation for commands](#/about/agents/command-sandbox) and [What Central does and leaves](#/about/agents/central-rules).
+- What commands can reach, and what Central leaves to the user, are in the Principles sections [OS isolation for commands](#/about/agents/command-sandbox) and [What Central does and leaves](#/about/agents/central-rules).
 ### Purpose
 - Hand research work and app fixes to agents and get the results.
 ### Intent
@@ -43,14 +43,14 @@ summary:
 ### Components
 - **Delegated conversations** — a conversation that hands one task in one project to an agent. Seen in Rail › Agents and in a project's right sidebar › Agent.
 - **Central conversation** — one conversation per Mac, across projects. It opens sub-conversations to share out work and mediates overlaps. Seen at the top of the agent list.
-- **Permissions** — what an agent may do without asking in each conversation, and the permission cards. Seen in the permission picker of the input box and in "This conversation's permissions" in the This conversation view.
+- **Permissions** — what an agent may do without asking in each conversation, and the permission cards. Seen in the permission picker of the input box and in "This conversation's permissions" in the This conversation panel.
 - **Terminal** — this computer's shell. Opened inside the agent conversation window.
-- **Background work** — sub-agents and commands or monitors that run in the background. Seen in the Work status view of a conversation.
+- **Background work** — sub-agents and commands or monitors that run in the background. Seen in the Work status panel of a conversation.
 - **Conversation accounts** — the Claude and Codex accounts that run conversations, and their limits. Seen in Settings › Agents.
 - **Outside connections** — the ways agents outside the app read and edit through it (MCP, guides, status reports). Not on a screen; seen in Settings › Agents › Agent tools and connections.
 ### Keep
 - Agents edit notes only through the app tools, and the edits go to edit review. They do not overwrite files directly.
-- The agent that made a result does not approve it. You approve it.
+- The agent that made a result does not approve it. The user approves it.
 - Conversation records do not go into the research repository.
 - Group room and debate are an optional extension (an experiment) and are off on a new install. The other components are core.
 ### Decisions

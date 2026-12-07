@@ -7,11 +7,11 @@ definition: layout/agents
 component: 맡기는 대화
 title: { ko: 대화 목록과 보관함, en: The conversation list and the archive }
 goal:
-  ko: 사용자는 대화 목록에서 내가 움직일 대화를 먼저 찾고, 끝난 대화는 요약과 함께 보관함에 두었다가 다시 찾는다.
-  en: You find the conversations waiting for you first in the conversation list, and keep finished ones in the archive with a summary to find them again.
+  ko: 사용자는 대화 목록에서 자신이 움직일 대화를 먼저 찾고, 끝난 대화는 요약과 함께 보관함에 두었다가 다시 찾는다.
+  en: The user finds the conversations waiting for them first in the conversation list, and keeps finished ones in the archive with a summary to find them again.
 summary:
   ko: 대화는 다음에 누가 움직여야 하는지로 묶입니다(내 차례 · 작업 중 · 대기 · 종료). 끝났는데 열어 보지 않은 대화와 에이전트가 묻고 끝낸 대화는 내 차례로 셉니다. 끝난 대화는 보관함으로 가고, 작은 모델이 세 줄 요약을 남깁니다. 지우기는 보관함에서 사용자만 합니다.
-  en: Conversations are grouped by who moves next (Your turn, Working, Queued, Done). A finished conversation you have not opened, and one where the agent ended by asking you, count as your turn. Finished conversations go to the archive with a three-line summary by a small model. Only you delete, from the archive.
+  en: Conversations are grouped by who moves next (Your turn, Working, Queued, Done). A finished conversation the user has not opened, and one where the agent ended by asking the user, count toward Your turn. Finished conversations go to the archive with a three-line summary by a small model. Only the user deletes, from the archive.
 code:
   - apps/web/src/AgentChatList.tsx
   - apps/web/src/AgentChatParts.tsx
@@ -22,7 +22,7 @@ code:
   - apps/server/src/centralTidy.ts
 ---
 <!-- ko -->
-- **묶음**: 에이전트 목록에서 중앙 아래 대화는 다음에 누가 움직여야 하는지로 묶입니다: **내 차례**(허락 · 계획 승인 · 오류 · 열어 보지 않은 끝) · **작업 중** · **대기**(동시에 도는 수가 차서 줄 선 대화, 시작할 차례대로 「대기 n번째」) · **종료**. 대화가 없는 묶음은 숨기고, 종료는 처음에 접혀 있습니다. 상태 이름은 앱 전체에서 「작업 중」 · 「대기」 · 「종료」입니다. 프로젝트 안의 대화 목록은 묶음 없이 하나이고 내가 답할 것 → 도는 것 → 나머지 차례입니다(12/2. 디자인 기준 「목록은 묶음 없이 하나」의 예외는 에이전트 목록의 상태 묶음뿐).
+- **묶음**: 에이전트 목록에서 중앙 아래 대화는 다음에 누가 움직여야 하는지로 묶입니다: **내 차례**(허락 · 계획 승인 · 오류 · 열어 보지 않은 끝) · **작업 중** · **대기**(동시에 도는 수가 차서 줄 선 대화, 시작할 차례대로 「대기 n번째」) · **종료**. 대화가 없는 묶음은 숨기고, 종료는 처음에 접혀 있습니다. 상태 이름은 앱 전체에서 「작업 중」 · 「대기」 · 「종료」입니다. 프로젝트 안의 대화 목록은 묶음 없이 하나이고 사용자가 답할 것 → 도는 것 → 나머지 차례입니다(12/2. 디자인 기준 「목록은 묶음 없이 하나」의 예외는 에이전트 목록의 상태 묶음뿐).
 - **대상**: 대상(전체 · 앱 개발 · 프로젝트마다 · 지식)을 고르면 그 대상의 대화만 보이고, 마지막에 고른 대상을 기억합니다. 앱 개발은 앱 수정 · 피드백을 맡긴 대화입니다. 대화 줄마다 그 대화를 연 대상의 표지가 있고, 상태는 그 표지에 점으로 붙습니다(12/2 사용자 결정 안 b).
 - **내 차례 세기**(11/19, 11/27): 끝났는데 아직 열어 보지 않은 대화도 내 차례로 셉니다. 레일 배지는 알림 종과 같이 셉니다. 주황 수는 답할 대화(허락 · 계획을 기다리거나 에이전트가 묻고 끝냄)만이고, 끝났는데 열어 보지 않은 대화 · 오류로 멈춘 대화만 있으면 수 없이 새 소식 점이 붙습니다. 앱 창을 보는 동안 그 대화를 열면 확인한 것이 되고, 그 뒤에 다시 답을 마치면 다시 셉니다. 확인한 것은 이 브라우저에 남습니다. 답할 대화의 줄에는 「사용자 대기」, +n −n, 그리고 「허락: · 계획: · 질문:」과 카드의 첫 줄이 보입니다(11/30).
 - **답 기다림**(11/24): 에이전트가 사용자에게 묻고 차례를 끝낸 대화(마지막 글의 끝 문단이 물음)는 읽기만 해서는 「종료」로 내려가지 않고, 답할 때까지 「사용자 대기」(아래 줄 「질문: …」)로 남으며 알림의 「답할 것」에도 뜹니다. 중앙도 이런 대화는 보관하지 않습니다.
@@ -33,7 +33,7 @@ code:
 - **지우기**: 지우기는 보관함에 넣은 대화만, 사용자가 골라서 합니다. 지우기는 대화 기록만 지웁니다. 중앙은 어떤 대화도 지우지 못합니다.
 - **제목**(12/2): 제목은 처음에 첫 말의 첫 줄이고, 첫 답을 마칠 때 그 대화의 에이전트가 「무엇 · 어떤 일」 명사구로 한 번 짓습니다. 20자 안팎이고, 물음표 · 「~해줘」 같은 말끝 · 프로젝트 이름 · 날짜를 넣지 않습니다. 예를 들어 「맥미니와 맥북의 피드백 숫자가 달라.」는 「맥 간 피드백 수 불일치」가 됩니다. 모델을 따로 부르지 않고 그 대화의 에이전트가 앱 도구(`chat_title`)로 짓고(Claude · Codex · Gemini 같은 안내), 일이 바뀌어도 다시 짓지 않습니다. 기록 · 피드백 대화와 중앙이 연 하위 대화는 앱 · 중앙이 준 제목 그대로이고, 중앙이 대화를 열 때 주는 제목도 같은 규칙을 따릅니다. 사용자가 바꾼 제목은 에이전트가 덮지 않습니다.
 ### 목적
-- 대화가 늘어도 내가 답할 대화를 먼저 찾고, 끝난 대화는 치우되 나중에 다시 찾습니다.
+- 대화가 늘어도 사용자가 답할 대화를 먼저 찾고, 끝난 대화는 치우되 나중에 다시 찾습니다.
 ### 의도
 - 목록은 다음에 누가 움직여야 하는지로 묶습니다. 끝난 대화는 지우지 않고 요약을 달아 보관하며, 지우기는 사용자만 합니다.
 ### 종결 조건
@@ -41,7 +41,7 @@ code:
 - 사용자는 레일 배지와 「내 차례」만 보고 답할 대화를 찾는다.
 - 사용자는 보관함의 요약 첫 줄로 끝난 대화를 다시 찾는다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 상태 묶음 없이 시간 차례 하나의 목록이 낫다고 판단할 때.
 ### 지킬 것
@@ -62,41 +62,41 @@ code:
 - 2026-12-02 대화 줄 앞에 연 대상의 표지를 두고, 상태는 표지의 점으로 보인다(#996, 사용자 결정 안 b).
 
 <!-- en -->
-- **Groups**: in the agent list, conversations below Central are grouped by who moves next: **Your turn** (permission, plan approval, error, a finish you have not opened), **Working**, **Queued** (waiting because the number running at once is full, "Queued nth" in start order) and **Done**. Empty groups are hidden, and Done starts folded. The state names are "Working", "Queued" and "Done" across the app. The conversation list inside a project is one list without groups, in the order yours to answer → running → the rest (12/2; the only exception to the design rule "one list without groups" is the status groups of the agent list).
+- **Groups**: in the agent list, conversations below Central are grouped by who moves next: **Your turn** (permission, plan approval, error, a finish the user has not opened), **Working**, **Queued** (waiting because the number running at once is full, "Queued nth" in start order) and **Done**. Empty groups are hidden, and Done starts folded. The state names are "Working", "Queued" and "Done" across the app. The conversation list inside a project is one list without groups, in the order the user's to answer → running → the rest (12/2; the only exception to the design rule "one list without groups" is the status groups of the agent list).
 - **Target**: picking a target (All, App development, each project, Knowledge) shows only its conversations, and the last pick is remembered. App development is the conversations handling app fixes and feedback. Each row carries the mark of the target the conversation was opened in, and the state shows as a dot on that mark (12/2 user decision, option b).
-- **Counting your turn** (11/19, 11/27): a finished conversation you have not opened also counts as your turn. The rail badge counts like the bell. The orange number counts only conversations to answer (waiting for permission or a plan, or the agent ended by asking you); when there are only finished conversations you have not opened, or conversations stopped on an error, a new-news dot shows without a number. Opening the conversation while the app window is in view marks it seen, and it counts again after it finishes again. What you have seen is kept in this browser. A row to answer shows "Waiting for you", +n −n, and "Permission: · Plan: · Question:" with the first line of the card (11/30).
-- **Waiting for your answer** (11/24): a conversation whose agent ended its turn by asking you (the last paragraph of its last message is a question) does not drop to "Done" when you only read it; it stays "Waiting for you" ("Question: …" below) until you reply, and it shows in the bell's "To answer". Central does not archive these either.
-- **Archive**: put finished conversations in the archive one by one or several at once to hide them from the list, and take them out of the archive again. An agent ending its turn is not the same as solved, so a conversation you see as solved goes in with "Solve (to archive)" (only for a conversation whose turn has ended, 11/23).
-- **Archived by itself**: app fixes and feedback conversations go to the archive once they reach their goal and are confirmed (11/19): an app fix when you merged its pull request and that commit is in the running app, feedback after you approve its answer (and, with a pull request, after it is in the app). A one-line notice stays in the conversation, and a conversation you take out is not put back. A conversation that ended and was not touched for 7 days also goes to the archive (11/16), except ones waiting for you, ones where the agent ended by asking you, app fixes with an unmerged pull request, and Central.
+- **Counting Your turn** (11/19, 11/27): a finished conversation the user has not opened also counts toward Your turn. The rail badge counts like the bell. The orange number counts only conversations to answer (waiting for permission or a plan, or the agent ended by asking the user); when there are only finished conversations the user has not opened, or conversations stopped on an error, a new-news dot shows without a number. Opening the conversation while the app window is in view marks it seen, and it counts again after it finishes again. What the user has seen is kept in this browser. A row to answer shows "Waiting for you", +n −n, and "Permission: · Plan: · Question:" with the first line of the card (11/30).
+- **Waiting for the user's answer** (11/24): a conversation whose agent ended its turn by asking the user (the last paragraph of its last message is a question) does not drop to "Done" when the user only reads it; it stays "Waiting for you" ("Question: …" below) until the user replies, and it shows in the bell's "To answer". Central does not archive these either.
+- **Archive**: put finished conversations in the archive one by one or several at once to hide them from the list, and take them out of the archive again. An agent ending its turn is not the same as solved, so a conversation the user sees as solved goes in with "Solve (to archive)" (only for a conversation whose turn has ended, 11/23).
+- **Archived by itself**: app fixes and feedback conversations go to the archive once they reach their goal and are confirmed (11/19): an app fix when the user merged its pull request and that commit is in the running app, feedback after the user approves its answer (and, with a pull request, after it is in the app). A one-line notice stays in the conversation, and a conversation the user takes out is not put back. A conversation that ended and was not touched for 7 days also goes to the archive (11/16), except ones waiting for the user, ones where the agent ended by asking them, app fixes with an unmerged pull request, and Central.
 - **Archive summary**: when a conversation is archived, a small model writes a three-line result summary (what was done, where the result is, what is left), and the archive list shows its first line under the name. The full conversation is not deleted but compressed, and opening an archived conversation shows it as before. The summary is for finding things; the results stay where they belong (pull requests, notes and edit review, records).
-- **Central archiving** (11/20): a conversation that is not a sub-conversation (one you opened, a feedback one, one on another computer) is archived by Central too once its work was confirmed finished elsewhere (the feedback is applied or answered, another conversation merged the same fix) (`chat_archive`), including one stopped on an error. Never one that is working. Central shows a line 「자동: 보관 · title · reason」 and you can take it back from the archive. For a conversation on another computer, Central leaves an archive request in the personal repository and that computer archives it at its next sync (not if it was continued there meanwhile or is working). When a finished conversation is needed again, Central takes it out of the archive (`chat_unarchive`, a line 「자동: 복구 · …」; on another computer by the same request).
-- **Deleting**: only conversations in the archive can be deleted, and only you pick them. Deleting removes only the conversation record. Central cannot delete any conversation.
-- **Titles** (12/2): the title starts as the first line of the first message, and when the first answer ends the conversation's own agent names it once with a "what · which work" noun phrase: about 20 characters, without question marks, request endings, project names or dates. For example "The feedback numbers on the Mac mini and the MacBook differ." becomes "Feedback count mismatch between Macs". No separate model is called; the agent names it with the app tool `chat_title` (the same guidance for Claude, Codex and Gemini) and does not rename it when the work changes. Records and feedback conversations and sub-conversations opened by Central keep the title the app or Central gave, and the titles Central gives follow the same rule. A title you changed is never overwritten by the agent.
+- **Central archiving** (11/20): a conversation that is not a sub-conversation (one the user opened, a feedback one, one on another computer) is archived by Central too once its work was confirmed finished elsewhere (the feedback is applied or answered, another conversation merged the same fix) (`chat_archive`), including one stopped on an error. Never one that is working. Central shows a line 「자동: 보관 · title · reason」 and the user can take it back from the archive. For a conversation on another computer, Central leaves an archive request in the personal repository and that computer archives it at its next sync (not if it was continued there meanwhile or is working). When a finished conversation is needed again, Central takes it out of the archive (`chat_unarchive`, a line 「자동: 복구 · …」; on another computer by the same request).
+- **Deleting**: only conversations in the archive can be deleted, and only the user picks them. Deleting removes only the conversation record. Central cannot delete any conversation.
+- **Titles** (12/2): the title starts as the first line of the first message, and when the first answer ends the conversation's own agent names it once with a "what · which work" noun phrase: about 20 characters, without question marks, request endings, project names or dates. For example "The feedback numbers on the Mac mini and the MacBook differ." becomes "Feedback count mismatch between Macs". No separate model is called; the agent names it with the app tool `chat_title` (the same guidance for Claude, Codex and Gemini) and does not rename it when the work changes. Records and feedback conversations and sub-conversations opened by Central keep the title the app or Central gave, and the titles Central gives follow the same rule. A title the user changed is never overwritten by the agent.
 ### Purpose
-- Find the conversations you must answer first even as conversations pile up, and clear away finished ones while still finding them later.
+- Find the conversations the user must answer first even as conversations pile up, and clear away finished ones while still finding them later.
 ### Intent
-- The list is grouped by who moves next. Finished conversations are archived with a summary, not deleted, and only you delete.
+- The list is grouped by who moves next. Finished conversations are archived with a summary, not deleted, and only the user deletes.
 ### Done when
-- You actually use the conversation list and the archive in your research.
-- You find the conversations to answer from the rail badge and "Your turn" alone.
-- You find a finished conversation again by the first line of its summary in the archive.
+- The user actually uses the conversation list and the archive in their research.
+- The user finds the conversations to answer from the rail badge and "Your turn" alone.
+- The user finds a finished conversation again by the first line of its summary in the archive.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide that one list in time order, without status groups, is better.
+- The user decides that one list in time order, without status groups, is better.
 ### Keep
-- Only conversations in the archive can be deleted, and only you pick them. The app and Central never delete.
-- Conversations waiting for you and conversations where the agent ended by asking you are never archived by themselves. A working conversation is never archived.
+- Only conversations in the archive can be deleted, and only the user picks them. The app and Central never delete.
+- Conversations waiting for the user and conversations where the agent ended by asking them are never archived by themselves. A working conversation is never archived.
 - Archiving never deletes the full conversation. The results live in pull requests, notes and records; the summary is for finding them.
-- A title you changed is never overwritten by the agent.
+- A title the user changed is never overwritten by the agent.
 ### Decisions
-- 2026-10-28 You pick conversations to archive, and delete only from the archive (#303).
+- 2026-10-28 The user picks conversations to archive, and delete only from the archive (#303).
 - 2026-10-28 Conversations can be renamed (#295).
 - 2026-11-16 A conversation untouched for 7 days after it ends is compressed and archived with a three-line summary (#448).
-- 2026-11-19 A finished conversation you have not opened counts as your turn in the rail badge and the list (#457).
+- 2026-11-19 A finished conversation the user has not opened counts toward Your turn in the rail badge and the list (#457).
 - 2026-11-20 The conversation list has four status groups (Your turn, Working, Queued, Done) (#510).
 - 2026-11-20 Central also archives conversations that are not sub-conversations, and other computers archive theirs at the next sync (#551).
-- 2026-11-24 A conversation where the agent ended by asking you stays your turn until you answer (#678).
-- 2026-11-27 The rail badge's orange number counts only conversations to answer; finishes you have not opened show as a new-news dot (#758).
+- 2026-11-24 A conversation where the agent ended by asking the user stays in Your turn until the user answers (#678).
+- 2026-11-27 The rail badge's orange number counts only conversations to answer; finishes the user has not opened show as a new-news dot (#758).
 - 2026-12-02 When the first answer ends, the agent names the conversation once with a short "what · which work" name (#986).
 - 2026-12-02 Each row starts with the mark of the target it was opened in, and the state shows as a dot on that mark (#996, user decision option b).

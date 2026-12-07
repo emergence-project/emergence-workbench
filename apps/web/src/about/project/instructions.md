@@ -8,10 +8,10 @@ component: 기록
 title: { ko: 종결 조건이 있는 지시, en: Instructions with completion criteria }
 goal:
   ko: 사용자는 끝이 분명한 일을 종결 조건과 함께 에이전트에게 맡기고, 에이전트가 채운 보고서를 읽고 승인하거나 의견을 보낸다.
-  en: You hand an agent work with a clear end together with completion criteria, and you read the report the agent filled in and approve it or send a comment.
+  en: The user hands an agent work with a clear end together with completion criteria, and reads the report the agent filled in and approves it or sends a comment.
 summary:
   ko: 종결 조건이 있는 지시(옛 「맡긴 일」)는 파일 하나가 보고서입니다. 에이전트가 앱 밖에서 일하며 「지금」 줄을 덮어쓰고, 사용자가 지시 카드에서 승인 · 의견 보내기 · 멈춤 · 폐기를 고릅니다.
-  en: An instruction with completion criteria (formerly a "delegated task") is one file, and that file is its report. The agent works outside the app and overwrites the "Now" line, and you choose approve, send comment, blocked or drop on the instruction card.
+  en: An instruction with completion criteria (formerly a "delegated task") is one file, and that file is its report. The agent works outside the app and overwrites the "Now" line, and the user chooses approve, send comment, blocked or drop on the instruction card.
 code:
   - apps/web/src/TaskRecordCard.tsx
   - apps/web/src/WorkTasks.tsx
@@ -37,7 +37,7 @@ figure: TaskFlowFigure
 - 판단 기록에는 「의견 보냄 · 말」, 진행 중인 지시의 「지금」 줄에는 「보낸 의견: 말」로 보입니다. 폰의 내 차례 · 프로젝트 화면은 아직 옛 판단 카드입니다.
 - 「지금」 줄: 진행 · 멈춤인 지시의 카드에 지금 한 줄이 보입니다. 맡은 에이전트가 일하는 도중 고비마다(가설을 확인하거나 반증했을 때, 막혔을 때, 다음 단계로 넘어갈 때) 덮어쓰는 줄이라, 대화를 열지 않아도 어디까지 왔는지 압니다. 그 뒤에 수정 요청을 보내면 수정 요청이 먼저 보이고, 결과를 보고하면 이 줄은 지워집니다.
 - 지시 카드를 누르면 보고서가 탭으로 열립니다. 보고서 본문 맨 위에는 판단에 쓰는 세 줄만 있습니다: 맡길 때 적은 작업 내용 · 종결 조건 · 검증. 보고서는 결론 · 확인 요청 · 남은 문제 · 다음 지시 · 근거입니다.
-- 보고서의 정보 칸은 「기본정보」(종류 지시 · 파일 · 고친 때: 작업 파일의 마지막 커밋의 날짜와 누가, 커밋하지 않은 고침이 있으면 「올리기 전 고침 있음」)와 「보고서」(프로젝트 · 주제 · 맡긴 날 · 결과 · 이어받은 일)입니다. 빈 칸은 숨깁니다.
+- 보고서의 정보 패널은 「기본정보」(종류 지시 · 파일 · 고친 때: 작업 파일의 마지막 커밋의 날짜와 누가, 커밋하지 않은 고침이 있으면 「올리기 전 고침 있음」)와 「보고서」(프로젝트 · 주제 · 맡긴 날 · 결과 · 이어받은 일)입니다. 빈 칸은 숨깁니다.
 - 보고서 본문(결론 · 근거)에서 글을 고르면 노트와 같은 고른 글 메뉴(하이라이트 · 코멘트)가 뜨고, 기록은 그 지시에 남습니다(기록 › 그 밖).
 - 다음 지시를 승인하면 그대로 새 일이 됩니다.
 - 종결 조건이 있는 지시는 한 번에 끝나는 일(정리 · 옮기기 · 고치기처럼 끝이 분명한 일)을 맡기는 자리입니다. 질문에 답을 찾아 가는 일은 「흐름」에서 흐름을 열어 시도로 합니다. 지시는 흐름을 만들거나 바꾸지 않습니다.
@@ -64,49 +64,49 @@ figure: TaskFlowFigure
 - 2026-11-04 보고서에서 글을 고르면 노트와 같은 고른 글 메뉴를 쓴다(#368).
 - 2026-11-11 맡긴 일은 흐름을 만들거나 바꾸지 않는다(#427). 그 전에는 주제가 있는 맡긴 일이 흐름 점을 만들었다.
 - 2026-11-30 맡긴 일을 기록의 「지시」로 합친다(#868, 사용자 결정 「안 A」). 파일과 에이전트 도구는 그대로 둔다.
-- 2026-11-30 보고서 본문 맨 위에는 판단에 쓰는 세 줄만 두고, 나머지는 정보 칸에 둔다(#830).
+- 2026-11-30 보고서 본문 맨 위에는 판단에 쓰는 세 줄만 두고, 나머지는 정보 패널에 둔다(#830).
 - 2026-12-01 지시 판단의 「반려」를 「의견 보내기」로 바꾼다(#911).
 - 2026-12-02 한국어 제목의 지시 파일 이름이 겹치지 않게 하고, `add_task`가 영어 이름 `slug`를 받는다(#976).
 
 <!-- en -->
 - The separate kind "delegated task" was merged into the record kind "instruction". An instruction with completion criteria and a report is what used to be a delegated task. No data was moved or converted.
 - Old task files are read where they are (`workbench/tasks/*.md`), and a new instruction with completion criteria uses the same file format. The agent tools (`pnpm agent:*`, MCP `list_tasks` · `read_task` · `report_task` and so on) work as before.
-- In "Delegate", you write the title, topic, agent (Claude Code · Codex), task description, completion criteria (the agent proposes first / write them yourself), reference materials and what not to do.
+- In "Delegate", the user writes the title, topic, agent (Claude Code · Codex), task description, completion criteria (the agent proposes first / the user writes them), reference materials and what not to do.
 - Each instruction with completion criteria is one file, `workbench/tasks/<date>-<name>.md`, and that file is the report. The name is the English words of the title. A Korean title with no English words gets `task-<short hash>`, so names do not collide. An agent's `add_task` also takes an English name, `slug`.
 - The work runs outside the app (Claude Code or Codex on the Mac). Hand it over with "Copy prompt for agent".
 - The status of an instruction is In progress, Awaiting criteria approval, Awaiting decision, Blocked, Solved or Dropped.
 - An instruction to decide has "Send comment" and "Approve", and inside ⋯ "Edit and approve" (for proposed criteria), "Leave as blocked" and "Drop". Send comment takes one line on what to change, and the task file records it as a send-back, as before. Deciding is the same action: it writes the decision into the task file.
 - The instruction card shows only the rows that exist: Now, Completion criteria (for a proposal, the proposed criteria and the reason), Verification (the completion check, one line each for machine and human checks), Result (the conclusion in one line, the number of outputs, the report), Asks (the first unanswered request and +n) and Next (the work started from its next instructions). It also shows the agent, the time (days waited for one to decide, "First" for top priority) and the topic.
 - The decision history says "Comment sent · text", and the "Now" line of a running instruction says "Your comment: text". The phone's Your turn and project screens still use the old decision card.
-- The "Now" line: the card of an instruction in progress or blocked shows one current line. The agent overwrites it at milestones (a hypothesis confirmed or refuted, a blocker, a move to the next step), so you know how far it got without opening the conversation. A revision request sent after it shows first, and the line is removed when the result is reported.
-- Click an instruction card to open its report in a tab. The top of the report body keeps only the three rows you decide with: the task description you wrote when delegating, the completion criteria and the verification. A report has conclusion, review requests, open problems, next instructions and grounds.
+- The "Now" line: the card of an instruction in progress or blocked shows one current line. The agent overwrites it at milestones (a hypothesis confirmed or refuted, a blocker, a move to the next step), so the user knows how far it got without opening the conversation. A revision request sent after it shows first, and the line is removed when the result is reported.
+- Click an instruction card to open its report in a tab. The top of the report body keeps only the three rows the user decides with: the task description the user wrote when delegating, the completion criteria and the verification. A report has conclusion, review requests, open problems, next instructions and grounds.
 - The Info panel of a report has "Basic info" (kind Instruction, file, last changed: the date and author of the last commit to the task file, and "Changes not yet committed" when there are any) and "Report" (project, topic, delegated on, result, follows from). Empty rows are hidden.
 - Select text in the report body (conclusion, grounds) and the same selection menu as in notes (highlight · comment) appears. The record stays on that instruction (Records › Other).
 - Approve the next instructions and they become a new task as they are.
-- An instruction with completion criteria is for work that ends in one go (tidying, moving, fixing: work with a clear end). Work that looks for the answer to a question goes under "Flow", as attempts of a flow you open. Instructions do not create or change flows.
+- An instruction with completion criteria is for work that ends in one go (tidying, moving, fixing: work with a clear end). Work that looks for the answer to a question goes under "Flow", as attempts of a flow the user opens. Instructions do not create or change flows.
 - Raising an instruction into a flow claim and splitting an instruction are not here yet. They come in a later update.
 ### Purpose
-- When you hand an agent work with a clear end, you must judge when it is done and whether the result is right.
+- When the user hands an agent work with a clear end, the user must judge when it is done and whether the result is right.
 ### Intent
-- Write the completion criteria when you hand over the work, and judge from the one report the agent fills in. Only you approve.
+- Write the completion criteria when the user hands over the work, and judge from the one report the agent fills in. Only the user approves.
 ### Done when
-- You actually use instructions with completion criteria in your research.
-- You read only the three rows at the top of the report and the conclusion, and you approve or send a comment.
-- You know how far the work got from the "Now" line without opening the conversation.
+- The user actually uses instructions with completion criteria in the user's research.
+- The user reads only the three rows at the top of the report and the conclusion, and the user approves or sends a comment.
+- The user knows how far the work got from the "Now" line without opening the conversation.
 ### Out of scope
 - Work that looks for the answer to a question goes in a flow, not in an instruction. Instructions do not create or change flows.
 ### Stop when
-- You decide it is better to hand over work with a clear end directly in an agent conversation.
+- The user decides it is better to hand over work with a clear end directly in an agent conversation.
 ### Keep
 - One instruction is one file, and that file is the report. Old task files are still read where they are.
-- Only you approve.
+- Only the user approves.
 - Instructions do not create or change flows.
 - The "Now" line is removed when the result is reported.
 ### Decisions
 - 2026-10-30 A delegated task has one "Now" line, which the agent overwrites at milestones while it works (#321).
 - 2026-11-04 Selecting text in a report opens the same selection menu as in notes (#368).
 - 2026-11-11 Delegated tasks do not create or change flows (#427). Before, a delegated task with a topic created a flow dot.
-- 2026-11-30 Merge delegated tasks into the record kind "instruction" (#868, your decision "option A"). Files and agent tools stay as they are.
-- 2026-11-30 The top of the report body keeps only the three rows you decide with, and the rest goes to the Info panel (#830).
+- 2026-11-30 Merge delegated tasks into the record kind "instruction" (#868, the user's decision "option A"). Files and agent tools stay as they are.
+- 2026-11-30 The top of the report body keeps only the three rows the user decides with, and the rest goes to the Info panel (#830).
 - 2026-12-01 Change "Revise" in instruction decisions to "Send comment" (#911).
 - 2026-12-02 Instruction file names from Korean titles do not collide, and `add_task` takes an English name, `slug` (#976).

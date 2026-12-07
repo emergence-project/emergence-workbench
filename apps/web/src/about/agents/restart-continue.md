@@ -8,7 +8,7 @@ component: 맡기는 대화
 title: { ko: 앱이 다시 켜질 때 이어 가기, en: Carrying on when the app restarts }
 goal:
   ko: 사용자는 앱이 새 버전으로 다시 켜져도 돌던 대화와 답을 기다리던 카드를 잃지 않고, 일하는 중에는 다시 켜짐이 잦지 않다.
-  en: You lose neither running conversations nor cards waiting for your answer when the app restarts into a new version, and restarts do not come often while agents work.
+  en: The user loses neither running conversations nor cards waiting for their answer when the app restarts into a new version, and restarts do not come often while agents work.
 summary:
   ko: 앱이 다시 켜지면 돌던 대화는 같은 대화로 저절로 이어 가고, 허락 · 계획 카드는 그대로 남습니다. 새 버전은 일하는 대화를 20분까지 기다리고, 일하는 중에는 마지막으로 켜진 뒤 45분이 지나야 다시 켭니다. 화면만 바뀐 새 버전은 다시 켜지 않습니다.
   en: When the app restarts, running conversations carry on in the same conversation by themselves, and permission and plan cards stay. A new version waits up to 20 minutes for working conversations, and while agents work it restarts only 45 minutes after the last start. A new version that only changes screens does not restart.
@@ -43,7 +43,7 @@ code:
 - 사용자는 앱이 다시 켜진 뒤 돌던 대화가 손대지 않아도 이어 가는 것을 본다.
 - 사용자는 다시 켜진 뒤에도 남은 허락 · 계획 카드에 답해 그 대화를 잇는다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 새 버전은 늘 손으로만 다시 켜기로 할 때.
 ### 지킬 것
@@ -65,37 +65,37 @@ code:
 - A queued conversation queues again with the message it was given. While queued, it keeps its message through any number of restarts. A finished conversation is not woken. A conversation whose running turn already continued twice before finishing stays stopped; send another message and it starts again.
 - A new version that only changes screens does not restart, so conversations are not cut off (11/19).
 - **While a new version waits** (11/29, 12/1): restarting into a new version waits up to 20 minutes for working agent conversations (Central included) to finish, and meanwhile Settings › About this app and the rail show "Update waiting". "Restart now" restarts at once, and the conversations carry on after it.
-  - While it waits, turns the app opens by itself (sub-conversations opened by Central, feedback conversations, messages passed on by Central, report requests) queue as "Queued". Central (wake-ups included) and what you send from an input box (sent to a queued conversation, it goes with the queued turn) start at once (12/1 feedback). A message to a conversation with a background command running also goes through.
+  - While it waits, turns the app opens by itself (sub-conversations opened by Central, feedback conversations, messages passed on by Central, report requests) queue as "Queued". Central (wake-ups included) and what the user sends from an input box (sent to a queued conversation, it goes with the queued turn) start at once (12/1 feedback). A message to a conversation with a background command running also goes through.
   - Queued messages stay in a file and start after the restart, or at once if the new version goes away and the wait ends. A queued conversation shows why: "Starts when the update wait ends" (11/30).
   - A running turn (including one that started at once) is waited for only up to 20 minutes from when the wait began, then the app restarts and the same conversation carries on, so the restart is never later than that. Queuing also lasts only those 20 minutes.
-- **Once every 45 minutes while agents work** (12/2 user decision "while I work, only once every 30–60 minutes"): with a working conversation, the wait above starts only 45 minutes after the app last started. Before that, the app downloads and builds the new version and queues nothing. When idle it restarts at once with no gap, and "Update and restart" or "Restart now" pressed by you has no gap either (`BUSY_RESTART_GAP_MS`).
+- **Once every 45 minutes while agents work** (12/2 user decision "while I work, only once every 30–60 minutes"): with a working conversation, the wait above starts only 45 minutes after the app last started. Before that, the app downloads and builds the new version and queues nothing. When idle it restarts at once with no gap, and "Update and restart" or "Restart now" pressed by the user has no gap either (`BUSY_RESTART_GAP_MS`).
 - An app that cannot restart itself (a development run not running as a service, and so on) does not wait, so it queues nothing. A conversation with a calculation running in the background is waited for until the calculation ends, whether or not a turn runs.
 - On a device that is read-only because its contract number differs from the server's, messages to the server's conversations are refused, one line says which side to update, and new conversations run on this Mac.
-- **Permission and plan cards survive a restart** (11/28): a card waiting for permission or plan approval is not closed when the app restarts; it stays. The conversation stays in "Your turn" and in the bell's answers, and you continue it by answering the card instead of "Continue". The card carries the time it asked and the time of the restart.
+- **Permission and plan cards survive a restart** (11/28): a card waiting for permission or plan approval is not closed when the app restarts; it stays. The conversation stays in "Your turn" and in the bell's answers, and the user continues it by answering the card instead of "Continue". The card carries the time it asked and the time of the restart.
   - When nothing changed in the work folder since it asked (uncommitted files, commits on the branch, new commits on main, PR checks), it says "No changes"; otherwise "⚠ n changes", which opens to the most-changed files (+n −n) and the commit count. Over 2,000 uncommitted files are not counted one by one ("⚠ Many changes"), and files over 1 MB are compared by size and modification time instead of content.
-  - Answering continues the same conversation, and the agent is told the changed files and commit count and asked to look with git status and git diff itself (11/29). If you allowed it, the agent looks at the changes and judges again: only the one call with exactly the same text passes without asking, and other calls ask with a new card. While there are changes or counting is not done, "Always" is hidden and the permission reads "Yes, look at the changes and judge again".
+  - Answering continues the same conversation, and the agent is told the changed files and commit count and asked to look with git status and git diff itself (11/29). If the user allowed it, the agent looks at the changes and judges again: only the one call with exactly the same text passes without asking, and other calls ask with a new card. While there are changes or counting is not done, "Always" is hidden and the permission reads "Yes, look at the changes and judge again".
 ### Purpose
 - Keep fixing the app and switching to a new version from cutting off or losing handed-off work.
 ### Intent
-- A restart waits for working conversations without putting it off forever (20 minutes), and on working days it comes rarely and in batches (45 minutes). After a restart the same conversation continues where it stopped, and a card that waited for your answer keeps waiting for it.
+- A restart waits for working conversations without putting it off forever (20 minutes), and on working days it comes rarely and in batches (45 minutes). After a restart the same conversation continues where it stopped, and a card that waited for the user's answer keeps waiting for it.
 ### Done when
-- You actually use carrying on after a restart in your research.
-- You see running conversations carry on after the app restarts without your help.
-- You answer a permission or plan card that survived a restart and continue that conversation.
+- The user actually uses carrying on after a restart in their research.
+- The user sees running conversations carry on after the app restarts without their help.
+- The user answers a permission or plan card that survived a restart and continue that conversation.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide to always restart into a new version by hand.
+- The user decides to always restart into a new version by hand.
 ### Keep
 - A restart is never put off more than 20 minutes from when the wait for working conversations began.
 - Queued messages are kept in a file and survive restarts. A finished conversation is not woken.
 - After a restart, a permission covers only the one call with exactly the same text, and "Always" is not offered when the work folder changed.
-- A restart you press has no 45-minute gap.
+- A restart the user presses has no 45-minute gap.
 ### Decisions
 - 2026-10-30 When the app restarts, running agent conversations continue in the same conversation by themselves (#320).
 - 2026-11-19 An update that only changes screens swaps in without a restart, and a server update waits until working conversations end (#487).
 - 2026-11-23 The continue message carries the last instruction of the stopped turn (#638).
 - 2026-11-29 Permission and plan cards survive a restart, and updates do not wait for cards (#791).
 - 2026-11-29 The server waits for working conversations only up to 20 minutes before restarting into a new version (#800).
-- 2026-12-01 While an update waits, Central and what you send from an input box still start at once (#940).
+- 2026-12-01 While an update waits, Central and what the user sends from an input box still start at once (#940).
 - 2026-12-02 With a working conversation, the app updates and restarts by itself only 45 minutes after it started (#970, user decision). Why: on days when pull requests merge about every 30 minutes, restarts are batched two or three at a time instead of one per merge.

@@ -7,10 +7,10 @@ definition: ext/flow
 title: { ko: 흐름의 예외, en: Flow exceptions }
 goal:
   ko: 사용자는 흐름의 규칙대로 되지 않은 일을 한 줄씩 모아 보고, 그것을 근거로 흐름의 구조를 다시 정한다.
-  en: You see, one line each, where the flow's rules did not fit, and decide the flow's structure again from them.
+  en: The user sees, one line each, where the flow's rules did not fit, and decides the flow's structure again from them.
 summary:
   ko: 흐름의 규칙대로 되지 않은 일을 한 줄씩 모읍니다. 앱이 규칙으로 거절한 요청은 앱이 적고, 에이전트와 사용자는 종류를 골라 무슨 일이 있었는지와 대처를 적습니다.
-  en: Where the flow's rules did not fit is collected one line at a time. The app logs requests it refused under a rule, and agents and you pick a kind and write what happened and what was done instead.
+  en: Where the flow's rules did not fit is collected one line at a time. The app logs requests it refused under a rule, and agents and the user pick a kind and write what happened and what was done instead.
 code:
   - apps/web/src/Problem*.tsx
   - apps/server/src/problems.ts
@@ -29,7 +29,7 @@ mcp: [problem_exception, problem_exceptions]
 ### 종결 조건
 - 사용자는 쌓인 예외를 실제로 흐름의 규칙을 다시 정하는 데 쓴다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 흐름이 실제 연구에서 쓰이지 않아 보류했습니다(11/27). 흐름과 함께 멈춰 둡니다.
 ### 지킬 것
@@ -40,17 +40,17 @@ mcp: [problem_exception, problem_exceptions]
 
 <!-- en -->
 - The flow list and each flow have "Exceptions", which collect, one line each, where these rules did not fit (11/11 trial).
-- Requests the app refused under a rule (judging your own attempt, holds without a claim, working under a flow that was not started and so on) are logged by the app as Refused.
-- Agents and you pick a kind from No claim · No verdict · Needs a decision · Workaround · Other and write what happened and what was done instead.
+- Requests the app refused under a rule (judging the user's own attempt, holds without a claim, working under a flow that was not started and so on) are logged by the app as Refused.
+- Agents and the user pick a kind from No claim · No verdict · Needs a decision · Workaround · Other and write what happened and what was done instead.
 - A report commit without the `Attempt:` trailer is logged as a warning (11/20, warnings only for two weeks).
 ### Purpose
 - Keep the material for evaluating the flow's structure after trying it.
 ### Intent
 - Write down what did not fit the rules instead of hiding it, as grounds for changing the rules.
 ### Done when
-- You actually use the exceptions that gathered to decide the flow's rules again.
+- The user actually uses the exceptions that gathered to decide the flow's rules again.
 ### Out of scope
-- Nothing decided yet (not found in the records when moved on 12/7).
+- Nothing decided yet (not found in the records when converted on 12/7).
 ### Stop when
 - Flow was put on hold because it was not used in real research (11/27). This stays paused along with it.
 ### Keep

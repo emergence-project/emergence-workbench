@@ -36,18 +36,18 @@ code:
 - Flow is the first built-in plugin (11/27). Its code is in `plugins/flow/` (core, server and web), and the core calls only the two registries (server and web). Exception: `main.tsx` imports Flow's CSS directly because of CSS order.
 - One flow is one folder `workbench/problems/<flow>/` in the research repository. The format is in `docs/repo-format.md` section 16.
 ### Purpose
-- Build the answer to one question from claims you can judge and from attempts that ground them.
+- Build the answer to one question from claims the user can judge and from attempts that ground them.
 ### When off
 - Turn it on or off on this computer with the "Flow" switch in Settings › Features (plugin `flow`, stage "Experiment").
 - When it is off, Flow leaves the sidebar row, the Your turn count, the Flow screen, the API, and the agents' MCP tools and briefs, without a restart.
-- The files in `workbench/problems/` stay when it is off, and come back as they were when you turn it on again.
+- The files in `workbench/problems/` stay when it is off, and come back as they were when the user turns it on again.
 - A new install (settings with the new-install mark `firstRun`) comes with it turned off. A Mac already in use before keeps it on.
 - The public build cannot turn it on ("Coming later"). An install that already has it on can only turn it off.
 ### Keep
 - The check that protects flow files (the changes check) runs also on a computer where Flow is off.
 - The files Flow owns and the outside places (seams) that call them are listed in the experiment fence. Do not call them from a new place.
 ### Decisions
-- 2026-11-27 Flow becomes the first built-in plugin, turned on or off per computer in Settings › Features (#773). Your decision "experimental features as plugins, per computer".
+- 2026-11-27 Flow becomes the first built-in plugin, turned on or off per computer in Settings › Features (#773). The user's decision "experimental features as plugins, per computer".
 - 2026-11-27 Flow has not been used in real research yet, so it is on hold as a research-stage feature (#779).
 - 2026-12-02 Experimental features start off on a new install (#974). Why: preparing the public release.
 - 2026-11-28 Flow is set as a default extension (#782).

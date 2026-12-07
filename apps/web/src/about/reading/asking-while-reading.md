@@ -9,10 +9,10 @@ title: { ko: 읽으며 묻기, en: Asking while reading }
 port: 'pdf-comments'
 goal:
   ko: 사용자는 노트 · 편집기 · PDF에서 읽던 글을 골라 그 자리에서 하이라이트 · 코멘트 · 질문을 남기고, 에이전트의 답을 기록에서 받는다.
-  en: You select the text you are reading in a note, the editor or a PDF, leave a highlight, a comment or a question in that place, and get the agent's answer in the records.
+  en: The user selects the text they are reading in a note, the editor or a PDF, leaves a highlight, a comment or a question in that place, and gets the agent's answer in the records.
 summary:
   ko: 사용자는 노트, 편집기, PDF에서 글을 골라 하이라이트, 코멘트, 질문을 남깁니다. 에이전트 대화가 질문에 답하고, 대화는 사용자가 보는 화면을 압니다.
-  en: Select text in a note, the editor or a PDF to leave a highlight, a comment or a question. An agent conversation answers the question, and the conversation knows the screen that you see.
+  en: Select text in a note, the editor or a PDF to leave a highlight, a comment or a question. An agent conversation answers the question, and the conversation knows the screen that the user sees.
 code:
   - apps/web/src/Comments.tsx
   - apps/web/src/pdfLayers.tsx
@@ -35,13 +35,13 @@ code:
 ### 목적
 - 읽다 생긴 질문을 다른 곳에 옮겨 적으면, 질문이 어느 글에 대한 것인지 잃고 답도 그 자리로 돌아오지 않습니다.
 ### 의도
-- 읽는 자리에서 글을 골라 바로 묻고, 답은 그 글에 붙은 기록으로 받습니다. 에이전트는 내가 보는 것을 알고 답합니다.
+- 읽는 자리에서 글을 골라 바로 묻고, 답은 그 글에 붙은 기록으로 받습니다. 에이전트는 사용자가 보는 것을 알고 답합니다.
 ### 종결 조건
 - 사용자는 읽으며 묻기를 실제 연구에 쓴다.
 - 사용자는 PDF의 글을 골라 「질문」을 남기고, 에이전트의 답을 그 기록에서 본다.
 - 사용자는 카드의 쪽 번호를 눌러 질문한 자리로 돌아간다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 읽다 생긴 질문을 에이전트 대화에서만 하는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -57,29 +57,29 @@ code:
 - 2026-11-21 메모에서 `@`로 에이전트를 부르면 그 메모는 질문이 된다(#629).
 
 <!-- en -->
-- If two panes are on and you open a reference, a statement or a concept note while you write a note, the app shows it in the side pane.
-- The selection menu that opens when you select text is the same in notes, the editor and PDFs.
+- If two panes are on and the user opens a reference, a statement or a concept note while they write a note, the app shows it in the side pane.
+- The selection menu that opens when the user selects text is the same in notes, the editor and PDFs.
   - The four highlight colors color the selected text.
   - "Comment" opens the record input with the selected text attached.
-  - "Question" puts the selected text and `@claude` in the record input. You can change it to `@codex` or `@gemini`.
-- You can change the color of a highlight, add a comment to it, and delete it.
-- An agent conversation answers the question. The conversation reads the file that the question is about. The app writes the last message of the conversation in the record as the answer. If you set an API key for an AI, that AI answers once.
-- The app immediately sends a question that calls an agent with `@`. Settings › Agents › Permissions and automation › Questions sets when the app sends other questions: when you ask, right away, or once a day. You can also send a question with "Send to agent" on the record card. Agents that work outside the app can also answer questions that have no answer.
+  - "Question" puts the selected text and `@claude` in the record input. The user can change it to `@codex` or `@gemini`.
+- The user can change the color of a highlight, add a comment to it, and delete it.
+- An agent conversation answers the question. The conversation reads the file that the question is about. The app writes the last message of the conversation in the record as the answer. If the user sets an API key for an AI, that AI answers once.
+- The app immediately sends a question that calls an agent with `@`. Settings › Agents › Permissions and automation › Questions sets when the app sends other questions: when the user asks, right away, or once a day. The user can also send a question with "Send to agent" on the record card. Agents that work outside the app can also answer questions that have no answer.
 - The app saves the records of a project PDF in `workbench/comments/<target>.md`. Click the page number on a card to go to that place in the PDF.
-- An agent conversation knows the screen that you see. When you send a message, the app also sends the screen name, the project, and the note or file. If the screen did not change, the conversation does not read that line. If you use more than one device, the app sends the screen of the device that sent the last message.
-- You attach the current screen and the text that you last selected to the conversation input as chips.
+- An agent conversation knows the screen that the user sees. When the user sends a message, the app also sends the screen name, the project, and the note or file. If the screen did not change, the conversation does not read that line. If the user uses more than one device, the app sends the screen of the device that sent the last message.
+- The user attaches the current screen and the text that they last selected to the conversation input as chips.
 ### Purpose
-- When you copy a question from reading to another place, you lose which text it is about, and the answer does not come back to that place.
+- When the user copies a question from reading to another place, they lose which text it is about, and the answer does not come back to that place.
 ### Intent
-- Select text where you read and ask at once, and get the answer as a record attached to that text. The agent knows what you see when it answers.
+- Select text where the user reads and ask at once, and get the answer as a record attached to that text. The agent knows what the user sees when it answers.
 ### Done when
-- You actually use asking while reading in your research.
-- You select text in a PDF, leave a "Question", and see the agent's answer in that record.
-- You click the page number on a card and go back to the place you asked about.
+- The user actually uses asking while reading in their research.
+- The user selects text in a PDF, leaves a "Question", and sees the agent's answer in that record.
+- The user clicks the page number on a card and goes back to the place they asked about.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide that it is better to ask questions from reading only in the agent conversation.
+- The user decides that it is better to ask questions from reading only in the agent conversation.
 ### Keep
 - The selection menu is the same in notes, the editor and PDFs.
 - The record gets only the conclusion of the conversation (its last message) as the answer.
@@ -87,7 +87,7 @@ code:
 ### Decisions
 - 2026-10-28 Questions and instructions in records get "Send" (#300).
 - 2026-10-30 Records send to an agent directly, and questions and instructions are handled separately (#315).
-- 2026-10-31 While reading a paper, you attach a memo and a question to the selected place together (#335).
+- 2026-10-31 While reading a paper, the user attaches a memo and a question to the selected place together (#335).
 - 2026-11-19 The conversation learns the current screen of the device that sent the message, and ＋ in the input attaches the current screen and the selected text (#460).
 - 2026-11-19 The selection menu gets "Question", and text selected on any screen can be attached to the input (#469).
 - 2026-11-21 A memo that calls an agent with `@` becomes a question (#629).

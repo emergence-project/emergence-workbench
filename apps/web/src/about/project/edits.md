@@ -8,10 +8,10 @@ component: 수정 검토
 title: { ko: 수정 검토, en: Edit review }
 goal:
   ko: 사용자는 에이전트가 노트를 고친 곳을 문단마다 전 · 후로 보고, 받아들이거나 묻거나 되돌린다.
-  en: You see each paragraph an agent changed in a note, before and after, and you accept it, ask about it or revert it.
+  en: The user sees each paragraph an agent changed in a note, before and after, and accepts it, asks about it or reverts it.
 summary:
-  ko: 에이전트가 노트를 고친 곳을 문단마다 전 · 후로 보고 받아들이거나 되돌립니다. 내가 쓴 문단은 바로 바뀌지 않고 제안으로 남습니다.
-  en: Review each paragraph an agent changed in a note, before and after, and accept or revert it. Paragraphs you wrote are not changed directly; they stay as suggestions.
+  ko: 에이전트가 노트를 고친 곳을 문단마다 전 · 후로 보고 받아들이거나 되돌립니다. 사용자가 쓴 문단은 바로 바뀌지 않고 제안으로 남습니다.
+  en: Review each paragraph an agent changed in a note, before and after, and accept or revert it. Paragraphs the user wrote are not changed directly; they stay as suggestions.
 code:
   - apps/web/src/AgentEditsPage.tsx
   - apps/web/src/InlineEdits.tsx
@@ -27,7 +27,7 @@ mcp: [edit_note, edit_concept, list_edit_reviews]
 - 에이전트가 적은 고친 이유 한 줄은 그 변경사항에 붙습니다. 「에이전트가 적은 고친 까닭」은 이번 고침 묶음 전체를 왜 했는지이고, 변경사항의 이유와 같은 말은 빼고 보입니다.
 - 개념노트의 고침은 라이브러리 쪽 수정 검토(지식 첫 화면 점검의 「수정 검토」)에 있습니다.
 - 사용자가 확인한 노트는 에이전트가 쓰지 않고 「확인된 노트 수정 요청」으로 남깁니다. 그 대화에서 허락하면 에이전트가 다시 씁니다.
-- 내가 쓴 문단을 에이전트가 고친 것은 바로 바뀌지 않고 제안으로 남습니다(「내 문단에 대한 제안」).
+- 사용자가 쓴 문단을 에이전트가 고친 것은 바로 바뀌지 않고 제안으로 남습니다(「내 문단에 대한 제안」).
 ### 목적
 - 에이전트가 노트를 고치면, 무엇을 왜 바꿨는지 사람이 확인해야 그 글을 믿고 쓸 수 있습니다.
 ### 의도
@@ -50,28 +50,28 @@ mcp: [edit_note, edit_concept, list_edit_reviews]
 - 2026-11-30 노트 이름 옆 열기 아이콘을 뺀다. 상자 밖 화살표는 앱 밖으로 나갈 때만 쓴다(#865).
 
 <!-- en -->
-- "Edit review" collects, note by note, the changes agents made to the notes of this project. Select a note to see the before and after of each change (paragraph) in it. Changed words are painted, and you can unfold the paragraphs before and after.
+- "Edit review" collects, note by note, the changes agents made to the notes of this project. Select a note to see the before and after of each change (paragraph) in it. Changed words are painted, and the user can unfold the paragraphs before and after.
 - A note name opens that note. Opening the note from a change goes to that paragraph.
-- For each change, you "Approve" (accept; the file stays as it is), "Ask" (ask why it changed or ask for another change; the agent's answer appears there), "Edit" or "Revert" (only this part goes back to the text before the change).
+- For each change, the user chooses "Approve" (accept; the file stays as it is), "Ask" (ask why it changed or ask for another change; the agent's answer appears there), "Edit" or "Revert" (only this part goes back to the text before the change).
 - The one-line reason an agent wrote stays with that change. "Why the agent changed it" says why the whole batch was made, without the words already in the reasons of the changes.
 - Changes to concept notes are in the edit review of the library ("Edit review" in the check of the knowledge home).
-- An agent does not write to a note you have confirmed. It leaves a "Change request for a confirmed note" instead, and writes again when you allow it in that conversation.
-- When an agent changes a paragraph you wrote, the paragraph does not change at once. The change stays as a suggestion ("Suggestions on your paragraphs").
+- An agent does not write to a note the user has confirmed. It leaves a "Change request for a confirmed note" instead, and writes again when the user allows it in that conversation.
+- When an agent changes a paragraph the user wrote, the paragraph does not change at once. The change stays as a suggestion ("Suggestions on your paragraphs").
 ### Purpose
 - When an agent changes a note, a person must check what changed and why before trusting that text.
 ### Intent
 - Collect the agent's changes note by note, show them paragraph by paragraph, and end the review only when a person approves.
 ### Done when
-- You actually use edit review in your research.
-- You approve or revert the paragraphs an agent changed, one by one.
-- You ask why something changed and get the answer in place.
+- The user actually uses edit review in the user's research.
+- The user approves or reverts the paragraphs an agent changed, one by one.
+- The user asks why something changed and gets the answer in place.
 ### Out of scope
 - The edit review of the library handles changes to concept notes.
 ### Stop when
-- You decide it is better to see agents' changes only as a git diff.
+- The user decides it is better to see agents' changes only as a git diff.
 ### Keep
 - "Approve" does not change the file. "Revert" returns only that part to the text before the change.
-- An agent does not write directly to a note you have confirmed.
+- An agent does not write directly to a note the user has confirmed.
 ### Decisions
 - 2026-10-21 Label the summary row "Why the agent changed it", and drop rows that repeat the reasons of the changes (#215).
 - 2026-10-31 Show the reason as one line across the width under the change (#351).

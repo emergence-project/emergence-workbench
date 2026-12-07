@@ -7,10 +7,10 @@ definition: ext/proposals
 title: { ko: 에이전트 제안과 검수, en: Agent proposals and screening }
 goal:
   ko: 사용자는 에이전트가 일하다 겪은 앱의 문제를 검수가 거른 다섯 건까지만 받아 보고, 받을 것만 피드백으로 올린다.
-  en: You see only up to five agent reports of app problems after screening, and turn only the ones you accept into feedback.
+  en: The user sees only up to five agent reports of app problems after screening, and turns only the ones they accept into feedback.
 summary:
   ko: 에이전트가 일하다 겪은 앱의 버그 · 토큰 낭비 · 작업 환경 · 디자인 문제와 필요했던 도구 · 기능을 정해진 양식으로 보고하고(대화당 2건, 중앙은 하루 5건), 검수 대화가 하루 한 번 모아 걸러 다섯 건까지 올립니다. 보고한 쪽은 검수 결과를 읽습니다. 받기 전의 보고는 피드백이 아니고, 받은 것만 피드백 항목이 됩니다.
-  en: Agents report bugs, token waste, work environment and design problems they meet in the app, and tools or features they needed, in a fixed form (two per conversation, five a day for Central). A screening conversation collects and filters them once a day and raises up to five. Reporters can read the screening results. A report is not feedback until you accept it.
+  en: Agents report bugs, token waste, work environment and design problems they meet in the app, and tools or features they needed, in a fixed form (two per conversation, five a day for Central). A screening conversation collects and filters them once a day and raises up to five. Reporters can read the screening results. A report is not feedback until the user accepts it.
 code:
   - apps/server/src/plugins/proposals/*.ts
   - apps/web/src/plugins/proposals/*.tsx
@@ -47,7 +47,7 @@ code:
 - 사용자는 검수가 올린 보고를 받아 피드백 항목으로 만든다.
 - 사용자는 검수가 거른 보고를 복원하거나, 검수 대화에 판정이 틀렸다고 말해 다시 판정을 받는다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 검수가 올린 보고가 쓸모없거나 비용에 비해 효과가 작다고 사용자가 판단할 때(실험).
 ### 지킬 것
@@ -65,44 +65,44 @@ code:
 <!-- en -->
 - **Reports:** conversations the app opens, and agents outside the app that use the app MCP, send one `feedback_report` when something in the app gets in their way and they have evidence, then continue their work. The areas are bug, token waste, work environment, design and tool or feature needed (design includes values outside the design tokens, light/dark gaps, conflicts with the design document, overlap and clipping). The type is fix, suggestion or question, as in user feedback, and one conversation sends at most two.
   - Proposals for a new feature, screen or setting are taken too, with the problem actually met as evidence (steps or a tool record). Only the screening drops proposals without such evidence (criterion ④).
-- **Central reports too** (12/2): it reports problems that repeat across sub-conversations and leaves the handling to the screening. Central is a long-running conversation, so its limit is five a day instead of two per conversation. Anything urgent or needing your decision now Central still tells you directly.
+- **Central reports too** (12/2): it reports problems that repeat across sub-conversations and leaves the handling to the screening. Central is a long-running conversation, so its limit is five a day instead of two per conversation. Anything urgent or needing the user's decision now Central still tells the user directly.
 - **"What got in the way"** (12/2): the turn-end report of a sub-conversation Central opened (what changed, where, decision, what is left) has one more line, what got in its way. It makes the agent look back when it finishes; an app problem written there is also sent with `feedback_report` (not when it is already reported).
-- **Reading the results** (12/2): the reporting conversation and later ones read past reports with `feedback_report_results`, newest first: state (waiting, held, raised, accepted, dropped), the screening verdict with reasons and criterion, and your accept, reject, restore and notes. They read it before sending, so the same problem is not sent twice, and they learn which reports were useful.
+- **Reading the results** (12/2): the reporting conversation and later ones read past reports with `feedback_report_results`, newest first: state (waiting, held, raised, accepted, dropped), the screening verdict with reasons and criterion, and the user's accept, reject, restore and notes. They read it before sending, so the same problem is not sent twice, and they learn which reports were useful.
 - **Form:** area, type, what (one sentence), evidence (one or more of steps to reproduce, a measured value, a picture, a tool record; a numbered list), importance (high, medium, low) and urgency (now, this week, some time) are required; impact, proposal, related files and screen part are optional. The app refuses a report with a missing field. The app adds the conversation, agent and time, and the conversation's model (12/2, conversations inside the app only). Text uses short plain sentences, one fact each, with the names on the screen (ASD-STE100).
-- **Pictures and mockups:** an app-fix conversation attaches pictures or mockups from `mockups/` of its work folder (a `pnpm shots` picture copied there too), and you see them large in the report.
+- **Pictures and mockups:** an app-fix conversation attaches pictures or mockups from `mockups/` of its work folder (a `pnpm shots` picture copied there too), and the user sees them large in the report.
 - **Screening:** a "Feedback screening" conversation, not the one that reported, looks at them together. The app opens it once a day at 22:00, or when 8 unscreened reports wait, and not when nothing waits.
-  - The criteria: ① can the evidence be reproduced (if not, hold) ② does it overlap existing feedback, a report or an open pull request (merge; the app puts the list of open pull requests in the screening prompt) ③ does it go against what you decided (drop) ④ does it add a feature, screen or setting without evidence of a problem (drop) ⑤ is the effect small for the size of the fix (lower or drop).
+  - The criteria: ① can the evidence be reproduced (if not, hold) ② does it overlap existing feedback, a report or an open pull request (merge; the app puts the list of open pull requests in the screening prompt) ③ does it go against what the user decided (drop) ④ does it add a feature, screen or setting without evidence of a problem (drop) ⑤ is the effect small for the size of the fix (lower or drop).
   - Each verdict leaves its reasons as a numbered list in the report's Screening row, and at most five are raised per screening.
   - The conversation kind "Feedback screening" starts read only with Opus (Fable is kept for important reviews such as high-risk pull requests, a 12/2 user decision) and uses the App fixes account.
   - Cost and failure: at most three a day; never two at once; one opened by the waiting count only an hour after the previous; an hour's pause after one ends in an error. When another computer is the server, this one does not open it by itself.
-- **You:** read the reports the screening raised in the "Agent proposals" branch of the Feedback screen. "Accept · to feedback" adds one item of that type to the feedback file, left by "Agent"; from there it is ordinary feedback.
-  - You can reject a report. Reports the screening dropped show with a one-line summary (where it was merged, or the criterion and first reason of a drop), and "Restore" raises them (a report you rejected is not restored). The full reasons are in the Screening row of the report.
+- **The user:** reads the reports the screening raised in the "Agent proposals" branch of the Feedback screen. "Accept · to feedback" adds one item of that type to the feedback file, left by "Agent"; from there it is ordinary feedback.
+  - The user can reject a report. Reports the screening dropped show with a one-line summary (where it was merged, or the criterion and first reason of a drop), and "Restore" raises them (a report the user rejected is not restored). The full reasons are in the Screening row of the report.
   - A reply is not sent to the screening at once; the next screening reads them together. While some are raised, the bell shows one line that opens the Agent proposals branch (`#/feedback/proposals`).
 - **When the screening is wrong** (12/2): "Restore" raises a dropped report at once, and the next screening takes it into account. Or tell the screening conversation that a verdict was wrong: that screener checks the report again and judges it again with `feedback_screen`.
-  - It can judge again only its own verdicts, only after you wrote in that conversation, and only before you accept, reject or restore the report. A report judged again shows "judged again (was Merged)" in its Screening row.
-  - Merging into a feedback item that is already done is refused, because you would never see it again. If the problem is still there, the screener raises it and names that key in the reasons.
-- **Not feedback before you accept it:** reports are not in the feedback list, the rail count, sending to the maintainer or the feedback file bundle. What you ask for yourself in a conversation ("leave this as feedback") is not a proposal; it comes as a feedback card in that conversation ([Feedback left by a conversation](#/about/feedback/from-chat)).
+  - It can judge again only its own verdicts, only after the user wrote in that conversation, and only before they accept, reject or restore the report. A report judged again shows "judged again (was Merged)" in its Screening row.
+  - Merging into a feedback item that is already done is refused, because the user would never see it again. If the problem is still there, the screener raises it and names that key in the reasons.
+- **Not feedback before the user accepts it:** reports are not in the feedback list, the rail count, sending to the maintainer or the feedback file bundle. What the user asks for themselves in a conversation ("leave this as feedback") is not a proposal; it comes as a feedback card in that conversation ([Feedback left by a conversation](#/about/feedback/from-chat)).
 - **Files:** appended to dated files in `reports/`, `screening/` and `report-answers/` of the feedback folder, merged entry by entry between computers like the feedback day files. Without the server, use `pnpm agent:reports <feedback folder>`.
 ### Purpose
-- Collect the app problems agents meet at work without losing them, while only filtered ones reach you.
+- Collect the app problems agents meet at work without losing them, while only filtered ones reach the user.
 ### Intent
-- Agents report only in a fixed form with evidence, a screening conversation other than the reporter collects and filters them, and only you decide what to accept.
+- Agents report only in a fixed form with evidence, a screening conversation other than the reporter collects and filters them, and only the user decides what to accept.
 ### Done when
-- You actually use agent proposals in your research.
-- You accept a report the screening raised and turn it into a feedback item.
-- You restore a report the screening dropped, or tell the screening conversation a verdict was wrong and get it judged again.
+- The user actually uses agent proposals in their research.
+- The user accepts a report the screening raised and turns it into a feedback item.
+- The user restores a report the screening dropped, or tells the screening conversation a verdict was wrong and gets it judged again.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide the reports the screening raises are not useful, or the effect is small for the cost (an experiment).
+- The user decides the reports the screening raises are not useful, or the effect is small for the cost (an experiment).
 ### Keep
 - Reports before acceptance never go into the user feedback list or counts.
-- Only the screening conversation judges, and only you accept, reject or restore (agent tools cannot).
+- Only the screening conversation judges, and only the user accepts, rejects or restores (agent tools cannot).
 - A report is never merged into a feedback item that is already done.
 ### Decisions
-- 2026-12-02 Agents report app problems in a fixed form and a screening conversation filters and raises them (#960). Your decision: add agents as authors of feedback, have them report in a fixed form with content, importance and urgency, have a screener check them together so they are not slop, and build the agent tools for it.
+- 2026-12-02 Agents report app problems in a fixed form and a screening conversation filters and raises them (#960). The user's decision: add agents as authors of feedback, have them report in a fixed form with content, importance and urgency, have a screener check them together so they are not slop, and build the agent tools for it.
 - 2026-12-02 The Feedback screen gets an "Agent proposals" branch with accept, reject and restore (#964).
 - 2026-12-02 Reports carry pictures and mockups, and the bell opens the proposals branch directly (#967).
 - 2026-12-02 The screening also checks overlap with open pull requests (#969).
-- 2026-12-02 Add the tool-or-feature-needed area, reading the screening results and reports from Central (#976). Your words: agents should freely propose features, design or improvements they need.
+- 2026-12-02 Add the tool-or-feature-needed area, reading the screening results and reports from Central (#976). The user's words: agents should freely propose features, design or improvements they need.
 - 2026-12-02 When told a screening was wrong, the screener judges again, and nothing merges into finished feedback (#990).

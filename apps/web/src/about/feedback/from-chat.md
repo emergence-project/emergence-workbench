@@ -8,10 +8,10 @@ port: feedback
 title: { ko: 대화가 남긴 피드백, en: Feedback left by a conversation }
 goal:
   ko: 사용자는 에이전트 대화에서 「피드백으로 남겨」라고 말하고, 그 대화가 제안한 항목을 확인한 뒤에만 피드백으로 올린다.
-  en: You say "put this in feedback" in an agent conversation, and the item that conversation proposes becomes feedback only after you confirm it.
+  en: The user says "put this in feedback" in an agent conversation, and the item that conversation proposes becomes feedback only after they confirm it.
 summary:
   ko: 대화에 「피드백으로 남겨」라고 하면 그 대화의 입력란 위에 카드가 떠 유형 · 위치 · 본문을 묻습니다. 사용자가 「올리기」를 눌러야 피드백 파일에 적히고, 올린 항목은 다시 묻지 않고 에이전트 차례가 됩니다.
-  en: When you tell a conversation "put this in feedback", a card above its input asks for the kind, the place and the text. Only your "File it" writes it to the feedback files, and a filed item goes straight to the agent's turn without asking again.
+  en: When the user tells a conversation "put this in feedback", a card above its input asks for the kind, the place and the text. Only the user's "File it" writes it to the feedback files, and a filed item goes straight to the agent's turn without asking again.
 code:
   - apps/server/src/agentFeedbackCard.ts
   - apps/server/src/agentFeedbackCardChats.ts
@@ -20,7 +20,7 @@ code:
 ---
 <!-- ko -->
 - 대화에 「피드백으로 남겨」라고 하면 그 대화가 사용자의 말을 그대로 항목 하나로 남기려 하고, 그 대화의 입력란 위에 카드 「피드백으로 올릴까요?」가 뜹니다(12/1). 중앙 대화 · 검수 대화도 같습니다.
-- 카드에서 유형 · 위치 · 본문을 읽고 올리기 · 수정하기 · 올리지 않기로 답합니다. 수정하기는 같은 카드를 고치기 칸으로 바꾸고, 「올리기」는 고친 글 그대로 올립니다.
+- 카드에서 유형 · 위치 · 본문을 읽고 올리기 · 수정하기 · 올리지 않기로 답합니다. 수정하기는 같은 카드를 고치기 입력란으로 바꾸고, 「올리기」는 고친 글 그대로 올립니다.
 - 「올리기」를 누르기 전에는 피드백 파일에 아무것도 적히지 않고, 관리자에게 보내기에도 들지 않습니다.
 - 올린 항목에는 앱이 남긴 이(예: `- 남긴 이: 중앙 대화`)와 사용자의 확인을 함께 적습니다. 그래서 다시 묻지 않고 바로 에이전트 차례가 됩니다.
   - 이 확인은 사용자의 말이 맞다는 「글 확인」이라, 진행 승인으로 세지 않습니다. 그 항목은 사용자가 직접 남긴 새 항목처럼 보고서부터 시작합니다(12/2).
@@ -37,7 +37,7 @@ code:
 - 사용자는 대화에서 피드백 남기기를 실제 연구에 쓴다.
 - 사용자는 대화의 카드에서 글을 고쳐 올리고, 올린 항목이 피드백 화면에서 에이전트 차례인 것을 본다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 대화에서 남기는 피드백을 쓰지 않고 피드백 모드로만 남길 때.
 ### 지킬 것
@@ -51,33 +51,33 @@ code:
 - 2026-12-02 카드로 올린 글은 단계 줄에서 「글 확인」으로 보이고 진행 승인으로 세지 않는다(#988).
 
 <!-- en -->
-- When you tell a conversation "put this in feedback", it proposes one item in your own words, and a card "File as feedback?" appears above the input of that conversation (12/1). The central conversation and the screening conversation work the same way.
-- On the card, read the kind, the place and the text, and answer File it, Edit or Do not file. Edit turns the same card into fields, and "File it" files the text as you edited it.
-- Until you press "File it", nothing is written to the feedback files and nothing is sent to the maintainer.
-- On a filed item, the app writes who left it (for example `- 남긴 이: 중앙 대화`) together with your confirmation. So the item goes straight to the agent's turn without asking you again.
-  - This confirmation only says the text matches what you meant ("Text confirmed"), so it does not count as approval to build. The item starts at Report like a new item you left yourself (12/2).
-- An answered card folds to one line that opens the item on the Feedback screen. A card stays in that conversation until you answer (also across restarts) and shows under To answer in the notification bell.
+- When the user tells a conversation "put this in feedback", it proposes one item in the user's own words, and a card "File as feedback?" appears above the input of that conversation (12/1). The central conversation and the screening conversation work the same way.
+- On the card, read the kind, the place and the text, and answer File it, Edit or Do not file. Edit turns the same card into input boxes, and "File it" files the text as the user edited it.
+- Until the user presses "File it", nothing is written to the feedback files and nothing is sent to the maintainer.
+- On a filed item, the app writes who left it (for example `- 남긴 이: 중앙 대화`) together with the user's confirmation. So the item goes straight to the agent's turn without asking the user again.
+  - This confirmation only says the text matches what the user meant ("Text confirmed"), so it does not count as approval to build. The item starts at Report like a new item the user left themselves (12/2).
+- An answered card folds to one line that opens the item on the Feedback screen. A card stays in that conversation until the user answers (also across restarts) and shows under To answer in the notification bell.
 - When another computer is the server, the card of a conversation that runs on this computer (such as a screening conversation opened with "Screen now") still shows in that conversation (12/2).
-- Items left the earlier way (11/30, before cards) that still wait are answered on the Feedback screen. "Open question" asks whether it is what you meant.
-  - Proceed, and an agent handles it as if you had left it yourself (write any correction in Proceed). Stop closes it without handling. While it waits, you can edit the text.
-  - If you choose Discuss, the agent changes nothing and answers only with mockups and a question, and you still answer with Proceed, Discuss or Stop. While a Discuss waits for the agent's answer, you cannot stop it (a known limit).
+- Items left the earlier way (11/30, before cards) that still wait are answered on the Feedback screen. "Open question" asks whether it is what the user meant.
+  - Proceed, and an agent handles it as if the user had left it themselves (write any correction in Proceed). Stop closes it without handling. While it waits, the user can edit the text.
+  - If the user chooses Discuss, the agent changes nothing and answers only with mockups and a question, and they still answer with Proceed, Discuss or Stop. While a Discuss waits for the agent's answer, the user cannot stop it (a known limit).
 ### Purpose
-- Leave an app problem you notice during a conversation as feedback without leaving the conversation.
+- Leave an app problem the user notices during a conversation as feedback without leaving the conversation.
 ### Intent
-- Even when an agent writes down your words, they become feedback only after you confirm that they match what you meant.
+- Even when an agent writes down the user's words, they become feedback only after the user confirms that they match what they meant.
 ### Done when
-- You actually use leaving feedback from a conversation in your research.
-- You edit the text on the card, file it, and see the item on the agent's turn on the Feedback screen.
+- The user actually uses leaving feedback from a conversation in their research.
+- The user edits the text on the card, files it, and sees the item on the agent's turn on the Feedback screen.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You stop leaving feedback from conversations and leave it only in feedback mode.
+- The user stops leaving feedback from conversations and leave it only in feedback mode.
 ### Keep
-- Only your press answers a card. The agent of the conversation cannot answer it.
-- For items left the earlier way, only a Proceed you press yourself on the Feedback screen counts as confirmation. Saying "proceed" in a conversation does not let the agent record it; the agent asks you to press it on the Feedback screen.
-- If another computer runs an app from before 11/30, it does not know this mark and may handle the item before you confirm. Update every computer you share with first.
+- Only the user's press answers a card. The agent of the conversation cannot answer it.
+- For items left the earlier way, only a Proceed the user presses themselves on the Feedback screen counts as confirmation. Saying "proceed" in a conversation does not let the agent record it; the agent asks the user to press it on the Feedback screen.
+- If another computer runs an app from before 11/30, it does not know this mark and may handle the item before the user confirms. Update every computer the user shares with first.
 ### Decisions
-- 2026-11-30 Feedback Central leaves in your words gets a "left by" line written by the server and starts from your confirmation (#839). Your decision "text Central leaves comes after my confirmation".
+- 2026-11-30 Feedback Central leaves in the user's words gets a "left by" line written by the server and starts from the user's confirmation (#839). The user's decision "text Central leaves comes after my confirmation".
 - 2026-12-01 Confirmation (Proceed) is taken only on the Feedback screen, and before it the agent may only ask (#886).
 - 2026-12-01 Central asks with a card in its conversation before it files feedback, and a filed item is not confirmed again (#914).
 - 2026-12-02 Text filed from a card shows as "Text confirmed" on the stage line and does not count as approval to build (#988).
