@@ -608,7 +608,8 @@ try {
         const box = document.querySelector('[data-widget="notes"] .ov-scroll')
         const last = [...document.querySelectorAll('[data-widget="notes"] [data-ui="노트 되살리기"]')].at(-1)
         if (!box || !last) return '지운 노트 목록이 없음'
-        box.scrollTop = box.scrollHeight
+        // 사용자가 내릴 수 있는 상자일 때만 내린다 (overflow: hidden 상자도 코드로는 내려지므로)
+        if (/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box.scrollTop = box.scrollHeight
         const b = box.getBoundingClientRect(), r = last.getBoundingClientRect()
         return r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5 ? '' : `마지막 「복원」이 칸 밖 (칸 ${Math.round(b.top)}–${Math.round(b.bottom)}, 단추 ${Math.round(r.top)}–${Math.round(r.bottom)})`
       })
