@@ -1,0 +1,81 @@
+---
+id: home-widgets
+card: feature
+tier: core
+status: done
+definition: layout/settings
+component: 홈과 프로젝트 목록
+title: { ko: 홈 위젯, en: Home widgets }
+goal:
+  ko: 사용자는 홈에 보고 싶은 위젯을 골라 두고, 모든 프로젝트의 답할 것과 최근 노트를 홈에서 본다.
+  en: You choose the widgets you want on Home and see what to answer and the recent notes of all projects there.
+summary:
+  ko: 홈은 프로젝트 · 라이브러리 첫 화면과 같은 위젯 격자입니다. 기본 배치는 프로젝트 · 한 일 달력 · 달력 메모이고, 답할 것과 최근 노트를 더할 수 있습니다. 칸보다 긴 내용은 「n개 더 보기」로 펴서 칸 안에서 내립니다.
+  en: Home is a widget grid like the project and library homes. The default layout is Projects, the activity calendar and Memos, and you can add To answer and Recent notes. Content longer than its cell expands with "Show n more" and scrolls inside the cell.
+code: [apps/web/src/HomeWidgets.tsx, apps/web/src/homeLayout.ts, apps/web/src/parts/WidgetGrid.tsx]
+---
+<!-- ko -->
+- 홈은 위젯 격자입니다. 프로젝트 · 라이브러리 첫 화면과 같은 부품 · 같은 배치 고치기 · 같은 접기를 씁니다([프로젝트 첫 화면](#/about/project)). 배치는 설정 `config.yaml`의 `ui.layouts.home` 하나입니다.
+- 기본 배치는 그 전 홈과 같은 차례입니다: **프로젝트** 4 × 3([프로젝트 목록](#/about/home/project-list)) 아래 **한 일 달력** 3 × 4와 그 오른쪽 **달력 메모** 1 × 4.
+- 「+ 위젯」으로 더하는 것:
+  - **달력 메모** 1 × 3 — 어디에도 속하지 않는 메모 목록([달력 메모](#/about/home/calendar-memos)).
+  - **답할 것** 1 × 3 — 진행 중인 모든 프로젝트의 기록에서 내 답을 기다리는 질문 · 지시. 줄을 누르면 그 프로젝트의 기록이 열리고, 「모두 보기」는 내 차례를 엽니다.
+  - **최근 노트** 3 × 3 — 진행 중인 모든 프로젝트의 노트를 고친 때 순으로 보입니다. 기간(오늘 · 이번 주 · 이번 달 · 전체)과 보이는 양(크기에 맞춤 · 6 · 12)을 고릅니다. 「모두 보기」는 가장 최근 노트가 있는 프로젝트의 노트를 엽니다.
+- 모든 홈 위젯은 칸보다 내용이 길면 들어가는 줄 · 카드만 보입니다. 「n개 더 보기 ▾」로 펴면 머리줄 아래만 칸 안에서 내리고, 끝까지 내려도 페이지로 넘기지 않으며, 「접기 ▴」로 돌아갑니다. 답할 것 · 최근 노트는 칸에 들어가는 줄만 보입니다.
+  - 프로젝트 위젯의 거르기 · 표 머리 · 「＋ 프로젝트 등록」 · 기호 뜻은 펴도 고정이고, 프로젝트 줄 · 카드만 내립니다.
+- 시작 카드([시작 카드](#/about/home/start-cards))는 위젯이 아니고 격자 위에 있습니다.
+### 목적
+- 홈에 무엇을 둘지는 사람마다 다르고, 한 화면에 고정된 홈은 프로젝트가 늘면 넘칩니다.
+### 의도
+- 홈을 프로젝트 · 라이브러리 첫 화면과 같은 위젯 격자로 만들어, 사용자가 보고 싶은 것을 골라 둡니다.
+### 종결 조건
+- 사용자는 홈 위젯을 실제 연구에 쓴다.
+- 사용자는 홈에서 위젯을 더하고 옮기고 뺀다.
+- 사용자는 칸보다 긴 위젯을 「n개 더 보기」로 펴서 끝까지 본다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 사용자가 고정된 홈이 낫다고 판단할 때.
+### 지킬 것
+- 홈 위젯은 프로젝트 · 라이브러리 첫 화면과 같은 부품 · 같은 배치 고치기 · 같은 접기를 씁니다.
+- 기본 배치는 그 전 홈과 같은 차례입니다.
+- 칸 안에서 내릴 때 머리줄은 고정이고, 끝에 닿아도 페이지가 내려가지 않습니다.
+### 결정
+- 2026-12-06 앱 홈을 위젯 격자로 조립한다(#1065).
+- 2026-12-06 홈 프로젝트 칸을 4 × 3으로 줄인다(#1066).
+- 2026-12-06 위젯 안에서 내릴 때 머리줄을 고정하고 끝에서 페이지로 넘기지 않는다(#1070).
+- 2026-12-06 칸보다 긴 위젯 내용은 머리줄 「n개 더 보기」로 편다(#1071, 사용자 결정 「더 보기로 통일」).
+- 2026-12-06 홈 프로젝트 위젯은 「＋ 프로젝트 등록」 위까지만 내린다(#1072).
+
+<!-- en -->
+- Home is a widget grid. It uses the same part, Edit layout and folding as the project and library homes ([Project home](#/about/project)). Its layout is the one `ui.layouts.home` in the settings file `config.yaml`.
+- The default layout keeps the order of the earlier Home: **Projects** 4 × 3 ([Project list](#/about/home/project-list)) above the **Activity calendar** 3 × 4, with **Memos** 1 × 4 to its right.
+- What you can add with "+ Widget":
+  - **Memos** 1 × 3 — the list of memos that belong nowhere ([Calendar memos](#/about/home/calendar-memos)).
+  - **To answer** 1 × 3 — questions and instructions waiting for your answer in the records of every active project. A row opens that project's records, and See all opens Your turn.
+  - **Recent notes** 3 × 3 — the notes of every active project, newest edit first. You choose a period (Today · This week · This month · All) and an amount (Fit to size · 6 · 12). See all opens the notes of the project with the newest note.
+- When content is longer than its cell, every Home widget shows only the rows or cards that fit. "Show n more ▾" expands it so only the part under the heading scrolls inside the cell; reaching the end does not scroll the page, and "Collapse ▴" goes back. To answer and Recent notes show only the rows that fit.
+  - In the Projects widget the filters, the table header, "＋ Register project" and the legend stay put when expanded; only the project rows or cards scroll.
+- The start cards ([Start cards](#/about/home/start-cards)) are not widgets and sit above the grid.
+### Purpose
+- What belongs on Home differs from person to person, and a fixed Home overflows as projects grow.
+### Intent
+- Make Home a widget grid like the project and library homes, so you choose what you want to see.
+### Done when
+- You actually use the Home widgets in your research.
+- You add, move and remove widgets on Home.
+- You expand a widget longer than its cell with "Show n more" and read it to the end.
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- You decide a fixed Home is better.
+### Keep
+- Home widgets use the same part, Edit layout and folding as the project and library homes.
+- The default layout keeps the order of the earlier Home.
+- When a cell scrolls, its heading row stays put, and reaching the end does not scroll the page.
+### Decisions
+- 2026-12-06 The app's Home is built as a widget grid (#1065).
+- 2026-12-06 The Projects cell on Home shrinks to 4 × 3 (#1066).
+- 2026-12-06 When a widget scrolls inside, the heading row stays put and the end does not pass on to the page (#1070).
+- 2026-12-06 Widget content longer than its cell expands with "Show n more" in the heading row (#1071, user decision "use Show more everywhere").
+- 2026-12-06 The Projects widget on Home scrolls only down to above "＋ Register project" (#1072).
