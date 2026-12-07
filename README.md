@@ -1,12 +1,16 @@
-# Emergence Workbench
+# Emergence Workbench: A multi-agent workbench for advanced research
 
 [![CI](https://github.com/emergence-project/emergence-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/emergence-project/emergence-workbench/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-
-**A multi-agent workbench for advanced research.**
 
 [한국어](#한국어)
 
 An experimental project that gives theoretical researchers a convenient and efficient workspace for working with multiple AI agents.
+
+## Key features
+
+1. **Accumulating knowledge.** The app gives you a personal wiki: one library of concept notes, papers and figures that all your projects share. Agents draft and edit concept notes, each change waits in an edit review until you accept it, and the library stays searchable at tens of thousands of notes.
+2. **A multi-agent system.** A main agent, one per Mac, reads across your projects, answers short questions and hands work to project agents, each assigned to its own task in its own repository. Claude Code runs natively; Codex and Gemini join through the Agent Client Protocol (ACP) under the same permission rules.
+3. **Only verified work accumulates.** Nothing an agent does counts until you approve it: edits arrive as reviews, delegated tasks end in reports you accept or send back, and in a research flow an attempt is judged by you or another agent, never by the agent that made it.
 
 Emergence Workbench runs on your own Mac. It keeps notes, derivations, papers, figures, manuscripts, to-dos and logs in one window, and lets Claude Code (and optionally Codex) work on the same material: answer a question left next to a paragraph, take a delegated task, or edit a note, always in a place where you see the change and approve or send it back. Everything stays a plain file in your own git repositories.
 
@@ -130,6 +134,12 @@ Agents working on this repository start from [AGENTS.md](AGENTS.md) and [CLAUDE.
 **고급 연구를 위한 멀티 에이전트 작업대.**
 
 여러 AI 에이전트와 함께 일하는 이론 연구자에게 편하고 효율적인 연구 작업 공간을 주는 실험적 프로젝트입니다.
+
+### 주요 기능
+
+1. **지식 쌓기.** 앱이 개인 위키를 줍니다: 모든 프로젝트가 함께 쓰는 개념노트 · 논문 · 그림 라이브러리 하나입니다. 에이전트가 개념노트를 쓰고 고치면 그 고침은 내가 받아들일 때까지 고침 검토에 머물고, 노트가 수만 개가 되어도 바로 찾습니다.
+2. **멀티 에이전트.** 맥에 하나인 중앙 에이전트가 프로젝트를 두루 읽고 짧은 질문에 답하며, 일은 프로젝트 에이전트에게 맡깁니다. 프로젝트 에이전트는 저마다 자기 저장소에서 맡은 일을 합니다. Claude Code는 바로 돌고, Codex · Gemini는 Agent Client Protocol(ACP)로 같은 권한 규칙 아래 들어옵니다.
+3. **검증된 것만 쌓기.** 에이전트가 한 일은 내가 승인해야 쌓입니다: 고침은 검토로 오고, 맡긴 일은 내가 받아들이거나 돌려보내는 보고서로 끝나며, 연구 흐름의 시도는 만든 에이전트가 아니라 나나 다른 에이전트가 판정합니다.
 
 Emergence Workbench(연구 작업대)는 내 맥에서 도는 앱입니다. 연구자의 노트 · 유도 · 논문 · 그림 · 원고 · 할 일 · 일지를 한 창에서 다루고, 코딩 에이전트(Claude Code, 원하면 Codex)가 같은 자료로 함께 일합니다. 문단 옆에 질문을 남기거나, 일을 맡기거나, 대화를 열면 에이전트가 답하고 고치고 보고하며, 나는 그것을 보고 승인합니다.
 
