@@ -102,3 +102,4 @@ code:
 - 2026-11-29 The server waits for working conversations only up to 20 minutes before restarting into a new version (#800).
 - 2026-12-01 While an update waits, Central and what the user sends from an input box still start at once (#940).
 - 2026-12-02 With a working conversation, the app updates and restarts by itself only 45 minutes after it started (#970, user decision). Why: on days when pull requests merge about every 30 minutes, restarts are batched two or three at a time instead of one per merge.
+- 2026-12-07 When the app continues a conversation by itself, it closes the old permission cards. Plan and mockup cards, and the cards of a conversation that was waiting for an answer, stay (user feedback).
