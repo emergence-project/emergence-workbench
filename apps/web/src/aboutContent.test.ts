@@ -60,8 +60,8 @@ describe('PR 번호 조각 about/prs/<번호>.json (11/20)', () => {
       const n = Number(f.match(/(\d+)\.json$/)![1])
       for (const k of keys) {
         expect([...sections, ...was], `${f}: ${k}`).toContain(k)
-        const [part] = k.split('/')
-        expect(ABOUT_PARTS_KO.find((p) => p.id === part)?.sections?.some((s) => s.prs?.includes(n)), `${f}: ${k}`).toBe(true)
+        // V2(12/7)부터 절 파일의 폴더는 쪽 id가 아니다: 어느 쪽에 있든 그 번호가 붙은 절이 있으면 된다
+        expect(ABOUT_PARTS_KO.some((p) => p.sections?.some((s) => s.prs?.includes(n))), `${f}: ${k}`).toBe(true)
       }
     }
   })

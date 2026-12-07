@@ -38,6 +38,8 @@ export interface AboutSection {
   kind?: 'feature' | 'norm' | 'reference'
   /** 이 기능을 다른 앱에 옮기는 이식 안내서 docs/ports/<port>.md (11/19 "이식 안내서와 소개를 동기화"). 안내서 머리 about:에 이 절 파일이 있어야 한다 (scripts/ci/check-ports.mjs) */
   port?: string
+  /** 절 키 "<폴더>/<파일>" (.md · .tsx 모두, aboutContent가 단다). V2(12/7)부터 폴더는 쪽 id가 아니다 */
+  key?: string
   /** 카드 (12/7 소개 기준, .md 머리말 card): 정의 · 기능 · 확장 카드의 칸과, 앱이 모아 그리는 기능 표 · 붙는 확장 */
   card?: AboutCardView
 }

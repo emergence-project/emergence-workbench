@@ -5,7 +5,7 @@ import { AboutSide, markChanges, useAboutChanges, type Picked, type SideTab } fr
 import { InfoOrAgent } from './AgentSide'
 import { SideTabs } from './SectionToc'
 import { openRight, rightModeNow, useRightMode } from './noteScreen'
-import { ABOUT_PARTS, aboutPlaceOf, type AboutPart, type AboutSection, partOf, sectionAnchor } from './aboutContent'
+import { ABOUT_PARTS, aboutPlaceOf, aboutRoute, type AboutPart, type AboutSection, partOf, sectionAnchor } from './aboutContent'
 import { checkKey, checkRecord, checkState, lastPr, prsSince, useAboutChecks, type AboutCheckState } from './aboutChecks'
 import type { AboutCheck, AboutChecks, RulesView } from './api'
 import { askPart, needsUser, useRuleAsks } from './ResearchTables'
@@ -30,7 +30,10 @@ const REVIEW_EVENT = 'rw-about-review'
 /** 「확인 전」 · 목록의 점 · 머리줄의 수를 눌렀을 때: 그 쪽의 그 절(없으면 첫 확인 전 절)을 이력에서 연다 */
 export function openReview(part: string, sec?: number) { window.dispatchEvent(new CustomEvent(REVIEW_EVENT, { detail: { part, sec } })) }
 
-export function AboutPage({ part, anchor, rightOpen, onSaved }: { part?: string; anchor?: string; rightOpen: boolean; onSaved(m: string): void }) {
+export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }: { part?: string; anchor?: string; rightOpen: boolean; onSaved(m: string): void }) {
+  // V1 주소(12/7 V2 전의 쪽)는 새 자리로 바꿔 연다
+  const { part, anchor, moved } = aboutRoute(partIn, anchorIn)
+  useEffect(() => { if (moved && part) location.replace(href({ page: 'about', part, ...(anchor && { anchor }) })) }, [moved, part, anchor])
   const p = partOf(part)
   // 절이 있는 쪽은 절 하나씩 따로 연다 (10/15 14:12 "서브섹션보다 서브페이지 구조로, 스크롤이 힘들다"). #/about/<쪽>은 첫 절
   const at = sectionIndex(p, anchor)
@@ -149,19 +152,22 @@ const pageLabel = (x: AboutPageRef, here: AboutPart) => x.at < 0 ? x.part.title 
 /** 설정과 같은 앱 사이드바의 쪽 목록. 쪽 주소와 피드백 부위 이름은 그대로 둔다. */
 /** 왼쪽 목록의 묶음. 쪽 번호는 묶음을 넘어 이어진다. */
 const NAV_GROUPS: { title: string; parts: string[] }[] = [
-  // 11/27 사용자 "용어와 개념을 화면과 함께 먼저, 원칙과 규칙은 그다음": 화면과 용어 › 화면들 › 원칙 › 에이전트 · 피드백
-  { title: t('시작', 'Start'), parts: ['intro', 'layout'] },
-  { title: t('화면', 'Screens'), parts: ['home', 'project', 'notes', 'knowledge', 'reading', 'network', 'settings'] },
-  { title: t('일하는 방식', 'How we work'), parts: ['principles', 'agents', 'feedback'] },
-  { title: t('앱 개발', 'App development'), parts: ['building', 'research', 'rules'] },
-  { title: t('기준과 참고', 'Standards and reference'), parts: ['design', 'symbols', 'reference', 'next'] },
+  // 12/7 사용자 확정 목차 (V2): 한눈에 › 정의 · 확장 › 기능 › 약속 › 절차 › 참조 › 앞으로. 원칙 쪽은 약속으로 합치기 전까지 약속 묶음의 첫 쪽
+  { title: t('한눈에', 'At a glance'), parts: ['intro'] },
+  { title: t('정의', 'Definitions'), parts: ['definitions', 'extensions'] },
+  { title: t('기능', 'Features'), parts: ['f-library', 'f-project', 'f-common', 'f-network', 'f-agents', 'f-app', 'f-ext'] },
+  { title: t('약속', 'Commitments'), parts: ['principles', 'promises'] },
+  { title: t('절차', 'Procedures'), parts: ['procedures'] },
+  { title: t('참조', 'Reference'), parts: ['refs', 'symbols', 'reference', 'design'] },
+  { title: t('앞으로', 'Ahead'), parts: ['next'] },
 ]
 
 /** 소개 쪽 목록은 탭처럼 (12/2 사용자 결정 「소개 목록」, 11/30 「쪽 목록 안에 절을 펼치지 않고 목차로」를 바꿈): 지금 연 쪽만 그 아래에 절을 펼치고,
  *  절이 있는 다른 쪽은 › 로 접는다(절이 없는 쪽은 꺾쇠 없음). 쪽 줄을 누르면 그 쪽의 첫 절을 열어 펼치고, 전에 펼친 쪽은 접힌다.
  *  고른 표시는 절 줄에만(설정 › 에이전트와 같은 .tree-notes · .nav.tree-note), 펼친 쪽의 확인 전 점은 쪽 줄에서 절 줄로 옮긴다.
  *  목차 보기는 연 절 문서의 항목 이름 · 지킬 것 · 결정이다(pageToc.tsx가 본문에서 읽음) */
-export function AboutSidebar({ part, anchor }: { part?: string; anchor?: string }) {
+export function AboutSidebar({ part: partIn, anchor: anchorIn }: { part?: string; anchor?: string }) {
+  const { part, anchor } = aboutRoute(partIn, anchorIn)
   const current = partOf(part)
   const at = sectionIndex(current, anchor)
   const checks = useAboutChecks()
