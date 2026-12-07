@@ -1,0 +1,137 @@
+---
+id: updates
+card: feature
+tier: core
+status: done
+definition: layout/settings
+component: 앱 업데이트
+title: { ko: 앱 업데이트, en: App updates }
+goal:
+  ko: 사용자는 합친 고침을 손으로 받지 않아도 앱이 쉴 때 새 버전으로 바뀌고, 일하던 에이전트 대화와 적던 글을 잃지 않는다.
+  en: Merged fixes reach the app while it is idle without pulling them by hand, and you lose neither working agent conversations nor text you were writing.
+summary:
+  ko: 맥의 서비스는 main에 합친 것을 받아 빌드해 두고 쉴 때 다시 시작합니다. 화면만 바뀐 새 버전은 다시 시작 없이 바꿔 끼우고, 일하는 에이전트 대화는 20분까지 기다립니다. 자동 업데이트가 3시간 넘게 막히면 알림 종으로 알립니다. 설치판은 GitHub 릴리스를 보고 알립니다.
+  en: The Mac service pulls and builds what is merged into main and restarts while idle. A new version that changes only the screen is swapped in without a restart, and working agent conversations are waited for up to 20 minutes. If automatic updates stay blocked for over 3 hours, the notice bell says so. An installed app watches GitHub releases and tells you.
+code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/server/src/appUpdateStuck.ts, apps/server/src/restartHold.ts, apps/web/src/AppUpdate.tsx, apps/web/src/updateStuck.ts]
+---
+<!-- ko -->
+- 설정 › 앱 기본정보의 **업데이트**는 main에 합친 것을 받습니다. 받을 때 이번에 반영된 피드백을 함께 보여 줍니다.
+- 맥의 서비스는 10분마다 자동으로 받아 빌드해 두고, 쉴 때(입력 없이 5분, 저장할 것과 처리 중인 컴파일 · 질문이 없을 때) 다시 시작합니다. 받는 간격과 자동 · 알림만은 [동기화](#/about/settings/sync)에서 고릅니다.
+- **화면만 바뀐 새 버전**은 서버를 다시 켜지 않고 화면 파일만 바꿔 끼우므로 에이전트 대화가 끊기지 않습니다. 열린 창은 「새 화면 · 새로 고침」으로 새로 고치고, 1분 동안 입력이 없거나 창이 가려져 있으면 저절로 새로 고칩니다.
+  - 저장할 것이나 보내지 않은 글(입력란에 적던 글, 다른 대화 · 기록에 적어 둔 초안)이 있는 창은 저절로 새로 고치지 않고, 그 글을 보내거나 지운 뒤에 새로 고칩니다. 앱이 새 버전으로 다시 켜졌을 때도 같아서, 그런 창은 「새 화면 · 새로 고침」으로 남습니다.
+  - 주제 · 프로젝트 · 사람 · 책 고치기 창과 맡기기 창은 Esc · 바깥 누르기 · 취소로 닫아도 고치던 칸이 남아, 다시 열면 이어 씁니다. 그 사이 다른 곳에서 그 칸이 바뀌었으면 새 값으로 엽니다.
+- **서버가 바뀐 새 버전**은 일하는 에이전트 대화(중앙 포함)가 있으면 「업데이트 대기 중 (일하는 대화 n개 끝나면 다시 시작, 늦어도 hh:mm)」으로 기다렸다가, 모두 쉬면 저절로 다시 시작합니다.
+  - 차례가 도는 대화는 기다리기 시작한 때부터 20분까지만 기다립니다. 넘으면 「지금 다시 시작」과 같은 길로 다시 켠 뒤 같은 대화로 이어 갑니다. 20분은 새 버전이 준비된 때가 아니라 기다리기 시작한 때(창이 없고 5분 동안 쓰지 않았거나, 창에서 다시 시작을 청한 때)부터 셉니다.
+  - 기다리는 동안 새로 시작하는 차례는 줄을 섰다가 다시 켜진 뒤 시작합니다. 중앙 · 급한 대화와 사용자가 입력란에서 보낸 말은 줄을 서지 않고 바로 시작합니다.
+  - 에이전트가 일하는 동안에는 앱이 마지막으로 켜진 뒤 45분이 지나야 자동 다시 시작의 기다림을 시작합니다.
+  - 차례는 끝났지만 뒤에서 명령(수치 계산 등)이 도는 대화는, 다시 켜면 그 계산이 끝나 버리므로 한도 없이 기다립니다. 20분이 지나 뒤에서 도는 계산만 기다리는 동안에는 새 차례를 줄 세우지 않고(그때 시작한 차례는 다시 시작할 때 끊겼다가 이어 감), 대기 줄은 「뒤에서 도는 계산 n개가 끝나면 다시 시작」이 됩니다.
+  - 기다리는 중에 다시 시작할 수 없게 되면(새 커밋이 더 옴 · 받기가 막힘 · 빌드 실패) 기다림을 끝내고 줄을 풀며, 다시 준비되면 다시 기다립니다. 20분 안에 다시 준비됐으면 그 전에 실제로 기다린 시간만 이어 셉니다.
+  - 허락 · 계획 카드를 기다리는 대화는 기다리지 않습니다. 카드가 다시 켠 뒤에도 남고, 답하면 이어 갑니다.
+  - 다시 시작을 건 뒤에는 앱이 꺼질 때까지 줄을 쥐어, 그 틈에 시작한 차례가 끊긴 채 남지 않습니다.
+  - 다른 기기가 1분마다 보내는 기기 알림은 「쓰는 중」으로 세지 않습니다. 그래서 서버 컴퓨터도 창이 없고 5분 동안 쓰지 않으면 저절로 다시 시작합니다.
+  - 스스로 다시 시작할 수 없는 앱(서비스로 돌지 않음)은 기다리지 않습니다.
+- 「지금 다시 시작」으로 바로 다시 시작할 수도 있습니다. 돌던 대화는 다시 켜진 뒤 이어 가고, 뒤에서 돌던 계산은 끝납니다.
+- 저절로 다시 시작하는 것도 「지금 다시 시작」처럼 새 버전의 화면 빌드가 준비된 뒤에만 합니다. 받았는데 빌드가 아직이면 「새 버전 없음」이 아니라 빌드가 준비되지 않았다고 알립니다.
+- 받아 빌드해 둔 새 버전이 다시 켜지기를 기다리는 동안에는 설정을 열지 않아도 알림 종 › 새 소식에 「새 버전이 준비됐습니다 · #n」 줄과 「지금 다시 켜기」가 있습니다.
+- **막힘 알림.** 앱 폴더에 피드백 밖의 고친 파일이 남아 있거나 올리지 않은 커밋이 코드를 바꾸면, 자동 업데이트는 받지 않고 멈춥니다.
+  - 받을 새 버전이 있는데 그렇게 막힌 채로 3시간이 지나면, 알림 종 › 답할 것에 「자동 업데이트가 n시간째(하루가 넘으면 n일째) 멈춰 있습니다 · 고친 파일 이름 둘 외 n개」 줄이 생깁니다. 이 줄은 주황 점이고 종의 수에 세며, 창을 보고 있으면 알림 배너가 한 번 뜹니다. 누르면 앱 기본정보로 옵니다.
+  - 이 줄은 답할 것 맨 위에 고정되어, 다른 답할 것이 많아도 「n개 더 보기」 아래로 내려가지 않습니다.
+  - 앱 기본정보에는 막는 까닭 아래 「n일째 받지 못하고 있습니다 (언제부터)」 한 줄과, 파일이 셋을 넘으면 「고친 파일 n개」 목록(처음 10개)이 보입니다.
+  - 앱은 알리기만 하고 그 파일을 옮기거나 되돌리지 않습니다. 사용자가 커밋해 올리거나 되돌리면 다음 확인에서 줄이 사라지고 업데이트가 이어집니다. 받을 것이 없는 동안에는 고친 파일이 있어도 알리지 않습니다.
+  - 언제부터 막혔는지는 설정 폴더(`~/.config/research-workspace/app-update-blocked.json`)에 두어, 앱이 다시 켜져도 처음부터 세지 않습니다. 앱 폴더에는 아무것도 만들지 않습니다.
+  - 스스로 받지 않는 앱(설치 파일로 깐 앱, 서비스로 돌지 않는 앱, 업데이트를 수동으로 둔 앱)에는 이 알림이 없습니다.
+- **설치 파일로 깐 앱**(윈도우 등)은 스스로 받지 않습니다. 몇 시간에 한 번 GitHub 릴리스를 보아 새 판이 있으면 맥과 같은 새 버전 아이콘이 뜹니다. 누르면 이 OS의 설치 파일을 받고, 실행하면 설정과 프로젝트는 그대로 바뀝니다.
+### 목적
+- 앱을 쓰면서 고치면 합친 고침이 자주 생기고, 그때마다 손으로 받아 다시 켜면 일하던 에이전트 대화와 적던 글이 끊깁니다.
+### 의도
+- 합친 고침을 앱이 받아 두고 쉴 때 바꾸며, 일하는 대화와 적던 글은 기다리거나 지킵니다. 받지 못하는 까닭은 사용자에게 알리기만 합니다.
+### 종결 조건
+- 사용자는 앱 업데이트를 실제 연구에 쓴다.
+- 사용자는 합친 고침을 손으로 받지 않아도 다음 날 새 버전을 쓴다.
+- 사용자가 적던 글은 새 버전으로 바뀐 뒤에도 남는다.
+- 사용자는 자동 업데이트가 막히면 알림 종에서 까닭과 고친 파일을 본다.
+### 범위 밖
+- 앱은 막는 파일을 옮기거나 되돌리지 않습니다. 커밋하거나 되돌리는 것은 사용자가 합니다.
+### 중단 조건
+- 사용자가 업데이트를 늘 손으로 받는 편이 낫다고 판단할 때.
+### 지킬 것
+- 보내지 않은 글이 있는 창은 저절로 새로 고치지 않습니다.
+- 화면만 바뀐 새 버전은 서버를 다시 켜지 않습니다.
+- 차례가 도는 대화는 기다리기 시작한 때부터 20분까지만 기다리고, 뒤에서 도는 계산은 한도 없이 기다립니다.
+- 다시 시작은 새 버전의 화면 빌드가 준비된 뒤에만 합니다.
+- 막힘 알림은 알리기만 하고, 앱 폴더에 아무것도 만들지 않습니다.
+### 결정
+- 2026-11-08 설치 파일로 깐 앱도 GitHub 릴리스를 보고 레일에 같은 새 버전 아이콘을 띄운다(#384).
+- 2026-11-19 화면만 바뀐 업데이트는 다시 시작 없이 바꿔 끼우고, 서버 업데이트는 일하는 에이전트 대화가 끝난 뒤 다시 시작한다(#487).
+- 2026-11-20 허락을 기다리는 에이전트 대화가 있으면 앱 다시 시작을 미룬다(#516, 「함께 기다림」).
+- 2026-11-21 업데이트 대기는 빌드가 준비된 뒤에만 다시 시작한다(#557).
+- 2026-11-26 새 버전으로 저절로 새로 고칠 때 적던 글이 사라지던 것을 고친다(#693).
+- 2026-11-27 고치기 창을 Esc · 바깥 누르기 · 취소로 닫아도 고치던 칸이 남게 한다(#760).
+- 2026-11-28 허락 · 계획 카드를 기다리는 대화는 기다리지 않는다. 카드는 다시 켠 뒤에도 남는다(#791, 11/20의 「함께 기다림」을 바꿈).
+- 2026-11-29 서버는 일하는 대화를 20분까지만 기다렸다 새 버전으로 다시 시작한다(#800, 11/28의 2시간을 바꿈).
+- 2026-11-30 20분은 기다리기 시작한 때부터 세고, 다시 준비되면 실제로 기다린 시간만 이어 센다(#818). 까닭: 커밋이 잇달아 와도 다시 시작이 끝없이 밀리지 않고, 멈춘 사이 시작한 차례가 바로 끊기지도 않게.
+- 2026-11-30 합친 PR이 아직 반영되지 않은 동안 알림 종 › 새 소식에 「새 버전이 준비됐습니다 · #n」을 보인다.
+- 2026-12-01 자동 업데이트가 3시간 넘게 막혀 있으면 알림 종의 답할 것으로 알리고(#884), 그 줄을 답할 것 맨 위에 고정한다(#889).
+- 2026-12-01 업데이트를 기다리는 동안에도 중앙 대화와 사용자가 입력란에서 보낸 말은 바로 시작한다(#940).
+- 2026-12-02 에이전트 대화가 일하는 동안은 앱을 켠 뒤 45분이 지나야 저절로 업데이트해 다시 켠다(#970).
+
+<!-- en -->
+- **Update** in Settings › About the app pulls what is merged into main. When it pulls, it also shows the feedback that this update ships.
+- The Mac service pulls and builds automatically every 10 minutes and restarts while idle (5 minutes without input, with nothing to save and no compile or question in progress). How often it pulls, and automatic or notify only, are set in [Sync](#/about/settings/sync).
+- **A new version that changes only the screen** swaps the screen files in without restarting the server, so agent conversations are not cut. Open windows refresh with "New screen · Refresh", and refresh on their own after a minute without input or while hidden.
+  - A window with something to save or unsent text (text in an input, drafts in another conversation or record) does not refresh on its own; it refreshes after you send or delete that text. The same holds when the app restarts with a new version: such windows stay with "New screen · Refresh".
+  - The edit dialogs for topics, projects, people and books, and the delegate dialog, keep what you were typing when closed with Esc, a click outside or Cancel, so you continue when you reopen them. If the field changed elsewhere in the meantime, it opens with the new value.
+- **A new version that changes the server** waits while agent conversations are working (Central included), showing "Waiting to update (restarts when n working conversations finish, at the latest hh:mm)", and restarts on its own once they are all idle.
+  - Conversations with a running turn are waited for only up to 20 minutes from when the wait started. After that the app restarts the same way as "Restart now" and continues the same conversations. The 20 minutes count from when the wait started (no window and 5 minutes unused, or a restart requested from a window), not from when the new version was ready.
+  - New turns that start during the wait queue and start after the restart. Central and urgent conversations, and what you send from the input, do not queue and start right away.
+  - While agents work, the wait for an automatic restart starts only 45 minutes after the app last started.
+  - A conversation whose turn has ended but whose background command (a numerical computation, for example) still runs is waited for without limit, because a restart would end the computation. After 20 minutes, while only background computations are waited for, new turns are not queued (a turn started then is cut at the restart and continues), and the queue reads "Restarts when n background computations finish".
+  - If a restart becomes impossible during the wait (more commits arrive, the pull is blocked, the build fails), the wait ends and the queue is released; when it is ready again, the wait starts again. If it is ready again within 20 minutes, only the time actually waited before counts on.
+  - Conversations waiting on a permission or plan card are not waited for. The card stays after the restart, and answering it continues the conversation.
+  - Once a restart is set off, the app holds the queue until it shuts down, so no turn started in that gap is left cut.
+  - The device notices other devices send every minute do not count as "in use", so the server computer also restarts on its own when it has no window and has not been used for 5 minutes.
+  - An app that cannot restart itself (not running as a service) does not wait.
+- "Restart now" restarts at once. Running conversations continue after the restart, and background computations end.
+- Like "Restart now", an automatic restart happens only after the new version's screen build is ready. If the pull is done but the build is not, the app says the build is not ready, not "No new version".
+- While a built new version waits for a restart, the notice bell › News has a "New version ready · #n" row and "Restart now", without opening Settings.
+- **Blocked-update notice.** If the app folder has edited files outside feedback, or unpushed commits that change code, automatic updates do not pull and stop.
+  - When a new version is available and updates stay blocked like that for 3 hours, the notice bell › To answer gets the row "Automatic updates stopped n hours ago (n days after a day) · two file names and n more". The row has an orange dot and counts in the bell, and a notice banner shows once if you are looking at a window. Clicking it brings you to About the app.
+  - This row is pinned at the top of To answer, so it never drops below "Show n more" however many other items there are.
+  - About the app shows, under the blocking reason, one line "Not updated for n days (since when)" and, with more than three files, a list "n edited files" (the first 10).
+  - The app only tells you; it does not move or revert those files. When you commit and push or revert them, the row disappears at the next check and updates continue. While there is nothing to pull, edited files are not reported.
+  - When the block started is kept in the settings folder (`~/.config/research-workspace/app-update-blocked.json`), so a restart does not start the count over. Nothing is created in the app folder.
+  - Apps that do not pull on their own (installed from an installer, not running as a service, or with updates set to manual) have no such notice.
+- **An app installed from an installer** (Windows and so on) does not update itself. Every few hours it checks GitHub releases, and when there is a new one the same new-version icon as on the Mac shows. Clicking it downloads this OS's installer, and running it keeps your settings and projects.
+### Purpose
+- When you fix the app while using it, merged fixes come often. Pulling by hand and restarting each time cuts working agent conversations and text you were writing.
+### Intent
+- The app pulls merged fixes and swaps them in while idle, and it waits for working conversations and keeps text you were writing. When it cannot pull, it only tells you why.
+### Done when
+- You actually use app updates in your research.
+- You use the new version the next day without pulling merged fixes by hand.
+- Text you were writing stays after the app moves to a new version.
+- When automatic updates are blocked, you see the reason and the edited files in the notice bell.
+### Out of scope
+- The app does not move or revert the blocking files. You commit or revert them.
+### Stop when
+- You decide it is better to always pull updates by hand.
+### Keep
+- A window with unsent text does not refresh on its own.
+- A new version that changes only the screen does not restart the server.
+- Conversations with a running turn are waited for only up to 20 minutes from the start of the wait; background computations are waited for without limit.
+- A restart happens only after the new version's screen build is ready.
+- The blocked-update notice only tells you, and creates nothing in the app folder.
+### Decisions
+- 2026-11-08 An app installed from an installer also checks GitHub releases and shows the same new-version icon on the rail (#384).
+- 2026-11-19 An update that changes only the screen is swapped in without a restart, and a server update restarts after working agent conversations finish (#487).
+- 2026-11-20 A restart is put off while an agent conversation waits for permission (#516, "wait together").
+- 2026-11-21 Waiting for an update restarts only after the build is ready (#557).
+- 2026-11-26 Fix text being lost when a window refreshed itself for a new version (#693).
+- 2026-11-27 Edit dialogs keep what you were typing when closed with Esc, a click outside or Cancel (#760).
+- 2026-11-28 Conversations waiting on a permission or plan card are not waited for; the card stays after the restart (#791, replacing "wait together" of 11/20).
+- 2026-11-29 The server waits for working conversations only up to 20 minutes before restarting with the new version (#800, replacing the 2 hours of 11/28).
+- 2026-11-30 The 20 minutes count from the start of the wait, and when it is ready again only the time actually waited counts on (#818). Reason: so that a run of commits does not push the restart back forever, and a turn started during the pause is not cut right away.
+- 2026-11-30 While a merged PR is not yet running, the notice bell › News shows "New version ready · #n".
+- 2026-12-01 If automatic updates stay blocked for over 3 hours, To answer in the notice bell says so (#884), and that row is pinned at the top of To answer (#889).
+- 2026-12-01 Even while waiting for an update, Central and what you send from the input start right away (#940).
+- 2026-12-02 While agent conversations work, the app updates and restarts on its own only 45 minutes after it started (#970).

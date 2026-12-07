@@ -1,0 +1,77 @@
+---
+id: sync
+card: feature
+tier: core
+status: done
+definition: layout/settings
+component: 동기화와 백업
+title: { ko: 동기화, en: Sync }
+goal:
+  ko: 사용자는 기록 · 피드백 올리기, 저장소 받기, 앱 업데이트 확인을 칸마다 자동이나 수동으로 두고 간격을 고른다.
+  en: You set pushing records and feedback, pulling repositories and checking for app updates to automatic or manual one by one, and choose the intervals.
+summary:
+  ko: 설정 › 동기화에서 기록 · 피드백 올리기, 연구 저장소 · 라이브러리 받기, 앱 업데이트 확인을 칸마다 자동 스위치와 간격으로 고릅니다. 바꾸면 바로 적용됩니다. 새로 깐 앱은 앱 업데이트 확인이 처음에 꺼져(알림만) 있습니다.
+  en: In Settings › Sync you set pushing records and feedback, pulling research repositories and the library, and checking for app updates, each with an Automatic switch and an interval. Changes apply at once. On a new install, the app update check starts off (notify only).
+code: [apps/web/src/SyncSettings.tsx, apps/server/src/gitsync.ts, apps/server/src/routes/settings.ts]
+---
+<!-- ko -->
+- 기록 · 피드백 올리기, 연구 저장소 · 라이브러리 받기, 앱 업데이트 확인을 칸마다 **자동** 스위치로 고릅니다. 끄면 수동입니다. 자동이면 간격 셋 가운데 하나나 **직접** 적은 값을 고릅니다: 올리기 30초 · 5분 · 30분 뒤, 받기 5 · 10 · 30분, 업데이트 10분 · 1시간 · 하루. 바꾸면 바로 적용됩니다.
+- **올리기**는 기록이나 피드백을 쓰고 고른 시간이 지나면 올리고, 그 사이 더 쓰면 다시 셉니다. 수동이면 「지금 올리기」로만 올립니다. 안 올린 기록이 있으면 기록 탭에 「이 프로젝트의 안 올린 기록 n · 지금 올리기」가 보여, 자동이어도 바로 올릴 수 있습니다.
+- **받기** 간격은 클라우드 에이전트의 답이 앱에 뜨는 간격입니다. 수동이면 프로젝트 정보 › 저장소의 「받기」로만 받습니다.
+- **앱 업데이트 확인**은 자동이면 고른 간격마다 새 버전이 있는지만 보고, 있을 때만 받아 빌드해 앱을 쓰지 않는 동안 바꿉니다. 수동이면 「알림만」입니다: 새 버전이 있으면 레일의 새 버전 버튼으로 알리기만 하고, 그 버튼이나 앱 기본정보의 「업데이트」를 누를 때만 받습니다. 줄 설명은 「자동이면 새 버전을 받아 두고 쉴 때 바꿉니다. 끄면 알리기만 합니다.」입니다.
+  - 새로 깐 앱은 이 칸이 처음에 꺼져(수동) 있고, 그 전부터 쓰던 앱은 자동 그대로입니다. 한 번 바꾸면 고른 값을 따릅니다(설정 파일 `config.yaml`의 `sync:`. 새 설치 표식 `firstRun`은 고쳐 쓰지 않습니다).
+  - 설치 파일로 깐 앱에는 이 줄이 없고 늘 알림만입니다.
+- 관리자 앱이 아니면 피드백은 「관리자에게 보내기」를 한 번 누른 뒤로 올리기 주기를 따라 관리자에게 갑니다. 수동이면 그 버튼으로만 갑니다([관리자 앱](#/about/settings/admin-app)).
+### 목적
+- 언제 올리고 받을지는 사람과 맥마다 다르고, 공개 배포에서는 앱이 저절로 바뀌는 것을 원하지 않는 사람도 있습니다.
+### 의도
+- 올리기 · 받기 · 업데이트 확인을 칸마다 자동과 수동, 간격으로 고르고, 새 설치는 앱을 저절로 바꾸지 않습니다.
+### 종결 조건
+- 사용자는 동기화 설정을 실제 연구에 쓴다.
+- 사용자가 고른 간격대로 기록이 올라가고 저장소가 받아진다.
+- 사용자가 업데이트 확인을 끄면 새 버전을 알리기만 하고 받지 않는다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 사용자가 간격을 앱이 정하는 편이 낫다고 판단할 때.
+### 지킬 것
+- 설정을 바꾸면 바로 적용됩니다.
+- 새로 깐 앱은 앱 업데이트 확인이 꺼진 채로 시작하고, 그 전부터 쓰던 앱은 그대로입니다.
+- 새 설치 표식 `firstRun`은 고쳐 쓰지 않습니다.
+- 관리자 앱이 아니면 피드백은 사용자가 「관리자에게 보내기」를 처음 한 번 누른 뒤에만 관리자에게 갑니다.
+### 결정
+- 2026-10-19 올리기 · 받기 · 업데이트를 수동 | 자동과 간격으로 고르고, 기록 위에 지금 올리기를 둔다(#184).
+- 2026-11-28 피드백을 관리자에게 보내는 것은 사용자가 처음 한 번 누른 뒤에만 한다(#762).
+- 2026-11-29 「수동 | 자동」 버튼을 자동 스위치로 바꾼다(설정의 켬 · 끔을 모두 스위치로).
+- 2026-12-02 새로 설치한 앱은 업데이트를 저절로 받지 않고 새 버전을 알리기만 한다(#1003, 공개 배포 결정).
+
+<!-- en -->
+- Pushing records and feedback, pulling research repositories and the library, and checking for app updates each have an **Automatic** switch. Off means manual. When automatic, pick one of three intervals or a value you type under **Custom**: push after 30 seconds · 5 minutes · 30 minutes, pull every 5 · 10 · 30 minutes, updates every 10 minutes · 1 hour · 1 day. Changes apply at once.
+- **Push** pushes once the chosen time has passed after you write a record or feedback, and writing more in the meantime restarts the count. When manual, it pushes only with "Push now". When there are unpushed records, the Records tab shows "n unpushed records in this project · Push now", so you can push at once even when automatic.
+- The **pull** interval is how often answers from cloud agents show up in the app. When manual, it pulls only with "Pull" in Project info › Repository.
+- **Checking for app updates**, when automatic, only checks for a new version at the chosen interval, and pulls and builds only when there is one, swapping it in while you are not using the app. When manual, it is "notify only": a new version is shown by the new-version button on the rail, and it is pulled only when you press that button or "Update" in About the app. The row description reads "When on, it gets new versions and swaps them in while idle. When off, it only tells you."
+  - On a new install this field starts off (manual); apps in use before stay automatic. Once you change it, your choice holds (`sync:` in the settings file `config.yaml`; the new-install mark `firstRun` is not rewritten).
+  - An app installed from an installer has no such row and is always notify only.
+- In an app that is not the admin app, feedback goes to the administrator on the push schedule only after you press "Send to administrator" once. When manual, it goes only with that button ([Admin app](#/about/settings/admin-app)).
+### Purpose
+- When to push and pull differs by person and by Mac, and with a public release some people do not want the app to change by itself.
+### Intent
+- Choose automatic or manual and an interval for push, pull and update check one by one, and do not let a new install change the app by itself.
+### Done when
+- You actually use the Sync settings in your research.
+- Records are pushed and repositories pulled at the intervals you chose.
+- When you turn the update check off, the app only tells you about a new version and does not pull it.
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- You decide it is better for the app to set the intervals.
+### Keep
+- A change applies at once.
+- A new install starts with the app update check off, and apps in use before stay as they were.
+- The new-install mark `firstRun` is not rewritten.
+- In an app that is not the admin app, feedback goes to the administrator only after you press "Send to administrator" the first time.
+### Decisions
+- 2026-10-19 Push, pull and updates each get manual | automatic and an interval, with Push now above the records (#184).
+- 2026-11-28 Feedback is sent to the administrator only after you press the button the first time (#762).
+- 2026-11-29 The "Manual | Automatic" buttons become an Automatic switch (every on/off in Settings is a switch).
+- 2026-12-02 A new install does not pull updates by itself and only tells you about a new version (#1003, public release decision).

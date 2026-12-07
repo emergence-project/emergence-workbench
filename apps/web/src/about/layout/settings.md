@@ -1,33 +1,72 @@
 ---
 id: settings
-kind: reference
-title: { ko: 설정과 계정, en: Settings and account }
+card: definition
+tier: core
+title: { ko: 앱 전체, en: The whole app }
 summary:
-  ko: 앱에 로그인한 나와 앱 전체의 설정입니다. 설정의 많은 부분은 컴퓨터마다 따로이고, 일부는 개인 저장소를 거쳐 맞춥니다.
-  en: You, signed in, and the settings for the whole app. Much of it is per computer, and some is kept in step through the personal repository.
+  ko: 여러 연구를 한눈에 보고, 앱을 이 맥에서 운영하는 부분입니다. 홈 · 한 일 달력 · 계정 · 설정 · 동기화와 백업 · 업데이트 · 여러 기기 · 앱이 고쳐지는 길이 여기에 듭니다. 설정의 많은 부분은 컴퓨터마다 따로이고, 일부는 개인 저장소를 거쳐 맞춥니다.
+  en: The part where you see all your research at a glance and run the app on this Mac. Home, the activity calendar, the account, settings, sync and backup, updates, several devices and how the app gets fixed belong here. Much of the settings is per computer, and some is kept in step through the personal repository.
 ---
 <!-- ko -->
-- **정의** — 나의 것. 계정은 레일 아래 계정 단추, 설정은 레일 맨 아래 톱니바퀴에서 엽니다.
-- **하위 요소**
-  - **계정** (레일 아래 계정 단추. 설정 안에는 없습니다) — 앱에 로그인한 나. 이름 · 소속과 GitHub · 구글처럼 내 작업 정보를 이어 둡니다. 왼쪽 사이드바는 머리줄 「계정」과 목차(시작 준비 · 다른 컴퓨터의 프로젝트 · 연결)이고, 연결 절 맨 아래 「에이전트 계정」 줄이 설정 › 에이전트 › 에이전트 계정과 기기관리으로 갑니다(12/1).
-  - **에이전트** (설정 › 에이전트) — 하위 쪽 여섯(12/1 시안 「에이전트 설정 탭 넷」): 에이전트 계정과 기기관리(기기별 계정 표 · API 키) · 대화 기본 설정(정하는 차례 · 대화 종류별 설정 · 중앙) · 권한과 자동화 범위(에이전트 · 자동으로 하는 일 · 알림) · 에이전트 도구와 연결(이 앱을 부르는 에이전트 · 대화가 쓰는 도구 · 터미널 세션) · 지침 · 스킬 · 훅(종류마다 받는 것의 표) · 공통 규칙. 왼쪽 목록의 「에이전트」 아래에 들여 쓴 하위 줄로 고릅니다. 하위 줄은 지금 연 묶음(에이전트 · 고급)만 펼쳐 보이고, 다른 묶음은 줄 오른쪽 › 로 접혀 있습니다. 묶음 줄을 누르면 첫 하위 쪽이 열리며 펼쳐집니다(12/2, 소개 목록과 같은 규칙).
-  - **고급 › 여러 기기로 쓰기** (설정 › 고급, 12/2 사용자 결정 「기본은 맥 한 대 혼자 쓰기」) — 스위치 하나. 켜면 서버 Mac(대화 · 기기 알림을 맡음) · 기기 목록 · 다른 기기의 계정 · 폰에서 보기 · 새 대화의 「대화 도는 곳」 단추 · 상단바 서버 표시 · 계정 › 다른 컴퓨터의 프로젝트가 생기고, 꺼져 있으면 이것들이 설정 첫 화면 · 사이드바 · 에이전트 계정 · 레일 › 계정 · 새 대화 · 상단바 어디에도 보이지 않습니다. 동기화는 그대로입니다. 새 설치는 꺼짐, 업데이트 전부터 쓰던 맥은 켜짐으로 시작하고, 서버를 정해 두었거나 폰에서 보기가 켜져 있으면 끌 수 없습니다. 로그인 열쇠는 컴퓨터마다 따로 둡니다.
-  - **기능** (설정 › 기능) — 끌 수 있는 기능(지금은 흐름 · 에이전트 제안)을 이 컴퓨터에서 켜고 끕니다. 줄을 누르면 그 기능의 설명과 상태를 봅니다. 꺼도 연구 파일은 남습니다. 새 설치에서는 둘 다 처음에 꺼져 있습니다(12/2, [본체와 확장](#/about/building/core-and-extensions)). 공개판에서는 흐름 · 에이전트 제안 · 단체방 · 토론이 「추후 배포 예정」 태그를 단 흐린 줄로 보이고 켤 수 없습니다(이미 켜 둔 설치는 그대로).
-  - **백업 · 동기화** (설정 › 백업, 설정 › 동기화) — 백업은 정해진 간격으로 저절로 하고(결과와 「지금 맞추기」만 보임), 동기화에서 기록 · 피드백 올리기, 저장소 받기, 앱 업데이트 확인의 간격을 고릅니다.
-  - **업데이트** (설정 › 앱 기본정보) — 새 버전 받기와 업데이트 이력.
-- **모양** (11/29) — 설정의 절은 모두 줄 카드 하나이고, 줄마다 「이름 + 한 줄 설명 + 오른쪽 값」입니다. 누르면 바로 적용되는 켬 · 끔은 모두 스위치이고, 「저장」을 눌러야 적용되는 창 안의 켬 · 끔만 체크 상자입니다. 명령 줄 · 동작 설명 같은 긴 글은 설정 화면이 아니라 [설정](#/about/settings) 쪽에 있습니다.
-- **저장 위치** — 이 컴퓨터의 앱 설정 폴더 `~/.config/research-workspace/`의 `config.yaml`(켠 기능 `plugins:`, 새 설치 표식 `firstRun`, 여러 기기로 쓰기 `multiDevice` 포함). 사본은 개인 저장소 `_settings/<컴퓨터>/`. 형식은 `docs/repo-format.md` §11.
-- **자세히** — [설정](#/about/settings)
+- 앱 설정은 이 컴퓨터의 앱 설정 폴더 `~/.config/research-workspace/`의 `config.yaml`에 있습니다. 켠 기능 `plugins:`, 새 설치 표식 `firstRun`, 여러 기기로 쓰기 `multiDevice`도 여기에 있습니다. 사본은 개인 저장소의 `_settings/<컴퓨터>/`에 갑니다. 형식은 `docs/repo-format.md` §11입니다.
+- 계정 · 여러 기기로 쓰기 · 백업 · 동기화가 무엇을 어느 저장소 · 서버로 보내고 로그인 열쇠를 어디에 두는지는 [저장소 · 서버 · 계정](#/about/building/repositories)에 한데 모았습니다.
+### 목적
+- 여러 연구를 한눈에 보고, 앱을 이 맥에서 운영합니다.
+### 의도
+- 사용자는 앱 자체도 쓰면서 고칩니다. 정본은 GitHub에 있고, 맥의 앱과 폴더는 그 사본입니다.
+### 구성요소
+- **홈과 프로젝트 목록** — 모든 프로젝트의 목록 · 카드, 홈 위젯, 시작 카드. 레일 맨 위의 홈에서 봅니다.
+- **한 일 달력** — 한 주의 한 일 · 마감 · 일정과 어디에도 속하지 않는 메모. 홈의 위젯에서 봅니다.
+- **내 차례** — 모든 프로젝트에서 사용자의 판단을 기다리는 것. 레일의 내 차례와 폰의 첫 화면에서 봅니다.
+- **계정** — 앱에 로그인한 나와 내 작업 정보(이름 · 소속 · GitHub · 구글)의 연결. 레일 아래 계정 단추에서 봅니다.
+- **설정** — 앱 기본정보와 화면 · 부품 모양처럼 앱 전체에 걸리는 값. 레일 맨 아래 톱니바퀴에서 봅니다.
+- **동기화와 백업** — 기록 · 피드백 올리기, 저장소 받기, `workbench/`와 앱 설정의 백업. 설정 › 동기화와 설정 › 백업에서 봅니다.
+- **앱 업데이트** — 새 버전 받기, 쉴 때 다시 시작하기, 막힘 알림. 설정 › 앱 기본정보와 알림 종에서 봅니다.
+- **여러 기기와 폰** — 서버 맥, 기기 목록, 폰에서 보기. 설정 › 고급에서 봅니다.
+- **앱 창** — 바탕화면 아이콘으로 여는 앱의 창. 바탕화면과 Dock에서 봅니다.
+- **시작하기** — 처음 켠 사람을 첫 질문까지 안내하는 단계. 처음 켤 때와 설정 › 앱 기본정보에서 봅니다.
+- **소개** — 이 앱의 목적 · 동작 · 지킬 것 · 결정의 정본. 레일의 소개에서 봅니다.
+- **앱이 고쳐지는 길** — 피드백 · 중앙 · 직접 대화가 앱을 고치고, 앱이 올리고 합치는 차례. 피드백 화면과 에이전트 화면에서 봅니다.
+### 지킬 것
+- 설정 화면의 켬 · 끔은 누르면 바로 적용되면 스위치이고, 「저장」을 눌러야 적용되는 창 안의 켬 · 끔만 체크 상자입니다.
+- 설정 화면의 줄 설명은 한 줄입니다. 명령 줄과 동작 설명 같은 긴 글은 설정 화면이 아니라 이 소개에 둡니다.
+- 계정에는 GitHub · 구글처럼 내 작업 정보를 다루는 연결만 둡니다. 에이전트 계정은 설정 › 에이전트에서 다룹니다.
+- 로그인 열쇠(GitHub · 구글)는 컴퓨터마다 따로 둡니다.
+### 결정
+- 2026-11-19 계정을 설정의 한 부분이 아니라 레일 아래 계정 단추가 여는 한 페이지로 둔다(#470).
+- 2026-11-29 설정의 절을 「이름 + 한 줄 설명 + 값」 줄 카드 하나로 맞추고, 켬 · 끔을 모두 스위치로 한다(사용자 결정 「설정의 절 모양과 켬 · 끔 부품을 하나로」 안 A).
+- 2026-12-01 계정에는 내 작업 정보만 남기고, 에이전트 계정은 설정 › 에이전트로 옮긴다(사용자 결정).
+- 2026-12-02 새 설치는 맥 한 대 혼자 쓰기로 시작하고, 여러 기기 칸은 설정 › 고급 › 여러 기기로 쓰기에 모은다(#979, 사용자 결정 「기본은 맥 한 대 혼자 쓰기」).
+- 2026-12-07 「설정과 계정」 절을 정의 › 앱 전체의 정의 카드로 바꾼다(사용자 확정 목차).
 
 <!-- en -->
-- **Definition**: your own things. The account opens from the account button below the rail, settings from the gear at the bottom of the rail.
-- **Parts**
-  - **Account** (the account button low on the rail; not inside Settings): you, signed in. Your name and affiliation and your own work information such as GitHub and Google are linked here. The left sidebar has the "Account" header and Contents (Getting started · Projects on your other computers · Connections), and the "Agent accounts" row at the bottom of Connections goes to Settings › Agents › Agent accounts and devices (12/1).
-  - **Agents** (Settings › Agents): six sub-pages (12/1 mockup "four agent settings tabs"): Agent accounts and devices (the accounts-per-device table, API keys) · Conversation defaults (which value wins, settings per conversation kind, Central) · Permissions and automation (agents, automatic work, notifications) · Agent tools and connections (agents that call this app, tools conversations use, terminal sessions) · Guidance, skills, hooks (a table of what each kind receives) · Common rules. Pick one from the indented rows under "Agents" in the left list. Only the group you have open (Agents or Advanced) shows its rows; other groups are folded with › on the right of the row. Clicking a group row opens its first sub-page and unfolds it (12/2, the same rule as the About list).
-  - **Advanced › Use on several devices** (Settings › Advanced, 12/2 user decision "by default one Mac on its own"): one switch. On, it adds the server Mac (which runs conversations and device notices), the device list, accounts on other devices, On your phone, a new chat's "Where the chat runs" button, the server mark in the top bar and Account › Projects on your other computers; off, none of these appear on the first Settings page, the sidebar, agent accounts, Rail › Account, a new chat or the top bar. Sync stays. It starts off on a new install and on for a Mac used before the update, and it cannot be turned off while a server is set or On your phone is on. Sign-in keys stay on each computer.
-  - **Features** (Settings › Features): turn features that can be turned off (now Flow and Agent proposals) on or off on this computer. Open a row for its description and status. Turning one off leaves research files in place. On a new install both start turned off (12/2, [Core and extensions](#/about/building/core-and-extensions)). In the public build, Flow, Agent proposals, Group room and Debate show as dim rows tagged "Coming later" and cannot be turned on (an install that already has one on keeps it).
-  - **Backup · sync** (Settings › Backup, Sync): backup runs by itself at a fixed interval (only its result and Sync now show), and Sync sets how often records and feedback are pushed, repositories are pulled and app updates are checked.
-  - **Updates** (Settings › About the app): getting new versions, and the update history.
-- **Shape** (11/29): every Settings section is one row card, and each row is a name, a one-line description and its value on the right. Every on/off that applies when you press it is a switch; only on/offs inside a dialog you confirm with Save are check boxes. Long text such as command lines and how things work is not on the Settings screen but in [Settings](#/about/settings) here in About.
-- **Where it is stored**: this computer's app settings folder `~/.config/research-workspace/`, in `config.yaml` (including which features are on, `plugins:`, the new-install mark `firstRun`, and Use on several devices, `multiDevice`). A copy goes to `_settings/<computer>/` in the personal repository. Format: `docs/repo-format.md` §11.
-- **In detail**: [Settings](#/about/settings)
+- App settings are in `config.yaml` in this computer's app settings folder `~/.config/research-workspace/`. Which features are on (`plugins:`), the new-install mark `firstRun` and Use on several devices (`multiDevice`) are there too. A copy goes to `_settings/<computer>/` in the personal repository. Format: `docs/repo-format.md` §11.
+- What the account, Use on several devices, backup and sync send to which repository or server, and where sign-in keys are kept, is gathered in [Repositories, servers and accounts](#/about/building/repositories).
+### Purpose
+- See all your research at a glance, and run the app on this Mac.
+### Intent
+- You use the app and fix it at the same time. The source of truth is on GitHub; the app and folders on the Mac are copies.
+### Components
+- **Home and project list** — the list and cards of all projects, the Home widgets and the start cards. Seen in Home at the top of the rail.
+- **Activity calendar** — the week's work, deadlines and events, and memos that belong nowhere. Seen in the Home widgets.
+- **Your turn** — what waits for your decision in all projects. Seen in Your turn on the rail and on the first phone screen.
+- **Account** — you, signed in, and the links to your work information (name, affiliation, GitHub, Google). Seen from the account button low on the rail.
+- **Settings** — values for the whole app, such as About the app, Display and Component look. Seen from the gear at the bottom of the rail.
+- **Sync and backup** — pushing records and feedback, pulling repositories, and backing up `workbench/` and the app settings. Seen in Settings › Sync and Settings › Backup.
+- **App updates** — getting new versions, restarting while idle, and the blocked-update notice. Seen in Settings › About the app and the notice bell.
+- **Several devices and phone** — the server Mac, the device list and On your phone. Seen in Settings › Advanced.
+- **App window** — the window of the app you open from the desktop icon. Seen on the desktop and in the Dock.
+- **Getting started** — the steps that guide a first user to a first question. Seen at first launch and in Settings › About the app.
+- **About** — the source of truth for the app's purpose, behavior, what to keep and decisions. Seen in About on the rail.
+- **How the app gets fixed** — how feedback, Central and direct conversations fix the app, and how the app pushes and merges. Seen on the Feedback and Agents screens.
+### Keep
+- An on/off in Settings that applies when you press it is a switch. Only an on/off inside a dialog you confirm with Save is a check box.
+- A row description in Settings is one line. Long text, such as command lines and how things work, is in this About, not on the Settings screen.
+- The account holds only links that handle your own work information, such as GitHub and Google. Agent accounts are in Settings › Agents.
+- Sign-in keys (GitHub, Google) stay on each computer.
+### Decisions
+- 2026-11-19 The account is one page opened by the account button low on the rail, not a part of Settings (#470).
+- 2026-11-29 Every Settings section is one row card of "name + one-line description + value", and every on/off is a switch (user decision "one shape for Settings sections and on/off parts", option A).
+- 2026-12-01 The account keeps only your work information, and agent accounts move to Settings › Agents (user decision).
+- 2026-12-02 A new install starts as one Mac on its own, and the several-device fields gather in Settings › Advanced › Use on several devices (#979, user decision "by default one Mac on its own").
+- 2026-12-07 The "Settings and account" section becomes the definition card of Definitions › The whole app (the table of contents you settled).
