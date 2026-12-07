@@ -3,7 +3,7 @@
  * 고를 수 있는 값은 @rw/core의 UI_OPTIONS 하나에서 온다.
  */
 import { z } from 'zod'
-import { UI_OPTIONS, type UiSettings as UiSettingsType } from '../ui-settings.js'
+import { UI_OPTIONS, type UiPatch, type UiSettings as UiSettingsType } from '../ui-settings.js'
 import { GRID_MAX_H, layoutCols, LAYOUT_WIDGETS, WIDGET_AMOUNTS, WIDGET_PERIODS, WIDGET_VIEWS, type LayoutKind } from '../home-layout.js'
 import { AGENT_PREF_KINDS, AGENT_ROLES, AGENT_TRUSTS, CHAT_PICK_MAX, COMPACT_PCTS, KIND_EFFORTS, FEEDBACK_HELPERS, FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, REVIEW_MODES, SERVER_SYNCS, type AgentPrefKind, type AgentRole, type AgentTrust, type KindEffort, type KindRow } from '../agent-settings.js'
 import { CONV_KINDS } from '../agent-kinds.js'
@@ -57,8 +57,8 @@ export const UiSettings = z.object({
 export const SettingsView = z.object({ ui: UiSettings }).strict()
 
 // ---------- 요청 ----------
-/** 바꿀 것만 보낸다. 고를 수 없는 값과 모르는 칸은 서버(normalizeUi)가 무시한다 (예전 설정·다른 버전의 화면과 부딪히지 않게) */
-export const SettingsBody = z.object({ ui: z.custom<Partial<UiSettingsType>>((v) => !!v && typeof v === 'object' && !Array.isArray(v), { message: 'Expected an object' }) })
+/** 바꿀 것만 보낸다. 고를 수 없는 값과 모르는 칸은 서버(normalizeUi)가 무시한다 (예전 설정·다른 버전의 화면과 부딪히지 않게). 배치는 고친 종류만 layoutPatch로 (12/7) */
+export const SettingsBody = z.object({ ui: z.custom<UiPatch>((v) => !!v && typeof v === 'object' && !Array.isArray(v), { message: 'Expected an object' }) })
 
 /** GET · PUT /settings/agents (설정 › 에이전트) */
 const AgentPref = z.object({ trust: z.enum(AGENT_TRUSTS), auto: z.object({ read: z.boolean(), run: z.boolean(), web: z.boolean() }).strict().optional(), role: z.enum(AGENT_ROLES) }).strict()

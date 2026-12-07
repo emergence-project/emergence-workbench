@@ -10,7 +10,7 @@ import { ProjectStateDot, type ProfilePatch } from './ProjectProfileFields'
 import { StatusDot } from './parts/StatusDot'
 import { NOTE_STATE } from './NoteStatus'
 import { ProjectEditDialog } from './ProjectEditDialog'
-import { useAgentEdits, useJournal, useProjectInfo, useTopicsOverview } from './projectQueries'
+import { useAgentEdits, useJournal, useNoteTrash, useProjectInfo, useTopicsOverview } from './projectQueries'
 import { useQueryClient } from '@tanstack/react-query'
 import { qk } from './queries'
 import { recordWrites } from './useRecordActions'
@@ -32,7 +32,7 @@ import { cardsPerRow, notesInPeriod, PERIODS, RECENT_SORTS, SORTS, sortRecent, s
 import { eulReul, t } from './i18n'
 import { WorkbenchUpload } from './ProjectInfoPage'
 import { Empty } from './parts/Empty'
-import { MoreToggle, WidgetGrid } from './parts/WidgetGrid'
+import { foldCount, MoreToggle, WidgetGrid } from './parts/WidgetGrid'
 import { projectDefs } from './projectLayout'
 import { keyOf, NowPanel, NowRow, OutputsWidget, RecordsWidget, ReviewsWidget, type NowGroupSpec } from './OverviewWidgets'
 import { usePluginHomeWidgets } from './plugins'
@@ -306,13 +306,14 @@ const atTop = (open: boolean) => (el: HTMLDivElement | null) => { if (el && !ope
 /**
  * 위젯 크기에 맞는 카드 수 (12/5): 한 줄의 카드 수는 폭에서(카드 폭 --kc-card-width에 가장 가깝게), 줄 수는 위젯 안 남은 높이에서 잰다.
  * ratio = 카드 높이 ÷ 폭 (주제 4/3, 노트 1). 못 보인 카드의 「n개 더 보기」는 머리줄에 둬 높이를 쓰지 않는다.
- * list면 카드 대신 줄(.now-row) 높이로 센다
+ * list면 카드 대신 줄(.now-row) 높이로 센다.
+ * 상자가 늦게 그려지거나(자료가 온 뒤 · 처음에 못 읽었다가 다시 읽음) 바뀌어도(카드 ↔ 목록, 빈 칸 ↔ 카드) 다시 재도록 ref는 함수다 (12/7).
+ * reserve는 카드 아래 늘 보일 줄(노트 위젯의 「지운 노트」 머리)의 선택자: 그 높이와 간격만큼 남기고 잰다 (12/7)
  */
-function useCardFit(ratio: number, list = false) {
-  const ref = useRef<HTMLDivElement>(null)
+function useCardFit(ratio: number, list = false, reserve?: string) {
+  const [el, ref] = useState<HTMLDivElement | null>(null)
   const [fit, setFit] = useState({ perRow: 4, rows: 1 })
   useLayoutEffect(() => {
-    const el = ref.current
     if (!el) return
     const measure = () => {
       const width = el.getBoundingClientRect().width
@@ -327,7 +328,9 @@ function useCardFit(ratio: number, list = false) {
       const bottom = body ? body.getBoundingClientRect().top + (Number.isFinite(cap) ? cap : body.getBoundingClientRect().height) : 0
       // 펼쳐 내린 상자 안에서 재도 같은 답이 나오게 내린 만큼 되돌려 잰다
       const lift = el.closest('.ov-scroll')?.scrollTop ?? 0
-      const avail = body ? bottom - (el.getBoundingClientRect().top + lift) : rowH
+      const keep = reserve ? el.parentElement?.querySelector(reserve) : null
+      const kept = keep ? keep.getBoundingClientRect().height + (parseFloat(getComputedStyle(el.parentElement!).rowGap) || 0) : 0
+      const avail = body ? bottom - (el.getBoundingClientRect().top + lift) - kept : rowH
       const rowsIn = (h: number) => Math.max(1, Math.floor((h + gap) / (rowH + gap)))
       const rows = rowsIn(avail)
       setFit((f) => f.perRow === perRow && f.rows === rows ? f : { perRow, rows })
@@ -338,7 +341,7 @@ function useCardFit(ratio: number, list = false) {
     const body = el.closest('.wg-body')
     if (body) ro?.observe(body)
     return () => ro?.disconnect()
-  }, [ratio, list])
+  }, [el, ratio, list, reserve])
   return [ref, fit] as const
 }
 
@@ -362,8 +365,9 @@ function TopicsWidget({ rid, project, pc, view, onChanged, onSaved }: { rid: str
   const list = view === 'list'
   const [gridRef, fit] = useCardFit(4 / 3, list)
   useEffect(() => setExpanded(false), [view])
-  const cap = expanded ? sorted.length : Math.max(1, fit.perRow * fit.rows)
-  const more = Math.max(0, sorted.length - cap)
+  const { cap, more, collapse } = foldCount(sorted.length, fit.perRow * fit.rows, expanded)
+  // 펴 있는데 주제가 줄어 모두 들어가면 저절로 접는다 (12/7, 다른 위젯과 같게)
+  useEffect(() => { if (collapse) setExpanded(false) }, [collapse])
 
   const starTopic = (topic: Topic) => data && api.patchTopic(topic.id, { star: !topic.star }, data.hash)
     .then(() => { void refresh(); onChanged(); onSaved(topic.star ? t(`"${topic.title}"${eulReul(topic.title)} 즐겨찾기에서 뺐습니다`, `Removed "${topic.title}" from favorites`) : t(`"${topic.title}"${eulReul(topic.title)} 즐겨찾기에 넣었습니다`, `Added "${topic.title}" to favorites`)) }).catch(fail)
@@ -445,7 +449,9 @@ function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSave
   const [expanded, setExpanded] = useState(false)
   const list = view === 'list'
   const recent = sortRecent(notesInPeriod(notes, period), noteSort)
-  const [gridRef, fit] = useCardFit(1, list)
+  // 지운 노트가 있으면 그 머리줄 자리를 남기고 카드 수를 잰다 (머리가 칸 아래로 잘려 펼 수 없게 되지 않게)
+  const hasTrash = (useNoteTrash(rid).data?.length ?? 0) > 0
+  const [gridRef, fit] = useCardFit(1, list, hasTrash ? ':scope > .note-trash > .ts-fold-h' : undefined)
   useEffect(() => setExpanded(false), [period, amount, view])
   const fail = (e: unknown) => onSaved(failText(e))
   const starNote = (n: NoteRow) => api.setHead(n.file, { star: !n.star }, n.hash)
@@ -453,10 +459,21 @@ function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSave
   const create = () => void createNoteAsk(rapi, rid, null, onChanged, onSaved, fail)
   // 만들기는 머리줄에 있어 칸을 모두 노트가 쓴다
   // 고른 양(6 · 12개)도 칸에 들어가는 만큼만 보이고, 나머지는 「더 보기」로 편다 (12/6 「더 보기로 통일」)
-  const room = Math.max(1, fit.perRow * fit.rows)
-  const cap = expanded ? recent.length : amount === 'fit' ? room : Math.min(amount, room)
+  const { cap, more, collapse } = foldCount(recent.length, fit.perRow * fit.rows, expanded, amount === 'fit' ? undefined : amount)
   const shown = recent.slice(0, cap)
-  const more = recent.length - shown.length
+  // 펴 있는데 노트가 줄어 모두 들어가면 저절로 접는다 (12/7, 다른 위젯과 같게)
+  useEffect(() => { if (collapse) setExpanded(false) }, [collapse])
+  // 「지운 노트」를 펴면 칸 안에서 내려 복원을 누를 수 있게 한다 (12/7): 숨은 노트가 없어 「더 보기」가 없어도
+  const [trashOpen, setTrashOpen] = useState(false)
+  const scrollBox = useRef<HTMLDivElement | null>(null)
+  const scrollable = expanded || trashOpen
+  useLayoutEffect(() => {
+    const box = scrollBox.current, trash = box?.querySelector<HTMLElement>('.note-trash')
+    if (!box || !trash || !trashOpen) return
+    // 편 목록이 칸 아래로 나가면 그만큼 내린다. 「지운 노트」 머리가 위로 사라지지 않을 만큼만
+    const b = box.getBoundingClientRect(), r = trash.getBoundingClientRect()
+    box.scrollTop += Math.max(0, Math.min(r.bottom - b.bottom, r.top - b.top))
+  }, [trashOpen])
 
   return (
     <section className="ov-sec ov-widget" data-ui="노트 섹션">
@@ -469,7 +486,7 @@ function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSave
         {(notes.length > 0 || list) && <TextButton sm muted data-ui="새 노트" onClick={create}>{t('＋ 노트 만들기', '＋ New note')}</TextButton>}
         <SortMenu ui="노트 정렬" tip={t('노트 정렬 · 즐겨찾기는 늘 앞에', 'Sort notes · favorites first')} list={RECENT_SORTS} value={noteSort} onPick={setNoteSort} />
       </div>
-      <div ref={atTop(expanded)} className={`ov-scroll${expanded ? ' open' : ''}`}>
+      <div ref={(el) => { scrollBox.current = el; atTop(scrollable)(el) }} className={`ov-scroll${scrollable ? ' open' : ''}`}>
         {list ? (
           <div ref={gridRef} data-ui="최근 손댄 노트">
             <ul className="now-list ov-note-list">
@@ -487,7 +504,7 @@ function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSave
           </div>
         )}
         {recent.length === 0 && period !== 'all' && <Empty className="ov-empty">{PERIOD_EMPTY[period]}</Empty>}
-        <NoteTrash rapi={rapi} onChanged={onChanged} onSaved={onSaved} />
+        <NoteTrash rapi={rapi} onChanged={onChanged} onSaved={onSaved} onOpen={setTrashOpen} />
       </div>
     </section>
   )

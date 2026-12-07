@@ -1,4 +1,4 @@
-import { LIBRARY_RID, RESEARCH_TARGET, sameNoteFile, withLayout, type LayoutKind, type UiSettings, type WidgetPlace } from '@rw/core'
+import { LIBRARY_RID, RESEARCH_TARGET, sameNoteFile, type UiSettings } from '@rw/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, subscribeEvents, type Chat, type RecordFile, type ResearchListItem, type ResearchSummary, type WorkbenchEvent } from './api'
@@ -63,6 +63,7 @@ import { recordWrites } from './useRecordActions'
 import { noteOfRoute, ResearchNav } from './Sidebar'
 import { usePhone, usePhoneCloses, useGlobalRight, useLeftSide, useStoredFlag } from './phoneLayout'
 import { applyUi, cachedUi } from './ui'
+import { useScreenLayout } from './useScreenLayout'
 import { FLASH_EVENT, noteError, type FlashAction, type FlashMessage } from './flash'
 import { useProjectRemove } from './projectRemove'
 import { usePublishFailureFlash } from './RecordsPublish'
@@ -248,9 +249,8 @@ export function App() {
     setUi((prev) => { const next = { ...prev, ...patch }; applyUi(next); return next })
     api.saveSettings(patch).catch((e: Error) => flash(t(`설정을 저장하지 못했습니다 — ${e.message}`, `Could not save settings: ${e.message}`)))
   }, [flash])
-  // 첫 화면 위젯 배치 (12/5, 라이브러리 첫 화면 · 앱 홈 12/6): 화면 종류마다 하나. 배치는 통째로 보낸다(서버가 layouts 전체를 바꾼다), undefined면 그 종류를 기본으로.
-  // 화면의 배치(아무 id)는 그 종류가 아는 위젯만으로 읽어 보낸다
-  const setScreenLayout = (kind: LayoutKind, next: WidgetPlace[] | undefined) => changeUi({ layouts: withLayout(ui.layouts, kind, next) })
+  // 첫 화면 위젯 배치: 고친 화면 종류만 저장한다 (useScreenLayout.ts)
+  const setScreenLayout = useScreenLayout(setUi, flash)
   /** 사이드바를 쓰는 전역 화면 (지식: 개념노트 목록) */
   const globalSide = globalPageOf(route.page)?.side
   const globalRightAble = globalRightHere.current = !!globalPageOf(route.page)?.right?.(route)

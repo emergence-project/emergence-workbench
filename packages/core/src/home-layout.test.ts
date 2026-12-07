@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addWidget, foldLayout, LAYOUT_KINDS, LAYOUT_WIDGETS, withLayout, gridColsFor, layoutOrder, moveWidget, normalizeLayout, normalizeLayouts, nudgeWidget, removeWidget, resizeWidget, settle, type WidgetPlace } from './home-layout'
+import { addWidget, foldLayout, LAYOUT_KINDS, LAYOUT_WIDGETS, patchLayouts, withLayout, gridColsFor, layoutOrder, moveWidget, normalizeLayout, normalizeLayouts, nudgeWidget, removeWidget, resizeWidget, settle, type WidgetPlace } from './home-layout'
 import { DEFAULT_UI, normalizeUi } from './ui-settings'
 import { UiSettings } from './contract/settings'
 
@@ -131,6 +131,28 @@ describe('layouts in UI settings', () => {
     expect(normalizeUi({ theme: 'dark' }, saved).layouts).toEqual(saved.layouts)
     expect(normalizeUi({ layouts: {} }, saved).layouts).toBeUndefined()
     expect('layouts' in normalizeUi({ layouts: null }, saved)).toBe(false)
+  })
+  it('changes only the kinds in layoutPatch and keeps the rest (12/7: a save must not wipe other screens)', () => {
+    const knowledge = [{ id: 'find', x: 0, y: 0, w: 4, h: 1 }]
+    const home = [{ id: 'projects', x: 0, y: 0, w: 4, h: 3 }]
+    const saved = normalizeUi({ layouts: { project: base, knowledge, home } })
+    // another window changed home; this window, which never read the settings, saves only project
+    const moved = [{ id: 'intro', x: 0, y: 0, w: 2, h: 2 }]
+    const next = normalizeUi({ layoutPatch: { project: moved } }, saved)
+    expect(next.layouts).toEqual({ project: moved, knowledge, home })
+    // null sets one kind back to its default and leaves the others
+    expect(normalizeUi({ layoutPatch: { knowledge: null } }, next).layouts).toEqual({ project: moved, home })
+    expect('layouts' in normalizeUi({ layoutPatch: { project: null } }, normalizeUi({ layouts: { project: base } }))).toBe(false)
+    // unknown kinds, bad values and other settings do not touch the layouts
+    expect(normalizeUi({ layoutPatch: { future: [], home: 'x' }, theme: 'dark' }, saved).layouts).toEqual(saved.layouts)
+    expect(normalizeUi({ layoutPatch: null }, saved).layouts).toEqual(saved.layouts)
+    expect('layoutPatch' in normalizeUi({ layoutPatch: { project: moved } })).toBe(false)
+  })
+  it('merges a patch into stored layouts by kind (patchLayouts)', () => {
+    expect(patchLayouts(undefined, { home: [] })).toEqual({ home: [] })
+    expect(patchLayouts({ home: [] }, { home: null })).toBeUndefined()
+    expect(patchLayouts({ home: [] }, undefined)).toEqual({ home: [] })
+    expect(patchLayouts(normalizeLayouts({ project: base }), { projectWide: [{ id: 'intro', x: 3, y: 0, w: 2, h: 2 }] })).toEqual({ project: base, projectWide: [{ id: 'intro', x: 3, y: 0, w: 2, h: 2 }] })
   })
   it('passes the strict contract, which rejects unknown ids, bad bounds and options', () => {
     const ok = { ...DEFAULT_UI, layouts: { project: [{ id: 'notes', x: 0, y: 5, w: 4, h: 3, period: 'week', amount: 12, view: 'list' }] } }

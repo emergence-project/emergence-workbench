@@ -74,6 +74,11 @@ const ARROWS: Record<string, readonly [number, number] | undefined> = { ArrowLef
 
 interface Drag { id: string; mode: 'move' | 'resize'; x: number; y: number; start: WidgetPlace[]; cell: { w: number; h: number } }
 
+type SaveLayout = (next: WidgetPlace[] | undefined) => void
+/** 배치를 저장할 곳: 5칸 배치는 wide의 것, 아니면 4칸 것. 칸 수는 고친 때의 것을 넘긴다(저장이 늦어도 그 사이 칸 수가 바뀐 배치에 넣지 않게, 12/7) */
+export const layoutTarget = (cols: number, onLayout4: SaveLayout, wide?: { onLayout: SaveLayout }): SaveLayout =>
+  cols === GRID_WIDE_COLS && wide ? wide.onLayout : onLayout4
+
 export function WidgetGrid({ defs, layout: layout4, onLayout: onLayout4, wide, ui, className }: {
   defs: readonly WidgetDef[]
   /** 설정에 남은 이 화면 종류의 배치 (없으면 기본 배치) */
@@ -93,11 +98,15 @@ export function WidgetGrid({ defs, layout: layout4, onLayout: onLayout4, wide, u
   // 배치의 칸 수: 5칸 본문이면 5칸 배치, 아니면(접힌 화면 포함) 4칸 배치
   const full = cols === GRID_WIDE_COLS ? GRID_WIDE_COLS : GRID_COLS
   const layout = full === GRID_WIDE_COLS ? wide?.layout : layout4
-  const onLayout = full === GRID_WIDE_COLS && wide ? wide.onLayout : onLayout4
+  const onLayout = layoutTarget(full, onLayout4, wide)
   const saved = resolveLayout(defs, layout, full)
   const list = draft ?? saved
   const save = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const pending = useRef<WidgetPlace[] | null>(null)
+  /** 저장을 기다리는 배치와 그 칸 수 (키보드로 잇달아 옮길 때 잠깐 모은다) */
+  const pending = useRef<{ next: WidgetPlace[]; cols: number } | null>(null)
+  // 저장 함수는 늘 지금 그린 것을 쓴다: 화면을 떠날 때(정리 함수)나 0.5초 뒤에 저장해도 처음 그린 때의 함수(옛 설정 값)를 쓰지 않게 (12/7)
+  const targets = useRef({ onLayout4, wide })
+  targets.current = { onLayout4, wide }
 
   // 컨테이너 쿼리와 같은 폭에서 접는다 (CSS가 칸 수를, 여기서 자리를 정한다)
   useLayoutEffect(() => {
@@ -109,28 +118,29 @@ export function WidgetGrid({ defs, layout: layout4, onLayout: onLayout4, wide, u
     ro?.observe(el)
     return () => ro?.disconnect()
   }, [!!wide]) // eslint-disable-line react-hooks/exhaustive-deps
-  // 4칸 ↔ 5칸이 바뀌면 다른 배치이므로 고치던 사본을 버린다 (저장은 이미 했다)
-  useEffect(() => { setDraft(null); setDrag(null) }, [full])
+  // 4칸 ↔ 5칸이 바뀌면 다른 배치이므로 고치던 사본을 버린다. 기다리던 저장은 고친 칸 수의 배치에 먼저 한다
+  useEffect(() => { flush(); setDraft(null); setDrag(null) }, [full])
   // 폰 폭이면 고치기를 끝낸다. 2칸으로 접힌 화면에서는 고치는 동안만 4칸으로 펼쳐 보인다 (12/6)
   useEffect(() => { if (cols === 1) setEditing(false) }, [cols])
   const view: 1 | 2 | 4 | 5 = editing && cols < GRID_COLS ? GRID_COLS : cols
   // 설정이 다른 곳에서 바뀌면(다른 맥 · 다른 창) 고치던 사본을 버린다. 저장을 기다리는 중이면 그대로
   const layoutKey = JSON.stringify(layout ?? null)
   useEffect(() => { if (!pending.current && !drag) setDraft(null) }, [layoutKey]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { if (save.current) { clearTimeout(save.current); if (pending.current) onLayout(pending.current) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => flush(), [])
 
-  const flush = () => {
+  /** 기다리던 저장을 곧바로 한다. ref만 읽어 어느 때 그린 함수로 불러도 같다 */
+  function flush() {
     if (save.current) clearTimeout(save.current)
     save.current = null
-    const next = pending.current
+    const p = pending.current
     pending.current = null
-    if (next) onLayout(next)
+    if (p) layoutTarget(p.cols, targets.current.onLayout4, targets.current.wide)(p.next)
   }
   /** 바뀐 배치를 보이고 저장한다. later면 잠깐 모아서(키보드로 잇달아 옮길 때) */
   const commit = (next: WidgetPlace[], later = false) => {
     setDraft(next)
     if (sameLayout(next, saved) && !pending.current) return
-    pending.current = next
+    pending.current = { next, cols: full }
     if (save.current) clearTimeout(save.current)
     save.current = later ? setTimeout(flush, 500) : null
     if (!later) flush()
@@ -278,6 +288,15 @@ export function MoreToggle({ more, open, cut = more > 0, onToggle, ui = '더 보
   if (!open && !cut) return null
   const label = open ? t('접기 ▴', 'Collapse ▴') : more > 0 ? t(`${noun ? `${noun} ` : ''}${more}개 더 보기 ▾`, `Show ${more} more ▾`) : t('더 보기 ▾', 'Show more ▾')
   return <TextButton sm muted className="wg-more" aria-expanded={open} data-ui={ui} onClick={onToggle}>{label}</TextButton>
+}
+
+/**
+ * 자료를 잘라 그리는 위젯의 보일 수 (12/7, 프로젝트 첫 화면 주제 · 노트): 접혀 있으면 칸에 들어가는 만큼(room, 고른 양 limit이 있으면 그 이하), 펴면 모두.
+ * 펴 있어도 모두 들어가면(목록이 줄었음) collapse: 숨긴 것이 없는데 「접기」만 남지 않게 접는다 (useClip과 같은 규칙)
+ */
+export function foldCount(total: number, room: number, expanded: boolean, limit?: number): { cap: number; more: number; collapse: boolean } {
+  const fold = Math.max(1, limit === undefined ? room : Math.min(limit, room))
+  return expanded ? { cap: total, more: 0, collapse: total <= fold } : { cap: fold, more: Math.max(0, total - fold), collapse: false }
 }
 
 /** 펼칠 상자의 class: 접혀 있으면 자르고, 펴면 위젯 안에서 내린다 */

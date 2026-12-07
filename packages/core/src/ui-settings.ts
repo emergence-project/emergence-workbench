@@ -1,4 +1,4 @@
-import { normalizeLayouts, type ScreenLayouts } from './home-layout.js'
+import { normalizeLayouts, patchLayouts, type LayoutPatch, type ScreenLayouts } from './home-layout.js'
 
 /**
  * 화면 설정 (설정 화면에서 바꾸는 것). 앱 설정 파일(config.yaml)의 `ui:`에 저장한다.
@@ -63,6 +63,12 @@ export const DEFAULT_UI: UiSettings = {
   linkUnderline: 'hover',
 }
 
+/**
+ * 화면 설정을 바꾸는 요청: 바꿀 칸만. layoutPatch는 고친 화면 종류의 배치만 보내 서버에 저장된 다른 종류를 지우지 않는다 (12/7, home-layout.ts patchLayouts).
+ * layouts는 모든 종류를 통째로 바꾼다(시험 · 설정 옮기기용)
+ */
+export type UiPatch = Partial<UiSettings> & { layoutPatch?: LayoutPatch }
+
 /** 저장된 값이나 요청 값을 믿지 않고, 고를 수 있는 값만 남긴다 */
 export function normalizeUi(raw: unknown, base: UiSettings = DEFAULT_UI): UiSettings {
   const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
@@ -71,11 +77,12 @@ export function normalizeUi(raw: unknown, base: UiSettings = DEFAULT_UI): UiSett
     const v = src[key]
     if ((UI_OPTIONS[key] as readonly unknown[]).includes(v)) out[key] = v
   }
-  // 배치는 통째로 바꾼다: 보낸 layouts가 있으면 그것이 새 값(빈 객체 · null이면 모든 화면이 기본 배치). 모르는 화면 종류 · 위젯은 버린다
-  if ('layouts' in src) {
-    const layouts = normalizeLayouts(src.layouts)
-    if (layouts) out.layouts = layouts
-    else delete out.layouts
-  }
+  // 배치는 통째로 바꾼다: 보낸 layouts가 있으면 그것이 새 값(빈 객체 · null이면 모든 화면이 기본 배치). 모르는 화면 종류 · 위젯은 버린다.
+  // 종류 몇만 바꾸는 요청(layoutPatch)은 지금 값(base, 위의 layouts가 있으면 그것)에 합친다
+  let layouts = base.layouts
+  if ('layouts' in src) layouts = normalizeLayouts(src.layouts)
+  if ('layoutPatch' in src) layouts = patchLayouts(layouts, src.layoutPatch)
+  if (layouts) out.layouts = layouts
+  else delete out.layouts
   return out as UiSettings
 }

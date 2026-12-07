@@ -149,6 +149,18 @@ try {
     if (name === 'project-layout' || name === 'project-layout-drag') await page.goto('about:blank')
     if (name === 'project-fold2') { await page.setViewportSize({ width: 1000, height: options.viewport.height }); await page.goto('about:blank') }
     if (name === 'project-wide') { await page.setViewportSize({ width: 1600, height: options.viewport.height }); await page.goto('about:blank') }
+    // 지운 노트 (12/7): 예제 프로젝트의 workbench/.trash에 지운 노트 기록 여덟을 넣고 새로 연다. 찍은 뒤 지운다
+    if (name === 'project-notes-trash') {
+      const at = new Date().toISOString()
+      try {
+        for (let i = 1; i <= 8; i++) {
+          const dir = path.join(researches[0].path, 'workbench', '.trash', `shots-trash-${i}`)
+          fs.mkdirSync(dir, { recursive: true })
+          fs.writeFileSync(path.join(dir, 'trash.yaml'), `name: ${options.lang === 'en' ? `Old draft ${i}` : `예전 초안 ${i}`}\nfrom: workbench/notes/shots-trash-${i}\nat: '${at}'\n`)
+        }
+      } catch (e) { problems.push(`${name}: 예제 지운 노트를 넣지 못함 (${e.message})`) }
+      await page.goto('about:blank')
+    }
     // 주제 위젯 목록 보기 (12/6): 기본 배치에서 주제만 목록으로
     if (name === 'project-topics-list') {
       const layouts = { project: [{ id: 'intro', x: 0, y: 0, w: 4, h: 2 }, { id: 'todo', x: 0, y: 2, w: 2, h: 2 }, { id: 'work', x: 2, y: 2, w: 2, h: 2 }, { id: 'topics', x: 0, y: 4, w: 4, h: 3, view: 'list' }, { id: 'notes', x: 0, y: 7, w: 4, h: 3 }] }
@@ -588,6 +600,21 @@ try {
     // 이식 안내서 (11/19) · 설정 › 에이전트 › 계정 › 질문 답변용 키 (11/20, 12/1 옮김) · 계정 › 에이전트 계정 줄 (12/1): 화면 아래쪽에 있어 그 부위가 화면 가운데 오게 내린다
     // 검토 카드 (agent-review) · 질문에 답할 AI (settings-ai-pick): 앞 화면과 주소가 같아, 그 부위가 가운데 오게 내려야 제 상태가 찍힌다
     if (name === 'project-records-done' || name === 'project-notes' || name === 'about-ports' || name === 'about-port-link' || name === 'settings-ai-keys' || name === 'settings-device-accounts' || name === 'settings-device-account-login' || name === 'settings-account-agents' || name === 'settings-central-memo' || name === 'settings-google' || name === 'agent-review' || name === 'agent-ask-done' || name === 'agent-answer' || name === 'agent-answer-steps' || name === 'dark-agent-answer' || name === 'agent-panel-answer' || name === 'settings-ai-pick' || name === 'settings-agent-always-ask' || name === 'settings-agent-list' || name === 'settings-agent-auto-review' || name === 'settings-agent-limits' || name === 'settings-agent-mcp') await page.locator(String(uiSel)).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: ${uiSel}까지 내리지 못함`))
+    // 편 「지운 노트」는 노트 위젯 안에서 내려 마지막 「복원」까지 닿아야 한다 (12/7: 숨은 노트가 없으면 「더 보기」도 스크롤도 없어 잘렸다)
+    if (name === 'project-notes-trash') {
+      await page.locator('[data-widget="notes"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {})
+      await page.waitForTimeout(300)
+      const why = await page.evaluate(() => {
+        const box = document.querySelector('[data-widget="notes"] .ov-scroll')
+        const last = [...document.querySelectorAll('[data-widget="notes"] [data-ui="노트 되살리기"]')].at(-1)
+        if (!box || !last) return '지운 노트 목록이 없음'
+        box.scrollTop = box.scrollHeight
+        const b = box.getBoundingClientRect(), r = last.getBoundingClientRect()
+        return r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5 ? '' : `마지막 「복원」이 칸 밖 (칸 ${Math.round(b.top)}–${Math.round(b.bottom)}, 단추 ${Math.round(r.top)}–${Math.round(r.bottom)})`
+      })
+      console.log(`  지운 노트 복원 ${why ? `틀림: ${why}` : '맞음'}`)
+      if (why) problems.push(`${name}: ${why}`)
+    }
     // 컨텍스트 (12/2): 「이 대화」 칸을 모델 · 컨텍스트까지 내리고, 항목별이면 MCP 도구 목록을 펼친다
     if (name === 'agent-context' || name === 'agent-codex-context') {
       if (name === 'agent-context') await page.locator('[data-ui="컨텍스트 펼침 목록"]').filter({ visible: true }).first().click({ timeout: 10_000 }).catch(() => problems.push(`${name}: MCP 도구 목록을 펼치지 못함`))
@@ -765,6 +792,10 @@ try {
     if (name === 'home-fold2') await page.setViewportSize(options.viewport)
     if (name === 'home-memos' || name === 'home-layout-drag' || name === 'home-fold2') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
     if (name === 'project-fold2' || name === 'project-wide') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
+    if (name === 'project-notes-trash') {
+      for (let i = 1; i <= 8; i++) fs.rmSync(path.join(researches[0].path, 'workbench', '.trash', `shots-trash-${i}`), { recursive: true, force: true })
+      await page.goto('about:blank')
+    }
     if (name === 'project-topics-list') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
     if (name.startsWith('knowledge-layout')) {
       await page.setViewportSize(options.viewport)

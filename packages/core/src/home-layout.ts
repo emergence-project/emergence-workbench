@@ -123,6 +123,26 @@ export function withLayout(layouts: ScreenLayouts | undefined, kind: LayoutKind,
   return normalizeLayouts(src) ?? {}
 }
 
+/** 화면 종류 몇의 배치만 바꾸는 요청 (12/7): 값이 배열이면 그 종류의 새 배치, null이면 그 종류를 기본 배치로. 없는 종류는 그대로 둔다 */
+export type LayoutPatch = { [K in LayoutKind]?: readonly WidgetPlace[] | null }
+
+/**
+ * 저장된 배치 모음에 화면 종류 몇의 변경만 합친다 (12/7). 다른 창 · 다른 기기에서 고친 종류와, 화면이 아직 읽지 못한 종류를 지우지 않으려고
+ * 화면은 고친 종류만 보내고 서버가 지금 저장된 값에 합친다. 모르는 종류와 배열 · null이 아닌 값은 무시한다
+ */
+export function patchLayouts(layouts: ScreenLayouts | undefined, patch: unknown): ScreenLayouts | undefined {
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return layouts
+  const src: Record<string, unknown> = { ...patch }
+  let out: ScreenLayouts = { ...layouts }
+  for (const kind of LAYOUT_KINDS) {
+    if (!(kind in src)) continue
+    const v = src[kind]
+    if (v === null) out = withLayout(out, kind, undefined)
+    else if (Array.isArray(v)) out = withLayout(out, kind, v)
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
 // ---------- 격자 계산 ----------
 
 const overlaps = (a: WidgetPlace, b: WidgetPlace) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
