@@ -24,7 +24,7 @@ const projectOutputsToLibrary = mdSection('project/outputs-to-library')
 const projectFiles = mdSection('project/files')
 
 // 소개 V2 › 프로젝트 기능 (#/about/f-project, 12/7 사용자 확정 목차). 절 파일은 옮기지 않고 이 쪽이 모은다: 주소는 목차에서 찾는다 (aboutPlaceOf). 옛 주소는 about/v1-anchors.json이 잇는다.
-// 절 차례는 정의 카드 layout/project의 구성요소 차례다.
+// 절 차례는 정의 layout/project의 구성요소 차례다.
 
 export const ko: AboutPart = {
   id: 'f-project', title: '프로젝트 기능',

@@ -42,13 +42,13 @@ export function Intro() {
         <h3 className="about-sub first">{t('이 소개는 무엇인가', 'What this page is')}</h3>
         {lang === 'ko' ? (
           <ul className="about-pillars">
-            <li><b>정본</b> — 앱의 목표 · 개발 결정 · 지금 구현을 적는 single source of truth. 다른 문서는 이 소개의 자세한 설명</li>
+            <li><b>정본</b> — 앱의 목적 · 의도 · 화면만 보고 알 수 없는 동작 · 지킬 것 · 결정과 까닭의 정본. 화면 배치와 구현은 코드가 정본이고, 다른 문서는 이 소개의 자세한 설명</li>
             <li><b>짜임</b> — 한눈에 › 앱 구성 › 기능 › 원칙 › 절차 › 참조 › 앞으로 (V2, 12/7). 앱 구성은 구성요소마다 무엇이고 왜 있는지, 기능은 구성요소 차례로 무엇을 왜 만들었는지를 적음. 화면 배치는 적지 않음(참조 › 소개 기준)</li>
             <li><b>피드백</b> — 승인한 피드백은 여기 설명으로 옮기고 피드백 목록에서 지움</li>
           </ul>
         ) : (
           <ul className="about-pillars">
-            <li><b>Source of truth</b> — records the app's goals, development decisions and current implementation. Other documents are detailed notes on it</li>
+            <li><b>Source of truth</b> — for the app's purpose, intent, behavior you cannot see on screen, what to keep, and decisions with their reasons. Screen layout and implementation belong to the code; other documents are detailed notes on this page</li>
             <li><b>Layout</b> — At a glance › App structure › Features › Principles › Procedures › Reference › Ahead (V2, 12/7). App structure says what each component is and why it exists; features, in component order, say what was built and why. Screen layout is not described (Reference › How this About is written)</li>
             <li><b>Feedback</b> — approved feedback moves into these descriptions and is deleted from the feedback list</li>
           </ul>

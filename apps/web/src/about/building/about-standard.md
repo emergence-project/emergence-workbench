@@ -2,7 +2,14 @@
 id: about-standard
 code:
   - apps/web/src/about/*/*.md
+  - apps/web/src/about/*.tsx
+  - apps/web/src/AboutPage.tsx
+  - apps/web/src/AboutParts.tsx
+  - apps/web/src/aboutContent.tsx
+  - apps/server/src/routes/about.ts
+  - apps/server/src/aboutFiles.ts
   - packages/core/src/about-md.ts
+mcp: [about]
 title: { ko: 소개 기준, en: How this About is written }
 summary:
   ko: 소개는 목적 · 동작 · 지킬 것 · 결정의 정본이고, 화면 배치와 구현은 코드가 정본입니다. 모든 절은 앱 구성 · 기능 · 원칙 · 절차 · 참조 · 앞으로 여섯 갈래 중 하나이고, 앱 구성과 기능은 정해진 칸을 가진 양식으로 씁니다. 옛 절은 새 양식으로 옮깁니다.
@@ -22,7 +29,7 @@ summary:
 - **정의와 기능 절.** 정의는 목적 · 의도 · 지킬 것 · 결정 · 기능 표, 기능 절은 목적 · 의도 · 목표 · 종결 조건 · 범위 밖 · 중단 조건 · 지킬 것 · 결정과 상태(진행 · 완료 · 중단)를 갖습니다. 둘 다 단계(본체 · 기본 확장 · 선택 확장)를 갖고, 확장인지는 묶음 이름이 아니라 이 칸으로 보입니다. 확장 절은 역할(목적) · 붙는 자리 · 단계 · 끄면 달라지는 것을 갖고, 지킬 것 · 결정은 있으면 씁니다. 정의 · 기능 절의 첫 칸 위 항목은 「동작」(사용자가 겪는 동작)입니다. 구성요소는 정의의 칸이고 따로 절을 두지 않습니다.
 - **절 양식 (12/7).** 절 머리말의 `card`(definition · feature · extension) · `tier` · `id`와, 기능 절의 `status` · `goal` · `definition` · `component`, 확장 절의 `attaches`로 씁니다. 칸은 본문의 `###` 제목입니다. 기능 표와 「붙는 확장」은 손으로 쓰지 않고, 앱이 다른 절의 머리말을 모아 그립니다. 형식과 검사는 `packages/core/src/about-md.ts`에 있고, 머리말만 새 양식인 옛 절은 `unmoved: true`로 「옮기기 전」을 표시합니다. 옮기기 전 기능 절은 목표를 비워 두고, 옮길 때 사용자와 정합니다. 절 파일은 목차를 바꿔도 옮기지 않습니다. 주소는 앱이 목차에서 찾습니다.
   - 목표는 다 되면 사용자가 무엇을 할 수 있는지 한 문장입니다. 종결 조건은 사용자가 하는 일로 적은 확인할 수 있는 문장이고, 첫 줄은 늘 「사용자가 실제로 쓴다」입니다.
-  - 구성요소(화면 · 파일 · 면)는 따로 절을 두지 않고, 정의 안의 「구성요소와 어디서 보나」 목록으로만 둡니다. 기능 절은 머리말에 정의와 구성요소를 적습니다.
+  - 구성요소(화면 · 파일 · 면)는 따로 절을 두지 않고, 정의 안의 「구성요소」 칸에만 둡니다. 기능 절은 머리말에 정의와 구성요소를 적습니다.
   - 확장 절은 그 확장의 정의(역할 · 붙는 자리 · 단계 · 끄면 달라지는 것)이고, 그 안의 일 하나하나는 단계가 확장인 기능 절입니다. 나누는 기준은 [본체와 확장](#/about/building/core-and-extensions)에 있습니다.
   - 기능 절 하나는 「이 기능을 왜 만들었더라?」를 따로 물을 만한 일 하나입니다. 다른 절 없이 설명되지 않으면 합칩니다. 수의 상한은 두지 않습니다.
   - 의도는 사용자의 말입니다. 에이전트는 지난 결정과 피드백에서 초안을 만들고, 사용자가 확정합니다.
@@ -31,8 +38,7 @@ summary:
   - 다른 도구가 읽는 절(스킬 · 지침 · 이식 안내서 · MCP)은 자리를 옮겨도 없애지 않습니다. 옮기면 그 도구가 새 자리를 읽게 바꾼 뒤 옛 자리를 지웁니다.
   - 옛 절에 섞인 보이지 않는 동작(무엇을 세는지 · 언제 사라지는지 · 무엇을 지키는지)은 배치 설명과 함께 버리지 않고 새 양식의 절이나 원칙으로 옮깁니다.
 - **이력과 확인.** 끝난 피드백에서 오래 지킬 결정은 소개가 정본입니다. 같은 지적이 여러 번 오면 하나로 묶어 한 번만 적습니다. 절을 확인한 기록은 개인 저장소의 `feedback/about.yaml`에 두고, 고쳐 보낸 것이 반영되면 그 줄은 다시 확인 전이 됩니다. V2(12/7)에서 절마다의 PR 이력(`prs` 줄과 `about/prs/` 조각)을 비웠습니다. 그래서 「확인 전」은 V2 뒤에 합친 PR부터 셉니다. 옛 이력은 git에 남고, 확인 기록 파일은 그대로 두며, 옛 쪽 주소로 적힌 기록은 더 맞지 않습니다.
-- **결정 번호 (12/7).** 결정 줄은 날짜로 시작합니다(`YYYY-MM-DD 무엇을 — 까닭`). 앱이 모든 절의 결정을 날짜 · 절 키 · 절 안 차례로 세어 번호를 붙이고, 참조 › 결정 목록에 달마다 모읍니다. 절의 결정 칸은 줄 앞의 #번호로 목록을 가리키고, 목록의 줄 끝은 그 절로 돌아갑니다. 번호는 손으로 쓰지 않습니다. 날짜로 시작하지 않는 줄(「정한 것이 아직 없습니다」)은 세지 않습니다.
-  - 새 목차로 옮겨 내는 때(V2)에 절마다의 `prs` 줄과 `prs/*.json` 조각, `was`를 비우고 확인 기록은 `about-v1.yaml`로 이름을 바꿔 둡니다. 그 뒤 이력과 「확인 전」은 V2부터 셉니다. 옛 이력은 git에 남습니다.
+- **결정 번호 (12/7).** 결정 줄은 날짜로 시작합니다(`YYYY-MM-DD 무엇을 한다. 까닭: …`). 앱이 모든 절의 결정을 날짜 · 절 키 · 절 안 차례로 세어 번호를 붙이고, 참조 › 결정 목록에 달마다 모읍니다. 절의 결정 칸은 줄 앞의 `D번호`로 목록을 가리키고, 목록의 줄 끝은 그 절로 돌아갑니다. 번호는 손으로 쓰지 않습니다. 날짜로 시작하지 않는 줄(결정이 아직 없다는 자리 채움)은 세지 않습니다. 번호 앞의 `D`는 줄 끝의 PR 번호 `(#804)`와 가르려고 붙입니다.
 ### 지킬 것
 - 정의의 기능 표와 본체 정의의 「붙는 확장」 줄은 손으로 쓰지 않습니다. 앱이 기능 절과 확장 절의 머리말에서 모아 그립니다. 본체 정의는 확장을 직접 적지 않습니다(코드에서 본체가 확장을 모르는 것과 같음).
 - 원칙과 절차 갈래에서 에이전트 지침과 스킬이 생성됩니다. 길면 대화마다 비용이 드니 짧게 씁니다.
@@ -40,8 +46,8 @@ summary:
 - 소개만 보고 구현이 있다고 말하지 않습니다. 아직 없는 것은 「아직 없음」이나 앞으로에 둡니다.
 ### 결정
 - 2026-12-06 소개를 「앱이 어떻게 생겼나」의 설명서에서 「무엇을 왜 만들었고, 어떤 것을 약속했나」의 기록으로 바꾼다. 까닭: 소개가 길고 장황하며 정의와 기능이 섞여, 코드와 함께 읽는 에이전트에게 서로 어긋나기 쉬웠다(12/5 점검에서 80곳, 노트 쪽 9곳).
-- 2026-12-06 옮기기는 기능을 다음에 고칠 때 한다. 까닭: 결정 줄 111개 가운데 까닭이 적힌 것은 29개뿐이라 목적과 의도는 기록에서 뽑을 수 없고 사용자가 새로 적어야 한다.
-- 2026-12-07 정의는 본체 여섯 묶음과 확장 묶음, 기능 절은 「기능」 탭에 정의 → 구성요소 차례로 둔다. 목차는 사용자가 확정했다.
+- 2026-12-06 (12/7 결정으로 바뀜: 앱 구성 · 확장 · 기능 쪽은 모두 새 양식으로 바꿨다) 옮기기는 기능을 다음에 고칠 때 한다. 까닭: 결정 줄 111개 가운데 까닭이 적힌 것은 29개뿐이라 목적과 의도는 기록에서 뽑을 수 없고 사용자가 새로 적어야 한다.
+- 2026-12-07 정의(같은 날 갈래 이름을 「앱 구성」으로 바꿈)는 본체 여섯 묶음과 확장 묶음, 기능 절은 「기능」 탭에 정의 → 구성요소 차례로 둔다. 목차는 사용자가 확정했다.
 - 2026-12-07 화면 배치 안내는 소개가 아니라 앱 안의 첫 실행 · 튜토리얼이 맡는다(사용자 결정).
 - 2026-12-07 새 소개는 V2로 내며 이력과 확인 기록을 처음부터 다시 센다(사용자 결정).
 - 2026-12-07 기능 절은 수가 아니라 기준으로 나눈다(사용자 승인).
@@ -60,9 +66,9 @@ summary:
   - **Reference** — tables to look things up (symbols and meanings, the glossary, shortcuts, and so on).
   - **Ahead** — what does not exist yet and what waits for an answer. Candidates before they become feature sections.
 - **Definitions and feature sections.** A definition has purpose, intent, what to keep, decisions and a feature table; a feature section has purpose, intent, goal, done conditions, out of scope, stop conditions, what to keep, decisions and a status (active, done, stopped). Both have a tier (core, default extension, optional extension), and whether something is an extension shows in this field, not in a group name. An extension section has a role (purpose), where it attaches, a tier and what changes when it is off, plus what to keep and decisions when there are any. On definition and feature sections, the items above the first field are the behavior (what the user experiences). Components are a field of the definition and get no section of their own.
-- **Section format (12/7).** Sections are written with the section front matter `card` (definition, feature, extension), `tier` and `id`, plus `status`, `goal`, `definition` and `component` on feature sections and `attaches` on extension sections. Fields are `###` headings in the body. The feature table and the extensions line are not written by hand; the app gathers them from other sections' front matter. The format and its checks live in `packages/core/src/about-md.ts`, and an old section whose front matter alone is a card is marked "not moved yet" with `unmoved: true`. A feature section not moved yet leaves its goal empty; the goal is set with the user when the card is moved. Section files stay where they are when the contents change; the app finds each card's address from the contents.
+- **Section format (12/7).** Sections are written with the section front matter `card` (definition, feature, extension), `tier` and `id`, plus `status`, `goal`, `definition` and `component` on feature sections and `attaches` on extension sections. Fields are `###` headings in the body. The feature table and the extensions line are not written by hand; the app gathers them from other sections' front matter. The format and its checks live in `packages/core/src/about-md.ts`, and an old section whose front matter alone is in the new format is marked "not moved yet" with `unmoved: true`. A feature section not moved yet leaves its goal empty; the goal is set with the user when the section is converted. Section files stay where they are when the contents change; the app finds each section's address from the contents.
   - The goal is one sentence on what you can do once it is done. Done conditions are checkable sentences written as things you do, and the first is always "you actually use it".
-  - Components (screens, files, views) get no sections of their own; they are a "Components and where to see them" list inside the definition. A feature section names its definition and component in its front matter.
+  - Components (screens, files, views) get no sections of their own; they are listed only in the "Components" field of the definition. A feature section names its definition and component in its front matter.
   - An extension section is that extension's definition (role, where it attaches, tier, what changes when it is off); each piece of work inside it is a feature section whose tier is an extension. The rule for splitting is in [Core and extensions](#/about/building/core-and-extensions).
   - One feature section is one piece of work you could ask "why did we build this?" about on its own. If it cannot be explained without another section, merge them. There is no upper limit on the count.
   - Intent is your own words. Agents draft it from past decisions and feedback, and you settle it.
@@ -71,8 +77,7 @@ summary:
   - Sections other tools read (skills, guides, porting guides, MCP) are never removed, even when moved. When one moves, the tool is pointed at the new place before the old one is deleted.
   - Invisible behavior mixed into old sections (what is counted, when something disappears, what is protected) is not thrown away with the layout text; it moves into a section in the new format or a principle.
 - **History and review.** For lasting decisions from finished feedback, the About is the source of truth. When the same point comes up several times, it is written once. Review records for sections live in the personal repository's `feedback/about.yaml`, and once a sent fix lands, that line goes back to not reviewed. In V2 (12/7) each section's PR history (the `prs` lines and the `about/prs/` fragments) was cleared, so "not reviewed" counts from PRs merged after V2. The old history stays in git, the review record file is left as is, and records written under old page addresses no longer match.
-- **Decision numbers (12/7).** A decision line starts with a date (`YYYY-MM-DD what — why`). The app numbers every section's decisions by date, section key and order within the section, and gathers them by month in Reference › Decision list. A section's Decisions field points to the list with a #number in front of each line, and each line in the list ends with a link back to its section. Nobody writes the numbers by hand. Lines that do not start with a date ("Nothing decided yet") are not counted.
-  - When the new table of contents ships (V2), each section's `prs` line, the `prs/*.json` fragments and `was` are cleared, and the review record is renamed to `about-v1.yaml`. From then on, history and "not reviewed" count from V2. The old history stays in git.
+- **Decision numbers (12/7).** A decision line starts with a date (`YYYY-MM-DD what is done. Why: …`). The app numbers every section's decisions by date, section key and order within the section, and gathers them by month in Reference › Decision list. A section's Decisions field points to the list with a `D` number in front of each line, and each line in the list ends with a link back to its section. Nobody writes the numbers by hand. Lines that do not start with a date (placeholders saying no decision is recorded yet) are not counted. The `D` keeps these numbers apart from the PR numbers like `(#804)` at the end of lines.
 ### Keep
 - The feature table of a definition and the "Extensions attached" line of a core definition are not written by hand. The app gathers them from the front matter of feature sections and extension sections. A core definition does not name its extensions (just as the core does not know its extensions in the code).
 - Agent guides and skills are generated from the Principles and Procedures branches. Long text costs every conversation, so keep them short.
@@ -80,8 +85,8 @@ summary:
 - Do not claim something is implemented from the About alone. What does not exist yet says "not yet" or goes in Ahead.
 ### Decisions
 - 2026-12-06 The About changes from a manual of "what the app looks like" into a record of "what was built and why, and what was promised". Why: it was long, mixed definitions with features, and easily contradicted the code for agents reading both (80 mismatches in the 12/5 check, 9 on the notes pages).
-- 2026-12-06 Sections move the next time their feature is changed. Why: only 29 of 111 decision lines carry a reason, so purpose and intent cannot be extracted from records and you have to write them anew.
-- 2026-12-07 Definitions are six core groups plus an extensions group; feature sections live in a "Features" tab, ordered by definition then component. You settled the table of contents.
+- 2026-12-06 (Changed by the 12/7 decision: every section on the app structure, extension and feature pages was converted) Sections move the next time their feature is changed. Why: only 29 of 111 decision lines carry a reason, so purpose and intent cannot be extracted from records and you have to write them anew.
+- 2026-12-07 Definitions (renamed App structure the same day) are six core groups plus an extensions group; feature sections live in a "Features" tab, ordered by definition then component. You settled the table of contents.
 - 2026-12-07 Screen-layout guidance belongs to the in-app first-run and tutorial, not the About (your decision).
 - 2026-12-07 The new About ships as V2, and history and review records start over (your decision).
 - 2026-12-07 Feature sections are split by a rule, not a count (you approved).

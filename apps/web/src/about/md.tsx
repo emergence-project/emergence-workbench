@@ -33,10 +33,10 @@ const items = (lines: AboutLine[], sub: AboutLine[][] = []): AboutItem[] => line
 /** 결정 번호 (12/7 8단계): "<절 키>#<차례>" → 참조 › 결정 목록의 번호와 그 달 */
 const DECISION_NO = new Map(aboutDecisions(ABOUT_MD).map((d) => [`${d.key}#${d.index}`, d]))
 
-/** 결정 칸: 번호가 있는 줄은 앞에 #번호를 달아 결정 목록의 그 달로 링크한다 */
+/** 결정 칸: 번호가 있는 줄은 앞에 D번호를 달아 결정 목록의 그 달로 링크한다 */
 const decisionItems = (key: string, lines: AboutLine[]): AboutItem[] => lines.map((l, i) => {
   const d = DECISION_NO.get(`${key}#${i}`)
-  return { text: d ? <><TextButton href={`#/about/decisions/d-${d.date.slice(0, 7)}`}>#{d.n}</TextButton> {inline(l)}</> : inline(l) }
+  return { text: d ? <><TextButton href={`#/about/decisions/d-${d.date.slice(0, 7)}`}>D{d.n}</TextButton> {inline(l)}</> : inline(l) }
 })
 
 function figureOf(names: string[]): ReactNode {

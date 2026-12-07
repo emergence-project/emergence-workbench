@@ -13,6 +13,9 @@ code:
   - apps/web/src/ProtectedPaths.tsx
   - apps/server/src/agentRules.ts
   - apps/server/src/aboutGuide.ts
+  - apps/server/src/mcp.ts
+  - apps/server/src/mcpRegister.ts
+  - apps/server/src/mcpInstructions.ts
   - apps/server/src/agentPrompts.ts
   - apps/server/src/agentGuide.ts
   - apps/server/src/agentExtras.ts

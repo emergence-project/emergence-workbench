@@ -9,7 +9,7 @@ summary:
 ---
 <!-- ko -->
 - 대화 기록은 연구 저장소가 아니라 이 컴퓨터의 앱 설정 폴더 `agent-chats/`에 있습니다. 다른 컴퓨터와는 개인 저장소의 `_chats/<컴퓨터>/`에 올린 줄인 사본으로 나누고, 그 사본은 읽기만 합니다. 형식은 `docs/repo-format.md` §11입니다.
-- 명령이 무엇에 닿는지와 중앙이 무엇을 사용자에게 남기는지는 약속 쪽의 [명령의 OS 격리](#/about/agents/command-sandbox)와 [중앙이 하는 것과 남기는 것](#/about/agents/central-rules)에 있습니다.
+- 명령이 무엇에 닿는지와 중앙이 무엇을 사용자에게 남기는지는 원칙 쪽의 [명령의 OS 격리](#/about/agents/command-sandbox)와 [중앙이 하는 것과 남기는 것](#/about/agents/central-rules)에 있습니다.
 ### 목적
 - 에이전트에게 연구 일과 앱 고치기를 맡기고 결과를 받습니다.
 ### 의도
@@ -35,7 +35,7 @@ summary:
 
 <!-- en -->
 - Conversation records live in this computer's app settings folder, `agent-chats/`, not in the research repository. Other computers get a shortened copy in `_chats/<computer>/` of the personal repository, and that copy is read-only. Format: `docs/repo-format.md` §11.
-- What commands can reach, and what Central leaves to you, are in the Commitments sections [OS isolation for commands](#/about/agents/command-sandbox) and [What Central does and leaves](#/about/agents/central-rules).
+- What commands can reach, and what Central leaves to you, are in the Principles sections [OS isolation for commands](#/about/agents/command-sandbox) and [What Central does and leaves](#/about/agents/central-rules).
 ### Purpose
 - Hand research work and app fixes to agents and get the results.
 ### Intent

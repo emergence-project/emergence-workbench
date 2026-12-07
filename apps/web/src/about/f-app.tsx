@@ -26,7 +26,7 @@ const settingsAdminApp = mdSection('settings/admin-app')
 const agentsHowAgentsFixTheApp = mdSection('agents/how-agents-fix-the-app')
 
 // 소개 V2 › 앱 전체 기능 (#/about/f-app, 12/7 사용자 확정 목차). 절 파일은 옮기지 않고 이 쪽이 모은다: 주소는 목차에서 찾는다 (aboutPlaceOf). 옛 주소는 about/v1-anchors.json이 잇는다.
-// 차례는 정의 카드 layout/settings의 구성요소 차례. settings/parts는 다른 쪽이 옮길 설정 부분만 남은 옛 절이라 맨 끝에 둔다.
+// 차례는 정의 layout/settings의 구성요소 차례. settings/parts는 다른 쪽이 옮길 설정 부분만 남은 옛 절이라 맨 끝에 둔다.
 
 const cards = [
   homeProjectList, homeHomeWidgets, homeStartCards,
