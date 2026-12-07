@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { aboutGlobMatch } from '@rw/core'
+import { aboutCardProblems, aboutGlobMatch } from '@rw/core'
 import { ABOUT_MD } from './about/md'
 import { ABOUT_PARTS_EN, ABOUT_PARTS_KO, COLOR_ROWS_EN, COLOR_ROWS_KO, SYMBOL_GROUPS_EN, SYMBOL_GROUPS_KO, type AboutPart, withPrFragments } from './aboutContent'
 
@@ -78,9 +78,13 @@ describe('소개 .md 절', () => {
     for (const [key, m] of ABOUT_MD) {
       expect(m.summary?.ko && m.summary.en, `${key}: summary`).toBeTruthy()
       // 규범 · 참조 절(작업 원칙 · 용어)은 어느 파일의 구현도 아니다 (11/27 Fable 안)
-      if (m.kind === 'feature') expect(m.code.length, `${key}: code`).toBeGreaterThan(0)
+      // 정의 · 확장 카드는 여러 기능을 묶어 한 구현이 없을 수 있다 (12/7 검토)
+      if (m.kind === 'feature' && m.card !== 'definition' && m.card !== 'extension') expect(m.code.length, `${key}: code`).toBeGreaterThan(0)
       for (const g of m.code) expect(all.some((f) => aboutGlobMatch(g, f)), `${key}: ${g}`).toBe(true)
     }
+  })
+  it('카드가 가리키는 정의 · 확장 카드가 있다 (12/7 소개 기준)', () => {
+    expect(aboutCardProblems(ABOUT_MD)).toEqual([])
   })
   it('MCP 도구 이름은 서버에 등록된 것이다', () => {
     const src = ['mcp.ts', 'mcpTasks.ts', 'mcpOutputs.ts', 'mcpProblems.ts', 'mcpChats.ts', 'mcpCentralRead.ts', 'mcpCentralTidy.ts'].map((f) => fs.readFileSync(path.join(root, 'apps/server/src', f), 'utf8')).join('\n')

@@ -38,6 +38,24 @@ export interface AboutSection {
   kind?: 'feature' | 'norm' | 'reference'
   /** 이 기능을 다른 앱에 옮기는 이식 안내서 docs/ports/<port>.md (11/19 "이식 안내서와 소개를 동기화"). 안내서 머리 about:에 이 절 파일이 있어야 한다 (scripts/ci/check-ports.mjs) */
   port?: string
+  /** 카드 (12/7 소개 기준, .md 머리말 card): 정의 · 기능 · 확장 카드의 칸과, 앱이 모아 그리는 기능 표 · 붙는 확장 */
+  card?: AboutCardView
+}
+
+export interface AboutCardView {
+  kind: 'definition' | 'feature' | 'extension'
+  /** 단계 · 상태 · 속한 곳을 한 줄로 */
+  line: string
+  /** 기능 카드의 목표 한 문장 */
+  goal?: string
+  /** 옮기기 전: 머리말만 카드이고 본문은 옛 절 */
+  unmoved: boolean
+  /** 목적 · 의도 · 구성요소 · 종결 조건 · 범위 밖 · 중단 조건 · 끄면 달라지는 것 (있는 칸만, 이 차례) */
+  fields: { head: string; items: AboutItem[] }[]
+  /** 정의 · 확장 카드: 이 카드를 definition으로 적은 기능 카드 (손으로 쓰지 않는다). 주소와 차례는 화면이 절 키(file)로 목차에서 찾는다 */
+  features?: { key: string; title: string; goal: string; status: string; tier: string }[]
+  /** 본체 정의 카드: 이 카드에 붙는 확장 카드 */
+  extensions?: { key: string; title: string }[]
 }
 
 export interface AboutPart {

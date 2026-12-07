@@ -88,6 +88,16 @@ export const partOf = (id: string | undefined) => ABOUT_PARTS.find((p) => p.id =
 /** 절의 주소 이름 (#/about/<쪽>/<이것>): id가 없으면 쪽 안의 순서(1부터) */
 export const sectionAnchor = (sec: AboutSection, i: number) => sec.id ?? String(i + 1)
 
+/** 절 키 "<폴더>/<파일>" → 목차에서 그 절이 있는 쪽 · 자리 · 차례 (12/7: 목차를 바꿔도 파일은 옮기지 않으니 폴더가 쪽 id라고 가정하지 않는다) */
+export function aboutPlaceOf(key: string): { part: string; anchor: string; order: number } | undefined {
+  let order = 0
+  for (const p of ABOUT_PARTS) for (const [i, sec] of (p.sections ?? []).entries()) {
+    if (sec.file === key) return { part: p.id, anchor: sectionAnchor(sec, i), order }
+    order++
+  }
+  return undefined
+}
+
 export interface AboutRef { part: string; anchor?: string; label: string }
 
 /** 업데이트(PR) 하나가 고친 소개 자리들 (설정 › 업데이트 이력의 "소개" 칸) */

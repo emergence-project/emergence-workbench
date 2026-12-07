@@ -1,6 +1,8 @@
 ---
 id: about-standard
-kind: norm
+code:
+  - apps/web/src/about/*/*.md
+  - packages/core/src/about-md.ts
 title: { ko: 소개 기준, en: How this About is written }
 summary:
   ko: 소개는 목적 · 동작 · 지킬 것 · 결정의 정본이고, 화면 배치와 구현은 코드가 정본입니다. 모든 절은 정의 · 기능 · 약속 · 절차 · 참조 · 앞으로 여섯 갈래 중 하나이고, 정의와 기능은 정해진 칸을 가진 카드로 씁니다. 옛 절은 그 기능을 다음에 고칠 때 카드로 옮깁니다.
@@ -17,7 +19,8 @@ summary:
   - **절차** — 일하는 순서(PR과 합치기 · 피드백 처리 등).
   - **참조** — 찾아보는 표(기호와 의미 · 이름 사전 · 단축키 등).
   - **앞으로** — 아직 없는 것과 답을 기다리는 것. 기능 카드가 되기 전의 후보입니다.
-- **정의 카드와 기능 카드.** 정의 카드는 목적 · 의도 · 지킬 것 · 결정 · 기능 표, 기능 카드는 목적 · 의도 · 목표 · 종결 조건 · 범위 밖 · 중단 조건 · 지킬 것 · 결정과 상태(진행 · 완료 · 중단)를 갖습니다. 두 카드 모두 단계(본체 · 기본 확장 · 선택 확장)를 갖고, 확장인지는 묶음 이름이 아니라 이 칸으로 보입니다. 카드 형식은 아직 앱에 없고, 계획 2단계에서 절 머리말과 검사로 넣습니다.
+- **정의 카드와 기능 카드.** 정의 카드는 목적 · 의도 · 지킬 것 · 결정 · 기능 표, 기능 카드는 목적 · 의도 · 목표 · 종결 조건 · 범위 밖 · 중단 조건 · 지킬 것 · 결정과 상태(진행 · 완료 · 중단)를 갖습니다. 두 카드 모두 단계(본체 · 기본 확장 · 선택 확장)를 갖고, 확장인지는 묶음 이름이 아니라 이 칸으로 보입니다. 확장 카드는 역할(목적) · 붙는 자리 · 단계 · 끄면 달라지는 것을 갖고, 지킬 것 · 결정은 있으면 씁니다. 정의 · 기능 카드의 첫 칸 위 항목은 「동작」(사용자가 겪는 동작)입니다. 구성요소는 정의 카드의 칸이고 따로 카드를 두지 않습니다.
+- **카드 형식 (12/7).** 절 머리말의 `card`(definition · feature · extension) · `tier` · `id`와, 기능 카드의 `status` · `goal` · `definition` · `component`, 확장 카드의 `attaches`로 씁니다. 칸은 본문의 `###` 제목입니다. 기능 표와 「붙는 확장」은 손으로 쓰지 않고, 앱이 다른 카드의 머리말을 모아 그립니다. 형식과 검사는 `packages/core/src/about-md.ts`에 있고, 머리말만 카드인 옛 절은 `unmoved: true`로 「옮기기 전」을 표시합니다. 옮기기 전 기능 카드는 목표를 비워 두고, 옮길 때 사용자와 정합니다. 카드 파일은 목차를 바꿔도 옮기지 않습니다. 주소는 앱이 목차에서 찾습니다.
   - 목표는 다 되면 사용자가 무엇을 할 수 있는지 한 문장입니다. 종결 조건은 사용자가 하는 일로 적은 확인할 수 있는 문장이고, 첫 줄은 늘 「사용자가 실제로 쓴다」입니다.
   - 구성요소(화면 · 파일 · 면)는 따로 카드를 두지 않고, 정의 카드 안의 「구성요소와 어디서 보나」 목록으로만 둡니다. 기능 카드는 머리말에 정의와 구성요소를 적습니다.
   - 확장 카드는 그 확장의 정의(역할 · 붙는 자리 · 단계 · 끄면 달라지는 것)이고, 그 안의 일 하나하나는 단계가 확장인 기능 카드입니다. 나누는 기준은 [본체와 확장](#/about/building/core-and-extensions)에 있습니다.
@@ -41,6 +44,7 @@ summary:
 - 2026-12-07 화면 배치 안내는 소개가 아니라 앱 안의 첫 실행 · 튜토리얼이 맡는다(사용자 결정).
 - 2026-12-07 새 소개는 V2로 내며 이력과 확인 기록을 처음부터 다시 센다(사용자 결정).
 - 2026-12-07 기능 카드는 수가 아니라 기준으로 나눈다(사용자 승인).
+- 2026-12-07 카드 파일은 목차를 바꿔도 옮기지 않고, 옮기기 전 기능 카드의 목표는 비워 두며, 첫 칸 위 항목을 「동작」으로 둔다. 까닭: 독립 검토(Fable · Gemini)에서 파일을 옮기면 박힌 절 키 · 보호 경로 · 링크가 조용히 깨지고, 짐작한 목표가 확정된 것처럼 보이고, 동작을 둘 칸이 없다고 짚었다.
 <!-- en -->
 - **What the About and the code each own (12/5–12/6).** The About records a feature's purpose, the behavior you experience, what to keep, and decisions with their reasons. Screen layout, button placement, implementation and file-format details belong to the code and are not written here. Each is the source of truth for different things, so there are never two sources for one thing.
   - Readers are you and the agents. You look for "why is this like this?"; agents look for what must not change before they edit, and why.
@@ -52,7 +56,8 @@ summary:
   - **Procedures** — the order of work (PRs and merging, handling feedback, and so on).
   - **Reference** — tables to look things up (symbols and meanings, the glossary, shortcuts, and so on).
   - **Ahead** — what does not exist yet and what waits for an answer. Candidates before they become feature cards.
-- **Definition cards and feature cards.** A definition card has purpose, intent, what to keep, decisions and a feature table; a feature card has purpose, intent, goal, done conditions, out of scope, stop conditions, what to keep, decisions and a status (active, done, stopped). Both have a tier (core, default extension, optional extension), and whether something is an extension shows in this field, not in a group name. The card format is not in the app yet; plan step 2 adds it as section front matter and a check.
+- **Definition cards and feature cards.** A definition card has purpose, intent, what to keep, decisions and a feature table; a feature card has purpose, intent, goal, done conditions, out of scope, stop conditions, what to keep, decisions and a status (active, done, stopped). Both have a tier (core, default extension, optional extension), and whether something is an extension shows in this field, not in a group name. An extension card has a role (purpose), where it attaches, a tier and what changes when it is off, plus what to keep and decisions when there are any. On definition and feature cards, the items above the first field are the behavior (what the user experiences). Components are a field of the definition card and get no card of their own.
+- **Card format (12/7).** Cards are written with the section front matter `card` (definition, feature, extension), `tier` and `id`, plus `status`, `goal`, `definition` and `component` on feature cards and `attaches` on extension cards. Fields are `###` headings in the body. The feature table and the extensions line are not written by hand; the app gathers them from other cards' front matter. The format and its checks live in `packages/core/src/about-md.ts`, and an old section whose front matter alone is a card is marked "not moved yet" with `unmoved: true`. A feature card not moved yet leaves its goal empty; the goal is set with the user when the card is moved. Card files stay where they are when the contents change; the app finds each card's address from the contents.
   - The goal is one sentence on what you can do once it is done. Done conditions are checkable sentences written as things you do, and the first is always "you actually use it".
   - Components (screens, files, views) get no cards of their own; they are a "Components and where to see them" list inside the definition card. A feature card names its definition and component in its front matter.
   - An extension card is that extension's definition (role, where it attaches, tier, what changes when it is off); each piece of work inside it is a feature card whose tier is an extension. The rule for splitting is in [Core and extensions](#/about/building/core-and-extensions).
@@ -76,3 +81,4 @@ summary:
 - 2026-12-07 Screen-layout guidance belongs to the in-app first-run and tutorial, not the About (your decision).
 - 2026-12-07 The new About ships as V2, and history and review records start over (your decision).
 - 2026-12-07 Feature cards are split by a rule, not a count (you approved).
+- 2026-12-07 Card files stay put when the contents change, feature cards not moved yet leave their goal empty, and the items above the first field are the behavior. Why: independent reviews (Fable, Gemini) found that moving files silently breaks hard-coded section keys, protected paths and links, that guessed goals would look settled, and that behavior had no field.
