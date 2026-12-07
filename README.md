@@ -2,9 +2,11 @@
 
 [![CI](https://github.com/emergence-project/emergence-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/emergence-project/emergence-workbench/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**A research workbench where a researcher and AI coding agents work on the same files, and nothing an agent does counts until a person approves it.**
+**A multi-agent workbench for advanced research.**
 
 [한국어](#한국어)
+
+An experimental project that gives theoretical researchers a convenient and efficient workspace for working with multiple AI agents.
 
 Emergence Workbench runs on your own Mac. It keeps notes, derivations, papers, figures, manuscripts, to-dos and logs in one window, and lets Claude Code (and optionally Codex) work on the same material: answer a question left next to a paragraph, take a delegated task, or edit a note, always in a place where you see the change and approve or send it back. Everything stays a plain file in your own git repositories.
 
@@ -125,7 +127,9 @@ Agents working on this repository start from [AGENTS.md](AGENTS.md) and [CLAUDE.
 
 ## 한국어
 
-**연구자와 AI 에이전트가 함께 일하는 작업대. 지식과 근거를 쌓아 새로운 발견으로.**
+**고급 연구를 위한 멀티 에이전트 작업대.**
+
+여러 AI 에이전트와 함께 일하는 이론 연구자에게 편하고 효율적인 연구 작업 공간을 주는 실험적 프로젝트입니다.
 
 Emergence Workbench(연구 작업대)는 내 맥에서 도는 앱입니다. 연구자의 노트 · 유도 · 논문 · 그림 · 원고 · 할 일 · 일지를 한 창에서 다루고, 코딩 에이전트(Claude Code, 원하면 Codex)가 같은 자료로 함께 일합니다. 문단 옆에 질문을 남기거나, 일을 맡기거나, 대화를 열면 에이전트가 답하고 고치고 보고하며, 나는 그것을 보고 승인합니다.
 
