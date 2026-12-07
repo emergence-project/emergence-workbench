@@ -28,7 +28,7 @@ mcp: [rules]
 - 에이전트는 셋입니다: 앱 밖에서 앱을 개발하는 에이전트(Claude Code · Codex · Antigravity CLI `agy`), 앱 안에서 앱을 개발하는 에이전트(앱 고치기 · 피드백 대화), 앱 안에서 앱을 쓰는 에이전트(중앙 · 프로젝트 대화).
 - **지침은 세 층입니다.**
   - 앱 지침: 앱이 모든 에이전트에게 요구하는 것입니다. 앱 저장소의 `AGENTS.md`와 `.agents/`(규칙 `rules/` · 스킬 `skills/`)에 있고, 소개 › 원칙이 그 파일을 보입니다. 모든 사용자에게 같습니다.
-  - 사용자 원칙: 사용자가 에이전트에게 바라는 일하는 방식입니다. 개인 저장소의 `rules/`에 저장됩니다. 설정 › 에이전트 › 공통 규칙에서는 「연구」 부분을 고칩니다. 「모든 에이전트」 · 「연구」 · 「앱 개발」 세 부분이고, 앱을 개발하는 에이전트는 모든 에이전트 · 앱 개발을, 앱을 쓰는 에이전트는 모든 에이전트 · 연구를 받습니다.
+  - 사용자 원칙: 사용자가 에이전트에게 바라는 일하는 방식입니다. 개인 저장소의 `rules/`에 저장됩니다. 설정 › 에이전트 › 공통 규칙에서는 「연구」 부분을 고칩니다. 「모든 에이전트」 · 「연구」 두 부분이고, 앱을 개발하는 에이전트는 모든 에이전트를, 앱을 쓰는 에이전트는 모든 에이전트 · 연구를 받습니다. 앱 개발 지침은 사용자 원칙이 아니라 앱 지침(`.agents/`)에 둡니다(12/7).
   - 저장소 규칙: 그 프로젝트의 규칙입니다. 프로젝트마다 저장소 맨 위의 `AGENTS.md`에 둡니다. 앱은 `AGENTS.md`만 가리키지 않는 `CLAUDE.md`도 읽습니다.
   - 저장소 규칙은 사용자 원칙에 더하거나 더 엄하게만 정합니다. 그 일에 대해 대화에서 사용자가 직접 정한 것이 둘보다 앞섭니다.
 - **정본은 하나입니다 (12/7).** 앱 지침의 정본은 `.agents/`이고, 사본을 만들지 않습니다. 소개 절은 머리말 `source:`로 그 파일을 가리켜 본문을 보이고(`aboutWithSource`), Claude Code가 읽는 `.claude/skills`는 `.agents/skills`를 가리키는 링크입니다.
@@ -104,11 +104,12 @@ mcp: [rules]
 - 2026-12-05 대화 종류마다 그 일에 필요한 지침 · 스킬 · 도구만 준다. 판정이 늘 막는 도구는 목록에서도 뺀다. 판정의 거절은 그대로 둔다.
 - 2026-12-05 받는 지침 · 스킬 · 훅 · 도구를 표 하나에 모으고, 공통 규칙을 설정 › 에이전트 아래로 옮긴다. 까닭: 지침을 보는 곳과 고치는 곳이 나란히 있어야 모아 볼 수 있다. 고르지 않은 안: 이름만 바꾸고 자리는 그대로(안 A). 출처: 사용자 결정(12/5 「추천대로 B」).
 - 2026-12-07 앱 지침의 정본은 `.agents/` 하나다(`rules/` · `skills/`). `AGENTS.md`는 짧은 판(12/2 #1021 글)에 `.agents/` 안내를 더한 것이고, `.claude/skills`는 `.agents/skills`의 링크다. 소개 절은 `source:`로 그 파일을 보이고, 생성기 `pnpm agent:guide`와 그 검사는 없앤다. 묻기 규칙은 손으로 고치고 검사가 보호 목록과 견준다. 까닭: 생성기가 `AGENTS.md`를 저절로 키웠고(12/4 #1025), 사본이 여럿이면 정본이 흐려진다. 다시 볼 때: `.agents/`를 읽지 않는 도구를 쓸 때. 출처: 사용자(12/7 「응, 링크까지 넣어서 계획 세워. 정본은 하나야」 · 「이대로 진행」).
+- 2026-12-07 사용자 원칙의 「앱 개발」(`app-dev.md`)을 지운다. 앱 개발 지침은 앱 지침 `.agents/` 하나에 둔다. 까닭: 생성기가 만든 사본이었고, 정본은 하나다. 출처: 사용자(12/7 「app-dev.md 지워」).
 <!-- en -->
 - There are three agents: the agent that develops the app from outside it (Claude Code, Codex, Antigravity CLI `agy`), the agent that develops the app inside it (App fixes and feedback conversations), and the agent that uses the app inside it (Central and project conversations).
 - **Guidance has three layers.**
   - App guidance: what the app asks of every agent. It lives in `AGENTS.md` and `.agents/` (rules in `rules/`, skills in `skills/`) of the app repository, and About › Principles shows those files. It is the same for everyone.
-  - The user's principles: how the user wants agents to work. They are saved in `rules/` in their personal repository. Settings › Agents › Common rules edits the "Research" part. They have three parts, "All agents", "Research" and "App development": agents that develop the app receive all agents and app development, and the agent that uses the app receives all agents and research.
+  - The user's principles: how the user wants agents to work. They are saved in `rules/` in their personal repository. Settings › Agents › Common rules edits the "Research" part. They have two parts, "All agents" and "Research": agents that develop the app receive all agents, and the agent that uses the app receives all agents and research. App development guidance is app guidance (`.agents/`), not the user's principles (12/7).
   - Repository rules: that project's rules, in the `AGENTS.md` at the top of each project's repository. The app also reads a `CLAUDE.md` that does more than point to `AGENTS.md`.
   - Repository rules only add to the user's principles or make them stricter. What the user decides directly in a conversation about that work comes before both.
 - **There is one source of truth (12/7).** The source of the app guidance is `.agents/`, and no copies are made. An About section points to its file with front matter `source:` and shows its text (`aboutWithSource`), and `.claude/skills`, read by Claude Code, is a link to `.agents/skills`.
@@ -184,3 +185,4 @@ mcp: [rules]
 - 2026-12-05 Each conversation kind gets only the guidance, skills and tools its work needs. Tools the permission check always blocks are left out of the list too. The check itself still refuses them.
 - 2026-12-05 The guidance, skills, hooks and tools agents receive are gathered in one table, and Common rules moves under Settings › Agents. Reason: to see guidance in one place, the view and the place to edit it must sit side by side. Not chosen: renaming only (option A). Source: user decision (12/5 "B, as recommended").
 - 2026-12-07 The single source of the app guidance is `.agents/` (`rules/`, `skills/`). `AGENTS.md` is the short version (the 12/2 #1021 text) plus a pointer to `.agents/`, and `.claude/skills` is a link to `.agents/skills`. About sections show those files through `source:`, and the generator `pnpm agent:guide` and its check are removed. The ask rules are edited by hand, and a check compares them with the protected list. Why: the generator grew `AGENTS.md` on its own (12/4 #1025), and several copies blur the source. Revisit: when a tool that does not read `.agents/` is used. Source: the user (12/7).
+- 2026-12-07 The "App development" part of the user's principles (`app-dev.md`) is deleted. App development guidance lives only in the app guidance `.agents/`. Why: it was a copy made by the generator, and there is one source. Source: the user (12/7).

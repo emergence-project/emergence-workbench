@@ -26,7 +26,7 @@ import { useRecords } from './projectQueries'
 import { AGENT_PANEL_OPEN, agentPanelKey } from './agentPanelOpen'
 import { ForeignBar } from './AgentForeign'
 import { PermTable } from './AgentPermTable'
-import { AppFixHint, ProjectPick, RecentChats } from './AgentProjectPick'
+import { AppFixHint, ProjectPick, RecentChats, rememberOtherApps } from './AgentProjectPick'
 import { ChatPlaceChip, useChatHere } from './ChatHere'
 import { accountRoleOf, isClaude, useChatSettings, useNewChatAccount } from './AgentPick'
 import { isReviewCommand, ReviewPane, useReviewers } from './AgentReview'
@@ -208,9 +208,10 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   }, [])
   const rid = fixed ?? (projects?.some((p) => p.id === pick) || (appOk && pick === APP_RID) ? pick : projects?.[0]?.id ?? '')
   const app = rid === APP_RID
-  // 앱 고치기면 고칠 앱 (11/20): 빈 값 = 이 앱, 아니면 이 컴퓨터에 받아 둔 다른 앱 (예: 퀀텀캐드)
+  // 앱 고치기면 고칠 앱 (11/20): 빈 값 = 이 앱, 아니면 이 컴퓨터에 받아 둔 다른 앱
   const [appPick, setAppPick] = useState(() => store.get<string>('rw-agent-app', ''))
   const apps = listed?.apps ?? []
+  rememberOtherApps(apps)
   const target = app && apps.some((a) => a.id === appPick) ? appPick : ''
   // 고른 프로젝트만 고치고 다른 프로젝트 · 개념노트는 읽기만 (11/19 사용자 결정, '전체' 범위는 없앰). 함께 고칠 프로젝트는 also
   const [also, setAlso] = useState(() => store.get<string[]>('rw-agent-also', []))
