@@ -66,7 +66,8 @@ export function mdSection(key: string): { ko: AboutSection; en: AboutSection } {
 }
 
 const NAMES = {
-  card: { definition: { ko: '정의 카드', en: 'Definition card' }, feature: { ko: '기능 카드', en: 'Feature card' }, extension: { ko: '확장 카드', en: 'Extension card' } },
+  // 화면에 「카드」라는 말을 쓰지 않는다 (12/7 사용자). 「정의」는 앱 구성 쪽 안에서만 쓴다
+  card: { definition: { ko: '정의', en: 'Definition' }, feature: { ko: '기능', en: 'Feature' }, extension: { ko: '확장', en: 'Extension' } },
   tier: { core: { ko: '본체', en: 'Core' }, default: { ko: '기본 확장', en: 'Default extension' }, optional: { ko: '선택 확장', en: 'Optional extension' } },
   status: { active: { ko: '진행', en: 'Active' }, done: { ko: '완료', en: 'Done' }, stopped: { ko: '중단', en: 'Stopped' } },
 } as const
@@ -80,7 +81,7 @@ function cardView(key: string, m: AboutMd, lang: 'ko' | 'en'): AboutCardView {
   if (m.status) parts.push(NAMES.status[m.status][lang])
   if (m.definition) {
     const d = ABOUT_MD.get(m.definition)
-    parts.push(`${lang === 'ko' ? '정의' : 'Definition'}: ${d ? d.title[lang] : m.definition}${m.component ? ` › ${m.component}` : ''}`)
+    parts.push(`${lang === 'ko' ? '앱 구성' : 'App structure'}: ${d ? d.title[lang] : m.definition}${m.component ? ` › ${m.component}` : ''}`)
   }
   const features = m.card === 'feature' ? undefined : aboutFeaturesOf(ABOUT_MD, key).map((f) => ({
     key: f.key, title: f.md.title[lang], goal: f.md.goal?.[lang] ?? '', status: f.md.unmoved ? (lang === 'ko' ? '옮기기 전' : 'Not moved yet') : NAMES.status[f.md.status!][lang], tier: NAMES.tier[f.md.tier!][lang],

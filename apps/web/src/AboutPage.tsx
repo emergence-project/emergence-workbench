@@ -152,11 +152,11 @@ const pageLabel = (x: AboutPageRef, here: AboutPart) => x.at < 0 ? x.part.title 
 /** 설정과 같은 앱 사이드바의 쪽 목록. 쪽 주소와 피드백 부위 이름은 그대로 둔다. */
 /** 왼쪽 목록의 묶음. 쪽 번호는 묶음을 넘어 이어진다. */
 const NAV_GROUPS: { title: string; parts: string[] }[] = [
-  // 12/7 사용자 확정 목차 (V2): 한눈에 › 정의 · 확장 › 기능 › 약속 › 절차 › 참조 › 앞으로. 원칙 쪽은 약속으로 합치기 전까지 약속 묶음의 첫 쪽
+  // 12/7 사용자 확정 목차 (V2): 한눈에 › 앱 구성 · 확장 › 기능 › 원칙 › 절차 › 참조 › 앞으로 (12/7 이름: 정의 → 앱 구성, 약속 → 원칙). 원칙 쪽은 합치기 전까지 원칙 묶음의 첫 쪽
   { title: t('한눈에', 'At a glance'), parts: ['intro'] },
-  { title: t('정의', 'Definitions'), parts: ['definitions', 'extensions'] },
+  { title: t('앱 구성', 'App structure'), parts: ['definitions', 'extensions'] },
   { title: t('기능', 'Features'), parts: ['f-library', 'f-project', 'f-common', 'f-network', 'f-agents', 'f-app', 'f-ext'] },
-  { title: t('약속', 'Commitments'), parts: ['principles', 'promises'] },
+  { title: t('원칙', 'Principles'), parts: ['principles', 'promises'] },
   { title: t('절차', 'Procedures'), parts: ['procedures'] },
   { title: t('참조', 'Reference'), parts: ['refs', 'symbols', 'reference', 'design'] },
   { title: t('앞으로', 'Ahead'), parts: ['next'] },
@@ -300,7 +300,7 @@ function CardBody({ card }: { card: NonNullable<AboutSection['card']> }) {
   const href = (key: string) => { const p = place(key); return p ? `#/about/${p.part}/${p.anchor}` : undefined }
   const byToc = <T extends { key: string }>(xs: T[]) => [...xs].sort((a, b) => (place(a.key)?.order ?? 1e9) - (place(b.key)?.order ?? 1e9))
   return (
-    <div className="about-card" data-ui="카드">
+    <div className="about-card" data-ui="새 양식">
       <p className="about-card-line">{card.line}{card.unmoved && <span className="about-card-unmoved"> · {t('옮기기 전', 'Not moved yet')}</span>}</p>
       {card.goal && <p className="about-card-goal"><b>{t('목표', 'Goal')}</b> {card.goal}</p>}
       {card.fields.map((f) => (
@@ -344,7 +344,7 @@ function Sections({ part, at, history }: { part: AboutPart; at: number; history:
           {sec.summary && <p className="about-summary" data-ui="요약" data-toc="2" data-toc-title={t('요약', 'Summary')}>{sec.summary}</p>}
           {part.id !== 'symbols' && sec.figure && <div className="about-figs">{sec.figure}</div>}
           {sec.card && <CardBody card={sec.card} />}
-          {!sec.card && CARD_PARTS.has(part.id) && <p className="about-card-line" data-ui="옮기기 전">{t('옛 절 · 카드로 옮기기 전', 'Old section · not moved into a card yet')}</p>}
+          {!sec.card && CARD_PARTS.has(part.id) && <p className="about-card-line" data-ui="옮기기 전">{t('옛 절 · 새 양식으로 옮기기 전', 'Old section · not moved to the new format yet')}</p>}
           {/* 옮긴 카드의 첫 칸 위 항목은 「동작」 칸 (12/7 검토) */}
           {sec.items.length > 0 && sec.card && !sec.card.unmoved && <h3 className="about-card-head" data-toc="2">{t('동작', 'Behavior')}</h3>}
           {sec.items.length > 0 && <ul className="about-list" data-toc-lead>{sec.items.map((it, n) => <li key={n}>{it.text}</li>)}</ul>}

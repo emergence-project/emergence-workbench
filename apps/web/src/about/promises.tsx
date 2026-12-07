@@ -14,13 +14,13 @@ const buildingManagement = mdSection('building/management')
 // 소개 V2 › 약속 (#/about/promises, 12/7 사용자 확정 목차). 절 파일은 옮기지 않고 이 쪽이 모은다: 주소는 목차에서 찾는다 (aboutPlaceOf). 옛 주소는 about/v1-anchors.json이 잇는다.
 
 export const ko: AboutPart = {
-  id: 'promises', title: '약속',
-  sub: '기능을 넘어 앱 전체가 지키는 약속입니다.',
+  id: 'promises', title: '안전과 운영',
+  sub: '기능을 넘어 앱 전체가 지키는 안전과 운영의 원칙입니다.',
   sections: [agentsTheRepositoryIsInCharge.ko, agentsKeepingRealResearchSafe.ko, agentsCommandSandbox.ko, agentsTrustNarrowing.ko, agentsCentralRules.ko, buildingTechStack.ko, buildingManagement.ko, rulesRegistry.ko, rulesReview.ko],
 }
 
 export const en: AboutPart = {
-  id: 'promises', title: 'Commitments',
-  sub: 'Commitments the whole app keeps, beyond any one feature.',
+  id: 'promises', title: 'Safety and operations',
+  sub: 'Safety and operation principles the whole app keeps, beyond any one feature.',
   sections: [agentsTheRepositoryIsInCharge.en, agentsKeepingRealResearchSafe.en, agentsCommandSandbox.en, agentsTrustNarrowing.en, agentsCentralRules.en, buildingTechStack.en, buildingManagement.en, rulesRegistry.en, rulesReview.en],
 }
