@@ -11,10 +11,11 @@ An experimental project that gives theoretical researchers a convenient and effi
 ## Key features
 
 1. **Every research activity on one screen.** Read papers, derive in notes, compile LaTeX manuscripts, ask an agent about a passage, and approve or send back its work without leaving the window.
-2. **A personal research wiki that agents search and grow.** Concept notes, papers, figures and research notes form one searchable library. Agents search it to build on earlier work, and their additions wait for your review.
+2. **A personal research wiki that agents search and grow.** Concept notes, papers, figures and research notes form one searchable library. Agents search it to build on earlier work, and their additions wait for your review. It all stays plain files in your own git repositories (the app only adds `workbench/`): every write checks the hash it read, so no one silently overwrites anyone, and agents' commands run sandboxed by the OS.
 3. **Research flows: automation you can audit at a glance.** A question breaks into claims, and each claim into attempts that agents run on their own within the attempt limit you set. Every attempt is judged by you or another agent, never by the one that made it, and a claim's state is computed from its grounds. The flow chart shows what holds, what was dropped and why.
+4. **Many agents that check each other.** A main agent, one per Mac, oversees your projects and hands work to project agents. Claude Code runs natively; Codex and Gemini join through the Agent Client Protocol (ACP) and review Claude's work read-only. For costly verdicts, an experimental debate room puts the question to several agents.
 
-Emergence Workbench runs on your own Mac. It keeps notes, derivations, papers, figures, manuscripts, to-dos and logs in one window, and lets Claude Code (and optionally Codex) work on the same material: answer a question left next to a paragraph, take a delegated task, or edit a note, always in a place where you see the change and approve or send it back. Everything stays a plain file in your own git repositories.
+Emergence Workbench runs on your own Mac. It keeps notes, derivations, papers, figures, manuscripts, to-dos and logs in one window, and lets Claude Code (and optionally Codex) work on the same material: answer a question left next to a paragraph, take a delegated task, or edit a note, always in a place where you see the change and approve or send it back.
 
 ![Home](docs/images/home.png)
 
@@ -140,8 +141,9 @@ Agents working on this repository start from [AGENTS.md](AGENTS.md) and [CLAUDE.
 ### 주요 기능
 
 1. **모든 연구 활동을 한 화면에서.** 논문을 읽고, 노트에서 유도하고, LaTeX 원고를 컴파일하고, 문단을 골라 에이전트에게 묻고, 그 결과를 승인하거나 돌려보내는 일을 창을 떠나지 않고 합니다.
-2. **에이전트가 찾고 키워 가는 개인 연구 위키.** 개념노트 · 논문 · 그림과 연구노트가 찾을 수 있는 라이브러리 하나가 됩니다. 에이전트는 그것을 찾아 앞선 연구 위에서 일하고, 에이전트가 더한 것은 내 검토를 기다립니다.
+2. **에이전트가 찾고 키워 가는 개인 연구 위키.** 개념노트 · 논문 · 그림과 연구노트가 찾을 수 있는 라이브러리 하나가 됩니다. 에이전트는 그것을 찾아 앞선 연구 위에서 일하고, 에이전트가 더한 것은 내 검토를 기다립니다. 모두 내 git 저장소의 평범한 파일로 남고(앱은 `workbench/`만 더함), 쓸 때마다 읽은 hash를 확인해 누구도 모르게 덮어쓰지 않으며, 에이전트의 명령은 운영체제가 가둡니다.
 3. **흐름: 한눈에 감사할 수 있는 연구 자동화.** 질문은 주장으로, 주장은 시도로 나뉘고, 에이전트는 내가 정한 시도 한도 안에서 스스로 시도합니다. 시도는 만든 에이전트가 아니라 나나 다른 에이전트가 판정하고, 주장의 상태는 근거에서 계산됩니다. 흐름 차트에서 무엇이 성립하고 무엇이 왜 버려졌는지 봅니다.
+4. **서로 검토하는 여러 에이전트.** 맥에 하나인 중앙 에이전트가 프로젝트를 두루 보고 일은 프로젝트 에이전트에게 맡깁니다. Claude Code는 바로 돌고, Codex · Gemini는 Agent Client Protocol(ACP)로 들어와 Claude의 작업을 읽기 전용으로 검토합니다. 틀리면 비싼 판정은 실험 기능인 토론 방에서 여러 에이전트에게 묻습니다.
 
 Emergence Workbench(연구 작업대)는 내 맥에서 도는 앱입니다. 연구자의 노트 · 유도 · 논문 · 그림 · 원고 · 할 일 · 일지를 한 창에서 다루고, 코딩 에이전트(Claude Code, 원하면 Codex)가 같은 자료로 함께 일합니다. 문단 옆에 질문을 남기거나, 일을 맡기거나, 대화를 열면 에이전트가 답하고 고치고 보고하며, 나는 그것을 보고 승인합니다.
 
