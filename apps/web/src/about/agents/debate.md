@@ -1,0 +1,81 @@
+---
+id: debate
+card: feature
+tier: optional
+status: active
+definition: layout/agents
+component: 중앙 대화
+title: { ko: 토론, en: Debate }
+goal:
+  ko: 사용자는 틀리면 비싼 판정을 여러 에이전트의 네 단계 토론에 묻고, 결론과 뒤집힌 비율을 기록으로 본다.
+  en: You put verdicts that are costly if wrong to a four-step debate among several agents, and see the conclusion and the share of flipped verdicts in a log.
+summary:
+  ko: 판정 · 검증처럼 틀리면 비싼 물음은 중앙에서 /토론으로 따로 연 토론 대화에서 묻습니다. 앱이 사회를 보며 각자 답 → 이름을 가린 서로 비판 → 근거를 단 고친 답 → 투표 없는 정리로 돕니다. 단체방과 같은 실험이라 새 설치에서는 꺼져 있습니다.
+  en: Questions that are costly if wrong, such as verdicts and checks, go to a separate debate conversation opened with /debate in Central. The app moderates: answer alone → critique with names hidden → revise with a stated reason → sum up without a vote. Like the group room it is an experiment and is off on a new install.
+code:
+  - apps/server/src/agentDebate.ts
+  - apps/web/src/Debate.tsx
+---
+<!-- ko -->
+- **토론 열기**(11/20): 판정 · 검증처럼 틀리면 비싼 물음은 중앙에서 `/토론 물음 @Codex @Gemini`(또는 `/debate`)로 따로 연 토론 대화에서 묻습니다. 부르지 않으면 방장 말고 방 사람 모두가 참가하고, 둘 이상 넷까지입니다. 방장도 MCP `debate_open`으로 엽니다.
+- **네 단계**: 사회는 앱이 하고 네 단계로 돕니다.
+  - ① 각자 답: 서로 못 보고 동시에 답합니다.
+  - ② 서로 비판: 이름을 가리고 「답 A · 답 B」로 비판하고, 모두 같은 판정이면 건너뜁니다.
+  - ③ 고친 답: 판정을 바꾸려면 「새 근거:」 한 줄을 적고, 없이 바꾸면 「근거 없음」이 붙습니다.
+  - ④ 정리: 정리 모델(처음 Claude)이 투표하지 않고 이름을 가린 마지막 답으로 세 줄(동의 · 갈린 곳 · 고른 안)을 씁니다.
+- 지금 단계와, 답마다 판정 · 입장 바꿈이 보입니다.
+- **토론 설정**: 서로 비판 회수(0 · 1 · 2, 처음 1) · 같으면 건너뛰기 · 참가자마다 모델과 노력 · 정리 모델을 고르고, 고른 값은 다음 토론에도 쓰입니다. 더 물으면 앞 정리를 맥락으로 1단계부터 다시 돕니다.
+- 중앙에는 「토론 · 물음 · 결과 · 열기 ›」 한 줄만 남습니다.
+- **끝내기와 기록**: 토론을 끝내면 토론 기록에 한 줄(판정 · 비판 회수 · 바꾼 수), 중앙 줄에 결론이 적히고, 방장은 다음 차례에 결론을 받으며, 대화는 지우지 않고 보관함에 들어갑니다. 토론 기록의 「뒤집힘 표시」로 나중에 틀린 것으로 드러난 판정을 세어, 뒤집힌 비율이 보입니다.
+- 단체방과 같은 실험이라 새 설치에서는 꺼져 있고, 켜짐은 같은 `group-room` 한 줄입니다([단체방](#/about/agents/group-room)).
+### 목적
+- 틀리면 비싼 판정을 한 에이전트의 답으로 정하지 않고, 서로 비판해 근거가 남는 결론을 얻습니다.
+### 의도
+- 이름을 가려 권위에 쏠리지 않게 하고, 판정을 바꾸려면 새 근거를 적게 합니다. 정리는 투표가 아니라 마지막 답의 근거로 하고, 뒤집힌 판정을 세어 토론이 맞았는지 나중에 봅니다.
+### 종결 조건
+- 사용자는 토론을 실제 연구에 쓴다.
+- 사용자는 판정 물음을 `/토론`으로 열어 네 단계를 거친 세 줄 정리를 받는다.
+- 사용자는 토론 기록에서 뒤집힌 판정의 비율을 본다.
+### 범위 밖
+- 투표로 결론을 정하는 것. 정리 모델은 투표하지 않습니다.
+### 중단 조건
+- 점검한 뒤 사용자가 토론이 쓸모없다고 판단할 때(본체와 확장: 「점검 뒤 뗄 예정」).
+### 지킬 것
+- 각자 답 단계에서는 서로의 답을 보지 않습니다. 서로 비판 단계에서는 이름을 가립니다.
+- 근거 없이 바꾼 판정에는 「근거 없음」을 붙입니다.
+- 토론을 끝내도 대화는 지우지 않고 보관함에 넣습니다.
+### 결정
+- 2026-11-20 중앙에서 /토론으로 토론 대화를 연다: 각자 답 · 서로 비판 · 고친 답 · 정리(#549).
+- 2026-12-02 단체방 · 토론은 실험이라 새 설치에서 처음에 꺼 둔다(#974).
+
+<!-- en -->
+- **Opening a debate** (11/20): for questions that are costly if wrong (verdicts, checks), type `/debate question @Codex @Gemini` (or `/토론`) in Central to open a separate debate conversation. Without names, every room member except the host joins; two to four. The host can open one with the MCP tool `debate_open`.
+- **Four steps**: the app moderates in four steps.
+  - 1 Answer alone: all answer at once without seeing each other.
+  - 2 Critique: names are hidden as "answer A, answer B", and the step is skipped when all give the same verdict.
+  - 3 Revise: changing a verdict needs a "New reason:" line; a change without it is marked "no reason".
+  - 4 Sum up: the summarizer (Claude at first) does not vote and writes three lines from the final answers with names hidden (agree, differ, chosen).
+- The current step shows, and each answer shows its verdict and any change.
+- **Debate settings**: choose the critique rounds (0, 1, 2; 1 at first), skip when all agree, the model and effort per participant, and the summarizer; your picks carry over to the next debate. Asking more starts again from step 1 with the earlier summary as context.
+- Central keeps one line: "Debate · question · result · Open ›".
+- **Ending and the log**: ending a debate adds a line to the debate log (verdicts, rounds, changes) and writes the conclusion on the Central line; the host gets the conclusion next turn; the conversation is archived, not deleted. "Mark flipped" in the log counts verdicts that later proved wrong and shows the flipped share.
+- Like the group room it is an experiment, off on a new install, and turned on by the same `group-room` line ([Group room](#/about/agents/group-room)).
+### Purpose
+- Settle verdicts that are costly if wrong through mutual critique with reasons, not by one agent's answer.
+### Intent
+- Hide names so no one defers to authority, and require a new reason to change a verdict. The summary rests on the reasons in the final answers, not on a vote, and flipped verdicts are counted to see later whether debates were right.
+### Done when
+- You actually use debates in your research.
+- You open a verdict question with `/debate` and get a three-line summary after the four steps.
+- You see the share of flipped verdicts in the debate log.
+### Out of scope
+- Deciding by vote. The summarizer does not vote.
+### Stop when
+- After its review, you decide debate is not worth keeping (Core and extensions: "to be split off after their review").
+### Keep
+- In the answer-alone step no one sees the others' answers. In the critique step names are hidden.
+- A verdict changed without a reason is marked "no reason".
+- Ending a debate archives the conversation; it is never deleted.
+### Decisions
+- 2026-11-20 A debate conversation opens with /debate in Central: answer alone, critique, revise, sum up (#549).
+- 2026-12-02 Group room and debate are an experiment, so they start off on a new install (#974).

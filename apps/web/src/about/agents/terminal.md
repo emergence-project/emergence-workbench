@@ -1,0 +1,79 @@
+---
+id: terminal
+card: feature
+tier: core
+status: active
+definition: layout/agents
+component: 터미널
+title: { ko: 터미널, en: Terminal }
+goal:
+  ko: 사용자는 에이전트 대화 옆에서 그 프로젝트 폴더의 셸을 열어, 대화의 명령을 확인하고 돌리고 출력을 대화에 붙인다.
+  en: You open a shell in the project folder next to the agent conversation, check and run the conversation's commands, and attach output to the conversation.
+summary:
+  ko: 에이전트 대화 창 안에서 이 컴퓨터의 셸을 엽니다. 보고 있는 프로젝트의 폴더에서 열리고, 대화 답의 셸 명령 블록은 「터미널에서 실행」으로 넣기만 해 사용자가 확인하고 Enter를 누릅니다. 고른 출력은 대화에 붙입니다.
+  en: You open this computer's shell inside the agent conversation window. It opens in the folder of the project you are looking at; "Run in terminal" on a shell block in an answer only puts the command in, and you check it and press Enter. Selected output can be attached to the conversation.
+code:
+  - apps/server/src/terminal.ts
+  - apps/web/src/TerminalPane.tsx
+---
+<!-- ko -->
+- **터미널**은 이 컴퓨터의 셸입니다(11/19). 에이전트 대화 창 안에서 엽니다(11/23: 상단바의 터미널 아이콘을 뺌). 대화의 코드 블록 「터미널에서 실행」과 프로젝트 안 에이전트의 터미널 단추도 터미널을 엽니다.
+- **열리는 폴더**: 보고 있는 프로젝트의 저장소 폴더에서 열립니다. 중앙과 프로젝트 밖 화면은 앱 저장소(설정 › 앱 기본정보에 작업 폴더를 적어 둔 맥에서는 그 작업 폴더, 12/1. 그 폴더가 없어졌거나 git 저장소가 아니면 앱 저장소), 에이전트 화면은 연 대화의 프로젝트 폴더이고, 폴더를 못 찾으면(내려받은 앱의 중앙 등) 홈 폴더입니다.
+- 터미널을 가려도 셸은 살아 있습니다. 사용자가 직접 치는 창이라 중앙 · 에이전트의 권한은 그대로입니다.
+- **대화에 붙이기**: 출력을 고르고 「대화에 붙이기」를 누르면 그 프로젝트의 에이전트 입력란에 붙습니다.
+- 폰 등 다른 기기에서 연 화면에는 터미널이 없고, 서버도 그 기기에서 오는 셸 요청을 막습니다.
+- **터미널에서 실행**: 대화 답의 코드 블록에는 「복사」가 붙고, 셸 명령 블록(sh · bash · zsh · console · 언어 표시 없음)에는 「터미널에서 실행」도 붙습니다. 명령을 터미널에 넣기만 하므로, 확인하고 Enter를 눌러야 실행됩니다. 여러 줄은 셸이 붙여 넣기 모드를 켰을 때만 넣고, 아니면 복사만 합니다.
+- 이미 열린 셸은 다른 대화 · 프로젝트로 옮겨도 그대로 두고 cd를 붙이지 않습니다(직접 옮긴 폴더를 바꾸지 않으려고). 셸이 연 폴더가 지금 대화의 것과 다르면 터미널 위에 그 폴더를 알리니, 확인하고 Enter를 누르거나 exit 뒤 「새 세션」으로 지금 폴더에서 새로 엽니다.
+### 목적
+- 에이전트가 낸 명령을 앱 밖 터미널로 옮기지 않고, 대화 옆에서 확인하고 돌립니다.
+### 의도
+- 터미널은 사용자가 직접 치는 창이라 앱은 명령을 넣기만 하고 실행은 사용자가 Enter로 합니다. 사용자가 옮긴 폴더는 앱이 바꾸지 않습니다.
+### 종결 조건
+- 사용자는 터미널을 실제 연구에 쓴다.
+- 사용자는 대화 답의 셸 명령을 「터미널에서 실행」으로 넣고 확인한 뒤 돌린다.
+- 사용자는 터미널 출력을 골라 대화에 붙인다.
+### 범위 밖
+- 폰 등 다른 기기에서 셸을 여는 것. 서버가 그 기기의 셸 요청을 막습니다.
+### 중단 조건
+- 사용자가 앱 밖의 터미널 앱만 쓰는 편이 낫다고 판단할 때.
+### 지킬 것
+- 「터미널에서 실행」은 명령을 넣기만 합니다. 실행은 사용자가 Enter로 합니다.
+- 이미 열린 셸에 cd를 붙이지 않습니다.
+- 셸 요청은 이 컴퓨터에서 연 화면에서만 받습니다.
+- 터미널은 중앙 · 에이전트의 권한을 바꾸지 않습니다.
+### 결정
+- 2026-11-19 오른쪽 사이드바에 이 컴퓨터의 터미널을 두고, 대화 코드 블록에 복사 · 터미널에서 실행을 붙인다(#453).
+- 2026-11-19 터미널은 홈 대신 보고 있는 프로젝트 폴더, 중앙이면 앱 저장소에서 연다(#459).
+- 2026-11-23 상단바의 터미널 아이콘을 빼고, 터미널은 에이전트 대화 창 안에서 연다(#658).
+- 2026-12-01 실사용 앱 폴더와 작업 폴더를 나눌 수 있고, 중앙의 터미널은 작업 폴더에서 연다(#887).
+
+<!-- en -->
+- The **terminal** is this computer's shell (11/19). It opens inside the agent conversation window (11/23: the terminal icon left the top bar). "Run in terminal" on a code block in a conversation and the terminal button of a project's agent pane open it too.
+- **Where it opens**: in the repository folder of the project you are looking at. Central and pages outside projects use the app repository (on a Mac with a work folder set in Settings › About this app, that work folder, 12/1; if that folder is gone or not a git repository, the app repository), the agent page uses the open conversation's project folder, and when no folder is found (Central in the downloaded app, for example) the home folder.
+- Hiding the terminal keeps the shell alive. It is a window you type in yourself, so Central's and the agents' permissions do not change.
+- **Attach to chat**: select output and press "Attach to chat" to attach it to that project's agent input box.
+- Pages opened on a phone or another device have no terminal, and the server blocks shell requests from that device.
+- **Run in terminal**: code blocks in answers get Copy, and shell blocks (sh, bash, zsh, console or no language) also get "Run in terminal". It only puts the command in the terminal; it runs only after you check it and press Enter. Several lines are put in only when the shell has paste mode on; otherwise they are only copied.
+- A shell that is already open stays as it is when you move to another conversation or project, with no cd added (so a folder you moved to yourself is not changed). When the shell's folder differs from the current conversation's, the terminal says so above it; check and press Enter, or exit and open a new session in the current folder.
+### Purpose
+- Check and run the commands an agent gives next to the conversation, without moving to a terminal outside the app.
+### Intent
+- The terminal is a window you type in, so the app only puts commands in and you run them with Enter. The app does not change a folder you moved to.
+### Done when
+- You actually use the terminal in your research.
+- You put a shell command from an answer in with "Run in terminal", check it and run it.
+- You select terminal output and attach it to the conversation.
+### Out of scope
+- Opening a shell from a phone or another device. The server blocks shell requests from that device.
+### Stop when
+- You decide it is better to use only the terminal app outside this app.
+### Keep
+- "Run in terminal" only puts the command in. You run it with Enter.
+- No cd is added to a shell that is already open.
+- Shell requests are accepted only from pages opened on this computer.
+- The terminal does not change Central's or the agents' permissions.
+### Decisions
+- 2026-11-19 This computer's terminal sits in the right sidebar, and conversation code blocks get Copy and Run in terminal (#453).
+- 2026-11-19 The terminal opens in the project you are looking at instead of home, and in the app repository for Central (#459).
+- 2026-11-23 The terminal icon leaves the top bar; the terminal opens inside the agent conversation window (#658).
+- 2026-12-01 The live app folder and the work folder can be separate, and Central's terminal opens in the work folder (#887).

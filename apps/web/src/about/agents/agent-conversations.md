@@ -1,0 +1,113 @@
+---
+id: conversations
+card: feature
+tier: core
+status: active
+definition: layout/agents
+component: 맡기는 대화
+title: { ko: 앱에서 맡기는 대화, en: Conversations started from the app }
+goal:
+  ko: 사용자는 프로젝트 화면을 떠나지 않고 그 프로젝트의 일 하나를 에이전트에게 맡기고 결과를 받는다.
+  en: You hand one task in a project to an agent and get the result without leaving the project.
+summary:
+  ko: 프로젝트 하나에 일 하나씩 에이전트에게 맡기는 대화입니다. 대화는 고른 프로젝트만 고치고 그 밖은 읽기만 하며, 범위 밖 일은 중앙에 중재를 요청합니다. 노트는 앱을 거쳐 수정 검토로 고칩니다.
+  en: A conversation that hands one task in one project to an agent. It edits only the chosen projects and only reads elsewhere, and asks Central to mediate work outside its scope. Notes are edited through the app and go to edit review.
+port: agent-chat
+code:
+  - packages/core/src/contract/agentChats.ts
+  - apps/server/src/agentChats.ts
+  - apps/server/src/agentChatsBase.ts
+  - apps/server/src/agentChatsRun.ts
+  - apps/server/src/agentRunner.ts
+  - apps/server/src/agentInbox.ts
+  - apps/server/src/centralHelp.ts
+  - apps/web/src/AgentChats.tsx
+  - apps/web/src/AgentSide.tsx
+  - apps/web/src/AgentProjectPick.tsx
+  - apps/web/src/recordChat.ts
+---
+<!-- ko -->
+- 프로젝트 하나에 일 하나씩 대화를 엽니다. 맥의 Claude Code(또는 고른 다른 에이전트)가 그 프로젝트 저장소에서 일합니다. 프로젝트 안에서는 오른쪽 사이드바의 에이전트가 지금 프로젝트의 대화이고, 기록의 질문 · 지시에서도 대화를 엽니다. 기록에 딸린 대화는 그 기록을 완료하면 보관함으로 갑니다.
+- **어느 화면에서나**(11/16): 홈 · 피드백 · 소개 · 설정처럼 프로젝트 밖 화면에서도 오른쪽 사이드바에 에이전트가 열립니다. 중앙과 모든 프로젝트의 최근 대화를 그 자리에서 이어 가고, 거기서 새로 쓴 말은 중앙에게 갑니다.
+- **고칠 프로젝트**(11/8, 11/19): 새 대화에서 고칠 프로젝트를 여럿 고를 수 있고, 하나는 늘 남습니다. 대화는 처음 고른 프로젝트에서 열리고 **고른 프로젝트만 고칩니다**. 다른 프로젝트 · 라이브러리(개념노트)는 필요할 때 읽기만 하고 대화에 「범위 밖」으로 보입니다. 예전의 「전체」 범위는 없앴고, 전에 연 전체 · 주제 · 노트 대화는 그대로입니다. 프로젝트 안에서 연 새 대화는 그 프로젝트만 고칩니다.
+- **중앙에 중재 요청**: 범위 밖을 고칠 일이나 대화 중에 만난 앱 버그는 에이전트가 `central_help`로 중앙 대화에 요청합니다. 중앙 대화는 그 대화가 도는 중에도 깨어나 맞는 하위 대화(그 프로젝트 · 앱 수정)를 엽니다. 중앙 대화가 없으면 에이전트가 사용자에게 말로 알립니다.
+- 노트는 앱을 거쳐서만 고치고(수정 검토에 오름), 파일을 바로 쓰지 못합니다. 고치는 동안 그 노트를 잡아 다른 대화가 같은 노트를 고치지 못합니다. 도는 대화와 사용 중인 파일은 `GET /api/agent-work`에도 보입니다.
+- **기록으로 남기기**: 직접 연 대화에서 남길 것이 나오면, 에이전트가 대화를 바탕으로 물은 것 한 줄 · 결론 몇 줄 · 고친 곳을 초안으로 씁니다. 사용자가 고친 뒤 「저장」해야 기록이 됩니다.
+- 차례가 끝나도 에이전트는 10분 동안 열려 있어 다음 말을 바로 받습니다. 멈추기는 하던 차례만 끊고 에이전트는 열어 두어, 다음 말이 앞 내용을 처음부터 다시 읽지 않고 이어 갑니다(뒤에서 돌던 명령도 함께 멈춤).
+- **되돌리기**: 내 지시를 되돌리면 그 지시와 그 뒤 대화를 지우고 지시를 입력란에 다시 넣어, 고쳐 보내면 그 앞 컨텍스트에서 이어 갑니다(Claude Code의 rewind). 앱 수정 대화는 작업 폴더의 파일도 그때로 되돌리고(그 뒤에 커밋했으면 하지 않음), 연구 대화의 노트 고침은 수정 검토에 남습니다.
+- 오류나 멈춤(앱 재시작 포함)으로 끝난 대화는 「이어 하기」로 같은 대화에서 이어 가고, 도는 동안 보냈지만 읽지 못한 지시는 「다음에 보냄」에 남았다가 함께 읽힙니다.
+- **맥 알림**: 앱 창을 보고 있지 않을 때 에이전트가 답을 마치거나, 허락 · 계획 승인을 기다리거나, 오류로 멈추면 맥 알림이 뜨고 누르면 그 대화가 열립니다. 설정 › 에이전트 › 권한과 자동화 범위의 「대화 알림」에서 끕니다.
+- **앱 수정 대화**: 새 대화에서 프로젝트 대신 「워크벤치 전체: 앱 수정」을 고르면 앱 자체를 고치는 대화가 열립니다(앱 저장소가 있는 맥에서만). 앱 저장소의 따로 둔 폴더에서 파일을 고치고, 그 폴더에서 명령(형식 검사 · 시험 · 화면 그림)을 돌려 스스로 확인합니다. 자세한 길은 [에이전트가 앱을 고치는 길](#/about/agents/app-fix)에 있습니다.
+  - 수정 도구가 아니라 명령으로 바꾼 파일도 차례가 끝날 때 git diff에서 찾아 「명령으로 고침」 줄로 보입니다. CI 결과는 되풀이해 묻지 않고 끝날 때까지 기다려 받습니다.
+  - 다 고치면 앱이 커밋해 올리고 PR을 엽니다. 대화마다 자기 브랜치와 PR이라 다른 PR이 열려 있어도 올리고, main과 부딪히면 앱이 그 대화에 main을 받아 풀라고 알립니다. 앱 고치기 대화는 다른 앱 고치기 대화가 고쳤고 PR이 아직 합쳐지지 않은 파일을 고치지 않습니다(합칠 때 부딪혀서).
+  - git · gh로 올리기 · PR · 합치기와 실사용 앱 서비스는 에이전트가 직접 하지 않습니다. GitHub CI가 한 번 더 돌고, 에이전트는 그 결과를 받아 다시 고칩니다. 마지막 커밋의 검사가 모두 초록이면 에이전트가 `app_merge`로 자기 PR을 squash로 합칩니다(11/19, 피드백 대화는 빼고). CI가 초록이 아니거나 main과 부딪히면 앱이 거절합니다.
+  - 앱 수정 대화는 연구 프로젝트를 읽기만 합니다. 앱 저장소 옆에 다른 앱(지금은 퀀텀캐드)을 받아 둔 맥에서는 「QuantumCAD: 앱 수정」도 있어, 같은 길로 그 앱을 고칩니다(11/20).
+### 목적
+- 연구 일과 앱 고치기를 앱 밖의 터미널로 옮기지 않고, 그 프로젝트 옆에서 에이전트에게 맡기고 결과를 받습니다.
+### 의도
+- 대화 하나는 프로젝트 하나의 일 하나입니다. 에이전트는 고른 프로젝트만 고치고 그 밖은 읽기만 하며, 범위 밖 일은 중앙이 맞는 대화에 나눕니다.
+### 종결 조건
+- 사용자는 맡기는 대화를 실제 연구에 쓴다.
+- 사용자는 프로젝트 화면을 떠나지 않고 대화를 열고 이어 간다.
+- 사용자는 범위 밖 일이 중앙을 거쳐 맞는 대화로 넘어가는 것을 본다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 사용자가 연구 일을 앱 밖 터미널의 에이전트에게 맡기는 편이 낫다고 판단할 때.
+### 지킬 것
+- 대화는 고른 프로젝트만 고칩니다. 그 밖은 읽기만 합니다.
+- 노트는 앱 도구로만 고치고, 고치는 동안 그 노트를 잡습니다.
+- 앱 수정 대화의 올리기 · PR · 합치기는 앱의 정해 둔 코드가 합니다. 합치기는 마지막 커밋의 CI가 모두 초록이고 main과 부딪히지 않을 때만 됩니다.
+- 되돌리기는 커밋한 뒤의 작업 폴더 파일을 되돌리지 않습니다.
+### 결정
+- 2026-10-21 에이전트 대화를 프로젝트마다 범위 · 잡은 파일 · 허락 카드와 함께 앱 안에 둔다(#229).
+- 2026-10-22 앱 고치기 대화는 작업 폴더에서 파일만 고치고, PR · 시험은 앱과 CI가 한다(#235).
+- 2026-10-22 에이전트 대화를 Claude Code처럼 열어 두고, 멈추기와 되돌리기를 둔다(#246).
+- 2026-10-29 직접 연 대화에서 남길 것은 「기록으로 남기기」로 초안을 만들고 사용자가 저장한다(#307).
+- 2026-11-16 어느 화면에서나 오른쪽 사이드바로 중앙 · 에이전트와 대화한다(#446).
+- 2026-11-19 새 대화에서 고칠 프로젝트를 여럿 고르고, 그 밖은 읽기만 하며, 범위 밖 일은 중앙에 중재를 요청한다(#471).
+- 2026-11-19 앱 고치기 대화는 CI 통과 뒤 `app_merge`로 자기 PR을 squash로 합친다(#454).
+- 2026-11-21 앱 수정 대화가 같은 길로 퀀텀캐드도 고친다(#556).
+
+<!-- en -->
+- You open one conversation per task in one project. Claude Code on the Mac (or another agent you pick) works in that project's repository. Inside a project, the Agent pane of the right sidebar holds the current project's conversations, and questions and instructions in Records also open conversations. A conversation attached to a record goes to the archive when you complete that record.
+- **From any page** (11/16): on pages outside a project (home, feedback, about, settings) the right sidebar also opens agents. You continue Central and recent conversations from every project in place, and what you type there goes to Central.
+- **Projects to edit** (11/8, 11/19): a new conversation can pick several projects to edit, and one always stays. The conversation opens in the first project picked and **edits only the picked projects**. Other projects and the library (concept notes) are read only when needed and show as "out of scope" in the conversation. The old "Everything" scope is gone; earlier Everything, topic and note conversations stay as they were. A new conversation opened inside a project edits only that project.
+- **Asking Central to mediate**: for an edit outside its scope, or an app bug met on the way, the agent asks the central conversation with `central_help`. Central wakes even while that conversation runs and opens the right sub-conversation (that project or an app fix). Without a central conversation, the agent tells you in words.
+- Notes are edited only through the app (they go to edit review), never written directly. While editing, the conversation claims the note so no other conversation edits it. Running conversations and claimed files also show in `GET /api/agent-work`.
+- **Leave as a record**: when a conversation you opened yourself has something worth keeping, the agent drafts one line on what was asked, a few lines of conclusion and the places edited. It becomes a record only after you edit it and press Save.
+- After a turn ends the agent stays open for 10 minutes, so it takes the next message at once. Stop ends only the current turn and keeps the agent open, so the next message carries on without rereading everything (background commands stop too).
+- **Rewind**: rewinding one of your messages deletes it and everything after it and puts it back in the input box; send it again, edited, and the conversation continues from the context before it (Claude Code's rewind). An app fix also rewinds files in its work folder (not if it committed after that); note edits in a research conversation stay in edit review.
+- A conversation that ended on an error or a stop (an app restart included) continues in the same conversation with Continue, and messages sent while it ran but not read wait under "Sends next" and are read with it.
+- **Mac notifications**: when the app window is not in view and an agent finishes, waits for a permission or plan approval, or stops on an error, a Mac notification shows; clicking it opens that conversation. Turn it off with "Conversation notifications" in Settings › Agents › Permissions and automation.
+- **App fixes**: choosing "Whole workbench: app fix" instead of a project in a new conversation opens a conversation that fixes the app itself (only on a Mac with the app repository). It edits files in a separate folder of the app repository and checks its own work there with commands (type check, tests, screen pictures). The full path is in [How agents fix the app](#/about/agents/app-fix).
+  - Files changed by commands rather than the edit tool are also found in git diff when the turn ends and shown as "Changed by a command". The agent does not poll CI; it waits for the result.
+  - When done, the app commits, pushes and opens a pull request. Each conversation has its own branch and pull request, so it pushes even while other pull requests are open; on a conflict with main the app tells that conversation to pull main and resolve it. An app fix does not edit a file that another app fix changed and whose pull request is not merged yet (they would collide).
+  - The agent never pushes, opens or merges pull requests with git or gh, and never touches the live app service. GitHub CI runs once more and the agent fixes what it reports. When every check on the last commit is green, the agent merges its own pull request by squash with `app_merge` (11/19; not feedback conversations). The app refuses when CI is not green or there is a conflict with main.
+  - An app fix only reads research projects. On a Mac with another app next to the app repository (now QuantumCAD), "QuantumCAD: app fix" is also there and fixes that app the same way (11/20).
+### Purpose
+- Hand research work and app fixes to an agent next to the project, and get the results, without moving to a terminal outside the app.
+### Intent
+- One conversation is one task in one project. The agent edits only the picked projects and only reads elsewhere, and Central hands work outside the scope to the right conversation.
+### Done when
+- You actually use delegated conversations in your research.
+- You open and continue conversations without leaving the project page.
+- You see work outside the scope go through Central to the right conversation.
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- You decide it is better to hand research work to agents in a terminal outside the app.
+### Keep
+- A conversation edits only the picked projects. It only reads elsewhere.
+- Notes are edited only through the app tools, and the conversation claims a note while it edits it.
+- For app fixes, the app's fixed code pushes, opens pull requests and merges. A merge happens only when every CI check on the last commit is green and there is no conflict with main.
+- Rewind never rewinds work-folder files after a commit.
+### Decisions
+- 2026-10-21 Agent conversations live inside the app, with scope, claimed files and permission cards per project (#229).
+- 2026-10-22 An app fix only edits files in its work folder; the app and CI handle pull requests and tests (#235).
+- 2026-10-22 Agent conversations stay open as in Claude Code, with Stop and Rewind (#246).
+- 2026-10-29 What is worth keeping from a conversation you opened becomes a draft with "Leave as a record", and you save it (#307).
+- 2026-11-16 You talk to Central and agents from any page through the right sidebar (#446).
+- 2026-11-19 A new conversation picks several projects to edit, only reads elsewhere, and asks Central to mediate work outside its scope (#471).
+- 2026-11-19 An app fix merges its own pull request by squash with `app_merge` after CI passes (#454).
+- 2026-11-21 App fixes also fix QuantumCAD the same way (#556).

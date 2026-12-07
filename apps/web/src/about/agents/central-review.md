@@ -1,0 +1,68 @@
+---
+id: central-review
+card: feature
+tier: core
+status: active
+definition: layout/agents
+component: 중앙 대화
+title: { ko: 중앙의 검토와 의도 장부, en: Central's review and the intent ledger }
+goal:
+  ko: 사용자는 하위 대화들이 서로 부딪히거나 예전에 정한 뜻에서 벗어나는 것을 합치기 전에 중앙에게서 듣는다.
+  en: You hear from Central, before a merge, when sub-conversations collide or drift from what you decided before.
+summary:
+  ko: 중앙은 깨어날 때마다 하위 대화의 보고 · 바뀐 파일 · 의도 장부(사용자가 정한 결정을 말 그대로 적은 것)를 견주어 충돌 · 모순 · 잘못된 결정 · 뜻에서 벗어남을 봅니다. 위험하거나 겹치면 새 검토자가 그 PR을 찾고 확인하며, 그동안 PR은 보류됩니다.
+  en: Each time Central wakes, it compares a sub-conversation's report, the changed files and the intent ledger (your decisions in your own words) for conflicts, contradictions, wrong decisions and drift. When the area is risky or changes overlap, a fresh reviewer finds and confirms issues in that pull request, which is held meanwhile.
+code:
+  - apps/server/src/agentCentralReview.ts
+---
+<!-- ko -->
+- **의도 장부**: 사용자가 정한 결정을 말 그대로 날짜 · 출처 대화와 함께 적은 것입니다. 지우지 않고, 바뀐 결정에는 「대체됨」을 붙입니다.
+- **중앙의 검토**(11/23): 중앙은 깨어날 때마다 하위 대화의 보고 · 바뀐 파일 · 의도 장부를 견주어 충돌 · 모순 · 잘못된 결정 · 예전 뜻에서 벗어남을 봅니다. 이상이 없으면 아무것도 남기지 않습니다.
+- **겹침**: 열린 앱 고치기 대화들이 같은 파일을 바꾸면 중앙의 요약에 「겹침」 줄이 붙습니다.
+- **깊은 검토**: 사용자가 청하거나, 중앙이 의심하거나, 권한 · 지우기 · 합치기 규칙처럼 위험한 곳이거나, 겹칠 때만 새 검토자가 그 PR의 바뀐 코드와 장부만 보고 찾고 → 확인합니다. 확인된 것만 중앙에게 옵니다. 버그 · 규칙 어김은 중앙이 하위 대화에 고칠 것을 보내고, 뜻에서 벗어남은 사용자에게 묻습니다. 검토하는 동안 그 PR은 **보류**되어 합쳐지지 않습니다.
+### 목적
+- 여러 하위 대화가 따로 일해도, 서로 부딪히거나 사용자가 예전에 정한 것을 거스르는 변경이 조용히 합쳐지지 않게 합니다.
+### 의도
+- 사용자의 결정은 말 그대로 장부에 남기고 지우지 않습니다. 검토는 늘 하지 않고 위험하거나 겹칠 때만 새 검토자가 하며, 뜻에 관한 판단은 사용자에게 묻습니다.
+### 종결 조건
+- 사용자는 중앙의 검토를 실제 연구에 쓴다.
+- 사용자는 열린 앱 고치기들이 같은 파일을 바꿀 때 「겹침」을 본다.
+- 사용자는 예전 결정에서 벗어난 변경을 합쳐지기 전에 질문으로 받는다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 사용자가 중앙의 검토가 찾는 것 없이 비용만 든다고 판단할 때.
+### 지킬 것
+- 의도 장부는 지우지 않습니다. 바뀐 결정은 「대체됨」으로 남깁니다.
+- 깊은 검토는 새 검토자가 그 PR의 바뀐 코드와 장부만 보고 합니다.
+- 검토하는 동안 그 PR은 합치지 않습니다.
+- 뜻에서 벗어남은 중앙이 고치지 않고 사용자에게 묻습니다.
+### 결정
+- 2026-11-23 중앙 대화에 검토 역할을 둔다: 겹침 알림 · 의도 장부 · 깊은 검토와 보류(#648).
+- 2026-11-26 깊은 검토가 겹치던 것을 고친다(#701).
+
+<!-- en -->
+- **Intent ledger**: your decisions in your own words, with the date and the conversation they came from. Nothing is deleted; a changed decision marks the old one "superseded".
+- **Central's review** (11/23): each time Central wakes, it compares the sub-conversation's report, the changed files and the intent ledger for conflicts, contradictions, wrong decisions and drift from what you wanted before. When nothing is wrong it leaves nothing.
+- **Overlap**: when open app fixes change the same files, Central's summary gets an "overlap" line.
+- **Deep review**: only when you ask, Central suspects something, the area is risky (permissions, deleting, merge rules) or changes overlap, a fresh reviewer that sees only that pull request's changes and the ledger finds, then confirms. Only confirmed findings reach Central. For bugs and rule breaks Central sends the fix to the sub-conversation; for drift it asks you. During the review that pull request is **held** and not merged.
+### Purpose
+- Keep changes that collide with each other, or go against what you decided before, from merging quietly while several sub-conversations work apart.
+### Intent
+- Your decisions stay in the ledger word for word and are never deleted. Reviews are not run every time; a fresh reviewer runs one only when the area is risky or changes overlap, and judgments about intent go to you.
+### Done when
+- You actually use Central's review in your research.
+- You see "overlap" when open app fixes change the same files.
+- You get a question before a merge when a change drifts from an earlier decision.
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- You decide Central's review costs more than it finds.
+### Keep
+- The intent ledger is never deleted. A changed decision stays, marked "superseded".
+- A deep review is done by a fresh reviewer that sees only that pull request's changes and the ledger.
+- A pull request under review is not merged.
+- Central does not fix drift itself; it asks you.
+### Decisions
+- 2026-11-23 Central gets a review role: overlap notices, the intent ledger, deep reviews and holds (#648).
+- 2026-11-26 Fix deep reviews overlapping (#701).

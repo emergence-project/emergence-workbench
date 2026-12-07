@@ -1,0 +1,99 @@
+---
+id: chat-replies
+card: feature
+tier: core
+status: active
+definition: layout/agents
+component: 맡기는 대화
+title: { ko: 에이전트 답 읽기, en: Reading agent answers }
+goal:
+  ko: 사용자는 에이전트의 답을 한 차례에 하나로 읽고, 과정은 필요할 때만 펼치며, 답 속 링크로 그 대화 · 피드백 · PR · 파일에 바로 간다.
+  en: You read an agent's answer as one block per turn, open the process only when needed, and go straight to the conversation, feedback item, pull request or file a link in the answer names.
+summary:
+  ko: 한 차례의 답은 카드 하나로 묶이고, 생각과 도구를 쓴 과정은 한 줄로 접힙니다. 수식 · 표 · 인용 · 제목 · 코드를 그리고, 대화 id · 피드백 키 · PR 번호 · 저장소 경로는 갈 곳 기호가 붙은 링크가 됩니다.
+  en: A turn's answer is gathered in one card, and the thinking and tool steps fold into one line. Math, tables, quotes, headings and code are drawn, and conversation ids, feedback keys, pull request numbers and repository paths become links marked with where they go.
+code:
+  - apps/web/src/AgentChatItems.tsx
+  - apps/web/src/AgentAnswer.tsx
+  - apps/web/src/AppLinkText.tsx
+  - apps/web/src/appLinks.ts
+  - apps/server/src/agentItems.ts
+  - apps/server/src/agentRelay.ts
+---
+<!-- ko -->
+- **한 차례에 답 하나**(12/2): 한 차례가 끝나면 마지막 도구 뒤의 글을 모두 카드 하나에 묶습니다. 카드에는 늘 「복사」(카드의 원문 Markdown, 폰에서도)와 「이번 차례 끝 · 시간 · 컨텍스트」가 따릅니다. 그 앞 도구 사이에 쓴 짧은 글은 「과정」 줄 안에 「중간 보고」로 접히고, 과정 요약에 「중간 보고 n」이 붙습니다. 아직 도는 차례의 글은 쓰는 대로 보이다가 차례가 끝나면 묶입니다.
+- **중앙이 전한 말**(11/30): 중앙이 하위 대화에 보낸 말은 내 지시와 같은 모양에 「중앙이 전함 · 시각」을 달아, 내가 한 말과 구별됩니다.
+- **과정**(11/20): 에이전트가 생각하고 도구를 쓴 과정은 「과정 3–5 · 12초 동안 일함 · 읽기 3번 ›」 한 줄로 접혀 있습니다. 펼치면 그 자리에서 시각과 함께 한 줄씩 보이고, 줄을 다시 누르면 도구 내용이나 생각이 보입니다.
+- **그리기**: 수식은 그려서 보입니다. 글 안의 `$…$` · `\(…\)`는 그 자리에, `$$…$$` · `\[…\]`는 가운데 한 줄로 그립니다(여러 줄도, 10/28). 마크다운 표는 표로 그리고, 넓으면 폭 안에 맞춰 칸 안에서 줄을 바꿉니다(12/2. 칸이 7개를 넘는 표만 옆으로 넘김). `> `로 시작한 줄은 인용으로 보입니다(12/2). 번호 목록은 하위 항목이나 빈 줄이 끼어도 이어서 1, 2, 3으로 셉니다(11/19). `# ` · `## ` · `### `로 시작한 줄은 굵은 제목으로, 백틱으로 감싼 글은 코드로 보입니다(11/19). 메모 · 코멘트도 같습니다.
+- **링크**: `[이름](#/…)` 링크는 새 창이 아니라 앱 안에서 그 화면으로 가고, 가리키면 갈 곳이 보입니다. 프로젝트 대화에서 `workbench/…md` 같은 저장소 경로는 누르면 그 파일을 엽니다(12/2).
+- **대화 안 링크**(11/20): 중앙 · 하위 대화의 글에 나온 대화 id(`2026-11-19-10ac153f`, 아는 대화면 `10ac153f`만), 피드백 항목 키(`2026-11-19 12:14 에이전트`), PR 번호(`#488`)는 링크가 됩니다. 대화 id의 날짜는 이 컴퓨터 시간대의 날짜입니다(11/30). 대화 링크는 id 대신 그 대화의 이름으로 보입니다. 대화 id는 그 대화로, 피드백 키는 피드백 화면에서 그 항목을 펼쳐 처리 기록 · 답까지, PR 번호는 GitHub의 그 PR로 갑니다. 중앙은 하위 대화 · 피드백을 말할 때 이 꼴로 적고 무엇인지(대화 · 피드백 · PR) 함께 밝힙니다.
+- 링크는 코드 글씨가 아니라 밑줄 글이고, 앞에 갈 곳의 작은 기호가 붙어 코드와 갈립니다(12/2): 피드백은 피드백 기호, 대화는 반짝이, 저장소 파일은 파일 기호, 그 밖의 앱 화면은 →입니다.
+- **피드백 처리 기록 줄**(11/23): 어느 피드백(시각 · 화면 › 부분)인지와 상태가 적혀, 피드백 화면이 묶음 대화를 항목별로 나눠 보입니다.
+- 할 일은 지금 하는 일 한 줄로 보이고, 누르면 목록이 펼쳐집니다. 계획과 내 지시도 복사할 수 있습니다.
+- 위로 올려 읽는 동안에는 새 줄이 와도 그 자리에 있고, 「↓ 최신으로」로 내려갑니다.
+### 목적
+- 긴 차례에서도 에이전트의 결론을 바로 찾고, 답에 나온 대화 · 피드백 · PR · 파일로 바로 갑니다.
+### 의도
+- 결론은 한 카드에, 과정은 접힌 한 줄에 둡니다. 답 속의 이름은 글이 아니라 갈 곳으로 이어집니다.
+### 종결 조건
+- 사용자는 에이전트 답을 실제 연구에 쓴다.
+- 사용자는 과정을 펼치지 않고도 한 차례의 결론을 읽는다.
+- 사용자는 답 속 대화 id · 피드백 키 · PR 번호 · 저장소 경로를 눌러 그곳에 간다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 사용자가 과정을 늘 펼쳐 보는 편이 낫다고 판단할 때.
+### 지킬 것
+- 링크는 코드 글씨로 보이지 않습니다. 갈 곳 기호와 밑줄 글로 코드와 갈립니다.
+- 중앙이 전한 말은 사용자가 한 말과 구별되게 보입니다.
+- 위로 올려 읽는 동안 새 줄이 와도 읽는 자리를 옮기지 않습니다.
+### 결정
+- 2026-10-28 대화 · 메모에서 `$$…$$` · `\(…\)` · `\[…\]` 수식도 그린다(#293).
+- 2026-11-19 대화 답 · 기록 · 코멘트의 마크다운 표를 표로 그린다(#449).
+- 2026-11-19 답의 번호 목록이 1부터 다시 서지 않게 한다(#455).
+- 2026-11-19 답의 # 제목 · `코드`를 그린다(#479).
+- 2026-11-20 생각 · 도구 줄을 대화에서 「과정 n」 한 줄로 접는다(#531).
+- 2026-11-20 중앙 답의 대화 id · 피드백 키 · PR 번호를 앱 안 링크로 한다(#490).
+- 2026-11-23 피드백 항목 옆에 맡은 에이전트 대화를 붙인다(#663).
+- 2026-11-30 중앙이 전한 말은 내 지시와 같은 모양에 「중앙이 전함」을 단다(#877).
+- 2026-12-02 답을 한 차례에 카드 하나로 묶고, 늘 보이는 복사 · 인용 · 넓은 표 · 앱 안 링크를 둔다(#980).
+- 2026-12-02 답 · 기록 글 속 링크를 코드 글씨 대신 갈 곳 기호와 밑줄 글로 한다(#989).
+
+<!-- en -->
+- **One answer per turn** (12/2): when a turn ends, all text after the last tool is gathered in one card. The card always has Copy (the card's Markdown source, on a phone too) and "End of this turn · time · context". Short text written between earlier tools folds into the Process line as "Interim notes", and the process summary gets "Interim notes n". Text of a turn still running shows as it is written and is gathered when the turn ends.
+- **Messages passed on by Central** (11/30): a message Central sent to a sub-conversation looks like your own message and carries "Passed on by Central · time", so it is told apart from what you said.
+- **Process** (11/20): the agent's thinking and tool steps fold into one line, "Process 3–5 · worked 12 s · read 3 times ›". Opened, it shows one line per step with the time, and clicking a line again shows the tool content or the thinking.
+- **Drawing**: math is drawn. `$…$` and `\(…\)` are drawn in place, `$$…$$` and `\[…\]` on a centered line of their own (multi-line too, 10/28). Markdown tables are drawn as tables; a wide table fits the width and wraps inside cells (12/2; only tables with more than 7 columns scroll sideways). Lines starting with `> ` show as quotes (12/2). Numbered lists keep counting 1, 2, 3 across sub-items and blank lines (11/19). Lines starting with `# `, `## ` or `### ` show as bold headings and text in backticks as code (11/19). Memos and comments work the same.
+- **Links**: a `[name](#/…)` link goes to that page inside the app, not a new window, and hovering shows where it goes. In a project conversation a repository path like `workbench/…md` opens that file (12/2).
+- **Links in conversations** (11/20): in Central and sub-conversation text, conversation ids (`2026-11-19-10ac153f`, or just `10ac153f` for a known one), feedback item keys (`2026-11-19 12:14 에이전트`) and PR numbers (`#488`) become links. The date in a conversation id is the date in this computer's time zone (11/30). A conversation link shows the conversation's name instead of the id. A conversation id goes to that conversation, a feedback key opens that item on the Feedback page with its handling record and answer, and a PR number goes to that pull request on GitHub. Central writes sub-conversations and feedback in this form and says what each is (conversation, feedback, PR).
+- Links are underlined text, not code type, with a small mark of where they go in front, so they are told apart from code (12/2): the feedback mark for feedback, the sparkle for conversations, the file mark for repository files, and → for other app pages.
+- **Feedback handling lines** (11/23) name the feedback (time · screen › part) and its state, so the Feedback page can split a bundled conversation by item.
+- To-dos show as one line, the current one, and open to the full list. Plans and your messages can be copied too.
+- While you scroll up to read, new lines do not move you, and "↓ Latest" takes you down.
+### Purpose
+- Find the agent's conclusion at once even in a long turn, and go straight to the conversations, feedback, pull requests and files an answer names.
+### Intent
+- The conclusion sits in one card and the process in one folded line. Names in an answer lead to the place, not only to text.
+### Done when
+- You actually use agent answers in your research.
+- You read the conclusion of a turn without opening the process.
+- You click a conversation id, feedback key, PR number or repository path in an answer and arrive there.
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- You decide it is better to always see the process open.
+### Keep
+- Links never show in code type. A mark of where they go and underlined text tell them apart from code.
+- Messages passed on by Central are told apart from what you said.
+- New lines never move your reading position while you scroll up.
+### Decisions
+- 2026-10-28 Conversations and memos also draw `$$…$$`, `\(…\)` and `\[…\]` math (#293).
+- 2026-11-19 Markdown tables in answers, records and comments are drawn as tables (#449).
+- 2026-11-19 Numbered lists in answers do not restart at 1 (#455).
+- 2026-11-19 Answers draw # headings and `code` (#479).
+- 2026-11-20 Thinking and tool lines fold into one "Process n" line in the conversation (#531).
+- 2026-11-20 Conversation ids, feedback keys and PR numbers in Central's answers become in-app links (#490).
+- 2026-11-23 The agent conversation that handled a feedback item is shown next to it (#663).
+- 2026-11-30 A message passed on by Central looks like your message and carries "Passed on by Central" (#877).
+- 2026-12-02 An answer is one card per turn, with Copy always shown, quotes, wide tables and in-app links (#980).
+- 2026-12-02 Links in answers and records show a mark of where they go and underlined text instead of code type (#989).
