@@ -1,0 +1,78 @@
+---
+id: about-standard
+kind: norm
+title: { ko: 소개 기준, en: How this About is written }
+summary:
+  ko: 소개는 목적 · 동작 · 지킬 것 · 결정의 정본이고, 화면 배치와 구현은 코드가 정본입니다. 모든 절은 정의 · 기능 · 약속 · 절차 · 참조 · 앞으로 여섯 갈래 중 하나이고, 정의와 기능은 정해진 칸을 가진 카드로 씁니다. 옛 절은 그 기능을 다음에 고칠 때 카드로 옮깁니다.
+  en: The About is the source of truth for purpose, behavior, what to keep and decisions; screen layout and implementation belong to the code. Every section falls in one of six branches (definitions, features, commitments, procedures, reference, ahead), and definitions and features are written as cards with fixed fields. Old sections move into cards the next time their feature is changed.
+---
+<!-- ko -->
+- **소개와 코드의 역할 (12/5–12/6).** 소개는 기능의 목적, 사용자가 겪는 동작, 지킬 것, 결정과 그 까닭을 적습니다. 화면 배치 · 버튼 자리 · 구현 방식 · 파일 형식의 세부는 코드가 정본이라 소개에 적지 않습니다. 둘은 서로 다른 것의 정본이라 정본이 둘이 되지 않습니다.
+  - 독자는 사용자와 에이전트입니다. 사용자는 「이건 왜 이렇지?」를 찾고, 에이전트는 고치기 전에 바꾸면 안 되는 것과 그 까닭을 찾습니다.
+- **화면 배치는 소개에 쓰지 않습니다 (12/7).** 어디에 무슨 단추가 있는지는 앱 안의 첫 실행 · 튜토리얼 안내가 맡습니다(아직 없음, 소개 › 앞으로). 모양은 웹 견본의 「모양 보기 →」 링크로 보입니다. 소개에서 빼는 배치 설명은 버리지 않고 튜토리얼 재료로 모읍니다.
+- **여섯 갈래.** 모든 절은 이 가운데 하나입니다. 앱을 이루는 것은 정의와 기능이고, 나머지 넷은 그 둘을 돕습니다.
+  - **정의** — 이미 큰 틀에서 정해진 앱의 뼈대. 드물게, 증류가 있을 때만 바뀝니다. 본체 여섯 묶음(라이브러리 · 프로젝트 · 공통 요소 · 네트워크 · 에이전트와 함께 일하기 · 앱 전체)과 따로 모은 확장 묶음입니다.
+  - **기능** — 정의 안에서 정돈하고 넓혀 가는 일 하나. 새 기능은 대부분 여기에 들어옵니다.
+  - **약속** — 무엇을 만들든 늘 지키는 것(원칙 · 안전 · 디자인 · 에이전트 규칙).
+  - **절차** — 일하는 순서(PR과 합치기 · 피드백 처리 등).
+  - **참조** — 찾아보는 표(기호와 의미 · 이름 사전 · 단축키 등).
+  - **앞으로** — 아직 없는 것과 답을 기다리는 것. 기능 카드가 되기 전의 후보입니다.
+- **정의 카드와 기능 카드.** 정의 카드는 목적 · 의도 · 지킬 것 · 결정 · 기능 표, 기능 카드는 목적 · 의도 · 목표 · 종결 조건 · 범위 밖 · 중단 조건 · 지킬 것 · 결정과 상태(진행 · 완료 · 중단)를 갖습니다. 두 카드 모두 단계(본체 · 기본 확장 · 선택 확장)를 갖고, 확장인지는 묶음 이름이 아니라 이 칸으로 보입니다. 카드 형식은 아직 앱에 없고, 계획 2단계에서 절 머리말과 검사로 넣습니다.
+  - 목표는 다 되면 사용자가 무엇을 할 수 있는지 한 문장입니다. 종결 조건은 사용자가 하는 일로 적은 확인할 수 있는 문장이고, 첫 줄은 늘 「사용자가 실제로 쓴다」입니다.
+  - 구성요소(화면 · 파일 · 면)는 따로 카드를 두지 않고, 정의 카드 안의 「구성요소와 어디서 보나」 목록으로만 둡니다. 기능 카드는 머리말에 정의와 구성요소를 적습니다.
+  - 확장 카드는 그 확장의 정의(역할 · 붙는 자리 · 단계 · 끄면 달라지는 것)이고, 그 안의 일 하나하나는 단계가 확장인 기능 카드입니다. 나누는 기준은 [본체와 확장](#/about/building/core-and-extensions)에 있습니다.
+  - 기능 카드 하나는 「이 기능을 왜 만들었더라?」를 따로 물을 만한 일 하나입니다. 다른 카드 없이 설명되지 않으면 합칩니다. 수의 상한은 두지 않습니다.
+  - 의도는 사용자의 말입니다. 에이전트는 지난 결정과 피드백에서 초안을 만들고, 사용자가 확정합니다.
+- **증류.** 기능이 쌓여 공통점이 보이면 그것을 추상화해 정의로 올립니다. 정의는 끝나는 것이 아니라 다듬어지는 것이라 종결 조건이 없습니다.
+- **옮기기.** 지금의 절(약 100개)을 한꺼번에 카드로 옮기지 않습니다. 그 기능을 다음에 고칠 때 카드로 옮기고, 에이전트가 초안을, 사용자가 목적과 의도를 정합니다. 다만 빈 카드 머리말과 옛 절의 「옮기기 전」 표식은 처음에 한꺼번에 만들어, 아직 옮기지 않은 기능도 표에 보이고 옛 절을 새 카드처럼 믿지 않게 합니다.
+  - 다른 도구가 읽는 절(스킬 · 지침 · 이식 안내서 · MCP)은 자리를 옮겨도 없애지 않습니다. 옮기면 그 도구가 새 자리를 읽게 바꾼 뒤 옛 자리를 지웁니다.
+  - 옛 절에 섞인 보이지 않는 동작(무엇을 세는지 · 언제 사라지는지 · 무엇을 지키는지)은 배치 설명과 함께 버리지 않고 카드나 약속으로 옮깁니다.
+- **이력과 확인.** 끝난 피드백에서 오래 지킬 결정은 소개가 정본입니다. 같은 지적이 여러 번 오면 하나로 묶어 한 번만 적습니다. 절을 확인한 기록은 개인 저장소의 `feedback/about.yaml`에 두고, 고쳐 보낸 것이 반영되면 그 줄은 다시 확인 전이 됩니다.
+  - 새 목차로 옮겨 내는 때(V2)에 절마다의 `prs` 줄과 `prs/*.json` 조각, `was`를 비우고 확인 기록은 `about-v1.yaml`로 이름을 바꿔 둡니다. 그 뒤 이력과 「확인 전」은 V2부터 셉니다. 옛 이력은 git에 남습니다.
+### 지킬 것
+- 정의 카드의 기능 표와 본체 정의 카드의 「붙는 확장」 줄은 손으로 쓰지 않습니다. 앱이 기능 카드와 확장 카드의 머리말에서 모아 그립니다. 본체 카드는 확장을 직접 적지 않습니다(코드에서 본체가 확장을 모르는 것과 같음).
+- 약속과 절차 갈래에서 에이전트 지침과 스킬이 생성됩니다. 길면 대화마다 비용이 드니 짧게 씁니다.
+- 탭 구조와 목차는 사용자가 정합니다. 에이전트는 초안만 냅니다.
+- 소개만 보고 구현이 있다고 말하지 않습니다. 아직 없는 것은 「아직 없음」이나 앞으로에 둡니다.
+### 결정
+- 2026-12-06 소개를 「앱이 어떻게 생겼나」의 설명서에서 「무엇을 왜 만들었고, 어떤 것을 약속했나」의 기록으로 바꾼다. 까닭: 소개가 길고 장황하며 정의와 기능이 섞여, 코드와 함께 읽는 에이전트에게 서로 어긋나기 쉬웠다(12/5 점검에서 80곳, 노트 쪽 9곳).
+- 2026-12-06 옮기기는 기능을 다음에 고칠 때 한다. 까닭: 결정 줄 111개 가운데 까닭이 적힌 것은 29개뿐이라 목적과 의도는 기록에서 뽑을 수 없고 사용자가 새로 적어야 한다.
+- 2026-12-07 정의는 본체 여섯 묶음과 확장 묶음, 기능 카드는 「기능」 탭에 정의 → 구성요소 차례로 둔다. 목차는 사용자가 확정했다.
+- 2026-12-07 화면 배치 안내는 소개가 아니라 앱 안의 첫 실행 · 튜토리얼이 맡는다(사용자 결정).
+- 2026-12-07 새 소개는 V2로 내며 이력과 확인 기록을 처음부터 다시 센다(사용자 결정).
+- 2026-12-07 기능 카드는 수가 아니라 기준으로 나눈다(사용자 승인).
+<!-- en -->
+- **What the About and the code each own (12/5–12/6).** The About records a feature's purpose, the behavior you experience, what to keep, and decisions with their reasons. Screen layout, button placement, implementation and file-format details belong to the code and are not written here. Each is the source of truth for different things, so there are never two sources for one thing.
+  - Readers are you and the agents. You look for "why is this like this?"; agents look for what must not change before they edit, and why.
+- **Screen layout is not written in the About (12/7).** Where each button sits is shown by the in-app first-run and tutorial guidance (not built yet, About › Ahead). The look is shown through "See the look →" links to the web samples. Layout text taken out of the About is kept as material for the tutorial.
+- **Six branches.** Every section belongs to one of these. Definitions and features make up the app; the other four support them.
+  - **Definitions** — the frame of the app, already settled. They change rarely, only through distillation. The six core groups (Library, Projects, Shared elements, Network, Working with agents, The whole app) and a separate group of extensions.
+  - **Features** — one piece of work that refines and extends a definition. Most new work lands here.
+  - **Commitments** — what is always kept, whatever is built (principles, safety, design, agent rules).
+  - **Procedures** — the order of work (PRs and merging, handling feedback, and so on).
+  - **Reference** — tables to look things up (symbols and meanings, the glossary, shortcuts, and so on).
+  - **Ahead** — what does not exist yet and what waits for an answer. Candidates before they become feature cards.
+- **Definition cards and feature cards.** A definition card has purpose, intent, what to keep, decisions and a feature table; a feature card has purpose, intent, goal, done conditions, out of scope, stop conditions, what to keep, decisions and a status (active, done, stopped). Both have a tier (core, default extension, optional extension), and whether something is an extension shows in this field, not in a group name. The card format is not in the app yet; plan step 2 adds it as section front matter and a check.
+  - The goal is one sentence on what you can do once it is done. Done conditions are checkable sentences written as things you do, and the first is always "you actually use it".
+  - Components (screens, files, views) get no cards of their own; they are a "Components and where to see them" list inside the definition card. A feature card names its definition and component in its front matter.
+  - An extension card is that extension's definition (role, where it attaches, tier, what changes when it is off); each piece of work inside it is a feature card whose tier is an extension. The rule for splitting is in [Core and extensions](#/about/building/core-and-extensions).
+  - One feature card is one piece of work you could ask "why did we build this?" about on its own. If it cannot be explained without another card, merge them. There is no upper limit on the count.
+  - Intent is your own words. Agents draft it from past decisions and feedback, and you settle it.
+- **Distillation.** When features pile up and share something, abstract it and lift it into a definition. A definition is refined rather than finished, so it has no done conditions.
+- **Moving.** The current sections (about 100) are not turned into cards all at once. Each moves into a card the next time its feature is changed; an agent drafts it and you settle the purpose and intent. Empty card front matter and a "not moved yet" mark on old sections are made up front, so features not yet moved still show in the tables and nobody trusts an old section as if it were a new card.
+  - Sections other tools read (skills, guides, porting guides, MCP) are never removed, even when moved. When one moves, the tool is pointed at the new place before the old one is deleted.
+  - Invisible behavior mixed into old sections (what is counted, when something disappears, what is protected) is not thrown away with the layout text; it moves into a card or a commitment.
+- **History and review.** For lasting decisions from finished feedback, the About is the source of truth. When the same point comes up several times, it is written once. Review records for sections live in the personal repository's `feedback/about.yaml`, and once a sent fix lands, that line goes back to not reviewed.
+  - When the new table of contents ships (V2), each section's `prs` line, the `prs/*.json` fragments and `was` are cleared, and the review record is renamed to `about-v1.yaml`. From then on, history and "not reviewed" count from V2. The old history stays in git.
+### Keep
+- The feature table of a definition card and the "Extensions attached" line of a core definition card are not written by hand. The app gathers them from the front matter of feature cards and extension cards. A core card does not name its extensions (just as the core does not know its extensions in the code).
+- Agent guides and skills are generated from the Commitments and Procedures branches. Long text costs every conversation, so keep them short.
+- You decide the tab structure and the table of contents. Agents only draft.
+- Do not claim something is implemented from the About alone. What does not exist yet says "not yet" or goes in Ahead.
+### Decisions
+- 2026-12-06 The About changes from a manual of "what the app looks like" into a record of "what was built and why, and what was promised". Why: it was long, mixed definitions with features, and easily contradicted the code for agents reading both (80 mismatches in the 12/5 check, 9 on the notes pages).
+- 2026-12-06 Sections move the next time their feature is changed. Why: only 29 of 111 decision lines carry a reason, so purpose and intent cannot be extracted from records and you have to write them anew.
+- 2026-12-07 Definitions are six core groups plus an extensions group; feature cards live in a "Features" tab, ordered by definition then component. You settled the table of contents.
+- 2026-12-07 Screen-layout guidance belongs to the in-app first-run and tutorial, not the About (your decision).
+- 2026-12-07 The new About ships as V2, and history and review records start over (your decision).
+- 2026-12-07 Feature cards are split by a rule, not a count (you approved).
