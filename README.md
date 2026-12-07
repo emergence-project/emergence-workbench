@@ -1,6 +1,8 @@
-# Emergence Workbench: A multi-agent workbench for advanced research
+# Emergence Workbench: A workbench for automated theoretical research
 
 [![CI](https://github.com/emergence-project/emergence-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/emergence-project/emergence-workbench/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+**Agents carry the research forward on their own; you check every step, its evidence and its history at a glance.**
 
 [한국어](#한국어)
 
@@ -8,9 +10,9 @@ An experimental project that gives theoretical researchers a convenient and effi
 
 ## Key features
 
-1. **Accumulating knowledge.** The app gives you a personal wiki: one library of concept notes, papers and figures that all your projects share. Agents draft and edit concept notes, each change waits in an edit review until you accept it, and the library stays searchable at tens of thousands of notes.
-2. **A multi-agent system.** A main agent, one per Mac, reads across your projects, answers short questions and hands work to project agents, each assigned to its own task in its own repository. Claude Code runs natively; Codex and Gemini join through the Agent Client Protocol (ACP) under the same permission rules.
-3. **Only verified work accumulates.** Nothing an agent does counts until you approve it: edits arrive as reviews, delegated tasks end in reports you accept or send back, and in a research flow an attempt is judged by you or another agent, never by the agent that made it.
+1. **Every theory-research activity on one screen.** Read papers, derive in notes, compile LaTeX manuscripts, ask an agent about a passage, and approve or send back its work without leaving the window.
+2. **A research memory agents can search.** Your personal wiki (concept notes, papers, figures) and research notes form one searchable library. Agents search it to build on earlier work, and their additions wait for your review.
+3. **Research flows: automation you can audit.** A question breaks into claims, and each claim into attempts that agents run on their own within the attempt limit you set. Every attempt is judged by you or another agent, never by the one that made it, and a claim's state is computed from its grounds. The flow chart shows what holds, what was dropped and why.
 
 Emergence Workbench runs on your own Mac. It keeps notes, derivations, papers, figures, manuscripts, to-dos and logs in one window, and lets Claude Code (and optionally Codex) work on the same material: answer a question left next to a paragraph, take a delegated task, or edit a note, always in a place where you see the change and approve or send it back. Everything stays a plain file in your own git repositories.
 
@@ -131,15 +133,15 @@ Agents working on this repository start from [AGENTS.md](AGENTS.md) and [CLAUDE.
 
 ## 한국어
 
-**고급 연구를 위한 멀티 에이전트 작업대.**
+**에이전트가 연구를 스스로 밀고 나가고, 나는 모든 단계와 그 근거 · 이력을 한눈에 확인합니다.**
 
 여러 AI 에이전트와 함께 일하는 이론 연구자에게 편하고 효율적인 연구 작업 공간을 주는 실험적 프로젝트입니다.
 
 ### 주요 기능
 
-1. **지식 쌓기.** 앱이 개인 위키를 줍니다: 모든 프로젝트가 함께 쓰는 개념노트 · 논문 · 그림 라이브러리 하나입니다. 에이전트가 개념노트를 쓰고 고치면 그 고침은 내가 받아들일 때까지 고침 검토에 머물고, 노트가 수만 개가 되어도 바로 찾습니다.
-2. **멀티 에이전트.** 맥에 하나인 중앙 에이전트가 프로젝트를 두루 읽고 짧은 질문에 답하며, 일은 프로젝트 에이전트에게 맡깁니다. 프로젝트 에이전트는 저마다 자기 저장소에서 맡은 일을 합니다. Claude Code는 바로 돌고, Codex · Gemini는 Agent Client Protocol(ACP)로 같은 권한 규칙 아래 들어옵니다.
-3. **검증된 것만 쌓기.** 에이전트가 한 일은 내가 승인해야 쌓입니다: 고침은 검토로 오고, 맡긴 일은 내가 받아들이거나 돌려보내는 보고서로 끝나며, 연구 흐름의 시도는 만든 에이전트가 아니라 나나 다른 에이전트가 판정합니다.
+1. **이론 연구의 모든 일을 한 화면에서.** 논문을 읽고, 노트에서 유도하고, LaTeX 원고를 컴파일하고, 문단을 골라 에이전트에게 묻고, 그 결과를 승인하거나 돌려보내는 일을 창을 떠나지 않고 합니다.
+2. **에이전트가 찾아 쓰는 연구 기억.** 개인 위키(개념노트 · 논문 · 그림)와 연구노트가 찾을 수 있는 라이브러리 하나가 됩니다. 에이전트는 그것을 찾아 앞선 연구 위에서 일하고, 에이전트가 더한 것은 내 검토를 기다립니다.
+3. **흐름: 감사할 수 있는 연구 자동화.** 질문은 주장으로, 주장은 시도로 나뉘고, 에이전트는 내가 정한 시도 한도 안에서 스스로 시도합니다. 시도는 만든 에이전트가 아니라 나나 다른 에이전트가 판정하고, 주장의 상태는 근거에서 계산됩니다. 흐름 차트에서 무엇이 성립하고 무엇이 왜 버려졌는지 봅니다.
 
 Emergence Workbench(연구 작업대)는 내 맥에서 도는 앱입니다. 연구자의 노트 · 유도 · 논문 · 그림 · 원고 · 할 일 · 일지를 한 창에서 다루고, 코딩 에이전트(Claude Code, 원하면 Codex)가 같은 자료로 함께 일합니다. 문단 옆에 질문을 남기거나, 일을 맡기거나, 대화를 열면 에이전트가 답하고 고치고 보고하며, 나는 그것을 보고 승인합니다.
 
