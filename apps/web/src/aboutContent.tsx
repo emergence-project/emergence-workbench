@@ -96,6 +96,9 @@ export const partOf = (id: string | undefined) => ABOUT_PARTS.find((p) => p.id =
 /** 절의 주소 이름 (#/about/<쪽>/<이것>): id가 없으면 쪽 안의 순서(1부터) */
 export const sectionAnchor = (sec: AboutSection, i: number) => sec.id ?? String(i + 1)
 
+/** 카드로 쓰는 쪽 (V2 정의 · 확장 · 기능). 여기서 카드가 아닌 절은 옛 절이라 화면이 「옮기기 전」을 단다 (12/7: 빈 머리말을 한꺼번에 만들지 않고 이것으로) */
+export const CARD_PARTS = new Set(['definitions', 'extensions', 'f-library', 'f-project', 'f-common', 'f-network', 'f-agents', 'f-app', 'f-ext'])
+
 /** V1 주소(12/7 V2 전의 "<쪽>/<절 자리>") → 절 키. V2는 파일을 옮기지 않고 쪽만 새로 모아, 옛 링크(본문 · 코드 · 화면 그림)는 이 표로 새 자리를 찾는다 */
 const V1_ANCHORS: Record<string, string> = v1Anchors
 
