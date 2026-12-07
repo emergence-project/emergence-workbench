@@ -1,9 +1,14 @@
 ---
 about:
-  - apps/web/src/about/feedback/leaving-feedback.tsx
-  - apps/web/src/about/feedback/overview.tsx
-  - apps/web/src/about/feedback/answers.tsx
-  - apps/web/src/about/feedback/handling-and-shipping.tsx
+  - apps/web/src/about/feedback/leaving-feedback.md
+  - apps/web/src/about/feedback/send-to-maintainer.md
+  - apps/web/src/about/feedback/from-chat.md
+  - apps/web/src/about/feedback/overview.md
+  - apps/web/src/about/feedback/work-spec.md
+  - apps/web/src/about/feedback/answers.md
+  - apps/web/src/about/feedback/handling-and-shipping.md
+  - apps/web/src/about/feedback/auto-handling.md
+  - apps/web/src/about/feedback/outside-agents.md
 code:
   - packages/core/src/feedback-buckets.ts
   - packages/core/src/feedback-lessons.ts
@@ -23,7 +28,7 @@ code:
 
 ## 무엇
 
-사용자가 화면의 한 부위를 가리켜 피드백(수정 · 질문 · 제안)을 남기면, 코딩 에이전트가 처리 기록을 쓰고, 사용자가 그 처리에 승인 · 반려 · 코멘트로 다시 답한다. 누구 차례인지는 세 파일을 견주어 계산한다. 자세한 동작은 소개 › 피드백의 네 절(위 `about:`)이 정본이다.
+사용자가 화면의 한 부위를 가리켜 피드백(수정 · 질문 · 제안)을 남기면, 코딩 에이전트가 처리 기록을 쓰고, 사용자가 그 처리에 승인 · 반려 · 코멘트로 다시 답한다. 누구 차례인지는 세 파일을 견주어 계산한다. 자세한 동작은 소개 › 확장 기능의 피드백 절(위 `about:`)이 정본이다.
 
 ## 규약이 먼저
 

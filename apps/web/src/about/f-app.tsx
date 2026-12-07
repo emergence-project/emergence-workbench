@@ -15,6 +15,7 @@ const settingsAccountSync = mdSection('settings/account-sync')
 const settingsAppInfo = mdSection('settings/app-info')
 const settingsDisplay = mdSection('settings/display')
 const settingsPartLook = mdSection('settings/part-look')
+const settingsPlugins = mdSection('settings/plugins')
 const settingsSync = mdSection('settings/sync')
 const settingsBackup = mdSection('settings/backup')
 const settingsUpdates = mdSection('settings/updates')
@@ -31,7 +32,7 @@ const cards = [
   homeProjectList, homeHomeWidgets, homeStartCards,
   homeWorkCalendar, homeCalendarMemos, homeDeadlineExport, homeGoogleCalendar,
   settingsAccount, settingsGoogle, settingsAccountSync,
-  settingsAppInfo, settingsDisplay, settingsPartLook,
+  settingsAppInfo, settingsDisplay, settingsPartLook, settingsPlugins,
   settingsSync, settingsBackup,
   settingsUpdates,
   settingsMultiDevice, settingsPhone,

@@ -1,0 +1,104 @@
+---
+id: answers
+card: feature
+tier: default
+status: done
+definition: layout/feedback
+port: feedback
+figure: FeedbackAnswersTable
+title: { ko: 유형과 답, en: Kinds and answers }
+goal:
+  ko: 사용자는 에이전트의 답 첫 줄에서 결과를 바로 읽고, 시안과 전후 그림을 보며 승인 · 진행 · 반려로 답한다.
+  en: You read the result at once from the first line of the agent's answer, look at mockups and before/after pictures, and answer with approve, proceed or revise.
+summary:
+  ko: 피드백은 사용자가 고른 유형(수정 · 질문 · 제안)대로 처리하고, 답의 첫 줄은 정해진 말 하나로 시작합니다. 시안과 전후 그림은 한 창에서 보며 답하고, 승인 · 진행 · 반려는 뜻이 다릅니다.
+  en: Feedback is handled by the kind you picked (fix, question, suggestion), and the first line of an answer starts with one fixed phrase. Mockups and before/after pictures open in one window where you answer, and approve, proceed and revise mean different things.
+code:
+  - apps/web/src/FeedbackAnswer.tsx
+  - apps/web/src/feedbackAnswerKind.tsx
+  - apps/web/src/FeedbackMockups.tsx
+  - apps/web/src/FeedbackViewer.tsx
+  - apps/server/src/feedbackVerdict.ts
+  - apps/server/src/feedbackMockups.ts
+---
+<!-- ko -->
+- 피드백을 남길 때 고른 유형(수정 · 질문 · 제안)대로 처리합니다. 에이전트는 유형을 바꾸지 않습니다.
+- 답의 첫 줄은 위 표의 말 하나로만 시작하고(10/21), 그 뒤에 근거(PR 번호 · 그림 · 화면 이름)를 붙입니다. 한 답에 고친 것과 고칠 것을 섞지 않습니다. 일부만 고쳤으면 고친 것은 「수정 완료」, 남은 것은 따로 묻습니다.
+- 답 · 기록 · 메모 글의 주소(https://…)는 어디서나 눌러 새 창으로 엽니다(11/30). 주소 뒤에 붙은 마침표 · 닫는 괄호 · 조사는 링크에 들지 않습니다.
+- 에이전트가 처리나 답에 시안을 붙이면 그 글 아래에 작은 그림과 이름으로 보입니다(11/19). 크게 띄워 여러 시안을 넘겨 보고, html이 있으면 그 자리에 html을 띄워 스크롤하고 눌러 봅니다(그림은 html이 없을 때만). html은 새 창으로도 엽니다.
+- 전후 그림과 시안은 한 창에서 봅니다(11/23). 그 창에는 늘 그 항목의 원문과 주고받은 대화가 함께 있어, 이력을 읽으며 답합니다. 대화를 접은 상태는 다음에 열 때도 그대로입니다.
+  - 전후 그림을 보며 답하면 진행 · 질문 · 논의 · 반려(맞으면 승인)를 고르고, 보낸 글 앞에 「후 그림:」이 붙습니다.
+  - 결정을 기다리는 답의 시안을 보며 답하면 「이 시안으로 진행」이나 「논의」를 고르고, 보낸 글 앞에 시안 이름이 붙습니다.
+- 쓰지 않을 시안은 에이전트에게 빼 달라고 하면 그 항목의 답에서 뺍니다(11/24). 원문 · 사용자의 답 · 코멘트와 전후 그림은 그대로입니다.
+- 승인 · 진행 · 반려는 뜻이 다릅니다(11/9 · 11/10).
+  - 승인은 지금 결과로 끝내는 것이라 결과를 알린 답(수정 완료 · 답변 · 거절 · 나중에)에만 있고, 에이전트가 더 할 일은 없습니다.
+  - 진행은 에이전트에게 일을 시키는 것입니다. 결정을 물은 답(확인 필요 · 의견에 동의)에서는 물은 대로 만들라는 뜻이고, 결과 답에서는 결과는 맞으니 이 방향으로 더 하라는 뜻입니다. 함께 적은 글(주의점 · 범위 · 고를 안)은 그대로 따르는 지시가 되고, 끝나면 답이 「수정 완료」로 바뀝니다.
+  - 반려는 결과가 틀렸으니 다시 하라는 뜻이라 반려 횟수로 셉니다. 진행은 세지 않습니다.
+### 목적
+- 에이전트의 답을 열지 않아도 결과를 알고, 무엇에 답해야 하는지 헷갈리지 않습니다.
+### 의도
+- 유형은 사용자가 정하고, 답은 정해진 말로 시작하며, 승인 · 진행 · 반려는 한 뜻씩만 가집니다.
+### 종결 조건
+- 사용자는 피드백 답과 시안 보기를 실제 연구에 쓴다.
+- 사용자는 답 첫 줄만 읽고 결과를 안다.
+- 사용자는 크게 본 시안 옆에서 이력을 읽으며 「이 시안으로 진행」이나 「논의」를 보낸다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 피드백 확장을 끄기로 할 때.
+### 지킬 것
+- 에이전트는 사용자가 고른 유형을 바꾸지 않습니다.
+- 답의 첫 줄은 정해진 말 하나로만 시작하고, 한 답에 고친 것과 고칠 것을 섞지 않습니다.
+- 시안을 빼도 원문 · 사용자의 답 · 코멘트와 전후 그림은 지우지 않습니다.
+- 반려만 반려 횟수로 셉니다.
+### 결정
+- 2026-10-21 답 첫 줄은 정한 말 하나로 한다(#214).
+- 2026-10-28 피드백 답 · 기록에 적힌 주소를 눌러서 연다(#284).
+- 2026-11-10 승인과 진행을 가르는 기준을 적는다(#412).
+- 2026-11-19 피드백에서 시안을 본다: 작은 그림 · 크게 넘겨 보기 · html 새 창 · 그 자리에서 진행 · 논의(#484).
+- 2026-11-23 크게 본 시안 옆에 원문과 주고받은 대화를 보인다(#652). 까닭: 논의할 때 이력이 보이지 않았다.
+- 2026-11-23 크게 본 시안은 html이 있으면 html만 보인다(#656).
+- 2026-11-23 전후 그림과 시안을 한 창으로 본다(#661).
+- 2026-11-24 에이전트가 쓰지 않을 시안을 피드백 답에서 뺄 수 있다(#679).
+- 2026-11-30 처리 글의 주소를 어디서나 눌러 연다(#882). 까닭: 고친 이력과 크게 본 창 옆 대화에서는 눌리지 않았다.
+
+<!-- en -->
+- Feedback is handled by the kind you picked when you left it (fix, question, suggestion). Agents do not change the kind.
+- The first line of an answer starts with exactly one phrase from the table above (10/21), followed by the grounds (PR number, picture, screen name). One answer never mixes what was fixed with what is still to fix. A partial fix says "Fixed" for the fixed part and asks about the rest separately.
+- Addresses (https://…) in answers, records and memos open in a new window when clicked, everywhere (11/30). A full stop, closing bracket or Korean particle right after an address stays out of the link.
+- When an agent attaches mockups to a handling or an answer, they show under it as small pictures with names (11/19). You see them large and page through them, and when there is an html it shows in place so you can scroll and click it (the picture shows only when there is no html). The html also opens in a new window.
+- Before/after pictures and mockups open in one window (11/23). That window always shows the item's original text and conversation, so you answer while you read the history. Folding the conversation stays the next time you open it.
+  - When you answer while viewing before/after pictures, you pick Proceed, Ask, Discuss or Revise (Approve when it fits), and "After picture:" goes in front of what you send.
+  - When you answer while viewing a mockup on an answer that waits for your call, you pick "Go ahead with this mockup" or "Discuss", and the mockup's name goes in front of what you send.
+- Mockups you will not use are taken off that item's answers when you ask the agent (11/24). The original text, your answers, comments and the before/after pictures stay.
+- Approve, Proceed and Revise mean different things (11/9, 11/10).
+  - Approve closes the item with the current result, so it appears only on answers that report a result (Fixed, Answered, Declined, Later) and leaves the agent nothing more to do.
+  - Proceed gives the agent work. On an answer that asks you to decide (Needs your call, Agreed) it means build it as asked; on a result answer it means the result is right, go further in this direction. Any text you add (cautions, scope, which option) is followed as an instruction, and the answer becomes "Fixed" when done.
+  - Revise means the result is wrong, do it again, and counts as a revision. Proceed does not.
+### Purpose
+- Know the result without opening the agent's answer, and never be confused about what you need to answer.
+### Intent
+- You set the kind, answers start with a fixed phrase, and Approve, Proceed and Revise each have one meaning.
+### Done when
+- You actually use feedback answers and mockup viewing in your research.
+- You know the result from the first line of an answer alone.
+- You read the history beside a large mockup and send "Go ahead with this mockup" or "Discuss".
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- You decide to turn the Feedback extension off.
+### Keep
+- Agents do not change the kind you picked.
+- The first line of an answer starts with exactly one fixed phrase, and one answer never mixes what was fixed with what is still to fix.
+- Taking a mockup off does not delete the original text, your answers, comments or the before/after pictures.
+- Only Revise counts as a revision.
+### Decisions
+- 2026-10-21 The first line of an answer is one fixed phrase (#214).
+- 2026-10-28 Addresses in feedback answers and records open when clicked (#284).
+- 2026-11-10 Write down the line between Approve and Proceed (#412).
+- 2026-11-19 View mockups in feedback: small pictures, paging through them large, html in a new window, Proceed or Discuss in place (#484).
+- 2026-11-23 Show the original text and the conversation beside a large mockup (#652). Why: the history was not visible during a discussion.
+- 2026-11-23 A large mockup shows only the html when there is one (#656).
+- 2026-11-23 Before/after pictures and mockups open in one window (#661).
+- 2026-11-24 Mockups the agent will not use can be taken off feedback answers (#679).
+- 2026-11-30 Addresses in handling text open when clicked, everywhere (#882). Why: they were not clickable in the fix history or beside a large picture.
