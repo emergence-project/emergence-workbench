@@ -25,4 +25,4 @@ skill: rw-contained
 - **When a subagent does it.** Copy this section into its instructions as is, and have it put the last line in its report. Afterwards, check leftover processes (`ps -axo pid,ppid,etime,args | awk '$2==1'`) and free space (`df -h`) once more.
 - **Checks that cannot use the runner** (runners in other languages, for example) have the same four: a write limit, killing the group whenever a run ends, checking for leftover processes, and deleting the run folder.
 ### Decisions
-- 2026-11-26 Checks that really run commands an agent generated go through one runner only. Why: a timeout kills only the shell, and leftover processes filled 364GB over a few hours. Source: your decision "keep storage from exploding".
+- 2026-11-26 Checks that really run commands an agent generated go through one runner only. Why: a timeout kills only the shell, and leftover processes filled 364GB over a few hours. Source: the user's decision "keep storage from exploding".

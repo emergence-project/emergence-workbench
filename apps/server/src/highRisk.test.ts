@@ -43,7 +43,7 @@ describe('고위험 영역 목록', () => {
   const lines = section.split('\n').filter((l) => l.startsWith('  - '))
   const inMd = lines.flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1]!))
   // 영어 목록도 같은 경로를 같은 차례로 적는다 (12/4 독립 검토: 영어 쪽만 어긋나도 잡히게)
-  const enSection = md.slice(md.indexOf('**High-risk areas you approve'), md.indexOf('**Merging a high-risk PR'))
+  const enSection = md.slice(md.indexOf('**High-risk areas the user approves'), md.indexOf('**Merging a high-risk PR'))
   const enPaths = enSection.split('\n').filter((l) => l.startsWith('  - ')).flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1]!))
 
   it('소개의 목록과 코드의 목록이 같다: 줄 수 · 경로가 어느 쪽에도 빠지지 않는다 (앱이 더 막는 줄은 따로)', () => {
