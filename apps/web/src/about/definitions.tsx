@@ -4,6 +4,7 @@ import type { AboutPart } from './types'
 const layoutStructure = mdSection('layout/structure')
 const layoutLibrary = mdSection('layout/library')
 const layoutProject = mdSection('layout/project')
+const layoutCommon = mdSection('layout/common')
 const layoutStatus = mdSection('layout/status')
 const layoutNetworking = mdSection('layout/networking')
 const layoutAgents = mdSection('layout/agents')
@@ -14,11 +15,11 @@ const layoutSettings = mdSection('layout/settings')
 export const ko: AboutPart = {
   id: 'definitions', title: '정의',
   sub: '앱을 이루는 본체 구성요소마다 무엇이고 왜 있는지입니다. 기능 카드는 「기능」 묶음에 구성요소 차례로 있습니다.',
-  sections: [layoutStructure.ko, layoutLibrary.ko, layoutProject.ko, layoutStatus.ko, layoutNetworking.ko, layoutAgents.ko, layoutSettings.ko],
+  sections: [layoutStructure.ko, layoutLibrary.ko, layoutProject.ko, layoutCommon.ko, layoutStatus.ko, layoutNetworking.ko, layoutAgents.ko, layoutSettings.ko],
 }
 
 export const en: AboutPart = {
   id: 'definitions', title: 'Definitions',
   sub: 'What each core component of the app is and why it exists. Feature cards are in the Features group, in component order.',
-  sections: [layoutStructure.en, layoutLibrary.en, layoutProject.en, layoutStatus.en, layoutNetworking.en, layoutAgents.en, layoutSettings.en],
+  sections: [layoutStructure.en, layoutLibrary.en, layoutProject.en, layoutCommon.en, layoutStatus.en, layoutNetworking.en, layoutAgents.en, layoutSettings.en],
 }

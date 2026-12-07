@@ -1,37 +1,79 @@
 ---
 id: edits
+card: feature
+tier: core
+status: done
+definition: layout/common
+component: 수정 검토
 title: { ko: 수정 검토, en: Edit review }
+goal:
+  ko: 사용자는 에이전트가 노트를 고친 곳을 문단마다 전 · 후로 보고, 받아들이거나 묻거나 되돌린다.
+  en: You see each paragraph an agent changed in a note, before and after, and you accept it, ask about it or revert it.
 summary:
   ko: 에이전트가 노트를 고친 곳을 문단마다 전 · 후로 보고 받아들이거나 되돌립니다. 내가 쓴 문단은 바로 바뀌지 않고 제안으로 남습니다.
   en: Review each paragraph an agent changed in a note, before and after, and accept or revert it. Paragraphs you wrote are not changed directly; they stay as suggestions.
 code:
   - apps/web/src/AgentEditsPage.tsx
-  - apps/web/src/NoteSuggestions.tsx
-  - apps/web/src/SuggestionReview.tsx
-  - apps/web/src/suggestionView.ts
-  - apps/web/src/ReviewPane.tsx
+  - apps/web/src/InlineEdits.tsx
   - apps/server/src/agentEdits*.ts
-  - apps/server/src/agentSuggest.ts
-  - apps/server/src/agentSuggestChat.ts
-  - apps/server/src/agentSuggestRevise.ts
   - apps/server/src/routes/agentEdits.ts
   - packages/core/src/contract/agentEdits.ts
 mcp: [edit_note, edit_concept, list_edit_reviews]
 ---
 <!-- ko -->
-- 왼쪽 사이드바 "수정 검토". 에이전트가 이 프로젝트의 노트를 고친 것을 노트마다 모아, 위 표에서 검토할 노트를 한 줄씩(노트 · 주제 · 에이전트 · 고친 때 · 변경사항) 보고, 줄을 누르면 아래 "이 노트에서 변경사항" 표에 그 노트의 변경사항(문단)마다 전 · 후가 펼쳐집니다. 노트 이름을 누르면 그 노트를 열고(11/30: 이름 옆 열기 아이콘을 뺌. 상자 밖 화살표는 앱 밖으로 나갈 때만 씁니다), 줄의 다른 곳을 누르면 아래 표가 그 노트로 바뀝니다. 변경사항의 화살표 아이콘은 노트를 열어 그 문단으로 갑니다. 바뀐 낱말에는 칠이 되고, 앞뒤 문단을 펼쳐 볼 수 있습니다. 개념노트의 고침은 라이브러리 쪽 수정 검토(지식 첫 화면 점검의 「수정 검토」 줄)에 있습니다.
-
-- 변경사항마다 **승인**(받아들임, 파일은 그대로) · **묻기**(왜 바꿨는지 묻거나 다시 고쳐 달라고 함, 에이전트의 답이 그 자리에 붙음) · ⋯의 **수정** · **되돌리기**(이 부분만 수정 전 글로)를 합니다. 에이전트가 적은 고친 이유 한 줄은 그 변경사항 아래에 전 · 후 · 검토를 가로지르는 옅은 줄로 보입니다(10/31). 표 머리 바로 밑 첫 줄의 **에이전트가 적은 고친 까닭**은 이번 고침 묶음 전체를 왜 했는지입니다(변경사항의 이유와 같은 말은 빼고 보임).
-
-- **내 문단에 대한 제안**: 에이전트가 앱(MCP · 수정 요청)을 거쳐 노트를 고칠 때, 내가 쓴 문단(git 기록에서 마지막으로 고친 이가 나인 문단, 아직 올리지 않은 글 포함)은 바로 바꾸지 않고 제안으로 남깁니다. 에이전트가 쓴 문단은 지금처럼 바로 고치고 이 표에 오릅니다. 제안은 노트 본문에서 고칠 문단의 하이라이트와 그 뒤 「제안 n」 태그로만 보입니다(12/1 「카드 통일」. 그 전에는 문단 밑에 카드가 끼어 본문이 길어졌습니다). 칠한 곳이나 태그를 누르면 오른쪽 레일의 **「수정 검토」 칸**이 열려 그 노트의 제안이 판단 카드로 차례대로 보이고, 누른 제안의 카드로 갑니다(12/1 사용자 결정 「정보 = 지금 상태와 지난 이력, 기록 = 대화, 아직 정하지 않은 고침은 따로」. 첫 판은 정보 칸 자리를 잠시 차지하는 보기였습니다). 레일의 수정 검토 버튼(기록 아래, ± 문서 기호)에는 지금 문서에서 정할 것의 수가 주황으로 붙고, 없으면 아이콘이 흐립니다. 이 칸에는 그 문서의 제안과, 에이전트가 이미 고쳐 승인을 기다리는 곳(기록 안에서 보던 작은 검토와 같은 것)이 함께 보이며, 없으면 없다고 적습니다. 카드는 상단줄에 「제안 n」 · 「내 문단」과 오른쪽 의견 보내기 · 승인 · ⋯(거절), 본문줄에 − 바꿀 글(분홍 칠)과 + 새 글(초록 칠), 하단줄에 에이전트 · 이유 · 시각입니다. 같은 카드가 이 화면 위 「내 문단에 대한 제안」에도 모여 보입니다(여기서는 번호 대신 노트 이름). 기록 칸에는 제안 카드를 두지 않습니다(12/1, 기록은 대화만): 그 고침을 한 대화의 기록에서 「고친 곳 검토 ›」를 펼치면 제안이 몇 개 기다리는지와 수정 검토로 가는 링크 한 줄이 보입니다(에이전트 대화의 고친 파일 줄에서는 카드가 그대로 보입니다). **승인**을 누르면 그때 파일에 들어가고(나의 커밋, 에이전트는 공동 작성자), **거절**(⋯ 안)을 누르면 제안만 사라지고 파일은 그대로이며 이력에 남지 않습니다(이름은 12/1에 받기 · 버리기에서 바꿨습니다). **의견 보내기**는 카드 아래 입력란을 열고, 적어 보내면 의견이 **그 제안을 만든 에이전트 대화**로 갑니다(12/1 사용자 결정 「다시 제안은 그 제안을 만든 에이전트 대화로」. 첫 판은 새로 띄운 한 번짜리 실행이 고쳐 써서, Codex가 만든 제안도 claude가 고치고 쓴 이가 바뀌었습니다). 입력란으로 보낸 말과 같은 길이라 그 대화가 일하는 중이면 다음 차례에 읽고, 허락을 묻는 대화면 평소처럼 묻습니다. 같은 에이전트가 제 맥락에서 그 문단을 같은 도구(`edit_note` · `edit_concept`)로 다시 쓰면 같은 문단의 **새 제안으로 바뀝니다**: 같은 카드의 글 · 이유 · 시각이 바뀌고 쓴 에이전트는 그대로입니다. 쓰는 동안 카드에 「다시 제안 중…」과 「대화 보기 ›」가 보이고 승인이 막히며(거절은 됩니다), 의견과 에이전트의 말은 그 대화에 있습니다(기록에는 남기지 않습니다: 답을 기다리는 질문 기록이 되어 다른 에이전트가 또 답하지 않게). 그 대화가 제안을 바꾸지 않고 차례를 끝내면 그렇다는 말과 「대화 보기 ›」가 카드에 남고 제안은 예전 글 그대로 기다립니다. 「다시 제안 중…」과 실패 까닭은 이 컴퓨터의 앱 설정 폴더에 남아 앱을 다시 켜도 그대로 보입니다(12/3. 그 전에는 다시 켜면 사라졌습니다). 다시 켤 때 한 번짜리 실행이 고치던 제안은 그 실행이 앱과 함께 멈췄으므로 「앱을 다시 켜서 다시 제안이 멈췄습니다」가 남고, 대화에 맡긴 제안은 그 대화가 이미 끝났으면 「바꾸지 않고 끝남」이 남습니다. 제안을 만든 대화가 없으면(앱 밖에서 MCP로 붙은 에이전트의 제안, 12/1 전의 제안, 보관했거나 읽기만 하는 대화, 다른 컴퓨터의 대화) 첫 판의 길로 갑니다: 그 문단을 인용한 질문 기록이 그 노트의 기록에 남고, 읽기만 하는 한 번짜리 실행(이 컴퓨터의 claude, 또는 설정의 API 키)이 고쳐 쓰며, 카드는 「이 제안을 만든 대화가 없어 이 컴퓨터의 에이전트가 고칩니다」와 「기록 보기 ›」를 보입니다. 이때 답에 그 문단의 새 글이 없거나 에이전트를 부르지 못하면 까닭이 카드와 기록에 남습니다. 어느 대화가 만든 제안인지는 제안과 함께 이 컴퓨터의 앱 설정 폴더에 적힙니다(연구 저장소의 파일은 그대로). 적다 만 글은 다른 칸에 다녀와도 남습니다. **누가 쓴 문단인지 모를 때**(12/1): git 저장소가 아닌 폴더이거나 git 기록을 읽지 못하면 누가 쓴 문단인지 알 수 없으므로, 있던 문단은 모두 내 문단으로 보고 제안으로 남깁니다(그 전에는 모두 바로 고쳤습니다). 에이전트가 새로 넣는 문단은 바로 쓰이고, 에이전트가 쓴 뒤 아래 표에서 아직 승인을 기다리는 문단은 에이전트가 다시 고쳐도 바로 쓰입니다. 승인하거나 내가 다시 고친 문단은 내 문단이 됩니다. 예제 모드만 예전처럼 바로 고칩니다(예제 글은 내가 쓴 글이 아니어서). 개념노트도 같습니다(12/1 「개념노트 초안 검토」): 내가 쓴 개념노트 문단을 에이전트가 고치면(MCP `edit_concept`) 본문은 그대로이고, 개념노트 본문에도 같은 하이라이트와 태그 · 오른쪽 레일의 「수정 검토」 칸이 있으며 지식의 수정 검토 위 「내 문단에 대한 제안」에 같은 카드가 모입니다. 지식 첫 화면 점검의 「수정 검토」 수와 레일 · 알림 종의 지식 수는 이 제안도 셉니다. 같은 문단에 다시 온 제안은 앞의 것을 갈음합니다. 카드는 바꿀 글 줄과 새 글 줄을 늘 위아래로 따로 보입니다(12/1 「카드 통일」. 그 전에는 바뀐 낱말만 겹쳐 칠하고 새로 쓴 제안만 따로 보였습니다). 고칠 문단은 글 앞머리로 찾고, 앞머리에 수식이 낀 문단도 찾습니다(12/1). 찾지 못한 제안은 본문 맨 위에 태그만 둡니다.
-
-- 사용자가 확인한 노트는 에이전트가 쓰지 않고 "확인된 노트 수정 요청"으로 남깁니다. 그 대화에서 허락하면 에이전트가 다시 씁니다.
+- 「수정 검토」는 에이전트가 이 프로젝트의 노트를 고친 것을 노트마다 모읍니다. 노트를 고르면 그 노트의 변경사항(문단)마다 전 · 후가 보입니다. 바뀐 낱말에는 칠이 되고, 앞뒤 문단을 펼쳐 볼 수 있습니다.
+- 노트 이름은 그 노트를 엽니다. 변경사항에서 노트를 열면 그 문단으로 갑니다.
+- 변경사항마다 「승인」(받아들임, 파일은 그대로) · 「묻기」(왜 바꿨는지 묻거나 다시 고쳐 달라고 함, 에이전트의 답이 그 자리에 붙음) · 「수정」 · 「되돌리기」(이 부분만 수정 전 글로)를 합니다.
+- 에이전트가 적은 고친 이유 한 줄은 그 변경사항에 붙습니다. 「에이전트가 적은 고친 까닭」은 이번 고침 묶음 전체를 왜 했는지이고, 변경사항의 이유와 같은 말은 빼고 보입니다.
+- 개념노트의 고침은 라이브러리 쪽 수정 검토(지식 첫 화면 점검의 「수정 검토」)에 있습니다.
+- 사용자가 확인한 노트는 에이전트가 쓰지 않고 「확인된 노트 수정 요청」으로 남깁니다. 그 대화에서 허락하면 에이전트가 다시 씁니다.
+- 내가 쓴 문단을 에이전트가 고친 것은 바로 바뀌지 않고 제안으로 남습니다(「내 문단에 대한 제안」).
+### 목적
+- 에이전트가 노트를 고치면, 무엇을 왜 바꿨는지 사람이 확인해야 그 글을 믿고 쓸 수 있습니다.
+### 의도
+- 에이전트의 고침을 노트마다 모아 문단 단위로 보고, 사람이 승인해야 검토가 끝납니다.
+### 종결 조건
+- 사용자는 수정 검토를 실제 연구에 쓴다.
+- 사용자는 에이전트가 고친 문단을 하나씩 승인하거나 되돌린다.
+- 사용자는 고친 까닭을 묻고 그 자리에서 답을 받는다.
+### 범위 밖
+- 개념노트의 고침은 라이브러리 쪽 수정 검토가 맡습니다.
+### 중단 조건
+- 사용자가 에이전트의 고침을 git diff로만 보는 편이 낫다고 판단할 때.
+### 지킬 것
+- 「승인」은 파일을 바꾸지 않습니다. 「되돌리기」는 그 부분만 수정 전 글로 돌립니다.
+- 사용자가 확인한 노트는 에이전트가 바로 쓰지 않습니다.
+### 결정
+- 2026-10-21 요약 줄에 「에이전트가 적은 고친 까닭」 이름표를 달고, 변경사항의 이유와 겹치는 줄은 뺀다(#215).
+- 2026-10-31 고친 이유는 변경사항 아래 표 폭 한 줄로 보인다(#351).
+- 2026-11-23 에이전트가 적은 고친 까닭을 변경사항 표 안 첫 줄로 옮긴다(#645).
+- 2026-11-30 노트 이름 옆 열기 아이콘을 뺀다. 상자 밖 화살표는 앱 밖으로 나갈 때만 쓴다(#865).
 
 <!-- en -->
-- "Edit review" in the left sidebar. The upper table lists the notes to review, one row each (note · topic · agent · edited · changes); click a row and the lower table, "Changes in this note", shows that note's changed places (paragraphs) with before and after. Clicking a note's name opens the note (11/30: the open icon next to the name is gone; the arrow-out-of-a-box is only for leaving the app), and clicking elsewhere in the row switches the lower table to that note. The arrow icon on a change opens the note at that paragraph. Changed words are painted, and you can expand the paragraphs around a change. Edits to concept notes are in the library's edit review (the "Edits to review" row under Check on the Knowledge home).
-
-- For each change: **Approve** (accept; the file stays as is) · **Ask** (ask why, or ask for another edit; the agent's answer appears in place) · under ⋯, **Edit** · **Revert** (this part only, back to the text before). The one-line reason the agent gave sits under the change as a faint row across before · after · review (10/31). **Why the agent made these edits**, the first row under the table header, says why the whole batch was made (lines identical to a change's reason are left out).
-
-- **Suggestions on your paragraphs**: when an agent edits a note through the app (MCP · edit request), paragraphs you wrote (the git history says you changed them last, including text not yet committed) are not changed directly but kept as suggestions. Paragraphs an agent wrote are still changed directly and listed in this table. In the note a suggestion shows only as a highlight on the paragraph to change and a "Suggestion n" tag after it (12/1, "one card design"; before, a card sat under the paragraph and made the note longer). Clicking the highlight or the tag opens the **"Edit review" pane** of the right rail: the note's suggestions appear there as decision cards in order, and the pane goes to the card you clicked (12/1 user decision: Info is the current state and past history, Records is conversation, and edits not yet decided get their own place; the first version was a view that took over the Info pane). The rail's Edit review button (below Records, the ± document icon) carries an orange count of what waits on the open document and is dimmed when nothing waits. The pane shows that document's suggestions together with the places an agent already changed that wait for approval (the same small review a record shows), and says so when there is nothing. A card has "Suggestion n" · "Your paragraph" and, on the right, Send comment · Approve · ⋯ (Reject) in the top row, the − old text (pink) and + new text (green) in the body, and agent · reason · time in the bottom row. The same cards are gathered in "Suggestions on your paragraphs" at the top of this screen (with the note name instead of a number). The Records pane holds no suggestion cards (12/1: records are conversation only): under "Review changes ›" of a record whose conversation made the edit, one line says how many suggestions wait and links to the edit review (the changed-file row of an agent conversation still shows the cards). **Approve** writes it into the file then (your commit, with the agent as co-author); **Reject** (in ⋯) removes only the suggestion, leaves the file as is and leaves no history (renamed from Take · Discard on 12/1). **Send comment** opens a box under the card; sending delivers the comment to **the agent conversation that made the suggestion** (12/1 user decision "send the re-suggestion to the agent conversation that made it"; in the first version a fresh one-shot run rewrote it, so a suggestion Codex made was rewritten by claude and its author changed). It takes the same path as a message typed in the composer: a busy conversation reads it on its next turn, and a conversation that asks for permission asks as usual. When the same agent, in its own context, rewrites that paragraph with the same tool (`edit_note` · `edit_concept`), the suggestion **is replaced with a new one** for the same paragraph: the same card changes its text, reason and time, and its author stays. While it writes, the card says "Suggesting again…" with "Open conversation ›" and Approve is blocked (Reject still works); the comment and the agent's words are in that conversation (no record is left: a question record waiting for an answer would be answered again by another agent). If the conversation ends its turn without changing the suggestion, the card says so with "Open conversation ›" and the suggestion keeps waiting with its old text. "Revising…" and the reason a revision failed are kept in the app's settings folder on this computer, so they stay after the app restarts (12/3; before, a restart cleared them). On restart, a suggestion a one-shot run was revising says "The app restarted and the revision stopped", since that run stopped with the app, and one handed to a conversation that has already ended says it ended without changing the suggestion. When there is no such conversation (a suggestion from an agent connected over MCP outside the app, one made before 12/1, an archived or read-only conversation, a conversation on another computer), the first version's path is used: a question record quoting that paragraph is left in the note's records, a one-shot, read-only run (this computer's claude, or the API key in Settings) rewrites it, and the card says "The conversation that made this suggestion is gone, so an agent on this computer revises it" with "Open records ›". On that path, if the answer has no new text for that paragraph, or no agent can be run, the reason stays on the card and in the record. Which conversation made a suggestion is stored with the suggestion in this computer's app settings folder (files in the research repository are unchanged). A half-written comment survives visiting another pane. **When the app cannot tell who wrote a paragraph** (12/1): in a folder that is not a git repository, or when the git history cannot be read, every existing paragraph counts as yours and edits to it stay as suggestions (before, every edit was made directly). Paragraphs an agent adds are written at once, and a paragraph an agent wrote that still waits for approval in the table below can be edited again by an agent directly. Once you approve it or edit it yourself, it is yours. Only the sample mode still writes directly (the sample text is not yours). Concept notes work the same way (12/1, "Concept note draft review"): when an agent edits a concept-note paragraph you wrote (MCP `edit_concept`), the body stays as it is, the concept note shows the same highlight, tag and "Edit review" pane of the right rail, and the same cards are gathered in "Suggestions on your paragraphs" at the top of the Knowledge edit review. The "Edits to review" count under Check on the Knowledge home, and the Knowledge count on the rail and in the notification bell, include these suggestions. A new suggestion for the same paragraph replaces the earlier one. A card always shows the old text line and the new text line one above the other (12/1, "one card design"; before, it painted only the changed words and showed them apart only for a rewrite). The paragraph to change is found by the start of its text, also when a formula sits in it (12/1). A suggestion whose paragraph is not found gets only a tag at the top of the note.
-
-- Agents do not write to notes you have confirmed; they leave an "edit request for a confirmed note" instead. If you allow it in that conversation, the agent writes again.
+- "Edit review" collects, note by note, the changes agents made to the notes of this project. Select a note to see the before and after of each change (paragraph) in it. Changed words are painted, and you can unfold the paragraphs before and after.
+- A note name opens that note. Opening the note from a change goes to that paragraph.
+- For each change, you "Approve" (accept; the file stays as it is), "Ask" (ask why it changed or ask for another change; the agent's answer appears there), "Edit" or "Revert" (only this part goes back to the text before the change).
+- The one-line reason an agent wrote stays with that change. "Why the agent changed it" says why the whole batch was made, without the words already in the reasons of the changes.
+- Changes to concept notes are in the edit review of the library ("Edit review" in the check of the knowledge home).
+- An agent does not write to a note you have confirmed. It leaves a "Change request for a confirmed note" instead, and writes again when you allow it in that conversation.
+- When an agent changes a paragraph you wrote, the paragraph does not change at once. The change stays as a suggestion ("Suggestions on your paragraphs").
+### Purpose
+- When an agent changes a note, a person must check what changed and why before trusting that text.
+### Intent
+- Collect the agent's changes note by note, show them paragraph by paragraph, and end the review only when a person approves.
+### Done when
+- You actually use edit review in your research.
+- You approve or revert the paragraphs an agent changed, one by one.
+- You ask why something changed and get the answer in place.
+### Out of scope
+- The edit review of the library handles changes to concept notes.
+### Stop when
+- You decide it is better to see agents' changes only as a git diff.
+### Keep
+- "Approve" does not change the file. "Revert" returns only that part to the text before the change.
+- An agent does not write directly to a note you have confirmed.
+### Decisions
+- 2026-10-21 Label the summary row "Why the agent changed it", and drop rows that repeat the reasons of the changes (#215).
+- 2026-10-31 Show the reason as one line across the width under the change (#351).
+- 2026-11-23 Move the agent's reason for the change into the first row of the change table (#645).
+- 2026-11-30 Remove the open icon next to the note name. The arrow out of a box is only for leaving the app (#865).
