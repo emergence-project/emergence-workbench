@@ -14,3 +14,14 @@ export function openCards(items: readonly ChatItem[]): { other?: AskItem; mockup
  */
 export const keptPlan = (items: readonly ChatItem[], it: AskItem): boolean =>
   !!it.restored && it.plan !== undefined && !items.slice(items.indexOf(it) + 1).some((x) => x.kind === 'ask' && x.plan !== undefined)
+/**
+ * 앱이 다시 켜져 대화를 저절로 이어 갈 때 답 없는 허락 카드를 「만료」로 닫는다 (12/7): 이어 간 차례가 일하는 동안 답하면 거절되고(answerRestored 409),
+ * 쉰 뒤 답하면 끝난 일을 다시 시킨다. 에이전트에게 아직 필요하면 다시 묻는다. 계획 · 시안 카드는 사용자만 답하는 카드라 남긴다 (keptPlan, agentMockupAsk.ts)
+ */
+export function expirePermissionCards(c: { items: ChatItem[]; askMeta?: Record<string, { plan?: true; mockup?: true }> }): void {
+  for (const it of c.items) {
+    if (it.kind !== 'ask' || it.answer || it.plan !== undefined || it.mockup || c.askMeta?.[it.id]?.plan || c.askMeta?.[it.id]?.mockup) continue
+    it.answer = 'deny'; it.expired = true
+    if (c.askMeta?.[it.id]) { const { [it.id]: _, ...rest } = c.askMeta; c.askMeta = Object.keys(rest).length ? rest : undefined }
+  }
+}
