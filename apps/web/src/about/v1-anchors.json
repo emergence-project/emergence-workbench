@@ -41,7 +41,7 @@
  "network/1": "network/people",
  "network/2": "network/person-page",
  "network/3": "network/author-details",
- "settings/1": "settings/parts",
+ "settings/1": "settings/agent-settings",
  "settings/several-devices": "settings/several-devices",
  "principles/working": "principles/working-principles",
  "principles/design": "principles/design-principles",

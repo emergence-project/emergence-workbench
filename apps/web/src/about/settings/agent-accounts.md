@@ -1,0 +1,121 @@
+---
+id: agent-accounts
+card: feature
+tier: core
+status: done
+definition: layout/settings
+component: 설정
+title: { ko: 에이전트 계정과 기기관리, en: Agent accounts and devices }
+goal:
+  ko: 사용자는 기기마다 로그인한 에이전트 계정과 API 키를 한 쪽에서 더하고 지우며, 계정마다 남은 한도를 본다.
+  en: The user adds and removes the agent accounts signed in on each device and the API keys on one page, and sees each account's remaining limit.
+summary:
+  ko: 기기별 계정 표(줄 하나가 한 기기에 로그인한 계정 하나)와 API 키 절입니다. Claude 구독 · Claude 콘솔 · Codex 계정을 더하고, 콘솔 계정은 이번 달 추정 비용을 월 한도와 견줍니다. 질문에 답할 AI와 그 API 키, ChatGPT로 연결도 여기 있고, /usage는 계정마다 쓴 양을 보입니다.
+  en: A table of accounts per device (one row is one account signed in on one device) and an API keys section. The user adds Claude subscription, Claude Console and Codex accounts, and a Console account compares this month's estimated cost with a monthly limit. AI for questions with its API keys and Connect ChatGPT are here too, and /usage shows each account's usage.
+code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, apps/web/src/AgentAccountRemote.tsx, apps/web/src/AgentAccountRoles.tsx, apps/web/src/ClaudeAccountsSettings.tsx, apps/web/src/AiKeySettings.tsx, apps/web/src/AgentUsageCard.tsx, apps/web/src/accountOrder.ts, apps/server/src/claudeAccounts.ts, apps/server/src/routes/claudeAccounts.ts, apps/server/src/aiKey.ts, apps/server/src/ask.ts, apps/server/src/codexCli.ts]
+---
+<!-- ko -->
+- 이 쪽은 **기기별 계정** · **API 키** 두 절입니다.
+  - 여러 기기로 쓰기가 꺼진 맥(새 설치의 기본, 12/2)에서는 쪽 이름이 **에이전트 계정**, 첫 절이 **이 맥의 계정**입니다. 같은 표에서 「기기」 칸이 「한도」 칸이 되어 기기 이름 없이 한도만 보이고, 다른 기기의 계정 줄과 다른 기기에 더하기가 없습니다.
+- **기기별 계정**은 표 하나(계정 | 기기 | 역할 | 관리)이고, 줄 하나가 한 기기에 로그인한 계정 하나입니다(12/1, 그 전에는 서버 · 이 맥 · 다른 기기 · Claude · Codex로 나뉜 절 여럿).
+  - 계정 칸은 로고 · 이름 · 요금제 태그와 이메일입니다. 기기 기본 로그인(이 컴퓨터의 Claude Code · Codex 로그인)은 이메일 앞부분을 이름으로 씁니다.
+  - 기기 칸은 기기 이름 · 로그인 점 · 5시간 · 이번 주 한도 막대(콘솔은 이번 달 추정)입니다. 역할 칸은 그 계정이 쓰이는 대화 종류이고 읽기만 합니다(고르기는 [대화 기본 설정](#/about/settings/conversation-defaults)).
+  - 관리 칸: 이 컴퓨터에 더한 계정은 로그인 · 제거입니다. 기기 기본 로그인은 **터미널에서 로그인**으로, 앱 안 터미널에 `claude auth login` · `codex login`을 넣기만 하고 Enter는 사용자가 누릅니다. 터미널을 쓸 수 없는 화면이면 Claude는 안내 글, Codex는 「다른 계정으로」입니다. 서버 · 다른 기기에 앱으로 더한 계정도 여기서 제거합니다(12/2). 그 기기의 기본 로그인만 「그 기기에서」입니다.
+  - 처음 차례는 서버 → 이 맥 → 다른 기기이고 사용자가 줄 차례를 바꿀 수 있습니다(12/4). 꺼진 기기는 흐립니다. 로그인 중 코드 넣기와 콘솔 어긋남은 그 줄 아래 한 줄에 보입니다. 폰 폭에서는 줄마다 카드로 접힙니다.
+- **계정 추가**는 종류(Claude 구독 · Claude 콘솔 · Codex), 이름, 콘솔이면 월 한도를 받습니다.
+- **콘솔 계정**(11/30, 「Claude 콘솔」 = API 사용량 청구)은 그 계정 폴더에서 `claude auth login --console`로 로그인합니다. 그 계정으로 도는 대화는 Anthropic 콘솔의 크레딧 · API 사용량으로 청구됩니다.
+  - 키는 로그인이 만들고 Claude Code가 그 폴더(맥은 키체인)에 둡니다. 앱은 키를 받거나 저장하지 않습니다.
+  - 줄에는 5시간 · 이번 주 막대 대신 **이번 달 추정**(그 계정으로 돈 대화의 추정 비용 합) / 적어 둔 월 한도 막대, 한도를 고치는 연필, 「콘솔에서 보기」가 있습니다. 정확한 값은 콘솔입니다.
+  - 80%를 넘으면 막대가 주의 색이 되고 계정 단추에 회색 점이 붙습니다(12/2).
+  - 콘솔로 더했는데 브라우저에서 구독 조직으로 이어져 구독으로 로그인되면, 줄에 그렇다고 적고 「로그인」을 다시 보입니다.
+  - 콘솔 한도나 크레딧이 다 되면 그 대화의 차례가 멈추고, 할 일(콘솔에서 한도 늘리기 · 크레딧 채우기 · 다른 계정으로 바꾸기)을 적습니다.
+- **API 키** 절(옛 이름 「AI API 키」 · 「질문 답변용 키」)에서 Gemini · Claude API 키를 넣고 바꾸고 지웁니다. 화면에는 끝 네 자만 보이고, 질문에 쓰는 키에는 「질문에 답하는 중」이 붙습니다(11/20). 키는 이 컴퓨터의 앱 설정 폴더(`ai-key.json`)에만 둡니다(11/8). 처음 넣은 키는 바로 골라집니다.
+- **질문에 답할 AI**(API 키 절 맨 위, 12/1 전에는 연결 쪽)에서 이 컴퓨터의 Claude · Codex(ChatGPT) · Gemini · Claude API 가운데 연결해 둔 것 하나를 고릅니다. 그러면 Claude Code가 없는 컴퓨터에서도 논문 · 노트에 남긴 질문에 이 앱이 그 AI를 직접 불러 답합니다.
+  - 질문이 가리키는 PDF나 노트를 요청에 붙이고(PDF는 글을 뽑아 붙임), 답은 그 AI 이름으로 질문 아래에 붙습니다.
+  - 이름 앞에 그 회사 로고가 붙습니다. ChatGPT · Codex가 나오는 고르기 · 「ChatGPT로 연결」 · 계정 줄에는 OpenAI 로고입니다(11/10).
+- **ChatGPT로 연결**은 키 대신 OpenAI의 Codex를 처음 한 번 받고(약 180MB, 맥에 ChatGPT 앱이나 npm으로 깐 codex가 있으면 그것을 씀), 브라우저에서 ChatGPT 유료 계정으로 로그인하면 그 요금제 안에서 답합니다. 같은 `~/.codex` 로그인이라 Codex 기기 기본 로그인 줄과 한 줄이고, Codex가 없거나 로그인 전이면 그 줄 아래에 보입니다(11/20부터 12/1 전까지는 계정 페이지).
+- 계정마다 얼마나 썼는지는 대화 입력란의 `/usage`로 봅니다(11/30). 앱이 받아 에이전트에게 보내지 않고, 대화에 **계정별 사용량** 카드(계정마다 이름 · 요금제 · 맡은 대화 종류 · 이 대화의 계정 표시, 5시간 · 이번 주 막대와 다시 차는 때, 이 쪽으로 가는 줄)를 붙입니다.
+  - 로그인한 계정마다 그 계정 폴더로 Claude Code에 사용량을 물어 읽고, 읽은 값은 이 쪽의 막대에도 남습니다. 전에는 한도가 바뀔 때 오는 알림의 창 하나만 적어, 그 알림이 오지 않은 계정은 막대가 비어 있었습니다.
+  - `/usage`를 치지 않아도 화면에서 계정 목록을 열 때, 값이 없거나 30분보다 오래된 계정만 앱이 뒤에서 한 계정씩 차례로 물어 채우고 목록을 바로 다시 그립니다. 못 받은 계정은 30분부터 두 배씩 6시간까지 쉬었다 다시 묻고, 앱을 닫으면 멈춥니다(11/30). 에이전트 대화가 같은 목록을 읽을 때는 채우지 않습니다.
+### 목적
+- 에이전트 계정은 기기마다 로그인이 다르고, 구독 · 콘솔 · API 키마다 한도와 청구가 다릅니다.
+### 의도
+- 어느 기기에 어느 계정이 로그인했고 얼마나 남았는지를 한 표로 보고, 키는 앱이 들고 있지 않게 합니다.
+### 종결 조건
+- 사용자는 에이전트 계정과 기기관리를 실제 연구에 쓴다.
+- 사용자는 계정을 더하고 로그인하고 지우는 일을 이 쪽에서 마친다.
+- 사용자는 콘솔 계정의 이번 달 추정 비용이 한도에 가까워지면 알아챈다.
+- Claude Code가 없는 컴퓨터에서도 사용자가 남긴 질문에 고른 AI가 답한다.
+### 범위 밖
+- 대화 종류마다 어느 계정을 쓸지는 [대화 기본 설정](#/about/settings/conversation-defaults)에서 고릅니다.
+- 콘솔의 정확한 비용은 Anthropic 콘솔이 정본입니다.
+### 중단 조건
+- 사용자가 에이전트 계정을 각 에이전트 앱의 로그인에만 맡기는 편이 낫다고 판단할 때.
+### 지킬 것
+- 콘솔 계정의 키는 앱이 받거나 저장하지 않습니다. 로그인이 만들고 Claude Code가 그 폴더(맥은 키체인)에 둡니다.
+- API 키는 이 컴퓨터의 `ai-key.json`에만 두고, 화면에는 끝 네 자만 보입니다.
+- 터미널에서 로그인은 명령을 넣기만 하고 Enter는 사용자가 누릅니다.
+- `/usage`는 에이전트에게 보내지 않습니다.
+- 사용량을 뒤에서 채우는 것은 화면이 계정 목록을 열 때만이고, 에이전트 대화가 읽을 때는 채우지 않습니다.
+### 결정
+- 2026-11-08 질문에 답할 AI의 API 키는 이 컴퓨터의 앱 설정 폴더(`ai-key.json`)에만 두고 화면에는 끝 네 자만 보인다.
+- 2026-11-10 AI 이름 앞에 그 회사 로고를 붙이고, ChatGPT · Codex에는 OpenAI 로고를 쓴다.
+- 2026-11-20 API 키 절이 질문에 쓰는 키에 「질문에 답하는 중」을 보인다.
+- 2026-11-30 콘솔 계정(API 사용량 청구)을 더하고, 키는 앱이 받지 않는다.
+- 2026-11-30 `/usage`가 계정마다 Claude Code에 사용량을 물어 계정별 사용량 카드를 붙이고, 계정 목록을 열 때 오래된 값을 뒤에서 채운다. 까닭: 한도 알림이 오지 않은 계정은 막대가 비어 있었다.
+- 2026-12-01 기기별 계정을 표 하나로 모으고(시안 「에이전트 설정 탭 넷」), 질문에 답할 AI 줄을 API 키 절 맨 위로, ChatGPT로 연결을 Codex 기기 기본 로그인 줄로 옮긴다. API 키 절의 이름을 바꾼 까닭: 콘솔 계정의 API 사용량 청구와 헷갈리지 않게.
+- 2026-12-02 여러 기기로 쓰기가 꺼진 맥에서는 쪽 이름을 「에이전트 계정」으로, 기기 칸을 한도 칸으로 보인다. 서버 · 다른 기기에 앱으로 더한 계정도 여기서 지운다. 콘솔 80%를 넘으면 계정 단추에 회색 점을 붙인다.
+- 2026-12-04 계정 줄의 차례를 사용자가 바꿀 수 있다.
+
+<!-- en -->
+- This page has two sections, **Accounts per device** and **API keys**.
+  - On a Mac with Use on several devices off (the default on a new install, 12/2), the page is called **Agent accounts** and its first section **Accounts on This Mac**. In the same table the Device column becomes a Limit column showing only the limits, without device names, and there are no rows for other devices and no adding to another device.
+- **Accounts per device** is one table (Account | Device | Role | Manage), where each row is one account signed in on one device (12/1; before, several sections for the server, this Mac, other devices, Claude and Codex).
+  - The Account cell has the logo, the name, a plan tag and the email. A device's default sign-in (this computer's Claude Code or Codex sign-in) uses the part of the email before @ as its name.
+  - The Device cell has the device name, a sign-in dot and the 5-hour and weekly bars (this month's estimate for Console). The Role cell shows the conversation kinds using that account and is read only (chosen in [Conversation defaults](#/about/settings/conversation-defaults)).
+  - Manage: an account added on this computer has Sign in and Remove. The default sign-in has **Sign in in terminal**, which puts `claude auth login` or `codex login` in the app's terminal and leaves Enter to the user. Where the terminal is not available, Claude shows a hint and Codex keeps Switch account. Accounts added with the app on the server or another device can also be removed here (12/2). Only a device's default sign-in says "On that device".
+  - Rows start as server → this Mac → other devices, and the user can reorder them (12/4). Devices that are off are dimmed. Sign-in codes and a Console mismatch show on a line under the row. At phone width each row folds into a card.
+- **Add account** takes a kind (Claude subscription, Claude Console, Codex), a name, and for Console a monthly limit.
+- A **Console account** (11/30, "Claude Console" = API usage billing) signs in with `claude auth login --console` in its account folder. Conversations on it are billed to Anthropic Console credits and API usage.
+  - The sign-in creates the key and Claude Code keeps it in that folder (the Keychain on a Mac). The app never receives or stores a key.
+  - Instead of the 5-hour and weekly bars, its row shows **This month (est.)** (the summed estimated cost of conversations on it) against the monthly limit the user entered, a pencil to edit the limit, and "Open in Console". The Console has the exact amount.
+  - Above 80% the bar turns to the caution color and the account button gets a gray dot (12/2).
+  - If an account added as Console ends up signed in with a subscription (the browser went to the subscription organization), the row says so and shows Sign in again.
+  - When the Console limit or credits run out, that conversation's turn stops with what to do (raise the limit or add credits on the Console, or switch to another account).
+- The **API keys** section (formerly "AI API keys" and "Keys for answering questions") adds, changes and removes Gemini and Claude API keys. The screen shows only the last four characters, and the key in use says "Answering questions" (11/20). Keys stay only in this computer's app settings folder (`ai-key.json`, 11/8). The first key the user adds is picked at once.
+- Under **AI for questions** (at the top of the API keys section; before 12/1 on Connections) the user picks one of Claude on this computer, Codex (ChatGPT), Gemini or Claude API that is connected. The app then calls that AI itself for questions left on papers and notes, even on a computer without Claude Code.
+  - It attaches the PDF or note the question points to (PDFs as extracted text), and the answer appears under the question with that AI's name.
+  - Each name has its company's logo. The OpenAI logo goes with ChatGPT and Codex in the picker, Connect ChatGPT and the account row (11/10).
+- **Connect ChatGPT** needs no key: it downloads OpenAI's Codex once (about 180 MB; on a Mac, a codex from the ChatGPT app or npm is used if present), then the user signs in with a paid ChatGPT account in the browser and answers come out of that plan. It is the same `~/.codex` sign-in, so it is part of the Codex default sign-in row, shown under it when Codex is missing or signed out (from 11/20 until 12/1 on the Account page).
+- How much each account has used is shown by `/usage` in a conversation's input box (11/30). The app handles it without sending it to the agent and adds a **Usage per account** card to the conversation (each account's name, plan, conversation kinds it serves, a mark on this conversation's account, the 5-hour and weekly bars with when they refill, and a line leading to this page).
+  - It asks Claude Code for the usage of each signed-in account through that account's folder, and what it reads also fills the bars on this page. Before, only the one window in the notice sent when a limit changed was kept, so an account that never got that notice had empty bars.
+  - Even without `/usage`, when the account list opens on the screen the app asks in the background, one account after another, only for accounts with no value or one older than 30 minutes, and redraws the list at once. An account that could not be read waits 30 minutes, then twice as long each time up to 6 hours, and it stops when the app closes (11/30). When an agent conversation reads the same list, nothing is asked.
+### Purpose
+- Agent accounts are signed in differently on each device, and subscriptions, Console accounts and API keys each have their own limits and billing.
+### Intent
+- See in one table which account is signed in on which device and how much is left, and keep keys out of the app's hands.
+### Done when
+- The user actually uses Agent accounts and devices in their research.
+- The user adds, signs in and removes accounts on this page.
+- The user notices when a Console account's estimated cost this month nears its limit.
+- Even on a computer without Claude Code, the picked AI answers the questions the user left.
+### Out of scope
+- Which account each conversation kind uses is chosen in [Conversation defaults](#/about/settings/conversation-defaults).
+- The Anthropic Console is the source of truth for exact Console costs.
+### Stop when
+- The user decides it is better to leave agent accounts to each agent app's own sign-in.
+### Keep
+- The app never receives or stores a Console account's key. The sign-in creates it and Claude Code keeps it in that folder (the Keychain on a Mac).
+- API keys stay only in this computer's `ai-key.json`, and the screen shows only the last four characters.
+- Sign in in terminal only puts the command in; the user presses Enter.
+- `/usage` is never sent to the agent.
+- Usage is filled in the background only when the screen opens the account list, never when an agent conversation reads it.
+### Decisions
+- 2026-11-08 API keys for AI for questions stay only in this computer's app settings folder (`ai-key.json`), and the screen shows only the last four characters.
+- 2026-11-10 Each AI name has its company's logo, and ChatGPT and Codex use the OpenAI logo.
+- 2026-11-20 The API keys section marks the key used for questions with "Answering questions".
+- 2026-11-30 Console accounts (API usage billing) are added, and the app never receives their key.
+- 2026-11-30 `/usage` asks Claude Code for each account's usage and adds a Usage per account card, and opening the account list fills old values in the background. Why: accounts that never got a limit notice had empty bars.
+- 2026-12-01 Accounts per device become one table (mockup "four agent settings tabs"), AI for questions moves to the top of the API keys section, and Connect ChatGPT joins the Codex default sign-in row. The API keys section was renamed so it is not confused with a Console account's API usage billing.
+- 2026-12-02 On a Mac with Use on several devices off, the page is called "Agent accounts" and the Device column shows limits. Accounts added with the app on the server or another device can be removed here. Above 80% of a Console limit the account button gets a gray dot.
+- 2026-12-04 The user can reorder the account rows.

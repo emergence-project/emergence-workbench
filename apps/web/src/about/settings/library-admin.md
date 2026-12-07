@@ -1,0 +1,103 @@
+---
+id: library-admin
+card: feature
+tier: core
+status: done
+definition: layout/settings
+component: 설정
+title: { ko: 라이브러리 관리, en: Library settings }
+goal:
+  ko: 사용자는 라이브러리 폴더 · 지식 · 논문 · 그림의 자리와 상태를 한 쪽에서 보고, git 저장소가 아닌 라이브러리를 무엇이 담기는지 보고 나서 로컬 git 저장소로 시작한다.
+  en: The user sees where the library folder, knowledge, papers and figures live and how they stand on one page, and starts a library that is not a git repository as a local one after seeing what it will hold.
+summary:
+  ko: 라이브러리 폴더(경로 · Git), 지식(개념노트 수 · Obsidian Study), 논문(PDF 폴더 추가 · 제거), 그림(보관한 그림 수) 네 절입니다. git 저장소가 아닌 라이브러리는 「git 저장소로 시작」으로 커밋할 것과 빼는 것을 미리 보고, 「시작」을 눌러야 로컬 저장소를 만들어 첫 커밋을 합니다.
+  en: Four sections: Library folder (path, Git), Knowledge (concept note count, Obsidian Study), Papers (add or remove PDF folders) and Figures (stored figure count). For a library that is not a git repository, Start Git repository previews what will be committed and left out, and only Start makes a local repository with a first commit.
+code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/web/src/PdfFolderSettings.tsx, apps/web/src/LibraryLink.tsx, apps/server/src/libraryGitPlan.ts, apps/server/src/libraryGitStart.ts, apps/server/src/routes/library.ts]
+---
+<!-- ko -->
+- 라이브러리 관리는 네 절이고, 절마다 설명 한 줄과 줄 카드 하나입니다(11/29).
+  - **라이브러리 폴더**: 경로 · Git 줄. 경로는 계정 › 공용 라이브러리에서 정하고 앱 설정 파일 `config.yaml`의 `library:`에 적힙니다.
+  - **지식**: 개념노트 수 · Obsidian Study 원본 줄.
+  - **논문**: PDF 폴더 추가 · 제거, iCloud · Google Drive · 이 맥 표시. 하나도 적지 않으면 라이브러리 안의 pdfs 폴더를 「기본」으로 씁니다. 다른 컴퓨터에 적어 둔 폴더 가운데 이 컴퓨터에도 있는 것은 「다른 컴퓨터에서 쓰는 폴더」에서 ＋ 추가 한 번으로 더합니다(11/20).
+  - **그림**: Git에 보관한 그림 수 · iCloud · Google Drive 줄. 사진 · 스캔 폴더 연결은 나중에 지원해 「연결하기」가 흐립니다(자리만).
+- 라이브러리 폴더가 git 저장소가 아니면 Git 줄에 「에이전트가 있던 문단을 고치면 제안으로 옵니다」를 함께 적습니다(12/1).
+- 그때 **git 저장소로 시작**을 누르면 무엇을 커밋하는지가 펼쳐집니다.
+  - 커밋할 파일 수.
+  - 빼는 것이 종류마다 한 줄씩: 라이브러리 안 PDF 폴더와 그 안 파일 수 · 1MB 넘는 파일 · 안의 다른 git 저장소(담지 않음) · 비밀값으로 보이는 이름의 파일(`.env` · 열쇠 파일 등) · 맥이 남긴 파일(`.DS_Store` · `._*`). 경로는 종류마다 5개까지와 「외 n개」입니다.
+  - 커밋하지만 확인할 파일(`.key`: 열쇠 파일일 수도 Keynote 문서일 수도 있음)과, 함께 커밋하는 맨 위 숨김 항목(`.obsidian/` 등).
+- **시작**을 눌러야 그 폴더를 로컬 git 저장소로 만들어 첫 커밋을 합니다(12/1).
+  - 담을 파일의 이름과 빼는 것(분류)이 사용자가 본 미리보기와 같을 때만 만듭니다. 파일 내용이 바뀐 것은 보지 않고 지금 내용을 커밋합니다. 달라졌으면 만들지 않고 까닭과 새 미리보기를 보입니다.
+  - 빼는 것은 `.gitignore` 뒤에 한 줄씩 붙이고, 있던 내용은 바이트 그대로 둡니다. 원격 · 올리기는 하지 않습니다.
+  - 앱이 저절로 만들지는 않고, 라이브러리가 있는 컴퓨터의 화면에서 누를 때만 만듭니다(다른 기기에서 연 화면으로는 안 됨).
+  - 이미 저장소이거나 다른 저장소 안의 폴더이면 단추가 없습니다. 이 컴퓨터에서 git을 쓸 수 없으면 단추 자리에 「이 컴퓨터에 git이 없음」이 보입니다.
+  - 문서 · 데스크톱 · 사진 · iCloud Drive나 외장 디스크 맨 위 같은 큰 폴더, 커밋할 파일이 2만 개를 넘는 폴더, `.gitignore`가 링크인 폴더, `.gitattributes`에 filter(Git LFS 등)가 있는 폴더는 거절하고 까닭을 미리보기 자리에 보입니다.
+  - 저장소는 라이브러리 안의 임시 폴더(`.rw-git-start-…`)에서 다 만든 뒤, `.git`이 없을 때만 한 번에 제자리에 놓습니다. 만드는 동안 사용자의 git 훅 · 템플릿 · 필터 프로그램은 돌리지 않습니다.
+  - 실패하거나 그사이 다른 쪽이 `.git`을 만들었으면 앱이 만들던 것만 치웁니다. 라이브러리의 파일 · `.gitignore` · 다른 쪽의 `.git`은 건드리지 않습니다.
+  - 계정 동기화가 도는 동안에는 시작하지 않습니다.
+### 목적
+- 라이브러리의 자리와 상태가 여러 화면에 흩어지면 어디가 비었는지 알기 어렵고, git 저장소가 아닌 라이브러리는 에이전트가 고친 것을 되돌릴 수 없습니다.
+### 의도
+- 라이브러리의 자리와 상태를 한 쪽에 모으고, git 저장소로 시작하는 것은 사용자가 무엇이 담기는지 본 뒤 직접 누를 때만 합니다.
+### 종결 조건
+- 사용자는 라이브러리 관리를 실제 연구에 쓴다.
+- 사용자는 미리보기를 보고 라이브러리를 로컬 git 저장소로 시작한다.
+- 사용자는 PDF 폴더를 더하고 지운다.
+### 범위 밖
+- 원격 저장소를 만들거나 올리지 않습니다.
+- 사진 · 스캔 폴더 연결은 아직 없습니다.
+### 중단 조건
+- 사용자가 라이브러리를 git 밖에서만 다루는 편이 낫다고 판단할 때.
+### 지킬 것
+- git 저장소로 시작은 사용자가 미리보기를 보고 「시작」을 누를 때만, 라이브러리가 있는 컴퓨터의 화면에서만 합니다.
+- 미리보기와 담을 파일 이름 · 빼는 것이 다르면 만들지 않습니다.
+- `.gitignore`의 있던 내용은 바이트 그대로 두고, 빼는 것은 뒤에 붙입니다.
+- 실패해도 라이브러리의 파일 · `.gitignore` · 다른 쪽의 `.git`은 건드리지 않고, 사용자의 git 훅 · 템플릿 · 필터 프로그램은 돌리지 않습니다.
+- 큰 폴더와 위험한 폴더(파일 2만 개 초과 · 링크 `.gitignore` · filter가 있는 `.gitattributes`)는 거절합니다.
+### 결정
+- 2026-11-20 PDF 폴더를 하나도 적지 않으면 라이브러리 안의 pdfs 폴더를 기본으로 쓰고, 다른 컴퓨터에 적어 둔 폴더는 ＋ 추가 한 번으로 더한다.
+- 2026-11-29 라이브러리 관리의 절마다 설명 한 줄과 줄 카드 하나로 맞춘다.
+- 2026-12-01 git 저장소가 아닌 라이브러리는 「git 저장소로 시작」으로 미리 보고 「시작」을 눌러야 로컬 저장소를 만든다. Git 줄에 에이전트가 고친 문단이 제안으로 온다는 것을 적는다.
+
+<!-- en -->
+- Library settings has four sections, each with one line of description and one row card (11/29).
+  - **Library folder**: Path and Git rows. The path is set in Account › Shared library and kept under `library:` in the app settings file `config.yaml`.
+  - **Knowledge**: concept note count and Obsidian Study source rows.
+  - **Papers**: add or remove PDF folders, marked iCloud, Google Drive or this Mac. With no folder set, the pdfs folder inside the library is used as the Default. Folders set on the user's other computers that also exist here appear under Folders used on your other computers and are added with one ＋ Add (11/20).
+  - **Figures**: the count of figures stored in Git and iCloud and Google Drive rows. Linking photo and scan folders is coming later, so Link is dimmed (a placeholder).
+- When the library folder is not a git repository, the Git row also says "Agent edits to existing paragraphs come as suggestions" (12/1).
+- Then **Start Git repository** shows what will be committed.
+  - The file count.
+  - What is left out, one line per kind: PDF folders inside the library with their file count, files over 1 MB, other git repositories inside (not included), files whose names look like secrets (`.env`, key files and so on), and files left by macOS (`.DS_Store`, `._*`). Up to five paths per kind, then "and n more".
+  - Files that are committed but worth checking (`.key`: a key file or a Keynote document), and the hidden top-level items that are committed (`.obsidian/` and the like).
+- Only **Start** makes the folder a local git repository with a first commit (12/1).
+  - It works only while the names of the files to commit and what is left out match the preview the user saw. Changed file contents are not compared; the current contents are committed. Otherwise nothing is made, and the reason and a new preview are shown.
+  - Left-out files are appended to `.gitignore` one line each, and what was there stays byte for byte. Nothing is pushed to a remote.
+  - The app never does this on its own, and only from the screen of the computer that holds the library (not from a screen opened on another device).
+  - A folder that is already a repository or sits inside another one has no button. On a computer where git cannot be used, the button's place says "No Git on this computer".
+  - Broad folders like Documents, Desktop, Pictures or the top of iCloud Drive or an external disk, folders with more than 20,000 files to commit, folders whose `.gitignore` is a link, and folders whose `.gitattributes` sets a filter (Git LFS and the like) are refused, with the reason shown in the preview's place.
+  - The repository is built in a temporary folder inside the library (`.rw-git-start-…`) and put in place in one step only when there is no `.git`. The user's git hooks, templates and filter programs are not run while it is built.
+  - If it fails or something else made a `.git` meanwhile, only what the app was making is removed. The library's files, `.gitignore` and the other `.git` are left untouched.
+  - It does not start while account sync is running.
+### Purpose
+- When where the library lives and how it stands are spread over several screens, gaps are hard to see, and in a library that is not a git repository agent edits cannot be undone.
+### Intent
+- Gather the library's places and state on one page, and start a git repository only when the user presses it after seeing what it will hold.
+### Done when
+- The user actually uses Library settings in their research.
+- The user sees the preview and starts the library as a local git repository.
+- The user adds and removes PDF folders.
+### Out of scope
+- No remote repository is made or pushed to.
+- Linking photo and scan folders does not exist yet.
+### Stop when
+- The user decides it is better to keep the library outside git only.
+### Keep
+- Start Git repository runs only when the user presses Start after the preview, and only from the screen of the computer that holds the library.
+- If the file names to commit or what is left out differ from the preview, nothing is made.
+- What was in `.gitignore` stays byte for byte, and left-out files are appended.
+- Even on failure, the library's files, `.gitignore` and the other `.git` are not touched, and the user's git hooks, templates and filter programs are not run.
+- Broad and risky folders (more than 20,000 files, a linked `.gitignore`, a `.gitattributes` with a filter) are refused.
+### Decisions
+- 2026-11-20 With no PDF folder set, the pdfs folder inside the library is the default, and folders set on other computers are added with one ＋ Add.
+- 2026-11-29 Each Library settings section has one line of description and one row card.
+- 2026-12-01 A library that is not a git repository is previewed with Start Git repository, and a local repository is made only when the user presses Start. The Git row says that agent edits to existing paragraphs come as suggestions.

@@ -1,0 +1,97 @@
+---
+id: automatic-work
+card: feature
+tier: core
+status: done
+definition: layout/settings
+component: 설정
+title: { ko: 자동으로 하는 일과 알림, en: Automatic work and notifications }
+goal:
+  ko: 사용자는 질문 · 지시 · 앱 피드백을 에이전트가 언제 맡을지 정하고, 앱 창을 보지 않을 때도 에이전트가 사용자를 기다리면 알림을 받는다.
+  en: The user sets when agents take on questions, instructions and app feedback, and gets a notification when an agent waits for them while they are not looking at the app window.
+summary:
+  ko: 권한과 자동화 범위 쪽의 카드 하나입니다. 기록의 질문과 지시에 이 맥의 Claude가 언제 답할지(직접 부탁 · 바로 · 하루 한 번)를 따로 고르고, 앱 저장소가 있는 맥에서는 앱 피드백을 언제 맡기고 합칠지와 한 차례 한도, 클라우드에서 처리를 고릅니다. 알림은 이 브라우저에만 저장됩니다.
+  en: One card on the Permissions and automation page. The user picks separately when Claude on this Mac answers questions and instructions from records (when asked, right away, once a day), and on a Mac with the app repository when feedback is handed off and merged, the time limit per turn and Handle in the cloud. Notifications are saved only in this browser.
+code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/FeedbackAgentLine.tsx, apps/web/src/feedbackNotify.ts, apps/web/src/AgentChats.tsx, apps/server/src/instructions.ts, apps/server/src/feedbackCloud.ts, apps/server/src/routes/settings.ts]
+---
+<!-- ko -->
+- **자동으로 하는 일**은 카드 하나에 질문 처리 · 지시 처리 · 자동 검토와, 앱 저장소가 있는 맥이면 앱 피드백 묶음입니다(12/1 전에는 따로 된 쪽). 줄마다 설명은 한 줄이고(11/29), 자세한 동작은 이 절에 둡니다. 자동 검토는 [권한과 자동화 범위](#/about/settings/agent-permissions)에 있습니다.
+- 기록의 질문 · 지시에 이 맥의 Claude가 언제 답할지를 **질문 처리** · **지시 처리** 두 줄에서 따로 고릅니다: 직접 부탁 · 바로 · 하루 한 번(하루 한 번이면 그 시각, 10/29). 하나마다 Claude 사용량이 듭니다.
+  - **질문 처리**: 질문은 파일을 읽기만 합니다. 바로면 남기거나 이어 쓰는 즉시 답하고, 직접 부탁이면 다음에 일하는 에이전트가 집어 갑니다. 어느 쪽이든 기록의 반짝이(에이전트에게 보내기)로 지금 보낼 수 있습니다.
+  - **지시 처리**는 예전에 기록에 남긴 지시와 에이전트가 이어 쓴 지시에 씁니다. 새 지시는 에이전트 탭 입력란에서 바로 보냅니다. 노트를 고치면 수정 검토에서 승인하고, 한 번에 하나씩 합니다.
+  - 하루 한 번은 고른 시각에 모든 프로젝트에서 모아 하며, 그때 맥과 앱이 켜져 있어야 합니다.
+- 앱 저장소가 있는 맥에는 같은 카드에 **앱 피드백** 묶음이 더 있습니다.
+  - 언제 맡길지: 끔 · 누를 때 · 자동. 누를 때면 피드백 화면의 「에이전트에게 맡기기」로만 맡깁니다. 자동이면 새 차례가 생길 때 · 코멘트를 저장할 때, 남은 메모리만큼 에이전트 차례인 것을 가장 최근에 손댄 것부터 동시에 맡기고, 앞서 맡은 대화가 있으면 그 대화에 잇습니다. 피드백 머리줄의 「자동 처리」 스위치도 이 값을 바꿉니다.
+  - 언제 합칠지: CI 초록이면 · 승인한 뒤 · 늘 내가.
+  - 한 차례 한도: 10 · 20 · 30 · 60분이고, 넘으면 멈춥니다. 피드백 처리 대화에만 먹고 다른 대화에는 한도가 없습니다(12/1부터 화면 글에도 적음).
+  - CI가 빨강이면 실패 기록을 그 대화에 두 번까지 다시 보냅니다.
+  - 질문 · 제안은 답만 하고 코드는 고치지 않습니다.
+  - 서버로 정한 컴퓨터가 있으면 맡기기는 서버에서 합니다. 그때 맡기기 · 합치기 · 한도는 서버의 값이라, 여기서 바꾸면 서버가 바뀝니다.
+  - **클라우드에서 처리**(스위치)를 켜면 claude.ai의 정기 작업이 밤마다 한 번 에이전트 차례인 피드백을 답하고 고쳐 PR을 합칩니다(맥이 꺼져 있어도). 이 맥의 자동 처리는 클라우드가 먼저 맡은 항목만 건너뜁니다. 두 맥이 같은 값을 씁니다.
+  - 잘못 고쳤으면 피드백 화면의 「수정」이 다음 차례가 됩니다. 합친 새 버전으로 다시 시작하는 때는 [앱 업데이트](#/about/settings/updates)가 정합니다.
+- **알림**(스위치)은 이 브라우저에만 저장됩니다. 앱 창을 보고 있지 않을 때 에이전트가 답을 마치거나, 허락 · 계획 승인을 기다리거나, 오류로 멈추면 맥 알림을 띄우고, 누르면 그 대화가 열립니다.
+  - 관리자 앱의 피드백 알림은 새로 「확인 필요」가 된 항목마다 한 번이고, 누르면 피드백 화면이 열립니다.
+### 목적
+- 질문 · 지시 · 피드백을 사용자가 하나하나 맡기면 손이 많이 가고, 저절로 맡기면 사용량과 합치기를 사용자가 다스려야 합니다.
+### 의도
+- 에이전트가 언제 일을 집어 갈지를 일의 종류마다 고르고, 사용자를 기다리는 때에는 알립니다.
+### 종결 조건
+- 사용자는 자동으로 하는 일과 알림을 실제 연구에 쓴다.
+- 사용자가 고른 때에 질문 · 지시 · 피드백이 에이전트에게 맡겨진다.
+- 사용자는 앱 창을 보지 않을 때도 에이전트가 기다리는 것을 알림으로 안다.
+### 범위 밖
+- 피드백을 처리하는 규칙 자체는 [피드백](#/about/feedback/overview)이 다룹니다.
+### 중단 조건
+- 사용자가 모든 일을 직접 맡기는 편이 낫다고 판단할 때.
+### 지킬 것
+- 질문은 파일을 읽기만 합니다.
+- 지시로 노트를 고치면 수정 검토에서 승인하고, 한 번에 하나씩 합니다.
+- 피드백의 질문 · 제안은 답만 하고 코드는 고치지 않습니다.
+- 한 차례 한도는 피드백 처리 대화에만 먹습니다.
+- 이 맥의 자동 처리는 클라우드가 먼저 맡은 항목을 건너뜁니다.
+- 알림 값은 이 브라우저에만 저장됩니다.
+### 결정
+- 2026-10-29 기록의 질문 · 지시에 이 맥의 Claude가 답할 때를 직접 부탁 · 바로 · 하루 한 번으로 따로 고른다.
+- 2026-11-29 이 부분의 줄은 설명 한 줄씩이고, 자세한 동작은 소개에 둔다.
+- 2026-12-01 자동으로 하는 일을 권한과 자동화 범위 쪽의 카드 하나로 모으고, 한 차례 한도가 피드백 처리 대화에만 먹는다는 것을 화면 글에도 적는다.
+
+<!-- en -->
+- **Automatic work** is one card with Questions, Instructions, Automatic review and, on a Mac with the app repository, an App feedback group (before 12/1, a page of its own). Each row has one line of description (11/29), and the detailed behavior is in this section. Automatic review is described in [Permissions and automation](#/about/settings/agent-permissions).
+- When Claude on this Mac answers questions and instructions from records is set separately in the **Questions** and **Instructions** rows: when asked, right away, or once a day (at a chosen time, 10/29). Each one uses Claude usage.
+  - **Questions**: questions only read files. With Right away it answers as soon as the user leaves or continues one; with When asked the next agent at work picks them up. Either way the user can send one now with the sparkle (Send to agent) on the record.
+  - **Instructions** covers instructions left in records earlier and ones an agent continued. New instructions go straight from the Agent tab input box. Note changes wait for the user's approval in Edit review, and one runs at a time.
+  - Once a day collects them from every project at the chosen time, and the Mac and the app must be running then.
+- On a Mac with the app repository the same card also has an **App feedback** group.
+  - When to hand off: Off, When I press, Automatic. When I press hands off only through Hand to agent on the Feedback screen. Automatic hands off agent's-turn items when a new turn appears or a comment is saved, as many at once as free memory allows, the most recently touched first, continuing an earlier conversation if there is one. The Auto handling switch on the Feedback header row changes this value too.
+  - When to merge: When CI is green, After I approve, Always me.
+  - Time limit per turn: 10, 20, 30 or 60 minutes; it stops past that. It applies only to feedback conversations, and other conversations have no limit (the screen says so since 12/1).
+  - When CI is red, the failure log goes back to that conversation up to twice.
+  - Questions and suggestions are only answered, without code changes.
+  - When a server computer is set, hand-off happens on the server. Hand off, Merge and the limit are then the server's values, so changing them here changes the server.
+  - Turning on **Handle in the cloud** (switch) lets a scheduled task on claude.ai answer and fix agent's-turn feedback once a night and merge the PR, even with the Macs off. Automatic handling on this Mac skips only items the cloud claimed first. Both Macs share this value.
+  - If a fix is wrong, Revise on the Feedback screen makes it the next turn. When the app restarts with a merged version is set by [App updates](#/about/settings/updates).
+- **Notifications** (switches) are saved only in this browser. When the user is not looking at the app window, a Mac notification appears when an agent finishes its reply, waits for approval or a plan, or stops with an error; clicking it opens the conversation.
+  - In the maintainer's app, Feedback alerts come once for each item that newly needs the user's review, and open the Feedback page.
+### Purpose
+- Handing over every question, instruction and feedback item by hand is a lot of work, and handing them over on their own means the user has to keep usage and merging in check.
+### Intent
+- Pick, for each kind of work, when agents pick it up, and notify the user when an agent waits for them.
+### Done when
+- The user actually uses Automatic work and notifications in their research.
+- Questions, instructions and feedback are handed to agents at the time the user picked.
+- The user learns from a notification that an agent is waiting, even when not looking at the app window.
+### Out of scope
+- The rules for handling feedback belong to [Feedback](#/about/feedback/overview).
+### Stop when
+- The user decides it is better to hand over all work by hand.
+### Keep
+- Questions only read files.
+- Note changes from instructions wait for approval in Edit review, and one runs at a time.
+- Feedback questions and suggestions are only answered, without code changes.
+- The time limit per turn applies only to feedback conversations.
+- Automatic handling on this Mac skips items the cloud claimed first.
+- Notification values are saved only in this browser.
+### Decisions
+- 2026-10-29 When Claude on this Mac answers questions and instructions from records is picked separately: when asked, right away, or once a day.
+- 2026-11-29 Each row in this part has one line of description, and the detailed behavior goes in the About.
+- 2026-12-01 Automatic work becomes one card on the Permissions and automation page, and the screen says that the time limit per turn applies only to feedback conversations.
