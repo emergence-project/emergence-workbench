@@ -19,8 +19,6 @@ const agentsNoteProofread = mdSection('agents/note-proofread')
 const agentsCentralConversation = mdSection('agents/central-conversation')
 const agentsCentralReview = mdSection('agents/central-review')
 const agentsCentralMemo = mdSection('agents/central-memo')
-const agentsGroupRoom = mdSection('agents/group-room')
-const agentsDebate = mdSection('agents/debate')
 const agentsPermissionCards = mdSection('agents/permission-cards')
 const agentsCommandVerdict = mdSection('agents/command-verdict')
 const agentsTerminal = mdSection('agents/terminal')
@@ -36,7 +34,7 @@ export const ko: AboutPart = {
   id: 'f-agents', title: '에이전트 기능',
   sub: '「에이전트와 함께 일하기」에 속한 기능입니다. 구성요소: 맡기는 대화 · 중앙 대화 · 권한 · 터미널 · 백그라운드 일 · 대화가 도는 계정 · 앱 밖의 연결.',
   open: [{ label: '에이전트', to: { page: 'agent' } }],
-  sections: [agentsAgentConversations.ko, agentsChatInput.ko, agentsChatReplies.ko, agentsConversationList.ko, agentsChangesPane.ko, agentsThisConversation.ko, agentsRunQueue.ko, agentsAutoCompact.ko, agentsOtherAgents.ko, agentsCrossReview.ko, agentsOtherComputers.ko, agentsRestartContinue.ko, agentsInterruptedCommands.ko, agentsMockupsInChat.ko, agentsNoteProofread.ko, agentsCentralConversation.ko, agentsCentralReview.ko, agentsCentralMemo.ko, agentsGroupRoom.ko, agentsDebate.ko, agentsPermissionCards.ko, agentsCommandVerdict.ko, agentsTerminal.ko, agentsBackgroundWork.ko, agentsChatAccounts.ko, agentsAgentsPickingUpTheWork.ko, agentsTerminalSessionStatus.ko],
+  sections: [agentsAgentConversations.ko, agentsChatInput.ko, agentsChatReplies.ko, agentsConversationList.ko, agentsChangesPane.ko, agentsThisConversation.ko, agentsRunQueue.ko, agentsAutoCompact.ko, agentsOtherAgents.ko, agentsCrossReview.ko, agentsOtherComputers.ko, agentsRestartContinue.ko, agentsInterruptedCommands.ko, agentsMockupsInChat.ko, agentsNoteProofread.ko, agentsCentralConversation.ko, agentsCentralReview.ko, agentsCentralMemo.ko, agentsPermissionCards.ko, agentsCommandVerdict.ko, agentsTerminal.ko, agentsBackgroundWork.ko, agentsChatAccounts.ko, agentsAgentsPickingUpTheWork.ko, agentsTerminalSessionStatus.ko],
   left: ['에이전트가 고친 것을 하나씩 확인하고 되돌리는 이력 화면은 아직입니다.'],
 }
 
@@ -44,6 +42,6 @@ export const en: AboutPart = {
   id: 'f-agents', title: 'Agent features',
   sub: 'Features that belong to Working with agents. Components: Delegated conversations · Central conversation · Permissions · Terminal · Background work · Conversation accounts · Outside connections.',
   open: [{ label: 'Agents', to: { page: 'agent' } }],
-  sections: [agentsAgentConversations.en, agentsChatInput.en, agentsChatReplies.en, agentsConversationList.en, agentsChangesPane.en, agentsThisConversation.en, agentsRunQueue.en, agentsAutoCompact.en, agentsOtherAgents.en, agentsCrossReview.en, agentsOtherComputers.en, agentsRestartContinue.en, agentsInterruptedCommands.en, agentsMockupsInChat.en, agentsNoteProofread.en, agentsCentralConversation.en, agentsCentralReview.en, agentsCentralMemo.en, agentsGroupRoom.en, agentsDebate.en, agentsPermissionCards.en, agentsCommandVerdict.en, agentsTerminal.en, agentsBackgroundWork.en, agentsChatAccounts.en, agentsAgentsPickingUpTheWork.en, agentsTerminalSessionStatus.en],
+  sections: [agentsAgentConversations.en, agentsChatInput.en, agentsChatReplies.en, agentsConversationList.en, agentsChangesPane.en, agentsThisConversation.en, agentsRunQueue.en, agentsAutoCompact.en, agentsOtherAgents.en, agentsCrossReview.en, agentsOtherComputers.en, agentsRestartContinue.en, agentsInterruptedCommands.en, agentsMockupsInChat.en, agentsNoteProofread.en, agentsCentralConversation.en, agentsCentralReview.en, agentsCentralMemo.en, agentsPermissionCards.en, agentsCommandVerdict.en, agentsTerminal.en, agentsBackgroundWork.en, agentsChatAccounts.en, agentsAgentsPickingUpTheWork.en, agentsTerminalSessionStatus.en],
   left: ['A history screen to review and undo each change an agent made is not there yet.'],
 }

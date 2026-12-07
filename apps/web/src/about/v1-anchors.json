@@ -69,7 +69,7 @@
  "feedback/4": "feedback/handling-and-shipping",
  "feedback/feedback-rules": "feedback/feedback-rules",
  "feedback/proposals": "feedback/proposals",
- "feedback/7": "feedback/this-about-page",
+ "feedback/7": "feedback/about-review",
  "building/about-standard": "building/about-standard",
  "building/repositories": "building/repositories",
  "building/tech-stack": "building/tech-stack",
@@ -90,5 +90,14 @@
  "symbols/actions": "symbols/actions",
  "symbols/screens": "symbols/screens",
  "symbols/marks": "symbols/marks",
- "symbols/tags": "symbols/tags"
+ "symbols/tags": "symbols/tags",
+ "feedback/from-chat": "feedback/from-chat",
+ "feedback/about-review": "feedback/about-review",
+ "settings/plugins": "settings/plugins",
+ "ext/flow": "ext/flow",
+ "ext/proposals": "ext/proposals",
+ "ext/study": "ext/study",
+ "ext/group-room": "ext/group-room",
+ "agents/group-room": "agents/group-room",
+ "agents/debate": "agents/debate"
 }

@@ -6,7 +6,7 @@
 
 | 기능 | 안내서 | 핵심 코드 | 소개 절 (사용자가 보는 동작) |
 | --- | --- | --- | --- |
-| 피드백 | [feedback.md](feedback.md) | `packages/core/src/feedback-buckets.ts`, `apps/server/src/feedback.ts`, `apps/web/src/FeedbackMode.tsx` | 소개 › 피드백 › 남기기 · 모아 보기 · 유형과 답 · 처리와 반영 |
+| 피드백 | [feedback.md](feedback.md) | `packages/core/src/feedback-buckets.ts`, `apps/server/src/feedback.ts`, `apps/web/src/FeedbackMode.tsx` | 소개 › 확장 기능 › 피드백 남기기부터 바깥 에이전트까지 아홉 절 |
 | 에이전트 대화 | [agent-chat.md](agent-chat.md) | `apps/server/src/agentChats.ts`, `agentRunner.ts`, `agentPolicy.ts` | 소개 › 에이전트와 안전 › 앱에서 맡기는 대화 |
 | 에이전트가 앱 고치기 | [app-fix.md](app-fix.md) | `apps/server/src/appWorktree.ts`, `appWorktreeTidy.ts`, `agentFeedbackTick.ts`, `feedbackClaims.ts` | 소개 › 에이전트와 안전 › 에이전트가 앱을 고치는 길 |
 | PDF 읽기와 코멘트 | [pdf-comments.md](pdf-comments.md) | `apps/server/src/comments.ts`, `apps/web/src/PdfView.tsx`, `apps/web/src/Comments.tsx` | 소개 › 읽기 › 읽으며 묻기 |

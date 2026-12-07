@@ -1,0 +1,104 @@
+---
+id: leaving-feedback
+card: feature
+tier: default
+status: done
+definition: layout/feedback
+port: feedback
+figure: FeedbackFlowFigure
+title: { ko: 남기기, en: Leaving feedback }
+goal:
+  ko: 사용자는 앱을 쓰다 화면 부위를 골라 그 순간의 그림과 함께 수정 · 질문 · 제안을 남긴다.
+  en: While using the app, you pick a part of the screen and leave a fix, question or suggestion with a picture of that moment.
+summary:
+  ko: 피드백 모드에서 화면 부위를 눌러 유형(수정 · 질문 · 제안)을 고르고 남깁니다. 그 순간의 그림이 함께 남고, 개인 저장소로 저절로 올라가며, 적던 글은 등록할 때까지 이 브라우저에 남습니다.
+  en: In feedback mode you click a part of the screen, pick a kind (fix, question, suggestion) and leave it. A picture of that moment is saved with it, it goes up to your personal repository on its own, and an unsent draft stays in this browser until you submit it.
+code:
+  - apps/web/src/FeedbackMode.tsx
+  - apps/web/src/feedbackDraft.ts
+  - apps/server/src/feedback.ts
+  - apps/server/src/feedbackPublish.ts
+---
+<!-- ko -->
+- 피드백 모드를 켜고 화면 부위를 눌러 남깁니다. 창(프로젝트 등록 같은 창 · 검색 · 빠른 메모)이 열려 있어도 피드백 모드는 켜지고, 창 안의 부위에도 남깁니다.
+- 부위를 누르면 먼저 보낼 곳을 고릅니다(11/30). 「피드백으로 남기기」는 피드백 창을 엽니다. 「열린 대화에 붙이기」는 그 부위를 그림과 함께 대화 입력란에 붙입니다.
+  - 프로젝트 안에서는 그 프로젝트의 에이전트 입력란에 붙입니다. 프로젝트 밖 화면(저장소 · 설정 · 피드백 · 소개 등)에서는 오른쪽 사이드바에 열린 대화(중앙 · 앱 고치기 등)의 입력란에 붙입니다(12/2).
+  - 열린 입력란이 여럿이면 화면에 보이는 것 가운데 마지막에 연 입력란에 붙입니다. 열린 입력란이 없으면 「열린 대화에 붙이기」를 고를 수 없습니다.
+  - 대화 입력란의 「화면 고르기」와 한 도구입니다. 거기서 고른 부위도 「피드백으로 남기기」를 고르면 피드백 창으로 열립니다.
+- 등록하기 전에 유형(수정 · 질문 · 제안)을 꼭 고릅니다. 고르지 않으면 등록되지 않습니다. 「부위 없이 적기」로 연 창은 제안이 골라진 채로 열립니다.
+- 부위 이름은 화면에서 부르는 이름을 따릅니다. 가운데 작업 화면은 한 패널이면 「패널」, 둘로 나누면 「왼쪽 패널」 · 「오른쪽 패널」입니다(11/23).
+- 입력란에서 줄 맨 앞의 `-` · `*` 뒤에 빈칸을 치면 글머리 •로 보이고, 줄을 바꾸면 •가 이어집니다. 저장은 `- `로 됩니다.
+- 항목마다 그 순간의 화면 그림이 개인 저장소의 `feedback/pictures/`에 함께 남아, 에이전트가 같은 화면을 봅니다. 그림은 등록할 때 찍어서, 쓰는 동안 화면이 멈추지 않습니다. 고르기 상자도 화면에 보이던 이름 그대로 찍힙니다(11/5).
+- 등록한 피드백은 마지막 항목 뒤 설정 › 동기화의 올리기 간격(처음 30초)이 지나면 개인 저장소로 저절로 올라갑니다. 올리기가 수동이면 「피드백 등록」을 누를 때만 올라갑니다.
+- 등록하지 않고 창을 닫거나 다른 화면으로 가도, 적던 글은 이 브라우저에 남습니다. 다시 피드백 모드를 켜면 이어 쓰거나 버립니다.
+  - 이어 쓰면 처음 화면으로 돌아가 같은 부위의 창이 열리고, 등록하면 적던 글이 지워집니다. 같은 부위를 다시 눌러도 빈 창 대신 적던 글이 열립니다(11/21).
+  - 적던 글은 20개까지 둡니다(10/21). 오늘 전에 적은 글은 날짜도 보입니다.
+### 목적
+- 앱을 쓰다 걸린 것을 그 자리에서 잊기 전에 남기고, 에이전트가 사용자가 본 화면을 그대로 봅니다.
+### 의도
+- 어느 화면에서든 부위 하나를 눌러 남기고, 유형을 사용자가 정해 에이전트가 말의 뜻을 짐작하지 않게 합니다.
+### 종결 조건
+- 사용자는 피드백 남기기를 실제 연구에 쓴다.
+- 사용자는 창이 열린 화면에서도 부위를 골라 피드백을 남긴다.
+- 사용자는 등록하지 않은 글을 다른 화면을 본 뒤 이어 쓴다.
+### 범위 밖
+- 공개 저장소에 피드백 하나를 이슈로 바로 보내는 것. 등록한 피드백은 개인 저장소로 갑니다(10/22).
+### 중단 조건
+- 사용자가 피드백을 앱 밖(메모 · 대화)에서 남기는 편이 낫다고 판단할 때.
+### 지킬 것
+- 유형을 고르지 않으면 등록하지 않습니다. 질문을 고친 요청으로 읽지 않게 하려는 것입니다.
+- 말풍선 기호는 연구 내용의 코멘트에만 씁니다. 피드백에는 쓰지 않습니다.
+- 피드백은 앱 저장소가 아니라 개인 저장소에 쌓습니다. 그래서 앱 업데이트와 부딪히지 않습니다.
+- 그림은 부위를 누를 때가 아니라 등록할 때 찍습니다. 그래서 입력 창이 바로 뜹니다.
+### 결정
+- 2026-10-21 적던 글을 아래 띠에서 이어 쓰고, 그림은 등록할 때 찍는다(#212).
+- 2026-10-21 적던 글을 여러 개 두고 목록에서 고른다(#225).
+- 2026-10-22 유형 고르기와 등록을 늘 한 줄에 두고, 공개 저장소의 GitHub로 보내기는 뺀다(#247).
+- 2026-11-05 그림에서 고르기 상자가 빈 칸으로 찍히지 않게 한다(#372).
+- 2026-11-21 같은 부위를 다시 누르면 적던 글이 열린다(#594).
+- 2026-11-23 작업 화면 패널의 부위 이름을 사이드바가 아니라 「패널」로 한다(#647).
+- 2026-11-30 화면 고르기를 하나로 한다: 대화 입력란에 피드백과 같은 도구, 고른 뒤 「열린 대화에 붙이기」(#850).
+- 2026-12-01 입력란 아래에 같은 목록을 한 번 더 그리던 미리보기를 없앤다(#903). 까닭: 입력란이 목록을 바로 보이게 된 뒤로 같은 글을 두 번 보였다.
+- 2026-12-02 프로젝트 밖 화면에서도 「열린 대화에 붙이기」가 열린 대화의 입력란에 붙인다(#999).
+
+<!-- en -->
+- Turn on feedback mode and click a part of the screen to leave feedback. Feedback mode works while a dialog (such as Register project, search or quick memo) is open, and you can leave feedback on parts inside the dialog.
+- Clicking a part first asks where it goes (11/30). "Leave as feedback" opens the feedback box. "Attach to the open chat" attaches the part with its picture to a chat input.
+  - Inside a project it goes to that project's agent input. On screens outside a project (Repositories, Settings, Feedback, About and so on) it goes to the input of the conversation open in the right sidebar (Central, an app fix and so on) (12/2).
+  - With several open inputs it goes to the input opened last among those on screen. With no open input, you cannot choose "Attach to the open chat".
+  - It is the same tool as "Pick on screen" in the chat input. A part picked there also opens the feedback box when you choose "Leave as feedback".
+- Before you submit, you must pick a kind (fix, question, suggestion). Without one, nothing is submitted. A box opened with "Without a part" starts with Suggestion picked.
+- Part names follow what the screen calls them. The central work area is "Pane" with one pane, and "Left pane" and "Right pane" when split (11/23).
+- In the input, a `-` or `*` at the start of a line followed by a space shows as a bullet •, and a new line continues the •. It is saved as `- `.
+- Each item saves a picture of the screen at that moment in `feedback/pictures/` of your personal repository, so agents see the same screen. The picture is taken when you submit, so the screen never stalls while you type. Select boxes show the same name as on screen (11/5).
+- Submitted feedback goes up to your personal repository on its own once the push interval in Settings › Sync has passed after the last item (30 seconds at first). When pushing is manual, it goes up only when you press "Register feedback".
+- If you close the box or go to another screen without submitting, your draft stays in this browser. When you turn on feedback mode again, you continue it or discard it.
+  - Continue takes you back to the first screen and opens the box on the same part; submitting clears the draft. Clicking the same part again also opens the draft instead of an empty box (11/21).
+  - Up to 20 drafts are kept (10/21). Drafts from before today also show their date.
+### Purpose
+- Leave what got in your way where it happened, before you forget it, and let agents see the screen exactly as you saw it.
+### Intent
+- Leave feedback from any screen by clicking one part, and you set the kind so agents do not guess what you meant.
+### Done when
+- You actually use leaving feedback in your research.
+- You pick a part and leave feedback on a screen with a dialog open.
+- You continue an unsent draft after looking at another screen.
+### Out of scope
+- Sending one item straight to the public repository as an issue. Submitted feedback goes to the personal repository (10/22).
+### Stop when
+- You decide it is better to leave feedback outside the app (memos, conversations).
+### Keep
+- Without a kind, nothing is submitted. This keeps a question from being read as a request to change something.
+- The speech bubble mark is used only for comments on research content. Feedback does not use it.
+- Feedback is kept in the personal repository, not the app repository. So it never collides with an app update.
+- The picture is taken when you submit, not when you click a part. So the input box opens at once.
+### Decisions
+- 2026-10-21 Continue drafts from the bottom bar, and take the picture when you submit (#212).
+- 2026-10-21 Keep several drafts and pick one from a list (#225).
+- 2026-10-22 Keep the kind picker and Submit on one line, and drop sending to GitHub in the public repository (#247).
+- 2026-11-05 Select boxes no longer come out blank in the picture (#372).
+- 2026-11-21 Clicking the same part again opens the draft (#594).
+- 2026-11-23 A part in the work area is named "Pane", not a sidebar (#647).
+- 2026-11-30 One way to pick on screen: the chat input has the same tool as feedback, and after picking you can "Attach to the open chat" (#850).
+- 2026-12-01 Remove the preview that drew the same list again below the input (#903). Why: once the input itself showed the list, the same text showed twice.
+- 2026-12-02 On screens outside a project, "Attach to the open chat" also attaches to the input of the open conversation (#999).

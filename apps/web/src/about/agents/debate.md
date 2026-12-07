@@ -3,8 +3,7 @@ id: debate
 card: feature
 tier: optional
 status: active
-definition: layout/agents
-component: 중앙 대화
+definition: ext/group-room
 title: { ko: 토론, en: Debate }
 goal:
   ko: 사용자는 틀리면 비싼 판정을 여러 에이전트의 네 단계 토론에 묻고, 결론과 뒤집힌 비율을 기록으로 본다.

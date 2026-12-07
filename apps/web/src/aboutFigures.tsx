@@ -392,3 +392,6 @@ export function RepoMapFigure() {
 
 /** 부품 견본: 공용 컴포넌트의 실제 모양 */
 export { PartsFigure } from './partsFigure'
+
+/** 실험 표: 소개 › 실험과 판정 (research/experiments.md의 figure). 표는 규칙 목록을 읽는 ResearchTables.tsx에 있다 */
+export { ExperimentsTable } from './ResearchTables'
