@@ -281,8 +281,10 @@ export function NoticeBell() {
     <span className="tb-bell" ref={box}>
       <IconButton on={open} data-ui="알림 종" data-tip={open ? undefined : label} aria-label={label}
         aria-haspopup="menu" aria-expanded={open} onClick={() => { setOpen(!open); setMore({ need: false, news: false }) }}>
-        {Icon.bell}{count > 0 ? <span className="rail-count tb-bell-n" aria-hidden>{count > 99 ? '99+' : count}</span> : unreadNews.length > 0 && <span className="tb-bell-new" aria-hidden />}
+        {Icon.bell}{count === 0 && unreadNews.length > 0 && <span className="tb-bell-new" aria-hidden />}
       </IconButton>
+      {/* 수는 단추 뒤에 둔다: 길어진 만큼 자리를 차지해 옆 단추에 덮이지 않게 (notice-bell.css) */}
+      {count > 0 && <span className="rail-count tb-bell-n" aria-hidden>{count > 99 ? '99+' : count}</span>}
       <NoticeBanners notices={every} ready={ready} hidden={open} line={line} />
       {open && (
         <div className="menu tb-bell-menu" role="menu" data-ui="알림 목록">

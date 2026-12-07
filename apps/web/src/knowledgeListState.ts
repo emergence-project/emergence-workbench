@@ -10,8 +10,16 @@ export const CHECK_NAMES: Record<ConceptCheck, string> = { unchecked: t('확인 
 export type KnowledgeFilters = { subjectPrefix?: string; issue?: ConceptIssue; check?: ConceptCheck; showEmpty?: boolean }
 export type KnowledgeSort = { col: ConceptSort; dir: 'asc' | 'desc' }
 
-/** 거르기는 주소에 남겨 뒤로·앞으로에서도 같은 목록을 보여 준다. 정렬은 논문처럼 브라우저가 기억한다. */
-export function showKnowledgeList(filters: KnowledgeFilters = {}, recent = false) {
+/** 목록 맨 위 찾기 칸의 글 (이름 · 다른 이름): 목록을 다시 열어도 남는다 (논문 · 그림 목록과 같게, #1060) */
+let listQuery = ''
+export const knowledgeListQuery = () => listQuery
+export const setKnowledgeListQuery = (q: string) => { listQuery = q }
+
+/** 거르기는 주소에 남겨 뒤로·앞으로에서도 같은 목록을 보여 준다. 정렬은 논문처럼 브라우저가 기억한다.
+ *  recent: 최근 고친 순으로 연다. fresh: 남은 찾기 글을 비운다 — 지식 첫 화면의 수 있는 줄(점검 · 통계 · 분류)은 그 줄의 거르기만으로
+ *  센 수를 보이므로, 앞서 목록에서 찾던 글이 함께 걸려 누른 수보다 적게 나오지 않게 한다 (12/7). */
+export function showKnowledgeList(filters: KnowledgeFilters = {}, { recent = false, fresh = false }: { recent?: boolean; fresh?: boolean } = {}) {
+  if (fresh) listQuery = ''
   if (recent) {
     store.set(KNOWLEDGE_SORT_KEY, { col: 'mtime', dir: 'desc' })
     const layout = store.get<{ order?: ConceptSort[]; hidden?: ConceptSort[] } | null>(KNOWLEDGE_LAYOUT_KEY, null)

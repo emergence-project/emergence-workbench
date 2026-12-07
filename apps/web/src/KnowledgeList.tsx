@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom'
 import { conceptsApi, type ConceptSort, type ConceptTableRow, type LibraryInfo } from './api'
 import { pushRecent } from './ConceptNotes'
 import { KnowledgeStorage, MakeConcept, usePlace } from './KnowledgeHome'
-import { CHECK_NAMES, ISSUE_NAMES, KNOWLEDGE_LAYOUT_KEY, KNOWLEDGE_SORT_KEY, showKnowledgeList, type KnowledgeFilters, type KnowledgeSort } from './knowledgeListState'
+import { CHECK_NAMES, ISSUE_NAMES, KNOWLEDGE_LAYOUT_KEY, KNOWLEDGE_SORT_KEY, knowledgeListQuery, setKnowledgeListQuery, showKnowledgeList, type KnowledgeFilters, type KnowledgeSort } from './knowledgeListState'
 import { findSubject, subjectBelow, subjectTree, type SubjNode } from './knowledgeSubjects'
 import { go } from './router'
 import { store } from './store'
@@ -62,8 +62,6 @@ function cellText(row: ConceptTableRow, col: ConceptSort, subject?: string, tree
   }
 }
 
-/** 찾기 글 (목록 맨 위 칸, 이름 · 다른 이름): 목록을 다시 열어도 남는다 (논문 · 그림 목록과 같게) */
-let listQuery = ''
 const FIND_WAIT = 250
 const VIEW_KEY = 'rw-knowledge-view'
 /** 카드 보기의 「정렬」 상자 (표는 머리를 누른다) */
@@ -79,10 +77,11 @@ export function KnowledgeList({ info, filters, rightOpen, onChanged, onSaved }: 
   const [layout, setLayout] = useState(readLayout)
   const [view, setViewState] = useState<ListView>(() => (store.get<string>(VIEW_KEY, 'list') === 'cards' ? 'cards' : 'list'))
   const setView = (v: ListView) => { setViewState(v); store.set(VIEW_KEY, v) }
-  const [typed, setTyped] = useState(listQuery)
-  const [q, setQ] = useState(listQuery.trim())
+  // 찾기 글은 목록을 다시 열어도 남는다. 지식 첫 화면의 줄에서 오면 비어 있다 (showKnowledgeList의 fresh)
+  const [typed, setTyped] = useState(knowledgeListQuery)
+  const [q, setQ] = useState(() => knowledgeListQuery().trim())
   useEffect(() => {
-    listQuery = typed
+    setKnowledgeListQuery(typed)
     const timer = setTimeout(() => setQ(typed.trim()), FIND_WAIT)
     return () => clearTimeout(timer)
   }, [typed])
