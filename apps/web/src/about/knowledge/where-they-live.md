@@ -1,0 +1,67 @@
+---
+id: where-they-live
+card: feature
+tier: core
+status: active
+definition: layout/library
+component: 지식
+title: { ko: 개념노트를 앱에 두기, en: Keeping concept notes in the app }
+goal:
+  ko: 사용자는 개념노트를 Obsidian이 아니라 앱에서 쓰고, 앱의 라이브러리를 개념노트의 정본으로 쓴다.
+  en: You write concept notes in the app, not in Obsidian, and use the app's library as the source of truth for concept notes.
+summary:
+  ko: 개념노트는 공유 라이브러리의 `concepts/`에 Markdown과 KaTeX로 있습니다. Obsidian Study의 개념노트 171개를 옮겨 왔고, 이제 앱이 정본입니다.
+  en: Concept notes live in the shared library's `concepts/` as Markdown with KaTeX. The 171 concept notes from Obsidian Study were moved over, and the app is now the source of truth.
+code:
+  - apps/server/src/conceptNotes.ts
+  - apps/server/src/knowledge.ts
+  - apps/server/src/library.ts
+  - apps/server/src/latex.ts
+  - apps/web/src/ConceptNotes.tsx
+  - apps/web/src/RightSidebar.tsx
+---
+<!-- ko -->
+- 개념노트는 공유 라이브러리의 `concepts/`에 Markdown과 KaTeX(수식)로 있습니다. Obsidian Study의 개념노트 171개를 옮겨 왔고, 이제 앱이 정본입니다. Obsidian은 그대로 두고 더 고치지 않습니다.
+- 아직 옮기지 않은 Study 노트는 지식 사이드바에 읽기 전용으로 보입니다.
+- 옛 형식 LaTeX 개념노트를 PDF로 볼 때는 설정의 LaTeX 서식 가운데 하나를 고릅니다. 앱은 고른 서식을 노트마다 기억합니다.
+- 노트가 `[[링크]]`로 쓰는 개념노트는 그 노트의 정보 「본문에 쓴 개념노트」에 모입니다.
+### 목적
+- 개념노트가 Obsidian과 앱 두 곳에 있으면 어느 쪽이 맞는지 알 수 없습니다.
+### 의도
+- 개념노트를 앱의 라이브러리 한 곳에 두고, 노트와 에이전트가 같은 개념노트를 읽고 고칩니다.
+### 종결 조건
+- 사용자는 앱의 개념노트를 실제 연구에 쓴다.
+- 사용자는 Obsidian을 열지 않고 개념노트를 찾고 고친다.
+- 사용자는 남은 Study 노트(교과서 · 강의 장별 노트)를 앱으로 옮긴다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 사용자가 개념노트를 앱 밖의 편집기에서 관리하는 편이 낫다고 판단할 때.
+### 지킬 것
+- 앱의 라이브러리가 개념노트의 정본입니다. Obsidian의 사본은 고치지 않습니다.
+- 아직 옮기지 않은 Study 노트는 읽기 전용입니다.
+### 결정
+- 2026-10-10 Obsidian Study를 한 번 옮기는 도구를 공개 앱에서 뺀다(#25).
+
+<!-- en -->
+- Concept notes live in the shared library's `concepts/` as Markdown with KaTeX (math). The 171 concept notes from Obsidian Study were moved over, and the app is now the source of truth. Obsidian is left as it is and is no longer edited.
+- Study notes that are not moved yet show read only in the Knowledge sidebar.
+- To view an old-format LaTeX concept note as a PDF, choose one of the LaTeX templates in Settings. The app remembers the choice for each note.
+- The concept notes that a note uses through `[[links]]` gather under "Concept notes used in the body" in the Info of that note.
+### Purpose
+- When concept notes are in both Obsidian and the app, you cannot tell which copy is correct.
+### Intent
+- Keep concept notes in one place, the app's library, so notes and agents read and edit the same concept notes.
+### Done when
+- You actually use the app's concept notes in your research.
+- You find and edit concept notes without opening Obsidian.
+- You move the remaining Study notes (chapter notes for textbooks and lectures) into the app.
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- You decide that it is better to keep concept notes in an editor outside the app.
+### Keep
+- The app's library is the source of truth for concept notes. Do not edit the copy in Obsidian.
+- Study notes that are not moved yet are read only.
+### Decisions
+- 2026-10-10 The one-time Obsidian Study import tool leaves the public app (#25).

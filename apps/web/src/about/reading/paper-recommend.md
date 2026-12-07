@@ -1,0 +1,68 @@
+---
+id: paper-recommend
+card: feature
+tier: core
+status: done
+definition: layout/library
+component: 논문
+title: { ko: 추천 논문, en: Recommended papers }
+goal:
+  ko: 사용자는 최근에 읽거나 추가한 논문과 가까운 새 논문을 고른 분야 안에서 추천받는다.
+  en: You get new papers recommended that are close to the papers you recently read or added, within the fields you choose.
+summary:
+  ko: 「추천 논문」은 사용자가 최근에 열거나 추가한 논문과 가까운 새 논문을 보입니다. Semantic Scholar가 고르고, 분류 나무가 있으면 사용자가 기준이 될 분류를 고릅니다.
+  en: '"Recommended papers" shows new papers that are close to the papers you recently opened or added. Semantic Scholar selects them, and with a subject tree you choose the subjects to base them on.'
+code:
+  - apps/server/src/paperRecommend.ts
+  - apps/web/src/LibraryHome.tsx
+  - apps/web/src/LibraryWidgets.tsx
+---
+<!-- ko -->
+- 「추천 논문」은 사용자가 최근에 열거나 추가한 논문과 가까운 새 논문을 보입니다. Semantic Scholar가 추천 논문을 고릅니다.
+- 앱은 내 논문마다 따로 묻고, 가장 가까운 것부터 보입니다.
+- 분류 나무가 있으면 사용자는 추천의 기준이 될 분류를 고릅니다. 앱은 그 분류의 내 논문을 기준으로 추천합니다.
+- 추천 논문을 받지 못하면 앱은 그 까닭을 보입니다.
+- 추천 논문은 라이브러리에 있는 논문을 보이지 않습니다.
+### 목적
+- 새로 나온 논문 가운데 내 연구와 가까운 것을 직접 찾기 어렵습니다.
+### 의도
+- 내가 실제로 읽고 추가한 논문을 기준으로, 고른 분야 안에서 가까운 새 논문을 앱이 먼저 보입니다.
+### 종결 조건
+- 사용자는 추천 논문을 실제 연구에 쓴다.
+- 사용자는 분류를 골라 그 분야의 추천만 본다.
+- 사용자는 추천된 논문을 읽어 본 뒤 라이브러리에 추가한다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 사용자가 추천 논문이 연구와 무관하다고 판단할 때.
+### 지킬 것
+- 추천은 라이브러리에 이미 있는 논문을 보이지 않습니다.
+- 추천을 받지 못하면 빈칸이 아니라 까닭을 보입니다.
+### 결정
+- 2026-11-19 내 논문마다 따로 물어 가장 가까운 것부터 보인다(#475). 까닭: 무관한 논문이 추천됐다.
+- 2026-11-20 라이브러리 분류에서 관심 분야를 골라 그 분야의 내 논문을 기준으로 추천한다(#492).
+
+<!-- en -->
+- "Recommended papers" shows new papers that are close to the papers you recently opened or added. Semantic Scholar selects them.
+- The app asks for each of your papers separately and shows the closest first.
+- If there is a subject tree, you choose the subjects for the recommendations. The app bases them on your papers in those subjects.
+- If no recommendations arrive, the app shows the reason.
+- Recommended papers do not show papers that are in the library.
+### Purpose
+- It is hard to find by yourself the new papers that are close to your research.
+### Intent
+- Based on the papers you actually read and added, the app shows close new papers first, within the fields you choose.
+### Done when
+- You actually use recommended papers in your research.
+- You choose a subject and see only the recommendations in that field.
+- You read a recommended paper and add it to the library.
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- You decide that the recommended papers are not related to your research.
+### Keep
+- Recommendations do not show papers that are already in the library.
+- When no recommendations arrive, the app shows the reason, not an empty space.
+### Decisions
+- 2026-11-19 The app asks for each of your papers separately and shows the closest first (#475). Why: unrelated papers were recommended.
+- 2026-11-20 You choose fields from the library subjects, and recommendations are based on your papers in those fields (#492).

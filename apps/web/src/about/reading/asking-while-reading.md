@@ -1,9 +1,18 @@
 ---
+id: asking-while-reading
+card: feature
+tier: core
+status: done
+definition: layout/library
+component: 논문
 title: { ko: 읽으며 묻기, en: Asking while reading }
 port: 'pdf-comments'
+goal:
+  ko: 사용자는 노트 · 편집기 · PDF에서 읽던 글을 골라 그 자리에서 하이라이트 · 코멘트 · 질문을 남기고, 에이전트의 답을 기록에서 받는다.
+  en: You select the text you are reading in a note, the editor or a PDF, leave a highlight, a comment or a question in that place, and get the agent's answer in the records.
 summary:
-  ko: 사용자는 노트, 편집기, PDF에서 글을 골라 하이라이트, 코멘트, 질문을 남깁니다. 에이전트 대화가 질문에 답합니다.
-  en: Select text in a note, the editor or a PDF to leave a highlight, a comment or a question. An agent conversation answers the question.
+  ko: 사용자는 노트, 편집기, PDF에서 글을 골라 하이라이트, 코멘트, 질문을 남깁니다. 에이전트 대화가 질문에 답하고, 대화는 사용자가 보는 화면을 압니다.
+  en: Select text in a note, the editor or a PDF to leave a highlight, a comment or a question. An agent conversation answers the question, and the conversation knows the screen that you see.
 code:
   - apps/web/src/Comments.tsx
   - apps/web/src/pdfLayers.tsx
@@ -12,30 +21,73 @@ code:
   - apps/server/src/ask.ts
 ---
 <!-- ko -->
-- **앱은 읽을 것을 노트 옆에 엽니다.** 두 패널이 켜져 있고 사용자가 노트를 쓰는 동안 참고 자료, 진술, 개념노트를 열면 앱이 옆 패널에 보입니다.
-- **사용자가 글을 끌어 고르면 고른 글 메뉴가 나옵니다.** 이 메뉴는 노트, 편집기, PDF에서 같습니다.
+- 두 패널이 켜져 있고 사용자가 노트를 쓰는 동안 참고 자료, 진술, 개념노트를 열면 앱이 옆 패널에 보입니다.
+- 사용자가 글을 골라 여는 고른 글 메뉴는 노트, 편집기, PDF에서 같습니다.
   - 하이라이트 네 색은 고른 글을 칠합니다.
   - 「코멘트」는 고른 글을 붙인 기록 입력란을 엽니다.
-  - 「질문」은 오른쪽 사이드바의 기록 입력란을 엽니다. 앱은 입력란에 고른 글과 `@claude`를 넣습니다. 사용자는 `@codex`나 `@gemini`로 바꿀 수 있습니다.
-- 사용자가 하이라이트를 누르면 색 바꾸기, 코멘트 달기, 삭제가 나옵니다.
-- **에이전트 대화가 질문에 답합니다.** 대화는 질문한 파일을 읽습니다. 앱은 대화의 마지막 글을 기록에 답으로 적습니다. 사용자가 AI의 API 키를 설정했으면 그 AI가 한 번 답합니다.
-- 앱은 `@`로 에이전트를 부른 질문을 바로 보냅니다. 설정 › 에이전트 › 권한과 자동화 범위 › 질문 처리는 앱이 다른 질문을 보내는 때를 정합니다. 값은 「직접 부탁」, 「바로」, 「하루 한 번」입니다. 사용자는 기록 카드 ⋯ 메뉴의 「에이전트에게 보내기」로 질문을 직접 보낼 수 있습니다. 앱 밖에서 일하는 에이전트도 답이 없는 질문에 답할 수 있습니다.
+  - 「질문」은 기록 입력란에 고른 글과 `@claude`를 넣습니다. 사용자는 `@codex`나 `@gemini`로 바꿀 수 있습니다.
+- 사용자는 하이라이트의 색을 바꾸고, 코멘트를 달고, 지웁니다.
+- 에이전트 대화가 질문에 답합니다. 대화는 질문한 파일을 읽습니다. 앱은 대화의 마지막 글을 기록에 답으로 적습니다. 사용자가 AI의 API 키를 설정했으면 그 AI가 한 번 답합니다.
+- 앱은 `@`로 에이전트를 부른 질문을 바로 보냅니다. 설정 › 에이전트 › 권한과 자동화 범위 › 질문 처리는 앱이 다른 질문을 보내는 때를 정합니다. 값은 「직접 부탁」, 「바로」, 「하루 한 번」입니다. 사용자는 기록 카드의 「에이전트에게 보내기」로 질문을 직접 보낼 수 있습니다. 앱 밖에서 일하는 에이전트도 답이 없는 질문에 답할 수 있습니다.
 - 앱은 프로젝트 PDF의 기록을 `workbench/comments/<대상>.md`에 저장합니다. 사용자가 카드의 쪽 번호를 누르면 앱이 PDF의 그 자리로 갑니다.
-- **에이전트 대화는 사용자가 보는 화면을 압니다.** 앱은 사용자가 말을 보낼 때마다 화면 이름, 프로젝트, 노트나 파일을 대화에 함께 보냅니다. 화면이 앞과 같으면 대화는 그 줄을 읽지 않습니다. 사용자가 여러 기기를 쓰면 앱은 마지막으로 보낸 기기의 화면을 보냅니다.
-- 입력란의 ＋ › 「지금 화면 추가」는 지금 화면을 칩으로 붙입니다. ＋ › 「고른 글 추가」는 마지막으로 고른 글을 칩으로 붙입니다.
+- 에이전트 대화는 사용자가 보는 화면을 압니다. 앱은 사용자가 말을 보낼 때마다 화면 이름, 프로젝트, 노트나 파일을 대화에 함께 보냅니다. 화면이 앞과 같으면 대화는 그 줄을 읽지 않습니다. 사용자가 여러 기기를 쓰면 앱은 마지막으로 보낸 기기의 화면을 보냅니다.
+- 사용자는 대화 입력란에 지금 화면과 마지막으로 고른 글을 칩으로 붙입니다.
+### 목적
+- 읽다 생긴 질문을 다른 곳에 옮겨 적으면, 질문이 어느 글에 대한 것인지 잃고 답도 그 자리로 돌아오지 않습니다.
+### 의도
+- 읽는 자리에서 글을 골라 바로 묻고, 답은 그 글에 붙은 기록으로 받습니다. 에이전트는 내가 보는 것을 알고 답합니다.
+### 종결 조건
+- 사용자는 읽으며 묻기를 실제 연구에 쓴다.
+- 사용자는 PDF의 글을 골라 「질문」을 남기고, 에이전트의 답을 그 기록에서 본다.
+- 사용자는 카드의 쪽 번호를 눌러 질문한 자리로 돌아간다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 사용자가 읽다 생긴 질문을 에이전트 대화에서만 하는 편이 낫다고 판단할 때.
+### 지킬 것
+- 고른 글 메뉴는 노트, 편집기, PDF에서 같습니다.
+- 기록에는 대화의 결론(마지막 글)만 답으로 적힙니다.
+- 화면이 앞과 같으면 대화는 화면 줄을 다시 읽지 않습니다.
 ### 결정
-- 2026-11-21 **메모에서 `@`로 에이전트를 부르면 그 메모는 질문이 된다.**
+- 2026-10-28 기록의 질문 · 지시에 「보내기」를 둔다(#300).
+- 2026-10-30 기록에서 에이전트에게 바로 보내고, 질문과 지시의 처리를 따로 둔다(#315).
+- 2026-10-31 논문을 읽으며 고른 곳에 메모와 질문을 함께 단다(#335).
+- 2026-11-19 보낸 기기의 지금 화면을 대화에 알리고, 입력란 ＋에 지금 화면과 고른 글을 붙인다(#460).
+- 2026-11-19 고른 글 메뉴에 「질문」을 넣고, 어느 화면에서 고른 글이든 입력란에 붙인다(#469).
+- 2026-11-21 메모에서 `@`로 에이전트를 부르면 그 메모는 질문이 된다(#629).
+
 <!-- en -->
-- **The app opens reading material next to the note.** If two panes are on and you open a reference, a statement or a concept note while you write a note, the app shows it in the side pane.
-- **Drag over text to select it and open the selection menu.** The menu is the same in notes, the editor and PDFs.
+- If two panes are on and you open a reference, a statement or a concept note while you write a note, the app shows it in the side pane.
+- The selection menu that opens when you select text is the same in notes, the editor and PDFs.
   - The four highlight colors color the selected text.
   - "Comment" opens the record input with the selected text attached.
-  - "Question" opens the record input in the right sidebar. The app puts the selected text and `@claude` in the input. You can change it to `@codex` or `@gemini`.
-- Click a highlight to change its color, add a comment or delete it.
-- **An agent conversation answers the question.** The conversation reads the file that the question is about. The app writes the last message of the conversation in the record as the answer. If you set an API key for an AI, that AI answers once.
-- The app immediately sends a question that calls an agent with `@`. Settings › Agents › Permissions and automation › Questions sets when the app sends other questions: when you ask, right away, or once a day. You can also send a question with "Send to agent" in the ⋯ menu of the record card. Agents that work outside the app can also answer questions that have no answer.
+  - "Question" puts the selected text and `@claude` in the record input. You can change it to `@codex` or `@gemini`.
+- You can change the color of a highlight, add a comment to it, and delete it.
+- An agent conversation answers the question. The conversation reads the file that the question is about. The app writes the last message of the conversation in the record as the answer. If you set an API key for an AI, that AI answers once.
+- The app immediately sends a question that calls an agent with `@`. Settings › Agents › Permissions and automation › Questions sets when the app sends other questions: when you ask, right away, or once a day. You can also send a question with "Send to agent" on the record card. Agents that work outside the app can also answer questions that have no answer.
 - The app saves the records of a project PDF in `workbench/comments/<target>.md`. Click the page number on a card to go to that place in the PDF.
-- **An agent conversation knows the screen that you see.** When you send a message, the app also sends the screen name, the project, and the note or file. If the screen did not change, the conversation does not read that line. If you use more than one device, the app sends the screen of the device that sent the last message.
-- ＋ › "Add current screen" in the input attaches the current screen as a chip. ＋ › "Add selected text" attaches the text that you last selected as a chip.
+- An agent conversation knows the screen that you see. When you send a message, the app also sends the screen name, the project, and the note or file. If the screen did not change, the conversation does not read that line. If you use more than one device, the app sends the screen of the device that sent the last message.
+- You attach the current screen and the text that you last selected to the conversation input as chips.
+### Purpose
+- When you copy a question from reading to another place, you lose which text it is about, and the answer does not come back to that place.
+### Intent
+- Select text where you read and ask at once, and get the answer as a record attached to that text. The agent knows what you see when it answers.
+### Done when
+- You actually use asking while reading in your research.
+- You select text in a PDF, leave a "Question", and see the agent's answer in that record.
+- You click the page number on a card and go back to the place you asked about.
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- You decide that it is better to ask questions from reading only in the agent conversation.
+### Keep
+- The selection menu is the same in notes, the editor and PDFs.
+- The record gets only the conclusion of the conversation (its last message) as the answer.
+- If the screen did not change, the conversation does not read the screen line again.
 ### Decisions
-- 2026-11-21 **A memo that calls an agent with `@` becomes a question.**
+- 2026-10-28 Questions and instructions in records get "Send" (#300).
+- 2026-10-30 Records send to an agent directly, and questions and instructions are handled separately (#315).
+- 2026-10-31 While reading a paper, you attach a memo and a question to the selected place together (#335).
+- 2026-11-19 The conversation learns the current screen of the device that sent the message, and ＋ in the input attaches the current screen and the selected text (#460).
+- 2026-11-19 The selection menu gets "Question", and text selected on any screen can be attached to the input (#469).
+- 2026-11-21 A memo that calls an agent with `@` becomes a question (#629).
