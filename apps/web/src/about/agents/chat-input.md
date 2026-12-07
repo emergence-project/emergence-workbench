@@ -19,6 +19,8 @@ code:
   - apps/web/src/chatDrop.ts
   - apps/web/src/openChats.ts
   - apps/server/src/agentExtras.ts
+  - apps/server/src/agentUiFiles.ts
+  - apps/web/src/screenView.ts
 ---
 <!-- ko -->
 - 입력란 하나에서 다 합니다. 지금 연 노트는 저절로 붙고 빼도 됩니다. `@`는 노트 · 주제 · 파일을 붙입니다. `/`는 자주 하는 일(계산 · 검토 · 교정 · 기록 · 문헌 · 흐름 · 요약)과 Claude Code 명령(`/곁` 곁 질문 · `/compact` 앞 내용 압축 · `/context` 컨텍스트 보기 · `/usage` 계정별 사용량)입니다. `/usage`는 앱이 카드로 답하고, `/compact` · `/context` · `/usage`는 고르면 바로 보내지며 일하는 중이면 다음 차례로 줄 섭니다(11/20).

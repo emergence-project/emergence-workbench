@@ -22,6 +22,13 @@ code:
   - apps/server/src/comments.ts
   - apps/server/src/commentsRead.ts
   - apps/server/src/routes/comments.ts
+  - apps/web/src/api/comments.ts
+  - apps/web/src/commentStore.ts
+  - apps/server/src/commentFormat.ts
+  - apps/web/src/journalActions.ts
+  - apps/web/src/journalTargets.ts
+  - apps/server/src/routes/journal.ts
+  - packages/core/src/journal.ts
 mcp: [list_records]
 ---
 <!-- ko -->

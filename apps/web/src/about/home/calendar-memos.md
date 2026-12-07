@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 어디에도 속하지 않는 앱 메모의 한 목록입니다. 홈의 위젯 「달력 메모」에 있고, 할 일이 되면 피드백 제안으로 옮깁니다. 메모는 개인 저장소로 맥 사이에 함께 보입니다.
   en: The one list of loose app memos that belong nowhere. It is the Home widget "Memos", and a memo that becomes a to-do moves to a feedback suggestion. Memos show on every Mac through the personal repository.
-code: [apps/web/src/DayMemos.tsx, apps/server/src/routes/memos.ts, apps/server/src/looseMemos.ts]
+code: [apps/web/src/DayMemos.tsx, apps/server/src/routes/memos.ts, apps/server/src/looseMemos.ts, apps/web/src/api/memos.ts]
 ---
 <!-- ko -->
 - 어디에도 속하지 않는 메모의 한 목록은 홈의 위젯 「달력 메모」입니다. 기본 배치에서 한 일 달력 오른쪽에 있고, 배치 고치기로 옮기거나 뺄 수 있습니다. 그날 목록의 메모 줄은 이 위젯이 있을 때 그 줄로 갑니다.

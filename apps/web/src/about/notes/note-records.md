@@ -15,6 +15,11 @@ summary:
 code:
   - apps/web/src/RecordsPanel.tsx
   - apps/web/src/RecordPointer.tsx
+  - apps/web/src/RecordContext.tsx
+  - apps/web/src/recordAnchors.ts
+  - apps/web/src/recordSelection.ts
+  - apps/web/src/recordMarks.ts
+  - apps/web/src/recordHelpers.ts
 ---
 <!-- ko -->
 - 사용자는 기록 패널에 메모, 할 일, 질문을 남깁니다. 그냥 쓴 글은 메모입니다. 「할 일」을 켜면 할 일입니다. `@claude`를 적으면 에이전트가 답하는 질문입니다.

@@ -18,6 +18,10 @@ code:
   - apps/web/src/MarkdownNote.tsx
   - apps/web/src/RightRail.tsx
   - apps/web/src/RightSidebar.tsx
+  - apps/web/src/noteEdit.tsx
+  - apps/web/src/noteScreen.ts
+  - apps/server/src/noteTrash.ts
+  - apps/server/src/routes/noteTrash.ts
 figure: NoteToolbarFigure
 ---
 <!-- ko -->

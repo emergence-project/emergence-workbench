@@ -18,6 +18,11 @@ code:
   - apps/server/src/agentEdits*.ts
   - apps/server/src/routes/agentEdits.ts
   - packages/core/src/contract/agentEdits.ts
+  - apps/web/src/api/agentEdits.ts
+  - apps/web/src/diffPaint.ts
+  - apps/web/src/editNotes.ts
+  - apps/web/src/editTalk.ts
+  - apps/web/src/Conversation.tsx
 mcp: [edit_note, edit_concept, list_edit_reviews]
 ---
 <!-- ko -->

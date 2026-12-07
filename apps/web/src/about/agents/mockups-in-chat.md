@@ -17,6 +17,7 @@ code:
   - apps/server/src/agentMockupChats.ts
   - apps/server/src/agentMockupAsk.ts
   - apps/server/src/agentMockupText.ts
+  - apps/server/src/routes/agentMockups.ts
 ---
 <!-- ko -->
 - **시안을 대화에서 바로**(11/19): 앱 고치기 대화는 화면 시안을 자기 작업 폴더의 `mockups/`에 그림(png)과, 있으면 html로 만들고 그 경로를 글과 보고에 적습니다. 대화 글 · 사용자의 지시에 그 경로가 나오면 글 아래에 시안 그림이 작게 보이고, 누르면 앱 안에서 크게 봅니다. 「새 창에서 열기」는 html이, 없으면 그림이 열립니다.

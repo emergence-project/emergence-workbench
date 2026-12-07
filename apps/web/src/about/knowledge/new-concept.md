@@ -17,6 +17,7 @@ code:
   - apps/server/src/learn.ts
   - apps/server/src/routes/learn.ts
   - apps/server/src/conceptNotes.ts
+  - apps/web/src/api/learn.ts
 ---
 <!-- ko -->
 - 「＋ 개념노트 만들기」는 **직접 쓰기**와 **에이전트에게 초안 맡기기** 중에서 고릅니다.

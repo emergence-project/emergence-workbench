@@ -19,6 +19,7 @@ code:
   - apps/web/src/appLinks.ts
   - apps/server/src/agentItems.ts
   - apps/server/src/agentRelay.ts
+  - apps/web/src/CodeBlock.tsx
 ---
 <!-- ko -->
 - **한 차례에 답 하나**(12/2): 한 차례가 끝나면 마지막 도구 뒤의 글을 모두 카드 하나에 묶습니다. 카드에는 늘 「복사」(카드의 원문 Markdown, 폰에서도)와 「이번 차례 끝 · 시간 · 컨텍스트」가 따릅니다. 그 앞 도구 사이에 쓴 짧은 글은 「과정」 줄 안에 「중간 보고」로 접히고, 과정 요약에 「중간 보고 n」이 붙습니다. 아직 도는 차례의 글은 쓰는 대로 보이다가 차례가 끝나면 묶입니다.

@@ -13,7 +13,7 @@ goal:
 summary:
   ko: 한 주를 보이고, 날짜마다 일정 · 마감과 그날의 수를 적습니다. 날짜를 누르면 그날의 한 일 · 피드백 · 기록 · 메모 · 다시 볼 것이 한 목록으로 나오고, 줄을 누르면 원래 자리로 갑니다. 브리핑 복사로 이 주의 한 일을 연구별로 복사합니다.
   en: Shows one week, with each day's events, deadlines and counts. Clicking a day lists that day's work, feedback, records, memos and items to revisit, and a row takes the user to where it lives. Copy briefing copies the week's work grouped by project.
-code: [apps/web/src/WeekCalendar.tsx, apps/server/src/routes/days.ts, apps/server/src/dayDigest.ts]
+code: [apps/web/src/WeekCalendar.tsx, apps/server/src/routes/days.ts, apps/server/src/dayDigest.ts, apps/web/src/DayList.tsx, apps/web/src/api/days.ts, apps/web/src/marks.tsx]
 ---
 <!-- ko -->
 - 달력은 한 주(일–토)를 보이고, 주를 옮길 수 있습니다. 날짜 칸에는 일정(구글 캘린더 일정, 앞으로의 날의 할 일 마감 ⚑)과 그날의 수만 무채색으로 적습니다. 「한 일 7 · 피드백 11 · 메모 2」처럼 적고, 0인 종류는 적지 않습니다.

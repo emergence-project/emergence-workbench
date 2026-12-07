@@ -22,6 +22,11 @@ code:
   - apps/web/src/AgentGuideView.tsx
   - apps/web/src/CommonRulesSettings.tsx
   - apps/web/src/ProjectInfoPage.tsx
+  - apps/server/src/agentOverview.ts
+  - apps/server/src/agentSeen.ts
+  - apps/server/src/agentPaths.ts
+  - apps/server/src/routes/commonRules.ts
+  - apps/server/src/routes/protectedEdit.ts
 mcp: [rules]
 ---
 <!-- ko -->

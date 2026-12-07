@@ -18,6 +18,8 @@ code:
   - apps/web/src/Comments.tsx
   - apps/server/src/comments.ts
   - apps/server/src/conceptMemoMigrate.ts
+  - packages/core/src/concept-memo.ts
+  - packages/core/src/comment-target.ts
 ---
 <!-- ko -->
 - 오른쪽 사이드바의 「기록」은 프로젝트 노트의 기록과 같습니다.

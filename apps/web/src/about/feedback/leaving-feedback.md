@@ -18,6 +18,9 @@ code:
   - apps/web/src/feedbackDraft.ts
   - apps/server/src/feedback.ts
   - apps/server/src/feedbackPublish.ts
+  - apps/web/src/elementPicker.tsx
+  - apps/web/src/screenCapture.ts
+  - apps/web/src/feedbackNote.ts
 ---
 <!-- ko -->
 - 피드백 모드를 켜고 화면 부위를 눌러 남깁니다. 창(프로젝트 등록 같은 창 · 검색 · 빠른 메모)이 열려 있어도 피드백 모드는 켜지고, 창 안의 부위에도 남깁니다.

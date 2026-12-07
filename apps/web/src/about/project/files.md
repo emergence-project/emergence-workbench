@@ -19,6 +19,9 @@ code:
   - apps/web/src/repoPaths.tsx
   - apps/server/src/repoFiles.ts
   - apps/server/src/routes/files.ts
+  - apps/server/src/projectFolders.ts
+  - apps/web/src/fileIcons.tsx
+  - apps/web/src/CodeView.tsx
 ---
 <!-- ko -->
 - 폴더 나무는 왼쪽 사이드바의 「파일」 탭 한 곳에만 있습니다(10/29). git이 추적하는 파일과 새 파일을 보이고, git이 아닌 폴더는 폴더를 훑어 보입니다.

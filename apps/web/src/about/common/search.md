@@ -19,6 +19,8 @@ code:
   - apps/server/src/routes/search.ts
   - apps/server/src/search.ts
   - apps/server/src/recordSearch.ts
+  - apps/web/src/api/search.ts
+  - apps/web/src/openRecord.ts
 ---
 <!-- ko -->
 - 검색은 어느 화면에서나 엽니다. 글을 쓰는 중이 아닐 때 「/」 키도 검색을 엽니다. 「/」는 지식 첫 화면에서는 그 화면의 찾기 입력란으로 갑니다.

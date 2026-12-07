@@ -22,6 +22,11 @@ code:
   - apps/server/src/taskValidation.ts
   - apps/server/src/routes/tasks.ts
   - apps/server/src/mcpTasks.ts
+  - apps/web/src/api/tasks.ts
+  - apps/web/src/TurnConfirmTasks.tsx
+  - apps/web/src/TurnGroup.tsx
+  - packages/core/src/task-turn.ts
+  - apps/web/src/taskAnswerNotes.ts
 mcp: [list_tasks, read_task, add_task, report_task, checkpoint_task]
 figure: TaskFlowFigure
 ---

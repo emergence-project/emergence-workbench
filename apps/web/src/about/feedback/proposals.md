@@ -16,6 +16,7 @@ code:
   - apps/web/src/plugins/proposals/*.tsx
   - packages/core/src/plugins/proposals/*.ts
   - packages/core/src/contract/proposals.ts
+  - apps/web/src/plugins/proposals/api.ts
 ---
 <!-- ko -->
 - **보고:** 앱이 여는 대화와 앱 MCP를 쓰는 앱 밖 에이전트는 일하다 앱에서 막힌 것을 근거와 함께 보면 `feedback_report`로 한 번 보고하고 하던 일을 계속합니다. 분야는 버그 · 토큰 낭비 · 작업 환경 · 디자인 · 도구 · 기능 필요 다섯입니다(디자인에는 디자인 토큰 밖 값, 라이트 · 다크 한쪽에만 있는 값, 디자인 문서와 어긋나거나 부딪히는 것, 겹침 · 잘림이 듭니다). 유형은 사용자 피드백과 같은 수정 · 제안 · 질문이고, 한 대화는 2건까지 보냅니다.

@@ -18,6 +18,7 @@ code:
   - apps/server/src/noteBody.ts
   - apps/server/src/noteCopy.ts
   - apps/server/src/mainNote.ts
+  - apps/web/src/noteKinds.ts
 figure: NoteSyntaxTable
 ---
 <!-- ko -->

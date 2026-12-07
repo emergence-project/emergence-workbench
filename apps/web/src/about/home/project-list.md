@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 모든 프로젝트를 목록이나 카드로 보고, 성격 · 진행 상태로 거르고, 상태 기호로 확인할 것과 받을 것을 보고, 끌어서 순서를 바꿉니다. 앱은 정한 간격마다 GitHub에서 받을 수 있는 것을 받습니다.
   en: See every project as a list or as cards, filter by kind and progress, read status marks for what to review and what to pull, and drag to reorder. At a set interval the app pulls from GitHub what it can.
-code: [apps/web/src/HomePage.tsx, apps/web/src/homeData.ts, apps/web/src/RailProjects.tsx]
+code: [apps/web/src/HomePage.tsx, apps/web/src/homeData.ts, apps/web/src/RailProjects.tsx, apps/web/src/railDrag.ts]
 was: [home/project-list-and-cards]
 ---
 <!-- ko -->

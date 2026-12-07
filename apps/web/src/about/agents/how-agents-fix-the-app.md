@@ -13,7 +13,7 @@ goal:
 summary:
   ko: 앱을 고치는 일은 언제나 앱 고치기 대화 하나가 맡습니다. 대화는 앱 저장소의 따로 둔 작업 폴더에서 고치고 스스로 시험하고, 올리기 · PR · 합치기는 앱의 정해 둔 코드가 하며, 새 버전으로 다시 시작하는 것은 앱이 쉬는 틈이나 사람이 합니다. 차례는 들어옴 → 작업 폴더 → 스스로 확인 → PR과 CI → 합치기와 반영입니다.
   en: Fixing the app is always the job of one app-fix conversation. It edits and tests in a separate work folder of the app repository, the app's fixed code pushes, opens the PR and merges, and a restart into the new version happens while the app is idle or by a person. The order is intake → work folder → self-check → PR and CI → merge and ship.
-code: [apps/server/src/appWorktree.ts, apps/server/src/appWorktreeTidy.ts, apps/server/src/agentFeedbackTick.ts, apps/server/src/feedbackClaims.ts]
+code: [apps/server/src/appWorktree.ts, apps/server/src/appWorktreeTidy.ts, apps/server/src/agentFeedbackTick.ts, apps/server/src/feedbackClaims.ts, apps/server/src/agentVersionHead.ts, apps/server/src/appVersion.ts]
 ---
 <!-- ko -->
 - **한눈에**: 앱을 고치는 일은 언제나 **앱 고치기 대화** 하나가 맡습니다. 대화는 앱 저장소의 따로 둔 작업 폴더에서 고치고 스스로 시험합니다. 올리기 · PR · 합치기는 에이전트가 아니라 앱의 정해 둔 코드가 하고, 새 버전으로 다시 시작하는 것은 앱이 쉬는 틈이나 사람이 합니다. 차례는 들어옴 → 작업 폴더 → 스스로 확인 → PR과 CI → 합치기와 반영입니다.

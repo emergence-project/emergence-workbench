@@ -20,6 +20,8 @@ code:
   - apps/server/src/gitSyncState.ts
   - apps/server/src/syncTiming.ts
   - apps/server/src/routes/sync.ts
+  - apps/server/src/repoLock.ts
+  - apps/server/src/gitSyncTestkit.ts
 ---
 <!-- ko -->
 - 레일의 「저장소」는 모든 프로젝트의 저장소를 한 표로 보입니다. 프로젝트마다 브랜치, GitHub와 같은지(받을 수 · 올릴 수), 커밋 안 한 변경, 언제 확인했는지를 보입니다. GitHub와 다른 프로젝트가 있으면 레일 버튼에 그 수가 주황으로 뜹니다. 동기화하기는 이 표 한 곳에만 있습니다.

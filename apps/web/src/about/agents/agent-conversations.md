@@ -25,6 +25,11 @@ code:
   - apps/web/src/AgentSide.tsx
   - apps/web/src/AgentProjectPick.tsx
   - apps/web/src/recordChat.ts
+  - apps/web/src/api/agentChats.ts
+  - apps/server/src/routes/agentChats.ts
+  - apps/server/src/agentRun.ts
+  - apps/server/src/agentSample.ts
+  - apps/web/src/agentPanelOpen.ts
 ---
 <!-- ko -->
 - 프로젝트 하나에 일 하나씩 대화를 엽니다. 맥의 Claude Code(또는 고른 다른 에이전트)가 그 프로젝트 저장소에서 일합니다. 프로젝트 안에서는 오른쪽 사이드바의 에이전트가 지금 프로젝트의 대화이고, 기록의 질문 · 지시에서도 대화를 엽니다. 기록에 딸린 대화는 그 기록을 완료하면 보관함으로 갑니다.

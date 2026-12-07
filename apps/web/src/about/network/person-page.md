@@ -16,6 +16,8 @@ code:
   - apps/web/src/network/PersonPage.tsx
   - apps/web/src/network/PersonEditDialog.tsx
   - apps/server/src/routes/network.ts
+  - apps/web/src/AffiliationFields.tsx
+  - apps/web/src/affiliationSuggest.ts
 ---
 <!-- ko -->
 - 공유 라이브러리와 프로젝트 bib에서 그 사람이 저자인 논문을 모읍니다. 참고 문헌에 다르게 적힌 이름(다른 이름)으로도 찾습니다.

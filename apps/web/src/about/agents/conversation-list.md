@@ -20,6 +20,8 @@ code:
   - apps/server/src/agentChatTitle.ts
   - apps/server/src/chatWaiting.ts
   - apps/server/src/centralTidy.ts
+  - apps/web/src/AgentGroupPick.tsx
+  - packages/core/src/chat-asks.ts
 ---
 <!-- ko -->
 - **묶음**: 에이전트 목록에서 중앙 아래 대화는 다음에 누가 움직여야 하는지로 묶입니다: **내 차례**(허락 · 계획 승인 · 오류 · 열어 보지 않은 끝) · **작업 중** · **대기**(동시에 도는 수가 차서 줄 선 대화, 시작할 차례대로 「대기 n번째」) · **종료**. 대화가 없는 묶음은 숨기고, 종료는 처음에 접혀 있습니다. 상태 이름은 앱 전체에서 「작업 중」 · 「대기」 · 「종료」입니다. 프로젝트 안의 대화 목록은 묶음 없이 하나이고 사용자가 답할 것 → 도는 것 → 나머지 차례입니다(12/2. 디자인 기준 「목록은 묶음 없이 하나」의 예외는 에이전트 목록의 상태 묶음뿐).

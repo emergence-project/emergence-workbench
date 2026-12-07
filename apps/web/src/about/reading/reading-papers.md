@@ -20,6 +20,8 @@ code:
   - apps/web/src/PaperInfo.tsx
   - apps/web/src/PapersPage.tsx
   - apps/server/src/papers.ts
+  - apps/web/src/pdfjs.ts
+  - apps/web/src/pdf.worker.ts
 ---
 <!-- ko -->
 - 사용자가 논문을 열면 앱이 PDF와 오른쪽 사이드바를 보입니다. 오른쪽 사이드바는 정보, 기록, 에이전트 대화를 보입니다.

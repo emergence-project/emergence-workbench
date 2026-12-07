@@ -17,6 +17,7 @@ code:
   - apps/web/src/AgentSidePanes.tsx
   - apps/web/src/agentPaneTab.ts
   - apps/server/src/agentChanges.ts
+  - apps/web/src/WorkAside.tsx
 ---
 <!-- ko -->
 - 노트를 고치면 대화에 한 줄(파일 · +n −n)이 남고, 그 대화의 「변경사항」 패널에 모입니다. 프로젝트 안의 대화에서는 노트 고침 줄의 「고친 곳 검토 ›」로 변경사항을 그 자리에 펼쳐 검토합니다.

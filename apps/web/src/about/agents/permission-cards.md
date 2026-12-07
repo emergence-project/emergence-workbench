@@ -19,6 +19,8 @@ code:
   - apps/web/src/AgentAskDock.tsx
   - apps/web/src/AgentPermTable.tsx
   - apps/web/src/AgentPermSteps.tsx
+  - packages/core/src/agent-always-ask.ts
+  - apps/server/src/agentOwnOutput.ts
 ---
 <!-- ko -->
 - **권한 이름**: 대화마다 읽기 전용 · 묻기 · 계획 · 편집 자동 · 자동 가운데 하나를 고릅니다(12/1 전 이름 수동 · 편집 자동 수락). 앱은 명령을 하는 일(읽기 · 편집 · 삭제 · 실행 · 웹 보기 · 외부)로 나누어 판정합니다([명령 판정](#/about/agents/command-verdict)).

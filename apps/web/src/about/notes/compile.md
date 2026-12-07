@@ -15,6 +15,12 @@ summary:
 code:
   - apps/web/src/NoteExport.tsx
   - apps/server/src/noteExport.ts
+  - apps/web/src/blockSession.ts
+  - packages/core/src/block-id.ts
+  - packages/core/src/latex-document.ts
+  - packages/core/src/latex-log.ts
+  - packages/core/src/synctex.ts
+  - packages/core/src/md-latex.ts
 ---
 <!-- ko -->
 - 컴파일은 프로젝트 서식을 기본값으로 씁니다. 「컴파일 서식 고르기…」는 「컴파일 설정」 상자를 엽니다. 이 상자에서 사용자는 서식, 저자, 날짜를 바꾸거나 기본값으로 되돌립니다.
