@@ -1289,7 +1289,7 @@
           "CLAUDE.md",
           ".github/",
           "scripts/ci/",
-          ".claude/settings.json"
+          ".claude/"
         ]
       },
       "review": "2026-12-18",

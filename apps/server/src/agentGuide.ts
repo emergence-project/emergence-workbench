@@ -60,7 +60,10 @@ function appSkills(root: string): GuideSkill[] {
     let yaml: string | undefined
     try { yaml = frontMatter(fs.readFileSync(path.join(dir, name, 'SKILL.md'), 'utf8'))?.yaml } catch { return [] }
     const raw = yaml?.match(/^description:[ \t]*(.+)$/m)?.[1]?.trim() ?? ''
-    return [{ name, description: raw.startsWith('"') ? String(JSON.parse(raw)) : raw }]
+    // 따옴표가 틀린 설명 하나가 받는 지침 전체를 막지 않게 (12/7 독립 검토)
+    let description = raw
+    try { if (raw.startsWith('"')) description = String(JSON.parse(raw)) } catch { /* 그대로 */ }
+    return [{ name, description }]
   })
 }
 

@@ -100,8 +100,6 @@ const isKind = (s: string): s is AboutKind => ABOUT_KINDS.some((k) => k === s)
 
 /** 지침 갈래: 앱 밖에서 앱을 개발 · 앱 안에서 앱을 개발 · 앱 안에서 앱을 씀 */
 export type GuideBranch = 'outside' | 'inside' | 'use'
-export const GUIDE_BRANCHES: readonly GuideBranch[] = ['outside', 'inside', 'use']
-export const isGuideBranch = (s: string): s is GuideBranch => GUIDE_BRANCHES.some((b) => b === s)
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 export interface AboutMd {

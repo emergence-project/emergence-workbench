@@ -80,6 +80,9 @@ describe('고위험 영역 목록', () => {
     expect(highRiskFiles([...plain, 'scripts/ci/x.mjs', 'apps/server/src/agentPolicy.ts', 'scripts/ci/x.mjs'])).toEqual(['apps/server/src/agentPolicy.ts', 'scripts/ci/x.mjs'])
   })
 
+  it('보호 목록의 정본(.agents/rules/development.md)을 고친 PR은 고위험이다 (12/7 독립 검토)', () => {
+    expect(highRiskFiles(['.agents/rules/development.md', '.agents/rules/working.md'])).toEqual(['.agents/rules/development.md'])
+  })
   it('이번 사례(#932: agentPolicy.ts · chat-auto.ts · chat-cleanup.ts)는 고위험으로 판별된다', () => {
     const files = ['apps/server/src/agentPolicy.cleanup.test.ts', 'apps/server/src/agentPolicy.ts', 'apps/server/src/fsutil.ts', 'apps/web/src/about/prs/932.json', 'packages/core/src/chat-auto.ts', 'packages/core/src/chat-cleanup.ts', 'packages/core/src/index.ts']
     expect(highRiskFiles(files)).toEqual(['apps/server/src/agentPolicy.ts', 'packages/core/src/chat-auto.ts', 'packages/core/src/chat-cleanup.ts'])
