@@ -1,26 +1,26 @@
-import * as agents from './about/agents'
+import * as definitions from './about/definitions'
 import * as design from './about/design'
-import * as feedback from './about/feedback'
-import * as home from './about/home'
+import * as extensions from './about/extensions'
+import * as fAgents from './about/f-agents'
+import * as fApp from './about/f-app'
+import * as fCommon from './about/f-common'
+import * as fExt from './about/f-ext'
+import * as fLibrary from './about/f-library'
+import * as fNetwork from './about/f-network'
+import * as fProject from './about/f-project'
 import * as intro from './about/intro'
-import * as layout from './about/layout'
-import * as knowledge from './about/knowledge'
-import * as network from './about/network'
 import * as next from './about/next'
-import * as notes from './about/notes'
 import * as principles from './about/principles'
-import * as project from './about/project'
-import * as reading from './about/reading'
+import * as procedures from './about/procedures'
+import * as promises from './about/promises'
 import * as reference from './about/reference'
-import * as building from './about/building'
-import * as research from './about/research'
-import * as rules from './about/rules'
-import * as settings from './about/settings'
+import * as refs from './about/refs'
 import * as symbols from './about/symbols'
 import { COLOR_ROWS_EN, COLOR_ROWS_KO, SYMBOL_GROUPS_EN, SYMBOL_GROUPS_KO } from './about/symbolTables'
 import type { AboutPart, AboutSection, ColorRow } from './about/types'
 import { lang } from './i18n'
 import { addUiNames } from './uiNames'
+import v1Anchors from './about/v1-anchors.json'
 
 export type { AboutItem, AboutPart, AboutSection, ColorRow, SymbolRow } from './about/types'
 export { COLOR_ROWS_EN, COLOR_ROWS_KO, SYMBOL_GROUPS_EN, SYMBOL_GROUPS_KO }
@@ -39,17 +39,17 @@ export { COLOR_ROWS_EN, COLOR_ROWS_KO, SYMBOL_GROUPS_EN, SYMBOL_GROUPS_KO }
  * 화면을 바꾸고도 소개를 고치지 않은 PR은 scripts/ci/check-about.mjs가 막지 않고, 그 화면 파일과 함께 고쳐 온 소개 절을 짚어 알린다(11/27).
  * 이유를 남기려면 커밋 메시지에 "소개: 그대로 — 이유" 한 줄을 쓴다(이력에 보인다).
  */
-const PARTS = [intro, layout, home, project, notes, knowledge, reading, network, settings, principles, agents, feedback, building, research, rules, design, symbols, reference, next]
+const PARTS = [intro, definitions, extensions, fLibrary, fProject, fCommon, fNetwork, fAgents, fApp, fExt, principles, promises, procedures, refs, symbols, reference, design, next]
 
 /** 절 파일 about/<쪽>/<절>.tsx의 ko → "<쪽>/<절>" */
-const SECTION_FILES = import.meta.glob<{ ko?: AboutSection }>('./about/*/*.tsx', { eager: true })
+const SECTION_FILES = import.meta.glob<{ ko?: AboutSection; en?: AboutSection }>('./about/*/*.tsx', { eager: true })
 /** PR 번호 → 그 PR이 고친 절 "<쪽>/<절>" (about/prs/<번호>.json) */
 const PR_FILES = import.meta.glob<string[]>('./about/prs/*.json', { eager: true, import: 'default' })
 
 /** 조각 파일들을 절의 prs에 합친다 (번호 차례, 겹치면 하나) */
 export function withPrFragments(parts: AboutPart[], files: Record<string, { ko?: AboutSection }>, prs: Record<string, string[]>): AboutPart[] {
   const keyOf = new Map<AboutSection, string>()
-  for (const p of parts) for (const sec of p.sections ?? []) if (sec.file) keyOf.set(sec, sec.file)
+  for (const p of parts) for (const sec of p.sections ?? []) { const k = sec.key ?? sec.file; if (k) keyOf.set(sec, k) }
   for (const [f, m] of Object.entries(files)) {
     const k = f.match(/([^/]+\/[^/]+)\.tsx$/)?.[1]
     if (m.ko && k) keyOf.set(m.ko, k)
@@ -68,8 +68,16 @@ export function withPrFragments(parts: AboutPart[], files: Record<string, { ko?:
   }) }))
 }
 
-export const ABOUT_PARTS_KO: AboutPart[] = withPrFragments(PARTS.map((p) => p.ko), SECTION_FILES, PR_FILES)
-export const ABOUT_PARTS_EN: AboutPart[] = PARTS.map((p) => p.en)
+/** 절마다 절 키(key)를 단다: .md 절은 file, .tsx 절은 모듈 경로 */
+function withKeys(parts: AboutPart[]): AboutPart[] {
+  const tsx = new Map<AboutSection, string>(Object.entries(SECTION_FILES).flatMap(([f, m]) => {
+    const k = f.match(/([^/]+\/[^/]+)\.tsx$/)?.[1]
+    return k ? [m.ko, m.en].filter((x): x is AboutSection => !!x).map((x): [AboutSection, string] => [x, k]) : []
+  }))
+  return parts.map((p) => ({ ...p, ...(p.sections && { sections: p.sections.map((sec) => { const key = sec.file ?? tsx.get(sec); return key ? { ...sec, key } : sec }) }) }))
+}
+export const ABOUT_PARTS_KO: AboutPart[] = withPrFragments(withKeys(PARTS.map((p) => p.ko)), SECTION_FILES, PR_FILES)
+export const ABOUT_PARTS_EN: AboutPart[] = withKeys(PARTS.map((p) => p.en))
 
 /** English parts carry the Korean titles as `ui` so data-ui values stay Korean */
 const withUi = (en: AboutPart[]): AboutPart[] => en.map((p, i) => {
@@ -88,11 +96,24 @@ export const partOf = (id: string | undefined) => ABOUT_PARTS.find((p) => p.id =
 /** 절의 주소 이름 (#/about/<쪽>/<이것>): id가 없으면 쪽 안의 순서(1부터) */
 export const sectionAnchor = (sec: AboutSection, i: number) => sec.id ?? String(i + 1)
 
+/** V1 주소(12/7 V2 전의 "<쪽>/<절 자리>") → 절 키. V2는 파일을 옮기지 않고 쪽만 새로 모아, 옛 링크(본문 · 코드 · 화면 그림)는 이 표로 새 자리를 찾는다 */
+const V1_ANCHORS: Record<string, string> = v1Anchors
+
+/** 소개 주소를 V2 자리로: 지금 쪽이면 그대로, V1 쪽이면 그 절이 옮겨 간 쪽 · 자리 (moved), 모르면 그대로 */
+export function aboutRoute(part: string | undefined, anchor: string | undefined): { part?: string; anchor?: string; moved?: boolean } {
+  if (!part || ABOUT_PARTS.some((p) => p.id === part)) return { part, anchor }
+  // 절을 고르지 않은 V1 쪽 주소는 그 쪽의 첫 절로 (표는 V1 차례대로다)
+  // 없는 절 자리는 V1처럼 그 쪽의 첫 절로
+  const key = (anchor && V1_ANCHORS[`${part}/${anchor}`]) || Object.entries(V1_ANCHORS).find(([k]) => k.startsWith(`${part}/`))?.[1]
+  const at = key ? aboutPlaceOf(key) : undefined
+  return at ? { part: at.part, anchor: at.anchor, moved: true } : { part, anchor }
+}
+
 /** 절 키 "<폴더>/<파일>" → 목차에서 그 절이 있는 쪽 · 자리 · 차례 (12/7: 목차를 바꿔도 파일은 옮기지 않으니 폴더가 쪽 id라고 가정하지 않는다) */
 export function aboutPlaceOf(key: string): { part: string; anchor: string; order: number } | undefined {
   let order = 0
   for (const p of ABOUT_PARTS) for (const [i, sec] of (p.sections ?? []).entries()) {
-    if (sec.file === key) return { part: p.id, anchor: sectionAnchor(sec, i), order }
+    if (sec.key === key) return { part: p.id, anchor: sectionAnchor(sec, i), order }
     order++
   }
   return undefined
