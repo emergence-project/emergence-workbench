@@ -143,7 +143,10 @@ const aboutSources = (dir) => fs.readdirSync(dir, { withFileTypes: true }).sort(
 async function codeOfSections(dir) {
   const { tsxApi } = await import('./tsx-api.mjs')
   const { tsImport } = await tsxApi()
-  const { parseAboutMd, aboutGlobMatch, aboutLineText } = await tsImport('../../packages/core/src/about-md.ts', import.meta.url)
+  const { parseAboutMd, aboutWithSource, aboutGlobMatch, aboutLineText } = await tsImport('../../packages/core/src/about-md.ts', import.meta.url)
+  // 머리말 source:의 정본 파일(.agents/…)은 저장소 기준 경로 (dir = <저장소>/apps/web/src/about)
+  const root = path.resolve(dir, '../../../..')
+  const read = (f) => { try { return fs.readFileSync(path.join(root, f), 'utf8') } catch { return undefined } }
   /** @type {Record<string, string[]>} */
   const code = {}
   /** @type {Record<string, { keep: string[], outOfScope: string[] }>} */
@@ -151,7 +154,7 @@ async function codeOfSections(dir) {
   for (const part of fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name !== 'prs')) {
     for (const f of fs.readdirSync(path.join(dir, part.name)).filter((x) => x.endsWith('.md'))) {
       const key = `${part.name}/${f.replace(/\.md$/, '')}`
-      const md = parseAboutMd(fs.readFileSync(path.join(dir, part.name, f), 'utf8'))
+      const md = parseAboutMd(aboutWithSource(fs.readFileSync(path.join(dir, part.name, f), 'utf8'), read))
       code[key] = md.code
       const g = guardOf(md, aboutLineText)
       if (g) guards[key] = g

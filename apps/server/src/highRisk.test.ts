@@ -37,9 +37,10 @@ const work = (gh: ReturnType<typeof fakeGh>['gh'], profile: AppProfile = THIS_AP
 const DIR = path.join(os.tmpdir(), 'rw-no-such-dir')
 
 describe('고위험 영역 목록', () => {
-  // 목록의 정본은 소개 › PR과 합치기 「사용자가 승인하는 고위험 영역」 (12/4, CLAUDE.md에서 옮김)
+  // 목록의 정본은 스킬 rw-pr 「사용자가 승인하는 고위험 영역」 (12/4 CLAUDE.md에서 옮김, 12/7 .agents/로). 영어는 소개 › PR과 합치기
+  const ko = fs.readFileSync(fileURLToPath(new URL('../../../.agents/skills/rw-pr/SKILL.md', import.meta.url)), 'utf8')
   const md = fs.readFileSync(fileURLToPath(new URL('../../web/src/about/building/pull-requests.md', import.meta.url)), 'utf8')
-  const section = md.slice(md.indexOf('**사용자가 승인하는 고위험 영역'), md.indexOf('**고위험 PR 합치기'))
+  const section = ko.slice(ko.indexOf('**사용자가 승인하는 고위험 영역'), ko.indexOf('**고위험 PR 합치기'))
   const lines = section.split('\n').filter((l) => l.startsWith('  - '))
   const inMd = lines.flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1]!))
   // 영어 목록도 같은 경로를 같은 차례로 적는다 (12/4 독립 검토: 영어 쪽만 어긋나도 잡히게)

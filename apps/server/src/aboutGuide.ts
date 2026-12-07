@@ -1,7 +1,7 @@
 // 소개 절 파일(apps/web/src/about/<쪽>/<절>.md)을 읽어 에이전트에게 건넨다 (2026-11-27 사용자 결정 "소개를 읽고 일을 시작하게").
 // 계산은 core about-guide.ts. 여기는 파일 읽기만: API(routes/about.ts) · 앱 고치기 대화의 훅(agentRunner.ts)이 쓴다
 import path from 'node:path'
-import { aboutFind, aboutNorms, aboutText, guideSections, type AboutEntry } from '@rw/core'
+import { aboutFind, aboutNorms, aboutText, GUIDE_FILES, type AboutEntry } from '@rw/core'
 import { appFile } from './agentPaths.js'
 import { ABOUT_DIR, readAboutEntries } from './aboutFiles.js'
 
@@ -11,7 +11,7 @@ export { ABOUT_DIR, readAboutEntries } from './aboutFiles.js'
 /**
  * 앱 고치기 대화의 훅: 에이전트가 읽거나 고친 파일을 구현으로 적은 절의 요약 · 지킬 것을 한 번씩 건넨다.
  * 규범 절(kind: norm, 작업 원칙 · 디자인 원칙)은 어느 파일에나 걸리므로 대화에서 처음 앱 파일을 다룰 때 한 번 건넨다.
- * 대화를 열 때 받는 지침에 이미 든 절(guide:에 inside를 적은 절, agentGuide.ts)은 다시 건네지 않는다 (12/5: 약 7KB가 두 번 들어갔다).
+ * 대화를 열 때 받는 지침에 이미 든 절(source가 앱 안 개발 갈래의 지침 파일인 절, agentGuide.ts)은 다시 건네지 않는다 (12/5: 약 7KB가 두 번 들어갔다).
  * 대화마다 하나 만들고(seen이 대화 동안 이어진다), 파일 경로(작업 폴더 기준 또는 절대)를 넘긴다
  */
 export function aboutNotifier(root: string): (file: string) => string | undefined {
@@ -22,7 +22,7 @@ export function aboutNotifier(root: string): (file: string) => string | undefine
     if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || rel.startsWith(`${ABOUT_DIR}/`)) return undefined
     if (!cache) {
       cache = readAboutEntries(root).entries
-      for (const e of guideSections(cache, 'inside')) seen.add(e.key)
+      for (const e of cache) if (e.md.source && GUIDE_FILES.inside.includes(e.md.source)) seen.add(e.key)
     }
     const norms = aboutNorms(cache)
     const fresh = [...norms, ...aboutFind(cache, { file: rel.split(path.sep).join('/') })].filter((e) => !seen.has(e.key))

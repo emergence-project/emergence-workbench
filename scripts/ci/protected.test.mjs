@@ -1,4 +1,4 @@
-// node --test scripts/ci/ — 보호 목록(소개 › 개발 원칙)을 읽고, 보호 경로를 고친 PR에 허락 줄이 있는지 보는 검사
+// node --test scripts/ci/ — 보호 목록(.agents/rules/development.md)을 읽고, 보호 경로를 고친 PR에 허락 줄이 있는지 보는 검사
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -11,9 +11,9 @@ import { askRules, isProtected, judge, LIST_FILE, protectedPaths } from './prote
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const md = fs.readFileSync(path.join(root, LIST_FILE), 'utf8')
 
-test('소개의 보호 목록에서 경로만 읽는다 (영어 부분과 경로가 아닌 백틱은 빼고)', () => {
+test('보호 목록에서 경로만 읽는다 (영어 부분과 경로가 아닌 백틱은 빼고)', () => {
   const paths = protectedPaths(md)
-  for (const p of ['apps/web/src/about/principles/', 'goals/', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/']) assert.ok(paths.includes(p), p)
+  for (const p of ['.agents/', 'apps/web/src/about/principles/', 'goals/', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/']) assert.ok(paths.includes(p), p)
   assert.ok(!paths.includes('baseHash'))
   assert.equal(new Set(paths).size, paths.length)
   assert.throws(() => protectedPaths('- **다른 항목.** 글\n'))
@@ -34,6 +34,15 @@ test('폴더 경로는 그 아래 모두, 파일 경로는 그 파일만, ~ 경�
   assert.ok(!isProtected('docs/AGENTS.md', paths))
   assert.ok(!isProtected('goalsX/a.md', paths))
   assert.ok(!isProtected('.config/x/a', paths))
+})
+
+test('손으로 고치는 묻기 규칙(.claude/settings.json)이 보호 목록과 같다 (12/7 생성기를 없앤 뒤)', () => {
+  const settings = JSON.parse(fs.readFileSync(path.join(root, '.claude/settings.json'), 'utf8'))
+  assert.deepEqual(settings.permissions?.ask, askRules(protectedPaths(md)), '.claude/settings.json의 permissions.ask를 보호 목록 차례대로 고치세요')
+})
+
+test('.claude/skills는 .agents/skills를 가리키는 링크다 (지침 정본은 하나)', () => {
+  assert.equal(fs.readlinkSync(path.join(root, '.claude/skills')), '../.agents/skills')
 })
 
 test('묻기 규칙: 저장소 경로는 / 로, 이 맥의 경로는 ~/ 로 묶고 폴더는 ** 를 붙인다', () => {

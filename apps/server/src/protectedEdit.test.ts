@@ -33,7 +33,7 @@ const work = (): AppWork => {
 // 목록에 무엇이 있든 되게, 목록에 없는 있는 파일을 더한다
 const NEW = ['docs/release-contract.md', 'README.md', 'package.json'].find((p) => !protectedPaths(md).includes(p))!
 const groups = (add = NEW) => { const g = protectedGroups(md).map((x) => [...x.paths]); g[1]!.push(add); return g }
-const editor = (files: string[] = []) => protectedEditor(tmp, work(), { regen: async () => undefined, changed: async () => [PROTECTED_LIST_FILE, 'AGENTS.md', ...files] })
+const editor = (files: string[] = []) => protectedEditor(tmp, work(), { regen: async () => undefined, changed: async () => [PROTECTED_LIST_FILE, '.claude/settings.json', ...files] })
 
 describe('보호 목록을 설정에서 고치기', () => {
   it('저장하면 목록을 고친 PR을 열고, GitHub에서 닫거나 합치면 사라진다', async () => {

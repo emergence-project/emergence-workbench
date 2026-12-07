@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aboutCardProblems, aboutDecisions, aboutExtensionsOf, aboutFeaturesOf, aboutGlobMatch, aboutInline, aboutLineText, aboutYaml, parseAboutMd, type AboutMd } from './about-md.js'
+import { aboutCardProblems, aboutDecisions, aboutExtensionsOf, aboutFeaturesOf, aboutGlobMatch, aboutInline, aboutLineText, aboutWithSource, aboutYaml, parseAboutMd, type AboutMd } from './about-md.js'
 
 const SAMPLE = `---
 id: edits
@@ -92,21 +92,29 @@ describe('소개 절 파일: 말없이 글이 바뀌지 않는다 (검토 11/27)
   })
 })
 
-describe('소개 절 파일: 지침 갈래와 스킬 (guide · skill)', () => {
+describe('소개 절 파일: 스킬과 정본 파일 (skill · source, 12/7)', () => {
   const head = (y: string) => `---\ntitle: { ko: a, en: b }\nsummary: { ko: 요약, en: Summary }\n${y}\n---\n- x\n<!-- en -->\n- y\n`
-  it('guide 목록과 skill 이름을 읽는다 (없으면 빈 목록 · 없음)', () => {
-    expect(parseAboutMd(head('guide: [outside, use]\nskill: rw-pr'))).toMatchObject({ guide: ['outside', 'use'], skill: 'rw-pr' })
-    expect(parseAboutMd(head('guide: inside')).guide).toEqual(['inside'])
-    expect(parseAboutMd(head('guide:\n  - outside\n  - outside')).guide).toEqual(['outside'])
+  it('skill 이름과 source 경로를 읽는다 (없으면 없음)', () => {
+    expect(parseAboutMd(head('skill: rw-pr\nsource: .agents/skills/rw-pr/SKILL.md'))).toMatchObject({ skill: 'rw-pr', source: '.agents/skills/rw-pr/SKILL.md' })
     const none = parseAboutMd(head('id: x'))
-    expect(none.guide).toEqual([])
     expect('skill' in none).toBe(false)
+    expect('source' in none).toBe(false)
   })
-  it('모르는 갈래 · kebab-case가 아닌 스킬 · 요약 없는 스킬은 오류', () => {
-    expect(() => parseAboutMd(head('guide: [outside, app]'))).toThrow(/guide/)
+  it('kebab-case가 아닌 스킬 · 요약 없는 스킬은 오류', () => {
     expect(() => parseAboutMd(head('skill: RW_pr'))).toThrow(/kebab-case/)
     expect(() => parseAboutMd(head('skill: rw-'))).toThrow(/kebab-case/)
     expect(() => parseAboutMd('---\ntitle: { ko: a, en: b }\nskill: rw-pr\n---\n- x\n<!-- en -->\n- y\n')).toThrow(/summary/)
+  })
+  it('aboutWithSource: 정본 파일의 본문(첫 제목을 뺀)을 한국어 본문 앞에, description을 summary.ko로 넣는다', () => {
+    const md = '---\ntitle: { ko: PR, en: PR }\nsummary:\n  en: Opening a PR\nskill: rw-pr\nsource: .agents/skills/rw-pr/SKILL.md\n---\n<!-- ko -->\n### 결정\n- 2026-12-07 정본을 옮김\n<!-- en -->\n- English\n'
+    const files: Record<string, string> = { '.agents/skills/rw-pr/SKILL.md': '---\nname: rw-pr\ndescription: "PR을 열 때: 검사"\n---\n\n# PR\n\n- `pnpm test`를 돌린다\n' }
+    const m = parseAboutMd(aboutWithSource(md, (f) => files[f]))
+    expect(m.summary).toEqual({ ko: 'PR을 열 때: 검사', en: 'Opening a PR' })
+    expect(m.ko.items).toEqual([[{ code: 'pnpm test' }, '를 돌린다']])
+    expect(m.ko.decisions).toHaveLength(1)
+    expect(aboutWithSource(head('id: x'), () => undefined)).toBe(head('id: x'))
+    expect(() => aboutWithSource(md, () => undefined)).toThrow(/source/)
+    expect(() => aboutWithSource(md.replace('summary:\n', 'summary:\n  ko: 둘\n'), (f) => files[f])).toThrow(/summary\.ko/)
   })
 })
 

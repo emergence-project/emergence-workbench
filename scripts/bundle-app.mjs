@@ -77,8 +77,11 @@ step('서식 · 문서')
 fs.cpSync(path.join(root, 'templates'), path.join(app, 'templates'), { recursive: true })
 fs.mkdirSync(path.join(app, 'docs'), { recursive: true })
 for (const f of fs.readdirSync(path.join(root, 'docs'))) if (f.endsWith('.md')) fs.copyFileSync(path.join(root, 'docs', f), path.join(app, 'docs', f))
-// 앱 소개 절(정본)과 그 차례 파일 (12/4 D1): 서버가 대화마다 받는 지침을 조립하고(agentGuide.ts) MCP about이 절을 읽는다. 저장소와 같은 자리에 둔다(appFile)
+// 앱 소개 절과 그 차례 파일 (12/4 D1), 지침 정본 AGENTS.md · .agents/ (12/7): 서버가 대화마다 받는 지침을 엮고(agentGuide.ts) MCP about이 절을 읽는다.
+// 저장소와 같은 자리에 둔다(appFile). .agents/는 링크를 따라가지 않고 파일만 복사한다
 {
+  fs.copyFileSync(path.join(root, 'AGENTS.md'), path.join(app, 'AGENTS.md'))
+  fs.cpSync(path.join(root, '.agents'), path.join(app, '.agents'), { recursive: true, filter: (f) => !fs.lstatSync(f).isSymbolicLink() })
   const about = 'apps/web/src/about'
   fs.mkdirSync(path.join(app, about), { recursive: true })
   fs.copyFileSync(path.join(root, 'apps/web/src/aboutContent.tsx'), path.join(app, 'apps/web/src/aboutContent.tsx'))

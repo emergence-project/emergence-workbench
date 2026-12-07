@@ -1,14 +1,12 @@
 /**
- * 보호 목록을 설정에서 고치기 (12/5 할 일 33): 저장하면 앱이 새 작업 폴더에서 소개 절을 고치고, 파생 파일(AGENTS.md · 묻기 규칙)을 다시 만들어 PR을 연다.
+ * 보호 목록을 설정에서 고치기 (12/5 할 일 33): 저장하면 앱이 새 작업 폴더에서 목록(.agents/rules/development.md)과 묻기 규칙(.claude/settings.json)을 고쳐 PR을 연다.
  * 도는 앱의 목록은 PR을 합치고 새 버전을 받은 뒤에 바뀐다. 앱은 합치지 않는다: 합치기는 사용자가 GitHub에서 한다
  * (12/5 독립 검토: 화면의 합치기는 이 컴퓨터의 스크립트가 흉내 낼 수 있다). 한 번에 PR 하나이고, 앱을 다시 시작해도 이어 보게 설정 폴더에 적어 둔다
  */
-import { execFile } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { promisify } from 'node:util'
-import { editProtected, PROTECTED_LIST_FILE, protectedGroups, protectedPaths, type ProtectedGroup } from '@rw/core'
+import { askRules, editProtected, PROTECTED_LIST_FILE, protectedGroups, protectedPaths, type ProtectedGroup } from '@rw/core'
 import type { ProtectedEdit } from '@rw/core/contract/about'
 import { z } from 'zod'
 import { appFile } from './agentPaths.js'
@@ -25,8 +23,14 @@ const Saved = z.object({
 })
 type Saved = z.infer<typeof Saved>
 
-/** 앱의 지침 생성기를 작업 폴더에서 돌린다 (pnpm agent:guide) */
-const regenerate = async (dir: string): Promise<void> => { await promisify(execFile)('node', ['scripts/agent-guide.mjs'], { cwd: dir, timeout: 2 * 60_000 }) }
+/** 작업 폴더의 Claude Code 묻기 규칙(.claude/settings.json의 permissions.ask)을 고친 목록에 맞춘다. 다른 키는 그대로 둔다 */
+const regenerate = async (dir: string): Promise<void> => {
+  const file = path.join(dir, '.claude/settings.json')
+  const settings: Record<string, unknown> = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}
+  const permissions = settings.permissions && typeof settings.permissions === 'object' ? settings.permissions : {}
+  settings.permissions = { ...permissions, ask: askRules(protectedPaths(fs.readFileSync(path.join(dir, PROTECTED_LIST_FILE), 'utf8'))) }
+  fs.writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`)
+}
 
 /** 도는 앱의 목록을 묶음으로. 줄을 나눠 읽지 못하면 null */
 export function runningGroups(root = appFile('')): ProtectedGroup[] | null {
@@ -46,7 +50,7 @@ export function editBody(added: string[], removed: string[], today: string): str
 }
 
 /** 이 PR이 고쳐도 되는 파일: 목록의 정본과 거기서 만든 파일. 다른 것이 끼면 올리지 않는다 (submit은 바뀐 것을 모두 올린다) */
-const mine = (f: string): boolean => [PROTECTED_LIST_FILE, 'AGENTS.md', '.claude/settings.json'].includes(f) || /^\.(claude|agents)\/skills\//.test(f)
+const mine = (f: string): boolean => [PROTECTED_LIST_FILE, '.claude/settings.json'].includes(f)
 const changedFiles = async (dir: string): Promise<string[]> => (await git(dir, ['status', '--porcelain', '--no-renames', '-uall', '-z'])).split('\0').filter(Boolean).map((l) => l.slice(3))
 
 /** 저장소에 그 글자 그대로 있는 경로인가 (맥의 파일 시스템은 Goals/도 goals/로 연다) */

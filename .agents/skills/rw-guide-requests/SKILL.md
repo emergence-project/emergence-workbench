@@ -2,7 +2,6 @@
 name: rw-guide-requests
 description: "피드백 · 지시 · 대화의 요청을 읽고 답하기 전에 읽습니다."
 ---
-<!-- 생성된 파일: pnpm agent:guide가 앱 소개(apps/web/src/about/)에서 만든다. 이 파일을 고치지 말고 정본 절을 고친다. -->
 
 # 사용자의 요청을 처리할 때
 

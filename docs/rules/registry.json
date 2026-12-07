@@ -1276,19 +1276,19 @@
     {
       "id": "protected-paths-permission",
       "rule": "보호 경로(소개 › 개발 원칙 「허락 없이 고치지 않는 것」)는 사용자 허락으로만 고친다: Claude Code는 고치기 전에 묻고, 보호 경로를 고친 PR은 설명에 `허락:` 줄이 있어야 CI `protected`를 통과한다",
-      "where": "소개 › 개발 원칙, scripts/ci/protected.mjs, .github/workflows/protected.yml, .claude/settings.json(pnpm agent:guide가 만듦)",
+      "where": ".agents/rules/development.md(개발 원칙), scripts/ci/protected.mjs, .github/workflows/protected.yml, .claude/settings.json(손으로 고치고 protected.test.mjs가 견줌)",
       "kind": "safety",
       "since": "2026-12-04",
       "why": "12/4 사용자 결정 「보호 영역」: goals/ · 원칙 · CI 같은 영역은 명시적 허락으로만 바꾼다. 글로만 있으면 에이전트가 잊는다",
       "measure": {
         "touch": [
+          ".agents/",
           "apps/web/src/about/principles/",
           "goals/",
           "AGENTS.md",
           "CLAUDE.md",
           ".github/",
           "scripts/ci/",
-          "scripts/agent-guide.mjs",
           ".claude/settings.json"
         ]
       },
@@ -1301,7 +1301,7 @@
       "en": {
         "rule": "Protected paths (\"Never changed without permission\" in About › Development principles) change only with your permission: Claude Code asks before editing them, and a PR that changes one passes CI `protected` only with a `허락:` line in its description",
         "why": "Your 12/4 decision on protected areas: goals/, principles, CI and similar areas change only with explicit permission. As text alone, agents forget it",
-        "where": "About › Development principles, scripts/ci/protected.mjs, .github/workflows/protected.yml, .claude/settings.json (built by pnpm agent:guide)",
+        "where": ".agents/rules/development.md (development principles), scripts/ci/protected.mjs, .github/workflows/protected.yml, .claude/settings.json (edited by hand, compared by protected.test.mjs)",
         "note": "At review, count PRs that failed for a missing permission line, and check whether the line turns into a ritual (lines that are not your words). In-app agents and the settings screen come in D",
         "toCode": "Make in-app conversations ask from the same list (D)"
       }

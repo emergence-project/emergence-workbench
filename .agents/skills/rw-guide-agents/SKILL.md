@@ -2,7 +2,6 @@
 name: rw-guide-agents
 description: "에이전트 대화 · 입력란 · 허락 카드 · 맡긴 일 · 중앙 대화를 바꿀 때 읽습니다."
 ---
-<!-- 생성된 파일: pnpm agent:guide가 앱 소개(apps/web/src/about/)에서 만든다. 이 파일을 고치지 말고 정본 절을 고친다. -->
 
 # 에이전트와 함께 일하는 화면을 만들 때
 

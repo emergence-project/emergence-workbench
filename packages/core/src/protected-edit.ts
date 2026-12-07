@@ -1,6 +1,7 @@
 /**
  * 보호 목록 고치기 (12/5 할 일 33, 설정 › 에이전트 › 지침 · 스킬 · 훅). 읽기와 판정은 chat-protected.ts이고, 여기는 소개 절의 글을 바꾸기만 한다.
- * 목록의 한 줄(`  - 설명: \`경로\`, \`경로\``)이 한 묶음이다. 한국어와 영어 줄의 경로를 함께 바꾼다. 경로가 없는 줄(원고 · 노트)은 그대로 둔다
+ * 목록의 한 줄(`  - 설명: \`경로\`, \`경로\``)이 한 묶음이다. 영어 줄이 있으면 한국어와 함께 바꾼다. 정본 .agents/rules/development.md(12/7)는
+ * 한국어뿐이라 영어 이름은 한국어 이름과 같다. 경로가 없는 줄(원고 · 노트)은 그대로 둔다
  */
 import { protectedPaths } from './chat-protected.js'
 
@@ -22,19 +23,25 @@ function rowsOf(lines: string[], head: string): Row[] {
   return rows
 }
 
-/** 묶음마다 한국어 줄과 영어 줄. 두 말의 목록이 다르거나 묶음 밖에 경로가 있으면 던진다 (한쪽만 고치지 않으려고) */
-function pairs(md: string): { ko: Row; en: Row }[] {
+/** 묶음마다 한국어 줄과 (있으면) 영어 줄. 영어 줄이 있는데 목록이 다르거나 묶음 밖에 경로가 있으면 던진다 (한쪽만 고치지 않으려고) */
+function pairs(md: string): { ko: Row; en?: Row }[] {
   const lines = md.split('\n')
   const [ko, en] = [rowsOf(lines, HEADS[0]), rowsOf(lines, HEADS[1])]
-  const same = ko.length === en.length && ko.every((r, i) => r.paths.join('\n') === en[i]?.paths.join('\n'))
+  const same = !en.length || (ko.length === en.length && ko.every((r, i) => r.paths.join('\n') === en[i]?.paths.join('\n')))
   if (!same || ko.flatMap((r) => r.paths).join('\n') !== protectedPaths(md).join('\n')) throw new Error('보호 목록의 한국어와 영어 줄이 맞지 않습니다')
-  return ko.map((r, i) => ({ ko: r, en: en[i]! }))
+  return ko.map((r, i) => ({ ko: r, ...(en[i] && { en: en[i] }) }))
 }
 
-export const protectedGroups = (md: string): ProtectedGroup[] => pairs(md).map(({ ko, en }) => ({ ko: ko.label, en: en.label, paths: ko.paths }))
+export const protectedGroups = (md: string): ProtectedGroup[] => pairs(md).map(({ ko, en }) => ({ ko: ko.label, en: en?.label ?? ko.label, paths: ko.paths }))
+
+/** Claude Code 묻기 규칙: 고치는 도구(Edit)가 보호 경로를 쓰기 전에 사용자에게 묻는다 (scripts/ci/protected.mjs askRules와 같고, protected.test.mjs가 settings.json과 견준다) */
+export const askRules = (paths: readonly string[]): string[] => paths.map((p) => {
+  const pattern = p.startsWith('~') ? p : `/${p}`
+  return `Edit(${pattern.endsWith('/') ? `${pattern}**` : pattern})`
+})
 
 /** 설정에서 빼지 못하는 경로: 검사(scripts/ci/protected.test.mjs)가 목록에 있어야 한다고 정한 것. 빼면 그 PR은 CI를 지나지 못한다 */
-export const FIXED_PROTECTED = ['apps/web/src/about/principles/', 'goals/', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/'] as const
+export const FIXED_PROTECTED = ['.agents/', 'apps/web/src/about/principles/', 'goals/', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/'] as const
 
 /** 목록에 적을 수 있는 경로 (PR 설명에도 적으므로 < > @ 는 안 된다): 저장소 기준이거나 ~/ 로 시작하고, 폴더는 / 로 끝나고 파일은 확장자가 있다 */
 export const okProtectedPath = (p: string): boolean =>
@@ -52,7 +59,7 @@ export function editProtected(md: string, groups: readonly (readonly string[])[]
   if (new Set(all).size !== all.length) throw new Error('같은 경로가 두 번 있습니다')
   const lines = md.split('\n')
   at.forEach((p, i) => {
-    for (const r of [p.ko, p.en]) lines[r.at] = `  - ${r.label}: ${groups[i]!.map((x) => `\`${x}\``).join(', ')}`
+    for (const r of p.en ? [p.ko, p.en] : [p.ko]) lines[r.at] = `  - ${r.label}: ${groups[i]!.map((x) => `\`${x}\``).join(', ')}`
   })
   const out = lines.join('\n')
   if (protectedPaths(out).join('\n') !== all.join('\n')) throw new Error('고친 목록을 다시 읽지 못했습니다')

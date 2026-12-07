@@ -3,7 +3,7 @@
  * 절 파일(apps/web/src/about/<쪽>/<절>.md, about-md.ts)을 받아, 고칠 파일 · 쓸 MCP 도구 · 절 이름으로 관련 절을 찾고 글로 만든다.
  * 파일을 읽는 것은 부르는 쪽(서버 aboutGuide.ts, 스크립트 agent-about.mjs)이 한다. 여기서는 계산만.
  */
-import { ABOUT_GROUP_NAMES, aboutGlobMatch, aboutLineText, parseAboutMd, type AboutLine, type AboutMd } from './about-md.js'
+import { ABOUT_GROUP_NAMES, aboutGlobMatch, aboutLineText, aboutWithSource, parseAboutMd, type AboutLine, type AboutMd } from './about-md.js'
 
 export interface AboutEntry {
   /** <쪽>/<파일 이름> (about/prs 조각 · 확인 기록과 같은 키) */
@@ -20,12 +20,12 @@ export interface AboutQuery {
   tool?: string
 }
 
-/** 파일들을 절로. 읽지 못한 파일은 errors에 (한 파일이 틀려도 나머지는 건넨다) */
-export function aboutEntries(files: { key: string; text: string }[]): { entries: AboutEntry[]; errors: string[] } {
+/** 파일들을 절로. 읽지 못한 파일은 errors에 (한 파일이 틀려도 나머지는 건넨다). read를 주면 머리말 source:의 정본 파일을 넣는다(aboutWithSource) */
+export function aboutEntries(files: { key: string; text: string }[], read?: (file: string) => string | undefined): { entries: AboutEntry[]; errors: string[] } {
   const entries: AboutEntry[] = []
   const errors: string[] = []
   for (const f of [...files].sort((a, b) => a.key.localeCompare(b.key))) {
-    try { entries.push({ key: f.key, md: parseAboutMd(f.text) }) } catch (e) { errors.push(`${f.key}: ${e instanceof Error ? e.message : String(e)}`) }
+    try { entries.push({ key: f.key, md: parseAboutMd(read ? aboutWithSource(f.text, read) : f.text) }) } catch (e) { errors.push(`${f.key}: ${e instanceof Error ? e.message : String(e)}`) }
   }
   return { entries, errors }
 }

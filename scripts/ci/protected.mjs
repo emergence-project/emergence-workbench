@@ -1,6 +1,6 @@
-// 보호 목록: 소개 › 개발 원칙 「허락 없이 고치지 않는 것」 아래 항목의 백틱 경로다(12/4 사용자 결정 「보호 영역」).
+// 보호 목록: 개발 원칙(.agents/rules/development.md) 「허락 없이 고치지 않는 것」 아래 항목의 백틱 경로다(12/4 사용자 결정 「보호 영역」).
 // 이 목록 하나에서 두 장치가 나온다:
-// - pnpm agent:guide가 Claude Code 묻기 규칙(.claude/settings.json의 permissions.ask)을 만든다 (askRules).
+// - Claude Code 묻기 규칙(.claude/settings.json의 permissions.ask)은 손으로 고치고, protected.test.mjs가 이 목록과 같은지 본다 (askRules).
 // - CI(.github/workflows/protected.yml)가 보호 경로를 고친 PR의 설명에 `허락:` 줄이 있는지 본다 (아래 check).
 // 경로는 `폴더/`(그 아래 모두)나 확장자가 있는 파일 이름이다. `~/`로 시작하는 경로는 이 맥의 폴더라 묻기 규칙에만 쓴다.
 // CI는 설치 없이 이 파일만 돌리므로 node 기본 모듈만 쓴다.
@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const LIST_FILE = 'apps/web/src/about/principles/development-principles.md'
+export const LIST_FILE = '.agents/rules/development.md'
 const START = '- **허락 없이 고치지 않는 것.**'
 /** PR 설명에서 허락을 적는 줄: 줄 처음의 `허락:` 뒤에 글이 있어야 한다 */
 export const PERMISSION_LINE = /^허락:[ \t]*\S/m
