@@ -1,0 +1,70 @@
+---
+id: note-edit-review
+card: feature
+tier: core
+status: done
+definition: layout/project
+component: 노트
+title: { ko: 노트의 수정 검토, en: Edit review in a note }
+goal:
+  ko: 사용자는 에이전트가 노트에 낸 변경을 노트 안에서 하나씩 고치고 승인하며, 사용자의 문단은 승인하기 전에 파일에 쓰이지 않는다.
+  en: You edit and approve, one by one inside the note, the changes an agent made to it, and your paragraphs are not written to the file before you approve.
+summary:
+  ko: 오른쪽 사이드바의 수정 검토 칸은 이 노트에서 사용자를 기다리는 제안과 에이전트의 변경을 보입니다. 에이전트가 사용자의 문단을 고치면 제안으로 남고, 에이전트의 변경은 그 에이전트 이름으로 커밋합니다.
+  en: The Edit review column of the right sidebar shows the suggestions and agent changes in this note that wait for you. An agent's edit to your paragraph stays a suggestion, and agent changes are committed under that agent's name.
+code:
+  - apps/web/src/ReviewPane.tsx
+  - apps/web/src/NoteSuggestions.tsx
+  - apps/server/src/agentCommit.ts
+---
+<!-- ko -->
+- 수정 검토 칸은 이 노트에서 사용자를 기다리는 제안과 에이전트의 변경을 보입니다. 레일의 수정 검토 버튼이 그 수를 주황으로 보입니다.
+- 사용자는 변경마다 직접 고치고 승인합니다.
+- 에이전트가 사용자의 문단을 고치면 앱은 파일에 쓰지 않고, 그 수정을 본문에 칠한 제안으로 남깁니다. 사용자가 「승인」을 누르면 앱이 파일에 씁니다. 누가 썼는지 모르는 문단도 사용자의 문단으로 봅니다. 자세한 것은 [수정 검토](#/about/f-common/edits)에 있습니다.
+- 앱은 에이전트의 변경을 그 에이전트의 이름(Claude, Codex, Gemini)으로 git에 커밋하고 GitHub에 올립니다(11/10). 그래서 git 기록은 누가 쓴 줄인지 보입니다. 사용자가 커밋하지 않은 변경이 노트에 있거나 기본 브랜치가 아니면 앱은 그때 커밋하지 않습니다.
+- 왼쪽 사이드바의 「수정 검토」 화면은 노트마다, 그 노트를 고친 대화가 기록의 질문이나 지시에서 왔는지 사용자가 연 대화에서 왔는지 한 줄씩 보입니다.
+### 목적
+- 에이전트가 노트를 고칠 때, 사용자의 글이 사용자 모르게 바뀌지 않아야 합니다.
+### 의도
+- 에이전트의 변경은 노트 안에서 사용자가 승인해야 쌓이고, git 기록에는 누가 쓴 줄인지 남습니다.
+### 종결 조건
+- 사용자는 노트의 수정 검토를 실제 연구에 쓴다.
+- 사용자는 에이전트가 고친 자기 문단을 승인하기 전에는 파일에서 바뀌지 않은 것을 본다.
+- 사용자는 git 기록에서 에이전트가 쓴 줄을 그 에이전트 이름으로 본다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 지킬 것
+- 에이전트가 사용자의 문단을 고치면 승인 전에는 파일에 쓰지 않습니다. 누가 썼는지 모르는 문단도 사용자의 문단으로 봅니다.
+- 사용자가 커밋하지 않은 변경이 있거나 기본 브랜치가 아니면 에이전트 이름으로 커밋하지 않습니다.
+### 결정
+- 2026-10-28 「노트에 적용」을 없애고, 에이전트의 변경은 수정 검토에서 승인한다(#308).
+- 2026-11-10 에이전트가 앱으로 고친 노트는 에이전트 이름으로 커밋해 올린다(#419).
+- 2026-12-01 수정 검토 칸을 오른쪽 사이드바에 두고, 제안을 그 칸에서 승인 · 거절한다(#925).
+
+<!-- en -->
+- The Edit review column shows the suggestions and the agent changes in this note that wait for you. The Edit review button on the rail shows their number in orange.
+- You edit each change yourself and approve it.
+- When an agent edits your paragraph, the app does not write the file; it keeps the edit as a suggestion painted on the body. When you click "Approve", the app writes the file. A paragraph with an unknown author also counts as yours. [Edit review](#/about/f-common/edits) gives the details.
+- The app commits the changes of an agent to git under the name of that agent (Claude, Codex, Gemini) and pushes them to GitHub (11/10). So the git history shows who wrote each line. If the note has changes that you have not committed, or if the branch is not the default branch, the app does not commit at that time.
+- The "Edit review" screen in the left sidebar shows, for each note, one line for each conversation that edited the note: whether it came from a question or instruction in the records, or from a conversation that you opened.
+### Purpose
+- When an agent edits a note, your text must not change without you knowing.
+### Intent
+- An agent's changes build up only when you approve them inside the note, and the git history keeps who wrote each line.
+### Done when
+- You actually use edit review in notes in your research.
+- You see that your paragraph edited by an agent does not change in the file before you approve.
+- You see in the git history the lines an agent wrote, under that agent's name.
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- Nothing is set yet (no record found when this moved on 12/7).
+### Keep
+- When an agent edits your paragraph, do not write the file before you approve. A paragraph with an unknown author also counts as yours.
+- Do not commit under an agent's name when you have uncommitted changes or the branch is not the default branch.
+### Decisions
+- 2026-10-28 Remove "Apply to note"; approve agent changes in the edit review (#308).
+- 2026-11-10 A note an agent edited through the app is committed and pushed under the agent's name (#419).
+- 2026-12-01 Put the Edit review column in the right sidebar, and approve or reject suggestions there (#925).
