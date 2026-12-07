@@ -32,6 +32,11 @@ export function addUiNames(names: Record<string, string>): void {
 const KO_RENAMED: [RegExp, string][] = [
   [/왼쪽 띠/g, '레일'], [/보조 노트/g, '노트'], [/제목줄/g, '상단바'], [/거르기/g, '필터'], [/형광펜/g, '하이라이트'],
   [/이름표/g, '태그'], [/입력칸/g, '입력란'], [/노트 도구 줄/g, '노트 머리줄'], [/지식 지도 툴바/g, '지식 지도 머리줄 행동'], [/대화 고르기 툴바/g, '대화 고르기 머리줄'], [/도구 막대|툴바/g, '머리줄'], [/탭 줄/g, '탭 바'],
+  // 12/7 term rule (about-standard.md 「용어」): a screen part is 「패널」, a place to type is 「입력란」; 「칸」 stays only for table and grid cells and
+  // value slots of a file format (주 칸 · 고친 칸 충돌 · 검수 칸 · 제목 칸 …). The stored data-ui keeps 칸, so old feedback still finds the part.
+  [/(찾기|적기|고칠 점|의견|보고서 수정|소속) 칸/g, '$1 입력란'], [/두 칸 켜고 끄기/g, '두 패널 켜고 끄기'], [/칸 안 수정 검토/g, '패널 안 수정 검토'],
+  [/(이 대화|작업 현황|변경사항|토론 기록|검토|터미널|기록) 칸/g, '$1 패널'], [/위치 칸/g, '위치 경로'], [/할 일 완료 칸/g, '할 일 완료 체크박스'],
+  [/(목록에서 제거|적던 글 목록) 칸/g, '$1'], [/작업물 보관 칸/g, '작업물 보관함'], [/프로젝트 고치기 칸/g, '프로젝트 고치기 창'],
   [/맥락 칸/g, '오른쪽 사이드바'], [/왼쪽 칸/g, '왼쪽 패널'], [/오른쪽 칸/g, '오른쪽 패널'], [/작업 칸|지금 칸|다른 칸|옆 칸/g, '패널'], [/다 고침/g, '편집 완료'], [/단추/g, '버튼'],
 ]
 export const koName = (name: string): string => KO_RENAMED.reduce((s, [re, to]) => s.replace(re, to), name)

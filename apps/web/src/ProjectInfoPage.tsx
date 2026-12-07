@@ -183,7 +183,7 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
   const toWork = <TextButton sm className="info-more" onClick={() => go({ page: 'records', rid })}>{t('기록 ›', 'Records ›')}</TextButton>
   return (
     <InfoShell ui="현황 쪽">
-      <SubHead title={t('현황', 'Status')} desc={t('에이전트가 STATUS.md와 MCP로 읽는 것과 같은 내용을 칸으로 나눴습니다.', 'The same content agents read in STATUS.md and over MCP, split into sections.')} />
+      <SubHead title={t('현황', 'Status')} desc={t('에이전트가 STATUS.md와 MCP로 읽는 것과 같은 내용을 항목으로 나눴습니다.', 'The same content agents read in STATUS.md and over MCP, split into sections.')} />
       <WorkbenchUpload rapi={rapi} />
       <SyncLine rid={rid} rapi={rapi} />
 

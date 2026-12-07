@@ -58,6 +58,14 @@ describe('Korean names for screen parts follow the term table', () => {
     // 작업 화면의 옛 패널 이름은 사이드바가 아니라 패널 (11/23 15:21 피드백)
     expect(koName('작업 화면 › 왼쪽 칸 › 고침 검토')).toBe('작업 화면 › 왼쪽 패널 › 고침 검토')
     expect(koName('오른쪽 칸')).toBe('오른쪽 패널')
+    // 12/7 용어: 화면 부분은 패널, 글을 넣는 곳은 입력란. 표 · 격자 · 파일 형식의 칸은 그대로
+    expect(koName('찾기 칸')).toBe('찾기 입력란')
+    expect(koName('기록 화면 › 적기 칸')).toBe('기록 화면 › 적기 입력란')
+    expect(koName('제안 검토 칸')).toBe('제안 검토 패널')
+    expect(koName('작업 현황 칸 버튼')).toBe('작업 현황 패널 버튼')
+    expect(koName('두 칸 켜고 끄기')).toBe('두 패널 켜고 끄기')
+    expect(koName('주 칸')).toBe('주 칸')
+    expect(koName('고친 칸 충돌')).toBe('고친 칸 충돌')
     // 11/30 「머리줄로 통일하자」: 가운데 화면 맨 위 줄의 옛 이름 툴바 · 도구 막대 · 노트 도구 줄은 머리줄로. 에이전트 기록의 도구 줄(도구 호출)은 그대로
     expect(koName('노트 화면 › 툴바')).toBe('노트 화면 › 머리줄')
     expect(koName('PDF 도구 막대')).toBe('PDF 머리줄')

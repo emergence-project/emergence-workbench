@@ -77,14 +77,14 @@ export function ScreenLayoutFigure() {
             <><i>{Icon.layers}</i><span className="sl-gap" /><i>{Icon.list}</i><i>{Icon.repo}</i><i>{Icon.menu}</i></>)}
           {area(t('주 패널', 'Main pane'), t('고른 화면. 위에 탭 바', 'The chosen screen, with a tab bar on top'), tab)}
           {area(t('옆 패널', 'Side pane'), t('함께 볼 PDF · 논문. 탭 바 오른쪽 끝의 두 패널 버튼으로 켬', 'PDF or paper to read alongside. Turned on with the Two panes button at the right end of the tab bar'), <>{tab}<span className="sl-gap" /><i>{Icon.split}</i></>)}
-          {area(t('오른쪽 사이드바', 'Right sidebar'), t('오른쪽 레일에서 고른 칸 하나: 이 프로젝트의 에이전트 대화, 지금 연 노트의 정보 · 기록', 'The one slot picked on the right rail: this project\'s agent conversations, or info or records of the open note'),
+          {area(t('오른쪽 사이드바', 'Right sidebar'), t('오른쪽 레일에서 고른 패널 하나: 이 프로젝트의 에이전트 대화, 지금 연 노트의 정보 · 기록', 'The one panel picked on the right rail: this project\'s agent conversations, or info or records of the open note'),
             <><span className="sl-head-name">{t('정보', 'Info')}</span><span className="sl-gap" /><i>{Icon.history}</i><i>{Icon.pencil}</i></>)}
           <div className="sl-rail sl-rail-r" title={t('오른쪽 레일', 'Right rail')}>
             <i>{Icon.spark}</i><span className="sl-hr" /><i>{Icon.info}</i><i>{Icon.comment}</i>
           </div>
         </div>
       </div>
-      <figcaption className="muted">{t('왼쪽 레일은 에이전트 · 저장소 · 프로젝트 머리글자 · 라이브러리(지식 · 논문 · 그림) · 네트워킹으로 가는 버튼이고(아래쪽에 피드백 · 소개 · 계정 · 설정), 홈은 상단바 왼쪽 끝에 있습니다. 오른쪽 레일은 오른쪽 사이드바의 칸(에이전트 대화 · 정보 · 기록)을 고릅니다. 두 사이드바는 맨 위가 머리줄이고 상단바 양 끝 버튼(⌘\\ · ⌥⌘\\)으로 여닫으며, 옆 패널은 두 패널을 켰을 때만 보입니다', 'The left rail has buttons for Agents, Repositories, project initials, the libraries (Knowledge · Papers · Figures) and Networking (Feedback, About, Account and Settings sit at its bottom); Home is at the left end of the top bar. The right rail picks the right sidebar\'s slot (agent conversation · info · records). Both sidebars start with a header row and open and close with the buttons at both ends of the top bar (⌘\\ · ⌥⌘\\); the side pane shows only with Two panes on')}</figcaption>
+      <figcaption className="muted">{t('왼쪽 레일은 에이전트 · 저장소 · 프로젝트 머리글자 · 라이브러리(지식 · 논문 · 그림) · 네트워킹으로 가는 버튼이고(아래쪽에 피드백 · 소개 · 계정 · 설정), 홈은 상단바 왼쪽 끝에 있습니다. 오른쪽 레일은 오른쪽 사이드바의 패널(에이전트 대화 · 정보 · 기록)을 고릅니다. 두 사이드바는 맨 위가 머리줄이고 상단바 양 끝 버튼(⌘\\ · ⌥⌘\\)으로 여닫으며, 옆 패널은 두 패널을 켰을 때만 보입니다', 'The left rail has buttons for Agents, Repositories, project initials, the libraries (Knowledge · Papers · Figures) and Networking (Feedback, About, Account and Settings sit at its bottom); Home is at the left end of the top bar. The right rail picks the right sidebar\'s panel (agent conversation · info · records). Both sidebars start with a header row and open and close with the buttons at both ends of the top bar (⌘\\ · ⌥⌘\\); the side pane shows only with Two panes on')}</figcaption>
     </figure>
   )
 }
@@ -349,7 +349,7 @@ export function ScreenAreasFigure() {
       </div>
       <a className="m-main" data-ui="주 패널" href={toPart('project')}><b>{t('주 패널 (왼쪽)', 'Main pane (left)')}</b><span>{t('고른 노트·화면. 위에 탭 바, 그 오른쪽 끝에 두 패널 단추', 'The chosen note or screen. Tab bar on top, with the Two panes button at its right end')}</span></a>
       <a className="m-other" data-ui="옆 패널" href={toPart('reading')}><b>{t('옆 패널 (오른쪽)', 'Side pane (right)')}</b><span>{t('노트의 PDF, 함께 볼 논문·진술', 'The note\'s PDF, papers and statements to view alongside')}</span></a>
-      <a className="m-ctx" data-ui="오른쪽 사이드바" href={toPart('notes')}><b>{t('오른쪽 사이드바', 'Right sidebar')}</b><span>{t('오른쪽 레일이 고른 칸 하나: 에이전트 대화 · 정보 · 기록', 'The one view the right rail picks: agent conversation · info · records')}</span></a>
+      <a className="m-ctx" data-ui="오른쪽 사이드바" href={toPart('notes')}><b>{t('오른쪽 사이드바', 'Right sidebar')}</b><span>{t('오른쪽 레일이 고른 패널 하나: 에이전트 대화 · 정보 · 기록', 'The one panel the right rail picks: agent conversation · info · records')}</span></a>
       <div className="m-rail" data-ui="오른쪽 레일">
         <b>{t('오른쪽 레일', 'Right rail')}</b>
         <a href={toPart('agents')}>{t('대화', 'Conversation')}</a>

@@ -130,7 +130,7 @@ function AddFeedDialog({ onClose, onDone }: { onClose(): void; onDone(list: Cale
       <ol className="g-steps" data-ui="달력 주소 찾는 법">
         <li><a href="https://calendar.google.com/calendar/r/settings" target="_blank" rel="noreferrer">{t('구글 캘린더 설정', 'Google Calendar settings')}</a>{t('을 열고 왼쪽 「내 캘린더의 설정」에서 달력을 고릅니다.', ', then pick the calendar under "Settings for my calendars" on the left.')}</li>
         <li>{t('「캘린더 통합」의 「iCal 형식의 비공개 주소」를 복사해 위에 붙여 넣습니다. 달력마다 하나씩 추가합니다.', 'Under "Integrate calendar", copy "Secret address in iCal format" and paste it above. Add one per calendar.')}</li>
-        <li>{t('학교 · 회사(Google Workspace) 계정은 관리자가 이 주소를 막았을 수 있습니다. 그때는 그 칸이 보이지 않습니다.', 'For a school or work (Google Workspace) account, an administrator may have turned this address off; then the field is missing.')}</li>
+        <li>{t('학교 · 회사(Google Workspace) 계정은 관리자가 이 주소를 막았을 수 있습니다. 그때는 그 주소가 보이지 않습니다.', 'For a school or work (Google Workspace) account, an administrator may have turned this address off; then the address is missing.')}</li>
       </ol>
       <p className="setup-desc">{t('이 주소를 아는 사람은 누구나 일정을 볼 수 있습니다. 남에게 보였다면 같은 자리의 「재설정」으로 바꾼 뒤 여기서 다시 추가하세요.', 'Anyone with this address can see your events. If someone else saw it, use "Reset" in the same place and add the new address here.')}</p>
       {error && <p className="error-text">{error}</p>}
