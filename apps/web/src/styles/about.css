@@ -25,7 +25,7 @@
 .about .props { grid-template-columns: 140px 1fr; }
 .about .props dd { display: block; }
 .about-open { display: flex; gap: var(--sp-4); margin: var(--sp-2) 0 0; font-size: var(--fs-sm); }
-.about-lead { color: var(--text-2); font-size: var(--fs-sm); line-height: 1.7; margin: 0 0 var(--sp-3); }
+.about-lead, .about-who { color: var(--text-2); font-size: var(--fs-sm); line-height: 1.7; margin: 0 0 var(--sp-3); }
 .about-vision { color: var(--text); font-size: var(--fs-lg); font-weight: var(--fw-medium); line-height: 1.6; margin: 0 0 var(--sp-2); }
 .about-note { color: var(--text-3); font-size: var(--fs-xs); margin: var(--sp-2) 0 0; }
 .about-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); line-height: 1.6; }

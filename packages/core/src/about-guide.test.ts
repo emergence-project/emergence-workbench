@@ -47,6 +47,15 @@ describe('에이전트에게 건네는 소개 (about-guide)', () => {
     expect(aboutText(e, { lang: 'en', full: true })).toContain('### Keep\n- Keep this')
   })
 
+  it('확정하지 않은 의도는 초안이라고 밝힌다 (12/7)', () => {
+    const def = (extra: string) => ['---', 'id: d', 'title: { ko: 정의, en: Def }', 'summary: { ko: 요약, en: Summary }', 'code: [apps/web/src/x.tsx]', 'card: definition', 'tier: core', ...(extra ? [extra] : []), '---',
+      '### 목적', '- p', '### 의도', '- i', '### 구성요소', '- **노트** n', '### 지킬 것', '- k', '### 결정', '- d', '<!-- en -->', '### Purpose', '- p', '### Intent', '- i', '### Components', '- **Note** n', '### Keep', '- k', '### Decisions', '- d'].join('\n')
+    const [draft, done] = aboutEntries([{ key: 'library/a', text: def('') }, { key: 'library/b', text: def('intent: confirmed') }]).entries
+    expect(aboutText(draft!, { full: true })).toContain('### 의도 (초안: 사용자가 아직 확정하지 않음)\n- i')
+    expect(aboutText(draft!, { lang: 'en', full: true })).toContain('### Intent (draft: not yet confirmed by the user)')
+    expect(aboutText(done!, { full: true })).toContain('### 의도\n- i')
+  })
+
   it('절 종류: 옛 키(was)로도 찾고, 목록은 규범 · 참조 · 기능 순, 규범은 짧은 글에도 원칙을 넣는다 (11/27 Fable 안)', () => {
     const norm = ['---', 'kind: norm', 'title: { ko: 작업 원칙, en: Working }', 'summary:', '  ko: 늘 지킨다', '  en: Always', '---', '- 원칙 하나', '<!-- en -->', '- One principle'].join('\n')
     const ref = ['---', 'kind: reference', 'title: { ko: 용어, en: Terms }', 'was: [principles/status-and-turns]', 'summary:', '  ko: 말뜻', '  en: Words', '---', '- 낱말', '<!-- en -->', '- Word'].join('\n')

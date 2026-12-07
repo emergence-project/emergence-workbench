@@ -6,7 +6,7 @@ title:
   en: When showing counts, status or notices
 summary:
   ko: 수 · 배지 · 상태 태그 · 진행 표시 · 알림을 더하거나 바꿀 때 읽습니다.
-  en: Read when you add or change counts, badges, status tags, progress marks or notices.
+  en: Read before adding or changing counts, badges, status tags, progress marks or notices.
 skill: rw-guide-status
 ---
 <!-- ko -->

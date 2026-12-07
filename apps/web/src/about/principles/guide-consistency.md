@@ -6,7 +6,7 @@ title:
   en: When making components, names or screen text
 summary:
   ko: 부품 · 버튼 · 이름 · 화면 글을 더하거나 바꿀 때 읽습니다.
-  en: Read when you add or change components, buttons, names or screen text.
+  en: Read before adding or changing components, buttons, names or screen text.
 skill: rw-guide-consistency
 ---
 <!-- ko -->

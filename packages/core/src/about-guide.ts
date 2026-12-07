@@ -79,7 +79,9 @@ export function aboutText(e: AboutEntry, o: { lang?: Lang; full?: boolean } = {}
   if (e.md.card) lines.push(cardLine(e.md, lang))
   if (o.full || e.md.kind === 'norm') lines.push(...list(e.md.kind === 'norm' ? (ko ? '원칙' : 'Principles') : e.md.card ? (ko ? '동작' : 'Behavior') : ko ? '지금 동작' : 'How it works', b.items, b.sub))
   // 짧은 안내에도 범위 밖 · 끄면 달라지는 것은 넣는다: 지킬 것처럼 에이전트가 넘지 말아야 할 선이다 (12/7 검토)
-  for (const g of CARD_TEXT_GROUPS) if (o.full || g === 'outOfScope' || g === 'whenOff') lines.push(...list(ABOUT_GROUP_NAMES[g][lang], b[g]))
+  // 사용자가 확정하기 전 의도는 에이전트의 초안이라고 밝힌다: 사용자의 말로 믿지 않게 (12/7 사용자 결정)
+  const head = (g: (typeof CARD_TEXT_GROUPS)[number]) => ABOUT_GROUP_NAMES[g][lang] + (g === 'intent' && !e.md.intentConfirmed ? (ko ? ' (초안: 사용자가 아직 확정하지 않음)' : ' (draft: not yet confirmed by the user)') : '')
+  for (const g of CARD_TEXT_GROUPS) if (o.full || g === 'outOfScope' || g === 'whenOff') lines.push(...list(head(g), b[g]))
   lines.push(...list(ko ? '지킬 것' : 'Keep', b.keep))
   if (o.full) {
     lines.push(...list(ko ? '결정' : 'Decisions', b.decisions))
@@ -90,7 +92,7 @@ export function aboutText(e: AboutEntry, o: { lang?: Lang; full?: boolean } = {}
 }
 
 const CARD_TEXT_GROUPS = ['purpose', 'intent', 'components', 'done', 'outOfScope', 'stop', 'whenOff'] as const
-const CARD_NAMES = { definition: { ko: '정의 카드', en: 'Definition card' }, feature: { ko: '기능 카드', en: 'Feature card' }, extension: { ko: '확장 카드', en: 'Extension card' } }
+const CARD_NAMES = { definition: { ko: '정의', en: 'Definition' }, feature: { ko: '기능', en: 'Feature' }, extension: { ko: '확장', en: 'Extension' } }
 const TIER_NAMES = { core: { ko: '본체', en: 'core' }, default: { ko: '기본 확장', en: 'default extension' }, optional: { ko: '선택 확장', en: 'optional extension' } }
 const STATUS_NAMES = { active: { ko: '진행', en: 'active' }, done: { ko: '완료', en: 'done' }, stopped: { ko: '중단', en: 'stopped' } }
 

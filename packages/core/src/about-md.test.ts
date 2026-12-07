@@ -149,6 +149,14 @@ describe('소개 카드 (12/7 소개 기준)', () => {
     expect(() => parseAboutMd(md([], ['### 목적', '- x'], ['### Purpose', '- y']))).toThrow(/카드/)
   })
 
+  it('의도는 intent: confirmed가 없으면 초안이다 (12/7)', () => {
+    expect(parseAboutMd(def).intentConfirmed).toBe(false)
+    expect(parseAboutMd(feat(['intent: confirmed'])).intentConfirmed).toBe(true)
+    expect(() => parseAboutMd(feat(['intent: yes']))).toThrow(/intent/)
+    expect(() => parseAboutMd(ext.replace('tier: optional', 'tier: optional\nintent: confirmed'))).toThrow(/intent/)
+    expect(() => parseAboutMd(md(['intent: confirmed'], ['- x'], ['- y']))).toThrow(/카드/)
+  })
+
   it('옮기기 전(unmoved)은 칸 검사와 목표를 미룬다', () => {
     const m = parseAboutMd(md(['card: definition', 'tier: core', 'unmoved: true'], ['- 옛 항목'], ['- old']))
     expect(m).toMatchObject({ card: 'definition', unmoved: true })

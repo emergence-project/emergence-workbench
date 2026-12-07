@@ -6,7 +6,7 @@ title:
   en: When storing or syncing data, or setting permissions
 summary:
   ko: 저장 형식 · 동기화 · 업데이트 · 옮기기 · 위험 판정 · 설정을 바꿀 때 읽습니다.
-  en: Read when you change storage formats, sync, updates, moving data, risk verdicts or settings.
+  en: Read before changing storage formats, sync, updates, moving data, risk verdicts or settings.
 skill: rw-guide-data
 ---
 <!-- ko -->
@@ -17,7 +17,7 @@ skill: rw-guide-data
 - 정본은 하나로 둔다.
 
 <!-- en -->
-- Your information and settings are shared by every device.
+- The user's information and settings are shared by every device.
 - Stop instead of overwriting a file changed elsewhere.
 - Moving or starting fresh keeps the old.
 - Risk verdicts match the real risk, and scope stays narrow.
