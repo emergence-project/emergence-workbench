@@ -19,6 +19,14 @@
  * guide: [outside, inside, use]    # 이 절의 본문을 늘 받는 에이전트 갈래 (guide.ts가 지침 글로 조립): outside 앱 밖 개발 ·
  *                                  #   inside 앱 안 개발 · use 앱 사용
  * skill: rw-pr                     # 이 절이 같은 이름 에이전트 스킬의 정본 (kebab-case, summary가 스킬 설명)
+ * card: feature                    # 카드 (12/7 소개 기준): definition 정의 · feature 기능 · extension 확장. 없으면 옛 절
+ * tier: core                       # 단계: core 본체 · default 기본 확장 · optional 선택 확장 (카드는 필수)
+ * status: active                   # 기능 카드의 상태: active 진행 · done 완료 · stopped 중단
+ * goal: { ko: …, en: … }           # 기능 카드의 목표 한 문장 (정의 카드의 기능 표에 보인다)
+ * definition: project/flow-def     # 기능 카드가 속한 정의 · 확장 카드 "<쪽>/<절>"
+ * component: 노트 화면             # 기능 카드가 속한 구성요소 (정의 카드의 「구성요소」 목록의 이름)
+ * attaches: [project/project-def]  # 확장 카드가 붙는 본체 정의 카드들 (본체 카드의 「붙는 확장」을 여기서 거꾸로 모은다)
+ * unmoved: true                    # 옮기기 전: 머리말만 카드이고 본문은 옛 절 (본문 칸 검사를 건너뛴다)
  * ---
  * <!-- ko -->
  * - 지금 동작 한 항목 (**굵게**, `코드`, [링크](#/about/agents))
@@ -28,8 +36,9 @@
  * - 고칠 때 깨면 안 되는 것
  * ### 결정
  * - 2026-11-16 내 문단은 제안으로
+ * (카드만) ### 목적 · ### 의도 · ### 종결 조건 · ### 범위 밖 · ### 중단 조건 · ### 구성요소 · ### 끄면 달라지는 것
  * <!-- en -->
- * - 같은 모양의 영어 (### Keep, ### Decisions)
+ * - 같은 모양의 영어 (### Keep, ### Decisions, ### Purpose, ### Intent, ### Done when, ### Out of scope, ### Stop when, ### Components, ### When off)
  */
 import { frontMatter } from './front-matter.js'
 
@@ -45,6 +54,40 @@ export interface AboutMdBody {
   keep: AboutLine[]
   /** 결정: 날짜와 무엇을 한 줄씩 (있는 절만) */
   decisions: AboutLine[]
+  /** 카드의 칸 (12/7 소개 기준, 카드만): 목적 · 의도 · 종결 조건 · 범위 밖 · 중단 조건 · 구성요소(정의) · 끄면 달라지는 것(확장) */
+  purpose: AboutLine[]
+  intent: AboutLine[]
+  done: AboutLine[]
+  outOfScope: AboutLine[]
+  stop: AboutLine[]
+  components: AboutLine[]
+  whenOff: AboutLine[]
+}
+
+/** 카드 (12/7 소개 기준): 정의 · 기능 · 확장 */
+export type AboutCard = 'definition' | 'feature' | 'extension'
+export const ABOUT_CARDS: readonly AboutCard[] = ['definition', 'feature', 'extension']
+/** 단계: 본체 · 기본 확장 · 선택 확장 (building/core-and-extensions) */
+export type AboutTier = 'core' | 'default' | 'optional'
+export const ABOUT_TIERS: readonly AboutTier[] = ['core', 'default', 'optional']
+/** 기능 카드의 상태: 진행 · 완료 · 중단 */
+export type AboutStatus = 'active' | 'done' | 'stopped'
+export const ABOUT_STATUSES: readonly AboutStatus[] = ['active', 'done', 'stopped']
+const oneOf = <T extends string>(xs: readonly T[], s: string): s is T => xs.some((x) => x === s)
+
+/** 카드 본문의 칸 이름 (정의 카드 · 기능 카드 · 확장 카드마다 꼭 있어야 하는 칸) */
+type CardGroup = 'purpose' | 'intent' | 'done' | 'outOfScope' | 'stop' | 'components' | 'whenOff' | 'keep' | 'decisions'
+const CARD_GROUPS: readonly CardGroup[] = ['purpose', 'intent', 'done', 'outOfScope', 'stop', 'components', 'whenOff']
+const REQUIRED: Record<AboutCard, readonly CardGroup[]> = {
+  definition: ['purpose', 'intent', 'components', 'keep', 'decisions'],
+  feature: ['purpose', 'intent', 'done', 'outOfScope', 'stop', 'keep', 'decisions'],
+  extension: ['purpose', 'whenOff'],
+}
+/** 칸의 한국어 이름 (오류 글) */
+export const ABOUT_GROUP_NAMES: Record<CardGroup, { ko: string; en: string }> = {
+  purpose: { ko: '목적', en: 'Purpose' }, intent: { ko: '의도', en: 'Intent' }, done: { ko: '종결 조건', en: 'Done when' },
+  outOfScope: { ko: '범위 밖', en: 'Out of scope' }, stop: { ko: '중단 조건', en: 'Stop when' }, components: { ko: '구성요소', en: 'Components' },
+  whenOff: { ko: '끄면 달라지는 것', en: 'When off' }, keep: { ko: '지킬 것', en: 'Keep' }, decisions: { ko: '결정', en: 'Decisions' },
 }
 
 /** 절 종류: 기능(파일 · 도구로 찾음) · 규범(어느 파일에나 걸림) · 참조(용어 · 기호) */
@@ -75,6 +118,17 @@ export interface AboutMd {
   mcp: string[]
   prs: number[]
   was: string[]
+  /** 카드 (없으면 옛 절) */
+  card?: AboutCard
+  tier?: AboutTier
+  status?: AboutStatus
+  goal?: { ko: string; en: string }
+  definition?: string
+  component?: string
+  /** 확장 카드가 붙는 본체 정의 카드 "<쪽>/<절>" (없으면 빈 목록) */
+  attaches: string[]
+  /** 옮기기 전: 머리말만 카드이고 본문은 옛 절 */
+  unmoved: boolean
   ko: AboutMdBody
   en: AboutMdBody
 }
@@ -143,11 +197,13 @@ export function aboutInline(s: string): AboutLine {
   return out
 }
 
-const GROUPS: Record<string, 'keep' | 'decisions'> = { '지킬 것': 'keep', Keep: 'keep', '결정': 'decisions', Decisions: 'decisions' }
+const GROUPS: Record<string, CardGroup> = Object.fromEntries(
+  Object.entries(ABOUT_GROUP_NAMES).flatMap(([g, n]) => [[n.ko, g], [n.en, g]]),
+) as Record<string, CardGroup>
 
 function body(text: string): AboutMdBody {
-  const b: AboutMdBody = { items: [], sub: [], keep: [], decisions: [] }
-  let group: 'items' | 'keep' | 'decisions' = 'items'
+  const b: AboutMdBody = { items: [], sub: [], keep: [], decisions: [], purpose: [], intent: [], done: [], outOfScope: [], stop: [], components: [], whenOff: [] }
+  let group: 'items' | CardGroup = 'items'
   let cur: string | undefined
   let child: string | undefined
   const flushChild = () => { if (child !== undefined) b.sub[b.sub.length - 1]!.push(aboutInline(child)); child = undefined }
@@ -212,6 +268,8 @@ export function parseAboutMd(text: string): AboutMd {
   const skill = str(y.skill)
   if (skill !== undefined && !SKILL_NAME.test(skill)) throw new Error(`소개 절 머리말의 skill은 kebab-case 이름입니다: ${skill}`)
   if (skill !== undefined && !pair(y.summary)?.ko) throw new Error(`skill을 적은 절에는 summary가 있어야 합니다 (스킬 설명): ${skill}`)
+  const bodies = { ko: body(ko), en: body(en) }
+  const card = cardOf(y, bodies)
   return {
     ...(str(y.id) && { id: str(y.id) }),
     kind,
@@ -227,9 +285,102 @@ export function parseAboutMd(text: string): AboutMd {
     mcp: list(y.mcp).map(String),
     prs: list(y.prs).map(Number).filter(Boolean),
     was: list(y.was).map(String),
-    ko: body(ko),
-    en: body(en),
+    ...card,
+    ko: bodies.ko,
+    en: bodies.en,
   }
+}
+
+/** 카드 머리말과 본문 칸 (12/7 소개 기준). 카드가 아닌 절은 카드 칸을 쓰지 못한다 */
+function cardOf(y: Record<string, Val>, bodies: { ko: AboutMdBody; en: AboutMdBody }) {
+  const str = (v: Val | undefined) => (v === undefined || v === '' ? undefined : String(v))
+  const card = str(y.card)
+  const unmovedRaw = str(y.unmoved)
+  if (unmovedRaw !== undefined && unmovedRaw !== 'true' && unmovedRaw !== 'false') throw new Error(`unmoved는 true · false입니다: ${unmovedRaw}`)
+  const unmoved = unmovedRaw === 'true'
+  const attaches = list(y.attaches).map(String)
+  if (card === undefined) {
+    for (const k of ['tier', 'status', 'goal', 'definition', 'component', 'attaches', 'unmoved']) {
+      if (y[k] !== undefined) throw new Error(`${k}는 카드(card:)에만 씁니다`)
+    }
+    for (const lang of ['ko', 'en'] as const) {
+      const g = CARD_GROUPS.find((x) => bodies[lang][x].length)
+      if (g) throw new Error(`「${ABOUT_GROUP_NAMES[g][lang]}」 칸은 카드(card:)에만 씁니다`)
+    }
+    return { attaches, unmoved: false }
+  }
+  if (!oneOf(ABOUT_CARDS, card)) throw new Error(`소개 절 머리말의 card는 ${ABOUT_CARDS.join(' · ')} 중 하나입니다: ${card}`)
+  // 기능 표 · 붙는 확장이 카드로 가는 주소를 만든다 (절 순서 번호는 목차를 고치면 바뀐다)
+  if (!str(y.id)) throw new Error('카드에는 id가 있어야 합니다 (주소 #/about/<쪽>/<id>)')
+  const tier = str(y.tier)
+  if (tier === undefined || !oneOf(ABOUT_TIERS, tier)) throw new Error(`카드에는 tier(${ABOUT_TIERS.join(' · ')})가 있어야 합니다: ${tier ?? '없음'}`)
+  if (card === 'definition' && tier !== 'core') throw new Error('정의 카드는 본체(tier: core)입니다. 확장은 card: extension으로 씁니다')
+  if (card === 'extension' && tier === 'core') throw new Error('확장 카드의 tier는 default · optional입니다')
+  const status = str(y.status)
+  if (card === 'feature' && (status === undefined || !oneOf(ABOUT_STATUSES, status))) throw new Error(`기능 카드에는 status(${ABOUT_STATUSES.join(' · ')})가 있어야 합니다: ${status ?? '없음'}`)
+  if (card !== 'feature' && status !== undefined) throw new Error('status는 기능 카드에만 씁니다 (정의는 끝나지 않고 다듬어진다)')
+  const goal = pair(y.goal)
+  if (card === 'feature' && (!goal?.ko || !goal.en)) throw new Error('기능 카드에는 goal: 목표 한 문장(ko · en)이 있어야 합니다')
+  if (card !== 'feature' && goal) throw new Error('goal은 기능 카드에만 씁니다')
+  const definition = str(y.definition)
+  if (card === 'feature' && !definition) throw new Error('기능 카드에는 definition: 속한 정의 · 확장 카드("<쪽>/<절>")가 있어야 합니다')
+  if (card !== 'feature' && definition) throw new Error('definition은 기능 카드에만 씁니다')
+  const component = str(y.component)
+  if (card !== 'feature' && component) throw new Error('component는 기능 카드에만 씁니다')
+  if (card === 'extension' && !attaches.length) throw new Error('확장 카드에는 attaches: 붙는 본체 정의 카드가 있어야 합니다')
+  if (card !== 'extension' && attaches.length) throw new Error('attaches는 확장 카드에만 씁니다')
+  if (!unmoved) {
+    for (const lang of ['ko', 'en'] as const) {
+      const b = bodies[lang]
+      const missing = REQUIRED[card].filter((g) => !b[g].length)
+      if (missing.length) throw new Error(`${lang} 본문에 카드의 칸이 없습니다: ${missing.map((g) => ABOUT_GROUP_NAMES[g][lang]).join(' · ')} (아직 옮기지 않았으면 unmoved: true)`)
+      const extra = ([...CARD_GROUPS, 'keep', 'decisions'] as const).filter((g) => b[g].length && !(REQUIRED[card] as readonly string[]).includes(g))
+      if (extra.length) throw new Error(`${lang} 본문에 이 카드에 없는 칸이 있습니다: ${extra.map((g) => ABOUT_GROUP_NAMES[g][lang]).join(' · ')}`)
+      // 옮긴 카드의 내용은 모두 칸 안에 있다: 칸 위의 옛 항목은 남기지 않는다
+      if (b.items.length) throw new Error(`${lang} 본문의 첫 칸 위에 옛 항목이 남아 있습니다 (카드의 내용은 칸 안에, 아직 옮기지 않았으면 unmoved: true)`)
+    }
+    // 종결 조건의 첫 줄은 늘 「사용자가 실제로 쓴다」 (소개 기준)
+    if (card === 'feature') {
+      if (!aboutLineText(bodies.ko.done[0]!).includes('실제로 쓴다')) throw new Error('종결 조건의 첫 줄은 「사용자가 … 실제로 쓴다」입니다')
+      if (!/actually use/i.test(aboutLineText(bodies.en.done[0]!))) throw new Error('Done when의 첫 줄은 "You actually use …"입니다')
+    }
+  }
+  return {
+    card,
+    tier,
+    ...(card === 'feature' && { status: status as AboutStatus, goal: goal!, definition: definition! }),
+    ...(component && { component }),
+    attaches,
+    unmoved,
+  }
+}
+
+/**
+ * 카드끼리 가리키는 것이 맞는지 (12/7 소개 기준): 기능 카드의 definition은 있는 정의 · 확장 카드, 확장 카드의 attaches는 있는 정의 카드.
+ * 절마다의 검사(parseAboutMd)는 한 파일만 보니, 모든 절을 읽은 뒤 이것을 돌린다
+ */
+export function aboutCardProblems(sections: ReadonlyMap<string, AboutMd>): string[] {
+  const out: string[] = []
+  for (const [key, m] of sections) {
+    if (m.card === 'feature') {
+      const d = sections.get(m.definition!)
+      if (d?.card !== 'definition' && d?.card !== 'extension') out.push(`${key}: definition ${m.definition}은 정의 · 확장 카드가 아닙니다`)
+      // component는 정의 카드 구성요소 줄의 맨 앞 이름 (옮기기 전 정의 카드는 아직 구성요소 칸이 없다)
+      else if (m.component && !d.unmoved && !d.ko.components.some((c) => aboutLineText(c).startsWith(m.component!))) out.push(`${key}: component ${m.component}은 ${m.definition}의 구성요소에 없습니다`)
+    }
+    for (const a of m.attaches) if (sections.get(a)?.card !== 'definition') out.push(`${key}: attaches ${a}은 정의 카드가 아닙니다`)
+  }
+  return out
+}
+
+/** 정의 · 확장 카드의 기능 표: 그 카드를 definition으로 적은 기능 카드들 (손으로 쓰지 않는다) */
+export function aboutFeaturesOf(sections: ReadonlyMap<string, AboutMd>, key: string): { key: string; md: AboutMd }[] {
+  return [...sections].filter(([, m]) => m.card === 'feature' && m.definition === key).map(([k, md]) => ({ key: k, md }))
+}
+
+/** 본체 정의 카드의 「붙는 확장」: 그 카드를 attaches에 적은 확장 카드들 (본체 카드는 확장을 직접 적지 않는다) */
+export function aboutExtensionsOf(sections: ReadonlyMap<string, AboutMd>, key: string): { key: string; md: AboutMd }[] {
+  return [...sections].filter(([, m]) => m.card === 'extension' && m.attaches.includes(key)).map(([k, md]) => ({ key: k, md }))
 }
 
 /** 한 줄의 글자만 (검색 · 에이전트에게 건네는 글) */

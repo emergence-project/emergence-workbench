@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aboutGlobMatch, aboutInline, aboutLineText, aboutYaml, parseAboutMd } from './about-md.js'
+import { aboutCardProblems, aboutExtensionsOf, aboutFeaturesOf, aboutGlobMatch, aboutInline, aboutLineText, aboutYaml, parseAboutMd, type AboutMd } from './about-md.js'
 
 const SAMPLE = `---
 id: edits
@@ -107,5 +107,61 @@ describe('소개 절 파일: 지침 갈래와 스킬 (guide · skill)', () => {
     expect(() => parseAboutMd(head('skill: RW_pr'))).toThrow(/kebab-case/)
     expect(() => parseAboutMd(head('skill: rw-'))).toThrow(/kebab-case/)
     expect(() => parseAboutMd('---\ntitle: { ko: a, en: b }\nskill: rw-pr\n---\n- x\n<!-- en -->\n- y\n')).toThrow(/summary/)
+  })
+})
+
+describe('소개 카드 (12/7 소개 기준)', () => {
+  const md = (head: string[], ko: string[], en: string[]) => ['---', 'id: x', 'title: { ko: 가, en: A }', 'summary: { ko: 요약, en: Summary }', ...head, '---', ...ko, '<!-- en -->', ...en].join('\n')
+  const sec = (ko: string, en: string, ...xs: string[]) => [[`### ${ko}`, ...xs], [`### ${en}`, ...xs.map((x) => x.replace('실제로 쓴다', 'actually use'))]] as const
+  const body = (...groups: (readonly [readonly string[], readonly string[]])[]) => [groups.flatMap((g) => g[0]), groups.flatMap((g) => g[1])] as const
+  const defBody = body(sec('목적', 'Purpose', '- p'), sec('의도', 'Intent', '- i'), sec('구성요소', 'Components', '- **노트** n'), sec('지킬 것', 'Keep', '- k'), sec('결정', 'Decisions', '- d'))
+  const featBody = body(sec('목적', 'Purpose', '- p'), sec('의도', 'Intent', '- i'), sec('종결 조건', 'Done when', '- 사용자가 실제로 쓴다'), sec('범위 밖', 'Out of scope', '- o'), sec('중단 조건', 'Stop when', '- s'), sec('지킬 것', 'Keep', '- k'), sec('결정', 'Decisions', '- d'))
+  const extBody = body(sec('목적', 'Purpose', '- p'), sec('끄면 달라지는 것', 'When off', '- w'))
+  const def = md(['card: definition', 'tier: core'], [...defBody[0]], [...defBody[1]])
+  const feat = (extra: string[] = []) => md(['card: feature', 'tier: core', 'status: active', 'goal: { ko: 목표, en: Goal }', 'definition: library/notes', 'component: 노트', ...extra], [...featBody[0]], [...featBody[1]])
+  const ext = md(['card: extension', 'tier: optional', 'attaches: [library/notes]'], [...extBody[0]], [...extBody[1]])
+
+  it('세 카드의 머리말과 칸을 읽는다', () => {
+    const d = parseAboutMd(def)
+    expect(d).toMatchObject({ card: 'definition', tier: 'core', attaches: [], unmoved: false })
+    expect(d.ko.components.map(aboutLineText)).toEqual(['노트 n'])
+    const f = parseAboutMd(feat())
+    expect(f).toMatchObject({ card: 'feature', status: 'active', goal: { ko: '목표', en: 'Goal' }, definition: 'library/notes', component: '노트' })
+    expect(f.en.outOfScope.map(aboutLineText)).toEqual(['o'])
+    expect(parseAboutMd(ext)).toMatchObject({ card: 'extension', tier: 'optional', attaches: ['library/notes'] })
+  })
+
+  it('카드 규칙을 어기면 오류', () => {
+    expect(() => parseAboutMd(def.replace('tier: core', 'tier: optional'))).toThrow(/본체/)
+    expect(() => parseAboutMd(feat().replace('status: active', 'status: maybe'))).toThrow(/status/)
+    expect(() => parseAboutMd(feat().replace('goal: { ko: 목표, en: Goal }\n', ''))).toThrow(/goal/)
+    expect(() => parseAboutMd(feat(['attaches: [library/notes]']))).toThrow(/attaches/)
+    expect(() => parseAboutMd(feat().replace('### 범위 밖\n- o\n', ''))).toThrow(/범위 밖/)
+    expect(() => parseAboutMd(feat().replace('- 사용자가 실제로 쓴다', '- 끝난다'))).toThrow(/실제로 쓴다/)
+    expect(() => parseAboutMd(ext.replace('### 목적', '### 의도\n- x\n### 목적'))).toThrow(/없는 칸/)
+    expect(() => parseAboutMd(ext.replace('### 목적', '### 지킬 것\n- x\n### 목적'))).toThrow(/없는 칸/)
+    expect(() => parseAboutMd(def.replace('### 목적', '- 옛 항목\n### 목적'))).toThrow(/옛 항목/)
+    expect(() => parseAboutMd(def.replace('id: x\n', ''))).toThrow(/id/)
+    expect(() => parseAboutMd(def.replace('tier: core', 'tier: core\nunmoved: yes'))).toThrow(/unmoved/)
+    // 카드가 아닌 절은 카드 칸 · 키를 쓰지 않는다
+    expect(() => parseAboutMd(md(['tier: core'], ['- x'], ['- y']))).toThrow(/카드/)
+    expect(() => parseAboutMd(md([], ['### 목적', '- x'], ['### Purpose', '- y']))).toThrow(/카드/)
+  })
+
+  it('옮기기 전(unmoved)은 칸 검사를 미룬다', () => {
+    const m = parseAboutMd(md(['card: definition', 'tier: core', 'unmoved: true'], ['- 옛 항목'], ['- old']))
+    expect(m).toMatchObject({ card: 'definition', unmoved: true })
+  })
+
+  it('카드끼리: 기능 표 · 붙는 확장을 모으고, 없는 곳을 가리키면 알린다', () => {
+    const all = new Map<string, AboutMd>([['library/notes', parseAboutMd(def)], ['library/edit', parseAboutMd(feat())], ['ext/sync', parseAboutMd(ext)]])
+    expect(aboutCardProblems(all)).toEqual([])
+    expect(aboutFeaturesOf(all, 'library/notes').map((x) => x.key)).toEqual(['library/edit'])
+    expect(aboutExtensionsOf(all, 'library/notes').map((x) => x.key)).toEqual(['ext/sync'])
+    all.set('library/edit2', parseAboutMd(feat().replace('component: 노트', 'component: 없는것')))
+    expect(aboutCardProblems(all)).toEqual(['library/edit2: component 없는것은 library/notes의 구성요소에 없습니다'])
+    all.delete('library/edit2')
+    all.delete('library/notes')
+    expect(aboutCardProblems(all)).toHaveLength(2)
   })
 })

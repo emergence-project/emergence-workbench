@@ -1,7 +1,7 @@
 import { createElement, type ComponentType, type ReactNode } from 'react'
-import { parseAboutMd, type AboutLine, type AboutMd } from '@rw/core'
+import { ABOUT_GROUP_NAMES, aboutExtensionsOf, aboutFeaturesOf, parseAboutMd, type AboutLine, type AboutMd } from '@rw/core'
 import * as figures from '../aboutFigures'
-import type { AboutItem, AboutSection } from './types'
+import type { AboutCardView, AboutItem, AboutSection } from './types'
 import { TextButton } from '../parts/Button'
 
 // 소개 절 파일 about/<쪽>/<절>.md (11/27 "소개를 에이전트가 읽는 정본으로"): 형식은 packages/core/src/about-md.ts.
@@ -60,6 +60,41 @@ export function mdSection(key: string): { ko: AboutSection; en: AboutSection } {
     ...(m.code.length && { code: m.code }),
     ...(m.mcp.length && { mcp: m.mcp }),
     kind: m.kind,
+    ...(m.card && { card: cardView(key, m, lang) }),
   })
   return { ko: one('ko'), en: one('en') }
+}
+
+const NAMES = {
+  card: { definition: { ko: '정의 카드', en: 'Definition card' }, feature: { ko: '기능 카드', en: 'Feature card' }, extension: { ko: '확장 카드', en: 'Extension card' } },
+  tier: { core: { ko: '본체', en: 'Core' }, default: { ko: '기본 확장', en: 'Default extension' }, optional: { ko: '선택 확장', en: 'Optional extension' } },
+  status: { active: { ko: '진행', en: 'Active' }, done: { ko: '완료', en: 'Done' }, stopped: { ko: '중단', en: 'Stopped' } },
+} as const
+const FIELD_ORDER = ['purpose', 'intent', 'components', 'done', 'outOfScope', 'stop', 'whenOff'] as const
+
+/** 카드 → 소개 주소 (카드는 id가 꼭 있다: about-md.ts) */
+const hrefOf = (key: string, m: AboutMd) => `#/about/${key.split('/')[0]}/${m.id}`
+
+/** 카드의 칸과, 다른 카드의 머리말에서 모아 그리는 기능 표 · 붙는 확장 (12/7 소개 기준) */
+function cardView(key: string, m: AboutMd, lang: 'ko' | 'en'): AboutCardView {
+  const b = m[lang]
+  const parts: string[] = [NAMES.card[m.card!][lang], NAMES.tier[m.tier!][lang]]
+  if (m.status) parts.push(NAMES.status[m.status][lang])
+  if (m.definition) {
+    const d = ABOUT_MD.get(m.definition)
+    parts.push(`${lang === 'ko' ? '정의' : 'Definition'}: ${d ? d.title[lang] : m.definition}${m.component ? ` › ${m.component}` : ''}`)
+  }
+  const features = m.card === 'feature' ? undefined : aboutFeaturesOf(ABOUT_MD, key).map((f) => ({
+    key: f.key, title: f.md.title[lang], goal: f.md.goal?.[lang] ?? '', status: f.md.status ? NAMES.status[f.md.status][lang] : '', tier: NAMES.tier[f.md.tier!][lang], href: hrefOf(f.key, f.md),
+  }))
+  const extensions = m.card === 'definition' ? aboutExtensionsOf(ABOUT_MD, key).map((x) => ({ key: x.key, title: x.md.title[lang], href: hrefOf(x.key, x.md) })) : undefined
+  return {
+    kind: m.card!,
+    line: parts.join(' · '),
+    ...(m.goal && { goal: m.goal[lang] }),
+    unmoved: m.unmoved,
+    fields: FIELD_ORDER.filter((g) => b[g].length).map((g) => ({ head: ABOUT_GROUP_NAMES[g][lang], items: items(b[g]) })),
+    ...(features && { features }),
+    ...(extensions && { extensions }),
+  }
 }

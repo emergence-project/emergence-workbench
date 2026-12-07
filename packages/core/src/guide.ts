@@ -5,7 +5,7 @@
  * 파일을 읽고 쓰는 것은 부르는 쪽(scripts/agent-guide.mjs)이 한다. 여기서는 계산만.
  */
 import type { AboutEntry } from './about-guide.js'
-import type { AboutLine, GuideBranch } from './about-md.js'
+import { ABOUT_GROUP_NAMES, type AboutLine, type GuideBranch } from './about-md.js'
 import { frontMatter } from './front-matter.js'
 
 export const GUIDE_NOTICE = '<!-- 생성된 파일: pnpm agent:guide가 앱 소개(apps/web/src/about/)에서 만든다. 이 파일을 고치지 말고 정본 절을 고친다. -->'
@@ -30,10 +30,14 @@ export function guideInline(line: AboutLine): string {
   }).join('')
 }
 
-/** 절 본문(한국어) → 마크다운: 항목 · 하위 항목, 그리고 지킬 것. 결정은 넣지 않는다 (지침이 아니라 이력이다) */
+/** 카드 칸 가운데 지침에 넣는 것 (12/7 소개 기준): 지킬 것 앞에 이 차례로. 결정과 같은 이력은 넣지 않는다 */
+const GUIDE_CARD_GROUPS = ['purpose', 'intent', 'components', 'done', 'outOfScope', 'stop', 'whenOff'] as const
+
+/** 절 본문(한국어) → 마크다운: 항목 · 하위 항목, 카드의 칸, 그리고 지킬 것. 결정은 넣지 않는다 (지침이 아니라 이력이다) */
 export function guideBody(e: AboutEntry, depth = 3): string {
   const b = e.md.ko
   const out = b.items.flatMap((x, i) => [`- ${guideInline(x)}`, ...(b.sub[i] ?? []).map((y) => `  - ${guideInline(y)}`)])
+  for (const g of GUIDE_CARD_GROUPS) if (b[g].length) out.push(...(out.length ? [''] : []), `${'#'.repeat(depth)} ${ABOUT_GROUP_NAMES[g].ko}`, '', ...b[g].map((x) => `- ${guideInline(x)}`))
   if (b.keep.length) out.push('', `${'#'.repeat(depth)} 지킬 것`, '', ...b.keep.map((x) => `- ${guideInline(x)}`))
   return out.join('\n')
 }

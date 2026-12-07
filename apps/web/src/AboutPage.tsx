@@ -287,6 +287,28 @@ function keepTab(v: SideTab) { try { localStorage.setItem(TAB_KEY, v) } catch { 
 /** 다시 정리한 설명: 절마다 항목 목록, 그리고 남은 것 */
 /** .md 절의 지킬 것 · 결정 (11/27 "소개를 에이전트가 읽는 정본으로"): 지킬 것은 펼쳐 두고, 결정은 접는다.
  *  구현 파일 · MCP · 이식 안내서는 11/30부터 정보 칸의 「구현」 절에 (AboutInfo.tsx, 본문과 겹치지 않게 여기서 뺌) */
+/** 카드 (12/7 소개 기준): 단계 줄과 목표, 칸들, 앱이 모은 기능 표 · 붙는 확장. 요약 다음, (옮기기 전 카드의) 옛 항목 앞에 그린다. 지킬 것 · 결정은 SectionMore가 그린다 */
+function CardBody({ card }: { card: NonNullable<AboutSection['card']> }) {
+  return (
+    <div className="about-card" data-ui="카드">
+      <p className="about-card-line">{card.line}{card.unmoved && <span className="about-card-unmoved"> · {t('옮기기 전', 'Not moved yet')}</span>}</p>
+      {card.goal && <p className="about-card-goal"><b>{t('목표', 'Goal')}</b> {card.goal}</p>}
+      {card.fields.map((f) => (
+        <div key={f.head} className="about-card-field"><h3 data-toc="2">{f.head}</h3><ul className="about-list">{f.items.map((it, n) => <li key={n}>{it.text}</li>)}</ul></div>
+      ))}
+      {card.features && card.features.length > 0 && (
+        <div className="about-card-field" data-ui="기능 표"><h3 data-toc="2">{t('기능', 'Features')}</h3>
+          <table className="about-card-table"><thead><tr><th>{t('기능', 'Feature')}</th><th>{t('목표', 'Goal')}</th><th>{t('상태', 'Status')}</th><th>{t('단계', 'Tier')}</th></tr></thead>
+            <tbody>{card.features.map((f) => <tr key={f.key}><td><a href={f.href}>{f.title}</a></td><td>{f.goal}</td><td>{f.status}</td><td>{f.tier}</td></tr>)}</tbody></table>
+        </div>
+      )}
+      {card.extensions && card.extensions.length > 0 && (
+        <p className="about-card-ext" data-ui="붙는 확장"><b>{t('붙는 확장', 'Extensions')}</b> {card.extensions.map((x, n) => <span key={x.key}>{n > 0 && ' · '}<a href={x.href}>{x.title}</a></span>)}</p>
+      )}
+    </div>
+  )
+}
+
 function SectionMore({ sec }: { sec: AboutSection }) {
   return (
     <>
@@ -311,7 +333,8 @@ function Sections({ part, at, history }: { part: AboutPart; at: number; history:
           {/* 목차 (12/2): 요약 · 글 맨 앞이 굵은 항목의 이름(정의 · 하위 요소와 그 안 항목 · 저장 위치 · 자세히) · 지킬 것 · 결정. 절 제목은 목록에 있어 뺀다 */}
           {sec.summary && <p className="about-summary" data-ui="요약" data-toc="2" data-toc-title={t('요약', 'Summary')}>{sec.summary}</p>}
           {part.id !== 'symbols' && sec.figure && <div className="about-figs">{sec.figure}</div>}
-          <ul className="about-list" data-toc-lead>{sec.items.map((it, n) => <li key={n}>{it.text}</li>)}</ul>
+          {sec.card && <CardBody card={sec.card} />}
+          {sec.items.length > 0 && <ul className="about-list" data-toc-lead>{sec.items.map((it, n) => <li key={n}>{it.text}</li>)}</ul>}
           <SectionMore sec={sec} />
           {/* 이식 안내서 줄은 11/30부터 정보 칸의 「구현」 절에 (AboutInfo.tsx) */}
           {/* 기호와 의미 쪽은 설명 한 줄 다음에 표 */}

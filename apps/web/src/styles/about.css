@@ -28,6 +28,16 @@
 .about-summary { margin: 0 0 var(--sp-3); font-size: var(--fs-md); color: var(--text); line-height: 1.6; }
 .about-keep { margin-top: var(--sp-4); }
 .about-keep h3 { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); }
+/* 카드 (12/7 소개 기준): 칸 제목은 지킬 것과 같은 모양, 기능 표는 앱이 모은다 */
+.about-card-line { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); color: var(--text-2); }
+.about-card-unmoved { color: var(--tc-orange); }
+.about-card-goal { margin: var(--sp-2) 0 0; }
+.about-card-field { margin-top: var(--sp-4); }
+.about-card-field h3 { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); }
+.about-card-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.about-card-table th, .about-card-table td { text-align: left; padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--line); vertical-align: top; }
+.about-card-table th { color: var(--text-3); font-weight: var(--fw-normal); }
+.about-card-ext { margin-top: var(--sp-4); }
 .about-more { margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); }
 .about-more summary { cursor: pointer; }
 .about-more[open] summary { margin-bottom: var(--sp-2); }

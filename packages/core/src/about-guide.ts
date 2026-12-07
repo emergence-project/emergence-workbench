@@ -3,7 +3,7 @@
  * 절 파일(apps/web/src/about/<쪽>/<절>.md, about-md.ts)을 받아, 고칠 파일 · 쓸 MCP 도구 · 절 이름으로 관련 절을 찾고 글로 만든다.
  * 파일을 읽는 것은 부르는 쪽(서버 aboutGuide.ts, 스크립트 agent-about.mjs)이 한다. 여기서는 계산만.
  */
-import { aboutGlobMatch, aboutLineText, parseAboutMd, type AboutLine, type AboutMd } from './about-md.js'
+import { ABOUT_GROUP_NAMES, aboutGlobMatch, aboutLineText, parseAboutMd, type AboutLine, type AboutMd } from './about-md.js'
 
 export interface AboutEntry {
   /** <쪽>/<파일 이름> (about/prs 조각 · 확인 기록과 같은 키) */
@@ -76,7 +76,9 @@ export function aboutText(e: AboutEntry, o: { lang?: Lang; full?: boolean } = {}
   if (e.md.summary) lines.push(e.md.summary[lang])
   const list = (head: string, xs: typeof b.items, sub: AboutLine[][] = []) =>
     (xs.length ? ['', `### ${head}`, ...xs.flatMap((x, i) => [`- ${aboutLineText(x)}`, ...(sub[i] ?? []).map((y) => `  - ${aboutLineText(y)}`)])] : [])
+  if (e.md.card) lines.push(cardLine(e.md, lang))
   if (o.full || e.md.kind === 'norm') lines.push(...list(e.md.kind === 'norm' ? (ko ? '원칙' : 'Principles') : ko ? '지금 동작' : 'How it works', b.items, b.sub))
+  if (o.full) for (const g of CARD_TEXT_GROUPS) lines.push(...list(ABOUT_GROUP_NAMES[g][lang], b[g]))
   lines.push(...list(ko ? '지킬 것' : 'Keep', b.keep))
   if (o.full) {
     lines.push(...list(ko ? '결정' : 'Decisions', b.decisions))
@@ -84,4 +86,20 @@ export function aboutText(e: AboutEntry, o: { lang?: Lang; full?: boolean } = {}
     if (e.md.mcp.length) lines.push('', `### MCP`, `- ${e.md.mcp.join(', ')}`)
   }
   return lines.join('\n')
+}
+
+const CARD_TEXT_GROUPS = ['purpose', 'intent', 'components', 'done', 'outOfScope', 'stop', 'whenOff'] as const
+const CARD_NAMES = { definition: { ko: '정의 카드', en: 'Definition card' }, feature: { ko: '기능 카드', en: 'Feature card' }, extension: { ko: '확장 카드', en: 'Extension card' } }
+const TIER_NAMES = { core: { ko: '본체', en: 'core' }, default: { ko: '기본 확장', en: 'default extension' }, optional: { ko: '선택 확장', en: 'optional extension' } }
+const STATUS_NAMES = { active: { ko: '진행', en: 'active' }, done: { ko: '완료', en: 'done' }, stopped: { ko: '중단', en: 'stopped' } }
+
+/** 카드의 머리말 한 줄: 카드 · 단계 · 상태 · 속한 곳 · 목표 (옮기기 전이면 그렇다고) */
+function cardLine(m: AboutMd, lang: Lang): string {
+  const ko = lang === 'ko'
+  const parts = [CARD_NAMES[m.card!][lang], TIER_NAMES[m.tier!][lang]]
+  if (m.status) parts.push(STATUS_NAMES[m.status][lang])
+  if (m.definition) parts.push(`${ko ? '정의' : 'definition'}: ${m.definition}${m.component ? ` › ${m.component}` : ''}`)
+  if (m.attaches.length) parts.push(`${ko ? '붙는 곳' : 'attaches to'}: ${m.attaches.join(', ')}`)
+  if (m.unmoved) parts.push(ko ? '옮기기 전(본문은 옛 절)' : 'not moved yet (old-format body)')
+  return `${parts.join(' · ')}${m.goal ? `\n${ko ? '목표' : 'Goal'}: ${m.goal[lang]}` : ''}`
 }
