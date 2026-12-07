@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 맥의 서비스는 main에 합친 것을 받아 빌드해 두고 쉴 때 다시 시작합니다. 화면만 바뀐 새 버전은 다시 시작 없이 바꿔 끼우고, 일하는 에이전트 대화는 20분까지 기다립니다. 자동 업데이트가 3시간 넘게 막히면 알림 종으로 알립니다. 설치판은 GitHub 릴리스를 보고 알립니다.
   en: The Mac service pulls and builds what is merged into main and restarts while idle. A new version that changes only the screen is swapped in without a restart, and working agent conversations are waited for up to 20 minutes. If automatic updates stay blocked for over 3 hours, the notice bell says so. An installed app watches GitHub releases and tells the user.
-code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/server/src/appUpdateStuck.ts, apps/server/src/restartHold.ts, apps/web/src/AppUpdate.tsx, apps/web/src/updateStuck.ts]
+code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/server/src/appUpdateStuck.ts, apps/server/src/restartHold.ts, apps/web/src/AppUpdate.tsx, apps/web/src/updateStuck.ts, apps/web/src/api/app.ts]
 ---
 <!-- ko -->
 - 설정 › 앱 기본정보의 **업데이트**는 main에 합친 것을 받습니다. 받을 때 이번에 반영된 피드백을 함께 보여 줍니다.

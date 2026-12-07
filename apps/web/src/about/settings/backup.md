@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 맥에만 있는 각 프로젝트의 workbench/와 앱 설정을 한 시간마다 비공개 개인 저장소에 올리고, GitHub에서 고친 것은 받습니다. 양쪽에서 다르게 고친 파일은 이 컴퓨터 것을 두고 GitHub 것을 옆에 받아 둡니다.
   en: Every hour, each project's workbench/ that exists only on the Mac and the app settings go to the private personal repository, and changes made on GitHub come back. A file changed differently on both sides keeps this computer's copy and gets GitHub's beside it.
-code: [apps/server/src/backup.ts, apps/server/src/routes/backup.ts, apps/web/src/BackupSettings.tsx]
+code: [apps/server/src/backup.ts, apps/server/src/routes/backup.ts, apps/web/src/BackupSettings.tsx, apps/web/src/api/backup.ts]
 ---
 <!-- ko -->
 - 맥에만 있는 각 프로젝트의 `workbench/`를 한 시간마다 비공개 저장소에 올립니다. 설정에는 마지막 결과와 맞추는 저장소 · 간격만 보입니다.

@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 설정 › 화면에서 언어, 테마, 글자 크기, 촘촘함, 강조 색, 하이라이트 처음 색을 고릅니다. 새로 설치한 앱은 언어를 고르기 전까지 English로 시작하고, 연구 파일에 쓰는 글은 언어와 상관없이 한국어입니다.
   en: In Settings › Display the user picks the language, theme, text size, density, accent color and first highlight color. A new install starts in English until they pick a language, and text written into research files is Korean whatever the language.
-code: [apps/web/src/SettingsPage.tsx, apps/web/src/ui.ts, apps/server/src/registryConfig.ts]
+code: [apps/web/src/SettingsPage.tsx, apps/web/src/ui.ts, apps/server/src/registryConfig.ts, apps/web/src/api/settings.ts]
 ---
 <!-- ko -->
 - 화면에서 언어, 테마, 글자 크기, 촘촘함, 강조 색, 하이라이트 처음 색을 고릅니다. 강조 색은 상태 색(진행 파랑 · 멈춤 주황 · 폐기 회색 · 해결 청록)과 겹치지 않는 것만 고를 수 있습니다.

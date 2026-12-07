@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 레일 아래 계정 단추가 여는 한 페이지입니다. 위는 꼭 할 것 셋(커밋 이름 · 사용자의 이름과 소속 · 첫 프로젝트)의 시작 준비이고, 아래는 GitHub 로그인 · 이 컴퓨터에 설치 · 개인 저장소 · 공용 라이브러리 · TeX · 에이전트 연결 · 에이전트 계정 같은 연결입니다. 사용자 정보는 모든 컴퓨터가 함께 씁니다.
   en: One page opened by the account button low on the rail. At the top is Getting started with three required steps (commit name, the user's name and affiliation, first project); below are links such as GitHub sign-in, installing on this computer, the personal repository, the shared library, TeX, agent connections and agent accounts. The user's details are shared by all their computers.
-code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/server/src/routes/account.ts, apps/server/src/routes/setup.ts, apps/server/src/githubAccount.ts, apps/server/src/githubRepos.ts, apps/server/src/meSync.ts]
+code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/server/src/routes/account.ts, apps/server/src/routes/setup.ts, apps/server/src/githubAccount.ts, apps/server/src/githubRepos.ts, apps/server/src/meSync.ts, apps/web/src/api/account.ts, apps/web/src/api/setup.ts]
 ---
 <!-- ko -->
 - 계정은 설정의 한 부분이 아니라 레일 아래 **계정 단추**가 여는 한 페이지입니다. 옛 주소 `#/settings/google`도 여기로 옵니다.

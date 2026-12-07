@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 설정 › 앱 기본정보는 이름 · 지금 버전(업데이트 번호) · GitHub 정본 · 앱 폴더 · 작업 폴더 · 설정 파일 · 시작하기와 업데이트 이력을 보입니다. 작업 폴더를 적어 두면 중앙 대화와 앱 터미널이 거기서 시작합니다.
   en: Settings › About the app shows the name, the current version (update number), the GitHub source, the app folder, the work folder, the settings file, Getting started and the update history. With a work folder set, the central conversation and the app terminal start there.
-code: [apps/web/src/SettingsPage.tsx, apps/server/src/workFolder.ts, apps/server/src/routes/appFolders.ts, apps/server/src/routes/appVersion.ts, apps/server/src/routes/history.ts]
+code: [apps/web/src/SettingsPage.tsx, apps/server/src/workFolder.ts, apps/server/src/routes/appFolders.ts, apps/server/src/routes/appVersion.ts, apps/server/src/routes/history.ts, apps/web/src/AppInfo.tsx]
 ---
 <!-- ko -->
 - 앱 기본정보는 이름, 지금 버전, GitHub 정본, 앱 폴더 · 작업 폴더, 설정 파일, 시작하기(다시 보기, [처음 켤 때](#/about/home/first-run))를 보입니다.
