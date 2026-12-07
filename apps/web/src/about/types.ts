@@ -48,6 +48,8 @@ export interface AboutCardView {
   kind: 'definition' | 'feature' | 'extension'
   /** 단계 · 상태 · 속한 곳을 한 줄로 */
   line: string
+  /** 기능 절의 왼쪽 목록 묶음: 구성요소(component), 없으면 속한 정의 · 확장의 이름 (12/7 사용자 결정 「소제목 방식」) */
+  group?: string
   /** 기능 카드의 목표 한 문장 */
   goal?: string
   /** 옮기기 전: 머리말만 카드이고 본문은 옛 절 */

@@ -171,6 +171,8 @@ export function AboutSidebar({ part: partIn, anchor: anchorIn }: { part?: string
   const current = partOf(part)
   const at = sectionIndex(current, anchor)
   const checks = useAboutChecks()
+  // 사용자가 여닫은 소제목 (쪽 id/소제목). 누르지 않은 소제목은 지금 연 절이 들어 있을 때만 펼친다
+  const [folds, setFolds] = useState<Record<string, boolean>>({})
   const grouped = new Set(NAV_GROUPS.flatMap((g) => g.parts))
   const groups = [...NAV_GROUPS, { title: '', parts: ABOUT_PARTS.filter((p) => !grouped.has(p.id)).map((p) => p.id) }]
   // 고른 쪽 · 절이 목록 밖에 있으면 보이게 옮긴다: 펼친 쪽 줄을 먼저, 그다음 고른 절 줄 (위 머리줄에 가리지 않게 줄의 scroll-margin, about.css)
@@ -207,15 +209,39 @@ export function AboutSidebar({ part: partIn, anchor: anchorIn }: { part?: string
                     {count > 0 && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={p.id} tip={t(`확인 전인 절 ${count}: 눌러 이력에서 보기`, `Sections not reviewed: ${count}. Click to see them in History`)}><span className="turn-dot pale" aria-hidden /></ReviewFlag>}
                   </a>
                   {open && <div className="tree-notes about-nav-secs" data-ui="소개 절 목록">
-                    {secs.map((sec, i) => {
-                      const on = i === at
-                      const unchecked = states[i]?.state === 'unchecked'
+                    {navRuns(secs).map((run, _, runs) => {
+                      // 소제목이 있는 쪽에서는 혼자인 절 줄도 꺾쇠 자리를 비워 소제목 글자와 맞춘다
+                      const pad = runs.some((r) => r.group && r.items.length > 1)
+                      const row = ({ sec, i }: { sec: AboutSection; i: number }, inGroup = false) => {
+                        const on = i === at
+                        const unchecked = states[i]?.state === 'unchecked'
+                        return (
+                          <a key={sectionAnchor(sec, i)} href={href({ page: 'about', part: p.id, ...(i > 0 && { anchor: sectionAnchor(sec, i) }) })}
+                            className={`nav tree-note about-nav-row${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} data-ui="소개 절 줄" data-ui-item={sec.ui ?? sec.title} title={sec.title}>
+                            {pad && !inGroup && <span className="tree-chev" aria-hidden />}
+                            <span className="label">{sec.title}</span>
+                            {unchecked && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={p.id} sec={i} tip={t('확인 전인 절: 눌러 이력에서 보기', 'Section not reviewed. Click to see it in History')}><span className="turn-dot pale" aria-hidden /></ReviewFlag>}
+                          </a>
+                        )
+                      }
+                      // 같은 구성요소의 절이 둘 이상이면 접는 소제목 아래로 (12/7 사용자 결정 「소제목 방식」). 하나뿐이면 절 줄 그대로
+                      if (!run.group || run.items.length < 2) return run.items.map((x) => row(x))
+                      const key = `${p.id}/${run.group}`
+                      const has = run.items.some((x) => x.i === at)
+                      const expanded = folds[key] ?? has
+                      const pending = !expanded && run.items.some((x) => states[x.i]?.state === 'unchecked')
                       return (
-                        <a key={sectionAnchor(sec, i)} href={href({ page: 'about', part: p.id, ...(i > 0 && { anchor: sectionAnchor(sec, i) }) })}
-                          className={`nav tree-note about-nav-row${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} data-ui="소개 절 줄" data-ui-item={sec.ui ?? sec.title} title={sec.title}>
-                          <span className="label">{sec.title}</span>
-                          {unchecked && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={p.id} sec={i} tip={t('확인 전인 절: 눌러 이력에서 보기', 'Section not reviewed. Click to see it in History')}><span className="turn-dot pale" aria-hidden /></ReviewFlag>}
-                        </a>
+                        <div key={key} className="about-nav-sub" data-ui="소개 소제목">
+                          <button type="button" className={`nav tree-note about-nav-row about-nav-sub-head${expanded ? ' open' : ''}${!expanded && has ? ' on' : ''}`}
+                            aria-expanded={expanded} data-ui="소개 소제목 줄" data-ui-item={run.group} title={run.group}
+                            onClick={() => setFolds((f) => ({ ...f, [key]: !expanded }))}>
+                            <span className="tree-chev" aria-hidden><span>›</span></span>
+                            <span className="label">{run.group}</span>
+                            <span className="n">{run.items.length}</span>
+                            {pending && <span className="about-nav-flag" title={t('확인 전인 절이 있습니다', 'Has sections not reviewed')}><span className="turn-dot pale" aria-hidden /></span>}
+                          </button>
+                          {expanded && <div className="tree-notes about-nav-subsecs">{run.items.map((x) => row(x, true))}</div>}
+                        </div>
                       )
                     })}
                   </div>}
@@ -228,6 +254,18 @@ export function AboutSidebar({ part: partIn, anchor: anchorIn }: { part?: string
     </nav>
     </SideTabs>
   )
+}
+
+/** 연 쪽의 절을 소제목(기능 절의 구성요소)마다 이어진 묶음으로. 소제목이 없는 절은 혼자 한 묶음 */
+function navRuns(secs: AboutSection[]): { group?: string; items: { sec: AboutSection; i: number }[] }[] {
+  const out: { group?: string; items: { sec: AboutSection; i: number }[] }[] = []
+  secs.forEach((sec, i) => {
+    const group = sec.card?.group
+    const last = out[out.length - 1]
+    if (group && last?.group === group) last.items.push({ sec, i })
+    else out.push({ group, items: [{ sec, i }] })
+  })
+  return out
 }
 
 /** 누르면 그 쪽의 확인 전 절을 이력에서 여는 표시 (줄 안의 링크라 단추 대신 role=button, 누름이 줄의 이동으로 넘어가지 않게) */

@@ -1,5 +1,5 @@
 import { createElement, type ComponentType, type ReactNode } from 'react'
-import { ABOUT_GROUP_NAMES, aboutDecisions, aboutExtensionsOf, aboutFeaturesOf, parseAboutMd, type AboutLine, type AboutMd } from '@rw/core'
+import { ABOUT_GROUP_NAMES, aboutComponentName, aboutDecisions, aboutExtensionsOf, aboutFeaturesOf, parseAboutMd, type AboutLine, type AboutMd } from '@rw/core'
 import * as figures from '../aboutFigures'
 import type { AboutCardView, AboutItem, AboutSection } from './types'
 import { TextButton } from '../parts/Button'
@@ -88,8 +88,17 @@ function cardView(key: string, m: AboutMd, lang: 'ko' | 'en'): AboutCardView {
   const b = m[lang]
   const parts: string[] = [NAMES.card[m.card!][lang], NAMES.tier[m.tier!][lang]]
   if (m.status) parts.push(NAMES.status[m.status][lang])
+  const d = m.definition ? ABOUT_MD.get(m.definition) : undefined
+  // 왼쪽 목록의 소제목 (12/7 사용자 결정 「소제목 방식」): 구성요소 이름, 없으면 속한 정의 · 확장의 제목.
+  // component는 한국어 이름이라, 영어는 정의의 구성요소 칸에서 같은 자리의 영어 줄 이름을 쓴다
+  const componentName = () => {
+    if (!m.component || lang === 'ko' || !d) return m.component
+    const i = d.ko.components.findIndex((c) => aboutComponentName(c) === m.component)
+    const en = i < 0 ? undefined : d.en.components[i]
+    return en ? aboutComponentName(en) : m.component
+  }
+  const group = m.card === 'feature' ? componentName() ?? (d ? d.title[lang] : undefined) : undefined
   if (m.definition) {
-    const d = ABOUT_MD.get(m.definition)
     parts.push(`${lang === 'ko' ? '앱 구성' : 'App structure'}: ${d ? d.title[lang] : m.definition}${m.component ? ` › ${m.component}` : ''}`)
   }
   const features = m.card === 'feature' ? undefined : aboutFeaturesOf(ABOUT_MD, key).map((f) => ({
@@ -99,6 +108,7 @@ function cardView(key: string, m: AboutMd, lang: 'ko' | 'en'): AboutCardView {
   return {
     kind: m.card!,
     line: parts.join(' · '),
+    ...(group && { group }),
     ...(m.goal && { goal: m.goal[lang] }),
     unmoved: m.unmoved,
     fields: FIELD_ORDER.filter((g) => b[g].length).map((g) => ({ head: ABOUT_GROUP_NAMES[g][lang], items: items(b[g]) })),

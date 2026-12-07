@@ -362,8 +362,8 @@ function cardOf(y: Record<string, Val>, bodies: { ko: AboutMdBody; en: AboutMdBo
   }
 }
 
-/** 구성요소 줄의 이름: 맨 앞 굵은 글 (없으면 첫 낱말) */
-const leadName = (line: AboutLine) => {
+/** 구성요소 줄의 이름: 맨 앞 굵은 글 (없으면 첫 낱말). 화면은 영어 이름을 같은 자리의 영어 줄에서 찾는다 */
+export const aboutComponentName = (line: AboutLine) => {
   const x = line[0]
   return x && typeof x === 'object' && 'b' in x ? aboutLineText(x.b).trim() : aboutLineText(line).split(/[\s:]/)[0]!
 }
@@ -388,7 +388,7 @@ export function aboutCardProblems(sections: ReadonlyMap<string, AboutMd>): strin
         if (d.card === 'extension' && m.tier === 'core') out.push(`${key}: 확장 카드 ${m.definition} 아래 기능은 본체(core)일 수 없습니다`)
         if (m.component && d.card === 'extension') out.push(`${key}: component는 정의 카드의 구성요소입니다 (확장 카드에는 구성요소가 없습니다)`)
         // component는 정의 카드 구성요소 줄의 이름 (옮기기 전 정의 카드는 아직 구성요소 칸이 없다)
-        else if (m.component && !d.unmoved && !d.ko.components.some((c) => leadName(c) === m.component)) out.push(`${key}: component ${m.component}은 ${m.definition}의 구성요소에 없습니다`)
+        else if (m.component && !d.unmoved && !d.ko.components.some((c) => aboutComponentName(c) === m.component)) out.push(`${key}: component ${m.component}은 ${m.definition}의 구성요소에 없습니다`)
       }
     }
     for (const a of m.attaches) if (sections.get(a)?.card !== 'definition') out.push(`${key}: attaches ${a}은 정의 카드가 아닙니다`)
