@@ -1,14 +1,55 @@
-# Emergence Workbench
+# Emergence Workbench: A workbench for automated theoretical research
 
-**A workbench where a researcher and AI agents work side by side. Build up knowledge and evidence, and turn it into new discoveries.**
+[![CI](https://github.com/emergence-project/emergence-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/emergence-project/emergence-workbench/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+**Agents carry the research forward on their own; you check every step, its evidence and its history at a glance.**
 
 [한국어](#한국어)
 
-Emergence Workbench is an app that runs on your own Mac. It keeps a researcher's notes, derivations, papers, figures, manuscripts, to-dos and logs in one window, and lets coding agents (Claude Code, and optionally Codex) work on the same material: you leave a question next to a paragraph, hand over a task, or open a conversation, and the agent answers, edits or reports back where you can see and approve it.
+An experimental project that gives theoretical researchers a convenient and efficient workspace for working with multiple AI agents.
 
-Everything stays a plain file in your own git repositories (Markdown, LaTeX, YAML). The app adds a `workbench/` folder to each research repository and never keeps anything only inside itself, so your work is readable without the app and every change has a git history.
+## Key features
+
+1. **Every research activity on one screen.** Read papers, derive in notes, compile LaTeX manuscripts, ask an agent about a passage, and approve or send back its work without leaving the window.
+2. **A personal research wiki that agents search and grow.** Concept notes, papers, figures and research notes form one searchable library. Agents search it to build on earlier work, and their additions wait for your review. It all stays plain files in your own git repositories (the app only adds `workbench/`): every write checks the hash it read, so no one silently overwrites anyone, and agents' commands run sandboxed by the OS.
+3. **Research flows: automation you can audit at a glance.** A question breaks into claims, and each claim into attempts that agents run on their own within the attempt limit you set. Every attempt is judged by you or another agent, never by the one that made it, and a claim's state is computed from its grounds. The flow chart shows what holds, what was dropped and why.
+4. **Many agents that check each other.** A main agent, one per Mac, oversees your projects and hands work to project agents. Claude Code runs natively; Codex and Gemini join through the Agent Client Protocol (ACP) and review Claude's work read-only. For costly verdicts, an experimental debate room puts the question to several agents.
+
+Emergence Workbench runs on your own Mac. It keeps notes, derivations, papers, figures, manuscripts, to-dos and logs in one window, and lets Claude Code (and optionally Codex) work on the same material: answer a question left next to a paragraph, take a delegated task, or edit a note, always in a place where you see the change and approve or send it back.
 
 ![Home](docs/images/home.png)
+
+## Built with agents, under human approval
+
+The app was built the way it asks you to work: coding agents wrote most of the changes, and a person set the goals, wrote the rules and approved the results.
+
+| Since the public 0.1.0 (October 2026) | |
+| --- | --- |
+| Merged pull requests | 1,070+ |
+| Tests | ~3,500 in 450+ test files |
+| CI workflows | 5 (type-check and tests, protected paths, desktop build, TeX, research repo check) |
+
+The agent system is code, not just prompts:
+
+- **Permission engine.** Every tool call and shell command an agent makes in the app is judged *allow*, *ask* or *block* by a pure, tested function ([`agentPolicy.ts`](apps/server/src/agentPolicy.ts)). An *ask* becomes an approval card on screen.
+- **One API for people and agents.** Agents come in through an MCP server that uses the same API as the screen ([`mcp.ts`](apps/server/src/mcp.ts), [docs/agent-mcp.md](docs/agent-mcp.md)), so their work shows up as records, tasks and edit reviews instead of silent file changes.
+- **No silent overwrites.** Every write carries the hash it read; a file changed elsewhere stops the write instead of losing it. `pnpm safety:check` replays the app on copies of real repositories and proves untouched files keep their bytes ([`check-repo.mjs`](scripts/safety/check-repo.mjs)).
+- **Contained runs.** Generated shell commands run only through [`agent-contained.mjs`](scripts/agent-contained.mjs), with hard file-size and CPU limits and process-group cleanup. It exists because a fuzzer once left 78 stray processes that filled 364 GB of disk.
+- **Protected rules.** A pull request that touches the agents' rules, goals or CI must quote the person's permission, and the check reads its list from `main` so a PR cannot approve itself ([`protected.yml`](.github/workflows/protected.yml)).
+- **Agents fix the app from inside it.** Feedback left on any screen goes to an agent, which answers it, opens a PR and lands it once CI is green. High-risk areas wait for a person.
+
+The rules agents follow are [AGENTS.md](AGENTS.md) and the app's own About pages; CI checks that the About pages and the code stay in step ([`check-about.mjs`](scripts/ci/check-about.mjs)).
+
+## What it does
+
+- **Projects, topics and notes.** Each research repository keeps its own structure; the app reads the manuscript, task list and bibliography already there and keeps research notes (Markdown + KaTeX, or LaTeX), topics, records and logs in `workbench/`.
+- **Shared library.** Concept notes, papers and figures that every project uses live in one library repository, with `[@key]` citations into a shared `references.bib`.
+- **Read and ask.** Read a PDF or a note, select a passage, leave a comment or a question, and an agent answers next to it.
+- **Delegated work.** Hand a task to an agent and approve or send back its report; the decision is kept in the project log.
+- **Safe with agents.** Every write checks the hash it read first, so neither you nor an agent silently overwrites the other, and a file you did not change keeps its bytes (`pnpm safety:check` proves it on copies of your repositories). Agents come in through an MCP entry point that uses the same API as the screen ([docs/agent-mcp.md](docs/agent-mcp.md)).
+- **LaTeX.** Compile notes and manuscripts with shared templates (article, PRL, PRB, beamer), with SyncTeX jumps between source and PDF.
+
+![A research note next to the statement it works on](docs/images/research-note.png)
 
 ## What you need
 
@@ -53,17 +94,6 @@ pnpm dev        # the same with the Korean sample
 
 Sample mode copies a sample project and a sample library into `.sandbox/` (`.sandbox-en/` for English) and never touches your real settings or repositories.
 
-## What it does
-
-- **Projects, topics and notes.** Each research repository keeps its own structure; the app reads the manuscript, task list and bibliography already there and keeps research notes (Markdown + KaTeX, or LaTeX), topics, records and logs in `workbench/`.
-- **Shared library.** Concept notes, papers and figures that every project uses live in one library repository, with `[@key]` citations into a shared `references.bib`.
-- **Read and ask.** Read a PDF or a note, select a passage, leave a comment or a question, and an agent answers next to it.
-- **Delegated work.** Hand a task to an agent and approve or send back its report; the decision is kept in the project log.
-- **Safe with agents.** Every write checks the hash it read first, so neither you nor an agent silently overwrites the other, and a file you did not change keeps its bytes (`pnpm safety:check` proves it on copies of your repositories). Agents come in through an MCP entry point that uses the same API as the screen ([docs/agent-mcp.md](docs/agent-mcp.md)).
-- **LaTeX.** Compile notes and manuscripts with shared templates (article, PRL, PRB, beamer), with SyncTeX jumps between source and PDF.
-
-![A research note next to the statement it works on](docs/images/research-note.png)
-
 ## Windows
 
 Download [`EmergenceWorkbench_x64-setup.exe`](https://github.com/emergence-project/emergence-workbench/releases/latest/download/EmergenceWorkbench_x64-setup.exe) from the [latest release](https://github.com/emergence-project/emergence-workbench/releases/latest) (the two Source code files are not needed). It carries everything it needs; the steps and the "Windows protected your PC" prompt are in [docs/install-windows.md](docs/install-windows.md).
@@ -104,11 +134,42 @@ Agents working on this repository start from [AGENTS.md](AGENTS.md) and [CLAUDE.
 
 ## 한국어
 
-**연구자와 AI 에이전트가 함께 일하는 작업대. 지식과 근거를 쌓아 새로운 발견으로.**
+**에이전트가 연구를 스스로 밀고 나가고, 나는 모든 단계와 그 근거 · 이력을 한눈에 확인합니다.**
+
+여러 AI 에이전트와 함께 일하는 이론 연구자에게 편하고 효율적인 연구 작업 공간을 주는 실험적 프로젝트입니다.
+
+### 주요 기능
+
+1. **모든 연구 활동을 한 화면에서.** 논문을 읽고, 노트에서 유도하고, LaTeX 원고를 컴파일하고, 문단을 골라 에이전트에게 묻고, 그 결과를 승인하거나 돌려보내는 일을 창을 떠나지 않고 합니다.
+2. **에이전트가 찾고 키워 가는 개인 연구 위키.** 개념노트 · 논문 · 그림과 연구노트가 찾을 수 있는 라이브러리 하나가 됩니다. 에이전트는 그것을 찾아 앞선 연구 위에서 일하고, 에이전트가 더한 것은 내 검토를 기다립니다. 모두 내 git 저장소의 평범한 파일로 남고(앱은 `workbench/`만 더함), 쓸 때마다 읽은 hash를 확인해 누구도 모르게 덮어쓰지 않으며, 에이전트의 명령은 운영체제가 가둡니다.
+3. **흐름: 한눈에 감사할 수 있는 연구 자동화.** 질문은 주장으로, 주장은 시도로 나뉘고, 에이전트는 내가 정한 시도 한도 안에서 스스로 시도합니다. 시도는 만든 에이전트가 아니라 나나 다른 에이전트가 판정하고, 주장의 상태는 근거에서 계산됩니다. 흐름 차트에서 무엇이 성립하고 무엇이 왜 버려졌는지 봅니다.
+4. **서로 검토하는 여러 에이전트.** 맥에 하나인 중앙 에이전트가 프로젝트를 두루 보고 일은 프로젝트 에이전트에게 맡깁니다. Claude Code는 바로 돌고, Codex · Gemini는 Agent Client Protocol(ACP)로 들어와 Claude의 작업을 읽기 전용으로 검토합니다. 틀리면 비싼 판정은 실험 기능인 토론 방에서 여러 에이전트에게 묻습니다.
 
 Emergence Workbench(연구 작업대)는 내 맥에서 도는 앱입니다. 연구자의 노트 · 유도 · 논문 · 그림 · 원고 · 할 일 · 일지를 한 창에서 다루고, 코딩 에이전트(Claude Code, 원하면 Codex)가 같은 자료로 함께 일합니다. 문단 옆에 질문을 남기거나, 일을 맡기거나, 대화를 열면 에이전트가 답하고 고치고 보고하며, 나는 그것을 보고 승인합니다.
 
 모든 것은 내 git 저장소의 평범한 파일(Markdown · LaTeX · YAML)로 남습니다. 앱은 연구 저장소마다 `workbench/` 폴더만 더하고 앱 안에만 두는 것이 없어서, 앱 없이도 읽히고 모든 변경에 git 이력이 남습니다.
+
+### 에이전트와 만든 방식
+
+이 앱은 앱이 권하는 방식 그대로 만들었습니다. 변경의 대부분은 코딩 에이전트가 쓰고, 사람은 목표와 규칙을 정하고 결과를 승인했습니다. 공개 0.1.0(2026년 10월) 뒤로 합친 PR 1,070개 이상, 테스트 약 3,500개(테스트 파일 450개 이상), CI 워크플로 5개입니다.
+
+에이전트 시스템은 프롬프트만이 아니라 코드입니다.
+
+- **허락 판정.** 앱 안 에이전트의 도구 호출과 셸 명령은 순수 함수가 허락 · 묻기 · 막기로 판정합니다([`agentPolicy.ts`](apps/server/src/agentPolicy.ts)). 묻기는 화면의 승인 카드가 됩니다.
+- **사람과 같은 API.** 에이전트는 화면과 같은 API를 쓰는 MCP 서버로 들어오므로([`mcp.ts`](apps/server/src/mcp.ts)), 일이 조용한 파일 변경이 아니라 기록 · 할 일 · 고침 검토로 보입니다.
+- **모르게 덮어쓰지 않기.** 쓸 때마다 읽은 hash를 확인하고, 다른 곳에서 바뀌었으면 멈춥니다. `pnpm safety:check`가 실제 저장소의 사본에서 고치지 않은 파일의 바이트가 그대로임을 확인합니다.
+- **가둬서 돌리기.** 생성한 셸 명령은 파일 크기 · CPU 상한과 프로세스 묶음 정리를 거는 [`agent-contained.mjs`](scripts/agent-contained.mjs)로만 돌립니다. 퍼저가 남긴 프로세스 78개가 디스크 364GB를 채운 일 뒤에 만들었습니다.
+- **보호 규칙.** 에이전트 규칙 · 목표 · CI를 고친 PR은 사람의 허락을 인용해야 통과하고, 검사는 목록을 `main`에서 읽어 PR이 스스로 통과하지 못합니다([`protected.yml`](.github/workflows/protected.yml)).
+- **앱 안에서 앱 고치기.** 화면에 남긴 피드백을 에이전트가 받아 답하고 PR을 열며, CI가 초록이면 합칩니다. 고위험 영역은 사람을 기다립니다.
+
+### 하는 일
+
+- **프로젝트 › 주제 › 노트.** 연구 저장소의 구조는 그대로 두고, 원고 · 작업 목록 · 참고문헌은 있는 것을 읽으며, 연구노트(Markdown + KaTeX 또는 LaTeX) · 주제 · 기록 · 일지는 `workbench/`에 둡니다.
+- **공유 라이브러리.** 개념노트 · 논문 · 그림은 모든 프로젝트가 함께 쓰는 라이브러리 저장소 하나에 둡니다.
+- **읽으며 묻기.** PDF나 노트에서 글을 골라 코멘트나 질문을 남기면 에이전트가 그 옆에 답합니다.
+- **맡긴 일.** 에이전트에게 일을 맡기고 보고서를 승인하거나 돌려보냅니다. 결정은 프로젝트 일지에 남습니다.
+- **에이전트와 안전하게.** 읽을 때 받은 hash를 확인하고 쓰므로 나도 에이전트도 서로의 고침을 모르게 덮어쓰지 않고, 고치지 않은 파일은 바이트가 그대로입니다(`pnpm safety:check`). 에이전트는 화면과 같은 API를 쓰는 MCP 입구([docs/agent-mcp.ko.md](docs/agent-mcp.ko.md))로 들어옵니다.
+- **LaTeX.** 공용 서식(article · PRL · PRB · beamer)으로 노트와 원고를 컴파일하고 SyncTeX로 원문과 PDF를 오갑니다.
 
 ### 필요한 것
 
@@ -146,15 +207,6 @@ pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을
 ### 예제로 써 보기
 
 `pnpm install` 뒤 `pnpm dev`(영어 예제는 `pnpm dev:en`)를 실행하고 http://localhost:5173 을 엽니다. 예제 연구와 예제 라이브러리를 `.sandbox/`에 복사해 쓰므로 실제 설정과 저장소는 건드리지 않습니다.
-
-### 하는 일
-
-- **프로젝트 › 주제 › 노트.** 연구 저장소의 구조는 그대로 두고, 원고 · 작업 목록 · 참고문헌은 있는 것을 읽으며, 연구노트(Markdown + KaTeX 또는 LaTeX) · 주제 · 기록 · 일지는 `workbench/`에 둡니다.
-- **공유 라이브러리.** 개념노트 · 논문 · 그림은 모든 프로젝트가 함께 쓰는 라이브러리 저장소 하나에 둡니다.
-- **읽으며 묻기.** PDF나 노트에서 글을 골라 코멘트나 질문을 남기면 에이전트가 그 옆에 답합니다.
-- **맡긴 일.** 에이전트에게 일을 맡기고 보고서를 승인하거나 돌려보냅니다. 결정은 프로젝트 일지에 남습니다.
-- **에이전트와 안전하게.** 읽을 때 받은 hash를 확인하고 쓰므로 나도 에이전트도 서로의 고침을 모르게 덮어쓰지 않고, 고치지 않은 파일은 바이트가 그대로입니다(`pnpm safety:check`). 에이전트는 화면과 같은 API를 쓰는 MCP 입구([docs/agent-mcp.ko.md](docs/agent-mcp.ko.md))로 들어옵니다.
-- **LaTeX.** 공용 서식(article · PRL · PRB · beamer)으로 노트와 원고를 컴파일하고 SyncTeX로 원문과 PDF를 오갑니다.
 
 ### 윈도우
 
