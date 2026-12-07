@@ -1,5 +1,5 @@
 import { createElement, type ComponentType, type ReactNode } from 'react'
-import { ABOUT_GROUP_NAMES, aboutExtensionsOf, aboutFeaturesOf, parseAboutMd, type AboutLine, type AboutMd } from '@rw/core'
+import { ABOUT_GROUP_NAMES, aboutDecisions, aboutExtensionsOf, aboutFeaturesOf, parseAboutMd, type AboutLine, type AboutMd } from '@rw/core'
 import * as figures from '../aboutFigures'
 import type { AboutCardView, AboutItem, AboutSection } from './types'
 import { TextButton } from '../parts/Button'
@@ -30,6 +30,15 @@ const items = (lines: AboutLine[], sub: AboutLine[][] = []): AboutItem[] => line
   text: <>{inline(l)}{sub[i]?.length ? <ul className="about-sublist">{sub[i]!.map((x, j) => <li key={j}>{inline(x)}</li>)}</ul> : null}</>,
 }))
 
+/** 결정 번호 (12/7 8단계): "<절 키>#<차례>" → 참조 › 결정 목록의 번호와 그 달 */
+const DECISION_NO = new Map(aboutDecisions(ABOUT_MD).map((d) => [`${d.key}#${d.index}`, d]))
+
+/** 결정 칸: 번호가 있는 줄은 앞에 #번호를 달아 결정 목록의 그 달로 링크한다 */
+const decisionItems = (key: string, lines: AboutLine[]): AboutItem[] => lines.map((l, i) => {
+  const d = DECISION_NO.get(`${key}#${i}`)
+  return { text: d ? <><TextButton href={`#/about/decisions/d-${d.date.slice(0, 7)}`}>#{d.n}</TextButton> {inline(l)}</> : inline(l) }
+})
+
 function figureOf(names: string[]): ReactNode {
   if (!names.length) return undefined
   return names.map((name) => {
@@ -56,7 +65,7 @@ export function mdSection(key: string): { ko: AboutSection; en: AboutSection } {
     ...(lang === 'ko' && m.prs.length && { prs: m.prs }),
     items: items(m[lang].items, m[lang].sub),
     ...(m[lang].keep.length && { keep: items(m[lang].keep) }),
-    ...(m[lang].decisions.length && { decisions: items(m[lang].decisions) }),
+    ...(m[lang].decisions.length && { decisions: decisionItems(key, m[lang].decisions) }),
     ...(m.code.length && { code: m.code }),
     ...(m.mcp.length && { mcp: m.mcp }),
     kind: m.kind,

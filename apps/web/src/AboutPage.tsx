@@ -158,7 +158,7 @@ const NAV_GROUPS: { title: string; parts: string[] }[] = [
   { title: t('기능', 'Features'), parts: ['f-library', 'f-project', 'f-common', 'f-network', 'f-agents', 'f-app', 'f-ext'] },
   { title: t('원칙', 'Principles'), parts: ['principles', 'promises'] },
   { title: t('절차', 'Procedures'), parts: ['procedures'] },
-  { title: t('참조', 'Reference'), parts: ['refs', 'symbols', 'reference', 'design'] },
+  { title: t('참조', 'Reference'), parts: ['refs', 'decisions', 'symbols', 'reference', 'design'] },
   { title: t('앞으로', 'Ahead'), parts: ['next'] },
 ]
 

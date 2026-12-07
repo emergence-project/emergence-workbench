@@ -31,6 +31,7 @@ summary:
   - 다른 도구가 읽는 절(스킬 · 지침 · 이식 안내서 · MCP)은 자리를 옮겨도 없애지 않습니다. 옮기면 그 도구가 새 자리를 읽게 바꾼 뒤 옛 자리를 지웁니다.
   - 옛 절에 섞인 보이지 않는 동작(무엇을 세는지 · 언제 사라지는지 · 무엇을 지키는지)은 배치 설명과 함께 버리지 않고 새 양식의 절이나 원칙으로 옮깁니다.
 - **이력과 확인.** 끝난 피드백에서 오래 지킬 결정은 소개가 정본입니다. 같은 지적이 여러 번 오면 하나로 묶어 한 번만 적습니다. 절을 확인한 기록은 개인 저장소의 `feedback/about.yaml`에 두고, 고쳐 보낸 것이 반영되면 그 줄은 다시 확인 전이 됩니다. V2(12/7)에서 절마다의 PR 이력(`prs` 줄과 `about/prs/` 조각)을 비웠습니다. 그래서 「확인 전」은 V2 뒤에 합친 PR부터 셉니다. 옛 이력은 git에 남고, 확인 기록 파일은 그대로 두며, 옛 쪽 주소로 적힌 기록은 더 맞지 않습니다.
+- **결정 번호 (12/7).** 결정 줄은 날짜로 시작합니다(`YYYY-MM-DD 무엇을 — 까닭`). 앱이 모든 절의 결정을 날짜 · 절 키 · 절 안 차례로 세어 번호를 붙이고, 참조 › 결정 목록에 달마다 모읍니다. 절의 결정 칸은 줄 앞의 #번호로 목록을 가리키고, 목록의 줄 끝은 그 절로 돌아갑니다. 번호는 손으로 쓰지 않습니다. 날짜로 시작하지 않는 줄(「정한 것이 아직 없습니다」)은 세지 않습니다.
   - 새 목차로 옮겨 내는 때(V2)에 절마다의 `prs` 줄과 `prs/*.json` 조각, `was`를 비우고 확인 기록은 `about-v1.yaml`로 이름을 바꿔 둡니다. 그 뒤 이력과 「확인 전」은 V2부터 셉니다. 옛 이력은 git에 남습니다.
 ### 지킬 것
 - 정의의 기능 표와 본체 정의의 「붙는 확장」 줄은 손으로 쓰지 않습니다. 앱이 기능 절과 확장 절의 머리말에서 모아 그립니다. 본체 정의는 확장을 직접 적지 않습니다(코드에서 본체가 확장을 모르는 것과 같음).
@@ -46,6 +47,7 @@ summary:
 - 2026-12-07 기능 절은 수가 아니라 기준으로 나눈다(사용자 승인).
 - 2026-12-07 갈래 이름을 바꾼다: 정의 → 앱 구성(「정의」는 앱 구성 쪽 안에서 구성요소마다의 정의로만 쓴다), 약속 → 원칙. 화면과 소개 글에서 「카드」라는 말을 뺀다. 기능 쪽의 모든 절을 같은 양식으로 맞춘다(사용자 결정 「내용까지 통일」).
 - 2026-12-07 절 파일은 목차를 바꿔도 옮기지 않고, 옮기기 전 기능 절의 목표는 비워 두며, 첫 칸 위 항목을 「동작」으로 둔다. 까닭: 독립 검토(Fable · Gemini)에서 파일을 옮기면 박힌 절 키 · 보호 경로 · 링크가 조용히 깨지고, 짐작한 목표가 확정된 것처럼 보이고, 동작을 둘 칸이 없다고 짚었다.
+- 2026-12-07 결정을 번호를 붙인 한 목록으로 모으고, 절은 그 번호로 링크한다. 번호는 날짜 차례로 앱이 센다(앱 소개 개편 8단계).
 <!-- en -->
 - **What the About and the code each own (12/5–12/6).** The About records a feature's purpose, the behavior you experience, what to keep, and decisions with their reasons. Screen layout, button placement, implementation and file-format details belong to the code and are not written here. Each is the source of truth for different things, so there are never two sources for one thing.
   - Readers are you and the agents. You look for "why is this like this?"; agents look for what must not change before they edit, and why.
@@ -69,6 +71,7 @@ summary:
   - Sections other tools read (skills, guides, porting guides, MCP) are never removed, even when moved. When one moves, the tool is pointed at the new place before the old one is deleted.
   - Invisible behavior mixed into old sections (what is counted, when something disappears, what is protected) is not thrown away with the layout text; it moves into a section in the new format or a principle.
 - **History and review.** For lasting decisions from finished feedback, the About is the source of truth. When the same point comes up several times, it is written once. Review records for sections live in the personal repository's `feedback/about.yaml`, and once a sent fix lands, that line goes back to not reviewed. In V2 (12/7) each section's PR history (the `prs` lines and the `about/prs/` fragments) was cleared, so "not reviewed" counts from PRs merged after V2. The old history stays in git, the review record file is left as is, and records written under old page addresses no longer match.
+- **Decision numbers (12/7).** A decision line starts with a date (`YYYY-MM-DD what — why`). The app numbers every section's decisions by date, section key and order within the section, and gathers them by month in Reference › Decision list. A section's Decisions field points to the list with a #number in front of each line, and each line in the list ends with a link back to its section. Nobody writes the numbers by hand. Lines that do not start with a date ("Nothing decided yet") are not counted.
   - When the new table of contents ships (V2), each section's `prs` line, the `prs/*.json` fragments and `was` are cleared, and the review record is renamed to `about-v1.yaml`. From then on, history and "not reviewed" count from V2. The old history stays in git.
 ### Keep
 - The feature table of a definition and the "Extensions attached" line of a core definition are not written by hand. The app gathers them from the front matter of feature sections and extension sections. A core definition does not name its extensions (just as the core does not know its extensions in the code).
@@ -84,3 +87,4 @@ summary:
 - 2026-12-07 Feature sections are split by a rule, not a count (you approved).
 - 2026-12-07 Branch names change: Definitions → App structure ("definition" is used only inside App structure, for each component's definition), Commitments → Principles. The word "card" is removed from the screen and the About text. All sections on the feature pages use the same format (your decision, "unify the content too").
 - 2026-12-07 Section files stay put when the contents change, feature sections not moved yet leave their goal empty, and the items above the first field are the behavior. Why: independent reviews (Fable, Gemini) found that moving files silently breaks hard-coded section keys, protected paths and links, that guessed goals would look settled, and that behavior had no field.
+- 2026-12-07 Decisions are gathered into one numbered list, and sections link to the numbers. The app counts the numbers in date order (step 8 of the About redesign).
