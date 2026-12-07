@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ConflictError, notesApi, type NoteRow, type ManuscriptInfo, type ManuscriptPart, type ResearchApi, type Topic, type TrashedNote } from './api'
 import type { BlockStatus } from '@rw/core'
 import type { FlashAction } from './App'
@@ -278,19 +278,23 @@ export async function createNoteAsk(rapi: ResearchApi, rid: string, topic: { id:
 const NO_TRASH: TrashedNote[] = []
 
 /** 지운 노트 (10/4 17:04): 15일 동안 남겨 두고, 그 안에는 되살린다. 그 뒤에는 서버가 정말 지운다 */
-export function NoteTrash({ rapi, onChanged, onSaved }: { rapi: ResearchApi; onChanged(): void; onSaved(m: string): void }) {
+export function NoteTrash({ rapi, onChanged, onSaved, onOpen }: { rapi: ResearchApi; onChanged(): void; onSaved(m: string): void; /** 펴고 접을 때 (프로젝트 첫 화면 노트 위젯이 칸 안에서 내리게, 12/7) */ onOpen?(open: boolean): void }) {
   const client = useQueryClient()
   const list = useNoteTrash(rapi.rid).data ?? NO_TRASH
   const setList = (next: (l: TrashedNote[]) => TrashedNote[]) => client.setQueryData(qk.noteTrash(rapi.rid), next(list))
-  const [open, setOpen] = useState(false)
-  if (!list.length) return null
+  const [open, setOpenState] = useState(false)
+  const setOpen = (v: boolean) => { setOpenState(v); onOpen?.(v) }
+  // 모두 되살려 목록이 비면 접은 것으로 알린다
+  const empty = !list.length
+  useEffect(() => { if (empty && open) setOpen(false) }, [empty]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (empty) return null
   const day = (iso: string) => { const d = new Date(iso); return tr(`${d.getMonth() + 1}월 ${d.getDate()}일`, d.toLocaleDateString(locale(), { month: 'short', day: 'numeric' })) }
   const restore = (t: TrashedNote) => rapi.restoreNote(t.id)
     .then(() => { setList((l) => l.filter((x) => x.id !== t.id)); onChanged(); onSaved(tr(`"${t.name}"${eulReul(t.name)} 되살렸습니다`, `Restored "${t.name}"`)) })
     .catch((e: Error) => onSaved(e.message))
   return (
     <section className="ts-fold note-trash" data-ui="지운 노트">
-      <button className="ts-fold-h" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <button className="ts-fold-h" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className={`ts-chev${open ? ' open' : ''}`} aria-hidden>›</span>{tr('지운 노트', 'Deleted notes')} {list.length}<span className="muted"> · {tr(`${TRASH_DAYS}일 보관`, `kept ${TRASH_DAYS} days`)}</span>
       </button>
       {open && <ul>{list.map((t) => (

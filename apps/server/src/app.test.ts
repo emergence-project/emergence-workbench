@@ -437,6 +437,19 @@ describe('화면 설정', () => {
     expect(fs.readFileSync(path.join(configDir, 'config.yaml'), 'utf8')).toMatch(/ui:\n(?:\s+\w+: .*\n)*?\s+theme: dark/)
     await b.close()
   })
+
+  it('배치는 보낸 화면 종류만 바꾸고 다른 종류의 저장된 배치는 남긴다 (12/7)', async () => {
+    const a = buildApp({ configDir: path.join(tmp, 'config-layouts') })
+    const home = [{ id: 'projects', x: 0, y: 0, w: 4, h: 3 }]
+    const project = [{ id: 'intro', x: 0, y: 0, w: 2, h: 2 }]
+    // 한 창이 홈 배치를 저장하고, 설정을 읽기 전의 다른 창이 프로젝트 배치만 보낸다
+    await a.inject({ method: 'PUT', url: '/api/settings', payload: { ui: { layoutPatch: { home } } } })
+    const put = await a.inject({ method: 'PUT', url: '/api/settings', payload: { ui: { layoutPatch: { project } } } })
+    expect(put.json().ui.layouts).toEqual({ home, project })
+    const reset = await a.inject({ method: 'PUT', url: '/api/settings', payload: { ui: { layoutPatch: { project: null } } } })
+    expect(reset.json().ui.layouts).toEqual({ home })
+    await a.close()
+  })
 })
 
 describe('컴파일 성공 판단', () => {
