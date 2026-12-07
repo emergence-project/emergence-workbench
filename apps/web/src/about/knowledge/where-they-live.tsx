@@ -4,7 +4,7 @@ import type { AboutSection } from '../types'
 // 소개 › knowledge › 어디에 있나. 한국어(ko)와 영어(en)는 같은 모양으로 함께 고치고, prs(이 절을 고친 PR)는 ko에만 적는다.
 
 export const ko: AboutSection = {
-  title: '어디에 있나', prs: [81],
+  title: '어디에 있나',
   items: [
     { text: <>개념노트는 공유 라이브러리의 {c('concepts/')}에 Markdown + KaTeX(수식)로 있습니다. Obsidian Study의 개념노트 171개를 옮겨 왔고, 이제 앱이 정본입니다. Obsidian은 그대로 두고 더 고치지 않습니다.</> },
     { text: <>아직 옮기지 않은 Study 노트는 지식 사이드바 맨 아래에 읽기 전용으로 보입니다.</> },

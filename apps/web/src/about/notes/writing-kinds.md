@@ -12,7 +12,6 @@ code:
   - apps/server/src/noteCopy.ts
   - apps/server/src/mainNote.ts
 figure: NoteSyntaxTable
-prs: [105, 143, 277, 316, 427]
 ---
 <!-- ko -->
 - **원고는 `research.yaml`의 `sources.manuscript`에 적은 LaTeX 파일입니다.** 원고는 개인 연구와 초고를 담습니다. 공동 집필과 투고는 Overleaf에서 합니다.

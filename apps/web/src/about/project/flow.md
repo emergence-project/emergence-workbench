@@ -17,7 +17,6 @@ code:
   - packages/core/src/problems.ts
   - packages/core/src/contract/problems.ts
 mcp: [problems, problem_brief, problem_read, problem_propose, problem_prepare, claim_add, attempt_add, attempt_start, attempt_report, attempt_verdict, direction_report]
-prs: [424, 427, 428, 429, 430, 431, 432, 434, 435, 439, 440]
 ---
 <!-- ko -->
 - **보류 중**(11/27): 흐름은 실제 연구에서 아직 쓰이지 않아 연구 단계 기능으로 멈춰 두었습니다. 이 컴퓨터마다 설정 › 기능에서 켜고 끄는 내장 플러그인이고, 새 설치에서는 꺼진 채로 깔립니다(12/2 공개 배포 준비. 그 전부터 쓰던 맥은 켜진 그대로). 아래는 지금 구현입니다.

@@ -20,7 +20,6 @@ code:
   - apps/web/src/RecordsPanel.tsx
   - packages/core/src/pdf-records.ts
 figure: NoteToolbarFigure
-prs: [104, 113, 122, 123, 143, 187, 194, 197, 306, 308, 365, 370, 419, 427, 438, 442]
 ---
 <!-- ko -->
 - **모든 노트는 같은 화면을 씁니다.** 화면은 위에서부터 상단바, 탭 바, 노트 머리줄, 본문입니다. 읽기 화면에서 본문은 제목으로 시작하고 인용한 논문으로 끝납니다. 위 그림이 머리줄을 보입니다.

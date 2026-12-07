@@ -26,10 +26,11 @@ describe('소개 두 언어', () => {
 })
 
 describe('소개와 업데이트 1대1', () => {
+  // V2(12/7)에서 이력을 비웠다: 절의 prs와 조각이 있으면 그 PR이 고친 절을 찾고, 없는 번호는 빈 목록
   it('업데이트(PR)가 고친 절을 찾는다', async () => {
-    const { aboutChangesOf } = await import('./aboutContent')
-    const refs = aboutChangesOf(94)
-    expect(refs).toContainEqual({ part: 'symbols', anchor: 'tags', label: '기호와 의미 › 대화 태그' })
+    const { ABOUT_PARTS, aboutChangesOf, sectionAnchor } = await import('./aboutContent')
+    const hit = ABOUT_PARTS.flatMap((p) => (p.sections ?? []).map((s, i) => ({ p, s, i }))).find((x) => x.s.prs?.length)
+    if (hit) expect(aboutChangesOf(hit.s.prs![0]!)).toContainEqual({ part: hit.p.id, anchor: sectionAnchor(hit.s, hit.i), label: `${hit.p.title} › ${hit.s.title}` })
     expect(aboutChangesOf(1)).toEqual([])
   })
 })

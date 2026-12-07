@@ -21,7 +21,6 @@ code:
   - apps/web/src/styles/overview.css
   - apps/server/src/routes/researches.ts
 mcp: [project_status, overview]
-prs: [53, 102, 104, 110, 117, 165, 171, 173, 197, 271, 427]
 ---
 <!-- ko -->
 - 열린 탭이 없을 때 보이는 기본 화면입니다. 따로 된 탭이 아닙니다.

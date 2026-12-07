@@ -5,7 +5,7 @@ import { AboutSide, markChanges, useAboutChanges, type Picked, type SideTab } fr
 import { InfoOrAgent } from './AgentSide'
 import { SideTabs } from './SectionToc'
 import { openRight, rightModeNow, useRightMode } from './noteScreen'
-import { ABOUT_PARTS, aboutPlaceOf, aboutRoute, type AboutPart, type AboutSection, partOf, sectionAnchor } from './aboutContent'
+import { ABOUT_PARTS, aboutPlaceOf, aboutRoute, CARD_PARTS, type AboutPart, type AboutSection, partOf, sectionAnchor } from './aboutContent'
 import { checkKey, checkRecord, checkState, lastPr, prsSince, useAboutChecks, type AboutCheckState } from './aboutChecks'
 import type { AboutCheck, AboutChecks, RulesView } from './api'
 import { askPart, needsUser, useRuleAsks } from './ResearchTables'
@@ -344,6 +344,7 @@ function Sections({ part, at, history }: { part: AboutPart; at: number; history:
           {sec.summary && <p className="about-summary" data-ui="요약" data-toc="2" data-toc-title={t('요약', 'Summary')}>{sec.summary}</p>}
           {part.id !== 'symbols' && sec.figure && <div className="about-figs">{sec.figure}</div>}
           {sec.card && <CardBody card={sec.card} />}
+          {!sec.card && CARD_PARTS.has(part.id) && <p className="about-card-line" data-ui="옮기기 전">{t('옛 절 · 카드로 옮기기 전', 'Old section · not moved into a card yet')}</p>}
           {/* 옮긴 카드의 첫 칸 위 항목은 「동작」 칸 (12/7 검토) */}
           {sec.items.length > 0 && sec.card && !sec.card.unmoved && <h3 className="about-card-head" data-toc="2">{t('동작', 'Behavior')}</h3>}
           {sec.items.length > 0 && <ul className="about-list" data-toc-lead>{sec.items.map((it, n) => <li key={n}>{it.text}</li>)}</ul>}

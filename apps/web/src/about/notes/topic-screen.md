@@ -11,7 +11,6 @@ code:
   - apps/web/src/AddNotesDialog.tsx
   - apps/web/src/docPreviewHtml.ts
   - apps/web/src/docPreviewText.ts
-prs: [53, 73, 75, 280, 285]
 ---
 <!-- ko -->
 - **사용자가 왼쪽 사이드바에서 주제 이름을 누르면 앱이 주제 화면을 엽니다.** 머리에는 주제 이름, 즐겨찾기, 설명이 있습니다. 그 아래에 이 주제의 노트가 노트 카드로 있습니다.
