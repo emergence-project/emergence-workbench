@@ -71,3 +71,29 @@ test('구현으로 적은 절과 함께 고쳐 온 절을 함께 짚는다', () 
   const [r] = aboutReminders({ files: ['apps/web/src/Problems.tsx', 'apps/web/src/Sidebar.tsx'], messages: '', history, code, match, ext: () => '.md' })
   assert.match(r ?? '', /구현으로 적은 소개 절: apps\/web\/src\/about\/project\/flow\.md\. 이 화면 파일과 함께 고쳐 온 소개 절: apps\/web\/src\/about\/project\/screen-layout\.md/)
 })
+
+test('새 양식 절은 지킬 것 · 범위 밖 줄만 보인다 (12/7)', () => {
+  const code = { 'project/flow': ['apps/web/src/Problems.tsx'], 'project/edits': ['apps/web/src/Edits.tsx'] }
+  const match = (g, f) => g === f
+  const guards = { 'project/flow': { keep: ['주장의 상태는 앱이 셈한다', 'x'.repeat(150)], outOfScope: ['흐름을 에이전트가 닫기'] } }
+  const ext = () => '.md'
+  // 새 양식 절만 걸리면 알림 하나: 절 전체가 아니라 그 줄들을 보인다
+  const only = aboutReminders({ files: ['apps/web/src/Problems.tsx'], messages: '', code, match, ext, guards })
+  assert.equal(only.length, 1)
+  const [o = ''] = only
+  assert.match(o, /「지킬 것」 · 「범위 밖」에 닿는 변경만/)
+  assert.match(o, /project\/flow\.md — 지킬 것: 주장의 상태는 앱이 셈한다 \/ x{99}…; 범위 밖: 흐름을 에이전트가 닫기/)
+  assert.doesNotMatch(o, /설명이 달라졌으면/)
+  // 옛 절과 함께 걸리면 둘을 따로 알린다
+  const both = aboutReminders({ files: ['apps/web/src/Problems.tsx', 'apps/web/src/Edits.tsx'], messages: '', code, match, ext, guards })
+  assert.equal(both.length, 2)
+  const [b0 = ''] = both
+  assert.match(b0, /구현으로 적은 소개 절: apps\/web\/src\/about\/project\/edits\.md\. 설명이 달라졌으면/)
+  assert.doesNotMatch(b0, /flow\.md/)
+  // 함께 고쳐 온 절이 새 양식이어도 줄만 보인다
+  const history = [{ files: ['apps/web/src/Sidebar.tsx', 'apps/web/src/about/project/flow.md'] }]
+  const [h] = aboutReminders({ files: ['apps/web/src/Sidebar.tsx'], messages: '', history, code, match, ext, guards })
+  assert.match(h ?? '', /project\/flow\.md — 지킬 것/)
+  // 소개를 고쳤거나 '그대로' 이유가 있으면 알리지 않는다
+  assert.deepEqual(aboutReminders({ files: ['apps/web/src/Problems.tsx'], messages: '소개: 그대로 — 여백', code, match, ext, guards }), [])
+})
