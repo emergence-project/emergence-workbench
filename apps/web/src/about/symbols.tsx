@@ -1,9 +1,11 @@
-import * as colors from './symbols/colors'
-import * as actions from './symbols/actions'
-import * as screens from './symbols/screens'
-import * as marks from './symbols/marks'
-import * as tags from './symbols/tags'
+import { mdSection } from './md'
 import type { AboutPart } from './types'
+
+const colors = mdSection('symbols/colors')
+const actions = mdSection('symbols/actions')
+const screens = mdSection('symbols/screens')
+const marks = mdSection('symbols/marks')
+const tags = mdSection('symbols/tags')
 
 // 소개 › 기호와 의미 (#/about/symbols). 한국어(ko)와 영어(en)는 같은 모양으로 함께 고친다. 절은 같은 이름 폴더에 절마다 파일 하나다.
 

@@ -1,15 +1,15 @@
-import * as agentsTheRepositoryIsInCharge from './agents/the-repository-is-in-charge'
-import * as agentsKeepingRealResearchSafe from './agents/keeping-real-research-safe'
-import * as rulesRegistry from './rules/registry'
-import * as rulesReview from './rules/review'
 import { mdSection } from './md'
 import type { AboutPart } from './types'
 
+const agentsTheRepositoryIsInCharge = mdSection('agents/the-repository-is-in-charge')
+const agentsKeepingRealResearchSafe = mdSection('agents/keeping-real-research-safe')
 const agentsCommandSandbox = mdSection('agents/command-sandbox')
 const agentsTrustNarrowing = mdSection('agents/trust-narrowing')
 const agentsCentralRules = mdSection('agents/central-rules')
 const buildingTechStack = mdSection('building/tech-stack')
 const buildingManagement = mdSection('building/management')
+const rulesRegistry = mdSection('rules/registry')
+const rulesReview = mdSection('rules/review')
 
 // 소개 V2 › 약속 (#/about/promises, 12/7 사용자 확정 목차). 절 파일은 옮기지 않고 이 쪽이 모은다: 주소는 목차에서 찾는다 (aboutPlaceOf). 옛 주소는 about/v1-anchors.json이 잇는다.
 
