@@ -15,14 +15,14 @@ const feedbackProposals = mdSection('feedback/proposals')
 
 export const ko: AboutPart = {
   id: 'f-ext', title: '확장 기능',
-  sub: '확장에 딸린 기능입니다: 흐름, 피드백, 에이전트 제안, 공부.',
+  sub: '확장에 속한 기능입니다. 확장: 흐름 · 피드백 · 에이전트 제안 · 공부.',
   open: [{ label: '피드백 모아 보기 열기', to: { page: 'feedback' } }],
   sections: [projectFlow.ko, researchExperiments.ko, feedbackLeavingFeedback.ko, feedbackAnswers.ko, feedbackHandlingAndShipping.ko, feedbackOverview.ko, feedbackProposals.ko, feedbackThisAboutPage.ko, knowledgeStudy.ko],
 }
 
 export const en: AboutPart = {
   id: 'f-ext', title: 'Extension features',
-  sub: 'Features that belong to extensions: flows, feedback, agent proposals, study.',
+  sub: 'Features that belong to extensions. Extensions: Flows · Feedback · Agent proposals · Study.',
   open: [{ label: 'Open feedback overview', to: { page: 'feedback' } }],
   sections: [projectFlow.en, researchExperiments.en, feedbackLeavingFeedback.en, feedbackAnswers.en, feedbackHandlingAndShipping.en, feedbackOverview.en, feedbackProposals.en, feedbackThisAboutPage.en, knowledgeStudy.en],
 }

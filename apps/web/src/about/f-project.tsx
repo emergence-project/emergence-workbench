@@ -14,14 +14,14 @@ const projectOutputs = mdSection('project/outputs')
 
 export const ko: AboutPart = {
   id: 'f-project', title: '프로젝트 기능',
-  sub: '프로젝트 안에서만 하는 일의 기능입니다: 현황판, 프로젝트 정보, 글의 자리, 작업물.',
+  sub: '「프로젝트」에 속한 기능입니다. 구성요소: 현황판 · 프로젝트 정보 · 주제 · 노트 · 원고 · 작업물.',
   sections: [projectScreenLayout.ko, projectOverview.ko, projectProjectInfo.ko, notesManuscriptScreen.ko, notesTopicScreen.ko, notesNoteScreen.ko, notesMap.ko, projectOutputs.ko],
   left: ['노트 편집기에는 아직 \\ref 자동완성과 그림 끌어다 넣기가 없습니다. [@ 인용 찾기는 있습니다.'],
 }
 
 export const en: AboutPart = {
   id: 'f-project', title: 'Project features',
-  sub: 'Features for work done only inside a project: the dashboard, project info, where writing lives, outputs.',
+  sub: 'Features that belong to Project. Components: Dashboard · Project info · Topics · Notes · Manuscript · Outputs.',
   sections: [projectScreenLayout.en, projectOverview.en, projectProjectInfo.en, notesManuscriptScreen.en, notesTopicScreen.en, notesNoteScreen.en, notesMap.en, projectOutputs.en],
   left: ['The note editor does not have \\ref autocomplete or dragging in figures yet. It has [@ citation search.'],
 }

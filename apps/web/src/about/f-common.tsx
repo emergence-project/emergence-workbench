@@ -11,12 +11,12 @@ const projectEdits = mdSection('project/edits')
 
 export const ko: AboutPart = {
   id: 'f-common', title: '공통 요소 기능',
-  sub: '프로젝트와 라이브러리가 함께 쓰는 글 · 기록 · 수정 검토의 기능입니다.',
+  sub: '「공통 요소」에 속한 기능입니다. 구성요소: 글 · 기록 · 오른쪽 면 · 검색 · 알림.',
   sections: [notesWritingKinds.ko, notesClaimNotes.ko, notesCitations.ko, projectWorkAndRecords.ko, projectEdits.ko],
 }
 
 export const en: AboutPart = {
   id: 'f-common', title: 'Shared-part features',
-  sub: 'Features for writing, records and edit review, shared by projects and the library.',
+  sub: 'Features that belong to Shared elements. Components: Writing · Records · Right panels · Search · Notices.',
   sections: [notesWritingKinds.en, notesClaimNotes.en, notesCitations.en, projectWorkAndRecords.en, projectEdits.en],
 }
