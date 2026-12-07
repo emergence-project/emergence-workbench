@@ -1,52 +1,79 @@
 ---
-title: { ko: 프로젝트 정보, en: Project info }
+id: project-info
+card: feature
+tier: core
+status: done
+definition: layout/project
+component: 프로젝트 정보
+title: { ko: 개요와 프로젝트 수정, en: Overview and editing a project }
+goal:
+  ko: 사용자는 프로젝트가 무엇이고 무엇을 담는지 한 쪽에서 보고, 이름 · 성격 · 진행 상태를 고치거나 목록에서 뺐다가 되돌린다.
+  en: You see on one page what a project is and what it holds, and you edit its name, kind and progress, or take it off the list and bring it back.
 summary:
-  ko: 왼쪽 사이드바 맨 위 「프로젝트 정보」: 개요 · 현황 · 변경사항 · 규칙 네 쪽과 저장소 쪽입니다.
-  en: "Project info" at the top of the left sidebar: Overview, Status, Changes and Rules, plus the Repository page.
+  ko: 「프로젝트 정보」의 개요는 프로젝트가 무엇이고 무엇을 담는지 보입니다. 프로젝트 수정 창과 「목록에서 제거」도 여기에 있습니다.
+  en: The Overview of "Project info" shows what the project is and what it holds. The Edit project dialog and "Remove from list" are here too.
 code:
   - apps/web/src/ProjectInfoPage.tsx
-  - apps/web/src/ChangesPage.tsx
-  - apps/web/src/ReposPage.tsx
+  - apps/web/src/ProjectEditDialog.tsx
+  - apps/web/src/ProjectProfileFields.tsx
+  - apps/web/src/projectProfile.ts
   - apps/web/src/projectRemove.tsx
-  - apps/server/src/changes.ts
-  - apps/server/src/routes/changes.ts
   - apps/server/src/routes/project.ts
-mcp: [project_status, changes_since, rules]
 ---
 <!-- ko -->
-- 사이드바 맨 위 "프로젝트 정보"는 네 쪽입니다. 이름을 누르면 **개요**, 그 밑에 **현황** · **변경사항** · **규칙**이 늘 보입니다. 프로젝트 사이드바에는 저장소 줄이 없습니다(10/31). 모든 프로젝트의 저장소는 레일의 에이전트 아래 폴더 아이콘 **저장소**에서 한 표로 봅니다: 프로젝트마다 브랜치 · GitHub와 같은지(↓받을 ↑올릴 수) · 커밋 안 한 변경 · 언제 확인했는지와 **동기화하기**. 동기화하기는 이 표 한 곳에만 있습니다. GitHub와 다른 프로젝트가 있으면 레일 버튼에 그 수가 주황으로 뜹니다. 프로젝트 이름을 누르면 그 프로젝트의 저장소 쪽(파일)으로 갑니다. 표 아래 **앱** 묶음에는 개인 저장소(피드백 · 처리 기록 · 공통 규칙) 줄이 있습니다(11/9). 피드백 화면은 이 저장소에서 받은 처리 기록을 보이므로, 받지 못하면 주황 점 「받지 못함」과 까닭이 뜨고, 동기화하기는 남은 피드백을 올리고 바로 받습니다. 설치 파일로 깐 앱(개인 저장소 없음)에는 이 묶음이 없습니다.
-
-- **개요**는 이 프로젝트가 무엇이고 무엇이 들어 있는지입니다: 진행 상태 · 시작일 · 성격 · 분야 · 카드 그림, 그리고 주제 · 원고 · 노트 · 진술의 수. 제목 옆 연필 하나로 첫 화면과 같은 수정 창을 엽니다. 이름 · 설명 · 시작일 · 카드 그림은 `workbench/research.yaml`, 성격 · 분야 · 진행 상태는 이 컴퓨터의 설정에 씁니다.
-
-- 개요 맨 아래 **목록에서 제거** 칸은 이 프로젝트를 이 컴퓨터의 프로젝트 목록에서 뺍니다(11/9). 빨간 버튼을 누르면 확인 창 없이 바로 뺍니다(12/2: 알림의 **되돌리기**로 되돌릴 수 있어서, 디자인 기준 「확인은 되돌릴 수 없는 지우기만」. 전에는 제목을 그대로 적는 창이 떴습니다). 폴더 · 파일 · GitHub 저장소는 그대로 남습니다. 알림이 사라지거나 앱을 다시 켠 뒤에도 「＋ 프로젝트 등록」 창 아래 **최근에 목록에서 뺀 프로젝트**에서 되돌립니다(12/2).
-
-- **현황** 맨 위는 동기화 줄입니다(10/28): GitHub와 같은지 · 커밋 안 한 변경 수 · 언제 확인했는지와 **저장소에서 동기화 ›**(레일의 저장소로 감, 10/31에 동기화하기 아이콘을 그리로 옮김). 그 아래는 에이전트가 `STATUS.md`와 MCP로 읽는 것과 같은 내용을 칸으로 나눴습니다: 내 차례(판단을 기다리는 지시 · 결정을 기다리는 흐름 · 에이전트가 물은 기록. 머리의 수는 결정 필요 · 확인만으로 나뉘고, 종결 조건을 통과한 지시는 옅은 점의 「확인만」 줄로 그 자리에 승인 단추가 붙습니다), 지시 수, 주제마다 노트 상태별 수, 최근 7일 기록. 줄을 누르면 그 지시 · 흐름 · 기록이나 주제로 갑니다. 맨 아래 "원문 보기"를 펼치면 `STATUS.md`의 글이 보입니다. 그 가운데 규칙 절(공통 규칙 · 폴더와 편집 규칙 · 프로젝트 규칙)은 여기서 빼고 **규칙** 쪽에 보입니다. 진행 중인 흐름이 있으면 원문에 "흐름" 절(흐름마다 질문 · 시도 수와 한도 · 다음 후보 · 결정 대기)이 함께 실려, 에이전트도 어느 흐름에서 무엇을 이어 할지 압니다.
-
-- `workbench/` 폴더가 이 컴퓨터에만 있고 git에 한 번도 커밋되지 않았으면, 첫 화면과 현황 맨 위에 주황 점과 함께 "workbench/ 폴더가 아직 GitHub에 없습니다"가 보입니다(10/30). 그대로 두면 다른 컴퓨터와 클라우드의 에이전트가 노트 · 흐름 · 기록을 보지 못합니다. **커밋하고 올리기**를 누르면 `workbench/` 안의 파일만 커밋해 GitHub에 올립니다(저장소의 다른 파일은 건드리지 않고, 앱이 자동으로 쓰는 `STATUS.md`와 컴파일 폴더는 `workbench/.gitignore`로 뺍니다). 올라가면 안내는 사라집니다. 프로젝트를 등록할 때 폴더를 새로 만들었으면 등록 직후 첫 화면에서 바로 이 안내를 봅니다. GitHub 주소(원격)가 없는 저장소(「새로 만들기」로 시작한 프로젝트 등)는 이 컴퓨터에서만 쓰는 것으로 보고 안내하지 않습니다.
-
-- **변경사항**은 내가 이 쪽을 마지막으로 연 뒤 이 프로젝트의 변경사항입니다(10/27). 새 커밋(다른 맥에서 올린 것도 받은 뒤에는), 이 맥에서 아직 커밋하지 않은 고침("커밋 안 됨" 태그)을 노트 · 흐름 · 지시 · 기록 · 파일 이름으로 한 줄씩 묶습니다. 칸은 변경사항 · 작성자 · 작성일시(여러 날이면 "10/26 – 10/27") · Claude · Codex입니다. 에이전트 칸은 그 에이전트가 MCP `changes_since`로 이 목록을 받았으면 ✓(에이전트 색), 아직이면 ○입니다. 에이전트의 기준은 에이전트마다, Claude는 계정마다 따로이고 받을 때마다 옮겨 갑니다. 처음에는 7일 전부터 보입니다. 다른 맥에서 커밋하지 않은 것은 보이지 않고, 맨 위 줄에 이 맥 이름을 적습니다. 쪽을 열면 내 기준이 그때로 옮겨 홈 카드의 "변경사항 N"이 사라지고, 쪽을 보는 동안에는 처음 연 기준으로 계속 보입니다. 이름을 누르면 그 노트 · 흐름 · 지시 · 기록 · 파일로 갑니다.
-
-- **규칙**은 에이전트가 이 저장소에서 먼저 읽는 것입니다: 저장소의 `AGENTS.md` · `CLAUDE.md`, `STATUS.md`의 규칙 절(공통 규칙 포함), 그리고 아래 **결정**(`workbench/decisions/`, 새것부터, 뒤집힌 결정은 흐리게). 읽기만 하고, 고치려면 저장소의 파일을 고칩니다. 공통 규칙은 설정 › 에이전트 › 공통 규칙에서 고칩니다. 지식 라이브러리(에이전트가 쓰는 이름 `_library`)는 프로젝트가 아니지만, 지식 화면의 대화가 규칙 · 현황을 물으면(`rules` · `project_status`) 라이브러리 폴더의 `AGENTS.md` · `CLAUDE.md`와 짧은 현황(무엇인지 · 쓸 도구 · 답할 질문과 지시)으로 답합니다(12/2. 전에는 「등록되지 않은 프로젝트」로 거절했습니다).
-
-- **저장소**는 저장소의 상태와 모든 파일을 한 쪽에 둡니다(10/28, 예전의 저장소 쪽과 파일 쪽을 합침). 맨 위 한 줄은 폴더 · 브랜치 · GitHub와 같은지 · 커밋 안 한 변경 수이고(동기화하기는 레일의 저장소 한 곳에. GitHub와 다르면 이 줄의 "저장소에서 동기화 ›"가 그리로 갑니다), "자세히"를 누르면 원격 주소 · 마지막 커밋(짧은 번호·제목·언제) · 새 파일 수가 펼쳐집니다. "동기화하기"를 누르면 그때 GitHub를 확인하고(git fetch), GitHub에 새 커밋이 있으면 받고, 이 컴퓨터에만 있는 커밋이 있으면 올립니다. 받기는 빨리 감기만 해서, 커밋 안 한 변경이 새 커밋과 같은 파일을 고쳤으면 받지 않습니다. 양쪽에 새 커밋이 다 있으면 동기화하기 자리에 **합치기**가 뜹니다(11/5): 두 쪽이 서로 다른 파일만 고쳤으면 이 컴퓨터의 커밋을 GitHub 커밋 뒤로 옮겨(rebase) 올리고, 같은 파일을 고쳤거나 커밋 안 한 변경이 GitHub가 고친 파일에 있으면 아무것도 바꾸지 않고 그 파일을 알립니다. 합치기 전 상태는 `refs/workbench/before-merge`에 남겨 터미널에서 되돌릴 수 있습니다. 커밋 안 한 변경은 커밋하지 않고 그대로 둡니다. 홈의 돌아가는 화살표는 받기만 합니다. 앱도 같은 조건으로 자동으로 받습니다. 간격은 처음 10분이고 설정 › 동기화의 「연구 저장소 · 라이브러리 받기」에서 바꾸거나 수동으로 끕니다(진행 중인 프로젝트만. 멈춤 · 완료면 버튼으로만 받습니다). 폴더가 main이 아닌 브랜치(에이전트의 claude/… 등)에 있으면 브랜치 옆에 "main 브랜치로 돌리기"가 있습니다. 커밋 안 한 변경이 없고 그 브랜치의 커밋이 모두 GitHub에 있을 때만 돌리고, 아니면 까닭을 적습니다.
-
-- 폴더 나무는 왼쪽 사이드바의 **파일** 탭 한 곳에만 있습니다(git이 추적하는 파일과 새 파일, git이 아니면 폴더를 훑음). 어느 화면에서든 그 탭을 열 수 있고, 저장소 쪽을 열면 자동으로 그 탭이 보입니다. 지금 연 파일(노트 · 파일 탭 포함)이 골라져 있고 그 위 폴더는 펼쳐집니다. 사이드바를 접으면 나무가 본문 왼쪽에 옵니다. 파일을 누르면 VS Code처럼 본문 위에 탭으로 쌓이고(×로 닫음, 프로젝트마다 기억), 바로 보입니다: Markdown은 글로, 코드 · 글 파일은 줄 번호와 문법 색으로, PDF · 그림은 그대로. 폴더 옆 회색 말은 앱에서 그것이 무엇인지(앱 기록 · 주제 · 노트 · 흐름 · 기록 · 지시 · 규칙 · 참고문헌 · 자료 …), 주황 점은 커밋 안 한 변경입니다. 나무 위 입력란으로 파일 이름을 찾습니다. "탭으로 열기"는 작업 화면의 읽기 전용 파일 탭으로, 앱이 아는 파일은 "…에서 보기"로 그 화면에 갑니다. 수정 · 옮기기 · 삭제는 없고, 고치려면 "맥 앱으로 열기"를 씁니다.
+- 「프로젝트 정보」는 개요 · 현황 · 변경사항 · 규칙 네 쪽입니다. 프로젝트 사이드바에는 저장소 줄이 없습니다(10/31). 저장소는 레일의 「저장소」에서 봅니다.
+- 개요는 이 프로젝트가 무엇이고 무엇이 들어 있는지입니다. 진행 상태 · 시작일 · 성격 · 분야 · 카드 그림과, 주제 · 원고 · 노트 · 진술의 수를 보입니다.
+- 프로젝트 수정 창은 현황판과 개요에서 같은 창입니다. 이름(80자) · 설명(300자) · 성격(연구 · 업무) · 분야 · 진행 상태 · 카드 그림 · 색 · 시작일을 고칩니다.
+  - 이름 · 설명 · 시작일 · 카드 그림은 `workbench/research.yaml`에, 성격 · 분야 · 진행 상태와 색은 이 컴퓨터의 설정에 씁니다.
+  - 색은 레일 버튼과 홈 카드에 쓰입니다. 「자동」이면 다른 프로젝트와 겹치지 않는 색을 고릅니다.
+  - 「레일에 보이기」를 켜면 멈춤 · 완료인 프로젝트도 레일에 보입니다. 진행 중인 프로젝트는 늘 보이고, 꺼도 열어 둔 동안은 보입니다.
+  - 업무 프로젝트의 노트만 노트 성격 「설계」를 고릅니다.
+- 「목록에서 제거」는 이 프로젝트를 이 컴퓨터의 프로젝트 목록에서 뺍니다(11/9). 확인 창 없이 바로 빼고, 알림의 「되돌리기」로 되돌립니다(12/2). 폴더 · 파일 · GitHub 저장소는 그대로 남습니다.
+  - 알림이 사라지거나 앱을 다시 켠 뒤에도 「＋ 프로젝트 등록」 창의 「최근에 목록에서 뺀 프로젝트」에서 되돌립니다(12/2).
+### 목적
+- 프로젝트가 무엇이고 무엇을 담는지, 그리고 그 이름과 상태를 한 곳에서 보고 고치고 싶습니다.
+### 의도
+- 저장소에 둘 것(이름 · 설명)과 이 컴퓨터에만 둘 것(성격 · 진행 상태 · 색)을 나누어, 연구 저장소에는 연구에 속한 정보만 남깁니다.
+### 종결 조건
+- 사용자는 개요와 프로젝트 수정 창을 실제 연구에 쓴다.
+- 사용자는 목록에서 뺀 프로젝트를 앱을 다시 켠 뒤에도 되돌린다.
+### 범위 밖
+- 목록에서 제거는 폴더 · 파일 · GitHub 저장소를 지우지 않습니다.
+### 중단 조건
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 지킬 것
+- 목록에서 제거는 되돌릴 수 있어야 합니다. 되돌릴 수 없게 되면 확인 창을 다시 둡니다.
+- 이름 · 설명 · 시작일 · 카드 그림만 연구 저장소에 씁니다.
+### 결정
+- 2026-11-09 프로젝트 제거를 프로젝트 정보 아래 칸으로 옮긴다(#405).
+- 2026-12-02 목록에서 제거는 확인 창 없이 바로 뺀다(#968). 까닭: 알림의 「되돌리기」로 되돌릴 수 있고, 디자인 기준은 되돌릴 수 없는 지우기만 확인한다. 그 전에는 제목을 그대로 적는 창이 떴다.
+- 2026-12-02 목록에서 뺀 프로젝트를 앱을 다시 켠 뒤에도 되돌린다(#972).
 
 <!-- en -->
-- "Project info" at the top of the sidebar has four pages. Clicking the name opens **Overview**; **Status** · **Changes** · **Rules** are always listed under it. The project sidebar has no Repository row (10/31). Every project's repository is in one table under **Repositories**, the folder icon below Agents on the rail: per project the branch · whether it matches GitHub (↓pull ↑push counts) · uncommitted changes · when it was checked, and **Sync**. Sync lives only in this table. When a project differs from GitHub, the rail button shows that count in orange. Clicking a project name opens its Repository page (files). Below the table, the **App** group has a row for the personal repository (feedback, handling records, common rules) (11/9). The feedback screen shows handling records pulled into it, so when a pull fails the row shows an orange "Couldn't pull" with the reason, and Sync pushes remaining feedback and pulls right away. Apps installed from the installer (no personal repository) have no such group.
-
-- **Overview** is what this project is and what it holds: progress status · start date · kind · fields · card image, and counts of topics · manuscripts · notes · statements. The one pencil next to the title opens the same edit dialog as on the home screen. Name, description, start date and card image are written to `workbench/research.yaml`; kind, fields and progress status to this computer's settings.
-
-- The **Remove from list** section at the bottom of Overview takes this project off this computer's project list (11/9). The red button removes it at once, with no confirmation dialog (12/2: **Undo** in the notice brings it right back, and the design rule keeps confirmation for deletions that cannot be undone. Before, a dialog asked you to type the title). The folder, files and GitHub repository stay. Even after the notice is gone or the app restarts, bring it back from **Recently removed from the list** at the bottom of the "＋ Register project" dialog (12/2).
-
-- The top of **Status** is the sync line (10/28): whether it matches GitHub · uncommitted change count · when it was checked, and **Sync in Repositories ›** (goes to Repositories on the rail; the Sync icon moved there on 10/31). Below it, Status splits into sections the same content agents read in `STATUS.md` and over MCP: your turn (instructions waiting for your decision · flows waiting for your decision · records agents asked; the head count splits into needs a decision · confirm only, and an instruction that passed its completion criteria is a faint-dot "Confirm only" row with an Approve button right there), the instruction count, note counts by status for each topic, and the last 7 days of journal. Click a row to go to that instruction, flow, record or topic. Open "Show the text agents read" at the bottom to see the `STATUS.md` text. Its rules sections (common rules, folder and editing rules, project rules) are left out here and shown on the **Rules** page. When a flow is open, the text also carries a "Flow" section (per flow: the question, attempts used and the limit, the next candidate, a waiting decision), so agents also know which flow to continue and how.
-
-- When the `workbench/` folder exists only on this computer and was never committed to git, the Start page and the top of Status show an orange dot with "workbench/ is not on GitHub yet" (10/30). Left as is, other computers and cloud agents cannot see the notes, flow or records. **Commit and upload** commits only the files inside `workbench/` and pushes them to GitHub (other files in the repository are left alone, and the app's own `STATUS.md` and compile folder are excluded through `workbench/.gitignore`). Once uploaded, the notice goes away. If you created the folder when adding the project, you see this notice on the Start page right after adding it. A repository with no GitHub address (remote), such as a project made with "Start new", is taken as used on this computer only, and the notice does not show.
-
-- **Changes** is what changed in this project since you last opened this page (10/27). New commits (also from the other Mac, once pulled) and edits on this Mac not committed yet (a "Not committed" tag) are grouped one line each by note, flow, instruction, records or file. The columns are Change · Author · When (a range such as "10/26 – 10/27" over several days) · Claude · Codex. An agent column shows ✓ (in that agent's color) once the agent has fetched this list with MCP `changes_since`, and ○ until then. Each agent, and each Claude account, has its own baseline, which moves on every fetch. The first look goes back 7 days. Uncommitted edits on another Mac are not visible; the top line names this Mac. Opening the page moves your baseline to now, so "Changes N" on the Home card goes away, while the page keeps showing the list from when you opened it. Click a name to go to that note, flow, instruction, records or file.
-
-- **Rules** is what agents read first in this repository: the repository's `AGENTS.md` · `CLAUDE.md`, the rule sections of `STATUS.md` (including the common rules), and **Decisions** below (`workbench/decisions/`, newest first, reversed decisions faded). Read only; to change them, edit the files in the repository. The common rules are edited in Settings › Agents › Common rules. The knowledge library (agents call it `_library`) is not a project, but when a conversation on the knowledge screen asks for rules or status (`rules`, `project_status`) the app answers with the library folder's `AGENTS.md` · `CLAUDE.md` and a short status (what it is, which tools to use, questions and instructions to answer) (12/2; before, it refused with "Project not registered").
-
-- **Repository** keeps the repository's state and every file on one page (10/28; the former Repository and Files pages merged). The top line shows the folder, branch, whether it matches GitHub and the count of uncommitted changes (Sync lives only in Repositories on the rail; when the repository differs from GitHub, "Sync in Repositories ›" on this line takes you there); "Details" opens the remote address, last commit (short hash, title, when) and new-file count. "Sync" checks GitHub right then (git fetch), pulls its new commits, and pushes commits that are only on this computer. Pulling only fast-forwards, so it does not pull when uncommitted changes touch the same files as the new commits. When both sides have new commits, **Merge** takes Sync's place (11/5): if the two sides changed different files it moves this computer's commits after the GitHub commits (rebase) and pushes; if they changed the same files, or uncommitted changes touch files GitHub changed, nothing changes and those files are listed. The state before merging is kept in `refs/workbench/before-merge` so a terminal can undo it. Uncommitted changes are never committed; they stay as they are. The circular arrow on Home only pulls. The app also pulls on its own under the same conditions. The interval starts at 10 minutes; change it or turn it to manual under "Pull research repositories and the library" in Settings › Sync (active projects only; paused or finished ones pull only with the button). When the folder is on a branch other than main (an agent's claude/… branch, say), "Switch to main" sits next to the branch. It switches only when there are no uncommitted changes and every commit on that branch is on GitHub; otherwise it says why.
-
-- The folder tree lives in one place only, the left sidebar's **Files** tab (files tracked by git plus new ones; for a folder that is not a git repository, the folder is scanned). You can open that tab from any screen, and opening the Repository page shows it by itself. The file you have open (including a note or a file tab) is selected and its folders are expanded. With the sidebar hidden the tree sits at the left of the page. Clicking a file stacks it as a tab above the page, as in VS Code (× closes it; remembered per project), and shows it right away: Markdown as text, code and text files with line numbers and syntax colors, PDFs and images as they are. Grey words next to a folder say what it is in the app (app records, topic, note, flows, records, instructions, rules, references, materials …), and an orange dot marks uncommitted changes. The input above the tree finds file names. "Open in a tab" opens the read-only file tab of the workspace, and for files the app knows, "View in …" goes to that screen. There is no editing, moving or deleting; use "Open in Mac app" to edit.
+- "Project info" has four pages: Overview, Status, Changes and Rules. The project sidebar has no Repository row (10/31). Repositories are seen in "Repositories" on the rail.
+- Overview is what this project is and what it holds. It shows the progress status, start date, kind, fields and card image, and the counts of topics, manuscripts, notes and statements.
+- The Edit project dialog is the same on the dashboard and on Overview. You edit the name (80 characters), description (300 characters), kind (Research · Work), fields, progress status, card image, color and start date.
+  - The name, description, start date and card image are written to `workbench/research.yaml`; the kind, fields, progress status and color to this computer's settings.
+  - The color is used for the rail button and the Home card. "Auto" picks a color no other project uses.
+  - With "Show in the rail" on, a paused or finished project also shows on the rail. A project in progress always shows, and with it off a project still shows while it is open.
+  - Only notes in Work projects can choose the note kind "Design".
+- "Remove from list" takes this project off this computer's project list (11/9). It removes it at once with no confirmation dialog, and "Undo" in the notice brings it back (12/2). The folder, files and GitHub repository stay.
+  - Even after the notice is gone or the app restarts, bring it back from "Recently removed from the list" in the "＋ Register project" dialog (12/2).
+### Purpose
+- You want to see and edit in one place what a project is, what it holds, and its name and status.
+### Intent
+- Split what goes in the repository (name, description) from what stays on this computer (kind, progress, color), so the research repository keeps only information about the research.
+### Done when
+- You actually use Overview and the Edit project dialog in your research.
+- You bring back a project taken off the list, even after the app restarts.
+### Out of scope
+- Remove from list does not delete the folder, the files or the GitHub repository.
+### Stop when
+- Nothing is set yet (no record found when this moved on 12/7).
+### Keep
+- Remove from list must stay undoable. If it ever cannot be undone, bring the confirmation dialog back.
+- Only the name, description, start date and card image are written to the research repository.
+### Decisions
+- 2026-11-09 Move removing a project to a section under Project info (#405).
+- 2026-12-02 Remove from list removes at once, with no confirmation dialog (#968). Reason: "Undo" in the notice brings it back, and the design rule confirms only deletions that cannot be undone. Before, a dialog asked you to type the title.
+- 2026-12-02 A project taken off the list can be brought back even after the app restarts (#972).

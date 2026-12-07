@@ -1,0 +1,64 @@
+---
+id: note-history
+card: feature
+tier: core
+status: done
+definition: layout/project
+component: 노트
+title: { ko: 노트 이력 보기, en: Note history view }
+goal:
+  ko: 사용자는 Markdown 노트를 고친 커밋마다 누가 무엇을 바꿨는지 본문 위에 겹쳐 본다.
+  en: For each commit that edited a Markdown note, you see over the body who changed what.
+summary:
+  ko: 이력 보기는 Markdown 노트를 고친 커밋을 이력 카드로 보이고, 고른 커밋(또는 두 커밋 사이)의 변경을 본문에 겹쳐 보입니다. 에이전트만 고친 글과 사용자가 고친 글을 색으로 가릅니다.
+  en: The history view lists the commits that edited a Markdown note as history cards, and paints the changes of a selected commit (or between two commits) over the body. Text only an agent edited and text you edited have different colors.
+code:
+  - apps/web/src/NoteHistory.tsx
+  - apps/web/src/historyPaint.ts
+  - apps/server/src/fileHistory.ts
+---
+<!-- ko -->
+- 이력 보기는 Markdown 노트를 고친 커밋을 보입니다. 사용자는 정보 칸의 시계로 이력 보기를 켜고 끕니다.
+- 정보 칸은 커밋마다 이력 카드 하나를 최근 커밋부터 보입니다. 카드는 커밋 제목, 바뀐 절, 늘고 준 줄 수, 수정한 사람, 시각, 커밋 번호를 보입니다. 이력 카드는 소개 이력과 같은 카드입니다(12/1).
+- 사용자가 커밋 하나를 고르면 앱이 그 커밋의 변경을 본문에 겹쳐 보입니다. 더한 글은 밑줄 바탕입니다. 에이전트만 고친 글은 옅은 파랑이고, 사용자가 고친 글과 함께 고친 글은 회색입니다. 지운 글은 줄을 그어 보입니다.
+- Shift를 누르고 커밋을 하나 더 고르면 두 커밋 사이의 변경을 모두 보입니다.
+- 앱은 git 기록만 읽습니다. 그래서 앱을 거치지 않고 파일을 고친 에이전트는 「나」로 보일 수 있습니다.
+### 목적
+- 에이전트와 함께 쓰는 노트에서 어느 글을 누가 언제 바꿨는지 알고 싶습니다.
+### 의도
+- 따로 기록을 두지 않고 git 기록을 읽어, 바뀐 글을 본문 위에서 봅니다.
+### 종결 조건
+- 사용자는 노트 이력 보기를 실제 연구에 쓴다.
+- 사용자는 에이전트만 고친 글을 본문 위에서 가려 본다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 지킬 것
+- 이력은 git 기록에서만 읽습니다. 따로 이력 파일을 쓰지 않습니다.
+### 결정
+- 2026-11-16 노트 이력을 시계로 열고, 커밋을 고르면 바뀐 곳을 본문에 겹친다(#442).
+- 2026-12-01 노트 이력은 소개 이력과 같은 이력 카드를 쓴다(#913).
+
+<!-- en -->
+- The history view shows the commits that edited a Markdown note. Turn it on and off with the clock in the Info column.
+- The Info column shows one history card for each commit, newest first. A card shows the commit title, the changed sections, the numbers of added and removed lines, the person who edited, the time and the commit number. History cards are the same cards as the About history (12/1).
+- When you select one commit, the app paints the changes of that commit over the body. Added text has an underlined background. Text that only an agent edited is light blue, and text that you edited, alone or with an agent, is grey. Deleted text shows with a line through it.
+- When you hold Shift and select one more commit, the app shows all changes between the two commits.
+- The app reads only the git history. So an agent that edited the file outside the app can show as "Me".
+### Purpose
+- In notes you write with agents, you want to know who changed which text and when.
+### Intent
+- Read the git history instead of keeping a separate record, and see the changed text over the body.
+### Done when
+- You actually use the note history view in your research.
+- You pick out, over the body, the text that only an agent edited.
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- Nothing is set yet (no record found when this moved on 12/7).
+### Keep
+- The history is read only from git. Do not write a separate history file.
+### Decisions
+- 2026-11-16 Open the note history with the clock, and paint the changes of a selected commit over the body (#442).
+- 2026-12-01 The note history uses the same history cards as the About history (#913).

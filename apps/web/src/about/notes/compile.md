@@ -1,0 +1,65 @@
+---
+id: compile
+card: feature
+tier: core
+status: done
+definition: layout/project
+component: 노트
+title: { ko: 컴파일과 내보내기, en: Compile and export }
+goal:
+  ko: 사용자는 노트와 원고를 프로젝트 서식으로 컴파일하고, 서식 · 저자 · 날짜를 골라 내보낸다.
+  en: You compile notes and manuscripts with the project template, and export them with the template, authors and date you choose.
+summary:
+  ko: 컴파일은 프로젝트 서식을 기본값으로 쓰고, 컴파일 설정과 내보내기 설정에서 서식 · 저자 · 날짜를 고릅니다. 노트마다, 또는 원고 화면에서 여러 노트를 한 번에 내보냅니다.
+  en: Compiling uses the project template by default, and the compile and export settings choose the template, authors and date. Export each note, or several notes at once from the manuscript screen.
+code:
+  - apps/web/src/NoteExport.tsx
+  - apps/server/src/noteExport.ts
+---
+<!-- ko -->
+- 컴파일은 프로젝트 서식을 기본값으로 씁니다. 「컴파일 서식 고르기…」는 「컴파일 설정」 상자를 엽니다. 이 상자에서 사용자는 서식, 저자, 날짜를 바꾸거나 기본값으로 되돌립니다.
+  - 이 브라우저는 고른 값을 프로젝트마다 기억하고, 원고와 노트의 값을 따로 기억합니다.
+  - 머리에 서식이 있는 LaTeX 파일에는 서식 고르기가 없습니다.
+  - 저자는 넣기와 넣지 않기를 고르고, 넣으면 순서를 고릅니다. 날짜는 없음, 오늘, 지정입니다.
+- 내보내기는 「내보내기 설정」 상자를 엽니다. 두 상자는 같은 서식, 저자, 날짜를 씁니다. 원고는 저자를 넣는 것이 기본값이고, 노트는 넣지 않는 것이 기본값입니다.
+- 사용자는 노트마다 내보내거나, 원고 화면에서 여러 노트를 골라 한 번에 내보냅니다.
+### 목적
+- 노트와 원고를 같은 프로젝트 서식으로 PDF로 만들어 읽고 건네고 싶습니다.
+### 의도
+- 서식은 프로젝트가 정하고, 저자 · 날짜처럼 때마다 다른 것만 사용자가 고릅니다.
+### 종결 조건
+- 사용자는 컴파일과 내보내기를 실제 연구에 쓴다.
+- 사용자는 원고 화면에서 여러 노트를 한 번에 내보낸다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 지킬 것
+- 머리에 서식이 있는 LaTeX 파일의 서식은 바꾸지 않습니다.
+- 컴파일 설정과 내보내기 설정은 같은 서식 · 저자 · 날짜를 씁니다.
+### 결정
+- 기록에서 찾은 결정이 아직 없습니다(12/7 옮길 때).
+
+<!-- en -->
+- Compiling uses the project template as the default. "Choose compile template…" opens the "Compile settings" box. In this box you change the template, the authors and the date, or reset them to the defaults.
+  - This browser remembers your choice for each project, separately for manuscripts and notes.
+  - A LaTeX file with its own preamble has no template choice.
+  - For the authors, select include or do not include, and if you include them, select the order. The date is none, today or a set date.
+- Export opens the "Export settings" box. The two boxes use the same template, authors and date. The default for manuscripts is to include the authors, and the default for notes is not to include them.
+- Export each note, or select several notes on the manuscript screen and export them together.
+### Purpose
+- You want to make notes and manuscripts into PDFs with the same project template, to read and to hand over.
+### Intent
+- The project decides the template, and you choose only what changes each time, such as authors and date.
+### Done when
+- You actually use compile and export in your research.
+- You export several notes at once from the manuscript screen.
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- Nothing is set yet (no record found when this moved on 12/7).
+### Keep
+- Do not change the template of a LaTeX file that has its own preamble.
+- The compile settings and the export settings use the same template, authors and date.
+### Decisions
+- No decision found in the records yet (when this moved on 12/7).

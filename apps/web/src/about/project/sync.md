@@ -1,0 +1,100 @@
+---
+id: sync
+card: feature
+tier: core
+status: done
+definition: layout/project
+component: 저장소
+title: { ko: 저장소와 동기화, en: Repositories and sync }
+goal:
+  ko: 사용자는 모든 프로젝트의 저장소가 GitHub와 같은지 한 곳에서 보고, 원고를 잃지 않는 조건에서 버튼 하나로 맞춘다.
+  en: You see in one place whether every project's repository matches GitHub, and you match it with one button without losing your writing.
+summary:
+  ko: 모든 프로젝트의 저장소가 GitHub와 같은지 한 표로 보고 동기화합니다. 받기는 빨리 감기만 하고, 양쪽에 새 커밋이 있으면 서로 다른 파일일 때만 합칩니다.
+  en: Shows in one table whether each project's repository matches GitHub, and syncs it. Pulling only fast-forwards, and when both sides have new commits it merges only when they changed different files.
+code:
+  - apps/web/src/ReposPage.tsx
+  - apps/web/src/ProjectInfoPage.tsx
+  - apps/web/src/SyncSettings.tsx
+  - apps/server/src/gitsync.ts
+  - apps/server/src/gitSyncState.ts
+  - apps/server/src/syncTiming.ts
+  - apps/server/src/routes/sync.ts
+---
+<!-- ko -->
+- 레일의 「저장소」는 모든 프로젝트의 저장소를 한 표로 보입니다. 프로젝트마다 브랜치, GitHub와 같은지(받을 수 · 올릴 수), 커밋 안 한 변경, 언제 확인했는지를 보입니다. GitHub와 다른 프로젝트가 있으면 레일 버튼에 그 수가 주황으로 뜹니다. 동기화하기는 이 표 한 곳에만 있습니다.
+- 동기화하기는 그때 GitHub를 확인하고(git fetch), GitHub에 새 커밋이 있으면 받고, 이 컴퓨터에만 있는 커밋이 있으면 올립니다.
+  - 받기는 빨리 감기만 합니다. 커밋 안 한 변경이 새 커밋과 같은 파일을 고쳤으면 받지 않습니다.
+  - 양쪽에 새 커밋이 다 있으면 동기화하기 대신 「합치기」를 합니다(11/5). 두 쪽이 서로 다른 파일만 고쳤으면 이 컴퓨터의 커밋을 GitHub 커밋 뒤로 옮겨(rebase) 올립니다. 같은 파일을 고쳤거나 커밋 안 한 변경이 GitHub가 고친 파일에 있으면 아무것도 바꾸지 않고 그 파일을 알립니다.
+  - 합치기 전 상태는 `refs/workbench/before-merge`에 남아 터미널에서 되돌릴 수 있습니다.
+  - 커밋 안 한 변경은 커밋하지 않고 그대로 둡니다.
+- 홈의 돌아가는 화살표는 받기만 합니다. 앱도 같은 조건으로 자동으로 받습니다. 간격은 처음 10분이고, 설정 › 동기화의 「연구 저장소 · 라이브러리 받기」에서 바꾸거나 수동으로 끕니다. 자동으로 받는 것은 진행 중인 프로젝트뿐이고, 멈춤 · 완료인 프로젝트는 버튼으로만 받습니다.
+- 프로젝트의 저장소 쪽은 폴더 · 브랜치 · GitHub와 같은지 · 커밋 안 한 변경 수와, 원격 주소 · 마지막 커밋 · 새 파일 수를 보입니다. GitHub와 다르면 레일의 저장소로 가는 길을 보입니다.
+- 폴더가 main이 아닌 브랜치(에이전트의 claude/… 등)에 있으면 「main 브랜치로 돌리기」가 있습니다. 커밋 안 한 변경이 없고 그 브랜치의 커밋이 모두 GitHub에 있을 때만 돌리고, 아니면 까닭을 적습니다.
+- 표의 「앱」 묶음에는 개인 저장소(피드백 · 처리 기록 · 공통 규칙) 줄이 있습니다(11/9). 피드백 화면은 이 저장소에서 받은 처리 기록을 보이므로, 받지 못하면 그 줄에 「받지 못함」과 까닭이 뜨고, 동기화하기는 남은 피드백을 올리고 바로 받습니다. 설치 파일로 깐 앱(개인 저장소 없음)에는 이 묶음이 없습니다.
+- `workbench/` 폴더가 이 컴퓨터에만 있고 git에 한 번도 커밋되지 않았으면, 현황판과 현황에 「workbench/ 폴더가 아직 GitHub에 없습니다」가 보입니다(10/30). 그대로 두면 다른 컴퓨터와 클라우드의 에이전트가 노트 · 흐름 · 기록을 보지 못합니다.
+  - 「커밋하고 올리기」는 `workbench/` 안의 파일만 커밋해 GitHub에 올립니다. 저장소의 다른 파일은 건드리지 않고, 앱이 자동으로 쓰는 `STATUS.md`와 컴파일 폴더는 `workbench/.gitignore`로 뺍니다. 올라가면 안내는 사라집니다.
+  - 프로젝트를 등록할 때 폴더를 새로 만들었으면 등록 직후 현황판에서 바로 이 안내를 봅니다.
+  - GitHub 주소(원격)가 없는 저장소(「새로 만들기」로 시작한 프로젝트 등)는 이 컴퓨터에서만 쓰는 것으로 보고 안내하지 않습니다.
+### 목적
+- 맥의 폴더는 GitHub의 사본이라, 두 컴퓨터와 클라우드의 에이전트가 같은 노트 · 기록을 보려면 GitHub와 맞춰야 합니다.
+### 의도
+- 모든 프로젝트의 동기화를 한 곳에서 하고, 원고를 덮어쓸 수 있는 경우에는 앱이 멈추고 알립니다.
+### 종결 조건
+- 사용자는 저장소 표와 동기화하기를 실제 연구에 쓴다.
+- 사용자는 다른 맥에서 올린 커밋을 동기화하기 한 번으로 받는다.
+- 사용자는 양쪽에 새 커밋이 있을 때 「합치기」로 올리고, 같은 파일이 걸리면 그 파일 목록을 본다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 같은 파일이 걸린 합치기를 앱이 대신 풀어야 한다는 요청이 생기면, 원고를 잃지 않는다는 원칙과 함께 다시 정합니다.
+### 지킬 것
+- 받기는 빨리 감기만 합니다. 같은 파일이 걸리면 아무것도 바꾸지 않고 알립니다.
+- 커밋 안 한 변경은 커밋하지 않습니다.
+- 합치기 전 상태를 `refs/workbench/before-merge`에 남깁니다.
+- 동기화하기는 레일의 저장소 한 곳에만 둡니다.
+### 결정
+- 2026-10-28 저장소 쪽에서 버튼 하나로 동기화하고 main 브랜치로 돌린다(#282).
+- 2026-10-30 `workbench/`가 GitHub에 없으면 알리고 「커밋하고 올리기」를 둔다(#317).
+- 2026-10-31 저장소를 레일로 옮겨 모든 프로젝트의 저장소를 한 표에서 본다(#348).
+- 2026-11-05 양쪽에 새 커밋이 있으면 「합치기」를 한다(#376).
+- 2026-11-09 저장소 표에 개인 저장소 줄을 두고, 피드백을 받지 못하면 까닭을 보인다(#411).
+
+<!-- en -->
+- "Repositories" on the rail shows the repositories of all projects in one table. For each project it shows the branch, whether it matches GitHub (commits to pull and to push), uncommitted changes, and when it was checked. When a project differs from GitHub, the rail button shows that count in orange. Sync is only in this table.
+- Sync checks GitHub right then (git fetch), pulls new commits from GitHub, and pushes commits that are only on this computer.
+  - Pulling only fast-forwards. It does not pull when uncommitted changes touch the same files as the new commits.
+  - When both sides have new commits, "Merge" takes the place of Sync (11/5). If the two sides changed different files, it moves this computer's commits after the GitHub commits (rebase) and pushes. If they changed the same files, or uncommitted changes touch files GitHub changed, nothing changes and those files are listed.
+  - The state before merging stays in `refs/workbench/before-merge`, so a terminal can undo it.
+  - Uncommitted changes are never committed; they stay as they are.
+- The circular arrow on Home only pulls. The app also pulls on its own under the same conditions. The interval starts at 10 minutes; change it or set it to manual under "Pull research repositories and the library" in Settings › Sync. Only active projects pull on their own; paused or finished projects pull only with the button.
+- A project's Repository page shows the folder, the branch, whether it matches GitHub and the count of uncommitted changes, plus the remote address, the last commit and the new-file count. When it differs from GitHub, it shows the way to Repositories on the rail.
+- When the folder is on a branch other than main (an agent's claude/… branch, say), "Switch to main" is there. It switches only when there are no uncommitted changes and every commit on that branch is on GitHub; otherwise it says why.
+- The "App" group of the table has a row for the personal repository (feedback, handling records, common rules) (11/9). The feedback screen shows handling records pulled from this repository, so when a pull fails the row shows "Couldn't pull" with the reason, and Sync pushes remaining feedback and pulls right away. An app installed from the installer (no personal repository) has no such group.
+- When the `workbench/` folder exists only on this computer and was never committed to git, the dashboard and Status show "workbench/ is not on GitHub yet" (10/30). Left as is, other computers and cloud agents cannot see the notes, flows or records.
+  - "Commit and upload" commits only the files inside `workbench/` and pushes them to GitHub. Other files in the repository are left alone, and the app's own `STATUS.md` and compile folder are excluded through `workbench/.gitignore`. Once uploaded, the notice goes away.
+  - If you created the folder when you added the project, you see this notice on the dashboard right after adding it.
+  - A repository with no GitHub address (remote), such as a project made with "Start new", is taken as used on this computer only, and the notice does not show.
+### Purpose
+- The folder on the Mac is a copy of GitHub, so two computers and cloud agents see the same notes and records only when the folder matches GitHub.
+### Intent
+- Sync every project in one place, and let the app stop and tell you when a step could overwrite your writing.
+### Done when
+- You actually use the repositories table and Sync in your research.
+- You pull commits pushed from your other Mac with one Sync.
+- When both sides have new commits, you push with "Merge", and when the same files are involved you see the list of those files.
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- If you ask the app to resolve merges that touch the same files, decide again together with the principle that your writing is never lost.
+### Keep
+- Pulling only fast-forwards. When the same files are involved, nothing changes and the app tells you.
+- Uncommitted changes are never committed.
+- Keep the state before merging in `refs/workbench/before-merge`.
+- Sync stays in one place, Repositories on the rail.
+### Decisions
+- 2026-10-28 Sync and switching back to main with one button on the Repository page (#282).
+- 2026-10-30 When `workbench/` is not on GitHub, tell you and offer "Commit and upload" (#317).
+- 2026-10-31 Repositories move to the rail, and the repositories of all projects show in one table (#348).
+- 2026-11-05 When both sides have new commits, "Merge" (#376).
+- 2026-11-09 The repositories table has a row for the personal repository and shows why feedback could not be pulled (#411).
