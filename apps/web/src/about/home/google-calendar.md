@@ -8,10 +8,10 @@ component: 한 일 달력
 title: { ko: 구글 캘린더 일정, en: Google Calendar events }
 goal:
   ko: 사용자는 구글 캘린더의 일정을 한 일 달력에 겹쳐 보고, 연구와 일정을 한 주 안에서 함께 본다.
-  en: You see your Google Calendar events overlaid on the activity calendar, with your research and your schedule in one week.
+  en: The user sees their Google Calendar events overlaid on the activity calendar, with their research and their schedule in one week.
 summary:
   ko: 계정 › 구글 › 구글 캘린더에 달력마다 「iCal 형식의 비공개 주소」를 넣으면, 그 일정이 한 일 달력에 무채색으로 겹쳐 보입니다. 읽기만 하고, 주소는 이 컴퓨터의 보안 저장소에만 둡니다.
-  en: When you add each calendar's "Secret address in iCal format" under Account › Google › Google Calendar, its events are overlaid in neutral gray on the activity calendar. It is read only, and the address stays only in this computer's secure storage.
+  en: When the user adds each calendar's "Secret address in iCal format" under Account › Google › Google Calendar, its events are overlaid in neutral gray on the activity calendar. It is read only, and the address stays only in this computer's secure storage.
 code: [apps/server/src/calendarFeeds.ts, apps/server/src/ical.ts, apps/web/src/CalendarFeedSettings.tsx, apps/web/src/WeekCalendar.tsx]
 ---
 <!-- ko -->
@@ -46,31 +46,31 @@ code: [apps/server/src/calendarFeeds.ts, apps/server/src/ical.ts, apps/web/src/C
 - 2026-11-30 달력 이름을 고치고, 오래된 반복 일정도 펼치고, 구글 상태를 못 읽어도 달력 줄을 보인다(#870).
 
 <!-- en -->
-- The calendar shows the app's own items (work done, deadlines) by default. Google Calendar events are overlaid in neutral gray (read only) only after you add each calendar's "Secret address in iCal format" under Account › Google › Google Calendar.
+- The calendar shows the app's own items (work done, deadlines) by default. Google Calendar events are overlaid in neutral gray (read only) only after the user adds each calendar's "Secret address in iCal format" under Account › Google › Google Calendar.
 - Without an address, the calendar shows "Connect Google Calendar", which opens the window to add one. The address is in Google Calendar › Settings › Settings for my calendars › the calendar › Integrate calendar. For a school or work (Workspace) account an administrator may have turned it off.
-- In the Google Calendar row on the Account page you add, rename and remove an address for each calendar. Only the name can change; the address stays. You do not need to sign in, and the row shows even when the Google connection state cannot be read.
+- In the Google Calendar row on the Account page the user adds, renames and removes an address for each calendar. Only the name can change; the address stays. The user does not need to sign in, and the row shows even when the Google connection state cannot be read.
 - The address stays only in this computer's secure storage (the Mac keychain); the screen shows only the calendar's name and host again.
 - Repeating events (even ones that started long ago), all-day events and events in other time zones are expanded in this computer's time. An event that spans several days shows its time and end day (~10/29) on its first day, and only its title, faint, on the other days.
 - If a calendar could not be loaded, the calendar shows its name and "Check address".
 - Events used to come through the Google account connection (calendar read access). So if Google is connected but no address is added, the calendar and the Google Calendar row on the Account page show "Google Calendar now uses a secret address · Add address".
 ### Purpose
-- When your research schedule and your classes and meetings are apart, it is hard to plan a week.
+- When the user's research schedule and their classes and meetings are apart, it is hard to plan a week.
 ### Intent
 - Overlay Google Calendar events on the activity calendar, read only, without asking the Google account for a sensitive scope.
 ### Done when
-- You actually use Google Calendar events in your research.
-- You add a secret address and see that calendar's events on the activity calendar.
-- You see repeating, all-day and multi-day events correctly in this computer's time.
+- The user actually uses Google Calendar events in their research.
+- The user adds a secret address and sees that calendar's events on the activity calendar.
+- The user sees repeating, all-day and multi-day events correctly in this computer's time.
 ### Out of scope
-- You create and edit events in Google Calendar. The app only reads.
+- The user creates and edits events in Google Calendar. The app only reads.
 - The Google account connection does not read the calendar.
 ### Stop when
-- You decide it is better to look at Google Calendar on its own.
+- The user decides it is better to look at Google Calendar on its own.
 ### Keep
 - The address stays only in this computer's secure storage, and the screen shows only the name and host.
 - The app only reads Google Calendar.
 - The Google Calendar row shows even when the Google connection state cannot be read.
-- Google Calendar events are listed as a candidate optional extension ([Core and extensions](#/about/building/core-and-extensions)). You cannot turn them off yet.
+- Google Calendar events are listed as a candidate optional extension ([Core and extensions](#/about/building/core-and-extensions)). The user cannot turn them off yet.
 ### Decisions
 - 2026-10-27 Fix events spanning several days that repeated (#269).
 - 2026-11-30 Google Calendar is read through its secret iCal address, and the Google connection does not ask for calendar access (#869, user decision). Reason: the sensitive calendar scope was dropped so anyone can use the shared client without Google's review.

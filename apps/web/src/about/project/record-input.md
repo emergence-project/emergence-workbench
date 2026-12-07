@@ -8,10 +8,10 @@ component: 기록
 title: { ko: 기록 남기기, en: Leaving a record }
 goal:
   ko: 사용자는 입력란 하나에서 메모 · 할 일 · 질문을 남기고, 맡길 일은 에이전트 입력란에 쓴다.
-  en: You leave a memo, a to-do or a question in one input, and you write work to hand over in the agent input.
+  en: The user leaves a memo, a to-do or a question in one input, and writes work to hand over in the agent input.
 summary:
   ko: 기록의 종류는 누가 움직이는지로 나뉩니다. 입력란에 쓰면 메모, 「할 일」을 켜면 할 일, @로 에이전트를 부르면 질문이고, 날짜를 앞에 쓰면 마감입니다.
-  en: Record kinds differ by who acts. What you write in the input is a memo, "To-do" makes it a to-do, and calling an agent with @ makes it a question. A date at the start sets a deadline.
+  en: Record kinds differ by who acts. What the user writes in the input is a memo, "To-do" makes it a to-do, and calling an agent with @ makes it a question. A date at the start sets a deadline.
 code:
   - apps/web/src/RecordsPanel.tsx
   - apps/web/src/recordDrafts.ts
@@ -28,7 +28,7 @@ code:
 - 할 일 카드마다 붙은 곳(노트 · 주제)이 적힙니다. 빠른 메모(M 키)의 할 일도 기록에 남습니다.
 - 고른 글 메뉴의 「질문」은 입력란에 @claude를 먼저 적어 줍니다.
 - 기록 입력란과 종류 필터에는 「지시」가 없습니다. 맡길 일은 에이전트 입력란에 쓰고, 지금 연 노트가 자동으로 붙습니다.
-- 예전에 남긴 지시는 오른쪽 기록 칸 필터의 「질문」과 함께 보이고, 「대화 보기」로 그 대화를 엽니다. 자동 분류도 메모 · 할 일 · 질문으로만 나누고, 할 일 아래 입력란은 묻기만 합니다.
+- 예전에 남긴 지시는 오른쪽 기록 패널 필터의 「질문」과 함께 보이고, 「대화 보기」로 그 대화를 엽니다. 자동 분류도 메모 · 할 일 · 질문으로만 나누고, 할 일 아래 입력란은 묻기만 합니다.
 - 소개의 다른 절에 나오는 기록의 지시는 예전 기록과, 에이전트가 MCP로 남긴 지시입니다. 끝낼 조건과 보고가 있는 큰 일은 종결 조건이 있는 지시로 맡깁니다.
 ### 목적
 - 생각을 적어 두는 일과 에이전트에게 묻는 일이 따로 있으면, 쓰기 전에 어디에 쓸지부터 골라야 합니다.
@@ -52,9 +52,9 @@ code:
 
 <!-- en -->
 - A project holds two kinds of things: records and flows. Records are memos, to-dos, questions and instructions. A flow is question › claims › attempts.
-- Kinds differ by who acts. Nobody acts on a memo, you do a to-do, an agent answers a question, and an agent does an instruction and then answers (a request closed by one answer, such as fixing, checking, finding or drawing).
-- What you write in the input is a memo, and "To-do" makes it a to-do. Write @claude (or @codex, @gemini) in the text and it becomes a question to that agent. A bare @ means Claude.
-- Memos and to-dos use "Save", and what goes to an agent uses "Send". Both also work with ⌘↵. ⌘↵ works even right after you type Korean.
+- Kinds differ by who acts. Nobody acts on a memo, the user does a to-do, an agent answers a question, and an agent does an instruction and then answers (a request closed by one answer, such as fixing, checking, finding or drawing).
+- What the user writes in the input is a memo, and "To-do" makes it a to-do. Write @claude (or @codex, @gemini) in the text and it becomes a question to that agent. A bare @ means Claude.
+- Memos and to-dos use "Save", and what goes to an agent uses "Send". Both also work with ⌘↵. ⌘↵ works even right after the user types Korean.
 - Start the text with a date such as "10/20까지 —" (by 10/20) to set a deadline.
 - The input saves to this project, or to the place selected in the filter. To-dos, memos, questions and instructions all go in the records (`workbench/comments/`).
 - Each to-do card names where it belongs (a note, a topic). To-dos from the quick memo (M key) also go in the records.
@@ -63,21 +63,21 @@ code:
 - Instructions left earlier show with "Question" in the filter of the right Records panel, and "See conversation" opens their conversation. Auto-sort only uses memo, to-do and question, and the input under a to-do only asks.
 - Record instructions in other sections of this About are earlier records and instructions that agents left over MCP. Bigger work with an end condition and a report goes to an instruction with completion criteria.
 ### Purpose
-- When writing a thought down and asking an agent are in different places, you must first choose where to write.
+- When writing a thought down and asking an agent are in different places, the user must first choose where to write.
 ### Intent
 - Records are what stays in place (memos, to-dos, questions), and the text in one input sets the kind. Work to hand over goes in one place, the agent input.
 ### Done when
-- You actually use the record input in your research.
-- You leave a memo, a to-do or a question with the text alone, without selecting a kind.
-- You write work to hand over only in the agent input.
+- The user actually uses the record input in the user's research.
+- The user leaves a memo, a to-do or a question with the text alone, without selecting a kind.
+- The user writes work to hand over only in the agent input.
 ### Out of scope
 - The record input does not take instructions. The agent input takes work to hand over.
 ### Stop when
-- You decide it is better to select the kind yourself.
+- The user decides it is better to select the kind themselves.
 ### Keep
 - The format of the record files does not change. A memo that calls an agent is saved as a question record.
 - To-dos, memos, questions and instructions all go in `workbench/comments/`.
 ### Decisions
-- 2026-10-28 ⌘↵ saves or sends even right after you type Korean.
+- 2026-10-28 ⌘↵ saves or sends even right after the user types Korean.
 - 2026-11-21 Instructions are sent only from the agent input, and records keep only memos, to-dos and questions (#627). Reason: a record instruction and the agent input both opened a conversation, which blurred where to write.
 - 2026-11-21 Write @claude in a memo and that agent answers (#629).

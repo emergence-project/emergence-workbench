@@ -8,10 +8,10 @@ component: 지식
 title: { ko: 아직 없는 노트, en: Notes not written yet }
 goal:
   ko: 사용자는 노트가 없는 링크를 눌러 그 이름의 개념노트를 만들거나, 그 링크를 이미 있는 비슷한 노트로 바꾼다.
-  en: You click a link that has no note and either make a concept note with that name or point the link at a similar note that already exists.
+  en: The user clicks a link that has no note and either makes a concept note with that name or points the link at a similar note that already exists.
 summary:
   ko: 본문의 [[이름]]에 그 이름의 개념노트가 없으면 그 이름의 화면이 열립니다. 이 이름으로 만들거나, 이 이름을 가리키는 링크를 비슷한 노트로 한 번에 바꿉니다.
-  en: When no concept note has the name in a [[name]] of the body, a screen for that name opens. You make a note with this name, or point every link to this name at a similar note in one step.
+  en: When no concept note has the name in a [[name]] of the body, a screen for that name opens. The user makes a note with this name, or points every link to this name at a similar note in one step.
 code:
   - apps/web/src/MissingConcept.tsx
   - apps/server/src/conceptRelink.ts
@@ -33,7 +33,7 @@ code:
 - 사용자는 노트 없는 링크를 이미 있는 비슷한 노트로 바꾸고, 보이는 글이 그대로인 것을 본다.
 - 사용자는 바꾼 링크를 「되돌리기」로 원래대로 돌린다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 노트 없는 링크를 손으로 고치는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -44,7 +44,7 @@ code:
 - 2026-11-30 링크한 개념노트가 없으면 「아직 없는 노트」 화면을 연다: 이름 · 가리키는 곳 · 만들기 · 비슷한 노트와 「링크를 이 노트로」(#821).
 
 <!-- en -->
-- When you click a [[name]] in the body and no concept note has that name, a screen for that name opens. Clicking a name under "Links without a note" in Info does the same.
+- When the user clicks a [[name]] in the body and no concept note has that name, a screen for that name opens. Clicking a name under "Links without a note" in Info does the same.
 - The screen shows a "Not written yet" tag, where this name is linked from (n concept notes · m project notes), "＋ Create with this name", and up to five notes whose name or alias is similar (name · subject · first sentence of the body).
 - "＋ Create with this name" makes a new concept note with that name as its title.
 - "Link to this note" points the library concept notes that link to this name at that note. `[[name]]` becomes `[[new title|name]]`, so the shown text stays, and aliases and `#section` are kept. The name in the front matter's `related` becomes the new title too.
@@ -53,15 +53,15 @@ code:
 ### Purpose
 - When a linked concept note does not exist, the link leads nowhere, and the same concept spreads under different names.
 ### Intent
-- Handle a missing name on one screen too, so you make the note there or link to a note that already exists.
+- Handle a missing name on one screen too, so the user makes the note there or links to a note that already exists.
 ### Done when
-- You actually use the "Not written yet" screen in your research.
-- You point a link without a note at a similar note that already exists, and see that the shown text stays.
-- You undo the changed links with "Undo".
+- The user actually uses the "Not written yet" screen in the user's research.
+- The user points a link without a note at a similar note that already exists, and sees that the shown text stays.
+- The user undoes the changed links with "Undo".
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide that it is better to fix links without a note by hand.
+- The user decides that it is better to fix links without a note by hand.
 ### Keep
 - Locked notes and project notes are left as they are.
 - A reviewed note needs review again, because its body changes.

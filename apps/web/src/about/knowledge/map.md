@@ -8,7 +8,7 @@ component: 지식
 title: { ko: 지식 지도, en: Knowledge map }
 goal:
   ko: 사용자는 개념노트 전체가 분야마다 어떻게 이어졌는지 한눈에 보고, 개념 하나의 이웃을 따라간다.
-  en: You see at a glance how all concept notes link within each field, and follow the neighbors of one concept.
+  en: The user sees at a glance how all concept notes link within each field, and follows the neighbors of one concept.
 summary:
   ko: 개념 하나가 점 하나이고, 점 색은 분야, 점 모양은 노트 상태입니다. 전체 지도와 초점 보기 둘뿐이고, 점을 누르면 오른쪽에 미리 봅니다.
   en: Each concept is one dot; the dot color is its field and the dot shape its note status. There are only two views, the full map and focus, and clicking a dot previews it on the right.
@@ -62,7 +62,7 @@ code:
 - Lines are text [[links]] and `related`, one undirected line per pair. A mutual link is still one line.
 - The full map shows no names. Hover a dot to see its name, status, field and link count. Click it to highlight its neighbors and open a preview under "Info" in the right sidebar. Click the title of the preview to open the concept note. Double-click a dot to focus it.
 - Focus puts the chosen concept in the middle with its neighbors (one step) or neighbors of neighbors (two steps). Only the center and direct neighbors are named.
-- Zoom is limited to about 80%–370% of the fitted size on the full map and about 90%–430% in focus. The wheel or trackpad changes it only as much as you move.
+- Zoom is limited to about 80%–370% of the fitted size on the full map and about 90%–430% in focus. The wheel or trackpad changes it only as much as the user moves.
 - The legend starts folded, and this browser remembers whether it is folded.
 - In "Field colors", choose one of 12 colors for each field. Choosing a color that another field uses swaps the colors of the two fields. The chosen color is written as `color:` on the top-level subject in the library's `subjects.yaml`, so every computer sees the same colors. "Reset all" returns all of them. Without a subject tree, only the default colors are used.
 ### Purpose
@@ -70,14 +70,14 @@ code:
 ### Intent
 - See the whole as a dot graph, as in Obsidian, and focus on one concept to follow its neighbors. Keep the controls few.
 ### Done when
-- You actually use the knowledge map in your research.
-- You find unlinked concepts on the full map.
-- You follow neighbors in focus and open a concept note.
+- The user actually uses the knowledge map in the user's research.
+- The user finds unlinked concepts on the full map.
+- The user follows neighbors in focus and opens a concept note.
 ### Out of scope
 - Dragging clusters and writing field names on the map (11/28). Why: "too much freedom makes it complicated".
 - Views and filters other than the full map and focus.
 ### Stop when
-- You decide that it is better to see links between concept notes as lists.
+- The user decides that it is better to see links between concept notes as lists.
 ### Keep
 - Only two views, the full map and focus. Do not add filters or other views.
 - Dot color is an exception to "color only for status" and is used only for map dots (tokens `--field-*`). No orange, red or yellow. The status shapes in the preview are neutral.
@@ -89,4 +89,4 @@ code:
 - 2026-11-28 The preview's "Open" button moves to an icon right of the title (#792).
 - 2026-11-29 The legend starts folded. Why: the always-open strip covered the map.
 - 2026-11-30 The rounded bar floating over the map moves into one header row with three zones (#859). Source: feedback "floating toolbar", option A. The PDF header row too.
-- 2026-11-30 The preview's open icon is gone; clicking the title opens the concept note (#865). Why: your decision "the arrow-out-of-a-box only for leaving the app; inside the app, the target's name".
+- 2026-11-30 The preview's open icon is gone; clicking the title opens the concept note (#865). Why: the user's decision "the arrow-out-of-a-box only for leaving the app; inside the app, the target's name".

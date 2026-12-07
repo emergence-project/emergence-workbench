@@ -8,7 +8,7 @@ component: 논문
 title: { ko: 참고 자료, en: Reference materials }
 goal:
   ko: 사용자는 프로젝트 밖에서 온 PDF · 발표 자료 · 그림을 프로젝트 안에서 열고, 그 가운데 논문은 논문 라이브러리로 잇는다.
-  en: You open the PDFs, slides and images that come from outside a project inside that project, and link the papers among them to the paper library.
+  en: The user opens the PDFs, slides and images that come from outside a project inside that project, and links the papers among them to the paper library.
 summary:
   ko: 참고 자료는 프로젝트 밖에서 온 논문 PDF와 파일을 모읍니다. 논문 라이브러리에 있는 논문은 보이지 않고 라이브러리로 이어집니다.
   en: Reference materials collect the paper PDFs and files that come from outside the project. Papers that are in the paper library do not show; they lead to the library.
@@ -29,7 +29,7 @@ code:
 - 노트가 인용만 한 논문은 그 노트 화면의 「인용한 논문」에 있습니다.
 - 사용자는 논문 PDF에서 「＋ 문헌노트」로 그 논문의 문헌노트를 만듭니다.
 ### 목적
-- 프로젝트 밖에서 받은 자료(논문 PDF · 발표 자료 · 강의 자료)가 연구 글과 섞이면 무엇을 내가 썼는지 구별되지 않습니다.
+- 프로젝트 밖에서 받은 자료(논문 PDF · 발표 자료 · 강의 자료)가 연구 글과 섞이면 무엇을 사용자가 썼는지 구별되지 않습니다.
 ### 의도
 - 프로젝트 밖에서 온 것만 참고 자료에 두고, 논문은 논문 라이브러리 한 곳으로 잇습니다.
 ### 종결 조건
@@ -63,23 +63,23 @@ code:
 - A paper that a note only cites is in "Cited papers" on the screen of that note.
 - On a paper PDF, "＋ Literature note" makes a literature note for that paper.
 ### Purpose
-- When materials from outside a project (paper PDFs, slides, lecture materials) mix with research text, you cannot tell what you wrote.
+- When materials from outside a project (paper PDFs, slides, lecture materials) mix with research text, the user cannot tell what they wrote.
 ### Intent
 - Keep only what comes from outside the project in reference materials, and link papers to one place, the paper library.
 ### Done when
-- You actually use reference materials in your research.
-- You open an HTML slide deck inside the app.
-- You make a literature note from a paper PDF in reference materials.
+- The user actually uses reference materials in their research.
+- The user opens an HTML slide deck inside the app.
+- The user makes a literature note from a paper PDF in reference materials.
 ### Out of scope
-- Text that you write (10/29). Text that you write goes in notes.
+- Text that the user writes (10/29). Text that the user writes goes in notes.
 ### Stop when
-- You decide that it is better to open materials from outside the project outside the app.
+- The user decides that it is better to open materials from outside the project outside the app.
 ### Keep
 - Reference materials hold only what comes from outside the project.
 - The scripts in an HTML document cannot read the app's data.
 - A paper in the library does not show twice in reference materials.
 ### Decisions
 - 2026-10-28 Reference materials hold only PDFs, images and text documents; code files are left out (#294).
-- 2026-10-29 Reference materials hold only what comes from outside the project. Text that you write goes in notes.
+- 2026-10-29 Reference materials hold only what comes from outside the project. Text that the user writes goes in notes.
 - 2026-10-30 Reference materials are split into two groups (#316).
 - 2026-11-04 HTML documents in reference materials (slides, lecture materials) open on the work screen (#364).

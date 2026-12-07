@@ -8,10 +8,10 @@ component: 맡기는 대화
 title: { ko: Codex · Gemini 대화, en: Codex and Gemini conversations }
 goal:
   ko: 사용자는 Claude 말고 Codex · Gemini에게도 같은 안전 규칙 아래에서 노트 일을 맡긴다.
-  en: You hand note work to Codex and Gemini as well as Claude, under the same safety rules.
+  en: The user hands note work to Codex and Gemini as well as Claude, under the same safety rules.
 summary:
   ko: 새 대화를 맡을 에이전트로 Claude · Codex · Gemini를 고릅니다. Codex · Gemini는 이 컴퓨터에 깐 CLI를 공통 규약(ACP)으로 띄워 그 로그인을 쓰고, 허락 카드 · 범위 · 잡은 파일 · 수정 검토 · 앱 도구는 Claude와 같습니다.
-  en: You pick Claude, Codex or Gemini to handle a new conversation. Codex and Gemini run the CLI installed on this computer through the common protocol (ACP) with its sign-in, and permission cards, scope, claimed files, edit review and app tools are the same as for Claude.
+  en: The user picks Claude, Codex or Gemini to handle a new conversation. Codex and Gemini run the CLI installed on this computer through the common protocol (ACP) with its sign-in, and permission cards, scope, claimed files, edit review and app tools are the same as for Claude.
 code:
   - apps/server/src/agentAcp.ts
   - apps/server/src/codexAcp.ts
@@ -55,26 +55,26 @@ code:
 <!-- en -->
 - In a new conversation, pick the agent from Claude, Codex and Gemini in the model menu (10/30). The conversation carries that agent's logo and name (11/9), and once started it stays with that agent (each agent has its own session; use a new conversation for another agent).
 - Codex and Gemini run the CLI installed on this computer through the editors' common protocol (ACP) and use its sign-in as it is: Gemini with `gemini --acp`, Codex with the public adapter `codex-acp`.
-- **The app takes care of Codex**: "Connect with ChatGPT" in Codex's "device default sign-in" in Settings › Agents › Agent accounts and devices is enough for Codex to read, create and edit notes with your ChatGPT account, with no Node or npm. The installed app carries the adapter, and the app running from the repository (Mac) downloads the same version when it opens the first Codex conversation (11/8). It uses the same codex and sign-in as the Codex that answers questions.
+- **The app takes care of Codex**: "Connect with ChatGPT" in Codex's "device default sign-in" in Settings › Agents › Agent accounts and devices is enough for Codex to read, create and edit notes with the user's ChatGPT account, with no Node or npm. The installed app carries the adapter, and the app running from the repository (Mac) downloads the same version when it opens the first Codex conversation (11/8). It uses the same codex and sign-in as the Codex that answers questions.
 - If the chosen agent is not on this computer, a new conversation starts with the first agent that is installed and signed in. Agents that are not installed show as "Not installed" in the menu; the install command (Gemini) and "Connect with ChatGPT" (Codex) are in Settings › Agents.
 - Creating a note makes an empty note with the app tool `new_note`, then fills it with note edits, so the changed paragraphs go to edit review.
 - Permission cards, scope, claimed files, edit review and app tools are the same as for Claude. When an agent calls an app tool (such as editing a note) without asking, the app still judges it by the same rules.
 - Codex research conversations run in a read-only sandbox and ask before writing files or using the network. When the app blocks one command, Codex skips only that command and goes on; when it tries to cancel the whole turn, the app tells it why the command was blocked so it goes on (11/9).
-- The model field of This conversation shows the model name the agent reports. The effort Codex attaches to the model name is split off and shown separately, and you also pick it as effort in the input box (11/9).
+- The model field of This conversation shows the model name the agent reports. The effort Codex attaches to the model name is split off and shown separately, and the user also picks it as effort in the input box (11/9).
 - The Plan permission, rewind, the search sub-agent and background commands work only with Claude (the menus of Codex and Gemini do not have them).
-- The agent is called Codex everywhere; ChatGPT is the name of the account you sign in with.
+- The agent is called Codex everywhere; ChatGPT is the name of the account the user signs in with.
 ### Purpose
 - Hand work to the agent that suits it, without being tied to one company's agent.
 ### Intent
 - Whatever the agent, the safety rules and the path results take (permission cards, scope, edit review, app tools) stay the same. The app uses each agent's own CLI and sign-in.
 ### Done when
-- You actually use Codex and Gemini conversations in your research.
-- You open a Codex conversation with "Connect with ChatGPT" alone, without installing Node or npm.
-- You see a Codex conversation's note edits arrive in the same edit review as Claude's.
+- The user actually uses Codex and Gemini conversations in their research.
+- The user opens a Codex conversation with "Connect with ChatGPT" alone, without installing Node or npm.
+- The user sees a Codex conversation's note edits arrive in the same edit review as Claude's.
 ### Out of scope
 - Switching the agent of a started conversation. Each agent has its own session, so another agent opens in a new conversation.
 ### Stop when
-- You decide it is better to use Claude alone.
+- The user decides it is better to use Claude alone.
 ### Keep
 - When an agent calls an app tool without asking, the app still judges it by the same rules.
 - Codex research conversations run in a read-only sandbox, and writing or network use asks for permission.

@@ -8,10 +8,10 @@ component: 맡기는 대화
 title: { ko: 다른 에이전트의 검토, en: Review by another agent }
 goal:
   ko: 사용자는 Claude가 고친 것을 Codex · Gemini에게 읽기 전용으로 검토받고, 검토 글을 골라 받을 대화에 넘긴다.
-  en: You have Codex or Gemini review what Claude changed, read-only, and pass the review to the conversation you choose.
+  en: The user has Codex or Gemini review what Claude changed, read-only, and passes the review to the conversation they choose.
 summary:
   ko: Claude가 쓰고 Codex · Gemini가 검토합니다. 검토자는 읽기 전용으로 요청과 고친 곳과 마지막 답을 읽고 검토 카드를 붙이며, 여럿을 고르면 서로 보지 않고 따로 검토합니다. 사용자가 넘기기 전에는 Claude가 검토를 보지 않습니다.
-  en: Claude writes and Codex or Gemini reviews. A reviewer reads the requests, the edits and the last answer read-only and adds a review card; with several reviewers each reviews alone without seeing the others. Claude does not see a review until you pass it on.
+  en: Claude writes and Codex or Gemini reviews. A reviewer reads the requests, the edits and the last answer read-only and adds a review card; with several reviewers each reviews alone without seeing the others. Claude does not see a review until the user passes it on.
 code:
   - apps/server/src/agentReviewers.ts
   - apps/server/src/mcpReview.ts
@@ -49,27 +49,27 @@ code:
 <!-- en -->
 - **Review only** (11/9): ask only for a review with the conversation's review (pick reviewers · "Review" · past reviews) or `/codex` in the input box (Codex only). This is not note review with `/검토`.
 - Picking several of Codex and Gemini makes **each picked agent review alone**: each reads the same text and adds its own card (they do not see each other's reviews; the pick is remembered in this browser, 11/23).
-- A reviewer is always read-only. It reads your first and last requests, what Claude changed since the last review and Claude's last answer, and adds a **review card** to the conversation: per item "Fix" or "Look" with the place, or "Nothing to fix". The card shows the time taken and "Claude does not see this until you pass it on".
-- **Pass on**: passing on puts the review text in the input box (you can edit it before sending); until then Claude does not see the review. You can pick the conversation that gets it (12/1): this conversation (the default; if it cannot take it, the project's latest conversation, otherwise Central), another open conversation, or Central. Passing to another conversation appends it to the text there and opens that conversation (not sent; the pick is not saved). Agents never pass reviews to each other by themselves.
+- A reviewer is always read-only. It reads the user's first and last requests, what Claude changed since the last review and Claude's last answer, and adds a **review card** to the conversation: per item "Fix" or "Look" with the place, or "Nothing to fix". The card shows the time taken and "Claude does not see this until you pass it on".
+- **Pass on**: passing on puts the review text in the input box (the user can edit it before sending); until then Claude does not see the review. The user can pick the conversation that gets it (12/1): this conversation (the default; if it cannot take it, the project's latest conversation, otherwise Central), another open conversation, or Central. Passing to another conversation appends it to the text there and opens that conversation (not sent; the pick is not saved). Agents never pass reviews to each other by themselves.
 - **Auto review**: turned on in Settings › Agents › Permissions and automation, the chosen reviewers add a review card each time a Claude turn that changed files ends (off by default; before 12/1 Codex only).
 ### Purpose
 - Let another agent find what the writing agent missed.
 ### Intent
-- Reviewers only read and do not see each other's reviews. You decide whether a review goes to the agent that wrote.
+- Reviewers only read and do not see each other's reviews. The user decides whether a review goes to the agent that wrote.
 ### Done when
-- You actually use reviews by other agents in your research.
-- You have Codex and Gemini review Claude's edits separately.
-- You edit a review and pass it to the conversation that should get it.
+- The user actually uses reviews by other agents in their research.
+- The user has Codex and Gemini review Claude's edits separately.
+- The user edits a review and passes it to the conversation that should get it.
 ### Out of scope
-- Agents passing reviews to each other by themselves. You pass them on.
+- Agents passing reviews to each other by themselves. The user passes them on.
 ### Stop when
-- You decide reviews by other agents find nothing useful.
+- The user decides reviews by other agents find nothing useful.
 ### Keep
 - A reviewer is always read-only.
 - Several reviewers review alone, without seeing each other's reviews.
-- Claude does not see a review until you pass it on. Even then, you send it.
+- Claude does not see a review until the user passes it on. Even then, the user sends it.
 ### Decisions
 - 2026-11-09 Claude writes and Codex reviews: a review card in the conversation (#402).
 - 2026-11-23 Several picked reviewers each review alone (user decision "review by several agents at once").
-- 2026-12-01 Passing a review card on lets you pick the conversation that gets it (default: this conversation) (#924).
-- 2026-12-01 You pick the reviewers for auto review (off by default) (#941).
+- 2026-12-01 Passing a review card on lets the user pick the conversation that gets it (default: this conversation) (#924).
+- 2026-12-01 The user picks the reviewers for auto review (off by default) (#941).

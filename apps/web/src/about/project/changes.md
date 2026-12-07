@@ -8,10 +8,10 @@ component: 프로젝트 정보
 title: { ko: 변경사항, en: Changes }
 goal:
   ko: 사용자는 마지막으로 본 뒤 프로젝트에서 바뀐 것과, 에이전트마다 그것을 받았는지를 한 목록에서 본다.
-  en: You see in one list what changed in a project since you last looked, and whether each agent has fetched it.
+  en: The user sees in one list what changed in a project since they last looked, and whether each agent has fetched it.
 summary:
   ko: 「프로젝트 정보」의 변경사항은 사용자가 마지막으로 본 뒤 바뀐 것을 노트 · 흐름 · 지시 · 기록 · 파일마다 한 줄로 묶고, 에이전트마다 받았는지 보입니다.
-  en: Changes in "Project info" groups what changed since you last looked, one line per note, flow, instruction, records or file, and shows whether each agent has fetched it.
+  en: Changes in "Project info" groups what changed since the user last looked, one line per note, flow, instruction, records or file, and shows whether each agent has fetched it.
 code:
   - apps/web/src/ChangesPage.tsx
   - apps/server/src/changes.ts
@@ -36,7 +36,7 @@ mcp: [changes_since]
 ### 범위 밖
 - 다른 맥에서 커밋하지 않은 고침은 보이지 않습니다.
 ### 중단 조건
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
 - 기준은 사용자 · 에이전트 · Claude 계정마다 따로 둡니다.
 - 쪽을 보는 동안에는 처음 연 기준으로 보입니다.
@@ -44,25 +44,25 @@ mcp: [changes_since]
 - 2026-10-27 프로젝트 정보에 변경사항을 둔다. 마지막으로 본 뒤 바뀐 것과 에이전트가 본 것을 보인다(#272).
 
 <!-- en -->
-- Changes is what changed in this project since you last opened this page (10/27). New commits (also from the other Mac, once pulled) and edits on this Mac not committed yet ("Not committed") are grouped one line each by note, flow, instruction, records or file name.
+- Changes is what changed in this project since the user last opened this page (10/27). New commits (also from the other Mac, once pulled) and edits on this Mac not committed yet ("Not committed") are grouped one line each by note, flow, instruction, records or file name.
 - Each line shows the change, the author, the time (a range such as "10/26 – 10/27" over several days), and whether each agent (Claude · Codex) has fetched the list. When an agent has fetched this list with MCP `changes_since` it shows fetched, and until then not yet.
-- You, each agent, and each Claude account have separate baselines, and a baseline moves on every fetch. The first look goes back 7 days.
+- The user, each agent, and each Claude account have separate baselines, and a baseline moves on every fetch. The first look goes back 7 days.
 - Uncommitted edits on another Mac are not visible. So the top line names this Mac.
-- Opening the page moves your baseline to now, so "Changes N" on the Home card goes away. While you look at the page, it keeps showing the list from when you opened it.
+- Opening the page moves the user's baseline to now, so "Changes N" on the Home card goes away. While the user looks at the page, it keeps showing the list from when the user opened it.
 - Click a name to go to that note, flow, instruction, records or file.
 ### Purpose
-- You want to know what another Mac or an agent changed in a project since you last looked.
+- The user wants to know what another Mac or an agent changed in a project since the user last looked.
 ### Intent
-- You and the agents each get the same list of changes, counted from when each of you last looked.
+- The user and the agents each get the same list of changes, counted from when each of them last looked.
 ### Done when
-- You actually use Changes in your research.
-- You see whether each agent has fetched the list of changes.
+- The user actually uses Changes in the user's research.
+- The user sees whether each agent has fetched the list of changes.
 ### Out of scope
 - Uncommitted edits on another Mac are not visible.
 ### Stop when
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
-- Keep separate baselines for you, each agent and each Claude account.
-- While you look at the page, it shows the list from when you opened it.
+- Keep separate baselines for the user, each agent and each Claude account.
+- While the user looks at the page, it shows the list from when the user opened it.
 ### Decisions
-- 2026-10-27 Add Changes to Project info. It shows what changed since you last looked and what agents have seen (#272).
+- 2026-10-27 Add Changes to Project info. It shows what changed since the user last looked and what agents have seen (#272).

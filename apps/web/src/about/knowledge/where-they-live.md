@@ -8,7 +8,7 @@ component: 지식
 title: { ko: 개념노트를 앱에 두기, en: Keeping concept notes in the app }
 goal:
   ko: 사용자는 개념노트를 Obsidian이 아니라 앱에서 쓰고, 앱의 라이브러리를 개념노트의 정본으로 쓴다.
-  en: You write concept notes in the app, not in Obsidian, and use the app's library as the source of truth for concept notes.
+  en: The user writes concept notes in the app, not in Obsidian, and uses the app's library as the source of truth for concept notes.
 summary:
   ko: 개념노트는 공유 라이브러리의 `concepts/`에 Markdown과 KaTeX로 있습니다. Obsidian Study의 개념노트 171개를 옮겨 왔고, 이제 앱이 정본입니다.
   en: Concept notes live in the shared library's `concepts/` as Markdown with KaTeX. The 171 concept notes from Obsidian Study were moved over, and the app is now the source of truth.
@@ -34,7 +34,7 @@ code:
 - 사용자는 Obsidian을 열지 않고 개념노트를 찾고 고친다.
 - 사용자는 남은 Study 노트(교과서 · 강의 장별 노트)를 앱으로 옮긴다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 개념노트를 앱 밖의 편집기에서 관리하는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -49,17 +49,17 @@ code:
 - To view an old-format LaTeX concept note as a PDF, choose one of the LaTeX templates in Settings. The app remembers the choice for each note.
 - The concept notes that a note uses through `[[links]]` gather under "Concept notes used in the body" in the Info of that note.
 ### Purpose
-- When concept notes are in both Obsidian and the app, you cannot tell which copy is correct.
+- When concept notes are in both Obsidian and the app, the user cannot tell which copy is correct.
 ### Intent
 - Keep concept notes in one place, the app's library, so notes and agents read and edit the same concept notes.
 ### Done when
-- You actually use the app's concept notes in your research.
-- You find and edit concept notes without opening Obsidian.
-- You move the remaining Study notes (chapter notes for textbooks and lectures) into the app.
+- The user actually uses the app's concept notes in the user's research.
+- The user finds and edits concept notes without opening Obsidian.
+- The user moves the remaining Study notes (chapter notes for textbooks and lectures) into the app.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide that it is better to keep concept notes in an editor outside the app.
+- The user decides that it is better to keep concept notes in an editor outside the app.
 ### Keep
 - The app's library is the source of truth for concept notes. Do not edit the copy in Obsidian.
 - Study notes that are not moved yet are read only.

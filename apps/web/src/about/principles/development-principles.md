@@ -4,7 +4,7 @@ kind: norm
 title: { ko: 개발 원칙, en: Development principles }
 summary:
   ko: 앱을 고치는 에이전트가 지키는 원칙입니다. 사용자의 말과 승인, 허락 없이 고치지 않는 것, 일하는 법을 정합니다.
-  en: The principles an agent keeps when it changes the app. They cover your words and approval, what is never changed without permission, and how the work is done.
+  en: The principles an agent keeps when it changes the app. They cover the user's words and approval, what is never changed without permission, and how the work is done.
 guide: [outside, inside]
 ---
 <!-- ko -->
@@ -29,16 +29,16 @@ guide: [outside, inside]
   - 화면의 「흐름」은 코드 · 파일 · API에서 `problem`입니다.
 <!-- en -->
 - This app (Emergence Workbench) is a workbench where researchers and AI agents do research together in the same repositories, keeping only knowledge and grounds that a person has verified, and building them into new findings. This section is what an agent keeps when it changes the app.
-- **Your words and approval.**
-  - Your decision is what you said in the current conversation. When it differs from a principle, the agent follows your words and asks whether to change the principle.
-  - The agent's reading of your words is provisional. It tells you how it read them and what it chose.
-  - Within the direction you set, the agent decides and goes ahead. When there is no direction or principles conflict, it asks.
+- **The user's words and approval.**
+  - The user's decision is what the user said in the current conversation. When it differs from a principle, the agent follows those words and asks whether to change the principle.
+  - The agent's reading of the user's words is provisional. It tells the user how it read them and what it chose.
+  - Within the direction the user set, the agent decides and goes ahead. When there is no direction or principles conflict, it asks.
   - When to ask, and what git cannot undo, follow the [working principles](#/about/principles).
-- **Never changed without permission.** Permission is your words in the current conversation asking for that change. A PR that changes these paths quotes them on a `허락:` line in its description.
+- **Never changed without permission.** Permission is the user's words in the current conversation asking for that change. A PR that changes these paths quotes them on a `허락:` line in its description.
   - About › Principles and this list: `apps/web/src/about/principles/`
   - The top goals of the work and the guide files: `goals/`, `AGENTS.md`, `CLAUDE.md`
   - CI and check scripts, the guide generator and the ask rules: `.github/`, `scripts/ci/`, `scripts/agent-guide.mjs`, `.claude/settings.json`
-  - This Mac's settings (personal repository, your principles) and app folder: `~/.config/research-workspace/`, `~/.local/share/research-workspace/app/`
+  - This Mac's settings (personal repository, the user's principles) and app folder: `~/.config/research-workspace/`, `~/.local/share/research-workspace/app/`
   - The body of manuscripts and notes in a real research repository, and the shared library's formats. Even with permission, the agent sends the hash it read as `baseHash` so it never overwrites a change made elsewhere.
 - **How the work is done.**
   - Before starting, the agent reads `STATUS.md` (the current state and to-dos) at the top of the repository.

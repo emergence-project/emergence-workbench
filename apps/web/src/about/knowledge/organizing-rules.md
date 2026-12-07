@@ -8,7 +8,7 @@ component: 지식
 title: { ko: 개념노트 정리 규칙, en: Rules for concept notes }
 goal:
   ko: 사용자는 한 개념의 정의를 한 개념노트에서만 찾고, 모든 개념노트를 같은 틀로 읽는다.
-  en: You find the definition of a concept in one concept note only, and read every concept note in the same template.
+  en: The user finds the definition of a concept in one concept note only, and reads every concept note in the same template.
 summary:
   ko: 정의는 한 곳에만 씁니다. 개념 하나에 노트 하나이고, 본문에는 연구와 무관한 개념 내용만 두며, 본문은 영어의 기본 양식을 따릅니다.
   en: A definition is written in one place only. There is one note per concept, the body holds only concept content unrelated to any research, and the body follows the default template in English.
@@ -29,14 +29,14 @@ code:
 - 사용자는 이 규칙대로 쓴 개념노트를 실제 연구에 쓴다.
 - 사용자는 「개념노트 틀」로 새 개념노트를 시작한다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 개념노트마다 다른 틀이 낫다고 판단할 때.
 ### 지킬 것
 - 규칙의 정본은 공유 라이브러리의 `README.md`입니다.
 - 정의는 한 곳에만 씁니다. 다른 이름은 새 노트가 아니라 별칭입니다.
 ### 결정
-- 정한 것이 아직 없습니다(12/7 옮길 때 날짜가 있는 기록을 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 날짜가 있는 기록을 찾지 못함).
 
 <!-- en -->
 - A definition is written in one place only. If only one research project uses it, it goes in that project's notes; if two or more use it, it goes in a concept note. There is one note per concept; other names are aliases.
@@ -48,14 +48,14 @@ code:
 ### Intent
 - A concept note has the same meaning and the same template in every research project. What belongs to one project stays outside the body.
 ### Done when
-- You actually use concept notes written by these rules in your research.
-- You start a new concept note with the "Concept note template".
+- The user actually uses concept notes written by these rules in the user's research.
+- The user starts a new concept note with the "Concept note template".
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide that a different template for each concept note is better.
+- The user decides that a different template for each concept note is better.
 ### Keep
 - The source of truth for these rules is the shared library's `README.md`.
 - Write a definition in one place only. Another name is an alias, not a new note.
 ### Decisions
-- Nothing is set yet (no dated record found when this moved on 12/7).
+- Nothing is set yet (no dated record found when this was converted on 12/7).

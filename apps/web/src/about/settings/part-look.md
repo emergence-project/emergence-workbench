@@ -8,7 +8,7 @@ component: 설정
 title: { ko: 부품 모양, en: Component look }
 goal:
   ko: 사용자는 모서리 · 버튼 높이 · 켜짐 표시 · 글자 버튼 모양을 골라, 앱 전체의 부품이 함께 바뀌는 것을 견본에서 바로 본다.
-  en: You pick corners, button height, the on mark and the text-button style, and see every part of the app change together in the sample at once.
+  en: The user picks corners, button height, the on mark and the text-button style, and sees every part of the app change together in the sample at once.
 summary:
   ko: 설정 › 화면의 부품 모양에서 모서리 · 버튼 높이 · 켜짐 표시 · 글자 버튼 굵기 · 밑줄을 고릅니다. 견본이 실제 부품으로 곧바로 바뀌고 앱 전체가 함께 따릅니다. 기본값은 정리 전의 모양과 같습니다.
   en: Component look in Settings › Display picks corners, button height, the on mark, text-button weight and underline. The sample changes at once with the real parts, and the whole app follows. The defaults match the look before the cleanup.
@@ -33,7 +33,7 @@ code: [apps/web/src/SettingsPage.tsx, apps/web/src/PartsSample.tsx, apps/web/src
 - 사용자가 값을 고르면 견본과 앱 전체의 부품이 함께 바뀐다.
 - 사용자가 아무것도 고르지 않으면 정리 전의 모양이 그대로다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 부품 모양을 하나로 정해 고를 필요가 없다고 판단할 때.
 ### 지킬 것
@@ -55,17 +55,17 @@ code: [apps/web/src/SettingsPage.tsx, apps/web/src/PartsSample.tsx, apps/web/src
 - The chosen values are kept in `ui:` in `config.yaml`, like the other display settings. The screen puts only non-default values on `<html>` as `data-part-*` and `data-link-*`, and `styles/parts/look.css` reads them.
 - Text buttons that follow the surrounding text, such as titles (`inherit`), do not change weight.
 ### Purpose
-- When you pick the look of parts from a mockup alone, it is hard to know how it will look in the real app.
+- When the user picks the look of parts from a mockup alone, it is hard to know how it will look in the real app.
 ### Intent
 - Pick the look of the shared parts with a few values, and see it in a sample of the real parts and in the whole app together.
 ### Done when
-- You actually use Component look in your research.
-- When you pick a value, the sample and the parts across the app change together.
-- When you pick nothing, the look before the cleanup stays.
+- The user actually uses Component look in their research.
+- When the user picks a value, the sample and the parts across the app change together.
+- When the user picks nothing, the look before the cleanup stays.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide to settle the look of parts once, so it no longer needs choosing.
+- The user decides to settle the look of parts once, so it no longer needs choosing.
 ### Keep
 - The defaults match the look before the cleanup.
 - The screen puts only non-default values on `<html>`.

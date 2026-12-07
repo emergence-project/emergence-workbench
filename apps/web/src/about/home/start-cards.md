@@ -8,15 +8,15 @@ component: 홈과 프로젝트 목록
 title: { ko: 시작 카드, en: Start cards }
 goal:
   ko: 사용자는 홈에서 남은 시작 준비와 이 컴퓨터에 없는 다른 컴퓨터의 프로젝트를 보고, 한 번에 받아 등록한다.
-  en: On Home you see the setup steps left and the projects from your other computers that are missing here, and you download and register them in one step.
+  en: On Home the user sees the setup steps left and the projects from their other computers that are missing here, and downloads and registers them in one step.
 summary:
   ko: 홈 맨 위의 카드 둘입니다. 계정의 꼭 할 것이 남았으면 「시작 준비」, 다른 컴퓨터에서 쓰던 프로젝트가 이 컴퓨터에 없으면 「다른 컴퓨터의 프로젝트」가 보입니다(설정 › 고급 › 여러 기기로 쓰기가 켜져 있을 때만).
-  en: The two cards at the top of Home. "Getting started" shows while required account steps are left, and "Projects on your other computers" shows when projects you use elsewhere are missing here (only while Settings › Advanced › Use on several devices is on).
+  en: The two cards at the top of Home. "Getting started" shows while required account steps are left, and "Projects on your other computers" shows when projects the user uses elsewhere are missing here (only while Settings › Advanced › Use on several devices is on).
 code: [apps/web/src/SetupChecklist.tsx, apps/web/src/ElsewhereProjects.tsx, apps/server/src/accountSync.ts]
 ---
 <!-- ko -->
 - 두 카드는 위젯이 아니라 홈 위젯 격자 위의 알림이고, 보일 것이 있을 때만 나옵니다.
-- **시작 준비** 카드는 계정의 꼭 할 것(커밋에 적힐 이름 · 내 이름과 소속 · 첫 프로젝트)이 남았을 때만 보이고, 남은 것을 적고 그 화면으로 갑니다.
+- **시작 준비** 카드는 계정의 꼭 할 것(커밋에 적힐 이름 · 사용자의 이름과 소속 · 첫 프로젝트)이 남았을 때만 보이고, 남은 것을 적고 그 화면으로 갑니다.
 - 다른 컴퓨터에서 쓰던 프로젝트 가운데 이 컴퓨터에 없는 것이 있으면 **다른 컴퓨터의 프로젝트 n개** 카드가 보입니다. 몇 개는 등록만 하면 되고 몇 개는 받아야 하는지 적습니다. 프로젝트마다 받기(받을 곳에 이미 있으면 등록), 모두 등록 · 받기, 닫기(목록이 바뀌면 다시 보임)가 있습니다. 등록하면 바로 레일과 목록에 나옵니다. 하나가 안 되면 그 줄에 이유를 적고 나머지는 계속합니다.
   - 저장소에 `workbench/`를 올리지 않는 프로젝트는 개인 저장소 백업의 것을 가져오고, 백업에도 없으면 새로 만들지 않고 알립니다.
   - 목록은 각 컴퓨터가 개인 저장소에 올린 것입니다. 등록할 때 그 컴퓨터의 성격 · 분야 · 진행 상태 · 레일에 보이기 · 색도 가져옵니다. 그 뒤에도 한쪽에서 고치면 맞추기(설정 › 백업, 한 시간마다) 뒤 다른 컴퓨터가 더 늦게 고친 쪽을 따릅니다. 그래서 한 컴퓨터에서 완료로 바꾼 프로젝트가 다른 컴퓨터에서 진행으로 남지 않습니다.
@@ -30,7 +30,7 @@ code: [apps/web/src/SetupChecklist.tsx, apps/web/src/ElsewhereProjects.tsx, apps
 - 사용자는 새 컴퓨터에서 다른 컴퓨터의 프로젝트를 한 번에 받아 등록한다.
 - 사용자가 한 컴퓨터에서 완료로 바꾼 프로젝트는 다른 컴퓨터에서도 완료로 보인다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 새 컴퓨터의 프로젝트를 손으로 받아 등록하는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -46,30 +46,30 @@ code: [apps/web/src/SetupChecklist.tsx, apps/web/src/ElsewhereProjects.tsx, apps
 
 <!-- en -->
 - The two cards are notices above the Home widget grid, not widgets, and show only when there is something to show.
-- The **Getting started** card shows only while required steps on the Account page are left (name on commits · your name and affiliation · first project). It lists what is left and opens that screen.
-- If projects you use on another computer are missing here, a **n projects on your other computers** card shows. It says how many only need registering and how many need downloading. There is Download for each project (Register when the folder is already there), Register and download all, and Close (it comes back when the list changes). Registered projects appear on the rail and in the list right away. If one fails, its row says why and the rest continue.
+- The **Getting started** card shows only while required steps on the Account page are left (name on commits · the user's name and affiliation · first project). It lists what is left and opens that screen.
+- If projects the user uses on another computer are missing here, a **n projects on your other computers** card shows. It says how many only need registering and how many need downloading. There is Download for each project (Register when the folder is already there), Register and download all, and Close (it comes back when the list changes). Registered projects appear on the rail and in the list right away. If one fails, its row says why and the rest continue.
   - For projects whose repository does not hold `workbench/`, it is taken from the personal repository backup. If the backup has none either, nothing is created and the row says so.
-  - Each computer puts its list in your personal repository. Registering also brings that computer's kind, fields, progress status, rail visibility and color. Later changes on either side are followed after a sync (Settings › Backup, hourly): the computer that changed it last wins. So a project marked done on one computer does not stay active on another.
+  - Each computer puts its list in the user's personal repository. Registering also brings that computer's kind, fields, progress status, rail visibility and color. Later changes on either side are followed after a sync (Settings › Backup, hourly): the computer that changed it last wins. So a project marked done on one computer does not stay active on another.
 - On a Mac with Use on several devices off (the default on a new install) there is no such card, no such section in Account and no "Projects on your other computers" hint in Getting started.
 ### Purpose
 - A person who just got the app, or who set up a new computer, does not know what is left and which projects to download.
 ### Intent
 - Show at the top of Home the setup steps left and the projects missing here, and download and register them in one step.
 ### Done when
-- You actually use the start cards in your research.
-- On a new computer you download and register the projects from your other computers in one step.
-- A project you mark done on one computer shows as done on your other computers.
+- The user actually uses the start cards in their research.
+- On a new computer the user downloads and registers the projects from their other computers in one step.
+- A project the user marks done on one computer shows as done on their other computers.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide it is better to download and register projects on a new computer by hand.
+- The user decides it is better to download and register projects on a new computer by hand.
 ### Keep
 - The two cards show only when there is something to show.
 - A `workbench/` that the backup does not have either is not created; the app says so.
 - When one project fails, the rest still download.
 - Project values (kind, fields, progress status, rail visibility, color) follow the computer that changed them last.
 ### Decisions
-- 2026-10-22 A new computer lists and downloads the projects from your other computers (#236). App settings are kept per computer (#234). Reason: so that the project list of the other computers is not erased.
+- 2026-10-22 A new computer lists and downloads the projects from the user's other computers (#236). App settings are kept per computer (#234). Reason: so that the project list of the other computers is not erased.
 - 2026-12-01 Both cards use the card frame as notice cards (#921, "one card design").
 - 2026-12-02 A Mac with Use on several devices off has no card for projects on other computers (#979).
 - 2026-12-06 The two cards are notices above the Home widget grid, not widgets (#1065).

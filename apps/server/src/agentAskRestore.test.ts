@@ -172,3 +172,56 @@ describe('앱이 다시 켜져도 남는 허락 카드 (11/28)', () => {
     await shut(chats, dir, r)
   })
 })
+
+describe('저절로 이어 가는 대화의 옛 허락 카드 (12/7)', () => {
+  /** 허락 카드를 띄운 채 닫은 뒤, 저장된 대화를 고쳐(fix) 다시 연다 */
+  async function reopenWith(fix: (stored: Record<string, unknown> & { items: Record<string, unknown>[]; askMeta: Record<string, Record<string, unknown>> }) => void) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-ask-chats-'))
+    const r = repo()
+    const first = open(dir, r)
+    const c = first.create({ rid: 'p', text: 'bash please' })
+    await vi.waitFor(() => expect(first.get(c.id).state).toBe('waiting'))
+    first.stopAll()
+    await vi.waitFor(() => expect(first.get(c.id).state).not.toBe('waiting'))
+    await new Promise((ok) => setTimeout(ok, 50))
+    const file = path.join(dir, `${c.id}.json`)
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8'))
+    fix(stored)
+    fs.writeFileSync(file, JSON.stringify(stored))
+    const ask = stored.items.find((i: { kind: string }) => i.kind === 'ask')
+    return { dir, r, id: c.id, ask, chats: open(dir, r, 'ls') }
+  }
+
+  it('일하던 대화를 저절로 이어 가면 옛 허락 카드를 닫는다. 계획 · 시안 카드는 남긴다', async () => {
+    // 다시 켠 뒤 남은 카드에 답하지 않고 새 지시로 일하던 중에 앱이 또 다시 켜진 것: 저장된 상태는 「일하는 중」
+    const { dir, r, id, ask, chats } = await reopenWith((s) => {
+      s.state = 'running'
+      s.items.push({ kind: 'ask', at: s.items.at(-1)!.at, id: 'plan1', tool: 'ExitPlanMode', summary: '계획', plan: '1. 읽기' })
+      s.items.push({ kind: 'ask', at: s.items.at(-1)!.at, id: 'mock1', tool: 'mockup_ask', summary: '시안', mockup: { files: ['mockups/a.png'], options: [] } })
+      s.askMeta = { ...s.askMeta, plan1: { match: 'p', key: 'p', label: 'p', plan: true }, mock1: { match: 'm', key: 'm', label: 'm', mockup: true } }
+    })
+    const items = chats.get(id).items
+    expect(items.find((i) => i.kind === 'ask' && i.id === ask.id)).toMatchObject({ answer: 'deny', expired: true })
+    expect(items.find((i) => i.kind === 'ask' && i.id === 'plan1')).not.toHaveProperty('answer')
+    expect(items.find((i) => i.kind === 'ask' && i.id === 'mock1')).not.toHaveProperty('answer')
+    const stored = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8'))
+    expect(Object.keys(stored.askMeta).sort()).toEqual(['mock1', 'plan1'])
+    // 이어 가는 차례가 일하는 동안에도, 끝난 뒤에도 옛 카드는 답을 받지 않는다 (끝난 일을 다시 시키지 않게)
+    expect(chats.resumeRestarted()).toBe(1)
+    expect(() => chats.answer(id, ask.id, 'allow')).toThrow()
+    await vi.waitFor(() => expect(chats.get(id).state).not.toBe('running'))
+    const before = runs.length
+    expect(() => chats.answer(id, ask.id, 'allow')).toThrow()
+    expect(runs.length).toBe(before)
+    await shut(chats, dir, r)
+  })
+
+  it('답을 기다리던 대화는 저절로 이어 가지 않으니 허락 카드를 그대로 남긴다', async () => {
+    const { dir, r, id, ask, chats } = await reopenWith((s) => { s.state = 'waiting' })
+    const card = chats.get(id).items.find((i) => i.kind === 'ask' && i.id === ask.id)!
+    expect(card).not.toHaveProperty('answer')
+    expect(card).toMatchObject({ restored: { at: expect.any(String) } })
+    expect(chats.resumeRestarted()).toBe(0)
+    await shut(chats, dir, r)
+  })
+})

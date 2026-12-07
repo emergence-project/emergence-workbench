@@ -9,10 +9,10 @@ title: { ko: 한 일 달력, en: Activity calendar }
 figure: HomeMarksTable
 goal:
   ko: 사용자는 한 주 동안 모든 프로젝트에서 한 일 · 피드백 · 기록을 날짜별로 보고, 그 주의 브리핑을 글로 복사한다.
-  en: You see the work, feedback and records of all projects for a week, day by day, and copy that week's briefing as text.
+  en: The user sees the work, feedback and records of all projects for a week, day by day, and copies that week's briefing as text.
 summary:
   ko: 한 주를 보이고, 날짜마다 일정 · 마감과 그날의 수를 적습니다. 날짜를 누르면 그날의 한 일 · 피드백 · 기록 · 메모 · 다시 볼 것이 한 목록으로 나오고, 줄을 누르면 원래 자리로 갑니다. 브리핑 복사로 이 주의 한 일을 연구별로 복사합니다.
-  en: Shows one week, with each day's events, deadlines and counts. Clicking a day lists that day's work, feedback, records, memos and items to revisit, and a row takes you to where it lives. Copy briefing copies the week's work grouped by project.
+  en: Shows one week, with each day's events, deadlines and counts. Clicking a day lists that day's work, feedback, records, memos and items to revisit, and a row takes the user to where it lives. Copy briefing copies the week's work grouped by project.
 code: [apps/web/src/WeekCalendar.tsx, apps/server/src/routes/days.ts, apps/server/src/dayDigest.ts]
 ---
 <!-- ko -->
@@ -48,29 +48,29 @@ code: [apps/web/src/WeekCalendar.tsx, apps/server/src/routes/days.ts, apps/serve
 - 2026-12-01 날짜 칸에는 일정과 그날의 수만 무채색으로 적고, 0인 종류는 적지 않는다.
 
 <!-- en -->
-- The calendar shows one week (Sun to Sat), and you can move between weeks. A day cell shows only its events (Google Calendar events, and to-do deadlines ⚑ on future days) and that day's counts in neutral gray, such as "Done 7 · Feedback 11 · Memos 2". Kinds with zero are left out.
+- The calendar shows one week (Sun to Sat), and the user can move between weeks. A day cell shows only its events (Google Calendar events, and to-do deadlines ⚑ on future days) and that day's counts in neutral gray, such as "Done 7 · Feedback 11 · Memos 2". Kinds with zero are left out.
 - Click a day to open that day's list. Today is open at first; clicking the same day again or moving to another week closes it. The list is one list in time order with no groups, and each kind is a neutral tag.
   - **Done** — finished to-dos, memos and status changes in the journals of the projects shown on Home, plus app updates merged that day. The symbols (✓ finished to-do · ⇄ status change · memo) are the same as in the calendar inside the work journal on the Records screen.
   - **Feedback** — feedback left that day.
   - **Record** — memos, to-dos, questions and instructions written that day, shown with the project name.
   - **Memo** — a calendar memo written that day. Clicking it shows its row in the Memos widget (when the widget is there).
   - **Revisit** — rows in About › Experiments whose review day is that day.
-- The list only shows things. Clicking a row goes to where it lives (the project's journal, that row in Settings › Update history, that item on the Feedback screen, that record, that row in About › Experiments), and you edit and save there.
+- The list only shows things. Clicking a row goes to where it lives (the project's journal, that row in Settings › Update history, that item on the Feedback screen, that record, that row in About › Experiments), and the user edits and saves there.
 - The server counts only the week on screen (`GET /api/days`), and nothing new is saved. Updates are counted only in an app with its app repository, and feedback only when there is a feedback folder.
 - "Copy briefing" copies this week's work as text, grouped by project.
 - The calendar shows the app's own items (work done, deadlines) by default. Google Calendar events are overlaid only for people who added a secret address ([Google Calendar events](#/about/home/google-calendar)).
 ### Purpose
-- To gather what you did in several projects over a week, you have to open each project's journal.
+- To gather what the user did in several projects over a week, they have to open each project's journal.
 ### Intent
 - Gather the work, feedback and records of all projects in one week calendar, day by day, and do the editing where each item lives.
 ### Done when
-- You actually use the activity calendar in your research.
-- You click a day and see in one list what you did in all projects that day.
-- You copy the week's work as text with Copy briefing.
+- The user actually uses the activity calendar in their research.
+- The user clicks a day and sees in one list what they did in all projects that day.
+- The user copies the week's work as text with Copy briefing.
 ### Out of scope
 - The calendar does not edit or save work or records. Editing happens where each item lives.
 ### Stop when
-- You decide it is better to read each project's journal.
+- The user decides it is better to read each project's journal.
 ### Keep
 - The calendar's list only shows things. It saves no new files.
 - The server counts only the week on screen.

@@ -6,6 +6,7 @@ import { chromium, request } from 'playwright-core'
 // 앱 안 새 알림 배너 (11/30 화면 결정 3 D, NoticeBanners.tsx): 새 답할 것이 생기면 알림 종 아래에 배너가 뜨고, 약 5초 뒤 사라지고(가리키면 멈춤),
 // 사라져도 종 목록에 남고, 누르면 그곳으로 간다. 다른 앱일 때 뜨지 않는 것은 단위 시험(bannerQueue.test.ts)이 본다.
 // 새 답할 것은 화면이 받는 「답을 기다리는 에이전트 기록」(/api/record-turns)에 끼워 넣고 서버 알림(tasks)을 흉내 내어 만든다. 쓰기 요청은 모두 막는다.
+// 종의 긴 수(99+)가 옆 단추에 덮이지 않는 것도 본다 (12/7).
 // pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/notice-banners.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/notice-banners.mjs <loopback-sandbox-url> [output-directory]')
 const base = new URL(process.argv[2])
@@ -98,6 +99,24 @@ await caseOf('banner-stack-hover-close-open', async (page) => {
   await page.locator('[data-ui="알림 배너"]', { hasText: '둘째 배너' }).getByText('둘째 배너').click()
   await page.waitForURL((u) => u.hash.startsWith(`#/r/${encodeURIComponent(rid)}/records`))
   assert.equal(await page.locator('[data-ui="알림 배너"]').count(), 0, 'The opened banner stayed')
+})
+
+// 종의 수가 「99+」처럼 길어도 옆 피드백 단추(z-index가 있어 위에 그려진다)에 덮이지 않는다 (12/7 피드백 「알림이 아이콘에 가려지는 버그」)
+await caseOf('bell-count-clear-of-neighbor', async (page) => {
+  await page.route(`${base.origin}/api/record-turns`, async (route) => {
+    const res = await route.fetch()
+    const body = await res.json()
+    const many = Array.from({ length: 120 }, (_, i) => ({ rid, target: 'project', title: 'P', id: `c-20261207-0900-many${i}`, kind: '질문', by: 'claude', body: `질문 ${i}` }))
+    await route.fulfill({ response: res, json: { ...body, turns: [...body.turns, ...many] } })
+  })
+  await page.goto(`${base.href}#/`)
+  const count = page.locator('.tb-bell-n')
+  await count.filter({ hasText: '99+' }).waitFor()
+  const [bell, n, next] = await Promise.all([page.locator('[data-ui="알림 종"]'), count, page.locator('.tb-right .fb-toggle')].map((l) => l.boundingBox()))
+  assert(bell && n && next)
+  assert(n.x > bell.x + bell.width / 2 && n.x < bell.x + bell.width, `The count left edge ${n.x} is not on the bell's right half (${bell.x}–${bell.x + bell.width})`)
+  assert(n.y < bell.y + bell.height / 2, 'The count is not on the bell top')
+  assert(n.x + n.width <= next.x, `The count (right ${n.x + n.width}) runs under the feedback button (left ${next.x})`)
 })
 
 await browser.close()

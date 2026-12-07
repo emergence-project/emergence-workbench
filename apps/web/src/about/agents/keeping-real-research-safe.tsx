@@ -15,6 +15,6 @@ export const en: AboutSection = {
   title: 'Keeping real research safe',
   items: [
     { text: <>Development happens in sample mode ({c('pnpm dev')}, a copy in {c('.sandbox/')} inside the repository). The banner at the top of the screen marks sample mode.</> },
-    { text: <>Real research repositories change only after you have reviewed the change. A manuscript linked to Overleaf is never pushed by the app.</> },
+    { text: <>Real research repositories change only after the user has reviewed the change. A manuscript linked to Overleaf is never pushed by the app.</> },
   ],
 }

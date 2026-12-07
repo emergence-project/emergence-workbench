@@ -48,9 +48,9 @@ export function KnowledgeHome({ info, rightOpen = true, layout, onLayout, onChan
 
   const check: StatRow[] | null = brief && [
     ...EDIT_ROWS.map((r) => ({ key: r.key, label: r.label, text: r.name, tip: r.tip, count: edits[r.key], go: () => go({ page: 'review', scope: 'library' }) })),
-    ...CHECK.map((c) => ({ key: c.key, label: c.label, text: c.name, tip: c.tip, count: c.of(brief).count, go: () => showKnowledgeList({ check: c.key as ConceptCheck, showEmpty: true }) })),
+    ...CHECK.map((c) => ({ key: c.key, label: c.label, text: c.name, tip: c.tip, count: c.of(brief).count, go: () => showKnowledgeList({ check: c.key as ConceptCheck, showEmpty: true }, { fresh: true }) })),
   ]
-  const stats: StatRow[] | null = brief && STATS.map((c) => ({ key: c.key, label: c.label, text: c.name, tip: c.tip, count: c.of(brief).count, go: () => showKnowledgeList({ issue: c.key as ConceptIssue, showEmpty: true }) }))
+  const stats: StatRow[] | null = brief && STATS.map((c) => ({ key: c.key, label: c.label, text: c.name, tip: c.tip, count: c.of(brief).count, go: () => showKnowledgeList({ issue: c.key as ConceptIssue, showEmpty: true }, { fresh: true }) }))
 
   const defs = libraryDefs('knowledge', {
     find: () => <div className="kh-find"><KnowledgeFind /></div>,
@@ -89,7 +89,7 @@ function RecentNotes({ brief, opened, period, amount, view, onChanged, onSaved, 
   const when = (r: (typeof recent)[number]) => t(`${r.at ? `${dayOf(r.at)} ` : ''}${r.kind === 'opened' ? '열었음' : '고침'}`, `${r.kind === 'opened' ? 'Opened' : 'Edited'}${r.at ? ` ${dayOf(r.at).toLowerCase()}` : ''}`)
   return (
     <section className="kh-sec" data-ui="최근 노트">
-      <h2 className="kh-h"><TextButton inherit className="lh-h-link" onClick={() => showKnowledgeList({}, true)}>{t('최근 노트', 'Recent notes')}</TextButton>{periodNote(period) && <span className="kh-h-n">{periodNote(period)}</span>}<span className="sp" />{fit.toggle}</h2>
+      <h2 className="kh-h"><TextButton inherit className="lh-h-link" onClick={() => showKnowledgeList({}, { recent: true })}>{t('최근 노트', 'Recent notes')}</TextButton>{periodNote(period) && <span className="kh-h-n">{periodNote(period)}</span>}<span className="sp" />{fit.toggle}</h2>
       {/* 최근 노트는 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 원문 앞부분을 옅게, 아래 제목 · 분류 · 시각 */}
       {view === 'cards' ? (
         <div ref={fit.ref} className={`doc-cards kh-cards ${fit.cls}`}>
@@ -125,7 +125,7 @@ function SubjectsWidget({ info }: { info: LibraryInfo }) {
   const roots = subjects ? subjectTree(subjects).filter((s) => s.path).sort((a, b) => b.count - a.count) : null
   return <ListWidget ui="분류" rowUi="분류 줄" allUi="분류 모두 보기" title={t('분류', 'Subjects')} note={roots ? String(roots.length) : undefined} onAll={() => showKnowledgeList()}
     empty={t('분류가 없습니다.', 'No subjects yet.')}
-    rows={roots && roots.map((s) => ({ key: s.path, title: s.name, item: s.name, end: s.count, tip: s.path, go: () => showKnowledgeList({ subjectPrefix: s.path }) }))} />
+    rows={roots && roots.map((s) => ({ key: s.path, title: s.name, item: s.name, end: s.count, tip: s.path, go: () => showKnowledgeList({ subjectPrefix: s.path }, { fresh: true }) }))} />
 }
 
 /** 지도 미리 보기 위젯 (더할 수 있음, 12/6): 링크가 많은 개념노트(전제 + 이어지는 개념). 누르면 지도에서 그 노트에 초점 */

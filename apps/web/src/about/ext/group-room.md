@@ -35,7 +35,7 @@ code:
 ### When off
 - When off, Central is the host alone. There is no room members row, no Members and permissions, no room members in the @ menu of the input, no `/debate` and no debate log, and `@Codex` or `/debate` go to Central as ordinary words.
 - When off, Central's first brief has no room or debate lines, and there are no room tools (`room_ask`, `room_invite`, `room_remove`, `debate_open`) and no room or debate API.
-- Settings › Features has no row for them yet, so you cannot turn them on or off on the screen.
+- Settings › Features has no row for them yet, so the user cannot turn them on or off on the screen.
 - A new install has them off. Settings without the new-install mark, that is a Mac already in use before, keep them on. The public build cannot turn them on ("Coming later").
 ### Keep
 - When off, room and debate show nowhere: not on screens, in notices, or in the agents' tools and briefs.

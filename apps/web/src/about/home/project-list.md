@@ -8,7 +8,7 @@ component: 홈과 프로젝트 목록
 title: { ko: 프로젝트 목록, en: Project list }
 goal:
   ko: 사용자는 모든 프로젝트를 한 목록에서 거르고, 어느 프로젝트에 확인할 것과 받을 것이 있는지 바로 안다.
-  en: You filter all your projects in one list and see at once which projects have things to review or to pull.
+  en: The user filters all their projects in one list and sees at once which projects have things to review or to pull.
 summary:
   ko: 모든 프로젝트를 목록이나 카드로 보고, 성격 · 진행 상태로 거르고, 상태 기호로 확인할 것과 받을 것을 보고, 끌어서 순서를 바꿉니다. 앱은 정한 간격마다 GitHub에서 받을 수 있는 것을 받습니다.
   en: See every project as a list or as cards, filter by kind and progress, read status marks for what to review and what to pull, and drag to reorder. At a set interval the app pulls from GitHub what it can.
@@ -25,7 +25,7 @@ was: [home/project-list-and-cards]
 - 그 프로젝트의 변경사항 쪽을 마지막으로 연 뒤 변경사항이 있으면, 카드에 최근 시각 대신 **변경사항 N**이 보입니다.
 - 프로젝트를 끌어 순서를 바꿉니다. 목록 · 카드 · 레일이 같은 순서입니다.
 ### 목적
-- 여러 연구를 함께 하면 어느 프로젝트에 내 판단이 필요하고 어느 프로젝트가 GitHub보다 뒤처졌는지 놓칩니다.
+- 여러 연구를 함께 하면 어느 프로젝트에 사용자의 판단이 필요하고 어느 프로젝트가 GitHub보다 뒤처졌는지 놓칩니다.
 ### 의도
 - 모든 프로젝트를 한 목록에 모아 성격과 진행 상태로 거르고, 확인할 것과 받을 것을 기호 하나로 봅니다.
 ### 종결 조건
@@ -33,7 +33,7 @@ was: [home/project-list-and-cards]
 - 사용자는 확인 필요 점으로 판단이 필요한 프로젝트를 바로 연다.
 - 사용자는 다른 컴퓨터에서 올린 커밋을 손으로 받지 않아도 이 컴퓨터에서 본다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 프로젝트를 GitHub 화면이나 폴더에서 고르는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -49,34 +49,34 @@ was: [home/project-list-and-cards]
 - 2026-12-01 프로젝트 카드를 카드 틀(여는 카드)로 맞춘다(#921, 「카드 통일」).
 
 <!-- en -->
-- The project list has two views, **List** (default) and **Cards**, and it remembers your choice. Clicking a project opens its home screen.
+- The project list has two views, **List** (default) and **Cards**, and it remembers the user's choice. Clicking a project opens its home screen.
 - Each project has a **kind** (Research or Work), **fields** (several tags chosen from the concept note subjects) and a **progress status** (In progress · Paused · Done). The list filters by kind (All · Research · Work) and by progress status. Fields are only shown.
   - All three are chosen in the edit dialog on the project home screen or the info screen, and are kept in this computer's settings. With the personal repository backup they are matched across computers, and the later edit wins. An old "업무" (work) tag is read as kind Work, and other tags are read as fields.
 - There are two status marks. **Needs review** (an orange dot) is the sum of instructions to decide, agent edits, agent questions and flows waiting for a decision; it is the same count as on the rail. Hover for the breakdown. **Update available** (a circular arrow) means GitHub has new commits to pull. When both apply, the arrow gets an orange dot. The list also shows what the marks mean.
   - At the set interval (10 minutes at first, Settings › Sync) the app checks GitHub and pulls on its own when it can (fast-forward only). It pulls only active projects. If the arrow stays, click it to pull now, or read the reason in its tooltip.
   - When the folder is on a branch other than the default one (such as a `claude/…` branch an agent switched to), the arrow shows even without new commits, and automatic pulls and record pushes stop. Run `git switch main` in a terminal to resume.
-- If anything changed since you last opened that project's Changes page, the card shows **Changes N** in place of the last activity time.
+- If anything changed since the user last opened that project's Changes page, the card shows **Changes N** in place of the last activity time.
 - Drag a project to reorder. The list, the cards and the rail share the same order.
 ### Purpose
-- When you work on several projects, you miss which project needs your decision and which project is behind GitHub.
+- When the user works on several projects, they miss which project needs their decision and which project is behind GitHub.
 ### Intent
 - Gather all projects in one list, filter them by kind and progress, and see what to review and what to pull with one mark.
 ### Done when
-- You actually use the project list in your research.
-- You open a project that needs a decision straight from its Needs review dot.
-- You see commits pushed from another computer on this computer without pulling them by hand.
+- The user actually uses the project list in their research.
+- The user opens a project that needs a decision straight from its Needs review dot.
+- The user sees commits pushed from another computer on this computer without pulling them by hand.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide it is better to pick projects from the GitHub screens or the folders.
+- The user decides it is better to pick projects from the GitHub screens or the folders.
 ### Keep
 - Automatic pulls are fast-forward only. When a merge is needed, the app does not pull and shows the reason.
-- In a folder that is not on the default branch, automatic pulls and record pushes stop, because records pushed to that branch are not seen on your other computers.
+- In a folder that is not on the default branch, automatic pulls and record pushes stop, because records pushed to that branch are not seen on the user's other computers.
 - The Needs review count is the same as the rail count.
 - The list, the cards and the rail use one order.
 ### Decisions
 - 2026-10-20 Background work (pulls and pushes) runs only for active projects (#204).
-- 2026-10-22 When you use two Macs, the app tells you about a folder that is not on main.
+- 2026-10-22 When the user uses two Macs, the app tells them about a folder that is not on main.
 - 2026-10-28 One button on the repository page syncs and switches back to the main branch (#282).
 - 2026-11-30 About › Home is split into start cards, project list, register and remove, and activity calendar (#814).
 - 2026-12-01 Project cards use the card frame (an opening card) (#921, "one card design").

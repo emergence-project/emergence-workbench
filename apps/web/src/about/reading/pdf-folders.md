@@ -8,10 +8,10 @@ component: 논문
 title: { ko: PDF 폴더, en: PDF folders }
 goal:
   ko: 사용자는 논문 PDF를 iCloud · Google Drive · 이 컴퓨터의 폴더에 두고, 클라우드에만 있는 PDF도 앱에서 바로 연다.
-  en: You keep paper PDFs in folders in iCloud, in Google Drive or on this computer, and open even a PDF that is only in the cloud from the app at once.
+  en: The user keeps paper PDFs in folders in iCloud, in Google Drive or on this computer, and opens even a PDF that is only in the cloud from the app at once.
 summary:
   ko: 앱은 PDF를 사용자가 고른 PDF 폴더에 보관합니다. PDF가 클라우드에만 있으면 앱이 먼저 받고, 받지 못하면 까닭과 「다시 시도」를 보입니다.
-  en: The app keeps PDFs in the PDF folders that you choose. If a PDF is only in the cloud, the app downloads it first; if it cannot, it shows the reason and "Try again".
+  en: The app keeps PDFs in the PDF folders that the user chooses. If a PDF is only in the cloud, the app downloads it first; if it cannot, it shows the reason and "Try again".
 code:
   - apps/web/src/PdfFolderSettings.tsx
   - apps/web/src/PdfElsewhere.tsx
@@ -31,7 +31,7 @@ code:
 - 사용자는 PDF 폴더를 실제 연구에 쓴다.
 - 사용자는 클라우드에만 있는 PDF를 앱에서 열고, 받지 못하면 까닭을 보고 「다시 시도」한다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 PDF를 라이브러리 저장소 안에만 두는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -42,20 +42,20 @@ code:
 - 2026-11-09 클라우드에만 있는 PDF를 받기를 켠 도우미로 받아 열고, 「다시 시도」에 받는 중을 표시한다(#407).
 
 <!-- en -->
-- The app keeps PDFs in PDF folders. Choose folders in iCloud, in Google Drive or on this computer in Settings › Library. If you choose no folder, the app uses the `pdfs` folder in the library.
+- The app keeps PDFs in PDF folders. Choose folders in iCloud, in Google Drive or on this computer in Settings › Library. If the user chooses no folder, the app uses the `pdfs` folder in the library.
 - If a PDF is only in the cloud, the app downloads it first. If the download fails, the app shows the reason and a "Try again" button.
 - If macOS blocks a cloud download by the app server, the app downloads the PDF with `osascript`, which is part of macOS.
 ### Purpose
-- PDFs are large and many, so they are hard to keep in the library repository (git), and you already have PDFs collected in cloud folders.
+- PDFs are large and many, so they are hard to keep in the library repository (git), and the user already has PDFs collected in cloud folders.
 ### Intent
-- Leave PDFs in the cloud folders that you already use, and let the app open the files in their place.
+- Leave PDFs in the cloud folders that the user already uses, and let the app open the files in their place.
 ### Done when
-- You actually use PDF folders in your research.
-- You open a PDF that is only in the cloud from the app, and when the download fails, you see the reason and "Try again".
+- The user actually uses PDF folders in their research.
+- The user opens a PDF that is only in the cloud from the app, and when the download fails, they see the reason and "Try again".
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide that it is better to keep PDFs only inside the library repository.
+- The user decides that it is better to keep PDFs only inside the library repository.
 ### Keep
 - A PDF that could not be downloaded shows the reason and "Try again", not an empty screen.
 ### Decisions

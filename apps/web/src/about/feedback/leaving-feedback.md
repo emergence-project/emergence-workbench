@@ -9,10 +9,10 @@ figure: FeedbackFlowFigure
 title: { ko: 남기기, en: Leaving feedback }
 goal:
   ko: 사용자는 앱을 쓰다 화면 부위를 골라 그 순간의 그림과 함께 수정 · 질문 · 제안을 남긴다.
-  en: While using the app, you pick a part of the screen and leave a fix, question or suggestion with a picture of that moment.
+  en: While using the app, the user picks a part of the screen and leaves a fix, question or suggestion with a picture of that moment.
 summary:
   ko: 피드백 모드에서 화면 부위를 눌러 유형(수정 · 질문 · 제안)을 고르고 남깁니다. 그 순간의 그림이 함께 남고, 개인 저장소로 저절로 올라가며, 적던 글은 등록할 때까지 이 브라우저에 남습니다.
-  en: In feedback mode you click a part of the screen, pick a kind (fix, question, suggestion) and leave it. A picture of that moment is saved with it, it goes up to your personal repository on its own, and an unsent draft stays in this browser until you submit it.
+  en: In feedback mode the user clicks a part of the screen, picks a kind (fix, question, suggestion) and leaves it. A picture of that moment is saved with it, it goes up to the user's personal repository on its own, and an unsent draft stays in this browser until they submit it.
 code:
   - apps/web/src/FeedbackMode.tsx
   - apps/web/src/feedbackDraft.ts
@@ -62,43 +62,43 @@ code:
 - 2026-12-02 프로젝트 밖 화면에서도 「열린 대화에 붙이기」가 열린 대화의 입력란에 붙인다(#999).
 
 <!-- en -->
-- Turn on feedback mode and click a part of the screen to leave feedback. Feedback mode works while a dialog (such as Register project, search or quick memo) is open, and you can leave feedback on parts inside the dialog.
+- Turn on feedback mode and click a part of the screen to leave feedback. Feedback mode works while a dialog (such as Register project, search or quick memo) is open, and the user can leave feedback on parts inside the dialog.
 - Clicking a part first asks where it goes (11/30). "Leave as feedback" opens the feedback box. "Attach to the open chat" attaches the part with its picture to a chat input.
   - Inside a project it goes to that project's agent input. On screens outside a project (Repositories, Settings, Feedback, About and so on) it goes to the input of the conversation open in the right sidebar (Central, an app fix and so on) (12/2).
-  - With several open inputs it goes to the input opened last among those on screen. With no open input, you cannot choose "Attach to the open chat".
-  - It is the same tool as "Pick on screen" in the chat input. A part picked there also opens the feedback box when you choose "Leave as feedback".
-- Before you submit, you must pick a kind (fix, question, suggestion). Without one, nothing is submitted. A box opened with "Without a part" starts with Suggestion picked.
+  - With several open inputs it goes to the input opened last among those on screen. With no open input, the user cannot choose "Attach to the open chat".
+  - It is the same tool as "Pick on screen" in the chat input. A part picked there also opens the feedback box when the user chooses "Leave as feedback".
+- Before the user submits, they must pick a kind (fix, question, suggestion). Without one, nothing is submitted. A box opened with "Without a part" starts with Suggestion picked.
 - Part names follow what the screen calls them. The central work area is "Pane" with one pane, and "Left pane" and "Right pane" when split (11/23).
 - In the input, a `-` or `*` at the start of a line followed by a space shows as a bullet •, and a new line continues the •. It is saved as `- `.
-- Each item saves a picture of the screen at that moment in `feedback/pictures/` of your personal repository, so agents see the same screen. The picture is taken when you submit, so the screen never stalls while you type. Select boxes show the same name as on screen (11/5).
-- Submitted feedback goes up to your personal repository on its own once the push interval in Settings › Sync has passed after the last item (30 seconds at first). When pushing is manual, it goes up only when you press "Register feedback".
-- If you close the box or go to another screen without submitting, your draft stays in this browser. When you turn on feedback mode again, you continue it or discard it.
-  - Continue takes you back to the first screen and opens the box on the same part; submitting clears the draft. Clicking the same part again also opens the draft instead of an empty box (11/21).
+- Each item saves a picture of the screen at that moment in `feedback/pictures/` of the user's personal repository, so agents see the same screen. The picture is taken when the user submits, so the screen never stalls while they type. Select boxes show the same name as on screen (11/5).
+- Submitted feedback goes up to the user's personal repository on its own once the push interval in Settings › Sync has passed after the last item (30 seconds at first). When pushing is manual, it goes up only when the user presses "Register feedback".
+- If the user closes the box or goes to another screen without submitting, their draft stays in this browser. When they turn on feedback mode again, they continue it or discard it.
+  - Continue takes the user back to the first screen and opens the box on the same part; submitting clears the draft. Clicking the same part again also opens the draft instead of an empty box (11/21).
   - Up to 20 drafts are kept (10/21). Drafts from before today also show their date.
 ### Purpose
-- Leave what got in your way where it happened, before you forget it, and let agents see the screen exactly as you saw it.
+- Leave what got in the user's way where it happened, before they forget it, and let agents see the screen exactly as they saw it.
 ### Intent
-- Leave feedback from any screen by clicking one part, and you set the kind so agents do not guess what you meant.
+- Leave feedback from any screen by clicking one part, and the user sets the kind so agents do not guess what they meant.
 ### Done when
-- You actually use leaving feedback in your research.
-- You pick a part and leave feedback on a screen with a dialog open.
-- You continue an unsent draft after looking at another screen.
+- The user actually uses leaving feedback in their research.
+- The user picks a part and leaves feedback on a screen with a dialog open.
+- The user continues an unsent draft after looking at another screen.
 ### Out of scope
 - Sending one item straight to the public repository as an issue. Submitted feedback goes to the personal repository (10/22).
 ### Stop when
-- You decide it is better to leave feedback outside the app (memos, conversations).
+- The user decides it is better to leave feedback outside the app (memos, conversations).
 ### Keep
 - Without a kind, nothing is submitted. This keeps a question from being read as a request to change something.
 - The speech bubble mark is used only for comments on research content. Feedback does not use it.
 - Feedback is kept in the personal repository, not the app repository. So it never collides with an app update.
-- The picture is taken when you submit, not when you click a part. So the input box opens at once.
+- The picture is taken when the user submits, not when they click a part. So the input box opens at once.
 ### Decisions
-- 2026-10-21 Continue drafts from the bottom bar, and take the picture when you submit (#212).
+- 2026-10-21 Continue drafts from the bottom bar, and take the picture when the user submits (#212).
 - 2026-10-21 Keep several drafts and pick one from a list (#225).
 - 2026-10-22 Keep the kind picker and Submit on one line, and drop sending to GitHub in the public repository (#247).
 - 2026-11-05 Select boxes no longer come out blank in the picture (#372).
 - 2026-11-21 Clicking the same part again opens the draft (#594).
 - 2026-11-23 A part in the work area is named "Pane", not a sidebar (#647).
-- 2026-11-30 One way to pick on screen: the chat input has the same tool as feedback, and after picking you can "Attach to the open chat" (#850).
+- 2026-11-30 One way to pick on screen: the chat input has the same tool as feedback, and after picking the user can "Attach to the open chat" (#850).
 - 2026-12-01 Remove the preview that drew the same list again below the input (#903). Why: once the input itself showed the list, the same text showed twice.
 - 2026-12-02 On screens outside a project, "Attach to the open chat" also attaches to the input of the open conversation (#999).

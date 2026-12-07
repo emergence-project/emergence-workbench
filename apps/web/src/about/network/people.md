@@ -8,10 +8,10 @@ component: 사람
 title: { ko: 사람 목록, en: List of people }
 goal:
   ko: 사용자는 연구에서 만나는 사람을 모든 컴퓨터에서 같은 한 목록으로 모으고 찾는다.
-  en: You collect and find the people you meet in research in one list that is the same on all your computers.
+  en: The user collects and finds the people they meet in research in one list that is the same on all their computers.
 summary:
   ko: 연구에서 만나는 사람을 앱 전체의 한 목록에 모읍니다. 즐겨찾기 먼저 가나다 순이고, 참고 문헌에 자주 나오는 사람을 추천합니다.
-  en: Collects the people you meet in research in one list for the whole app. Favorites come first, then alphabetical order, and people who often appear in your references are suggested.
+  en: Collects the people the user meets in research in one list for the whole app. Favorites come first, then alphabetical order, and people who often appear in the user's references are suggested.
 code:
   - apps/web/src/NetworkPage.tsx
   - apps/web/src/network/people.tsx
@@ -34,7 +34,7 @@ code:
 - 사용자는 한 맥에서 더한 사람을 다른 맥에서 그대로 본다.
 - 사용자는 참고 문헌에서 추천된 사람을 한 번에 더한다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 사람을 앱 밖(연락처 · Zotero 등)에서 관리하는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -45,21 +45,21 @@ code:
 - 2026-11-20 사람 목록을 모든 컴퓨터가 함께 쓴다(#519).
 
 <!-- en -->
-- The list puts favorites (★) first, then alphabetical order. You can group it "All · By institution · By field"; it starts with no groups.
-- People who appear in two or more papers in your notes' references are suggested, up to six. Whether two entries are the same person is judged by surname and first initial. You add a suggestion, or remove it from these suggestions only.
+- The list puts favorites (★) first, then alphabetical order. The user can group it "All · By institution · By field"; it starts with no groups.
+- People who appear in two or more papers in the user's notes' references are suggested, up to six. Whether two entries are the same person is judged by surname and first initial. The user adds a suggestion, or remove it from these suggestions only.
 - Each sync through the personal repository follows the list of the computer that changed it last. People added separately on each Mac before this are merged at the first sync.
 ### Purpose
-- The people you meet in research are spread across notes, manuscripts and conversations, so it is hard to find again who is who.
+- The people the user meets in research are spread across notes, manuscripts and conversations, so it is hard to find again who is who.
 ### Intent
-- Keep people in one list for the whole app, and let the app suggest people who often appear in your references.
+- Keep people in one list for the whole app, and let the app suggest people who often appear in the user's references.
 ### Done when
-- You actually use the list of people in your research.
-- You see a person added on one Mac on your other Macs.
-- You add a suggested person from your references in one step.
+- The user actually uses the list of people in their research.
+- The user sees a person added on one Mac on their other Macs.
+- The user adds a suggested person from their references in one step.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide it is better to keep people outside the app (contacts, Zotero and so on).
+- The user decides it is better to keep people outside the app (contacts, Zotero and so on).
 ### Keep
 - Do not use icons that guess gender.
 - A person removed from the suggestions is removed only there. The list of people and the references do not change.

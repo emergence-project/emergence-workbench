@@ -4,4 +4,4 @@ import type { AboutSection } from '../types'
 
 export const ko: AboutSection = { title: '기록 표시', id: 'marks', items: [{ text: <>누르지 않는 표시입니다. 글자 대신 다른 아이콘과 같은 선 그림입니다.</> }] }
 
-export const en: AboutSection = { title: 'Record marks', id: 'marks', items: [{ text: <>Marks you do not press. They are line drawings like the other icons, not text characters.</> }] }
+export const en: AboutSection = { title: 'Record marks', id: 'marks', items: [{ text: <>Marks the user does not press. They are line drawings like the other icons, not text characters.</> }] }

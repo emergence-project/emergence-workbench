@@ -8,7 +8,7 @@ component: 설정
 title: { ko: 앱 기본정보, en: About the app }
 goal:
   ko: 사용자는 지금 도는 앱의 버전 · 폴더 · 업데이트 이력을 한 자리에서 보고, 앱 코드를 고치는 작업 폴더를 실사용 앱 폴더와 나눈다.
-  en: You see the running app's version, folders and update history in one place, and keep the work folder where app code is edited apart from the live app folder.
+  en: The user sees the running app's version, folders and update history in one place, and keeps the work folder where app code is edited apart from the live app folder.
 summary:
   ko: 설정 › 앱 기본정보는 이름 · 지금 버전(업데이트 번호) · GitHub 정본 · 앱 폴더 · 작업 폴더 · 설정 파일 · 시작하기와 업데이트 이력을 보입니다. 작업 폴더를 적어 두면 중앙 대화와 앱 터미널이 거기서 시작합니다.
   en: Settings › About the app shows the name, the current version (update number), the GitHub source, the app folder, the work folder, the settings file, Getting started and the update history. With a work folder set, the central conversation and the app terminal start there.
@@ -52,7 +52,7 @@ code: [apps/web/src/SettingsPage.tsx, apps/server/src/workFolder.ts, apps/server
 - About the app shows the name, the current version, the GitHub source, the app folder and the work folder, the settings file, and Getting started (Show again, [First launch](#/about/home/first-run)).
 - The version is the update number (#PR) and its date; the commit is in the tooltip. There is no 1.n number counted per commit.
 - The **app folder** is the git repository folder this app runs from. Automatic updates pull into it, so do not edit it.
-- The **work folder** is the folder where you edit the app's code on this computer. Use it on a Mac that runs the live app from a separate clone that nobody edits. It is optional.
+- The **work folder** is the folder where the user edits the app's code on this computer. Use it on a Mac that runs the live app from a separate clone that nobody edits. It is optional.
   - Write the work folder as an absolute path (`workFolder` in this computer's `config.yaml`); clearing it and saving removes it. Only a git repository cloned separately from the app folder is accepted, and the app never creates, moves or deletes that folder.
   - With a work folder set, the central conversation and the app terminal start there, and neighboring repositories (other apps) are looked for next to it (after the app restarts). When none is set, it shows "None" and they start in the app folder.
   - If the folder is gone or is not a git repository, its row shows an orange dot and the reason ("Folder not found · starting in the app folder"), and the app falls back to the app folder.
@@ -60,17 +60,17 @@ code: [apps/web/src/SettingsPage.tsx, apps/server/src/workFolder.ts, apps/server
 - The **update history** shows update, content, About and time. The update column is the PR number; only a commit pushed without a PR shows commit letters. Click a row to unfold its content and the full About text, and click again to fold it. PR numbers and About links go there.
 - Getting updates and restarting are in [App updates](#/about/settings/updates).
 ### Purpose
-- If you do not know which version runs and from which folder, things go wrong when you fix the app or report a problem.
+- If the user does not know which version runs and from which folder, things go wrong when they fix the app or report a problem.
 ### Intent
 - Gather the app's version, folders and history in one place, and keep the folder where app code is edited apart from the live app folder.
 ### Done when
-- You actually use About the app in your research.
-- You open the content and full About text of an update in the update history.
-- When you set a work folder, the central conversation and the app terminal start in it.
+- The user actually uses About the app in their research.
+- The user opens the content and full About text of an update in the update history.
+- When the user sets a work folder, the central conversation and the app terminal start in it.
 ### Out of scope
 - The app does not create, move or delete the work folder.
 ### Stop when
-- You decide it is better to read the version and folders in a terminal.
+- The user decides it is better to read the version and folders in a terminal.
 ### Keep
 - The app folder is where automatic updates pull, so do not edit it.
 - The work folder accepts only a git repository cloned separately from the app folder.

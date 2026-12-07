@@ -7,7 +7,7 @@ definition: ext/group-room
 title: { ko: 토론, en: Debate }
 goal:
   ko: 사용자는 틀리면 비싼 판정을 여러 에이전트의 네 단계 토론에 묻고, 결론과 뒤집힌 비율을 기록으로 본다.
-  en: You put verdicts that are costly if wrong to a four-step debate among several agents, and see the conclusion and the share of flipped verdicts in a log.
+  en: The user puts verdicts that are costly if wrong to a four-step debate among several agents, and sees the conclusion and the share of flipped verdicts in a log.
 summary:
   ko: 판정 · 검증처럼 틀리면 비싼 물음은 중앙에서 /토론으로 따로 연 토론 대화에서 묻습니다. 앱이 사회를 보며 각자 답 → 이름을 가린 서로 비판 → 근거를 단 고친 답 → 투표 없는 정리로 돕니다. 단체방과 같은 실험이라 새 설치에서는 꺼져 있습니다.
   en: Questions that are costly if wrong, such as verdicts and checks, go to a separate debate conversation opened with /debate in Central. The app moderates: answer alone → critique with names hidden → revise with a stated reason → sum up without a vote. Like the group room it is an experiment and is off on a new install.
@@ -55,7 +55,7 @@ code:
   - 3 Revise: changing a verdict needs a "New reason:" line; a change without it is marked "no reason".
   - 4 Sum up: the summarizer (Claude at first) does not vote and writes three lines from the final answers with names hidden (agree, differ, chosen).
 - The current step shows, and each answer shows its verdict and any change.
-- **Debate settings**: choose the critique rounds (0, 1, 2; 1 at first), skip when all agree, the model and effort per participant, and the summarizer; your picks carry over to the next debate. Asking more starts again from step 1 with the earlier summary as context.
+- **Debate settings**: choose the critique rounds (0, 1, 2; 1 at first), skip when all agree, the model and effort per participant, and the summarizer; the user's picks carry over to the next debate. Asking more starts again from step 1 with the earlier summary as context.
 - Central keeps one line: "Debate · question · result · Open ›".
 - **Ending and the log**: ending a debate adds a line to the debate log (verdicts, rounds, changes) and writes the conclusion on the Central line; the host gets the conclusion next turn; the conversation is archived, not deleted. "Mark flipped" in the log counts verdicts that later proved wrong and shows the flipped share.
 - Like the group room it is an experiment, off on a new install, and turned on by the same `group-room` line ([Group room](#/about/agents/group-room)).
@@ -64,13 +64,13 @@ code:
 ### Intent
 - Hide names so no one defers to authority, and require a new reason to change a verdict. The summary rests on the reasons in the final answers, not on a vote, and flipped verdicts are counted to see later whether debates were right.
 ### Done when
-- You actually use debates in your research.
-- You open a verdict question with `/debate` and get a three-line summary after the four steps.
-- You see the share of flipped verdicts in the debate log.
+- The user actually uses debates in their research.
+- The user opens a verdict question with `/debate` and gets a three-line summary after the four steps.
+- The user sees the share of flipped verdicts in the debate log.
 ### Out of scope
 - Deciding by vote. The summarizer does not vote.
 ### Stop when
-- After its review, you decide debate is not worth keeping (Core and extensions: "to be split off after their review").
+- After its review, the user decides debate is not worth keeping (Core and extensions: "to be split off after their review").
 ### Keep
 - In the answer-alone step no one sees the others' answers. In the critique step names are hidden.
 - A verdict changed without a reason is marked "no reason".

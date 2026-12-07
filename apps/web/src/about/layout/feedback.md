@@ -6,7 +6,7 @@ attaches: [layout/settings]
 title: { ko: 피드백, en: Feedback }
 summary:
   ko: 앱을 쓰다 화면 부위를 골라 남기는 말(수정 · 질문 · 제안)을 쌓고, 에이전트가 처리하고, 사용자가 다시 답하는 확장입니다. 기본 확장으로 정했지만 아직 끌 수 없습니다.
-  en: An extension that collects what you say about the app, pinned to a part of the screen (fix, question, suggestion); an agent handles it and you answer back. It is set as a default extension, but you cannot turn it off yet.
+  en: An extension that collects what the user says about the app, pinned to a part of the screen (fix, question, suggestion); an agent handles it and the user answers back. It is set as a default extension, but the user cannot turn it off yet.
 code:
   - packages/core/src/feedback-buckets.ts
   - apps/server/src/feedback.ts
@@ -31,19 +31,19 @@ code:
 - 2026-12-07 「피드백」 정의 절을 확장 › 피드백의 확장 절로 바꾼다(사용자 확정 목차).
 
 <!-- en -->
-- One feedback item has a kind (fix, question, suggestion), the screen part it points at and a picture of that moment; the agent's answer (the result on its first line) and your answer back (approve, proceed, ask, discuss, revise, stop) follow. Turns split into items you need to answer and items the agent will handle.
-- Feedback is in `feedback/` of the maintainer's personal repository: raw `date.md`, handling records `status.yaml`, your answers `reviews.yaml`, pictures `pictures/`. The relay server moves feedback from people without GitHub to the same place.
+- One feedback item has a kind (fix, question, suggestion), the screen part it points at and a picture of that moment; the agent's answer (the result on its first line) and the user's answer back (approve, proceed, ask, discuss, revise, stop) follow. Turns split into items the user needs to answer and items the agent will handle.
+- Feedback is in `feedback/` of the maintainer's personal repository: raw `date.md`, handling records `status.yaml`, the user's answers `reviews.yaml`, pictures `pictures/`. The relay server moves feedback from people without GitHub to the same place.
 - The file, field and turn rules of feedback are a convention independent of the app (`docs/feedback/`), so other apps follow it too.
 ### Purpose
-- Keep what you say while using the app as the primary record of what this workbench should be, and let agents fix the app from it.
+- Keep what the user says while using the app as the primary record of what this workbench should be, and let agents fix the app from it.
 ### When off
-- You cannot turn it off yet. Feedback is not split off as a plugin, so it has no row in Settings › Features (checked in the code on 12/7).
+- The user cannot turn it off yet. Feedback is not split off as a plugin, so it has no row in Settings › Features (checked in the code on 12/7).
 - Instead, the files Feedback owns and the outside places (seams) that call them are listed as a fence, and the check (`pnpm test`) blocks calls from a new place (11/30).
-- Once it can be turned off, pointing at screen elements stays in the core, and what you point at can only be attached to an agent conversation (set on 11/28).
+- Once it can be turned off, pointing at screen elements stays in the core, and what the user points at can only be attached to an agent conversation (set on 11/28).
 ### Keep
 - Pointing at screen elements is core. The Feedback extension covers collecting, reviewing and handling.
 - Changing a turn rule of the feedback convention starts with the test cases in `cases.json`.
 ### Decisions
 - 2026-11-28 Feedback (collecting, reviewing, handling) is set as a default extension, and pointing stays in the core (#782).
 - 2026-11-30 The files Feedback owns and the places that call them (27 seams) are listed in the rules, and the check blocks calls from a new place (#816).
-- 2026-12-07 The "Feedback" definition section becomes the extension section Extensions › Feedback (the table of contents you settled).
+- 2026-12-07 The "Feedback" definition section becomes the extension section Extensions › Feedback (the table of contents the user settled).

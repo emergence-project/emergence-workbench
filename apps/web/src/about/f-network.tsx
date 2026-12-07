@@ -21,5 +21,5 @@ export const en: AboutPart = {
   sub: 'Features that belong to Network. Components: People · Person page · Your author details.',
   open: [{ label: 'Open Networking', to: { page: 'network' } }],
   sections: [networkPeople.en, networkPersonPage.en, networkNewPapers.en, networkAuthorDetails.en],
-  left: ['Collecting new arXiv papers by the people you research with comes later.'],
+  left: ['Collecting new arXiv papers by the people the user researches with comes later.'],
 }

@@ -8,10 +8,10 @@ component: 기록
 title: { ko: 기록 올리기와 보관, en: Pushing and archiving records }
 goal:
   ko: 사용자는 남긴 기록을 따로 올리지 않아도 클라우드의 에이전트가 읽게 하고, 오래된 완료 기록은 지우지 않고 보관으로 옮긴다.
-  en: Cloud agents read the records you leave without your pushing them, and you move old done records to the archive without deleting them.
+  en: Cloud agents read the records the user leaves without the user pushing them, and the user moves old done records to the archive without deleting them.
 summary:
   ko: 프로젝트 기록은 쓰고 30초쯤 뒤 이 맥이 GitHub에 올립니다. 90일이 지난 완료 기록은 사용자가 보관으로 옮기고, 기록이 수천 개여도 앱은 바뀐 파일만 다시 읽습니다.
-  en: This Mac pushes project records to GitHub about 30 seconds after you write them. You move done records older than 90 days to the archive, and the app reads again only changed files even with thousands of records.
+  en: This Mac pushes project records to GitHub about 30 seconds after the user writes them. The user moves done records older than 90 days to the archive, and the app reads again only changed files even with thousands of records.
 code:
   - apps/web/src/RecordsPublish.tsx
   - apps/web/src/RecordArchive.tsx
@@ -54,12 +54,12 @@ code:
 - 2026-11-29 기록이 많아져도 정본은 기록 파일이고, 서버는 바뀐 파일만 다시 읽는다(#808, 사용자 결정). 전역 검색이 기록과 보관한 기록도 찾는다.
 
 <!-- en -->
-- This Mac pushes project records (`workbench/comments/`) to GitHub by itself about 30 seconds after you write them. The app commits and pushes only that folder. So agents in the cloud can read and answer them too, and their answers come back with automatic pulls.
-- If a push fails, a small notice appears, and the Records screen shows the reason in one line and "Push again". This stays after you restart the app. The app also tries again every 10 minutes without a new write (active projects only).
+- This Mac pushes project records (`workbench/comments/`) to GitHub by itself about 30 seconds after the user writes them. The app commits and pushes only that folder. So agents in the cloud can read and answer them too, and their answers come back with automatic pulls.
+- If a push fails, a small notice appears, and the Records screen shows the reason in one line and "Push again". This stays after the user restarts the app. The app also tries again every 10 minutes without a new write (active projects only).
 - When the journal also changed on GitHub, it is merged entry by entry.
 - Tidy done records in "Archive n". If there are done records written (or last answered) more than 90 days ago, "n ready to move" shows, and "Move to archive" moves those records of this project to archive files (`workbench/comments/archive/`). Nothing is deleted.
 - Moved records leave the list, the counts and what agents read. Open "Archive n" to read them. "Take out" returns one, and right after a move "Undo" in the notice returns them all.
-- The app never moves records to the archive by itself. When a project has more than 200 done records, the bell tells you as news. A to-do and the records asked about it move together.
+- The app never moves records to the archive by itself. When a project has more than 200 done records, the bell tells the user as news. A to-do and the records asked about it move together.
 - The server remembers the record files it has read and reads again only the ones that changed. So the record list, the bell and agent reads stay fast with thousands of records (a 5,000-record sample: record list 56 ms → 8 ms).
 - Quote positions are reused only while both the record file and its note are unchanged. A file changed in the last 3 seconds is always read again, so reading right after a write never shows the old text. The hash check of an edit always reads the file itself.
 - This memory lives only in the app, adds nothing to the research repository, and is built again when the app restarts. Its size is limited: only record files of registered projects and the knowledge library (dropped when a project is unregistered), and at most the 5,000 most recently read record files and 5,000 archive files.
@@ -67,15 +67,15 @@ code:
 ### Purpose
 - If records stay only on this Mac, agents in the cloud cannot read and answer them. When records pile up, the list and agent reads become slow.
 ### Intent
-- Records go to GitHub as soon as you write them, and you move old done records to the archive, without deleting them, to keep things light.
+- Records go to GitHub as soon as the user writes them, and the user moves old done records to the archive, without deleting them, to keep things light.
 ### Done when
-- You actually use record push and archive in your research.
-- You leave a record without pushing it yourself and get the answer from an agent in the cloud.
-- You return an archived record with "Take out".
+- The user actually uses record push and archives in the user's research.
+- The user leaves a record without pushing it themselves and gets the answer from an agent in the cloud.
+- The user returns an archived record with "Take out".
 ### Out of scope
 - The app does not move records to the archive by itself.
 ### Stop when
-- You decide it is better to keep records only on this Mac.
+- The user decides it is better to keep records only on this Mac.
 ### Keep
 - The automatic push commits and pushes only `workbench/comments/`.
 - The archive moves records and does not delete them. The app does not move them by itself.
@@ -83,4 +83,4 @@ code:
 - A file changed just now and the hash check of an edit are always read from the file itself.
 ### Decisions
 - 2026-11-23 Move old done records to the archive, and take them out again (#634).
-- 2026-11-29 When records grow, the record files stay the source of truth, and the server reads again only changed files (#808, your decision). The global search also finds records and archived records.
+- 2026-11-29 When records grow, the record files stay the source of truth, and the server reads again only changed files (#808, the user's decision). The global search also finds records and archived records.

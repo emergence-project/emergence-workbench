@@ -8,10 +8,10 @@ component: 터미널
 title: { ko: 터미널, en: Terminal }
 goal:
   ko: 사용자는 에이전트 대화 옆에서 그 프로젝트 폴더의 셸을 열어, 대화의 명령을 확인하고 돌리고 출력을 대화에 붙인다.
-  en: You open a shell in the project folder next to the agent conversation, check and run the conversation's commands, and attach output to the conversation.
+  en: The user opens a shell in the project folder next to the agent conversation, checks and runs the conversation's commands, and attaches output to the conversation.
 summary:
   ko: 에이전트 대화 창 안에서 이 컴퓨터의 셸을 엽니다. 보고 있는 프로젝트의 폴더에서 열리고, 대화 답의 셸 명령 블록은 「터미널에서 실행」으로 넣기만 해 사용자가 확인하고 Enter를 누릅니다. 고른 출력은 대화에 붙입니다.
-  en: You open this computer's shell inside the agent conversation window. It opens in the folder of the project you are looking at; "Run in terminal" on a shell block in an answer only puts the command in, and you check it and press Enter. Selected output can be attached to the conversation.
+  en: The user opens this computer's shell inside the agent conversation window. It opens in the folder of the project the user is looking at; "Run in terminal" on a shell block in an answer only puts the command in, and the user checks it and press Enter. Selected output can be attached to the conversation.
 code:
   - apps/server/src/terminal.ts
   - apps/web/src/TerminalPane.tsx
@@ -49,31 +49,31 @@ code:
 
 <!-- en -->
 - The **terminal** is this computer's shell (11/19). It opens inside the agent conversation window (11/23: the terminal icon left the top bar). "Run in terminal" on a code block in a conversation and the terminal button of a project's agent pane open it too.
-- **Where it opens**: in the repository folder of the project you are looking at. Central and pages outside projects use the app repository (on a Mac with a work folder set in Settings › About this app, that work folder, 12/1; if that folder is gone or not a git repository, the app repository), the agent page uses the open conversation's project folder, and when no folder is found (Central in the downloaded app, for example) the home folder.
-- Hiding the terminal keeps the shell alive. It is a window you type in yourself, so Central's and the agents' permissions do not change.
+- **Where it opens**: in the repository folder of the project the user is looking at. Central and pages outside projects use the app repository (on a Mac with a work folder set in Settings › About this app, that work folder, 12/1; if that folder is gone or not a git repository, the app repository), the agent page uses the open conversation's project folder, and when no folder is found (Central in the downloaded app, for example) the home folder.
+- Hiding the terminal keeps the shell alive. It is a window the user types in themselves, so Central's and the agents' permissions do not change.
 - **Attach to chat**: select output and press "Attach to chat" to attach it to that project's agent input box.
 - Pages opened on a phone or another device have no terminal, and the server blocks shell requests from that device.
-- **Run in terminal**: code blocks in answers get Copy, and shell blocks (sh, bash, zsh, console or no language) also get "Run in terminal". It only puts the command in the terminal; it runs only after you check it and press Enter. Several lines are put in only when the shell has paste mode on; otherwise they are only copied.
-- A shell that is already open stays as it is when you move to another conversation or project, with no cd added (so a folder you moved to yourself is not changed). When the shell's folder differs from the current conversation's, the terminal says so above it; check and press Enter, or exit and open a new session in the current folder.
+- **Run in terminal**: code blocks in answers get Copy, and shell blocks (sh, bash, zsh, console or no language) also get "Run in terminal". It only puts the command in the terminal; it runs only after the user checks it and presses Enter. Several lines are put in only when the shell has paste mode on; otherwise they are only copied.
+- A shell that is already open stays as it is when the user moves to another conversation or project, with no cd added (so a folder the user moved to themselves is not changed). When the shell's folder differs from the current conversation's, the terminal says so above it; check and press Enter, or exit and open a new session in the current folder.
 ### Purpose
 - Check and run the commands an agent gives next to the conversation, without moving to a terminal outside the app.
 ### Intent
-- The terminal is a window you type in, so the app only puts commands in and you run them with Enter. The app does not change a folder you moved to.
+- The terminal is a window the user types in, so the app only puts commands in and the user runs them with Enter. The app does not change a folder the user moved to.
 ### Done when
-- You actually use the terminal in your research.
-- You put a shell command from an answer in with "Run in terminal", check it and run it.
-- You select terminal output and attach it to the conversation.
+- The user actually uses the terminal in their research.
+- The user puts a shell command from an answer in with "Run in terminal", check it and run it.
+- The user selects terminal output and attach it to the conversation.
 ### Out of scope
 - Opening a shell from a phone or another device. The server blocks shell requests from that device.
 ### Stop when
-- You decide it is better to use only the terminal app outside this app.
+- The user decides it is better to use only the terminal app outside this app.
 ### Keep
-- "Run in terminal" only puts the command in. You run it with Enter.
+- "Run in terminal" only puts the command in. The user runs it with Enter.
 - No cd is added to a shell that is already open.
 - Shell requests are accepted only from pages opened on this computer.
 - The terminal does not change Central's or the agents' permissions.
 ### Decisions
 - 2026-11-19 This computer's terminal sits in the right sidebar, and conversation code blocks get Copy and Run in terminal (#453).
-- 2026-11-19 The terminal opens in the project you are looking at instead of home, and in the app repository for Central (#459).
+- 2026-11-19 The terminal opens in the project the user is looking at instead of home, and in the app repository for Central (#459).
 - 2026-11-23 The terminal icon leaves the top bar; the terminal opens inside the agent conversation window (#658).
 - 2026-12-01 The live app folder and the work folder can be separate, and Central's terminal opens in the work folder (#887).

@@ -7,11 +7,11 @@ definition: layout/library
 component: 지식
 title: { ko: 내 문단에 대한 제안, en: Suggestions on your paragraphs }
 goal:
-  ko: 사용자는 에이전트가 내가 쓴 개념노트 문단을 고치려 할 때 그 고침을 제안으로 받아 승인하거나 거절한다.
-  en: When an agent tries to change a concept note paragraph that you wrote, you receive the change as a suggestion and approve or reject it.
+  ko: 사용자는 에이전트가 자신이 쓴 개념노트 문단을 고치려 할 때 그 고침을 제안으로 받아 승인하거나 거절한다.
+  en: When an agent tries to change a concept note paragraph that the user wrote, the user receives the change as a suggestion and approves or rejects it.
 summary:
-  ko: 에이전트가 내가 쓴 문단을 고치려 하면 파일은 그대로이고 제안이 남습니다. 승인한 문단만 파일에 들어갑니다. 누가 쓴 문단인지는 라이브러리의 git 기록으로 봅니다.
-  en: When an agent tries to change a paragraph you wrote, the file stays as it is and a suggestion is kept. Only a paragraph that you approve goes into the file. The library's git history tells who wrote a paragraph.
+  ko: 에이전트가 사용자가 쓴 문단을 고치려 하면 파일은 그대로이고 제안이 남습니다. 승인한 문단만 파일에 들어갑니다. 누가 쓴 문단인지는 라이브러리의 git 기록으로 봅니다.
+  en: When an agent tries to change a paragraph the user wrote, the file stays as it is and a suggestion is kept. Only a paragraph that the user approves goes into the file. The library's git history tells who wrote a paragraph.
 code:
   - apps/server/src/agentSuggest.ts
   - apps/server/src/agentSuggestChat.ts
@@ -26,75 +26,75 @@ code:
   - apps/web/src/LibraryGitRow.tsx
 ---
 <!-- ko -->
-- 내 문단은 라이브러리 git 기록에서 마지막으로 고친 이가 나인 문단입니다. 아직 올리지 않은 글도 내 문단입니다.
-- 에이전트가 내 문단을 고치려 하면 파일은 그대로입니다. 읽기 화면은 그 문단을 하이라이트하고 뒤에 「제안 n」 태그를 붙입니다. 고치는 중에는 제안 표시가 보이지 않습니다.
-- 하이라이트나 태그를 누르면 오른쪽 레일의 「수정 검토」 칸이 열립니다. 이 노트의 제안이 판단 카드(− 바꿀 글 · + 새 글, 에이전트 · 이유 · 시각)로 차례대로 보입니다. 연구노트의 제안과 같은 부품입니다.
-- 「승인」한 문단만 파일에 들어갑니다(나의 커밋, 에이전트는 공동 작성자). 「거절」은 파일을 그대로 둡니다. 그사이 그 문단을 고쳤으면 승인되지 않고 제안은 남습니다.
+- 사용자의 문단은 라이브러리 git 기록에서 마지막으로 고친 이가 사용자인 문단입니다. 아직 올리지 않은 글도 사용자의 문단입니다.
+- 에이전트가 사용자의 문단을 고치려 하면 파일은 그대로입니다. 읽기 화면은 그 문단을 하이라이트하고 뒤에 「제안 n」 태그를 붙입니다. 고치는 중에는 제안 표시가 보이지 않습니다.
+- 하이라이트나 태그를 누르면 오른쪽 레일의 「수정 검토」 패널이 열립니다. 이 노트의 제안이 판단 카드(− 바꿀 글 · + 새 글, 에이전트 · 이유 · 시각)로 차례대로 보입니다. 연구노트의 제안과 같은 부품입니다.
+- 「승인」한 문단만 파일에 들어갑니다(사용자의 커밋, 에이전트는 공동 작성자). 「거절」은 파일을 그대로 둡니다. 그사이 그 문단을 고쳤으면 승인되지 않고 제안은 남습니다.
 - 「의견 보내기」는 적은 글을 그 제안을 만든 에이전트 대화로 보냅니다. 그 에이전트가 같은 문단의 새 제안으로 바꿉니다. 바꾸지 못하면 까닭이 카드에 남고 제안은 그대로입니다.
 - 그 대화가 없으면(앱 밖 에이전트의 제안 등) 의견은 그 문단을 인용한 질문 기록으로 이 노트의 기록에 남고, 이 컴퓨터의 에이전트가 한 번 고쳐 씁니다.
-- 에이전트가 쓴 문단의 고침은 바로 쓰이고 수정 검토에 오릅니다. 파일에 커밋하지 않은 고침이 있으면 git 기록은 커밋하지 않은 줄을 모두 내 것으로 봅니다. 그래도 에이전트가 쓴 뒤 수정 검토에서 승인을 기다리고, 내가 그 뒤 손대지 않은 문단은 에이전트 문단으로 알아 바로 고칩니다.
-- 라이브러리가 git 저장소가 아니거나 git 기록을 읽지 못하면, 앱은 있던 문단을 모두 내 문단으로 보고 제안으로 올립니다. 그때도 에이전트가 새로 넣는 문단과, 에이전트가 쓴 뒤 승인을 기다리는 문단의 고침은 바로 쓰입니다.
+- 에이전트가 쓴 문단의 고침은 바로 쓰이고 수정 검토에 오릅니다. 파일에 커밋하지 않은 고침이 있으면 git 기록은 커밋하지 않은 줄을 모두 내 것으로 봅니다. 그래도 에이전트가 쓴 뒤 수정 검토에서 승인을 기다리고, 사용자가 그 뒤 손대지 않은 문단은 에이전트 문단으로 알아 바로 고칩니다.
+- 라이브러리가 git 저장소가 아니거나 git 기록을 읽지 못하면, 앱은 있던 문단을 모두 사용자의 문단으로 보고 제안으로 올립니다. 그때도 에이전트가 새로 넣는 문단과, 에이전트가 쓴 뒤 승인을 기다리는 문단의 고침은 바로 쓰입니다.
 - 설치 파일로 깐 앱이 처음 켤 때 만드는 라이브러리는 git 저장소로 시작합니다(틀의 파일을 담은 첫 커밋). 이 컴퓨터에 git이 없으면 git 없이 만듭니다. 이미 있는 폴더는 앱이 git 저장소로 바꾸지 않습니다.
 - git 저장소가 아닌 라이브러리는 설정 › 라이브러리 관리의 Git 줄에 「에이전트가 있던 문단을 고치면 제안으로 옵니다」를 보입니다. 사용자는 그 줄의 「git 저장소로 시작」으로 직접 git 저장소로 바꿉니다. 첫 커밋은 PDF와 1MB가 넘는 파일을 뺍니다.
 - 제안은 이 컴퓨터의 앱 설정 폴더에만 있어 다른 컴퓨터에는 보이지 않습니다.
 ### 목적
-- 에이전트가 내가 쓴 정의를 바로 고치면, 내 글이 내 판단 없이 바뀝니다.
+- 에이전트가 사용자가 쓴 정의를 바로 고치면, 사용자의 글이 사용자의 판단 없이 바뀝니다.
 ### 의도
-- 내 문단은 내가 승인해야 바뀝니다. 에이전트가 쓴 문단은 지금처럼 바로 고치고 수정 검토로 봅니다.
+- 사용자의 문단은 사용자가 승인해야 바뀝니다. 에이전트가 쓴 문단은 지금처럼 바로 고치고 수정 검토로 봅니다.
 ### 종결 조건
 - 사용자는 개념노트의 제안을 실제 연구에 쓴다.
-- 사용자는 제안 하나를 승인해 그 문단이 내 커밋으로 파일에 들어간 것을 본다.
+- 사용자는 제안 하나를 승인해 그 문단이 사용자의 커밋으로 파일에 들어간 것을 본다.
 - 사용자는 의견을 보내 같은 에이전트의 새 제안을 받는다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 에이전트의 고침을 모두 바로 쓰고 수정 검토로만 보는 편이 낫다고 판단할 때.
 ### 지킬 것
-- 내 문단의 고침은 승인 전에는 파일에 들어가지 않습니다.
-- 누가 쓴 문단인지 알 수 없으면 내 문단으로 봅니다.
+- 사용자 문단의 고침은 승인 전에는 파일에 들어가지 않습니다.
+- 누가 쓴 문단인지 알 수 없으면 사용자의 문단으로 봅니다.
 - 이미 있는 폴더는 앱이 git 저장소로 바꾸지 않습니다. 사용자가 누를 때만 바꿉니다.
 ### 결정
-- 2026-12-01 개념노트에서도 내가 쓴 문단을 에이전트가 고치면 본문은 그대로 두고 제안으로 남긴다(#888). 출처: 「개념노트 초안 검토」.
+- 2026-12-01 개념노트에서도 사용자가 쓴 문단을 에이전트가 고치면 본문은 그대로 두고 제안으로 남긴다(#888). 출처: 「개념노트 초안 검토」.
 - 2026-12-01 누가 쓴 문단인지 모르면 에이전트의 고침을 제안으로 남기고, 처음 만드는 라이브러리는 git 저장소로 시작한다(#904).
 - 2026-12-01 에이전트가 방금 쓴 자기 문단은 커밋 전에도 바로 고친다(#908).
 - 2026-12-01 본문에는 하이라이트와 「제안 n」 태그만 두고, 자세히는 「수정 검토」의 판단 카드로 본다(#920). 까닭: 문단 밑에 카드가 끼어 본문이 길어졌다.
 - 2026-12-01 git이 아닌 라이브러리는 사용자가 누를 때만 git 저장소로 시작한다(#919).
-- 2026-12-01 제안을 「수정 검토」 칸에서 승인 · 거절하고(받기 · 버리기에서 이름을 바꿈), 의견을 보내면 에이전트가 다시 제안한다(#925).
+- 2026-12-01 제안을 「수정 검토」 패널에서 승인 · 거절하고(받기 · 버리기에서 이름을 바꿈), 의견을 보내면 에이전트가 다시 제안한다(#925).
 - 2026-12-01 제안에 보낸 의견은 그 제안을 만든 에이전트 대화로 간다(#928).
 
 <!-- en -->
-- Your paragraph is a paragraph that, in the library's git history, you changed last. Text that is not committed yet is also yours.
-- When an agent tries to change your paragraph, the file stays as it is. The reading view highlights the paragraph and puts a "Suggestion n" tag after it. Suggestion marks are hidden while you edit.
+- The user's paragraph is a paragraph that, in the library's git history, the user changed last. Text that is not committed yet is also the user's.
+- When an agent tries to change the user's paragraph, the file stays as it is. The reading view highlights the paragraph and puts a "Suggestion n" tag after it. Suggestion marks are hidden while the user edits.
 - Click the highlight or the tag to open the "Edit review" pane of the right rail. This note's suggestions show in order as decision cards (− old text · + new text, agent · reason · time). It is the same part that research notes use.
-- Only a paragraph that you "Approve" goes into the file (your commit, with the agent as co-author). "Reject" leaves the file as it is. If you changed the paragraph in the meantime, it is not approved and the suggestion stays.
-- "Send comment" sends what you write to the agent conversation that made the suggestion. That agent replaces the suggestion with a new one for the same paragraph. If it cannot, the reason stays on the card and the suggestion stays.
+- Only a paragraph that the user approves with "Approve" goes into the file (the user's commit, with the agent as co-author). "Reject" leaves the file as it is. If the user changed the paragraph in the meantime, it is not approved and the suggestion stays.
+- "Send comment" sends what the user writes to the agent conversation that made the suggestion. That agent replaces the suggestion with a new one for the same paragraph. If it cannot, the reason stays on the card and the suggestion stays.
 - When there is no such conversation (for example, a suggestion from an agent outside the app), the comment is kept as a question record that quotes the paragraph in this note's records, and an agent on this computer revises it once.
-- Edits to a paragraph that an agent wrote are written at once and go to edit review. When the file has uncommitted edits, git history counts every uncommitted line as yours. But a paragraph that an agent wrote, that still waits for approval in edit review, and that you did not touch since, is known as the agent's and is edited at once.
-- If the library is not a git repository, or its git history cannot be read, the app counts every existing paragraph as yours and makes edits to it into suggestions. Even then, paragraphs that an agent adds, and edits to a paragraph that an agent wrote and that waits for approval, are written at once.
+- Edits to a paragraph that an agent wrote are written at once and go to edit review. When the file has uncommitted edits, git history counts every uncommitted line as the user's. But a paragraph that an agent wrote, that still waits for approval in edit review, and that the user did not touch since, is known as the agent's and is edited at once.
+- If the library is not a git repository, or its git history cannot be read, the app counts every existing paragraph as the user's and makes edits to it into suggestions. Even then, paragraphs that an agent adds, and edits to a paragraph that an agent wrote and that waits for approval, are written at once.
 - The library that an installed app makes on first launch starts as a git repository (a first commit with the template files). On a computer without git, it is made without git. The app never turns an existing folder into a git repository.
-- For a library that is not a git repository, the Git row in Settings › Library says "Agent edits to existing paragraphs come as suggestions". "Start Git repository" in that row lets you make it a git repository yourself. The first commit leaves out PDFs and files over 1 MB.
+- For a library that is not a git repository, the Git row in Settings › Library says "Agent edits to existing paragraphs come as suggestions". "Start Git repository" in that row lets the user make it a git repository themselves. The first commit leaves out PDFs and files over 1 MB.
 - Suggestions are only in this computer's app settings folder, so other computers do not show them.
 ### Purpose
-- When an agent changes a definition that you wrote at once, your text changes without your judgment.
+- When an agent changes a definition that the user wrote at once, the user's text changes without the user's judgment.
 ### Intent
-- Your paragraph changes only when you approve it. A paragraph that an agent wrote is still edited at once and is seen in edit review.
+- The user's paragraph changes only when the user approves it. A paragraph that an agent wrote is still edited at once and is seen in edit review.
 ### Done when
-- You actually use concept note suggestions in your research.
-- You approve a suggestion and see that the paragraph went into the file as your commit.
-- You send a comment and get a new suggestion from the same agent.
+- The user actually uses concept note suggestions in the user's research.
+- The user approves a suggestion and sees that the paragraph went into the file as the user's commit.
+- The user sends a comment and gets a new suggestion from the same agent.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide that it is better to write all agent edits at once and see them only in edit review.
+- The user decides that it is better to write all agent edits at once and see them only in edit review.
 ### Keep
-- An edit to your paragraph does not go into the file before you approve it.
-- When the app cannot tell who wrote a paragraph, the paragraph counts as yours.
-- The app never turns an existing folder into a git repository. It does so only when you click.
+- An edit to the user's paragraph does not go into the file before the user approves it.
+- When the app cannot tell who wrote a paragraph, the paragraph counts as the user's.
+- The app never turns an existing folder into a git repository. It does so only when the user clicks.
 ### Decisions
-- 2026-12-01 In concept notes too, when an agent changes a paragraph you wrote, the body stays and a suggestion is kept (#888). Source: "Concept note draft review".
+- 2026-12-01 In concept notes too, when an agent changes a paragraph the user wrote, the body stays and a suggestion is kept (#888). Source: "Concept note draft review".
 - 2026-12-01 When the writer of a paragraph is unknown, agent edits stay as suggestions, and a new library starts as a git repository (#904).
 - 2026-12-01 An agent edits its own paragraph at once, even before a commit (#908).
 - 2026-12-01 The body shows only a highlight and a "Suggestion n" tag; details are in the decision cards of "Edit review" (#920). Why: a card under the paragraph made the note longer.
-- 2026-12-01 A library that is not a git repository starts as one only when you click (#919).
-- 2026-12-01 You approve or reject suggestions in the "Edit review" pane (renamed from Take and Discard), and a comment makes the agent suggest again (#925).
+- 2026-12-01 A library that is not a git repository starts as one only when the user clicks (#919).
+- 2026-12-01 The user approves or rejects suggestions in the "Edit review" pane (renamed from Take and Discard), and a comment makes the agent suggest again (#925).
 - 2026-12-01 A comment on a suggestion goes to the agent conversation that made the suggestion (#928).

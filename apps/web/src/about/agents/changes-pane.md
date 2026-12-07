@@ -5,13 +5,13 @@ tier: core
 status: active
 definition: layout/agents
 component: 맡기는 대화
-title: { ko: 작업 현황과 변경사항 칸, en: Work status and Changes views }
+title: { ko: 작업 현황과 변경사항 패널, en: Work status and Changes panels }
 goal:
   ko: 사용자는 대화 옆에서 그 대화가 진행 중인 것과 고친 곳을 보고, 고친 문단에 코멘트를 달아 에이전트에게 돌려보낸다.
-  en: You see, next to a conversation, what it is working on and what it changed, and send comments on changed paragraphs back to the agent.
+  en: The user sees, next to a conversation, what it is working on and what it changed, and sends comments on changed paragraphs back to the agent.
 summary:
-  ko: 모든 대화의 오른쪽 사이드바는 같은 세 칸(이 대화 · 작업 현황 · 변경사항)이고, 칸 안의 내용만 대화 종류마다 다릅니다. 변경사항은 파일마다 접혀 있고, 펼친 파일의 고친 문단에 코멘트를 달아 한꺼번에 에이전트에게 보냅니다.
-  en: Every conversation's right sidebar has the same three views (This conversation, Work status, Changes); only their contents differ by kind of conversation. Changes are folded per file, and you comment on changed paragraphs of an opened file and send the comments to the agent at once.
+  ko: 모든 대화의 오른쪽 사이드바는 같은 세 패널(이 대화 · 작업 현황 · 변경사항)이고, 패널 안의 내용만 대화 종류마다 다릅니다. 변경사항은 파일마다 접혀 있고, 펼친 파일의 고친 문단에 코멘트를 달아 한꺼번에 에이전트에게 보냅니다.
+  en: Every conversation's right sidebar has the same three panels (This conversation, Work status, Changes); only their contents differ by kind of conversation. Changes are folded per file, and the user comments on changed paragraphs of an opened file and send the comments to the agent at once.
 code:
   - apps/web/src/AgentChanges.tsx
   - apps/web/src/AgentSidePanes.tsx
@@ -19,65 +19,65 @@ code:
   - apps/server/src/agentChanges.ts
 ---
 <!-- ko -->
-- 노트를 고치면 대화에 한 줄(파일 · +n −n)이 남고, 그 대화의 「변경사항」 칸에 모입니다. 프로젝트 안의 대화에서는 노트 고침 줄의 「고친 곳 검토 ›」로 변경사항을 그 자리에 펼쳐 검토합니다.
-- **같은 세 칸**(11/30): 모든 대화가 「이 대화」 · 「작업 현황」 · 「변경사항」 세 칸을 갖고, 칸 안만 대화 종류마다 다릅니다.
+- 노트를 고치면 대화에 한 줄(파일 · +n −n)이 남고, 그 대화의 「변경사항」 패널에 모입니다. 프로젝트 안의 대화에서는 노트 고침 줄의 「고친 곳 검토 ›」로 변경사항을 그 자리에 펼쳐 검토합니다.
+- **같은 세 패널**(11/30): 모든 대화가 「이 대화」 · 「작업 현황」 · 「변경사항」 세 패널을 갖고, 패널 안만 대화 종류마다 다릅니다.
   - 작업 현황은 보통 대화가 답할 카드 · 할 일 · [백그라운드 일](#/about/agents/background-work) · 승인한 계획, 중앙이 하위 대화 현황(하위 대화 관리는 여기), 토론이 단계와 판정입니다.
   - 변경사항은 보통 대화가 고친 파일과 그 아래 다른 에이전트의 검토, 중앙이 하위 대화가 바꾼 것(PR · +n −n, 누르면 그 대화)이고, 토론에는 없습니다.
-  - 중앙은 칸을 따로 기억하고, 처음에는 작업 현황입니다. 「이 대화」 칸은 [이 대화 칸](#/about/agents/this-conversation)에 있습니다.
+  - 중앙은 패널을 따로 기억하고, 처음에는 작업 현황입니다. 「이 대화」 패널은 [그 절](#/about/agents/this-conversation)에 적었습니다.
 - **파일마다 접기**(11/24): 변경사항은 처음에 파일마다 한 줄(파일 · +n −n)로 접혀 있고, 누르면 그 파일만 펼쳐집니다. 파일이 하나여도 같고, 「모두 펼치기」로 한꺼번에 엽니다. 펼친 파일은 그 대화에서 기억하고, 대화 줄의 「변경사항 보기」는 그 파일을 펼쳐 둡니다. 코멘트를 단 파일은 접히지 않습니다.
 - 펼친 파일은 고친 문단마다 − · +를 보이고, 문단을 눌러 코멘트를 달아 「에이전트에게 보내기」로 한꺼번에 보냅니다. 승인 · 되돌리기는 그 파일의 「수정 검토 ›」에서 합니다.
-- 칸의 폭은 끌어서 바꾸고, 정한 폭은 다음에도 그대로입니다(11/19).
+- 패널의 폭은 끌어서 바꾸고, 정한 폭은 다음에도 그대로입니다(11/19).
 ### 목적
 - 대화를 따라 읽지 않고도 그 대화가 무엇을 하고 있고 무엇을 고쳤는지 봅니다.
 ### 의도
-- 어느 대화를 열어도 칸의 자리와 이름이 같습니다. 고친 곳은 접힌 채 두었다가 볼 파일만 펼치고, 검토 의견은 문단에 달아 한 번에 돌려보냅니다.
+- 어느 대화를 열어도 패널의 자리와 이름이 같습니다. 고친 곳은 접힌 채 두었다가 볼 파일만 펼치고, 검토 의견은 문단에 달아 한 번에 돌려보냅니다.
 ### 종결 조건
-- 사용자는 작업 현황과 변경사항 칸을 실제 연구에 쓴다.
+- 사용자는 작업 현황과 변경사항 패널을 실제 연구에 쓴다.
 - 사용자는 고친 문단에 코멘트를 달아 에이전트에게 한 번에 보낸다.
 - 사용자는 중앙의 작업 현황에서 하위 대화의 진행을 본다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
-- 사용자가 대화 종류마다 다른 칸이 낫다고 판단할 때.
+- 사용자가 대화 종류마다 다른 패널이 낫다고 판단할 때.
 ### 지킬 것
-- 모든 대화는 같은 세 칸을 씁니다. 대화 종류마다 칸을 더하지 않고, 칸 안의 내용만 바꿉니다.
-- 승인 · 되돌리기는 수정 검토 한 곳에서 합니다. 변경사항 칸은 보고 코멘트를 보내는 곳입니다.
+- 모든 대화는 같은 세 패널을 씁니다. 대화 종류마다 패널을 더하지 않고, 패널 안의 내용만 바꿉니다.
+- 승인 · 되돌리기는 수정 검토 한 곳에서 합니다. 변경사항 패널은 보고 코멘트를 보내는 곳입니다.
 - 코멘트를 단 파일은 접지 않습니다.
 ### 결정
-- 2026-10-21 에이전트 창에 바뀐 곳 칸과 작업 상태 칸을 둔다(#232).
+- 2026-10-21 에이전트 창에 바뀐 곳 패널과 작업 상태 패널을 둔다(#232).
 - 2026-10-29 기록의 대화 보기 · 고친 곳 검토를 페이지 이동 없이 오른쪽 사이드바에서 한다(#310).
-- 2026-11-19 작업 상태 칸의 폭을 끌어 바꾼다(#478).
+- 2026-11-19 작업 상태 패널의 폭을 끌어 바꾼다(#478).
 - 2026-11-24 변경사항은 파일마다 접어 두고 눌러서 펼친다(#673). 까닭: 11/23 제안 「기본은 파일별로 접어 두자 · 일관되게」.
-- 2026-11-30 모든 대화의 오른쪽 사이드바를 같은 세 칸(이 대화 · 작업 현황 · 변경사항)으로 한다(#854).
+- 2026-11-30 모든 대화의 오른쪽 사이드바를 같은 세 패널(이 대화 · 작업 현황 · 변경사항)로 한다(#854).
 
 <!-- en -->
-- Editing a note leaves one line in the conversation (file · +n −n), and the edits gather in that conversation's Changes view. In a conversation inside a project, "Review edits ›" on a note-edit line opens the changes in place for review.
-- **The same three views** (11/30): every conversation has This conversation, Work status and Changes; only the contents differ by kind of conversation.
+- Editing a note leaves one line in the conversation (file · +n −n), and the edits gather in that conversation's Changes panel. In a conversation inside a project, "Review edits ›" on a note-edit line opens the changes in place for review.
+- **The same three panels** (11/30): every conversation has This conversation, Work status and Changes; only the contents differ by kind of conversation.
   - Work status holds, for an ordinary conversation, cards to answer, to-dos, [Background work](#/about/agents/background-work) and the approved plan; for Central, the state of its sub-conversations (manage them here); for a debate, the steps and verdicts.
   - Changes holds, for an ordinary conversation, the edited files with reviews by other agents below; for Central, what its sub-conversations changed (PR · +n −n, click to open that conversation); a debate has none.
-  - Central remembers its view separately and starts on Work status. The This conversation view is in [This conversation view](#/about/agents/this-conversation).
+  - Central remembers its panel separately and starts on Work status. The This conversation panel is described in [its section](#/about/agents/this-conversation).
 - **Folded per file** (11/24): Changes start folded to one line per file (file · +n −n), and clicking one opens only that file. The same holds with one file, and "Expand all" opens them together. Opened files are remembered per conversation, and "See changes" on a conversation line opens that file. A file with comments stays open.
 - An opened file shows − and + per changed paragraph; click a paragraph to comment, and "Send to agent" sends all comments at once. Approve and revert happen in "Edit review ›" for that file.
-- Drag to change the width of the view; the width stays next time (11/19).
+- Drag to change the width of the panel; the width stays next time (11/19).
 ### Purpose
 - See what a conversation is doing and what it changed without reading through it.
 ### Intent
-- Whatever conversation you open, the views have the same place and names. Edits stay folded until you open the file you want, and review comments go on paragraphs and return in one send.
+- Whatever conversation the user opens, the panels have the same place and names. Edits stay folded until the user opens the file they want, and review comments go on paragraphs and return in one send.
 ### Done when
-- You actually use the Work status and Changes views in your research.
-- You comment on changed paragraphs and send them to the agent at once.
-- You follow sub-conversations' progress in Central's Work status.
+- The user actually uses the Work status and Changes panels in their research.
+- The user comments on changed paragraphs and send them to the agent at once.
+- The user follows sub-conversations' progress in Central's Work status.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide that different views for each kind of conversation are better.
+- The user decides that different panels for each kind of conversation are better.
 ### Keep
-- Every conversation uses the same three views. Kinds of conversation do not add views; they change only the contents.
-- Approve and revert happen in one place, edit review. The Changes view is for seeing and sending comments.
+- Every conversation uses the same three panels. Kinds of conversation do not add panels; they change only the contents.
+- Approve and revert happen in one place, edit review. The Changes panel is for seeing and sending comments.
 - A file with comments is never folded.
 ### Decisions
-- 2026-10-21 The agent window has a changes view and a work status view (#232).
+- 2026-10-21 The agent window has a changes panel and a work status panel (#232).
 - 2026-10-29 Opening a record's conversation and reviewing edits happen in the right sidebar without leaving the page (#310).
-- 2026-11-19 Drag to change the width of the work status view (#478).
+- 2026-11-19 Drag to change the width of the work status panel (#478).
 - 2026-11-24 Changes are folded per file and open on click (#673). Why: the 11/23 proposal "fold per file by default, consistently".
-- 2026-11-30 Every conversation's right sidebar has the same three views (This conversation, Work status, Changes) (#854).
+- 2026-11-30 Every conversation's right sidebar has the same three panels (This conversation, Work status, Changes) (#854).

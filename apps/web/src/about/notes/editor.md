@@ -8,7 +8,7 @@ component: 글
 title: { ko: 읽기 화면과 편집기, en: Reading view and editor }
 goal:
   ko: 사용자는 노트를 읽기 화면에서 읽고, 고칠 때만 개념노트와 같은 편집기로 고친다.
-  en: You read a note in the reading view, and you change it only when you need to, with the same editor as for concept notes.
+  en: The user reads a note in the reading view, and changes it only when they need to, with the same editor as for concept notes.
 summary:
   ko: 노트는 읽기 화면으로 열리고, 연필이 개념노트와 같은 편집기를 엽니다. 편집기의 명령 · 링크 · 출처 찾기 · 들여쓰기와 그림 크게 보기입니다.
   en: A note opens in the reading view, and the pencil opens the same editor as for concept notes. Commands, links, source search and indents in the editor, and large figure view.
@@ -31,7 +31,7 @@ code:
 - 사용자는 이 편집기로 노트를 실제 연구에 쓴다.
 - 사용자는 노트와 개념노트를 같은 손놀림으로 고친다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 노트를 앱 밖의 편집기로 고치는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -40,22 +40,22 @@ code:
 - 2026-10-30 목록 밖에서는 Tab이 고른 줄을 두 칸씩 들여 쓴다(#316).
 
 <!-- en -->
-- The app opens a note in the reading view. When you click the pencil, the app opens the same editor as for concept notes.
+- The app opens a note in the reading view. When the user clicks the pencil, the app opens the same editor as for concept notes.
 - In the editor, "/" and ⌘K open commands. `[[` links a concept note, and `[@` finds a source by words of the key, author, title or year.
 - Tab and Shift-Tab indent and outdent a list line. Outside a list, they indent and outdent the selected lines by two spaces.
 - Use `## Title` to divide sections.
-- When you click a figure in the reading view, the app shows the figure large. The ← and → keys go to the other figures of that text. For a figure from the figure library, "Open in figure screen" opens it on the figure screen.
+- When the user clicks a figure in the reading view, the app shows the figure large. The ← and → keys go to the other figures of that text. For a figure from the figure library, "Open in figure screen" opens it on the figure screen.
 ### Purpose
-- You read a note more often than you change it. You change it only when you need to while you read.
+- The user reads a note more often than the user changes it. The user changes it only when they need to while the user reads.
 ### Intent
 - Notes and concept notes use the same editor and the same keys, so changing any text feels the same.
 ### Done when
-- You actually use this editor for notes in your research.
-- You change notes and concept notes in the same way.
+- The user actually uses this editor for notes in the user's research.
+- The user changes notes and concept notes in the same way.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide it is better to change notes in an editor outside the app.
+- The user decides it is better to change notes in an editor outside the app.
 ### Keep
 - Notes and concept notes use the same editor.
 ### Decisions
