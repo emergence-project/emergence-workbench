@@ -38,7 +38,7 @@ export function Intro() {
     <>
       <Section name={t('Emergence Workbench 개요', 'Emergence Workbench overview')} ui="정의">
         <p className="about-lead">{INTRO_SUB}</p>
-        <p className="about-lead">{INTRO_WHO}</p>
+        <p className="about-who" data-ui="대상">{INTRO_WHO}</p>
         <IntroPillars />
       </Section>
 
