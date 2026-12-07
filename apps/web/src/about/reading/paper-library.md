@@ -14,7 +14,6 @@ code:
   - apps/server/src/paperIds.ts
   - apps/server/src/paperRecommend.ts
   - apps/server/src/paperSearch.ts
-prs: [81, 105, 334, 354, 355, 357, 358, 374, 375, 390, 394, 401, 407, 415, 418, 422, 475, 492]
 ---
 <!-- ko -->
 - **논문 라이브러리는 모든 프로젝트가 함께 쓰는 논문과 책의 목록입니다.** 사용자는 레일의 「논문」으로 라이브러리를 엽니다.

@@ -5,7 +5,6 @@ title: { ko: 디자인 원칙, en: Design principles }
 summary:
   ko: 화면을 만들 때 왜 그렇게 하는지입니다. 지킬 값 · 기호 · 배치 규칙은 화면 기준 쪽에 있습니다.
   en: Why screens are built the way they are. The values, symbols and layout rules to follow are in Screen standards.
-prs: [346]
 ---
 <!-- ko -->
 - **무채색이 기본, 색은 상태에만.** 화면에서 색을 보면 곧 상태나 차례라고 읽히게 합니다. 색마다의 뜻과 한도는 [화면 기준 › 값과 부품](#/about/design)에 있습니다.

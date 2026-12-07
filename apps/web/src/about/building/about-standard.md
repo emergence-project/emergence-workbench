@@ -30,7 +30,7 @@ summary:
 - **옮기기.** 지금의 절(약 100개)을 한꺼번에 카드로 옮기지 않습니다. 그 기능을 다음에 고칠 때 카드로 옮기고, 에이전트가 초안을, 사용자가 목적과 의도를 정합니다. 다만 빈 카드 머리말과 옛 절의 「옮기기 전」 표식은 처음에 한꺼번에 만들어, 아직 옮기지 않은 기능도 표에 보이고 옛 절을 새 카드처럼 믿지 않게 합니다.
   - 다른 도구가 읽는 절(스킬 · 지침 · 이식 안내서 · MCP)은 자리를 옮겨도 없애지 않습니다. 옮기면 그 도구가 새 자리를 읽게 바꾼 뒤 옛 자리를 지웁니다.
   - 옛 절에 섞인 보이지 않는 동작(무엇을 세는지 · 언제 사라지는지 · 무엇을 지키는지)은 배치 설명과 함께 버리지 않고 카드나 약속으로 옮깁니다.
-- **이력과 확인.** 끝난 피드백에서 오래 지킬 결정은 소개가 정본입니다. 같은 지적이 여러 번 오면 하나로 묶어 한 번만 적습니다. 절을 확인한 기록은 개인 저장소의 `feedback/about.yaml`에 두고, 고쳐 보낸 것이 반영되면 그 줄은 다시 확인 전이 됩니다.
+- **이력과 확인.** 끝난 피드백에서 오래 지킬 결정은 소개가 정본입니다. 같은 지적이 여러 번 오면 하나로 묶어 한 번만 적습니다. 절을 확인한 기록은 개인 저장소의 `feedback/about.yaml`에 두고, 고쳐 보낸 것이 반영되면 그 줄은 다시 확인 전이 됩니다. V2(12/7)에서 절마다의 PR 이력(`prs` 줄과 `about/prs/` 조각)을 비웠습니다. 그래서 「확인 전」은 V2 뒤에 합친 PR부터 셉니다. 옛 이력은 git에 남고, 확인 기록 파일은 그대로 두며, 옛 쪽 주소로 적힌 기록은 더 맞지 않습니다.
   - 새 목차로 옮겨 내는 때(V2)에 절마다의 `prs` 줄과 `prs/*.json` 조각, `was`를 비우고 확인 기록은 `about-v1.yaml`로 이름을 바꿔 둡니다. 그 뒤 이력과 「확인 전」은 V2부터 셉니다. 옛 이력은 git에 남습니다.
 ### 지킬 것
 - 정의 카드의 기능 표와 본체 정의 카드의 「붙는 확장」 줄은 손으로 쓰지 않습니다. 앱이 기능 카드와 확장 카드의 머리말에서 모아 그립니다. 본체 카드는 확장을 직접 적지 않습니다(코드에서 본체가 확장을 모르는 것과 같음).
@@ -67,7 +67,7 @@ summary:
 - **Moving.** The current sections (about 100) are not turned into cards all at once. Each moves into a card the next time its feature is changed; an agent drafts it and you settle the purpose and intent. Empty card front matter and a "not moved yet" mark on old sections are made up front, so features not yet moved still show in the tables and nobody trusts an old section as if it were a new card.
   - Sections other tools read (skills, guides, porting guides, MCP) are never removed, even when moved. When one moves, the tool is pointed at the new place before the old one is deleted.
   - Invisible behavior mixed into old sections (what is counted, when something disappears, what is protected) is not thrown away with the layout text; it moves into a card or a commitment.
-- **History and review.** For lasting decisions from finished feedback, the About is the source of truth. When the same point comes up several times, it is written once. Review records for sections live in the personal repository's `feedback/about.yaml`, and once a sent fix lands, that line goes back to not reviewed.
+- **History and review.** For lasting decisions from finished feedback, the About is the source of truth. When the same point comes up several times, it is written once. Review records for sections live in the personal repository's `feedback/about.yaml`, and once a sent fix lands, that line goes back to not reviewed. In V2 (12/7) each section's PR history (the `prs` lines and the `about/prs/` fragments) was cleared, so "not reviewed" counts from PRs merged after V2. The old history stays in git, the review record file is left as is, and records written under old page addresses no longer match.
   - When the new table of contents ships (V2), each section's `prs` line, the `prs/*.json` fragments and `was` are cleared, and the review record is renamed to `about-v1.yaml`. From then on, history and "not reviewed" count from V2. The old history stays in git.
 ### Keep
 - The feature table of a definition card and the "Extensions attached" line of a core definition card are not written by hand. The app gathers them from the front matter of feature cards and extension cards. A core card does not name its extensions (just as the core does not know its extensions in the code).

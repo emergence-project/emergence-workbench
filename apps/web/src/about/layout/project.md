@@ -8,7 +8,6 @@ summary:
   en: One piece of research paired with its repository. It holds topics › notes, manuscripts and reference materials, records (instructions included), and flows; what the app keeps lives in that repository's workbench/.
 figure: DocKindsTable
 was: [layout/terms, principles/definitions]
-prs: [277, 300, 427, 473]
 ---
 <!-- ko -->
 - **정의** — 연구 하나. 그 연구의 GitHub 저장소와 짝이고, 성격은 연구 · 업무 둘입니다. 레일의 프로젝트 단추와 홈에서 엽니다.

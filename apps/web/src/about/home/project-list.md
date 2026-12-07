@@ -5,7 +5,6 @@ summary:
   ko: 모든 프로젝트를 목록이나 카드로 보고, 성격 · 진행 상태로 거르고, 상태 기호로 확인할 것과 받을 것을 보고, 끌어서 순서를 바꿉니다.
   en: See every project as a list or as cards, filter by kind and progress, read status marks for what to review and what to pull, and drag to reorder.
 code: [apps/web/src/HomePage.tsx, apps/web/src/homeData.ts, apps/web/src/homeLayout.ts, apps/web/src/HomeWidgets.tsx]
-prs: [95, 112, 204, 219, 236, 241, 243, 248, 272, 340, 341, 391, 403, 470]
 was: [home/project-list-and-cards]
 ---
 <!-- ko -->

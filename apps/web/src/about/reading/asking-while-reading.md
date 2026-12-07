@@ -10,7 +10,6 @@ code:
   - apps/server/src/comments.ts
   - apps/server/src/routes/comments.ts
   - apps/server/src/ask.ts
-prs: [300, 315, 335, 460, 469, 483]
 ---
 <!-- ko -->
 - **앱은 읽을 것을 노트 옆에 엽니다.** 두 패널이 켜져 있고 사용자가 노트를 쓰는 동안 참고 자료, 진술, 개념노트를 열면 앱이 옆 패널에 보입니다.

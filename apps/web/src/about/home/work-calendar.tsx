@@ -4,7 +4,7 @@ import type { AboutSection } from '../types'
 // 소개 › home › 한 일 달력. 한국어(ko)와 영어(en)는 같은 모양으로 함께 고치고, prs(이 절을 고친 PR)는 ko에만 적는다.
 
 export const ko: AboutSection = {
-  title: '한 일 달력', prs: [192, 269, 470],
+  title: '한 일 달력',
   figure: <HomeMarksTable />,
   items: [
     { text: <>한 주(일–토)를 보여 주고, ‹ · 이번 주 · ›로 주를 옮깁니다. 날짜 칸에는 일정(구글 캘린더 일정, 앞으로의 날의 할 일 마감 ⚑)과 그날의 수만 무채색으로 적습니다: 「한 일 7 · 피드백 11 · 메모 2」처럼 적고, 0인 종류는 적지 않습니다(12/1).</> },
