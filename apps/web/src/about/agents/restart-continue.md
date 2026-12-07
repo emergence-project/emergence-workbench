@@ -60,7 +60,7 @@ code:
 - 2026-11-29 일하는 대화를 20분까지만 기다렸다가 새 버전으로 다시 시작한다(#800).
 - 2026-12-01 업데이트를 기다리는 동안에도 중앙과 사용자가 입력란에서 보낸 말은 바로 시작한다(#940).
 - 2026-12-02 일하는 대화가 있으면 앱을 켠 뒤 45분이 지나야 저절로 업데이트해 다시 켠다(#970, 사용자 결정). 까닭: PR이 30분쯤 간격으로 합쳐지는 날, 합칠 때마다 다시 켜지 않고 두세 개씩 묶는다.
-- 2026-12-07 앱이 대화를 저절로 이어 갈 때 옛 허락 카드를 닫는다. 계획 · 시안 카드와 답을 기다리던 대화의 카드는 남긴다(사용자 피드백).
+- 2026-12-07 앱이 대화를 저절로 이어 갈 때 옛 허락 카드를 닫는다. 계획 · 시안 카드와 답을 기다리던 대화의 카드는 남긴다(#1098, 사용자 피드백).
 
 <!-- en -->
 - When the app restarts (new version or restart), running conversations stop for a moment and then continue the same conversation by themselves. The conversation shows "The app restarted. Please continue where you stopped.", and the continue message carries the last instruction of the stopped turn (11/23). Commands running at that moment remain as [Commands cut off by a restart](#/about/agents/interrupted-commands).
@@ -102,4 +102,4 @@ code:
 - 2026-11-29 The server waits for working conversations only up to 20 minutes before restarting into a new version (#800).
 - 2026-12-01 While an update waits, Central and what the user sends from an input box still start at once (#940).
 - 2026-12-02 With a working conversation, the app updates and restarts by itself only 45 minutes after it started (#970, user decision). Why: on days when pull requests merge about every 30 minutes, restarts are batched two or three at a time instead of one per merge.
-- 2026-12-07 When the app continues a conversation by itself, it closes the old permission cards. Plan and mockup cards, and the cards of a conversation that was waiting for an answer, stay (user feedback).
+- 2026-12-07 When the app continues a conversation by itself, it closes the old permission cards. Plan and mockup cards, and the cards of a conversation that was waiting for an answer, stay (#1098, user feedback).
