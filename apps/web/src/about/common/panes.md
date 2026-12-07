@@ -1,0 +1,100 @@
+---
+id: panes
+card: feature
+tier: core
+status: done
+definition: layout/common
+component: 탭과 패널
+title: { ko: 탭과 패널, en: Tabs and panes }
+goal:
+  ko: 사용자는 노트와 그 PDF를 나란히 열어 두고, 프로젝트를 다시 열 때 그 배치를 다시 만들지 않는다.
+  en: You keep a note and its PDF open side by side, and you do not build that layout again when you open the project again.
+summary:
+  ko: 가운데는 주 패널과 옆 패널로 나뉘고, 노트는 늘 왼쪽 · 그 PDF는 오른쪽에 엽니다. 배치는 프로젝트마다 기억합니다. 탭은 열어 둔 문서만이고, 무엇을 열면 브라우저처럼 지금 탭이 바뀝니다. 오른쪽 레일은 가운데에 열린 것의 면을 고릅니다.
+  en: The middle splits into a main pane and a side pane, and a note always opens on the left with its PDF on the right. The layout is remembered per project. Tabs are only for documents you opened, and opening something replaces the current tab, like a browser. The right rail picks a view of what is open in the middle.
+code:
+  - apps/web/src/Workspace.tsx
+  - apps/web/src/workspaceTabs.ts
+  - apps/web/src/RightSidebar.tsx
+  - apps/web/src/RightRail.tsx
+  - apps/web/src/sideWidth.tsx
+  - apps/web/src/SectionToc.tsx
+  - apps/web/src/pageToc.tsx
+---
+<!-- ko -->
+- 가운데는 **주 패널**(고른 화면)과 **옆 패널**(함께 볼 PDF · 논문) 둘로 나눌 수 있습니다. 배치는 프로젝트마다 기억합니다.
+- 노트는 늘 왼쪽 패널, 그 PDF는 오른쪽 패널에 엽니다. 오른쪽에 있던 노트는 왼쪽으로 옮깁니다.
+  - 지금 탭의 노트를 다른 노트로 바꾸면 바꿔 낸 노트의 PDF 탭은 닫힙니다. 원고의 장끼리 바꿀 때는 원고 PDF가 그대로 남습니다.
+  - 두 칸을 하나로 합쳤다가 다시 나누면, 왼쪽으로 옮겨 갔던 PDF 탭이 오른쪽 패널로 돌아갑니다.
+- 탭은 열어 둔 문서(주제 · 노트 · 장 · PDF · 지시 보고서 · 파일 등)만입니다. 첫 화면 · 프로젝트 정보 · 기록 · 수정 검토 · 흐름 · 원고 목록 같은 갈래 화면은 열어 두는 탭이 되지 않고, 보는 동안만 고른 탭 하나로 보입니다.
+  - 다른 탭을 고르면 갈래 화면의 탭은 사라집니다. 주소가 없는 PDF · 대화 탭도 같습니다.
+  - 갈래 화면 탭의 ×는 그 화면을 열기 전에 보던 탭으로 돌아갑니다. 그 탭이 없으면 그 패널의 마지막 탭, 패널이 비었으면 옆 패널, 그것도 없으면 첫 화면입니다.
+- 사이드바나 링크로 무엇을 열면 지금 탭이 그 화면으로 바뀝니다(브라우저처럼). ⌘/Ctrl+클릭하면 새 탭으로 열립니다.
+- 오른쪽 레일은 가운데에 열린 것의 면(에이전트 대화 · 정보 · 기록 · 수정 검토)을 골라 오른쪽 사이드바만 바꿉니다. 켜진 칸을 다시 고르면 사이드바가 닫힙니다.
+  - 화면에 없는 칸은 고를 수 없습니다. 지식 · 논문 · 그림 · 소개는 정보와 에이전트 대화, 그 밖의 화면은 에이전트 대화만 있습니다. 수정 검토는 노트 · 개념노트를 열었을 때만 있습니다.
+- 두 사이드바 모두 폭을 끌어 바꾸고(200–480px), 처음 폭으로 되돌릴 수 있습니다. 폭은 이 컴퓨터에 기억합니다. 오른쪽 사이드바(정보 · 기록 · 에이전트 칸)의 폭은 하나라, 한 화면에서 바꾸면 다른 화면의 오른쪽 사이드바도 그 폭입니다.
+- 어느 화면의 왼쪽 사이드바든 목록과 목차 두 보기를 둡니다. 목차는 가운데 화면의 제목들(노트나 지시 보고서는 그 절, 소개는 지금 쪽의 절, 그 밖의 화면은 구역 제목)이고, 지금 읽는 절을 스크롤을 따라 표시합니다. 고른 보기는 다른 노트를 열어도 그대로입니다.
+### 목적
+- 노트를 쓰며 그 PDF와 다른 문서를 함께 봐야 하는데, 열 때마다 자리를 다시 정하면 일이 끊깁니다.
+### 의도
+- 노트는 왼쪽, PDF는 오른쪽이라는 한 규칙으로 열고, 프로젝트마다 배치를 기억합니다. 왼쪽은 어디를, 오른쪽은 그것의 어느 면을 고릅니다.
+### 종결 조건
+- 사용자는 탭과 패널을 실제 연구에 쓴다.
+- 사용자는 노트와 그 PDF를 나란히 열어 함께 본다.
+- 사용자는 프로젝트를 다시 열 때 전의 배치를 본다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 사용자가 패널 하나로만 보는 편이 낫다고 판단할 때.
+### 지킬 것
+- 노트는 늘 왼쪽 패널, 그 PDF는 오른쪽 패널에 엽니다.
+- 갈래 화면은 열어 두는 탭이 되지 않습니다.
+- 오른쪽 레일은 오른쪽 사이드바만 바꿉니다. 가운데에 열린 것은 그대로입니다.
+- 오른쪽 사이드바의 폭은 모든 화면이 하나를 씁니다.
+### 결정
+- 2026-10-03 갈래 화면은 열어 두는 탭이 되지 않는다.
+- 2026-10-22 오른쪽 사이드바를 정보 · 기록 · 에이전트 칸으로 둔다(#249).
+- 2026-10-29 왼쪽 사이드바 폭을 끌어 바꾼다(#313).
+- 2026-11-28 오른쪽 레일이 오른쪽 사이드바의 칸을 고른다(#783).
+- 2026-11-30 갈래 화면도 보는 동안 탭 바에 고른 탭 하나로 보인다(#811).
+- 2026-11-30 모든 왼쪽 사이드바에 목록 · 목차를 늘 두고, 오른쪽 사이드바도 끌어서 폭을 바꾼다(#819).
+- 2026-12-01 오른쪽 레일에 수정 검토 칸을 둔다(#925).
+
+<!-- en -->
+- The middle can split in two: the **main pane** (the chosen screen) and the **side pane** (a PDF or paper to view alongside). The layout is remembered per project.
+- A note always opens in the left pane, and its PDF in the right pane. A note that was on the right moves to the left.
+  - When the current tab changes to another note, the PDF tab of the replaced note closes. When you change between chapters of a manuscript, the manuscript PDF stays.
+  - When you merge the two panes and split them again, the PDF tabs that moved to the left go back to the right pane.
+- Tabs are only for documents you opened (topics, notes, chapters, PDFs, instruction reports, files and so on). Section screens such as Home, Project info, Records, Edit review, Flow and the manuscript list do not stay as tabs; they show as one selected tab only while you look at them.
+  - When you pick another tab, the section screen's tab goes away. A PDF or conversation tab with no address does the same.
+  - The × on a section screen's tab goes back to the tab you looked at before you opened that screen. If that tab is gone, it goes to the pane's last tab, then to the other pane, then to Home.
+- When you open something from a sidebar or a link, the current tab changes to it (like a browser). ⌘/Ctrl+click opens it in a new tab.
+- The right rail picks a view of what is open in the middle (agent conversation, Info, Records, Edit review) and changes only the right sidebar. Picking the lit view again closes the sidebar.
+  - You cannot pick a view the screen does not have. Knowledge, Papers, Figures and About have Info and the agent conversation; other screens have only the agent conversation. Edit review is there only when a note or a concept note is open.
+- You can drag both sidebars to change their width (200–480px) and reset them to the first width. The width is remembered on this computer. The right sidebar (Info, Records and Agent views) has one width, so a change on one screen changes the right sidebar on the other screens too.
+- Every left sidebar has two views, list and Contents. Contents is the headings of the middle screen (the sections of a note or an instruction report, the sections of the current About page, the area headings of other screens), and it marks the section you read as you scroll. The chosen view stays when you open another note.
+### Purpose
+- While you write a note you need its PDF and other documents beside it, and placing them again each time you open them breaks your work.
+### Intent
+- Open by one rule, a note on the left and its PDF on the right, and remember the layout per project. The left picks where, and the right picks which view of it.
+### Done when
+- You actually use tabs and panes in your research.
+- You open a note and its PDF side by side and read them together.
+- You see the earlier layout when you open a project again.
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- You decide it is better to see only one pane.
+### Keep
+- A note always opens in the left pane, and its PDF in the right pane.
+- Section screens do not stay as tabs.
+- The right rail changes only the right sidebar. What is open in the middle stays.
+- All screens share one width for the right sidebar.
+### Decisions
+- 2026-10-03 Section screens do not stay as tabs.
+- 2026-10-22 The right sidebar has Info, Records and Agent views (#249).
+- 2026-10-29 You drag the left sidebar to change its width (#313).
+- 2026-11-28 The right rail picks the view of the right sidebar (#783).
+- 2026-11-30 Section screens also show as one selected tab in the tab bar while you look at them (#811).
+- 2026-11-30 Every left sidebar always has list and Contents, and you drag the right sidebar to change its width too (#819).
+- 2026-12-01 The right rail gets an Edit review view (#925).

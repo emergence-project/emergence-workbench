@@ -4,8 +4,8 @@ card: definition
 tier: core
 title: { ko: 공통 요소, en: Shared elements }
 summary:
-  ko: 프로젝트와 라이브러리가 함께 쓰는 글 · 기록 · 수정 검토 · 오른쪽 면 · 검색 · 알림입니다. 어디서 쓰든 형식과 손놀림이 같습니다.
-  en: The writing, records, edit review, right panels, search and notices that projects and the library share. They have the same format and the same use everywhere.
+  ko: 프로젝트와 라이브러리가 함께 쓰는 글 · 기록 · 수정 검토 · 오른쪽 면 · 탭과 패널 · 검색 · 알림입니다. 어디서 쓰든 형식과 손놀림이 같습니다.
+  en: The writing, records, edit review, right panels, tabs and panes, search and notices that projects and the library share. They have the same format and the same use everywhere.
 ---
 <!-- ko -->
 - 노트와 개념노트는 같은 편집기를 씁니다. 에이전트가 내가 쓴 문단을 고치면 노트에서도 개념노트에서도 같은 제안으로 남습니다.
@@ -19,6 +19,7 @@ summary:
 - **기록** — 메모 · 할 일 · 질문 · 지시와 그 답. 왼쪽 사이드바 › 기록과 오른쪽 레일 › 기록에서 봅니다.
 - **수정 검토** — 에이전트가 고친 곳과 내 문단에 대한 제안. 왼쪽 사이드바 › 수정 검토와 오른쪽 레일 › 수정 검토에서 봅니다.
 - **오른쪽 면** — 지금 연 것 옆에 여는 에이전트 대화 · 정보 · 기록 · 수정 검토 칸. 오른쪽 레일에서 엽니다.
+- **탭과 패널** — 가운데의 주 패널과 옆 패널, 그 위의 탭, 양쪽 사이드바의 폭과 목차. 어느 화면에서나 가운데에서 봅니다.
 - **검색** — 노트 · 기록 · 라이브러리를 한 번에 찾는 전역 검색. 상단바 › 검색에서 엽니다.
 - **알림** — 내가 답할 것과 새 소식을 모으는 알림 종. 상단바 › 알림 종에서 엽니다.
 ### 지킬 것
@@ -43,6 +44,7 @@ summary:
 - **Records** — memos, to-dos, questions and instructions, and their answers. Seen in Left sidebar › Records and Right rail › Records.
 - **Edit review** — the changes agents made and the suggestions on your paragraphs. Seen in Left sidebar › Edit review and Right rail › Edit review.
 - **Right panels** — the agent conversation, Info, Records and Edit review panels that open next to what is open now. Opened from the right rail.
+- **Tabs and panes** — the main pane and the side pane in the middle, their tabs, and the width and contents of both sidebars. Seen in the middle of every screen.
 - **Search** — the global search that finds notes, records and library items at once. Opened from Top bar › Search.
 - **Notices** — the bell that collects what you must answer and the news. Opened from Top bar › Bell.
 ### Keep

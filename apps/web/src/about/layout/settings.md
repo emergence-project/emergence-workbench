@@ -34,6 +34,7 @@ summary:
 - 로그인 열쇠(GitHub · 구글)는 컴퓨터마다 따로 둡니다.
 ### 결정
 - 2026-11-19 계정을 설정의 한 부분이 아니라 레일 아래 계정 단추가 여는 한 페이지로 둔다(#470).
+- 2026-11-28 화면은 왼쪽이 어디를, 오른쪽이 그것의 어느 면을 고르게 짠다(#783). 왼쪽 레일과 왼쪽 사이드바는 장소를 골라 가운데를 바꾸고, 오른쪽 레일은 가운데에 열린 것의 면(에이전트 대화 · 정보 · 기록 · 수정 검토)을 골라 오른쪽 사이드바만 바꾼다. 두 레일은 모양이 같아도 단계가 다르다.
 - 2026-11-29 설정의 절을 「이름 + 한 줄 설명 + 값」 줄 카드 하나로 맞추고, 켬 · 끔을 모두 스위치로 한다(사용자 결정 「설정의 절 모양과 켬 · 끔 부품을 하나로」 안 A).
 - 2026-12-01 계정에는 내 작업 정보만 남기고, 에이전트 계정은 설정 › 에이전트로 옮긴다(사용자 결정).
 - 2026-12-02 새 설치는 맥 한 대 혼자 쓰기로 시작하고, 여러 기기 칸은 설정 › 고급 › 여러 기기로 쓰기에 모은다(#979, 사용자 결정 「기본은 맥 한 대 혼자 쓰기」).
@@ -66,6 +67,7 @@ summary:
 - Sign-in keys (GitHub, Google) stay on each computer.
 ### Decisions
 - 2026-11-19 The account is one page opened by the account button low on the rail, not a part of Settings (#470).
+- 2026-11-28 The screen is laid out so that the left picks where and the right picks which view of it (#783). The left rail and the left sidebar pick a place and change the middle; the right rail picks a view of what is open in the middle (agent conversation, Info, Records, Edit review) and changes only the right sidebar. The two rails look alike but sit at different levels.
 - 2026-11-29 Every Settings section is one row card of "name + one-line description + value", and every on/off is a switch (user decision "one shape for Settings sections and on/off parts", option A).
 - 2026-12-01 The account keeps only your work information, and agent accounts move to Settings › Agents (user decision).
 - 2026-12-02 A new install starts as one Mac on its own, and the several-device fields gather in Settings › Advanced › Use on several devices (#979, user decision "by default one Mac on its own").
