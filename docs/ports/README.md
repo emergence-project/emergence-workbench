@@ -20,7 +20,7 @@
 ```
 ---
 about:            # 이 기능을 사용자에게 설명하는 소개 절 파일
-  - apps/web/src/about/agents/agent-conversations.tsx
+  - apps/web/src/about/agents/agent-conversations.md
 code:             # 이 기능의 핵심 구현 파일 (옮길 때 읽을 것)
   - apps/server/src/agentChats.ts
 ---

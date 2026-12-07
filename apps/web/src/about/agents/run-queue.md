@@ -1,0 +1,69 @@
+---
+id: run-queue
+card: feature
+tier: core
+status: active
+definition: layout/agents
+component: 맡기는 대화
+title: { ko: 동시에 도는 대화와 대기, en: Conversations running at once and the queue }
+goal:
+  ko: 사용자는 대화를 몇 개든 맡기고, 컴퓨터가 감당할 만큼만 함께 돌고 나머지는 차례대로 저절로 시작하는 것을 본다.
+  en: You hand off any number of conversations and see only as many run at once as the computer can handle, with the rest starting by themselves in turn.
+summary:
+  ko: 함께 도는 대화 수는 이 컴퓨터의 크기와 남은 메모리로 정하고, 넘는 대화는 「대기」로 줄을 섰다가 자리가 나면 저절로 시작합니다. 중앙과 중앙이 급히 연 앱 고치기는 줄을 서지 않습니다.
+  en: How many conversations run at once is set by this computer's size and free memory; the rest wait in the queue and start by themselves when room frees. Central and the urgent app fix it opens do not queue.
+code:
+  - apps/server/src/agentChatsBase.ts
+  - apps/server/src/agentChatsRun.ts
+---
+<!-- ko -->
+- 동시에 도는 대화 수는 이 컴퓨터의 크기와 남은 메모리로 정합니다(11/19): 메모리 5GB · 코어 2개마다 하나까지(16GB 맥북 3 · 32GB 맥미니 6 · 큰 맥 스튜디오 8)이고, 3개를 넘으면 메모리가 넉넉할 때만 더 엽니다.
+- 설정 › 에이전트 › 권한과 자동화 범위 › 앱이 정하는 값의 「동시 실행 수」는 처음 값 「자동 (지금 N)」이 이 상한이고, 낮추기만 됩니다(12/2).
+- 상한을 넘는 대화는 「대기」로 순서대로 기다리다, 메모리가 풀리거나 하나가 끝나면 저절로 시작합니다.
+- 중앙 대화와 그것이 급히 연 앱 고치기는 줄을 서지 않고 그 수에도 들지 않습니다(11/19). 중앙이 여는 앱 고치기의 자리는 [중앙 대화](#/about/agents/central-conversation)에 있습니다.
+- 피드백 대화 하나는 피드백 하나를 맡습니다(12/2). 설정 › 고급 › 여러 기기로 쓰기에서 서버 컴퓨터를 정했으면 피드백 대화는 서버에서만 열리고, 다른 맥에서 맡긴 것도 서버로 넘어갑니다(11/20).
+### 목적
+- 대화를 많이 맡겨도 컴퓨터가 느려지거나 멈추지 않게 합니다.
+### 의도
+- 고정된 수가 아니라 그 컴퓨터의 크기와 남은 메모리만큼 돌리고, 넘는 일은 버리지 않고 줄을 세워 저절로 시작합니다.
+### 종결 조건
+- 사용자는 대화 대기를 실제 연구에 쓴다.
+- 사용자는 대화를 여럿 맡겨도 컴퓨터가 느려지지 않는 것을 본다.
+- 사용자는 줄 선 대화가 자리가 나면 손대지 않아도 시작하는 것을 본다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 사용자가 줄을 세우지 않고 모든 대화를 바로 돌리는 편이 낫다고 판단할 때.
+### 지킬 것
+- 「동시 실행 수」 설정은 상한을 낮추기만 합니다. 컴퓨터 크기로 정한 상한을 넘지 않습니다.
+- 중앙은 줄을 서지 않습니다. 줄 선 대화는 받은 지시를 잃지 않습니다.
+### 결정
+- 2026-11-19 중앙 대화는 줄을 서지 않고, 급한 앱 고치기는 한 자리를 따로 갖는다(#488).
+- 2026-11-20 고정 3개 상한을 없애고, 컴퓨터 크기와 남은 메모리만큼 동시에 돌린다(#491).
+- 2026-12-02 설정 › 권한과 자동화 범위에서 동시 실행 수를 고른다(#946).
+
+<!-- en -->
+- How many conversations run at once is set by this computer's size and free memory (11/19): one per 5 GB of memory and 2 cores (3 on a 16 GB MacBook, 6 on a 32 GB Mac mini, 8 on a large Mac Studio), and above 3 more open only while memory is plentiful.
+- "Conversations at once" in Settings › Agents › Permissions and automation › Values the app sets starts at "Auto (now N)", which is this limit, and can only be lowered (12/2).
+- Conversations over the limit wait in order as "Queued" and start by themselves when memory frees or one ends.
+- The central conversation and the urgent app fix it opens never queue and do not count toward the number (11/19). The room for app fixes Central opens is in [Central conversation](#/about/agents/central-conversation).
+- One feedback conversation handles one feedback item (12/2). When a server computer is set in Settings › Advanced › Using several devices, feedback conversations open only on the server, and items handed off on other Macs go to the server (11/20).
+### Purpose
+- Keep the computer from slowing down or stalling when many conversations are handed off.
+### Intent
+- Run as many as the computer's size and free memory allow, not a fixed count, and queue the rest instead of dropping them, starting them by themselves.
+### Done when
+- You actually use the conversation queue in your research.
+- You hand off several conversations and see the computer stay responsive.
+- You see a queued conversation start without your help once room frees.
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- You decide it is better to run every conversation at once without a queue.
+### Keep
+- The "Conversations at once" setting only lowers the limit. It never goes above the limit set by the computer's size.
+- Central never queues. A queued conversation never loses the message it was given.
+### Decisions
+- 2026-11-19 The central conversation does not queue, and the urgent app fix has a slot of its own (#488).
+- 2026-11-20 The fixed limit of 3 is gone; conversations run as far as the computer's size and free memory allow (#491).
+- 2026-12-02 You set the number of conversations at once in Settings › Permissions and automation (#946).

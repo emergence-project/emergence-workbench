@@ -1,0 +1,108 @@
+---
+id: command-verdict
+card: feature
+tier: core
+status: active
+definition: layout/agents
+component: 권한
+title: { ko: 명령 판정, en: Command checks }
+goal:
+  ko: 사용자는 에이전트의 셸 명령이 하는 일대로 나뉘어, 읽기만 하는 명령은 묻지 않고 지나가고 앱이 끝까지 읽지 못한 명령은 한 번 묻는 것을 본다.
+  en: You see an agent's shell commands sorted by what they do, so read-only commands pass without asking and commands the app could not read fully ask once.
+summary:
+  ko: 앱은 명령을 읽기 · 편집 · 삭제 · 실행 · 웹 보기 · 외부로 나눕니다. 끝까지 읽은 명령만 묻지 않고 지나가고, 경로는 적힌 글자와 실제 자리 둘 다로 봅니다. 판정은 글을 읽는 것이라 모든 꼴을 막지 못하고, 그것은 OS 격리가 막습니다.
+  en: The app sorts commands into read, edit, delete, run, web view and outside. Only commands it read fully pass without asking, and paths are checked both as written and by where they really point. The check reads text, so it cannot stop every form; OS isolation stops the rest.
+code:
+  - apps/server/src/agentPolicy.ts
+  - apps/server/src/agentPlaces.ts
+  - apps/server/src/agentOutside.ts
+---
+<!-- ko -->
+- **하는 일로 나누기**(10/28): 앱은 명령을 **읽기**(ls · cat · grep · git log, 프로젝트와 등록한 폴더 안) · **편집**(sed -i · mv) · **삭제**(rm · 고친 것 버리기) · **실행**(python · julia · pnpm test, 모르는 명령도) · **웹 보기**(웹 검색 · 페이지 읽기, 그리고 `gh`로 읽기만 하는 명령) · **외부**(폴더 밖 · git push · `gh`로 쓰기 · 설치 · 내려받기)로 나눕니다.
+- **gh 읽기**(11/26): `gh pr view` · `gh pr checks` · `gh pr list` 같은 보기 · 목록 · GET은 전에는 모두 「외부」라 그때마다 물었습니다. 이제는 글자 그대로 적은 읽기 명령이고, 출력이 화면이나 읽기만 하는 프로그램(`tail` · `grep` · `jq` …)으로만 갈 때 「웹 보기」로 봅니다. 변수 · 치환이 든 것, `| sh`처럼 받아 온 글을 돌리는 것, 파일에 쓰는 것, 다른 주소로 보내는 것은 전처럼 「외부」입니다.
+- **값을 모르는 변수**(11/26): 값을 알 수 없는 변수가 `find` · `fd` · `git` · `sed`의 인자 맨 앞에 오면(`find . $x` · `git log $branch`) 무엇이 될지 몰라 「외부」로 한 번 묻습니다. 값이 `-delete`면 지우고 `-i`면 파일을 고치기 때문입니다. 그 줄에 글자 그대로 적은 값(`x=a`), 글자로 시작하는 낱말만 도는 반복 변수(`for f in src/*.ts`), 낱말 가운데의 변수(`src/$f`), `find -name "$pat"`처럼 값 자리의 변수는 묻지 않습니다.
+- **heredoc 본문**(11/26): `cat`이나 `python`이 받는 heredoc(`<<`)의 본문은 명령으로 읽지 않습니다. 본문에 든 소스 글의 경로 모양 · 명령 모양 낱말로 묻지 않습니다.
+  - python 코드는 폴더 밖을 가리키는 글(홈 · 시스템 폴더의 경로, `..`으로 벗어나는 경로, 홈을 얻는 코드)만 외부로 봅니다. 다른 프로그램을 돌리는 코드(`os.system` · `subprocess`)가 있거나 python의 출력을 `| sh`처럼 다른 프로그램이 받으면 전처럼 본문 전체를 읽습니다(`tail` · `grep`처럼 출력을 읽기만 하는 것이 받을 때는 뺍니다).
+  - 비밀이 든 곳 · 밖으로 보내기 · 앱 다시 시작을 한 번 묻는 판정과, 앱 수정 대화에서 앱이 맡는 명령(`git push` · `gh pr`)을 막는 판정은 `cat`이 받는 본문만 빼고 봅니다. 메모에 그런 낱말이 들어 있다고 막거나 묻지 않습니다. python이 받는 본문은 이 판정들에서 빼지 않습니다(코드는 파일을 스스로 읽고 프로그램을 스스로 돌립니다).
+  - 틀림없는 꼴에서만 그렇습니다: `<<` 앞과 받는 줄에 따옴표 · 치환 · 묶음이 없고, 앞의 명령이 `cd` · `mkdir` 같은 것뿐일 때입니다. 본문을 다른 프로그램이 받는 꼴(`cat … | sh` · `bash <<`)과 그 밖의 꼴은 전처럼 본문도 명령으로 읽습니다. 파일로 쓴 뒤 그 파일을 돌리는 것은 쓰기 도구로 쓰고 돌리는 것과 같아서, 파일의 내용은 보지 않습니다.
+- **끝까지 읽은 명령만 묻지 않고 지나갑니다**(11/27, OS 격리 밖의 대화): 자동 · 편집 자동 · 실행을 켠 묻기에서 묻지 않던 명령도, 앱이 끝까지 읽지 못했으면 한 번 묻습니다. 아는 프로그램(읽기 · 편집 · 삭제 · 외부로 나눈 것과 `git` · `pnpm` · `node` · `python3` 같은 개발 도구, 저장소 안의 스크립트)과 아는 셸 문법만으로 된 줄이 읽은 줄입니다.
+  - 모르는 프로그램은 「실행 · 이름」으로 묻고 「늘」로 그 프로그램을 허락할 수 있습니다.
+  - 그 밖의 줄은 「읽지 못한 명령 · 까닭」으로 그 줄만 한 번 묻습니다: 변수로 정한 프로그램(`$cmd a`), 풀지 못한 치환, 값을 모르는 변수를 옵션 자리나 쓰는 곳에 둔 것(`sort $o f` · `cp a "$dest"`), 다른 프로그램을 바꾸는 환경 변수(`PATH=…` · `GIT_PAGER=…`), 다시 읽히는 글이나 다루지 않는 문법(`eval` · `source` · `alias` · 함수 정의 · `setopt` · zsh 펼침 플래그).
+  - `cat` · `git` · `python3` 등이 받는 따옴표 붙은 heredoc 본문은 자료라서 읽지 않습니다(커밋 메시지의 It's 같은 글로 묻지 않게). `python3 -c`의 코드처럼 프로그램이 받는 글 속은 읽지 않습니다. 이미 묻거나 막는 판정은 그대로라, 이 검사로 가벼워지는 줄은 없습니다.
+  - 「읽지 못한 명령」 카드는 사용자만 답합니다(12/2 사용자 결정): 중앙의 `chat_answer`는 거절되고, 작업 현황의 내 차례에 보입니다([중앙이 하는 것과 남기는 것](#/about/agents/central-rules)).
+- **경로는 글자와 실제 자리 둘 다로 봅니다**(11/27 보안 검토): 앱은 명령의 경로를 적힌 글자로도, 이 컴퓨터의 파일로도 보고 둘 다 안이어야 안으로 칩니다. 프로젝트 안의 링크는 따라갑니다(링크가 홈의 열쇠나 다른 폴더를 가리키면 그곳으로, 대상이 없는 링크는 밖으로 봅니다).
+  - 「편집 자동」은 git 내부(`.git`, 훅과 설정은 git이 실행합니다)를 건드리는 명령을 「git 내부」로 한 번 묻습니다: `.git/…`을 적은 경로, 그곳을 가리키는 링크, `.g*`처럼 맞을 수 있는 무늬, `cd "$(git rev-parse --git-dir)"`. 실행을 켠 대화와 자동 모드 · 앱 고치기 대화도 그렇습니다.
+  - 정해 둔 원격 이름이 아닌 주소와 주고받기(`git fetch https://…` · `git ls-remote …` · `git remote show <주소>`), 원격 주소 정하기(`git remote add` · `set-url`), 이 저장소의 git 설정 쓰기(`git config core.hooksPath …`)는 「외부」입니다. 주소에 읽은 글을 실어 보내거나 git이 돌릴 프로그램을 바꿀 수 있어서입니다(읽기 전용 대화에서는 막습니다).
+  - 맡긴 일 · 일지 · 흐름 기록 도구도 쓰기로 세어, 읽기 전용 · 계획 승인 전에는 막고 묻기면 묻습니다. 앱 서버의 열쇠는 서버만 쥐고, 앱이 띄우는 git · 에이전트 · 터미널은 물려받지 않습니다.
+- 판정은 명령 글을 읽는 것이라 모든 꼴을 막지는 못합니다(무늬로 링크를 가리키기 · 줄 안에서 `cd`로 옮긴 뒤의 상대 경로 · 함께 읽는 폴더에 쓰기 등). 그것은 [OS 격리](#/about/agents/command-sandbox)로 막을 일입니다.
+### 목적
+- 읽기만 하는 명령까지 묻느라 에이전트가 멈추지 않게 하고, 무엇을 할지 모르는 명령은 사용자에게 묻습니다.
+### 의도
+- 앱은 명령을 끝까지 읽고 하는 일대로 나눕니다. 읽지 못한 것은 묻는 쪽으로 기울이고, 글 판정이 닿지 못하는 것은 OS 격리에 맡깁니다.
+### 종결 조건
+- 사용자는 명령 판정을 실제 연구에 쓴다.
+- 사용자는 `gh pr view` · heredoc 메모 같은 읽기 명령에 허락 카드가 뜨지 않는 것을 본다.
+- 사용자는 앱이 읽지 못한 명령에 그 까닭이 적힌 카드를 받는다.
+### 범위 밖
+- 명령 글 판정만으로 모든 꼴을 막는 것. 글이 닿지 못하는 꼴은 OS 격리가 막습니다(11/27 보안 검토).
+### 중단 조건
+- 사용자가 모든 대화를 OS 격리 안에서 돌려 글 판정이 필요 없다고 판단할 때.
+### 지킬 것
+- 끝까지 읽지 못한 명령은 묻지 않고 지나가지 않습니다. 이미 묻거나 막는 판정은 이 검사로 가벼워지지 않습니다.
+- 경로는 적힌 글자와 실제 자리가 둘 다 안일 때만 안으로 칩니다.
+- 「읽지 못한 명령」 카드는 사용자만 답합니다.
+- 앱 서버의 열쇠는 서버만 쥐고, 앱이 띄우는 git · 에이전트 · 터미널에 물려주지 않습니다.
+### 결정
+- 2026-10-28 에이전트 대화의 명령을 하는 일(읽기 · 편집 · 삭제 · 실행 · 웹 보기 · 외부)로 나눈다(#298).
+- 2026-11-26 파일을 고치는 heredoc 명령을 덜 묻는다: `cat` · `python`이 받는 본문은 명령으로 읽지 않는다(#712).
+- 2026-11-26 `cat`으로 쓰는 메모의 글로 막거나 묻지 않고, python 출력을 다른 프로그램이 받는 꼴은 본문을 읽는다(#713).
+- 2026-11-26 `gh`로 읽기만 하는 명령을 「외부」 대신 「웹 보기」로 묻는다(#721).
+- 2026-11-26 값을 알 수 없는 변수가 `find` · `fd` · `git` · `sed`의 인자 맨 앞에 오면 한 번 묻는다(#722). 까닭: `find . $x`가 `-delete`일 수 있다.
+- 2026-11-27 끝까지 읽은 명령만 묻지 않고 지나간다(#725).
+- 2026-11-28 링크를 따라가고, git 내부 쓰기 · 새 주소와 주고받기 · git 설정 쓰기는 묻는다(#768). 까닭: 11/27 앱 전체 보안 검토.
+- 2026-12-02 읽지 못한 명령의 허락 카드는 사용자만 답한다(#971, 사용자 결정).
+
+<!-- en -->
+- **Sorted by what they do** (10/28): the app sorts commands into **read** (ls, cat, grep, git log, inside the project and registered folders), **edit** (sed -i, mv), **delete** (rm, discarding changes), **run** (python, julia, pnpm test, unknown commands too), **web view** (web search, reading pages, and read-only `gh` commands) and **outside** (outside the folders, git push, writing with `gh`, installing, downloading).
+- **Reading with gh** (11/26): views, lists and GETs such as `gh pr view`, `gh pr checks` and `gh pr list` used to count as "outside" and asked every time. Now a read command written out literally, whose output goes only to the screen or to read-only programs (`tail`, `grep`, `jq` …), counts as "web view". Ones with variables or substitutions, ones that run fetched text like `| sh`, ones that write files and ones that send to another address stay "outside".
+- **Variables of unknown value** (11/26): when a variable of unknown value comes first in the arguments of `find`, `fd`, `git` or `sed` (`find . $x`, `git log $branch`), the app cannot tell what it becomes and asks once as "outside": as `-delete` it deletes, as `-i` it edits files. A value written literally on that line (`x=a`), a loop variable over words that start with letters (`for f in src/*.ts`), a variable inside a word (`src/$f`) and a variable in a value position such as `find -name "$pat"` do not ask.
+- **Heredoc bodies** (11/26): the body of a heredoc (`<<`) that `cat` or `python` takes is not read as commands. Path-like or command-like words in source text inside it do not make it ask.
+  - In python code only text that points outside the folders (paths under home or system folders, paths that escape with `..`, code that gets the home folder) counts as outside. When the code runs other programs (`os.system`, `subprocess`), or another program takes python's output like `| sh`, the whole body is read as before (except when a read-only program such as `tail` or `grep` takes it).
+  - The checks that ask once for secret places, sending outside and restarting the app, and the check that blocks commands the app handles in an app fix (`git push`, `gh pr`), leave out only a body `cat` takes. A word in a memo does not block or ask. A body python takes is not left out of these checks (code reads files and runs programs by itself).
+  - This holds only in unambiguous forms: no quotes, substitutions or groups before `<<` or on the receiving line, and only commands like `cd` or `mkdir` before it. A form where another program takes the body (`cat … | sh`, `bash <<`) and every other form read the body as commands, as before. Writing a file and then running it is the same as writing with the write tool and running it, so the file's content is not looked at.
+- **Only commands read fully pass without asking** (11/27, conversations outside OS isolation): in Auto, Auto edit, and Ask with running allowed, a command that would not ask still asks once if the app could not read it fully. A line made only of known programs (those sorted into read, edit, delete and outside, development tools such as `git`, `pnpm`, `node` and `python3`, and scripts in the repository) and known shell syntax is a read line.
+  - An unknown program asks as "Run · name", and "Always" can allow that program.
+  - Any other line asks once, for that line only, as "Command not read · reason": a program set by a variable (`$cmd a`), a substitution that could not be resolved, a variable of unknown value in an option or write position (`sort $o f`, `cp a "$dest"`), environment variables that change another program (`PATH=…`, `GIT_PAGER=…`), and text read again or syntax not handled (`eval`, `source`, `alias`, function definitions, `setopt`, zsh expansion flags).
+  - A quoted heredoc body that `cat`, `git`, `python3` and the like take is data and is not read (so text like It's in a commit message does not ask). Text a program takes, like the code of `python3 -c`, is not read either. Checks that already ask or block stay as they are, so no line becomes lighter through this check.
+  - Only you answer "Command not read" cards (12/2 user decision): Central's `chat_answer` is refused, and the card shows under Your turn in Work status ([What Central does and leaves](#/about/agents/central-rules)).
+- **Paths are checked as written and where they really point** (11/27 security review): the app looks at a command's paths both as written text and as files on this computer, and counts them inside only when both are inside. Links inside the project are followed (a link to keys in the home folder or to another folder counts as that place; a link to nothing counts as outside).
+  - "Auto edit" asks once, as "git internals", before commands that touch git internals (`.git`; git runs its hooks and settings): a path naming `.git/…`, a link pointing there, a pattern that could match it like `.g*`, and `cd "$(git rev-parse --git-dir)"`. So do conversations with running allowed, Auto and app fixes.
+  - Talking to an address that is not a set remote name (`git fetch https://…`, `git ls-remote …`, `git remote show <address>`), setting a remote address (`git remote add`, `set-url`) and writing this repository's git settings (`git config core.hooksPath …`) count as "outside": they can carry text that was read out in an address or change the program git runs (Read only conversations block them).
+  - Tools for delegated tasks, the log and flow records count as writing too: blocked in Read only and before a plan is approved, asked in Ask. Only the server holds the app server's key; git, agents and terminals the app starts do not inherit it.
+- The check reads command text, so it cannot stop every form (pointing at a link with a pattern, relative paths after a `cd` inside the line, writing to a folder that is also read, and so on). Those are for [OS isolation](#/about/agents/command-sandbox) to stop.
+### Purpose
+- Keep agents from stalling on cards for commands that only read, and ask you about commands whose effect is unknown.
+### Intent
+- The app reads each command to the end and sorts it by what it does. What it cannot read leans toward asking, and what text checks cannot reach is left to OS isolation.
+### Done when
+- You actually use command checks in your research.
+- You see read commands such as `gh pr view` or heredoc memos pass without a permission card.
+- You get a card that states the reason when the app could not read a command.
+### Out of scope
+- Stopping every form by text checks alone. Forms text cannot reach are stopped by OS isolation (11/27 security review).
+### Stop when
+- You decide every conversation runs inside OS isolation, so text checks are no longer needed.
+### Keep
+- A command not read fully never passes without asking. This check never makes existing asks or blocks lighter.
+- A path counts as inside only when both the written text and the real place are inside.
+- Only you answer "Command not read" cards.
+- Only the server holds the app server's key; git, agents and terminals the app starts never inherit it.
+### Decisions
+- 2026-10-28 Agent conversation commands are sorted by what they do (read, edit, delete, run, web view, outside) (#298).
+- 2026-11-26 Ask less for heredoc commands that edit files: bodies `cat` and `python` take are not read as commands (#712).
+- 2026-11-26 Do not block or ask because of text in a memo written with `cat`; read the body when another program takes python's output (#713).
+- 2026-11-26 Read-only `gh` commands ask under "web view" instead of "outside" (#721).
+- 2026-11-26 Ask once when a variable of unknown value comes first in the arguments of `find`, `fd`, `git` or `sed` (#722). Why: `find . $x` could be `-delete`.
+- 2026-11-27 Only commands read fully pass without asking (#725).
+- 2026-11-28 Follow links, and ask before writing git internals, talking to new addresses and writing git settings (#768). Why: the 11/27 security review of the whole app.
+- 2026-12-02 Only you answer permission cards for commands not read (#971, user decision).

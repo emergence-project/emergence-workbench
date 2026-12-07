@@ -1,0 +1,95 @@
+---
+id: permission-cards
+card: feature
+tier: core
+status: active
+definition: layout/agents
+component: 권한
+title: { ko: 권한과 허락 카드, en: Permissions and permission cards }
+goal:
+  ko: 사용자는 대화마다 에이전트가 묻지 않고 할 일을 정하고, 그 밖의 일은 허락 카드에서 한 번 · 늘 · 다르게 하라고 답한다.
+  en: You decide per conversation what an agent may do without asking, and answer everything else on a permission card with once, always, or do it differently.
+summary:
+  ko: 대화마다 권한(읽기 전용 · 묻기 · 계획 · 편집 자동 · 자동)을 고르고, 읽기 · 편집 · 실행 · 웹 보기는 토글로 묻지 않게 할 수 있습니다. 삭제 · 외부는 늘 한 번씩 묻습니다. 꺼진 일은 허락 카드로 묻고, 계획 카드는 사용자만 답합니다.
+  en: Each conversation picks a permission (Read only, Ask, Plan, Auto edit, Auto), and reading, editing, running and web viewing can be set not to ask with toggles. Deleting and outside actions always ask once. Anything switched off asks with a permission card, and only you answer plan cards.
+code:
+  - apps/server/src/agentPolicy.ts
+  - apps/server/src/agentChatCards.ts
+  - apps/server/src/agentStartTrust.ts
+  - apps/web/src/AgentAskDock.tsx
+  - apps/web/src/AgentPermTable.tsx
+  - apps/web/src/AgentPermSteps.tsx
+---
+<!-- ko -->
+- **권한 이름**: 대화마다 읽기 전용 · 묻기 · 계획 · 편집 자동 · 자동 가운데 하나를 고릅니다(12/1 전 이름 수동 · 편집 자동 수락). 앱은 명령을 하는 일(읽기 · 편집 · 삭제 · 실행 · 웹 보기 · 외부)로 나누어 판정합니다([명령 판정](#/about/agents/command-verdict)).
+- **이 대화의 권한**(10/29): 평소에는 권한 이름 한 줄만 보이고, 「상세 보기」로 펼친 표에서 읽기 · 편집 · 실행 · 웹 보기는 「자동 허용」 토글로 켜면 묻지 않고, 삭제 · 외부는 늘 한 번씩 묻습니다. 다만 OS 격리가 걸린 대화의 명령은 금지 목록에 있는 것 등을 빼고 묻지 않습니다(12/2, [명령의 OS 격리](#/about/agents/command-sandbox)).
+- 권한 이름을 고르면 토글이 그 기본값으로 맞춰집니다: 읽기 전용 · 계획은 읽기, 편집 자동은 읽기와 편집, 묻기는 모두 끔, 자동은 모두 켬입니다. 토글 하나를 바꾸면 이름이 「직접 정함」이 됩니다.
+- **허락 카드**: 꺼진 일을 하려 하면 허락 카드(하는 일 태그)가 뜨고 답할 때까지 기다립니다. 여러 개면 하나씩 넘기며 답하고, 긴 명령은 세 줄로 접히며, 대화 흐름에는 한 줄만 남습니다(11/30, 계획도). 답은 1 네 · 2 네, … 늘 · 3 아니요, 다르게 하라고 말하기(할 말을 적으면 에이전트가 그대로 읽음)입니다.
+  - 읽기 · 편집 · 웹 보기의 「늘」은 그 토글을 켭니다. 실행의 「늘」은 그 프로그램만 허락하고(「이 대화의 권한」에서 ×로 지움), 한 줄에 프로그램이 여럿이면 모두 허락된 때만 묻지 않습니다. 삭제 · 외부에는 「늘」이 없습니다.
+- **계획 카드**: 「계획」 권한의 대화는 계획 카드에 번호 붙은 답 셋으로 답합니다: 1 네, 편집 자동 · 2 하나씩 확인(편집마다 묻는 「묻기」 권한) · 3 아니요, 이렇게 바꿔서…(그 자리에 바꿀 것을 씀). 고른 답이 그 뒤의 권한이 되고, 숫자 키로도 고릅니다. 계획 카드는 사용자만 답합니다(카드에 적힘, 11/30).
+- **시작 권한**: 새 대화가 시작할 권한은 대화 종류마다 설정 › 에이전트 › 대화 기본 설정에서 고릅니다(12/1). Codex · Gemini는 에이전트마다 정한 **상한**보다 넓게 시작하지 않습니다. 대화 안에서 바꾼 권한은 그 대화에만 먹습니다.
+- **OS 격리**(11/27): 연구 프로젝트 · 지식 · 중앙 대화의 명령은 운영체제가 가둡니다. 쓰기 · 읽기 · 네트워크의 벽과 이 컴퓨터로 나가지 못하는 것(12/1)은 [명령의 OS 격리](#/about/agents/command-sandbox)에 있습니다.
+### 목적
+- 에이전트가 일하는 동안 사용자가 매번 묻는 카드에 붙잡히지 않으면서, 되돌릴 수 없는 일은 사용자가 정하게 합니다.
+### 의도
+- 묻지 않고 할 일은 하는 일의 갈래로 정하고, 삭제 · 밖으로 보내기는 늘 한 번 묻습니다. 계획처럼 방향을 정하는 답은 사용자만 합니다.
+### 종결 조건
+- 사용자는 권한과 허락 카드를 실제 연구에 쓴다.
+- 사용자는 대화마다 권한을 골라 에이전트가 묻는 횟수를 줄인다.
+- 사용자는 허락 카드에서 「늘」로 한 프로그램만 허락하고, 그 프로그램이 다시 묻지 않는 것을 본다.
+### 범위 밖
+- 삭제 · 외부에 「늘」을 두는 것. 이 둘은 늘 한 번씩 묻습니다.
+### 중단 조건
+- 사용자가 대화마다 권한을 고르지 않고 하나의 권한으로 모든 대화를 돌리기로 할 때.
+### 지킬 것
+- 삭제 · 외부는 어느 권한에서도 「늘」 없이 한 번씩 묻습니다(OS 격리 안의 명령은 격리 규칙을 따름).
+- 실행의 「늘」은 그 프로그램만 허락합니다. 한 줄에 다른 프로그램이 붙으면 다시 묻습니다.
+- 계획 카드와 읽지 못한 명령 카드는 사용자만 답합니다. 중앙이 대신 답하지 않습니다.
+- Codex · Gemini는 상한보다 넓게 시작하지 않습니다. 대화 안에서 바꾼 권한은 그 대화에만 먹습니다.
+### 결정
+- 2026-10-28 권한을 하는 일로 나눈다: 읽기 · 편집 · 실행 · 웹 보기는 자동 허용을 켤 수 있고, 삭제 · 외부는 늘 묻는다(#298).
+- 2026-10-29 「이 대화의 권한」은 이름 한 줄로 보이고, 토글은 「상세 보기」로 펼친다(#314).
+- 2026-11-21 실행의 「늘」이 뒤에 붙인 다른 프로그램까지 돌리지 않는다(#618).
+- 2026-11-23 권한에 「자동」을 더한다: 읽기 · 작업 폴더 명령 · 웹은 묻지 않고 크리티컬한 일만 묻는다(#667).
+- 2026-11-28 연구 · 지식 대화의 명령을 OS 격리 안에서 돌린다(#774).
+- 2026-11-30 허락 · 계획 카드를 입력란 바로 위에 모아 하나씩 답한다(#853).
+- 2026-11-30 계획 카드는 사용자만 답한다(#879).
+- 2026-12-01 계획 카드의 「네, 수동」을 「하나씩 확인」으로 바꾼다(#918). 까닭: 온전한 「네」가 아니라서.
+- 2026-12-01 시작 권한을 대화 종류마다 대화 기본 설정의 표에서 고른다(#933).
+
+<!-- en -->
+- **Permission names**: each conversation picks one of Read only, Ask, Plan, Auto edit and Auto (before 12/1 named Manual and Auto-accept edits). The app judges commands by what they do (read, edit, delete, run, web view, outside) ([Command checks](#/about/agents/command-verdict)).
+- **This conversation's permissions** (10/29) normally shows only the permission name, and "Details" opens a table: reading, editing, running and web viewing stop asking when their "Allow automatically" toggle is on, while deleting and outside actions always ask once. Commands in a conversation under OS isolation do not ask, except those on the blocked list and similar (12/2, [OS isolation for commands](#/about/agents/command-sandbox)).
+- Picking a permission name resets the toggles to its defaults: Read only and Plan turn on reading, Auto edit reading and editing, Ask none and Auto all. Changing one toggle renames it to "Custom".
+- **Permission cards**: when the agent tries something switched off, a permission card (with a tag for what it does) shows and waits for your answer. Several are answered one at a time, a long command folds to three lines, and only one line stays in the conversation (11/30, plans too). The answers are 1 Yes · 2 Yes, always … · 3 No, say what to do instead (what you type is read by the agent as it is).
+  - "Always" for reading, editing and web viewing turns that toggle on. "Always" for running allows only that program (remove it with × in This conversation's permissions), and a line with several programs runs without asking only when all of them are allowed. Deleting and outside actions have no "Always".
+- **Plan cards**: a conversation on Plan answers the plan card with three numbered answers: 1 Yes, auto edit · 2 Confirm one by one (Ask, which asks for each edit) · 3 No, change it like this… (type the change there). The chosen answer becomes the permission from then on, and number keys pick it too. Only you answer plan cards (the card says so, 11/30).
+- **Starting permission**: the permission a new conversation starts with is chosen per conversation kind in Settings › Agents › Conversation defaults (12/1). Codex and Gemini never start wider than the **limit** set for each agent. A permission changed inside a conversation applies to that conversation only.
+- **OS isolation** (11/27): the operating system confines the commands of research project, knowledge and Central conversations. The walls for writing, reading and the network, and why commands cannot reach this computer (12/1), are in [OS isolation for commands](#/about/agents/command-sandbox).
+### Purpose
+- Keep you from being held up by a card for every step while an agent works, and still leave the steps that cannot be undone to you.
+### Intent
+- What runs without asking is set by the kind of work, and deleting and sending outside always ask once. Answers that set direction, such as plans, are yours alone.
+### Done when
+- You actually use permissions and permission cards in your research.
+- You pick a permission per conversation and the agent asks less often.
+- You allow one program with "Always" on a card and see that program not ask again.
+### Out of scope
+- "Always" for deleting and outside actions. These two always ask once.
+### Stop when
+- You decide to run every conversation on one permission instead of picking per conversation.
+### Keep
+- Deleting and outside actions ask once in every permission, with no "Always" (commands inside OS isolation follow the isolation rules).
+- "Always" for running allows only that program. Another program added to the line asks again.
+- Only you answer plan cards and cards for commands that could not be read. Central does not answer them.
+- Codex and Gemini never start wider than their limit. A permission changed inside a conversation applies to that conversation only.
+### Decisions
+- 2026-10-28 Permissions are split by what is done: reading, editing, running and web viewing can be allowed automatically, while deleting and outside actions always ask (#298).
+- 2026-10-29 "This conversation's permissions" shows the name on one line, and the toggles open with "Details" (#314).
+- 2026-11-21 "Always" for running does not run other programs added to the line (#618).
+- 2026-11-23 Add the "Auto" permission: reading, work-folder commands and the web do not ask; only critical steps ask (#667).
+- 2026-11-28 Commands in research and knowledge conversations run inside OS isolation (#774).
+- 2026-11-30 Permission and plan cards gather right above the input box and are answered one at a time (#853).
+- 2026-11-30 Only you answer plan cards (#879).
+- 2026-12-01 "Yes, manual" on the plan card becomes "Confirm one by one" (#918). Why: it was not a full "yes".
+- 2026-12-01 The starting permission is chosen per conversation kind in the Conversation defaults table (#933).

@@ -1,0 +1,75 @@
+---
+id: mockups-in-chat
+card: feature
+tier: core
+status: active
+definition: layout/agents
+component: 맡기는 대화
+title: { ko: 시안을 대화에서 바로, en: Mockups right in the conversation }
+goal:
+  ko: 사용자는 앱 고치기 대화가 만든 화면 시안을 대화 안에서 크게 보고, 그 자리에서 고칠 것을 지시하고, 화면을 바꾸기 전에 진행을 정한다.
+  en: You view an app fix's screen mockups large inside the conversation, give instructions on them in place, and decide whether to go ahead before the screen changes.
+summary:
+  ko: 앱 고치기 대화는 화면 시안을 작업 폴더의 mockups/에 그림(과 html)으로 만들고, 대화 글에 그 경로가 나오면 시안이 그 아래에 보입니다. 크게 본 시안 옆에서 바로 지시하고, 화면을 바꾸기 전에는 시안 카드로 사용자에게만 진행을 묻습니다.
+  en: An app fix makes screen mockups as pictures (and html) in mockups/ of its work folder, and when that path appears in the conversation the mockup shows under it. You give instructions next to the large view, and before changing a screen the agent asks you alone with a mockup card.
+code:
+  - apps/web/src/Mockups.tsx
+  - apps/server/src/agentMockupChats.ts
+  - apps/server/src/agentMockupAsk.ts
+  - apps/server/src/agentMockupText.ts
+---
+<!-- ko -->
+- **시안을 대화에서 바로**(11/19): 앱 고치기 대화는 화면 시안을 자기 작업 폴더의 `mockups/`에 그림(png)과, 있으면 html로 만들고 그 경로를 글과 보고에 적습니다. 대화 글 · 내 지시에 그 경로가 나오면 글 아래에 시안 그림이 작게 보이고, 누르면 앱 안에서 크게 봅니다. 「새 창에서 열기」는 html이, 없으면 그림이 열립니다.
+- **시안 지시**(11/23): 크게 본 시안 옆에 고칠 것을 적어 보내면 이 대화에 「시안 이름: 한 말」로 지시가 갑니다. 일하는 중이면 그 차례에 섞어 읽고, 쉬는 중이면 새 차례를 엽니다.
+- 앱은 그 대화 작업 폴더의 `mockups/` 안 그림 · html만 내주고, 그 밖을 가리키는 파일은 막습니다.
+- PR을 합치거나 대화를 보관해 작업 폴더를 치운 뒤에도(11/25) 시안은 앱 설정 폴더에 남아 대화에서 그대로 보이고, 대화를 지우면 함께 지웁니다.
+- **시안 카드**(11/30): 화면을 바꾸기 전에는 시안 카드로 사용자에게만 진행을 묻습니다. 중앙은 시안 카드에 답하지 않습니다.
+### 목적
+- 화면을 바꾸기 전에 사용자가 시안을 보고 고칠 것을 말하고, 진행을 정합니다.
+### 의도
+- 시안은 대화 안에서 보고 그 자리에서 지시합니다. 화면을 바꿀지는 사용자만 정합니다.
+### 종결 조건
+- 사용자는 대화 속 시안을 실제 연구에 쓴다.
+- 사용자는 크게 본 시안 옆에서 고칠 것을 적어 보낸다.
+- 사용자는 작업 폴더를 치운 뒤에도 그 대화의 시안을 다시 본다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 사용자가 시안을 대화 밖(디자인 도구 · 웹 견본)에서만 보는 편이 낫다고 판단할 때.
+### 지킬 것
+- 앱은 그 대화 작업 폴더의 `mockups/` 안 그림 · html만 내줍니다. 그 밖을 가리키는 파일은 막습니다.
+- 시안 카드는 사용자만 답합니다.
+- 작업 폴더를 치워도 시안은 남기고, 대화를 지울 때 함께 지웁니다.
+### 결정
+- 2026-11-19 대화 글에 나온 시안(`mockups/`)을 그 아래 그림으로 보이고, 크게 보기 · 새 창 링크를 둔다(#468).
+- 2026-11-23 크게 본 시안에서 바로 에이전트에게 지시한다(#641).
+- 2026-11-25 끝난 앱 고치기 대화의 작업 폴더와 브랜치를 저절로 치우고 시안은 남긴다(#689).
+- 2026-11-30 화면 시안은 사용자만 답하는 카드로 묻는다(#877).
+
+<!-- en -->
+- **Mockups right in the conversation** (11/19): an app fix puts screen mockups in `mockups/` of its work folder as a picture (png) and, if it made one, html, and writes the path in its text and report. When that path appears in an agent's text or your message, a small picture of the mockup shows under it; click it to view it large in the app. "Open in a new window" opens the html, or the picture when there is no html.
+- **Mockup instructions** (11/23): type what to change next to the large mockup and send it, and it goes to this conversation as "Mockup name: your words". If the agent is working it is read within the current turn; if idle, it starts a new turn.
+- The app serves only pictures and html inside `mockups/` of that conversation's work folder and blocks files that point elsewhere.
+- After the work folder is cleared when the pull request is merged or the conversation is archived (11/25), mockups stay in the app settings folder and still show in the conversation; deleting the conversation deletes them too.
+- **Mockup card** (11/30): before changing a screen, the agent asks you alone, with a mockup card, whether to go ahead. Central does not answer mockup cards.
+### Purpose
+- Before a screen changes, you see the mockup, say what to change, and decide whether to go ahead.
+### Intent
+- Mockups are viewed inside the conversation and instructions are given in place. Only you decide whether a screen changes.
+### Done when
+- You actually use mockups in conversations in your research.
+- You type what to change next to a large mockup and send it.
+- You see a conversation's mockups again after its work folder was cleared.
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- You decide it is better to view mockups only outside the conversation (a design tool or web samples).
+### Keep
+- The app serves only pictures and html inside `mockups/` of that conversation's work folder. Files that point elsewhere are blocked.
+- Only you answer mockup cards.
+- Mockups stay when the work folder is cleared, and go when the conversation is deleted.
+### Decisions
+- 2026-11-19 Mockups (`mockups/`) named in a conversation show as pictures under the text, with a large view and a new-window link (#468).
+- 2026-11-23 You instruct the agent right from the large mockup view (#641).
+- 2026-11-25 Finished app fixes clear their work folder and branch by themselves and keep the mockups (#689).
+- 2026-11-30 Screen mockups ask with a card only you answer (#877).

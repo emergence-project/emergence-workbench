@@ -1,29 +1,60 @@
 ---
 id: agents
-kind: reference
-title: { ko: 에이전트, en: Agents }
+card: definition
+tier: core
+title: { ko: 에이전트와 함께 일하기, en: Working with agents }
 summary:
-  ko: 일을 맡긴 코딩 에이전트(Claude · Codex)와의 대화입니다. 대화는 이 컴퓨터에 있고, 다른 컴퓨터에는 줄인 사본이 읽기 전용으로 보입니다.
-  en: Conversations with the coding agents (Claude, Codex) you hand work to. Conversations live on this computer; other computers see a shortened read-only copy.
+  ko: 코딩 에이전트(Claude · Codex · Gemini)에게 연구 일과 앱 고치기를 맡기고 결과를 받습니다. 에이전트는 앱의 안전 규칙을 거쳐서만 연구 파일에 닿고, 낸 것은 사람이 승인해야 쌓입니다.
+  en: You hand research work and app fixes to coding agents (Claude, Codex, Gemini) and get the results. Agents reach research files only through the app's safety rules, and what they produce is kept only after a person approves it.
 ---
 <!-- ko -->
-- **정의** — 앱 안에서 에이전트에게 일을 맡기고 결과를 받는 대화. 에이전트는 앱의 안전 규칙을 거쳐 연구 파일을 읽고 고칩니다.
-- **하위 요소**
-  - **대화** (레일 › 에이전트 · 오른쪽 레일 › 대화) — 고른 프로젝트 하나를 고치는 대화. 프로젝트마다 모아 보고, 기록의 질문 · 지시에서도 엽니다. 에이전트 화면의 왼쪽 사이드바는 머리줄 「에이전트」(새 대화 · 목록 · 목차 · ⋯ 안에 대상 · 여러 개 고르기, 11/30) 아래 중앙과 상태 묶음(내 차례 · 작업 중 · 대기 · 종료, 빈 묶음은 숨김)이고, 오른쪽 사이드바는 머리줄에 지금 칸의 이름(이 대화 · 작업 현황 · 변경사항, ⋯ 안에 터미널)과 칸을 바꾸는 보기 단추가 있습니다(11/29).
-  - **권한** (대화 입력란의 권한 고르기 · 오른쪽 사이드바 「이 대화」 칸의 「이 대화의 권한」) — 대화마다 읽기 전용 · 묻기 · 계획 · 편집 자동 · 자동 가운데 하나를 고르고(12/1 전 이름 수동 · 편집 자동 수락), 읽기 · 편집 · 삭제 · 실행 가운데 무엇을 묻지 않고 하게 할지는 「이 대화의 권한 › 상세 보기」에서 줄마다 정합니다. 허락이 필요한 일은 대화 안의 카드로 묻습니다.
-  - **중앙 대화** (에이전트 화면) — 프로젝트를 가리지 않는 대화. 여러 대화의 겹침을 중재하고 앱을 고치는 일도 맡습니다.
-  - **터미널** (에이전트 대화 창 안) — 이 컴퓨터의 셸. 대화의 셸 명령을 여기서 바로 실행합니다.
-  - **에이전트 입구 (MCP)** (화면 밖) — 앱 밖의 에이전트가 앱 서버를 거쳐 읽고 고치는 통로.
-- **저장 위치** — 이 컴퓨터의 앱 설정 폴더 `agent-chats/`. 다른 컴퓨터와는 개인 저장소의 `_chats/<컴퓨터>/`에 올린 줄인 사본으로 나눕니다. 형식은 `docs/repo-format.md` §11.
-- **자세히** — [에이전트와 안전](#/about/agents)
+- 대화 기록은 연구 저장소가 아니라 이 컴퓨터의 앱 설정 폴더 `agent-chats/`에 있습니다. 다른 컴퓨터와는 개인 저장소의 `_chats/<컴퓨터>/`에 올린 줄인 사본으로 나누고, 그 사본은 읽기만 합니다. 형식은 `docs/repo-format.md` §11입니다.
+- 명령이 무엇에 닿는지와 중앙이 무엇을 사용자에게 남기는지는 약속 쪽의 [명령의 OS 격리](#/about/agents/command-sandbox)와 [중앙이 하는 것과 남기는 것](#/about/agents/central-rules)에 있습니다.
+### 목적
+- 에이전트에게 연구 일과 앱 고치기를 맡기고 결과를 받습니다.
+### 의도
+- 에이전트는 안전 규칙(권한 판정 · OS 격리 · 잡은 파일)을 거쳐서만 연구 파일에 닿고, 에이전트가 낸 것은 사람이 승인해야 쌓입니다.
+### 구성요소
+- **맡기는 대화** — 프로젝트 하나에 일 하나를 맡기는 대화. 레일 › 에이전트와 프로젝트의 오른쪽 사이드바 › 에이전트에서 봅니다.
+- **중앙 대화** — 맥에 하나인, 프로젝트를 가리지 않는 대화. 하위 대화를 열어 일을 나누고 겹침을 중재합니다. 에이전트 목록 맨 위에서 봅니다.
+- **권한** — 대화마다 에이전트가 묻지 않고 할 일과 허락 카드. 입력란의 권한 고르기와 「이 대화」 칸의 「이 대화의 권한」에서 봅니다.
+- **터미널** — 이 컴퓨터의 셸. 에이전트 대화 창 안에서 엽니다.
+- **백그라운드 일** — 하위 에이전트와 뒤에서 도는 명령 · 모니터. 대화의 「작업 현황」 칸에서 봅니다.
+- **대화가 도는 계정** — 대화를 돌리는 Claude · Codex 계정과 그 한도. 설정 › 에이전트에서 봅니다.
+- **앱 밖의 연결** — 앱 밖의 에이전트가 앱을 읽고 고치는 길(MCP · 지침 · 상태 알리기). 화면 밖에 있고, 설정 › 에이전트 › 에이전트 도구와 연결에서 봅니다.
+### 지킬 것
+- 에이전트는 노트를 앱 도구로만 고치고, 고친 것은 수정 검토에 오릅니다. 파일을 바로 덮어쓰지 않습니다.
+- 결과를 만든 에이전트는 자기 결과를 승인하지 않습니다. 승인은 사용자가 합니다.
+- 대화 기록은 연구 저장소에 넣지 않습니다.
+- 단체방 · 토론은 선택 확장(실험)이고 새 설치에서 꺼져 있습니다. 그 밖의 구성요소는 본체입니다.
+### 결정
+- 2026-10-21 에이전트 대화를 앱 안에 두고, 프로젝트마다 범위 · 잡은 파일 · 허락 카드를 단다(#229).
+- 2026-11-16 맥에 하나인 중앙 대화가 하위 대화를 열어 일을 맡긴다(#443).
+- 2026-11-20 대화 기록은 개인 저장소에 줄인 사본으로 올리고, 다른 컴퓨터에서는 읽기만 한다(#525).
+- 2026-12-02 단체방 · 토론은 실험이라 새 설치에서 꺼 둔다(#974).
 
 <!-- en -->
-- **Definition**: a conversation inside the app where you hand work to an agent and get the result. Agents read and edit research files through the app's safety rules.
-- **Parts**
-  - **Conversation** (Rail › Agents · Right rail › Chat): a conversation that edits one chosen project. Gathered per project, and also opened from questions and instructions in Records. On the Agents screen the left sidebar has the header "Agents" (new conversation · list · Contents · target and pick-several inside ⋯, 11/30) with Central and the status groups below it (Your turn · Working · Queued · Done, empty groups hidden), and the right sidebar's header names the current view (This conversation · Work status · Changes, with Terminal inside ⋯) with view buttons to switch (11/29).
-  - **Permissions** (the permission picker in the input box · "This conversation's permissions" in the This conversation view of the right sidebar): each conversation picks Read only, Ask, Plan, Auto edit or Auto (Manual and Auto-accept edits before 12/1), and "This conversation's permissions › Details" sets, row by row, which of reading, editing, deleting and running happen without asking. Anything that needs permission is asked with a card inside the conversation.
-  - **Central conversation** (Agents screen): a conversation across projects. It mediates overlapping conversations and also takes on fixing the app.
-  - **Terminal** (inside the agent conversation window): this computer's shell. Shell commands from a conversation run here directly.
-  - **Agent entry (MCP)** (outside the screen): the way agents outside the app read and edit through the app server.
-- **Where it is stored**: this computer's app settings folder, `agent-chats/`. Other computers get a shortened copy pushed to `_chats/<computer>/` in the personal repository. Format: `docs/repo-format.md` §11.
-- **In detail**: [Agents and safety](#/about/agents)
+- Conversation records live in this computer's app settings folder, `agent-chats/`, not in the research repository. Other computers get a shortened copy in `_chats/<computer>/` of the personal repository, and that copy is read-only. Format: `docs/repo-format.md` §11.
+- What commands can reach, and what Central leaves to you, are in the Commitments sections [OS isolation for commands](#/about/agents/command-sandbox) and [What Central does and leaves](#/about/agents/central-rules).
+### Purpose
+- Hand research work and app fixes to agents and get the results.
+### Intent
+- Agents reach research files only through the safety rules (permission checks, OS isolation, claimed files), and what an agent produces is kept only after a person approves it.
+### Components
+- **Delegated conversations** — a conversation that hands one task in one project to an agent. Seen in Rail › Agents and in a project's right sidebar › Agent.
+- **Central conversation** — one conversation per Mac, across projects. It opens sub-conversations to share out work and mediates overlaps. Seen at the top of the agent list.
+- **Permissions** — what an agent may do without asking in each conversation, and the permission cards. Seen in the permission picker of the input box and in "This conversation's permissions" in the This conversation view.
+- **Terminal** — this computer's shell. Opened inside the agent conversation window.
+- **Background work** — sub-agents and commands or monitors that run in the background. Seen in the Work status view of a conversation.
+- **Conversation accounts** — the Claude and Codex accounts that run conversations, and their limits. Seen in Settings › Agents.
+- **Outside connections** — the ways agents outside the app read and edit through it (MCP, guides, status reports). Not on a screen; seen in Settings › Agents › Agent tools and connections.
+### Keep
+- Agents edit notes only through the app tools, and the edits go to edit review. They do not overwrite files directly.
+- The agent that made a result does not approve it. You approve it.
+- Conversation records do not go into the research repository.
+- Group room and debate are an optional extension (an experiment) and are off on a new install. The other components are core.
+### Decisions
+- 2026-10-21 Agent conversations live inside the app, with scope, claimed files and permission cards per project (#229).
+- 2026-11-16 One central conversation per Mac opens sub-conversations and hands work to them (#443).
+- 2026-11-20 Conversation records go to the personal repository as a shortened copy, read-only on other computers (#525).
+- 2026-12-02 Group room and debate are an experiment, so they are off on a new install (#974).

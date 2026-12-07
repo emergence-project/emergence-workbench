@@ -1,0 +1,81 @@
+---
+id: auto-compact
+card: feature
+tier: core
+status: active
+definition: layout/agents
+component: 맡기는 대화
+title: { ko: 자동 압축과 컨텍스트 아끼기, en: Auto-compact and saving context }
+goal:
+  ko: 사용자는 긴 대화를 이어 가도 차례마다 드는 값이 커지지 않고, 압축한 뒤에도 에이전트가 내 지시와 결정을 잃지 않는 것을 본다.
+  en: You keep a long conversation going without each turn growing more costly, and the agent keeps your instructions and decisions after compaction.
+summary:
+  ko: 컨텍스트가 모델 창의 정한 %(중앙 15% · 그 밖 30%)만큼 차면 앞 내용을 압축해 이어 가고, 압축한 뒤에는 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙입니다. 짧은 물음은 /곁으로 하위 모델에 묻고, 찾기는 작은 모델의 하위 에이전트가 맡습니다.
+  en: When the context fills a set % of the model window (15% for Central, 30% for others), earlier turns are compacted and the conversation goes on, and after compaction the first instruction and later instructions and decisions are attached again word for word. Short questions go to a smaller model with /곁, and searching goes to a sub-agent on a small model.
+code:
+  - apps/server/src/agentCompact.ts
+  - apps/server/src/agentContextUsage.ts
+---
+<!-- ko -->
+- 컨텍스트가 모델 창의 정한 %만큼 차면 앞 내용을 압축해 이어 가고, 대화에 「앞 내용을 압축해 이어 갑니다 · 컨텍스트 30만 → 1만」 줄이 남습니다. 압축한 뒤에는 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙입니다(12/1, 중앙은 빼고).
+- **압축 창**: 차례 끝 줄 「컨텍스트 87k / 333k」는 지금 들고 있는 크기와 압축 창(자동 압축이 시작되는 양 + Claude Code가 남겨 두는 버퍼 약 3.3만, 12/2. 그 전에는 요약하는 선)입니다. 이번 차례에 처리한 토큰 합(요청마다 앞 내용을 다시 읽은 몫까지 더해 수십만이 되기도 함)은 가리키면 보입니다. 「이 대화」 칸의 막대도 같은 압축 창으로 잽니다([이 대화 칸](#/about/agents/this-conversation)).
+- **자동 압축 기준**(12/2 사용자 결정 「대화 종류별로, 퍼센트로」): 설정 › 에이전트 › 권한과 자동화 범위 › 앱이 정하는 값의 「자동 압축 기준」은 중앙 대화와 그 밖의 대화(프로젝트 · 하위 대화 · 앱 고치기 · 피드백 처리 등 중앙이 아닌 모든 대화) 두 줄이고, 모델 컨텍스트 창 전체의 %를 10 · 15 · 20 · 30 · 50% 가운데 고릅니다. 줄 설명에 지금 모델이면 몇 토큰에서 압축하는지 적습니다.
+  - 처음 값은 중앙 15% · 그 밖 30%입니다(지금 모델은 창이 100만이라 15만 · 30만 토큰). 잰 값이 아니라 판단입니다: 중앙은 일이 자주 바뀌어 일찍 줄이고, 한 가지 일을 길게 하는 대화는 앞 맥락을 오래 둡니다. 높일수록 한 차례가 비쌉니다.
+  - 앱은 「% × 모델 창」에 Claude Code가 남기는 응답 몫(약 3.3만)을 더해 Claude Code의 자동 압축 창(`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, 10만 아래로는 내리지 않음)으로 넘겨 그 %에서 압축하게 합니다. 모델 창은 첫 차례 전에는 100만으로 보고, 그 뒤에는 차례 결과의 창입니다. Claude Code의 % 변수(`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`)는 창 전체가 아니라 응답 몫을 뺀 창의 %이고 기본 선보다 올리지 못해 쓰지 않습니다.
+  - 12/2 첫 판에는 모든 대화가 한 토큰 창(처음 값 20만 = 약 16.7만에서 요약)이었습니다. 그 값을 직접 고른 맥은 요약하던 자리에 가장 가까운 %로 두 줄 모두 옮깁니다(같은 거리면 높은 쪽. 15만 → 10%, 20만 → 15%, 30만 → 30%). 고르지 않은 맥은 새 처음 값입니다. 바꾼 값은 다음 차례부터 먹고, 서버와 맞춘 맥이면 서버의 값입니다.
+- **곁 질문**: 「$6.29는 뭐야?」 같은 짧은 질문은 `/곁 질문`으로 하면 하던 일을 멈추지 않고, 작은 모델이 이 대화의 요약만 보고 따로 답합니다. 그 답은 에이전트의 컨텍스트에 들지 않습니다.
+- **찾기는 하위 에이전트가**: 여러 파일을 찾거나 큰 파일을 읽는 일은 작은 모델(Haiku)의 하위 에이전트가 맡아 찾은 것만 돌려주므로, 대화의 컨텍스트가 덜 커집니다.
+### 목적
+- 긴 대화가 차례마다 앞 내용 전체를 다시 읽어 드는 값을 줄입니다.
+### 의도
+- 대화 종류마다 알맞은 때에 압축하고, 압축해도 사용자의 지시와 결정은 원문으로 남깁니다. 기준은 대화마다가 아니라 설정 한 곳에서 정합니다.
+### 종결 조건
+- 사용자는 자동 압축을 실제 연구에 쓴다.
+- 사용자는 압축한 뒤에도 에이전트가 첫 지시와 결정을 지키는 것을 본다.
+- 사용자는 설정 한 곳에서 대화 종류별 압축 기준을 고른다.
+### 범위 밖
+- 대화마다 압축 기준을 바꾸는 것(12/2 결정: 기준은 설정에서만 바꾸고 「이 대화」 칸에서는 보기만 한다).
+### 중단 조건
+- 사용자가 압축 없이 긴 대화를 그대로 두는 편이 낫다고 판단할 때.
+### 지킬 것
+- 압축한 뒤 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙입니다(중앙은 빼고).
+- 자동 압축 창을 10만 토큰 아래로 내리지 않습니다.
+- 곁 질문의 답은 에이전트의 컨텍스트에 넣지 않습니다.
+### 결정
+- 2026-11-24 요약을 일찍 하고, 컨텍스트는 요약하는 선을 기준으로 보인다(#669). 까닭: 에이전트 맥락을 아끼려고.
+- 2026-12-01 자동 요약 뒤 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙인다(#895).
+- 2026-12-02 설정 › 권한과 자동화 범위에서 자동 압축 기준을 고른다(#946).
+- 2026-12-02 자동 압축 기준을 중앙 대화와 그 밖의 대화 둘로, 모델 창의 퍼센트로 정한다(#981, 사용자 결정, 시안 i-pct).
+- 2026-12-02 컨텍스트는 쓴 양 / 압축 창으로 보이고, 말은 「요약」 대신 「압축」으로 한다(#984).
+
+<!-- en -->
+- When the context fills a set % of the model window, earlier turns are compacted and the conversation goes on, leaving the line "Compacting earlier turns and continuing · context 300k → 10k". After compaction the first instruction and later instructions and decisions are attached again word for word (12/1; not Central).
+- **Compaction window**: the turn-end line "Context 87k / 333k" shows the size held now and the compaction window (where auto-compact starts plus the buffer of about 33k that Claude Code keeps, 12/2; before, the line where summarizing started). The total tokens handled in this turn (which can reach hundreds of thousands, as each request rereads earlier turns) shows on hover. The bar in the This conversation view uses the same compaction window ([This conversation view](#/about/agents/this-conversation)).
+- **Auto-compact at** (12/2 user decision "per conversation kind, as a percentage"): "Auto-compact at" in Settings › Agents › Permissions and automation › Values the app sets has two rows, Central and other conversations (projects, sub-conversations, app fixes, feedback handling and every conversation that is not Central), and each picks a % of the whole model context window from 10, 15, 20, 30 and 50%. Each row says at how many tokens the current model compacts.
+  - The defaults are 15% for Central and 30% for others (150k and 300k tokens with today's 1M window). They are a judgment, not a measurement: Central changes tasks often and trims early, while a conversation on one long task keeps its earlier context longer. A higher value makes each turn cost more.
+  - The app adds Claude Code's reserved answer share (about 33k) to "% × model window" and passes it as Claude Code's auto-compact window (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, never below 100k) so compaction starts at that %. The model window counts as 1M before the first turn and is the window the turn reports after that. Claude Code's % variable (`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`) is a % of the window minus the answer share, not of the whole window, and cannot go above the default line, so it is not used.
+  - The first version on 12/2 had one token window for every conversation (default 200k, summarizing at about 167k). A Mac where that value was picked moves both rows to the % closest to where it summarized (the higher on a tie: 150k → 10%, 200k → 15%, 300k → 30%). A Mac that never picked gets the new defaults. A changed value applies from the next turn, and on a Mac synced with a server it is the server's value.
+- **Side questions**: a short question like "what is $6.29?" asked with `/곁 question` does not stop the work; a small model answers it separately from this conversation's summary alone. The answer does not enter the agent's context.
+- **Sub-agents search**: searching many files or reading a large file goes to a sub-agent on a small model (Haiku) that returns only what it found, so the conversation's context grows less.
+### Purpose
+- Cut the cost of a long conversation rereading everything before it on every turn.
+### Intent
+- Compact at the right time for each kind of conversation, and keep your instructions and decisions word for word after compacting. The threshold is set in one place in Settings, not per conversation.
+### Done when
+- You actually use auto-compact in your research.
+- You see the agent keep the first instruction and your decisions after compaction.
+- You set the compaction threshold per kind of conversation in one place in Settings.
+### Out of scope
+- Changing the threshold per conversation (12/2 decision: it is changed only in Settings and only shown in the This conversation view).
+### Stop when
+- You decide it is better to leave long conversations uncompacted.
+### Keep
+- After compaction the first instruction and later instructions and decisions are attached again word for word (not Central).
+- The auto-compact window never goes below 100k tokens.
+- The answer to a side question never enters the agent's context.
+### Decisions
+- 2026-11-24 Summarize earlier and show the context against the line where summarizing starts (#669). Why: to save the agent's context.
+- 2026-12-01 After automatic summarizing, the first instruction and later instructions and decisions are attached again word for word (#895).
+- 2026-12-02 The auto-compact threshold is chosen in Settings › Permissions and automation (#946).
+- 2026-12-02 The threshold has two rows, Central and other conversations, as a % of the model window (#981, user decision, mockup i-pct).
+- 2026-12-02 The context shows as used / compaction window, and the wording is "compact" instead of "summarize" (#984).

@@ -1,0 +1,74 @@
+---
+id: other-computers
+card: feature
+tier: core
+status: active
+definition: layout/agents
+component: 맡기는 대화
+title: { ko: 다른 컴퓨터의 대화, en: Conversations from your other computers }
+goal:
+  ko: 사용자는 다른 맥에서 돌린 대화를 이 맥에서 읽고, 필요하면 이 맥에서 이어 한다.
+  en: You read conversations run on another Mac on this Mac, and continue them here when needed.
+summary:
+  ko: 맞추기가 대화 기록의 줄인 사본을 개인 저장소에 올려, 다른 컴퓨터의 대화가 컴퓨터마다 묶여 읽기만으로 보입니다. 「이 컴퓨터에서 이어 하기」는 같은 설정으로 이 컴퓨터에 새 대화를 열고 앞 줄을 옮깁니다. 서버로 정한 컴퓨터가 있으면 목록은 서버의 대화입니다.
+  en: Sync puts a shortened copy of conversation records in the personal repository, so conversations from other computers show read-only, grouped per computer. "Continue on this computer" opens a new conversation here with the same settings and copies the earlier lines. With a computer set as the server, the list shows the server's conversations.
+code:
+  - apps/server/src/agentShare.ts
+  - apps/web/src/AgentForeign.tsx
+  - apps/web/src/ChatHere.tsx
+---
+<!-- ko -->
+- **다른 컴퓨터의 대화**(11/20): 맞추기가 대화 기록을 개인 저장소에 올리므로, 맥미니에서 돌린 대화도 맥북 보관함에 「맥미니에서」처럼 컴퓨터마다 묶여 보입니다. 내 지시 · 에이전트 글 · 고친 파일 이름만 올리고, 도구를 쓴 기록과 고친 내용은 올리지 않습니다. 이 컴퓨터에서는 읽기만 합니다.
+- **이 컴퓨터에서 이어 하기**: 같은 프로젝트 · 범위 · 설정으로 이 컴퓨터에 새 대화가 열리고 앞 줄이 옮겨집니다. 에이전트의 세션은 컴퓨터마다라 옮기지 않고, 첫 지시에 앞 대화를 붙여 넘깁니다. 그래서 에이전트는 앞에서 읽은 파일 내용은 기억하지 못하고 필요하면 다시 읽습니다. 그 프로젝트가 이 컴퓨터에 없으면 프로젝트를 받은 뒤에 이어 갑니다.
+- 다른 컴퓨터의 중앙 대화는 이 컴퓨터에 중앙이 이미 있으면 이어 오지 않습니다(중앙은 컴퓨터에 하나, 11/26).
+- **서버를 쓰는 맥**: 서버로 정한 컴퓨터가 있으면 목록은 서버의 대화이고, 이 맥에서 돈 대화는 「이 맥」 태그로 함께 보입니다. 새 대화가 도는 곳은 새 대화에서 고릅니다(설정 › 고급 › 여러 기기로 쓰기).
+- **피드백 돕기**(11/23): 서버가 아닌 맥이 피드백 돕기를 켜 두면, 서버의 자리가 찼을 때 서버가 넘치는 피드백 대화를 그 맥에 맡겨 그 맥에서 돕니다.
+### 목적
+- 맥 여러 대에서 일해도 다른 맥에서 맡긴 일의 경과를 보고 이어 갑니다.
+### 의도
+- 다른 컴퓨터의 대화는 읽기만 하고, 이어 하려면 이 컴퓨터에 새 대화를 엽니다. 개인 저장소에는 지시와 답과 파일 이름만 올리고, 도구 기록과 고친 내용은 올리지 않습니다.
+### 종결 조건
+- 사용자는 다른 컴퓨터의 대화를 실제 연구에 쓴다.
+- 사용자는 맥미니에서 돌린 대화를 맥북에서 읽는다.
+- 사용자는 다른 컴퓨터의 대화를 이 컴퓨터에서 이어 한다.
+### 범위 밖
+- 에이전트 세션을 컴퓨터 사이에 옮기는 것. 세션은 컴퓨터마다이고, 이어 할 때 앞 대화를 첫 지시에 붙입니다.
+### 중단 조건
+- 사용자가 모든 대화를 서버 한 곳에서만 돌리기로 할 때.
+### 지킬 것
+- 다른 컴퓨터의 대화는 이 컴퓨터에서 읽기만 합니다.
+- 개인 저장소에는 내 지시 · 에이전트 글 · 고친 파일 이름만 올립니다. 도구 기록과 고친 내용은 올리지 않습니다.
+- 중앙은 컴퓨터에 하나입니다. 다른 컴퓨터의 중앙을 이어 와 둘이 되게 하지 않습니다.
+### 결정
+- 2026-11-20 다른 컴퓨터에서 돌린 대화를 보관함에서 읽기만으로 보고, 이 컴퓨터에서 이어 한다(#525, 사용자 결정 「읽기만 보이게」).
+- 2026-11-20 대화 목록에 서버 대화와 이 맥 대화를 함께 보인다(#538).
+- 2026-11-23 서버의 자리가 차면 넘치는 피드백을 피드백 돕기를 켠 맥에 맡긴다(#643).
+- 2026-11-26 다른 컴퓨터의 중앙을 이어 오면 중앙이 둘이 되던 것을 고친다(#701).
+
+<!-- en -->
+- **Conversations from your other computers** (11/20): sync uploads conversation records to your personal repository, so a conversation run on the Mac mini also shows in the MacBook archive, grouped per computer ("On Mac mini"). Only your messages, the agent's text and the names of changed files go up, not tool lines or the edits themselves. On this computer they are read-only.
+- **Continue on this computer** opens a new conversation here with the same project, scope and settings and copies the earlier lines. The agent's session stays on its computer and is not moved; the earlier conversation is attached to the first message instead. So the agent does not remember file contents it read before and reads them again when needed. If the project is not on this computer, it continues after the project is downloaded.
+- Another computer's central conversation is not carried over when this computer already has a Central (one Central per computer, 11/26).
+- **A Mac that uses a server**: with a computer set as the server, the list shows the server's conversations, and conversations that ran on this Mac show too with a "This Mac" tag. Where a new conversation runs is picked in the new conversation (Settings › Advanced › Using several devices).
+- **Feedback help** (11/23): when a Mac that is not the server turns on feedback help, the server hands overflow feedback conversations to that Mac when its own slots are full, and they run there.
+### Purpose
+- Follow and continue work handed off on another Mac when you work on several Macs.
+### Intent
+- Conversations from other computers are read-only; to continue one, open a new conversation on this computer. Only messages, answers and file names go to the personal repository, not tool lines or edits.
+### Done when
+- You actually use conversations from other computers in your research.
+- You read on the MacBook a conversation run on the Mac mini.
+- You continue another computer's conversation on this computer.
+### Out of scope
+- Moving an agent session between computers. Sessions stay per computer, and continuing attaches the earlier conversation to the first message.
+### Stop when
+- You decide to run every conversation on the server alone.
+### Keep
+- Conversations from other computers are read-only on this computer.
+- Only your messages, the agent's text and the names of changed files go to the personal repository. Tool lines and edits do not.
+- There is one Central per computer. Carrying over another computer's Central never makes two.
+### Decisions
+- 2026-11-20 Conversations run on another computer show read-only in the archive and can be continued on this computer (#525, user decision "show them read-only").
+- 2026-11-20 The conversation list shows the server's conversations and this Mac's together (#538).
+- 2026-11-23 When the server's slots are full, overflow feedback goes to a Mac with feedback help on (#643).
+- 2026-11-26 Fix carrying over another computer's Central making two Centrals (#701).
