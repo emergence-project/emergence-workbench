@@ -85,15 +85,16 @@ export function RecentChats({ onAll, line }: { onAll(): void; line(c: ChatRow): 
   )
 }
 
-/** 다른 앱의 보일 이름 (서버 appWorktree.ts otherApps의 name과 같게, 11/20). 목록에 없는 앱은 id 그대로 */
-const OTHER_APP_NAMES: Record<string, string> = { qcad: 'QuantumCAD' }
+/** 다른 앱의 보일 이름: 서버가 대화 목록과 함께 보낸 것(appWorktree.ts otherApps의 name)을 기억한다 (12/7, 이름을 화면 코드에 두지 않음). 모르는 앱은 id 그대로 */
+const OTHER_APP_NAMES = new Map<string, string>()
+export const rememberOtherApps = (apps: readonly { id: string; name: string }[]) => { for (const a of apps) OTHER_APP_NAMES.set(a.id, a.name) }
 /** 고칠 다른 앱의 이름 (scope.app) */
-export const otherAppName = (id: string) => OTHER_APP_NAMES[id] ?? id
+export const otherAppName = (id: string) => OTHER_APP_NAMES.get(id) ?? id
 
 export function scopeName(s: ChatScope, topics?: { id: string; title: string }[]): string {
   if (s.kind === 'project') return s.also?.length ? t(`프로젝트 ${s.also.length + 1}개`, `${s.also.length + 1} projects`) : t('프로젝트 전체', 'Whole project')
   if (s.kind === 'all') return t('전체', 'Everything')
-  if (s.kind === 'app') return s.app ? t(`${OTHER_APP_NAMES[s.app] ?? s.app} 수정`, `Fix ${OTHER_APP_NAMES[s.app] ?? s.app}`) : t('앱 수정', 'Fix the app')
+  if (s.kind === 'app') return s.app ? t(`${otherAppName(s.app)} 수정`, `Fix ${otherAppName(s.app)}`) : t('앱 수정', 'Fix the app')
   if (s.kind === 'topic') return `${t('주제', 'Topic')} · ${topics?.find((x) => x.id === s.target)?.title ?? s.target}`
   return `${t('노트', 'Note')} · ${s.target?.split('/').slice(-2, -1)[0] ?? s.target}`
 }

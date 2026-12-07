@@ -26,10 +26,11 @@ afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }))
 const g = (kind: (typeof GUIDE_KINDS)[number]) => agentGuide({ kind, configDir, repo })
 
 describe('대화 종류마다 받는 지침 (agentGuide)', () => {
-  it('앱 고치기 · 피드백: 작업 · 개발 원칙과 관리 방침, 사용자 원칙 「모든 에이전트」 · 「앱 개발」. 앱의 AGENTS.md. 저장소 규칙 층은 없다', () => {
+  it('앱 고치기 · 피드백: 작업 · 개발 원칙과 관리 방침, 사용자 원칙 「모든 에이전트」만. 앱의 AGENTS.md. 저장소 규칙 층은 없다', () => {
     for (const kind of ['app', 'feedback'] as const) {
       const t = g(kind)
-      for (const x of ['### 작업 원칙', '### 개발 원칙', '### 관리 방침', '### rules/all.md', 'ALL', 'APPDEV']) expect(t, `${kind} ${x}`).toContain(x)
+      for (const x of ['### 작업 원칙', '### 개발 원칙', '### 관리 방침', '### rules/all.md', 'ALL']) expect(t, `${kind} ${x}`).toContain(x)
+      expect(t, '앱 개발 원칙 파일은 12/7에 지웠다: 남아 있어도 받지 않는다').not.toContain('APPDEV')
       expect(t).not.toContain('RESEARCH')
       expect(t).not.toContain('## 저장소 규칙')
       expect(t).not.toContain('title: 모든 에이전트')
@@ -50,11 +51,11 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
     expect(t).not.toContain('REPO')
   })
 
-  it('앱 밖 개발: 저장소에서 읽는 AGENTS.md와 .agents/rules/, 사용자 원칙 「앱 개발」', () => {
+  it('앱 밖 개발: 저장소에서 읽는 AGENTS.md와 .agents/rules/, 사용자 원칙 「모든 에이전트」', () => {
     const t = g('outside')
     for (const x of ['### AGENTS.md', '### 작업 원칙 (.agents/rules/working.md)', '### 개발 원칙 (.agents/rules/development.md)', '스킬 `rw-pr`']) expect(t, x).toContain(x)
     expect(t).toContain(fs.readFileSync(appFile('.agents/rules/management.md'), 'utf8').split('\n').slice(2).join('\n').trim())
-    expect(t).toContain('APPDEV')
+    expect(t).not.toContain('APPDEV')
     expect(t).not.toContain('RESEARCH')
   })
 

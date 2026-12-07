@@ -20,8 +20,9 @@ export const BRANCH_OF: Record<GuideKind, GuideBranch> = { outside: 'outside', a
 /** 종류마다 앱이 늘 더하는 정본 파일 (12/4 D2): 피드백 대화는 피드백 처리 규칙(스킬 rw-feedback)을 받는다 */
 export const KIND_FILES: Partial<Record<GuideKind, string[]>> = { feedback: [skillPath('rw-feedback')] }
 
-/** 갈래마다 받는 사용자 원칙 (소개 › 에이전트가 받는 지침: 앱을 개발하는 에이전트는 모든 에이전트 · 앱 개발, 앱을 쓰는 에이전트는 모든 에이전트 · 연구) */
-const USER_RULES: Record<GuideBranch, string[]> = { outside: ['all.md', 'app-dev.md'], inside: ['all.md', 'app-dev.md'], use: ['all.md', 'research.md'] }
+/** 갈래마다 받는 사용자 원칙 (소개 › 에이전트가 받는 지침): 앱을 개발하는 에이전트는 모든 에이전트, 앱을 쓰는 에이전트는 모든 에이전트 · 연구.
+ * 「앱 개발」(app-dev.md)은 12/7에 지웠다: 앱 개발 지침의 정본은 앱 저장소의 .agents/다 */
+const USER_RULES: Record<GuideBranch, string[]> = { outside: ['all.md'], inside: ['all.md'], use: ['all.md', 'research.md'] }
 
 /** 사용자 원칙 파일들 (머리말을 뺀 본문). 연구 원칙은 MCP rules와 같은 자리(RW_COMMON_RULES가 앞선다). 없거나 빈 파일은 뺀다 */
 export function userRules(configDir: string | undefined, branch: GuideBranch): GuideFile[] {
