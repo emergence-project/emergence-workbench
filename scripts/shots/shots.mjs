@@ -509,7 +509,9 @@ try {
         const res = await route.fetch()
         const body = await res.json().catch(() => null)
         if (!body?.rows) return route.fulfill({ response: res, json: body })
-        const rows = body.rows.map(({ revisit: _, ...r }) => (review && r.entry.id === 'debate-chat' ? { ...r, revisit: { at: '2026-11-30', due: true } } : r))
+        // 알림 종은 일주일 넘은 소식을 빼므로 날은 고정하지 않고 어제로 둔다 (12/7: 고정한 11/30이 일주일을 넘겨 그림이 깨졌다)
+        const at = new Date(Date.now() - 86_400_000).toLocaleDateString('sv-SE')
+        const rows = body.rows.map(({ revisit: _, ...r }) => (review && r.entry.id === 'debate-chat' ? { ...r, revisit: { at, due: true } } : r))
         return route.fulfill({ response: res, json: { ...body, rows, answerable: true } })
       })
     }
