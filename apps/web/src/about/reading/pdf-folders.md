@@ -1,0 +1,64 @@
+---
+id: pdf-folders
+card: feature
+tier: core
+status: done
+definition: layout/library
+component: 논문
+title: { ko: PDF 폴더, en: PDF folders }
+goal:
+  ko: 사용자는 논문 PDF를 iCloud · Google Drive · 이 컴퓨터의 폴더에 두고, 클라우드에만 있는 PDF도 앱에서 바로 연다.
+  en: You keep paper PDFs in folders in iCloud, in Google Drive or on this computer, and open even a PDF that is only in the cloud from the app at once.
+summary:
+  ko: 앱은 PDF를 사용자가 고른 PDF 폴더에 보관합니다. PDF가 클라우드에만 있으면 앱이 먼저 받고, 받지 못하면 까닭과 「다시 시도」를 보입니다.
+  en: The app keeps PDFs in the PDF folders that you choose. If a PDF is only in the cloud, the app downloads it first; if it cannot, it shows the reason and "Try again".
+code:
+  - apps/web/src/PdfFolderSettings.tsx
+  - apps/web/src/PdfElsewhere.tsx
+  - apps/web/src/LibraryStorage.tsx
+  - apps/server/src/papers.ts
+  - apps/server/src/paperPeek.ts
+---
+<!-- ko -->
+- 앱은 PDF를 PDF 폴더에 보관합니다. 사용자는 설정 › 라이브러리 관리에서 iCloud, Google Drive, 이 컴퓨터의 폴더를 고릅니다. 사용자가 폴더를 고르지 않으면 앱은 라이브러리의 `pdfs` 폴더를 씁니다.
+- PDF가 클라우드에만 있으면 앱이 PDF를 먼저 받습니다. 앱이 PDF를 받지 못하면 그 까닭과 「다시 시도」 버튼을 보입니다.
+- macOS가 앱 서버의 클라우드 받기를 막으면 앱은 macOS의 `osascript`로 PDF를 받습니다.
+### 목적
+- PDF는 크고 많아 라이브러리 저장소(git)에 두기 어렵고, 이미 클라우드 폴더에 모아 둔 PDF가 있습니다.
+### 의도
+- PDF는 사용자가 쓰던 클라우드 폴더에 그대로 두고, 앱은 그 자리의 파일을 엽니다.
+### 종결 조건
+- 사용자는 PDF 폴더를 실제 연구에 쓴다.
+- 사용자는 클라우드에만 있는 PDF를 앱에서 열고, 받지 못하면 까닭을 보고 「다시 시도」한다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 사용자가 PDF를 라이브러리 저장소 안에만 두는 편이 낫다고 판단할 때.
+### 지킬 것
+- 받지 못한 PDF는 빈 화면이 아니라 까닭과 「다시 시도」를 보입니다.
+### 결정
+- 2026-11-08 클라우드에만 있는 논문 PDF를 먼저 받아 열고, 못 받으면 까닭을 보인다(#390).
+- 2026-11-09 macOS가 막은 Google Drive PDF는 macOS의 받기 도구로 받고, PDF 오류에 「다시 시도」를 둔다(#401).
+- 2026-11-09 클라우드에만 있는 PDF를 받기를 켠 도우미로 받아 열고, 「다시 시도」에 받는 중을 표시한다(#407).
+
+<!-- en -->
+- The app keeps PDFs in PDF folders. Choose folders in iCloud, in Google Drive or on this computer in Settings › Library. If you choose no folder, the app uses the `pdfs` folder in the library.
+- If a PDF is only in the cloud, the app downloads it first. If the download fails, the app shows the reason and a "Try again" button.
+- If macOS blocks a cloud download by the app server, the app downloads the PDF with `osascript`, which is part of macOS.
+### Purpose
+- PDFs are large and many, so they are hard to keep in the library repository (git), and you already have PDFs collected in cloud folders.
+### Intent
+- Leave PDFs in the cloud folders that you already use, and let the app open the files in their place.
+### Done when
+- You actually use PDF folders in your research.
+- You open a PDF that is only in the cloud from the app, and when the download fails, you see the reason and "Try again".
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- You decide that it is better to keep PDFs only inside the library repository.
+### Keep
+- A PDF that could not be downloaded shows the reason and "Try again", not an empty screen.
+### Decisions
+- 2026-11-08 A paper PDF that is only in the cloud is downloaded first and opened; if it cannot be downloaded, the reason shows (#390).
+- 2026-11-09 A Google Drive PDF that macOS blocks is downloaded with the macOS download tool, and PDF errors get "Try again" (#401).
+- 2026-11-09 A PDF that is only in the cloud is downloaded through a helper with download access, and "Try again" shows that it is downloading (#407).

@@ -1,0 +1,86 @@
+---
+id: reading-and-editing
+card: feature
+tier: core
+status: active
+definition: layout/library
+component: 지식
+title: { ko: 개념노트 읽기와 수정, en: Reading and editing concept notes }
+goal:
+  ko: 사용자는 개념노트를 조판된 모습으로 읽고, 같은 화면에서 바로 고치며, 노트의 연결을 정보에서 본다.
+  en: You read a concept note as typeset text, edit it on the same screen, and see its links in Info.
+summary:
+  ko: 개념노트는 읽기 화면으로 열리고, 「수정」으로 바로 보이는 편집기가 열립니다. 고치는 동안 저절로 저장됩니다. 정보는 노트와 같은 양식이고, 앱이 색인에서 계산한 연결 목록을 보입니다.
+  en: A concept note opens in the reading view, and "Edit" opens a live editor. Edits save on their own. Info uses the same form as notes and shows the link lists that the app computes from the index.
+code:
+  - apps/web/src/ConceptNotes.tsx
+  - apps/web/src/ConceptEditor.tsx
+  - apps/web/src/ConceptNoteSide.tsx
+  - apps/web/src/conceptCommands.ts
+  - apps/web/src/conceptLists.ts
+  - apps/web/src/conceptLive.ts
+  - apps/web/src/conceptLiveParse.ts
+  - apps/web/src/conceptMacros.ts
+  - apps/server/src/conceptNotes.ts
+  - apps/server/src/conceptUsage.ts
+  - apps/server/src/conceptSources.ts
+---
+<!-- ko -->
+- 기본은 읽기 화면입니다. 「수정」은 바로 보이는 편집기를 엽니다. 보기는 원문 · 원문 | 미리보기 · 바로 보기 셋입니다.
+- 편집기에서 줄 맨 앞이나 띄어쓰기 뒤의 「/」 또는 ⌘K는 명령 메뉴를 엽니다. 「[[」는 개념을, 「[@」는 출처를 찾습니다.
+- 고치는 동안 앱이 저절로 저장합니다. ⌘S는 바로 저장하고 편집을 이어 갑니다. Esc는 편집을 마치고 읽기 화면으로 갑니다.
+- 정보의 기본정보는 종류(개념노트) · 상태 · 파일 · 고친 때입니다. 「고친 때」는 라이브러리 저장소에서 이 파일의 마지막 커밋의 날짜와 고친 이이고, 커밋하지 않은 고침이 있으면 「올리기 전 고침 있음」을 보입니다. 이름은 본문 맨 위에 있어 정보에 두지 않습니다.
+- 정보의 「개념노트」 절은 분류 · 다른 이름 · 공부(Study에서 옮긴 노트)입니다. 사용자는 연필을 켜고 분류를 고릅니다.
+- 정보의 목록 절은 「이 노트가 가리키는 개념」 · 「노트 없는 링크」 · 「이 개념을 쓰는 개념」 · 「사용처와 인용」입니다. 앞의 셋은 앱이 색인에서 계산하므로 비면 숨습니다. 「사용처와 인용」은 연필을 켜면 비어 있어도 보이고, 노트를 프로젝트에 연결합니다.
+- 출처는 `[@키]`로 적습니다. 본문에는 [1]처럼 보이고 본문 아래 출처 목록으로 이어집니다.
+### 목적
+- 개념노트를 읽는 곳과 고치는 곳이 다르면, 읽다가 본 틀린 곳을 바로 고치지 못합니다.
+### 의도
+- 읽기가 기본이고, 같은 자리에서 Obsidian처럼 바로 고칩니다. 노트가 어디와 이어졌는지는 앱이 계산해 보입니다.
+### 종결 조건
+- 사용자는 개념노트 읽기와 수정을 실제 연구에 쓴다.
+- 사용자는 읽던 자리에서 편집기를 열고 고친 뒤 읽기 화면으로 돌아간다.
+- 사용자는 정보에서 이 개념을 쓰는 개념과 프로젝트를 본다.
+### 범위 밖
+- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+### 중단 조건
+- 사용자가 개념노트를 앱 밖의 편집기에서 고치는 편이 낫다고 판단할 때.
+### 지킬 것
+- 편집할 때도 머리줄의 버튼 자리는 그대로이고, 연필과 눈만 바뀝니다.
+- 정보는 노트와 같은 양식입니다. 연결 목록은 앱이 색인에서 계산하고 사람이 적지 않습니다.
+- 분류를 바꿔도 노트 본문의 바이트는 그대로입니다.
+### 결정
+- 2026-10-10 개념노트도 노트와 같은 머리줄과 저절로 저장을 쓴다(#46).
+- 2026-10-10 개념노트도 오른쪽 사이드바 하나(정보 | 기록)를 쓴다(#47).
+- 2026-11-04 편집할 때도 머리줄 버튼 자리는 그대로 두고 연필과 눈만 바꾼다(#370).
+- 2026-11-30 개념노트 정보를 문서 정보 하나의 양식으로 맞춘다: 분류 · 다른 이름은 접지 않고 목록 절은 접으며, 분류도 연필 뒤에 둔다(#836).
+
+<!-- en -->
+- The reading view is the default. "Edit" opens a live editor. There are three views: Source, Source | Preview, and Live.
+- In the editor, "/" at the start of a line or after a space, or ⌘K, opens the command menu. "[[" finds concepts and "[@" finds sources.
+- The app saves on its own while you edit. ⌘S saves at once and keeps editing. Esc ends editing and goes to the reading view.
+- Basic info in Info is the kind (Concept note), status, file and last change. The last change is the date and author of this file's last commit in the library repository; "Changes not yet committed" shows when there are uncommitted edits. The name is at the top of the body, so Info leaves it out.
+- The "Concept note" section in Info is the subject, aliases and study (notes moved from Study). Turn on the pencil to choose the subject.
+- The list sections in Info are "Concepts this note links to", "Links without a note", "Concepts that use this" and "Used in and citations". The app computes the first three from the index, so they hide when empty. "Used in and citations" shows with the pencil on even when empty, and links the note to a project.
+- Sources are written as `[@key]`. They show in the body like [1] and lead to the source list below the body.
+### Purpose
+- When you read a concept note in one place and edit it in another, you cannot fix an error at once when you see it.
+### Intent
+- Reading is the default, and you edit in the same place, as in Obsidian. The app computes and shows where the note is linked.
+### Done when
+- You actually use concept note reading and editing in your research.
+- You open the editor where you read, edit, and go back to the reading view.
+- You see in Info the concepts and the projects that use this concept.
+### Out of scope
+- Nothing is set yet (no record found when this moved on 12/7).
+### Stop when
+- You decide that it is better to edit concept notes in an editor outside the app.
+### Keep
+- The header row buttons stay in place while you edit; only the pencil and the eye change.
+- Info uses the same form as notes. The app computes the link lists from the index; nobody writes them.
+- Changing subjects leaves the bytes of the note body unchanged.
+### Decisions
+- 2026-10-10 Concept notes use the same header row and automatic saving as notes (#46).
+- 2026-10-10 Concept notes use one right sidebar (Info | Records) (#47).
+- 2026-11-04 While you edit, the header row buttons stay in place and only the pencil and the eye change (#370).
+- 2026-11-30 Concept note Info uses the one document form: subject and aliases do not fold, the list sections fold, and the subject also sits behind the pencil (#836).
