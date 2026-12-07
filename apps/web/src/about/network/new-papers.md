@@ -1,0 +1,61 @@
+---
+id: new-papers
+card: feature
+tier: default
+status: done
+definition: layout/networking
+component: 사람 페이지
+title: { ko: 새 논문, en: New papers }
+goal:
+  ko: 사용자는 함께 연구하는 사람의 새 논문을 사람 페이지에서 보고 라이브러리에 더한다.
+  en: You see new papers by the people you work with on their person pages and add them to your library.
+summary:
+  ko: 사람마다 최근 90일 논문을 하루에 한 번 찾아, 처음 보는 논문에 점을 답니다. 라이브러리에 바로 더하거나, 동명이인의 논문은 숨깁니다.
+  en: Looks up each person's papers from the last 90 days once a day and marks the ones you have not seen. You add one to the library right away, or hide a namesake's paper.
+code:
+  - apps/web/src/network/NewPapers.tsx
+  - apps/server/src/peoplePapers.ts
+---
+<!-- ko -->
+- 최근 90일 논문을 하루에 한 번 찾습니다. Semantic Scholar 저자를 골라 두면 그 저자 ID로 찾고(동명이인이 섞이지 않음), 아니면 arXiv에서 이름과 다른 이름으로 찾습니다.
+- 처음 보는 논문에는 점이 붙고, 그 사람의 사이드바 줄에 새 논문 수가 보입니다.
+- 「논문 라이브러리에 추가」로 바로 더하고, 같은 이름의 다른 사람 논문은 「이 사람 아님」으로 숨깁니다.
+### 목적
+- 함께 연구하는 사람의 새 논문을 놓치기 쉽습니다.
+### 의도
+- 사람마다 새 논문을 앱이 찾아 알리고, 맞지 않는 것은 사용자가 한 번에 치웁니다.
+### 종결 조건
+- 사용자는 새 논문을 실제 연구에 쓴다.
+- 사용자는 사람 페이지에서 새 논문을 보고 라이브러리에 더한다.
+- 사용자가 「이 사람 아님」으로 숨긴 논문은 다시 보이지 않는다.
+### 범위 밖
+- 공동 연구자들의 새 논문을 한 화면에 모아 보는 것은 아직 하지 않습니다(나중).
+### 중단 조건
+- 찾은 새 논문이 대부분 맞지 않아 사용자가 숨기기만 할 때.
+### 지킬 것
+- 하루에 한 번만 찾습니다.
+- Semantic Scholar 저자를 골라 두었으면 이름으로 찾지 않습니다.
+### 결정
+- 2026-10-19 사람 페이지에 새 논문을 더한다. Semantic Scholar 저자 ID가 있으면 그것으로, 없으면 arXiv 이름 찾기로 한다(#188).
+
+<!-- en -->
+- Papers from the last 90 days are looked up once a day. If you picked a Semantic Scholar author, that author ID is used (no namesakes mixed in); otherwise arXiv is searched by the name and other names.
+- Papers you have not seen get a dot, and the person's row in the sidebar shows the count of new papers.
+- "Add to paper library" adds one right away, and "Not this person" hides a namesake's paper.
+### Purpose
+- It is easy to miss new papers by the people you work with.
+### Intent
+- The app finds and shows each person's new papers, and you clear the wrong ones in one step.
+### Done when
+- You actually use new papers in your research.
+- You see new papers on a person page and add them to the library.
+- A paper you hid with "Not this person" does not show again.
+### Out of scope
+- Collecting your collaborators' new papers on one screen is not done yet (later).
+### Stop when
+- Most new papers found are wrong and you only hide them.
+### Keep
+- Look up only once a day.
+- When a Semantic Scholar author is picked, do not search by name.
+### Decisions
+- 2026-10-19 Person pages get new papers: by Semantic Scholar author ID when there is one, otherwise by arXiv name search (#188).
