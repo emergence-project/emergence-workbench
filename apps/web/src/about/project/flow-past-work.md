@@ -7,10 +7,10 @@ definition: ext/flow
 title: { ko: 흐름의 한 일, en: Past work in a flow }
 goal:
   ko: 사용자는 흐름을 열기 전에 한 일을 근거로 적고, 에이전트가 적은 지난 일은 직접 확인해 성립 · 폐기를 정한다.
-  en: You record work done before the flow was opened as grounds, and check the past work an agent recorded yourself, as holds or dropped.
+  en: The user records work done before the flow was opened as grounds, and personally checks the past work an agent recorded, as holds or dropped.
 summary:
   ko: 흐름을 열기 전에 한 일도 주장의 근거로 둡니다. 에이전트가 적은 지난 일은 사용자가 확인하기 전까지 주장의 상태에 들지 않습니다.
-  en: Work done before a flow was opened can ground a claim too. Past work an agent recorded does not count toward a claim's state until you check it.
+  en: Work done before a flow was opened can ground a claim too. Past work an agent recorded does not count toward a claim's state until the user checks it.
 code:
   - apps/web/src/Problem*.tsx
   - apps/server/src/problems.ts
@@ -32,7 +32,7 @@ mcp: [attempt_record]
 - 사용자는 흐름을 열 때 지난 일을 실제로 근거로 쓴다.
 - 사용자는 에이전트가 적은 지난 일을 확인해 성립 · 폐기로 정한다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 흐름이 실제 연구에서 쓰이지 않아 보류했습니다(11/27). 흐름과 함께 멈춰 둡니다.
 ### 지킬 것
@@ -45,28 +45,28 @@ mcp: [attempt_record]
 - 2026-12-02 레일과 사이드바의 흐름 수를 한 계산으로 센다(#968). 까닭: 레일만 결정을 기다리는 흐름을 세어 사이드바 합과 달랐다.
 
 <!-- en -->
-- Work done before the flow was opened can be a ground too (11/14). You write where it aims, what was done, the day it was done, the result and the verdict (holds or dropped), and optionally one new claim.
+- Work done before the flow was opened can be a ground too (11/14). The user writes where it aims, what was done, the day it was done, the result and the verdict (holds or dropped), and optionally one new claim.
 - Past work does not count toward the attempt limit or the dropped-in-a-row stop.
-- What you write is a ground at once; what an agent writes waits for your check, and only you confirm it as holds or dropped (no cross-check asked).
+- What the user writes is a ground at once; what an agent writes waits for the user's check, and only the user confirms it as holds or dropped (no cross-check asked).
 - Past work not checked yet does not count toward a claim's state. A claim with only such records shows "Past record · unchecked" on the chart.
-- Past work to check adds to the your-turn count on the flow row, in the sidebar and on the project's rail button. All three use one calculation (12/2).
-- Evidence can be written one per line; leave the day empty and it gets the day that evidence was first committed (you can change it). Pointer-only evidence cannot be recorded as holds (11/20).
+- Past work to check adds to the Your turn count on the flow row, in the sidebar and on the project's rail button. All three use one calculation (12/2).
+- Evidence can be written one per line; leave the day empty and it gets the day that evidence was first committed (the user can change it). Pointer-only evidence cannot be recorded as holds (11/20).
 ### Purpose
 - Keep work already done before a flow was opened, and tie it to claims as grounds.
 ### Intent
-- Past work an agent wrote from memory becomes a ground only after you check it.
+- Past work an agent wrote from memory becomes a ground only after the user checks it.
 ### Done when
-- You actually use past work as grounds when you open a flow.
-- You check past work an agent recorded and settle it as holds or dropped.
+- The user actually uses past work as grounds when the user opens a flow.
+- The user checks past work an agent recorded and settles it as holds or dropped.
 ### Out of scope
-- Nothing decided yet (not found in the records when moved on 12/7).
+- Nothing decided yet (not found in the records when converted on 12/7).
 ### Stop when
 - Flow was put on hold because it was not used in real research (11/27). This stays paused along with it.
 ### Keep
-- Only you check past work an agent recorded.
+- Only the user checks past work an agent recorded.
 - Past work not checked yet does not count toward a claim's state.
 - Pointer-only evidence is not recorded as holds.
 ### Decisions
-- 2026-11-14 Work done before a flow was opened can be a ground, and you check what agents record (#440).
+- 2026-11-14 Work done before a flow was opened can be a ground, and the user checks what agents record (#440).
 - 2026-11-20 An empty day gets the day the evidence was first committed (#524).
 - 2026-12-02 The rail and the sidebar count flows with one calculation (#968). Why: the rail counted only flows waiting for a decision and differed from the sidebar total.

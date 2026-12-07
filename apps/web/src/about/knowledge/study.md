@@ -7,7 +7,7 @@ definition: ext/study
 title: { ko: 공부 (책 · 강의), en: Study (books and lectures) }
 goal:
   ko: 사용자는 책 · 강의를 장마다 학습 목표와 읽을 것 · 개념노트 · 할 일로 계획하고, 진도를 체크하며 정리를 개념노트로 쌓는다.
-  en: You plan a book or lecture chapter by chapter with learning goals, readings, concept notes and to-dos, tick off progress, and build your notes as concept notes.
+  en: The user plans a book or lecture chapter by chapter with learning goals, readings, concept notes and to-dos, ticks off progress, and builds their notes as concept notes.
 summary:
   ko: 책 · 강의 하나를 장(강의는 회차)마다 상태 · 학습 목표 · 체크리스트 셋(읽을 것 · 개념노트 · 할 일)으로 계획합니다. 정리는 따로 쌓지 않고 처음부터 개념노트로 쌓고, 책 하나는 라이브러리의 파일 하나에 계획과 진도만 적습니다.
   en: Plans one book or lecture by chapter (session, for lectures) with a state, learning goals and three checklists (reading, concept notes, to-dos). Notes are not kept apart but go into concept notes from the start, and one book is one library file holding only its plan and progress.
@@ -35,7 +35,7 @@ code:
 - 사용자는 책 하나를 장마다 계획하고 체크리스트로 진도를 표시한다.
 - 사용자는 공부에서 만든 개념노트를 연구 노트에서 인용한다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 책 · 강의의 계획을 앱 밖에서 하는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -49,27 +49,27 @@ code:
 <!-- en -->
 - Each book or lecture shows chapters done / all chapters.
 - Opening a book shows each chapter (session, for lectures) with its state (not started, reading, done), learning goals and three checklists: reading (references in the paper library with pages or sections, or video and code links), concept notes and to-dos. Ticking a box saves at once, and each chapter shows done / all.
-- Learning goals are not ticked; they are what you check before marking a chapter done (11/11).
+- Learning goals are not ticked; they are what the user checks before marking a chapter done (11/11).
 - Clicking a reading opens that reference in the paper library, or a new tab for a link. Clicking a concept note opens it, and checked notes get a check mark. Clicking a note not written yet creates it under that name.
 - Notes are not kept apart; they go into concept notes from the start. Research notes cite concept notes from study like any other (11/4, 11/11).
 - Edit chapters, states, goals, readings, concept notes and to-dos in the edit dialog. Chapters being read open unfolded. Goals and to-dos take one line each.
 - One book is one file `study/<id>.yaml` in the library, holding only its plan and progress.
 ### Purpose
-- Plan what you learn from books and lectures chapter by chapter, and never lose track of progress.
+- Plan what the user learns from books and lectures chapter by chapter, and never lose track of progress.
 ### Intent
 - So that knowledge from study does not scatter, it goes from the start into concept notes that research cites.
 ### Done when
-- You actually use Study in your research.
-- You plan one book chapter by chapter and mark progress with the checklists.
-- You cite a concept note made in Study from a research note.
+- The user actually uses Study in the user's research.
+- The user plans one book chapter by chapter and marks progress with the checklists.
+- The user cites a concept note made in Study from a research note.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide it is better to plan books and lectures outside the app.
+- The user decides it is better to plan books and lectures outside the app.
 ### Keep
 - Study files hold only the plan and progress. Notes go into concept notes.
 - Learning goals are not ticked. They are the standard for finishing a chapter.
 ### Decisions
-- 2026-11-04 Notes from study go into concept notes from the start. Your decision "keep knowledge in one place".
+- 2026-11-04 Notes from study go into concept notes from the start. The user's decision "keep knowledge in one place".
 - 2026-11-10 Study goes on the Knowledge screen: chapters of books and lectures with concept notes (#420).
-- 2026-11-11 Plan study per session: learning goals and checklists of readings, concept notes and to-dos (#423). Your decisions "plan each session" and "register study sources".
+- 2026-11-11 Plan study per session: learning goals and checklists of readings, concept notes and to-dos (#423). The user's decisions "plan each session" and "register study sources".

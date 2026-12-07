@@ -4,4 +4,4 @@ import type { AboutSection } from '../types'
 
 export const ko: AboutSection = { title: '행동', id: 'actions', items: [{ text: <>누르는 기호입니다. 늘 무채색이고, 한 행동에 이름 하나 · 기호 하나입니다.</> }] }
 
-export const en: AboutSection = { title: 'Actions', id: 'actions', items: [{ text: <>Symbols you press. Always neutral; one name and one symbol per action.</> }] }
+export const en: AboutSection = { title: 'Actions', id: 'actions', items: [{ text: <>Symbols the user presses. Always neutral; one name and one symbol per action.</> }] }

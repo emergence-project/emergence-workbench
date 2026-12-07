@@ -8,7 +8,7 @@ component: 노트
 title: { ko: 기록을 넣은 PDF, en: PDF with records }
 goal:
   ko: 사용자는 노트의 기록을 PDF 주석(하이라이트 · 쪽지)으로 넣어 미리보기 · Acrobat에서 읽는다.
-  en: You put a note's records into its PDF as annotations (highlights and notes) and read them in Preview or Acrobat.
+  en: The user puts a note's records into its PDF as annotations (highlights and notes) and reads them in Preview or Acrobat.
 summary:
   ko: 컴파일 설정의 「기록 넣기」를 켜면 그 노트의 기록이 PDF 주석으로 들어갑니다. 고른 글이 있는 기록은 하이라이트, 없는 기록은 문서 맨 앞의 쪽지가 됩니다. 노트 파일은 바뀌지 않습니다.
   en: With "Include records" on in the compile settings, the note's records go into the PDF as annotations. A record with selected text becomes a highlight, and records without one collect in a note at the start. The note file does not change.
@@ -32,7 +32,7 @@ code:
 ### 범위 밖
 - 내보내기에는 기록을 넣지 않습니다.
 ### 중단 조건
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
 - 노트 파일은 바꾸지 않습니다.
 - 기록을 넣지 못하면 기록 없는 PDF를 만들고 알립니다.
@@ -41,25 +41,25 @@ code:
 - 2026-10-20 PDF 기록의 쪽지 · 하이라이트 오류를 고친다(#196).
 
 <!-- en -->
-- When you turn on "Include records" in the compile settings, the app puts the records of the note in the PDF as annotations. The default is off. Export does not include records. You include only open records or also done records.
-- A record with selected text becomes a highlight. When you click the highlight, the record text and its answers show. If the selected text crosses a display equation, a table, a heading or code, the record becomes a note at that place. Records without selected text collect in one note at the start of the document.
+- When the user turns on "Include records" in the compile settings, the app puts the records of the note in the PDF as annotations. The default is off. Export does not include records. The user includes only open records or also done records.
+- A record with selected text becomes a highlight. When the user clicks the highlight, the record text and its answers show. If the selected text crosses a display equation, a table, a heading or code, the record becomes a note at that place. Records without selected text collect in one note at the start of the document.
 - The note file does not change. Preview and Acrobat also show the annotations.
 - The app includes records only in Markdown notes and in LaTeX notes that hold only the body. Highlights go in only when the app compiles with XeLaTeX; with other engines, a note at that place goes in instead.
-- If the app cannot make the PDF with the records, it makes the PDF again without the records and tells you. If a PDF was made despite errors, the app keeps that PDF.
+- If the app cannot make the PDF with the records, it makes the PDF again without the records and tells the user. If a PDF was made despite errors, the app keeps that PDF.
 ### Purpose
-- You want to see the records left on a note in place when you read it as a PDF too.
+- The user wants to see the records left on a note in place when the user reads it as a PDF too.
 ### Intent
 - Do not mix records into the note file; put them as annotations only in the compiled PDF.
 ### Done when
-- You actually use PDFs with records in your research.
-- In Preview or Acrobat you click a highlight and see the record text and its answers.
+- The user actually uses PDFs with records in the user's research.
+- In Preview or Acrobat the user clicks a highlight and sees the record text and its answers.
 ### Out of scope
 - Export does not include records.
 ### Stop when
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
 - Do not change the note file.
-- If records cannot be included, make the PDF without records and tell you.
+- If records cannot be included, make the PDF without records and tell the user.
 ### Decisions
 - 2026-10-19 Put records into the compiled PDF: "Include records" in the compile settings, highlights and notes (#187).
 - 2026-10-20 Fix errors in the notes and highlights of PDF records (#196).

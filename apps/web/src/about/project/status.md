@@ -7,8 +7,8 @@ definition: layout/project
 component: 프로젝트 정보
 title: { ko: 현황, en: Status }
 goal:
-  ko: 사용자는 에이전트가 읽는 것과 같은 프로젝트 현황(내 차례 · 지시 · 노트 상태 · 최근 기록)을 한 쪽에서 본다.
-  en: You see on one page the same project status that agents read (your turn, instructions, note states, recent journal).
+  ko: 사용자는 에이전트가 읽는 것과 같은 프로젝트 현황(자기 차례 · 지시 · 노트 상태 · 최근 기록)을 한 쪽에서 본다.
+  en: The user sees on one page the same project status that agents read (their turn, instructions, note states, recent journal).
 summary:
   ko: 「프로젝트 정보」의 현황은 에이전트가 `STATUS.md`와 MCP로 읽는 것과 같은 내용을 칸으로 나눠 보입니다. 맨 위에 동기화 상태가 있습니다.
   en: Status in "Project info" shows, in sections, the same content agents read in `STATUS.md` and over MCP. The sync state is at the top.
@@ -36,9 +36,9 @@ mcp: [project_status]
 - 사용자는 확인만 남은 지시를 현황에서 바로 승인한다.
 - 사용자는 현황의 내 차례 수와 사이드바 기록 줄의 수가 같은 것을 본다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
 - 현황은 에이전트가 `STATUS.md`와 MCP로 읽는 것과 같은 내용입니다. 한쪽만 바꾸지 않습니다.
 - 내 차례 수는 사이드바 기록 줄의 수와 같은 계산을 씁니다.
@@ -51,24 +51,24 @@ mcp: [project_status]
 <!-- en -->
 - The top of Status is the sync line (10/28). It shows whether the project matches GitHub, the count of uncommitted changes and when it was checked, with a way to Repositories on the rail (10/31).
 - Below it, Status splits into sections the same content that agents read in `STATUS.md` and over MCP.
-  - Your turn: instructions waiting for your decision, flows waiting for your decision, and records agents asked. The count splits into needs a decision and confirm only, and an instruction that passed its completion criteria is a "Confirm only" row that you approve right there (11/23).
+  - Your turn: instructions waiting for the user's decision, flows waiting for the user's decision, and records agents asked. The count splits into needs a decision and confirm only, and an instruction that passed its completion criteria is a "Confirm only" row that the user approves right there (11/23).
   - The instruction count, note counts by status for each topic, and the last 7 days of journal.
   - Click a row to go to that instruction, flow, record or topic.
 - "Show the text agents read" shows the `STATUS.md` text. Its rule sections (common rules, folder and editing rules, project rules) are left out here and shown on the Rules page.
 - When a flow is open, the text also carries a "Flow" section (per flow: the question, attempts used and the limit, the next candidate, a waiting decision), so agents also know which flow to continue and how.
 - The "Your turn" count of Status is the same as the count on the Records row of the sidebar (11/21).
 ### Purpose
-- You and the agents must see the same project status, so that whose turn it is never differs.
+- The user and the agents must see the same project status, so that whose turn it is never differs.
 ### Intent
-- You see the same content as the `STATUS.md` that agents read, in sections, and go to the next piece of work from there.
+- The user sees the same content as the `STATUS.md` that agents read, in sections, and goes to the next piece of work from there.
 ### Done when
-- You actually use Status in your research.
-- You approve a confirm-only instruction right in Status.
-- You see that the Your turn count in Status is the same as the count on the Records row of the sidebar.
+- The user actually uses Status in the user's research.
+- The user approves a confirm-only instruction right in Status.
+- The user sees that the Your turn count in Status is the same as the count on the Records row of the sidebar.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
 - Status is the same content that agents read in `STATUS.md` and over MCP. Do not change only one side.
 - The Your turn count uses the same calculation as the count on the Records row of the sidebar.

@@ -8,10 +8,10 @@ port: feedback
 title: { ko: 처리와 반영, en: Handling and shipping }
 goal:
   ko: 사용자는 에이전트가 피드백을 처리 기록에 남기고 PR로 고쳐 합친 것을, 지금 도는 앱에서 확인한 뒤에 끝낸다.
-  en: You close feedback only after you check, in the app you run, what the agent recorded, fixed with a pull request and merged.
+  en: The user closes feedback only after they check, in the app they run, what the agent recorded, fixed with a pull request and merged.
 summary:
   ko: 처리 기록은 개인 저장소의 `feedback/status.yaml` 한 곳에 남고 작업 명세의 칸을 채웁니다. 에이전트는 고친 것을 PR로 올려 CI가 초록이면 합치고, 고위험 영역은 사용자 승인 뒤에 합칩니다. 완료 조건의 ✓는 그 PR이 지금 도는 앱에 들어간 뒤에만 답니다.
-  en: The handling record is kept in one place, `feedback/status.yaml` in the personal repository, and fills the fields of the work spec. The agent puts its fix up as a pull request and merges it when CI is green; high-risk areas merge only after you approve. A done-when ✓ is added only after that pull request is in the app you run.
+  en: The handling record is kept in one place, `feedback/status.yaml` in the personal repository, and fills the fields of the work spec. The agent puts its fix up as a pull request and merges it when CI is green; high-risk areas merge only after the user approves. A done-when ✓ is added only after that pull request is in the app the user runs.
 code:
   - apps/server/src/feedback.ts
   - apps/server/src/feedbackSpec.ts
@@ -23,7 +23,7 @@ code:
 - 완료 조건의 두 표시는 다릅니다.
   - 만드는 중에 PR의 시험을 통과하면 「PR에서 통과」(`pr: true`)만 답니다.
   - ✓(`app`)는 새 처리와 함께 달 수 없고, PR이 합쳐져 지금 앱에 들어간 뒤 앱에서 그 줄을 확인하고 답니다. 앱은 그 처리의 PR이 지금 도는 앱에 들어 있음을 확인한 때만 받습니다(앱 안 대화는 자기 PR로, 앱 밖 에이전트는 처리 결과의 「#PR 번호」로, 12/2).
-  - 반영 뒤 내 차례에도 ✓만은 달 수 있고, 그때 완료 조건의 글 · `pr` 표시는 바꾸지 못합니다.
+  - 반영 뒤 사용자 차례에도 ✓만은 달 수 있고, 그때 완료 조건의 글 · `pr` 표시는 바꾸지 못합니다.
 - 사용자가 보고서를 고친 것(코멘트의 `edit`)을 받으면 에이전트는 다음 판에 넣고 그 코멘트에 답합니다. 지난 처리가 있는 항목에 새 처리를 적으면 언제나 새 판이라, 지금 판은 이전 판으로 옮겨지고 이어받는 완료 조건의 「PR에서 통과」 · ✓는 떨어집니다.
 - 에이전트는 고친 것을 PR로 올리고, 마지막 커밋에서 검사(형 검사 · 테스트 · 빌드 · 화면 그림)가 초록이면 합칩니다.
 - 고위험 영역(권한 · 명령 판정, 파일을 저절로 지우는 코드, 두 컴퓨터의 파일 합치기, 비밀값, CI와 검사 스크립트)을 고친 PR은 독립 검토를 받은 뒤 에이전트가 사용자에게 브리핑하고, 사용자가 승인하면 합칩니다. 앱도 이것을 막습니다(12/1): 그런 PR은 피드백 대화의 것이라도 저절로 합치지 않고, 허락 카드에서 사용자가 허락한 커밋만 합칩니다.
@@ -38,7 +38,7 @@ code:
 - 사용자는 합쳐진 고침이 지금 앱에 들어온 뒤 완료 조건의 ✓를 보고 반영을 확인한다.
 - 사용자는 고위험 영역을 고친 PR을 브리핑을 받고 승인한 뒤에야 합쳐지는 것을 본다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 피드백 확장을 끄기로 할 때.
 ### 지킬 것
@@ -57,33 +57,33 @@ code:
 - The handling record is kept in one place, `feedback/status.yaml`: the corrected sentence, the understood request, the cause, the handling and the commit, plus the work spec's done when, scope, target and how to check (`done_when`, `scope`, `target`, `verify`, 12/2). The agent fills these in for every new handling and does not start while an open question is left.
 - The two marks on done-when lines differ.
   - While building, a line gets only "Passed in PR" (`pr: true`) when the pull request's tests pass.
-  - The ✓ (`app`) cannot come with a new handling. It is added after the pull request is merged and in the app you run, once the line is checked in the app. The app takes it only when it can check that the handling's pull request is in the running app (a conversation in the app by its own pull request, an agent outside the app by the "#PR number" in the handling result, 12/2).
-  - Even after it is in the app, on your turn, the ✓ alone can be added, without changing the text or the `pr` marks of the done-when lines.
-- When you edit the report (a comment with `edit`), the agent puts it into the next version and answers the comment. A new handling on an item that already has one is always a new version: the current version moves to the earlier versions, and carried-over done-when lines lose their "Passed in PR" and ✓.
+  - The ✓ (`app`) cannot come with a new handling. It is added after the pull request is merged and in the app the user runs, once the line is checked in the app. The app takes it only when it can check that the handling's pull request is in the running app (a conversation in the app by its own pull request, an agent outside the app by the "#PR number" in the handling result, 12/2).
+  - Even after it is in the app, on the user's turn, the ✓ alone can be added, without changing the text or the `pr` marks of the done-when lines.
+- When the user edits the report (a comment with `edit`), the agent puts it into the next version and answers the comment. A new handling on an item that already has one is always a new version: the current version moves to the earlier versions, and carried-over done-when lines lose their "Passed in PR" and ✓.
 - The agent puts its fix up as a pull request and merges it once the checks (type check, tests, build, screenshots) are green on the last commit.
-- A pull request that touches a high-risk area (permission and command checks, code that deletes files on its own, merging files between two computers, secrets, CI and check scripts) gets an independent review first; then the agent briefs you and merges once you approve. The app enforces this too (12/1): such a pull request is never merged by itself, not even a feedback conversation's, and only the commit you allowed on the permission card is merged.
-- The app pulls a merged version by itself and restarts while you are idle. To use it right away, press "Restart now" in Settings › About the app › Update. Once the merge is in the running app, an update notice with the conversation's name lands in the notification bell (11/20).
-- An agent may move the original text of approved items into this About as descriptions or delete it. It is not routine: the agent tells you once they pile up and does it in one batch.
+- A pull request that touches a high-risk area (permission and command checks, code that deletes files on its own, merging files between two computers, secrets, CI and check scripts) gets an independent review first; then the agent briefs the user and merges once they approve. The app enforces this too (12/1): such a pull request is never merged by itself, not even a feedback conversation's, and only the commit the user allowed on the permission card is merged.
+- The app pulls a merged version by itself and restarts while the user is idle. To use it right away, press "Restart now" in Settings › About the app › Update. Once the merge is in the running app, an update notice with the conversation's name lands in the notification bell (11/20).
+- An agent may move the original text of approved items into this About as descriptions or delete it. It is not routine: the agent tells the user once they pile up and does it in one batch.
 ### Purpose
 - Keep in one record what one feedback item was understood as, how it was fixed, and whether it is in the current app.
 ### Intent
-- Say "fixed" only after checking in the app you run, and merge risky changes only after you approve.
+- Say "fixed" only after checking in the app the user runs, and merge risky changes only after the user approves.
 ### Done when
-- You actually use feedback handling and shipping in your research.
-- You see the done-when ✓ after a merged fix is in the current app, and check the result.
-- You see a pull request that touches a high-risk area merge only after you were briefed and approved it.
+- The user actually uses feedback handling and shipping in their research.
+- The user sees the done-when ✓ after a merged fix is in the current app, and checks the result.
+- The user sees a pull request that touches a high-risk area merge only after they were briefed and approved it.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide to turn the Feedback extension off.
+- The user decides to turn the Feedback extension off.
 ### Keep
 - The handling record is kept only in `feedback/status.yaml`.
 - A done-when ✓ is added only after checking that the handling's pull request is in the running app.
-- A pull request that touches a high-risk area merges only the commit you allowed.
+- A pull request that touches a high-risk area merges only the commit the user allowed.
 - Do not start while an open question is left.
 ### Decisions
 - 2026-10-22 Settings › Agents › App feedback decides when to hand off and when to merge (#238).
 - 2026-10-22 The app-fix agent tests in a work folder and opens a pull request (#244).
-- 2026-12-01 A pull request that touches a high-risk area is never merged by the app on its own; only the commit you allowed on the permission card is merged (#939).
+- 2026-12-01 A pull request that touches a high-risk area is never merged by the app on its own; only the commit the user allowed on the permission card is merged (#939).
 - 2026-12-02 The handling record has the work spec fields (done when, scope, target, how to check) and versions (#961).
 - 2026-12-02 An agent outside the app may also add a done-when ✓ when the pull request is in the current app (#997).

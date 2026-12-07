@@ -8,10 +8,10 @@ component: 원고
 title: { ko: 원고 화면, en: Manuscript screen }
 goal:
   ko: 사용자는 프로젝트의 원고를 한 화면에서 보고 더하거나 빼며, 여기서 여러 노트를 내보내고 지도와 진술을 연다.
-  en: You see a project's manuscripts on one screen, add or remove them, and from here export several notes and open the map and the statements.
+  en: The user sees a project's manuscripts on one screen, adds or removes them, and from here exports several notes and opens the map and the statements.
 summary:
   ko: 원고 화면은 원고를 카드로 보이고 원고 목록을 정합니다. 사용자는 여기서 여러 노트를 내보내고 지도와 진술을 엽니다.
-  en: The manuscript screen shows the manuscripts as cards and sets the list of manuscripts. Here you export several notes and open the map and the statements.
+  en: The manuscript screen shows the manuscripts as cards and sets the list of manuscripts. Here the user exports several notes and opens the map and the statements.
 code:
   - apps/web/src/NotesPage.tsx
   - apps/web/src/Topics.tsx
@@ -35,30 +35,30 @@ code:
 ### 범위 밖
 - 공동 집필 · 투고는 Overleaf에 둡니다.
 ### 중단 조건
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
 - 목록에서 제거는 원고 파일을 지우지 않습니다.
 ### 결정
-- 기록에서 찾은 결정이 아직 없습니다(12/7 옮길 때).
+- 기록에서 찾은 결정이 아직 없습니다(12/7 바꿀 때).
 
 <!-- en -->
-- Each manuscript is one card, and the card shows the number of chapters and the number of appendices. When you open a manuscript, the outline shows the list of chapters.
+- Each manuscript is one card, and the card shows the number of chapters and the number of appendices. When the user opens a manuscript, the outline shows the list of chapters.
 - "＋ Add manuscript" adds one more manuscript. A manuscript can sit anywhere in the repository and is listed in `research.yaml` `sources`.
 - "Remove from the list" removes the manuscript from the list. The file stays.
 - "Copy into a note" copies the manuscript into a new note.
-- On the manuscript screen you select several notes and export them together. The map and the statement list also open from the manuscript screen.
+- On the manuscript screen the user selects several notes and exports them together. The map and the statement list also open from the manuscript screen.
 ### Purpose
-- You want to gather the results you got in notes into a manuscript, and handle the manuscript and its material in one place.
+- The user wants to gather the results the user got in notes into a manuscript, and handle the manuscript and its material in one place.
 ### Intent
 - A manuscript stays a file in the repository as it is, and the app only lists and shows it.
 ### Done when
-- You actually use the manuscript screen in your research.
-- You see that the file stays when you remove a manuscript from the list.
+- The user actually uses the manuscript screen in the user's research.
+- The user sees that the file stays when the user removes a manuscript from the list.
 ### Out of scope
 - Co-writing and submission happen in Overleaf.
 ### Stop when
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
 - Removing from the list does not delete the manuscript file.
 ### Decisions
-- No decision found in the records yet (when this moved on 12/7).
+- No decision found in the records yet (when this was converted on 12/7).

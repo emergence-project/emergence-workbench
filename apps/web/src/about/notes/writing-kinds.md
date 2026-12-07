@@ -8,10 +8,10 @@ component: 글
 title: { ko: 글의 종류와 형식, en: Kinds of writing and their format }
 goal:
   ko: 사용자는 원고는 LaTeX로, 노트는 Markdown과 KaTeX로 쓰고, 원고를 바꾸지 않고 노트로 옮겨 이어 쓴다.
-  en: You write manuscripts in LaTeX and notes in Markdown and KaTeX, and you copy a manuscript into a note to continue it without changing the manuscript.
+  en: The user writes manuscripts in LaTeX and notes in Markdown and KaTeX, and copies a manuscript into a note to continue it without changing the manuscript.
 summary:
   ko: 원고는 LaTeX 파일이고, 노트는 Markdown과 KaTeX로 쓰는 폴더입니다. 주장 하나만 담는 글도 노트 하나이고, 원고는 노트로 복사할 수 있습니다.
-  en: A manuscript is a LaTeX file. A note is a folder that you write in Markdown and KaTeX. Text with only one claim is also one note, and you can copy a manuscript into a note.
+  en: A manuscript is a LaTeX file. A note is a folder that the user writes in Markdown and KaTeX. Text with only one claim is also one note, and the user can copy a manuscript into a note.
 code:
   - apps/web/src/MarkdownNote.tsx
   - apps/web/src/NewNote.tsx
@@ -48,9 +48,9 @@ figure: NoteSyntaxTable
 
 <!-- en -->
 - A manuscript is the LaTeX file in `sources.manuscript` of `research.yaml`. A manuscript holds personal research and first drafts. If a manuscript is one file, the app shows one chapter for each `\section`.
-- A note is one folder. The folder holds `note.md` and `note.yaml`. You also put calculation code (.py, .ipynb) in the same folder.
+- A note is one folder. The folder holds `note.md` and `note.yaml`. The user also puts calculation code (.py, .ipynb) in the same folder.
 - Note folders are in the topic folder `workbench/topics/<topic>/`. A note without a topic is in `workbench/notes/`, and old calculation notes are in `workbench/calc/`.
-- You write notes in Markdown and KaTeX, as in concept notes. Only manuscripts are LaTeX. Old LaTeX notes (`main.tex`) also open in the app.
+- The user writes notes in Markdown and KaTeX, as in concept notes. Only manuscripts are LaTeX. Old LaTeX notes (`main.tex`) also open in the app.
 - Put definitions that several notes use and that are not specific to the research in concept notes. The notes link those concept notes. Concept notes and literature notes are in the Library definition.
 - When a note becomes long, make a separate "follow-up note" instead of a sub-note, and link it.
 - "＋ New note" makes an empty note.
@@ -60,12 +60,12 @@ figure: NoteSyntaxTable
 ### Intent
 - Only manuscripts are LaTeX. Notes and concept notes use the same Markdown and KaTeX, so the format is the same everywhere.
 ### Done when
-- You actually use this format for notes and manuscripts in your research.
-- You copy a manuscript into a note and continue in the note without changing the manuscript.
+- The user actually uses this format for notes and manuscripts in the user's research.
+- The user copies a manuscript into a note and continues in the note without changing the manuscript.
 ### Out of scope
 - Co-writing and submission happen in Overleaf.
 ### Stop when
-- You decide it is better to write notes in a format outside the app.
+- The user decides it is better to write notes in a format outside the app.
 ### Keep
 - One note is one folder. Text with only one claim is also a note.
 - "Copy into a note" does not change the manuscript.

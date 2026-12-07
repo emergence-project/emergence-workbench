@@ -7,11 +7,11 @@ definition: layout/feedback
 port: feedback
 title: { ko: 모아 보기, en: Overview }
 goal:
-  ko: 사용자는 모든 피드백을 한 목록에서 차례대로 보고, 내가 답할 것부터 골라 그 자리에서 답한다.
-  en: You see all feedback in one list by turn, pick what you need to answer first, and answer it in place.
+  ko: 사용자는 모든 피드백을 한 목록에서 차례대로 보고, 자신이 답할 것부터 골라 그 자리에서 답한다.
+  en: The user sees all feedback in one list by turn, picks what they need to answer first, and answers it in place.
 summary:
-  ko: 피드백 화면은 모든 항목을 차례(내 차례 · 에이전트 차례 · 끝남)로 모아 한 표에 보입니다. 상태는 내가 할 일을 말하고, 항목을 펼치면 보고서 · 대화 · 답 입력란이 이어집니다.
-  en: The Feedback screen gathers every item by turn (your turn, agent's turn, done) in one table. The status says what you need to do, and an opened item shows the report, the conversation and the reply box.
+  ko: 피드백 화면은 모든 항목을 차례(내 차례 · 에이전트 차례 · 끝남)로 모아 한 표에 보입니다. 상태는 사용자가 할 일을 말하고, 항목을 펼치면 보고서 · 대화 · 답 입력란이 이어집니다.
+  en: The Feedback screen gathers every item by turn (your turn, agent's turn, done) in one table. The status says what the user needs to do, and an opened item shows the report, the conversation and the reply box.
 code:
   - apps/web/src/FeedbackPage.tsx
   - apps/web/src/FeedbackConversation.tsx
@@ -28,9 +28,9 @@ code:
 - 상태는 사용자가 할 일을 말합니다.
   - 사용자 차례: 진행 승인(만들지 묻는 답) · 반영 확인(고쳐서 반영함) · 답 확인(답변 · 거절 · 나중에) · 답 필요(물음이 붙은 답, 대화가 남긴 글의 확인 물음).
   - 에이전트 차례: 만드는 중(맡은 대화가 일하는 중) · 에이전트 차례. 그리고 끝남(중단으로 끝났으면 「중단」).
-  - 차례 계산은 레일의 수 · 기록 칸 · `pnpm agent:feedback`과 같습니다. 화면은 저장한 기록을 바꾸지 않습니다.
+  - 차례 계산은 레일의 수 · 기록 패널 · `pnpm agent:feedback`과 같습니다. 화면은 저장한 기록을 바꾸지 않습니다.
 - 목록의 줄에서는 승인 · 반려를 하지 않습니다. 줄을 펼쳐 보고서와 대화를 읽고 답합니다(한 번에 한 항목).
-- 대화는 주고받은 글(처리 · 답 · 내 답 · 질문)과 그 항목을 맡은 에이전트 대화의 글을 시각순 한 줄기로 보입니다. 처리에서 바뀐 칸 · 반영 커밋 · 도구 단계는 접혀 있습니다. 내 글은 관리자가 답하기 전까지 고치고, 마지막 답은 되돌립니다.
+- 대화는 주고받은 글(처리 · 답 · 사용자의 답 · 질문)과 그 항목을 맡은 에이전트 대화의 글을 시각순 한 줄기로 보입니다. 처리에서 바뀐 칸 · 반영 커밋 · 도구 단계는 접혀 있습니다. 사용자의 글은 관리자가 답하기 전까지 고치고, 마지막 답은 되돌립니다.
 - 답 입력란은 답의 종류에 따라 고를 수 있는 답이 다릅니다.
   - 결과를 알린 답에는 진행 · 질문 · 논의 · 수정(결과가 틀렸다, 기록은 반려)을 고르고, 질문이 골라진 채로 시작합니다.
   - 결정을 물은 답에는 진행 · 질문 · 논의 · 중단을 고르고, 진행이 골라진 채로 시작합니다. 대화가 남긴 글의 확인 물음에는 진행 · 논의 · 중단입니다.
@@ -45,14 +45,14 @@ code:
 - 표에는 사용자가 할 일을 상태로 보이고, 판단은 보고서와 대화를 읽은 자리에서 합니다.
 ### 종결 조건
 - 사용자는 피드백 모아 보기를 실제 연구에 쓴다.
-- 사용자는 내 차례만 골라 보고, 항목을 펼쳐 답한다.
+- 사용자는 「내 차례」만 골라 보고, 항목을 펼쳐 답한다.
 - 사용자는 에이전트 대화의 피드백 키를 눌러 그 항목으로 간다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 피드백 확장을 끄기로 할 때.
 ### 지킬 것
-- 차례 계산은 레일의 수 · 기록 칸 · `pnpm agent:feedback`과 같게 둡니다.
+- 차례 계산은 레일의 수 · 기록 패널 · `pnpm agent:feedback`과 같게 둡니다.
 - 레일의 주황 수와 맥 알림은 결정이 필요한 것만 셉니다.
 - 결과가 틀렸다는 답(수정 · 반려)만 반려 횟수로 셉니다. 진행은 세지 않습니다.
 ### 결정
@@ -61,49 +61,49 @@ code:
 - 2026-11-08 결정을 묻는 답에는 진행이 골라진 채로 시작한다(#393).
 - 2026-11-09 답 고르기 차례를 진행 · 질문 · 논의 · 반려로 하고, 질문과 논의의 기준을 뜻에 적는다(#408).
 - 2026-11-20 항목 하나의 주소를 `#/feedback/<키>`로 한다(#490).
-- 2026-11-23 내 차례를 결정 필요 · 확인만 두 묶음으로 나누고, 수는 결정 필요만 센다(#670).
-- 2026-11-30 피드백 대화 · 답 칸을 에이전트 대화와 같은 말풍선 · 입력란으로 한다(#858).
-- 2026-12-02 피드백 화면을 한 칸 보고서와 대화로 다시 짠다: 차례 칩 · 일곱 열 표 · 진행 승인과 반영 확인(#959). 사용자 결정 「이대로 만들기」.
+- 2026-11-23 「내 차례」를 결정 필요 · 확인만 두 묶음으로 나누고, 수는 결정 필요만 센다(#670).
+- 2026-11-30 피드백 대화 · 답 입력란을 에이전트 대화와 같은 말풍선 · 입력란으로 한다(#858).
+- 2026-12-02 피드백 화면을 한 패널 보고서와 대화로 다시 짠다: 차례 칩 · 일곱 열 표 · 진행 승인과 반영 확인(#959). 사용자 결정 「이대로 만들기」.
 
 <!-- en -->
-- Pick one turn: All, Your turn, Agent's turn or Done. All leaves out Done. When you open the page, Your turn is picked if you have any, otherwise All, and leaving the page resets it. You can also filter by kind (fix, question, suggestion).
-- Unsorted, rows follow the turn order (your turn → agent's turn → done, newest first within each). Click a column head to sort by it, again to reverse, and a third time to go back to the turn order.
-- The status says what you need to do.
+- Pick one turn: All, Your turn, Agent's turn or Done. All leaves out Done. When the user opens the page, Your turn is picked if there is any, otherwise All, and leaving the page resets it. The user can also filter by kind (fix, question, suggestion).
+- Unsorted, rows follow the turn order (the user's turn → agent's turn → done, newest first within each). Click a column head to sort by it, again to reverse, and a third time to go back to the turn order.
+- The status says what the user needs to do.
   - Your turn: Approve to build (an answer asking whether to build), Check result (fixed and applied), Check answer (answered, declined, later), Needs your answer (an answer with a question, or the check question on text a conversation left).
-  - Agent's turn: Building (the conversation that took it is working) and Agent's turn. And Done ("Stopped" if you stopped it).
+  - Agent's turn: Building (the conversation that took it is working) and Agent's turn. And Done ("Stopped" if the user stopped it).
   - The turn rules are the same as the rail count, the records panel and `pnpm agent:feedback`. The screen does not change the saved records.
-- You do not approve or send back from a list row. Open the row, read the report and the conversation, and answer there (one item at a time).
-- The conversation shows the replies (handling, answers, your answers, questions) and the messages of the agent conversation that took the item as one thread in time order. Fields changed by a handling, the applied commit and tool steps are folded. You can edit your own message until the maintainer answers, and undo your last answer.
+- The user does not approve or send back from a list row. Open the row, read the report and the conversation, and answer there (one item at a time).
+- The conversation shows the replies (handling, answers, the user's answers, questions) and the messages of the agent conversation that took the item as one thread in time order. Fields changed by a handling, the applied commit and tool steps are folded. The user can edit their own message until the maintainer answers, and undo their last answer.
 - The reply box offers different answers for each kind of answer.
-  - On an answer that reports a result you pick Proceed, Ask, Discuss or Revise (the result is wrong; saved as a revision), and it starts on Ask.
-  - On an answer that asks you to decide you pick Proceed, Ask, Discuss or Stop, and it starts on Proceed. On the check question of text a conversation left, it is Proceed, Discuss or Stop.
-  - Ask, Revise and Discuss need text; Proceed and Stop can be sent without. Ask leaves the handling as it is and gets an answer only; Proceed, Revise and Discuss make the agent handle it again (Discuss replies with mockups and a question, without changes). On the agent's turn you wait for the answer.
+  - On an answer that reports a result the user picks Proceed, Ask, Discuss or Revise (the result is wrong; saved as a revision), and it starts on Ask.
+  - On an answer that asks the user to decide they pick Proceed, Ask, Discuss or Stop, and it starts on Proceed. On the check question of text a conversation left, it is Proceed, Discuss or Stop.
+  - Ask, Revise and Discuss need text; Proceed and Stop can be sent without. Ask leaves the handling as it is and gets an answer only; Proceed, Revise and Discuss make the agent handle it again (Discuss replies with mockups and a question, without changes). On the agent's turn the user waits for the answer.
 - The orange rail count and Mac notifications count only items that need a decision. When only confirmations are left, the count is faint. Turn Mac notifications off with "Feedback notifications" in Settings › Agents › Notifications.
-- You can pick several items from the list on screen and open one draft in the public repository's bug form in a new window (Send as GitHub issue). Results of pushing and sending show as a notice at the bottom of the screen.
+- The user can pick several items from the list on screen and open one draft in the public repository's bug form in a new window (Send as GitHub issue). Results of pushing and sending show as a notice at the bottom of the screen.
 - The address of one item is `#/feedback/<key>` (11/20). Opening it clears the filters so the item shows, opens it and scrolls to it. Clicking a feedback key in an agent conversation comes here.
 - To see finished items, pick Done among the turns.
 ### Purpose
-- Even as feedback piles up, tell at a glance what you need to answer now and what the agent will do.
+- Even as feedback piles up, tell at a glance what the user needs to answer now and what the agent will do.
 ### Intent
-- The table shows what you need to do as a status, and you decide where you read the report and the conversation.
+- The table shows what the user needs to do as a status, and they decide where they read the report and the conversation.
 ### Done when
-- You actually use the feedback overview in your research.
-- You show only Your turn, open an item and answer it.
-- You click a feedback key in an agent conversation and land on that item.
+- The user actually uses the feedback overview in their research.
+- The user shows only Your turn, opens an item and answers it.
+- The user clicks a feedback key in an agent conversation and lands on that item.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide to turn the Feedback extension off.
+- The user decides to turn the Feedback extension off.
 ### Keep
 - Keep the turn rules the same as the rail count, the records panel and `pnpm agent:feedback`.
 - The orange rail count and Mac notifications count only items that need a decision.
 - Only an answer that says the result is wrong (Revise) counts as a revision. Proceed does not.
 ### Decisions
 - 2026-10-22 Pick several items and send them as one GitHub issue (#251).
-- 2026-10-31 Send a Mac notification when an item newly needs your check (#353).
-- 2026-11-08 An answer that asks you to decide starts with Proceed picked (#393).
+- 2026-10-31 Send a Mac notification when an item newly needs the user's check (#353).
+- 2026-11-08 An answer that asks the user to decide starts with Proceed picked (#393).
 - 2026-11-09 Order the answers Proceed, Ask, Discuss, Revise, and write the difference between Ask and Discuss in their meanings (#408).
 - 2026-11-20 The address of one item is `#/feedback/<key>` (#490).
 - 2026-11-23 Split Your turn into needs a decision and only confirm, and count only what needs a decision (#670).
 - 2026-11-30 The feedback conversation and reply box use the same bubbles and input as agent conversations (#858).
-- 2026-12-02 Rebuild the Feedback screen as one report and conversation: turn chip, seven-column table, approve to build and check result (#959). Your decision "build it as shown".
+- 2026-12-02 Rebuild the Feedback screen as one report and conversation: turn chip, seven-column table, approve to build and check result (#959). The user's decision "build it as shown".

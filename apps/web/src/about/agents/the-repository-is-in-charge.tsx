@@ -15,6 +15,6 @@ export const en: AboutSection = {
   title: 'The repository is in charge',
   items: [
     { text: <>The only thing the app creates is one folder, {c('workbench/')}, in each repository. The sources of truth a project already has (manuscript, task list, bib, materials folder, review documents) are listed under {c('sources:')} in {c('research.yaml')} and read where they are.</> },
-    { text: <>The app does not change the bytes of parts it did not edit. When a file changes outside, it notices and rereads it, and when saves collide it tells you instead of overwriting.</> },
+    { text: <>The app does not change the bytes of parts it did not edit. When a file changes outside, it notices and rereads it, and when saves collide it tells the user instead of overwriting.</> },
   ],
 }

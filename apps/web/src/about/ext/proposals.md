@@ -6,7 +6,7 @@ attaches: [layout/agents]
 title: { ko: 에이전트 제안과 검수, en: Agent proposals and screening }
 summary:
   ko: 에이전트가 일하다 겪은 앱의 문제를 양식으로 보고하고, 검수 대화가 걸러 사용자에게 올리는 실험 확장입니다. 새 설치에서는 꺼져 있습니다.
-  en: An experimental extension where agents report app problems they meet at work in a fixed form, and a screening conversation filters them and raises them to you. It is off on a new install.
+  en: An experimental extension where agents report app problems they meet at work in a fixed form, and a screening conversation filters them and raises them to the user. It is off on a new install.
 code:
   - packages/core/src/plugins/proposals/index.ts
   - apps/server/src/plugins/proposals/index.ts
@@ -29,7 +29,7 @@ code:
 
 <!-- en -->
 - Agent proposals is a built-in plugin. Its code is in `plugins/proposals/` (core, server and web), and the core calls only the two registries (server and web).
-- Reports, screenings and your answers are kept in the dated files of `reports/`, `screening/` and `report-answers/` in the feedback folder. The format is in `docs/feedback/README.md` section 9.
+- Reports, screenings and the user's answers are kept in the dated files of `reports/`, `screening/` and `report-answers/` in the feedback folder. The format is in `docs/feedback/README.md` section 9.
 ### Purpose
 - Agents leave what blocked them in the app, with grounds, so the app improves itself through its agents.
 ### When off
@@ -39,5 +39,5 @@ code:
 - Report and screening files already written stay when it is off.
 - A new install comes with it turned off. A Mac already in use before keeps it on. The public build cannot turn it on ("Coming later").
 ### Decisions
-- 2026-12-02 Build a feature where agents report app problems in a fixed form and a screening conversation filters them and raises them (#960). Your decision "have them report in a fixed form so the content, importance and urgency are clear, and add a screener who checks them together so they do not come as slop".
+- 2026-12-02 Build a feature where agents report app problems in a fixed form and a screening conversation filters them and raises them (#960). The user's decision "have them report in a fixed form so the content, importance and urgency are clear, and add a screener who checks them together so they do not come as slop".
 - 2026-12-02 Experimental features start off on a new install (#974). Why: preparing the public release.

@@ -8,10 +8,10 @@ component: 설정
 title: { ko: 화면, en: Display }
 goal:
   ko: 사용자는 언어 · 테마 · 글자 크기 · 촘촘함 · 강조 색을 골라 앱 전체를 자기 눈에 맞춘다.
-  en: You pick the language, theme, text size, density and accent color, and fit the whole app to your eyes.
+  en: The user picks the language, theme, text size, density and accent color, and fits the whole app to their eyes.
 summary:
   ko: 설정 › 화면에서 언어, 테마, 글자 크기, 촘촘함, 강조 색, 하이라이트 처음 색을 고릅니다. 새로 설치한 앱은 언어를 고르기 전까지 English로 시작하고, 연구 파일에 쓰는 글은 언어와 상관없이 한국어입니다.
-  en: In Settings › Display you pick the language, theme, text size, density, accent color and first highlight color. A new install starts in English until you pick a language, and text written into research files is Korean whatever the language.
+  en: In Settings › Display the user picks the language, theme, text size, density, accent color and first highlight color. A new install starts in English until they pick a language, and text written into research files is Korean whatever the language.
 code: [apps/web/src/SettingsPage.tsx, apps/web/src/ui.ts, apps/server/src/registryConfig.ts]
 ---
 <!-- ko -->
@@ -43,9 +43,9 @@ code: [apps/web/src/SettingsPage.tsx, apps/web/src/ui.ts, apps/server/src/regist
 - 2026-12-02 새로 설치한 앱은 영어로 시작한다. 전부터 쓰던 설치는 그대로다(#1000, 사용자 결정 「배포 버전은 영어를 기본으로」).
 
 <!-- en -->
-- In Display you pick the language, theme, text size, density, accent color and first highlight color. Only accent colors that do not clash with the status colors (in progress blue, paused orange, dropped gray, solved teal) can be chosen.
+- In Display the user picks the language, theme, text size, density, accent color and first highlight color. Only accent colors that do not clash with the status colors (in progress blue, paused orange, dropped gray, solved teal) can be chosen.
 - The language is 한국어, English or Follow system (the browser language), and changing it reopens the screen.
-  - A new install (a computer with the new-install mark `firstRun`) starts in English until you pick a language (`withLanguage` in the server's `registryConfig.ts`).
+  - A new install (a computer with the new-install mark `firstRun`) starts in English until the user picks a language (`withLanguage` in the server's `registryConfig.ts`).
   - Installs in use before that stay as they were. Without a language set, it is Korean when there are projects and Follow system when there are none.
   - Text written into research files, such as journal headings, `STATUS.md` and comment files, is Korean whatever the language.
 - Follow system for the theme follows the computer's light or dark mode, and the theme changes only here.
@@ -55,13 +55,13 @@ code: [apps/web/src/SettingsPage.tsx, apps/web/src/ui.ts, apps/server/src/regist
 ### Intent
 - Pick the whole app's language and look on one screen, and keep text written into research files the same whatever the language.
 ### Done when
-- You actually use the Display settings in your research.
-- When you change the language, the whole app reopens in that language.
+- The user actually uses the Display settings in their research.
+- When the user changes the language, the whole app reopens in that language.
 - A person who installs the app new starts with an English screen.
 ### Out of scope
 - The language of text written into research files does not change. It is always Korean.
 ### Stop when
-- You decide it is better to leave the display values to the system settings only.
+- The user decides it is better to leave the display values to the system settings only.
 ### Keep
 - The accent color does not clash with the status colors.
 - Text written into research files is Korean whatever the language.

@@ -8,7 +8,7 @@ component: 글
 title: { ko: 컴파일과 내보내기, en: Compile and export }
 goal:
   ko: 사용자는 노트 파일에 본문만 두고, 앱이 프로젝트의 LaTeX 서식으로 만든 PDF를 받는다.
-  en: You keep only the body in a note file, and you get a PDF that the app makes with the LaTeX template of the project.
+  en: The user keeps only the body in a note file, and gets a PDF that the app makes with the LaTeX template of the project.
 summary:
   ko: 컴파일과 내보내기 때 앱이 프로젝트의 LaTeX 서식 · 저자 · 기호를 붙여 PDF를 만듭니다. 노트 파일은 바뀌지 않습니다.
   en: At compile and export, the app adds the LaTeX template, authors and symbols of the project and makes the PDF. The note file does not change.
@@ -31,7 +31,7 @@ code:
 - 사용자는 노트의 PDF를 실제 연구에 쓴다.
 - 사용자는 서식을 한 곳에서 바꾸고, 노트 파일은 고치지 않는다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 노트의 PDF를 앱 밖에서 만드는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -47,16 +47,16 @@ code:
 - For notes that already have a preamble, "Keep only the body in all" removes the preamble.
 - The reference list of the PDF comes from the .bib in the note folder. If the note folder has no .bib, it comes from the project bib.
 ### Purpose
-- If each note keeps its own preamble and template, you must change every note when you change the template.
+- If each note keeps its own preamble and template, the user must change every note when the user changes the template.
 ### Intent
 - A note holds only the body. The template, authors and symbols come from one place in the project and the settings.
 ### Done when
-- You actually use the PDFs of your notes in your research.
-- You change the template in one place and do not edit the note files.
+- The user actually uses the PDFs of the user's notes in the user's research.
+- The user changes the template in one place and does not edit the note files.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide it is better to make the PDFs of notes outside the app.
+- The user decides it is better to make the PDFs of notes outside the app.
 ### Keep
 - Compile and export do not change the note file.
 - Project-specific symbols are in one place, `workbench/macros.tex`.

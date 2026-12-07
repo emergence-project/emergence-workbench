@@ -7,10 +7,10 @@ definition: layout/feedback
 title: { ko: 소개 확인과 고치기, en: Reviewing and fixing the About }
 goal:
   ko: 사용자는 소개를 고친 업데이트마다 바뀐 문장을 보고 승인하거나 의견을 보내고, 고칠 글을 모아 피드백으로 보낸다.
-  en: For each update that changed the About, you see the changed sentences and approve them or send a comment, and you collect text to fix and send it as feedback.
+  en: For each update that changed the About, the user sees the changed sentences and approves them or sends a comment, and collects text to fix and sends it as feedback.
 summary:
   ko: 소개의 이력은 절을 고친 업데이트마다 한 장이고, 사용자가 승인해야 그 절이 「확인함」이 됩니다. 전후 보기는 바뀐 문장을 하이라이트하고, 문장마다 의견을 보냅니다. 수정은 본문을 고르기로 바꿔 고친 글을 모아 피드백으로 보내고, 반영되면 다시 확인 전이 됩니다.
-  en: The About history has one card per update that changed a section, and a section becomes "Reviewed" only after you approve. Before and after highlights the changed sentences, and you can comment on each sentence. Edit turns the text into picking, collects edited text and sends it as feedback, and once applied the section is not reviewed again.
+  en: The About history has one card per update that changed a section, and a section becomes "Reviewed" only after the user approves. Before and after highlights the changed sentences, and the user can comment on each sentence. Edit turns the text into picking, collects edited text and sends it as feedback, and once applied the section is not reviewed again.
 code:
   - apps/web/src/AboutHistorySide.tsx
   - apps/web/src/AboutFix.tsx
@@ -25,7 +25,7 @@ code:
   - 확인 전 표시(절 제목 옆 · 쪽 목록 · 머리줄의 수 · 기본정보)를 누르면 이력이 열려 그 절의 가장 최근 확인 전 카드로 갑니다. 이렇게 연 이력은 기억하지 않아, 다음에 소개를 열면 고른 보기로 열립니다.
   - 에이전트의 물음이 있는 절은 그 절의 가장 최근 확인 전 카드 안에 물음이 한 줄로 보입니다.
   - 머리줄의 수는 확인 전인 절 수이고, 레일 소개 단추의 수는 그 수에 결정을 기다리는 규칙 · 실험을 더한 것입니다. 수는 「승인」을 눌러야 줄고, 의견을 보내도 줄지 않습니다.
-- 「의견 보내기」로 적은 글은 피드백으로 남습니다(11/20). 보낸 의견은 카드 아래에 의견마다 한 줄로 남고, 처리 상태와 내 차례 표시가 붙으며, 피드백 화면의 그 항목으로 갑니다(11/30). 피드백 기록에서 읽으므로 소개를 새로 열어도 남습니다.
+- 「의견 보내기」로 적은 글은 피드백으로 남습니다(11/20). 보낸 의견은 카드 아래에 의견마다 한 줄로 남고, 처리 상태와 「내 차례」 표시가 붙으며, 피드백 화면의 그 항목으로 갑니다(11/30). 피드백 기록에서 읽으므로 소개를 새로 열어도 남습니다.
 - 전후 보기: 카드를 누르면 본문이 그 절로 가고, 그 업데이트가 바꾼 문장(그 업데이트 전후 소개 글을 비교해 새로 생긴 문장)에 노란 하이라이트가 붙습니다(11/20). 요약은 전체로 펼쳐집니다.
   - 확인 전 카드면 요약 줄마다 그 문장을 인용한 의견 하나를 피드백으로 남깁니다. 보낸 줄은 사용자 차례가 아니므로 주황이 아니라 진한 회색으로 남습니다(12/2).
   - 그림 · 표 모양 · 업데이트 번호만 바꾼 업데이트는 바꾼 문장이 없다고 적힙니다.
@@ -63,42 +63,42 @@ code:
 - 2026-11-20 「확인 전」을 누르면 이력이 열리고 그 절의 확인할 줄로 간다(#520).
 - 2026-11-26 「수정」의 담은 곳이 절 · 쪽 · 탭을 바꾸어도 남는다(#705).
 - 2026-11-27 담기 전에 적던 글도 다른 절을 보아도 남는다(#752).
-- 2026-11-30 소개 정보 칸 맨 위에 지금 절의 기본정보를 두고, 이력은 머리줄 단추로 연다(#826).
+- 2026-11-30 소개 정보 패널 맨 위에 지금 절의 기본정보를 두고, 이력은 머리줄 단추로 연다(#826).
 - 2026-12-01 대화에서 사용자가 승인한 업데이트는 에이전트가 확인함으로 적는다(#909).
 
 <!-- en -->
 - History has one card per update that changed this page (11/20). An update that changed several sections has a card per section, newest first. A card shows the update title and what it changed (the first three lines of the summary written in the commit).
-- Review happens per card. "Approve" leaves the date you approved on the card, and when every card of a section is reviewed, the section is reviewed. A section with a card not reviewed gets "Not reviewed" on its own.
-  - Clicking a not-reviewed mark (beside the section title, in the page list, the count in the header row, or the basic info) opens History at that section's newest card not reviewed. History opened this way is not remembered, so About opens next time in the view you chose.
+- Review happens per card. "Approve" leaves the date the user approved on the card, and when every card of a section is reviewed, the section is reviewed. A section with a card not reviewed gets "Not reviewed" on its own.
+  - Clicking a not-reviewed mark (beside the section title, in the page list, the count in the header row, or the basic info) opens History at that section's newest card not reviewed. History opened this way is not remembered, so About opens next time in the view the user chose.
   - For a section with an agent's question, the question shows on one line in that section's newest card not reviewed.
   - The count in the header row is the number of sections not reviewed; the count on the About button on the rail adds rules and experiments waiting for a decision. Only "Approve" lowers the count; sending a comment does not.
-- What you write with "Send comment" is saved as feedback (11/20). Sent comments stay under the card, one row each, with the handling state and a your-turn mark, and lead to that item on the Feedback screen (11/30). They are read from the feedback record, so they stay when you open About again.
+- What the user writes with "Send comment" is saved as feedback (11/20). Sent comments stay under the card, one row each, with the handling state and a "Your turn" mark, and lead to that item on the Feedback screen (11/30). They are read from the feedback record, so they stay when the user opens About again.
 - Before and after: clicking a card moves the text to that section and puts a yellow highlight on the sentences that update changed (the sentences new in the About text since before that update, 11/20). The summary opens in full.
-  - On a card not reviewed, each summary line can get one comment quoting that sentence, saved as feedback. A sent line is not your turn, so it stays dark gray, not orange (12/2).
+  - On a card not reviewed, each summary line can get one comment quoting that sentence, saved as feedback. A sent line is not the user's turn, so it stays dark gray, not orange (12/2).
   - An update that only changed figures, table shapes or update numbers says it changed no sentences.
   - About and updates match one to one (10/15), so the update number and the "About" column in Settings › Update history point to each other.
-- Edit: turning it on makes the text a place to pick, like feedback mode (11/20). The About is not edited in place; you send the edited text.
-  - You can pick a box in a figure, a table cell or a paragraph, and the click does not follow links in the text.
-  - "Add" collects edited text from several places, things hard to do as text (adding a row, reordering) go in "Other wishes", and everything is sent as feedback at once. After sending, you can go to that feedback item (11/30).
-  - Added places, wishes and the text you were typing before Add stay when you move to another section, page or tab, so you can collect places across pages and send them together (11/26, 11/27).
+- Edit: turning it on makes the text a place to pick, like feedback mode (11/20). The About is not edited in place; the user sends the edited text.
+  - The user can pick a box in a figure, a table cell or a paragraph, and the click does not follow links in the text.
+  - "Add" collects edited text from several places, things hard to do as text (adding a row, reordering) go in "Other wishes", and everything is sent as feedback at once. After sending, the user can go to that feedback item (11/30).
+  - Added places, wishes and the text the user was typing before Add stay when they move to another section, page or tab, so they can collect places across pages and send them together (11/26, 11/27).
   - Each place is saved as feedback with where, before and after, applied at the next round of feedback handling, and the update that applies it appears as a card in History.
-- Waiting to apply: a section you edited and sent gets "Waiting to apply". It goes away when the update that applies your text arrives, and that row is not reviewed again.
+- Waiting to apply: a section the user edited and sent gets "Waiting to apply". It goes away when the update that applies the user's text arrives, and that row is not reviewed again.
 - Review records are kept and pushed like feedback, in `feedback/about.yaml` of the personal repository. Rows reviewed one by one go in the section record's `ok` (update number → date), and a whole section reviewed at once goes in `checked` (the last update then). An old section review counts as reviewing every update up to then, and reviews written under a section's old name still count after a rename.
 - A downloaded app has no review record (feedback folder) or update dates (app repository), so the review state and dates do not show.
 ### Purpose
-- Each time an agent changes the About, you check the changed sentences, so the About holds only what you approved.
+- Each time an agent changes the About, the user checks the changed sentences, so the About holds only what they approved.
 ### Intent
-- You do not edit the About in place; you send the text to fix as feedback and an agent applies it. What is applied comes back for your review.
+- The user does not edit the About in place; they send the text to fix as feedback and an agent applies it. What is applied comes back for their review.
 ### Done when
-- You actually use About review and fixing in your research.
-- You see the changed sentences highlighted in a section not reviewed and approve them.
-- You collect text to fix across several pages, send it as feedback at once, and see the section become not reviewed again after it is applied.
+- The user actually uses About review and fixing in their research.
+- The user sees the changed sentences highlighted in a section not reviewed and approves them.
+- The user collects text to fix across several pages, sends it as feedback at once, and sees the section become not reviewed again after it is applied.
 ### Out of scope
 - Editing the About text directly in place. It changed to sending edited text on 11/20.
 ### Stop when
-- You decide not to review the About for each update.
+- The user decides not to review the About for each update.
 ### Keep
-- You do the reviewing. An agent records a row as reviewed only for an update you looked at and approved in a conversation (12/1); otherwise agents do not add or remove reviews.
+- The user does the reviewing. An agent records a row as reviewed only for an update the user looked at and approved in a conversation (12/1); otherwise agents do not add or remove reviews.
 - Only "Approve" lowers the count; sending a comment does not.
 - When edited text is applied, that row is not reviewed again.
 - Review records live in `feedback/about.yaml` of the personal repository.
@@ -106,9 +106,9 @@ code:
 - 2026-10-31 Decisions from finished feedback are written as the source of truth in the design principles and the About (#346).
 - 2026-11-13 Each About section is Reviewed, Not reviewed or Waiting to apply, with a history view (#433).
 - 2026-11-19 Edit through the header row's Edit mode instead of a pencil per section (#472).
-- 2026-11-20 History shows each update as a row with the changed sentences highlighted, and Edit sends text you fix by clicking an element (#506).
+- 2026-11-20 History shows each update as a row with the changed sentences highlighted, and Edit sends text the user fixes by clicking an element (#506).
 - 2026-11-20 Clicking "Not reviewed" opens History at that section's row to review (#520).
 - 2026-11-26 Places added in Edit stay when the section, page or tab changes (#705).
 - 2026-11-27 The text typed before Add also stays when another section is viewed (#752).
-- 2026-11-30 The About Info column shows the current section's basic info at the top, and History opens from a header row button (#826).
-- 2026-12-01 An update you approved in a conversation is recorded as reviewed by the agent (#909).
+- 2026-11-30 The About Info panel shows the current section's basic info at the top, and History opens from a header row button (#826).
+- 2026-12-01 An update the user approved in a conversation is recorded as reviewed by the agent (#909).

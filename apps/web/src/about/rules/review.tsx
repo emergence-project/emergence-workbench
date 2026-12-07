@@ -16,7 +16,7 @@ export const en: AboutSection = {
   title: 'How rules are reviewed', id: 'review',
   items: [
     { text: <>Rules are always doubted (user decision 2026-11-27). Some become unnecessary as models improve, so each rule has a review date, and <code>pnpm agent:rules</code> is run once a month and in any week the model changes.</> },
-    { text: <>The app flags two things: rules past their review date, and rules that make over a quarter of commits write a ritual line. For a flagged rule that has no effect or does harm, an agent proposes relaxing it (verdict Needs decision) and you decide.</> },
+    { text: <>The app flags two things: rules past their review date, and rules that make over a quarter of commits write a ritual line. For a flagged rule that has no effect or does harm, an agent proposes relaxing it (verdict Needs decision) and the user decides.</> },
     { text: <>A PR that adds a rule also adds a row to the list: why, how to measure it, a review date, audience and how. The procedure is in {c('docs/rules/README.md')} in the app repository.</> },
   ],
 }

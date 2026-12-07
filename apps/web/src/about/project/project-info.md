@@ -8,7 +8,7 @@ component: 프로젝트 정보
 title: { ko: 개요와 프로젝트 수정, en: Overview and editing a project }
 goal:
   ko: 사용자는 프로젝트가 무엇이고 무엇을 담는지 한 쪽에서 보고, 이름 · 성격 · 진행 상태를 고치거나 목록에서 뺐다가 되돌린다.
-  en: You see on one page what a project is and what it holds, and you edit its name, kind and progress, or take it off the list and bring it back.
+  en: The user sees on one page what a project is and what it holds, and edits its name, kind and progress, or takes it off the list and brings it back.
 summary:
   ko: 「프로젝트 정보」의 개요는 프로젝트가 무엇이고 무엇을 담는지 보입니다. 프로젝트 수정 창과 「목록에서 제거」도 여기에 있습니다.
   en: The Overview of "Project info" shows what the project is and what it holds. The Edit project dialog and "Remove from list" are here too.
@@ -40,7 +40,7 @@ code:
 ### 범위 밖
 - 목록에서 제거는 폴더 · 파일 · GitHub 저장소를 지우지 않습니다.
 ### 중단 조건
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
 - 목록에서 제거는 되돌릴 수 있어야 합니다. 되돌릴 수 없게 되면 확인 창을 다시 둡니다.
 - 이름 · 설명 · 시작일 · 카드 그림만 연구 저장소에 씁니다.
@@ -52,7 +52,7 @@ code:
 <!-- en -->
 - "Project info" has four pages: Overview, Status, Changes and Rules. The project sidebar has no Repository row (10/31). Repositories are seen in "Repositories" on the rail.
 - Overview is what this project is and what it holds. It shows the progress status, start date, kind, fields and card image, and the counts of topics, manuscripts, notes and statements.
-- The Edit project dialog is the same on the dashboard and on Overview. You edit the name (80 characters), description (300 characters), kind (Research · Work), fields, progress status, card image, color and start date.
+- The Edit project dialog is the same on the dashboard and on Overview. The user edits the name (80 characters), description (300 characters), kind (Research · Work), fields, progress status, card image, color and start date.
   - The name, description, start date and card image are written to `workbench/research.yaml`; the kind, fields, progress status and color to this computer's settings.
   - The color is used for the rail button and the Home card. "Auto" picks a color no other project uses.
   - With "Show in the rail" on, a paused or finished project also shows on the rail. A project in progress always shows, and with it off a project still shows while it is open.
@@ -60,20 +60,20 @@ code:
 - "Remove from list" takes this project off this computer's project list (11/9). It removes it at once with no confirmation dialog, and "Undo" in the notice brings it back (12/2). The folder, files and GitHub repository stay.
   - Even after the notice is gone or the app restarts, bring it back from "Recently removed from the list" in the "＋ Register project" dialog (12/2).
 ### Purpose
-- You want to see and edit in one place what a project is, what it holds, and its name and status.
+- The user wants to see and edit in one place what a project is, what it holds, and its name and status.
 ### Intent
 - Split what goes in the repository (name, description) from what stays on this computer (kind, progress, color), so the research repository keeps only information about the research.
 ### Done when
-- You actually use Overview and the Edit project dialog in your research.
-- You bring back a project taken off the list, even after the app restarts.
+- The user actually uses Overview and the Edit project dialog in the user's research.
+- The user brings back a project taken off the list, even after the app restarts.
 ### Out of scope
 - Remove from list does not delete the folder, the files or the GitHub repository.
 ### Stop when
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
 - Remove from list must stay undoable. If it ever cannot be undone, bring the confirmation dialog back.
 - Only the name, description, start date and card image are written to the research repository.
 ### Decisions
 - 2026-11-09 Move removing a project to a section under Project info (#405).
-- 2026-12-02 Remove from list removes at once, with no confirmation dialog (#968). Reason: "Undo" in the notice brings it back, and the design rule confirms only deletions that cannot be undone. Before, a dialog asked you to type the title.
+- 2026-12-02 Remove from list removes at once, with no confirmation dialog (#968). Reason: "Undo" in the notice brings it back, and the design rule confirms only deletions that cannot be undone. Before, a dialog asked the user to type the title.
 - 2026-12-02 A project taken off the list can be brought back even after the app restarts (#972).

@@ -8,10 +8,10 @@ port: feedback
 title: { ko: 보고서와 작업 명세, en: Report and work spec }
 goal:
   ko: 사용자는 피드백 하나의 보고서를 작업 명세로 읽고 고치며, 만들기 전과 반영된 뒤에 따로 승인한다.
-  en: You read and edit the report of one feedback item as a work spec, and approve it separately before it is built and after it is in the app.
+  en: The user reads and edits the report of one feedback item as a work spec, and approves it separately before it is built and after it is in the app.
 summary:
   ko: 펼친 피드백 항목의 보고서는 받은 에이전트가 모호함 없이 일할 수 있게 적은 작업 명세입니다(완료 조건 · 범위 · 정한 것 · 작업 정보). 사용자는 만들기 전에 진행 승인, 반영된 뒤에 반영 확인을 하고, 보고서를 그 자리에서 고쳐 보냅니다.
-  en: The report of an opened feedback item is a work spec written so an agent can work from it without guessing (done when, scope, decided, work info). You approve it before it is built and check the result after it is in the app, and you edit the report in place and send it.
+  en: The report of an opened feedback item is a work spec written so an agent can work from it without guessing (done when, scope, decided, work info). The user approves it before it is built and checks the result after it is in the app, and edits the report in place and sends it.
 code:
   - apps/web/src/FeedbackReport.tsx
   - apps/web/src/FeedbackSpecRows.tsx
@@ -29,7 +29,7 @@ code:
 - 완료 조건 · 범위가 없는 옛 기록은 있는 칸만 보입니다. 결과 단계나 끝남이 아니면, 진행할 때 대화가 먼저 빈 칸을 채워 다음 판을 만든 뒤 일한다고 알립니다.
 - 펼쳐 둔 동안 새 판이 오면 「새 판이 있습니다」 한 줄이 뜨고, 사용자가 누를 때 바뀝니다. 그 전에는 보던 판 그대로이고 승인할 수 없습니다.
 - 사용자가 대화에서 이미 결과를 보고 끝낸 처리는 승인 대신 「대화에서 확인함 · 시각」이 붙습니다(12/1).
-- 보고서 수정(12/2): 내 차례나 에이전트 차례면(끝남은 빼고) 같은 표에서 제목 · 완료 조건 각 줄 · 범위 두 칸 · 정한 것을 고칩니다. 다른 칸 · 그림 · 승인은 고치는 동안 막힙니다.
+- 보고서 수정(12/2): 사용자 차례나 에이전트 차례면(끝남은 빼고) 같은 표에서 제목 · 완료 조건 각 줄 · 범위 두 칸 · 정한 것을 고칩니다. 다른 칸 · 그림 · 승인은 고치는 동안 막힙니다.
   - 처리 기록은 에이전트만 쓰므로, 저장하면 사용자 답 파일에 코멘트 한 줄(고친 칸의 값)로 남고, 대화에 「수정 · 보고서를 고침」과 바뀐 칸(전 → 후)이 생기며, 에이전트 차례가 됩니다. 에이전트가 다음 판을 쓰기 전까지 보고서에는 고친 값이 「내가 고침」과 함께 보입니다.
   - 고치는 사이 새 판이 생겼으면 고치기 시작한 판에서 바꾼 칸만 보냅니다. 그 칸이 새 판이나 다른 탭 · 컴퓨터의 고침에서도 바뀌었으면 저장하지 않고 「저장하지 못한 칸」으로 알립니다.
   - 빈 완료 조건 · 빈 범위는 저장하지 않습니다. 저장하지 않은 고침은 접었다 펴도 남고, 남아 있는 동안 앱의 저절로 새로 고침이 미뤄집니다.
@@ -42,7 +42,7 @@ code:
 - 사용자는 진행 승인과 반영 확인을 따로 한다.
 - 사용자는 보고서의 완료 조건이나 범위를 고쳐 보내고, 다음 판에서 그 고침을 본다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 피드백 확장을 끄기로 할 때.
 ### 지킬 것
@@ -51,41 +51,41 @@ code:
 - 새 판은 사용자가 누를 때만 바뀝니다. 보던 판에서 승인하지 않게 합니다.
 - 다른 곳에서 같은 칸을 고쳤으면 덮어쓰지 않고 저장하지 않습니다.
 ### 결정
-- 2026-12-02 피드백 화면을 한 칸 보고서와 대화로 다시 짜고, 진행 승인과 반영 확인을 나눈다(#959).
+- 2026-12-02 피드백 화면을 한 패널 보고서와 대화로 다시 짜고, 진행 승인과 반영 확인을 나눈다(#959).
 - 2026-12-02 피드백 보고서를 작업 명세로 한다: 완료 조건 · 범위 · 작업 정보 · 판, 그 자리에서 고치기(#961).
 - 2026-12-02 카드로 올린 글은 단계 줄에서 「글 확인」으로 보이고, 원문 고치기 입력란은 목록이 다 보이게 한다(#988).
 
 <!-- en -->
 - The report is a work spec (12/2). The agent writes it so that an agent that gets only the report can work without guessing. Its rows are Original, Cause, Done when, Scope, Decided, Handling, Open question, Result and Work info, and empty rows are not drawn.
-  - Done when is one checkable sentence per line. A line gets ✓ only after the fix is in the app you run and was checked there, and a line that passed the pull request's tests while building gets "Passed in PR".
-  - Scope has two columns, "Changes | Keeps", and Decided shows the Proceed, Discuss and Stop you sent and their words. Work info (target, how to check) is folded, but the agent always gets it.
+  - Done when is one checkable sentence per line. A line gets ✓ only after the fix is in the app the user runs and was checked there, and a line that passed the pull request's tests while building gets "Passed in PR".
+  - Scope has two columns, "Changes | Keeps", and Decided shows the Proceed, Discuss and Stop the user sent and their words. Work info (target, how to check) is folded, but the agent always gets it.
   - The version number is the number of earlier versions + 1. Handling from before a rework folds into the earlier versions.
-- The stages are "Report › Approve to build › Building › In the app › Check result". Items that asked and answered a fact have no stages. A fix item is fixed without approval to build, like a fix you left yourself (12/2).
-- The two approvals differ. Approve to build asks "Build it like this?" while there is only the report and mockups and no code changed. Check result asks "Is it right?" after the pull request is merged and in the app you run.
-- You edit and delete your own original text in the report. The edit box grows with the text, so numbered and bulleted lists and their indentation stay fully visible (12/2).
+- The stages are "Report › Approve to build › Building › In the app › Check result". Items that asked and answered a fact have no stages. A fix item is fixed without approval to build, like a fix the user left themselves (12/2).
+- The two approvals differ. Approve to build asks "Build it like this?" while there is only the report and mockups and no code changed. Check result asks "Is it right?" after the pull request is merged and in the app the user runs.
+- The user edits and deletes their own original text in the report. The edit box grows with the text, so numbered and bulleted lists and their indentation stay fully visible (12/2).
 - An old record without Done when or Scope shows only the rows it has. Unless it is at the result stage or done, it says the conversation first fills in the empty rows as the next version and then works.
-- If a new version comes in while the item is open, a line "A new version is here" appears, and it switches only when you click it. Until then you keep your version and cannot approve.
-- Handling you already saw and closed in a conversation gets "Confirmed in chat · time" instead of an approval (12/1).
-- Edit report (12/2): on your turn or the agent's turn (not Done), edit the title, each Done when line, both Scope columns and Decided in the same table. Other rows, pictures and approvals are blocked while you edit.
-  - Only the agent writes the handling record. So saving leaves one comment with the edited values in your answer file, adds "Revise · Edited the report" with the changed rows (before → after) to the conversation, and makes it the agent's turn. Until the agent writes the next version, the report shows your values with "My edit".
-  - If a new version came in while you were editing, only the rows you changed from the version you started on are sent. If the new version or an edit from another tab or computer also changed one of them, it does not save and marks it "Not saved".
-  - An empty Done when or an empty Scope is not saved. An unsaved edit stays when you fold and reopen the item, and the app holds back its automatic reload while it is there.
+- If a new version comes in while the item is open, a line "A new version is here" appears, and it switches only when the user clicks it. Until then they keep their version and cannot approve.
+- Handling the user already saw and closed in a conversation gets "Confirmed in chat · time" instead of an approval (12/1).
+- Edit report (12/2): on the user's turn or the agent's turn (not Done), edit the title, each Done when line, both Scope columns and Decided in the same table. Other rows, pictures and approvals are blocked while the user edits.
+  - Only the agent writes the handling record. So saving leaves one comment with the edited values in the user's answer file, adds "Revise · Edited the report" with the changed rows (before → after) to the conversation, and makes it the agent's turn. Until the agent writes the next version, the report shows the user's values with "My edit".
+  - If a new version came in while the user was editing, only the rows they changed from the version they started on are sent. If the new version or an edit from another tab or computer also changed one of them, it does not save and marks it "Not saved".
+  - An empty Done when or an empty Scope is not saved. An unsaved edit stays when the user folds and reopens the item, and the app holds back its automatic reload while it is there.
 ### Purpose
 - An agent that takes one feedback item knows from the report alone what to change and how far.
 ### Intent
-- Before building, you read the spec and approve it; after building, you check the result in the current app and approve it. When the spec is wrong, you fix it in place.
+- Before building, the user reads the spec and approves it; after building, they check the result in the current app and approve it. When the spec is wrong, the user fixes it in place.
 ### Done when
-- You actually use feedback reports in your research.
-- You approve to build and check the result as two separate steps.
-- You edit Done when or Scope in a report, send it, and see your edit in the next version.
+- The user actually uses feedback reports in their research.
+- The user approves to build and checks the result as two separate steps.
+- The user edits Done when or Scope in a report, sends it, and sees their edit in the next version.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide to turn the Feedback extension off.
+- The user decides to turn the Feedback extension off.
 ### Keep
-- Only the agent writes the handling record. Your edits stay as comments in your answer file.
+- Only the agent writes the handling record. The user's edits stay as comments in the user's answer file.
 - A Done when line gets ✓ only after it was checked in the current app.
-- A new version switches only when you click it. You do not approve from a version you were reading before.
+- A new version switches only when the user clicks it. The user does not approve from a version they were reading before.
 - When another place changed the same row, nothing is overwritten and the edit is not saved.
 ### Decisions
 - 2026-12-02 Rebuild the Feedback screen as one report and conversation, and separate approve to build from check result (#959).

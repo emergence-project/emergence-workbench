@@ -7,7 +7,7 @@ export const ko: AboutSection = {
   title: '대화 태그', id: 'tags',
   figure: <FeedbackTagsTable />,
   items: [
-    { text: <>피드백 화면에서 펼친 항목의 내 글 머리에 붙는 태그입니다.</> },
+    { text: <>피드백 화면에서 펼친 항목의 사용자 글 머리에 붙는 태그입니다.</> },
   ],
 }
 
@@ -15,6 +15,6 @@ export const en: AboutSection = {
   title: 'Conversation tags', id: 'tags',
   figure: <FeedbackTagsTable />,
   items: [
-    { text: <>The tags at the head of your messages in an opened item on the feedback screen.</> },
+    { text: <>The tags at the head of the user's messages in an opened item on the feedback screen.</> },
   ],
 }

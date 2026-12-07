@@ -8,18 +8,18 @@ component: 노트
 title: { ko: 노트에 기록 남기기, en: Leaving records on a note }
 goal:
   ko: 사용자는 노트를 읽으며 메모 · 할 일 · 질문을 그 노트의 한 곳(글 · 그림 · 화면 부위)에 붙여 남긴다.
-  en: While you read a note, you leave memos, to-dos and questions attached to one place in it (text, a figure, a part of the screen).
+  en: While the user reads a note, they leave memos, to-dos and questions attached to one place in it (text, a figure, a part of the screen).
 summary:
-  ko: 오른쪽 사이드바의 기록 칸에 메모 · 할 일 · 질문을 남깁니다. 기록이 남는 곳은 보는 화면이 정하고, 고른 글 · 그림 캡션 · 가리킨 화면 부위에 붙습니다. 노트를 고치게 하는 지시는 에이전트 칸에서 합니다.
-  en: In the Records column of the right sidebar you leave memos, to-dos and questions. The screen you see decides where a record goes, and it attaches to selected text, a figure caption, or a part of the screen you point to. Instructions to edit the note go in the Agent column.
+  ko: 오른쪽 사이드바의 기록 패널에 메모 · 할 일 · 질문을 남깁니다. 기록이 남는 곳은 보는 화면이 정하고, 고른 글 · 그림 캡션 · 가리킨 화면 부위에 붙습니다. 노트를 고치게 하는 지시는 에이전트 패널에서 합니다.
+  en: In the Records panel of the right sidebar the user leaves memos, to-dos and questions. The screen the user sees decides where a record goes, and it attaches to selected text, a figure caption, or a part of the screen the user points to. Instructions to edit the note go in the Agent panel.
 code:
   - apps/web/src/RecordsPanel.tsx
   - apps/web/src/RecordPointer.tsx
 ---
 <!-- ko -->
-- 사용자는 기록 칸에 메모, 할 일, 질문을 남깁니다. 그냥 쓴 글은 메모입니다. 「할 일」을 켜면 할 일입니다. `@claude`를 적으면 에이전트가 답하는 질문입니다.
-- 노트를 고치게 하려면 에이전트 칸의 입력란에서 지시합니다(11/21).
-- 기록이 남는 곳은 사용자가 보는 화면이 정합니다. 노트를 열지 않았으면 기록은 프로젝트에 남고, 주제 화면에서는 그 주제에 남습니다. 입력란 아래의 「남길 곳」이 그곳을 보입니다. 노트를 열지 않았으면 기록 칸은 프로젝트의 노트 기록도 함께 보입니다.
+- 사용자는 기록 패널에 메모, 할 일, 질문을 남깁니다. 그냥 쓴 글은 메모입니다. 「할 일」을 켜면 할 일입니다. `@claude`를 적으면 에이전트가 답하는 질문입니다.
+- 노트를 고치게 하려면 에이전트 패널의 입력란에서 지시합니다(11/21).
+- 기록이 남는 곳은 사용자가 보는 화면이 정합니다. 노트를 열지 않았으면 기록은 프로젝트에 남고, 주제 화면에서는 그 주제에 남습니다. 입력란 아래의 「남길 곳」이 그곳을 보입니다. 노트를 열지 않았으면 기록 패널은 프로젝트의 노트 기록도 함께 보입니다.
 - 「가리키기」를 누르고 화면 한 곳을 누르면 앱이 그 부위의 이름과 글을 기록에 붙입니다. Esc는 취소합니다.
 - 그림에 기록을 남기려면 그림의 캡션을 고릅니다(11/14). 「그림 1.」까지 함께 골라도 됩니다. 하이라이트와 코멘트는 그 그림 줄에 붙습니다. 코멘트는 「그림」과 파일 이름을 함께 남겨, 에이전트도 그 그림의 기록으로 읽습니다. 그림 안의 한 곳은 아직 가리키지 못합니다.
 ### 목적
@@ -30,36 +30,36 @@ code:
 - 사용자는 노트에 기록 남기기를 실제 연구에 쓴다.
 - 사용자는 그림 캡션을 골라 그 그림에 코멘트를 남기고, 에이전트가 그 그림의 기록으로 읽는 것을 본다.
 ### 범위 밖
-- 기록 칸에서는 지시를 보내지 않습니다. 노트를 고치게 하는 지시는 에이전트 칸에서 합니다.
+- 기록 패널에서는 지시를 보내지 않습니다. 노트를 고치게 하는 지시는 에이전트 패널에서 합니다.
 ### 중단 조건
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
 - 기록이 남는 곳은 보는 화면이 정하고, 「남길 곳」으로 늘 보입니다.
 - 그림 코멘트는 「그림」과 파일 이름을 함께 남깁니다.
 ### 결정
 - 2026-11-14 그림 캡션을 고르면 그 그림에 기록을 단다(#438).
-- 2026-11-21 기록 칸에서 종류 고르는 줄과 「지시」를 뺀다. 지시는 에이전트 입력란에서만 보낸다(#627).
+- 2026-11-21 기록 패널에서 종류 고르는 줄과 「지시」를 뺀다. 지시는 에이전트 입력란에서만 보낸다(#627).
 
 <!-- en -->
-- In the Records column you leave memos, to-dos and questions. Plain text is a memo. When you turn on "To-do", it is a to-do. When you write `@claude`, it is a question that an agent answers.
-- To make an agent edit the note, give the instruction in the input of the Agent column (11/21).
-- The screen you see decides where a record goes. If no note is open, the record goes to the project; on a topic screen, it goes to that topic. "Saved to" below the input shows that place. If no note is open, the Records column also shows the note records of the project.
-- When you click "Point" and then click a place on the screen, the app attaches the name and the text of that part to the record. Esc cancels.
-- To leave a record on a figure, select its caption (11/14). You can also select "Figure 1." with it. Highlights and comments attach to that figure line. A comment keeps "Figure" and the file name, so agents also read it as a record of that figure. You cannot point to one place inside a figure yet.
+- In the Records panel the user leaves memos, to-dos and questions. Plain text is a memo. When the user turns on "To-do", it is a to-do. When the user writes `@claude`, it is a question that an agent answers.
+- To make an agent edit the note, give the instruction in the input of the Agent panel (11/21).
+- The screen the user sees decides where a record goes. If no note is open, the record goes to the project; on a topic screen, it goes to that topic. "Saved to" below the input shows that place. If no note is open, the Records panel also shows the note records of the project.
+- When the user clicks "Point" and then clicks a place on the screen, the app attaches the name and the text of that part to the record. Esc cancels.
+- To leave a record on a figure, select its caption (11/14). The user can also select "Figure 1." with it. Highlights and comments attach to that figure line. A comment keeps "Figure" and the file name, so agents also read it as a record of that figure. The user cannot point to one place inside a figure yet.
 ### Purpose
-- You want to leave what comes to mind while reading a note right at that place, and ask agents in the same place.
+- The user wants to leave what comes to mind while reading a note right at that place, and ask agents in the same place.
 ### Intent
-- Records hold only memos, to-dos and questions, and instructions to edit the note go to an agent conversation. A record attaches to where you look.
+- Records hold only memos, to-dos and questions, and instructions to edit the note go to an agent conversation. A record attaches to where the user looks.
 ### Done when
-- You actually use records on notes in your research.
-- You select a figure caption, leave a comment on that figure, and see an agent read it as a record of that figure.
+- The user actually uses records on notes in the user's research.
+- The user selects a figure caption, leaves a comment on that figure, and sees an agent read it as a record of that figure.
 ### Out of scope
-- The Records column does not send instructions. Instructions to edit the note go in the Agent column.
+- The Records panel does not send instructions. Instructions to edit the note go in the Agent panel.
 ### Stop when
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
-- The screen you see decides where a record goes, and "Saved to" always shows it.
+- The screen the user sees decides where a record goes, and "Saved to" always shows it.
 - A figure comment keeps "Figure" and the file name.
 ### Decisions
 - 2026-11-14 Selecting a figure caption attaches a record to that figure (#438).
-- 2026-11-21 Remove the kind selector and "Instruction" from the Records column. Instructions go only through the agent input (#627).
+- 2026-11-21 Remove the kind selector and "Instruction" from the Records panel. Instructions go only through the agent input (#627).

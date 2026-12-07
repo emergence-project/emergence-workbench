@@ -9,10 +9,10 @@ figure: ExperimentsTable
 title: { ko: 실험과 판정, en: Experiments and verdicts }
 goal:
   ko: 사용자는 앱의 실험마다 왜 두는지와 다시 볼 날을 보고, 그날이 되면 유지 · 보류 · 되돌림을 정한다.
-  en: For each experiment in the app you see why it exists and its review date, and on that date you decide to keep, hold or revert it.
+  en: For each experiment in the app the user sees why it exists and its review date, and on that date decides to keep, hold or revert it.
 summary:
   ko: 앱의 실험마다 왜 두는지 · 무엇으로 효과를 잴지 · 다시 볼 날을 적고, 그날이 되면 알림 종이 알려 사용자가 유지 · 보류 · 되돌림을 정합니다. 화면 · 서버 곳곳에 걸린 실험은 울타리로 가진 파일과 이음매를 적어 새 자리에서 부르지 못하게 합니다.
-  en: Each experiment in the app records why it exists, how its effect is gauged and a review date; on that date the bell tells you and you decide to keep, hold or revert it. An experiment wired into screens and the server lists its files and seams as a fence, so nothing new calls it.
+  en: Each experiment in the app records why it exists, how its effect is gauged and a review date; on that date the bell tells the user and they decide to keep, hold or revert it. An experiment wired into screens and the server lists its files and seams as a fence, so nothing new calls it.
 code:
   - apps/server/src/ruleRegistry.ts
   - apps/web/src/ResearchTables.tsx
@@ -52,40 +52,40 @@ code:
 - 2026-11-29 울타리 검사가 다시 볼 날이 지났다고 PR을 막지 않는다(#797). 사용자 결정 「실험 단계는 태그만」.
 - 2026-11-30 피드백이 가진 파일과 부르는 곳을 규칙 목록에 적어 같은 울타리를 둔다(#816).
 - 2026-12-01 「연구 중인 기능과 실험」 쪽을 「실험」으로 바꾸고, 다시 볼 날이 된 실험은 알림 종 새 소식에 한 줄로 알린다(#894). 까닭: 연구 작업대에서 「연구」가 겹치고, 해 보고 안 좋으면 되돌릴 것들이다.
-- 2026-12-07 실험과 판정은 확장이 아니라 앱이 고쳐지는 길에 속하는 본체 기능으로 둔다(12/7 옮길 때 에이전트 판단, 확인 필요).
+- 2026-12-07 실험과 판정은 확장이 아니라 앱이 고쳐지는 길에 속하는 본체 기능으로 둔다(12/7 바꿀 때 에이전트 판단, 확인 필요).
 
 <!-- en -->
-- Each experiment records why it exists, how its effect is gauged, and a review date. On the review date the app tells you, and you decide to keep, hold or revert it (11/27).
+- Each experiment records why it exists, how its effect is gauged, and a review date. On the review date the app tells the user, and they decide to keep, hold or revert it (11/27).
 - Review dates (12/1): a row whose date has come (an experiment being watched, or an experiment or rule waiting for a decision) gets one line under New in the bell. Clicking it opens that row in this table.
   - This news is not counted in the orange number and shows no banner; like other news it leaves once read.
-  - On a watched experiment's row you pick "Leave as is" or "Later" (reminds you again in two weeks); stopping it is decided by telling an agent (11/29). Once you answer, that date's line does not come back, and an agent moves the review date at the next rules review.
+  - On a watched experiment's row the user picks "Leave as is" or "Later" (reminds the user again in two weeks); stopping it is decided by telling an agent (11/29). Once the user answers, that date's line does not come back, and an agent moves the review date at the next rules review.
   - Nothing is shown in a downloaded app (no list) or when there is no feedback folder to save answers in.
-- Verdicts are Watching (being measured in use), Keep, On hold (you paused it; no reminders), Reverted and Needs decision. Only an unanswered Needs decision row is orange, and it also shows under To answer in the bell. You answer in this table, not in the bell.
+- Verdicts are Watching (being measured in use), Keep, On hold (the user paused it; no reminders), Reverted and Needs decision. Only an unanswered Needs decision row is orange, and it also shows under To answer in the bell. The user answers in this table, not in the bell.
 - Fence: an experiment wired into screens and the server (for now Flow, handing agents the About pages, and agent proposals) lists the files it owns and the outside places allowed to call them (seams). A check (`pnpm test`) blocks calls from any new place, so the places to change when turning it off or removing it always match that list.
-  - The check does not look at dates. A passed review date blocks no pull request, an experimental stage shows only as a tag in Settings › Features (Experiment or Beta), and you decide in words whether to keep it (11/29).
+  - The check does not look at dates. A passed review date blocks no pull request, an experimental stage shows only as a tag in Settings › Features (Experiment or Beta), and the user decides in words whether to keep it (11/29).
   - A default extension that is not an experiment gets the same fence when it is being made switchable. For now that is Feedback, whose row is in the agent rules table (11/30).
 - A reverted experiment is not deleted: it stays folded under "Reverted or removed" with its reason, as grounds if the same idea comes back.
 - The single source of the list is `docs/rules/registry.json` in the app repository (the same file as the agent rules, kind `experiment`), and additions and changes go through a pull request. Each row also carries English text (`en`), which this table, the notice bell and the Home calendar show in English (12/2). Each feature is described in its own section.
 ### Purpose
-- Manage experiments in one list, so you keep what helps and revert what does not, with a record.
+- Manage experiments in one list, so the user keeps what helps and reverts what does not, with a record.
 ### Intent
-- Each experiment has a review date so you do not forget to judge it, and the fence keeps an experiment from spreading into the core.
+- Each experiment has a review date so the user does not forget to judge it, and the fence keeps an experiment from spreading into the core.
 ### Done when
-- You actually use the experiments list in your research.
-- You get the notice for an experiment whose review date came and judge it on its row.
-- You find a reverted experiment and its reason again in the table.
+- The user actually uses the experiments list in their research.
+- The user gets the notice for an experiment whose review date came and judges it on its row.
+- The user finds a reverted experiment and its reason again in the table.
 ### Out of scope
 - Blocking pull requests because a review date passed. It was removed on 11/29.
 ### Stop when
-- You decide to keep no more experiments in the app.
+- The user decides to keep no more experiments in the app.
 ### Keep
 - A reverted experiment is not deleted; it stays with its reason.
 - The fence check only blocks new places that call an experiment's files, and does not look at dates.
-- You decide whether to keep or drop an experiment.
+- The user decides whether to keep or drop an experiment.
 ### Decisions
-- 2026-11-27 Try it; keep it if it helps, otherwise write down why and revert it (#763). Your decision.
+- 2026-11-27 Try it; keep it if it helps, otherwise write down why and revert it (#763). The user's decision.
 - 2026-11-27 Experiment fence: list the places where Flow is wired in, and the check blocks calls from a new place (#767).
-- 2026-11-29 The fence check no longer blocks a pull request because a review date passed (#797). Your decision "an experimental stage is only a tag".
+- 2026-11-29 The fence check no longer blocks a pull request because a review date passed (#797). The user's decision "an experimental stage is only a tag".
 - 2026-11-30 List the files Feedback owns and the places that call them in the rules, with the same fence (#816).
 - 2026-12-01 Rename the page "Features under research" to "Experiments", and announce an experiment whose review date came with one line under New in the bell (#894). Why: "research" repeats the workbench's own name, and these are things to revert if they do not work.
-- 2026-12-07 Experiments and verdicts is a core feature under How the app gets fixed, not an extension (agent's call when moving on 12/7, needs your check).
+- 2026-12-07 Experiments and verdicts is a core feature under How the app gets fixed, not an extension (agent's call when converting on 12/7, needs the user's check).

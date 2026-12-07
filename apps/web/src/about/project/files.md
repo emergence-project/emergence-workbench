@@ -8,7 +8,7 @@ component: 파일
 title: { ko: 파일 나무와 파일 탭, en: File tree and file tabs }
 goal:
   ko: 사용자는 저장소의 모든 파일을 한 나무에서 찾아 앱 안에서 바로 읽는다.
-  en: You find every file of the repository in one tree and read it right in the app.
+  en: The user finds every file of the repository in one tree and reads it right in the app.
 summary:
   ko: 저장소의 모든 파일을 왼쪽 사이드바 「파일」 탭의 나무 한 곳에서 보고, 누르면 읽기 전용 탭으로 엽니다. 고치려면 맥 앱으로 엽니다.
   en: Shows every file of the repository in one tree, the Files tab of the left sidebar, and opens a file as a read-only tab. To edit, open it in a Mac app.
@@ -37,7 +37,7 @@ code:
 ### 범위 밖
 - 파일 탭에서 수정 · 옮기기 · 삭제를 하지 않습니다. 고치려면 맥 앱으로 엽니다.
 ### 중단 조건
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
 - 파일 나무는 「파일」 탭 한 곳에만 둡니다.
 - 파일 탭은 읽기 전용입니다.
@@ -48,22 +48,22 @@ code:
 
 <!-- en -->
 - The folder tree lives in one place only, the left sidebar's Files tab (10/29). It shows files tracked by git plus new ones, and for a folder that is not a git repository it scans the folder.
-- You open that tab from any screen. Opening the Repository page shows the tab together with the repository's state (10/28). The file you have open (including a note or a file tab) is selected and its folders are expanded.
+- The user opens that tab from any screen. Opening the Repository page shows the tab together with the repository's state (10/28). The file the user has open (including a note or a file tab) is selected and its folders are expanded.
 - Clicking a file stacks it as a tab above the page, and tabs are remembered per project. Markdown shows as text, code and text files with line numbers and syntax colors, and PDFs and images as they are.
-- The words next to a folder say what it is in the app (app records, topic, note, flows, records, instructions, rules, references, materials and so on), and an orange dot marks uncommitted changes. You find files by name.
+- The words next to a folder say what it is in the app (app records, topic, note, flows, records, instructions, rules, references, materials and so on), and an orange dot marks uncommitted changes. The user finds files by name.
 - For files the app knows, "View in …" goes to that screen.
 - File tabs are read only. There is no editing, moving or deleting; use "Open in Mac app" to edit.
 ### Purpose
-- The repository also holds files the app has no screen for, and you want to find and read them without leaving the app.
+- The repository also holds files the app has no screen for, and the user wants to find and read them without leaving the app.
 ### Intent
 - Keep the file tree in one place, and link files the app knows to their screens.
 ### Done when
-- You actually use the file tree and file tabs in your research.
-- From any screen, you see where the open file sits in the tree.
+- The user actually uses the file tree and file tabs in the user's research.
+- From any screen, the user sees where the open file sits in the tree.
 ### Out of scope
 - File tabs do not edit, move or delete. To edit, open the file in a Mac app.
 ### Stop when
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
 - Keep the file tree in one place, the Files tab.
 - File tabs are read only.

@@ -7,11 +7,11 @@ definition: layout/settings
 component: 여러 기기와 폰
 title: { ko: 폰에서 보기, en: On your phone }
 goal:
-  ko: 사용자는 집 밖에서도 폰으로 이 맥의 앱을 열어, 내 차례에 답하고 노트를 읽고 에이전트와 대화한다.
-  en: Even away from home you open this Mac's app on your phone, answer Your turn, read notes and talk with agents.
+  ko: 사용자는 집 밖에서도 폰으로 이 맥의 앱을 열어, 자기 차례에 답하고 노트를 읽고 에이전트와 대화한다.
+  en: Even away from home the user opens this Mac's app on their phone, answers Your turn, reads notes and talks with agents.
 summary:
   ko: 이 맥의 앱을 폰 · 아이패드 브라우저로 엽니다. Tailscale(내 기기끼리만 이어 주는 사설망)을 쓰므로 바깥 인터넷에는 열리지 않고, 집 밖에서도 됩니다. 폰에서는 읽기, 피드백 답, 기록 메모, 에이전트 대화를 하고, 처음 열면 내 차례가 뜹니다.
-  en: Opens this Mac's app in the browser of your phone or iPad. It uses Tailscale (a private network that joins only your own devices), so it is not open to the outside internet, and it works away from home too. On the phone you read, answer feedback, write record memos and talk with agents, and the first screen is Your turn.
+  en: Opens this Mac's app in the browser of the user's phone or iPad. It uses Tailscale (a private network that joins only the user's own devices), so it is not open to the outside internet, and it works away from home too. On the phone the user reads, answers feedback, writes record memos and talks with agents, and the first screen is Your turn.
 code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src/routes/phone.ts, apps/server/src/hostGuard.ts, apps/web/src/phone/PhoneTabs.tsx, apps/web/src/phone/PhoneTurns.tsx, apps/web/src/phone/PhoneProjects.tsx, apps/web/src/phone/PhoneChats.tsx, apps/web/src/phone/PhoneMemo.tsx]
 ---
 <!-- ko -->
@@ -20,21 +20,21 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - 서버는 그대로 맥 안 주소에서만 받고, Tailscale이 전해 준 요청 가운데 이 맥과 같은 계정에서 온 것만 받습니다.
 - 맥에 Tailscale이 없거나 꺼져 있으면 그렇다고 알리고 받을 곳을 가리킵니다. 처음 한 번 tailnet에서 HTTPS를 허락해야 하면 그 쪽으로 가는 링크를 보입니다. 맥이 잠자면 폰에서도 열리지 않으니 늘 켜 두는 맥에서 켭니다.
 - 폰에서는 읽기, 피드백 답, 기록 메모, 에이전트 대화를 합니다. 폰 폭(600px 아래)에서는 탭 넷(차례 · 프로젝트 · 대화 · 설정)이 있고, 폰으로 처음 열면 **내 차례**가 뜹니다.
-- **내 차례**는 모든 프로젝트에서 나를 기다리는 것을 카드로 모은 한 목록입니다: 피드백 답 · 에이전트 질문 · 지시 결과 · 흐름 결정 · 수정 검토, 그리고 맨 아래 지식 라이브러리의 에이전트 질문 · 지시. 결정이 필요한 카드가 종류 차례로 놓입니다.
+- **내 차례**는 모든 프로젝트에서 사용자를 기다리는 것을 카드로 모은 한 목록입니다: 피드백 답 · 에이전트 질문 · 지시 결과 · 흐름 결정 · 수정 검토, 그리고 맨 아래 지식 라이브러리의 에이전트 질문 · 지시. 결정이 필요한 카드가 종류 차례로 놓입니다.
   - 글 없이 끝나는 답(승인 · 진행 · 중단)은 카드에서 바로 누릅니다. 보내는 동안 그 카드의 단추는 꺼집니다. 질문 · 반려와 기록 · 지시는 카드를 눌러 시트에서 답합니다.
   - 결정을 묻는 피드백 답은 **질문 · 중단 · 진행** 셋(피드백 답의 종류 그대로), 지시는 **의견 보내기 · 승인**입니다. 의견 보내기는 카드 안 한 줄 입력란이고, 시트의 지시 카드와 같은 판단입니다. 카드의 다른 곳을 누르면 시트에서 보고서를 읽습니다.
   - 반영이 끝난 피드백과 종결 조건을 통과한 지시는 그 아래 옅은 **확인만** 줄로 하나씩 이어지고, 줄마다 승인합니다. 「확인만 모두 승인」은 확인 창 없이 한꺼번에 승인합니다.
   - 맨 위 수 줄은 「결정 n · 확인 n」이고, 「차례」 탭의 수는 결정 필요만 셉니다.
-- **프로젝트** 탭은 프로젝트 목록(내 차례 수와 노트 상태 수) → 프로젝트 안(주제 · 기록 · 지시) → 주제의 노트 목록이고, 노트를 누르면 읽기 화면으로 열립니다. 폰의 노트 화면에는 수정 · 컴파일이 없고, 코멘트는 남깁니다.
+- **프로젝트** 탭은 프로젝트 목록(「내 차례」 수와 노트 상태 수) → 프로젝트 안(주제 · 기록 · 지시) → 주제의 노트 목록이고, 노트를 누르면 읽기 화면으로 열립니다. 폰의 노트 화면에는 수정 · 컴파일이 없고, 코멘트는 남깁니다.
 - **대화** 탭은 메신저처럼 대화 목록이 먼저이고, 줄을 누르면 맥과 같은 대화가 이어지며, 새 대화는 시트에서 씁니다.
 - **＋ 메모**는 어느 화면에서나 프로젝트 기록(메모 · 할 일 · 질문)을 남기고, 지금 보는 프로젝트가 먼저 골라져 있습니다(끝난 프로젝트여도).
 ### 목적
-- 연구실 밖에서는 내 판단을 기다리는 일과 에이전트 대화에 닿을 수 없어, 맥 앞에 돌아올 때까지 일이 멈춥니다.
+- 연구실 밖에서는 사용자의 판단을 기다리는 일과 에이전트 대화에 닿을 수 없어, 맥 앞에 돌아올 때까지 일이 멈춥니다.
 ### 의도
-- 이 맥의 앱을 내 기기끼리만 이어 주는 사설망으로 폰에 열고, 폰에서는 답하기 · 읽기 · 메모 · 대화만 합니다.
+- 이 맥의 앱을 사용자의 기기끼리만 이어 주는 사설망으로 폰에 열고, 폰에서는 답하기 · 읽기 · 메모 · 대화만 합니다.
 ### 종결 조건
 - 사용자는 폰에서 보기를 실제 연구에 쓴다.
-- 사용자는 집 밖에서 폰으로 내 차례의 결정에 답한다.
+- 사용자는 집 밖에서 폰으로 「내 차례」의 결정에 답한다.
 - 사용자는 폰에서 맥과 같은 에이전트 대화를 이어 쓴다.
 ### 범위 밖
 - 폰의 노트 화면에서는 수정 · 컴파일을 하지 않습니다.
@@ -48,42 +48,42 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - 보내는 동안 카드의 답 단추는 꺼져, 한 번만 보냅니다.
 ### 결정
 - 2026-10-31 Tailscale로 이 맥의 앱을 폰에서 연다(#337).
-- 2026-10-31 폰 폭에서는 탭 넷을 두고, 처음 화면은 내 차례다(#342). 프로젝트 탭과 노트 읽기(#343), 메신저 모양 대화 목록과 ＋ 메모(#344)를 둔다.
+- 2026-10-31 폰 폭에서는 탭 넷을 두고, 처음 화면은 「내 차례」다(#342). 프로젝트 탭과 노트 읽기(#343), 메신저 모양 대화 목록과 ＋ 메모(#344)를 둔다.
 - 2026-11-02 끝난 프로젝트에도 ＋ 메모를 쓰고, 카드 답은 한 번만 보낸다(#360).
-- 2026-11-23 내 차례를 결정 필요 · 확인만 두 묶음으로 나누고, 확인만은 그 자리에서 승인한다. 수는 결정 필요만 센다.
-- 2026-11-27 내 차례에 지식 라이브러리의 에이전트 질문 · 지시를 맨 아래에 둔다(#759).
+- 2026-11-23 「내 차례」를 결정 필요 · 확인만 두 묶음으로 나누고, 확인만은 그 자리에서 승인한다. 수는 결정 필요만 센다.
+- 2026-11-27 「내 차례」에 지식 라이브러리의 에이전트 질문 · 지시를 맨 아래에 둔다(#759).
 - 2026-11-29 「켜기 · 끄기」 버튼을 폰에서 보기 스위치로 바꾼다.
-- 2026-11-30 내 차례를 묶음 머리 없는 한 목록으로 두고, 결정이 필요한 카드를 종류 차례로 놓는다. 「확인만 모두 승인」을 수 줄 오른쪽에 둔다.
-- 2026-12-01 폰 내 차례 · 프로젝트 카드를 카드 틀로 맞춘다(#937, 「카드 통일」).
+- 2026-11-30 「내 차례」를 묶음 머리 없는 한 목록으로 두고, 결정이 필요한 카드를 종류 차례로 놓는다. 「확인만 모두 승인」을 수 줄 오른쪽에 둔다.
+- 2026-12-01 폰 「내 차례」 · 프로젝트 카드를 카드 틀로 맞춘다(#937, 「카드 통일」).
 - 2026-12-02 폰에서 보기는 여러 기기로 쓰기가 켜져 있을 때만 보인다(#979).
 
 <!-- en -->
 - On your phone is under Settings › Advanced and shows only while Use on several devices is on.
-- Turning the **On your phone** switch on makes the Mac publish this app at `https://<mac name>.<tailnet>.ts.net` with `tailscale serve`, and shows that address, Copy and a QR code. Install the Tailscale app on your phone, sign in with the same account and scan the QR code to open it; "Add to Home Screen" keeps it like an app.
+- Turning the **On your phone** switch on makes the Mac publish this app at `https://<mac name>.<tailnet>.ts.net` with `tailscale serve`, and shows that address, Copy and a QR code. Install the Tailscale app on the phone, sign in with the same account and scan the QR code to open it; "Add to Home Screen" keeps it like an app.
 - The server still listens only on the Mac's own address, and of the requests Tailscale passes on, it accepts only those from the same account as this Mac.
 - If the Mac has no Tailscale or it is off, the app says so and points to where to get it. If HTTPS must be allowed once on the tailnet, it shows a link to that page. When the Mac sleeps it does not open on the phone either, so turn it on on a Mac that stays on.
-- On the phone you read, answer feedback, write record memos and talk with agents. At phone width (under 600px) there are four tabs (Turn · Projects · Chats · Settings), and the first time you open it on a phone, **Your turn** shows.
-- **Your turn** is one list of cards for what waits for you in all projects: feedback answers, agent questions, instruction results, flow decisions and edit reviews, and at the bottom agent questions and instructions from the knowledge library. Cards that need a decision come in order of kind.
+- On the phone the user reads, answers feedback, writes record memos and talks with agents. At phone width (under 600px) there are four tabs (Turn · Projects · Chats · Settings), and the first time the user opens it on a phone, **Your turn** shows.
+- **Your turn** is one list of cards for what waits for the user in all projects: feedback answers, agent questions, instruction results, flow decisions and edit reviews, and at the bottom agent questions and instructions from the knowledge library. Cards that need a decision come in order of kind.
   - Answers that need no text (Approve · Proceed · Stop) are pressed right on the card. While one is being sent, that card's buttons are off. Questions, returns, records and instructions are answered in a sheet opened from the card.
   - A feedback answer that asks for a decision has three buttons, **Question · Stop · Proceed** (the kinds of feedback answer as they are), and an instruction has **Send comment · Approve**. Send comment is a one-line input inside the card and is the same decision as the instruction card in the sheet. Clicking elsewhere on the card opens the report in the sheet.
   - Feedback that has shipped and instructions that passed their done conditions follow below as faint **Review only** rows, approved one by one. "Approve all review-only" approves them all at once without a confirm dialog.
   - The count row at the top reads "Decide n · Review n", and the count on the Turn tab counts only what needs a decision.
 - The **Projects** tab goes project list (Your turn counts and note status counts) → inside a project (topics · records · instructions) → a topic's note list, and a note opens in the reading view. The phone's note screen has no edit or compile; comments still work.
 - The **Chats** tab lists conversations first, like a messenger; a row continues the same conversation as on the Mac, and a new conversation is written in a sheet.
-- **＋ Memo** leaves a project record (memo · to-do · question) from any screen, with the project you are looking at chosen first (even a finished one).
+- **＋ Memo** leaves a project record (memo · to-do · question) from any screen, with the project the user is looking at chosen first (even a finished one).
 ### Purpose
-- Away from the lab you cannot reach the work waiting for your decision or your agent conversations, so work stops until you are back at the Mac.
+- Away from the lab the user cannot reach the work waiting for their decision or their agent conversations, so work stops until they are back at the Mac.
 ### Intent
-- Open this Mac's app on the phone through a private network that joins only your own devices, and on the phone only answer, read, write memos and talk.
+- Open this Mac's app on the phone through a private network that joins only the user's own devices, and on the phone only answer, read, write memos and talk.
 ### Done when
-- You actually use On your phone in your research.
-- Away from home you answer a decision in Your turn on your phone.
-- On your phone you continue the same agent conversation as on the Mac.
+- The user actually uses On your phone in their research.
+- Away from home the user answers a decision in Your turn on the phone.
+- On the phone the user continues the same agent conversation as on the Mac.
 ### Out of scope
 - The phone's note screen does not edit or compile.
 - The app is not opened to the outside internet.
 ### Stop when
-- You decide you have no need to open the app on your phone.
+- The user decides there is no need to open the app on the phone.
 ### Keep
 - It is never opened to the outside internet. The server listens only on the Mac's own address and accepts, of the requests Tailscale passes on, only those from the same account.
 - On your phone shows only while Use on several devices is on.

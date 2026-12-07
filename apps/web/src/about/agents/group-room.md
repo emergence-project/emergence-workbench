@@ -7,7 +7,7 @@ definition: ext/group-room
 title: { ko: 단체방, en: Group room }
 goal:
   ko: 사용자는 중앙에서 여러 에이전트를 @로 불러, 각자 서로 보지 않고 답하게 한 뒤 방장이 정리하게 한다.
-  en: You call several agents in Central with @, have each answer without seeing the others, and have the host sum up.
+  en: The user calls several agents in Central with @, has each answer without seeing the others, and has the host sum up.
 summary:
   ko: 중앙은 여럿이 말하는 방입니다. 방장(수정 권한, 지금 Claude) 말고 다른 에이전트는 답변 · 읽기만 하고, @이름 · @모두로 받는 이를 정합니다. 여럿을 부르면 각자 서로의 답을 보지 않고 답하고 방장이 마지막에 정리합니다. 실험이라 새 설치에서는 꺼져 있습니다.
   en: Central is a room where several agents talk. Apart from the host (edit permission, now Claude), agents only answer or read, and @name or @all sets who receives. Several called agents answer without seeing each other, and the host sums up last. It is an experiment and is off on a new install.
@@ -23,7 +23,7 @@ code:
 - **받는 이**: 그냥 말하면 방장만, `@Codex`처럼 부르면 그 사람만(방장은 답하지 않음), `@모두`(`@all`도 같음)면 모두가 받고 방장이 마지막에 정리합니다. 입력란에서 @를 누르면 방 사람과 「모두」가 먼저 나오고, 지금 누가 받는지가 입력란 아래에 보입니다.
 - **각자 답**: 여럿을 부르면 각자 그 말까지의 같은 대화만 보고 서로의 답을 보지 않은 채 동시에 답하고, 방장만 다 나온 뒤 모두의 답을 봅니다. 다음 차례부터는 앞 답들도 방 대화로 함께 봅니다. 서로 비판하게 하려면 [토론](#/about/agents/debate)을 엽니다. 방장이 아직 못 본 다른 사람의 답은 다음에 방장에게 말할 때 함께 갑니다.
 - **방장이 묻고 초대하기**: 방장도 다른 사람에게 물을 수 있고(한 번에 방 규칙의 수까지, 처음 2), 방 규칙이 허락하면 읽기 · 답변으로 초대합니다. 그때 방에 「Claude가 Gemini를 읽기로 초대 · 까닭: …」 한 줄이 남고, 사용자는 바로 내보낼 수 있습니다.
-- **참가와 권한**: 중앙의 「이 대화」 칸에서 에이전트마다 권한을 바꾸거나 내보내고, 방 규칙(방장이 초대 · 새로 들어올 때 권한 · 방장이 한 번에 부르는 수)을 정합니다. 방에는 나 빼고 넷까지 둡니다. 수정(방장)을 다른 에이전트에게 넘기는 것은 다음 단계입니다.
+- **참가와 권한**: 중앙의 「이 대화」 패널에서 에이전트마다 권한을 바꾸거나 내보내고, 방 규칙(방장이 초대 · 새로 들어올 때 권한 · 방장이 한 번에 부르는 수)을 정합니다. 방에는 사용자 빼고 넷까지 둡니다. 수정(방장)을 다른 에이전트에게 넘기는 것은 다음 단계입니다.
 - **실험**(12/2): 새 설치(이 컴퓨터에서 처음 켠 앱)에서는 꺼져 있어 중앙은 방장 혼자입니다. 방 사람 줄 · 참가와 권한 · 입력란 @ 메뉴의 방 사람 · `/토론` · 토론 기록이 없고, `@Codex`나 `/토론`도 보통 말로 중앙에게 갑니다. 중앙의 첫 안내에도 방 · 토론 줄이 없고 방 도구(`room_ask` · `room_invite` · `room_remove` · `debate_open`)와 방 · 토론 API도 없습니다. 그 전부터 쓰던 맥은 켜져 있습니다. 아직 플러그인이 아니라 설정 › 기능에 줄이 없고, 켜짐은 설정 파일 `plugins:`의 `group-room` 한 줄입니다([단체방 · 토론 확장](#/about/ext/group-room)).
 ### 목적
 - 한 에이전트의 답에만 기대지 않고, 같은 물음에 여러 에이전트의 생각을 따로 받습니다.
@@ -51,27 +51,27 @@ code:
 <!-- en -->
 - **Central is a room** (11/20): the agents in the room and their permissions show under Central's head. The **host** is the one with **edit** (sub-conversations, files, pull requests), now Claude. Others have **answer** (answer in the room when called) or **read** (a folded summary when called), and do not change files. A new room has Claude (edit) and Codex (answer).
 - **Recipients**: a plain message goes to the host only, `@Codex` goes only to Codex (the host does not answer), and `@모두` (or `@all`) goes to everyone, with the host answering last to sum up. Typing @ in the input lists room members and "all" first, and who will receive the message shows under the input box.
-- **Answer alone**: when several are called, each sees the same conversation up to your message and answers at the same time without seeing the others; only the host sees them all, once they are in. From the next turn on those answers are part of the room conversation. For critique, open a [debate](#/about/agents/debate). Answers the host has not seen go along the next time you talk to the host.
-- **The host asks and invites**: the host can also ask members (as many at once as the room rule allows, 2 at first) and, if the rules let it, invite with read or answer. The room then shows "Claude invited Gemini (read) · Why: …", and you can remove it at once.
-- **Members and permissions**: in Central's This conversation view, change each agent's permission or remove it, and set the room rules (host may invite, permission for newcomers, how many the host calls at once). The room holds up to four besides you. Handing edit (the host role) to another agent comes next.
+- **Answer alone**: when several are called, each sees the same conversation up to the user's message and answers at the same time without seeing the others; only the host sees them all, once they are in. From the next turn on those answers are part of the room conversation. For critique, open a [debate](#/about/agents/debate). Answers the host has not seen go along the next time the user talks to the host.
+- **The host asks and invites**: the host can also ask members (as many at once as the room rule allows, 2 at first) and, if the rules let it, invite with read or answer. The room then shows "Claude invited Gemini (read) · Why: …", and the user can remove it at once.
+- **Members and permissions**: in Central's This conversation panel, change each agent's permission or remove it, and set the room rules (host may invite, permission for newcomers, how many the host calls at once). The room holds up to four besides the user. Handing edit (the host role) to another agent comes next.
 - **Experiment** (12/2): on a new install (the first time the app runs on a computer) it is off and Central is the host alone. There is no room members row, no Members and permissions, no room members in the @ menu, no `/debate` and no debate log, and `@Codex` or `/debate` go to Central as ordinary words. Central's first brief has no room or debate lines, and there are no room tools (`room_ask`, `room_invite`, `room_remove`, `debate_open`) or room and debate API. A Mac already in use keeps them on. It is not a plugin yet, so there is no row in Settings › Features; whether it is on is one `group-room` line in the settings file's `plugins:` ([Group room and debate extension](#/about/ext/group-room)).
 ### Purpose
 - Get several agents' views on the same question separately, instead of relying on one agent's answer.
 ### Intent
 - When several answer, they do not see each other's answers, so they do not lean one way; only the host changes files.
 ### Done when
-- You actually use the group room in your research.
-- You ask with `@all` and get each agent's separate answer and the host's summary.
-- You change a member's permission or remove a member.
+- The user actually uses the group room in their research.
+- The user asks with `@all` and gets each agent's separate answer and the host's summary.
+- The user changes a member's permission or removes a member.
 ### Out of scope
 - Handing edit (the host role) to another agent. It was left for a later step (11/20).
 ### Stop when
-- After its review, you decide the group room is not worth keeping (Core and extensions: "to be split off after their review").
+- After its review, the user decides the group room is not worth keeping (Core and extensions: "to be split off after their review").
 ### Keep
 - Only the host changes files.
 - Several called agents answer without seeing each other's answers. Only the host sees them all, once they are in.
 - When off, room and debate show nowhere: not on screens, in notices, or in the agents' tools and briefs.
-- The room holds up to four besides you.
+- The room holds up to four besides the user.
 ### Decisions
 - 2026-11-20 The central conversation becomes a room where several talk: host, @name, @all and room management (step 1) (#514).
 - 2026-11-20 Accept @all, and split answering by several into answer alone and debate (#527).

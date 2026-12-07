@@ -8,7 +8,7 @@ component: 논문
 title: { ko: 논문 목록, en: List of papers }
 goal:
   ko: 사용자는 모든 프로젝트가 함께 쓰는 논문과 책을 한 목록에서 보고, 거르고, 정렬한다.
-  en: You see, filter and sort the papers and books that all projects share in one list.
+  en: The user sees, filters and sorts the papers and books that all projects share in one list.
 summary:
   ko: 레일 「논문」은 모든 프로젝트가 함께 쓰는 논문과 책의 목록입니다. 첫 화면은 최근 확인한 논문을 보이고, 목록은 표나 카드입니다.
   en: Papers on the rail is the list of papers and books that all projects share. The home screen shows recently checked papers, and the list is a table or cards.
@@ -24,7 +24,7 @@ code:
 <!-- ko -->
 - 논문 라이브러리는 모든 프로젝트가 함께 쓰는 논문과 책의 목록입니다.
 - 「최근 확인한 논문」은 답이 온 질문이 있는 논문을 먼저 보이고, 그 카드에 「답이 온 질문 n」을 적습니다. 그다음에는 이 컴퓨터에서 최근에 연 논문을 보입니다.
-  - 앱은 사용자가 정보 칸에 2초 넘게 둔 논문도 연 논문으로 셉니다.
+  - 앱은 사용자가 정보 패널에 2초 넘게 둔 논문도 연 논문으로 셉니다.
   - 카드는 PDF의 첫 쪽을 보입니다. 이 컴퓨터에 PDF가 없으면 카드는 제목, 저자, 저널, 연도를 보입니다.
 - 목록은 표나 카드입니다. 사용자가 논문을 고르면 오른쪽 사이드바가 그 논문의 정보를 보입니다.
   - 「보기」는 목록을 프로젝트에 안 묶임, 기록 있음, 답 기다리는 질문으로 거릅니다.
@@ -42,7 +42,7 @@ code:
 - 사용자는 프로젝트에 안 묶인 논문을 걸러 본다.
 - 사용자는 한 논문을 출처로 적은 개념노트를 태그로 본다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 논문 목록을 앱 밖(Zotero 등)에서 관리하는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -51,40 +51,40 @@ code:
 ### 결정
 - 2026-10-31 논문 라이브러리에 보기 상자, 정해 둔 열, 분류 · 태그를 둔다(#354).
 - 2026-11-02 arXiv 판과 저널 판은 한 논문이다(#358).
-- 2026-11-05 정보 칸에서 본 논문도 최근 확인한 논문으로 센다(#374).
+- 2026-11-05 정보 패널에서 본 논문도 최근 확인한 논문으로 센다(#374).
 - 2026-11-20 논문 제목의 수식을 그린다(#500).
 - 2026-11-30 노트 · 개념노트 · 논문 카드를 문서 카드 하나로 맞춘다(#864). 출처: 피드백 「노트/문서/논문 카드 디자인 통일」.
 
 <!-- en -->
 - The paper library is the list of papers and books that all projects share.
-- "Recently checked papers" shows papers with answered questions first, with "n answered questions" on the card. Then it shows the papers that you opened most recently on this computer.
-  - The app also counts a paper as opened when you keep it in the Info column for more than two seconds.
+- "Recently checked papers" shows papers with answered questions first, with "n answered questions" on the card. Then it shows the papers that the user opened most recently on this computer.
+  - The app also counts a paper as opened when the user keeps it in the Info panel for more than two seconds.
   - A card shows the first page of the PDF. If the PDF is not on this computer, the card shows the title, authors, journal and year.
 - The list is a table or cards. Select a paper to show its info in the right sidebar.
   - "Show" filters the list: not in a project, with records, or questions awaiting answers.
   - The table columns are title, authors, year, subject, tags, projects and PDF. On a narrow screen, the app hides tags, then subject, then projects.
-  - When you sort by the subject column, the app puts the next subject first.
+  - When the user sorts by the subject column, the app puts the next subject first.
   - Tags are the concept notes that name the paper as a source. A concept note names a source with `sources:` in its front matter or `[@key]` in its text. When a concept note changes, its tags change at once.
 - The app counts papers with the same arXiv number or the same DOI as one paper.
 - The app shows TeX in paper titles as math.
 ### Purpose
-- When papers are spread across projects, you collect the same paper many times and cannot see which research uses which paper.
+- When papers are spread across projects, the user collects the same paper many times and cannot see which research uses which paper.
 ### Intent
 - Keep papers and books in one list in the library, and see their links to projects, subjects and concept notes in that list.
 ### Done when
-- You actually use the list of papers in your research.
-- You filter the papers that are not in a project.
-- You see as tags the concept notes that name a paper as a source.
+- The user actually uses the list of papers in their research.
+- The user filters the papers that are not in a project.
+- The user sees as tags the concept notes that name a paper as a source.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide that it is better to keep the list of papers outside the app (Zotero and so on).
+- The user decides that it is better to keep the list of papers outside the app (Zotero and so on).
 ### Keep
 - The arXiv version and the journal version are one paper.
 - Recently checked papers count only papers opened on this computer.
 ### Decisions
 - 2026-10-31 The paper library gets a Show box, fixed columns, and subjects and tags (#354).
 - 2026-11-02 The arXiv version and the journal version are one paper (#358).
-- 2026-11-05 A paper seen in the Info column also counts as recently checked (#374).
+- 2026-11-05 A paper seen in the Info panel also counts as recently checked (#374).
 - 2026-11-20 Math in paper titles is drawn (#500).
 - 2026-11-30 Note, concept note and paper cards become one document card (#864). Source: feedback "one card design for notes, documents and papers".

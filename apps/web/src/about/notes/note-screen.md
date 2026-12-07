@@ -8,7 +8,7 @@ component: 노트
 title: { ko: 노트 화면, en: Note screen }
 goal:
   ko: 사용자는 모든 노트를 같은 화면에서 읽고 고치고 컴파일하며, 저장 상태를 늘 본다.
-  en: You read, edit and compile every note on the same screen, and you always see whether it is saved.
+  en: The user reads, edits and compiles every note on the same screen, and always sees whether it is saved.
 summary:
   ko: 모든 노트는 같은 화면을 씁니다. 연필로 고치기를 켜고, Markdown은 자동으로 저장하고, ▶로 컴파일한 PDF를 옆에 엽니다. 저장 상태는 숨기지 않습니다.
   en: All notes use the same screen. The pencil turns on editing, Markdown saves itself, and ▶ opens the compiled PDF beside the note. The save state is never hidden.
@@ -31,7 +31,7 @@ figure: NoteToolbarFigure
 - 앱은 저장 중, 충돌, 실패와 그 해결 버튼을 숨기지 않습니다. PDF가 노트보다 오래되었으면 「PDF는 이전 결과」를 보입니다.
 - 앱은 노트를 늘 왼쪽 패널에 엽니다. 그 노트의 PDF가 있으면 오른쪽 패널에 PDF를 함께 열고, 없으면 노트가 패널 하나를 다 씁니다. 앱은 탭과 배치를 기억하지만, 예전의 노트와 PDF를 다시 열지는 않습니다.
 - 오른쪽 사이드바는 정보, 기록, 수정 검토, 에이전트를 보입니다. 정보는 지금 상태와 지난 이력, 기록은 대화, 수정 검토는 사용자가 정할 변경사항입니다.
-  - 앱은 마지막에 본 칸으로 사이드바를 엽니다. 정보가 없는 화면에서는 정보 칸이 없습니다. 본문을 고치는 동안에도 사이드바는 열려 있습니다.
+  - 앱은 마지막에 본 패널로 사이드바를 엽니다. 정보가 없는 화면에서는 정보 패널이 없습니다. 본문을 고치는 동안에도 사이드바는 열려 있습니다.
   - 터미널은 에이전트 대화 창 안에서 엽니다(11/23).
 ### 목적
 - 노트의 종류와 형식(Markdown · LaTeX)이 달라도 같은 손놀림으로 읽고 고치고 싶습니다.
@@ -42,9 +42,9 @@ figure: NoteToolbarFigure
 - 사용자는 Markdown 노트를 고치는 동안 따로 저장하지 않는다.
 - 사용자는 충돌이나 실패가 나면 그 자리에서 보고 해결한다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
 - 저장 중 · 충돌 · 실패와 그 해결 버튼을 숨기지 않습니다.
 - 편집할 때도 머리줄의 버튼 자리는 그대로이고, 연필과 눈만 바뀝니다.
@@ -53,11 +53,11 @@ figure: NoteToolbarFigure
 - 2026-11-04 바로 보기에서 `>` 인용을 읽기 화면처럼 왼쪽 선으로 그린다(#365).
 - 2026-11-21 노트 이름에 쓴 수식을 제목 · 카드 · 사이드바에서 그린다(#580).
 - 2026-11-23 터미널을 오른쪽 사이드바에서 빼고 에이전트 대화 창 안에 둔다(#658).
-- 2026-11-28 머리줄에서 시계와 코멘트를 뺀다. 이력은 정보 칸의 시계가, 기록은 오른쪽 레일이 연다.
+- 2026-11-28 머리줄에서 시계와 코멘트를 뺀다. 이력은 정보 패널의 시계가, 기록은 오른쪽 레일이 연다.
 
 <!-- en -->
 - All notes use the same screen. In the reading view, the body starts with the title and ends with the cited papers. `$…$` in a note name shows as math in the title, on cards and in the sidebar (11/21).
-- When you click the pencil, the app puts the note in edit mode. You select "Source", "Source | Preview" or "Live".
+- When the user clicks the pencil, the app puts the note in edit mode. The user selects "Source", "Source | Preview" or "Live".
   - A Markdown body becomes an editor, and the app saves it automatically. Click the eye (Esc) to stop editing.
   - A LaTeX body is always an editor. In a LaTeX note, the pencil edits the name.
   - The Markdown editor puts a red wavy underline under an unclosed `$$`, `\[` or `\(`. In Live, it underlines only the math that holds the cursor.
@@ -65,21 +65,21 @@ figure: NoteToolbarFigure
 - ▶ compiles the note and opens the PDF in the side panel.
 - The app does not hide Saving, Conflict, Failed and their resolve buttons. If the PDF is older than the note, it shows "PDF is an earlier result".
 - The app always opens a note in the left panel. If the note has a PDF, the app also opens the PDF in the right panel; if not, the note uses the full panel. The app remembers the tabs and the layout, but it does not open old notes and PDFs again.
-- The right sidebar shows the info, the records, the edit review and the agent. The info is the current state and the past history, the records are conversations, and the edit review is the changes that you decide on.
-  - The app opens the sidebar with the column you saw last. On a screen without info, there is no Info column. The sidebar stays open while you edit the body.
+- The right sidebar shows the info, the records, the edit review and the agent. The info is the current state and the past history, the records are conversations, and the edit review is the changes that the user decides on.
+  - The app opens the sidebar with the panel the user saw last. On a screen without info, there is no Info panel. The sidebar stays open while the user edits the body.
   - The terminal opens inside the agent conversation window (11/23).
 ### Purpose
-- You want to read and edit notes with the same hands, whatever their kind and format (Markdown, LaTeX).
+- The user wants to read and edit notes with the same hands, whatever their kind and format (Markdown, LaTeX).
 ### Intent
-- All notes use one screen, and an unsaved state is never hidden, so your writing is not lost.
+- All notes use one screen, and an unsaved state is never hidden, so the user's writing is not lost.
 ### Done when
-- You actually use the note screen in your research.
-- You do not save by hand while you edit a Markdown note.
-- When a conflict or a failure happens, you see it and resolve it right there.
+- The user actually uses the note screen in the user's research.
+- The user does not save by hand while the user edits a Markdown note.
+- When a conflict or a failure happens, the user sees it and resolves it right there.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
 - Do not hide Saving, Conflict, Failed and their resolve buttons.
 - While editing, the buttons of the header row stay in place, and only the pencil and the eye change.
@@ -88,4 +88,4 @@ figure: NoteToolbarFigure
 - 2026-11-04 In Live, draw a `>` quote with a line on the left as in the reading view (#365).
 - 2026-11-21 Draw math written in a note name in the title, on cards and in the sidebar (#580).
 - 2026-11-23 Move the terminal from the right sidebar into the agent conversation window (#658).
-- 2026-11-28 Remove the clock and Comment from the header row. The clock in the Info column opens the history, and the right rail opens the records.
+- 2026-11-28 Remove the clock and Comment from the header row. The clock in the Info panel opens the history, and the right rail opens the records.

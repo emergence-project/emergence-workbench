@@ -8,7 +8,7 @@ component: 사람 페이지
 title: { ko: 사람 페이지, en: Person page }
 goal:
   ko: 사용자는 한 사람의 정보와 그 사람의 논문, 함께한 프로젝트를 한 페이지에서 본다.
-  en: You see one person's details, their papers and the projects you share on one page.
+  en: The user sees one person's details, that person's papers and the projects they share on one page.
 summary:
   ko: 한 사람의 소속 · 연락처 · 분야와, 라이브러리와 프로젝트 참고 문헌에서 모은 그 사람의 논문, 공저자, 나오는 곳을 한 페이지에 보입니다.
   en: Shows one person's affiliation, contact and fields, their papers gathered from the library and project references, co-authors, and where they appear, on one page.
@@ -42,31 +42,31 @@ code:
 ### 결정
 - 2026-10-18 사람 수정을 주제 수정과 같은 창으로 하고, 소속을 자동완성한다(#172).
 - 2026-10-19 사람 페이지에 사진과 나오는 곳을 더한다(#188).
-- 2026-11-29 주 연구 분야도 수정 창에서 고치고, 다른 칸처럼 「저장」으로 저장한다.
+- 2026-11-29 주 연구 분야도 수정 창에서 고치고, 다른 입력란처럼 「저장」으로 저장한다.
 
 <!-- en -->
 - Papers that the person authored are gathered from the shared library and project bibs. Other forms of the name used in references (other names) are searched too.
-- The Edit person dialog is the same dialog as editing a topic or project. As you type an affiliation, affiliations already given to other people and manuscript authors are suggested. Values are saved only when you press Save.
+- The Edit person dialog is the same dialog as editing a topic or project. As the user types an affiliation, affiliations already given to other people and manuscript authors are suggested. Values are saved only when the user presses Save.
 - The main research field is picked from concept note subjects, and the first one shows on the person card.
 - Co-authors who are in Networking show with the number of papers written together.
 - A photo is shrunk and kept in the app settings folder.
 - "Appears in" shows, for each project, the number of this person's papers in its references and the records that mention their name.
 ### Purpose
-- What you know about one person (affiliation, papers, work together) is spread across many places.
+- What the user knows about one person (affiliation, papers, work together) is spread across many places.
 ### Intent
 - Gather one person's details, and the research that touches them, on one page.
 ### Done when
-- You actually use person pages in your research.
-- You see a person's papers and the projects you share on their page.
-- You edit and save an affiliation and fields in the edit dialog.
+- The user actually uses person pages in their research.
+- The user sees a person's papers and the projects they share on their page.
+- The user edits and saves an affiliation and fields in the edit dialog.
 ### Out of scope
 - 2026-10-18 All authors are not edited in one form on the home screen. Each person is edited in the edit dialog (#172).
 ### Stop when
-- You decide that author search in the paper library is enough instead of person pages.
+- The user decides that author search in the paper library is enough instead of person pages.
 ### Keep
-- Values in the edit dialog are saved only when you press Save. Closing the dialog keeps no change.
+- Values in the edit dialog are saved only when the user presses Save. Closing the dialog keeps no change.
 - A photo takes only image files.
 ### Decisions
 - 2026-10-18 Editing a person uses the same dialog as editing a topic, with affiliation autocomplete (#172).
 - 2026-10-19 Person pages get a photo and Appears in (#188).
-- 2026-11-29 The main research field is also edited in the dialog and, like the other fields, saved with Save.
+- 2026-11-29 The main research field is also edited in the dialog and, like the other input boxes, saved with Save.

@@ -8,7 +8,7 @@ component: 권한
 title: { ko: 명령 판정, en: Command checks }
 goal:
   ko: 사용자는 에이전트의 셸 명령이 하는 일대로 나뉘어, 읽기만 하는 명령은 묻지 않고 지나가고 앱이 끝까지 읽지 못한 명령은 한 번 묻는 것을 본다.
-  en: You see an agent's shell commands sorted by what they do, so read-only commands pass without asking and commands the app could not read fully ask once.
+  en: The user sees an agent's shell commands sorted by what they do, so read-only commands pass without asking and commands the app could not read fully ask once.
 summary:
   ko: 앱은 명령을 읽기 · 편집 · 삭제 · 실행 · 웹 보기 · 외부로 나눕니다. 끝까지 읽은 명령만 묻지 않고 지나가고, 경로는 적힌 글자와 실제 자리 둘 다로 봅니다. 판정은 글을 읽는 것이라 모든 꼴을 막지 못하고, 그것은 OS 격리가 막습니다.
   en: The app sorts commands into read, edit, delete, run, web view and outside. Only commands it read fully pass without asking, and paths are checked both as written and by where they really point. The check reads text, so it cannot stop every form; OS isolation stops the rest.
@@ -74,28 +74,28 @@ code:
   - An unknown program asks as "Run · name", and "Always" can allow that program.
   - Any other line asks once, for that line only, as "Command not read · reason": a program set by a variable (`$cmd a`), a substitution that could not be resolved, a variable of unknown value in an option or write position (`sort $o f`, `cp a "$dest"`), environment variables that change another program (`PATH=…`, `GIT_PAGER=…`), and text read again or syntax not handled (`eval`, `source`, `alias`, function definitions, `setopt`, zsh expansion flags).
   - A quoted heredoc body that `cat`, `git`, `python3` and the like take is data and is not read (so text like It's in a commit message does not ask). Text a program takes, like the code of `python3 -c`, is not read either. Checks that already ask or block stay as they are, so no line becomes lighter through this check.
-  - Only you answer "Command not read" cards (12/2 user decision): Central's `chat_answer` is refused, and the card shows under Your turn in Work status ([What Central does and leaves](#/about/agents/central-rules)).
+  - Only the user answers "Command not read" cards (12/2 user decision): Central's `chat_answer` is refused, and the card shows under Your turn in Work status ([What Central does and leaves](#/about/agents/central-rules)).
 - **Paths are checked as written and where they really point** (11/27 security review): the app looks at a command's paths both as written text and as files on this computer, and counts them inside only when both are inside. Links inside the project are followed (a link to keys in the home folder or to another folder counts as that place; a link to nothing counts as outside).
   - "Auto edit" asks once, as "git internals", before commands that touch git internals (`.git`; git runs its hooks and settings): a path naming `.git/…`, a link pointing there, a pattern that could match it like `.g*`, and `cd "$(git rev-parse --git-dir)"`. So do conversations with running allowed, Auto and app fixes.
   - Talking to an address that is not a set remote name (`git fetch https://…`, `git ls-remote …`, `git remote show <address>`), setting a remote address (`git remote add`, `set-url`) and writing this repository's git settings (`git config core.hooksPath …`) count as "outside": they can carry text that was read out in an address or change the program git runs (Read only conversations block them).
   - Tools for delegated tasks, the log and flow records count as writing too: blocked in Read only and before a plan is approved, asked in Ask. Only the server holds the app server's key; git, agents and terminals the app starts do not inherit it.
 - The check reads command text, so it cannot stop every form (pointing at a link with a pattern, relative paths after a `cd` inside the line, writing to a folder that is also read, and so on). Those are for [OS isolation](#/about/agents/command-sandbox) to stop.
 ### Purpose
-- Keep agents from stalling on cards for commands that only read, and ask you about commands whose effect is unknown.
+- Keep agents from stalling on cards for commands that only read, and ask the user about commands whose effect is unknown.
 ### Intent
 - The app reads each command to the end and sorts it by what it does. What it cannot read leans toward asking, and what text checks cannot reach is left to OS isolation.
 ### Done when
-- You actually use command checks in your research.
-- You see read commands such as `gh pr view` or heredoc memos pass without a permission card.
-- You get a card that states the reason when the app could not read a command.
+- The user actually uses command checks in their research.
+- The user sees read commands such as `gh pr view` or heredoc memos pass without a permission card.
+- The user gets a card that states the reason when the app could not read a command.
 ### Out of scope
 - Stopping every form by text checks alone. Forms text cannot reach are stopped by OS isolation (11/27 security review).
 ### Stop when
-- You decide every conversation runs inside OS isolation, so text checks are no longer needed.
+- The user decides every conversation runs inside OS isolation, so text checks are no longer needed.
 ### Keep
 - A command not read fully never passes without asking. This check never makes existing asks or blocks lighter.
 - A path counts as inside only when both the written text and the real place are inside.
-- Only you answer "Command not read" cards.
+- Only the user answers "Command not read" cards.
 - Only the server holds the app server's key; git, agents and terminals the app starts never inherit it.
 ### Decisions
 - 2026-10-28 Agent conversation commands are sorted by what they do (read, edit, delete, run, web view, outside) (#298).
@@ -105,4 +105,4 @@ code:
 - 2026-11-26 Ask once when a variable of unknown value comes first in the arguments of `find`, `fd`, `git` or `sed` (#722). Why: `find . $x` could be `-delete`.
 - 2026-11-27 Only commands read fully pass without asking (#725).
 - 2026-11-28 Follow links, and ask before writing git internals, talking to new addresses and writing git settings (#768). Why: the 11/27 security review of the whole app.
-- 2026-12-02 Only you answer permission cards for commands not read (#971, user decision).
+- 2026-12-02 Only the user answers permission cards for commands not read (#971, user decision).

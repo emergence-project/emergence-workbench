@@ -8,10 +8,10 @@ component: 기록
 title: { ko: 에이전트가 답하는 기록, en: Records that agents answer }
 goal:
   ko: 사용자는 메모에서 에이전트를 불러 답을 받고, 고칠 일이면 한 번 더 허락해 그 대화가 고치게 한다.
-  en: You call an agent from a memo and get an answer, and when the answer is a change, you allow it once more so that the conversation makes the change.
+  en: The user calls an agent from a memo and gets an answer, and when the answer is a change, allows it once more so that the conversation makes the change.
 summary:
   ko: 부른 메모에만 에이전트가 답합니다. 질문 · 지시를 누가 언제 하는지는 설정에서 고르고, 이 맥의 Claude가 하면 기록마다 에이전트 대화가 열립니다. 부른 에이전트는 읽기만 하고, 고치기는 「고치게 하기」로 허락합니다.
-  en: An agent answers only a memo that calls it. Settings choose who handles questions and instructions and when, and when Claude on this Mac handles them, each record opens its own agent conversation. A called agent only reads, and you allow a change with "Have it changed".
+  en: An agent answers only a memo that calls it. Settings choose who handles questions and instructions and when, and when Claude on this Mac handles them, each record opens its own agent conversation. A called agent only reads, and the user allows a change with "Have it changed".
 code:
   - apps/web/src/recordChat.ts
   - apps/web/src/useRecordActions.ts
@@ -55,34 +55,34 @@ mcp: [list_records, add_record, answer_record]
 
 <!-- en -->
 - A memo with @claude (or @codex, @gemini) in its text goes to that agent. The agent only reads and answers under the memo. A memo that calls an agent goes at once, whatever Settings › Agents › question handling says.
-- Agents do not answer a memo that calls no one. To get an answer later on a memo you just left, choose "Ask for an answer".
-- Settings › Agents chooses who handles "Questions" and "Instructions" and when, separately. "When asked" (the default): the next agent session picks them up with the MCP tool `list_records`, does them and answers with `answer_record`. "Right away": Claude on this Mac answers as soon as you leave or continue one. "Once a day": at the chosen time, it does the questions and instructions of every project.
-- Whatever the setting, a question or instruction with no conversation yet goes to Claude on this Mac now with "Send to agent". Once it has a conversation, this action goes away and you continue with "Reply".
+- Agents do not answer a memo that calls no one. To get an answer later on a memo the user just left, choose "Ask for an answer".
+- Settings › Agents chooses who handles "Questions" and "Instructions" and when, separately. "When asked" (the default): the next agent session picks them up with the MCP tool `list_records`, does them and answers with `answer_record`. "Right away": Claude on this Mac answers as soon as the user leaves or continues one. "Once a day": at the chosen time, it does the questions and instructions of every project.
+- Whatever the setting, a question or instruction with no conversation yet goes to Claude on this Mac now with "Send to agent". Once it has a conversation, this action goes away and the user continues with "Reply".
 - When Claude on this Mac handles them, each record opens its own agent conversation. A question only reads, and an instruction changes notes and sends the changes to edit review. The record gets only a few lines of conclusion and the changed places as the answer. "View conversation" opens the full conversation in the Agent tab. The page does not change.
-- While it works, the record shows the agent and "Answering… · 0:18", with an orange dot when it waits for your permission. Stop works as in an agent conversation: it ends only that turn and the context stays. What you add with "Reply" goes to the same conversation, which continues the answer.
+- While it works, the record shows the agent and "Answering… · 0:18", with an orange dot when it waits for the user's permission. Stop works as in an agent conversation: it ends only that turn and the context stays. What the user adds with "Reply" goes to the same conversation, which continues the answer.
 - When the conversation changed a note, the record gets "Review changes". Click it to unfold the changes under the record, and edit, revert or approve them there. Go to the edit review screen only to look closer.
-- An agent called from a memo only reads. If you asked for a change, it does not make the change. It answers what it would change and how, and "Have it changed" appears on that record. Press it and the same conversation continues with permission to change the note. You approve the changes paragraph by paragraph in edit review.
-- If you write an instruction in a record by mistake, "Have it changed" lets that project's conversation handle it.
-- When an agent writing a note needs you to check something, it leaves a question record with the MCP tool `add_record`.
+- An agent called from a memo only reads. If the user asked for a change, it does not make the change. It answers what it would change and how, and "Have it changed" appears on that record. Press it and the same conversation continues with permission to change the note. The user approves the changes paragraph by paragraph in edit review.
+- If the user writes an instruction in a record by mistake, "Have it changed" lets that project's conversation handle it.
+- When an agent writing a note needs the user to check something, it leaves a question record with the MCP tool `add_record`.
 ### Purpose
-- If one line of memo changes a note without your say, or an agent answers every memo you leave, you cannot trust your records.
+- If one line of memo changes a note without the user's say, or an agent answers every memo the user leaves, the user cannot trust the user's records.
 ### Intent
-- Agents answer only the records that call them, and they only read. Changes happen only after you press once more, and they go through edit review.
+- Agents answer only the records that call them, and they only read. Changes happen only after the user presses once more, and they go through edit review.
 ### Done when
-- You call an agent from a record and actually use its answers to questions in your research.
-- You check that agents do not answer a memo that calls no one.
-- You see a note change only after you press "Have it changed".
+- The user calls an agent from a record and actually uses its answers to questions in the user's research.
+- The user checks that agents do not answer a memo that calls no one.
+- The user sees a note change only after the user presses "Have it changed".
 ### Out of scope
 - Bigger work with an end condition and a report does not go this way. It goes to an instruction with completion criteria.
 ### Stop when
-- You decide it is better to use only the agent input and not call agents from records.
+- The user decides it is better to use only the agent input and not call agents from records.
 ### Keep
 - Agents do not answer a memo that calls no one.
-- An agent called from a memo only reads. It changes notes only after you press "Have it changed".
+- An agent called from a memo only reads. It changes notes only after the user presses "Have it changed".
 - The record gets only the conclusion and the changed places. The full conversation stays in the agent conversation.
 - Stop ends only that turn and keeps the context of the conversation.
 ### Decisions
-- 2026-10-28 A record that Claude on this Mac handles opens its own agent conversation, and you review its changes right under the record. "Apply to note" is removed.
+- 2026-10-28 A record that Claude on this Mac handles opens its own agent conversation, and the user reviews its changes right under the record. "Apply to note" is removed.
 - 2026-10-29 Choose question handling and instruction handling separately, and send a record with no conversation at once with "Send to agent" (#315).
 - 2026-11-21 Call an agent from a memo with @, and ask for an answer on a memo that called no one with "Ask for an answer" (#629).
-- 2026-11-21 When a called agent answers that the request is a change, show "Have it changed" (#631). Reason: one line of memo must not change a note without your say.
+- 2026-11-21 When a called agent answers that the request is a change, show "Have it changed" (#631). Reason: one line of memo must not change a note without the user's say.

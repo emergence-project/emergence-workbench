@@ -8,7 +8,7 @@ component: 글
 title: { ko: 진술, en: Statements }
 goal:
   ko: 사용자는 정의와 정리를 번호 붙은 진술로 두고, 진술이 기대는 진술과 그 진술을 증명하는 노트를 잇는다.
-  en: You keep definitions and theorems as numbered statements, and you link the statements each one relies on and the notes that prove it.
+  en: The user keeps definitions and theorems as numbered statements, and links the statements each one relies on and the notes that prove it.
 summary:
   ko: 진술은 번호 붙은 정의 카드와 정리 카드입니다. `uses:`는 기대는 진술을, `proofs:`는 증명하는 노트를 적습니다.
   en: Statements are numbered definition cards and theorem cards. `uses:` lists the statements a statement relies on, and `proofs:` lists the notes that prove it.
@@ -28,7 +28,7 @@ code:
 - 사용자는 진술을 실제 연구에 쓴다.
 - 사용자는 한 진술에서 그 증명 노트와 기대는 진술로 간다.
 ### 범위 밖
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 사용자가 진술을 노트 본문 안에만 두는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -39,18 +39,18 @@ code:
 <!-- en -->
 - Statements are numbered definition cards and theorem cards.
 - `uses:` in a statement file lists the statements that the statement relies on. `proofs:` lists the notes that prove the statement.
-- When you write note folder names in `proofs:` of a statement, the map and the statement screen show those notes as proof work.
+- When the user writes note folder names in `proofs:` of a statement, the map and the statement screen show those notes as proof work.
 ### Purpose
 - When theorems and their proofs are spread over many notes, it is hard to see what relies on what.
 ### Intent
 - Statements are numbered cards, and notes carry the proofs. The two stay linked.
 ### Done when
-- You actually use statements in your research.
-- From a statement, you go to its proof notes and to the statements it relies on.
+- The user actually uses statements in the user's research.
+- From a statement, the user goes to its proof notes and to the statements it relies on.
 ### Out of scope
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
-- You decide it is better to keep statements only inside note bodies.
+- The user decides it is better to keep statements only inside note bodies.
 ### Keep
 - A statement does not hold its proof. The notes in `proofs:` carry the proof.
 ### Decisions

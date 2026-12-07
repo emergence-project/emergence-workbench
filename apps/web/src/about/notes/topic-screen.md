@@ -8,10 +8,10 @@ component: 주제
 title: { ko: 주제 화면, en: Topic screen }
 goal:
   ko: 사용자는 주제 하나의 노트를 한 화면에서 보고, 노트를 만들거나 다른 노트를 그 주제에 지정하고, 주제를 고친다.
-  en: You see the notes of one topic on one screen, make notes or assign other notes to the topic, and edit the topic.
+  en: The user sees the notes of one topic on one screen, makes notes or assigns other notes to the topic, and edits the topic.
 summary:
   ko: 주제 화면은 그 주제의 노트를 문서 카드로 보입니다. 사용자는 여기서 노트를 만들고 다른 노트를 주제에 지정하고, 주제 수정 창에서 주제를 고칩니다.
-  en: The topic screen shows the notes of the topic as document cards. Here you make notes, assign other notes to the topic, and edit the topic in the Edit topic dialog.
+  en: The topic screen shows the notes of the topic as document cards. Here the user makes notes, assigns other notes to the topic, and edits the topic in the Edit topic dialog.
 code:
   - apps/web/src/Topics.tsx
   - apps/web/src/TopicCardView.tsx
@@ -28,7 +28,7 @@ code:
   - 속성은 상태, 성격, 최근 시각입니다. 성격은 증명, 계산, 이론, 검증, 요약, 탐색, 미분류입니다. 계산 노트는 수치를 돌립니다. 이론 노트는 식을 유도하고 확인합니다.
   - 속성을 가리키면 앱이 노트가 든 주제, 「멈춤」 노트와 「폐기」 노트의 다시 열 조건, 설명을 보입니다.
   - 사용자가 ☆로 즐겨찾기한 노트는 어느 정렬에서도 앞에 옵니다.
-- 정렬은 최근 작업, 상태, 이름입니다. 「해결」 노트와 「폐기」 노트는 접는 칸에 모입니다. 정렬이 「상태」이면 이 노트도 다른 노트와 함께 놓입니다.
+- 정렬은 최근 작업, 상태, 이름입니다. 「해결」 노트와 「폐기」 노트는 접는 패널에 모입니다. 정렬이 「상태」이면 이 노트도 다른 노트와 함께 놓입니다.
 - 「＋ 노트 만들기」는 이 주제에 새 노트를 만듭니다. 「노트 지정하기」는 다른 주제의 노트나 「노트들」의 노트를 이 주제에도 지정합니다. 그 노트의 원래 주제와 주 주제는 그대로입니다. 주제가 없던 노트는 이 주제가 주 주제가 됩니다.
 - 옛날에 원고의 장을 묶은 주제는 「원고의 장 n개」를 보이고, 여기서 장 목록을 엽니다.
 - 왼쪽 사이드바도 주제 아래에 같은 노트를 보입니다. 노트의 원래 자리는 주 주제 아래입니다. 주 주제가 다른 노트는 이 주제 아래에 흐린 글씨로 한 번 더 보이고, 가리키면 주 주제 이름을 보입니다(10/28).
@@ -49,7 +49,7 @@ code:
 ### 범위 밖
 - 주제는 자기 본문을 두지 않습니다. 주제 안에 주제를 두지 않습니다.
 ### 중단 조건
-- 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
+- 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
 - 노트 지정은 그 노트의 원래 주제와 주 주제를 바꾸지 않습니다.
 - 다른 곳에서 `research.yaml`이 바뀌었으면 덮어쓰지 않고 알립니다.
@@ -61,37 +61,37 @@ code:
 - 2026-11-30 문서 카드 미리보기는 원문 글자 대신 문서를 열었을 때의 모습으로 보인다(#881).
 
 <!-- en -->
-- When you click a topic name, the app opens the topic screen. The notes of this topic are there as note cards. If a note is in several topics, the note shows as a card on all of those topic screens.
+- When the user clicks a topic name, the app opens the topic screen. The notes of this topic are there as note cards. If a note is in several topics, the note shows as a card on all of those topic screens.
 - A note card is the same document card as on the Knowledge home and the Papers home (11/30).
   - The preview is the note as it looks when open. A Markdown note looks like its reading view. A LaTeX note shows the first page of its compiled PDF, and if this computer has no PDF, the start of the source text.
   - The properties are the status, the kind and the last activity. The kinds are Proof, Calculation, Theory, Verification, Summary, Exploration and No kind. A calculation note runs numbers. A theory note derives and checks equations.
-  - When you point to the properties, the app shows the topics of the note, the reopen condition of a "Blocked" or "Dropped" note, and the description.
-  - A note that you star with ☆ comes first in every sort.
-- The sorts are recent work, status and name. "Solved" and "Dropped" notes collect in a foldable area. If the sort is "Status", these notes stay with the other notes.
+  - When the user points to the properties, the app shows the topics of the note, the reopen condition of a "Blocked" or "Dropped" note, and the description.
+  - A note that the user stars with ☆ comes first in every sort.
+- The sorts are recent work, status and name. "Solved" and "Dropped" notes collect in a foldable panel. If the sort is "Status", these notes stay with the other notes.
 - "＋ New note" makes a new note in this topic. "Assign notes" assigns notes from other topics or from "Loose notes" to this topic too. The original topics and the main topic of those notes stay the same. For a note that had no topic, this topic becomes its main topic.
-- A topic that once grouped manuscript chapters shows "Manuscript chapters: n", and you open the chapter list there.
+- A topic that once grouped manuscript chapters shows "Manuscript chapters: n", and the user opens the chapter list there.
 - The left sidebar also shows the same notes under the topic. The original place of a note is under its main topic. A note with a different main topic shows once more under this topic in faded text, and pointing to it shows the name of its main topic (10/28).
-- In the "Edit topic" dialog you edit the name (80 characters), the description (300 characters), the card preview text (30 characters), the image and the background color. The background color is the project color (the default) or one of five set colors.
+- In the "Edit topic" dialog the user edits the name (80 characters), the description (300 characters), the card preview text (30 characters), the image and the background color. The background color is the project color (the default) or one of five set colors.
   - In the description, "- " makes a list. In the card preview text, `$…$` is math. The image and the background color show at once on the topic card in the dialog.
   - The note kind of the topic shows only as "Auto", which collects the kinds of its notes. Select the kind of a note in the right sidebar of that note.
   - Esc cancels and ⌘↵ saves.
-  - If `research.yaml` changed in another place, the app does not save and tells you.
-- "Loose notes" is the screen of the notes without a topic, and it is the same as a topic screen. When you select a topic in the right sidebar of a note, the note moves to that topic.
+  - If `research.yaml` changed in another place, the app does not save and tells the user.
+- "Loose notes" is the screen of the notes without a topic, and it is the same as a topic screen. When the user selects a topic in the right sidebar of a note, the note moves to that topic.
 ### Purpose
-- You want to see and group the notes of one subtopic in one place.
+- The user wants to see and group the notes of one subtopic in one place.
 ### Intent
 - A topic only groups notes, and even when a note is in several topics, it keeps one original place (its main topic).
 ### Done when
-- You actually use the topic screen in your research.
-- You assign a note from another topic to this topic too, and you see that its main topic stays the same.
-- You see the image and background color you edited in the Edit topic dialog before you save.
+- The user actually uses the topic screen in the user's research.
+- The user assigns a note from another topic to this topic too, and the user sees that its main topic stays the same.
+- The user sees the image and background color the user edited in the Edit topic dialog before the user saves.
 ### Out of scope
 - A topic has no body of its own. Topics are not nested.
 ### Stop when
-- Nothing is set yet (no record found when this moved on 12/7).
+- Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
 - Assigning a note does not change its original topics or its main topic.
-- When `research.yaml` changed in another place, do not overwrite it; tell you.
+- When `research.yaml` changed in another place, do not overwrite it; tell the user.
 - Note cards use the same document card as the Knowledge and Papers homes.
 ### Decisions
 - 2026-10-28 Add the note kind "Theory" (#285).

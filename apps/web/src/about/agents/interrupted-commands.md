@@ -8,7 +8,7 @@ component: 맡기는 대화
 title: { ko: 다시 켜질 때 끊긴 명령, en: Commands cut off by a restart }
 goal:
   ko: 앱이 다시 켜져 명령이 끊겨도, 사용자와 에이전트는 무엇이 끊겼는지 알고 바꾸는 명령을 두 번 돌리지 않는다.
-  en: When a restart cuts commands off, you and the agent know what was cut off, and commands that change things are not run twice.
+  en: When a restart cuts commands off, the user and the agent know what was cut off, and commands that change things are not run twice.
 summary:
   ko: 차례가 도는 중에 앱이 다시 켜지면 그때 돌던 명령마다 대화에 한 줄 「앱이 다시 켜지며 이 명령이 끊겼습니다 · 결과 모름」이 붙고, 저절로 이어 가는 말에는 결과를 모르니 먼저 상태를 보고 바꾸는 명령은 그냥 다시 돌리지 말라는 안내가 붙습니다.
   en: When the app restarts mid-turn, each command that was running gets a line in the conversation, "This command was cut off when the app restarted · result unknown", and the automatic continue message tells the agent the result is unknown, to check the current state first and not simply rerun commands that change things.
@@ -54,7 +54,7 @@ code:
 ### Intent
 - An unknown result is written down as unknown. Only a note is added to the existing continue; no new wake-up path is made.
 ### Done when
-- After a restart you actually see the cut-off command lines, know what was cut off, and use that conversation.
+- After a restart the user actually sees the cut-off command lines, knows what was cut off, and uses that conversation.
 - A continuing agent checks whether push, merge and similar commands already took effect before running them again.
 ### Out of scope
 - Counting background commands (run_in_background) as cut off. That job stays as Stopped in background work.
