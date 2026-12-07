@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { aboutReminders, checkAbout, fragmentPr, isAboutText, isScreenFile, sectionOf, sectionsByCode, sectionsFor } from './check-about.mjs'
+import { aboutReminders, checkAbout, guardOf, fragmentPr, isAboutText, isScreenFile, sectionOf, sectionsByCode, sectionsFor } from './check-about.mjs'
 
 test('화면 파일을 가른다', () => {
   assert.ok(isScreenFile('apps/web/src/FlowView.tsx'))
@@ -93,7 +93,17 @@ test('새 양식 절은 지킬 것 · 범위 밖 줄만 보인다 (12/7)', () =>
   // 함께 고쳐 온 절이 새 양식이어도 줄만 보인다
   const history = [{ files: ['apps/web/src/Sidebar.tsx', 'apps/web/src/about/project/flow.md'] }]
   const [h] = aboutReminders({ files: ['apps/web/src/Sidebar.tsx'], messages: '', history, code, match, ext, guards })
-  assert.match(h ?? '', /project\/flow\.md — 지킬 것/)
+  assert.match(h ?? '', /project\/flow\.md \(함께 고쳐 온 절\) — 지킬 것/)
   // 소개를 고쳤거나 '그대로' 이유가 있으면 알리지 않는다
   assert.deepEqual(aboutReminders({ files: ['apps/web/src/Problems.tsx'], messages: '소개: 그대로 — 여백', code, match, ext, guards }), [])
+})
+
+test('지킬 것 · 범위 밖을 보일 절: 새 양식이고 옮겼고 줄이 있는 절만', () => {
+  const text = (/** @type {string} */ l) => l
+  const md = (/** @type {any} */ o) => ({ card: 'feature', unmoved: false, ko: { keep: ['k'], outOfScope: ['o'] }, ...o })
+  assert.deepEqual(guardOf(md({}), text), { keep: ['k'], outOfScope: ['o'] })
+  assert.equal(guardOf(md({ card: undefined }), text), undefined)
+  assert.equal(guardOf(md({ unmoved: true }), text), undefined)
+  assert.equal(guardOf(md({ ko: { keep: [], outOfScope: [] } }), text), undefined)
+  assert.deepEqual(guardOf(md({ ko: { keep: ['k'], outOfScope: [] } }), text), { keep: ['k'], outOfScope: [] })
 })

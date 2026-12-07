@@ -100,11 +100,24 @@ export function aboutReminders({ files, messages, history = [], code = {}, match
     const lines = guarded.map((s) => {
       const g = guards[s] ?? { keep: [], outOfScope: [] }
       const part = (/** @type {string} */ name, /** @type {string[]} */ xs) => xs.length ? ` ${name}: ${xs.map(clip).join(' / ')}` : ''
-      return `${path(s)} —${part('지킬 것', g.keep)}${g.keep.length && g.outOfScope.length ? ';' : ''}${part('범위 밖', g.outOfScope)}`
+      const why = byCode.includes(s) ? '' : ' (함께 고쳐 온 절)'
+      return `${path(s)}${why} —${part('지킬 것', g.keep)}${g.keep.length && g.outOfScope.length ? ';' : ''}${part('범위 밖', g.outOfScope)}`
     })
     out.push(`소개 확인: 파일이 바뀌었습니다 (${shown}). 새 양식 절은 「지킬 것」 · 「범위 밖」에 닿는 변경만 짚습니다. 이 변경이 아래 줄을 어기거나 범위 밖의 일을 들이면 그 절(ko · en)을 고치거나 변경을 다시 보고, 닿지 않으면 두어도 됩니다${unsaid}. ${lines.join(' | ')}`)
   }
   return out
+}
+
+/**
+ * 새 양식 절의 「지킬 것」 · 「범위 밖」 줄 (ko). 옛 절 · unmoved 절, 그리고 두 칸이 모두 빈 절은 undefined: 옛 알림으로 짚는다
+ * @param {{ card?: string, unmoved: boolean, ko: { keep: unknown[], outOfScope: unknown[] } }} md parseAboutMd 결과
+ * @param {(line: any) => string} text aboutLineText
+ * @returns {{ keep: string[], outOfScope: string[] } | undefined}
+ */
+export function guardOf(md, text) {
+  if (!md.card || md.unmoved) return undefined
+  const g = { keep: md.ko.keep.map(text), outOfScope: md.ko.outOfScope.map(text) }
+  return g.keep.length || g.outOfScope.length ? g : undefined
 }
 
 /** 검사 결과: 문제 문장 목록 (비면 통과). 화면만 바꾼 것은 막지 않는다(aboutReminders) */
@@ -140,7 +153,8 @@ async function codeOfSections(dir) {
       const key = `${part.name}/${f.replace(/\.md$/, '')}`
       const md = parseAboutMd(fs.readFileSync(path.join(dir, part.name, f), 'utf8'))
       code[key] = md.code
-      if (md.card && !md.unmoved) guards[key] = { keep: md.ko.keep.map(aboutLineText), outOfScope: md.ko.outOfScope.map(aboutLineText) }
+      const g = guardOf(md, aboutLineText)
+      if (g) guards[key] = g
     }
   }
   return { code, match: aboutGlobMatch, guards }
