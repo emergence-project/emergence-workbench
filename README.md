@@ -11,9 +11,8 @@ An experimental project that gives theoretical researchers a convenient and effi
 ## Key features
 
 1. **Every research activity on one screen.**
-   - Write research notes and latex docs. 
-   - Read papers: Paper libraries
-   - Accumulated knowledge notes
+   - Read papers, derive in notes, compile LaTeX.
+   - Ask an agent about a passage; approve or send back its work.
 2. **A personal research wiki that agents search and grow.**
    - Concept notes, papers, figures and research notes in one searchable library.
    - Agents build on it; their additions wait for your review.
