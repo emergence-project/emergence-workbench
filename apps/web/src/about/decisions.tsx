@@ -25,7 +25,7 @@ function sections(lang: 'ko' | 'en'): AboutSection[] {
     id: decisionMonthId(m),
     title: lang === 'ko' ? `${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월` : m,
     items: DECISIONS.filter((d) => d.date.startsWith(m)).map((d) => ({
-      text: <span id={`decision-${d.n}`}><b>#{d.n}</b> {inline(d[lang])} — <SectionLink sectionKey={d.key} lang={lang} /></span>,
+      text: <span id={`decision-${d.n}`}><b>D{d.n}</b> {inline(d[lang])} — <SectionLink sectionKey={d.key} lang={lang} /></span>,
     })),
   }))
 }

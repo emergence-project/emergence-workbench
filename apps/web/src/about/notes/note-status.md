@@ -32,7 +32,7 @@ code:
 ### 중단 조건
 - 정한 것이 아직 없습니다(12/7 옮길 때 기록에서 찾지 못함).
 ### 지킬 것
-- 노트 · 종결 조건이 있는 지시 · 프로젝트는 상태에 같은 색을 씁니다(정의 › 상태와 차례).
+- 노트 · 종결 조건이 있는 지시 · 프로젝트는 상태에 같은 색을 씁니다(앱 구성 › 상태와 차례).
 - 다시 열 조건은 노트 파일(`note.yaml` `resume`)에 둡니다.
 ### 결정
 - 기록에서 찾은 결정이 아직 없습니다(12/7 옮길 때).
@@ -54,7 +54,7 @@ code:
 ### Stop when
 - Nothing is set yet (no record found when this moved on 12/7).
 ### Keep
-- Notes, instructions with completion criteria and projects use the same colors for status (Definitions › Status and turns).
+- Notes, instructions with completion criteria and projects use the same colors for status (App structure › Status and turns).
 - The reopen condition stays in the note file (`note.yaml` `resume`).
 ### Decisions
 - No decision found in the records yet (when this moved on 12/7).

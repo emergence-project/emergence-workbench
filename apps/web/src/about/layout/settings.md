@@ -71,4 +71,4 @@ summary:
 - 2026-11-29 Every Settings section is one row card of "name + one-line description + value", and every on/off is a switch (user decision "one shape for Settings sections and on/off parts", option A).
 - 2026-12-01 The account keeps only your work information, and agent accounts move to Settings › Agents (user decision).
 - 2026-12-02 A new install starts as one Mac on its own, and the several-device fields gather in Settings › Advanced › Use on several devices (#979, user decision "by default one Mac on its own").
-- 2026-12-07 The "Settings and account" section becomes the definition card of Definitions › The whole app (the table of contents you settled).
+- 2026-12-07 The "Settings and account" section becomes the definition under App structure › The whole app (the table of contents you settled).

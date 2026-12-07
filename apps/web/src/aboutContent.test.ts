@@ -95,7 +95,7 @@ describe('소개 .md 절', () => {
 })
 
 describe('결정 번호 (12/7 8단계)', () => {
-  it('절의 결정 칸은 #번호로 결정 목록의 그 달을 가리키고, 목록은 그 절로 돌아간다', async () => {
+  it('절의 결정 칸은 D번호로 결정 목록의 그 달을 가리키고, 목록은 그 절로 돌아간다', async () => {
     const { renderToStaticMarkup } = await import('react-dom/server')
     const { createElement, Fragment } = await import('react')
     const html_ = (n: unknown) => renderToStaticMarkup(createElement(Fragment, null, n as never))
@@ -103,9 +103,9 @@ describe('결정 번호 (12/7 8단계)', () => {
     const { ko: list } = await import('./about/decisions')
     const sec = mdSection('building/about-standard').ko
     const html = sec.decisions!.map((d) => html_(d.text)).join('\n')
-    expect(html).toMatch(/href="#\/about\/decisions\/d-2026-\d\d"[^>]*>#\d+</)
+    expect(html).toMatch(/href="#\/about\/decisions\/d-2026-\d\d"[^>]*>D\d+</)
     expect(list.sections!.length).toBeGreaterThan(0)
     const first = html_(list.sections![0]!.items[0]!.text)
-    expect(first).toMatch(/^<span id="decision-\d+"><b>#\d+<\/b>/)
+    expect(first).toMatch(/^<span id="decision-\d+"><b>D\d+<\/b>/)
   })
 })
