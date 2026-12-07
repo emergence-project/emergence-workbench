@@ -56,6 +56,8 @@ summary:
 - 2026-12-07 절 파일은 목차를 바꿔도 옮기지 않고, 옮기기 전 기능 절의 목표는 비워 두며, 첫 칸 위 항목을 「동작」으로 둔다. 까닭: 독립 검토(Fable · Gemini)에서 파일을 옮기면 박힌 절 키 · 보호 경로 · 링크가 조용히 깨지고, 짐작한 목표가 확정된 것처럼 보이고, 동작을 둘 칸이 없다고 짚었다.
 - 2026-12-07 결정을 번호를 붙인 한 목록으로 모으고, 절은 그 번호로 링크한다. 번호는 날짜 차례로 앱이 센다(앱 소개 개편 8단계).
 - 2026-12-07 기능 쪽의 왼쪽 목록은 구성요소마다 접는 소제목으로 묶는다(사용자 결정 「소제목 방식」). 까닭: 기능 쪽마다 절이 18–25개라 한 줄로 늘어놓으면 정돈되지 않고 길다. 절을 합치는 것은 글을 다시 써야 해서, 그 기능을 다음에 고칠 때 한다.
+- 2026-12-07 끝난 피드백에서 되풀이된 판단은 원칙 쪽의 갈래별 지침(`principles/guide-*`)으로 두고, 스킬로 그 상황에만 읽는다. 지침은 갈래마다 200자 이내, 제목은 읽는 상황이다. 갈래는 기능이 아니라 오래 가는 판단의 종류로 나누고, 피드백을 보관할 때마다 새 판단을 200자 안에서 합치거나 바꿔 증류한다. 원문은 개인 저장소의 피드백 보관함에 둔다. 까닭: 같은 지적이 화면마다 되풀이됐고, 원문 대신 추상화한 원칙을 필요할 때 분명히 읽게 하려고(사용자 결정).
+
 <!-- en -->
 - **What the About and the code each own (12/5–12/6).** The About records a feature's purpose, the behavior you experience, what to keep, and decisions with their reasons. Screen layout, button placement, implementation and file-format details belong to the code and are not written here. Each is the source of truth for different things, so there are never two sources for one thing.
   - Readers are you and the agents. You look for "why is this like this?"; agents look for what must not change before they edit, and why.
@@ -97,3 +99,4 @@ summary:
 - 2026-12-07 Section files stay put when the contents change, feature sections not moved yet leave their goal empty, and the items above the first field are the behavior. Why: independent reviews (Fable, Gemini) found that moving files silently breaks hard-coded section keys, protected paths and links, that guessed goals would look settled, and that behavior had no field.
 - 2026-12-07 Decisions are gathered into one numbered list, and sections link to the numbers. The app counts the numbers in date order (step 8 of the About redesign).
 - 2026-12-07 The left list of a feature page groups its sections under folding subheadings, one per component (user decision "subheadings"). Why: each feature page has 18–25 sections, and one flat list of them was long and untidy. Merging sections means rewriting them, so that waits until the feature is next changed.
+- 2026-12-07 Judgments repeated across closed feedback become guides per branch on the Principles page (`principles/guide-*`), read as skills only in their situation. Each guide stays within 200 characters and its title names when to read it. Branches are lasting kinds of judgment, not features; each time feedback is archived, new judgments are merged or swapped in within the 200 characters. The original items stay in the feedback archive in the personal repository. Why: the same remarks came back screen after screen, and abstracted principles should be read clearly when needed instead of raw feedback (your decision).
