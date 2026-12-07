@@ -27,6 +27,7 @@
  * component: 노트 화면             # 기능 카드가 속한 구성요소 (정의 카드의 「구성요소」 목록의 이름)
  * attaches: [project/project-def]  # 확장 카드가 붙는 본체 정의 카드들 (본체 카드의 「붙는 확장」을 여기서 거꾸로 모은다)
  * unmoved: true                    # 옮기기 전: 머리말만 카드이고 본문은 옛 절 (본문 칸 검사를 건너뛴다)
+ * intent: confirmed                # 사용자가 의도를 확정했다 (12/7). 없으면 에이전트가 쓴 초안으로 보인다
  * ---
  * <!-- ko -->
  * - 지금 동작 한 항목 (**굵게**, `코드`, [링크](#/about/agents))
@@ -131,6 +132,8 @@ export interface AboutMd {
   attaches: string[]
   /** 옮기기 전: 머리말만 카드이고 본문은 옛 절 */
   unmoved: boolean
+  /** 사용자가 의도를 확정했나 (12/7, 머리말 intent: confirmed). 아니면 의도는 에이전트의 초안 */
+  intentConfirmed: boolean
   ko: AboutMdBody
   en: AboutMdBody
 }
@@ -300,16 +303,19 @@ function cardOf(y: Record<string, Val>, bodies: { ko: AboutMdBody; en: AboutMdBo
   const unmovedRaw = str(y.unmoved)
   if (unmovedRaw !== undefined && unmovedRaw !== 'true' && unmovedRaw !== 'false') throw new Error(`unmoved는 true · false입니다: ${unmovedRaw}`)
   const unmoved = unmovedRaw === 'true'
+  const intentRaw = str(y.intent)
+  if (intentRaw !== undefined && intentRaw !== 'confirmed') throw new Error(`intent는 confirmed만 씁니다(없으면 초안): ${intentRaw}`)
+  const intentConfirmed = intentRaw === 'confirmed'
   const attaches = list(y.attaches).map(String)
   if (card === undefined) {
-    for (const k of ['tier', 'status', 'goal', 'definition', 'component', 'attaches', 'unmoved']) {
+    for (const k of ['tier', 'status', 'goal', 'definition', 'component', 'attaches', 'unmoved', 'intent']) {
       if (y[k] !== undefined) throw new Error(`${k}는 카드(card:)에만 씁니다`)
     }
     for (const lang of ['ko', 'en'] as const) {
       const g = CARD_GROUPS.find((x) => bodies[lang][x].length)
       if (g) throw new Error(`「${ABOUT_GROUP_NAMES[g][lang]}」 칸은 카드(card:)에만 씁니다`)
     }
-    return { attaches, unmoved: false }
+    return { attaches, unmoved: false, intentConfirmed: false }
   }
   if (!oneOf(ABOUT_CARDS, card)) throw new Error(`소개 절 머리말의 card는 ${ABOUT_CARDS.join(' · ')} 중 하나입니다: ${card}`)
   // 기능 표 · 붙는 확장이 카드로 가는 주소를 만든다 (절 순서 번호는 목차를 고치면 바뀐다)
@@ -332,6 +338,7 @@ function cardOf(y: Record<string, Val>, bodies: { ko: AboutMdBody; en: AboutMdBo
   if (card !== 'feature' && component) throw new Error('component는 기능 카드에만 씁니다')
   if (card === 'extension' && !attaches.length) throw new Error('확장 카드에는 attaches: 붙는 본체 정의 카드가 있어야 합니다')
   if (card !== 'extension' && attaches.length) throw new Error('attaches는 확장 카드에만 씁니다')
+  if (intentConfirmed && card === 'extension') throw new Error('intent는 의도 칸이 있는 정의 · 기능 카드에만 씁니다')
   if (!unmoved) {
     for (const lang of ['ko', 'en'] as const) {
       const b = bodies[lang]
@@ -359,6 +366,7 @@ function cardOf(y: Record<string, Val>, bodies: { ko: AboutMdBody; en: AboutMdBo
     ...(component && { component }),
     attaches,
     unmoved,
+    intentConfirmed,
   }
 }
 

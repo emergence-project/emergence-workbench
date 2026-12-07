@@ -3,7 +3,7 @@ import { sectionAnchor } from './aboutContent'
 import { checkRecord, checkState, lastPr, prsSince, useAboutChecks } from './aboutChecks'
 import type { AboutCheck } from './api'
 import { portUrl } from './about/code'
-import { BasicInfo } from './DocInfo'
+import { BasicInfo, InfoFacts } from './DocInfo'
 import { InfoSection } from './RightSidebar'
 import { t } from './i18n'
 import { href } from './router'
@@ -51,6 +51,12 @@ export function AboutInfo({ part, at, onHistory }: { part: AboutPart; at: number
           </>
         )}
       />
+      {/* 새 양식 절의 의도가 초안인지 (12/7 사용자 결정: 사이드바와 본문 「의도」 제목 옆) */}
+      {sec.card?.intentDraft !== undefined && (
+        <InfoFacts label={t('새 양식', 'New format')} ui="새 양식 정보" rows={[
+          ['의도', t('의도', 'Intent'), sec.card.intentDraft ? t('초안 · 사용자가 확정하기 전', 'Draft · not yet confirmed by the user') : t('사용자가 확정함', 'Confirmed by the user')],
+        ]} />
+      )}
       {(sec.code?.length || sec.mcp?.length || sec.port) && (
         <InfoSection label={t('구현', 'Implementation')} count={sec.code?.length} ui="구현">
           {sec.code && sec.code.length > 0 && <ul className="rs-list">{sec.code.map((f) => <li key={f}><code>{f}</code></li>)}</ul>}
