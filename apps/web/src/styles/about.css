@@ -33,7 +33,8 @@
 .about-card-unmoved { color: var(--tc-orange); }
 .about-card-goal { margin: var(--sp-2) 0 0; }
 .about-card-field { margin-top: var(--sp-4); }
-.about-card-field h3 { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); }
+.about-card-field h3, .about-card-head { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); }
+.about-card-head { margin-top: var(--sp-4); }
 .about-card-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .about-card-table th, .about-card-table td { text-align: left; padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--line); vertical-align: top; }
 .about-card-table th { color: var(--text-3); font-weight: var(--fw-normal); }

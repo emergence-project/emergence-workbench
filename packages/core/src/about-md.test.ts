@@ -118,7 +118,7 @@ describe('소개 카드 (12/7 소개 기준)', () => {
   const featBody = body(sec('목적', 'Purpose', '- p'), sec('의도', 'Intent', '- i'), sec('종결 조건', 'Done when', '- 사용자가 실제로 쓴다'), sec('범위 밖', 'Out of scope', '- o'), sec('중단 조건', 'Stop when', '- s'), sec('지킬 것', 'Keep', '- k'), sec('결정', 'Decisions', '- d'))
   const extBody = body(sec('목적', 'Purpose', '- p'), sec('끄면 달라지는 것', 'When off', '- w'))
   const def = md(['card: definition', 'tier: core'], [...defBody[0]], [...defBody[1]])
-  const feat = (extra: string[] = []) => md(['card: feature', 'tier: core', 'status: active', 'goal: { ko: 목표, en: Goal }', 'definition: library/notes', 'component: 노트', ...extra], [...featBody[0]], [...featBody[1]])
+  const feat = (extra: string[] = []) => md(['card: feature', 'tier: core', 'status: active', 'goal: { ko: 목표, en: Goal }', 'definition: library/notes', 'component: 노트', ...extra], [...featBody[0]], [...featBody[1]]).replace('id: x', 'id: f')
   const ext = md(['card: extension', 'tier: optional', 'attaches: [library/notes]'], [...extBody[0]], [...extBody[1]])
 
   it('세 카드의 머리말과 칸을 읽는다', () => {
@@ -137,10 +137,11 @@ describe('소개 카드 (12/7 소개 기준)', () => {
     expect(() => parseAboutMd(feat().replace('goal: { ko: 목표, en: Goal }\n', ''))).toThrow(/goal/)
     expect(() => parseAboutMd(feat(['attaches: [library/notes]']))).toThrow(/attaches/)
     expect(() => parseAboutMd(feat().replace('### 범위 밖\n- o\n', ''))).toThrow(/범위 밖/)
-    expect(() => parseAboutMd(feat().replace('- 사용자가 실제로 쓴다', '- 끝난다'))).toThrow(/실제로 쓴다/)
+    expect(() => parseAboutMd(feat().replace('- 사용자가 실제로 쓴다', '- 끝난다'))).toThrow(/종결 조건/)
     expect(() => parseAboutMd(ext.replace('### 목적', '### 의도\n- x\n### 목적'))).toThrow(/없는 칸/)
-    expect(() => parseAboutMd(ext.replace('### 목적', '### 지킬 것\n- x\n### 목적'))).toThrow(/없는 칸/)
-    expect(() => parseAboutMd(def.replace('### 목적', '- 옛 항목\n### 목적'))).toThrow(/옛 항목/)
+    expect(() => parseAboutMd(def.replace('### 목적', '### 끄면 달라지는 것\n- x\n### 목적'))).toThrow(/없는 칸/)
+    expect(() => parseAboutMd(def.replace('- **노트** n', '- **노트** n\n- **기록** r'))).toThrow(/줄 수/)
+    expect(() => parseAboutMd(def.replace('tier: core', 'tier: core\ngoal: 문자열'))).toThrow(/goal/)
     expect(() => parseAboutMd(def.replace('id: x\n', ''))).toThrow(/id/)
     expect(() => parseAboutMd(def.replace('tier: core', 'tier: core\nunmoved: yes'))).toThrow(/unmoved/)
     // 카드가 아닌 절은 카드 칸 · 키를 쓰지 않는다
@@ -148,9 +149,17 @@ describe('소개 카드 (12/7 소개 기준)', () => {
     expect(() => parseAboutMd(md([], ['### 목적', '- x'], ['### Purpose', '- y']))).toThrow(/카드/)
   })
 
-  it('옮기기 전(unmoved)은 칸 검사를 미룬다', () => {
+  it('옮기기 전(unmoved)은 칸 검사와 목표를 미룬다', () => {
     const m = parseAboutMd(md(['card: definition', 'tier: core', 'unmoved: true'], ['- 옛 항목'], ['- old']))
     expect(m).toMatchObject({ card: 'definition', unmoved: true })
+    const f = parseAboutMd(md(['card: feature', 'tier: core', 'status: active', 'definition: library/notes', 'unmoved: true'], ['- 옛 항목'], ['- old']))
+    expect(f.goal).toBeUndefined()
+  })
+
+  it('12/7 검토로 연 것: 첫 칸 위 동작, 확장의 지킬 것 · 결정, 종결 조건의 다른 말', () => {
+    expect(parseAboutMd(def.replace('### 목적', '- 동작 한 줄\n### 목적')).ko.items.map(aboutLineText)).toEqual(['동작 한 줄'])
+    expect(parseAboutMd(ext.replace('### 목적', '### 결정\n- 새 설치에서는 꺼짐\n### 목적')).ko.decisions).toHaveLength(1)
+    expect(parseAboutMd(feat().replace('사용자가 실제로 쓴다', '사용자는 흐름을 실제 연구에 쓴다')).card).toBe('feature')
   })
 
   it('카드끼리: 기능 표 · 붙는 확장을 모으고, 없는 곳을 가리키면 알린다', () => {
@@ -158,8 +167,12 @@ describe('소개 카드 (12/7 소개 기준)', () => {
     expect(aboutCardProblems(all)).toEqual([])
     expect(aboutFeaturesOf(all, 'library/notes').map((x) => x.key)).toEqual(['library/edit'])
     expect(aboutExtensionsOf(all, 'library/notes').map((x) => x.key)).toEqual(['ext/sync'])
-    all.set('library/edit2', parseAboutMd(feat().replace('component: 노트', 'component: 없는것')))
-    expect(aboutCardProblems(all)).toEqual(['library/edit2: component 없는것은 library/notes의 구성요소에 없습니다'])
+    all.set('library/edit2', parseAboutMd(feat().replace('component: 노트', 'component: 노').replace('id: f', 'id: g')))
+    expect(aboutCardProblems(all)).toEqual(['library/edit2: component 노은 library/notes의 구성요소에 없습니다'])
+    all.set('library/edit2', parseAboutMd(feat()))
+    expect(aboutCardProblems(all)).toEqual(['library/edit2: id f가 library/edit와 겹칩니다'])
+    all.set('library/edit2', parseAboutMd(feat().replace('definition: library/notes', 'definition: ext/sync').replace('component: 노트\n', '').replace('id: f', 'id: g')))
+    expect(aboutCardProblems(all)).toEqual(['library/edit2: 확장 카드 ext/sync 아래 기능은 본체(core)일 수 없습니다'])
     all.delete('library/edit2')
     all.delete('library/notes')
     expect(aboutCardProblems(all)).toHaveLength(2)

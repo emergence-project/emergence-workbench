@@ -52,10 +52,10 @@ export interface AboutCardView {
   unmoved: boolean
   /** 목적 · 의도 · 구성요소 · 종결 조건 · 범위 밖 · 중단 조건 · 끄면 달라지는 것 (있는 칸만, 이 차례) */
   fields: { head: string; items: AboutItem[] }[]
-  /** 정의 · 확장 카드: 이 카드를 definition으로 적은 기능 카드 (손으로 쓰지 않는다) */
-  features?: { key: string; title: string; goal: string; status: string; tier: string; href: string }[]
+  /** 정의 · 확장 카드: 이 카드를 definition으로 적은 기능 카드 (손으로 쓰지 않는다). 주소와 차례는 화면이 절 키(file)로 목차에서 찾는다 */
+  features?: { key: string; title: string; goal: string; status: string; tier: string }[]
   /** 본체 정의 카드: 이 카드에 붙는 확장 카드 */
-  extensions?: { key: string; title: string; href: string }[]
+  extensions?: { key: string; title: string }[]
 }
 
 export interface AboutPart {

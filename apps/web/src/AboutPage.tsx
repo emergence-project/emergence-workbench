@@ -5,7 +5,7 @@ import { AboutSide, markChanges, useAboutChanges, type Picked, type SideTab } fr
 import { InfoOrAgent } from './AgentSide'
 import { SideTabs } from './SectionToc'
 import { openRight, rightModeNow, useRightMode } from './noteScreen'
-import { ABOUT_PARTS, type AboutPart, type AboutSection, partOf, sectionAnchor } from './aboutContent'
+import { ABOUT_PARTS, aboutPlaceOf, type AboutPart, type AboutSection, partOf, sectionAnchor } from './aboutContent'
 import { checkKey, checkRecord, checkState, lastPr, prsSince, useAboutChecks, type AboutCheckState } from './aboutChecks'
 import type { AboutCheck, AboutChecks, RulesView } from './api'
 import { askPart, needsUser, useRuleAsks } from './ResearchTables'
@@ -289,6 +289,10 @@ function keepTab(v: SideTab) { try { localStorage.setItem(TAB_KEY, v) } catch { 
  *  구현 파일 · MCP · 이식 안내서는 11/30부터 정보 칸의 「구현」 절에 (AboutInfo.tsx, 본문과 겹치지 않게 여기서 뺌) */
 /** 카드 (12/7 소개 기준): 단계 줄과 목표, 칸들, 앱이 모은 기능 표 · 붙는 확장. 요약 다음, (옮기기 전 카드의) 옛 항목 앞에 그린다. 지킬 것 · 결정은 SectionMore가 그린다 */
 function CardBody({ card }: { card: NonNullable<AboutSection['card']> }) {
+  // 기능 표 · 붙는 확장의 주소와 차례는 목차에서 (목차 차례, 목차에 없는 절은 맨 뒤)
+  const place = (key: string) => aboutPlaceOf(key)
+  const href = (key: string) => { const p = place(key); return p ? `#/about/${p.part}/${p.anchor}` : undefined }
+  const byToc = <T extends { key: string }>(xs: T[]) => [...xs].sort((a, b) => (place(a.key)?.order ?? 1e9) - (place(b.key)?.order ?? 1e9))
   return (
     <div className="about-card" data-ui="카드">
       <p className="about-card-line">{card.line}{card.unmoved && <span className="about-card-unmoved"> · {t('옮기기 전', 'Not moved yet')}</span>}</p>
@@ -299,11 +303,11 @@ function CardBody({ card }: { card: NonNullable<AboutSection['card']> }) {
       {card.features && card.features.length > 0 && (
         <div className="about-card-field" data-ui="기능 표"><h3 data-toc="2">{t('기능', 'Features')}</h3>
           <table className="about-card-table"><thead><tr><th>{t('기능', 'Feature')}</th><th>{t('목표', 'Goal')}</th><th>{t('상태', 'Status')}</th><th>{t('단계', 'Tier')}</th></tr></thead>
-            <tbody>{card.features.map((f) => <tr key={f.key}><td><a href={f.href}>{f.title}</a></td><td>{f.goal}</td><td>{f.status}</td><td>{f.tier}</td></tr>)}</tbody></table>
+            <tbody>{byToc(card.features).map((f) => <tr key={f.key}><td><a href={href(f.key)}>{f.title}</a></td><td>{f.goal}</td><td>{f.status}</td><td>{f.tier}</td></tr>)}</tbody></table>
         </div>
       )}
       {card.extensions && card.extensions.length > 0 && (
-        <p className="about-card-ext" data-ui="붙는 확장"><b>{t('붙는 확장', 'Extensions')}</b> {card.extensions.map((x, n) => <span key={x.key}>{n > 0 && ' · '}<a href={x.href}>{x.title}</a></span>)}</p>
+        <p className="about-card-ext" data-ui="붙는 확장"><b>{t('붙는 확장', 'Extensions')}</b> {byToc(card.extensions).map((x, n) => <span key={x.key}>{n > 0 && ' · '}<a href={href(x.key)}>{x.title}</a></span>)}</p>
       )}
     </div>
   )
@@ -334,6 +338,8 @@ function Sections({ part, at, history }: { part: AboutPart; at: number; history:
           {sec.summary && <p className="about-summary" data-ui="요약" data-toc="2" data-toc-title={t('요약', 'Summary')}>{sec.summary}</p>}
           {part.id !== 'symbols' && sec.figure && <div className="about-figs">{sec.figure}</div>}
           {sec.card && <CardBody card={sec.card} />}
+          {/* 옮긴 카드의 첫 칸 위 항목은 「동작」 칸 (12/7 검토) */}
+          {sec.items.length > 0 && sec.card && !sec.card.unmoved && <h3 className="about-card-head" data-toc="2">{t('동작', 'Behavior')}</h3>}
           {sec.items.length > 0 && <ul className="about-list" data-toc-lead>{sec.items.map((it, n) => <li key={n}>{it.text}</li>)}</ul>}
           <SectionMore sec={sec} />
           {/* 이식 안내서 줄은 11/30부터 정보 칸의 「구현」 절에 (AboutInfo.tsx) */}

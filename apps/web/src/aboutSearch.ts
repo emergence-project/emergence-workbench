@@ -31,6 +31,9 @@ export function aboutIndex(): AboutHit[] {
         const head = s.id === 'names' ? /^([^:]+):/.exec(text)?.[1] : undefined
         return { key: `about:${p.id}:${i}:${j}`, text, where, to, ...(head && { names: head.split(/\s*[·()]\s*/).filter(Boolean) }) }
       }),
+      // 카드의 목표와 칸도 찾는다 (12/7 검토: 옮긴 카드는 내용이 칸에 있다)
+      ...(s.card?.goal ? [{ key: `about:${p.id}:${i}:goal`, text: s.card.goal, where, to }] : []),
+      ...(s.card?.fields ?? []).flatMap((f, g) => f.items.map((it, j) => ({ key: `about:${p.id}:${i}:c${g}:${j}`, text: nodeText(it.text).replace(/\s+/g, ' ').trim(), where, to }))),
     ]
   }))
   return cache

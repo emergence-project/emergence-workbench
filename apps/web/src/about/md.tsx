@@ -72,8 +72,6 @@ const NAMES = {
 } as const
 const FIELD_ORDER = ['purpose', 'intent', 'components', 'done', 'outOfScope', 'stop', 'whenOff'] as const
 
-/** 카드 → 소개 주소 (카드는 id가 꼭 있다: about-md.ts) */
-const hrefOf = (key: string, m: AboutMd) => `#/about/${key.split('/')[0]}/${m.id}`
 
 /** 카드의 칸과, 다른 카드의 머리말에서 모아 그리는 기능 표 · 붙는 확장 (12/7 소개 기준) */
 function cardView(key: string, m: AboutMd, lang: 'ko' | 'en'): AboutCardView {
@@ -85,9 +83,9 @@ function cardView(key: string, m: AboutMd, lang: 'ko' | 'en'): AboutCardView {
     parts.push(`${lang === 'ko' ? '정의' : 'Definition'}: ${d ? d.title[lang] : m.definition}${m.component ? ` › ${m.component}` : ''}`)
   }
   const features = m.card === 'feature' ? undefined : aboutFeaturesOf(ABOUT_MD, key).map((f) => ({
-    key: f.key, title: f.md.title[lang], goal: f.md.goal?.[lang] ?? '', status: f.md.status ? NAMES.status[f.md.status][lang] : '', tier: NAMES.tier[f.md.tier!][lang], href: hrefOf(f.key, f.md),
+    key: f.key, title: f.md.title[lang], goal: f.md.goal?.[lang] ?? '', status: f.md.unmoved ? (lang === 'ko' ? '옮기기 전' : 'Not moved yet') : NAMES.status[f.md.status!][lang], tier: NAMES.tier[f.md.tier!][lang],
   }))
-  const extensions = m.card === 'definition' ? aboutExtensionsOf(ABOUT_MD, key).map((x) => ({ key: x.key, title: x.md.title[lang], href: hrefOf(x.key, x.md) })) : undefined
+  const extensions = m.card === 'definition' ? aboutExtensionsOf(ABOUT_MD, key).map((x) => ({ key: x.key, title: x.md.title[lang] })) : undefined
   return {
     kind: m.card!,
     line: parts.join(' · '),

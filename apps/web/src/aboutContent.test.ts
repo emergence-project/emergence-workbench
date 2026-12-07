@@ -78,7 +78,8 @@ describe('소개 .md 절', () => {
     for (const [key, m] of ABOUT_MD) {
       expect(m.summary?.ko && m.summary.en, `${key}: summary`).toBeTruthy()
       // 규범 · 참조 절(작업 원칙 · 용어)은 어느 파일의 구현도 아니다 (11/27 Fable 안)
-      if (m.kind === 'feature') expect(m.code.length, `${key}: code`).toBeGreaterThan(0)
+      // 정의 · 확장 카드는 여러 기능을 묶어 한 구현이 없을 수 있다 (12/7 검토)
+      if (m.kind === 'feature' && m.card !== 'definition' && m.card !== 'extension') expect(m.code.length, `${key}: code`).toBeGreaterThan(0)
       for (const g of m.code) expect(all.some((f) => aboutGlobMatch(g, f)), `${key}: ${g}`).toBe(true)
     }
   })

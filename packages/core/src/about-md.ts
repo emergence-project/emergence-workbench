@@ -83,6 +83,8 @@ const REQUIRED: Record<AboutCard, readonly CardGroup[]> = {
   feature: ['purpose', 'intent', 'done', 'outOfScope', 'stop', 'keep', 'decisions'],
   extension: ['purpose', 'whenOff'],
 }
+/** 있어도 되는 칸 (12/7 검토: 확장 수준의 지킬 것 · 결정, 예: 새 설치에서는 꺼짐) */
+const OPTIONAL: Record<AboutCard, readonly CardGroup[]> = { definition: [], feature: [], extension: ['keep', 'decisions'] }
 /** 칸의 한국어 이름 (오류 글) */
 export const ABOUT_GROUP_NAMES: Record<CardGroup, { ko: string; en: string }> = {
   purpose: { ko: '목적', en: 'Purpose' }, intent: { ko: '의도', en: 'Intent' }, done: { ko: '종결 조건', en: 'Done when' },
@@ -320,8 +322,9 @@ function cardOf(y: Record<string, Val>, bodies: { ko: AboutMdBody; en: AboutMdBo
   if (card === 'feature' && (status === undefined || !oneOf(ABOUT_STATUSES, status))) throw new Error(`기능 카드에는 status(${ABOUT_STATUSES.join(' · ')})가 있어야 합니다: ${status ?? '없음'}`)
   if (card !== 'feature' && status !== undefined) throw new Error('status는 기능 카드에만 씁니다 (정의는 끝나지 않고 다듬어진다)')
   const goal = pair(y.goal)
-  if (card === 'feature' && (!goal?.ko || !goal.en)) throw new Error('기능 카드에는 goal: 목표 한 문장(ko · en)이 있어야 합니다')
-  if (card !== 'feature' && goal) throw new Error('goal은 기능 카드에만 씁니다')
+  // 옮기기 전 카드는 목표를 비워 둔다: 에이전트가 짐작으로 쓰지 않고, 옮길 때 사용자와 정한다 (12/7 검토)
+  if (card === 'feature' && !unmoved && (!goal?.ko || !goal.en)) throw new Error('기능 카드에는 goal: 목표 한 문장(ko · en)이 있어야 합니다')
+  if (card !== 'feature' && y.goal !== undefined) throw new Error('goal은 기능 카드에만 씁니다')
   const definition = str(y.definition)
   if (card === 'feature' && !definition) throw new Error('기능 카드에는 definition: 속한 정의 · 확장 카드("<쪽>/<절>")가 있어야 합니다')
   if (card !== 'feature' && definition) throw new Error('definition은 기능 카드에만 씁니다')
@@ -334,39 +337,59 @@ function cardOf(y: Record<string, Val>, bodies: { ko: AboutMdBody; en: AboutMdBo
       const b = bodies[lang]
       const missing = REQUIRED[card].filter((g) => !b[g].length)
       if (missing.length) throw new Error(`${lang} 본문에 카드의 칸이 없습니다: ${missing.map((g) => ABOUT_GROUP_NAMES[g][lang]).join(' · ')} (아직 옮기지 않았으면 unmoved: true)`)
-      const extra = ([...CARD_GROUPS, 'keep', 'decisions'] as const).filter((g) => b[g].length && !(REQUIRED[card] as readonly string[]).includes(g))
+      const allowed: readonly string[] = [...REQUIRED[card], ...OPTIONAL[card]]
+      const extra = ([...CARD_GROUPS, 'keep', 'decisions'] as const).filter((g) => b[g].length && !allowed.includes(g))
       if (extra.length) throw new Error(`${lang} 본문에 이 카드에 없는 칸이 있습니다: ${extra.map((g) => ABOUT_GROUP_NAMES[g][lang]).join(' · ')}`)
-      // 옮긴 카드의 내용은 모두 칸 안에 있다: 칸 위의 옛 항목은 남기지 않는다
-      if (b.items.length) throw new Error(`${lang} 본문의 첫 칸 위에 옛 항목이 남아 있습니다 (카드의 내용은 칸 안에, 아직 옮기지 않았으면 unmoved: true)`)
+      // 첫 칸 위의 항목은 카드의 「동작」(사용자가 겪는 동작, 소개 기준)이다 (12/7 검토: 동작을 둘 칸이 없었다)
     }
-    // 종결 조건의 첫 줄은 늘 「사용자가 실제로 쓴다」 (소개 기준)
+    // 두 언어의 칸은 줄 수가 같다 (항목 · 지킬 것 · 결정과 같은 규칙)
+    for (const g of CARD_GROUPS) if (bodies.ko[g].length !== bodies.en[g].length) throw new Error(`「${ABOUT_GROUP_NAMES[g].ko}」 칸의 줄 수가 ko ${bodies.ko[g].length} · en ${bodies.en[g].length}로 다릅니다`)
+    // 종결 조건의 첫 줄은 늘 「사용자가 실제로 쓴다」 (소개 기준). 「실제 연구에 쓴다」처럼 말을 바꿔도 된다
     if (card === 'feature') {
-      if (!aboutLineText(bodies.ko.done[0]!).includes('실제로 쓴다')) throw new Error('종결 조건의 첫 줄은 「사용자가 … 실제로 쓴다」입니다')
-      if (!/actually use/i.test(aboutLineText(bodies.en.done[0]!))) throw new Error('Done when의 첫 줄은 "You actually use …"입니다')
+      const ko = aboutLineText(bodies.ko.done[0]!)
+      if (!ko.includes('실제') || !ko.includes('쓴다')) throw new Error('종결 조건의 첫 줄은 「사용자가 … 실제로(실제 …에) 쓴다」입니다')
+      if (!/\b(actually|real)\b/i.test(aboutLineText(bodies.en.done[0]!))) throw new Error('Done when의 첫 줄은 "You actually use …"입니다')
     }
   }
   return {
     card,
     tier,
-    ...(card === 'feature' && { status: status as AboutStatus, goal: goal!, definition: definition! }),
+    ...(card === 'feature' && { status: status as AboutStatus, definition: definition! }),
+    ...(card === 'feature' && goal?.ko && goal.en && { goal }),
     ...(component && { component }),
     attaches,
     unmoved,
   }
 }
 
+/** 구성요소 줄의 이름: 맨 앞 굵은 글 (없으면 첫 낱말) */
+const leadName = (line: AboutLine) => {
+  const x = line[0]
+  return x && typeof x === 'object' && 'b' in x ? aboutLineText(x.b).trim() : aboutLineText(line).split(/[\s:]/)[0]!
+}
+
 /**
- * 카드끼리 가리키는 것이 맞는지 (12/7 소개 기준): 기능 카드의 definition은 있는 정의 · 확장 카드, 확장 카드의 attaches는 있는 정의 카드.
+ * 카드끼리 가리키는 것이 맞는지 (12/7 소개 기준): definition · attaches가 가리키는 카드, component 이름, 같은 쪽의 id, 확장 아래 기능의 단계.
  * 절마다의 검사(parseAboutMd)는 한 파일만 보니, 모든 절을 읽은 뒤 이것을 돌린다
  */
 export function aboutCardProblems(sections: ReadonlyMap<string, AboutMd>): string[] {
   const out: string[] = []
+  const ids = new Map<string, string>()
   for (const [key, m] of sections) {
+    if (m.card && m.id) {
+      const at = `${key.split('/')[0]}/${m.id}`
+      if (ids.has(at)) out.push(`${key}: id ${m.id}가 ${ids.get(at)}와 겹칩니다`)
+      else ids.set(at, key)
+    }
     if (m.card === 'feature') {
       const d = sections.get(m.definition!)
       if (d?.card !== 'definition' && d?.card !== 'extension') out.push(`${key}: definition ${m.definition}은 정의 · 확장 카드가 아닙니다`)
-      // component는 정의 카드 구성요소 줄의 맨 앞 이름 (옮기기 전 정의 카드는 아직 구성요소 칸이 없다)
-      else if (m.component && !d.unmoved && !d.ko.components.some((c) => aboutLineText(c).startsWith(m.component!))) out.push(`${key}: component ${m.component}은 ${m.definition}의 구성요소에 없습니다`)
+      else {
+        if (d.card === 'extension' && m.tier === 'core') out.push(`${key}: 확장 카드 ${m.definition} 아래 기능은 본체(core)일 수 없습니다`)
+        if (m.component && d.card === 'extension') out.push(`${key}: component는 정의 카드의 구성요소입니다 (확장 카드에는 구성요소가 없습니다)`)
+        // component는 정의 카드 구성요소 줄의 이름 (옮기기 전 정의 카드는 아직 구성요소 칸이 없다)
+        else if (m.component && !d.unmoved && !d.ko.components.some((c) => leadName(c) === m.component)) out.push(`${key}: component ${m.component}은 ${m.definition}의 구성요소에 없습니다`)
+      }
     }
     for (const a of m.attaches) if (sections.get(a)?.card !== 'definition') out.push(`${key}: attaches ${a}은 정의 카드가 아닙니다`)
   }

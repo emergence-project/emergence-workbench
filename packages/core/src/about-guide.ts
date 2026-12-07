@@ -77,8 +77,9 @@ export function aboutText(e: AboutEntry, o: { lang?: Lang; full?: boolean } = {}
   const list = (head: string, xs: typeof b.items, sub: AboutLine[][] = []) =>
     (xs.length ? ['', `### ${head}`, ...xs.flatMap((x, i) => [`- ${aboutLineText(x)}`, ...(sub[i] ?? []).map((y) => `  - ${aboutLineText(y)}`)])] : [])
   if (e.md.card) lines.push(cardLine(e.md, lang))
-  if (o.full || e.md.kind === 'norm') lines.push(...list(e.md.kind === 'norm' ? (ko ? '원칙' : 'Principles') : ko ? '지금 동작' : 'How it works', b.items, b.sub))
-  if (o.full) for (const g of CARD_TEXT_GROUPS) lines.push(...list(ABOUT_GROUP_NAMES[g][lang], b[g]))
+  if (o.full || e.md.kind === 'norm') lines.push(...list(e.md.kind === 'norm' ? (ko ? '원칙' : 'Principles') : e.md.card ? (ko ? '동작' : 'Behavior') : ko ? '지금 동작' : 'How it works', b.items, b.sub))
+  // 짧은 안내에도 범위 밖 · 끄면 달라지는 것은 넣는다: 지킬 것처럼 에이전트가 넘지 말아야 할 선이다 (12/7 검토)
+  for (const g of CARD_TEXT_GROUPS) if (o.full || g === 'outOfScope' || g === 'whenOff') lines.push(...list(ABOUT_GROUP_NAMES[g][lang], b[g]))
   lines.push(...list(ko ? '지킬 것' : 'Keep', b.keep))
   if (o.full) {
     lines.push(...list(ko ? '결정' : 'Decisions', b.decisions))
