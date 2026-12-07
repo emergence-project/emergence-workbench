@@ -11,6 +11,12 @@
 .about-nav-row.open .tree-chev span { transform: rotate(90deg); }
 /* 연 쪽의 절: 쪽 이름 아래 들여 쓴 하위 줄 (.tree-notes · .nav.tree-note, 설정 › 에이전트와 같은 모양). 들임은 쪽 이름 글자에 맞춘다 */
 .about-nav .about-nav-secs { margin-left: calc(var(--sp-5) + var(--sp-4)); }
+/* 연 쪽 안의 소제목 (12/7 「소제목 방식」): 같은 구성요소의 절이 둘 이상이면 접는 줄 하나. 꺾쇠는 쪽 줄과 같고, 수는 절 수 */
+.about-nav-sub-head { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.about-nav-sub-head .label { color: var(--text-2); }
+.about-nav-sub-head.open .tree-chev span { transform: rotate(90deg); }
+.about-nav-sub-head .n { margin-left: auto; }
+.about-nav .about-nav-subsecs { margin-left: var(--sp-3); }
 .about-nav-row .n { min-width: var(--sp-4); flex: none; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-3); font-size: var(--fs-xs); font-weight: var(--fw-normal); }
 .about .sec-head { align-items: center; }
 .about .sec-head .icon-btn { flex: none; }
