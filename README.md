@@ -34,8 +34,6 @@ Emergence Workbench runs locally on your Mac and works with Claude Code, and opt
 
 Coding agents wrote most of the changes; a person set the goals and rules and approved the results.
 
-**1,070+** merged PRs since 0.1.0 (October 2026) · **~3,500** tests · **5** CI workflows
-
 The agent system is code, not just prompts:
 
 - **Permission engine.** Every agent tool call and command is judged allow, ask or block ([`agentPolicy.ts`](apps/server/src/agentPolicy.ts)).
@@ -167,8 +165,6 @@ Emergence Workbench(연구 작업대)는 내 맥에서 돌고, Claude Code(원�
 ### 에이전트와 만든 방식
 
 변경의 대부분은 코딩 에이전트가 쓰고, 사람은 목표와 규칙을 정하고 결과를 승인했습니다.
-
-**1,070개 이상** 합친 PR(0.1.0, 2026년 10월 이후) · 테스트 **약 3,500개** · CI 워크플로 **5개**
 
 에이전트 시스템은 프롬프트만이 아니라 코드입니다.
 
