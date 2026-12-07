@@ -50,7 +50,7 @@ export const STATE_TIP: Record<OutputState, () => string> = {
   waiting: () => t('아직 보지 않음: 열어 보거나 확인함으로 넘깁니다', 'Not looked at yet: open it or mark it checked'),
   used: () => t('노트나 흐름의 시도가 근거로 가리킴 (근거에서 계산)', 'A note or a flow attempt points to it as evidence (computed from the evidence)'),
   checked: () => t('본 것', 'Looked at'),
-  archived: () => t('보관함: 목록 아래 접힌 칸에', 'Archived: in the folded section at the bottom'),
+  archived: () => t('보관함: 목록 아래 접힌 부분에', 'Archived: in the folded section at the bottom'),
 }
 
 /** 바이트 → 6KB · 1.1MB · 1.3GB */

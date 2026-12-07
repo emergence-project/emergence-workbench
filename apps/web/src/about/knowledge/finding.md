@@ -18,6 +18,9 @@ code:
   - apps/web/src/knowledgeListState.ts
   - apps/server/src/conceptIndex.ts
   - apps/server/src/knowledge.ts
+  - apps/web/src/api/knowledge.ts
+  - apps/server/src/routes/knowledge.ts
+  - apps/server/src/libraryReadIndex.ts
 ---
 <!-- ko -->
 - 찾기는 지식 첫 화면의 찾기 입력란, 목록 화면의 필터, 상단바 검색이 맡습니다.

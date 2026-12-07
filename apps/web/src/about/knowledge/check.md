@@ -20,6 +20,8 @@ code:
   - apps/server/src/conceptBrief.ts
   - apps/server/src/papers.ts
   - apps/server/src/figures.ts
+  - apps/web/src/libraryLayouts.ts
+  - apps/web/src/knowledgeRecent.ts
 ---
 <!-- ko -->
 - 지식 · 논문 · 그림 첫 화면에는 **점검**(사용자가 볼 것)과 **통계**가 있습니다. 통계의 줄을 누르면 그 항목들의 목록이 열립니다.

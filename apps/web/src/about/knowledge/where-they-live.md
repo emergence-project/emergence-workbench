@@ -19,6 +19,13 @@ code:
   - apps/server/src/latex.ts
   - apps/web/src/ConceptNotes.tsx
   - apps/web/src/RightSidebar.tsx
+  - apps/server/src/projectConcepts.ts
+  - apps/web/src/api/library.ts
+  - apps/server/src/libraryNotes.ts
+  - apps/server/src/routes/library.ts
+  - apps/server/src/libraryStatus.ts
+  - apps/server/src/libraryWatch.ts
+  - apps/web/src/LibraryLink.tsx
 ---
 <!-- ko -->
 - 개념노트는 공유 라이브러리의 `concepts/`에 Markdown과 KaTeX(수식)로 있습니다. Obsidian Study의 개념노트 171개를 옮겨 왔고, 이제 앱이 정본입니다. Obsidian은 그대로 두고 더 고치지 않습니다.

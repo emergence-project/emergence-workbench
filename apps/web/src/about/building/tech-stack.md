@@ -5,7 +5,7 @@ title: { ko: 기술 선택과 근거, en: Technology and why }
 summary:
   ko: 파일과 git이 정본이고, 서버 · 화면 · 계약을 TypeScript 하나로, 화면은 웹 기술로 만듭니다.
   en: Files and git are the source of truth; server, screens and contracts share one language, TypeScript; screens use web technology.
-code: [packages/core/src/contract/**]
+code: [packages/core/src/contract/**, apps/server/src/contract.ts, apps/server/src/sharedContract.ts]
 ---
 <!-- ko -->
 - **데이터베이스 없이 파일과 git이 정본.** 기록은 사람이 읽는 텍스트 파일(Markdown · YAML · LaTeX)이고 이력은 git입니다. 앱이 없어도 읽히고 컴파일되며, 에이전트도 같은 파일을 씁니다. 데이터베이스는 검색용 색인까지만 허용합니다(요구 문서 "하지 않을 것").

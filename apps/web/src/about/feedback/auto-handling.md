@@ -20,6 +20,9 @@ code:
   - apps/server/src/serverRelay.ts
   - apps/web/src/FeedbackAgentLine.tsx
   - apps/web/src/FeedbackChat.tsx
+  - apps/web/src/feedbackChatPart.ts
+  - packages/core/src/feedback-lessons.ts
+  - packages/core/src/feedback-rest.ts
 ---
 <!-- ko -->
 - 앱 저장소가 있는 맥에서는 에이전트 차례인 항목을 에이전트에게 맡깁니다. 맡기면 그 피드백을 맡은 앱 고치기 대화가 열려, 따로 둔 작업 폴더에서 고치고 시험한 뒤 PR을 엽니다.

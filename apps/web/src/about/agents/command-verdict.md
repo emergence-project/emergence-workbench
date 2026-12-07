@@ -16,6 +16,24 @@ code:
   - apps/server/src/agentPolicy.ts
   - apps/server/src/agentPlaces.ts
   - apps/server/src/agentOutside.ts
+  - apps/server/src/agentAppTree.ts
+  - apps/server/src/agentTemp.ts
+  - packages/core/src/chat-tree.ts
+  - packages/core/src/chat-auto.ts
+  - packages/core/src/chat-cleanup.ts
+  - packages/core/src/chat-envdump.ts
+  - packages/core/src/chat-gh.ts
+  - packages/core/src/chat-known.ts
+  - packages/core/src/chat-loopback.ts
+  - packages/core/src/chat-place.ts
+  - packages/core/src/chat-pycode.ts
+  - packages/core/src/chat-readonly.ts
+  - packages/core/src/chat-sed.ts
+  - packages/core/src/chat-shell.ts
+  - packages/core/src/chat-unwrap.ts
+  - packages/core/src/chat-vars.ts
+  - apps/server/src/mcpToolKinds.ts
+  - apps/server/src/mcpResearchWrites.ts
 ---
 <!-- ko -->
 - **하는 일로 나누기**(10/28): 앱은 명령을 **읽기**(ls · cat · grep · git log, 프로젝트와 등록한 폴더 안) · **편집**(sed -i · mv) · **삭제**(rm · 고친 것 버리기) · **실행**(python · julia · pnpm test, 모르는 명령도) · **웹 보기**(웹 검색 · 페이지 읽기, 그리고 `gh`로 읽기만 하는 명령) · **외부**(폴더 밖 · git push · `gh`로 쓰기 · 설치 · 내려받기)로 나눕니다.

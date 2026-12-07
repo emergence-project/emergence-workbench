@@ -15,6 +15,7 @@ summary:
 code:
   - apps/web/src/noteNumbers.ts
   - apps/web/src/noteRender.ts
+  - apps/web/src/notePreview.ts
 ---
 <!-- ko -->
 - 사용자는 번호와 참조를 LaTeX처럼 씁니다. 「글의 종류와 형식」의 표가 쓰는 법을 보입니다.

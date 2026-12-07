@@ -23,8 +23,8 @@ function moved<T>(list: T[], at: number, by: number): T[] {
 function RowTools({ at, count, what, onMove, onRemove }: { at: number; count: number; what: string; onMove(by: number): void; onRemove(): void }) {
   return (
     <td className="ex-tools">
-      <IconButton disabled={at === 0} title={t(`위로 — ${what}에서 한 칸 앞으로`, `Move up one place in the ${what}`)} aria-label={t('위로', 'Move up')} onClick={() => onMove(-1)}>{Icon.up}</IconButton>
-      <IconButton disabled={at === count - 1} title={t(`아래로 — ${what}에서 한 칸 뒤로`, `Move down one place in the ${what}`)} aria-label={t('아래로', 'Move down')} onClick={() => onMove(1)}>{Icon.down}</IconButton>
+      <IconButton disabled={at === 0} title={t(`위로 — ${what}에서 한 자리 앞으로`, `Move up one place in the ${what}`)} aria-label={t('위로', 'Move up')} onClick={() => onMove(-1)}>{Icon.up}</IconButton>
+      <IconButton disabled={at === count - 1} title={t(`아래로 — ${what}에서 한 자리 뒤로`, `Move down one place in the ${what}`)} aria-label={t('아래로', 'Move down')} onClick={() => onMove(1)}>{Icon.down}</IconButton>
       <IconButton title={t(`제거 — 이번 내보내기의 ${what}에서만 빠집니다`, `Remove from the ${what} for this export only`)} aria-label={t('제거', 'Remove')} onClick={onRemove}>{Icon.x}</IconButton>
     </td>
   )

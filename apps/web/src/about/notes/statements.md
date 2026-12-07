@@ -15,6 +15,8 @@ summary:
 code:
   - apps/web/src/StatementTab.tsx
   - apps/server/src/statements.ts
+  - apps/web/src/notes.ts
+  - apps/server/src/routes/statements.ts
 ---
 <!-- ko -->
 - 진술은 번호 붙은 정의 카드와 정리 카드입니다.

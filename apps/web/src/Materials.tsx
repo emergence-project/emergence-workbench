@@ -225,7 +225,7 @@ export function CitedPapers({ rid, rapi, text, file, library, onSaved, onLibrary
   }
   return (
     <div ref={box} className={`cited${open ? ' open' : ''}${docked ? ' cited-docked' : ''}`} data-ui="인용한 논문">
-      {open && docked && <div className="row-resizer" onPointerDown={startDrag} role="separator" aria-label={t('인용한 논문 칸 경계 — 끌어서 높이 조절', 'Cited papers border: drag to resize')} />}
+      {open && docked && <div className="row-resizer" onPointerDown={startDrag} role="separator" aria-label={t('인용한 논문 패널 경계 — 끌어서 높이 조절', 'Cited papers border: drag to resize')} />}
       <button className="cited-head" aria-expanded={open} title={open ? t('접기', 'Collapse') : t('펼치기', 'Expand')} onClick={() => setOpen(!open)}>
         <span className="chev" aria-hidden>›</span>{t('인용한 논문', 'Cited papers')} <span className="muted">{keys.length}</span>{file && <span className="muted cited-src" title={file}>· {t(`${file.split('/').pop()}에서`, `from ${file.split('/').pop()}`)}</span>}
       </button>

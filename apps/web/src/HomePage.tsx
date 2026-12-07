@@ -346,7 +346,7 @@ function Attention({ mark, issues, tasks = 0, edits = 0, records = 0, problems =
 function Legend({ view }: { view: View }) {
   return (
     <p className="hp-legend" aria-label={t('상태 기호와 순서 바꾸기', 'Status marks and reordering')}>
-      <span data-ui="프로젝트 순서 안내">{view === 'card' ? t('색 칸을 끌어 순서 바꾸기', 'Drag the color band to reorder') : t('이니셜 아이콘을 끌어 순서 바꾸기', 'Drag the initials square to reorder')}</span>
+      <span data-ui="프로젝트 순서 안내">{view === 'card' ? t('색 띠를 끌어 순서 바꾸기', 'Drag the color band to reorder') : t('이니셜 아이콘을 끌어 순서 바꾸기', 'Drag the initials square to reorder')}</span>
       <span><span className="turn-dot" aria-hidden />{t('확인 필요', 'Needs review')}</span>
       <span><span className="am-sync" aria-hidden>{Icon.sync}</span>{t('업데이트 필요', 'Needs update')}</span>
       <span><span className="am-sync" aria-hidden>{Icon.sync}<span className="turn-dot am-badge" /></span>{t('둘 다', 'Both')}</span>

@@ -17,6 +17,9 @@ code:
   - apps/server/src/routes/subjects.ts
   - apps/web/src/SubjectPicker.tsx
   - apps/web/src/knowledgeSubjects.ts
+  - apps/web/src/api/subjects.ts
+  - apps/web/src/FieldTags.tsx
+  - apps/web/src/fields.ts
 ---
 <!-- ko -->
 - 분류는 공유 라이브러리의 `subjects.yaml` 나무이고, 3단계까지입니다.

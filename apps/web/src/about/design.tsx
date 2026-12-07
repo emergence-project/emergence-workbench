@@ -1,12 +1,12 @@
-import * as valuesAndComponents from './design/values-and-components'
-import * as symbolsAndActions from './design/symbols-and-actions'
-import * as screenRules from './design/screen-rules'
-import * as screenNames from './design/screen-names'
 import { c } from './code'
 import { mdSection } from './md'
 import type { AboutPart } from './types'
 
+const valuesAndComponents = mdSection('design/values-and-components')
 const parts = mdSection('design/parts')
+const symbolsAndActions = mdSection('design/symbols-and-actions')
+const screenRules = mdSection('design/screen-rules')
+const screenNames = mdSection('design/screen-names')
 
 // 소개 › 화면 기준 (#/about/design). 한국어(ko)와 영어(en)는 같은 모양으로 함께 고친다. 절은 같은 이름 폴더에 절마다 파일 하나다.
 

@@ -17,6 +17,7 @@ code:
   - apps/web/src/recordDrafts.ts
   - apps/web/src/recordLabels.ts
   - apps/server/src/comments.ts
+  - apps/server/src/classify.ts
 ---
 <!-- ko -->
 - 프로젝트의 것은 기록과 흐름 둘입니다. 기록은 메모 · 할 일 · 질문 · 지시이고, 흐름은 질문 › 주장 › 시도입니다.

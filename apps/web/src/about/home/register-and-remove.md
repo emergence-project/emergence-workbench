@@ -4,7 +4,7 @@ title: { ko: 등록과 제거, en: Registering and removing }
 summary:
   ko: 「＋ 프로젝트 등록」은 새로 만들기 · GitHub에서 · 이 컴퓨터 폴더 세 길이고, 「목록에서 제거」는 이 컴퓨터의 목록에서만 빼고 폴더와 저장소는 둡니다.
   en: Register project offers Start new, From GitHub and Folder on this computer; Remove from list only takes a project off this computer's list and keeps the folder and repository.
-code: [apps/web/src/RegisterDialog.tsx, apps/web/src/projectRemove.tsx, apps/server/src/githubRepos.ts, apps/server/src/registry.ts]
+code: [apps/web/src/RegisterDialog.tsx, apps/web/src/projectRemove.tsx, apps/server/src/githubRepos.ts, apps/server/src/registry.ts, apps/web/src/api/register.ts, apps/server/src/clone.ts]
 ---
 <!-- ko -->
 - 프로젝트 위젯 맨 아래의 「＋ 프로젝트 등록」(또는 레일의 ＋)에는 세 길이 있습니다. 목록 보기에서는 표의 마지막 줄, 카드 보기에서는 카드 아래 점선 한 줄이고, 프로젝트가 많아 위젯 안에서 내려도 그 자리에 고정입니다(12/6 사용자 결정 「등록 영역 위까지가 스크롤 영역」).

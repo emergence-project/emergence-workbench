@@ -20,6 +20,7 @@ code:
   - apps/server/src/recordArchive.ts
   - apps/server/src/commentJournal.ts
   - apps/server/src/recordSearch.ts
+  - apps/server/src/pathsync.ts
 ---
 <!-- ko -->
 - 프로젝트 기록(`workbench/comments/`)은 쓰고 30초쯤 뒤 이 맥이 GitHub에 자동으로 올립니다. 앱은 그 폴더만 커밋하고 푸시합니다. 그래서 클라우드의 에이전트도 읽고 답하고, 그 답은 자동으로 받기로 돌아옵니다.

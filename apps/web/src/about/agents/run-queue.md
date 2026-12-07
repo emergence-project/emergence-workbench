@@ -15,6 +15,7 @@ summary:
 code:
   - apps/server/src/agentChatsBase.ts
   - apps/server/src/agentChatsRun.ts
+  - apps/server/src/appMemory.ts
 ---
 <!-- ko -->
 - 동시에 도는 대화 수는 이 컴퓨터의 크기와 남은 메모리로 정합니다(11/19): 메모리 5GB · 코어 2개마다 하나까지(16GB 맥북 3 · 32GB 맥미니 6 · 큰 맥 스튜디오 8)이고, 3개를 넘으면 메모리가 넉넉할 때만 더 엽니다.

@@ -25,6 +25,7 @@ code:
   - apps/web/src/centralLong.ts
   - apps/server/src/centralFresh.ts
   - apps/server/src/agentCentralBase.ts
+  - apps/web/src/agentTokens.ts
 ---
 <!-- ko -->
 - 중요한 것부터 **기본정보**(담당 영역 · 종류 · 상태 · PR · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더) · 참가와 권한(이 대화의 권한, 중앙은 방 사람과 권한, 토론은 토론 설정) · 사용 중인 파일 · 하위 에이전트 · **모델 · 컨텍스트**(아래) 차례입니다(11/30). 좁은 패널에서는 대화 머리의 ⓘ가 기본정보를 펼칩니다.

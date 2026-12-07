@@ -21,6 +21,11 @@ code:
   - apps/web/src/feedbackJump.ts
   - apps/web/src/feedbackNotify.ts
   - packages/core/src/feedback-buckets.ts
+  - apps/web/src/api/feedback.ts
+  - apps/web/src/feedbackBuckets.ts
+  - apps/web/src/feedbackFocus.tsx
+  - apps/web/src/feedbackTags.ts
+  - apps/web/src/feedbackFormat.ts
 ---
 <!-- ko -->
 - 차례는 모두 · 내 차례 · 에이전트 차례 · 끝남 가운데 하나를 고릅니다. 모두는 끝남을 뺀 것입니다. 처음 열면 내 차례가 있을 때 내 차례, 없으면 모두가 골라져 있고, 화면을 떠나면 처음으로 돌아갑니다. 유형(수정 · 질문 · 제안)으로도 거릅니다.

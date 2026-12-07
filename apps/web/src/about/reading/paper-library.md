@@ -20,6 +20,8 @@ code:
   - apps/web/src/pdfThumb.ts
   - apps/server/src/papers.ts
   - apps/server/src/paperIds.ts
+  - apps/web/src/api/papers.ts
+  - apps/server/src/routes/papers.ts
 ---
 <!-- ko -->
 - 논문 라이브러리는 모든 프로젝트가 함께 쓰는 논문과 책의 목록입니다.

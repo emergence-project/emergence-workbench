@@ -16,6 +16,11 @@ code:
   - apps/web/src/OverviewWidgets.tsx
   - apps/web/src/workRecords.ts
   - apps/web/src/todoItems.ts
+  - apps/server/src/todos.ts
+  - apps/server/src/linkedTodoWrite.ts
+  - apps/server/src/agentCheck.ts
+  - packages/core/src/review-status.ts
+  - apps/web/src/reviewStatus.ts
 ---
 <!-- ko -->
 - 예전 한 「작업」 위젯은 12/6 사용자 결정으로 「확인 항목」과 「할 일」 둘로 나뉘었습니다. 두 위젯 모두 위젯 높이만큼 줄을 보이고, 자리가 모자라 못 보인 줄은 「n개 더 보기」로 위젯 안에서 펴서 내립니다. 보일 것이 없으면 위젯을 접지 않고 빈 글 한 줄(「확인 항목이 없습니다.」 · 「남은 할 일이 없습니다.」)을 둡니다. 제목 옆 옅은 수는 그 위젯의 줄 수입니다.

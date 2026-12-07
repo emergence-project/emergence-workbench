@@ -8,6 +8,7 @@ summary:
   ko: 무엇이 어느 저장소에 있고, 컴퓨터 · 집 서버 · GitHub · 중계 서버 사이에 무엇이 언제 오가며, 로그인 열쇠가 어디에 있고, 무엇을 공개하는지입니다.
   en: What lives in which repository, what moves between the user's computers, the home server, GitHub and the relay and when, where sign-in keys are kept, and what is public.
 figure: RepoMapFigure
+code: [apps/server/src/personalRepo.ts, apps/server/src/secretStore.ts]
 ---
 <!-- ko -->
 - **저장소.** 모든 기록은 사람이 읽는 텍스트 파일이고 이력은 git이 남겨, 앱이 없어도 읽힙니다.

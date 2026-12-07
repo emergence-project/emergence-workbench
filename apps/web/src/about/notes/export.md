@@ -16,6 +16,15 @@ code:
   - apps/web/src/NoteExport.tsx
   - apps/server/src/noteExport.ts
   - apps/server/src/latex.ts
+  - apps/web/src/api/noteExport.ts
+  - apps/server/src/zip.ts
+  - apps/web/src/dialogs.tsx
+  - apps/server/src/latexFiles.ts
+  - apps/server/src/latexPreview.ts
+  - apps/server/src/routes/latexChoice.ts
+  - apps/server/src/routes/latexSetup.ts
+  - apps/web/src/api/latex.ts
+  - packages/core/src/latex-setup.ts
 ---
 <!-- ko -->
 - 앱은 컴파일과 내보내기 때 프로젝트의 LaTeX 서식으로 PDF를 만듭니다. 노트 파일은 바뀌지 않습니다.

@@ -15,6 +15,8 @@ summary:
 code:
   - apps/server/src/terminal.ts
   - apps/web/src/TerminalPane.tsx
+  - apps/web/src/api/terminal.ts
+  - apps/server/src/routes/terminal.ts
 ---
 <!-- ko -->
 - **터미널**은 이 컴퓨터의 셸입니다(11/19). 에이전트 대화 창 안에서 엽니다(11/23: 상단바의 터미널 아이콘을 뺌). 대화의 코드 블록 「터미널에서 실행」과 프로젝트 안 에이전트의 터미널 단추도 터미널을 엽니다.

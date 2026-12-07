@@ -15,6 +15,7 @@ summary:
 code:
   - apps/web/src/Materials.tsx
   - apps/server/src/materials.ts
+  - apps/server/src/routes/materials.ts
 ---
 <!-- ko -->
 - 참고 자료는 프로젝트 밖에서 온 파일입니다. 앱은 `workbench/materials/` 폴더와 `sources.materials`에 적은 폴더에서 파일을 읽습니다.

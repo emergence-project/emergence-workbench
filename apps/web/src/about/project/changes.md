@@ -17,6 +17,7 @@ code:
   - apps/server/src/changes.ts
   - apps/server/src/routes/changes.ts
   - apps/server/src/mcpChanges.ts
+  - apps/web/src/api/changes.ts
 mcp: [changes_since]
 ---
 <!-- ko -->
