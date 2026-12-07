@@ -10,7 +10,10 @@ import { ProofMark, StatusDot } from './parts/StatusDot'
 import * as portingGuides from './about/reference/porting-guides'
 import { Tag } from './parts/Tag'
 
-export const INTRO_SUB = t('연구와 지식 활동을 여러 사람과 여러 에이전트가 함께 하는 작업대입니다.', 'A workbench where several people and several agents do research and other knowledge work together.')
+/** 한눈에 맨 위의 목적 (12/7 사용자 결정: 개발 원칙의 문장 그대로) */
+export const INTRO_SUB = t('연구자와 AI 에이전트가 같은 저장소에서 함께 연구하며, 사람이 검증한 지식과 근거만 쌓아 새로운 발견으로 이어 가는 작업대입니다.', 'A workbench where a researcher and AI agents do research together in the same repository, building up only the knowledge and grounds a person has verified, toward new discoveries.')
+/** 한눈에의 대상 (12/7 사용자 결정) */
+export const INTRO_WHO = t('연구자 한 명이 여러 에이전트를 씁니다. 연구자들 간의 프로젝트별 공유는 장기 계획입니다.', 'One researcher works with several agents. Sharing a project between researchers is a long-term plan.')
 
 /** 한눈에 머리의 정의 세 가지 (2026-11-27 사용자 정의) */
 export function IntroPillars() {
@@ -35,6 +38,7 @@ export function Intro() {
     <>
       <Section name={t('Emergence Workbench 개요', 'Emergence Workbench overview')} ui="정의">
         <p className="about-lead">{INTRO_SUB}</p>
+        <p className="about-lead">{INTRO_WHO}</p>
         <IntroPillars />
       </Section>
 
@@ -197,6 +201,7 @@ export function Next() {
             ['기록에서 여는 대화는 자동 권한으로', '12/1: 기록의 질문 · 지시에서 여는 대화'],
             ['다른 컴퓨터도 앱 폴더 분리', '12/1: 실사용 앱을 작업 폴더와 다른 폴더에서 돌리는 것(#887)을 한 대에서 본 뒤 다른 컴퓨터로 넓히기 (소개 › 실험, 다시 볼 날 12/5)'],
             ['Zotero 연결', '나중에'],
+            ['연구자들 간의 프로젝트별 공유', '장기 계획(12/7): 지금은 연구자 한 명이 여러 에이전트를 씁니다. 프로젝트마다 다른 연구자와 함께 쓰게 하기'],
           ]) : rowsEn([
             ['Full-text search', 'The top bar search finds names, concept note bodies and records. It does not search journal text, manuscript and note bodies, the paper and figure libraries, or instructions with completion criteria yet'],
             ['Writing deadlines straight to Google Calendar', 'Write access is a scope Google treats as sensitive, so the app does not ask for it. Deadlines go in by importing the "Export deadlines" file from Home into Google Calendar'],
@@ -217,6 +222,7 @@ export function Next() {
             ['Automatic permissions for conversations opened from records', '12/1: conversations opened from a question or instruction in records'],
             ['Split app folder on the other computers too', '12/1: running the live app from a folder other than the work folder (#887) is tried on one computer first, then extended (About › Experiments, review date 12/5)'],
             ['Zotero integration', 'Later'],
+            ['Sharing a project between researchers', 'Long-term plan (12/7): for now one researcher works with several agents. Later, each project can be shared with other researchers'],
           ])}
         </ul>
       </Section>

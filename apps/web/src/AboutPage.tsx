@@ -8,6 +8,7 @@ import { openRight, rightModeNow, useRightMode } from './noteScreen'
 import { ABOUT_PARTS, aboutPlaceOf, aboutRoute, CARD_PARTS, type AboutPart, type AboutSection, partOf, sectionAnchor } from './aboutContent'
 import { checkKey, checkRecord, checkState, lastPr, prsSince, useAboutChecks, type AboutCheckState } from './aboutChecks'
 import type { AboutCheck, AboutChecks, RulesView } from './api'
+import { Tag } from './parts/Tag'
 import { askPart, needsUser, useRuleAsks } from './ResearchTables'
 import { queryClient, qk } from './queries'
 import { t } from './i18n'
@@ -339,10 +340,10 @@ function CardBody({ card }: { card: NonNullable<AboutSection['card']> }) {
   const byToc = <T extends { key: string }>(xs: T[]) => [...xs].sort((a, b) => (place(a.key)?.order ?? 1e9) - (place(b.key)?.order ?? 1e9))
   return (
     <div className="about-card" data-ui="새 양식">
-      <p className="about-card-line">{card.line}{card.unmoved && <span className="about-card-unmoved"> · {t('옮기기 전', 'Not moved yet')}</span>}</p>
+      <p className="about-card-line">{card.line}{card.unmoved && <span className="about-card-unmoved"> · {t('바꾸기 전', 'Not converted yet')}</span>}</p>
       {card.goal && <p className="about-card-goal"><b>{t('목표', 'Goal')}</b> {card.goal}</p>}
       {card.fields.map((f) => (
-        <div key={f.head} className="about-card-field"><h3 data-toc="2">{f.head}</h3><ul className="about-list">{f.items.map((it, n) => <li key={n}>{it.text}</li>)}</ul></div>
+        <div key={f.head} className="about-card-field"><h3 data-toc="2">{f.head}{f.draft && <> <Tag line data-ui="의도 초안" title={t('에이전트가 쓴 초안입니다. 사용자가 확정하면 머리말에 intent: confirmed를 적습니다', 'Drafted by an agent. Once the user confirms it, the front matter gets intent: confirmed')}>{t('초안', 'Draft')}</Tag></>}</h3><ul className="about-list">{f.items.map((it, n) => <li key={n}>{it.text}</li>)}</ul></div>
       ))}
       {card.features && card.features.length > 0 && (
         <div className="about-card-field" data-ui="기능 표"><h3 data-toc="2">{t('기능', 'Features')}</h3>
@@ -382,7 +383,7 @@ function Sections({ part, at, history }: { part: AboutPart; at: number; history:
           {sec.summary && <p className="about-summary" data-ui="요약" data-toc="2" data-toc-title={t('요약', 'Summary')}>{sec.summary}</p>}
           {part.id !== 'symbols' && sec.figure && <div className="about-figs">{sec.figure}</div>}
           {sec.card && <CardBody card={sec.card} />}
-          {!sec.card && CARD_PARTS.has(part.id) && <p className="about-card-line" data-ui="옮기기 전">{t('옛 절 · 새 양식으로 옮기기 전', 'Old section · not moved to the new format yet')}</p>}
+          {!sec.card && CARD_PARTS.has(part.id) && <p className="about-card-line" data-ui="바꾸기 전">{t('옛 절 · 새 양식으로 바꾸기 전', 'Old section · not converted to the new format yet')}</p>}
           {/* 옮긴 카드의 첫 칸 위 항목은 「동작」 칸 (12/7 검토) */}
           {sec.items.length > 0 && sec.card && !sec.card.unmoved && <h3 className="about-card-head" data-toc="2">{t('동작', 'Behavior')}</h3>}
           {sec.items.length > 0 && <ul className="about-list" data-toc-lead>{sec.items.map((it, n) => <li key={n}>{it.text}</li>)}</ul>}

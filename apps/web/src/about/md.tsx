@@ -102,7 +102,7 @@ function cardView(key: string, m: AboutMd, lang: 'ko' | 'en'): AboutCardView {
     parts.push(`${lang === 'ko' ? '앱 구성' : 'App structure'}: ${d ? d.title[lang] : m.definition}${m.component ? ` › ${m.component}` : ''}`)
   }
   const features = m.card === 'feature' ? undefined : aboutFeaturesOf(ABOUT_MD, key).map((f) => ({
-    key: f.key, title: f.md.title[lang], goal: f.md.goal?.[lang] ?? '', status: f.md.unmoved ? (lang === 'ko' ? '옮기기 전' : 'Not moved yet') : NAMES.status[f.md.status!][lang], tier: NAMES.tier[f.md.tier!][lang],
+    key: f.key, title: f.md.title[lang], goal: f.md.goal?.[lang] ?? '', status: f.md.unmoved ? (lang === 'ko' ? '바꾸기 전' : 'Not converted yet') : NAMES.status[f.md.status!][lang], tier: NAMES.tier[f.md.tier!][lang],
   }))
   const extensions = m.card === 'definition' ? aboutExtensionsOf(ABOUT_MD, key).map((x) => ({ key: x.key, title: x.md.title[lang] })) : undefined
   return {
@@ -111,7 +111,9 @@ function cardView(key: string, m: AboutMd, lang: 'ko' | 'en'): AboutCardView {
     ...(group && { group }),
     ...(m.goal && { goal: m.goal[lang] }),
     unmoved: m.unmoved,
-    fields: FIELD_ORDER.filter((g) => b[g].length).map((g) => ({ head: ABOUT_GROUP_NAMES[g][lang], items: items(b[g]) })),
+    ...(b.intent.length > 0 && { intentDraft: !m.intentConfirmed }),
+    // 사용자가 확정하기 전 의도는 제목 옆에 「초안」 (12/7 사용자 결정)
+    fields: FIELD_ORDER.filter((g) => b[g].length).map((g) => ({ head: ABOUT_GROUP_NAMES[g][lang], items: items(b[g]), ...(g === 'intent' && !m.intentConfirmed && { draft: true }) })),
     ...(features && { features }),
     ...(extensions && { extensions }),
   }
