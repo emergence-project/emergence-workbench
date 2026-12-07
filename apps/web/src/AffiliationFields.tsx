@@ -24,7 +24,7 @@ export function AffiliationFields({ value, known, disabled, onChange }: { value:
   const choose = (i: number, name: string) => { set(i, name); setClosed(true) }
   return (
     <div className="td-f pe-affs" data-ui="소속 칸">
-      <span className="td-lab"><span>{t('소속', 'Affiliation')}</span><span className="td-n">{t('첫 칸이 주소속', 'First is main')}</span></span>
+      <span className="td-lab"><span>{t('소속', 'Affiliation')}</span><span className="td-n">{t('첫 입력란이 주소속', 'First is main')}</span></span>
       {rows.map((r, i) => (
         <div key={i} className="pe-aff">
           <input className="td-in" value={r} disabled={disabled} aria-label={i === 0 ? t('주소속', 'Main affiliation') : t(`소속 ${i + 1}`, `Affiliation ${i + 1}`)}

@@ -32,7 +32,7 @@ export function FindBox({ ref, value, slash = true, className, ...input }: Omit<
     <label className={cx('pf-box', className)}>
       <span className="pf-icon" aria-hidden>{Icon.search}</span>
       <input ref={own} type="search" value={value} {...input} />
-      {slash && !value && <kbd className="kbd pf-kbd" title={t('「/」를 누르면 이 칸으로 옵니다', 'Press / to jump here')}>/</kbd>}
+      {slash && !value && <kbd className="kbd pf-kbd" title={t('「/」를 누르면 이 입력란으로 옵니다', 'Press / to jump here')}>/</kbd>}
     </label>
   )
 }

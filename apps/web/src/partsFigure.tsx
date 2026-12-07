@@ -82,8 +82,8 @@ export function PartsFigure() {
             <PageHead title={t('개념노트 12', 'Concept notes 12')} view={listView} onView={setListView}>
               {listView === 'list' ? <Button sm>{t('열 고르기', 'Columns')}</Button> : <HeadPick label={t('정렬', 'Sort')} ui="카드 정렬" aria-label={t('정렬', 'Sort')}><option>{t('제목', 'Title')}</option></HeadPick>}
             </PageHead>
-          </div>, t('목록 화면 맨 위: 찾기 칸 · 무엇과 수 · 표와 카드 · 정렬. 표는 머리를 누르고, 카드는 「정렬」 상자 하나', 'Top of a list screen: search, what and how many, table or cards, sort. Tables sort by header click, cards by one Sort box'))}
-          {row(t('찾기 칸', 'Search box'), 'FindBox', <div className="parts-wide"><FindBox slash={false} value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('이름 · 다른 이름', 'Name · alias')} aria-label={t('찾기', 'Search')} /></div>,
+          </div>, t('목록 화면 맨 위: 찾기 입력란 · 무엇과 수 · 표와 카드 · 정렬. 표는 머리를 누르고, 카드는 「정렬」 상자 하나', 'Top of a list screen: search, what and how many, table or cards, sort. Tables sort by header click, cards by one Sort box'))}
+          {row(t('찾기 입력란', 'Search input box'), 'FindBox', <div className="parts-wide"><FindBox slash={false} value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('이름 · 다른 이름', 'Name · alias')} aria-label={t('찾기', 'Search')} /></div>,
             t('목록 · 첫 화면 맨 위 가운데. 결과는 쓰는 화면이 정한다', 'Top center of lists and home pages. The screen decides what the results are'))}
           {row(t('목록 표', 'List table'), 'ListTable', <div className="parts-wide">
             <ListTable rows={sortedRows} cols={SAMPLE_COLS} rowKey={(r) => r.id} label={t('견본 표', 'Sample table')} sort={sort}

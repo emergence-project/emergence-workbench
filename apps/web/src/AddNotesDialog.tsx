@@ -66,7 +66,7 @@ export function AddNotesDialog({ rid, topic, notes, topicIds, titleOf, onClose, 
             ))}
           </ul>
         )}
-      <p className="muted an-hint">{t('지정한 노트는 원래 주제에도 그대로 남습니다. 주 주제를 바꾸려면 노트 정보의 주제 칸에서 고칩니다.', 'Assigned notes stay in their current topics too. To change the main topic, use the Topic field in the note info.')}</p>
+      <p className="muted an-hint">{t('지정한 노트는 원래 주제에도 그대로 남습니다. 주 주제를 바꾸려면 노트 정보 패널의 주제에서 고칩니다.', 'Assigned notes stay in their current topics too. To change the main topic, use Topic in the note info panel.')}</p>
       {error && <p className="error-text">{error}</p>}
     </Dialog>
   )
