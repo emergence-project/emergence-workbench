@@ -1,4 +1,4 @@
-import { normalizeLayouts, patchLayouts, type LayoutPatch, type ScreenLayouts } from './home-layout.js'
+import { normalizeKnown, normalizeLayouts, patchKnown, patchLayouts, type LayoutKnown, type LayoutPatch, type ScreenLayouts } from './home-layout.js'
 
 /**
  * 화면 설정 (설정 화면에서 바꾸는 것). 앱 설정 파일(config.yaml)의 `ui:`에 저장한다.
@@ -44,6 +44,8 @@ export interface UiSettings {
   linkUnderline: Opt<'linkUnderline'>
   /** 첫 화면의 위젯 배치, 화면 종류마다 하나 (12/5, home-layout.ts). 없는 종류는 코드의 기본 배치 */
   layouts?: ScreenLayouts
+  /** 배치를 저장할 때 알던 위젯, 화면 종류마다 (12/8, home-layout.ts knownOf). 서버가 layoutPatch에 맞춰 적는다 */
+  layoutKnown?: LayoutKnown
 }
 
 export const DEFAULT_UI: UiSettings = {
@@ -84,5 +86,11 @@ export function normalizeUi(raw: unknown, base: UiSettings = DEFAULT_UI): UiSett
   if ('layoutPatch' in src) layouts = patchLayouts(layouts, src.layoutPatch)
   if (layouts) out.layouts = layouts
   else delete out.layouts
+  // 알던 위젯 (12/8): 저장된 값 · 통째로 바꾸는 요청은 읽고, 배치 변경은 그 종류의 목록을 지금 버전의 것으로 적거나 지운다
+  let known = base.layoutKnown
+  if ('layoutKnown' in src) known = normalizeKnown(src.layoutKnown)
+  if ('layoutPatch' in src) known = patchKnown(known, src.layoutPatch)
+  if (known) out.layoutKnown = known
+  else delete out.layoutKnown
   return out as UiSettings
 }

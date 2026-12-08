@@ -1,5 +1,5 @@
 import { useCallback, useRef, type Dispatch, type SetStateAction } from 'react'
-import { withLayout, type LayoutKind, type UiSettings, type WidgetPlace } from '@rw/core'
+import { patchKnown, withLayout, type LayoutKind, type UiSettings, type WidgetPlace } from '@rw/core'
 import { api } from './api'
 import { t } from './i18n'
 import { applyUi } from './ui'
@@ -12,11 +12,19 @@ import { applyUi } from './ui'
 export function useScreenLayout(setUi: Dispatch<SetStateAction<UiSettings>>, flash: (message: string) => void) {
   const seq = useRef(0)
   return useCallback((kind: LayoutKind, next: WidgetPlace[] | undefined) => {
-    const put = (layouts: (prev: UiSettings) => UiSettings['layouts']) => setUi((prev) => { const ui = { ...prev, layouts: layouts(prev) }; applyUi(ui); return ui })
-    put((prev) => withLayout(prev.layouts, kind, next))
+    // 배치와 함께 알던 위젯(12/8)도 서버와 같은 규칙으로 바로 고치고, 서버가 돌려준 값으로 맞춘다
+    const put = (pick: (prev: UiSettings) => Pick<UiSettings, 'layouts' | 'layoutKnown'>) => setUi((prev) => {
+      const { layouts, layoutKnown } = pick(prev)
+      const ui: UiSettings = { ...prev, layouts, layoutKnown }
+      if (!layoutKnown) delete ui.layoutKnown
+      applyUi(ui)
+      return ui
+    })
+    const patch = { [kind]: next ?? null }
+    put((prev) => ({ layouts: withLayout(prev.layouts, kind, next), layoutKnown: patchKnown(prev.layoutKnown, patch) }))
     const mine = ++seq.current
-    api.saveSettings({ layoutPatch: { [kind]: next ?? null } })
-      .then((saved) => { if (mine === seq.current) put(() => saved.layouts) })
+    api.saveSettings({ layoutPatch: patch })
+      .then((saved) => { if (mine === seq.current) put(() => ({ layouts: saved.layouts, layoutKnown: saved.layoutKnown })) })
       .catch((e: Error) => flash(t(`배치를 저장하지 못했습니다 — ${e.message}`, `Could not save the layout: ${e.message}`)))
   }, [setUi, flash])
 }

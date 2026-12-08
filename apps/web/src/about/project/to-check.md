@@ -32,7 +32,7 @@ code:
 - 할 일은 남은 할 일만 마감이 이른 순으로 보입니다. 「모두 보기」는 기록 화면을 할 일 종류로 걸러 엽니다.
 - 할 일 줄의 완료 칸을 누르면 그 할 일이 바로 완료가 됩니다. 확인은 묻지 않고, 기록의 완료에서 다시 열 수 있습니다. 완료하지 못하면 알림으로 까닭을 알립니다. 줄의 나머지를 누르면 기록의 할 일에서 그 항목을 보입니다. 할 일을 적는 일은 기록에서 합니다.
 - 멈춘 노트 줄에는 「다시 열기」가 있습니다.
-- 확인 항목은 예전 작업 위젯의 배치 id `work`를 이어 받아, 나누기 전에 저장한 배치에서도 제자리와 저장한 높이에 있습니다. 할 일(`todo`)은 그 배치에 없으므로, 「+ 위젯」으로 더하거나 「기본으로」로 돌리면 보입니다.
+- 확인 항목은 예전 작업 위젯의 배치 id `work`를 이어 받아, 나누기 전에 저장한 배치에서도 제자리와 저장한 높이에 있습니다. 할 일(`todo`)은 그 배치에 없어도 기본 자리에 저절로 더해집니다(12/8). 배치를 저장할 때 그 버전이 알던 위젯 목록을 함께 남기고, 목록에 없던 새 위젯만 더합니다. 사용자가 뺀 위젯은 목록에 있어 계속 숨습니다.
 ### 목적
 - 현황판에서 지금 사용자가 판단할 것과, 사용자가 스스로 할 일이 한 위젯에 섞여 구별이 어려웠습니다.
 ### 의도
@@ -53,6 +53,7 @@ code:
 - 2026-11-29 고를 묶음이 넷이면 고르기 상자를 쓰고 사용자 차례의 합을 주황 하나로 보인다.
 - 2026-12-06 작업 위젯을 확인 항목과 할 일로 나눈다(#1066, 사용자 결정).
 - 2026-12-06 못 보인 줄은 「n개 더 보기」로 위젯 안에서 편다(#1071, 사용자 결정 「더 보기로 통일」). 그 전에는 마지막 줄 아래 「+3」이 그 묶음의 화면을 열었다.
+- 2026-12-08 나누기 전에 저장한 배치에도 할 일을 저절로 더한다(피드백 「할 일 위젯」 진행, 사용자 결정). 그 전에는 「+ 위젯」으로만 더했다.
 
 <!-- en -->
 - The former single "Work" widget was split into "To check" and "To-do" by the user's decision of 12/6. Both show as many rows as their height allows, and rows that do not fit open inside the widget with "Show n more". With nothing to show, a widget does not collapse but keeps one empty line ("Nothing to check." · "No to-dos left."). The faint number next to the title is the widget's row count.
@@ -64,7 +65,7 @@ code:
 - To-do shows only open to-dos, earliest deadline first. "See all" opens Records filtered to to-dos.
 - Click the done box of a to-do row and the to-do is done at once. There is no confirmation; the user can reopen it under Done in Records. If it fails, a notice says why. Click the rest of the row to see that item in the to-dos of Records. The user writes to-dos in Records.
 - A blocked note row has "Reopen".
-- To check keeps the old Work widget's layout id `work`, so a layout saved before the split keeps it in place and at its saved height. To-do (`todo`) is not in such a layout, so it shows once the user adds it with "+ Widget" or goes back with "Default".
+- To check keeps the old Work widget's layout id `work`, so a layout saved before the split keeps it in place and at its saved height. To-do (`todo`) is added at its default place even when such a layout lacks it (12/8). Saving a layout also keeps the list of widgets that version knew, and only widgets missing from that list are added. A widget the user removed is on the list, so it stays hidden.
 ### Purpose
 - On the dashboard, what the user needs to judge now and what the user does themselves were mixed in one widget and hard to tell apart.
 ### Intent
@@ -85,3 +86,4 @@ code:
 - 2026-11-29 With four groups to pick from, use a select and show the user's-turn total as one orange count.
 - 2026-12-06 Split the Work widget into To check and To-do (#1066, the user's decision).
 - 2026-12-06 Rows that do not fit open inside the widget with "Show n more" (#1071, the user's decision "use Show more everywhere"). Before, "+3" under the last row opened that group's screen.
+- 2026-12-08 Add To-do on its own to layouts saved before the split as well (feedback "To-do widget" proceed, the user's decision). Before, only "+ Widget" added it.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addWidget, foldLayout, LAYOUT_KINDS, LAYOUT_WIDGETS, patchLayouts, withLayout, gridColsFor, layoutOrder, moveWidget, normalizeLayout, normalizeLayouts, nudgeWidget, removeWidget, resizeWidget, settle, type WidgetPlace } from './home-layout'
+import { addWidget, foldLayout, knownOf, normalizeKnown, patchKnown, LAYOUT_KINDS, LAYOUT_WIDGETS, patchLayouts, withLayout, gridColsFor, layoutOrder, moveWidget, normalizeLayout, normalizeLayouts, nudgeWidget, removeWidget, resizeWidget, settle, type WidgetPlace } from './home-layout'
 import { DEFAULT_UI, normalizeUi } from './ui-settings'
 import { UiSettings } from './contract/settings'
 
@@ -199,5 +199,25 @@ describe('wide 5-column project layout (12/6)', () => {
     expect(foldLayout(wide, 5, 5)).toEqual(wide)
     expect(at(foldLayout(wide, 2, 5))).toEqual({ intro: [0, 0, 2, 2], todo: [0, 2, 2, 2], topics: [0, 4, 2, 3], work: [0, 7, 2, 3], notes: [0, 10, 2, 3] })
     expect(foldLayout(wide, 1, 5).map((p) => p.id)).toEqual(['intro', 'todo', 'topics', 'work', 'notes'])
+  })
+})
+
+describe('known widgets of a saved layout (12/8)', () => {
+  it('reads an old layout without a list as knowing everything but to-do on the project screens', () => {
+    expect(knownOf('project', undefined)).not.toContain('todo')
+    expect(knownOf('project', undefined)).toContain('work')
+    expect(knownOf('home', undefined)).toEqual([...LAYOUT_WIDGETS.home])
+  })
+  it('writes the full list when a layout is saved and drops it on reset, through normalizeUi', () => {
+    const saved = normalizeUi({ layoutPatch: { project: [{ id: 'intro', x: 0, y: 0, w: 4, h: 2 }] } }, DEFAULT_UI)
+    expect(saved.layoutKnown).toEqual({ project: [...LAYOUT_WIDGETS.project] })
+    expect(UiSettings.safeParse(saved).success).toBe(true)
+    const reset = normalizeUi({ layoutPatch: { project: null } }, saved)
+    expect(reset.layoutKnown).toBeUndefined()
+  })
+  it('drops unknown kinds and ids when reading a stored list', () => {
+    expect(normalizeKnown({ project: ['todo', 'nope', 3], nope: ['x'] })).toEqual({ project: ['todo'] })
+    expect(normalizeKnown('x')).toBeUndefined()
+    expect(patchKnown({ home: ['notes'] }, { project: [] })).toEqual({ home: ['notes'], project: [...LAYOUT_WIDGETS.project] })
   })
 })
