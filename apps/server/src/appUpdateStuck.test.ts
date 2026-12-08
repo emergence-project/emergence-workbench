@@ -63,8 +63,8 @@ function behindRepo(tmp: string): { root: string; running: string } {
   execFileSync('git', ['init', '--quiet', '--bare', '-b', 'main', origin])
   execFileSync('git', ['clone', '--quiet', origin, root], { stdio: 'ignore' })
   g(root, 'checkout', '--quiet', '-b', 'main')
-  fs.mkdirSync(path.join(root, 'docs')); fs.mkdirSync(path.join(root, 'feedback'))
-  for (const f of ['docs/a.md', 'docs/b.md', 'docs/c.md', 'docs/d.md', 'feedback/2026-12-01.md']) fs.writeFileSync(path.join(root, f), 'v1\n')
+  fs.mkdirSync(path.join(root, 'src')); fs.mkdirSync(path.join(root, 'feedback'))
+  for (const f of ['src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.ts', 'feedback/2026-12-01.md']) fs.writeFileSync(path.join(root, f), 'v1\n')
   g(root, 'add', '-A'); g(root, 'commit', '--quiet', '-m', '첫 업데이트 (#1)'); g(root, 'push', '--quiet', '-u', 'origin', 'main')
   const running = g(root, 'rev-parse', 'HEAD')
   execFileSync('git', ['clone', '--quiet', origin, other], { stdio: 'ignore' })
@@ -92,10 +92,10 @@ describe('GET /api/app/status의 막힘', () => {
     // feedback/ 안의 고침은 막지 않는다
     fs.appendFileSync(path.join(repo.root, 'feedback/2026-12-01.md'), '새 피드백\n')
     expect(await status()).not.toHaveProperty('blockedBy')
-    for (const f of ['a', 'b', 'c', 'd']) fs.appendFileSync(path.join(repo.root, `docs/${f}.md`), '고침\n')
+    for (const f of ['a', 'b', 'c', 'd']) fs.appendFileSync(path.join(repo.root, `src/${f}.ts`), '고침\n')
     const first = await status()
-    expect(first).toMatchObject({ behind: 1, blockedBy: { kind: 'edited', files: ['docs/a.md', 'docs/b.md', 'docs/c.md', 'docs/d.md'], total: 4 }, blockedSince: '2026-12-01T00:00:00.000Z', blockedLong: false })
-    expect(first.blocked).toMatch(/docs\/a\.md, docs\/b\.md, docs\/c\.md 외 1개/)
+    expect(first).toMatchObject({ behind: 1, blockedBy: { kind: 'edited', files: ['src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.ts'], total: 4 }, blockedSince: '2026-12-01T00:00:00.000Z', blockedLong: false })
+    expect(first.blocked).toMatch(/src\/a\.ts, src\/b\.ts, src\/c\.ts 외 1개/)
 
     // 앱이 다시 켜져도 처음 막힌 때부터 센다
     await app.close()
@@ -105,10 +105,10 @@ describe('GET /api/app/status의 막힘', () => {
     // 때는 설정 폴더에만 두고 앱 폴더에는 아무것도 만들지 않는다 (만들면 그 파일이 또 막는다)
     expect(fs.existsSync(path.join(configDir, FILE))).toBe(true)
     expect(execFileSync('git', ['-C', repo.root, 'status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8' }).split('\n').filter(Boolean).map((l) => l.slice(3)).sort())
-      .toEqual(['docs/a.md', 'docs/b.md', 'docs/c.md', 'docs/d.md', 'feedback/2026-12-01.md'])
+      .toEqual(['feedback/2026-12-01.md', 'src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.ts'])
 
     // 고친 것을 되돌리면(사용자가 한다) 사라진다
-    execFileSync('git', ['-C', repo.root, 'checkout', '--quiet', '--', 'docs'])
+    execFileSync('git', ['-C', repo.root, 'checkout', '--quiet', '--', 'src'])
     const after = await status()
     expect(after).toMatchObject({ behind: 1, blocked: null })
     expect(after).not.toHaveProperty('blockedSince')
@@ -120,10 +120,10 @@ describe('GET /api/app/status의 막힘', () => {
   it('스스로 받지 않는 앱(서비스로 돌지 않음 · 업데이트를 수동으로 둠)은 막혀도 세지 않는다', async () => {
     const tmp = dir()
     const repo = behindRepo(tmp)
-    fs.appendFileSync(path.join(repo.root, 'docs/a.md'), '고침\n')
+    fs.appendFileSync(path.join(repo.root, 'src/a.ts'), '고침\n')
     const dev = buildApp({ configDir: path.join(tmp, 'config-dev'), appRepo: { ...repo, steps: steps(false) }, appAutoUpdate: auto })
     const got = (await dev.inject({ method: 'GET', url: '/api/app/status' })).json().status
-    expect(got).toMatchObject({ behind: 1, blockedBy: { kind: 'edited', files: ['docs/a.md'], total: 1 } })
+    expect(got).toMatchObject({ behind: 1, blockedBy: { kind: 'edited', files: ['src/a.ts'], total: 1 } })
     expect(got).not.toHaveProperty('blockedSince')
     expect(fs.existsSync(path.join(tmp, 'config-dev', FILE))).toBe(false)
     await dev.close()

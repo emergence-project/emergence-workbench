@@ -6,6 +6,7 @@ import YAML from 'yaml'
 import { git as gitAt } from './git.js'
 import { withRepoLock } from './repoLock.js'
 import { HERE, t } from './i18n.js'
+import { fetchProblem } from './gitsync.js'
 
 const exec = promisify(execFile)
 
@@ -97,17 +98,28 @@ export function buildReason(e: unknown): string {
 }
 
 const outsideFeedback = (paths: string[]) => paths.filter((p) => p && !p.startsWith(`${FEEDBACK}/`))
+/** 앱이 돌면서 읽지도 빌드하지도 않는 파일: 이 컴퓨터에서 고쳐 두어도 자동 업데이트를 막지 않는다 (12/8) */
+const NOT_APP = [/^docs\//, /^goals\//, /^\.github\//, /^[^/]+\.md$/]
+export const notApp = (p: string): boolean => NOT_APP.some((r) => r.test(p))
 
 /**
  * 화면은 몇 분마다, 그리고 설정 화면과 제목줄이 동시에 확인을 부른다. 같은 저장소의 fetch가 겹치면
  * git 잠금 오류가 나므로, 진행 중인 fetch는 함께 기다린다.
  */
 const fetching = new Map<string, Promise<string | undefined>>()
+/** 이름 풀기 · 연결 실패처럼 잠깐 끊긴 네트워크 (12/8 피드백: 앱과 상관없는 일로 업데이트가 막혀 보였다) */
+export const isNetworkError = (raw: string) => /could not resolve host|network is unreachable|timed out|connection (refused|reset)|failed to connect/i.test(raw)
+/** 네트워크가 잠깐 끊겼으면 이만큼 기다렸다가 한 번 더 받아 본다 */
+export const NET_RETRY_MS = { value: 5_000 }
 function fetchOnce(root: string, remote: string): Promise<string | undefined> {
   const key = `${root}\0${remote}`
   let run = fetching.get(key)
   if (!run) {
-    run = git(root, 'fetch', '--quiet', remote).then(() => undefined, (e) => firstLine(e)).finally(() => fetching.delete(key))
+    const once = () => git(root, 'fetch', '--quiet', remote).then(() => undefined, (e) => firstLine(e))
+    // 한 번 더 해도 안 되면 쉬운 말로 알린다: 다음 확인(몇 분 뒤)에 저절로 다시 받는다
+    run = once().then(async (err) => err && isNetworkError(err) ? new Promise<string | undefined>((r) => setTimeout(() => r(once()), NET_RETRY_MS.value)) : err)
+      .then((err) => err && isNetworkError(err) ? t(`${fetchProblem(err)}. 다음 확인 때 저절로 다시 받습니다`, `${fetchProblem(err)}. It tries again at the next check`) : err)
+      .finally(() => fetching.delete(key))
     fetching.set(key, run)
   }
   return run
@@ -134,7 +146,10 @@ async function inspect(root: string, running: string, fetch: boolean): Promise<A
   const target = behind ? '@{upstream}' : head
   const resolved = target === running ? [] : await resolvedBetween(root, running, target)
 
-  const changed = outsideFeedback((await git(root, 'diff', '--name-only', 'HEAD')).split('\n'))
+  // 앱이 읽지 않는 파일(문서 · 목표 문서 · 맨 위의 .md · CI 설정)을 이 컴퓨터에서 고친 것은 막지 않는다 (12/8 사용자 결정: README.md 하나로 업데이트가 멈췄다).
+  // 받을 새 버전이 같은 파일을 고치면 git이 덮어쓰지 않으려고 멈추므로 그때만 막는다
+  const upstreamFiles = behind ? new Set((await git(root, 'diff', '--name-only', 'HEAD', '@{upstream}')).split('\n')) : new Set<string>()
+  const changed = outsideFeedback((await git(root, 'diff', '--name-only', 'HEAD')).split('\n')).filter((p) => !notApp(p) || upstreamFiles.has(p))
   const localCommits = outsideFeedback((await git(root, 'diff', '--name-only', '@{upstream}...HEAD')).split('\n'))
   const blocked = changed.length
     ? t(`${HERE.ko}에서 고친 파일이 있어 자동으로 받지 않습니다: ${changed.slice(0, 3).join(', ')}${changed.length > 3 ? ` 외 ${changed.length - 3}개` : ''}`, `Not pulling automatically because files were edited on ${HERE.en}: ${changed.slice(0, 3).join(', ')}${changed.length > 3 ? ` and ${changed.length - 3} more` : ''}`)
@@ -230,14 +245,15 @@ async function updateAppNow(root: string, running: string, steps: UpdateSteps, r
   if (before.blocked) throw new UpdateError(before.blocked)
 
   if (before.behind > 0) {
-    // 새 피드백은 먼저 커밋해 두어야 작업 트리가 깨끗해진다 (feedback/ 밖은 inspect가 이미 확인했다)
+    // 새 피드백은 먼저 커밋해 두어야 한다 (feedback/ 밖은 inspect가 이미 확인했다: 앱과 상관없는 파일만 남을 수 있다)
     if (await git(root, 'status', '--porcelain', '--', FEEDBACK)) {
       await git(root, 'add', '--', FEEDBACK)
       await git(root, 'commit', '--only', '-m', 'Add app feedback', '--', FEEDBACK)
     }
     const ahead = Number(await git(root, 'rev-list', '--count', '@{upstream}..HEAD'))
     try {
-      if (ahead > 0) await git(root, 'rebase', '--quiet', '@{upstream}')
+      // 앱과 상관없는 고친 파일이 남아 있을 수 있어 잠깐 치워 두었다 되돌린다 (받을 버전이 같은 파일을 고치면 inspect가 이미 막았다)
+      if (ahead > 0) await git(root, 'rebase', '--quiet', '--autostash', '@{upstream}')
       else await git(root, 'merge', '--ff-only', '--quiet', '@{upstream}')
     } catch (e) {
       if (ahead > 0) await git(root, 'rebase', '--abort').catch(() => undefined)
