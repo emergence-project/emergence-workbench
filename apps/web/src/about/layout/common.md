@@ -17,7 +17,7 @@ summary:
 ### 구성요소
 - **글** — 노트 · 원고 · 개념노트 · 문헌노트를 쓰는 형식, 편집기, 번호와 참조, 인용, 내보내기. 노트나 개념노트를 열면 봅니다.
 - **기록** — 메모 · 할 일 · 질문 · 지시와 그 답. 왼쪽 사이드바 › 기록과 오른쪽 레일 › 기록에서 봅니다.
-- **수정 검토** — 에이전트가 고친 곳과 사용자 문단에 대한 제안. 왼쪽 사이드바 › 수정 검토와 오른쪽 레일 › 수정 검토에서 봅니다.
+- **수정 검토** — 에이전트가 고친 곳과 사용자 문단에 대한 제안. 왼쪽 사이드바 › 문서 › 수정 검토와 오른쪽 레일 › 수정 검토에서 봅니다.
 - **오른쪽 면** — 지금 연 것 옆에 여는 에이전트 대화 · 정보 · 기록 · 수정 검토 패널. 오른쪽 레일에서 엽니다.
 - **탭과 패널** — 가운데의 주 패널과 옆 패널, 그 위의 탭, 양쪽 사이드바의 폭과 목차. 어느 화면에서나 가운데에서 봅니다.
 - **검색** — 노트 · 기록 · 라이브러리를 한 번에 찾는 전역 검색. 상단바 › 검색에서 엽니다.
@@ -42,7 +42,7 @@ summary:
 ### Components
 - **Writing** — the format for notes, manuscripts, concept notes and literature notes, the editor, numbers and references, citations, and export. Seen when the user opens a note or a concept note.
 - **Records** — memos, to-dos, questions and instructions, and their answers. Seen in Left sidebar › Records and Right rail › Records.
-- **Edit review** — the changes agents made and the suggestions on the user's paragraphs. Seen in Left sidebar › Edit review and Right rail › Edit review.
+- **Edit review** — the changes agents made and the suggestions on the user's paragraphs. Seen in Left sidebar › Documents › Edit review and Right rail › Edit review.
 - **Right panels** — the agent conversation, Info, Records and Edit review panels that open next to what is open now. Opened from the right rail.
 - **Tabs and panes** — the main pane and the side pane in the middle, their tabs, and the width and contents of both sidebars. Seen in the middle of every screen.
 - **Search** — the global search that finds notes, records and library items at once. Opened from Top bar › Search.

@@ -53,3 +53,6 @@
 .project-nav { flex: 1 1 0; min-height: 0; overflow: auto; }
 .side-row .tree-chev { width: auto; height: auto; }
 .side-row[aria-expanded='true'] .tree-chev span { transform: rotate(90deg); }
+/* 목차 「문서」 갈래 안의 작은 이름 「주제」와 주제 나무의 더 보기 (12/8 시안 「프로젝트 목차」 안 3): 나무 줄의 이름 자리에 맞춘다 */
+.side-sublabel { padding: var(--sp-2) var(--sp-2) 2px; font-size: var(--fs-2xs); color: var(--text-3); }
+.side-tree > .wg-more { display: block; padding: 5px var(--sp-2) 5px var(--sp-5); }
