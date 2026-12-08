@@ -125,8 +125,8 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   const claimTimers = new Map<string, NodeJS.Timeout>()
   app.addHook('onClose', async () => { for (const x of claimTimers.values()) clearTimeout(x); claimTimers.clear() })
   /** 보낸 의견이 그 대화에서 어떤 상태인가. 넘긴 글이나 줄을 모르면(줄을 적기 전) 맡은 것으로 본다 */
-  const stateOf = (r: Revising): 'waiting' | 'taken' | 'gone' =>
-    !r.chat || !ctx.agentChats ? 'gone' : !r.prompt || !r.line ? 'taken' : ctx.agentChats.messageState(r.chat.id, r.prompt, r.line)
+  const stateOf = (r: Revising): 'waiting' | 'taken' | 'removed' | 'missing' =>
+    !r.chat || !ctx.agentChats ? 'missing' : !r.prompt || !r.line ? 'taken' : ctx.agentChats.messageState(r.chat.id, r.prompt, r.line)
   const suggestionOf = (id: string) => (store().read(true).suggestions ?? []).find((x) => x.id === id)
   function armClaim(id: string, until: string): void {
     clearTimeout(claimTimers.get(id))
@@ -134,12 +134,19 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     claimTimers.set(id, setTimeout(() => { claimTimers.delete(id); void releaseLate(id).catch((e: unknown) => app.log.warn(e, '맡지 않은 의견을 풀지 못함')) }, Number.isFinite(wait) ? wait : 0).unref())
   }
   const unarm = (id: string) => { clearTimeout(claimTimers.get(id)); claimTimers.delete(id) }
+  /** 맡기 전에 사용자가 그 대화에서 의견을 뺐다 (「다음에 보냄」에서 빼기 · 되돌리기): 다시 쓰기를 거두고 다시 보내라고 남긴다 */
+  const cancelRemoved = (id: string, r: Revising): void => {
+    unarm(id)
+    revising.delete(id)
+    reviseFailed.set(id, { why: t('의견을 대화에서 뺐습니다. 다시 보내 주세요', 'The comment was removed from the conversation. Send it again'), ...(r.chat && { chat: r.chat }), at: r.at })
+  }
   /** 그 대화가 의견을 맡았는지 다시 본다: 읽었으면 맡음으로, 맡았던 의견이 다시 다음 차례를 기다리면 맡음을 거두고 시간을 다시 건다 */
   function noteTaken(chatId: string): void {
     for (const [id, r] of revising) {
       if (r.chat?.id !== chatId || !r.until || !r.line) continue
       const st = stateOf(r)
       if (st === 'taken' && !r.taken) { revising.set(id, { ...r, taken: true }); unarm(id) }
+      else if (st === 'removed' && !r.taken) cancelRemoved(id, r)
       else if (st === 'waiting' && r.taken) { const { taken: _, ...rest } = r; revising.set(id, rest); armClaim(id, r.until) }
       else continue
       const s = suggestionOf(id)
@@ -155,9 +162,14 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     if (!s || s.at !== r.at) { revising.delete(id); return } // 그사이 새 글이 왔거나 승인 · 거절했다
     const st = stateOf(r)
     if (st === 'taken') { revising.set(id, { ...r, taken: true }); await notify(s.target); return } // 늦게 맡았다: 카드의 「…까지」를 지운다
+    if (st === 'removed') { cancelRemoved(id, r); await notify(s.target); return } // 한 번짜리 실행은 대화 자체가 없어졌을 때만
     // 아직 읽지 않은 의견은 거둔다. 거두지 못하면(에이전트가 가져갔지만 아직 읽지 않음) 한 번짜리 실행을 시작하지 않고 조금 뒤 다시 본다
     if (st === 'waiting' && !(r.prompt && r.line && ctx.agentChats?.withdraw(r.chat.id, r.prompt, r.line, withdrawnNote()))) {
-      armClaim(id, new Date(Date.now() + Math.min(60_000, claimMs())).toISOString())
+      // 카드의 「HH:MM까지」가 지난 시각으로 남지 않게 다시 볼 시각을 적는다
+      const until = new Date(Date.now() + Math.min(60_000, claimMs())).toISOString()
+      revising.set(id, { ...r, until })
+      armClaim(id, until)
+      await notify(s.target)
       return
     }
     revising.delete(id)

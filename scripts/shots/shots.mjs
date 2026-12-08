@@ -81,6 +81,8 @@ const server = spawn(path.join(root, 'apps/server/node_modules/.bin/tsx'), ['app
 })
 const problems = []
 const hangul = []
+/** 제안 한 줄 화면(agent-panel-suggestion-archived · -open)에서 잠시 보관한 예제 대화를 되돌린다 (아래에서 채운다). 어디서 끝나도 부른다 */
+let restoreArchived = async () => {}
 try {
   await waitUp(`${base}api/researches`)
   const { researches } = await (await fetch(`${base}api/researches`)).json()
@@ -103,6 +105,16 @@ try {
   page.on('console', (m) => { if (m.type() === 'error' && !expected(m)) problems.push(`${current}: console ${m.text()} ${m.location().url ?? ''}`) })
   let chat = ''
   let done = ''
+  /** 잠시 보관한 예제 대화 (되돌릴 것) */
+  let archivedDone = ''
+  const archiveDone = async (archived) => {
+    const id = archived ? done : archivedDone
+    if (!id) return
+    const res = await fetch(`${base}api/agent-chats/${id}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived }) }).catch((e) => ({ ok: false, status: e.message }))
+    if (!res.ok) problems.push(`${current}: 예제 대화를 ${archived ? '보관' : '되돌리기'}하지 못함 (${res.status})`)
+    else archivedDone = archived ? id : ''
+  }
+  restoreArchived = () => archiveDone(false)
   /** 대화 안 작업물 카드 그림을 위해 건넨 작업물 (찍은 뒤 지운다) */
   let shotOutputs = []
   let appchat = ''
@@ -115,6 +127,8 @@ try {
   let soloNow = false
   for (const [name, hash, ui, click] of SCREENS) {
     current = name
+    // 앞 화면이 되돌리지 못하고 끝났으면 여기서 되돌린다
+    if (archivedDone && !(name.startsWith('agent-panel-suggestion-'))) await archiveDone(false)
     const solo = name.endsWith('-solo')
     if (solo !== soloNow) {
       const r = await fetch(`${base}api/multi-device`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: !solo }) })
@@ -569,7 +583,7 @@ try {
         reason: en ? 'Result of the rerun up to degree 5' : '차수 5까지 다시 돌린 결과', by: 'claude', at: new Date().toISOString(), chat: done }
       await page.route(new RegExp(`/api/agent-edits\\?scope=${rid}$`), (route) => route.fulfill({ json: { reviews: [], attempts: [], suggestions: [suggestion] } }))
       // 보관하지 않은 대화(진행 중, 12/9)는 카드를 그대로 둔다: 한 줄 안내 화면은 그 대화를 잠시 보관한다 (뒤에서 되돌림)
-      if (name !== 'agent-panel-suggestion') await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) })
+      if (name !== 'agent-panel-suggestion') await archiveDone(true)
     }
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) {
       // 개념노트의 내 문단에 대한 제안 (12/1): 지식의 에이전트 고침 목록을 예제 제안 하나가 든 답으로 가로챈다
@@ -853,7 +867,7 @@ try {
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('agent-panel-suggestion')) {
       await page.unrouteAll({ behavior: 'ignoreErrors' })
-      if (name !== 'agent-panel-suggestion') await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: false }) })
+      await archiveDone(false)
       await page.goto('about:blank')
     }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
@@ -925,6 +939,7 @@ try {
   }
   await browser.close()
 } finally {
+  await restoreArchived().catch(() => {})
   server.kill()
 }
 // 바이트까지 같은 그림은 찍으려던 상태가 안 찍힌 것일 수 있다 (11/29 점검: 앞 화면의 시트 · 칸이 남아 세 쌍이 같았다). 실패가 아니라 알림

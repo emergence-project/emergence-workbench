@@ -4,7 +4,7 @@ import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
 import { groupRoomOn, LIBRARY_RID, type KindChat } from '@rw/core'
 import fs from 'node:fs'
-import { MCP_NAME, type AgentRunner, type OneShot } from '../agentChats.js'
+import { handedAt, MCP_NAME, type AgentRunner, type OneShot } from '../agentChats.js'
 import { DebateChats } from '../agentDebate.js'
 import { registerAgentRoom } from './agentRoom.js'
 import { publishPaths } from '../pathsync.js'
@@ -32,9 +32,9 @@ import { commitChecker, prChecker } from '../commitsInApp.js'
 import { repeat } from '../scheduler.js'
 import { chatCap, chatRoom, MemoryGauge } from '../appMemory.js'
 import { machineName } from '../backup.js'
-import { publishFeedback } from '../feedback.js'
+import { listAllFeedback, publishFeedback } from '../feedback.js'
 import { remoteServer } from '../serverRelay.js'
-import { claimedElsewhere, claimFeedback, readClaims, releaseClaims } from '../feedbackClaims.js'
+import { claimedElsewhere, claimFeedback, lastTouched, readClaims, releaseClaims } from '../feedbackClaims.js'
 import { keysOf } from '../feedbackGroups.js'
 import { otherDevices } from '../devices.js'
 import { hubOf } from '../deviceServer.js'
@@ -358,8 +358,11 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     if (b.me === here || devices.includes(b.me)) throw new WorkbenchError(400, t('컴퓨터 이름의 맡음은 풀 수 없습니다. 앱 밖 에이전트가 맡을 때 쓴 이름을 주세요', 'Claims under a computer name cannot be released here. Give the name the outside agent used when it took the items'))
     const shared = !!(claims && !('local' in claims))
     if (shared) await pull?.().catch(() => undefined)
-    const inApp = new Set(chats.list().flatMap((c) => keysOf(c)))
-    const mine = Object.entries(readClaims(fbDir)).filter(([k, c]) => c?.machine === b.me && (!b.key || k === b.key) && !inApp.has(k)).map(([k]) => k)
+    // 이번 차례를 이 컴퓨터의 대화가 맡은 키만 둔다 (맡기기의 outsideTurn과 같은 잣대: 그 대화를 맡긴 때가 항목이 마지막으로 바뀐 때 뒤). 예전 차례를 다룬 대화는 막지 않는다
+    const items = new Map(listAllFeedback(fbDir).map((e) => [e.key, e]))
+    const rows = chats.list()
+    const heldHere = (k: string) => { const e = items.get(k); return !!e && rows.some((c) => keysOf(c).includes(k) && handedAt(c) >= lastTouched(e)) }
+    const mine = Object.entries(readClaims(fbDir)).filter(([k, c]) => c?.machine === b.me && (!b.key || k === b.key) && !heldHere(k)).map(([k]) => k)
     const released = mine.length ? releaseClaims(fbDir, mine, b.me) : 0
     return { released, shared: released > 0 && shared && await publishFeedback(fbDir).then(() => true, () => false) }
   })

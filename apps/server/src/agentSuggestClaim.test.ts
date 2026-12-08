@@ -12,7 +12,7 @@ import { hashOf } from './fsutil.js'
 import { fixture } from './testkit.js'
 
 // 문단은 모두 사람이 쓴 것으로 둔다: 에이전트 쓰기가 모두 제안이 된다
-vi.mock('./agentSuggest.js', async (orig) => ({ ...(await orig<typeof import('./agentSuggest.js')>()), humanBlocks: async () => new Set(['Alpha.', 'Beta.', 'Gamma.', 'Delta.']) }))
+vi.mock('./agentSuggest.js', async (orig) => ({ ...(await orig<typeof import('./agentSuggest.js')>()), humanBlocks: async () => new Set(['Alpha.', 'Beta.', 'Gamma.', 'Delta.', 'Epsilon.']) }))
 
 const CLAIM_MS = 1500
 const NOTE_LINE = '정한 시간(30분) 안에 맡지 않아 이 의견을 거뒀습니다'
@@ -24,7 +24,7 @@ describe('맡을 시간이 지나면 의견을 거두고 한 번짜리 실행이
   const RID = 'sample-research'
   const noteFile = 'workbench/notes/talk/note.md'
   const target = { kind: 'note', rid: RID, file: noteFile }
-  const NOTE = '# Talk\n\nAlpha.\n\nBeta.\n\nGamma.\n\nDelta.\n'
+  const NOTE = '# Talk\n\nAlpha.\n\nBeta.\n\nGamma.\n\nDelta.\n\nEpsilon.\n'
   const noteText = () => fs.readFileSync(path.join(repo, noteFile), 'utf8')
   type Held = { id: string; before: string; after: string; title: string; at: string; chat?: string; revising?: boolean; reviseError?: string; reviseUntil?: string; reviseReleased?: boolean }
   type Item = { kind: string; text?: string; queued?: boolean }
@@ -216,5 +216,24 @@ describe('맡을 시간이 지나면 의견을 거두고 한 번짜리 실행이
     expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${chat}/stop` })).statusCode).toBe(200)
     await lapsed('Delta.', 'Delta, by the one-shot.')
     expect(ask.mock.calls.length).toBe(calls + 1)
+  })
+
+  it('맡기 전에 사용자가 대화에서 의견을 빼면 다시 쓰기를 거두고, 한 번짜리 실행은 시작하지 않는다 (#928 N1)', async () => {
+    const chat = await open('그냥 있어 주세요')
+    const s = await suggest(chat, 'Epsilon.', 'Epsilon, from a busy chat.')
+    expect((await say(chat, '길게 생각해 주세요')).statusCode).toBe(200)
+    await vi.waitFor(() => expect(holds.has(chat)).toBe(true))
+    expect((await settings(chat, { effort: 'low' })).statusCode).toBe(200)
+    const calls = ask.mock.calls.length
+    expect((await opinion(s.id, '이건 빼겠습니다')).json().suggestion.reviseUntil).toBeTruthy()
+    // 「다음에 보냄」에서 그 의견을 뺀다
+    expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${chat}/unqueue`, payload: { index: 0 } })).statusCode).toBe(200)
+    await vi.waitFor(async () => expect((await one('Epsilon.')).reviseError).toBe('의견을 대화에서 뺐습니다. 다시 보내 주세요'))
+    expect((await one('Epsilon.')).revising).toBeUndefined()
+    await new Promise((r) => setTimeout(r, CLAIM_MS + 600))
+    expect(ask.mock.calls.length).toBe(calls)
+    expect((await one('Epsilon.')).after).toBe('Epsilon, from a busy chat.')
+    holds.get(chat)!()
+    await vi.waitFor(async () => expect((await chatOf(chat)).state).toBe('idle'))
   })
 })

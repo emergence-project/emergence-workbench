@@ -15,6 +15,7 @@ import { judge, type PolicyCtx } from './agentChats.js'
 import { isResearchWrite } from './mcpToolKinds.js'
 import { machineName } from './backup.js'
 import { thisDevice, writeDevice } from './devices.js'
+import { addFeedbackComment } from './feedback.js'
 
 useSampleApp()
 
@@ -157,6 +158,18 @@ describe('앱 밖 에이전트의 피드백 도구 (12/1)', () => {
     expect(textOf(await c.callTool({ name: 'feedback_release', arguments: { me: 'agent-test' } }))).toBe('Released 1 item taken as agent-test.')
     expect(Object.keys(claims())).toEqual([k2])
     expect(textOf(await c.callTool({ name: 'feedback_release', arguments: { key: k2, me: 'agent-test' } }))).toMatch(/^Nothing is taken as agent-test/)
+    await fb.close()
+  })
+
+  it('앞 차례를 앱 대화가 다룬 항목도, 그 뒤 앱 밖 에이전트가 맡았으면 풀 수 있다 (12/9 #928 N2)', async () => {
+    const { fb, c, dir, add, claims } = await setup('mcp-release-later')
+    const k = await add('질문', '달력의 주 번호를 보일 수 있나요?')
+    expect((await fb.inject({ method: 'POST', url: '/api/feedback/hand-off', payload: { key: k } })).statusCode).toBe(200)
+    // 그 뒤(코멘트 시각은 분 단위라 한 시간 뒤로) 사용자가 코멘트를 달아 새 차례가 되고, 앱 밖 에이전트가 맡는다
+    addFeedbackComment(dir, k, '주 번호는 왼쪽에요', new Date(Date.now() + 3600_000))
+    expect(textOf(await c.callTool({ name: 'feedback_read', arguments: { key: k, take: true, me: 'agent-test' } }))).toMatch(/^Taken as agent-test/)
+    expect(textOf(await c.callTool({ name: 'feedback_release', arguments: { me: 'agent-test' } }))).toBe('Released 1 item taken as agent-test.')
+    expect(claims()[k]).toBeUndefined()
     await fb.close()
   })
 
