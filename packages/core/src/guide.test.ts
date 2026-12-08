@@ -3,11 +3,11 @@ import { demoteHeadings, dropFileHeading, GUIDE_FILES, inAppGuide, skillPath } f
 
 const app = [
   { file: 'AGENTS.md', text: '# AGENTS.md\n\n- 짧은 원칙' },
-  { file: '.agents/rules/working.md', text: '# 작업 원칙\n\n- 먼저 읽는다\n\n### 지킬 것\n\n- 원고를 잃지 않는다' },
+  { file: '.agents/rules/working.md', text: '# 기본 원칙\n\n- 먼저 읽는다\n\n### 지킬 것\n\n- 원고를 잃지 않는다' },
 ]
 
 describe('갈래마다 받는 정본 파일 (GUIDE_FILES, 12/7)', () => {
-  it('앱을 개발하는 갈래는 AGENTS.md와 세 규칙, 앱을 쓰는 갈래는 작업 원칙만', () => {
+  it('앱을 개발하는 갈래는 AGENTS.md와 세 규칙, 앱을 쓰는 갈래는 기본 원칙만', () => {
     expect(GUIDE_FILES.inside).toEqual(['AGENTS.md', '.agents/rules/working.md', '.agents/rules/development.md', '.agents/rules/management.md'])
     expect(GUIDE_FILES.outside).toEqual(GUIDE_FILES.inside)
     expect(GUIDE_FILES.use).toEqual(['.agents/rules/working.md'])
@@ -20,10 +20,10 @@ describe('앱 안 대화의 지침 (inAppGuide)', () => {
   it('세 층의 제목 아래 앱 지침(파일의 제목을 층 제목으로) · 사용자 원칙(제목을 내림) · 저장소 규칙을 차례로 둔다', () => {
     const t = inAppGuide({ branch: 'use', app, user, repo: [{ file: 'AGENTS.md', text: '# 이 저장소\n\n- 계획 먼저' }] })
     const at = (s: string) => t.indexOf(s)
-    for (const s of ['## 앱 지침', '### AGENTS.md', '### 작업 원칙 (.agents/rules/working.md)', '#### 지킬 것', '## 사용자 원칙', '### rules/all.md', '#### 모든 에이전트', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)', '## 더 읽을 것']) expect(at(s), s).toBeGreaterThan(-1)
+    for (const s of ['## 앱 지침', '### AGENTS.md', '### 기본 원칙 (.agents/rules/working.md)', '#### 지킬 것', '## 사용자 원칙', '### rules/all.md', '#### 모든 에이전트', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)', '## 더 읽을 것']) expect(at(s), s).toBeGreaterThan(-1)
     expect(at('## 앱 지침')).toBeLessThan(at('## 사용자 원칙'))
     expect(at('## 사용자 원칙')).toBeLessThan(at('## 저장소 규칙'))
-    expect(t).not.toContain('# 작업 원칙\n')
+    expect(t).not.toContain('# 기본 원칙\n')
   })
   it('중앙(repo 없음)은 저장소 규칙 층이 없고, 저장소에 규칙 파일이 없으면 그렇다고 적는다. 사용자 원칙이 없어도 적는다', () => {
     expect(inAppGuide({ branch: 'use', app, user })).not.toContain('## 저장소 규칙')
