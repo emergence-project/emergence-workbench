@@ -19,8 +19,7 @@ import { isLive } from './AgentChats'
 import { flash } from './flash'
 import { Account } from './FeedbackConversation'
 import { FeedbackEntry, kindOf, Spot, whoOf } from './FeedbackReport'
-import { usePluginOn } from './plugins'
-import { ProposalsPage, raisedCount, useProposals } from './plugins/proposals/index'
+import { usePluginFeedbackBranch } from './plugins'
 import { Segmented } from './parts/Segmented'
 import { Button, IconButton, TextButton } from './parts/Button'
 const FEEDBACK_STATE = [...qk.feedback, 'state'] as const, FEEDBACK_UNPUBLISHED = [...qk.feedback, 'unpublished'] as const
@@ -66,10 +65,9 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
   const [hiddenTypes, setHiddenTypes] = useState<ReadonlySet<string>>(new Set())
   const [open, setOpen] = useState<string | null>(null)
   // 가운데 갈래 (12/2 시안): 사용자 피드백 | 에이전트 제안. 에이전트 제안(플러그인 proposals)이 꺼져 있으면 갈래 단추가 없다
-  const proposalsOn = usePluginOn()('proposals')
+  const { on: proposalsOn, raised, Page: ProposalsPage } = usePluginFeedbackBranch()
   const [branch, setBranch] = useState<'user' | 'agent'>(proposals !== undefined ? 'agent' : 'user')
   useEffect(() => { if (proposals !== undefined) setBranch('agent') }, [proposals])
-  const raised = raisedCount(useProposals(proposalsOn).data)
   const branches = proposalsOn
     ? <Segmented small className="fbp-branch" role="radiogroup" data-ui="피드백 갈래">
       <button type="button" role="radio" aria-checked={branch === 'user'} className={branch === 'user' ? 'on' : ''} onClick={() => setBranch('user')}>{t('사용자 피드백', 'User feedback')}</button>
@@ -110,7 +108,7 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
     { label: t('모두 보기', 'Show all'), divider: true, ui: '피드백 유형 모두 보기', disabled: hiddenTypes.size === 0, onClick: () => setHiddenTypes(new Set()) },
   ]
 
-  if (branch === 'agent' && proposalsOn) return <ProposalsPage branches={branches} focus={proposals || undefined} />
+  if (branch === 'agent' && ProposalsPage) return <ProposalsPage branches={branches} focus={proposals || undefined} />
   return (
     <Account.Provider value={user}><FeedbackFocus.Provider value={focus}>
     <main className="stage full" data-ui="피드백">

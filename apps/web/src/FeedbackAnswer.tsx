@@ -41,7 +41,7 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
   return (
     <div className="fbp-now-act">
       {error && <span className="error-text">{error}</span>}
-      {onOpinion && <Button data-ui="의견 남기기" title={closed ? t('진행 · 질문 · 논의 · 반려를 적습니다', 'Go ahead, ask, discuss or send back') : t('승인하기 전에 진행 · 질문 · 논의 · 반려를 적습니다', 'Go ahead, ask, discuss or send back before approving')} onClick={onOpinion}>{t('의견 남기기', 'Leave a reply')}</Button>}
+      {onOpinion && <Button data-ui="의견 남기기" title={closed ? t('진행 · 질문 · 논의 · 수정을 적습니다', 'Go ahead, ask, discuss or revise') : t('승인하기 전에 진행 · 질문 · 논의 · 수정을 적습니다', 'Go ahead, ask, discuss or revise before approving')} onClick={onOpinion}>{t('의견 남기기', 'Leave a reply')}</Button>}
       {!closed && approve}
     </div>
   )

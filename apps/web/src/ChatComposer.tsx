@@ -39,22 +39,22 @@ export type Trust = 'read' | ChatMode
 /** 메뉴와 ⇧⇥ 차례: Claude의 모드 메뉴 순서 (11/26). 이름은 12/1 「단계 하나를 고르게」로 수동 → 묻기, 편집 자동 수락 → 편집 자동 (저장 값 그대로) */
 const TRUSTS: Trust[] = ['auto', 'ask', 'edit', 'plan', 'read']
 export const TRUST_NAME: Record<Trust, string> = { read: t('읽기 전용', 'Read only'), ask: t('묻기', 'Ask'), plan: t('계획', 'Plan'), edit: t('편집 자동', 'Auto edit'), auto: t('자동', 'Auto') }
-/** 앱 고치기 대화의 맡기는 정도 설명 (작업 폴더에서 고치고 시험, 올리기는 앱) */
+/** 앱 고치기 대화의 권한 설명 (판정 agentPolicy.ts judgeApp과 같게, 12/8 다시 맞춤): 작업 폴더에서 고치고 시험하며, 올리기 · 합치기는 앱이 한다 */
 export const APP_HINT: Record<Trust, string> = {
-  read: t('읽기만 합니다', 'Reads only'),
-  ask: t('파일을 고치거나 명령을 돌리거나 PR을 올릴 때마다 묻습니다', 'Asks before each file edit, command and before opening the PR'),
-  plan: t('계획을 승인한 뒤 파일을 고치고 시험한 뒤 PR을 올립니다', 'Edits, tests and opens the PR after you approve the plan'),
-  edit: t('작업 폴더에서 바로 고치고 시험한 뒤 PR을 올립니다. 지우기 · 밖으로 보내기 · 설치 · 폴더 밖을 바꾸는 명령 · 비밀이 든 곳을 읽는 명령은 묻습니다', 'Edits and tests in its work folder, then opens the PR. Asks for commands that delete, send outside, install, change things outside the folder or read places that hold secrets'),
-  auto: t('읽기 · 작업 폴더의 명령 · 웹을 묻지 않고 고친 뒤 PR을 올리고 합치기까지 합니다. 지우기 · 밖으로 보내기 · 앱 다시 시작 · 돈 · 계정 · 비밀이 든 곳만 묻습니다', 'Reads, runs commands in its work folder and uses the web without asking, then opens and merges the PR. Asks only for deleting, sending outside, restarting the app, money, accounts and places that hold secrets'),
+  read: t('읽기만 합니다. 명령은 돌리지 않습니다', 'Reads only. Runs no commands'),
+  ask: t('파일 고치기 · 명령 · PR 올리기 · PR 합치기를 하나씩 묻습니다', 'Asks before each file edit, command, opening the PR and merging it'),
+  plan: t('먼저 계획을 보입니다. 승인할 때 이어 갈 권한(편집 자동 · 묻기)을 고릅니다', 'Shows a plan first. You choose how to continue (Auto edit or Ask) when you approve it'),
+  edit: t('작업 폴더에서 묻지 않고 고치고 시험합니다. PR을 올리고, CI가 초록이면 묻지 않고 합칩니다. 웹 · 지우기 · 밖으로 보내기 · 작업 폴더 밖 · 비밀이 든 곳은 묻습니다', 'Edits and tests in its work folder without asking. Opens the PR and merges it without asking once CI is green. Asks for the web, deleting, sending outside, anything outside the work folder and places that hold secrets'),
+  auto: t('작업 폴더에서 묻지 않고 고치고 시험하며, 웹도 묻지 않습니다. PR을 올리고, CI가 초록이면 묻지 않고 합칩니다. 지우기 · 밖으로 보내기 · 작업 폴더 밖 · 돈 · 계정 · 비밀이 든 곳은 묻습니다', 'Edits and tests in its work folder and uses the web without asking. Opens the PR and merges it without asking once CI is green. Asks for deleting, sending outside, anything outside the work folder, money, accounts and places that hold secrets'),
 }
 
-/** 판정(agentPolicy.ts)과 같게: 「권한 단계」 표(@rw/core trustSteps, agentTrustSteps.test.ts)와 같은 값. 12/1 읽기 전용 「명령은 묻고」를 판정대로 고침 */
+/** 판정(agentPolicy.ts)과 같게: 「권한 단계」 표(@rw/core trustSteps, agentTrustSteps.test.ts)와 같은 값. 12/1 읽기 전용 「명령은 묻고」를 판정대로 고침, 12/8 고치는 명령을 판정대로 고침 */
 const TRUST_HINT: Record<Trust, string> = {
-  read: t('읽고 답만 합니다. 읽기 명령은 묻지 않고 다른 명령 · 웹은 묻습니다', 'Reads and answers only. Read commands run; other commands and the web ask'),
+  read: t('읽고 답만 합니다. 읽기 명령은 묻지 않습니다. 고치는 명령은 막고, 다른 명령 · 웹은 묻습니다', 'Reads and answers only. Read commands run. Commands that change files are blocked; other commands and the web ask'),
   ask: t('노트 수정과 명령을 하나씩 묻습니다', 'Asks before each note edit and command'),
   plan: t('먼저 계획을 보이고, 승인할 때 이어 갈 방법을 고릅니다', 'Shows a plan first; you choose how to continue when you approve it'),
-  edit: t('범위 안 노트 고치기 · 읽기 명령은 묻지 않고, 다른 명령 · 웹 · 범위 밖은 묻거나 막습니다', 'Edits notes in scope, runs read commands; others ask or are blocked'),
-  auto: t('어디든 읽고 폴더 안 명령 · 웹은 묻지 않습니다. 지우기 · 내보내기 · 돈 · 비밀처럼 늘 묻는 것만 묻습니다', 'Reads anywhere, runs folder commands and web. Asks only what always asks'),
+  edit: t('범위 안 노트 수정과 폴더 안 읽기 · 편집 명령은 묻지 않습니다. 실행 · 지우기 · 웹은 묻습니다. 범위 밖 노트는 고치지 않습니다', 'Edits notes in scope and runs read and edit commands in the folder without asking. Asks for running programs, deleting and the web. Does not change notes outside the scope'),
+  auto: t('어디든 읽고 폴더 안 명령 · 웹은 묻지 않습니다. 지우기 · 밖으로 보내기 · 돈 · 비밀처럼 늘 묻는 것만 묻습니다', 'Reads anywhere, runs folder commands and web. Asks only what always asks'),
 }
 /** 중앙 대화 (11/20): 명령은 맡기는 정도와 상관없이 같은 판정 — 읽기 명령은 묻지 않고, 바꾸는 일은 하위 대화에 맡긴다 */
 const CENTRAL_COMMANDS = t('읽기 명령은 묻지 않고 돌립니다. 바꾸는 일은 하위 대화에 맡깁니다', 'Read commands run without asking. Changes go to a sub-conversation')

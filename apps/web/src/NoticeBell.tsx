@@ -25,8 +25,7 @@ import { pendingText, restartFromNotice, usePendingRestart, useStuckUpdate, type
 import type { StuckUpdate } from './updateStuck'
 import { store } from './store'
 import { useDismiss } from './useDismiss'
-import { usePluginOn } from './plugins'
-import { raisedCount, useProposals } from './plugins/proposals/index'
+import { usePluginFeedbackBranch } from './plugins'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
 import { IconButton, TextButton } from './parts/Button'
@@ -208,8 +207,7 @@ export function NoticeBell() {
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
   const counts0 = useNoticeCounts()
   // 검수가 올린 에이전트 제안 (12/2): 올린 것이 있을 때만 한 줄. 사용자가 받거나 거절할 것이라 답할 것
-  const proposalsOn = usePluginOn()('proposals')
-  const raised = raisedCount(useProposals(proposalsOn).data)
+  const { raised } = usePluginFeedbackBranch()
   const counts = useMemo(() => raised > 0 ? [...counts0, { kind: 'feedback' as const, need: true, place: APP_RID, n: raised, text: t(`검수가 올린 에이전트 제안 ${raised}건`, `${plural(raised, 'agent proposal')} raised by the screening`), open: () => go({ page: 'feedback', proposals: true }) }] : counts0, [counts0, raised])
   const pending = usePendingRestart()
   const update = useMemo(() => pending && { ...pending, at: readyAt(pending.head) }, [pending?.head, pending?.prs.join(), pending?.waiting, pending?.until, pending?.busy]) // eslint-disable-line react-hooks/exhaustive-deps
