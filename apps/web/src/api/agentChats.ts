@@ -26,7 +26,7 @@ export const agentChatsApi = {
   list: (rid?: string) => req(`${base}${rid ? `?rid=${enc(rid)}` : ''}`).then((r) => json<ChatList>(r)),
   get: (id: string) => req(`${base}/${enc(id)}`).then(one),
   /** 고를 수 있는 모델 (맥의 Claude Code가 아는 것, 못 물으면 빈 목록) */
-  extras: () => req(`${base}/extras`).then((r) => json<ChatExtras>(r)),
+  extras: (rid?: string) => req(`${base}/extras${rid ? `?rid=${encodeURIComponent(rid)}` : ''}`).then((r) => json<ChatExtras>(r)),
   /** 그 에이전트가 고를 수 있게 하는 모델 (agent가 없으면 Claude) */
   models: (agent?: string) => req(`${base}/models${agent && agent !== 'claude-code' ? `?agent=${enc(agent)}` : ''}`).then((r) => json<ChatModels>(r)).then((x) => x.models),
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini): 깔렸는지 · 로그인 · 깔 명령 */

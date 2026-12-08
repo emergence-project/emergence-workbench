@@ -25,6 +25,7 @@ code:
 <!-- ko -->
 - 입력란 하나에서 다 합니다. 지금 연 노트는 저절로 붙고 빼도 됩니다. `@`는 노트 · 주제 · 파일을 붙입니다. `/`는 자주 하는 일(계산 · 검토 · 교정 · 기록 · 문헌 · 흐름 · 요약)과 Claude Code 명령(`/곁` 곁 질문 · `/compact` 앞 내용 압축 · `/context` 컨텍스트 보기 · `/usage` 계정별 사용량)입니다. `/usage`는 앱이 카드로 답하고, `/compact` · `/context` · `/usage`는 고르면 바로 보내지며 일하는 중이면 다음 차례로 줄 섭니다(11/20).
 - **스킬과 커넥터**: 맥의 Claude Code에 둔 스킬(`~/.claude/skills`)은 `/` 메뉴에, 커넥터(사용자 범위로 등록한 MCP 서버)는 `@` 메뉴에 함께 보입니다. 스킬을 고르면 그 스킬로 하라는 말로 시작하고, 커넥터를 붙이면 에이전트가 그 커넥터의 도구를 씁니다. 커넥터 도구는 쓸 때마다 허락 카드로 묻습니다. Claude Code의 훅과 허락 규칙은 가져오지 않습니다(허락은 앱이 정합니다). claude.ai에서 붙인 커넥터는 맥의 설정 파일에 없어 보이지 않습니다.
+  - 그 대화가 받는 저장소 스킬(그 프로젝트 · 앱 저장소의 `.claude/skills`)도 `/` 메뉴에 「저장소 스킬」로 보입니다. 이름이 같으면 에이전트가 받는 것과 같이 맥의 스킬만 보입니다. 중앙 · 토론 대화는 저장소 스킬을 받지 않아 보이지 않습니다.
 - **그림**: 그림은 고르거나 붙여넣거나 끌어 놓아 붙입니다(셋 다 같은 그림 카드, 12/2). 노트 · 파일 · 고른 글 · 화면 요소는 이름 칩으로 붙습니다. 끌어 놓을 곳은 입력란만이 아니라 그 대화 패널 전체(연 대화 · 패널 · 새 대화 · 중앙 시작)입니다. 그림이 아닌 파일은 붙지 않고 까닭이 뜨며, 대화 패널 밖에 놓은 파일은 아무 일도 하지 않습니다(창이 그 파일로 넘어가거나 밖에서 열리지 않음, 12/2). 데스크톱 앱에서도 Finder의 파일 · 스크린샷 썸네일을 끌어 놓을 수 있습니다(11/20). 보낸 지시에는 붙인 그림이 파일 이름으로 보입니다.
 - **화면 고르기**(11/18): 앱 화면의 한 곳을 골라 붙이면 부위 이름 · 글자 · 둘레 그림이 칩 하나로 붙습니다. 앱 고치기 · 중앙 대화에는 소스 파일:줄도 붙습니다(11/30). `Esc`로 그만둡니다.
 - **답글**(11/19): 대화 줄에서 앞 답 일부를 끌어 고르면 그 글을 「고른 글」로 붙여(여러 개) 보낼 때 인용으로 함께 보냅니다. 노트에서 고른 글은 「코멘트」로 기록 적기 입력란에 붙고, 질문 · 지시로 남기면 에이전트가 답합니다(10/31).
@@ -64,10 +65,12 @@ code:
 - 2026-11-21 보내지 않은 글은 다른 화면을 보고 와도 남는다(#593).
 - 2026-11-26 권한 이름과 순서를 Claude의 모드 메뉴와 같게 한다(#694).
 - 2026-12-02 그림 파일은 대화 패널 어디에 끌어 놓아도 붙고(#983), 붙인 그림은 그림 카드로 보인다(#987). 까닭: 피드백 「그림 첨부가 너무 작다」.
+- 2026-12-08 / 메뉴에 그 대화가 받는 저장소 스킬도 보인다(사용자 결정 12/5).
 
 <!-- en -->
 - One input box does everything. The open note is attached by itself, and the user can remove it. `@` attaches notes, topics and files. `/` offers common tasks (calculate, review, proofread, record, literature, flow, summary) and Claude Code commands (`/곁` side question, `/compact` compacts earlier turns, `/context` shows the context, `/usage` usage per account). The app answers `/usage` with a card, and `/compact`, `/context` and `/usage` are sent as soon as the user picks them; while the agent works they queue for the next turn (11/20).
 - **Skills and connectors**: skills kept in Claude Code on the Mac (`~/.claude/skills`) show in the `/` menu, and connectors (MCP servers registered at user scope) in the `@` menu. Picking a skill starts with a request to use it; attaching a connector lets the agent use its tools. Each use of a connector tool asks with a permission card. Claude Code's hooks and permission rules are not imported (the app decides permissions). Connectors added in claude.ai are not in the Mac's settings file, so they do not show.
+  - The repository skills the conversation receives (`.claude/skills` in that project's or the app's repository) also show in the `/` menu as "Repository skill". When names clash, only the Mac's skill shows, as the agent receives it. Central and debate conversations receive no repository skills, so none show.
 - **Images**: pick, paste or drop an image (all three make the same image card, 12/2). Notes, files, quoted text and screen elements attach as name chips. The user can drop anywhere in that conversation panel (an open conversation, a panel, a new conversation, the Central start), not only on the input box. A file that is not an image is not attached and the reason shows; a file dropped outside a conversation panel does nothing (the window does not switch to it or open it elsewhere, 12/2). The desktop app also takes files and screenshot thumbnails dragged from Finder (11/20). A sent message shows attached images by file name.
 - **Pick on screen** (11/18): pick one place on the app screen and its name, text and a picture of its surroundings attach as one chip. App fixes and Central also get the source file and line (11/30). `Esc` cancels.
 - **Reply** (11/19): select part of an earlier answer and it attaches as quoted text (several allowed) and goes with the user's message as a quote. Text selected in a note goes to the record input box with "Comment", and the agent answers it when the user leaves it as a question or instruction (10/31).
@@ -107,3 +110,4 @@ code:
 - 2026-11-21 Unsent text stays when the user looks at other pages (#593).
 - 2026-11-26 Permission names and order match Claude's mode menu (#694).
 - 2026-12-02 An image file attaches wherever it is dropped in the conversation panel (#983), and attached images show as image cards (#987). Why: feedback "image attachments are too small".
+- 2026-12-08 The / menu also shows the repository skills the conversation receives (user decision 12/5).

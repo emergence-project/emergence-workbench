@@ -361,11 +361,12 @@ export const ChatAgents = z.object({
   agents: z.array(z.object({ id: z.enum(AGENT_KINDS), name: z.string(), installed: z.boolean(), version: z.string().optional(), login: z.boolean().optional(), install: z.string().optional(), bundled: z.boolean().optional(), email: z.string().optional(), plan: z.string().optional() }).strict()),
 }).strict()
 /**
- * GET /agent-chats/extras: 맥의 Claude Code에 있는 스킬(~/.claude/skills)과 커넥터(~/.claude.json의 MCP 서버). / 메뉴 · @ 메뉴에 보인다.
+ * GET /agent-chats/extras?rid=: 맥의 Claude Code에 있는 스킬(~/.claude/skills)과 커넥터(~/.claude.json의 MCP 서버). / 메뉴 · @ 메뉴에 보인다.
+ * rid를 주면 그 대화가 받는 저장소 스킬(작업 폴더의 .claude/skills)도 repo: true로 함께 (12/5 할 일 32). 이름이 같으면 사용자 스킬만
  * 커넥터는 이름과 방식만 (명령 · 주소 · 키는 보내지 않는다)
  */
 export const ChatExtras = z.object({
-  skills: z.array(z.object({ name: z.string(), description: z.string() }).strict()),
+  skills: z.array(z.object({ name: z.string(), description: z.string(), repo: z.boolean().optional() }).strict()),
   connectors: z.array(z.object({ name: z.string(), type: z.enum(['stdio', 'http', 'sse']) }).strict()),
 }).strict()
 /** GET /agent-chats/:id · POST 들의 응답 */

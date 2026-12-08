@@ -95,10 +95,15 @@ export function userConnectors(reserved: string): Record<string, McpConfig> {
   return out
 }
 
-/** 화면의 / 메뉴 · @ 메뉴에 보일 것 */
-export function chatExtras(reserved: string): ChatExtras {
+/**
+ * 화면의 / 메뉴 · @ 메뉴에 보일 것. repo = 그 대화가 받는 저장소 스킬의 저장소 (12/5 할 일 32):
+ * 에이전트가 받는 것과 같게 이름이 같으면 사용자 스킬만 둔다 (skillsPluginDir)
+ */
+export function chatExtras(reserved: string, repo?: string): ChatExtras {
+  const mine = userSkills()
+  const theirs = repo ? repoSkills(repo).filter((r) => !mine.some((u) => u.id === r.id)) : []
   return {
-    skills: userSkills().map(({ name, description }) => ({ name, description })),
+    skills: [...mine.map(({ name, description }) => ({ name, description })), ...theirs.map(({ name, description }) => ({ name, description, repo: true }))],
     connectors: Object.entries(userConnectors(reserved)).map(([name, c]) => ({ name, type: c.type === 'http' || c.type === 'sse' ? c.type : c.url ? 'http' : 'stdio' })),
   }
 }

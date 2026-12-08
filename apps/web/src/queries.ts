@@ -99,7 +99,7 @@ export const qk = {
   devices: ['devices'] as const,
   /** 설정 › 고급 › 「여러 기기로 쓰기」 (12/2, multiDevice.ts) */
   multiDevice: ['multi-device'] as const,
-  agentExtras: ['agent-extras'] as const,
+  agentExtras: (rid: string) => ['agent-extras', rid] as const,
   /** 앱 피드백 (설정 폴더의 개인 저장소 사본. 프로젝트 알림과 상관없다) */
   feedback: ['feedback'] as const,
   /** 클라우드 피드백 처리 스위치: 피드백 알림에 같이 다시 받는다 (['feedback', …]) */
