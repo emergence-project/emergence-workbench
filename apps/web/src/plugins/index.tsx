@@ -2,7 +2,8 @@
  * 화면의 플러그인 등록부 (내장 플러그인, @rw/core plugins/manifest.ts, 2026-11-27 사용자 결정 "실험 기능을 플러그인으로 설치 · 제거").
  * 본체 화면은 플러그인 폴더를 직접 부르지 않고 이 파일만 부른다. 플러그인은 `plugins/<id>/`에 두고 아래 목록에 늘어놓는다.
  * 설치돼 있는지는 서버(GET /api/plugins)가 정한다. 받기 전에는 이름표의 기본값을 써서 깜박이지 않게 한다.
- * 꽂는 자리: 흐름이 쓰는 프로젝트 페이지 · 사이드바 줄 · 내 차례 · 첫 화면 위젯(12/5), 그리고 오른쪽 사이드바 「정보」의 절(info-section, 2026-11-29. 아직 쓰는 플러그인이 없다).
+ * 꽂는 자리: 흐름이 쓰는 프로젝트 페이지 · 사이드바 줄 · 내 차례 · 첫 화면 위젯(12/5), 에이전트 제안이 쓰는 피드백 화면의 갈래(12/2),
+ * 그리고 오른쪽 사이드바 「정보」의 절(info-section, 2026-11-29. 아직 쓰는 플러그인이 없다).
  */
 import { Component, type ComponentType, type ErrorInfo, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
@@ -46,8 +47,13 @@ export type PluginInfoTarget = ({ scope: 'project' } & ProjectInfoContext) | ({ 
 /** 프로젝트 첫 화면 「+ 위젯」에 오르는 위젯 하나 (12/5 격자 위젯). id는 @rw/core LAYOUT_WIDGETS.project에 있어야 배치에 남는다 */
 export interface PluginHomeWidget { id: string; title: () => string; desc: () => string; size: { w: number; h: number }; min: { w: number; h: number }; render: (rid: string) => ReactNode }
 
+/** 피드백 화면 가운데 갈래 하나 (12/2 에이전트 제안). useRaised = 사용자가 받을 것의 수(갈래 점 · 알림 종). enabled가 false면 서버에 묻지 않고 0 */
+export interface PluginFeedbackBranch { useRaised: (enabled: boolean) => number; Page: ComponentType<{ branches: ReactNode; focus?: string }> }
+
 export interface WebPlugin {
   manifest: PluginManifest
+  /** 피드백 화면의 갈래 (피드백 화면 · 알림 종이 usePluginFeedbackBranch로 부른다) */
+  feedbackBranch?: PluginFeedbackBranch
   /** 프로젝트 첫 화면의 위젯 (기본 배치에는 들지 않고 「+ 위젯」에서 더한다) */
   homeWidget?: PluginHomeWidget
   /** 프로젝트 안의 페이지 (router.ts의 page 이름) */
@@ -69,6 +75,16 @@ export const WEB_PLUGINS: readonly WebPlugin[] = [flowWeb, proposalsWeb]
 export function usePluginHomeWidgets(): PluginHomeWidget[] {
   const on = usePluginOn()
   return WEB_PLUGINS.flatMap((p) => p.homeWidget && on(p.manifest.id) ? [p.homeWidget] : [])
+}
+
+/** 피드백 화면 갈래를 낸 플러그인(지금은 에이전트 제안 하나). 꺼져 있으면 on false · raised 0 · Page null */
+export function usePluginFeedbackBranch(): { on: boolean; raised: number; Page: PluginFeedbackBranch['Page'] | null } {
+  const isOn = usePluginOn()
+  const plugin = WEB_PLUGINS.find((p) => p.feedbackBranch)
+  const on = !!plugin && isOn(plugin.manifest.id)
+  // 목록이 고정이라 부르는 훅이 바뀌지 않는다 (usePluginTurns와 같다)
+  const raised = plugin?.feedbackBranch?.useRaised(on) ?? 0
+  return { on, raised: on ? raised : 0, Page: on ? plugin!.feedbackBranch!.Page : null }
 }
 
 /** 이 컴퓨터의 설치 상태. 받기 전 · 받지 못하면 이름표의 기본값 */

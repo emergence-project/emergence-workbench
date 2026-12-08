@@ -777,8 +777,6 @@
         ],
         "seams": [
           "apps/server/src/plugins/index.ts",
-          "apps/web/src/FeedbackPage.tsx",
-          "apps/web/src/NoticeBell.tsx",
           "apps/web/src/main.tsx",
           "apps/web/src/plugins/index.tsx"
         ]

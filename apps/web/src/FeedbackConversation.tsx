@@ -15,8 +15,8 @@ import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 
 export const verdictName = (v: string) => REPLY[v] ?? label(v)
-/** 내 답의 태그: 저장 값 「반려」는 화면에서 「수정」(결과가 틀렸다, 12/2 시안 3절) */
-export const sayName = (v: string) => (v === '반려' ? t('수정', 'Revise') : verdictName(v))
+/** 내 답의 태그: 저장 값 「반려」는 화면에서 「수정」(결과가 틀렸다, 12/2 시안 3절). 이름은 REPLY 한 곳에 있다 */
+export const sayName = verdictName
 /** 앱의 대화가 남긴 글을 사용자가 카드의 「올리기」 · 확인 물음의 진행으로 맞다고 한 답의 이름: 만들라는 승인(진행)과 가른다 (12/2) */
 export const confirmName = () => t('글 확인', 'Text confirmed')
 /** 피드백을 남기는 사람의 GitHub 계정: 대화에 "나 (계정)"으로 */
