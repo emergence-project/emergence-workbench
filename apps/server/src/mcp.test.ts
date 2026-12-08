@@ -71,7 +71,7 @@ describe('MCP 입구 (읽기)', () => {
     const out = textOf(await client.callTool({ name: 'changes_since', arguments: { project: 'p' } }))
     expect(seen[0]!.url).toBe('POST /api/researches/p/changes/read')
     expect(seen[0]!.headers).toMatchObject({ 'x-rw-agent': 'claude-code', 'x-rw-account': 'acc-1' })
-    expect(out.split('\n')[0]).toMatch(/^변경사항 1 · since .* · this Mac: mini/)
+    expect(out.split('\n')[0]).toMatch(/^변경사항 1 · since .* · this computer: mini/)
     expect(out).toMatch(/- 노트 첫 노트 \(n1\) · 고침 · Kim · .* · 커밋 안 됨/)
   })
 
