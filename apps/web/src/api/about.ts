@@ -1,6 +1,6 @@
 // ---------- 소개 절 확인 기록 (피드백 폴더 about.yaml, 서버 routes/about.ts) ----------
 import { json, req, send } from './http'
-import type { AboutChanges, AboutCheckBody, AboutChecks, AgentGuide, AgentGuideSkills, ProtectedEdit, ProtectedList } from '@rw/core/contract/about'
+import type { AboutChanges, AboutCheckBody, AboutChecks, AgentGuide, AgentGuideSkills, ProtectedEdit, ProtectedList, ProtectedPicked } from '@rw/core/contract/about'
 
 export type { AboutChanges, AboutCheck, AboutChecks, AgentGuide } from '@rw/core/contract/about'
 
@@ -22,6 +22,8 @@ const screen = (init: RequestInit): RequestInit => { const headers = new Headers
 const edit = (r: Promise<Response>) => r.then((x) => json<ProtectedEdit>(x))
 export const protectedEdit = {
   get: () => edit(req(`${EDIT}/edit`)),
-  save: (groups: string[][]) => edit(req(`${EDIT}/edit`, screen(send('PUT', { groups })))),
+  save: (groups: string[][], labels?: string[]) => edit(req(`${EDIT}/edit`, screen(send('PUT', { groups, ...(labels && { labels }) })))),
+  /** Finder · 탐색기로 폴더를 고른다 (저장소 기준 · ~/ 꼴, 취소하면 null) */
+  pick: () => req(`${EDIT}/pick`, screen({ method: 'POST' })).then((x) => json<ProtectedPicked>(x)),
   dismiss: () => edit(req(`${EDIT}/edit`, screen({ method: 'DELETE' }))),
 }

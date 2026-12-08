@@ -47,11 +47,20 @@ export const FIXED_PROTECTED = ['.agents/', 'apps/web/src/about/principles/', 'g
 export const okProtectedPath = (p: string): boolean =>
   p.length <= 200 && /^(~\/)?[^\s`~/\\,*<>@][^\s`~\\,*<>@]*$/.test(p) && !p.split('/').some((s, i, a) => s === '..' || s === '.' || (s === '' && i < a.length - 1)) && (p.endsWith('/') || /\.[a-z]+$/i.test(p))
 
-/** 묶음마다의 경로를 바꾼 글. 묶음은 더하거나 빼지 못하고, 비울 수 없다 */
-export function editProtected(md: string, groups: readonly (readonly string[])[]): string {
+/** 묶음 설명으로 적을 수 있는 글: 한 줄, 목록 줄의 꼴(「설명: `경로`」)을 깨는 : 와 ` 는 안 된다 (12/8 설명 고치기) */
+export const okProtectedLabel = (l: string): boolean => l.length >= 1 && l.length <= 120 && l === l.trim() && !/[`:\n\r]/.test(l)
+
+/**
+ * 묶음마다의 경로(와 labels를 주면 한국어 설명)를 바꾼 글. 묶음은 더하거나 빼지 못하고, 비울 수 없다.
+ * 영어 줄이 있으면 경로만 함께 바꾸고 영어 설명은 그대로 둔다 (정본은 한국어뿐이다)
+ */
+export function editProtected(md: string, groups: readonly (readonly string[])[], labels?: readonly string[]): string {
   const at = pairs(md)
   const all = groups.flat()
   if (groups.length !== at.length || groups.some((g) => !g.length)) throw new Error('묶음마다 경로가 하나는 있어야 합니다')
+  if (labels && labels.length !== at.length) throw new Error('묶음마다 설명이 하나 있어야 합니다')
+  const badLabel = (labels ?? []).filter((l) => !okProtectedLabel(l))
+  if (badLabel.length) throw new Error(`묶음 설명은 한 줄로, : 와 \` 없이 120자까지 적습니다: ${badLabel.join(', ')}`)
   const bad = all.filter((p) => !okProtectedPath(p))
   if (bad.length) throw new Error(`경로 꼴이 틀렸습니다 (폴더는 /로 끝나고, 파일은 확장자가 있어야 합니다): ${bad.join(', ')}`)
   const gone = FIXED_PROTECTED.filter((p) => !all.includes(p))
@@ -59,9 +68,10 @@ export function editProtected(md: string, groups: readonly (readonly string[])[]
   if (new Set(all).size !== all.length) throw new Error('같은 경로가 두 번 있습니다')
   const lines = md.split('\n')
   at.forEach((p, i) => {
-    for (const r of p.en ? [p.ko, p.en] : [p.ko]) lines[r.at] = `  - ${r.label}: ${groups[i]!.map((x) => `\`${x}\``).join(', ')}`
+    for (const r of p.en ? [p.ko, p.en] : [p.ko]) lines[r.at] = `  - ${r === p.ko && labels ? labels[i] : r.label}: ${groups[i]!.map((x) => `\`${x}\``).join(', ')}`
   })
   const out = lines.join('\n')
   if (protectedPaths(out).join('\n') !== all.join('\n')) throw new Error('고친 목록을 다시 읽지 못했습니다')
+  if (labels && protectedGroups(out).some((g, i) => g.ko !== labels[i])) throw new Error('고친 설명을 다시 읽지 못했습니다')
   return out
 }

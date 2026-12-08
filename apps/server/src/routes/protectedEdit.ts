@@ -1,10 +1,13 @@
 // 보호 경로 목록 (12/4 D3)과 설정에서 고치기 (12/5 할 일 33, protectedEdit.ts)
+import os from 'node:os'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import * as C from '@rw/core/contract/about'
 import type { AppWork } from '../appWorktree.js'
 import { parseBody, replies } from '../contract.js'
 import { t } from '../i18n.js'
-import { protectedEditor, runningGroups } from '../protectedEdit.js'
+import { appFile } from '../agentPaths.js'
+import { chooseFolder } from '../materials.js'
+import { listPathOf, protectedEditor, runningGroups } from '../protectedEdit.js'
 import { readProtectedList } from '../protectedList.js'
 import { WorkbenchError } from '../workbench.js'
 import { fromScreen } from './claudeAccounts.js'
@@ -20,6 +23,16 @@ export function registerProtectedEdit(app: FastifyInstance, configDir: string, w
   // 앱 고치기 대화의 판정이 쓰는 목록과 같은 함수로 읽는다
   app.get('/api/agent-guide/protected', replies(C.ProtectedList), async (): Promise<C.ProtectedList> => ({ paths: readProtectedList(), groups: runningGroups(), editable: !!editor }))
   app.get('/api/agent-guide/protected/edit', replies(C.ProtectedEdit), async (): Promise<C.ProtectedEdit> => (editor ? editor.status() : { edit: null }))
-  app.put('/api/agent-guide/protected/edit', replies(C.ProtectedEdit), async (req): Promise<C.ProtectedEdit> => user(req).save(parseBody(C.ProtectedEditBody, req.body).groups))
+  app.put('/api/agent-guide/protected/edit', replies(C.ProtectedEdit), async (req): Promise<C.ProtectedEdit> => { const b = parseBody(C.ProtectedEditBody, req.body); return user(req).save(b.groups, b.labels) })
+  /** 경로 고르기 (12/8): 맥은 Finder, 윈도우는 탐색기의 폴더 고르기 창을 앱 저장소에서 연다 */
+  app.post('/api/agent-guide/protected/pick', replies(C.ProtectedPicked), async (req): Promise<C.ProtectedPicked> => {
+    user(req)
+    const root = appFile('')
+    const picked = await chooseFolder(t('보호할 폴더를 고르세요 (앱 저장소나 홈 폴더 안)', 'Choose a folder to protect (inside the app repository or your home folder)'), root)
+    if (picked === null) return { path: null }
+    const p = listPathOf(picked, root, os.homedir())
+    if (!p) throw new WorkbenchError(400, t(`앱 저장소나 홈 폴더 안의 폴더만 고를 수 있습니다: ${picked}`, `Only folders inside the app repository or your home folder: ${picked}`))
+    return { path: p }
+  })
   app.delete('/api/agent-guide/protected/edit', replies(C.ProtectedEdit), async (req): Promise<C.ProtectedEdit> => user(req).dismiss())
 }

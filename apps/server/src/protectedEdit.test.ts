@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PROTECTED_LIST_FILE, protectedGroups, protectedPaths } from '@rw/core'
 import { appFile } from './agentPaths.js'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
-import { editBody, protectedEditor } from './protectedEdit.js'
+import { editBody, listPathOf, protectedEditor } from './protectedEdit.js'
 import { registerProtectedEdit } from './routes/protectedEdit.js'
 
 const md = fs.readFileSync(appFile(PROTECTED_LIST_FILE), 'utf8')
@@ -87,6 +87,26 @@ describe('보호 목록을 설정에서 고치기', () => {
     fs.writeFileSync(path.join(tmp, 'protected-edit.json'), JSON.stringify({ id: 'x', dir, branch: 'claude/app-x', state: 'opening', pushing: true, added: ['a/'], removed: [] }))
     expect((await editor().status()).edit).toMatchObject({ state: 'waiting', pr: 1 })
   })
+  it('묶음 설명만 바꿔도 PR을 열고, 설명에 바뀐 설명을 적는다', async () => {
+    const e = editor()
+    const g = protectedGroups(md)
+    const labels = g.map((x, i) => (i === 0 ? `${x.ko} 고침` : x.ko))
+    expect(e.save(g.map((x) => [...x.paths]), labels).edit).toMatchObject({ added: [], removed: [], relabeled: [{ from: g[0]!.ko, to: `${g[0]!.ko} 고침` }] })
+    await e.idle()
+    expect(protectedGroups(submitted[0]!).map((x) => x.ko)).toEqual(labels)
+    expect(editBody([], [], '2026-12-08', [{ from: 'a', to: 'b' }])).toContain('「a」 → 「b」')
+  })
+  it('바뀐 것이 없거나 설명에 쓸 수 없는 글자가 있으면 거절한다', () => {
+    const g = protectedGroups(md)
+    expect(() => editor().save(g.map((x) => [...x.paths]), g.map((x) => x.ko))).toThrow()
+    expect(() => editor().save(g.map((x) => [...x.paths]), g.map((x, i) => (i ? x.ko : 'a: `b`')))).toThrow()
+  })
+  it('고른 폴더를 저장소 기준이나 ~/ 꼴로 바꾸고, 저장소 자체와 바깥은 거절한다', () => {
+    expect(listPathOf('/r/repo/docs/ports', '/r/repo', '/r')).toBe('docs/ports/')
+    expect(listPathOf('/r/.config/x', '/r/repo', '/r')).toBe('~/.config/x/')
+    expect(listPathOf('/r/repo', '/r/repo', '/r')).toBeNull()
+    expect(listPathOf('/elsewhere/x', '/r/repo', '/r')).toBeNull()
+  })
   it('PR 설명의 허락 줄이 CI(scripts/ci/protected.mjs)의 꼴이다', () => expect(editBody(['a/'], [], '2026-12-05')).toMatch(/^허락:[ \t]*\S/m))
   it('화면의 머리가 없거나 에이전트의 표시가 있으면 거절한다', async () => {
     const app = Fastify()
@@ -96,8 +116,9 @@ describe('보호 목록을 설정에서 고치기', () => {
       const r = await Promise.all([
         app.inject({ method: 'PUT', url: '/api/agent-guide/protected/edit', headers, payload: { groups: groups() } }),
         app.inject({ method: 'DELETE', url: '/api/agent-guide/protected/edit', headers }),
+        app.inject({ method: 'POST', url: '/api/agent-guide/protected/pick', headers }),
       ])
-      expect(r.map((x) => x.statusCode)).toEqual([403, 403])
+      expect(r.map((x) => x.statusCode)).toEqual([403, 403, 403])
     }
     await app.close()
   })

@@ -109,6 +109,9 @@
 .pp-paths code { overflow-wrap: anywhere; }
 .pp-path { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .pp-add input { flex: 1 1 200px; min-width: 0; }
+.pp-name.input { flex: 1 1 100%; min-width: 0; font-size: var(--fs-sm); }
+.pp-path-input { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: var(--fs-sm); max-width: 100%; padding: 2px var(--sp-1); }
+.pp-fixed { color: var(--text-2); }
 .pp-state { align-items: center; margin-bottom: var(--sp-2); }
 .pp-state > code { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
 .guide-pick { display: block; margin: var(--sp-2) 0; font-size: var(--fs-sm); }
