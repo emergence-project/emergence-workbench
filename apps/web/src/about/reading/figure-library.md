@@ -5,7 +5,7 @@ tier: core
 status: done
 definition: layout/library
 component: 작업물
-title: { ko: 그림 라이브러리, en: Figure library }
+title: { ko: 그림, en: Figures }
 goal:
   ko: 사용자는 노트에 넣는 그림을 공용과 프로젝트 전용으로 나누어 한 목록에서 찾고, 이름 · 설명 · 분류를 고친다.
   en: The user finds the figures that they put in notes in one list, split into shared and project figures, and edits their names, descriptions and subjects.
