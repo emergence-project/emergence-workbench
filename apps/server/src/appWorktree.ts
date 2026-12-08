@@ -6,7 +6,7 @@
  * 작업 폴더는 끝난 대화(PR을 합쳤거나 보관한 것)에서 잃을 것이 없을 때 저절로 치우고(tidy, appWorktreeTidy.ts, 11/25), 대화를 지우면 고치던 것이 있어도 치운다.
  * 브랜치는 커밋이 모두 main이나 끝난 PR에 있을 때만 함께 지운다. 시안(mockups/)은 치울 때 앱 설정 폴더에 남긴다.
  */
-import { execFile } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -17,6 +17,7 @@ import { clean, keepMockups, keptMockups, pushed, restoreMockups, type Gh } from
 import { git, GIT_TIMEOUT } from './git.js'
 import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
 import { t } from './i18n.js'
+import type { OtherAppEntry, Warn } from './otherAppsConfig.js'
 import { WorkbenchError } from './workbench.js'
 
 const exec = promisify(execFile)
@@ -167,32 +168,61 @@ export function ciCovers(file: string, rules: string[]): boolean {
 }
 export const THIS_APP: AppProfile = { name: 'Emergence Workbench', checks: LOCAL_CHECKS, about: true, shotsWorkflow: 'ci.yml', highRisk: HIGH_RISK_AREAS, ciPaths: ['**', '!*.md', '!docs/', 'fixtures/', 'templates/', 'apps/web/src/about/'] }
 
+/** 저장소 주소를 견줄 꼴로: https · ssh · scp 꼴의 같은 저장소가 같은 글이 된다 (host/owner/repo, 소문자, 끝의 .git · / 없음) */
+export function originKey(url: string): string {
+  let u = url.trim()
+  const scp = u.match(/^(?:[^@/\s]+@)?([^:/\s]+):(?!\/)(.+)$/)
+  if (scp && !/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) u = `${scp[1]}/${scp[2]}`
+  else u = u.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/^[^@/]*@/, '').replace(/^([^/:]+):\d+\//, '$1/')
+  return u.replace(/\/+$/, '').replace(/\.git$/i, '').replace(/\/+$/, '').toLowerCase()
+}
+/** 실제 경로: native는 대소문자를 디스크의 것으로 맞춘다 (대소문자를 가리지 않는 맥에서 /…/App과 /…/app이 같은 폴더) */
+const real = (p: string) => { try { return fs.realpathSync.native(p) } catch { return path.resolve(p) } }
+/** a와 b가 같은 폴더이거나 한쪽이 다른 쪽 안 */
+const nested = (a: string, b: string) => [path.relative(a, b), path.relative(b, a)].some((r) => r === '' || (!r.startsWith('..') && !path.isAbsolute(r)))
+/** 저장소의 정체: origin(견줄 꼴) · 공통 git 폴더(실제 경로, worktree도 본 저장소의 것) · 첫 커밋들(fork · 다른 주소의 clone도 같다). git으로 읽지 못하면 undefined */
+export interface RepoIdentity { origin?: string; commonDir: string; rootCommits: string[] }
+const gitOut = (dir: string, args: string[]): string | undefined => {
+  try { return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return undefined }
+}
+export function repoIdentity(dir: string): RepoIdentity | undefined {
+  const common = gitOut(dir, ['rev-parse', '--git-common-dir'])
+  if (!common) return undefined
+  const origin = gitOut(dir, ['remote', 'get-url', 'origin'])
+  return { ...(origin && { origin: originKey(origin) }), commonDir: real(path.resolve(dir, common)), rootCommits: (gitOut(dir, ['rev-list', '--max-parents=0', 'HEAD']) ?? '').split('\n').filter(Boolean) }
+}
 /**
- * 다른 앱: id · 이름 · 옆의 폴더 이름. 그 폴더가 git 저장소일 때만 쓴다.
- * beside = 그 옆에서 찾는 폴더: 작업 폴더가 있으면 그것, 없으면 앱 저장소 (workFolder.ts startRoot, 12/1). 검사 스크립트는 늘 도는 앱(appRoot)의 것을 쓴다
+ * 다른 앱 (12/8 사용자 결정 「다른 앱 목록을 사용자 설정으로」): 설정(other-apps.yaml, otherAppsConfig.ts)이 검사한 줄 가운데 그 폴더가 git 저장소인 것만.
+ * 공개 코드에는 특정 앱을 두지 않는다. 검사 명령 args의 "{appRoot}"는 도는 앱 저장소(appRoot)로 바꾼다 (args에서만).
+ * 이 앱을 가리키는 줄은 버린다 (12/8 독립 검토 「높음」: 그 프로필에는 고위험 관문이 없어, 이 앱의 PR이 관문 · CI 없이 합쳐진다):
+ * 실제 경로가 앱 저장소 · 작업 폴더와 같거나 그 안 · 위인 것, 같은 공통 git 폴더(worktree) · 같은 origin · 같은 첫 커밋(fork · 다른 주소의 clone), 이름이 이 앱 이름인 것, git으로 읽지 못한 것.
+ * 이 앱의 origin · 첫 커밋을 읽지 못하면 모두 버린다 (모르면 막는 쪽).
+ * 프로필은 칸을 골라 만든다: 설정으로 고위험 영역 · 소개 조각 · 그림 워크플로를 둘 수 없다
  */
-export function otherApps(appRoot: string, beside: string = appRoot): (AppProfile & { id: string; root: string })[] {
-  const qcad = path.join(path.dirname(beside), 'quantum_cad')
-  const project = 'code-space/qcad-gravity-sensing'
-  return [{
-    id: 'qcad', name: 'QuantumCAD', root: qcad, about: false,
-    // qcad-verify.yml의 paths. 러너는 맥미니 하나: 전체 실행 약 16분에 줄도 서서 30분까지 기다리고, 대화는 둘까지
-    ciPaths: [`${project}/`, '.github/workflows/qcad-verify.yml'], ciWaitMin: 30, selfHosted: true, maxChats: 2,
-    checks: [
-      // 작업 문서 · 결정 기록의 공통 형식 (docs/repo-format.md, 이 앱의 agent:check)
-      { name: 'agent-check', needs: 'workbench', cmd: 'node', args: [path.join(appRoot, 'scripts/agent-check.mjs'), '.'] },
-      // 등록한 도구마다 리본 자리가 하나
-      { name: 'tool-slots', needs: `${project}/scripts/check-tool-slots.py`, cmd: 'uv', args: ['run', '--directory', project, '--locked', 'python', 'scripts/check-tool-slots.py'], env: { UV_PYTHON: '3.12' } },
-    ],
-    brief: [
-      `The app lives in ${project}/ (FastAPI server, React screens in apps/web, packages/). Read AGENTS.md at the repository root and ${project}/README.md first; they win over anything general here.`,
-      `Set UV_PYTHON=3.12 for uv. Run only the Python tests your change reaches: \`uv run --locked python scripts/select-tests.py <changed paths>\` in ${project} prints them (ALL, NONE or files), then \`uv run --locked pytest -n auto <files>\`. Screens: \`pnpm typecheck\` and \`pnpm exec vitest run\` in ${project}/apps/web.`,
-      'CI is qcad-verify on the maintainer\'s Mac mini runner: one runner, so checks queue; a run takes minutes for small changes and about 16 minutes when everything runs. Wait with app_checks wait: 30 instead of submitting again.',
-      'One open pull request per area (subsurface and gravity / quantum sensor / shared UI), one feature per pull request; if the task is a new feature, state up to three acceptance criteria in your first report before building.',
-      'Changes only outside the app folder (workbench/ tasks, docs) get no CI: app_checks then reports a SKIPPED row and app_merge merges on the local checks.',
-      'This repository is private, but keep secrets and personal data out of commits.',
-    ],
-  }].filter((a) => fs.existsSync(path.join(a.root, '.git')))
+export function otherApps(entries: readonly OtherAppEntry[], appRoot: string, opts: { workFolder?: string; warn?: Warn; identityOf?: (dir: string) => RepoIdentity | undefined } = {}): (AppProfile & { id: string; root: string })[] {
+  const warn = opts.warn ?? ((m: string) => console.warn(m)), identityOf = opts.identityOf ?? repoIdentity
+  if (!entries.length) return []
+  const me = identityOf(appRoot)
+  // 이 앱의 정체를 모르면 견줄 수 없다: 하나도 쓰지 않는다 (12/8 재검토: 모를 때 통과시키지 않음)
+  if (!me?.origin || !me.rootCommits.length) { warn('[other-apps] all entries ignored: cannot read this app repository\'s origin and root commit'); return [] }
+  const mine = [appRoot, ...(opts.workFolder ? [opts.workFolder] : [])].map(real)
+  return entries.flatMap((a) => {
+    if (!fs.existsSync(path.join(a.root, '.git'))) return []
+    const it = identityOf(a.root)
+    const why = a.name.trim().toLowerCase() === THIS_APP.name.toLowerCase() ? 'its name is this app\'s'
+      : mine.some((m) => nested(m, real(a.root))) ? 'its root is this app\'s repository or work folder, or inside or above one'
+      : !it ? 'cannot read its git repository'
+      : it.commonDir === me.commonDir ? 'it is a worktree of this app\'s repository'
+      : it.origin === me.origin ? 'its origin is this app\'s repository'
+      : it.rootCommits.some((c) => me.rootCommits.includes(c)) ? 'it shares a root commit with this app (a fork or another clone)' : undefined
+    if (why) { warn(`[other-apps] ${a.id} ignored: ${why}`); return [] }
+    return [{
+      id: a.id, name: a.name, root: a.root, about: false,
+      checks: a.checks.map((c) => ({ name: c.name, needs: c.needs, cmd: c.cmd, args: c.args.map((x) => x.split('{appRoot}').join(appRoot)), ...(c.env && { env: c.env }) })),
+      ...(a.brief && { brief: a.brief }), ...(a.ciPaths && { ciPaths: a.ciPaths }), ...(a.ciWaitMin && { ciWaitMin: a.ciWaitMin }),
+      ...(a.selfHosted !== undefined && { selfHosted: a.selfHosted }), ...(a.maxChats && { maxChats: a.maxChats }),
+    }]
+  })
 }
 
 /**

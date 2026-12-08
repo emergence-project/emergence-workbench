@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { judge, type PolicyCtx } from './agentPolicy.js'
 import { appWorktrees, otherApps, THIS_APP, type AppProfile } from './appWorktree.js'
+import { otherAppsOf } from './otherAppsConfig.js'
 import { HIGH_RISK as RULES_TEXT } from './centralRules.js'
 import { criticalCard } from './critical.js'
 import { HIGH_RISK, HIGH_RISK_AREAS, highRiskFiles, mergeGuard, prRisk, RISK_KEY, riskAreaOf, riskAsk, type MergeRisk } from './highRisk.js'
@@ -171,7 +172,16 @@ describe('관문 (appWorktree merge: 합치는 모든 길이 지난다)', () => 
     expect(f.calls.map((c) => c.join(' '))).toEqual(['pr list --state open --head claude/app-x --json number,url', 'pr view 7 --json title,headRefOid', `pr merge 7 --squash --subject 고침 (#7) --match-head-commit ${HEAD}`, 'pr view 7 --json mergeCommit'])
     expect(await work(f.gh, other).risk!(DIR, 'claude/app-x')).toBeUndefined()
     expect(THIS_APP.highRisk).toBe(HIGH_RISK_AREAS)
-    for (const a of otherApps(path.join(os.tmpdir(), 'rw-no-such-root'))) expect(a.highRisk).toBeUndefined()
+    // 설정의 다른 앱은 고위험 칸을 가질 수 없다 (otherAppsConfig.ts OtherAppEntry가 모르는 칸을 버리고, otherApps가 칸을 골라 프로필을 만든다)
+    const otherRoot = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-other-risk-'))
+    fs.mkdirSync(path.join(otherRoot, '.git'))
+    const [p] = otherApps([{ id: 'x', name: 'X', root: otherRoot, checks: [], ...{ highRisk: HIGH_RISK_AREAS, about: true } }], path.join(os.tmpdir(), 'rw-no-such-root'),
+      { identityOf: (d) => (d === otherRoot ? { origin: 'github.com/owner/other', commonDir: `${d}/.git`, rootCommits: ['r1'] } : { origin: 'github.com/owner/app', commonDir: '/app/.git', rootCommits: ['r0'] }) })
+    expect(p).toBeDefined()
+    expect(p!.highRisk).toBeUndefined()
+    expect(p!.about).toBe(false)
+    fs.rmSync(otherRoot, { recursive: true, force: true })
+    expect(otherAppsOf([{ id: 'x', name: 'X', root: os.tmpdir(), highRisk: HIGH_RISK_AREAS }], () => {})).toEqual([])
   })
 })
 
