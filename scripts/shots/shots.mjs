@@ -29,6 +29,9 @@ if (options.help) { console.log(SHOTS_HELP); process.exit(0) }
 // SHOTS_ONLY=이름,이름: 그 화면만 찍는다 (고친 화면만 빨리 다시 볼 때. 앞 화면이 남긴 상태에 기대는 화면은 전체를 찍어야 같다)
 const only = new Set((process.env.SHOTS_ONLY ?? '').split(',').map((x) => x.trim()).filter(Boolean))
 const SCREENS = selectScreens(options.sample).filter(([name]) => !only.size || only.has(name))
+/** 모든 화면 뒤에 따로 찍는 것 (아래 「보관함의 중앙 묶음」) */
+const LAST = 'agent-archive-central'
+const taken = []
 const PHONES = PHONE_SCREENS.filter(([name]) => !only.size || only.has(name))
 console.log(`화면 검사: ${options.viewport.width}×${options.viewport.height}${options.scale === 1 ? ' · 1x' : ''} · ${options.theme} · ${options.sample} · ${SCREENS.length}개`)
 
@@ -881,13 +884,36 @@ try {
       console.log(`찍음 ${name}`)
     }
   }
+  // 보관함 「전체」의 「중앙」 묶음 (#942, 12/8에 더함): 옛 중앙은 중앙을 새로 시작해야 생기고 그러면 뒤 화면의 중앙이 바뀌므로, 모든 화면 뒤에 찍는다
+  if (options.sample !== 'subjects' && (!only.size || only.has(LAST))) {
+    current = LAST
+    const json = { 'content-type': 'application/json', 'x-rw-lang': options.lang }
+    if (!central) {
+      const res = await fetch(`${base}api/agent-central/messages`, { method: 'POST', headers: json, body: JSON.stringify({ text: options.lang === 'en' ? 'Tidy section 2 of the Kempe note' : '켐페 노트 2절 다듬어 줘' }) })
+      central = res.ok ? (await res.json()).chat.id : ''
+      for (let i = 0; central && i < 60; i++) { const c = (await (await fetch(`${base}api/agent-chats/${central}`)).json()).chat; if (c.state === 'idle' || c.state === 'waiting') break; await new Promise((r) => setTimeout(r, 100)) }
+    }
+    const draft = await (await fetch(`${base}api/agent-central/fresh`)).json()
+    const res = await fetch(`${base}api/agent-central/fresh`, { method: 'POST', headers: json, body: JSON.stringify({ from: draft.id, text: draft.text }) })
+    if (!res.ok) problems.push(`${LAST}: 중앙을 새로 시작하지 못함 (${res.status})`)
+    await page.goto(base)
+    await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"'))
+    await page.goto(base + '#/agent')
+    await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' })
+    await page.waitForLoadState('networkidle')
+    await page.locator('[data-ui="보관함 묶음"][data-ui-item="중앙"], [data-ui="보관함 묶음"][data-ui-item="Central"]').first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${LAST}: 보관함의 중앙 묶음 없음`))
+    await page.screenshot({ path: path.join(out, `${LAST}.png`) })
+    await page.evaluate(() => localStorage.removeItem('rw-agent-filter'))
+    taken.push(LAST)
+    console.log(`찍음 ${LAST}`)
+  }
   await browser.close()
 } finally {
   server.kill()
 }
 // 바이트까지 같은 그림은 찍으려던 상태가 안 찍힌 것일 수 있다 (11/29 점검: 앞 화면의 시트 · 칸이 남아 세 쌍이 같았다). 실패가 아니라 알림
 const sameShots = new Map()
-for (const [name] of [...SCREENS, ...(options.sample === 'subjects' ? [] : PHONES)]) {
+for (const [name] of [...SCREENS, ...(options.sample === 'subjects' ? [] : PHONES), ...taken.map((x) => [x])]) {
   const file = path.join(out, `${name}.png`)
   if (!fs.existsSync(file)) continue
   const key = createHash('sha1').update(fs.readFileSync(file)).digest('hex')
@@ -900,7 +926,7 @@ if (problems.length) {
   console.error(`\n화면 오류 ${problems.length}건:\n${problems.map((p) => `  - ${p}`).join('\n')}`)
   process.exit(1)
 }
-console.log(`\n화면 ${SCREENS.length + (options.sample === 'subjects' ? 0 : PHONES.length)}개를 찍었습니다: ${path.relative(root, out)}/`)
+console.log(`\n화면 ${SCREENS.length + (options.sample === 'subjects' ? 0 : PHONES.length) + taken.length}개를 찍었습니다: ${path.relative(root, out)}/`)
 
 /**
  * 첫 화면 배치 고치기를 손처럼 해 본다 (12/5 격자 위젯): 확인 항목(work)을 ⋮⋮로 맨 왼쪽 칸에 끌어 놓고, 주제의 모서리를 한 칸 왼쪽으로 끌고,
