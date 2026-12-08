@@ -1,12 +1,13 @@
 /** 앱 설정의 모양 · 태그와 프로젝트 성격 값 · 이름 만들기 (registry.ts에서 나눔) */
 import fs from 'node:fs'
 import path from 'node:path'
-import { writeYaml } from './yamlFile.js'
+import { readYaml, writeYaml } from './yamlFile.js'
 import type { AgentSettings, SyncSettings, Author, LatexTemplate, Person, PluginStates, UiSettings } from '@rw/core'
 import type { TexDefinitions } from './library.js'
 import type { Engine } from './latex.js'
 import type { ProjectColor, ProjectKind, ProjectState } from '@rw/core/contract/research'
 import { TutorialSaved } from '@rw/core/contract/tutorial'
+import { z } from 'zod'
 
 /**
  * 이 컴퓨터에만 있는 앱 설정 (~/.config/research-workspace/config.yaml).
@@ -175,4 +176,59 @@ export function markFirstRun(configDir: string, now = new Date()): boolean {
   fs.mkdirSync(configDir, { recursive: true })
   writeYaml(path.join(configDir, 'config.yaml'), { firstRun: now.toISOString() }, { header: CONFIG_HEADER })
   return true
+}
+
+/**
+ * 설정의 다른 앱 한 줄 (12/8): appWorktree.ts AppProfile에서 사용자가 정할 수 있는 칸만. 고위험 영역(highRisk)은 설정으로 둘 수 없다.
+ * checks의 명령은 그대로 실행된다: 설정 파일은 사용자 것(보호 경로 ~/.config/research-workspace/)이라 사용자와 같은 신뢰로 본다.
+ * args의 "{appRoot}"는 도는 앱 저장소 경로로 바꾼다 (그 앱의 검사 스크립트를 부를 때)
+ */
+const text = z.string().min(1).max(4000)
+const OtherAppCheck = z.strictObject({
+  name: z.string().regex(/^[\w.-]{1,60}$/),
+  /** 이 파일 · 폴더가 그 앱 저장소에 있을 때만 돈다 (저장소 기준 상대 경로) */
+  needs: z.string().min(1).max(500).refine((p) => !path.isAbsolute(p) && !p.split(/[\\/]/).includes('..'), 'relative path inside the app'),
+  cmd: z.string().min(1).max(500),
+  args: z.array(text).max(50).default([]),
+  env: z.record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/), z.string().max(4000)).optional(),
+})
+export const OtherAppEntry = z.strictObject({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),
+  name: z.string().min(1).max(80),
+  /** 그 앱 저장소의 절대 경로. .git이 있을 때만 쓴다 */
+  root: z.string().refine((p) => path.isAbsolute(p), 'absolute path'),
+  about: z.boolean().default(false),
+  shotsWorkflow: z.string().min(1).max(200).optional(),
+  brief: z.array(text).max(30).optional(),
+  ciPaths: z.array(z.string().min(1).max(500)).max(100).optional(),
+  ciWaitMin: z.number().int().min(1).max(240).optional(),
+  selfHosted: z.boolean().optional(),
+  maxChats: z.number().int().min(1).max(20).optional(),
+  checks: z.array(OtherAppCheck).max(20).default([]),
+})
+export type OtherAppEntry = z.infer<typeof OtherAppEntry>
+
+/**
+ * 이 컴퓨터 설정(config.yaml)의 otherApps에서 쓸 줄만 (12/8). Registry(AppConfig · CONFIG_KEYS)에 넣지 않고 파일에서 바로 읽는다 (personalRepo.ts와 같은 길):
+ * 앱이 모르는 맨 위 키라 설정을 저장해도 사용자가 적은 그대로(틀린 줄 포함) 남고, 앱 화면 · 에이전트에는 이 키를 쓰는 길이 없다
+ */
+export function otherAppsIn(configDir: string, warn?: (msg: string) => void): OtherAppEntry[] {
+  let raw: unknown
+  try { raw = readYaml(path.join(configDir, 'config.yaml')) } catch { return [] }
+  const doc = z.object({ otherApps: z.unknown() }).safeParse(raw)
+  return otherAppsOf(doc.success ? doc.data.otherApps : undefined, warn)
+}
+
+/** 설정의 otherApps 값에서 쓸 줄만 (틀린 줄 · 이 앱과 같은 id · 겹친 id는 버리고 warn으로 알린다) */
+export function otherAppsOf(raw: unknown, warn: (msg: string) => void = (m) => console.warn(m)): OtherAppEntry[] {
+  if (raw === undefined || raw === null) return []
+  if (!Array.isArray(raw)) { warn('[config] otherApps is not a list: ignored'); return [] }
+  const out: OtherAppEntry[] = []
+  raw.forEach((item, i) => {
+    const r = OtherAppEntry.safeParse(item)
+    if (!r.success) { warn(`[config] otherApps[${i}] ignored: ${r.error.issues.map((x) => `${x.path.join('.') || '(entry)'}: ${x.message}`).join('; ')}`); return }
+    if (out.some((a) => a.id === r.data.id)) { warn(`[config] otherApps[${i}] ignored: duplicate id ${r.data.id}`); return }
+    out.push(r.data)
+  })
+  return out
 }

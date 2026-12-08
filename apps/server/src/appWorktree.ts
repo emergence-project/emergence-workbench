@@ -17,6 +17,7 @@ import { clean, keepMockups, keptMockups, pushed, restoreMockups, type Gh } from
 import { git, GIT_TIMEOUT } from './git.js'
 import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
 import { t } from './i18n.js'
+import type { OtherAppEntry } from './registryConfig.js'
 import { WorkbenchError } from './workbench.js'
 
 const exec = promisify(execFile)
@@ -168,31 +169,13 @@ export function ciCovers(file: string, rules: string[]): boolean {
 export const THIS_APP: AppProfile = { name: 'Emergence Workbench', checks: LOCAL_CHECKS, about: true, shotsWorkflow: 'ci.yml', highRisk: HIGH_RISK_AREAS, ciPaths: ['**', '!*.md', '!docs/', 'fixtures/', 'templates/', 'apps/web/src/about/'] }
 
 /**
- * 다른 앱: id · 이름 · 옆의 폴더 이름. 그 폴더가 git 저장소일 때만 쓴다.
- * beside = 그 옆에서 찾는 폴더: 작업 폴더가 있으면 그것, 없으면 앱 저장소 (workFolder.ts startRoot, 12/1). 검사 스크립트는 늘 도는 앱(appRoot)의 것을 쓴다
+ * 다른 앱 (12/8 사용자 결정 「다른 앱 목록을 사용자 설정으로」): 설정(config.yaml otherApps, registryConfig.ts otherAppsOf)이 검사한 줄 가운데
+ * 그 폴더가 git 저장소인 것만. 공개 코드에는 특정 앱을 두지 않는다. 검사 명령 args의 "{appRoot}"는 도는 앱 저장소(appRoot)로 바꾼다
  */
-export function otherApps(appRoot: string, beside: string = appRoot): (AppProfile & { id: string; root: string })[] {
-  const qcad = path.join(path.dirname(beside), 'quantum_cad')
-  const project = 'code-space/qcad-gravity-sensing'
-  return [{
-    id: 'qcad', name: 'QuantumCAD', root: qcad, about: false,
-    // qcad-verify.yml의 paths. 러너는 맥미니 하나: 전체 실행 약 16분에 줄도 서서 30분까지 기다리고, 대화는 둘까지
-    ciPaths: [`${project}/`, '.github/workflows/qcad-verify.yml'], ciWaitMin: 30, selfHosted: true, maxChats: 2,
-    checks: [
-      // 작업 문서 · 결정 기록의 공통 형식 (docs/repo-format.md, 이 앱의 agent:check)
-      { name: 'agent-check', needs: 'workbench', cmd: 'node', args: [path.join(appRoot, 'scripts/agent-check.mjs'), '.'] },
-      // 등록한 도구마다 리본 자리가 하나
-      { name: 'tool-slots', needs: `${project}/scripts/check-tool-slots.py`, cmd: 'uv', args: ['run', '--directory', project, '--locked', 'python', 'scripts/check-tool-slots.py'], env: { UV_PYTHON: '3.12' } },
-    ],
-    brief: [
-      `The app lives in ${project}/ (FastAPI server, React screens in apps/web, packages/). Read AGENTS.md at the repository root and ${project}/README.md first; they win over anything general here.`,
-      `Set UV_PYTHON=3.12 for uv. Run only the Python tests your change reaches: \`uv run --locked python scripts/select-tests.py <changed paths>\` in ${project} prints them (ALL, NONE or files), then \`uv run --locked pytest -n auto <files>\`. Screens: \`pnpm typecheck\` and \`pnpm exec vitest run\` in ${project}/apps/web.`,
-      'CI is qcad-verify on the maintainer\'s Mac mini runner: one runner, so checks queue; a run takes minutes for small changes and about 16 minutes when everything runs. Wait with app_checks wait: 30 instead of submitting again.',
-      'One open pull request per area (subsurface and gravity / quantum sensor / shared UI), one feature per pull request; if the task is a new feature, state up to three acceptance criteria in your first report before building.',
-      'Changes only outside the app folder (workbench/ tasks, docs) get no CI: app_checks then reports a SKIPPED row and app_merge merges on the local checks.',
-      'This repository is private, but keep secrets and personal data out of commits.',
-    ],
-  }].filter((a) => fs.existsSync(path.join(a.root, '.git')))
+export function otherApps(entries: readonly OtherAppEntry[], appRoot: string): (AppProfile & { id: string; root: string })[] {
+  return entries
+    .filter((a) => fs.existsSync(path.join(a.root, '.git')))
+    .map((a) => ({ ...a, checks: a.checks.map((c) => ({ ...c, args: c.args.map((x) => x.split('{appRoot}').join(appRoot)) })) }))
 }
 
 /**

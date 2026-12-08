@@ -1,4 +1,4 @@
-// 앱 폴더와 작업 폴더 (12/1, 이슈 #880): 작업 폴더가 있음 · 없음 · 적혔지만 사라짐 · 저장소 아님에서 중앙 대화 · 터미널의 시작 폴더와 옆 저장소 찾기
+// 앱 폴더와 작업 폴더 (12/1, 이슈 #880): 작업 폴더가 있음 · 없음 · 적혔지만 사라짐 · 저장소 아님에서 중앙 대화 · 터미널의 시작 폴더
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -6,7 +6,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunEvent, RunInput } from './agentRun.js'
 import { buildApp } from './app.js'
-import { otherApps, sampleAppWork } from './appWorktree.js'
+import { sampleAppWork } from './appWorktree.js'
 import { Registry } from './registry.js'
 import { folderFor } from './terminal.js'
 import { startRoot, workFolderOf } from './workFolder.js'
@@ -85,20 +85,6 @@ describe('작업 폴더 판정', () => {
     expect(folderFor('_central', { appRoot: startRoot(undefined, work), repoPath })).toBeNull()
   })
 
-  it('옆 저장소: 작업 폴더가 있으면 그 옆에서, 없으면 앱 폴더 옆에서 찾고, 검사 스크립트는 도는 앱의 것', () => {
-    makeWork()
-    expect(otherApps(appRoot, startRoot(appRoot, work))).toEqual([])
-    const beside = path.join(tmp, 'code', 'quantum_cad')
-    fs.mkdirSync(path.join(beside, '.git'), { recursive: true })
-    const q = otherApps(appRoot, startRoot(appRoot, work))[0]!
-    expect(q.root).toBe(beside)
-    expect(q.checks.find((c) => c.name === 'agent-check')!.args[0]).toBe(path.join(appRoot, 'scripts/agent-check.mjs'))
-    // 작업 폴더가 없는 맥 · 사라진 맥: 지금처럼 앱 폴더 옆 (여기에는 없다)
-    expect(otherApps(appRoot, startRoot(appRoot, undefined))).toEqual([])
-    expect(otherApps(appRoot, startRoot(appRoot, path.join(tmp, 'gone')))).toEqual([])
-    expect(otherApps(appRoot)).toEqual([])
-    fs.rmSync(beside, { recursive: true })
-  })
 
   it('설정 파일: 절대 경로만 읽고, 지우면 키가 없어진다', () => {
     const configDir = path.join(tmp, 'config-registry')

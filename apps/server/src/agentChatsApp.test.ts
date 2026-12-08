@@ -7,6 +7,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { appBriefFor, fileEditOf, judge, partsOfPatch, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
 import { aboutFragment, appBranch, personalReadable, appWorktrees, checkRowsOfError, ciCovers, localChecks, otherApps, sampleAppWork, THIS_APP, type AppWork } from './appWorktree.js'
+import { otherAppsIn, otherAppsOf } from './registryConfig.js'
+import { Registry } from './registry.js'
+import YAML from 'yaml'
 
 const repo = '/w/app-1'
 const W = 'mcp__workbench__'
@@ -247,16 +250,55 @@ describe('앱 고치기 대화 API', () => {
 })
 
 describe('다른 앱 고치기 (11/20)', () => {
-  it('앱 저장소 옆에 받아 둔 앱만 찾는다', () => {
+  it('설정에 적은 앱 가운데 git 저장소인 것만 쓰고, 검사 인자의 {appRoot}를 도는 앱 저장소로 바꾼다 (12/8)', () => {
     const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-other-'))
-    const me = path.join(tmp, 'emergence-workbench')
+    const me = path.join(tmp, 'emergence-workbench'), other = path.join(tmp, 'other-app')
     fs.mkdirSync(me)
-    expect(otherApps(me)).toEqual([])
-    fs.mkdirSync(path.join(tmp, 'quantum_cad', '.git'), { recursive: true })
-    const q = otherApps(me)[0]!
-    expect(q).toMatchObject({ id: 'qcad', name: 'QuantumCAD', root: path.join(tmp, 'quantum_cad'), about: false })
-    expect(q.checks.map((c) => c.name)).toEqual(['agent-check', 'tool-slots'])
+    const entries = otherAppsOf([{ id: 'other', name: 'Other App', root: other, ciWaitMin: 30, selfHosted: true, maxChats: 2,
+      checks: [{ name: 'agent-check', needs: 'workbench', cmd: 'node', args: ['{appRoot}/scripts/agent-check.mjs', '.'] }, { name: 'slots', needs: 'x.py', cmd: 'uv', args: ['run', 'x.py'], env: { UV_PYTHON: '3.12' } }] }])
+    expect(otherApps(entries, me)).toEqual([])
+    expect(otherApps([], me)).toEqual([])
+    fs.mkdirSync(path.join(other, '.git'), { recursive: true })
+    const q = otherApps(entries, me)[0]!
+    expect(q).toMatchObject({ id: 'other', name: 'Other App', root: other, about: false, ciWaitMin: 30, selfHosted: true, maxChats: 2 })
+    expect(q.checks.map((c) => c.name)).toEqual(['agent-check', 'slots'])
+    expect(q.checks[0]!.args).toEqual([`${me}/scripts/agent-check.mjs`, '.'])
+    expect(q.checks[1]!.env).toEqual({ UV_PYTHON: '3.12' })
     fs.rmSync(tmp, { recursive: true, force: true })
+  })
+  it('설정의 틀린 줄은 버리고 알린다: 모르는 칸 · 상대 root · 나쁜 id · 겹친 id · 고위험 칸 · 밖을 가리키는 needs (12/8)', () => {
+    const warns: string[] = []
+    const ok = { id: 'a', name: 'A', root: '/abs/a' }
+    const got = otherAppsOf([
+      ok,
+      { ...ok, id: 'b', extra: 1 },
+      { ...ok, id: 'c', root: 'rel/c' },
+      { ...ok, id: 'Bad Id' },
+      { ...ok },
+      { ...ok, id: 'd', highRisk: [] },
+      { ...ok, id: 'e', checks: [{ name: 'x', needs: '../out', cmd: 'node', args: [] }] },
+      { ...ok, id: 'f', checks: [{ name: 'x', needs: 'a', cmd: 'node', args: [1] }] },
+      'text',
+    ], (m) => warns.push(m))
+    expect(got.map((a) => a.id)).toEqual(['a'])
+    expect(got[0]).toMatchObject({ about: false, checks: [] })
+    expect(warns).toHaveLength(8)
+    expect(otherAppsOf(undefined, (m) => warns.push(m))).toEqual([])
+    expect(otherAppsOf({ id: 'a' }, (m) => warns.push(m))).toEqual([])
+    expect(otherAppsIn(path.join(os.tmpdir(), 'rw-no-such-config'))).toEqual([])
+    expect(warns).toHaveLength(9)
+  })
+  it('설정 파일의 otherApps는 읽을 때 검사하고, 설정을 저장해도 적은 그대로 남는다 (틀린 줄 포함, 12/8)', () => {
+    const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-other-cfg-'))
+    const file = path.join(dir, 'config.yaml')
+    fs.writeFileSync(file, 'researches: []\notherApps:\n  - { id: good, name: Good, root: /abs/good }\n  - { id: bad, name: Bad, root: rel }\n')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(otherAppsIn(dir).map((a) => a.id)).toEqual(['good'])
+    expect(warn).toHaveBeenCalledOnce()
+    new Registry(dir).setWorkFolder('')
+    expect(YAML.parse(fs.readFileSync(file, 'utf8')).otherApps).toEqual([{ id: 'good', name: 'Good', root: '/abs/good' }, { id: 'bad', name: 'Bad', root: 'rel' }])
+    warn.mockRestore()
+    fs.rmSync(dir, { recursive: true, force: true })
   })
   it('CI 경로: 뒤 줄이 이기고, 접두어 · 확장자 · 파일 이름으로 맞춘다', () => {
     const wb = ['**', '!*.md', '!docs/', 'fixtures/']
