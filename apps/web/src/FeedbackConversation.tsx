@@ -15,7 +15,7 @@ import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 
 export const verdictName = (v: string) => REPLY[v] ?? label(v)
-/** 내 답의 태그: 저장 값 「반려」는 화면에서 「수정」(결과가 틀렸다, 12/2 시안 3절). 이름은 REPLY 한 곳에 있다 */
+/** 내 답의 태그: 저장 값 「반려」는 화면에서 「재처리」(결과가 틀렸다, 12/2 시안 3절). 이름은 REPLY 한 곳에 있다 */
 export const sayName = verdictName
 /** 앱의 대화가 남긴 글을 사용자가 카드의 「올리기」 · 확인 물음의 진행으로 맞다고 한 답의 이름: 만들라는 승인(진행)과 가른다 (12/2) */
 export const confirmName = () => t('글 확인', 'Text confirmed')
@@ -168,7 +168,7 @@ function Say({ e, b, locked, undo }: { e: FeedbackItem; b: Bubble; locked: boole
   return (
     <li className={`fbt-item${b.me ? ' me' : ''}`} data-ui={b.ui || undefined}>
       {b.name && <div className="fbt-who">{b.name}{at && ` · ${whenOf(at)}`}{edited && ` · ${t('고침', 'edited')} ${edited.slice(11, 16)}`}
-        {undo && s && UNDOABLE.includes(s.kind) && <TextButton title={t('마지막 답(승인 · 수정 · 진행 · 중단 · 논의)을 되돌립니다', 'Undo the last answer (approve, revise, proceed, stop or discuss)')} onClick={() => void api.reviewFeedback(e.key, null).catch((err: Error) => setError(err.message))}>{t('되돌리기', 'Undo')}</TextButton>}
+        {undo && s && UNDOABLE.includes(s.kind) && <TextButton title={t('마지막 답(승인 · 재처리 · 진행 · 중단 · 논의)을 되돌립니다', 'Undo the last answer (approve, redo, proceed, stop or discuss)')} onClick={() => void api.reviewFeedback(e.key, null).catch((err: Error) => setError(err.message))}>{t('되돌리기', 'Undo')}</TextButton>}
         {canEdit && <IconButton sm muted className="fbp-say-edit" data-tip={t('수정', 'Edit')} aria-label={t(`수정: ${whenOf(at!)} 글`, `Edit: message at ${whenOf(at!)}`)} onClick={() => { setDraft(s.note ?? ''); setEditing(true) }}>{Icon.pencil}</IconButton>}
       </div>}
       {editing
