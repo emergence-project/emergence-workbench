@@ -46,7 +46,8 @@ export function HomeNotesWidget({ projects, period, amount }: { projects: Resear
   const rows: ListRow[] = (amount === 'fit' ? all : all.slice(0, amount)).map(({ r, n }) => ({
     key: `${r.id}/${n.file}`, title: n.title, item: n.title, sub: r.title, end: cardTime(n.mtime), tip: `${n.title}\n${r.title}`, go: () => go(routeOfNote(r.id, n)),
   }))
-  return <ListWidget ui="홈 최근 노트" rowUi="홈 최근 노트 줄" allUi="최근 노트 모두 보기" title={t('최근 노트', 'Recent notes')} note={periodNote(period)}
+  // 「모두 보기」 없음: 프로젝트를 건너 노트를 모아 보는 화면이 없다. 넘치는 줄은 「n개 더 보기」로 편다 (12/8 사용자 결정)
+  return <ListWidget ui="홈 최근 노트" rowUi="홈 최근 노트 줄" title={t('최근 노트', 'Recent notes')} note={periodNote(period)}
     rows={ready ? rows : null} empty={period === 'all' ? t('노트가 없습니다.', 'No notes yet.') : t('이 기간에 손댄 노트가 없습니다.', 'No notes touched in this period.')}
-    onAll={() => { const first = all[0]?.r ?? shown[0]; if (first) go({ page: 'notes', rid: first.id }) }} />
+    />
 }

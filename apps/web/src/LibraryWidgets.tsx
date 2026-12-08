@@ -109,15 +109,16 @@ export function ListWidget({ ui, rowUi, title, note, rows, empty, onAll, allUi }
   ui: string; rowUi: string; title: string; note?: string
   /** null이면 읽는 중 */
   rows: ListRow[] | null
-  empty: string; onAll(): void; allUi: string
+  /** 없으면 제목은 글로만 두고 「모두 보기」를 그리지 않는다 (모아 보는 화면이 없는 위젯, 12/8) */
+  empty: string; onAll?: () => void; allUi?: string
 }) {
   const list = rows ?? []
   const fit = useFit(list.length, list.map((r) => r.key).join(' '))
   return (
     <section className="kh-sec" data-ui={ui}>
       <h2 className="kh-h">
-        <TextButton inherit className="lh-h-link" onClick={onAll}>{title}</TextButton>{note && <span className="kh-h-n">{note}</span>}
-        <span className="sp" />{fit.toggle}<TextButton sm data-ui={allUi} onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</TextButton>
+        {onAll ? <TextButton inherit className="lh-h-link" onClick={onAll}>{title}</TextButton> : title}{note && <span className="kh-h-n">{note}</span>}
+        <span className="sp" />{fit.toggle}{onAll && <TextButton sm data-ui={allUi} onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</TextButton>}
       </h2>
       {!rows && <Empty className="kh-empty">{t('읽는 중…', 'Loading…')}</Empty>}
       {rows && list.length === 0 && <Empty className="kh-empty">{empty}</Empty>}
