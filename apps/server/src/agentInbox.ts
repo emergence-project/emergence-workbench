@@ -16,6 +16,8 @@ export class Inbox<T> implements AsyncIterable<T> {
   get size(): number { return this.items.length }
   /** 읽지 않고 남은 것을 꺼낸다 */
   drain(): T[] { return this.items.splice(0) }
+  /** 읽지 않고 남은 것 (꺼내지 않는다) */
+  peek(): readonly T[] { return this.items }
   private ping(): void { const w = this.wake; this.wake = undefined; w?.() }
   async *[Symbol.asyncIterator](): AsyncIterator<T> {
     for (;;) {

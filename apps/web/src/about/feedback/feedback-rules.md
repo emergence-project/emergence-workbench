@@ -7,7 +7,7 @@ code:
   - apps/server/src/agentFeedbackTick.ts
   - apps/server/src/mcpChats.ts
   - packages/core/src/feedback-buckets.ts
-mcp: [feedback_turns, feedback_read, feedback_answer]
+mcp: [feedback_turns, feedback_read, feedback_answer, feedback_release]
 skill: rw-feedback
 source: .agents/skills/rw-feedback/SKILL.md
 ---
@@ -25,7 +25,7 @@ source: .agents/skills/rw-feedback/SKILL.md
 - **0. Taking an item (when more than one handler works).** A scheduled task and a conversation working together could handle the same item twice. So `pnpm agent:feedback` takes items by default (11/9): it pulls only when behind (a merge when there are unpushed merge commits, otherwise a rebase; on a conflict it stops and leaves the repository as it was, 12/1), writes the items in turn into `handoff.yaml` as `<key>: { machine: <name>, at: <time> }`, and commits and pushes that file alone. If the push is rejected, it undoes, pulls again and starts over.
   - When you start, run `pnpm agent:feedback <feedback folder> --me <name>`. Without a name it uses `FEEDBACK_AGENT`, and without that `agent-<computer name>`. To only look, use `--peek`.
   - Handle only the items on the list. Do not handle items shown as "taken elsewhere" (whoever pushed first keeps them).
-  - Right before writing the handling record, run it once more with the same name to check the turn (this also refreshes the take time). A take is released by itself after three hours. Each line of `handoff.yaml` has `until:` (when it is released), and released lines are removed when the file is written. When you stop without handling, release this name's takes with `--release`. The feedback screen shows who took an item and when it is released, and × releases it at once.
+  - Right before writing the handling record, run it once more with the same name to check the turn (this also refreshes the take time). A take is released by itself after three hours. Each line of `handoff.yaml` has `until:` (when it is released), and released lines are removed when the file is written. When you stop without handling, release this name's takes with `--release` (with the app MCP, `feedback_release`). The feedback screen shows who took an item and when it is released, and × releases it at once.
   - If the user replies to the item after it was taken, that is a new turn and the earlier take is ignored. Times are compared in the time zone of the computer running the app. Where the app runs in UTC (the cloud), use the `timezone` the app wrote in `cloud.yaml`, or add `TZ=<that zone>` when there is none.
   - With the workbench MCP, `take: true` on `feedback_read` does the first take, and `feedback_answer` does the turn check right before writing (the name is `me`, with the same default). If another name or an app conversation took the item, both refuse and write nothing. A feedback conversation in the app was given its item by the app, so it does not take it again.
   - Make one mockup per handling. If the item already has a mockup address, change that mockup instead of making a new one.

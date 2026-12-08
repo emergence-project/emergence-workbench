@@ -69,7 +69,7 @@ describe('제안에 보낸 의견은 그 제안을 만든 대화로', () => {
   const NOTE = '# Talk\n\nAlpha.\n\nBeta.\n\nGamma.\n'
   const noteText = () => fs.readFileSync(path.join(repo, noteFile), 'utf8')
   const records = () => { try { return fs.readFileSync(path.join(repo, 'workbench/comments/note-talk.md'), 'utf8') } catch { return '' } }
-  type Held = { id: string; before: string; after: string; reason?: string; by?: string; at: string; chat?: string; revising?: boolean; reviseError?: string; reviseChat?: { id: string; rid: string } }
+  type Held = { id: string; before: string; after: string; reason?: string; by?: string; at: string; chat?: string; revising?: boolean; reviseError?: string; reviseChat?: { id: string; rid: string }; reviseUntil?: string; reviseReleased?: boolean }
   const held = async () => (await app.inject({ method: 'GET', url: `/api/agent-edits?scope=${RID}` })).json().suggestions as Held[]
   const one = async (before: string) => (await held()).find((x) => x.before === before)!
   const opinion = (id: string, text: string) => app.inject({ method: 'POST', url: '/api/agent-edits/suggestions/opinion', payload: { id, text } })
