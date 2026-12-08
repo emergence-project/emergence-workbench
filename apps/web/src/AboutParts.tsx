@@ -7,7 +7,7 @@ import { lang, t } from './i18n'
 import { Icon } from './icons'
 import { AgentLogo } from './agentLogos'
 import { ProofMark, StatusDot } from './parts/StatusDot'
-import * as portingGuides from './about/reference/porting-guides'
+import { mdSection } from './about/md'
 import { Tag } from './parts/Tag'
 
 /** 한눈에 맨 위의 목적 (12/7 사용자 결정: 개발 원칙의 문장 그대로) */
@@ -138,6 +138,8 @@ const screenIcons = () => [
   { mark: Icon.split, name: t('두 패널', 'Two panes'), meaning: t('주 패널 옆에 옆 패널을 열고 닫음', 'Open or close the side pane next to the main pane'), where: t('탭 바 오른쪽 끝 (프로젝트)', 'Right end of the tab bar (projects)') },
 ]
 
+const portingGuides = mdSection('reference/porting-guides')
+
 export function Reference() {
   return (
     <>
@@ -160,9 +162,9 @@ export function Reference() {
         <FileTreeFigure />
         <p className="about-note">{lang === 'ko' ? <>원고는 <code>research.yaml</code>의 <code>sources.manuscript</code>에 적은 자리에 그대로 있고, 앱 컴파일 결과는 <code>workbench/.build/</code>에만 둡니다. 옮기지 않은 Study 노트는 iCloud Obsidian의 Study vault에서 읽기만 합니다.</> : <>Manuscripts stay where <code>sources.manuscript</code> in <code>research.yaml</code> says, and the app's compile output goes only in <code>workbench/.build/</code>. Study notes not moved yet are read only from the Study vault in iCloud Obsidian.</>}</p>
       </Section>
-      {/* 이식 안내서 목록 (11/19): 글은 about/reference/porting-guides.tsx */}
-      <Section name={(lang === 'ko' ? portingGuides.ko : portingGuides.en).title} ui="다른 앱에 옮기기" id="ports">
-        <ul className="about-list">{(lang === 'ko' ? portingGuides.ko : portingGuides.en).items.map((it, n) => <li key={n}>{it.text}</li>)}</ul>
+      {/* 이식 안내서 목록 (11/19): 글은 about/reference/porting-guides.md (scripts/ci/check-ports.mjs가 본다) */}
+      <Section name={portingGuides[lang].title} ui="다른 앱에 옮기기" id="ports">
+        <ul className="about-list">{portingGuides[lang].items.map((it, n) => <li key={n}>{it.text}</li>)}</ul>
       </Section>
     </>
   )

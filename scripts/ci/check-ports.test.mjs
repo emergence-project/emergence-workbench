@@ -8,7 +8,7 @@ const base = () => ({
   sections: { 'about/a.tsx': "title: 'A', port: 'chat',", 'about/b.tsx': "title: 'B'," },
   exists: () => true,
   index: '| 대화 | [chat.md](chat.md) |',
-  indexSection: "{ name: 'chat' }",
+  indexSection: '- 대화: [docs/ports/chat.md](https://example.com/docs/ports/chat.md)',
 })
 
 test('안내서 머리의 about: · code: 목록을 읽는다', () => {
