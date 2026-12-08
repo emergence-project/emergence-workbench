@@ -19,7 +19,7 @@ source: .agents/rules/development.md
   - The guidance source (principles, skills, this list) and About › Principles: `.agents/`, `apps/web/src/about/principles/`
   - The top goals of the work and the guide files: `goals/`, `AGENTS.md`, `CLAUDE.md`
   - CI and check scripts, the ask rules and the skills link: `.github/`, `scripts/ci/`, `.claude/`
-  - This computer's settings (personal repository, the user's principles) and app folder: `~/.config/research-workspace/`, `~/.local/share/research-workspace/app/`
+  - This Mac's settings (personal repository, the user's principles) and app folder: `~/.config/research-workspace/`, `~/.local/share/research-workspace/app/`
   - The body of manuscripts and notes in a real research repository, and the shared library's formats. Even with permission, the agent sends the hash it read as `baseHash` so it never overwrites a change made elsewhere.
 - **How the work is done.**
   - Before starting, the agent reads `STATUS.md` (the current state and to-dos) at the top of the repository.
