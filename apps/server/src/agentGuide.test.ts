@@ -29,7 +29,7 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
   it('앱 고치기 · 피드백: 작업 · 개발 원칙과 관리 방침, 사용자 원칙 「모든 에이전트」만. 앱의 AGENTS.md. 저장소 규칙 층은 없다', () => {
     for (const kind of ['app', 'feedback'] as const) {
       const t = g(kind)
-      for (const x of ['### 작업 원칙', '### 개발 원칙', '### 관리 방침', '### rules/all.md', 'ALL']) expect(t, `${kind} ${x}`).toContain(x)
+      for (const x of ['### 기본 원칙', '### 개발 원칙', '### 관리 방침', '### rules/all.md', 'ALL']) expect(t, `${kind} ${x}`).toContain(x)
       expect(t, '앱 개발 원칙 파일은 12/7에 지웠다: 남아 있어도 받지 않는다').not.toContain('APPDEV')
       expect(t).not.toContain('RESEARCH')
       expect(t).not.toContain('## 저장소 규칙')
@@ -37,9 +37,9 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
     }
   })
 
-  it('프로젝트: 작업 원칙만(개발 원칙 없음), 「모든 에이전트」 · 「연구」, 그 저장소의 AGENTS.md', () => {
+  it('프로젝트: 기본 원칙만(개발 원칙 없음), 「모든 에이전트」 · 「연구」, 그 저장소의 AGENTS.md', () => {
     const t = g('project')
-    for (const x of ['### 작업 원칙', 'ALL', 'RESEARCH', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)', 'REPO']) expect(t, x).toContain(x)
+    for (const x of ['### 기본 원칙', 'ALL', 'RESEARCH', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)', 'REPO']) expect(t, x).toContain(x)
     expect(t).not.toContain('### 개발 원칙')
     expect(t).not.toContain('APPDEV')
   })
@@ -53,7 +53,7 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
 
   it('앱 밖 개발: 저장소에서 읽는 AGENTS.md와 .agents/rules/, 사용자 원칙 「모든 에이전트」', () => {
     const t = g('outside')
-    for (const x of ['### AGENTS.md', '### 작업 원칙 (.agents/rules/working.md)', '### 개발 원칙 (.agents/rules/development.md)', '스킬 `rw-pr`']) expect(t, x).toContain(x)
+    for (const x of ['### AGENTS.md', '### 기본 원칙 (.agents/rules/working.md)', '### 개발 원칙 (.agents/rules/development.md)', '스킬 `rw-pr`']) expect(t, x).toContain(x)
     expect(t).toContain(fs.readFileSync(appFile('.agents/rules/management.md'), 'utf8').split('\n').slice(2).join('\n').trim())
     expect(t).not.toContain('APPDEV')
     expect(t).not.toContain('RESEARCH')

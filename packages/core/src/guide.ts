@@ -5,7 +5,7 @@
  */
 import type { GuideBranch } from './about-md.js'
 
-/** 갈래마다 받는 앱 지침 파일 (앱 저장소 기준 경로, 이 차례로). 앱을 쓰는 갈래는 작업 원칙만 받는다 */
+/** 갈래마다 받는 앱 지침 파일 (앱 저장소 기준 경로, 이 차례로). 앱을 쓰는 갈래는 기본 원칙만 받는다 */
 export const GUIDE_FILES: Record<GuideBranch, readonly string[]> = {
   outside: ['AGENTS.md', '.agents/rules/working.md', '.agents/rules/development.md', '.agents/rules/management.md'],
   inside: ['AGENTS.md', '.agents/rules/working.md', '.agents/rules/development.md', '.agents/rules/management.md'],
@@ -44,7 +44,7 @@ const HEADINGS: Record<GuideBranch, string> = {
   use: '# 앱을 쓰는 에이전트의 지침',
 }
 
-/** 층의 파일 하나: 첫 제목(# …)을 층 제목으로 올린다 (### 작업 원칙 (.agents/rules/working.md)). 제목이 파일 이름이거나 없으면 ### 파일 */
+/** 층의 파일 하나: 첫 제목(# …)을 층 제목으로 올린다 (### 기본 원칙 (.agents/rules/working.md)). 제목이 파일 이름이거나 없으면 ### 파일 */
 function layerFile(f: GuideFile): string {
   const text = dropFileHeading(f.text.trim(), f.file)
   const m = /^# +([^\n]+?)[ \t]*(?:\n|$)/.exec(text)

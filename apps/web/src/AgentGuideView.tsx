@@ -18,7 +18,7 @@ interface Item { text: ReactNode; edit?: ReactNode }
 const link = (label: string, to: Parameters<typeof go>[0]) => <TextButton onClick={() => go(to)}>{label}</TextButton>
 
 const APP_RULES = (dev: boolean): Item => ({
-  text: dev ? t('앱 원칙: 작업 원칙 · 개발 원칙 · 관리 방침', 'App principles: working, development, how changes land') : t('앱 원칙: 작업 원칙', 'App principles: working'),
+  text: dev ? t('앱 원칙: 기본 원칙 · 개발 원칙 · 관리 방침', 'App principles: core, development, how changes land') : t('앱 원칙: 기본 원칙', 'App principles: core'),
   edit: link(t('소개 › 원칙', 'About › Principles'), { page: 'about', part: 'principles' }),
 })
 const USER_RULES = (dev: boolean): Item => ({
