@@ -69,7 +69,7 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
 - 2026-12-02 여러 기기로 쓰기가 꺼진 컴퓨터에서는 쪽 이름을 「에이전트 계정」으로, 기기 칸을 한도 칸으로 보인다. 서버 · 다른 기기에 앱으로 더한 계정도 여기서 지운다. 콘솔 80%를 넘으면 계정 단추에 회색 점을 붙인다.
 - 2026-12-04 계정 줄의 차례를 사용자가 바꿀 수 있다.
 - 2026-12-08 기기별 계정 표는 제목 줄의 기기 고르기로 한 기기의 계정만 보인다(시안 「기기별 계정」 안 라). 기기 칸을 빼고 한도는 높은 쪽 막대 하나로, 역할 칸은 지금 대화가 도는 기기에만, 계정 추가는 고른 기기에. 까닭: 기기가 늘면 표가 길어져 한 기기의 계정을 찾기 어려웠다.
-- 2026-12-08 기기 고르기를 한 줄 단추 묶음에서 눌러 펼치는 메뉴로 바꾼다(사용자 「눌렀을 때 펼치는 칸으로 하자」). 까닭: 실제 기기 이름이 길어 1024px 폭에서 한 줄이 넘쳐 넷째 기기가 가려졌다.
+- 2026-12-08 기기 고르기를 한 줄 단추 묶음에서 눌러 펼치는 메뉴로 바꾼다(사용자 「눌렀을 때 펼치는 칸으로 하자」). 까닭: 실제 기기 이름이 길어 1024px 폭에서 한 줄이 넘쳐 넷째 기기가 가려졌다. 메뉴 폭은 360px로 고정한다(사용자 「메뉴 폭이 충분하게 잡고 고정해줘」, 실제 가장 긴 줄이 319px).
 
 <!-- en -->
 - This page has two sections, **Accounts per device** and **API keys**.
@@ -126,4 +126,4 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
 - 2026-12-02 On a computer with Use on several devices off, the page is called "Agent accounts" and the Device column shows limits. Accounts added with the app on the server or another device can be removed here. Above 80% of a Console limit the account button gets a gray dot.
 - 2026-12-04 The user can reorder the account rows.
 - 2026-12-08 The accounts per device table shows one device's accounts, picked in the title row (mockup "Accounts per device", option D). The Device column goes, the limit is one bar for the higher window, the Role column shows only for the device conversations run on, and Add account adds to the picked device. Why: with more devices the table grew long and one device's accounts were hard to find.
-- 2026-12-08 The device picker changes from a row of buttons to a menu that opens on click (the user: "make it a box that opens when clicked"). Why: real device names are long, so at 1024px the row overflowed and hid the fourth device.
+- 2026-12-08 The device picker changes from a row of buttons to a menu that opens on click (the user: "make it a box that opens when clicked"). Why: real device names are long, so at 1024px the row overflowed and hid the fourth device. The menu is a fixed 360px wide (the user: "give the menu enough width and fix it"; the longest real line is 319px).
