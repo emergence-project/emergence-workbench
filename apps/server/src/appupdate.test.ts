@@ -5,7 +5,7 @@ import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { AgentRunner } from './agentChats.js'
 import { buildApp } from './app.js'
-import { aboutSameNote, appIssuesUrl, buildReason, nextBuildOf, parseSubject, promoteNextBuild, webOnlyPaths, webRemote } from './appupdate.js'
+import { aboutSameNote, appIssuesUrl, buildReason, isNetworkError, nextBuildOf, notApp, parseSubject, promoteNextBuild, webOnlyPaths, webRemote } from './appupdate.js'
 import { fixture, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -114,6 +114,50 @@ describe('앱 업데이트', () => {
     expect((await off.inject({ method: 'GET', url: '/api/app/status' })).json()).toEqual({ enabled: false })
     expect((await off.inject({ method: 'POST', url: '/api/app/update' })).statusCode).toBe(404)
     await Promise.all([ua.close(), off.close()])
+  })
+
+  it('앱이 읽지 않는 파일(README.md 등)을 이 컴퓨터에서 고쳐 두어도 받고, 받을 버전이 같은 파일을 고칠 때만 멈춘다 (12/8)', async () => {
+    expect(['README.md', 'docs/x.md', 'goals/a.md', '.github/workflows/ci.yml'].every(notApp)).toBe(true)
+    expect(['app.ts', 'apps/web/src/App.tsx', 'apps/server/src/x.md', 'package.json'].some(notApp)).toBe(false)
+    expect(isNetworkError("fatal: unable to access 'https://github.com/x.git/': Could not resolve host: github.com")).toBe(true)
+    expect(isNetworkError("fatal: 'origin' does not appear to be a git repository")).toBe(false)
+
+    const g = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd }).toString().trim()
+    const remote = path.join(tmp, 'doc-remote.git')
+    const mac = path.join(tmp, 'doc-mac')
+    const cloud = path.join(tmp, 'doc-cloud')
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote])
+    for (const d of [mac, cloud]) execFileSync('git', ['clone', '-q', remote, d])
+    for (const d of [mac, cloud]) { g(d, 'config', 'user.name', 't'); g(d, 'config', 'user.email', 't@t') }
+    fs.writeFileSync(path.join(mac, 'app.ts'), 'v1\n'); fs.writeFileSync(path.join(mac, 'README.md'), '# v1\n'); fs.writeFileSync(path.join(mac, '.gitignore'), 'apps/web/dist-next/\n'); fs.mkdirSync(path.join(mac, 'feedback'))
+    fs.writeFileSync(path.join(mac, 'feedback/2026-10-01.md'), '# 피드백\n')
+    g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'v1'); g(mac, 'push', '-q', '-u', 'origin', 'main')
+    const running = g(mac, 'rev-parse', 'HEAD')
+    g(cloud, 'pull', '-q')
+    const steps = { install: async () => {}, build: async () => {}, restart: () => true, canRestart: () => true }
+    const ua = buildApp({ configDir: path.join(tmp, 'config-doc'), appRepo: { root: mac, running, steps } })
+    const status = async () => (await ua.inject({ method: 'GET', url: '/api/app/status?fetch=1' })).json().status
+    const update = () => ua.inject({ method: 'POST', url: '/api/app/update' })
+
+    // 맥에서 README.md를 고쳐 두고 새 피드백도 남겼다 (피드백 커밋을 얹는 길: 고친 파일을 잠깐 치웠다 되돌린다)
+    fs.writeFileSync(path.join(mac, 'README.md'), '# 맥에서 고침\n')
+    fs.appendFileSync(path.join(mac, 'feedback/2026-10-01.md'), '\n## 새 코멘트\n')
+    fs.writeFileSync(path.join(cloud, 'app.ts'), 'v2\n'); g(cloud, 'commit', '-qam', 'v2'); g(cloud, 'push', '-q')
+    expect(await status()).toMatchObject({ behind: 1, blocked: null })
+    expect((await update()).statusCode).toBe(200)
+    expect(fs.readFileSync(path.join(mac, 'app.ts'), 'utf8')).toBe('v2\n')
+    expect(fs.readFileSync(path.join(mac, 'README.md'), 'utf8')).toBe('# 맥에서 고침\n')
+    expect(g(mac, 'status', '--porcelain')).toBe('M README.md')
+    // 맥의 README.md는 올라가지 않았다
+    expect(g(remote, 'show', 'main:README.md')).toBe('# v1')
+
+    // 받을 버전이 같은 README.md를 고치면 덮어쓰지 않게 멈춘다
+    g(cloud, 'pull', '-q'); fs.writeFileSync(path.join(cloud, 'README.md'), '# v3\n'); g(cloud, 'commit', '-qam', 'v3'); g(cloud, 'push', '-q')
+    const blocked = await update()
+    expect(blocked.statusCode).toBe(409)
+    expect(blocked.json().error).toMatch(/고친 파일이 있어.*README\.md/)
+    expect(fs.readFileSync(path.join(mac, 'README.md'), 'utf8')).toBe('# 맥에서 고침\n')
+    await ua.close()
   })
 
   it('자동 업데이트는 받고 빌드까지만 하고, 다시 시작은 처리 중인 요청이 없을 때 따로 한다 (10/9 "쉴 때 · 버튼")', async () => {

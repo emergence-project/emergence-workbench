@@ -36,6 +36,8 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 - 저절로 다시 시작하는 것도 「지금 다시 시작」처럼 새 버전의 화면 빌드가 준비된 뒤에만 합니다. 받았는데 빌드가 아직이면 「새 버전 없음」이 아니라 빌드가 준비되지 않았다고 알립니다.
 - 받아 빌드해 둔 새 버전이 다시 켜지기를 기다리는 동안에는 설정을 열지 않아도 알림 종 › 새 소식에 「새 버전이 준비됐습니다 · #n」 줄과 「지금 다시 켜기」가 있습니다.
 - **막힘 알림.** 앱 폴더에 피드백 밖의 고친 파일이 남아 있거나 올리지 않은 커밋이 코드를 바꾸면, 자동 업데이트는 받지 않고 멈춥니다.
+  - 앱이 읽지 않는 파일(`docs/` · `goals/` · 맨 위의 `.md` · `.github/`)을 고쳐 둔 것은 막지 않습니다. 받을 새 버전이 같은 파일을 고칠 때만 덮어쓰지 않으려고 멈춥니다. 고친 파일은 그대로 남고 GitHub에 올라가지 않습니다.
+  - 인터넷이나 GitHub에 잠깐 닿지 않으면 몇 초 뒤 한 번 더 받아 봅니다. 그래도 안 되면 「인터넷에 연결되지 않았거나 GitHub에 닿지 않습니다. 다음 확인 때 저절로 다시 받습니다」로 알리고, 막힘으로 세지 않습니다.
   - 받을 새 버전이 있는데 그렇게 막힌 채로 3시간이 지나면, 알림 종 › 답할 것에 「자동 업데이트가 n시간째(하루가 넘으면 n일째) 멈춰 있습니다 · 고친 파일 이름 둘 외 n개」 줄이 생깁니다. 이 줄은 주황 점이고 종의 수에 세며, 창을 보고 있으면 알림 배너가 한 번 뜹니다. 누르면 앱 기본정보로 옵니다.
   - 이 줄은 답할 것 맨 위에 고정되어, 다른 답할 것이 많아도 「n개 더 보기」 아래로 내려가지 않습니다.
   - 앱 기본정보에는 막는 까닭 아래 「n일째 받지 못하고 있습니다 (언제부터)」 한 줄과, 파일이 셋을 넘으면 「고친 파일 n개」 목록(처음 10개)이 보입니다.
@@ -78,6 +80,7 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 - 2026-12-02 에이전트 대화가 일하는 동안은 앱을 켠 뒤 45분이 지나야 저절로 업데이트해 다시 켠다(#970).
 - 2026-12-08 다시 켜기를 미룬 까닭과 다시 켠 때를 서비스 로그에 남긴다(사용자 결정 12/5). 까닭: 12/4에 서버 맥이 새 버전을 받아 두고 9시간 반 동안 다시 켜지 않았는데, 기록이 없어 까닭을 찾지 못했다.
 - 2026-12-08 목표 문서(`goals/`)만 바뀐 새 버전은 다시 켜지 않는다(사용자 결정 12/5). 서버가 읽지 않는 문서다.
+- 2026-12-08 앱이 읽지 않는 파일을 고쳐 둔 것과 잠깐 끊긴 네트워크로는 자동 업데이트를 멈추지 않는다(사용자 결정). 까닭: README.md 하나와 잠깐의 이름 풀기 실패로 업데이트가 멈춰 보였다.
 
 <!-- en -->
 - **Update** in Settings › About the app pulls what is merged into main. When it pulls, it also shows the feedback that this update ships.
@@ -101,6 +104,8 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 - Like "Restart now", an automatic restart happens only after the new version's screen build is ready. If the pull is done but the build is not, the app says the build is not ready, not "No new version".
 - While a built new version waits for a restart, the notice bell › News has a "New version ready · #n" row and "Restart now", without opening Settings.
 - **Blocked-update notice.** If the app folder has edited files outside feedback, or unpushed commits that change code, automatic updates do not pull and stop.
+  - Edited files the app does not read (`docs/`, `goals/`, top-level `.md`, `.github/`) do not block it. Only when the incoming version changes the same file does it stop, so as not to overwrite it. The edited files stay as they are and are not pushed to GitHub.
+  - If the internet or GitHub is briefly unreachable, it tries again a few seconds later. If that also fails, it says "No internet connection, or GitHub cannot be reached. It tries again at the next check", and this does not count as blocked.
   - When a new version is available and updates stay blocked like that for 3 hours, the notice bell › To answer gets the row "Automatic updates stopped n hours ago (n days after a day) · two file names and n more". The row has an orange dot and counts in the bell, and a notice banner shows once if the user is looking at a window. Clicking it brings them to About the app.
   - This row is pinned at the top of To answer, so it never drops below "Show n more" however many other items there are.
   - About the app shows, under the blocking reason, one line "Not updated for n days (since when)" and, with more than three files, a list "n edited files" (the first 10).
@@ -143,3 +148,4 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 - 2026-12-02 While agent conversations work, the app updates and restarts on its own only 45 minutes after it started (#970).
 - 2026-12-08 Why a restart was put off, and when the app restarted, are written to the service log (user decision 12/5). Reason: on 12/4 the server Mac kept a pulled new version for nine and a half hours without restarting, and nothing recorded why.
 - 2026-12-08 A new version that changes only goal documents (`goals/`) does not restart (user decision 12/5). The server does not read them.
+- 2026-12-08 Edited files the app does not read, and a brief network drop, do not stop automatic updates (user decision). Reason: one README.md and a brief name-resolution failure made updates look stuck.
