@@ -122,11 +122,14 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-stages li.st-done::after { content: " ✓"; color: var(--s-solved); }
 .fbp-stages li.st-now { color: var(--text); font-weight: var(--fw-strong); }
 .fbp-stages li.st-now.st-mine { color: var(--s-blocked); }
+/* 확인만 (반영 확인 · 답 확인): 진한 주황 대신 옅은 고리 점과 여느 글자 (11/23 결정 필요 · 확인만) */
+.fbp-stages li.st-now.st-mine.st-pale { color: var(--text); }
 .fbp-stages li .turn-dot { margin-right: 5px; vertical-align: 1px; }
 .fbp-stages li.st-gate:not(.st-now):not(.st-done) { text-decoration: underline dotted; text-underline-offset: 3px; }
 .fbp-rep-title { margin: var(--sp-1) 0 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); color: var(--text); overflow-wrap: anywhere; }
 .fbp-lead { margin: 0; color: var(--text-2); }
 .fbp-lead b { color: var(--s-blocked); font-weight: var(--fw-strong); margin-right: var(--sp-1); }
+.fbp-lead b.pale { color: var(--text); }
 /* 보고서 표: 줄마다 선, 왼쪽 회색 이름 칸 */
 .fbp-rep-table { display: grid; grid-template-columns: 104px minmax(0, 1fr); margin: var(--sp-1) 0 0; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
 .fbp-rep-row { display: contents; }

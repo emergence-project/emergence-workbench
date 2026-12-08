@@ -8,7 +8,7 @@ import { feedbackSummary, feedbackWhen } from './feedbackFormat'
 import { FeedbackMore, InstantToggle, RelayButton } from './FeedbackSend'
 import { railCount } from './feedbackBuckets'
 import { filterFeedback, firstPick, inTurn, sortFeedback, TYPE_KEYS, typeKey, type Sort, type SortCol, type TurnPick, type TypeKey } from './feedbackListFilter'
-import { ROW_STATES, rowState, type ChatNow, type RowState } from './feedbackRowState'
+import { confirmOnly, ROW_STATES, rowState, type ChatNow, type RowState } from './feedbackRowState'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { plural, t } from './i18n'
 import { feedbackKindName as kindName } from './feedbackTags'
@@ -162,7 +162,7 @@ const COLS: { col: SortCol | null; name: string }[] = [
 /** 상태 칸: 사용자 차례는 주황 점 + 이름, 에이전트 차례는 점 없이 흐리게, 뒤에 흐린 #PR */
 function StateCell({ row }: { row: RowState }) {
   return <span className={`fbp-st${row.mine ? ' mine' : row.state === '끝남' ? ' done' : ' agent'}`} title={row.stopped ? t('중단함', 'Stopped') : undefined}>
-    {row.mine && <span className="turn-dot" role="img" aria-label={t('내 차례', 'Your turn')} />}{row.stopped ? t('중단', 'Stopped') : STATE_NAME[row.state]}{row.extra && <span className="fbp-st-x">{row.extra}</span>}
+    {row.mine && <span className={confirmOnly(row) ? 'turn-dot pale' : 'turn-dot'} role="img" aria-label={t('내 차례', 'Your turn')} />}{row.stopped ? t('중단', 'Stopped') : STATE_NAME[row.state]}{row.extra && <span className="fbp-st-x">{row.extra}</span>}
   </span>
 }
 

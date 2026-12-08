@@ -78,6 +78,9 @@ export function stageOf(e: FeedbackItem, row: RowState): Stage | null {
 /** 사용자 차례의 첫 줄 물음 (주황 굵게) */
 export const LEAD_ASK: Partial<Record<RowStateName, 'go' | 'check' | 'answer'>> = { '진행 승인': 'go', '반영 확인': 'check', '답 확인': 'check', '답 필요': 'answer' }
 
+/** 승인 한 번이면 닫히는 사용자 차례 (반영 확인 · 답 확인): 앱의 「확인만」 모양(옅은 고리 점, 주황 아닌 글자)으로 보인다 (11/23 결정 필요 · 확인만, 12/8 피드백) */
+export const confirmOnly = (row: RowState): boolean => row.state === '반영 확인' || row.state === '답 확인'
+
 /** 행동 줄의 주 버튼: 진행 승인 = 이대로 진행(진행), 반영 확인 · 답 확인 = 확인 · 닫기(승인). 그 밖은 없음 */
 export function primaryOf(row: RowState): '진행' | '승인' | null {
   if (row.state === '진행 승인') return '진행'

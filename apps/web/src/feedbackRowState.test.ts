@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CENTRAL_ASK, centralConfirmation } from '@rw/core'
 import type { FeedbackItem } from './api'
-import { primaryOf, rowState, stageOf } from './feedbackRowState'
+import { confirmOnly, primaryOf, rowState, stageOf } from './feedbackRowState'
 
 const NOW = new Date('2026-10-31T12:00').getTime()
 const entry = (key: string, overrides: Partial<FeedbackItem> = {}): FeedbackItem => ({
@@ -28,6 +28,12 @@ describe('피드백 상태 이름 (12/2 시안 2절: 내가 할 일)', () => {
     expect(rowState(fresh, { running: false, pr: 951 }, NOW).state).toBe('에이전트 차례')
     const stopped = entry('중단', { status: { state: '동의', handled_at: AT }, review: { verdict: '중단', at: '2026-10-31T11:30' } })
     expect(rowState(stopped, undefined, NOW)).toEqual({ state: '끝남', mine: false, stopped: true })
+  })
+  it('확인만(옅은 점): 반영 확인 · 답 확인. 진행 승인 · 답 필요는 진한 주황 (12/8 피드백)', () => {
+    expect(confirmOnly({ state: '반영 확인', mine: true })).toBe(true)
+    expect(confirmOnly({ state: '답 확인', mine: true })).toBe(true)
+    expect(confirmOnly({ state: '진행 승인', mine: true })).toBe(false)
+    expect(confirmOnly({ state: '답 필요', mine: true })).toBe(false)
   })
   it('주 버튼: 진행 승인은 진행, 반영 확인 · 답 확인은 승인, 그 밖은 없음', () => {
     expect(primaryOf({ state: '진행 승인', mine: true })).toBe('진행')

@@ -13,7 +13,7 @@ import { ChatNow, Clash, EdField, editFieldName, LegacyNote, MineMark, NewVersio
 import { draftChanged, draftEdit, draftOf, editProblem, isLegacy, reportView, versionOf, type EditField, type ReportDraft } from './feedbackSpec'
 import { useCmdEnter } from './cmdEnter'
 import { draftMap } from './unsent'
-import { GATE_STAGES, LEAD_ASK, primaryOf, STAGES, stageOf, type RowState } from './feedbackRowState'
+import { confirmOnly, GATE_STAGES, LEAD_ASK, primaryOf, STAGES, stageOf, type RowState } from './feedbackRowState'
 import { jumpToFeedbackTarget } from './feedbackJump'
 import { feedbackKindName as kindName } from './feedbackTags'
 import { plural, shown, t } from './i18n'
@@ -37,10 +37,11 @@ const STAGE_NAME: Record<typeof STAGES[number], string> = {
 function StageLine({ e, row }: { e: FeedbackItem; row: RowState }) {
   const stage = stageOf(e, row)
   if (!stage) return null
+  const pale = confirmOnly(row)
   return (
     <ol className="fbp-stages" data-ui="단계 줄" aria-label={t('단계', 'Stages')}>
       {STAGES.map((s, i) => (
-        <li key={s} className={`${i < stage.now ? 'st-done' : i === stage.now ? `st-now${stage.mine ? ' st-mine' : ''}` : ''}${GATE_STAGES.includes(i) ? ' st-gate' : ''}`} aria-current={i === stage.now ? 'step' : undefined}>{i === stage.now && stage.mine && <span className="turn-dot" />}{STAGE_NAME[s]}</li>
+        <li key={s} className={`${i < stage.now ? 'st-done' : i === stage.now ? `st-now${stage.mine ? (pale ? ' st-mine st-pale' : ' st-mine') : ''}` : ''}${GATE_STAGES.includes(i) ? ' st-gate' : ''}`} aria-current={i === stage.now ? 'step' : undefined}>{i === stage.now && stage.mine && <span className={pale ? 'turn-dot pale' : 'turn-dot'} />}{STAGE_NAME[s]}</li>
       ))}
     </ol>
   )
@@ -55,7 +56,7 @@ function Lead({ e, row }: { e: FeedbackItem; row: RowState }) {
     : row.state === '반영 확인' ? (e.inApp === false ? t('고친 코드가 아직 이 앱에 없습니다. 업데이트한 뒤 앱에서 확인하세요.', 'The fix is not in this app yet. Update, then check it in the app.') : t('고친 것이 앱에 들어갔습니다. 앱에서 보고 맞으면 닫습니다.', 'The fix is in the app. Check it there and close it if it is right.'))
       : row.state === '답 확인' ? t('답을 읽고 맞으면 닫습니다.', 'Read the answer and close it if it is right.')
         : isCentralAsk(e.status) ? t('중앙 대화가 남긴 글이 말씀하신 뜻과 맞나요? 맞으면 진행, 아니면 중단으로 알려 주세요.', 'Does the text the central conversation left match what you meant? Proceed if so, or Stop.') : t('아래 열린 물음에 답해 주세요.', 'Answer the open question below.')
-  return <p className="fbp-lead" data-ui="첫 줄 물음"><b>{q}</b> {say}</p>
+  return <p className="fbp-lead" data-ui="첫 줄 물음"><b className={confirmOnly(row) ? 'pale' : undefined}>{q}</b> {say}</p>
 }
 
 
