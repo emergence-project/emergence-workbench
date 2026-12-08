@@ -1,14 +1,18 @@
 ---
 kind: norm
+was: [design/symbols-and-actions]
 title: { ko: 화면 규칙, en: Screen rules }
 summary:
-  ko: 고정된 것은 같은 자리에, 버튼은 대상 옆에, 버튼 하나에 동작 하나를 둡니다. 고르기 상자 · 설정 · 목록 쓰기 · 메뉴 · 단축키도 한 모양을 따릅니다.
-  en: Fixed things stay in place, buttons sit next to what they act on, and each button does one thing. Select boxes, settings, list writing, menus and shortcuts each follow one shape.
+  ko: 고정된 것은 같은 자리에, 버튼은 대상 옆에, 버튼 하나에 동작 하나를 둡니다. 삭제는 휴지통, 제거는 ×입니다. 고르기 상자 · 설정 · 목록 쓰기 · 메뉴 · 단축키도 한 모양을 따릅니다.
+  en: Fixed things stay in place, buttons sit next to what they act on, and each button does one thing. Delete is the trash can and Remove is ×. Select boxes, settings, list writing, menus and shortcuts each follow one shape.
 ---
 <!-- ko -->
 - **고정된 것은 늘 같은 자리.** 탭의 닫기 ×, 머리줄, 입력란처럼 늘 있는 것은 내용 길이와 상관없이 같은 자리에 둡니다(10/8).
-- **버튼은 다루는 대상 옆에.** 항목의 수정 · 삭제는 항목 오른쪽 위, 여닫는 버튼은 여닫는 패널 쪽에 둡니다.
+- **버튼은 다루는 대상 옆에.** 항목의 수정 · 삭제는 항목 오른쪽 위, 여닫는 버튼은 여닫는 패널 쪽에 둡니다. 항목의 연필 · 휴지통은 넓은 본문 목록에서는 가리키거나 키보드로 고를 때 보이고, 좁은 패널과 터치 화면에서는 늘 보입니다.
 - **버튼 하나에 동작 하나.** "고쳐서 승인"처럼 두 동작을 잇는 버튼은 두지 않고, 고치기와 승인을 따로 둡니다(10/27).
+- **삭제는 휴지통, 제거는 ×.** 삭제(사라짐)와 제거(여기서만 빠짐)를 나눕니다. 확인은 되돌릴 수 없는 삭제에만 묻고, 무엇이 사라지고 무엇이 남는지 적습니다. 버튼 말이 정한 말(삭제 · 추가 · 수정 · 제거)과 어긋나면 테스트가 실패합니다.
+- **기호는 같은 선 그림.** 탭 · 노트 줄 · 파일 줄의 기호도 사이드바와 같은 선 그림이고, 뜻이 바로 읽혀야 합니다(설정은 톱니바퀴). 상태는 색 점(폐기는 속 빈 고리)과 이름으로 보입니다. 기호마다의 뜻은 [기호와 의미](#/about/symbols)에 있습니다.
+- **이름은 앱의 작은 창에 적는다.** 이름 · 제목을 적을 때는 브라우저 기본 입력창 대신 앱 모양의 작은 창이 뜹니다.
 - **고를 것이 넷 이상이면 고르기 상자.** 셋 이하면 버튼 묶음(세그먼트)으로 두어, 머리줄에 버튼이 늘어 어지럽지 않게 합니다(10/30). 예외는 쓸 때마다 고르는 값입니다: 크게 보기와 폰에서 피드백 답의 종류(피드백 화면에서는 작은 알약의 메뉴), 논문 첫 화면의 찾는 곳(모두 · 라이브러리 · Google Drive · 인터넷)은 넷이어도 같은 세그먼트 모양의 버튼 묶음으로 둡니다(11/29). 기록의 종류도 10/31부터 버튼 줄이었지만, 11/29부터는 넓은 기록 화면도 오른쪽 기록 패널처럼 필터 메뉴 안의 체크 항목입니다.
 - **고르기 상자는 한 모양.** 얇은 실선 네모이고 높이만 자리에 따라 머리줄 22px · 정보 패널과 설정 28px입니다. 점선은 고르기 상자에 쓰지 않고 만들기 · 놓는 곳(＋ 카드)에만 씁니다(11/29).
 - **설정은 줄 카드와 스위치.** 설정의 절은 모두 줄 카드 하나이고 줄마다 「이름 + 한 줄 설명 + 오른쪽 값」입니다. 누르면 바로 적용되는 켬 · 끔은 모두 스위치이고, 「저장」을 눌러야 적용되는 창 안의 켬 · 끔만 체크 상자입니다. 긴 설명은 설정 대신 소개 › 설정에 둡니다(11/29).
@@ -20,8 +24,11 @@ summary:
 - Markdown 노트는 읽기가 기본이고 연필로 고칩니다. LaTeX 원문 편집기는 늘 열려 있습니다. 여러 값을 고치는 프로젝트·주제는 같은 모양의 창을 씁니다. 자세한 배치와 좁은 폭의 규칙은 `docs/design-system.md` 6절에 있습니다.
 <!-- en -->
 - **Fixed things stay in the same place.** Things that are always there, such as a tab's close ×, header rows and input boxes, keep their place whatever the content length (10/8).
-- **Buttons sit next to what they act on.** An item's Edit and Delete sit at its top right, and a button that opens or closes a side panel sits on that panel's side.
+- **Buttons sit next to what they act on.** An item's Edit and Delete sit at its top right, and a button that opens or closes a side panel sits on that panel's side. An item's pencil and trash can show on hover or keyboard selection in wide body lists, and always show in narrow panels and on touch screens.
 - **One action per button.** No button chains two actions, like "Edit and approve"; editing and approving are separate (10/27).
+- **Delete is the trash can, Remove is ×.** Delete (it is gone) and Remove (only taken out here) are kept apart. Confirmation is asked only for a delete that cannot be undone, saying what disappears and what stays. If a button label uses a different word for the same action (in Korean, words like 지우기·더하기·고치기 instead of the chosen 삭제·추가·수정·제거), a test fails.
+- **Symbols are the same line drawings.** Symbols on tabs, note rows and file rows are the same line drawings as the sidebar, and must read at once (Settings is a gear). Status shows as a colored dot (Dropped is a hollow ring) with its name. What each symbol means is in [Symbols and meanings](#/about/symbols).
+- **Names are typed in a small app dialog.** When the user types a name or title, a small app-styled dialog appears instead of the browser's default prompt.
 - **Four or more choices go in a select box.** Three or fewer stay a button group (segmented), so header rows do not fill up with buttons (10/30). The exceptions are values the user picks every time they use them: the feedback reply kinds in the enlarged viewer and on the phone (on the feedback screen they are a menu on a small pill), and where to search on the paper home (All · Library · Google Drive · Internet) stay a button group of the same segmented shape even with four (11/29). Record kinds were a button row from 10/31 too, but since 11/29 the wide Records screen also keeps them as check items in the filter menu, like the right Records panel.
 - **One shape for select boxes.** A thin solid box whose height depends only on the place: 22px in header rows, 28px in the info panel and settings. Dashed borders are not used for select boxes, only for create and drop places (＋ cards) (11/29).
 - **Settings are row cards and switches.** Every Settings section is one row card, and each row is a name with a one-line description and its value on the right. Every on/off that applies when the user presses it is a switch; only on/offs inside a dialog the user confirms with Save are check boxes. Long explanations go to About › Settings instead of Settings (11/29).
