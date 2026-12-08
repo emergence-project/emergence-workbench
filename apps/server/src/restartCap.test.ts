@@ -404,6 +404,9 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
   it('쓰기가 이어지는 서버는 쉬는 것으로 보지 않아 저절로 다시 시작하지 않는다 (지금 동작: 기다림은 「쓰기 없이 idleMs」 뒤에야 시작한다)', async () => {
     const repo = preparedRepo()
     const calls: string[] = []
+    // 미룬 까닭과 다시 켠 때는 서비스 로그에 남는다 (12/5 사용자 결정, restartLog.ts): 같은 까닭은 한 번만
+    const logged: string[] = []
+    vi.spyOn(console, 'log').mockImplementation((l: unknown) => { if (String(l).includes('app restart:')) logged.push(String(l)) })
     const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, appAutoUpdate: { everyMs: 300, idleMs: 500 } })
     await app.ready()
     const write = () => app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { minutes: 30 } })
@@ -415,6 +418,8 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
       // 쓰기가 멈추면 다시 시작한다
       clearInterval(timer)
       await vi.waitFor(() => expect(calls).toContain('restart'), { timeout: 10_000, interval: 100 })
+      expect(logged.filter((l) => l.includes('미룸 (자동 업데이트) — 쓰기 요청'))).toHaveLength(1)
+      expect(logged.at(-1)).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d app restart: 다시 시작 — 자동 업데이트가 쉬는 때 \(\w{8} → \w{8}\)$/)
     } finally { clearInterval(timer); await app.close() }
   }, 20_000)
 })
