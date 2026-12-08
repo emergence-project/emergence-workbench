@@ -13,7 +13,6 @@ summary:
 - 에이전트가 앱 고치기 (작업 폴더 · 앱이 올리고 합치기 · 피드백 맡기): [docs/ports/app-fix.md](https://github.com/emergence-project/emergence-workbench/blob/main/docs/ports/app-fix.md)
 - PDF 읽기와 코멘트 (고른 자리 · 기록 파일 · 다시 찾기): [docs/ports/pdf-comments.md](https://github.com/emergence-project/emergence-workbench/blob/main/docs/ports/pdf-comments.md)
 - 소개와 안내서는 서로 가리킵니다: 위 기능의 소개 절을 열면 정보 패널의 「구현」 절에 그 안내서로 가는 줄이 있습니다(11/30, 전에는 본문 절 맨 아래). 안내서는 업데이트마다 맞추지 않습니다. 기능을 다른 앱에 옮길 때 옮기는 쪽이 안내서의 코드와 견주어 고칩니다(11/27). 파일을 옮기면 안내서 경로도 고칩니다. CI는 짝과 경로를 검사합니다.
-- 안내서를 더하면 이 절의 목록과 `docs/ports/README.md` 표에도 적습니다. `scripts/ci/check-ports.mjs`가 두 곳에 안내서 경로(`docs/ports/<이름>.md`)가 있는지 봅니다.
 
 <!-- en -->
 - Porting guides for building this app's features in another app are in the repository's `docs/ports/` (11/19). Ask that app's agent to "read this guide and the code it names, and build the same here". Each guide has what it is · key files · stored shape · steps · checklist, and starts with the about sections that describe the feature and the list of files that implement it.
@@ -22,4 +21,3 @@ summary:
 - Agents fixing the app (work folder · the app pushes and merges · feedback claims): [docs/ports/app-fix.md](https://github.com/emergence-project/emergence-workbench/blob/main/docs/ports/app-fix.md)
 - PDF reading and comments (selected spot · record file · re-finding): [docs/ports/pdf-comments.md](https://github.com/emergence-project/emergence-workbench/blob/main/docs/ports/pdf-comments.md)
 - The about page and the guides point at each other: opening the about section of each feature above shows a line to its guide in the "Implementation" block of the Info panel (11/30; before, at the bottom of the section). Guides are not synced on every update. When a feature is actually ported to another app, the porting side compares the guide with its code and fixes it (11/27). Moving a file also updates the guide's paths. CI checks the pairs and the paths.
-- A new guide is also listed in this section and in the table of `docs/ports/README.md`. `scripts/ci/check-ports.mjs` checks that both name the guide's path (`docs/ports/<name>.md`).

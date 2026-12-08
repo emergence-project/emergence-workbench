@@ -2,7 +2,8 @@
 // 읽고 같은 기능을 만드는 안내서다. 앱 소개(apps/web/src/about/<쪽>/<절>.tsx · .md)는 사용자에게 보이는 동작을, 안내서는 구현을 맡는다.
 // - 짝: 안내서 머리 about:에 적은 절 파일은 port: '<이름>'을 갖고, port를 가진 절은 그 안내서의 about:에 적혀 있다
 // - 경로: 안내서 머리 about: · code:의 경로가 모두 있다. 목록(docs/ports/README.md)과 소개 › 단축키와 파일 위치의 「다른 앱에 옮기기」 절이 안내서를 모두 적는다
-//   (그 절은 12/8에 .md로 옮겨, 안내서 경로 docs/ports/<이름>.md가 있는지 본다)
+//   (그 절은 12/8에 .md로 옮겼다: 한국어 · 영어 본문마다 [docs/ports/<이름>.md](…/docs/ports/<이름>.md) 링크가 있는지 본다.
+//   옛 GUIDES 배열은 두 언어 목록을 함께 만들어 한쪽만 빠질 수 없었다. 12/8 독립 검토)
 // PR마다 코드와 안내서를 맞추라는 검사는 11/27에 뺐다(규칙 점검 ports-sync): 8일 동안 커밋 234개 중 74개가 「이식 안내서: 그대로」 줄을 썼고
 // 안내서로 실제 옮긴 일은 없었다. 안내서는 다른 앱에 옮길 때 그 코드와 맞춰 고친다(docs/ports/README.md).
 import fs from 'node:fs'
@@ -36,6 +37,15 @@ export const portsIn = (source, file = '') => {
   const head = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(source)?.[1] ?? ''
   return new Set([...head.matchAll(/^port:\s*['"]?([\w-]+)['"]?\s*$/gm)].map((x) => x[1]))
 }
+/** .md 절 글의 한국어 · 영어 본문 (머리말 · 주석 밖). 표시가 없으면 빈 글 */
+export const langBodies = (source) => {
+  const ko = /<!-- ko -->([\s\S]*?)(?=<!-- en -->|$)/.exec(source)?.[1] ?? ''
+  const en = /<!-- en -->([\s\S]*)$/.exec(source)?.[1] ?? ''
+  return { ko, en }
+}
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** 본문에 그 안내서로 가는 링크가 있는가: 글자와 주소 끝이 모두 docs/ports/<이름>.md */
+export const linksGuide = (body, name) => new RegExp(`\\[${escape(`${PORTS_DIR}/${name}.md`)}\\]\\([^)\\s]*/${escape(`${PORTS_DIR}/${name}.md`)}\\)`).test(body)
 const addPort = (file, name) => file.endsWith('.md') ? `이 절의 머리말에 port: ${name}을 더하세요` : `이 절의 ko와 en에 port: '${name}'을 더하세요`
 
 /**
@@ -53,7 +63,8 @@ export function checkPorts({ guides, sections, exists, index, indexSection }) {
     for (const p of [...g.about, ...g.code]) if (!exists(p)) problems.push(`${PORTS_DIR}/${name}.md에 적힌 ${p}이 없습니다. 옮겼으면 안내서의 경로를 고치세요.`)
     for (const p of g.about) if (exists(p) && !portsIn(sections[p] ?? '', p).has(name)) problems.push(`${p}에 port: '${name}'이 없습니다. ${addPort(p, name)} (${PORTS_DIR}/${name}.md가 이 절을 가리킴).`)
     if (!index.includes(`(${name}.md)`)) problems.push(`${PORTS_DIR}/README.md 목록에 ${name}.md가 없습니다.`)
-    if (!indexSection.includes(`${PORTS_DIR}/${name}.md`)) problems.push(`소개 «다른 앱에 옮기기» 절(${INDEX_SECTION})에 ${PORTS_DIR}/${name}.md가 없습니다.`)
+    const bodies = langBodies(indexSection)
+    for (const lang of /** @type {const} */ (['ko', 'en'])) if (!linksGuide(bodies[lang], name)) problems.push(`소개 «다른 앱에 옮기기» 절(${INDEX_SECTION})의 ${lang} 본문에 [${PORTS_DIR}/${name}.md](…/${PORTS_DIR}/${name}.md) 링크가 없습니다.`)
   }
   for (const [file, source] of Object.entries(sections)) {
     for (const name of portsIn(source, file)) {

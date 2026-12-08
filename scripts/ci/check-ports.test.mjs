@@ -3,12 +3,14 @@ import { test } from 'node:test'
 import { checkPorts, isSectionFile, parseGuide, portsIn } from './check-ports.mjs'
 
 const GUIDE = '---\nabout:\n  - about/a.tsx\ncode:\n  - src/a.ts\n  - src/b.ts\n---\n\n# 안내서\n'
+const LINK = '[docs/ports/chat.md](https://example.com/docs/ports/chat.md)'
+const INDEX = `---\nsummary:\n  ko: x\n---\n<!-- ko -->\n- 대화: ${LINK}\n\n<!-- en -->\n- Chat: ${LINK}\n`
 const base = () => ({
   guides: { chat: GUIDE },
   sections: { 'about/a.tsx': "title: 'A', port: 'chat',", 'about/b.tsx': "title: 'B'," },
   exists: () => true,
   index: '| 대화 | [chat.md](chat.md) |',
-  indexSection: '- 대화: [docs/ports/chat.md](https://example.com/docs/ports/chat.md)',
+  indexSection: INDEX,
 })
 
 test('안내서 머리의 about: · code: 목록을 읽는다', () => {
@@ -30,7 +32,18 @@ test('짝이 어긋나면 막는다', () => {
 test('없는 경로 · 목록에서 빠진 안내서 · 머리 없는 안내서를 막는다', () => {
   assert.equal(checkPorts({ ...base(), exists: (p) => p !== 'src/b.ts' }).length, 1)
   assert.equal(checkPorts({ ...base(), index: '' }).length, 1)
-  assert.equal(checkPorts({ ...base(), indexSection: '' }).length, 1)
+  assert.equal(checkPorts({ ...base(), indexSection: '' }).length, 2)
+})
+
+test('소개 목록 절은 한국어 · 영어 본문마다 안내서 링크가 있어야 한다 (12/8 독립 검토)', () => {
+  // 한쪽 언어에만 있음
+  assert.equal(checkPorts({ ...base(), indexSection: INDEX.replace(`- Chat: ${LINK}`, '- Chat') }).length, 1)
+  // 주석 · 머리말에만 있음
+  assert.equal(checkPorts({ ...base(), indexSection: `---\nsummary: docs/ports/chat.md\n---\n<!-- docs/ports/chat.md -->\n<!-- ko -->\n- x\n<!-- en -->\n- y\n` }).length, 2)
+  // 글자는 맞고 주소가 다름
+  assert.equal(checkPorts({ ...base(), indexSection: INDEX.replaceAll('example.com/docs/ports/chat.md)', 'example.com/docs/ports/nope.md)') }).length, 2)
+  // 이름의 앞뒤가 겹치는 다른 안내서 링크는 세지 않는다
+  assert.equal(checkPorts({ ...base(), indexSection: INDEX.replaceAll('chat.md', 'agent-chat.md') }).length, 2)
   assert.equal(checkPorts({ ...base(), guides: { chat: '# 안내서' } }).length, 1)
 })
 
