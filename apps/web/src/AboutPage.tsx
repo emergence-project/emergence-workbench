@@ -13,7 +13,7 @@ import { askPart, needsUser, useRuleAsks } from './ResearchTables'
 import { queryClient, qk } from './queries'
 import { t } from './i18n'
 import { go, href, type Route } from './router'
-import { Intro, SymbolTable, Reference, Next, PartTitle, type SectionCheckView, Section } from './AboutParts'
+import { Intro, SymbolTable, Reference, PartTitle, type SectionCheckView, Section } from './AboutParts'
 import { TextButton } from './parts/Button'
 
 /**
@@ -117,7 +117,7 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
                 {at <= 0 && <p className="h-sub" data-ui="부제">{p.sub}</p>}
                 {at <= 0 && p.open && <p className="about-open">{p.open.map((o) => <TextButton key={o.label} onClick={() => go(o.to)}>{o.label} ›</TextButton>)}</p>}
               </header>
-              {p.id === 'intro' ? <Intro /> : p.id === 'reference' ? <Reference /> : p.id === 'next' ? <Next /> : <Sections part={p} at={at} history={side && tab === 'history'} />}
+              {p.id === 'intro' ? <Intro /> : p.id === 'reference' ? <Reference /> : <Sections part={p} at={at} history={side && tab === 'history'} />}
               <footer className="about-pager" data-ui="소개 앞뒤">
                 {/* 앞뒤 넘기기: 본문과 띄운 두 칸 (10/15 15:03 제안) */}
                 {prev ? <a className="about-step" href={pageHref(prev)}><span className="k">‹ {t('이전', 'Previous')}</span><b>{pageLabel(prev, p)}</b></a> : <span />}
