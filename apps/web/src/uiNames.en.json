@@ -1116,6 +1116,8 @@
   "제안 다시 쓰기 실패": "Could not suggest again",
   "칸 안 수정 검토": "Agent edits in the panel",
   "기록 안 제안 안내": "Waiting suggestions note",
+  "대화 안 제안 안내": "Waiting suggestions note in a conversation",
+  "대화 안 제안 열기": "Open waiting suggestions in edit review",
   "내 문단 제안": "Suggestions on your paragraphs",
   "터미널": "Terminal",
   "터미널 출력 대화에 붙이기": "Attach terminal output to chat",

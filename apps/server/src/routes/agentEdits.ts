@@ -7,8 +7,8 @@ import path from 'node:path'
 import { conceptRecordTarget, LIBRARY_RID, parseNoteFixes } from '@rw/core'
 import { agentWrite, AgentEditStore, decide, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type TargetIo } from '../agentEdits.js'
 import { cleanBeforeAgent, commitAgentWrite, commitTakenSuggestion } from '../agentCommit.js'
-import { decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
-import { OPINION_QUIET_MS, opinionChat, opinionMemo, opinionMessage, turnOver } from '../agentSuggestChat.js'
+import { CLAIM_MIN, decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
+import { OPINION_QUIET_MS, opinionChat, opinionMemo, opinionMessage, queuedOpinionAt, tookOpinion, turnOver } from '../agentSuggestChat.js'
 import { ReviseState } from '../agentSuggestRevise.js'
 import { answeredBy, appendAnswer, askPrompt, claudeRunner, questionRunner } from '../ask.js'
 import { addComment, commentSourceFile, readComments } from '../comments.js'
@@ -40,7 +40,8 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   const { revising, failed: reviseFailed } = revise
   const shown = (s: Suggestion): C.EditSuggestion => {
     const r = revising.get(s.id), f = reviseFailed.get(s.id), chat = r ? r.chat : f?.chat
-    return { ...s, ...(r && { revising: true }), ...(f && { reviseError: f.why }), ...(chat && { reviseChat: chat }) }
+    return { ...s, ...(r && { revising: true }), ...(f && { reviseError: f.why }), ...(chat && { reviseChat: chat }),
+      ...(r?.chat && !r.taken && r.until && { reviseUntil: r.until }), ...(r?.released && { reviseReleased: true }) }
   }
   const io = (): TargetIo => ({ lib: registry.libraryPath, wbOf })
   const targetFileOrNull = (tg: EditTarget): string => { try { return targetFile(io(), tg) } catch { return '' } }
@@ -86,6 +87,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     clearTimeout(quiet.get(c.id))
     quiet.delete(c.id)
     if (![...revising.values()].some((r) => r.chat?.id === c.id)) return
+    noteTaken(c.id)
     quiet.set(c.id, setTimeout(() => {
       quiet.delete(c.id)
       try {
@@ -105,7 +107,60 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     }, OPINION_QUIET_MS).unref())
   }
   // 앱을 다시 켰을 때 대화에 맡겨 둔 다시 제안: 그 대화가 이미 끝났으면(또는 없으면) 위와 같이 「바꾸지 않고 끝남」으로 남긴다
-  app.addHook('onReady', async () => { for (const id of new Set([...revising.values()].flatMap((r) => (r.chat ? [r.chat.id] : [])))) ctx.chatChanged?.({ id }) })
+  app.addHook('onReady', async () => {
+    // 맡을 시간이 남은 의견은 그 시간에 다시 보고, 이미 지났으면 바로 푼다 (12/8 #928)
+    for (const [id, r] of revising) if (r.chat && !r.taken && r.until) armClaim(id, r.until)
+    for (const id of new Set([...revising.values()].flatMap((r) => (r.chat ? [r.chat.id] : [])))) ctx.chatChanged?.({ id })
+  })
+
+  /**
+   * 맡을 시간 (12/8 사용자 결정 #928 「중앙 · 다른 컴퓨터 대화가 만든 제안의 의견은 그 제안을 만든 대화가 고친다. 일정 시간 안에 맡지 않으면
+   * 맡음이 풀려 다른 대화가 맡을 수 있다(시간은 만들 때 정한다)」). 의견을 보낸 대화가 그 의견을 읽기 시작하면 맡은 것이다(tookOpinion).
+   * 제안을 만들 때 적은 시간(claimMin, 기본 30분) 안에 맡지 않으면, 아직 다음 차례를 기다리는 의견 줄을 그 대화에서 거두고 이 컴퓨터의 한 번짜리 실행이 맡는다.
+   * 시간과 보낸 의견은 앱 설정 폴더(revise-<h>.json)에 남아 앱을 다시 켜도 이어진다
+   */
+  const claimTimers = new Map<string, NodeJS.Timeout>()
+  app.addHook('onClose', async () => { for (const x of claimTimers.values()) clearTimeout(x); claimTimers.clear() })
+  const shownOf = (s: Suggestion, text: string) => opinionMessage(s, text).shown
+  const chatNow = (id: string) => (ctx.agentChats?.list().some((x) => x.id === id) ? ctx.agentChats.get(id) : undefined)
+  function armClaim(id: string, until: string): void {
+    clearTimeout(claimTimers.get(id))
+    const wait = Math.max(0, new Date(until).getTime() - Date.now())
+    claimTimers.set(id, setTimeout(() => { claimTimers.delete(id); void releaseLate(id).catch((e: unknown) => app.log.warn(e, '맡지 않은 의견을 풀지 못함')) }, Number.isFinite(wait) ? wait : 0).unref())
+  }
+  /** 그 대화가 맡은 의견을 적는다 (맡을 시간이 더는 걸리지 않는다) */
+  function noteTaken(chatId: string): void {
+    const c = chatNow(chatId)
+    if (!c) return
+    const all = store().read(true).suggestions ?? []
+    for (const [id, r] of revising) {
+      if (r.chat?.id !== chatId || r.taken || !r.text) continue
+      const s = all.find((x) => x.id === id)
+      if (s && tookOpinion(c, shownOf(s, r.text))) { revising.set(id, { ...r, taken: true }); clearTimeout(claimTimers.get(id)); claimTimers.delete(id); void notify(s.target) }
+    }
+  }
+  async function releaseLate(id: string): Promise<void> {
+    const r = revising.get(id)
+    if (!r?.chat || r.taken) return
+    const s = (store().read(true).suggestions ?? []).find((x) => x.id === id)
+    if (!s || s.at !== r.at) { revising.delete(id); return } // 그사이 새 글이 왔거나 승인 · 거절했다
+    const c = chatNow(r.chat.id)
+    const shown = r.text ? shownOf(s, r.text) : undefined
+    if (c && shown && tookOpinion(c, shown)) { revising.set(id, { ...r, taken: true }); return }
+    // 다음 차례를 기다리는 의견 줄은 거둔다: 두 에이전트가 같은 제안을 함께 고치지 않게
+    const at = c && shown ? queuedOpinionAt(c, shown) : -1
+    if (at >= 0) { try { ctx.agentChats?.unqueue(r.chat.id, at) } catch (e) { app.log.warn(e, '맡지 않은 의견 줄을 거두지 못함') } }
+    revising.delete(id)
+    if (!r.text) {
+      reviseFailed.set(id, { why: t('제안을 만든 대화가 시간 안에 의견을 맡지 않았습니다. 의견을 다시 보내 주세요', 'The conversation that made this suggestion did not take the comment in time. Send the comment again') })
+      await notify(s.target)
+      return
+    }
+    try { oneShot(s, r.text, true) } catch (e) {
+      reviseFailed.set(id, { why: e instanceof Error ? e.message : String(e) })
+      await notify(s.target)
+    }
+  }
 
   /** 목록: 검토를 기다리는 노트(바뀐 곳 수)와 확인된 노트 쓰기 시도. scope = 프로젝트 id 또는 library */
   app.get<{ Querystring: { scope?: string } }>('/api/agent-edits', replies(C.EditList), async (req): Promise<C.EditList> => { const l = listEdits(io(), store(), req.query.scope || undefined, true); return { ...l, suggestions: l.suggestions.map(shown) } })
@@ -239,10 +294,14 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     if (revising.has(s.id)) throw new WorkbenchError(409, t('이 제안은 지금 다시 쓰는 중입니다. 끝난 뒤에 보내 주세요', 'This suggestion is being rewritten. Send again when it is done'))
     const origin = opinionChat(ctx.agentChats, s)
     if (origin && ctx.agentChats) {
-      revising.set(s.id, { chat: origin, at: s.at })
+      // 그 대화가 맡을 시간: 제안을 만들 때 적은 것 (12/8 #928)
+      const until = new Date(Date.now() + (s.claimMin ?? CLAIM_MIN) * 60_000).toISOString()
+      revising.set(s.id, { chat: origin, at: s.at, until, text })
       try {
         const m = opinionMessage(s, text)
-        ctx.agentChats.send(origin.id, { text: m.shown }, m.prompt)
+        const c = ctx.agentChats.send(origin.id, { text: m.shown }, m.prompt)
+        if (tookOpinion(c, m.shown)) revising.set(s.id, { chat: origin, at: s.at, taken: true, text })
+        else armClaim(s.id, until)
         reviseFailed.delete(s.id)
         const file = memoOf(s, text)
         await notify(s.target)
@@ -252,13 +311,24 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
         app.log.warn(e, '의견을 제안을 만든 대화에 보내지 못해 한 번짜리 실행으로 넘김')
       }
     }
+    const file = oneShot(s, text)
+    await notify(s.target)
+    return { ok: true, suggestion: shown(s), file }
+  })
+
+  /**
+   * 한 번짜리 실행에 맡긴다 (#925의 길): 의견을 그 문단을 인용한 질문 기록으로 남기고, 읽기만 하는 한 번짜리 실행이 같은 문단의 새 글을 답하면 그 제안을 바꾼다.
+   * released = 제안을 만든 대화가 맡을 시간 안에 맡지 않아 풀린 것 (12/8 #928). 기록 파일을 준다. 기록을 붙일 수 없는 노트면 던진다
+   */
+  function oneShot(s: Suggestion, text: string, released = false): C.SuggestionOpinionSent['file'] {
     const place = opinionPlace(s)
     if (!place) throw new WorkbenchError(400, t('기록을 붙일 수 없는 노트라 의견을 보낼 수 없습니다', 'This note cannot hold records, so a comment cannot be sent'))
     const root = recordsRoot(place.rid)
     // 기록 파일에 쓰는 글은 한국어 그대로다 (읽는 코드가 한국어로 찾는다)
-    const body = s.after ? `${text}\n\n(이 문단을 다음 글로 바꾸자는 에이전트 제안에 대한 의견입니다.)\n${s.after}` : `${text}\n\n(이 문단을 지우자는 에이전트 제안에 대한 의견입니다.)`
+    const late = released ? '\n(제안을 만든 대화가 정한 시간 안에 이 의견을 맡지 않아 이 컴퓨터의 에이전트가 고칩니다.)' : ''
+    const body = s.after ? `${text}\n\n(이 문단을 다음 글로 바꾸자는 에이전트 제안에 대한 의견입니다.)${late}\n${s.after}` : `${text}\n\n(이 문단을 지우자는 에이전트 제안에 대한 의견입니다.)${late}`
     const { entry } = addComment(root, place.target, { kind: '질문', title: place.title, source: place.source, text: body, ...(s.before && s.before.length <= 20_000 && { quote: s.before }) })
-    revising.set(s.id, { at: s.at })
+    revising.set(s.id, { at: s.at, ...(released && { released: true as const }) })
     reviseFailed.delete(s.id)
     void reviseFromOpinion(s, { ...place, root }, entry.id, text)
       .catch((e: unknown) => {
@@ -268,9 +338,9 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
         try { appendAnswer(root, place.target, entry.id, '앱', `다시 제안하지 못했습니다: ${why}`) } catch { /* 기록이 그사이 없어졌으면 둔다 */ }
       })
       .finally(() => { revising.delete(s.id); void notify(s.target) })
-    await notify(s.target)
-    return { ok: true, suggestion: shown(s), file: readComments(root, place.target) }
-  })
+    if (released) void notify(s.target)
+    return readComments(root, place.target)
+  }
 
   /** 대화로 보낸 의견을 그 노트(개념노트)의 기록에 메모로 남기고 그 기록 파일을 준다. 기록을 붙이지 않는 노트거나 쓰지 못하면 없음 */
   function memoOf(s: Suggestion, text: string): C.SuggestionOpinionSent['file'] {

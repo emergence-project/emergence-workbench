@@ -14,7 +14,7 @@ import { t } from './i18n.js'
 import { listNotes } from './noteList.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 import { canonicalNoteFile, noteRecordTarget, sameNoteFile } from '@rw/core'
-import { holdHumanEdits, type Suggestion } from './agentSuggest.js'
+import { CLAIM_MIN, holdHumanEdits, type Suggestion } from './agentSuggest.js'
 export { splitBlocks, type Hunk, sectionAt, withSections, similarity, pairBlocks, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
 import { splitBlocks, type Hunk, withSections, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
 
@@ -157,6 +157,8 @@ export interface WriteRequest {
   summary?: string
   /** 앱 안 에이전트 대화에서 온 쓰기면 그 대화 id: 생긴 제안에 적는다 */
   chat?: string
+  /** 그 대화가 의견을 맡을 시간 (분, 12/8 #928): 대화에서 온 제안에 적는다. 없으면 CLAIM_MIN */
+  claimMin?: number
   /**
    * 사람이 마지막에 쓴 문단 (git blame, agentSuggest.ts). 주면 그 문단을 바꾸는 곳은 쓰지 않고 제안으로 둔다. 수정 검토가 기다리는 에이전트 문단은 빼고 본다 (pendingAgentBlocks).
    * null = 주인을 모름(git 밖 · 이력을 읽지 못함): 모든 문단을 사람 것으로 보되, 수정 검토가 아직 기다리는 에이전트 문단만 뺀다 (unknownOwnerBlocks).
@@ -239,7 +241,7 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
       const same = (x: Suggestion) => x.key === key && hold.held.some((h) => h.before === x.before)
       const was = (d.suggestions ?? []).filter(same)
       d.suggestions = [...(d.suggestions ?? []).filter((x) => !same(x)),
-        ...hold.held.map((h, k) => { const reason = reasonOf(h.after); return { id: was.find((x) => x.before === h.before)?.id ?? `${Date.now().toString(36)}-${k}`, key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
+        ...hold.held.map((h, k) => { const reason = reasonOf(h.after); return { id: was.find((x) => x.before === h.before)?.id ?? `${Date.now().toString(36)}-${k}`, key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat, claimMin: req.claimMin ?? CLAIM_MIN }) } })]
     })
   }
   const suggested = hold?.held.length ? { suggested: hold.held.length } : {}

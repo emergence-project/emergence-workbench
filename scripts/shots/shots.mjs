@@ -347,7 +347,7 @@ try {
         if (!r.ok) problems.push(`${name}: 처리 기록을 적지 못함 (${r.status})`)
       }
     }
-    if (name === 'agent-beside' || name === 'agent-panel-chat' || name === 'agent-panel-answer' || name === 'agent-panel-review') {
+    if (name === 'agent-beside' || name === 'agent-panel-chat' || name === 'agent-panel-answer' || name === 'agent-panel-review' || name.startsWith('agent-panel-suggestion')) {
       // 나란히: 새 문서로 열어 패널을 닫힌 채 시작하고, 끝난 대화를 연 채로
       await page.goto('about:blank')
       await page.goto(base)
@@ -559,6 +559,15 @@ try {
         blockedBy: { kind: 'edited', files, total: files.length }, blockedSince: new Date(Date.now() - 50 * 3600_000).toISOString(), blockedLong: true }
       await page.goto('about:blank')
       await page.route(`${base}api/app/status*`, (route) => route.fulfill({ json: { enabled: true, status } }))
+    }
+    if (name.startsWith('agent-panel-suggestion')) {
+      // 대화 칸의 노트 고침 줄 (12/8 #925): 끝난 대화가 고친 노트에 내 문단 제안 하나가 기다리는 것으로 프로젝트의 에이전트 고침 목록을 가로챈다
+      const en = options.lang === 'en', file = 'workbench/notes/kempe-recoloring/note.md'
+      const suggestion = { id: 'shot-panel-1', key: `note:${rid}:${file}`, target: { kind: 'note', rid, file }, title: en ? 'Kempe recoloring' : 'Kempe 다시 칠하기',
+        before: en ? 'Check: five colors remain in every case up to degree 4.' : '확인: 최대 차수 4까지 모든 경우에서 다섯 색이 남는다.',
+        after: en ? 'Check: five colors remain in every case up to degree 5 (rerun 10/21).' : '확인: 최대 차수 5까지 모든 경우에서 다섯 색이 남는다 (10/21 다시 계산).',
+        reason: en ? 'Result of the rerun up to degree 5' : '차수 5까지 다시 돌린 결과', by: 'claude', at: new Date().toISOString(), chat: done, claimMin: 30 }
+      await page.route(new RegExp(`/api/agent-edits\\?scope=${rid}$`), (route) => route.fulfill({ json: { reviews: [], attempts: [], suggestions: [suggestion] } }))
     }
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) {
       // 개념노트의 내 문단에 대한 제안 (12/1): 지식의 에이전트 고침 목록을 예제 제안 하나가 든 답으로 가로챈다
@@ -832,7 +841,7 @@ try {
     // 피드백 모드를 켠 채 다음 화면으로 가면 누르기가 모두 피드백 창을 연다: 창을 닫고 모드를 끈다
     if (name === 'feedback-mode-pane') { await page.keyboard.press('Escape'); await page.keyboard.press('Escape') }
     // 패널 자리와 나란히 연 탭을 되돌려 뒤 화면이 같게
-    if (name === 'agent-beside' || name === 'agent-panel-chat' || name === 'agent-panel-answer' || name === 'agent-panel-review') {
+    if (name === 'agent-beside' || name === 'agent-panel-chat' || name === 'agent-panel-answer' || name === 'agent-panel-review' || name.startsWith('agent-panel-suggestion')) {
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem(`rw-ws-${rid}`) }, rid)
       await page.goto('about:blank')
     }
@@ -840,6 +849,7 @@ try {
     // 열린 메뉴가 뒤 화면에 남지 않게 새 문서로
     if (name.endsWith('agent-review-pass')) await page.goto('about:blank')
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name.startsWith('agent-panel-suggestion')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로

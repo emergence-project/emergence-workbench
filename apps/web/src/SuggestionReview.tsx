@@ -32,6 +32,8 @@ function recordPlace(s: EditSuggestion): { rid: string; target: CommentTarget } 
   return target && { rid: s.target.rid, target }
 }
 
+/** 시:분 (오늘 안의 맡을 시간) */
+const clock = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 
 /**
@@ -41,6 +43,7 @@ const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.g
  * 승인을 눌러야 파일에 쓴다(내 이름 + 에이전트 Co-Authored-By로 커밋). 거절은 제안만 지운다(이력에 남지 않는다).
  * 의견 보내기(12/1 사용자 결정): 의견이 그 제안을 만든 에이전트 대화로 가고, 그 에이전트가 같은 문단의 새 제안으로 바꾼다(「대화 보기 ›」).
  * 그 대화가 없으면(앱 밖 에이전트 · 예전 제안) 의견이 그 문단의 질문 기록으로 남고 이 컴퓨터의 에이전트가 한 번 고쳐 쓴다(「기록 보기 ›」).
+ * 그 대화가 만들 때 정한 시간(기본 30분) 안에 의견을 맡지 않으면 맡음이 풀려 같은 한 번짜리 실행이 맡는다(12/8 #928). 기다리는 동안 그 시각을 적는다.
  * 쓰는 동안 「다시 제안 중…」이 보이고 승인은 막힌다(거절은 된다). 못 바꿨으면 까닭이 카드에 남고 제안은 예전 글 그대로다.
  * 이름은 12/1에 「받기 · 버리기」에서 「승인 · 거절」로 바꿨다(보이는 말만. data-ui와 API의 take는 그대로).
  * n이 없으면(수정 검토 화면처럼 본문과 떨어진 곳) 번호 없이 「제안」
@@ -87,6 +90,8 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, cardRef }:
   const revising = !!s.revising || !!sent
   /** 의견이 간 대화 (그 제안을 만든 대화). 없이 다시 쓰는 중이면 이 컴퓨터의 에이전트가 한 번 고쳐 쓴다 */
   const chat = s.reviseChat ?? sent?.reviseChat
+  /** 그 대화가 아직 의견을 맡지 않았으면 이때까지 기다린다 (12/8 #928). 지나면 이 컴퓨터의 에이전트가 맡는다 */
+  const until = s.revising ? s.reviseUntil : sent?.reviseUntil
   // 이 문서의 프로젝트 대화면 오른쪽 사이드바에서, 아니면(다른 프로젝트 · 라이브러리 · 앱 고치기 대화) 에이전트 화면에서 연다
   const chatLink = chat && (chat.rid === rid && s.target.kind === 'note'
     ? <TextButton type="button" data-ui="대화 보기" onClick={() => openChatInSidebar(chat.rid, chat.id)}>{t('대화 보기', 'Open conversation')} ›</TextButton>
@@ -123,8 +128,12 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, cardRef }:
           send={{ onSend: () => void send(), disabled: busy || !opinion.trim() }} />
       </div>}
       {revising && (chatLink
-        ? <p className="t-meta ns-sent" data-ui="제안 다시 쓰는 중" role="status">{t('다시 제안 중… 이 제안을 만든 대화에 의견을 보냈습니다.', 'Suggesting again… Your comment went to the conversation that made this suggestion.')} {chatLink}</p>
-        : <p className="t-meta ns-sent" data-ui="제안 다시 쓰는 중" role="status">{t('다시 제안 중… 이 제안을 만든 대화가 없어 이 컴퓨터의 에이전트가 고칩니다. 의견은 이 문서의 기록에 남겼습니다.', 'Suggesting again… The conversation that made this suggestion is gone, so an agent on this computer revises it. Your comment is saved in this document\'s records.')} <TextButton type="button" onClick={() => openRight('records')}>{t('기록 보기', 'Open records')} ›</TextButton></p>)}
+        ? <p className="t-meta ns-sent" data-ui="제안 다시 쓰는 중" role="status">{until
+          ? t(`다시 제안 중… 이 제안을 만든 대화에 의견을 보냈습니다. ${clock(until)}까지 그 대화가 맡지 않으면 이 컴퓨터의 에이전트가 고칩니다.`, `Suggesting again… Your comment went to the conversation that made this suggestion. If it does not take the comment by ${clock(until)}, an agent on this computer revises it.`)
+          : t('다시 제안 중… 이 제안을 만든 대화에 의견을 보냈습니다.', 'Suggesting again… Your comment went to the conversation that made this suggestion.')} {chatLink}</p>
+        : <p className="t-meta ns-sent" data-ui="제안 다시 쓰는 중" role="status">{s.reviseReleased
+          ? t('다시 제안 중… 이 제안을 만든 대화가 정한 시간 안에 의견을 맡지 않아 이 컴퓨터의 에이전트가 고칩니다. 의견은 이 문서의 기록에 남겼습니다.', 'Suggesting again… The conversation that made this suggestion did not take the comment in time, so an agent on this computer revises it. Your comment is saved in this document\'s records.')
+          : t('다시 제안 중… 이 제안을 만든 대화가 없어 이 컴퓨터의 에이전트가 고칩니다. 의견은 이 문서의 기록에 남겼습니다.', 'Suggesting again… The conversation that made this suggestion is gone, so an agent on this computer revises it. Your comment is saved in this document\'s records.')} <TextButton type="button" onClick={() => openRight('records')}>{t('기록 보기', 'Open records')} ›</TextButton></p>)}
       {!revising && s.reviseError && <p className="error-text" data-ui="제안 다시 쓰기 실패">{t(`다시 제안하지 못했습니다: ${s.reviseError}`, `Could not suggest again: ${s.reviseError}`)} {chatLink}</p>}
       {fail && <p className="error-text">{fail}</p>}
     </Card>

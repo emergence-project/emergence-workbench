@@ -18,6 +18,7 @@ code:
   - apps/web/src/suggestionView.ts
   - apps/web/src/suggestionText.ts
   - apps/web/src/ReviewPane.tsx
+  - apps/web/src/InlineEdits.tsx
   - apps/server/src/agentSuggest.ts
   - apps/server/src/agentSuggestChat.ts
   - apps/server/src/agentSuggestRevise.ts
@@ -27,9 +28,12 @@ code:
 - 제안은 노트 본문에서 고칠 문단의 하이라이트와 「제안 n」 태그로만 보입니다. 누르면 오른쪽 레일의 「수정 검토」 패널이 그 노트의 제안을 판단 카드로 차례대로 보이고, 누른 제안의 카드로 갑니다.
 - 레일의 수정 검토에는 지금 문서에서 정할 것의 수가 주황으로 붙습니다. 이 패널에는 그 문서의 제안과, 에이전트가 이미 고쳐 승인을 기다리는 곳이 함께 보입니다.
 - 카드는 바꿀 글 줄과 새 글 줄을 따로 보이고, 에이전트 · 이유 · 시각을 적습니다. 같은 카드가 수정 검토 화면의 「내 문단에 대한 제안」에도 모입니다.
-- 기록 패널에는 제안 카드를 두지 않습니다. 그 고침을 한 대화의 기록에서 「고친 곳 검토」를 펼치면 기다리는 제안의 수와 수정 검토로 가는 링크가 보입니다. 에이전트 대화의 고친 파일 줄에는 카드가 그대로 보입니다.
+- 기록 패널에는 제안 카드를 두지 않습니다. 그 고침을 한 대화의 기록에서 「고친 곳 검토」를 펼치면 기다리는 제안의 수와 수정 검토로 가는 링크가 보입니다.
+- 에이전트 패널의 대화에서 노트 고침 줄의 「고친 곳 검토」를 펼치면, 그 대화가 진행 중(일하는 중 · 허락을 기다림 · 줄 섬)일 때만 판단 카드가 보여 대화에서 바로 답합니다. 진행 중이 아니면 카드 대신 「내 문단에 대한 제안 n개가 기다립니다. 수정 검토에서 보기 ›」 한 줄이 보이고, 누르면 그 노트를 열고 오른쪽 「수정 검토」 칸의 그 제안으로 갑니다.
 - 「승인」을 누르면 그때 파일에 들어갑니다(사용자의 커밋, 에이전트는 공동 작성자). 「거절」은 제안만 없애고, 파일은 그대로이며 이력에 남지 않습니다.
 - 「의견 보내기」로 적어 보낸 의견은 그 제안을 만든 에이전트 대화로 갑니다. 입력란으로 보낸 말과 같은 길이라, 그 대화가 일하는 중이면 다음 차례에 읽고, 허락을 묻는 대화면 평소처럼 묻습니다.
+- 그 대화는 정한 시간 안에 의견을 맡아야 합니다. 맡는다는 것은 그 대화가 의견을 읽기 시작한 것입니다(다음 차례를 기다리는 줄에 남지 않음). 시간은 제안을 만들 때 제안과 함께 적고, 기본은 30분입니다. 맡기 전에는 카드에 「HH:MM까지 그 대화가 맡지 않으면 이 컴퓨터의 에이전트가 고칩니다」가 보입니다.
+- 시간 안에 맡지 않으면 맡음이 풀립니다. 앱은 아직 기다리던 의견 줄을 그 대화에서 거두고, 아래의 대화가 없을 때와 같은 길(질문 기록 + 이 컴퓨터의 한 번짜리 실행)로 넘깁니다. 카드에는 「정한 시간 안에 의견을 맡지 않아 이 컴퓨터의 에이전트가 고칩니다」가 보입니다. 맡을 시간과 보낸 의견은 앱 설정 폴더에 남아, 앱을 다시 켜도 그 시간이 지나면 풀립니다.
 - 같은 에이전트가 제 맥락에서 그 문단을 같은 도구(`edit_note` · `edit_concept`)로 다시 쓰면 같은 문단의 새 제안으로 바뀝니다. 카드의 글 · 이유 · 시각이 바뀌고, 쓴 에이전트는 그대로입니다.
 - 다시 쓰는 동안 카드에 「다시 제안 중…」과 「대화 보기」가 보이고, 승인은 막히고 거절은 됩니다. 의견과 에이전트의 말은 그 대화에 있습니다.
 - 대화로 보낸 의견은 그 노트(개념노트)의 기록에도 메모로 남습니다. 메모는 그 문단을 인용하고, 어느 제안에 대한 의견인지와 제안했던 글을 적습니다. 메모는 답을 기다리지 않아 다른 에이전트가 답하지 않습니다. 메모를 남기지 못해도 의견은 대화로 갑니다.
@@ -68,15 +72,20 @@ code:
 - 2026-12-01 제안에 보낸 의견은 그 제안을 만든 에이전트 대화로 간다(#928, 사용자 결정). 까닭: 첫 판은 새로 띄운 한 번짜리 실행이 고쳐 써서, Codex가 만든 제안도 claude가 고치고 쓴 이가 바뀌었다.
 - 2026-12-03 「다시 제안 중」과 실패 까닭이 앱을 다시 켜도 남는다(#1011).
 - 2026-12-08 대화로 보낸 의견을 프로젝트 기록에도 메모 종류로 남긴다(#928, 사용자 결정). 까닭: 의견이 대화에만 있어 기록에서 찾을 수 없었다. 메모는 답을 기다리지 않아 다른 에이전트가 답하지 않는다.
+- 2026-12-08 제안의 의견은 그 제안을 만든 대화가 고친다. 그 대화가 정한 시간(만들 때 적음, 기본 30분) 안에 맡지 않으면 맡음이 풀려 이 컴퓨터의 한 번짜리 실행이 맡는다(#928, 사용자 결정). 까닭: 일하는 중이거나 멈춘 대화에 간 의견이 끝없이 기다렸다. 중앙 대화는 노트를 고치지 못해 제안을 만들지 않는다. 다른 컴퓨터의 대화에 의견을 넘기는 길은 아직 없어 지금처럼 한 번짜리 실행이 맡는다.
+- 2026-12-08 에이전트 대화의 노트 고침 줄은 그 대화가 진행 중일 때만 제안 카드를 두고, 아니면 「수정 검토에서 보기 ›」 한 줄로 둔다(#925, 사용자 결정). 까닭: 끝난 대화에 남은 카드는 그 대화와 상관없이 정할 것이라 수정 검토에 모아 본다.
 
 <!-- en -->
 - When an agent changes a note through the app (MCP or a change request), a paragraph the user wrote does not change at once. The change stays as a suggestion. A paragraph the user wrote is one whose last editor in git history is the user, and text not yet pushed counts too. A paragraph an agent wrote changes at once and goes to the edit review table.
 - A suggestion shows in the note body only as a highlight on the paragraph to change and a "Suggestion n" tag. Click it and the "Edit review" panel of the right rail shows the suggestions of that note as decision cards in order, and goes to the card the user clicked.
 - Edit review on the rail has an orange count of what to decide in the open document. The panel shows the suggestions of that document together with the places an agent already changed that wait for approval.
 - A card shows the line to replace and the new line apart, and names the agent, the reason and the time. The same cards also collect in "Suggestions on your paragraphs" on the edit review screen.
-- The Records panel has no suggestion cards. In the record of the conversation that made the change, "Review changes" shows how many suggestions wait and a link to edit review. The changed-file row of the agent conversation shows the cards as they are.
+- The Records panel has no suggestion cards. In the record of the conversation that made the change, "Review changes" shows how many suggestions wait and a link to edit review.
+- In a conversation in the agent panel, "Review changes" on a note-edit row shows the decision cards only while that conversation is in progress (working, waiting for permission or queued), so the user answers right in the conversation. Otherwise one line "Waiting: n suggestions on your paragraphs. Open in edit review ›" replaces the cards, and it opens that note with the "Edit review" panel on the right at that suggestion.
 - "Approve" puts the change into the file at that moment (the user's commit, with the agent as co-author). "Reject" removes only the suggestion. The file stays as it is, and nothing goes into the history.
 - A comment the user writes with "Send comment" goes to the agent conversation that made the suggestion. It takes the same path as text sent from the input, so a conversation at work reads it on its next turn, and a conversation that asks permission asks as usual.
+- That conversation must take the comment within a set time. Taking means the conversation starts reading the comment (it no longer waits in the queue for the next turn). The time is written with the suggestion when the suggestion is made, 30 minutes by default. Until it is taken, the card says "If it does not take the comment by HH:MM, an agent on this computer revises it".
+- If the conversation does not take it in time, the claim is released. The app takes the waiting comment line back out of that conversation and hands it to the same path as when there is no conversation (below: a question record and a one-time run on this computer). The card says "did not take the comment in time, so an agent on this computer revises it". The time and the comment stay in the app settings folder, so the claim is released when the time passes even after the app restarts.
 - When the same agent rewrites that paragraph in its own context with the same tool (`edit_note` · `edit_concept`), the suggestion becomes a new suggestion for the same paragraph. The text, reason and time on the card change, and the agent stays the same.
 - While it rewrites, the card shows "Suggesting again…" and "View conversation". Approve is blocked and Reject works. The comment and the agent's words are in that conversation.
 - A comment sent to the conversation is also kept as a memo in the records of that note (or concept note). The memo quotes the paragraph and says which suggestion the comment is about and what text was suggested. A memo does not wait for an answer, so no other agent answers it. If the memo cannot be written, the comment still goes to the conversation.
@@ -115,3 +124,5 @@ code:
 - 2026-12-01 A comment on a suggestion goes to the agent conversation that made it (#928, the user's decision). Reason: in the first version a new one-time run rewrote it, so claude rewrote even suggestions Codex had made, and the author changed.
 - 2026-12-03 "Suggesting again" and the reasons for failures stay after the app restarts (#1011).
 - 2026-12-08 A comment sent to the conversation is also kept as a memo in the project records (#928, the user's decision). Reason: the comment was only in the conversation and could not be found in the records. A memo waits for no answer, so no other agent answers it.
+- 2026-12-08 The conversation that made a suggestion revises it after a comment. If it does not take the comment within the set time (written when the suggestion is made, 30 minutes by default), the claim is released and a one-time run on this computer takes it (#928, the user's decision). Reason: a comment sent to a busy or stopped conversation waited without end. The central conversation cannot edit notes, so it makes no suggestions. There is no path yet to pass a comment to a conversation on another computer, so a one-time run takes it as before.
+- 2026-12-08 A note-edit row in an agent conversation shows suggestion cards only while that conversation is in progress; otherwise it shows one line "Open in edit review ›" (#925, the user's decision). Reason: cards left in an ended conversation are decisions that no longer depend on it, so they are gathered in edit review.

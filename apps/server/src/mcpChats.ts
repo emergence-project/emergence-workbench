@@ -282,8 +282,10 @@ const specArgs = {
 /**
  * 피드백 도구 (12/1 사용자 결정 「자주 쓰는 피드백 일은 셸 명령 대신 MCP 도구로」: 짧은 정해진 출력, 사용법을 읽지 않음, 명령마다 묻지 않음).
  * - 중앙: feedback_turns · feedback_read (처리는 하위 대화에 맡긴다. 처리 기록 도구는 주지 않는다)
- * - 앱 고치기 대화(피드백 대화 포함): feedback_read (처리 기록은 위의 대화용 feedback_answer)
- * - 앱 밖 에이전트(pnpm mcp, outside로 밝힌 입구만): feedback_turns · feedback_read(take로 맡기) · feedback_answer(key와 맡는 이름으로, 적기 전에 다시 맡는다)
+ * - 앱 고치기 대화(피드백 대화 포함): feedback_turns · feedback_read (처리 기록은 위의 대화용 feedback_answer). feedback_turns는 12/8 #926: 피드백 대화가
+ *   제 항목과 함께 처리할 항목 · 이미 다른 곳이 맡은 항목을 셸 없이 본다 (맡지는 않는다: 앱이 맡긴 항목만 처리한다)
+ * - 앱 밖 에이전트(pnpm mcp, outside로 밝힌 입구만): feedback_turns · feedback_read(take로 맡기) · feedback_answer(key와 맡는 이름으로, 적기 전에 다시 맡는다) ·
+ *   feedback_release(맡음 풀기, 12/8 #926: pnpm agent:feedback --release와 같다)
  * 프로젝트 대화에는 주지 않는다. 맡기는 pnpm agent:feedback --me와 같은 handoff.yaml (agentFeedbackTick.ts takeFeedback)
  */
 function registerFeedbackTools(server: McpServer, o: Parameters<typeof registerChatTools>[1]): void {
@@ -308,6 +310,14 @@ function registerFeedbackTools(server: McpServer, o: Parameters<typeof registerC
       inputSchema: {},
       annotations: ro,
     }, async () => call('/api/agent-central/feedback', (b: { items: { group?: number; taken?: boolean }[] }) => b.items.map(({ group: _g, taken: _t, ...r }) => r)))
+  } else {
+    // 앱 고치기 · 피드백 대화 (12/8 #926): 목록만 본다. 맡기와 처리 기록은 앱이 맡긴 제 항목의 것이다
+    server.registerTool('feedback_turns', {
+      title: 'Feedback for the agent',
+      description: 'App feedback items that are the agent\'s turn now (new items, revise requests, proceed or discuss, unanswered comments): key, kind, screen part (target), text (shortened), reasons, taken (another computer or an outside agent claimed it), by (the name that took it in this turn), chat (a conversation in the app already handles it). Read only: use it to see related items or whether an item is already handled. Handle only the item(s) the app gave this conversation; do not take others (ask the user, who can hand them off).',
+      inputSchema: {},
+      annotations: ro,
+    }, async () => call('/api/agent-central/feedback', (b: { items: { group?: number }[] }) => b.items.map(({ group: _g, ...r }) => r)))
   }
   // 11/30 피드백 「중앙 대화 › 도구」: feedback_turns는 글을 줄여 보인다
   const item = (key: string) => call(`/api/feedback/item?key=${encodeURIComponent(key)}`, (b: { entry: unknown }) => b.entry)
@@ -331,6 +341,17 @@ function registerFeedbackTools(server: McpServer, o: Parameters<typeof registerC
     const read = await item(key)
     if (read.isError) return read
     return text(`Taken as ${b.by}${b.until ? ` until ${b.until}` : ''}${b.shared ? ' (pushed to the personal repository)' : ''}.\n${read.content[0]!.text}`)
+  })
+  server.registerTool('feedback_release', {
+    title: 'Release taken feedback',
+    description: 'Release the items you took under your name in handoff.yaml (like pnpm agent:feedback --release), when you end without handling them, so the app or another agent can take them right away instead of waiting 3 hours. key = release that item only; without key every item taken under your name is released. Items another name or an app conversation took are not touched.',
+    inputSchema: { key: keyArg.optional(), me: meArg },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ key, me: name }) => {
+    const r = await post('/api/agent-feedback/release', { ...(key && { key }), me: name ?? me })
+    if (!r.ok) return r.error
+    const b = z.object({ released: z.number(), shared: z.boolean() }).parse(r.body)
+    return text(b.released ? `Released ${b.released} item${b.released > 1 ? 's' : ''} taken as ${name ?? me}${b.shared ? ' (pushed to the personal repository)' : ''}.` : `Nothing is taken as ${name ?? me}${key ? ` for ${key}` : ''}.`)
   })
   server.registerTool('feedback_answer', {
     title: 'Record feedback handling',

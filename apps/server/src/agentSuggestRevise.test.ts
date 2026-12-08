@@ -25,6 +25,15 @@ describe('ReviseState: 다시 제안 상태를 파일에 남긴다', () => {
     expect(b.failed.get('s3')).toEqual({ why: '대화가 바꾸지 않고 끝남', chat: { id: 'c2', rid: 'r' }, at: 'T3' })
   })
 
+  it('대화가 맡을 시간 · 맡음 · 보낸 의견도 남는다 (12/8 #928: 다시 켜도 그 시간이 지나면 풀린다)', () => {
+    const a = new ReviseState(file)
+    a.revising.set('s1', { chat: { id: 'c1', rid: 'r' }, at: 'T1', until: '2026-12-08T10:30:00.000Z', text: '더 짧게' })
+    a.revising.set('s2', { chat: { id: 'c2', rid: 'r' }, at: 'T2', taken: true, text: 'x' })
+    const b = new ReviseState(file)
+    expect(b.revising.get('s1')).toEqual({ chat: { id: 'c1', rid: 'r' }, at: 'T1', until: '2026-12-08T10:30:00.000Z', text: '더 짧게' })
+    expect(b.revising.get('s2')).toEqual({ chat: { id: 'c2', rid: 'r' }, at: 'T2', taken: true, text: 'x' })
+  })
+
   it('한 번짜리 실행이 고치던 것은 다시 켜면 실패로 바뀐다', () => {
     new ReviseState(file).revising.set('s1', { at: 'T1' })
     const b = new ReviseState(file)

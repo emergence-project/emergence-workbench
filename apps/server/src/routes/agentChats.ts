@@ -346,6 +346,14 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     return chats.takeFeedback(b.key, b.me)
   })
   app.post('/api/agent-feedback/answer', replies(C.FeedbackAnswered), async (req): Promise<C.FeedbackAnswered> => chats.agentFeedbackAnswer(parseBody(C.AgentFeedbackAnswerBody, req.body)))
+  // 맡음 풀기 (12/8 #926): pnpm agent:feedback --release와 같다. 이 이름(me)의 맡음만 푼다 (다른 이름 · 앱 대화의 맡음은 그대로). 개인 저장소가 있으면 올린다
+  app.post('/api/agent-feedback/release', replies(C.AgentFeedbackReleased), async (req): Promise<C.AgentFeedbackReleased> => {
+    const b = parseBody(C.AgentFeedbackReleaseBody, req.body)
+    if (!fbDir) throw new WorkbenchError(400, t('피드백 폴더가 없습니다', 'There is no feedback folder'))
+    const released = releaseClaims(fbDir, b.key ? [b.key] : null, b.me)
+    const shared = released > 0 && !!(claims && !('local' in claims)) && await publishFeedback(fbDir).then(() => true, () => false)
+    return { released, shared }
+  })
 
   registerAgentCentral(app, chats, ctx)
   registerChatOutside(app, chats, { sandbox: ctx.opts.sandbox })
