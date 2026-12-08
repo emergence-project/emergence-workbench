@@ -112,14 +112,19 @@ export const ProtectedList = z.object({
 }).strict()
 export type ProtectedList = z.infer<typeof ProtectedList>
 
-/** PUT /api/agent-guide/protected/edit: 묶음마다의 경로 (화면의 사용자만) */
-export const ProtectedEditBody = z.object({ groups: z.array(z.array(z.string().max(200)).max(50)).max(20) }).strict()
+/** PUT /api/agent-guide/protected/edit: 묶음마다의 경로와 (고쳤으면) 한국어 설명 (화면의 사용자만) */
+export const ProtectedEditBody = z.object({ groups: z.array(z.array(z.string().max(200)).max(50)).max(20), labels: z.array(z.string().max(200)).max(20).optional() }).strict()
+/** POST /api/agent-guide/protected/pick: Finder · 탐색기로 고른 폴더를 목록에 적는 꼴로 (앱 저장소 기준 · ~/). 취소하면 null */
+export const ProtectedPicked = z.object({ path: z.string().nullable() }).strict()
+export type ProtectedPicked = z.infer<typeof ProtectedPicked>
 /** 저장한 목록의 PR 하나 (GET · PUT · DELETE /api/agent-guide/protected/edit). 없으면 edit이 null */
 export const ProtectedEdit = z.object({
   edit: z.object({
     state: z.enum(['opening', 'waiting', 'failed']),
     added: z.array(z.string()),
     removed: z.array(z.string()),
+    /** 바꾼 묶음 설명 (12/8) */
+    relabeled: z.array(z.object({ from: z.string(), to: z.string() }).strict()).optional(),
     url: z.string().optional(),
     /** PR 번호 */
     pr: z.number().optional(),
