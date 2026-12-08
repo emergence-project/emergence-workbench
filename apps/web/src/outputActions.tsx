@@ -22,7 +22,7 @@ export const useAskingDelete = () => useSyncExternalStore(subscribe, () => askin
 export function useOutputActions(rid: string) {
   const client = useQueryClient()
   const api = outputsApi(rid)
-  const reload = () => client.invalidateQueries({ queryKey: qk.outputs(rid) })
+  const reload = async () => { await Promise.all([client.invalidateQueries({ queryKey: qk.outputs(rid) }), client.invalidateQueries({ queryKey: qk.outputsInbox })]) }
   const fail = (e: unknown) => flash(e instanceof Error ? e.message : String(e), undefined, { error: true })
   const setState = async (list: OutputRow[], state: OutputStored) => {
     try { for (const o of list) await api.patch(o.id, o.hash, { state }) } catch (e) { fail(e) }

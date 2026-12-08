@@ -174,6 +174,8 @@ export const DEFAULT_SCREENS = [
   // 에이전트 답 말풍선 (12/2 사용자 결정 시안 E 안 A 「테두리 카드」): 끝난 차례의 마지막 도구 뒤 글 하나의 카드(인용 · 표 · 저장소 경로 · 앱 안 링크), 아래 줄에 늘 보이는 「복사」와 차례 끝.
   // 과정을 펼치면 마지막 도구 앞 글이 「중간 보고」로 로그 줄 아래에 있다. 다크 · 오른쪽 사이드바 패널 · 폰 폭도 찍는다
   ['agent-answer', '#/agent/{done}', '에이전트 답'],
+  // 대화 안 작업물 카드 (12/8, 12/2 시안 F 4차): 이 대화가 건넨 그림 · 표 둘(shots.mjs가 그 대화 이름으로 건네고 찍은 뒤 지운다)이 답 말풍선 안에 작은 정사각 카드로
+  ['agent-output-card', '#/agent/{done}', '대화 작업물'],
   ['agent-answer-steps', '#/agent/{done}', '중간 보고', '과정 표시'],
   ['dark-agent-answer', '#/agent/{done}', '에이전트 답'],
   // 확인하지 않은 대화 (11/16 피드백): 본 기록을 비우고 계획 대화를 열어, 끝난 두 대화의 줄 앞 주황 점 · 「내 차례 3」 · 레일 배지 (shots.mjs가 비운다)
@@ -216,6 +218,9 @@ export const DEFAULT_SCREENS = [
   ['agent-panel-review', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '더 보기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="대화 헤더"] [data-ui="검토 버튼"]']],
   ['agent-beside', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="오른쪽 사이드바 머리줄"] [data-ui="더 보기 메뉴"]', '대화 자리']],
   // 중앙 대화 (11/16 "중앙 에이전트"): 처음 말하는 화면, 그리고 하위 대화 둘(앱 고치기 · 프로젝트 작성)을 연 중앙 (shots.mjs, {central})
+  // 에이전트 › 작업물 (12/8, 12/2 시안 F 안 A): 대화 목록 중앙 아래 「작업물 · 기다림 n」 줄과 받은편지함(모든 프로젝트의 기다림 카드 · 곳마다 관리). 둘째는 카드를 골라 오른쪽 정보 칸(곳 · 판)을 연 모습
+  ['agent-outputs', '#/agent/outputs', '[data-ui="작업물 받은편지함"] [data-ui="작업물 카드"]'],
+  ['agent-outputs-info', '#/agent/outputs', '작업물 판', '[data-ui="작업물 받은편지함"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(1)'],
   ['agent-central-start', '#/agent/central', '중앙 시작'],
   ['agent-central', '#/agent/{central}', '작업 현황', '작업 현황 칸 버튼'],
   // 작업 현황에서 하위 대화의 허락에 바로 답하기 (12/1 안 A): 내 차례 줄 아래에 그 대화의 허락 카드(명령 · 네 · 늘 · 아니요). 꼭 매번 묻는 것(푸시)에는 「늘」이 없다.

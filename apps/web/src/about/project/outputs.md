@@ -14,6 +14,8 @@ summary:
   en: Outputs are files other than notes and manuscripts. When a conversation hands over a computed result, data, a figure, a report or a mockup, it lands in Materials › Outputs with its versions, the conversation that made it, and where it is used as evidence.
 code:
   - apps/web/src/OutputsPage.tsx
+  - apps/web/src/OutputsInbox.tsx
+  - apps/web/src/OutputChatCards.tsx
   - apps/web/src/OutputInfo.tsx
   - apps/web/src/OutputPreview.tsx
   - apps/web/src/outputActions.tsx
@@ -34,6 +36,9 @@ mcp: [list_outputs, add_output]
 - 상태는 기다림(건넨 뒤 아직 보지 않음, 사용자 차례) · 확인함 · 쓰임 · 보관입니다. 쓰임은 파일에 적지 않고 근거에서 계산합니다. 노트 본문이나 흐름 시도의 근거 파일이 `workbench/outputs/<폴더>/<파일>`을 가리키면 쓰임이고, 근거에서 빼면 바로 돌아갑니다.
 - 같은 대화가 같은 이름을 다시 건네면 새 판이 되고 다시 기다림이 됩니다. 폴더에서 직접 고쳐 저장하면 「나」의 새 판이 되고, 기다림이었으면 확인함으로 셉니다. 정보 패널에서 판마다 건넨 이 · 시각을 보고 예전 판을 엽니다.
 - 10MB가 넘는 파일은 작업물 폴더의 `.gitignore` 한 줄로 git에서 빼고 이 컴퓨터에만 둡니다. 두 컴퓨터 합치기는 바꾸지 않았습니다.
+- 에이전트 화면의 대화 목록에는 중앙 바로 아래 「작업물」 줄이 있습니다. 모든 프로젝트에서 기다림인 작업물이 있으면 그 수가 주황 「기다림 n」으로 붙습니다. 누르면 가운데에 받은편지함이 열립니다.
+- 받은편지함은 모든 프로젝트의 기다림 작업물만 같은 카드로 최근 판부터 보입니다. 카드 하단줄에는 크기 대신 곳(프로젝트 이름)이 있고, 누르면 오른쪽 정보 칸에 곳 · 판 · 근거가 열립니다. 아래 「곳마다 관리」 줄은 작업물이 있는 프로젝트마다 기다림 수 · 개수 · 크기와 그 프로젝트의 자료 › 작업물로 가는 링크입니다.
+- 대화가 `add_output`으로 건넨 작업물은 그 차례의 답 말풍선 안에도 작은 카드로 보입니다. 이 대화가 건넸으므로 하단줄은 종류 · 크기 · 시각입니다. 누르면 그 프로젝트의 자료 › 작업물에서 그 작업물을 고르고 정보 칸을 엽니다. 어느 차례에 건넸는지는 `output.yaml`의 판(건넨 대화 · 시각)에서 찾습니다.
 - 상태를 바꾸고(확인함 · 보관 · 꺼내기) 지우는 것은 사용자만 합니다. 근거로 쓰이는 동안은 보관 · 삭제하지 않습니다. 삭제는 무엇이 사라지고 무엇이 남는지 보이는 확인 창에서 누를 때만이고, 앱은 아무것도 저절로 지우지 않습니다. 보관한 지 30일이 넘고 쓰이지 않는 것은 「정리해도 될 것 n개」로 알리기만 합니다.
 - 파일 형식은 `docs/repo-format.md` §17, 에이전트 도구는 `docs/agent-mcp.md`입니다.
 ### 목적
@@ -55,6 +60,7 @@ mcp: [list_outputs, add_output]
 ### 결정
 - 2026-12-02 대화가 건넨 결과 · 데이터 · 그림 · 보고서를 자료 › 작업물에서 판 · 근거와 함께 보고 정리한다(#993). 까닭: 쓰임은 근거가 정본이라, 두 곳이 어긋나지 않게 계산한다.
 - 2026-12-02 에이전트 대화 목록의 「작업물」 받은 편지함과 대화 안 작업물 카드는 다음 업데이트로 미룬다(#993).
+- 2026-12-08 에이전트 대화 목록의 「작업물」 줄 · 받은편지함과 대화 안 작업물 카드를 만든다(12/2 시안 F 안 A). 까닭: 관리는 프로젝트마다 하고, 받은편지함은 기다림만 모아 사용자 차례를 한곳에서 본다. 앱 작업물(시안 · 앱 보고서)은 `add_output`이 프로젝트만 받아 빼 둔다.
 
 <!-- en -->
 - Outputs are files other than notes and manuscripts. Computed results, data, figures, reports and mockups that a conversation made for the user to look at gather here. When an agent hands a file over with `add_output` instead of leaving only a path in the conversation, the app moves it to `workbench/outputs/<date>-<name>/` (a git-tracked file is copied) and writes the info file `output.yaml`.
@@ -63,6 +69,9 @@ mcp: [list_outputs, add_output]
 - The states are Waiting (handed over, not looked at yet: the user's turn), Checked, Used and Archived. Used is not written in the file; it is computed from the evidence. When a note body or a flow attempt's evidence files point to `workbench/outputs/<folder>/<file>`, it is Used, and when the user removes it from the evidence the state goes back at once.
 - Handing over the same name from the same conversation makes a new version and sets it back to Waiting. Edit and save the file in its folder and it becomes a new version by "Me"; if it was Waiting, it counts as Checked. The info panel lists who handed over each version and when, and opens earlier versions.
 - A file over 10 MB is kept out of git with one line in the output folder's `.gitignore` and stays on this computer only. Syncing between two computers is unchanged.
+- In the agent screen's conversation list, an "Outputs" row sits right under Central. When outputs are waiting in any project, their number shows in orange as "Waiting n". Click it to open the inbox in the center.
+- The inbox shows only the waiting outputs of every project, with the same cards, most recent version first. The card's bottom row shows the place (the project name) instead of the size, and clicking a card opens its place, versions and evidence in the info panel on the right. Below, the "Manage per place" rows list each project that has outputs with its waiting count, number and size, and a link to that project's Materials › Outputs.
+- Outputs a conversation handed over with `add_output` also show as small cards inside that turn's answer bubble. As this conversation handed them over, the bottom row shows kind, size and time. Click one to pick it in that project's Materials › Outputs and open the info panel. Which turn handed it over is found from the versions in `output.yaml` (the handing conversation and the time).
 - Only the user changes the state (Checked, Archive, Unarchive) and deletes. Outputs used as evidence are not archived or deleted. Deleting happens only when the user presses it in a confirmation dialog that says what goes away and what stays, and the app never deletes anything on its own. Outputs archived over 30 days ago and not used are only listed as "n could be cleaned up".
 - File format: `docs/repo-format.md` §17. Agent tools: `docs/agent-mcp.md`.
 ### Purpose
@@ -84,3 +93,4 @@ mcp: [list_outputs, add_output]
 ### Decisions
 - 2026-12-02 See and tidy the results, data, figures and reports conversations hand over in Materials › Outputs, with versions and evidence (#993). Reason: Used comes from the evidence as the source of truth, so it is computed and the two cannot disagree.
 - 2026-12-02 The Outputs inbox in the agent conversation list and output cards inside conversations wait for a later update (#993).
+- 2026-12-08 Build the "Outputs" row and inbox in the agent conversation list and the output cards inside conversations (12/2 mockup F, option A). Reason: management stays per project, and the inbox gathers only waiting outputs so the user sees their turn in one place. App outputs (mockups, app reports) are left out because `add_output` only takes projects.

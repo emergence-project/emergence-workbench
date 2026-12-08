@@ -5,6 +5,7 @@ import { ChatLine, isLive, newChatIn, useBulkChats, useChatList, useProjects } f
 import { GroupPick } from './AgentGroupPick'
 import { inBackground, myTurn } from './agentSeen'
 import { CENTRAL_PAGE, CentralLine } from './CentralChat'
+import { OUTPUTS_PAGE, OutputsLine } from './OutputsInbox'
 import { t } from './i18n'
 import { Icon } from './icons'
 import type { MoreItem } from './parts/MoreMenu'
@@ -18,7 +19,7 @@ import { Button, IconButton } from './parts/Button'
 /**
  * 에이전트 화면 사이드바의 대화 목록 (11/20 시안 1절 추천안, 피드백 09:23 · 00:30):
  * 맨 위 머리줄(11/29 사용자 결정 안 A: 다른 사이드바와 같은 부품)에 「에이전트」와 새 대화 · 목록 · 목차 · ⋯(대상 · 여러 개 고르기). 고르는 동안은 머리줄이 「n개 고름 · 보관 · 취소」(12/1),
- * 그 아래 중앙, 그 아래는 「다음에 누가 움직여야 하나」로 묶은 상태 묶음(내 차례 · 작업 중 · 대기 · 종료, 머리에 수와 접기. 종료는 처음에 접힘. 빈 묶음은 숨김, 11/29),
+ * 그 아래 중앙과 작업물(받은편지함, 12/8), 그 아래는 「다음에 누가 움직여야 하나」로 묶은 상태 묶음(내 차례 · 작업 중 · 대기 · 종료, 머리에 수와 접기. 종료는 처음에 접힘. 빈 묶음은 숨김, 11/29),
  * 맨 아래에 붙은 보관함 아이콘(다시 누르면 닫힘). 예전(10/22–11/19)의 걸러 보기 칸(내 차례 · 일하는 중 · 모두)과 「＋ 새 대화」 줄, 11/20–11/29의 「☰ 대상」 줄은 없앴다.
  */
 
@@ -145,6 +146,8 @@ export function AgentSide({ id }: { id?: string }) {
     <SideTabs label={t('에이전트', 'Agents')} actions={actions} more={more} moreOn={at !== ALL} swap={pickHead}>
       <div className="set-side ac-list" data-ui="대화 목록">
         {(listed?.app || listed?.chats.some((c) => c.rid === CENTRAL_RID)) && <CentralLine row={listed?.chats.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)} on={id === CENTRAL_PAGE || listed?.chats.some((c) => c.id === id && c.rid === CENTRAL_RID) === true} />}
+        {/* 작업물 받은편지함 (12/8, 12/2 시안 F 안 A): 중앙 바로 아래. 모든 프로젝트의 기다림 수 */}
+        <OutputsLine on={id === OUTPUTS_PAGE} />
         {archive && <div className="ac-archive-h" data-ui="보관함 머리">{t('보관함', 'Archive')} {archived}</div>}
         {/* 목록을 받지 못했으면 빈 묶음("답할 대화가 없습니다") 대신 이유를 보인다 (11/21) */}
         {listQuery.error && !listed ? <EmptyBox>{t(`대화 목록을 불러오지 못했습니다: ${listQuery.error.message}`, `Could not load conversations: ${listQuery.error.message}`)}</EmptyBox>

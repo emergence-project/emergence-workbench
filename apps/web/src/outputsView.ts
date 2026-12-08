@@ -6,8 +6,8 @@ import { qk } from './queries'
 import { t } from './i18n'
 
 /** 프로젝트의 작업물 (화면 캐시: 사이드바 줄 · 작업물 화면 · 정보 칸이 함께 쓴다) */
-export function useOutputs(rid: string) {
-  return useQuery({ queryKey: qk.outputs(rid), queryFn: () => outputsApi(rid).list() })
+export function useOutputs(rid: string, enabled = true) {
+  return useQuery({ queryKey: qk.outputs(rid), queryFn: () => outputsApi(rid).list(), enabled })
 }
 
 // ---------- 고른 작업물 (작업물 화면 ↔ 오른쪽 정보 칸) ----------
@@ -26,6 +26,24 @@ export function usePickedOutput(rid: string): string | null {
   const p = useSyncExternalStore(subscribe, () => picked)
   return p?.rid === rid ? p.id : null
 }
+
+/** 고른 작업물 (프로젝트와 함께): 에이전트 › 작업물처럼 여러 프로젝트의 카드가 한 화면에 있을 때 */
+export function usePickedAny(): { rid: string; id: string } | null {
+  return useSyncExternalStore(subscribe, () => picked)
+}
+
+/**
+ * 대화의 한 차례에서 이 대화가 건넨 작업물 (12/8 대화 안 작업물 카드): 판의 건넨 이(by)가 이 대화이고, 판 시각이 그 차례 안(from 이상, to 전).
+ * 판 시각은 분까지의 이 컴퓨터 시각(YYYY-MM-DDTHH:MM)이라 차례 시각도 분까지 잘라 견준다. 최근 판부터
+ */
+export function handedIn(list: readonly OutputRow[], chat: string, from: string, to?: string): OutputRow[] {
+  const minute = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso.slice(0, 16) : localMinute(d) }
+  const a = minute(from), b = to === undefined ? undefined : minute(to)
+  return list.filter((o) => o.versions.some((v) => v.by === chat && v.at.slice(0, 16) >= a && (b === undefined || v.at.slice(0, 16) < b)))
+    .sort((x, y) => y.updated.localeCompare(x.updated))
+}
+const pad = (n: number) => String(n).padStart(2, '0')
+const localMinute = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 
 // ---------- 이름 ----------
 

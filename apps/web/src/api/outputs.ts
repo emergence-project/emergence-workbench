@@ -1,8 +1,8 @@
 // ---------- 작업물 (서버 routes/outputs.ts, 12/2 「작업물 · Outputs」) ----------
-import type { OutputList, OutputOk, OutputOne, OutputStored } from '@rw/core/contract/outputs'
+import type { OutputInbox, OutputList, OutputOk, OutputOne, OutputStored } from '@rw/core/contract/outputs'
 import { enc, json, req, send } from './http'
 
-export type { OutputKind, OutputList, OutputRow, OutputState, OutputStored, OutputUse, OutputVersion } from '@rw/core/contract/outputs'
+export type { OutputInbox, OutputKind, OutputList, OutputRow, OutputState, OutputStored, OutputUse, OutputVersion } from '@rw/core/contract/outputs'
 
 export function outputsApi(rid: string) {
   const base = `/api/researches/${enc(rid)}/outputs`
@@ -18,3 +18,6 @@ export function outputsApi(rid: string) {
     open: (id: string, v?: number) => req(`${base}/${enc(id)}/open`, send('POST', v ? { v } : {})).then((r) => json<OutputOk>(r)),
   }
 }
+
+/** 에이전트 › 작업물 받은편지함 (12/8): 모든 프로젝트의 기다림 작업물과 곳마다의 수 · 크기 */
+export const outputsInboxApi = { list: () => req('/api/outputs/inbox').then((r) => json<OutputInbox>(r)) }

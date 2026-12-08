@@ -26,7 +26,11 @@ export function OutputsRow({ rid, on }: { rid: string; on: boolean }) {
     {waiting > 0 && <span className="rail-count" title={t(`아직 보지 않은 작업물 ${waiting}개`, `${plural(waiting, 'output')} not looked at yet`)}>{waiting}</span>}</button>
 }
 
-function OutputCard({ rid, o, on, picking, chosen, menu, onPick }: { rid: string; o: OutputRow; on: boolean; picking: boolean; chosen: boolean; menu: MoreItem[]; onPick(): void }) {
+/**
+ * 작업물 카드 하나 (프로젝트 작업물 화면 · 에이전트 › 작업물 · 대화 안이 함께 쓴다, 12/2 시안 F 4차).
+ * 하단줄: 종류 · 크기 · 건넨 이 · 시각. place가 있으면(받은편지함) 크기 · 건넨 이 대신 곳, who가 false면(대화 안: 이 대화가 건넴) 건넨 이를 뺀다. menu가 없으면 ⋯도 없다
+ */
+export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, place, who = true, onPick }: { rid: string; o: OutputRow; on: boolean; picking?: boolean; chosen?: boolean; menu?: MoreItem[]; place?: string; who?: boolean; onPick(): void }) {
   const last = o.versions[o.versions.length - 1]
   return (
     <Card link on={on || chosen} className="ocard" data-ui="작업물 카드" data-ui-item={o.name} tabIndex={0} role="button" aria-pressed={picking ? chosen : on}
@@ -43,12 +47,12 @@ function OutputCard({ rid, o, on, picking, chosen, menu, onPick }: { rid: string
       top={<>
         {o.state === 'waiting' && <CardTurn tip={t('기다림: 아직 보지 않음', 'Waiting: not looked at yet')} />}
         <span className="kcard-title" title={o.description ? `${o.name}\n${o.description}` : o.name}>{o.name}</span>
-        {!picking && <CardActions onClick={(e) => e.stopPropagation()}><MoreMenu small items={menu} ui="작업물 메뉴" tip={t('보관 · 삭제 · 폴더에서 보기', 'Archive, delete, show in folder')} /></CardActions>}
+        {!picking && menu && <CardActions onClick={(e) => e.stopPropagation()}><MoreMenu small items={menu} ui="작업물 메뉴" tip={t('보관 · 삭제 · 폴더에서 보기', 'Archive, delete, show in folder')} /></CardActions>}
       </>}
       bottom={<>
         <span>{KIND_LABEL[o.kind]()}</span>
-        <span>{bytes(o.size)}</span>
-        {last && <span className="kcard-fill"><VersionWho v={last} compact /></span>}
+        {place ? <span className="kcard-fill out-place" title={place}>{place}</span> : <span>{bytes(o.size)}</span>}
+        {!place && who && last && <span className="kcard-fill"><VersionWho v={last} compact /></span>}
         <span className="kcard-when">{whenShort(o.updated)}</span>
       </>} />
   )

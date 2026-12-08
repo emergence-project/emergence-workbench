@@ -7,7 +7,7 @@ import * as C from '@rw/core/contract/outputs'
 import { parseBody, replies } from '../contract.js'
 import { git, GIT_TIMEOUT } from '../git.js'
 import { contentTypeOf, openWithSystem, revealInFinder } from '../materials.js'
-import { addOutput, deleteOutput, listOutputs, outputFile, patchOutput, readOutput } from '../outputs.js'
+import { addOutput, deleteOutput, listOutputs, outputFile, outputInbox, patchOutput, readOutput } from '../outputs.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
@@ -19,6 +19,9 @@ const PLAIN = /\.(md|txt|tex|csv|tsv|json|jsonl|bib|py|js|ts|log)$/i
 
 export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
   const { wbOf } = ctx
+  /** 에이전트 › 작업물 받은편지함 (12/8): 등록한 모든 프로젝트의 기다림 작업물과 곳마다의 수 · 크기 */
+  app.get('/api/outputs/inbox', replies(C.OutputInbox), async (): Promise<C.OutputInbox> =>
+    outputInbox(ctx.registry.list().map((r) => ({ rid: r.id, title: r.title, wb: () => wbOf(r.id) }))))
   /** 프로젝트의 작업물 (최근 판부터) · 모든 판 크기 · 정리해도 될 것 */
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/outputs', replies(C.OutputList), async (req): Promise<C.OutputList> => listOutputs(wbOf(req.params.rid)))
   /** 작업물 하나 */
