@@ -33,4 +33,4 @@
 
 ## 앱을 개발할 때
 
-이 저장소를 고치기 전에 `.agents/rules/`의 작업 원칙(`working.md`) · 개발 원칙(`development.md`) · 관리 방침(`management.md`)을 읽고 따른다. 일에 맞는 스킬은 `.agents/skills/`에 있다.
+이 저장소를 고치기 전에 `.agents/rules/`의 기본 원칙(`working.md`) · 개발 원칙(`development.md`) · 관리 방침(`management.md`)을 읽고 따른다. 일에 맞는 스킬은 `.agents/skills/`에 있다.
