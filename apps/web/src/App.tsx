@@ -397,7 +397,7 @@ export function App() {
       )
       case 'overview': return (
         <OverviewPage rid={rid} rapi={rapi} summary={summary} notes={notes} project={current?.title ?? summary.research.title} pc={projectColor(rid)} anchor={route.page === 'overview' ? route.anchor : undefined}
-          listed={current} all={researches ?? []} onProfile={setProfile} layout={ui.layouts?.project} onLayout={(next) => setScreenLayout('project', next)} wideLayout={ui.layouts?.projectWide} onWideLayout={(next) => setScreenLayout('projectWide', next)}
+          listed={current} all={researches ?? []} onProfile={setProfile} layout={ui.layouts?.project} onLayout={(next) => setScreenLayout('project', next)} wideLayout={ui.layouts?.projectWide} onWideLayout={(next) => setScreenLayout('projectWide', next)} layoutKnown={ui.layoutKnown}
           onChanged={() => { changed(); notesChanged() }} onSaved={flash} />
       )
     }

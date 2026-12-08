@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_UI, LAYOUT_WIDGETS, normalizeLayout } from '@rw/core'
+import { DEFAULT_UI, knownOf, LAYOUT_WIDGETS, normalizeLayout } from '@rw/core'
 import { UiSettings } from '@rw/core/contract/settings'
 import { PROJECT_WIDGETS, projectDefs } from './projectLayout'
 import { defaultLayout, resolveLayout } from './parts/WidgetGrid'
@@ -47,5 +47,35 @@ describe('project home widgets (12/6 split of work into to-check and to-do)', ()
   it('places plugin widgets right after records in the add list', () => {
     const flows = { id: 'flows', title: 'Flows', desc: '', ui: 'flows', size: { w: 1, h: 2 }, min: { w: 1, h: 2 }, render }
     expect(projectDefs(renders, [flows]).map((d) => d.id)).toEqual(['intro', 'work', 'todo', 'topics', 'notes', 'records', 'flows', 'reviews', 'outputs'])
+  })
+})
+
+describe('widgets added after a layout was saved (12/8 feedback 「할 일 위젯」)', () => {
+  // 나누기 전(12/6 전)에 저장한 4칸 배치: 할 일이 없고, 사용자가 노트를 뺐다
+  const old = [
+    { id: 'intro', x: 0, y: 0, w: 4, h: 2 },
+    { id: 'work', x: 0, y: 2, w: 4, h: 2 },
+    { id: 'topics', x: 0, y: 4, w: 4, h: 3 },
+  ]
+  const overlap = (l: { x: number; y: number; w: number; h: number }[]) => l.some((a, i) => l.some((b, j) => i < j && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h))
+  it('adds to-do at its default place to an old layout saved without a known list, and keeps the removed notes hidden', () => {
+    const got = resolveLayout(PROJECT_WIDGETS, old, 4, knownOf('project', undefined))
+    expect(got.find((p) => p.id === 'todo')).toEqual({ id: 'todo', x: 0, y: 2, w: 2, h: 2 })
+    expect(got.some((p) => p.id === 'notes')).toBe(false)
+    expect(overlap(got)).toBe(false)
+  })
+  it('keeps to-do hidden once a layout saved knowing it leaves it out', () => {
+    const known = knownOf('project', { project: [...LAYOUT_WIDGETS.project] })
+    expect(resolveLayout(PROJECT_WIDGETS, old, 4, known).some((p) => p.id === 'todo')).toBe(false)
+  })
+  it('leaves the layout as stored without a known list (other screens)', () => {
+    expect(resolveLayout(PROJECT_WIDGETS, old, 4).map((p) => p.id)).toEqual(['intro', 'work', 'topics'])
+  })
+  it('adds to-do in the wide 5-column layout too', () => {
+    const wide = [{ id: 'intro', x: 0, y: 0, w: 5, h: 2 }, { id: 'topics', x: 0, y: 2, w: 5, h: 3 }]
+    const got = resolveLayout(PROJECT_WIDGETS, wide, 5, knownOf('projectWide', undefined))
+    expect(got.find((p) => p.id === 'todo')).toBeTruthy()
+    expect(got.some((p) => p.id === 'work')).toBe(false)
+    expect(overlap(got)).toBe(false)
   })
 })

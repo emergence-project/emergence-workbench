@@ -123,6 +123,52 @@ export function withLayout(layouts: ScreenLayouts | undefined, kind: LayoutKind,
   return normalizeLayouts(src) ?? {}
 }
 
+/**
+ * 배치를 저장할 때 그 버전이 알던 위젯 (12/8 피드백 「할 일 위젯」): 화면 종류마다 id 목록. 저장한 배치에 없고 이 목록에도 없는 위젯은
+ * 저장한 뒤에 새로 생긴 것이라 기본 자리에 저절로 더하고, 목록에 있는데 배치에 없는 위젯은 사용자가 뺀 것이라 계속 숨긴다.
+ * 서버가 배치를 저장할 때 그 종류의 LAYOUT_WIDGETS를 통째로 적는다(normalizeUi). 기본 배치로 되돌리면 지운다
+ */
+export type LayoutKnown = { [K in LayoutKind]?: string[] }
+
+/**
+ * 알던 목록 없이 저장된 옛 배치(12/8 전)가 몰랐던 위젯: 12/6에 「작업」을 나눠 새로 생긴 할 일(todo).
+ * 옛 배치는 이것만 빼고 모두 알던 것으로 읽는다(12/8 사용자 결정: 지금 배치에도 할 일이 나타난다)
+ */
+const LEGACY_UNKNOWN: { [K in LayoutKind]?: readonly string[] } = { project: ['todo'], projectWide: ['todo'] }
+
+/** 그 화면 종류의 배치가 알던 위젯. 목록이 없으면 옛 배치로 본다 */
+export function knownOf(kind: LayoutKind, known: LayoutKnown | undefined): readonly string[] {
+  const list = known?.[kind]
+  if (list) return list
+  const later = LEGACY_UNKNOWN[kind] ?? []
+  return LAYOUT_WIDGETS[kind].filter((id) => !later.includes(id))
+}
+
+/** 알던 목록을 믿지 않고 읽는다: 모르는 화면 종류 · 모르는 id는 버린다. 하나도 없으면 undefined */
+export function normalizeKnown(raw: unknown): LayoutKnown | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const src: Record<string, unknown> = { ...raw }
+  const out: LayoutKnown = {}
+  for (const kind of LAYOUT_KINDS) {
+    const v = src[kind]
+    if (Array.isArray(v)) out[kind] = [...new Set(v.filter((id): id is string => typeof id === 'string' && isWidgetId(kind, id)))]
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
+/** 배치 변경(layoutPatch)에 맞춰 알던 목록을 고친다: 새 배치를 저장한 종류는 지금 버전의 위젯 모두, 기본으로 되돌린 종류는 지운다 */
+export function patchKnown(known: LayoutKnown | undefined, patch: unknown): LayoutKnown | undefined {
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return known
+  const src: Record<string, unknown> = { ...patch }
+  const out: LayoutKnown = { ...known }
+  for (const kind of LAYOUT_KINDS) {
+    if (!(kind in src)) continue
+    if (Array.isArray(src[kind])) out[kind] = [...LAYOUT_WIDGETS[kind]]
+    else if (src[kind] === null) delete out[kind]
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
 /** 화면 종류 몇의 배치만 바꾸는 요청 (12/7): 값이 배열이면 그 종류의 새 배치, null이면 그 종류를 기본 배치로. 없는 종류는 그대로 둔다 */
 export type LayoutPatch = { [K in LayoutKind]?: readonly WidgetPlace[] | null }
 

@@ -1,5 +1,5 @@
 import { flash } from './flash'
-import { awaitsUserReview, stripDue, type WidgetAmount, type WidgetPlace, type WidgetView } from '@rw/core'
+import { awaitsUserReview, knownOf, stripDue, type LayoutKnown, type WidgetAmount, type WidgetPlace, type WidgetView } from '@rw/core'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ConflictError, notesApi, LIMITS, type ManuscriptInfo, type NoteRow, type OpenTodo, type ResearchApi, type ResearchListItem, type ResearchSummary, type Topic } from './api'
 import { monthDay, statusOf } from './format'
@@ -60,6 +60,8 @@ interface Props {
   /** 넓은 본문의 5칸 배치 (설정 ui.layouts.projectWide, 12/6)와 바꾸기 */
   wideLayout?: readonly WidgetPlace[]
   onWideLayout(next: WidgetPlace[] | undefined): void
+  /** 설정 ui.layoutKnown (12/8): 배치를 저장할 때 알던 위젯. 그 뒤에 생긴 위젯(할 일)을 저절로 더한다 */
+  layoutKnown?: LayoutKnown
   onProfile(patch: ProfilePatch, message: string): Promise<void>
   onChanged(): void
   onSaved(message: string): void
@@ -84,7 +86,7 @@ export const todoRows = (todos: OpenTodo[]) => todos.map((todo) => ({ todo, due:
  * 사용자는 「배치 고치기」로 옮기고 크기를 바꾸고 빼거나 더한다(기록 · 흐름 · 수정 검토 · 작업물).
  * 배치는 설정(config.yaml ui.layouts.project, 5칸은 projectWide) 하나를 모든 프로젝트 첫 화면이 같이 쓴다.
  */
-export function OverviewPage({ rid, rapi, summary, notes, project: projectName, pc, anchor, listed, all, layout, onLayout, wideLayout, onWideLayout, onProfile, onChanged, onSaved }: Props) {
+export function OverviewPage({ rid, rapi, summary, notes, project: projectName, pc, anchor, listed, all, layout, onLayout, wideLayout, onWideLayout, layoutKnown, onProfile, onChanged, onSaved }: Props) {
   const { research } = summary
   const { entries } = useJournal(rapi)
   const todos = todoRows(summary.todos)
@@ -218,7 +220,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
         <div className="scroll">
           <div className="page-body landing">
             <WorkbenchUpload rapi={rapi} />
-            <WidgetGrid defs={defs} layout={layout} onLayout={onLayout} wide={{ layout: wideLayout, onLayout: onWideLayout }} ui="첫 화면 위젯" />
+            <WidgetGrid defs={defs} layout={layout} known={knownOf('project', layoutKnown)} onLayout={onLayout} wide={{ layout: wideLayout, known: knownOf('projectWide', layoutKnown), onLayout: onWideLayout }} ui="첫 화면 위젯" />
           </div>
         </div>
       </section>

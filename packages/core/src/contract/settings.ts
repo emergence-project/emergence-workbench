@@ -51,6 +51,8 @@ export const UiSettings = z.object({
   linkWeight: choice('linkWeight'),
   linkUnderline: choice('linkUnderline'),
   layouts: ScreenLayouts.optional(),
+  /** 배치를 저장할 때 알던 위젯 (12/8) */
+  layoutKnown: z.object({ project: z.array(z.string()).optional(), projectWide: z.array(z.string()).optional(), knowledge: z.array(z.string()).optional(), papers: z.array(z.string()).optional(), figures: z.array(z.string()).optional(), home: z.array(z.string()).optional() }).strict().optional(),
 }).strict() satisfies z.ZodType<UiSettingsType>
 
 /** GET · PUT /settings */

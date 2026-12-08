@@ -55,15 +55,26 @@ const shapeFor = (d: WidgetShape, cols: number) => cols === GRID_WIDE_COLS ? { s
 export const defaultLayout = (defs: readonly WidgetShape[], cols = GRID_COLS): WidgetPlace[] =>
   settle(defs.flatMap((d) => { const { size, at } = shapeFor(d, cols); return at ? [{ id: d.id, x: at.x, y: at.y, w: size.w, h: size.h }] : [] }))
 
-/** 저장된 배치를 이 화면의 위젯에 맞춘다: 없으면 기본 배치, 모르는 위젯은 빼고, 최소 크기보다 작으면 늘린다 */
-export function resolveLayout(defs: readonly WidgetShape[], stored: readonly WidgetPlace[] | undefined, cols = GRID_COLS): WidgetPlace[] {
+/**
+ * 저장된 배치를 이 화면의 위젯에 맞춘다: 없으면 기본 배치, 모르는 위젯은 빼고, 최소 크기보다 작으면 늘린다.
+ * known(배치를 저장할 때 알던 위젯, 12/8 @rw/core knownOf)을 받으면, 기본 배치에 드는 위젯 가운데 그 목록에 없던 것(저장한 뒤 새로 생긴 위젯)을
+ * 기본 자리에 더하고 겹치는 위젯은 아래로 민다. 목록에 있는데 배치에 없는 위젯은 사용자가 뺀 것이라 더하지 않는다
+ */
+export function resolveLayout(defs: readonly WidgetShape[], stored: readonly WidgetPlace[] | undefined, cols = GRID_COLS, known?: readonly string[]): WidgetPlace[] {
   if (!stored) return defaultLayout(defs, cols)
-  return settle(stored.flatMap((p) => {
+  let list = settle(stored.flatMap((p) => {
     const d = defs.find((x) => x.id === p.id)
     if (!d) return []
     const w = Math.min(cols, Math.max(p.w, d.min.w))
     return [{ ...p, w, x: Math.min(p.x, cols - w), h: Math.max(p.h, d.min.h) }]
   }))
+  if (!known) return list
+  for (const d of defs) {
+    if (known.includes(d.id) || list.some((p) => p.id === d.id)) continue
+    const { size, at } = shapeFor(d, cols)
+    if (at) list = settle([...list, { id: d.id, x: Math.min(at.x, cols - size.w), y: at.y, w: size.w, h: size.h }], d.id)
+  }
+  return list
 }
 
 const sameLayout = (a: readonly WidgetPlace[], b: readonly WidgetPlace[]) => JSON.stringify(a) === JSON.stringify(b)
@@ -79,14 +90,16 @@ type SaveLayout = (next: WidgetPlace[] | undefined) => void
 export const layoutTarget = (cols: number, onLayout4: SaveLayout, wide?: { onLayout: SaveLayout }): SaveLayout =>
   cols === GRID_WIDE_COLS && wide ? wide.onLayout : onLayout4
 
-export function WidgetGrid({ defs, layout: layout4, onLayout: onLayout4, wide, ui, className }: {
+export function WidgetGrid({ defs, layout: layout4, known: known4, onLayout: onLayout4, wide, ui, className }: {
   defs: readonly WidgetDef[]
   /** 설정에 남은 이 화면 종류의 배치 (없으면 기본 배치) */
   layout: readonly WidgetPlace[] | undefined
+  /** 그 배치를 저장할 때 알던 위젯 (12/8, @rw/core knownOf). 없으면 새 위젯을 저절로 더하지 않는다 */
+  known?: readonly string[]
   /** 바뀐 배치. undefined면 기본으로 */
   onLayout(next: WidgetPlace[] | undefined): void
   /** 넓은 본문의 5칸 배치와 바꾸기 (12/6). 없으면 넓어도 4칸 */
-  wide?: { layout: readonly WidgetPlace[] | undefined; onLayout(next: WidgetPlace[] | undefined): void }
+  wide?: { layout: readonly WidgetPlace[] | undefined; known?: readonly string[]; onLayout(next: WidgetPlace[] | undefined): void }
   ui: string
   className?: string
 }) {
@@ -99,7 +112,8 @@ export function WidgetGrid({ defs, layout: layout4, onLayout: onLayout4, wide, u
   const full = cols === GRID_WIDE_COLS ? GRID_WIDE_COLS : GRID_COLS
   const layout = full === GRID_WIDE_COLS ? wide?.layout : layout4
   const onLayout = layoutTarget(full, onLayout4, wide)
-  const saved = resolveLayout(defs, layout, full)
+  const known = full === GRID_WIDE_COLS ? wide?.known : known4
+  const saved = resolveLayout(defs, layout, full, known)
   const list = draft ?? saved
   const save = useRef<ReturnType<typeof setTimeout> | null>(null)
   /** 저장을 기다리는 배치와 그 칸 수 (키보드로 잇달아 옮길 때 잠깐 모은다) */
