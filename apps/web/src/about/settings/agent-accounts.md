@@ -18,7 +18,7 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
 - 이 쪽은 **기기별 계정** · **API 키** 두 절입니다.
   - 여러 기기로 쓰기가 꺼진 컴퓨터(새 설치의 기본, 12/2)에서는 쪽 이름이 **에이전트 계정**, 첫 절이 **이 컴퓨터의 계정**입니다. 같은 표에 기기 고르기 · 다른 기기의 계정 줄 · 다른 기기에 더하기가 없습니다.
 - **기기별 계정**은 표 하나(계정 | 한도 | 역할 | 관리)이고, 줄 하나가 한 기기에 로그인한 계정 하나입니다(12/1, 그 전에는 서버 · 이 컴퓨터 · 다른 기기 · Claude · Codex로 나뉜 절 여럿).
-  - 제목 줄 오른쪽의 기기 고르기에서 기기 하나를 고르면 그 기기의 계정만 보입니다(12/8). 칸마다 켜짐 점 · 기기 이름 · 그 기기 계정들의 가장 높은 한도 %가 있고, 80%를 넘으면 주의 색입니다. 처음은 지금 대화가 도는 기기(서버, 서버가 없으면 이 컴퓨터)이고, 고른 것은 기억하지 않습니다.
+  - 제목 줄 오른쪽의 기기 고르기를 눌러 펼친 메뉴에서 기기 하나를 고르면 그 기기의 계정만 보입니다(12/8). 단추는 고른 기기의 켜짐 점과 이름이고, 메뉴의 줄마다 켜짐 점 · 기기 이름 · 그 기기 계정들의 가장 높은 한도 %가 있으며, 80%를 넘으면 주의 색입니다. 처음은 지금 대화가 도는 기기(서버, 서버가 없으면 이 컴퓨터)이고, 고른 것은 기억하지 않습니다.
   - 표 위 한 줄은 고른 기기의 이름과 그 기기가 무엇인지(지금 대화가 도는 곳 · 역할은 서버에서 고름 · 꺼짐 · 마지막 값)입니다.
   - 계정 칸은 로고 · 이름 · 요금제 태그와 이메일입니다. 기기 기본 로그인(이 컴퓨터의 Claude Code · Codex 로그인)은 이메일 앞부분을 이름으로 씁니다.
   - 한도 칸은 5시간 · 이번 주 가운데 높은 쪽 막대 하나이고, 다른 하나와 다시 차는 때는 아래 한 줄입니다(12/8, 콘솔은 이번 달 추정). 역할 칸은 지금 대화가 도는 기기에만 있고, 그 계정이 쓰이는 대화 종류를 읽기만 합니다(고르기는 [대화 기본 설정](#/about/settings/conversation-defaults)).
@@ -69,12 +69,13 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
 - 2026-12-02 여러 기기로 쓰기가 꺼진 컴퓨터에서는 쪽 이름을 「에이전트 계정」으로, 기기 칸을 한도 칸으로 보인다. 서버 · 다른 기기에 앱으로 더한 계정도 여기서 지운다. 콘솔 80%를 넘으면 계정 단추에 회색 점을 붙인다.
 - 2026-12-04 계정 줄의 차례를 사용자가 바꿀 수 있다.
 - 2026-12-08 기기별 계정 표는 제목 줄의 기기 고르기로 한 기기의 계정만 보인다(시안 「기기별 계정」 안 라). 기기 칸을 빼고 한도는 높은 쪽 막대 하나로, 역할 칸은 지금 대화가 도는 기기에만, 계정 추가는 고른 기기에. 까닭: 기기가 늘면 표가 길어져 한 기기의 계정을 찾기 어려웠다.
+- 2026-12-08 기기 고르기를 한 줄 단추 묶음에서 눌러 펼치는 메뉴로 바꾼다(사용자 「눌렀을 때 펼치는 칸으로 하자」). 까닭: 실제 기기 이름이 길어 1024px 폭에서 한 줄이 넘쳐 넷째 기기가 가려졌다.
 
 <!-- en -->
 - This page has two sections, **Accounts per device** and **API keys**.
   - On a computer with Use on several devices off (the default on a new install, 12/2), the page is called **Agent accounts** and its first section **Accounts on This computer**. The same table has no device picker, no rows for other devices and no adding to another device.
 - **Accounts per device** is one table (Account | Limit | Role | Manage), where each row is one account signed in on one device (12/1; before, several sections for the server, this computer, other devices, Claude and Codex).
-  - Picking a device in the device picker right of the title shows only that device's accounts (12/8). Each choice has an on dot, the device name and the highest limit % among its accounts, in the caution color above 80%. It starts on the device conversations run on now (the server, or this computer without one), and the pick is not remembered.
+  - Picking a device in the menu that opens from the device picker right of the title shows only that device's accounts (12/8). The button shows the picked device's on dot and name; each menu line has an on dot, the device name and the highest limit % among its accounts, in the caution color above 80%. It starts on the device conversations run on now (the server, or this computer without one), and the pick is not remembered.
   - A line above the table names the picked device and what it is (where conversations run now · roles are chosen on the server · off, last known).
   - The Account cell has the logo, the name, a plan tag and the email. A device's default sign-in (this computer's Claude Code or Codex sign-in) uses the part of the email before @ as its name.
   - The Limit cell has one bar for the higher of the 5-hour and weekly limits, with the other one and the reset time on a line below (12/8; this month's estimate for Console). The Role column shows only for the device conversations run on; it lists the conversation kinds using that account and is read only (chosen in [Conversation defaults](#/about/settings/conversation-defaults)).
@@ -125,3 +126,4 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
 - 2026-12-02 On a computer with Use on several devices off, the page is called "Agent accounts" and the Device column shows limits. Accounts added with the app on the server or another device can be removed here. Above 80% of a Console limit the account button gets a gray dot.
 - 2026-12-04 The user can reorder the account rows.
 - 2026-12-08 The accounts per device table shows one device's accounts, picked in the title row (mockup "Accounts per device", option D). The Device column goes, the limit is one bar for the higher window, the Role column shows only for the device conversations run on, and Add account adds to the picked device. Why: with more devices the table grew long and one device's accounts were hard to find.
+- 2026-12-08 The device picker changes from a row of buttons to a menu that opens on click (the user: "make it a box that opens when clicked"). Why: real device names are long, so at 1024px the row overflowed and hid the fourth device.

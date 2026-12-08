@@ -101,10 +101,13 @@
 /* 기기별 계정 (12/8 시안 안 라): 제목 줄의 기기 고르기 · 표 위 고른 기기 줄 · 표 아래 더하기 안내 */
 .ag-head { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-4); }
 .ag-head .set-h3 { margin: 0; flex: 1 1 0; min-width: max-content; }
-.ag-pick { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-.ag-pick button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none; }
-.ag-pick .n { color: var(--text-3); font-weight: var(--fw-normal); font-variant-numeric: tabular-nums; }
-.ag-pick .n.high { color: var(--s-caution); font-weight: var(--fw-strong); }
+.ag-head .ac-pop-btn.pill { max-width: 320px; }
+.ag-pick-now { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.ag-pick-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-pop-menu button.ag-pick-item { align-items: center; gap: var(--sp-2); }
+.ag-pick-item .ag-pick-name { flex: 1; }
+.ag-pick-item .n { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.ag-pick-item .n.high { color: var(--s-caution); font-weight: var(--fw-strong); }
 .ag-dev-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); margin: var(--sp-2) 0; }
 .ag-dev-line .ag-cell-sub { margin: 0; }
 .ag-foot { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
