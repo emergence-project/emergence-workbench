@@ -367,7 +367,7 @@ try {
     assert.equal(await page.locator('[data-ui="코멘트 보내기"]').isDisabled(), true)
     assert.equal(await page.locator('[data-ui="에이전트"] .ac-chat').count(), 1, 'The previous conversation stayed on screen')
   })
-  // 검토 카드의 받을 대화 고르기 (12/1): 다른 대화를 골라 넘기면 그 대화에 쓰던 글을 지우지 않고 뒤에 붙이고, 보내지는 않는다
+  // 검토 카드의 받을 대화 고르기 (12/1, 12/8 고르자마자 넘김): 다른 대화를 고르면 그 대화에 쓰던 글을 지우지 않고 뒤에 붙이고, 보내지는 않는다
   await caseOf('review-pass-keeps-the-other-draft', async (page) => {
     const made = async (text) => {
       const id = (await (await api.post('/api/agent-chats', { data: { rid, text, scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
@@ -389,10 +389,10 @@ try {
     await page.goto(`${base.href}#/agent/${encodeURIComponent(from)}`)
     const card = page.locator('[data-ui="검토 카드"]').last()
     await card.locator('[data-ui="받을 대화 고르기"]').click()
-    const rows = page.locator('[data-ui="받을 대화"] [role="menuitemradio"]')
-    assert.equal(await rows.first().getAttribute('aria-checked'), 'true', 'The conversation of the review was not the preselected default')
+    // 12/8 (#924): 메뉴에서 고르면 바로 넘긴다. 기본은 검토가 붙은 이 대화
+    const rows = page.locator('[data-ui="받을 대화"]')
+    assert.match(await rows.first().innerText(), /기본/, 'The conversation of the review was not the default')
     await rows.filter({ hasText: '차수 9까지' }).click()
-    await card.locator('[data-ui="Claude에게 넘기기"]').click()
     await page.waitForURL((u) => u.hash.includes(encodeURIComponent(to)))
     await eventually(async () => (await box.inputValue()).startsWith('받을 대화에 쓰던 글\n\n'), 'The draft of the receiving conversation was replaced')
     assert.match(await box.inputValue(), /Codex.*검토/, 'The review did not reach the receiving conversation')
