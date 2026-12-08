@@ -9,6 +9,6 @@ describe('About search (10/30 16:51)', () => {
   it('puts the definition of a screen part first', () => {
     const hits = definitionsFirst(rank(aboutIndex(), '레일', (a) => [a.text], 200), '레일')
     expect(hits[0]!.text.startsWith('레일:')).toBe(true)
-    expect(hits[0]!.to).toEqual({ page: 'about', part: 'design', anchor: 'names' })
+    expect(hits[0]!.to).toEqual({ page: 'about', part: 'symbols', anchor: 'names' })
   })
 })

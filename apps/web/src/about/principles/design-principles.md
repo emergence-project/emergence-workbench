@@ -9,7 +9,7 @@ prs: [346]
 ---
 <!-- ko -->
 - **무채색이 기본, 색은 상태에만.** 화면에서 색을 보면 곧 상태나 차례라고 읽히게 합니다. 색마다의 뜻과 한도는 [화면 기준 › 값과 부품](#/about/design)에 있습니다.
-- **행동 하나에 이름 하나, 기호 하나.** 같은 기호는 어느 화면에서나 같은 일을 합니다. 기호 표는 [화면 기준 › 기호와 행동](#/about/design)에 있습니다.
+- **행동 하나에 이름 하나, 기호 하나.** 같은 기호는 어느 화면에서나 같은 일을 합니다. 기호 표는 [기호와 의미](#/about/symbols)에 있습니다.
 - **화면은 "어디 있나"보다 "무엇을 묻나"로 나눈다.** 파일 위치가 아니라 사용자가 묻는 질문으로 나눕니다: 홈은 모든 프로젝트와 이번 주, 프로젝트 첫 화면은 어디까지 왔고 다음에 무엇을 하나, 지식은 주제마다 내가 아는 것입니다.
 - **같은 일은 한 곳에서.** 할 일은 기록 화면, 저자 정보는 사람 페이지에서 고칩니다. 프로젝트 첫 화면과 정보 화면의 연필은 같은 수정 창을 엽니다.
 - **목록은 하나, 순서가 뜻.** 목록을 묶음으로 나누지 않고 순서로 무엇을 먼저 볼지 알립니다: 사용자가 답할 것 → 고정한 것 → 나머지 → 접힌 완료. 종류로 거르기는 버튼 줄이 아니라 필터 메뉴 안에 둡니다(11/28 · 11/29). 오른쪽 기록 칸과 넓은 기록 화면이 같은 목록이고, 에이전트 대화 목록만 상태 묶음(내 차례 · 작업 중 · 대기 · 종료, 빈 묶음은 숨김)을 둡니다.
@@ -18,7 +18,7 @@ prs: [346]
 
 <!-- en -->
 - **Neutral by default, color only for status.** A color on screen should read at once as a status or a turn. What each color means and how many there are is in [Screen standards › Values and components](#/about/design).
-- **One name and one symbol per action.** The same symbol does the same thing on every screen. The symbol table is in [Screen standards › Symbols and actions](#/about/design).
+- **One name and one symbol per action.** The same symbol does the same thing on every screen. The symbol table is in [Symbols and meanings](#/about/symbols).
 - **Screens are divided by "what am I asking", not "where is it".** Not by where files live but by the question the user asks: Home is all projects and this week, a project's home screen is how far it has come and what comes next, and Knowledge is what the user knows, by topic.
 - **One place for each job.** To-dos are edited in the Records screen, author details on the person's page. The pencil on the project home screen and on the project info screen opens the same edit dialog.
 - **One list, and order carries the meaning.** Lists are not split into groups; the order says what to look at first: what the user needs to answer → pinned → the rest → done, folded. Filtering by kind sits in the filter menu, not in a row of buttons (11/28 · 11/29). The right Records pane and the wide Records screen are the same list; only the agent conversation list keeps status groups (Your turn · Working · Queued · Done, empty ones hidden).
