@@ -28,7 +28,7 @@ import { CopyButton } from './SetupChecklist'
 import { putInTerminal, useTerminalAvailable } from './TerminalPane'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
-import { Segmented } from './parts/Segmented'
+import { PopButton } from './parts/PopButton'
 
 const KINDS: AccountKind[] = ['claude', 'codex']
 const LOGO = { claude: 'claude-code', codex: 'codex' } as const
@@ -50,6 +50,11 @@ interface Place { key: string; label: string; on: boolean; server?: boolean; sub
 const peakOf = (ls: ({ five?: { used: number }; week?: { used: number } } | undefined)[]) => {
   const v = ls.flatMap((l) => [l?.five?.used, l?.week?.used]).filter((n): n is number => typeof n === 'number')
   return v.length ? Math.round(Math.max(...v)) : undefined
+}
+
+/** 기기 고르기의 켜짐 · 꺼짐 점 */
+function Dot({ p }: { p: { on: boolean } }) {
+  return <span className={`g ${p.on ? 'solved' : 'stopped'}`} role="img" aria-label={p.on ? t('켜짐', 'On') : t('꺼짐', 'Off')} />
 }
 
 function AccountTable({ onSaved }: { onSaved(message: string): void }) {
@@ -142,15 +147,17 @@ function AccountTable({ onSaved }: { onSaved(message: string): void }) {
   return (<>
     <div className="ag-head">
       <h3 className="set-h3">{multi ? t('기기별 계정', 'Accounts per device') : t(`${HERE.ko}의 계정`, `Accounts on ${HERE.en}`)}</h3>
-      {multi && places.length > 1 && <Segmented small className="ag-pick" role="radiogroup" aria-label={t('기기', 'Device')} data-ui="계정 기기 고르기">
-        {places.map((p) => (
-          <button key={p.key} type="button" role="radio" aria-checked={p.key === picked.key} className={p.key === picked.key ? 'on' : undefined} data-ui-item={p.label} onClick={() => setPicked(p.key)}>
-            <span className={`g ${p.on ? 'solved' : 'stopped'}`} role="img" aria-label={p.on ? t('켜짐', 'On') : t('꺼짐', 'Off')} />
-            {p.label}
-            {p.peak !== undefined && <span className={`n${p.peak > 80 ? ' high' : ''}`} data-tip={t('계정들의 가장 높은 한도', 'Highest limit among its accounts')}>{p.peak}%</span>}
+      {/* 기기 고르기: 눌러 펼치는 메뉴 (12/8 사용자 「눌렀을 때 펼치는 칸으로」). 기기 이름이 길어 한 줄 단추는 넘쳤다 */}
+      {multi && places.length > 1 && <PopButton ui="계정 기기 고르기" tip={t('기기 고르기', 'Pick a device')} down pill wide label={<span className="ag-pick-now"><Dot p={picked} /><span className="ag-pick-name">{picked.label}</span> ▾</span>}>
+        {(close) => places.map((p) => (
+          <button key={p.key} type="button" role="menuitemradio" aria-checked={p.key === picked.key} className={`ac-pop-item ag-pick-item${p.key === picked.key ? ' on' : ''}`} data-ui-item={p.label} onClick={() => { close(); setPicked(p.key) }}>
+            <span className="ac-pop-check" aria-hidden>{p.key === picked.key ? Icon.check : null}</span>
+            <Dot p={p} />
+            <span className="ag-pick-name">{p.label}</span>
+            {p.peak !== undefined && <span className={`n${p.peak > 80 ? ' high' : ''}`} title={t('계정들의 가장 높은 한도', 'Highest limit among its accounts')}>{p.peak}%</span>}
           </button>
         ))}
-      </Segmented>}
+      </PopButton>}
     </div>
     <p className={place?.error ? 'error-text' : 'set-desc'}>{place?.error ?? (multi
       ? t('기기를 고르면 그 기기에 로그인한 계정이 보입니다. 대화는 대화가 도는 기기의 계정으로 돌고, 역할은 대화 기본 설정에서 고릅니다.', 'Pick a device to see the accounts signed in on it. A conversation runs on an account of the device it runs on; roles are chosen in Conversation defaults.')
