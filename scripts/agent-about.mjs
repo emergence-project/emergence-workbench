@@ -20,6 +20,7 @@ const { tsImport } = await tsxApi()
 const opts = { parentURL: import.meta.url, tsconfig: false }
 const { readAboutEntries } = await tsImport('../apps/server/src/aboutGuide.ts', opts)
 const { aboutFind, aboutList, aboutText } = await tsImport('../packages/core/src/about-guide.ts', opts)
+const { withNames } = await tsImport('../apps/server/src/names.ts', opts)
 
 const lang = args.includes('--en') ? 'en' : 'ko'
 const { entries, errors } = readAboutEntries(root)
@@ -40,4 +41,7 @@ let hit = arg ? aboutFind(entries, { section: arg }) : []
 if (arg && !hit.length) hit = aboutFind(entries, { file: asFile(arg) })
 if (tool) hit = aboutFind(arg ? hit : entries, { tool })
 if (!hit.length) { console.log('맞는 소개 절이 없습니다. 물음 없이 불러 목록을 보세요.'); process.exit(0) }
-console.log(hit.map((e) => aboutText(e, { lang, full: true })).join('\n\n'))
+// 이름 사전 절에는 docs/names.yaml의 이름을 붙인다 (MCP about과 같은 함수)
+const texts = hit.map((e) => withNames(root, e.key, aboutText(e, { lang, full: true }), lang))
+for (const x of texts) if (x.error) console.error(`읽지 못한 이름 사전: ${x.error}`)
+console.log(texts.map((x) => x.text).join('\n\n'))

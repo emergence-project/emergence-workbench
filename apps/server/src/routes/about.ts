@@ -7,6 +7,8 @@ import { WorkbenchError } from '../workbench.js'
 import { aboutFind, aboutList, aboutText } from '@rw/core'
 import { readAboutEntries } from '../aboutGuide.js'
 import { agentGuide, guideSkills } from '../agentGuide.js'
+import { appFile } from '../agentPaths.js'
+import { withNames } from '../names.js'
 import { t } from '../i18n.js'
 import type { RouteContext } from './context.js'
 
@@ -47,8 +49,11 @@ export function registerAbout(app: FastifyInstance, ctx: RouteContext): void {
     if (!found) return { text: t('이 앱에는 소개 절 파일이 들어 있지 않습니다 (내려받은 앱). 앱 저장소에서 pnpm agent:about을 쓰세요.', 'This app does not include the About section files (downloaded app). Use pnpm agent:about in the app repository.'), keys: [], errors }
     if (!q.section && !q.file && !q.tool) return { text: aboutList(entries, lang), keys: entries.map((e) => e.key), errors }
     const hit = aboutFind(entries, q)
+    // 이름 사전 절(STATUS 할 일 16)에는 docs/names.yaml의 이름을 붙인다: 앱을 쓰는 에이전트는 앱 저장소를 읽지 못한다. 절 파일과 같은 앱 폴더에서 읽는다
+    const texts = hit.map((e) => withNames(appFile(''), e.key, aboutText(e, { lang, full: true }), lang))
+    for (const x of texts) if (x.error) errors.push(x.error)
     return {
-      text: hit.length ? hit.map((e) => aboutText(e, { lang, full: true })).join('\n\n') : t('맞는 소개 절이 없습니다. 물음 없이 불러 목록을 보세요.', 'No About section matches. Call it without arguments to list the sections.'),
+      text: hit.length ? texts.map((x) => x.text).join('\n\n') : t('맞는 소개 절이 없습니다. 물음 없이 불러 목록을 보세요.', 'No About section matches. Call it without arguments to list the sections.'),
       keys: hit.map((e) => e.key),
       errors,
     }

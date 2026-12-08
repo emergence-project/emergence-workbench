@@ -1,0 +1,221 @@
+# 이름 사전 (STATUS 할 일 16, 12/8 사용자 결정 「docs/names.yaml」): 이 앱에서 쓰는 이름의 정본.
+# 소개 › 참조 › 이름 사전이 이 파일을 표로 보이고, 에이전트는 MCP about(section reference/names)으로 찾는다.
+# 모양은 packages/core/src/contract/names.ts, 읽기는 apps/server/src/names.ts (시험: names.test.ts).
+# 칸: name 이름 · en English · meaning 뜻 (ko, en) · avoid 쓰지 않을 말 (ko, en) · code 코드 이름(있을 때) · source 근거(있을 때).
+# 기존 이름표 넷(docs/design-system.md 5절 · scripts/ci/wording.json · uiNames.en.json · 소개 › 화면 요소 이름)은 할 일 9 때 이 파일로 합친다.
+names:
+  # 승인한 이름 (12/5 사용자 승인)
+  - name: 허락
+    en: permission
+    meaning:
+      ko: 사용자가 에이전트의 동작 하나를 하게 한다.
+      en: The user lets an agent take one action.
+    avoid:
+      ko: [승인(이 뜻으로), 동의]
+      en: [approval (in this sense), consent]
+    source: 12/5 사용자 승인
+  - name: 승인
+    en: approval
+    meaning:
+      ko: 사용자가 결과나 계획을 맞다고 정한다.
+      en: The user decides that a result or a plan is right.
+    avoid:
+      ko: [허락(이 뜻으로)]
+      en: [permission (in this sense)]
+    source: 12/5 사용자 승인
+  - name: 권한
+    en: trust level
+    meaning:
+      ko: 대화가 묻지 않고 하는 일의 범위.
+      en: The range of work a conversation does without asking.
+    avoid:
+      ko: [맡기는 정도, 권한 단계]
+      en: [autonomy, permission level]
+    source: 12/5 사용자 승인
+  - name: 판정
+    en: verdict
+    meaning:
+      ko: 흐름에서 시도의 결과를 정한다.
+      en: Decides the result of an attempt in a flow.
+    avoid:
+      ko: [명령에 쓰는 판정(「명령 검사」로 쓴다)]
+      en: [verdict for commands (use "command check")]
+    code: verdict
+    source: 12/5 사용자 승인. 코드 이름은 packages/core/src/contract/problems.ts의 시도 verdict
+  - name: 재처리
+    en: redo
+    meaning:
+      ko: 사용자가 결과가 틀렸다며 그 처리를 다시 하게 돌려보낸다.
+      en: The user sends a handling back to be done again because its result is wrong.
+    avoid:
+      ko: [반려, 수정, 의견 보내기(이 뜻으로)]
+      en: [reject, revise, send back]
+    code: 반려
+    source: 12/5 사용자 승인. 저장 값은 반려다(12/8 사용자 결정, packages/core/src/contract/feedback.ts FEEDBACK_VERDICTS)
+  - name: 수정
+    en: edit
+    meaning:
+      ko: 내용을 바꾼다.
+      en: Changes the content.
+    avoid:
+      ko: [고치기, 고침, 편집]
+      en: [fix, modify, change]
+    source: 12/5 사용자 승인
+  - name: 변경사항
+    en: changes
+    meaning:
+      ko: 수정한 결과.
+      en: The result of an edit.
+    avoid:
+      ko: [고친 것, 고친 곳, 바뀐 것]
+      en: [edits, diff]
+    source: 12/5 사용자 승인
+  - name: 삭제
+    en: delete
+    meaning:
+      ko: 대상을 없앤다.
+      en: Gets rid of the item.
+    avoid:
+      ko: [지우기]
+      en: [erase, remove (in this sense)]
+    source: 12/5 사용자 승인
+  - name: 제거
+    en: remove
+    meaning:
+      ko: 대상을 목록에서만 뺀다.
+      en: Takes the item out of a list only.
+    avoid:
+      ko: [빼기, 지우기]
+      en: [delete (in this sense)]
+    source: 12/5 사용자 승인
+  - name: 완료
+    en: done
+    meaning:
+      ko: 일이 끝난 상태.
+      en: The state of work that has ended.
+    avoid:
+      ko: [끝남, 종결]
+      en: [finished, closed, complete]
+    source: 12/5 사용자 승인
+  - name: 지시
+    en: instruction
+    meaning:
+      ko: 사용자가 에이전트에게 맡긴 일.
+      en: Work the user hands to an agent.
+    avoid:
+      ko: [맡긴 일, 작업(이 뜻으로)]
+      en: [task (in this sense), job]
+    source: 12/5 사용자 승인
+  - name: 이 컴퓨터
+    en: this computer
+    meaning:
+      ko: 앱이 지금 도는 컴퓨터.
+      en: The computer the app runs on now.
+    avoid:
+      ko: [이 맥]
+      en: [this Mac]
+    source: 12/5 사용자 승인
+  - name: 차례
+    en: turn
+    meaning:
+      ko: 에이전트가 말 하나를 받아 답을 마칠 때까지.
+      en: From when an agent receives one message until it finishes its reply.
+    avoid:
+      ko: [순서에 쓰는 차례(「순서」로 쓴다)]
+      en: [turn for order (use "order")]
+    source: 12/5 사용자 승인
+  - name: 버전
+    en: version
+    meaning:
+      ko: 앱이나 작업물의 한 판.
+      en: One edition of the app or of an output.
+    avoid:
+      ko: [판, 새 판]
+      en: [release, build (in this sense)]
+    source: 12/5 사용자 승인
+  - name: 자동으로
+    en: automatically
+    meaning:
+      ko: 사용자가 누르지 않아도.
+      en: Without the user clicking anything.
+    avoid:
+      ko: [저절로, 스스로]
+      en: [on its own, by itself]
+    source: 12/5 사용자 승인
+
+  # 원칙 이름 (12/8, #1111)
+  - name: 작업 원칙
+    en: working principles
+    meaning:
+      ko: AGENTS.md의 원칙 다섯(Goal-Driven Execution부터 Write Concisely까지).
+      en: The five principles in AGENTS.md (from Goal-Driven Execution to Write Concisely).
+    avoid:
+      ko: [.agents/rules/working.md를 가리키는 작업 원칙(「기본 원칙」으로 쓴다)]
+      en: [working principles for .agents/rules/working.md (use "core principles")]
+    source: 12/8 사용자 결정 (#1111). apps/web/src/about/agents/agent-guides.md 결정 2026-12-08
+  - name: 기본 원칙
+    en: core principles
+    meaning:
+      ko: .agents/rules/working.md. 모든 에이전트가 받는 앱 지침이다.
+      en: .agents/rules/working.md, the app guidance every agent receives.
+    avoid:
+      ko: [작업 원칙(이 뜻으로)]
+      en: [working principles (in this sense)]
+    source: 12/8 사용자 결정 (#1111). apps/web/src/about/agents/agent-guides.md 결정 2026-12-08
+
+  # 지침 용어 (뜻은 근거의 글에서 옮겼다)
+  - name: 층
+    en: layer
+    meaning:
+      ko: 에이전트가 받는 지침의 한 묶음. 앱 지침 · 사용자 원칙 · 저장소 규칙 셋이고, 저장소 규칙은 사용자 원칙에 더하거나 더 엄하게만 정한다.
+      en: One part of the guidance an agent receives. There are three (app guidance, the user's principles, repository rules), and repository rules only add to the user's principles or make them stricter.
+    avoid:
+      ko: []
+      en: []
+    source: apps/web/src/about/agents/agent-guides.md 「지침은 세 층입니다」, packages/core/src/guide.ts inAppGuide
+  - name: 앱 지침
+    en: app guidance
+    meaning:
+      ko: 앱이 모든 에이전트에게 바라는 것. 앱 저장소의 AGENTS.md와 .agents/에 있고, 누구에게나 같다.
+      en: What the app asks of every agent. It lives in AGENTS.md and .agents/ of the app repository and is the same for everyone.
+    avoid:
+      ko: []
+      en: []
+    source: apps/web/src/about/agents/agent-guides.md 「지침은 세 층입니다」
+  - name: 사용자 원칙
+    en: the user's principles
+    meaning:
+      ko: 사용자가 에이전트가 일하기를 바라는 방식. 개인 저장소의 rules/에 「모든 에이전트」 · 「연구」 · 「앱 개발」로 둔다.
+      en: How the user wants agents to work. Kept in rules/ of the personal repository as "All agents", "Research" and "App development".
+    avoid:
+      ko: []
+      en: []
+    source: apps/web/src/about/agents/agent-guides.md 「지침은 세 층입니다」 · 결정 2026-12-04
+  - name: 저장소 규칙
+    en: repository rules
+    meaning:
+      ko: 그 프로젝트의 규칙. 각 프로젝트 저장소 맨 위의 AGENTS.md에 있다.
+      en: That project's rules, in the AGENTS.md at the top of each project's repository.
+    avoid:
+      ko: []
+      en: []
+    source: apps/web/src/about/agents/agent-guides.md 「지침은 세 층입니다」
+  - name: 갈래
+    en: branch
+    meaning:
+      ko: 받는 지침으로 나눈 에이전트의 종류. 앱 밖 개발 · 앱 안 개발 · 앱 사용 셋이다.
+      en: A kind of agent, by the guidance it receives. There are three (developing outside the app, developing inside it, using it).
+    avoid:
+      ko: [소개 절의 여섯 갈래(「종류」로 쓴다)]
+      en: [branch for the six kinds of About sections (use "kind")]
+    code: GuideBranch
+    source: apps/web/src/about/agents/agent-guides.md 「지금 받는 길」, packages/core/src/guide.ts GUIDE_FILES. 소개 절의 여섯은 「종류」(12/9 사용자 결정, building/about-standard.md)
+  - name: 정본
+    en: source of truth
+    meaning:
+      ko: 한 정보나 원칙을 두는 한 곳. 다른 곳은 사본을 두지 않고 정본을 가리킨다.
+      en: The one place that holds a piece of information or a principle. Other places point to it instead of keeping a copy.
+    avoid:
+      ko: []
+      en: []
+    source: AGENTS.md 작업 원칙 4 (Single Source of Truth), apps/web/src/about/agents/agent-guides.md 「정본은 하나입니다」

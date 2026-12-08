@@ -304,6 +304,8 @@ export const DEFAULT_SCREENS = [
   // 소개 › 실험 (11/27 "추천대로"): 실험 표 · 에이전트 규칙 표(대상 × 방식, 결정 필요 줄만 주황으로 펼침)
   ['about-research', '#/about/research', '실험과 판정'],
   ['about-rules', '#/about/rules', '규칙 목록'],
+  // 소개 › 참조 › 이름 사전 (STATUS 할 일 16): docs/names.yaml을 보이는 표
+  ['about-names', '#/about/refs/names', '이름 사전'],
   // 기능 소개 절의 이식 안내서 줄 (11/19, 11/30부터 정보 칸의 「구현」 절. 오른쪽 칸을 열므로 칸 없이 찍는 소개 그림들 뒤에): 에이전트 대화 절 → docs/ports/agent-chat.md
   ['about-port-link', '#/about/agents/conversations', '이식 안내서', '+맥락 칸 켜고 끄기'],
   // 11/30 정보 칸의 기본정보(「화면 결정 모음」 8a): 기능 절(구현 파일 · MCP)과 참조 절(종류 · 확인만), 다크. 이력은 머리줄 시계를 켜야 보인다

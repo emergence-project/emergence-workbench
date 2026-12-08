@@ -76,7 +76,8 @@ fs.cpSync(path.join(root, 'apps/web/dist'), path.join(app, 'apps/web/dist'), { r
 step('서식 · 문서')
 fs.cpSync(path.join(root, 'templates'), path.join(app, 'templates'), { recursive: true })
 fs.mkdirSync(path.join(app, 'docs'), { recursive: true })
-for (const f of fs.readdirSync(path.join(root, 'docs'))) if (f.endsWith('.md')) fs.copyFileSync(path.join(root, 'docs', f), path.join(app, 'docs', f))
+// 이름 사전 docs/names.yaml (STATUS 할 일 16): 소개 › 참조 › 이름 사전과 MCP about이 앱 폴더(appFile)에서 읽는다
+for (const f of fs.readdirSync(path.join(root, 'docs'))) if (f.endsWith('.md') || f === 'names.yaml') fs.copyFileSync(path.join(root, 'docs', f), path.join(app, 'docs', f))
 // 앱 소개 절과 그 차례 파일 (12/4 D1), 지침 정본 AGENTS.md · .agents/ (12/7): 서버가 대화마다 받는 지침을 엮고(agentGuide.ts) MCP about이 절을 읽는다.
 // 저장소와 같은 자리에 둔다(appFile). .agents/는 링크를 따라가지 않고 파일만 복사한다
 {

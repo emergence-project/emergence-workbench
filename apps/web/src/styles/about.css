@@ -113,6 +113,12 @@
 .about-color-table th:nth-child(2) { width: 16%; }
 .about-color-table th:nth-child(4) { width: 24%; }
 .about-color-table td.about-sym { width: auto; text-align: left; font-size: var(--fs-sm); color: var(--text); }
+/* 이름 사전 (소개 › 참조, NamesTable.tsx) */
+.about-names-table th:nth-child(1) { width: 14%; }
+.about-names-table th:nth-child(2) { width: 16%; }
+.about-names-table th:nth-child(4) { width: 26%; }
+.about-names-table th:nth-child(5) { width: 14%; }
+.about-names-table td { vertical-align: top; line-height: 1.55; }
 .about-swatch { display: inline-block; width: 12px; height: 12px; border-radius: var(--r-xs); vertical-align: -1px; margin: 0 2px; }
 .about-color-name { margin-left: var(--sp-2); }
 

@@ -63,28 +63,9 @@ updated: 2026-12-09
   - 그다음 구조만 옮기는 PR 하나로 `.md` 절을 `docs/`로 옮긴다. 그림 부품은 화면 코드에 남는다. 전후 `pnpm shots` 그림이 바이트 단위로 같아야 한다.
   - 그때 `docs/`를 통째로 앱에 묶는다. 정본이 아닌 기록(`docs/reviews/` 등)은 따로 두거나 지운다.
   - `docs/`가 정본 자체가 되므로 「소개와 `docs/`가 다르면 소개가 앞선다」는 규칙을 없앤다.
-- [ ] **16 이름 사전을 둔다.** 이름이 지금 다섯 곳(`docs/design-system.md` 5절 용어표 · `scripts/ci/wording.json` · `uiNames.en.json` · 소개 › 화면 요소 이름 · 소개 기준 절)에 흩어져 있고, 지침 용어(층 · 갈래 · 정본 · 사용자 원칙 …)는 적힌 곳이 없다. 12/4와 12/8에 「작업 원칙」 이름이 겹친 것도 그래서 생겼다.
-  - 데이터 파일 하나에 이름마다 이름 · English · 뜻 · 피할 말 · 코드 이름(예: 흐름 → `problem`)을 둔다.
-  - 소개의 참조 절 「이름 사전」이 그 파일을 표로 보인다(「에이전트 규칙」 절이 `docs/rules/registry.json`을 보이는 것과 같다).
-  - 검사는 이 파일을 읽는다. 에이전트는 MCP `about`으로 찾아 읽고, 늘 받는 지침에는 넣지 않는다.
-  - 먼저 지침 용어를 적는다. 기존 이름표 넷은 9(`docs/`로 합치기) 때 합친다.
-  - 승인한 이름(12/5 사용자 승인). 데이터 파일을 만들 때 이 줄들로 시작한다:
-    - 허락 (permission): 사용자가 에이전트의 동작 하나를 하게 한다. 쓰지 않을 말: 승인(이 뜻으로), 동의 / approval (in this sense), consent
-    - 승인 (approval): 사용자가 결과나 계획을 맞다고 정한다. 쓰지 않을 말: 허락(이 뜻으로) / permission (in this sense)
-    - 권한 (trust level): 대화가 묻지 않고 하는 일의 범위. 쓰지 않을 말: 맡기는 정도, 권한 단계 / autonomy, permission level
-    - 판정 (verdict): 흐름에서 시도의 결과를 정한다. 쓰지 않을 말: 명령에 쓰는 판정(「명령 검사」로 쓴다) / verdict for commands (use "command check")
-    - 재처리 (redo): 사용자가 결과가 틀렸다며 그 처리를 다시 하게 돌려보낸다. 저장 값은 반려다(12/8 사용자 결정). 쓰지 않을 말: 반려, 수정, 의견 보내기(이 뜻으로) / reject, revise, send back
-    - 수정 (edit): 내용을 바꾼다. 쓰지 않을 말: 고치기, 고침, 편집 / fix, modify, change
-    - 변경사항 (changes): 수정한 결과. 쓰지 않을 말: 고친 것, 고친 곳, 바뀐 것 / edits, diff
-    - 삭제 (delete): 대상을 없앤다. 쓰지 않을 말: 지우기 / erase, remove (in this sense)
-    - 제거 (remove): 대상을 목록에서만 뺀다. 쓰지 않을 말: 빼기, 지우기 / delete (in this sense)
-    - 완료 (done): 일이 끝난 상태. 쓰지 않을 말: 끝남, 종결 / finished, closed, complete
-    - 지시 (instruction): 사용자가 에이전트에게 맡긴 일. 쓰지 않을 말: 맡긴 일, 작업(이 뜻으로) / task (in this sense), job
-    - 이 컴퓨터 (this computer): 앱이 지금 도는 컴퓨터. 쓰지 않을 말: 이 맥 / this Mac
-    - 차례 (turn): 에이전트가 말 하나를 받아 답을 마칠 때까지. 쓰지 않을 말: 순서에 쓰는 차례(「순서」로 쓴다) / turn for order (use "order")
-    - 버전 (version): 앱이나 작업물의 한 판. 쓰지 않을 말: 판, 새 판 / release, build (in this sense)
-    - 자동으로 (automatically): 사용자가 누르지 않아도. 쓰지 않을 말: 저절로, 스스로 / on its own, by itself
-  - 「작업 원칙」은 `AGENTS.md`의 원칙 다섯을, 「기본 원칙」은 `.agents/rules/working.md`를 가리킨다(12/8, #1111).
+- [ ] **16 이름 사전을 둔다.** 이름이 다섯 곳(`docs/design-system.md` 5절 용어표 · `scripts/ci/wording.json` · `uiNames.en.json` · 소개 › 화면 요소 이름 · 소개 기준 절)에 흩어져 있었고, 지침 용어는 적힌 곳이 없었다. 12/4와 12/8에 「작업 원칙」 이름이 겹친 것도 그래서 생겼다.
+  - 한 것(12/9): 정본 `docs/names.yaml`(12/8 사용자 결정)에 12/5 승인한 이름 15 · 원칙 이름 둘(「작업 원칙」 = `AGENTS.md`의 원칙 다섯, 「기본 원칙」 = `.agents/rules/working.md`) · 소개에 뜻이 적힌 지침 용어 여섯(층 · 앱 지침 · 사용자 원칙 · 저장소 규칙 · 갈래 · 정본)을 적었다. 소개 › 참조 › 이름 사전이 표로 보이고(`/api/names`), MCP `about`(절 `reference/names`)은 그 절에 이름들을 붙여 준다. 서버가 모양 · 겹친 이름을 보고, 틀리면 표와 `about`이 까닭을 보인다(`apps/server/src/names.test.ts`). 내려받은 앱에도 파일을 묶는다(`scripts/bundle-app.mjs`). 「갈래」는 에이전트 종류 셋만 뜻하고, 소개 절의 여섯은 「종류」로 바꿨다(12/9 사용자 결정, `building/about-standard.md`).
+  - 남은 것: 검사(`scripts/ci/check-wording.mjs`)가 이 파일의 「쓰지 않을 말」을 읽게 하기(보호 경로라 사용자 허락이 있어야 한다). 기존 이름표 넷은 9(`docs/`로 합치기) 때 이 파일로 합친다. 뜻이 적힌 곳을 찾지 못한 지침 용어는 사용자가 뜻을 정하면 더한다.
 - [ ] **17 결정 양식을 소개에 들인다 (12/4).** 결정은 그 소개 절의 「결정」에 둔다. 사용자는 Claude Code 오른쪽 화면과 앱에서 바로 읽고, 고칠 때는 에이전트에게 시킨다.
   - 꼴: 첫 줄은 굵은 결정 문장 하나와 끝의 `(YYYY-MM-DD)`다. 아래 줄은 `까닭` · `다시 볼 때` · `출처`를 이 차례로 둔다. 바뀐 결정에만 `바꾼 것`을 더한다. 영어는 `Why` · `Revisit when` · `Source` · `Replaces`다.
   - 소개 파서(`packages/core/src/about-md.ts`)가 아래 줄을 읽는다. 꼴이 틀리거나 칸이 빠지면 소개 테스트가 실패한다.
