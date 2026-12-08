@@ -103,7 +103,7 @@
 .ag-head .set-h3 { margin: 0; flex: 1 1 0; min-width: max-content; }
 .ag-pick { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .ag-pick button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none; }
-.ag-pick .n { color: var(--text-3); font-weight: 400; font-variant-numeric: tabular-nums; }
+.ag-pick .n { color: var(--text-3); font-weight: var(--fw-normal); font-variant-numeric: tabular-nums; }
 .ag-pick .n.high { color: var(--s-caution); font-weight: var(--fw-strong); }
 .ag-dev-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); margin: var(--sp-2) 0; }
 .ag-dev-line .ag-cell-sub { margin: 0; }
