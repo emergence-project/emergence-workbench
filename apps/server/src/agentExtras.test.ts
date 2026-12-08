@@ -82,6 +82,17 @@ describe('Claude Code skills and connectors in app chats', () => {
     expect(fs.readdirSync(path.join(skillsPluginDir(path.join(home, 'p'))!, 'skills'))).toEqual(['report'])
   })
 
+  it('the / menu shows the repository skills the chat receives, marked repo; a user skill of the same name hides it (12/5 할 일 32)', () => {
+    const repo = path.join(home, 'repo')
+    for (const [id, d] of [['rw-pr', 'PR'], ['report', 'repo report']] as const) {
+      fs.mkdirSync(path.join(repo, '.claude', 'skills', id), { recursive: true })
+      fs.writeFileSync(path.join(repo, '.claude', 'skills', id, 'SKILL.md'), `---\nname: ${id}\ndescription: ${d}\n---\n`)
+    }
+    skill('report', '---\nname: report\ndescription: my report\n---')
+    expect(chatExtras('workbench', repo).skills).toEqual([{ name: 'report', description: 'my report' }, { name: 'rw-pr', description: 'PR', repo: true }])
+    expect(chatExtras('workbench').skills).toEqual([{ name: 'report', description: 'my report' }])
+  })
+
   it('tells the agent how to use an attached connector', () => {
     expect(promptOf('찾아 줘', [{ kind: 'connector', ref: 'zotero', label: 'zotero' }])).toContain('connector (MCP server; its tools are mcp__<name>__*, use them for this): zotero')
   })

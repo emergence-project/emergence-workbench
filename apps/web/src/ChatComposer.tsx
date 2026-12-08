@@ -236,8 +236,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const research = rid !== APP_RID && rid !== CENTRAL_RID
   const notes = useQuery({ queryKey: qk.notes(rid), queryFn: () => notesApi(rid).list(), enabled: research && menu?.kind === '@' }).data
   const topics = useQuery({ queryKey: qk.topics(rid), queryFn: () => api.research(rid).topics(), enabled: research && menu?.kind === '@' }).data
-  // 맥의 Claude Code 스킬 · 커넥터 (10/21 22:40): / 메뉴 · @ 메뉴에 함께 보인다
-  const extras = useQuery({ queryKey: qk.agentExtras, queryFn: () => agentChatsApi.extras(), enabled: !!menu, staleTime: 60_000 }).data
+  // 맥의 Claude Code 스킬 · 커넥터 (10/21 22:40): / 메뉴 · @ 메뉴에 함께 보인다. 이 대화가 받는 저장소 스킬도 (12/5 할 일 32)
+  const extras = useQuery({ queryKey: qk.agentExtras(rid), queryFn: () => agentChatsApi.extras(rid), enabled: !!menu, staleTime: 60_000 }).data
   const tree = useQuery({ queryKey: qk.repoTree(rid), queryFn: () => api.research(rid).repoTree(), enabled: research && menu?.kind === '@' && (menu.query.length >= 2) }).data
 
   // 화면 요소 붙이기 (11/18): 피드백 모드와 같은 고르기로 한 곳을 누르면 부위 이름 · 글자와 그 둘레 그림을 붙인다
@@ -276,7 +276,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         .map((c) => ({ key: c.cmd, label: c.cmd, meta: c.label, run: () => { fill(c.text); if (c.send) void submit(c.text) } }))
       // 스킬: 고르면 그 스킬을 쓰라는 글로 시작한다 (에이전트가 Skill 도구로 읽는다)
       const skills = (extras?.skills ?? []).filter((s) => s.name.toLowerCase().includes(q) || s.description.toLowerCase().includes(q))
-        .map((s) => ({ key: `s:${s.name}`, label: s.name, meta: `${t('스킬', 'Skill')}${s.description ? ` · ${s.description}` : ''}`, run: () => fill(t(`「${s.name}」 스킬로 `, `Using the ${s.name} skill, `)) }))
+        .map((s) => ({ key: `s:${s.name}`, label: s.name, meta: `${s.repo ? t('저장소 스킬', 'Repository skill') : t('스킬', 'Skill')}${s.description ? ` · ${s.description}` : ''}`, run: () => fill(t(`「${s.name}」 스킬로 `, `Using the ${s.name} skill, `)) }))
       return [...cmds, ...skills].slice(0, 12)
     }
     const has = (s: string) => s.toLowerCase().includes(q)
