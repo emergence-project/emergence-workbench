@@ -395,3 +395,6 @@ export { PartsFigure } from './partsFigure'
 
 /** 실험 표: 소개 › 실험과 판정 (research/experiments.md의 figure). 표는 규칙 목록을 읽는 ResearchTables.tsx에 있다 */
 export { ExperimentsTable, RulesTable } from './ResearchTables'
+
+/** 이름 사전 표: 소개 › 참조 › 이름 사전 (reference/names.md의 figure). 정본은 docs/names.yaml */
+export { NamesTable } from './NamesTable'

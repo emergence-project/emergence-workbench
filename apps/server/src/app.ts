@@ -34,6 +34,7 @@ import { appendFeedback, feedbackKey, listAllFeedback } from './feedback.js'
 import { registerAbout } from './routes/about.js'
 import { registerProtectedEdit } from './routes/protectedEdit.js'
 import { registerRules } from './routes/rules.js'
+import { registerNames } from './routes/names.js'
 import { registerPlugins } from './routes/plugins.js'
 import { registerTutorial } from './routes/tutorial.js'
 import { registerPluginRoutes, setPluginStates, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
@@ -446,6 +447,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerFeedback(app, ctx)
   registerAbout(app, ctx)
   registerRules(app, ctx)
+  registerNames(app)
   registerPlugins(app, ctx)
   registerTutorial(app, ctx)
   registerRecordsPublish(app, ctx)
