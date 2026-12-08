@@ -1,14 +1,15 @@
 // 설정 › 에이전트 › 에이전트 계정과 기기관리 (12/1 사용자 결정 「기기별 계정을 모아서 보고 다 같이 관리하는 중앙 통제실」, 같은 날 시안 「에이전트 설정 탭 넷」 1절):
-// 기기별 계정 = 표 하나, 줄 하나 = 한 기기에 로그인한 계정 하나 (칸: 계정 | 기기 | 역할 | 관리). 그 전(12/1 첫 판)에는 서버 · 이 맥 · 다른 기기 · Claude · Codex로 나뉜 절 여럿.
+// 기기별 계정 = 표 하나, 줄 하나 = 한 기기에 로그인한 계정 하나. 그 전(12/1 첫 판)에는 서버 · 이 맥 · 다른 기기 · Claude · Codex로 나뉜 절 여럿.
+// 12/8 (시안 「기기별 계정」 안 라): 제목 줄의 기기 고르기로 한 기기의 계정만 보인다. 칸: 계정 | 한도 | 역할(지금 대화가 도는 기기만) | 관리. 한도는 높은 쪽 막대 하나, 계정 추가는 고른 기기에
 // 자료: 서버를 쓰는 맥이면 서버의 목록(place가 붙음) + 이 맥의 목록(here) + 다른 기기(기기 알림, devices.ts), 서버가 없으면 이 컴퓨터 + 다른 기기. 차례는 기기마다(서버 → 이 맥 → 다른 기기).
 // 더하기 · 로그인은 이 컴퓨터 줄에서만 (로그인 브라우저가 그 기기에서 열린다). 빼기는 다른 기기 · 서버 줄에서도 (12/2, 그 기기가 다음 알림 때 뺀다).
 // 기기 기본 로그인은 그 기기에서만. 역할은 읽기만(고르기는 대화 기본 설정)
-// 여러 기기로 쓰기가 꺼진 맥(12/2, 새 설치의 기본)은 「이 맥의 계정」: 기기 칸 대신 한도, 다른 기기의 줄 · 다른 기기에 더하기 없음
+// 여러 기기로 쓰기가 꺼진 맥(12/2, 새 설치의 기본)은 「이 맥의 계정」: 기기 고르기 · 다른 기기의 줄 · 다른 기기에 더하기 없음
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { api as settingsApi, devicesApi, type AccountKind, type ClaudeAccountRow, type ClaudeAccounts, type Device, type DeviceAccount, type Devices } from './api'
 import { RemoteLoginButton, RemoteSignRow, accountJob, watchingJobs } from './AgentAccountRemote'
-import { AddAccountDialog } from './AgentAccountAdd'
+import { AddAccountDialog, type AddTarget } from './AgentAccountAdd'
 import { useAgentKinds } from './AgentPick'
 import { merged, ordered, readAccountOrder, saveAccountOrder } from './accountOrder'
 import { AgentLogo } from './agentLogos'
@@ -27,6 +28,7 @@ import { CopyButton } from './SetupChecklist'
 import { putInTerminal, useTerminalAvailable } from './TerminalPane'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { Segmented } from './parts/Segmented'
 
 const KINDS: AccountKind[] = ['claude', 'codex']
 const LOGO = { claude: 'claude-code', codex: 'codex' } as const
@@ -41,6 +43,15 @@ export function AgentAccountsPage({ onSaved }: { onSaved(message: string): void 
   </>)
 }
 
+/** 기기 고르기의 한 칸 (12/8 시안 「기기별 계정」 안 라): key = 'server' · 'here' · 다른 기기의 이름 */
+interface Place { key: string; label: string; on: boolean; server?: boolean; sub: string; peak?: number; add: { here?: true; at?: AddTarget; off?: string } }
+
+/** 그 기기 계정들의 가장 높은 한도 % (5시간 · 이번 주 가운데) */
+const peakOf = (ls: ({ five?: { used: number }; week?: { used: number } } | undefined)[]) => {
+  const v = ls.flatMap((l) => [l?.five?.used, l?.week?.used]).filter((n): n is number => typeof n === 'number')
+  return v.length ? Math.round(Math.max(...v)) : undefined
+}
+
 function AccountTable({ onSaved }: { onSaved(message: string): void }) {
   const client = useQueryClient()
   const claude = useAgentAccounts('claude').data
@@ -53,11 +64,9 @@ function AccountTable({ onSaved }: { onSaved(message: string): void }) {
   const here = { claude: remote ? hereClaude : claude, codex: remote ? hereCodex : codex }
   const [adding, setAdding] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  // 여러 기기로 쓰기가 꺼져 있으면 (12/2 혼자 쓰기) 이 맥의 계정만: 기기 칸 대신 한도, 다른 기기의 계정 · 다른 기기에 더하기 없음
+  // 여러 기기로 쓰기가 꺼져 있으면 (12/2 혼자 쓰기) 이 맥의 계정만: 기기 고르기 · 다른 기기의 계정 · 다른 기기에 더하기 없음
   const multi = useMultiDevice()
   const devices = useDevices(multi)
-  // 다른 기기에 더하기 (12/2): 서버로 정한 컴퓨터가 있을 때만 (걸어 둘 곳), 켜진 기기만
-  const targets = multi && devices?.server ? devices.devices.filter((d) => !d.this && d.online).map((d) => ({ name: d.name, label: `${d.label ?? d.name}${d.server ? t(' · 서버', ' · Server') : ''}` })) : []
   const add = useMutation({
     mutationFn: async ({ kind, name, type, limit, device }: { kind: AccountKind; name: string; type?: 'subscription' | 'console'; limit?: number; device?: string }) => {
       if (!device) return ACCOUNT_API[kind].add(name, type, limit)
@@ -69,23 +78,47 @@ function AccountTable({ onSaved }: { onSaved(message: string): void }) {
     onSuccess: (v) => { setErr(null); setAdding(false); if (v) client.setQueryData(accountKey(v.kind, remote), v) },
     onError: (e: Error) => setErr(e.message),
   })
-  // 줄마다 손잡이로 순서를 바꾼다 (12/4 피드백): 끌거나 화살표 키로. 저장한 적이 없으면 서버 → 이 맥 → 다른 기기
-  const others = multi ? otherDevices(devices, remote) : []
+  const cli = { claude: !!here.claude?.cli, codex: !!here.codex?.cli }
+  // 기기 고르기 (12/8 사용자 결정, 시안 안 라): 표는 고른 기기 하나의 계정만. 차례는 서버 → 이 맥 → 다른 기기, 처음은 맨 앞(지금 대화가 도는 곳)
+  const roleKey = remote ? 'server' : 'here'
+  const relay = !!devices?.server
+  const where = (key: string, on: boolean) => key === roleKey ? t('지금 대화가 도는 곳', 'Where conversations run now')
+    : on ? t('역할은 서버에서 고릅니다. 여기 계정은 이 기기에서 도는 대화에 씁니다.', 'Roles are chosen on the server. Accounts here are for conversations that run on this device.')
+    : t('꺼짐 · 마지막 값', 'Off · last known')
+  const addTo = (d: Device | undefined, label: string): Place['add'] => !d ? { off: t('기기 목록을 아직 읽지 못했습니다.', 'The device list is not read yet.') }
+    : !relay ? { off: t('서버로 정한 컴퓨터가 없어 그 기기에서 더합니다.', 'No computer is set as the server, so add it on that device.') }
+    : !d.online ? { off: t('꺼져 있어 더할 수 없습니다. 켜진 뒤 더하세요.', 'It is off, so accounts cannot be added. Add them once it is on.') }
+    : { at: { name: d.name, label } }
+  const serverDevice = devices?.devices.find((d) => d.server && !d.this)
+  const others = multi ? (devices?.devices ?? []).filter((d) => !d.this && !(remote && d.server) && (d.online || d.accounts.some(isAgent) || d.jobs)) : []
+  const places: Place[] = [
+    ...(remote ? [((label: string): Place => ({ key: 'server', label, on: true, server: true, sub: where('server', true), peak: peakOf([...(claude?.accounts ?? []), ...(codex?.accounts ?? [])].map((a) => a.limits)), add: addTo(serverDevice, label) }))(serverDevice?.label ?? place?.server ?? t('서버', 'Server'))] : []),
+    { key: 'here', label: t(HERE.ko, HERE.En), on: true, server: !remote && !!devices?.devices.find((d) => d.this)?.server, sub: where('here', true), peak: peakOf([...(here.claude?.accounts ?? []), ...(here.codex?.accounts ?? [])].map((a) => a.limits)), add: { here: true } },
+    ...others.map((d): Place => ({ key: d.name, label: d.label ?? d.name, on: d.online, server: d.server, sub: where(d.name, d.online), peak: peakOf(d.accounts.filter(isAgent).map((a) => a.limits)), add: addTo(d, `${d.label ?? d.name}${d.server ? t(' · 서버', ' · Server') : ''}`) })),
+  ]
+  const [pickedKey, setPicked] = useState<string | null>(null)
+  const picked = places.find((p) => p.key === pickedKey) ?? places[0]!
+  // 고른 기기의 줄만 (여러 기기로 쓰기가 꺼져 있으면 모두)
+  const show = (key: string) => !multi || key === picked.key
+  const roles = !multi || picked.key === roleKey
+  const cols = roles ? 4 : 3
+  // 줄마다 손잡이로 순서를 바꾼다 (12/4 피드백): 끌거나 화살표 키로. 저장한 적이 없으면 서버 → 이 맥 → 다른 기기. 순서는 기기를 가로질러 하나로 저장하고, 옮기기는 보이는 줄 사이에서
   const lists = [
     ...(remote ? KINDS.map((k) => ({ k, place: 'server' as const, data: k === 'codex' ? codex : claude })) : []),
     ...KINDS.map((k) => ({ k, place: remote ? 'here' as const : 'only' as const, data: here[k] })),
   ]
-  const rows: { id: string; list?: (typeof lists)[number]; account?: string; device?: Device; at?: number }[] = [
-    ...lists.flatMap((list) => (list.data?.accounts ?? [undefined]).map((a) => ({ id: `${list.place === 'server' ? 'server' : 'here'}:${list.k}:${a?.id ?? ''}`, list, ...(a && { account: a.id }) }))),
-    ...others.flatMap((device) => { const n = device.accounts.filter(isAgent); return (n.length ? n : [undefined]).map((a, at) => ({ id: `${device.name}:${a?.kind ?? ''}:${a?.id ?? `${a?.name ?? ''}#${at}`}`, device, at })) }),
+  const rows: { id: string; dev: string; list?: (typeof lists)[number]; account?: string; device?: Device; at?: number }[] = [
+    ...lists.flatMap((list) => (list.data?.accounts ?? [undefined]).map((a) => ({ id: `${list.place === 'server' ? 'server' : 'here'}:${list.k}:${a?.id ?? ''}`, dev: list.place === 'server' ? 'server' : 'here', list, ...(a && { account: a.id }) }))),
+    ...others.flatMap((device) => { const n = device.accounts.filter(isAgent); return (n.length ? n : [undefined]).map((a, at) => ({ id: `${device.name}:${a?.kind ?? ''}:${a?.id ?? `${a?.name ?? ''}#${at}`}`, dev: device.name, device, at })) }),
   ]
   const [saved, setSaved] = useState(readAccountOrder)
   const [drag, setDrag] = useState<{ from: string; over: string | null } | null>(null)
   const kept = ordered(rows.map((r) => r.id), saved)
   const order = drag?.over ? moveId(kept, drag.from, drag.over) : kept
   const keep = (ids: string[]) => { const next = merged(ids, saved); setSaved(next); saveAccountOrder(next) }
-  const linkAt = order.find((id) => rows.some((r) => r.id === id && r.account))
-  const grip = (id: string, name: string) => rows.length < 2 ? undefined : (
+  const visible = order.map((id) => rows.find((r) => r.id === id)).filter((r) => !!r && show(r.dev)) as typeof rows
+  const linkAt = visible.find((r) => r.account)?.id
+  const grip = (id: string, name: string) => visible.length < 2 ? undefined : (
     <button className="ag-grip" draggable data-ui="계정 순서" data-tip={t('끌거나 ↑ ↓ 키로 순서 바꾸기', 'Drag, or press ↑ ↓, to reorder')} aria-label={t(`「${name}」 순서 바꾸기 (↑ ↓ 키)`, `Reorder "${name}" (↑ ↓ keys)`)}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id)
@@ -95,7 +128,8 @@ function AccountTable({ onSaved }: { onSaved(message: string): void }) {
       }}
       onDragEnd={() => setDrag(null)}
       onKeyDown={(e) => {
-        const to = order[order.indexOf(id) + (e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0)]
+        const ids = visible.map((r) => r.id)
+        const to = ids[ids.indexOf(id) + (e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0)]
         if (!to || to === id) return
         e.preventDefault()
         keep(moveId(order, id, to))
@@ -104,30 +138,51 @@ function AccountTable({ onSaved }: { onSaved(message: string): void }) {
         requestAnimationFrame(() => el.focus())
       }} />
   )
-  const cli = { claude: !!here.claude?.cli, codex: !!here.codex?.cli }
+  const a = picked.add
   return (<>
-    <h3 className="set-h3">{multi ? t('기기별 계정', 'Accounts per device') : t(`${HERE.ko}의 계정`, `Accounts on ${HERE.en}`)}</h3>
+    <div className="ag-head">
+      <h3 className="set-h3">{multi ? t('기기별 계정', 'Accounts per device') : t(`${HERE.ko}의 계정`, `Accounts on ${HERE.en}`)}</h3>
+      {multi && places.length > 1 && <Segmented small className="ag-pick" role="radiogroup" aria-label={t('기기', 'Device')} data-ui="계정 기기 고르기">
+        {places.map((p) => (
+          <button key={p.key} type="button" role="radio" aria-checked={p.key === picked.key} className={p.key === picked.key ? 'on' : undefined} data-ui-item={p.label} onClick={() => setPicked(p.key)}>
+            <span className={`g ${p.on ? 'solved' : 'stopped'}`} role="img" aria-label={p.on ? t('켜짐', 'On') : t('꺼짐', 'Off')} />
+            {p.label}
+            {p.peak !== undefined && <span className={`n${p.peak > 80 ? ' high' : ''}`} data-tip={t('계정들의 가장 높은 한도', 'Highest limit among its accounts')}>{p.peak}%</span>}
+          </button>
+        ))}
+      </Segmented>}
+    </div>
     <p className={place?.error ? 'error-text' : 'set-desc'}>{place?.error ?? (multi
-      ? t('줄 하나가 한 기기에 로그인한 계정 하나입니다. 대화는 대화가 도는 기기의 계정으로 돌고, 역할은 대화 기본 설정에서 고릅니다.', 'Each row is one account signed in on one device. A conversation runs on an account of the device it runs on; roles are chosen in Conversation defaults.')
+      ? t('기기를 고르면 그 기기에 로그인한 계정이 보입니다. 대화는 대화가 도는 기기의 계정으로 돌고, 역할은 대화 기본 설정에서 고릅니다.', 'Pick a device to see the accounts signed in on it. A conversation runs on an account of the device it runs on; roles are chosen in Conversation defaults.')
       : t(`${HERE.ko}에 로그인한 Claude · Codex 계정입니다. 역할은 대화 기본 설정에서 고릅니다.`, `Claude and Codex accounts signed in on ${HERE.en}. Roles are chosen in Conversation defaults.`))}</p>
+    {multi && <p className="ag-dev-line" data-ui="고른 기기">
+      <DeviceName name={picked.label} on={picked.on} server={picked.server} bold />
+      <span className="ag-cell-sub">{picked.sub}</span>
+    </p>}
     <div className="ag-table-box" data-ui="기기별 계정">
       <table className="ag-table ag-accts" onDragOver={(e) => { if (drag) e.preventDefault() }} onDrop={(e) => { if (!drag) return; e.preventDefault(); if (drag.over) keep(order); setDrag(null) }}>
-        <thead><tr><th>{t('계정', 'Account')}</th><th>{multi ? t('기기', 'Device') : t('한도', 'Limit')}</th><th>{t('역할', 'Role')}</th><th className="ag-manage">{t('관리', 'Manage')}</th></tr></thead>
-        {order.map((id) => rows.find((r) => r.id === id)).filter((r) => !!r).map((r) => {
+        <thead><tr><th>{t('계정', 'Account')}</th><th>{t('한도', 'Limit')}</th>{roles && <th>{t('역할', 'Role')}</th>}<th className="ag-manage">{t('관리', 'Manage')}</th></tr></thead>
+        {visible.map((r) => {
           const move: RowMove = { grip: (name) => grip(r.id, name), lifted: drag?.from === r.id, onOver: () => { if (drag && r.id !== drag.from && drag.over !== r.id) setDrag({ ...drag, over: r.id }) } }
           return r.list
-            ? <ListRows key={r.id} kind={r.list.k} place={r.list.place} only={r.account} link={r.id === linkAt} solo={!multi} move={move} onSaved={onSaved} />
-            : r.device && <OtherDeviceRows key={r.id} d={r.device} at={r.at ?? 0} relay={!!devices?.server} move={move} onSaved={onSaved} />
+            ? <ListRows key={r.id} kind={r.list.k} place={r.list.place} only={r.account} link={r.id === linkAt} roles={roles} move={move} onSaved={onSaved} />
+            : r.device && <OtherDeviceRows key={r.id} d={r.device} at={r.at ?? 0} relay={relay} move={move} onSaved={onSaved} />
         })}
-        <tfoot><tr><td colSpan={4}>
-          {cli.claude || cli.codex || targets.length
+        {multi && !visible.some((r) => r.account || r.device?.accounts.some(isAgent) || r.device?.jobs) && <tbody><tr><td colSpan={cols} className="muted" data-ui="계정 없음">{t('이 기기에 로그인한 Claude · Codex 계정이 없습니다.', 'No Claude or Codex account is signed in on this device.')}</td></tr></tbody>}
+        <tfoot><tr><td colSpan={cols}>
+          {!multi ? (cli.claude || cli.codex
             ? <Button data-ui="계정 추가" onClick={() => setAdding(true)}>{t('＋ 계정 추가', '＋ Add account')}</Button>
-            : <span className="muted">{t(`${HERE.ko}에 Claude Code · Codex가 없어 계정을 추가하지 못합니다.`, `Claude Code and Codex are not on ${HERE.en}, so accounts cannot be added.`)}</span>}
+            : <span className="muted">{t(`${HERE.ko}에 Claude Code · Codex가 없어 계정을 추가하지 못합니다.`, `Claude Code and Codex are not on ${HERE.en}, so accounts cannot be added.`)}</span>)
+            : a.here && !(cli.claude || cli.codex) ? <span className="muted">{t(`${HERE.ko}에 Claude Code · Codex가 없어 계정을 추가하지 못합니다.`, `Claude Code and Codex are not on ${HERE.en}, so accounts cannot be added.`)}</span>
+            : <span className="ag-foot">
+              <Button data-ui="계정 추가" disabled={!!a.off} onClick={() => setAdding(true)}>{a.here ? t(`＋ ${HERE.ko}에 계정 추가`, `＋ Add account on ${HERE.en}`) : t(`＋ ${picked.label}에 계정 추가`, `＋ Add account on ${picked.label}`)}</Button>
+              <span className="muted">{a.off ?? (a.here ? t(`로그인 창이 ${HERE.ko}에서 열립니다.`, `The sign-in window opens on ${HERE.en}.`) : t('그 기기가 로그인을 열고, 로그인 주소를 이 표에 보냅니다.', 'That device opens the sign-in and sends its link to this table.'))}</span>
+            </span>}
           {err && <span className="error-text"> {err}</span>}
         </td></tr></tfoot>
       </table>
     </div>
-    {adding && <AddAccountDialog cli={cli} busy={add.isPending} targets={targets} onClose={() => setAdding(false)} onAdd={(kind, name, type, limit, device) => add.mutate({ kind, name, type, limit, device })} />}
+    {adding && <AddAccountDialog cli={cli} busy={add.isPending} {...(multi && a.at && { at: a.at })} onClose={() => setAdding(false)} onAdd={(kind, name, type, limit, device) => add.mutate({ kind, name, type, limit, device })} />}
   </>)
 }
 
@@ -138,7 +193,7 @@ interface RowMove { grip(name: string): ReactNode; lifted: boolean; onOver(): vo
  * 한 목록의 계정 한 줄 (only = 그 계정의 id, 없으면 목록을 읽지 못한 까닭만). place: server = 서버를 쓰는 맥이 읽은 서버의 목록(보기만), here = 그 맥의 이 맥 목록, only = 서버가 없는 맥의 목록(곧 이 맥).
  * link = 역할 칸에 「대화 기본 설정 ›」 링크를 붙일 첫 줄
  */
-function ListRows({ kind, place, only, link, solo, move, onSaved }: { kind: AccountKind; place: 'server' | 'here' | 'only'; only?: string; link: boolean; solo?: boolean; move: RowMove; onSaved(m: string): void }) {
+function ListRows({ kind, place, only, link, roles, move, onSaved }: { kind: AccountKind; place: 'server' | 'here' | 'only'; only?: string; link: boolean; /** 역할 칸을 보임 (지금 대화가 도는 기기) */ roles: boolean; move: RowMove; onSaved(m: string): void }) {
   const client = useQueryClient()
   const q = useAgentAccounts(kind, true, place === 'here')
   const [err, setErr] = useState<string | null>(null)
@@ -150,17 +205,18 @@ function ListRows({ kind, place, only, link, solo, move, onSaved }: { kind: Acco
   // 서버 줄의 빼기 (12/2): 서버 컴퓨터의 이름은 기기 목록에서
   const serverDevice = useDevices(place === 'server')?.devices.find((d) => d.server)
   const s = q.data
-  if (!s) return q.error ? <tbody><tr><td colSpan={4} className="error-text">{q.error.message}</td></tr></tbody> : null
+  const cols = roles ? 4 : 3
+  if (!s) return q.error ? <tbody><tr><td colSpan={cols} className="error-text">{q.error.message}</td></tr></tbody> : null
   const device = place === 'server' ? s.place?.server ?? t('서버', 'Server') : t(HERE.ko, HERE.En)
   const fromServer = (a: ClaudeAccountRow) => serverDevice && a.id !== DEFAULT_ACCOUNT ? () => devicesApi.removeAccount(serverDevice.name, kind, a.id).then(() => { void client.invalidateQueries({ queryKey: accountKey(kind, false) }); void client.invalidateQueries({ queryKey: qk.devices }) }) : undefined
   return (
     <tbody data-ui={kind === 'codex' ? 'Codex 계정' : 'Claude 계정'} className={move.lifted ? 'lifted' : undefined} onDragOver={move.onOver}>
       {s.accounts.filter((a) => a.id === only).map((a) => (
-        <AccountRow key={a.id} kind={kind} a={a} device={device} solo={solo} server={place === 'server'} mine={place !== 'server'}
+        <AccountRow key={a.id} kind={kind} a={a} device={device} roles={roles} server={place === 'server'} mine={place !== 'server'}
           uses={place === 'here' ? [t(`「${HERE.ko}」 대화`, `"${HERE.En}" conversations`)] : usesOf(s, a.id)} link={link} grip={move.grip}
           busy={run.isPending} onRun={(f) => run.mutate(f)} onSaved={onSaved} onError={setErr} {...(place === 'server' && { onRemoteRemove: fromServer(a), ...(serverDevice && { remote: { name: serverDevice.name, done: () => void client.invalidateQueries({ queryKey: accountKey(kind, false) }) } }) })} />
       ))}
-      {err && <tr><td colSpan={4} className="error-text">{err}</td></tr>}
+      {err && <tr><td colSpan={cols} className="error-text">{err}</td></tr>}
     </tbody>
   )
 }
@@ -175,10 +231,10 @@ function AccountCell({ kind, name, plan, sub, grip }: { kind: AccountKind; name:
   )
 }
 
-function AccountRow({ kind, a, device, solo, server, mine, uses, link, grip, busy, onRun, onSaved, onError, onRemoteRemove, remote }: {
+function AccountRow({ kind, a, device, roles, server, mine, uses, link, grip, busy, onRun, onSaved, onError, onRemoteRemove, remote }: {
   kind: AccountKind; a: ClaudeAccountRow; device: string
-  /** 여러 기기로 쓰기가 꺼짐: 기기 칸 대신 한도만 (12/2) */
-  solo?: boolean; server: boolean; mine: boolean; uses: string[]; link: boolean; grip(name: string): ReactNode
+  /** 역할 칸을 보임 (12/8: 지금 대화가 도는 기기만) */
+  roles: boolean; server: boolean; mine: boolean; uses: string[]; link: boolean; grip(name: string): ReactNode
   busy: boolean; onRun(f: () => Promise<ClaudeAccounts>): void; onSaved(m: string): void; onError(m: string): void
   /** 서버 줄의 빼기 (서버 컴퓨터가 바로 뺀다) */
   onRemoteRemove?: () => Promise<void>
@@ -203,13 +259,12 @@ function AccountRow({ kind, a, device, solo, server, mine, uses, link, grip, bus
     <tr data-ui={kind === 'codex' ? 'Codex 계정 줄' : 'Claude 계정 줄'} data-ui-item={name}>
       <AccountCell kind={kind} name={name} plan={a.plan ?? (isConsole ? t('콘솔', 'Console') : undefined)} sub={sub} grip={grip} />
       <td>
-        {!solo && <DeviceName name={device} on={a.login && !mismatch} server={server} />}
-        {a.login && !mismatch && (a.spend ? <SpendBar s={a.spend} {...(a.type === 'console' && mine && { onLimit: (limit: number | null) => onRun(() => api.setLimit(a.id, limit)) })} /> : <Limits l={a.limits} kind={kind} />)}
+        {a.login && !mismatch && (a.spend ? <SpendBar s={a.spend} {...(a.type === 'console' && mine && { onLimit: (limit: number | null) => onRun(() => api.setLimit(a.id, limit)) })} /> : <Limits l={a.limits} kind={kind} one />)}
       </td>
-      <td>
+      {roles && <td>
         <span className="ag-cell-sub" data-ui="계정 쓰임">{uses.length ? uses.join(' · ') : t('쓰임 없음', 'Not used')}</span>
         {link && <TextButton sm className="ag-cell-link" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('대화 기본 설정 ›', 'Conversation defaults ›')}</TextButton>}
-      </td>
+      </td>}
       <td className="ag-manage">
         {!mine ? (onRemoteRemove
           ? <span className="setup-acts">
@@ -224,28 +279,29 @@ function AccountRow({ kind, a, device, solo, server, mine, uses, link, grip, bus
           </span>}
       </td>
     </tr>
-    {!mine && remote && a.signing && <tr className="ag-extra"><td colSpan={4}><RemoteSignRow target={remote.name} device={device} kind={kind} id={a.id} signing={a.signing} onDone={remote.done} onSaved={onSaved} onError={onError} /></td></tr>}
-    {mine && (signing || mismatch || a.signing?.error || base) && <ExtraRow kind={kind} a={a} base={base} mismatch={mismatch} signing={!!signing} code={code} setCode={setCode} busy={busy} onRun={onRun} onSaved={onSaved} />}
+    {!mine && remote && a.signing && <tr className="ag-extra"><td colSpan={roles ? 4 : 3}><RemoteSignRow target={remote.name} device={device} kind={kind} id={a.id} signing={a.signing} onDone={remote.done} onSaved={onSaved} onError={onError} /></td></tr>}
+    {mine && (signing || mismatch || a.signing?.error || base) && <ExtraRow cols={roles ? 4 : 3} kind={kind} a={a} base={base} mismatch={mismatch} signing={!!signing} code={code} setCode={setCode} busy={busy} onRun={onRun} onSaved={onSaved} />}
   </>)
 }
 
-const DeviceName = ({ name, on, server }: { name: string; on: boolean; server?: boolean }) => (
+/** 기기 이름 앞의 점: 켜짐(초록) · 꺼짐. 표 위 고른 기기 줄 (12/8) */
+const DeviceName = ({ name, on, server, bold }: { name: string; on: boolean; server?: boolean; bold?: boolean }) => (
   <span className="ag-device">
-    <span className={`g ${on ? 'solved' : 'stopped'}`} role="img" aria-label={on ? t('로그인됨', 'Signed in') : t('로그인 안 됨', 'Not signed in')} />
-    {name}{server && <span className="muted"> · {t('서버', 'Server')}</span>}
+    <span className={`g ${on ? 'solved' : 'stopped'}`} role="img" aria-label={on ? t('켜짐', 'On') : t('꺼짐', 'Off')} />
+    {bold ? <b>{name}</b> : name}{server && <span className="muted"> · {t('서버', 'Server')}</span>}
   </span>
 )
 
 /** 줄 아래 한 줄 (표 안에서 이어지는 흐름): 로그인 중 코드 넣기 · 콘솔 어긋남 · 로그인 오류 · 기기 기본 로그인의 안내(깔기 · ChatGPT로 연결) */
-function ExtraRow({ kind, a, base, mismatch, signing, code, setCode, busy, onRun, onSaved }: {
-  kind: AccountKind; a: ClaudeAccountRow; base: boolean; mismatch: boolean; signing: boolean; code: string; setCode(v: string): void
+function ExtraRow({ cols, kind, a, base, mismatch, signing, code, setCode, busy, onRun, onSaved }: {
+  cols: number; kind: AccountKind; a: ClaudeAccountRow; base: boolean; mismatch: boolean; signing: boolean; code: string; setCode(v: string): void
   busy: boolean; onRun(f: () => Promise<ClaudeAccounts>): void; onSaved(m: string): void
 }) {
   const hint = base ? <BaseHint kind={kind} login={a.login} onSaved={onSaved} /> : null
   if (!signing && !mismatch && !a.signing?.error && !hint) return null
   const api = ACCOUNT_API[kind]
   return (
-    <tr className="ag-extra"><td colSpan={4}>
+    <tr className="ag-extra"><td colSpan={cols}>
       {hint}
       {mismatch && <span className="error-text acct-mismatch" data-ui="콘솔 로그인 어긋남">{t('콘솔이 아니라 Claude 구독으로 로그인되었습니다. 「로그인」을 다시 누르고, 브라우저에서 크레딧이 있는 콘솔 조직을 고르세요.', 'Signed in with a Claude subscription, not the Console. Press Sign in again and pick the Console organization that has the credits in the browser.')}</span>}
       {signing && <span className="ac-acct-signing">
@@ -315,15 +371,14 @@ function OtherDeviceRows({ d, at, relay, move, onSaved }: { d: Device; at: numbe
   return (
     <tbody data-ui="다른 기기의 계정" className={move.lifted ? 'lifted' : undefined} onDragOver={move.onOver}>
       {[...(at === 0 && (d.jobs || (d.online && d.jobError)) ? [
-        <tr key={`${d.name}-jobs`} className="ag-extra" data-ui="다른 기기 계정 일"><td colSpan={4}>
+        <tr key={`${d.name}-jobs`} className="ag-extra" data-ui="다른 기기 계정 일"><td colSpan={3}>
           {d.jobs ? <span className="muted">{t(`${d.label ?? d.name}가 받는 중입니다 (켜져 있으면 1분 안).`, `Waiting for ${d.label ?? d.name} to take it (within a minute when on).`)}</span>
             : <span className="error-text">{t(`${d.label ?? d.name}: `, `${d.label ?? d.name}: `)}{d.jobError}</span>}
         </td></tr>,
       ] : []), ...d.accounts.filter(isAgent).slice(at, at + 1).flatMap((a, i) => [
         <tr key={`${d.name}-${i}`} className={d.online ? undefined : 'off'} data-ui="기기 계정" data-ui-item={d.label ?? d.name}>
           <AccountCell kind={a.kind} name={a.name ?? t('기본 로그인', 'Default sign-in')} plan={a.plan} sub={a.off && !a.signing ? t('로그인하지 않았습니다', 'Not signed in') : undefined} grip={move.grip} />
-          <td><DeviceName name={d.label ?? d.name} on={d.online && !a.off} server={d.server} />{!d.online && <span className="ag-cell-sub">{t('꺼짐 · 마지막 값', 'Off · last known')}</span>}<Limits l={a.limits} kind={a.kind} /></td>
-          <td><span className="ag-cell-sub">—</span></td>
+          <td><Limits l={a.limits} kind={a.kind} one /></td>
           <td className="ag-manage">{a.id && relay
             ? (d.removing?.some((r) => r.kind === a.kind && r.id === a.id)
               ? <span className="muted" data-ui="계정 빼는 중">{t('빼는 중 · 그 기기가 다음에 알릴 때', 'Removing · when that device next checks in')}</span>
@@ -333,16 +388,12 @@ function OtherDeviceRows({ d, at, relay, move, onSaved }: { d: Device; at: numbe
               </span>)
             : <span className="muted">{t('그 기기에서', 'On that device')}</span>}</td>
         </tr>,
-        ...(a.id && a.signing ? [<tr key={`${d.name}-${i}-sign`} className="ag-extra"><td colSpan={4}><RemoteSignRow target={d.name} device={d.label ?? d.name} kind={a.kind} id={a.id} signing={a.signing} onDone={done} onSaved={onSaved} onError={setErr} /></td></tr>] : []),
+        ...(a.id && a.signing ? [<tr key={`${d.name}-${i}-sign`} className="ag-extra"><td colSpan={3}><RemoteSignRow target={d.name} device={d.label ?? d.name} kind={a.kind} id={a.id} signing={a.signing} onDone={done} onSaved={onSaved} onError={setErr} /></td></tr>] : []),
       ])]}
-      {err && <tr><td colSpan={4} className="error-text">{err}</td></tr>}
+      {err && <tr><td colSpan={3} className="error-text">{err}</td></tr>}
     </tbody>
   )
 }
-
-/** 표에 보일 다른 기기. skipServer = 위에 서버 줄이 이미 있음 */
-const otherDevices = (data: Devices | undefined, skipServer: boolean) =>
-  (data?.devices ?? []).filter((d) => !d.this && !(skipServer && d.server) && (d.accounts.some(isAgent) || d.jobs || (d.online && d.jobError)))
 
 /** 기기 목록 (서버 줄 · 다른 기기 줄이 함께 쓴다) */
 function useDevices(on = true) {

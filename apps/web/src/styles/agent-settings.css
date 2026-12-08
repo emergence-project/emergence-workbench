@@ -98,3 +98,13 @@
 .ag-compact-val { display: flex; align-items: center; gap: var(--sp-3); flex: none; }
 .ag-compact-val .ac-meter { width: 72px; }
 .ag-compact-note { margin: 0; max-width: none; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line); }
+/* 기기별 계정 (12/8 시안 안 라): 제목 줄의 기기 고르기 · 표 위 고른 기기 줄 · 표 아래 더하기 안내 */
+.ag-head { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-4); }
+.ag-head .set-h3 { margin: 0; flex: 1 1 0; min-width: max-content; }
+.ag-pick { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.ag-pick button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none; }
+.ag-pick .n { color: var(--text-3); font-weight: var(--fw-normal); font-variant-numeric: tabular-nums; }
+.ag-pick .n.high { color: var(--s-caution); font-weight: var(--fw-strong); }
+.ag-dev-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); margin: var(--sp-2) 0; }
+.ag-dev-line .ag-cell-sub { margin: 0; }
+.ag-foot { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }

@@ -330,16 +330,16 @@ export const DEFAULT_SCREENS = [
   ['settings-google-calendar-rename', '#/account', '달력 이름 수정 창', '달력 이름 수정'],
   ['latex', '#/settings/latex', '서식 카드'],
   // 설정 › 에이전트는 하위 쪽 넷 (12/1 시안 「에이전트 설정 탭 넷」): 계정과 기기관리 · 대화 기본 설정 · 권한과 자동화 범위 · 도구와 연결. 옛 주소 #/settings/agents는 계정으로 열린다
-  // 계정과 기기관리 › 기기별 계정: 표 하나(계정 | 기기 | 역할 | 관리), 줄 하나 = 한 기기의 계정 하나 (예제는 server.ts가 Pro · 콘솔 계정을 넣는다)
+  // 계정과 기기관리 › 기기별 계정: 제목 줄의 기기 고르기 + 고른 기기의 표(계정 | 한도 | 역할 | 관리, 12/8), 줄 하나 = 그 기기의 계정 하나 (예제는 server.ts가 Pro · 콘솔 계정을 넣는다)
   ['settings-claude-accounts', '#/settings/agents/accounts', '기기별 계정'],
   // 「＋ 계정 추가」 창: 종류 카드 셋 · 이름 · 안내 상자
   ['settings-account-add', '#/settings/agents/accounts', '계정 추가 창', '계정 추가'],
-  // 다른 기기의 줄 (12/1 「기기별 계정을 모아 보는 한 쪽」): 같은 표 아래쪽
-  ['settings-device-accounts', '#/settings/agents/accounts', '다른 기기의 계정'],
+  // 다른 기기의 줄 (12/1 「기기별 계정을 모아 보는 한 쪽」): 기기 고르기에서 다른 기기를 고른 표 (12/8)
+  ['settings-device-accounts', '#/settings/agents/accounts', '기기별 계정', ['[data-ui="계정 기기 고르기"] [data-ui-item="MacBook Pro"]']],
   // 다른 기기 계정 빼기 (12/2): 맥북의 더한 계정 휴지통 → 확인 창 (언제 빠지는지 · 무엇이 남는지)
-  ['settings-device-account-remove', '#/settings/agents/accounts', '확인 창', '다른 기기 계정 제거'],
+  ['settings-device-account-remove', '#/settings/agents/accounts', '확인 창', ['[data-ui="계정 기기 고르기"] [data-ui-item="MacBook Pro"]', '다른 기기 계정 제거']],
   // 다른 기기에 로그인하기 (12/2): 맥북의 로그인이 풀린 Codex 계정 「로그인」 → 그 줄 아래 로그인 주소와 한 번 쓰는 코드
-  ['settings-device-account-login', '#/settings/agents/accounts', '다른 기기 로그인 단계', '다른 기기 로그인'],
+  ['settings-device-account-login', '#/settings/agents/accounts', '다른 기기 로그인 단계', ['[data-ui="계정 기기 고르기"] [data-ui-item="MacBook Pro"]', '다른 기기 로그인']],
   // 계정과 기기관리 › API 키 (옛 질문 답변용 키, 부위 이름은 그대로): 맨 위 「질문에 답할 AI」, 키 넣기는 창
   ['settings-ai-keys', '#/settings/agents/accounts', 'AI API 키'],
   ['settings-ai-key-dialog', '#/settings/agents/accounts', 'AI 키 넣기 창', ['[data-ui="Gemini API 키 줄"] [data-ui="키 넣기"]']],

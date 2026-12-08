@@ -77,8 +77,24 @@ export const fiveMissing = (l: ClaudeAccountRow['limits'], kind: string = 'claud
 export const fiveMissingText = () => t('5시간 — Claude가 알려 주지 않음', '5 hours — not reported by Claude')
 
 /** 5시간 · 이번 주 한도 (그 계정으로 마지막에 돈 때의 값). 못 읽으면 「아직 모름」. kind = 그 계정의 에이전트 (Claude만 빈 5시간 자리를 알린다) */
-export function Limits({ l, kind = 'claude' }: { l: ClaudeAccountRow['limits']; kind?: AccountKind }) {
+export function Limits({ l, kind = 'claude', one }: { l: ClaudeAccountRow['limits']; kind?: AccountKind
+  /** 막대 하나 (12/8 기기별 계정 표): 5시간 · 이번 주 가운데 높은 쪽만 막대로, 다른 하나와 다시 차는 시각은 아래 한 줄 */
+  one?: boolean }) {
   if (!l || (!l.five && !l.week)) return <span className="acct-limits muted" data-ui="한도">{t('한도: 아직 모름', 'Limits: not known yet')}</span>
+  if (one) {
+    const fiveTop = !!l.five && (!l.week || l.five.used >= l.week.used)
+    const top = (fiveTop ? l.five : l.week)!
+    const other = fiveTop ? l.week : l.five
+    const name = fiveTop ? t('5시간', '5 hours') : t('이번 주', 'This week')
+    const sub = [
+      other ? `${fiveTop ? t('이번 주', 'This week') : t('5시간', '5 hours')} ${Math.round(other.used)}%` : fiveMissing(l, kind) ? fiveMissingText() : undefined,
+      top.resetsAt ? t(`${name} 한도는 ${when(top.resetsAt)}에 다시 참`, `${name} limit resets ${when(top.resetsAt)}`) : undefined,
+    ].filter(Boolean).join(' · ')
+    return (<>
+      <span className="acct-limits" data-ui="한도"><LimitBar name={name} w={top} /></span>
+      {sub && <span className="ag-cell-sub" data-ui="한도 둘째 줄">{sub}</span>}
+    </>)
+  }
   return (
     <span className="acct-limits" data-ui="한도">
       {l.five && <LimitBar name={t('5시간', '5 hours')} w={l.five} />}
