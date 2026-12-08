@@ -9,11 +9,12 @@ import { LOOSE_NOTES_LABEL, LOOSE_NOTES_UI, LOOSE_TOPIC_ID } from './noteKinds'
 import { partNumber } from './OverviewPage'
 import { TitleText } from './cardParts'
 import { FileTree } from './FileTree'
-import { useRepoCurrent, wantRepoFile } from './noteScreen'
+import { openRight, useRepoCurrent, wantRepoFile } from './noteScreen'
 import { routeOfNote } from './RightSidebar'
 import { SideTabs } from './SectionToc'
 import { go, type Route } from './router'
 import { StatusDot } from './parts/StatusDot'
+import { MoreToggle, foldCount } from './parts/WidgetGrid'
 import { store } from './store'
 import { byStar } from './Topics'
 import { plural, t } from './i18n'
@@ -29,6 +30,8 @@ import { StarIcon } from './marks'
  */
 type Group = string
 const LOOSE = LOOSE_TOPIC_ID
+/** 목차에 펼쳐 두는 주제 수 (12/8 사용자 「다섯」) */
+const TOPIC_MAX = 5
 
 /** 지금 주소가 연 노트 */
 export function noteOfRoute(route: Route, notes: NoteRow[]): NoteRow | null {
@@ -110,6 +113,13 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
       </div>
     )
   }
+  // 프로젝트 정보의 하위 줄: 처음은 언제나 접힘 (12/8)
+  const [infoOpen, setInfoOpen] = useState(false)
+  // 주제는 다섯까지 (별표 먼저). 연 노트의 주제가 접힌 쪽이면 그 주제도 보인다
+  const [topicsOpen, setTopicsOpen] = useState(false)
+  const starred = byStar(topics)
+  const topicFold = foldCount(starred.length, TOPIC_MAX, topicsOpen)
+  const shownTopics = starred.filter((x, i) => i < topicFold.cap || x.id === here)
   const repoOn = route.page === 'repo' || route.page === 'files'
   // 「파일」 탭에서 고른 줄: 저장소 쪽의 연 파일, 아니면 지금 연 노트 · 파일 탭
   const repoCurrent = useRepoCurrent()
@@ -123,9 +133,12 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
         show={!!current || route.page === 'part' || route.page === 'task' || route.page === 'concept'}
         files={<FileTree rid={rid} current={currentFile} onOpen={openFile} />}>
       <div className="project-nav">
+        {/* 목차 (12/8 시안 「프로젝트 목차」 안 3): 프로젝트 정보 · 에이전트 · 기록 | 문서(수정 검토 · 원고 · 주제) | 자료(참고 자료 · 작업물) | 확장.
+            프로젝트 정보의 하위 줄은 언제나 접어 두고 그 줄을 누를 때 펼친다 (12/8 「하위탭은 언제나 접어 두자」) */}
         <div className="side-quick" data-ui="빠른 이동">
-          <button className={`nav side-row${route.page === 'info' ? ' on' : ''}`} aria-current={route.page === 'info' ? 'page' : undefined} data-ui="프로젝트 정보 블록" title={t('개요: 설명 · 시작일 · 성격과 분야 · 들어 있는 것', 'Overview: description, start date, kind and fields, contents')} onClick={() => go({ page: 'info', rid })}>
-            <span className="q-ico" aria-hidden>{Icon.projectInfo}</span><span className="label">{t('프로젝트 정보', 'Project info')}</span></button>
+          <button className={`nav side-row${route.page === 'info' ? ' on' : ''}`} aria-current={route.page === 'info' ? 'page' : undefined} aria-expanded={infoOpen} data-ui="프로젝트 정보 블록" title={t('개요: 설명 · 시작일 · 성격과 분야 · 들어 있는 것. 현황 · 변경사항 · 규칙을 아래에 펼칩니다', 'Overview: description, start date, kind and fields, contents. Shows Status, Changes and Rules below')} onClick={() => { go({ page: 'info', rid }); setInfoOpen((v) => route.page !== 'info' || !v) }}>
+            <span className="q-ico" aria-hidden>{Icon.projectInfo}</span><span className="label">{t('프로젝트 정보', 'Project info')}</span><span className="tree-chev" aria-hidden><span>›</span></span></button>
+          {infoOpen && <>
           <div className="tree-notes side-sub">
             <button className={`nav tree-note${route.page === 'status' ? ' on' : ''}`} aria-current={route.page === 'status' ? 'page' : undefined} data-ui="현황 블록" title={t('내 차례 · 지시 · 주제 · 최근 기록 (에이전트가 STATUS.md로 읽는 것과 같은 내용)', 'Your turn, instructions, topics, recent journal (same as what agents read in STATUS.md)')} onClick={() => go({ page: 'status', rid })}>
               <span className="label">{t('현황', 'Status')}</span></button>
@@ -134,23 +147,20 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
             <button className={`nav tree-note${route.page === 'agents' ? ' on' : ''}`} aria-current={route.page === 'agents' ? 'page' : undefined} data-ui="AGENTS.md 블록" title={t('에이전트가 이 저장소에서 먼저 읽는 규칙과 그 근거가 된 결정', 'Rules agents read first in this repository, and the decisions behind them')} onClick={() => go({ page: 'agents', rid })}>
               <span className="label">{t('규칙', 'Rules')}</span></button>
           </div>
+          </>}
+          {/* 이 프로젝트의 대화: 오른쪽 사이드바의 에이전트 칸을 연다 (12/8 피드백 「에이전트는 이 프로젝트 대화 목록의 입구」) */}
+          <button className="nav side-row" data-ui="에이전트 블록" title={t('이 프로젝트의 대화 — 오른쪽 사이드바의 에이전트 칸', "This project's conversations, in the right sidebar's Agent panel")} onClick={() => openRight('agent')}>
+            <span className="q-ico" aria-hidden>{Icon.spark}</span><span className="label">{t('에이전트', 'Agent')}</span></button>
           <button className={`nav side-row${recordsOn ? ' on' : ''}`} aria-current={recordsOn ? 'page' : undefined} data-ui="기록 블록" title={t('모든 기록(지시 포함): 내가 답할 것이 맨 위', 'All records, instructions included, with what you need to answer on top')} onClick={() => go({ page: 'records', rid })}>
             <span className="q-ico" aria-hidden>{Icon.comment}</span><span className="label">{t('기록', 'Records')}</span>
               {turns.records > 0 ? <span className="rail-count" data-ui="물은 기록 수" title={t(`에이전트가 물은 기록 ${askCount}개 · 판단할 지시 ${taskCount}개${confirmCount ? ` · 확인만 ${confirmCount}개` : ''} (결정할 흐름은 흐름 줄에서 셉니다)`, `${plural(askCount, 'agent question')}, ${plural(taskCount, 'instruction result')}${confirmCount ? `, ${confirmCount} to confirm` : ''} (flow decisions are counted on the Flow line)`)}>{turns.records}</span>
                 : confirmCount > 0 && <span className="rail-count pale" data-ui="확인만 수" title={t(`확인만: 종결 조건을 통과한 지시 ${confirmCount}개`, `Confirm only: ${plural(confirmCount, 'instruction')} passed the end condition`)}>{confirmCount}</span>}</button>
+        </div>
+
+        <div className="side-label">{t('문서', 'Documents')}</div>
+        <div className="side-quick" data-ui="문서 묶음">
           <button className={`nav side-row${route.page === 'edits' ? ' on' : ''}`} aria-current={route.page === 'edits' ? 'page' : undefined} data-ui="고침 검토 블록" title={t('에이전트가 고친 노트를 변경사항마다 검토', 'Review each change agents made to notes')} onClick={() => go({ page: 'edits', rid })}>
             <span className="q-ico" aria-hidden>{Icon.review}</span><span className="label">{t('수정 검토', 'Edit review')}</span>{editCount ? <span className="rail-count" title={t(`검토할 노트와 수정 요청 ${editCount}개`, `${editCount} to review (notes and edit requests)`)}>{editCount}</span> : null}</button>
-          <PluginSidebarRows rid={rid} route={route} kind={kind} turns={pluginTurns} />
-        </div>
-
-        <div className="side-label">{t('주제', 'Topics')}</div>
-        <div className="side-tree" data-ui="주제 나무">
-          {byStar(topics).map((t) => branch(t.id, t.title, () => go({ page: 'topic', rid, tid: t.id }), t.star))}
-          {branch(LOOSE, LOOSE_NOTES_LABEL, () => go({ page: 'topic', rid, tid: LOOSE }))}
-        </div>
-
-        <div className="side-label">{t('자료', 'Materials')}</div>
-        <div className="side-quick">
           <button className={`nav side-row${manuscriptSelected ? ' on' : ''}`} data-ui="원고 묶음" aria-current={manuscriptSelected ? 'page' : undefined} aria-expanded={isOpen('papers')} title={papers.length ? t('원고 화면 — 원고와 그 장', 'Manuscript screen: manuscripts and their chapters') : t('원고 화면 — 원고가 없습니다. 거기서 원고를 정합니다', 'Manuscript screen: no manuscript yet. Set one up there')}
             onClick={() => {
               // 원고 화면을 열고 원고 목록을 펼친다. 이미 원고 화면이면 목록만 여닫는다 (10/5 4단계: 첫 화면의 원고 칸을 여기로).
@@ -176,11 +186,28 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
               )
             })}
           </div>}
+        </div>
+        <div className="side-sublabel">{t('주제', 'Topics')}</div>
+        <div className="side-tree" data-ui="주제 나무">
+          {shownTopics.map((t) => branch(t.id, t.title, () => go({ page: 'topic', rid, tid: t.id }), t.star))}
+          {/* 주제가 많으면 다섯만 보이고 나머지는 접는다 (12/8 「주제도 최대치를 두고 늘어나면 접어 두자」). 모양은 위젯의 더 보기 */}
+          <MoreToggle more={topicFold.more} open={topicsOpen} cut={topicFold.more > 0} noun={t('주제', 'topic')} ui="주제 더 보기" onToggle={() => setTopicsOpen((v) => !v)} />
+          {branch(LOOSE, LOOSE_NOTES_LABEL, () => go({ page: 'topic', rid, tid: LOOSE }))}
+        </div>
+
+        <div className="side-label">{t('자료', 'Materials')}</div>
+        <div className="side-quick">
           <button className={`nav side-row${route.page === 'doc' ? ' on' : ''}`} data-ui="재료" aria-expanded={refsOpen} title={t('가진 논문 PDF와 파일을 바로 아래에 펼칩니다', 'Show your paper PDFs and files right below')} onClick={() => setRefsOpen((v) => !v)}>
             <span className="q-ico" aria-hidden>{Icon.clip}</span><span className="label">{t('참고 자료', 'References')}</span>{matCount ? <span className="n">{matCount}</span> : null}<span className="tree-chev" aria-hidden><span>›</span></span></button>
           {refsOpen && <div className="side-tab-body" data-ui="참고 자료 하위 목록">{materials}</div>}
           <OutputsRow rid={rid} on={route.page === 'outputs'} />
         </div>
+
+        {/* 켠 확장의 줄 (12/8 「확장 › 흐름」): 확장은 이 갈래 아래 줄 하나만 더한다. 켠 확장이 없으면 갈래도 없다 */}
+        {pluginTurns.some((x) => x.plugin.SidebarRow) && <>
+          <div className="side-label">{t('확장', 'Extensions')}</div>
+          <div className="side-quick" data-ui="확장 묶음"><PluginSidebarRows rid={rid} route={route} kind={kind} turns={pluginTurns} /></div>
+        </>}
       </div>
       </SideTabs>
     </div>

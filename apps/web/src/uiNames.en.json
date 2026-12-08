@@ -1680,5 +1680,8 @@
   "고른 기기": "Picked device",
   "계정 없음": "No accounts",
   "한도 둘째 줄": "Limit second line",
-  "계정 기기 고르기 항목": "Account device menu"
+  "계정 기기 고르기 항목": "Account device menu",
+  "에이전트 블록": "Agent row",
+  "문서 묶음": "Documents group",
+  "확장 묶음": "Extensions group"
 }
