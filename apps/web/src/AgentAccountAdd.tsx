@@ -35,9 +35,12 @@ type AddKind = 'subscription' | 'console' | 'codex'
 export interface AddTarget { name: string; label: string }
 
 /** cli = 그 에이전트가 이 컴퓨터에 있나 (없으면 이 컴퓨터에는 그 카드를 고르지 못함). targets = 다른 기기, 고르면 onAdd의 device */
-export function AddAccountDialog({ cli, busy, targets = [], onAdd, onClose }: { cli: Record<AccountKind, boolean>; busy: boolean; targets?: AddTarget[]; onAdd(kind: AccountKind, name: string, type?: 'subscription' | 'console', limit?: number, device?: string): void; onClose(): void }) {
+export function AddAccountDialog({ cli, busy, targets = [], at: fixed, onAdd, onClose }: { cli: Record<AccountKind, boolean>; busy: boolean; targets?: AddTarget[]
+  /** 기기를 정해 둠 (12/8 기기별 계정 표: 표에서 고른 기기에 더한다). 주면 기기 고르기 칸이 없다 */
+  at?: AddTarget
+  onAdd(kind: AccountKind, name: string, type?: 'subscription' | 'console', limit?: number, device?: string): void; onClose(): void }) {
   const [device, setDevice] = useState('')
-  const there = targets.find((x) => x.name === device)
+  const there = fixed ?? targets.find((x) => x.name === device)
   // 다른 기기에 그 에이전트가 있는지는 모른다: 없으면 그 기기가 받은 뒤 표에 까닭이 보인다
   const has = there ? { claude: true, codex: true } : cli
   const first: AddKind = has.claude ? 'subscription' : 'codex'
@@ -65,7 +68,7 @@ export function AddAccountDialog({ cli, busy, targets = [], onAdd, onClose }: { 
       <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
       <Button primary disabled={!ok} onClick={add}>{t('추가하고 로그인', 'Add and sign in')}</Button>
     </>}>
-      {targets.length > 0 && <label className="field"><span>{t('기기', 'Device')}</span>
+      {!fixed && targets.length > 0 && <label className="field"><span>{t('기기', 'Device')}</span>
         <Select className="set-select" data-ui="계정 추가 기기" value={device} onChange={(e) => setDevice(e.target.value)}>
           <option value="">{t(HERE.ko, HERE.En)}</option>
           {targets.map((x) => <option key={x.name} value={x.name}>{x.label}</option>)}

@@ -1675,5 +1675,9 @@
   "할 일 모두 보기": "See all to-dos",
   "프로젝트 더 보기": "Show more projects",
   "메모 더 보기": "Show more memos",
-  "달력 더 보기": "Show more of the calendar"
+  "달력 더 보기": "Show more of the calendar",
+  "계정 기기 고르기": "Account device picker",
+  "고른 기기": "Picked device",
+  "계정 없음": "No accounts",
+  "한도 둘째 줄": "Limit second line"
 }
