@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import { localDate, stamp } from '@rw/core'
-import { OUTPUT_KINDS, type OutputAddBody, type OutputKind, type OutputList, type OutputPatchBody, type OutputPreview, type OutputRow, type OutputStored, type OutputUse } from '@rw/core/contract/outputs'
+import { OUTPUT_KINDS, type OutputAddBody, type OutputInbox, type OutputKind, type OutputList, type OutputPatchBody, type OutputPreview, type OutputRow, type OutputStored, type OutputUse } from '@rw/core/contract/outputs'
 import { hashOf, isInside, writeAtomic } from './fsutil.js'
 import { outputUses } from './outputUses.js'
 import { t } from './i18n.js'
@@ -227,6 +227,25 @@ export function listOutputs(wb: Workbench, now = new Date()): OutputList {
     tidy: { ids: tidy.map((o) => o.id), size: tidy.reduce((n, o) => n + o.total, 0), days: TIDY_DAYS },
     ...(diagnostics.length && { diagnostics }),
   }
+}
+
+/**
+ * 에이전트 › 작업물 받은편지함 (12/8): 프로젝트마다 listOutputs를 모아, 기다림인 것(최근 판부터)과 작업물이 있는 곳마다의 수 · 크기.
+ * 읽지 못한 프로젝트(없는 폴더 등)는 건너뛴다
+ */
+export function outputInbox(projects: readonly { rid: string; title: string; wb: () => Workbench }[]): OutputInbox {
+  const waiting: OutputInbox['waiting'] = []
+  const places: OutputInbox['places'] = []
+  for (const p of projects) {
+    let list: OutputList
+    try { list = listOutputs(p.wb()) } catch { continue }
+    if (!list.outputs.length) continue
+    const mine = list.outputs.filter((o) => o.state === 'waiting')
+    waiting.push(...mine.map((output) => ({ rid: p.rid, output })))
+    places.push({ rid: p.rid, title: p.title, waiting: mine.length, count: list.outputs.length, size: list.size })
+  }
+  waiting.sort((a, b) => b.output.updated.localeCompare(a.output.updated) || a.rid.localeCompare(b.rid) || a.output.id.localeCompare(b.output.id))
+  return { waiting, places }
 }
 
 export function readOutput(wb: Workbench, id: string): OutputRow {

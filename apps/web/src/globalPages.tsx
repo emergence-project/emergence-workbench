@@ -2,6 +2,7 @@ import type { LayoutKind, UiSettings, WidgetPlace } from '@rw/core'
 import type { ReactNode } from 'react'
 import { AgentRailCount } from './AgentChats'
 import { AgentSide } from './AgentChatList'
+import { OUTPUTS_PAGE, OutputsInbox } from './OutputsInbox'
 import { AccountPage, AccountRailIcon, AccountSide } from './AccountPage'
 import { AboutPage, aboutRailRoute, AboutRailCount, AboutSidebar } from './AboutPage'
 import type { LibraryInfo } from './api'
@@ -125,7 +126,10 @@ export const GLOBAL_PAGES: {
   // 띠에서는 홈 바로 아래 (10/21 피드백 "중요한 거니까 위로" · 사용자 "홈 아래는 어때?")
   { page: 'agent', label: '에이전트', name: t('에이전트', 'Agents'), aria: t('에이전트 대화', 'Agent conversations'), tip: t('에이전트 — 프로젝트마다 맡긴 대화', 'Agents: conversations you handed work to, per project'), icon: Icon.sparkList, rail: 'home',
     side: (p) => <AgentSide id={p.route.page === 'agent' ? p.route.id : undefined} />,
-    render: (p) => <AgentScreen id={p.route.page === 'agent' ? p.route.id : undefined} onSaved={p.onSaved} side={{ open: p.sideOpen, onOpen: p.onSide }} />,
+    // 작업물 받은편지함 (12/8, #/agent/outputs): 고른 작업물의 정보 칸이 오른쪽 사이드바
+    right: (r) => r.page === 'agent' && r.id === OUTPUTS_PAGE,
+    render: (p) => (p.route.page === 'agent' && p.route.id === OUTPUTS_PAGE ? <OutputsInbox rightOpen={p.rightOpen} onSaved={p.onSaved} />
+      : <AgentScreen id={p.route.page === 'agent' ? p.route.id : undefined} onSaved={p.onSaved} side={{ open: p.sideOpen, onOpen: p.onSide }} />),
     badge: () => <AgentRailCount /> },
   // 모든 저장소 (10/29 10:00 제안 진행, 10/30 16:59 "에이전트 아래 저장소도"): 프로젝트 사이드바의 저장소 줄 대신 레일의 폴더 아이콘 한 곳
   { page: 'repos', label: '저장소', name: t('저장소', 'Repositories'), aria: t('모든 저장소', 'All repositories'), tip: t('저장소 — 프로젝트마다 GitHub와 같은지 · 동기화하기', 'Repositories: whether each project matches GitHub, and sync'), icon: Icon.repo, rail: 'home',

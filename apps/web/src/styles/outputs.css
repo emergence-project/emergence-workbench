@@ -95,3 +95,26 @@
 /* 라이브러리로 올리기 창 */
 .out-promote { display: flex; flex-direction: column; gap: var(--sp-3); font-size: var(--fs-sm); }
 .out-promote .segmented { align-self: flex-start; }
+
+/* 에이전트 › 작업물 받은편지함 (12/8, OutputsInbox.tsx): 오른쪽 정보 칸은 그림 라이브러리와 같은 폭 */
+.stage.ob.with-side { grid-template-columns: minmax(0, 1fr) var(--right-w, 320px); }
+.stage.ob.with-side:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) var(--right-w, 340px); }
+.stage.ob > .pane { min-height: 0; }
+.ob-turn { color: var(--s-blocked); font-weight: var(--fw-strong); font-size: var(--fs-sm); white-space: nowrap; }
+.outputs-head .ob-turn { font-size: var(--fs-lg); font-weight: var(--fw-title); }
+.ob-desc { margin: 0; padding: var(--sp-1) 0 0; font-size: var(--fs-sm); color: var(--text-3); }
+.ob-places { margin-top: var(--sp-4); }
+.ob-places h3 { margin: 0 0 var(--sp-2); font-size: var(--fs-md); font-weight: var(--fw-strong); }
+.ob-place { display: flex; align-items: center; gap: var(--sp-3); min-height: 34px; padding: 0 var(--sp-1); border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+.ob-place:last-child { border-bottom: 1px solid var(--line); }
+.ob-place-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-place .ob-turn { font-weight: var(--fw-normal); }
+.ob-place-sum { color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 받은편지함 카드의 하단줄 「곳」: 칸이 남는 만큼 쓰고 …로 줄인다 */
+.ocard .kcard-bot > .out-place { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 대화 목록의 「작업물」 줄: 표지 자리에 상자 아이콘 */
+.ac-outputs-mark { align-items: center; justify-content: center; color: var(--text-2); }
+.ac-outputs-mark svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+
+/* 대화 안 작업물 카드 (OutputChatCards.tsx): 답 말풍선 안에 작은 정사각 카드를 나란히 */
+.ac-outputs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 176px)); gap: var(--sp-3); margin: var(--sp-3) 0 var(--sp-1); }

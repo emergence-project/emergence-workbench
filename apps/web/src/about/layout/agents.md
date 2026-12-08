@@ -17,6 +17,7 @@ summary:
 ### 구성요소
 - **맡기는 대화** — 프로젝트 하나에 일 하나를 맡기는 대화. 레일 › 에이전트와 프로젝트의 오른쪽 사이드바 › 에이전트에서 봅니다.
 - **중앙 대화** — 맥에 하나인, 프로젝트를 가리지 않는 대화. 하위 대화를 열어 일을 나누고 겹침을 중재합니다. 에이전트 목록 맨 위에서 봅니다.
+- **작업물 받은편지함** — 모든 프로젝트에서 대화가 건네고 아직 보지 않은 작업물. 에이전트 목록의 중앙 바로 아래 「작업물」 줄에서 봅니다([작업물](#/about/project/outputs)).
 - **권한** — 대화마다 에이전트가 묻지 않고 할 일과 허락 카드. 입력란의 권한 고르기와 「이 대화」 패널의 「이 대화의 권한」에서 봅니다.
 - **터미널** — 이 컴퓨터의 셸. 에이전트 대화 창 안에서 엽니다.
 - **백그라운드 일** — 하위 에이전트와 뒤에서 도는 명령 · 모니터. 대화의 「작업 현황」 패널에서 봅니다.
@@ -43,6 +44,7 @@ summary:
 ### Components
 - **Delegated conversations** — a conversation that hands one task in one project to an agent. Seen in Rail › Agents and in a project's right sidebar › Agent.
 - **Central conversation** — one conversation per Mac, across projects. It opens sub-conversations to share out work and mediates overlaps. Seen at the top of the agent list.
+- **Outputs inbox** — outputs that conversations in any project handed over and the user has not looked at yet. Seen in the "Outputs" row right under Central in the agent list ([Outputs](#/about/project/outputs)).
 - **Permissions** — what an agent may do without asking in each conversation, and the permission cards. Seen in the permission picker of the input box and in "This conversation's permissions" in the This conversation panel.
 - **Terminal** — this computer's shell. Opened inside the agent conversation window.
 - **Background work** — sub-agents and commands or monitors that run in the background. Seen in the Work status panel of a conversation.

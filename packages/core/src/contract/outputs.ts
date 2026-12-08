@@ -83,6 +83,21 @@ export const OutputList = z.object({
   /** 읽지 못한 폴더 */
   diagnostics: z.array(z.object({ id: z.string(), error: z.string() }).strict()).optional(),
 }).strict()
+/**
+ * GET /outputs/inbox: 에이전트 › 작업물 받은편지함 (12/8, 12/2 시안 F 안 A).
+ * 모든 프로젝트에서 기다림인 작업물(최근 판부터)과, 작업물이 있는 프로젝트마다의 수 · 크기 (관리는 그 프로젝트의 자료 › 작업물)
+ */
+export const OutputInbox = z.object({
+  waiting: z.array(z.object({ rid: z.string(), output: OutputRow }).strict()),
+  places: z.array(z.object({
+    rid: z.string(),
+    title: z.string(),
+    /** 기다림 수 · 모든 작업물 수 · 모든 판 크기 */
+    waiting: z.number(),
+    count: z.number(),
+    size: z.number(),
+  }).strict()),
+}).strict()
 /** 고치기 · 건네기의 답 */
 export const OutputOne = z.object({ output: OutputRow }).strict()
 export const OutputOk = z.object({ ok: z.literal(true) }).strict()
@@ -124,6 +139,7 @@ export type OutputVersion = z.infer<typeof OutputVersion>
 export type OutputUse = z.infer<typeof OutputUse>
 export type OutputRow = z.infer<typeof OutputRow>
 export type OutputList = z.infer<typeof OutputList>
+export type OutputInbox = z.infer<typeof OutputInbox>
 export type OutputOne = z.infer<typeof OutputOne>
 export type OutputOk = z.infer<typeof OutputOk>
 export type OutputPatchBody = z.input<typeof OutputPatchBody>

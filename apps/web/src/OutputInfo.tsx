@@ -11,15 +11,16 @@ import { EmptyBox } from './parts/Empty'
 import { TagButton } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 
-export function OutputInfo({ rid }: { rid: string }) {
+/** place: 받은편지함(에이전트 › 작업물)에서 연 것이면 그 프로젝트 이름 — 「곳」 줄과 그 작업물 화면으로 가는 단추 */
+export function OutputInfo({ rid, place }: { rid: string; place?: string }) {
   const list = useOutputs(rid).data?.outputs
   const id = usePickedOutput(rid)
   const o = list?.find((x) => x.id === id)
   if (!o) return <EmptyBox className="out-info" data-ui="작업물 정보"><p className="muted">{t('작업물을 고르면 판과 근거 사용처가 여기 보입니다.', 'Pick an output to see its versions and where it is used.')}</p></EmptyBox>
-  return <OutputDetail key={o.id} rid={rid} o={o} />
+  return <OutputDetail key={o.id} rid={rid} o={o} place={place} />
 }
 
-function OutputDetail({ rid, o }: { rid: string; o: OutputRow }) {
+function OutputDetail({ rid, o, place }: { rid: string; o: OutputRow; place?: string }) {
   const a = useOutputActions(rid)
   const used = o.uses.length > 0
   const versions = [...o.versions].reverse()
@@ -33,6 +34,7 @@ function OutputDetail({ rid, o }: { rid: string; o: OutputRow }) {
       </div>
       {o.description && <p className="out-info-desc">{o.description}</p>}
       <div className="out-kv">
+        {place && <><span className="k">{t('곳', 'Place')}</span><span><TextButton sm data-ui="작업물 정보 곳" data-tip={t('이 프로젝트의 자료 › 작업물', 'Materials › Outputs of this project')} onClick={() => go({ page: 'outputs', rid })}>{place}</TextButton></span></>}
         <span className="k">{t('상태', 'State')}</span><span title={STATE_TIP[o.state]()}>{STATE_LABEL[o.state]()}
           {o.state === 'waiting' && <TextButton sm className="out-kv-act" onClick={() => void a.check([o])}>{t('확인함으로', 'Mark checked')}</TextButton>}
           {o.state === 'archived' && <TextButton sm className="out-kv-act" onClick={() => void a.unarchive([o])}>{t('보관에서 꺼내기', 'Unarchive')}</TextButton>}</span>
