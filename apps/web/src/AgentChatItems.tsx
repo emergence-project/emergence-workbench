@@ -25,7 +25,8 @@ import { contextName, tokensName } from './agentTokens'
 import { UsageCard } from './AgentUsageCard'
 import { ChatBasic } from './AgentChatInfo'
 import { FreshDialog } from './CentralFresh'
-import { errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions } from './AgentChatParts'
+import { errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions, useProjects } from './AgentChatParts'
+import { ChatMark } from './PlaceMark'
 import { ListArea } from './ListArea'
 import { CardActions, CardLabel, CardTurn, cardClass } from './parts/Card'
 import { FeedbackCard, FeedbackCardSpot, feedbackCardPending } from './AgentFeedbackCard'
@@ -438,6 +439,7 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
   const tip = [sname, waitLine(chat.waiting)].filter(Boolean).join(' · ')
   // 상태는 제목 앞 점 하나 (11/30 화면 결정 2a A: 대화 목록 줄과 같은 자리, 이름은 가리키면). 차례가 끝난 대화는 점이 없고 옆의 해결 아이콘이 그 뜻
   const shown = shownState(chat)
+  const projects = useProjects()
   const mark = asksMe(chat) ? <span className="turn-dot" role="img" aria-label={tip} title={tip} />
     : shown === 'running' || shown === 'waiting' || shown === 'error' ? <ChatStateMark state={shown} name={!compact && inBackground(chat) ? STATE_NAME.running : tip} /> : null
   return (<>
@@ -446,6 +448,8 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
       <div className="ac-head-what">
         <div className="ac-title-row">
           {mark && <span className="ac-line-dot" data-ui="대화 상태 점">{mark}</span>}
+          {/* 넓은 에이전트 화면에서도 이 대화가 어느 영역 것인지 제목 앞에 보인다 (12/8 사용자, #938). 좁은 패널은 머리줄이 좁아 넣지 않는다 */}
+          {!compact && <ChatMark rid={chat.rid} projects={projects} />}
           {renaming ? <TitleInput value={chat.title} onDone={(v) => { setRenaming(false); if (v !== null) void actions.rename(v) }} />
             : <div className="ac-title" title={chat.title}>{chat.title}</div>}
         </div>
