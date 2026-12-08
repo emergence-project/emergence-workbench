@@ -75,7 +75,7 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, cardRef }:
     setBusy(true); setFail(null)
     try {
       const r = await agentEditsApi.sendOpinion(s.id, text)
-      // 기록은 원래 대화가 없어 의견을 기록으로 남겼을 때만 다시 읽는다
+      // 의견을 기록에 남겼으면 다시 읽는다: 원래 대화가 없으면 질문 기록, 있으면 그 대화로 보내고 메모 기록 (12/8 #928)
       if (r.file && place) { void load(place.rid, place.target.target, true); bumpPending() }
       write(null); setSent(r.suggestion)
       refresh()

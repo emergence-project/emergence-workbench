@@ -30,7 +30,7 @@ code:
 - 에이전트가 사용자의 문단을 고치려 하면 파일은 그대로입니다. 읽기 화면은 그 문단을 하이라이트하고 뒤에 「제안 n」 태그를 붙입니다. 고치는 중에는 제안 표시가 보이지 않습니다.
 - 하이라이트나 태그를 누르면 오른쪽 레일의 「수정 검토」 패널이 열립니다. 이 노트의 제안이 판단 카드(− 바꿀 글 · + 새 글, 에이전트 · 이유 · 시각)로 차례대로 보입니다. 연구노트의 제안과 같은 부품입니다.
 - 「승인」한 문단만 파일에 들어갑니다(사용자의 커밋, 에이전트는 공동 작성자). 「거절」은 파일을 그대로 둡니다. 그사이 그 문단을 고쳤으면 승인되지 않고 제안은 남습니다.
-- 「의견 보내기」는 적은 글을 그 제안을 만든 에이전트 대화로 보냅니다. 그 에이전트가 같은 문단의 새 제안으로 바꿉니다. 바꾸지 못하면 까닭이 카드에 남고 제안은 그대로입니다.
+- 「의견 보내기」는 적은 글을 그 제안을 만든 에이전트 대화로 보내고, 이 개념노트의 기록에도 메모로 남깁니다(답을 기다리지 않음). 그 에이전트가 같은 문단의 새 제안으로 바꿉니다. 바꾸지 못하면 까닭이 카드에 남고 제안은 그대로입니다.
 - 그 대화가 없으면(앱 밖 에이전트의 제안 등) 의견은 그 문단을 인용한 질문 기록으로 이 노트의 기록에 남고, 이 컴퓨터의 에이전트가 한 번 고쳐 씁니다.
 - 에이전트가 쓴 문단의 고침은 바로 쓰이고 수정 검토에 오릅니다. 파일에 커밋하지 않은 고침이 있으면 git 기록은 커밋하지 않은 줄을 모두 내 것으로 봅니다. 그래도 에이전트가 쓴 뒤 수정 검토에서 승인을 기다리고, 사용자가 그 뒤 손대지 않은 문단은 에이전트 문단으로 알아 바로 고칩니다.
 - 라이브러리가 git 저장소가 아니거나 git 기록을 읽지 못하면, 앱은 있던 문단을 모두 사용자의 문단으로 보고 제안으로 올립니다. 그때도 에이전트가 새로 넣는 문단과, 에이전트가 쓴 뒤 승인을 기다리는 문단의 고침은 바로 쓰입니다.
@@ -61,13 +61,14 @@ code:
 - 2026-12-01 git이 아닌 라이브러리는 사용자가 누를 때만 git 저장소로 시작한다(#919).
 - 2026-12-01 제안을 「수정 검토」 패널에서 승인 · 거절하고(받기 · 버리기에서 이름을 바꿈), 의견을 보내면 에이전트가 다시 제안한다(#925).
 - 2026-12-01 제안에 보낸 의견은 그 제안을 만든 에이전트 대화로 간다(#928).
+- 2026-12-08 대화로 보낸 의견을 기록에도 메모 종류로 남긴다(#928, 사용자 결정).
 
 <!-- en -->
 - The user's paragraph is a paragraph that, in the library's git history, the user changed last. Text that is not committed yet is also the user's.
 - When an agent tries to change the user's paragraph, the file stays as it is. The reading view highlights the paragraph and puts a "Suggestion n" tag after it. Suggestion marks are hidden while the user edits.
 - Click the highlight or the tag to open the "Edit review" pane of the right rail. This note's suggestions show in order as decision cards (− old text · + new text, agent · reason · time). It is the same part that research notes use.
 - Only a paragraph that the user approves with "Approve" goes into the file (the user's commit, with the agent as co-author). "Reject" leaves the file as it is. If the user changed the paragraph in the meantime, it is not approved and the suggestion stays.
-- "Send comment" sends what the user writes to the agent conversation that made the suggestion. That agent replaces the suggestion with a new one for the same paragraph. If it cannot, the reason stays on the card and the suggestion stays.
+- "Send comment" sends what the user writes to the agent conversation that made the suggestion, and also keeps it as a memo in this concept note's records (it waits for no answer). That agent replaces the suggestion with a new one for the same paragraph. If it cannot, the reason stays on the card and the suggestion stays.
 - When there is no such conversation (for example, a suggestion from an agent outside the app), the comment is kept as a question record that quotes the paragraph in this note's records, and an agent on this computer revises it once.
 - Edits to a paragraph that an agent wrote are written at once and go to edit review. When the file has uncommitted edits, git history counts every uncommitted line as the user's. But a paragraph that an agent wrote, that still waits for approval in edit review, and that the user did not touch since, is known as the agent's and is edited at once.
 - If the library is not a git repository, or its git history cannot be read, the app counts every existing paragraph as the user's and makes edits to it into suggestions. Even then, paragraphs that an agent adds, and edits to a paragraph that an agent wrote and that waits for approval, are written at once.
@@ -98,3 +99,4 @@ code:
 - 2026-12-01 A library that is not a git repository starts as one only when the user clicks (#919).
 - 2026-12-01 The user approves or rejects suggestions in the "Edit review" pane (renamed from Take and Discard), and a comment makes the agent suggest again (#925).
 - 2026-12-01 A comment on a suggestion goes to the agent conversation that made the suggestion (#928).
+- 2026-12-08 A comment sent to the conversation is also kept as a memo in the records (#928, the user's decision).

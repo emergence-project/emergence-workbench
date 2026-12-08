@@ -30,6 +30,18 @@ export function opinionMessage(s: Suggestion, text: string): { shown: string; pr
   return { shown: t(`제안에 대한 의견 (${at}): ${text}`, `Comment on a suggestion (${at}): ${text}`).slice(0, 20000), prompt }
 }
 
+/**
+ * 대화로 보낸 의견을 기록에도 남기는 메모의 글 (12/8 사용자 결정 #928 「원래 대화로 보내고, 프로젝트 기록에도 메모 종류로 남긴다」).
+ * 메모는 답을 기다리지 않아 다른 에이전트가 답하지 않는다. 어느 노트 · 제안에 대한 의견인지 적는다. 기록 파일에 쓰는 글은 한국어 그대로다
+ */
+export function opinionMemo(s: Suggestion, text: string): string {
+  const at = `${s.title}${s.section ? ` › ${s.section}` : ''}`
+  // 기록 한 칸은 2만 자까지라(comments.ts) 제안 글은 앞부분만 붙이고, 전체를 잘라 메모가 빠지지 않게 한다
+  const after = s.after && s.after.length > 2000 ? `${s.after.slice(0, 2000)}…` : s.after
+  const what = after ? `이 문단을 다음 글로 바꾸자는 제안\n${after}` : '이 문단을 지우자는 제안'
+  return `${text}\n\n(수정 검토에서 「${at}」의 에이전트 제안에 남긴 의견입니다. 제안을 만든 대화에 보냈습니다. 제안: ${what})`.slice(0, 20_000)
+}
+
 /** 대화가 이만큼 잠잠하고 쉬는 중이면 차례가 끝난 것으로 본다 (차례 사이의 짧은 쉼을 끝으로 잘못 보지 않게) */
 export const OPINION_QUIET_MS = 1500
 

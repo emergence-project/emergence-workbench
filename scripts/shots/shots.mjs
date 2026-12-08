@@ -648,7 +648,7 @@ try {
     // 받을 대화 고르기 (12/1): 메뉴는 버튼이 움직이면 닫히므로, 검토 카드를 가운데로 내린 뒤에 ▾를 누른다
     if (name.endsWith('agent-review-pass')) {
       const pick = page.locator('[data-ui="검토 카드"] [data-ui="받을 대화 고르기"]').filter({ visible: true }).first()
-      await pick.evaluate((el) => el.scrollIntoView({ block: 'center' })).then(() => pick.click({ timeout: 10_000 })).then(() => page.locator('[data-ui="받을 대화"]').waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 받을 대화 메뉴를 열지 못함`))
+      await pick.evaluate((el) => el.scrollIntoView({ block: 'center' })).then(() => pick.click({ timeout: 10_000 })).then(() => page.locator('[data-ui="받을 대화"]').first().waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 받을 대화 메뉴를 열지 못함`))
     }
     if (name === 'project') {
       await page.locator('[data-ui="최근 손댄 노트"] [data-ui="노트 카드"]').filter({ visible: true }).first().waitFor({ timeout: 10_000 })
