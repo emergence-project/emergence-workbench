@@ -41,7 +41,7 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
   return (
     <div className="fbp-now-act">
       {error && <span className="error-text">{error}</span>}
-      {onOpinion && <Button data-ui="의견 남기기" title={closed ? t('진행 · 질문 · 논의 · 수정을 적습니다', 'Go ahead, ask, discuss or revise') : t('승인하기 전에 진행 · 질문 · 논의 · 수정을 적습니다', 'Go ahead, ask, discuss or revise before approving')} onClick={onOpinion}>{t('의견 남기기', 'Leave a reply')}</Button>}
+      {onOpinion && <Button data-ui="의견 남기기" title={closed ? t('진행 · 질문 · 논의 · 재처리를 적습니다', 'Go ahead, ask, discuss or redo') : t('승인하기 전에 진행 · 질문 · 논의 · 재처리를 적습니다', 'Go ahead, ask, discuss or redo before approving')} onClick={onOpinion}>{t('의견 남기기', 'Leave a reply')}</Button>}
       {!closed && approve}
     </div>
   )
@@ -62,8 +62,8 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
 type Opinion = '코멘트' | '반려' | '진행' | '중단' | '논의'
 const NEEDS_TEXT: Opinion[] = ['반려', '논의', '코멘트']
 const unsentAnswers = draftMap<string>()
-/** 피드백 화면 입력란의 작은 고르기 (12/2 시안 3절): 줄마다 이름 + 한 줄 설명. 저장 값 반려는 「수정」으로 보인다 */
-const PILL_NAME: Record<Opinion, string> = { 진행: t('진행', 'Proceed'), 코멘트: t('질문', 'Ask'), 논의: t('논의', 'Discuss'), 반려: t('수정', 'Revise'), 중단: t('중단', 'Stop') }
+/** 피드백 화면 입력란의 작은 고르기 (12/2 시안 3절): 줄마다 이름 + 한 줄 설명. 저장 값 반려는 「재처리」로 보인다 */
+const PILL_NAME: Record<Opinion, string> = { 진행: t('진행', 'Proceed'), 코멘트: t('질문', 'Ask'), 논의: t('논의', 'Discuss'), 반려: t('재처리', 'Redo'), 중단: t('중단', 'Stop') }
 const PILL_DESC: Record<Opinion, string> = {
   진행: t('이어서 더 하기', 'go on with more'), 코멘트: t('궁금한 것 묻기 · 처리는 그대로', 'just ask, nothing changes'),
   논의: t('고치기 전에 시안 · 물음', 'mockup or question before any change'), 반려: t('결과가 틀렸다', 'the result is wrong'), 중단: t('여기서 멈추기', 'stop here'),

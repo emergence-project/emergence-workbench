@@ -25,6 +25,7 @@ source: .agents/rules/development.md
   - Before starting, the agent reads `STATUS.md` (the current state and to-dos) at the top of the repository.
   - Conversations, documents and PR titles are in Korean; commit bodies and code are in English.
   - The agent first reads the About section of the file it changes with `pnpm agent:about <file>`. When it changes the implementation, it updates that section in the same PR; when it finds an implementation that differs from About, it asks which one is right. The About is the source of truth; `docs/` holds the details. It never says something is implemented from About alone.
+  - When the About section it changes is still "not moved yet", the agent moves it to the new format in the same PR. The agent drafts the purpose and intent, and asks the user in that conversation when they are not clear.
   - Before pushing, it runs `pnpm type-check` and `pnpm test`, and `pnpm shots` when a screen changed. The steps to push and merge are in the skill `rw-pr` (`.agents/skills/rw-pr/SKILL.md`).
   - Checks that really run shell commands generated or combined at random (fuzzers, reviews of command checks) go only through `pnpm agent:contained` (the skill `rw-contained`). Ordinary commands the agent types while working (`git`, `cat`, and so on) run as usual.
   - "Flow" on screen is `problem` in code, files and APIs.

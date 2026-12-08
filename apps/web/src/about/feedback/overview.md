@@ -34,12 +34,12 @@ code:
   - 사용자 차례: 진행 승인(만들지 묻는 답) · 반영 확인(고쳐서 반영함) · 답 확인(답변 · 거절 · 나중에) · 답 필요(물음이 붙은 답, 대화가 남긴 글의 확인 물음).
   - 에이전트 차례: 만드는 중(맡은 대화가 일하는 중) · 에이전트 차례. 그리고 끝남(중단으로 끝났으면 「중단」).
   - 차례 계산은 레일의 수 · 기록 패널 · `pnpm agent:feedback`과 같습니다. 화면은 저장한 기록을 바꾸지 않습니다.
-- 목록의 줄에서는 승인 · 수정을 하지 않습니다. 줄을 펼쳐 보고서와 대화를 읽고 답합니다(한 번에 한 항목).
+- 목록의 줄에서는 승인 · 재처리를 하지 않습니다. 줄을 펼쳐 보고서와 대화를 읽고 답합니다(한 번에 한 항목).
 - 대화는 주고받은 글(처리 · 답 · 사용자의 답 · 질문)과 그 항목을 맡은 에이전트 대화의 글을 시각순 한 줄기로 보입니다. 처리에서 바뀐 칸 · 반영 커밋 · 도구 단계는 접혀 있습니다. 사용자의 글은 관리자가 답하기 전까지 고치고, 마지막 답은 되돌립니다.
 - 답 입력란은 답의 종류에 따라 고를 수 있는 답이 다릅니다.
-  - 결과를 알린 답에는 진행 · 질문 · 논의 · 수정(결과가 틀렸다, 기록은 반려)을 고르고, 질문이 골라진 채로 시작합니다.
+  - 결과를 알린 답에는 진행 · 질문 · 논의 · 재처리(결과가 틀렸다, 기록은 반려)을 고르고, 질문이 골라진 채로 시작합니다.
   - 결정을 물은 답에는 진행 · 질문 · 논의 · 중단을 고르고, 진행이 골라진 채로 시작합니다. 대화가 남긴 글의 확인 물음에는 진행 · 논의 · 중단입니다.
-  - 질문 · 수정 · 논의는 글을 써야 보내고, 진행 · 중단은 글 없이도 보냅니다. 질문은 처리를 그대로 두고 답만 받고, 진행 · 수정 · 논의는 에이전트가 다시 처리합니다(논의는 고치지 않고 시안 · 물음으로). 에이전트 차례에는 답을 기다립니다.
+  - 질문 · 재처리 · 논의는 글을 써야 보내고, 진행 · 중단은 글 없이도 보냅니다. 질문은 처리를 그대로 두고 답만 받고, 진행 · 재처리 · 논의는 에이전트가 다시 처리합니다(논의는 고치지 않고 시안 · 물음으로). 에이전트 차례에는 답을 기다립니다.
 - 레일의 주황 수와 맥 알림은 결정이 필요한 것만 셉니다. 확인만 남으면 옅은 수입니다. 맥 알림은 설정 › 에이전트 › 알림의 「피드백 알림」에서 끕니다.
 - 지금 보이는 목록에서 여럿을 골라 공개 저장소의 버그 양식 하나에 적은 초안을 새 창에 엽니다(GitHub 이슈로 보내기). 올리기 · 보내기 결과는 화면 아래 알림으로 보입니다.
 - 항목 하나의 주소는 `#/feedback/<키>`입니다(11/20). 그 주소로 오면 그 항목이 보이게 거르기를 풀고, 펼쳐서 그 자리로 내립니다. 에이전트 대화 글의 피드백 키를 누르면 이 주소로 옵니다.
@@ -59,7 +59,7 @@ code:
 ### 지킬 것
 - 차례 계산은 레일의 수 · 기록 패널 · `pnpm agent:feedback`과 같게 둡니다.
 - 레일의 주황 수와 맥 알림은 결정이 필요한 것만 셉니다.
-- 결과가 틀렸다는 답(수정, 기록은 반려)만 수정 횟수로 셉니다. 진행은 세지 않습니다.
+- 결과가 틀렸다는 답(재처리, 기록은 반려)만 재처리 횟수로 셉니다. 진행은 세지 않습니다.
 ### 결정
 - 2026-10-22 여럿을 골라 GitHub 이슈 하나로 보낸다(#251).
 - 2026-10-31 피드백이 새로 확인 필요가 되면 맥 알림을 보낸다(#353).
@@ -77,7 +77,7 @@ code:
   - Your turn: Approve to build (an answer asking whether to build), Check result (fixed and applied), Check answer (answered, declined, later), Needs your answer (an answer with a question, or the check question on text a conversation left).
   - Agent's turn: Building (the conversation that took it is working) and Agent's turn. And Done ("Stopped" if the user stopped it).
   - The turn rules are the same as the rail count, the records panel and `pnpm agent:feedback`. The screen does not change the saved records.
-- The user does not approve or revise from a list row. Open the row, read the report and the conversation, and answer there (one item at a time).
+- The user does not approve or redo from a list row. Open the row, read the report and the conversation, and answer there (one item at a time).
 - The conversation shows the replies (handling, answers, the user's answers, questions) and the messages of the agent conversation that took the item as one thread in time order. Fields changed by a handling, the applied commit and tool steps are folded. The user can edit their own message until the maintainer answers, and undo their last answer.
 - The reply box offers different answers for each kind of answer.
   - On an answer that reports a result the user picks Proceed, Ask, Discuss or Revise (the result is wrong; saved as a revision), and it starts on Ask.
