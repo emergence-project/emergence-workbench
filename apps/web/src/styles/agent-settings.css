@@ -104,6 +104,8 @@
 .ag-head .ac-pop-btn.pill { max-width: 320px; }
 .ag-pick-now { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .ag-pick-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 메뉴 폭은 고정 (12/8 사용자 「메뉴 폭이 충분하게 잡고 고정해줘」). 실제 가장 긴 줄(「…-M5-Max의 Mac Studio 25%」)이 319px라 여유를 둔 360px. 더 긴 이름은 「…」로 줄인다 */
+.ac-pop-menu:has(> .ag-pick-item) { width: 360px; max-width: calc(100vw - 2 * var(--sp-4)); }
 .ac-pop-menu button.ag-pick-item { align-items: center; gap: var(--sp-2); }
 .ag-pick-item .ag-pick-name { flex: 1; }
 .ag-pick-item .n { color: var(--text-3); font-variant-numeric: tabular-nums; }
