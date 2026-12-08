@@ -8,7 +8,7 @@ import { conceptRecordTarget, LIBRARY_RID, parseNoteFixes } from '@rw/core'
 import { agentWrite, AgentEditStore, decide, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type TargetIo } from '../agentEdits.js'
 import { cleanBeforeAgent, commitAgentWrite, commitTakenSuggestion } from '../agentCommit.js'
 import { decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
-import { OPINION_QUIET_MS, opinionChat, opinionMessage, turnOver } from '../agentSuggestChat.js'
+import { OPINION_QUIET_MS, opinionChat, opinionMemo, opinionMessage, turnOver } from '../agentSuggestChat.js'
 import { ReviseState } from '../agentSuggestRevise.js'
 import { answeredBy, appendAnswer, askPrompt, claudeRunner, questionRunner } from '../ask.js'
 import { addComment, commentSourceFile, readComments } from '../comments.js'
@@ -224,8 +224,8 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   /**
    * 제안에 의견 보내기 (12/1 사용자 결정 「의견 보내기 → 그 제안을 만든 에이전트가 고쳐서 새 제안으로」 · 「다시 제안은 그 제안을 만든 에이전트 대화로」).
    * 제안을 만든 대화(s.chat)가 이 컴퓨터에 있고 받을 수 있으면 의견을 그 대화의 새 지시로 보낸다(agentSuggestChat.ts. 일하는 중이면 다음 차례에 읽는다).
-   * 그 에이전트가 같은 도구로 그 문단을 다시 쓰면 같은 제안(id)의 글 · 이유 · 시각이 바뀐다. 의견과 답은 그 대화에 있으므로 기록에는 남기지 않는다
-   * (질문 기록을 함께 남기면 답을 기다리는 기록이 되어 다른 에이전트가 또 답한다). 차례가 끝났는데 제안이 그대로면 reviseError.
+   * 그 에이전트가 같은 도구로 그 문단을 다시 쓰면 같은 제안(id)의 글 · 이유 · 시각이 바뀐다. 의견은 그 노트의 기록에도 메모로 남긴다 (12/8 사용자 결정 #928):
+   * 질문이 아니라 메모라 답을 기다리지 않고, 다른 에이전트가 또 답하지 않는다. 메모를 남기지 못해도 의견은 대화로 간다. 차례가 끝났는데 제안이 그대로면 reviseError.
    * 대화가 없으면(앱 밖 에이전트 · 예전 제안 · 보관하거나 읽기만 하는 대화) #925의 길: 의견을 그 문단을 인용한 질문 기록으로 남기고,
    * 읽기만 하는 한 번짜리 실행이 같은 문단의 새 글을 답하면 그 제안을 바꾼다. 실패하면 reviseError와 기록의 앱 글로 까닭이 남는다.
    * 어느 길이든 바로 돌아오고, 쓰는 동안 목록의 그 제안에 revising(대화면 reviseChat도)이 붙는다
@@ -244,8 +244,9 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
         const m = opinionMessage(s, text)
         ctx.agentChats.send(origin.id, { text: m.shown }, m.prompt)
         reviseFailed.delete(s.id)
+        const file = memoOf(s, text)
         await notify(s.target)
-        return { ok: true, suggestion: shown(s) }
+        return { ok: true, suggestion: shown(s), ...(file && { file }) }
       } catch (e) {
         revising.delete(s.id)
         app.log.warn(e, '의견을 제안을 만든 대화에 보내지 못해 한 번짜리 실행으로 넘김')
@@ -256,7 +257,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const root = recordsRoot(place.rid)
     // 기록 파일에 쓰는 글은 한국어 그대로다 (읽는 코드가 한국어로 찾는다)
     const body = s.after ? `${text}\n\n(이 문단을 다음 글로 바꾸자는 에이전트 제안에 대한 의견입니다.)\n${s.after}` : `${text}\n\n(이 문단을 지우자는 에이전트 제안에 대한 의견입니다.)`
-    const { entry } = addComment(root, place.target, { kind: '질문', title: place.title, source: place.source, text: body, ...(s.before && { quote: s.before }) })
+    const { entry } = addComment(root, place.target, { kind: '질문', title: place.title, source: place.source, text: body, ...(s.before && s.before.length <= 20_000 && { quote: s.before }) })
     revising.set(s.id, { at: s.at })
     reviseFailed.delete(s.id)
     void reviseFromOpinion(s, { ...place, root }, entry.id, text)
@@ -270,6 +271,17 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     await notify(s.target)
     return { ok: true, suggestion: shown(s), file: readComments(root, place.target) }
   })
+
+  /** 대화로 보낸 의견을 그 노트(개념노트)의 기록에 메모로 남기고 그 기록 파일을 준다. 기록을 붙이지 않는 노트거나 쓰지 못하면 없음 */
+  function memoOf(s: Suggestion, text: string): C.SuggestionOpinionSent['file'] {
+    const place = opinionPlace(s)
+    if (!place) return undefined
+    try {
+      const root = recordsRoot(place.rid)
+      addComment(root, place.target, { kind: '메모', title: place.title, source: place.source, text: opinionMemo(s, text), ...(s.before && s.before.length <= 20_000 && { quote: s.before }) })
+      return readComments(root, place.target)
+    } catch (e) { app.log.warn(e, '대화로 보낸 의견을 기록에 메모로 남기지 못함'); return undefined }
+  }
 
   async function reviseFromOpinion(s: Suggestion, place: { rid: string; root: string; target: string }, id: string, text: string) {
     const repo = repoPath(place.rid)

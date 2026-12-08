@@ -3,6 +3,7 @@
 // 11/23 사용자 결정 "여러 에이전트에게 동시 검토, 호출한 에이전트 각각이 독립 검토": 고른 검토자(Codex · Gemini) 각각이 같은 글을 따로 읽고 카드를 하나씩 붙인다.
 // 카드의 「Claude에게 넘기기」는 검토 글을 입력란에 넣는다(보내기 전에 고칠 수 있다). 에이전트끼리 저절로 주고받지 않는다
 // 12/1 사용자 결정 「받을 대화 고르기 ▾」: 넘기기 옆 ▾로 검토 글을 받을 대화를 고른다 (처음 값 이 대화, 없으면 같은 프로젝트의 대화, 없으면 중앙)
+// 12/8 사용자 결정 (#924): ▾에서 대화를 고르면 바로 그 대화에 넘긴다 (넘긴 뒤 그 대화를 여는 것은 그대로)
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { agentChatsApi, api, CENTRAL_RID, type Chat, type ChatItem, type ChatRow, type Reviewer } from './api'
@@ -148,8 +149,8 @@ export function ReviewPane({ chat, onError }: { chat: Chat; onError(m: string): 
 /**
  * 대화 안의 검토 카드 (12/1 「카드 통일」 가-2a, Card.tsx의 카드 틀): 테두리는 검토한 에이전트 색(data-agent).
  * 상단줄 [로고 + 이름][검토][덧붙임: 고친 n곳 · 요청] … [넘기기 아이콘][⋯(다시 검토)], 본문줄 고칠 것 / 볼 것, 하단줄 걸린 시간 · 안내 글.
- * 넘기기는 검토 글을 받을 대화의 입력란에 넣는다: 처음 값은 이 대화(누르면 지금처럼 이 입력란에), 옆 ▾ 「받을 대화 고르기」에서 다른 열린 대화 · 중앙을 고르면
- * 그 대화의 보내지 않은 글 뒤에 붙이고 그 대화를 연다 (보내지는 않는다. 고른 것은 이 카드에서만, 저장하지 않음)
+ * 넘기기는 검토 글을 받을 대화의 입력란에 넣는다: 아이콘은 처음 값(이 대화, 누르면 지금처럼 이 입력란에)에 넘기고, 옆 ▾ 「받을 대화 고르기」에서 대화를 고르면 고르자마자 그 대화에 넘긴다 (12/8).
+ * 다른 대화면 그 대화의 보내지 않은 글 뒤에 붙이고 그 대화를 연다 (보내지는 않는다. 고른 것은 저장하지 않음)
  */
 export function ReviewCard({ chat, it, onPass, onError }: { chat: Chat; it: Review; onPass?(text: string): void; onError(m: string): void }) {
   const { run } = useRun(chat, onError)
@@ -163,20 +164,19 @@ export function ReviewCard({ chat, it, onPass, onError }: { chat: Chat; it: Revi
   // 받을 대화 (12/1): 대화 목록 · 프로젝트 이름은 넘길 수 있는 카드에서만 받는다 (다른 화면이 받아 둔 것을 함께 쓴다)
   const rows = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list(), enabled: passable }).data?.chats
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches(), enabled: passable }).data?.researches
-  const [picked, setPicked] = useState<string>()
   const targets = passable ? passTargets(rows ?? [], chat, !!onPass, (rid) => !!projects?.some((p) => p.id === rid)) : []
-  const to = targets.find((x) => x.id === picked) ?? targets.find((x) => x.def)
+  const to = targets.find((x) => x.def)
   const pass = passable && !!to
   const here = to?.id === chat.id
   const place = (x: PassTarget) => (x.rid === CENTRAL_RID ? t('중앙', 'Central') : short(projects?.find((p) => p.id === x.rid)?.title ?? x.rid, 20))
   // 이름은 다른 곳의 에이전트 이름과 같게 (Claude · Codex · Gemini)
   const who = (agent: string) => { const f = agentFace(agent); return f.kind ? AGENT_NAME[f.kind] : f.name }
   const toName = to ? who(to.agent) : ''
-  const hand = () => {
-    if (!to || !text) return
-    if (here && onPass) return onPass(passText(text, name))
-    fillDraft(to.id, passText(text, name))
-    go({ page: 'agent', id: to.id })
+  const hand = (x = to) => {
+    if (!x || !text) return
+    if (x.id === chat.id && onPass) return onPass(passText(text, name))
+    fillDraft(x.id, passText(text, name))
+    go({ page: 'agent', id: x.id })
   }
   const by = it.by
   const again = !pending && last && isReviewer(by)
@@ -188,11 +188,11 @@ export function ReviewCard({ chat, it, onPass, onError }: { chat: Chat; it: Revi
         <CardLabel>{t('검토', 'Review')}</CardLabel>
         <span className="kcard-m" title={saw}>{it.edits ? t(`고친 ${it.edits}곳 · 요청`, `${it.edits} change${it.edits > 1 ? 's' : ''} · request`) : t('요청', 'request')}{it.auto && t(' · 자동', ' · automatic')}</span>
         {(pass || again) && <CardActions>
-          {pass && to && <CardAct icon={Icon.send} label={t(`${toName}에게 넘기기`, `Pass to ${toName}`)} data-ui="Claude에게 넘기기" onClick={hand}
+          {pass && to && <CardAct icon={Icon.send} label={t(`${toName}에게 넘기기`, `Pass to ${toName}`)} data-ui="Claude에게 넘기기" onClick={() => hand()}
             tip={here ? t(`${toName}에게 넘기기: 검토 글을 입력란에 넣습니다`, `Pass to ${toName}: puts the review into the input`) : t(`${toName}에게 넘기기: 검토 글을 「${short(to.title)}」의 입력란에 넣고 그 대화를 엽니다`, `Pass to ${toName}: puts the review into the input of "${short(to.title)}" and opens it`)} />}
-          {pass && targets.length > 1 && <MoreMenu small icon={Icon.caret} ui="받을 대화 고르기" tip={t('받을 대화 고르기', 'Choose the conversation')} items={targets.map((x): MoreItem => ({
+          {pass && targets.length > 1 && <MoreMenu small icon={Icon.caret} ui="받을 대화 고르기" tip={t('받을 대화 고르기: 고르면 바로 그 대화에 넘깁니다', 'Choose the conversation: passes the review to it right away')} items={targets.map((x): MoreItem => ({
             id: x.id, label: short(x.title), lead: <AgentTag by={who(x.agent)} />, note: [x.title !== place(x) && place(x), x.id === chat.id && t('이 대화', 'this one'), x.def && t('기본', 'default')].filter(Boolean).join(' · ') || undefined,
-            checked: x.id === to.id, radio: { group: t('받을 대화', 'Receiving conversation'), ui: '받을 대화' }, onClick: () => setPicked(x.id),
+            ui: '받을 대화', onClick: () => hand(x),
           }))} />}
           {again && isReviewer(by) && <MoreMenu small items={[{ label: t('다시 검토', 'Review again'), ui: '다시 검토', onClick: () => void run([by]) }]} />}
         </CardActions>}

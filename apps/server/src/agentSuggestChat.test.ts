@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
-import { OPINION_QUIET_MS, opinionMessage, turnOver } from './agentSuggestChat.js'
+import { OPINION_QUIET_MS, opinionMemo, opinionMessage, turnOver } from './agentSuggestChat.js'
 import { buildApp } from './app.js'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
@@ -31,6 +31,12 @@ describe('의견을 받을 대화', () => {
     expect(m.shown).toContain('지우지 마세요')
     expect(m.shown).toContain('Rough')
     for (const part of ['Old.', 'deleting the paragraph', 'why', '지우지 마세요', 'edit_concept', 'rough']) expect(m.prompt).toContain(part)
+  })
+  it('기록에 남기는 메모에 의견과 어느 노트 · 제안에 대한 것인지가 든다 (12/8 #928)', () => {
+    const s = { id: 's1', key: 'k', target: { kind: 'note' as const, rid: 'p', file: 'n.md' }, title: 'Talk', section: 'Intro', before: 'Old.', after: 'New.', at: '' }
+    const memo = opinionMemo(s, '더 짧게')
+    for (const part of ['더 짧게', 'Talk › Intro', 'New.', '제안을 만든 대화']) expect(memo).toContain(part)
+    expect(opinionMemo({ ...s, after: '' }, 'x')).toContain('지우자는 제안')
   })
 })
 
@@ -114,9 +120,11 @@ describe('제안에 보낸 의견은 그 제안을 만든 대화로', () => {
     expect(s).toMatchObject({ after: 'Alpha, sharper.', by: 'codex', chat })
     const res = await opinion(s.id, '더 짧게. do: Alpha. => Alpha, short.')
     expect(res.statusCode).toBe(200)
-    // 대화로 갔다: 다시 쓰는 중과 그 대화가 붙고, 기록 파일은 주지 않는다
+    // 대화로 갔다: 다시 쓰는 중과 그 대화가 붙는다. 기록에는 메모로 남아 그 기록 파일을 준다 (12/8 #928)
     expect(res.json().suggestion).toMatchObject({ id: s.id, revising: true, reviseChat: { id: chat, rid: RID } })
-    expect(res.json().file).toBeUndefined()
+    expect(res.json().file.comments.at(-1)).toMatchObject({ kind: '메모', quote: 'Alpha.' })
+    expect(res.json().file.comments.at(-1).body).toContain('더 짧게')
+    expect(res.json().file.comments.at(-1).body).toContain('Alpha, sharper.')
     await vi.waitFor(async () => expect((await one('Alpha.')).after).toBe('Alpha, short.'))
     const next = await one('Alpha.')
     // 같은 제안(id · 문단 · 쓴 에이전트 · 대화), 새 글 · 이유 · 시각. 파일은 그대로
@@ -131,8 +139,9 @@ describe('제안에 보낸 의견은 그 제안을 만든 대화로', () => {
     expect(seen.at(-1)).toContain('Alpha, sharper.')
     expect(seen.at(-1)).toContain('edit_note')
     expect(seen.at(-1)).toContain(noteFile)
-    // 의견과 답은 대화에 있다: 답을 기다리는 질문 기록을 남기지 않고, 한 번짜리 실행도 부르지 않는다
-    expect(records()).not.toContain('더 짧게')
+    // 의견과 답은 대화에 있다: 기록은 답을 기다리지 않는 메모 하나이고(질문 기록이 아님), 한 번짜리 실행도 부르지 않는다
+    expect(records()).toContain('더 짧게')
+    expect((res.json().file.comments as { kind: string }[]).map((c) => c.kind)).toEqual(['메모'])
     expect(ask).not.toHaveBeenCalled()
     await vi.waitFor(async () => expect((await chatOf(chat)).state).toBe('idle'))
     expect((await one('Alpha.')).reviseError).toBeUndefined()
@@ -193,7 +202,7 @@ describe('제안에 보낸 의견은 그 제안을 만든 대화로', () => {
     const res = await opinion(s.id, '기록으로')
     expect(res.statusCode).toBe(200)
     expect(res.json().suggestion.reviseChat).toBeUndefined()
-    expect(res.json().file.comments).toMatchObject([{ kind: '질문', quote: 'Gamma.' }])
+    expect((res.json().file.comments as { kind: string }[]).filter((c) => c.kind === '질문')).toMatchObject([{ kind: '질문', quote: 'Gamma.' }])
     await vi.waitFor(async () => expect((await one('Gamma.')).after).toBe('Gamma, by the one-shot.'))
     expect(ask).toHaveBeenCalledTimes(1)
     expect(seen.length).toBe(turns)

@@ -19,7 +19,7 @@ code:
 - 「기본정보」는 종류, 상태와 다시 열 조건, 요약, 파일 이름, 「고친 때」입니다. 종류는 노트와 그 형식(Markdown, LaTeX)입니다.
   - 요약은 여러 줄로 200자까지 씁니다. 「- 」는 목록을 만듭니다. 요약이 비어 있으면 앱이 본문의 첫 문단을 옅게 보입니다.
   - 「고친 때」는 이 파일의 마지막 커밋의 날짜와 수정한 사람입니다. 에이전트는 이름으로, 사용자는 「나」로 보입니다. 커밋하지 않은 변경사항이 있으면 「올리기 전 고침 있음」을 보입니다.
-- 「노트」 절은 성격과 주제를 보입니다. 첫 번째 주제가 주 주제입니다.
+- 「노트」 절은 성격과 주제를 보입니다. 첫 번째 주제가 주 주제입니다. 주제는 알약이고, 누르면 그 주제 화면으로 갑니다. 읽을 때는 테두리만 있는 알약, 연필을 켜면 바탕을 칠한 알약에 빼기 ×가 붙습니다.
 - 그 아래 목록은 본문에 쓴 개념노트, 이 노트를 인용한 노트, 이 노트가 증명하는 진술입니다. 앱이 이 목록을 계산하고, 두 링크 목록은 본문의 `[[링크]]`에서 옵니다. 목록은 다섯 개까지 보이고 나머지는 펼쳐 봅니다.
 - 정보 패널은 값이 있는 줄만 보입니다. 이름은 본문 맨 위에 있으므로 정보 패널에 없습니다.
 - 정보 패널의 연필을 켜면 요약, 성격, 주제를 고칩니다. 그때는 빈 칸도 보입니다. 앱이 계산하는 목록은 비면 계속 숨습니다.
@@ -42,12 +42,13 @@ code:
 ### 결정
 - 2026-11-28 정보 패널은 값만 보이고 머리줄의 연필로 고친다(#784).
 - 2026-11-30 정보 패널은 모든 문서가 같은 양식을 쓴다(#831).
+- 2026-12-08 주제 알약은 읽을 때 테두리, 고칠 때 바탕 칠과 ×로 둔다(#925, 사용자 결정). 까닭: 읽을 때도 바탕이 칠해져 고칠 때와 같아 보였다.
 
 <!-- en -->
 - "Basic info" is the kind, the status and the reopen condition, the summary, the file name and "Last changed". The kind is note and its format (Markdown, LaTeX).
   - The summary has several lines and up to 200 characters. "- " makes a list. If the summary is empty, the app shows the first paragraph of the body in faint text.
   - "Last changed" is the date and the person of the last commit of this file. An agent shows by its name, and the user shows as "Me". If there are changes that are not committed, it shows "Changes not yet committed".
-- The "Note" section shows the kind and the topics. The first topic is the main topic.
+- The "Note" section shows the kind and the topics. The first topic is the main topic. A topic is a pill, and clicking it goes to that topic screen. While reading it is an outline pill, and with the pencil on it is a filled pill with a remove ×.
 - The lists below are the concept notes that the body uses, the notes that cite this note, and the statements that this note proves. The app computes these lists, and the two link lists come from `[[links]]` in the body. A list shows up to five items, and the user opens the rest.
 - The Info panel shows only lines that have a value. The name is at the top of the body, so it is not in the Info panel.
 - When the user turns on the pencil of the Info panel, the user edits the summary, the kind and the topics. Then empty fields also show. Lists that the app computes stay hidden when they are empty.
@@ -70,3 +71,4 @@ code:
 ### Decisions
 - 2026-11-28 The Info panel shows only values and is edited with the pencil of its header row (#784).
 - 2026-11-30 The Info panel uses the same form for all documents (#831).
+- 2026-12-08 Topic pills are outlined while reading, and filled with × while editing (#925, the user's decision). Reason: while reading they were filled too and looked the same as in edit mode.

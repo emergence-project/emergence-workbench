@@ -10,8 +10,8 @@ goal:
   ko: 사용자는 에이전트가 자신이 쓴 문단을 고치려 할 때 본문이 바뀌지 않은 채 제안으로 받고, 승인 · 거절 · 의견 보내기로 정한다.
   en: When an agent tries to change a paragraph the user wrote, the user gets it as a suggestion while the text stays as it is, and decides with approve, reject or send comment.
 summary:
-  ko: 에이전트가 앱을 거쳐 사용자가 쓴 문단을 고치면 본문은 그대로이고 제안으로 남습니다. 승인하면 그때 파일에 들어가고, 의견은 그 제안을 만든 에이전트 대화로 갑니다. 노트와 개념노트가 같습니다.
-  en: When an agent changes a paragraph the user wrote through the app, the text stays as it is and the change stays as a suggestion. It goes into the file only when the user approves it, and the user's comment goes to the agent conversation that made the suggestion. Notes and concept notes work the same.
+  ko: 에이전트가 앱을 거쳐 사용자가 쓴 문단을 고치면 본문은 그대로이고 제안으로 남습니다. 승인하면 그때 파일에 들어가고, 의견은 그 제안을 만든 에이전트 대화로 가고 기록에도 메모로 남습니다. 노트와 개념노트가 같습니다.
+  en: When an agent changes a paragraph the user wrote through the app, the text stays as it is and the change stays as a suggestion. It goes into the file only when the user approves it, and the user's comment goes to the agent conversation that made the suggestion and is also kept as a memo in the records. Notes and concept notes work the same.
 code:
   - apps/web/src/NoteSuggestions.tsx
   - apps/web/src/SuggestionReview.tsx
@@ -31,7 +31,8 @@ code:
 - 「승인」을 누르면 그때 파일에 들어갑니다(사용자의 커밋, 에이전트는 공동 작성자). 「거절」은 제안만 없애고, 파일은 그대로이며 이력에 남지 않습니다.
 - 「의견 보내기」로 적어 보낸 의견은 그 제안을 만든 에이전트 대화로 갑니다. 입력란으로 보낸 말과 같은 길이라, 그 대화가 일하는 중이면 다음 차례에 읽고, 허락을 묻는 대화면 평소처럼 묻습니다.
 - 같은 에이전트가 제 맥락에서 그 문단을 같은 도구(`edit_note` · `edit_concept`)로 다시 쓰면 같은 문단의 새 제안으로 바뀝니다. 카드의 글 · 이유 · 시각이 바뀌고, 쓴 에이전트는 그대로입니다.
-- 다시 쓰는 동안 카드에 「다시 제안 중…」과 「대화 보기」가 보이고, 승인은 막히고 거절은 됩니다. 의견과 에이전트의 말은 그 대화에 있고, 기록에는 남기지 않습니다. 기록에 남기면 답을 기다리는 질문 기록이 되어 다른 에이전트가 또 답하기 때문입니다.
+- 다시 쓰는 동안 카드에 「다시 제안 중…」과 「대화 보기」가 보이고, 승인은 막히고 거절은 됩니다. 의견과 에이전트의 말은 그 대화에 있습니다.
+- 대화로 보낸 의견은 그 노트(개념노트)의 기록에도 메모로 남습니다. 메모는 그 문단을 인용하고, 어느 제안에 대한 의견인지와 제안했던 글을 적습니다. 메모는 답을 기다리지 않아 다른 에이전트가 답하지 않습니다. 메모를 남기지 못해도 의견은 대화로 갑니다.
 - 그 대화가 제안을 바꾸지 않고 차례를 끝내면 그렇다는 말과 「대화 보기」가 카드에 남고, 제안은 예전 글 그대로 기다립니다.
 - 「다시 제안 중…」과 실패 까닭은 이 컴퓨터의 앱 설정 폴더에 남아, 앱을 다시 켜도 그대로 보입니다. 다시 켤 때 한 번짜리 실행이 고치던 제안에는 「앱을 다시 켜서 다시 제안이 멈췄습니다」가 남고, 대화에 맡긴 제안은 그 대화가 이미 끝났으면 「바꾸지 않고 끝남」이 남습니다.
 - 제안을 만든 대화가 없으면(앱 밖에서 MCP로 붙은 에이전트의 제안, 12/1 전의 제안, 보관했거나 읽기만 하는 대화, 다른 컴퓨터의 대화) 그 문단을 인용한 질문 기록이 그 노트의 기록에 남고, 읽기만 하는 한 번짜리 실행(이 컴퓨터의 claude, 또는 설정의 API 키)이 고쳐 씁니다. 카드는 「이 제안을 만든 대화가 없어 이 컴퓨터의 에이전트가 고칩니다」와 「기록 보기」를 보입니다. 답에 새 글이 없거나 에이전트를 부르지 못하면 까닭이 카드와 기록에 남습니다.
@@ -55,7 +56,7 @@ code:
 ### 지킬 것
 - 사용자가 쓴 문단은 승인하기 전에 파일이 바뀌지 않습니다. 누가 쓴 문단인지 모르면 사용자의 문단으로 봅니다.
 - 「거절」은 파일을 바꾸지 않고 이력에 남지 않습니다.
-- 의견은 그 제안을 만든 에이전트 대화로 가고, 기록에는 남기지 않습니다.
+- 의견은 그 제안을 만든 에이전트 대화로 갑니다. 기록에는 답을 기다리지 않는 메모로만 남깁니다(대화가 없을 때의 질문 기록은 빼고).
 - 제안을 만든 대화와 다시 제안 상태는 이 컴퓨터의 앱 설정 폴더에 적습니다. 연구 저장소의 파일은 바꾸지 않습니다.
 ### 결정
 - 2026-11-16 에이전트가 사용자의 문단을 고치면 바로 바꾸지 않고 제안으로 남긴다(#445).
@@ -66,6 +67,7 @@ code:
 - 2026-12-01 제안은 오른쪽 레일 「수정 검토」 패널에서 승인 · 거절하고, 받기 · 버리기를 승인 · 거절로 바꾼다(#925).
 - 2026-12-01 제안에 보낸 의견은 그 제안을 만든 에이전트 대화로 간다(#928, 사용자 결정). 까닭: 첫 판은 새로 띄운 한 번짜리 실행이 고쳐 써서, Codex가 만든 제안도 claude가 고치고 쓴 이가 바뀌었다.
 - 2026-12-03 「다시 제안 중」과 실패 까닭이 앱을 다시 켜도 남는다(#1011).
+- 2026-12-08 대화로 보낸 의견을 프로젝트 기록에도 메모 종류로 남긴다(#928, 사용자 결정). 까닭: 의견이 대화에만 있어 기록에서 찾을 수 없었다. 메모는 답을 기다리지 않아 다른 에이전트가 답하지 않는다.
 
 <!-- en -->
 - When an agent changes a note through the app (MCP or a change request), a paragraph the user wrote does not change at once. The change stays as a suggestion. A paragraph the user wrote is one whose last editor in git history is the user, and text not yet pushed counts too. A paragraph an agent wrote changes at once and goes to the edit review table.
@@ -76,7 +78,8 @@ code:
 - "Approve" puts the change into the file at that moment (the user's commit, with the agent as co-author). "Reject" removes only the suggestion. The file stays as it is, and nothing goes into the history.
 - A comment the user writes with "Send comment" goes to the agent conversation that made the suggestion. It takes the same path as text sent from the input, so a conversation at work reads it on its next turn, and a conversation that asks permission asks as usual.
 - When the same agent rewrites that paragraph in its own context with the same tool (`edit_note` · `edit_concept`), the suggestion becomes a new suggestion for the same paragraph. The text, reason and time on the card change, and the agent stays the same.
-- While it rewrites, the card shows "Suggesting again…" and "View conversation". Approve is blocked and Reject works. The comment and the agent's words stay in that conversation and not in the records. In the records it would become a question waiting for an answer, and another agent would answer it again.
+- While it rewrites, the card shows "Suggesting again…" and "View conversation". Approve is blocked and Reject works. The comment and the agent's words are in that conversation.
+- A comment sent to the conversation is also kept as a memo in the records of that note (or concept note). The memo quotes the paragraph and says which suggestion the comment is about and what text was suggested. A memo does not wait for an answer, so no other agent answers it. If the memo cannot be written, the comment still goes to the conversation.
 - When that conversation ends its turn without changing the suggestion, the card says so with "View conversation", and the suggestion waits with its old text.
 - "Suggesting again…" and the reasons for failures stay in the app settings folder of this computer, so they still show after the user restarts the app. A suggestion that a one-time run was rewriting when the app restarted says "The app restarted, so the new suggestion stopped". A suggestion given to a conversation that has already ended says "Ended without a change".
 - When no conversation made the suggestion (a suggestion from an agent attached over MCP from outside the app, a suggestion from before 12/1, an archived or read-only conversation, a conversation on another computer), a question record that quotes the paragraph is left in the records of that note, and a read-only one-time run (claude on this computer, or the API key in the settings) rewrites it. The card shows "No conversation made this suggestion, so the agent on this computer rewrites it" and "View record". When the answer has no new text or the agent cannot be called, the reason stays on the card and in the record.
@@ -100,7 +103,7 @@ code:
 ### Keep
 - The file does not change for a paragraph the user wrote before the user approves. When the author is not known, the paragraph counts as the user's.
 - "Reject" does not change the file and leaves nothing in the history.
-- A comment goes to the agent conversation that made the suggestion and is not kept in the records.
+- A comment goes to the agent conversation that made the suggestion. In the records it is kept only as a memo that waits for no answer (apart from the question record used when there is no conversation).
 - The conversation that made a suggestion and the state of a new suggestion are written in the app settings folder of this computer. Files in the research repository do not change.
 ### Decisions
 - 2026-11-16 When an agent changes the user's paragraph, do not change it at once; keep it as a suggestion (#445).
@@ -111,3 +114,4 @@ code:
 - 2026-12-01 Approve or reject suggestions in the "Edit review" panel of the right rail, and rename Accept · Discard to Approve · Reject (#925).
 - 2026-12-01 A comment on a suggestion goes to the agent conversation that made it (#928, the user's decision). Reason: in the first version a new one-time run rewrote it, so claude rewrote even suggestions Codex had made, and the author changed.
 - 2026-12-03 "Suggesting again" and the reasons for failures stay after the app restarts (#1011).
+- 2026-12-08 A comment sent to the conversation is also kept as a memo in the project records (#928, the user's decision). Reason: the comment was only in the conversation and could not be found in the records. A memo waits for no answer, so no other agent answers it.
