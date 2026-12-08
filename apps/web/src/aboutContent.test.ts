@@ -53,6 +53,8 @@ describe('PR 번호 조각 about/prs/<번호>.json (11/20)', () => {
   it('조각이 없으면 그대로', () => {
     expect(withPrFragments(parts, files, {})).toBe(parts)
   })
+  /** 쪽 목록(sections)에 넣지 않고 쪽 부품이 직접 그리는 .md 절 (AboutParts.tsx Reference, 12/8 .tsx에서 옮김) */
+  const OWN_SECTIONS = ['reference/porting-guides']
   it('있는 조각은 모두 있는 절을 가리키고 그 절에 번호가 붙는다', () => {
     const frags = import.meta.glob<string[]>('./about/prs/*.json', { eager: true, import: 'default' })
     const sections = Object.keys(import.meta.glob('./about/*/*.{tsx,md}')).map((f) => f.match(/([^/]+\/[^/]+)\.(?:tsx|md)$/)![1])
@@ -61,6 +63,8 @@ describe('PR 번호 조각 about/prs/<번호>.json (11/20)', () => {
       const n = Number(f.match(/(\d+)\.json$/)![1])
       for (const k of keys) {
         expect([...sections, ...was], `${f}: ${k}`).toContain(k)
+        // 쪽이 직접 그리는 절(쪽 목록에 없어 번호가 붙을 곳이 없다)은 절이 있는지만 본다
+        if (OWN_SECTIONS.includes(k)) continue
         // V2(12/7)부터 절 파일의 폴더는 쪽 id가 아니다: 어느 쪽에 있든 그 번호가 붙은 절이 있으면 된다
         expect(ABOUT_PARTS_KO.some((p) => p.sections?.some((s) => s.prs?.includes(n))), `${f}: ${k}`).toBe(true)
       }
