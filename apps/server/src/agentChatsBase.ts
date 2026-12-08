@@ -154,7 +154,7 @@ export interface AgentChatsDeps {
   draft?: (chat: Pick<ChatRow, 'id' | 'rid'>, text: string) => void
   /** 앱 고치기 대화의 작업 폴더와 PR (앱 저장소가 있는 맥에서만) */
   app?: AppWork
-  /** 앱 고치기 대화가 고칠 수 있는 다른 앱 (id → 작업 폴더와 PR, 이 앱 저장소 옆에 받아 둔 것만, 11/20) */
+  /** 앱 고치기 대화가 고칠 수 있는 다른 앱 (id → 작업 폴더와 PR, 11/20. 12/8부터 설정 파일 other-apps.yaml에 적은 것, appWorktree.ts otherApps) */
   apps?: Record<string, AppWork>
   /**
    * 앱 피드백 폴더 (맡기기 · 처리 기록). written = 처리 기록을 적은 뒤 (저절로 올리기).

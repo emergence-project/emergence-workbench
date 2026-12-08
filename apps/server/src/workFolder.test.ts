@@ -85,7 +85,6 @@ describe('작업 폴더 판정', () => {
     expect(folderFor('_central', { appRoot: startRoot(undefined, work), repoPath })).toBeNull()
   })
 
-
   it('설정 파일: 절대 경로만 읽고, 지우면 키가 없어진다', () => {
     const configDir = path.join(tmp, 'config-registry')
     fs.mkdirSync(configDir, { recursive: true })

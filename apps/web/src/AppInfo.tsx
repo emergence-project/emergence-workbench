@@ -135,7 +135,7 @@ function WorkFolderDialog({ folders, onClose, onDone }: { folders: AppFolders; o
     </>}>
       <label className="field"><span>{t('이 컴퓨터에서 앱 코드를 고치는 폴더 (절대 경로)', 'The folder on this computer where the app code is edited (absolute path)')}</span>
         <input value={dir} autoFocus placeholder="~/Github/emergence-workbench" onChange={(e) => setDir(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) void save() }} /></label>
-      <p className="set-desc">{t('앱 폴더와 따로 받아 둔 git 저장소여야 합니다. 중앙 대화와 앱 터미널이 여기서 시작하고, 옆 저장소도 이 폴더 옆에서 찾습니다(앱을 다시 켠 뒤). 비우고 저장하면 앱 폴더에서 시작합니다. 앱은 이 폴더를 만들거나 옮기거나 지우지 않습니다.', 'It must be a git repository cloned apart from the app folder. The central conversation and the app terminal start here, and neighbouring repositories are looked for next to it (after the app restarts). Save it empty to start in the app folder. The app never creates, moves or deletes this folder.')}</p>
+      <p className="set-desc">{t('앱 폴더와 따로 받아 둔 git 저장소여야 합니다. 중앙 대화와 앱 터미널이 여기서 시작합니다(앱을 다시 켠 뒤). 비우고 저장하면 앱 폴더에서 시작합니다. 앱은 이 폴더를 만들거나 옮기거나 지우지 않습니다.', 'It must be a git repository cloned apart from the app folder. The central conversation and the app terminal start here (after the app restarts). Save it empty to start in the app folder. The app never creates, moves or deletes this folder.')}</p>
       {error && <p className="error-text">{error}</p>}
     </Dialog>
   )

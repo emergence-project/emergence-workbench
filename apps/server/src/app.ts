@@ -80,7 +80,7 @@ import { registerAgentHooks } from './routes/agentHooks.js'
 import { registerTerminal } from './routes/terminal.js'
 import type { AgentRunner } from './agentChats.js'
 import { appWorktrees, otherApps, type AppWork } from './appWorktree.js'
-import { otherAppsIn } from './registryConfig.js'
+import { otherAppsIn } from './otherAppsConfig.js'
 import { registerCommonRules } from './routes/commonRules.js'
 import { allowedRequest, extraHosts, fileResponseHeaders } from './hostGuard.js'
 import { phoneRequestOk, samplePhone, tailscalePhone, type Phone } from './phone.js'
@@ -488,9 +488,9 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerAgentEdits(app, ctx)
   registerAgentMockups(app, path.join(opts.configDir, 'agent-worktrees'))
   // 앱 고치기 · 피드백 맡기기는 관리자 앱(피드백을 직접 받는 앱)에서만: 중계 서버로 보내는 앱은 앱 저장소가 있어도 끈다 (11/13)
-  // 다른 앱 (11/20): 설정(config.yaml otherApps, 12/8)에 적은 앱도 앱 고치기 대화로 고친다 (appWorktree.ts otherApps). 켤 때 한 번 본다
+  // 다른 앱 (11/20): 이 컴퓨터의 설정(other-apps.yaml, 12/8)에 적은 앱도 앱 고치기 대화로 고친다 (appWorktree.ts otherApps). 켤 때 한 번 본다
   const otherWork = opts.agentApps ?? (opts.appRepo && !opts.feedbackRelay && !opts.agentApp
-    ? Object.fromEntries(otherApps(otherAppsIn(opts.configDir), opts.appRepo.root).map((a) => [a.id, appWorktrees(a.root, path.join(opts.configDir, 'agent-worktrees'), undefined, a)]))
+    ? Object.fromEntries(otherApps(otherAppsIn(opts.configDir), opts.appRepo.root, { workFolder: registry.workFolder }).map((a) => [a.id, appWorktrees(a.root, path.join(opts.configDir, 'agent-worktrees'), undefined, a)]))
     : undefined)
   // 화면 요소 첨부에 소스 파일:줄을 붙일 앱 저장소 (agentUiFiles.ts, 11/30)
   setUiSource(opts.appRepo?.root)

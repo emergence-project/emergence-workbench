@@ -6,7 +6,7 @@
  * 작업 폴더는 끝난 대화(PR을 합쳤거나 보관한 것)에서 잃을 것이 없을 때 저절로 치우고(tidy, appWorktreeTidy.ts, 11/25), 대화를 지우면 고치던 것이 있어도 치운다.
  * 브랜치는 커밋이 모두 main이나 끝난 PR에 있을 때만 함께 지운다. 시안(mockups/)은 치울 때 앱 설정 폴더에 남긴다.
  */
-import { execFile } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -17,7 +17,7 @@ import { clean, keepMockups, keptMockups, pushed, restoreMockups, type Gh } from
 import { git, GIT_TIMEOUT } from './git.js'
 import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
 import { t } from './i18n.js'
-import type { OtherAppEntry } from './registryConfig.js'
+import type { OtherAppEntry, Warn } from './otherAppsConfig.js'
 import { WorkbenchError } from './workbench.js'
 
 const exec = promisify(execFile)
@@ -168,14 +168,45 @@ export function ciCovers(file: string, rules: string[]): boolean {
 }
 export const THIS_APP: AppProfile = { name: 'Emergence Workbench', checks: LOCAL_CHECKS, about: true, shotsWorkflow: 'ci.yml', highRisk: HIGH_RISK_AREAS, ciPaths: ['**', '!*.md', '!docs/', 'fixtures/', 'templates/', 'apps/web/src/about/'] }
 
+/** 저장소 주소를 견줄 꼴로: https · ssh · scp 꼴의 같은 저장소가 같은 글이 된다 (host/owner/repo, 소문자, 끝의 .git · / 없음) */
+export function originKey(url: string): string {
+  let u = url.trim()
+  const scp = u.match(/^(?:[^@/\s]+@)?([^:/\s]+):(?!\/)(.+)$/)
+  if (scp && !/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) u = `${scp[1]}/${scp[2]}`
+  else u = u.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/^[^@/]*@/, '').replace(/^([^/:]+):\d+\//, '$1/')
+  return u.replace(/\/+$/, '').replace(/\.git$/i, '').replace(/\/+$/, '').toLowerCase()
+}
+const originOf = (dir: string): string | undefined => {
+  try { return originKey(execFileSync('git', ['-C', dir, 'remote', 'get-url', 'origin'], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] })) || undefined } catch { return undefined }
+}
+const real = (p: string) => { try { return fs.realpathSync(p) } catch { return path.resolve(p) } }
+/** a와 b가 같은 폴더이거나 한쪽이 다른 쪽 안 */
+const nested = (a: string, b: string) => [path.relative(a, b), path.relative(b, a)].some((r) => r === '' || (!r.startsWith('..') && !path.isAbsolute(r)))
+
 /**
- * 다른 앱 (12/8 사용자 결정 「다른 앱 목록을 사용자 설정으로」): 설정(config.yaml otherApps, registryConfig.ts otherAppsOf)이 검사한 줄 가운데
- * 그 폴더가 git 저장소인 것만. 공개 코드에는 특정 앱을 두지 않는다. 검사 명령 args의 "{appRoot}"는 도는 앱 저장소(appRoot)로 바꾼다
+ * 다른 앱 (12/8 사용자 결정 「다른 앱 목록을 사용자 설정으로」): 설정(other-apps.yaml, otherAppsConfig.ts)이 검사한 줄 가운데 그 폴더가 git 저장소인 것만.
+ * 공개 코드에는 특정 앱을 두지 않는다. 검사 명령 args의 "{appRoot}"는 도는 앱 저장소(appRoot)로 바꾼다 (args에서만).
+ * 이 앱을 가리키는 줄은 버린다 (12/8 독립 검토 「높음」: 그 프로필에는 고위험 관문이 없어, 이 앱의 PR이 관문 · CI 없이 합쳐진다):
+ * 실제 경로가 앱 저장소 · 작업 폴더와 같거나 그 안 · 위인 것, origin이 이 앱의 origin과 같은 것, 이름이 이 앱 이름인 것.
+ * 프로필은 칸을 골라 만든다: 설정으로 고위험 영역 · 소개 조각 · 그림 워크플로를 둘 수 없다
  */
-export function otherApps(entries: readonly OtherAppEntry[], appRoot: string): (AppProfile & { id: string; root: string })[] {
-  return entries
-    .filter((a) => fs.existsSync(path.join(a.root, '.git')))
-    .map((a) => ({ ...a, checks: a.checks.map((c) => ({ ...c, args: c.args.map((x) => x.split('{appRoot}').join(appRoot)) })) }))
+export function otherApps(entries: readonly OtherAppEntry[], appRoot: string, opts: { workFolder?: string; warn?: Warn; originOf?: (dir: string) => string | undefined } = {}): (AppProfile & { id: string; root: string })[] {
+  const warn = opts.warn ?? ((m: string) => console.warn(m)), origin = opts.originOf ?? originOf
+  const mine = [appRoot, ...(opts.workFolder ? [opts.workFolder] : [])].map(real)
+  const myOrigin = origin(appRoot)
+  return entries.flatMap((a) => {
+    if (!fs.existsSync(path.join(a.root, '.git'))) return []
+    const why = a.name.trim().toLowerCase() === THIS_APP.name.toLowerCase() ? 'its name is this app\'s'
+      : mine.some((m) => nested(m, real(a.root))) ? 'its root is this app\'s repository or work folder, or inside or above one'
+      : myOrigin && origin(a.root) === myOrigin ? 'its origin is this app\'s repository' : undefined
+    if (why) { warn(`[other-apps] ${a.id} ignored: ${why}`); return [] }
+    return [{
+      id: a.id, name: a.name, root: a.root, about: false,
+      checks: a.checks.map((c) => ({ name: c.name, needs: c.needs, cmd: c.cmd, args: c.args.map((x) => x.split('{appRoot}').join(appRoot)), ...(c.env && { env: c.env }) })),
+      ...(a.brief && { brief: a.brief }), ...(a.ciPaths && { ciPaths: a.ciPaths }), ...(a.ciWaitMin && { ciWaitMin: a.ciWaitMin }),
+      ...(a.selfHosted !== undefined && { selfHosted: a.selfHosted }), ...(a.maxChats && { maxChats: a.maxChats }),
+    }]
+  })
 }
 
 /**

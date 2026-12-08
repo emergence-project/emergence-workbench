@@ -74,6 +74,8 @@ describe('workbench 백업', () => {
     fs.mkdirSync(path.dirname(settings), { recursive: true })
     fs.writeFileSync(settings, 'engine: xelatex\n')
     fs.writeFileSync(path.join(path.dirname(settings), 'google-token.json'), '{"secret":1}')
+    // 다른 앱 목록(명령이 든 파일, 12/8)은 이 컴퓨터에만 둔다: 올리지 않는다 (아래 ls-tree가 못박는다)
+    fs.writeFileSync(path.join(path.dirname(settings), 'other-apps.yaml'), 'otherApps: []\n')
     const dir = path.join(tmp, 'cfg3/backup')
     const targets = [{ id: 'beta3', path: beta }]
     const run = () => backupWorkbenches({ dir, remote, targets, settings, machine: 'mac1', now: new Date('2026-10-04T08:00:00Z') })
