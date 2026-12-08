@@ -145,7 +145,7 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: TurnItem; onOpen(): vo
   } else {
     label = <CardLabel icon={Icon.review}>{t('수정 검토', 'Edit review')}</CardLabel>
     body = <><div className="kcard-title">{t(`에이전트가 고친 노트 ${x.n}개`, `${x.n} notes edited by agents`)}</div>
-      <div className="ph-body">{t('맥에서 변경사항을 보고 받거나 되돌립니다.', 'Review the changes and keep or undo them.')}</div></>
+      <div className="ph-body">{t('컴퓨터에서 변경사항을 보고 받거나 되돌립니다.', 'Review the changes and keep or undo them.')}</div></>
     bottom = <Project rid={x.rid} name={x.project} />
   }
   const open = x.kind === 'edits' ? () => go({ page: 'edits', rid: x.rid }) : x.kind === 'flow' ? () => go({ page: 'problems', rid: x.rid }) : onOpen

@@ -18,7 +18,7 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - 라이브러리 관리는 네 절이고, 절마다 설명 한 줄과 줄 카드 하나입니다(11/29).
   - **라이브러리 폴더**: 경로 · Git 줄. 경로는 계정 › 공용 라이브러리에서 정하고 앱 설정 파일 `config.yaml`의 `library:`에 적힙니다.
   - **지식**: 개념노트 수 · Obsidian Study 원본 줄.
-  - **논문**: PDF 폴더 추가 · 제거, iCloud · Google Drive · 이 맥 표시. 하나도 적지 않으면 라이브러리 안의 pdfs 폴더를 「기본」으로 씁니다. 다른 컴퓨터에 적어 둔 폴더 가운데 이 컴퓨터에도 있는 것은 「다른 컴퓨터에서 쓰는 폴더」에서 ＋ 추가 한 번으로 더합니다(11/20).
+  - **논문**: PDF 폴더 추가 · 제거, iCloud · Google Drive · 이 컴퓨터 표시. 하나도 적지 않으면 라이브러리 안의 pdfs 폴더를 「기본」으로 씁니다. 다른 컴퓨터에 적어 둔 폴더 가운데 이 컴퓨터에도 있는 것은 「다른 컴퓨터에서 쓰는 폴더」에서 ＋ 추가 한 번으로 더합니다(11/20).
   - **그림**: Git에 보관한 그림 수 · iCloud · Google Drive 줄. 사진 · 스캔 폴더 연결은 나중에 지원해 「연결하기」가 흐립니다(자리만).
 - 라이브러리 폴더가 git 저장소가 아니면 Git 줄에 「에이전트가 있던 문단을 고치면 제안으로 옵니다」를 함께 적습니다(12/1).
 - 그때 **git 저장소로 시작**을 누르면 무엇을 커밋하는지가 펼쳐집니다.
@@ -62,7 +62,7 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - Library settings has four sections, each with one line of description and one row card (11/29).
   - **Library folder**: Path and Git rows. The path is set in Account › Shared library and kept under `library:` in the app settings file `config.yaml`.
   - **Knowledge**: concept note count and Obsidian Study source rows.
-  - **Papers**: add or remove PDF folders, marked iCloud, Google Drive or this Mac. With no folder set, the pdfs folder inside the library is used as the Default. Folders set on the user's other computers that also exist here appear under Folders used on your other computers and are added with one ＋ Add (11/20).
+  - **Papers**: add or remove PDF folders, marked iCloud, Google Drive or this computer. With no folder set, the pdfs folder inside the library is used as the Default. Folders set on the user's other computers that also exist here appear under Folders used on your other computers and are added with one ＋ Add (11/20).
   - **Figures**: the count of figures stored in Git and iCloud and Google Drive rows. Linking photo and scan folders is coming later, so Link is dimmed (a placeholder).
 - When the library folder is not a git repository, the Git row also says "Agent edits to existing paragraphs come as suggestions" (12/1).
 - Then **Start Git repository** shows what will be committed.

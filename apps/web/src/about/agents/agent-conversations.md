@@ -72,7 +72,7 @@ code:
 - 2026-11-16 어느 화면에서나 오른쪽 사이드바로 중앙 · 에이전트와 대화한다(#446).
 - 2026-11-19 새 대화에서 고칠 프로젝트를 여럿 고르고, 그 밖은 읽기만 하며, 범위 밖 일은 중앙에 중재를 요청한다(#471).
 - 2026-11-19 앱 고치기 대화는 CI 통과 뒤 `app_merge`로 자기 PR을 squash로 합친다(#454).
-- 2026-11-21 앱 수정 대화가 같은 길로 이 맥에 받아 둔 다른 앱도 고친다(#556).
+- 2026-11-21 앱 수정 대화가 같은 길로 이 컴퓨터에 받아 둔 다른 앱도 고친다(#556).
 
 <!-- en -->
 - The user opens one conversation per task in one project. Claude Code on the Mac (or another agent the user picks) works in that project's repository. Inside a project, the Agent pane of the right sidebar holds the current project's conversations, and questions and instructions in Records also open conversations. A conversation attached to a record goes to the archive when they complete that record.
@@ -115,4 +115,4 @@ code:
 - 2026-11-16 The user talks to Central and agents from any page through the right sidebar (#446).
 - 2026-11-19 A new conversation picks several projects to edit, only reads elsewhere, and asks Central to mediate work outside its scope (#471).
 - 2026-11-19 An app fix merges its own pull request by squash with `app_merge` after CI passes (#454).
-- 2026-11-21 App fixes also fix another app on this Mac the same way (#556).
+- 2026-11-21 App fixes also fix another app on this computer the same way (#556).

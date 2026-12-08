@@ -52,7 +52,7 @@ export function PhoneProjects({ rid, view = 'topics', tid, onSaved }: { rid?: st
   const project = rid ? projects.find((r) => r.id === rid) : undefined
   return (
     <main className="stage full ph-turns ph-projects" data-ui="폰 프로젝트">
-      {!rid ? <ProjectList projects={projects} empty={emptyText(list, t('프로젝트가 없습니다. 맥에서 프로젝트를 등록하면 여기에 보입니다.', 'No projects. Register one on the Mac and it shows up here.'))} />
+      {!rid ? <ProjectList projects={projects} empty={emptyText(list, t('프로젝트가 없습니다. 컴퓨터에서 프로젝트를 등록하면 여기에 보입니다.', 'No projects. Register one on a computer and it shows up here.'))} />
         : !project ? <Empty className="ph-empty">{emptyText(list, t('이 프로젝트를 찾지 못했습니다.', 'Project not found.'))}</Empty>
         : tid !== undefined ? <TopicNotes project={project} tid={tid} />
         : <ProjectPage project={project} view={view} onSaved={onSaved} />}

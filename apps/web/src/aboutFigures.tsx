@@ -175,7 +175,7 @@ export function TaskFlowFigure() {
       <Flow label={t('지시가 끝나기까지', 'How an instruction runs')} steps={[
         { title: <>＋ {t('맡기기', 'Delegate')}</>, sub: t('작업 내용 · 종결 조건 · 참고 자료 · 하지 말 것. 파일 하나가 생김', 'Task description · completion criteria · reference materials · what not to do. One file is created') },
         { title: <><StatusDot s="blocked" name={t('종결 조건 승인 대기', 'Awaiting criteria approval')} /> {t('종결 조건', 'Completion criteria')}</>, sub: t('비워 두면 에이전트가 먼저 제안하고 내가 승인', 'If left empty, the agent proposes first and you approve'), turn: true },
-        { title: <><StatusDot s="in-progress" /> {t('진행', 'In progress')}</>, sub: t('맥의 Claude Code · Codex가 앱 밖에서 일하고 같은 파일에 결과를 채움', 'Claude Code or Codex on the Mac works outside the app and fills the result into the same file') },
+        { title: <><StatusDot s="in-progress" /> {t('진행', 'In progress')}</>, sub: t('컴퓨터의 Claude Code · Codex가 앱 밖에서 일하고 같은 파일에 결과를 채움', 'Claude Code or Codex on the computer works outside the app and fills the result into the same file') },
         { title: <><StatusDot s="blocked" name={t('판단 대기', 'Awaiting decision')} /> {t('판단 대기', 'Awaiting decision')}</>, sub: t('결론 · 확인 요청 · 남은 문제 · 다음 지시 제안', 'Conclusion · review requests · open problems · proposed next instructions'), turn: true },
       ]} />
       <div className="about-verdicts">
@@ -370,7 +370,7 @@ export function RepoMapFigure() {
         <div className="dm-row dm-three">
           {box(t('컴퓨터', 'Computer'), t('앱 서버 127.0.0.1:5174 · 창', 'app server 127.0.0.1:5174 · window'))}
           {box(t('집 서버 (선택)', 'Home server (optional)'), t('늘 켜 둔 한 대 · Tailscale로만', 'one always-on computer · Tailscale only'))}
-          {box(t('폰', 'Phone'), t('브라우저로 집 서버나 맥을 엶', 'opens the home server or a Mac in the browser'))}
+          {box(t('폰', 'Phone'), t('브라우저로 집 서버나 컴퓨터를 엶', 'opens the home server or a computer in the browser'))}
         </div>
       </div>
       <div className="dm-link muted" aria-hidden>{t('받기 · 올리기 (git)', 'pull · push (git)')}</div>

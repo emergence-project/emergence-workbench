@@ -30,7 +30,7 @@ code:
 ### 종결 조건
 - 사용자는 내 저자 정보를 실제 원고에 쓴다.
 - 사용자가 노트를 내보내면 고른 저자와 소속이 들어간다.
-- 사용자가 한 맥에서 고친 소속이 다른 맥에서도 같다.
+- 사용자가 한 맥에서 고친 소속이 다른 컴퓨터에서도 같다.
 ### 범위 밖
 - 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
@@ -53,7 +53,7 @@ code:
 ### Done when
 - The user actually uses their author details in manuscripts.
 - When the user exports a note, the authors and affiliations they picked are in it.
-- An affiliation the user changed on one Mac is the same on their other Macs.
+- An affiliation the user changed on one computer is the same on their other Macs.
 ### Out of scope
 - Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when

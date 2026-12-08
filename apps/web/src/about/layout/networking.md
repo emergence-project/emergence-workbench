@@ -18,10 +18,10 @@ summary:
 - **사람 페이지** — 한 사람의 정보, 그 사람의 논문, 함께한 프로젝트. 사람을 누르면 열립니다.
 - **내 저자 정보** — 원고에 들어가는 사용자의 이름 · 소속. 네트워킹 › 나에서 봅니다.
 ### 지킬 것
-- 사람 목록과 내 저자 정보는 모든 컴퓨터가 함께 씁니다. 한 맥에서 고친 것이 다른 맥에도 같게 보입니다.
+- 사람 목록과 내 저자 정보는 모든 컴퓨터가 함께 씁니다. 한 맥에서 고친 것이 다른 컴퓨터에도 같게 보입니다.
 - 내 저자 정보는 본체입니다. 사람 목록과 새 논문은 기본 확장으로 정했지만, 아직 끌 수 없습니다.
 ### 결정
-- 2026-11-20 사람 목록을 모든 컴퓨터가 함께 쓴다(#519). 까닭: 맥마다 따로 더한 사람이 다른 맥에서 보이지 않았다.
+- 2026-11-20 사람 목록을 모든 컴퓨터가 함께 쓴다(#519). 까닭: 맥마다 따로 더한 사람이 다른 컴퓨터에서 보이지 않았다.
 - 2026-12-06 사람 목록과 새 논문은 기본 확장으로 지정됐지만, 사용자가 중요하게 보는 큰 틀이라 네트워크는 앱 구성에 남긴다(사용자 결정).
 
 <!-- en -->
@@ -35,8 +35,8 @@ summary:
 - **Person page** — one person's details, their papers, and the projects the user shares with them. Opens when the user clicks a person.
 - **Your author details** — the user's name and affiliation as they go into manuscripts. Seen in Networking › Me.
 ### Keep
-- All the user's computers share the list of people and the user's author details. A change on one Mac shows the same on the others.
+- All the user's computers share the list of people and the user's author details. A change on one computer shows the same on the others.
 - The user's author details are core. The list of people and new papers are set as default extensions, but the user cannot turn them off yet.
 ### Decisions
-- 2026-11-20 All computers share the list of people (#519). Reason: people added on one Mac did not show on the other Macs.
+- 2026-11-20 All computers share the list of people (#519). Reason: people added on one computer did not show on the other computers.
 - 2026-12-06 The list of people and new papers were set as default extensions, but Network stays in the app's structure because the user sees it as a main frame (the user's decision).

@@ -17,11 +17,11 @@ export function MultiDeviceSettings() {
   const locked = m?.locked === 'server' ? t(`서버(${m.server ?? ''})를 정해 두어 끌 수 없습니다.`, `A server (${m.server ?? ''}) is set, so this stays on.`)
     : m?.locked === 'phone' ? t('폰에서 보기가 켜져 있어 끌 수 없습니다.', 'On your phone is on, so this stays on.') : null
   return (<>
-    {!on && <p className="set-desc">{t('처음에는 이 맥 혼자 씁니다. 다른 맥 · 폰에서도 이어 쓰려면 켭니다.', 'At first this Mac is used on its own. Turn this on to continue from another Mac or your phone.')}</p>}
+    {!on && <p className="set-desc">{t('처음에는 이 컴퓨터 혼자 씁니다. 다른 컴퓨터 · 폰에서도 이어 쓰려면 켭니다.', 'At first this computer is used on its own. Turn this on to continue from another computer or your phone.')}</p>}
     <div className="set-rows">
       <SetRow ui="여러 기기로 쓰기" name={t('여러 기기로 쓰기', 'Use on several devices')}
-        desc={on ? t('서버 맥에 대화 · 기록을 모으고 다른 기기에서 이어 씁니다.', 'A server Mac keeps conversations and records; other devices continue from it.')
-          : t('늘 켜 두는 맥 하나를 서버로 정해 대화 · 기록을 모읍니다. 다른 기기와는 Tailscale로 잇습니다.', 'Make one always-on Mac the server that keeps conversations and records. Other devices connect through Tailscale.')}
+        desc={on ? t('서버 컴퓨터에 대화 · 기록을 모으고 다른 기기에서 이어 씁니다.', 'A server computer keeps conversations and records; other devices continue from it.')
+          : t('늘 켜 두는 컴퓨터 하나를 서버로 정해 대화 · 기록을 모읍니다. 다른 기기와는 Tailscale로 잇습니다.', 'Make one always-on computer the server that keeps conversations and records. Other devices connect through Tailscale.')}
         note={locked && <div className="set-desc">{locked}</div>}>
         <Switch on={on} disabled={!m || set.isPending || (on && !!m.locked)} label={t('여러 기기로 쓰기', 'Use on several devices')} ui="여러 기기로 쓰기 스위치" onChange={(v) => set.mutate(v)} />
       </SetRow>

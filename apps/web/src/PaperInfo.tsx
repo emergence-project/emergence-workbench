@@ -131,7 +131,7 @@ export function PaperInfo({ paper, projects, ctx, opened, editing = false, onSav
   const free = projects.filter((p) => !paper.projects.includes(p.id))
   const hasPdf = paper.pdf.where !== 'none'
   const pdfActs = [
-    !opened && hasPdf && <Button key="open" sm primary title={paper.pdf.where === 'cloud' ? t('클라우드에만 있으면 여는 동안 맥이 받아 옵니다', 'If it is only in the cloud, the Mac downloads it while opening') : undefined} onClick={() => openPdf(paper)}>{t('열기', 'Open')}</Button>,
+    !opened && hasPdf && <Button key="open" sm primary title={paper.pdf.where === 'cloud' ? t('클라우드에만 있으면 여는 동안 이 컴퓨터가 받아 옵니다', 'If it is only in the cloud, this computer downloads it while opening') : undefined} onClick={() => openPdf(paper)}>{t('열기', 'Open')}</Button>,
     !opened && !hasPdf && paper.eprint && <FetchPdf key="fetch" paper={paper} onSaved={onSaved} />,
     !paper.eprint && paper.kind === 'paper' && !finding && <TextButton key="find" title={t('제목과 첫 저자로 arXiv 판을 찾습니다. 고른 번호만 references.bib에 적습니다', 'Search arXiv by title and first author. Only the number you choose is written to references.bib')} onClick={() => setFinding(true)}>{t('arXiv 찾기', 'Find on arXiv')}</TextButton>,
     !paper.eprint && !paper.doi && !hasPdf && <PdfElsewhere key="elsewhere" title={paper.title} />,

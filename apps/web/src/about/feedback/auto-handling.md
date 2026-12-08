@@ -35,11 +35,11 @@ code:
 - 언제 맡기고 언제 합칠지는 설정 › 에이전트 › 앱 피드백에서 정합니다. 자동 처리는 피드백 화면의 「자동 처리」 스위치로도 켜고 끕니다(11/20).
   - 자동 처리를 켜 두면 피드백 · 코멘트 · 답을 저장하는 순간과 1분마다, 아무도 맡지 않은 대기 항목을 맡깁니다(가장 최근에 손댄 항목부터, 동시에 돌 수 있는 대화 수만큼). 스위치를 켜는 순간에도 쌓인 대기를 바로 맡깁니다.
   - 그 항목을 맡았던 대화가 있으면 새 대화를 열지 않고 그 대화에 이어 맡깁니다. 그 대화에서 진행 · 승인 · 반려 · 중단 · 논의를 말하면 에이전트가 화면에서 고른 것처럼 적습니다(11/20).
-- 설정 › 고급 › 여러 기기로 쓰기에서 서버로 정한 컴퓨터가 있으면 피드백을 맡는 것은 그 서버뿐입니다(11/21). 다른 맥에서 맡겨도 서버가 맡고, 다른 맥의 설정과 「자동 처리」 스위치는 서버의 값을 보이고 바꿉니다.
-  - 서버에 닿지 않으면 그렇다고 보이고 값을 바꿀 수 없으며, 그 맥이 대신 맡지 않습니다.
-  - 서버가 아닌 맥에서 「피드백 돕기」를 켜 두면, 서버의 자리가 찼을 때 서버가 넘치는 항목을 그 맥에 맡깁니다(한 번에 1–3개, 서버 한 곳이 정함, 11/23). 그 맥이 3분 넘게 꺼지면 서버가 맡음을 풀고 다시 맡깁니다.
+- 설정 › 고급 › 여러 기기로 쓰기에서 서버로 정한 컴퓨터가 있으면 피드백을 맡는 것은 그 서버뿐입니다(11/21). 다른 컴퓨터에서 맡겨도 서버가 맡고, 다른 컴퓨터의 설정과 「자동 처리」 스위치는 서버의 값을 보이고 바꿉니다.
+  - 서버에 닿지 않으면 그렇다고 보이고 값을 바꿀 수 없으며, 그 컴퓨터가 대신 맡지 않습니다.
+  - 서버가 아닌 맥에서 「피드백 돕기」를 켜 두면, 서버의 자리가 찼을 때 서버가 넘치는 항목을 그 컴퓨터에 맡깁니다(한 번에 1–3개, 서버 한 곳이 정함, 11/23). 그 컴퓨터가 3분 넘게 꺼지면 서버가 맡음을 풀고 다시 맡깁니다.
   - 서버를 정하지 않았으면 맥마다 제 값으로 맡고, 여러 맥에서 켜 두면 먼저 맡은 컴퓨터만 맡습니다(맡은 컴퓨터를 개인 저장소에 적어 올립니다).
-- 맥이 꺼져 있어도 claude.ai의 정기 작업이 에이전트 차례인 피드백을 답하고 고칩니다(밤에 한 번, 낮에는 요청할 때만). 설정 › 에이전트 › 앱 피드백의 「클라우드에서 처리」로 켜고 끄며, 그 값은 개인 저장소의 `feedback/cloud.yaml`에 적혀 두 맥과 정기 작업이 함께 읽습니다. 켜 두어도 맥의 자동 처리는 돌고, 먼저 맡은 쪽만 그 항목을 맡습니다(11/20).
+- 맥이 꺼져 있어도 claude.ai의 정기 작업이 에이전트 차례인 피드백을 답하고 고칩니다(밤에 한 번, 낮에는 요청할 때만). 설정 › 에이전트 › 앱 피드백의 「클라우드에서 처리」로 켜고 끄며, 그 값은 개인 저장소의 `feedback/cloud.yaml`에 적혀 두 컴퓨터와 정기 작업이 함께 읽습니다. 켜 두어도 맥의 자동 처리는 돌고, 먼저 맡은 쪽만 그 항목을 맡습니다(11/20).
 - 정기 작업이나 대화가 처리를 시작하면 그 항목을 맡았다고 `feedback/handoff.yaml`에 적어 올리고, 다른 곳은 그 항목을 건너뜁니다. 맡은 항목에는 누가 언제 맡았는지와 저절로 풀리는 때가 보입니다. 맡은 쪽이 끝내지 못하고 사라져도 세 시간 뒤 풀리고, 기다리지 않으려면 바로 풉니다(11/9).
 ### 목적
 - 쌓인 피드백을 사용자가 하나하나 맡기지 않아도 에이전트가 처리하고, 여러 곳이 같은 항목을 두 번 고치지 않습니다.
@@ -48,14 +48,14 @@ code:
 ### 종결 조건
 - 사용자는 에이전트에게 맡기기와 자동 처리를 실제 연구에 쓴다.
 - 사용자는 자동 처리를 켜 두고, 새 피드백이 저절로 대화에 맡겨지는 것을 본다.
-- 사용자는 두 맥과 클라우드를 함께 켜 두어도 한 항목을 한 곳만 맡는 것을 본다.
+- 사용자는 두 컴퓨터와 클라우드를 함께 켜 두어도 한 항목을 한 곳만 맡는 것을 본다.
 ### 범위 밖
 - 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 중단 조건
 - 피드백 확장을 끄기로 할 때.
 ### 지킬 것
 - 같은 항목은 한 대화 · 한 컴퓨터만 맡습니다. 맡음은 개인 저장소에 적습니다.
-- 서버를 정했으면 서버에 닿지 않을 때 다른 맥이 대신 맡지 않습니다.
+- 서버를 정했으면 서버에 닿지 않을 때 다른 컴퓨터가 대신 맡지 않습니다.
 - 쉬는 대화는 동시에 도는 대화 수에 세지 않습니다.
 ### 결정
 - 2026-10-22 피드백 화면에서 앱 고치기 대화에 맡긴다(#237).
@@ -80,11 +80,11 @@ code:
 - Settings › Agents › App feedback decides when to hand off and when to merge. Auto handling can also be turned on and off with the "Auto handling" switch on the Feedback screen (11/20).
   - With auto handling on, items nobody has claimed are handed off the moment the user saves feedback, a comment or an answer, and every minute (the most recently touched item first, as many as conversations can run at once). Waiting items are also handed off right away when the user turns the switch on.
   - If a conversation already took that item, it continues there instead of a new one. When the user says Proceed, Approve, Revise, Stop or Discuss in that conversation, the agent records it as if they had chosen it on the screen (11/20).
-- When a server computer is set in Settings › Advanced › Use on several devices, only that server takes feedback (11/21). Handing off from another Mac hands it to the server, and the settings and the "Auto handling" switch on other Macs show and change the server's value.
-  - If the server cannot be reached, that shows, the value cannot be changed, and that Mac does not take the feedback instead.
-  - If a Mac that is not the server turns on "Help with feedback", the server hands it the items that overflow its own slots (1–3 at a time, decided by the server alone, 11/23). If that Mac is off for more than 3 minutes, the server releases its claims and hands them out again.
+- When a server computer is set in Settings › Advanced › Use on several devices, only that server takes feedback (11/21). Handing off from another computer hands it to the server, and the settings and the "Auto handling" switch on other Macs show and change the server's value.
+  - If the server cannot be reached, that shows, the value cannot be changed, and that computer does not take the feedback instead.
+  - If a Mac that is not the server turns on "Help with feedback", the server hands it the items that overflow its own slots (1–3 at a time, decided by the server alone, 11/23). If that computer is off for more than 3 minutes, the server releases its claims and hands them out again.
   - Without a server, each Mac uses its own value, and with it on in several Macs only the computer that claims an item first takes it (the claiming computer is written to the personal repository).
-- Even with the Macs off, a scheduled task on claude.ai answers and fixes feedback on the agent's turn (once a night; during the day only when the user asks). Turn it on or off with "Handle in the cloud" in Settings › Agents › App feedback; the value is written to `feedback/cloud.yaml` in the personal repository, which both Macs and the task read. Auto handling on the Macs keeps running while it is on, and whichever side claims an item first takes it (11/20).
+- Even with the Macs off, a scheduled task on claude.ai answers and fixes feedback on the agent's turn (once a night; during the day only when the user asks). Turn it on or off with "Handle in the cloud" in Settings › Agents › App feedback; the value is written to `feedback/cloud.yaml` in the personal repository, which both computers and the task read. Auto handling on the Macs keeps running while it is on, and whichever side claims an item first takes it (11/20).
 - When the scheduled task or a conversation starts handling, it writes to `feedback/handoff.yaml` that it took the item and pushes it, and others skip that item. A taken item shows who took it, when, and when the claim lapses. If the taker vanishes before finishing, the claim lapses after three hours; to not wait, the user releases it at once (11/9).
 ### Purpose
 - Agents handle piled-up feedback without the user handing off each item, and several places never fix the same item twice.
@@ -93,14 +93,14 @@ code:
 ### Done when
 - The user actually uses hand-off and auto handling in their research.
 - The user leaves auto handling on and sees new feedback handed to a conversation on its own.
-- The user keeps two Macs and the cloud on and sees each item taken by only one of them.
+- The user keeps two computers and the cloud on and sees each item taken by only one of them.
 ### Out of scope
 - Nothing is set yet (no record found when this was converted on 12/7).
 ### Stop when
 - The user decides to turn the Feedback extension off.
 ### Keep
 - One item is taken by only one conversation and one computer. Claims are written to the personal repository.
-- When a server is set and cannot be reached, another Mac does not take feedback instead.
+- When a server is set and cannot be reached, another computer does not take feedback instead.
 - Resting conversations do not count toward the conversations running at once.
 ### Decisions
 - 2026-10-22 Hand feedback to an app-fix conversation from the Feedback screen (#237).

@@ -20,14 +20,14 @@ code: [apps/web/src/DayMemos.tsx, apps/server/src/routes/memos.ts, apps/server/s
 - 「＋ 메모 적기」를 눌러야 입력란이 열립니다(⌘↵ 저장, 내용 없이 Esc는 닫기). 적던 글은 홈을 떠났다 와도 남습니다.
 - 메모마다 수정 · 피드백 제안으로 옮기기 · 끝냄 · 삭제가 있습니다. 끝낸 메모는 「끝냄 n」에 모이고 거기서 다시 열 수 있습니다. 삭제는 되돌릴 수 없어 한 번 묻습니다. 그 메모만 지우고, 지우기 전 글은 개인 저장소의 git 이력에만 남습니다.
 - 메모가 할 일이 되면 「피드백 제안으로 옮기기」를 누릅니다. 메모는 피드백의 「제안」(부위 「홈 › 한 일 달력 › 달력 메모」)이 되고, 목록에서 빠지며, 「피드백에서 보기」 링크가 잠깐 뜹니다. 사용자가 직접 누른 것이라 피드백 화면에서 남긴 것과 같이 적히고 다시 확인을 묻지 않습니다.
-- 메모는 피드백 폴더 안 `memos/`에 날짜 파일로 둡니다. 그래서 개인 저장소로 맥 사이에 함께 보이고, 두 맥이 따로 더하거나 고쳐도 합칠 때 잃지 않습니다(형식과 합치는 까닭은 `docs/feedback/README.md` 8절). 개인 저장소가 없는 앱은 이 컴퓨터에만 두고, 관리자에게 보내기에는 넣지 않습니다.
+- 메모는 피드백 폴더 안 `memos/`에 날짜 파일로 둡니다. 그래서 개인 저장소로 맥 사이에 함께 보이고, 두 컴퓨터가 따로 더하거나 고쳐도 합칠 때 잃지 않습니다(형식과 합치는 까닭은 `docs/feedback/README.md` 8절). 개인 저장소가 없는 앱은 이 컴퓨터에만 두고, 관리자에게 보내기에는 넣지 않습니다.
 ### 목적
 - 어느 프로젝트에도 속하지 않는 생각은 적어 둘 자리가 없어 흩어집니다.
 ### 의도
 - 홈에 잡다한 앱 메모의 한 목록을 두고, 할 일이 되면 예정 사항의 정본인 피드백으로 옮깁니다.
 ### 종결 조건
 - 사용자는 달력 메모를 실제 연구에 쓴다.
-- 사용자가 한 맥에서 적은 메모가 다른 맥에서도 보인다.
+- 사용자가 한 맥에서 적은 메모가 다른 컴퓨터에서도 보인다.
 - 사용자는 할 일이 된 메모를 한 번에 피드백 제안으로 옮긴다.
 ### 범위 밖
 - 프로젝트에 속한 메모는 여기에 두지 않습니다. 그 프로젝트의 기록에 둡니다.
@@ -35,7 +35,7 @@ code: [apps/web/src/DayMemos.tsx, apps/server/src/routes/memos.ts, apps/server/s
 - 사용자가 잡다한 메모를 앱 밖에 두는 편이 낫다고 판단할 때.
 ### 지킬 것
 - 예정 사항의 정본은 피드백 하나입니다. 할 일이 된 메모는 피드백으로 옮기고 목록에서 뺍니다.
-- 두 맥이 따로 더하거나 고친 메모는 합칠 때 잃지 않습니다.
+- 두 컴퓨터가 따로 더하거나 고친 메모는 합칠 때 잃지 않습니다.
 - 메모는 관리자에게 보내기에 넣지 않습니다.
 - 삭제는 한 번 묻고, 그 메모만 지웁니다.
 ### 결정
@@ -48,14 +48,14 @@ code: [apps/web/src/DayMemos.tsx, apps/server/src/routes/memos.ts, apps/server/s
 - The input opens only when the user presses "＋ Write a memo" (⌘↵ saves; Esc closes it when empty). What the user was writing stays even if they leave Home.
 - Each memo has Edit · Move to a feedback suggestion · Mark done · Delete. Done memos gather in "Done n", where the user can reopen them. Delete cannot be undone, so it asks once. Only that memo goes; its text stays only in the git history of the user's personal repository.
 - When a memo becomes a to-do, press "Move to a feedback suggestion". The memo becomes a feedback "Suggestion" (part "Home › Activity calendar › Calendar memos"), leaves the list, and a "View in Feedback" link shows for a moment. Because the user pressed it themselves, it is written the same way as feedback left on the Feedback screen and is not asked about again.
-- Memos are kept as dated files in `memos/` inside the feedback folder. So they show on every Mac through the user's personal repository, and nothing is lost when two Macs add or edit memos separately (the format and why it merges safely: `docs/feedback/README.md` section 8). Without a personal repository they stay on this computer only, and they are never sent to the administrator.
+- Memos are kept as dated files in `memos/` inside the feedback folder. So they show on every Mac through the user's personal repository, and nothing is lost when two computers add or edit memos separately (the format and why it merges safely: `docs/feedback/README.md` section 8). Without a personal repository they stay on this computer only, and they are never sent to the administrator.
 ### Purpose
 - Thoughts that belong to no project have no place to be written down, so they get scattered.
 ### Intent
 - Keep one list of loose app memos on Home, and move a memo that becomes a to-do to feedback, the source of truth for planned work.
 ### Done when
 - The user actually uses calendar memos in their research.
-- A memo the user writes on one Mac shows on their other Macs.
+- A memo the user writes on one computer shows on their other Macs.
 - The user moves a memo that became a to-do to a feedback suggestion in one step.
 ### Out of scope
 - A project's memos do not go here. They go in that project's records.
@@ -63,7 +63,7 @@ code: [apps/web/src/DayMemos.tsx, apps/server/src/routes/memos.ts, apps/server/s
 - The user decides it is better to keep loose memos outside the app.
 ### Keep
 - Feedback is the one source of truth for planned work. A memo that becomes a to-do moves to feedback and leaves the list.
-- Memos that two Macs add or edit separately are not lost when they merge.
+- Memos that two computers add or edit separately are not lost when they merge.
 - Memos are never sent to the administrator.
 - Delete asks once and removes only that memo.
 ### Decisions

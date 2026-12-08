@@ -31,7 +31,7 @@ export function CentralMemoSettings({ onSaved }: { onSaved(m: string): void }) {
       <div className="ac-memo-head">
         <div className="set-name">{t('중앙 메모', 'Central memo')}</div>
         <div className="set-desc">{m?.where === 'personal'
-          ? t('앞으로 지킬 규칙처럼 오래 갈 사실. 중앙이 새 대화를 열 때 읽고, 두 맥이 함께 씁니다.', 'Lasting facts such as rules to keep. Central reads it when a new conversation opens; both Macs share it.')
+          ? t('앞으로 지킬 규칙처럼 오래 갈 사실. 중앙이 새 대화를 열 때 읽고, 두 컴퓨터가 함께 씁니다.', 'Lasting facts such as rules to keep. Central reads it when a new conversation opens; both computers share it.')
           : t('앞으로 지킬 규칙처럼 오래 갈 사실. 중앙이 새 대화를 열 때 읽고, 이 컴퓨터에만 둡니다.', 'Lasting facts such as rules to keep. Central reads it when a new conversation opens; it stays on this computer.')}</div>
       </div>
       {!m ? <p className="muted setup-row">{q.error?.message ?? t('읽는 중…', 'Reading…')}</p>

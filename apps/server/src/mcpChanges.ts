@@ -7,7 +7,7 @@ const localTime = (iso: string) => { const d = new Date(iso); const p = (n: numb
 
 /** changes_since의 답: 머리 한 줄과 바뀐 것 한 줄씩 (화면 프로젝트 정보 › 변경사항과 같은 목록) */
 export function changesText(c: Changes, limit = 40): string {
-  const head = `변경사항 ${c.items.length} · since ${localTime(c.since)} · this Mac: ${c.machine} (uncommitted edits on another Mac are not visible until committed and pulled)`
+  const head = `변경사항 ${c.items.length} · since ${localTime(c.since)} · this computer: ${c.machine} (uncommitted edits on another computer are not visible until committed and pulled)`
   if (!c.items.length) return `${head}
 Nothing changed.`
   const lines = c.items.slice(0, limit).map((i) => {
