@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 # STATUS (임시)
 
@@ -25,7 +25,9 @@ updated: 2026-12-08
   - 지침은 개발 지침과 연구 지침으로 나눈다(12/4). 연구 지침은 앱 안 연구 에이전트가 받는다.
   - 앱의 결정은 그 소개 절의 「결정」에 적는다. 따로 둔 결정 문서는 없다(12/4, 17).
 - **열린 PR.** #1008(dependabot).
-- **OS 격리.** 개인 저장소의 `planning/os-isolation-1201/handoff.md` 맨 위 「12/2 마무리」에 남은 확인 둘이 있다(할 일 20).
+- **OS 격리의 남은 확인 둘을 마쳤다 (12/9, 옛 할 일 20).** `sandboxForRun`이 만드는 설정 그대로 Agent SDK로 연구 대화를 띄워(haiku, `settingSources: []`, 이 컴퓨터의 `claude` 2.1.322) 시험했다.
+  - 격리 안에서는 HTTPS 자격을 얻지 못한다. github.com의 자격 도우미 `gh auth git-credential`은 `~/.config/gh`를 읽지 못해 실패하고, `osxkeychain`만 쓰게 해도 빈 값이 온다(창도 뜨지 않는다). 그래서 `git push --dry-run`은 인증에서 멈추고(`could not read Username`), `git ls-remote`(공개 읽기)만 된다. 격리 밖에서는 둘 다 인증되었다.
+  - 격리가 초기화에 실패하면 명령이 돌지 않는다. 거절 목록에 NUL이 든 경로를 넣어 초기화를 깨뜨리자 `echo hi > out.txt`가 「Sandbox is required but failed to initialize」로 실패하고 파일이 생기지 않았다(2.1.322 · SDK에 든 2.1.291 둘 다). 같은 설정에서 `failIfUnavailable: false`면 명령이 돌았다.
 
 ## 끝에 볼 것
 
@@ -91,7 +93,6 @@ updated: 2026-12-08
   - 개인 `planning/requirements.md` 8.1은 이 기준으로 나눠 옮긴다.
   - 정한 것(12/8 사용자): 한 절의 결정은 10개까지 둔다.
   - 정할 것: 결정을 둘 자리(소개 절 안 · `.agents/` 아래 결정 폴더 등, `.agents/` 하위 폴더 구상과 함께 새 스레드에서 정함), 규범 절의 결정을 `about`이 어떻게 줄지, 영어에 둘 칸.
-- [ ] **20 OS 격리 남은 확인 둘.** 위 handoff를 따른다.
 - [ ] **21 저장 · 동기화 재설계.** 개인 저장소의 `planning/storage-sync-1129/handoff.md`. 형제 저장소 잇기는 `planning/plan-2026-10-08-three-projects.md` §7.
 - [ ] **26 소개를 다시 쓴다 (12/4).** 12/6–8 개편으로 모든 쪽을 새 양식으로 다시 썼다. 남은 것은 9 · 16 · 17 · 37이다.
   - 글 규칙(12/5 사용자 결정): 영어는 ASD-STE100을 따른다. 한국어는 한 단어에 한 뜻을 두고, 주어 · 목적어 · 서술어를 갖춘 긍정 평서문으로 쓴다. 한 문장에 사실 하나를 적는다. 날짜와 까닭은 「결정」에 둔다.
