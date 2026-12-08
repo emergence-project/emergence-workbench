@@ -12,13 +12,14 @@ goal:
 summary:
   ko: 맥의 서비스는 main에 합친 것을 받아 빌드해 두고 쉴 때 다시 시작합니다. 화면만 바뀐 새 버전은 다시 시작 없이 바꿔 끼우고, 일하는 에이전트 대화는 20분까지 기다립니다. 자동 업데이트가 3시간 넘게 막히면 알림 종으로 알립니다. 설치판은 GitHub 릴리스를 보고 알립니다.
   en: The Mac service pulls and builds what is merged into main and restarts while idle. A new version that changes only the screen is swapped in without a restart, and working agent conversations are waited for up to 20 minutes. If automatic updates stay blocked for over 3 hours, the notice bell says so. An installed app watches GitHub releases and tells the user.
-code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/server/src/appUpdateStuck.ts, apps/server/src/restartHold.ts, apps/web/src/AppUpdate.tsx, apps/web/src/updateStuck.ts, apps/web/src/api/app.ts]
+code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/server/src/appUpdateStuck.ts, apps/server/src/restartHold.ts, apps/server/src/restartLog.ts, apps/web/src/AppUpdate.tsx, apps/web/src/updateStuck.ts, apps/web/src/api/app.ts]
 ---
 <!-- ko -->
 - 설정 › 앱 기본정보의 **업데이트**는 main에 합친 것을 받습니다. 받을 때 이번에 반영된 피드백을 함께 보여 줍니다.
 - 맥의 서비스는 10분마다 자동으로 받아 빌드해 두고, 쉴 때(입력 없이 5분, 저장할 것과 처리 중인 컴파일 · 질문이 없을 때) 다시 시작합니다. 받는 간격과 자동 · 알림만은 [동기화](#/about/settings/sync)에서 고릅니다.
 - **화면만 바뀐 새 버전**은 서버를 다시 켜지 않고 화면 파일만 바꿔 끼우므로 에이전트 대화가 끊기지 않습니다. 열린 창은 「새 화면 · 새로 고침」으로 새로 고치고, 1분 동안 입력이 없거나 창이 가려져 있으면 저절로 새로 고칩니다.
   - 저장할 것이나 보내지 않은 글(입력란에 적던 글, 다른 대화 · 기록에 적어 둔 초안)이 있는 창은 저절로 새로 고치지 않고, 그 글을 보내거나 지운 뒤에 새로 고칩니다. 앱이 새 버전으로 다시 켜졌을 때도 같아서, 그런 창은 「새 화면 · 새로 고침」으로 남습니다.
+  - 문서(`docs/` · 목표 문서 `goals/` · 맨 위의 `.md`)와 피드백만 바뀐 새 버전도 화면만 바뀐 것과 같이 다시 켜지 않습니다.
   - 주제 · 프로젝트 · 사람 · 책 고치기 창과 맡기기 창은 Esc · 바깥 누르기 · 취소로 닫아도 고치던 입력란이 남아, 다시 열면 이어 씁니다. 그 사이 다른 곳에서 그 칸이 바뀌었으면 새 값으로 엽니다.
 - **서버가 바뀐 새 버전**은 일하는 에이전트 대화(중앙 포함)가 있으면 「업데이트 대기 중 (일하는 대화 n개 끝나면 다시 시작, 늦어도 hh:mm)」으로 기다렸다가, 모두 쉬면 저절로 다시 시작합니다.
   - 차례가 도는 대화는 기다리기 시작한 때부터 20분까지만 기다립니다. 넘으면 「지금 다시 시작」과 같은 길로 다시 켠 뒤 같은 대화로 이어 갑니다. 20분은 새 버전이 준비된 때가 아니라 기다리기 시작한 때(창이 없고 5분 동안 쓰지 않았거나, 창에서 다시 시작을 청한 때)부터 셉니다.
@@ -30,6 +31,7 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
   - 다시 시작을 건 뒤에는 앱이 꺼질 때까지 줄을 쥐어, 그 틈에 시작한 차례가 끊긴 채 남지 않습니다.
   - 다른 기기가 1분마다 보내는 기기 알림은 「쓰는 중」으로 세지 않습니다. 그래서 서버 컴퓨터도 창이 없고 5분 동안 쓰지 않으면 저절로 다시 시작합니다.
   - 스스로 다시 시작할 수 없는 앱(서비스로 돌지 않음)은 기다리지 않습니다.
+- **다시 켜기 기록.** 새 버전이 준비됐는데 다시 켜지 않은 까닭(열린 창 · 쓰는 중 · 일하는 대화 · 처리 중인 일), 기다림의 시작과 끝, 다시 켠 때와 그 계기를 시각과 함께 서비스 로그(`pnpm service:logs`)에 한 줄씩 남깁니다. 같은 까닭은 바뀔 때만 적습니다.
 - 「지금 다시 시작」으로 바로 다시 시작할 수도 있습니다. 돌던 대화는 다시 켜진 뒤 이어 가고, 뒤에서 돌던 계산은 끝납니다.
 - 저절로 다시 시작하는 것도 「지금 다시 시작」처럼 새 버전의 화면 빌드가 준비된 뒤에만 합니다. 받았는데 빌드가 아직이면 「새 버전 없음」이 아니라 빌드가 준비되지 않았다고 알립니다.
 - 받아 빌드해 둔 새 버전이 다시 켜지기를 기다리는 동안에는 설정을 열지 않아도 알림 종 › 새 소식에 「새 버전이 준비됐습니다 · #n」 줄과 「지금 다시 켜기」가 있습니다.
@@ -74,12 +76,15 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 - 2026-12-01 자동 업데이트가 3시간 넘게 막혀 있으면 알림 종의 답할 것으로 알리고(#884), 그 줄을 답할 것 맨 위에 고정한다(#889).
 - 2026-12-01 업데이트를 기다리는 동안에도 중앙 대화와 사용자가 입력란에서 보낸 말은 바로 시작한다(#940).
 - 2026-12-02 에이전트 대화가 일하는 동안은 앱을 켠 뒤 45분이 지나야 저절로 업데이트해 다시 켠다(#970).
+- 2026-12-08 다시 켜기를 미룬 까닭과 다시 켠 때를 서비스 로그에 남긴다(사용자 결정 12/5). 까닭: 12/4에 서버 맥이 새 버전을 받아 두고 9시간 반 동안 다시 켜지 않았는데, 기록이 없어 까닭을 찾지 못했다.
+- 2026-12-08 목표 문서(`goals/`)만 바뀐 새 버전은 다시 켜지 않는다(사용자 결정 12/5). 서버가 읽지 않는 문서다.
 
 <!-- en -->
 - **Update** in Settings › About the app pulls what is merged into main. When it pulls, it also shows the feedback that this update ships.
 - The Mac service pulls and builds automatically every 10 minutes and restarts while idle (5 minutes without input, with nothing to save and no compile or question in progress). How often it pulls, and automatic or notify only, are set in [Sync](#/about/settings/sync).
 - **A new version that changes only the screen** swaps the screen files in without restarting the server, so agent conversations are not cut. Open windows refresh with "New screen · Refresh", and refresh on their own after a minute without input or while hidden.
   - A window with something to save or unsent text (text in an input, drafts in another conversation or record) does not refresh on its own; it refreshes after the user sends or deletes that text. The same holds when the app restarts with a new version: such windows stay with "New screen · Refresh".
+  - A new version that changes only documents (`docs/`, goal documents `goals/`, top-level `.md`) and feedback also does not restart, like one that changes only the screen.
   - The edit dialogs for topics, projects, people and books, and the delegate dialog, keep what the user was typing when closed with Esc, a click outside or Cancel, so they continue when they reopen them. If the field changed elsewhere in the meantime, it opens with the new value.
 - **A new version that changes the server** waits while agent conversations are working (Central included), showing "Waiting to update (restarts when n working conversations finish, at the latest hh:mm)", and restarts on its own once they are all idle.
   - Conversations with a running turn are waited for only up to 20 minutes from when the wait started. After that the app restarts the same way as "Restart now" and continues the same conversations. The 20 minutes count from when the wait started (no window and 5 minutes unused, or a restart requested from a window), not from when the new version was ready.
@@ -91,6 +96,7 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
   - Once a restart is set off, the app holds the queue until it shuts down, so no turn started in that gap is left cut.
   - The device notices other devices send every minute do not count as "in use", so the server computer also restarts on its own when it has no window and has not been used for 5 minutes.
   - An app that cannot restart itself (not running as a service) does not wait.
+- **Restart log.** When a new version is ready but the app does not restart, the reason (an open window, recent use, working conversations, work in progress), the start and end of a wait, and each restart with what set it off are written one line each, with the time, to the service log (`pnpm service:logs`). The same reason is written again only when it changes.
 - "Restart now" restarts at once. Running conversations continue after the restart, and background computations end.
 - Like "Restart now", an automatic restart happens only after the new version's screen build is ready. If the pull is done but the build is not, the app says the build is not ready, not "No new version".
 - While a built new version waits for a restart, the notice bell › News has a "New version ready · #n" row and "Restart now", without opening Settings.
@@ -135,3 +141,5 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 - 2026-12-01 If automatic updates stay blocked for over 3 hours, To answer in the notice bell says so (#884), and that row is pinned at the top of To answer (#889).
 - 2026-12-01 Even while waiting for an update, Central and what the user sends from the input start right away (#940).
 - 2026-12-02 While agent conversations work, the app updates and restarts on its own only 45 minutes after it started (#970).
+- 2026-12-08 Why a restart was put off, and when the app restarted, are written to the service log (user decision 12/5). Reason: on 12/4 the server Mac kept a pulled new version for nine and a half hours without restarting, and nothing recorded why.
+- 2026-12-08 A new version that changes only goal documents (`goals/`) does not restart (user decision 12/5). The server does not read them.

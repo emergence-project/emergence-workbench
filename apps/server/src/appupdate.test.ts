@@ -199,7 +199,7 @@ describe('앱 업데이트', () => {
   })
 
   it('화면만 바뀐 새 버전은 다시 시작하지 않고 dist를 바꿔 끼우며, 옛 화면의 조각도 남긴다 (11/19 "에이전트가 동작하면서 업데이트")', async () => {
-    expect(webOnlyPaths(['apps/web/src/App.tsx', 'docs/ports/x.md', 'feedback/status.yaml', 'README.md', ''])).toBe(true)
+    expect(webOnlyPaths(['apps/web/src/App.tsx', 'docs/ports/x.md', 'goals/2026-12-05-x.md', 'feedback/status.yaml', 'README.md', ''])).toBe(true)
     for (const p of ['apps/web/package.json', 'apps/server/src/app.ts', 'packages/core/src/x.ts', 'pnpm-lock.yaml', 'package.json', 'scripts/x.mjs']) expect(webOnlyPaths(['apps/web/src/App.tsx', p])).toBe(false)
 
     const g = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd }).toString().trim()
