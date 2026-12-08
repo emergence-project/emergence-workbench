@@ -18,10 +18,10 @@ import { Button, IconButton, TextButton } from './parts/Button'
  * 좁은 칸이라 전 · 후를 위아래로 두고, 승인 · 되돌리기 · 고치기는 수정 검토 화면과 같은 일을 한다(같은 API).
  * 내가 쓴 문단을 고친 것은 파일에 쓰이지 않고 제안으로 남는다(agentSuggest). 에이전트 대화에서는 그 제안 카드도 여기에 보이고 (11/23: 펼치면 비어 보였다),
  * 기록 칸에서는(cards = false, 12/1 사용자 결정 「기록 = 대화, 정할 고침은 수정 검토」) 카드 대신 몇 개가 어디서 기다리는지 한 줄로 알린다.
- * 에이전트 대화에서도 카드는 그 대화가 진행 중일 때(live)만 둔다 (12/8 사용자 결정 #925): 진행 중이면 대화에서 바로 답하고,
- * 아니면 「수정 검토에서 보기 ›」 한 줄이 그 노트를 열고 오른쪽 「수정 검토」 칸의 그 제안으로 간다
+ * 에이전트 대화에서도 카드는 그 대화가 진행 중일 때만 둔다 (12/8 사용자 결정 #925, 12/9 「진행 중 = 보관하지 않은 대화」): 진행 중이면 대화에서 바로 답하고,
+ * 보관한 대화(archived, 다른 컴퓨터의 대화도)면 「수정 검토에서 보기 ›」 한 줄이 그 노트를 열고 오른쪽 「수정 검토」 칸의 그 제안으로 간다
  */
-export function InlineEdits({ rid, files, cards = true, live = false }: { rid: string; files: string[]; cards?: boolean; live?: boolean }) {
+export function InlineEdits({ rid, files, cards = true, archived = false }: { rid: string; files: string[]; cards?: boolean; archived?: boolean }) {
   const edits = useAgentEdits(rid).data, reviews = edits?.reviews
   const options = useConceptRender(rid)
   // 옛 배치(notes/)와 주제 폴더 경로가 섞여도 노트 폴더 이름으로 맞춘다 (수정 검토의 고친 대화 줄과 같게)
@@ -32,7 +32,7 @@ export function InlineEdits({ rid, files, cards = true, live = false }: { rid: s
   if (!reviews) return <p className="muted ie-empty">…</p>
   const first = held[0]
   const openHeld = () => { if (first?.target.kind !== 'note') return; go({ page: 'part', rid, file: first.target.file }); openSuggestionReview(first.id) }
-  if (held.length) return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} k={r.key} title={r.title} rid={rid} />)}{cards && live
+  if (held.length) return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} k={r.key} title={r.title} rid={rid} />)}{cards && !archived
     ? held.map((s) => <SuggestionCard key={s.id} s={s} rid={rid} options={options} />)
     : cards
       ? <p className="muted ie-held" data-ui="대화 안 제안 안내">{t(`내 문단에 대한 제안 ${held.length}개가 기다립니다.`, `Waiting: ${plural(held.length, 'suggestion')} on your paragraphs.`)} <TextButton type="button" data-ui="대화 안 제안 열기" onClick={openHeld}>{t('수정 검토에서 보기', 'Open in edit review')} ›</TextButton></p>

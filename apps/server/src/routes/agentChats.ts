@@ -34,7 +34,9 @@ import { chatCap, chatRoom, MemoryGauge } from '../appMemory.js'
 import { machineName } from '../backup.js'
 import { publishFeedback } from '../feedback.js'
 import { remoteServer } from '../serverRelay.js'
-import { claimedElsewhere, claimFeedback, releaseClaims } from '../feedbackClaims.js'
+import { claimedElsewhere, claimFeedback, readClaims, releaseClaims } from '../feedbackClaims.js'
+import { keysOf } from '../feedbackGroups.js'
+import { otherDevices } from '../devices.js'
 import { hubOf } from '../deviceServer.js'
 import { agentAnswer } from '../ask.js'
 import { agentLang, t, HERE } from '../i18n.js'
@@ -346,13 +348,20 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     return chats.takeFeedback(b.key, b.me)
   })
   app.post('/api/agent-feedback/answer', replies(C.FeedbackAnswered), async (req): Promise<C.FeedbackAnswered> => chats.agentFeedbackAnswer(parseBody(C.AgentFeedbackAnswerBody, req.body)))
-  // 맡음 풀기 (12/8 #926): pnpm agent:feedback --release와 같다. 이 이름(me)의 맡음만 푼다 (다른 이름 · 앱 대화의 맡음은 그대로). 개인 저장소가 있으면 올린다
+  // 맡음 풀기 (12/8 #926): pnpm agent:feedback --release와 같다. 이 이름(me)의 맡음만 푼다 (다른 이름 · 앱 대화의 맡음은 그대로). 개인 저장소가 있으면 받은 뒤 풀고 올린다.
+  // 12/9: 컴퓨터 이름(이 컴퓨터 · 개인 저장소에 적힌 다른 컴퓨터)은 앱 대화가 맡을 때 쓰는 이름이라 받지 않고, 이 컴퓨터의 대화가 맡은 키는 이름이 같아도 그대로 둔다
   app.post('/api/agent-feedback/release', replies(C.AgentFeedbackReleased), async (req): Promise<C.AgentFeedbackReleased> => {
     const b = parseBody(C.AgentFeedbackReleaseBody, req.body)
     if (!fbDir) throw new WorkbenchError(400, t('피드백 폴더가 없습니다', 'There is no feedback folder'))
-    const released = releaseClaims(fbDir, b.key ? [b.key] : null, b.me)
-    const shared = released > 0 && !!(claims && !('local' in claims)) && await publishFeedback(fbDir).then(() => true, () => false)
-    return { released, shared }
+    const here = machineName()
+    const devices = ctx.opts.backup ? otherDevices(ctx.opts.backup.dir, here).map((d) => d.name) : []
+    if (b.me === here || devices.includes(b.me)) throw new WorkbenchError(400, t('컴퓨터 이름의 맡음은 풀 수 없습니다. 앱 밖 에이전트가 맡을 때 쓴 이름을 주세요', 'Claims under a computer name cannot be released here. Give the name the outside agent used when it took the items'))
+    const shared = !!(claims && !('local' in claims))
+    if (shared) await pull?.().catch(() => undefined)
+    const inApp = new Set(chats.list().flatMap((c) => keysOf(c)))
+    const mine = Object.entries(readClaims(fbDir)).filter(([k, c]) => c?.machine === b.me && (!b.key || k === b.key) && !inApp.has(k)).map(([k]) => k)
+    const released = mine.length ? releaseClaims(fbDir, mine, b.me) : 0
+    return { released, shared: released > 0 && shared && await publishFeedback(fbDir).then(() => true, () => false) }
   })
 
   registerAgentCentral(app, chats, ctx)

@@ -8,8 +8,8 @@ import { conceptRecordTarget, LIBRARY_RID, parseNoteFixes } from '@rw/core'
 import { agentWrite, AgentEditStore, decide, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type TargetIo } from '../agentEdits.js'
 import { cleanBeforeAgent, commitAgentWrite, commitTakenSuggestion } from '../agentCommit.js'
 import { CLAIM_MIN, decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
-import { OPINION_QUIET_MS, opinionChat, opinionMemo, opinionMessage, queuedOpinionAt, tookOpinion, turnOver } from '../agentSuggestChat.js'
-import { ReviseState } from '../agentSuggestRevise.js'
+import { OPINION_QUIET_MS, opinionChat, opinionMemo, opinionMessage, turnOver } from '../agentSuggestChat.js'
+import { ReviseState, type Revising } from '../agentSuggestRevise.js'
 import { answeredBy, appendAnswer, askPrompt, claudeRunner, questionRunner } from '../ask.js'
 import { addComment, commentSourceFile, readComments } from '../comments.js'
 import { readConceptMd } from '../conceptNotes.js'
@@ -115,41 +115,51 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
 
   /**
    * 맡을 시간 (12/8 사용자 결정 #928 「중앙 · 다른 컴퓨터 대화가 만든 제안의 의견은 그 제안을 만든 대화가 고친다. 일정 시간 안에 맡지 않으면
-   * 맡음이 풀려 다른 대화가 맡을 수 있다(시간은 만들 때 정한다)」). 의견을 보낸 대화가 그 의견을 읽기 시작하면 맡은 것이다(tookOpinion).
-   * 제안을 만들 때 적은 시간(claimMin, 기본 30분) 안에 맡지 않으면, 아직 다음 차례를 기다리는 의견 줄을 그 대화에서 거두고 이 컴퓨터의 한 번짜리 실행이 맡는다.
-   * 시간과 보낸 의견은 앱 설정 폴더(revise-<h>.json)에 남아 앱을 다시 켜도 이어진다
+   * 맡음이 풀려 다른 대화가 맡을 수 있다」, 12/9 「시간은 늘 30분」). 의견을 보낸 대화의 에이전트가 그 지시를 읽으면 맡은 것이다 (agentChats.messageState).
+   * 30분 안에 맡지 않으면 그 대화에서 의견을 거두고(줄을 지우고 거둔 까닭을 한 줄 남긴다) 이 컴퓨터의 한 번짜리 실행이 맡는다.
+   * 거두지 못하면(일하는 중에 넘겨 에이전트가 가져갔지만 아직 읽지 않음) 한 번짜리 실행을 시작하지 않고 다시 기다린다: 두 에이전트가 같은 제안을 함께 고치지 않게.
+   * 맡은 차례가 읽지 못하고 끝나 의견이 다시 다음 차례를 기다리면 맡음을 거두고 그 시간을 다시 건다.
+   * 시간 · 보낸 의견 · 넘긴 글 · 의견 줄의 시각은 앱 설정 폴더(revise-<h>.json)에 남아 앱을 다시 켜도 이어진다
    */
+  const claimMs = () => opts.opinionClaimMs ?? CLAIM_MIN * 60_000
   const claimTimers = new Map<string, NodeJS.Timeout>()
   app.addHook('onClose', async () => { for (const x of claimTimers.values()) clearTimeout(x); claimTimers.clear() })
-  const shownOf = (s: Suggestion, text: string) => opinionMessage(s, text).shown
-  const chatNow = (id: string) => (ctx.agentChats?.list().some((x) => x.id === id) ? ctx.agentChats.get(id) : undefined)
+  /** 보낸 의견이 그 대화에서 어떤 상태인가. 넘긴 글이나 줄을 모르면(줄을 적기 전) 맡은 것으로 본다 */
+  const stateOf = (r: Revising): 'waiting' | 'taken' | 'gone' =>
+    !r.chat || !ctx.agentChats ? 'gone' : !r.prompt || !r.line ? 'taken' : ctx.agentChats.messageState(r.chat.id, r.prompt, r.line)
+  const suggestionOf = (id: string) => (store().read(true).suggestions ?? []).find((x) => x.id === id)
   function armClaim(id: string, until: string): void {
     clearTimeout(claimTimers.get(id))
     const wait = Math.max(0, new Date(until).getTime() - Date.now())
     claimTimers.set(id, setTimeout(() => { claimTimers.delete(id); void releaseLate(id).catch((e: unknown) => app.log.warn(e, '맡지 않은 의견을 풀지 못함')) }, Number.isFinite(wait) ? wait : 0).unref())
   }
-  /** 그 대화가 맡은 의견을 적는다 (맡을 시간이 더는 걸리지 않는다) */
+  const unarm = (id: string) => { clearTimeout(claimTimers.get(id)); claimTimers.delete(id) }
+  /** 그 대화가 의견을 맡았는지 다시 본다: 읽었으면 맡음으로, 맡았던 의견이 다시 다음 차례를 기다리면 맡음을 거두고 시간을 다시 건다 */
   function noteTaken(chatId: string): void {
-    const c = chatNow(chatId)
-    if (!c) return
-    const all = store().read(true).suggestions ?? []
     for (const [id, r] of revising) {
-      if (r.chat?.id !== chatId || r.taken || !r.text) continue
-      const s = all.find((x) => x.id === id)
-      if (s && tookOpinion(c, shownOf(s, r.text))) { revising.set(id, { ...r, taken: true }); clearTimeout(claimTimers.get(id)); claimTimers.delete(id); void notify(s.target) }
+      if (r.chat?.id !== chatId || !r.until || !r.line) continue
+      const st = stateOf(r)
+      if (st === 'taken' && !r.taken) { revising.set(id, { ...r, taken: true }); unarm(id) }
+      else if (st === 'waiting' && r.taken) { const { taken: _, ...rest } = r; revising.set(id, rest); armClaim(id, r.until) }
+      else continue
+      const s = suggestionOf(id)
+      if (s) void notify(s.target)
     }
   }
+  /** 거둔 의견 줄 대신 대화에 남기는 한 줄 */
+  const withdrawnNote = () => t(`정한 시간(${CLAIM_MIN}분) 안에 맡지 않아 이 의견을 거뒀습니다. 이 컴퓨터의 에이전트가 고칩니다`, `Withdrew this comment because it was not taken within the set time (${CLAIM_MIN} minutes). An agent on this computer will revise the suggestion`)
   async function releaseLate(id: string): Promise<void> {
     const r = revising.get(id)
     if (!r?.chat || r.taken) return
-    const s = (store().read(true).suggestions ?? []).find((x) => x.id === id)
+    const s = suggestionOf(id)
     if (!s || s.at !== r.at) { revising.delete(id); return } // 그사이 새 글이 왔거나 승인 · 거절했다
-    const c = chatNow(r.chat.id)
-    const shown = r.text ? shownOf(s, r.text) : undefined
-    if (c && shown && tookOpinion(c, shown)) { revising.set(id, { ...r, taken: true }); return }
-    // 다음 차례를 기다리는 의견 줄은 거둔다: 두 에이전트가 같은 제안을 함께 고치지 않게
-    const at = c && shown ? queuedOpinionAt(c, shown) : -1
-    if (at >= 0) { try { ctx.agentChats?.unqueue(r.chat.id, at) } catch (e) { app.log.warn(e, '맡지 않은 의견 줄을 거두지 못함') } }
+    const st = stateOf(r)
+    if (st === 'taken') { revising.set(id, { ...r, taken: true }); await notify(s.target); return } // 늦게 맡았다: 카드의 「…까지」를 지운다
+    // 아직 읽지 않은 의견은 거둔다. 거두지 못하면(에이전트가 가져갔지만 아직 읽지 않음) 한 번짜리 실행을 시작하지 않고 조금 뒤 다시 본다
+    if (st === 'waiting' && !(r.prompt && r.line && ctx.agentChats?.withdraw(r.chat.id, r.prompt, r.line, withdrawnNote()))) {
+      armClaim(id, new Date(Date.now() + Math.min(60_000, claimMs())).toISOString())
+      return
+    }
     revising.delete(id)
     if (!r.text) {
       reviseFailed.set(id, { why: t('제안을 만든 대화가 시간 안에 의견을 맡지 않았습니다. 의견을 다시 보내 주세요', 'The conversation that made this suggestion did not take the comment in time. Send the comment again') })
@@ -294,14 +304,16 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     if (revising.has(s.id)) throw new WorkbenchError(409, t('이 제안은 지금 다시 쓰는 중입니다. 끝난 뒤에 보내 주세요', 'This suggestion is being rewritten. Send again when it is done'))
     const origin = opinionChat(ctx.agentChats, s)
     if (origin && ctx.agentChats) {
-      // 그 대화가 맡을 시간: 제안을 만들 때 적은 것 (12/8 #928)
-      const until = new Date(Date.now() + (s.claimMin ?? CLAIM_MIN) * 60_000).toISOString()
-      revising.set(s.id, { chat: origin, at: s.at, until, text })
+      // 그 대화가 맡을 시간: 늘 30분 (12/9). 보낸 그대로(넘긴 글 · 의견 줄의 시각) 적어 두고 그것으로 찾는다
+      const until = new Date(Date.now() + claimMs()).toISOString()
+      const m = opinionMessage(s, text)
+      revising.set(s.id, { chat: origin, at: s.at, until, text, prompt: m.prompt })
       try {
-        const m = opinionMessage(s, text)
         const c = ctx.agentChats.send(origin.id, { text: m.shown }, m.prompt)
-        if (tookOpinion(c, m.shown)) revising.set(s.id, { chat: origin, at: s.at, taken: true, text })
-        else armClaim(s.id, until)
+        const line = [...c.items].reverse().find((x) => x.kind === 'user' && x.text === m.shown)?.at
+        const r: Revising = { chat: origin, at: s.at, until, text, prompt: m.prompt, ...(line && { line }) }
+        if (stateOf(r) === 'taken') revising.set(s.id, { ...r, taken: true })
+        else { revising.set(s.id, r); armClaim(s.id, until) }
         reviseFailed.delete(s.id)
         const file = memoOf(s, text)
         await notify(s.target)

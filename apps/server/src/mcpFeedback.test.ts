@@ -13,14 +13,16 @@ import { buildApp } from './app.js'
 import { sampleAppWork } from './appWorktree.js'
 import { judge, type PolicyCtx } from './agentChats.js'
 import { isResearchWrite } from './mcpToolKinds.js'
+import { machineName } from './backup.js'
+import { thisDevice, writeDevice } from './devices.js'
 
 useSampleApp()
 
 const textOf = (r: Awaited<ReturnType<Client['callTool']>>) => (r.content as { type: string; text: string }[])[0]!.text
 
-async function setup(name: string) {
+async function setup(name: string, more: Partial<Parameters<typeof buildApp>[0]> = {}) {
   const dir = path.join(tmp, `feedback-${name}`)
-  const fb = buildApp({ configDir: path.join(tmp, `config-${name}`), feedbackDir: dir, agentApp: sampleAppWork(path.join(tmp, `wt-${name}`)), agentRunner: async function* () { yield { type: 'session', id: 's1' }; yield { type: 'text', text: 'ok' }; yield { type: 'result', ok: true } } })
+  const fb = buildApp({ ...more, configDir: path.join(tmp, `config-${name}`), feedbackDir: dir, agentApp: sampleAppWork(path.join(tmp, `wt-${name}`)), agentRunner: async function* () { yield { type: 'session', id: 's1' }; yield { type: 'text', text: 'ok' }; yield { type: 'result', ok: true } } })
   const f = (async (input: string | URL, init?: RequestInit) => {
     const u = new URL(String(input))
     const res = await fb.inject({ method: init?.method === 'POST' ? 'POST' : 'GET', url: u.pathname + u.search, ...(init?.body !== undefined && { payload: String(init.body), headers: { 'content-type': 'application/json' } }) })
@@ -131,6 +133,30 @@ describe('앱 밖 에이전트의 피드백 도구 (12/1)', () => {
     expect(textOf(await c.callTool({ name: 'feedback_release', arguments: { me: 'agent-test' } }))).toBe('Nothing is taken as agent-test.')
     // 푼 항목은 다시 맡을 수 있다
     expect(textOf(await c.callTool({ name: 'feedback_read', arguments: { key: k1, take: true, me: 'agent-again' } }))).toMatch(/^Taken as agent-again/)
+    await fb.close()
+  })
+
+  it('맡음 풀기는 컴퓨터 이름을 받지 않고, 이 컴퓨터의 대화가 맡은 항목은 이름이 같아도 그대로 둔다 (12/9 #928 지적 5)', async () => {
+    const backup = path.join(tmp, 'backup-mcp-release-guard')
+    writeDevice(backup, thisDevice('other-mac', undefined))
+    const { fb, c, dir, add, claims } = await setup('mcp-release-guard', { backup: { dir: backup, remote: null } })
+    const k1 = await add('질문', '달력의 주는 어디서 시작하나요?')
+    const k2 = await add('질문', '달력의 오늘은 어떻게 보이나요?')
+    // k2는 이 컴퓨터의 피드백 대화가 맡았다
+    expect((await fb.inject({ method: 'POST', url: '/api/feedback/hand-off', payload: { key: k2 } })).statusCode).toBe(200)
+    const at = new Date(), until = new Date(at.getTime() + 3600_000).toISOString()
+    fs.writeFileSync(path.join(dir, 'handoff.yaml'), YAML.stringify({ [k1]: { machine: 'agent-test', at: at.toISOString(), until }, [k2]: { machine: 'agent-test', at: at.toISOString(), until } }))
+    // 이 컴퓨터 · 다른 컴퓨터의 이름은 거절한다 (앱 대화가 맡을 때 쓰는 이름)
+    for (const me of [machineName(), 'other-mac']) {
+      const r = await c.callTool({ name: 'feedback_release', arguments: { me } })
+      expect(r.isError, me).toBe(true)
+      expect(textOf(r)).toMatch(/^400 /)
+    }
+    expect(Object.keys(claims()).sort()).toEqual([k1, k2].sort())
+    // 이 이름의 맡음 가운데 앱 대화가 맡은 k2는 두고 k1만 푼다
+    expect(textOf(await c.callTool({ name: 'feedback_release', arguments: { me: 'agent-test' } }))).toBe('Released 1 item taken as agent-test.')
+    expect(Object.keys(claims())).toEqual([k2])
+    expect(textOf(await c.callTool({ name: 'feedback_release', arguments: { key: k2, me: 'agent-test' } }))).toMatch(/^Nothing is taken as agent-test/)
     await fb.close()
   })
 

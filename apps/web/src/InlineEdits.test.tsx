@@ -11,7 +11,7 @@ import { qk } from './queries'
 import { SuggestionCard } from './SuggestionReview'
 
 const RID = 'p'
-const s: EditSuggestion = { id: 's1', key: `note:${RID}:workbench/notes/talk/note.md`, target: { kind: 'note', rid: RID, file: 'workbench/notes/talk/note.md' }, title: 'Talk', before: 'Alpha.', after: 'Alpha, sharper.', by: 'codex', at: '2026-12-08T10:00:00.000Z', chat: 'c1', claimMin: 30 }
+const s: EditSuggestion = { id: 's1', key: `note:${RID}:workbench/notes/talk/note.md`, target: { kind: 'note', rid: RID, file: 'workbench/notes/talk/note.md' }, title: 'Talk', before: 'Alpha.', after: 'Alpha, sharper.', by: 'codex', at: '2026-12-08T10:00:00.000Z', chat: 'c1' }
 const list: EditList = { reviews: [], attempts: [], suggestions: [s] }
 const render = (x: ReactNode) => {
   const client = new QueryClient()
@@ -20,20 +20,20 @@ const render = (x: ReactNode) => {
 }
 
 describe('대화의 노트 고침 줄에 펼친 제안', () => {
-  it('대화가 진행 중이면 판단 카드를 그대로 두어 대화에서 바로 답한다', () => {
-    const html = render(<InlineEdits rid={RID} files={[s.target.kind === 'note' ? s.target.file : '']} live />)
+  it('보관하지 않은 대화(진행 중)면 판단 카드를 그대로 두어 대화에서 바로 답한다 (12/9: 쉬는 대화도)', () => {
+    const html = render(<InlineEdits rid={RID} files={[s.target.kind === 'note' ? s.target.file : '']} />)
     expect(html).toContain('data-ui="제안"')
     expect(html).toContain('data-ui="제안 받기"')
     expect(html).not.toContain('대화 안 제안 안내')
   })
-  it('진행 중이 아니면 카드 대신 「수정 검토에서 보기 ›」 한 줄', () => {
-    const html = render(<InlineEdits rid={RID} files={['workbench/notes/talk/note.md']} />)
+  it('보관한 대화면 카드 대신 「수정 검토에서 보기 ›」 한 줄', () => {
+    const html = render(<InlineEdits rid={RID} files={['workbench/notes/talk/note.md']} archived />)
     expect(html).not.toContain('data-ui="제안"')
     expect(html).toContain('data-ui="대화 안 제안 안내"')
     expect(html).toMatch(/data-ui="대화 안 제안 열기"[^>]*>수정 검토에서 보기 ›/)
   })
   it('기록 칸은 예전처럼 수정 검토 화면으로 가는 한 줄', () => {
-    const html = render(<InlineEdits rid={RID} files={['workbench/notes/talk/note.md']} cards={false} live />)
+    const html = render(<InlineEdits rid={RID} files={['workbench/notes/talk/note.md']} cards={false} />)
     expect(html).toContain('data-ui="기록 안 제안 안내"')
     expect(html).not.toContain('data-ui="제안"')
   })

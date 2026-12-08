@@ -36,11 +36,10 @@ export const EditReview = z.object({
  * 서버가 목록을 줄 때 붙이는 값이고 저장하지 않는다 (앱을 다시 켜면 사라진다).
  * chat (12/1 「다시 제안은 그 제안을 만든 대화로」): 이 제안을 만든 앱 안 에이전트 대화의 id (저장한다. 앱 밖 에이전트나 예전 제안은 없음).
  * reviseChat: 의견을 그 대화에 보냈을 때 그 대화 (카드의 「대화 보기」). 없이 revising이면 원래 대화가 없어 한 번짜리 실행이 고치는 중
- * claimMin (12/8 사용자 결정 #928 「일정 시간 안에 맡지 않으면 맡음이 풀린다. 시간은 만들 때 정한다」): 이 제안을 만든 대화가 의견을 맡을 시간(분). 만들 때 적는다(저장한다)
- * reviseUntil: 의견을 그 대화에 보냈고 그 대화가 아직 맡지 않았을 때, 이때까지 맡지 않으면 이 컴퓨터의 한 번짜리 실행이 고친다
+ * reviseUntil (12/8 · 12/9 사용자 결정 #928, 맡을 시간은 늘 30분): 의견을 그 대화에 보냈고 그 대화가 아직 맡지 않았을 때, 이때까지 맡지 않으면 의견을 거두고 이 컴퓨터의 한 번짜리 실행이 고친다
  * reviseReleased: 그 대화가 시간 안에 맡지 않아 한 번짜리 실행이 고치는 중 (revising과 함께)
  */
-export const EditSuggestion = z.object({ id: z.string(), key: z.string(), target: EditTarget, title: z.string(), before: z.string(), after: z.string(), section: z.string().optional(), reason: z.string().optional(), by: z.string().optional(), at: z.string(), chat: z.string().optional(), claimMin: z.number().optional(), revising: z.boolean().optional(), reviseError: z.string().optional(), reviseChat: z.object({ id: z.string(), rid: z.string() }).strict().optional(), reviseUntil: z.string().optional(), reviseReleased: z.boolean().optional() }).strict()
+export const EditSuggestion = z.object({ id: z.string(), key: z.string(), target: EditTarget, title: z.string(), before: z.string(), after: z.string(), section: z.string().optional(), reason: z.string().optional(), by: z.string().optional(), at: z.string(), chat: z.string().optional(), revising: z.boolean().optional(), reviseError: z.string().optional(), reviseChat: z.object({ id: z.string(), rid: z.string() }).strict().optional(), reviseUntil: z.string().optional(), reviseReleased: z.boolean().optional() }).strict()
 /** GET /agent-edits */
 export const EditList = z.object({ reviews: z.array(EditReviewRow), attempts: z.array(EditAttempt), suggestions: z.array(EditSuggestion) }).strict()
 /** GET /agent-edits/suggestions?scope= (프로젝트 id 또는 노트 key) */
@@ -82,8 +81,6 @@ export const WriteBody = z.object({
   summary: z.string().optional(),
   /** 앱 안 에이전트 대화에서 온 쓰기면 그 대화 id (앱 MCP가 붙인다). 제안이 생기면 함께 적어 의견을 그 대화로 보낸다 */
   chat: z.string().max(200).optional(),
-  /** 제안이 생기면 그 대화가 의견을 맡을 시간 (분, 12/8 #928). 없으면 30분 (agentSuggest.ts CLAIM_MIN) */
-  claimMin: z.number().positive().max(24 * 60).optional(),
 })
 
 export type EditTarget = z.infer<typeof EditTarget>

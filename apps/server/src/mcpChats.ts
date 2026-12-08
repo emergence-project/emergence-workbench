@@ -344,7 +344,7 @@ function registerFeedbackTools(server: McpServer, o: Parameters<typeof registerC
   })
   server.registerTool('feedback_release', {
     title: 'Release taken feedback',
-    description: 'Release the items you took under your name in handoff.yaml (like pnpm agent:feedback --release), when you end without handling them, so the app or another agent can take them right away instead of waiting 3 hours. key = release that item only; without key every item taken under your name is released. Items another name or an app conversation took are not touched.',
+    description: 'Release the items you took under your name in handoff.yaml (like pnpm agent:feedback --release), when you end without handling them, so the app or another agent can take them right away instead of waiting 3 hours. key = release that item only; without key every item taken under your name is released. Items another name or an app conversation took are not touched. A computer name (the name app conversations take items under) is refused.',
     inputSchema: { key: keyArg.optional(), me: meArg },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async ({ key, me: name }) => {

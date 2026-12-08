@@ -158,6 +158,8 @@ export interface AppOptions {
   ask?: AskRunner
   /** false면 에이전트 저장을 에이전트 이름으로 커밋해 올리지 않는다 (agentCommit.ts, 테스트) */
   agentCommits?: boolean
+  /** 제안을 만든 대화가 의견을 맡을 시간 (밀리초, 테스트). 없으면 CLAIM_MIN분 (agentSuggest.ts, routes/agentEdits.ts) */
+  opinionClaimMs?: number
   /** 분류 전 기록을 나눌 작은 모델 (테스트에서는 가짜 실행기로 바꿈) */
   classify?: AskRunner
   /** 등록 창의 GitHub 저장소 목록이 쓰는 gh·로그인·GitHub API (테스트에서 바꿈) */

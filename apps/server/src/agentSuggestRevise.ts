@@ -12,9 +12,11 @@ export type InChat = { id: string; rid: string }
 /**
  * 다시 쓰는 중: chat = 의견을 보낸 대화(없으면 한 번짜리 실행), at = 보낼 때 제안의 시각(그 뒤 바뀌면 새 글이 온 것).
  * 12/8 #928 맡을 시간: until = 그 대화가 이때까지 의견을 맡지(읽기 시작하지) 않으면 맡음이 풀린다, taken = 그 대화가 맡았다,
- * text = 보낸 의견(풀리면 한 번짜리 실행에 넘긴다), released = 풀려서 한 번짜리 실행이 고치는 중
+ * text = 보낸 의견(풀리면 한 번짜리 실행에 넘긴다), released = 풀려서 한 번짜리 실행이 고치는 중.
+ * 12/9: 보낸 지시를 다시 그려 찾지 않고 보낸 그대로 찾는다. prompt = 에이전트에게 넘긴 글, line = 대화에 남은 의견 줄의 시각.
+ * 맡은 뒤에도 until을 남긴다: 그 차례가 읽지 못하고 끝나 의견이 다시 다음 차례를 기다리면 맡음을 거두고 그 시간을 다시 건다
  */
-export type Revising = { chat?: InChat; at: string; until?: string; taken?: true; text?: string; released?: true }
+export type Revising = { chat?: InChat; at: string; until?: string; taken?: true; text?: string; prompt?: string; line?: string; released?: true }
 /** 마지막 다시 제안이 실패한 까닭 */
 export type ReviseFailure = { why: string; chat?: InChat; at?: string }
 
@@ -59,7 +61,8 @@ export class ReviseState {
       const o = rec(v)
       if ((live && !live.has(id)) || typeof o.at !== 'string') { dropped = true; continue }
       const chat = chatOf(o.chat)
-      if (chat) this.revising.load(id, { chat, at: o.at, ...(typeof o.until === 'string' && { until: o.until }), ...(o.taken === true && { taken: true as const }), ...(typeof o.text === 'string' && { text: o.text }) })
+      if (chat) this.revising.load(id, { chat, at: o.at, ...(typeof o.until === 'string' && { until: o.until }), ...(o.taken === true && { taken: true as const }), ...(typeof o.text === 'string' && { text: o.text }),
+        ...(typeof o.prompt === 'string' && { prompt: o.prompt }), ...(typeof o.line === 'string' && { line: o.line }) })
       else { this.failed.load(id, { why: RESTART_WHY() }); dropped = true } // 한 번짜리 실행은 앱과 함께 끝났다
     }
     this.loading = false

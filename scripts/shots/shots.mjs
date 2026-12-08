@@ -566,8 +566,10 @@ try {
       const suggestion = { id: 'shot-panel-1', key: `note:${rid}:${file}`, target: { kind: 'note', rid, file }, title: en ? 'Kempe recoloring' : 'Kempe 다시 칠하기',
         before: en ? 'Check: five colors remain in every case up to degree 4.' : '확인: 최대 차수 4까지 모든 경우에서 다섯 색이 남는다.',
         after: en ? 'Check: five colors remain in every case up to degree 5 (rerun 10/21).' : '확인: 최대 차수 5까지 모든 경우에서 다섯 색이 남는다 (10/21 다시 계산).',
-        reason: en ? 'Result of the rerun up to degree 5' : '차수 5까지 다시 돌린 결과', by: 'claude', at: new Date().toISOString(), chat: done, claimMin: 30 }
+        reason: en ? 'Result of the rerun up to degree 5' : '차수 5까지 다시 돌린 결과', by: 'claude', at: new Date().toISOString(), chat: done }
       await page.route(new RegExp(`/api/agent-edits\\?scope=${rid}$`), (route) => route.fulfill({ json: { reviews: [], attempts: [], suggestions: [suggestion] } }))
+      // 보관하지 않은 대화(진행 중, 12/9)는 카드를 그대로 둔다: 한 줄 안내 화면은 그 대화를 잠시 보관한다 (뒤에서 되돌림)
+      if (name !== 'agent-panel-suggestion') await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) })
     }
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) {
       // 개념노트의 내 문단에 대한 제안 (12/1): 지식의 에이전트 고침 목록을 예제 제안 하나가 든 답으로 가로챈다
@@ -849,7 +851,11 @@ try {
     // 열린 메뉴가 뒤 화면에 남지 않게 새 문서로
     if (name.endsWith('agent-review-pass')) await page.goto('about:blank')
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
-    if (name.startsWith('agent-panel-suggestion')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name.startsWith('agent-panel-suggestion')) {
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+      if (name !== 'agent-panel-suggestion') await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: false }) })
+      await page.goto('about:blank')
+    }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로

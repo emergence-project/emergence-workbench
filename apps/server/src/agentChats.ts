@@ -331,6 +331,58 @@ export class AgentChats extends AgentChatsRun {
   }
 
   /**
+   * 앱이 보낸 지시 하나(prompt를 담은 것)가 에이전트에게 읽혔는가 (12/9 #928 맡을 시간). waiting = 아직 읽지 않음: 다음 차례를 기다림 ·
+   * 자리를 기다리는 차례에 실림 · 일하는 중에 넘겼지만 에이전트가 아직 읽지 않음. taken = 읽음. gone = 대화나 그 줄(line = 줄의 시각)이 없다
+   */
+  messageState(id: string, prompt: string, line: string): 'waiting' | 'taken' | 'gone' {
+    const c = this.chats.get(id)
+    if (!c) return 'gone'
+    const s = this.sessions.get(id)
+    const holds = (p: { prompt: string }) => p.prompt.includes(prompt)
+    if ((c.pending ?? []).some(holds) || (c.state === 'queued' && c.turn && holds(c.turn))) return 'waiting'
+    if (s && (s.inbox.peek().some(holds) || (s.unread?.() ?? []).some(holds))) return 'waiting'
+    return c.items.some((it) => it.kind === 'user' && it.at === line) ? 'taken' : 'gone'
+  }
+
+  /**
+   * 아직 읽지 않은 지시 하나를 거둔다 (12/9 #928). 다음 차례를 기다리는 지시나 자리를 기다리는 차례에서 그 지시만 뺀다: 함께 실린 다른 지시는 남는다.
+   * 거두면 그 줄(line = 줄의 시각)을 지우고 note를 앱 글로 남긴다. 일하는 중에 넘겨 에이전트가 가져간 지시는 거두지 못한다. 거뒀는가를 돌려준다
+   */
+  withdraw(id: string, prompt: string, line: string, note: string): boolean {
+    const c = this.chats.get(id)
+    if (!c) return false
+    const cut = (full: string): string => { const i = full.indexOf(prompt); return (full.slice(0, i) + full.slice(i + prompt.length)).trim().replace(/\n{3,}/g, '\n\n') }
+    const pending = c.pending ?? []
+    const pi = pending.findIndex((p) => p.prompt.includes(prompt))
+    if (pi >= 0) {
+      const p = pending[pi]!, rest = cut(p.prompt)
+      if (rest) pending[pi] = { ...p, prompt: rest }
+      else { pending.splice(pi, 1); undeliverDropped(c, p.prompt) }
+    } else if (c.state === 'queued' && c.turn?.prompt.includes(prompt)) {
+      const qi = this.queue.findIndex((q) => q.id === id), rest = cut(c.turn.prompt)
+      if (rest) { c.turn.prompt = rest; if (qi >= 0) this.queue[qi]!.prompt = rest }
+      else {
+        if (qi >= 0) this.queue.splice(qi, 1)
+        undeliverDropped(c, c.turn.prompt)
+        delete c.turn
+        this.dropLine(c, line, note)
+        this.finish(c, 'idle') // 다음 차례를 기다리던 다른 지시가 있으면 이어서 읽는다
+        return true
+      }
+    } else return false
+    this.dropLine(c, line, note)
+    this.touch(c)
+    return true
+  }
+
+  /** 거둔 지시의 줄을 지우고 그 자리에 앱 글을 남긴다 */
+  private dropLine(c: Stored, line: string, note: string): void {
+    const at = c.items.findIndex((it) => it.kind === 'user' && it.at === line)
+    if (at >= 0) c.items.splice(at, 1)
+    c.items.push({ kind: 'text', at: now(), text: note })
+  }
+
+  /**
    * 되돌리기 (Claude Code의 rewind): 내 지시 하나와 그 뒤 대화를 지우고, 다음 지시는 그 앞까지의 맥락으로 이어 간다.
    * 앱 고치기 대화는 작업 폴더의 파일도 그때로 되돌린다(그 뒤에 커밋했으면 하지 않는다). 노트 고침은 수정 검토에 그대로 남는다.
    * 지운 지시의 글을 돌려준다 (입력란에서 고쳐 다시 보내게)

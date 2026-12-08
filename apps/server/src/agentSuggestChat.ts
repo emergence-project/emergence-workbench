@@ -49,19 +49,3 @@ export const OPINION_QUIET_MS = 1500
 export function turnOver(c: Pick<Chat, 'state' | 'items'>): boolean {
   return !LIVE.has(c.state) && !c.items.some((it) => it.kind === 'user' && it.queued)
 }
-
-/**
- * 그 대화가 보낸 의견을 맡았는가 (12/8 사용자 결정 #928 「일정 시간 안에 맡지 않으면 맡음이 풀린다」): 의견 줄(shown)이 다음 차례를 기다리는 줄(queued)이
- * 아니고, 대화가 자리를 기다리는 중(queued)도 아니면 그 차례가 의견을 읽기 시작한 것이다. 의견 줄이 없으면(되돌리기 · 지움) 맡지 않았다
- */
-export function tookOpinion(c: Pick<Chat, 'state' | 'items'>, shown: string): boolean {
-  const it = [...c.items].reverse().find((x) => x.kind === 'user' && x.text === shown)
-  return !!it && it.kind === 'user' && !it.queued && c.state !== 'queued'
-}
-
-/** 다음 차례를 기다리는 지시 가운데 그 의견 줄의 차례 (agentChats.unqueue의 index). 없으면 -1 */
-export function queuedOpinionAt(c: Pick<Chat, 'items'>, shown: string): number {
-  const queued = c.items.filter((x) => x.kind === 'user' && x.queued)
-  for (let i = queued.length - 1; i >= 0; i--) { const x = queued[i]!; if (x.kind === 'user' && x.text === shown) return i }
-  return -1
-}
