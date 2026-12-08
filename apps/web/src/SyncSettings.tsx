@@ -22,7 +22,7 @@ const ROWS: { kind: SyncKind; ui: string; name: (admin: boolean) => string; desc
     kind: 'pull', ui: '받기 주기',
     name: () => t('연구 저장소 · 라이브러리 받기', 'Pull research repositories and the library'),
     desc: () => t('GitHub의 변경을 고른 간격마다 받습니다.', 'Pulls changes from GitHub at the chosen interval.'),
-    warn: (c) => (c.mode === 'manual' ? t('맥과 GitHub가 갈라지면 받을 때 합쳐야 할 수 있습니다.', 'If the Mac and GitHub diverge, you may need to merge when pulling.') : null),
+    warn: (c) => (c.mode === 'manual' ? t('이 컴퓨터와 GitHub가 갈라지면 받을 때 합쳐야 할 수 있습니다.', 'If this computer and GitHub diverge, you may need to merge when pulling.') : null),
   },
   {
     kind: 'update', ui: '업데이트 주기',

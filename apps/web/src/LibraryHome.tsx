@@ -131,7 +131,7 @@ function OpenedPapers({ b, error, period, amount, view }: { b: PaperBrief | null
       <h2 className="kh-h">{answered && <span className="turn-dot kh-dot" aria-hidden />}<TextButton inherit className="lh-h-link" title={t('목록에서 모두 보기', 'See all in the list')} onClick={() => go({ page: 'shelf', list: true })}>{t('최근 확인한 논문', 'Recently checked papers')}</TextButton>{periodNote(period) && <span className="kh-h-n">{periodNote(period)}</span>}<span className="sp" />{fit.toggle}</h2>
       {!b && !error && <Empty className="kh-empty">{t('불러오는 중…', 'Loading…')}</Empty>}
       {b && opened.length === 0 && <Empty className="kh-empty">{all.length ? t('이 기간에 연 논문이 없습니다.', 'No papers opened in this period.') : t('아직 연 논문이 없습니다. 논문을 열면 여기에 열어 본 순서로 보입니다.', 'No papers opened yet. Papers you open show here, latest first.')}</Empty>}
-      {/* 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 PDF 첫 쪽(이 맥에 있을 때), 아래 제목 · 첫 저자 · 연도 (연 때는 가리키면) */}
+      {/* 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 PDF 첫 쪽(이 컴퓨터에 있을 때), 아래 제목 · 첫 저자 · 연도 (연 때는 가리키면) */}
       {opened.length > 0 && view === 'cards' && <div ref={fit.ref} className={`doc-cards lh-doc-cards ${fit.cls}`}>
         {opened.slice(0, fit.n).map((p) => (
           <DocCard key={p.key} ui="최근 확인한 논문 줄" item={p.key} onOpen={() => showPaper(p.key)} preview={paperPreview(p)}

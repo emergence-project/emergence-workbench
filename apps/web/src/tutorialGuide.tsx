@@ -197,7 +197,7 @@ function LoginGuide({ route }: { route: Route }) {
     <GuideMark selectors={['[data-ui="터미널에서 로그인"]', '[data-ui="기기별 계정"]']} tip={t('여기를 누르세요', 'Press here')} />
     <GuideCard at={0} title={t('Claude 로그인', 'Sign in to Claude')} onSkip={skip} actions={<Button onClick={back}>{t('시작하기로', 'Back to First steps')}</Button>}>
       {missing
-        ? t('이 맥에 Claude Code가 없습니다. 표의 복사 단추로 깔 명령을 복사해 터미널에서 돌린 뒤 로그인하세요. 로그인되면 자동으로 다음 단계로 넘어갑니다.', 'Claude Code is not on this Mac. Copy the install command from the table, run it in a terminal, then sign in. Once you are signed in, the next step opens by itself.')
+        ? t('이 컴퓨터에 Claude Code가 없습니다. 표의 복사 단추로 깔 명령을 복사해 터미널에서 돌린 뒤 로그인하세요. 로그인되면 자동으로 다음 단계로 넘어갑니다.', 'Claude Code is not on this computer. Copy the install command from the table, run it in a terminal, then sign in. Once you are signed in, the next step opens by itself.')
         : t('에이전트가 쓸 계정입니다. 「터미널에서 로그인」을 누르면 앱 안 터미널에 로그인 명령이 들어갑니다. Enter를 누르면 브라우저에서 Claude에 로그인하고, 로그인되면 자동으로 다음 단계로 넘어갑니다.', 'The account the agent uses. "Sign in in terminal" puts the sign-in command in the app\'s terminal. Press Enter to sign in to Claude in the browser; once you are signed in, the next step opens by itself.')}
     </GuideCard>
   </>

@@ -234,7 +234,7 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
 
   server.registerTool('changes_since', {
     title: 'Changes since',
-    description: 'What changed in a project since you last called this tool (per agent, and per Claude account): new commits (also from the other Mac, once pulled), edits on this Mac not committed yet, and which notes, problems and attempts, delegated tasks, records and other files they touched, one line each with author and time. Calling it moves your baseline to now. Pass since (ISO time) to look from an earlier point instead; the first call looks back 7 days.',
+    description: 'What changed in a project since you last called this tool (per agent, and per Claude account): new commits (also from the other computer, once pulled), edits on this computer not committed yet, and which notes, problems and attempts, delegated tasks, records and other files they touched, one line each with author and time. Calling it moves your baseline to now. Pass since (ISO time) to look from an earlier point instead; the first call looks back 7 days.',
     inputSchema: { project, since: z.string().optional().describe('ISO time, e.g. 2026-10-26T09:00') },
     // 기준 시각만 옮긴다 (프로젝트 파일은 쓰지 않음)
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },

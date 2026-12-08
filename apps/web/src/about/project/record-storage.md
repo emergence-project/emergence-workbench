@@ -10,8 +10,8 @@ goal:
   ko: 사용자는 남긴 기록을 따로 올리지 않아도 클라우드의 에이전트가 읽게 하고, 오래된 완료 기록은 지우지 않고 보관으로 옮긴다.
   en: Cloud agents read the records the user leaves without the user pushing them, and the user moves old done records to the archive without deleting them.
 summary:
-  ko: 프로젝트 기록은 쓰고 30초쯤 뒤 이 맥이 GitHub에 올립니다. 90일이 지난 완료 기록은 사용자가 보관으로 옮기고, 기록이 수천 개여도 앱은 바뀐 파일만 다시 읽습니다.
-  en: This Mac pushes project records to GitHub about 30 seconds after the user writes them. The user moves done records older than 90 days to the archive, and the app reads again only changed files even with thousands of records.
+  ko: 프로젝트 기록은 쓰고 30초쯤 뒤 이 컴퓨터가 GitHub에 올립니다. 90일이 지난 완료 기록은 사용자가 보관으로 옮기고, 기록이 수천 개여도 앱은 바뀐 파일만 다시 읽습니다.
+  en: This computer pushes project records to GitHub about 30 seconds after the user writes them. The user moves done records older than 90 days to the archive, and the app reads again only changed files even with thousands of records.
 code:
   - apps/web/src/RecordsPublish.tsx
   - apps/web/src/RecordArchive.tsx
@@ -23,7 +23,7 @@ code:
   - apps/server/src/pathsync.ts
 ---
 <!-- ko -->
-- 프로젝트 기록(`workbench/comments/`)은 쓰고 30초쯤 뒤 이 맥이 GitHub에 자동으로 올립니다. 앱은 그 폴더만 커밋하고 푸시합니다. 그래서 클라우드의 에이전트도 읽고 답하고, 그 답은 자동으로 받기로 돌아옵니다.
+- 프로젝트 기록(`workbench/comments/`)은 쓰고 30초쯤 뒤 이 컴퓨터가 GitHub에 자동으로 올립니다. 앱은 그 폴더만 커밋하고 푸시합니다. 그래서 클라우드의 에이전트도 읽고 답하고, 그 답은 자동으로 받기로 돌아옵니다.
 - 올리지 못하면 작은 알림이 뜨고, 기록 화면에 그 까닭 한 줄과 「다시 올리기」가 보입니다. 이 안내는 앱을 다시 켜도 남습니다. 새로 쓰지 않아도 앱이 10분마다 다시 올려 봅니다(진행 중인 프로젝트만).
 - 일지는 GitHub에서도 바뀌었으면 항목 단위로 합칩니다.
 - 완료한 기록은 「보관 n」에서 정리합니다. 쓴 지(답이 있으면 마지막 답에서) 90일이 지난 완료 기록이 있으면 「옮길 수 있는 기록 n」이 보이고, 「보관으로 옮기기」는 이 프로젝트의 그런 기록을 보관 파일(`workbench/comments/archive/`)로 옮깁니다. 지우지 않습니다.
@@ -34,7 +34,7 @@ code:
 - 이 기억은 앱의 메모리에만 있어 연구 저장소에 아무것도 더하지 않고, 앱을 다시 켜면 처음부터 만듭니다. 크기도 정해져 있습니다: 등록한 프로젝트와 지식 라이브러리의 기록 파일만(등록을 풀면 버림), 쓰는 기록 파일 · 보관 파일 각각 가장 최근에 읽은 5,000개까지.
 - 기록의 글 · 인용 · 답은 전역 검색으로도 찾고, 보관한 기록은 검색의 「보관 포함」으로 찾습니다.
 ### 목적
-- 기록이 이 맥에만 있으면 클라우드의 에이전트가 읽고 답하지 못하고, 기록이 쌓이면 목록과 에이전트 읽기가 느려집니다.
+- 기록이 이 컴퓨터에만 있으면 클라우드의 에이전트가 읽고 답하지 못하고, 기록이 쌓이면 목록과 에이전트 읽기가 느려집니다.
 ### 의도
 - 기록은 쓰는 즉시 GitHub로 가고, 오래된 완료 기록은 사용자가 지우지 않고 보관으로 옮겨 가볍게 둡니다.
 ### 종결 조건
@@ -44,7 +44,7 @@ code:
 ### 범위 밖
 - 앱은 기록을 저절로 보관으로 옮기지 않습니다.
 ### 중단 조건
-- 사용자가 기록을 이 맥에만 두는 편이 낫다고 판단할 때.
+- 사용자가 기록을 이 컴퓨터에만 두는 편이 낫다고 판단할 때.
 ### 지킬 것
 - 자동 올리기는 `workbench/comments/`만 커밋하고 푸시합니다.
 - 보관은 지우지 않고 옮깁니다. 앱은 저절로 옮기지 않습니다.
@@ -55,7 +55,7 @@ code:
 - 2026-11-29 기록이 많아져도 정본은 기록 파일이고, 서버는 바뀐 파일만 다시 읽는다(#808, 사용자 결정). 전역 검색이 기록과 보관한 기록도 찾는다.
 
 <!-- en -->
-- This Mac pushes project records (`workbench/comments/`) to GitHub by itself about 30 seconds after the user writes them. The app commits and pushes only that folder. So agents in the cloud can read and answer them too, and their answers come back with automatic pulls.
+- This computer pushes project records (`workbench/comments/`) to GitHub by itself about 30 seconds after the user writes them. The app commits and pushes only that folder. So agents in the cloud can read and answer them too, and their answers come back with automatic pulls.
 - If a push fails, a small notice appears, and the Records screen shows the reason in one line and "Push again". This stays after the user restarts the app. The app also tries again every 10 minutes without a new write (active projects only).
 - When the journal also changed on GitHub, it is merged entry by entry.
 - Tidy done records in "Archive n". If there are done records written (or last answered) more than 90 days ago, "n ready to move" shows, and "Move to archive" moves those records of this project to archive files (`workbench/comments/archive/`). Nothing is deleted.
@@ -66,7 +66,7 @@ code:
 - This memory lives only in the app, adds nothing to the research repository, and is built again when the app restarts. Its size is limited: only record files of registered projects and the knowledge library (dropped when a project is unregistered), and at most the 5,000 most recently read record files and 5,000 archive files.
 - The global search also finds the text, quotes and answers of records, and "Include archived" in the search finds archived records.
 ### Purpose
-- If records stay only on this Mac, agents in the cloud cannot read and answer them. When records pile up, the list and agent reads become slow.
+- If records stay only on this computer, agents in the cloud cannot read and answer them. When records pile up, the list and agent reads become slow.
 ### Intent
 - Records go to GitHub as soon as the user writes them, and the user moves old done records to the archive, without deleting them, to keep things light.
 ### Done when
@@ -76,7 +76,7 @@ code:
 ### Out of scope
 - The app does not move records to the archive by itself.
 ### Stop when
-- The user decides it is better to keep records only on this Mac.
+- The user decides it is better to keep records only on this computer.
 ### Keep
 - The automatic push commits and pushes only `workbench/comments/`.
 - The archive moves records and does not delete them. The app does not move them by itself.

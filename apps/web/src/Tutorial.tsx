@@ -68,7 +68,7 @@ export function TutorialPage() {
                 {login
                   ? <>{[t('로그인됨', 'Signed in'), claude?.email, claude?.plan].filter(Boolean).join(' · ')}</>
                   : <>{t('에이전트가 쓸 계정입니다. 누르면 설정의 Claude 로그인으로 가고, 브라우저에서 Claude에 로그인합니다.', 'The account the agent uses. It takes you to the Claude sign-in in Settings, and you sign in to Claude in the browser.')}
-                    <small className="tut-hint">{t('이 맥의 Claude Code에 이미 로그인했으면 자동으로 넘어갑니다.', 'If Claude Code on this Mac is already signed in, this step completes by itself.')}</small></>}
+                    <small className="tut-hint">{t('이 컴퓨터의 Claude Code에 이미 로그인했으면 자동으로 넘어갑니다.', 'If Claude Code on this computer is already signed in, this step completes by itself.')}</small></>}
               </StepRow>
               <StepRow n={2} name={t('폴더 고르기', 'Choose a folder')} state={state('folder')} ui="폴더 고르기 단계" action={step('folder', t('폴더 고르기', 'Choose a folder'))}>
                 {tut?.folder

@@ -10,8 +10,8 @@ goal:
   ko: 사용자는 대화 종류마다 계정 · 시작 권한 · 모델 · 노력을 한 표에서 정하고, 대화에서 직접 고른 것만 예외로 둔다.
   en: The user sets the account, starting permission, model and effort for each conversation kind in one table, and only what is picked in a conversation differs.
 summary:
-  ko: 정하는 차례(그 대화에서 직접 고름 › 대화 종류 › 기본) · 대화 종류별 설정 표 · 중앙 메모입니다. 표의 줄은 대화 종류, 칸은 계정 · 시작 권한 · 모델 · 노력 · 격리 · 직접 고름입니다. 서버로 정한 컴퓨터가 따로 있으면 이 맥 값이 서버와 다를 때 맞추자고 묻습니다.
-  en: Which value wins (picked in that conversation › conversation kind › default), the table of settings per conversation kind, and the Central memo. Rows are conversation kinds; columns are account, starting permission, model, effort, isolation and picked. When another computer is the server, this Mac asks to match when its values differ.
+  ko: 정하는 차례(그 대화에서 직접 고름 › 대화 종류 › 기본) · 대화 종류별 설정 표 · 중앙 메모입니다. 표의 줄은 대화 종류, 칸은 계정 · 시작 권한 · 모델 · 노력 · 격리 · 직접 고름입니다. 서버로 정한 컴퓨터가 따로 있으면 이 컴퓨터 값이 서버와 다를 때 맞추자고 묻습니다.
+  en: Which value wins (picked in that conversation › conversation kind › default), the table of settings per conversation kind, and the Central memo. Rows are conversation kinds; columns are account, starting permission, model, effort, isolation and picked. When another computer is the server, this computer asks to match when its values differ.
 code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.tsx, apps/web/src/AgentServerSync.tsx, apps/web/src/CentralMemoSettings.tsx, apps/web/src/AgentPrefs.tsx, apps/server/src/agentKinds.ts, apps/server/src/agentStartTrust.ts, apps/server/src/agentSandbox.ts, apps/server/src/routes/settings.ts]
 ---
 <!-- ko -->
@@ -27,21 +27,21 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.t
 - 계정은 열린 대화도 다음 차례부터 따라가고, 시작 권한은 좁힐 때만 열린 대화도 따라갑니다(넓히면 새 대화부터, [권한과 자동화 범위](#/about/settings/agent-permissions)).
 - 새 대화 입력란은 그 종류의 값을 보이고, 입력란에서 바꾼 칸만 직접 고른 것으로 보냅니다(12/1 전에는 늘 보내서 직접 고른 것과 가를 수 없었고, 모델 · 노력은 이 브라우저의 마지막 값이었습니다). 대화 하나의 계정은 그 대화의 입력란 아래에서 바꿉니다.
 - **서버와 맞춤**(12/1): 서버로 정한 컴퓨터가 따로 있는 맥에서는 대화가 서버에서 돌아, 서버의 시작 권한 · 자동 허용 · 검토자 · 자동 검토를 씁니다.
-  - 이 맥 값이 서버와 다르면 대화 종류별 설정 맨 위 서버 띠(서버 이름 · 여러 기기로 쓰기 링크 · 「서버와 맞춤」 스위치) 아래에 「서버와 설정이 다릅니다」가 다른 항목의 이름과 함께 뜨고, 「서버 값으로 맞추기」(권함) · 「이 맥 값을 서버에」 · 「따로 두기」를 고릅니다.
+  - 이 컴퓨터 값이 서버와 다르면 대화 종류별 설정 맨 위 서버 띠(서버 이름 · 여러 기기로 쓰기 링크 · 「서버와 맞춤」 스위치) 아래에 「서버와 설정이 다릅니다」가 다른 항목의 이름과 함께 뜨고, 「서버 값으로 맞추기」(권함) · 「이 컴퓨터 값을 서버에」 · 「따로 두기」를 고릅니다.
   - 맞추면 이 화면이 서버 값을 보이고, 고치면 서버에 적힙니다(앱 피드백 항목과 같은 길). 서버에 닿지 않으면 바꿀 수 없습니다. 「서버와 맞춤」을 켠 맥에서는 표의 시작 권한 · 모델 · 노력도 서버에 적힙니다.
-  - 따로 두면 이 맥 값은 이 맥에서 도는 대화에만 먹고 다시 묻지 않습니다. 서버 띠의 「서버와 맞춤」 스위치로 언제든 맞춥니다. 권한과 자동화 범위의 에이전트 절 위에는 누구의 값인지 한 줄만 보입니다.
+  - 따로 두면 이 컴퓨터 값은 이 컴퓨터에서 도는 대화에만 먹고 다시 묻지 않습니다. 서버 띠의 「서버와 맞춤」 스위치로 언제든 맞춥니다. 권한과 자동화 범위의 에이전트 절 위에는 누구의 값인지 한 줄만 보입니다.
   - 대화 종류별 계정은 맞춤과 상관없이 늘 서버에 적힙니다. 어느 쪽이든 서버에서 도는 새 대화의 입력란은 서버의 시작 권한으로 시작합니다.
-  - 서버의 앱이 이 칸을 모르는 옛 버전이면 함께 쓰는 상태의 계약 번호가 달라, 이 맥은 서버 설정을 읽기만 합니다(저장된 것처럼 보이지 않게).
-- **중앙** 절의 **중앙 메모**는 앞으로 지킬 규칙처럼 오래 갈 사실입니다. 중앙이 새 대화를 열 때 읽고, 사용자가 말한 규칙은 중앙이 직접 적기도 합니다. 개인 저장소가 있으면 거기 두어 두 맥이 같은 메모를 읽습니다. 그 아래 줄은 [중앙 메모](#/about/agents/central-memo)로 갑니다.
+  - 서버의 앱이 이 칸을 모르는 옛 버전이면 함께 쓰는 상태의 계약 번호가 달라, 이 컴퓨터는 서버 설정을 읽기만 합니다(저장된 것처럼 보이지 않게).
+- **중앙** 절의 **중앙 메모**는 앞으로 지킬 규칙처럼 오래 갈 사실입니다. 중앙이 새 대화를 열 때 읽고, 사용자가 말한 규칙은 중앙이 직접 적기도 합니다. 개인 저장소가 있으면 거기 두어 두 컴퓨터가 같은 메모를 읽습니다. 그 아래 줄은 [중앙 메모](#/about/agents/central-memo)로 갑니다.
 ### 목적
 - 대화 종류마다 맞는 계정 · 권한 · 모델이 다르고, 대화마다 따로 고르면 무엇이 기본인지 알 수 없습니다.
 ### 의도
-- 설정 값을 모든 종류 대화의 기본으로 두고, 그 대화에서 직접 고른 것만 예외로 둡니다. 서버와 이 맥의 값은 하나로 맞추기를 권합니다.
+- 설정 값을 모든 종류 대화의 기본으로 두고, 그 대화에서 직접 고른 것만 예외로 둡니다. 서버와 이 컴퓨터의 값은 하나로 맞추기를 권합니다.
 ### 종결 조건
 - 사용자는 대화 기본 설정을 실제 연구에 쓴다.
 - 사용자가 종류의 값을 바꾸면 새 대화가 그 값으로 시작한다.
 - 사용자는 어느 열린 대화가 종류의 값과 다르게 도는지 표에서 찾는다.
-- 사용자는 서버와 이 맥의 값이 다를 때 그것을 알고 맞춘다.
+- 사용자는 서버와 이 컴퓨터의 값이 다를 때 그것을 알고 맞춘다.
 ### 범위 밖
 - 권한을 판정하는 규칙 자체는 바꾸지 않습니다.
 - 대화 하나의 계정 · 권한은 그 대화의 입력란에서 고릅니다.
@@ -53,10 +53,10 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.t
 - 기록의 질문은 늘 읽기만 하고, 넓히거나 자동 허용을 넣지 않습니다.
 - 중앙의 시작 권한은 고정입니다.
 - 대화에 넣는 처음 값과 그 출처(직접 고름 · 종류를 따름)는 한 곳(`agentStartTrust.ts`)에서 정합니다.
-- 서버가 이 칸을 모르는 옛 버전이면 이 맥은 서버 설정을 읽기만 합니다.
+- 서버가 이 칸을 모르는 옛 버전이면 이 컴퓨터는 서버 설정을 읽기만 합니다.
 ### 결정
 - 2026-12-01 시작 권한 · 모델 · 노력은 대화 종류마다 고르고, 설정 값이 모든 종류 대화의 기본이며 그 대화에서 직접 고른 것만 예외다(사용자 결정, 같은 날 시안 「에이전트 설정 탭 넷」 2절).
-- 2026-12-01 서버와 이 맥의 값이 다르면 맞추자고 묻고 맞춤을 권한다(사용자 결정 「다르면 맞추자고 묻고, 통일을 권함」).
+- 2026-12-01 서버와 이 컴퓨터의 값이 다르면 맞추자고 묻고 맞춤을 권한다(사용자 결정 「다르면 맞추자고 묻고, 통일을 권함」).
 - 2026-12-01 새 대화 입력란은 바꾼 칸만 직접 고른 것으로 보낸다. 까닭: 늘 보내면 직접 고른 것과 가를 수 없었다.
 - 2026-12-02 중앙 대화도 OS 격리 안에서 돈다.
 
@@ -73,21 +73,21 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.t
 - Accounts apply to open conversations from their next turn; starting permissions follow in open conversations only when narrowed (widening applies to new conversations, [Permissions and automation](#/about/settings/agent-permissions)).
 - The new-conversation input box shows the kind's values and sends only the fields the user changed as picks (before 12/1 it always sent them, so a pick could not be told apart, and model and effort were this browser's last values). One conversation's account is changed under its input box.
 - **Match the server** (12/1): on a Mac that uses another computer as the server, conversations run on the server and use its starting permission, Allow without asking, Reviewer and Automatic review.
-  - When this Mac's values differ, a "Differs from the server" row appears under the server band at the top of Settings per conversation kind (the server's name, a Use on several devices link and the Match the server switch), naming what differs, with "Use the server's" (recommended), "Send this Mac's" and "Keep separate".
+  - When this computer's values differ, a "Differs from the server" row appears under the server band at the top of Settings per conversation kind (the server's name, a Use on several devices link and the Match the server switch), naming what differs, with "Use the server's" (recommended), "Send this computer's" and "Keep separate".
   - Matched, the page shows the server's values and changes are saved there (the same path as the App feedback items). Nothing can be changed while the server is unreachable. On a Mac with Match the server on, the table's starting permission, model and effort are saved on the server too.
-  - Kept separate, this Mac's values apply only to conversations running on this Mac and it does not ask again. The Match the server switch in the server band matches any time. Above the Agents section of Permissions and automation there is only one line saying whose values they are.
+  - Kept separate, this computer's values apply only to conversations running on this computer and it does not ask again. The Match the server switch in the server band matches any time. Above the Agents section of Permissions and automation there is only one line saying whose values they are.
   - Accounts per kind are always saved on the server, matched or not. Either way the input box of a new conversation on the server starts with the server's starting permission.
-  - If the server's app is an older version without these fields, the shared-state contract number differs and this Mac only reads the server's settings (so nothing looks saved when it was not).
-- The **Central memo** in the **Central** section holds lasting facts such as rules to keep from now on. Central reads it when a new conversation opens and writes rules the user states. With a personal repository it lives there, so both Macs read the same memo. The row under it goes to [Central memo](#/about/agents/central-memo).
+  - If the server's app is an older version without these fields, the shared-state contract number differs and this computer only reads the server's settings (so nothing looks saved when it was not).
+- The **Central memo** in the **Central** section holds lasting facts such as rules to keep from now on. Central reads it when a new conversation opens and writes rules the user states. With a personal repository it lives there, so both computers read the same memo. The row under it goes to [Central memo](#/about/agents/central-memo).
 ### Purpose
 - Each conversation kind needs a different account, permission and model, and picking them in every conversation hides what the default is.
 ### Intent
-- The setting is the default for every kind of conversation; only what was picked in that conversation differs. Matching the server and this Mac is recommended.
+- The setting is the default for every kind of conversation; only what was picked in that conversation differs. Matching the server and this computer is recommended.
 ### Done when
 - The user actually uses Conversation defaults in their research.
 - When the user changes a kind's value, new conversations start with it.
 - The user finds in the table which open conversations run differently from the kind's value.
-- The user knows when the server and this Mac differ, and matches them.
+- The user knows when the server and this computer differ, and matches them.
 ### Out of scope
 - The rules that judge permissions do not change here.
 - One conversation's account and permission are picked in its input box.
@@ -99,9 +99,9 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.t
 - Record questions are always read only, never widened and never given Allow without asking.
 - Central's starting permission is fixed.
 - The first values put into a conversation and where they came from (picked or following the kind) are decided in one place (`agentStartTrust.ts`).
-- If the server is an older version without these fields, this Mac only reads the server's settings.
+- If the server is an older version without these fields, this computer only reads the server's settings.
 ### Decisions
 - 2026-12-01 Starting permission, model and effort are chosen per conversation kind; the setting is the default for every kind and only what was picked in that conversation differs (user decision, mockup "four agent settings tabs" section 2 the same day).
-- 2026-12-01 When the server and this Mac differ, the app asks to match and recommends matching (user decision "ask to match when they differ, and recommend matching").
+- 2026-12-01 When the server and this computer differ, the app asks to match and recommends matching (user decision "ask to match when they differ, and recommend matching").
 - 2026-12-01 The new-conversation input box sends only the fields the user changed as picks. Why: when it always sent them, a pick could not be told apart.
 - 2026-12-02 Central conversations also run inside the OS sandbox.

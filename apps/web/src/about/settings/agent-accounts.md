@@ -16,15 +16,15 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
 ---
 <!-- ko -->
 - 이 쪽은 **기기별 계정** · **API 키** 두 절입니다.
-  - 여러 기기로 쓰기가 꺼진 맥(새 설치의 기본, 12/2)에서는 쪽 이름이 **에이전트 계정**, 첫 절이 **이 맥의 계정**입니다. 같은 표에 기기 고르기 · 다른 기기의 계정 줄 · 다른 기기에 더하기가 없습니다.
-- **기기별 계정**은 표 하나(계정 | 한도 | 역할 | 관리)이고, 줄 하나가 한 기기에 로그인한 계정 하나입니다(12/1, 그 전에는 서버 · 이 맥 · 다른 기기 · Claude · Codex로 나뉜 절 여럿).
-  - 제목 줄 오른쪽의 기기 고르기에서 기기 하나를 고르면 그 기기의 계정만 보입니다(12/8). 칸마다 켜짐 점 · 기기 이름 · 그 기기 계정들의 가장 높은 한도 %가 있고, 80%를 넘으면 주의 색입니다. 처음은 지금 대화가 도는 기기(서버, 서버가 없으면 이 맥)이고, 고른 것은 기억하지 않습니다.
+  - 여러 기기로 쓰기가 꺼진 컴퓨터(새 설치의 기본, 12/2)에서는 쪽 이름이 **에이전트 계정**, 첫 절이 **이 컴퓨터의 계정**입니다. 같은 표에 기기 고르기 · 다른 기기의 계정 줄 · 다른 기기에 더하기가 없습니다.
+- **기기별 계정**은 표 하나(계정 | 한도 | 역할 | 관리)이고, 줄 하나가 한 기기에 로그인한 계정 하나입니다(12/1, 그 전에는 서버 · 이 컴퓨터 · 다른 기기 · Claude · Codex로 나뉜 절 여럿).
+  - 제목 줄 오른쪽의 기기 고르기에서 기기 하나를 고르면 그 기기의 계정만 보입니다(12/8). 칸마다 켜짐 점 · 기기 이름 · 그 기기 계정들의 가장 높은 한도 %가 있고, 80%를 넘으면 주의 색입니다. 처음은 지금 대화가 도는 기기(서버, 서버가 없으면 이 컴퓨터)이고, 고른 것은 기억하지 않습니다.
   - 표 위 한 줄은 고른 기기의 이름과 그 기기가 무엇인지(지금 대화가 도는 곳 · 역할은 서버에서 고름 · 꺼짐 · 마지막 값)입니다.
   - 계정 칸은 로고 · 이름 · 요금제 태그와 이메일입니다. 기기 기본 로그인(이 컴퓨터의 Claude Code · Codex 로그인)은 이메일 앞부분을 이름으로 씁니다.
   - 한도 칸은 5시간 · 이번 주 가운데 높은 쪽 막대 하나이고, 다른 하나와 다시 차는 때는 아래 한 줄입니다(12/8, 콘솔은 이번 달 추정). 역할 칸은 지금 대화가 도는 기기에만 있고, 그 계정이 쓰이는 대화 종류를 읽기만 합니다(고르기는 [대화 기본 설정](#/about/settings/conversation-defaults)).
   - 관리 칸: 이 컴퓨터에 더한 계정은 로그인 · 제거입니다. 기기 기본 로그인은 **터미널에서 로그인**으로, 앱 안 터미널에 `claude auth login` · `codex login`을 넣기만 하고 Enter는 사용자가 누릅니다. 터미널을 쓸 수 없는 화면이면 Claude는 안내 글, Codex는 「다른 계정으로」입니다. 서버 · 다른 기기에 앱으로 더한 계정도 여기서 제거합니다(12/2). 그 기기의 기본 로그인만 「그 기기에서」입니다.
-  - 처음 차례는 서버 → 이 맥 → 다른 기기이고 사용자가 보이는 줄 사이에서 차례를 바꿀 수 있습니다(12/4). 꺼진 기기의 줄은 흐립니다. 로그인 중 코드 넣기와 콘솔 어긋남은 그 줄 아래 한 줄에 보입니다. 폰 폭에서는 줄마다 카드로 접힙니다.
-- **계정 추가**는 종류(Claude 구독 · Claude 콘솔 · Codex), 이름, 콘솔이면 월 한도를 받습니다. 표 아래 단추는 고른 기기에 더합니다(「＋ 이 맥에 계정 추가」 · 「＋ <기기>에 계정 추가」, 12/8). 꺼진 기기 · 서버로 정한 컴퓨터가 없을 때는 단추가 막히고 까닭이 옆에 보입니다.
+  - 처음 차례는 서버 → 이 컴퓨터 → 다른 기기이고 사용자가 보이는 줄 사이에서 차례를 바꿀 수 있습니다(12/4). 꺼진 기기의 줄은 흐립니다. 로그인 중 코드 넣기와 콘솔 어긋남은 그 줄 아래 한 줄에 보입니다. 폰 폭에서는 줄마다 카드로 접힙니다.
+- **계정 추가**는 종류(Claude 구독 · Claude 콘솔 · Codex), 이름, 콘솔이면 월 한도를 받습니다. 표 아래 단추는 고른 기기에 더합니다(「＋ 이 컴퓨터에 계정 추가」 · 「＋ <기기>에 계정 추가」, 12/8). 꺼진 기기 · 서버로 정한 컴퓨터가 없을 때는 단추가 막히고 까닭이 옆에 보입니다.
 - **콘솔 계정**(11/30, 「Claude 콘솔」 = API 사용량 청구)은 그 계정 폴더에서 `claude auth login --console`로 로그인합니다. 그 계정으로 도는 대화는 Anthropic 콘솔의 크레딧 · API 사용량으로 청구됩니다.
   - 키는 로그인이 만들고 Claude Code가 그 폴더(맥은 키체인)에 둡니다. 앱은 키를 받거나 저장하지 않습니다.
   - 줄에는 5시간 · 이번 주 막대 대신 **이번 달 추정**(그 계정으로 돈 대화의 추정 비용 합) / 적어 둔 월 한도 막대, 한도를 고치는 연필, 「콘솔에서 보기」가 있습니다. 정확한 값은 콘솔입니다.
@@ -66,21 +66,21 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
 - 2026-11-30 콘솔 계정(API 사용량 청구)을 더하고, 키는 앱이 받지 않는다.
 - 2026-11-30 `/usage`가 계정마다 Claude Code에 사용량을 물어 계정별 사용량 카드를 붙이고, 계정 목록을 열 때 오래된 값을 뒤에서 채운다. 까닭: 한도 알림이 오지 않은 계정은 막대가 비어 있었다.
 - 2026-12-01 기기별 계정을 표 하나로 모으고(시안 「에이전트 설정 탭 넷」), 질문에 답할 AI 줄을 API 키 절 맨 위로, ChatGPT로 연결을 Codex 기기 기본 로그인 줄로 옮긴다. API 키 절의 이름을 바꾼 까닭: 콘솔 계정의 API 사용량 청구와 헷갈리지 않게.
-- 2026-12-02 여러 기기로 쓰기가 꺼진 맥에서는 쪽 이름을 「에이전트 계정」으로, 기기 칸을 한도 칸으로 보인다. 서버 · 다른 기기에 앱으로 더한 계정도 여기서 지운다. 콘솔 80%를 넘으면 계정 단추에 회색 점을 붙인다.
+- 2026-12-02 여러 기기로 쓰기가 꺼진 컴퓨터에서는 쪽 이름을 「에이전트 계정」으로, 기기 칸을 한도 칸으로 보인다. 서버 · 다른 기기에 앱으로 더한 계정도 여기서 지운다. 콘솔 80%를 넘으면 계정 단추에 회색 점을 붙인다.
 - 2026-12-04 계정 줄의 차례를 사용자가 바꿀 수 있다.
 - 2026-12-08 기기별 계정 표는 제목 줄의 기기 고르기로 한 기기의 계정만 보인다(시안 「기기별 계정」 안 라). 기기 칸을 빼고 한도는 높은 쪽 막대 하나로, 역할 칸은 지금 대화가 도는 기기에만, 계정 추가는 고른 기기에. 까닭: 기기가 늘면 표가 길어져 한 기기의 계정을 찾기 어려웠다.
 
 <!-- en -->
 - This page has two sections, **Accounts per device** and **API keys**.
-  - On a Mac with Use on several devices off (the default on a new install, 12/2), the page is called **Agent accounts** and its first section **Accounts on This Mac**. The same table has no device picker, no rows for other devices and no adding to another device.
-- **Accounts per device** is one table (Account | Limit | Role | Manage), where each row is one account signed in on one device (12/1; before, several sections for the server, this Mac, other devices, Claude and Codex).
-  - Picking a device in the device picker right of the title shows only that device's accounts (12/8). Each choice has an on dot, the device name and the highest limit % among its accounts, in the caution color above 80%. It starts on the device conversations run on now (the server, or this Mac without one), and the pick is not remembered.
+  - On a computer with Use on several devices off (the default on a new install, 12/2), the page is called **Agent accounts** and its first section **Accounts on This computer**. The same table has no device picker, no rows for other devices and no adding to another device.
+- **Accounts per device** is one table (Account | Limit | Role | Manage), where each row is one account signed in on one device (12/1; before, several sections for the server, this computer, other devices, Claude and Codex).
+  - Picking a device in the device picker right of the title shows only that device's accounts (12/8). Each choice has an on dot, the device name and the highest limit % among its accounts, in the caution color above 80%. It starts on the device conversations run on now (the server, or this computer without one), and the pick is not remembered.
   - A line above the table names the picked device and what it is (where conversations run now · roles are chosen on the server · off, last known).
   - The Account cell has the logo, the name, a plan tag and the email. A device's default sign-in (this computer's Claude Code or Codex sign-in) uses the part of the email before @ as its name.
   - The Limit cell has one bar for the higher of the 5-hour and weekly limits, with the other one and the reset time on a line below (12/8; this month's estimate for Console). The Role column shows only for the device conversations run on; it lists the conversation kinds using that account and is read only (chosen in [Conversation defaults](#/about/settings/conversation-defaults)).
   - Manage: an account added on this computer has Sign in and Remove. The default sign-in has **Sign in in terminal**, which puts `claude auth login` or `codex login` in the app's terminal and leaves Enter to the user. Where the terminal is not available, Claude shows a hint and Codex keeps Switch account. Accounts added with the app on the server or another device can also be removed here (12/2). Only a device's default sign-in says "On that device".
-  - Rows start as server → this Mac → other devices, and the user can reorder the shown rows (12/4). Rows of devices that are off are dimmed. Sign-in codes and a Console mismatch show on a line under the row. At phone width each row folds into a card.
-- **Add account** takes a kind (Claude subscription, Claude Console, Codex), a name, and for Console a monthly limit. The button under the table adds to the picked device ("＋ Add account on This Mac" or on that device, 12/8). For a device that is off, or with no computer set as the server, the button is disabled with the reason beside it.
+  - Rows start as server → this computer → other devices, and the user can reorder the shown rows (12/4). Rows of devices that are off are dimmed. Sign-in codes and a Console mismatch show on a line under the row. At phone width each row folds into a card.
+- **Add account** takes a kind (Claude subscription, Claude Console, Codex), a name, and for Console a monthly limit. The button under the table adds to the picked device ("＋ Add account on This computer" or on that device, 12/8). For a device that is off, or with no computer set as the server, the button is disabled with the reason beside it.
 - A **Console account** (11/30, "Claude Console" = API usage billing) signs in with `claude auth login --console` in its account folder. Conversations on it are billed to Anthropic Console credits and API usage.
   - The sign-in creates the key and Claude Code keeps it in that folder (the Keychain on a Mac). The app never receives or stores a key.
   - Instead of the 5-hour and weekly bars, its row shows **This month (est.)** (the summed estimated cost of conversations on it) against the monthly limit the user entered, a pencil to edit the limit, and "Open in Console". The Console has the exact amount.
@@ -122,6 +122,6 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
 - 2026-11-30 Console accounts (API usage billing) are added, and the app never receives their key.
 - 2026-11-30 `/usage` asks Claude Code for each account's usage and adds a Usage per account card, and opening the account list fills old values in the background. Why: accounts that never got a limit notice had empty bars.
 - 2026-12-01 Accounts per device become one table (mockup "four agent settings tabs"), AI for questions moves to the top of the API keys section, and Connect ChatGPT joins the Codex default sign-in row. The API keys section was renamed so it is not confused with a Console account's API usage billing.
-- 2026-12-02 On a Mac with Use on several devices off, the page is called "Agent accounts" and the Device column shows limits. Accounts added with the app on the server or another device can be removed here. Above 80% of a Console limit the account button gets a gray dot.
+- 2026-12-02 On a computer with Use on several devices off, the page is called "Agent accounts" and the Device column shows limits. Accounts added with the app on the server or another device can be removed here. Above 80% of a Console limit the account button gets a gray dot.
 - 2026-12-04 The user can reorder the account rows.
 - 2026-12-08 The accounts per device table shows one device's accounts, picked in the title row (mockup "Accounts per device", option D). The Device column goes, the limit is one bar for the higher window, the Role column shows only for the device conversations run on, and Add account adds to the picked device. Why: with more devices the table grew long and one device's accounts were hard to find.

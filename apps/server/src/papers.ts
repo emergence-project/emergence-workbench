@@ -322,7 +322,7 @@ export function paperPdfFile(registry: Registry, key: string): string {
   if (!file) throw new WorkbenchError(404, t(`${key}의 PDF가 PDF 폴더에 없습니다`, `No PDF for ${key} in the PDF folders`))
   if (!fs.existsSync(file)) {
     downloader(file)
-    throw new WorkbenchError(503, t(`${path.basename(file)}는 iCloud에만 있어 이 맥으로 받기 시작했습니다. 잠시 뒤 다시 열어 주세요`, `${path.basename(file)} is only in iCloud, so it is now downloading to this Mac. Open it again in a moment`))
+    throw new WorkbenchError(503, t(`${path.basename(file)}는 iCloud에만 있어 이 컴퓨터로 받기 시작했습니다. 잠시 뒤 다시 열어 주세요`, `${path.basename(file)} is only in iCloud, so it is now downloading to this computer. Open it again in a moment`))
   }
   return file
 }

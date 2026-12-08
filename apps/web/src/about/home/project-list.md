@@ -43,7 +43,7 @@ was: [home/project-list-and-cards]
 - 목록 · 카드 · 레일은 한 순서를 씁니다.
 ### 결정
 - 2026-10-20 저절로 도는 일(받기 · 올리기)은 진행 중인 프로젝트만 한다(#204).
-- 2026-10-22 두 맥에서 쓸 때 main이 아닌 폴더를 알린다.
+- 2026-10-22 두 컴퓨터에서 쓸 때 main이 아닌 폴더를 알린다.
 - 2026-10-28 저장소 쪽에서 버튼 하나로 동기화하고 main 브랜치로 돌린다(#282).
 - 2026-11-30 소개 › 홈을 시작 카드 · 프로젝트 목록 · 등록과 제거 · 한 일 달력으로 나눈다(#814).
 - 2026-12-01 프로젝트 카드를 카드 틀(여는 카드)로 맞춘다(#921, 「카드 통일」).
@@ -76,7 +76,7 @@ was: [home/project-list-and-cards]
 - The list, the cards and the rail use one order.
 ### Decisions
 - 2026-10-20 Background work (pulls and pushes) runs only for active projects (#204).
-- 2026-10-22 When the user uses two Macs, the app tells them about a folder that is not on main.
+- 2026-10-22 When the user uses two computers, the app tells them about a folder that is not on main.
 - 2026-10-28 One button on the repository page syncs and switches back to the main branch (#282).
 - 2026-11-30 About › Home is split into start cards, project list, register and remove, and activity calendar (#814).
 - 2026-12-01 Project cards use the card frame (an opening card) (#921, "one card design").

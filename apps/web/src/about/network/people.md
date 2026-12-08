@@ -33,7 +33,7 @@ code:
 - 사람을 앱 전체의 한 목록에 두고, 참고 문헌에 자주 나오는 사람은 앱이 먼저 추천합니다.
 ### 종결 조건
 - 사용자는 사람 목록을 실제 연구에 쓴다.
-- 사용자는 한 맥에서 더한 사람을 다른 맥에서 그대로 본다.
+- 사용자는 한 맥에서 더한 사람을 다른 컴퓨터에서 그대로 본다.
 - 사용자는 참고 문헌에서 추천된 사람을 한 번에 더한다.
 ### 범위 밖
 - 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
@@ -56,7 +56,7 @@ code:
 - Keep people in one list for the whole app, and let the app suggest people who often appear in the user's references.
 ### Done when
 - The user actually uses the list of people in their research.
-- The user sees a person added on one Mac on their other Macs.
+- The user sees a person added on one computer on their other Macs.
 - The user adds a suggested person from their references in one step.
 ### Out of scope
 - Nothing is set yet (no record found when this was converted on 12/7).
