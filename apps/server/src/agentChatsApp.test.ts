@@ -6,7 +6,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { appBriefFor, fileEditOf, judge, partsOfPatch, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
-import { aboutFragment, appBranch, personalReadable, appWorktrees, checkRowsOfError, ciCovers, localChecks, originKey, otherApps, sampleAppWork, THIS_APP, type AppWork } from './appWorktree.js'
+import { aboutFragment, appBranch, personalReadable, appWorktrees, checkRowsOfError, ciCovers, localChecks, originKey, otherApps, repoIdentity, sampleAppWork, THIS_APP, type AppWork, type RepoIdentity } from './appWorktree.js'
 import { OTHER_APPS_FILE, otherAppsIn, otherAppsOf } from './otherAppsConfig.js'
 
 const repo = '/w/app-1'
@@ -248,17 +248,18 @@ describe('앱 고치기 대화 API', () => {
 })
 
 describe('다른 앱 고치기 (11/20)', () => {
-  const none = () => undefined
+  // 이 앱의 정체 (시험 폴더는 진짜 git 저장소가 아니라 정해 준다): 다른 앱은 다른 저장소
+  const ids = (me: string) => (d: string): RepoIdentity => d === me ? { origin: 'github.com/owner/app', commonDir: `${me}/.git`, rootCommits: ['r0'] } : { origin: 'github.com/owner/other', commonDir: `${d}/.git`, rootCommits: ['r1'] }
   it('설정에 적은 앱 가운데 git 저장소인 것만 쓰고, 검사 인자의 {appRoot}를 도는 앱 저장소로 바꾼다 (12/8)', () => {
     const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-other-'))
     const me = path.join(tmp, 'emergence-workbench'), other = path.join(tmp, 'other-app')
     fs.mkdirSync(me)
     const entries = otherAppsOf([{ id: 'other', name: 'Other App', root: other, ciWaitMin: 30, selfHosted: true, maxChats: 2,
       checks: [{ name: 'agent-check', needs: 'workbench', cmd: 'node', args: ['{appRoot}/scripts/agent-check.mjs', '.'] }, { name: 'slots', needs: 'x.py', cmd: '{appRoot}', args: ['run', 'x.py'], env: { UV_PYTHON: '3.12' } }] }])
-    expect(otherApps(entries, me, { originOf: none })).toEqual([])
+    expect(otherApps(entries, me, { identityOf: ids(me) })).toEqual([])
     expect(otherApps([], me)).toEqual([])
     fs.mkdirSync(path.join(other, '.git'), { recursive: true })
-    const q = otherApps(entries, me, { originOf: none })[0]!
+    const q = otherApps(entries, me, { identityOf: ids(me) })[0]!
     expect(q).toMatchObject({ id: 'other', name: 'Other App', root: other, about: false, ciWaitMin: 30, selfHosted: true, maxChats: 2 })
     expect(q.checks.map((c) => c.name)).toEqual(['agent-check', 'slots'])
     expect(q.checks[0]!.args).toEqual([`${me}/scripts/agent-check.mjs`, '.'])
@@ -266,19 +267,43 @@ describe('다른 앱 고치기 (11/20)', () => {
     expect(q.checks[1]).toEqual({ name: 'slots', needs: 'x.py', cmd: '{appRoot}', args: ['run', 'x.py'], env: { UV_PYTHON: '3.12' } })
     fs.rmSync(tmp, { recursive: true, force: true })
   })
-  it('이 앱을 가리키는 줄은 버린다: 앱 저장소 · 작업 폴더와 같거나 그 안 · 위, 링크로 가리킴, 같은 origin, 이 앱 이름 (12/8 독립 검토)', () => {
-    const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-alias-'))
-    const code = path.join(tmp, 'code'), me = path.join(code, 'app'), work = path.join(tmp, 'work'), wt = path.join(me, '.claude', 'worktrees', 'a'), clone = path.join(tmp, 'clone'), fine = path.join(tmp, 'fine')
-    for (const d of [me, work, wt, clone, fine]) fs.mkdirSync(path.join(d, '.git'), { recursive: true })
-    fs.mkdirSync(path.join(code, '.git'))
+  it('이 앱을 가리키는 줄은 버린다: 경로(같음 · 작업 폴더 · 안 · 위 · 링크 · 대소문자만 다름), worktree, 다른 주소의 clone, fork, 같은 origin, 이 앱 이름 (12/8 독립 검토)', () => {
+    const tmp = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'rw-alias-'))
+    const g = (cwd: string, ...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'init.defaultBranch=main', ...a], { cwd, stdio: 'pipe' })
+    const repo = (dir: string, origin?: string) => { fs.mkdirSync(dir, { recursive: true }); g(dir, 'init', '-q'); g(dir, 'commit', '-q', '--allow-empty', '-m', `root of ${path.basename(dir)}`); if (origin) g(dir, 'remote', 'add', 'origin', origin); return dir }
+    const code = repo(path.join(tmp, 'code')), me = repo(path.join(code, 'app'), 'https://github.com/owner/app.git')
+    const work = path.join(tmp, 'work'); g(tmp, 'clone', '-q', me, work)
+    const wt = path.join(tmp, 'wt'); g(me, 'worktree', 'add', '-q', wt)
+    const alias = path.join(tmp, 'alias'); g(tmp, 'clone', '-q', me, alias); g(alias, 'remote', 'set-url', 'origin', 'git@gh-work:owner/app.git')
+    const fork = path.join(tmp, 'fork'); g(tmp, 'clone', '-q', me, fork); g(fork, 'remote', 'set-url', 'origin', 'https://github.com/someone/app-fork.git')
+    const sameOrigin = repo(path.join(tmp, 'same-origin'), 'git@github.com:Owner/App')
+    const fine = repo(path.join(tmp, 'fine'), 'git@github.com:owner/other.git')
     const link = path.join(tmp, 'link'); fs.symlinkSync(me, link)
-    const origins: Record<string, string> = { [me]: 'https://github.com/Owner/App.git', [clone]: 'git@github.com:owner/app', [fine]: 'git@github.com:owner/other.git' }
+    const upper = path.join(code, 'APP')
     const entry = (id: string, root: string, name = id) => ({ id, name, root })
     const warns: string[] = []
-    const got = otherApps(otherAppsOf([entry('same', me), entry('work', work), entry('inside', wt), entry('above', code), entry('link', link), entry('clone', clone), entry('named', fine, 'emergence workbench'), entry('fine', fine)]), me,
-      { workFolder: work, warn: (m) => warns.push(m), originOf: (d) => { const o = origins[fs.realpathSync(d)]; return o === undefined ? undefined : originKey(o) } })
+    const got = otherApps(otherAppsOf([entry('same', me), entry('work', work), entry('inside', repo(path.join(me, 'sub'))), entry('above', code), entry('link', link), entry('upper', upper),
+      entry('worktree', wt), entry('alias', alias), entry('fork', fork), entry('origin', sameOrigin), entry('named', fine, 'emergence workbench'), entry('fine', fine)]), me, { workFolder: work, warn: (m) => warns.push(m) })
     expect(got.map((a) => a.id)).toEqual(['fine'])
-    expect(warns.map((w) => w.split(' ')[1])).toEqual(['same', 'work', 'inside', 'above', 'link', 'clone', 'named'])
+    expect(warns.map((w) => w.split(' ')[1])).toEqual(['same', 'work', 'inside', 'above', 'link', ...(fs.existsSync(path.join(upper, '.git')) ? ['upper'] : []), 'worktree', 'alias', 'fork', 'origin', 'named'])
+    expect(repoIdentity(wt)!.commonDir).toBe(repoIdentity(me)!.commonDir)
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+  it('모르면 막는다: 이 앱의 origin · 첫 커밋을 읽지 못하면 모두 버리고 한 번 알리고, 정체를 읽지 못한 다른 앱도 버린다 (12/8 재검토)', () => {
+    const tmp = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'rw-closed-'))
+    const me = path.join(tmp, 'app'), a = path.join(tmp, 'a'), b = path.join(tmp, 'b')
+    for (const d of [me, a, b]) fs.mkdirSync(path.join(d, '.git'), { recursive: true })
+    const entries = otherAppsOf([{ id: 'a', name: 'A', root: a }, { id: 'b', name: 'B', root: b }])
+    for (const mine of [undefined, { commonDir: `${me}/.git`, rootCommits: ['r0'] }, { origin: 'github.com/owner/app', commonDir: `${me}/.git`, rootCommits: [] }]) {
+      const warns: string[] = []
+      expect(otherApps(entries, me, { warn: (m) => warns.push(m), identityOf: (d) => (d === me ? mine : { commonDir: `${d}/.git`, rootCommits: ['r1'] }) })).toEqual([])
+      expect(warns).toHaveLength(1)
+    }
+    // 진짜 git이 아닌 폴더(.git만 있음): 이 앱이면 모두, 다른 앱이면 그 줄만 버린다
+    expect(otherApps(entries, me, { warn: () => {} })).toEqual([])
+    const warns: string[] = []
+    expect(otherApps(entries, me, { warn: (m) => warns.push(m), identityOf: (d) => (d === me ? ids(me)(d) : d === a ? undefined : ids(me)(d)) }).map((x) => x.id)).toEqual(['b'])
+    expect(warns).toEqual(['[other-apps] a ignored: cannot read its git repository'])
     fs.rmSync(tmp, { recursive: true, force: true })
   })
   it('저장소 주소는 https · ssh · scp 꼴, 끝의 .git · /, 대소문자를 가리지 않고 견준다', () => {

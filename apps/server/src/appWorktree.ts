@@ -176,29 +176,45 @@ export function originKey(url: string): string {
   else u = u.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/^[^@/]*@/, '').replace(/^([^/:]+):\d+\//, '$1/')
   return u.replace(/\/+$/, '').replace(/\.git$/i, '').replace(/\/+$/, '').toLowerCase()
 }
-const originOf = (dir: string): string | undefined => {
-  try { return originKey(execFileSync('git', ['-C', dir, 'remote', 'get-url', 'origin'], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] })) || undefined } catch { return undefined }
-}
-const real = (p: string) => { try { return fs.realpathSync(p) } catch { return path.resolve(p) } }
+/** 실제 경로: native는 대소문자를 디스크의 것으로 맞춘다 (대소문자를 가리지 않는 맥에서 /…/App과 /…/app이 같은 폴더) */
+const real = (p: string) => { try { return fs.realpathSync.native(p) } catch { return path.resolve(p) } }
 /** a와 b가 같은 폴더이거나 한쪽이 다른 쪽 안 */
 const nested = (a: string, b: string) => [path.relative(a, b), path.relative(b, a)].some((r) => r === '' || (!r.startsWith('..') && !path.isAbsolute(r)))
-
+/** 저장소의 정체: origin(견줄 꼴) · 공통 git 폴더(실제 경로, worktree도 본 저장소의 것) · 첫 커밋들(fork · 다른 주소의 clone도 같다). git으로 읽지 못하면 undefined */
+export interface RepoIdentity { origin?: string; commonDir: string; rootCommits: string[] }
+const gitOut = (dir: string, args: string[]): string | undefined => {
+  try { return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return undefined }
+}
+export function repoIdentity(dir: string): RepoIdentity | undefined {
+  const common = gitOut(dir, ['rev-parse', '--git-common-dir'])
+  if (!common) return undefined
+  const origin = gitOut(dir, ['remote', 'get-url', 'origin'])
+  return { ...(origin && { origin: originKey(origin) }), commonDir: real(path.resolve(dir, common)), rootCommits: (gitOut(dir, ['rev-list', '--max-parents=0', 'HEAD']) ?? '').split('\n').filter(Boolean) }
+}
 /**
  * 다른 앱 (12/8 사용자 결정 「다른 앱 목록을 사용자 설정으로」): 설정(other-apps.yaml, otherAppsConfig.ts)이 검사한 줄 가운데 그 폴더가 git 저장소인 것만.
  * 공개 코드에는 특정 앱을 두지 않는다. 검사 명령 args의 "{appRoot}"는 도는 앱 저장소(appRoot)로 바꾼다 (args에서만).
  * 이 앱을 가리키는 줄은 버린다 (12/8 독립 검토 「높음」: 그 프로필에는 고위험 관문이 없어, 이 앱의 PR이 관문 · CI 없이 합쳐진다):
- * 실제 경로가 앱 저장소 · 작업 폴더와 같거나 그 안 · 위인 것, origin이 이 앱의 origin과 같은 것, 이름이 이 앱 이름인 것.
+ * 실제 경로가 앱 저장소 · 작업 폴더와 같거나 그 안 · 위인 것, 같은 공통 git 폴더(worktree) · 같은 origin · 같은 첫 커밋(fork · 다른 주소의 clone), 이름이 이 앱 이름인 것, git으로 읽지 못한 것.
+ * 이 앱의 origin · 첫 커밋을 읽지 못하면 모두 버린다 (모르면 막는 쪽).
  * 프로필은 칸을 골라 만든다: 설정으로 고위험 영역 · 소개 조각 · 그림 워크플로를 둘 수 없다
  */
-export function otherApps(entries: readonly OtherAppEntry[], appRoot: string, opts: { workFolder?: string; warn?: Warn; originOf?: (dir: string) => string | undefined } = {}): (AppProfile & { id: string; root: string })[] {
-  const warn = opts.warn ?? ((m: string) => console.warn(m)), origin = opts.originOf ?? originOf
+export function otherApps(entries: readonly OtherAppEntry[], appRoot: string, opts: { workFolder?: string; warn?: Warn; identityOf?: (dir: string) => RepoIdentity | undefined } = {}): (AppProfile & { id: string; root: string })[] {
+  const warn = opts.warn ?? ((m: string) => console.warn(m)), identityOf = opts.identityOf ?? repoIdentity
+  if (!entries.length) return []
+  const me = identityOf(appRoot)
+  // 이 앱의 정체를 모르면 견줄 수 없다: 하나도 쓰지 않는다 (12/8 재검토: 모를 때 통과시키지 않음)
+  if (!me?.origin || !me.rootCommits.length) { warn('[other-apps] all entries ignored: cannot read this app repository\'s origin and root commit'); return [] }
   const mine = [appRoot, ...(opts.workFolder ? [opts.workFolder] : [])].map(real)
-  const myOrigin = origin(appRoot)
   return entries.flatMap((a) => {
     if (!fs.existsSync(path.join(a.root, '.git'))) return []
+    const it = identityOf(a.root)
     const why = a.name.trim().toLowerCase() === THIS_APP.name.toLowerCase() ? 'its name is this app\'s'
       : mine.some((m) => nested(m, real(a.root))) ? 'its root is this app\'s repository or work folder, or inside or above one'
-      : myOrigin && origin(a.root) === myOrigin ? 'its origin is this app\'s repository' : undefined
+      : !it ? 'cannot read its git repository'
+      : it.commonDir === me.commonDir ? 'it is a worktree of this app\'s repository'
+      : it.origin === me.origin ? 'its origin is this app\'s repository'
+      : it.rootCommits.some((c) => me.rootCommits.includes(c)) ? 'it shares a root commit with this app (a fork or another clone)' : undefined
     if (why) { warn(`[other-apps] ${a.id} ignored: ${why}`); return [] }
     return [{
       id: a.id, name: a.name, root: a.root, about: false,
