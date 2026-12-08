@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { ChatItem } from '@rw/core/contract/agentChats'
 import { AgentChats, type AgentRunner } from './agentChats.js'
 import { mockupAnswersIn } from './agentMockupAsk.js'
+import { lineKeyOf } from './agentChatsWithdraw.js'
 
 const at = '2026-12-09T10:00:00.000Z'
 const LINE = '2026-12-09T10:05:00.000Z'
@@ -50,5 +51,14 @@ describe('지시 거두기', () => {
     expect(chats.withdraw('c', OPINION, LINE, '거뒀습니다')).toBe(true)
     const c = stored() as unknown as { turn?: { prompt: string } }
     expect(c.turn?.prompt).toBe('First line.\n\n\n\nStill first.\n\nAfter.')
+  })
+
+  it('같은 밀리초에 들어온 앞 지시가 있어도 그 의견 줄만 지운다 (줄은 시각과 글로 찾는다)', () => {
+    const before = { kind: 'user', at: LINE, text: '쥐기' }, mine = { kind: 'user', at: LINE, text: '의견', queued: true }
+    const { chats, stored } = setup({ items: [before, mine], pending: [{ prompt: OPINION }] })
+    expect(chats.messageState('c', OPINION, lineKeyOf(mine))).toBe('waiting')
+    expect(chats.withdraw('c', OPINION, lineKeyOf(mine), '거뒀습니다')).toBe(true)
+    expect(stored().items.filter((x) => x.kind === 'user').map((x) => x.kind === 'user' && x.text)).toEqual(['쥐기'])
+    expect(chats.messageState('c', OPINION, lineKeyOf(mine))).toBe('removed')
   })
 })

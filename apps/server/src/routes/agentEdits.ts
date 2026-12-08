@@ -10,6 +10,7 @@ import { cleanBeforeAgent, commitAgentWrite, commitTakenSuggestion } from '../ag
 import { CLAIM_MIN, decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
 import { OPINION_QUIET_MS, opinionChat, opinionMemo, opinionMessage, turnOver } from '../agentSuggestChat.js'
 import { ReviseState, type Revising } from '../agentSuggestRevise.js'
+import { lineKeyOf } from '../agentChatsWithdraw.js'
 import { answeredBy, appendAnswer, askPrompt, claudeRunner, questionRunner } from '../ask.js'
 import { addComment, commentSourceFile, readComments } from '../comments.js'
 import { readConceptMd } from '../conceptNotes.js'
@@ -322,7 +323,8 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
       revising.set(s.id, { chat: origin, at: s.at, until, text, prompt: m.prompt })
       try {
         const c = ctx.agentChats.send(origin.id, { text: m.shown }, m.prompt)
-        const line = [...c.items].reverse().find((x) => x.kind === 'user' && x.text === m.shown)?.at
+        const it = [...c.items].reverse().find((x) => x.kind === 'user' && x.text === m.shown)
+        const line = it?.kind === 'user' ? lineKeyOf(it) : undefined
         const r: Revising = { chat: origin, at: s.at, until, text, prompt: m.prompt, ...(line && { line }) }
         if (stateOf(r) === 'taken') revising.set(s.id, { ...r, taken: true })
         else { revising.set(s.id, r); armClaim(s.id, until) }
