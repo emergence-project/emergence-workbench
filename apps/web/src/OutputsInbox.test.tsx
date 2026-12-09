@@ -10,7 +10,7 @@ import { handedIn } from './outputsView'
 import { qk } from './queries'
 
 const row = (id: string, state: OutputRow['state'], versions: { by: string; at: string }[]): OutputRow => ({
-  id, folder: `workbench/outputs/${id}/`, name: `${id}.md`, kind: 'report', ext: 'md', state, stored: state === 'used' ? 'checked' : state,
+  id, folder: `workbench/outputs/${id}/`, name: `${id}.md`, kind: 'report', group: 'file', ext: 'md', state, stored: state === 'used' ? 'checked' : state,
   size: 1, total: 1, outsideGit: false, versions: versions.map((v, i) => ({ n: i + 1, ...v, size: 1, kept: true })), uses: [],
   created: versions[0]!.at, updated: versions[versions.length - 1]!.at, preview: 'text', hash: 'h',
 })

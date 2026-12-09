@@ -835,7 +835,7 @@ workbench/outputs/
 format: 1
 name: 2절 유도 점검 보고.md      # 지금 판의 파일 이름
 description: 2절 식 (3)의 유도를 한 줄씩 따라간 보고   # 한두 문장 (선택)
-kind: report                    # figure · data · report · mockup · other (없으면 확장자로)
+kind: report                    # 옛 종류: figure · data · report · mockup · other. 읽기만 하고, 화면은 확장자로 정한 갈래(파일 · 데이터)와 형식을 보인다 (12/9)
 chat: <대화 id>                  # 처음 건넨 대화 (없으면 대화 밖)
 state: checked                  # waiting(기다림) · checked(확인함) · archived(보관)
 archived: 2026-12-01T10:00      # 보관한 때 (보관일 때만)

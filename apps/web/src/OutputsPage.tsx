@@ -12,7 +12,7 @@ import { openRight } from './noteScreen'
 import { OutputPreview, VersionWho } from './OutputPreview'
 import { askPromote, OutputPromoteDialog, useAskingPromote } from './OutputPromote'
 import { askDelete, OutputDeleteDialog, outputMenu, useAskingDelete, useOutputActions } from './outputActions'
-import { bytes, filterOutputs, KIND_LABEL, NO_FILTER, OUTPUT_KINDS_UI, OUTPUT_STATES_UI, pickOutput, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort } from './outputsView'
+import { bytes, filterOutputs, formatLabel, GROUP_LABEL, NO_FILTER, OUTPUT_GROUPS_UI, OUTPUT_STATES_UI, pickOutput, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort } from './outputsView'
 import type { OutputRow } from './api'
 import { Empty, EmptyBox } from './parts/Empty'
 import { Tag } from './parts/Tag'
@@ -28,7 +28,7 @@ export function OutputsRow({ rid, on }: { rid: string; on: boolean }) {
 
 /**
  * 작업물 카드 하나 (프로젝트 작업물 화면 · 에이전트 › 작업물 · 대화 안이 함께 쓴다, 12/2 시안 F 4차).
- * 하단줄: 종류 · 크기 · 건넨 이 · 시각. place가 있으면(받은편지함) 크기 · 건넨 이 대신 곳, who가 false면(대화 안: 이 대화가 건넴) 건넨 이를 뺀다. menu가 없으면 ⋯도 없다
+ * 하단줄: 형식(확장자) · 크기 · 건넨 이 · 시각. place가 있으면(받은편지함) 크기 · 건넨 이 대신 곳, who가 false면(대화 안: 이 대화가 건넴) 건넨 이를 뺀다. menu가 없으면 ⋯도 없다
  */
 export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, place, who = true, onPick }: { rid: string; o: OutputRow; on: boolean; picking?: boolean; chosen?: boolean; menu?: MoreItem[]; place?: string; who?: boolean; onPick(): void }) {
   const last = o.versions[o.versions.length - 1]
@@ -50,7 +50,7 @@ export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, 
         {!picking && menu && <CardActions onClick={(e) => e.stopPropagation()}><MoreMenu small items={menu} ui="작업물 메뉴" tip={t('보관 · 삭제 · 폴더에서 보기', 'Archive, delete, show in folder')} /></CardActions>}
       </>}
       bottom={<>
-        <span>{KIND_LABEL[o.kind]()}</span>
+        <span title={GROUP_LABEL[o.group]()}>{formatLabel(o)}</span>
         {place ? <span className="kcard-fill out-place" title={place}>{place}</span> : <span>{bytes(o.size)}</span>}
         {!place && who && last && <span className="kcard-fill"><VersionWho v={last} compact /></span>}
         <span className="kcard-when">{whenShort(o.updated)}</span>
@@ -87,10 +87,10 @@ export function OutputsPage({ rid }: { rid: string }) {
     openRight('info')
   }
   const card = (o: OutputRow) => <OutputCard key={o.id} rid={rid} o={o} on={current === o.id} picking={!!picked} chosen={!!picked?.has(o.id)} menu={outputMenu(o, a)} onPick={() => onPick(o)} />
-  const kindItems: MoreItem[] = OUTPUT_KINDS_UI.map((k) => ({ label: KIND_LABEL[k](), checked: filter.kinds.includes(k), onClick: () => setFilter((f) => ({ ...f, kinds: f.kinds.includes(k) ? f.kinds.filter((x) => x !== k) : [...f.kinds, k] })) }))
+  const groupItems: MoreItem[] = OUTPUT_GROUPS_UI.map((g) => ({ label: GROUP_LABEL[g](), checked: filter.groups.includes(g), onClick: () => setFilter((f) => ({ ...f, groups: f.groups.includes(g) ? f.groups.filter((x) => x !== g) : [...f.groups, g] })) }))
   const stateItems: MoreItem[] = OUTPUT_STATES_UI.map((s, i) => ({ label: STATE_LABEL[s](), divider: i === 0, checked: filter.states.includes(s), onClick: () => setFilter((f) => ({ ...f, states: f.states.includes(s) ? f.states.filter((x) => x !== s) : [...f.states, s] })) }))
   const sortItems: MoreItem[] = ([['recent', t('최근 판부터', 'Most recent')], ['name', t('이름', 'Name')], ['size', t('크기', 'Size')]] as const).map(([k, label]) => ({ label, checked: sort === k, radio: { group: 'sort' }, onClick: () => setSort(k) }))
-  const filtered = filter.kinds.length > 0 || filter.states.length > 0
+  const filtered = filter.groups.length > 0 || filter.states.length > 0
   return (
     <div className="outputs-page" data-ui="작업물 화면">
       <div className="outputs-head" data-ui="작업물 머리줄">
@@ -111,7 +111,7 @@ export function OutputsPage({ rid }: { rid: string }) {
           {[t(`쓰임 ${n.used}`, `Used ${n.used}`), t(`확인함 ${n.checked}`, `Checked ${n.checked}`), t(`보관 ${n.archived}`, `Archived ${n.archived}`)].join(' · ')}
         </span>
         <span className="sp" />
-        <MoreMenu small icon={Icon.filter} tip={t('필터 — 종류 · 상태', 'Filter: kind, state')} ui="작업물 필터" on={filtered} items={[...kindItems, ...stateItems]} />
+        <MoreMenu small icon={Icon.filter} tip={t('필터 — 파일 · 데이터 · 상태', 'Filter: file, data, state')} ui="작업물 필터" on={filtered} items={[...groupItems, ...stateItems]} />
         <MoreMenu small icon={Icon.sort} tip={t('정렬', 'Sort')} ui="작업물 정렬" items={sortItems} />
         <IconButton sm className="tip-end" data-ui="작업물 선택" data-tip={t('여럿 고르기', 'Select several')} aria-label={t('여럿 고르기', 'Select several')} disabled={!all.length} onClick={() => setPicked(new Set())}>{Icon.pick}</IconButton>
       </div>}

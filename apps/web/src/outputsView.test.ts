@@ -4,7 +4,7 @@ import { bytes, deletable, filterOutputs, NO_FILTER, sortOutputs, splitArchived,
 import { pageText, tableOf } from './OutputPreview'
 
 const row = (id: string, x: Partial<OutputRow> = {}): OutputRow => ({
-  id, folder: `workbench/outputs/${id}/`, name: `${id}.md`, kind: 'report', ext: 'md', state: 'checked', stored: 'checked', size: 10, total: 10, outsideGit: false,
+  id, folder: `workbench/outputs/${id}/`, name: `${id}.md`, kind: 'report', group: 'file', ext: 'md', state: 'checked', stored: 'checked', size: 10, total: 10, outsideGit: false,
   versions: [{ n: 1, at: '2026-12-01T10:00', by: 'chat-a', size: 10, kept: true }], uses: [], created: '2026-12-01T10:00', updated: '2026-12-01T10:00', preview: 'text', hash: 'h', ...x,
 })
 
@@ -16,9 +16,9 @@ describe('작업물 화면 계산', () => {
     expect(sortOutputs(list, 'size').map((o) => o.id)).toEqual(['c', 'a', 'b'])
   })
   it('거르기 · 보관 나누기 · 상태 수', () => {
-    const list = [row('a', { kind: 'figure' }), row('b', { state: 'archived' }), row('c', { state: 'used', uses: [{ kind: 'note', label: 'n', ref: 'x' }] })]
-    expect(filterOutputs(list, { ...NO_FILTER, kinds: ['figure'] }).map((o) => o.id)).toEqual(['a'])
-    expect(filterOutputs(list, { kinds: [], states: ['used', 'archived'] }).map((o) => o.id)).toEqual(['b', 'c'])
+    const list = [row('a', { group: 'data', ext: 'csv' }), row('b', { state: 'archived' }), row('c', { state: 'used', uses: [{ kind: 'note', label: 'n', ref: 'x' }] })]
+    expect(filterOutputs(list, { ...NO_FILTER, groups: ['data'] }).map((o) => o.id)).toEqual(['a'])
+    expect(filterOutputs(list, { groups: [], states: ['used', 'archived'] }).map((o) => o.id)).toEqual(['b', 'c'])
     expect(splitArchived(list).archived.map((o) => o.id)).toEqual(['b'])
     expect(stateCounts(list)).toEqual({ waiting: 0, used: 1, checked: 1, archived: 1 })
     const d = deletable(list, new Set(['a', 'c']))

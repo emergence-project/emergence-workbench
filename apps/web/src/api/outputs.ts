@@ -2,7 +2,7 @@
 import type { OutputInbox, OutputList, OutputOk, OutputOne, OutputStored } from '@rw/core/contract/outputs'
 import { enc, json, req, send } from './http'
 
-export type { OutputInbox, OutputKind, OutputList, OutputRow, OutputState, OutputStored, OutputUse, OutputVersion } from '@rw/core/contract/outputs'
+export type { OutputGroup, OutputInbox, OutputKind, OutputList, OutputRow, OutputState, OutputStored, OutputUse, OutputVersion } from '@rw/core/contract/outputs'
 
 export function outputsApi(rid: string) {
   const base = `/api/researches/${enc(rid)}/outputs`

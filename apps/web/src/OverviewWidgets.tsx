@@ -9,7 +9,7 @@ import { Tag } from './parts/Tag'
 import { TextButton } from './parts/Button'
 import { fitClass, MoreToggle } from './parts/WidgetGrid'
 import { useAgentEdits, useRecords } from './projectQueries'
-import { useOutputs, STATE_LABEL, KIND_LABEL } from './outputsView'
+import { useOutputs, STATE_LABEL, formatLabel } from './outputsView'
 import { recordLine, userTurnRecords } from './workRecords'
 import { monthDay } from './format'
 
@@ -181,7 +181,7 @@ export function OutputsWidget({ rid }: { rid: string }) {
     empty: rows ? t('작업물이 없습니다.', 'No outputs yet.') : t('읽는 중…', 'Loading…'),
     rows: live.map((o) => () => (
       <NowRow key={o.id} ui="작업물 줄" item={o.name} title={o.name} full={o.description ? `${o.name}\n${o.description}` : o.name} onOpen={open}
-        sub={`${KIND_LABEL[o.kind]()} · ${STATE_LABEL[o.state]()}`} end={<span className="due">{monthDay(o.updated.slice(0, 10), true)}</span>} />
+        sub={`${formatLabel(o)} · ${STATE_LABEL[o.state]()}`} end={<span className="due">{monthDay(o.updated.slice(0, 10), true)}</span>} />
     )),
   }
   return <NowPanel title={t('작업물', 'Outputs')} ui="작업물 패널" allUi="작업물 모두 보기" groups={[group]} fitKey={keyOf([group])} onAll={open} filters={false} count={live.length} />

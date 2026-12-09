@@ -20,7 +20,7 @@ describe('작업물', () => {
     expect(r.statusCode).toBe(200)
     const o = r.json().output
     expect(o.id).toMatch(/^\d{4}-\d{2}-\d{2}-report$/)
-    expect(o).toMatchObject({ name: 'report.md', kind: 'report', state: 'waiting', preview: 'text', outsideGit: false, versions: [{ n: 1, by: 'chat-a', title: '켐페 노트 2절 다듬기', agent: 'claude-code', note: '첫 판', kept: true }] })
+    expect(o).toMatchObject({ name: 'report.md', kind: 'report', group: 'file', state: 'waiting', preview: 'text', outsideGit: false, versions: [{ n: 1, by: 'chat-a', title: '켐페 노트 2절 다듬기', agent: 'claude-code', note: '첫 판', kept: true }] })
     // git에 오르지 않은 파일은 옮긴다
     expect(fs.existsSync(path.join(repo, 'report.md'))).toBe(false)
     const dir = path.join(repo, 'workbench/outputs', o.id)
@@ -112,7 +112,7 @@ describe('작업물', () => {
     fs.writeFileSync(src, Buffer.alloc(BIG + 1))
     const o = (await add({ path: src, chat: 'chat-c' })).json().output
     expect(fs.existsSync(src)).toBe(false)
-    expect(o).toMatchObject({ kind: 'data', outsideGit: true, preview: 'none', id: expect.stringMatching(/-run-all$/) })
+    expect(o).toMatchObject({ kind: 'data', group: 'data', outsideGit: true, preview: 'none', id: expect.stringMatching(/-run-all$/) })
     const dir = path.join(repo, 'workbench/outputs', o.id)
     expect(fs.readFileSync(path.join(dir, '.gitignore'), 'utf8')).toBe('run \\[all\\].parquet\n')
     // 큰 파일은 지금 판의 사본을 두지 않는다. 새 판이 오면 앞 판을 사본 자리로 옮겨 둔다
