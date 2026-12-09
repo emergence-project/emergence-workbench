@@ -1696,5 +1696,10 @@
   "보호 경로 폴더 고르기": "Choose a protected folder",
   "보호 경로 정본": "Protected paths source",
   "보호 경로 묶음 설명": "Protected group description",
-  "보호 경로 폴더로 바꾸기": "Replace with a chosen folder"
+  "보호 경로 폴더로 바꾸기": "Replace with a chosen folder",
+  "무거운 허락": "Typed approval",
+  "칠 허락 문장": "Sentence to type",
+  "허락 문장 칸": "Approval sentence box",
+  "무거운 허락 버튼": "Typed allow button",
+  "친 허락 문장": "Typed approval sentence"
 }

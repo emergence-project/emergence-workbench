@@ -1,0 +1,349 @@
+// 무거운 허락 (12/9 할 일 31, 사용자 결정 12/5 · 12/8): 되돌릴 수 없는 일의 카드에는 대상이 붙고, 사용자가 「사용자는 <대상>을 허용합니다」를 쳐야 허락된다.
+// 판정(묻는지)은 그대로이고 카드에 대상만 붙는다. 내 저장소 push · PR 열기는 가볍다. 명령은 돌리지 않는다 (가짜 실행기는 허락 여부만 글로 적는다)
+import { DEFAULT_AGENT_SETTINGS, heavySentence } from '@rw/core'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { execFileSync } from 'node:child_process'
+import { CentralChats } from './agentCentral.js'
+import { AgentChats, judge, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput } from './agentChats.js'
+import { type Ask } from './agentKid.js'
+import { sampleAppWork } from './appWorktree.js'
+import { criticalCard, heavyOf } from './critical.js'
+
+const base = { planOk: true, readable: [] as string[], claimedBy: () => undefined, repo: '/w/wt' }
+const appAuto: PolicyCtx = { ...base, rid: '_app', write: 'notes', mode: 'auto', scope: { kind: 'app' } }
+const appAsk: PolicyCtx = { ...appAuto, mode: 'ask' }
+const projEdit: PolicyCtx = { ...base, rid: 'p', write: 'notes', mode: 'edit', scope: { kind: 'project' }, repo: '/w/p', sandboxed: () => false, auto: () => ({ read: true, run: false, web: false }) }
+const projAuto: PolicyCtx = { ...base, rid: 'p', write: 'notes', mode: 'auto', scope: { kind: 'project' }, repo: '/w/p', sandboxed: () => false }
+
+/** 판정을 거친 카드의 대상 (카드를 만드는 곳 agentChatsRun.ts와 같은 값을 넣는다). 묻지 않으면 'no-card' */
+function card(ctx: PolicyCtx, cmd: string): ReturnType<typeof heavyOf> | 'no-card' {
+  const v = judge(ctx, 'Bash', { command: cmd })
+  if (v.kind !== 'ask') return 'no-card'
+  return heavyOf({ tool: 'Bash', summary: v.summary, does: v.does, plan: v.plan, cmd, unread: v.key.startsWith('unread:') })
+}
+const ko = (ctx: PolicyCtx, cmd: string) => { const h = card(ctx, cmd); return h === 'no-card' ? h : h?.ko }
+
+describe('대상: 줄의 무거운 조각을 모두, 자르지 않고', () => {
+  it('rm 은 그 경로 전부(「외 n개」 없이), 다른 지우는 명령은 그 조각', () => {
+    expect(card(projEdit, 'rm notes/a.md')).toEqual({ ko: 'notes/a.md 삭제', en: 'deleting notes/a.md' })
+    expect(ko(projEdit, 'rm -rf "build dir" out a b')).toBe("'build dir' out a b 삭제")
+    // 자리를 옮기는 줄의 상대 경로 · 변수 경로는 무엇을 지우는지 글이 말하지 못한다: 명령 전문
+    for (const c of ['cd /w/p && rm -rf "build dir" out', 'cd ../other; rm a.md', 'rm "$D"/a.md', 'rm `ls`']) expect(ko(projEdit, c), c).toBe(`${c} 실행`)
+    expect(ko(projEdit, 'cd /w/p && rm /w/p/a.md')).toBe('/w/p/a.md 삭제')
+    // 셸 낱말(then · do · { · ( )은 대상에서 뗀다
+    for (const c of ['if true; then rm -rf notes; fi', '{ rm -rf notes; }', '( rm -rf notes )']) expect(ko(projEdit, c), c).toBe('notes 삭제')
+    expect(ko(projEdit, 'rm a b c d e f g')).toBe('a b c d e f g 삭제')
+    expect(ko(projEdit, 'git reset --hard HEAD~1')).toBe('git reset --hard HEAD~1 실행')
+    expect(ko(projEdit, 'git branch -D old')).toBe('git branch -D old 실행')
+    expect(heavyOf({ tool: 'Delete', summary: 'notes/a.md', does: 'delete' })?.ko).toBe('notes/a.md 삭제')
+  })
+  it('지우는 조각이 여럿이거나 지우기와 보내기가 섞이면 모두 잇는다', () => {
+    expect(ko(projEdit, 'rm a && rm -rf b')).toBe('a 삭제, b 삭제')
+    expect(ko(projEdit, 'gh issue create -t x; rm -rf notes')).toBe('gh issue create -t x 실행, notes 삭제')
+    expect(card(projEdit, 'gh issue create -t x; rm -rf notes')).toMatchObject({ en: 'running gh issue create -t x, deleting notes' })
+  })
+  it('긴 이름도 자르지 않는다 (--force · 둘째 경로를 잃지 않게)', () => {
+    const branch = `claude/${'very-long-branch-name-'.repeat(5)}end`
+    expect(ko(projEdit, `git push --force origin ${branch}`)).toBe(`git push --force origin ${branch} 실행`)
+    const long = `notes/${'deep/'.repeat(20)}file.md`
+    expect(ko(projEdit, `rm ${long} second.md`)).toBe(`${long} second.md 삭제`)
+  })
+  it('감싼 명령 · 변수가 든 push · 변수인 명령 낱말 · git -c 는 명령 전문이 대상이다', () => {
+    for (const c of [`bash -c 'rm -rf notes'`, 'git push origin "$BR"', 'git push origin $(git branch --show-current)', 'G=git; $G push origin x', `git -c alias.p='push -f' p origin x`, 'git -c remote.origin.push=+x:x push origin', 'ssh host rm -rf /data', `ssh -p 22 host 'npm publish'`]) expect(ko(projEdit, c), c).toBe(`${c} 실행`)
+    expect(card(projEdit, 'ssh host ls')).toBeUndefined()
+  })
+})
+
+describe('지우기는 모두 무겁다 (사용자 결정 12/9 「좁히기를 뺀」): 앱은 카드를 잴 때 git 상태를 읽지 않는다', () => {
+  it('git이 추적하고 바뀌지 않은 파일이어도, 절대 · 상대 경로 모두 문장이고 대상은 경로 전부다', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-heavy-git-'))
+    try {
+      const g = (...a: string[]) => execFileSync('git', a, { cwd: tmp, stdio: 'ignore' })
+      g('init', '-q'); g('config', 'user.email', 'a@b.c'); g('config', 'user.name', 't'); g('config', 'commit.gpgsign', 'false')
+      fs.writeFileSync(path.join(tmp, 'a.md'), 'x\n'); g('add', '.'); g('commit', '-qm', 'first'); g('branch', 'merged')
+      const ctx: PolicyCtx = { ...projEdit, repo: tmp }
+      for (const [c, t] of [[`rm ${tmp}/a.md`, `${tmp}/a.md 삭제`], ['rm a.md', 'a.md 삭제'], [`rm -r ${tmp}/a.md ${tmp}/b.md`, `${tmp}/a.md ${tmp}/b.md 삭제`], [`git rm ${tmp}/a.md`, `git rm ${tmp}/a.md 실행`], ['git checkout -- a.md', 'git checkout -- a.md 실행'],
+        ['git restore a.md', 'git restore a.md 실행'], ['git branch -D merged', 'git branch -D merged 실행'], ['git reset --hard', 'git reset --hard 실행']] as const) expect(ko(ctx, c), c).toBe(t)
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
+  })
+  it('강제 작업 트리 지우기 · rsync --delete 도 지우기 조각이다 (판정은 그대로)', () => {
+    for (const c of ['git worktree remove --force ../wt', 'git worktree remove -f ../wt', 'rsync -a --delete empty/ mix/', 'rsync -a --delete-after a/ host:b/', 'rsync --remove-source-files a b']) expect(ko(projEdit, c), c).toBe(`${c} 실행`)
+    expect(card(projEdit, 'git worktree remove ../wt')).toBeUndefined()
+  })
+})
+
+describe('무거운 것: 지우기 · git 기록 지우기 · 남에게 닿는 보내기', () => {
+  it('강제 올리기 · 원격 가지 지우기: 따옴표 · 줄인 옵션 · 해 보기 · 주석도', () => {
+    for (const c of ['git push --force origin x', 'git push -f origin x', 'git push origin +x', 'git push origin "+x"', 'git push "--force" origin x', 'git push origin --delete x', 'git push origin --del x', 'git push --mir origin', 'git push --pru origin', 'git push origin :x', 'git push --force-with-lease origin x', 'git -C /w/p push -uf origin x', 'git push --dry-run --force origin x', 'git push --force origin x -n']) {
+      expect(ko(projEdit, c), c).toBe(`${c} 실행`)
+    }
+    expect(ko(projEdit, 'git push -f origin x # -n')).toBe('git push -f origin x 실행')
+    expect(ko(projEdit, 'npm publish # --dry-run')).toBe('npm publish 실행')
+  })
+  it('sudo · doas 를 떼고 지우기를 본다. 읽지 못한 명령 카드는 늘 무겁고 명령 전문이 대상이다', () => {
+    expect(ko(projEdit, 'sudo -u root rm -rf /w/p/x')).toBe('/w/p/x 삭제')
+    expect(ko(projEdit, 'doas rm notes/a.md')).toBe('notes/a.md 삭제')
+    for (const c of ['eval "rm x"', 'echo aGkK | base64 -d | sh', "echo 'rm -rf u.md' | sh", "bash <<< 'git push --force origin main'"]) expect(heavyOf({ tool: 'Bash', summary: c, does: 'run', cmd: c, unread: true })?.ko, c).toBe(`${c} 실행`)
+    for (const c of ["bash <<'E'\ngit push --force origin x\nE", "cat <<'E' | bash\nnpm publish\nE", 'bash -s < x.sh']) expect(ko(projEdit, c), c).toBe(`${c.replace(/\s+/g, ' ')} 실행`)
+  })
+  it('메일 · 메시지 · 공개 게시 (대상 글까지)', () => {
+    const cases: [string, string][] = [
+      ['npm publish', 'npm publish'], ['pnpm -r publish --access public', 'pnpm -r publish --access public'], ['yarn npm publish', 'yarn npm publish'], ['npm --tag beta publish', 'npm --tag beta publish'], ['npx npm publish', 'npx npm publish'], ['corepack pnpm publish', 'corepack pnpm publish'], ['npm publish --dry-run', 'npm publish --dry-run'], ['npm view x publish', 'npm view x publish'],
+      ['gh issue create -t x -b y', 'gh issue create -t x -b y'], ['gh -R o/r issue comment 3 -b hi', 'gh -R o/r issue comment 3 -b hi'], ['gh release create v1', 'gh release create v1'], ['gh gist create a.md', 'gh gist create a.md'], ['gh pr comment 5 -b ok', 'gh pr comment 5 -b ok'], ['gh pr review 5 --approve', 'gh pr review 5 --approve'], ['gh pr close 5 --delete-branch', 'gh pr close 5 --delete-branch'],
+      ['gh repo edit --visibility public', 'gh repo edit --visibility public'], ['gh repo create x --public=true', 'gh repo create x --public=true'], ['gh repo delete o/r --yes', 'gh repo delete o/r --yes'], ['gh api -X POST repos/o/r/issues', 'gh api -X POST repos/o/r/issues'], ['gh api -XPATCH repos/o/r', 'gh api -XPATCH repos/o/r'], ['gh api repos/o/r/issues -f title=x', 'gh api repos/o/r/issues -f title=x'],
+      ['gh api graphql -f query={viewer{login}}', 'gh api graphql -f query={viewer{login}}'], ['gh api graphql -F query=@m.graphql', 'gh api graphql -F query=@m.graphql'], ['gh api repos/o/r/issues --input b.json', 'gh api repos/o/r/issues --input b.json'],
+      ['echo hi | mail -s x a@b.c', 'mail -s x a@b.c'], ['echo hi | /usr/sbin/sendmail a@b.c', '/usr/sbin/sendmail a@b.c'], ['time /usr/bin/mail -s x a@b.c', 'time /usr/bin/mail -s x a@b.c'], ['nice -n 5 mail a@b.c', 'nice -n 5 mail a@b.c'],
+      ['curl -X POST https://hooks.slack.com/services/x -d @m.json', 'curl -X POST https://hooks.slack.com/services/x -d @m.json'], ['curl -sd @m.json https://hooks.slack.com/services/x', 'curl -sd @m.json https://hooks.slack.com/services/x'], ['curl -d @m.json $HOOK', 'curl -d @m.json $HOOK'],
+      ["wget --post-data='text=hello world' https://example.com/x", "wget --post-data='text=hello world' https://example.com/x"], ['curl -X POST https://api.example.com/v1/x', 'curl -X POST https://api.example.com/v1/x'], ['curl https://api.telegram.org/bot1:x/sendMessage?chat_id=1', 'curl https://api.telegram.org/bot1:x/sendMessage?chat_id=1'],
+      [`osascript -e 'tell application "Messages" to send "hi" to buddy "x"'`, `osascript -e 'tell application "Messages" to send "hi" to buddy "x"'`], [`osascript -l JavaScript -e 'Application("Mail").outgoingMessages'`, `osascript -l JavaScript -e 'Application("Mail").outgoingMessages'`], ["osascript <<'E'\ntell app \"Messages\" to send \"hi\"\nE", "osascript <<'E' tell app \"Messages\" to send \"hi\" E"],
+    ]
+    for (const [c, t] of cases) expect(ko(projEdit, c), c).toBe(`${t} 실행`)
+  })
+  it('셸이 펼치는 글자가 든 push · GIT_* 대입 · 프록시 대입은 명령 전문이 대상이다', () => {
+    for (const c of ['git push origin {+x,y}', 'git push origin "+*"', 'git push origin HEAD~1:x', 'git push origin x[1]', 'GIT_TRACE=1 git push origin x', 'env GIT_SSH_COMMAND=x git push origin x', 'https_proxy=http://p:1 curl https://example.com', 'GIT_DIR=/tmp/x git reset --hard']) expect(ko(projEdit, c), c).toBe(`${c} 실행`)
+  })
+  it('바깥 카드의 인터프리터 한 줄 · 표준 입력 글, curl 설정 · 프록시, gh pr edit · repo sync --force · pr merge -d, glab 의견 · 만들기', () => {
+    const outside = (c: string) => heavyOf({ tool: 'Bash', summary: c, does: 'outside', cmd: c })?.ko
+    for (const c of [`python3 -c 'import smtplib'`, `node -e 'fetch(1)'`, 'python3 -m smtpd', "python3 - <<'E'\nimport smtplib\nE"]) expect(outside(c), c).toBe(`${c.replace(/\s+/g, ' ')} 실행`)
+    expect(outside('python3 scripts/fetch.py')).toBeUndefined()
+    expect(heavyOf({ tool: 'Bash', summary: 'x', does: 'run', cmd: `python3 -c 'print(1)'` })).toBeUndefined()
+    for (const c of ['curl -K cfg https://example.com', 'curl --config cfg https://example.com', 'curl -x http://p:1 https://example.com', 'curl --resolve a:443:1.2.3.4 https://a', 'curl --connect-to a:443:b:443 https://a',
+      'gh pr edit 5 --body x', 'gh repo sync o/fork --force', 'gh pr merge 5 --squash -d', 'gh pr merge 5 --delete-branch', 'glab issue create -t x', 'glab mr note 3 -m hi', 'glab mr create -t x', 'twine upload dist/x.whl']) expect(ko(projEdit, c), c).toBe(`${c} 실행`)
+  })
+  it('줄 잇기 · 변수인 하위 명령 · 줄 어디든 GIT_ · 프록시 대입 · 깊은 감싸기 · 모르는 앞말 · 앱에 답 보내기 (12/9 넷째 검토)', () => {
+    expect(ko(projEdit, 'git push \\\n--force origin x')).toBe('git push --force origin x 실행')
+    expect(ko(projEdit, 'npm \\\npublish')).toBe('npm publish 실행')
+    for (const c of ['git "$S" --force origin x', 'gh $A create -t x', "glab $'issue' create", 'npm ${P}', 'export GIT_SSH_COMMAND=x; git push origin x', 'export ALL_PROXY=http://p:1; curl -d @a http://localhost:1/x',
+      'curl -sx http://p:1 -d @a http://localhost:1/x', 'gh pr merge 5 -sd', 'gh pr merge 5 --delete-branch=true', 'gh repo create x --public=1', 'gh repo edit --visibility=PUBLIC', 'gh workflow run x.yml',
+      'curl -X POST http://localhost:5173/api/agent-chats/a/answer -d x', 'curl -d x http://127.0.0.1:8787/api/agent-central/x', 'script -q /dev/null git push -f origin x', 'flock /tmp/l npm publish', 'arch -arm64 git push -f origin x', 'busybox rm -rf notes',
+      'sudo sudo sudo sudo sudo sudo sudo sudo sudo sudo mail a@b.c', 'python3 -m twine upload dist/x.whl', 'swaks --to a@b.c', 'aws s3 rm s3://b/k', "git push --receive-pack='x' origin x"]) expect(ko(projEdit, c), c).toBe(`${c.replace(/\s+/g, ' ')} 실행`)
+    const deep = (c: string, n: number): string => (n ? deep(`sh -c ${JSON.stringify(c)}`, n - 1) : c)
+    for (const n of [4, 5, 6]) expect(ko(projEdit, deep('git push --force origin x', n)), String(n)).toBe(`${deep('git push --force origin x', n)} 실행`)
+    expect(heavyOf({ tool: 'Bash', summary: 'x', cmd: `python3 -c 'import smtplib'` })?.ko).toBe(`python3 -c 'import smtplib' 실행`)
+    expect(heavyOf({ tool: 'Bash', summary: 'x', does: 'outside', cmd: 'gh pr merge 5 --delete-branch=false' })).toBeUndefined()
+  })
+  it('다른 MCP 서버의 보내는 · 지우는 도구 (낙타 꼴 · 하이픈 · 예약 보내기 · 의견 · 이슈 만들기 · 휴지통 포함). 대상은 서버 이름까지 든 도구 이름. 일정 만들기는 가볍다', () => {
+    for (const t of ['mcp__slack__slack_send_message', 'mcp__x__sendMessage', 'mcp__x__send-message', 'mcp__slack__slack_schedule_message', 'mcp__gmail__reply', 'mcp__x__forward', 'mcp__gh__add_comment', 'mcp__gh__create_issue', 'mcp__x__addComment', 'mcp__linear__create-issue', 'mcp__gh__create_gist', 'mcp__gh__create_release', 'mcp__gh__submit_review', 'mcp__cal__respond_to_event', 'mcp__send_message__run', 'mcp__gmail__trash_message', 'mcp__x__delete_draft', 'mcp__x__deleteDraft', 'mcp__drive__trash-file', 'mcp__notion__notion-delete-pages']) expect(heavyOf({ tool: t, summary: 'x' }), t).toBeDefined()
+    expect(heavyOf({ tool: 'mcp__slack__slack_send_message', summary: 'x' })).toEqual({ ko: 'mcp__slack__slack_send_message 호출', en: 'calling mcp__slack__slack_send_message' })
+    for (const t of ['mcp__cal__create_event', 'mcp__gmail__untrash_message', 'mcp__slack__slack_read_channel', 'mcp__gh__list_comments_x', 'chat_send', 'app_submit']) expect(heavyOf({ tool: t, summary: 'x' }), t).toBeUndefined()
+  })
+})
+
+describe('가벼운 것', () => {
+  // 카드가 있고 무거운 대상이 없다 (카드가 없으면 이 시험이 아무것도 보지 않는다)
+  const light = (ctx: PolicyCtx, c: string) => { const h = card(ctx, c); expect(h, `${c}: ${JSON.stringify(h)}`).toBeUndefined() }
+  it('내 저장소 push · PR 열기 · 읽는 gh · 내려받기 · 받기만 하는 웹 호출 · 이 컴퓨터로 보내기', () => {
+    for (const c of ['git push origin claude/x', 'git push -u origin claude/x', 'git push origin HEAD:refs/heads/x', 'gh pr create -t x -b y', 'gh pr create -b "see gh issue create"', 'gh pr merge 5 --squash', 'gh issue list', 'gh issue view 3', 'gh api repos/o/r/pulls', 'gh api -X GET repos/o/r/pulls',
+      'curl -L https://example.com/a.tgz -o a.tgz', 'curl https://api.telegram.org/bot1:x/getUpdates', 'curl https://hooks.slack.com/services/x', 'curl -X POST http://localhost:5173/api/x -d @m.json', 'pnpm publish:docs', 'pnpm install', 'ssh host ls', 'bash scripts/x.sh']) light(projEdit, c)
+  })
+  it('읽기 · 편집 카드는 글로 무겁게 보지 않는다 (찾는 글 · 커밋 글 · 히어독)', () => {
+    // 읽기를 묻게 둔 대화: 카드가 생긴다
+    for (const ctx of [{ ...projEdit, mode: 'ask', auto: () => ({ read: false, run: false, web: false }) } as PolicyCtx]) {
+      for (const c of ['grep -rn "npm publish" .', 'git commit -m "docs: git push --force is bad"', "cat > README.md <<'E'\nnpm publish\ngit push --force\nE"]) light(ctx, c)
+    }
+    expect(heavyOf({ tool: 'Edit', summary: '.agents/rules/working.md', does: 'edit' })).toBeUndefined()
+  })
+  it('방금 쓴 임시 파일을 치우는 rm 은 판정이 실행으로 보아 무겁지 않다', () => {
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-heavy-tmp-')))
+    try {
+      const ctx: PolicyCtx = { ...projEdit, repo: dir }
+      const c = `cd ${dir}; cat > t.py <<'E'\nprint(1)\nE\npython3 t.py; rm t.py`
+      expect(judge(ctx, 'Bash', { command: c })).toMatchObject({ kind: 'ask', does: 'run' })
+      expect(card(ctx, c)).toBeUndefined()
+    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+  })
+  it('계획 카드는 무겁지 않다', () => expect(heavyOf({ tool: 'Bash', summary: 'rm x', does: 'delete', plan: 'p' })).toBeUndefined())
+})
+
+describe('무거운 대상이 붙는 줄은 이미 묻는 카드다 (묻기 · 막기는 판정 그대로)', () => {
+  const cmds = ['rm notes/a.md', 'git reset --hard', 'gh issue create -t x -b y', 'npm publish', 'echo hi | mail -s x a@b.c', 'git push --force origin x', 'curl -X POST https://hooks.slack.com/services/x -d @m.json']
+  it('네 대화 종류에서: 묻지 않으면 막는다. 지우기 · 보내기 카드는 「늘」이 없다', () => {
+    for (const ctx of [appAuto, appAsk, projEdit, projAuto]) {
+      for (const c of cmds) {
+        const v = judge(ctx, 'Bash', { command: c })
+        if (v.kind !== 'ask') { expect(v.kind, `${ctx.mode} ${c}`).toBe('deny'); continue }
+        const h = card(ctx, c)
+        expect(h !== 'no-card' && h !== undefined, `${ctx.rid} ${ctx.mode} ${c}`).toBe(true)
+        if (v.does === 'delete' || v.does === 'outside') expect(v.once, c).toBe(true)
+      }
+    }
+  })
+})
+
+describe('답하기: 문장을 친 때만 허락하고, 친 문장을 카드에 남긴다', () => {
+  const dirs: string[] = []
+  afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }) })
+  it('중앙 · 빈 답 · 틀린 문장은 거절하고, 맞는 문장(한국어 · 영어)이면 한 번 허락한다. 거절은 그대로다. 가벼운 카드는 한 번 누른다', async () => {
+    const fake: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
+      yield { type: 'session', id: 's' }
+      const cmd = /<<cmd:(.+?)>>/.exec(input.prompt)?.[1]
+      if (cmd) {
+        const d = await input.canUseTool(cmd.startsWith('mcp__') ? cmd : 'Bash', cmd.startsWith('mcp__') ? { text: 'hi' } : { command: cmd })
+        yield { type: 'text', text: d.allow ? 'ran' : 'declined' }
+      } else yield { type: 'text', text: '받음' }
+      yield { type: 'result', ok: true }
+    }
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-heavy-chats-'))
+    dirs.push(dir)
+    const chats = new CentralChats({ dir, runner: fake, limit: 8, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(dir, 'wt')), settings: () => DEFAULT_AGENT_SETTINGS })
+    chats.wakeMs = 60_000
+    chats.memory = async () => ({ free: 0.9, total: 32 * 1024 ** 3 })
+    const c = chats.talk('시작')
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    const status = (f: () => unknown) => { try { f(); return 200 } catch (e) { return (e as { status?: number }).status ?? -1 } }
+    const askOf = (id: string) => chats.get(id).items.find((i): i is Ask => i.kind === 'ask')!
+
+    const kid = await chats.openKid({ role: 'app', title: '지우기', task: '<<cmd:rm notes/a.md>>' })
+    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('waiting'))
+    const first = askOf(kid.id)
+    expect(first).toMatchObject({ does: 'delete', once: true, heavy: { ko: 'notes/a.md 삭제', en: 'deleting notes/a.md' } })
+    expect(heavySentence(first.heavy!, 'ko')).toBe('사용자는 notes/a.md 삭제를 허용합니다')
+    expect(status(() => chats.answer(kid.id, first.id, 'allow'))).toBe(400)
+    expect(status(() => chats.answer(kid.id, first.id, 'allow', { typed: '사용자는 notes/b.md 삭제를 허용합니다' }))).toBe(400)
+    expect(chats.get(kid.id).state).toBe('waiting')
+    // 「늘」로 와도 한 번 허락이다. 빈칸 · 끝 마침표는 고른다
+    chats.answer(kid.id, first.id, 'always', { typed: '  사용자는  notes/a.md 삭제를 허용합니다.' })
+    await vi.waitFor(() => expect(chats.get(kid.id).items).toContainEqual(expect.objectContaining({ kind: 'text', text: 'ran' })))
+    expect(askOf(kid.id)).toMatchObject({ answer: 'allow', typed: '사용자는 notes/a.md 삭제를 허용합니다' })
+
+    // 중앙: 크리티컬 목록으로는 막히지 않는 카드(메일 · 보내는 MCP 도구)도 무거우면 409. HEAVY_WHY 가 유일한 막이다(criticalCard 는 undefined)
+    for (const cmd of ['echo hi | mail -s x a@b.c', 'mcp__x__send_message']) {
+      const k = await chats.openKid({ role: 'app', title: '보내기', task: `<<cmd:${cmd}>>` })
+      await vi.waitFor(() => expect(chats.get(k.id).state).toBe('waiting'))
+      const a = askOf(k.id)
+      expect(a.heavy, cmd).toBeTruthy()
+      expect(criticalCard(a, '_app'), cmd).toBeUndefined()
+      expect(chats.centralState().kids.find((x) => x.id === k.id)!.ask!.critical, cmd).toBe('되돌릴 수 없는 일')
+      expect(status(() => chats.answerKid({ id: k.id, ask: a.id, answer: 'allow' })), cmd).toBe(409)
+      expect(status(() => chats.answerKid({ id: k.id, ask: a.id, answer: 'deny' })), cmd).toBe(409)
+      chats.answer(k.id, a.id, 'deny')
+      await vi.waitFor(() => expect(chats.get(k.id).items).toContainEqual(expect.objectContaining({ kind: 'text', text: 'declined' })))
+    }
+
+    const en = await chats.openKid({ role: 'app', title: '공개 게시', task: '<<cmd:gh issue create -t x -b y>>' })
+    await vi.waitFor(() => expect(chats.get(en.id).state).toBe('waiting'))
+    chats.answer(en.id, askOf(en.id).id, 'allow', { typed: 'The user allows running gh issue create -t x -b y' })
+    await vi.waitFor(() => expect(chats.get(en.id).items).toContainEqual(expect.objectContaining({ kind: 'text', text: 'ran' })))
+    expect(askOf(en.id)).toMatchObject({ typed: 'The user allows running gh issue create -t x -b y' })
+
+    const no = await chats.openKid({ role: 'app', title: '거절', task: '<<cmd:npm publish>>' })
+    await vi.waitFor(() => expect(chats.get(no.id).state).toBe('waiting'))
+    chats.answer(no.id, askOf(no.id).id, 'deny', { note: '올리지 마' })
+    await vi.waitFor(() => expect(chats.get(no.id).items).toContainEqual(expect.objectContaining({ kind: 'text', text: 'declined' })))
+    expect(askOf(no.id)).not.toHaveProperty('typed')
+
+    const lightKid = await chats.openKid({ role: 'app', title: '내려받기', task: '<<cmd:curl -L https://example.com/a.tgz -o a.tgz>>' })
+    await vi.waitFor(() => expect(chats.get(lightKid.id).state).toBe('waiting'))
+    expect(askOf(lightKid.id)).not.toHaveProperty('heavy')
+    chats.answer(lightKid.id, askOf(lightKid.id).id, 'allow')
+    await vi.waitFor(() => expect(chats.get(lightKid.id).items).toContainEqual(expect.objectContaining({ kind: 'text', text: 'ran' })))
+    chats.stopAll()
+  })
+})
+
+describe('다시 켠 뒤 남은 무거운 카드 (answerRestored · keepAsks)', () => {
+  /** 'go'면 rm 하나를 묻는다. 다시 켜졌다는 글에도 같은 rm 을 다시 묻는다 (허락이면 preAllowed 로 지나가야 한다) */
+  const runner = async function* (input: RunInput): AsyncIterable<RunEvent> {
+    yield { type: 'session', id: 's1' }
+    if (input.prompt.startsWith('go') || input.prompt.includes('restarted') || input.prompt.includes('declined')) {
+      const d = await input.canUseTool('Bash', { command: input.prompt.startsWith('go:') ? input.prompt.slice(3) : 'rm notes/a.md' })
+      if (input.signal.aborted) return
+      yield { type: 'text', text: d.allow ? 'ran' : 'declined' }
+    }
+    yield { type: 'result', ok: true }
+  }
+  const open = (dir: string, r: string) => new AgentChats({ dir, runner, limit: 2, project: () => ({ repo: r, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
+  /** rm 카드를 띄운 채 닫고, 저장된 대화를 고쳐(fix) 다시 연다 */
+  async function reopen(fix?: (s: { items: Record<string, unknown>[]; askMeta: Record<string, { key: string }>; alwaysKeys?: unknown[] }) => void) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-heavy-restore-'))
+    const r = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-heavy-repo-'))
+    const g = (...a: string[]) => execFileSync('git', a, { cwd: r, stdio: 'ignore' })
+    g('init', '-q'); g('config', 'user.email', 'a@b.c'); g('config', 'user.name', 't'); g('config', 'commit.gpgsign', 'false')
+    fs.writeFileSync(path.join(r, 'a.txt'), 'one\n'); g('add', '.'); g('commit', '-qm', 'first')
+    const first = open(dir, r)
+    const c = first.create({ rid: 'p', text: 'go' })
+    await vi.waitFor(() => expect(first.get(c.id).state).toBe('waiting'))
+    first.stopAll()
+    await vi.waitFor(() => expect(first.get(c.id).state).not.toBe('waiting'))
+    await new Promise((ok) => setTimeout(ok, 50))
+    const file = path.join(dir, `${c.id}.json`)
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8'))
+    fix?.(stored)
+    fs.writeFileSync(file, JSON.stringify(stored))
+    const ask = stored.items.find((i: { kind: string }) => i.kind === 'ask')
+    const chats = open(dir, r)
+    const shut = async () => {
+      chats.stopAll()
+      await vi.waitFor(() => expect(chats.work().chats).toEqual([]))
+      await new Promise((ok) => setTimeout(ok, 50))
+      fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(r, { recursive: true, force: true })
+    }
+    return { id: c.id, ask, chats, shut, r }
+  }
+  const status = (f: () => unknown) => { try { f(); return 200 } catch (e) { return (e as { status?: number }).status ?? -1 } }
+  const SENTENCE = '사용자는 notes/a.md 삭제를 허용합니다'
+  const texts = (chats: AgentChats, id: string) => chats.get(id).items.filter((i) => i.kind === 'text').map((i) => (i as { text: string }).text)
+
+  it('문장 없이 · 틀린 문장이면 400, 이어 가지 못하면 답을 되돌리고, 맞는 문장이면 친 문장을 남기고 같은 호출 하나가 지나간다', async () => {
+    const { id, ask, chats, shut } = await reopen()
+    expect(ask).toMatchObject({ heavy: { ko: 'notes/a.md 삭제' } })
+    expect(status(() => chats.answer(id, ask.id, 'allow'))).toBe(400)
+    expect(status(() => chats.answer(id, ask.id, 'always', { typed: '사용자는 notes 삭제를 허용합니다' }))).toBe(400)
+    const spy = vi.spyOn(chats as unknown as { send: () => unknown }, 'send').mockImplementationOnce(() => { throw new Error('busy') })
+    expect(() => chats.answer(id, ask.id, 'allow', { typed: SENTENCE })).toThrow('busy')
+    spy.mockRestore()
+    const undone = chats.get(id).items.find((i) => i.kind === 'ask')!
+    expect((undone as Ask).typed).toBeUndefined()
+    expect((undone as Ask).answer).toBeUndefined()
+    chats.answer(id, ask.id, 'always', { typed: SENTENCE })
+    await vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
+    expect(chats.get(id).items.filter((i) => i.kind === 'ask')).toHaveLength(1) // preAllowed: 같은 rm 은 다시 묻지 않는다
+    expect(chats.get(id).items.find((i) => i.kind === 'ask')).toMatchObject({ answer: 'allow', typed: SENTENCE })
+    expect(texts(chats, id)).toEqual(['ran'])
+    await shut()
+  })
+
+  it('git이 추적하는 파일을 절대 경로로 지워도 문장이다. 친 문장 없이 남은 옛 허락(preAllowed)으로는 무거운 호출이 지나가지 않는다', async () => {
+    const { id, chats, shut, r } = await reopen((s) => {
+      const a = s.items.find((i) => i.kind === 'ask')!
+      const meta = s.askMeta[a.id as string]! as unknown as { match: string; key: string }
+      // 문장이 생기기 전에 허락해 둔 같은 호출 (옛 저장 꼴): 친 문장 표시가 없다
+      ;(s as Record<string, unknown>).preAllowed = { match: meta.match, key: meta.key }
+      a.answer = 'allow'
+      delete s.askMeta[a.id as string]
+    })
+    chats.send(id, { text: 'go' })
+    await vi.waitFor(() => expect(chats.get(id).state).toBe('waiting'))
+    expect(chats.get(id).items.filter((i) => i.kind === 'ask')).toHaveLength(2)
+    expect(chats.get(id).items.filter((i): i is Ask => i.kind === 'ask').at(-1)).toMatchObject({ heavy: { ko: 'notes/a.md 삭제' } })
+    const c = chats.create({ rid: 'p', text: `go:rm ${r}/a.txt` })
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('waiting'))
+    const a = chats.get(c.id).items.find((i): i is Ask => i.kind === 'ask')!
+    expect(a).toMatchObject({ does: 'delete', once: true, heavy: { ko: `${r}/a.txt 삭제` } })
+    expect(status(() => chats.answer(c.id, a.id, 'allow'))).toBe(400)
+    chats.answer(c.id, a.id, 'allow', { typed: `사용자는 ${r}/a.txt 삭제를 허용합니다` })
+    await vi.waitFor(() => expect(texts(chats, c.id)).toEqual(['ran']))
+    await shut()
+  })
+
+  it('heavy 가 저장되지 않은 옛 카드도 다시 열 때 대상을 다시 구해 문장을 받는다. 옛 「늘」 열쇠로도 무거운 일은 묻는다', async () => {
+    const { id, ask, chats, shut } = await reopen((s) => {
+      const a = s.items.find((i) => i.kind === 'ask')!
+      delete a.heavy
+      s.alwaysKeys = [{ key: s.askMeta[a.id as string]!.key, label: 'old' }]
+    })
+    expect(ask).not.toHaveProperty('heavy')
+    expect(chats.get(id).items.find((i) => i.kind === 'ask')).toMatchObject({ heavy: { ko: 'notes/a.md 삭제', en: 'deleting notes/a.md' } })
+    expect(status(() => chats.answer(id, ask.id, 'allow'))).toBe(400)
+    chats.answer(id, ask.id, 'deny')
+    // 거절 뒤 에이전트가 같은 rm 을 다시 물으면: 옛 「늘」 열쇠가 있어도 새 무거운 카드가 뜬다
+    await vi.waitFor(() => expect(chats.get(id).state).toBe('waiting'))
+    const asks = chats.get(id).items.filter((i): i is Ask => i.kind === 'ask')
+    expect(asks).toHaveLength(2)
+    expect(asks[1]).toMatchObject({ heavy: { ko: 'notes/a.md 삭제' } })
+    await shut()
+  })
+})

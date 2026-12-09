@@ -16,6 +16,7 @@ import { useDismiss } from './useDismiss'
 import { openChangeFile } from './AgentChanges'
 import { InlineEdits } from './InlineEdits'
 import { RestoredLine, unchanged } from './AgentAskRestored'
+import { HeavyType } from './AgentAskHeavy'
 import { ReviewButton, ReviewCard } from './AgentReview'
 import { CentralBoardButton } from './CentralChat'
 import { HostWho, hostWhoAt, MemberItem, RoomItem } from './CentralRoom'
@@ -87,7 +88,7 @@ export function Choices({ choices, say, busy }: { choices: Choice[]; say?: { lab
 function useAnswer(chat: Chat, id: string, onError: (m: string) => void) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
-  const answer = async (a: AskAnswer, more?: { note?: string; mode?: ChatMode; choice?: number }) => {
+  const answer = async (a: AskAnswer, more?: { note?: string; mode?: ChatMode; choice?: number; typed?: string }) => {
     setBusy(true)
     try { client.setQueryData(qk.agentChat(chat.id), await agentChatsApi.answer(chat.id, id, a, more)) } catch (e) { onError(errorOf(e)) } finally { setBusy(false) }
   }
@@ -168,10 +169,13 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
       </>}>
       {!done && <AskSummary text={it.summary} />}
       {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
+      {/* 문장을 쳐서 허락한 카드는 그 문장을 명령 아래에 남긴다 (12/9 할 일 31) */}
+      {done && it.typed && <div className="muted ac-hint" data-ui="친 허락 문장">{t('친 문장', 'Typed')}: {it.typed}</div>}
       {!done && <RestoredLine it={it} />}
+      {!done && it.heavy && <HeavyType target={it.heavy} busy={busy} allow={(typed) => void answer('allow', { typed })} />}
       {!done && (
         <Choices busy={busy}
-          choices={[
+          choices={it.heavy ? [] : [
             { label: changed ? t('네, 변경사항을 보고 다시 판단하게', 'Yes, but re-check what changed first') : t('네', 'Yes'), ui: '허락 버튼', run: () => void answer('allow') },
             // 삭제 · 외부는 「늘」 없이 한 번씩 (되돌리기 어려워서). 다시 켠 뒤에는 바뀐 것이 없을 때만
             ...(it.once || changed ? [] : [{ label: alwaysName(it), ui: '늘 허락 버튼', run: () => void answer('always') }]),

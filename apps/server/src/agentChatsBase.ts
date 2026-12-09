@@ -24,7 +24,7 @@ import { endJobs, jobsWire, type StoredJob } from './agentJobs.js'
 import { interruptedCommands } from './agentInterrupted.js'
 import { relayPrompt } from './agentRelay.js'
 import type { GuideKind } from './agentGuide.js'
-import { openCards, keptPlan, expirePermissionCards, type AskItem } from './agentChatCards.js'
+import { openCards, keptPlan, expirePermissionCards, heavyRestored, type AskItem } from './agentChatCards.js'
 import type { Wake } from './agentCentralWake.js'
 export { openCards, keptPlan }
 export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs'> & import('./highRisk.js').RiskMarks & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
@@ -57,7 +57,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 기다리는 허락 · 계획 카드마다 다시 켠 뒤 이어 가는 데 필요한 것 (agentAskRestore.ts, 화면에는 보내지 않음) */
   askMeta?: Record<string, AskMeta>
   /** 다시 켠 뒤 남은 카드에 허락한 호출: 글자까지 같은 호출 하나만 묻지 않고 통과한다 (차례가 끝나면 지움) */
-  preAllowed?: { match: string; key?: string }
+  preAllowed?: { match: string; key?: string; typed?: true }
   /** 앱이 다시 켜져 저절로 이어 간 횟수 (차례가 잘 끝나면 지운다. 같은 대화가 재시작마다 되풀이되지 않게) */
   restarts?: number
   /** 줄 서서 기다리는 차례 (앱이 다시 켜져도 사용자의 지시가 사라지지 않게 파일에 둔다, 11/19) · 중앙이 급히 연 앱 고치기 (줄 · 메모리와 상관없이 연다) */
@@ -370,7 +370,7 @@ export abstract class AgentChatsBase {
       if (it.kind !== 'ask' || it.answer) continue
       const meta = c.askMeta?.[it.id]
       if (!meta) { it.answer = 'deny'; it.expired = true; continue }
-      kept = true
+      kept = true; heavyRestored(it, meta) // 앞서 물은 카드도 되돌릴 수 없는 일이면 문장으로 (12/9)
       if (it.restored) continue
       it.restored = { at: now() }
       if (meta.mockup) continue

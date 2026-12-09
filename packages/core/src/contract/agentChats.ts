@@ -40,8 +40,8 @@ export const REVIEWERS = ['codex', 'gemini'] as const
 export type Reviewer = (typeof REVIEWERS)[number]
 export const ReviewBody = z.object({ by: z.array(z.enum(REVIEWERS)).min(1).max(REVIEWERS.length).optional() }).strict()
 export const ForgetBody = z.object({ label: z.string().min(1) }).strict()
-/** note = 거절하며 할 말(에이전트에게 그대로 간다), mode = 계획을 승인하며 이어 갈 맡기는 정도(ask · edit), choice = 시안 카드에서 고른 안의 번호 */
-export const AskAnswerBody = z.object({ ask: z.string().min(1), answer: z.enum(ASK_ANSWERS), note: z.string().trim().max(4000).optional(), mode: z.enum(CHAT_MODES).optional(), choice: z.number().int().min(0).max(9).optional() }).strict()
+/** note = 거절하며 할 말(에이전트에게 그대로 간다), mode = 계획을 승인하며 이어 갈 맡기는 정도(ask · edit), choice = 시안 카드에서 고른 안의 번호, typed = 무거운 카드에 친 문장(12/9) */
+export const AskAnswerBody = z.object({ ask: z.string().min(1), answer: z.enum(ASK_ANSWERS), note: z.string().trim().max(4000).optional(), mode: z.enum(CHAT_MODES).optional(), choice: z.number().int().min(0).max(9).optional(), typed: z.string().trim().max(100_000).optional() }).strict()
 /**
  * 피드백 카드 (12/1 사용자 결정, 서버 agentFeedbackCard.ts).
  * POST /agent-central/feedback/add (중앙의 feedback_add): 피드백 파일에 쓰지 않고 중앙 대화에 카드를 연다. card = 카드 id, chat = 중앙 대화 id

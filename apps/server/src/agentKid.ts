@@ -4,7 +4,7 @@ import type { Stored } from './agentChats.js'
 import { kidReport, lastReport, nudgedLast } from './agentCentralDigest.js'
 import { waitCard } from './agentChatsBase.js'
 import { crashesOf, lastCrash } from './agentCrash.js'
-import { criticalCard, type CriticalWhy } from './critical.js'
+import { criticalCard, HEAVY_WHY, type CriticalWhy } from './critical.js'
 
 export type Ask = Extract<ChatItem, { kind: 'ask' }>
 
@@ -14,8 +14,8 @@ export type Ask = Extract<ChatItem, { kind: 'ask' }>
  */
 export const waitingCard = (c: Stored): Ask | undefined => waitCard(c)
 
-/** 그 허락이 크리티컬하면 그 까닭 (critical.ts criticalCard: 판정도 같은 함수로 본다) */
-export const criticalOf = (a: Ask, kid: Pick<Stored, 'rid'>): CriticalWhy | undefined => criticalCard(a, kid.rid)
+/** 그 허락이 크리티컬하면 그 까닭 (critical.ts criticalCard: 판정도 같은 함수로 본다). 무거운 카드(12/9)도 사용자만 답한다 */
+export const criticalOf = (a: Ask, kid: Pick<Stored, 'rid'>): CriticalWhy | undefined => criticalCard(a, kid.rid) ?? (a.heavy ? HEAVY_WHY : undefined)
 
 /** 하위 대화 한 줄 */
 export function kidOf(c: Stored): CentralKid {

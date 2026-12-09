@@ -20,6 +20,8 @@ code:
   - apps/web/src/AgentPermTable.tsx
   - apps/web/src/AgentPermSteps.tsx
   - packages/core/src/agent-always-ask.ts
+  - packages/core/src/ask-heavy.ts
+  - apps/server/src/critical.ts
   - apps/server/src/agentOwnOutput.ts
 ---
 <!-- ko -->
@@ -28,6 +30,8 @@ code:
 - 권한 이름을 고르면 토글이 그 기본값으로 맞춰집니다: 읽기 전용 · 계획은 읽기, 편집 자동은 읽기와 편집, 묻기는 모두 끔, 자동은 모두 켬입니다. 토글 하나를 바꾸면 이름이 「직접 정함」이 됩니다.
 - **허락 카드**: 꺼진 일을 하려 하면 허락 카드(하는 일 태그)가 뜨고 답할 때까지 기다립니다. 여러 개면 하나씩 넘기며 답하고, 긴 명령은 세 줄로 접히며, 대화 흐름에는 한 줄만 남습니다(11/30, 계획도). 답은 1 네 · 2 네, … 늘 · 3 아니요, 다르게 하라고 말하기(할 말을 적으면 에이전트가 그대로 읽음)입니다.
   - 읽기 · 편집 · 웹 보기의 「늘」은 그 토글을 켭니다. 실행의 「늘」은 그 프로그램만 허락하고(「이 대화의 권한」에서 ×로 지움), 한 줄에 프로그램이 여럿이면 모두 허락된 때만 묻지 않습니다. 삭제 · 외부에는 「늘」이 없습니다.
+  - **무거운 허락**: git으로 되돌릴 수 없는 일(기본 원칙의 목록)은 「네」 대신 「사용자는 <대상>을 허용합니다」를 그대로 쳐서 허락합니다. 대상은 그 일 하나입니다(예: 「notes/a.md 삭제」). 친 문장은 답한 뒤의 한 줄에 남습니다. 앱이 지금 무겁게 묻는 것은 지우기 전부, 강제 올리기, 남에게 닿는 보내기(메일 · 메시지 · 공개 게시), 읽지 못한 명령입니다. 내 저장소 push와 PR 열기는 한 번 누릅니다. osascript는 바깥 카드에서 무겁습니다. 공개 저장소 push, git에 없는 글 덮어쓰기, git 별칭 · 저장소 설정의 push, 배포 도구(vercel · mkdocs gh-deploy), 「늘」로 허락한 실행(run:glab · run:mail)의 보내기, 목록에 없는 보내는 도구(스크립트 · make · nc · gsutil 등)는 아직 가려내지 못해 문장을 받지 않습니다.
+    - 지우기는 대상이 git이 추적하는 파일이어도 모두 문장입니다. 앱은 카드를 잴 때 git을 돌리지 않습니다: 에이전트가 고친 저장소 설정의 명령이 격리 밖에서 돌 수 있고, 에이전트 셸의 자리도 알 수 없기 때문입니다.
 - **계획 카드**: 「계획」 권한의 대화는 계획 카드에 번호 붙은 답 셋으로 답합니다: 1 네, 편집 자동 · 2 하나씩 확인(편집마다 묻는 「묻기」 권한) · 3 아니요, 이렇게 바꿔서…(그 자리에 바꿀 것을 씀). 고른 답이 그 뒤의 권한이 되고, 숫자 키로도 고릅니다. 계획 카드는 사용자만 답합니다(카드에 적힘, 11/30).
 - **시작 권한**: 새 대화가 시작할 권한은 대화 종류마다 설정 › 에이전트 › 대화 기본 설정에서 고릅니다(12/1). Codex · Gemini는 에이전트마다 정한 **상한**보다 넓게 시작하지 않습니다. 대화 안에서 바꾼 권한은 그 대화에만 먹습니다.
 - **OS 격리**(11/27): 연구 프로젝트 · 지식 · 중앙 대화의 명령은 운영체제가 가둡니다. 쓰기 · 읽기 · 네트워크의 벽과 이 컴퓨터로 나가지 못하는 것(12/1)은 [명령의 OS 격리](#/about/agents/command-sandbox)에 있습니다.
@@ -47,6 +51,7 @@ code:
 - 삭제 · 외부는 어느 권한에서도 「늘」 없이 한 번씩 묻습니다(OS 격리 안의 명령은 격리 규칙을 따름).
 - 실행의 「늘」은 그 프로그램만 허락합니다. 한 줄에 다른 프로그램이 붙으면 다시 묻습니다.
 - 계획 카드와 읽지 못한 명령 카드는 사용자만 답합니다. 중앙이 대신 답하지 않습니다.
+- 앱이 무겁다고 가려낸 일은 사용자가 친 문장으로만 허락합니다. 중앙은 이 카드에 답하지 않고, 서버도 친 문장을 다시 견줍니다.
 - Codex · Gemini는 상한보다 넓게 시작하지 않습니다. 대화 안에서 바꾼 권한은 그 대화에만 먹습니다.
 ### 결정
 - 2026-10-28 권한을 하는 일로 나눈다: 읽기 · 편집 · 실행 · 웹 보기는 자동 허용을 켤 수 있고, 삭제 · 외부는 늘 묻는다(#298).
@@ -58,6 +63,9 @@ code:
 - 2026-11-30 계획 카드는 사용자만 답한다(#879).
 - 2026-12-01 계획 카드의 「네, 수동」을 「하나씩 확인」으로 바꾼다(#918). 까닭: 온전한 「네」가 아니라서.
 - 2026-12-01 시작 권한을 대화 종류마다 대화 기본 설정의 표에서 고른다(#933).
+- 2026-12-09 허락을 가볍고 무거운 둘로 나눈다: git으로 되돌릴 수 없는 일은 「사용자는 <대상>을 허용합니다」를 쳐서 허락하고, 그 밖은 한 번 누른다. 까닭: 되돌릴 수 없는 일을 번호 하나로 허락하지 않게(사용자 결정 12/5).
+- 2026-12-09 무거운 보내기는 남에게 닿는 것(메일 · 메시지 · 공개 게시 · 공개 저장소 push)만이다. 내 개인 저장소 push와 PR 열기는 가볍다. 대상은 그 일 하나다(사용자 결정 12/8). 앱은 아직 공개 저장소 push를 가려내지 못한다.
+- 2026-12-09 지우기는 모두 무겁다. git 상태로 좁히던 것을 뺀다(사용자 결정 12/9 「좁히기를 뺀」). 까닭: 카드를 잴 때 git을 돌리면 에이전트가 고친 설정의 명령이 서버에서 돌고, 에이전트 셸의 자리를 알 수 없다.
 
 <!-- en -->
 - **Permission names**: each conversation picks one of Read only, Ask, Plan, Auto edit and Auto (before 12/1 named Manual and Auto-accept edits). The app judges commands by what they do (read, edit, delete, run, web view, outside) ([Command checks](#/about/agents/command-verdict)).
@@ -65,6 +73,8 @@ code:
 - Picking a permission name resets the toggles to its defaults: Read only and Plan turn on reading, Auto edit reading and editing, Ask none and Auto all. Changing one toggle renames it to "Custom".
 - **Permission cards**: when the agent tries something switched off, a permission card (with a tag for what it does) shows and waits for the user's answer. Several are answered one at a time, a long command folds to three lines, and only one line stays in the conversation (11/30, plans too). The answers are 1 Yes · 2 Yes, always … · 3 No, say what to do instead (what the user types is read by the agent as it is).
   - "Always" for reading, editing and web viewing turns that toggle on. "Always" for running allows only that program (remove it with × in This conversation's permissions), and a line with several programs runs without asking only when all of them are allowed. Deleting and outside actions have no "Always".
+  - **Typed approval**: a step that git cannot undo (the list in the working principles) is allowed by typing "The user allows <target>" exactly, not by "Yes". The target is that one step (for example "deleting notes/a.md"). The typed sentence stays in the folded line after the answer. The app now asks for typed approval for every delete, force pushing, sending that reaches other people (email, messages, public posts), and commands it could not read. Pushing to your own repository and opening a pull request take one click. The app cannot yet tell pushes to a public repository, overwrites of text that git does not keep, pushes through git aliases or repository config, deploy tools (vercel, mkdocs gh-deploy), sends through a run allowed with "Always" (run:glab, run:mail) or senders it does not list (scripts, make, nc, gsutil and the like), so those do not ask for a sentence. osascript is heavy on outside cards.
+    - Every delete needs the sentence, even for files git tracks. The app does not run git while weighing a card: repository config the agent can change could run commands outside isolation, and the app cannot see the agent shell's directory.
 - **Plan cards**: a conversation on Plan answers the plan card with three numbered answers: 1 Yes, auto edit · 2 Confirm one by one (Ask, which asks for each edit) · 3 No, change it like this… (type the change there). The chosen answer becomes the permission from then on, and number keys pick it too. Only the user answers plan cards (the card says so, 11/30).
 - **Starting permission**: the permission a new conversation starts with is chosen per conversation kind in Settings › Agents › Conversation defaults (12/1). Codex and Gemini never start wider than the **limit** set for each agent. A permission changed inside a conversation applies to that conversation only.
 - **OS isolation** (11/27): the operating system confines the commands of research project, knowledge and Central conversations. The walls for writing, reading and the network, and why commands cannot reach this computer (12/1), are in [OS isolation for commands](#/about/agents/command-sandbox).
@@ -84,6 +94,7 @@ code:
 - Deleting and outside actions ask once in every permission, with no "Always" (commands inside OS isolation follow the isolation rules).
 - "Always" for running allows only that program. Another program added to the line asks again.
 - Only the user answers plan cards and cards for commands that could not be read. Central does not answer them.
+- A step the app finds heavy is allowed only by the sentence the user types. Central does not answer these cards, and the server checks the typed sentence again.
 - Codex and Gemini never start wider than their limit. A permission changed inside a conversation applies to that conversation only.
 ### Decisions
 - 2026-10-28 Permissions are split by what is done: reading, editing, running and web viewing can be allowed automatically, while deleting and outside actions always ask (#298).
@@ -95,3 +106,6 @@ code:
 - 2026-11-30 Only the user answers plan cards (#879).
 - 2026-12-01 "Yes, manual" on the plan card becomes "Confirm one by one" (#918). Why: it was not a full "yes".
 - 2026-12-01 The starting permission is chosen per conversation kind in the Conversation defaults table (#933).
+- 2026-12-09 Approvals are split into light and heavy: a step that git cannot undo is allowed by typing "The user allows <target>", and everything else takes one click. Why: a step that cannot be undone should not be allowed with one number key (user decision 12/5).
+- 2026-12-09 Heavy sending is only sending that reaches other people (email, messages, public posts, pushing to a public repository). Pushing to your own personal repository and opening a pull request are light. The target is that one step (user decision 12/8). The app cannot yet tell pushes to a public repository.
+- 2026-12-09 Every delete is heavy. Narrowing by git state is removed (user decision 12/9). Why: running git while weighing a card would run commands from config the agent controls on the server, and the app cannot see the agent shell's directory.
