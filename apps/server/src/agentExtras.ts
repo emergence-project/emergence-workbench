@@ -12,6 +12,7 @@ import os from 'node:os'
 import path from 'node:path'
 import YAML from 'yaml'
 import type { ChatExtras } from '@rw/core/contract/agentChats'
+import { appFile } from './agentPaths.js'
 
 /** 플러그인 이름: 스킬은 에이전트 안에서 `${SKILLS_PLUGIN}:<이름>`이 된다 */
 export const SKILLS_PLUGIN = 'my-skills'
@@ -59,7 +60,10 @@ export function withoutAllowedTools(text: string): string {
 }
 
 /** 저장소 스킬 폴더들 (작업 폴더의 .claude/skills, 12/4 D1): 앱 고치기 대화가 rw-pr · rw-contained를, 연구 대화가 그 저장소의 스킬을 받게 */
-export function repoSkills(cwd: string): { id: string; dir: string; name: string; description: string }[] {
+export function repoSkills(cwd: string, frozen = path.resolve(cwd) === path.resolve(appFile(''))): { id: string; dir: string; name: string; description: string }[] {
+  // 앱 안 대화가 받는 앱 저장소의 스킬은 로컬 지침(.claude/skills → .agents/skills) 대신 고정 사본이다 (12/9 「떼어 두기」, core guide.ts APP_GUIDE_DIR).
+  // 앱 저장소일 때만 고른다: 다른 저장소에 우연히 같은 이름의 폴더가 있어도 그 저장소의 .claude/skills를 준다
+  if (frozen) { const dir = path.join(cwd, 'app-guide', 'skills'); if (fs.existsSync(dir)) return skillsIn(dir) }
   return skillsIn(path.join(cwd, '.claude', 'skills'))
 }
 

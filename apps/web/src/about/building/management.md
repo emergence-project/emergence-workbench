@@ -5,7 +5,7 @@ title: { ko: 관리 방침, en: How changes land }
 summary:
   ko: 브랜치 → PR → CI → 합치기. 시작하기 전에 열린 PR을 보고, 공개 저장소에는 개인 정보를 쓰지 않습니다.
   en: Branch, PR, CI, merge. Look at open PRs before starting, and keep anything personal out of the public repository.
-source: .agents/rules/management.md
+source: app-guide/rules/management.md
 ---
 <!-- ko -->
 <!-- en -->

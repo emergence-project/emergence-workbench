@@ -5,7 +5,7 @@ title: { ko: PR과 합치기, en: Pull requests and merging }
 summary:
   en: What to keep when opening and merging a PR. How to batch, the PR description, the About piece, the high-risk areas the user approves, and the contract of the downloadable app.
 skill: rw-pr
-source: .agents/skills/rw-pr/SKILL.md
+source: app-guide/skills/rw-pr/SKILL.md
 ---
 <!-- ko -->
 <!-- en -->

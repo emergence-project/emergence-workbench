@@ -212,6 +212,28 @@ export function accessibleCodexModel(not?: string): string | undefined {
 }
 
 /** `codex exec`로 답 하나: 읽기 전용 샌드박스, 마지막 답만 파일로 받는다. pick = 토론 자리의 모델 · 생각 수준 */
+/**
+ * 앱 저장소(그 작업 폴더)에서 도는 Codex가 로컬 개발 지침을 읽지 않게 하는 설정 (12/9 「떼어 두기」, core guide.ts APP_GUIDE_DIR).
+ * Codex는 작업 폴더의 AGENTS.md와 .agents/skills를 스스로 읽는다(12/9 codex-cli 0.171로 확인). 앱 안 대화는 고정 사본 app-guide/를 프롬프트로 받으므로 둘을 끈다.
+ * 앱 저장소가 아니면 undefined: 연구 저장소의 AGENTS.md · 스킬은 그대로 읽는다
+ */
+export function codexAppGuideConfig(cwd: string): { project_doc_max_bytes: number; skills: { config: { path: string; enabled: boolean }[] } } | undefined {
+  const isApp = ['app-guide/AGENTS.md', '.agents/rules', 'packages/core/src/guide.ts'].every((f) => fs.existsSync(path.join(cwd, f)))
+  if (!isApp) return undefined
+  const dir = path.join(cwd, '.agents', 'skills')
+  let names: string[] = []
+  try { names = fs.readdirSync(dir).filter((n) => fs.existsSync(path.join(dir, n, 'SKILL.md'))).sort() } catch { names = [] }
+  return { project_doc_max_bytes: 0, skills: { config: names.map((n) => ({ path: path.join(dir, n, 'SKILL.md'), enabled: false })) } }
+}
+
+/** 위 설정을 codex 명령줄의 -c 인자로 (값은 TOML) */
+export function codexAppGuideArgs(cwd: string): string[] {
+  const c = codexAppGuideConfig(cwd)
+  if (!c) return []
+  const skills = c.skills.config.map((s) => `{path=${JSON.stringify(s.path)},enabled=false}`).join(',')
+  return ['-c', 'project_doc_max_bytes=0', '-c', `skills.config=[${skills}]`]
+}
+
 export async function codexAsk(configDir: string, cwd: string, prompt: string, file?: string, pick: { model?: string; effort?: string } = {}): Promise<string> {
   const bin = codexBin(configDir)
   if (!bin) throw new WorkbenchError(503, t('Codex가 없습니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 다시 연결해 주세요', 'Codex is missing. Connect ChatGPT again in the Codex "This computer" row in Settings › Agents › Accounts'))
@@ -226,7 +248,7 @@ export async function codexAsk(configDir: string, cwd: string, prompt: string, f
   /** 한 번 돌린다. 답이 없으면 종료 코드와 stderr 끝 */
   const run = (pickArgs: string[]) => new Promise<{ answer: string } | { code: number | null; err: string }>((resolve, reject) => {
     fs.rmSync(out, { force: true })
-    const p = spawn(bin, ['exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only', '--color', 'never', ...pickArgs, '--cd', cwd, '--output-last-message', out, '-'], { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+    const p = spawn(bin, ['exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only', '--color', 'never', ...pickArgs, ...codexAppGuideArgs(cwd), '--cd', cwd, '--output-last-message', out, '-'], { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     let err = ''
     p.stdout.resume()
     p.stderr.on('data', (d: Buffer) => { err = (err + d.toString()).slice(-4000) })

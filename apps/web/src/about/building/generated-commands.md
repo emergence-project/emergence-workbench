@@ -5,7 +5,7 @@ title: { ko: 생성한 명령 돌리기, en: Running generated commands }
 summary:
   en: Checks that really run shell commands an agent generated go only through `pnpm agent:contained`, a runner that keeps leftover processes from filling the disk.
 skill: rw-contained
-source: .agents/skills/rw-contained/SKILL.md
+source: app-guide/skills/rw-contained/SKILL.md
 ---
 <!-- ko -->
 ### 결정

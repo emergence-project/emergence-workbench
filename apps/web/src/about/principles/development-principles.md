@@ -5,7 +5,7 @@ title: { ko: 개발 원칙, en: Development principles }
 summary:
   ko: 앱을 고치는 에이전트가 지키는 원칙입니다. 사용자의 말과 승인, 허락 없이 고치지 않는 것, 일하는 법을 정합니다.
   en: The principles an agent keeps when it changes the app. They cover the user's words and approval, what is never changed without permission, and how the work is done.
-source: .agents/rules/development.md
+source: app-guide/rules/development.md
 ---
 <!-- ko -->
 <!-- en -->
@@ -16,7 +16,7 @@ source: .agents/rules/development.md
   - Within the direction the user set, the agent decides and goes ahead. When there is no direction or principles conflict, it asks.
   - When to ask, and what git cannot undo, follow the core principles (`.agents/rules/working.md`).
 - **Never changed without permission.** Permission is the user's words in the current conversation asking for that change. A PR that changes these paths quotes them on a `허락:` line in its description.
-  - The guidance source (principles, skills, this list) and About › Principles: `.agents/`, `apps/web/src/about/principles/`
+  - The guidance source (principles, skills, this list), About › Principles and the frozen copy of in-app guidance: `.agents/`, `apps/web/src/about/principles/`, `app-guide/`
   - The top goals of the work and the guide files: `goals/`, `AGENTS.md`, `CLAUDE.md`
   - CI and check scripts, the ask rules and the skills link: `.github/`, `scripts/ci/`, `.claude/`
   - This Mac's settings (personal repository, the user's principles) and app folder: `~/.config/research-workspace/`, `~/.local/share/research-workspace/app/`

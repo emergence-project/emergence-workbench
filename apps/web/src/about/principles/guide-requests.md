@@ -7,7 +7,7 @@ title:
 summary:
   en: Read before reading and answering a request from feedback, an instruction or a conversation.
 skill: rw-guide-requests
-source: .agents/skills/rw-guide-requests/SKILL.md
+source: app-guide/skills/rw-guide-requests/SKILL.md
 ---
 <!-- ko -->
 <!-- en -->

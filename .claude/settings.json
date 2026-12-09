@@ -3,6 +3,7 @@
     "ask": [
       "Edit(/.agents/**)",
       "Edit(/apps/web/src/about/principles/**)",
+      "Edit(/app-guide/**)",
       "Edit(/goals/**)",
       "Edit(/AGENTS.md)",
       "Edit(/CLAUDE.md)",

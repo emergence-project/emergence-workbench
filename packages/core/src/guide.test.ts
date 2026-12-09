@@ -8,10 +8,11 @@ const app = [
 
 describe('갈래마다 받는 정본 파일 (GUIDE_FILES, 12/7)', () => {
   it('앱을 개발하는 갈래는 AGENTS.md와 세 규칙, 앱을 쓰는 갈래는 기본 원칙만', () => {
-    expect(GUIDE_FILES.inside).toEqual(['AGENTS.md', '.agents/rules/working.md', '.agents/rules/development.md', '.agents/rules/management.md'])
-    expect(GUIDE_FILES.outside).toEqual(GUIDE_FILES.inside)
-    expect(GUIDE_FILES.use).toEqual(['.agents/rules/working.md'])
-    expect(skillPath('rw-pr')).toBe('.agents/skills/rw-pr/SKILL.md')
+    // 12/9 「떼어 두기」: 앱 안은 고정 사본 app-guide/, 앱 밖 개발은 로컬 AGENTS.md · .agents/
+    expect(GUIDE_FILES.inside).toEqual(['app-guide/AGENTS.md', 'app-guide/rules/working.md', 'app-guide/rules/development.md', 'app-guide/rules/management.md'])
+    expect(GUIDE_FILES.outside).toEqual(['AGENTS.md', '.agents/rules/working.md', '.agents/rules/development.md', '.agents/rules/management.md'])
+    expect(GUIDE_FILES.use).toEqual(['app-guide/rules/working.md'])
+    expect(skillPath('rw-pr')).toBe('app-guide/skills/rw-pr/SKILL.md')
   })
 })
 

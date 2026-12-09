@@ -37,6 +37,39 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
     }
   })
 
+  it('12/9 떼어 두기: 앱 안 대화는 고정 사본 app-guide/를, 앱 밖 개발은 로컬 .agents/를 받는다', () => {
+    for (const kind of ['app', 'feedback', 'central', 'project'] as const) {
+      const t = g(kind)
+      expect(t, kind).toContain('(app-guide/rules/working.md)')
+      expect(t, kind).not.toContain('(.agents/rules/')
+    }
+    const out = g('outside')
+    expect(out).toContain('(.agents/rules/working.md)')
+    expect(out).toContain('앱 지침(.agents/)')
+    expect(out).not.toContain('(app-guide/rules/')
+  })
+
+  it('12/9 떼어 두기: 로컬 지침을 고쳐도 앱 안 대화가 받는 글과 스킬은 사본 그대로다 (12/9 독립 검토)', () => {
+    const root = path.join(tmp, 'app')
+    const put = (f: string, t: string) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), t) }
+    put('AGENTS.md', '# AGENTS.md\n\n- LOCAL-AGENTS\n')
+    put('.agents/rules/working.md', '# 기본 원칙\n\n- LOCAL-WORKING\n')
+    put('.agents/skills/local-only/SKILL.md', '---\nname: local-only\ndescription: L\n---\n')
+    put('app-guide/AGENTS.md', '# AGENTS.md\n\n- FROZEN-AGENTS\n')
+    put('app-guide/rules/working.md', '# 기본 원칙\n\n- FROZEN-WORKING\n')
+    put('app-guide/skills/frozen-only/SKILL.md', '---\nname: frozen-only\ndescription: F\n---\n')
+    for (const kind of ['app', 'feedback', 'central', 'project'] as const) {
+      const t = agentGuide({ kind, configDir, repo, root })
+      expect(t, kind).toContain('FROZEN-WORKING')
+      expect(t, kind).not.toContain('LOCAL-')
+      expect(t, kind).not.toContain('local-only')
+    }
+    expect(agentGuide({ kind: 'app', configDir, repo, root })).toContain('frozen-only')
+    const out = agentGuide({ kind: 'outside', configDir, repo, root })
+    expect(out).toContain('LOCAL-AGENTS')
+    expect(out).toContain('local-only')
+    expect(out).not.toContain('FROZEN-')
+  })
   it('프로젝트: 기본 원칙만(개발 원칙 없음), 「모든 에이전트」 · 「연구」, 그 저장소의 AGENTS.md', () => {
     const t = g('project')
     for (const x of ['### 기본 원칙', 'ALL', 'RESEARCH', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)', 'REPO']) expect(t, x).toContain(x)
