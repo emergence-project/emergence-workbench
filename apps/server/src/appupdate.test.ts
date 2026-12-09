@@ -117,7 +117,7 @@ describe('앱 업데이트', () => {
   })
 
   it('앱이 읽지 않는 파일(README.md 등)을 이 컴퓨터에서 고쳐 두어도 받고, 받을 버전이 같은 파일을 고칠 때만 멈춘다 (12/8)', async () => {
-    expect(['README.md', 'docs/x.md', 'goals/a.md', '.github/workflows/ci.yml'].every(notApp)).toBe(true)
+    expect(['README.md', 'docs/x.md', 'goals/a.md', 'specs/39-a.md', '.github/workflows/ci.yml'].every(notApp)).toBe(true)
     expect(['app.ts', 'apps/web/src/App.tsx', 'apps/server/src/x.md', 'package.json'].some(notApp)).toBe(false)
     expect(isNetworkError("fatal: unable to access 'https://github.com/x.git/': Could not resolve host: github.com")).toBe(true)
     expect(isNetworkError("fatal: 'origin' does not appear to be a git repository")).toBe(false)
@@ -243,7 +243,7 @@ describe('앱 업데이트', () => {
   })
 
   it('화면만 바뀐 새 버전은 다시 시작하지 않고 dist를 바꿔 끼우며, 옛 화면의 조각도 남긴다 (11/19 "에이전트가 동작하면서 업데이트")', async () => {
-    expect(webOnlyPaths(['apps/web/src/App.tsx', 'docs/ports/x.md', 'goals/2026-12-05-x.md', 'feedback/status.yaml', 'README.md', ''])).toBe(true)
+    expect(webOnlyPaths(['apps/web/src/App.tsx', 'docs/ports/x.md', 'goals/2026-12-05-x.md', 'specs/39-a.md', 'feedback/status.yaml', 'README.md', ''])).toBe(true)
     for (const p of ['apps/web/package.json', 'apps/server/src/app.ts', 'packages/core/src/x.ts', 'pnpm-lock.yaml', 'package.json', 'scripts/x.mjs']) expect(webOnlyPaths(['apps/web/src/App.tsx', p])).toBe(false)
 
     const g = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd }).toString().trim()
