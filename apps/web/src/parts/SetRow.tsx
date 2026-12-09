@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 /**
  * 설정 절의 기준 모양 (11/29 사용자 결정 「설정의 절 모양과 켬 · 끔 부품을 하나로」 안 A): 줄 카드(.set-rows) 안의 한 줄 =
- * 왼쪽 이름 + 한 줄 설명, 오른쪽 값. 긴 설명은 소개 › 설정에 두고 여기에는 한 줄만 (.agents/reference/design-system.md 6절).
+ * 왼쪽 이름 + 한 줄 설명, 오른쪽 값. 긴 설명은 소개 › 설정에 두고 여기에는 한 줄만 (.agents/design/design-system.md 6절).
  * `ui` is the feedback part name (data-ui, kept Korean); `name` is what the screen shows.
  */
 export function SetRow({ ui, item, name, desc, note, children, className }: { ui: string; item?: string; name: ReactNode; desc?: ReactNode; note?: ReactNode; children?: ReactNode; className?: string }) {

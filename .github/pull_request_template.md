@@ -14,5 +14,5 @@ Fixes #
 
 - [ ] `pnpm test`
 - [ ] `pnpm type-check`
-- [ ] Screen changes: `pnpm shots` before and after, pictures attached, checklist in `.agents/reference/design-system.md` §8
+- [ ] Screen changes: `pnpm shots` before and after, pictures attached, checklist in `.agents/design/design-system.md` §8
 - [ ] No private research content in code, tests, fixtures or pictures

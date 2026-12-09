@@ -21,7 +21,7 @@ export function addUiNames(names: Record<string, string>): void {
 }
 
 /**
- * Korean names that changed after the part was named (.agents/reference/design-system.md §5 term table, the same old names
+ * Korean names that changed after the part was named (.agents/design/design-system.md §5 term table, the same old names
  * check-design.mjs blocks in screen text). The stored data-ui keeps the old name; the screen shows the new one,
  * so feedback mode and the feedback list say "레일", not "왼쪽 띠" (10/11 12:37 feedback).
  * 11/30 「머리줄로 통일하자」: the top line of the middle screen is 「머리줄」 too, so the old 「툴바」 · 「도구 막대」 · 「노트 도구 줄」 show as 「머리줄」.

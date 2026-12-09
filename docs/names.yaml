@@ -2,8 +2,8 @@
 # 소개 › 참조 › 이름 사전이 이 파일을 표로 보이고, 에이전트는 MCP about(section reference/names)으로 찾는다.
 # 모양은 packages/core/src/contract/names.ts, 읽기는 apps/server/src/names.ts (시험: names.test.ts).
 # 칸: name 이름 · en English · meaning 뜻 (ko, en) · avoid 쓰지 않을 말 (ko, en) · code 코드 이름(있을 때) · source 근거(있을 때).
-# 화면 문구 검사가 avoid.ko를 화면 글에서 센다(12/9). 규칙과 avoid.ko를 더할 때 할 일은 .agents/reference/design-system.md 5절 「풀어 쓴 말」에 있다.
-# 기존 이름표 넷(.agents/reference/design-system.md 5절 · scripts/ci/wording.json terms · uiNames.en.json · 소개 › 화면 요소 이름)은 아직 따로 있고, 할 일 9 때 이 파일로 합친다.
+# 화면 문구 검사가 avoid.ko를 화면 글에서 센다(12/9). 규칙과 avoid.ko를 더할 때 할 일은 .agents/design/design-system.md 5절 「풀어 쓴 말」에 있다.
+# 기존 이름표 넷(.agents/design/design-system.md 5절 · scripts/ci/wording.json terms · uiNames.en.json · 소개 › 화면 요소 이름)은 아직 따로 있고, 할 일 9 때 이 파일로 합친다.
 names:
   # 승인한 이름 (12/5 사용자 승인)
   - name: 허락

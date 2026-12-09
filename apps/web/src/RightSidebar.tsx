@@ -253,7 +253,7 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
         <MoreList items={proves} empty={t('없음', 'None')}
           render={(s) => <TextButton type="button" onClick={() => go({ page: 'statement', rid, sid: s.id })}>{shortLabel(s)}</TextButton>} />
       </Section>}
-      {/* 확장이 낸 절은 본체 절 아래에 (자리 info-section, .agents/reference/design-system.md 6절 「확장의 자리」) */}
+      {/* 확장이 낸 절은 본체 절 아래에 (자리 info-section, .agents/design/design-system.md 6절 「확장의 자리」) */}
       <PluginInfoSections at={{ scope: 'project', rid, file: row.file }} frame={(f) => <Section label={f.title} ui="확장 정보 절" item={f.key} act={f.more}>{f.body}</Section>} />
     </div>
   )

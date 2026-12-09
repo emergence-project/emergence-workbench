@@ -40,9 +40,9 @@ updated: 2026-12-09
 - **확인할 것.** 12/5 확인: 앱 고치기 대화의 앱 MCP(`workbench`)에는 연구 쓰기 도구가 없다. 그런데 사용자 범위로 등록된 이 앱의 MCP(`emergence-workbench`)가 따로 붙어, 그 도구가 다시 보였다. 그 PR로 뺐다. 같은 대화로 한 번 더 본다.
 - **물을 것(디자인 컴포넌트).** 같은 부품인데 화면마다 모양이 갈리는 곳을 맞출지. 가장 많은 것은 글자 버튼의 작은 크기, 다음은 버튼의 켜진 모양이다.
 - **물을 것(부품 모양).** 가리킬 때 색은 견주지 못했다: 화면 규칙이 hover 색을 덮던 몇 곳(검토 표 노트 이름, 지식 지도 미리 보기 제목, 할 일 대화 아이콘 등)이 이제 가리키면 다른 부품처럼 진해진다.
-- **물을 것(할 일 48, 12/9).** `.agents/reference/design-system.md`는 보호 경로다. 화면 PR이 이 문서를 고치면 PR 설명에 `허락:` 줄이 있어야 하고, Claude Code가 편집마다 묻는다(11/1 뒤 커밋의 22%쯤이 이 문서를 고쳤다). 명세 48은 `reference/`를 「보호」로 두므로 나눈 뒤에도 같다. 그대로 둘지 사용자에게 묻는다.
+- **정한 것(할 일 48, 12/9 사용자 결정 「옮기고 보호 풀기」).** 디자인 문서(`design-system.md` · 바꾼 기록)는 `.agents/design/`에 두고 보호하지 않는다. 화면 PR이 자주 고치고 화면 기준 검사가 이 문서를 고치라고 시키기 때문이다. 명세 48의 표에 없던 폴더다.
 - **정한 것(할 일 48, 12/9).** 보호 목록에서 `.agents/`를 `rules/` · `skills/` · `goals/` · `reference/`로 나누며 폴더 표 `.agents/README.md`도 목록에 넣었다(명세에는 없었다: 표가 수준을 정하므로 보호했다). 명세 규칙 `.agents/specs/README.md`도 목록에 넣었다(독립 검토: 허락의 뜻을 정하는 규칙이라 열어 두면 에이전트가 스스로 허락을 넓힐 수 있다). `.agents/` 바로 아래의 새 파일 · 폴더는 목록에 없으면 보호되지 않는다. 그것을 막는 검사는 `scripts/ci/`를 고치는 일이라 제안만 한다. 규칙 목록(`docs/rules/registry.json`)의 재는 경로(`touch`)는 그대로 두었다.
-- **정한 것(할 일 48, 12/9).** 화면 그림의 예시 파일 이름(`scripts/shots/shots.mjs`의 `docs/specs/draft-plugin.md`)은 지어낸 이름이라 그대로 두었다(바꾸면 그림이 달라진다). `.agents/README.md`(폴더 표)는 보호 장치를 나누는 PR에서 함께 쓴다(표의 수준이 그때 사실이 된다). 옮긴 네 문서는 설치판에서 `app/docs/` 대신 `app/.agents/reference/`에 묶이고, 옛 설계 문서 셋도 `app/.agents/notes/designs/`로 새로 묶인다(`bundle-app.mjs`가 `.agents/`를 통째로 복사한다, 앱은 읽지 않는다).
+- **정한 것(할 일 48, 12/9).** 화면 그림의 예시 파일 이름(`scripts/shots/shots.mjs`의 `docs/specs/draft-plugin.md`)은 지어낸 이름이라 그대로 두었다(바꾸면 그림이 달라진다). `.agents/README.md`(폴더 표)는 보호 장치를 나누는 PR에서 함께 쓴다(표의 수준이 그때 사실이 된다). 옮긴 네 문서는 설치판에서 `app/docs/` 대신 `app/.agents/` 아래에 묶이고, 옛 설계 문서 셋도 `app/.agents/notes/designs/`로 새로 묶인다(`bundle-app.mjs`가 `.agents/`를 통째로 복사한다, 앱은 읽지 않는다).
 - **남은 것(격자 접기, 12/6).** 4칸일 때 찾기 위젯(4 × 1) 아래 빈 곳(그 전보다 아래 위젯이 46px쯤 내려감).
 - **정한 것(할 일 31, 12/9).** 공개 저장소 push는 따로 가리지 않는다(강제가 아닌 push는 지금 묻는 곳에서 가볍다). 내려받기 · ssh · scp는 남에게 닿지 않아 가볍다. 무거운 카드는 중앙이 답하지 않는다. 친 문장을 붙여 넣는 것은 막지 않는다. 재검토(12/9) 뒤: 읽지 못한 명령 카드는 모두 무겁다. 지우기는 모두 무겁고 앱은 카드를 잴 때 git을 돌리지 않는다(사용자 결정 「좁히기를 뺀」). git 별칭이 push 하는지는 보지 않는다(알려지지 않은 하위 명령은 가볍다). python 히어독 메일은 바깥 카드일 때만 무겁다. vercel · mkdocs gh-deploy · 저장소 설정의 push(remote.*.push · mirror) · 「늘」로 허락한 실행의 보내기 · 목록에 없는 보내는 도구(스크립트 · make · nc · gsutil)는 아직 가리지 않는다. 넷째 검토(12/9) 뒤: 줄 잇기 · 변수인 하위 명령 · 줄 어디든 GIT_ · 프록시 대입 · 깊은 감싸기 · 모르는 앞말 · 자리를 옮긴 줄의 상대 경로 지우기 · 앱에 답 보내기는 명령 전문이 대상이다. MCP 지우기 도구도 무겁고, 대상은 서버 이름까지 든 도구 이름이다.
 
@@ -65,7 +65,7 @@ updated: 2026-12-09
 
 **목표.** [.agents/goals/2026-12-09-agents-boundary.md](.agents/goals/2026-12-09-agents-boundary.md)
 
-- [ ] **48 `.agents/`와 `docs/`의 경계를 나누고 보호 수준을 하위 폴더별로 둔다 (12/9).** [명세](.agents/specs/48-agents-boundary.md). PR 1(#1162)은 합쳤다. PR 2(#1163, `docs/`의 로컬 문서를 `.agents/reference/` · `.agents/notes/designs/`로 옮김)와 PR 3(보호 장치 세 곳 나누기 · 명세 규칙 · `.agents/README.md`)을 올렸다. 둘이 합쳐지면 끝난다. `design-system.md`를 보호할지는 사용자의 답을 기다린다(끝에 볼 것). 명세 끝의 「이어받는 사람에게」에 조사 결과가 있다.
+- [ ] **48 `.agents/`와 `docs/`의 경계를 나누고 보호 수준을 하위 폴더별로 둔다 (12/9).** [명세](.agents/specs/48-agents-boundary.md). PR 1(#1162)은 합쳤다. PR 2(#1163, `docs/`의 로컬 문서를 `.agents/design/` · `.agents/reference/` · `.agents/notes/designs/`로 옮김)와 PR 3(보호 장치 세 곳 나누기 · 명세 규칙 · `.agents/README.md`)을 올렸다. 둘이 합쳐지면 끝난다. 명세 끝의 「이어받는 사람에게」에 조사 결과가 있다.
 - [ ] **50 앱이 아직 `docs/`에서 읽는 네 파일을 소개로 옮긴다 (12/9).** 맡긴 일의 규칙 · 저장소 형식 · 규칙 목록 · 이름표. 소개 고정이 풀린 뒤에 한다.
 
 ### 이 목표 밖
@@ -83,7 +83,7 @@ updated: 2026-12-09
   - `.tsx` 절은 12/8에 모두 `.md`로 옮겼다(마지막이 `reference/porting-guides`). 앞으로 쪽도 12/8에 `.md` 절로 옮겼다.
   - 그다음 구조만 옮기는 PR 하나로 `.md` 절을 `docs/`로 옮긴다. 그림 부품은 화면 코드에 남는다. 전후 `pnpm shots` 그림이 바이트 단위로 같아야 한다.
   - 그때 `docs/`를 통째로 앱에 묶는다. 정본이 아닌 기록(`docs/reviews/` 등)은 따로 두거나 지운다.
-  - 기존 이름표 넷(`.agents/reference/design-system.md` 5절 용어표 · `scripts/ci/wording.json` terms · `uiNames.en.json` · 소개 › 화면 요소 이름)은 이때 `docs/names.yaml`로 합친다(옛 할 일 16).
+  - 기존 이름표 넷(`.agents/design/design-system.md` 5절 용어표 · `scripts/ci/wording.json` terms · `uiNames.en.json` · 소개 › 화면 요소 이름)은 이때 `docs/names.yaml`로 합친다(옛 할 일 16).
   - `docs/`가 정본 자체가 되므로 「소개와 `docs/`가 다르면 소개가 앞선다」는 규칙을 없앤다.
 - [ ] (보류 12/9: 소개 고정) **17 결정 양식을 소개에 들인다 (12/4).** 결정은 그 소개 절의 「결정」에 둔다. 사용자는 Claude Code 오른쪽 화면과 앱에서 바로 읽고, 고칠 때는 에이전트에게 시킨다.
   - 꼴: 첫 줄은 굵은 결정 문장 하나와 끝의 `(YYYY-MM-DD)`다. 아래 줄은 `까닭` · `다시 볼 때` · `출처`를 이 차례로 둔다. 바뀐 결정에만 `바꾼 것`을 더한다. 영어는 `Why` · `Revisit when` · `Source` · `Replaces`다.

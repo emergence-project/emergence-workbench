@@ -25,7 +25,7 @@ export function shownSlot(slots: RightMode[], chosen: RightMode): RightMode | nu
  * 왼쪽 레일은 장소를 고르고 왼쪽 사이드바 · 가운데만 바꾼다. 오른쪽 레일은 가운데에 열린 것의 면(에이전트 대화 · 정보 · 기록 · 수정 검토)을 고르고 오른쪽 사이드바만 바꾼다.
  * 수정 검토(12/1)는 지금 연 문서의 기다리는 제안 · 에이전트 고침: 있으면 주황 수, 없으면 아이콘을 흐리게 둔다.
  * 켜진 칸을 다시 누르면 사이드바가 닫힌다. 이 화면에 없는 칸은 버튼이 없다(fallback은 사이드바가 닫혀 있을 때 화면 종류로 정한 칸).
- * 확장은 이 레일에 버튼을 더하지 않는다(.agents/reference/design-system.md 6절 「확장의 자리」)
+ * 확장은 이 레일에 버튼을 더하지 않는다(.agents/design/design-system.md 6절 「확장의 자리」)
  */
 export function RightRail({ fallback, open, onPick }: { fallback: RightMode[]; open: boolean; onPick(m: RightMode, on: boolean): void }) {
   const chosen = useRightMode()

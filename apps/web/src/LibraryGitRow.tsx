@@ -11,7 +11,7 @@ const SHOW_PATHS = 5
  * 설정 › 라이브러리 관리의 Git 줄 (12/1, #908 후속): git 저장소가 아니면 「git 저장소로 시작」.
  * 누르면 먼저 무엇이 커밋되고 무엇이 빠지는지(PDF 폴더 · 1MB 넘는 파일 · 안의 다른 저장소 · 비밀값으로 보이는 파일 · 맥이 남긴 파일)를 줄 아래에 종류마다 한 줄씩 보이고,
  * 「시작」을 눌러야 만든다. 「시작」은 본 미리보기의 지문(hash: 담을 파일 이름과 빼는 것, 파일 내용은 아님)을 보내고, 그사이 그것이 바뀌었으면 서버가 만들지 않아 미리보기를 다시 받아 보인다.
- * 되돌릴 수 없는 지우기가 아니라 확인 창을 쓰지 않는다 (.agents/reference/design-system.md 4절 「확인」). 원격 · 올리기는 하지 않는다
+ * 되돌릴 수 없는 지우기가 아니라 확인 창을 쓰지 않는다 (.agents/design/design-system.md 4절 「확인」). 원격 · 올리기는 하지 않는다
  */
 export function LibraryGitRow({ loaded, repo, gitMissing, onStarted }: { loaded: boolean; repo: RepoInfo | null; gitMissing: boolean; onStarted(message: string): void }) {
   const [open, setOpen] = useState(false)
