@@ -39,7 +39,7 @@ describe('상태만 보는 명령 (중앙 대화)', () => {
     expect(touchesSecret('curl -H "Authorization: Bearer $GITHUB_TOKEN" https://x')).toBe(true)
     expect(touchesSecret('echo $PWD')).toBe(false)
   })
-  it('중앙의 푸시는 어디로든 묻지 않고 돌지 않는다 (12/1: 가지를 적은 푸시도 뺐다)', () => {
+  it('중앙의 푸시는 어디로든 묻지 않고 돌지 않는다 (12/1: 브랜치를 적은 푸시도 뺐다)', () => {
     for (const c of ['git push origin x:heads/main', 'git push origin heads/main', 'git push origin x:refs/heads/master', 'git push origin x:heads/feature']) expect(stateOnlyCommand(c, { fetch: true }), c).toBe('no')
   })
   // 11/25 별도 검토: 상태 보기로 통과하던 꼴
@@ -74,7 +74,7 @@ describe('상태만 보는 명령 (중앙 대화)', () => {
       expect(stateOnlyCommand(c), c).toBe('no')
     for (const c of ['gh api -XGET repos/o/r/pulls', 'gh api repos/o/r -q .name', 'gh auth status']) expect(stateOnlyCommand(c), c).toBe('ok')
   })
-  it('git fetch의 강제 · 로컬 가지로 받기, jq의 환경 변수', () => {
+  it('git fetch의 강제 · 로컬 브랜치로 받기, jq의 환경 변수', () => {
     for (const c of ['git fetch -fu origin x:main', 'git fetch origin x:main', 'git fetch --force origin']) expect(stateOnlyCommand(c, { fetch: true }), c).toBe('no')
     for (const c of ['git fetch origin', 'git fetch --prune origin main']) expect(stateOnlyCommand(c, { fetch: true }), c).toBe('ok')
     for (const c of ['jq -n env', "jq -n '$ENV.GITHUB_TOKEN'", 'jq -r env.HOME a.json']) expect(stateOnlyCommand(c), c).toBe('no')
@@ -115,7 +115,7 @@ describe('중앙 대화의 git · gh (12/1 「중앙은 읽고 나누고 전하�
     for (const c of ['git fetch origin main', 'git fetch --prune origin', 'git -C /x fetch origin', 'git log --oneline | head -5', 'git -C /x status --short', 'git worktree list', 'git branch -a', 'git tag -l', 'gh pr view 3', 'gh pr checks 3'])
       expect(stateOnlyCommand(c, w), c).toBe('ok')
   })
-  it('독립 검토: fetch 는 닫힌 목록이다. 로컬 가지 · 원격 추적 ref 를 덮어쓸 수 있는 꼴과 모르는 옵션은 묻는다', () => {
+  it('독립 검토: fetch 는 닫힌 목록이다. 로컬 브랜치 · 원격 추적 ref 를 덮어쓸 수 있는 꼴과 모르는 옵션은 묻는다', () => {
     for (const c of [
       'git fetch origin x --refmap=+refs/heads/x:refs/heads/victim', 'git fetch origin x --refmap +refs/heads/x:refs/heads/victim', 'git fetch . side --refmap=+refs/heads/side:refs/remotes/origin/main',
       'git fetch origin --refm=+refs/heads/x:refs/heads/victim x', 'for f in +x:victim; do git fetch . $f; done', 'for f in x; do git fetch origin $f; done', 'for r in origin; do git fetch $r; done',
@@ -434,7 +434,7 @@ describe('gh api · gh --web · uniq 의 둘째 이름 (11/26 검토: 옵션의 
       expect(stateOnlyCommand(c), c).toBe('no')
     for (const c of ['gh repo view -b a/b/c', 'gh repo view o/r -b a/b/c', 'gh repo view o/r --json name -q .name', 'gh repo list someone -L 5 --json name']) expect(stateOnlyCommand(c), c).toBe('ok')
   })
-  it('제목 · 본문 · 찾을 말 속의 주소와 가지 이름은 다른 곳이 아니다', () => {
+  it('제목 · 본문 · 찾을 말 속의 주소와 브랜치 이름은 다른 곳이 아니다', () => {
     for (const c of ["gh pr view 1 --json url,body --jq '.body | test(\"https://\")'", "gh pr list --search 'in:body https://example.com'", "gh search issues 'git@github.com' --repo o/r", 'gh gist view https://gist.github.com/abc',
       'gh repo view -b release/1.0/x', 'gh repo view o/r -b a/b/c', 'gh repo view https://github.com/o/r'])
       expect(stateOnlyCommand(c), c).toBe('ok')

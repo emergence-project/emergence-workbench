@@ -1,5 +1,5 @@
 // 중앙 대화의 정리 도구 (12/1 사용자 결정 「중앙은 읽고 나누고 전하기만」): 중앙의 셸에서 git 쓰기를 뺀 대신(agentPolicy.ts) 서버가 확인하고 대신 하는 두 가지.
-// repos_tidy = 합쳐진 작업 사본(worktree)과 그 가지 치우기(인자 없이 = 미리보기, remove = 이름을 받은 것만), repos_pull = 작업 폴더의 main 받기(빨리감기만).
+// repos_tidy = 합쳐진 작업 사본(worktree)과 그 브랜치 치우기(인자 없이 = 미리보기, remove = 이름을 받은 것만), repos_pull = 작업 폴더의 main 받기(빨리감기만).
 // 중앙 대화만 받는다(mcpChats.ts의 opts.central). 앱 서버 API만 부른다: 확인과 지우기는 서버가 한다(centralTidy.ts)
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'

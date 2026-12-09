@@ -1,4 +1,4 @@
-// 중앙 판정 점검 (12/1): 줄 안의 작업 트리 · 체크아웃한 가지를 바꾸는 git 과 그것이 도는 폴더를 글에서 찾는다 (명령을 돌리지 않는다)
+// 중앙 판정 점검 (12/1): 줄 안의 작업 트리 · 체크아웃한 브랜치를 바꾸는 git 과 그것이 도는 폴더를 글에서 찾는다 (명령을 돌리지 않는다)
 import { describe, expect, it } from 'vitest'
 import { inTemp, neverBypass, tmpdirKept, treeGits, writesFiles } from './chat-bypass.js'
 import { withRealTemp } from './chat-shell.js'
@@ -40,7 +40,7 @@ describe('작업 트리를 바꾸는 git 찾기', () => {
     ]) expect(treeGits(c), c).toMatchObject({ lost: true })
     for (const c of ['cd /a && git pull', 'cd ./a && git pull', 'cd ../a && git pull', 'cd && git pull', 'cd ~ && git pull', 'builtin cd /a && git pull', 'cd -P /a && git pull']) expect(treeGits(c).lost, c).toBe(false)
   })
-  it('gh 로 가지를 옮기는 것도 같다', () => {
+  it('gh 로 브랜치를 옮기는 것도 같다', () => {
     expect(subs('gh pr checkout 3')).toEqual(['gh pr checkout'])
     expect(subs('gh -R o/r pr checkout 3')).toEqual(['gh pr checkout'])
     expect(subs('gh repo sync')).toEqual(['gh repo sync'])

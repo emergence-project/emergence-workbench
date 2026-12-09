@@ -1,6 +1,6 @@
 /**
  * 중앙 대화의 정리 도구 (POST /agent-central/tidy · /agent-central/pull, MCP repos_tidy · repos_pull, 12/1 사용자 결정 「중앙은 읽고 나누고 전하기만」).
- * 중앙의 셸에서 git 쓰기를 뺀 대신 서버가 확인하고 대신 하는 두 가지: 합쳐진 작업 사본(worktree)과 그 가지 치우기, 작업 폴더의 main 받기(빨리감기만).
+ * 중앙의 셸에서 git 쓰기를 뺀 대신 서버가 확인하고 대신 하는 두 가지: 합쳐진 작업 사본(worktree)과 그 브랜치 치우기, 작업 폴더의 main 받기(빨리감기만).
  * 쓰는 곳은 따로 둔 작업 폴더 하나뿐이다(앱 폴더 · 연구 저장소에는 쓰지 않는다). 경로는 마지막 이름만 싣는다.
  */
 import { z } from 'zod'
@@ -43,7 +43,7 @@ export const TIDY_WHYS = [
   'ignored-files',
   /** 바뀐 것을 가리는 표시(assume-unchanged · skip-worktree)가 붙은 파일이 있다 */
   'hidden-changes',
-  /** 기본 가지(main · master)를 체크아웃한 작업 사본 */
+  /** 기본 브랜치(main · master)를 체크아웃한 작업 사본 */
   'default-branch',
   /** 견줄 origin/main 이 없다 */
   'no-default',
@@ -51,7 +51,7 @@ export const TIDY_WHYS = [
   'pr-open',
   /** 합쳐진 PR 뒤에 커밋이 더 있다 */
   'newer-commits',
-  /** 기본 가지에도, 합쳐진 PR에도 없다 (올리지 않았거나 합쳐지지 않음) */
+  /** 기본 브랜치에도, 합쳐진 PR에도 없다 (올리지 않았거나 합쳐지지 않음) */
   'not-merged',
   /** gh 를 쓸 수 없어 PR이 합쳐졌는지 알 수 없다 */
   'gh-failed',
@@ -65,7 +65,7 @@ export const TIDY_HOWS = ['in-default', 'pr-merged'] as const
 
 /**
  * 작업 사본 하나. name = 폴더 이름, head = 끝 커밋(7자), removable = 지워도 되는가(깨끗함 · 올라감 · 합쳐짐을 모두 확인),
- * how = 합쳐졌다고 본 근거(끝 커밋이 origin 의 기본 가지에 있음 · 그 커밋으로 끝난 PR이 기본 가지에 합쳐짐), dirty = 바뀐 · 새 파일 수,
+ * how = 합쳐졌다고 본 근거(끝 커밋이 origin 의 기본 브랜치에 있음 · 그 커밋으로 끝난 PR이 기본 브랜치에 합쳐짐), dirty = 바뀐 · 새 파일 수,
  * ignored = 폴더와 함께 없어지는(지웠으면 없어진) 무시된 것 가운데 다시 만들 수 있다고 알려진 것(node_modules · 빌드 산출물)의 이름,
  * ignoredOther = 그 밖의 무시된 파일 · 폴더 이름(하나라도 있으면 지우지 않는다). 둘 다 8개까지 적고 더 있으면 끝에 「… +N more」
  */
@@ -75,11 +75,11 @@ export const TidyRow = z.object({
   why: z.array(z.enum(TIDY_WHYS)).optional(), dirty: z.number().int().optional(), ignored: z.array(z.string()).optional(), ignoredOther: z.array(z.string()).optional(),
 }).strict()
 
-/** 지우라고 한 이름 하나의 결과. branchDeleted = 가지도 지웠는가, note = git 이 거절하며 한 말(줄여서) */
+/** 지우라고 한 이름 하나의 결과. branchDeleted = 브랜치도 지웠는가, note = git 이 거절하며 한 말(줄여서) */
 export const TidyResult = TidyRow.omit({ removable: true }).extend({ removed: z.boolean(), branchDeleted: z.boolean().optional(), note: z.string().optional() }).strict()
 
 /**
- * stop = 도구 전체가 하지 않는 까닭, repo = 작업 폴더 이름, base = 견준 기본 가지(origin/main), fetched = 이번에 받았는가(못 받았으면 마지막으로 받은 것과 견줌),
+ * stop = 도구 전체가 하지 않는 까닭, repo = 작업 폴더 이름, base = 견준 기본 브랜치(origin/main), fetched = 이번에 받았는가(못 받았으면 마지막으로 받은 것과 견줌),
  * rows = 미리보기(remove 없이 불렀을 때), results = 지우라고 한 이름들의 결과, more = 적지 않은 작업 사본 수
  */
 export const CentralTidy = z.object({
@@ -91,7 +91,7 @@ export const CentralTidy = z.object({
 export const CentralTidyBody = z.object({ remove: z.array(z.string().min(1).max(200)).min(1).max(10).optional() }).strict()
 
 export const PULL_WHYS = [
-  /** 기본 가지가 아닌 가지에 있다 */
+  /** 기본 브랜치가 아닌 브랜치에 있다 */
   'not-on-default',
   'in-progress', 'no-default', 'fetch-failed',
   /** 받을 것이 없다 · 올리지 않은 커밋만 있다 */

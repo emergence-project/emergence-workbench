@@ -437,7 +437,7 @@ function kindOf(prog: string, args: string[]): ChatKind {
     if (sub === 'switch' && args.some((a) => /^(-f|--force|--discard-changes)$/.test(a))) return 'delete'
     if (gitOutside(sub, args.slice(args.indexOf(sub) + 1))) return 'outside'
     if (GIT_EDIT.has(sub)) return 'edit'
-    // 읽는 하위 명령의 쓰는 쓰임: 가지 · 태그 지우기와 만들기, 설정 쓰기, 원격 바꾸기, --output 파일
+    // 읽는 하위 명령의 쓰는 쓰임: 브랜치 · 태그 지우기와 만들기, 설정 쓰기, 원격 바꾸기, --output 파일
     const rest = args.slice(args.indexOf(sub) + 1)
     const named = rest.filter((a) => !a.startsWith('-'))
     if (sub === 'branch' || sub === 'tag') {

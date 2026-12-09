@@ -1,5 +1,5 @@
 // 중앙의 정리 도구 (12/1): 합쳐진 작업 사본 치우기는 서버가 깨끗함 · 올라감 · 합쳐짐을 모두 확인한 것만, 이름을 받은 것만 지운다. main 받기는 빨리감기만.
-// 임시 저장소(os.tmpdir() 아래)에서 실제 git 으로 본다: 하나라도 맞지 않으면 「지우지 않음」이고 폴더와 가지가 그대로 남는다
+// 임시 저장소(os.tmpdir() 아래)에서 실제 git 으로 본다: 하나라도 맞지 않으면 「지우지 않음」이고 폴더와 브랜치가 그대로 남는다
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -54,12 +54,12 @@ function world(): World {
   return me
 }
 
-/** 작업 폴더의 작업 사본을 만든다 (가지 claude/<이름>, origin/main 에서) */
+/** 작업 폴더의 작업 사본을 만든다 (브랜치 claude/<이름>, origin/main 에서) */
 function wt(name: string, at = path.join(w.base, name)): string {
   g(w.work, 'worktree', 'add', '-q', '-b', `claude/${name}`, at, 'origin/main')
   return at
 }
-/** origin 의 main 에 커밋 하나를 더한다 (다른 곳에서 합쳐진 것처럼). squash 합치기: 가지의 커밋과 다른 새 커밋 */
+/** origin 의 main 에 커밋 하나를 더한다 (다른 곳에서 합쳐진 것처럼). squash 합치기: 브랜치의 커밋과 다른 새 커밋 */
 function landOnMain(file: string, text = file): string {
   const seed = path.join(w.base, 'seed')
   g(seed, 'pull', '-q', '--ff-only', 'origin', 'main')
@@ -71,7 +71,7 @@ const pr = (number: number, state: string, headRefOid: string, baseRefName = 'ma
 const kept = (dir: string, branch: string) => fs.existsSync(path.join(dir, '.git')) && g(w.work, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`) !== ''
 const one = async (name: string) => (await tidy(w.deps, [name])).results![0]!
 const row = async (name: string) => (await tidy(w.deps)).rows!.find((r) => r.name === name)!
-/** 지우지 않고 그 까닭을 돌려준다: 미리보기도 같은 까닭이고, 폴더와 가지가 그대로다 */
+/** 지우지 않고 그 까닭을 돌려준다: 미리보기도 같은 까닭이고, 폴더와 브랜치가 그대로다 */
 async function refused(name: string, dir: string, why: TidyWhy): Promise<void> {
   const pre = await row(name)
   expect(pre.removable, `${name} 미리보기`).toBe(false)
@@ -110,7 +110,7 @@ describe('지우지 않는 경우: 하나라도 맞지 않으면 그대로 두�
     commit(a, 'a.txt')
     await refused('local-only', a, 'not-merged')
   })
-  it('안 합쳐짐: 올렸지만 PR이 열려 있다 · 합치지 않고 닫혔다 · 다른 가지로 합쳐졌다', async () => {
+  it('안 합쳐짐: 올렸지만 PR이 열려 있다 · 합치지 않고 닫혔다 · 다른 브랜치로 합쳐졌다', async () => {
     const a = wt('open'), b = wt('closed'), c = wt('other-base')
     const ha = commit(a, 'a.txt'), hb = commit(b, 'b.txt'), hc = commit(c, 'c.txt')
     g(a, 'push', '-q', 'origin', 'claude/open')
@@ -137,7 +137,7 @@ describe('지우지 않는 경우: 하나라도 맞지 않으면 그대로 두�
     w.ghFails = true
     await refused('no-gh', a, 'gh-failed')
   })
-  it('가지 없이(detached) 합쳐지지 않은 커밋 · 잠긴 작업 사본 · rebase 중 · main 을 체크아웃한 작업 사본', async () => {
+  it('브랜치 없이(detached) 합쳐지지 않은 커밋 · 잠긴 작업 사본 · rebase 중 · main 을 체크아웃한 작업 사본', async () => {
     const a = wt('detached'), b = wt('locked'), c = wt('busy')
     commit(a, 'a.txt')
     g(a, 'checkout', '-q', '--detach')
@@ -147,7 +147,7 @@ describe('지우지 않는 경우: 하나라도 맞지 않으면 그대로 두�
     await refused('locked', b, 'locked')
     await refused('busy', c, 'in-progress')
     expect(fs.existsSync(a)).toBe(true)
-    // 작업 폴더가 다른 가지에 있을 때 main 을 체크아웃한 작업 사본
+    // 작업 폴더가 다른 브랜치에 있을 때 main 을 체크아웃한 작업 사본
     g(w.work, 'checkout', '-q', '-b', 'side')
     const m = path.join(w.base, 'main-copy')
     g(w.work, 'worktree', 'add', '-q', m, 'main')
@@ -338,19 +338,19 @@ describe('지우는 경우: 깨끗함 · 올라감 · 합쳐짐을 모두 확인
     expect([a, b, c].some((d) => fs.existsSync(d))).toBe(false)
     expect(g(w.work, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/claude')).toBe('claude/keep')
     expect(kept(keep, 'claude/keep')).toBe(true)
-    // 지운 것은 서버 로그에 남는다 (무엇을 · 어느 가지를 · 왜 지워도 됐는지)
+    // 지운 것은 서버 로그에 남는다 (무엇을 · 어느 브랜치를 · 왜 지워도 됐는지)
     expect(w.log).toHaveLength(3)
     expect(w.log[0]).toMatch(/removed work copy .*squashed \(branch claude\/squashed deleted at [0-9a-f]{40}, pr-merged #11\)/)
     expect(tidyText(done)).toContain('NOT removed keep · claude/keep')
     // 함께 사라진 무시된 것의 이름도 답에 남는다
     expect(done.results![0]!.ignored).toEqual(['node_modules/'])
     expect(tidyText(done)).toMatch(/removed squashed .*; ignored files that went with the folder: node_modules\//)
-    // 원격 가지는 손대지 않는다. 작업 폴더 · 앱 폴더도 그대로다
+    // 원격 브랜치는 손대지 않는다. 작업 폴더 · 앱 폴더도 그대로다
     expect(g(w.origin, 'branch', '--list', 'claude/pr-ahead')).toContain('claude/pr-ahead')
     expect(g(w.work, 'status', '--porcelain')).toBe('')
     expect(g(w.app, 'worktree', 'list', '--porcelain').split('\n\n')).toHaveLength(1)
   })
-  it('가지 없이(detached) main 에 있는 커밋이면 폴더만 지운다 (가지는 둔다)', async () => {
+  it('브랜치 없이(detached) main 에 있는 커밋이면 폴더만 지운다 (브랜치는 둔다)', async () => {
     const a = wt('detached-merged')
     g(a, 'checkout', '-q', '--detach')
     expect(await one('detached-merged')).toMatchObject({ removed: true, how: 'in-default' })
@@ -382,7 +382,7 @@ describe('main 받기: 빨리감기만', () => {
     expect(g(w.work, 'rev-parse', 'HEAD')).toBe(mine)
     expect(w.log).toEqual([])
   })
-  it('다른 가지에 있으면 · 받으면 덮어쓰일 고침이 있으면 · 합치기 중이면 받지 않는다 (고침은 그대로)', async () => {
+  it('다른 브랜치에 있으면 · 받으면 덮어쓰일 고침이 있으면 · 합치기 중이면 받지 않는다 (고침은 그대로)', async () => {
     landOnMain('README.md', '남의 고침')
     write(w.work, 'README.md', '내 고침')
     const head = g(w.work, 'rev-parse', 'HEAD')

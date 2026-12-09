@@ -1,5 +1,5 @@
 // 중앙 판정 점검 (12/1): 조사로 찾은 결함 셋의 재현과, 고친 판정이 지킬 것.
-// 1. 같은 줄에서 TMPDIR 를 바꾸면 $TMPDIR/… 는 임시 폴더가 아니다  2. /tmp 안의 링크를 거쳐 밖을 지우거나 쓰는 줄  3. 앱 폴더의 작업 트리 · 가지를 바꾸는 git
+// 1. 같은 줄에서 TMPDIR 를 바꾸면 $TMPDIR/… 는 임시 폴더가 아니다  2. /tmp 안의 링크를 거쳐 밖을 지우거나 쓰는 줄  3. 앱 폴더의 작업 트리 · 브랜치를 바꾸는 git
 // 판정 함수만 부른다 (명령을 돌리지 않는다). 링크는 시험이 임시 폴더 안에 만들고 지운다
 import fs from 'node:fs'
 import os from 'node:os'
@@ -103,7 +103,7 @@ describe.skipIf(process.platform === 'win32' || !tempShape(`${TMP}/x`))('결함 
 
 describe('결함 3: 안내문은 막힌다고 적고 판정은 물었다', () => {
   const TREE = ['git checkout main', 'git switch main', 'git merge origin/main', 'git rebase origin/main', 'git pull', 'git stash', 'git stash pop', 'git restore .', 'git reset HEAD~1', 'git clean -fd', 'git cherry-pick abc', 'gh pr checkout 3']
-  it('재현: 앱 폴더의 작업 트리 · 가지를 바꾸는 git 은 묻지 않고 막는다 (허락으로도 풀지 않는다)', () => {
+  it('재현: 앱 폴더의 작업 트리 · 브랜치를 바꾸는 git 은 묻지 않고 막는다 (허락으로도 풀지 않는다)', () => {
     for (const c of TREE) expect(never(one, c), c).toBe(true)
     const v = bash(one, 'git checkout main')
     expect(v.kind === 'deny' && v.message).toContain('/w/app')
@@ -135,7 +135,7 @@ describe('결함 3: 안내문은 막힌다고 적고 판정은 물었다', () =>
     for (const c of ['git status', 'git -C /w/app log -1', 'git stash list', 'git stash show -p', 'git submodule status', 'git fetch origin', 'git -C /other fetch origin', "echo 'git checkout main'"])
       for (const ctx of [one, split]) expect(bash(ctx, c).kind, c).toBe('allow')
   })
-  it('12/1 「중앙은 읽고 나누고 전하기만」: 커밋 · 가지 · 푸시 · PR · 합치기는 어느 저장소에서든 묻는다 (막지는 않는다: 우회 카드)', () => {
+  it('12/1 「중앙은 읽고 나누고 전하기만」: 커밋 · 브랜치 · 푸시 · PR · 합치기는 어느 저장소에서든 묻는다 (막지는 않는다: 우회 카드)', () => {
     for (const c of [
       'git add -A && git commit -m x', 'git push -u origin fix', 'git branch x', 'git -C /other commit -am x', 'git -C /other push origin fix', 'git branch -m main old',
       'gh pr create --title t --body b', 'gh pr merge 3 --squash', 'git commit -m "run git checkout main later"', 'git worktree remove ../x', 'git branch -d old',

@@ -90,7 +90,7 @@ export function criticalCard(a: CardLike, rid: string): CriticalWhy | undefined 
  * 무거운 허락 (12/9 할 일 31, 12/5 · 12/8 사용자 결정 「허락을 가볍고 무거운 둘로 나눈다」): 묻는 카드 가운데 git으로 되돌릴 수 없는 일(작업 원칙의 목록)은
  * 사용자가 「사용자는 <대상>을 허용합니다」를 쳐서 허락한다(문장은 ask-heavy.ts). 묻는지 · 누가 답하는지의 판정은 바꾸지 않고, 이미 묻는 카드에 대상만 붙인다.
  * - 지우기: 삭제 카드(does = delete)와, 하는 일 없이 묻는 명령 카드(앱 고치기의 묻기 · 비밀) · 외부 카드 가운데 지우는 줄. git이 아는 파일인지는 보지 않는다(무거운 쪽)
- * - git 기록 지우기: 강제 올리기 · 원격 가지 지우기 (git push --force · -f · +ref · --delete · :ref · --mirror). 지우는 git(reset --hard · clean · branch -D …)은 삭제 카드다
+ * - git 기록 지우기: 강제 올리기 · 원격 브랜치 지우기 (git push --force · -f · +ref · --delete · :ref · --mirror). 지우는 git(reset --hard · clean · branch -D …)은 삭제 카드다
  * - 남에게 닿는 보내기: 메일 · 메시지 · 공개 게시(꾸러미 올리기 · gh issue · release · gist · PR 의견 · 쓰는 gh api · 저장소 공개) · 보내는 MCP 도구.
  *   내 저장소에 올리기(강제가 아닌 git push)와 PR 열기는 가볍다 (12/8 사용자)
  * - 저장된 데이터의 형식 이전은 앱이 스스로 하는 일이라 묻는 카드가 없다. 보호 경로 고치기(PROTECTED_WHY)는 편집이라 가볍다

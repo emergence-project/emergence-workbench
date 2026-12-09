@@ -38,7 +38,7 @@ export const CentralRepos = z.object({ repos: z.array(RepoState), at: z.string()
 /**
  * 중앙 대화의 gh 읽기 (GET /agent-central/gh, MCP gh_read, 12/2): 중앙의 셸은 OS 격리 안이라 gh 가 돌지 않아, 서버가 정해 둔 읽기만 대신 돌린다.
  * what = 허락 목록의 하나, repo = repos_status 가 보이는 저장소(app · work · 프로젝트 id, 없으면 작업 폴더 · 앱 폴더),
- * number = PR 번호(pr-*) · 실행 id(run-*, 주소의 글이라 숫자로 바꿔 읽는다), branch = 가지 이름(-로 시작하지 않는 글자 · 숫자 · . _ / -)
+ * number = PR 번호(pr-*) · 실행 id(run-*, 주소의 글이라 숫자로 바꿔 읽는다), branch = 브랜치 이름(-로 시작하지 않는 글자 · 숫자 · . _ / -)
  */
 export const GH_READS = ['pr-list', 'pr-view', 'pr-checks', 'run-list', 'run-view', 'run-log', 'repo-view'] as const
 export const CentralGhQuery = z.object({

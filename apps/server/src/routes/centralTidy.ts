@@ -1,5 +1,5 @@
 // 중앙 대화의 정리 도구 (MCP repos_tidy · repos_pull, 12/1 사용자 결정 「중앙은 읽고 나누고 전하기만」, centralTidy.ts):
-// 합쳐진 작업 사본과 그 가지 치우기(서버가 깨끗함 · 올라감 · 합쳐짐을 확인한 것만, 이름을 받은 것만), 작업 폴더의 main 받기(빨리감기만).
+// 합쳐진 작업 사본과 그 브랜치 치우기(서버가 깨끗함 · 올라감 · 합쳐짐을 확인한 것만, 이름을 받은 것만), 작업 폴더의 main 받기(빨리감기만).
 // 쓰는 곳은 따로 둔 작업 폴더뿐이다: 앱 폴더와 등록한 연구 저장소 · 지식 라이브러리에는 쓰지 않는다
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/centralTidy'

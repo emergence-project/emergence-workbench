@@ -220,3 +220,13 @@ names:
       ko: []
       en: []
     source: AGENTS.md 작업 원칙 4 (Single Source of Truth), apps/web/src/about/agents/agent-guides.md 「정본은 하나입니다」
+  # 개발 용어 (12/9 사용자 결정)
+  - name: 브랜치
+    en: branch
+    meaning:
+      ko: git 저장소에서 따로 이어 가는 커밋의 줄. 에이전트는 claude/<이름> 브랜치에서 고치고 PR로 main에 합친다.
+      en: A line of commits kept apart in a git repository. Agents change code on a claude/<name> branch and merge it into main through a PR.
+    avoid:
+      ko: [가지(git 브랜치 뜻으로)]
+      en: []
+    source: 12/9 사용자 결정 「브랜치는 브랜치로 불러」

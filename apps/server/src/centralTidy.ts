@@ -1,18 +1,18 @@
 /**
  * 중앙 대화의 정리 도구가 하는 일 (12/1 사용자 결정 「중앙은 읽고 나누고 전하기만」, MCP repos_tidy · repos_pull, routes/centralTidy.ts).
- * 중앙의 셸에서 git 쓰기를 뺀 대신(agentPolicy.ts) 서버가 확인하고 대신 한다: 합쳐진 작업 사본(worktree)과 그 가지 치우기, 작업 폴더의 main 받기(빨리감기만).
+ * 중앙의 셸에서 git 쓰기를 뺀 대신(agentPolicy.ts) 서버가 확인하고 대신 한다: 합쳐진 작업 사본(worktree)과 그 브랜치 치우기, 작업 폴더의 main 받기(빨리감기만).
  *
  * 지우는 코드라 좁게 둔다 (고위험 영역 「파일이나 브랜치를 저절로 지우는 코드」):
  * - 쓰는 곳은 따로 둔 작업 폴더(workFolder.ts) 하나다. 앱 폴더와 그 저장소(앱 폴더의 작업 사본들), 등록한 연구 저장소 · 지식 라이브러리에는 쓰지 않는다.
  *   앱 폴더에 닿는지는 중앙의 git 판정과 같은 판정으로 본다(agentAppTree.ts 의 appFolderTouch). 앱 고치기 대화의 작업 폴더는 앱 폴더의 작업 사본이라 여기 오지 않는다(앱이 스스로 치운다, appWorktreeTidy.ts).
- * - 지우기 전에 서버가 셋을 모두 확인한다: 깨끗함(바뀐 · 추적 안 된 파일 없음) · 올라감 · 기본 가지에 합쳐짐. 올라감과 합쳐짐은 한 번에 본다:
- *   끝 커밋이 origin 의 기본 가지에 있거나(원격에서 받은 ref), 그 커밋으로 끝난(또는 그 커밋을 품은) PR이 기본 가지에 합쳐졌다(squash 합치기: 커밋이 main 의 조상이 아니다).
+ * - 지우기 전에 서버가 셋을 모두 확인한다: 깨끗함(바뀐 · 추적 안 된 파일 없음) · 올라감 · 기본 브랜치에 합쳐짐. 올라감과 합쳐짐은 한 번에 본다:
+ *   끝 커밋이 origin 의 기본 브랜치에 있거나(원격에서 받은 ref), 그 커밋으로 끝난(또는 그 커밋을 품은) PR이 기본 브랜치에 합쳐졌다(squash 합치기: 커밋이 main 의 조상이 아니다).
  *   appWorktreeTidy.ts 의 pushed 와 같은 견주기이되 더 좁다: 닫히기만 한 PR(합쳐지지 않음)은 지우지 않는다.
  * - 하나라도 맞지 않거나 알 수 없으면(gh 를 못 씀 · 폴더가 없음 · 링크) 지우지 않고 까닭을 돌려준다. 「전부」 지우기는 없다: 이름을 받은 것만, 지우기 직전에 다시 확인하고 지운다.
  * - 폴더와 함께 사라지는 것도 본다 (12/1 독립 검토: 무시된 폴더 안에 놓인 다른 작업 사본이 커밋 안 된 고침째 사라졌다): 그 폴더 안에 다른 작업 사본이나
  *   다른 git 저장소(.git)가 있으면 지우지 않고, 무시된 파일은 다시 만들 수 있다고 알려진 것(REGENERABLE: node_modules · 빌드 산출물)만 있을 때에만 지운다.
  * - origin 에서 받지 못하면 지우지 않는다 (낡은 origin/main 을 믿지 않는다). 미리보기는 마지막으로 받은 것과 견주어 보이고 그렇다고 알린다.
- * - git worktree remove 를 --force 없이 부른다: git 도 한 번 더 본다(바뀐 파일 · 잠금). 가지는 확인한 그 커밋에 그대로 있을 때만 지운다. 원격 가지는 손대지 않는다.
+ * - git worktree remove 를 --force 없이 부른다: git 도 한 번 더 본다(바뀐 파일 · 잠금). 브랜치는 확인한 그 커밋에 그대로 있을 때만 지운다. 원격 브랜치는 손대지 않는다.
  * - 지운 것은 서버 로그와 답에 남긴다.
  */
 import fs from 'node:fs'
@@ -132,7 +132,7 @@ export function parseList(out: string): Listed[] {
 
 interface Seen { row: TidyRow; dir: string; head?: string }
 
-/** gh pr list --head <가지> --state all */
+/** gh pr list --head <브랜치> --state all */
 const Prs = z.array(z.object({ number: z.number(), state: z.string(), headRefOid: z.string(), baseRefName: z.string() }).passthrough())
 
 /** 작업 사본 하나를 본다: 지워도 되는가, 아니면 왜 */
@@ -183,7 +183,7 @@ async function inspect(d: TidyDeps, r: Root, w: Listed, all: readonly Listed[]):
   return { row: { ...row, removable: !why.length, ...(why.length && { why }) }, dir: w.dir, head }
 }
 
-/** 끝 커밋 head 가 기본 가지에 합쳐진 PR에 들어 있으면 그 번호, 아니면 까닭 */
+/** 끝 커밋 head 가 기본 브랜치에 합쳐진 PR에 들어 있으면 그 번호, 아니면 까닭 */
 async function mergedPr(d: TidyDeps, r: Root, branch: string, head: string): Promise<number | TidyWhy> {
   if (!/github\.com[:/]/.test((await quiet(r.root, ['remote', 'get-url', 'origin'])) ?? '')) return 'not-merged'
   let prs: z.infer<typeof Prs>
@@ -258,7 +258,7 @@ async function removeOne(d: TidyDeps, r: Root, name: string): Promise<TidyResult
   return { ...row, removed: true, ...(branchDeleted !== undefined && { branchDeleted }) }
 }
 
-/** 작업 폴더의 기본 가지를 origin 에서 빨리감기로 받는다. 갈라졌으면 받지 않고 알린다 */
+/** 작업 폴더의 기본 브랜치를 origin 에서 빨리감기로 받는다. 갈라졌으면 받지 않고 알린다 */
 export function pullMain(d: TidyDeps): Promise<CentralPull> {
   return serial(async () => {
     const r = await rootOf(d)

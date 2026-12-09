@@ -225,7 +225,7 @@ describe('gh_read (12/2): 중앙의 셸은 OS 격리 안이라 gh 읽기를 서�
     expect(ghArgs({ what: 'pr-list', branch: 'claude/x' })).toEqual(['pr', 'list', '--state', 'open', '--limit', '30', '--head', 'claude/x'])
     expect(ghArgs({ what: 'run-log', number: 9 })).toEqual(['run', 'view', '9', '--log-failed'])
     for (const what of ['pr-view', 'pr-checks', 'run-view', 'run-log'] as const) expect(typeof ghArgs({ what }), what).toBe('string')
-    // run-* 는 가지 이름을 실행 id 자리에 넣지 않는다
+    // run-* 는 브랜치 이름을 실행 id 자리에 넣지 않는다
     expect(typeof ghArgs({ what: 'run-view', branch: 'main' })).toBe('string')
     const bad = [
       { what: 'pr-merge', number: 1 }, { what: 'pr-comment', number: 1 }, { what: 'api' }, { what: 'pr-view', number: 1, body: 'x' }, { what: 'pr-view', number: 1, args: ['--web'] },

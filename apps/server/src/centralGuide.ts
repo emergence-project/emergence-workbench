@@ -77,6 +77,6 @@ const textBodyHint = (cmd: string): string =>
     ? ' If this was a commit or pull request text passed as a heredoc: every heredoc body is read as commands, so a body line that starts with git checkout, git pull and the like blocks the whole command. Put other characters before such a line (for example wrap it in backticks), or write the text to a file under /tmp and pass it with -F <file> or --body-file <file>.'
     : ''
 
-/** 앱 폴더의 작업 트리 · 가지를 바꾸는 git 을 막으며 돌려주는 말 (12/1) */
+/** 앱 폴더의 작업 트리 · 브랜치를 바꾸는 git 을 막으며 돌려주는 말 (12/1) */
 export const appTreeDenied = (sub: string, appRoot: string, mcp: string, cmd = ''): string =>
   `This command (${sub}) would change the work tree or the checked-out branch of the running app's folder (${appRoot}), or the text does not say which folder it runs in. It never runs from the central conversation, even with the user's permission: the app is served from that folder and updates itself there. Do not try it another way. For another repository, name it as a literal path with git -C <dir>; to change the app, open a sub-conversation with ${mcp}chat_open (role app).${textBodyHint(cmd)}`
