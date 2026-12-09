@@ -19,7 +19,7 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 - 맥의 서비스는 10분마다 자동으로 받아 빌드해 두고, 쉴 때(입력 없이 5분, 저장할 것과 처리 중인 컴파일 · 질문이 없을 때) 다시 시작합니다. 받는 간격과 자동 · 알림만은 [동기화](#/about/settings/sync)에서 고릅니다.
 - **화면만 바뀐 새 버전**은 서버를 다시 켜지 않고 화면 파일만 바꿔 끼우므로 에이전트 대화가 끊기지 않습니다. 열린 창은 「새 화면 · 새로 고침」으로 새로 고치고, 1분 동안 입력이 없거나 창이 가려져 있으면 저절로 새로 고칩니다.
   - 저장할 것이나 보내지 않은 글(입력란에 적던 글, 다른 대화 · 기록에 적어 둔 초안)이 있는 창은 저절로 새로 고치지 않고, 그 글을 보내거나 지운 뒤에 새로 고칩니다. 앱이 새 버전으로 다시 켜졌을 때도 같아서, 그런 창은 「새 화면 · 새로 고침」으로 남습니다.
-  - 문서(`docs/` · 목표 문서 `goals/` · 맨 위의 `.md`)와 피드백만 바뀐 새 버전도 화면만 바뀐 것과 같이 다시 켜지 않습니다.
+  - 문서(`docs/` · 목표 문서와 작업 명세 `.agents/goals/` · `.agents/specs/` · 맨 위의 `.md`)와 피드백만 바뀐 새 버전도 화면만 바뀐 것과 같이 다시 켜지 않습니다.
   - 주제 · 프로젝트 · 사람 · 책 고치기 창과 맡기기 창은 Esc · 바깥 누르기 · 취소로 닫아도 고치던 입력란이 남아, 다시 열면 이어 씁니다. 그 사이 다른 곳에서 그 칸이 바뀌었으면 새 값으로 엽니다.
 - **서버가 바뀐 새 버전**은 일하는 에이전트 대화(중앙 포함)가 있으면 「업데이트 대기 중 (일하는 대화 n개 끝나면 다시 시작, 늦어도 hh:mm)」으로 기다렸다가, 모두 쉬면 저절로 다시 시작합니다.
   - 차례가 도는 대화는 기다리기 시작한 때부터 20분까지만 기다립니다. 넘으면 「지금 다시 시작」과 같은 길로 다시 켠 뒤 같은 대화로 이어 갑니다. 20분은 새 버전이 준비된 때가 아니라 기다리기 시작한 때(창이 없고 5분 동안 쓰지 않았거나, 창에서 다시 시작을 청한 때)부터 셉니다.
@@ -36,7 +36,7 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 - 저절로 다시 시작하는 것도 「지금 다시 시작」처럼 새 버전의 화면 빌드가 준비된 뒤에만 합니다. 받았는데 빌드가 아직이면 「새 버전 없음」이 아니라 빌드가 준비되지 않았다고 알립니다.
 - 받아 빌드해 둔 새 버전이 다시 켜지기를 기다리는 동안에는 설정을 열지 않아도 알림 종 › 새 소식에 「새 버전이 준비됐습니다 · #n」 줄과 「지금 다시 켜기」가 있습니다.
 - **막힘 알림.** 앱 폴더에 피드백 밖의 고친 파일이 남아 있거나 올리지 않은 커밋이 코드를 바꾸면, 자동 업데이트는 받지 않고 멈춥니다.
-  - 앱이 읽지 않는 파일(`docs/` · `goals/` · 맨 위의 `.md` · `.github/`)을 고쳐 둔 것은 막지 않습니다. 받을 새 버전이 같은 파일을 고칠 때만 덮어쓰지 않으려고 멈춥니다. 고친 파일은 그대로 남고 GitHub에 올라가지 않습니다.
+  - 앱이 읽지 않는 파일(`docs/` · `.agents/goals/` · `.agents/specs/` · 맨 위의 `.md` · `.github/`)을 고쳐 둔 것은 막지 않습니다. 받을 새 버전이 같은 파일을 고칠 때만 덮어쓰지 않으려고 멈춥니다. 고친 파일은 그대로 남고 GitHub에 올라가지 않습니다.
   - 인터넷이나 GitHub에 잠깐 닿지 않으면 몇 초 뒤 한 번 더 받아 봅니다. 그래도 안 되면 「인터넷에 연결되지 않았거나 GitHub에 닿지 않습니다. 다음 확인 때 저절로 다시 받습니다」로 알리고, 막힘으로 세지 않습니다.
   - 받을 새 버전이 있는데 그렇게 막힌 채로 3시간이 지나면, 알림 종 › 답할 것에 「자동 업데이트가 n시간째(하루가 넘으면 n일째) 멈춰 있습니다 · 고친 파일 이름 둘 외 n개」 줄이 생깁니다. 이 줄은 주황 점이고 종의 수에 세며, 창을 보고 있으면 알림 배너가 한 번 뜹니다. 누르면 앱 기본정보로 옵니다.
   - 이 줄은 답할 것 맨 위에 고정되어, 다른 답할 것이 많아도 「n개 더 보기」 아래로 내려가지 않습니다.
@@ -87,7 +87,7 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 - The Mac service pulls and builds automatically every 10 minutes and restarts while idle (5 minutes without input, with nothing to save and no compile or question in progress). How often it pulls, and automatic or notify only, are set in [Sync](#/about/settings/sync).
 - **A new version that changes only the screen** swaps the screen files in without restarting the server, so agent conversations are not cut. Open windows refresh with "New screen · Refresh", and refresh on their own after a minute without input or while hidden.
   - A window with something to save or unsent text (text in an input, drafts in another conversation or record) does not refresh on its own; it refreshes after the user sends or deletes that text. The same holds when the app restarts with a new version: such windows stay with "New screen · Refresh".
-  - A new version that changes only documents (`docs/`, goal documents `goals/`, top-level `.md`) and feedback also does not restart, like one that changes only the screen.
+  - A new version that changes only documents (`docs/`, goal documents and task specs `.agents/goals/` and `.agents/specs/`, top-level `.md`) and feedback also does not restart, like one that changes only the screen.
   - The edit dialogs for topics, projects, people and books, and the delegate dialog, keep what the user was typing when closed with Esc, a click outside or Cancel, so they continue when they reopen them. If the field changed elsewhere in the meantime, it opens with the new value.
 - **A new version that changes the server** waits while agent conversations are working (Central included), showing "Waiting to update (restarts when n working conversations finish, at the latest hh:mm)", and restarts on its own once they are all idle.
   - Conversations with a running turn are waited for only up to 20 minutes from when the wait started. After that the app restarts the same way as "Restart now" and continues the same conversations. The 20 minutes count from when the wait started (no window and 5 minutes unused, or a restart requested from a window), not from when the new version was ready.
@@ -104,7 +104,7 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 - Like "Restart now", an automatic restart happens only after the new version's screen build is ready. If the pull is done but the build is not, the app says the build is not ready, not "No new version".
 - While a built new version waits for a restart, the notice bell › News has a "New version ready · #n" row and "Restart now", without opening Settings.
 - **Blocked-update notice.** If the app folder has edited files outside feedback, or unpushed commits that change code, automatic updates do not pull and stop.
-  - Edited files the app does not read (`docs/`, `goals/`, top-level `.md`, `.github/`) do not block it. Only when the incoming version changes the same file does it stop, so as not to overwrite it. The edited files stay as they are and are not pushed to GitHub.
+  - Edited files the app does not read (`docs/`, `.agents/goals/`, `.agents/specs/`, top-level `.md`, `.github/`) do not block it. Only when the incoming version changes the same file does it stop, so as not to overwrite it. The edited files stay as they are and are not pushed to GitHub.
   - If the internet or GitHub is briefly unreachable, it tries again a few seconds later. If that also fails, it says "No internet connection, or GitHub cannot be reached. It tries again at the next check", and this does not count as blocked.
   - When a new version is available and updates stay blocked like that for 3 hours, the notice bell › To answer gets the row "Automatic updates stopped n hours ago (n days after a day) · two file names and n more". The row has an orange dot and counts in the bell, and a notice banner shows once if the user is looking at a window. Clicking it brings them to About the app.
   - This row is pinned at the top of To answer, so it never drops below "Show n more" however many other items there are.

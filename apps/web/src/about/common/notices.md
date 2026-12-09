@@ -26,7 +26,7 @@ code:
 - 알림은 두 가지입니다. **답할 것**(주황)은 답하거나 정해야 끝나고, 읽어도 며칠이 지나도 남습니다. **소식**(파랑)은 열어 보거나 「모두 읽음」을 누르거나 7일이 지나면 목록에서 빠집니다. 파랑은 새로 온 것의 색입니다.
 - 답할 것은 다음입니다. 화면마다 세는 수를 그대로 한 줄씩 둡니다.
   - 에이전트가 기록에 남긴 질문 · 지시, 판단을 기다리는 지시 · 수정 검토 · 흐름, 허락 · 계획을 기다리는 대화, 사용자 차례인 피드백.
-  - 지식 · 그림 라이브러리의 점검, GitHub와 다른 저장소, 확인 전인 소개 절.
+  - 지식 · 작업물 라이브러리의 점검, GitHub와 다른 저장소, 확인 전인 소개 절.
   - 받을 새 버전이 있는데 3시간 넘게 막힌 자동 업데이트. 이 줄은 시각이 오래돼도 답할 것 맨 위에 고정되고, 막힘이 풀리면 저절로 사라집니다([앱 업데이트](#/about/f-app/updates)).
 - 소식은 다음입니다.
   - 앱 업데이트, 끝났는데 열어 보지 않았거나 오류로 멈춘 대화, 오류, 새로 추천된 사람, 답이 온 논문 질문.
@@ -34,7 +34,7 @@ code:
   - 반영을 기다리는 새 버전. 합친 PR이 서버를 바꿔 새 버전을 받아 빌드해 두었지만 앱이 아직 다시 켜지지 않은 동안 한 줄로 있습니다. 일하는 에이전트 대화를 기다리는 중이면 그 수와 늦어도 다시 켜는 시각을 함께 보입니다. 이 줄은 읽어도 · 7일이 지나도 남고, 다시 켜지면 사라집니다. 화면만 바뀐 새 버전은 다시 켜지 않고 바꿔 끼우므로 이 줄이 없습니다.
 - 반영을 기다리는 새 버전 줄의 「지금 다시 켜기」는 설정 › 업데이트의 「지금 다시 시작」과 같은 길입니다. 일하는 대화는 다시 켜진 뒤 이어 갑니다. 저장하지 않은 고침이나 보내지 않은 글이 있으면 다시 켜지 않고 알립니다.
 - 목록은 답할 것이 먼저, 새 소식이 그 아래 새것부터입니다. 구역마다 따로 펼치므로 답할 것이 많아도 소식이 가려지지 않습니다. 소식이 없으면 소식 구역은 없습니다.
-- 줄마다 곳(프로젝트 · 지식 · 논문 · 그림 라이브러리 · 네트워킹 · 앱 개발)과 종류(질문 · 지시 · 지시 결과 · 수정 검토 · 흐름 · 대화 · 피드백 · 점검 · 저장소 · 소개 · 업데이트 · 오류 · 추천 · 답 · 보관 · 실험 · 규칙)가 적힙니다. 종류는 처리하러 가는 화면의 이름입니다. 사용자는 곳 하나만 골라 볼 수 있고, 고르는 목록에는 알림이 있는 곳만 그 곳의 답할 것 수와 함께 나옵니다.
+- 줄마다 곳(프로젝트 · 지식 · 논문 · 작업물 라이브러리 · 네트워킹 · 앱 개발)과 종류(질문 · 지시 · 지시 결과 · 수정 검토 · 흐름 · 대화 · 피드백 · 점검 · 저장소 · 소개 · 업데이트 · 오류 · 추천 · 답 · 보관 · 실험 · 규칙)가 적힙니다. 종류는 처리하러 가는 화면의 이름입니다. 사용자는 곳 하나만 골라 볼 수 있고, 고르는 목록에는 알림이 있는 곳만 그 곳의 답할 것 수와 함께 나옵니다.
 - 줄을 누르면 그 화면으로 가서 처리합니다. 「모두 읽음」은 소식만 읽음으로 바꿉니다. 새 추천 소식을 읽으면 레일 네트워킹의 파란 점도 함께 꺼집니다.
 - 레일 버튼의 주황 수는 그곳의 답할 것 수이고, 가리키면 무엇을 세는지 나옵니다.
   - 프로젝트는 판단할 지시 · 수정 검토(에이전트 고침) · 에이전트가 물은 기록(사용자의 답을 기다리는 기록) · 결정을 기다리는 흐름과 확인할 지난 일의 합입니다. 레일에 다 들어가지 않아 숨은 프로젝트의 수는 「+n」에 합쳐 보입니다.
@@ -99,7 +99,7 @@ code:
   - A new version that waits to be applied. While a merged PR that changes the server has been pulled and built but the app has not restarted yet, it is one line. While it waits for working agent conversations, the line also shows how many and the latest restart time. This line stays even when read or older than 7 days, and goes away when the app restarts. A new version that changes only screens is swapped in without a restart, so it has no such line.
 - "Restart now" on the waiting-version line is the same path as "Restart now" in Settings › Update. Working conversations resume after the restart. With unsaved edits or unsent text, the app does not restart and tells the user so.
 - The list shows To answer first, then the news below it, newest first. Each section opens on its own, so news is never hidden behind a long list to answer. With no news there is no news section.
-- Each line names its place (a project, the Knowledge, Paper or Figure library, Networking, App fixes) and its kind (Question, Instruction, Instruction result, Edit review, Flow, Conversation, Feedback, Check, Repository, About, Update, Error, Suggestion, Answer, Archive, Experiment, Rule). The kind is the name of the screen where the user handles it. The user can narrow the list to one place; the choices show only places with notices, with their count to answer.
+- Each line names its place (a project, the Knowledge, Paper or Output library, Networking, App fixes) and its kind (Question, Instruction, Instruction result, Edit review, Flow, Conversation, Feedback, Check, Repository, About, Update, Error, Suggestion, Answer, Archive, Experiment, Rule). The kind is the name of the screen where the user handles it. The user can narrow the list to one place; the choices show only places with notices, with their count to answer.
 - A click on a line goes to that screen, and the user handles it there. "Mark all read" marks only news as read. Reading the suggestion news also clears the blue dot on Networking on the rail.
 - An orange count on a rail button is the number of things to answer there. Hover to see what it counts.
   - A project counts instructions to decide, edit reviews (agent edits), agent questions (records that wait for the user's answer), and flows that wait for a decision or past work to check. Projects hidden because the rail is too short add their counts to "+n".

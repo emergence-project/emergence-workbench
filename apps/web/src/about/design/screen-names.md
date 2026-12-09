@@ -3,8 +3,8 @@ id: names
 kind: reference
 title: { ko: 화면 요소 이름, en: Names of screen parts }
 summary:
-  ko: 레일 · 상단바 · 사이드바 · 패널 · 머리줄처럼 화면 요소를 부르는 이름입니다. docs/design-system.md의 용어표와 같습니다.
-  en: The names for parts of the screen, such as the rail, top bar, sidebars, panes and header rows. They match the glossary in docs/design-system.md.
+  ko: 레일 · 상단바 · 사이드바 · 패널 · 머리줄처럼 화면 요소를 부르는 이름입니다. .agents/design/design-system.md의 용어표와 같습니다.
+  en: The names for parts of the screen, such as the rail, top bar, sidebars, panes and header rows. They match the glossary in .agents/design/design-system.md.
 ---
 <!-- ko -->
 - **레일**: 맨 왼쪽 아이콘 세로 줄(에이전트 · 저장소 | 프로젝트 | 지식 · 논문 · 그림 · 네트워킹 | 아래쪽에 새 버전 · 피드백 · 소개 · 계정 · 설정). 프로젝트 버튼은 진행 중인 것, 지금 연 것, "레일에 보이기"를 켠 것만 보이고 끌어서 순서를 바꿉니다
