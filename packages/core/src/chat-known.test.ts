@@ -64,7 +64,7 @@ describe('읽지 못한 줄 (설계 5.2 가 · 나 · 다)', () => {
       'function f { ls; }', 'time eval x', 'set -o noglob', 'set +e -f', 'emulate sh', 'r', 'fc -e - ', 'hash -d x=/tmp']) expect(why(c), c).toBe('syntax')
   })
   it('다. 옵션을 가리는 프로그램의 인자 맨 앞에 값을 모르는 변수', () => {
-    for (const c of ['find . $x', 'git $sub', 'sort $o f', 'rg $flag x', 'rsync $o a b', 'xargs $o echo', 'read x; awk $x f']) expect(why(c), c).toBe('var')
+    for (const c of ['find . $x', 'sort $o f', 'rg $flag x', 'rsync $o a b', 'xargs $o echo', 'read x; awk $x f']) expect(why(c), c).toBe('var')
   })
   it('다. 쓰기 대상에 값을 모르는 변수 · 치환', () => {
     for (const c of ['cp a "$dest"', 'ls > "$out"', 'mv a $(pwd)/b', 'tee "$f" < x', 'for f in *; do cp a "$f"; done']) expect(why(c), c).toBe('var')
@@ -202,7 +202,7 @@ describe('생성한 줄의 불변식', () => {
 
 describe('이름으로 모르는 git 하위 명령 (12/9, APP_OWNED 우회)', () => {
   it('셸이 펼치는 하위 명령 · xargs 가 붙이는 하위 명령 · 별칭은 읽지 못한 줄이다', () => {
-    for (const c of ['git "$(echo push)" --force', 'git $(echo push)', 'git `echo push`', 'echo push | xargs git', 'echo push | xargs git --no-pager', 'git p', 'git pf origin main', 'git']) expect(unreadWhy(c), c).toBeDefined()
+    for (const c of ['git "$(echo push)" --force', 'git $(echo push)', 'git `echo push`', 'echo push | xargs git', 'echo push | xargs git --no-pager', 'git p', 'git pf origin main', 'git', 'git $sub', 'x=send-pack; git $x origin HEAD', 'x=-c; git $x alias.zz=push zz', 'for x in send-pack; do git $x . HEAD; done', 'x=status; git $x']) expect(unreadWhy(c), c).toBeDefined()
   })
   it('이름으로 아는 하위 명령은 전과 같다', () => {
     for (const c of ['git status', 'git log -3', 'git commit -m x', 'git rev-list HEAD', 'git gc', 'git -C . status', 'git push origin x']) expect(unreadWhy(c), c).toBeUndefined()

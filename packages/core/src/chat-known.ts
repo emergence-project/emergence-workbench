@@ -181,8 +181,8 @@ function gitWhy(args: string[]): string | undefined {
     return `git ${a.replace(/=.*/s, '')}`
   }
   const sub = args[i] ?? '', rest = args.slice(i + 1)
-  // 값을 모르는 변수 하나($x)는 아래의 변수 검사가 「변수」로 짚는다
-  if (!GIT_NAMED.has(sub) && !/^\$(\w+|\{\w+\})$/.test(sub)) return sub ? `git ${sub}` : 'git'
+  // 하위 명령 자리의 변수($x)도 읽지 못한 것으로 본다: 값을 줄에 적어도(x=send-pack) 그 값은 이 목록으로 보지 않는다 (12/9 독립 검토 높음 1)
+  if (!GIT_NAMED.has(sub)) return sub ? `git ${sub}` : 'git'
   if (sub === 'config') {
     const opts = rest.filter((a) => a.startsWith('-')), pos = rest.filter((a) => !a.startsWith('-'))
     const reads = /^(--get|--get-all|--get-regexp|--list|-l|--show-origin|--show-scope|--name-only|--local|--null|-z|--type=\w+|--bool|--int|--path|--default=.*)$/
