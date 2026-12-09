@@ -13,8 +13,10 @@
 | `design/` | 디자인 시스템과 바꾼 기록. 화면을 고칠 때 함께 고친다 (12/9 사용자 결정) | 에이전트가 고침 |
 | `specs/` | 목표를 이루는 방식 · 절차 · 순서 | 에이전트가 고침 (명세 규칙 `specs/README.md`만 보호) |
 | `notes/` | 에이전트 기록 (옛 설계 문서 · 조사 결과) | 에이전트가 고침 |
+| `decisions.md` | 사용자의 지속 지시를 말 그대로 쌓는 결정 기록. 줄은 더하기만 한다 | 보호 |
 
 - 이 파일도 보호한다.
-- 이 폴더 바로 아래에 새 파일이나 폴더를 두면 표에 줄을 더하고 수준을 정한다. 표에 없는 것은 보호되지 않는다.
+- 이 폴더 바로 아래에 새 파일이나 폴더를 두면 표에 줄을 더하고 수준을 정한다. 표에 없는 것이 있으면 `pnpm test`가 실패한다(`scripts/ci/protected.test.mjs`).
+- 끝난 목표 · 명세는 같은 폴더의 `archive/`에 있다(`goals/archive/`, `specs/archive/`). 수준은 위 폴더를 따른다. 이력을 찾을 때만 읽는다.
 - 보호 목록의 정본은 개발 원칙(`rules/development.md`)의 「허락 없이 고치지 않는 것」이다. 이 표의 수준을 바꾸면 그 목록, Claude Code 묻기 규칙(`.claude/settings.json`), 앱의 고정 목록(`packages/core/src/protected-edit.ts`의 `FIXED_PROTECTED`)을 함께 바꾼다.
 - 명세를 고치는 규칙은 `specs/README.md`에 있다.

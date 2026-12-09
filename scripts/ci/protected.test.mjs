@@ -13,7 +13,7 @@ const md = fs.readFileSync(path.join(root, LIST_FILE), 'utf8')
 
 test('보호 목록에서 경로만 읽는다 (영어 부분과 경로가 아닌 백틱은 빼고)', () => {
   const paths = protectedPaths(md)
-  for (const p of ['.agents/rules/', '.agents/skills/', 'app-guide/', 'apps/web/src/about/principles/', '.agents/goals/', '.agents/reference/', '.agents/README.md', '.agents/specs/README.md', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/']) assert.ok(paths.includes(p), p)
+  for (const p of ['.agents/rules/', '.agents/skills/', 'app-guide/', 'apps/web/src/about/principles/', '.agents/goals/', '.agents/reference/', '.agents/README.md', '.agents/specs/README.md', '.agents/decisions.md', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/']) assert.ok(paths.includes(p), p)
   assert.ok(!paths.includes('baseHash'))
   assert.equal(new Set(paths).size, paths.length)
   assert.throws(() => protectedPaths('- **다른 항목.** 글\n'))
@@ -42,6 +42,16 @@ test('손으로 고치는 묻기 규칙(.claude/settings.json)이 보호 목록�
 })
 
 // 소개 › 개발 원칙의 영어 보호 줄을 정본과 견주던 검사는 소개를 고정해 둔 동안 뺐다 (12/9 사용자 결정 「추천대로 빼자」, 할 일 47). 고정을 풀 때 되살린다.
+
+test('.agents/ 바로 아래의 파일 · 폴더는 모두 폴더 표(.agents/README.md)에 있다 (표에 없으면 수준이 정해지지 않는다, 명세 49)', () => {
+  const table = fs.readFileSync(path.join(root, '.agents/README.md'), 'utf8')
+  const listed = new Set([...table.matchAll(/^\| `([^`]+)` \|/gm)].map((m) => m[1]))
+  const entries = fs.readdirSync(path.join(root, '.agents'), { withFileTypes: true })
+    .filter((e) => e.name !== '.DS_Store' && e.name !== 'README.md')
+    .map((e) => (e.isDirectory() ? `${e.name}/` : e.name))
+  const missing = entries.filter((n) => !listed.has(n))
+  assert.deepEqual(missing, [], `.agents/README.md의 표에 줄을 더하고 수준을 정하세요: ${missing.join(', ')}`)
+})
 
 test('.claude/skills는 .agents/skills를 가리키는 링크다 (지침 정본은 하나)', () => {
   assert.equal(fs.readlinkSync(path.join(root, '.claude/skills')), '../.agents/skills')

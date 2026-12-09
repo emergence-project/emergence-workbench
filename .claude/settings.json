@@ -9,6 +9,7 @@
       "Edit(/.agents/reference/**)",
       "Edit(/.agents/README.md)",
       "Edit(/.agents/specs/README.md)",
+      "Edit(/.agents/decisions.md)",
       "Edit(/AGENTS.md)",
       "Edit(/CLAUDE.md)",
       "Edit(/.github/**)",
