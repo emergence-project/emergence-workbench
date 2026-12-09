@@ -1,5 +1,5 @@
 /**
- * 도는 앱의 폴더(앱 폴더)의 작업 트리 · 체크아웃한 가지를 바꾸는 git (12/1 중앙 판정 점검).
+ * 도는 앱의 폴더(앱 폴더)의 작업 트리 · 체크아웃한 브랜치를 바꾸는 git (12/1 중앙 판정 점검).
  * 중앙의 안내문은 이런 명령이 「막힌다」고 적었는데 판정은 우회(사용자가 허락하면 실행)로 물었다: 허락하면 실사용 앱의 파일이 바뀐다.
  * 판정을 안내문에 맞춘다: 그 git 이 앱 폴더에서 돌면(중앙이 어느 폴더에 있든: git -C <앱 폴더> · cd <앱 폴더> && …) 허락으로도 풀지 않는다.
  * 여기(core)는 글만 읽는다: 그런 git 과 그 git 이 도는 폴더(-C · --git-dir · --work-tree), 줄 안의 cd 를 찾아 주고,
@@ -8,12 +8,12 @@
  * 그 읽기가 git · gh · cd 를 만날 때마다 여기의 note… 를 부르고, 찾는 입구는 chat-bypass.ts 의 treeGits 다
  */
 
-/** 작업 트리의 파일이나 체크아웃한 가지(HEAD)를 바꾸는 git 하위 명령 */
+/** 작업 트리의 파일이나 체크아웃한 브랜치(HEAD)를 바꾸는 git 하위 명령 */
 export const TREE_GIT: readonly string[] = [
   'checkout', 'switch', 'merge', 'rebase', 'pull', 'stash', 'restore', 'reset', 'clean',
   'cherry-pick', 'revert', 'am', 'apply', 'rm', 'mv', 'bisect', 'read-tree', 'checkout-index', 'sparse-checkout', 'submodule', 'update-ref', 'symbolic-ref',
 ]
-/** 같은 일을 하는 gh: PR 가지로 옮기기, 이 폴더의 가지를 원격에 맞추기, 합친 뒤 가지를 지우며 옮기기 */
+/** 같은 일을 하는 gh: PR 브랜치로 옮기기, 이 폴더의 브랜치를 원격에 맞추기, 합친 뒤 브랜치를 지우며 옮기기 */
 export const TREE_GH: readonly string[] = ['pr checkout', 'repo sync', 'pr merge --delete-branch']
 
 export interface TreeGit {

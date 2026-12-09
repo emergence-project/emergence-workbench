@@ -76,7 +76,7 @@ describe('지우기는 모두 무겁다 (사용자 결정 12/9 「좁히기를 �
 })
 
 describe('무거운 것: 지우기 · git 기록 지우기 · 남에게 닿는 보내기', () => {
-  it('강제 올리기 · 원격 가지 지우기: 따옴표 · 줄인 옵션 · 해 보기 · 주석도', () => {
+  it('강제 올리기 · 원격 브랜치 지우기: 따옴표 · 줄인 옵션 · 해 보기 · 주석도', () => {
     for (const c of ['git push --force origin x', 'git push -f origin x', 'git push origin +x', 'git push origin "+x"', 'git push "--force" origin x', 'git push origin --delete x', 'git push origin --del x', 'git push --mir origin', 'git push --pru origin', 'git push origin :x', 'git push --force-with-lease origin x', 'git -C /w/p push -uf origin x', 'git push --dry-run --force origin x', 'git push --force origin x -n']) {
       expect(ko(projEdit, c), c).toBe(`${c} 실행`)
     }

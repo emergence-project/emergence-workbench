@@ -211,7 +211,7 @@ export function neverBypassBoxed(cmd0: string): NeverBypass | undefined {
   return outermost(cmd0, () => neverAny(cmd0, 0), true)
 }
 /**
- * 줄 안에서 작업 트리 · 체크아웃한 가지를 바꾸는 git(과 gh)을 찾는다 (chat-tree.ts). 명령을 돌리지 않고 글만 읽는다.
+ * 줄 안에서 작업 트리 · 체크아웃한 브랜치를 바꾸는 git(과 gh)을 찾는다 (chat-tree.ts). 명령을 돌리지 않고 글만 읽는다.
  * neverBypass(cmd) 가 걸리는 줄은 거기서 읽기를 멈추므로 다 찾지 못한다: 그 줄은 이미 막힌다 (부르는 쪽이 neverBypass 를 먼저 본다)
  */
 export const treeGits = (cmd: string): TreeSeen => watchTree(cmd, () => { neverBypass(cmd) })

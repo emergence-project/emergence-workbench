@@ -172,7 +172,7 @@ export const APP_OWNED = /\bgit(?:\s+(?:-[Cc]\s+\S+|-(?![Cc](?:\s|$))-?[A-Za-z0-
  * 묻지 않았으나 12/1 사용자 결정 「중앙은 읽고 나누고 전하기만」으로 뺐다(`git -C <다른 저장소> push` 가 묻지 않고 돌았다): 이제 다른 모르는 명령처럼 묻는다(우회).
  * 막지 않고 묻는 까닭: 드문 일이고, 하위 대화를 열 수 없을 때 사용자가 보고 허락하는 길 하나는 남긴다. 합쳐진 작업 사본 치우기 · main 받기는
  * 서버가 확인하고 하는 정리 도구(repos_tidy · repos_pull, centralTidy.ts)로, 고칠 일은 하위 대화로 한다. 강제 푸시 · reset --hard · main 지우기 같은 되돌리기 어려운 것과, 도는 앱의 폴더(앱 폴더)의 작업 트리 · 체크아웃한
- * 가지를 바꾸는 checkout · merge · pull · stash 등(12/1: 중앙이 어느 폴더에 있든, agentAppTree.ts)은 허락으로도 풀지 않는다. 중앙이 띄운 보조 에이전트도 같은 판정을 거친다.
+ * 브랜치를 바꾸는 checkout · merge · pull · stash 등(12/1: 중앙이 어느 폴더에 있든, agentAppTree.ts)은 허락으로도 풀지 않는다. 중앙이 띄운 보조 에이전트도 같은 판정을 거친다.
  * 그 밖(웹 등)은 보통 규칙대로. undefined = 보통 규칙으로.
  * 우회 (11/20 "언제나 막기보다 사용자 허락으로 푸는 길"): 목록에 없는 명령은 막지 않고 명령 · 까닭 · 폴더를 보이며 묻는다.
  * 허락은 한 번, 또는 이 대화에서 바로 그 명령만 늘. 자동 허락 · 시간 초과 기본값은 없고, neverBypass와 임시 폴더 밖 파일 쓰기(writesFiles, 11/24)는 허락해도 막는다
@@ -186,7 +186,7 @@ function judgeCentral(ctx: PolicyCtx, tool: string, input: Record<string, unknow
     if (seen === 'sensitive') return { kind: 'ask', summary: clip(cmd), key: `Bash:${cmd}`, label: t(`비밀이 든 곳 읽기 · ${clip(cmd, 80)}`, `Read secrets · ${clip(cmd, 80)}`), does: 'read', once: true }
     const never = neverBypass(cmd)
     if (never) return neverVerdict(never)
-    // 앱 폴더의 작업 트리 · 가지를 바꾸는 git 도 허락으로 풀지 않는다 (12/1: 안내문과 같게, centralGuide.ts). 앱 저장소 없이 도는 앱에는 없다
+    // 앱 폴더의 작업 트리 · 브랜치를 바꾸는 git 도 허락으로 풀지 않는다 (12/1: 안내문과 같게, centralGuide.ts). 앱 저장소 없이 도는 앱에는 없다
     const tree = ctx.appRoot ? appTreeGit(ctx.appRoot, ctx.repo, cmd) : undefined
     if (tree) return appTreeVerdict(tree, ctx.appRoot ?? '', cmd)
     // 파일 쓰기는 허락으로도 풀지 않는다 (11/24: 중앙이 우회로 앱 코드를 heredoc으로 쓰며 명령마다 허락을 물었다). 임시 폴더는 된다

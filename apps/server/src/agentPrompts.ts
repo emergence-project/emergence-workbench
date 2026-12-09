@@ -267,7 +267,7 @@ const unanswered = (e: FeedbackListItem): string[] => {
 
 /**
  * 같은 항목을 앞서 맡은 대화에 다시 맡길 때의 지시 (11/20): 항목은 이미 읽었으니 새로 온 것만.
- * 앞 PR이 합쳐졌으면 그 가지는 main 뒤에 있으므로 고치기 전에 main에서 다시 시작하게 한다
+ * 앞 PR이 합쳐졌으면 그 브랜치는 main 뒤에 있으므로 고치기 전에 main에서 다시 시작하게 한다
  */
 export function feedbackAgainPrompt(e: FeedbackListItem, reasons: string[], merged?: { pr?: number; branch?: string }): string {
   const lines = [
