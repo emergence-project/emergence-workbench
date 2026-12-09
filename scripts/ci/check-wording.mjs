@@ -1,4 +1,4 @@
-// 화면 문구 검사 (docs/design-system.md 5절 "풀어 쓴 말", 10/30): 화면 글에 풀어 쓴 말이 늘지 않게 한다.
+// 화면 문구 검사 (.agents/reference/design-system.md 5절 "풀어 쓴 말", 10/30): 화면 글에 풀어 쓴 말이 늘지 않게 한다.
 // 피할 말은 두 곳에서 온다. 하나는 용어집 scripts/ci/wording.json의 terms다. 다른 하나는 이름 사전 docs/names.yaml의 avoid.ko다(12/9 사용자 결정).
 // 사전의 말 가운데 괄호로 뜻을 단 말 · 한 글자 말 · 사전의 이름인 말은 글로 가릴 수 없어 건너뛰고, 건너뛴 말을 한 줄로 알린다.
 // 두 곳에 다 있는 말은 용어집 terms가 맡는다(한 번만 센다).
@@ -51,7 +51,7 @@ const { problems, lower } = compareTerms(all, screenTexts(ts, root))
 if (fromNames.stale.length) problems.push(`scripts/ci/wording.json names에 사전의 셀 말이 아닌 것이 있다. 지운다: ${fromNames.stale.join(' · ')}`)
 if (lower.length) console.warn(`줄었다: scripts/ci/wording.json의 max를 낮춘다 (${lower.join(' · ')})`)
 if (problems.length) {
-  console.error(`화면 문구 검사 실패 ${problems.length}가지. 용어집이나 이름 사전의 쓸 말로 적는다 (docs/design-system.md 5절):\n` + problems.join('\n'))
+  console.error(`화면 문구 검사 실패 ${problems.length}가지. 용어집이나 이름 사전의 쓸 말로 적는다 (.agents/reference/design-system.md 5절):\n` + problems.join('\n'))
   process.exit(1)
 }
 const left = all.reduce((n, t) => n + t.max, 0)

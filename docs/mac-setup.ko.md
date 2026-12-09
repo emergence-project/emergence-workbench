@@ -81,7 +81,7 @@ cd "$OLD" && git switch main && git pull --ff-only && zsh scripts/install.sh
 
 **Tauri 창 (10/30):** Rust(`cargo`, https://rustup.rs)가 있으면 설치가 `zsh scripts/make-desktop.sh`(= `pnpm desktop:build`)로 같은 이름의 앱을 크롬 대신 자기 창으로 만든다(코드 `desktop/`, 맥은 Safari 엔진). 창만 맡고 서버는 아래 서비스 그대로라 창을 닫아도 에이전트 · 동기화는 돈다. 창은 서버가 답할 때까지 "여는 중…"을 보이고, 서버 밖 주소(논문 · GitHub 링크)는 기본 브라우저로 연다. 창 크기 · 자리와 마지막에 보던 화면을 기억해 다음에 거기서 연다. 메뉴는 맥 표준 메뉴(편집의 복사 · 붙여넣기 등)에 설정…(⌘,) · 업데이트 확인…(설정 › 동기화) · 새로 고침(⌘R) · 처음 화면(⇧⌘H)을 더했다. 처음 빌드는 몇 분 걸린다. Rust가 없거나 `--no-desktop`이면 아래 실행기를 만든다.
 
-**서버를 품은 앱 (10/30, 내려받는 앱의 첫 단계):** `zsh scripts/make-desktop.sh --standalone`은 `scripts/bundle-app.mjs`로 Node 22 · 서버 · 화면 · MCP 입구를 한 폴더(`desktop/standalone/`)에 묶어 앱 안에 넣는다. Homebrew · pnpm 없이 앱만 열면 창이 묶은 서버를 켜고, 앱을 끝내면(⌘Q) 함께 끈다. 이 맥에 서비스가 등록돼 있거나 서버가 이미 답하면 묶은 서버를 켜지 않고 그것을 쓴다. 묶은 서버의 출력은 `~/Library/Logs/io.github.emergence-project.workbench/server.log`. git 저장소가 아니므로 스스로 업데이트를 받지 않고(묶은 커밋은 `build.json`), 에이전트는 이 맥에 깐 `claude`를 쓴다(Claude Code 실행 파일은 묶지 않는다). 앱은 약 130MB이고 ~/Applications에 두지 않고 만든 자리만 알린다. 내려받는 dmg는 CI(`.github/workflows/desktop.yml`)가 만들고, 릴리스 관문을 통과하고 서명 · 공증된 것만 릴리스에 붙는다([release-contract.md](release-contract.md)). 이 맥에서 만든 앱에도 `node scripts/ci/release-gate.mjs --app "<만든 앱>" --launch`로 같은 관문을 돌릴 수 있다.
+**서버를 품은 앱 (10/30, 내려받는 앱의 첫 단계):** `zsh scripts/make-desktop.sh --standalone`은 `scripts/bundle-app.mjs`로 Node 22 · 서버 · 화면 · MCP 입구를 한 폴더(`desktop/standalone/`)에 묶어 앱 안에 넣는다. Homebrew · pnpm 없이 앱만 열면 창이 묶은 서버를 켜고, 앱을 끝내면(⌘Q) 함께 끈다. 이 맥에 서비스가 등록돼 있거나 서버가 이미 답하면 묶은 서버를 켜지 않고 그것을 쓴다. 묶은 서버의 출력은 `~/Library/Logs/io.github.emergence-project.workbench/server.log`. git 저장소가 아니므로 스스로 업데이트를 받지 않고(묶은 커밋은 `build.json`), 에이전트는 이 맥에 깐 `claude`를 쓴다(Claude Code 실행 파일은 묶지 않는다). 앱은 약 130MB이고 ~/Applications에 두지 않고 만든 자리만 알린다. 내려받는 dmg는 CI(`.github/workflows/desktop.yml`)가 만들고, 릴리스 관문을 통과하고 서명 · 공증된 것만 릴리스에 붙는다([release-contract.md](../.agents/reference/release-contract.md)). 이 맥에서 만든 앱에도 `node scripts/ci/release-gate.mjs --app "<만든 앱>" --launch`로 같은 관문을 돌릴 수 있다.
 
 여는 법: 바탕화면의 **Emergence Workbench** 아이콘(또는 `~/Applications/Emergence Workbench.app`, Spotlight에서 찾기). 주소창 없는 전용 창으로 열린다. 설치가 `zsh scripts/make-app.sh`로 만들고(원본 그림 `scripts/app-icon.svg`), 예전 이름의 실행기(`연구 작업대.app`)는 지우며 그것을 가리키던 바탕화면 바로가기는 새 앱을 가리키게 한다.
 
@@ -93,7 +93,7 @@ Dock에 따로 띄우기: 앱을 연 크롬 창에서 ⋮ → 전송, 저장, �
 
 **프로젝트 정본과 STATUS.md.** 프로젝트의 `workbench/research.yaml`에 `sources:`(정본 위치 `canon`, 작업 목록 `tasks`, `bib`, 자료 폴더 `materials`, 검토 문서 폴더 `reviews`, 원고 `manuscript`)를 적으면 앱이 그것을 읽고, `agent-status: true`이면 에이전트가 먼저 읽을 요약 `workbench/STATUS.md`를 바뀔 때마다 다시 쓴다(생성 파일, git 제외).
 
-**피드백 모드.** 제목줄 오른쪽 말풍선 버튼을 켜고 화면 부위를 누르면 그 부위에 코멘트를 남긴다. 코멘트는 부위 이름(각 요소의 `data-ui`)과 함께 `feedback/날짜.md`에 쌓이고, Claude 같은 코딩 에이전트는 이 파일을 읽어 어느 부위인지 바로 안다. `feedback/`는 설정의 개인 저장소(`personalRepo:`)에 있고, 없으면 이 컴퓨터에만 남는다. 다른 사람에게 알릴 것은 공개 저장소의 Issues에 올린다([maintaining.md](maintaining.md)). 피드백 창에는 이슈로 보내는 단추가 없고, 피드백 화면의 "GitHub 이슈로 보내기"에서 여럿을 골라 이슈 초안 하나로 보낸다(10/22).
+**피드백 모드.** 제목줄 오른쪽 말풍선 버튼을 켜고 화면 부위를 누르면 그 부위에 코멘트를 남긴다. 코멘트는 부위 이름(각 요소의 `data-ui`)과 함께 `feedback/날짜.md`에 쌓이고, Claude 같은 코딩 에이전트는 이 파일을 읽어 어느 부위인지 바로 안다. `feedback/`는 설정의 개인 저장소(`personalRepo:`)에 있고, 없으면 이 컴퓨터에만 남는다. 다른 사람에게 알릴 것은 공개 저장소의 Issues에 올린다([maintaining.md](../.agents/reference/maintaining.md)). 피드백 창에는 이슈로 보내는 단추가 없고, 피드백 화면의 "GitHub 이슈로 보내기"에서 여럿을 골라 이슈 초안 하나로 보낸다(10/22).
 
 **개발용.** `pnpm dev`는 서버 8130·화면 5173, `pnpm test`는 테스트. 서비스 없이 손으로 켜려면 `pnpm start`(빌드 후 5174에서 실행, 터미널을 닫으면 꺼짐).
 

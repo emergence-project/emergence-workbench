@@ -36,7 +36,7 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
   const [entries, setEntries] = useState<Entry[]>([])
   const [showList, setShowList] = useState(false)
   const [publishable, setPublishable] = useState(false)
-  /** 공개 저장소의 새 이슈 주소와 앱 버전: 다른 사용자가 관리자에게 보내는 곳 (docs/maintaining.md) */
+  /** 공개 저장소의 새 이슈 주소와 앱 버전: 다른 사용자가 관리자에게 보내는 곳 (.agents/reference/maintaining.md) */
   const [kind, setKind] = useState<'수정' | '질문' | '제안' | null>(null)
   const [busy, setBusy] = useState(false)
   // 적던 글 (10/21): 창에 적는 동안 이 브라우저에 두고, 아래 띠에서 이어 쓰거나 버린다. 여러 개면 "적던 글 n"의 목록에서 고른다

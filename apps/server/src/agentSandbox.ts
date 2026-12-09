@@ -1,5 +1,5 @@
 /**
- * 연구 · 지식 대화의 OS 격리 (2026-11-27, 설계 docs/specs/2026-11-27-agent-sandbox.md). 명령 판정(agentPolicy)은 명령 글을 읽어 묻고,
+ * 연구 · 지식 대화의 OS 격리 (2026-11-27, 설계 .agents/notes/designs/2026-11-27-agent-sandbox.md). 명령 판정(agentPolicy)은 명령 글을 읽어 묻고,
  * 판정이 놓친 명령도 폴더 밖을 쓰거나 비밀을 읽지 못하게 하는 벽은 OS가 한다: 에이전트 라이브러리의 sandbox 옵션 (맥 Seatbelt · 리눅스 bwrap · 윈도우 다른 사용자).
  * - 쓰기: 대화의 작업 폴더(cwd)와 임시 폴더만 (읽기 전용 대화 · 중앙 대화는 작업 폴더와 그 git 폴더도 막는다). git 의 훅 · 설정과 git 이 따라가는 자리 파일(commondir · gitdir · .git 파일),
  *   함께 읽는 폴더(additionalDirectories로 주면 쓰기가 열린다)는 막는다. 작업 폴더가 git worktree면 커밋이 쓰는 본체의 objects · refs · logs 만 연다
@@ -43,7 +43,7 @@ export type SandboxPlan = SandboxSettings & {
  * 라이브러리는 거절 목록을 허락 목록 · 물음보다 먼저 보고, 주소를 URL 이 읽는 꼴로 고쳐 견준다(0x7f.1 · 2130706433 · 127.1 → 127.0.0.1).
  * 이름이 이 주소로 풀리는 연결(localtest.me · *.localhost 류)도 물음 뒤에 「거절 목록의 주소」로 막는다(허락해도). 넣지 못하는 꼴: *.localhost · 127.0.0.0/8
  * (라이브러리가 받지 않는 무늬). 그런 꼴(127.0.0.2 · 대화를 띄운 뒤 생긴 주소)은 물음으로 오고 판정(agentPolicy judgeNet → ownComputer)이 거절한다.
- * 맥(2.1.291 · 2.1.329)에서 시험했다: docs/specs/2026-11-27-agent-sandbox.md 6절
+ * 맥(2.1.291 · 2.1.329)에서 시험했다: .agents/notes/designs/2026-11-27-agent-sandbox.md 6절
  */
 export const LOOPBACK_DENIED = ['127.0.0.1', 'localhost', '[::1]', '0.0.0.0', '[::]', '[::ffff:127.0.0.1]']
 /** 거절 목록에 넣을 수 있는 이름 꼴 (라이브러리가 받는 것: 점이 든 맨 이름). 「폰에서 보기」의 Tailscale 이름이 이 꼴이다 */
@@ -238,7 +238,7 @@ export function neverVerdict(why: NeverBypass, who = 'the central conversation')
 }
 
 /**
- * OS 격리가 실제로 걸린 대화의 Bash (12/2 사용자 결정 「최소 · 필수 안전장치만, 일반 앱과 같게」, 설계 docs/specs/2026-11-27-agent-sandbox.md 8절).
+ * OS 격리가 실제로 걸린 대화의 Bash (12/2 사용자 결정 「최소 · 필수 안전장치만, 일반 앱과 같게」, 설계 .agents/notes/designs/2026-11-27-agent-sandbox.md 8절).
  * 벽은 격리다: 묻지 않고 돌리고 둘만 거절한다. 격리 안에서 반드시 실패하는 줄(중앙의 gh · git fetch · 루프백 curl, 헛된 시도를 줄이는 알림),
  * 허락으로도 풀지 않는 목록(neverBypassBoxed: 격리가 막는 임시 폴더 밖 rm -rf 는 뺀다). 계획 승인 전에는 읽기만 여기서 허락하고 나머지는 보통 판정으로 넘긴다.
  * 모드 · 토글 · 「늘」은 듣지 않고, 새 인터넷 호스트는 격리가 따로 묻는다(judgeNet).

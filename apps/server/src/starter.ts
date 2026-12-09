@@ -28,7 +28,7 @@ export function starterFolder(home = os.homedir(), platform: NodeJS.Platform = p
 
 /**
  * 방금 만든 라이브러리 폴더를 git 저장소로 시작한다 (12/1): 첫 커밋에 틀의 파일을 담아, 그 뒤 사용자가 쓴 문단과 에이전트가 쓴 문단을 이력으로 가른다.
- * git이 없거나(설치판은 git에 기대지 않는다, docs/release-contract.md) 어느 단계든 실패하면 그대로 둔다: 라이브러리는 git 없이도 쓰이고,
+ * git이 없거나(설치판은 git에 기대지 않는다, .agents/reference/release-contract.md) 어느 단계든 실패하면 그대로 둔다: 라이브러리는 git 없이도 쓰이고,
  * 그때 에이전트의 고침은 주인을 모르는 문단이라 제안으로 간다. 커밋 이름은 git.ts가 주는 것(git 설정, 없으면 앱이 정한 이름)을 그대로 쓴다. git 저장소가 됐는가
  */
 export async function startLibraryRepo(library: string, envPath?: string): Promise<boolean> {

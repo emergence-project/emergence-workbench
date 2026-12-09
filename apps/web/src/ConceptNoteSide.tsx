@@ -160,7 +160,7 @@ export function ConceptSidePanel({ id, info, rid, project, doc, slot, onChanged,
       </InfoSection>}
       {back.length > 0 && <InfoSection label={t('이 개념을 쓰는 개념', 'Concepts that use this')} count={back.length} ui="이 개념을 쓰는 개념">{chips(back)}</InfoSection>}
       <ConceptUses id={id} info={info} rid={rid} project={project} onChanged={onChanged} onSaved={onSaved} />
-      {/* 확장이 낸 절은 본체 절 아래에 (자리 info-section, docs/design-system.md 6절 「확장의 자리」). 노트 정보와 같은 접는 절 */}
+      {/* 확장이 낸 절은 본체 절 아래에 (자리 info-section, .agents/reference/design-system.md 6절 「확장의 자리」). 노트 정보와 같은 접는 절 */}
       <PluginInfoSections at={{ scope: 'concept', id, ...(rid && { rid }) }} frame={(f) => <InfoSection label={f.title} ui="확장 정보 절" item={f.key} act={f.more}>{f.body}</InfoSection>} />
     </div>
   )

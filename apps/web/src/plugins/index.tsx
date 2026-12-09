@@ -34,7 +34,7 @@ export interface ConceptInfoContext { id: string; rid?: string }
  */
 export interface PluginInfoAction { id: string; label: PluginText; danger?: boolean; disabled?: boolean; run: () => void | Promise<unknown> }
 /**
- * 오른쪽 사이드바 「정보」의 절 하나 (자리 info-section, docs/design-system.md 6절 「확장의 자리」).
+ * 오른쪽 사이드바 「정보」의 절 하나 (자리 info-section, .agents/reference/design-system.md 6절 「확장의 자리」).
  * 열린 것에 대한 사실만 보인다. 절의 틀(이름 · ⋯ 메뉴 · 오류 줄)은 본체가 그리고 확장은 내용과 메뉴의 행동만 낸다: 머리줄에 단추를 더하지 않는다.
  * render가 null을 돌려주면 그 절은 그리지 않는다. actions가 없거나 빈 목록이면 ⋯ 메뉴에는 「설정에서 보기」만 있다.
  */
