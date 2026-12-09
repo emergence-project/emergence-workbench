@@ -5,7 +5,7 @@ import type { ColorRow, SymbolRow } from './types'
 
 /**
  * 기호와 뜻 표 (10/4 17:57 피드백 "기호별 상태의미를 모아두는 표를 만들자"). 화면 기준 쪽에 보인다.
- * docs/design-system.md 4절과 같은 내용이다. 기호를 바꾸면 둘 다 고친다.
+ * .agents/design/design-system.md 4절과 같은 내용이다. 기호를 바꾸면 둘 다 고친다.
  */
 /**
  * 색과 뜻 표 (10/4 사용자 "색의 의미를 표로"). 무채색이 기본이고 색은 아래 뜻에만 쓴다.

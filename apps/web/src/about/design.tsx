@@ -10,12 +10,12 @@ const screenRules = mdSection('design/screen-rules')
 
 export const ko: AboutPart = {
   id: 'design', title: '화면 기준',
-  sub: <>모든 화면이 따르는 디자인 규칙입니다. 기준 문서는 {c('docs/design-system.md')}입니다.</>,
+  sub: <>모든 화면이 따르는 디자인 규칙입니다. 기준 문서는 {c('.agents/design/design-system.md')}입니다.</>,
   sections: [valuesAndComponents.ko, parts.ko, screenRules.ko],
 }
 
 export const en: AboutPart = {
   id: 'design', title: 'Screen standards',
-  sub: <>The design rules every screen follows. The reference document is {c('docs/design-system.md')}.</>,
+  sub: <>The design rules every screen follows. The reference document is {c('.agents/design/design-system.md')}.</>,
   sections: [valuesAndComponents.en, parts.en, screenRules.en],
 }
